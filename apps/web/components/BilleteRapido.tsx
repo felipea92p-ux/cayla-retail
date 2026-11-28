@@ -20,16 +20,18 @@ export function BilleteRapido({ valor, onSumar, disabled }: { valor: number; onS
       onClick={onSumar}
       disabled={disabled}
       aria-label={`Sumar S/${valor}`}
-      className="transition-transform hover:-translate-y-0.5 hover:-rotate-1 active:scale-95 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:rotate-0"
+      className="@container w-full transition-transform hover:-translate-y-0.5 hover:-rotate-1 active:scale-95 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:rotate-0"
     >
       <span
         style={{ backgroundColor: SALVIA, backgroundImage: TRAMA_BILLETE, borderColor: HILO_OLIVO, color: OLIVO, outlineColor: `${HILO_OLIVO}99` }}
-        className="font-display relative flex h-10 items-center justify-center rounded-sm border pl-2.5 text-lg leading-none outline-1 -outline-offset-[4px]"
+        className="font-display relative flex h-10 w-full items-center justify-center rounded-sm border pl-3 text-lg @max-[76px]:pt-3.5 pointer-coarse:h-11 leading-none outline-1 -outline-offset-[4px]"
       >
         {/* El óvalo del costado, como el retrato de un billete. */}
         <span aria-hidden style={{ borderColor: HILO_OLIVO }} className="absolute top-1/2 left-1.5 h-2.5 w-1.5 -translate-y-1/2 rounded-full border" />
         {valor}
-        <span aria-hidden className="absolute right-1.5 bottom-1 font-sans text-xs opacity-70">
+        {/* El «S/» va en la esquina de arriba. En un billete angosto (los cinco en un celular) no cabe al lado de «100»: la cifra baja
+            para dejarle la esquina, y con el dedo el billete crece a 44 px (ADR-0611). */}
+        <span aria-hidden className="absolute top-0.5 right-1 font-sans text-xs leading-none">
           S/
         </span>
       </span>
