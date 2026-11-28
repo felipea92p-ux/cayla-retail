@@ -4,6 +4,7 @@
 - [x] Apartar (celular, 375 px): la misma pieza en la hoja que sube. Precios enteros.
 - [x] «Todo el apartado» en vez de «Todo el ticket»; precios que se cortaban en «¿A qué prendas?» (también en Vender).
 - [x] Guías de Vender y Apartados al día (huellas aceptadas); el registro de la guía de foco ya no lista la hoja vieja.
+- [x] El «%» de cada prenda en «Por apartar», como en Vender (Felipe, la misma tarde; deshace esa parte de ADR-0720 act. 5). Probado a 1440 y 375 px. Ojo: a 1280–1440 px el nombre de una prenda con el paso de cantidad se parte en dos líneas.
 - [ ] **Sin probar en el navegador:** «Editar apartado ▸ Descuento» (usa la misma hoja que sube, con lo que el apartado ya llevaba en «Quedaría en»).
 - [ ] **Diferencia con la regla de la guía de foco:** el botón «Aplicar descuento» de Vender se apaga mientras falta algo (dice debajo qué); la hoja vieja de Apartados no se apagaba. Ahora los dos hacen lo que hace Vender. Si debe pasar a `confirma`, es un cambio de la pieza de Vender: decide Felipe.
 - [ ] **Sin pasar:** `/milimetro auditar`, `/formidable`, `/chaos` de la hoja en Apartados.

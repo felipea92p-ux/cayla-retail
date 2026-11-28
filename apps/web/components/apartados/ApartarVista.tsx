@@ -1198,7 +1198,6 @@ export function ApartarVista({
                             onDueno={(varianteId, empresaId) => setDuenoDeLinea((x) => ({ ...x, [varianteId]: empresaId }))}
                             guiaDueno="apartar.dueno"
                             sinStock
-                            sinPorcentaje
                             detalleDicho
                             pie={
                               <>
