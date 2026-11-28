@@ -3010,6 +3010,56 @@
   "tabla": "retail.compra_adjuntos"
  },
  {
+  "conname": "compra_bolsas_despacho_id_fkey",
+  "definicion": "FOREIGN KEY (despacho_id) REFERENCES retail.despachos(id)",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_estado_check",
+  "definicion": "CHECK ((estado = ANY (ARRAY['vigente'::text, 'anulada'::text])))",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_marca_id_fkey",
+  "definicion": "FOREIGN KEY (marca_id) REFERENCES retail.marcas(id)",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_monto_check",
+  "definicion": "CHECK ((monto > (0)::numeric))",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_papel_id_fkey",
+  "definicion": "FOREIGN KEY (papel_id) REFERENCES retail.compra_papeles(id)",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_prendas_check",
+  "definicion": "CHECK (((prendas >= 1) AND (prendas <= 2000)))",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_sticker_check",
+  "definicion": "CHECK (((sticker >= 1) AND (sticker <= 999999)))",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_ubicacion_destino_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_destino_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
+  "conname": "compra_bolsas_una_por_tienda",
+  "definicion": "UNIQUE (papel_id, ubicacion_destino_id)",
+  "tabla": "retail.compra_bolsas"
+ },
+ {
   "conname": "compra_cierres_cerrado_por_fkey",
   "definicion": "FOREIGN KEY (cerrado_por) REFERENCES personas(id)",
   "tabla": "retail.compra_cierres"
@@ -3340,8 +3390,8 @@
   "tabla": "retail.compra_items"
  },
  {
-  "conname": "compra_items_prenda_o_categoria_marca",
-  "definicion": "CHECK (((producto_id IS NOT NULL) OR ((categoria_id IS NOT NULL) AND (marca_id IS NOT NULL))))",
+  "conname": "compra_items_prenda_o_categoria",
+  "definicion": "CHECK (((producto_id IS NOT NULL) OR (categoria_id IS NOT NULL)))",
   "tabla": "retail.compra_items"
  },
  {
@@ -8661,7 +8711,7 @@
  },
  {
   "conname": "orden_compra_items_rasgos",
-  "definicion": "CHECK (((rasgos IS NULL) OR (((cardinality(rasgos) >= 1) AND (cardinality(rasgos) <= 4)) AND (rasgos <@ ARRAY['nadie_la_tiene'::text, 'en_tendencia'::text, 'tela_que_se_nota'::text, 'marca_conocida'::text]))))",
+  "definicion": "CHECK (((rasgos IS NULL) OR ((cardinality(rasgos) >= 1) AND (cardinality(rasgos) <= 20))))",
   "tabla": "retail.orden_compra_items"
  },
  {
@@ -12281,7 +12331,7 @@
  },
  {
   "conname": "producto_rasgos_producto_id_fkey",
-  "definicion": "FOREIGN KEY (producto_id) REFERENCES retail.productos(id)",
+  "definicion": "FOREIGN KEY (producto_id) REFERENCES retail.productos(id) ON DELETE CASCADE",
   "tabla": "retail.producto_rasgos"
  },
  {
@@ -12773,6 +12823,41 @@
   "conname": "proveedores_produccion_titular_cuenta_check",
   "definicion": "CHECK (((titular_cuenta IS NULL) OR ((char_length(titular_cuenta) >= 2) AND (char_length(titular_cuenta) <= 120))))",
   "tabla": "retail.proveedores_produccion"
+ },
+ {
+  "conname": "rasgos_de_precio_ayuda",
+  "definicion": "CHECK (((ayuda IS NULL) OR (char_length(ayuda) <= 120)))",
+  "tabla": "retail.rasgos_de_precio"
+ },
+ {
+  "conname": "rasgos_de_precio_codigo",
+  "definicion": "CHECK ((codigo ~ '^[a-z][a-z0-9_]{1,39}$'::text))",
+  "tabla": "retail.rasgos_de_precio"
+ },
+ {
+  "conname": "rasgos_de_precio_nombre",
+  "definicion": "CHECK (((char_length(btrim(nombre)) >= 2) AND (char_length(btrim(nombre)) <= 40)))",
+  "tabla": "retail.rasgos_de_precio"
+ },
+ {
+  "conname": "rasgos_de_precio_origen",
+  "definicion": "CHECK ((origen = ANY (ARRAY['a_mano'::text, 'por_tejido'::text, 'por_marca'::text])))",
+  "tabla": "retail.rasgos_de_precio"
+ },
+ {
+  "conname": "rasgos_de_precio_pkey",
+  "definicion": "PRIMARY KEY (codigo)",
+  "tabla": "retail.rasgos_de_precio"
+ },
+ {
+  "conname": "rasgos_de_precio_puntos",
+  "definicion": "CHECK (((puntos >= 0) AND (puntos <= 10)))",
+  "tabla": "retail.rasgos_de_precio"
+ },
+ {
+  "conname": "rasgos_de_precio_registrado_por_fkey",
+  "definicion": "FOREIGN KEY (registrado_por) REFERENCES personas(id)",
+  "tabla": "retail.rasgos_de_precio"
  },
  {
   "conname": "rebaja_cajones_etiqueta_id_fkey",

@@ -384,6 +384,11 @@
   "relkind": "r",
   "rls": true
  },
+ "compra_bolsas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "compra_cierres": {
   "forzado": false,
   "relkind": "r",
@@ -1490,6 +1495,11 @@
   "rls": true
  },
  "proveedores_produccion": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "rasgos_de_precio": {
   "forzado": false,
   "relkind": "r",
   "rls": true
