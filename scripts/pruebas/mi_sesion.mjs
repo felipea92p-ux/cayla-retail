@@ -11,6 +11,9 @@
  *     consulta con sus tres preguntas por fila (el cuerpo de 20260929140000).
  *   · Permisos: `fn_mi_sesion` es puerta (security definer, la llama `authenticated`, no `anon`); `fn_modulos_de` es regla (nadie
  *     de afuera la ejecuta).
+ *   · `fn_mi_sede_de_partida()` (ADR-0720, act. 2026-11-28; migración 20261128225000), la tienda donde trabaja la persona de la sesión
+ *     para el aviso de sede de Apartar: la asignada para quien la tiene, y `null` para el líder sin sede (aunque el resumen le dé la
+ *     tienda de relleno), para una terminal y sin persona. Es puerta como `fn_mi_sesion`.
  *
  * LAS CUENTAS. Las cuentas de prueba del tema de la web (`tema/cuentas.mjs`: admin, integrante, terminal de ventas, terminal administrativa, rol
  * personalizado) y las raras que la web también tiene que leer bien: un líder que no es Admin, un líder sin sede asignada, una
@@ -235,6 +238,43 @@ CUENTAS.forEach(([nombre], k) => {
   else mal("las cuentas dan respuestas distintas entre sí", `solo ${distintas} respuestas distintas de ${CUENTAS.length}: ¿el preludio creó las cuentas?`);
 }
 
+// La sede de partida (ADR-0720, act. 2026-11-28): la que el aviso de Apartar compara con la tienda elegida. Lo que importa es el
+// líder sin sede: el resumen le da una tienda de relleno para que el ERP abra en algún lado, y el aviso no debe tomarla por suya.
+{
+  const SIN_SEDE = new Set([NUEVAS.liderSinSede, NUEVAS.terminalVentas, NUEVAS.personaYTerminal, NUEVAS.sinFila, null]);
+  const CON_TRUJILLO = new Set([NUEVAS.liderSinAdmin, NUEVAS.rolPropio]);
+  const porCuentaSede = CUENTAS.map(
+    ([, uid]) => `${sesionDe(uid)}set local role authenticated;
+select coalesce(retail.fn_mi_sede_de_partida()::text, 'null') || '|' || coalesce((select r.ubicacion_id::text from retail.fn_persona_actual_resumen() r limit 1), 'null');
+reset role;`
+  ).join("\n");
+  let filas;
+  try {
+    filas = psql(`${PRELUDIO}\nselect (select tru from ids)::text;\n${porCuentaSede}\nrollback;`).trim().split("\n");
+  } catch (e) {
+    filas = null;
+    mal("fn_mi_sede_de_partida responde a cada cuenta", (e.stderr ?? e.message).split("\n").find((l) => l.includes("ERROR")) ?? e.message);
+  }
+  if (filas) {
+    const [tru, ...resto] = filas;
+    CUENTAS.forEach(([nombre, uid], k) => {
+      const [partida, resumen] = (resto[k] ?? "").split("|");
+      if (SIN_SEDE.has(uid)) {
+        if (partida === "null") bien(`${nombre}: sin sede de partida (null)${resumen !== "null" ? `, aunque el resumen le dé una tienda` : ""}`);
+        else mal(`${nombre}: sin sede de partida`, `obtenido: ${partida}`);
+      } else if (CON_TRUJILLO.has(uid)) {
+        if (partida === tru) bien(`${nombre}: su sede de partida es la asignada (Trujillo)`);
+        else mal(`${nombre}: su sede de partida es la asignada (Trujillo)`, `obtenido: ${partida}, esperaba ${tru}`);
+      }
+    });
+    // El caso que motivó la función: el resumen y la sede de partida dicen cosas distintas para el líder sin sede.
+    const k = CUENTAS.findIndex(([, uid]) => uid === NUEVAS.liderSinSede);
+    const [partida, resumen] = (resto[k] ?? "").split("|");
+    if (partida === "null" && resumen !== "null") bien("líder sin sede: el resumen le da una tienda de relleno y la sede de partida no la toma");
+    else mal("líder sin sede: el resumen le da una tienda de relleno y la sede de partida no la toma", `partida ${partida}, resumen ${resumen}`);
+  }
+}
+
 // Permisos: la sesión es puerta; la regla no la ejecuta nadie de afuera.
 {
   const r = psql(`
@@ -249,6 +289,12 @@ select has_function_privilege('authenticated', p.oid, 'execute')::text || '|' ||
   else mal("fn_mi_sesion es puerta", `obtenido: ${r[0]}`);
   if (r[1] === "false|false") bien("fn_modulos_de no la ejecuta nadie de afuera (ni authenticated ni anon)");
   else mal("fn_modulos_de no la ejecuta nadie de afuera", `obtenido: ${r[1]}`);
+  const p = psql(`
+select p.prosecdef::text || '|' || coalesce(array_to_string(p.proconfig, ';'), '-') || '|'
+       || has_function_privilege('authenticated', p.oid, 'execute')::text || '|' || has_function_privilege('anon', p.oid, 'execute')::text
+  from pg_proc p where p.oid = 'retail.fn_mi_sede_de_partida()'::regprocedure;`).trim();
+  if (p === "true|search_path=retail, public, extensions|true|false") bien("fn_mi_sede_de_partida es puerta: security definer con su search_path, la llama authenticated y no anon");
+  else mal("fn_mi_sede_de_partida es puerta", `obtenido: ${p}`);
 }
 
 console.log(`\n${casos - fallas}/${casos} casos en verde${fallas ? ` — ${fallas} en rojo` : ""} (base: ${BASE})`);

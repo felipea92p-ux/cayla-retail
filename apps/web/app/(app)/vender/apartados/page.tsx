@@ -50,7 +50,7 @@ async function Apartados({ desdeTicket, abrir }: { desdeTicket: string | null; a
   const cargaOfertasGrupo = leerOfertasDeGrupoVigentes(supabase, persona.ubicacionId);
   // «Gastar un monto y ahorrar» (actividad 8): los montos de hoy, con sus escalones. Igual de secundarios.
   const cargaOfertasMonto = leerOfertasDeMontoVigentes(supabase, persona.ubicacionId);
-  const [datos, variantes, caja, stockAqui, resCampanas, resStockSedes, ubicaciones, resRedondeo, preciosSede, canales, resOfertasGrupo, resOfertasMonto] = await Promise.all([
+  const [datos, variantes, caja, stockAqui, resCampanas, resStockSedes, ubicaciones, resRedondeo, preciosSede, canales, resOfertasGrupo, resOfertasMonto, resPartida] = await Promise.all([
     // El Historial abre en los últimos 30 días de lo cerrado (Felipe 2026-10-10); lo abierto sale siempre.
     getApartadosDeTienda(persona.ubicacionId, { desde: rangoDelPeriodo(PERIODO_DE_FABRICA, hoyLima()).desde ?? undefined, abrir }),
     // Lo que se ofrece AQUÍ (ADR-0505): sin las prendas de CLAURE fuera de Lima.
@@ -71,8 +71,13 @@ async function Apartados({ desdeTicket, abrir }: { desdeTicket: string | null; a
     getCanalesDeLaCuenta(),
     cargaOfertasGrupo,
     cargaOfertasMonto,
+    // El aviso de sede (ADR-0720, act. 2026-11-28): la tienda donde TRABAJA quien aparta, para preguntarle «¿Estás en …?» si eligió otra.
+    // No es `persona.sedePropiaId`: a un líder sin sede el marco le da la primera tienda de relleno. Si la función todavía no está en esa
+    // base (o no responde), su error se lee como «no se sabe» y Apartar no pregunta: nada más depende de ella.
+    supabase.rpc("fn_mi_sede_de_partida"),
   ]);
   const preciosAqui = preciosSede[persona.ubicacionId] ?? {};
+  const tiendaPropia = !resPartida.error && resPartida.data ? ubicaciones.find((u) => u.id === resPartida.data) : undefined;
   const ofertasGrupo = resOfertasGrupo.error ? {} : ofertasDeGrupoDeFilas(resOfertasGrupo.data);
   const filasMonto = resOfertasMonto.error ? [] : (resOfertasMonto.data ?? []);
 
@@ -144,6 +149,8 @@ async function Apartados({ desdeTicket, abrir }: { desdeTicket: string | null; a
         lineasDesdeTicket={leerPrendasDeUrl(desdeTicket)}
         redondeoEfectivo={resRedondeo.data === true}
         canales={canales}
+        sedePropia={tiendaPropia ? { id: tiendaPropia.id, nombre: tiendaPropia.nombre } : null}
+        personaId={persona.personaId}
       />
     </TrabajoPorSede>
   );
