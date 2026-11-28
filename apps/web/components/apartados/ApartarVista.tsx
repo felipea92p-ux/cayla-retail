@@ -68,7 +68,7 @@ import { useTopeDelCobro } from "@/components/apartados/useTopeDelCobro";
 import { detalleDelCliente, esperaDeBusqueda, formaDelCliente, sigueEnElPie } from "@/lib/apartar-cliente";
 import { adelantoDicho, devolucionDicha } from "@/lib/apartar-adelanto";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
-import { prendaDicha } from "@/lib/lista-dicha";
+import { listaDicha, prendaDicha } from "@/lib/lista-dicha";
 import { PedirYApartarModal } from "@/components/PedirYApartarModal";
 import { ApartadoRegistradoModal } from "@/components/apartados/ModalesApartado";
 import { Aviso } from "@/components/ui/Aviso";
@@ -105,7 +105,9 @@ const MQ_APILADO = "(max-width: 1023.98px)";
 const CAMPOS_CON_FORMATO = new Set(["celular", "dni", "ruc", "devolucion", "direccionEnvio"]);
 
 /** «Terracota · M»: la variante en una línea, para que dos tallas del mismo modelo no se lean iguales en el ticket. */
-const variante = (p: { color: string | null; talla: string | null }) => [p.color, p.talla].filter(Boolean).join(" · ");
+// «Hueso, talla S» y «Blusa Emma, hueso, talla S» (ADR-0716): cada dato dice qué es.
+const variante = (p: { color: string | null; talla: string | null }) => prendaDicha({ color: p.color, talla: p.talla });
+const prendaEntera = (p: { referencia: string; color: string | null; talla: string | null }) => prendaDicha({ nombre: p.referencia, color: p.color, talla: p.talla });
 
 /** Una prenda del buscador de Apartados: la del Punto de venta más lo que esta tienda tiene en su ALMACÉN. Solo se
  *  aparta lo del piso (ADR-0141), pero si la prenda está atrás la colaboradora tiene que saberlo para traerla. */
@@ -279,7 +281,7 @@ export function ApartarVista({
   const [desdeTicket] = useState(() =>
     lineasApartables(
       lineasIniciales ?? [],
-      new Map(prendasProp.map((p) => [p.varianteId, { stockAqui: p.stockAqui, nombre: [p.referencia, p.color, p.talla].filter(Boolean).join(" · ") }])),
+      new Map(prendasProp.map((p) => [p.varianteId, { stockAqui: p.stockAqui, nombre: prendaEntera(p) }])),
     ),
   );
   const [mensaje, setMensaje] = useState<{ tono: "ok" | "error" | "info"; texto: string } | null>(() =>
@@ -537,12 +539,12 @@ export function ApartarVista({
     if (!silencioso) escaner.current?.focus();
     const enTicket = lineas.find((l) => l.varianteId === varianteId)?.cantidad ?? 0;
     if (p.stockAqui - enTicket <= 0) {
-      if (!silencioso) setMensaje({ tono: "error", texto: `${p.referencia} ${variante(p)}: no queda disponible en ${ubicacionEtiqueta} (lo que hay ya está vendido o apartado para otro cliente).` });
+      if (!silencioso) setMensaje({ tono: "error", texto: `${prendaEntera(p)}: no queda disponible en ${ubicacionEtiqueta} (lo que hay ya está vendido o apartado para otro cliente).` });
       return enTicket > 0 ? "tope" : (p.almacenAqui ?? 0) > 0 ? "en_almacen" : "agotada";
     }
     setLineas((ls) => (enTicket ? ls.map((l) => (l.varianteId === varianteId ? { ...l, cantidad: l.cantidad + 1 } : l)) : [...ls, { varianteId, cantidad: 1 }]));
     setPaso("ticket");
-    if (!silencioso) setMensaje({ tono: "ok", texto: `Agregada: ${p.referencia} ${variante(p)}` });
+    if (!silencioso) setMensaje({ tono: "ok", texto: `Agregada: ${prendaEntera(p)}` });
     return "agregada";
   }
 
@@ -557,7 +559,7 @@ export function ApartarVista({
       codigo,
       clave: v.varianteId,
       ...(estado === "agregada" ? { lleva: antes + 1 } : {}),
-      nombre: [v.referencia, v.talla].filter(Boolean).join(" · "),
+      nombre: prendaDicha({ nombre: v.referencia, talla: v.talla }),
       prenda: { referencia: v.referencia, detalle: variante(v), precio: precioFinal(v), fotoUrl: v.fotoUrl },
       almacen: v.almacenAqui,
     };
@@ -639,12 +641,12 @@ export function ApartarVista({
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold text-tinta">{v.referencia}</span>
             <span className="block truncate text-sm text-tinta/60">
-              {[v.talla, v.color].filter(Boolean).join("/")} · {codigoPrenda(v)}
+              {variante(v)} ({codigoPrenda(v)})
             </span>
             <span className="mt-0.5 block text-sm @[19rem]:hidden">
               <span className="font-semibold tabular-nums text-tinta">{money(precioFinal(v))}</span>
               <span className={puede ? "text-tinta/60" : atras ? "text-ambar-profundo" : "text-rojo-profundo"}>
-                {" · "}
+                {", "}
                 {puede ? `${v.stockAqui} disp.` : atras ? `${atras} en el almacén` : "sin disponible aquí"}
               </span>
             </span>
@@ -876,7 +878,7 @@ export function ApartarVista({
     if (fila) {
       const a = apartadoDeFila(fila as unknown as Record<string, unknown>);
       setRegistrado({ apartado: a, vuelto });
-      avisar.exito(`Apartado de ${money(a.adelanto)} registrado`, { detalle: esConstancia(a) ? `Constancia ${a.codigo}` : `${a.comprobanteAnticipo} · ${a.codigo}` });
+      avisar.exito(`Apartado de ${money(a.adelanto)} registrado`, { detalle: `${esConstancia(a) ? `Constancia ${a.codigo}` : `Boleta ${a.comprobanteAnticipo}`}. Ya está en Pendientes.` });
     } else {
       avisar.exito("Apartado registrado");
     }
@@ -1035,7 +1037,7 @@ export function ApartarVista({
               </dl>
               {tiendasConPrenda.length > 0 && (
                 <div className="mt-3 space-y-2 rounded-xl bg-ambar/10 p-3 text-sm text-ambar-profundo">
-                  <p><b>No queda en {ubicacionEtiqueta}.</b> {tiendasConPrenda.map((t) => `${t.nombre} tiene ${t.cantidad}`).join(" · ")}.</p>
+                  <p><b>No queda en {ubicacionEtiqueta}.</b> {listaDicha(tiendasConPrenda.map((t) => `${t.nombre} tiene ${t.cantidad}`))}.</p>
                   <div className="flex flex-wrap gap-1.5">
                     {tiendasConPrenda.map((t) => (
                       <button key={t.id} type="button" onClick={() => setPedir({ prenda: p!, tienda: t })} className="btn-cayla btn-secundario h-8 px-2.5 text-xs leading-tight">
@@ -1167,6 +1169,7 @@ export function ApartarVista({
                             guiaDueno="apartar.dueno"
                             sinStock
                             sinPorcentaje
+                            detalleDicho
                             pie={
                               <>
                                 {grupos.porVariante.get(l.varianteId) && <PieDeGrupo g={grupos.porVariante.get(l.varianteId)!} />}
@@ -1688,7 +1691,7 @@ export function ApartarVista({
           prendas={porId}
           nombreDe={(id) => {
             const p = porId.get(id);
-            return p ? [p.referencia, variante(p)].filter(Boolean).join(" · ") : "Prenda";
+            return p ? prendaEntera(p) : "Prenda";
           }}
           elegidasAlAbrir={hojaDescuento}
           onAplicar={setDescuentos}

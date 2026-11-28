@@ -22,15 +22,15 @@ export const useCanalesDeApartados = () => useContext(Contexto);
 /** ¿Es un apartado de un canal online (no de la tienda física)? */
 export const esDeCanalOnline = (a: Pick<Apartado, "canal">) => a.canal !== "tienda";
 
-/** La marca de un apartado de un canal online: «TikTok · Envío por despachar». Nada si es de la tienda. */
+/** La marca de un apartado de un canal online: «TikTok (envío)». Nada si es de la tienda. */
 export function CanalChip({ a, className = "" }: { a: Pick<Apartado, "canal" | "modoEntrega" | "enviadoEn">; className?: string }) {
   const canales = useCanalesDeApartados();
   if (!esDeCanalOnline(a)) return null;
   const Icono = a.modoEntrega === "envio" ? (a.enviadoEn ? PackageCheck : Truck) : null;
   return (
-    <Chip tono="pizarra" versalitas={false} className={`max-w-full ${className}`} title={`Venta por ${nombreDeCanal(canales, a.canal)} · ${textoDeEntrega(a)}`}>
+    <Chip tono="pizarra" versalitas={false} className={`max-w-full ${className}`} title={`Venta por ${nombreDeCanal(canales, a.canal)}, ${textoDeEntrega(a).toLocaleLowerCase("es")}`}>
       {Icono && <Icono aria-hidden className="h-3 w-3 shrink-0" />}
-      <span className="min-w-0 truncate">{nombreDeCanal(canales, a.canal)} · {textoCortoDeEntrega(a)}</span>
+      <span className="min-w-0 truncate">{nombreDeCanal(canales, a.canal)} ({textoCortoDeEntrega(a).toLocaleLowerCase("es")})</span>
     </Chip>
   );
 }

@@ -68,6 +68,30 @@ const MODULOS: readonly Modulo[] = [
       "lib/cuenta-en-frase.ts",
     ],
   },
+  {
+    // Felipe aprobó la Mínima con esta regla adentro (ADR-0720, decisión 7, 2026-11-28).
+    nombre: "Apartados (Apartar, Pendientes e Historial)",
+    desde: "2026-11-28",
+    rutas: [
+      "app/(app)/vender/apartados",
+      "components/apartados",
+      "lib/separaciones.ts",
+      "lib/separaciones-reglas.ts",
+      "lib/apartados-historial.ts",
+      "lib/apartados-pendientes.ts",
+      "lib/apartados-pestanas.ts",
+      "lib/apartados-hojas.ts",
+      "lib/apartados-cambio-de-sede.ts",
+      "lib/apartar-cliente.ts",
+      "lib/apartar-adelanto.ts",
+      "lib/apartar-descuento-reglas.ts",
+      "lib/apartar-desde-ticket.ts",
+      "lib/apartar-ofertas-al-dia.ts",
+      "lib/apartado-detalle-reglas.ts",
+      "lib/historial-apartados-reglas.ts",
+      "lib/recibo-apartado-reglas.ts",
+    ],
+  },
 ];
 
 const PUNTO_MEDIO = /·|\\u00b7|\\xb7|&middot;|&#183;|&#xb7;/i;

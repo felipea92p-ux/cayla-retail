@@ -25,6 +25,7 @@ import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { firmar } from "@/lib/responsable-reglas";
 import { useResponsable } from "@/lib/useResponsable";
 import { diaLima, horaLima, sumarDias } from "@/lib/fechas-lima";
+import { prendaDicha } from "@/lib/lista-dicha";
 import { NOMBRE_METODO } from "@/lib/recibo-reglas";
 import { EXTENSIONES_MAX, estadoVisible, formatoCelular, type Apartado } from "@/lib/separaciones-reglas";
 import {
@@ -43,8 +44,11 @@ import {
 
 export type { ModoDetalle } from "@/lib/apartado-detalle-reglas";
 
-/** «jue, 25 sep · 16:34»: el día y la hora exactos de Lima. */
-const cuando = (instante: string) => [fechaCorta(diaLima(instante)), horaLima(instante)].filter(Boolean).join(" · ");
+/** «jue, 25 sep a las 16:34»: el día y la hora exactos de Lima. */
+const cuando = (instante: string) => {
+  const hora = horaLima(instante);
+  return hora ? `${fechaCorta(diaLima(instante))} a las ${hora}` : fechaCorta(diaLima(instante));
+};
 
 /**
  * El detalle de UN apartado (ADR-0414, Felipe 2026-10-15): al tocar una fila del Historial se abre con todo lo que pasó —cada pago con su
@@ -108,8 +112,8 @@ export function DetalleApartadoModal({
   const titulo = modo === "abonar" ? "Registrar abono" : modo === "aplazar" ? "Aplazar el apartado" : modo === "enviar" ? "Marcar como enviado" : `${a.nombres} ${a.apellidos}`;
   const subtitulo =
     modo === "ver"
-      ? [a.codigo, a.celular && formatoCelular(a.celular), a.dni && `DNI ${a.dni}`].filter(Boolean).join(" · ")
-      : `${a.nombres} ${a.apellidos} · ${a.codigo} · la prenda sigue guardada`;
+      ? [`Apartado ${a.codigo}`, a.celular && `celular ${formatoCelular(a.celular)}`, a.dni && `DNI ${a.dni}`].filter(Boolean).join(", ")
+      : `Apartado ${a.codigo} de ${a.nombres} ${a.apellidos}`;
 
   return (
     <Modal titulo={titulo} subtitulo={subtitulo} onClose={onClose} tamano="mediana" conCerrar={modo === "ver"} bloqueado={ocupado} alCerrarEnfocar={alCerrarEnfocar}>
@@ -187,7 +191,7 @@ function VistaDetalle({
             {abierto ? (
               <>
                 Vence el <b className="font-semibold text-tinta">{fechaCorta(a.venceEl)}</b>
-                {a.extensiones > 0 && ` · aplazado ${a.extensiones} de ${EXTENSIONES_MAX} veces`}
+                {a.extensiones > 0 && ` (aplazado ${a.extensiones} de ${EXTENSIONES_MAX} veces)`}
               </>
             ) : (
               `Apartado el ${fechaCorta(diaLima(a.creadaEn))}`
@@ -198,9 +202,9 @@ function VistaDetalle({
         <dl className="grid grid-cols-3 gap-3 tabular-nums">
           {[
             { t: "Total", v: a.total },
-            { t: "Pagó", v: a.adelanto },
+            { t: "Ya pagó", v: a.adelanto },
             {
-              t: abierto ? "Falta" : a.estado === "entregada" ? "Cobrado al recoger" : "Por devolver",
+              t: abierto ? "Le falta" : a.estado === "entregada" ? "Cobrado al recoger" : "Por devolver",
               v: abierto ? a.saldo : a.estado === "entregada" ? a.total - a.adelanto : a.estado === "liberada" ? a.adelanto : 0,
             },
           ].map((x, i) => (
@@ -233,7 +237,7 @@ function VistaDetalle({
               {a.enviadoEn ? (
                 <p className="text-sm text-tinta/60">
                   Se envió el {fechaCorta(diaLima(a.enviadoEn))}
-                  {a.guiaEnvio ? ` · ${a.guiaEnvio}` : ""}.
+                  {a.guiaEnvio ? ` (${a.guiaEnvio})` : ""}.
                 </p>
               ) : (
                 abierto && (
@@ -261,7 +265,10 @@ function VistaDetalle({
                 <FotoPrenda fotoUrl={v?.fotoUrl} referencia={pr.referencia} colorHex={v?.colorHex} categoria={v?.categoria} categoriaPrefijo={v?.categoriaPrefijo} categoriaFamilia={v?.categoriaFamilia} ancho={36} className="w-9" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-tinta">{pr.referencia}</p>
-                  <p className="text-sm text-tinta/60">{[v?.color, v?.talla].filter(Boolean).join(" · ") || pr.sku} · {pr.cantidad} u.</p>
+                  <p className="text-sm text-tinta/60">
+                    {prendaDicha({ color: v?.color, talla: v?.talla }) || pr.sku}
+                    {pr.cantidad > 1 && `, ${pr.cantidad} unidades`}
+                  </p>
                 </div>
                 <ImporteDePrenda prenda={pr} />
                 <DescuentoDePrenda prenda={pr} conArgumento className="mt-1.5 basis-full pl-12" />
@@ -344,7 +351,8 @@ function FilaEvento({ e, ultimo }: { e: EventoApartado; ultimo: boolean }) {
       const partes: string[] = [];
       if (e.pago.recibido !== null && e.pago.recibido > e.pago.monto) partes.push(`pagó con ${money(e.pago.recibido)}, vuelto ${money(e.pago.recibido - e.pago.monto)}`);
       if (e.pago.diasEspera > 0 && e.pago.venceDespues) partes.push(`se le esperó ${e.pago.diasEspera} días más, hasta el ${fechaCorta(e.pago.venceDespues)}`);
-      nota = partes.join(" · ") || null;
+      // Cada parte, su frase (ADR-0716): «Pagó con S/100.00, vuelto S/34.00. Se le esperó 2 días más, hasta el jue, 3 dic.»
+      nota = partes.length ? `${partes.map((x) => x.charAt(0).toLocaleUpperCase("es") + x.slice(1)).join(". ")}.` : null;
       monto = money(e.pago.monto);
       verbo = "cobró";
       break;
@@ -352,7 +360,7 @@ function FilaEvento({ e, ultimo }: { e: EventoApartado; ultimo: boolean }) {
     case "aplazo":
       icono = <CalendarClock className="h-3.5 w-3.5" aria-hidden />;
       titulo = `Se aplazó al ${fechaCorta(e.venceDespues)}`;
-      nota = `Antes vencía el ${fechaCorta(e.venceAntes)} · ${textoDiasMas(e.venceAntes, e.venceDespues)}`;
+      nota = `Antes vencía el ${fechaCorta(e.venceAntes)} (${textoDiasMas(e.venceAntes, e.venceDespues)})`;
       verbo = "aplazó";
       break;
     case "aviso":
@@ -386,8 +394,8 @@ function FilaEvento({ e, ultimo }: { e: EventoApartado; ultimo: boolean }) {
       <div className="min-w-0 pt-0.5">
         <p className="text-sm font-semibold text-tinta">{titulo}</p>
         <p className="text-sm text-tinta/60 tabular-nums">
-          {cuando(e.fecha)}
-          {e.por && ` · ${verbo} ${e.por}`}
+          {/* Quién y cuándo, en frase (ADR-0716, caso 1): «Cobró Micaela, el jue, 3 dic a las 11:20». */}
+          {e.por ? `${verbo.charAt(0).toLocaleUpperCase("es") + verbo.slice(1)} ${e.por}, el ${cuando(e.fecha)}` : cuando(e.fecha)}
         </p>
         {nota && <p className="text-sm text-tinta/60">{nota}</p>}
       </div>
@@ -537,9 +545,9 @@ function AplazarFormulario({
       </CampoGuiado>
 
       <PieGuia guia={guia} />
-      <PieAcciones>
+      <PieAcciones className="pie-hoja-fijo">
         <Boton type="button" peso="fantasma" onClick={onCancelar} disabled={enviando}>
-          Cancelar
+          Mejor no
         </Boton>
         <Boton
           type="button"
@@ -620,7 +628,7 @@ function EnviarFormulario({
             maxLength={120}
             autoComplete="off"
             // sugerir-fijo: la guía o la agencia no dependen de nada elegido antes
-            placeholder="Olva Courier · guía 998877"
+            placeholder="Olva Courier, guía 998877"
             className="caja-campo-input"
           />
         </Campo>
@@ -631,9 +639,9 @@ function EnviarFormulario({
       </CampoGuiado>
 
       <PieGuia guia={guia} />
-      <PieAcciones>
+      <PieAcciones className="pie-hoja-fijo">
         <Boton type="button" peso="fantasma" onClick={onCancelar} disabled={enviando}>
-          Cancelar
+          Mejor no
         </Boton>
         <Boton
           type="button"
