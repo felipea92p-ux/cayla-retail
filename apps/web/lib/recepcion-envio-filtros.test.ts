@@ -29,6 +29,8 @@ const base: EnvioPorAbrir = {
   proveedores: ["Textiles Andina"],
   marcas: [],
   creadoPorMi: false,
+  bolsas: 0,
+  stickers: [],
 };
 const envio = (id: string, o: Partial<EnvioPorAbrir> = {}): FilaPorRecibir => ({ tipo: "envio", envio: { ...base, id, ...o } });
 const orden = (ordenId: string, o: Partial<OrdenDirecta> = {}): FilaPorRecibir => ({
