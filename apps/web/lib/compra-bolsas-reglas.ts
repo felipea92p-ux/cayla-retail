@@ -24,10 +24,96 @@ export type ApunteBolsa = {
   total: string;
   prendas: string;
   pago: PagoCompra;
-  tiendaId: string | null;
+  /** Una o varias (Felipe 2026-11-28). Con varias, cada una lleva su bolsa: sus prendas, su parte del ticket y su sticker (`reparto`). */
+  tiendaIds: string[];
   tipo: TipoPapel | null;
+  /** El sticker de la bolsa cuando va a una sola tienda. */
   sticker: string;
+  /** Lo que la persona escribió de cada bolsa cuando van a varias tiendas; lo que no escribió lo pone `repartoVigente`. */
+  reparto: Reparto;
 };
+
+/** Una bolsa del reparto, como se ve en su fila. */
+export type FilaReparto = { prendas: string; monto: string; sticker: string };
+/** Lo que la persona escribió en cada fila del reparto, por tienda. */
+export type Reparto = Record<string, Partial<FilaReparto>>;
+
+const centimos = (n: number) => Math.round(n * 100);
+const deCentimos = (c: number) => (c / 100).toFixed(2);
+
+/**
+ * El reparto que se ve: lo escrito por la persona y, donde no escribió, lo que se reparte solo (Felipe 2026-11-28). Las prendas, parejas
+ * entre las tiendas (la primera se lleva lo que sobra); el monto, por prendas (la última se lleva el céntimo que sobra), para que la suma
+ * dé el ticket mientras nadie lo cambie. Un ticket con precios distintos se corrige a mano: la suma lo dice.
+ */
+export function repartoVigente(tiendaIds: readonly string[], prendasTotal: string, total: string, escrito: Reparto): Record<string, FilaReparto> {
+  const n = tiendaIds.length;
+  const totalPrendas = leerPrendas(prendasTotal);
+  const prendasDe = (i: number, id: string): string => {
+    const e = escrito[id]?.prendas;
+    if (e !== undefined) return e;
+    if (totalPrendas === null || n === 0) return "";
+    return String(Math.floor(totalPrendas / n) + (i === 0 ? totalPrendas % n : 0));
+  };
+  const prendas = tiendaIds.map((id, i) => prendasDe(i, id));
+  const totalCentimos = (() => {
+    const t = leerMontoPlata(total);
+    return t === null ? null : centimos(t);
+  })();
+  const cuenta = prendas.map((p) => leerPrendas(p));
+  const sumaPrendas = cuenta.every((c) => c !== null) ? cuenta.reduce((a, c) => a + (c ?? 0), 0) : null;
+  // Sin el total o sin las prendas de todas, el monto que no se escribió queda vacío: no se inventa.
+  const repartibles = tiendaIds.map((id) => escrito[id]?.monto === undefined);
+  const yaEscrito = tiendaIds.reduce((a, id) => {
+    const m = escrito[id]?.monto;
+    const v = m === undefined ? 0 : leerMontoPlata(m);
+    return a + (v === null ? 0 : centimos(v));
+  }, 0);
+  const prendasRepartibles = tiendaIds.reduce((a, _, i) => a + (repartibles[i] ? (cuenta[i] ?? 0) : 0), 0);
+  const quedan = totalCentimos === null ? null : totalCentimos - yaEscrito;
+  const ultimaRepartible = repartibles.lastIndexOf(true);
+  let asignado = 0;
+  const filas: Record<string, FilaReparto> = {};
+  tiendaIds.forEach((id, i) => {
+    let monto = escrito[id]?.monto ?? "";
+    if (repartibles[i]) {
+      if (quedan === null || sumaPrendas === null || prendasRepartibles === 0 || quedan < 0) monto = "";
+      else if (i === ultimaRepartible) monto = deCentimos(quedan - asignado);
+      else {
+        const parte = Math.round((quedan * (cuenta[i] ?? 0)) / prendasRepartibles);
+        asignado += parte;
+        monto = deCentimos(parte);
+      }
+    }
+    filas[id] = { prendas: prendas[i], monto, sticker: escrito[id]?.sticker ?? "" };
+  });
+  return filas;
+}
+
+/** Lo que falta o está mal del reparto, en una frase. null si cada bolsa está completa y entre todas suman el ticket. */
+export function problemaReparto(tiendaIds: readonly string[], prendasTotal: string, total: string, filas: Record<string, FilaReparto>): string | null {
+  const vistos = new Set<number>();
+  let sumaPrendas = 0;
+  let sumaMonto = 0;
+  for (const id of tiendaIds) {
+    const f = filas[id];
+    const p = f ? leerPrendas(f.prendas) : null;
+    const m = f ? leerMontoPlata(f.monto) : null;
+    const s = f ? leerSticker(f.sticker) : null;
+    if (p === null) return "Escribe cuántas prendas lleva cada bolsa.";
+    if (m === null || m < 0) return "Escribe cuánto del ticket va en cada bolsa.";
+    if (s === null) return "Escribe el número del sticker de cada bolsa.";
+    if (vistos.has(s)) return `Cada bolsa lleva su propio sticker: el ${textoSticker(s)} está dos veces.`;
+    vistos.add(s);
+    sumaPrendas += p;
+    sumaMonto += centimos(m);
+  }
+  const tp = leerPrendas(prendasTotal);
+  const tm = leerMontoPlata(total);
+  if (tp !== null && sumaPrendas !== tp) return `Las bolsas suman ${sumaPrendas} prendas y el ticket dice ${tp}.`;
+  if (tm !== null && sumaMonto !== centimos(tm)) return `Las bolsas suman ${soles(sumaMonto / 100)} y el ticket dice ${soles(tm)}.`;
+  return null;
+}
 
 /** Lo que dice el sticker, como número: «0412» y «412» son el mismo. null si no es un número de 1 a 999 999. */
 export function leerSticker(texto: string): number | null {
@@ -92,6 +178,8 @@ export function camposBolsa(v: ApunteBolsa, r: Responsable): CampoDeGuia[] {
   const prendas = problemaPrendas(v.prendas);
   const pagado = v.pago.forma === "ahora" ? problemaPagado(v.pago.pagado, v.total) : null;
   const sticker = problemaSticker(v.sticker);
+  const varias = v.tiendaIds.length > 1;
+  const reparto = varias ? problemaReparto(v.tiendaIds, v.prendas, v.total, repartoVigente(v.tiendaIds, v.prendas, v.total, v.reparto)) : null;
   return [
     { id: "foto", nombre: "La foto del ticket", requerido: false, sugerido: v.tipo !== "sin_comprobante", hecho: v.conFoto, pendiente: "Tómale una foto al ticket." },
     { id: "marca", nombre: "La marca", requerido: true, hecho: v.marca !== null, pendiente: "Elige de qué marca es." },
@@ -103,9 +191,10 @@ export function camposBolsa(v: ApunteBolsa, r: Responsable): CampoDeGuia[] {
           { id: "medio", nombre: "Cómo pagaste", requerido: true, hecho: v.pago.medio !== null, pendiente: "Elige cómo pagaste." },
         ]
       : []),
-    { id: "tienda", nombre: "A qué tienda va", requerido: true, hecho: v.tiendaId !== null, pendiente: "Elige a qué tienda va." },
+    { id: "tienda", nombre: "A qué tienda va", requerido: true, hecho: v.tiendaIds.length > 0, pendiente: "Elige a qué tienda va." },
+    ...(varias ? [{ id: "reparto", nombre: "Cuánto va a cada tienda", requerido: true, hecho: reparto === null, pendiente: reparto ?? "" }] : []),
     { id: "tipo", nombre: "Qué papel te dieron", requerido: true, hecho: v.tipo !== null, pendiente: "Elige qué papel te dieron." },
-    { id: "sticker", nombre: "El número del sticker", requerido: true, hecho: sticker === null, pendiente: sticker ?? "" },
+    ...(varias ? [] : [{ id: "sticker", nombre: "El número del sticker", requerido: true, hecho: sticker === null, pendiente: sticker ?? "" }]),
     ...(r.esPersona ? [] : [{ id: "responsable", nombre: "Quién compró", requerido: true, hecho: r.listo, pendiente: r.motivo ?? "Elige quién compró." }]),
   ];
 }
@@ -129,7 +218,18 @@ export function apunteParaBase(v: ApunteBolsa): {
     p_monto: total,
     p_pagado: pagado,
     p_medio: pagado > 0 ? v.pago.medio : null,
-    p_bolsas: [{ destino_id: v.tiendaId!, prendas: leerPrendas(v.prendas) ?? 0, monto: total, sticker: leerSticker(v.sticker) ?? 0 }],
+    p_bolsas:
+      v.tiendaIds.length > 1
+        ? (() => {
+            const filas = repartoVigente(v.tiendaIds, v.prendas, v.total, v.reparto);
+            return v.tiendaIds.map((id) => ({
+              destino_id: id,
+              prendas: leerPrendas(filas[id].prendas) ?? 0,
+              monto: leerMontoPlata(filas[id].monto) ?? 0,
+              sticker: leerSticker(filas[id].sticker) ?? 0,
+            }));
+          })()
+        : [{ destino_id: v.tiendaIds[0], prendas: leerPrendas(v.prendas) ?? 0, monto: total, sticker: leerSticker(v.sticker) ?? 0 }],
   };
 }
 

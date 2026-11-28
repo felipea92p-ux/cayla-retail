@@ -6,7 +6,9 @@ import {
   leerPrendas,
   leerSticker,
   pendienteConElProveedor,
+  problemaReparto,
   problemaSticker,
+  repartoVigente,
   textoSticker,
   type ApunteBolsa,
 } from "./compra-bolsas-reglas";
@@ -17,9 +19,10 @@ const COMPLETO: ApunteBolsa = {
   total: "360",
   prendas: "24",
   pago: { forma: "ahora", pagado: "360", medio: "yape" },
-  tiendaId: "tru",
+  tiendaIds: ["tru"],
   tipo: "boleta",
   sticker: "0412",
+  reparto: {},
 };
 const PERSONA = { esPersona: true, listo: true, motivo: null };
 
@@ -101,5 +104,47 @@ describe("las bolsas que manda la base", () => {
       ]),
     ).toEqual([{ id: "b1", tienda: "Tienda Trujillo", sticker: 412, prendas: 24, monto: 360, marca: "Kero", envio: null }]);
     expect(leerBolsas(null)).toEqual([]);
+  });
+});
+
+describe("repartir entre tiendas (Felipe 2026-11-28)", () => {
+  it("las prendas se reparten parejas y el monto sigue a las prendas, sumando el ticket", () => {
+    expect(repartoVigente(["tru", "aqp"], "24", "360", {})).toEqual({
+      tru: { prendas: "12", monto: "180.00", sticker: "" },
+      aqp: { prendas: "12", monto: "180.00", sticker: "" },
+    });
+    // Tres tiendas: la primera se lleva la prenda que sobra; la última, el céntimo.
+    const tres = repartoVigente(["a", "b", "c"], "25", "100", {});
+    expect([tres.a.prendas, tres.b.prendas, tres.c.prendas]).toEqual(["9", "8", "8"]);
+    expect([tres.a.monto, tres.b.monto, tres.c.monto]).toEqual(["36.00", "32.00", "32.00"]);
+  });
+  it("lo que la persona escribe manda; el resto se reparte con lo que queda", () => {
+    const f = repartoVigente(["tru", "aqp"], "24", "360", { tru: { monto: "120" } });
+    expect(f.tru.monto).toBe("120");
+    expect(f.aqp.monto).toBe("240.00");
+  });
+  it("sin el total o sin las prendas, el monto no se inventa", () => {
+    expect(repartoVigente(["tru", "aqp"], "24", "", {}).tru.monto).toBe("");
+    expect(repartoVigente(["tru", "aqp"], "", "360", {}).tru).toEqual({ prendas: "", monto: "", sticker: "" });
+  });
+  it("dice qué falta: cada bolsa completa, stickers distintos y la suma del ticket", () => {
+    const ids = ["tru", "aqp"];
+    const ok = { tru: { prendas: "12", monto: "120", sticker: "419" }, aqp: { prendas: "12", monto: "240", sticker: "420" } };
+    expect(problemaReparto(ids, "24", "360", ok)).toBeNull();
+    expect(problemaReparto(ids, "24", "360", { ...ok, aqp: { ...ok.aqp, sticker: "" } })).toMatch(/sticker de cada bolsa/);
+    expect(problemaReparto(ids, "24", "360", { ...ok, aqp: { ...ok.aqp, sticker: "0419" } })).toMatch(/0419 está dos veces/);
+    expect(problemaReparto(ids, "24", "360", { ...ok, aqp: { ...ok.aqp, prendas: "10" } })).toMatch(/suman 22 prendas y el ticket dice 24/);
+    expect(problemaReparto(ids, "24", "360", { ...ok, aqp: { ...ok.aqp, monto: "200" } })).toMatch(/suman S\/\s320\.00 y el ticket dice S\/\s360\.00/);
+  });
+  it("con varias tiendas la guía pide el reparto en vez de un sticker, y la base recibe una bolsa por tienda", () => {
+    const v = { ...COMPLETO, tiendaIds: ["tru", "aqp"], sticker: "", reparto: { tru: { monto: "120", sticker: "419" }, aqp: { sticker: "420" } } };
+    const ids = camposBolsa(v, PERSONA).map((c) => c.id);
+    expect(ids).toContain("reparto");
+    expect(ids).not.toContain("sticker");
+    expect(camposBolsa(v, PERSONA).filter((c) => c.requerido && !c.hecho)).toEqual([]);
+    expect(apunteParaBase(v).p_bolsas).toEqual([
+      { destino_id: "tru", prendas: 12, monto: 120, sticker: 419 },
+      { destino_id: "aqp", prendas: 12, monto: 240, sticker: 420 },
+    ]);
   });
 });

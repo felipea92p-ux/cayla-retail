@@ -20,6 +20,8 @@ import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { subirFotoPapel } from "@/lib/compra-rapida-acciones";
 import { apuntarBolsas } from "@/lib/compra-bolsas-acciones";
 import type { DatosCompraRapida } from "@/lib/compra-rapida";
+import { leerMontoPlata } from "@/lib/monto-plata-reglas";
+import { soles } from "@/lib/compras-reglas";
 import {
   MEDIOS_PAGO_COMPRA,
   TIPOS_PAPEL,
@@ -36,8 +38,12 @@ import {
   apunteParaBase,
   camposBolsa,
   pendienteConElProveedor,
+  problemaReparto,
+  repartoVigente,
   textoSticker,
   type ApunteBolsa,
+  type FilaReparto,
+  type Reparto,
   type BolsaDelPapel,
   type MarcaDeLaBolsa,
 } from "@/lib/compra-bolsas-reglas";
@@ -52,6 +58,11 @@ const CUANDO: readonly { forma: PagoCompra["forma"]; nombre: string }[] = [
   { forma: "ahora", nombre: "Ahora" },
   { forma: "despues", nombre: "Después" },
 ];
+
+/** «Trujillo», «Trujillo y Arequipa», «Lima, Trujillo y Arequipa». */
+function unirConY(nombres: readonly string[]): string {
+  return nombres.length <= 1 ? (nombres[0] ?? "") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+}
 
 export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
   const router = useRouter();
@@ -68,7 +79,9 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
   const [pago, setPago] = useState<PagoCompra>(PAGO_INICIAL);
   // Lo pagado sigue al total hasta que la persona lo cambia (Felipe 2026-11-28: «que el monto se pueda modificar»).
   const [pagadoPropio, setPagadoPropio] = useState(false);
-  const [tiendaId, setTiendaId] = useState<string | null>(datos.tiendas.length === 1 ? datos.tiendas[0].id : null);
+  // Una o varias (Felipe 2026-11-28): con varias, cada tienda lleva su bolsa con su sticker (el reparto).
+  const [tiendaIds, setTiendaIds] = useState<string[]>(datos.tiendas.length === 1 ? [datos.tiendas[0].id] : []);
+  const [reparto, setReparto] = useState<Reparto>({});
   const [tipo, setTipo] = useState<TipoPapel | null>(null);
   const [sticker, setSticker] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -89,7 +102,12 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
     : null;
 
   const pagoVigente: PagoCompra = pago.forma === "ahora" && !pagadoPropio ? { ...pago, pagado: total } : pago;
-  const apunte: ApunteBolsa = { conFoto: archivo !== null, marca, total, prendas, pago: pagoVigente, tiendaId, tipo, sticker };
+  // Las tiendas en el orden de la pantalla, no en el que se tocaron.
+  const elegidas = datos.tiendas.map((t) => t.id).filter((id) => tiendaIds.includes(id));
+  const apunte: ApunteBolsa = { conFoto: archivo !== null, marca, total, prendas, pago: pagoVigente, tiendaIds: elegidas, tipo, sticker, reparto };
+  const varias = elegidas.length > 1;
+  const filas = varias ? repartoVigente(elegidas, prendas, total, reparto) : {};
+  const problemaDelReparto = varias ? problemaReparto(elegidas, prendas, total, filas) : null;
   const guia = useGuiaCampos(camposBolsa(apunte, { esPersona, listo: responsable.listo, motivo: responsable.motivo }), { enModal: false });
   const pendiente = pendienteConElProveedor(total, pagoVigente, marca ? nombreSinSociedad(marca.proveedorNombre) : null);
   const nombreTienda = (id: string | null) => nombreCortoTienda(datos.tiendas.find((t) => t.id === id)?.nombre ?? "");
@@ -135,7 +153,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
     setGuardando(false);
     if (!esPersona) responsable.despues(error);
     if (error) {
-      if (error.hint === "bolsa_sticker_repetido") guia.marcarError("sticker", error.message ?? "Ese sticker ya está en otra bolsa.");
+      if (error.hint === "bolsa_sticker_repetido") guia.marcarError(varias ? "reparto" : "sticker", error.message ?? "Ese sticker ya está en otra bolsa.");
       if (error.hint === "compra_rapida_otros_datos") {
         // Ya se guardó antes con otros datos (un corte, y después se cambió algo): esta hoja no puede repetirla con el mismo identificador.
         return setRechazo({ titulo: "Esta bolsa ya estaba guardada", texto: "Se guardó antes, con otros datos. Mírala en Mis compras.", tono: "atencion" });
@@ -146,7 +164,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
           : { titulo: "No se guardó", texto: traducirError(error, "guardar la bolsa"), tono: "error" },
       );
     }
-    setGuardada({ bolsas, tienda: nombreTienda(tiendaId) });
+    setGuardada({ bolsas, tienda: unirConY(elegidas.map(nombreTienda)) });
     router.refresh();
   }
 
@@ -162,9 +180,10 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
     setPagadoPropio(false);
     setTipo(null);
     setSticker("");
+    setReparto({});
     setRechazo(null);
     setGuardada(null);
-    // La tienda se queda: casi siempre la siguiente bolsa va a la misma.
+    // Las tiendas se quedan: casi siempre la siguiente bolsa va a las mismas.
   }
 
   if (guardada) {
@@ -173,7 +192,10 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
         <span className="grid h-14 w-14 place-items-center rounded-full bg-verde/15 text-verde">
           <Check aria-hidden className="h-7 w-7" />
         </span>
-        <h2 className="font-display text-3xl leading-tight text-tinta">La bolsa va a {guardada.tienda}</h2>
+        <h2 className="font-display text-3xl leading-tight text-tinta">
+          {guardada.bolsas.length > 1 ? `Las bolsas van a ${guardada.tienda}` : `La bolsa va a ${guardada.tienda}`}
+        </h2>
+        <div className="flex flex-wrap justify-center gap-3">
         {guardada.bolsas.map((b) => (
           <div key={b.id} className="vd-placa flex w-52 -rotate-2 flex-col gap-0.5 rounded-campo border-2 border-tinta px-4 py-4">
             <span className="text-sm font-bold uppercase tracking-widest text-secundario">Bolsa a {nombreCortoTienda(b.tienda)}</span>
@@ -183,7 +205,10 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
             </span>
           </div>
         ))}
-        <p className="text-base text-secundario">La tienda ya la ve en Recibir. Sale con el fardo de hoy.</p>
+        </div>
+        <p className="text-base text-secundario">
+          {guardada.bolsas.length > 1 ? "Cada tienda ya ve la suya en Recibir. Salen con los fardos de hoy." : "La tienda ya la ve en Recibir. Sale con el fardo de hoy."}
+        </p>
         <div className="flex w-full flex-col gap-2">
           <Boton peso="primario" onClick={otraBolsa}>
             Apuntar otra bolsa
@@ -356,17 +381,17 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
         </p>
       )}
 
-      <CampoGuiado id="tienda" guia={guia} titulo="¿A qué tienda va?">
-        <div role="group" aria-label="¿A qué tienda va?" className="flex flex-wrap gap-2" data-guia="bolsa.tienda">
+      <CampoGuiado id="tienda" guia={guia} titulo="¿A qué tienda va?" ayuda="· una o varias">
+        <div role="group" aria-label="¿A qué tienda va? Una o varias" className="flex flex-wrap gap-2" data-guia="bolsa.tienda">
           {datos.tiendas.map((t) => (
             <button
               key={t.id}
               type="button"
-              aria-pressed={tiendaId === t.id}
+              aria-pressed={tiendaIds.includes(t.id)}
               disabled={guardando}
               onClick={() => {
                 setRechazo(null);
-                setTiendaId(t.id);
+                setTiendaIds((ids) => (ids.includes(t.id) ? ids.filter((x) => x !== t.id) : [...ids, t.id]));
               }}
               className="pildora-cayla"
             >
@@ -375,6 +400,41 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
           ))}
         </div>
       </CampoGuiado>
+
+      {varias && (
+        <CampoGuiado id="reparto" guia={guia} titulo="¿Cuánto va a cada tienda?" ayuda="· una bolsa por tienda">
+          <div className="vd-placa flex flex-col gap-2 rounded-campo p-3" data-guia="bolsa.reparto">
+            <div aria-hidden className="grid grid-cols-[3.25rem_minmax(0,0.7fr)_minmax(0,1.5fr)_minmax(0,0.9fr)] gap-2 text-xs font-semibold uppercase tracking-wide text-tenue">
+              <span />
+              <span>Prendas</span>
+              <span>Monto</span>
+              <span>Sticker</span>
+            </div>
+            {elegidas.map((id) => {
+              const f = filas[id];
+              const cambiar = (campo: keyof FilaReparto, valor: string) => {
+                setRechazo(null);
+                setReparto((r) => ({ ...r, [id]: { ...r[id], [campo]: valor } }));
+              };
+              return (
+                <div key={id} className="grid grid-cols-[3.25rem_minmax(0,0.7fr)_minmax(0,1.5fr)_minmax(0,0.9fr)] items-center gap-2">
+                  <span className="text-sm font-semibold text-tinta">{nombreTienda(id)}</span>
+                  <CampoTexto etiqueta={`Prendas a ${nombreTienda(id)}`} caja sinPie inputMode="numeric" autoComplete="off" maxLength={4} value={f.prendas} disabled={guardando} onChange={(e) => cambiar("prendas", e.target.value)} />
+                  <CampoTexto etiqueta={`Monto a ${nombreTienda(id)}`} caja sinPie antes="S/" inputMode="decimal" autoComplete="off" value={f.monto} disabled={guardando} onChange={(e) => cambiar("monto", e.target.value)} />
+                  <CampoTexto etiqueta={`Sticker de ${nombreTienda(id)}`} caja sinPie inputMode="numeric" autoComplete="off" maxLength={6} value={f.sticker} disabled={guardando} onChange={(e) => cambiar("sticker", e.target.value)} />
+                </div>
+              );
+            })}
+            {problemaDelReparto === null && (leerMontoPlata(total) ?? 0) > 0 ? (
+              <p role="status" className="rounded-md bg-verde/10 px-3 py-2 text-sm font-semibold text-verde">
+                Suma {prendas} prendas y {soles(leerMontoPlata(total) ?? 0)}, igual que el ticket
+              </p>
+            ) : (
+              <p className="text-sm text-secundario">El monto se reparte por prendas; cámbialo si el ticket trae precios distintos.</p>
+            )}
+          </div>
+        </CampoGuiado>
+      )}
 
       <CampoGuiado id="tipo" guia={guia} titulo="¿Qué papel te dieron?">
         <div role="group" aria-label="¿Qué papel te dieron?" className="flex flex-wrap gap-2" data-guia="bolsa.tipo">
@@ -397,6 +457,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
         <p className="mt-1.5 text-sm text-secundario">La serie y el número salen de la foto después</p>
       </CampoGuiado>
 
+      {!varias && (
       <CampoGuiado id="sticker" guia={guia} titulo="Número del sticker">
         <CampoTexto
           etiqueta="Número del sticker"
@@ -416,6 +477,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
         />
         <p className="mt-1.5 text-sm text-secundario">Los stickers vienen numerados en un rollo. Si un número ya se usó, te avisa.</p>
       </CampoGuiado>
+      )}
 
       {!esPersona && (
         <CampoGuiado id="responsable" guia={guia} titulo="Quién compró">
