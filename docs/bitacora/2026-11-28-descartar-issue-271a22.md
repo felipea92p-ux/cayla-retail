@@ -1,0 +1,4 @@
+## 2026-11-28 (La caja ya dice qué falta al descartar o abrir un ticket del piso)
+Qué hice: en TRU, un ticket del piso no se dejaba descartar ni abrir y el aviso solo decía «No se pudo descartar el ticket». En los registros de producción, unos 20 intentos desde la Mac y el celular fueron rechazados con `responsable_requerido` (faltaba elegir quién atiende). `mensajeDeTicketCompartido` ahora reconoce esa marca y las otras de la firma (`responsable_no_presente`, `responsable_sin_acceso`, `ubicacion_requerida`), y `abrirSeRepite` ya no reintenta con ellas.
+Por qué así: la firma la pone `fn_actor_persona_id` antes que el chequeo propio de las funciones de tickets, así que la marca `ticket_sin_responsable` casi nunca llegaba; la base no cambia, solo la lectura de su respuesta.
+Felipe se lleva: con el combo «Responsable» vacío, la caja dice «Elige quién está atendiendo» en vez de un error que no explica nada; Abrir ya no espera 3 s para el mismo «no».

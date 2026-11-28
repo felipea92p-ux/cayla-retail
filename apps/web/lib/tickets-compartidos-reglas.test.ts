@@ -32,6 +32,21 @@ describe("mensajeDeTicketCompartido", () => {
       detalle: "Y vuelve a mandarlo a la caja: el ticket sigue aquí.",
     });
   });
+  it("la marca de la firma (`responsable_requerido`) también pide elegir quién atiende, en las tres acciones", () => {
+    const e = { message: "Elige quién hace esta operación", hint: "responsable_requerido", code: "42501" };
+    expect(mensajeDeTicketCompartido(e, "descartar").titulo).toBe("Elige quién está atendiendo");
+    expect(mensajeDeTicketCompartido(e, "abrir").titulo).toBe("Elige quién está atendiendo");
+    expect(mensajeDeTicketCompartido(e, "mandar")).toEqual({
+      titulo: "Elige quién está atendiendo",
+      detalle: "Y vuelve a mandarlo a la caja: el ticket sigue aquí.",
+    });
+  });
+  it("los demás rechazos de la firma se muestran con su propio texto", () => {
+    for (const hint of ["responsable_no_presente", "responsable_sin_acceso", "ubicacion_requerida"]) {
+      const e = { message: `texto de ${hint}`, hint, code: "42501" };
+      expect(mensajeDeTicketCompartido(e, "descartar")).toEqual({ titulo: e.message });
+    }
+  });
   it("la red o un error sin marca nunca muestran el texto técnico: dicen qué pasó con el ticket", () => {
     const red = { message: "TypeError: Failed to fetch" };
     expect(mensajeDeTicketCompartido(red, "mandar").titulo).toBe("No se pudo mandar a la caja");
@@ -42,7 +57,10 @@ describe("mensajeDeTicketCompartido", () => {
 
 describe("abrir sin perder el ticket por la red (ADR-0701, /chaos g2)", () => {
   it("una respuesta de la base con su marca es definitiva: no se repite", () => {
-    for (const hint of ["ticket_ya_tomado", "ticket_descartado", "ticket_no_existe", "ticket_sin_responsable", "ticket_otra_sede"]) {
+    for (const hint of [
+      "ticket_ya_tomado", "ticket_descartado", "ticket_no_existe", "ticket_sin_responsable", "ticket_otra_sede",
+      "responsable_requerido", "responsable_no_presente", "responsable_sin_acceso", "ubicacion_requerida",
+    ]) {
       expect(abrirSeRepite({ message: "x", hint })).toBe(false);
     }
   });

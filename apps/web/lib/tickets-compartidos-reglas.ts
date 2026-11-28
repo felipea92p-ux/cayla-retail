@@ -53,7 +53,16 @@ const CON_SU_TEXTO = new Set([
   "ticket_ya_tomado",
   "ticket_descartado",
   "ticket_no_existe",
+  // Las de la firma (`fn_actor_persona_id`, la que firma toda operación de tienda): su texto también está escrito para la persona.
+  "responsable_no_presente",
+  "responsable_sin_acceso",
+  "ubicacion_requerida",
 ]);
+
+/** «Falta quién atiende» llega con dos marcas: la de estas funciones (`ticket_sin_responsable`) y, antes, la de la firma
+ *  (`responsable_requerido`, de `fn_actor_persona_id`). Sin la segunda, la caja decía «No se pudo descartar el ticket» sin decir
+ *  qué faltaba (TRU, 2026-11-28: unos 20 intentos de Descartar y Abrir rechazados, todos por falta de responsable). */
+const SIN_RESPONSABLE = new Set(["ticket_sin_responsable", "responsable_requerido"]);
 
 /**
  * Qué se le dice a la persona cuando una acción con un ticket compartido falla. `queSePierde` es lo que pasa con el ticket en ESE
@@ -61,7 +70,7 @@ const CON_SU_TEXTO = new Set([
  */
 export function mensajeDeTicketCompartido(error: ErrorDeLaBase, accion: "mandar" | "abrir" | "descartar"): { titulo: string; detalle?: string } {
   const hint = error?.hint ?? null;
-  if (hint === "ticket_sin_responsable") {
+  if (hint && SIN_RESPONSABLE.has(hint)) {
     return { titulo: "Elige quién está atendiendo", detalle: accion === "mandar" ? "Y vuelve a mandarlo a la caja: el ticket sigue aquí." : undefined };
   }
   if (hint && CON_SU_TEXTO.has(hint) && error?.message) return { titulo: error.message };
@@ -74,10 +83,12 @@ export function mensajeDeTicketCompartido(error: ErrorDeLaBase, accion: "mandar"
  * Si «Abrir» se repite solo (/chaos g2). La base pudo haber abierto el ticket y la respuesta perderse en la red: entonces el ticket ya no
  * está «esperando» y no vuelve a la lista. Por eso cada «Abrir» lleva su apertura (un id del equipo) y, ante cualquier error SIN marca de
  * la base (la red, un 502, un tiempo agotado), se pide otra vez con la MISMA: si la base ya lo había abierto, devuelve lo mismo. Una
- * respuesta con marca (`ticket_*`: ya lo abrió otro, se descartó, falta quién atiende) es definitiva y no se repite.
+ * respuesta con marca (`ticket_*`: ya lo abrió otro, se descartó; o las de la firma: falta quién atiende, no está de turno) es
+ * definitiva y no se repite: repetirla solo hacía esperar 3 s para el mismo «no».
  */
 export function abrirSeRepite(error: ErrorDeLaBase): boolean {
-  return !(error?.hint ?? "").startsWith("ticket_");
+  const hint = error?.hint ?? "";
+  return !hint.startsWith("ticket_") && !SIN_RESPONSABLE.has(hint) && !CON_SU_TEXTO.has(hint);
 }
 
 /** Cuánto se espera antes de cada reintento de «Abrir»: dos más, en menos de 3 s, lo que tarda la cajera en mirar la pantalla. */
