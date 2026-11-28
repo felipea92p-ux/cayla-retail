@@ -12,3 +12,8 @@ Felipe se lleva: probado a 1440, 1024 × 768 y 375 px con datos inventados, sin 
 Qué hice: ningún texto de Apartados separa datos con «·» y el módulo entró a la lista de `lib/sin-punto-medio.test.ts` (Felipe lo aprobó con la Mínima, decisión 7). Cada dato dice qué es, con las palabras de la maqueta: «Apartado APT-TRU-0037 de Ana Torres Luna», «Hueso, talla S», «Vencido, se cancela solo en 2 días», «jue, 19 nov a las 11:20», «Cobró Micaela, el …», «TikTok (envío)», «Todo: S/119.90», «AQP tiene 2 y LIM tiene 1»; en el papel impreso, cada dato en su renglón. La fila del ticket (pieza de Vender) gana `detalleDicho`, apagada de fábrica: en Apartar dice «Hueso, talla S» y Vender sigue igual.
 Por qué así: el «·» amontona datos distintos sin decir dónde termina uno (ADR-0716); con la prueba, un «·» nuevo en Apartados pone el PR en rojo.
 Felipe se lleva: los ocho recorridos del arnés en verde a 1440 px, y Pendientes y el ticket mirados a 1440 y 375 px.
+
+## 2026-11-28 (Apartados: el cierre de las actividades 8 a 10, ADR-0720)
+Qué hice: la auditoría al milímetro de las seis hojas (`docs/milimetro/auditorias/2026-11-28-apartados-minima-hojas.md`) y su arreglo: los medios de abonar y de devolver en tres columnas en el celular («Efectivo» se cortaba). El buscador de «Editar prendas» dice por qué su ejemplo es fijo: `ModalesApartado.tsx` sale de la deuda de `/sugerir` (46 → 45).
+Por qué así: son los obligatorios del cierre de una hoja (CLAUDE.md, «Al milímetro» y «Sugerencias coherentes»).
+Felipe se lleva: las hojas medidas a 1440, 1024 × 768 y 375 px, en claro y oscuro, sin imprimir ni abrir WhatsApp.

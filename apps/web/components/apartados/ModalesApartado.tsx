@@ -486,7 +486,7 @@ export function DevolverModal({
               Lo devuelvo por otro medio
             </button>
           ) : (
-          <div className="grid grid-cols-5 gap-1 rounded-xl vd-hundido p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-xl vd-hundido p-1 sm:grid-cols-5">
             {medios.map((m) => (
               <button
                 key={m}
@@ -778,7 +778,7 @@ export function AbonarFormulario({
         <span className="text-sm text-tinta/70">Le falta</span>
         <span className="font-display text-2xl tabular-nums">{money(saldo)}</span>
       </div>
-      <div className="grid grid-cols-5 gap-1 rounded-xl vd-hundido p-1" role="radiogroup" aria-label="Cómo paga el abono">
+      <div className="grid grid-cols-3 gap-1 rounded-xl vd-hundido p-1 sm:grid-cols-5" role="radiogroup" aria-label="Cómo paga el abono">
         {METODOS_PAGO.map((m) => (
           <button
             key={m}
@@ -1136,6 +1136,7 @@ export function EditarApartadoModal({
             </div>
           )}
           <div className="relative">
+            {/* sugerir-fijo: dice por qué se puede buscar una prenda; no depende de nada elegido antes */}
             <Buscador valor={texto} onCambio={setTexto} placeholder="Sumar una prenda: nombre, color o código" />
             {buscados.length > 0 && (
               <ul className="mt-1.5 divide-y divide-sand overflow-hidden rounded-xl border border-sand bg-papel">
