@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Volver } from "@/components/ui/Volver";
 import { BotonBuscar } from "@/components/ui/BotonBuscar";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BadgePercent, Bookmark, Camera, Check, ScanBarcode, SearchX, ShieldCheck, StickyNote } from "lucide-react";
+import { ArrowRight, BadgePercent, Bookmark, Camera, Check, ScanBarcode, SearchX } from "lucide-react";
 import { METODOS_PAGO, type MetodoPago } from "@cayla-retail/shared";
 import { money } from "@/lib/money";
 import type { ItemCarrito, VarianteBusqueda } from "@/components/PuntoDeVenta";
@@ -118,6 +118,19 @@ const NOMBRE_MEDIO_CORTO: Record<MetodoPago, string> = { ...NOMBRE_MEDIO, transf
 const ATAJOS_ADELANTO = [[0.3, "30 %"], [0.5, "Mitad"], [1, "Todo"]] as const;
 const corto = (n: number) => (Number.isInteger(n) ? `S/${n}` : money(n));
 const SIN_MONTOS: readonly FilaOfertaDeMonto[] = [];
+
+/** El puente de Apartar (ADR-0720; Felipe lo dejó el 2026-11-28, «Sí, se quedan»): quien viene por un apartado que ya existe —a recogerlo,
+ *  a pagar una parte o por su adelanto— encuentra adónde ir, con las palabras de antes. No cambia ningún botón ni paso. */
+function PuenteAPendientes({ onIr }: { onIr: () => void }) {
+  return (
+    <>
+      ¿Viene a recoger, a pagar o por su adelanto?{" "}
+      <button type="button" onClick={onIr} className="btn-enlace">
+        Está en Pendientes
+      </button>
+    </>
+  );
+}
 const OPCION = "rounded-lg transition-colors";
 const OPCION_ACTIVA = "bg-papel text-tinta shadow-sm";
 const OPCION_INACTIVA = "text-tinta/60 hover:bg-papel/60";
@@ -179,6 +192,7 @@ export function ApartarVista({
   onPedidoHecho,
   canales = [],
   filasMonto = SIN_MONTOS,
+  onIrAPendientes,
 }: {
   ubicacionId: string;
   ubicacionEtiqueta: string;
@@ -204,6 +218,8 @@ export function ApartarVista({
   canales?: readonly CanalVenta[];
   /** «Gastar un monto y ahorrar» (ADR-0655, actividad 8): los montos de hoy en esta tienda, tal como llegan de la base. */
   filasMonto?: readonly FilaOfertaDeMonto[];
+  /** El puente de Apartar (ADR-0720, Felipe 2026-11-28): quien viene por un apartado que ya existe va a «Pendientes». */
+  onIrAPendientes?: () => void;
 }) {
   const router = useRouter();
   // El apartado a medio armar es de SU sede (Felipe, 2026-10-11): el panel monta Apartar con la sede en la key, y lo armado en otra
@@ -251,7 +267,6 @@ export function ApartarVista({
   );
   const [activo, setActivo] = useState(0);
   const [ultima, setUltima] = useState<string | null>(null);
-  const [recientes, setRecientes] = useState<string[]>([]);
   // La prenda de un pedido que llegó está reservada en el almacén: entra sin el tope de «disponible en el piso».
   const escrita = useCantidadEscrita(CANTIDAD_DE_LINEA);
   const [lineas, setLineas] = useState<Linea[]>(() => (pedido ? [{ varianteId: pedido.varianteId, cantidad: pedido.cantidad }] : (guardado?.lineas ?? desdeTicket.lineas)));
@@ -293,6 +308,8 @@ export function ApartarVista({
     setMensaje((m) => (m?.tono === "info" ? { tono: "info", texto: "Las prendas del ticket ya están aquí, con su descuento." } : m));
   }, [lineasIniciales, pedido, guardado]);
   const [nota, setNota] = useState(guardado?.nota ?? "");
+  // La nota es rara: un enlace hasta que se pide (la Mínima, ADR-0720); con algo escrito, el campo queda a la vista.
+  const [notaAbierta, setNotaAbierta] = useState(false);
   const [paso, setPaso] = useState<Paso>(guardado?.paso ?? "ticket");
   const [f, setF] = useState(() =>
     pedido
@@ -448,7 +465,6 @@ export function ApartarVista({
     setTexto("");
     setActivo(0);
     if (!silencioso) escaner.current?.focus();
-    setRecientes((r) => [varianteId, ...r.filter((x) => x !== varianteId)].slice(0, 4));
     const enTicket = lineas.find((l) => l.varianteId === varianteId)?.cantidad ?? 0;
     if (p.stockAqui - enTicket <= 0) {
       if (!silencioso) setMensaje({ tono: "error", texto: `${p.referencia} ${variante(p)}: no queda disponible en ${ubicacionEtiqueta} (lo que hay ya está vendido o apartado para otro cliente).` });
@@ -782,7 +798,8 @@ export function ApartarVista({
   const hermanas = p ? prendas.filter((x) => x.referencia === p.referencia && x.color === p.color) : [];
 
   return (
-    <div className="ap-dos grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_clamp(340px,40%,380px)] xl:grid-cols-[minmax(0,1fr)_420px]">
+    // En el celular las filas empiezan arriba: sin el ticket vacío (se esconde), la fila de la cabecera se estiraba hasta llenar el alto.
+    <div className="ap-dos grid min-h-0 flex-1 max-lg:content-start lg:grid-cols-[minmax(0,1fr)_clamp(340px,40%,380px)] xl:grid-cols-[minmax(0,1fr)_420px]">
       {envio.incierto && (
         <div className="ap-dos-aviso px-5 pt-5 sm:px-6 lg:col-span-2">
           <AvisoIntentoIncierto onRevisar={revisar} revisando={revisando} onReintentar={confirmar} reintentando={enviando} />
@@ -849,7 +866,8 @@ export function ApartarVista({
           )}
         </div>
         {mensaje && (
-          <p role="status" className={`text-sm ${mensaje.tono === "error" ? "text-rojo-profundo" : mensaje.tono === "ok" ? "text-verde-profundo" : "text-tinta/70"}`}>
+          // «Agregada: …» no se ve (la prenda ya está en el ticket de la derecha), pero el lector de pantalla lo sigue oyendo.
+          <p role="status" className={`text-sm ${mensaje.tono === "error" ? "text-rojo-profundo" : mensaje.tono === "ok" ? "sr-only" : "text-tinta/70"}`}>
             {mensaje.texto}
           </p>
         )}
@@ -858,15 +876,15 @@ export function ApartarVista({
           // `@container`: foto y datos lado a lado solo si la TARJETA tiene ancho (≥ 32rem), no la ventana. Con el lateral
           // abierto o en un celular, se apilan: la foto más chica y centrada, y el encabezado y las tallas centrados con ella.
           <div className="@container">
-          <article className="ap-placa anim-revelar grid gap-4 rounded-2xl border border-sand bg-papel p-4 @lg:grid-cols-[200px_minmax(0,1fr)] @lg:gap-5">
-            <FotoPrenda fotoUrl={p.fotoUrl} referencia={p.referencia} colorHex={p.colorHex} categoria={p.categoria} categoriaPrefijo={p.categoriaPrefijo} categoriaFamilia={p.categoriaFamilia} ancho={200} className="mx-auto w-full max-w-[150px] @lg:mx-0 @lg:max-w-[200px]" />
+          <article className="ap-placa anim-revelar grid grid-cols-[76px_minmax(0,1fr)] items-start gap-4 rounded-2xl border border-sand bg-papel p-4 @lg:grid-cols-[200px_minmax(0,1fr)] @lg:gap-5">
+            <FotoPrenda fotoUrl={p.fotoUrl} referencia={p.referencia} colorHex={p.colorHex} categoria={p.categoria} categoriaPrefijo={p.categoriaPrefijo} categoriaFamilia={p.categoriaFamilia} ancho={200} className="w-full max-w-[76px] @lg:max-w-[200px]" />
             <div className="flex min-w-0 flex-col">
-              <div className="text-center @lg:text-left">
+              <div>
                 <p className="label-cayla text-xs text-tinta/60">Recién escaneada</p>
-                <h3 className="font-display mt-1 text-2xl text-tinta">{/* unificar-fijo: el nombre de la prenda es un dato, no un título */}{p.referencia}</h3>
+                <h3 className="font-display mt-1 text-xl text-tinta @lg:text-2xl">{/* unificar-fijo: el nombre de la prenda es un dato, no un título */}{p.referencia}</h3>
                 <p className="text-sm text-tinta/60">{p.color ?? "Sin color"}</p>
               </div>
-              <div className="mt-3 flex flex-wrap justify-center gap-1.5 @lg:justify-start" role="group" aria-label="Tallas">
+              <div className="mt-3 flex flex-wrap justify-start gap-1.5" role="group" aria-label="Tallas">
                 {hermanas.map((h) => (
                   <button key={h.varianteId} type="button" title={codigoPrenda(h)} onClick={() => agregar(h.varianteId)} className={`area-dedo h-9 min-w-9 rounded-lg border px-2 text-sm font-semibold ${h.varianteId === p.varianteId ? "border-tinta bg-tinta text-papel" : h.stockAqui <= 0 ? "border-sand text-tinta/35 line-through" : "border-sand text-tinta hover:border-tinta/40"}`}>
                     {h.talla ?? "—"}
@@ -874,7 +892,6 @@ export function ApartarVista({
                 ))}
               </div>
               <dl className="mt-3 divide-y divide-sand border-t border-sand text-sm">
-                <div className="flex justify-between gap-3 py-2"><dt className="shrink-0 text-tinta/60">Código</dt><dd className="min-w-0 break-all text-right font-mono">{codigoPrenda(p)}</dd></div>
                 <div className="flex justify-between py-2">
                   <dt className="text-tinta/60">Precio</dt>
                   <dd className="tabular-nums font-semibold">
@@ -882,9 +899,9 @@ export function ApartarVista({
                     {money(precioFinal(p))}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-3 py-2"><dt className="min-w-0 text-tinta/60">En {ubicacionEtiqueta}</dt><dd className="shrink-0 tabular-nums">{p.stockAqui} disponibles</dd></div>
+                <div className="flex justify-between gap-3 py-2"><dt className="min-w-0 text-tinta/60">Hay en {ubicacionEtiqueta}</dt><dd className="shrink-0 tabular-nums">{p.stockAqui} disponibles</dd></div>
               </dl>
-              {tiendasConPrenda.length > 0 ? (
+              {tiendasConPrenda.length > 0 && (
                 <div className="mt-3 space-y-2 rounded-xl bg-ambar/10 p-3 text-sm text-ambar-profundo">
                   <p><b>No queda en {ubicacionEtiqueta}.</b> {tiendasConPrenda.map((t) => `${t.nombre} tiene ${t.cantidad}`).join(" · ")}.</p>
                   <div className="flex flex-wrap gap-1.5">
@@ -896,10 +913,6 @@ export function ApartarVista({
                   </div>
                   <p className="text-sm text-tinta/60">{tiendasConPrenda[0].nombre} la aparta al instante y la envía en el próximo traslado; al llegar queda guardada para el cliente y aquí se cobra su adelanto.</p>
                 </div>
-              ) : (
-                <p className="mt-auto flex items-center gap-1.5 pt-3 text-sm text-verde-profundo">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Al apartarla, ninguna caja la podrá vender.
-                </p>
               )}
             </div>
           </article>
@@ -908,35 +921,21 @@ export function ApartarVista({
           <div className="flex min-h-[260px] flex-1 items-center justify-center">
             <Vacio icono={<ScanBarcode />} titulo="Escanea la prenda que el cliente quiere apartar">
               {esTelefono ? "Con la cámara, o escribe su nombre o color." : "Con la pistola, o escribe su nombre o color."}
+              {onIrAPendientes && (
+                <span className="mt-4 block lg:hidden" data-puente="apartar">
+                  <PuenteAPendientes onIr={onIrAPendientes} />
+                </span>
+              )}
             </Vacio>
           </div>
         )}
 
-        {recientes.length > 0 && (
-          <div>
-            <p className="label-cayla mb-2 text-xs text-tinta/60">Escaneadas hace poco</p>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2">
-              {recientes.map((id) => {
-                const r = porId.get(id)!;
-                return (
-                  <button key={id} type="button" onClick={() => agregar(id)} className="ap-placa flex items-center gap-2.5 rounded-xl border border-sand bg-papel p-2 text-left hover:border-taupe">
-                    <FotoPrenda fotoUrl={r.fotoUrl} referencia={r.referencia} colorHex={r.colorHex} categoria={r.categoria} categoriaPrefijo={r.categoriaPrefijo} categoriaFamilia={r.categoriaFamilia} ancho={44} className="w-11" />
-                    <span className="min-w-0 text-sm">
-                      <b className="block truncate text-sm font-semibold">{r.referencia}</b>
-                      <span className="text-tinta/60">{r.color ?? "—"} · {r.talla ?? "—"} · {r.stockAqui} disp.</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </div>
       </div>
 
       {/* Derecha: el ticket y, al tocar «Apartar», el formulario — como el cobro del Punto de venta. Va de arriba abajo
           de la hoja; su cabecera mide lo mismo que la fila de pestañas (64 px más su raya: 65) y queda en la misma raya. */}
-      <aside data-guia="apartados.ticket" className="ap-ticket flex min-h-0 flex-col">
+      <aside data-guia="apartados.ticket" className={`ap-ticket flex min-h-0 flex-col ${paso === "ticket" && lineas.length === 0 ? "max-lg:hidden" : ""}`}>
         {paso === "ticket" ? (
           <>
             <div className="ap-ticket-hilo flex min-h-[65px] items-center justify-between gap-3 border-b border-sand px-5 py-2.5">
@@ -951,6 +950,11 @@ export function ApartarVista({
               {lineas.length === 0 ? (
                 <Vacio icono={<Bookmark />} titulo="Nada por apartar todavía">
                   Escanea la etiqueta de la prenda.
+                  {onIrAPendientes && (
+                    <span className="mt-3 block" data-guia="apartados.puente-apartar">
+                      <PuenteAPendientes onIr={onIrAPendientes} />
+                    </span>
+                  )}
                 </Vacio>
               ) : (
                 <>
@@ -995,12 +999,14 @@ export function ApartarVista({
                             duenoElegido={duenoDeLinea[l.varianteId]}
                             onDueno={(varianteId, empresaId) => setDuenoDeLinea((x) => ({ ...x, [varianteId]: empresaId }))}
                             guiaDueno="apartar.dueno"
+                            sinStock
+                            sinPorcentaje
                             pie={
                               <>
                                 {grupos.porVariante.get(l.varianteId) && <PieDeGrupo g={grupos.porVariante.get(l.varianteId)!} />}
                                 {pedido && l.varianteId === pedido.varianteId
                                   ? `Llegó de ${pedido.otraSede}: guardada en el almacén para ${pedido.nombres}`
-                                  : `Quedan ${pr.stockAqui - l.cantidad} disponibles en sede tras apartar`}
+                                  : pr.stockAqui - l.cantidad <= 0 && <span className="text-ambar-profundo">Es la última en {ubicacionEtiqueta}</span>}
                               </>
                             }
                           />
@@ -1027,32 +1033,40 @@ export function ApartarVista({
                     </button>
                     {descontado > 0 && <span className="text-sm tabular-nums text-tinta/70">Descuento −{money(descontado)}</span>}
                   </div>
-                  <label className="block px-5 py-4">
-                    <span className="mb-2 flex items-center gap-1.5 text-sm text-tinta/60">
-                      <StickyNote className="h-3.5 w-3.5" aria-hidden /> Nota del apartado (opcional)
-                    </span>
-                    <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} placeholder="Viene el sábado, quiere probársela otra vez…" className="caja-campo-input h-11 w-full text-sm" />
-                  </label>
+                  {notaAbierta || nota ? (
+                    <label className="block px-5 py-4">
+                      <span className="mb-2 block text-sm text-tinta/60">Nota del apartado (opcional)</span>
+                      <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} autoFocus={notaAbierta && !nota} placeholder="Viene el sábado, quiere probársela otra vez…" className="caja-campo-input h-11 w-full text-sm" />
+                    </label>
+                  ) : (
+                    <div className="px-5 py-3">
+                      <button type="button" onClick={() => setNotaAbierta(true)} className="btn-enlace text-sm">
+                        Agregar una nota
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </div>
+            {lineas.length > 0 && (
             <div className="ap-ticket-hilo space-y-3 border-t border-sand px-5 py-5 max-lg:hidden">
               <div className="flex items-end justify-between gap-3">
                 <p className="text-sm text-tinta/60">
-                  Precio congelado
-                  <br />hasta el {fechaCorta(vence)}
+                  Recoge hasta el
+                  <br />
+                  <b className="font-semibold text-tinta">{fechaCorta(vence)}</b>
                 </p>
                 <div className="text-right">
                   <p className="label-cayla text-xs text-tinta/60">Total</p>
                   <p className="font-display text-[44px] leading-none text-tinta tabular-nums">{money(total)}</p>
                 </div>
               </div>
-              <button type="button" disabled={lineas.length === 0 || faltaDuenoEn.length > 0} title={faltaDuenoEn.length > 0 ? "Marca de quién es lo que apartas." : undefined} onClick={seguirDelTicket} className={BOTON_PRINCIPAL}>
-                <span className="label-cayla flex items-center gap-2.5 text-xs"><Bookmark className="h-4 w-4" aria-hidden /> Apartar</span>
-                <span className="font-display text-xl tabular-nums">{money(total)}</span>
+              {/* El botón no aparta: lleva a los datos del cliente. Sin monto: el total no se cobra entero ahora, solo el adelanto. */}
+              <button type="button" disabled={faltaDuenoEn.length > 0} title={faltaDuenoEn.length > 0 ? "Marca de quién es lo que apartas." : undefined} onClick={seguirDelTicket} className={`${BOTON_PRINCIPAL} !justify-center`}>
+                <span className="label-cayla flex items-center gap-2.5 text-xs"><Bookmark className="h-4 w-4" aria-hidden /> Seguir: datos del cliente</span>
               </button>
-              {lineas.length === 0 && <p className="text-center text-sm text-tinta/55">Agrega una prenda para apartar.</p>}
             </div>
+            )}
           </>
         ) : (
           <>
@@ -1336,9 +1350,9 @@ export function ApartarVista({
 
       {paso === "ticket" && lineas.length > 0 && (
         <BarraMovil
-          etiqueta={`${prendasEnTicket} ${prendasEnTicket === 1 ? "prenda" : "prendas"} · por apartar`}
+          etiqueta={`${prendasEnTicket} ${prendasEnTicket === 1 ? "prenda" : "prendas"}`}
           monto={total}
-          accion="Cliente"
+          accion="Seguir"
           icono={<ArrowRight className="h-4 w-4" aria-hidden />}
           onClick={seguirDelTicket}
         />

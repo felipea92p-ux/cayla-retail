@@ -2,7 +2,7 @@
   "guia": "vender.apartados",
   "ruta": "/vender/apartados",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 173,
+  "total": 174,
   "controles": {
     "components/BilleteRapido.tsx": [
       "button «{`Sumar S/${valor}»"
@@ -52,13 +52,14 @@
       "button «{`apartados.pestana-${p.id}»"
     ],
     "components/apartados/ApartarVista.tsx": [
+      "button «Está en Pendientes»",
       "button «→() => agregar(v.varianteId)»",
       "button «Escanear la etiqueta con la cámara»",
       "button «{codigoPrenda(h)}»",
       "button «Pedir a»",
-      "button «→() => agregar(id)»",
       "button «apartados.descuento»",
       "input «Viene el sábado, quiere probársela otra vez…»",
+      "button «Agregar una nota»",
       "button «{faltaDuenoEn.length > 0 ? \"Marca de quién es lo que apartas.\" : undefined}»",
       "Volver «(sin nombre)»",
       "button «Editar»",
@@ -121,11 +122,11 @@
     "components/apartados/EntregarVista.tsx": [
       "Volver «→() => elegir(null)»",
       "BotonImprimir «Reimprimir»",
+      "button «Solo abona una parte»",
       "button «{ICONO_METODO[m]}»",
       "EntradaMonto «{`Monto en ${pg.metodo}»",
       "button «{`Quitar ${pg.metodo}»",
       "button «Borrar (»",
-      "button «Solo abona una parte»",
       "ComboResponsable «{responsable}»",
       "button «{cajaAbierta ? (responsable.motivo ?? undefined) : undefined}»"
     ],

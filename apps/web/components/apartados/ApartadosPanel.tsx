@@ -191,6 +191,7 @@ export function ApartadosPanel(props: Props) {
       {vista === "apartar" && (
         <ApartarVista ubicacionId={props.ubicacionId} ubicacionEtiqueta={props.ubicacionEtiqueta} hoy={props.hoy} cajaAbierta={props.cajaAbierta} prendas={props.prendas} filasMonto={props.filasMonto}
           cabecera={cabecera}
+          onIrAPendientes={() => irA("pendientes")}
           lineasIniciales={pedidoParaApartar ? undefined : props.lineasDesdeTicket}
           apagadas={apagadas}
           veClientas={props.veClientas}

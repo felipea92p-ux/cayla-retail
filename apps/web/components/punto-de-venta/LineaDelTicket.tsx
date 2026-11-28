@@ -44,6 +44,11 @@ type Props = {
   soloLectura?: boolean;
   /** Marcada para salir del apartado: el nombre va tachado y, en lugar de la papelera, un «Deshacer» (`onQuitar` la vuelve a dejar). */
   quitada?: boolean;
+  /** Apartar (ADR-0720, la Mínima): sin «Stock: N». Cuántas quedan lo dice su `pie`, y solo si es la última. */
+  sinStock?: boolean;
+  /** Apartar (ADR-0720): sin el «%» junto al importe ni su botón en el celular; el descuento va en el botón «Descuento» del ticket (el
+   *  importe lo sigue abriendo). */
+  sinPorcentaje?: boolean;
 };
 
 /**
@@ -62,7 +67,7 @@ type Props = {
  * Sin estado ni hooks: todo llega por props desde `PuntoDeVentaTicket`. Es hija directa de la lista (`listaRef`),
  * que el padre anima con `Flip`.
  */
-export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad, escrita, onDescuento, tambienEn, duenos, duenoElegido, onDueno, guiaDueno = "vender.dueno", pie, soloLectura = false, quitada = false }: Props) {
+export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad, escrita, onDescuento, tambienEn, duenos, duenoElegido, onDueno, guiaDueno = "vender.dueno", pie, soloLectura = false, quitada = false, sinStock = false, sinPorcentaje = false }: Props) {
   const f = filaDelTicket(linea, detalle);
   const nombre = linea.referencia;
   const conDescuento = f.pct > 0;
@@ -96,7 +101,7 @@ export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad
             {soloLectura ? (
               <span>{linea.cantidad} u.</span>
             ) : (
-              f.stock && (
+              f.stock && !sinStock && (
                 // En el celular el stock solo se dice cuando importa (quedan pocas o ya no alcanza): con 3 o más no cambia nada en la caja y
                 // empujaba el detalle a otro renglón (Felipe 2026-11-25, maqueta «controles a la vista»).
                 <span className={`inline-flex items-center gap-1 ${f.stock.tono === "excedido" ? "text-rojo-profundo" : ""} ${f.stock.tono === "verde" ? "max-sm:hidden" : ""}`}>
@@ -153,9 +158,11 @@ export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad
             title="Descuento de esta prenda"
             className="area-dedo -mr-1 flex shrink-0 items-center gap-2 rounded-md py-0.5 pr-1 pl-1.5 text-right transition-colors vd-pasa-gota disabled:hover:bg-transparent max-sm:col-span-2 max-sm:col-start-3 max-sm:row-start-1 max-sm:self-start max-sm:justify-self-end"
           >
-            <span aria-hidden className={`vd-lente grid h-6 min-w-6 shrink-0 place-items-center rounded-full border max-sm:hidden ${conDescuento ? "border-rojo-profundo px-2 text-xs font-semibold text-rojo-profundo tabular-nums" : "border-borde-control text-secundario"}`}>
-              {conDescuento ? `−${f.pct} %` : <Percent className="h-3.5 w-3.5" />}
-            </span>
+            {!sinPorcentaje && (
+              <span aria-hidden className={`vd-lente grid h-6 min-w-6 shrink-0 place-items-center rounded-full border max-sm:hidden ${conDescuento ? "border-rojo-profundo px-2 text-xs font-semibold text-rojo-profundo tabular-nums" : "border-borde-control text-secundario"}`}>
+                {conDescuento ? `−${f.pct} %` : <Percent className="h-3.5 w-3.5" />}
+              </span>
+            )}
             {precio}
           </button>
         ) : (
@@ -164,7 +171,7 @@ export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad
         )}
 
         {/* El «%» del celular: el mismo tamaño que la papelera, con borde (se toca); con descuento, teñido de rojo. */}
-        {!soloLectura && (
+        {!soloLectura && !sinPorcentaje && (
           <button
             type="button"
             onClick={() => onDescuento(linea.claveLinea)}
