@@ -76,10 +76,11 @@ export function MesaDeLaRonda({
         <section aria-label="¿Qué hiciste?" className="grid grid-cols-2 gap-2.5 lg:grid-rows-[1fr_1fr] lg:gap-3">
           <AccionDelDia
             grande
-            href="/compras/mi-plata/compra"
+            // ADR-0721 (Felipe 2026-11-28): reemplaza a «Apunte de compras», que pedía prenda por prenda.
+            href="/compras/mi-plata/bolsa"
             guia="mi-plata.compre"
-            titulo="Apunte de compras"
-            detalle="A un proveedor, en la calle o por pedido"
+            titulo="Apuntar una bolsa"
+            detalle="El ticket, la marca y su sticker"
             icono={<ShoppingBag className="h-5 w-5" aria-hidden />}
           />
           <AnotarPlata puedeYaTenia={plata.puedeYaTenia} bancos={bancos} />

@@ -165,6 +165,12 @@ export const PRUEBAS = [
   // Una compra de «Mis compras» con prendas sin marca pasa al libro (20261127152000): la línea sin prenda necesita su categoría, no su
   // marca; y un papel atascado con el candado viejo se destraba con fn_papel_pasa_solo sin sesión. ROLLBACK.
   "pruebas:compra-sin-marca-pasa-al-libro",
+  // Compras por bolsa (ADR-0721): apuntar el papel con sus bolsas, una por tienda y con su sticker; sin duplicar, sin sticker repetido, las
+  // bolsas suman el ticket y la tabla solo por sus funciones. ROLLBACK.
+  "pruebas:compras-por-bolsa-apuntar",
+  // Mandar los fardos (ADR-0721): un fardo de solo bolsas nace «sin aviso»; con líneas de antes, con aviso; Mis compras y Mis envíos cuentan las
+  // bolsas. ROLLBACK.
+  "pruebas:compras-por-bolsa-mandar",
 
   // De Ventas a Finanzas y lo que el Flujo no cubre (ADR-0609): el cuadre suma exacto y da la cifra del Estado de resultados, sede por sede;
   // lo anterior al arranque de una cuenta no suma, pero se dice. ROLLBACK.
@@ -885,6 +891,11 @@ export const PRUEBAS = [
   // Anular desde la misma tienda: anular_venta deja anular a alguien de la tienda de la venta o a un líder, igual
   // que corregir_pagos_venta. Con control (sin el candado, sí anulaba). Cada caso: ROLLBACK.
   "pruebas:anular-venta-misma-sede",
+
+  // Anular una venta con la prenda dañada (auditoría 2026-11-28, N.º 1): «Dañada para reparar», «para donar» y «devolver al
+  // proveedor» entran a la cuarentena y a Dañadas como en aprobar_devolucion, la pérdida se cuenta al resolverla (no al anular),
+  // y una dañada de CLAURE deja el Diario de CAYLA en 0. Con controles que deshacen la migración por partes. ROLLBACK.
+  "pruebas:anular-venta-danada-a-cuarentena",
 
   // El token sigue al contenido (/chaos 2026-10-13): en las diez funciones de Ventas y Caja con p_token, el mismo token
   // con otro contenido se rechaza (token_reusado), el resolver dice «hecho» o «no llegó» (definitivo) y espera al envío

@@ -19,7 +19,7 @@ import type { EnvioPorAbrir, OrdenDirecta } from "./recepcion-envio-reglas";
 const HOY = "2026-11-17";
 const envio = (o: Partial<EnvioPorAbrir>): EnvioPorAbrir => ({
   id: "d1", numero: "ENV-000001", numeroGuia: null, estado: "en_camino", despachadoEn: "2026-11-16T15:00:00Z", unidades: 100, lineas: 4,
-  ordenes: ["OC-000010"], proveedores: ["Textiles Andina SAC"], marcas: ["Anqori"], creadoPorMi: false, ...o,
+  ordenes: ["OC-000010"], proveedores: ["Textiles Andina SAC"], marcas: ["Anqori"], creadoPorMi: false, bolsas: 0, stickers: [], ...o,
 });
 const orden = (o: Partial<OrdenDirecta>): OrdenDirecta => ({ ordenId: "o1", numero: "OC-000020", proveedor: "Confecciones del Sur", marcas: ["Surena"], unidadesPorEnviar: 30, creadaPorMi: false, ...o });
 const lote = (o: Partial<RecepcionReciente>): RecepcionReciente => ({
@@ -32,7 +32,7 @@ const pendiente = (o: Partial<{ despachoId: string; numero: string | null; cerra
 });
 const fila = (o: Partial<FilaDeEnvio>): FilaDeEnvio => ({
   clave: "x", estado: "contando", numero: "ENV-000001", sinNumero: null, marcas: [], proveedores: [], instante: "2026-11-16T15:00:00Z", unidades: 100, contadas: 0, enStock: 0,
-  queFalta: null, creadoPorMi: false, sinAviso: false, href: null, ...o,
+  queFalta: null, creadoPorMi: false, sinAviso: false, bolsas: 0, href: null, ...o,
 });
 
 describe("filasDeLaSede: cada envío, una sola fila con un solo estado", () => {
@@ -163,5 +163,15 @@ describe("la búsqueda", () => {
     const [f] = filasDeLaSede({ envios: [envio({ numeroGuia: "T001-552", estado: "abierto" })], ordenes: [], porTerminar: [], recibidos: [] });
     const t = textoBuscableDeFila(f);
     for (const q of ["env-000001", "t001-552", "oc-000010", "anqori", "andina", "contando"]) expect(t.includes(q), q).toBe(true);
+  });
+});
+
+describe("ADR-0721: un fardo de bolsas", () => {
+  it("no es «sin aviso»: trae sus prendas, sus marcas y cuántas bolsas", () => {
+    const [f] = filasDeLaSede({
+      envios: [envio({ id: "f", lineas: 0, ordenes: [], unidades: 36, proveedores: ["Textiles Sol del Norte SAC"], marcas: ["Kero"], bolsas: 2, stickers: ["0412", "0420"] })],
+      ordenes: [], porTerminar: [], recibidos: [],
+    });
+    expect(f).toMatchObject({ sinAviso: false, bolsas: 2, unidades: 36, marcas: ["Kero"], proveedores: ["Textiles Sol del Norte SAC"] });
   });
 });

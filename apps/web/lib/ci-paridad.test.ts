@@ -33,6 +33,7 @@ const EXCLUIDAS: Record<string, string> = {
   // tocar `.github/workflows/` (GitHub pide el permiso `workflow`). Se cablea con un paso junto a `pruebas:editar-marca`
   // y sale de aquí.
   "pruebas:categorias-candados": "falta cablearla en ci.yml: la sesión que la escribió no podía tocar workflows (2026-09-26)",
+  "pruebas:compras-por-bolsa-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez guardando la misma compra o el mismo sticker): sus papeles quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0721, caos semilla 721)",
   "pruebas:bajada-al-piso-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez) y `movimientos` no se puede borrar: sus filas quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0208)",
   "pruebas:barrido-piso-concurrencia": "hace COMMIT de verdad (cinco sesiones a la vez) y las lecturas de un barrido no se pueden borrar: quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0690)",
   "pruebas:danadas-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez: reportes y «Se arregló» de Dañadas) y `movimientos` no se puede borrar: sus filas quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0328 act. 10)",
