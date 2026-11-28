@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, ArrowDown, ShieldCheck, ShoppingBag, Trash2, Wallet } from "lucide-react";
 import { METODOS_PAGO, type MetodoPago } from "@cayla-retail/shared";
@@ -18,6 +18,7 @@ import { AvisoIntentoIncierto } from "@/components/ui/AvisoIntentoIncierto";
 import { LEY_REDONDEO, NOMBRE_CORTO, NOMBRE_METODO, TEXTO_REDONDEO } from "@/lib/recibo-reglas";
 import { AVISO_EFECTIVO_SIN_MONEDA, cobroDelSaldo, encendida, esConstancia, estadoVisible, pagosParaRpcApartado, type Apartado, type PagoAdelanto } from "@/lib/separaciones-reglas";
 import { BarraMovil, DescuentoDePrenda, EstadoChip, FotoPrenda, ImporteDePrenda } from "@/components/apartados/piezas";
+import { useTopeDelCobro } from "@/components/apartados/useTopeDelCobro";
 import { CanalChip } from "@/components/apartados/CanalChip";
 import { prendaDicha } from "@/lib/lista-dicha";
 import { opcionesAplazar } from "@/lib/apartado-detalle-reglas";
@@ -194,21 +195,8 @@ export function EntregarVista({
       ]
     : [];
 
-  // El panel de cobro queda quieto donde empieza (en escritorio, vidrio/vender.css): se mide una vez su lugar en la página y su alto llega
-  // hasta el borde de la pantalla, con lo de en medio corriendo por dentro. Así el responsable y «Entregar y cobrar» siempre están a la vista.
-  const panel = useRef<HTMLElement>(null);
-  const idDelCobro = a?.id;
-  useLayoutEffect(() => {
-    const el = panel.current;
-    if (!el) return;
-    const medir = () => {
-      el.style.removeProperty("--cobro-tope");
-      el.style.setProperty("--cobro-tope", `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`);
-    };
-    medir();
-    window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
-  }, [idDelCobro]);
+  // El panel de cobro queda quieto donde empieza: el responsable y «Entregar y cobrar» siempre a la vista (`useTopeDelCobro`).
+  const panel = useTopeDelCobro<HTMLElement>(a?.id);
 
   // En el celular, mientras falta algo, el botón de la barra dice qué sigue y lleva hasta ahí; con todo listo, entrega.
   const quePide: "pago" | "responsable" | null = !cajaAbierta || enviando ? null : saldo > 0 && !cobro.listo ? "pago" : !responsable.listo ? "responsable" : null;

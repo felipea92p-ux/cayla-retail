@@ -404,7 +404,21 @@ export const GUIA_APARTADOS: Guia = {
       ancla: "apartados.ticket",
       opcional: true,
       titulo: "El apartado",
-      texto: "Aquí van las prendas separadas. Después pides los datos del cliente (celular para avisarle), el adelanto y cómo lo pagó. Hasta que no confirmas, no se separa nada.",
+      texto: "Aquí van las prendas separadas. «Seguir: datos del cliente» te pide al cliente, el adelanto (desde el mínimo) y que le leas qué pasa si no viene a recoger. Hasta «Confirmar y cobrar» no se separa nada.",
+    },
+    {
+      id: "cliente-buscar",
+      ancla: "apartados.cliente-buscar",
+      opcional: true,
+      titulo: "Primero, busca al cliente",
+      texto: "Escribe su DNI o su celular. Si ya tiene ficha, queda en una línea y sigues con el adelanto; si no, se abren sus datos (con un DNI, su nombre llega de SUNAT). ¿No tiene DNI ni celular? «Escribe sus datos».",
+    },
+    {
+      id: "puente-apartar",
+      ancla: "apartados.puente-apartar",
+      opcional: true,
+      titulo: "¿Viene por un apartado que ya tiene?",
+      texto: "Si el cliente viene a recoger, a pagar una parte o por su adelanto, no se aparta otra vez: «Está en Pendientes» te lleva a su apartado.",
     },
     {
       id: "descuento-apartado",
