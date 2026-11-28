@@ -1601,7 +1601,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   que arma las líneas pendientes de esa tienda y llama a `crear_envio`; `despachos.bultos`) y «Terminé de comprar hoy» (`TerminarDia.tsx` →
   `terminar_dia_compras`). `fn_mi_plata_compras` lee también `gastos`, `por_mandar` y `hoy`; `fn_mi_plata_tiene` es la única cuenta de lo
   que tiene. `?mandar=1` (desde «Listo» de la compra) abre «Mandar a la tienda».
-  **Compras por bolsa (ADR-0721, 2026-11-28; migraciones `20261128171000`, `20261128172000` y `20261128173000`, solo en local):**
+  **Compras por bolsa (ADR-0721, 2026-11-28; migraciones `20261128171000`, `20261128172000` y `20261128173000`, en producción desde el 2026-11-28):**
   `/compras/mi-plata/bolsa` (reemplaza a `/compras/mi-plata/compra` en la mesa de la ronda) → `lib/compra-rapida.ts` (mismas lecturas) +
   `lib/compra-bolsas-reglas.ts` (puro: guía, reparto entre tiendas, lo pendiente con el proveedor) + `lib/compra-bolsas-acciones.ts` +
   `components/mi-plata/ApuntarBolsa.tsx` (`apuntar_bolsas`: el papel de siempre y una bolsa por tienda con su sticker). Tabla `compra_bolsas`
