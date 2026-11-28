@@ -18,3 +18,12 @@
 - [ ] (/focus) `/vender/apartados` y `ModalesApartado.tsx` siguen «pendiente» en `lib/guia-de-foco-pantallas.ts` (deuda de antes de la regla):
   el cobro de Apartar ya dice qué sigue con su hilo y su pie, pero no con las piezas estándar (`useGuiaCampos`, `<CampoGuiado>`, `<PieGuia>`).
 - [ ] (heredado) `<Casilla>` mide 24 px con el dedo en todo el ERP (no está en `app/estilos/tacto.css`); `<Volver>`, 42 px.
+- [ ] (decisión de Felipe, toca dinero; desde 2026-09-22) Tocar un monto del adelanto («Mínimo», «Mitad», «Todo» u «Otro») sin haber elegido el
+  medio lo anota como Yape (`atajo` en `ApartarVista.tsx`): si pagó en efectivo, la caja descuadra. Y al elegir un medio, el monto se
+  pone solo en «Mitad». ¿El monto espera al medio y el medio no trae monto?
+- [ ] (de antes) Recargar justo al tocar «Confirmar y cobrar»: el apartado se guarda pero al volver no se ve ni se marca (Vender sí
+  recuerda su cobro en curso). «Atrás» en el escritorio borra lo armado sin preguntar.
+- [ ] (de antes) El doble clic en «Confirmar y cobrar» cierra la hoja final con su segundo clic (clic afuera); a 375 px el segundo toque
+  imprime. La pistola leyendo la siguiente etiqueta con la hoja abierta imprime con su Enter.
+- [ ] (de antes, prueba a ciegas) La hoja final pide pegar «la etiqueta del apartado» aunque se elija «Sin imprimir», y «Envía la
+  constancia por WhatsApp» no tiene botón.

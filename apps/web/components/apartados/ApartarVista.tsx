@@ -371,6 +371,8 @@ export function ApartarVista({
   const [elegirComprobante, setElegirComprobante] = useState(false);
   const buscadorCliente = useRef<HTMLInputElement>(null);
   const ultimaBuscada = useRef("");
+  // Cada búsqueda lleva su número: si mientras tanto se buscó otra cosa o se pasó a escribir, la respuesta vieja se descarta.
+  const busqueda = useRef(0);
   const [camaraAbierta, setCamaraAbierta] = useState(false);
   useEffect(() => {
     if (esTelefono) precargarLectorQR();
@@ -455,7 +457,8 @@ export function ApartarVista({
   const formulario: FormularioApartado = { ...f, modoEntrega: modoDeEntrega, asesoraId: responsable.elegidoId, faltaAsesora: false };
   const errores = erroresDelApartado(formulario, total);
   const pasoForm = pasoDelApartado(errores);
-  const adelanto = Math.min(adelantoDe(f.pagos), total);
+  /** Lo que se puso hoy, sin topar: es lo que se dice en el paso, en el botón y en la barra (si pasa del total, el aviso dice por qué). */
+  const dejaHoy = Math.round(adelantoDe(f.pagos) * 100) / 100;
   const vuelto = vueltoDelAdelanto(f.pagos);
   // Los tres pasos de la hoja, como los de Cobrar: cada uno está listo cuando la validación real no le pone reparos.
   const clienteOk = pasoForm > 0;
@@ -468,31 +471,45 @@ export function ApartarVista({
   // celular cada paso es su propia pantalla, y con un dato del cliente mal se vuelve a abrir solo (deja de estar listo).
   const [plegarCliente, setPlegarCliente] = useState(false);
   const clientePlegado = plegarCliente && clienteOk && !apilado;
+  // Se pliega DESPUÉS del clic, nunca en su captura: React repinta al cerrar la captura, y la casilla «Se lo leí» (controlada) perdía su
+  // marca antes de que llegara su onChange (prueba a ciegas 2026-11-28: el primer toque no marcaba, 3 de 3).
   const plegarSiListo = () => {
-    if (clienteOk && !plegarCliente) setPlegarCliente(true);
+    if (clienteOk && !plegarCliente) window.setTimeout(() => setPlegarCliente(true), 0);
   };
   const [plegarPago, setPlegarPago] = useState(false);
   const pagoPlegado = plegarPago && pagoOk;
   const plegarPagoSiListo = () => {
     plegarSiListo();
-    if (pagoOk && !plegarPago) setPlegarPago(true);
+    if (pagoOk && !plegarPago) window.setTimeout(() => setPlegarPago(true), 0);
   };
   const [plegarDevolucion, setPlegarDevolucion] = useState(false);
   const devolucionPlegada = plegarDevolucion && devolucionOk && !apilado;
   const plegarTodoSiListo = () => {
     plegarPagoSiListo();
-    if (devolucionOk && !plegarDevolucion && !apilado) setPlegarDevolucion(true);
+    if (devolucionOk && !plegarDevolucion && !apilado) window.setTimeout(() => setPlegarDevolucion(true), 0);
   };
   // A dónde se le devuelve: con su celular ya se sabe y se le lee; el medio y el número se abren con «Cambiar» (o si no hay número que sirva).
   // Una vez abiertos, no se cierran mientras se escribe en ellos.
   const [elegirDevolucion, setElegirDevolucion] = useState(false);
   const dev = devolucionDicha({ medio: f.devolucionMedio, numero: f.devolucionNumero, celular: f.celular, cci: f.devolucionCci });
   const devolucionAbierta = elegirDevolucion || f.devolucionMedio === "transferencia" || dev.numero === null;
+  const destinoLeido = `${f.devolucionMedio}|${dev.numero ?? ""}|${soloDigitos(f.devolucionCci)}`;
+  const destinoAnterior = useRef(destinoLeido);
+  useEffect(() => {
+    if (destinoAnterior.current === destinoLeido) return;
+    destinoAnterior.current = destinoLeido;
+    setF((x) => (x.acepta ? { ...x, acepta: false } : x));
+  }, [destinoLeido]);
   const pagoEfectivo = f.pagos.find((p) => p.metodo === "efectivo");
   const montoEscrito = f.pagos.length === 1 && !ATAJOS_ADELANTO.some(([k]) => f.pagos[0].monto === (k === 1 ? total : Math.ceil(total * k)));
   // El pie solo habla si tiene algo que decir: la caja cerrada, el primer reparo tras intentar o por qué el responsable no firma.
-  const pendientes = [!clienteOk && "el cliente", !pagoOk && "el adelanto", !devolucionOk && "las condiciones", !responsable.listo && "quién atiende"].filter((x): x is string => Boolean(x));
-  const mensajeDelPie = !cajaAbierta ? "Abre la caja para poder apartar." : intento && Object.keys(errores).length ? Object.values(errores)[0] : (sigueEnElPie(pendientes) ?? responsable.motivo);
+  // Lo que falta, con el nombre de su paso («Si no viene a recoger», como dice su título) y el lugar adonde lleva al tocarlo.
+  const pendientes: { texto: string; lugar: "cliente" | "adelanto" | "condiciones" | "responsable" }[] = [];
+  if (!clienteOk) pendientes.push({ texto: "el cliente", lugar: "cliente" });
+  if (!pagoOk) pendientes.push({ texto: "el adelanto", lugar: "adelanto" });
+  if (!devolucionOk) pendientes.push({ texto: "«Si no viene a recoger»", lugar: "condiciones" });
+  if (!responsable.listo) pendientes.push({ texto: "quién atiende", lugar: "responsable" });
+  const mensajeDelPie = !cajaAbierta ? "Abre la caja para poder apartar." : intento && Object.keys(errores).length ? Object.values(errores)[0] : (sigueEnElPie(pendientes.map((x) => x.texto)) ?? responsable.motivo);
   const ver = (k: keyof typeof errores) => (intento || (tocados.has(k) && CAMPOS_CON_FORMATO.has(k)) ? errores[k] : undefined);
   const tocar = (k: string) => () => setTocados((t) => (t.has(k) ? t : new Set([...t, k])));
 
@@ -683,10 +700,13 @@ export function ApartarVista({
   async function buscarFicha() {
     const t = soloDigitos(clientaQ);
     if (!largosBuscables.includes(t.length)) return;
+    const mia = ++busqueda.current;
+    const vigente = () => mia === busqueda.current;
     setBuscandoClienta(true);
     // 1) La ficha de clientes, si la cuenta la ve: trae nombre, celular y liga el apartado a su historial.
     if (conClienta) {
       const { clientas, error } = await buscarClienta(t);
+      if (!vigente()) return;
       if (error) {
         setBuscandoClienta(false);
         return avisar.error(traducirError(error, "buscar al cliente", { lectura: true }));
@@ -719,9 +739,11 @@ export function ApartarVista({
     // 2) Sin ficha y con DNI: el padrón (SUNAT público primero, el de pago si no responde; `app/api/padron`, ADR-0008).
     //    Si no contesta o no lo conoce, se escribe a mano: un tercero caído nunca frena el apartado (principio 9).
     const nombre = t.length === 8 ? await nombreDelPadron(t) : null;
+    if (!vigente()) return;
     setBuscandoClienta(false);
     if (nombre) {
-      setF((x) => ({ ...x, nombres: nombre.nombres, apellidos: nombre.apellidos }));
+      // Lo que ya se escribió a mano no lo pisa el padrón.
+      setF((x) => (x.nombres.trim() || x.apellidos.trim() ? x : { ...x, nombres: nombre.nombres, apellidos: nombre.apellidos }));
     }
     setSinFicha(nombre ? "padron" : "nada");
   }
@@ -731,6 +753,7 @@ export function ApartarVista({
     const t = soloDigitos(clientaQ);
     if (espera === null || clientaId || t === ultimaBuscada.current) return;
     const id = window.setTimeout(() => {
+      if (ultimaBuscada.current === t) return;
       ultimaBuscada.current = t;
       void buscarFicha();
     }, espera);
@@ -739,8 +762,18 @@ export function ApartarVista({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientaQ, conClienta, clientaId]);
 
+  // Al llegar a los datos del cliente, el cursor ya está en el buscador (la prueba a ciegas escribió el DNI y se perdió). En el celular
+  // no: abriría el teclado encima; ahí lo pone «Busca al cliente», de la barra.
+  useEffect(() => {
+    if (paso === "clienta" && !apilado && forma === "buscar") buscadorCliente.current?.focus({ preventScroll: true });
+    // Solo al llegar al paso.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso]);
+
   /** Otro cliente (o buscar en vez de escribir): todo lo del cliente vuelve a vacío y se vuelve a buscar. */
   function volverABuscar() {
+    busqueda.current++;
+    setBuscandoClienta(false);
     setClientaId(null);
     setClientaQ("");
     setSinFicha(null);
@@ -865,7 +898,7 @@ export function ApartarVista({
     setPlegarPago(false);
     setPlegarDevolucion(false);
     setElegirDevolucion(false);
-    setPaso("ticket");
+    irAPaso("ticket");
     setUltima(null);
     setMensaje(null);
     router.refresh();
@@ -875,10 +908,11 @@ export function ApartarVista({
   // En el celular, mientras falta algo, el botón de la barra dice qué sigue y lleva hasta ahí (como Cobrar y entregar); con todo listo, aparta.
   const quePide: "adelanto" | "condiciones" | "responsable" | null =
     !cajaAbierta || enviando ? null : !pagoOk ? "adelanto" : !devolucionOk ? "condiciones" : !responsable.listo ? "responsable" : null;
-  function llevarA(que: "adelanto" | "condiciones" | "responsable") {
-    const destino = document.getElementById(que === "adelanto" ? "apartar-adelanto" : que === "condiciones" ? "apartar-condiciones" : "apartar-responsable");
+  /** Lleva al paso que falta (la barra del celular y el «Sigue: …» del pie): lo deja a la vista y le pone el cursor. */
+  function llevarA(que: "cliente" | "adelanto" | "condiciones" | "responsable") {
+    const destino = document.getElementById(`apartar-${que}`);
     destino?.scrollIntoView({ block: "center", behavior: prefiereQuieto() ? "auto" : "smooth" });
-    const campo = que === "condiciones" ? (errores.devolucion ? "input[inputmode=numeric]" : "input[type=checkbox]") : "button";
+    const campo = que === "condiciones" ? (errores.devolucion ? "input[inputmode=numeric]" : "input[type=checkbox]") : que === "cliente" ? "input" : "button";
     destino?.querySelector<HTMLElement>(campo)?.focus({ preventScroll: true });
   }
 
@@ -1244,7 +1278,7 @@ export function ApartarVista({
                 )}
 
                 {/* 1 · Cliente. Listo, se pliega a una línea en cuanto la persona pasa al adelanto (nunca mientras escribe). */}
-                <section aria-label="Cliente" className={`hoja-cobro-paso ${pasoQueSigue === 0 ? "sigue-aqui" : ""} ${paso === "adelanto" ? "max-lg:hidden" : ""}`}>
+                <section id="apartar-cliente" aria-label="Cliente" className={`hoja-cobro-paso ${pasoQueSigue === 0 ? "sigue-aqui" : ""} ${paso === "adelanto" ? "max-lg:hidden" : ""}`}>
                   {forma === "ficha" || clientePlegado ? (
                     <PasoHecho
                       titulo="Cliente"
@@ -1270,6 +1304,8 @@ export function ApartarVista({
                               onCambio={(v) => {
                                 setClientaQ(v);
                                 setSinFicha(null);
+                                busqueda.current++;
+                                setBuscandoClienta(false);
                               }}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") {
@@ -1287,7 +1323,15 @@ export function ApartarVista({
                             />
                             <p className="text-sm text-secundario">
                               {conClienta ? "¿No tiene DNI ni celular?" : "¿No tiene DNI?"}{" "}
-                              <button type="button" onClick={() => setEscribirDatos(true)} className="btn-enlace">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  busqueda.current++;
+                                  setBuscandoClienta(false);
+                                  setEscribirDatos(true);
+                                }}
+                                className="btn-enlace"
+                              >
                                 Escribe sus datos
                               </button>
                             </p>
@@ -1313,8 +1357,8 @@ export function ApartarVista({
                               </p>
                             )}
                             <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
-                              <Campo etiqueta="Nombres" error={ver("nombres")} onBlur={tocar("nombres")}><input value={f.nombres} onChange={(e) => cambiar("nombres", e.target.value)} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
-                              <Campo etiqueta="Apellidos" error={ver("apellidos")} onBlur={tocar("apellidos")}><input value={f.apellidos} onChange={(e) => cambiar("apellidos", e.target.value)} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
+                              <Campo etiqueta="Nombres" error={ver("nombres")} onBlur={tocar("nombres")}><input value={f.nombres} onChange={(e) => cambiar("nombres", e.target.value)} maxLength={80} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
+                              <Campo etiqueta="Apellidos" error={ver("apellidos")} onBlur={tocar("apellidos")}><input value={f.apellidos} onChange={(e) => cambiar("apellidos", e.target.value)} maxLength={80} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
                               {/* sugerir-fijo: dice el formato del celular (9 dígitos), no un ejemplo */}
                               <Campo etiqueta="Celular (opcional)" error={ver("celular")} onBlur={tocar("celular")}><input value={f.celular} onChange={(e) => cambiar("celular", e.target.value)} inputMode="numeric" placeholder="9 dígitos" className="caja-campo-input mt-1.5 font-mono" /></Campo>
                               {/* sugerir-fijo: dice el formato del DNI (8 dígitos), no un ejemplo */}
@@ -1379,7 +1423,7 @@ export function ApartarVista({
                     titulo="Adelanto"
                     hecho={pagoOk}
                     pista={pasoQueSigue === 1 ? "Sigue" : null}
-                    estado={f.pagos.length ? { ok: pagoOk, texto: `Deja ${money(adelanto)}` } : null}
+                    estado={f.pagos.length ? { ok: pagoOk, texto: `Deja ${money(dejaHoy)}` } : null}
                   />
                   <div role="group" aria-label="Cómo pagó el adelanto" className="ap-medios grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
                     {METODOS_PAGO.map((m) => {
@@ -1581,11 +1625,18 @@ export function ApartarVista({
               )}
               <button type="button" disabled={enviando || !cajaAbierta || !responsable.listo} title={cajaAbierta ? (responsable.motivo ?? undefined) : undefined} onClick={confirmar} className={`${BOTON_PRINCIPAL} max-lg:hidden`}>
                 <span className="label-cayla flex items-center gap-2.5 whitespace-nowrap text-xs"><Check className="h-4 w-4 max-xl:hidden" aria-hidden /> {enviando ? "Guardando…" : "Confirmar y cobrar" /* unificar-fijo: el botón grande del mostrador con el monto (spike de Vender), como «Cobrar» */}</span>
-                <span className="font-display text-xl tabular-nums">{money(adelanto)}</span>
+                <span className="font-display text-xl tabular-nums">{money(dejaHoy)}</span>
               </button>
               {mensajeDelPie && (
                 <p role="status" className={`text-center text-sm ${intento && Object.keys(errores).length ? "text-rojo-profundo" : "text-tinta/55"}`}>
-                  {mensajeDelPie}
+                  {/* «Sigue: …» se toca y lleva al paso (la guía de foco: lo que falta lleva a su lugar). */}
+                  {cajaAbierta && !(intento && Object.keys(errores).length) && pendientes.length > 0 ? (
+                    <button type="button" onClick={() => llevarA(pendientes[0].lugar)} className="btn-enlace">
+                      {mensajeDelPie}
+                    </button>
+                  ) : (
+                    mensajeDelPie
+                  )}
                 </p>
               )}
             </div>
@@ -1623,7 +1674,7 @@ export function ApartarVista({
       {paso === "adelanto" && (
         <BarraMovil
           etiqueta="Deja hoy"
-          monto={adelanto}
+          monto={dejaHoy}
           accion={enviando ? "Guardando…" : quePide === "adelanto" ? "Elige el adelanto" : quePide === "condiciones" ? "Lee las condiciones" : quePide === "responsable" ? "Elige quién atiende" : "Confirmar y cobrar" /* unificar-fijo: el botón grande del mostrador con el monto (spike de Vender), como «Cobrar» */}
           icono={quePide ? <ArrowDown className="h-4 w-4" aria-hidden /> : undefined}
           deshabilitado={quePide ? false : enviando || !cajaAbierta || !responsable.listo}
