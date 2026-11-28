@@ -1,0 +1,4 @@
+## 2026-11-28 (Compras por bolsa: diagnóstico, maqueta aprobada y ADR-0721)
+Qué hice: medí en producción por qué Recibir abre casi todo «sin aviso» (Compras registra días después y la mercadería llega antes), propuse tres caminos y Felipe eligió «cada bolsa lleva su número»; armé la maqueta (`docs/maquetas/compras-por-bolsa-2026-11/`) con el apunte en el celular, un fardo por tienda y Recibir casi igual sobre capturas reales, la pasé por dos pruebas ciegas y Felipe la aprobó.
+Por qué así: la identidad de la bolsa se pierde en el fardo y cada prenda se escribía tres veces; con el número en la bolsa, Compras apunta lo mínimo al pagar, la tienda ve qué viene y sigue usando la pantalla que ya conoce.
+Felipe se lleva: el ADR-0721 con todo lo decidido; falta construirlo en pasos (apunte y fardos, franja de bolsas, costo y cierre por bolsa), probarlo con una compradora y una colaboradora reales, y arrancar solo en TRU.
