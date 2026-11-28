@@ -372,16 +372,17 @@ export function EntregarVista({
                     {efectivo && (cobro.efectivo?.aCobrar ?? 0) > 0 && (
                       <div className="space-y-2">
                         <p className="text-sm text-tinta/55">Con cuánto paga en efectivo (toca los billetes)</p>
-                        <div className="flex flex-wrap gap-1.5">
+                        {/* Los cinco billetes se reparten el ancho de la hoja, de a cinco por fila, para que cada uno se toque cómodo. */}
+                        <div className="grid grid-cols-5 gap-1.5">
                           {BILLETES.map((b) => (
                             <BilleteRapido key={b} valor={b} onSumar={() => setPagos((ps) => ps.map((y) => (y.metodo === "efectivo" ? { ...y, recibido: (y.recibido ?? 0) + b } : y)))} />
                           ))}
-                          {efectivo.recibido !== undefined && (
-                            <button type="button" onClick={() => setPagos((ps) => ps.map((y) => (y.metodo === "efectivo" ? { ...y, recibido: undefined } : y)))} className="text-sm text-tinta/60 underline">
-                              Borrar ({money(efectivo.recibido)})
-                            </button>
-                          )}
                         </div>
+                        {efectivo.recibido !== undefined && (
+                          <button type="button" onClick={() => setPagos((ps) => ps.map((y) => (y.metodo === "efectivo" ? { ...y, recibido: undefined } : y)))} className="text-sm text-tinta/60 underline">
+                            Borrar ({money(efectivo.recibido)})
+                          </button>
+                        )}
                       </div>
                     )}
                     {cobro.excede && <Aviso tono="error" chico>Con esos medios no hay vuelto: cobra justo {money(saldo)}.</Aviso>}
