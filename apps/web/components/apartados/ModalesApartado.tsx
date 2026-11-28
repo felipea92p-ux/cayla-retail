@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chip } from "@/components/ui/Chip";
 import { BarraAvance } from "@/components/ui/BarraAvance";
 import { useRouter } from "next/navigation";
@@ -87,7 +87,7 @@ export type UbicacionApartado = { ubicacionId: string; etiqueta: string };
 
 /** Imprime y cierra cuando el navegador avisa que terminó (mismo criterio que «Venta registrada»). */
 function imprimirYSeguir(cerrar: () => void) {
-  void imprimirBoleta().then((fin) => {
+  return imprimirBoleta().then((fin) => {
     if (fin !== "frenada") cerrar();
   });
 }
@@ -99,9 +99,22 @@ function imprimirYSeguir(cerrar: () => void) {
  *  un `sticky -bottom-6` propio: en la hoja de vidrio quedaba 4 px corto y, con una reserva, a media hoja. Lo suyo es la
  *  línea de arriba y el aire entre sus filas. */
 function Botones({ cerrar, principal }: { cerrar: () => void; principal: string }) {
+  // Un doble clic (o Enter, Enter) imprimía dos veces (/chaos 2026-11-28): mientras la impresión está en marcha, otro toque no hace nada.
+  const imprimiendo = useRef(false);
   return (
     <div className="pie-hoja-fijo space-y-2 border-t border-sand pt-3">
-      <BotonImprimir peso="primario" autoFocus onClick={() => imprimirYSeguir(cerrar)} className="w-full">
+      <BotonImprimir
+        peso="primario"
+        autoFocus
+        onClick={() => {
+          if (imprimiendo.current) return;
+          imprimiendo.current = true;
+          void imprimirYSeguir(cerrar).finally(() => {
+            imprimiendo.current = false;
+          });
+        }}
+        className="w-full"
+      >
         {principal}
       </BotonImprimir>
       <button type="button" onClick={cerrar} className={`${botonCancelar} w-full`}>
@@ -186,7 +199,7 @@ export function ApartadoRegistradoModal({ apartado, vuelto, sede, onClose }: { a
                 </p>
               ))}
             </div>
-            <p className="border-t border-sand pt-2.5 text-sm text-tinta/70">
+            <p className="break-words border-t border-sand pt-2.5 text-sm text-tinta/70">
               Cliente: <span className="text-tinta">{a.nombres} {a.apellidos}</span>. {sinPartir(siNoViene(a))}
             </p>
           </div>
@@ -517,7 +530,7 @@ export function DevolverModal({
               )}
               <label className="block">
                 <span className={campoEtiqueta}>N.º de operación</span>
-                <input value={operacion} onChange={(e) => setOperacion(e.target.value)} placeholder={como.operacion ?? "Obligatorio"} className={`${campoTexto} font-mono`} />
+                <input value={operacion} onChange={(e) => setOperacion(e.target.value)} autoFocus placeholder={como.operacion ?? "Obligatorio"} className={`${campoTexto} font-mono`} />
                 {intento && faltaOperacion && <span className="text-sm text-rojo-profundo">Anótalo: es la prueba de que se devolvió.</span>}
               </label>
               <div className="sm:col-span-2">
@@ -813,8 +826,8 @@ export function AbonarFormulario({
       </div>
       <BarraAvance pct={((apartado.adelanto + Math.max(0, monto)) / apartado.total) * 100} decorativa />
       <p className="flex justify-between text-sm text-tinta/60 tabular-nums">
-        <span>Ya pagó {money(apartado.adelanto + Math.max(0, monto))} de {money(apartado.total)}</span>
-        <b className="text-tinta">Le falta {money(Math.max(0, saldo - monto))}</b>
+        <span>Con este abono: {money(apartado.adelanto + Math.max(0, monto))} de {money(apartado.total)}</span>
+        <b className="text-tinta">Le faltará {money(Math.max(0, saldo - monto))}</b>
       </p>
       {monto > saldo && <Aviso tono="error" chico>El abono no puede pasar lo que falta ({money(saldo)}).</Aviso>}
       <label className="flex cursor-pointer items-start gap-2.5 text-sm text-tinta/85">

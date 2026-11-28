@@ -17,3 +17,8 @@ Felipe se lleva: los ocho recorridos del arnés en verde a 1440 px, y Pendientes
 Qué hice: la auditoría al milímetro de las seis hojas (`docs/milimetro/auditorias/2026-11-28-apartados-minima-hojas.md`) y su arreglo: los medios de abonar y de devolver en tres columnas en el celular («Efectivo» se cortaba). El buscador de «Editar prendas» dice por qué su ejemplo es fijo: `ModalesApartado.tsx` sale de la deuda de `/sugerir` (46 → 45).
 Por qué así: son los obligatorios del cierre de una hoja (CLAUDE.md, «Al milímetro» y «Sugerencias coherentes»).
 Felipe se lleva: las hojas medidas a 1440, 1024 × 768 y 375 px, en claro y oscuro, sin imprimir ni abrir WhatsApp.
+
+## 2026-11-28 (Apartados: lo que encontraron la prueba a ciegas y /chaos en las hojas, ADR-0720)
+Qué hice: devolver arranca con el cursor en el número de operación (antes, en «Avisarle por WhatsApp»); abonar ya no dice dos «Le falta» distintos: arriba lo que le falta hoy y abajo «Con este abono: … de …» y «Le faltará …»; «Imprimir constancia» (o boleta) no imprime dos veces con un doble clic o Enter, Enter; un nombre muy largo ya no estira «Apartado registrado».
+Por qué así: una ciega leyó dos «Le falta» con montos distintos en la misma hoja; /chaos imprimió dos veces con un doble clic.
+Felipe se lleva: probado en el arnés a 1440 px, sin imprimir de verdad (las llamadas a imprimir, contadas).
