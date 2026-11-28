@@ -2654,6 +2654,34 @@ export const GUIA_MIS_ENVIOS: Guia = {
   ],
 };
 
+// ADR-0721: «Apuntar una bolsa», la compra por bolsas que reemplaza a «Apunte de compras» en la mesa de la ronda.
+export const GUIA_APUNTAR_BOLSA: Guia = {
+  id: "compras.mi-plata.bolsa",
+  ruta: "/compras/mi-plata/bolsa",
+  titulo: "Apuntar una bolsa",
+  resumen: "Lo de la bolsa que sale de Lima: el ticket, la marca, la tienda y su sticker.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Una bolsa, en el puesto",
+      texto: "Apuntas cada bolsa al pagar, sin escribir prenda por prenda: la tienda ya la ve en Recibir. Es una demo: no se guarda nada.",
+    },
+    { id: "foto", ancla: "bolsa.foto", titulo: "La foto del ticket", texto: "Tómale una foto al ticket del proveedor. La tienda la mira al contar para poner el costo de cada prenda." },
+    { id: "marca", ancla: "bolsa.marca", titulo: "La marca", texto: "Toca la marca; el proveedor queda puesto solo. Si la traen dos, te preguntamos quién te la vendió esta vez." },
+    { id: "total", ancla: "bolsa.total", titulo: "El total del ticket", texto: "Lo que dice el ticket, aunque todavía no lo hayas pagado todo." },
+    { id: "prendas", ancla: "bolsa.prendas", titulo: "Cuántas prendas", texto: "Las que van en la bolsa. La tienda las cuenta al llegar y te avisa si falta alguna." },
+    { id: "pago", ancla: "bolsa.pago", titulo: "Cuándo se paga", texto: "«Ahora» si pagaste algo en el puesto, aunque sea una parte; «Después» si lo paga Compras." },
+    { id: "pagado", ancla: "bolsa.pagado", opcional: true, titulo: "Cuánto pagaste", texto: "Viene con el total. Si pagaste solo una parte, cámbialo: abajo te decimos cuánto queda pendiente con ese proveedor." },
+    { id: "medio", ancla: "bolsa.medio", opcional: true, titulo: "Cómo pagaste", texto: "Yape, efectivo o transferencia. Lo pagado sale de tu plata para compras." },
+    { id: "tienda", ancla: "bolsa.tienda", titulo: "A qué tienda va", texto: "La tienda que recibe la bolsa. Una bolsa va a una sola tienda." },
+    { id: "tipo", ancla: "bolsa.tipo", titulo: "Qué papel te dieron", texto: "Factura, boleta, nota de venta o ninguno. La serie y el número salen de la foto después." },
+    { id: "sticker", ancla: "bolsa.sticker", titulo: "El número del sticker", texto: "Pega un sticker del rollo en la bolsa y escribe su número. Con él la tienda sabe de quién es la bolsa. Si ya se usó, te avisa." },
+    { id: "guardar", ancla: "bolsa.guardar", titulo: "Guardar la bolsa", texto: "Al guardar ves el número grande de la bolsa y puedes apuntar la siguiente. La tienda ya la ve como «por salir»." },
+    { id: "fin", ancla: null, titulo: "Listo", texto: "Al final del día, en Mis compras, mandas el fardo con todas las bolsas de cada tienda." },
+  ],
+};
+
 export const GUIA_COMPRA_RAPIDA: Guia = {
   id: "compras.mi-plata.compra",
   ruta: "/compras/mi-plata/compra",

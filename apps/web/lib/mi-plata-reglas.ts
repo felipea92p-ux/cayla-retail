@@ -4,6 +4,7 @@ import { MONTO_MAXIMO_GASTO, MONTO_MAXIMO_PLATA, campoResponsable, problemaDeMon
 import type { CampoDeGuia } from "./guia-campos";
 import { TIPOS_PAPEL, nombreSinSociedad, type TipoPapel } from "./compra-rapida-reglas";
 import { tituloDeCompra, type MarcasDeCompras } from "./marcas-de-compras-reglas";
+import { leerBolsas, textoSticker, type BolsaDelPapel } from "./compra-bolsas-reglas";
 
 // Compras simple (ADR-0480, actividad 2): la plata que anota la compradora y la que confirma Compras. Las reglas puras: leer lo que manda
 // la base (que puede venir vieja o rota: nunca se cae, descarta lo ilegible), las cifras de «Tu plata para compras», qué falta en cada
@@ -82,6 +83,8 @@ export type CompraAnotada = {
   tiendas: string[];
   /** Las tiendas a las que todavía no sale algo de esta compra (actividad 5). */
   porMandar: string[];
+  /** Compras por bolsa (ADR-0721): las bolsas del papel, con su sticker. Vacío en una compra anotada prenda por prenda. */
+  bolsas: BolsaDelPapel[];
 };
 
 /** En qué gastó, cuando no es ropa (actividad 5). Caben en los conceptos de un gasto del viaje: Compras lo pasa sin preguntar. */
@@ -211,9 +214,21 @@ function leerCompra(x: unknown): CompraAnotada | null {
     porCompletar: o.estado === "por_completar",
     fecha: texto(o.fecha) ?? "",
     creadoEn: texto(o.creado_en) ?? "",
-    prendas: Math.max(0, Math.trunc(numero(o.prendas) ?? 0)),
-    tiendas: textos(o.tiendas),
-    porMandar: textos(o.por_mandar),
+    ...conSusBolsas(Math.max(0, Math.trunc(numero(o.prendas) ?? 0)), textos(o.tiendas), textos(o.por_mandar), leerBolsas(o.bolsas)),
+  };
+}
+
+/**
+ * ADR-0721: una compra por bolsas no tiene líneas por prenda; sus prendas, tiendas y lo que falta mandar salen de sus bolsas (una bolsa sin
+ * fardo todavía falta mandar). Una compra de antes, con líneas, no tiene bolsas y queda como estaba.
+ */
+function conSusBolsas(prendas: number, tiendas: string[], porMandar: string[], bolsas: BolsaDelPapel[]) {
+  const sin = (lista: string[], nuevas: string[]) => [...lista, ...nuevas.filter((t, i) => !lista.includes(t) && nuevas.indexOf(t) === i)];
+  return {
+    prendas: prendas + bolsas.reduce((a, b) => a + b.prendas, 0),
+    tiendas: sin(tiendas, bolsas.map((b) => b.tienda)),
+    porMandar: sin(porMandar, bolsas.filter((b) => b.envio === null).map((b) => b.tienda)),
+    bolsas,
   };
 }
 
@@ -798,6 +813,8 @@ const TITULO_PLATA: Record<MedioPlata, string> = {
 function detalleCompra(c: CompraAnotada, codigos: ReadonlyMap<string, readonly string[]>): { detalle: string; resumen: string; envio: MovimientoCompradora["envio"] } {
   const papel = TIPOS_PAPEL[c.tipo as TipoPapel]?.nombre ?? "Papel";
   const prendas = c.prendas === 1 ? "1 prenda" : `${c.prendas} prendas`;
+  // ADR-0721: el número de cada bolsa va primero, es como la compradora la reconoce en el fardo.
+  const stickers = c.bolsas.length ? `${c.bolsas.length === 1 ? "Bolsa" : "Bolsas"} ${c.bolsas.map((b) => textoSticker(b.sticker)).join(", ")}` : null;
   // Ya enviada, lo que se busca es el código para avisar a la tienda («enviada · ENV-000118»); sin código (no se pudo leer «Mis envíos»), las tiendas.
   const enviada = codigos.get(c.id);
   const faltaMandar = c.porMandar.length > 0 ? `falta mandar a ${c.porMandar.join(", ")}` : null;
@@ -809,9 +826,9 @@ function detalleCompra(c: CompraAnotada, codigos: ReadonlyMap<string, readonly s
   const compras = falta >= 0.005 ? `Compras paga ${soles(falta)}` : null;
   const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   return {
-    detalle: [prendas, compras, papel, tiendas].filter(Boolean).join(" · "),
+    detalle: [stickers, prendas, compras, papel, tiendas].filter(Boolean).join(" · "),
     // La lista dice lo del envío en un chip («Falta mandar a LIM»), no otra vez en el detalle: queda solo lo que no es de envío.
-    resumen: [prendas, compras, papel, faltaMandar || yaSalio ? null : tiendas].filter(Boolean).join(" · "),
+    resumen: [stickers, prendas, compras, papel, faltaMandar || yaSalio ? null : tiendas].filter(Boolean).join(" · "),
     envio: faltaMandar ? { texto: mayuscula(faltaMandar), tono: "ambar" } : yaSalio ? { texto: mayuscula(yaSalio), tono: "verde" } : null,
   };
 }
@@ -836,7 +853,7 @@ export function movimientosDeLaCompradora(
     ...plata.compras.map((c): MovimientoCompradora => {
       const e = estadoParaLaCompradora("compra", c.porCompletar);
       const d = detalleCompra(c, codigos);
-      const porMarca = tituloDeCompra(marcas.get(c.id));
+      const porMarca = tituloDeCompra(marcas.get(c.id)) ?? tituloDeCompra([...new Set(c.bolsas.flatMap((b) => (b.marca ? [b.marca] : [])))]);
       const de = porMarca ? `${nombreSinSociedad(c.proveedor)} · ` : "";
       return {
         clave: `compra-${c.id}`,

@@ -161,6 +161,9 @@ export const PRUEBAS = [
   // Una compra de «Mis compras» con prendas sin marca pasa al libro (20261127152000): la línea sin prenda necesita su categoría, no su
   // marca; y un papel atascado con el candado viejo se destraba con fn_papel_pasa_solo sin sesión. ROLLBACK.
   "pruebas:compra-sin-marca-pasa-al-libro",
+  // Compras por bolsa (ADR-0721): apuntar el papel con sus bolsas, una por tienda y con su sticker; sin duplicar, sin sticker repetido, las
+  // bolsas suman el ticket y la tabla solo por sus funciones. ROLLBACK.
+  "pruebas:compras-por-bolsa-apuntar",
 
   // De Ventas a Finanzas y lo que el Flujo no cubre (ADR-0609): el cuadre suma exacto y da la cifra del Estado de resultados, sede por sede;
   // lo anterior al arranque de una cuenta no suma, pero se dice. ROLLBACK.
