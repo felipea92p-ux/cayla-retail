@@ -615,6 +615,21 @@
   "tablename": "compra_adjuntos"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX compra_bolsas_pkey ON retail.compra_bolsas USING btree (id)",
+  "indexname": "compra_bolsas_pkey",
+  "tablename": "compra_bolsas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX compra_bolsas_sticker_vigente ON retail.compra_bolsas USING btree (sticker) WHERE (estado = 'vigente'::text)",
+  "indexname": "compra_bolsas_sticker_vigente",
+  "tablename": "compra_bolsas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX compra_bolsas_una_por_tienda ON retail.compra_bolsas USING btree (papel_id, ubicacion_destino_id)",
+  "indexname": "compra_bolsas_una_por_tienda",
+  "tablename": "compra_bolsas"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX compra_cierres_pkey ON retail.compra_cierres USING btree (id)",
   "indexname": "compra_cierres_pkey",
   "tablename": "compra_cierres"
@@ -745,6 +760,11 @@
   "tablename": "compra_papel_llegadas"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX compra_papeles_comprobante_unico ON retail.compra_papeles USING btree (proveedor_id, tipo, retail.fn_numero_comprobante_clave(serie, numero)) WHERE ((estado <> 'anulado'::text) AND (numero IS NOT NULL))",
+  "indexname": "compra_papeles_comprobante_unico",
+  "tablename": "compra_papeles"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX compra_papeles_pkey ON retail.compra_papeles USING btree (id)",
   "indexname": "compra_papeles_pkey",
   "tablename": "compra_papeles"
@@ -780,8 +800,8 @@
   "tablename": "compradores_de_tienda"
  },
  {
-  "indexdef": "CREATE UNIQUE INDEX compras_papel_vigente_unico ON retail.compras USING btree (proveedor_id, serie, numero) WHERE (estado = 'vigente'::text)",
-  "indexname": "compras_papel_vigente_unico",
+  "indexdef": "CREATE UNIQUE INDEX compras_comprobante_clave_vigente_unico ON retail.compras USING btree (proveedor_id, retail.fn_numero_comprobante_clave(serie, numero)) WHERE (estado = 'vigente'::text)",
+  "indexname": "compras_comprobante_clave_vigente_unico",
   "tablename": "compras"
  },
  {
@@ -2708,6 +2728,21 @@
   "indexdef": "CREATE UNIQUE INDEX proveedores_produccion_ruc_unico ON retail.proveedores_produccion USING btree (ruc) WHERE (ruc IS NOT NULL)",
   "indexname": "proveedores_produccion_ruc_unico",
   "tablename": "proveedores_produccion"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX rasgos_de_precio_nombre_unico ON retail.rasgos_de_precio USING btree (lower(btrim(nombre)))",
+  "indexname": "rasgos_de_precio_nombre_unico",
+  "tablename": "rasgos_de_precio"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX rasgos_de_precio_pkey ON retail.rasgos_de_precio USING btree (codigo)",
+  "indexname": "rasgos_de_precio_pkey",
+  "tablename": "rasgos_de_precio"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX rasgos_de_precio_una_por_lista ON retail.rasgos_de_precio USING btree (origen) WHERE (origen <> 'a_mano'::text)",
+  "indexname": "rasgos_de_precio_una_por_lista",
+  "tablename": "rasgos_de_precio"
  },
  {
   "indexdef": "CREATE UNIQUE INDEX rebaja_cajones_pkey ON retail.rebaja_cajones USING btree (etiqueta_id)",
