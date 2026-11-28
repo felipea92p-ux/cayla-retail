@@ -65,8 +65,8 @@ describe("estadoVisible (D3: 7 días, aviso a 2, 2 de gracia)", () => {
     expect(estadoVisible(apartado(), "2026-09-27").clave).toBe("porvencer");
     expect(estadoVisible(apartado(), "2026-09-28").texto).toBe("Vence mañana");
     expect(estadoVisible(apartado(), "2026-09-29").texto).toBe("Vence hoy");
-    expect(estadoVisible(apartado(), "2026-09-30")).toEqual({ clave: "vencida", texto: "Vencido · decide en 2 días" });
-    expect(estadoVisible(apartado(), "2026-10-01").texto).toBe("Vencido · decide hoy");
+    expect(estadoVisible(apartado(), "2026-09-30")).toEqual({ clave: "vencida", texto: "Vencido, se cancela solo en 2 días" });
+    expect(estadoVisible(apartado(), "2026-10-01").texto).toBe("Vencido, se cancela solo mañana");
   });
   it("liberado pide devolver; entregado y devuelto están cerrados", () => {
     expect(estadoVisible(apartado({ estado: "liberada" }), "2026-09-22")).toEqual({ clave: "devolver", texto: "Devolver S/90.00" });
@@ -247,7 +247,7 @@ describe("búsqueda y textos", () => {
   });
   it("la devolución por transferencia nunca muestra el CCI completo", () => {
     expect(textoDevolucion(apartado())).toBe("Yape 987 111 222");
-    expect(textoDevolucion(apartado({ devolucionMedio: "transferencia", devolucionCciFinal: "9012" }))).toBe("transferencia · CCI …9012");
+    expect(textoDevolucion(apartado({ devolucionMedio: "transferencia", devolucionCciFinal: "9012" }))).toBe("transferencia (CCI …9012)");
   });
   it("WhatsApp con prefijo de Perú y el mensaje codificado", () => {
     expect(enlaceWhatsapp("987 111 222", "Hola Ana")).toBe("https://wa.me/51987111222?text=Hola%20Ana");
@@ -336,9 +336,9 @@ describe("recordar en lote", () => {
   it("el mensaje de un vencido no promete una fecha pasada: dice hasta cuándo se guarda", () => {
     const vencido = apartado({ nombres: "Lucía", codigo: "APT-TRU-0003", venceEl: "2026-09-25", saldo: 99 });
     expect(mensajeWhatsapp(vencido, "Tienda TRU", hoy)).toBe(
-      "Hola Lucía, tu apartado APT-TRU-0003 en CAYLA Tienda TRU venció el 25/09/2026. Aún te lo guardamos hasta el 27/09/2026. Saldo por pagar: S/99.00.",
+      "Hola Lucía, tu apartado APT-TRU-0003 en CAYLA Tienda TRU venció el vie, 25 set. Aún te lo guardamos hasta el dom, 27 set. Te falta pagar S/99.00.",
     );
-    expect(mensajeWhatsapp(vencido, "Tienda TRU")).toMatch(/te espera .* hasta el 25\/09\/2026/);
+    expect(mensajeWhatsapp(vencido, "Tienda TRU")).toMatch(/te espera .* hasta el vie, 25 set\. Te falta pagar/);
   });
 });
 
@@ -346,7 +346,7 @@ describe("mensajeLiberacion: avisar que el apartado se canceló", () => {
   it("dice por qué, según el motivo elegido, y cómo vuelve el adelanto", () => {
     const a = apartado();
     expect(mensajeLiberacion(a, "Tienda TRU", "vencio")).toBe(
-      "Hola Ana, tu apartado APT-TRU-0007 en CAYLA Tienda TRU venció y lo cancelamos. Te devolvemos tu adelanto de S/\u00a090.00 por Yape al 987 111 222.",
+      "Hola Ana, tu apartado APT-TRU-0007 en CAYLA Tienda TRU venció y lo cancelamos. Te devolvemos tu adelanto de S/90.00 por Yape al 987 111 222.",
     );
     expect(mensajeLiberacion(a, "Tienda TRU", "clienta_desistio")).toMatch(/^Hola Ana, como nos pediste, cancelamos tu apartado APT-TRU-0007/);
     expect(mensajeLiberacion(a, "Tienda TRU", "error_de_carga")).toMatch(/se registró por error\. Te devolvemos/);
@@ -359,10 +359,10 @@ describe("mensajeLiberacion: avisar que el apartado se canceló", () => {
     expect(mensajeLiberacion(apartado({ adelanto: 0 }), "Tienda TRU", "vencio")).not.toMatch(/devolvemos/);
     // Sin motivo (desde la fila de la lista): solo dice que se canceló, sin inventar por qué.
     expect(mensajeLiberacion(apartado(), "Tienda TRU", null)).toBe(
-      "Hola Ana, cancelamos tu apartado APT-TRU-0007 en CAYLA Tienda TRU. Te devolvemos tu adelanto de S/\u00a090.00 por Yape al 987 111 222.",
+      "Hola Ana, cancelamos tu apartado APT-TRU-0007 en CAYLA Tienda TRU. Te devolvemos tu adelanto de S/90.00 por Yape al 987 111 222.",
     );
     // El monto con el formato del ERP: coma de miles y espacio que no se parte tras «S/».
-    expect(mensajeLiberacion(apartado({ adelanto: 1250, total: 2000 }), "Tienda TRU", "vencio")).toContain("adelanto de S/\u00a01,250.00 por Yape");
+    expect(mensajeLiberacion(apartado({ adelanto: 1250, total: 2000 }), "Tienda TRU", "vencio")).toContain("adelanto de S/1250.00 por Yape");
   });
 });
 
@@ -442,7 +442,7 @@ describe("lo que se lee de los pagos no miente (chaos y prueba ciega 2026-10-15)
   it("el aviso del abono solo nombra una boleta de anticipo si el apartado es de los viejos que la emiten (ADR-0399)", () => {
     const nuevo = apartado({ comprobanteAnticipo: null });
     expect(avisoDeAbono(nuevo, { saldo: 24.9, venceEl: null })).toBe("Ana: falta S/24.90.");
-    expect(avisoDeAbono(nuevo, { saldo: 0, venceEl: "2026-10-25" })).toBe("Ana: ya pagó todo · recoge hasta el 25/10.");
+    expect(avisoDeAbono(nuevo, { saldo: 0, venceEl: "2026-10-25" })).toBe("Ana: ya pagó todo, recoge hasta el 25/10.");
     expect(avisoDeAbono(apartado(), { saldo: 24.9, venceEl: null })).toBe("Ana: falta S/24.90. Sale su boleta de anticipo.");
   });
 });

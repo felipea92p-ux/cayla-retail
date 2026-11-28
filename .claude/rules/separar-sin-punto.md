@@ -26,7 +26,7 @@ editado:
 | 11 | el título de la pestaña | «\|», el único signo que queda | — |
 
 Lo hace cumplir `apps/web/lib/sin-punto-medio.test.ts` (el analizador de TypeScript lee lo que se dibuja, sin comentarios) **en los
-módulos ya limpios**, en su lista `MODULOS`, que solo crece; hoy, Movimientos. Un módulo nuevo se suma ahí cuando Felipe lo aprueba. Una
+módulos ya limpios**, en su lista `MODULOS`, que solo crece; hoy, Movimientos y Apartados (ADR-0720). Un módulo nuevo se suma ahí cuando Felipe lo aprueba. Una
 línea que de verdad necesita el signo (lee un dato que la base guarda así) lleva `// punto-medio-permitido: <por qué>`. Las tres piezas
 viajan a Dynamic (`docs/familia/README.md`, «Separar sin punto»): si cambias cómo funcionan, dilo en el PR. Detalle, ejemplos y fuentes:
 `docs/adr/0716-separar-sin-punto-medio.md`.
