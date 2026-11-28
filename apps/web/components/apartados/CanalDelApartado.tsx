@@ -89,7 +89,7 @@ export function CanalDelApartado({
                 maxLength={DIRECCION_ENVIO_MAX}
                 autoComplete="off"
                 // sugerir-fijo: la dirección y la agencia del envío no dependen de nada elegido antes
-                placeholder="Jr. Pizarro 123, Trujillo · Olva Courier"
+                placeholder="Jr. Pizarro 123, Trujillo (Olva Courier)"
                 aria-label="Dirección y agencia de envío"
                 aria-invalid={!!errorDireccion}
                 className="caja-campo-input"

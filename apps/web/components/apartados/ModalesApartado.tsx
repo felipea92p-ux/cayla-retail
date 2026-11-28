@@ -59,6 +59,7 @@ import {
 import { NOMBRE_CORTO, NOMBRE_METODO, TEXTO_REDONDEO } from "@/lib/recibo-reglas";
 import { EstadoChip, ReciboApartado, fechaCorta } from "@/components/apartados/piezas";
 import { comoDevolver, comoPagoAlEntregar, hoyPor, loQueDejo, pasosConLaPrenda, siNoViene } from "@/lib/apartados-hojas";
+import { prendaDicha } from "@/lib/lista-dicha";
 import { TicketDeEntrega, useReciboDeApartado } from "@/components/apartados/useReciboDeApartado";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { useResponsable } from "@/lib/useResponsable";
@@ -270,9 +271,9 @@ export function ReimprimirApartadoModal({ apartado, sede, onClose }: { apartado:
               <span className="text-sm text-tinta/60">{cual === "final" ? (constancia ? "por el total" : "final") : constancia ? "no es comprobante de pago" : "anticipo"}</span>
             </p>
             <p className="text-sm text-tinta/70">
-              {a.nombres} {a.apellidos} · {cual === "final" ? `total ${money(a.total)}` : `adelanto ${money(a.adelanto)} de ${money(a.total)}`}
+              {a.nombres} {a.apellidos} {cual === "final" ? `pagó ${money(a.total)} en total` : `dejó ${money(a.adelanto)} de ${money(a.total)}`}
             </p>
-            <p className="text-sm text-tinta/60">Apartado el {fechaCorta(diaLima(a.creadaEn))} · sale marcado como COPIA.</p>
+            <p className="text-sm text-tinta/60">Apartado el {fechaCorta(diaLima(a.creadaEn))}. Sale marcado como COPIA.</p>
           </div>
           <BotonImprimir peso="primario" autoFocus onClick={() => void imprimirBoleta()} className="w-full">
             Imprimir la copia
@@ -321,7 +322,7 @@ export function LiberarModal({ apartado, ubicacion, onClose }: { apartado: Apart
   return (
     <Modal
       titulo={liberado ? `Avisarle a ${apartado.nombres}` : "¿Cancelar el apartado?"}
-      subtitulo={liberado ? `${apartado.codigo} · ${formatoCelular(apartado.celular)}` : `${apartado.nombres} ${apartado.apellidos} · ${apartado.codigo}`}
+      subtitulo={liberado ? `Apartado ${apartado.codigo}, WhatsApp ${formatoCelular(apartado.celular)}` : `Apartado ${apartado.codigo} de ${apartado.nombres} ${apartado.apellidos}`}
       onClose={onClose}
     >
       {(cerrar) =>
@@ -396,7 +397,7 @@ function AvisoDeCancelacion({ apartado, mensaje, cerrar }: { apartado: Apartado;
 export function AvisoCancelacionModal({ apartado, ubicacion, onClose }: { apartado: Apartado; ubicacion: UbicacionApartado; onClose: () => void }) {
   const mensaje = mensajeLiberacion(apartado, ubicacion.etiqueta, apartado.liberadaSola ? "vencio" : null);
   return (
-    <Modal titulo={`Avisarle a ${apartado.nombres}`} subtitulo={`${apartado.codigo} · ${formatoCelular(apartado.celular)}`} onClose={onClose}>
+    <Modal titulo={`Avisarle a ${apartado.nombres}`} subtitulo={`Apartado ${apartado.codigo}, WhatsApp ${formatoCelular(apartado.celular)}`} onClose={onClose}>
       {(cerrar) => <AvisoDeCancelacion apartado={apartado} mensaje={mensaje} cerrar={cerrar} />}
     </Modal>
   );
@@ -463,7 +464,7 @@ export function DevolverModal({
   const medios: MedioDevolucionReal[] = ["yape", "plin", "transferencia", "efectivo", "tarjeta"];
   const como = comoDevolver(medio, { numero: apartado.devolucionNumero, celular: apartado.celular, adelanto: apartado.adelanto });
   return (
-    <Modal titulo="Devolver el adelanto" subtitulo={`${apartado.nombres} ${apartado.apellidos} · ${apartado.codigo}`} onClose={onClose}>
+    <Modal titulo="Devolver el adelanto" subtitulo={`Apartado ${apartado.codigo} de ${apartado.nombres} ${apartado.apellidos}`} onClose={onClose}>
       {(cerrar) => (
         <div className="space-y-4">
           <div className="card-cayla p-4 text-center">
@@ -604,7 +605,7 @@ export function RecordarModal({
   return (
     <Modal
       titulo={varias ? `Escribirles a los ${cola.length}` : `Escribirle a ${actual.nombres}`}
-      subtitulo={varias ? `${hechas.size} de ${cola.length} avisados, desde el WhatsApp de ${ubicacion.etiqueta}` : `${actual.codigo} · ${formatoCelular(actual.celular)}`}
+      subtitulo={varias ? `${hechas.size} de ${cola.length} avisados, desde el WhatsApp de ${ubicacion.etiqueta}` : `Apartado ${actual.codigo}, WhatsApp ${formatoCelular(actual.celular)}`}
       onClose={() => {
         if (hechas.size) router.refresh();
         onClose();
@@ -670,8 +671,12 @@ export function RecordarModal({
 
 /** El precio de hoy de una prenda del catálogo, con la campaña vigente (misma regla que la caja y `separar_prendas`). */
 const descuentoHoy = (p: PrendaApartable) => (p.campana ? descuentoDeCampana(p.precio, p.campana.pct) : 0);
-const detalleVariante = (p: { color: string | null; talla: string | null; codigo: string | null; sku: string | null }) =>
-  [p.color, p.talla, codigoPrenda(p)].filter(Boolean).join(" · ");
+/** «Hueso, talla S (BLU-0001)»: el color y la talla dichos, y el código entre paréntesis (ADR-0716). */
+const detalleVariante = (p: { color: string | null; talla: string | null; codigo: string | null; sku: string | null }) => {
+  const dicho = prendaDicha({ color: p.color, talla: p.talla });
+  const codigo = codigoPrenda(p);
+  return dicho ? `${dicho}${codigo ? ` (${codigo})` : ""}` : codigo;
+};
 
 /**
  * Abonar a cuenta (Apartados v2, paso 2 — 20260927100000): la clienta paga una parte y la prenda sigue guardada. Desde ADR-0399 el abono
@@ -682,7 +687,7 @@ const detalleVariante = (p: { color: string | null; talla: string | null; codigo
 export function AbonarModal({ apartado, ubicacion, cajaAbierta, onClose }: { apartado: Apartado; ubicacion: UbicacionApartado; cajaAbierta: boolean; onClose: () => void }) {
   const [ocupado, setOcupado] = useState(false);
   return (
-    <Modal titulo="Abonar a cuenta" subtitulo={`${apartado.nombres} ${apartado.apellidos} · ${apartado.codigo} · la prenda sigue guardada`} onClose={onClose} bloqueado={ocupado}>
+    <Modal titulo="Abonar a cuenta" subtitulo={`Apartado ${apartado.codigo} de ${apartado.nombres} ${apartado.apellidos}`} onClose={onClose} bloqueado={ocupado}>
       {(cerrar) => <AbonarFormulario apartado={apartado} ubicacion={ubicacion} cajaAbierta={cajaAbierta} onListo={cerrar} onCancelar={cerrar} onOcupado={setOcupado} />}
     </Modal>
   );
@@ -803,7 +808,7 @@ export function AbonarFormulario({
           </button>
         ))}
         <button type="button" onClick={() => setMonto(saldo)} className="rounded-full border border-sand px-3 py-1 text-sm tabular-nums hover:border-taupe">
-          Todo · {money(saldo)}
+          Todo: {money(saldo)}
         </button>
       </div>
       <BarraAvance pct={((apartado.adelanto + Math.max(0, monto)) / apartado.total) * 100} decorativa />
@@ -990,13 +995,13 @@ export function EditarApartadoModal({
   }
 
   function editado(cerrar: () => void) {
-    avisar.exito("Apartado editado", { detalle: `${apartado.codigo}: total ${money(totalNuevo)} · saldo ${money(totalNuevo - apartado.adelanto)}. La fecha no cambia.` });
+    avisar.exito("Apartado editado", { detalle: `${apartado.codigo}: total ${money(totalNuevo)}, le falta ${money(totalNuevo - apartado.adelanto)}. La fecha no cambia.` });
     router.refresh();
     cerrar();
   }
 
   return (
-    <Modal titulo="Editar prendas del apartado" subtitulo={`${apartado.nombres} ${apartado.apellidos} · ${apartado.codigo} · la fecha límite no cambia`} onClose={onClose} tamano="mediana" bloqueado={enviando || envio.incierto}>
+    <Modal titulo="Editar prendas del apartado" subtitulo={`Apartado ${apartado.codigo} de ${apartado.nombres} ${apartado.apellidos}. La fecha límite no cambia.`} onClose={onClose} tamano="mediana" bloqueado={enviando || envio.incierto}>
       {(cerrar) => (
         <div className="space-y-4">
           {/* En duda, nada se toca: otra edición reenviada podría mover prendas dos veces. */}
@@ -1138,7 +1143,7 @@ export function EditarApartadoModal({
                   <li key={p.varianteId}>
                     <button type="button" onClick={() => agregar(p.varianteId)} className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-sm hover:bg-crema/60">
                       <span className="min-w-0 flex-1"><b className="font-semibold">{p.referencia}</b> <span className="text-sm text-tinta/60">{detalleVariante(p)}</span></span>
-                      <span className="text-sm tabular-nums">{money(p.precio - descuentoHoy(p))} · {p.stockAqui} disp.</span>
+                      <span className="text-sm tabular-nums">{money(p.precio - descuentoHoy(p))}, {p.stockAqui} disp.</span>
                     </button>
                   </li>
                 ))}
@@ -1177,7 +1182,7 @@ export function EditarApartadoModal({
               prendas={porId}
               nombreDe={(id) => {
                 const p = porId.get(id);
-                return p ? [p.referencia, detalleVariante(p)].filter(Boolean).join(" · ") : "Prenda";
+                return p ? prendaDicha({ nombre: p.referencia, color: p.color, talla: p.talla }) : "Prenda";
               }}
               elegidasAlAbrir={hojaDescuento}
               totalAparte={totalQuedan}
@@ -1220,7 +1225,7 @@ export function OpcionesApartadosModal({ ubicacion, apagadas: inicial, onClose }
   }
 
   return (
-    <Modal titulo="Opciones de Apartados" subtitulo={`${ubicacion.etiqueta} · elige un punto de partida y ajusta función por función`} onClose={onClose} tamano="mediana">
+    <Modal titulo="Opciones de Apartados" subtitulo={`${ubicacion.etiqueta}: elige un punto de partida y ajusta función por función`} onClose={onClose} tamano="mediana">
       {(cerrar) => (
         <div className="space-y-4">
           <div className="grid gap-2" role="radiogroup" aria-label="Punto de partida">
@@ -1336,7 +1341,9 @@ export function EnviarPedidoModal({ pedido, prenda, ubicacion, onClose }: { pedi
           {/* En duda, nada se toca: otra fecha reenviada podría armar dos traslados. */}
           <fieldset disabled={envio.incierto} className="min-w-0 space-y-4">
           <div className="card-cayla p-4 text-sm">
-            <p className="font-semibold">{prenda?.referencia ?? "Prenda"} · {pedido.cantidad} u.</p>
+            <p className="font-semibold">
+                {prenda?.referencia ?? "Prenda"}, {pedido.cantidad} {pedido.cantidad === 1 ? "unidad" : "unidades"}
+              </p>
             <p className="text-sm text-tinta/60">{prenda ? detalleVariante(prenda) : ""}</p>
             {pedido.nota && <p className="mt-2 text-sm text-tinta/70">Nota: {pedido.nota}</p>}
           </div>

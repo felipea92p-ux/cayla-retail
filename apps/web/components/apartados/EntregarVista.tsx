@@ -359,7 +359,7 @@ export function EntregarVista({
                       <p className="anim-revelar rounded-lg vd-placa px-3 py-2 text-sm leading-snug text-tinta/80" data-redondeo>
                         Cobra <b className="font-semibold text-tinta tabular-nums">{money(cobro.efectivo.aCobrar)}</b> en efectivo
                         <span className="block text-sm text-tinta/60">
-                          {TEXTO_REDONDEO} −{money(cobro.efectivo.redondeo)} · {LEY_REDONDEO}
+                          {TEXTO_REDONDEO} −{money(cobro.efectivo.redondeo)} ({LEY_REDONDEO})
                         </span>
                       </p>
                     )}

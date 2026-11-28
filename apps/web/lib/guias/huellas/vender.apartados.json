@@ -118,7 +118,7 @@
       "ComboResponsable «{responsable}»",
       "Boton «Mejor no»",
       "Boton «{guia.frase ?? undefined}»",
-      "input «Olva Courier · guía 998877»",
+      "input «Olva Courier, guía 998877»",
       "ComboResponsable «{responsable}» #2",
       "Boton «Mejor no» #2",
       "Boton «{guia.frase ?? undefined}» #2"
@@ -170,7 +170,7 @@
       "button «{ICONO_METODO[m]}» #2",
       "EntradaMonto «Monto del abono»",
       "button «{money(x)}»",
-      "button «Todo ·»",
+      "button «Todo:»",
       "Casilla «{`Darle ${dias}»",
       "ComboResponsable «{responsable}» #3",
       "button «Mejor no» #4",

@@ -42,18 +42,18 @@ export function DescuentoDePrenda({ prenda, conArgumento = false, className = ""
       {/* ADR-0655: la parte de una oferta de grupo, con el trato con que entró al apartado. */}
       {d.grupo && (
         <Chip tono="pizarra" versalitas={false}>
-          {d.grupo.titular} · {d.grupo.nombre} · −{money(d.grupo.ahorro)}
+          {d.grupo.titular} ({d.grupo.nombre}): −{money(d.grupo.ahorro)}
         </Chip>
       )}
       {d.resto <= 0 ? null : d.campana ? (
         <Chip tono="pizarra" versalitas={false}>
-          {d.motivo} · −{d.pct} %
+          {d.motivo} (−{d.pct} %)
         </Chip>
       ) : (
-        <Chip tono="ambar" versalitas={false} className="max-w-full" title={d.argumento ? `${d.motivo} · ${d.argumento}` : d.motivo}>
+        <Chip tono="ambar" versalitas={false} className="max-w-full" title={d.argumento ? `${d.motivo}: ${d.argumento}` : d.motivo}>
           {/* El motivo es lo que importa: en una columna angosta (375 px) o con un «Otro» largo, baja de línea en vez de cortarse. */}
           <span className="min-w-0 whitespace-normal">
-            −{money(d.resto)} c/u · {d.motivo}
+            −{money(d.resto)} c/u ({d.motivo})
           </span>
         </Chip>
       )}
@@ -101,21 +101,20 @@ export function ReciboApartado({ apartado, tipo, sede, pagadoHoy, redondeo = 0, 
       <header className="rt-centro">
         <LogoCayla tinta="negro" className="rt-logo" />
         <p className="sr-only">{EMISOR.nombreComercial}</p>
-        <p className="rt-negrita">
-          {EMISOR.razonSocial} · RUC {EMISOR.ruc}
-        </p>
+        <p className="rt-negrita">{EMISOR.razonSocial}</p>
+        <p className="rt-negrita">RUC {EMISOR.ruc}</p>
         <p className="rt-tienda">{sede}</p>
       </header>
       <p className="rt-centro rt-titulo">{tipo === "anticipo" ? (constancia ? "CONSTANCIA DE APARTADO" : "BOLETA DE VENTA ELECTRÓNICA — ANTICIPO") : "BOLETA DE VENTA ELECTRÓNICA"}</p>
       <p className="rt-centro rt-numero">{tipo === "anticipo" ? (constancia ? a.codigo : a.comprobanteAnticipo) : (a.comprobanteFinal ?? "")}</p>
-      {(tipo === "final" || !constancia) && <p className="rt-centro rt-negrita">APARTADO {a.codigo}{tipo === "final" ? " · ENTREGADO" : ""}</p>}
+      {(tipo === "final" || !constancia) && <p className="rt-centro rt-negrita">APARTADO {a.codigo}{tipo === "final" ? " ENTREGADO" : ""}</p>}
       {tipo === "anticipo" && constancia && (
         <p className="rt-sello">
           NO ES BOLETA NI FACTURA
           <small>no sirve para cambios ni como pago</small>
         </p>
       )}
-      {copia && <p className="rt-centro rt-negrita">COPIA · REIMPRESA EL {fechaNumerica(hoyLima())}</p>}
+      {copia && <p className="rt-centro rt-negrita">COPIA REIMPRESA EL {fechaNumerica(hoyLima())}</p>}
       <dl className="rt-datos">
         <dt>Cliente</dt>
         <dd>{a.nombres} {a.apellidos}</dd>
@@ -149,9 +148,13 @@ export function ReciboApartado({ apartado, tipo, sede, pagadoHoy, redondeo = 0, 
               <span>{money((p.precioUnitario - p.descuentoUnitario) * p.cantidad)}</span>
             </p>
             {d && (
-              <p className="rt-detalle">
-                P.U. {p.precioUnitario.toFixed(2)} · Dscto. -{p.descuentoUnitario.toFixed(2)} c/u{d.grupo ? ` (${d.grupo.titular})` : ""} · Precio acordado {d.precioAcordado.toFixed(2)} c/u
-              </p>
+              <>
+                <p className="rt-detalle">P.U. {p.precioUnitario.toFixed(2)}</p>
+                <p className="rt-detalle">
+                  Dscto. -{p.descuentoUnitario.toFixed(2)} c/u{d.grupo ? ` (${d.grupo.titular})` : ""}
+                </p>
+                <p className="rt-detalle">Precio acordado {d.precioAcordado.toFixed(2)} c/u</p>
+              </>
             )}
           </div>
         );
@@ -175,7 +178,7 @@ export function ReciboApartado({ apartado, tipo, sede, pagadoHoy, redondeo = 0, 
           {!constancia && <p className="rt-fila"><span>(−) Anticipo {a.comprobanteAnticipo}</span><span>−{money(a.adelanto)}</span></p>}
           {constancia ? null : pagadoHoy ? (
             pagadoHoy.map((p, i) => (
-              <p key={i} className="rt-fila"><span>Pagado hoy · {p.metodo}</span><span>{money(p.monto)}</span></p>
+              <p key={i} className="rt-fila"><span>Pagado hoy por {p.metodo}</span><span>{money(p.monto)}</span></p>
             ))
           ) : (
             <p className="rt-fila"><span>Saldo pagado al recoger</span><span>{money(a.total - a.adelanto)}</span></p>

@@ -65,8 +65,8 @@ describe("estadoVisible (D3: 7 días, aviso a 2, 2 de gracia)", () => {
     expect(estadoVisible(apartado(), "2026-09-27").clave).toBe("porvencer");
     expect(estadoVisible(apartado(), "2026-09-28").texto).toBe("Vence mañana");
     expect(estadoVisible(apartado(), "2026-09-29").texto).toBe("Vence hoy");
-    expect(estadoVisible(apartado(), "2026-09-30")).toEqual({ clave: "vencida", texto: "Vencido · decide en 2 días" });
-    expect(estadoVisible(apartado(), "2026-10-01").texto).toBe("Vencido · decide hoy");
+    expect(estadoVisible(apartado(), "2026-09-30")).toEqual({ clave: "vencida", texto: "Vencido, se cancela solo en 2 días" });
+    expect(estadoVisible(apartado(), "2026-10-01").texto).toBe("Vencido, se cancela solo mañana");
   });
   it("liberado pide devolver; entregado y devuelto están cerrados", () => {
     expect(estadoVisible(apartado({ estado: "liberada" }), "2026-09-22")).toEqual({ clave: "devolver", texto: "Devolver S/90.00" });
@@ -247,7 +247,7 @@ describe("búsqueda y textos", () => {
   });
   it("la devolución por transferencia nunca muestra el CCI completo", () => {
     expect(textoDevolucion(apartado())).toBe("Yape 987 111 222");
-    expect(textoDevolucion(apartado({ devolucionMedio: "transferencia", devolucionCciFinal: "9012" }))).toBe("transferencia · CCI …9012");
+    expect(textoDevolucion(apartado({ devolucionMedio: "transferencia", devolucionCciFinal: "9012" }))).toBe("transferencia (CCI …9012)");
   });
   it("WhatsApp con prefijo de Perú y el mensaje codificado", () => {
     expect(enlaceWhatsapp("987 111 222", "Hola Ana")).toBe("https://wa.me/51987111222?text=Hola%20Ana");
@@ -442,7 +442,7 @@ describe("lo que se lee de los pagos no miente (chaos y prueba ciega 2026-10-15)
   it("el aviso del abono solo nombra una boleta de anticipo si el apartado es de los viejos que la emiten (ADR-0399)", () => {
     const nuevo = apartado({ comprobanteAnticipo: null });
     expect(avisoDeAbono(nuevo, { saldo: 24.9, venceEl: null })).toBe("Ana: falta S/24.90.");
-    expect(avisoDeAbono(nuevo, { saldo: 0, venceEl: "2026-10-25" })).toBe("Ana: ya pagó todo · recoge hasta el 25/10.");
+    expect(avisoDeAbono(nuevo, { saldo: 0, venceEl: "2026-10-25" })).toBe("Ana: ya pagó todo, recoge hasta el 25/10.");
     expect(avisoDeAbono(apartado(), { saldo: 24.9, venceEl: null })).toBe("Ana: falta S/24.90. Sale su boleta de anticipo.");
   });
 });

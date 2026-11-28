@@ -13,6 +13,7 @@ import { BotonDeshacer } from "@/components/ui/BotonDeshacer";
 import { ElegirDueno } from "@/components/existencias/ElegirDueno";
 import { Chip } from "@/components/ui/Chip";
 import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
+import { prendaDicha } from "@/lib/lista-dicha";
 import type { EmpresaElegible } from "@/lib/dueno-reglas";
 
 const PUNTO: Record<TonoStock, string> = { verde: "bg-verde", ambar: "bg-ambar", excedido: "bg-rojo-profundo" };
@@ -49,6 +50,8 @@ type Props = {
   /** Apartar (ADR-0720): sin el «%» junto al importe ni su botón en el celular; el descuento va en el botón «Descuento» del ticket (el
    *  importe lo sigue abriendo). */
   sinPorcentaje?: boolean;
+  /** El color y la talla dichos como frase («Hueso, talla S», ADR-0716) en vez de «Hueso · Talla S». Apartados lo pide; Vender sigue igual. */
+  detalleDicho?: boolean;
 };
 
 /**
@@ -67,8 +70,10 @@ type Props = {
  * Sin estado ni hooks: todo llega por props desde `PuntoDeVentaTicket`. Es hija directa de la lista (`listaRef`),
  * que el padre anima con `Flip`.
  */
-export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad, escrita, onDescuento, tambienEn, duenos, duenoElegido, onDueno, guiaDueno = "vender.dueno", pie, soloLectura = false, quitada = false, sinStock = false, sinPorcentaje = false }: Props) {
-  const f = filaDelTicket(linea, detalle);
+export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad, escrita, onDescuento, tambienEn, duenos, duenoElegido, onDueno, guiaDueno = "vender.dueno", pie, soloLectura = false, quitada = false, sinStock = false, sinPorcentaje = false, detalleDicho = false }: Props) {
+  const fila = filaDelTicket(linea, detalle);
+  // Apartados pide el color y la talla en frase («Hueso, talla S», ADR-0716); Vender sigue con su detalle de siempre.
+  const f = detalleDicho && detalle ? { ...fila, detalle: prendaDicha({ color: detalle.color, talla: detalle.talla }) || fila.detalle } : fila;
   const nombre = linea.referencia;
   const conDescuento = f.pct > 0;
   const precio = (

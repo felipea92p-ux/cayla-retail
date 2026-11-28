@@ -112,7 +112,7 @@ export function estadoVisible(a: Pick<Apartado, "estado" | "venceEl" | "adelanto
   const falta = diasEntre(hoy, a.venceEl);
   if (falta < 0) {
     const quedan = Math.max(0, GRACIA_DIAS + falta + 1);
-    return { clave: "vencida", texto: quedan === 1 ? "Vencido · decide hoy" : `Vencido · decide en ${quedan} días` };
+    return { clave: "vencida", texto: quedan === 1 ? "Vencido, se cancela solo mañana" : `Vencido, se cancela solo en ${quedan} días` };
   }
   if (falta <= AVISO_DIAS) return { clave: "porvencer", texto: falta === 0 ? "Vence hoy" : falta === 1 ? "Vence mañana" : `Vence en ${falta} días` };
   return { clave: "vigente", texto: `Quedan ${falta} días` };
@@ -342,7 +342,7 @@ export const AVISO_EFECTIVO_SIN_MONEDA = `El efectivo no puede ser menos de S/\u
 
 /** Texto de «cómo se le devuelve», para la boleta y las listas. El CCI nunca se muestra completo. */
 export function textoDevolucion(a: Pick<Apartado, "devolucionMedio" | "devolucionNumero" | "devolucionCciFinal">): string {
-  if (a.devolucionMedio === "transferencia") return `transferencia · CCI …${a.devolucionCciFinal ?? ""}`;
+  if (a.devolucionMedio === "transferencia") return a.devolucionCciFinal ? `transferencia (CCI …${a.devolucionCciFinal})` : "transferencia";
   const medio = a.devolucionMedio === "yape" ? "Yape" : "Plin";
   return `${medio} ${formatoCelular(a.devolucionNumero ?? "")}`;
 }
@@ -559,7 +559,7 @@ export const TOPE_SEPARACIONES = 200;
 export function avisoDeAbono(a: Pick<Apartado, "nombres" | "comprobanteAnticipo">, r: { saldo: number; venceEl: string | null }): string {
   const nombre = a.nombres.split(/\s+/)[0] || a.nombres;
   const falta = r.saldo > 0 ? `falta S/${r.saldo.toFixed(2)}` : "ya pagó todo";
-  const hasta = r.venceEl ? ` · recoge hasta el ${diaMes(r.venceEl)}` : "";
+  const hasta = r.venceEl ? `, recoge hasta el ${diaMes(r.venceEl)}` : "";
   return `${nombre}: ${falta}${hasta}.${esConstancia(a) ? "" : " Sale su boleta de anticipo."}`;
 }
 
@@ -666,7 +666,7 @@ export function paraQuienPedido(p: Pick<PedidoApartado, "direccion" | "otraSede"
 export function textoEstadoPedido(p: Pick<PedidoApartado, "estado" | "direccion" | "otraSede">): string {
   if (p.estado === "pedido") return p.direccion === "pedi" ? `Pedido a ${p.otraSede}` : `${p.otraSede} lo pide`;
   if (p.estado === "en_camino") return p.direccion === "pedi" ? `En camino desde ${p.otraSede}` : `Enviado a ${p.otraSede}`;
-  if (p.estado === "llego") return p.direccion === "pedi" ? "Llegó · guardada" : `Llegó a ${p.otraSede}`;
+  if (p.estado === "llego") return p.direccion === "pedi" ? "Llegó y está guardada" : `Llegó a ${p.otraSede}`;
   if (p.estado === "apartado") return "Apartado con adelanto";
   return "Cancelado";
 }
