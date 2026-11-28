@@ -1,0 +1,39 @@
+{
+  "guia": "compras.mi-plata.bolsa",
+  "ruta": "/compras/mi-plata/bolsa",
+  "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
+  "total": 21,
+  "controles": {
+    "app/(app)/compras/mi-plata/bolsa/page.tsx": [
+      "Volver «/compras/mi-plata»"
+    ],
+    "components/mi-plata/AbrirRonda.tsx": [
+      "Boton «Abrir mi ronda»"
+    ],
+    "components/mi-plata/ApuntarBolsa.tsx": [
+      "Boton «Apuntar otra bolsa»",
+      "BotonVer «Ver Mis compras»",
+      "button «{nombreSinSociedad(p.nombre)}»",
+      "CampoMonto «bolsa.total»",
+      "CampoTexto «bolsa.prendas»",
+      "button «{c.nombre}»",
+      "CampoMonto «bolsa.pagado»",
+      "button «{nombreCortoTienda(t.nombre)}»",
+      "CampoTexto «{`Prendas a ${nombreTienda(id)}»",
+      "CampoTexto «{`Monto a ${nombreTienda(id)}»",
+      "CampoTexto «{`Sticker de ${nombreTienda(id)}»",
+      "button «{TIPOS_PAPEL[k].nombre}»",
+      "CampoTexto «bolsa.sticker»",
+      "ComboResponsable «{responsable}»",
+      "Boton «bolsa.guardar»"
+    ],
+    "components/mi-plata/ChipsConOtra.tsx": [
+      "Desplegable «{fuera}»",
+      "button «{c.nombre}»",
+      "Desplegable «{fuera}» #2"
+    ],
+    "components/mi-plata/TarjetaFoto.tsx": [
+      "input «(sin nombre)»"
+    ]
+  }
+}

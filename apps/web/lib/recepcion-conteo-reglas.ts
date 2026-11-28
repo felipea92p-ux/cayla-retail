@@ -599,8 +599,9 @@ export type ConteosDelEnvio = {
  * Un envío abierto en la lista de la puerta que llegó sin aviso: no trae ni órdenes ni líneas (uno de Compras siempre trae al menos una).
  * Solo vale con la base de ADR-0393 (`fn_envios_por_recibir` manda las líneas siempre); la puerta lo pregunta solo entonces.
  */
-export function esEnvioSinAviso(e: { lineas: number; ordenes: readonly string[] }): boolean {
-  return e.lineas === 0 && e.ordenes.length === 0;
+export function esEnvioSinAviso(e: { lineas: number; ordenes: readonly string[]; bolsas?: number }): boolean {
+  // ADR-0721: un fardo de bolsas tampoco trae líneas, pero llegó avisado: la lista lo dice con sus bolsas, no como «sin aviso».
+  return e.lineas === 0 && e.ordenes.length === 0 && !(e.bolsas && e.bolsas > 0);
 }
 
 /**

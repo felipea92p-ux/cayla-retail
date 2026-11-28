@@ -149,7 +149,10 @@ export function EnviosDeLaSede({
           const marcas = textoMarcas(f.marcas);
           const deQuien = textoProveedores(f.proveedores);
           const titulo = marcas ?? deQuien ?? codigo;
-          const detalle = [marcas ? deQuien : null, f.sinAviso ? "llegó sin aviso" : null].filter(Boolean).join(" · ");
+          // ADR-0721: un fardo de bolsas dice cuántas trae (se abre por su número en el contador); uno sin aviso, que llegó sin aviso.
+          const detalle = [marcas ? deQuien : null, f.bolsas > 0 ? `${f.bolsas} ${f.bolsas === 1 ? "bolsa" : "bolsas"}` : f.sinAviso ? "llegó sin aviso" : null]
+            .filter(Boolean)
+            .join(" · ");
           return (
             <span className="block min-w-0">
               {/* `area-dedo`: con el dedo, el nombre se toca en 44 px sin cambiar su dibujo (ADR-0611). El corte con «…» va en el texto de

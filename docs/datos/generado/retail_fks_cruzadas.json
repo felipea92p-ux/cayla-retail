@@ -1235,6 +1235,11 @@
   "src_table": "proveedores_produccion"
  },
  {
+  "conname": "rasgos_de_precio_registrado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "rasgos_de_precio"
+ },
+ {
   "conname": "recomendaciones_web_archivada_por_fkey",
   "ref_table": "public.personas",
   "src_table": "recomendaciones_web"
