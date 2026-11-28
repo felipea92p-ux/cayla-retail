@@ -101,5 +101,9 @@ proveedor puesto si todas sus bolsas son de uno) y la tienda lo cuenta exactamen
 no como «llegó sin aviso». Un fardo que además lleva líneas de compras de antes sale con aviso y sus bolsas se cuentan como lo que no venía en la
 guía (solo durante la transición). **Se rompe si** el paso 2 no llega: la unión papel↔recepción seguiría a mano (ADR-0636), como hoy.
 
-**Falta:** pegar las tres migraciones en producción (en orden, con el OK de Felipe), `/milimetro auditar` y `/chaos` de las dos pantallas, la
-prueba con una compradora y una colaboradora reales, y los pasos 2 (la franja de bolsas en el contador) y 3 (costo por modelo y cierre por bolsa).
+**Medido y atacado (2026-11-28):** `/milimetro` sin graves (`docs/milimetro/auditorias/2026-11-28-compras-por-bolsa.md`) y `/chaos` sin estados
+imposibles (semilla 721, `docs/chaos/README.md`), con dos hallazgos que decide Felipe: el error crudo de dos guardados en el mismo instante y la
+bolsa con prendas a S/ 0 en el reparto.
+
+**Falta:** pegar las tres migraciones en producción (en orden, con el OK de Felipe), los dos hallazgos del caos, la prueba con una compradora y una
+colaboradora reales, y los pasos 2 (la franja de bolsas en el contador) y 3 (costo por modelo y cierre por bolsa).

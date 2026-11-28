@@ -13,7 +13,11 @@
 - [x] Cómo se guarda la bolsa: tabla propia `compra_bolsas` colgada del papel (las órdenes esperan una línea por prenda).
 - [ ] **Pegar en producción** `20261128171000`, `20261128172000` y `20261128173000`, en ese orden y con el OK de Felipe; después
   `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
-- [ ] **`/milimetro auditar /compras/mi-plata/bolsa`** y **`/chaos`** de «Apuntar una bolsa» y «Mandar a la tienda» antes del PR.
+- [x] **`/milimetro auditar /compras/mi-plata/bolsa`** (`docs/milimetro/auditorias/2026-11-28-compras-por-bolsa.md`: 0 graves) y **`/chaos`**
+  de «Apuntar una bolsa» y «Mandar a la tienda» (semilla 721, `docs/chaos/README.md`: 0 estados imposibles).
+- [ ] **Caos g4, decide Felipe:** dos guardados en el mismo instante (mismo sticker o mismo id) reciben el error crudo de Postgres; atrapar
+  `unique_violation` en `apuntar_bolsas` y responder como el camino en orden.
+- [ ] **Caos g2, decide Felipe (dinero):** una bolsa con prendas puede costar S/ 0 en el reparto (`lib/compra-bolsas-reglas.ts:104`). ¿Se permite (yapa)?
 - [ ] **Paso 2, Recibir:** la franja de bolsas en el contador y lo contado ligado a su bolsa y su proveedor (hoy el fardo se cuenta como «sin aviso»).
 - [ ] **Paso 3, costo y cierre:** «Costo de una, según el ticket» con «Ver el ticket», y el cierre por bolsa con lo que falta a «Nos debe».
 - [ ] **Probar con personas reales:** una compradora en Gamarra y una colaboradora de TRU (ADR-0350, `/formidable`).

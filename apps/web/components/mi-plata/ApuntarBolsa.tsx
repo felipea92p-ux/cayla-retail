@@ -437,7 +437,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
       )}
 
       <CampoGuiado id="tipo" guia={guia} titulo="¿Qué papel te dieron?">
-        <div role="group" aria-label="¿Qué papel te dieron?" className="flex flex-wrap gap-2" data-guia="bolsa.tipo">
+        <div role="group" aria-label="¿Qué papel te dieron?" className="flex flex-wrap gap-x-2 gap-y-1" data-guia="bolsa.tipo">
           {(Object.keys(TIPOS_PAPEL) as TipoPapel[]).map((k) => (
             <button
               key={k}
