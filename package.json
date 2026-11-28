@@ -102,6 +102,7 @@
     "pruebas:compra-sin-marca-pasa-al-libro": "node scripts/pruebas/compra_sin_marca_pasa_al_libro.mjs",
     "pruebas:compras-por-bolsa-apuntar": "node scripts/pruebas/compras_por_bolsa_apuntar.mjs",
     "pruebas:compras-por-bolsa-mandar": "node scripts/pruebas/compras_por_bolsa_mandar.mjs",
+    "pruebas:compras-por-bolsa-concurrencia": "node scripts/pruebas/compras_por_bolsa_concurrencia.mjs",
     "pruebas:cuadre-ventas-finanzas": "node scripts/pruebas/cuadre_ventas_finanzas.mjs",
     "pruebas:impuestos": "node scripts/pruebas/impuestos.mjs",
     "pruebas:sustento-costos": "node scripts/pruebas/sustento_costos.mjs",

@@ -15,9 +15,9 @@
   `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
 - [x] **`/milimetro auditar /compras/mi-plata/bolsa`** (`docs/milimetro/auditorias/2026-11-28-compras-por-bolsa.md`: 0 graves) y **`/chaos`**
   de «Apuntar una bolsa» y «Mandar a la tienda» (semilla 721, `docs/chaos/README.md`: 0 estados imposibles).
-- [ ] **Caos g4, decide Felipe:** dos guardados en el mismo instante (mismo sticker o mismo id) reciben el error crudo de Postgres; atrapar
-  `unique_violation` en `apuntar_bolsas` y responder como el camino en orden.
-- [ ] **Caos g2, decide Felipe (dinero):** una bolsa con prendas puede costar S/ 0 en el reparto (`lib/compra-bolsas-reglas.ts:104`). ¿Se permite (yapa)?
+- [x] **Caos g4:** dos guardados en el mismo instante (mismo sticker o mismo id) recibían el error crudo de Postgres; `apuntar_bolsas` atrapa
+  `unique_violation` y responde como el camino en orden. Prueba: `BASE_DESECHABLE=1 pnpm pruebas:compras-por-bolsa-concurrencia` (fuera del CI).
+- [x] **Caos g2 (dinero):** una bolsa con prendas podía costar S/ 0 en el reparto. Felipe: «S/ 0 no»; se rechaza en la pantalla, la función y la tabla.
 - [ ] **Paso 2, Recibir:** la franja de bolsas en el contador y lo contado ligado a su bolsa y su proveedor (hoy el fardo se cuenta como «sin aviso»).
 - [ ] **Paso 3, costo y cierre:** «Costo de una, según el ticket» con «Ver el ticket», y el cierre por bolsa con lo que falta a «Nos debe».
 - [ ] **Probar con personas reales:** una compradora en Gamarra y una colaboradora de TRU (ADR-0350, `/formidable`).

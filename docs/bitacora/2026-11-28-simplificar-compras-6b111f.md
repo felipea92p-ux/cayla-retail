@@ -12,3 +12,8 @@ Felipe se lleva: la rama lista para revisar; falta su OK para pegar las tres mig
 Qué hice: medí «Apuntar una bolsa» a 1440 y 375, claro y oscuro, con el teclado y con movimiento (0 graves; arreglé la proximidad del tipo de papel a 375) y la ataqué con `/chaos` (semilla 721) en el navegador y en la base: 0 estados imposibles, doble clic, respuesta perdida y ráfagas en «Mandar» dejan una sola bolsa y un solo fardo.
 Por qué así: lo grave de una compra mal guardada no se ve en la pantalla sino en la base (dos papeles, una bolsa en dos fardos), así que cada ataque terminó mirando las invariantes más cuatro propias de las bolsas.
 Felipe se lleva: dos hallazgos que decide él: dos guardados en el mismo instante muestran el error crudo de Postgres, y una bolsa con prendas puede costar S/ 0 en el reparto.
+
+## 2026-11-28 (Compras por bolsa: los dos hallazgos del caos)
+Qué hice: con el OK de Felipe, `apuntar_bolsas` atrapa el choque de dos guardados en el mismo instante (responde la misma bolsa, «ya se guardó con otros datos» o «el sticker ya está en otra bolsa») y una bolsa ya no puede costar S/ 0 (pantalla, función y tabla); primero las pruebas que fallaban, después el arreglo, y otra vez el ataque con la semilla 721.
+Por qué así: el choque solo se ve con dos conexiones que confirman, así que su prueba commitea y corre aparte en una base desechable; S/ 0 lo decidió Felipe porque la tienda recibiría prendas sin costo.
+Felipe se lleva: el paso 1 sin hallazgos abiertos; falta su OK para pegar las tres migraciones, el PR y la prueba con personas reales.

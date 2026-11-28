@@ -24,8 +24,9 @@ create table if not exists retail.compra_bolsas (
   -- El número impreso en el sticker (rollo numerado): se guarda como número para que «412» y «0412» sean el mismo.
   sticker integer not null check (sticker between 1 and 999999),
   prendas integer not null check (prendas between 1 and 2000),
-  -- Lo que costó lo de esta bolsa: su parte del ticket. Las bolsas de un papel suman el total del papel.
-  monto numeric(12, 2) not null check (monto >= 0),
+  -- Lo que costó lo de esta bolsa: su parte del ticket. Las bolsas de un papel suman el total del papel. Nunca S/ 0: una bolsa lleva
+  -- prendas, y a S/ 0 la tienda las recibiría sin costo (caos semilla 721, Felipe 2026-11-28).
+  monto numeric(12, 2) not null check (monto > 0),
   -- El fardo (envío) en que salió; sin él, la bolsa está «por salir».
   despacho_id uuid references retail.despachos (id),
   estado text not null default 'vigente' check (estado in ('vigente', 'anulada')),
@@ -85,6 +86,7 @@ declare
   v_stickers integer[] := '{}';
   v_existente record;
   v_otra text;
+  v_restriccion text;
 begin
   if retail.fn_ve_modulo('ordenes_compra') is not true then
     raise exception 'Apuntar una bolsa necesita el módulo «Mi plata para compras» en tu rol' using errcode = '42501', hint = 'ordenes_compra_sin_modulo';
@@ -171,6 +173,9 @@ begin
     if v_monto_b is null or v_monto_b = 'NaN'::numeric or v_monto_b < 0 or round(v_monto_b, 2) <> v_monto_b then
       raise exception 'El monto de la bolsa % no se entiende', v_pos using errcode = 'P0001', hint = 'bolsa_monto';
     end if;
+    if v_monto_b = 0 then
+      raise exception 'La bolsa % va en S/ 0: cada bolsa lleva su parte del ticket', v_pos using errcode = 'P0001', hint = 'bolsa_monto';
+    end if;
     if v_sticker is null or v_sticker < 1 or v_sticker > 999999 then
       raise exception 'Escribe el número del sticker de la bolsa %', v_pos using errcode = 'P0001', hint = 'bolsa_sticker';
     end if;
@@ -198,12 +203,44 @@ begin
 
   -- El papel de siempre (la ronda la pone su disparador y exige que esté abierta). Se dice cuánto pagó y cómo: el disparador del pago
   -- solo pone «todo en efectivo» cuando no viene.
-  insert into retail.compra_papeles (id, persona_id, proveedor_id, tipo, monto, foto_ruta, fecha, huella, registrado_por, pagado, medio_pago)
-  values (p_id, v_actor, p_proveedor_id, v_tipo, v_monto, v_foto, retail.fn_hoy_lima(), v_huella, v_actor, v_pagado, v_medio);
+  --
+  -- Dos guardados en el mismo instante (dos pestañas con la misma compra, o dos compradoras con el mismo sticker) pasan juntos las
+  -- revisiones de arriba: ninguno ve lo del otro hasta que se confirma. El segundo tropieza con la llave del papel o con el índice del
+  -- sticker; aquí se le responde como si hubiera llegado después, nunca con el error crudo de Postgres (caos semilla 721, 2026-11-28).
+  -- El bloque deshace lo suyo, así que un papel nunca queda sin sus bolsas.
+  begin
+    insert into retail.compra_papeles (id, persona_id, proveedor_id, tipo, monto, foto_ruta, fecha, huella, registrado_por, pagado, medio_pago)
+    values (p_id, v_actor, p_proveedor_id, v_tipo, v_monto, v_foto, retail.fn_hoy_lima(), v_huella, v_actor, v_pagado, v_medio);
 
-  insert into retail.compra_bolsas (papel_id, ubicacion_destino_id, marca_id, sticker, prendas, monto, creada_por)
-  select p_id, (b ->> 'destino_id')::uuid, p_marca_id, (b ->> 'sticker')::integer, (b ->> 'prendas')::integer, (b ->> 'monto')::numeric, v_actor
-    from jsonb_array_elements(p_bolsas) b;
+    insert into retail.compra_bolsas (papel_id, ubicacion_destino_id, marca_id, sticker, prendas, monto, creada_por)
+    select p_id, (b ->> 'destino_id')::uuid, p_marca_id, (b ->> 'sticker')::integer, (b ->> 'prendas')::integer, (b ->> 'monto')::numeric, v_actor
+      from jsonb_array_elements(p_bolsas) b;
+  exception when unique_violation then
+    get stacked diagnostics v_restriccion = constraint_name;
+    if v_restriccion = 'compra_papeles_pkey' then
+      for v_existente in select c.id, c.huella, c.registrado_por from retail.compra_papeles c where c.id = p_id loop
+        if v_existente.huella <> v_huella or v_existente.registrado_por <> v_actor then
+          raise exception 'Esa compra ya se guardó con otros datos: recarga la pantalla' using errcode = 'P0001', hint = 'compra_rapida_otros_datos';
+        end if;
+        return jsonb_build_object('papel_id', p_id, 'bolsas', retail.fn_bolsas_del_papel(p_id));
+      end loop;
+    elsif v_restriccion = 'compra_bolsas_sticker_vigente' then
+      -- La misma frase que el camino en orden: qué sticker y de quién es la bolsa que lo tiene.
+      for v_existente in select b.sticker, coalesce(m.nombre, pr.nombre) as nombre
+                           from retail.compra_bolsas b
+                           join retail.compra_papeles c on c.id = b.papel_id
+                           join retail.proveedores pr on pr.id = c.proveedor_id
+                           left join retail.marcas m on m.id = b.marca_id
+                          where b.estado = 'vigente' and b.sticker = any (v_stickers)
+                          order by b.sticker
+                          limit 1 loop
+        raise exception 'El sticker % ya está en otra bolsa (%): revisa el número', lpad(v_existente.sticker::text, greatest(4, length(v_existente.sticker::text)), '0'), v_existente.nombre
+          using errcode = 'P0001', hint = 'bolsa_sticker_repetido';
+      end loop;
+      raise exception 'Uno de los stickers ya está en otra bolsa: revisa los números' using errcode = 'P0001', hint = 'bolsa_sticker_repetido';
+    end if;
+    raise;
+  end;
 
   -- Actividad (ADR-0207), en el módulo donde vive el botón. Si falla, igual queda.
   begin

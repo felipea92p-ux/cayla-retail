@@ -136,6 +136,12 @@ describe("repartir entre tiendas (Felipe 2026-11-28)", () => {
     expect(problemaReparto(ids, "24", "360", { ...ok, aqp: { ...ok.aqp, prendas: "10" } })).toMatch(/suman 22 prendas y el ticket dice 24/);
     expect(problemaReparto(ids, "24", "360", { ...ok, aqp: { ...ok.aqp, monto: "200" } })).toMatch(/suman S\/\s320\.00 y el ticket dice S\/\s360\.00/);
   });
+  it("una bolsa con prendas nunca cuesta S/ 0: la tienda recibiría prendas sin costo (caos semilla 721, Felipe 2026-11-28)", () => {
+    const ids = ["tru", "lim"];
+    const gratis = { tru: { prendas: "12", monto: "360", sticker: "419" }, lim: { prendas: "12", monto: "0", sticker: "420" } };
+    expect(problemaReparto(ids, "24", "360", gratis)).toMatch(/S\/\s0/);
+    expect(problemaReparto(ids, "24", "360", { ...gratis, lim: { ...gratis.lim, monto: "0.00" } })).toMatch(/S\/\s0/);
+  });
   it("con varias tiendas la guía pide el reparto en vez de un sticker, y la base recibe una bolsa por tienda", () => {
     const v = { ...COMPLETO, tiendaIds: ["tru", "aqp"], sticker: "", reparto: { tru: { monto: "120", sticker: "419" }, aqp: { sticker: "420" } } };
     const ids = camposBolsa(v, PERSONA).map((c) => c.id);

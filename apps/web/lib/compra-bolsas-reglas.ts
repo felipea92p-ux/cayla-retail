@@ -102,6 +102,8 @@ export function problemaReparto(tiendaIds: readonly string[], prendasTotal: stri
     const s = f ? leerSticker(f.sticker) : null;
     if (p === null) return "Escribe cuántas prendas lleva cada bolsa.";
     if (m === null || m < 0) return "Escribe cuánto del ticket va en cada bolsa.";
+    // Una bolsa lleva prendas, así que cuesta algo: a S/ 0, la tienda recibiría prendas sin costo (caos semilla 721, Felipe 2026-11-28).
+    if (m === 0) return "Ninguna bolsa va en S/\u00a00: cada una lleva su parte del ticket.";
     if (s === null) return "Escribe el número del sticker de cada bolsa.";
     if (vistos.has(s)) return `Cada bolsa lleva su propio sticker: el ${textoSticker(s)} está dos veces.`;
     vistos.add(s);

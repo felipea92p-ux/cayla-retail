@@ -123,6 +123,12 @@ select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 120, 900501), BOLSA("t.lim", 
     espera: (s) => s.includes("bolsa_suma_monto"),
   },
   {
+    nombre: "B5b · una bolsa con prendas a S/ 0 (la otra lleva todo el ticket): lo rechaza (caos semilla 721)",
+    sql: `${como(SANDRA, "compra_rapida")}
+select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 360, 900501), BOLSA("t.lim", 12, 0, 900502)] })} ->> 'hint';`,
+    espera: (s) => s.includes("bolsa_monto"),
+  },
+  {
     nombre: "B6 · la misma tienda dos veces: lo rechaza",
     sql: `${como(SANDRA, "compra_rapida")}
 select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 180, 900501), BOLSA("t.tru", 12, 180, 900502)] })} ->> 'hint';`,

@@ -102,8 +102,10 @@ no como «llegó sin aviso». Un fardo que además lleva líneas de compras de a
 guía (solo durante la transición). **Se rompe si** el paso 2 no llega: la unión papel↔recepción seguiría a mano (ADR-0636), como hoy.
 
 **Medido y atacado (2026-11-28):** `/milimetro` sin graves (`docs/milimetro/auditorias/2026-11-28-compras-por-bolsa.md`) y `/chaos` sin estados
-imposibles (semilla 721, `docs/chaos/README.md`), con dos hallazgos que decide Felipe: el error crudo de dos guardados en el mismo instante y la
-bolsa con prendas a S/ 0 en el reparto.
+imposibles (semilla 721, `docs/chaos/README.md`). Sus dos hallazgos se arreglaron el mismo día con el OK de Felipe: `apuntar_bolsas` atrapa el choque de
+dos guardados en el mismo instante y responde como si el segundo hubiera llegado después (la misma bolsa, «ya se guardó con otros datos» o «el
+sticker ya está en otra bolsa»), y **una bolsa nunca cuesta S/ 0** (Felipe: «S/ 0 no»; la pantalla, la función y el candado de la tabla,
+`monto > 0`), porque la tienda recibiría prendas sin costo.
 
-**Falta:** pegar las tres migraciones en producción (en orden, con el OK de Felipe), los dos hallazgos del caos, la prueba con una compradora y una
+**Falta:** pegar las tres migraciones en producción (en orden, con el OK de Felipe), la prueba con una compradora y una
 colaboradora reales, y los pasos 2 (la franja de bolsas en el contador) y 3 (costo por modelo y cierre por bolsa).
