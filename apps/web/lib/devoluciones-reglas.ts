@@ -12,6 +12,7 @@
 
 import { DIAS_PLAZO_CAMBIO, estadoPlazoCambio, fechaLimiteCambio, unidadesDisponibles, type EstadoVisual, type ImpactoOperacion, type Validacion } from "./cambios-reglas";
 import { soles } from "./compras-reglas";
+import { ID_CARGO_ESPECIAL } from "./cargo-especial";
 
 // ============================================================================
 // Motivo (D-79, ADR-0158, 2026-09-22). `crear_devolucion` ahora recibe DOS motivos: el
@@ -87,6 +88,25 @@ export type ItemElegido = {
 /** null = todavía falta decir qué se hará con una prenda dañada. */
 export function condicionDeItem(item: ItemElegido): CondicionDevolucion | null {
   return item.grupo === "vendible" ? "vendible" : item.destino;
+}
+
+/** Una línea de una venta que se anuló, con la condición que se le dio. */
+export type LineaAnulada = { varianteId: string | null; cantidad: number; condicion: CondicionDevolucion };
+
+/**
+ * Dónde quedó lo anulado, en una frase (la pantalla de éxito de Anular venta). `anular_venta` (20261128161000) devuelve lo
+ * vendible a su lugar y lo dañado a la cuarentena de la tienda, que es la cola de Dañadas de Existencias. La «Prenda sin
+ * registrar» (`ID_CARGO_ESPECIAL`, ADR-0179) nunca sacó stock, así que no vuelve a ningún lado: no se cuenta. Habla en plural
+ * cuando son varias unidades.
+ */
+export function dondeQuedoLaAnulacion(lineas: readonly LineaAnulada[]): string {
+  const reales = lineas.filter((l) => l.varianteId !== ID_CARGO_ESPECIAL);
+  const sanas = reales.filter((l) => l.condicion === "vendible").reduce((s, l) => s + l.cantidad, 0);
+  const danadas = reales.filter((l) => l.condicion !== "vendible").reduce((s, l) => s + l.cantidad, 0);
+  if (sanas === 0 && danadas === 0) return "No movió stock: la prenda no estaba registrada.";
+  if (danadas === 0) return sanas === 1 ? "La prenda volvió al stock." : "Las prendas volvieron al stock.";
+  if (sanas === 0) return danadas === 1 ? "La prenda está en Dañadas, en Existencias." : "Las prendas están en Dañadas, en Existencias.";
+  return "Lo vendible volvió al stock y lo dañado está en Dañadas, en Existencias.";
 }
 
 // ============================================================================
@@ -277,13 +297,13 @@ export function impactoDevolucion(e: {
       donde: p.condicion === "vendible" ? `volverá al piso de ${e.sede} al aprobarla` : `entrará a cuarentena en ${e.sede} al aprobarla`,
     })),
     caja: {
-      titulo: "Al registrarla, la caja no se mueve",
-      detalle: `El cliente pagó ${soles(e.valorPagado)} por lo que devuelve. Si se le reembolsa, lo decide quien la apruebe.`,
+      titulo: "El reembolso sale al aprobarla",
+      detalle: `El cliente pagó ${soles(e.valorPagado)} por lo que devuelve. El reembolso es opcional; si la dejas pendiente, la caja no se mueve.`,
     },
     documento: e.comprobanteAceptado
       ? {
           titulo: `Nota de crédito ${e.esTotal ? "por devolución total" : "por devolución parcial"}`,
-          detalle: "La venta tiene un comprobante aceptado por SUNAT: al aprobar la devolución se emite sola la nota de crédito, lista para transmitir desde Facturación.",
+          detalle: "La venta tiene un comprobante aceptado por SUNAT: al aprobarla se emite sola la nota de crédito y sale a SUNAT después.",
         }
       : undefined,
   };
@@ -360,4 +380,27 @@ export function revisarAprobacion(e: {
     return { bloqueo: null, aviso: `Esta venta se pagó con ${como}. Vas a devolver en ${nombre(e.metodo)}: confírmalo con el cliente.` };
   }
   return { bloqueo: null, aviso: null };
+}
+
+// --- Registrar y aprobar en el mismo paso (ADR-0718, Felipe 2026-11-28) ---
+
+export type DatosParaAprobar = { sinAceptar: ComprobanteSinAceptar | null; pagos: PagoDeLaVenta[] };
+
+/** De las filas de la venta (`comprobantes`, `venta_pagos`) a lo que «Registrar y aprobar» necesita. Mismas reglas que
+ *  «Por aprobar»: el documento se nombra como lo hace la base y el anticipo de un apartado no es un medio para devolver. */
+export function datosParaAprobar(
+  comprobantes: readonly { tipo: string; estado: string; serie: string; numero: number; created_at: string }[],
+  pagos: readonly { metodo: string; monto: number | string }[],
+): DatosParaAprobar {
+  return {
+    sinAceptar: comprobanteSinAceptar(
+      comprobantes.map((c) => ({ tipo: c.tipo, estado: c.estado, documento: `${c.tipo} ${c.serie}-${String(c.numero).padStart(6, "0")}`, creadoEn: c.created_at })),
+    ),
+    pagos: pagos.filter((p) => p.metodo !== "anticipo").map((p) => ({ metodo: p.metodo, monto: Number(p.monto) })),
+  };
+}
+
+/** Lo que se avisa de la nota de crédito reservada: sale a SUNAT con la cola, no en el momento. */
+export function textoNotaReservada(serie: string, numero: number): string {
+  return `Nota de crédito ${serie}-${String(numero).padStart(6, "0")} reservada. Sale a SUNAT con la siguiente venta o al abrir Comprobantes.`;
 }
