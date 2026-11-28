@@ -164,6 +164,9 @@ export const PRUEBAS = [
   // Compras por bolsa (ADR-0721): apuntar el papel con sus bolsas, una por tienda y con su sticker; sin duplicar, sin sticker repetido, las
   // bolsas suman el ticket y la tabla solo por sus funciones. ROLLBACK.
   "pruebas:compras-por-bolsa-apuntar",
+  // Mandar los fardos (ADR-0721): un fardo de solo bolsas nace «sin aviso»; con líneas de antes, con aviso; Mis compras y Mis envíos cuentan las
+  // bolsas. ROLLBACK.
+  "pruebas:compras-por-bolsa-mandar",
 
   // De Ventas a Finanzas y lo que el Flujo no cubre (ADR-0609): el cuadre suma exacto y da la cifra del Estado de resultados, sede por sede;
   // lo anterior al arranque de una cuenta no suma, pero se dice. ROLLBACK.

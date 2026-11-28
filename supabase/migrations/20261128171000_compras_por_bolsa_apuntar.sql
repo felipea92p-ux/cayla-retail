@@ -175,7 +175,7 @@ begin
       raise exception 'Escribe el número del sticker de la bolsa %', v_pos using errcode = 'P0001', hint = 'bolsa_sticker';
     end if;
     if v_sticker = any (v_stickers) then
-      raise exception 'Cada bolsa lleva su propio sticker: el % está dos veces', lpad(v_sticker::text, 4, '0') using errcode = 'P0001', hint = 'bolsa_sticker_repetido';
+      raise exception 'Cada bolsa lleva su propio sticker: el % está dos veces', lpad(v_sticker::text, greatest(4, length(v_sticker::text)), '0') using errcode = 'P0001', hint = 'bolsa_sticker_repetido';
     end if;
     v_otra := (select coalesce(m.nombre, pr.nombre)
                  from retail.compra_bolsas b
@@ -184,7 +184,7 @@ begin
                  left join retail.marcas m on m.id = b.marca_id
                 where b.sticker = v_sticker and b.estado = 'vigente');
     if v_otra is not null then
-      raise exception 'El sticker % ya está en otra bolsa (%): revisa el número', lpad(v_sticker::text, 4, '0'), v_otra
+      raise exception 'El sticker % ya está en otra bolsa (%): revisa el número', lpad(v_sticker::text, greatest(4, length(v_sticker::text)), '0'), v_otra
         using errcode = 'P0001', hint = 'bolsa_sticker_repetido';
     end if;
     v_destinos := v_destinos || v_destino;
@@ -209,7 +209,7 @@ begin
   begin
     perform retail.fn_actividad_anotar('ordenes_compra', 'bolsa_apuntada',
       format('apuntó %s %s, sticker %s', jsonb_array_length(p_bolsas), case when jsonb_array_length(p_bolsas) = 1 then 'bolsa' else 'bolsas' end,
-             array_to_string(array(select lpad(s::text, 4, '0') from unnest(v_stickers) s), ', ')),
+             array_to_string(array(select lpad(s::text, greatest(4, length(s::text)), '0') from unnest(v_stickers) s), ', ')),
       v_actor, retail.fn_actividad_terminal_ahora(), null, null, 'compra_papeles', p_id::text, now(),
       jsonb_build_object('bolsas', jsonb_array_length(p_bolsas), 'monto', v_monto, 'pagado', v_pagado), 'vivo');
   exception when others then

@@ -76,7 +76,7 @@ select set_config('t.prov', :'prov', true), set_config('t.marca', :'marca', true
 
 const BOLSA = (destino, prendas, monto, sticker) =>
   `jsonb_build_object('destino_id', current_setting('${destino}')::uuid, 'prendas', ${prendas}, 'monto', ${monto}, 'sticker', ${sticker})`;
-const APUNTA = (id, { monto = 360, pagado = 360, medio = "'yape'", bolsas = [BOLSA("t.tru", 24, 360, 412)] } = {}) =>
+const APUNTA = (id, { monto = 360, pagado = 360, medio = "'yape'", bolsas = [BOLSA("t.tru", 24, 360, 900412)] } = {}) =>
   `pg_temp.apunta('${id}', current_setting('t.prov')::uuid, current_setting('t.marca')::uuid, 'boleta', ${monto}, null, ${pagado}, ${medio}, jsonb_build_array(${bolsas.join(", ")}))`;
 
 const ID1 = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -90,7 +90,7 @@ select ${APUNTA(ID1)} ->> 'papel_id';
 reset role;
 select c.monto || '|' || c.pagado || '|' || c.medio_pago || '|' || (c.ronda_id is not null) from retail.compra_papeles c where c.id = '${ID1}';
 select b.sticker || '|' || b.prendas || '|' || b.monto || '|' || (b.despacho_id is null) from retail.compra_bolsas b where b.papel_id = '${ID1}';`,
-    espera: (s) => s.includes(ID1) && s.includes("360.00|360.00|yape|t") && s.includes("412|24|360.00|t"),
+    espera: (s) => s.includes(ID1) && s.includes("360.00|360.00|yape|t") && s.includes("900412|24|360.00|t"),
   },
   {
     nombre: "B2 · el mismo papel otra vez (doble toque): no se duplica",
@@ -100,13 +100,13 @@ select ${APUNTA(ID1)} -> 'bolsas' -> 0 ->> 'sticker';
 reset role;
 select 'papeles=' || count(*) from retail.compra_papeles where id = '${ID1}';
 select 'bolsas=' || count(*) from retail.compra_bolsas where papel_id = '${ID1}';`,
-    espera: (s) => s.includes("412") && s.includes("papeles=1") && s.includes("bolsas=1"),
+    espera: (s) => s.includes("900412") && s.includes("papeles=1") && s.includes("bolsas=1"),
   },
   {
     nombre: "B3 · el mismo papel con otros datos: lo dice",
     sql: `${como(SANDRA, "compra_rapida")}
 select ${APUNTA(ID1)} \\g /dev/null
-select ${APUNTA(ID1, { monto: 300, pagado: 300, bolsas: [BOLSA("t.tru", 24, 300, 412)] })} ->> 'hint';`,
+select ${APUNTA(ID1, { monto: 300, pagado: 300, bolsas: [BOLSA("t.tru", 24, 300, 900412)] })} ->> 'hint';`,
     espera: (s) => s.includes("compra_rapida_otros_datos"),
   },
   {
@@ -114,25 +114,25 @@ select ${APUNTA(ID1, { monto: 300, pagado: 300, bolsas: [BOLSA("t.tru", 24, 300,
     sql: `${como(SANDRA, "compra_rapida")}
 select ${APUNTA(ID1)} \\g /dev/null
 select ${APUNTA(ID2)} ->> 'hint', ${APUNTA(ID2)} ->> 'msg';`,
-    espera: (s) => s.includes("bolsa_sticker_repetido") && s.includes("0412") && s.includes("Kero Bolsa Prueba"),
+    espera: (s) => s.includes("bolsa_sticker_repetido") && s.includes("900412") && s.includes("Kero Bolsa Prueba"),
   },
   {
     nombre: "B5 · las bolsas no suman el ticket: lo rechaza",
     sql: `${como(SANDRA, "compra_rapida")}
-select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 120, 501), BOLSA("t.lim", 12, 200, 502)] })} ->> 'hint';`,
+select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 120, 900501), BOLSA("t.lim", 12, 200, 900502)] })} ->> 'hint';`,
     espera: (s) => s.includes("bolsa_suma_monto"),
   },
   {
     nombre: "B6 · la misma tienda dos veces: lo rechaza",
     sql: `${como(SANDRA, "compra_rapida")}
-select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 180, 501), BOLSA("t.tru", 12, 180, 502)] })} ->> 'hint';`,
+select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 180, 900501), BOLSA("t.tru", 12, 180, 900502)] })} ->> 'hint';`,
     espera: (s) => s.includes("bolsa_tienda_repetida"),
   },
   {
     nombre: "B7 · pagó una parte sin decir cómo: lo pide; diciendo cómo, queda lo pendiente para Compras",
     sql: `${como(SANDRA, "compra_rapida")}
 select ${APUNTA(ID1, { pagado: 200, medio: "null" })} ->> 'hint';
-select ${APUNTA(ID2, { pagado: 200, medio: "'efectivo'", bolsas: [BOLSA("t.tru", 24, 360, 777)] })} \\g /dev/null
+select ${APUNTA(ID2, { pagado: 200, medio: "'efectivo'", bolsas: [BOLSA("t.tru", 24, 360, 900777)] })} \\g /dev/null
 reset role;
 select 'pagado=' || c.pagado || '|' || c.medio_pago from retail.compra_papeles c where c.id = '${ID2}';`,
     espera: (s) => s.includes("compra_rapida_medio") && s.includes("pagado=200.00|efectivo"),
@@ -140,10 +140,10 @@ select 'pagado=' || c.pagado || '|' || c.medio_pago from retail.compra_papeles c
   {
     nombre: "B8 · dos tiendas, 12 y 12, S/ 120 y S/ 240: dos bolsas con su sticker",
     sql: `${como(SANDRA, "compra_rapida")}
-select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 120, 501), BOLSA("t.lim", 12, 240, 502)] })} \\g /dev/null
+select ${APUNTA(ID1, { bolsas: [BOLSA("t.tru", 12, 120, 900501), BOLSA("t.lim", 12, 240, 900502)] })} \\g /dev/null
 reset role;
 select string_agg(b.sticker || ':' || b.prendas || ':' || b.monto, ',' order by b.sticker) from retail.compra_bolsas b where b.papel_id = '${ID1}';`,
-    espera: (s) => s.includes("501:12:120.00,502:12:240.00"),
+    espera: (s) => s.includes("900501:12:120.00,900502:12:240.00"),
   },
   {
     nombre: "B9 · «Mis compras» ve las bolsas del papel, con su tienda y sin envío todavía",
@@ -151,7 +151,7 @@ select string_agg(b.sticker || ':' || b.prendas || ':' || b.monto, ',' order by 
 select ${APUNTA(ID1)} \\g /dev/null
 select (select c -> 'bolsas' -> 0 ->> 'tienda') || '|' || (select c -> 'bolsas' -> 0 ->> 'sticker') || '|' || coalesce(c -> 'bolsas' -> 0 ->> 'envio', 'sin envio')
   from jsonb_array_elements(retail.fn_mi_plata_compras() -> 'compras') c where c ->> 'id' = '${ID1}';`,
-    espera: (s) => s.includes("Tienda Trujillo|412|sin envio"),
+    espera: (s) => s.includes("Tienda Trujillo|900412|sin envio"),
   },
   {
     nombre: "B10 · nadie lee ni escribe las bolsas por fuera de sus funciones",
