@@ -2,7 +2,7 @@
   "guia": "vender.apartados",
   "ruta": "/vender/apartados",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 174,
+  "total": 176,
   "controles": {
     "components/BilleteRapido.tsx": [
       "button «{`Sumar S/${valor}»"
@@ -52,6 +52,7 @@
       "button «{`apartados.pestana-${p.id}»"
     ],
     "components/apartados/ApartarVista.tsx": [
+      "button «{`Editar: ${titulo.toLowerCase()}»",
       "button «Está en Pendientes»",
       "button «→() => agregar(v.varianteId)»",
       "button «Escanear la etiqueta con la cámara»",
@@ -62,9 +63,9 @@
       "button «Agregar una nota»",
       "button «{faltaDuenoEn.length > 0 ? \"Marca de quién es lo que apartas.\" : undefined}»",
       "Volver «(sin nombre)»",
-      "button «Editar»",
+      "button «Escribe sus datos»",
       "button «Cambiar»",
-      "BotonBuscar «→buscarFicha»",
+      "button «Mejor busco por DNI»",
       "input «{f.nombres}»",
       "input «{f.apellidos}»",
       "input «9 dígitos»",
@@ -72,6 +73,7 @@
       "button «{k}»",
       "input «{f.ruc}»",
       "input «{f.razonSocial}»",
+      "button «¿Necesita factura?»",
       "button «{NOMBRE_MEDIO[m]}»",
       "button «{n}»",
       "EntradaMonto «Otro monto de adelanto»",

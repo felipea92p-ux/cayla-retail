@@ -4,9 +4,8 @@ import { conDuenoPorLineas, duenoDeLasLineas, duenosParaElegir, variantesSinDuen
 import { useStockPorDueno } from "@/lib/useStockPorDueno";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Volver } from "@/components/ui/Volver";
-import { BotonBuscar } from "@/components/ui/BotonBuscar";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BadgePercent, Bookmark, Camera, Check, ScanBarcode, SearchX } from "lucide-react";
+import { ArrowRight, BadgePercent, Bookmark, Camera, Check, ScanBarcode, Search, SearchX } from "lucide-react";
 import { METODOS_PAGO, type MetodoPago } from "@cayla-retail/shared";
 import { money } from "@/lib/money";
 import type { ItemCarrito, VarianteBusqueda } from "@/components/PuntoDeVenta";
@@ -63,7 +62,9 @@ import {
   type PagoAdelanto,
   type PedidoApartado,
 } from "@/lib/separaciones-reglas";
-import { BarraMovil, FotoPrenda, fechaCorta } from "@/components/apartados/piezas";
+import { BarraMovil, FotoPrenda, ImporteDePrenda, fechaCorta } from "@/components/apartados/piezas";
+import { detalleDelCliente, esperaDeBusqueda, formaDelCliente, sigueEnElPie } from "@/lib/apartar-cliente";
+import { prendaDicha } from "@/lib/lista-dicha";
 import { PedirYApartarModal } from "@/components/PedirYApartarModal";
 import { ApartadoRegistradoModal } from "@/components/apartados/ModalesApartado";
 import { Aviso } from "@/components/ui/Aviso";
@@ -118,6 +119,28 @@ const NOMBRE_MEDIO_CORTO: Record<MetodoPago, string> = { ...NOMBRE_MEDIO, transf
 const ATAJOS_ADELANTO = [[0.3, "30 %"], [0.5, "Mitad"], [1, "Todo"]] as const;
 const corto = (n: number) => (Number.isInteger(n) ? `S/${n}` : money(n));
 const SIN_MONTOS: readonly FilaOfertaDeMonto[] = [];
+
+/** Un paso del cobro ya hecho, en una línea (la Mínima, ADR-0720; Felipe 2026-11-27: «hay que ser compactos»): el visto bueno, lo que
+ *  quedó y su «Editar»; debajo, un solo dato en gris. */
+function PasoHecho({ titulo, principal, detalle, onEditar }: { titulo: string; principal: string; detalle?: string | null; onEditar: () => void }) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span className="hoja-cobro-numero grid shrink-0 place-items-center rounded-full border-[1.5px] border-verde bg-verde font-bold text-crema">
+        <Check /* unificar-fijo: la marca sobre un punto lleno lleva trazo 3, como la casilla (ronda 15) */ className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-tinta">
+          <span className="sr-only">{titulo}: </span>
+          {principal}
+        </p>
+        {detalle && <p className="text-detalle text-tenue">{detalle}</p>}
+      </div>
+      <button type="button" onClick={onEditar} className="btn-enlace shrink-0 text-sm" aria-label={`Editar: ${titulo.toLowerCase()}`}>
+        Editar
+      </button>
+    </div>
+  );
+}
 
 /** El puente de Apartar (ADR-0720; Felipe lo dejó el 2026-11-28, «Sí, se quedan»): quien viene por un apartado que ya existe —a recogerlo,
  *  a pagar una parte o por su adelanto— encuentra adónde ir, con las palabras de antes. No cambia ningún botón ni paso. */
@@ -336,6 +359,13 @@ export function ApartarVista({
   const [buscandoClienta, setBuscandoClienta] = useState(false);
   // Qué pasó al buscar y no haber ficha: «padron» = el nombre vino de SUNAT; «nada» = hay que escribirlo (ADR-0367).
   const [sinFicha, setSinFicha] = useState<null | "padron" | "nada">(guardado?.sinFicha ?? null);
+  // «Buscar primero» (ADR-0720): los campos se abren al tocar «Escribe sus datos», al no encontrarlo o al editar la ficha.
+  const [escribirDatos, setEscribirDatos] = useState(false);
+  const [editandoCliente, setEditandoCliente] = useState(false);
+  // La factura es rara: «Con boleta. ¿Necesita factura?» hasta que se pide.
+  const [elegirComprobante, setElegirComprobante] = useState(false);
+  const buscadorCliente = useRef<HTMLInputElement>(null);
+  const ultimaBuscada = useRef("");
   const [camaraAbierta, setCamaraAbierta] = useState(false);
   useEffect(() => {
     if (esTelefono) precargarLectorQR();
@@ -427,7 +457,7 @@ export function ApartarVista({
   const pagoOk = !errores.pago;
   const devolucionOk = !errores.devolucion && !errores.acepta;
   const pasoQueSigue = !clienteOk ? 0 : !pagoOk ? 1 : !devolucionOk ? 2 : null;
-  const resumenCliente = [[f.nombres.trim().split(/\s+/)[0], f.apellidos.trim().split(/\s+/)[0]].filter(Boolean).join(" "), f.comprobante === "factura" ? "Factura" : "Boleta"].join(" · ");
+  const forma = formaDelCliente({ clientaId, clienteOk, editando: editandoCliente, escribirDatos, sinFicha, nombres: f.nombres, apellidos: f.apellidos });
   // El paso 1 se pliega a una línea cuando, ya listo, la persona usa el adelanto o la devolución: nunca mientras escribe en él. Con el
   // CLIC y no al apretar el mouse: lo de abajo sube al plegarse y, si subiera antes de soltar, el clic caería en otra ficha. En el
   // celular cada paso es su propia pantalla, y con un dato del cliente mal se vuelve a abrir solo (deja de estar listo).
@@ -439,7 +469,8 @@ export function ApartarVista({
   const pagoEfectivo = f.pagos.find((p) => p.metodo === "efectivo");
   const montoEscrito = f.pagos.length === 1 && !ATAJOS_ADELANTO.some(([k]) => f.pagos[0].monto === (k === 1 ? total : Math.ceil(total * k)));
   // El pie solo habla si tiene algo que decir: la caja cerrada, el primer reparo tras intentar o por qué el responsable no firma.
-  const mensajeDelPie = !cajaAbierta ? "Abre la caja para poder apartar." : intento && Object.keys(errores).length ? Object.values(errores)[0] : responsable.motivo;
+  const pendientes = [!clienteOk && "el cliente", !pagoOk && "el adelanto", !devolucionOk && "si no viene a recoger", !responsable.listo && "quién atiende"].filter((x): x is string => Boolean(x));
+  const mensajeDelPie = !cajaAbierta ? "Abre la caja para poder apartar." : intento && Object.keys(errores).length ? Object.values(errores)[0] : (sigueEnElPie(pendientes) ?? responsable.motivo);
   const ver = (k: keyof typeof errores) => (intento || (tocados.has(k) && CAMPOS_CON_FORMATO.has(k)) ? errores[k] : undefined);
   const tocar = (k: string) => () => setTocados((t) => (t.has(k) ? t : new Set([...t, k])));
 
@@ -612,6 +643,21 @@ export function ApartarVista({
   /** Los largos que acepta el buscador: con el módulo Clientas, DNI (8) o celular (9); sin él, solo DNI, que va al padrón. */
   const largosBuscables = conClienta ? [8, 9] : [8];
 
+  /** El nombre de un DNI según el padrón, en las dos cajas. null si no responde o no lo conoce. */
+  async function nombreDelPadron(dni: string): Promise<{ nombres: string; apellidos: string } | null> {
+    try {
+      const r = await fetch(`/api/padron?tipo=dni&numero=${dni}`);
+      if (!r.ok) return null;
+      const datos = (await r.json()) as RespuestaPadron;
+      // Del padrón, ya partido y con los nombres primero (`packages/shared/src/nombre-del-padron.ts`); de una boleta anterior, junto:
+      // se parte con la misma regla (los apellidos primero, como lo escribe el padrón).
+      if (datos.nombres) return { nombres: datos.nombres, apellidos: datos.apellidos ?? "" };
+      return nombreDePersona({ junto: datos.nombre });
+    } catch {
+      return null;
+    }
+  }
+
   async function buscarFicha() {
     const t = soloDigitos(clientaQ);
     if (!largosBuscables.includes(t.length)) return;
@@ -658,19 +704,28 @@ export function ApartarVista({
     setSinFicha(nombre ? "padron" : "nada");
   }
 
-  /** El nombre de un DNI según el padrón, en las dos cajas. null si no responde o no lo conoce. */
-  async function nombreDelPadron(dni: string): Promise<{ nombres: string; apellidos: string } | null> {
-    try {
-      const r = await fetch(`/api/padron?tipo=dni&numero=${dni}`);
-      if (!r.ok) return null;
-      const datos = (await r.json()) as RespuestaPadron;
-      // Del padrón, ya partido y con los nombres primero (`packages/shared/src/nombre-del-padron.ts`); de una boleta anterior, junto:
-      // se parte con la misma regla (los apellidos primero, como lo escribe el padrón).
-      if (datos.nombres) return { nombres: datos.nombres, apellidos: datos.apellidos ?? "" };
-      return nombreDePersona({ junto: datos.nombre });
-    } catch {
-      return null;
-    }
+  useEffect(() => {
+    const espera = esperaDeBusqueda(clientaQ, conClienta);
+    const t = soloDigitos(clientaQ);
+    if (espera === null || clientaId || t === ultimaBuscada.current) return;
+    const id = window.setTimeout(() => {
+      ultimaBuscada.current = t;
+      void buscarFicha();
+    }, espera);
+    return () => window.clearTimeout(id);
+    // Solo lo escrito decide cuándo buscar: `buscarFicha` lee el estado de ese momento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientaQ, conClienta, clientaId]);
+
+  /** Otro cliente (o buscar en vez de escribir): todo lo del cliente vuelve a vacío y se vuelve a buscar. */
+  function volverABuscar() {
+    setClientaId(null);
+    setClientaQ("");
+    setSinFicha(null);
+    setEscribirDatos(false);
+    setEditandoCliente(false);
+    ultimaBuscada.current = "";
+    setF((x) => ({ ...x, nombres: "", apellidos: "", celular: "", dni: "" }));
   }
 
   async function confirmar() {
@@ -796,6 +851,7 @@ export function ApartarVista({
       })
     : [];
   const hermanas = p ? prendas.filter((x) => x.referencia === p.referencia && x.color === p.color) : [];
+  const cobrando = paso !== "ticket" && lineas.length > 0;
 
   return (
     // En el celular las filas empiezan arriba: sin el ticket vacío (se esconde), la fila de la cabecera se estiraba hasta llenar el alto.
@@ -872,7 +928,7 @@ export function ApartarVista({
           </p>
         )}
 
-        {p ? (
+        {p && (!cobrando || tiendasConPrenda.length > 0) ? (
           // `@container`: foto y datos lado a lado solo si la TARJETA tiene ancho (≥ 32rem), no la ventana. Con el lateral
           // abierto o en un celular, se apilan: la foto más chica y centrada, y el encabezado y las tallas centrados con ella.
           <div className="@container">
@@ -917,7 +973,7 @@ export function ApartarVista({
             </div>
           </article>
           </div>
-        ) : (
+        ) : cobrando ? null : (
           <div className="flex min-h-[260px] flex-1 items-center justify-center">
             <Vacio icono={<ScanBarcode />} titulo="Escanea la prenda que el cliente quiere apartar">
               {esTelefono ? "Con la cámara, o escribe su nombre o color." : "Con la pistola, o escribe su nombre o color."}
@@ -928,6 +984,34 @@ export function ApartarVista({
               )}
             </Vacio>
           </div>
+        )}
+        {cobrando && (
+          <section aria-labelledby="ap-lo-que-aparta" className="ap-placa rounded-tarjeta">
+            <div className="border-b border-sand px-5 py-3">
+              <TituloSeccion id="ap-lo-que-aparta" nivel={3} cuenta={prendasEnTicket}>
+                Lo que aparta
+              </TituloSeccion>
+            </div>
+            <ul className="divide-y divide-sand px-5">
+              {lineas.map((l) => {
+                const pr = porId.get(l.varianteId)!;
+                const d = descuentoDe.get(l.varianteId)!;
+                return (
+                  <li key={l.varianteId} className="flex items-center gap-x-3 py-3">
+                    <FotoPrenda fotoUrl={pr.fotoUrl} referencia={pr.referencia} colorHex={pr.colorHex} categoria={pr.categoria} categoriaPrefijo={pr.categoriaPrefijo} categoriaFamilia={pr.categoriaFamilia} ancho={44} className="w-11" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-tinta">{pr.referencia}</p>
+                      <p className="text-sm text-secundario">
+                        {prendaDicha({ color: pr.color, talla: pr.talla }) || pr.sku}
+                        {l.cantidad > 1 && `, ${l.cantidad} unidades`}
+                      </p>
+                    </div>
+                    <ImporteDePrenda prenda={{ precioUnitario: d.precioUnitario, descuentoUnitario: d.descuentoUnitario, cantidad: l.cantidad }} className="font-semibold" />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         )}
 
       </div>
@@ -1085,11 +1169,12 @@ export function ApartarVista({
                   <span key={total} className="anim-asentar font-display text-[34px] leading-none text-tinta tabular-nums">{money(total)}</span>
                 </p>
                 <p className="mt-1 text-sm text-tinta/60">
-                  {prendasEnTicket} {prendasEnTicket === 1 ? "prenda" : "prendas"} · recoge hasta el <b className="font-semibold text-tinta">{fechaCorta(vence)}</b>
+                  Recoge hasta el <b className="font-semibold text-tinta">{fechaCorta(vence)}</b>
                 </p>
               </div>
             </div>
-            <div className="scroll-cayla min-h-40 flex-1 overflow-y-auto">
+            {/* En el celular cada paso es su pantalla: el cliente encontrado ocupa una línea y el panel no deja un hueco debajo. */}
+            <div className="scroll-cayla min-h-40 flex-1 overflow-y-auto max-lg:min-h-0">
               <div className="anim-revelar space-y-2 px-5 py-3">
                 {conCanal && (
                   <div className={`pb-1 ${paso === "adelanto" ? "max-lg:hidden" : ""}`}>
@@ -1111,79 +1196,111 @@ export function ApartarVista({
 
                 {/* 1 · Cliente. Listo, se pliega a una línea en cuanto la persona pasa al adelanto (nunca mientras escribe). */}
                 <section aria-label="Cliente" className={`hoja-cobro-paso ${pasoQueSigue === 0 ? "sigue-aqui" : ""} ${paso === "adelanto" ? "max-lg:hidden" : ""}`}>
-                  {clientePlegado ? (
-                    <div className="flex items-center gap-3 [&_.hoja-cobro-cabeza-paso]:mb-0">
-                      <div className="min-w-0 flex-1">
-                        <CabezaPaso numero={1} titulo="Cliente" hecho pista={null} estado={{ ok: true, texto: resumenCliente }} />
-                      </div>
-                      <button type="button" onClick={() => setPlegarCliente(false)} className="btn-enlace shrink-0 text-sm">
-                        Editar
-                      </button>
-                    </div>
+                  {forma === "ficha" || clientePlegado ? (
+                    <PasoHecho
+                      titulo="Cliente"
+                      principal={`${f.nombres} ${f.apellidos}`.trim()}
+                      detalle={detalleDelCliente(f)}
+                      onEditar={() => {
+                        setEditandoCliente(true);
+                        setPlegarCliente(false);
+                      }}
+                    />
                   ) : (
                     <>
-                      <CabezaPaso numero={1} titulo="Cliente" hecho={clienteOk} pista={pasoQueSigue === 0 ? "Sigue" : null} estado={clienteOk ? { ok: true, texto: resumenCliente } : null} />
+                      <CabezaPaso numero={1} titulo="Cliente" hecho={clienteOk} pista={pasoQueSigue === 0 ? "Sigue" : null} estado={null} />
                       <fieldset className="min-w-0 space-y-3">
                         <legend className="sr-only">Datos del cliente</legend>
-                        {/* Sin el módulo Clientas (o con la ficha apagada) el buscador sigue: solo por DNI, al padrón de SUNAT. */}
-                        <div className="space-y-1.5">
-                          {clientaId ? (
-                            <Aviso
-                              tono="exito"
-                              chico
-                              accion={<button type="button" onClick={() => { setClientaId(null); setClientaQ(""); }}>Cambiar</button>}
-                            >
-                              Ficha encontrada: queda en su historial.
-                            </Aviso>
-                          ) : (
-                            <div className="flex gap-2">
-                              {/* La cara del buscador único (ADR-0358, ronda 5), pero busca con su botón o Enter: trae la ficha exacta de un
-                                  cliente por DNI o celular, no filtra una lista (Felipe 2026-10-08). */}
-                              <Buscador
-                                valor={clientaQ}
-                                onCambio={(v) => { setClientaQ(v); setSinFicha(null); }}
-                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); buscarFicha(); } }}
-                                inputMode="numeric"
-                                placeholder={conClienta ? "DNI (8) o celular (9) del cliente" : "DNI del cliente (8 dígitos)"}
-                                etiqueta={conClienta ? "Buscar al cliente por DNI o celular" : "Buscar al cliente por DNI"}
-                                className="min-w-0 flex-1"
-                              />
-                              <BotonBuscar cargando={buscandoClienta} onClick={buscarFicha} disabled={buscandoClienta || !largosBuscables.includes(soloDigitos(clientaQ).length)} className="h-10 shrink-0" />
-                            </div>
-                          )}
-                          {sinFicha === "padron" && (
-                            <p className="text-sm text-tinta/60">{conClienta ? "No tiene ficha: su nombre vino de SUNAT. " : "Su nombre vino de SUNAT. "}Revísalo.</p>
-                          )}
-                          {sinFicha === "nada" && (
-                            <p className="text-sm text-tinta/60">
-                              {soloDigitos(clientaQ).length === 8 ? `${conClienta ? "No tiene ficha y " : ""}SUNAT no devolvió su nombre: escríbelo.` : "No tiene ficha todavía: completa sus datos."}
-                            </p>
-                          )}
-                        </div>
-                        <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
-                          <Campo etiqueta="Nombres" error={ver("nombres")} onBlur={tocar("nombres")}><input value={f.nombres} onChange={(e) => cambiar("nombres", e.target.value)} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
-                          <Campo etiqueta="Apellidos" error={ver("apellidos")} onBlur={tocar("apellidos")}><input value={f.apellidos} onChange={(e) => cambiar("apellidos", e.target.value)} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
-                          <Campo etiqueta="Celular (opcional)" error={ver("celular")} onBlur={tocar("celular")}><input value={f.celular} onChange={(e) => cambiar("celular", e.target.value)} inputMode="numeric" placeholder="9 dígitos" className="caja-campo-input mt-1.5 font-mono" /></Campo>
-                          <Campo etiqueta={total > 700 ? "DNI" : "DNI (recomendado)"} error={ver("dni")} onBlur={tocar("dni")}><input value={f.dni} onChange={(e) => cambiar("dni", e.target.value)} inputMode="numeric" placeholder="8 dígitos" className="caja-campo-input mt-1.5 font-mono" /></Campo>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="campo-etiqueta flex items-center gap-1">
-                            Comprobante
-                            <Ayuda titulo="el comprobante del apartado">Se emite al entregar, por el total. Hoy el cliente se lleva una constancia, no un comprobante.</Ayuda>
-                          </span>
-                          <div role="group" aria-label="Comprobante al entregar" className="ml-auto grid w-44 shrink-0 grid-cols-2 gap-1 rounded-xl vd-hundido p-1">
-                            {(["boleta", "factura"] as const).map((k) => (
-                              <button key={k} type="button" aria-pressed={f.comprobante === k} onClick={() => cambiar("comprobante", k)} className={`${OPCION} label-cayla h-8 text-xs ${f.comprobante === k ? OPCION_ACTIVA : OPCION_INACTIVA}`}>
-                                {k}
+                        {forma === "buscar" ? (
+                          // Primero solo el buscador (la Mínima): trae la ficha exacta por DNI o celular, y si no la hay, el nombre del padrón.
+                          <div className="space-y-1.5">
+                            <span className="campo-etiqueta block">{conClienta ? "Busca al cliente por su DNI o su celular" : "Busca al cliente por su DNI"}</span>
+                            <Buscador
+                              ref={buscadorCliente}
+                              valor={clientaQ}
+                              onCambio={(v) => {
+                                setClientaQ(v);
+                                setSinFicha(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  ultimaBuscada.current = soloDigitos(clientaQ);
+                                  void buscarFicha();
+                                }
+                              }}
+                              buscando={buscandoClienta}
+                              inputMode="numeric"
+                              placeholder={conClienta ? "DNI (8) o celular (9) del cliente" : "DNI del cliente (8 dígitos)"} // sugerir-fijo: dice el formato de lo que se busca; no depende de nada elegido antes
+                              etiqueta={conClienta ? "Buscar al cliente por DNI o celular" : "Buscar al cliente por DNI"}
+                              guia="apartados.cliente-buscar"
+                              className="w-full"
+                            />
+                            <p className="text-sm text-secundario">
+                              {conClienta ? "¿No tiene DNI ni celular?" : "¿No tiene DNI?"}{" "}
+                              <button type="button" onClick={() => setEscribirDatos(true)} className="btn-enlace">
+                                Escribe sus datos
                               </button>
-                            ))}
+                            </p>
                           </div>
-                        </div>
-                        {f.comprobante === "factura" && (
-                          <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
-                            <Campo etiqueta="RUC" error={ver("ruc")} onBlur={tocar("ruc")}><input value={f.ruc} onChange={(e) => cambiar("ruc", e.target.value)} inputMode="numeric" className="caja-campo-input mt-1.5 font-mono" /></Campo>
-                            <Campo etiqueta="Razón social" error={ver("razonSocial")} onBlur={tocar("razonSocial")}><input value={f.razonSocial} onChange={(e) => cambiar("razonSocial", e.target.value)} className="caja-campo-input mt-1.5" /></Campo>
-                          </div>
+                        ) : (
+                          <>
+                            {clientaId ? (
+                              <Aviso tono="exito" chico accion={<button type="button" onClick={volverABuscar}>Cambiar</button>}>
+                                Ficha encontrada: queda en su historial.
+                              </Aviso>
+                            ) : (
+                              <p className="text-sm text-secundario">
+                                {sinFicha === "padron"
+                                  ? `${conClienta ? "No tiene ficha: su nombre vino de SUNAT." : "Su nombre vino de SUNAT."} Revísalo.`
+                                  : sinFicha === "nada"
+                                    ? soloDigitos(clientaQ).length === 8
+                                      ? `${conClienta ? "No tiene ficha y " : ""}SUNAT no devolvió su nombre: escríbelo.`
+                                      : "No tiene ficha todavía: completa sus datos."
+                                    : "Escribe sus datos."}{" "}
+                                <button type="button" onClick={volverABuscar} className="btn-enlace">
+                                  Mejor busco por DNI{conClienta ? " o celular" : ""}
+                                </button>
+                              </p>
+                            )}
+                            <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
+                              <Campo etiqueta="Nombres" error={ver("nombres")} onBlur={tocar("nombres")}><input value={f.nombres} onChange={(e) => cambiar("nombres", e.target.value)} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
+                              <Campo etiqueta="Apellidos" error={ver("apellidos")} onBlur={tocar("apellidos")}><input value={f.apellidos} onChange={(e) => cambiar("apellidos", e.target.value)} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
+                              <Campo etiqueta="Celular (opcional)" error={ver("celular")} onBlur={tocar("celular")}><input value={f.celular} onChange={(e) => cambiar("celular", e.target.value)} inputMode="numeric" placeholder="9 dígitos" className="caja-campo-input mt-1.5 font-mono" /></Campo>
+                              <Campo etiqueta={total > 700 ? "DNI" : "DNI (recomendado)"} error={ver("dni")} onBlur={tocar("dni")}><input value={f.dni} onChange={(e) => cambiar("dni", e.target.value)} inputMode="numeric" placeholder="8 dígitos" className="caja-campo-input mt-1.5 font-mono" /></Campo>
+                            </div>
+                            {/* El comprobante se emite al entregar, por el total: casi siempre boleta. La factura, que es rara, se pide aquí. */}
+                            {elegirComprobante || f.comprobante === "factura" ? (
+                              <>
+                                <div className="flex items-center gap-3">
+                                  <span className="campo-etiqueta flex items-center gap-1">
+                                    Comprobante
+                                    <Ayuda titulo="el comprobante del apartado">Se emite al entregar, por el total. Hoy el cliente se lleva una constancia, no un comprobante.</Ayuda>
+                                  </span>
+                                  <div role="group" aria-label="Comprobante al entregar" className="ml-auto grid w-44 shrink-0 grid-cols-2 gap-1 rounded-xl vd-hundido p-1">
+                                    {(["boleta", "factura"] as const).map((k) => (
+                                      <button key={k} type="button" aria-pressed={f.comprobante === k} onClick={() => cambiar("comprobante", k)} className={`${OPCION} label-cayla h-8 text-xs ${f.comprobante === k ? OPCION_ACTIVA : OPCION_INACTIVA}`}>
+                                        {k}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                                {f.comprobante === "factura" && (
+                                  <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
+                                    <Campo etiqueta="RUC" error={ver("ruc")} onBlur={tocar("ruc")}><input value={f.ruc} onChange={(e) => cambiar("ruc", e.target.value)} inputMode="numeric" className="caja-campo-input mt-1.5 font-mono" /></Campo>
+                                    <Campo etiqueta="Razón social" error={ver("razonSocial")} onBlur={tocar("razonSocial")}><input value={f.razonSocial} onChange={(e) => cambiar("razonSocial", e.target.value)} className="caja-campo-input mt-1.5" /></Campo>
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <p className="text-sm text-secundario">
+                                Con boleta.{" "}
+                                <button type="button" onClick={() => setElegirComprobante(true)} className="btn-enlace">
+                                  ¿Necesita factura?
+                                </button>
+                              </p>
+                            )}
+                          </>
                         )}
                       </fieldset>
                     </>
@@ -1197,6 +1314,12 @@ export function ApartarVista({
                   onKeyDownCapture={plegarSiListo}
                   className={`hoja-cobro-paso ${pasoQueSigue === 1 ? "sigue-aqui" : ""} ${paso === "clienta" ? "max-lg:hidden" : ""}`}
                 >
+                  {!apilado && pasoQueSigue === 0 ? (
+                    <div className="opacity-60">
+                      <CabezaPaso numero={2} titulo="Adelanto" hecho={false} pista={null} estado={null} />
+                    </div>
+                  ) : (
+                  <>
                   <CabezaPaso
                     numero={2}
                     titulo="Adelanto"
@@ -1284,6 +1407,8 @@ export function ApartarVista({
                     </div>
                   )}
                   {ver("pago") && <Aviso tono="error" chico className="mt-2">{ver("pago")}</Aviso>}
+                  </>
+                  )}
                 </section>
 
                 {/* 3 · Si no recoge: por dónde se le devuelve (vacío = su celular) y que acepte las condiciones. */}
@@ -1293,6 +1418,12 @@ export function ApartarVista({
                   onKeyDownCapture={plegarSiListo}
                   className={`hoja-cobro-paso ${pasoQueSigue === 2 ? "sigue-aqui" : ""} ${paso === "clienta" ? "max-lg:hidden" : ""}`}
                 >
+                  {!apilado && (pasoQueSigue === 0 || pasoQueSigue === 1) ? (
+                    <div className="opacity-60">
+                      <CabezaPaso numero={3} titulo="Si no recoge" hecho={false} pista={null} estado={null} />
+                    </div>
+                  ) : (
+                  <>
                   <CabezaPaso
                     numero={3}
                     titulo="Si no recoge"
@@ -1327,6 +1458,8 @@ export function ApartarVista({
                     </Ayuda>
                   </div>
                   {ver("acepta") && <span className="mt-1 block text-sm text-rojo-profundo">{ver("acepta")}</span>}
+                  </>
+                  )}
                 </section>
               </div>
             </div>
@@ -1359,14 +1492,17 @@ export function ApartarVista({
       )}
       {paso === "clienta" && (
         <BarraMovil
-          etiqueta={`${prendasEnTicket} ${prendasEnTicket === 1 ? "prenda" : "prendas"} · recoge hasta el ${fechaCorta(vence)}`}
+          etiqueta={`${prendasEnTicket} ${prendasEnTicket === 1 ? "prenda" : "prendas"}`}
           monto={total}
-          accion="Adelanto"
-          icono={<ArrowRight className="h-4 w-4" aria-hidden />}
+          accion={!clienteOk && forma === "buscar" ? "Busca al cliente" : "Seguir"}
+          icono={!clienteOk && forma === "buscar" ? <Search className="h-4 w-4" aria-hidden /> : <ArrowRight className="h-4 w-4" aria-hidden />}
           // Con un dato de la clienta mal, se muestran sus avisos en vez de avanzar: el paso siguiente no los tiene.
           // Al avanzar, el intento se olvida: el paso nuevo no empieza con avisos de campos que aún no se tocaron.
           onClick={() => {
-            if (pasoForm === 0) return setIntento(true);
+            if (!clienteOk) {
+              if (forma === "buscar") return buscadorCliente.current?.focus();
+              return setIntento(true);
+            }
             setIntento(false);
             irAPaso("adelanto");
           }}

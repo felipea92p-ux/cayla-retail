@@ -407,6 +407,13 @@ export const GUIA_APARTADOS: Guia = {
       texto: "Aquí van las prendas separadas. «Seguir: datos del cliente» te pide al cliente (su celular, para avisarle), el adelanto y cómo lo pagó. Hasta que no confirmas, no se separa nada.",
     },
     {
+      id: "cliente-buscar",
+      ancla: "apartados.cliente-buscar",
+      opcional: true,
+      titulo: "Primero, busca al cliente",
+      texto: "Escribe su DNI o su celular. Si ya tiene ficha, queda en una línea y sigues con el adelanto; si no, se abren sus datos (con un DNI, su nombre llega de SUNAT). ¿No tiene DNI ni celular? «Escribe sus datos».",
+    },
+    {
       id: "puente-apartar",
       ancla: "apartados.puente-apartar",
       opcional: true,

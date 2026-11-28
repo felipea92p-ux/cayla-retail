@@ -63,7 +63,7 @@ export function DescuentoDePrenda({ prenda, conArgumento = false, className = ""
 }
 
 /** El importe de una prenda apartada: lo que se cobra y, si lleva descuento, el de etiqueta tachado debajo (como la fila del ticket). */
-export function ImporteDePrenda({ prenda, className = "" }: { prenda: PrendaApartada; className?: string }) {
+export function ImporteDePrenda({ prenda, className = "" }: { prenda: Pick<PrendaApartada, "precioUnitario" | "descuentoUnitario" | "cantidad">; className?: string }) {
   const importe = (prenda.precioUnitario - prenda.descuentoUnitario) * prenda.cantidad;
   return (
     <span className={`flex shrink-0 flex-col items-end text-sm tabular-nums ${className}`}>
