@@ -2393,8 +2393,8 @@ export const GUIA_MI_PLATA: Guia = {
       id: "compre",
       ancla: "mi-plata.compre",
       opcional: true,
-      titulo: "Apunte de compras",
-      texto: "Cuando le compras a un proveedor, tócalo y anota a quién, qué prendas y el papel que te dieron. Una pregunta a la vez.",
+      titulo: "Apuntar una bolsa",
+      texto: "Cuando le compras a un proveedor, tócalo y apunta la bolsa: la foto del ticket, la marca, el total, la tienda y el número del sticker.",
     },
     {
       id: "me-dieron",

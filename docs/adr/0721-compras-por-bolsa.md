@@ -1,6 +1,7 @@
 # ADR-0721 — Compras por bolsa: cada bolsa lleva su número, Compras la apunta al pagar y la tienda la recibe casi igual que hoy
 
-- **Fecha:** 2026-11-28 · **Estado:** ACEPTADO por Felipe el 2026-11-28 (aprobó la maqueta). Sin construir. Número reservado con
+- **Fecha:** 2026-11-28 · **Estado:** ACEPTADO por Felipe el 2026-11-28 (aprobó la maqueta). **Paso 1 construido** en la rama
+  `claude/simplificar-compras-6b111f` (ver «Lo construido», abajo); sus tres migraciones están solo en local. Número reservado con
   `pnpm reservar adr` (ADR-0381).
 - **Pidió:** Felipe, 2026-11-27: «hay un gran problema en compras… está siendo un poco tedioso para compras registrar todo, y en recibir
   mercadería lo están haciendo sin aviso». Y después: «como todo llega en un fardo, a veces identificar qué bolsa pertenece a qué proveedor es
@@ -78,3 +79,27 @@ que falta. Todo quedó corregido en la maqueta. Pendiente: probarlo con una comp
   `compra_papel_llegadas`) o con una tabla propia de bolsas. Se decide con `/rigor` antes de la primera migración.
 - **La primera semana:** solo en TRU, con stickers desde antes de activar la franja, y la puerta «Sin aviso» intacta.
 - Toca Compras, Recibir y la base a la vez: cada migración espera el OK de Felipe para producción.
+
+## Lo construido (paso 1, 2026-11-28)
+
+Cuatro actividades, un commit cada una (`/construir`):
+
+1. **Apuntar una bolsa** (`20261128171000`): tabla `compra_bolsas` (solo por funciones, RLS sin políticas), `apuntar_bolsas` (papel + una bolsa
+   por tienda, idempotente por el id del papel, sticker que no se repite entre bolsas vigentes, las bolsas suman el ticket, lo pagado de 0 al
+   total y con cómo se pagó) y `fn_bolsas_del_papel`. Pantalla `/compras/mi-plata/bolsa` (`ApuntarBolsa.tsx`), con guía de foco y guía
+   interactiva; «Apuntar una bolsa» reemplaza a «Apunte de compras» en la mesa de la ronda (Felipe: una sola forma de registrar).
+   **«¿Cómo pagaste?»** (Yape, efectivo o transferencia) no estaba en la maqueta: la base lo exige con algo pagado, y Felipe lo aprobó.
+2. **Repartir entre tiendas** (sin migración): el reparto de prendas, monto (por prendas, lo escrito manda) y sticker por tienda.
+3. **Mandar los fardos** (`20261128172000`): se reusó la hoja «Mandar a la tienda» que la compradora ya conoce (un envío por tienda, con su
+   código para avisar) en vez de dibujar otra; `mandar_compras_a_tienda` lleva las bolsas por salir.
+4. **La tienda ve lo que viene** (`20261128173000`): la fila del fardo en Recibir dice sus bolsas, prendas, marcas y proveedor; la hoja previa,
+   «Trae 2 bolsas (0412, 0420) · 36 prendas · Kero».
+
+**Decisión técnica (mía, 2026-11-28): un fardo de solo bolsas nace «sin aviso» hasta el paso 2.** Recibir cuenta sin líneas solo un envío
+marcado en `despachos_sin_aviso` (17 funciones lo preguntan). Mientras no llegue la franja de bolsas al contador, el fardo se marca así (con el
+proveedor puesto si todas sus bolsas son de uno) y la tienda lo cuenta exactamente como hoy; la lista sí lo muestra como un fardo con sus bolsas,
+no como «llegó sin aviso». Un fardo que además lleva líneas de compras de antes sale con aviso y sus bolsas se cuentan como lo que no venía en la
+guía (solo durante la transición). **Se rompe si** el paso 2 no llega: la unión papel↔recepción seguiría a mano (ADR-0636), como hoy.
+
+**Falta:** pegar las tres migraciones en producción (en orden, con el OK de Felipe), `/milimetro auditar` y `/chaos` de las dos pantallas, la
+prueba con una compradora y una colaboradora reales, y los pasos 2 (la franja de bolsas en el contador) y 3 (costo por modelo y cierre por bolsa).
