@@ -14,6 +14,8 @@ const envio: EnvioPorAbrir = {
   proveedores: ["Textiles Andina SAC"],
   marcas: ["Anqori"],
   creadoPorMi: false,
+  bolsas: 0,
+  stickers: [],
 };
 const orden: OrdenDirecta = { ordenId: "o1", numero: "OC-001311", proveedor: "Confecciones del Sur EIRL", marcas: ["Sureña"], unidadesPorEnviar: 6, creadaPorMi: false };
 

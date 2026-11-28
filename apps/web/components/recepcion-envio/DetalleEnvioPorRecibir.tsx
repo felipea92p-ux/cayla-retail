@@ -153,11 +153,21 @@ export function HojaDetalle({ envio, sede, onCerrar }: { envio: EnvioPorAbrir; s
               </ul>
               <div className="space-y-1">
                 <VienenFardos bultos={detalle.bultos} />
-                <p className="text-detalle text-tinta">
-                  Dijeron <b className="font-display text-[22px] tabular-nums">{detalle.enviado.toLocaleString("es-PE")}</b> {detalle.enviado === 1 ? "prenda" : "prendas"} · {categorias}{" "}
-                  {categorias === 1 ? "categoría" : "categorías"} · {proveedores.length} {proveedores.length === 1 ? "proveedor" : "proveedores"} ·{" "}
-                  <span className="text-taupe">todo viene sin etiqueta</span>
-                </p>
+                {envio.bolsas > 0 && detalle.lineas.length === 0 ? (
+                  // ADR-0721: un fardo de bolsas no trae líneas por prenda: dice sus bolsas (por su número se abren al contar) y sus prendas.
+                  <p className="text-detalle text-tinta">
+                    Trae <b className="font-display text-[22px] tabular-nums">{envio.bolsas}</b> {envio.bolsas === 1 ? "bolsa" : "bolsas"}
+                    {envio.stickers.length > 0 ? ` (${envio.stickers.join(", ")})` : ""} · {envio.unidades.toLocaleString("es-PE")}{" "}
+                    {envio.unidades === 1 ? "prenda" : "prendas"}
+                    {envio.marcas.length > 0 ? ` · ${envio.marcas.join(", ")}` : ""}
+                  </p>
+                ) : (
+                  <p className="text-detalle text-tinta">
+                    Dijeron <b className="font-display text-[22px] tabular-nums">{detalle.enviado.toLocaleString("es-PE")}</b> {detalle.enviado === 1 ? "prenda" : "prendas"} · {categorias}{" "}
+                    {categorias === 1 ? "categoría" : "categorías"} · {proveedores.length} {proveedores.length === 1 ? "proveedor" : "proveedores"} ·{" "}
+                    <span className="text-taupe">todo viene sin etiqueta</span>
+                  </p>
+                )}
               </div>
               {detalle.nota && <p className="nota-cayla">Nota de quien lo envió: {detalle.nota}</p>}
 

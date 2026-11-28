@@ -46,6 +46,8 @@ export type FilaDeEnvio = {
   /** Quien mira hizo la orden: no la recibe (decisión 17). */
   creadoPorMi: boolean;
   sinAviso: boolean;
+  /** ADR-0721: cuántas bolsas trae el fardo (0 si no es un fardo de bolsas). */
+  bolsas: number;
   /** A dónde lleva la fila: el envío que se sigue recibiendo o que falta terminar. `null`: se abre en su lugar (una hoja). */
   href: string | null;
   /** Los originales, para lo que la fila abre. */
@@ -98,6 +100,7 @@ export function filasDeLaSede(o: {
       queFalta: null,
       creadoPorMi: e.creadoPorMi,
       sinAviso,
+      bolsas: e.bolsas ?? 0,
       href: e.estado === "abierto" && !e.creadoPorMi ? `/recibir/envio/${e.id}` : null,
       envio: e,
     };
@@ -116,6 +119,7 @@ export function filasDeLaSede(o: {
     queFalta: null,
     creadoPorMi: orden.creadaPorMi,
     sinAviso: false,
+    bolsas: 0,
     href: null,
     orden,
   }));
@@ -135,6 +139,7 @@ export function filasDeLaSede(o: {
       queFalta: quFalta(e) || `${prendasPorTerminar(e)} por terminar`,
       creadoPorMi: false,
       sinAviso: false,
+      bolsas: 0,
       href: `/recibir/envio/${e.despachoId}`,
     };
   });
@@ -152,6 +157,7 @@ export function filasDeLaSede(o: {
     queFalta: null,
     creadoPorMi: false,
     sinAviso: false,
+    bolsas: 0,
     href: null,
     recibido: e,
   }));
