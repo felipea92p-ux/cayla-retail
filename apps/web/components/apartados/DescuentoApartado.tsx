@@ -270,7 +270,7 @@ export function DescuentoApartado({
               }
             >
               <Boton type="button" onClick={cerrar}>
-                Cancelar
+                Mejor no
               </Boton>
               <Boton type="submit" peso="primario" confirma={guia} title={guia.frase ?? undefined} className={guia.claseConfirmar}>
                 Aplicar descuento

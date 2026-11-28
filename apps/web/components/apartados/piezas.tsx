@@ -77,13 +77,8 @@ export function ImporteDePrenda({ prenda, className = "" }: { prenda: Pick<Prend
   );
 }
 
-/** «lun 13 oct» de una fecha `aaaa-mm-dd`. Un instante pasa antes por `diaLima` (sus 10 primeros caracteres son el día de UTC);
- *  sin fecha, una raya. */
-export function fechaCorta(iso: string | null) {
-  if (!iso) return "—";
-  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("es-PE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(/\./g, "");
-}
+/** «jue, 3 dic»: vive en la regla pura (la usa también el mensaje al cliente); aquí sigue a mano de las piezas. */
+export { fechaCorta } from "@/lib/separaciones-reglas";
 export function fechaNumerica(iso: string) {
   const [y, m, d] = iso.slice(0, 10).split("-");
   return `${d}/${m}/${y}`;

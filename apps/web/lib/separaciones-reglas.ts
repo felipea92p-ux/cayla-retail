@@ -12,7 +12,7 @@ import { diaLima, diaMes } from "./fechas-lima";
 import { motivoDeLaLinea } from "./ticket-linea-reglas";
 import { porcentajeDeLinea, RAZON_CAMPANA } from "./vender-reglas";
 import { titularDeOferta } from "./campana-reglas";
-import { soles as solesErp } from "./compras-reglas";
+import { money } from "./money";
 
 /** D3 (Felipe, 2026-09-22): 7 días para recoger, aviso cuando faltan 2, 2 días para decidir tras vencer. */
 export const PLAZO_DIAS = 7;
@@ -349,22 +349,26 @@ export function textoDevolucion(a: Pick<Apartado, "devolucionMedio" | "devolucio
 
 export const formatoCelular = (c: string) => (c.length === 9 ? `${c.slice(0, 3)} ${c.slice(3, 6)} ${c.slice(6)}` : c);
 
-/** El mensaje de WhatsApp para recordarle a la clienta (se abre en wa.me: lo envía la persona, no el sistema). */
-/** El recordatorio que se abre en WhatsApp. Con `hoy` y un apartado ya vencido, no le dice «te espera hasta» una fecha
- *  pasada: le dice que venció y hasta cuándo se le sigue guardando (la gracia de D3, antes de liberarse solo). */
-export function mensajeWhatsapp(a: Pick<Apartado, "nombres" | "codigo" | "venceEl" | "saldo">, tienda: string, hoy?: string): string {
-  const ddmm = (iso: string) => {
-    const [y, m, d] = iso.split("-");
-    return `${d}/${m}/${y}`;
-  };
-  const saldo = `Saldo por pagar: S/${a.saldo.toFixed(2)}.`;
-  if (hoy && a.venceEl < hoy) {
-    return `Hola ${a.nombres}, tu apartado ${a.codigo} en CAYLA ${tienda} venció el ${ddmm(a.venceEl)}. Aún te lo guardamos hasta el ${ddmm(sumarDiasIso(a.venceEl, GRACIA_DIAS))}. ${saldo}`;
-  }
-  return `Hola ${a.nombres}, tu apartado ${a.codigo} te espera en CAYLA ${tienda} hasta el ${ddmm(a.venceEl)}. ${saldo}`;
+/** «jue, 3 dic» de una fecha `aaaa-mm-dd` (un instante pasa antes por `diaLima`); sin fecha, una raya. La misma fecha en la pantalla y
+ *  en el mensaje al cliente (la Mínima, ADR-0720): antes el mensaje decía «03/12/2026». */
+export function fechaCorta(iso: string | null): string {
+  if (!iso) return "—";
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("es-PE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(/\./g, "");
 }
 
-/** Por qué se libera un apartado (`liberar_separacion.p_motivo`): la misma lista que elige «¿Liberar el apartado?». */
+/** El recordatorio que se abre en WhatsApp (se abre en wa.me: lo envía la persona, no el sistema). Con `hoy` y un apartado ya vencido, no le dice «te espera hasta» una fecha
+ *  pasada: le dice que venció y hasta cuándo se le sigue guardando (la gracia de D3, antes de liberarse solo). */
+export function mensajeWhatsapp(a: Pick<Apartado, "nombres" | "codigo" | "venceEl" | "saldo">, tienda: string, hoy?: string): string {
+  // «Te falta pagar», la palabra del módulo (antes «Saldo por pagar»), y la fecha como en la pantalla.
+  const saldo = `Te falta pagar ${money(a.saldo)}.`;
+  if (hoy && a.venceEl < hoy) {
+    return `Hola ${a.nombres}, tu apartado ${a.codigo} en CAYLA ${tienda} venció el ${fechaCorta(a.venceEl)}. Aún te lo guardamos hasta el ${fechaCorta(sumarDiasIso(a.venceEl, GRACIA_DIAS))}. ${saldo}`;
+  }
+  return `Hola ${a.nombres}, tu apartado ${a.codigo} te espera en CAYLA ${tienda} hasta el ${fechaCorta(a.venceEl)}. ${saldo}`;
+}
+
+/** Por qué se cancela (libera) un apartado (`liberar_separacion.p_motivo`): la misma lista que elige «¿Cancelar el apartado?». */
 export type MotivoLiberacion = "vencio" | "clienta_desistio" | "error_de_carga";
 
 /**
@@ -393,8 +397,8 @@ export function mensajeLiberacion(
     a.devolucionMedio === "transferencia"
       ? `por transferencia${a.devolucionCciFinal ? ` a tu cuenta (CCI …${a.devolucionCciFinal})` : ""}`
       : `por ${a.devolucionMedio === "yape" ? "Yape" : "Plin"}${numero ? ` al ${numero}` : ""}`;
-  // El monto con el formato del ERP («S/ 90.00», espacio que no se parte: /textos, ADR-0413), no el «S/90.00» de `mensajeWhatsapp`.
-  return `Hola ${a.nombres}, ${que} Te devolvemos tu adelanto de ${solesErp(a.adelanto)} ${por}.`;
+  // El monto como en el otro mensaje y en todo el módulo («S/90.00», la Mínima): antes este decía «S/ 90.00» (lo marcó el QA de la maqueta).
+  return `Hola ${a.nombres}, ${que} Te devolvemos tu adelanto de ${money(a.adelanto)} ${por}.`;
 }
 
 /** Lo que la base sabe de los avisos de un apartado (`fn_avisos_separaciones`, 20260926233000). */

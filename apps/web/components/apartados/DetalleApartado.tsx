@@ -198,9 +198,9 @@ function VistaDetalle({
         <dl className="grid grid-cols-3 gap-3 tabular-nums">
           {[
             { t: "Total", v: a.total },
-            { t: "Pagó", v: a.adelanto },
+            { t: "Ya pagó", v: a.adelanto },
             {
-              t: abierto ? "Falta" : a.estado === "entregada" ? "Cobrado al recoger" : "Por devolver",
+              t: abierto ? "Le falta" : a.estado === "entregada" ? "Cobrado al recoger" : "Por devolver",
               v: abierto ? a.saldo : a.estado === "entregada" ? a.total - a.adelanto : a.estado === "liberada" ? a.adelanto : 0,
             },
           ].map((x, i) => (
@@ -537,9 +537,9 @@ function AplazarFormulario({
       </CampoGuiado>
 
       <PieGuia guia={guia} />
-      <PieAcciones>
+      <PieAcciones className="pie-hoja-fijo">
         <Boton type="button" peso="fantasma" onClick={onCancelar} disabled={enviando}>
-          Cancelar
+          Mejor no
         </Boton>
         <Boton
           type="button"
@@ -631,9 +631,9 @@ function EnviarFormulario({
       </CampoGuiado>
 
       <PieGuia guia={guia} />
-      <PieAcciones>
+      <PieAcciones className="pie-hoja-fijo">
         <Boton type="button" peso="fantasma" onClick={onCancelar} disabled={enviando}>
-          Cancelar
+          Mejor no
         </Boton>
         <Boton
           type="button"

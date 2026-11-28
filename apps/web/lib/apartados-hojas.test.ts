@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comoPagoAlEntregar, hoyPor, loQueDejo, pasosConLaPrenda, siNoViene } from "./apartados-hojas";
+import { comoDevolver, comoPagoAlEntregar, hoyPor, loQueDejo, pasosConLaPrenda, siNoViene } from "./apartados-hojas";
 
 describe("las hojas finales de Apartados (ADR-0720, actividad 8)", () => {
   it("las tareas con la prenda en la mano, con el celular en tres grupos y sin «·»", () => {
@@ -39,5 +39,24 @@ describe("las hojas finales de Apartados (ADR-0720, actividad 8)", () => {
     expect(hoyPor("Efectivo")).toBe("Hoy, en efectivo");
     expect(hoyPor("Tarjeta")).toBe("Hoy, con tarjeta");
     expect(hoyPor("Transferencia")).toBe("Hoy, por transferencia");
+  });
+});
+
+describe("devolver el adelanto: qué hacer según el medio (ADR-0720, actividad 9)", () => {
+  const d = { numero: "987041107", celular: "999888777", adelanto: 45 };
+  it("por Yape o Plin, a su número (o a su celular), con el número de operación", () => {
+    const yape = comoDevolver("yape", d);
+    expect(`${yape.antes}${yape.destaque}${yape.despues}`).toBe("Mándaselo por Yape 987 041 107 y anota aquí el número de operación.");
+    expect(yape.operacion).toBe("Lo da el Yape");
+    expect(comoDevolver("plin", { ...d, numero: null }).destaque).toBe("Plin 999 888 777");
+  });
+  it("en efectivo, de la caja y sin número de operación", () => {
+    const e = comoDevolver("efectivo", d);
+    expect(`${e.antes}${e.destaque}${e.despues}`).toBe("Dale S/45.00 en efectivo, de la caja.");
+    expect(e.operacion).toBeNull();
+  });
+  it("por transferencia o a su tarjeta, con su número de operación", () => {
+    expect(comoDevolver("transferencia", d).antes).toBe("Hazle la transferencia y anota aquí el número de operación.");
+    expect(comoDevolver("tarjeta", d).operacion).toBe("Lo da el POS");
   });
 });

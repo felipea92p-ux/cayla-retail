@@ -53,3 +53,29 @@ export function hoyPor(nombreDelMedio: string): string {
   if (clave === "transferencia") return "Hoy, por transferencia";
   return `Hoy, por ${m}`;
 }
+
+export type MedioParaDevolver = "yape" | "plin" | "transferencia" | "efectivo" | "tarjeta";
+
+/**
+ * «Devolver el adelanto» dice qué hacer, no solo qué anotar (la Mínima, ADR-0720; una ciega: «no sé si ya devuelvo la plata o solo la
+ * anoto»): «Mándaselo por Yape 987 041 107 y anota aquí el número de operación». En efectivo no hay número de operación: sale de la caja.
+ * `destaque` va en negrita; `operacion` es el ejemplo de su campo (null: no se pide).
+ */
+export function comoDevolver(medio: MedioParaDevolver, d: { numero: string | null; celular: string; adelanto: number }): {
+  antes: string;
+  destaque: string | null;
+  despues: string;
+  operacion: string | null;
+} {
+  if (medio === "efectivo") return { antes: "Dale ", destaque: money(d.adelanto), despues: " en efectivo, de la caja.", operacion: null };
+  if (medio === "transferencia") return { antes: "Hazle la transferencia y anota aquí el número de operación.", destaque: null, despues: "", operacion: "Lo da el banco" };
+  if (medio === "tarjeta") return { antes: "Se le devuelve a su tarjeta: anota aquí el número de operación.", destaque: null, despues: "", operacion: "Lo da el POS" };
+  const nombre = medio === "yape" ? "Yape" : "Plin";
+  const n = soloDigitos(d.numero ?? "") || soloDigitos(d.celular);
+  return {
+    antes: "Mándaselo por ",
+    destaque: n ? `${nombre} ${formatoCelular(n)}` : nombre,
+    despues: " y anota aquí el número de operación.",
+    operacion: `Lo da el ${nombre}`,
+  };
+}
