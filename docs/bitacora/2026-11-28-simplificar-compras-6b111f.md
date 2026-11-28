@@ -17,3 +17,8 @@ Felipe se lleva: dos hallazgos que decide él: dos guardados en el mismo instant
 Qué hice: con el OK de Felipe, `apuntar_bolsas` atrapa el choque de dos guardados en el mismo instante (responde la misma bolsa, «ya se guardó con otros datos» o «el sticker ya está en otra bolsa») y una bolsa ya no puede costar S/ 0 (pantalla, función y tabla); primero las pruebas que fallaban, después el arreglo, y otra vez el ataque con la semilla 721.
 Por qué así: el choque solo se ve con dos conexiones que confirman, así que su prueba commitea y corre aparte en una base desechable; S/ 0 lo decidió Felipe porque la tienda recibiría prendas sin costo.
 Felipe se lleva: el paso 1 sin hallazgos abiertos; falta su OK para pegar las tres migraciones, el PR y la prueba con personas reales.
+
+## 2026-11-28 (Compras por bolsa: las tres migraciones en producción)
+Qué hice: con el «Tú pégalas» de Felipe, pegué `20261128171000`, `172000` y `173000` en producción, parte por parte, cada una en su transacción, y comprobé las huellas de las funciones contra el archivo.
+Por qué así: solo agregan (una tabla nueva, dos funciones nuevas y lecturas que suman campos), así que la web de hoy no las nota y la nueva puede publicarse encima; las huellas prueban que lo pegado es lo probado.
+Felipe se lleva: la base lista para el PR; falta abrirlo, refrescar la foto del diccionario y probarlo con personas reales.

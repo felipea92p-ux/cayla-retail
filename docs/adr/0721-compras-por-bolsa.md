@@ -1,7 +1,8 @@
 # ADR-0721 — Compras por bolsa: cada bolsa lleva su número, Compras la apunta al pagar y la tienda la recibe casi igual que hoy
 
 - **Fecha:** 2026-11-28 · **Estado:** ACEPTADO por Felipe el 2026-11-28 (aprobó la maqueta). **Paso 1 construido** en la rama
-  `claude/simplificar-compras-6b111f` (ver «Lo construido», abajo); sus tres migraciones están solo en local. Número reservado con
+  `claude/simplificar-compras-6b111f` (ver «Lo construido», abajo); sus tres migraciones están **en producción desde el 2026-11-28**
+  (pegadas con el OK de Felipe, antes de publicar la web: solo agregan, y la web de hoy no las nota). Número reservado con
   `pnpm reservar adr` (ADR-0381).
 - **Pidió:** Felipe, 2026-11-27: «hay un gran problema en compras… está siendo un poco tedioso para compras registrar todo, y en recibir
   mercadería lo están haciendo sin aviso». Y después: «como todo llega en un fardo, a veces identificar qué bolsa pertenece a qué proveedor es
@@ -107,5 +108,11 @@ dos guardados en el mismo instante y responde como si el segundo hubiera llegado
 sticker ya está en otra bolsa»), y **una bolsa nunca cuesta S/ 0** (Felipe: «S/ 0 no»; la pantalla, la función y el candado de la tabla,
 `monto > 0`), porque la tienda recibiría prendas sin costo.
 
-**Falta:** pegar las tres migraciones en producción (en orden, con el OK de Felipe), la prueba con una compradora y una
+**En producción (2026-11-28, Felipe: «Tú pégalas»):** las tres migraciones, en orden y parte por parte, con el conector y cada una en su
+transacción. Las funciones enteras (`apuntar_bolsas`, `fn_bolsas_del_papel`, `mandar_compras_a_tienda`) tienen en producción la misma huella
+(md5 del cuerpo) que en el archivo; los reemplazos anclados de las cuatro lecturas pasaron sus candados, y tres de ellas dan la misma
+definición entera que la base local donde se probaron (la cuarta, `fn_mis_envios`, difería solo porque la local guardaba un resto de una
+versión anterior del reemplazo; la de producción es la del archivo).
+
+**Falta:** refrescar la foto del diccionario (`docs/datos/generado/`, por diferencia: su consulta pesa ~105 KB y se trae desde el SQL Editor), la prueba con una compradora y una
 colaboradora reales, y los pasos 2 (la franja de bolsas en el contador) y 3 (costo por modelo y cierre por bolsa).
