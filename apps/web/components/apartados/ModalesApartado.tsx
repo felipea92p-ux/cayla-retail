@@ -35,7 +35,6 @@ import { createClient } from "@/lib/supabase/client";
 import { traducirError } from "@/lib/error-escritura";
 import { diaLima, hoyLima } from "@/lib/fechas-lima";
 import {
-  AVISO_DIAS,
   FUNCIONES_APARTADOS,
   PRESETS_APARTADOS,
   avisoDeAbono,
@@ -43,7 +42,6 @@ import {
   presetDe,
   type FuncionApartados,
   type PedidoApartado,
-  PLAZO_DIAS,
   enlaceWhatsapp,
   esConstancia,
   estadoVisible,
@@ -60,6 +58,7 @@ import {
 } from "@/lib/separaciones-reglas";
 import { NOMBRE_CORTO, NOMBRE_METODO, TEXTO_REDONDEO } from "@/lib/recibo-reglas";
 import { EstadoChip, ReciboApartado, fechaCorta } from "@/components/apartados/piezas";
+import { comoPagoAlEntregar, hoyPor, loQueDejo, pasosConLaPrenda, siNoViene } from "@/lib/apartados-hojas";
 import { TicketDeEntrega, useReciboDeApartado } from "@/components/apartados/useReciboDeApartado";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { useResponsable } from "@/lib/useResponsable";
@@ -93,7 +92,8 @@ function imprimirYSeguir(cerrar: () => void) {
 }
 
 /** Los botones van en un pie pegado al fondo de la hoja: con la pantalla baja (captura de Felipe, 2026-09-26) quedaban
- *  debajo del borde y «Solo imprimir / Sin imprimir» se cortaban. Es el pie del sistema (`pie-hoja-fijo`, globals.css): él
+ *  debajo del borde y se cortaban. Desde la Mínima (ADR-0720) son dos: imprimir el papel o seguir sin imprimir («Solo imprimir» se fue:
+ *  una pregunta, una respuesta); Enter imprime y Esc sigue, sin escribirlo (dos ciegas: «hablan de teclas, pero yo uso el mouse»). Es el pie del sistema (`pie-hoja-fijo`, globals.css): él
  *  compensa el relleno de `<Modal>`, pinta el vidrio y baja lo que la hoja reserve (ADR-0185, act. 2026-11-18). Antes era
  *  un `sticky -bottom-6` propio: en la hoja de vidrio quedaba 4 px corto y, con una reserva, a media hoja. Lo suyo es la
  *  línea de arriba y el aire entre sus filas. */
@@ -103,81 +103,67 @@ function Botones({ cerrar, principal }: { cerrar: () => void; principal: string 
       <BotonImprimir peso="primario" autoFocus onClick={() => imprimirYSeguir(cerrar)} className="w-full">
         {principal}
       </BotonImprimir>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => void imprimirBoleta()} className={botonCancelar}>
-          Solo imprimir
-        </button>
-        <button type="button" onClick={cerrar} className={botonCancelar}>
-          Sin imprimir
-        </button>
-      </div>
-      <p className="text-center text-sm text-tinta/55">Enter imprime · Esc sigue sin imprimir</p>
+      <button type="button" onClick={cerrar} className={`${botonCancelar} w-full`}>
+        Sin imprimir
+      </button>
     </div>
   );
 }
 
-/** «Apartado registrado»: la forma de «Venta registrada» más lo propio de apartar — la fecha límite y lo que hay que
- *  hacer con la prenda en la mano. */
+/** El código del apartado y un celular no se parten al final de una línea («APT-TRU-» arriba y «0042» abajo no se lee). */
+function sinPartir(texto: string) {
+  return texto.split(/(APT-[A-Z]+-\d+|\d{3} \d{3} \d{3})/).map((parte, i) =>
+    i % 2 ? (
+      <span key={i} className="whitespace-nowrap">
+        {parte}
+      </span>
+    ) : (
+      parte
+    ),
+  );
+}
+
+/** «Apartado registrado» (la Mínima, ADR-0720): primero lo que hay que hacer con la prenda en la mano (era lo único que había que HACER y
+ *  quedaba al final, bajo el borde); después lo que dejó hoy, el vuelto y el papel. La fecha límite ya se dijo en el cobro y sale en la
+ *  constancia. */
 export function ApartadoRegistradoModal({ apartado, vuelto, sede, onClose }: { apartado: Apartado; vuelto: number; sede: string; onClose: () => void }) {
   // Despierta al ayudante de la Mac: al imprimir, la boleta sale en 0,5 s y no en 1,1 (ADR-0670).
   useDespertarAyudante();
   const a = apartado;
   useTituloDeImpresion(a.codigo); // el PDF sale como «APT-TRU-0004.pdf», no «Retail - CAYLA.pdf»
   const [hechos, setHechos] = useState<boolean[]>([false, false, false]);
-  const pasos = [
-    `Pega la etiqueta «APARTADO · ${a.codigo}» en la prenda.`,
-    a.estante ? `Guárdala en el estante ${a.estante} de Apartados, no en el piso.` : "Guárdala en «Apartados» del almacén, no en el piso.",
-    // Sin celular (ADR-0367) no hay a dónde enviarla: la constancia impresa es la que se lleva. Un apartado viejo sigue con su boleta.
-    ...(a.celular
-      ? [`Envía ${esConstancia(a) ? "la constancia" : "la boleta"} por WhatsApp al ${a.celular}.`]
-      : [`Entrégale ${esConstancia(a) ? "la constancia impresa" : "la boleta impresa"}: no dejó celular.`]),
-  ];
-  const [mes, dia, semana] = [
-    new Date(`${a.venceEl}T12:00:00Z`).toLocaleDateString("es-PE", { month: "short", timeZone: "UTC" }).replace(".", "").toUpperCase(),
-    Number(a.venceEl.slice(8, 10)),
-    new Date(`${a.venceEl}T12:00:00Z`).toLocaleDateString("es-PE", { weekday: "short", timeZone: "UTC" }).replace(".", ""),
-  ];
+  const pasos = pasosConLaPrenda(a, esConstancia(a));
+  const dejo = loQueDejo(a);
   return (
-    <Modal titulo="Apartado registrado" subtitulo={`${sede} · ${a.codigo}`} onClose={onClose}>
+    <Modal titulo="Apartado registrado" subtitulo={`Apartado ${a.codigo}`} onClose={onClose}>
       {(cerrar) => (
         <div className="space-y-4">
+          <fieldset className="card-cayla space-y-2 p-4">
+            <legend className="sr-only">Con la prenda en la mano</legend>
+            <p className="label-cayla text-xs text-tinta/60">Ahora, con la prenda en la mano</p>
+            {pasos.map((t, i) => (
+              <label key={i} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <Casilla marcada={hechos[i]} onCambio={() => setHechos((h) => h.map((x, j) => (j === i ? !x : x)))} etiqueta={t} className="mt-0.5 shrink-0" />
+                <span className={hechos[i] ? "text-tinta/50 line-through" : "text-tinta"}>{sinPartir(t)}</span>
+              </label>
+            ))}
+          </fieldset>
           <div className="card-cayla p-5 text-center">
-            <p className="label-cayla text-xs text-verde-profundo">Listo</p>
-            <p className="font-display mt-2 text-3xl text-tinta">{money(a.adelanto)}</p>
-            <p className="mt-1 text-sm text-tinta/70">
-              adelanto de {money(a.total)} · saldo {money(a.total - a.adelanto)}
-            </p>
+            <p className="label-cayla text-xs text-verde-profundo">Dejó hoy</p>
+            <p className="font-display mt-2 text-3xl tabular-nums text-tinta">{money(dejo.monto)}</p>
+            <p className="mt-1 text-sm text-tinta/70">{dejo.detalle}</p>
           </div>
           {vuelto > 0 && (
             <div className="flex items-baseline justify-between rounded-xl border border-tinta/15 bg-papel px-4 py-3">
               <span className="label-cayla text-xs text-tinta/70">Entregar vuelto</span>
-              <span className="font-display text-3xl text-tinta">{money(vuelto)}</span>
+              <span className="font-display text-3xl tabular-nums text-tinta">{money(vuelto)}</span>
             </div>
           )}
-          <div className="card-cayla flex items-center gap-4 p-4">
-            <div className="w-14 shrink-0 overflow-hidden rounded-lg border border-sand bg-papel text-center">
-              <p className="bg-rojo py-0.5 text-xs font-semibold tracking-[0.14em] text-papel">{mes}</p>
-              <p className="font-display text-3xl leading-tight text-tinta">{dia}</p>
-              <p className="pb-1 text-sm text-tinta/60">{semana}</p>
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="label-cayla text-xs text-tinta/60">Recoger hasta</p>
-              <p className="text-sm text-tinta">
-                {fechaCorta(a.venceEl)} · {PLAZO_DIAS} días
-              </p>
-              <div aria-hidden className="mt-2 grid grid-cols-7 gap-0.5">
-                {Array.from({ length: PLAZO_DIAS }, (_, i) => (
-                  <span /* beige-fijo: tramos de la escala del plazo, el beige es el dato */ key={i} className={`h-1 rounded-sm ${i === 0 ? "bg-tinta" : i === PLAZO_DIAS - 1 ? "bg-rojo" : "bg-sand"}`} />
-                ))}
-              </div>
-              <p className="mt-1.5 text-sm text-tinta/60">El aviso para escribirle sale el {fechaCorta(sumarDiasIso(a.venceEl, -AVISO_DIAS))}.</p>
-            </div>
-          </div>
           <div className="card-cayla space-y-2.5 p-4 text-sm">
-            <div className="flex items-baseline justify-between gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
               {esConstancia(a) ? (
                 <>
-                  <span className="text-tinta">
+                  <span className="whitespace-nowrap text-tinta">
                     Constancia <span className="font-mono">{a.codigo}</span>
                   </span>
                   <span className="text-sm text-tinta/60">No es comprobante de pago</span>
@@ -185,7 +171,7 @@ export function ApartadoRegistradoModal({ apartado, vuelto, sede, onClose }: { a
               ) : (
                 <>
                   <span className="text-tinta">
-                    Boleta <span className="font-mono">{a.comprobanteAnticipo}</span> · anticipo
+                    Boleta de anticipo <span className="whitespace-nowrap font-mono">{a.comprobanteAnticipo}</span>
                   </span>
                   <span className="text-sm text-tinta/60">Pendiente de enviar</span>
                 </>
@@ -200,20 +186,10 @@ export function ApartadoRegistradoModal({ apartado, vuelto, sede, onClose }: { a
               ))}
             </div>
             <p className="border-t border-sand pt-2.5 text-sm text-tinta/70">
-              Cliente: <span className="text-tinta">{a.nombres} {a.apellidos}</span> · si no recoge: {textoDevolucion(a)}
+              Cliente: <span className="text-tinta">{a.nombres} {a.apellidos}</span>. {sinPartir(siNoViene(a))}
             </p>
           </div>
-          <fieldset className="card-cayla space-y-2 p-4">
-            <legend className="sr-only">Con la prenda en la mano</legend>
-            <p className="label-cayla text-xs text-tinta/60">Ahora, con la prenda en la mano</p>
-            {pasos.map((t, i) => (
-              <label key={i} className="flex cursor-pointer items-start gap-2.5 text-sm">
-                <Casilla marcada={hechos[i]} onCambio={() => setHechos((h) => h.map((x, j) => (j === i ? !x : x)))} etiqueta={t} className="mt-0.5 shrink-0" />
-                <span className={hechos[i] ? "text-tinta/50 line-through" : "text-tinta"}>{t}</span>
-              </label>
-            ))}
-          </fieldset>
-          <Botones cerrar={cerrar} principal="Imprimir y nuevo apartado" />
+          <Botones cerrar={cerrar} principal={esConstancia(a) ? "Imprimir constancia" : "Imprimir boleta"} />
           <ReciboApartado apartado={a} tipo="anticipo" sede={sede} />
         </div>
       )}
@@ -229,15 +205,13 @@ export function ApartadoEntregadoModal({ apartado, pagadoHoy, vuelto, redondeo =
   // Un apartado nuevo imprime LA boleta o factura de siempre (con su QR y su número); uno viejo, su ticket de antes (ADR-0399).
   const recibo = useReciboDeApartado(a, sede, redondeo, esConstancia(a));
   return (
-    <Modal titulo="Apartado entregado" subtitulo={`${sede} · ${a.codigo}`} onClose={onClose}>
+    <Modal titulo="Apartado entregado" subtitulo={`Apartado ${a.codigo}`} onClose={onClose}>
       {(cerrar) => (
         <div className="space-y-4">
           <div className="card-cayla p-5 text-center">
             <p className="label-cayla text-xs text-verde-profundo">Liquidado</p>
-            <p className="font-display mt-2 text-3xl text-tinta">{money(a.total)}</p>
-            <p className="mt-1 text-sm text-tinta/70">
-              {money(a.adelanto)} de adelanto + {money(a.total - a.adelanto)} hoy · {a.nombres}
-            </p>
+            <p className="font-display mt-2 text-3xl tabular-nums text-tinta">{money(a.total)}</p>
+            <p className="mt-1 text-sm text-tinta/70">{comoPagoAlEntregar(a, pagadoHoy)}</p>
           </div>
           {vuelto > 0 && (
             <div className="flex items-baseline justify-between rounded-xl border border-tinta/15 bg-papel px-4 py-3">
@@ -249,14 +223,13 @@ export function ApartadoEntregadoModal({ apartado, pagadoHoy, vuelto, redondeo =
             <p className="flex justify-between tabular-nums"><span>Total de las prendas</span><span>{money(a.total)}</span></p>
             <p className="flex justify-between tabular-nums"><span>(−) {esConstancia(a) ? "Adelanto" : a.pagos.some((p) => p.abono) ? "Anticipos (apartado y abonos)" : `Anticipo ${a.comprobanteAnticipo}`}</span><span>−{money(a.adelanto)}</span></p>
             {pagadoHoy.map((p, i) => (
-              <p key={i} className="flex justify-between tabular-nums text-tinta"><span>Hoy · {p.metodo}</span><span>{money(p.monto)}</span></p>
+              <p key={i} className="flex justify-between tabular-nums text-tinta"><span>{hoyPor(p.metodo)}</span><span>{money(p.monto)}</span></p>
             ))}
             {redondeo > 0 && (
               <p className="flex justify-between tabular-nums text-tinta/70" data-redondeo><span>{TEXTO_REDONDEO}</span><span>{money(redondeo)}</span></p>
             )}
-            <p className="border-t border-sand pt-2 text-tinta/70">La venta de {money(a.total)} entra hoy a ingresos y sale de «En custodia».{esConstancia(a) && " La boleta o factura sale por el total, sin nombrar el adelanto."}</p>
           </div>
-          <Botones cerrar={cerrar} principal="Imprimir y entregar" />
+          <Botones cerrar={cerrar} principal={recibo?.tipo === "factura" ? "Imprimir factura" : esConstancia(a) ? "Imprimir boleta" : "Imprimir ticket"} />
           {recibo ? <TicketDeEntrega recibo={recibo} codigo={a.codigo} /> : <ReciboApartado apartado={a} tipo="final" sede={sede} pagadoHoy={pagadoHoy} redondeo={redondeo} />}
         </div>
       )}

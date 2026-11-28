@@ -876,7 +876,7 @@ export function ApartarVista({
     if (fila) {
       const a = apartadoDeFila(fila as unknown as Record<string, unknown>);
       setRegistrado({ apartado: a, vuelto });
-      avisar.exito(`Apartado de ${money(a.adelanto)} registrado`, { detalle: esConstancia(a) ? `Constancia ${a.codigo}` : `${a.comprobanteAnticipo} · ${a.codigo}` });
+      avisar.exito(`Apartado de ${money(a.adelanto)} registrado`, { detalle: `${esConstancia(a) ? `Constancia ${a.codigo}` : `Boleta ${a.comprobanteAnticipo}`}. Ya está en Pendientes.` });
     } else {
       avisar.exito("Apartado registrado");
     }

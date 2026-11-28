@@ -2,7 +2,7 @@
   "guia": "vender.apartados",
   "ruta": "/vender/apartados",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 178,
+  "total": 177,
   "controles": {
     "components/BilleteRapido.tsx": [
       "button «{`Sumar S/${valor}»"
@@ -143,7 +143,6 @@
     ],
     "components/apartados/ModalesApartado.tsx": [
       "BotonImprimir «{principal}»",
-      "button «Solo imprimir»",
       "button «Sin imprimir»",
       "Casilla «{t}»",
       "button «{constancia ? \"Boleta o factura\" : \"Boleta final\"}»",

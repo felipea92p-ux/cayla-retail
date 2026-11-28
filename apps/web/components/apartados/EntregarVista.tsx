@@ -171,7 +171,7 @@ export function EntregarVista({
     const pagadoHoy = pagosRpc.flatMap((p) => (p.metodo === "redondeo" ? [] : [{ metodo: NOMBRE_METODO[p.metodo] ?? p.metodo, monto: p.monto }]));
     const redondeo = pagosRpc.find((p) => p.metodo === "redondeo")?.monto ?? 0;
     setEntregado({ apartado: a, pagadoHoy, vuelto: cobro.vuelto, redondeo });
-    avisar.exito(`Venta de ${money(a.total)} registrada`, { detalle: `Apartado ${a.codigo} entregado` });
+    avisar.exito("Apartado entregado", { detalle: `Venta de ${money(a.total)} registrada. Ya está en Historial.` });
     setPagos([]);
     router.refresh();
   }
