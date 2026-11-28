@@ -1601,6 +1601,13 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   que arma las líneas pendientes de esa tienda y llama a `crear_envio`; `despachos.bultos`) y «Terminé de comprar hoy» (`TerminarDia.tsx` →
   `terminar_dia_compras`). `fn_mi_plata_compras` lee también `gastos`, `por_mandar` y `hoy`; `fn_mi_plata_tiene` es la única cuenta de lo
   que tiene. `?mandar=1` (desde «Listo» de la compra) abre «Mandar a la tienda».
+  **Compras por bolsa (ADR-0721, 2026-11-28; migraciones `20261128171000`, `20261128172000` y `20261128173000`, en producción desde el 2026-11-28):**
+  `/compras/mi-plata/bolsa` (reemplaza a `/compras/mi-plata/compra` en la mesa de la ronda) → `lib/compra-rapida.ts` (mismas lecturas) +
+  `lib/compra-bolsas-reglas.ts` (puro: guía, reparto entre tiendas, lo pendiente con el proveedor) + `lib/compra-bolsas-acciones.ts` +
+  `components/mi-plata/ApuntarBolsa.tsx` (`apuntar_bolsas`: el papel de siempre y una bolsa por tienda con su sticker). Tabla `compra_bolsas`
+  (solo por funciones; `fn_bolsas_del_papel`, que `fn_mi_plata_compras` suma a cada compra). «Mandar a la tienda» lleva las bolsas por salir
+  (`mandar_compras_a_tienda`: un fardo de solo bolsas nace en `despachos_sin_aviso`), y `fn_mi_plata_compras.por_mandar`, `fn_envio_resultado`,
+  `fn_mis_envios` y `fn_envios_por_recibir` (Recibir: `bolsas`, `stickers`, prendas, marcas y proveedores del fardo) las cuentan.
   ADR-0559 (2026-10-28, sin migración): con la ronda abierta, `/compras/mi-plata` se coloca en `components/mi-plata/MesaDeLaRonda.tsx` (camino · plata y
   acciones · `TablaDeLaRonda`/`ListaDelDia` y `ParaMandar` · `TerminarDia` como franja · `RondasAnteriores` en tarjetas); `lib/mi-plata-reglas.ts` suma
   `usoDeLaPlata` y `totalesDeLaLista`, y `lib/mis-envios-reglas.ts`, `avanceDeEnvios`. La hoja «Mandar a la tienda» se abre con `EVENTO_MANDAR`.

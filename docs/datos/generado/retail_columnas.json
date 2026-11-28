@@ -6507,6 +6507,107 @@
    "table_schema": "retail"
   }
  ],
+ "compra_bolsas": [
+  {
+   "column_default": "gen_random_uuid()",
+   "column_name": "id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "papel_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "ubicacion_destino_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "marca_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 4,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "sticker",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 5,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "prendas",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "monto",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 7,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "despacho_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 8,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "'vigente'::text",
+   "column_name": "estado",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 9,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "creada_por",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 10,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "creada_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 11,
+   "table_name": "compra_bolsas",
+   "table_schema": "retail"
+  }
+ ],
  "compra_cierres": [
   {
    "column_default": "gen_random_uuid()",
@@ -14973,6 +15074,15 @@
    "data_type": "uuid",
    "is_nullable": "YES",
    "ordinal_position": 9,
+   "table_name": "foto_recortes",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "medida_ia",
+   "data_type": "jsonb",
+   "is_nullable": "YES",
+   "ordinal_position": 10,
    "table_name": "foto_recortes",
    "table_schema": "retail"
   }
@@ -27021,33 +27131,6 @@
    "table_schema": "retail"
   },
   {
-   "column_default": "false",
-   "column_name": "nadie_la_tiene",
-   "data_type": "boolean",
-   "is_nullable": "NO",
-   "ordinal_position": 2,
-   "table_name": "producto_rasgos",
-   "table_schema": "retail"
-  },
-  {
-   "column_default": "false",
-   "column_name": "en_tendencia",
-   "data_type": "boolean",
-   "is_nullable": "NO",
-   "ordinal_position": 3,
-   "table_name": "producto_rasgos",
-   "table_schema": "retail"
-  },
-  {
-   "column_default": null,
-   "column_name": "tela_que_se_nota",
-   "data_type": "boolean",
-   "is_nullable": "YES",
-   "ordinal_position": 4,
-   "table_name": "producto_rasgos",
-   "table_schema": "retail"
-  },
-  {
    "column_default": null,
    "column_name": "actualizado_por",
    "data_type": "uuid",
@@ -27062,6 +27145,24 @@
    "data_type": "timestamp with time zone",
    "is_nullable": "NO",
    "ordinal_position": 6,
+   "table_name": "producto_rasgos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "'{}'::text[]",
+   "column_name": "marcados",
+   "data_type": "ARRAY",
+   "is_nullable": "NO",
+   "ordinal_position": 7,
+   "table_name": "producto_rasgos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "'{}'::text[]",
+   "column_name": "quitados",
+   "data_type": "ARRAY",
+   "is_nullable": "NO",
+   "ordinal_position": 8,
    "table_name": "producto_rasgos",
    "table_schema": "retail"
   }
@@ -28218,6 +28319,89 @@
    "table_schema": "retail"
   }
  ],
+ "rasgos_de_precio": [
+  {
+   "column_default": null,
+   "column_name": "codigo",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "nombre",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "ayuda",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "ordinal_position": 3,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "puntos",
+   "data_type": "smallint",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "'a_mano'::text",
+   "column_name": "origen",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 5,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "orden",
+   "data_type": "smallint",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "true",
+   "column_name": "activa",
+   "data_type": "boolean",
+   "is_nullable": "NO",
+   "ordinal_position": 7,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "registrado_por",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 8,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "registrado_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 9,
+   "table_name": "rasgos_de_precio",
+   "table_schema": "retail"
+  }
+ ],
  "rebaja_cajones": [
   {
    "column_default": null,
@@ -28425,7 +28609,7 @@
    "column_default": null,
    "column_name": "puntos_nadie_la_tiene",
    "data_type": "smallint",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "ordinal_position": 3,
    "table_name": "reglas_de_precio",
    "table_schema": "retail"
@@ -28434,7 +28618,7 @@
    "column_default": null,
    "column_name": "puntos_en_tendencia",
    "data_type": "smallint",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "ordinal_position": 4,
    "table_name": "reglas_de_precio",
    "table_schema": "retail"
@@ -28443,7 +28627,7 @@
    "column_default": null,
    "column_name": "puntos_tela_que_se_nota",
    "data_type": "smallint",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "ordinal_position": 5,
    "table_name": "reglas_de_precio",
    "table_schema": "retail"
@@ -28452,7 +28636,7 @@
    "column_default": null,
    "column_name": "puntos_marca_conocida",
    "data_type": "smallint",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "ordinal_position": 6,
    "table_name": "reglas_de_precio",
    "table_schema": "retail"

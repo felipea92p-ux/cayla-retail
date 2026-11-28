@@ -1,4 +1,4 @@
-## 🔎 Auditoría de Taller, Inventario, Ventas y Compras y sus cinco primeros arreglos (2026-11-28, ADR-0719) — 5 migraciones sin pegar; rama `claude/audit-workshop-inventory-sales-purchases-c19a93`
+## 🔎 Auditoría de Taller, Inventario, Ventas y Compras y sus cinco primeros arreglos (2026-11-28, ADR-0719) — PR #2057 fusionado y las 5 migraciones pegadas en producción el mismo día
 
 Informe completo: `docs/AUDITORIA-2026-11-28-taller-inventario-ventas-compras.md` (103 hallazgos: 6 altos, 49 medios y 48 bajos).
 
@@ -22,10 +22,13 @@ Informe completo: `docs/AUDITORIA-2026-11-28-taller-inventario-ventas-compras.md
 
 ### Pendiente
 
-- [ ] **Pegar en producción, con el OK de Felipe** (dinero y stock): 161000, 162000 y 163000 en cualquier orden; 164000 antes que 165000;
-  165000 fuera de la hora de compras. Antes, la consulta de solo lectura de cada encabezado. Después, `pnpm datos:generar:produccion` y
-  `pnpm datos:comparar` (entran `fn_anulacion_a_danadas`, `fn_apartados_de_separaciones`, `fn_vencer_separaciones_resumen`,
-  `fn_servicio_exigir_sin_papel_anulable` y `fn_numero_comprobante_clave`).
+- [x] ~~**Pegar en producción, con el OK de Felipe**~~: pegadas el 2026-11-28 después de fusionar, en orden y con candado de huellas
+  (24 de 24 iguales al CI). El diccionario se refrescó en el mismo cierre: ya están `fn_anulacion_a_danadas`,
+  `fn_apartados_de_separaciones`, `fn_vencer_separaciones_resumen`, `fn_servicio_exigir_sin_papel_anulable`, `fn_numero_comprobante_clave`
+  y los dos índices por la clave.
+- [ ] **Ajeno a esta auditoría, visto al refrescar el diccionario:** `fn_quien_se_la_llevo` (`20261127150000`, ADR-0713, PR #2049) no está
+  en producción (su gráfico cuenta por quien anotó, como antes), y `compra_bolsas` (ADR-0721) está en producción, vacía, sin migración en
+  main: su rama tiene que llegar a main con esa migración tal cual se pegó.
 - [ ] **Lo que ya pasó en producción no se arregla solo** (decide Felipe): anulaciones dañadas viejas sin movimiento (la prenda está en la
   tienda fuera del stock), APT ya trabados con su adelanto y comprobantes repetidos por ceros (si hay, la 165000 no se crea hasta
   resolverlos).

@@ -156,6 +156,9 @@ export type EnvioPorAbrir = {
   marcas: string[];
   /** Quien mira hizo alguna de sus órdenes (decisión 17): la pantalla lo dice antes de que la base lo frene. */
   creadoPorMi: boolean;
+  /** ADR-0721: cuántas bolsas trae el fardo y sus números («0412»); 0 y `[]` en un envío sin bolsas o si la base no lo manda. */
+  bolsas: number;
+  stickers: string[];
 };
 
 /** Lee `fn_envios_por_abrir`: una fila sin id o sin número se descarta; un estado que no es «en camino» ni «abierto» también (la base de la
@@ -181,6 +184,8 @@ export function leerEnviosPorAbrir(data: unknown): EnvioPorAbrir[] {
         proveedores: lista(r.proveedores).map((p) => texto(p) ?? idNombre(p)?.nombre ?? null).filter((x): x is string => !!x),
         marcas: leerMarcas(r.marcas),
         creadoPorMi: booleano(r.creado_por_mi) ?? false,
+        bolsas: Math.max(0, cifra(r.bolsas) ?? 0),
+        stickers: lista(r.stickers).map((x) => texto(x)).filter((x): x is string => !!x),
       };
     })
     .filter((e): e is EnvioPorAbrir => e !== null);
