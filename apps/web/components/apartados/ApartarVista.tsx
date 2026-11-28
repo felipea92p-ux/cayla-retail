@@ -129,7 +129,7 @@ const SIN_MONTOS: readonly FilaOfertaDeMonto[] = [];
  *  quedó y su «Editar»; debajo, un solo dato en gris. */
 function PasoHecho({ titulo, principal, detalle, onEditar }: { titulo: string; principal: string; detalle?: string | null; onEditar: () => void }) {
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="flex items-start gap-3">
       <span className="hoja-cobro-numero grid shrink-0 place-items-center rounded-full border-[1.5px] border-verde bg-verde font-bold text-crema">
         <Check /* unificar-fijo: la marca sobre un punto lleno lleva trazo 3, como la casilla (ronda 15) */ className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
       </span>
@@ -1168,6 +1168,7 @@ export function ApartarVista({
                   {notaAbierta || nota ? (
                     <label className="block px-5 py-4">
                       <span className="mb-2 block text-sm text-tinta/60">Nota del apartado (opcional)</span>
+                      {/* sugerir-fijo: un ejemplo de nota sobre la visita; no depende de la prenda ni del cliente elegidos */}
                       <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} autoFocus={notaAbierta && !nota} placeholder="Viene el sábado, quiere probársela otra vez…" className="caja-campo-input h-11 w-full text-sm" />
                     </label>
                   ) : (
@@ -1314,7 +1315,9 @@ export function ApartarVista({
                             <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
                               <Campo etiqueta="Nombres" error={ver("nombres")} onBlur={tocar("nombres")}><input value={f.nombres} onChange={(e) => cambiar("nombres", e.target.value)} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
                               <Campo etiqueta="Apellidos" error={ver("apellidos")} onBlur={tocar("apellidos")}><input value={f.apellidos} onChange={(e) => cambiar("apellidos", e.target.value)} autoComplete="off" className="caja-campo-input mt-1.5" /></Campo>
+                              {/* sugerir-fijo: dice el formato del celular (9 dígitos), no un ejemplo */}
                               <Campo etiqueta="Celular (opcional)" error={ver("celular")} onBlur={tocar("celular")}><input value={f.celular} onChange={(e) => cambiar("celular", e.target.value)} inputMode="numeric" placeholder="9 dígitos" className="caja-campo-input mt-1.5 font-mono" /></Campo>
+                              {/* sugerir-fijo: dice el formato del DNI (8 dígitos), no un ejemplo */}
                               <Campo etiqueta={total > 700 ? "DNI" : "DNI (recomendado)"} error={ver("dni")} onBlur={tocar("dni")}><input value={f.dni} onChange={(e) => cambiar("dni", e.target.value)} inputMode="numeric" placeholder="8 dígitos" className="caja-campo-input mt-1.5 font-mono" /></Campo>
                             </div>
                             {/* El comprobante se emite al entregar, por el total: casi siempre boleta. La factura, que es rara, se pide aquí. */}
@@ -1366,7 +1369,7 @@ export function ApartarVista({
                   {pagoPlegado ? (
                     <PasoHecho titulo="Adelanto" {...adelantoDicho(f.pagos, total)} onEditar={() => setPlegarPago(false)} />
                   ) : !apilado && pasoQueSigue === 0 ? (
-                    <div className="opacity-60">
+                    <div className="opacity-70">
                       <CabezaPaso numero={2} titulo="Adelanto" hecho={false} pista={null} estado={null} />
                     </div>
                   ) : (
@@ -1473,7 +1476,7 @@ export function ApartarVista({
                   {devolucionPlegada ? (
                     <PasoHecho titulo="Si no viene a recoger" principal={dev.principal} detalle={dev.detalle} onEditar={() => setPlegarDevolucion(false)} />
                   ) : !apilado && (pasoQueSigue === 0 || pasoQueSigue === 1) ? (
-                    <div className="opacity-60">
+                    <div className="opacity-70">
                       <CabezaPaso numero={3} titulo="Si no viene a recoger" hecho={false} pista={null} estado={null} />
                     </div>
                   ) : (
@@ -1507,7 +1510,7 @@ export function ApartarVista({
                               cambiar("devolucionCci", e.target.value);
                             }}
                             inputMode="numeric"
-                            placeholder="20 dígitos"
+                            placeholder="20 dígitos" // sugerir-fijo: dice el formato del CCI, no un ejemplo
                             className="caja-campo-input font-mono"
                           />
                         ) : (
@@ -1545,7 +1548,7 @@ export function ApartarVista({
                       </>
                     )}
                   </p>
-                  <label className="mt-3 flex w-fit cursor-pointer items-center gap-2.5 text-sm text-tinta">
+                  <label className="mt-3 flex w-fit cursor-pointer items-center gap-2.5 text-sm text-tinta [@media(pointer:coarse)]:min-h-11">
                     <Casilla marcada={f.acepta} onCambio={() => cambiar("acepta", !f.acepta)} etiqueta="Se lo leí" className="shrink-0" />
                     <span>Se lo leí</span>
                   </label>

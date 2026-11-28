@@ -15,3 +15,6 @@
   «Agregada: Blusa Emma Hueso · S».
 - [ ] (11, /focus) El pie del cobro dice «Sigue: las condiciones» pero no lleva hasta ahí al tocarlo; a 1024 × 768 el paso que sigue puede
   quedar abajo, dentro del panel (se baja con la rueda).
+- [ ] (/focus) `/vender/apartados` y `ModalesApartado.tsx` siguen «pendiente» en `lib/guia-de-foco-pantallas.ts` (deuda de antes de la regla):
+  el cobro de Apartar ya dice qué sigue con su hilo y su pie, pero no con las piezas estándar (`useGuiaCampos`, `<CampoGuiado>`, `<PieGuia>`).
+- [ ] (heredado) `<Casilla>` mide 24 px con el dedo en todo el ERP (no está en `app/estilos/tacto.css`); `<Volver>`, 42 px.
