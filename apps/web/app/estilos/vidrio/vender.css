@@ -647,6 +647,9 @@
 .pv-desc-lista,
 .pv-desc-opciones {
   display: grid;
+  /* Una columna que puede encogerse: sin esto, una prenda de nombre largo ensanchaba su fila y la lista (que recorta) le cortaba el
+     precio («S/5…» en Apartar, 2026-11-28). Así el nombre se trunca y el precio se ve entero. */
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--placa-borde);
   border-radius: 1.1rem;

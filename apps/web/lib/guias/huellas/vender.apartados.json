@@ -2,7 +2,7 @@
   "guia": "vender.apartados",
   "ruta": "/vender/apartados",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 177,
+  "total": 179,
   "controles": {
     "components/BilleteRapido.tsx": [
       "button «{`Sumar S/${valor}»"
@@ -59,6 +59,7 @@
       "button «{codigoPrenda(h)}»",
       "button «Pedir a»",
       "button «apartados.descuento»",
+      "button «apartados.descuento» #2",
       "input «Viene el sábado, quiere probársela otra vez…»",
       "button «Agregar una nota»",
       "button «{faltaDuenoEn.length > 0 ? \"Marca de quién es lo que apartas.\" : undefined}»",
@@ -92,20 +93,6 @@
       "SegmentoDeslizante «¿Por dónde se vende?»",
       "SegmentoDeslizante «Cómo se entrega»",
       "input «Dirección y agencia de envío»"
-    ],
-    "components/apartados/DescuentoApartado.tsx": [
-      "SegmentoDeslizante «Cómo escribir el descuento»",
-      "button «{porMonto ? `S/${v}»",
-      "input «Monto de descuento»",
-      "input «Porcentaje de descuento»",
-      "button «{r.etiqueta}»",
-      "input «Detalle del motivo»",
-      "textarea «Argumento del descuento»",
-      "Casilla «Todas las prendas»",
-      "Casilla «{nombreDe(l.varianteId)}»",
-      "Boton «Quitar descuento»",
-      "Boton «Mejor no»",
-      "Boton «{guia.frase ?? undefined}»"
     ],
     "components/apartados/DetalleApartado.tsx": [
       "button «apartados.marcar-enviado»",
@@ -212,11 +199,29 @@
     "components/apartados/piezas.tsx": [
       "button «{accion}»"
     ],
+    "components/punto-de-venta/CerrarHoja.tsx": [
+      "button «Cerrar»"
+    ],
+    "components/punto-de-venta/HojaDeDescuento.tsx": [
+      "Boton «Aplicar descuento»",
+      "Boton «Quitar descuento»"
+    ],
     "components/punto-de-venta/LineaDelTicket.tsx": [
       "button «{`Descuento para ${nombre}»",
       "button «{`Descuento para ${nombre}» #2",
       "BotonDeshacer «{`Dejar ${nombre}»",
       "button «{`Quitar ${nombre}»"
+    ],
+    "components/punto-de-venta/PanelDescuento.tsx": [
+      "Casilla «{todo}»",
+      "Casilla «{it.referencia}»",
+      "SegmentoDeslizante «Cómo escribir el descuento»",
+      "button «{porMonto ? `S/${a}»",
+      "input «Otro monto de descuento»",
+      "input «Otro porcentaje de descuento»",
+      "button «{r.etiqueta}»",
+      "input «Detalle del motivo»",
+      "textarea «Argumento del descuento»"
     ]
   }
 }

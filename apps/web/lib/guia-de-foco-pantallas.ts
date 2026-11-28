@@ -530,7 +530,6 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/apartados/ModalesApartado.tsx": PENDIENTE, // 22 controles
   // ADR-0584: la hoja «Descuento» de Apartar. Cuentan como «falta» lo mismo que exige la base al apartar: cuánto, el motivo (y su
   // detalle si es «Otro»), el argumento pasado el 15 % y al menos una prenda.
-  "components/apartados/DescuentoApartado.tsx": { estado: "aplicada", evidencia: ["components/apartados/DescuentoApartado.tsx"] },
   "components/conteo/AltaAlVuelo.tsx": PENDIENTE, // 7 controles
   // Apartar en el barrido del piso (ADR-0690, actividad 4): lo único que falta es algo para reconocerla (foto o nota; con código, la foto es sugerida).
   "components/barrido-piso/HojaApartar.tsx": { estado: "aplicada", evidencia: ["components/barrido-piso/HojaApartar.tsx"] },

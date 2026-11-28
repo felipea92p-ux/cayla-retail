@@ -5,7 +5,7 @@ import { useStockPorDueno } from "@/lib/useStockPorDueno";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Volver } from "@/components/ui/Volver";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowRight, BadgePercent, Bookmark, Camera, Check, ScanBarcode, Search, SearchX } from "lucide-react";
+import { ArrowDown, ArrowRight, Bookmark, Percent, Camera, Check, ScanBarcode, Search, SearchX } from "lucide-react";
 import { METODOS_PAGO, type MetodoPago } from "@cayla-retail/shared";
 import { money } from "@/lib/money";
 import type { ItemCarrito, VarianteBusqueda } from "@/components/PuntoDeVenta";
@@ -81,7 +81,7 @@ import { useTrabajoPorSede } from "@/components/ui/TrabajoPorSede";
 import { apartadoArmado, avisosDelApartado } from "@/lib/apartados-cambio-de-sede";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Casilla } from "@/components/ui/Casilla";
-import { DescuentoApartado } from "@/components/apartados/DescuentoApartado";
+import { DescuentoApartado, HojaDescuentoApartado } from "@/components/apartados/DescuentoApartado";
 import {
   descuentoParaGuardar,
   descuentosVigentes,
@@ -356,6 +356,16 @@ export function ApartarVista({
   const [intento, setIntento] = useState(false);
   const [tocados, setTocados] = useState<ReadonlySet<string>>(() => new Set());
   const apilado = useConsultaMedia(MQ_APILADO);
+  // Esc cierra la hoja lateral del descuento, como en Vender (un control de adentro que use el Escape lo detiene antes). La del celular es un
+  // hoja que sube: ya se cierra sola.
+  useEffect(() => {
+    if (!hojaDescuento || apilado) return;
+    const alEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) setHojaDescuento(null);
+    };
+    window.addEventListener("keydown", alEscape);
+    return () => window.removeEventListener("keydown", alEscape);
+  }, [hojaDescuento, apilado]);
   // Teléfono: sin pistola, la etiqueta se lee con la cámara (el mismo escáner de Vender). El lector se baja ya, con red,
   // para que también funcione si después se corta la conexión (ADR-0210).
   const esTelefono = useConsultaMedia(MQ_TELEFONO) && encendida(apagadas, "qr");
@@ -945,7 +955,27 @@ export function ApartarVista({
       <div className="ap-dos-cab min-w-0">{cabecera}</div>
       {/* Izquierda: solo lo escaneado, nunca el catálogo entero. En el celular, en los pasos de la clienta y el adelanto se esconde lo
           escaneado, no la cabecera. */}
-      <div className="ap-dos-trabajo flex min-w-0 flex-col">
+      <div className="ap-dos-trabajo relative flex min-w-0 flex-col">
+      {/* La hoja del descuento en el escritorio, la misma de Vender (Felipe 2026-11-28): sobre lo escaneado, con «Por apartar» quieto a la
+          vista. El velo tocado, la × o Esc la cierran sin aplicar. */}
+      {hojaDescuento && !apilado && (
+        <>
+          <div aria-hidden onClick={() => setHojaDescuento(null)} className="hoja-descuento-velo absolute inset-0 z-30" />
+          <section aria-label="Descuento" className="hoja-descuento hoja-serena absolute inset-y-3 right-3 z-30 flex w-[min(46rem,calc(100%-1.5rem))] flex-col overflow-hidden">
+            <HojaDescuentoApartado
+              lineas={lineasConDescuento}
+              nombreDe={(id) => {
+                const p = porId.get(id);
+                return p ? prendaEntera(p) : "Prenda";
+              }}
+              elegidasAlAbrir={hojaDescuento}
+              onAplicar={setDescuentos}
+              onQuitar={(ids) => setDescuentos((d) => quitarDelApartado(d, ids))}
+              onClose={() => setHojaDescuento(null)}
+            />
+          </section>
+        </>
+      )}
       <div className={`ap-cuerpo flex min-w-0 flex-col gap-4 p-5 sm:p-6 ${paso === "ticket" ? "" : "max-lg:hidden"}`}>
         <div className="flex gap-2.5">
           <div className="relative z-20 min-w-0 flex-1">
@@ -1192,15 +1222,36 @@ export function ApartarVista({
                   )}
                   {/* El descuento a mano (ADR-0584): el mismo de la venta, para todas las prendas o las que se marquen. */}
                   <div className="flex items-center justify-between gap-3 border-b border-sand px-5 py-3">
-                    <button
-                      type="button"
-                      data-guia="apartados.descuento"
-                      onClick={() => setHojaDescuento(lineas.map((l) => l.varianteId))}
-                      className="btn-cayla btn-secundario btn-chico"
-                    >
-                      <BadgePercent className="h-4 w-4" aria-hidden /> Descuento
-                    </button>
-                    {descontado > 0 && <span className="text-sm tabular-nums text-tinta/70">Descuento −{money(descontado)}</span>}
+                    {/* La fila «Descuento» del ticket de Vender (Felipe 2026-11-28, una función, una pieza): sin descuento, «% Aplicar descuento»;
+                        con él, cuánto se descuenta y «Cambiar». */}
+                    {descontado > 0 ? (
+                      <>
+                        <span className="text-sm text-tinta/60">Descuento</span>
+                        <span className="flex items-center gap-2 text-sm">
+                          <span key={descontado} className="anim-asentar font-semibold tabular-nums text-rojo-profundo">−{money(descontado)}</span>
+                          <button
+                            type="button"
+                            data-guia="apartados.descuento"
+                            onClick={() => setHojaDescuento(lineas.map((l) => l.varianteId))}
+                            className="area-dedo label-cayla h-7 rounded-md px-2 text-xs text-tinta/70 transition-colors vd-pasa-gota hover:text-tinta"
+                          >
+                            Cambiar
+                          </button>
+                        </span>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        data-guia="apartados.descuento"
+                        onClick={() => setHojaDescuento(lineas.map((l) => l.varianteId))}
+                        className="area-dedo label-cayla -ml-2 h-7 rounded-md px-2 text-xs text-tinta/70 transition-colors vd-pasa-gota hover:text-tinta"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Percent className="h-3.5 w-3.5" aria-hidden />
+                          <span>Aplicar descuento</span>
+                        </span>
+                      </button>
+                    )}
                   </div>
                   {notaAbierta || nota ? (
                     <label className="block px-5 py-4">
@@ -1685,10 +1736,10 @@ export function ApartarVista({
         />
       )}
 
-      {hojaDescuento && (
+      {/* En el celular, la hoja que sube; en el escritorio, la lateral (arriba, sobre lo escaneado). */}
+      {hojaDescuento && apilado && (
         <DescuentoApartado
           lineas={lineasConDescuento}
-          prendas={porId}
           nombreDe={(id) => {
             const p = porId.get(id);
             return p ? prendaEntera(p) : "Prenda";

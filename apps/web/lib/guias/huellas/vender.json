@@ -256,7 +256,7 @@
       "button «{`Quitar ${nombre}»"
     ],
     "components/punto-de-venta/PanelDescuento.tsx": [
-      "Casilla «Todo el ticket»",
+      "Casilla «{todo}»",
       "Casilla «{it.referencia}»",
       "SegmentoDeslizante «Cómo escribir el descuento»",
       "button «{porMonto ? `S/${a}»",

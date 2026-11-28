@@ -61,3 +61,20 @@ SE ROMPE SI: alguien cambia el escalonado en `registrar_venta` y no en `fn_exigi
 
 Pegar `20261030220000` **solo con el OK de Felipe** (cambia lo que acepta Apartar y lo que escribe la entrega), **antes** de publicar la
 web. Una sola parte (alter + funciones, sin políticas, ADR-0195), idempotente, `lock_timeout` 3 s.
+
+## Actualización 2026-11-28 — la misma hoja que Vender (una función, una pieza, ADR-0358)
+
+Felipe vio que el descuento de Apartar se veía y se abría distinto al de Vender. No había razón de negocio: la hoja de Apartar se copió del
+ticket de Vender el 2026-10-30 y, cuando Vender pasó a la hoja lateral de tres pasos (2026-11-02, `docs/maquetas/descuento-hoja-2026-11/`),
+Apartar se quedó con la de antes. Eligió, mirando una maqueta hecha con las piezas reales, que Apartar use la de Vender:
+
+- **Las piezas son las de Vender:** `PanelDescuento` (¿A qué prendas?, ¿Cuánto?, ¿Por qué?, el argumento) y el pie `PieDeDescuento`
+  («Quedaría en» y «Aplicar descuento −10 %»), separado de `HojaDeDescuento` para que lo usen los dos. «Todas las prendas» se llama por su
+  lugar: «Todo el ticket» en Vender y «Todo el apartado» en Apartados (prop `todo`).
+- **Dónde se abre, como en Vender:** en el escritorio de Apartar, la hoja lateral sobre lo escaneado, con «Por apartar» quieto a la vista
+  (velo, × o Esc la cierran); en el celular y dentro de «Editar apartado», la hoja que sube con el mismo cuerpo y el mismo pie
+  (`DescuentoApartado`). El botón que la abre es el del ticket: «% Aplicar descuento», y con descuento, «Descuento −S/ … Cambiar».
+- **Las cuentas no cambian:** siguen siendo las del apartado (`apartar-descuento-reglas.ts`), con el formulario de Vender (`DescuentoForm`)
+  encima. La base lo exige igual al apartar. La frase de la hoja vieja «su campaña ya da igual o más» no pasó: la hoja de Vender no la tiene.
+- **De paso, en Vender también:** con un nombre de prenda largo, la lista de «¿A qué prendas?» cortaba el precio («S/5…»). La lista es ahora una
+  columna que se encoge (`vidrio/vender.css`): el nombre se trunca y el precio se ve entero.
