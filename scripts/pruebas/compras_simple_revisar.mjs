@@ -50,6 +50,9 @@ const MIGRACIONES = [
 // dos parámetros, y las migraciones de octubre que esta prueba pega crean o parchan la de UNO (el parche falla con «does not exist», o la recreada queda
 // al lado de la nueva y toda llamada con un argumento es ambigua). Rebobinada, la prueba corre en el mundo para el que se escribió.
 const REBOBINAR = readFileSync(join(RAIZ, "scripts", "pruebas", "rebobinar_terminar_dia.sql"), "utf8");
+// Compras por bolsa (20261128171000) agrega `bolsas` en medio del texto que 20261023181000 deja en `fn_mi_plata_compras`: se quita antes de pegar lo
+// viejo, o el reemplazo de esa migración no encuentra lo suyo (`rebobinar_mis_compras_bolsas.sql`).
+const REBOBINAR_BOLSAS = readFileSync(join(RAIZ, "scripts", "pruebas", "rebobinar_mis_compras_bolsas.sql"), "utf8");
 
 // La ronda de compras (20261023183000, en MIGRACIONES): sin una abierta, la base no deja anotar. Cada persona de la semilla empieza con la suya.
 const RONDAS_ABIERTAS = `
@@ -97,6 +100,7 @@ set client_min_messages = warning;
 begin;
 ${REBOBINAR_COMPRA}
 ${REBOBINAR}
+${REBOBINAR_BOLSAS}
 ${MIGRACIONES}
 ${MIGRACIONES}
 ${RONDAS_ABIERTAS}

@@ -82,7 +82,25 @@ describe("leerMiPlata: lo que tiene para comprar es su fondo más lo por confirm
       compras: [{ id: "c", proveedor: "Textiles Rosa", tipo: "boleta", monto: 450, estado: "por_completar", fecha: "2026-10-22", prendas: 16, tiendas: ["Tienda TRU"], por_mandar: ["Tienda TRU", 3] }, { id: "x" }],
     });
     expect(p).toMatchObject({ tiene: 50, comprasPorCompletar: 450 });
-    expect(p?.compras).toEqual([{ id: "c", proveedor: "Textiles Rosa", tipo: "boleta", monto: 450, pagado: 450, medioPago: null, porCompletar: true, fecha: "2026-10-22", creadoEn: "", rondaId: null, ronda: null, prendas: 16, tiendas: ["Tienda TRU"], porMandar: ["Tienda TRU"] }]);
+    expect(p?.compras).toEqual([{ id: "c", proveedor: "Textiles Rosa", tipo: "boleta", monto: 450, pagado: 450, medioPago: null, porCompletar: true, fecha: "2026-10-22", creadoEn: "", rondaId: null, ronda: null, prendas: 16, tiendas: ["Tienda TRU"], porMandar: ["Tienda TRU"], bolsas: [] }]);
+  });
+
+  it("ADR-0721: una compra por bolsas toma sus prendas, tiendas y lo que falta mandar de sus bolsas", () => {
+    const p = leerMiPlata({
+      persona: true, saldo: 300, por_confirmar: 0, compras_por_completar: 0, gastos_por_completar: 0, anotada: [],
+      compras: [{ id: "c", proveedor: "Textiles Sol del Norte SAC", tipo: "boleta", monto: 360, pagado: 200, estado: "por_completar", fecha: "2026-11-28", prendas: 0, tiendas: [], por_mandar: [],
+        bolsas: [
+          { id: "b1", tienda: "Tienda Trujillo", sticker: 419, prendas: 12, monto: 120, marca: "Kero", envio: null },
+          { id: "b2", tienda: "Tienda Lima", sticker: 420, prendas: 12, monto: 240, marca: "Kero", envio: "ENV-000070" },
+        ] }],
+    });
+    const c = p!.compras[0];
+    expect(c).toMatchObject({ prendas: 24, tiendas: ["Tienda Trujillo", "Tienda Lima"], porMandar: ["Tienda Trujillo"] });
+    const { actuales, antes } = movimientosDeLaCompradora(p!);
+    const [fila] = [...actuales, ...antes];
+    expect(fila.titulo).toBe("Kero");
+    expect(fila.detalle).toMatch(/^Textiles Sol del Norte · Bolsas 0419, 0420 · 24 prendas · Compras paga S\/\s160\.00/);
+    expect(fila.envio).toEqual({ texto: "Falta mandar a Tienda Trujillo", tono: "ambar" });
   });
 
   it("un fondo en negativo (pagó de su bolsillo) resta: tiene lo que queda de verdad", () => {
