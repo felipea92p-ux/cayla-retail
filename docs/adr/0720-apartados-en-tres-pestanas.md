@@ -77,3 +77,21 @@ va con las hojas y no con Apartar (cambio del 2026-11-28, al construir): su prue
 entrar después de la 8 y la 9; antes iba «8 y 9; 5–7 (con la 10)». La 4 va en el primero (antes iba con las hojas): sin ella, aplazar se quedaba sin botón entre un PR y otro, porque vivía en la fila del Historial viejo. Cada actividad se mira
 en el navegador con la página de prueba de la maqueta (datos inventados, sin base ni sesión) a 1024, 1440 y 375 px, y corre las pruebas
 del repo que toca.
+
+## Actualización 2026-11-28 (b): el aviso de sede al apartar
+
+Felipe, al corregir APT-TRU-0007: «Sí, agrega el aviso de sede al apartar». Ese apartado lo hizo una líder de Arequipa con Trujillo elegido
+en la cabecera. Como la prenda no estaba en Trujillo, antes le sumó una unidad allá con un ajuste, y nada la frenó
+(`docs/datos/correcciones/2026-11-28-apt-tru-0007-de-arequipa.sql`).
+
+- **Qué hace:** si quien aparta trabaja en una tienda y tiene otra elegida, Apartar pregunta «¿Estás en Tienda TRU?» («Trabajas en Tienda
+  AQP.»), arriba del buscador. «Sí, estoy en Tienda TRU» la quita y se recuerda ese día en ese aparato, por persona. «Cambiar a Tienda AQP» hace
+  lo mismo que el selector de arriba, y lo armado queda guardado para esa tienda (`TrabajoPorSede`). Mientras no se conteste, «Confirmar y
+  cobrar» lleva a la pregunta en vez de apartar. El pie dice «Sigue: la tienda.» y la barra del celular, «Confirma la tienda ↑».
+- **A quién no le pregunta:** a quien no tiene tienda propia (el Admin, una terminal) ni a quien está en la suya.
+- **De dónde sale la tienda propia:** de `retail.fn_mi_sede_de_partida()` (migración `20261128225000`), la regla de `fn_ubicacion_de_partida`
+  para la persona de la sesión. No sale de la «sede propia» del marco: a un líder sin sede, `fn_persona_actual_resumen` le da la primera tienda
+  de relleno, y con ella el aviso le preguntaría al Admin en cualquier otra. Si la función no está o no responde, Apartar no pregunta.
+- **Dónde vive:** `lib/apartar-sede.ts` (la pregunta, la clave del «Sí» y su día, con su prueba), `components/apartados/useSiDeSede.ts` y
+  `ApartarVista.tsx`. Su ficha y su medida están en `docs/milimetro/auditorias/2026-11-28-apartar-aviso-de-sede.md`.
+- **Lo que no se hizo, a propósito:** no pregunta al ajustar el stock ni al vender. Felipe aprobó solo «al apartar».
