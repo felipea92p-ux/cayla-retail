@@ -1,0 +1,4 @@
+## 2026-11-28 (Corrección de datos: el apartado APT-TRU-0007 era de Arequipa)
+Qué hice: el apartado APT-TRU-0007 se registró en Trujillo con la sede equivocada, y la placa se vendió suelta en Arequipa al día siguiente con el mismo Yape. Lo pasé a Arequipa y quedó «entregado» con esa venta, cuyo cobro pasó de Yape a «anticipo». Ya no figura «Por devolver», y el libro de dinero cuenta ese Yape una sola vez. Lo apliqué en producción con el OK de Felipe: `docs/datos/correcciones/2026-11-28-apt-tru-0007-de-arequipa.sql`.
+Por qué así: es lo mismo que habría hecho «Entregar» si el apartado hubiera estado en Arequipa, y Felipe confirmó que la clienta pagó una sola vez. El stock ya estaba bien desde el 2/11 y la boleta no se toca.
+Felipe se lleva: un ensayo en producción que no guardó nada y la verificación después de aplicarlo. El apartado quedó entregado en Arequipa, la venta cuadra con su cobro, la boleta y el stock siguen iguales y no queda nada por devolver.
