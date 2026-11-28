@@ -5,7 +5,7 @@ import { useStockPorDueno } from "@/lib/useStockPorDueno";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Volver } from "@/components/ui/Volver";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BadgePercent, Bookmark, Camera, Check, ScanBarcode, Search, SearchX } from "lucide-react";
+import { ArrowDown, ArrowRight, BadgePercent, Bookmark, Camera, Check, ScanBarcode, Search, SearchX } from "lucide-react";
 import { METODOS_PAGO, type MetodoPago } from "@cayla-retail/shared";
 import { money } from "@/lib/money";
 import type { ItemCarrito, VarianteBusqueda } from "@/components/PuntoDeVenta";
@@ -47,6 +47,7 @@ import {
   adelantoDe,
   apartadoDeFila,
   erroresDelApartado,
+  ADELANTO_MINIMO_PCT,
   esConstancia,
   moverActivo,
   encendida,
@@ -63,7 +64,10 @@ import {
   type PedidoApartado,
 } from "@/lib/separaciones-reglas";
 import { BarraMovil, FotoPrenda, ImporteDePrenda, fechaCorta } from "@/components/apartados/piezas";
+import { useTopeDelCobro } from "@/components/apartados/useTopeDelCobro";
 import { detalleDelCliente, esperaDeBusqueda, formaDelCliente, sigueEnElPie } from "@/lib/apartar-cliente";
+import { adelantoDicho, devolucionDicha } from "@/lib/apartar-adelanto";
+import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { prendaDicha } from "@/lib/lista-dicha";
 import { PedirYApartarModal } from "@/components/PedirYApartarModal";
 import { ApartadoRegistradoModal } from "@/components/apartados/ModalesApartado";
@@ -116,7 +120,8 @@ const CANTIDAD_DE_LINEA = reglaDeEntero();
 const NOMBRE_MEDIO: Record<MetodoPago, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", yape: "Yape", plin: "Plin", transferencia: "Transferencia" };
 const NOMBRE_MEDIO_CORTO: Record<MetodoPago, string> = { ...NOMBRE_MEDIO, transferencia: "Transf." };
 /** Los billetes del adelanto: el mínimo (30 %), la mitad y todo. */
-const ATAJOS_ADELANTO = [[0.3, "30 %"], [0.5, "Mitad"], [1, "Todo"]] as const;
+// «Mínimo» (la Mínima, ADR-0720): una ciega no supo si «30 %» era una regla o una sugerencia; es el mínimo que exige la base (ADR-0166).
+const ATAJOS_ADELANTO = [[ADELANTO_MINIMO_PCT / 100, "Mínimo"], [0.5, "Mitad"], [1, "Todo"]] as const;
 const corto = (n: number) => (Number.isInteger(n) ? `S/${n}` : money(n));
 const SIN_MONTOS: readonly FilaOfertaDeMonto[] = [];
 
@@ -466,10 +471,27 @@ export function ApartarVista({
   const plegarSiListo = () => {
     if (clienteOk && !plegarCliente) setPlegarCliente(true);
   };
+  const [plegarPago, setPlegarPago] = useState(false);
+  const pagoPlegado = plegarPago && pagoOk;
+  const plegarPagoSiListo = () => {
+    plegarSiListo();
+    if (pagoOk && !plegarPago) setPlegarPago(true);
+  };
+  const [plegarDevolucion, setPlegarDevolucion] = useState(false);
+  const devolucionPlegada = plegarDevolucion && devolucionOk && !apilado;
+  const plegarTodoSiListo = () => {
+    plegarPagoSiListo();
+    if (devolucionOk && !plegarDevolucion && !apilado) setPlegarDevolucion(true);
+  };
+  // A dónde se le devuelve: con su celular ya se sabe y se le lee; el medio y el número se abren con «Cambiar» (o si no hay número que sirva).
+  // Una vez abiertos, no se cierran mientras se escribe en ellos.
+  const [elegirDevolucion, setElegirDevolucion] = useState(false);
+  const dev = devolucionDicha({ medio: f.devolucionMedio, numero: f.devolucionNumero, celular: f.celular, cci: f.devolucionCci });
+  const devolucionAbierta = elegirDevolucion || f.devolucionMedio === "transferencia" || dev.numero === null;
   const pagoEfectivo = f.pagos.find((p) => p.metodo === "efectivo");
   const montoEscrito = f.pagos.length === 1 && !ATAJOS_ADELANTO.some(([k]) => f.pagos[0].monto === (k === 1 ? total : Math.ceil(total * k)));
   // El pie solo habla si tiene algo que decir: la caja cerrada, el primer reparo tras intentar o por qué el responsable no firma.
-  const pendientes = [!clienteOk && "el cliente", !pagoOk && "el adelanto", !devolucionOk && "si no viene a recoger", !responsable.listo && "quién atiende"].filter((x): x is string => Boolean(x));
+  const pendientes = [!clienteOk && "el cliente", !pagoOk && "el adelanto", !devolucionOk && "las condiciones", !responsable.listo && "quién atiende"].filter((x): x is string => Boolean(x));
   const mensajeDelPie = !cajaAbierta ? "Abre la caja para poder apartar." : intento && Object.keys(errores).length ? Object.values(errores)[0] : (sigueEnElPie(pendientes) ?? responsable.motivo);
   const ver = (k: keyof typeof errores) => (intento || (tocados.has(k) && CAMPOS_CON_FORMATO.has(k)) ? errores[k] : undefined);
   const tocar = (k: string) => () => setTocados((t) => (t.has(k) ? t : new Set([...t, k])));
@@ -835,12 +857,32 @@ export function ApartarVista({
     setClientaId(null);
     setClientaQ("");
     setSinFicha(null);
+    setEscribirDatos(false);
+    setEditandoCliente(false);
+    setElegirComprobante(false);
+    ultimaBuscada.current = "";
+    setPlegarCliente(false);
+    setPlegarPago(false);
+    setPlegarDevolucion(false);
+    setElegirDevolucion(false);
     setPaso("ticket");
     setUltima(null);
     setMensaje(null);
     router.refresh();
     if (pedido) onPedidoHecho?.();
   }
+
+  // En el celular, mientras falta algo, el botón de la barra dice qué sigue y lleva hasta ahí (como Cobrar y entregar); con todo listo, aparta.
+  const quePide: "adelanto" | "condiciones" | "responsable" | null =
+    !cajaAbierta || enviando ? null : !pagoOk ? "adelanto" : !devolucionOk ? "condiciones" : !responsable.listo ? "responsable" : null;
+  function llevarA(que: "adelanto" | "condiciones" | "responsable") {
+    const destino = document.getElementById(que === "adelanto" ? "apartar-adelanto" : que === "condiciones" ? "apartar-condiciones" : "apartar-responsable");
+    destino?.scrollIntoView({ block: "center", behavior: prefiereQuieto() ? "auto" : "smooth" });
+    const campo = que === "condiciones" ? (errores.devolucion ? "input[inputmode=numeric]" : "input[type=checkbox]") : "button";
+    destino?.querySelector<HTMLElement>(campo)?.focus({ preventScroll: true });
+  }
+
+  const panelCobro = useTopeDelCobro<HTMLElement>(paso);
 
   const p = ultima ? porId.get(ultima) : null;
   // «Pedir a otra sede»: solo las TIENDAS que tienen la prenda, por el nombre corto de «¿dónde más hay?».
@@ -1019,7 +1061,13 @@ export function ApartarVista({
 
       {/* Derecha: el ticket y, al tocar «Apartar», el formulario — como el cobro del Punto de venta. Va de arriba abajo
           de la hoja; su cabecera mide lo mismo que la fila de pestañas (64 px más su raya: 65) y queda en la misma raya. */}
-      <aside data-guia="apartados.ticket" className={`ap-ticket flex min-h-0 flex-col ${paso === "ticket" && lineas.length === 0 ? "max-lg:hidden" : ""}`}>
+      {/* En el cobro (cliente, adelanto, condiciones) el panel queda quieto en el escritorio: «Confirmar y cobrar» siempre a la vista. */}
+      <aside
+        ref={panelCobro}
+        data-guia="apartados.ticket"
+        data-cobro={paso === "ticket" ? undefined : ""}
+        className={`ap-ticket flex min-h-0 flex-col ${paso === "ticket" && lineas.length === 0 ? "max-lg:hidden" : ""}`}
+      >
         {paso === "ticket" ? (
           <>
             <div className="ap-ticket-hilo flex min-h-[65px] items-center justify-between gap-3 border-b border-sand px-5 py-2.5">
@@ -1309,12 +1357,15 @@ export function ApartarVista({
 
                 {/* 2 · Adelanto: las fichas de medio de Cobrar, acostadas (las de Caja), y los montos en billetes del color del medio. */}
                 <section
+                  id="apartar-adelanto"
                   aria-label="Adelanto"
                   onClickCapture={plegarSiListo}
                   onKeyDownCapture={plegarSiListo}
                   className={`hoja-cobro-paso ${pasoQueSigue === 1 ? "sigue-aqui" : ""} ${paso === "clienta" ? "max-lg:hidden" : ""}`}
                 >
-                  {!apilado && pasoQueSigue === 0 ? (
+                  {pagoPlegado ? (
+                    <PasoHecho titulo="Adelanto" {...adelantoDicho(f.pagos, total)} onEditar={() => setPlegarPago(false)} />
+                  ) : !apilado && pasoQueSigue === 0 ? (
                     <div className="opacity-60">
                       <CabezaPaso numero={2} titulo="Adelanto" hecho={false} pista={null} estado={null} />
                     </div>
@@ -1325,9 +1376,9 @@ export function ApartarVista({
                     titulo="Adelanto"
                     hecho={pagoOk}
                     pista={pasoQueSigue === 1 ? "Sigue" : null}
-                    estado={f.pagos.length ? { ok: pagoOk, texto: total - adelanto > 0 ? `Resta ${money(total - adelanto)}` : "Pagado todo" } : null}
+                    estado={f.pagos.length ? { ok: pagoOk, texto: `Deja ${money(adelanto)}` } : null}
                   />
-                  <div role="group" aria-label="Cómo pagó el adelanto" className="ap-medios grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                  <div role="group" aria-label="Cómo pagó el adelanto" className="ap-medios grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
                     {METODOS_PAGO.map((m) => {
                       const puesto = f.pagos.some((x) => x.metodo === m);
                       return (
@@ -1411,64 +1462,122 @@ export function ApartarVista({
                   )}
                 </section>
 
-                {/* 3 · Si no recoge: por dónde se le devuelve (vacío = su celular) y que acepte las condiciones. */}
+                {/* 3 · Si no viene a recoger: lo que se le lee al cliente, con su número adentro (vacío = su celular), y «Se lo leí». */}
                 <section
-                  aria-label="Si no recoge"
-                  onClickCapture={plegarSiListo}
-                  onKeyDownCapture={plegarSiListo}
+                  id="apartar-condiciones"
+                  aria-label="Si no viene a recoger"
+                  onClickCapture={plegarPagoSiListo}
+                  onKeyDownCapture={plegarPagoSiListo}
                   className={`hoja-cobro-paso ${pasoQueSigue === 2 ? "sigue-aqui" : ""} ${paso === "clienta" ? "max-lg:hidden" : ""}`}
                 >
-                  {!apilado && (pasoQueSigue === 0 || pasoQueSigue === 1) ? (
+                  {devolucionPlegada ? (
+                    <PasoHecho titulo="Si no viene a recoger" principal={dev.principal} detalle={dev.detalle} onEditar={() => setPlegarDevolucion(false)} />
+                  ) : !apilado && (pasoQueSigue === 0 || pasoQueSigue === 1) ? (
                     <div className="opacity-60">
-                      <CabezaPaso numero={3} titulo="Si no recoge" hecho={false} pista={null} estado={null} />
+                      <CabezaPaso numero={3} titulo="Si no viene a recoger" hecho={false} pista={null} estado={null} />
                     </div>
                   ) : (
                   <>
-                  <CabezaPaso
-                    numero={3}
-                    titulo="Si no recoge"
-                    hecho={devolucionOk}
-                    pista={pasoQueSigue === 2 ? "Sigue" : null}
-                    estado={devolucionOk ? { ok: true, texto: `Por ${NOMBRE_MEDIO[f.devolucionMedio]}` } : null}
-                  />
-                  <div className="flex flex-wrap items-start gap-2">
-                    <div role="group" aria-label="Le devolvemos por" className="grid shrink-0 grid-cols-3 gap-1 rounded-xl vd-hundido p-1">
-                      {(["yape", "plin", "transferencia"] as const).map((k) => (
-                        <button key={k} type="button" aria-pressed={f.devolucionMedio === k} onClick={() => cambiar("devolucionMedio", k)} className={`${OPCION} label-cayla h-8 px-2 text-xs ${f.devolucionMedio === k ? OPCION_ACTIVA : OPCION_INACTIVA}`}>
-                          {NOMBRE_MEDIO_CORTO[k]}
-                        </button>
-                      ))}
+                  <CabezaPaso numero={3} titulo="Si no viene a recoger" hecho={devolucionOk} pista={pasoQueSigue === 2 ? "Sigue" : null} estado={null} />
+                  {devolucionAbierta && (
+                    <div className="mb-3 flex flex-wrap items-start gap-2">
+                      <div role="group" aria-label="Le devolvemos por" className="grid shrink-0 grid-cols-3 gap-1 rounded-xl vd-hundido p-1">
+                        {(["yape", "plin", "transferencia"] as const).map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            aria-pressed={f.devolucionMedio === k}
+                            onClick={() => {
+                              setElegirDevolucion(true);
+                              cambiar("devolucionMedio", k);
+                            }}
+                            className={`${OPCION} label-cayla h-8 px-2 text-xs ${f.devolucionMedio === k ? OPCION_ACTIVA : OPCION_INACTIVA}`}
+                          >
+                            {NOMBRE_MEDIO_CORTO[k]}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="block min-w-32 flex-1" onBlur={tocar("devolucion")}>
+                        {f.devolucionMedio === "transferencia" ? (
+                          <input
+                            aria-label="CCI del cliente"
+                            value={f.devolucionCci}
+                            onChange={(e) => {
+                              setElegirDevolucion(true);
+                              cambiar("devolucionCci", e.target.value);
+                            }}
+                            inputMode="numeric"
+                            placeholder="20 dígitos"
+                            className="caja-campo-input font-mono"
+                          />
+                        ) : (
+                          <input
+                            aria-label={`Número de ${NOMBRE_MEDIO[f.devolucionMedio]}`}
+                            value={f.devolucionNumero}
+                            onChange={(e) => {
+                              setElegirDevolucion(true);
+                              cambiar("devolucionNumero", e.target.value);
+                            }}
+                            inputMode="numeric"
+                            placeholder={f.celular || "9 dígitos"}
+                            className="caja-campo-input font-mono"
+                          />
+                        )}
+                        {ver("devolucion") && <span className="mt-0.5 block text-sm text-rojo-profundo">{ver("devolucion")}</span>}
+                      </label>
                     </div>
-                    <label className="block min-w-32 flex-1" onBlur={tocar("devolucion")}>
-                      {f.devolucionMedio === "transferencia" ? (
-                        <input aria-label="CCI del cliente" value={f.devolucionCci} onChange={(e) => cambiar("devolucionCci", e.target.value)} inputMode="numeric" placeholder="20 dígitos" className="caja-campo-input font-mono" />
-                      ) : (
-                        <input aria-label={`Número de ${NOMBRE_MEDIO[f.devolucionMedio]}`} value={f.devolucionNumero} onChange={(e) => cambiar("devolucionNumero", e.target.value)} inputMode="numeric" placeholder={f.celular || "9 dígitos"} className="caja-campo-input font-mono" />
-                      )}
-                      {ver("devolucion") && <span className="mt-0.5 block text-sm text-rojo-profundo">{ver("devolucion")}</span>}
-                    </label>
-                  </div>
-                  <div className="mt-3 flex items-center gap-1.5 text-sm text-tinta/85">
-                    <label className="flex cursor-pointer items-center gap-2.5">
-                      <Casilla marcada={f.acepta} onCambio={() => cambiar("acepta", !f.acepta)} etiqueta="Le leí las condiciones del apartado" className="shrink-0" />
-                      <span>Le leí las condiciones</span>
-                    </label>
-                    <Ayuda titulo="las condiciones del apartado">
-                      Recoge hasta el {fechaCorta(vence)} con su constancia o DNI. Si no, vuelve a la tienda y se le devuelve el 100 % por {NOMBRE_MEDIO[f.devolucionMedio]}. En efectivo, solo si viene antes de que se le transfiera.
-                    </Ayuda>
-                  </div>
+                  )}
+                  <p className="rounded-campo border border-sand px-3 py-2.5 text-detalle text-tinta">
+                    <b className="font-semibold">Léele esto al cliente:</b> «Te lo guardamos hasta el <b className="font-semibold">{fechaCorta(vence)}</b>. Si no
+                    vienes, te devolvemos tu adelanto {dev.medio}
+                    {dev.numero && (
+                      <>
+                        {" "}al <b className="whitespace-nowrap font-semibold">{dev.numero}</b>
+                      </>
+                    )}
+                    .»
+                    {!devolucionAbierta && (
+                      <>
+                        {" "}
+                        <button type="button" onClick={() => setElegirDevolucion(true)} className="btn-enlace">
+                          Cambiar
+                        </button>
+                      </>
+                    )}
+                  </p>
+                  <label className="mt-3 flex w-fit cursor-pointer items-center gap-2.5 text-sm text-tinta">
+                    <Casilla marcada={f.acepta} onCambio={() => cambiar("acepta", !f.acepta)} etiqueta="Se lo leí" className="shrink-0" />
+                    <span>Se lo leí</span>
+                  </label>
                   {ver("acepta") && <span className="mt-1 block text-sm text-rojo-profundo">{ver("acepta")}</span>}
                   </>
                   )}
                 </section>
               </div>
             </div>
-            <div className={`ap-ticket-hilo space-y-3 border-t border-sand px-5 py-4 ${paso === "clienta" ? "max-lg:hidden" : ""}`}>
+            <div
+              onClickCapture={plegarTodoSiListo}
+              onKeyDownCapture={plegarTodoSiListo}
+              className={`ap-ticket-hilo space-y-3 border-t border-sand px-5 py-4 ${paso === "clienta" ? "max-lg:hidden" : ""}`}
+            >
+              {pagoPlegado && vuelto > 0 && (
+                <div className="flex items-end justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="label-cayla block text-xs text-secundario">Vuelto</span>
+                    {pagoEfectivo?.recibido ? <span className="block text-detalle text-tenue">Paga con {money(pagoEfectivo.recibido)}</span> : null}
+                  </span>
+                  <span className="font-display text-2xl leading-none tabular-nums text-tinta">{money(vuelto)}</span>
+                </div>
+              )}
               {/* El combo «Responsable» (ADR-0161), justo encima del botón que guarda, como en Cobrar. La lista se abre
                   hacia arriba: debajo solo está el botón. Sin caja abierta no se muestra: no hay nada que firmar. */}
-              {cajaAbierta && <ComboResponsable control={responsable} deshabilitado={enviando} />}
+              {cajaAbierta && (
+                <div id="apartar-responsable">
+                  <ComboResponsable control={responsable} deshabilitado={enviando} />
+                </div>
+              )}
               <button type="button" disabled={enviando || !cajaAbierta || !responsable.listo} title={cajaAbierta ? (responsable.motivo ?? undefined) : undefined} onClick={confirmar} className={`${BOTON_PRINCIPAL} max-lg:hidden`}>
-                <span className="label-cayla flex items-center gap-2.5 text-xs"><Check className="h-4 w-4" aria-hidden /> {enviando ? "Guardando…" : "Confirmar apartado" /* unificar-fijo: el botón grande del mostrador con el monto (spike de Vender), como «Cobrar» */}</span>
+                <span className="label-cayla flex items-center gap-2.5 whitespace-nowrap text-xs"><Check className="h-4 w-4 max-xl:hidden" aria-hidden /> {enviando ? "Guardando…" : "Confirmar y cobrar" /* unificar-fijo: el botón grande del mostrador con el monto (spike de Vender), como «Cobrar» */}</span>
                 <span className="font-display text-xl tabular-nums">{money(adelanto)}</span>
               </button>
               {mensajeDelPie && (
@@ -1510,12 +1619,12 @@ export function ApartarVista({
       )}
       {paso === "adelanto" && (
         <BarraMovil
-          etiqueta={`Adelanto hoy · saldo ${money(total - adelanto)}`}
+          etiqueta="Deja hoy"
           monto={adelanto}
-          accion={enviando ? "Guardando…" : "Confirmar" /* unificar-fijo: el botón grande del mostrador con el monto (spike de Vender), como «Cobrar» */}
-          icono={<Check className="h-4 w-4" aria-hidden />}
-          deshabilitado={enviando || !cajaAbierta || !responsable.listo}
-          onClick={confirmar}
+          accion={enviando ? "Guardando…" : quePide === "adelanto" ? "Elige el adelanto" : quePide === "condiciones" ? "Lee las condiciones" : quePide === "responsable" ? "Elige quién atiende" : "Confirmar y cobrar" /* unificar-fijo: el botón grande del mostrador con el monto (spike de Vender), como «Cobrar» */}
+          icono={quePide ? <ArrowDown className="h-4 w-4" aria-hidden /> : undefined}
+          deshabilitado={quePide ? false : enviando || !cajaAbierta || !responsable.listo}
+          onClick={quePide ? () => llevarA(quePide) : confirmar}
         />
       )}
 

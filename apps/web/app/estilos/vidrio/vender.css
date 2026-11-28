@@ -377,7 +377,8 @@
 
 /* El panel de cobro (ADR-0720, la Mínima): en escritorio queda quieto donde empieza mientras la tarjeta corre, y su alto llega hasta el
    borde de la pantalla: el responsable y «Entregar y cobrar» siempre a la vista, lo de en medio corre por dentro. Antes, a 900 px de alto,
-   el botón quedaba bajo el borde. `--cobro-tope` lo mide EntregarVista.tsx; sin él, bajo la cabecera del ERP. */
+   el botón quedaba bajo el borde. Vale para Cobrar y entregar y para el cobro de Apartar. `--cobro-tope` lo mide `useTopeDelCobro`; sin él, bajo
+   la cabecera del ERP. */
 @media (min-width: 64rem) {
   .ap-mesa .ap-dos .ap-ticket[data-cobro] {
     position: sticky;

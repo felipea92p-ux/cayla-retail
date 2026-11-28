@@ -218,7 +218,7 @@ export function esCelularPeru(texto: string): boolean {
 /** El adelanto mínimo de un apartado (Felipe 2026-10-15, D1): el 30 % del total, redondeado hacia arriba al céntimo. Es la misma cuenta
  *  de `separar_prendas` (20261016003000), que lo hace cumplir; aquí solo se dice antes de guardar. El atajo «30 %» del formulario
  *  redondea al sol hacia arriba, así que siempre lo cumple. */
-const ADELANTO_MINIMO_PCT = 30;
+export const ADELANTO_MINIMO_PCT = 30;
 function adelantoMinimo(total: number): number {
   return Math.ceil((Math.round(total * 100) * ADELANTO_MINIMO_PCT) / 100) / 100;
 }

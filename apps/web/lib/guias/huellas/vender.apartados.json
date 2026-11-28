@@ -2,7 +2,7 @@
   "guia": "vender.apartados",
   "ruta": "/vender/apartados",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 176,
+  "total": 177,
   "controles": {
     "components/BilleteRapido.tsx": [
       "button «{`Sumar S/${valor}»"
@@ -82,7 +82,8 @@
       "button «{NOMBRE_MEDIO_CORTO[k]}»",
       "input «CCI del cliente»",
       "input «{`Número de ${NOMBRE_MEDIO[f.devolucionMedio]}»",
-      "Casilla «Le leí las condiciones del apartado»",
+      "button «Cambiar» #2",
+      "Casilla «Se lo leí»",
       "ComboResponsable «{responsable}»",
       "button «{cajaAbierta ? (responsable.motivo ?? undefined) : undefined}»"
     ],

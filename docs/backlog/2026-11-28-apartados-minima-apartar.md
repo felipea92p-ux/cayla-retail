@@ -6,9 +6,12 @@
   y el puente a Pendientes (en el ticket vacío y, en el celular, en el vacío de arriba).
 - [x] (6) El cliente, «buscar primero»: el buscador solo; con ficha, una línea con «Editar»; sin ficha, los campos; «¿Necesita factura?»;
   el adelanto y «Si no recoge» plegados hasta llegar; «Lo que aparta» a la izquierda; «Sigue: el cliente y 3 más.» en el pie.
+- [x] (7) El adelanto y sus condiciones: «Mínimo», «Deja S/66.00», «Si no viene a recoger» con lo que se le lee y «Se lo leí», cada paso
+  hecho en una línea con «Editar», el vuelto junto a «Confirmar y cobrar», el panel quieto y la barra del celular que dice qué sigue.
 
 ### Sin hacer (dicho sin adornos)
 
-- [ ] (7) El adelanto y sus condiciones («Mínimo», «Si no viene a recoger», «Confirmar y cobrar»).
 - [ ] (10) Sin «·»: la fila del ticket dice «Hueso · Talla S» (es la pieza de Vender: cambiarla allá cambia Vender) y el aviso para el lector
   «Agregada: Blusa Emma Hueso · S».
+- [ ] (11, /focus) El pie del cobro dice «Sigue: las condiciones» pero no lleva hasta ahí al tocarlo; a 1024 × 768 el paso que sigue puede
+  quedar abajo, dentro del panel (se baja con la rueda).

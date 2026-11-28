@@ -404,7 +404,7 @@ export const GUIA_APARTADOS: Guia = {
       ancla: "apartados.ticket",
       opcional: true,
       titulo: "El apartado",
-      texto: "Aquí van las prendas separadas. «Seguir: datos del cliente» te pide al cliente (su celular, para avisarle), el adelanto y cómo lo pagó. Hasta que no confirmas, no se separa nada.",
+      texto: "Aquí van las prendas separadas. «Seguir: datos del cliente» te pide al cliente, el adelanto (desde el mínimo) y que le leas qué pasa si no viene a recoger. Hasta «Confirmar y cobrar» no se separa nada.",
     },
     {
       id: "cliente-buscar",
