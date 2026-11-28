@@ -59,6 +59,9 @@ export const AVIARIO = [
       // ADR-0700: lo que tiene cada prenda (nadie la tiene, en tendencia, tela que se nota) y los puntos de margen que suma cada rasgo.
       // Asignadas en el refresco del volcado del 2026-11-24: ya estaban en producción, venían de la rama del PR #2004.
       "producto_rasgos", "reglas_de_precio",
+      // Las casillas de precio editables (20261124201000): cada rasgo que suma margen es una fila. Asignada en el refresco del volcado del
+      // 2026-11-28: ya estaba en producción.
+      "rasgos_de_precio",
       "productos", "variantes", "precios_sede", "categorias", "familias", "producto_fotos", "historial_producto_cambios", "producto_fusiones",
       // ADR-0370: el precio propio de una tienda es de la PRENDA, uno por prenda y tienda (`precios_sede` por variante quedó como historia).
       // Está en producción desde el 2026-10-11 (20261011100000-100300). Refresco del volcado del 2026-10-11.
@@ -368,6 +371,9 @@ export const AVIARIO = [
       // Compras. Al confirmar una plata, la entrega al fondo pasa por `entregar_fondo` y escribe en los libros de Garza, pero escribir allí no
       // hace a Compras dueño de ellos (como escribir en `movimientos`). Asignadas en el refresco del volcado del 2026-10-23.
       "compra_papeles", "compra_correcciones", "compra_gastos", "compra_cierres", "compra_item_recibido_antes", "fondo_plata_anotada",
+      // ADR-0721 (Compras por bolsa): cada bolsa que trae una compra, con su sticker y la tienda a la que va. Asignada en el refresco del
+      // volcado del 2026-11-28: ya estaba en producción (vacía) sin migración en main; su rama todavía no tiene PR.
+      "compra_bolsas",
       // ADR-0480: la ronda de compras de una compradora (RC-000001): la abre, anota sus compras y gastos y la cierra. Se maneja desde
       // Compras. Asignada en el refresco del volcado del 2026-10-26.
       "compra_rondas",
