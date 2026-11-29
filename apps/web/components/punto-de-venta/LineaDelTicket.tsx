@@ -47,9 +47,6 @@ type Props = {
   quitada?: boolean;
   /** Apartar (ADR-0720, la Mínima): sin «Stock: N». Cuántas quedan lo dice su `pie`, y solo si es la última. */
   sinStock?: boolean;
-  /** Apartar (ADR-0720): sin el «%» junto al importe ni su botón en el celular; el descuento va en el botón «Descuento» del ticket (el
-   *  importe lo sigue abriendo). */
-  sinPorcentaje?: boolean;
   /** El color y la talla dichos como frase («Hueso, talla S», ADR-0716) en vez de «Hueso · Talla S». Apartados lo pide; Vender sigue igual. */
   detalleDicho?: boolean;
 };
@@ -70,7 +67,7 @@ type Props = {
  * Sin estado ni hooks: todo llega por props desde `PuntoDeVentaTicket`. Es hija directa de la lista (`listaRef`),
  * que el padre anima con `Flip`.
  */
-export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad, escrita, onDescuento, tambienEn, duenos, duenoElegido, onDueno, guiaDueno = "vender.dueno", pie, soloLectura = false, quitada = false, sinStock = false, sinPorcentaje = false, detalleDicho = false }: Props) {
+export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad, escrita, onDescuento, tambienEn, duenos, duenoElegido, onDueno, guiaDueno = "vender.dueno", pie, soloLectura = false, quitada = false, sinStock = false, detalleDicho = false }: Props) {
   const fila = filaDelTicket(linea, detalle);
   // Apartados pide el color y la talla en frase («Hueso, talla S», ADR-0716); Vender sigue con su detalle de siempre.
   const f = detalleDicho && detalle ? { ...fila, detalle: prendaDicha({ color: detalle.color, talla: detalle.talla }) || fila.detalle } : fila;
@@ -163,11 +160,9 @@ export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad
             title="Descuento de esta prenda"
             className="area-dedo -mr-1 flex shrink-0 items-center gap-2 rounded-md py-0.5 pr-1 pl-1.5 text-right transition-colors vd-pasa-gota disabled:hover:bg-transparent max-sm:col-span-2 max-sm:col-start-3 max-sm:row-start-1 max-sm:self-start max-sm:justify-self-end"
           >
-            {!sinPorcentaje && (
-              <span aria-hidden className={`vd-lente grid h-6 min-w-6 shrink-0 place-items-center rounded-full border max-sm:hidden ${conDescuento ? "border-rojo-profundo px-2 text-xs font-semibold text-rojo-profundo tabular-nums" : "border-borde-control text-secundario"}`}>
-                {conDescuento ? `−${f.pct} %` : <Percent className="h-3.5 w-3.5" />}
-              </span>
-            )}
+            <span aria-hidden className={`vd-lente grid h-6 min-w-6 shrink-0 place-items-center rounded-full border max-sm:hidden ${conDescuento ? "border-rojo-profundo px-2 text-xs font-semibold text-rojo-profundo tabular-nums" : "border-borde-control text-secundario"}`}>
+              {conDescuento ? `−${f.pct} %` : <Percent className="h-3.5 w-3.5" />}
+            </span>
             {precio}
           </button>
         ) : (
@@ -176,7 +171,7 @@ export function LineaDelTicket({ linea, detalle, bloqueado, onQuitar, onCantidad
         )}
 
         {/* El «%» del celular: el mismo tamaño que la papelera, con borde (se toca); con descuento, teñido de rojo. */}
-        {!soloLectura && !sinPorcentaje && (
+        {!soloLectura && (
           <button
             type="button"
             onClick={() => onDescuento(linea.claveLinea)}

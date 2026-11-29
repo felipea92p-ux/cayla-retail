@@ -784,7 +784,8 @@ describe("ninguna caja de cantidad vuelve a borrar lo que no es una cifra mientr
       expect(veces(archivo, /\.campo\(/g), archivo).toBe(cuantas);
     }
     // Los porcentajes de descuento aceptan decimales: leen como el monto de al lado.
-    for (const archivo of ["components/punto-de-venta/PanelDescuento.tsx", "components/apartados/DescuentoApartado.tsx"]) {
+    // Apartados usa el mismo `PanelDescuento` desde el 2026-11-28 (una función, una pieza).
+    for (const archivo of ["components/punto-de-venta/PanelDescuento.tsx"]) {
       expect(veces(archivo, /atributosPorcentajeTexto\(/g), archivo).toBe(1);
     }
   });

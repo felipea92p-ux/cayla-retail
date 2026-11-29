@@ -1193,7 +1193,6 @@ export function EditarApartadoModal({
           {hojaDescuento && (
             <DescuentoApartado
               lineas={lineasNuevas}
-              prendas={porId}
               nombreDe={(id) => {
                 const p = porId.get(id);
                 return p ? prendaDicha({ nombre: p.referencia, color: p.color, talla: p.talla }) : "Prenda";

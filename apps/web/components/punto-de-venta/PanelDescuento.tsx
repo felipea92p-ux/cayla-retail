@@ -43,6 +43,7 @@ export function PanelDescuento({
   cuenta,
   bloqueado,
   conQuedaria = false,
+  todo = "Todo el ticket",
 }: {
   descuento: DescuentoForm;
   onDescuento: (cambio: Partial<DescuentoForm>) => void;
@@ -51,6 +52,8 @@ export function PanelDescuento({
   bloqueado: boolean;
   /** Al final del cuerpo, «Quedaría en»: lo pide el ticket del celular; la hoja lo lleva en su pie fijo. */
   conQuedaria?: boolean;
+  /** Cómo se llama «todas las prendas» donde vive el panel: «Todo el ticket» en Vender, «Todo el apartado» en Apartados. */
+  todo?: string;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const { porMonto, valorValido, todasLasPrendas, elegidas, alcanza, elegidasCuenta, hecho, pasoDescuento, mostrarArgumento } = cuenta;
@@ -93,8 +96,8 @@ export function PanelDescuento({
       <section className={`${clasePaso(hecho.prendas, sigue.prendas)} pv-desc-prendas`}>
         <CabezaPaso numero={1} titulo="¿A qué prendas?" hecho={hecho.prendas} pista={sigue.prendas ? "Sigue" : null} estado={null} />
         <label className="pv-desc-fila pv-desc-todo">
-          <Casilla marcada={todasLasPrendas} onCambio={() => onDescuento({ elegidas: todasLasPrendas ? [] : null })} etiqueta="Todo el ticket" disabled={bloqueado} />
-          <span className="min-w-0 flex-1 font-semibold">Todo el ticket</span>
+          <Casilla marcada={todasLasPrendas} onCambio={() => onDescuento({ elegidas: todasLasPrendas ? [] : null })} etiqueta={todo} disabled={bloqueado} />
+          <span className="min-w-0 flex-1 font-semibold">{todo}</span>
         </label>
         <div data-paso-descuento="prendas" className="pv-desc-lista">
           {carrito.map((it) => (

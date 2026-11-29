@@ -425,7 +425,7 @@ export const GUIA_APARTADOS: Guia = {
       ancla: "apartados.descuento",
       opcional: true,
       titulo: "Un descuento, como en la venta",
-      texto: "Si acordaste un precio con el cliente, toca «Descuento» (o el importe de una prenda, para solo esa): en % o en soles, con su motivo y, pasado el 15 %, por qué. Lo conserva hasta que recoja y la boleta sale con ese precio. Igual al sumar prendas a un apartado ya hecho. En la demo no se aplica.",
+      texto: "Si acordaste un precio con el cliente, toca «Aplicar descuento» (o el importe de una prenda, para solo esa): se abre la misma hoja de la venta, con a qué prendas, cuánto y por qué. Lo conserva hasta que recoja y la boleta sale con ese precio. Igual al sumar prendas a un apartado ya hecho. En la demo no se aplica.",
     },
     {
       id: "canal-apartado",

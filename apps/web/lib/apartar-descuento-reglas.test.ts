@@ -4,8 +4,6 @@ import {
   descuentoParaGuardar,
   descuentosVigentes,
   lineaDescontada,
-  lineasSiSeAplica,
-  pideArgumento,
   quitarDelApartado,
   totalDescontado,
   type PrendaDescontable,
@@ -17,7 +15,6 @@ import { totalDeLineas } from "./vender-reglas";
 
 const blusa: PrendaDescontable = { varianteId: "blusa", precio: 89.9 };
 const vestido: PrendaDescontable = { varianteId: "vestido", precio: 159.9, campana: { etiquetaId: "e1", nombre: "Aniversario", pct: 20 } };
-const prendas = new Map([blusa, vestido].map((p) => [p.varianteId, p]));
 const detalle = { razon: "cerrar_venta", razonOtro: "", argumento: "" };
 
 describe("lineaDescontada", () => {
@@ -85,17 +82,6 @@ describe("quitar y vigentes", () => {
   });
 });
 
-describe("pideArgumento", () => {
-  const lineas = [lineaDescontada(blusa, 1), lineaDescontada(vestido, 1)];
-  it("el 15 % justo no lo pide; más, sí", () => {
-    expect(pideArgumento(lineas, "porcentaje", 15, ["blusa"])).toBe(false);
-    expect(pideArgumento(lineas, "porcentaje", 16, ["blusa"])).toBe(true);
-  });
-  it("donde gana la campaña no cuenta", () => {
-    expect(pideArgumento(lineas, "porcentaje", 18, ["vestido"])).toBe(false);
-  });
-});
-
 describe("lo que se guarda y se muestra", () => {
   it("la campaña viaja sin motivo; el descuento a mano, con motivo y argumento", () => {
     expect(descuentoParaGuardar(lineaDescontada(vestido, 1))).toEqual({ descuento_unitario: 32 });
@@ -109,7 +95,9 @@ describe("lo que se guarda y se muestra", () => {
   });
 
   it("el total descontado y el total cuadran al céntimo", () => {
-    const lineas = lineasSiSeAplica([lineaDescontada(blusa, 3), lineaDescontada(vestido, 1)], prendas, "porcentaje", 20, ["blusa"], detalle);
+    const antes = [lineaDescontada(blusa, 3), lineaDescontada(vestido, 1)];
+    const d = aplicarAlApartado(antes, "porcentaje", 20, ["blusa"], detalle);
+    const lineas = [lineaDescontada(blusa, 3, d.blusa ?? null), lineaDescontada(vestido, 1, d.vestido ?? null)];
     expect(totalDescontado(lineas)).toBe(86); // 3 × 18.00 + 32.00
     expect(totalDeLineas(lineas)).toBe(343.6); // 3 × 71.90 + 127.90
   });
