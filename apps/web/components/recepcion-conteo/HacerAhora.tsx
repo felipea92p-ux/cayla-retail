@@ -571,6 +571,8 @@ export function HacerAhora({
             // El nombre que anotó la compradora en la línea (ADR-0480: «Usar ese nombre»).
             descripcionOrden: linea.linea?.descripcion ?? null,
             precioSugerido: linea.linea?.precioVentaSugerido ?? null,
+            rasgosDeCompra: linea.linea?.rasgos ?? [],
+            precioVistoAfuera: linea.linea?.precioVistoAfuera ?? null,
             costoUnitario: linea.conteo?.costoUnitario ?? linea.linea?.costoUnitario ?? null,
             prenda: null,
             proveedorId: proveedorDeLaHoja(linea, nProveedores, sinAviso),

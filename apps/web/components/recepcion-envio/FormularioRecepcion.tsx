@@ -184,6 +184,8 @@ export function FormularioRecepcion({
           marcaNombre: l.marca?.nombre ?? "Sin marca",
           descripcionOrden: l.descripcion,
           precioSugerido: l.precioVentaSugerido,
+          rasgosDeCompra: l.rasgos,
+          precioVistoAfuera: l.precioVistoAfuera,
           costoUnitario: l.costoUnitario,
           prenda: modo === "agregar" ? bl.prenda : null,
           proveedorId: null,
