@@ -108,10 +108,13 @@ rollback;`,
     verificar: (c) => Number(c[0]) === 75,
   },
   {
-    nombre: "3b. un colaborador del Taller puede abrir, avanzar y cerrar una orden",
+    // Desde ADR-0722 la vieja `abrir_produccion` es interna (la web abre por `abrir_orden_produccion`): la orden se abre como
+    // dueña y el colaborador la avanza y la cierra.
+    nombre: "3b. un colaborador del Taller puede avanzar y cerrar una orden",
     tipo: "exito",
-    sql: `${PREPARAR}${MICAELA_AL_TALLER}${CAMBIA_A(MICAELA)}${AUTENTICADO}
+    sql: `${PREPARAR}${MICAELA_AL_TALLER}
 select retail.abrir_produccion(:'taller', :'prod', jsonb_build_array(jsonb_build_object('variante_id', :'v1', 'cantidad', 5))) as ord2 \\gset
+${CAMBIA_A(MICAELA)}${AUTENTICADO}
 -- Un integrante no ve montos y cierra con los de la orden: una orden sin costo la frena el tope del costo atípico
 -- (20260930121000), así que se le pone el costo de siempre de la prenda (5 prendas × su costo vigente).
 reset role;
