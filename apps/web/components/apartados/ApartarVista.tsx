@@ -2,10 +2,14 @@
 
 import { conDuenoPorLineas, duenoDeLasLineas, duenosParaElegir, variantesSinDueno } from "@/lib/dueno-reglas";
 import { useStockPorDueno } from "@/lib/useStockPorDueno";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Volver } from "@/components/ui/Volver";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowRight, Bookmark, Percent, Camera, Check, ScanBarcode, Search, SearchX } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Bookmark, Percent, Camera, Check, ScanBarcode, Search, SearchX } from "lucide-react";
+import { Boton } from "@/components/ui/campos";
+import { cambiarUbicacionActiva } from "@/app/actions/ubicacion";
+import { claveDelSi, preguntaDeSede, type SedeConNombre } from "@/lib/apartar-sede";
+import { useSiDeSede } from "@/components/apartados/useSiDeSede";
 import { METODOS_PAGO, type MetodoPago } from "@cayla-retail/shared";
 import { money } from "@/lib/money";
 import type { ItemCarrito, VarianteBusqueda } from "@/components/PuntoDeVenta";
@@ -96,6 +100,8 @@ type Linea = { varianteId: string; cantidad: number };
 /** Los pasos del apartado. En computador «clienta» y «adelanto» son el mismo formulario a la derecha; en el celular
  *  (Felipe, 2026-09-26: «Pasos + pestañas abajo») cada uno ocupa la pantalla y la barra de abajo lleva al siguiente. */
 type Paso = "ticket" | "clienta" | "adelanto";
+/** Adónde lleva lo que falta (el «Sigue: …» del pie y la barra del celular): cada uno es un `#apartar-<lugar>`. */
+type LugarDeApartar = "tienda" | "cliente" | "adelanto" | "condiciones" | "responsable";
 
 /** Bajo `lg` las dos columnas se apilan: es el celular (y la tablet en vertical) de la regla de pasos. */
 const MQ_APILADO = "(max-width: 1023.98px)";
@@ -223,6 +229,8 @@ export function ApartarVista({
   canales = [],
   filasMonto = SIN_MONTOS,
   onIrAPendientes,
+  sedePropia = null,
+  personaId = null,
 }: {
   ubicacionId: string;
   ubicacionEtiqueta: string;
@@ -250,8 +258,19 @@ export function ApartarVista({
   filasMonto?: readonly FilaOfertaDeMonto[];
   /** El puente de Apartar (ADR-0720, Felipe 2026-11-28): quien viene por un apartado que ya existe va a «Pendientes». */
   onIrAPendientes?: () => void;
+  /** La tienda donde trabaja quien aparta (`fn_mi_sede_de_partida`), o `null`: el aviso de sede (ADR-0720, act. 2026-11-28). */
+  sedePropia?: SedeConNombre | null;
+  /** La persona de la sesión: su «Sí, estoy en …» se recuerda el día en este aparato. */
+  personaId?: string | null;
 }) {
   const router = useRouter();
+  // El aviso de sede (ADR-0720, act. 2026-11-28; APT-TRU-0007 se apartó con otra tienda elegida): si quien aparta trabaja en otra tienda que
+  // la elegida, Apartar le pregunta «¿Estás en …?» antes de cobrar. «Sí» se recuerda el día; «Cambiar a …» la lleva a la suya, como el
+  // selector de arriba, y lo armado aquí queda guardado para esta tienda (`TrabajoPorSede`).
+  const preguntaSede = preguntaDeSede({ id: ubicacionId, nombre: ubicacionEtiqueta }, sedePropia);
+  const siDeSede = useSiDeSede(claveDelSi(personaId, ubicacionId), hoy);
+  const sedePendiente = preguntaSede !== null && siDeSede.leido && !siDeSede.dicho;
+  const [cambiandoSede, empezarCambioDeSede] = useTransition();
   // El apartado a medio armar es de SU sede (Felipe, 2026-10-11): el panel monta Apartar con la sede en la key, y lo armado en otra
   // sede quedó guardado en `TrabajoPorSede`. Si se vuelve a una sede con algo armado, se arranca desde ahí. Uno de un pedido, no.
   const { inicial: guardadoDeLaSede, reportar: reportarApartado } = useTrabajoPorSede<ApartadoArmado>(ubicacionId);
@@ -516,7 +535,8 @@ export function ApartarVista({
   const montoEscrito = f.pagos.length === 1 && !ATAJOS_ADELANTO.some(([k]) => f.pagos[0].monto === (k === 1 ? total : Math.ceil(total * k)));
   // El pie solo habla si tiene algo que decir: la caja cerrada, el primer reparo tras intentar o por qué el responsable no firma.
   // Lo que falta, con el nombre de su paso («Si no viene a recoger», como dice su título) y el lugar adonde lleva al tocarlo.
-  const pendientes: { texto: string; lugar: "cliente" | "adelanto" | "condiciones" | "responsable" }[] = [];
+  const pendientes: { texto: string; lugar: LugarDeApartar }[] = [];
+  if (sedePendiente) pendientes.push({ texto: "la tienda", lugar: "tienda" });
   if (!clienteOk) pendientes.push({ texto: "el cliente", lugar: "cliente" });
   if (!pagoOk) pendientes.push({ texto: "el adelanto", lugar: "adelanto" });
   if (!devolucionOk) pendientes.push({ texto: "«Si no viene a recoger»", lugar: "condiciones" });
@@ -798,6 +818,8 @@ export function ApartarVista({
   async function confirmar() {
     // Lo escrito en una cantidad no valió: antes de apartar lo que quedó, se lee por qué (`useCantidadEscrita`).
     if (escrita.frenar()) return;
+    // El aviso de sede: no se cobra sin contestar en qué tienda se está; el botón lleva a la pregunta (ADR-0720, act. 2026-11-28).
+    if (sedePendiente) return llevarA("tienda");
     setIntento(true);
     if (Object.keys(errores).length > 0 || !cajaAbierta || !responsable.listo || faltaDuenoEn.length > 0) return;
     const supabase = createClient();
@@ -918,14 +940,30 @@ export function ApartarVista({
   }
 
   // En el celular, mientras falta algo, el botón de la barra dice qué sigue y lleva hasta ahí (como Cobrar y entregar); con todo listo, aparta.
-  const quePide: "adelanto" | "condiciones" | "responsable" | null =
-    !cajaAbierta || enviando ? null : !pagoOk ? "adelanto" : !devolucionOk ? "condiciones" : !responsable.listo ? "responsable" : null;
+  const quePide: Exclude<LugarDeApartar, "cliente"> | null =
+    !cajaAbierta || enviando ? null : sedePendiente ? "tienda" : !pagoOk ? "adelanto" : !devolucionOk ? "condiciones" : !responsable.listo ? "responsable" : null;
   /** Lleva al paso que falta (la barra del celular y el «Sigue: …» del pie): lo deja a la vista y le pone el cursor. */
-  function llevarA(que: "cliente" | "adelanto" | "condiciones" | "responsable") {
+  function llevarA(que: LugarDeApartar) {
     const destino = document.getElementById(`apartar-${que}`);
     destino?.scrollIntoView({ block: "center", behavior: prefiereQuieto() ? "auto" : "smooth" });
     const campo = que === "condiciones" ? (errores.devolucion ? "input[inputmode=numeric]" : "input[type=checkbox]") : que === "cliente" ? "input" : "button";
     destino?.querySelector<HTMLElement>(campo)?.focus({ preventScroll: true });
+  }
+
+  /** «Sí, estoy en …»: la pregunta se va y, si se está armando, el cursor vuelve a donde se escanea. */
+  function decirSiASede() {
+    siDeSede.decirSi();
+    if (paso === "ticket") escaner.current?.focus({ preventScroll: true });
+  }
+  /** «Cambiar a …»: lo mismo que el selector de tienda de arriba (lo armado aquí queda guardado para esta tienda). */
+  function irASedePropia() {
+    if (!sedePropia) return;
+    empezarCambioDeSede(async () => {
+      // relleno-a-proposito: sin red se dice «No se pudo cambiar», igual que cuando la base no deja (y la pregunta sigue ahí)
+      const cambio = await cambiarUbicacionActiva(sedePropia.id).catch(() => false);
+      if (cambio) router.refresh();
+      else avisar.error(`No se pudo cambiar a ${sedePropia.nombre}`, { detalle: "Elígela en la tienda de arriba." });
+    });
   }
 
   const panelCobro = useTopeDelCobro<HTMLElement>(paso);
@@ -975,6 +1013,23 @@ export function ApartarVista({
             />
           </section>
         </>
+      )}
+      {/* El aviso de sede (ADR-0720, act. 2026-11-28): arriba de lo que se escanea y a la vista en cada paso (en el celular, también en el
+          cobro, cuando lo de abajo se esconde). Hasta contestarla, «Confirmar y cobrar» lleva aquí. */}
+      {sedePendiente && preguntaSede && (
+        <div id="apartar-tienda" className="ap-sede pt-5">
+          <Aviso tono="atencion" titulo={preguntaSede.titulo}>
+            <span className="block">{preguntaSede.detalle}</span>
+            <span className="mt-2 flex flex-wrap gap-2">
+              <Boton type="button" peso="fantasma" onClick={decirSiASede} disabled={cambiandoSede}>
+                {preguntaSede.si}
+              </Boton>
+              <Boton type="button" peso="primario" onClick={irASedePropia} cargando={cambiandoSede} textoCargando="Cambiando…">
+                {preguntaSede.cambiar}
+              </Boton>
+            </span>
+          </Aviso>
+        </div>
       )}
       <div className={`ap-cuerpo flex min-w-0 flex-col gap-4 p-5 sm:p-6 ${paso === "ticket" ? "" : "max-lg:hidden"}`}>
         <div className="flex gap-2.5">
@@ -1728,8 +1783,9 @@ export function ApartarVista({
         <BarraMovil
           etiqueta="Deja hoy"
           monto={dejaHoy}
-          accion={enviando ? "Guardando…" : quePide === "adelanto" ? "Elige el adelanto" : quePide === "condiciones" ? "Lee las condiciones" : quePide === "responsable" ? "Elige quién atiende" : "Confirmar y cobrar" /* unificar-fijo: el botón grande del mostrador con el monto (spike de Vender), como «Cobrar» */}
-          icono={quePide ? <ArrowDown className="h-4 w-4" aria-hidden /> : undefined}
+          accion={enviando ? "Guardando…" : quePide === "tienda" ? "Confirma la tienda" : quePide === "adelanto" ? "Elige el adelanto" : quePide === "condiciones" ? "Lee las condiciones" : quePide === "responsable" ? "Elige quién atiende" : "Confirmar y cobrar" /* unificar-fijo: el botón grande del mostrador con el monto (spike de Vender), como «Cobrar» */}
+          // La pregunta de la tienda está arriba de todo; lo demás que falta, abajo.
+          icono={quePide === "tienda" ? <ArrowUp className="h-4 w-4" aria-hidden /> : quePide ? <ArrowDown className="h-4 w-4" aria-hidden /> : undefined}
           deshabilitado={quePide ? false : enviando || !cajaAbierta || !responsable.listo}
           onClick={quePide ? () => llevarA(quePide) : confirmar}
         />

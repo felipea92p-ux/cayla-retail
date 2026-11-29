@@ -17,6 +17,7 @@ import { Pestanas } from "@/components/ui/Pestanas";
 import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { claveDelApartado } from "@/lib/apartados-cambio-de-sede";
 import type { CanalVenta } from "@/lib/canales-venta-reglas";
+import type { SedeConNombre } from "@/lib/apartar-sede";
 import { CanalesDeApartados } from "@/components/apartados/CanalChip";
 
 /** Las tres pestañas (ADR-0720): «Apartar» hace uno nuevo, «Pendientes» es lo que sigue vivo (y, al abrir uno, su cobro) e
@@ -58,6 +59,11 @@ type Props = {
   redondeoEfectivo?: boolean;
   /** ADR-0607: los canales de venta que opera la cuenta (la tienda, TikTok…). Solo la tienda = Apartar como siempre. */
   canales?: readonly CanalVenta[];
+  /** La tienda donde trabaja quien aparta (`fn_mi_sede_de_partida`), o `null` si no tiene una o no se sabe: si es otra que la elegida,
+   *  Apartar pregunta «¿Estás en …?» antes de cobrar (ADR-0720, act. 2026-11-28). */
+  sedePropia?: SedeConNombre | null;
+  /** La persona de la sesión: el «Sí, estoy en …» se recuerda por persona en este aparato. */
+  personaId?: string | null;
 };
 
 /**
@@ -200,6 +206,8 @@ export function ApartadosPanel(props: Props) {
           key={claveDelApartado(props.ubicacionId, pedidoParaApartar?.id)}
           onPedidoHecho={() => setPedidoParaApartar(null)}
           canales={props.canales ?? []}
+          sedePropia={props.sedePropia ?? null}
+          personaId={props.personaId ?? null}
         />
       )}
       {vista === "pendientes" && !elegido && (
