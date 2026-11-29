@@ -13,6 +13,8 @@ import { PestanasPlan } from "@/components/plan-compra/PestanasPlan";
 import { SelectorCampana } from "@/components/plan-compra/SelectorCampana";
 import { enteroES, fechaCortaES, solesES, tiendaDeLaCabecera, type CampanasLeidas } from "@/lib/plan-compra-reglas";
 import {
+  aciertoDelPlan,
+  aciertoSaleEl,
   cierre,
   coloresQueMasVendieron,
   comoVa,
@@ -40,6 +42,7 @@ import { BarraCifras } from "@/components/plan-compra/BarraCifras";
 import { CierreCampana } from "@/components/plan-compra/CierreCampana";
 import { VeredictoDeLaCampana } from "@/components/plan-compra/VeredictoDeLaCampana";
 import type { HistoriaDelPlan } from "@/lib/plan-compra-veredicto";
+import { AciertoDelPlan } from "@/components/plan-compra/AciertoDelPlan";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { DesplegablePildora } from "@/components/ui/FiltrosPildora";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
@@ -157,7 +160,7 @@ export function ResultadosCampana({
         <PestanasPlan activa="resultados" planId={r.plan.id} />
         <div className="card-cayla">
           <Vacio icono={<ChartColumn />} titulo="Esta campaña todavía no empieza">
-            Empieza el {fechaCortaES(r.plan.desde)}. Desde el día siguiente verás sus ventas, tienda por tienda.
+            Empieza el {fechaCortaES(r.plan.desde)}. Desde el día siguiente verás sus ventas; el acierto del plan, el {fechaCortaES(aciertoSaleEl(r))}.
           </Vacio>
         </div>
       </div>
@@ -180,6 +183,7 @@ export function ResultadosCampana({
   const total = r.tiendas.reduce((s, t) => ({ unidades: s.unidades + t.unidades, soles: s.soles + t.soles }), { unidades: 0, soles: 0 });
   const conMultiplicador = r.tiendas.map((t) => ({ t, m: multiplicadorReal(r, t) })).filter((x) => x.m !== null);
   const datosCierre = cierre(r);
+  const acierto = aciertoDelPlan(r);
   const enCurso =
     momento === "en-curso"
       ? {
@@ -211,6 +215,7 @@ export function ResultadosCampana({
           impulso va DENTRO de la tabla de categorías (columna «Qué hacer» y la píldora «Piden atención»). */}
       {momento === "terminada" && historia && <VeredictoDeLaCampana h={historia} nombre={r.plan.nombre} conCalendario={!!campanas?.calendario} />}
       {momento === "terminada" && datosCierre && <CierreCampana c={datosCierre} veAnalisis={veAnalisis} />}
+      {acierto.estado !== "por-terminar" && momento === "terminada" && <AciertoDelPlan r={r} a={acierto} />}
 
       {/* Compacta por defecto, en UNA barra (Felipe 2026-10-12: «como antes había en Plan»): «¿Cómo va?», «Toda CAYLA» y cada tienda, separadas
           por una línea fina. Las tiendas SON el filtro: la elegida se rellena de arena y «Toda CAYLA» vuelve a todas. Se decide por el ancho
@@ -382,6 +387,13 @@ export function ResultadosCampana({
           )}
         </section>
       </div>
+
+      {/* Mientras dura, el acierto todavía no existe («¿Cómo va?» es su versión de hoy): se dice desde cuándo habrá cifra (ADR-0695). */}
+      {acierto.estado === "por-terminar" && (
+        <p className="nota-cayla" data-guia="plan-resultados.acierto">
+          El acierto del plan sale el {fechaCortaES(acierto.saleEl)}.
+        </p>
+      )}
 
       {/* Lo que deja la campaña para la próxima es un dato, no una definición: queda a la vista (las definiciones van en el «!»). */}
       {conMultiplicador.length > 0 && momento === "terminada" && (
