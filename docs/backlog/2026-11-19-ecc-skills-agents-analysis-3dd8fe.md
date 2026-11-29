@@ -102,7 +102,7 @@ son ideas sueltas, ordenadas por valor. El análisis de las reglas que chocan co
   un registro con su prueba, y cada pieza nueva sigue pidiendo el OK de Felipe.
 - [ ] **B, etapa 1.** Un solo canal a producción. La etapa 2 (`supabase db push --dry-run` contra producción y acordar con
   Dynamic el historial) es una investigación aparte. El pipeline del CI, solo si sale limpia.
-- [ ] **E.** De 4 a 6 pruebas de punta a punta de los caminos del dinero en el CI, informativas durante dos semanas.
+- [x] **E.** De 4 a 6 pruebas de punta a punta de los caminos del dinero en el CI, informativas durante dos semanas *(Hecho el 2026-11-29: cinco pruebas y el check informativo, ADR-0723, rama `claude/pruebas-dinero-ci-8d690e`; a los 14 días se cuentan los rojos.)*
 - [ ] **D.** El marco vivo al navegar (los guardados siguen tapando todo), solo si la medición dice que las navegaciones tardan.
 
 **Segunda vuelta: diseño, color y flujo** (`docs/investigacion/2026-11-19-diseno-color-y-flujo-sin-miedo-a-las-reglas.md`; lo

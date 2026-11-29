@@ -1,0 +1,4 @@
+{
+  "//": "Las pruebas de punta a punta (ADR-0723) son ESM: importan las invariantes de /chaos, scripts/chaos/invariantes.mjs.",
+  "type": "module"
+}
