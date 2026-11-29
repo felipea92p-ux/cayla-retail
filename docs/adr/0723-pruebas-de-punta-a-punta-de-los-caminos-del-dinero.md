@@ -82,8 +82,11 @@ que ya trae el runner: no se baja ningún navegador.
 
 ## Lo que cuesta
 
-- **Minutos de runner.** En local las cinco tardan ~36 s con el ERP ya compilado. En el CI se suman la base con login y API, la
-  instalación y la primera compilación de cada pantalla con `next dev`: lo medido en la corrida del PR está en «Cómo se verificó».
+- **Minutos de runner: ~3 min 30 s por corrida.** Medido en la primera corrida del PR #2070 (2026-11-29): 3 min 25 s en total, de los
+  que 82 s son levantar la base con login y API, 13 s arrancar el ERP y 85 s las cinco pruebas (con la primera compilación de cada
+  pantalla en `next dev`); en local, con el ERP ya compilado, las cinco tardan ~36 s. Terminó antes que los checks obligatorios del
+  mismo PR, así que **no alarga la espera para fusionar**. Con el ritmo de noviembre (100 PR fusionados en 8 días, 79 de ellos lo
+  corrían) son unas 10 corridas al día, más las de cada push extra a un PR: del orden de **35 a 70 minutos de runner por día**.
   El repo es público, así que los minutos de los runners estándar de GitHub no se cobran (ADR-0345 los contaba cuando era privado).
   Lo que sí cuesta es ocupar un runner más por PR, de los que GitHub deja correr a la vez, mientras corren los checks obligatorios.
 - **Mantenerlas.** Una pantalla que cambia el nombre de un botón que la prueba usa la rompe: se arregla la prueba en el mismo PR, como
@@ -134,4 +137,7 @@ Ninguna prueba encontró un error de dinero ni de stock. Dos cosas para Felipe:
   base compartida y contra una dirección que no es local.
 - `node --test scripts/ci/caminos-del-dinero.test.mjs scripts/ci/rojos-caminos-dinero.test.mjs scripts/ci/alcance.test.mjs`, Knip,
   tipos y lint en verde.
-- En el CI del PR: ver la sección de abajo.
+- En el CI del PR #2070: «Caminos del dinero (navegador)» en verde a la primera (5 pasaron, 0 fallaron, 0 al reintento), en 3 min 25 s.
+  La misma corrida destapó un choque con `scripts/migraciones/deriva-diaria.test.mjs`, que lee el primer `SUPABASE_CLI` y `SIN_SERVICIOS`
+  de `ci.yml`: el job usa nombres propios (`SUPABASE_CLI_E2E`, `SIN_SERVICIOS_E2E`) y `caminos-del-dinero.test.mjs` exige que su CLI sea
+  la misma versión que el de las pruebas de Postgres.

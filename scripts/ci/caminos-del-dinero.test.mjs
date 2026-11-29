@@ -76,6 +76,13 @@ test("lo que arma el entorno de las pruebas toca siempre: las pruebas, el seed, 
   }
 });
 
+test("el job de los caminos del dinero usa la misma versión del CLI de Supabase que las pruebas de Postgres", () => {
+  const ci = readFileSync(join(RAIZ, ".github", "workflows", "ci.yml"), "utf8");
+  const de = (clave) => ci.match(new RegExp(`^\\s+${clave}: (.+)$`, "m"))?.[1];
+  assert.ok(de("SUPABASE_CLI_E2E"), "ci.yml ya no declara SUPABASE_CLI_E2E");
+  assert.equal(de("SUPABASE_CLI_E2E"), de("SUPABASE_CLI"), "si se sube el CLI de las pruebas de Postgres, se sube también el de los caminos del dinero");
+});
+
 test("en el repo de hoy: las pantallas de los caminos existen, las alcanzan sus piezas y llaman a registrar_venta", () => {
   for (const pantalla of PANTALLAS) assert.ok(existsSync(join(RAIZ, pantalla)), `${pantalla} no existe: si la pantalla se movió, actualiza PANTALLAS`);
   const archivos = leerWeb(RAIZ);

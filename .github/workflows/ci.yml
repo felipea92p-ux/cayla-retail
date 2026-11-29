@@ -401,8 +401,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      SUPABASE_CLI: supabase@2.118.0
-      SIN_SERVICIOS: mailpit,postgres-meta,studio,storage-api
+      # La misma versión del CLI que las pruebas de Postgres (`SUPABASE_CLI`, más abajo): si se sube una, se sube la otra (lo vigila
+      # `scripts/ci/caminos-del-dinero.test.mjs`). Nombres propios: `deriva-diaria.test.mjs` lee el primer `SUPABASE_CLI` y `SIN_SERVICIOS`.
+      SUPABASE_CLI_E2E: supabase@2.118.0
+      SIN_SERVICIOS_E2E: mailpit,postgres-meta,studio,storage-api
     steps:
       - uses: actions/checkout@v4
 
@@ -426,8 +428,8 @@ jobs:
       # base local (la imprime `supabase start`): con ella el servidor anota lo que respondió el Lucode falso.
       - name: Base desechable con login y API
         run: |
-          npx "$SUPABASE_CLI" start -x "$SIN_SERVICIOS" || { npx "$SUPABASE_CLI" stop --no-backup || true; sleep 15; npx "$SUPABASE_CLI" start -x "$SIN_SERVICIOS"; }
-          eval "$(npx "$SUPABASE_CLI" status -o env)"
+          npx "$SUPABASE_CLI_E2E" start -x "$SIN_SERVICIOS_E2E" || { npx "$SUPABASE_CLI_E2E" stop --no-backup || true; sleep 15; npx "$SUPABASE_CLI_E2E" start -x "$SIN_SERVICIOS_E2E"; }
+          eval "$(npx "$SUPABASE_CLI_E2E" status -o env)"
           echo "::add-mask::$SECRET_KEY"
           {
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
