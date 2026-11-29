@@ -6,6 +6,7 @@ cobrar, devolver con nota de crédito, trasladar y cerrar la caja. El porqué, c
 
 | Prueba | Qué exige |
 |---|---|
+| `cerrar-caja.e2e.ts` | El cierre de la caja de Tienda Trujillo tras una venta en efectivo: «Debería haber» es lo que calcula la base, contar eso dice «Cuadra exacto», y el cierre guarda lo esperado y lo contado sin diferencia, con todo en el cajón para el próximo turno. |
 | `vender.e2e.ts` | Una venta en efectivo con boleta en Tienda Lima: una venta nueva, sus pagos suman lo vendido, la prenda sale del piso, la boleta sale una sola vez al Lucode falso y queda aceptada, y la caja espera ese efectivo. |
 | `vender-celular.e2e.ts` | La misma venta a 375 px, con Yape y efectivo: los dos pagos suman lo vendido, la caja espera solo el efectivo (el Yape no entra al cajón) y la página no se desborda a lo ancho. |
 | `devolver.e2e.ts` | Una devolución de una venta con boleta aceptada, con reembolso total en efectivo: queda aprobada, la prenda vuelve al piso, la caja resta el reembolso y la nota de crédito anula la boleta por lo devuelto, sin salir dos veces. |

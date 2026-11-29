@@ -6,16 +6,18 @@ import { como, filas, ids, literal, nacieron, valor } from "./base";
 import { enviosDe } from "./lucode";
 
 /**
- * Una venta en efectivo con boleta sin DNI, hecha por la base con `registrar_venta` (la misma función que llama Vender), para
- * que la prueba de otro camino (devolver) no dependa de la de Vender. Devuelve el id de la venta.
+ * Una venta en efectivo, hecha por la base con `registrar_venta` (la misma función que llama Vender), para que la prueba de otro
+ * camino (devolver, cerrar la caja) no dependa de la de Vender. Con boleta sin DNI, o sin comprobante (`boleta: false`): el seed
+ * le da a Tienda Trujillo la misma serie B001 que a Lima, así que su primera boleta choca con una de Lima (en producción cada sede
+ * tiene la suya y `registrar_serie_comprobante` no deja repetirla). Devuelve el id de la venta.
  */
-export function venderPorLaBase(sedeId: string, varianteId: string, precio: number): string {
+export function venderPorLaBase(sedeId: string, varianteId: string, precio: number, { boleta = true } = {}): string {
   const token = randomUUID();
   como(
     "felipe",
     `select retail.registrar_venta(${literal(sedeId)},
        jsonb_build_array(jsonb_build_object('variante_id', ${literal(varianteId)}, 'cantidad', 1, 'precio_unitario', ${precio}, 'descuento_unitario', 0)),
-       jsonb_build_array(jsonb_build_object('metodo', 'efectivo', 'monto', ${precio})), null, ${literal(token)}, 'boleta');`,
+       jsonb_build_array(jsonb_build_object('metodo', 'efectivo', 'monto', ${precio})), null, ${literal(token)}, ${boleta ? "'boleta'" : "null"});`,
   );
   const id = valor(`select id from retail.ventas where token_cliente = ${literal(token)}`);
   if (!id) throw new Error("La venta preparada para la prueba no quedó en la base.");
