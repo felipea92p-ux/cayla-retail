@@ -22,15 +22,21 @@ import { useCerrarSiSeVa } from "@/components/ui/useCerrarSiSeVa";
 export function Ayuda({
   titulo,
   tono = "ayuda",
+  mas,
+  abrirAlPasar,
   children,
 }: {
   titulo?: string;
   tono?: "ayuda" | "falta";
+  /** Lo que va debajo de la explicación, aparte (lo que hace en esta prenda, una nota). Solo en `tono="ayuda"`. */
+  mas?: React.ReactNode;
+  /** Ver `AyudaCabecera`: con mouse, el globo se abre también al pasar por esta caja. */
+  abrirAlPasar?: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }) {
   if (tono === "ayuda") {
     return (
-      <AyudaCabecera tamano="texto" nombre={titulo} etiqueta={titulo ? `Qué es ${titulo}` : "Más información"}>
+      <AyudaCabecera tamano="texto" nombre={titulo} etiqueta={titulo ? `Qué es ${titulo}` : "Más información"} mas={mas} abrirAlPasar={abrirAlPasar}>
         {children}
       </AyudaCabecera>
     );
