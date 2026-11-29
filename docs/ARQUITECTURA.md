@@ -1750,7 +1750,9 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `ElegirPrendaExistente` (`fn_prendas_para_recibir`) → `lib/recepcion-envio-acciones.ts`: `abrir_despacho`,
   `preparar_prenda_al_recibir` (alta al recibir: `crear_producto_con_variantes` con `retail.alta_al_recibir`) y `recibir_despacho`
   (lote por proveedor con `lotes.despacho_id`, `despacho_recibidos`, `despacho_diferencias`, cuarentena + `prendas_danadas`). Lógica
-  pura en `lib/recepcion-envio-reglas.ts`.
+  pura en `lib/recepcion-envio-reglas.ts`. El precio (ADR-0700, act. 2026-11-29): la prenda nueva mide con las casillas de su línea
+  (`fn_envio_detalle` trae `rasgos` y `precio_visto_afuera`); la que ya existe, con las suyas, que `lib/rasgos-de-prendas-cliente.ts` lee
+  en tandas con `fn_rasgos_de_productos` (`useRasgosDePrendas`, en `PrecioDePrenda`, `PrendaConCombinaciones` y `CerrarEnvio`).
 - **Recibir contando primero** (ADR-0393, 2026-10-13; migraciones `20261013170000`–`183000`, **sin pegar**): con esas funciones en la
   base, `/recibir/envio/[id]` cambia de cara (si faltan, sigue la de la fase 4): `lib/recepcion-conteo.ts` (`fn_envio_conteos`) →
   `components/recepcion-conteo/RecibirContando.tsx` (¿Qué llegó? → Contar → Cerrar → cerrado) + `ContarEnvio`, `SepararPrendas`,

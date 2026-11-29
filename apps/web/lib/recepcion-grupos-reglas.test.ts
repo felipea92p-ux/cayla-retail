@@ -45,6 +45,8 @@ const linea = (id: string, enviado: number, extra: Partial<LineaEnvio> = {}): Li
   compraItemId: null,
   precioVentaSugerido: null,
   prendaElegida: null,
+  rasgos: [],
+  precioVistoAfuera: null,
   ...extra,
 });
 

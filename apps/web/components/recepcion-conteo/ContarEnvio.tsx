@@ -1507,6 +1507,8 @@ function destinoDe(detalle: DetalleEnvio, l: LineaParaContar, modo: "nueva" | "a
     marcaNombre: marcaDeLinea(l).nombre,
     descripcionOrden: l.linea?.descripcion ?? null,
     precioSugerido: l.linea?.precioVentaSugerido ?? null,
+    rasgosDeCompra: l.linea?.rasgos ?? [],
+    precioVistoAfuera: l.linea?.precioVistoAfuera ?? null,
     costoUnitario: l.conteo?.costoUnitario ?? l.linea?.costoUnitario ?? null,
     prenda,
     // Lo de fuera de la guía lleva el proveedor de su línea: con dos o más en el envío, o sin aviso, donde cada línea es de su proveedor (Felipe 2026-11-07).

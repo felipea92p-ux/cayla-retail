@@ -26,6 +26,10 @@ import { ID_QUIEN_REGISTRA, IdentidadAltaProveedor } from "@/components/alta-pro
 import { NombreDePrenda } from "@/components/alta-producto/NombreDePrenda";
 import { PuntosAvance } from "@/components/alta-producto/PuntosAvance";
 import { PropuestaDePrecio, adelantarPropuestaDePrecio } from "@/components/alta-producto/PropuestaDePrecio";
+import { useListasDeRasgos, useReglasDePrecio } from "@/components/ReglasDePrecio";
+import { LoQueTieneLaPrenda } from "@/components/recepcion-envio/LoQueTieneLaPrenda";
+import { eleccionDeRasgos, rasgosEfectivos, sugerirPrecio } from "@/lib/margen-por-rasgos";
+import { soles } from "@/lib/compras-reglas";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { InterruptorCatalogoIA } from "@/components/alta-producto/FotosDeColores";
 import { FotosYColores, useFotosEnCurso } from "@/components/alta-producto/FotosYColores";
@@ -112,6 +116,10 @@ export type DestinoHoja = {
   /** Lo que escribió al contar para no confundirlo con otro: llena el detalle. */
   nota?: string | null;
   precioSugerido: number | null;
+  /** ADR-0700: lo que marcó quien compró en la línea (vacío fuera de la guía). Sube el margen objetivo; aquí se ve, no se corrige. */
+  rasgosDeCompra?: readonly string[];
+  /** ADR-0700: el precio al que quien compró la vio en otra tienda, el techo del sugerido. */
+  precioVistoAfuera?: number | null;
   costoUnitario: number | null;
   /** En «agregar»: la prenda que ya existe. */
   prenda: PrendaRecepcion | null;
@@ -201,6 +209,16 @@ export function HojaPrenda({
   // corrige aquí. No va a la base al crear (la prenda nace con el costo de la línea): lo escrito llega puesto al cierre, que es donde se fija.
   const costoDeLinea = destino.costoUnitario != null ? costoComoTexto(destino.costoUnitario) : "";
   const [costo, setCosto] = useState(costoDeLinea);
+  // ADR-0700: lo que tiene la prenda nueva sube su margen objetivo. Es lo mismo que la base le deja al crearla: lo que marcó quien compró y, si no
+  // marcó la tela, la que sigue al tejido elegido aquí; la marca, por la lista del Admin. El margen, la IA y el sugerido miden con esto.
+  const reglasDePrecio = useReglasDePrecio();
+  const listasDeRasgos = useListasDeRasgos();
+  const rasgos = rasgosEfectivos(eleccionDeRasgos(destino.rasgosDeCompra ?? []), reglasDePrecio.casillas, {
+    tejidoSeNota: !!borrador.tejidoId && listasDeRasgos.tejidosQueSeNotan.has(borrador.tejidoId),
+    marcaConocida: !!destino.marcaId && listasDeRasgos.marcasConocidas.has(destino.marcaId),
+  });
+  const costoLeido = Number(costo.trim().replace(",", "."));
+  const sugerido = nueva && costoLeido > 0 ? sugerirPrecio({ costo: costoLeido, reglas: reglasDePrecio, rasgos, afuera: destino.precioVistoAfuera }) : null;
   // Las fotos de la prenda: viven aquí hasta crearla o hasta sumarle lo que llegó. Al sumar un color a una prenda que ya existe también se
   // sube su foto (Felipe 2026-11-14): antes ese color se elegía de la lista y la foto quedaba para Productos.
   const [permisoFotos, setPermisoFotos] = useState<PermisoDeFotos>({ fotos: false, ia: false });
@@ -362,6 +380,7 @@ export function HojaPrenda({
           referencia: borrador.nombre,
           descripcion: borrador.descripcion,
           costoBase: costo.trim().replace(",", "."),
+          rasgos,
         }),
       400,
     );
@@ -824,7 +843,27 @@ export function HojaPrenda({
                         </CampoGuiado>
                       </div>
                       {/* Tarea 8 de Recibir: el margen a la vista, vivo con cada número que se escribe (sin costo, no se dibuja). */}
-                      <LineaMargen costo={costo} precio={borrador.precio} className="-mt-2" />
+                      {/* ADR-0700: lo que tiene (de la compra, a la vista) y el sugerido de un toque, como en «Compré ropa»; nunca se escribe solo. */}
+                      {(rasgos.length > 0 || sugerido) && (
+                        <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                          <LoQueTieneLaPrenda rasgos={rasgos} />
+                          {sugerido && (
+                            <button
+                              type="button"
+                              aria-pressed={Number(borrador.precio.trim().replace(",", ".")) === sugerido.precio}
+                              onClick={() => {
+                                setTocados((x) => ({ ...x, precio: true }));
+                                cambiar({ precio: sugerido.precio.toFixed(2) });
+                              }}
+                              title={`Llega a tu objetivo de ${sugerido.margen} %`}
+                              className="btn-cayla btn-sutil btn-chico ml-auto"
+                            >
+                              Sugerido {soles(sugerido.precio)}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <LineaMargen costo={costo} precio={borrador.precio} rasgos={rasgos} className="-mt-2" />
                       {/* ADR-0641 act. 2026-11-11 (Felipe: «sola, al llegar al paso»): la IA propone con el costo de arriba y las parecidas. */}
                       <PropuestaDePrecio
                         origen="recepcion"
@@ -834,6 +873,7 @@ export function HojaPrenda({
                         referencia={borrador.nombre}
                         descripcion={borrador.descripcion}
                         costoBase={costo.trim().replace(",", ".")}
+                        rasgos={rasgos}
                         precioBase={borrador.precio}
                         disabled={guardando}
                         onUsar={(p) => {

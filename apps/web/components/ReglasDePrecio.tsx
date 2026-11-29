@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { margenObjetivo, REGLAS_DE_FABRICA, type ListasDeRasgos, type Rasgo, type ReglasDePrecio, type ReglasYListas } from "@/lib/margen-por-rasgos";
+import { pedirRasgosDePrenda } from "@/lib/rasgos-de-prendas-cliente";
 
 // Las reglas del precio sugerido (ADR-0700) llegan a toda hoja que fija un precio sin pasarlas por props: el layout de la app las lee una vez
 // por carga (`getReglasParaLasHojas`) y las deja aquí, como la sede activa. Fuera del proveedor (una prueba, una hoja suelta) vale la regla de
@@ -31,4 +32,24 @@ export function useListasDeRasgos(): ListasDeRasgos {
 /** El margen objetivo de una prenda con lo que tiene: la base del Admin más lo que suman sus casillas. Sin casillas, la base. */
 export function useMargenObjetivo(rasgos: readonly Rasgo[] = []): number {
   return margenObjetivo(useContext(Contexto).reglas, rasgos);
+}
+
+/**
+ * Lo que tienen las prendas que ya existen, por id (ADR-0700; Recibir, 2026-11-29): para medir cada una contra SU objetivo. Mientras llega, o si
+ * la consulta falla, la prenda no está en el mapa y se mide con la base, como antes.
+ */
+export function useRasgosDePrendas(ids: readonly string[]): ReadonlyMap<string, readonly Rasgo[]> {
+  const clave = [...new Set(ids)].sort().join(",");
+  const [mapa, setMapa] = useState<ReadonlyMap<string, readonly Rasgo[]>>(() => new Map());
+  useEffect(() => {
+    let vivo = true;
+    const lista = clave ? clave.split(",") : [];
+    void Promise.all(lista.map(async (id) => [id, await pedirRasgosDePrenda(id)] as const)).then((pares) => {
+      if (vivo) setMapa(new Map(pares));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [clave]);
+  return mapa;
 }

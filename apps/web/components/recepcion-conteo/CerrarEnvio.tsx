@@ -1,6 +1,7 @@
 "use client";
 
-import { useMargenObjetivo } from "@/components/ReglasDePrecio";
+import { useRasgosDePrendas, useReglasDePrecio } from "@/components/ReglasDePrecio";
+import { margenObjetivo } from "@/lib/margen-por-rasgos";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Volver } from "@/components/ui/Volver";
@@ -131,7 +132,7 @@ export function CerrarEnvio({
   onCerrado: () => void;
 }) {
   // El objetivo de la regla del Admin (ADR-0700): con él se decide «Revisa el precio», como el ámbar de la línea de al lado.
-  const margenObjetivo = useMargenObjetivo();
+  const reglasDePrecio = useReglasDePrecio();
   // La misma cuenta del margen que la línea viva (sin IGV, con o sin factura): la propuesta se ofrece cuando la línea se pone ámbar.
   // Lo agregado que quedó en 0 no se guarda (la base hace lo mismo): Cerrar ya no lo ve, y solo avisa cuál fue.
   const lineas = lineasSinModelosEnCero(lineasConCeros);
@@ -171,6 +172,8 @@ export function CerrarEnvio({
   const [rechazosPrecio, setRechazosPrecio] = useState<Record<string, string>>({});
   const [prendasAbiertas, setPrendasAbiertas] = useState<ReadonlySet<string>>(new Set());
   const idsDeProductos = [...new Set(visibles.flatMap((l) => (l.conteo?.separado.prendas ?? []).map((p) => p.productoId)))].sort();
+  // ADR-0700: lo que tiene cada prenda, en una sola consulta, para que «Revisa el precio» mida contra SU objetivo y no contra la base sola.
+  const rasgosDePrendas = useRasgosDePrendas(idsDeProductos);
   useEffect(() => {
     let vivo = true;
     void leerPreciosDeCombinaciones(idsDeProductos, detalle.sede?.id ?? null).then((r) => {
@@ -900,7 +903,7 @@ export function CerrarEnvio({
               : null;
           const dudaAbierta = dudaFila && costosConfirmados[v]?.[claveFila] !== costoQueda ? dudaFila : null;
           const revisarPrecio =
-            prendaFila && editaCosto && !dudaAbierta ? pideRevisarAlRecibir({ precio: precioQueda, costo: costoQueda, costoAntes: antes ? leerCostoCierre(antes).valor : null, margenObjetivo }) : null;
+            prendaFila && editaCosto && !dudaAbierta ? pideRevisarAlRecibir({ precio: precioQueda, costo: costoQueda, costoAntes: antes ? leerCostoCierre(antes).valor : null, margenObjetivo: margenObjetivo(reglasDePrecio, rasgosDePrendas.get(prendaFila.productoId) ?? []) }) : null;
           const abiertaEsta = abierta && !!prendaFila && prendasALaVista.includes(prendaFila);
           const nombre = m?.nombre ?? nombreGrupo.split(" · ")[0];
           const det = m ? detalleDelModelo(g.lineas, m) : null;

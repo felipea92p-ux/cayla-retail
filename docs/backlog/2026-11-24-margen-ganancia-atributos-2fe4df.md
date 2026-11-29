@@ -22,7 +22,7 @@
   no tiene. Si la web llegara antes que la base, nada se cae (Configuración ▸ Precios dice que no pudo leer, la lista y las fichas miden con
   la base, Editar producto no dibuja las casillas, la IA usa la regla de fábrica), pero las casillas que se marquen en «Compré ropa» y en
   Nuevo producto no se guardarían (en Nuevo producto, con un aviso).
-- [ ] **La pantalla de Recibir** (la web de la actividad 4): en la hoja de la prenda nueva (`recepcion-envio/HojaPrenda.tsx`), mostrar lo que
+- [x] **La pantalla de Recibir** (la web de la actividad 4; hecha el 2026-11-29, ver `2026-11-29-product-pricing-process-4a6bf9.md`): en la hoja de la prenda nueva (`recepcion-envio/HojaPrenda.tsx`), mostrar lo que
   marcó quien compró, el sugerido con sus casillas, `LineaMargen` con `rasgos`, y mandar `rasgos` a la propuesta de la IA; leer `rasgos` y
   `precio_visto_afuera` en `leerLineaEnvio`. **Espera al PR #2001** (ADR-0699 toca esos mismos archivos).
 - [ ] **Calibrar los +3 %:** son una hipótesis. A los 3–6 meses de casillas guardadas, comparar el margen que se sostuvo (precio al que se
