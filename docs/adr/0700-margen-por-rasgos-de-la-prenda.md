@@ -213,6 +213,35 @@ puerta a marcar todo por costumbre (el «SE ROMPE SI» de arriba); (b) una consu
 SE ROMPE SI: un Admin apaga una casilla entre la compra y la recepción: deja de sumar (y de verse) aquí, aunque la base copie su código a la
 prenda, donde tampoco suma; si la prende otra vez, vuelve a contar en las dos.
 
+## Actualización 2026-11-29 (b): «¿Qué tiene esta prenda?» con ícono y lo que suma (versión A)
+
+Felipe pidió «un isotipo visual al costado de cada casilla y, al pasar el ratón, ver lo que significa», y después «algo más formidable con
+todas las mejoras». Se investigó (estudios de primas de precio, patrones de interfaz y una auditoría de la pieza), se dibujaron tres
+direcciones y Felipe eligió la A mirando la maqueta (`docs/maquetas/casillas-precio-2026-11/`). Decidió además que el desglose muestre el
+punto de partida **solo en soles** (sin el % de la base, por la decisión 5) y que la explicación al pasar el mouse sea **solo en estas casillas**.
+
+- **Cada casilla lleva su ícono** en su lente (`lib/rasgos-de-prenda.ts`, por código: Gem, Flame, Waves, PenTool, Spool, BadgeCheck; Asterisk
+  para las que crea el Admin) y la marcada se enciende (`vd-marca`).
+- **Su «?»** dice qué es, cómo reconocerla («Pregúntate: …», o de dónde sale la tela y la marca) y, con el costo, cuánto suma en soles en ESTA
+  prenda o a cuánto quedaría si la marcas; si el precio lo manda otra cosa (lo visto afuera, el piso), lo dice. Cierra con «el +3 % es un punto
+  de partida». Con mouse se abre también al pasar por la fila (`abrirAlPasar` de `AyudaCabecera`, solo aquí); el toque y el teclado siguen igual.
+- **La línea «Objetivo / Sugerido»** responde al marcar en «Compré ropa» y Editar producto (allí, con el costo más alto de sus tallas); su «?»
+  arma el precio desde el precio base, tramo por tramo (`desglosarSugerido`, los tramos suman exacto). En Nuevo producto no se dibuja: el
+  «Precio sugerido» ya está justo arriba. Ocupa su lugar desde el principio para que escribir el costo no empuje las casillas.
+- **Recibir** dibuja el ícono de cada casilla y el objetivo que da.
+
+**Sobre el 3 % (lo que se investigó):** ningún estudio da un tamaño por casilla. El único con tamaños es el modelo de precios de vestidos del IPC
+de EE. UU. (BLS: forro completo cerca de +14 %, pedrería +22 %, botones +7 %, marca de gama alta +48 %), que compara tiendas distintas y solo
+sirve para ordenar. La marca pesa más que la tela (Rao y Monroe 1989); «todos la piden» más que «hay poca» (Barton y otros 2022); la tendencia
+se vence (Caro y Gallien 2012). Quedan como decisión de Felipe, sin construir: pesos distintos por casilla (hipótesis ordenada por esa
+evidencia, sin datos de CAYLA), que «En tendencia» venza, y guardar con cada precio el sugerido que se vio para calibrar.
+
+DECIDÍ: el ícono y la explicación en la pieza única, con la cuenta pura y probada, sin migración.
+DESCARTÉ: (a) soles en cada placa (la dirección «El precio que se arma»): empuja a marcar de más y dos casillas iguales sumarían distinto a la
+vista; (b) tarjetas con una línea a la vista (dirección B): unos 430 px a 375; (c) abrir con hover todo «?» del ERP: pasa por /unificar.
+SE ROMPE SI: alguien lee los soles de un «?» como fijos: con el .90, dos casillas de igual puntaje suben distinto (S/ 1 y S/ 2), y el desglose
+lo muestra tramo por tramo.
+
 ## Lo que falta
 
 - **Producción:** al día. Las seis primeras desde el 2026-11-24 y `20261124201000` y `20261126211000` desde el 2026-11-26. Falta
