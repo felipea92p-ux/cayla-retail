@@ -205,6 +205,7 @@ Según CLAUDE.md, todo lo que toca dinero, stock o SUNAT espera el OK de Felipe.
 
 ### 21. La función vieja `abrir_produccion` crea órdenes sin fases que se cierran sin ningún avance
 **Severidad: Media · Estado: CONFIRMADO · Módulo: Taller**
+**Arreglo hecho:** `20261128233000` (ADR-0722, 2026-11-28); se ve en `pnpm pruebas:candado-produccion-y-anon`.
 **Dónde:** `retail.abrir_produccion` y `abrir_produccion_con_modelo_nuevo`, que tienen EXECUTE para `authenticated`. En `retail.cerrar_produccion`, el tope de prendas buenas solo se aplica si la orden tiene fases.
 - **Qué pasa:** Las dos solo preguntan por la sede, no por el módulo Producción. Una orden abierta por ahí no tiene fases, y al cerrarla el único freno es no pasar del doble del plan, plan que pone la misma persona.
 - **Cómo reproducirlo:** Un integrante del Taller sin el módulo Producción llama `abrir_produccion` con plan 100 y cierra con 200 buenas: el stock sube 200 sin ningún avance. `anon` también tiene EXECUTE, pero lo frena el chequeo de sede.
@@ -213,6 +214,7 @@ Según CLAUDE.md, todo lo que toca dinero, stock o SUNAT espera el OK de Felipe.
 
 ### 22. Cerrar, anular, revertir y marcar etapa no piden el módulo, y sin él se apagan los candados de la orden
 **Severidad: Media · Estado: CONFIRMADO · Módulo: Taller**
+**Arreglo hecho:** `20261128233000` (ADR-0722, 2026-11-28); se ve en `pnpm pruebas:candado-produccion-y-anon`.
 **Dónde:** `cerrar_produccion`, `anular_produccion`, `revertir_produccion`, `set_etapa_produccion`, `registrar_consumo_insumo`, `devolver_insumo_de_produccion` y `recibir_insumo`. También `fn_fases_de_orden`, que devuelve NULL a quien no puede leer la orden.
 - **Qué pasa:** Estas funciones solo piden la sede. Sin el módulo, `fn_fases_de_orden` devuelve NULL, y los candados de prendas afuera, de tela cortada y de costo de servicios no ven nada. Así se puede cerrar con 20 prendas en Costura, anular con prendas afuera, o meter el costo sin los servicios.
 - **Cómo reproducirlo:** Micaela, en el Taller con un rol sin Producción, llama `cerrar_produccion` con 20 prendas afuera: pasa. Con el rol Integrante, el mismo cierre se rechaza.
@@ -301,6 +303,7 @@ Según CLAUDE.md, todo lo que toca dinero, stock o SUNAT espera el OK de Felipe.
 
 ### 33. El rol sin sesión (`anon`) puede ejecutar funciones que guardan en los cuatro módulos
 **Severidad: Baja · Estado: CONFIRMADO · Módulo: Transversal**
+**Arreglo hecho:** `20261128233000` (ADR-0722, 2026-11-28); se ve en `pnpm pruebas:candado-produccion-y-anon`.
 **Dónde:** 71 de las 1.774 funciones security definer de `retail` tienen EXECUTE para PUBLIC. Entre ellas: `abrir_produccion`, `revertir_produccion`, `set_etapa_produccion`, `fn_proveedor_metricas_insumos`, `abrir_conteo`, `archivar_conteo_prueba`, `liquidar_prenda_danada`, `resolver_prenda_danada`, `registrar_movimiento_caja`, `anular_compra`, `registrar_pago_compra`, `recibir_compras`, `recibir_lote`, `desactivar_proveedor`, `reactivar_proveedor` y `archivar_adjunto_compra`. La causa: `0005_grants.sql` da permisos a `authenticated` pero nunca se los quita a PUBLIC.
 - **Qué pasa:** Hoy todas rechazan por dentro, pero la convención del repo es que el candado vaya en los permisos (ADR-0078, `20260922231700`). Además, `resolver_prenda_danada` le dice a alguien sin sesión si un id existe o no.
 - **Cómo reproducirlo:** `has_function_privilege('anon', …)` da verdadero. Una llamada sin sesión por REST devuelve un error de módulo, no «permission denied».

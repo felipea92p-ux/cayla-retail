@@ -897,6 +897,10 @@ export const PRUEBAS = [
   // y una dañada de CLAURE deja el Diario de CAYLA en 0. Con controles que deshacen la migración por partes. ROLLBACK.
   "pruebas:anular-venta-danada-a-cuarentena",
 
+  // Permisos de Producción y de quien no inició sesión (ADR-0722; auditoría 2026-11-28, N.º 21, 22 y 33): sin sesión solo las 5
+  // funciones públicas, las dos funciones viejas de abrir cerradas a la sesión y las siete de la orden piden el módulo. ROLLBACK.
+  "pruebas:candado-produccion-y-anon",
+
   // El token sigue al contenido (/chaos 2026-10-13): en las diez funciones de Ventas y Caja con p_token, el mismo token
   // con otro contenido se rechaza (token_reusado), el resolver dice «hecho» o «no llegó» (definitivo) y espera al envío
   // que todavía guarda. Con controles. Cada caso: ROLLBACK (la concurrencia, dos sesiones que terminan en ROLLBACK).
