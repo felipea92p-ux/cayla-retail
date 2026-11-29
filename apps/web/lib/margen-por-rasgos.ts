@@ -326,6 +326,47 @@ export function sugerirPrecio(e: {
   return { precio, regla, margen, desde, techo, motivo };
 }
 
+/** Lo que suma una casilla en el desglose del sugerido: sus puntos de margen y, a este costo, los soles que sube el precio de la regla. */
+export type TramoDelSugerido = { codigo: Rasgo; nombre: string; puntos: number; soles: number };
+
+/** Cómo se arma el precio de la regla: desde el de la base, casilla por casilla. `null` sin costo o si ningún precio hasta el tope lo logra. */
+export type DesgloseDelSugerido = { base: number; tramos: TramoDelSugerido[]; regla: number; margen: number };
+
+/**
+ * El precio de la regla (base + casillas) armado tramo por tramo, en el orden de la lista del Admin (no en el que se marcaron): cada tramo es lo
+ * que sube el precio al sumar esa casilla a las anteriores, así que los tramos suman exacto la regla menos la base. Una casilla que ya no cabe
+ * bajo el tope de 75 % suma 0 puntos. Con el .90, dos casillas de igual puntaje pueden subir distinto (S/ 1 y S/ 2): lo dice el «?», no la placa.
+ * No dice qué precio se sugiere al final (lo de afuera o el piso pueden mandar): eso es `sugerirPrecio`.
+ */
+export function desglosarSugerido(e: { costo: number; reglas: ReglasDePrecio; rasgos: Iterable<Rasgo> }): DesgloseDelSugerido | null {
+  const tiene = new Set(e.rasgos);
+  const base = precioConMargen(e.costo, e.reglas.margenBase);
+  if (base === null) return null;
+  let margen = Math.min(MARGEN_TOPE, e.reglas.margenBase);
+  let antes = base;
+  const tramos: TramoDelSugerido[] = [];
+  for (const c of e.reglas.casillas) {
+    if (!tiene.has(c.codigo)) continue;
+    const siguiente = Math.min(MARGEN_TOPE, margen + c.puntos);
+    const precio = precioConMargen(e.costo, siguiente);
+    if (precio === null) return null;
+    tramos.push({ codigo: c.codigo, nombre: c.nombre, puntos: siguiente - margen, soles: Math.round((precio - antes) * 100) / 100 });
+    margen = siguiente;
+    antes = precio;
+  }
+  return { base, tramos, regla: antes, margen };
+}
+
+/**
+ * El precio de la regla si además se marcara esta casilla (para el «?» de una casilla sin marcar). `null` sin costo, si la casilla no está en la
+ * lista prendida o si ya está marcada.
+ */
+export function precioSiSeMarca(e: { costo: number; reglas: ReglasDePrecio; rasgos: Iterable<Rasgo>; codigo: Rasgo }): number | null {
+  const tiene = new Set(e.rasgos);
+  if (tiene.has(e.codigo) || !e.reglas.casillas.some((c) => c.codigo === e.codigo)) return null;
+  return precioConMargen(e.costo, margenObjetivo(e.reglas, [...tiene, e.codigo]));
+}
+
 /**
  * La rebaja más grande, en % entero, que este precio aguanta sin perder, con el precio rebajado hacia abajo al S/ 0.10 como en caja
  * (ADR-0403). Es casi el mismo número que el margen: con 33 % de margen, una rebaja de 35 % ya pierde. `null` sin costo o sin precio.
