@@ -16,7 +16,6 @@ import {
   aplicarDescuentoMonto,
   descuentoResultante,
   conDescuentoDeCampana,
-  necesitaArgumentoEscrito,
   type CampanaLinea,
   type DetalleDescuento,
   type ModoDescuento,
@@ -124,33 +123,4 @@ export function descuentoParaGuardar(l: LineaDescontada): {
     motivo_descuento_detalle: l.razonDescuento === "otro" ? l.razonDescuentoOtro || undefined : undefined,
     argumento_descuento: l.argumentoDescuento || undefined,
   };
-}
-
-/** ¿El descuento que se está por aplicar pide el argumento escrito en alguna prenda? (donde gana la campaña no cuenta). */
-export function pideArgumento(lineas: readonly LineaDescontada[], modo: ModoDescuento, valor: number, claves: readonly string[]): boolean {
-  // El motivo no cambia cuánto se descuenta: se prueba sin él.
-  const vistas = aplicarAlApartado(lineas, modo, valor, claves, { razon: "", razonOtro: "", argumento: "" });
-  return lineas.some((l) => {
-    const d = vistas[l.varianteId];
-    return d !== undefined && claves.includes(l.varianteId) && necesitaArgumentoEscrito(l.precioUnitario, d.unitario);
-  });
-}
-
-/** Cómo quedan las líneas si se aplica ahora: para el «Queda S/ …» de la hoja, antes de tocar «Aplicar». */
-export function lineasSiSeAplica(
-  lineas: readonly LineaDescontada[],
-  prendas: ReadonlyMap<string, PrendaDescontable>,
-  modo: ModoDescuento,
-  valor: number,
-  claves: readonly string[],
-  detalle: DetalleDescuento,
-): LineaDescontada[] {
-  const nuevos = aplicarAlApartado(lineas, modo, valor, claves, detalle);
-  return lineas.map((l) => {
-    const p = prendas.get(l.varianteId);
-    if (!p) return l;
-    // Las no elegidas conservan lo suyo; las elegidas, lo nuevo (o la campaña, si gana).
-    if (!claves.includes(l.varianteId)) return l;
-    return lineaDescontada(p, l.cantidad, nuevos[l.varianteId] ?? null);
-  });
 }
