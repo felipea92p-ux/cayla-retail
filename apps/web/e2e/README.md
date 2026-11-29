@@ -7,6 +7,7 @@ cobrar, devolver con nota de crédito, trasladar y cerrar la caja. El porqué, c
 | Prueba | Qué exige |
 |---|---|
 | `vender.e2e.ts` | Una venta en efectivo con boleta en Tienda Lima: una venta nueva, sus pagos suman lo vendido, la prenda sale del piso, la boleta queda pendiente (nada sale a SUNAT) y la caja espera ese efectivo. |
+| `vender-celular.e2e.ts` | La misma venta a 375 px, con Yape y efectivo: los dos pagos suman lo vendido, la caja espera solo el efectivo (el Yape no entra al cajón) y la página no se desborda a lo ancho. |
 
 Cada prueba, además, saca la foto de las invariantes de `/chaos` (`scripts/chaos/invariantes.mjs`) antes de empezar y falla si
 al terminar hay una violación nueva (`fixtures.ts`). Y corta en el navegador todo pedido que no vaya a esta máquina.
