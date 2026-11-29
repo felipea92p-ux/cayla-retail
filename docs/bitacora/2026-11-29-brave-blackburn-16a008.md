@@ -1,0 +1,4 @@
+## 2026-11-29 (Cuánto acierta el plan de campaña, ADR-0695)
+Qué hice: una medida pura de cuánto acierta un pronóstico (sesgo con signo, error ponderado por lo vendido y lo que pone el azar al lado, desde 30 ventas, con las agotadas aparte) y la sección «¿Cuánto acertó el plan?» en Plan de campaña ▸ Resultados, que sale al terminar una campaña; en curso, una nota dice qué día.
+Por qué así: con 1 o 2 ventas por prenda, MAPE explota y hasta un pronóstico perfecto falla 55–74 %; por categoría, ponderado y con el azar al lado, la cifra dice algo del plan y no de la suerte. Las agotadas no se botan sin más: ahí faltó stock, no clientes.
+Felipe se lleva: la cifra aparece recién cuando cierre «Diciembre 2026» (el 1 ene). Medir el motor de demanda de Producción quedó fuera, como él decidió; cuando haga falta, no pide migración.

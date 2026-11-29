@@ -8,7 +8,8 @@
 //   · Agotada = la categoría se vendió en la campaña y, al cerrar lo medido, quedó en cero en esa tienda (sin Cuarentena).
 //   · Lo que sobró = lo vendido en los 60 días después de la campaña: lo cobrado ÷ lo que valía a precio de etiqueta.
 
-import { fraseDeLoReal } from "./plan-compra-reglas";
+import { medirAcierto, MINIMO_UNIDADES, type Acierto } from "./acierto-pronostico-reglas";
+import { enteroES, fraseDeLoReal } from "./plan-compra-reglas";
 import type { LecturaPropuesta } from "./plan-compra-propuesta";
 
 export const RPC_RESULTADOS = "fn_plan_compra_resultados";
@@ -462,4 +463,84 @@ export function contraLaCampanaPasada(p: LecturaPropuesta | null, categoriaId: s
   const hechos = p.categorias.get(categoriaId) ?? [];
   const unidades = hechos.filter((h) => conDato.some((t) => t.id === h.tienda)).reduce((a, h) => a + h.previa, 0);
   return { desde: p.previa.desde, hasta: p.previa.hasta, unidades, conDato: conDato.map((t) => t.nombre), sinDato: tiendas.filter((t) => !t.previaDisponible).map((t) => t.nombre) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Al terminar: cuánto acertó el plan (ADR-0695, Felipe 2026-11-23: «una cifra en Resultados, con las agotadas aparte»)
+// ---------------------------------------------------------------------------------------------------------------------
+//
+// Por categoría y para toda CAYLA (el plan es de toda CAYLA): el «normal» de cada categoría contra lo vendido en todas las tiendas, la misma
+// vara de «¿Cómo va?». Con un bueno que triplica al normal, vender por encima del normal es lo esperable: por eso va también cuántas cayeron
+// entre el flojo y el bueno. Una categoría que se agotó en alguna tienda va aparte (su venta real es solo un piso). La cuenta, en
+// lib/acierto-pronostico-reglas.ts.
+
+export type AciertoDelPlan =
+  | { estado: "por-terminar"; /** El día en que sale la cifra: el siguiente al último de la campaña. */ saleEl: string }
+  | { estado: "sin-plan" }
+  | { estado: "medido"; acierto: Acierto; /** De las que cuentan, cuántas vendieron entre el flojo y el bueno. */ dentroDelRango: number };
+
+/** El día en que sale la cifra del acierto: el siguiente al último de la campaña. */
+export const aciertoSaleEl = (r: Pick<LecturaResultados, "plan">): string => sumarDias(r.plan.hasta, 1);
+
+export function aciertoDelPlan(r: LecturaResultados): AciertoDelPlan {
+  if (r.lineas.size === 0) return { estado: "sin-plan" };
+  if (momentoDeResultados(r) !== "terminada") return { estado: "por-terminar", saleEl: aciertoSaleEl(r) };
+  const vendidas = new Map<string, number>();
+  for (const f of r.filas) vendidas.set(f.categoria, (vendidas.get(f.categoria) ?? 0) + f.unidades);
+  const agotadas = new Set(r.agotadas.map((a) => a.categoria));
+  let dentroDelRango = 0;
+  const pares = [...r.lineas.entries()].map(([c, l]) => {
+    const real = vendidas.get(c) ?? 0;
+    if (!agotadas.has(c) && real >= l.flojo && real <= l.bueno) dentroDelRango++;
+    return { clave: c, pronostico: l.normal, real, censurada: agotadas.has(c) };
+  });
+  return { estado: "medido", acierto: medirAcierto(pares), dentroDelRango };
+}
+
+export type TextosDelAcierto = {
+  /** «El plan se pasó», «El plan se quedó corto» o «El plan le atinó» (el nombre de la cifra). */
+  titular: string;
+  /** Cuánto, sin signo: el signo ya lo dice el titular. */
+  sesgo: string;
+  bajoTitular: string;
+  /** El error por categoría, «18 %». */
+  error: string;
+  bajoError: string;
+  /** Cuántas cayeron entre el flojo y el bueno: «3 de 4». */
+  rango: string;
+  agotadas: { valor: string; unidad: string; texto: string };
+  /** Con poca venta, en vez de la cifra: cuánto falta. null si la cifra habla. */
+  poca: string | null;
+};
+
+const pctEntero = (x: number | null) => `${Math.round(Math.abs(x ?? 0) * 100)} %`;
+const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
+
+/** «Polos, Jeans, Casacas y 2 más». */
+function nombrarHastaTres(nombres: readonly string[]): string {
+  if (nombres.length <= 1) return nombres.join("");
+  if (nombres.length <= 3) return `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+  return `${nombres.slice(0, 3).join(", ")} y ${nombres.length - 3} más`;
+}
+
+/** Las frases de la sección, cortas (una línea de 8 palabras o menos por tarjeta): lo que explica va en su «?». */
+export function textosDelAcierto(r: LecturaResultados, a: Extract<AciertoDelPlan, { estado: "medido" }>): TextosDelAcierto {
+  const { acierto } = a;
+  const nombre = (c: string) => r.categorias.get(c)?.nombre ?? "una categoría";
+  const cortas = acierto.censuradas.filter((c) => c.cortoSeguro).map((c) => nombre(c.clave));
+  const n = acierto.censuradas.length;
+  return {
+    titular: acierto.veredicto === "se-paso" ? "El plan se pasó" : acierto.veredicto === "se-quedo-corto" ? "El plan se quedó corto" : "El plan le atinó",
+    sesgo: pctEntero(acierto.sesgo),
+    bajoTitular: `Esperaba ${enteroES.format(acierto.pronosticado)} y se vendieron ${enteroES.format(acierto.unidades)}.`,
+    error: pctEntero(acierto.error),
+    bajoError: `El azar solo explica ${pctEntero(acierto.pisoDelAzar)}.`,
+    rango: `${a.dentroDelRango} de ${acierto.medidas}`,
+    agotadas: {
+      valor: enteroES.format(n),
+      unidad: plural(n, "categoría", "categorías"),
+      texto: n === 0 ? "Todas cuentan en la cifra." : cortas.length > 0 ? `En ${nombrarHastaTres(cortas)} el plan quedó corto.` : "No cuentan en la cifra.",
+    },
+    poca: acierto.habla ? null : `Con ${enteroES.format(acierto.unidades)} ${plural(acierto.unidades, "venta", "ventas")} no se puede medir; hacen falta ${MINIMO_UNIDADES}.`,
+  };
 }
