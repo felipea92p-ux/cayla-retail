@@ -2,7 +2,7 @@
   "guia": "vender.apartados",
   "ruta": "/vender/apartados",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 177,
+  "total": 180,
   "controles": {
     "components/BilleteRapido.tsx": [
       "button «{`Sumar S/${valor}»"
@@ -55,6 +55,8 @@
       "button «{`Editar: ${titulo.toLowerCase()}»",
       "button «Está en Pendientes»",
       "button «→() => agregar(v.varianteId)»",
+      "Boton «{preguntaSede.si}»",
+      "Boton «{preguntaSede.cambiar}»",
       "button «Escanear la etiqueta con la cámara»",
       "button «{codigoPrenda(h)}»",
       "button «Pedir a»",
