@@ -297,7 +297,7 @@ jobs:
       - name: Bitácora, backlog y auditorías, una entrada por archivo
         if: ${{ !cancelled() }}
         run: |
-          node --test scripts/docs/entradas-por-archivo.test.mjs scripts/ci/alcance.test.mjs scripts/ci/caminos-del-dinero.test.mjs scripts/ci/pruebas-postgres.test.mjs
+          node --test scripts/docs/entradas-por-archivo.test.mjs scripts/ci/alcance.test.mjs scripts/ci/caminos-del-dinero.test.mjs scripts/ci/rojos-caminos-dinero.test.mjs scripts/ci/pruebas-postgres.test.mjs
           node scripts/docs/entradas-por-archivo.mjs
 
       # El escáner de sugerencias (skill `/sugerir`, ADR-0290): `apps/web/lib/sugerir.test.ts` lo importa como la única definición

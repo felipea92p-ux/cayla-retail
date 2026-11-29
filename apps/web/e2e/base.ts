@@ -176,6 +176,6 @@ export function invariantesNuevas(foto: ReturnType<typeof fotoDe>): string[] {
     .filter((r) => r.estado !== "limpia")
     .map((r) => {
       const inv = INVARIANTES.find((i) => i.id === r.id);
-      return r.estado === "error" ? `${r.id} no se pudo mirar: ${r.mensaje}` : `${r.id} · ${inv?.nombre ?? ""}: ${r.filas.length} nueva(s)`;
+      return r.estado === "error" ? `${r.id} no se pudo mirar: ${r.mensaje}` : `${r.id} (${inv?.nombre ?? "sin nombre"}): ${r.filas.length} nueva(s)`;
     });
 }
