@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
     "typecheck": "tsc --noEmit",
     "responsive:check": "node responsive/cli.mjs",
     "responsive:barrido": "node responsive/barrido.mjs",
@@ -56,6 +57,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

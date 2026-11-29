@@ -69,8 +69,9 @@ const config: KnipConfig = {
         "{app,components,lib}/**/*.{ts,tsx,css}!",
         "public/**/*.js!",
         "*.{ts,mjs,js}!",
-        // Las herramientas de desarrollo (/tema, /unificar, /guia, /multi-view-responsive): solo en la corrida normal.
-        "{tema,unificar,guias,responsive}/**/*.{ts,tsx,mjs,js,css}",
+        // Las herramientas de desarrollo (/tema, /unificar, /guia, /multi-view-responsive) y las pruebas de punta a punta del dinero
+        // (`e2e/`, ADR-0723): solo en la corrida normal.
+        "{tema,unificar,guias,responsive,e2e}/**/*.{ts,tsx,mjs,js,css}",
       ],
       // Archivos que existen PARA las pruebas: los registros de deuda que leen sus candados y los datos de prueba compartidos. En
       // producción no son sobrantes; en la corrida normal no hace falta perdonarlos (los importan sus pruebas), y perdonarlos ahí
