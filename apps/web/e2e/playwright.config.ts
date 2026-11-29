@@ -27,10 +27,14 @@ export default defineConfig({
   // Un reintento en el CI: una prueba que pasa a la segunda sale como «flaky» en el informe y el job queda verde, así que los rojos
   // que se cuentan para decidir si el check pasa a obligatorio (ADR-0723) son los que fallaron dos veces seguidas.
   retries: enCi ? 1 : 0,
-  timeout: 90_000,
-  expect: { timeout: 15_000 },
+  // Más holgura en el CI: con `next dev`, la primera vez que se abre cada pantalla (o se llama cada ruta de la API) se compila.
+  timeout: enCi ? 180_000 : 90_000,
+  expect: { timeout: enCi ? 30_000 : 15_000 },
   forbidOnly: enCi,
-  reporter: enCi ? [["github"], ["list"], ["html", { open: "never", outputFolder: ".informe" }]] : [["list"]],
+  // En el CI, además, el informe en JSON del que sale el resumen de la corrida (cuántas pasaron, fallaron o pasaron al reintento).
+  reporter: enCi
+    ? [["github"], ["list"], ["html", { open: "never", outputFolder: ".informe/html" }], ["json", { outputFile: ".informe/resultado.json" }]]
+    : [["list"]],
   use: {
     ...devices["Desktop Chrome"],
     baseURL: BASE_URL,
@@ -42,7 +46,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     video: "off",
-    actionTimeout: 15_000,
-    navigationTimeout: 60_000,
+    actionTimeout: enCi ? 30_000 : 15_000,
+    navigationTimeout: enCi ? 120_000 : 60_000,
   },
 });

@@ -43,10 +43,16 @@
  * `compilar_tienda=si|no` (ADR-0408): lo mismo para la tienda online (`apps/tienda`), la app aparte de los clientes. Un PR que
  * solo toca el ERP no la compila, y uno que solo toca la tienda no compila el ERP. En un push a `main` es `no`: el PR ya la
  * compiló sobre el mismo árbol (strict). Ante la duda, `si`.
+ *
+ * `caminos_dinero=si|no` (ADR-0723): si corren las pruebas de navegador de los caminos del dinero (`apps/web/e2e/`). Lo decide
+ * `caminos-del-dinero.mjs` por lo que de verdad usan Vender, Caja, Devoluciones y Traslados (imports, rutas de la API, funciones
+ * de la base), no por carpetas. Solo en un PR: el check es informativo y no corre en la cola ni en `main`. Ante la duda, `si`.
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { leerWeb } from "../focus/escanear.mjs";
+import { tocaLosCaminos } from "./caminos-del-dinero.mjs";
 
 const SOLO_DOCUMENTOS = [/^docs\//, /\.md$/, /^\.claude\//, /^\.agents\//, /^graphify-out\//];
 const WEB = /^apps\/web\//;
@@ -126,17 +132,31 @@ function git(...args) {
   return execFileSync("git", args, { encoding: "utf8" });
 }
 
+/** ¿Corren las pruebas del dinero? Lee `apps/web` del árbol del PR. Si algo falla al leer, `si`: nunca se salta por no saber. */
+function caminosDelDinero(archivos) {
+  try {
+    const { toca, motivo } = tocaLosCaminos(archivos, { archivos: leerWeb("."), leer: (r) => (existsSync(r) ? readFileSync(r, "utf8") : null) });
+    console.log(`  caminos del dinero «${toca ? "si" : "no"}»: ${motivo}`);
+    return toca ? "si" : "no";
+  } catch (e) {
+    console.log(`  caminos del dinero «si»: no se pudo leer el grafo (${e.message})`);
+    return "si";
+  }
+}
+
 function main() {
   let alcance = "completo";
   let verificar = "si";
   let compilar = "si";
   let compilarTienda = "si";
+  let caminosDinero = "no";
   let ultimoMotivo = "";
   if (seMideComoPr(process.env.GITHUB_EVENT_NAME)) {
     const archivos = archivosDelPr();
     alcance = clasificar(archivos);
     compilar = compilaLaWeb(archivos) ? "si" : "no";
     compilarTienda = compilaLaTienda(archivos) ? "si" : "no";
+    if (process.env.GITHUB_EVENT_NAME === "pull_request") caminosDinero = caminosDelDinero(archivos);
     const donde = process.env.GITHUB_EVENT_NAME === "merge_group" ? "en la cola de fusión, " : "";
     console.log(`${donde}${archivos.length} archivo(s) cambiados contra main → alcance «${alcance}», compilar «${compilar}», compilar la tienda «${compilarTienda}»`);
     if (alcance === "completo") {
@@ -159,7 +179,9 @@ function main() {
   } else {
     console.log(`evento «${process.env.GITHUB_EVENT_NAME ?? "local"}» → alcance «completo»`);
   }
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `alcance=${alcance}\nverificar=${verificar}\ncompilar=${compilar}\ncompilar_tienda=${compilarTienda}\n`);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `alcance=${alcance}\nverificar=${verificar}\ncompilar=${compilar}\ncompilar_tienda=${compilarTienda}\ncaminos_dinero=${caminosDinero}\n`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

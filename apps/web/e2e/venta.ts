@@ -62,7 +62,7 @@ export const estadoDe = (comprobanteId: string) => filas<{ estado: string }>(`se
  * guardar (Vender lo pide al cobrar; una devolución, al aprobarla), así que se espera a que llegue la respuesta.
  */
 export async function esperarAceptadoUnaVez(comprobante: Comprobante) {
-  await expect.poll(() => estadoDe(comprobante.id), { message: `${comprobante.serie}-${comprobante.numero} aceptado por el Lucode falso`, timeout: 30_000 }).toBe("aceptado");
+  await expect.poll(() => estadoDe(comprobante.id), { message: `${comprobante.serie}-${comprobante.numero} aceptado por el Lucode falso`, timeout: 60_000 }).toBe("aceptado");
   expect(await enviosDe(comprobante.serie, comprobante.numero), `${comprobante.serie}-${comprobante.numero} se envió una sola vez`).toBe(1);
 }
 
