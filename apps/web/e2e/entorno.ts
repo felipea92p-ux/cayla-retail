@@ -11,16 +11,24 @@ export const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 /** El contenedor de Postgres de esa misma base: de aquí se lee lo que la pantalla escribió. */
 export const CONTENEDOR = process.env.E2E_DB_CONTENEDOR ?? "supabase_db_cayla-retail";
 
+/**
+ * El Lucode FALSO (ADR-0378) que recibe las boletas y notas de crédito en lugar de SUNAT. El ERP tiene que correr con
+ * `LUCODE_TOKEN=falso` y `LUCODE_URL_LOCAL` apuntando aquí (e2e/README.md); sin eso, el comprobante queda sin enviar y la prueba lo dice.
+ */
+export const LUCODE_FALSO = process.env.E2E_LUCODE_URL ?? "http://127.0.0.1:4790";
+
 /** `chrome` usa el Chrome que trae el runner de GitHub (no se baja nada); vacío, el Chromium de Playwright. */
 export const CANAL = process.env.E2E_NAVEGADOR_CANAL || undefined;
 
 /** La clave de las cuentas del seed (`supabase/seed.sql`). Es de la base local, a propósito obvia. */
 export const CLAVE_DEL_SEED = "cayla-local";
 
-/** Las cuentas del seed que usan las pruebas. Felipe es Admin y Líder; Sandra, la segunda líder (aprueba lo que Felipe registra). */
+/**
+ * Las cuentas del seed que usan las pruebas. Felipe es Admin y Líder: firma sin la lista de turno (que en la base local no existe,
+ * porque es de Dynamic) y registra y aprueba una devolución en un paso. Una prueba que necesite otra cuenta la suma aquí.
+ */
 export const CUENTAS = {
   felipe: { correo: "felipe@cayla.local", authId: "22222222-2222-4222-8222-000000000001" },
-  sandra: { correo: "sandra@cayla.local", authId: "22222222-2222-4222-8222-000000000005" },
 } as const;
 export type Cuenta = keyof typeof CUENTAS;
 

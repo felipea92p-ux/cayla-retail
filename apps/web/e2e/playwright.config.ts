@@ -5,7 +5,7 @@
 // lo que cambió (antes y después), nunca un número fijo: así se pueden repetir sobre la misma base.
 
 import { defineConfig, devices } from "@playwright/test";
-import { BASE_URL, CANAL } from "./entorno";
+import { BASE_URL, CANAL, LUCODE_FALSO } from "./entorno";
 
 const enCi = process.env.CI === "true";
 
@@ -14,6 +14,14 @@ export default defineConfig({
   testMatch: "**/*.e2e.ts",
   outputDir: ".resultados",
   globalSetup: "./arranque.ts",
+  // El Lucode FALSO del ADR-0378 (`scripts/pruebas/lucode_falso.mjs`): acepta cada boleta y nota de crédito desde esta máquina y
+  // anota cada envío. El ERP lo usa solo con `next dev` y hacia localhost (`lib/lucode.ts`), así que nada llega a SUNAT.
+  webServer: {
+    command: `node ../../../scripts/pruebas/lucode_falso.mjs --puerto ${new URL(LUCODE_FALSO).port}`,
+    url: `${LUCODE_FALSO}/__registro`,
+    reuseExistingServer: !enCi,
+    stdout: "ignore",
+  },
   fullyParallel: false,
   workers: 1,
   // Un reintento en el CI: una prueba que pasa a la segunda sale como «flaky» en el informe y el job queda verde, así que los rojos

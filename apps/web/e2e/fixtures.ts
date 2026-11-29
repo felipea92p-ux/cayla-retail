@@ -3,7 +3,7 @@
 // `abrir(cuenta, sede)` da una pestaña ya con sesión y parada en la sede pedida (la misma cookie que pone el selector de la
 // cabecera), con dos vigías:
 //   · LA RED. Todo pedido del navegador que no vaya a esta máquina se corta y se anota en el informe. Del lado del servidor no
-//     sale nada porque el ERP corre sin `LUCODE_TOKEN` ni proveedor de padrón: el comprobante queda «pendiente de enviar».
+//     sale nada: los comprobantes van al Lucode FALSO de esta máquina (ADR-0378) y el padrón está apagado (`PADRON_SUNAT_PUBLICO=no`).
 //   · LA BASE. Antes de la prueba se saca la foto de las invariantes de /chaos y, al terminar, se exige que no haya ninguna
 //     violación nueva: lo grave de un camino del dinero no es la pantalla caída, es el descuadre que nadie ve.
 

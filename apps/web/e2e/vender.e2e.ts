@@ -1,10 +1,11 @@
 // Vender y cobrar (ADR-0723): una clienta se lleva un vestido en Tienda Lima, paga en efectivo con S/ 200 y pide boleta sin dar
 // su DNI. Lo que se mira no es solo que la pantalla diga «listo», sino lo que quedó en la base: una venta, sus pagos que suman lo
-// vendido, la prenda que sale del piso, la boleta pendiente de enviar (nada salió a SUNAT) y la caja que espera ese efectivo.
+// vendido, la prenda que sale del piso, la boleta que sale una sola vez al Lucode falso (nada llega a SUNAT) y la caja que espera
+// ese efectivo.
 
 import { asegurarCajaAbierta, asegurarEnPiso, esperadoDeCaja, idDeSede, idDeVariante, ids, literal, stockEn } from "./base";
 import { expect, test } from "./fixtures";
-import { esperarBoletaPendiente, leerVenta, ventaNueva } from "./venta";
+import { esperarBoletaAceptada, leerVenta, ventaNueva } from "./venta";
 
 const SEDE = "Tienda Lima";
 const PRENDA = { sku: "VES-SOFI-NEG-M", boton: "Agregar Vestido Sofía Negro talla M", precio: 149.9 };
@@ -47,7 +48,7 @@ test("vender en efectivo con boleta: la venta, sus pagos, el stock, la boleta y 
   expect(venta.salidas, "la prenda sale del piso de venta por un movimiento").toEqual([{ tipo: "salida", cantidad: 1, sub: "piso_venta" }]);
   expect(stockEn(sede, variante, "piso_venta")).toBe(antes.piso - 1);
   expect(stockEn(sede, variante, "almacen_tienda")).toBe(antes.almacen);
-  esperarBoletaPendiente(venta.comprobantes, PRENDA.precio);
+  await esperarBoletaAceptada(venta.comprobantes, PRENDA.precio);
   expect(esperadoDeCaja(caja), "la caja espera el efectivo de la venta (no el vuelto)").toBeCloseTo(antes.esperado + PRENDA.precio, 2);
 
   // Y la pantalla queda lista para la siguiente clienta.

@@ -68,18 +68,51 @@ export function stockEn(sedeId: string, varianteId: string, parte: Parte): numbe
 }
 
 /**
+ * Deja al menos `cuantas` unidades en el almacén de la tienda. Si faltan, las suma con «Ajustar stock» (`ajustar_inventario`,
+ * motivo reposición): nunca se escribe en `stock` a mano. En el CI sobra el seed; en local, tras muchas corridas, se agota.
+ */
+export function asegurarEnAlmacen(sedeId: string, varianteId: string, cuantas: number) {
+  const faltan = cuantas - stockEn(sedeId, varianteId, "almacen_tienda");
+  if (faltan <= 0) return;
+  como(
+    "felipe",
+    `select retail.ajustar_inventario(${literal(sedeId)}, ${idDeParte(sedeId, "almacen_tienda")},
+       jsonb_build_array(jsonb_build_object('variante_id', ${literal(varianteId)}, 'cantidad', ${faltan})), 'reposicion', '[]'::jsonb,
+       false, 'Preparación de la prueba de punta a punta', gen_random_uuid());`,
+  );
+}
+
+/**
  * Deja al menos `cuantas` unidades en el piso de venta, bajándolas del almacén de la tienda con la misma función que usa
  * «Bajar al piso» (`mover_interno`): nunca se escribe en `stock` a mano. Es el punto de partida de una prueba, no la prueba.
  */
 export function asegurarEnPiso(sedeId: string, varianteId: string, cuantas: number) {
   const faltan = cuantas - stockEn(sedeId, varianteId, "piso_venta");
   if (faltan <= 0) return;
-  if (stockEn(sedeId, varianteId, "almacen_tienda") < faltan) throw new Error(`No queda en el almacén de la tienda con qué preparar la prueba (faltan ${faltan}).`);
+  asegurarEnAlmacen(sedeId, varianteId, faltan);
   como(
     "felipe",
     `select retail.mover_interno(${literal(sedeId)}, ${literal(varianteId)}, ${faltan}, ${idDeParte(sedeId, "almacen_tienda")},
        ${idDeParte(sedeId, "piso_venta")}, 'Preparación de la prueba de punta a punta', gen_random_uuid());`,
   );
+}
+
+/**
+ * Deja la sede con una serie de nota de crédito para boletas (empieza con B, como pide SUNAT). El seed no trae ninguna, y sin ella
+ * una devolución de una venta con boleta aceptada queda registrada pero no se aprueba. La registra un líder en Facturación con
+ * `registrar_serie_comprobante`; la prueba hace lo mismo, con la primera serie libre (una serie nunca se vuelve a usar).
+ */
+export function asegurarSerieDeNotaDeCredito(sedeId: string) {
+  const activa = valor(
+    `select serie from retail.series_comprobantes where ubicacion_id = ${literal(sedeId)} and tipo = 'nota_credito'
+        and archivada_at is null and left(serie, 1) = 'B'`,
+  );
+  if (activa) return;
+  const libre = valor(
+    `select s from generate_series(1, 99) n, lpad(n::text, 2, '0') d, concat('BC', d) s
+      where not exists (select 1 from retail.series_comprobantes where tipo = 'nota_credito' and serie = s) order by s limit 1`,
+  );
+  como("felipe", `select retail.registrar_serie_comprobante(${literal(sedeId)}, 'nota_credito', ${literal(libre ?? "BC99")}, 1);`);
 }
 
 /** La caja abierta de una sede, o `null`. */

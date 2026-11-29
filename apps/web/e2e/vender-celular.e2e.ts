@@ -5,7 +5,7 @@
 
 import { asegurarCajaAbierta, asegurarEnPiso, esperadoDeCaja, idDeSede, idDeVariante, ids, literal, stockEn } from "./base";
 import { expect, test } from "./fixtures";
-import { esperarBoletaPendiente, leerVenta, ventaNueva } from "./venta";
+import { esperarBoletaAceptada, leerVenta, ventaNueva } from "./venta";
 
 const SEDE = "Tienda Lima";
 const PRENDA = { sku: "FAL-RENA-BEI-M", boton: "Agregar Falda Renata Beige talla M", precio: 74.9 };
@@ -60,6 +60,6 @@ test("vender a 375 px con Yape y efectivo: los dos pagos suman lo vendido y la c
   ]);
   expect(venta.salidas).toEqual([{ tipo: "salida", cantidad: 1, sub: "piso_venta" }]);
   expect(stockEn(sede, variante, "piso_venta")).toBe(antes.piso - 1);
-  esperarBoletaPendiente(venta.comprobantes, PRENDA.precio);
+  await esperarBoletaAceptada(venta.comprobantes, PRENDA.precio);
   expect(esperadoDeCaja(caja), "la caja espera solo el efectivo: el Yape no entra al cajón").toBeCloseTo(antes.esperado + EFECTIVO, 2);
 });
