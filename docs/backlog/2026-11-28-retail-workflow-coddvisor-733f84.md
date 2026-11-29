@@ -1,4 +1,4 @@
-## 🔒 Producción pide el módulo y, sin sesión, solo cinco funciones (2026-11-28, ADR-0722)
+## 🔒 Producción pide el módulo y, sin sesión, solo cinco funciones (2026-11-28, ADR-0722) — PR #2069, migración EN PRODUCCIÓN
 
 ### Hecho
 
@@ -11,7 +11,9 @@
 
 ### Pendiente
 
-- [ ] **Pegar `20261128233000` en producción** (OK de Felipe): una parte, idempotente; aborta si alguna de las siete funciones cambió.
-  Después, refrescar el volcado del diccionario (`docs/datos/generado/COMO-REFRESCAR.md`). **No está en producción.**
+- [x] **`20261128233000` pegada en producción** (2026-11-28, con el OK de Felipe, antes de fusionar): una transacción por el conector;
+  su comprobación pasó y una lectura aparte dio las siete funciones con el módulo, las dos de abrir cerradas a la sesión, 5 para `anon`,
+  83 para `tienda_web` y 1 287 para `authenticated` (antes 1 289). El volcado de `docs/datos/generado/` no cambia: guarda firmas, no
+  cuerpos ni permisos.
 - [ ] El N.º 23 de la auditoría (traslados, conteos, ventas, apartados, cambios y devoluciones no preguntan el módulo en la base) sigue
   abierto.

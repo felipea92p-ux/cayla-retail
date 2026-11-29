@@ -1,6 +1,6 @@
 # ADR-0722 — Producción pide el módulo y, sin sesión, solo cinco funciones
 
-**Fecha:** 2026-11-28. **Estado:** aceptado en local; **sin pegar en producción** (se pega solo con el OK de Felipe). Migración
+**Fecha:** 2026-11-28. **Estado:** aceptado; **en producción desde el 2026-11-28** (pegada con el OK de Felipe, antes de fusionar el PR #2069). Migración
 `20261128233000_produccion_pide_el_modulo_y_anon_sin_funciones.sql`, prueba `pnpm pruebas:candado-produccion-y-anon`.
 
 ## Contexto
