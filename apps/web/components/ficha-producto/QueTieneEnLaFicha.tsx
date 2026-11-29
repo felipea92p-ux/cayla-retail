@@ -25,6 +25,8 @@ export function QueTieneEnLaFicha({
   firma,
   listo,
   motivoSinFirma,
+  costo,
+  tejido,
 }: {
   productoId: string;
   eleccion: EleccionDeRasgos;
@@ -33,6 +35,10 @@ export function QueTieneEnLaFicha({
   firma: () => Firma | null;
   listo: boolean;
   motivoSinFirma?: string | null;
+  /** El costo más alto de sus tallas (el mismo con que se mide el piso del precio): con él, «Objetivo / Sugerido» y los soles de cada «?». */
+  costo?: number | null;
+  /** El nombre del tejido de la ficha, para decir por qué llegó marcada la tela. */
+  tejido?: string | null;
 }) {
   const [guardando, setGuardando] = useState(false);
   const { casillas } = useReglasDePrecio();
@@ -63,7 +69,7 @@ export function QueTieneEnLaFicha({
     <div>
       <p className="campo-etiqueta">¿Qué tiene esta prenda?</p>
       <div className="mt-2 max-w-xl">
-        <QueTieneLaPrenda rasgos={rasgos} alCambiar={(r, v) => void cambiar(r, v)} guia="editar.que-tiene" disabled={guardando} />
+        <QueTieneLaPrenda rasgos={rasgos} alCambiar={(r, v) => void cambiar(r, v)} guia="editar.que-tiene" disabled={guardando} costo={costo} tejido={tejido} />
       </div>
     </div>
   );

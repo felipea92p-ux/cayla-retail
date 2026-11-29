@@ -7,7 +7,7 @@ import { useReglasDePrecio } from "@/components/ReglasDePrecio";
 import { Casilla } from "@/components/ui/Casilla";
 import { ParDato } from "@/components/ui/ParDato";
 import { soles } from "@/lib/compras-reglas";
-import { DE_DONDE_SALE, desglosarSugerido, precioSiSeMarca, sugerirPrecio, type Casilla as CasillaDePrecio, type DesgloseDelSugerido, type PrecioSugerido, type Rasgo, type ReglasDePrecio } from "@/lib/margen-por-rasgos";
+import { DE_DONDE_SALE, desglosarSugerido, margenObjetivo, precioSiSeMarca, sugerirPrecio, type Casilla as CasillaDePrecio, type DesgloseDelSugerido, type PrecioSugerido, type Rasgo, type ReglasDePrecio } from "@/lib/margen-por-rasgos";
 import { iconoDeRasgo, pieDeRasgo, preguntaDeRasgo, type IconoDeRasgo } from "@/lib/rasgos-de-prenda";
 
 // «¿Qué tiene esta prenda?» (ADR-0700): una sola pieza para «Compré ropa», Nuevo producto y Editar producto. Las casillas salen de la lista
@@ -29,6 +29,12 @@ const ICONOS: Readonly<Record<IconoDeRasgo, ComponentType<{ className?: string; 
   asterisk: Asterisk,
 };
 
+/** El ícono de una casilla (el de respaldo para las que crea el Admin), para dibujarlo fuera de la pieza: Recibir. */
+export function IconoDeRasgoDibujado({ codigo, className }: { codigo: Rasgo; className?: string }) {
+  const Icono = ICONOS[iconoDeRasgo(codigo)];
+  return <Icono className={className} aria-hidden />;
+}
+
 export function QueTieneLaPrenda({
   rasgos,
   alCambiar,
@@ -37,6 +43,7 @@ export function QueTieneLaPrenda({
   costo,
   afuera,
   tejido,
+  sinVeredicto = false,
 }: {
   rasgos: readonly Rasgo[];
   alCambiar: (rasgo: Rasgo, valor: boolean) => void;
@@ -49,6 +56,8 @@ export function QueTieneLaPrenda({
   afuera?: number | null;
   /** El nombre del tejido elegido, para decir por qué llegó marcada la tela. */
   tejido?: string | null;
+  /** Sin la línea «Objetivo / Sugerido»: la pantalla ya muestra el sugerido justo arriba (Nuevo producto, «Precio sugerido»). */
+  sinVeredicto?: boolean;
 }) {
   const reglas = useReglasDePrecio();
   const { casillas } = reglas;
@@ -58,7 +67,8 @@ export function QueTieneLaPrenda({
   const visibles = casillas.filter((c) => c.origen !== "por_marca" || rasgos.includes(c.codigo));
   return (
     <div role="group" aria-label="¿Qué tiene esta prenda?" className="@container" data-guia={guia}>
-      <Veredicto sugerido={sugerido} desglose={desglose} />
+      {/* Con `costo` en juego (aunque todavía vacío) la línea ocupa su lugar desde el principio: escribir el costo no empuja las casillas (ADR-0185). */}
+      {!sinVeredicto && costo !== undefined && <Veredicto objetivo={margenObjetivo(reglas, rasgos)} sugerido={sugerido} desglose={desglose} />}
       {visibles.length === 0 ? (
         <p className="text-sm text-secundario">El precio sale de tu margen base.</p>
       ) : (
@@ -157,8 +167,19 @@ function Renglon({
 }
 
 /** La línea que responde al marcar: el objetivo de margen y, con el costo, el precio que se sugiere; su «?» arma ese precio en soles. */
-function Veredicto({ sugerido, desglose }: { sugerido: PrecioSugerido | null; desglose: DesgloseDelSugerido | null }) {
-  if (!sugerido || !desglose) return null;
+function Veredicto({ objetivo, sugerido, desglose }: { objetivo: number; sugerido: PrecioSugerido | null; desglose: DesgloseDelSugerido | null }) {
+  if (!sugerido || !desglose) {
+    return (
+      <div className="vd-placa mb-3 flex items-end justify-between gap-4 rounded-campo px-4 py-2.5" data-sin-cascada>
+        <ParDato rotulo="Objetivo" grande>
+          <span className="tabular-nums">{objetivo} %</span>
+        </ParDato>
+        <ParDato rotulo="Sugerido" grande className="text-right">
+          <span className="text-tenue" title="Escribe el costo">—</span>
+        </ParDato>
+      </div>
+    );
+  }
   const razon =
     sugerido.motivo === "afuera"
       ? `La viste afuera: no la pasamos. Te sugerimos ${soles(sugerido.precio)}.`
