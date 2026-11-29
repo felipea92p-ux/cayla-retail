@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aciertoDelPlan,
   campanaParaResultados,
   cierre,
   contraLaCampanaPasada,
@@ -19,6 +20,7 @@ import {
   porFamilia,
   prendasQueMasVendieron,
   recuperoRealTotal,
+  textosDelAcierto,
   type LecturaResultados,
 } from "./plan-compra-resultados";
 import { fraseDeLoReal } from "./plan-compra-reglas";
@@ -325,5 +327,103 @@ describe("las señales llevan a Análisis ya buscando la categoría", () => {
   it("pide más → «Se está acabando»; impúlsala → «No se vende»; la categoría va codificada", () => {
     expect(enlaceAnalisis("pedir", "Aretes")).toBe("/gestion/analisis?vista=acaba&q=Aretes");
     expect(enlaceAnalisis("impulsar", "Ropa interior/Lencería")).toBe("/gestion/analisis?vista=nose&q=Ropa%20interior%2FLencer%C3%ADa");
+  });
+});
+
+describe("al terminar: cuánto acertó el plan (ADR-0695)", () => {
+  // Cuatro categorías con plan, contra lo vendido en todas las tiendas. Blusas se agotó en AQP: su venta real fue AL MENOS 70.
+  const medida = leerResultados({
+    ...CRUDO,
+    tiendas: [
+      { id: "tru", nombre: "Tienda TRU", unidades: 400, soles: 32000, base_unidades: 600 },
+      { id: "aqp", nombre: "Tienda AQP", unidades: 170, soles: 13600, base_unidades: null },
+    ],
+    filas: [
+      { u: "tru", c: "polos", p: "p1", color: "negro", unidades: 180, soles: 14400 },
+      { u: "aqp", c: "polos", p: null, color: null, unidades: 20, soles: 1600 },
+      { u: "tru", c: "jeans", p: "p2", color: "negro", unidades: 150, soles: 12000 },
+      { u: "aqp", c: "blusas", p: null, color: null, unidades: 70, soles: 5600 },
+      { u: "tru", c: "casacas", p: null, color: null, unidades: 70, soles: 5600 },
+      { u: "aqp", c: "faldas", p: null, color: null, unidades: 80, soles: 6400 },
+    ],
+    agotadas: [{ u: "aqp", c: "blusas" }],
+    lineas: [
+      { c: "polos", flojo: 150, normal: 250, bueno: 450, recupero_pct: 40 },
+      { c: "jeans", flojo: 120, normal: 200, bueno: 300, recupero_pct: 40 },
+      { c: "casacas", flojo: 50, normal: 80, bueno: 120, recupero_pct: 60 },
+      { c: "blusas", flojo: 30, normal: 50, bueno: 90, recupero_pct: 40 },
+    ],
+    categorias: [...CRUDO.categorias, { id: "blusas", nombre: "Blusas", familia: "ind" }, { id: "faldas", nombre: "Faldas", familia: "ind" }],
+  }) as LecturaResultados;
+
+  it("compara el normal de cada categoría con lo vendido en todas las tiendas; las agotadas, aparte", () => {
+    const a = aciertoDelPlan(medida);
+    expect(a.estado).toBe("medido");
+    if (a.estado !== "medido") return;
+    // Polos 250 vs 200, Jeans 200 vs 150, Casacas 80 vs 70: esperaba 530, se vendieron 420.
+    expect(a.acierto).toMatchObject({ unidades: 420, pronosticado: 530, medidas: 3, habla: true, veredicto: "se-paso" });
+    expect(a.acierto.sesgo).toBeCloseTo(110 / 420);
+    expect(a.acierto.error).toBeCloseTo(110 / 420);
+    expect(a.acierto.censuradas).toEqual([{ clave: "blusas", pronostico: 50, real: 70, cortoSeguro: true }]);
+    // Faldas se vendió sin plan: no hay pronóstico con qué comparar.
+    expect(a.acierto.censuradas.some((c) => c.clave === "faldas")).toBe(false);
+    // Polos (200) y Casacas (70) cayeron entre el flojo y el bueno; Jeans (150) también: las tres.
+    expect(a.dentroDelRango).toBe(3);
+  });
+
+  it("en palabras de tienda: se pasó, cuánto se equivocó, lo que explica el azar y las agotadas", () => {
+    const a = aciertoDelPlan(medida);
+    if (a.estado !== "medido") throw new Error("debía medir");
+    const t = textosDelAcierto(medida, a);
+    expect(t.titular).toBe("El plan se pasó");
+    expect(t.sesgo).toBe("26 %");
+    expect(t.bajoTitular).toBe("Esperaba 530 y se vendieron 420.");
+    expect(t.error).toBe("26 %");
+    expect(t.bajoError).toMatch(/^El azar solo explica \d+ %\.$/);
+    expect(t.rango).toBe("3 de 3");
+    expect(t.agotadas).toEqual({ valor: "1", unidad: "categoría", texto: "En Blusas el plan quedó corto." });
+    expect(t.poca).toBeNull();
+    // Poco texto a la vista (Felipe 2026-11-13): una línea de 8 palabras o menos por tarjeta.
+    for (const linea of [t.bajoTitular, t.bajoError, t.agotadas.texto]) expect(linea.split(" ").length).toBeLessThanOrEqual(8);
+  });
+
+  it("una diferencia que cabe en el azar es «le atinó», y sin agotadas todas cuentan", () => {
+    const justa = { ...medida, agotadas: [], lineas: new Map([["polos", { flojo: 150, normal: 205, bueno: 450, recuperoPct: 40 }]]) };
+    const a = aciertoDelPlan(justa);
+    if (a.estado !== "medido") throw new Error("debía medir");
+    const t = textosDelAcierto(justa, a);
+    expect(a.acierto.veredicto).toBe("dentro-del-azar");
+    expect(t.titular).toBe("El plan le atinó");
+    expect(t.sesgo).toBe("3 %");
+    expect(t.bajoTitular).toBe("Esperaba 205 y se vendieron 200.");
+    expect(t.agotadas).toEqual({ valor: "0", unidad: "categorías", texto: "Todas cuentan en la cifra." });
+    expect(t.rango).toBe("1 de 1");
+  });
+
+  it("con poca venta no da cifra: dice cuánto falta", () => {
+    // El fixture de siempre: Polos se agotó (310 contra 250) y Casacas no vendió nada.
+    const a = aciertoDelPlan(r);
+    if (a.estado !== "medido") throw new Error("debía medir");
+    expect(a.acierto.habla).toBe(false);
+    expect(textosDelAcierto(r, a).poca).toBe("Con 0 ventas no se puede medir; hacen falta 30.");
+    // Lo agotado se sigue diciendo en su tarjeta: Polos vendió 310 contra un normal de 250.
+    expect(textosDelAcierto(r, a).agotadas.texto).toBe("En Polos el plan quedó corto.");
+  });
+
+  it("sin plan no hay con qué comparar; antes de terminar, dice desde cuándo habrá cifra", () => {
+    expect(aciertoDelPlan({ ...r, lineas: new Map() })).toEqual({ estado: "sin-plan" });
+    expect(aciertoDelPlan({ ...r, hoy: "2026-12-20", medidoHasta: "2026-12-19" })).toEqual({ estado: "por-terminar", saleEl: "2026-12-26" });
+    expect(aciertoDelPlan({ ...r, hoy: "2026-12-01" })).toEqual({ estado: "por-terminar", saleEl: "2026-12-26" });
+  });
+
+  it("muchas agotadas cortas se nombran hasta tres", () => {
+    const varias = {
+      ...medida,
+      agotadas: ["polos", "jeans", "casacas", "blusas"].map((c) => ({ tienda: "tru", categoria: c })),
+      filas: ["polos", "jeans", "casacas", "blusas"].map((c) => ({ tienda: "tru", categoria: c, producto: null, color: null, unidades: 500, soles: 1, rebajadas: 0 })),
+    };
+    const a = aciertoDelPlan(varias);
+    if (a.estado !== "medido") throw new Error("debía medir");
+    expect(textosDelAcierto(varias, a).agotadas.texto).toBe("En Polos, Jeans, Casacas y 1 más el plan quedó corto.");
   });
 });
