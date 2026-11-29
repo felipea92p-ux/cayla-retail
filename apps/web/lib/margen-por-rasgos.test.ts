@@ -8,6 +8,7 @@ import {
   leerEleccionGuardada,
   leerReglas,
   leerReglasYListas,
+  leerRasgosPorPrenda,
   rasgosEfectivos,
   margenObjetivo,
   MARGEN_TOPE,
@@ -267,5 +268,18 @@ describe("lo que se guarda de una prenda en Catálogo (20261124201000: dos lista
     expect(leerEleccionGuardada([1])).toEqual({});
     const guardado = { p_marcados: ["nadie_la_tiene", "acabado_y_confeccion"], p_quitados: ["tela_que_se_nota"] };
     expect(guardar(leerEleccionGuardada({ marcados: ["acabado_y_confeccion", "nadie_la_tiene"], quitados: ["tela_que_se_nota"] }))).toEqual(guardado);
+  });
+});
+
+describe("leerRasgosPorPrenda: lo que tiene cada prenda, de una sola consulta", () => {
+  it("lee el objeto por id y salta lo que no es un código", () => {
+    const m = leerRasgosPorPrenda({ "p-1": ["nadie_la_tiene", 3, "marca_conocida"], "p-2": null, "p-3": [] });
+    expect(m.get("p-1")).toEqual(["nadie_la_tiene", "marca_conocida"]);
+    expect(m.get("p-2")).toEqual([]);
+    expect(m.get("p-3")).toEqual([]);
+  });
+  it("con una respuesta rota no inventa nada", () => {
+    expect(leerRasgosPorPrenda(null).size).toBe(0);
+    expect(leerRasgosPorPrenda(["p-1"]).size).toBe(0);
   });
 });

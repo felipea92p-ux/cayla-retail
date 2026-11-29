@@ -1,6 +1,6 @@
 "use client";
 
-import { useMargenObjetivo } from "@/components/ReglasDePrecio";
+import { useMargenObjetivo, useRasgosDePrendas } from "@/components/ReglasDePrecio";
 import { useEffect } from "react";
 import { CircleAlert } from "lucide-react";
 import { CampoTexto } from "@/components/ui/campos";
@@ -107,8 +107,9 @@ export function PrecioDePrenda({
   /** La hoja ya dice de qué prenda es (la de «Tallas y colores» de una sola): no se repite su nombre, solo el precio de hoy, y los campos van en una línea. */
   sinNombre?: boolean;
 }) {
-  // El objetivo de la regla del Admin (ADR-0700): con él se decide «Revisa el precio», como el ámbar de la línea de al lado.
-  const margenObjetivo = useMargenObjetivo();
+  // El objetivo de la regla del Admin con lo que tiene ESTA prenda (ADR-0700): con él se decide «Revisa el precio», como el ámbar de la línea de al lado.
+  const rasgos = useRasgosDePrendas([prenda.productoId]).get(prenda.productoId);
+  const margenObjetivo = useMargenObjetivo(rasgos);
   // La misma cuenta del margen que la línea viva (sin IGV, con o sin factura): la propuesta se ofrece cuando la línea se pone ámbar.
   const nombre = prenda.nombre ?? prenda.codigo ?? "la prenda";
   const alcance = editado?.alcance ?? ALCANCE_DE_FABRICA;
@@ -242,7 +243,7 @@ export function PrecioDePrenda({
             className={lado ? "col-span-2" : "basis-full"}
           />
         )}
-        {conCosto && !duda && <LineaMargen costo={costoQueQueda} precio={precioQueQueda} className={lado ? "col-span-2 -mt-1" : "basis-full"} />}
+        {conCosto && !duda && <LineaMargen costo={costoQueQueda} precio={precioQueQueda} rasgos={rasgos} className={lado ? "col-span-2 -mt-1" : "basis-full"} />}
         {conCosto && costo.sinReferencia && <p className={`text-sm text-taupe ${lado ? "col-span-2" : "basis-full"}`}>No pude comparar con lo de antes.</p>}
         <div className={lado ? "col-span-2" : undefined}>
           <span className="campo-etiqueta block">¿Dónde vale?</span>
