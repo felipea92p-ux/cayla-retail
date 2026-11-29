@@ -55,3 +55,7 @@ tema/.salida/
 unificar/.salida/
 # Guías interactivas (ADR-0389): capturas del recorredor.
 guias/.salida/
+# Pruebas de punta a punta del dinero (ADR-0723): las cookies de las cuentas del seed y lo que deja una prueba que falla.
+e2e/.sesion/
+e2e/.resultados/
+e2e/.informe/

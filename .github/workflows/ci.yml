@@ -71,6 +71,7 @@ jobs:
       verificar: ${{ steps.medir.outputs.verificar }}
       compilar: ${{ steps.medir.outputs.compilar }}
       compilar_tienda: ${{ steps.medir.outputs.compilar_tienda }}
+      caminos_dinero: ${{ steps.medir.outputs.caminos_dinero }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -296,7 +297,7 @@ jobs:
       - name: Bitácora, backlog y auditorías, una entrada por archivo
         if: ${{ !cancelled() }}
         run: |
-          node --test scripts/docs/entradas-por-archivo.test.mjs scripts/ci/alcance.test.mjs scripts/ci/pruebas-postgres.test.mjs
+          node --test scripts/docs/entradas-por-archivo.test.mjs scripts/ci/alcance.test.mjs scripts/ci/caminos-del-dinero.test.mjs scripts/ci/rojos-caminos-dinero.test.mjs scripts/ci/pruebas-postgres.test.mjs
           node scripts/docs/entradas-por-archivo.mjs
 
       # El escáner de sugerencias (skill `/sugerir`, ADR-0290): `apps/web/lib/sugerir.test.ts` lo importa como la única definición
@@ -382,6 +383,102 @@ jobs:
 
       - name: next build
         run: pnpm --filter web exec next build
+
+  # Las pruebas de punta a punta de los caminos del dinero (ADR-0723): un Chrome de verdad vende y cobra, devuelve con nota de
+  # crédito, traslada y cierra la caja, y después de cada camino mira la base (`apps/web/e2e/`). INFORMATIVO: este job NO está en
+  # el ruleset `main-protegida`, así que un rojo se ve pero no frena la fusión. Durante dos semanas se cuenta cada rojo (¿falso o
+  # real?) y el ADR dice cuándo pasa a obligatorio. Solo en un PR (ni en la cola ni en `main`) y solo si `alcance` ve tocado algo
+  # que esas pantallas usan (`scripts/ci/caminos-del-dinero.mjs`).
+  #
+  # La base es desechable, del seed (datos inventados), pero CON login y API (las pruebas de Postgres los apagan: el navegador los
+  # necesita). El ERP corre con `next dev` porque el Lucode FALSO del ADR-0378 —que recibe las boletas y notas de crédito en lugar
+  # de SUNAT— solo vale ahí y hacia localhost; Playwright lo levanta solo. Sin `LUCODE_TOKEN` real ni proveedor de padrón: nada sale.
+  # Capturas y trazas, solo si falla, como artefacto de 7 días.
+  caminos-dinero:
+    name: Caminos del dinero (navegador)
+    needs: alcance
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.alcance.outputs.caminos_dinero != 'no' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # La misma versión del CLI que las pruebas de Postgres (`SUPABASE_CLI`, más abajo): si se sube una, se sube la otra (lo vigila
+      # `scripts/ci/caminos-del-dinero.test.mjs`). Nombres propios: `deriva-diaria.test.mjs` lee el primer `SUPABASE_CLI` y `SIN_SERVICIOS`.
+      SUPABASE_CLI_E2E: supabase@2.118.0
+      SIN_SERVICIOS_E2E: mailpit,postgres-meta,studio,storage-api
+    steps:
+      - uses: actions/checkout@v4
+
+      # El mismo choque de puertos que en las pruebas de Postgres (ver «Reservar los puertos de la base local» más arriba).
+      - name: Reservar los puertos de la base local
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54429
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Stub local de Dynamic
+        run: cp supabase/0000_local_stub_dynamic.sql.example supabase/migrations/0000_local_stub_dynamic.sql
+
+      # Las migraciones de la rama y el seed. El reintento es el del puerto ocupado de arriba. La llave de servicio es la de esta
+      # base local (la imprime `supabase start`): con ella el servidor anota lo que respondió el Lucode falso.
+      - name: Base desechable con login y API
+        run: |
+          npx "$SUPABASE_CLI_E2E" start -x "$SIN_SERVICIOS_E2E" || { npx "$SUPABASE_CLI_E2E" stop --no-backup || true; sleep 15; npx "$SUPABASE_CLI_E2E" start -x "$SIN_SERVICIOS_E2E"; }
+          eval "$(npx "$SUPABASE_CLI_E2E" status -o env)"
+          echo "::add-mask::$SECRET_KEY"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SECRET_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: El ERP con next dev, contra esa base y el Lucode falso
+        env:
+          LUCODE_TOKEN: falso
+          LUCODE_URL_LOCAL: http://127.0.0.1:4790
+          PADRON_SUNAT_PUBLICO: "no"
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          (cd apps/web && nohup pnpm exec next dev -p 3000 > "$RUNNER_TEMP/erp.log" 2>&1 &)
+          for i in $(seq 1 90); do curl -fsS -o /dev/null http://localhost:3000/login && break; sleep 2; done
+          curl -fsS -o /dev/null http://localhost:3000/login
+
+      # El Chrome que ya trae el runner: no se baja ningún navegador.
+      - name: Pruebas de punta a punta
+        env:
+          E2E_BASE_URL: http://localhost:3000
+          E2E_DB_CONTENEDOR: supabase_db_cayla-retail
+          E2E_NAVEGADOR_CANAL: chrome
+        run: pnpm --filter web e2e
+
+      # Para contar los rojos y los que pasaron recién al reintento (ADR-0723): queda en el resumen de la corrida.
+      - name: Resumen
+        if: ${{ !cancelled() }}
+        run: |
+          f=apps/web/e2e/.informe/resultado.json
+          if [ -f "$f" ]; then
+            jq -r '"Caminos del dinero: \(.stats.expected) pasaron, \(.stats.unexpected) fallaron y \(.stats.flaky) pasaron al reintento, en \((.stats.duration / 1000) | floor) s."' "$f" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Lo que dijo el ERP (si falló)
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/erp.log"
+
+      - name: Capturas y trazas (si falló)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: caminos-del-dinero
+          path: |
+            apps/web/e2e/.resultados
+            apps/web/e2e/.informe
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Compila la tienda online (ADR-0408), la app aparte de `apps/tienda`: lo mismo que «Compila la web», solo cuando el PR puede
   # cambiar lo que ella compila. Sin `TIENDA_DB_URL`: la portada se arma sin campaña, como cuando la base no responde
