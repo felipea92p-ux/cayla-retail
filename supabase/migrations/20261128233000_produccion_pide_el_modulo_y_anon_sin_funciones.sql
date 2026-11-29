@@ -27,8 +27,9 @@
 --      `fn_fases_de_orden` ya ve la orden y los candados vuelven a ver las fases: no hace falta otra función de fases.
 --      Son reemplazos anclados sobre la definición viva: se detienen sin tocar nada si el texto cambió.
 --   3. N.º 33, como en producción: a toda función de `retail` que `anon` puede ejecutar, salvo las 5 públicas a
---      propósito, se le quita EXECUTE a PUBLIC y a `anon`. Antes, a `authenticated` y `service_role` se les da por nombre
---      si hoy lo tenían: nadie con sesión pierde nada. En producción no encuentra ninguna función: es la foto de
+--      propósito, se le quita EXECUTE a PUBLIC y a `anon`. Antes, a `authenticated` se le da por nombre si hoy lo tenía:
+--      nadie con sesión pierde nada. A `service_role` no: en producción no tiene ninguna de estas (medido el 2026-11-28),
+--      y dárselo dejaba la base del CI distinta de producción. En producción no encuentra ninguna función: es la foto de
 --      producción escrita en el repo. Las funciones NUEVAS siguen la convención de siempre (`revoke … from public, anon`
 --      en su migración, como ya lo hacen 29 de las últimas 31 que crean funciones); la vigila
 --      `pruebas:candado-produccion-y-anon`, que pone el CI en rojo si aparece una sexta para `anon`.
@@ -38,8 +39,8 @@
 -- consulta de `/api/salud`, ADR-0450) y `huellas_catalogo` (el check «SQL pegado», con su llave).
 --
 -- DECIDÍ: (a) quitar a PUBLIC y a `anon` a la vez: quitar solo a `anon` no basta, porque `anon` lo hereda de PUBLIC;
--- (b) volver a dar por nombre a `authenticated` y `service_role` lo que hoy tienen por PUBLIC, para que el cambio solo
--- cierre la puerta sin sesión y no apague por sorpresa una pantalla; (c) dejar el chequeo de sede viejo en cada función:
+-- (b) volver a dar por nombre a `authenticated` lo que hoy tiene por PUBLIC, para que el cambio solo cierre la puerta
+-- sin sesión y no apague por sorpresa una pantalla (a `service_role` no, como en producción); (c) dejar el chequeo de sede viejo en cada función:
 -- el nuevo lo repite, pero quitarlo cambiaría el texto del rechazo que ya conocen las pruebas.
 -- DESCARTÉ: (a) copiar el permiso de fábrica de producción (`alter default privileges for role postgres revoke execute
 -- on functions from public`): es global, alcanza también a las funciones `pg_temp.*` que 179 pruebas crean y llaman como
@@ -154,8 +155,7 @@ declare
 begin
   for v_f in
     select format('retail.%I(%s)', p.proname, pg_get_function_identity_arguments(p.oid)) as firma,
-           has_function_privilege('authenticated', p.oid, 'execute') as autenticado,
-           has_function_privilege('service_role', p.oid, 'execute') as servicio
+           has_function_privilege('authenticated', p.oid, 'execute') as autenticado
       from pg_proc p
      where p.pronamespace = 'retail'::regnamespace
        and has_function_privilege('anon', p.oid, 'execute')
@@ -164,9 +164,6 @@ begin
   loop
     if v_f.autenticado then
       execute format('grant execute on routine %s to authenticated', v_f.firma);
-    end if;
-    if v_f.servicio then
-      execute format('grant execute on routine %s to service_role', v_f.firma);
     end if;
     execute format('revoke execute on routine %s from public, anon', v_f.firma);
   end loop;

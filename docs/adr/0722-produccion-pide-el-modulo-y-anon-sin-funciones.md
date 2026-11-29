@@ -25,8 +25,9 @@ huecos que seguían abiertos. Felipe pidió cerrarlos:
    reemplazos anclados sobre la definición viva. Con el módulo pedido, `fn_fases_de_orden` ve la orden: no hace falta una función de
    fases interna.
 3. **Sin sesión, solo cinco funciones de `retail`**: `fn_club_pagina`, `fn_club_puntos_vigentes`, `fn_club_textos_legales`, `fn_salud` y
-   `huellas_catalogo`. En lo que ya existe, la migración quita EXECUTE a PUBLIC y a `anon`. A `authenticated` y `service_role` se les da
-   por nombre lo que hoy tenían por PUBLIC: nadie con sesión pierde nada salvo las dos funciones del punto 1.
+   `huellas_catalogo`. En lo que ya existe, la migración quita EXECUTE a PUBLIC y a `anon`. A `authenticated` se le da por nombre lo que
+   hoy tenía por PUBLIC: nadie con sesión pierde nada salvo las dos funciones del punto 1. A `service_role` no: en producción no tiene
+   ninguna de esas funciones, y dárselo dejaba la base del CI distinta de producción (lo vio el check «SQL pegado»).
 4. **Una función nueva se cierra en su migración** (`revoke execute on function retail.<fn>(<tipos>) from public, anon;`), la convención
    que ya siguen 29 de las últimas 31 migraciones que crean funciones. Si de verdad es pública, se le da EXECUTE a `anon` por nombre y se
    suma a la lista `PUBLICAS` de `scripts/pruebas/candado_produccion_y_anon.mjs`. La prueba pone el CI en rojo si aparece una sexta.
