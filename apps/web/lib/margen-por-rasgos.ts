@@ -174,6 +174,16 @@ export function eleccionParaGuardar(e: EleccionDeRasgos, casillas: readonly Casi
   };
 }
 
+/** Lo que devuelve `fn_rasgos_de_productos(uuid[])`: `{ <producto_id>: [códigos] }`, lo que cada prenda tiene en efecto. Lo roto se salta. */
+export function leerRasgosPorPrenda(data: unknown): Map<string, Rasgo[]> {
+  const mapa = new Map<string, Rasgo[]>();
+  if (!data || typeof data !== "object" || Array.isArray(data)) return mapa;
+  for (const [id, lista] of Object.entries(data as Record<string, unknown>)) {
+    mapa.set(id, Array.isArray(lista) ? lista.filter((r): r is Rasgo => typeof r === "string") : []);
+  }
+  return mapa;
+}
+
 /** De vuelta: lo guardado de una prenda (`fn_producto_rasgos`: `{ marcados, quitados }`) como lo que la persona había decidido. */
 export function leerEleccionGuardada(data: unknown): EleccionDeRasgos {
   if (!data || typeof data !== "object" || Array.isArray(data)) return {};

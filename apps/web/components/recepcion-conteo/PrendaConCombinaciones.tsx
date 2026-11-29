@@ -1,6 +1,6 @@
 "use client";
 
-import { useMargenObjetivo } from "@/components/ReglasDePrecio";
+import { useMargenObjetivo, useRasgosDePrendas } from "@/components/ReglasDePrecio";
 import { PropuestaDePrecio } from "@/components/alta-producto/PropuestaDePrecio";
 import { pideRevisarAlRecibir, precioUnicoAlCerrar, textoRevisarAlRecibir } from "@/lib/precio-propuesto-reglas";
 import { LineaMargen } from "@/components/ui/LineaMargen";
@@ -91,7 +91,9 @@ export function PrendaConCombinaciones({
   productoId?: string;
 }) {
   // El objetivo de la regla del Admin (ADR-0700): con él se decide «Revisa el precio», como el ámbar de la línea de al lado.
-  const margenObjetivo = useMargenObjetivo();
+  // ADR-0700: el objetivo con lo que tiene esta prenda (sus casillas), no la base sola.
+  const rasgos = useRasgosDePrendas(productoId ? [productoId] : []).get(productoId ?? "");
+  const margenObjetivo = useMargenObjetivo(rasgos);
   // La misma cuenta del margen que la línea viva (sin IGV, con o sin factura): la propuesta se ofrece cuando la línea se pone ámbar.
   const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
   const colores = new Set(combinaciones.map((c) => (c.color ?? "").trim().toLowerCase())).size;
@@ -133,7 +135,7 @@ export function PrendaConCombinaciones({
       />
       {/* Tarea 8 de Recibir: con un solo costo y un solo precio en todas las tallas, el margen a la vista (con precios distintos no hay uno solo). */}
       {abierta && puedeCosto && precioUnico !== null && costoUnico !== null && (
-        <LineaMargen costo={costoUnico} precio={precioUnico} className="px-1 pt-2" />
+        <LineaMargen costo={costoUnico} precio={precioUnico} rasgos={rasgos} className="px-1 pt-2" />
       )}
       {abierta && revisar && productoId && precioUnico !== null && costoUnico !== null && (
         <div className="px-1 pt-1" data-revisar-precio-panel={productoId}>

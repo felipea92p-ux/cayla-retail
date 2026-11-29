@@ -1,0 +1,4 @@
+## 2026-11-29 (Recibir mide el precio con las casillas de la prenda, ADR-0700)
+Qué hice: la hoja «Es nueva» de Recibir lee las casillas de su línea de compra y el precio visto afuera, y con ellas dibuja «Tiene … (+N %)», «Sugerido S/ …», la línea «Te quedan» y la propuesta de la IA; en Contar, «Cambiar por talla» y Cerrar, cada prenda que ya existe se mide contra su propio objetivo, leído en una sola consulta por tanda.
+Por qué así: la base ya guardaba las casillas y las pasaba a la prenda, pero la pantalla medía contra la base sola; Felipe eligió que en Recibir se vean y no se corrijan, para que nadie las marque todas por costumbre.
+Felipe se lleva: dos commits sin PR, sin migración (se publica al fusionar); llenar en producción las listas de tejidos y marcas para que esas dos casillas sumen solas.

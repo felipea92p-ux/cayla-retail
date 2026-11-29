@@ -275,6 +275,13 @@ export type LineaEnvio = {
   precioVentaSugerido: number | null;
   /** La prenda del catálogo que eligió la compradora al comprar desde el celular (ADR-0480): se ofrece de un toque al contar. */
   prendaElegida: { productoId: string; nombre: string | null; codigo: string | null } | null;
+  /**
+   * Lo que marcó quien compró en «¿Qué tiene esta prenda?» (ADR-0700, `orden_compra_items.rasgos`): sube el margen objetivo de la prenda
+   * nueva. Al recibirla, la base las deja en la prenda (`preparar_prenda_al_recibir`); aquí solo se miden y se ven, no se corrigen.
+   */
+  rasgos: string[];
+  /** El precio al que quien compró la vio en otra tienda: el techo del sugerido (ADR-0700). */
+  precioVistoAfuera: number | null;
 };
 
 /** El papel de una compra anotada desde el celular que viene en el envío (ADR-0480): la tienda cuenta mirando su foto. Sin montos. */
@@ -400,8 +407,20 @@ function leerLineaEnvio(f: unknown): LineaEnvio | null {
     compraItemId: texto(r.compra_item_id),
     precioVentaSugerido: cifra(r.precio_venta_sugerido),
     prendaElegida: leerPrendaElegida(r.producto),
+    rasgos: leerRasgosDeLinea(r.rasgos),
+    precioVistoAfuera: precioVisto(r.precio_visto_afuera),
   };
 }
+
+/** Los códigos de las casillas de la línea, con la misma forma que acepta la base; uno raro se salta (no suma ni se muestra). */
+function leerRasgosDeLinea(v: unknown): string[] {
+  return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && /^[a-z][a-z0-9_]{1,39}$/.test(x)))] : [];
+}
+
+const precioVisto = (v: unknown): number | null => {
+  const n = cifra(v);
+  return n != null && n > 0 ? n : null;
+};
 
 function leerPrendaElegida(v: unknown): LineaEnvio["prendaElegida"] {
   const o = objeto(v);

@@ -242,10 +242,29 @@ describe("leer un envío por dentro (fn_envio_detalle)", () => {
       compraItemId: null,
       precioVentaSugerido: 59.9,
       prendaElegida: null,
+      rasgos: [],
+      precioVistoAfuera: null,
     });
     // El precio llega como texto desde numeric: se lee igual.
     expect(detalle.lineas[1]!.costoUnitario).toBe(12.5);
     expect(detalle.lineas[1]!.precioVentaSugerido).toBeNull();
+  });
+
+  it("lee lo que marcó quien compró y el precio que vio afuera (ADR-0700)", () => {
+    const d = leerDetalleEnvio({
+      id: "env-3",
+      numero: "ENV-000063",
+      estado: "en_camino",
+      sede: { id: "tru", nombre: "Tienda Trujillo" },
+      version: 1,
+      lineas: [
+        { id: "di-1", posicion: 1, proveedor: PROV_A, categoria: { id: "c", nombre: "Blusas" }, cantidad: 4, precio_unitario: 30.9, rasgos: ["nadie_la_tiene", "en_tendencia", "nadie_la_tiene", "Raro!", 7], precio_visto_afuera: "79.90" },
+        { id: "di-2", posicion: 2, proveedor: PROV_A, categoria: { id: "c", nombre: "Blusas" }, cantidad: 2, precio_unitario: 30.9, rasgos: null, precio_visto_afuera: 0 },
+      ],
+    })!;
+    // Un código repetido cuenta una vez y uno que la base no aceptaría se salta.
+    expect(d.lineas[0]).toMatchObject({ rasgos: ["nadie_la_tiene", "en_tendencia"], precioVistoAfuera: 79.9 });
+    expect(d.lineas[1]).toMatchObject({ rasgos: [], precioVistoAfuera: null });
   });
 
   it("lee la forma de la fase 3 (categoría, marca y orden como texto con su id al lado)", () => {
