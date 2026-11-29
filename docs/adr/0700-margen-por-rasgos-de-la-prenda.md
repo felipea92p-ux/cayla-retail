@@ -189,12 +189,36 @@ no cambia: ahí se elige entre lo que sugirió quien compró y la IA (Felipe 202
 2026-11-28 (la puso Felipe en Configuración ▸ Precios); la pantalla sigue mostrando «Recomendado: 37 %», el número del análisis de gastos.
 Auditoría: `docs/milimetro/auditorias/2026-11-28-precio-sugerido-a-la-vista.md`.
 
+## Actualización 2026-11-29: Recibir mide con las casillas
+
+Felipe preguntó cómo se fija el precio al crear una prenda y, al ver que Recibir medía todo contra la base sola, pidió arreglarlo.
+**Decidió que en Recibir las casillas se ven y no se corrigen** («solo a la vista»): las marca quien compró y se corrigen en Editar
+producto. Así nadie las marca todas por costumbre al recibir, y Recibir no necesita el módulo Productos para guardar nada.
+
+- **Prenda nueva** (la hoja «Es nueva», `recepcion-envio/HojaPrenda.tsx`): `leerLineaEnvio` lee `rasgos` y `precio_visto_afuera` de
+  `fn_envio_detalle`. Lo que tiene la prenda es lo mismo que la base le deja al crearla: lo marcado en la compra, la tela por el tejido
+  elegido en la hoja (si no se marcó) y la marca por la lista del Admin (`rasgosEfectivos`). Con eso se dibujan «Tiene … (+N %)»
+  (`LoQueTieneLaPrenda`, con su «?»), «Sugerido S/ …» de un toque (`sugerirPrecio` con el techo de lo visto afuera), la línea «Te
+  quedan» y la propuesta de la IA, que ya no pierde las casillas.
+- **Prenda que ya existe** (Contar, «Cambiar por talla» y Cerrar el envío): el ámbar y «Revisa el precio» miden contra el objetivo de
+  CADA prenda. Lo que tiene se lee con `fn_rasgos_de_productos` en una sola consulta por tanda (`lib/rasgos-de-prendas-cliente.ts`,
+  `useRasgosDePrendas`); si falla, se mide con la base, como antes. Sin migración.
+- Verificado en local (base de e2e, con datos de prueba que se borraron): una línea con «Nadie la tiene» y «En tendencia» sobre la base
+  de 37 % pide 43 %; con Alpaca en la lista suma la tela y pide 46 % (costo S/ 30.90 → S/ 67.90). Al crearla, la prenda quedó con esas
+  mismas casillas, y al cerrar, S/ 59.90 (39 %) dijo «revisar precio», que contra la base sola habría salido verde.
+
+DECIDÍ: medir con lo mismo que la base guarda, a la vista y sin editar, y leer las prendas que ya existen en tandas.
+DESCARTÉ: (a) casillas editables en Recibir: guardarlas pide el módulo Productos, que una terminal de almacén puede no tener, y abre la
+puerta a marcar todo por costumbre (el «SE ROMPE SI» de arriba); (b) una consulta por prenda: una tabla de 40 modelos serían 40 viajes.
+SE ROMPE SI: un Admin apaga una casilla entre la compra y la recepción: deja de sumar (y de verse) aquí, aunque la base copie su código a la
+prenda, donde tampoco suma; si la prende otra vez, vuelve a contar en las dos.
+
 ## Lo que falta
 
 - **Producción:** al día. Las seis primeras desde el 2026-11-24 y `20261124201000` y `20261126211000` desde el 2026-11-26. Falta
   `pnpm datos:refrescar` para el diccionario.
 - **Llenar las listas:** en producción, «Tejidos que se notan» y «Marcas que el cliente conoce» siguen vacías (2026-11-28): hasta que un
   Admin las marque en Configuración ▸ Precios, ninguna prenda suma esas dos casillas sola.
-- **La pantalla de Recibir** (la web de la actividad 4), cuando se fusione el PR #2001 (ADR-0699 toca la misma hoja).
+- ~~**La pantalla de Recibir** (la web de la actividad 4)~~: hecha el 2026-11-29 (arriba).
 - **Calibrar los +3 %** con las ventas de 3 a 6 meses de casillas guardadas: hoy son una hipótesis.
 - El detalle, en `docs/backlog/2026-11-24-margen-ganancia-atributos-2fe4df.md`.
