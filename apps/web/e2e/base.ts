@@ -67,6 +67,22 @@ export function stockEn(sedeId: string, varianteId: string, parte: Parte): numbe
   );
 }
 
+/** Cuántas unidades hay de una variante en toda la sede (el Taller no se parte en piso y almacén). */
+export const stockTotal = (sedeId: string, varianteId: string) =>
+  numero(`select coalesce(sum(cantidad), 0) from retail.stock where ubicacion_id = ${literal(sedeId)} and variante_id = ${literal(varianteId)}`);
+
+/** Deja al menos `cuantas` unidades en el Taller, con «Ajustar stock» si faltan (como `asegurarEnAlmacen`, pero sin partes). */
+export function asegurarEnTaller(tallerId: string, varianteId: string, cuantas: number) {
+  const faltan = cuantas - stockTotal(tallerId, varianteId);
+  if (faltan <= 0) return;
+  como(
+    "felipe",
+    `select retail.ajustar_inventario(${literal(tallerId)}, null,
+       jsonb_build_array(jsonb_build_object('variante_id', ${literal(varianteId)}, 'cantidad', ${faltan})), 'reposicion', '[]'::jsonb,
+       false, 'Preparación de la prueba de punta a punta', gen_random_uuid());`,
+  );
+}
+
 /**
  * Deja al menos `cuantas` unidades en el almacén de la tienda. Si faltan, las suma con «Ajustar stock» (`ajustar_inventario`,
  * motivo reposición): nunca se escribe en `stock` a mano. En el CI sobra el seed; en local, tras muchas corridas, se agota.

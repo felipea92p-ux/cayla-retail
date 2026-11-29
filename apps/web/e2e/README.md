@@ -9,6 +9,7 @@ cobrar, devolver con nota de crédito, trasladar y cerrar la caja. El porqué, c
 | `vender.e2e.ts` | Una venta en efectivo con boleta en Tienda Lima: una venta nueva, sus pagos suman lo vendido, la prenda sale del piso, la boleta sale una sola vez al Lucode falso y queda aceptada, y la caja espera ese efectivo. |
 | `vender-celular.e2e.ts` | La misma venta a 375 px, con Yape y efectivo: los dos pagos suman lo vendido, la caja espera solo el efectivo (el Yape no entra al cajón) y la página no se desborda a lo ancho. |
 | `devolver.e2e.ts` | Una devolución de una venta con boleta aceptada, con reembolso total en efectivo: queda aprobada, la prenda vuelve al piso, la caja resta el reembolso y la nota de crédito anula la boleta por lo devuelto, sin salir dos veces. |
+| `trasladar.e2e.ts` | El Taller manda dos blusas a Tienda Trujillo y Trujillo las cuenta a ciegas y las recibe: salen del Taller al enviar, no aparecen en Trujillo mientras van en camino, y entran al piso las mismas que salieron. |
 
 Cada prueba, además, saca la foto de las invariantes de `/chaos` (`scripts/chaos/invariantes.mjs`) antes de empezar y falla si
 al terminar hay una violación nueva (`fixtures.ts`). Y corta en el navegador todo pedido que no vaya a esta máquina.
