@@ -1,60 +1,128 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { FilaPorRegularizar } from "@/lib/por-regularizar";
-import { motivoLegible } from "@/lib/cola-arranque-reglas";
-import { textoDeDiferencia } from "@/lib/por-regularizar-mesa";
-import { diaYHoraLima } from "@/lib/fechas-lima";
-import { MosaicoDeVenta, IconoVisto } from "./piezas";
-import { LineaCorregida } from "./LineaCorregida";
+import type { PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
+import { resumenDeResuelta } from "@/lib/por-regularizar-resuelta";
+import { Chip } from "@/components/ui/Chip";
+import { Boton } from "@/components/ui/campos";
+import { ImagenDePrenda } from "@/components/ui/ImagenDePrenda";
+import { ParDato, Pares } from "@/components/ui/ParDato";
+import { MosaicoDePrenda, MosaicoDeVenta, IconoVisto, soles } from "./piezas";
 
-/** Lo que se dice de una venta que ya no está pendiente (regularizada, cerrada sin prenda, anulada): sin prendas que elegir. Una cerrada
- *  se reabre desde aquí (`reabrir_prenda_cerrada`: quien ve Existencias, ADR-0534). */
+/**
+ * Lo que pasó con una venta que ya no está pendiente, a la derecha de «Una a la vez» (Felipe 2026-11-30: «los filtros siguen mostrando la
+ * interfaz anterior»; ficha `docs/milimetro/ventas-sin-registrar-una-a-la-vez.md`, «Ampliación»). Lo que dice cada estado sale de
+ * `resumenDeResuelta` (lógica pura, con su prueba); aquí solo se dibuja:
+ *
+ *   regularizada         la prenda en que se identificó, con su foto (la misma forma que «Ver ficha»), si calza con lo que anotó caja, el
+ *                        precio oficial, lo cobrado y la diferencia, cómo estaba, y quién y cuándo la identificó;
+ *   cerrada sin prenda   por qué se cerró y cuándo, y «Reabrir» (`reabrir_prenda_cerrada`: quien ve Existencias, ADR-0534);
+ *   anulada              que no hay nada que identificar.
+ *
+ * Solo lee: lo único que hace es abrir la hoja de «Reabrir». «Corregir lo anotado» vive a la izquierda, junto a lo anotado (`VentaDeTurno`).
+ */
 export function ResumenResuelta({
   fila,
+  prenda,
   onReabrir,
-  onCorregir,
 }: {
   fila: FilaPorRegularizar;
+  /** La prenda real de una regularizada, del catálogo de la pantalla. `null` si ya no está (desactivada) o la venta no se regularizó. */
+  prenda: PrendaParaRegularizar | null;
   onReabrir: (f: FilaPorRegularizar) => void;
-  /** Una cerrada sin prenda sigue contando en la demanda con lo anotado: también se corrige (ADR-0369). */
-  onCorregir: (f: FilaPorRegularizar) => void;
 }) {
-  const titulo = fila.estado === "regularizada" ? "Se identificó como" : fila.estado === "cerrada_sin_prenda" ? "Cerrada sin identificar" : "La venta se anuló";
+  const r = resumenDeResuelta(fila, prenda);
+  if (r.estado === "cerrada") {
+    return (
+      <section className="vsr-rs vd-placa" aria-label="Venta cerrada sin identificar">
+        <Cabecera rotulo="Cerrada sin identificar" chip={<Chip tono="pizarra">Cerrada</Chip>} />
+        <Pares>
+          <ParDato rotulo="Motivo" grande>
+            {r.motivo}
+          </ParDato>
+          {r.cuando && (
+            <ParDato rotulo="Se cerró" grande>
+              {r.cuando}
+            </ParDato>
+          )}
+        </Pares>
+        <p className="vsr-rs-frase">El stock no cambió: se dio por hecha sin decir qué prenda era.</p>
+        <Boton type="button" peso="fantasma" className="self-start" onClick={() => onReabrir(fila)}>
+          Reabrir
+        </Boton>
+      </section>
+    );
+  }
+  if (r.estado === "anulada") {
+    return (
+      <section className="vsr-rs vd-placa" aria-label="Venta anulada">
+        <Cabecera rotulo="La venta se anuló" chip={<Chip tono="apagado">Anulada</Chip>} />
+        <p className="vsr-rs-frase">Caja la anuló: no hay prenda que identificar.</p>
+      </section>
+    );
+  }
+  const sinFoto = <div className="absolute inset-0">{prenda ? <MosaicoDePrenda prenda={prenda} /> : <MosaicoDeVenta venta={fila} />}</div>;
   return (
-    <div className="vsr-resumen">
-      <p className="label-cayla text-xs text-tinta/65">{titulo}</p>
-      <div className="vsr-resumen-foto">
-        <MosaicoDeVenta venta={fila} />
-      </div>
-      <div>
-        <p className="text-base font-semibold text-tinta">{fila.estado === "regularizada" ? fila.prendaReal : fila.descripcion}</p>
-        {fila.estado === "regularizada" && fila.diferencia !== null && (
-          <p className="mt-0.5 text-sm text-taupe-profundo">
-            {textoDeDiferencia(fila.diferencia)}
-            {fila.forma === "llego_nueva" ? " · llegó nueva" : " · perdió la etiqueta"}
-          </p>
-        )}
-        {fila.estado === "cerrada_sin_prenda" && fila.cierre && (
-          <p className="mt-0.5 text-sm text-taupe-profundo">
-            {motivoLegible(fila.cierre.motivo)}. Cerrada el {diaYHoraLima(fila.cierre.cerradoEn).dia}: el stock no cambió.
-          </p>
-        )}
-        {fila.estado === "cerrada_sin_prenda" && (
-          <p className="mt-0.5 text-sm text-taupe-profundo">
-            <LineaCorregida fila={fila} />
-          </p>
-        )}
-      </div>
-      {fila.estado === "cerrada_sin_prenda" && (
-        <div className="flex flex-wrap gap-2 self-start">
-          <button type="button" onClick={() => onCorregir(fila)} className="btn-cayla btn-secundario">
-            Corregir lo anotado
-          </button>
-          <button type="button" onClick={() => onReabrir(fila)} className="btn-cayla btn-secundario">
-            Reabrir
-          </button>
+    <section className="vsr-rs vd-placa" aria-label="Venta regularizada">
+      <Cabecera rotulo="Se identificó como" chip={<Chip tono="verde">Regularizada</Chip>} />
+      <div className="vsr-ficha vsr-rs-ficha">
+        <div className="vsr-ficha-foto" data-color-dato>
+          {prenda?.fotoUrl ? <ImagenDePrenda src={prenda.fotoUrl} alt={r.nombre} fill sizes="(max-width: 640px) 90vw, 288px" className="object-cover" fondo={prenda.colorHex} fallback={sinFoto} /> : sinFoto}
         </div>
-      )}
+        <div className="vsr-ficha-datos">
+          <h3 className="vsr-rs-nombre">{r.nombre}</h3>
+          {r.veredicto && (
+            <p className="vsr-ficha-veredicto vsr-veredicto" data-tono={r.veredicto.tono}>
+              {r.veredicto.texto}
+            </p>
+          )}
+          {(r.talla || r.color) && (
+            <Pares>
+              {r.talla && (
+                <ParDato rotulo="Talla" grande>
+                  {r.talla}
+                </ParDato>
+              )}
+              {r.color && (
+                <ParDato rotulo="Color" grande>
+                  {r.color}
+                </ParDato>
+              )}
+            </Pares>
+          )}
+          <Pares>
+            {r.precioOficial !== null && (
+              <ParDato rotulo="Precio oficial" grande>
+                {soles(r.precioOficial)}
+              </ParDato>
+            )}
+            <ParDato rotulo="Se cobró" grande>
+              {soles(r.cobrado)}
+            </ParDato>
+            <ParDato rotulo="Diferencia" grande tono={r.diferenciaTono}>
+              {r.diferencia}
+            </ParDato>
+          </Pares>
+          {r.comoEstaba && (
+            <Pares>
+              <ParDato rotulo="Cómo estaba" grande>
+                {r.comoEstaba}
+              </ParDato>
+            </Pares>
+          )}
+          {r.quien && <p className="vsr-rs-frase">{r.quien}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Cabecera({ rotulo, chip }: { rotulo: string; chip: ReactNode }) {
+  return (
+    <div className="vsr-vt-cab">
+      <span className="vsr-vt-rot">{rotulo}</span>
+      {chip}
     </div>
   );
 }

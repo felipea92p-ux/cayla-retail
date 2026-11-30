@@ -28,7 +28,6 @@ export function PanelPrendas({
   sugerida,
   guia,
   onElegir,
-  onApuntar,
 }: {
   venta: FilaPorRegularizar;
   prendas: PrendaParaRegularizar[];
@@ -41,7 +40,6 @@ export function PanelPrendas({
   sugerida: PrendaParaRegularizar | null;
   guia: GuiaCampos;
   onElegir: (id: string) => void;
-  onApuntar: (id: string | null) => void;
 }) {
   const [consulta, setConsulta] = useState("");
   // «Ver ficha» (Felipe 2026-11-30): la prenda cuya ficha está abierta.
@@ -71,7 +69,7 @@ export function PanelPrendas({
         )}
         <div className="vsr-rejilla" role="group" aria-label="Prendas que más calzan">
           {arriba.map((c, i) => (
-            <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={sugerida?.id === c.prenda.id} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onApuntar={onApuntar} onVerFicha={setFichaId} />
+            <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={sugerida?.id === c.prenda.id} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onVerFicha={setFichaId} />
           ))}
         </div>
       </CampoGuiado>
@@ -104,7 +102,7 @@ export function PanelPrendas({
               </p>
               <div className="vsr-rejilla">
                 {lista.map((c, i) => (
-                  <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={false} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onApuntar={onApuntar} onVerFicha={setFichaId} />
+                  <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={false} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onVerFicha={setFichaId} />
                 ))}
               </div>
             </>
