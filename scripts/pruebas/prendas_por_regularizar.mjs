@@ -206,13 +206,19 @@ exito(
   "«ya estaba registrada» de una venta de ayer: la salida lleva la hora de la venta y la regularización, la de hoy",
   comoPersona(
     FELIPE,
-    // La prenda ya estaba en la sede ANTES de la venta (hace 3 días): sin esto, en una base vacía (el CI) su único stock es el colchón
-    // del fixture, que entra «ahora», y el resguardo del −1 deja, con razón, la hora de regularizar.
+    // Una prenda SIN historia en la sede, que entró hace 3 días (antes de la venta): el resguardo reconstruye hacia atrás desde el stock
+    // de hoy (`fn_ledger_puntos`), y con BLU-EMMA-NEG-M, cuyo stock y movimientos dejan desparejos otras pruebas de la tanda del CI, la
+    // reconstrucción bajaba de 1 y el resguardo, con razón, dejaba la hora de regularizar.
     `${fixture()}
+select v.id as limpia from retail.variantes v
+  where v.id <> '${CENTINELA}' and not exists (select 1 from retail.movimientos m where m.variante_id = v.id and m.ubicacion_id = :'ubic')
+    and not exists (select 1 from retail.stock s where s.variante_id = v.id and s.ubicacion_id = :'ubic')
+  order by v.id limit 1 \\gset
 insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo, created_at)
-  values (:'v1', :'ubic', :'sub_piso', 'entrada', 1, 'recepcion', now() - interval '3 days') returning id as antes_de_la_venta \\gset
+  values (:'limpia', :'ubic', :'sub_piso', 'entrada', 1, 'recepcion', now() - interval '3 days') returning id as antes_de_la_venta \\gset
 select retail.fn_aplicar_movimiento(:'antes_de_la_venta') as _av \\gset
-${venderLibre(50)}${VENTA_DE_AYER}${regularizar("ya_registrada")}
+${venderLibre(50)}${VENTA_DE_AYER}
+select retail.regularizar_prenda(p.id, :'limpia', 'ya_registrada') as dif from retail.prendas_por_regularizar p where venta_item_id = :'item_id' \\gset
 select (select created_at = :'vendida'::timestamptz from retail.movimientos where venta_item_id = :'item_id' and tipo = 'salida'),
        (select regularizado_en = now() from retail.prendas_por_regularizar where venta_item_id = :'item_id');
 rollback;`
