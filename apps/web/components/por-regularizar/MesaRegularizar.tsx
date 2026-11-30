@@ -241,11 +241,17 @@ export function MesaRegularizar({
     traerElBotonALaVista();
   }
 
+  // El candado del doble clic (/chaos 2026-11-30): `guardando` es estado de React y no cambia hasta el próximo render, así que dos clics
+  // seguidos mandaban dos `regularizar_prenda` (la base rechazaba la segunda y la pantalla decía «otra persona ya la regularizó» tras el
+  // éxito). La ref se toma en el mismo instante del clic.
+  const guardandoAhora = useRef(false);
   async function guardar() {
-    if (!sel || !prenda || !forma || !responsable.listo || guardando || saliendoId) return;
+    if (!sel || !prenda || !forma || !responsable.listo || guardando || saliendoId || guardandoAhora.current) return;
+    guardandoAhora.current = true;
     setGuardando(true);
     const { data, error } = await firmar(createClient().rpc("regularizar_prenda", { p_id: sel.id, p_variante_id: prenda.id, p_forma: forma }), responsable.firma());
     setGuardando(false);
+    guardandoAhora.current = false;
     responsable.despues(error);
     if (error) {
       // Otra persona ganó la misma venta: la base no hizo nada (protege), pero esta pantalla seguía mostrándola pendiente. Se relee sola.

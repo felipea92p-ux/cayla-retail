@@ -22,7 +22,7 @@ import { Buscador } from "@/components/ui/Buscador";
 import { BotonFiltros } from "@/components/ui/FiltrosPildora";
 import { BotonLimpiar, FiltroPuesto } from "@/components/ui/FiltrosPuestos";
 import { FiltrosCola } from "@/components/por-regularizar/FiltrosCola";
-import { cuantosFiltros, cumpleFiltros, filtrosDeLaUrl, filtrosPuestos, opcionesDeFiltros, quitarFiltro, SIN_FILTROS, urlConFiltros, type FiltrosCola as Filtros } from "@/lib/por-regularizar-filtros";
+import { cuantosFiltros, cumpleFiltros, filtrosDeLaUrl, filtrosPuestos, fraseDeFiltros, opcionesDeFiltros, quitarFiltro, SIN_FILTROS, urlConFiltros, type FiltrosCola as Filtros } from "@/lib/por-regularizar-filtros";
 import { repartirSugeridas } from "@/lib/por-regularizar-mesa";
 
 /** Lo mínimo de cada prenda del catálogo para reconocerla y dibujarla (sin costo: esta pantalla la ve almacén). */
@@ -272,6 +272,8 @@ export function PorRegularizarLista({
               vacio={
                 busqueda.trim()
                   ? `Ninguna venta coincide con «${busqueda.trim()}».`
+                  : cuantosFiltros(filtros) > 0
+                    ? `Ninguna venta con estos filtros: ${fraseDeFiltros(filtros)}.`
                   : soloVencidas
                     ? "No hay ventas vencidas."
                     : filtro === "pendiente"
