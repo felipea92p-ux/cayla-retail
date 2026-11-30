@@ -2,7 +2,7 @@
 
 import { useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Flag, Truck } from "lucide-react";
+import { Flag } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
@@ -36,46 +36,35 @@ const OPCIONES: Record<Exclude<DecisionCierre, "le_deben">, string> = {
   devuelve: "Lo devuelvo",
 };
 
-/** `envios`: los de la ronda abierta, para verlos antes de cerrarla (Felipe 2026-10-26); `null` si no se pudieron leer. */
-export function TerminarDia({ plata, envios, hoy, cuentasDevolver = [] }: { plata: Plata; envios: EnvioMio[] | null; hoy?: string; cuentasDevolver?: CuentaOpcion[] }) {
+/**
+ * «Cerrar mi ronda»: el botón y su hoja. Vive en la tarjeta «Lo que sigue» (maqueta docs/maquetas/mis-compras-compacto-2026-11/, Felipe
+ * 2026-11-30): antes era una franja propia al pie de la pantalla, lejos del camino y de «Para mandar». El botón siempre se puede tocar: la
+ * hoja es la que dice «Antes, manda». `peso`: fantasma mientras falte mandar o anotar; primario cuando cerrar es lo que sigue.
+ * `envios`: los de la ronda abierta, para verlos antes de cerrarla (Felipe 2026-10-26); `null` si no se pudieron leer.
+ */
+export function BotonCerrarRonda({
+  plata,
+  envios,
+  hoy,
+  cuentasDevolver = [],
+  peso = "fantasma",
+  className = "",
+}: {
+  plata: Plata;
+  envios: EnvioMio[] | null;
+  hoy?: string;
+  cuentasDevolver?: CuentaOpcion[];
+  peso?: "primario" | "fantasma";
+  className?: string;
+}) {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLElement | null>(null);
-  const ronda = plata.ronda.abierta;
-  if (!ronda) return null;
-  // El último paso del camino (maqueta mis-compras-pc-mesa, Felipe 2026-10-28): una franja que dice en qué está —si falta mandar algo, qué; si
-  // no, que ya se puede cerrar— y el botón que abre la cuenta de la ronda. El botón siempre se puede tocar: la hoja es la que dice «Antes, manda».
-  const falta = textoFaltaMandar(plata.porMandar);
-  // Sin compras todavía, «todo está mandado» no dice nada: la ronda sigue abierta y se cierra cuando termine de comprar.
-  const sinCompras = !falta && ronda.compras === 0;
+  if (!plata.ronda.abierta) return null;
   return (
-    <section aria-label="Tu ronda de compras" className="card-cayla flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between lg:gap-5 lg:px-5 lg:py-3.5">
-      <p className="flex items-start gap-2.5 text-sm text-taupe lg:items-center">
-        {falta ? (
-          <Truck className="mt-0.5 h-4 w-4 shrink-0 lg:mt-0" aria-hidden />
-        ) : sinCompras ? (
-          <Flag className="mt-0.5 h-4 w-4 shrink-0 lg:mt-0" aria-hidden />
-        ) : (
-          <Check className="mt-0.5 h-4 w-4 shrink-0 text-verde lg:mt-0" aria-hidden />
-        )}
-        <span>
-          {falta ? (
-            <>
-              <b className="font-semibold text-tinta">Último paso: cerrar la ronda.</b> Antes, manda: {falta.titulo.replace(/^Falta mandar /, "")}.
-            </>
-          ) : sinCompras ? (
-            <>
-              <b className="font-semibold text-tinta">Tu ronda sigue abierta.</b> Ciérrala cuando termines de comprar: Compras recibe la cuenta.
-            </>
-          ) : (
-            <>
-              <b className="font-semibold text-tinta">Todo está mandado.</b> Al cerrar, Compras recibe la cuenta de la ronda.
-            </>
-          )}
-        </span>
-      </p>
+    <>
       <Boton
-        peso={falta ? "fantasma" : "primario"}
-        className="w-full lg:w-auto lg:min-w-60"
+        peso={peso}
+        className={className}
         data-guia="mi-plata.termine"
         onClick={(e) => {
           origen.current = e.currentTarget;
@@ -85,11 +74,11 @@ export function TerminarDia({ plata, envios, hoy, cuentasDevolver = [] }: { plat
         {/* El ícono y el texto en una fila: sueltos, el botón los apilaba (el ícono arriba y el texto abajo, a doble alto). */}
         <span className="inline-flex items-center gap-2">
           <Flag className="h-4 w-4" aria-hidden />
-          Cerrar mi ronda {ronda.texto}
+          Cerrar mi ronda
         </span>
       </Boton>
       {abierta && <TerminarModal plata={plata} envios={envios} hoy={hoy} cuentasDevolver={cuentasDevolver} onClose={() => setAbierta(false)} volverA={origen} />}
-    </section>
+    </>
   );
 }
 

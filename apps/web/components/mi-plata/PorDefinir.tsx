@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
 import { PieAcciones } from "@/components/ui/PieAcciones";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
+import { BotonVerMas, FilasDeMas } from "@/components/ui/VerMas";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { useSedeActiva } from "@/components/SedeActiva";
@@ -28,6 +29,7 @@ import {
   camposDefinir,
   definirParaBase,
   detalleDelModelo,
+  partesDelModelo,
   faltasDelModelo,
   gananciaDefinida,
   textoAvisoPorDefinir,
@@ -40,10 +42,66 @@ import {
 // compras» (Compras define cualquiera) y en «Mis compras» (la compradora, las suyas): las dos con la misma pieza. Lo que nadie define antes de
 // que llegue lo dice la tienda al recibirla.
 
-export function PorDefinir({ modelos, categorias, guia }: { modelos: ModeloPorDefinir[]; categorias: CategoriaParaComprar[]; guia: string }) {
+/** Cuántas prendas por definir se ven en la columna de «Mis compras»; el resto, tras «Ver N más». */
+const EN_COLUMNA = 3;
+
+export function PorDefinir({
+  modelos,
+  categorias,
+  guia,
+  enColumna = false,
+}: {
+  modelos: ModeloPorDefinir[];
+  categorias: CategoriaParaComprar[];
+  guia: string;
+  /** En la columna de lo pendiente de «Mis compras» (maqueta docs/maquetas/mis-compras-compacto-2026-11/, Felipe 2026-11-30): sin su título ni
+   *  su aviso (los pone la tarjeta que la envuelve), una línea que dice que es opcional y las filas sin miniatura; las primeras tres a la vista. */
+  enColumna?: boolean;
+}) {
   const [abierto, setAbierto] = useState<ModeloPorDefinir | null>(null);
+  const [mas, setMas] = useState(false);
   const aviso = textoAvisoPorDefinir(modelos);
   if (!aviso) return null;
+  if (enColumna) {
+    const fila = (m: ModeloPorDefinir) => (
+      <li key={m.ids.join(",")} className="flex items-center gap-3 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold leading-tight text-tinta">{m.nombre}</p>
+          <p className="mt-0.5 flex flex-wrap gap-x-3 text-detalle text-secundario">
+            <span>{m.cantidad} unid.</span>
+            {partesDelModelo(m).map((d) => (
+              <span key={d}>{d}</span>
+            ))}
+          </p>
+          <span className="mt-1.5 flex flex-wrap gap-1.5">
+            {faltasDelModelo(m).map((f) => (
+              <Chip key={f} tono="ambar" title={f === "Sin categoría" ? "Todavía no se sabe qué es" : "A la espera de precio sugerido"}>
+                {f}
+              </Chip>
+            ))}
+          </span>
+        </div>
+        <Boton type="button" peso="fantasma" onClick={() => setAbierto(m)}>
+          Definir
+        </Boton>
+      </li>
+    );
+    return (
+      <div id="por-definir" className="flex scroll-mt-8 flex-col" data-guia={guia}>
+        <p className="text-detalle text-secundario">Opcional. Lo que nadie defina antes, lo dice la tienda al recibirlo.</p>
+        <ul className="mt-2 divide-y divide-sand border-t border-sand">{modelos.slice(0, EN_COLUMNA).map(fila)}</ul>
+        {modelos.length > EN_COLUMNA && (
+          <>
+            <FilasDeMas abierto={mas} id="por-definir-mas">
+              <ul className="divide-y divide-sand border-t border-sand">{modelos.slice(EN_COLUMNA).map(fila)}</ul>
+            </FilasDeMas>
+            <BotonVerMas abierto={mas} onCambiar={setMas} controla="por-definir-mas" texto={`Ver ${modelos.length - EN_COLUMNA} más`} />
+          </>
+        )}
+        {abierto && <HojaDefinir modelo={abierto} categorias={categorias} onClose={() => setAbierto(null)} />}
+      </div>
+    );
+  }
   const detalle = aviso.detalle ? `${aviso.detalle.charAt(0).toUpperCase()}${aviso.detalle.slice(1)}. ` : "";
   return (
     <section id="por-definir" className="scroll-mt-8 space-y-3" data-guia={guia}>
