@@ -7,7 +7,7 @@ const apartado = {
   total: 79.9, adelanto: 24, saldo: 55.9, venceEl: "2026-10-21", extensiones: 0, creadaEn: "2026-10-14T15:00:00Z", devolucionMedio: "yape",
   devolucionNumero: null, devolucionCciFinal: null, liberadaSola: false, comprobanteAnticipo: null, comprobanteFinal: "B005-000301", notaCredito: null,
   prendas: [{ itemId: "i1", varianteId: "v1", sku: "CMS-0001-NEG-M", referencia: "Blusa Emma", cantidad: 1, precioUnitario: 79.9, descuentoUnitario: 0 }],
-  pagos: [{ metodo: "yape", monto: 24, fecha: null, abono: false }], estante: null,
+  pagos: [{ metodo: "yape", monto: 24, fecha: null, abono: false }],
 } as unknown as Apartado;
 
 const comp: ComprobanteDeApartado = {

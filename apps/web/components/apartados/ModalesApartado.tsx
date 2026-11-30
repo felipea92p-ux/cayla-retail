@@ -1212,7 +1212,7 @@ export function EditarApartadoModal({
 
 /**
  * «Opciones» de Apartados (paso 5 — 20260927130000): qué funciones usa esta tienda. Solo el líder. De fábrica, Completo.
- * Son opciones de PANTALLA: apagar una esconde sus botones; lo ya hecho (un abono, un estante) sigue valiendo.
+ * Son opciones de PANTALLA: apagar una esconde sus botones; lo ya hecho (un abono) sigue valiendo.
  */
 export function OpcionesApartadosModal({ ubicacion, apagadas: inicial, onClose }: { ubicacion: UbicacionApartado; apagadas: string[]; onClose: () => void }) {
   const router = useRouter();
@@ -1288,7 +1288,7 @@ export function OpcionesApartadosModal({ ubicacion, apagadas: inicial, onClose }
               </ul>
             </div>
           ))}
-          <p className="rounded-xl vd-placa px-3.5 py-2.5 text-sm text-tinta/75">Apagar una función esconde sus botones en esta tienda. Lo que ya se hizo con ella (un abono, un estante) sigue contando.</p>
+          <p className="rounded-xl vd-placa px-3.5 py-2.5 text-sm text-tinta/75">Apagar una función esconde sus botones en esta tienda. Lo que ya se hizo con ella (un abono) sigue contando.</p>
           <ComboResponsable control={responsable} deshabilitado={enviando} />
           <div className="pie-acciones">
             <button type="button" onClick={cerrar} className="btn-cayla btn-secundario">Mejor no</button>
