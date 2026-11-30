@@ -60,3 +60,31 @@ tono de su familia, talla grande, color, precio y la descripción). En celular l
 
 Movimiento (ADR-0136): cada dato entra en la etiqueta con `anim-revelar` (240 ms), el ícono se asienta (`anim-asentar`), el borde pasa
 a verde cuando está lista; nada en bucle y todo se apaga con `prefers-reduced-motion`. No cambió qué se puede agregar al ticket.
+
+## Actualización 2026-11-30 — la salida lleva la hora de la venta, y el detalle dice cuándo se regularizó
+
+Felipe regularizó el lunes 30-nov tres prendas vendidas el domingo 29, y Movimientos las mostró como salidas del lunes:
+`regularizar_prenda` escribía sus movimientos sin `created_at`, así que tomaban la hora de regularizar. Pero `movimientos.created_at`
+es «cuándo pasó el hecho», y la prenda salió de la tienda al cobrar.
+
+**Decisión (Felipe):** la salida lleva el día y la hora de la venta (`prendas_por_regularizar.vendido_en`); con «llegó nueva», la
+entrada va 1 ms antes, para que el libro lea primero que llegó. El detalle del movimiento en Movimientos suma a «Qué pasó» el paso
+«Se regularizó hoy, a las 09:47», leído de `regularizado_en`, que ya se guardaba
+(`supabase/migrations/20261130145000_regularizar_con_la_fecha_de_la_venta.sql`, `getRegularizacionesDeMovimientos` en
+`lib/movimientos-v2.ts`, `pasoDeRegularizacion` en `lib/movimientos-cajon.ts`).
+
+- **El resguardo del −1 (Felipe 2026-11-30):** con «ya estaba registrada», la salida va a la hora de la venta solo si el sistema tuvo
+  esa prenda en la sede en todo momento desde la venta (`fn_ledger_puntos`, la reconstrucción de «quedan N en la sede»). Si en algún
+  momento tuvo 0 —la prenda se registró en el sistema después de venderse, o se agotó y volvió—, la salida en el pasado dejaría ese
+  tramo en −1 y Movimientos diría «quedan −1 en la sede»: entonces va con la hora de regularizar, como antes, y el detalle dice
+  «Se vendió …». Con «llegó nueva» no hace falta, porque su entrada va justo antes.
+- **Un mes cerrado no se toca:** una venta de un mes cerrado no se puede regularizar (el disparador `venta_items_mes_abierto` frena el
+  cambio de costo en la misma transacción), así que la salida nunca cae en un mes cerrado. Con esto, la salida y el costo de la línea
+  quedan en el mismo mes. Antes podían quedar en meses distintos.
+- **Lo ya regularizado conserva su hora:** `movimientos` no se edita (20260914165703). Su detalle suma además «Se vendió el domingo,
+  29 de noviembre, a las 18:40»: el paso sale cuando la hora de la fila y la de la venta difieren en más de un minuto.
+- **El ritmo y el plan del piso** cuentan la venta en su día. La lectura del plan del piso no mira movimientos para las regularizadas
+  (`pnpm pruebas:piso-plan-lectura`, U2), así que no se cuenta dos veces.
+
+Se verifica con `node scripts/pruebas/prendas_por_regularizar.mjs` (los dos casos «de una venta de ayer») y, en Movimientos, abriendo
+la salida: arriba, la hora de la venta; en «Qué pasó», la de la regularización.
