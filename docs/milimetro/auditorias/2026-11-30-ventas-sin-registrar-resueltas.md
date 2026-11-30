@@ -1,4 +1,6 @@
-# Auditoría al milímetro — Ventas sin registrar, las resueltas «una a la vez» (2026-11-30)
+# Auditoría al milímetro — Ventas sin registrar, las resueltas «una a la vez» (`/inventario/por-regularizar`) · 2026-11-30 · `claude/regularizar-resueltas-una-a-la-vez`
+
+Resumen: **0 graves · 0 medias · 1 leve (arreglada)**
 
 Ruta: `/inventario/por-regularizar`, filtros «Regularizadas», «Cerradas» y «Todas». Ficha: `docs/milimetro/ventas-sin-registrar-una-a-la-vez.md`
 («Ampliación»). Medido en local (Chrome del panel), a 1440 × 900, 1024 × 768 y 375 × 812, en claro y en oscuro. La cerrada y la anulada se
