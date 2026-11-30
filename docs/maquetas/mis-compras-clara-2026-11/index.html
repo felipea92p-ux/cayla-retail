@@ -1,0 +1,130 @@
+<title>Mis compras más clara</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=EB+Garamond:wght@500&display=swap">
+<style>
+/* ====================================================================
+   MAQUETA · Compras ▸ Mis compras, MÁS CLARA (2026-11-30)
+   Felipe: «¿Alguien que ve esto por primera vez sabe qué hacer?». Una prueba ciega dio 5 de 10. Tres arreglos probados en el código del
+   PR #2075 (sin commit en el PR) y capturados con datos inventados: antes y después, al mismo ancho. Solo tokens del ERP.
+   ==================================================================== */
+:root{
+  --crema:#f5f0e8;--papel:#fbf8f2;--tinta:#1a1a18;--rojo:#b8412d;--verde:#48603f;--ambar:#74501a;
+  --borde:#96786a;--lienzo:#e7e0d4;
+  --sec:color-mix(in oklab,var(--tinta) 80%,transparent);--tenue:color-mix(in oklab,var(--tinta) 64%,transparent);
+  --linea:color-mix(in srgb,var(--tinta) 12%,transparent);
+  --serif:'EB Garamond',Georgia,'Times New Roman',serif;--sans:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --crema:#1c1a17;--papel:#26241f;--tinta:#f5f0e8;--rojo:#e8806a;--verde:#9ccb8d;--ambar:#e4b968;--borde:#8d7a6e;--lienzo:#141311;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --crema:#1c1a17;--papel:#26241f;--tinta:#f5f0e8;--rojo:#e8806a;--verde:#9ccb8d;--ambar:#e4b968;--borde:#8d7a6e;--lienzo:#141311;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--lienzo);color:var(--tinta);font-family:var(--sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
+.hoja{max-width:1480px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1{font-family:var(--serif);font-weight:500;font-size:44px;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-family:var(--serif);font-weight:500;font-size:30px;line-height:1.1;margin:0;text-wrap:balance}
+.bajada{margin:10px 0 0;color:var(--sec);max-width:68ch}
+.cifras{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.cifras div{padding:12px 18px;border-radius:14px;background:var(--papel);border:1px solid var(--linea);min-width:150px}
+.cifras b{display:block;font-family:var(--serif);font-weight:500;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.cifras span{font-size:14px;color:var(--tenue)}
+.cambios{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:0;padding:0;list-style:none}
+.cambios li{background:var(--papel);border:1px solid var(--linea);border-radius:22px;padding:18px 20px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cambios .n{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--tenue)}
+.cambios b{font-size:18px;line-height:1.3}
+.cambios p{margin:0;color:var(--sec);font-size:15px}
+.cambios .antes{color:var(--tenue);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--rojo) 60%,transparent)}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.par.cel{grid-template-columns:repeat(2,minmax(0,375px));justify-content:center;gap:28px}
+@media (max-width:760px){.par{grid-template-columns:1fr}.par.cel{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+figcaption{display:flex;align-items:baseline;gap:10px;font-size:14px;color:var(--sec)}
+figcaption b{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta)}
+figure img{width:100%;height:auto;border-radius:14px;border:1px solid var(--linea);display:block;background:var(--crema)}
+.seccion{display:flex;flex-direction:column;gap:16px}
+.seccion>p{margin:0;color:var(--sec);max-width:72ch}
+.pend{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;max-width:880px}
+.pend li{background:var(--papel);border:1px solid var(--linea);border-radius:14px;padding:14px 18px}
+.pend b{display:block}
+.pend span{color:var(--sec);font-size:15px}
+.nota{font-size:14px;color:var(--tenue);max-width:80ch}
+</style>
+
+<main class="hoja">
+  <header>
+    <h1>Mis compras más clara</h1>
+    <p class="bajada">Pregunta: ¿quien la ve por primera vez sabe qué hacer? Una compradora simulada, sin contexto, respondió mirando solo la captura. Estos tres arreglos están probados en el código, pero todavía no entran al PR.</p>
+    <div class="cifras">
+      <div><b>5 → 6</b><span>de 10, «sé qué hacer»</span></div>
+      <div><b>868 → 469 px</b><span>«Apuntar una bolsa» en el celular</span></div>
+      <div><b>3 → 2</b><span>bloques negros arriba</span></div>
+    </div>
+  </header>
+
+  <section class="seccion">
+    <h2>Los tres arreglos</h2>
+    <ul class="cambios">
+      <li>
+        <span class="n">1 · Qué prenda mandar</span>
+        <b>«Manda 1 prenda a TRU» dice de quién es: «De Rosa Quispe»</b>
+        <p>Usa el mismo nombre que la lista («Compra a Rosa Quispe»). En Por definir, «Mercadería de Rosa» también dice «De Rosa Quispe», salvo que el nombre ya lo lleve («Chompas navideñas Temu»).</p>
+      </li>
+      <li>
+        <span class="n">2 · La plata</span>
+        <b>Lo que paga Compras dice «No sale de tu plata»</b>
+        <p><span class="antes">Paga Compras</span>: va sin signo y en tono tenue. <span class="antes">Gastaste</span> pasa a «Otros gastos», como el botón «Gasté en otra cosa». Si toda la plata se movió el mismo día, ese día ya no repite las cifras de la tarjeta.</p>
+      </li>
+      <li>
+        <span class="n">3 · Un solo negro</span>
+        <b>El botón negro es el que pide «Lo que sigue»</b>
+        <p>Mientras falte mandar, «Apuntar una bolsa» va como las otras dos; cuando ya no, vuelve a ser la negra. «Sin categoría» y «Sin precio» pasan de ámbar a neutro: son opcionales. La ronda sale de la cabecera, donde parecía un botón, y va a la tarjeta de su plata.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="seccion">
+    <h2>En el celular, la primera pantalla</h2>
+    <p>Las tres acciones van justo debajo de la plata, como en una app de banco. Antes, «Apuntar una bolsa» quedaba bajo el pliegue: a 868 px de un teléfono de 812.</p>
+    <div class="par cel">
+      <figure><figcaption><b>Antes</b> sin «Apuntar una bolsa» a la vista</figcaption><img src="capturas/antes-cel-arriba.png" alt="Mis compras en el celular antes: plata, Lo que sigue y abajo, cortadas, las acciones"></figure>
+      <figure><figcaption><b>Después</b> plata, acciones, lo que sigue</figcaption><img src="capturas/despues-cel-arriba.png" alt="Mis compras en el celular después: plata y justo debajo las tres acciones"></figure>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2>En PC, a 1440 px</h2>
+    <div class="par">
+      <figure><figcaption><b>Antes</b></figcaption><img src="capturas/antes-pc.png" alt="Mis compras en PC antes"></figure>
+      <figure><figcaption><b>Después</b></figcaption><img src="capturas/despues-pc.png" alt="Mis compras en PC después"></figure>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2>En oscuro</h2>
+    <div class="par">
+      <figure><figcaption><b>Antes</b></figcaption><img src="capturas/antes-pc-oscuro.png" alt="Mis compras en PC antes, modo oscuro"></figure>
+      <figure><figcaption><b>Después</b></figcaption><img src="capturas/despues-pc-oscuro.png" alt="Mis compras en PC después, modo oscuro"></figure>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2>El celular entero</h2>
+    <div class="par cel">
+      <figure><figcaption><b>Antes</b></figcaption><img src="capturas/antes-cel.png" alt="Mis compras en el celular antes, pantalla completa"></figure>
+      <figure><figcaption><b>Después</b></figcaption><img src="capturas/despues-cel.png" alt="Mis compras en el celular después, pantalla completa"></figure>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2>Lo que sigue confundiendo</h2>
+    <p>Con el después, la misma prueba subió de 5 a 6. Estas dudas no se arreglan moviendo piezas: son palabras del negocio y las decides tú.</p>
+    <ul class="pend">
+      <li><b>«Ronda»</b><span>«¿Un periodo, un lote? No sé quién lo abre ni cuánto dura.» Si tus compradoras ya la usan, se queda.</span></li>
+      <li><b>«Apuntar una bolsa»</b><span>«No sé qué es una bolsa: ¿una compra, un paquete?» «Me dieron plata» y «Gasté en otra cosa» sí se entienden.</span></li>
+      <li><b>«Compras la revisa»</b><span>«¿Quién es Compras? ¿Yo no soy Compras? ¿Es bueno o malo?»</span></li>
+      <li><b>Mandar o cerrar</b><span>«No sé si puedo cerrar sin mandar.» Hoy, al tocar «Cerrar mi ronda» la hoja dice «Antes, manda»; en la pantalla no se ve.</span></li>
+    </ul>
+    <p class="nota">La prueba es de un agente, no de una persona: Formidable pide además 3 a 5 compradoras reales. Algunas dudas («en camino a AQP» frente a «Enviada», «1 de 2 prendas») salen de los datos inventados de la prueba, no de la pantalla.</p>
+  </section>
+</main>
