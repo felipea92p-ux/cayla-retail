@@ -206,7 +206,13 @@ exito(
   "«ya estaba registrada» de una venta de ayer: la salida lleva la hora de la venta y la regularización, la de hoy",
   comoPersona(
     FELIPE,
-    `${fixture()}${venderLibre(50)}${VENTA_DE_AYER}${regularizar("ya_registrada")}
+    // La prenda ya estaba en la sede ANTES de la venta (hace 3 días): sin esto, en una base vacía (el CI) su único stock es el colchón
+    // del fixture, que entra «ahora», y el resguardo del −1 deja, con razón, la hora de regularizar.
+    `${fixture()}
+insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo, created_at)
+  values (:'v1', :'ubic', :'sub_piso', 'entrada', 1, 'recepcion', now() - interval '3 days') returning id as antes_de_la_venta \\gset
+select retail.fn_aplicar_movimiento(:'antes_de_la_venta') as _av \\gset
+${venderLibre(50)}${VENTA_DE_AYER}${regularizar("ya_registrada")}
 select (select created_at = :'vendida'::timestamptz from retail.movimientos where venta_item_id = :'item_id' and tipo = 'salida'),
        (select regularizado_en = now() from retail.prendas_por_regularizar where venta_item_id = :'item_id');
 rollback;`
@@ -237,9 +243,12 @@ exito(
     `${fixture()}${venderLibre(50)}${VENTA_DE_AYER}
 select v.id as nueva from retail.variantes v
   where v.id <> '${CENTINELA}' and not exists (select 1 from retail.movimientos m where m.variante_id = v.id and m.ubicacion_id = :'ubic')
-  limit 1 \\gset
-insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo)
-  values (:'nueva', :'ubic', :'sub_piso', 'entrada', 1, 'recepcion') returning id as llego \\gset
+    and not exists (select 1 from retail.stock s where s.variante_id = v.id and s.ubicacion_id = :'ubic')
+  order by v.id limit 1 \\gset
+-- La recepción llegó esta mañana (una hora antes de regularizar): en la misma transacción, sin hora propia, tendría la MISMA hora que
+-- la salida y el libro las ordenaría por id, al azar. En producción son dos operaciones con horas distintas.
+insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo, created_at)
+  values (:'nueva', :'ubic', :'sub_piso', 'entrada', 1, 'recepcion', now() - interval '1 hour') returning id as llego \\gset
 select retail.fn_aplicar_movimiento(:'llego') as _ll \\gset
 select retail.regularizar_prenda(p.id, :'nueva', 'ya_registrada') as dif from retail.prendas_por_regularizar p where venta_item_id = :'item_id' \\gset
 select (select created_at = now() from retail.movimientos where venta_item_id = :'item_id' and tipo = 'salida'),
