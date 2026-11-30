@@ -2,7 +2,7 @@
   "guia": "compras.mi-plata",
   "ruta": "/compras/mi-plata",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 78,
+  "total": 91,
   "controles": {
     "app/(app)/compras/mi-plata/page.tsx": [
       "BotonVer «Mis envíos»"
@@ -16,7 +16,9 @@
     ],
     "components/mi-plata/AccionDelDia.tsx": [
       "Link «{guia}»",
-      "button «{guia}»"
+      "button «{guia}»",
+      "Link «{guia}» #2",
+      "button «{guia}» #2"
     ],
     "components/mi-plata/AnotarGasto.tsx": [
       "Boton «Cancelar»",
@@ -85,9 +87,21 @@
       "button «{cara}»",
       "button «{e.titulo}»",
       "button «→() => setAbierta(true)»",
-      "BotonVerMas «{`Ver ${resto.length}»",
+      "BotonVerMas «{`Ver ${masRondas.length}»",
+      "BotonVerMas «{`Lo anotado fuera de una ronda (${sueltas.length}»",
       "BotonVerMas «{`Ver ${historial.length}»",
       "BotonVerMas «{`Ver ${guardadas.length}»"
+    ],
+    "components/mi-plata/ListaPorDia.tsx": [
+      "button «{horaDeMovimiento(m) ?? \"—\"}»",
+      "button «{icono}»",
+      "button «{horaDeMovimiento(primera) ?? \"—\"}»",
+      "button «{icono}» #2",
+      "button «{d.nombre}»",
+      "button «{f.texto}»"
+    ],
+    "components/mi-plata/LoQueSigue.tsx": [
+      "Boton «mi-plata.mandar»"
     ],
     "components/mi-plata/MandarATienda.tsx": [
       "button «{guia}»",
@@ -98,8 +112,13 @@
     "components/mi-plata/ParaMandar.tsx": [
       "Boton «mi-plata.mandar»"
     ],
+    "components/mi-plata/PlegableEnCelular.tsx": [
+      "button «{icono}»"
+    ],
     "components/mi-plata/PorDefinir.tsx": [
       "Boton «Definir»",
+      "BotonVerMas «{`Ver ${modelos.length - EN_COLUMNA}»",
+      "Boton «Definir» #2",
       "CampoSelect «¿Qué es?»",
       "CampoMonto «Se vende a»",
       "ComboResponsable «{responsable}»",

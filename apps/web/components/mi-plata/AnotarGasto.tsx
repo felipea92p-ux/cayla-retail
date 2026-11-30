@@ -28,13 +28,15 @@ import { camposPapelAlAnotar, papelAlAnotar, papelesParaGasto, type PapelGasto }
 // abrir la hoja: si la conexión se corta y vuelve a tocar, la base devuelve lo que ya quedó en vez de anotarlo dos veces. La foto se sube
 // antes y su ruta se guarda, por lo mismo.
 
-export function AnotarGasto() {
+/** `compacta`: la fila de la columna de acciones de «Mis compras» compacta (`AccionDelDia compacta`). */
+export function AnotarGasto({ compacta = false }: { compacta?: boolean }) {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLElement | null>(null);
   return (
     <>
       <AccionDelDia
         guia="mi-plata.gaste"
+        compacta={compacta}
         titulo="Gasté en otra cosa"
         detalle="Taxi, cargador, comida…"
         icono={<Receipt className="h-5 w-5" aria-hidden />}
