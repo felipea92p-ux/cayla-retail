@@ -12,6 +12,7 @@ import {
   fraseDeDiferencia,
   indexarPrendas,
   modoDeMesa,
+  repartirSugeridas,
   rotuloDeDiferencia,
   sugeridaDe,
   textoDeDiferencia,
@@ -84,6 +85,17 @@ describe("candidatasDe", () => {
   });
   it("una prenda que no está en el mapa tiene 0", () => {
     expect(candidatasDe(casaca, prendas, stock).find((c) => c.prenda.id === "c3")?.disponible).toBe(0);
+  });
+});
+
+describe("el motivo de caja ordena las candidatas", () => {
+  it("con «El sistema dice que no hay», tener unidades no adelanta: la de 0 no se va al fondo", () => {
+    const stockAlReves = new Map([["c1", 2], ["c2", 0]]);
+    expect(candidatasDe(casaca, [prendas[0], prendas[1]], stockAlReves).map((c) => c.prenda.id)).toEqual(["c1", "c2"]);
+    expect(candidatasDe({ ...casaca, motivoClave: "sistema_sin_stock" }, [prendas[0], prendas[1]], stockAlReves).map((c) => c.prenda.id)).toEqual(["c2", "c1"]); // por nombre: Andina, Pampa
+  });
+  it("con otro motivo, el orden de siempre", () => {
+    expect(candidatasDe({ ...casaca, motivoClave: "pistola_no_lee" }, [prendas[0], prendas[1]], new Map([["c1", 2], ["c2", 0]])).map((c) => c.prenda.id)).toEqual(["c1", "c2"]);
   });
 });
 
@@ -164,15 +176,47 @@ describe("balanzaDe", () => {
   });
 });
 
-describe("veredictoDe", () => {
-  it("calza en los tres datos", () => expect(veredictoDe(calceDe(casaca, prendas[0]))).toEqual({ texto: "Calza en todo", tono: "ok" }));
-  it("dice qué cambia cuando es la misma prenda", () => {
-    expect(veredictoDe(calceDe(casaca, prendas[2]))).toEqual({ texto: "Cambia la talla", tono: "casi" }); // M Celeste vs S Celeste
-    expect(veredictoDe(calceDe(casaca, P("x", "Casaca", "Casacas", "S", "Rojo", 1)))).toEqual({ texto: "Cambia el color", tono: "casi" });
-    expect(veredictoDe(calceDe(casaca, P("y", "Casaca", "Casacas", "L", "Rojo", 1)))).toEqual({ texto: "Cambian talla y color", tono: "casi" });
+describe("veredictoDe: qué calza y qué no, precio incluido (Felipe 2026-11-30)", () => {
+  const exacta = { ...casaca, precioCobrado: 129 }; // c1 cuesta 129
+  it("calza en los cuatro datos: lo dice, también el precio", () =>
+    expect(veredictoDe(calceDe(exacta, prendas[0]))).toEqual({ texto: "Calza en todo, también el precio", tono: "ok", faltan: [] }));
+  it("la misma prenda con otro precio no es «calza en todo»: dice que no calza el precio", () => {
+    expect(veredictoDe(calceDe(casaca, prendas[0]))).toEqual({ texto: "No calza el precio", tono: "casi", faltan: ["precio"] });
+    expect(calceDe(casaca, prendas[0])).toMatchObject({ puntos: 3, precio: false, todo: false });
   });
-  it("otra categoría es otra prenda, aunque coincidan talla y color", () => {
-    expect(veredictoDe(calceDe(casaca, P("z", "Polo", "Polos", "S", "Celeste", 1)))).toEqual({ texto: "Es otra prenda", tono: "otra" });
+  it("dice cada dato que no calza, en una frase", () => {
+    expect(veredictoDe(calceDe(exacta, prendas[2])).texto).toBe("No calza la talla"); // M vs S, mismo precio
+    expect(veredictoDe(calceDe(exacta, P("x", "Casaca", "Casacas", "S", "Rojo", 129))).texto).toBe("No calza el color");
+    expect(veredictoDe(calceDe(exacta, P("y", "Casaca", "Casacas", "L", "Rojo", 129))).texto).toBe("No calzan la talla y el color");
+    expect(veredictoDe(calceDe(casaca, P("y", "Casaca", "Casacas", "L", "Rojo", 1)))).toEqual({ texto: "No calzan la talla, el color y el precio", tono: "casi", faltan: ["talla", "color", "precio"] });
+  });
+  it("el precio se compara a céntimos: 39.90 cobrado contra 39.9 es el mismo", () => expect(calceDe(lentes, prendas[3]).precio).toBe(true));
+  it("otra categoría es otra prenda, aunque coincidan talla, color y precio", () => {
+    expect(veredictoDe(calceDe(exacta, P("z", "Polo", "Polos", "S", "Celeste", 129)))).toMatchObject({ texto: "Es otra prenda", tono: "otra" });
+  });
+});
+
+describe("repartirSugeridas: una unidad, una venta", () => {
+  const V = (id: string, vendidoEn: string, ubicacionId = "tru") => ({ ...lentes, id, vendidoEn, ubicacionId });
+  const una = (n: number) => () => new Map([["l1", n]]);
+  it("con una sola unidad, solo la venta más vieja la lleva sugerida", () => {
+    const r = repartirSugeridas([V("b", "2026-11-28T10:00:00Z"), V("a", "2026-11-27T10:00:00Z"), V("c", "2026-11-29T10:00:00Z")], prendas, una(1));
+    expect([r.get("a")?.id, r.get("b"), r.get("c")]).toEqual(["l1", null, null]);
+  });
+  it("con dos unidades, las dos más viejas", () => {
+    const r = repartirSugeridas([V("b", "2026-11-28T10:00:00Z"), V("a", "2026-11-27T10:00:00Z"), V("c", "2026-11-29T10:00:00Z")], prendas, una(2));
+    expect([r.get("a")?.id, r.get("b")?.id, r.get("c")]).toEqual(["l1", "l1", null]);
+  });
+  it("cada tienda reparte sus propias unidades", () => {
+    const r = repartirSugeridas([V("a", "2026-11-27T10:00:00Z", "tru"), V("b", "2026-11-28T10:00:00Z", "aqp")], prendas, una(1));
+    expect([r.get("a")?.id, r.get("b")?.id]).toEqual(["l1", "l1"]);
+  });
+  it("sin poder leer el stock de una tienda, no sugiere nada ahí", () => {
+    expect(repartirSugeridas([V("a", "2026-11-27T10:00:00Z")], prendas, () => null).get("a")).toBeNull();
+  });
+  it("a la misma hora decide el id, siempre igual", () => {
+    const r = repartirSugeridas([V("z", "2026-11-27T10:00:00Z"), V("m", "2026-11-27T10:00:00Z")], prendas, una(1));
+    expect([r.get("m")?.id, r.get("z")]).toEqual(["l1", null]);
   });
 });
 
@@ -183,20 +227,26 @@ describe("lo que anotó caja y contra qué no coincide", () => {
     expect(anotadoPorCaja({ talla: "Única", color: "" })).toBe("Talla Única");
   });
   it("dice contra qué no coincide cada dato", () => {
-    expect(diferenciasDe(casaca, prendas[2])).toEqual(["Caja anotó talla S; esta es talla M"]);
-    expect(diferenciasDe(casaca, prendas[4])).toEqual(["Caja anotó Casacas; esta es Lentes de sol", "Caja anotó talla S; esta es talla Única", "Caja anotó Celeste; esta es Carey"]);
+    expect(diferenciasDe({ ...casaca, precioCobrado: 129 }, prendas[2])).toEqual(["Caja anotó talla S; esta es talla M"]);
+    expect(diferenciasDe(casaca, prendas[4])).toEqual([
+      "Caja anotó Casacas; esta es Lentes de sol",
+      "Caja anotó talla S; esta es talla Única",
+      "Caja anotó Celeste; esta es Carey",
+      "Se cobró S/\u00a0119.00; esta cuesta S/\u00a049.90",
+    ]);
   });
-  it("si coincide todo, no hay nada que decir", () => {
-    expect(diferenciasDe(casaca, prendas[0])).toEqual([]);
+  it("si coincide todo, precio incluido, no hay nada que decir", () => {
+    expect(diferenciasDe({ ...casaca, precioCobrado: 129 }, prendas[0])).toEqual([]);
   });
 });
 
 describe("visitosDe, formas y avance", () => {
-  it("los tres visitos dicen cuál no coincide", () => {
+  it("los cuatro visitos dicen cuál no coincide, precio incluido", () => {
     expect(visitosDe(calceDe(casaca, prendas[2]))).toEqual([
       { etiqueta: "Prenda", coincide: true },
       { etiqueta: "Talla", coincide: false },
       { etiqueta: "Color", coincide: true },
+      { etiqueta: "Precio", coincide: false },
     ]);
   });
   it("«Perdió la etiqueta» baja 1 y nunca deja negativo; «Llegó nueva» deja igual", () => {

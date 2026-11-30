@@ -80,3 +80,18 @@ entera a la izquierda, y topada a su ancho alargaba la cabecera y el título baj
 (b) **«Por colgar» no aparece ni mientras se calcula el plan** (`pausaPrevista`: el piso nunca cuadrado, que la capacidad ya sabe antes): se
 dibujaba un instante y al irse los demás atajos saltaban (ADR-0185). (c) **El pie, con sus tres herramientas, se parte en dos renglones**: 16 px
 entre ellos y «Sonido al confirmar» con su área de 44 px con el dedo (`area-dedo`).
+
+## Actualización 2026-11-30 — «Por regularizar» vuelve a la cabecera (Felipe)
+
+**Qué pasó:** al quitar «Pendientes de hoy» (punto 6), Existencias se quedó sin entrada a Ventas sin registrar (`/inventario/por-regularizar`),
+que vive bajo este mismo módulo (ADR-0330). El supuesto de «Qué rompería esto» (que Inicio fuera la otra puerta) era más débil de lo que parecía:
+el aviso de Inicio solo cuenta las que pasaron 2 días (`DIAS_PARA_VENCER`) y se puede ocultar. Las demás entradas (el pie de Vender, el detalle
+de una venta, Finanzas, Análisis y Cierre de mes) aparecen solo con un aviso o desde una venta puntual. Felipe pidió que la ruta fuera notoria.
+
+**Decisión:** un botón fijo en la cabecera, junto a «Ajustar stock» y «Barrido del piso» (la tercera excepción a «la cabecera no lleva
+botones»): `components/existencias/BotonPorRegularizar.tsx`. Con pendientes es la pieza de lo pendiente (`PendienteDeCabecera`: el número
+en ámbar en la esquina); sin pendientes, o si la cuenta no se pudo leer, el mismo botón sin número. En el celular, solo el ícono. Se dibuja solo
+en una tienda (estas ventas nacen en Vender), y solo si la lista puede mostrar esa sede: el líder ve cualquiera; los demás, la suya. Lleva a
+`?ubicacion=<sede>`, la misma sede que cuenta el número (`lib/por-regularizar-cuenta.ts`, un conteo `head: true`, sin migración).
+
+**No es volver a «Pendientes»:** es una sola puerta a una sola pantalla, con su número, y no una ventana que repite lo que ya se ve abajo.

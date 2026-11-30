@@ -18,6 +18,9 @@ import { estaEscribiendo } from "@/components/alta-producto/useGuiaAlta";
 import { TalonVenta } from "./TalonVenta";
 import { PanelPrendas } from "./PanelPrendas";
 import { PuenteUnion } from "./PuenteUnion";
+import { useLibroDeLaElegida } from "./useLibroDeLaElegida";
+import { VentaDeTurno } from "./VentaDeTurno";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HilosMesa } from "./HilosMesa";
 import { ResumenResuelta, TodoCuadrado } from "./ResumenResuelta";
 import { sedeCorta } from "./piezas";
@@ -41,6 +44,7 @@ const MS_AL_GUARDAR = 1700;
  */
 export function MesaRegularizar({
   filas,
+  reparto,
   prendas: prendasCatalogo,
   preciosPorSede = {},
   disponibles,
@@ -51,6 +55,7 @@ export function MesaRegularizar({
   sinPendientes,
   etiquetaSede,
   soloPendientes = false,
+  turno = false,
   onReabrir,
   onCorregir,
   onHecha,
@@ -59,6 +64,8 @@ export function MesaRegularizar({
 }: {
   /** Las filas de la página actual, ya filtradas y ordenadas. */
   filas: FilaPorRegularizar[];
+  /** La sugerida de cada venta pendiente, ya repartida para TODA la cola (`repartirSugeridas`): una unidad, una venta. */
+  reparto: ReadonlyMap<string, PrendaParaRegularizar | null>;
   prendas: PrendaParaRegularizar[];
   /** Precio propio de cada tienda: la venta elegida se compara con el precio de SU tienda. */
   preciosPorSede?: Record<string, Record<string, number>>;
@@ -76,6 +83,9 @@ export function MesaRegularizar({
   etiquetaSede: string;
   /** El filtro es «Pendientes»: el chip «Pendiente» de cada talón sobra. */
   soloPendientes?: boolean;
+  /** «Una a la vez» (Felipe 2026-11-30): las pendientes de una en una, la venta en grande a la izquierda y las prendas a la derecha; sin
+   *  talones ni hilos. `filas` trae TODAS las filtradas (sin páginas): «Venta 3 de 12» las recorre. */
+  turno?: boolean;
   onReabrir: (f: FilaPorRegularizar) => void;
   /** «Corregir lo anotado» (ADR-0369): la lista abre la hoja. */
   onCorregir: (f: FilaPorRegularizar) => void;
@@ -119,7 +129,7 @@ export function MesaRegularizar({
   // La venta elegida: la que se tocó o, si no hay (o ya no está en la lista), la primera —salvo en la hoja del celular, donde nada se
   // abre solo—. Es un valor DERIVADO: al cambiar la venta elegida, la prenda y «cómo estaba» vuelven a empezar (ajuste durante el render).
   const tocada = selId !== null && filas.some((f) => f.id === selId) ? selId : null;
-  const efectivaId = tocada ?? (modo === "hoja" ? null : (filas[0]?.id ?? null));
+  const efectivaId = tocada ?? (modo === "hoja" && !turno ? null : (filas[0]?.id ?? null));
   const [previaId, setPreviaId] = useState<string | null>(efectivaId);
   if (previaId !== efectivaId) {
     setPreviaId(efectivaId);
@@ -142,7 +152,10 @@ export function MesaRegularizar({
   const prenda = prendaId ? (prendas.find((p) => p.id === prendaId) ?? null) : null;
   const unidadesDeLaPrenda = prenda && disponibleDeSede ? (disponibleDeSede.get(prenda.id) ?? 0) : null;
   // «¿Cómo estaba?» deducido del libro de ESA prenda en la tienda de la venta (ADR-0328 act. 5): una sugerencia, nunca una elección.
-  const deducida = deduccionPara(libro, sel, prenda?.id ?? null);
+  // Si la prenda elegida no vino en el libro de siempre (tiene 0 libres), se pide la suya (20261130165000, innovación #6).
+  const enElLibro = Boolean(sel && prenda && libro?.[sel.id]?.[prenda.id]);
+  const libroConLaElegida = useLibroDeLaElegida(libro, sel?.id ?? null, prenda?.id ?? null, prenda !== null && !enElLibro);
+  const deducida = deduccionPara(libroConLaElegida, sel, prenda?.id ?? null);
   // Lo que `regularizar_prenda` va a rechazar (20261004204000), dicho antes del botón con la misma frase de la base: una prenda que nunca
   // entró a esa tienda (se pregunta solo por la que no tiene unidades libres). Solo avisa: no cambia la guía ni el botón.
   const sinCargar = usePrendaSinCargar(prenda?.id ?? null, sel?.ubicacionId ?? null, prenda !== null && !(unidadesDeLaPrenda !== null && unidadesDeLaPrenda > 0));
@@ -158,6 +171,30 @@ export function MesaRegularizar({
     ],
     { enModal: modo === "hoja" },
   );
+
+  // «Una a la vez»: dónde está la venta de turno en la lista filtrada, y pasar a la de al lado (‹ ›, o ← → fuera de un campo).
+  const indiceTurno = sel ? filas.findIndex((f) => f.id === sel.id) : -1;
+  function pasarDeVenta(paso: 1 | -1) {
+    if (guardando || saliendoId || indiceTurno < 0) return;
+    const destino = filas[indiceTurno + paso];
+    if (destino) setSelId(destino.id);
+  }
+  const pasarRef = useRef(pasarDeVenta);
+  useEffect(() => {
+    pasarRef.current = pasarDeVenta;
+  });
+  useEffect(() => {
+    if (!turno) return;
+    const alTecla = (e: globalThis.KeyboardEvent) => {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
+      // Ni mientras se escribe, ni con una hoja abierta encima (corregir, reabrir): la flecha es de ellos.
+      if (estaEscribiendo() || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      pasarRef.current(e.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", alTecla);
+    return () => window.removeEventListener("keydown", alTecla);
+  }, [turno]);
 
   function elegirVenta(id: string) {
     if (guardando || saliendoId) return;
@@ -204,11 +241,17 @@ export function MesaRegularizar({
     traerElBotonALaVista();
   }
 
+  // El candado del doble clic (/chaos 2026-11-30): `guardando` es estado de React y no cambia hasta el próximo render, así que dos clics
+  // seguidos mandaban dos `regularizar_prenda` (la base rechazaba la segunda y la pantalla decía «otra persona ya la regularizó» tras el
+  // éxito). La ref se toma en el mismo instante del clic.
+  const guardandoAhora = useRef(false);
   async function guardar() {
-    if (!sel || !prenda || !forma || !responsable.listo || guardando || saliendoId) return;
+    if (!sel || !prenda || !forma || !responsable.listo || guardando || saliendoId || guardandoAhora.current) return;
+    guardandoAhora.current = true;
     setGuardando(true);
     const { data, error } = await firmar(createClient().rpc("regularizar_prenda", { p_id: sel.id, p_variante_id: prenda.id, p_forma: forma }), responsable.firma());
     setGuardando(false);
+    guardandoAhora.current = false;
     responsable.despues(error);
     if (error) {
       // Otra persona ganó la misma venta: la base no hizo nada (protege), pero esta pantalla seguía mostrándola pendiente. Se relee sola.
@@ -243,7 +286,7 @@ export function MesaRegularizar({
   }
 
   const panelPrendas = sel && pendiente && (
-    <PanelPrendas key={sel.id} venta={sel} prendas={prendas} indice={indice} disponible={disponibleDeSede} sede={sedeCorta(sel.sede)} seleccionadaId={prendaId} guia={guia} onElegir={elegirPrenda} onApuntar={setApuntadaId} />
+    <PanelPrendas key={sel.id} venta={sel} prendas={prendas} indice={indice} disponible={disponibleDeSede} sede={sedeCorta(sel.sede)} seleccionadaId={prendaId} sugerida={reparto.get(sel.id) ?? null} guia={guia} onElegir={elegirPrenda} onApuntar={setApuntadaId} />
   );
   const puente = sel && pendiente && (
     <div className="vsr-puente" ref={puenteRef}>
@@ -267,6 +310,41 @@ export function MesaRegularizar({
       {puente}
     </>
   ) : null;
+
+  if (turno) {
+    return (
+      <div ref={raiz} className="vsr-turno" data-una={ancho < 860 ? "" : undefined}>
+        {filas.length === 0 || !sel ? (
+          <div className="vsr-vacio">{sinPendientes ? <TodoCuadrado sede={etiquetaSede} /> : vacio}</div>
+        ) : (
+          <>
+            <div className="vsr-tn-nav" data-guia="regularizar.turno">
+              <span className="vsr-tn-cuenta" aria-live="polite">
+                Venta {indiceTurno + 1} de {filas.length}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <button type="button" className="vsr-tn-flecha area-dedo" onClick={() => pasarDeVenta(-1)} disabled={indiceTurno <= 0 || guardando} aria-label="Venta anterior" title="Venta anterior (←)">
+                  <ChevronLeft aria-hidden className="h-4 w-4" />
+                </button>
+                <button type="button" className="vsr-tn-flecha area-dedo" onClick={() => pasarDeVenta(1)} disabled={indiceTurno >= filas.length - 1 || guardando} aria-label="Venta siguiente" title="Venta siguiente (→)">
+                  <ChevronRight aria-hidden className="h-4 w-4" />
+                </button>
+              </span>
+            </div>
+            <div className="vsr-tn-cuerpo" key={sel.id}>
+              <div className="vsr-tn-izq">
+                <VentaDeTurno venta={sel} ahora={ahora} variasSedes={variasSedes} bloqueado={guardando || hecho} onCorregir={() => abrirCorreccion(sel)} />
+                <div className="vsr-puente" ref={puenteRef}>
+                  <PuenteUnion venta={sel} prenda={prenda} disponible={unidadesDeLaPrenda} notaStock={notaStock} deducida={deducida} forma={forma} onForma={elegirForma} responsable={responsable} guia={guia} guardando={guardando} hecho={hecho} onGuardar={() => void guardar()} onCorregir={() => abrirCorreccion(sel)} alCrecer={traerElBotonALaVista} sinVenta />
+                </div>
+              </div>
+              <div className="vsr-tn-der">{panelPrendas}</div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div ref={raiz} className="vsr-mesa" data-modo={modo}>

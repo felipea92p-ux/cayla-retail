@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ventas sin registrar: hoy y dos direcciones</title>
+<style>
+  /* Maqueta para elegir mirando (no es código del ERP). Colores copiados de los tokens de apps/web/app/globals.css. */
+  :root{
+    --tinta:#1a1a18;--crema:#f5f0e8;--papel:#fbf8f2;--hueso:#eae1d2;--sand:#e8e0d0;--taupe:#805c4c;--borde:#96786a;
+    --verde:#48603f;--ambar:#74501a;--rojo:#b8412d;--rojo-prof:#8b2a1f;
+    --sec:color-mix(in oklab,var(--tinta) 80%,transparent);--tenue:color-mix(in oklab,var(--tinta) 64%,transparent);
+    --serif:"EB Garamond",Georgia,serif;--sans:"DM Sans",-apple-system,system-ui,sans-serif;
+    --vidrio:color-mix(in srgb,var(--papel) 78%,transparent);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e9e3d8;color:var(--tinta);font:16px/1.4 var(--sans)}
+  .intro{max-width:1024px;margin:28px auto 8px;padding:0 4px}
+  .intro h1{font:500 34px/1.1 var(--serif);margin:0 0 6px}
+  .intro p{margin:0;color:var(--sec)}
+  .selector{display:flex;gap:8px;max-width:1024px;margin:16px auto 14px;padding:0 4px;position:sticky;top:0;z-index:5;background:#e9e3d8;padding-block:10px}
+  .selector button{font:600 14px var(--sans);padding:10px 18px;border-radius:999px;border:1px solid var(--borde);background:var(--papel);color:var(--tinta);cursor:pointer}
+  .selector button[aria-pressed="true"]{background:var(--tinta);color:var(--crema);border-color:var(--tinta)}
+  .vista{display:none}.vista.activa{display:block}
+  .que{max-width:1024px;margin:0 auto 12px;padding:0 4px;color:var(--sec);font-size:15px}
+  .que b{color:var(--tinta)}
+
+  /* El marco: 1024 × 768, el ancho al que Felipe mira */
+  .marco{width:1024px;height:768px;margin:0 auto 40px;border-radius:14px;overflow:auto;background:linear-gradient(180deg,#f3ede3,#ebe3d6);box-shadow:0 20px 60px -30px rgba(26,26,24,.45);position:relative}
+  .pantalla{padding:22px 28px 28px}
+  .sede{display:flex;align-items:center;gap:10px;font:600 12px var(--sans);letter-spacing:.12em;color:var(--sec);text-transform:uppercase}
+  .sede .volver{width:30px;height:30px;border-radius:50%;border:1px solid var(--borde);display:grid;place-items:center;font-size:15px;letter-spacing:0}
+  .sede .hilo{width:22px;height:1px;background:var(--taupe)}
+  .titulo{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:6px 0 18px}
+  .titulo h2{font:500 42px/1 var(--serif);margin:0}
+  .ayuda{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--vidrio);border:1px solid var(--sand);font:600 12px var(--sans);vertical-align:super;margin-left:4px}
+
+  .placa{background:var(--vidrio);border:1px solid rgba(255,255,255,.7);border-radius:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+  .chip{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--sans);padding:4px 10px;border-radius:999px}
+  .chip.ambar{background:color-mix(in srgb,var(--ambar) 14%,transparent);color:var(--ambar)}
+  .chip.ambar::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .chip.verde{background:color-mix(in srgb,var(--verde) 14%,transparent);color:var(--verde)}
+  .btn{font:600 15px var(--sans);border-radius:14px;padding:11px 18px;border:1px solid var(--borde);background:var(--papel);color:var(--tinta);cursor:pointer;white-space:nowrap}
+  .btn.prim{background:var(--tinta);color:var(--crema);border-color:var(--tinta)}
+  .btn.prim:hover{background:var(--rojo-prof);border-color:var(--rojo-prof)}
+  .btn.grande{font-size:17px;padding:14px 22px;border-radius:16px}
+  .pildora{font:500 15px var(--sans);padding:8px 14px;border-radius:999px;border:1px solid var(--sand);background:var(--vidrio)}
+  .pildora.on{background:var(--tinta);color:var(--crema);border-color:var(--tinta)}
+  .buscador{flex:1;display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:14px;background:color-mix(in srgb,var(--hueso) 70%,transparent);border:1px solid var(--sand);color:var(--tenue);font-size:15px;box-shadow:inset 0 1px 3px rgba(26,26,24,.08)}
+
+  /* La miniatura: el ícono de la categoría sobre el color de la prenda (ADR-0333) */
+  .mini{display:grid;place-items:center;border-radius:14px;color:#1a1a18;flex:none}
+  .mini svg{width:46%;height:46%;opacity:.8}
+  .beige{background:#d9c3a5}.negro{background:#2f2d2a;color:#f5f0e8}.negro svg{opacity:.9}.vino{background:#7a2d35;color:#f5f0e8}.celeste{background:#a9c4d8}.blanco{background:#f1ece2;border:1px solid var(--sand)}
+
+  /* ============ HOY (resumen de lo medido) ============ */
+  .hoy-lista{display:grid;gap:10px}
+  .hoy-item{display:flex;gap:12px;align-items:flex-start;padding:14px 16px}
+  .hoy-item b{display:block;font-size:16px}
+  .hoy-item span{color:var(--sec);font-size:15px}
+  .num{font:600 13px var(--sans);width:26px;height:26px;border-radius:50%;background:var(--tinta);color:var(--crema);display:grid;place-items:center;flex:none;margin-top:1px}
+  .captura{display:block;width:100%;border-radius:14px;border:1px solid var(--sand)}
+
+  /* ============ A · UNA A LA VEZ ============ */
+  .a-cuenta{display:flex;align-items:center;gap:14px}
+  .a-cuenta .grande{font:500 44px/1 var(--serif)}
+  .a-cuenta .que-es{font-size:15px;color:var(--sec);line-height:1.2}
+  .a-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .a-nav .pasos{display:flex;gap:6px}
+  .a-nav .pasos i{width:28px;height:6px;border-radius:999px;background:var(--sand)}
+  .a-nav .pasos i.on{background:var(--tinta)}
+  .a-nav .pasos i.listo{background:var(--verde)}
+  .a-nav .flechas{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--sec)}
+  .a-nav .flechas button{width:38px;height:38px;border-radius:50%;border:1px solid var(--borde);background:var(--papel);font-size:16px;cursor:pointer}
+  .a-cuerpo{display:grid;grid-template-columns:300px 1fr;gap:18px}
+  .a-venta{padding:22px;display:flex;flex-direction:column;gap:14px}
+  .a-venta .rot{font:600 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--sec)}
+  .a-venta .mini{width:100%;height:170px;border-radius:16px}
+  .a-venta h3{font:500 32px/1 var(--serif);margin:0}
+  .a-venta .datos{display:flex;gap:8px;flex-wrap:wrap}
+  .a-venta .dato{font:600 16px var(--sans);padding:7px 12px;border-radius:12px;background:color-mix(in srgb,var(--hueso) 75%,transparent)}
+  .a-venta .precio{font:500 38px/1 var(--serif)}
+  .a-venta .precio small{display:block;font:500 14px var(--sans);color:var(--sec);margin-top:4px}
+  .a-venta .quien{font-size:15px;color:var(--sec)}
+  .a-elegir{padding:22px}
+  .a-elegir h4{font:500 26px/1 var(--serif);margin:0 0 16px}
+  .a-cands{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .cand{border-radius:18px;border:1px solid var(--sand);background:var(--papel);padding:12px;display:flex;flex-direction:column;gap:8px;position:relative}
+  .cand.sug{border:2px solid var(--tinta)}
+  .cand .mini{height:128px;width:100%}
+  .cand .marca{position:absolute;top:20px;left:20px}
+  .cand b{font:600 17px/1.2 var(--sans)}
+  .cand .p{font:600 20px var(--sans)}
+  .cand .hay{font-size:15px;color:var(--sec)}
+  .cand .hay.no{color:var(--ambar)}
+  .cand .dif{font-size:15px;color:var(--sec)}
+  .cand .btn{margin-top:auto;width:100%}
+  .a-otra{display:flex;align-items:center;gap:12px;margin-top:16px}
+  .a-otra span{font-size:15px;color:var(--sec);white-space:nowrap}
+
+  /* ============ B · LISTA CON RESPUESTA ============ */
+  .cifras{display:flex;gap:12px}
+  .cifra{padding:12px 18px;min-width:150px}
+  .cifra .n{font:500 34px/1 var(--serif)}
+  .cifra .r{font-size:14px;color:var(--sec);margin-top:4px}
+  .cifra.pide .n{color:var(--ambar)}
+  .b-caja{padding:16px}
+  .b-barra{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .b-filas{display:grid;gap:8px}
+  .b-fila{display:grid;grid-template-columns:56px 1.1fr 90px 1.6fr;align-items:center;gap:16px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--papel) 85%,transparent);border:1px solid var(--sand)}
+  .b-fila .mini{width:56px;height:56px}
+  .b-fila .que b{display:block;font:600 18px/1.2 var(--sans)}
+  .b-fila .que span{font-size:15px;color:var(--sec)}
+  .b-fila .que{margin:0;padding:0}
+  .b-fila .monto{font:600 18px var(--sans);text-align:right}
+  .b-fila .monto .chip{margin-top:4px}
+  .b-resp{display:flex;align-items:center;gap:12px;justify-content:flex-end}
+  .b-resp .sugerida{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+  .b-resp .sugerida .mini{width:40px;height:40px;border-radius:10px}
+  .b-resp .sugerida b{display:block;font-size:16px}
+  .b-resp .sugerida span{font-size:14px;color:var(--sec)}
+  .b-fila.lista{opacity:.75}
+  .b-fila.lista .b-resp{justify-content:flex-start;color:var(--verde);font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Ventas sin registrar</h1>
+  <p>Hoy y dos direcciones para la pantalla. Cada una se ve al ancho de 1024 × 768. Los datos son inventados.</p>
+</div>
+
+<div class="selector" role="group" aria-label="Qué ver">
+  <button aria-pressed="true" data-v="hoy">Hoy</button>
+  <button aria-pressed="false" data-v="a">A · Una a la vez</button>
+  <button aria-pressed="false" data-v="b">B · Lista con respuesta</button>
+</div>
+
+<!-- ======================= HOY ======================= -->
+<section class="vista activa" id="hoy">
+  <p class="que">Lo que medí en tu base local con 5 ventas inventadas: <b>seis cosas que la hacen difícil de leer.</b></p>
+  <div class="marco"><div class="pantalla">
+    <div class="hoy-lista">
+      <div class="placa hoy-item"><span class="num">1</span><div><b>La cifra principal comparte espacio con cinco cosas</b><span>«5 ventas por identificar», una barra vacía, «4 vencidas», «¿Qué es vencida?» y los S/ 0.00 de descuento y sobreprecio, todo en una franja.</span></div></div>
+      <div class="placa hoy-item"><span class="num">2</span><div><b>Ocho controles antes de la primera venta</b><span>Buscador, cuatro estados (Pendientes, Regularizadas, Cerradas, Todas), Fecha, Vendió y Más.</span></div></div>
+      <div class="placa hoy-item"><span class="num">3</span><div><b>Un párrafo de tres líneas a la vista</b><span>El de la cola de arranque y el cuadre del piso: va detrás del «?».</span></div></div>
+      <div class="placa hoy-item"><span class="num">4</span><div><b>Tres columnas angostas a 1440 px</b><span>La venta se corta («29/11 09:4…»), el centro es casi todo un hueco que dice «Aquí aparece la prenda que elijas», y las prendas son tarjetas chicas de cuatro líneas de 14 px.</span></div></div>
+      <div class="placa hoy-item"><span class="num">5</span><div><b>Bajo 1440 px, lo que anotó caja queda al fondo de la hoja</b><span>Primero ves las prendas y recién al bajar ves qué se vendió: eliges sin tener a la vista con qué comparar.</span></div></div>
+      <div class="placa hoy-item"><span class="num">6</span><div><b>La sugerida no es la respuesta rápida</b><span>Aunque el sistema ya sabe cuál es (la única que calza en todo y tiene unidades), igual hay que abrir la venta, buscarla entre las tarjetas y confirmar.</span></div></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ======================= A ======================= -->
+<section class="vista" id="a">
+  <p class="que"><b>A · Una a la vez.</b> La pantalla es la venta de turno: a la izquierda, lo que se vendió, en grande; a la derecha, las prendas que pueden ser. Al elegir, pasa sola a la siguiente.</p>
+  <div class="marco"><div class="pantalla">
+    <div class="sede"><span class="volver">←</span><span class="hilo"></span>Tienda Lima <span>Lunes 30 de noviembre</span></div>
+    <div class="titulo">
+      <h2>Ventas sin registrar<span class="ayuda">?</span></h2>
+      <div class="a-cuenta"><span class="grande">5</span><span class="que-es">por identificar<br><span class="chip ambar">4 vencidas</span></span></div>
+    </div>
+
+    <div class="a-nav">
+      <div class="pasos"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+      <div class="flechas"><button aria-label="Anterior">‹</button>Venta 1 de 5<button aria-label="Siguiente">›</button></div>
+    </div>
+
+    <div class="a-cuerpo">
+      <div class="placa a-venta">
+        <span class="rot">Se vendió</span>
+        <div class="mini beige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div>
+        <h3>Blusa</h3>
+        <div class="datos"><span class="dato">Talla M</span><span class="dato">Beige</span></div>
+        <div class="precio">S/ 54.90<small>cobrado</small></div>
+        <div class="quien">Micaela, el sábado 29 a las 9:42</div>
+      </div>
+
+      <div class="placa a-elegir">
+        <h4>¿Cuál era?</h4>
+        <div class="a-cands">
+          <div class="cand sug">
+            <span class="chip verde marca">Sugerida</span>
+            <div class="mini beige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div>
+            <b>Blusa Emma</b>
+            <span class="p">S/ 79.90</span>
+            <span class="hay">6 en Lima</span>
+            <span class="dif">Se cobró S/ 25.00 menos</span>
+            <button class="btn prim">Es esta</button>
+          </div>
+          <div class="cand">
+            <div class="mini beige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div>
+            <b>Blusa Alba</b>
+            <span class="p">S/ 69.90</span>
+            <span class="hay no">Ninguna libre</span>
+            <span class="dif">Se cobró S/ 15.00 menos</span>
+            <button class="btn">Es esta</button>
+          </div>
+          <div class="cand">
+            <div class="mini beige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div>
+            <b>Blusa Kiria</b>
+            <span class="p">S/ 49.90</span>
+            <span class="hay no">Ninguna libre</span>
+            <span class="dif">Se cobró S/ 5.00 más</span>
+            <button class="btn">Es esta</button>
+          </div>
+        </div>
+        <div class="a-otra"><span>¿No es ninguna?</span><div class="buscador">⌕ Busca por nombre, código o escanea la etiqueta</div></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ======================= B ======================= -->
+<section class="vista" id="b">
+  <p class="que"><b>B · Lista con respuesta.</b> Una fila grande por venta, y en la misma fila la prenda que el sistema cree que es. Si acierta, un toque y listo; si no, «Otra» abre la hoja para elegir.</p>
+  <div class="marco"><div class="pantalla">
+    <div class="sede"><span class="volver">←</span><span class="hilo"></span>Tienda Lima <span>Lunes 30 de noviembre</span></div>
+    <div class="titulo">
+      <h2>Ventas sin registrar<span class="ayuda">?</span></h2>
+      <div class="cifras">
+        <div class="placa cifra"><div class="n">5</div><div class="r">Por identificar</div></div>
+        <div class="placa cifra pide"><div class="n">4</div><div class="r">Vencidas</div></div>
+      </div>
+    </div>
+
+    <div class="placa b-caja">
+      <div class="b-barra">
+        <div class="buscador">⌕ Prenda, talla, color o quién vendió</div>
+        <span class="pildora on">Pendientes</span>
+        <span class="pildora">Hechas</span>
+        <span class="pildora">Más ▾</span>
+      </div>
+      <div class="b-filas">
+        <div class="b-fila">
+          <div class="mini beige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div>
+          <div class="que"><b>Blusa talla M, beige</b><span>Micaela, hace 1 día</span></div>
+          <div class="monto">S/ 54.90</div>
+          <div class="b-resp">
+            <div class="sugerida"><div class="mini beige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div><div><b>¿Blusa Emma?</b><span>S/ 79.90, 6 en Lima</span></div></div>
+            <button class="btn prim">Sí, es esta</button><button class="btn">Otra</button>
+          </div>
+        </div>
+        <div class="b-fila">
+          <div class="mini negro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 3h10l3 18h-6l-2-9-2 9H4L7 3Z"/></svg></div>
+          <div class="que"><b>Pantalón talla L, negro</b><span>Sandra, hace 2 días</span></div>
+          <div class="monto">S/ 49.90<br><span class="chip ambar">Vencida</span></div>
+          <div class="b-resp">
+            <div class="sugerida"><div class="mini negro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 3h10l3 18h-6l-2-9-2 9H4L7 3Z"/></svg></div><div><b>¿Palazzo Lino?</b><span>S/ 49.90, 3 en Lima</span></div></div>
+            <button class="btn prim">Sí, es esta</button><button class="btn">Otra</button>
+          </div>
+        </div>
+        <div class="b-fila">
+          <div class="mini vino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 3h6l1 5 3 13H5l3-13 1-5Z"/></svg></div>
+          <div class="que"><b>Vestido talla S, vino</b><span>Micaela, hace 3 días</span></div>
+          <div class="monto">S/ 89.90<br><span class="chip ambar">Vencida</span></div>
+          <div class="b-resp"><span style="color:var(--sec);font-size:15px;flex:1">Ninguna calza en todo</span><button class="btn prim">Elegir prenda</button></div>
+        </div>
+        <div class="b-fila">
+          <div class="mini celeste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div>
+          <div class="que"><b>Camisa talla M, celeste</b><span>Sandra, hace 4 días</span></div>
+          <div class="monto">S/ 59.90<br><span class="chip ambar">Vencida</span></div>
+          <div class="b-resp">
+            <div class="sugerida"><div class="mini celeste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div><div><b>¿Camisa Strend?</b><span>S/ 59.90, 2 en Lima</span></div></div>
+            <button class="btn prim">Sí, es esta</button><button class="btn">Otra</button>
+          </div>
+        </div>
+        <div class="b-fila lista">
+          <div class="mini blanco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3 4 6v4h3v11h10V10h3V6l-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg></div>
+          <div class="que"><b>Polo talla S, blanco</b><span>Micaela, hace 5 días</span></div>
+          <div class="monto">S/ 39.90</div>
+          <div class="b-resp">✓ Era Polo Básico (recién hecha)</div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<script>
+  for (const b of document.querySelectorAll(".selector button")) {
+    b.addEventListener("click", () => {
+      for (const o of document.querySelectorAll(".selector button")) o.setAttribute("aria-pressed", String(o === b));
+      for (const v of document.querySelectorAll(".vista")) v.classList.toggle("activa", v.id === b.dataset.v);
+      const v = new URLSearchParams(location.search); v.set("v", b.dataset.v); history.replaceState(null, "", "?" + v);
+    });
+  }
+  const pedida = new URLSearchParams(location.search).get("v");
+  if (pedida) document.querySelector(`.selector button[data-v="${pedida}"]`)?.click();
+</script>
+</body>
+</html>

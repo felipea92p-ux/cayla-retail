@@ -2,9 +2,10 @@
 // (los talones), en medio la unión (el puente) y a la derecha las prendas del catálogo entre las que se elige. Lógica pura, sin React ni red.
 //
 // CONTRATO
-//   PROMETE: dadas una venta sin registrar y las prendas del catálogo, decir cuáles calzan (categoría, talla, color), en qué orden se
-//            ofrecen, cuál es LA sugerida (la única que calza en los tres datos y tiene unidades libres: la misma definición de
-//            `fn_candidatas_de_venta`, ADR-0334), buscar entre TODAS las prendas por lo que escribe la persona, y los textos y medidas del
+//   PROMETE: dadas una venta sin registrar y las prendas del catálogo, decir qué calza y qué no (prenda, talla, color y precio), en qué
+//            orden se ofrecen, cuál es LA sugerida (la única que calza en los tres datos de la prenda y tiene unidades libres: la misma
+//            definición de `fn_candidatas_de_venta`, ADR-0334; el precio informa pero no la cambia), repartir las sugeridas de toda la cola
+//            sin dar la misma unidad a dos ventas (`repartirSugeridas`), buscar entre TODAS las prendas por lo que escribe la persona, y los textos y medidas del
 //            puente (la diferencia de precio, la balanza, los tres visitos, la franja de avance).
 //   ASUME:   que `disponible` sale de `fn_existencias` (la única fórmula de «cuánto hay», ADR-0270): `null` = no se pudo leer (la
 //            pantalla sigue, sin cifras de stock y sin sugerida: nunca afirma lo que no sabe). Una prenda que no está en el mapa tiene 0.
@@ -26,24 +27,36 @@ export type PrendaParaRegularizar = {
   colorHex?: string | null;
   categoriaPrefijo?: string | null;
   categoriaFamilia?: string | null;
+  /** La foto de su color, o la general de la prenda (`fotoDeVariante`); sin foto, el dibujo de su categoría (ADR-0333). */
+  fotoUrl?: string | null;
 };
 
 /** Lo de una venta sin registrar que sirve para compararla con una prenda. */
-export type VentaParaCalzar = { categoria: string; talla: string; color: string; precioCobrado: number };
+export type VentaParaCalzar = { categoria: string; talla: string; color: string; precioCobrado: number; motivoClave?: string | null };
 
 /** Unidades libres por prenda en la tienda de la venta; `null` si no se pudo leer. */
 export type Disponible = ReadonlyMap<string, number> | null;
 
-export type Calce = { categoria: boolean; talla: boolean; color: boolean; puntos: 0 | 1 | 2 | 3 };
+/**
+ * Qué de lo que anotó caja coincide con la prenda (Felipe 2026-11-30: «si calza con todo, incluido el precio, se indica; si algo no calza,
+ * se indica qué»). `puntos` cuenta solo los tres datos de la prenda —ordenan y deciden la sugerida, como en la base—; el precio se dice
+ * aparte porque una oferta o un descuento de caja no hacen que sea otra prenda. `todo` = calza en los cuatro.
+ */
+export type Calce = { categoria: boolean; talla: boolean; color: boolean; precio: boolean; puntos: 0 | 1 | 2 | 3; todo: boolean };
 
 const igual = (a: string, b: string) => clave(a) === clave(b);
 
-/** Qué de lo que anotó caja coincide con la prenda. Compara sin mayúsculas ni tildes («Azul noche» = «azul noche»). */
-export function calceDe(venta: VentaParaCalzar, prenda: Pick<PrendaParaRegularizar, "categoria" | "talla" | "color">): Calce {
+/** «El sistema dice que no hay» (`MOTIVOS_SIN_REGISTRAR`, 20261106233000): la prenda de la venta casi seguro figura con 0. */
+export const MOTIVO_SISTEMA_SIN_STOCK = "sistema_sin_stock";
+
+/** Compara sin mayúsculas ni tildes («Azul noche» = «azul noche»); el precio, a céntimos, contra el precio de la prenda en esa tienda. */
+export function calceDe(venta: VentaParaCalzar, prenda: Pick<PrendaParaRegularizar, "categoria" | "talla" | "color" | "precio">): Calce {
   const categoria = igual(venta.categoria, prenda.categoria);
   const talla = igual(venta.talla, prenda.talla);
   const color = igual(venta.color, prenda.color);
-  return { categoria, talla, color, puntos: (Number(categoria) + Number(talla) + Number(color)) as Calce["puntos"] };
+  const precio = diferenciaDe(venta, prenda) === 0;
+  const puntos = (Number(categoria) + Number(talla) + Number(color)) as Calce["puntos"];
+  return { categoria, talla, color, precio, puntos, todo: puntos === 3 && precio };
 }
 
 /** Cobrado − precio oficial, a céntimos: negativa = descuento no planificado; positiva = sobreprecio. */
@@ -62,11 +75,15 @@ const aCandidata = (venta: VentaParaCalzar, prenda: PrendaParaRegularizar, dispo
   diferencia: diferenciaDe(venta, prenda),
 });
 
-/** El orden en que se ofrecen: las que más calzan primero, y entre iguales las que tienen unidades; después por nombre (estable). */
-function ordenDeOferta(a: Candidata, b: Candidata): number {
+/**
+ * El orden en que se ofrecen: las que más calzan primero, y entre iguales las que tienen unidades; después por nombre (estable).
+ * Si caja anotó «El sistema dice que no hay» (`sistema_sin_stock`, innovación ventas-sin-registrar#4), tener unidades NO adelanta: la
+ * prenda de esa venta casi seguro figura con 0, y castigarla la mandaba al fondo.
+ */
+function ordenDeOferta(a: Candidata, b: Candidata, pesaElStock = true): number {
   return (
     b.calce.puntos - a.calce.puntos ||
-    Number((b.disponible ?? 0) > 0) - Number((a.disponible ?? 0) > 0) ||
+    (pesaElStock ? Number((b.disponible ?? 0) > 0) - Number((a.disponible ?? 0) > 0) : 0) ||
     a.prenda.nombre.localeCompare(b.prenda.nombre, "es") ||
     a.prenda.id.localeCompare(b.prenda.id)
   );
@@ -76,7 +93,7 @@ function ordenDeOferta(a: Candidata, b: Candidata): number {
 export function candidatasDe(venta: VentaParaCalzar, prendas: readonly PrendaParaRegularizar[], disponible: Disponible, tope = 6): Candidata[] {
   return prendas
     .map((p) => aCandidata(venta, p, disponible))
-    .sort(ordenDeOferta)
+    .sort((a, b) => ordenDeOferta(a, b, venta.motivoClave !== MOTIVO_SISTEMA_SIN_STOCK))
     .slice(0, tope);
 }
 
@@ -89,6 +106,41 @@ export function sugeridaDe(venta: VentaParaCalzar, prendas: readonly PrendaParaR
   if (disponible === null) return null;
   const posibles = prendas.filter((p) => calceDe(venta, p).puntos === 3 && (disponible.get(p.id) ?? 0) >= 1);
   return posibles.length === 1 ? posibles[0] : null;
+}
+
+/** Una venta de la cola, con lo que hace falta para repartirle su sugerida. */
+export type VentaDeLaCola = VentaParaCalzar & { id: string; vendidoEn: string; ubicacionId: string };
+
+/**
+ * Una unidad, una venta (innovación ventas-sin-registrar#2, Felipe 2026-11-30): la sugerida de cada venta pendiente, repartida para TODA la
+ * cola. Si tres ventas apuntan a la misma prenda y en la tienda queda una, solo la más vieja la lleva sugerida; las otras dos se quedan sin
+ * sugerida (la persona elige). Es la regla de `fn_cola_arranque_candidatas` («topadas»: el turno de cada venta no pasa lo disponible),
+ * aquí para lo que se ve en la mesa. Orden: la venta más vieja primero; a igual hora, por id (estable). `disponibleDe` da las unidades
+ * libres de una tienda (`null` = no se pudo leer: esa tienda no sugiere nada).
+ */
+export function repartirSugeridas(
+  ventas: readonly VentaDeLaCola[],
+  prendas: readonly PrendaParaRegularizar[],
+  disponibleDe: (ubicacionId: string) => Disponible,
+): Map<string, PrendaParaRegularizar | null> {
+  const reparto = new Map<string, PrendaParaRegularizar | null>();
+  const usadas = new Map<string, number>();
+  const enOrden = [...ventas].sort((a, b) => a.vendidoEn.localeCompare(b.vendidoEn) || a.id.localeCompare(b.id));
+  for (const venta of enOrden) {
+    const disponible = disponibleDe(venta.ubicacionId);
+    const sugerida = sugeridaDe(venta, prendas, disponible);
+    if (!sugerida || disponible === null) {
+      reparto.set(venta.id, null);
+      continue;
+    }
+    const llave = `${venta.ubicacionId}:${sugerida.id}`;
+    const ya = usadas.get(llave) ?? 0;
+    if (ya < (disponible.get(sugerida.id) ?? 0)) {
+      usadas.set(llave, ya + 1);
+      reparto.set(venta.id, sugerida);
+    } else reparto.set(venta.id, null);
+  }
+  return reparto;
 }
 
 // ── Buscar entre todas las prendas ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -172,23 +224,30 @@ export function balanzaDe(cobrado: number, oficial: number): { oficial: number; 
   };
 }
 
+export type DatoDelCalce = "talla" | "color" | "precio";
+const NOMBRE_DEL_DATO: Record<DatoDelCalce, string> = { talla: "la talla", color: "el color", precio: "el precio" };
+
 /**
- * Un solo veredicto por prenda, en palabras de tienda, en vez de contar datos («coincide 2/3»): «Calza en todo», «Cambia la talla», «Cambia el color»,
- * «Cambian talla y color» o «Es otra prenda». `ok` (verde) solo cuando calza en los tres; lo demás es `casi` (ámbar) o `otra` (neutro).
+ * Un solo veredicto por prenda, en palabras de tienda, que dice QUÉ no calza (Felipe 2026-11-30): «Calza en todo, también el precio»,
+ * «No calza el precio», «No calzan la talla y el precio» o «Es otra prenda». `ok` (verde) solo cuando calza en los cuatro; si es la misma
+ * prenda con algo distinto, `casi` (ámbar); si la prenda es otra, `otra` (neutro). `faltan` dice cuáles, para marcarlas en la tarjeta.
  */
-export function veredictoDe(calce: Calce): { texto: string; tono: "ok" | "casi" | "otra" } {
-  if (calce.puntos === 3) return { texto: "Calza en todo", tono: "ok" };
-  if (!calce.categoria) return { texto: "Es otra prenda", tono: "otra" };
-  if (!calce.talla && !calce.color) return { texto: "Cambian talla y color", tono: "casi" };
-  return { texto: calce.talla ? "Cambia el color" : "Cambia la talla", tono: "casi" };
+export function veredictoDe(calce: Calce): { texto: string; tono: "ok" | "casi" | "otra"; faltan: DatoDelCalce[] } {
+  const faltan = (["talla", "color", "precio"] as const).filter((d) => !calce[d]);
+  if (calce.todo) return { texto: "Calza en todo, también el precio", tono: "ok", faltan: [] };
+  if (!calce.categoria) return { texto: "Es otra prenda", tono: "otra", faltan };
+  const nombres = faltan.map((d) => NOMBRE_DEL_DATO[d]);
+  const lista = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+  return { texto: `${nombres.length === 1 ? "No calza" : "No calzan"} ${lista}`, tono: "casi", faltan };
 }
 
-/** Los tres visitos de la cuerda: cuáles de los tres datos que anotó caja coinciden con la prenda elegida. */
-export function visitosDe(calce: Calce): { etiqueta: "Prenda" | "Talla" | "Color"; coincide: boolean }[] {
+/** Los cuatro visitos de la cuerda: cuáles de los datos que anotó caja coinciden con la prenda elegida, precio incluido. */
+export function visitosDe(calce: Calce): { etiqueta: "Prenda" | "Talla" | "Color" | "Precio"; coincide: boolean }[] {
   return [
     { etiqueta: "Prenda", coincide: calce.categoria },
     { etiqueta: "Talla", coincide: calce.talla },
     { etiqueta: "Color", coincide: calce.color },
+    { etiqueta: "Precio", coincide: calce.precio },
   ];
 }
 
@@ -197,13 +256,14 @@ export function anotadoPorCaja(venta: Pick<VentaParaCalzar, "talla" | "color">):
   return [venta.talla ? `Talla ${venta.talla}` : "", venta.color].filter(Boolean).join(" · ");
 }
 
-/** Cuando un visito dice «≠»: contra qué. «Caja anotó talla M; esta es talla S». Vacío si coincide todo. */
-export function diferenciasDe(venta: Pick<VentaParaCalzar, "categoria" | "talla" | "color">, prenda: Pick<PrendaParaRegularizar, "categoria" | "talla" | "color">): string[] {
-  const calce = calceDe({ ...venta, precioCobrado: 0 }, prenda);
+/** Cuando un visito dice «≠»: contra qué. «Caja anotó talla M; esta es talla S», «Se cobró S/ 54.90; esta cuesta S/ 79.90». Vacío si coincide todo. */
+export function diferenciasDe(venta: VentaParaCalzar, prenda: Pick<PrendaParaRegularizar, "categoria" | "talla" | "color" | "precio">): string[] {
+  const calce = calceDe(venta, prenda);
   const filas: string[] = [];
   if (!calce.categoria) filas.push(`Caja anotó ${venta.categoria}; esta es ${prenda.categoria}`);
   if (!calce.talla) filas.push(`Caja anotó talla ${venta.talla}; esta es talla ${prenda.talla}`);
   if (!calce.color) filas.push(`Caja anotó ${venta.color}; esta es ${prenda.color}`);
+  if (!calce.precio) filas.push(`Se cobró ${soles(venta.precioCobrado)}; esta cuesta ${soles(prenda.precio)}`);
   return filas;
 }
 

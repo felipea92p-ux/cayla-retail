@@ -984,5 +984,38 @@ select :'r' || ' / ' || (select count(*) from retail.acciones_sin_responsable wh
   "P0001|tildes_danadas / 1 / 32f2ac4d00d3d0d1044e141c00e16f10 / sonda=0:false,1:false,1:false",
 );
 
+// ---------------- Q · el libro de la prenda ELEGIDA (20261130165000, innovación ventas-sin-registrar#6) ----------------
+caso(
+  "Q1 · para una candidata con stock, el libro de la prenda elegida dice lo mismo que fn_candidatas_por_regularizar",
+  `${SIEMBRA_B}select count(*) || '/' || count(*) filter (where l.saldo_a_la_venta is not distinct from c.saldo_a_la_venta
+                                    and l.primera_entrada is not distinct from c.primera_entrada
+                                    and l.primera_entrada_motivo is not distinct from c.primera_entrada_motivo
+                                    and l.cambio_posterior is not distinct from c.cambio_posterior
+                                    and l.cambio_posterior_motivo is not distinct from c.cambio_posterior_motivo)
+     from retail.fn_candidatas_por_regularizar() c
+     cross join lateral retail.fn_libro_de_prenda_en_venta(c.prenda_id, c.variante_id) l
+     join retail.variantes v on v.id = c.variante_id
+    where c.prenda_id = :'pp' and v.sku like 'ZZ-VSR-%';`,
+  "3/3",
+);
+caso(
+  "Q2 · una prenda agotada no es candidata, pero su libro sí sale: el sistema no tenía ninguna a la hora de la venta",
+  `select pg_temp.prenda('K-AGOTADA-M', talla_m, 'NEG') as vk from ids \\gset
+select pg_temp.carga(:'vk', tru, 1, now() - interval '5 days') from ids \\g /dev/null
+select pg_temp.mov(:'vk', tru, pg_temp.sub(tru, 'almacen_tienda'), 'salida', 1, 'venta', now() - interval '4 days') from ids \\g /dev/null
+select pg_temp.vender_libre(tru, talla_m, 'NEG', now() - interval '1 day') as pp from ids \\gset
+select (select count(*) from retail.fn_candidatas_por_regularizar() where prenda_id = :'pp' and variante_id = :'vk') || '/' ||
+       l.saldo_a_la_venta || '/' || l.primera_entrada_motivo || '/' || coalesce(l.cambio_posterior_motivo, 'nada')
+  from retail.fn_libro_de_prenda_en_venta(:'pp', :'vk') l;`,
+  "0/0/carga_inicial/nada",
+);
+caso(
+  "Q3 · la venta de otra sede no se lee: una integrante de Trujillo no ve el libro de una venta de Lima (cero filas)",
+  `${SIEMBRA_B}select pg_temp.vender_libre(lima, talla_m, 'NEG', now() - interval '1 day') as pp_lima from ids \\gset
+${como(MICAELA)}
+select count(*) from retail.fn_libro_de_prenda_en_venta(:'pp_lima', :'va');`,
+  "0",
+);
+
 console.log(`\n${casos - fallas}/${casos} casos en verde${fallas ? ` — ${fallas} en rojo` : ""}`);
 process.exit(fallas ? 1 : 0);

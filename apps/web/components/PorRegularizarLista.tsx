@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowDown, UserRound } from "lucide-react";
+import { ArrowDown } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { cifrasPorRegularizar, coincideConBusqueda, estaVencida, ordenarVentas, ORDEN_INICIAL, VENTAS_POR_PAGINA, type Orden } from "@/lib/por-regularizar-reglas";
 import { paginar } from "@/lib/paginacion";
 import { avisosDePlazo, diaMes as diaMesDe, sedesParaCerrar, type CuadresPorSede } from "@/lib/cola-arranque-reglas";
@@ -18,7 +19,11 @@ import { SugerenciasColaModal } from "@/components/SugerenciasColaModal";
 import { FranjaAvance } from "@/components/por-regularizar/FranjaAvance";
 import { MesaRegularizar } from "@/components/por-regularizar/MesaRegularizar";
 import { Buscador } from "@/components/ui/Buscador";
-import { DesplegablePildora } from "@/components/ui/FiltrosPildora";
+import { BotonFiltros } from "@/components/ui/FiltrosPildora";
+import { BotonLimpiar, FiltroPuesto } from "@/components/ui/FiltrosPuestos";
+import { FiltrosCola } from "@/components/por-regularizar/FiltrosCola";
+import { cuantosFiltros, cumpleFiltros, filtrosDeLaUrl, filtrosPuestos, fraseDeFiltros, opcionesDeFiltros, quitarFiltro, SIN_FILTROS, urlConFiltros, type FiltrosCola as Filtros } from "@/lib/por-regularizar-filtros";
+import { repartirSugeridas } from "@/lib/por-regularizar-mesa";
 
 /** Lo mínimo de cada prenda del catálogo para reconocerla y dibujarla (sin costo: esta pantalla la ve almacén). */
 export type { PrendaParaRegularizar };
@@ -77,7 +82,16 @@ export function PorRegularizarLista({
   listas: ListasPrendaLibre;
 }) {
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["clave"]>("pendiente");
-  const [quien, setQuien] = useState("");
+  // Los filtros viven en la URL (Felipe 2026-11-30, innovación ventas-sin-registrar#8): se comparten, sobreviven a recargar y «Atrás» vuelve
+  // a ellos. Se escriben con `history.replaceState`, que Next sincroniza con `useSearchParams` sin pedirle nada al servidor.
+  const parametros = useSearchParams();
+  const [filtros, setFiltrosEstado] = useState<Filtros>(() => filtrosDeLaUrl(parametros));
+  const [viendoFiltros, setViendoFiltros] = useState(false);
+  function ponerFiltros(f: Filtros) {
+    setFiltrosEstado(f);
+    const q = urlConFiltros(f, window.location.search.slice(1));
+    window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
+  }
   const [soloVencidas, setSoloVencidas] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [reabriendo, setReabriendo] = useState<FilaPorRegularizar | null>(null);
@@ -94,7 +108,14 @@ export function PorRegularizarLista({
   }
   const cifras = useMemo(() => cifrasPorRegularizar(filas.filter((f) => !hechasLocal.has(f.id)), ahora), [filas, hechasLocal, ahora]);
   const [pendientesAlAbrir] = useState(cifras.pendientes);
-  const vendedoras = useMemo(() => [...new Set(filas.map((f) => f.vendidoPor))].sort(), [filas]);
+  const opcionesFiltro = useMemo(() => opcionesDeFiltros(filas), [filas]);
+  // Una unidad, una venta (innovación ventas-sin-registrar#2): la sugerida de cada pendiente, repartida para TODA la cola. Vive aquí porque
+  // el filtro «con o sin sugerida» la necesita, y la mesa la recibe hecha.
+  const mapasDisponible = useMemo(() => Object.fromEntries(Object.entries(disponibles).map(([u, o]) => [u, new Map(Object.entries(o))])), [disponibles]);
+  const reparto = useMemo(
+    () => repartirSugeridas(filas.filter((f) => f.estado === "pendiente" && !hechasLocal.has(f.id)), prendas, (u) => mapasDisponible[u] ?? null),
+    [filas, prendas, mapasDisponible, hechasLocal],
+  );
   // Al abrir, de la venta más reciente a la más antigua (Felipe, 2026-10-06). La búsqueda es local (las filas ya están aquí): no va a la base ni a la URL.
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
   const visibles = useMemo(
@@ -104,13 +125,13 @@ export function PorRegularizarLista({
           (f) =>
             (filtro === "todas" || f.estado === filtro) &&
             (!soloVencidas || (f.estado === "pendiente" && !hechasLocal.has(f.id) && estaVencida(f.vendidoEn, ahora))) &&
-            (!quien || f.vendidoPor === quien) &&
+            cumpleFiltros(f, filtros, (id) => (reparto.get(id) ?? null) !== null) &&
             coincideConBusqueda(f, busqueda),
         ),
         orden,
         ahora,
       ),
-    [filas, filtro, soloVencidas, hechasLocal, quien, busqueda, orden, ahora],
+    [filas, filtro, soloVencidas, hechasLocal, filtros, reparto, busqueda, orden, ahora],
   );
   // Cambiar un filtro vuelve a la página 1 (ajuste durante el render, como Comprobantes); `paginar` acota si la lista se achicó.
   // La venta con que llega Historial (`?item=`) entra elegida, y su página es la primera que se ve.
@@ -120,13 +141,14 @@ export function PorRegularizarLista({
     const i = ordenarVentas(filas.filter((f) => f.estado === "pendiente"), ORDEN_INICIAL, new Date()).findIndex((f) => f.id === elegidaAlAbrir);
     return i < 0 ? 1 : Math.floor(i / VENTAS_POR_PAGINA) + 1;
   });
-  const firmaFiltros = `${filtro}\u0000${soloVencidas}\u0000${quien}\u0000${busqueda}\u0000${orden.campo}${orden.dir}`;
+  const firmaFiltros = `${filtro}\u0000${soloVencidas}\u0000${JSON.stringify(filtros)}\u0000${busqueda}\u0000${orden.campo}${orden.dir}`;
   const [firmaPrevia, setFirmaPrevia] = useState(firmaFiltros);
   if (firmaFiltros !== firmaPrevia) {
     setFirmaPrevia(firmaFiltros);
     setPagina(1);
   }
   const paginaActual = paginar(visibles, pagina, VENTAS_POR_PAGINA);
+  const turno = filtro === "pendiente";
   const tarjetaRef = useRef<HTMLDivElement>(null);
   function irAPagina(n: number) {
     setPagina(n);
@@ -179,6 +201,7 @@ export function PorRegularizarLista({
               etiqueta="Buscar una venta sin registrar"
               className="min-w-[11rem] flex-1 basis-44"
             />
+            <BotonFiltros abierto={viendoFiltros} activos={cuantosFiltros(filtros)} onClick={() => setViendoFiltros(true)} data-guia="regularizar.boton-filtros" />
             <div data-guia="regularizar.filtros" className="flex flex-wrap items-center gap-2">
               {FILTROS.map((f) => (
                 <button
@@ -207,19 +230,21 @@ export function PorRegularizarLista({
                 Fecha
                 <ArrowDown aria-hidden className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ease-cayla ${orden.dir === "asc" ? "rotate-180" : ""}`} />
               </button>
-              <DesplegablePildora
-                icono={UserRound}
-                etiqueta="Vendió"
-                valor={quien}
-                valorPorDefecto=""
-                onValor={setQuien}
-                opciones={[{ valor: "", texto: "Todas las colaboradoras" }, ...vendedoras.map((v) => ({ valor: v, texto: v }))]}
-              />
               {accionesEnBloque.length > 0 && <MenuAcciones etiqueta="Más acciones" texto="Más" items={accionesEnBloque} />}
             </div>
           </div>
+          {cuantosFiltros(filtros) > 0 && (
+            <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
+              {filtrosPuestos(filtros).map((p) => (
+                <FiltroPuesto key={p.clave} etiqueta={`Quitar el filtro ${p.texto}`} onQuitar={() => ponerFiltros(quitarFiltro(filtros, p.clave))}>
+                  {p.texto}
+                </FiltroPuesto>
+              ))}
+              <BotonLimpiar onClick={() => ponerFiltros(SIN_FILTROS)}>Limpiar filtros</BotonLimpiar>
+            </div>
+          )}
           {avisosUrgentes.length > 0 && (
-            <ul className="space-y-0.5 px-5 pb-3 text-sm text-taupe">
+            <ul className="max-w-prose space-y-0.5 px-5 pb-3 text-sm text-taupe">
               {avisosUrgentes.map((aviso) => (
                 <li key={aviso}>{aviso}</li>
               ))}
@@ -227,7 +252,10 @@ export function PorRegularizarLista({
           )}
           <div className="border-t border-sand pt-4">
             <MesaRegularizar
-              filas={paginaActual.filas}
+              // «Una a la vez» (Felipe 2026-11-30): con «Pendientes», la mesa recorre TODAS las filtradas de una en una (sin páginas).
+              filas={turno ? visibles : paginaActual.filas}
+              turno={turno}
+              reparto={reparto}
               elegidaAlAbrir={elegidaAlAbrir}
               prendas={prendas}
               disponibles={disponibles}
@@ -244,6 +272,8 @@ export function PorRegularizarLista({
               vacio={
                 busqueda.trim()
                   ? `Ninguna venta coincide con «${busqueda.trim()}».`
+                  : cuantosFiltros(filtros) > 0
+                    ? `Ninguna venta con estos filtros: ${fraseDeFiltros(filtros)}.`
                   : soloVencidas
                     ? "No hay ventas vencidas."
                     : filtro === "pendiente"
@@ -251,6 +281,7 @@ export function PorRegularizarLista({
                       : "Nada que mostrar con estos filtros."
               }
               pie={
+                !turno &&
                 paginaActual.totalPaginas > 1 && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-tinta/10 pt-3 text-sm text-taupe">
                     <span>
@@ -269,6 +300,9 @@ export function PorRegularizarLista({
         Prendas que caja vendió antes de estar en el sistema. Al regularizarlas, el stock cuadra.
       </p>
 
+      {viendoFiltros && (
+        <FiltrosCola filtros={filtros} opciones={opcionesFiltro} quedan={visibles.length} onCambiar={ponerFiltros} onClose={() => setViendoFiltros(false)} />
+      )}
       {sugiriendo && <SugerenciasColaModal filas={filas} prendas={prendas} preciosPorSede={preciosPorSede} sedes={sedesConPendientes} inicial={sedeInicial} onClose={() => setSugiriendo(false)} />}
       {reabriendo && <ReabrirPrendaModal fila={reabriendo} onClose={() => setReabriendo(null)} />}
       {corrigiendo && <CorregirPrendaSinRegistrarModal fila={corrigiendo} listas={listas} onClose={() => setCorrigiendo(null)} />}
