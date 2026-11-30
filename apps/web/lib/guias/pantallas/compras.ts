@@ -2701,7 +2701,7 @@ export const GUIA_HISTORIAL_RONDAS: Guia = {
       ancla: "historial.rondas",
       opcional: true,
       titulo: "Rondas cerradas",
-      texto: "La más nueva arriba: sus fechas, cuántas compras y gastos tuvo y cuánto salió de tu plata. «Compras revisa» quiere decir que Compras todavía pasa algo de esa ronda a los libros. Tócala para ver todo lo que tuvo, con sus envíos.",
+      texto: "La más nueva arriba: sus fechas, cuántas compras y gastos tuvo y cuánto salió de tu plata. «En revisión» quiere decir que Compras todavía pasa algo de esa ronda a los libros. Tócala para ver todo lo que tuvo, con sus envíos.",
     },
     {
       id: "sueltas",

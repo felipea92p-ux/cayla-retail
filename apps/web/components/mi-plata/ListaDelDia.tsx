@@ -170,7 +170,7 @@ function FilaRondaCorta({ e, envios, hoy }: { e: EntradaRonda; envios: EnvioMio[
           {/* Solo lo que falta: cómo se cerró (lo que le quedó) se lee en su hoja. */}
           {e.pendiente && (
             <Chip tono="pizarra" title="Compras todavía revisa algo de esta ronda">
-              Compras revisa
+              En revisión
             </Chip>
           )}
         </span>
