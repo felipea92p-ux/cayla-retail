@@ -7,6 +7,7 @@
       aviso con «Avisarle» por WhatsApp. La lista y el detalle leen `pagar_hasta` y `recoger_hasta` de la base. `lib/pedidos-web-mas-tiempo-reglas.ts`
       con su prueba (13); suite de la web 169.393 en verde. Guía interactiva y huella al día.
 - [x] Visto en el navegador con un pedido inventado (sin base): escritorio 1280/1440 en claro y 375 px en oscuro.
+- [x] `/milimetro auditar /tienda-web/pedidos` (2026-11-30): 0 graves, 1 media corregida (el error de la hoja, sobre los botones), 1 leve. Informe en `docs/milimetro/auditorias/2026-11-30-pedidos-web-mas-tiempo.md`.
 - [ ] **Pegar `20261130142000` en producción** (una parte, sin políticas) **antes** de publicar el ERP, con el OK de Felipe.
 - [ ] **Sin probar de punta a punta con un pedido real**: la base local compartida no tiene pedidos web ni la migración. Tras pegarla, dar
       un día más a un pedido por confirmar y reabrir uno vencido, y mirar «Mis pedidos» del cliente en la tienda online.
