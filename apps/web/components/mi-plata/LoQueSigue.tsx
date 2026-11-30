@@ -54,7 +54,6 @@ export function LoQueSigue({
       <div className="min-w-0">
         <p className="label-cayla text-xs text-tenue">Lo que sigue</p>
         <h2 className="mt-1 text-balance font-serif text-[1.75rem] leading-tight text-tinta">{s.titulo}</h2>
-        <p className="mt-1 text-detalle text-secundario">{s.detalle}</p>
       </div>
       {avance && (
         <div className="flex flex-col gap-1.5">
@@ -80,7 +79,6 @@ export function LoQueSigue({
           peso={s.paso === 3 ? "primario" : "fantasma"}
           className="max-lg:w-full"
         />
-        {s.paso === 2 && <span className="text-detalle text-secundario">Se cierra cuando mandes todo.</span>}
       </div>
     </section>
   );

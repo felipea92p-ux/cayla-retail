@@ -166,12 +166,11 @@ function FilaRondaCorta({ e, envios, hoy }: { e: EntradaRonda; envios: EnvioMio[
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           <b className="whitespace-nowrap text-sm font-semibold tabular-nums text-tinta">{e.monto}</b>
-          {e.pendiente ? (
+          {/* Solo lo que falta: cómo se cerró (lo que le quedó) se lee en su hoja. */}
+          {e.pendiente && (
             <Chip tono="pizarra" title="Compras todavía revisa algo de esta ronda">
               Compras revisa
             </Chip>
-          ) : (
-            e.cierre && <span className="text-right text-detalle text-tenue">{e.cierre}</span>
           )}
         </span>
       </button>
@@ -349,7 +348,7 @@ export function RondasAnteriores({
               abierto={sueltasAbiertas}
               onCambiar={setSueltasAbiertas}
               controla="mi-plata-sueltas"
-              texto={`Lo anotado fuera de una ronda (${sueltas.length})`}
+              texto={`Anotado sin ronda (${sueltas.length})`}
             />
           </>
         )}

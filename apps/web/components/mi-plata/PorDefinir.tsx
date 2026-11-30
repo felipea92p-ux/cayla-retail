@@ -68,8 +68,11 @@ export function PorDefinir({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight text-tinta">{m.nombre}</p>
           <p className="mt-0.5 flex flex-wrap gap-x-3 text-detalle text-secundario">
-            <span>{m.cantidad} unid.</span>
-            {partesDelModelo(m).map((d) => (
+            <span>{m.cantidad === 1 ? "1 prenda" : `${m.cantidad} prendas`}</span>
+            {/* Sin el proveedor: casi siempre ya está en el nombre («Chompas navideñas Temu»). */}
+            {partesDelModelo(m)
+              .filter((d) => d !== m.proveedor)
+              .map((d) => (
               <span key={d}>{d}</span>
             ))}
           </p>
@@ -88,8 +91,7 @@ export function PorDefinir({
     );
     return (
       <div id="por-definir" className="flex scroll-mt-8 flex-col" data-guia={guia}>
-        <p className="text-detalle text-secundario">Opcional. Lo que nadie defina antes, lo dice la tienda al recibirlo.</p>
-        <ul className="mt-2 divide-y divide-sand border-t border-sand">{modelos.slice(0, EN_COLUMNA).map(fila)}</ul>
+        <ul className="divide-y divide-sand border-t border-sand">{modelos.slice(0, EN_COLUMNA).map(fila)}</ul>
         {modelos.length > EN_COLUMNA && (
           <>
             <FilasDeMas abierto={mas} id="por-definir-mas">

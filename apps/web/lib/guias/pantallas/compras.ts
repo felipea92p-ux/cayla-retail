@@ -2505,7 +2505,7 @@ export const GUIA_MI_PLATA: Guia = {
       opcional: true,
       preparar: [{ tipo: "escape" }],
       titulo: "Para mandar",
-      texto: "Cuando falta mandar prendas, «Lo que sigue» dice cuántas y a qué tienda, y cuántas de la ronda ya mandaste. Toca «Mandar a …» cuando entregues los fardos al transporte (te lo abrimos).",
+      texto: "Cuando falta mandar prendas, «Lo que sigue» dice cuántas y a qué tienda, y cuántas de la ronda ya mandaste. Toca «Mandar» cuando entregues los fardos al transporte (te lo abrimos).",
     },
     {
       id: "fardos",
@@ -2535,7 +2535,7 @@ export const GUIA_MI_PLATA: Guia = {
       opcional: true,
       preparar: [{ tipo: "escape" }],
       titulo: "Los envíos de la ronda",
-      texto: "Lo que ya mandaste en esta ronda, cada paquete con su código y en qué va: en camino, la tienda lo cuenta o recibido. Tócalo para ver el detalle y copiar el código. «Ver todos» abre Mis envíos, con las rondas anteriores y un buscador.",
+      texto: "Lo que ya mandaste en esta ronda: a qué tienda, cuántas prendas y en qué va (en camino, la tienda lo cuenta o recibido). Tócalo para ver su código y copiarlo. Los de antes, en «Mis envíos», arriba.",
     },
     {
       id: "termine",

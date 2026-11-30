@@ -38,19 +38,17 @@ export function AccionDelDia({
     const dentro = (
       <>
         <span className="mc-accion-icono grid h-10 w-10 shrink-0 place-items-center rounded-full text-tinta">{icono}</span>
-        <span className="min-w-0 lg:flex-1">
-          <span className="block text-sm font-semibold leading-tight">{titulo}</span>
-          <span className={`mc-accion-detalle mt-0.5 hidden text-detalle lg:block ${grande ? "text-crema/75" : "text-taupe"}`}>{detalle}</span>
-        </span>
+        {/* Solo el nombre (Felipe 2026-11-30: «evitar texto innecesario»): el detalle queda al pasar el mouse. */}
+        <span className="block min-w-0 text-sm font-semibold leading-tight lg:flex-1">{titulo}</span>
         <ChevronRight className={`hidden h-4 w-4 shrink-0 lg:block ${grande ? "text-crema/75" : "text-taupe"}`} aria-hidden />
       </>
     );
     return href ? (
-      <Link href={href} data-guia={guia} data-grande={grande || undefined} data-compacta className={clase}>
+      <Link href={href} data-guia={guia} data-grande={grande || undefined} data-compacta title={detalle} className={clase}>
         {dentro}
       </Link>
     ) : (
-      <button type="button" data-guia={guia} data-grande={grande || undefined} data-compacta onClick={onClick} className={clase}>
+      <button type="button" data-guia={guia} data-grande={grande || undefined} data-compacta title={detalle} onClick={onClick} className={clase}>
         {dentro}
       </button>
     );

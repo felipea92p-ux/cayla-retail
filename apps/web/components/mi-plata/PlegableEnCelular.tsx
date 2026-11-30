@@ -16,6 +16,7 @@ export function PlegableEnCelular({
   resumen,
   cuenta,
   guia,
+  ayuda,
   children,
 }: {
   icono: ReactNode;
@@ -24,6 +25,8 @@ export function PlegableEnCelular({
   resumen: string;
   cuenta?: number;
   guia?: string;
+  /** Lo que explica el bloque: detrás del «?» de su título, nunca a la vista. */
+  ayuda?: ReactNode;
   children: ReactNode;
 }) {
   const [abierta, setAbierta] = useState(false);
@@ -41,7 +44,9 @@ export function PlegableEnCelular({
       </button>
       <div className={`flex flex-col gap-3 px-4 pb-4 lg:p-5 ${abierta ? "" : "max-lg:hidden"}`}>
         <div className="max-lg:hidden">
-          <TituloSeccion cuenta={cuenta}>{titulo}</TituloSeccion>
+          <TituloSeccion cuenta={cuenta} ayuda={ayuda}>
+            {titulo}
+          </TituloSeccion>
         </div>
         {children}
       </div>

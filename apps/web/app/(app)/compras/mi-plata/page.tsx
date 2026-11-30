@@ -67,7 +67,7 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
         acciones={
           rondaAbierta || (plata?.persona && envios !== null && envios.length > 0) ? (
             <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
-              {rondaAbierta && <RondaEnCabecera texto={rondaAbierta.texto} desde={desdeRonda(rondaAbierta.abiertaEn, hoy)} />}
+              {rondaAbierta && <RondaEnCabecera texto={rondaAbierta.texto} desde={desdeRonda(rondaAbierta.abiertaEn, hoy, false)} />}
               {envios !== null && envios.length > 0 && (
                 <BotonVer href="/compras/mi-plata/envios" guia="mi-plata.mis-envios">
                   Mis envíos
@@ -156,7 +156,8 @@ function RondaEnCabecera({ texto, desde }: { texto: string; desde: string | null
     <span className="vd-gota inline-flex h-10 min-w-0 max-w-full items-center gap-2.5 rounded-full px-4 text-detalle" data-guia="mi-plata.ronda">
       <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-verde" />
       <b className="whitespace-nowrap font-semibold text-tinta">Ronda {texto}</b>
-      {desde && <span className="min-w-0 truncate text-secundario">abierta {desde}</span>}
+      {/* El punto verde ya dice que está abierta; la hora vive en «Cerrar mi ronda». */}
+      {desde && <span className="min-w-0 truncate text-secundario">{desde}</span>}
     </span>
   );
 }

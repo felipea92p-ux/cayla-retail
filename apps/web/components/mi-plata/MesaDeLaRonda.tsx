@@ -82,9 +82,15 @@ export function MesaDeLaRonda({
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4 xl:col-start-2 xl:row-start-1">
           {/* La hoja «Mandar a la tienda» vive aquí sin su franja: «Lo que sigue» trae el botón que la abre. */}
           <MandarATienda porMandar={plata.porMandar} abrirAlCargar={mandar} sinFranja />
-          <EnviosDeLaRonda envios={enviosRonda} texto={ronda.texto} hoy={hoy} />
+          <EnviosDeLaRonda envios={enviosRonda} hoy={hoy} />
           {porDefinir && hayPorDefinir && (
-            <PlegableEnCelular icono={<Tag className="h-5 w-5" aria-hidden />} titulo="Por definir" resumen="Opcional: qué es o su precio" cuenta={porDefinir.modelos.length}>
+            <PlegableEnCelular
+              icono={<Tag className="h-5 w-5" aria-hidden />}
+              titulo="Por definir"
+              resumen="Opcional"
+              cuenta={porDefinir.modelos.length}
+              ayuda="Opcional: qué es o a cuánto se vende. Lo que nadie defina antes, lo dice la tienda al recibirlo."
+            >
               <PorDefinir modelos={porDefinir.modelos} categorias={porDefinir.categorias} guia="mi-plata.por-definir" enColumna />
             </PlegableEnCelular>
           )}

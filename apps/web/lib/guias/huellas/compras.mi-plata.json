@@ -88,7 +88,7 @@
       "button «{e.titulo}»",
       "button «→() => setAbierta(true)»",
       "BotonVerMas «{`Ver ${masRondas.length}»",
-      "BotonVerMas «{`Lo anotado fuera de una ronda (${sueltas.length}»",
+      "BotonVerMas «{`Anotado sin ronda (${sueltas.length}»",
       "BotonVerMas «{`Ver ${historial.length}»",
       "BotonVerMas «{`Ver ${guardadas.length}»"
     ],
