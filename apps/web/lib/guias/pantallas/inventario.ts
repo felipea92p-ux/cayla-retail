@@ -46,6 +46,14 @@ export const GUIA_EXISTENCIAS: Guia = {
       texto: "Una vez al mes se escanea todo lo colgado, entre varias personas, para que el sistema sepa qué está en el piso y qué en el almacén. Si ya hay uno en curso, este botón no está: te sumas desde su aviso, debajo. En la demo no lo abrimos.",
     },
     {
+      // Solo en una tienda: estas ventas nacen en Vender (ADR-0709 act. 2026-11-30).
+      id: "por-regularizar",
+      ancla: "existencias.por-regularizar",
+      opcional: true,
+      titulo: "Por regularizar",
+      texto: "Las prendas que caja vendió sin que estuvieran en el sistema. El número dice cuántas esperan; entra y elige qué prenda era cada una para que el stock cuadre. En la demo no lo abrimos.",
+    },
+    {
       // Solo en el celular (bajo 640 px): en la computadora las cifras ya están a la vista, a la derecha de la cabecera.
       id: "resumen",
       ancla: "existencias.resumen",
