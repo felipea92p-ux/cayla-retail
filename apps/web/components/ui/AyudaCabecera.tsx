@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDestinoFlotante } from "./useAnclaje";
 import { useCerrarSiSeVa } from "./useCerrarSiSeVa";
@@ -23,6 +23,7 @@ export function AyudaCabecera({
   guia,
   tamano = "cabecera",
   etiqueta,
+  abrirAlPasar,
 }: {
   nombre?: string;
   children?: ReactNode;
@@ -30,15 +31,42 @@ export function AyudaCabecera({
   guia?: string;
   tamano?: "cabecera" | "seccion" | "texto";
   etiqueta?: string;
+  /**
+   * Con mouse, el globo también se abre mientras el puntero pasa por esta caja (una fila entera, no solo el «?»), y se cierra al salir. Es un
+   * camino EXTRA: el toque y el teclado siguen abriendo con el «?» (ley 6 de /formidable). Solo «¿Qué tiene esta prenda?» lo usa (Felipe
+   * 2026-11-29: «solo en estas casillas»); llevarlo a todo el ERP pasa por /unificar.
+   */
+  abrirAlPasar?: RefObject<HTMLElement | null>;
 }) {
-  const [abierto, setAbierto] = useState(false);
+  const [fijo, setFijo] = useState(false);
+  const [porPasar, setPorPasar] = useState(false);
+  const abierto = fijo || porPasar;
+  const setAbierto = setFijo;
+  const cerrarTodo = () => {
+    setFijo(false);
+    setPorPasar(false);
+  };
+  useEffect(() => {
+    const caja = abrirAlPasar?.current;
+    if (!caja) return;
+    // Solo con un puntero que de verdad «pasa» (mouse o trackpad): en el teléfono un toque dispara mouseenter y dejaría el globo pegado.
+    const conMouse = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const entra = () => conMouse() && setPorPasar(true);
+    const sale = () => setPorPasar(false);
+    caja.addEventListener("mouseenter", entra);
+    caja.addEventListener("mouseleave", sale);
+    return () => {
+      caja.removeEventListener("mouseenter", entra);
+      caja.removeEventListener("mouseleave", sale);
+    };
+  }, [abrirAlPasar]);
   const boton = useRef<HTMLButtonElement>(null);
   const globo = useRef<HTMLDivElement>(null);
   const pico = useRef<HTMLSpanElement>(null);
   const id = useId();
   const destino = useDestinoFlotante(boton, abierto);
   // Si la lista o la hoja se desplaza y el «?» sale de la vista, el globo no se queda flotando sobre otra cosa.
-  useCerrarSiSeVa(boton, abierto, () => setAbierto(false));
+  useCerrarSiSeVa(boton, abierto, () => cerrarTodo());
 
   // Se escribe directo en el estilo (no en estado), en `useLayoutEffect`: el primer cuadro ya sale en su lugar.
   useLayoutEffect(() => {
@@ -81,13 +109,13 @@ export function AyudaCabecera({
     if (!abierto) return;
     const alTocarAfuera = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!boton.current?.contains(t) && !globo.current?.contains(t)) setAbierto(false);
+      if (!boton.current?.contains(t) && !globo.current?.contains(t)) cerrarTodo();
     };
     const alEscape = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // Este Escape es del globo: dentro de una hoja no llega a cerrarla (ADR-0136, «Escape dentro de una hoja»).
       e.stopPropagation();
-      setAbierto(false);
+      cerrarTodo();
       boton.current?.focus();
     };
     document.addEventListener("mousedown", alTocarAfuera);
@@ -115,6 +143,7 @@ export function AyudaCabecera({
           // Un título puede vivir dentro de un enlace o una fila clicable: el «?» no la activa.
           e.preventDefault();
           e.stopPropagation();
+          setPorPasar(false);
           setAbierto((v) => !v);
         }}
       >

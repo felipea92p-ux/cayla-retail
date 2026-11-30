@@ -13,7 +13,7 @@
       "CampoTexto «{etiqueta.nombre}»"
     ],
     "components/QueTieneLaPrenda.tsx": [
-      "Casilla «{c.nombre}»"
+      "Casilla «{`${c.nombre}»"
     ],
     "components/mi-plata/AbrirRonda.tsx": [
       "Boton «Abrir mi ronda»"

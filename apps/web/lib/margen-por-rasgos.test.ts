@@ -9,6 +9,8 @@ import {
   leerReglas,
   leerReglasYListas,
   leerRasgosPorPrenda,
+  desglosarSugerido,
+  precioSiSeMarca,
   rasgosEfectivos,
   margenObjetivo,
   MARGEN_TOPE,
@@ -281,5 +283,70 @@ describe("leerRasgosPorPrenda: lo que tiene cada prenda, de una sola consulta", 
   it("con una respuesta rota no inventa nada", () => {
     expect(leerRasgosPorPrenda(null).size).toBe(0);
     expect(leerRasgosPorPrenda(["p-1"]).size).toBe(0);
+  });
+});
+
+describe("desglosarSugerido: cómo se arma el precio de la regla, casilla por casilla", () => {
+  const reglas = { margenBase: 33, casillas: CASILLAS_DE_FABRICA };
+  const todas = CASILLAS_DE_FABRICA.map((c) => c.codigo);
+
+  it("arranca en el precio de la base y cada tramo es lo que sube su casilla (costo S/ 20, base 33 %)", () => {
+    const d = desglosarSugerido({ costo: 20, reglas, rasgos: ["nadie_la_tiene", "en_tendencia", "tela_que_se_nota", "marca_conocida"] })!;
+    expect(d.base).toBe(35.9);
+    expect(d.tramos.map((t) => [t.codigo, t.puntos, t.soles])).toEqual([
+      ["nadie_la_tiene", 3, 1],
+      ["en_tendencia", 3, 2],
+      ["tela_que_se_nota", 3, 2],
+      ["marca_conocida", 3, 3],
+    ]);
+    expect(d.regla).toBe(43.9);
+    expect(d.margen).toBe(45);
+  });
+
+  it("los tramos suman exacto la regla menos la base, para todo costo de S/ 1 a S/ 300 y toda combinación", () => {
+    for (let costo = 1; costo <= 300; costo += 7) {
+      for (let mascara = 0; mascara < 1 << todas.length; mascara += 5) {
+        const rasgos = todas.filter((_, i) => mascara & (1 << i));
+        const d = desglosarSugerido({ costo, reglas, rasgos });
+        if (!d) continue;
+        const suma = d.tramos.reduce((t, x) => t + Math.round(x.soles * 100), 0);
+        expect(Math.round(d.base * 100) + suma).toBe(Math.round(d.regla * 100));
+        expect(d.regla).toBe(sugerirPrecio({ costo, reglas, rasgos })!.regla);
+      }
+    }
+  });
+
+  it("sigue el orden de la lista del Admin, no el orden en que se marcaron", () => {
+    const a = desglosarSugerido({ costo: 30.9, reglas, rasgos: ["marca_conocida", "nadie_la_tiene"] })!;
+    const b = desglosarSugerido({ costo: 30.9, reglas, rasgos: ["nadie_la_tiene", "marca_conocida"] })!;
+    expect(a).toEqual(b);
+    expect(a.tramos.map((t) => t.codigo)).toEqual(["nadie_la_tiene", "marca_conocida"]);
+  });
+
+  it("con el tope de 75 % la casilla que ya no cabe suma 0", () => {
+    const caras = { margenBase: 60, casillas: CASILLAS_DE_FABRICA.map((c) => ({ ...c, puntos: 10 })) };
+    const d = desglosarSugerido({ costo: 20, reglas: caras, rasgos: todas })!;
+    expect(d.margen).toBe(75);
+    expect(d.tramos.map((t) => t.puntos)).toEqual([10, 5, 0, 0, 0, 0]);
+    expect(d.tramos.slice(2).every((t) => t.soles === 0)).toBe(true);
+  });
+
+  it("sin costo no hay desglose, y lo que no está en la lista no suma", () => {
+    expect(desglosarSugerido({ costo: 0, reglas, rasgos: ["nadie_la_tiene"] })).toBeNull();
+    expect(desglosarSugerido({ costo: 20, reglas, rasgos: ["no_existe"] })!.tramos).toEqual([]);
+  });
+});
+
+describe("precioSiSeMarca: lo que pasaría al marcar una casilla más", () => {
+  const reglas = { margenBase: 33, casillas: CASILLAS_DE_FABRICA };
+  it("es el precio de la regla con esa casilla sumada", () => {
+    expect(precioSiSeMarca({ costo: 20, reglas, rasgos: ["nadie_la_tiene"], codigo: "en_tendencia" })).toBe(
+      desglosarSugerido({ costo: 20, reglas, rasgos: ["nadie_la_tiene", "en_tendencia"] })!.regla,
+    );
+  });
+  it("no responde por una casilla ya marcada, desconocida o sin costo", () => {
+    expect(precioSiSeMarca({ costo: 20, reglas, rasgos: ["nadie_la_tiene"], codigo: "nadie_la_tiene" })).toBeNull();
+    expect(precioSiSeMarca({ costo: 20, reglas, rasgos: [], codigo: "no_existe" })).toBeNull();
+    expect(precioSiSeMarca({ costo: 0, reglas, rasgos: [], codigo: "en_tendencia" })).toBeNull();
   });
 });

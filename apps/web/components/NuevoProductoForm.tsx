@@ -1399,6 +1399,9 @@ export function NuevoProductoForm({
                 alCambiar={(r, v) => setEleccionRasgos((e) => ({ ...e, [r]: v }))}
                 guia="alta.que-tiene"
                 disabled={cargando}
+                costo={costoLeido}
+                tejido={tejidoTexto}
+                sinVeredicto
               />
             </div>
           </div>

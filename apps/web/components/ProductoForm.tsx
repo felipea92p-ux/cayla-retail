@@ -1983,6 +1983,8 @@ export function ProductoForm({
                   firma={() => stock.responsable.firma()}
                   listo={stock.responsable.listo}
                   motivoSinFirma={stock.responsable.motivo}
+                  costo={costoMaximoGuardado(filas, admiteCeroGuardada)}
+                  tejido={tejidoId ? (Object.values(ejes.tejidos).flat().find((t) => t.id === tejidoId)?.texto ?? (tejidoId === producto.tejidoId ? producto.tejido : null)) : null}
                 />
               </div>
             )}

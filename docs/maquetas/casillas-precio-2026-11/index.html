@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Qué tiene esta prenda? Hoy y dos propuestas</title>
+<style>
+  /* Maqueta tocable (no es código del ERP). Colores copiados de los tokens de apps/web/app/globals.css y su oscuro de estilos/tema.css.
+     Íconos: los trazos reales de lucide-react 1.45.0. La cuenta del precio es la de lib/margen-por-rasgos.ts (precioConMargen, .90 siguiente). */
+  :root{
+    --crema:#f5f0e8;--papel:#fbf8f2;--hueso:#eae1d2;--sand:#e8e0d0;--tinta:#1a1a18;--taupe:#805c4c;--borde-control:#96786a;
+    --verde:#48603f;--ambar:#74501a;--rojo:#b8412d;--sombra:#1a1a18;
+    --secundario:color-mix(in oklab,var(--tinta) 80%,transparent);--tenue:color-mix(in oklab,var(--tinta) 64%,transparent);
+    --placa:color-mix(in oklab,var(--papel) 72%,transparent);--placa-borde:color-mix(in oklab,var(--tinta) 9%,transparent);
+    --marca:color-mix(in oklab,var(--hueso) 85%,var(--tinta) 6%);--lente:color-mix(in oklab,var(--hueso) 80%,transparent);
+    --ease:cubic-bezier(.2,.7,.2,1);
+  }
+  :root[data-tema="oscuro"]{
+    --crema:#1c1a17;--papel:#26241f;--hueso:#33302a;--sand:#403b34;--tinta:#f5f0e8;--taupe:#c4a898;--borde-control:#8d7a6e;
+    --verde:#9ccb8d;--ambar:#e4b968;--rojo:#e8806a;--sombra:#000;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--crema);color:var(--tinta);font:16px/1.45 "DM Sans",-apple-system,system-ui,sans-serif}
+  .serif{font-family:"EB Garamond",Georgia,serif}
+  header{padding:28px 32px 8px;max-width:1180px;margin:0 auto}
+  h1{font:600 34px/1.1 "EB Garamond",Georgia,serif;margin:0 0 6px}
+  .bajada{color:var(--secundario);margin:0;max-width:75ch}
+  .controles{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;padding:12px 32px;margin-top:14px;
+    background:color-mix(in oklab,var(--crema) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--sand)}
+  .ctl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--secundario);letter-spacing:.06em;text-transform:uppercase}
+  .ctl input{width:110px;height:40px;border-radius:14px;border:1px solid var(--borde-control);background:var(--hueso);color:var(--tinta);padding:0 12px;font:500 16px "DM Sans",system-ui}
+  .seg{display:inline-flex;border:1px solid var(--borde-control);border-radius:999px;padding:3px;background:var(--hueso)}
+  .seg button{border:0;background:transparent;color:var(--tinta);font:500 14px "DM Sans",system-ui;padding:7px 12px;border-radius:999px;cursor:pointer;text-transform:none;letter-spacing:0}
+  .seg button[aria-pressed="true"]{background:var(--tinta);color:var(--crema)}
+  main{max-width:1180px;margin:0 auto;padding:18px 32px 40px;display:grid;grid-template-columns:1fr;gap:34px}
+  .panel h2{font:600 22px/1.2 "EB Garamond",Georgia,serif;margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .nota{font-size:14px;color:var(--secundario);margin:4px 0 12px}
+  .insignia{font:600 12px "DM Sans",system-ui;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--borde-control);color:var(--secundario)}
+  .insignia.reco{background:var(--tinta);color:var(--crema);border-color:var(--tinta)}
+  .hoja{background:var(--papel);border-radius:22px;padding:22px;box-shadow:inset 0 0 0 1px var(--placa-borde)}
+  body.angosto .hoja{max-width:375px;padding:16px}
+  .rotulo{font:600 13px "DM Sans",system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--secundario);display:flex;gap:8px;align-items:baseline;margin:0 0 10px}
+  .rotulo .op{font-weight:400;letter-spacing:0;text-transform:none;color:var(--tenue)}
+  .grilla{display:grid;gap:6px;grid-template-columns:1fr 1fr}
+  body.angosto .grilla{grid-template-columns:1fr}
+  .fila{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border-radius:14px;background:var(--placa);box-shadow:inset 0 0 0 1px var(--placa-borde);transition:background-color .2s var(--ease),box-shadow .2s var(--ease)}
+  .fila.on.conmarca{background:var(--marca);box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--tinta) 38%,transparent)}
+  .fila label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer;align-self:stretch}
+  .caja{width:20px;height:20px;flex:none;border-radius:6px;border:1.5px solid var(--borde-control);display:grid;place-items:center;background:var(--hueso);transition:background-color .2s var(--ease)}
+  .caja svg{width:14px;height:14px;opacity:0;color:var(--crema)}
+  .on .caja{background:var(--tinta);border-color:var(--tinta)}
+  .on .caja svg{opacity:1}
+  .auto-check{width:20px;height:20px;flex:none;display:grid;place-items:center;color:var(--verde)}
+  .auto-check svg{width:16px;height:16px}
+  .lente{width:32px;height:32px;flex:none;border-radius:999px;display:grid;place-items:center;background:var(--lente);box-shadow:inset 0 0 0 1px var(--placa-borde);color:var(--tenue);transition:color .2s var(--ease)}
+  .lente svg{width:20px;height:20px}
+  .on .lente{color:var(--tinta)}
+  .nombre{font-size:16px;min-width:0}
+  .linea{display:block;font-size:14px;color:var(--secundario)}
+  .pts{font-size:14px;color:var(--secundario);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pts.tenue{color:var(--tenue)}
+  .q{width:22px;height:22px;flex:none;border-radius:999px;border:1px solid var(--borde-control);background:color-mix(in oklab,var(--papel) 60%,transparent);color:var(--secundario);font:600 13px "DM Sans",system-ui;cursor:pointer;display:grid;place-items:center;padding:0}
+  .q:focus-visible,.seg button:focus-visible,.fila label:focus-within .caja{outline:2px solid var(--tinta);outline-offset:2px}
+  .globo{position:absolute;z-index:4;left:12px;right:12px;top:calc(100% + 6px);display:none;background:var(--papel);color:var(--tinta);border-radius:14px;padding:12px 14px;font-size:14px;
+    box-shadow:0 10px 30px color-mix(in srgb,var(--sombra) 22%,transparent),inset 0 0 0 1px var(--placa-borde)}
+  .globo p{margin:0 0 6px}.globo p:last-child{margin:0}
+  .globo .preg{color:var(--secundario)}.globo .soles{font-weight:600}.globo .parte{color:var(--tenue);font-size:13px}
+  .abierto>.globo{display:block}
+  @media (hover:hover){.hover-extra:hover>.globo{display:block}}
+  .veredicto{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;margin:0 0 12px;background:var(--placa);box-shadow:inset 0 0 0 1px var(--placa-borde)}
+  .par{display:flex;flex-direction:column}
+  .par small{font:600 12px "DM Sans",system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--secundario)}
+  .par b{font:600 24px/1.1 "EB Garamond",Georgia,serif;font-variant-numeric:tabular-nums}
+  .par .por{font-size:13px;color:var(--secundario)}
+  .desglose{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;font-variant-numeric:tabular-nums}
+  .desglose .tot{border-top:1px solid var(--sand);padding-top:4px;font-weight:600}
+  .grupos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  body.angosto .grupos{grid-template-columns:1fr}
+  .grupo h3{font:600 13px "DM Sans",system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--secundario);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .grupo h3::after{content:"";flex:1;height:1px;background:var(--sand)}
+  .tarjeta{min-height:64px;align-items:center;margin-bottom:6px}
+  .cascada{margin-top:12px;border-top:1px solid var(--sand);padding-top:8px}
+  .cascada summary{cursor:pointer;color:var(--secundario);font-size:14px}
+  .contexto{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--secundario);margin:0 0 12px}
+  .contexto b{color:var(--tinta);font-weight:600}
+  section.fondo{max-width:1180px;margin:0 auto;padding:0 32px 48px;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media (max-width:1100px){section.fondo{grid-template-columns:1fr}}
+  .bloque{background:var(--papel);border-radius:22px;padding:22px;box-shadow:inset 0 0 0 1px var(--placa-borde)}
+  .bloque h2{font:600 22px "EB Garamond",Georgia,serif;margin:0 0 10px}
+  .bloque li{margin:0 0 8px;font-size:15px}
+  .bloque .fuente{color:var(--tenue);font-size:13px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>¿Qué tiene esta prenda? Hoy y dos propuestas</h1>
+  <p class="bajada">Marca las casillas, cambia el costo, la base, el tejido o la marca, y mira cómo responde cada versión. El «?» se abre con un toque; con mouse, también al pasar por la fila. Los precios salen de la misma cuenta del ERP.</p>
+</header>
+<div class="controles" role="group" aria-label="Datos de la prenda de ejemplo">
+  <label class="ctl">Costo (S/)<input id="costo" inputmode="decimal" value="20.00"></label>
+  <div class="ctl">Margen base<span class="seg" data-ctl="base"><button aria-pressed="true" data-v="33">33 %</button><button aria-pressed="false" data-v="37">37 %</button></span></div>
+  <div class="ctl">Tejido<span class="seg" data-ctl="tejido"><button aria-pressed="true" data-v="Lino">Lino (en tu lista)</button><button aria-pressed="false" data-v="Algodón">Algodón</button></span></div>
+  <div class="ctl">Marca<span class="seg" data-ctl="marca"><button aria-pressed="true" data-v="Basement">Basement (conocida)</button><button aria-pressed="false" data-v="CAYLA">CAYLA</button></span></div>
+  <label class="ctl">Vista afuera a (S/)<input id="afuera" inputmode="decimal" placeholder="—"></label>
+  <div class="ctl">Tema<span class="seg" data-ctl="tema"><button aria-pressed="true" data-v="claro">Claro</button><button aria-pressed="false" data-v="oscuro">Oscuro</button></span></div>
+  <div class="ctl">Ancho<span class="seg" data-ctl="ancho"><button aria-pressed="true" data-v="ancho">Escritorio</button><button aria-pressed="false" data-v="angosto">375 px</button></span></div>
+</div>
+<main>
+  <article class="panel"><h2>Hoy <span class="insignia">así está</span></h2><p class="nota">Casilla, nombre, «?» y «+3 %». Marcar no dice nada junto a las casillas: el efecto se ve arriba, en el margen.</p><div class="hoja" id="hoy"></div></article>
+  <article class="panel"><h2>A · Renglón con su ícono <span class="insignia reco">recomendada</span></h2><p class="nota">Lo mismo de hoy más su ícono, la fila marcada que se enciende y una línea que responde: objetivo y sugerido. Lo que significa y cuánto suma en soles, detrás del «?».</p><div class="hoja" id="a"></div></article>
+  <article class="panel"><h2>B · Tarjetas que se reconocen <span class="insignia">alternativa</span></h2><p class="nota">Cada casilla dice cómo darte cuenta, sin abrir nada, y se ordenan en dos grupos. Más claro de entrada, pero más alto: unos 430 px a 375.</p><div class="hoja" id="b"></div></article>
+</main>
+<section class="fondo">
+  <div class="bloque">
+    <h2>¿Y el 3 %? Lo que dicen los estudios</h2>
+    <ul>
+      <li><b>Ningún estudio da «+3».</b> Dicen que estas cosas suben el precio, no cuánto en CAYLA. El 3 fue tu punto de partida y se ajusta con tus ventas en 3 a 6 meses. <span class="fuente">ADR-0700</span></li>
+      <li><b>Lo único con tamaños:</b> el modelo de precios de vestidos del IPC de EE. UU. Forro completo ≈ +14 %, pedrería ≈ +22 %, botones ≈ +7 %, marca de gama alta ≈ +48 %. Ordena las casillas; no es para copiar el número. <span class="fuente">BLS, Quality adjustment in the CPI: Women's dresses</span></li>
+      <li><b>La marca pesa más que la tela</b> en la calidad que se percibe. <span class="fuente">Rao y Monroe 1989 (36 estudios)</span></li>
+      <li><b>«Todos la piden» mueve más que «hay poca».</b> En tendencia pesa al menos lo que «Nadie la tiene»; y «nadie la tiene» también puede ser «nadie la quiere». <span class="fuente">Barton, Zlatevska y Oppewal 2022; Tian, Bearden y Hunter 2001</span></li>
+      <li><b>La tendencia se vence:</b> Zara liquida unos dos meses después de la temporada. <span class="fuente">Caro y Gallien 2012</span></li>
+      <li><b>Si todo lleva casilla, ninguna dice nada.</b> Los avisos de oferta rinden menos cuantos más productos los tienen. <span class="fuente">Anderson y Simester 1998, 2001</span></li>
+    </ul>
+  </div>
+  <div class="bloque">
+    <h2>Lo que decides tú (toca precios o la base)</h2>
+    <ul>
+      <li><b>Mostrar el sugerido en soles junto a las casillas</b> (la línea de A). No cambia ningún precio.</li>
+      <li><b>Que cada «?» diga cuánto suma en soles en esta prenda.</b> A la vista sigue «+3 %», como elegiste el 2026-11-24.</li>
+      <li><b>Pesos distintos por casilla.</b> Hipótesis por la evidencia: Marca 5, Diseño 4, Tendencia 4, Acabado 3, Nadie la tiene 2, Tela 2. Se cambia en Configuración ▸ Precios, sin código.</li>
+      <li><b>Que «En tendencia» venza</b> a las 8 o 12 semanas o al cambiar de temporada. Pide una fecha en la base.</li>
+      <li><b>Guardar con cada precio el sugerido que se vio y sus casillas</b>, para calibrar el 3 con ventas reales. Pide un cambio en la base.</li>
+      <li><b>Un tope por grupo</b> (en B: «distinta» y «calidad»), para no contar dos veces lo mismo.</li>
+    </ul>
+  </div>
+</section>
+<script>
+const ICONOS = {"gem":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.5 3 8 9l4 13 4-13-2.5-6\"/><path d=\"M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z\"/><path d=\"M2 9h20\"/></svg>","flame":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\"/></svg>","waves-horizontal":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 12q2.5 2 5 0t5 0 5 0 5 0\"/><path d=\"M2 19q2.5 2 5 0t5 0 5 0 5 0\"/><path d=\"M2 5q2.5 2 5 0t5 0 5 0 5 0\"/></svg>","pen-tool":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z\"/><path d=\"m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18\"/><path d=\"m2.3 2.3 7.286 7.286\"/><circle cx=\"11\" cy=\"11\" r=\"2\"/></svg>","spool":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17 13.44 4.442 17.082A2 2 0 0 0 4.982 21H19a2 2 0 0 0 .558-3.921l-1.115-.32A2 2 0 0 1 17 14.837V7.66\"/><path d=\"m7 10.56 12.558-3.642A2 2 0 0 0 19.018 3H5a2 2 0 0 0-.558 3.921l1.115.32A2 2 0 0 1 7 9.163v7.178\"/></svg>","badge-check":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\"/><path d=\"m16 9-5.5 5.5L8 12\"/></svg>","medal":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/><path d=\"M11 12 5.12 2.2\"/><path d=\"m13 12 5.88-9.8\"/><path d=\"M8 7h8\"/><circle cx=\"12\" cy=\"17\" r=\"5\"/><path d=\"M12 18v-2h-.5\"/></svg>","asterisk":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14\"/><path d=\"m18.065 8.496-12.125 7\"/><path d=\"m5.94 8.504 12.125 7\"/></svg>","check":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>"};
+const CASILLAS = [
+  {codigo:"nadie_la_tiene",nombre:"Nadie la tiene",icono:"gem",origen:"a_mano",grupo:"distinta",linea:"No la ves en otra tienda cerca.",ayuda:"La tienda nunca la tuvo y no la venden al lado.",preg:"Pregúntate: ¿la venden en la tienda de al lado?"},
+  {codigo:"en_tendencia",nombre:"En tendencia",icono:"flame",origen:"a_mano",grupo:"distinta",linea:"Te la piden o sale en redes.",ayuda:"La piden o se ve en redes esta temporada.",preg:"Pregúntate: ¿te la pidieron o la viste en redes este mes?"},
+  {codigo:"tela_que_se_nota",nombre:"Tela que se nota",icono:"waves-horizontal",origen:"por_tejido",grupo:"calidad",linea:null,ayuda:"Se siente distinta: más peso, mejor caída o más suave.",preg:null},
+  {codigo:"detalle_de_diseno",nombre:"Detalle de diseño",icono:"pen-tool",origen:"a_mano",grupo:"distinta",linea:"Bordado o corte que se ve de lejos.",ayuda:"Bordado, corte o estampado propio que se ve de lejos.",preg:"Pregúntate: ¿se ve desde la puerta de la tienda?"},
+  {codigo:"acabado_y_confeccion",nombre:"Acabado y confección",icono:"spool",origen:"a_mano",grupo:"calidad",linea:"Forro, costuras y botones que se notan.",ayuda:"Forro, costuras limpias o botones buenos que se ven.",preg:"Pregúntate: ¿por dentro está igual de limpia que por fuera?"},
+  {codigo:"marca_conocida",nombre:"Marca que el cliente conoce",icono:"badge-check",origen:"por_marca",grupo:"calidad",linea:null,ayuda:"Sale sola de tu lista de marcas.",preg:"No se marca aquí: si no va, sácala de esa lista en Configuración ▸ Precios."},
+];
+const PUNTOS = 3, TOPE = 75;
+const est = { base:33, tejido:"Lino", marca:"Basement", tema:"claro", ancho:"ancho", manual:new Set(["nadie_la_tiene","en_tendencia"]), telaQuitada:false, abierto:null };
+const TEJIDOS_QUE_SE_NOTAN = new Set(["Lino"]), MARCAS_CONOCIDAS = new Set(["Basement"]);
+
+// La cuenta del ERP (lib/cuenta-de-precio.ts y lib/margen-por-rasgos.ts), en céntimos.
+const aNoventa = c => { const r = ((c % 100) + 100) % 100; return r === 90 ? c : r < 90 ? c - r + 90 : c - r + 190; };
+const precioConMargen = (costo, m) => (!(costo > 0) || m >= 100) ? null : aNoventa(Math.ceil(Math.round(costo * 100) * 118 / (100 - m))) / 100;
+const bajo90 = monto => { const n = Math.round(monto * 100) - 1, r = ((n % 100) + 100) % 100; const c = r >= 90 ? n - (r - 90) : n - r - 10; return c > 0 ? c / 100 : null; };
+const soles = n => "S/ " + n.toFixed(2);
+const leer = id => { const v = parseFloat((document.getElementById(id).value || "").replace(",", ".")); return Number.isFinite(v) ? v : null; };
+
+function tiene(c){
+  if (c.origen === "por_marca") return MARCAS_CONOCIDAS.has(est.marca);
+  if (c.origen === "por_tejido") return est.manual.has(c.codigo) || (TEJIDOS_QUE_SE_NOTAN.has(est.tejido) && !est.telaQuitada);
+  return est.manual.has(c.codigo);
+}
+function cuenta(){
+  const costo = leer("costo"), afuera = leer("afuera");
+  const marcadas = CASILLAS.filter(tiene);
+  const objetivo = Math.min(TOPE, est.base + PUNTOS * marcadas.length);
+  if (!(costo > 0)) return { costo, objetivo, marcadas };
+  const regla = precioConMargen(costo, objetivo), desde = precioConMargen(costo, 0);
+  let precio = regla, motivo = "regla";
+  const techo = afuera > 0 ? bajo90(afuera) : null;
+  if (techo !== null && precio > techo) { precio = techo; motivo = "afuera"; }
+  if (precio < desde) { precio = desde; motivo = "pierdes"; }
+  // Tramos en el orden de la lista: lo que cada casilla agrega sobre la anterior. Suman exacto la regla menos la base.
+  let m = est.base, antes = precioConMargen(costo, m); const tramos = [];
+  for (const c of marcadas) { m = Math.min(TOPE, m + PUNTOS); const p = precioConMargen(costo, m); tramos.push({ c, mas: Math.round((p - antes) * 100) / 100 }); antes = p; }
+  return { costo, objetivo, marcadas, regla, precio, motivo, afuera, base: precioConMargen(costo, est.base), tramos };
+}
+function siLaMarcas(c, k){ return k.costo > 0 ? precioConMargen(k.costo, Math.min(TOPE, k.objetivo + PUNTOS)) : null; }
+function sumaAqui(c, k){ const t = (k.tramos || []).find(x => x.c === c); return t ? t.mas : null; }
+const PIE = "El +3 % es un punto de partida: se ajusta con tus ventas.";
+function porQue(k){
+  if (k.motivo === "afuera") return `por el precio de afuera`;
+  if (k.motivo === "pierdes") return `para no perder`;
+  return "";
+}
+function globoCasilla(c, k){
+  const t = tiene(c);
+  const partes = [`<p>${c.ayuda}</p>`];
+  if (c.origen === "por_tejido") partes.push(`<p class="preg">${TEJIDOS_QUE_SE_NOTAN.has(est.tejido) ? `Llega marcada porque elegiste ${est.tejido}. Si no se nota, quítala.` : "Llega sola con un tejido de tu lista. Esta la marcas tú."}</p>`);
+  else if (c.preg) partes.push(`<p class="preg">${c.preg}</p>`);
+  if (k.costo > 0) {
+    if (k.motivo !== "regla") partes.push(`<p class="soles">Ahora no mueve el precio: manda ${k.motivo === "afuera" ? "lo que viste afuera" : "el mínimo para no perder"}.</p>`);
+    else if (t) { const s = sumaAqui(c, k); if (s !== null) partes.push(`<p class="soles">En esta prenda suma ${soles(s)}.</p>`); }
+    else if (c.origen !== "por_marca") { const p = siLaMarcas(c, k); if (p) partes.push(`<p class="soles">Si la marcas: ${soles(p)}.</p>`); }
+  }
+  partes.push(`<p class="parte">${PIE}</p>`);
+  return `<div class="globo" role="tooltip" id="g-${c.codigo}-%P">${partes.join("")}</div>`;
+}
+const ic = n => ICONOS[n] || ICONOS.asterisk;
+
+function control(c, panel){
+  if (c.origen === "por_marca") return `<span class="auto-check" title="Sale sola por la marca">${ic("check")}</span>`;
+  return `<span class="caja">${ic("check")}</span><input type="checkbox" ${tiene(c) ? "checked" : ""} data-c="${c.codigo}" style="position:absolute;opacity:0;width:1px;height:1px" aria-label="${c.nombre}, suma ${PUNTOS} % al objetivo">`;
+}
+function preguntar(c, panel){ return `<button class="q" type="button" data-q="${panel}:${c.codigo}" aria-expanded="${est.abierto === panel + ":" + c.codigo}" aria-describedby="g-${c.codigo}-${panel}" aria-label="Qué es ${c.nombre}">?</button>`; }
+
+function dibujarHoy(k){
+  const filas = CASILLAS.map(c => c.origen === "por_marca"
+    ? (tiene(c) ? `<div class="fila"><span class="auto-check">${ic("check")}</span><span class="nombre" style="flex:1;color:var(--secundario)">${c.nombre}</span><span class="pts">+3 %</span></div>` : "")
+    : `<div class="fila ${tiene(c) ? "on" : ""} ${est.abierto === "hoy:" + c.codigo ? "abierto" : ""}"><label>${control(c, "hoy")}<span class="nombre">${c.nombre}</span></label>${preguntar(c, "hoy")}<span class="pts">+3 %</span><div class="globo" id="g-${c.codigo}-hoy"><p>${c.ayuda}</p></div></div>`).join("");
+  const arriba = k.costo > 0 ? `<p class="contexto">Arriba, en la cifra grande: <b>Bajo tu objetivo de ${k.objetivo} %</b></p>` : "";
+  return `${arriba}<p class="rotulo">¿Qué tiene esta prenda? <span class="op">· opcional</span></p><div class="grilla">${filas}</div>`;
+}
+function veredicto(k, panel){
+  if (!(k.costo > 0)) return `<div class="veredicto"><div class="par"><small>Objetivo</small><b>${k.objetivo} %</b></div><div class="par" style="text-align:right"><small>Sugerido</small><span class="por">Escribe el costo</span></div></div>`;
+  const filas = [`<span>Tu base</span><span>${est.base} %</span><span>${soles(k.base)}</span>`]
+    .concat(k.tramos.map(t => `<span>${t.c.nombre}</span><span>+${PUNTOS} %</span><span>+${soles(t.mas)}</span>`))
+    .concat([`<span class="tot">Objetivo</span><span class="tot">${k.objetivo} %</span><span class="tot">${soles(k.regla)}</span>`]);
+  const razon = k.motivo === "afuera" ? `<p class="preg">La viste afuera a ${soles(k.afuera)}: no la pasamos. Te sugerimos ${soles(k.precio)}.</p>` : k.motivo === "pierdes" ? `<p class="preg">Más abajo pierdes: el mínimo es ${soles(k.precio)}.</p>` : "";
+  const abierto = est.abierto === panel + ":veredicto";
+  return `<div class="veredicto ${abierto ? "abierto" : ""}" aria-live="polite">
+    <div class="par"><small>Objetivo</small><b>${k.objetivo} %</b></div>
+    <div style="display:flex;align-items:center;gap:10px"><div class="par" style="text-align:right"><small>Sugerido</small><b>${soles(k.precio)}</b>${porQue(k) ? `<span class="por">${porQue(k)}</span>` : ""}</div>
+    <button class="q" type="button" data-q="${panel}:veredicto" aria-expanded="${abierto}" aria-label="Cómo sale este precio">?</button></div>
+    <div class="globo" style="left:auto;width:min(100%,340px)"><p class="soles">Cómo sale este precio</p><div class="desglose">${filas.join("")}</div>${razon}<p class="parte">${PIE}</p></div></div>`;
+}
+function dibujarA(k){
+  const filas = CASILLAS.map(c => {
+    if (c.origen === "por_marca" && !tiene(c)) return "";
+    const ab = est.abierto === "a:" + c.codigo;
+    const cuerpo = c.origen === "por_marca"
+      ? `<span class="auto-check">${ic("check")}</span><span class="lente">${ic(c.icono)}</span><span class="nombre" style="flex:1">${c.nombre}</span>`
+      : `<label>${control(c, "a")}<span class="lente">${ic(c.icono)}</span><span class="nombre">${c.nombre}</span></label>`;
+    return `<div class="fila conmarca hover-extra ${tiene(c) ? "on" : ""} ${ab ? "abierto" : ""}">${cuerpo}${preguntar(c, "a")}<span class="pts ${tiene(c) ? "" : "tenue"}">+3 %</span>${globoCasilla(c, k).replace("%P", "a")}</div>`;
+  }).join("");
+  return `${veredicto(k, "a")}<p class="rotulo">¿Qué tiene esta prenda? <span class="op">opcional</span></p><div class="grilla">${filas}</div>`;
+}
+function dibujarB(k){
+  const tarjeta = c => {
+    if (c.origen === "por_marca" && !tiene(c)) return "";
+    const ab = est.abierto === "b:" + c.codigo;
+    const linea = c.origen === "por_tejido"
+      ? (TEJIDOS_QUE_SE_NOTAN.has(est.tejido) ? (est.telaQuitada ? `La quitaste. ${est.tejido} la marcaba.` : `Llega marcada por el tejido ${est.tejido}.`) : "Llega sola con un tejido de tu lista.")
+      : c.origen === "por_marca" ? `Viene sola por la marca ${est.marca}.` : c.linea;
+    const izq = c.origen === "por_marca" ? `<span class="lente">${ic(c.icono)}</span>` : `<span class="lente">${ic(c.icono)}</span>`;
+    const der = c.origen === "por_marca" ? `<span class="auto-check">${ic("check")}</span>` : `<span class="caja">${ic("check")}</span>`;
+    const input = c.origen === "por_marca" ? "" : `<input type="checkbox" ${tiene(c) ? "checked" : ""} data-c="${c.codigo}" style="position:absolute;opacity:0;width:1px;height:1px" aria-label="${c.nombre}, suma ${PUNTOS} % al objetivo">`;
+    return `<div class="fila tarjeta conmarca hover-extra ${tiene(c) ? "on" : ""} ${ab ? "abierto" : ""}"><label>${input}${izq}<span class="nombre">${c.nombre}<span class="linea">${linea}</span></span>${der}</label>${preguntar(c, "b")}<span class="pts ${tiene(c) ? "" : "tenue"}">+3 %</span>${globoCasilla(c, k).replace("%P", "b")}</div>`;
+  };
+  const g = (titulo, grupo) => `<div class="grupo"><h3>${titulo}</h3>${CASILLAS.filter(c => c.grupo === grupo).map(tarjeta).join("")}</div>`;
+  const cascada = k.costo > 0 ? `<details class="cascada"><summary>Cómo se arma ${soles(k.precio)}</summary><div class="desglose" style="margin-top:8px"><span>Base de la tienda</span><span>${est.base} %</span><span>${soles(k.base)}</span>${k.tramos.map(t => `<span>${t.c.nombre}</span><span>+${PUNTOS} %</span><span>+${soles(t.mas)}</span>`).join("")}<span class="tot">Te sugerimos</span><span class="tot">${k.objetivo} %</span><span class="tot">${soles(k.precio)}</span></div></details>` : "";
+  return `${veredicto(k, "b")}<p class="rotulo">¿Qué tiene esta prenda? <span class="op">opcional</span></p><div class="grupos">${g("Lo que la hace distinta", "distinta")}${g("Lo que se siente calidad", "calidad")}</div>${cascada}`;
+}
+function dibujar(){
+  const k = cuenta();
+  document.getElementById("hoy").innerHTML = dibujarHoy(k);
+  document.getElementById("a").innerHTML = dibujarA(k);
+  document.getElementById("b").innerHTML = dibujarB(k);
+}
+document.addEventListener("change", e => {
+  const c = e.target.dataset && e.target.dataset.c; if (!c) return;
+  const cas = CASILLAS.find(x => x.codigo === c);
+  if (cas.origen === "por_tejido" && TEJIDOS_QUE_SE_NOTAN.has(est.tejido)) { est.telaQuitada = !e.target.checked; est.manual.delete(c); }
+  else e.target.checked ? est.manual.add(c) : est.manual.delete(c);
+  dibujar();
+});
+document.addEventListener("click", e => {
+  const q = e.target.closest("[data-q]");
+  if (q) { est.abierto = est.abierto === q.dataset.q ? null : q.dataset.q; dibujar(); return; }
+  const b = e.target.closest(".seg button");
+  if (b) {
+    const ctl = b.parentElement.dataset.ctl; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    const v = b.dataset.v;
+    if (ctl === "base") est.base = +v; else if (ctl === "tejido") { est.tejido = v; est.telaQuitada = false; } else if (ctl === "marca") est.marca = v;
+    else if (ctl === "tema") document.documentElement.dataset.tema = v; else if (ctl === "ancho") document.body.classList.toggle("angosto", v === "angosto");
+    dibujar(); return;
+  }
+  if (!e.target.closest(".globo") && est.abierto) { est.abierto = null; dibujar(); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && est.abierto) { est.abierto = null; dibujar(); } });
+["costo", "afuera"].forEach(id => document.getElementById(id).addEventListener("input", dibujar));
+dibujar();
+</script>
+</body>
+</html>

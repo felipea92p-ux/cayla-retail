@@ -1,0 +1,4 @@
+## 2026-11-29 («¿Qué tiene esta prenda?» con ícono y lo que suma, ADR-0700 act. b)
+Qué hice: investigué el respaldo del +3 % y tres direcciones de diseño; Felipe eligió la A en la maqueta y la construí: ícono por casilla, fila marcada que se enciende, «?» con qué es, cómo reconocerla y cuánto suma en soles (también al pasar el mouse, solo aquí), y la línea «Objetivo / Sugerido» con su desglose en soles en «Compré ropa» y Editar producto; Recibir con íconos.
+Por qué así: la persona no veía qué hacía cada casilla ni por qué subía el precio; ningún estudio da el tamaño del 3 %, así que los soles solo se muestran donde se piden y el +3 % sigue siendo el punto de partida de Felipe.
+Felipe se lleva: cuatro commits en `claude/casillas-precio-iconos`, encima del PR #2072, sin PR; decidir pesos por casilla, vencimiento de «En tendencia» y guardar el sugerido visto.

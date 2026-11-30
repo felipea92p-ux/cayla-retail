@@ -199,7 +199,7 @@ export function HojaPrenda({
             </div>
           </CampoGuiado>
 
-          <QueTiene rasgos={rasgos} guia={guia} alCambiar={(r, v) => cambiar({ rasgos: { ...(b.rasgos ?? {}), [r]: v } })} />
+          <QueTiene rasgos={rasgos} guia={guia} costo={costoLeido} afuera={afueraLeido} alCambiar={(r, v) => cambiar({ rasgos: { ...(b.rasgos ?? {}), [r]: v } })} />
 
           <div className="grid grid-cols-2 gap-3">
             <CampoGuiado id="costo" guia={guia} titulo="Costo c/u">
@@ -371,15 +371,19 @@ export function HojaPrenda({
 function QueTiene({
   rasgos,
   guia,
+  costo,
+  afuera,
   alCambiar,
 }: {
   rasgos: readonly Rasgo[];
   guia: GuiaCampos;
+  costo: number | null;
+  afuera: number | null;
   alCambiar: (rasgo: Rasgo, valor: boolean) => void;
 }) {
   return (
     <CampoGuiado id="que-tiene" guia={guia} titulo="¿Qué tiene esta prenda?" retiene="fila">
-      <QueTieneLaPrenda rasgos={rasgos} alCambiar={alCambiar} guia="compra.que-tiene" />
+      <QueTieneLaPrenda rasgos={rasgos} alCambiar={alCambiar} guia="compra.que-tiene" costo={costo} afuera={afuera} />
     </CampoGuiado>
   );
 }
