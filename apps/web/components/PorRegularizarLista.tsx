@@ -244,7 +244,7 @@ export function PorRegularizarLista({
             </div>
           )}
           {avisosUrgentes.length > 0 && (
-            <ul className="space-y-0.5 px-5 pb-3 text-sm text-taupe">
+            <ul className="max-w-prose space-y-0.5 px-5 pb-3 text-sm text-taupe">
               {avisosUrgentes.map((aviso) => (
                 <li key={aviso}>{aviso}</li>
               ))}

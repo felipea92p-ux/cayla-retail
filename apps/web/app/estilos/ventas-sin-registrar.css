@@ -182,7 +182,8 @@
     .vsr-ct:hover { border-color: var(--color-taupe); transform: translateY(-3px); }
   }
   .vsr-ct[aria-pressed="true"] { border-color: var(--color-tinta); box-shadow: 0 0 0 1px var(--color-tinta), 0 16px 26px -20px color-mix(in srgb, var(--color-sombra) 55%, transparent); transform: translateY(-3px); }
-  .vsr-ct[data-sin-unidades] .vsr-ct-foto { opacity: 0.6; }
+  /* Sin unidades libres: se apaga la FOTO, no las etiquetas de encima (con la opacidad en toda la caja, «+S/ 4.00» quedaba a 2,56:1; /milimetro 2026-11-30). */
+  .vsr-ct[data-sin-unidades] .vsr-ct-foto > :not(.vsr-sug):not(.vsr-dif) { opacity: 0.6; }
   .vsr-ct-foto { position: relative; width: 100%; aspect-ratio: 1.75; overflow: hidden; border-radius: var(--radius-md); }
   .vsr-ct-foto > div { position: absolute; inset: 0; }
   .vsr-ct b { font-weight: 600; font-size: var(--text-detalle); padding: 0 3px; color: var(--color-tinta); line-height: 1.25; }
@@ -386,6 +387,8 @@
   .vsr-turno .vsr-ct-pr b { font-size: var(--text-lg); }
   .vsr-turno .vsr-ct-pr span { font-size: var(--text-detalle); }
   .vsr-turno .vsr-veredicto { font-size: var(--text-detalle); }
+  /* Lo que se lee en «Una a la vez» no baja de 14 px (/milimetro 2026-11-30: «Aquí aparece la prenda que elijas» y «Búscala…» medían 13). */
+  .vsr-turno .vsr-sl-vacio, .vsr-turno .vsr-prendas p { font-size: var(--text-detalle); }
   /* «Es esta» / «Elegida»: lo que hace tocar la tarjeta, dicho. */
   .vsr-ct-es {
     margin-top: 0.25rem;
