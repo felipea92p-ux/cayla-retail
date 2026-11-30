@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { cifrasPorRegularizar, coincideConBusqueda, estaVencida, ordenarVentas, ORDEN_INICIAL, VENTAS_POR_PAGINA, type Orden } from "@/lib/por-regularizar-reglas";
@@ -49,7 +49,7 @@ export function PorRegularizarLista({
   prendas,
   disponibles,
   preciosPorSede = {},
-  libro = null,
+  libro: libroEnCamino = null,
   ubicacionEtiqueta,
   variasSedes,
   plazos,
@@ -64,8 +64,9 @@ export function PorRegularizarLista({
   disponibles: Record<string, Record<string, number>>;
   /** Precio propio de cada tienda (`getPreciosPorSede`): el oficial de una venta es el de su tienda. */
   preciosPorSede?: Record<string, Record<string, number>>;
-  /** Lo que dice el libro de cada prenda a la hora de cada venta (`getLibroPorVenta`); `null` = no se pudo leer: sin sugerencia en «¿Cómo estaba?». */
-  libro?: LibroPorVenta | null;
+  /** Lo que dice el libro de cada prenda a la hora de cada venta (`getLibroPorVenta`), EN CAMINO: la página no lo espera (es lo accesorio)
+   *  y la sugerencia de «¿Cómo estaba?» aparece cuando llega. Resuelve a `null` si no se pudo leer: sin sugerencia. */
+  libro?: Promise<LibroPorVenta | null> | null;
   /** Para el mensaje de «no hay nada»: la sede que se mira, o «tus tiendas» si es el líder. */
   ubicacionEtiqueta: string;
   /** El líder ve todas las sedes: cada fila dice de cuál es. */
@@ -81,6 +82,22 @@ export function PorRegularizarLista({
   /** Las listas de la hoja «Prenda sin registrar» (las mismas de la caja), para «Corregir lo anotado» (ADR-0369). */
   listas: ListasPrendaLibre;
 }) {
+  // El libro llega después de la pantalla (ver la prop): hasta entonces, la mesa funciona igual, sin la sugerencia de «¿Cómo estaba?».
+  const [libro, setLibro] = useState<LibroPorVenta | null>(null);
+  useEffect(() => {
+    if (!libroEnCamino) return;
+    let vigente = true;
+    void libroEnCamino.then(
+      (l) => {
+        if (vigente) setLibro(l);
+      },
+      // relleno-a-proposito: `getLibroPorVenta` ya no lanza; si igual fallara, la mesa sigue sin la sugerencia, como antes
+      () => {},
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [libroEnCamino]);
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["clave"]>("pendiente");
   // Los filtros viven en la URL (Felipe 2026-11-30, innovación ventas-sin-registrar#8): se comparten, sobreviven a recargar y «Atrás» vuelve
   // a ellos. Se escriben con `history.replaceState`, que Next sincroniza con `useSearchParams` sin pedirle nada al servidor.
