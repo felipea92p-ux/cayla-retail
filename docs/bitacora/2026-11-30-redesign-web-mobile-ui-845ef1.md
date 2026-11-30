@@ -1,0 +1,4 @@
+## 2026-11-30 (Mis compras, más compacta: lo de ahora arriba y lo que pasó abajo)
+Qué hice: con la ronda abierta, Mis compras pasa a dos filas (tu plata, «Lo que sigue» y las tres acciones; la lista por día y, al lado, envíos, «Por definir» y las rondas anteriores), con su versión de una columna en el celular. Maqueta aprobada: `docs/maquetas/mis-compras-compacto-2026-11/`.
+Por qué así: el paso que seguía estaba en tres lugares (camino, «Para mandar» y la franja de cerrar), el número de la ronda salía tres veces, «Por definir» empujaba todo hacia abajo y «Ver 15 más» mezclaba rondas con anotaciones sueltas. Nada cambia de qué hace cada botón ni de la base.
+Felipe se lleva: una sola tarjeta dice qué toca ahora con su botón; la lista se filtra (compras, plata, gastos), se agrupa por día y junta las transferencias seguidas; lo que paga Compras se lee bajo el monto.

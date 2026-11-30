@@ -2341,18 +2341,25 @@ export const GUIA_MI_PLATA: Guia = {
       texto: "Las prendas que anotaste sin saber qué son o a cuánto se venden. Cuando lo sepas, toca «Definir» y elige lo que ya sepas: basta una de las dos.",
     },
     {
-      id: "camino",
-      ancla: "mi-plata.camino",
-      opcional: true,
-      titulo: "En qué paso vas",
-      texto: "Cuatro pasos: abre tu ronda, anota lo que haces, manda las prendas a las tiendas y ciérrala. El de ahora va en negro y los que ya hiciste, en verde. A la derecha, el número de tu ronda y desde cuándo.",
-    },
-    {
       id: "tienes",
       ancla: "mi-plata.tienes",
       opcional: true,
       titulo: "Lo que tienes para comprar",
       texto: "Toda la plata que tienes para comprar, también la que Compras todavía no revisa: ya la puedes usar. Con tu ronda abierta, abajo ves cuánto te dieron, compraste y gastaste, y cuánto de lo que tenías ya usaste.",
+    },
+    {
+      id: "camino",
+      ancla: "mi-plata.camino",
+      opcional: true,
+      titulo: "En qué paso vas",
+      texto: "Cuatro pasos: abre tu ronda, anota lo que haces, manda las prendas a las tiendas y ciérrala. El de ahora va en negro y los que ya hiciste, en verde.",
+    },
+    {
+      id: "sigue",
+      ancla: "mi-plata.sigue",
+      opcional: true,
+      titulo: "Lo que sigue",
+      texto: "Lo que te toca ahora en tu ronda, dicho en una frase y con su botón: mandar las prendas a una tienda o cerrar la ronda. «Cerrar mi ronda» siempre está aquí.",
     },
     {
       id: "abrir-ronda",
@@ -2387,7 +2394,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.ronda",
       opcional: true,
       titulo: "Tu ronda abierta",
-      texto: "El número de tu ronda de compras. Todo lo que anotes queda en ella hasta que la cierres, aunque dure varios días.",
+      texto: "El número de tu ronda de compras y desde cuándo está abierta. Todo lo que anotes queda en ella hasta que la cierres, aunque dure varios días.",
     },
     {
       id: "revisando",
@@ -2498,7 +2505,7 @@ export const GUIA_MI_PLATA: Guia = {
       opcional: true,
       preparar: [{ tipo: "escape" }],
       titulo: "Para mandar",
-      texto: "Lo que compraste para cada tienda y todavía no sale, y cuántas prendas de la ronda ya mandaste. Toca «Mandar a …» cuando entregues los fardos al transporte (te lo abrimos). Abajo salen los envíos con su código.",
+      texto: "Cuando falta mandar prendas, «Lo que sigue» dice cuántas y a qué tienda, y cuántas de la ronda ya mandaste. Toca «Mandar a …» cuando entregues los fardos al transporte (te lo abrimos).",
     },
     {
       id: "fardos",
@@ -2520,7 +2527,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.mis-envios",
       opcional: true,
       titulo: "Mis envíos",
-      texto: "Con tu ronda cerrada, aquí arriba: todos los paquetes que mandaste, de esta ronda y de las anteriores, con su código. Con la ronda abierta, lo encuentras al pie de «Para mandar».",
+      texto: "Aquí arriba: todos los paquetes que mandaste, de esta ronda y de las anteriores, con su código y un buscador.",
     },
     {
       id: "envios",
@@ -2536,7 +2543,7 @@ export const GUIA_MI_PLATA: Guia = {
       opcional: true,
       preparar: [{ tipo: "escape" }],
       titulo: "Cerrar mi ronda",
-      texto: "Es el último paso. Al volver de comprar, ciérrala: revisa tu plata y di qué haces con lo que te sobró (te lo abrimos). La franja te dice si antes falta mandar algo.",
+      texto: "Es el último paso. Al volver de comprar, ciérrala: revisa tu plata y di qué haces con lo que te sobró (te lo abrimos). «Lo que sigue» te dice si antes falta mandar algo.",
     },
     {
       id: "cuaderno",
@@ -2581,14 +2588,21 @@ export const GUIA_MI_PLATA: Guia = {
       opcional: true,
       preparar: [{ tipo: "escape" }],
       titulo: "En esta ronda",
-      texto: "Todo lo de tu ronda, con su hora: lo que compraste y gastaste (con −) y la plata que te dieron (con +, en verde). Cada fila dice quién la revisa y, si es una compra, si falta mandarla (ámbar) o ya salió. Al pie, cuánto entró y salió. Tócala para ver qué hará Compras o corregir una compra o un gasto pendiente.",
+      texto: "Todo lo de tu ronda, día por día: lo que compraste y gastaste (con −) y la plata que te dieron (con +, en verde; varias seguidas van juntas). Cada fila dice quién la revisa y si falta mandarla (ámbar). Tócala para ver qué hará Compras o corregir una compra o un gasto pendiente.",
+    },
+    {
+      id: "filtro",
+      ancla: "mi-plata.filtro",
+      opcional: true,
+      titulo: "Ver solo una parte",
+      texto: "Toca «Compras», «Plata» o «Gastos» para ver solo eso; «Todo» vuelve a la lista entera. El número dice cuántas hay de cada una.",
     },
     {
       id: "antes",
       ancla: "mi-plata.antes",
       opcional: true,
       titulo: "Rondas anteriores",
-      texto: "Tus últimas rondas cerradas, una tarjeta por ronda: cuánto salió de tu plata y cómo cerró. Toca una para ver lo que compraste y gastaste en ella y los envíos con su código. «Ver N más» abre lo anterior: plata anotada antes y lo que devolviste en caja.",
+      texto: "Tus últimas rondas cerradas: cuánto salió de tu plata y cómo cerró cada una. Toca una para ver lo que compraste y gastaste en ella y los envíos con su código. «Ver N rondas más» abre las demás y «Lo anotado fuera de una ronda», la plata anotada antes y lo que devolviste en caja.",
     },
     {
       id: "fin",
