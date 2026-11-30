@@ -537,6 +537,9 @@ export const PRUEBAS = [
   // Una venta sin conexión cuya oferta cambió antes de subirla se acepta con lo que cobró la caja y queda marcada (ADR-0655, Felipe
   // 2026-11-16); en línea se sigue rechazando (el control), y los candados de la parte siguen sin conexión. ROLLBACK.
   "pruebas:venta-sin-conexion-oferta",
+  // Una venta y una llegada hechas sin conexión quedan con la hora en que se hicieron (ADR-0725, Felipe 2026-11-30): la venta, solo el
+  // mismo día y no antes de abrirse su caja; la llegada, hasta 7 días y sin entrar a un mes cerrado. En línea, ahora. ROLLBACK.
+  "pruebas:hora-sin-conexion",
   // «Poner un %» (ADR-0669, Felipe 2026-11-16): cajones de % por tienda, una prenda en un solo lugar, quitar, los candados (tope 70 %,
   // tienda, «todas» solo un líder, el módulo) y lo que lee la hoja; con su control. ROLLBACK.
   "pruebas:rebaja-rapida",

@@ -51,7 +51,18 @@ type Ficha = (typeof FICHAS)[number]["clave"];
 const DE_FICHA: Record<Ficha, MedioPlata> = { transferencia: "transferencia", yape: "yape_plin", efectivo: "efectivo" };
 const A_FICHA: Partial<Record<MedioPlata, Ficha>> = { transferencia: "transferencia", yape_plin: "yape", efectivo: "efectivo" };
 
-export function AnotarPlata({ puedeYaTenia, bancos, ancha = false }: { puedeYaTenia: boolean; bancos: CuentaOpcion[]; ancha?: boolean }) {
+export function AnotarPlata({
+  puedeYaTenia,
+  bancos,
+  ancha = false,
+  compacta = false,
+}: {
+  puedeYaTenia: boolean;
+  bancos: CuentaOpcion[];
+  ancha?: boolean;
+  /** La fila de la columna de acciones de «Mis compras» compacta (`AccionDelDia compacta`). */
+  compacta?: boolean;
+}) {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLElement | null>(null);
   return (
@@ -59,6 +70,7 @@ export function AnotarPlata({ puedeYaTenia, bancos, ancha = false }: { puedeYaTe
       <AccionDelDia
         guia="mi-plata.me-dieron"
         ancha={ancha}
+        compacta={compacta}
         titulo="Me dieron plata"
         detalle={ancha ? "Se puede anotar antes de abrir la ronda" : "Yape, transferencia o efectivo"}
         icono={<HandCoins className="h-5 w-5" aria-hidden />}

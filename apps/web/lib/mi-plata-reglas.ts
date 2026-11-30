@@ -1,4 +1,5 @@
 import { diaLima, diaMes, horaLima, sumarDias } from "./fechas-lima";
+import { listaDicha } from "./lista-dicha";
 import { soles } from "./compras-reglas";
 import { MONTO_MAXIMO_GASTO, MONTO_MAXIMO_PLATA, campoResponsable, problemaDeMonto, type CuentaOpcion } from "./fondos-reglas";
 import type { CampoDeGuia } from "./guia-campos";
@@ -785,6 +786,10 @@ export type MovimientoCompradora = {
   detalle: string;
   /** El detalle de la lista: el de arriba SIN lo que ya dice `envio` (en la lista va como chip; en la hoja de la fila, completo). */
   resumen: string;
+  /** El mismo resumen en piezas sueltas, sin «·» (ADR-0716) y sin lo que paga Compras, que va bajo el monto (`pagaCompras`). */
+  partes: string[];
+  /** Solo una compra: lo que no pagó ella y paga Compras desde Por pagar («S/ 986.96»); va bajo el monto (maqueta mis-compras-compacto-2026-11). */
+  pagaCompras: string | null;
   /** Solo una compra: si falta mandar a una tienda (ámbar) o ya salió con su código (verde). Es lo que la compradora tiene que hacer o ya hizo. */
   envio: { texto: string; tono: "ambar" | "verde" } | null;
   /** La plata que entra suma (+, en verde); la que sale resta (−). */
@@ -810,7 +815,10 @@ const TITULO_PLATA: Record<MedioPlata, string> = {
   ya_tenia: "Plata que ya tenías",
 };
 
-function detalleCompra(c: CompraAnotada, codigos: ReadonlyMap<string, readonly string[]>): { detalle: string; resumen: string; envio: MovimientoCompradora["envio"] } {
+function detalleCompra(
+  c: CompraAnotada,
+  codigos: ReadonlyMap<string, readonly string[]>,
+): { detalle: string; resumen: string; partes: string[]; pagaCompras: string | null; envio: MovimientoCompradora["envio"] } {
   const papel = TIPOS_PAPEL[c.tipo as TipoPapel]?.nombre ?? "Papel";
   const prendas = c.prendas === 1 ? "1 prenda" : `${c.prendas} prendas`;
   // ADR-0721: el número de cada bolsa va primero, es como la compradora la reconoce en el fardo.
@@ -829,6 +837,8 @@ function detalleCompra(c: CompraAnotada, codigos: ReadonlyMap<string, readonly s
     detalle: [stickers, prendas, compras, papel, tiendas].filter(Boolean).join(" · "),
     // La lista dice lo del envío en un chip («Falta mandar a LIM»), no otra vez en el detalle: queda solo lo que no es de envío.
     resumen: [stickers, prendas, compras, papel, faltaMandar || yaSalio ? null : tiendas].filter(Boolean).join(" · "),
+    partes: [stickers, prendas, papel, faltaMandar || yaSalio ? null : tiendas].filter((x): x is string => Boolean(x)),
+    pagaCompras: falta >= 0.005 ? soles(falta) : null,
     envio: faltaMandar ? { texto: mayuscula(faltaMandar), tono: "ambar" } : yaSalio ? { texto: mayuscula(yaSalio), tono: "verde" } : null,
   };
 }
@@ -863,6 +873,8 @@ export function movimientosDeLaCompradora(
         titulo: porMarca ?? `Compra a ${c.proveedor}`,
         detalle: de + d.detalle,
         resumen: de + d.resumen,
+        partes: porMarca ? [nombreSinSociedad(c.proveedor), ...d.partes] : d.partes,
+        pagaCompras: d.pagaCompras,
         envio: d.envio,
         entra: false,
         // Baja de su plata solo lo que pagó: «− S/ 0.00» si se la dejó toda a Compras.
@@ -885,6 +897,8 @@ export function movimientosDeLaCompradora(
         titulo: nombreGasto(g),
         detalle: g.conFoto ? "Con foto" : "Sin papel",
         resumen: g.conFoto ? "Con foto" : "Sin papel",
+        partes: [g.conFoto ? "Con foto" : "Sin papel"],
+        pagaCompras: null,
         envio: null,
         entra: false,
         monto: soles(g.monto),
@@ -905,6 +919,8 @@ export function movimientosDeLaCompradora(
         titulo: TITULO_PLATA[a.medio],
         detalle: `${MEDIOS_PLATA[a.medio].nombre}${a.conFoto ? " · con foto" : ""}`,
         resumen: `${MEDIOS_PLATA[a.medio].nombre}${a.conFoto ? " · con foto" : ""}`,
+        partes: a.conFoto ? [MEDIOS_PLATA[a.medio].nombre, "con foto"] : [MEDIOS_PLATA[a.medio].nombre],
+        pagaCompras: null,
         envio: null,
         entra: true,
         monto: textoMontoAnotado(a),
@@ -948,6 +964,129 @@ export function totalesDeLaLista(movimientos: readonly Pick<MovimientoCompradora
     else salio += m.valor;
   }
   return { entro: redondear(entro), salio: redondear(salio) };
+}
+
+// ---------- Mis compras compacta (maqueta docs/maquetas/mis-compras-compacto-2026-11/, Felipe 2026-11-30) ----------
+
+/** Los cuatro pasos en una palabra, para la tarjeta «Lo que sigue»: a 375 px «Abre tu ronda» y «Ciérrala» se partían en dos líneas. */
+export const PASOS_CORTOS_DE_LA_RONDA = ["Abre", "Anota", "Manda", "Cierra"] as const;
+
+/**
+ * La tarjeta «Lo que sigue»: el camino, «Para mandar» y «Cerrar la ronda» vivían en tres lugares de la pantalla; aquí se dicen en UNA frase
+ * con su botón. Sale del mismo paso que el camino (`pasoDeLaRonda`), no agrega reglas: mientras haya prendas por mandar, mandarlas; con
+ * compras y todo mandado, cerrar; si no, anotar. Sin ronda abierta, nada (esa pantalla pide abrirla).
+ */
+export function loQueSigue(plata: Pick<MiPlata, "ronda" | "porMandar">): {
+  paso: 1 | 2 | 3;
+  titulo: string;
+  detalle: string;
+  /** El botón de «Mandar a …» (solo en el paso de mandar): el que abre la hoja «Mandar a la tienda». */
+  mandar: string | null;
+} | null {
+  if (!plata.ronda.abierta) return null;
+  const paso = pasoDeLaRonda(plata);
+  if (paso === 2) {
+    const con = plata.porMandar.filter((t) => t.unidades > 0);
+    const total = con.reduce((s, t) => s + t.unidades, 0);
+    const prendas = total === 1 ? "1 prenda" : `${total} prendas`;
+    const compras = new Set(con.flatMap((t) => t.prendas.map((p) => p.papelId))).size;
+    const una = con.length === 1 ? con[0]! : null;
+    return {
+      paso,
+      titulo: una ? `Manda ${prendas} a ${una.tienda}` : `Manda ${prendas}: ${listaDicha(con.map((t) => `${t.unidades} a ${siglaTienda(t.tienda)}`))}`,
+      detalle: compras <= 1 ? `${total === 1 ? "Es" : "Son"} de 1 compra de esta ronda.` : `Son de ${compras} compras de esta ronda.`,
+      mandar: una ? `Mandar a ${siglaTienda(una.tienda)}` : "Mandar a las tiendas",
+    };
+  }
+  if (paso === 3) return { paso, titulo: "Todo está mandado", detalle: "Cierra tu ronda cuando termines de comprar: Compras recibe la cuenta.", mandar: null };
+  return { paso: 1, titulo: "Anota lo que compras", detalle: "Apunta cada bolsa con su ticket y la plata que te den. Al terminar, cierra tu ronda.", mandar: null };
+}
+
+/** El filtro de «En esta ronda»: todo, o solo las compras, la plata que le dieron o lo que gastó en otra cosa. */
+export type FiltroLista = "todo" | "compras" | "plata" | "gastos";
+
+const FILTRO_DEL_TIPO: Record<MovimientoCompradora["tipo"], Exclude<FiltroLista, "todo">> = { compra: "compras", plata: "plata", gasto: "gastos" };
+
+/** Cuántas filas deja cada filtro (el número de cada píldora). */
+export function cuentasDeLaLista(movimientos: readonly Pick<MovimientoCompradora, "tipo">[]): Record<FiltroLista, number> {
+  const c: Record<FiltroLista, number> = { todo: movimientos.length, compras: 0, plata: 0, gastos: 0 };
+  for (const m of movimientos) c[FILTRO_DEL_TIPO[m.tipo]] += 1;
+  return c;
+}
+
+export function filtrarLista<T extends Pick<MovimientoCompradora, "tipo">>(movimientos: readonly T[], filtro: FiltroLista): T[] {
+  return filtro === "todo" ? [...movimientos] : movimientos.filter((m) => FILTRO_DEL_TIPO[m.tipo] === filtro);
+}
+
+/** Una fila de la lista por día: un movimiento, o varias platas seguidas del mismo día juntas («Te transfirieron 5 veces»). */
+export type FilaDeLaLista =
+  | { tipo: "uno"; clave: string; m: MovimientoCompradora }
+  | { tipo: "plata-junta"; clave: string; movimientos: MovimientoCompradora[]; total: number; confirmadas: boolean };
+
+export type DiaDeLaLista = {
+  fecha: string;
+  /** «Hoy», «Ayer» o «Sábado 28 de noviembre». */
+  nombre: string;
+  compraste: number;
+  teDieron: number;
+  gastaste: number;
+  movimientos: number;
+  filas: FilaDeLaLista[];
+};
+
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** El nombre de un día de la lista, contado desde hoy en Lima: «Hoy», «Ayer» o «Sábado 28 de noviembre». */
+export function nombreDelDia(fecha: string, hoy: string): string {
+  if (fecha === hoy) return "Hoy";
+  if (fecha === sumarDias(hoy, -1)) return "Ayer";
+  const d = new Date(`${fecha}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return fecha;
+  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`;
+}
+
+/**
+ * «En esta ronda» por día (maqueta mis-compras-compacto-2026-11): cada día con lo que compró, le dieron y gastó ese día, y sus filas. La plata
+ * que le dieron varias veces seguidas el mismo día va en UNA fila (cinco «Te transfirieron» seguidas eran media lista). El orden de entrada se
+ * respeta (lo más nuevo primero). El día sale de la hora en Lima a la que lo anotó; sin ella, del día del papel.
+ */
+export function diasDeLaLista(movimientos: readonly MovimientoCompradora[], hoy: string): DiaDeLaLista[] {
+  const dias: DiaDeLaLista[] = [];
+  for (const m of movimientos) {
+    const fecha = diaLima(m.creadoEn) ?? m.fecha.slice(0, 10);
+    let dia = dias.at(-1);
+    if (!dia || dia.fecha !== fecha) {
+      dia = { fecha, nombre: nombreDelDia(fecha, hoy), compraste: 0, teDieron: 0, gastaste: 0, movimientos: 0, filas: [] };
+      dias.push(dia);
+    }
+    dia.movimientos += 1;
+    if (m.tipo === "compra") dia.compraste = redondear(dia.compraste + m.valor);
+    else if (m.tipo === "gasto") dia.gastaste = redondear(dia.gastaste + m.valor);
+    else dia.teDieron = redondear(dia.teDieron + m.valor);
+    const ultima = dia.filas.at(-1);
+    if (m.tipo === "plata" && ultima && (ultima.tipo === "plata-junta" || ultima.m.tipo === "plata")) {
+      const movs = ultima.tipo === "plata-junta" ? [...ultima.movimientos, m] : [ultima.m, m];
+      dia.filas[dia.filas.length - 1] = {
+        tipo: "plata-junta",
+        clave: `junta-${movs[0]!.clave}`,
+        movimientos: movs,
+        total: redondear(movs.reduce((s, x) => s + x.valor, 0)),
+        confirmadas: movs.every((x) => !x.estado.pendiente),
+      };
+    } else {
+      dia.filas.push({ tipo: "uno", clave: m.clave, m });
+    }
+  }
+  return dias;
+}
+
+/** ¿La fila tiene lo que se busca? Sin tildes ni mayúsculas, en el título, sus piezas, su monto y lo de su envío. Vacío: todas. */
+export function coincideConLaBusqueda(m: Pick<MovimientoCompradora, "titulo" | "partes" | "monto" | "envio">, busqueda: string): boolean {
+  const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u00a0/g, " ").toLowerCase();
+  const q = plano(busqueda.trim());
+  if (!q) return true;
+  return plano([m.titulo, ...m.partes, m.monto, m.envio?.texto ?? ""].join(" ")).includes(q);
 }
 
 /** La sigla de una tienda en su cuadro: «Tienda Lima» → «LIM», «Tienda AQP» → «AQP». La última palabra, en tres letras. */
