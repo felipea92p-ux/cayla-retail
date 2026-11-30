@@ -794,6 +794,11 @@ svg.lucide:is(.h-5, .size-5, .h-6, .size-6, .h-7, .h-8, .size-8, .h-10, .h-12):n
   background: var(--gota-crema-fondo);
   box-shadow: var(--gota-crema-luz);
 }
+/* La cara compacta de Mis compras (maqueta docs/maquetas/mis-compras-compacto-2026-11/, Felipe 2026-11-30): tres en columna o en fila, con la
+   esquina de una opción grande (14 px) en vez de la píldora; la gota (clara o ahumada) es la misma. */
+.mc-accion[data-compacta] {
+  border-radius: var(--radius-campo);
+}
 @media (hover: hover) {
   .mc-accion:not([data-grande]):hover { background: var(--gota-marca); }
   .mc-accion[data-grande]:hover {

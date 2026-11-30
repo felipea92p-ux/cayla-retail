@@ -9,7 +9,9 @@ import { cuentaDeLaBilletera, detalleTienes, textoPorConfirmar, usoDeLaPlata, ty
 // queda solo la cifra. Si la cifra es negativa, una nota dice qué hacer; si Compras todavía revisa plata anotada, otra dice que ya se puede
 // usar. Tinta sobre crema: en modo oscuro se invierte sola, como todo token. Sin JavaScript propio: la dibuja el servidor. Su cara de vidrio,
 // «A · Ahumada» (Felipe 2026-11-02, docs/maquetas/mis-compras-vidrio-2026-11/), vive en estilos/vidrio/pantalla.css (`.mc-billetera`).
-export function Billetera({ plata }: { plata: Pick<MiPlata, "tiene" | "porConfirmar" | "ronda"> }) {
+// `sinRonda`: con la ronda abierta en «Mis compras» compacta (maqueta mis-compras-compacto-2026-11, Felipe 2026-11-30) el número de la ronda va
+// una sola vez, junto al título de la pantalla; aquí ya no se repite.
+export function Billetera({ plata, sinRonda = false }: { plata: Pick<MiPlata, "tiene" | "porConfirmar" | "ronda">; sinRonda?: boolean }) {
   const cuenta = cuentaDeLaBilletera(plata);
   const revisando = textoPorConfirmar(plata.porConfirmar);
   const negativa = detalleTienes(plata.tiene);
@@ -19,9 +21,11 @@ export function Billetera({ plata }: { plata: Pick<MiPlata, "tiene" | "porConfir
     <section aria-label="Tu plata para compras" data-guia="mi-plata.tienes" className="mc-billetera flex flex-col gap-2.5 px-5 pb-4 pt-[18px] text-crema">
       <span className="flex items-baseline justify-between gap-3">
         <span className="label-cayla text-xs text-crema/75">Tienes para comprar</span>
-        <span className="text-sm tabular-nums text-crema/75" data-guia="mi-plata.ronda" title="Lo comprado y gastado es de esta ronda">
-          {plata.ronda.abierta ? `Ronda ${plata.ronda.abierta.texto}` : "Sin ronda"}
-        </span>
+        {!sinRonda && (
+          <span className="text-sm tabular-nums text-crema/75" data-guia="mi-plata.ronda" title="Lo comprado y gastado es de esta ronda">
+            {plata.ronda.abierta ? `Ronda ${plata.ronda.abierta.texto}` : "Sin ronda"}
+          </span>
+        )}
       </span>
       {/* El «−» va delante del «S/», como en cada renglón de abajo («− S/ 20.00»). */}
       <p className="whitespace-nowrap font-serif text-[46px] leading-none tabular-nums">
