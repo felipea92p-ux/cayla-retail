@@ -380,7 +380,37 @@ ${REEMPLAZOS_DOS_OFERTAS.map(([viejo, nuevo]) => `    v_def := pg_get_functionde
 end $rehacer_dos_ofertas$;
 `;
 
+/** Inverso de 20261130161000 (la venta sin conexión queda con su hora, ADR-0725): nueve reemplazos anclados de `registrar_venta` —declarar,
+ *  calcular la hora después de los candados, y escribirla en la venta, la actividad (tres veces), la salida de stock y la prenda sin registrar—,
+ *  leídos del archivo (los de `$hv$`/`$hn$`: los de `$lv$`/`$ln$` son de `recibir_lote`) y deshechos del último al primero. Va PRIMERO al
+ *  deshacer: es el más nuevo, y dos de sus anclas son líneas que agregaron el Club y el motivo de la venta sin registrar. Si la base no lo
+ *  tiene, `replace` no cambia nada. */
+const HORA_REAL = readFileSync("supabase/migrations/20261130161000_venta_y_llegada_sin_conexion_con_su_hora.sql", "utf8");
+const REEMPLAZOS_HORA_REAL = [...HORA_REAL.matchAll(/\$hv\$([\s\S]*?)\$hv\$,\s*\$hn\$([\s\S]*?)\$hn\$,\s*\d+\);/g)].map((m) => [m[1], m[2]]);
+if (REEMPLAZOS_HORA_REAL.length !== 9) throw new Error(`registrar-venta-antes-de-precio-sede: esperaba 9 reemplazos de la hora de la venta y hay ${REEMPLAZOS_HORA_REAL.length}`);
+export const DESHACER_HORA_REAL = `do $deshacer$
+declare
+  v_firma text := ${FIRMA};
+begin
+${[...REEMPLAZOS_HORA_REAL].reverse().map(([viejo, nuevo]) => `  execute replace(pg_get_functiondef(v_firma::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`).join("\n")}
+end $deshacer$;
+`;
+/** Rehacerlo, solo donde la base tiene la migración (`fn_hora_de_la_venta`) y si el texto nuevo no está. */
+export const REHACER_HORA_REAL = `do $rehacer_hora_real$
+declare
+  v_firma text := ${FIRMA};
+  v_def text;
+begin
+  if to_regprocedure('retail.fn_hora_de_la_venta(timestamptz, uuid)') is not null then
+${REEMPLAZOS_HORA_REAL.map(([viejo, nuevo]) => `    v_def := pg_get_functiondef(v_firma::regprocedure);
+    if position($q$${nuevo}$q$ in v_def) = 0 then
+      execute replace(v_def, $q$${viejo}$q$, $q$${nuevo}$q$);
+    end if;`).join("\n")}
+  end if;
+end $rehacer_hora_real$;
+`;
+
 /** Todos los parches posteriores al redondeo, deshechos del más nuevo al más viejo. */
-export const DESHACER_POSTERIORES = `${DESHACER_DOS_OFERTAS}\n${DESHACER_DIA_VENTA}\n${DESHACER_GRUPO}\n${DESHACER_MOTIVO_SIN_REGISTRAR}\n${DESHACER_CAMPANAS_SEDE}\n${DESHACER_CLUB_PUNTOS}\n${DESHACER_MAQUINA}\n${DESHACER_CUMPLE_SIN_CENTIMOS}\n${DESHACER_DESCUENTO_SIN_CENTIMOS}\n${DESHACER_TOKEN}\n${DESHACER_PRECIO_CERO}\n${DESHACER_ORIGEN_SUGERENCIA}\n${DESHACER_LIQUIDACION}\n${DESHACER_PRECIO_SEDE}`;
+export const DESHACER_POSTERIORES = `${DESHACER_HORA_REAL}\n${DESHACER_DOS_OFERTAS}\n${DESHACER_DIA_VENTA}\n${DESHACER_GRUPO}\n${DESHACER_MOTIVO_SIN_REGISTRAR}\n${DESHACER_CAMPANAS_SEDE}\n${DESHACER_CLUB_PUNTOS}\n${DESHACER_MAQUINA}\n${DESHACER_CUMPLE_SIN_CENTIMOS}\n${DESHACER_DESCUENTO_SIN_CENTIMOS}\n${DESHACER_TOKEN}\n${DESHACER_PRECIO_CERO}\n${DESHACER_ORIGEN_SUGERENCIA}\n${DESHACER_LIQUIDACION}\n${DESHACER_PRECIO_SEDE}`;
 /** Y rehechos en su orden. */
-export const REHACER_POSTERIORES = `${REHACER_PRECIO_SEDE}\n${REHACER_LIQUIDACION}\n${REHACER_ORIGEN_SUGERENCIA}\n${REHACER_PRECIO_CERO}\n${REHACER_TOKEN}\n${REHACER_DESCUENTO_SIN_CENTIMOS}\n${REHACER_CUMPLE_SIN_CENTIMOS}\n${REHACER_MAQUINA}\n${REHACER_CLUB_PUNTOS}\n${REHACER_CAMPANAS_SEDE}\n${REHACER_MOTIVO_SIN_REGISTRAR}\n${REHACER_GRUPO}\n${REHACER_DIA_VENTA}\n${REHACER_DOS_OFERTAS}`;
+export const REHACER_POSTERIORES = `${REHACER_PRECIO_SEDE}\n${REHACER_LIQUIDACION}\n${REHACER_ORIGEN_SUGERENCIA}\n${REHACER_PRECIO_CERO}\n${REHACER_TOKEN}\n${REHACER_DESCUENTO_SIN_CENTIMOS}\n${REHACER_CUMPLE_SIN_CENTIMOS}\n${REHACER_MAQUINA}\n${REHACER_CLUB_PUNTOS}\n${REHACER_CAMPANAS_SEDE}\n${REHACER_MOTIVO_SIN_REGISTRAR}\n${REHACER_GRUPO}\n${REHACER_DIA_VENTA}\n${REHACER_DOS_OFERTAS}\n${REHACER_HORA_REAL}`;

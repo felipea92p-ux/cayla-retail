@@ -16,11 +16,16 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { DESHACER_HORA_REAL, REHACER_HORA_REAL } from "./registrar-venta-antes-de-precio-sede.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
 const CENTINELA = "22222222-2222-4222-8222-222222222222";
-const MIGRACION = readFileSync("supabase/migrations/20261106233000_motivo_de_la_venta_sin_registrar.sql", "utf8");
+// ADR-0725 (20261130161000) parcha encima las dos líneas que esta migración agregó (`vendido_en`): para volver a pegarla, primero se
+// deshace ese parche y después se rehace, dentro de la misma transacción (así la prueba mira la función de hoy).
+const MIGRACION = `${DESHACER_HORA_REAL}
+${readFileSync("supabase/migrations/20261106233000_motivo_de_la_venta_sin_registrar.sql", "utf8")}
+${REHACER_HORA_REAL}`;
 
 function psql(sql) {
   return execFileSync(
