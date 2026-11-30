@@ -15,6 +15,7 @@ import { avisar } from "@/components/ui/Avisos";
 import { Modal } from "@/components/ui/Modal";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { estaEscribiendo } from "@/components/alta-producto/useGuiaAlta";
+import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { TalonVenta } from "./TalonVenta";
 import { PanelPrendas } from "./PanelPrendas";
 import { PuenteUnion } from "./PuenteUnion";
@@ -233,7 +234,38 @@ export function MesaRegularizar({
   // prendas elige con Enter): la página no se mueve bajo quien escribe.
   function traerElBotonALaVista() {
     if (estaEscribiendo()) return;
+    if (turno) {
+      requestAnimationFrame(() => requestAnimationFrame(llevarAConfirmar));
+      return;
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => raiz.current?.querySelector(".vsr-pu-fin")?.scrollIntoView({ block: "nearest", behavior: "smooth" })));
+  }
+
+  // «Una a la vez» (Felipe 2026-11-30: «la pieza de abajo se pierde»): la columna de la venta cabe en la pantalla (su alto es el de la
+  // ventana) y lleva «Regularizar» pegado a su pie, pero solo si está arriba del todo. Al elegir una prenda: si su pie quedó bajo el borde,
+  // la página baja hasta que la columna queda entera a la vista; y, dentro de ella, «¿Cómo estaba?» sube a mirarse.
+  function llevarAConfirmar() {
+    const columna = raiz.current?.querySelector<HTMLElement>(".vsr-tn-izq");
+    if (!columna) return;
+    const comportamiento: ScrollBehavior = prefiereQuieto() ? "auto" : "smooth";
+    // Dentro de la columna, después: dos desplazamientos suaves a la vez se cortan (el de la columna frenaba el de la página a medio camino).
+    const dentro = () => {
+      const formas = columna.querySelector<HTMLElement>('[data-guia="regularizar.formas"]');
+      if (!formas || columna.scrollHeight <= columna.clientHeight) return;
+      const arriba = formas.getBoundingClientRect().top - columna.getBoundingClientRect().top + columna.scrollTop - 48;
+      columna.scrollTo({ top: Math.max(0, arriba), behavior: comportamiento });
+    };
+    if (columna.getBoundingClientRect().bottom <= window.innerHeight) return dentro();
+    let listo = false;
+    const despues = () => {
+      if (listo) return;
+      listo = true;
+      window.removeEventListener("scrollend", despues);
+      dentro();
+    };
+    window.addEventListener("scrollend", despues, { once: true });
+    window.setTimeout(despues, 700); // por si el navegador no avisa `scrollend` (Safari antiguo)
+    raiz.current?.querySelector(".vsr-tn-cuerpo")?.scrollIntoView({ block: "start", behavior: comportamiento });
   }
 
   function elegirForma(f: FormaRegularizar) {
@@ -333,7 +365,7 @@ export function MesaRegularizar({
             </div>
             <div className="vsr-tn-cuerpo" key={sel.id}>
               <div className="vsr-tn-izq">
-                <VentaDeTurno venta={sel} ahora={ahora} variasSedes={variasSedes} bloqueado={guardando || hecho} onCorregir={() => abrirCorreccion(sel)} />
+                <VentaDeTurno venta={sel} ahora={ahora} variasSedes={variasSedes} bloqueado={guardando || hecho} compacta={prenda !== null} onCorregir={() => abrirCorreccion(sel)} />
                 <div className="vsr-puente" ref={puenteRef}>
                   <PuenteUnion venta={sel} prenda={prenda} disponible={unidadesDeLaPrenda} notaStock={notaStock} deducida={deducida} forma={forma} onForma={elegirForma} responsable={responsable} guia={guia} guardando={guardando} hecho={hecho} onGuardar={() => void guardar()} onCorregir={() => abrirCorreccion(sel)} alCrecer={traerElBotonALaVista} sinVenta />
                 </div>

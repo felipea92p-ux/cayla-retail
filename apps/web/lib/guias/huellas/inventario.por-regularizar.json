@@ -2,7 +2,7 @@
   "guia": "inventario.por-regularizar",
   "ruta": "/inventario/por-regularizar",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 60,
+  "total": 59,
   "controles": {
     "app/(app)/inventario/por-regularizar/page.tsx": [
       "Volver «{volverA}»"
@@ -53,17 +53,16 @@
       "Boton «{elegida ? \"Elegida\" : \"Es esta\"}»"
     ],
     "components/por-regularizar/FiltrosCola.tsx": [
-      "CampoFecha «Vendida desde»",
-      "CampoFecha «Vendida hasta»",
-      "CampoSelect «Prenda»",
-      "CampoSelect «Talla»",
-      "CampoSelect «Color»",
-      "CampoSelect «Vendió»",
-      "CampoMonto «Cobrado desde»",
-      "CampoMonto «Cobrado hasta»",
-      "CampoSelect «Por qué se anotó a mano»",
-      "CampoSelect «Prenda sugerida»",
-      "BotonLimpiar «Limpiar filtros»"
+      "DesplegablePildora «Vendida»",
+      "CampoFecha «Desde»",
+      "CampoFecha «Hasta»",
+      "DesplegablePildora «Prenda»",
+      "DesplegablePildora «Talla»",
+      "DesplegablePildora «Color»",
+      "DesplegablePildora «Cobrado»",
+      "DesplegablePildora «Vendió»",
+      "DesplegablePildora «Por qué a mano»",
+      "DesplegablePildora «Sugerida»"
     ],
     "components/por-regularizar/FranjaAvance.tsx": [
       "button «{vencidas}»"

@@ -331,14 +331,16 @@
    Con «Pendientes», la mesa muestra UNA venta: en grande a la izquierda lo que se vendió (y debajo, al elegir, la prenda real y cómo confirmar);
    a la derecha, las prendas más grandes con su veredicto de cuatro datos. Sin talones ni hilos. Bajo 860 px de mesa, una sola columna. */
 @layer components {
-  .vsr-turno { display: flex; flex-direction: column; gap: 1rem; }
+  /* Aire (Felipe 2026-11-30: «muy pegado a los bordes, da efecto de apretado»): la mesa respira lo mismo que la barra de herramientas
+     de arriba (px-5 = 20 px), y la cuenta y las flechas ya no tocan el borde de la tarjeta. */
+  .vsr-turno { display: flex; flex-direction: column; gap: 1.25rem; padding: 0.25rem 1.25rem 1.5rem; }
   .vsr-tn-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-  .vsr-tn-cuenta { font-size: var(--text-sm); font-weight: 600; color: var(--color-secundario); font-variant-numeric: tabular-nums; }
+  .vsr-tn-cuenta { font-size: var(--text-lg); font-weight: 600; color: var(--color-tinta); font-variant-numeric: tabular-nums; }
   .vsr-tn-flecha {
     display: grid;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.5rem;
+    height: 2.5rem;
     border-radius: 9999px;
     border: 1px solid var(--color-borde-control);
     color: var(--color-tinta);
@@ -350,8 +352,8 @@
   .vsr-tn-flecha:disabled { opacity: 0.35; cursor: default; }
   .vsr-tn-cuerpo {
     display: grid;
-    grid-template-columns: 21.25rem minmax(0, 1fr);
-    gap: 1.25rem;
+    grid-template-columns: 22rem minmax(0, 1fr);
+    gap: 1.5rem;
     align-items: start;
     animation: vsr-tn-entra var(--t-cambio) var(--ease-cayla) backwards;
   }
@@ -359,8 +361,24 @@
     from { opacity: 0; translate: 0 6px; }
   }
   .vsr-turno[data-una] .vsr-tn-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .vsr-tn-cuerpo { scroll-margin-top: calc(var(--vsr-top) + 0.25rem); }
+  /* Al menos el alto de la pantalla: así la página siempre puede subir la mesa hasta arriba y la columna de la venta (que mide lo que la
+     ventana) queda entera a la vista, con «Regularizar» en su pie. Sin esto, con pocas prendas la página terminaba antes y el pie quedaba abajo. */
+  .vsr-turno:not([data-una]) .vsr-tn-cuerpo { min-height: calc(100dvh - var(--vsr-top) - 1rem); }
   .vsr-tn-izq { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
-  .vsr-turno:not([data-una]) .vsr-tn-izq { position: sticky; top: var(--vsr-top); }
+  /* La columna de la venta se queda a la vista y, si no cabe, se desplaza ELLA (no la página), con «Regularizar» pegado a su pie
+     (`.vsr-pu-fin` ya es sticky): la pieza de confirmar no se pierde bajo el borde de la pantalla (Felipe 2026-11-30). */
+  .vsr-turno:not([data-una]) .vsr-tn-izq {
+    position: sticky;
+    top: var(--vsr-top);
+    max-height: calc(100dvh - var(--vsr-top) - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 2px 6px 2px 2px;
+    margin: -2px -6px -2px -2px;
+  }
+  .vsr-turno[data-una] { padding-inline: 1rem; }
   .vsr-tn-der { min-width: 0; }
 
   /* La venta de turno */
@@ -373,13 +391,24 @@
   .vsr-vt-precio { margin: 0; font-family: var(--font-serif); font-size: 38px; line-height: 1; color: var(--color-tinta); font-variant-numeric: tabular-nums; }
   .vsr-vt-precio small { display: block; margin-top: 0.25rem; font-family: var(--font-sans); font-size: var(--text-detalle); color: var(--color-secundario); }
   .vsr-vt-quien { margin: 0; font-size: var(--text-sm); color: var(--color-secundario); }
+  /* Compacta (ya hay prenda elegida): la miniatura al lado del nombre y sus datos, el precio un escalón menor. Gana ~150 px para que
+     «¿Cómo estaba?» y «Regularizar» quepan debajo. */
+  .vsr-vt[data-compacta] { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); column-gap: 0.875rem; row-gap: 0.625rem; padding: 1rem 1.125rem; }
+  .vsr-vt[data-compacta] > * { grid-column: 1 / -1; }
+  .vsr-vt[data-compacta] > .vsr-vt-foto { grid-column: 1; grid-row: 2 / span 2; height: 4.5rem; }
+  .vsr-vt[data-compacta] > .vsr-vt-cat { grid-column: 2; grid-row: 2; align-self: end; font-size: 24px; }
+  .vsr-vt[data-compacta] > .vsr-vt-datos { grid-column: 2; grid-row: 3; }
+  .vsr-vt[data-compacta] .vsr-vt-precio { font-size: 28px; }
   /* En «Una a la vez» el puente solo confirma: sin la venta (ya está arriba), sin tope de alto. */
   .vsr-turno .vsr-puente { position: static; max-height: none; }
 
   /* Las prendas, grandes: tres por fila en un escritorio, nombre y precio a 18 px. */
   .vsr-turno .vsr-prendas > .hilo-luz { width: 100%; } /* el envoltorio de la guía de foco se encogía a su contenido */
-  .vsr-turno .vsr-rejilla { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 0.875rem; }
-  .vsr-turno .vsr-ct { padding: 0.625rem 0.625rem 0.75rem; gap: 0.5rem; }
+  .vsr-turno .vsr-rejilla { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 1rem; }
+  .vsr-turno .vsr-ct { padding: 0.75rem 0.75rem 0.875rem; gap: 0.5rem; }
+  /* El texto de la tarjeta, un poco más adentro que la foto: no queda pegado al borde. */
+  .vsr-turno .vsr-ct > b, .vsr-turno .vsr-ct > small, .vsr-turno .vsr-ct-pr, .vsr-turno .vsr-ct .vsr-veredicto { padding-inline: 0.25rem; }
+  .vsr-turno .vsr-ct-ficha { top: 1.25rem; right: 1.25rem; }
   .vsr-turno .vsr-ct-foto { aspect-ratio: 1.45; }
   .vsr-turno .vsr-ct > b { font-size: var(--text-lg); }
   .vsr-turno .vsr-ct small { font-size: var(--text-detalle); }
@@ -388,7 +417,7 @@
   .vsr-turno .vsr-ct-pr span { font-size: var(--text-detalle); }
   .vsr-turno .vsr-veredicto { font-size: var(--text-detalle); }
   /* Lo que se lee en «Una a la vez» no baja de 14 px (/milimetro 2026-11-30: «Aquí aparece la prenda que elijas» y «Búscala…» medían 13). */
-  .vsr-turno .vsr-sl-vacio, .vsr-turno .vsr-prendas p { font-size: var(--text-detalle); }
+  .vsr-turno .vsr-sl-vacio, .vsr-turno .vsr-prendas p, .vsr-turno .vsr-difs li, .vsr-turno .vsr-bal-t b { font-size: var(--text-detalle); }
   /* «Es esta» / «Elegida»: lo que hace tocar la tarjeta, dicho. */
   .vsr-ct-es {
     margin-top: 0.25rem;

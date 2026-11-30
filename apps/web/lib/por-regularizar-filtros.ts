@@ -7,7 +7,7 @@
 //   ASUME:   que las fechas de la URL son días de Lima (AAAA-MM-DD) y que `vendidoEn` es un instante; se compara el DÍA de Lima de la venta.
 //   NO HACE: no ordena (eso es `ordenarVentas`) ni sabe qué venta tiene sugerida: se lo dice quien llama (`tieneSugerida`), que la reparte
 //            para toda la cola (`repartirSugeridas`).
-import { diaLima, esFechaQueExiste } from "./fechas-lima";
+import { diaLima, esFechaQueExiste, sumarDias } from "./fechas-lima";
 import { listaDicha } from "./lista-dicha";
 
 export type FiltrosCola = {
@@ -166,4 +166,50 @@ export function cuantosFiltros(f: FiltrosCola): number {
 /** «Faldas, talla M y color Beige»: lo puesto en una frase, para el vacío de «ninguna venta con estos filtros». */
 export function fraseDeFiltros(f: FiltrosCola): string {
   return listaDicha(filtrosPuestos(f).map((p) => p.texto));
+}
+
+// ── Las píldoras de fecha y de precio (Felipe 2026-11-30: los filtros con la cara del ERP, no una hoja de formulario) ────────────────
+
+/** Los períodos de la píldora «Vendida». «rango» = las fechas que se escriban a mano (o cualquier otra combinación que traiga la URL). */
+export type PeriodoCola = "todas" | "hoy" | "ayer" | "7" | "mes" | "rango";
+
+export const PERIODOS_COLA: { valor: PeriodoCola; texto: string }[] = [
+  { valor: "todas", texto: "Cualquier día" },
+  { valor: "hoy", texto: "Hoy" },
+  { valor: "ayer", texto: "Ayer" },
+  { valor: "7", texto: "Últimos 7 días" },
+  { valor: "mes", texto: "Este mes" },
+  { valor: "rango", texto: "Un día o un rango" },
+];
+
+/** Las fechas de un período, en días de Lima. «rango» no las decide: las escribe la persona. */
+export function fechasDePeriodo(p: Exclude<PeriodoCola, "rango">, hoy: string): { desde: string | null; hasta: string | null } {
+  if (p === "hoy") return { desde: hoy, hasta: hoy };
+  if (p === "ayer") return { desde: sumarDias(hoy, -1), hasta: sumarDias(hoy, -1) };
+  if (p === "7") return { desde: sumarDias(hoy, -6), hasta: null };
+  if (p === "mes") return { desde: `${hoy.slice(0, 7)}-01`, hasta: null };
+  return { desde: null, hasta: null };
+}
+
+/** Qué período dicen las fechas puestas: el que coincide exacto, o «rango» si son otras. */
+export function periodoDeFiltros(f: Pick<FiltrosCola, "desde" | "hasta">, hoy: string): PeriodoCola {
+  if (!f.desde && !f.hasta) return "todas";
+  for (const p of ["hoy", "ayer", "7", "mes"] as const) {
+    const r = fechasDePeriodo(p, hoy);
+    if (r.desde === f.desde && r.hasta === f.hasta) return p;
+  }
+  return "rango";
+}
+
+/** Los tramos de la píldora «Cobrado» (los precios de CAYLA van de S/ 19.90 a S/ 149.90). «otro» = un rango que vino en la URL. */
+export const PRECIOS_COLA: { valor: string; texto: string; min: number | null; max: number | null }[] = [
+  { valor: "todos", texto: "Cualquier precio", min: null, max: null },
+  { valor: "-40", texto: "Menos de S/\u00a040", min: null, max: 39.99 },
+  { valor: "40-80", texto: "De S/\u00a040 a S/\u00a079.90", min: 40, max: 79.99 },
+  { valor: "80-", texto: "S/\u00a080 o más", min: 80, max: null },
+];
+
+/** Qué tramo dicen los precios puestos: el que coincide exacto, o «otro». */
+export function precioDeFiltros(f: Pick<FiltrosCola, "precioMin" | "precioMax">): string {
+  return PRECIOS_COLA.find((t) => t.min === f.precioMin && t.max === f.precioMax)?.valor ?? "otro";
 }

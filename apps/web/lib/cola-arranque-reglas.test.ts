@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MOTIVOS_CIERRE, MOTIVOS_REAPERTURA, armarSugerencias, avisoAlReabrir, avisosDePlazo, diasDePlazo, errorDeSugerencias, faltaCuadre, paresParaConfirmar, textoCierreHecho, motivoLegible, plazoVigente, sedesParaCerrar, type FilaDeCola, type PrendaDelCatalogo, type VentaPendiente } from "./cola-arranque-reglas";
+import { MOTIVOS_CIERRE, MOTIVOS_REAPERTURA, armarSugerencias, avisoAlReabrir, motivoSinCierre, diasDePlazo, errorDeSugerencias, faltaCuadre, paresParaConfirmar, textoCierreHecho, motivoLegible, plazoVigente, sedesParaCerrar, type FilaDeCola, type PrendaDelCatalogo, type VentaPendiente } from "./cola-arranque-reglas";
 
 // 2026-10-04 12:00 en Lima = 17:00 UTC.
 const AHORA = new Date("2026-10-04T17:00:00Z");
@@ -187,26 +187,21 @@ describe("sedesParaCerrar con el cuadre del piso (A6, ADR-0334 act. 2026-10-14)"
   });
 });
 
-describe("avisosDePlazo", () => {
+describe("motivoSinCierre", () => {
   const sede = (p: Partial<import("./cola-arranque-reglas").SedeParaCerrar>) => ({
     ubicacionId: "x", sede: "Tienda AQP", pendientes: 3, soles: 10, desde: "2026-10-01T00:00:00+00:00", corte: "2026-10-02T00:00:00+00:00",
     plazoHasta: "2026-10-15", diasDePlazo: 11, sinCuadre: false, puedeCerrar: true, ...p,
   });
-  it("con plazo vigente dice hasta cuándo y cuántos días quedan", () => {
-    expect(avisosDePlazo([sede({})])).toEqual(["Tienda AQP: puedes cerrar su cola de arranque hasta el 15/10 (11 días más)."]);
-    expect(avisosDePlazo([sede({ diasDePlazo: 1 })])[0]).toContain("(1 día más)");
-    expect(avisosDePlazo([sede({ diasDePlazo: 0 })])).toEqual(["Tienda AQP: hoy es el último día para cerrar su cola de arranque."]);
+  it("si alguna tienda puede cerrar, no hay motivo", () => expect(motivoSinCierre([sede({})])).toBeNull());
+  it("el plazo vencido se dice antes que el cuadre, en una frase corta", () => {
+    expect(motivoSinCierre([sede({ puedeCerrar: false, diasDePlazo: null })])).toBe("El plazo venció el 15/10.");
+    expect(motivoSinCierre([sede({ sinCuadre: true, puedeCerrar: false, diasDePlazo: null })])).toBe("El plazo venció el 15/10.");
+    expect(motivoSinCierre([sede({ sinCuadre: true, puedeCerrar: false })])).toBe("Primero cuadra el piso.");
+    expect(motivoSinCierre([sede({ plazoHasta: null, puedeCerrar: false, diasDePlazo: null })])).toBe("No tiene plazo abierto.");
   });
-  it("sin un cuadre del piso después de la última venta (A6), lo dice y manda a cuadrar; el plazo vencido se dice antes", () => {
-    expect(avisosDePlazo([sede({ sinCuadre: true, puedeCerrar: false })])[0]).toContain("primero cuadra el piso");
-    expect(avisosDePlazo([sede({ sinCuadre: true, puedeCerrar: false, diasDePlazo: null })])[0]).toContain("venció el 15/10");
-  });
-  it("vencido o sin plazo lo dice, en vez de dejar un botón que desaparece sin explicación", () => {
-    expect(avisosDePlazo([sede({ puedeCerrar: false, diasDePlazo: null })])[0]).toContain("venció el 15/10");
-    expect(avisosDePlazo([sede({ plazoHasta: null, puedeCerrar: false, diasDePlazo: null })])).toEqual(["Tienda AQP: no tiene plazo abierto para cerrar su cola de arranque."]);
-  });
-  it("una línea por tienda, en el orden recibido", () => {
-    expect(avisosDePlazo([sede({ sede: "Tienda AQP" }), sede({ sede: "Tienda TRU" })])).toHaveLength(2);
+  it("con varias tiendas trabadas, cada una con su nombre, sin «·»", () => {
+    const m = motivoSinCierre([sede({ sede: "Tienda AQP", puedeCerrar: false, diasDePlazo: null }), sede({ sede: "Tienda TRU", puedeCerrar: false, sinCuadre: true })]);
+    expect(m).toBe("Tienda AQP: el plazo venció el 15/10 y Tienda TRU: primero cuadra el piso.");
   });
 });
 
