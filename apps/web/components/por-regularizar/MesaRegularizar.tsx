@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { traducirError } from "@/lib/error-escritura";
 import { firmar } from "@/lib/responsable-reglas";
 import { useResponsable } from "@/lib/useResponsable";
-import { repartirSugeridas, indexarPrendas, modoDeMesa, textoDeDiferencia, diferenciaDe, type FormaRegularizar, type ModoDeMesa, type PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
+import { indexarPrendas, modoDeMesa, textoDeDiferencia, diferenciaDe, type FormaRegularizar, type ModoDeMesa, type PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
 import type { FilaPorRegularizar } from "@/lib/por-regularizar";
 import { deduccionPara, type LibroPorVenta } from "@/lib/por-regularizar-deduccion";
 import { notaSinUnidades } from "@/lib/por-regularizar-reglas";
@@ -43,7 +43,7 @@ const MS_AL_GUARDAR = 1700;
  */
 export function MesaRegularizar({
   filas,
-  cola = filas,
+  reparto,
   prendas: prendasCatalogo,
   preciosPorSede = {},
   disponibles,
@@ -63,8 +63,8 @@ export function MesaRegularizar({
 }: {
   /** Las filas de la página actual, ya filtradas y ordenadas. */
   filas: FilaPorRegularizar[];
-  /** TODA la cola (sin filtro ni página): la sugerida se reparte sobre ella, para no dar la misma unidad a dos ventas. */
-  cola?: FilaPorRegularizar[];
+  /** La sugerida de cada venta pendiente, ya repartida para TODA la cola (`repartirSugeridas`): una unidad, una venta. */
+  reparto: ReadonlyMap<string, PrendaParaRegularizar | null>;
   prendas: PrendaParaRegularizar[];
   /** Precio propio de cada tienda: la venta elegida se compara con el precio de SU tienda. */
   preciosPorSede?: Record<string, Record<string, number>>;
@@ -148,11 +148,6 @@ export function MesaRegularizar({
   const indice = useMemo(() => indexarPrendas(prendas), [prendas]);
   const mapas = useMemo(() => Object.fromEntries(Object.entries(disponibles).map(([u, o]) => [u, new Map(Object.entries(o))])), [disponibles]);
   const disponibleDeSede = sel ? (mapas[sel.ubicacionId] ?? null) : null;
-  // Una unidad, una venta: la sugerida se reparte sobre TODA la cola pendiente, de la más vieja a la más nueva (`repartirSugeridas`).
-  const reparto = useMemo(
-    () => repartirSugeridas(cola.filter((f) => f.estado === "pendiente"), prendasCatalogo, (u) => mapas[u] ?? null),
-    [cola, prendasCatalogo, mapas],
-  );
   const prenda = prendaId ? (prendas.find((p) => p.id === prendaId) ?? null) : null;
   const unidadesDeLaPrenda = prenda && disponibleDeSede ? (disponibleDeSede.get(prenda.id) ?? 0) : null;
   // «¿Cómo estaba?» deducido del libro de ESA prenda en la tienda de la venta (ADR-0328 act. 5): una sugerencia, nunca una elección.

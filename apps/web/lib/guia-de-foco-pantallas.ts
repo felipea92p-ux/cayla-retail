@@ -343,6 +343,7 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/analisis/FiltrosAnalisis.tsx": { estado: "no-aplica", motivo: "Hoja de filtros de Análisis en el celular (cara B, ADR-0357 act. 2026-11-21; misma estructura que Productos): cada píldora filtra al tocarla y el botón dice cuántos modelos quedan; no hay nada que completar ni pasos que seguir." },
   "components/FiltrosExistencias.tsx": { estado: "no-aplica", motivo: "Hoja de filtros de Existencias en el celular (misma estructura que Productos, 2026-10-03): cada control filtra la lista al tocarlo y el botón dice cuántos productos quedan; no hay nada que completar ni pasos que seguir." },
   "components/FiltrosHistorialVentas.tsx": PENDIENTE, // 3 controles
+  "components/por-regularizar/FiltrosCola.tsx": { estado: "no-aplica", motivo: "Hoja de filtros de Ventas sin registrar (Felipe 2026-11-30): cada control filtra la lista al momento y el subtítulo dice cuántas ventas quedan; no hay nada que completar ni pasos que seguir." },
   "components/FiltrosProductos.tsx": { estado: "no-aplica", motivo: "Hoja de filtros de Productos en el celular (ADR-0308): cada control filtra la lista al tocarlo y el botón dice cuántas prendas quedan; no hay nada que completar ni pasos que seguir." },
   "components/FiltrosMovimientos.tsx": PENDIENTE, // 3 controles
   "components/GastosFijosYActivos.tsx": PENDIENTE, // 17 controles

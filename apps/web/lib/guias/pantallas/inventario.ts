@@ -815,11 +815,18 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       texto: "«Pendientes» son las que faltan, «Regularizadas» las ya unidas a su prenda y «Cerradas» las que se cerraron sin unir. «Todas» las junta.",
     },
     {
+      id: "boton-filtros",
+      ancla: "regularizar.boton-filtros",
+      opcional: true,
+      titulo: "Filtros",
+      texto: "Para ver solo algunas: un día o un rango de fechas, la prenda, la talla o el color que anotó caja, cuánto se cobró, por qué se anotó a mano, quién vendió y si ya hay prenda sugerida.",
+    },
+    {
       id: "herramientas",
       ancla: "regularizar.herramientas",
       opcional: true,
       titulo: "Orden y quién vendió",
-      texto: "La flecha de «Fecha» ordena de la más reciente a la más antigua (o al revés), y aquí eliges una colaboradora para ver solo sus ventas. En «Más» están las acciones en bloque, como identificar con sugerencias.",
+      texto: "La flecha de «Fecha» ordena de la más reciente a la más antigua (o al revés). En «Más» están las acciones en bloque, como identificar con sugerencias.",
     },
     {
       // «Una a la vez» (Felipe 2026-11-30): con «Pendientes» se ve una venta por vez; los talones quedan para las demás vistas.
