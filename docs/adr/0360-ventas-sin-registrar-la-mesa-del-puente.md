@@ -120,3 +120,17 @@ prenda que nunca entró a la tienda (con la frase de la base, que reemplaza a «
 el «Responsable». Solo avisan; la disposición, la guía y el botón siguen iguales. La hoja del celular también se queda quieta con movimiento
 reducido (antes la regla solo alcanzaba a `.vsr`, y la hoja vive en un portal fuera de ella).
 
+## Actualización 2026-11-30 — la mesa de talones se va: «Una a la vez» en los cuatro filtros
+
+Felipe eligió «Una a la vez» para las pendientes (maqueta `docs/maquetas/ventas-sin-registrar-2026-11/?v=a`, PR #2078) y, al ver
+«Regularizadas», pidió lo mismo: «los filtros siguen mostrando la interfaz anterior» (la captura decía además «Short Lino Cayla · null»).
+Desde ese día los cuatro filtros recorren la cola de una venta a la vez («Venta 3 de 190», ‹ ›, ← →): a la izquierda lo que se vendió
+(`VentaDeTurno`) y a la derecha las prendas (pendiente) o lo que pasó con ella (`ResumenResuelta`: la prenda real con su foto, si calza con lo
+anotado contra el precio oficial que guardó la base, los precios, cómo estaba y quién la identificó; o por qué se cerró y «Reabrir»; o que se
+anuló). La lógica de ese resumen es pura, en `lib/por-regularizar-resuelta.ts`, con su prueba.
+
+Se fueron, porque nadie más los usaba: los talones con perforación (`TalonVenta`), los hilos (`HilosMesa`), los tres modos según el ancho
+(`modoDeMesa`: tres columnas, dos, hoja `<Modal>` en el celular), el paginado de 25 (`VENTAS_POR_PAGINA`) y «Lo que anotó caja» dentro del
+puente (ya está en grande al lado). El puente, su cuerda, la balanza, «¿Cómo estaba?» y lo que guarda (`regularizar_prenda`) no cambian.
+`prendaReal` dice el nombre de la prenda (antes «referencia · sku», que con el sku vacío decía «null»). Ficha: `docs/milimetro/ventas-sin-registrar-una-a-la-vez.md` («Ampliación»).
+
