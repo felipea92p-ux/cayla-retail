@@ -45,6 +45,7 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { DESHACER_20261130142000 } from "./_deshacer_20261130142000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -1034,7 +1035,9 @@ async function main() {
   total++;
   // 224000 se deshace antes y se vuelve a pegar al final (ver CUPON_WEB arriba); el anular de abajo corre ya con el cupón puesto. La parte del
   // grupo de 041000 va antes y vuelve después (ver GRUPO_WEB arriba).
+  // 20261130142000 (ADR-0724) es la más nueva: se deshace primero (ver _deshacer_20261130142000.mjs).
   const dosVeces = correr(`${PREPARAR_BASE}
+${DESHACER_20261130142000}
 ${DESHACER_GRUPO_WEB}
 ${DESHACER_CUPON_WEB}
 ${textos.join("\n")}

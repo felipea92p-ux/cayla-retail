@@ -1,15 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowDown, UserRound } from "lucide-react";
-import { cifrasPorRegularizar, coincideConBusqueda, estaVencida, ordenarVentas, ORDEN_INICIAL, VENTAS_POR_PAGINA, type Orden } from "@/lib/por-regularizar-reglas";
-import { paginar } from "@/lib/paginacion";
-import { avisosDePlazo, diaMes as diaMesDe, sedesParaCerrar, type CuadresPorSede } from "@/lib/cola-arranque-reglas";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { ArrowDown } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { cifrasPorRegularizar, coincideConBusqueda, estaVencida, ordenarVentas, ORDEN_INICIAL, type Orden } from "@/lib/por-regularizar-reglas";
+import { motivoSinCierre, diaMes as diaMesDe, sedesParaCerrar, type CuadresPorSede } from "@/lib/cola-arranque-reglas";
 import type { FilaPorRegularizar } from "@/lib/por-regularizar";
 import type { PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
 import type { LibroPorVenta } from "@/lib/por-regularizar-deduccion";
 import { MenuAcciones, type ItemMenu } from "@/components/ui/MenuAcciones";
-import { PaginacionLocal } from "@/components/ui/PaginacionLocal";
 import { CerrarColaArranqueModal } from "@/components/CerrarColaArranqueModal";
 import { ReabrirPrendaModal } from "@/components/ReabrirPrendaModal";
 import { CorregirPrendaSinRegistrarModal } from "@/components/CorregirPrendaSinRegistrarModal";
@@ -18,7 +17,11 @@ import { SugerenciasColaModal } from "@/components/SugerenciasColaModal";
 import { FranjaAvance } from "@/components/por-regularizar/FranjaAvance";
 import { MesaRegularizar } from "@/components/por-regularizar/MesaRegularizar";
 import { Buscador } from "@/components/ui/Buscador";
-import { DesplegablePildora } from "@/components/ui/FiltrosPildora";
+import { BotonFiltros } from "@/components/ui/FiltrosPildora";
+import { BotonLimpiar, FiltroPuesto } from "@/components/ui/FiltrosPuestos";
+import { FiltrosCola } from "@/components/por-regularizar/FiltrosCola";
+import { cuantosFiltros, cumpleFiltros, filtrosDeLaUrl, filtrosPuestos, fraseDeFiltros, opcionesDeFiltros, quitarFiltro, SIN_FILTROS, urlConFiltros, type FiltrosCola as Filtros } from "@/lib/por-regularizar-filtros";
+import { repartirSugeridas } from "@/lib/por-regularizar-mesa";
 
 /** Lo mínimo de cada prenda del catálogo para reconocerla y dibujarla (sin costo: esta pantalla la ve almacén). */
 export type { PrendaParaRegularizar };
@@ -31,20 +34,20 @@ const FILTROS = [
 ] as const;
 
 /**
- * Ventas sin registrar (ADR-0179, ADR-0330) con el diseño de la maqueta A2 «Puente» (ADR-0360, Felipe 2026-10-07): una franja con lo que
- * falta y lo urgente, los filtros y el buscador de siempre, y la mesa (`MesaRegularizar`): talones · puente · prendas.
+ * Ventas sin registrar (ADR-0179, ADR-0330): una franja con lo que falta y lo urgente, los filtros y el buscador de siempre, y la mesa
+ * «Una a la vez» (`MesaRegularizar`, Felipe 2026-11-30): una venta a la vez, en los cuatro filtros.
  *
- * Lo que NO cambió: de dónde salen las filas, los cuatro filtros, la búsqueda, quién vendió, la fecha, el paginado de 25, «Identificar con
- * sugerencias», «Cerrar la cola de arranque», «Reabrir», y lo que guarda `regularizar_prenda`. Lo que se fue: el modal «Regularizar» (ahora
- * es el puente), las cuatro tarjetas de cifras y el anillo (ahora la franja) y el orden por cada columna: no hay columnas; queda el orden
- * por fecha y el botón «N vencidas», que deja solo lo urgente.
+ * Lo que NO cambió: de dónde salen las filas, los cuatro filtros, la búsqueda, quién vendió, la fecha, «Identificar con sugerencias»,
+ * «Cerrar la cola de arranque», «Reabrir», y lo que guarda `regularizar_prenda`. Lo que se fue: el modal «Regularizar» (es el puente), las
+ * cuatro tarjetas de cifras y el anillo (es la franja), el orden por cada columna (queda el de fecha y «N vencidas») y, con «Una a la vez»
+ * en todos los filtros, los talones y el paginado de 25 (se recorre con ‹ ›).
  */
 export function PorRegularizarLista({
   filas,
   prendas,
   disponibles,
   preciosPorSede = {},
-  libro = null,
+  libro: libroEnCamino = null,
   ubicacionEtiqueta,
   variasSedes,
   plazos,
@@ -59,8 +62,9 @@ export function PorRegularizarLista({
   disponibles: Record<string, Record<string, number>>;
   /** Precio propio de cada tienda (`getPreciosPorSede`): el oficial de una venta es el de su tienda. */
   preciosPorSede?: Record<string, Record<string, number>>;
-  /** Lo que dice el libro de cada prenda a la hora de cada venta (`getLibroPorVenta`); `null` = no se pudo leer: sin sugerencia en «¿Cómo estaba?». */
-  libro?: LibroPorVenta | null;
+  /** Lo que dice el libro de cada prenda a la hora de cada venta (`getLibroPorVenta`), EN CAMINO: la página no lo espera (es lo accesorio)
+   *  y la sugerencia de «¿Cómo estaba?» aparece cuando llega. Resuelve a `null` si no se pudo leer: sin sugerencia. */
+  libro?: Promise<LibroPorVenta | null> | null;
   /** Para el mensaje de «no hay nada»: la sede que se mira, o «tus tiendas» si es el líder. */
   ubicacionEtiqueta: string;
   /** El líder ve todas las sedes: cada fila dice de cuál es. */
@@ -76,8 +80,33 @@ export function PorRegularizarLista({
   /** Las listas de la hoja «Prenda sin registrar» (las mismas de la caja), para «Corregir lo anotado» (ADR-0369). */
   listas: ListasPrendaLibre;
 }) {
+  // El libro llega después de la pantalla (ver la prop): hasta entonces, la mesa funciona igual, sin la sugerencia de «¿Cómo estaba?».
+  const [libro, setLibro] = useState<LibroPorVenta | null>(null);
+  useEffect(() => {
+    if (!libroEnCamino) return;
+    let vigente = true;
+    void libroEnCamino.then(
+      (l) => {
+        if (vigente) setLibro(l);
+      },
+      // relleno-a-proposito: `getLibroPorVenta` ya no lanza; si igual fallara, la mesa sigue sin la sugerencia, como antes
+      () => {},
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [libroEnCamino]);
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["clave"]>("pendiente");
-  const [quien, setQuien] = useState("");
+  // Los filtros viven en la URL (Felipe 2026-11-30, innovación ventas-sin-registrar#8): se comparten, sobreviven a recargar y «Atrás» vuelve
+  // a ellos. Se escriben con `history.replaceState`, que Next sincroniza con `useSearchParams` sin pedirle nada al servidor.
+  const parametros = useSearchParams();
+  const [filtros, setFiltrosEstado] = useState<Filtros>(() => filtrosDeLaUrl(parametros));
+  const [viendoFiltros, setViendoFiltros] = useState(false);
+  function ponerFiltros(f: Filtros) {
+    setFiltrosEstado(f);
+    const q = urlConFiltros(f, window.location.search.slice(1));
+    window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
+  }
   const [soloVencidas, setSoloVencidas] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [reabriendo, setReabriendo] = useState<FilaPorRegularizar | null>(null);
@@ -94,7 +123,14 @@ export function PorRegularizarLista({
   }
   const cifras = useMemo(() => cifrasPorRegularizar(filas.filter((f) => !hechasLocal.has(f.id)), ahora), [filas, hechasLocal, ahora]);
   const [pendientesAlAbrir] = useState(cifras.pendientes);
-  const vendedoras = useMemo(() => [...new Set(filas.map((f) => f.vendidoPor))].sort(), [filas]);
+  const opcionesFiltro = useMemo(() => opcionesDeFiltros(filas), [filas]);
+  // Una unidad, una venta (innovación ventas-sin-registrar#2): la sugerida de cada pendiente, repartida para TODA la cola. Vive aquí porque
+  // el filtro «con o sin sugerida» la necesita, y la mesa la recibe hecha.
+  const mapasDisponible = useMemo(() => Object.fromEntries(Object.entries(disponibles).map(([u, o]) => [u, new Map(Object.entries(o))])), [disponibles]);
+  const reparto = useMemo(
+    () => repartirSugeridas(filas.filter((f) => f.estado === "pendiente" && !hechasLocal.has(f.id)), prendas, (u) => mapasDisponible[u] ?? null),
+    [filas, prendas, mapasDisponible, hechasLocal],
+  );
   // Al abrir, de la venta más reciente a la más antigua (Felipe, 2026-10-06). La búsqueda es local (las filas ya están aquí): no va a la base ni a la URL.
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
   const visibles = useMemo(
@@ -104,53 +140,34 @@ export function PorRegularizarLista({
           (f) =>
             (filtro === "todas" || f.estado === filtro) &&
             (!soloVencidas || (f.estado === "pendiente" && !hechasLocal.has(f.id) && estaVencida(f.vendidoEn, ahora))) &&
-            (!quien || f.vendidoPor === quien) &&
+            cumpleFiltros(f, filtros, (id) => (reparto.get(id) ?? null) !== null) &&
             coincideConBusqueda(f, busqueda),
         ),
         orden,
         ahora,
       ),
-    [filas, filtro, soloVencidas, hechasLocal, quien, busqueda, orden, ahora],
+    [filas, filtro, soloVencidas, hechasLocal, filtros, reparto, busqueda, orden, ahora],
   );
-  // Cambiar un filtro vuelve a la página 1 (ajuste durante el render, como Comprobantes); `paginar` acota si la lista se achicó.
-  // La venta con que llega Historial (`?item=`) entra elegida, y su página es la primera que se ve.
+  // La venta con que llega Historial (`?item=`) entra elegida: «Una a la vez» empieza por ella.
   const elegidaAlAbrir = useMemo(() => (abrirItemId ? (filas.find((f) => f.ventaItemId === abrirItemId && f.estado === "pendiente")?.id ?? null) : null), [filas, abrirItemId]);
-  const [pagina, setPagina] = useState(() => {
-    if (!elegidaAlAbrir) return 1;
-    const i = ordenarVentas(filas.filter((f) => f.estado === "pendiente"), ORDEN_INICIAL, new Date()).findIndex((f) => f.id === elegidaAlAbrir);
-    return i < 0 ? 1 : Math.floor(i / VENTAS_POR_PAGINA) + 1;
-  });
-  const firmaFiltros = `${filtro}\u0000${soloVencidas}\u0000${quien}\u0000${busqueda}\u0000${orden.campo}${orden.dir}`;
-  const [firmaPrevia, setFirmaPrevia] = useState(firmaFiltros);
-  if (firmaFiltros !== firmaPrevia) {
-    setFirmaPrevia(firmaFiltros);
-    setPagina(1);
-  }
-  const paginaActual = paginar(visibles, pagina, VENTAS_POR_PAGINA);
-  const tarjetaRef = useRef<HTMLDivElement>(null);
-  function irAPagina(n: number) {
-    setPagina(n);
-    // El paginador está al pie: al cambiar de página, la lista empieza a leerse desde arriba.
-    const tarjeta = tarjetaRef.current;
-    if (tarjeta && tarjeta.getBoundingClientRect().top < 0) tarjeta.scrollIntoView({ block: "start" });
-  }
   // Las tiendas que se pueden cerrar HOY: con pendientes y con plazo vigente. Sin ninguna, el botón no existe. Desde ADR-0534 cierra quien ve
   // Existencias (esta pantalla ya lo exige), no solo un líder; la base vuelve a pedir el módulo, la sede, el plazo y el cuadre del piso.
   const sedesConCola = useMemo(() => sedesParaCerrar(filas, plazos, ahora, cuadres), [filas, plazos, ahora, cuadres]);
   const sedesCerrables = useMemo(() => sedesConCola.filter((s) => s.puedeCerrar), [sedesConCola]);
   // Las sugerencias no dependen del plazo: identificar una venta nunca está vedado, solo cerrarla sin prenda.
   const sedesConPendientes = useMemo(() => sedesConCola.map((s) => ({ ubicacionId: s.ubicacionId, sede: s.sede, pendientes: s.pendientes })), [sedesConCola]);
-  // Qué dice el plazo de cada tienda: sin esto, vencido el plazo el botón desaparecía sin explicación. Solo se muestra a la vista cuando hay algo que
-  // explicar (venció, no hay plazo, o hoy es el último día); con el plazo corriendo, va en el propio «Cerrar la cola de arranque» del menú «Más».
-  const avisosUrgentes = useMemo(() => avisosDePlazo(sedesConCola.filter((s) => !s.puedeCerrar || s.diasDePlazo === 0)), [sedesConCola]);
+  // Por qué no se puede cerrar (plazo vencido, sin plazo, sin cuadre): ya no es un párrafo a la vista (Felipe 2026-11-30: «engorroso de
+  // leer»), sino la opción apagada del menú «Más», con su motivo corto debajo. Sin él, el botón desaparecía sin explicación.
+  const sinCierre = useMemo(() => (sedesCerrables.length > 0 ? null : motivoSinCierre(sedesConCola)), [sedesCerrables.length, sedesConCola]);
   const plazoUnico = sedesCerrables.length === 1 && sedesCerrables[0].plazoHasta ? `hasta el ${diaMesDe(sedesCerrables[0].plazoHasta)}` : null;
   // Lo que se hace de vez en cuando (en bloque) va en un menú: dos botones de peso igual compitiendo con el trabajo de la mesa.
   const accionesEnBloque = useMemo<ItemMenu[]>(
     () => [
       ...(sedesConPendientes.length > 0 ? [{ clave: "sugerencias", etiqueta: "Identificar con sugerencias", onSelect: () => setSugiriendo(true) }] : []),
-      ...(sedesCerrables.length > 0 ? [{ clave: "cerrar", etiqueta: `Cerrar la cola de arranque${plazoUnico ? ` · ${plazoUnico}` : ""}`, onSelect: () => setCerrando(true) }] : []),
+      ...(sedesCerrables.length > 0 ? [{ clave: "cerrar", etiqueta: `Cerrar la cola de arranque${plazoUnico ? ` (${plazoUnico})` : ""}`, onSelect: () => setCerrando(true) }] : []),
+      ...(sinCierre ? [{ clave: "cerrar", etiqueta: "Cerrar la cola de arranque", motivo: sinCierre, onSelect: () => {} }] : []),
     ],
-    [sedesConPendientes.length, sedesCerrables.length, plazoUnico],
+    [sedesConPendientes.length, sedesCerrables.length, plazoUnico, sinCierre],
   );
   return (
     <div className="vsr space-y-6">
@@ -167,7 +184,7 @@ export function PorRegularizarLista({
         }}
       />
 
-      <div ref={tarjetaRef}>
+      <div>
         <div className="card-cayla anim-sube" style={{ "--i": 4 } as CSSProperties}>
           {/* Una sola fila de herramientas (la mesa empieza más arriba): buscar, filtrar, ordenar y «quién vendió»; lo que va en bloque, en «Más». */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-5 pb-3 pt-4">
@@ -179,6 +196,7 @@ export function PorRegularizarLista({
               etiqueta="Buscar una venta sin registrar"
               className="min-w-[11rem] flex-1 basis-44"
             />
+            <BotonFiltros abierto={viendoFiltros} activos={cuantosFiltros(filtros)} onClick={() => setViendoFiltros((v) => !v)} data-guia="regularizar.boton-filtros" />
             <div data-guia="regularizar.filtros" className="flex flex-wrap items-center gap-2">
               {FILTROS.map((f) => (
                 <button
@@ -207,27 +225,30 @@ export function PorRegularizarLista({
                 Fecha
                 <ArrowDown aria-hidden className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ease-cayla ${orden.dir === "asc" ? "rotate-180" : ""}`} />
               </button>
-              <DesplegablePildora
-                icono={UserRound}
-                etiqueta="Vendió"
-                valor={quien}
-                valorPorDefecto=""
-                onValor={setQuien}
-                opciones={[{ valor: "", texto: "Todas las colaboradoras" }, ...vendedoras.map((v) => ({ valor: v, texto: v }))]}
-              />
               {accionesEnBloque.length > 0 && <MenuAcciones etiqueta="Más acciones" texto="Más" items={accionesEnBloque} />}
             </div>
           </div>
-          {avisosUrgentes.length > 0 && (
-            <ul className="space-y-0.5 px-5 pb-3 text-sm text-taupe">
-              {avisosUrgentes.map((aviso) => (
-                <li key={aviso}>{aviso}</li>
+          {/* El panel de los filtros, en la página (Felipe 2026-11-30: la hoja «desentonaba»): la misma pieza de Productos y Existencias. */}
+          {viendoFiltros && (
+            <div className="px-5 pb-3">
+              <FiltrosCola filtros={filtros} opciones={opcionesFiltro} onCambiar={ponerFiltros} />
+            </div>
+          )}
+          {cuantosFiltros(filtros) > 0 && (
+            <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
+              {filtrosPuestos(filtros).map((p) => (
+                <FiltroPuesto key={p.clave} etiqueta={`Quitar el filtro ${p.texto}`} onQuitar={() => ponerFiltros(quitarFiltro(filtros, p.clave))}>
+                  {p.texto}
+                </FiltroPuesto>
               ))}
-            </ul>
+              <BotonLimpiar onClick={() => ponerFiltros(SIN_FILTROS)}>Limpiar filtros</BotonLimpiar>
+            </div>
           )}
           <div className="border-t border-sand pt-4">
             <MesaRegularizar
-              filas={paginaActual.filas}
+              // «Una a la vez» (Felipe 2026-11-30), con todos los filtros: la mesa recorre TODAS las filtradas de una en una (sin páginas).
+              filas={visibles}
+              reparto={reparto}
               elegidaAlAbrir={elegidaAlAbrir}
               prendas={prendas}
               disponibles={disponibles}
@@ -237,28 +258,20 @@ export function PorRegularizarLista({
               ahora={ahora}
               sinPendientes={cifras.pendientes === 0}
               etiquetaSede={ubicacionEtiqueta}
-              soloPendientes={filtro === "pendiente"}
+              colaPendiente={filtro === "pendiente"}
               onReabrir={setReabriendo}
               onCorregir={setCorrigiendo}
               onHecha={(id) => setHechasLocal((previas) => new Set(previas).add(id))}
               vacio={
                 busqueda.trim()
                   ? `Ninguna venta coincide con «${busqueda.trim()}».`
+                  : cuantosFiltros(filtros) > 0
+                    ? `Ninguna venta con estos filtros: ${fraseDeFiltros(filtros)}.`
                   : soloVencidas
                     ? "No hay ventas vencidas."
                     : filtro === "pendiente"
                       ? `No hay prendas por regularizar en ${ubicacionEtiqueta}.`
                       : "Nada que mostrar con estos filtros."
-              }
-              pie={
-                paginaActual.totalPaginas > 1 && (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-tinta/10 pt-3 text-sm text-taupe">
-                    <span>
-                      Mostrando {paginaActual.desde}–{paginaActual.hasta} de {visibles.length}
-                    </span>
-                    <PaginacionLocal pagina={paginaActual.pagina} totalPaginas={paginaActual.totalPaginas} onPagina={irAPagina} />
-                  </div>
-                )
               }
             />
           </div>

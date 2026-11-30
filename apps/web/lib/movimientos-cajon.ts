@@ -35,6 +35,7 @@ import {
 } from "./movimientos-reglas";
 import type { ApartadoDeMovimiento } from "./movimientos-atajos";
 import { prendaDicha } from "./lista-dicha";
+import { diaLima, horaLima } from "./fechas-lima";
 import { tipoDeOperacion, type TipoVisual } from "./movimientos-tipos";
 
 export type FormaCajon = "grupo" | "individual" | "cambio" | "interno" | "ajuste";
@@ -86,6 +87,9 @@ export type RutaCajon = { origen: string; destino: string | null; motivo: string
  *  base no lo guarda. */
 export type PasoCajon = { texto: string; hecho: boolean };
 
+/** Los dos instantes de una venta sin registrar ya regularizada, tal cual los manda la base (`prendas_por_regularizar`). */
+export type RegularizacionDeMovimiento = { vendidoEn: string; regularizadoEn: string };
+
 export type DetalleCajon = {
   forma: FormaCajon;
   clave: string;
@@ -126,6 +130,9 @@ export type ContextoCajon = {
   /** Cuántas quedaron en la sede tras CADA fila (por id de movimiento) — `fn_movimientos_saldos`. Null = sin el dato. */
   saldos: Record<string, number> | null;
   apartados: Record<string, ApartadoDeMovimiento>;
+  /** Cuándo se regularizó cada movimiento de una venta sin registrar (por id; el instante de la base). Sin la entrada, el
+   *  detalle no dice nada de la regularización. */
+  regularizaciones?: Record<string, RegularizacionDeMovimiento>;
   enlaceVentas: boolean;
   enlaceCompras: boolean;
   /** Los módulos que ve quien mira (`persona.modulos`): un apartado solo enlaza a Apartados si el rol lo ve — mismo
@@ -358,6 +365,36 @@ export function pasosDeOperacion(op: OperacionMovimiento): PasoCajon[] {
   }
 }
 
+/** «hoy», «ayer» o «el lunes, 21 de septiembre», y su hora de Lima; null si el instante no se lee. */
+function cuandoEnFrase(instante: string, hoy: string): string | null {
+  const dia = diaLima(instante);
+  const hora = horaLima(instante);
+  if (!dia || !hora) return null;
+  const etiqueta = etiquetaDia(dia, hoy);
+  const cuando = etiqueta === "Hoy" ? "hoy" : etiqueta === "Ayer" ? "ayer" : `el ${etiqueta.charAt(0).toLowerCase()}${etiqueta.slice(1)}`;
+  return `${cuando}, a las ${hora}`;
+}
+
+/** Los pasos que se suman a «Qué pasó» cuando la operación es la de una prenda vendida sin registrar (Felipe 2026-11-30):
+ *  «Se regularizó hoy, a las 10:05». Desde 20261130145000 la salida lleva la hora de la venta (el `cuando` del cajón); una
+ *  regularizada ANTES conserva la hora en que se regularizó (`movimientos` no se edita), y entonces dice además cuándo se
+ *  vendió: «Se vendió el domingo, 29 de noviembre, a las 18:40». Sin el dato, ningún paso. */
+export function pasoDeRegularizacion(
+  op: Pick<OperacionMovimiento, "filas">,
+  ctx: Pick<ContextoCajon, "regularizaciones" | "hoyLima">
+): PasoCajon[] {
+  const fila = op.filas.find((m) => ctx.regularizaciones?.[m.id]);
+  const r = fila ? ctx.regularizaciones?.[fila.id] : undefined;
+  if (!fila || !r) return [];
+  const pasos: PasoCajon[] = [];
+  const vendida = cuandoEnFrase(r.vendidoEn, ctx.hoyLima);
+  // Más de un minuto entre la venta y la fila: es una salida de antes del cambio, con la hora de regularizar.
+  if (vendida && Math.abs(Date.parse(fila.creadoEn) - Date.parse(r.vendidoEn)) > 60_000) pasos.push({ texto: `Se vendió ${vendida}`, hecho: true });
+  const regularizada = cuandoEnFrase(r.regularizadoEn, ctx.hoyLima);
+  if (regularizada) pasos.push({ texto: `Se regularizó ${regularizada}`, hecho: true });
+  return pasos;
+}
+
 // ---------------------------------------------------------------------------
 // El cajón de una operación.
 // ---------------------------------------------------------------------------
@@ -373,7 +410,7 @@ export function construirDetalleCajon(op: OperacionMovimiento, ctx: ContextoCajo
     clave: op.clave,
     tipo: tipoDeOperacion(op.filas),
     ruta: { origen: r.origen, destino: r.destino, motivo: primera.motivo },
-    pasos: pasosDeOperacion(op),
+    pasos: [...pasosDeOperacion(op), ...pasoDeRegularizacion(op, ctx)],
     cuando: cuandoDe(op, ctx),
     donde: dondeDe(op.filas),
     quien: quienes(op.filas),

@@ -61,6 +61,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { DESHACER_20261130142000 } from "./_deshacer_20261130142000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -879,7 +880,8 @@ do $d$ declare v text := pg_get_functiondef('${ANONIMIZAR}'::regprocedure); begi
     execute replace(v, $v$${PUNTOS_NUEVO}$v$, $v$${PUNTOS_VIEJO}$v$);
   end if;
 end $d$;\n`;
-  const dosVeces = correr(`begin;\n${DESHACER_POSTERIORES}${parte1}\n${parte2}\n${parte1}\n${parte2}\nset local search_path = retail, public, extensions;
+  // 20261130142000 (ADR-0724) parchó después fn_cuenta_web_lo_que_frena: se deshace primero (ver _deshacer_20261130142000.mjs).
+  const dosVeces = correr(`begin;\n${DESHACER_20261130142000}${DESHACER_POSTERIORES}${parte1}\n${parte2}\n${parte1}\n${parte2}\nset local search_path = retail, public, extensions;
 select count(*) from pg_proc where pronamespace = 'retail'::regnamespace and proname in ('fn_clienta_anonimizar', ${[...TIENDA, ...ERP, ...NADIE].map((f) => `'${f.slice(0, f.indexOf("("))}'`).join(", ")});
 rollback;\n`);
   total++;
@@ -889,7 +891,7 @@ rollback;\n`);
     fallos++;
     console.log(`    ${dosVeces.ok ? dosVeces.salida : dosVeces.mensaje}`);
   }
-  const cambiada = correr(`begin;\n${APLICAR_ANTES}\ncreate or replace function retail.tienda_eliminar_mi_cuenta(p_usuario_web_id uuid) returns jsonb language sql security definer set search_path = retail, public as $q$ select '{}'::jsonb $q$;\n${parte2}\nrollback;\n`);
+  const cambiada = correr(`begin;\n${APLICAR_ANTES}\n${DESHACER_20261130142000}create or replace function retail.tienda_eliminar_mi_cuenta(p_usuario_web_id uuid) returns jsonb language sql security definer set search_path = retail, public as $q$ select '{}'::jsonb $q$;\n${parte2}\nrollback;\n`);
   total++;
   const okCambiada = !cambiada.ok && cambiada.mensaje.includes("retail.tienda_eliminar_mi_cuenta(uuid) cambió desde que se escribió esta migración");
   console.log(`${okCambiada ? "✓" : "✗"} la PARTE 2 aborta si una de sus funciones cambió en vivo (no la reemplaza a ciegas)`);

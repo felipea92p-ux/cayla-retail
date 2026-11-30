@@ -10,6 +10,7 @@ import {
   filtrosDesdeParams,
   getPrendasDeMovimientos,
   getApartadosDeMovimientos,
+  getRegularizacionesDeMovimientos,
   getResumenTienda,
   getSaldosDeMovimientos,
   listarMovimientos,
@@ -108,10 +109,12 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
   ]);
   // La foto y el stock de hoy de cada prenda, y cuántas quedaron después de cada movimiento: ayudas de la lista, a la vez.
   // Y el apartado de cada movimiento de apartar o liberar (ADR-0241), para su código y su enlace.
-  const [prendas, saldos, apartados] = await Promise.all([
+  // Y cuándo se regularizó cada venta sin registrar (Felipe 2026-11-30): su salida lleva la hora de la venta y el detalle dice las dos.
+  const [prendas, saldos, apartados, regularizaciones] = await Promise.all([
     getPrendasDeMovimientos(ubicacionActivaId, filas),
     getSaldosDeMovimientos(ubicacionActivaId, filas),
     getApartadosDeMovimientos(filas),
+    getRegularizacionesDeMovimientos(filas),
   ]);
   const operaciones = agruparPorOperacion(filas);
 
@@ -182,6 +185,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
               prendas={prendas}
               saldos={saldos}
               apartados={apartados}
+              regularizaciones={regularizaciones}
               // Los módulos a los que llevan los atajos, preguntados como en cualquier pantalla (`veModulo`, ADR-0161).
               accesos={{
                 modulos: MODULOS_DE_ATAJOS.filter((clave) => veModulo(persona, clave)),

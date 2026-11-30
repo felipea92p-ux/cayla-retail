@@ -46,6 +46,14 @@ export const GUIA_EXISTENCIAS: Guia = {
       texto: "Una vez al mes se escanea todo lo colgado, entre varias personas, para que el sistema sepa qué está en el piso y qué en el almacén. Si ya hay uno en curso, este botón no está: te sumas desde su aviso, debajo. En la demo no lo abrimos.",
     },
     {
+      // Solo en una tienda: estas ventas nacen en Vender (ADR-0709 act. 2026-11-30).
+      id: "por-regularizar",
+      ancla: "existencias.por-regularizar",
+      opcional: true,
+      titulo: "Por regularizar",
+      texto: "Las prendas que caja vendió sin que estuvieran en el sistema. El número dice cuántas esperan; entra y elige qué prenda era cada una para que el stock cuadre. En la demo no lo abrimos.",
+    },
+    {
       // Solo en el celular (bajo 640 px): en la computadora las cifras ya están a la vista, a la derecha de la cabecera.
       id: "resumen",
       ancla: "existencias.resumen",
@@ -796,7 +804,7 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       opcional: true,
       titulo: "Busca una venta",
       texto: "Por prenda, color, talla, quién vendió o precio.",
-      demostrar: [{ tipo: "escribir", ancla: "regularizar.buscador", texto: { palabraDe: "regularizar.talon" } }],
+      demostrar: [{ tipo: "escribir", ancla: "regularizar.buscador", texto: { palabraDe: "regularizar.venta" } }],
     },
     {
       id: "filtros",
@@ -807,26 +815,40 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       texto: "«Pendientes» son las que faltan, «Regularizadas» las ya unidas a su prenda y «Cerradas» las que se cerraron sin unir. «Todas» las junta.",
     },
     {
+      id: "boton-filtros",
+      ancla: "regularizar.boton-filtros",
+      opcional: true,
+      titulo: "Filtros",
+      texto: "Para ver solo algunas: un día o un rango de fechas, la prenda, la talla o el color que anotó caja, cuánto se cobró, por qué se anotó a mano, quién vendió y si ya hay prenda sugerida.",
+    },
+    {
       id: "herramientas",
       ancla: "regularizar.herramientas",
       opcional: true,
       titulo: "Orden y quién vendió",
-      texto: "La flecha de «Fecha» ordena de la más reciente a la más antigua (o al revés), y aquí eliges una colaboradora para ver solo sus ventas. En «Más» están las acciones en bloque, como identificar con sugerencias.",
+      texto: "La flecha de «Fecha» ordena de la más reciente a la más antigua (o al revés). En «Más» están las acciones en bloque, como identificar con sugerencias.",
     },
     {
-      id: "talon",
-      ancla: "regularizar.talon",
+      // «Una a la vez» (Felipe 2026-11-30), en los cuatro filtros: los talones ya no existen.
+      id: "turno",
+      ancla: "regularizar.turno",
       opcional: true,
-      titulo: "Lo que anotó caja",
-      texto: "Cada talón es una venta sin registrar: lo que caja escribió de la prenda, quién la vendió, cuándo y a cuánto. Tócalo para buscarle su prenda real (te lo abrimos).",
+      titulo: "Una venta a la vez",
+      texto: "Ves una venta por vez, en cualquier filtro. Las flechas (o ← → del teclado) pasan a la de al lado; al regularizar una, sigue sola la próxima. En «Regularizadas» ves en qué prenda quedó cada una.",
+    },
+    {
+      id: "venta",
+      ancla: "regularizar.venta",
+      opcional: true,
+      titulo: "Lo que se vendió",
+      texto: "Lo que anotó caja, en grande: la prenda, su talla y color, cuánto se cobró, quién y cuándo. Contra esto se comparan las prendas de al lado.",
     },
     {
       id: "prendas",
       ancla: "regularizar.prendas",
       opcional: true,
-      preparar: [{ tipo: "clic", ancla: "regularizar.talon" }],
       titulo: "¿Qué prenda es?",
-      texto: "Primero salen las que más se parecen a lo que anotó caja. Cada tarjeta dice si calza en todo o qué cambia (la talla, el color, el precio).",
+      texto: "Primero salen las que más se parecen a lo que anotó caja. Cada tarjeta dice si calza en todo o qué no calza (la talla, el color, el precio). El botón de su esquina abre su ficha: la foto grande y cada dato.",
     },
     {
       id: "catalogo",
@@ -834,7 +856,7 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       opcional: true,
       titulo: "¿No ves la tuya?",
       texto: "Búscala entre todas las prendas del catálogo por nombre, color, talla o código. Las que ya salieron arriba no se repiten.",
-      demostrar: [{ tipo: "escribir", ancla: "regularizar.catalogo", texto: { palabraDe: "regularizar.talon" } }],
+      demostrar: [{ tipo: "escribir", ancla: "regularizar.catalogo", texto: { palabraDe: "regularizar.venta" } }],
     },
     {
       id: "puente",

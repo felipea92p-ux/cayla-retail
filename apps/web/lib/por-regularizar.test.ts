@@ -17,7 +17,11 @@ type FilaDb = {
   talla: { valor: string };
   color: { nombre: string };
   ubicacion: { nombre: string };
-  variante: null;
+  variante: null | { sku: string | null; producto: { referencia: string } | null };
+  variante_id?: string | null;
+  precio_oficial?: number | null;
+  regularizado_por?: string | null;
+  regularizado_en?: string | null;
   motivo?: string | null;
   motivo_detalle?: string | null;
 };
@@ -197,5 +201,30 @@ describe("getPorRegularizar — por sede", () => {
     const filas = await getPorRegularizar("aqp", AHORA);
     expect(filas).toHaveLength(2);
     expect(base.filas.length).toBe(3);
+  });
+});
+
+describe("getPorRegularizar — la prenda real de una regularizada", () => {
+  it("dice su nombre, nunca «referencia · null» (Felipe 2026-11-30), y trae quién y cuándo la identificó", async () => {
+    base.filas = [
+      fila("regularizada", 1, {
+        forma: "ya_registrada",
+        diferencia: 0,
+        variante: { sku: null, producto: { referencia: "Short Lino Cayla" } },
+        variante_id: "var-1",
+        precio_oficial: 59,
+        regularizado_por: "r1",
+        regularizado_en: new Date(AHORA.getTime() - DIA / 2).toISOString(),
+      }),
+    ];
+    const [f] = await getPorRegularizar(null, AHORA);
+    expect(f.prendaReal).toBe("Short Lino Cayla");
+    expect(f.regularizacion).toMatchObject({ varianteId: "var-1", precioOficial: 59, por: "Colaboradora r1" });
+  });
+  it("una pendiente no trae regularización", async () => {
+    base.filas = [fila("pendiente", 1)];
+    const [f] = await getPorRegularizar(null, AHORA);
+    expect(f.prendaReal).toBeNull();
+    expect(f.regularizacion).toBeNull();
   });
 });

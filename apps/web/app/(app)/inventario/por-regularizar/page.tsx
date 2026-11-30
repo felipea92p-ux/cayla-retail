@@ -28,8 +28,13 @@ export default async function PorRegularizarPage({ searchParams }: { searchParam
   // Los plazos del cierre de arranque (ADR-0334): desde ADR-0534 cierra quien ve Existencias, no solo el líder. RLS deja leer los de las
   // sedes que la persona opera; sin ellos la pantalla sigue entera (sin el botón de cerrar).
   // Las listas de la hoja con que caja anota la prenda: «Corregir lo anotado» (ADR-0369) usa la misma.
+  const sedeDeLaCola = esLider ? (unaSede?.id ?? null) : persona.ubicacionId;
+  // El libro de cada prenda a la hora de cada venta (de ahí la mesa sugiere «¿Cómo estaba?», ADR-0328 act. 5) no depende de las filas y
+  // es lo accesorio: arranca YA y la página NO lo espera; viaja al navegador como promesa y la sugerencia aparece cuando llega (2026-11-30:
+  // `fn_candidatas_por_regularizar` se cortaba a los 8 s y la pantalla esperaba esos 8 s antes de mostrarse). Nunca lanza.
+  const libroEnCamino = getLibroPorVenta(sedeDeLaCola);
   const [filas, catalogo, plazos, listasLeidas] = await Promise.all([
-    getPorRegularizar(esLider ? (unaSede?.id ?? null) : persona.ubicacionId),
+    getPorRegularizar(sedeDeLaCola),
     getCatalogo(),
     getPlazosColaArranque(),
     leerListasPrendaLibre(),
@@ -38,14 +43,14 @@ export default async function PorRegularizarPage({ searchParams }: { searchParam
   // si no se puede leer, la pantalla sigue y se regulariza igual (`getDisponiblePorSede` nunca lanza).
   const sedesPendientes = filas.filter((f) => f.estado === "pendiente").map((f) => f.ubicacionId);
   // A6 (ADR-0334 act. 2026-10-14): cerrar en bloque exige un cuadre del piso después de la última venta; el líder ve qué tiendas lo tienen.
-  const cuadres = esLider ? await getUltimoCuadrePorSede(sedesPendientes) : {};
+  // En la misma tanda que el stock y los precios (antes era una tanda sola, antes de ellos).
   // El precio OFICIAL de cada venta es el de su tienda (precio propio, Felipe 2026-10-09): así lo guarda `regularizar_prenda`.
   // Y lo que dice el libro de cada prenda a la hora de cada venta: de ahí la mesa sugiere «¿Cómo estaba?» (ADR-0328 act. 5). También es
   // lo accesorio: `getLibroPorVenta` nunca lanza y, si falla, la mesa sigue sin esa sugerencia.
-  const [disponibles, preciosPorSede, libro] = await Promise.all([
+  const [disponibles, preciosPorSede, cuadres] = await Promise.all([
     getDisponiblePorSede(sedesPendientes),
     getPreciosPorSede(sedesPendientes),
-    sedesPendientes.length > 0 ? getLibroPorVenta(esLider ? (unaSede?.id ?? null) : persona.ubicacionId) : Promise.resolve(null),
+    esLider ? getUltimoCuadrePorSede(sedesPendientes) : Promise.resolve({}),
   ]);
   const etiqueta = esLider ? (unaSede?.nombre ?? "tus tiendas") : persona.ubicacionEtiqueta;
   // De vuelta a Existencias en la misma sede que se miraba (la de la cabecera no necesita el parámetro).
@@ -65,6 +70,8 @@ export default async function PorRegularizarPage({ searchParams }: { searchParam
       colorHex: v.colorHex,
       categoriaPrefijo: v.categoriaPrefijo ?? null,
       categoriaFamilia: v.categoriaFamilia ?? null,
+      // La foto real, para reconocerla y para «Ver ficha» (Felipe 2026-11-30).
+      fotoUrl: v.fotoUrl,
     }));
 
   return (
@@ -80,7 +87,7 @@ export default async function PorRegularizarPage({ searchParams }: { searchParam
         prendas={prendas}
         disponibles={disponibles}
         preciosPorSede={preciosPorSede}
-        libro={libro}
+        libro={libroEnCamino}
         ubicacionEtiqueta={etiqueta}
         variasSedes={esLider && !unaSede}
         plazos={plazos}

@@ -43,7 +43,7 @@ describe("la mesa: «¿Cómo estaba?» se SUGIERE, nunca se elige sola", () => {
   });
 
   it("la deducción llega al puente solo para mostrarse", () => {
-    expect(MESA).toContain("const deducida = deduccionPara(libro, sel, prenda?.id ?? null);");
+    expect(MESA).toContain("const deducida = deduccionPara(libroConLaElegida, sel, prenda?.id ?? null);");
     expect(MESA).toContain("deducida={deducida}");
   });
 
@@ -61,7 +61,9 @@ describe("la mesa: «¿Cómo estaba?» se SUGIERE, nunca se elige sola", () => {
 
   it("el libro viaja de la página a la mesa (desconectarlo dejaría la mesa sin sugerencia sin que nada avise)", () => {
     expect(PAGINA).toMatch(/getLibroPorVenta\(/);
-    expect(PAGINA).toContain("libro={libro}");
+    // Viaja como promesa (2026-11-30): la página no lo espera; la lista lo resuelve y se lo pasa a la mesa cuando llega.
+    expect(PAGINA).toContain("libro={libroEnCamino}");
+    expect(LISTA).toContain("libroEnCamino.then(");
     expect(LISTA).toContain("libro={libro}");
     expect(MESA).toMatch(/\blibro = null,/);
   });

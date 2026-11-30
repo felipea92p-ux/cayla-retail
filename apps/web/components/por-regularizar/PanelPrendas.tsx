@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { buscarPrendas, candidatasDe, sugeridaDe, type Disponible, type IndicePrendas, type PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
+import { buscarPrendas, candidatasDe, type Disponible, type IndicePrendas, type PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
 import type { FilaPorRegularizar } from "@/lib/por-regularizar";
 import { CampoGuiado } from "@/components/guia-de-foco/CampoGuiado";
 import type { GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { TarjetaCandidata } from "./TarjetaCandidata";
+import { FichaCandidata } from "./FichaCandidata";
 import { PorQue } from "./PorQue";
 import { Buscador } from "@/components/ui/Buscador";
 import { SearchX } from "lucide-react";
@@ -24,9 +25,9 @@ export function PanelPrendas({
   disponible,
   sede,
   seleccionadaId,
+  sugerida,
   guia,
   onElegir,
-  onApuntar,
 }: {
   venta: FilaPorRegularizar;
   prendas: PrendaParaRegularizar[];
@@ -35,16 +36,19 @@ export function PanelPrendas({
   /** La tienda de la venta, corta («TRU»). */
   sede: string;
   seleccionadaId: string | null;
+  /** La sugerida de esta venta ya repartida para toda la cola (`repartirSugeridas`): una unidad, una venta. */
+  sugerida: PrendaParaRegularizar | null;
   guia: GuiaCampos;
   onElegir: (id: string) => void;
-  onApuntar: (id: string | null) => void;
 }) {
   const [consulta, setConsulta] = useState("");
+  // «Ver ficha» (Felipe 2026-11-30): la prenda cuya ficha está abierta.
+  const [fichaId, setFichaId] = useState<string | null>(null);
   const arriba = useMemo(() => candidatasDe(venta, prendas, disponible), [venta, prendas, disponible]);
-  const sugerida = useMemo(() => sugeridaDe(venta, prendas, disponible), [venta, prendas, disponible]);
   const idsArriba = useMemo(() => new Set(arriba.map((c) => c.prenda.id)), [arriba]);
   const { lista, enLasDeArriba } = useMemo(() => buscarPrendas(indice, consulta, venta, disponible, idsArriba), [indice, consulta, venta, disponible, idsArriba]);
   const buscando = consulta.trim().length > 0;
+  const fichaAbierta = fichaId ? ([...arriba, ...lista].find((c) => c.prenda.id === fichaId) ?? null) : null;
 
   return (
     <div className="vsr-prendas" data-guia="regularizar.prendas" data-vsr-prendas>
@@ -53,7 +57,7 @@ export function PanelPrendas({
           <PorQue etiqueta="¿Por qué estas?">
             <p>Salen primero las prendas que más se parecen a lo que anotó caja: la misma prenda, talla y color. Cada tarjeta dice si calza en todo o qué cambia.</p>
             <p>
-              <b>Sugerida</b> es la única que calza en todo <b>y</b> tiene unidades libres en esta tienda. Si no sale ninguna, hay más de una que calza (tú la reconoces) o ninguna tiene unidades.
+              <b>Sugerida</b> es la única que calza en prenda, talla y color <b>y</b> tiene una unidad libre en esta tienda que no se sugirió ya a una venta más antigua. Si no sale ninguna, hay más de una que calza (tú la reconoces) o ninguna tiene unidades. El precio no cambia la sugerida: la tarjeta dice si calza.
               Si no ves la tuya, búscala debajo.
             </p>
           </PorQue>
@@ -65,7 +69,7 @@ export function PanelPrendas({
         )}
         <div className="vsr-rejilla" role="group" aria-label="Prendas que más calzan">
           {arriba.map((c, i) => (
-            <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={sugerida?.id === c.prenda.id} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onApuntar={onApuntar} />
+            <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={sugerida?.id === c.prenda.id} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onVerFicha={setFichaId} />
           ))}
         </div>
       </CampoGuiado>
@@ -98,7 +102,7 @@ export function PanelPrendas({
               </p>
               <div className="vsr-rejilla">
                 {lista.map((c, i) => (
-                  <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={false} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onApuntar={onApuntar} />
+                  <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={false} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onVerFicha={setFichaId} />
                 ))}
               </div>
             </>
@@ -123,6 +127,17 @@ export function PanelPrendas({
           )}
         </div>
       </div>
+      {fichaAbierta && (
+        <FichaCandidata
+          candidata={fichaAbierta}
+          venta={venta}
+          sede={sede}
+          sugerida={sugerida?.id === fichaAbierta.prenda.id}
+          elegida={seleccionadaId === fichaAbierta.prenda.id}
+          onElegir={() => onElegir(fichaAbierta.prenda.id)}
+          onClose={() => setFichaId(null)}
+        />
+      )}
     </div>
   );
 }

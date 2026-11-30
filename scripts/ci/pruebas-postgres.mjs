@@ -537,6 +537,9 @@ export const PRUEBAS = [
   // Una venta sin conexión cuya oferta cambió antes de subirla se acepta con lo que cobró la caja y queda marcada (ADR-0655, Felipe
   // 2026-11-16); en línea se sigue rechazando (el control), y los candados de la parte siguen sin conexión. ROLLBACK.
   "pruebas:venta-sin-conexion-oferta",
+  // Una venta y una llegada hechas sin conexión quedan con la hora en que se hicieron (ADR-0725, Felipe 2026-11-30): la venta, solo el
+  // mismo día y no antes de abrirse su caja; la llegada, hasta 7 días y sin entrar a un mes cerrado. En línea, ahora. ROLLBACK.
+  "pruebas:hora-sin-conexion",
   // «Poner un %» (ADR-0669, Felipe 2026-11-16): cajones de % por tienda, una prenda en un solo lugar, quitar, los candados (tope 70 %,
   // tienda, «todas» solo un líder, el módulo) y lo que lee la hoja; con su control. ROLLBACK.
   "pruebas:rebaja-rapida",
@@ -637,6 +640,10 @@ export const PRUEBAS = [
   // salen de Configuración ▸ Tienda web; el aviso de 48 h calla con adelanto y una prenda por conseguir o en camino; enviar desde
   // otra tienda arma un traslado que se reserva solo al llegar (y vuelve si se anula); Catálogo dice «tiene pedidos web». ROLLBACK.
   "pruebas:pedidos-web-erp",
+  // «Dar más tiempo» y «Volver a abrir» (ADR-0724): el extra mueve el reloj de su etapa (cerrar, anular sin pago, avisar sin recoger)
+  // en la base y en la lectura; no pasa de una etapa a otra; un vencido vuelve a «por confirmar» con su cierre anotado y se confirma;
+  // un anulado, uno viejo o uno con su cupón devuelto no; escribiendo directo no se reabre ni se toca el extra. ROLLBACK.
+  "pruebas:pedidos-web-mas-tiempo",
   // El aviso en el celular de la sede (ADR-0582): cada pedido nuevo deja su ficha (y nace aunque la cola falle); activar pide el
   // módulo y la sede; el envío lleva solo los teléfonos de esa sede y vuelve a preguntar el permiso; lo viejo o cerrado no sale. ROLLBACK.
   "pruebas:pedidos-web-push",

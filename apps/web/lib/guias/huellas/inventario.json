@@ -2,7 +2,7 @@
   "guia": "inventario",
   "ruta": "/inventario",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 205,
+  "total": 207,
   "controles": {
     "app/(app)/inventario/page.tsx": [
       "BotonVer «{avisoBarrido.boton}»"
@@ -204,6 +204,9 @@
     ],
     "components/existencias/BotonBarrido.tsx": [
       "BotonEnlace «existencias.barrido»"
+    ],
+    "components/existencias/BotonPorRegularizar.tsx": [
+      "BotonEnlace «existencias.por-regularizar»"
     ],
     "components/existencias/BuscarPrendaParaAjustar.tsx": [
       "button «Escanear etiqueta con la cámara»"

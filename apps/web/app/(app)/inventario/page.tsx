@@ -37,6 +37,8 @@ import { estaAtrasado } from "@/lib/traslados-reglas";
 import { COOKIE_PANEL_FILTROS_EXISTENCIAS, leerPanelFiltros } from "@/lib/panel-filtros";
 import { InventarioPanel } from "@/components/InventarioPanel";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
+import { BotonPorRegularizar } from "@/components/existencias/BotonPorRegularizar";
+import { contarPorRegularizar } from "@/lib/por-regularizar-cuenta";
 import { BotonAjustarStock } from "@/components/existencias/BotonAjustarStock";
 import { BotonBarrido } from "@/components/existencias/BotonBarrido";
 import { Aviso } from "@/components/ui/Aviso";
@@ -116,6 +118,15 @@ export default async function InventarioPage({
   // Cuántas prendas caben colgadas en el piso (ADR-0329, m² × prendas por m²): la nota «de 600» de «Colgadas en el piso». Solo una
   // tienda tiene piso de venta. Corre en paralelo con lo de abajo y nunca lanza: si no responde, la cifra sale sin nota.
   const capacidadPiso = vende ? medir("capacidad", getCapacidadPiso(ubicacionActivaId)) : Promise.resolve(null);
+  // El número del botón «Por regularizar» de la cabecera (ADR-0709 act. 2026-11-30): las ventas sin registrar de ESTA sede, las mismas que
+  // lista la pantalla a la que lleva. Solo en una tienda, y solo si la lista puede mostrar esta sede: el líder ve cualquiera; los demás,
+  // la suya (`/inventario/por-regularizar` ignora `?ubicacion=` para quien no es líder).
+  const muestraPorRegularizar = vende && (persona.rol === "lider" || ubicacionActivaId === persona.ubicacionId);
+  const porRegularizar = muestraPorRegularizar
+    ? medir("por_regularizar", contarPorRegularizar(ubicacionActivaId))
+        // relleno-a-proposito: sin el número, el botón se dibuja igual y lleva a la lista; nunca afirma un 0
+        .catch(() => null)
+    : Promise.resolve(null);
   // Ventas sin registrar (ADR-0330: viven en Existencias, en /inventario/por-regularizar, bajo este mismo módulo): «Para hoy» cuenta
   // las de ESTA sede y su botón abre la lista de esa misma sede, así la cifra y la lista dicen lo mismo. Solo en una tienda: nacen en
   // Vender.
@@ -410,6 +421,7 @@ export default async function InventarioPage({
             <BotonAjustarStock ubicacionId={ubicacionActivaId} puedeAjustar={puede(persona, "ajustarStock")} />
             {/* Con un barrido abierto, su banda (debajo) ya lleva a él: el botón repetía el destino (2026-11-26). */}
             {puedeBajarAlPiso && !barridoAbierto && <BotonBarrido />}
+            {muestraPorRegularizar && <BotonPorRegularizar ubicacionId={ubicacionActivaId} pendientes={await porRegularizar} />}
             <ResumenExistencias key={`resumen-${ubicacionActivaId}`} cifras={propsCifras} valor={propsValor} />
             {/* Sin prendas no hay barra de filtros que abra la hoja: el botón no se dibuja. */}
             {stock.length > 0 && <FiltrosEnCabecera />}
