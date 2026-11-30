@@ -183,6 +183,8 @@ export function PedidoWebHoja({
   // para avisarle al cliente por WhatsApp.
   const [horasExtra, setHorasExtra] = useState<number | null>(null);
   const [recienTiempo, setRecienTiempo] = useState<{ etapa: EtapaConReloj | "reabierto"; hasta: string } | null>(null);
+  // Lo que la base rechazó de toda la hoja (ya vencido, sin plazo, el cupón…): va sobre los botones, no en un aviso que se va solo.
+  const [errorTiempo, setErrorTiempo] = useState<{ titulo: string; detalle: string } | null>(null);
   // Entregar (actividad 10): el código que el cliente muestra, lo que la base rechazó de él y el aviso de toda la hoja. La marca del
   // envío sigue a lo que se manda (`useIntento`): un doble clic devuelve la MISMA entrega; si la respuesta se pierde, la hoja se congela
   // hasta saber si quedó.
@@ -340,6 +342,7 @@ export function PedidoWebHoja({
     if (accion === "mas_tiempo" && (!reloj || horasExtra === null)) return;
     enVuelo.current = true;
     setGuardando(true);
+    setErrorTiempo(null);
     const supabase = createClient();
     // Los tipos generados todavía no conocen estas dos funciones (20261130142000).
     const llamada =
@@ -359,8 +362,13 @@ export function PedidoWebHoja({
         onCambio(p.estado);
         return;
       }
-      if (propio) avisar.error(propio.titulo, { detalle: propio.detalle });
-      else avisar.error(traducirError(error, accion === "mas_tiempo" ? "darle más tiempo al pedido" : "volver a abrir el pedido"));
+      // Las horas fuera de rango son de UN dato: van bajo su campo. Lo demás es de toda la hoja: sobre los botones.
+      if (accion === "mas_tiempo" && error.hint === "pedido_web_horas") return guia.marcarError("tiempo", propio?.detalle ?? error.message);
+      setErrorTiempo(
+        propio
+          ? { titulo: propio.titulo, detalle: propio.detalle }
+          : { titulo: "No se pudo guardar", detalle: traducirError(error, accion === "mas_tiempo" ? "darle más tiempo al pedido" : "volver a abrir el pedido") },
+      );
       return;
     }
     const vence = (data as { vence_en?: unknown } | null)?.vence_en;
@@ -510,7 +518,10 @@ export function PedidoWebHoja({
                   etiqueta="Cuánto tiempo más"
                   opciones={OPCIONES_DE_TIEMPO.map((o) => ({ clave: String(o.horas), etiqueta: o.etiqueta }))}
                   valor={horasExtra === null ? "" : String(horasExtra)}
-                  onCambio={(v) => setHorasExtra(Number(v))}
+                  onCambio={(v) => {
+                    setHorasExtra(Number(v));
+                    setErrorTiempo(null);
+                  }}
                 />
               </CampoGuiado>
               {horasExtra !== null && <p className="text-sm text-secundario">{textoDelNuevoPlazo(reloj, horasExtra, ahora)}.</p>}
@@ -518,13 +529,20 @@ export function PedidoWebHoja({
                 <ComboResponsable control={responsable} deshabilitado={guardando} />
               </CampoGuiado>
               <div className="pie-hoja-fijo space-y-2 pt-2">
-                <PieGuia guia={guia} />
+                {errorTiempo ? (
+                  <Aviso tono="error" titulo={errorTiempo.titulo}>
+                    {errorTiempo.detalle}
+                  </Aviso>
+                ) : (
+                  <PieGuia guia={guia} />
+                )}
                 <PieAcciones>
                   <Boton
                     type="button"
                     onClick={() => {
                       setModo("revisar");
                       setHorasExtra(null);
+                      setErrorTiempo(null);
                     }}
                     disabled={guardando}
                   >
@@ -556,9 +574,22 @@ export function PedidoWebHoja({
                 <ComboResponsable control={responsable} deshabilitado={guardando} />
               </CampoGuiado>
               <div className="pie-hoja-fijo space-y-2 pt-2">
-                <PieGuia guia={guia} />
+                {errorTiempo ? (
+                  <Aviso tono="error" titulo={errorTiempo.titulo}>
+                    {errorTiempo.detalle}
+                  </Aviso>
+                ) : (
+                  <PieGuia guia={guia} />
+                )}
                 <PieAcciones>
-                  <Boton type="button" onClick={() => setModo("revisar")} disabled={guardando}>
+                  <Boton
+                    type="button"
+                    onClick={() => {
+                      setModo("revisar");
+                      setErrorTiempo(null);
+                    }}
+                    disabled={guardando}
+                  >
                     Cancelar
                   </Boton>
                   <Boton
