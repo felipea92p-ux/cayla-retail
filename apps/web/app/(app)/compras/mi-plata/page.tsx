@@ -4,7 +4,7 @@ import { getBancosParaPlata, getCuentasParaDevolver, getMiPlata, getMisEnvios } 
 import { getMarcasDeCompras } from "@/lib/marcas-de-compras";
 import { codigosPorCompra, enviosDeLaFila, rondasConEnvios } from "@/lib/mis-envios-reglas";
 import { hoyLima } from "@/lib/fechas-lima";
-import { PASOS_DE_LA_RONDA, historialDeLaCompradora, movimientosDeLaCompradora, pasoDeLaRonda, tituloDeLaLista, ultimaRondaDelHistorial } from "@/lib/mi-plata-reglas";
+import { PASOS_DE_LA_RONDA, desdeRonda, historialDeLaCompradora, movimientosDeLaCompradora, pasoDeLaRonda, tituloDeLaLista, ultimaRondaDelHistorial } from "@/lib/mi-plata-reglas";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { Vacio } from "@/components/ui/Vacio";
 import { BotonVer } from "@/components/ui/BotonDescargar";
@@ -62,18 +62,25 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
         sede={persona.ubicacionEtiqueta}
         titulo="Mis compras"
         subtitulo="Lo que tienes para comprar, lo que compraste y lo que mandas a la tienda."
-        // Con la ronda abierta, «Para mandar» ya trae su «Ver todos»; sin ella (ronda cerrada), Mis envíos sigue a un toque aquí arriba: ahí viven los códigos de antes.
+        // Con la ronda abierta, su número va aquí una sola vez (maqueta mis-compras-compacto-2026-11, Felipe 2026-11-30: salía en el camino, en
+        // la billetera y en la lista). Mis envíos, a un toque: ahí viven los códigos de antes.
         acciones={
-          plata?.persona && !plata.ronda.abierta && envios !== null && envios.length > 0 ? (
-            <BotonVer href="/compras/mi-plata/envios" guia="mi-plata.mis-envios">
-              Mis envíos
-            </BotonVer>
+          rondaAbierta || (plata?.persona && envios !== null && envios.length > 0) ? (
+            <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
+              {rondaAbierta && <RondaEnCabecera texto={rondaAbierta.texto} desde={desdeRonda(rondaAbierta.abiertaEn, hoy)} />}
+              {envios !== null && envios.length > 0 && (
+                <BotonVer href="/compras/mi-plata/envios" guia="mi-plata.mis-envios">
+                  Mis envíos
+                </BotonVer>
+              )}
+            </span>
           ) : undefined
         }
       />
 
-      {/* ADR-0660: lo que anotó «por definir» (qué es o a cuánto se vende): lo define ella misma cuando lo sepa. */}
-      {plata?.persona && porDefinir && misPorDefinir.length > 0 && (
+      {/* ADR-0660: lo que anotó «por definir» (qué es o a cuánto se vende): lo define ella misma cuando lo sepa. Con la ronda abierta va en la
+          columna de lo pendiente (la versión compacta): arriba de todo empujaba la pantalla. */}
+      {plata?.persona && !rondaAbierta && porDefinir && misPorDefinir.length > 0 && (
         <PorDefinir modelos={misPorDefinir} categorias={porDefinir.categorias} guia="mi-plata.por-definir" />
       )}
 
@@ -97,6 +104,7 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
           rondasEnvios={rondasEnvios}
           hoy={hoy}
           mandar={mandar === "1"}
+          porDefinir={porDefinir && misPorDefinir.length > 0 ? { modelos: misPorDefinir, categorias: porDefinir.categorias } : null}
         />
       ) : (
         // Sin ronda abierta: a la izquierda tu plata y abrir la ronda; a la derecha cómo terminó la última (o la lista de lo anotado) y las
@@ -139,5 +147,16 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
         </div>
       )}
     </div>
+  );
+}
+
+/** El número de la ronda abierta y desde cuándo, junto al título (maqueta mis-compras-compacto-2026-11): el único lugar donde se dice. */
+function RondaEnCabecera({ texto, desde }: { texto: string; desde: string | null }) {
+  return (
+    <span className="vd-gota inline-flex h-10 min-w-0 max-w-full items-center gap-2.5 rounded-full px-4 text-detalle" data-guia="mi-plata.ronda">
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-verde" />
+      <b className="whitespace-nowrap font-semibold text-tinta">Ronda {texto}</b>
+      {desde && <span className="min-w-0 truncate text-secundario">abierta {desde}</span>}
+    </span>
   );
 }

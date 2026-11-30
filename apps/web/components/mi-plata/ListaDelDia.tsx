@@ -149,34 +149,34 @@ export function HojaDeRonda({ e, envios, hoy, onClose, volverA }: { e: EntradaRo
   );
 }
 
-/** Cuántas rondas cerradas se ven como tarjeta (en PC, una por columna). */
-const TARJETAS = 3;
+/** Cuántas rondas cerradas se ven en la lista corta de «Mis compras»; las demás, tras «Ver N rondas más». */
+const RONDAS_A_LA_VISTA = 3;
 
-/** Una ronda cerrada como tarjeta (maqueta mis-compras-pc-mesa, Felipe 2026-10-28): su número, de cuándo a cuándo y cuántas compras, lo que salió
- *  de su plata y cómo cerró. Se toca y abre la misma hoja que la fila del historial. */
-function TarjetaDeRonda({ e, envios, hoy }: { e: EntradaRonda; envios: EnvioMio[]; hoy?: string }) {
+/** Una ronda cerrada en la lista corta (maqueta docs/maquetas/mis-compras-compacto-2026-11/, Felipe 2026-11-30; antes, una tarjeta por ronda):
+ *  su número y de cuándo a cuándo a la izquierda; lo que salió de su plata y cómo quedó a la derecha. Se toca y abre la misma hoja. */
+function FilaRondaCorta({ e, envios, hoy }: { e: EntradaRonda; envios: EnvioMio[]; hoy?: string }) {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLButtonElement>(null);
   return (
-    <>
-      <button ref={origen} type="button" aria-haspopup="dialog" onClick={() => setAbierta(true)} className="card-cayla mov-boton flex w-full min-w-0 flex-col gap-1.5 p-4 text-left">
-        <span className="flex items-start justify-between gap-2">
-          <span className="font-serif text-xl leading-tight text-tinta">{e.titulo}</span>
-          {e.pendiente && (
+    <li>
+      <button ref={origen} type="button" aria-haspopup="dialog" onClick={() => setAbierta(true)} className="vd-pasa flex w-full items-start justify-between gap-3 py-3 text-left">
+        <span className="min-w-0">
+          <span className="block font-serif text-lg leading-tight text-tinta">{e.titulo}</span>
+          <span className="block text-detalle text-secundario">{e.detalle}</span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <b className="whitespace-nowrap text-sm font-semibold tabular-nums text-tinta">{e.monto}</b>
+          {e.pendiente ? (
             <Chip tono="pizarra" title="Compras todavía revisa algo de esta ronda">
               Compras revisa
             </Chip>
+          ) : (
+            e.cierre && <span className="text-right text-detalle text-tenue">{e.cierre}</span>
           )}
         </span>
-        <span className="text-sm text-taupe">{e.detalle}</span>
-        <span className="mt-1 flex items-baseline justify-between gap-3 text-sm">
-          <span className="text-taupe">Salió de tu plata</span>
-          <b className="whitespace-nowrap font-semibold tabular-nums text-tinta">{e.monto}</b>
-        </span>
-        {e.cierre && <span className="text-sm text-taupe">{e.cierre}</span>}
       </button>
       {abierta && <HojaDeRonda e={e} envios={envios} hoy={hoy} onClose={() => setAbierta(false)} volverA={origen} />}
-    </>
+    </li>
   );
 }
 
@@ -303,35 +303,54 @@ export function RondasAnteriores({
   envios: RondaConEnvios[] | null;
   hoy?: string;
   visibles?: number;
-  /** Con la ronda abierta (la mesa de la ronda): las últimas rondas cerradas como tarjetas, y lo demás tras «Ver N más». */
+  /** Con la ronda abierta (la mesa de la ronda): las últimas rondas cerradas en una lista corta; las demás y lo anotado fuera de una ronda,
+   *  cada cosa tras su «Ver». El nombre quedó de cuando eran tarjetas. */
   tarjetas?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
+  const [sueltasAbiertas, setSueltasAbiertas] = useState(false);
   if (historial.length === 0) return null;
   const rondas = historial.filter((e): e is EntradaRonda => e.tipo === "ronda");
   if (tarjetas && rondas.length > 0) {
-    // Las tres rondas más nuevas, cada una una tarjeta que abre su hoja; todo lo demás (más rondas, la plata anotada sin ronda, lo devuelto al cerrar)
-    // queda en la lista de siempre, plegada.
-    const aparte = new Set(rondas.slice(0, TARJETAS).map((e) => e.clave));
-    const resto = historial.filter((e) => !aparte.has(e.clave));
+    // La lista corta (maqueta mis-compras-compacto-2026-11): las tres rondas más nuevas a la vista; las demás rondas tras «Ver N rondas más», y lo
+    // anotado fuera de una ronda (la plata de antes, lo devuelto al cerrar) aparte, con su nombre. Antes un solo «Ver 15 más» mezclaba las dos cosas.
+    const masRondas = rondas.slice(RONDAS_A_LA_VISTA);
+    const sueltas = historial.filter((e) => e.tipo !== "ronda");
     return (
-      <section className="flex min-w-0 flex-col gap-2.5" data-guia="mi-plata.antes">
+      <section className="card-cayla flex min-w-0 flex-col p-4 lg:p-5" data-guia="mi-plata.antes">
         <TituloSeccion cuenta={rondas.length}>Rondas anteriores</TituloSeccion>
-        <div className="grid gap-3 lg:grid-cols-3">
-          {rondas.slice(0, TARJETAS).map((e) => (
-            <TarjetaDeRonda key={e.clave} e={e} envios={enviosDeLaFila(envios, e.clave) ?? []} hoy={hoy} />
+        <ul className="mt-2 divide-y divide-sand border-t border-sand">
+          {rondas.slice(0, RONDAS_A_LA_VISTA).map((e) => (
+            <FilaRondaCorta key={e.clave} e={e} envios={enviosDeLaFila(envios, e.clave) ?? []} hoy={hoy} />
           ))}
-        </div>
-        {resto.length > 0 && (
+        </ul>
+        {masRondas.length > 0 && (
           <>
             <FilasDeMas abierto={abierto} id="mi-plata-antes">
               <ul className="divide-y divide-sand border-t border-sand">
-                {resto.map((e) => (
-                  <FilaHistorial key={e.clave} e={e} envios={e.tipo === "ronda" ? (enviosDeLaFila(envios, e.clave) ?? []) : []} hoy={hoy} />
+                {masRondas.map((e) => (
+                  <FilaRondaCorta key={e.clave} e={e} envios={enviosDeLaFila(envios, e.clave) ?? []} hoy={hoy} />
                 ))}
               </ul>
             </FilasDeMas>
-            <BotonVerMas abierto={abierto} onCambiar={setAbierto} controla="mi-plata-antes" texto={`Ver ${resto.length} más`} />
+            <BotonVerMas abierto={abierto} onCambiar={setAbierto} controla="mi-plata-antes" texto={`Ver ${masRondas.length} ${masRondas.length === 1 ? "ronda" : "rondas"} más`} />
+          </>
+        )}
+        {sueltas.length > 0 && (
+          <>
+            <FilasDeMas abierto={sueltasAbiertas} id="mi-plata-sueltas">
+              <ul className="divide-y divide-sand border-t border-sand">
+                {sueltas.map((e) => (
+                  <FilaHistorial key={e.clave} e={e} envios={[]} hoy={hoy} />
+                ))}
+              </ul>
+            </FilasDeMas>
+            <BotonVerMas
+              abierto={sueltasAbiertas}
+              onCambiar={setSueltasAbiertas}
+              controla="mi-plata-sueltas"
+              texto={`Lo anotado fuera de una ronda (${sueltas.length})`}
+            />
           </>
         )}
       </section>
