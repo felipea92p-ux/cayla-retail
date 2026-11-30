@@ -2139,6 +2139,13 @@ export const GUIA_PLAN_RESULTADOS: Guia = {
       texto: "Cuando termina: qué parte se vendió a precio lleno, cuánto con rebaja y cuánto sobró, categoría por categoría, y cuál conviene liquidar primero.",
     },
     {
+      id: "acierto",
+      ancla: "plan-resultados.acierto",
+      opcional: true,
+      titulo: "¿Cuánto acertó el plan?",
+      texto: "Al terminar: si el plan se pasó o se quedó corto, cuánto se equivocó por categoría y cuánto de eso es puro azar. Lo que se agotó va aparte, porque ahí faltó stock, no clientes. Mientras dura la campaña, dice qué día sale.",
+    },
+    {
       id: "cifras",
       ancla: "plan-resultados.cifras",
       opcional: true,
