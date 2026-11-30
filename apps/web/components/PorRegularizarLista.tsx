@@ -228,6 +228,7 @@ export function PorRegularizarLista({
           <div className="border-t border-sand pt-4">
             <MesaRegularizar
               filas={paginaActual.filas}
+              cola={filas}
               elegidaAlAbrir={elegidaAlAbrir}
               prendas={prendas}
               disponibles={disponibles}
