@@ -37,10 +37,13 @@ export type FilaPorRegularizar = {
   estado: "pendiente" | "regularizada" | "anulada" | "cerrada_sin_prenda";
   /** Solo cerrada (o anulada después de cerrada): por qué se cerró y cuándo. */
   cierre: { motivo: string; cerradoEn: string } | null;
-  /** Solo regularizada: la prenda real y la diferencia (cobrado − oficial). */
+  /** Solo regularizada: el nombre de la prenda real («Short Lino Cayla»; su código si no tiene nombre) y la diferencia (cobrado − oficial). */
   prendaReal: string | null;
   forma: "ya_registrada" | "llego_nueva" | null;
   diferencia: number | null;
+  /** Solo regularizada: cuál prenda fue (para dibujarla con su foto y compararla con lo anotado), el precio oficial que guardó la base, y
+   *  quién y cuándo la identificó. `null` en lo demás. */
+  regularizacion: { varianteId: string; precioOficial: number; en: string; por: string } | null;
   /** Por qué la caja la anotó a mano, dicho en palabras («La pistola no la lee»). `null`: venta de antes del 2026-11-06 o sin motivo. */
   motivo: string | null;
   /** El mismo motivo, como lo guarda la base (`sistema_sin_stock`, `pistola_no_lee`…): para las reglas, no para mostrar. */
@@ -48,6 +51,7 @@ export type FilaPorRegularizar = {
 };
 
 const COLUMNAS = `id, venta_item_id, ubicacion_id, descripcion, categoria_id, talla_id, color_codigo, precio_cobrado, vendido_por, vendido_en, estado, forma, diferencia,
+       variante_id, precio_oficial, regularizado_por, regularizado_en,
        categoria:categorias ( nombre, prefijo, familia ), talla:tallas ( valor ), color:colores ( nombre, hex ),
        ubicacion:ubicaciones ( nombre ), variante:variantes ( sku, producto:productos ( referencia ) ),
        cierre:cierres_cola_arranque!prendas_por_regularizar_cierre_fk ( motivo, cerrado_en )`;
@@ -113,7 +117,13 @@ export async function getPorRegularizar(ubicacionId: string | null, ahora: Date 
   }
 
   // `personas` vive en `public` (Dynamic): PostgREST no la embebe; se nombra con la misma función que Historial.
-  const ids = [...new Set([...filas.flatMap((f) => (f.vendido_por ? [f.vendido_por] : [])), ...[...correcciones.values()].flatMap((c) => (c.ultimaPor ? [c.ultimaPor] : []))])];
+  const ids = [
+    ...new Set([
+      ...filas.flatMap((f) => (f.vendido_por ? [f.vendido_por] : [])),
+      ...filas.flatMap((f) => (f.regularizado_por ? [f.regularizado_por] : [])),
+      ...[...correcciones.values()].flatMap((c) => (c.ultimaPor ? [c.ultimaPor] : [])),
+    ]),
+  ];
   const nombres = new Map<string, string>();
   if (ids.length > 0) {
     for (const n of exigir(await supabase.rpc("fn_nombres_personas", { p_ids: ids }), "quién vendió cada prenda")) nombres.set(n.id, n.nombre);
@@ -140,9 +150,20 @@ export async function getPorRegularizar(ubicacionId: string | null, ahora: Date 
     sede: f.ubicacion?.nombre ?? "",
     estado: f.estado as FilaPorRegularizar["estado"],
     cierre: f.cierre ? { motivo: f.cierre.motivo, cerradoEn: f.cierre.cerrado_en } : null,
-    prendaReal: f.variante ? `${f.variante.producto?.referencia ?? ""} · ${f.variante.sku}` : null,
+    // Antes «referencia · sku»: con un sku vacío la pantalla decía «Short Lino Cayla · null» (Felipe 2026-11-30). El nombre basta.
+    prendaReal: f.variante ? f.variante.producto?.referencia?.trim() || f.variante.sku || "Prenda sin nombre" : null,
     forma: f.forma as FilaPorRegularizar["forma"],
     diferencia: f.diferencia === null ? null : Number(f.diferencia),
+    regularizacion:
+      f.estado === "regularizada" && f.variante_id && f.regularizado_en
+        ? {
+            varianteId: f.variante_id,
+            // La base exige el precio oficial en toda regularizada (`prendas_por_regularizar_completa`); si faltara, se deduce de la diferencia.
+            precioOficial: f.precio_oficial === null ? Number(f.precio_cobrado) - Number(f.diferencia ?? 0) : Number(f.precio_oficial),
+            en: f.regularizado_en,
+            por: (f.regularizado_por && nombres.get(f.regularizado_por)) || "—",
+          }
+        : null,
     motivo: textoDeMotivo(motivos.get(f.id)?.motivo, motivos.get(f.id)?.detalle),
     motivoClave: motivos.get(f.id)?.motivo ?? null,
   });

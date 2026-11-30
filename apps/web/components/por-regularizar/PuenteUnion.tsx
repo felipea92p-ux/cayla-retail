@@ -2,16 +2,15 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Box, Tag } from "lucide-react";
-import { anotadoPorCaja, balanzaDe, calceDe, diferenciasDe, disponibleDespues, FORMAS, fraseDeDiferencia, diferenciaDe, visitosDe, type FormaRegularizar, type PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
+import { balanzaDe, calceDe, diferenciasDe, disponibleDespues, FORMAS, fraseDeDiferencia, diferenciaDe, visitosDe, type FormaRegularizar, type PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
 import type { FilaPorRegularizar } from "@/lib/por-regularizar";
 import { avisoDeRespuesta, type FormaDeducida } from "@/lib/por-regularizar-deduccion";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import type { GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
-import { IconoVisto, MosaicoDePrenda, MosaicoDeVenta, soles } from "./piezas";
+import { IconoVisto, MosaicoDePrenda, soles } from "./piezas";
 import { PorQue } from "./PorQue";
-import { LineaCorregida } from "./LineaCorregida";
 import { estaEscribiendo } from "@/components/alta-producto/useGuiaAlta";
 import { Boton } from "@/components/ui/campos";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
@@ -30,8 +29,9 @@ function quedaTapado(el: HTMLElement): boolean {
 }
 
 /**
- * El puente (ADR-0360, maqueta A2): la unión de la venta con la prenda, a la vista. Arriba lo que anotó caja; abajo la prenda elegida;
- * en medio la cuerda con tres visitos (prenda, talla, color: el que no coincide dice «≠»). Con la prenda elegida aparecen el precio
+ * El puente (ADR-0360, maqueta A2): la unión de la venta con la prenda, a la vista. Lo que anotó caja está al lado, en grande
+ * (`VentaDeTurno`, «Una a la vez»); aquí, la cuerda con los visitos (prenda, talla, color y precio: el que no coincide dice «≠») y la
+ * prenda elegida. Con la prenda elegida aparecen el precio
  * (la balanza: oficial contra cobrado), «¿Cómo estaba?», el responsable y el botón: todo en el mismo lugar, sin bajar a buscarlo.
  *
  * Es la guía de foco de esta pantalla (CLAUDE.md «Guía de foco»): el campo que sigue se enciende y, sobre el botón, «Falta: …».
@@ -50,9 +50,7 @@ export function PuenteUnion({
   guardando,
   hecho,
   onGuardar,
-  onCorregir,
   alCrecer,
-  sinVenta = false,
 }: {
   venta: FilaPorRegularizar;
   prenda: PrendaParaRegularizar | null;
@@ -72,12 +70,8 @@ export function PuenteUnion({
   /** Ya se guardó: las dos mitades se juntan y cae el sello. */
   hecho: boolean;
   onGuardar: () => void;
-  /** «Corregir» lo que anotó caja (ADR-0369): abre la hoja con lo anotado. */
-  onCorregir: () => void;
   /** El puente creció (se abrió una nota «¿Por qué?»): quien lo pinta lo trae a la vista. */
   alCrecer?: () => void;
-  /** «Una a la vez»: la venta ya está en grande al lado (`VentaDeTurno`), así que el puente no repite «Lo que anotó caja». */
-  sinVenta?: boolean;
 }) {
   const calce = prenda ? calceDe(venta, prenda) : null;
   const diferencia = prenda ? diferenciaDe(venta, prenda) : 0;
@@ -109,30 +103,7 @@ export function PuenteUnion({
 
   return (
     <div className="vsr-pu" data-guia="regularizar.puente" data-vsr-puente data-hecho={hecho ? "" : undefined}>
-      {!sinVenta && <p className="label-cayla vsr-pu-t text-xs text-tinta/65">Venta y prenda</p>}
-
-      {!sinVenta && (
-      <div className="vsr-sl vsr-sl-venta" data-vsr-slot="venta">
-        <span className="vsr-sl-etq">Lo que anotó caja</span>
-        <span className="vsr-sl-foto">
-          <MosaicoDeVenta venta={venta} />
-        </span>
-        <div className="vsr-sl-tx">
-          <b>{venta.descripcion}</b>
-          {anotadoPorCaja(venta) && <small className="vsr-sl-anotado">{anotadoPorCaja(venta)}</small>}
-          <small>{venta.vendidoPor}</small>
-          {/* Por qué la anotó a mano (20261106233000): las de antes no lo tienen y no dicen nada. */}
-          {venta.motivo && <small data-motivo-sin-registrar>Por qué a mano: {venta.motivo}</small>}
-          <LineaCorregida fila={venta} />
-          <span className="vsr-sl-pr">{soles(venta.precioCobrado)} cobrado</span>
-          {/* Caja anota a ojo (ADR-0369): si la categoría, la talla o el color no eran, se corrigen aquí, antes de buscar la prenda. */}
-          <button type="button" onClick={onCorregir} disabled={guardando || hecho} className="btn-cayla btn-enlace vsr-sl-corregir text-xs">
-            Corregir lo anotado
-          </button>
-        </div>
-      </div>
-      )}
-
+      {/* «Una a la vez»: lo que anotó caja ya está en grande al lado (`VentaDeTurno`); el puente solo une la prenda y confirma. */}
       <div className="vsr-cuerda" data-lista={prenda ? "" : undefined}>
         {calce ? (
           <div className="vsr-visitos" key={prenda?.id}>

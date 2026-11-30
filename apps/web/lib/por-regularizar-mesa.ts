@@ -251,11 +251,6 @@ export function visitosDe(calce: Calce): { etiqueta: "Prenda" | "Talla" | "Color
   ];
 }
 
-/** Lo que anotó caja de la prenda, en una línea: «Talla S · Beige» (sin lo que falte). Sale en el talón y en «Lo que anotó caja»: es contra lo que se compara. */
-export function anotadoPorCaja(venta: Pick<VentaParaCalzar, "talla" | "color">): string {
-  return [venta.talla ? `Talla ${venta.talla}` : "", venta.color].filter(Boolean).join(" · ");
-}
-
 /** Cuando un visito dice «≠»: contra qué. «Caja anotó talla M; esta es talla S», «Se cobró S/ 54.90; esta cuesta S/ 79.90». Vacío si coincide todo. */
 export function diferenciasDe(venta: VentaParaCalzar, prenda: Pick<PrendaParaRegularizar, "categoria" | "talla" | "color" | "precio">): string[] {
   const calce = calceDe(venta, prenda);
@@ -291,20 +286,4 @@ export function avanceDe(inicial: number, pendientes: number): { hechas: number;
 export function textoDePendientes(pendientes: number): string {
   if (pendientes === 0) return "Todo cuadrado: ya no queda ninguna por identificar";
   return pendientes === 1 ? "venta por identificar" : "ventas por identificar";
-}
-
-// ── Cómo se arma la mesa según el ancho que tiene ─────────────────────────────────────────────────────────────────────────────
-
-export type ModoDeMesa = "tres" | "dos" | "hoja";
-
-/**
- * Según el ancho de la caja de la mesa (no de la ventana: el menú lateral le quita 260 px):
- *   «tres»  ≥ 960 px  talones · puente · prendas, con los dos hilos;
- *   «dos»   ≥ 640 px  talones a la izquierda y, a la derecha, el puente sobre las prendas;
- *   «hoja»  < 640 px  solo los talones; al tocar uno, el puente y las prendas suben en una hoja (`<Modal>`).
- */
-export function modoDeMesa(ancho: number): ModoDeMesa {
-  if (ancho >= 1000) return "tres";
-  if (ancho >= 700) return "dos";
-  return "hoja";
 }

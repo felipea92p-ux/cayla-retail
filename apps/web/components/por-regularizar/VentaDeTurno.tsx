@@ -39,7 +39,10 @@ export function VentaDeTurno({
   onCorregir: () => void;
 }) {
   const { dia, hora } = diaYHoraLima(venta.vendidoEn);
-  const vencida = estaVencida(venta.vendidoEn, ahora);
+  // «Vencida» es de lo que sigue pendiente; lo ya resuelto no vence. Y lo anotado solo se corrige donde la base lo deja: pendiente o
+  // cerrada sin prenda (ADR-0369; una regularizada ya dice qué prenda era).
+  const vencida = venta.estado === "pendiente" && estaVencida(venta.vendidoEn, ahora);
+  const corregible = venta.estado === "pendiente" || venta.estado === "cerrada_sin_prenda";
   return (
     <section className="vsr-vt vd-placa" data-compacta={compacta ? "" : undefined} data-guia="regularizar.venta" aria-label="La venta de turno">
       <div className="vsr-vt-cab">
@@ -55,18 +58,18 @@ export function VentaDeTurno({
       </span>
       <h3 className="vsr-vt-cat">{venta.categoria || venta.descripcion}</h3>
       <div className="vsr-vt-datos">
-      <Pares>
-        {venta.talla && (
-          <ParDato rotulo="Talla" grande>
-            {venta.talla}
-          </ParDato>
-        )}
-        {venta.color && (
-          <ParDato rotulo="Color" grande>
-            {venta.color}
-          </ParDato>
-        )}
-      </Pares>
+        <Pares>
+          {venta.talla && (
+            <ParDato rotulo="Talla" grande>
+              {venta.talla}
+            </ParDato>
+          )}
+          {venta.color && (
+            <ParDato rotulo="Color" grande>
+              {venta.color}
+            </ParDato>
+          )}
+        </Pares>
       </div>
       <p className="vsr-vt-precio">
         {soles(venta.precioCobrado)}
@@ -76,9 +79,11 @@ export function VentaDeTurno({
       {/* Por qué la anotó a mano (20261106233000): las de antes no lo tienen y no dicen nada. */}
       {venta.motivo && <p className="vsr-vt-quien" data-motivo-sin-registrar>Por qué a mano: {venta.motivo}</p>}
       <LineaCorregida fila={venta} />
-      <button type="button" onClick={onCorregir} disabled={bloqueado} className="btn-cayla btn-enlace self-start text-detalle">
-        Corregir lo anotado
-      </button>
+      {corregible && (
+        <button type="button" onClick={onCorregir} disabled={bloqueado} className="btn-cayla btn-enlace self-start text-detalle">
+          Corregir lo anotado
+        </button>
+      )}
     </section>
   );
 }
