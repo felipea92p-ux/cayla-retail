@@ -32,7 +32,7 @@ export type PrendaParaRegularizar = {
 };
 
 /** Lo de una venta sin registrar que sirve para compararla con una prenda. */
-export type VentaParaCalzar = { categoria: string; talla: string; color: string; precioCobrado: number };
+export type VentaParaCalzar = { categoria: string; talla: string; color: string; precioCobrado: number; motivoClave?: string | null };
 
 /** Unidades libres por prenda en la tienda de la venta; `null` si no se pudo leer. */
 export type Disponible = ReadonlyMap<string, number> | null;
@@ -45,6 +45,9 @@ export type Disponible = ReadonlyMap<string, number> | null;
 export type Calce = { categoria: boolean; talla: boolean; color: boolean; precio: boolean; puntos: 0 | 1 | 2 | 3; todo: boolean };
 
 const igual = (a: string, b: string) => clave(a) === clave(b);
+
+/** «El sistema dice que no hay» (`MOTIVOS_SIN_REGISTRAR`, 20261106233000): la prenda de la venta casi seguro figura con 0. */
+export const MOTIVO_SISTEMA_SIN_STOCK = "sistema_sin_stock";
 
 /** Compara sin mayúsculas ni tildes («Azul noche» = «azul noche»); el precio, a céntimos, contra el precio de la prenda en esa tienda. */
 export function calceDe(venta: VentaParaCalzar, prenda: Pick<PrendaParaRegularizar, "categoria" | "talla" | "color" | "precio">): Calce {
@@ -72,11 +75,15 @@ const aCandidata = (venta: VentaParaCalzar, prenda: PrendaParaRegularizar, dispo
   diferencia: diferenciaDe(venta, prenda),
 });
 
-/** El orden en que se ofrecen: las que más calzan primero, y entre iguales las que tienen unidades; después por nombre (estable). */
-function ordenDeOferta(a: Candidata, b: Candidata): number {
+/**
+ * El orden en que se ofrecen: las que más calzan primero, y entre iguales las que tienen unidades; después por nombre (estable).
+ * Si caja anotó «El sistema dice que no hay» (`sistema_sin_stock`, innovación ventas-sin-registrar#4), tener unidades NO adelanta: la
+ * prenda de esa venta casi seguro figura con 0, y castigarla la mandaba al fondo.
+ */
+function ordenDeOferta(a: Candidata, b: Candidata, pesaElStock = true): number {
   return (
     b.calce.puntos - a.calce.puntos ||
-    Number((b.disponible ?? 0) > 0) - Number((a.disponible ?? 0) > 0) ||
+    (pesaElStock ? Number((b.disponible ?? 0) > 0) - Number((a.disponible ?? 0) > 0) : 0) ||
     a.prenda.nombre.localeCompare(b.prenda.nombre, "es") ||
     a.prenda.id.localeCompare(b.prenda.id)
   );
@@ -86,7 +93,7 @@ function ordenDeOferta(a: Candidata, b: Candidata): number {
 export function candidatasDe(venta: VentaParaCalzar, prendas: readonly PrendaParaRegularizar[], disponible: Disponible, tope = 6): Candidata[] {
   return prendas
     .map((p) => aCandidata(venta, p, disponible))
-    .sort(ordenDeOferta)
+    .sort((a, b) => ordenDeOferta(a, b, venta.motivoClave !== MOTIVO_SISTEMA_SIN_STOCK))
     .slice(0, tope);
 }
 

@@ -43,7 +43,7 @@ describe("la mesa: «¿Cómo estaba?» se SUGIERE, nunca se elige sola", () => {
   });
 
   it("la deducción llega al puente solo para mostrarse", () => {
-    expect(MESA).toContain("const deducida = deduccionPara(libro, sel, prenda?.id ?? null);");
+    expect(MESA).toContain("const deducida = deduccionPara(libroConLaElegida, sel, prenda?.id ?? null);");
     expect(MESA).toContain("deducida={deducida}");
   });
 

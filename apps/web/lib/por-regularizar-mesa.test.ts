@@ -88,6 +88,17 @@ describe("candidatasDe", () => {
   });
 });
 
+describe("el motivo de caja ordena las candidatas", () => {
+  it("con «El sistema dice que no hay», tener unidades no adelanta: la de 0 no se va al fondo", () => {
+    const stockAlReves = new Map([["c1", 2], ["c2", 0]]);
+    expect(candidatasDe(casaca, [prendas[0], prendas[1]], stockAlReves).map((c) => c.prenda.id)).toEqual(["c1", "c2"]);
+    expect(candidatasDe({ ...casaca, motivoClave: "sistema_sin_stock" }, [prendas[0], prendas[1]], stockAlReves).map((c) => c.prenda.id)).toEqual(["c2", "c1"]); // por nombre: Andina, Pampa
+  });
+  it("con otro motivo, el orden de siempre", () => {
+    expect(candidatasDe({ ...casaca, motivoClave: "pistola_no_lee" }, [prendas[0], prendas[1]], new Map([["c1", 2], ["c2", 0]])).map((c) => c.prenda.id)).toEqual(["c1", "c2"]);
+  });
+});
+
 describe("sugeridaDe", () => {
   it("una sola que calza en los tres datos y tiene unidades: esa", () => {
     expect(sugeridaDe(lentes, prendas, stock)?.id).toBe("l1");

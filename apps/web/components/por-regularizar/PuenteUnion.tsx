@@ -201,7 +201,16 @@ export function PuenteUnion({
           <CampoGuiado id="forma" guia={guia} titulo="¿Cómo estaba esta prenda en el sistema?" retiene="fila">
             <div className="vsr-formas" data-guia="regularizar.formas" role="group" aria-label="Cómo estaba esta prenda en el sistema">
               {(["ya_registrada", "llego_nueva"] as const).map((f) => (
-                <button key={f} type="button" className="vsr-forma" aria-pressed={forma === f} onClick={() => onForma(f)} disabled={guardando || hecho}>
+                <button
+                  key={f}
+                  type="button"
+                  className="vsr-forma"
+                  aria-pressed={forma === f}
+                  onClick={() => onForma(f)}
+                  // Con 0 libres, «Perdió la etiqueta» no tiene de dónde descontar: la base la rechaza (`prenda_sin_stock_para_descontar`).
+                  // Se dice antes, en la opción, en vez de dejar que falle al guardar (innovación ventas-sin-registrar#4).
+                  disabled={guardando || hecho || (f === "ya_registrada" && disponible === 0)}
+                >
                   {f === "ya_registrada" ? <Tag aria-hidden /> : <Box aria-hidden />}
                   <span>
                     <b>
@@ -209,7 +218,7 @@ export function PuenteUnion({
                       {/* Marcada, NO elegida: la respuesta la da la persona (contestar mal descuenta dos veces o deja una fantasma). */}
                       {deducida?.forma === f && <span className="vsr-forma-sug">Sugerida</span>}
                     </b>
-                    <small>{FORMAS[f].detalle}</small>
+                    <small>{f === "ya_registrada" && disponible === 0 ? "No hay unidades libres de esta prenda para descontar" : FORMAS[f].detalle}</small>
                   </span>
                 </button>
               ))}

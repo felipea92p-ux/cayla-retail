@@ -18,6 +18,7 @@ import { estaEscribiendo } from "@/components/alta-producto/useGuiaAlta";
 import { TalonVenta } from "./TalonVenta";
 import { PanelPrendas } from "./PanelPrendas";
 import { PuenteUnion } from "./PuenteUnion";
+import { useLibroDeLaElegida } from "./useLibroDeLaElegida";
 import { VentaDeTurno } from "./VentaDeTurno";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HilosMesa } from "./HilosMesa";
@@ -151,7 +152,10 @@ export function MesaRegularizar({
   const prenda = prendaId ? (prendas.find((p) => p.id === prendaId) ?? null) : null;
   const unidadesDeLaPrenda = prenda && disponibleDeSede ? (disponibleDeSede.get(prenda.id) ?? 0) : null;
   // «¿Cómo estaba?» deducido del libro de ESA prenda en la tienda de la venta (ADR-0328 act. 5): una sugerencia, nunca una elección.
-  const deducida = deduccionPara(libro, sel, prenda?.id ?? null);
+  // Si la prenda elegida no vino en el libro de siempre (tiene 0 libres), se pide la suya (20261130165000, innovación #6).
+  const enElLibro = Boolean(sel && prenda && libro?.[sel.id]?.[prenda.id]);
+  const libroConLaElegida = useLibroDeLaElegida(libro, sel?.id ?? null, prenda?.id ?? null, prenda !== null && !enElLibro);
+  const deducida = deduccionPara(libroConLaElegida, sel, prenda?.id ?? null);
   // Lo que `regularizar_prenda` va a rechazar (20261004204000), dicho antes del botón con la misma frase de la base: una prenda que nunca
   // entró a esa tienda (se pregunta solo por la que no tiene unidades libres). Solo avisa: no cambia la guía ni el botón.
   const sinCargar = usePrendaSinCargar(prenda?.id ?? null, sel?.ubicacionId ?? null, prenda !== null && !(unidadesDeLaPrenda !== null && unidadesDeLaPrenda > 0));

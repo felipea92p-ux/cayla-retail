@@ -43,6 +43,8 @@ export type FilaPorRegularizar = {
   diferencia: number | null;
   /** Por qué la caja la anotó a mano, dicho en palabras («La pistola no la lee»). `null`: venta de antes del 2026-11-06 o sin motivo. */
   motivo: string | null;
+  /** El mismo motivo, como lo guarda la base (`sistema_sin_stock`, `pistola_no_lee`…): para las reglas, no para mostrar. */
+  motivoClave: string | null;
 };
 
 const COLUMNAS = `id, venta_item_id, ubicacion_id, descripcion, categoria_id, talla_id, color_codigo, precio_cobrado, vendido_por, vendido_en, estado, forma, diferencia,
@@ -142,6 +144,7 @@ export async function getPorRegularizar(ubicacionId: string | null, ahora: Date 
     forma: f.forma as FilaPorRegularizar["forma"],
     diferencia: f.diferencia === null ? null : Number(f.diferencia),
     motivo: textoDeMotivo(motivos.get(f.id)?.motivo, motivos.get(f.id)?.detalle),
+    motivoClave: motivos.get(f.id)?.motivo ?? null,
   });
   return filas.map(aFila);
 }
