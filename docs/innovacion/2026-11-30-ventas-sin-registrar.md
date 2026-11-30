@@ -356,3 +356,19 @@ Visión, impacto 4, esfuerzo L, confianza Baja (de la mirada A12).
 - (D) Costo de Vercel y Supabase de un cron y un push más (ADR-0648): se asume despreciable frente a los 15 crons actuales, sin medir.
 - (D) Las 8 migraciones que parchan regularizar_prenda por ancla: solo se leyó la versión original y la de 20261004204000.
 - (D) Cifras reales de producción de la cola (solo las del contexto: TRU llegó a 78 en octubre).
+
+## Línea base de la cola (producción, 2026-11-30, antes de «Una a la vez»)
+
+Medida con `scripts/regularizar/salud-cola.sql` (solo lectura, últimas 10 semanas, semanas de lunes a domingo en hora de Lima). Se repite a
+las 2 y 4 semanas de publicar el rediseño.
+
+| Sede | Entradas por semana (oct–nov) | Regularizadas en 10 semanas | Cerradas en bloque | Pendientes hoy |
+|---|---|---|---|---|
+| Tienda AQP | 34 a 174 (≈ 50 en noviembre) | 0 | 665 (semanas del 5-oct y 2-nov) | 150 |
+| Tienda TRU | 41 a 236 (≈ 55 en noviembre) | 8 (5 la semana del 5-oct, 3 hoy) | 568 (semanas del 5-oct y 2-nov) | 190 |
+| Tienda LIM | 0 a 1 | 0 | 0 | 1 |
+
+**Lo que dice:** la mesa casi no se usa. En diez semanas se identificaron 8 de unas 1.600 ventas sin registrar; todo lo demás se cerró en
+bloque sin prenda (ADR-0334), así que su stock nunca bajó en la prenda correcta y su costo es estimado. La cola vuelve a crecer ~50 por
+semana por tienda. La meta del rediseño no es «más rápido»: es que se use. La primera medida que importa es **regularizadas por semana**
+(hoy 0) y **pendientes al cierre de semana** (hoy 150 y 190); la edad y el tiempo por venta solo dirán algo cuando haya regularizaciones.
