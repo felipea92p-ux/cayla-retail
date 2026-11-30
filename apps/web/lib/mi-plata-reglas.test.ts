@@ -53,6 +53,7 @@ import {
   nombreDelDia,
   PASOS_CORTOS_DE_LA_RONDA,
   coincideConLaBusqueda,
+  diasConCifras,
 } from "./mi-plata-reglas";
 import type { MovimientoCompradora } from "./mi-plata-reglas";
 import type { CuentaOpcion } from "./fondos-reglas";
@@ -411,9 +412,9 @@ describe("el resto del día de compras (actividad 5)", () => {
 
 describe("el estado de lo anotado, dicho por quién lo hace", () => {
   it("pendiente lo hace Compras; hecho, está en los libros (o confirmada, la plata)", () => {
-    expect(estadoParaLaCompradora("compra", true).texto).toBe("Compras la revisa");
+    expect(estadoParaLaCompradora("compra", true).texto).toBe("En revisión");
     expect(estadoParaLaCompradora("compra", false).texto).toBe("En los libros");
-    expect(estadoParaLaCompradora("gasto", true).texto).toBe("Compras lo revisa");
+    expect(estadoParaLaCompradora("gasto", true).texto).toBe("En revisión");
     expect(estadoParaLaCompradora("gasto", false).detalle).toBe("Compras ya lo pasó a los libros");
     expect(estadoParaLaCompradora("plata", true).texto).toBe("Compras la confirma");
     expect(estadoParaLaCompradora("plata", false).texto).toBe("Confirmada");
@@ -453,9 +454,9 @@ describe("Mi plata rediseñada (maqueta compras-formidable-2026-10)", () => {
     const { actuales } = movimientosDeLaCompradora(p);
     const [andina, yape, rosa, taxi] = actuales;
     expect([andina.titulo, andina.detalle, andina.entra]).toEqual(["Compra a Andina", "1 prenda · Boleta · falta mandar a LIM", false]);
-    expect([rosa.detalle, rosa.estado.texto, rosa.estado.pendiente]).toEqual(["35 prendas · Factura · AQP", "Compras la revisa", true]);
+    expect([rosa.detalle, rosa.estado.texto, rosa.estado.pendiente]).toEqual(["35 prendas · Factura · AQP", "En revisión", true]);
     expect([yape.titulo, yape.detalle, yape.entra, yape.estado.texto]).toEqual(["Te yapearon", "Yape o Plin · con foto", true, "Compras la confirma"]);
-    expect([taxi.titulo, taxi.icono, taxi.detalle, taxi.estado.texto]).toEqual(["Taxi", "taxi", "Sin papel", "Compras lo revisa"]);
+    expect([taxi.titulo, taxi.icono, taxi.detalle, taxi.estado.texto]).toEqual(["Taxi", "taxi", "Sin papel", "En revisión"]);
   });
 
   it("la marca primero (ADR-0644): con marcas, son el título y el proveedor baja al detalle; sin ellas, «Compra a …»", () => {
@@ -537,7 +538,7 @@ describe("Mi plata rediseñada (maqueta compras-formidable-2026-10)", () => {
     // Nada usado, casi nada, todo y de más.
     expect(usoDeLaPlata({ dieron: 800, compraste: 0, gastaste: 0, antes: 0 })).toMatchObject({ pct: 0, texto: "Sin usar" });
     expect(usoDeLaPlata({ dieron: 5000, compraste: 10, gastaste: 0, antes: 0 })).toMatchObject({ pct: 0, texto: "Usaste menos del 1 %" });
-    expect(usoDeLaPlata({ dieron: 100, compraste: 100, gastaste: 0, antes: 0 })).toMatchObject({ pct: 100, texto: "Usaste todo" });
+    expect(usoDeLaPlata({ dieron: 100, compraste: 100, gastaste: 0, antes: 0 })).toMatchObject({ pct: 100, texto: "Usaste todo: pide más plata" });
     expect(usoDeLaPlata({ dieron: 100, compraste: 130, gastaste: 20, antes: 0 })).toMatchObject({ pct: 100, texto: "Usaste todo" });
     // Sin ronda (la cuenta es null) o sin nada dado ni de antes: no hay qué medir.
     expect(usoDeLaPlata(null)).toBeNull();
@@ -730,7 +731,7 @@ describe("el historial por ronda (Felipe 2026-10-23)", () => {
     ]);
     // Algo sin pasar a los libros y ningún cierre aparte.
     const sinCierre = ultimaRondaDelHistorial(h.filter((e) => e.clave !== "cierre-r2"))!;
-    expect([sinCierre.estado.texto, sinCierre.estado.pendiente]).toEqual(["Compras la revisa", true]);
+    expect([sinCierre.estado.texto, sinCierre.estado.pendiente]).toEqual(["En revisión", true]);
     // «Antes de las rondas» no es una ronda: no se destaca.
     expect(ultimaRondaDelHistorial(h.filter((e) => e.clave === "ronda-sin-ronda"))).toBeNull();
     expect(ultimaRondaDelHistorial([])).toBeNull();
@@ -822,11 +823,34 @@ describe("Mis compras compacta (maqueta mis-compras-compacto-2026-11, Felipe 202
       paso: 2,
       titulo: "Manda 1 prenda a TRU",
       mandar: "Mandar",
+      de: "De Rosa",
     });
     const dos = loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [tienda("Tienda TRU", 4, ["a", "b"]), tienda("Tienda AQP", 3, ["c"]), tienda("Tienda LIM", 0, [])] });
     expect(dos).toMatchObject({ titulo: "Manda 7 prendas: 4 a TRU y 3 a AQP", mandar: "Mandar" });
     expect(loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [] })).toMatchObject({ paso: 3, titulo: "Todo está mandado", mandar: null });
     expect(loQueSigue({ ronda: { abierta: { ...abierta, compras: 0 }, ultimaCerrada: null }, porMandar: [] })).toMatchObject({ paso: 1, mandar: null });
+  });
+
+  it("lo que sigue dice de quién son las prendas: sin repetir, hasta dos y el resto contado; sin mandar, nada", () => {
+    const de = (...proveedores: string[]) => ({
+      tiendaId: "tru",
+      tienda: "Tienda TRU",
+      unidades: proveedores.length,
+      prendas: proveedores.map((proveedor, i) => ({ papelId: String(i), proveedor, nombre: "Blusa", cantidad: 1 })),
+    });
+    const sigue = (...p: string[]) => loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [de(...p)] })?.de;
+    expect(sigue("Rosa Quispe", "Rosa Quispe")).toBe("De Rosa Quispe");
+    expect(sigue("Rosa Quispe", "Temu")).toBe("De Rosa Quispe y Temu");
+    expect(sigue("Rosa Quispe", "Temu", "Jirish", "Krisstell")).toBe("De Rosa Quispe, Temu y 2 más");
+    expect(loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [] })?.de).toBeNull();
+  });
+
+  it("las cifras de cada día, solo si la plata se movió en más de un día", () => {
+    const dia = (compraste: number, teDieron = 0, gastaste = 0) => ({ compraste, teDieron, gastaste });
+    expect(diasConCifras([dia(0), dia(4738, 4738)])).toBe(false);
+    expect(diasConCifras([dia(100), dia(4738, 4738)])).toBe(true);
+    expect(diasConCifras([dia(0, 0, 20), dia(0, 50)])).toBe(true);
+    expect(diasConCifras([])).toBe(false);
   });
 
   const mov = (clave: string, tipo: MovimientoCompradora["tipo"], creadoEn: string, valor: number, pendiente = false): MovimientoCompradora => ({

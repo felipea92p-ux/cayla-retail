@@ -717,7 +717,8 @@ export function estadoParaLaCompradora(que: "compra" | "gasto" | "plata", pendie
   }
   const la = que === "compra" ? "la" : "lo";
   return pendiente
-    ? { texto: `Compras ${la} revisa`, detalle: `Ya bajó de tu plata; Compras ${la} pasa a los libros` }
+    ? // «En revisión» (prueba ciega 2026-11-30): «Compras la revisa» se leía como si «Compras» fuera ella; quién la revisa va en el detalle.
+      { texto: "En revisión", detalle: `Ya bajó de tu plata; Compras ${la} pasa a los libros` }
     : { texto: "En los libros", detalle: `Compras ya ${la} pasó a los libros` };
 }
 
@@ -747,7 +748,8 @@ export function usoDeLaPlata(cuenta: { dieron: number; compraste: number; gastas
   const usado = redondear(cuenta.compraste + cuenta.gastaste);
   const pct = Math.min(100, Math.max(0, Math.floor((usado / base) * 100)));
   // Palabras precisas (Felipe 2026-11-30: «evitar texto innecesario»): la cifra grande y las tres columnas ya dicen de qué plata se habla.
-  const texto = usado <= 0.004 ? "Sin usar" : usado >= base - 0.004 ? "Usaste todo" : pct < 1 ? "Usaste menos del 1 %" : `Usaste el ${pct} %`;
+  // Sin plata, qué hacer (prueba ciega 2026-11-30: «¿puedo seguir comprando o pido más?»); pasada de la base, la nota de «tienes» ya lo dice.
+  const texto = usado <= 0.004 ? "Sin usar" : usado >= base - 0.004 ? (usado > base + 0.004 ? "Usaste todo" : "Usaste todo: pide más plata") : pct < 1 ? "Usaste menos del 1 %" : `Usaste el ${pct} %`;
   return { pct, usado, base, texto };
 }
 
@@ -997,6 +999,11 @@ export function loQueSigue(plata: Pick<MiPlata, "ronda" | "porMandar">): {
   titulo: string;
   /** El botón de «Mandar a …» (solo en el paso de mandar): el que abre la hoja «Mandar a la tienda». */
   mandar: string | null;
+  /**
+   * De qué compras son las prendas que faltan mandar («De Rosa Quispe»), con el mismo nombre que la lista («Compra a Rosa Quispe»): la prueba
+   * ciega del 2026-11-30 leía «Manda 1 prenda a TRU» y no sabía cuál. Hasta dos proveedores; más, «y N más».
+   */
+  de: string | null;
 } | null {
   if (!plata.ronda.abierta) return null;
   const paso = pasoDeLaRonda(plata);
@@ -1009,10 +1016,18 @@ export function loQueSigue(plata: Pick<MiPlata, "ronda" | "porMandar">): {
       paso,
       titulo: una ? `Manda ${prendas} a ${siglaTienda(una.tienda)}` : `Manda ${prendas}: ${listaDicha(con.map((t) => `${t.unidades} a ${siglaTienda(t.tienda)}`))}`,
       mandar: "Mandar",
+      de: deQuienEs(con),
     };
   }
-  if (paso === 3) return { paso, titulo: "Todo está mandado", mandar: null };
-  return { paso: 1, titulo: "Anota lo que compras", mandar: null };
+  if (paso === 3) return { paso, titulo: "Todo está mandado", mandar: null, de: null };
+  return { paso: 1, titulo: "Anota lo que compras", mandar: null, de: null };
+}
+
+function deQuienEs(porMandar: readonly PorMandar[]): string | null {
+  const proveedores = [...new Set(porMandar.flatMap((t) => t.prendas.map((p) => nombreSinSociedad(p.proveedor))).filter(Boolean))];
+  if (proveedores.length === 0) return null;
+  const vistos = proveedores.length > 2 ? [...proveedores.slice(0, 2), `${proveedores.length - 2} más`] : proveedores;
+  return `De ${listaDicha(vistos)}`;
 }
 
 /** El filtro de «En esta ronda»: todo, o solo las compras, la plata que le dieron o lo que gastó en otra cosa. */
@@ -1094,6 +1109,14 @@ export function diasDeLaLista(movimientos: readonly MovimientoCompradora[], hoy:
   return dias;
 }
 
+/**
+ * ¿La cabecera de cada día dice lo que compró, le dieron y gastó ese día? Solo si la plata se movió en más de un día: si toda pasó el mismo día,
+ * sus cifras son las de la tarjeta de plata y la prueba ciega del 2026-11-30 las leyó como un dato repetido.
+ */
+export function diasConCifras(dias: readonly Pick<DiaDeLaLista, "compraste" | "teDieron" | "gastaste">[]): boolean {
+  return dias.filter((d) => d.compraste > 0 || d.teDieron > 0 || d.gastaste > 0).length > 1;
+}
+
 /** ¿La fila tiene lo que se busca? Sin tildes ni mayúsculas, en el título, sus piezas, su monto y lo de su envío. Vacío: todas. */
 export function coincideConLaBusqueda(m: Pick<MovimientoCompradora, "titulo" | "partes" | "monto" | "envio">, busqueda: string): boolean {
   const q = plano(busqueda.trim());
@@ -1169,7 +1192,7 @@ export function ultimaRondaDelHistorial(historial: readonly EntradaHistorial[]):
   const estado = cierre
     ? cierre.estado
     : ronda.pendiente
-      ? { texto: "Compras la revisa", detalle: "Compras todavía pasa algo de esta ronda a los libros", pendiente: true }
+      ? { texto: "En revisión", detalle: "Compras todavía pasa algo de esta ronda a los libros", pendiente: true }
       : { texto: "Todo al día", detalle: "Compras ya pasó todo de esta ronda a los libros", pendiente: false };
   const comoCerro = cierre ? `${cierre.titulo} ${cierre.monto}` : (ronda.cierre ?? "No hubo plata que mover.");
   return { ronda, cierre, estado, comoCerro, resto: historial.filter((e) => e !== ronda && e !== cierre) };

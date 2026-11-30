@@ -18,7 +18,7 @@ export default async function ApuntarBolsaPage() {
     <div className="flex flex-col gap-6">
       <EncabezadoPagina
         sede={persona.ubicacionEtiqueta}
-        titulo="Apuntar una bolsa"
+        titulo="Anotar una compra"
         subtitulo="Lo de la bolsa que sale de Lima: el ticket, la marca, la tienda y su sticker."
         volver={<Volver href="/compras/mi-plata" a="Mis compras" />}
       />

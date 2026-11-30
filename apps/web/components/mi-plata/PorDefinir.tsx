@@ -30,6 +30,7 @@ import {
   definirParaBase,
   detalleDelModelo,
   partesDelModelo,
+  proveedorEnElNombre,
   faltasDelModelo,
   gananciaDefinida,
   textoAvisoPorDefinir,
@@ -69,16 +70,20 @@ export function PorDefinir({
           <p className="text-sm font-semibold leading-tight text-tinta">{m.nombre}</p>
           <p className="mt-0.5 flex flex-wrap gap-x-3 text-detalle text-secundario">
             <span>{m.cantidad === 1 ? "1 prenda" : `${m.cantidad} prendas`}</span>
-            {/* Sin el proveedor: casi siempre ya está en el nombre («Chompas navideñas Temu»). */}
-            {partesDelModelo(m)
-              .filter((d) => d !== m.proveedor)
-              .map((d) => (
-              <span key={d}>{d}</span>
-            ))}
+            {/* El proveedor, con el nombre que tiene en la lista («De Rosa Quispe»), salvo que ya esté en el nombre («Chompas navideñas Temu»):
+                la prueba ciega del 2026-11-30 no sabía que «Mercadería de Rosa» era la «Compra a Rosa Quispe» de la lista. */}
+            {partesDelModelo(m).map((d) =>
+              d === m.proveedor ? (
+                proveedorEnElNombre(m) ? null : <span key={d}>De {d}</span>
+              ) : (
+                <span key={d}>{d}</span>
+              ),
+            )}
           </p>
           <span className="mt-1.5 flex flex-wrap gap-1.5">
             {faltasDelModelo(m).map((f) => (
-              <Chip key={f} tono="ambar" title={f === "Sin categoría" ? "Todavía no se sabe qué es" : "A la espera de precio sugerido"}>
+              // Neutro, no ámbar: es opcional, y en ámbar se leía como un error suyo (prueba ciega 2026-11-30).
+              <Chip key={f} tono="neutro" title={f === "Sin categoría" ? "Todavía no se sabe qué es" : "A la espera de precio sugerido"}>
                 {f}
               </Chip>
             ))}

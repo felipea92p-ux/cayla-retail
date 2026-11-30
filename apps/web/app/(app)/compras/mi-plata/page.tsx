@@ -4,7 +4,7 @@ import { getBancosParaPlata, getCuentasParaDevolver, getMiPlata, getMisEnvios } 
 import { getMarcasDeCompras } from "@/lib/marcas-de-compras";
 import { codigosPorCompra, enviosDeLaFila, rondasConEnvios } from "@/lib/mis-envios-reglas";
 import { hoyLima } from "@/lib/fechas-lima";
-import { PASOS_DE_LA_RONDA, desdeRonda, historialDeLaCompradora, movimientosDeLaCompradora, pasoDeLaRonda, tituloDeLaLista, ultimaRondaDelHistorial } from "@/lib/mi-plata-reglas";
+import { PASOS_DE_LA_RONDA, historialDeLaCompradora, movimientosDeLaCompradora, pasoDeLaRonda, tituloDeLaLista, ultimaRondaDelHistorial } from "@/lib/mi-plata-reglas";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { Vacio } from "@/components/ui/Vacio";
 import { BotonVer } from "@/components/ui/BotonDescargar";
@@ -62,14 +62,14 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
         sede={persona.ubicacionEtiqueta}
         titulo="Mis compras"
         subtitulo="Lo que tienes para comprar, lo que compraste y lo que mandas a la tienda."
-        // Con la ronda abierta, su número va aquí una sola vez (maqueta mis-compras-compacto-2026-11, Felipe 2026-11-30: salía en el camino, en
-        // la billetera y en la lista). Mis envíos, a un toque: ahí viven los códigos de antes.
+        // Qué es una ronda, una vez y detrás del «?» (prueba ciega 2026-11-30: «¿un periodo, un pedido, un presupuesto?»; Felipe aprobó dejar la palabra).
+        ayuda="Una ronda va desde que te dan plata para comprar hasta que mandas todo a las tiendas y la cierras: ahí se ve si te sobró o te falta."
+        // Mis envíos, a un toque: ahí viven los códigos de antes. El número de la ronda va en la tarjeta de su plata (prueba ciega 2026-11-30).
         // Con la ronda abierta, las rondas anteriores también van a un toque, a la izquierda de Mis envíos (Felipe 2026-11-30): en la mesa eran
         // una tarjeta más. Sin ronda abierta siguen en la pantalla, porque ahí son lo que hay que ver.
         acciones={
           rondaAbierta || (plata?.persona && envios !== null && envios.length > 0) ? (
             <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
-              {rondaAbierta && <RondaEnCabecera texto={rondaAbierta.texto} desde={desdeRonda(rondaAbierta.abiertaEn, hoy, false)} />}
               {rondaAbierta && anteriores.length > 0 && (
                 <BotonVer href="/compras/mi-plata/rondas" guia="mi-plata.historial">
                   {/* En el celular, la palabra corta: así entra al lado de «Mis envíos» en una fila. */}
@@ -154,17 +154,5 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
         </div>
       )}
     </div>
-  );
-}
-
-/** El número de la ronda abierta y desde cuándo, junto al título (maqueta mis-compras-compacto-2026-11): el único lugar donde se dice. */
-function RondaEnCabecera({ texto, desde }: { texto: string; desde: string | null }) {
-  return (
-    <span className="vd-gota inline-flex h-10 min-w-0 max-w-full items-center gap-2.5 rounded-full px-4 text-detalle" data-guia="mi-plata.ronda">
-      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-verde" />
-      <b className="whitespace-nowrap font-semibold text-tinta">Ronda {texto}</b>
-      {/* El punto verde ya dice que está abierta; la hora vive en «Cerrar mi ronda». */}
-      {desde && <span className="min-w-0 truncate text-secundario">{desde}</span>}
-    </span>
   );
 }

@@ -54,6 +54,7 @@ export function LoQueSigue({
       <div className="min-w-0">
         <p className="label-cayla text-xs text-tenue">Lo que sigue</p>
         <h2 className="mt-1 text-balance font-serif text-[1.75rem] leading-tight text-tinta">{s.titulo}</h2>
+        {s.de && <p className="mt-1 text-sm text-secundario">{s.de}</p>}
       </div>
       {avance && (
         <div className="flex flex-col gap-1.5">
@@ -71,6 +72,9 @@ export function LoQueSigue({
             </span>
           </Boton>
         )}
+        {/* Mientras falte mandar no se puede cerrar: el botón espera a que todo esté mandado (prueba ciega 2026-11-30: «¿puedo cerrar sin
+            mandar?»). Antes se veía y la hoja que abría decía «Antes, manda». */}
+        {s.paso !== 2 && (
         <BotonCerrarRonda
           plata={plata}
           envios={envios}
@@ -79,6 +83,7 @@ export function LoQueSigue({
           peso={s.paso === 3 ? "primario" : "fantasma"}
           className="max-lg:w-full"
         />
+        )}
       </div>
     </section>
   );

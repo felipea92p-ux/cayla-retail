@@ -2359,7 +2359,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.sigue",
       opcional: true,
       titulo: "Lo que sigue",
-      texto: "Lo que te toca ahora en tu ronda, dicho en una frase y con su botón: mandar las prendas a una tienda o cerrar la ronda. «Cerrar mi ronda» siempre está aquí.",
+      texto: "Lo que te toca ahora en tu ronda, dicho en una frase y con su botón: mandar las prendas a una tienda (y de qué compra son) o cerrar la ronda. «Cerrar mi ronda» aparece cuando ya mandaste todo.",
     },
     {
       id: "abrir-ronda",
@@ -2394,7 +2394,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.ronda",
       opcional: true,
       titulo: "Tu ronda abierta",
-      texto: "El número de tu ronda de compras y desde cuándo está abierta. Todo lo que anotes queda en ella hasta que la cierres, aunque dure varios días.",
+      texto: "El número de tu ronda de compras, en la tarjeta de tu plata. Todo lo que anotes queda en ella hasta que la cierres, aunque dure varios días.",
     },
     {
       id: "revisando",
@@ -2407,8 +2407,8 @@ export const GUIA_MI_PLATA: Guia = {
       id: "compre",
       ancla: "mi-plata.compre",
       opcional: true,
-      titulo: "Apuntar una bolsa",
-      texto: "Cuando le compras a un proveedor, tócalo y apunta la bolsa: la foto del ticket, la marca, el total, la tienda y el número del sticker.",
+      titulo: "Anotar una compra",
+      texto: "Cuando le compras a un proveedor, tócalo y anota la bolsa: la foto del ticket, la marca, el total, la tienda y el número del sticker.",
     },
     {
       id: "me-dieron",
@@ -2588,7 +2588,7 @@ export const GUIA_MI_PLATA: Guia = {
       opcional: true,
       preparar: [{ tipo: "escape" }],
       titulo: "En esta ronda",
-      texto: "Todo lo de tu ronda, día por día: lo que compraste y gastaste (con −) y la plata que te dieron (con +, en verde; varias seguidas van juntas). Cada fila dice quién la revisa y si falta mandarla (ámbar). Tócala para ver qué hará Compras o corregir una compra o un gasto pendiente.",
+      texto: "Todo lo de tu ronda, día por día: lo que compraste y gastaste (con −) y la plata que te dieron (con +, en verde; varias seguidas van juntas). Cada fila dice si está en revisión y si falta mandarla (ámbar). Tócala para ver qué hará Compras o corregir una compra o un gasto pendiente.",
     },
     {
       id: "filtro",
@@ -2713,11 +2713,11 @@ export const GUIA_HISTORIAL_RONDAS: Guia = {
   ],
 };
 
-// ADR-0721: «Apuntar una bolsa», la compra por bolsas que reemplaza a «Apunte de compras» en la mesa de la ronda.
+// ADR-0721: «Anotar una compra» (antes «Apuntar una bolsa», Felipe 2026-11-30), la compra por bolsas que reemplaza a «Apunte de compras» en la mesa de la ronda.
 export const GUIA_APUNTAR_BOLSA: Guia = {
   id: "compras.mi-plata.bolsa",
   ruta: "/compras/mi-plata/bolsa",
-  titulo: "Apuntar una bolsa",
+  titulo: "Anotar una compra",
   resumen: "Lo de la bolsa que sale de Lima: el ticket, la marca, la tienda y su sticker.",
   pasos: [
     {

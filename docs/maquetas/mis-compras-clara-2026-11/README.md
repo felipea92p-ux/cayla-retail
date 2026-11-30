@@ -1,7 +1,7 @@
 # Mis compras más clara (maqueta, 2026-11-30)
 
 Felipe: «¿Alguien que ve esto por primera vez sabe qué hacer?». Una prueba ciega (un agente sin contexto, mirando solo la captura) dio
-5 de 10. Esta maqueta muestra tres arreglos **probados en el código, en la rama local `claude/mis-compras-clara-codigo`, sin commit en el PR**, capturados con datos inventados:
+5 de 10. Esta maqueta muestra tres arreglos **construidos en el PR #2075** (Felipe aprobó la versión 3: «procede y sube todo»), capturados con datos inventados:
 
 1. **Qué prenda mandar:** «Lo que sigue» dice de quién es («De Rosa Quispe», `loQueSigue().de`); Por definir dice el proveedor si el nombre no
    lo lleva (`proveedorEnElNombre`).
@@ -14,3 +14,6 @@ Felipe: «¿Alguien que ve esto por primera vez sabe qué hacer?». Una prueba c
 «Compras la revisa» y «Cerrar mi ronda» oculto mientras falte mandar. La nota de la prueba baila (5, 6, 5): lo que cuenta es que 5 de las
 15 dudas de la primera prueba ya no aparecen. Quedan dudas de vocabulario que decide Felipe: «ronda», «bolsa», «Compras la revisa».
 Capturas en `capturas/` (antes y después: PC 1440 claro y oscuro, celular 375 primera pantalla y entero).
+
+**Versión 3** (aprobada): «ronda» se queda y se explica detrás del «?»; «La paga Compras»; «Usaste todo: pide más plata»; «Opcional» junto a
+Por definir en PC. Las capturas `despues-*` son de esta versión.

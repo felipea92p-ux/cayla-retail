@@ -10,6 +10,7 @@ import { AnotarPlata } from "./AnotarPlata";
 import { Billetera } from "./Billetera";
 import { ListaPorDia } from "./ListaPorDia";
 import { LoQueSigue } from "./LoQueSigue";
+import { loQueSigue } from "@/lib/mi-plata-reglas";
 import { MandarATienda } from "./MandarATienda";
 import { PlegableEnCelular } from "./PlegableEnCelular";
 import { PorDefinir } from "./PorDefinir";
@@ -51,25 +52,31 @@ export function MesaDeLaRonda({
 }) {
   const enviosRonda = envios === null ? null : enviosDeLaRonda(envios, ronda.id);
   const hayPorDefinir = porDefinir ? textoAvisoPorDefinir(porDefinir.modelos) !== null : false;
+  // Un solo negro (prueba ciega 2026-11-30): mientras «Lo que sigue» pide mandar, su botón es el negro y «Apuntar una bolsa» va como las otras dos.
+  const pideMandar = Boolean(loQueSigue(plata)?.mandar);
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,3fr)]">
-        <Billetera plata={plata} sinRonda />
-        <LoQueSigue plata={plata} envios={enviosRonda} hoy={hoy} cuentasDevolver={cuentasDevolver} />
-        <section aria-label="¿Qué hiciste?" className="grid grid-cols-3 gap-2.5 lg:col-span-2 xl:col-span-1 xl:flex xl:flex-col">
+        {/* La ronda va en la tarjeta de su plata, no en la cabecera, donde parecía un botón (prueba ciega 2026-11-30). */}
+        <Billetera plata={plata} />
+        {/* En el celular las tres acciones van justo bajo la plata, como en una app de banco: antes «Apuntar una bolsa» caía bajo el primer
+            pliegue (868 px a 375). Desde `lg` vuelven al final (`lg:order-last`): la tercera columna en `xl`, la fila de abajo en `lg`. */}
+        <section aria-label="¿Qué hiciste?" className="grid grid-cols-3 gap-2.5 lg:order-last lg:col-span-2 xl:col-span-1 xl:flex xl:flex-col">
           <AccionDelDia
-            grande
+            grande={!pideMandar}
             compacta
             // ADR-0721 (Felipe 2026-11-28): reemplaza a «Apunte de compras», que pedía prenda por prenda.
             href="/compras/mi-plata/bolsa"
             guia="mi-plata.compre"
-            titulo="Apuntar una bolsa"
+            // «Anotar», como el paso «Anota» del camino (prueba ciega 2026-11-30: «¿qué es una bolsa?»); la bolsa con su sticker sigue adentro.
+            titulo="Anotar una compra"
             detalle="El ticket, la marca y su sticker"
             icono={<ShoppingBag className="h-5 w-5" aria-hidden />}
           />
           <AnotarPlata puedeYaTenia={plata.puedeYaTenia} bancos={bancos} compacta />
           <AnotarGasto compacta />
         </section>
+        <LoQueSigue plata={plata} envios={enviosRonda} hoy={hoy} cuentasDevolver={cuentasDevolver} />
       </div>
       {/* La hoja «Mandar a la tienda» vive aquí sin su franja: «Lo que sigue» trae el botón que la abre. */}
       <MandarATienda porMandar={plata.porMandar} abrirAlCargar={mandar} sinFranja />

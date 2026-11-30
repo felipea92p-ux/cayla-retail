@@ -44,7 +44,8 @@ export function PlegableEnCelular({
       </button>
       <div className={`flex flex-col gap-3 px-4 pb-4 lg:p-5 ${abierta ? "" : "max-lg:hidden"}`}>
         <div className="max-lg:hidden">
-          <TituloSeccion cuenta={cuenta} ayuda={ayuda}>
+          {/* En PC, lo que dice el resumen va a la derecha del título («Opcional»): la prueba ciega lo leía como un pendiente urgente. */}
+          <TituloSeccion cuenta={cuenta} ayuda={ayuda} dato={<span className="text-detalle text-secundario">{resumen}</span>}>
             {titulo}
           </TituloSeccion>
         </div>

@@ -11,6 +11,7 @@ import { soles } from "@/lib/compras-reglas";
 import {
   coincideConLaBusqueda,
   cuentasDeLaLista,
+  diasConCifras,
   diasDeLaLista,
   filtrarLista,
   horaDeMovimiento,
@@ -49,8 +50,10 @@ function Monto({ m }: { m: MovimientoCompradora }) {
   if (m.valor === 0 && m.pagaCompras) {
     return (
       <span className="flex flex-col items-end">
-        <span className="whitespace-nowrap font-semibold tabular-nums text-secundario">{m.pagaCompras}</span>
-        <span className="whitespace-nowrap text-detalle font-normal text-tenue">Paga Compras</span>
+        {/* Sin signo y en tono tenue: no sale de su plata ni entra en «Compraste» (la prueba ciega preguntaba quién la pagaba). */}
+        <span className="whitespace-nowrap font-semibold tabular-nums text-tenue">{m.pagaCompras}</span>
+        {/* «La paga Compras» (Felipe 2026-11-30): «No sale de tu plata» dejaba la pregunta «¿quién la paga, entonces?». */}
+        <span className="whitespace-nowrap text-detalle font-normal text-tenue">La paga Compras</span>
       </span>
     );
   }
@@ -202,11 +205,11 @@ function FilaPlataJunta({ f, enTabla }: { f: Extract<FilaDeLaLista, { tipo: "pla
 }
 
 /** La cabecera de un día: su nombre y lo que compró, le dieron y gastó ese día. Se toca y pliega el día. */
-function CabeceraDelDia({ d, abierto, onCambiar }: { d: DiaDeLaLista; abierto: boolean; onCambiar: () => void }) {
-  const cifras = [
+function CabeceraDelDia({ d, abierto, onCambiar, conCifras }: { d: DiaDeLaLista; abierto: boolean; onCambiar: () => void; conCifras: boolean }) {
+  const cifras = !conCifras ? [] : [
     d.compraste > 0 ? { clave: "c", nombre: "Compraste", monto: d.compraste } : null,
     d.teDieron > 0 ? { clave: "d", nombre: "Te dieron", monto: d.teDieron } : null,
-    d.gastaste > 0 ? { clave: "g", nombre: "Gastaste", monto: d.gastaste } : null,
+    d.gastaste > 0 ? { clave: "g", nombre: "Otros gastos", monto: d.gastaste } : null,
   ].filter((x) => x !== null);
   const Flecha = abierto ? ChevronDown : ChevronRight;
   return (
@@ -235,13 +238,15 @@ export function ListaPorDia({ actuales, hoy, desde }: { actuales: MovimientoComp
     filtrarLista(actuales, filtro).filter((m) => coincideConLaBusqueda(m, busqueda)),
     hoy,
   );
+  // Las cifras de cada día, solo si la plata se movió en más de un día de la ronda (si no, repiten la tarjeta de plata).
+  const conCifras = diasConCifras(diasDeLaLista(actuales, hoy));
   // Con pocas filas, todos los días abiertos; con muchas, solo el más nuevo (y todos mientras se busca).
   const estaAbierto = (d: DiaDeLaLista, i: number) => abiertos[d.fecha] ?? (!muchas || busqueda.trim() !== "" || i === 0);
   const alternar = (d: DiaDeLaLista, i: number) => setAbiertos((a) => ({ ...a, [d.fecha]: !estaAbierto(d, i) }));
   const cuerpo = (enTabla: boolean) =>
     dias.map((d, i) => (
       <div key={d.fecha} className={enTabla ? "" : "divide-y divide-sand"}>
-        <CabeceraDelDia d={d} abierto={estaAbierto(d, i)} onCambiar={() => alternar(d, i)} />
+        <CabeceraDelDia d={d} abierto={estaAbierto(d, i)} onCambiar={() => alternar(d, i)} conCifras={conCifras} />
         {estaAbierto(d, i) &&
           d.filas.map((f) => (f.tipo === "uno" ? <FilaMovimiento key={f.clave} m={f.m} enTabla={enTabla} /> : <FilaPlataJunta key={f.clave} f={f} enTabla={enTabla} />))}
       </div>
