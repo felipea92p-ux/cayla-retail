@@ -46,7 +46,15 @@ import {
   ultimaRondaDelHistorial,
   siglaTienda,
   detalleEnvio,
+  loQueSigue,
+  cuentasDeLaLista,
+  filtrarLista,
+  diasDeLaLista,
+  nombreDelDia,
+  PASOS_CORTOS_DE_LA_RONDA,
+  coincideConLaBusqueda,
 } from "./mi-plata-reglas";
+import type { MovimientoCompradora } from "./mi-plata-reglas";
 import type { CuentaOpcion } from "./fondos-reglas";
 import type { RondaCerrada } from "./mi-plata-reglas";
 import { soles } from "./compras-reglas";
@@ -795,5 +803,109 @@ describe("el día en que llegó la plata que se anota (20261110025000)", () => {
   it("un día futuro o de hace más de 120 días no viaja (la base los rechazaría)", () => {
     expect(diaDeLlegadaAMandar("2026-11-10", hoy)).toBeUndefined();
     expect(diaDeLlegadaAMandar("2026-07-11", hoy)).toBeUndefined();
+  });
+});
+
+describe("Mis compras compacta (maqueta mis-compras-compacto-2026-11, Felipe 2026-11-30)", () => {
+  const abierta = { id: "r1", texto: "RC-000011", abiertaEn: "2026-11-26T23:52:00Z", dieron: 4738, compraste: 4738, gastaste: 0, compras: 6, prendas: 115 };
+  const tienda = (tienda: string, unidades: number, papeles: string[]) => ({
+    tiendaId: tienda,
+    tienda,
+    unidades,
+    prendas: papeles.map((papelId) => ({ papelId, proveedor: "Rosa", nombre: "Blusa", cantidad: 1 })),
+  });
+
+  it("lo que sigue: mandar con su tienda, cerrar con todo mandado, anotar sin compras; sin ronda, nada", () => {
+    expect(PASOS_CORTOS_DE_LA_RONDA).toHaveLength(4);
+    expect(loQueSigue({ ronda: { abierta: null, ultimaCerrada: null }, porMandar: [] })).toBeNull();
+    expect(loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [tienda("Tienda TRU", 1, ["a"])] })).toEqual({
+      paso: 2,
+      titulo: "Manda 1 prenda a Tienda TRU",
+      detalle: "Es de 1 compra de esta ronda.",
+      mandar: "Mandar a TRU",
+    });
+    const dos = loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [tienda("Tienda TRU", 4, ["a", "b"]), tienda("Tienda AQP", 3, ["c"]), tienda("Tienda LIM", 0, [])] });
+    expect(dos).toMatchObject({ titulo: "Manda 7 prendas: 4 a TRU y 3 a AQP", detalle: "Son de 3 compras de esta ronda.", mandar: "Mandar a las tiendas" });
+    expect(loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [] })).toMatchObject({ paso: 3, titulo: "Todo está mandado", mandar: null });
+    expect(loQueSigue({ ronda: { abierta: { ...abierta, compras: 0 }, ultimaCerrada: null }, porMandar: [] })).toMatchObject({ paso: 1, mandar: null });
+  });
+
+  const mov = (clave: string, tipo: MovimientoCompradora["tipo"], creadoEn: string, valor: number, pendiente = false): MovimientoCompradora => ({
+    clave,
+    tipo,
+    icono: tipo === "gasto" ? "taxi" : tipo,
+    titulo: clave,
+    detalle: "",
+    resumen: "",
+    partes: [],
+    pagaCompras: null,
+    envio: null,
+    entra: tipo === "plata",
+    monto: soles(valor),
+    valor,
+    estado: { texto: "", detalle: "", pendiente },
+    fecha: creadoEn.slice(0, 10),
+    creadoEn,
+    rondaId: "r1",
+    ronda: "RC-000011",
+  });
+  // Lo más nuevo primero, como lo entrega `movimientosDeLaCompradora`. Las horas en UTC: Lima va 5 horas atrás.
+  const lista = [
+    mov("temu", "compra", "2026-11-28T05:54:00Z", 0),
+    mov("rosa", "compra", "2026-11-27T00:19:00Z", 1713),
+    mov("taxi", "gasto", "2026-11-26T23:58:00Z", 15),
+    mov("t1", "plata", "2026-11-26T23:46:30Z", 385),
+    mov("t2", "plata", "2026-11-26T23:46:20Z", 778, true),
+    mov("t3", "plata", "2026-11-26T23:46:10Z", 624),
+    mov("suelta", "plata", "2026-11-25T15:00:00Z", 100),
+  ];
+
+  it("cuenta y filtra por tipo", () => {
+    expect(cuentasDeLaLista(lista)).toEqual({ todo: 7, compras: 2, plata: 4, gastos: 1 });
+    expect(filtrarLista(lista, "gastos").map((m) => m.clave)).toEqual(["taxi"]);
+    expect(filtrarLista(lista, "todo")).toHaveLength(7);
+  });
+
+  it("agrupa por día de Lima, suma cada día y junta la plata seguida", () => {
+    const dias = diasDeLaLista(lista, "2026-11-30");
+    expect(dias.map((d) => [d.nombre, d.movimientos, d.compraste, d.teDieron, d.gastaste])).toEqual([
+      ["Sábado 28 de noviembre", 1, 0, 0, 0],
+      ["Jueves 26 de noviembre", 5, 1713, 1787, 15],
+      ["Miércoles 25 de noviembre", 1, 0, 100, 0],
+    ]);
+    const jueves = dias[1]!.filas;
+    expect(jueves.map((f) => f.tipo)).toEqual(["uno", "uno", "plata-junta"]);
+    expect(jueves[2]).toMatchObject({ total: 1787, confirmadas: false });
+    // Una sola plata no se junta.
+    expect(dias[2]!.filas[0]).toMatchObject({ tipo: "uno" });
+  });
+
+  it("busca sin tildes ni mayúsculas en el título, las piezas y el monto", () => {
+    const m = { ...mov("Divas Now", "compra", "2026-11-27T00:06:00Z", 385), partes: ["Textil Anqori", "7 prendas"] };
+    expect(coincideConLaBusqueda(m, "")).toBe(true);
+    expect(coincideConLaBusqueda(m, "anqori")).toBe(true);
+    expect(coincideConLaBusqueda(m, "DIVAS")).toBe(true);
+    expect(coincideConLaBusqueda(m, "385")).toBe(true);
+    expect(coincideConLaBusqueda(m, "temu")).toBe(false);
+  });
+
+  it("nombra el día desde hoy", () => {
+    expect(nombreDelDia("2026-11-30", "2026-11-30")).toBe("Hoy");
+    expect(nombreDelDia("2026-11-29", "2026-11-30")).toBe("Ayer");
+    expect(nombreDelDia("2026-11-01", "2026-11-30")).toBe("Domingo 1 de noviembre");
+  });
+
+  it("lo que paga Compras va aparte, bajo el monto, y no en las piezas del resumen", () => {
+    const p = leerMiPlata({
+      persona: true,
+      saldo: 100,
+      por_confirmar: 0,
+      compras_por_completar: 0,
+      anotada: [],
+      compras: [{ id: "a", proveedor: "Rosa", tipo: "boleta", monto: 300, pagado: 100, medio_pago: "yape", estado: "por_completar", fecha: "2026-10-23", prendas: 2, tiendas: [], por_mandar: [] }],
+    });
+    const [m] = movimientosDeLaCompradora(p!).actuales;
+    expect(plano(m!.pagaCompras)).toBe("S/ 200.00");
+    expect(m!.partes).toEqual(["2 prendas", "Boleta"]);
   });
 });

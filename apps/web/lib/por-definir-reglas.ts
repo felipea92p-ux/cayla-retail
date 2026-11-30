@@ -110,9 +110,14 @@ export function faltasDelModelo(m: Pick<ModeloPorDefinir, "categoriaPorDefinir" 
 
 /** La línea de quién y adónde: «Miyan · lo compró Ana · va a Lima y Trujillo». La compradora no se nombra a sí misma. */
 export function detalleDelModelo(m: Pick<ModeloPorDefinir, "proveedor" | "compradora" | "mia" | "tiendas" | "enCamino">): string {
+  return partesDelModelo(m).join(" · ");
+}
+
+/** Las mismas piezas de `detalleDelModelo`, sueltas: «Mis compras» las dibuja con espacio entre ellas, sin el «·» (ADR-0716). */
+export function partesDelModelo(m: Pick<ModeloPorDefinir, "proveedor" | "compradora" | "mia" | "tiendas" | "enCamino">): string[] {
   const tiendas = m.tiendas.map((t) => t.replace(/^Tienda\s+/i, ""));
   const destino = tiendas.length === 0 ? null : `${m.enCamino ? "en camino a" : "va a"} ${tiendas.length === 1 ? tiendas[0] : `${tiendas.slice(0, -1).join(", ")} y ${tiendas.at(-1)}`}`;
-  return [m.proveedor, m.mia ? null : `lo compró ${m.compradora.split(" ")[0]}`, destino].filter(Boolean).join(" · ");
+  return [m.proveedor, m.mia ? null : `lo compró ${m.compradora.split(" ")[0]}`, destino].filter((x): x is string => Boolean(x));
 }
 
 /** Lo que se escribe en la hoja «Definir». `categoriaId` vacío y `precio` vacío = todavía nada. */
