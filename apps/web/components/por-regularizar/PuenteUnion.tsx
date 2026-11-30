@@ -52,6 +52,7 @@ export function PuenteUnion({
   onGuardar,
   onCorregir,
   alCrecer,
+  sinVenta = false,
 }: {
   venta: FilaPorRegularizar;
   prenda: PrendaParaRegularizar | null;
@@ -75,6 +76,8 @@ export function PuenteUnion({
   onCorregir: () => void;
   /** El puente creció (se abrió una nota «¿Por qué?»): quien lo pinta lo trae a la vista. */
   alCrecer?: () => void;
+  /** «Una a la vez»: la venta ya está en grande al lado (`VentaDeTurno`), así que el puente no repite «Lo que anotó caja». */
+  sinVenta?: boolean;
 }) {
   const calce = prenda ? calceDe(venta, prenda) : null;
   const diferencia = prenda ? diferenciaDe(venta, prenda) : 0;
@@ -106,8 +109,9 @@ export function PuenteUnion({
 
   return (
     <div className="vsr-pu" data-guia="regularizar.puente" data-vsr-puente data-hecho={hecho ? "" : undefined}>
-      <p className="label-cayla vsr-pu-t text-xs text-tinta/65">Venta y prenda</p>
+      {!sinVenta && <p className="label-cayla vsr-pu-t text-xs text-tinta/65">Venta y prenda</p>}
 
+      {!sinVenta && (
       <div className="vsr-sl vsr-sl-venta" data-vsr-slot="venta">
         <span className="vsr-sl-etq">Lo que anotó caja</span>
         <span className="vsr-sl-foto">
@@ -127,6 +131,7 @@ export function PuenteUnion({
           </button>
         </div>
       </div>
+      )}
 
       <div className="vsr-cuerda" data-lista={prenda ? "" : undefined}>
         {calce ? (

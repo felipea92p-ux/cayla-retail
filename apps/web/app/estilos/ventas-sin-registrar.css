@@ -325,3 +325,80 @@
   .vsr-hoja *::before,
   .vsr-hoja *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; transition-duration: 0.001ms !important; }
 }
+
+/* «UNA A LA VEZ» (Felipe 2026-11-30, maqueta docs/maquetas/ventas-sin-registrar-2026-11/?v=a; ficha docs/milimetro/ventas-sin-registrar-una-a-la-vez.md).
+   Con «Pendientes», la mesa muestra UNA venta: en grande a la izquierda lo que se vendió (y debajo, al elegir, la prenda real y cómo confirmar);
+   a la derecha, las prendas más grandes con su veredicto de cuatro datos. Sin talones ni hilos. Bajo 860 px de mesa, una sola columna. */
+@layer components {
+  .vsr-turno { display: flex; flex-direction: column; gap: 1rem; }
+  .vsr-tn-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .vsr-tn-cuenta { font-size: var(--text-sm); font-weight: 600; color: var(--color-secundario); font-variant-numeric: tabular-nums; }
+  .vsr-tn-flecha {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9999px;
+    border: 1px solid var(--color-borde-control);
+    color: var(--color-tinta);
+    transition: border-color var(--t-resp) var(--ease-cayla);
+  }
+  @media (hover: hover) {
+    .vsr-tn-flecha:hover:not(:disabled) { border-color: var(--color-tinta); }
+  }
+  .vsr-tn-flecha:disabled { opacity: 0.35; cursor: default; }
+  .vsr-tn-cuerpo {
+    display: grid;
+    grid-template-columns: 21.25rem minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+    animation: vsr-tn-entra var(--t-cambio) var(--ease-cayla) backwards;
+  }
+  @keyframes vsr-tn-entra {
+    from { opacity: 0; translate: 0 6px; }
+  }
+  .vsr-turno[data-una] .vsr-tn-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .vsr-tn-izq { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+  .vsr-turno:not([data-una]) .vsr-tn-izq { position: sticky; top: var(--vsr-top); }
+  .vsr-tn-der { min-width: 0; }
+
+  /* La venta de turno */
+  .vsr-vt { display: flex; flex-direction: column; gap: 0.875rem; padding: 1.25rem; border-radius: var(--radius-tarjeta); }
+  .vsr-vt-cab { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 1.5rem; }
+  .vsr-vt-rot { font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-secundario); }
+  .vsr-vt-foto { position: relative; display: block; height: 10rem; overflow: hidden; border-radius: var(--radius-md); }
+  .vsr-vt-foto > div { position: absolute; inset: 0; }
+  .vsr-vt-cat { margin: 0; font-family: var(--font-serif); font-size: 32px; font-weight: 500; line-height: 1.05; color: var(--color-tinta); overflow-wrap: anywhere; }
+  .vsr-vt-precio { margin: 0; font-family: var(--font-serif); font-size: 38px; line-height: 1; color: var(--color-tinta); font-variant-numeric: tabular-nums; }
+  .vsr-vt-precio small { display: block; margin-top: 0.25rem; font-family: var(--font-sans); font-size: var(--text-detalle); color: var(--color-secundario); }
+  .vsr-vt-quien { margin: 0; font-size: var(--text-sm); color: var(--color-secundario); }
+  /* En «Una a la vez» el puente solo confirma: sin la venta (ya está arriba), sin tope de alto. */
+  .vsr-turno .vsr-puente { position: static; max-height: none; }
+
+  /* Las prendas, grandes: tres por fila en un escritorio, nombre y precio a 18 px. */
+  .vsr-turno .vsr-prendas > .hilo-luz { width: 100%; } /* el envoltorio de la guía de foco se encogía a su contenido */
+  .vsr-turno .vsr-rejilla { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 0.875rem; }
+  .vsr-turno .vsr-ct { padding: 0.625rem 0.625rem 0.75rem; gap: 0.5rem; }
+  .vsr-turno .vsr-ct-foto { aspect-ratio: 1.45; }
+  .vsr-turno .vsr-ct > b { font-size: var(--text-lg); }
+  .vsr-turno .vsr-ct small { font-size: var(--text-detalle); }
+  .vsr-turno .vsr-ct-pr { font-size: var(--text-sm); }
+  .vsr-turno .vsr-ct-pr b { font-size: var(--text-lg); }
+  .vsr-turno .vsr-ct-pr span { font-size: var(--text-detalle); }
+  .vsr-turno .vsr-veredicto { font-size: var(--text-detalle); }
+  /* «Es esta» / «Elegida»: lo que hace tocar la tarjeta, dicho. */
+  .vsr-ct-es {
+    margin-top: 0.25rem;
+    padding: 0.5rem;
+    border-radius: var(--radius-campo);
+    border: 1px solid var(--color-borde-control);
+    font-size: var(--text-detalle);
+    font-weight: 600;
+    text-align: center;
+    color: var(--color-tinta);
+  }
+  .vsr-ct[aria-pressed="true"] .vsr-ct-es { background: var(--color-tinta); border-color: var(--color-tinta); color: var(--color-crema); }
+  @media (prefers-reduced-motion: reduce) {
+    .vsr-tn-cuerpo { animation: none; }
+  }
+}

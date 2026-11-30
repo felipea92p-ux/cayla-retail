@@ -822,6 +822,21 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       texto: "La flecha de «Fecha» ordena de la más reciente a la más antigua (o al revés), y aquí eliges una colaboradora para ver solo sus ventas. En «Más» están las acciones en bloque, como identificar con sugerencias.",
     },
     {
+      // «Una a la vez» (Felipe 2026-11-30): con «Pendientes» se ve una venta por vez; los talones quedan para las demás vistas.
+      id: "turno",
+      ancla: "regularizar.turno",
+      opcional: true,
+      titulo: "Una venta a la vez",
+      texto: "Con «Pendientes» ves una venta por vez. Las flechas (o ← → del teclado) pasan a la de al lado; al regularizar una, sigue sola la próxima.",
+    },
+    {
+      id: "venta",
+      ancla: "regularizar.venta",
+      opcional: true,
+      titulo: "Lo que se vendió",
+      texto: "Lo que anotó caja, en grande: la prenda, su talla y color, cuánto se cobró, quién y cuándo. Contra esto se comparan las prendas de al lado.",
+    },
+    {
       id: "talon",
       ancla: "regularizar.talon",
       opcional: true,

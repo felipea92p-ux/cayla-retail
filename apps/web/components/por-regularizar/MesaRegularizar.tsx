@@ -18,6 +18,8 @@ import { estaEscribiendo } from "@/components/alta-producto/useGuiaAlta";
 import { TalonVenta } from "./TalonVenta";
 import { PanelPrendas } from "./PanelPrendas";
 import { PuenteUnion } from "./PuenteUnion";
+import { VentaDeTurno } from "./VentaDeTurno";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HilosMesa } from "./HilosMesa";
 import { ResumenResuelta, TodoCuadrado } from "./ResumenResuelta";
 import { sedeCorta } from "./piezas";
@@ -52,6 +54,7 @@ export function MesaRegularizar({
   sinPendientes,
   etiquetaSede,
   soloPendientes = false,
+  turno = false,
   onReabrir,
   onCorregir,
   onHecha,
@@ -79,6 +82,9 @@ export function MesaRegularizar({
   etiquetaSede: string;
   /** El filtro es «Pendientes»: el chip «Pendiente» de cada talón sobra. */
   soloPendientes?: boolean;
+  /** «Una a la vez» (Felipe 2026-11-30): las pendientes de una en una, la venta en grande a la izquierda y las prendas a la derecha; sin
+   *  talones ni hilos. `filas` trae TODAS las filtradas (sin páginas): «Venta 3 de 12» las recorre. */
+  turno?: boolean;
   onReabrir: (f: FilaPorRegularizar) => void;
   /** «Corregir lo anotado» (ADR-0369): la lista abre la hoja. */
   onCorregir: (f: FilaPorRegularizar) => void;
@@ -122,7 +128,7 @@ export function MesaRegularizar({
   // La venta elegida: la que se tocó o, si no hay (o ya no está en la lista), la primera —salvo en la hoja del celular, donde nada se
   // abre solo—. Es un valor DERIVADO: al cambiar la venta elegida, la prenda y «cómo estaba» vuelven a empezar (ajuste durante el render).
   const tocada = selId !== null && filas.some((f) => f.id === selId) ? selId : null;
-  const efectivaId = tocada ?? (modo === "hoja" ? null : (filas[0]?.id ?? null));
+  const efectivaId = tocada ?? (modo === "hoja" && !turno ? null : (filas[0]?.id ?? null));
   const [previaId, setPreviaId] = useState<string | null>(efectivaId);
   if (previaId !== efectivaId) {
     setPreviaId(efectivaId);
@@ -166,6 +172,30 @@ export function MesaRegularizar({
     ],
     { enModal: modo === "hoja" },
   );
+
+  // «Una a la vez»: dónde está la venta de turno en la lista filtrada, y pasar a la de al lado (‹ ›, o ← → fuera de un campo).
+  const indiceTurno = sel ? filas.findIndex((f) => f.id === sel.id) : -1;
+  function pasarDeVenta(paso: 1 | -1) {
+    if (guardando || saliendoId || indiceTurno < 0) return;
+    const destino = filas[indiceTurno + paso];
+    if (destino) setSelId(destino.id);
+  }
+  const pasarRef = useRef(pasarDeVenta);
+  useEffect(() => {
+    pasarRef.current = pasarDeVenta;
+  });
+  useEffect(() => {
+    if (!turno) return;
+    const alTecla = (e: globalThis.KeyboardEvent) => {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
+      // Ni mientras se escribe, ni con una hoja abierta encima (corregir, reabrir): la flecha es de ellos.
+      if (estaEscribiendo() || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      pasarRef.current(e.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", alTecla);
+    return () => window.removeEventListener("keydown", alTecla);
+  }, [turno]);
 
   function elegirVenta(id: string) {
     if (guardando || saliendoId) return;
@@ -275,6 +305,41 @@ export function MesaRegularizar({
       {puente}
     </>
   ) : null;
+
+  if (turno) {
+    return (
+      <div ref={raiz} className="vsr-turno" data-una={ancho < 860 ? "" : undefined}>
+        {filas.length === 0 || !sel ? (
+          <div className="vsr-vacio">{sinPendientes ? <TodoCuadrado sede={etiquetaSede} /> : vacio}</div>
+        ) : (
+          <>
+            <div className="vsr-tn-nav" data-guia="regularizar.turno">
+              <span className="vsr-tn-cuenta" aria-live="polite">
+                Venta {indiceTurno + 1} de {filas.length}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <button type="button" className="vsr-tn-flecha area-dedo" onClick={() => pasarDeVenta(-1)} disabled={indiceTurno <= 0 || guardando} aria-label="Venta anterior" title="Venta anterior (←)">
+                  <ChevronLeft aria-hidden className="h-4 w-4" />
+                </button>
+                <button type="button" className="vsr-tn-flecha area-dedo" onClick={() => pasarDeVenta(1)} disabled={indiceTurno >= filas.length - 1 || guardando} aria-label="Venta siguiente" title="Venta siguiente (→)">
+                  <ChevronRight aria-hidden className="h-4 w-4" />
+                </button>
+              </span>
+            </div>
+            <div className="vsr-tn-cuerpo" key={sel.id}>
+              <div className="vsr-tn-izq">
+                <VentaDeTurno venta={sel} ahora={ahora} variasSedes={variasSedes} bloqueado={guardando || hecho} onCorregir={() => abrirCorreccion(sel)} />
+                <div className="vsr-puente" ref={puenteRef}>
+                  <PuenteUnion venta={sel} prenda={prenda} disponible={unidadesDeLaPrenda} notaStock={notaStock} deducida={deducida} forma={forma} onForma={elegirForma} responsable={responsable} guia={guia} guardando={guardando} hecho={hecho} onGuardar={() => void guardar()} onCorregir={() => abrirCorreccion(sel)} alCrecer={traerElBotonALaVista} sinVenta />
+                </div>
+              </div>
+              <div className="vsr-tn-der">{panelPrendas}</div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div ref={raiz} className="vsr-mesa" data-modo={modo}>

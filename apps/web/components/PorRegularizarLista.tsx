@@ -127,6 +127,7 @@ export function PorRegularizarLista({
     setPagina(1);
   }
   const paginaActual = paginar(visibles, pagina, VENTAS_POR_PAGINA);
+  const turno = filtro === "pendiente";
   const tarjetaRef = useRef<HTMLDivElement>(null);
   function irAPagina(n: number) {
     setPagina(n);
@@ -227,7 +228,9 @@ export function PorRegularizarLista({
           )}
           <div className="border-t border-sand pt-4">
             <MesaRegularizar
-              filas={paginaActual.filas}
+              // «Una a la vez» (Felipe 2026-11-30): con «Pendientes», la mesa recorre TODAS las filtradas de una en una (sin páginas).
+              filas={turno ? visibles : paginaActual.filas}
+              turno={turno}
               cola={filas}
               elegidaAlAbrir={elegidaAlAbrir}
               prendas={prendas}
@@ -252,6 +255,7 @@ export function PorRegularizarLista({
                       : "Nada que mostrar con estos filtros."
               }
               pie={
+                !turno &&
                 paginaActual.totalPaginas > 1 && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-tinta/10 pt-3 text-sm text-taupe">
                     <span>

@@ -56,6 +56,8 @@ export function TarjetaCandidata({
         {hay && <span>{hay}</span>}
       </span>
       <Veredicto calce={calce} />
+      {/* Lo que hace tocarla, dicho (Felipe 2026-11-30, «Una a la vez»): elegir no guarda; une la prenda a la venta. */}
+      <span className="vsr-ct-es" aria-hidden>{seleccionada ? "Elegida" : "Es esta"}</span>
     </button>
   );
 }
