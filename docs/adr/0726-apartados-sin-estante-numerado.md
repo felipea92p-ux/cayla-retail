@@ -1,6 +1,6 @@
 # ADR-0726 — Apartados sin estante numerado
 
-**Fecha:** 2026-11-30. **Estado:** aceptado, sin aplicar en producción. Rama `claude/apartar-estantes-origen-7efa11`. Migración
+**Fecha:** 2026-11-30. **Estado:** aceptado; migración pegada en producción el 2026-11-30 (`apply_migration`, disparador en `D`). Rama `claude/apartar-estantes-origen-7efa11`. Migración
 `supabase/migrations/20261130202000_separacion_sin_estante.sql`. Deshace el paso 3 de ADR-0236.
 
 ## Contexto
