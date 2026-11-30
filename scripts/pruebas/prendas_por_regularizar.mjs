@@ -197,6 +197,36 @@ rollback;`
   ([delta, movs]) => delta === "0" && movs === "entrada:ingreso_regularizado,salida:venta"
 );
 
+// La venta fue ayer y se regulariza hoy (Felipe 2026-11-30, 20261130145000): la salida lleva la hora de la venta, no la de
+// regularizar, y cuándo se regularizó queda en `regularizado_en`.
+const VENTA_DE_AYER = `update retail.prendas_por_regularizar set vendido_en = now() - interval '1 day 3 hours'
+  where venta_item_id = :'item_id' returning vendido_en as vendida \\gset\n`;
+
+exito(
+  "«ya estaba registrada» de una venta de ayer: la salida lleva la hora de la venta y la regularización, la de hoy",
+  comoPersona(
+    FELIPE,
+    `${fixture()}${venderLibre(50)}${VENTA_DE_AYER}${regularizar("ya_registrada")}
+select (select created_at = :'vendida'::timestamptz from retail.movimientos where venta_item_id = :'item_id' and tipo = 'salida'),
+       (select regularizado_en = now() from retail.prendas_por_regularizar where venta_item_id = :'item_id');
+rollback;`
+  ),
+  ([salidaConLaVenta, regularizadaHoy]) => salidaConLaVenta === "t" && regularizadaHoy === "t"
+);
+
+exito(
+  "«llegó nueva» de una venta de ayer: la entrada va 1 ms antes que la salida, las dos en la hora de la venta",
+  comoPersona(
+    FELIPE,
+    `${fixture()}${venderLibre(50)}${VENTA_DE_AYER}${regularizar("llego_nueva")}
+select (select created_at = :'vendida'::timestamptz from retail.movimientos where venta_item_id = :'item_id' and tipo = 'salida'),
+       (select created_at = :'vendida'::timestamptz - interval '1 millisecond'
+          from retail.movimientos where venta_item_id = :'item_id' and tipo = 'entrada');
+rollback;`
+  ),
+  ([salida, entrada]) => salida === "t" && entrada === "t"
+);
+
 exito(
   "cobrar más que el precio oficial queda como sobreprecio (diferencia positiva)",
   comoPersona(FELIPE, `${fixture()}${venderLibre(90)}${regularizar("ya_registrada")}

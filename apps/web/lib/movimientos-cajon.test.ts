@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { agruparPorOperacion, ETIQUETA_PROCESO, type Movimiento, type OperacionMovimiento } from "./movimientos-reglas";
-import { construirDetalleBajadas, construirDetalleCajon, formaDeOperacion, fraseDeAjuste, fraseDeMovimiento, pasosDeOperacion, vistaDeOperacion, type ContextoCajon } from "./movimientos-cajon";
+import { construirDetalleBajadas, construirDetalleCajon, formaDeOperacion, fraseDeAjuste, fraseDeMovimiento, pasoDeRegularizacion, pasosDeOperacion, vistaDeOperacion, type ContextoCajon } from "./movimientos-cajon";
 
 function movimiento(parcial: Partial<Movimiento>): Movimiento {
   return {
@@ -476,5 +476,36 @@ describe("el cajón dice de qué tipo es, por dónde fue y qué pasó (ADR-0353)
   it("los tipos sin pasos propios (apartado, dañado) no muestran «Qué pasó»", () => {
     expect(pasosDeOperacion(una({ tipo: "apartado", categoria: "apartado", motivo: "apartado", cantidad: 1, delta: 0 }))).toEqual([]);
     expect(pasosDeOperacion(una({ tipo: "salida", categoria: "salida", motivo: "cuarentena_donada", cantidad: 1, delta: -1 }))).toEqual([]);
+  });
+});
+
+// Felipe 2026-11-30: la salida de una venta sin registrar lleva la hora de la venta (20261130145000); el detalle suma cuándo se
+// regularizó. El instante viene de la base en UTC: 15:05 UTC son las 10:05 de Lima.
+describe("pasoDeRegularizacion", () => {
+  // Una salida nueva: su hora ES la de la venta (domingo 27-sep, 18:40 de Lima = 23:40 UTC).
+  const VENDIDA = "2026-09-27T23:40:00+00:00";
+  const venta = movimiento({ id: "r1", motivo: "venta", categoria: "salida", delta: -1, cantidad: -1, creadoEn: VENDIDA });
+  const con = (regularizadoEn: string) => ({ ...CTX_BASE, regularizaciones: { r1: { vendidoEn: VENDIDA, regularizadoEn } } });
+  it("sin dato de regularización no suma ningún paso", () => {
+    expect(pasoDeRegularizacion(operacion([venta]), CTX_BASE)).toEqual([]);
+  });
+  it("regularizada hoy: «Se regularizó hoy, a las 10:05», en hora de Lima", () => {
+    expect(pasoDeRegularizacion(operacion([venta]), con("2026-09-28T15:05:00+00:00"))).toEqual([{ texto: "Se regularizó hoy, a las 10:05", hecho: true }]);
+  });
+  it("de noche en Lima ya es otro día en UTC: cuenta el día de Lima («ayer»)", () => {
+    expect(pasoDeRegularizacion(operacion([venta]), con("2026-09-28T02:30:00+00:00"))[0].texto).toBe("Se regularizó ayer, a las 21:30");
+  });
+  it("de días atrás dice el día con su nombre", () => {
+    expect(pasoDeRegularizacion(operacion([venta]), con("2026-09-21T15:05:00+00:00"))[0].texto).toMatch(/^Se regularizó el lunes, 21 de se(p)?tiembre, a las 10:05$/);
+  });
+  it("una salida de antes del cambio (con la hora de regularizar) dice también cuándo se vendió", () => {
+    const vieja = movimiento({ id: "r1", motivo: "venta", categoria: "salida", delta: -1, cantidad: -1, creadoEn: "2026-09-28T15:05:00+00:00" });
+    expect(pasoDeRegularizacion(operacion([vieja]), con("2026-09-28T15:05:00+00:00")).map((p) => p.texto)).toEqual([
+      "Se vendió ayer, a las 18:40",
+      "Se regularizó hoy, a las 10:05",
+    ]);
+  });
+  it("el detalle de la venta lleva el paso al final de «Qué pasó»", () => {
+    expect(construirDetalleCajon(operacion([venta]), con("2026-09-28T15:05:00+00:00")).pasos.at(-1)?.texto).toBe("Se regularizó hoy, a las 10:05");
   });
 });

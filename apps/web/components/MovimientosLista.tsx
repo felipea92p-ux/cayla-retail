@@ -6,7 +6,7 @@ import { FilaBajadas, FilaMovimiento, FilaOperacion, type ContextoFila } from "@
 import { CajonMovimiento } from "@/components/CajonMovimiento";
 import { EncabezadoDia } from "@/components/movimientos/EncabezadoDia";
 import { DetalleVentaModal } from "@/components/DetalleVentaModal";
-import { vistaDeOperacion, type ContextoCajon, type VistaCajon } from "@/lib/movimientos-cajon";
+import { vistaDeOperacion, type ContextoCajon, type RegularizacionDeMovimiento, type VistaCajon } from "@/lib/movimientos-cajon";
 import type { AccesosAtajos, ApartadoDeMovimiento } from "@/lib/movimientos-atajos";
 import { etiquetaDia, plegarBajadas, type ItemLista, type Movimiento, type OperacionMovimiento, type PrendaDeMovimiento } from "@/lib/movimientos-reglas";
 
@@ -33,6 +33,7 @@ export function MovimientosLista({
   prendas,
   saldos,
   apartados,
+  regularizaciones,
   accesos,
   plegar,
   hoyLima,
@@ -45,6 +46,8 @@ export function MovimientosLista({
   saldos: Record<string, number> | null;
   /** El apartado de cada movimiento de apartar o liberar (ADR-0241). */
   apartados: Record<string, ApartadoDeMovimiento>;
+  /** Cuándo se regularizó cada movimiento de una venta sin registrar, por id (Felipe 2026-11-30). */
+  regularizaciones: Record<string, RegularizacionDeMovimiento>;
   /** Qué módulos ve quien mira (ADR-0161): decide si un apartado enlaza a Apartados. */
   accesos: AccesosAtajos;
   /** ¿Se pliegan las bajadas al piso del día? Solo en «Todos» y sin búsqueda (lo decide la página). */
@@ -105,6 +108,7 @@ export function MovimientosLista({
     prendas,
     saldos,
     apartados,
+    regularizaciones,
     enlaceVentas,
     enlaceCompras,
     modulosVisibles: accesos.modulos,
