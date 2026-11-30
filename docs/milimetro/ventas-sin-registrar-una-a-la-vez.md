@@ -71,3 +71,50 @@ Rama del árbol por cada parte:
 
 ## Propuestas
 - Ninguna que cambie una regla.
+
+---
+
+# Ampliación — las ventas ya resueltas, también una a la vez (2026-11-30, tarde)
+
+Felipe, con una captura de «Regularizadas»: «los filtros siguen mostrando la interfaz anterior». «Una a la vez» solo corría con «Pendientes»;
+con Regularizadas, Cerradas o Todas volvía la mesa de talones (ADR-0360), que además decía «Short Lino Cayla · null» (el código de la prenda
+venía vacío) y separaba con «·» («Se cobró el precio oficial · perdió la etiqueta»). Ahora los cuatro filtros recorren la cola igual: «Venta 3
+de 190», ‹ ›, ← →. La mesa de talones, sus hilos y su hoja del celular se van (nadie más las usa: `TalonVenta`, `HilosMesa`, `modoDeMesa`, el
+paginado de 25).
+
+| Parte | Pieza | Rama |
+|---|---|---|
+| La venta, a la izquierda | `VentaDeTurno` (la misma de Pendientes): «Vencida» solo si sigue pendiente; «Corregir lo anotado» solo donde la base lo deja (pendiente o cerrada, ADR-0369) | existente |
+| Lo que se resolvió, a la derecha | `ResumenResuelta`, rehecha: placa de vidrio (`vd-placa`) con su `<Chip>` de estado, la foto de la prenda real (`ImagenDePrenda`, si no `MosaicoPrenda`), `<ParDato grande>` para talla, color y precios, el veredicto de `veredictoDe` contra lo que anotó caja | existente, se rehace con piezas decididas |
+| Reabrir una cerrada | `<Boton peso="secundario">` «Reabrir», que abre `ReabrirPrendaModal` (ya existe) | decidida (2026-10-07) |
+
+## Lo que dice cada estado (Texto)
+- **Regularizada:** rótulo «Se identificó como» + `<Chip tono="verde">Regularizada</Chip>`; el nombre de la prenda (serif); Talla y Color;
+  «Precio oficial», «Se cobró» y «Diferencia» (`rotuloDeDiferencia`: «Mismo precio», «−S/ 10.00»); «Cómo estaba» con el título de `FORMAS`
+  («Perdió la etiqueta» o «Llegó nueva»); el veredicto («Calza en todo, también el precio» o qué no calza, comparando con el precio que guardó
+  la base, no con el de hoy); y quién y cuándo en una frase: «Regularizó Micaela, el 29/11 a las 10:12».
+- **Cerrada:** rótulo «Cerrada sin identificar» + `<Chip tono="pizarra">Cerrada</Chip>`; el motivo (`motivoLegible`); «Se cerró el 15/10. El
+  stock no cambió.»; «Reabrir».
+- **Anulada:** rótulo «La venta se anuló» + `<Chip tono="apagado">Anulada</Chip>`; «No hay prenda que identificar.»
+- Ningún «·»: cada dato en su `<ParDato>` o en una frase.
+
+## Espacio, letra y color
+- Las mismas columnas de Pendientes (22 rem y el resto; una sola bajo 860 px de mesa). La placa de la derecha, `rounded-tarjeta` (22) y 20 px
+  de relleno; la foto a 20 px del borde → `rounded-campo` (22 − 20 ≈ 14, ADR-0698), con un alto de 16 rem y la prenda entera (`object-cover`).
+- Nombre de la prenda en serif de 28 px (exhibición, ADR-0691); los datos a 18 px (`ParDato grande`); la frase de quién y cuándo, 16 px en
+  `text-secundario`. Nada bajo 14 px.
+- Solo tokens: el veredicto con sus tonos de siempre (`.vsr-veredicto[data-tono]`); la diferencia en ámbar si no es cero, verde si es cero.
+
+## Estados
+| Estado | Qué pasa |
+|---|---|
+| default | la venta a la izquierda, lo resuelto a la derecha |
+| focus-visible | ‹ ›, «Reabrir» y «Corregir lo anotado» con el anillo de foco |
+| vacío | con «Regularizadas» y ninguna: el vacío de siempre («Nada que mostrar con estos filtros.»); «Todo cuadrado» solo con «Pendientes» |
+| read-only | regularizada y anulada no tienen acción; cerrada tiene «Reabrir» y «Corregir lo anotado» |
+| quieto | el cambio de venta es inmediato (sin `vsr-tn-entra`) |
+| prenda desactivada | si la prenda real ya no está en el catálogo, su nombre y la baldosa de la venta; sin veredicto (no hay con qué compararla) |
+
+## Accesibilidad
+- La placa de la derecha es un `<section aria-label>` con el estado en su nombre («Venta regularizada»).
+- ← → y ‹ › igual que en Pendientes.

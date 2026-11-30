@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  anotadoPorCaja,
   avanceDe,
   diferenciasDe,
   balanzaDe,
@@ -11,7 +10,6 @@ import {
   disponibleDespues,
   fraseDeDiferencia,
   indexarPrendas,
-  modoDeMesa,
   repartirSugeridas,
   rotuloDeDiferencia,
   sugeridaDe,
@@ -221,11 +219,6 @@ describe("repartirSugeridas: una unidad, una venta", () => {
 });
 
 describe("lo que anotó caja y contra qué no coincide", () => {
-  it("«Talla S · Beige», sin lo que falte", () => {
-    expect(anotadoPorCaja(casaca)).toBe("Talla S · Celeste");
-    expect(anotadoPorCaja({ talla: "", color: "Negro" })).toBe("Negro");
-    expect(anotadoPorCaja({ talla: "Única", color: "" })).toBe("Talla Única");
-  });
   it("dice contra qué no coincide cada dato", () => {
     expect(diferenciasDe({ ...casaca, precioCobrado: 129 }, prendas[2])).toEqual(["Caja anotó talla S; esta es talla M"]);
     expect(diferenciasDe(casaca, prendas[4])).toEqual([
@@ -260,16 +253,5 @@ describe("visitosDe, formas y avance", () => {
     expect(avanceDe(13, 0)).toEqual({ hechas: 13, proporcion: 1 });
     expect(avanceDe(13, 15)).toEqual({ hechas: 0, proporcion: 0 });
     expect(avanceDe(0, 0)).toEqual({ hechas: 0, proporcion: 0 });
-  });
-});
-
-describe("modoDeMesa", () => {
-  it("tres columnas desde 1000, dos desde 700, y una hoja por debajo", () => {
-    expect(modoDeMesa(1400)).toBe("tres");
-    expect(modoDeMesa(1000)).toBe("tres");
-    expect(modoDeMesa(999)).toBe("dos");
-    expect(modoDeMesa(700)).toBe("dos");
-    expect(modoDeMesa(699)).toBe("hoja");
-    expect(modoDeMesa(375)).toBe("hoja");
   });
 });

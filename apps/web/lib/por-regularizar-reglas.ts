@@ -60,9 +60,6 @@ export function cifrasPorRegularizar(filas: FilaParaCifras[], ahora: Date = new 
   return { pendientes, vencidas, descuentoMes: redondear(descuentoMes), sobreprecioMes: redondear(sobreprecioMes) };
 }
 
-/** Cuántas ventas sin registrar se pintan por página: con la cola de arranque de una tienda grande la lista pasaba de las 200 filas. */
-export const VENTAS_POR_PAGINA = 25;
-
 export type CampoOrden = "prenda" | "vendio" | "cobrado" | "estado";
 export type Orden = { campo: CampoOrden; dir: "asc" | "desc" };
 
