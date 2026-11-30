@@ -1,0 +1,4 @@
+## 2026-11-30 (Una venta y una llegada hechas sin internet quedan con la hora en que se hicieron)
+Qué hice: `registrar_venta` y `recibir_lote` usan la hora que manda la cola sin conexión (`x-momento`) en la venta, sus movimientos de stock y la llegada; la venta solo el mismo día y nunca antes de abrirse su caja, la llegada hasta 7 días sin entrar a un mes cerrado. Columnas `ventas.hora_declarada`, `ventas.subida_en` y `lotes.subida_en` para poder medir (ADR-0725, migración 20261130161000, pegada en producción el mismo día).
+Por qué así: `movimientos` no se edita, así que la hora tiene que nacer bien; con «mismo día» la fecha del comprobante ante SUNAT no cambia nunca, y la plata nunca entra a una caja antes de que se abriera.
+Felipe se lleva: la migración ya está en producción; queda, cuando quiera, el mismo arreglo para la llegada contra factura (`recibir_envio`).
