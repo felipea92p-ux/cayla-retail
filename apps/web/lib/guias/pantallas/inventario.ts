@@ -804,7 +804,7 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       opcional: true,
       titulo: "Busca una venta",
       texto: "Por prenda, color, talla, quién vendió o precio.",
-      demostrar: [{ tipo: "escribir", ancla: "regularizar.buscador", texto: { palabraDe: "regularizar.talon" } }],
+      demostrar: [{ tipo: "escribir", ancla: "regularizar.buscador", texto: { palabraDe: "regularizar.venta" } }],
     },
     {
       id: "filtros",
@@ -854,7 +854,6 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       id: "prendas",
       ancla: "regularizar.prendas",
       opcional: true,
-      preparar: [{ tipo: "clic", ancla: "regularizar.talon" }],
       titulo: "¿Qué prenda es?",
       texto: "Primero salen las que más se parecen a lo que anotó caja. Cada tarjeta dice si calza en todo o qué no calza (la talla, el color, el precio). El botón de su esquina abre su ficha: la foto grande y cada dato.",
     },
@@ -864,7 +863,7 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       opcional: true,
       titulo: "¿No ves la tuya?",
       texto: "Búscala entre todas las prendas del catálogo por nombre, color, talla o código. Las que ya salieron arriba no se repiten.",
-      demostrar: [{ tipo: "escribir", ancla: "regularizar.catalogo", texto: { palabraDe: "regularizar.talon" } }],
+      demostrar: [{ tipo: "escribir", ancla: "regularizar.catalogo", texto: { palabraDe: "regularizar.venta" } }],
     },
     {
       id: "puente",
