@@ -64,10 +64,19 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
         subtitulo="Lo que tienes para comprar, lo que compraste y lo que mandas a la tienda."
         // Con la ronda abierta, su número va aquí una sola vez (maqueta mis-compras-compacto-2026-11, Felipe 2026-11-30: salía en el camino, en
         // la billetera y en la lista). Mis envíos, a un toque: ahí viven los códigos de antes.
+        // Con la ronda abierta, las rondas anteriores también van a un toque, a la izquierda de Mis envíos (Felipe 2026-11-30): en la mesa eran
+        // una tarjeta más. Sin ronda abierta siguen en la pantalla, porque ahí son lo que hay que ver.
         acciones={
           rondaAbierta || (plata?.persona && envios !== null && envios.length > 0) ? (
             <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
               {rondaAbierta && <RondaEnCabecera texto={rondaAbierta.texto} desde={desdeRonda(rondaAbierta.abiertaEn, hoy, false)} />}
+              {rondaAbierta && anteriores.length > 0 && (
+                <BotonVer href="/compras/mi-plata/rondas" guia="mi-plata.historial">
+                  {/* En el celular, la palabra corta: así entra al lado de «Mis envíos» en una fila. */}
+                  <span className="sm:hidden">Historial</span>
+                  <span className="max-sm:hidden">Historial de rondas</span>
+                </BotonVer>
+              )}
               {envios !== null && envios.length > 0 && (
                 <BotonVer href="/compras/mi-plata/envios" guia="mi-plata.mis-envios">
                   Mis envíos
@@ -99,9 +108,7 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
           bancos={bancos}
           cuentasDevolver={cuentasDevolver}
           actuales={lista?.actuales ?? []}
-          anteriores={anteriores}
           envios={envios}
-          rondasEnvios={rondasEnvios}
           hoy={hoy}
           mandar={mandar === "1"}
           porDefinir={porDefinir && misPorDefinir.length > 0 ? { modelos: misPorDefinir, categorias: porDefinir.categorias } : null}

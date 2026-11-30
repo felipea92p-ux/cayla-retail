@@ -68,8 +68,8 @@ function Cara({
           {entra === null ? monto : `${entra ? "+" : "−"} ${monto}`}
         </span>
         {hora && <span className="text-sm tabular-nums text-taupe">{hora}</span>}
-        {estado && !chips && (
-          <Chip tono={estado.pendiente ? "pizarra" : "verde"} title={estado.detalle}>
+        {estado?.pendiente && !chips && (
+          <Chip tono="pizarra" title={estado.detalle}>
             {estado.texto}
           </Chip>
         )}
@@ -86,13 +86,17 @@ function Cara({
 function Fila({ m, prefijo = [], conDetalle = false, enLista = false }: { m: MovimientoCompradora; prefijo?: (string | null)[]; conDetalle?: boolean; enLista?: boolean }) {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLButtonElement>(null);
-  const antes = prefijo.filter(Boolean).map((x) => `${x} · `).join("");
+  // Sin «·» (ADR-0716): el prefijo va con coma.
+  const antes = prefijo.filter(Boolean).map((x) => `${x}, `).join("");
   const chips = enLista ? (
     <>
       {m.envio && <Chip tono={m.envio.tono}>{m.envio.texto}</Chip>}
-      <Chip tono={m.estado.pendiente ? "pizarra" : "verde"} title={m.estado.detalle}>
-        {m.estado.texto}
-      </Chip>
+      {/* Lo normal no se escribe (pantallas.md, punto 5): solo lo que falta. */}
+      {m.estado.pendiente && (
+        <Chip tono="pizarra" title={m.estado.detalle}>
+          {m.estado.texto}
+        </Chip>
+      )}
     </>
   ) : undefined;
   const cara = (
@@ -149,11 +153,8 @@ export function HojaDeRonda({ e, envios, hoy, onClose, volverA }: { e: EntradaRo
   );
 }
 
-/** Cuántas rondas cerradas se ven en la lista corta de «Mis compras»; las demás, tras «Ver N rondas más». */
-const RONDAS_A_LA_VISTA = 3;
-
-/** Una ronda cerrada en la lista corta (maqueta docs/maquetas/mis-compras-compacto-2026-11/, Felipe 2026-11-30; antes, una tarjeta por ronda):
- *  su número y de cuándo a cuándo a la izquierda; lo que salió de su plata y cómo quedó a la derecha. Se toca y abre la misma hoja. */
+/** Una ronda cerrada en «Historial de rondas» (Felipe 2026-11-30; antes, una tarjeta por ronda en Mis compras): su número y de cuándo a
+ *  cuándo a la izquierda; lo que salió de su plata y, si falta, que Compras la revisa a la derecha. Se toca y abre su hoja. */
 function FilaRondaCorta({ e, envios, hoy }: { e: EntradaRonda; envios: EnvioMio[]; hoy?: string }) {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLButtonElement>(null);
@@ -296,65 +297,14 @@ export function RondasAnteriores({
   envios,
   hoy,
   visibles,
-  tarjetas = false,
 }: {
   historial: EntradaHistorial[];
   envios: RondaConEnvios[] | null;
   hoy?: string;
   visibles?: number;
-  /** Con la ronda abierta (la mesa de la ronda): las últimas rondas cerradas en una lista corta; las demás y lo anotado fuera de una ronda,
-   *  cada cosa tras su «Ver». El nombre quedó de cuando eran tarjetas. */
-  tarjetas?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
-  const [sueltasAbiertas, setSueltasAbiertas] = useState(false);
   if (historial.length === 0) return null;
-  const rondas = historial.filter((e): e is EntradaRonda => e.tipo === "ronda");
-  if (tarjetas && rondas.length > 0) {
-    // La lista corta (maqueta mis-compras-compacto-2026-11): las tres rondas más nuevas a la vista; las demás rondas tras «Ver N rondas más», y lo
-    // anotado fuera de una ronda (la plata de antes, lo devuelto al cerrar) aparte, con su nombre. Antes un solo «Ver 15 más» mezclaba las dos cosas.
-    const masRondas = rondas.slice(RONDAS_A_LA_VISTA);
-    const sueltas = historial.filter((e) => e.tipo !== "ronda");
-    return (
-      <section className="card-cayla flex min-w-0 flex-col p-4 lg:p-5" data-guia="mi-plata.antes">
-        <TituloSeccion cuenta={rondas.length}>Rondas anteriores</TituloSeccion>
-        <ul className="mt-2 divide-y divide-sand border-t border-sand">
-          {rondas.slice(0, RONDAS_A_LA_VISTA).map((e) => (
-            <FilaRondaCorta key={e.clave} e={e} envios={enviosDeLaFila(envios, e.clave) ?? []} hoy={hoy} />
-          ))}
-        </ul>
-        {masRondas.length > 0 && (
-          <>
-            <FilasDeMas abierto={abierto} id="mi-plata-antes">
-              <ul className="divide-y divide-sand border-t border-sand">
-                {masRondas.map((e) => (
-                  <FilaRondaCorta key={e.clave} e={e} envios={enviosDeLaFila(envios, e.clave) ?? []} hoy={hoy} />
-                ))}
-              </ul>
-            </FilasDeMas>
-            <BotonVerMas abierto={abierto} onCambiar={setAbierto} controla="mi-plata-antes" texto={`Ver ${masRondas.length} ${masRondas.length === 1 ? "ronda" : "rondas"} más`} />
-          </>
-        )}
-        {sueltas.length > 0 && (
-          <>
-            <FilasDeMas abierto={sueltasAbiertas} id="mi-plata-sueltas">
-              <ul className="divide-y divide-sand border-t border-sand">
-                {sueltas.map((e) => (
-                  <FilaHistorial key={e.clave} e={e} envios={[]} hoy={hoy} />
-                ))}
-              </ul>
-            </FilasDeMas>
-            <BotonVerMas
-              abierto={sueltasAbiertas}
-              onCambiar={setSueltasAbiertas}
-              controla="mi-plata-sueltas"
-              texto={`Anotado sin ronda (${sueltas.length})`}
-            />
-          </>
-        )}
-      </section>
-    );
-  }
   const fila = (e: EntradaHistorial) => <FilaHistorial key={e.clave} e={e} envios={e.tipo === "ronda" ? (enviosDeLaFila(envios, e.clave) ?? []) : []} hoy={hoy} />;
   if (visibles === undefined) {
     return (
@@ -385,5 +335,53 @@ export function RondasAnteriores({
         </>
       )}
     </section>
+  );
+}
+
+/** Cuántas rondas se ven de una vez en «Historial de rondas»; las demás, tras «Ver N rondas más» (con una ronda por semana, un año son 50). */
+const RONDAS_A_LA_VISTA = 12;
+
+/**
+ * «Historial de rondas» (Felipe 2026-11-30: «las rondas anteriores en un botón al lado de Mis envíos»): su propia pantalla, a la que se llega
+ * desde la cabecera de Mis compras. A la izquierda las rondas cerradas, la más nueva primero; a la derecha lo anotado fuera de una ronda (la
+ * plata de antes, lo devuelto al cerrar). Cada fila se toca y abre su hoja, como antes.
+ */
+export function HistorialDeRondas({ historial, envios, hoy }: { historial: EntradaHistorial[]; envios: RondaConEnvios[] | null; hoy: string }) {
+  const [abierto, setAbierto] = useState(false);
+  const rondas = historial.filter((e): e is EntradaRonda => e.tipo === "ronda");
+  const sueltas = historial.filter((e) => e.tipo !== "ronda");
+  const masRondas = rondas.slice(RONDAS_A_LA_VISTA);
+  const filaRonda = (e: EntradaRonda) => <FilaRondaCorta key={e.clave} e={e} envios={enviosDeLaFila(envios, e.clave) ?? []} hoy={hoy} />;
+  return (
+    <div className={`grid gap-5 ${sueltas.length > 0 ? "xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] xl:items-start" : ""}`}>
+      <section className="card-cayla flex min-w-0 flex-col p-4 lg:p-5" data-guia="historial.rondas">
+        <TituloSeccion cuenta={rondas.length}>Rondas cerradas</TituloSeccion>
+        {rondas.length === 0 ? (
+          <Vacio icono={<Flag aria-hidden />} titulo="Todavía no cierras una ronda" tamano="chico">
+            Cuando cierres tu primera ronda, aparece aquí.
+          </Vacio>
+        ) : (
+          <ul className="mt-2 divide-y divide-sand border-t border-sand">{rondas.slice(0, RONDAS_A_LA_VISTA).map(filaRonda)}</ul>
+        )}
+        {masRondas.length > 0 && (
+          <>
+            <FilasDeMas abierto={abierto} id="historial-mas">
+              <ul className="divide-y divide-sand border-t border-sand">{masRondas.map(filaRonda)}</ul>
+            </FilasDeMas>
+            <BotonVerMas abierto={abierto} onCambiar={setAbierto} controla="historial-mas" texto={`Ver ${masRondas.length} ${masRondas.length === 1 ? "ronda" : "rondas"} más`} />
+          </>
+        )}
+      </section>
+      {sueltas.length > 0 && (
+        <section className="card-cayla flex min-w-0 flex-col p-4 lg:p-5" data-guia="historial.sueltas">
+          <TituloSeccion cuenta={sueltas.length}>Sin ronda</TituloSeccion>
+          <ul className="mt-2 divide-y divide-sand border-t border-sand">
+            {sueltas.map((e) => (
+              <FilaHistorial key={e.clave} e={e} envios={[]} hoy={hoy} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }

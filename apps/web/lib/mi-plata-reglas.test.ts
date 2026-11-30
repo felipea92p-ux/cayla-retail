@@ -687,7 +687,7 @@ describe("el historial por ronda (Felipe 2026-10-23)", () => {
     const c = h[0];
     expect(c.tipo === "cierre" && [c.titulo, c.detalle, c.entra, c.monto, c.estado.texto, c.estado.pendiente]).toEqual([
       "Por devolver en caja",
-      "RC-000002 · 22/10",
+      "RC-000002, 22/10",
       false,
       soles(80),
       "Entrégalo en caja",

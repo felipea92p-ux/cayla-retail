@@ -2527,15 +2527,15 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.mis-envios",
       opcional: true,
       titulo: "Mis envíos",
-      texto: "Aquí arriba: todos los paquetes que mandaste, de esta ronda y de las anteriores, con su código y un buscador.",
+      texto: "Aquí arriba: todos los paquetes que mandaste, de esta ronda y de las anteriores, con su código, en qué van y un buscador.",
     },
     {
       id: "envios",
       ancla: "mi-plata.envios",
       opcional: true,
       preparar: [{ tipo: "escape" }],
-      titulo: "Los envíos de la ronda",
-      texto: "Lo que ya mandaste en esta ronda: a qué tienda, cuántas prendas y en qué va (en camino, la tienda lo cuenta o recibido). Tócalo para ver su código y copiarlo. Los de antes, en «Mis envíos», arriba.",
+      titulo: "Lo que mandaste",
+      texto: "Sin ronda abierta, si te quedaron prendas por mandar, aquí ves los paquetes que ya salieron con su código y en qué van. Tócalo para ver el detalle y copiar el código.",
     },
     {
       id: "termine",
@@ -2598,11 +2598,18 @@ export const GUIA_MI_PLATA: Guia = {
       texto: "Toca «Compras», «Plata» o «Gastos» para ver solo eso; «Todo» vuelve a la lista entera. El número dice cuántas hay de cada una.",
     },
     {
+      id: "historial",
+      ancla: "mi-plata.historial",
+      opcional: true,
+      titulo: "Historial de rondas",
+      texto: "Aquí arriba: tus rondas cerradas, cuánto salió de tu plata en cada una y cuáles revisa todavía Compras. Tocando una ves lo que compraste, gastaste y mandaste en ella.",
+    },
+    {
       id: "antes",
       ancla: "mi-plata.antes",
       opcional: true,
       titulo: "Rondas anteriores",
-      texto: "Tus últimas rondas cerradas: cuánto salió de tu plata y cómo cerró cada una. Toca una para ver lo que compraste y gastaste en ella y los envíos con su código. «Ver N rondas más» abre las demás y «Lo anotado fuera de una ronda», la plata anotada antes y lo que devolviste en caja.",
+      texto: "Sin ronda abierta, tus rondas cerradas van aquí, bajo cómo terminó la última: cuánto salió de tu plata en cada una. Toca una para ver lo que compraste, gastaste y mandaste.",
     },
     {
       id: "fin",
@@ -2671,6 +2678,37 @@ export const GUIA_MIS_ENVIOS: Guia = {
       ancla: null,
       titulo: "Listo",
       texto: "Toca un envío para ver su detalle, copiar el código o compartirlo. Si salió mal y en Recibir todavía dice «En camino», desde el detalle lo anulas: lo que llevaba vuelve a «Para mandar».",
+    },
+  ],
+};
+
+// Compras ▸ Mis compras ▸ Historial de rondas (Felipe 2026-11-30): las rondas cerradas y lo anotado sin ronda. Solo se lee; la demo no abre
+// ninguna hoja.
+export const GUIA_HISTORIAL_RONDAS: Guia = {
+  id: "compras.mi-plata.rondas",
+  ruta: "/compras/mi-plata/rondas",
+  titulo: "Historial de rondas",
+  resumen: "Tus rondas cerradas: lo que salió de tu plata y lo que Compras aún revisa.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Tus rondas de antes",
+      texto: "Cada vez que cierras una ronda, queda aquí. Es una demo: no se abre ni se cambia nada.",
+    },
+    {
+      id: "rondas",
+      ancla: "historial.rondas",
+      opcional: true,
+      titulo: "Rondas cerradas",
+      texto: "La más nueva arriba: sus fechas, cuántas compras y gastos tuvo y cuánto salió de tu plata. «Compras revisa» quiere decir que Compras todavía pasa algo de esa ronda a los libros. Tócala para ver todo lo que tuvo, con sus envíos.",
+    },
+    {
+      id: "sueltas",
+      ancla: "historial.sueltas",
+      opcional: true,
+      titulo: "Sin ronda",
+      texto: "La plata que anotaste antes de abrir una ronda y lo que devolviste al cerrar una.",
     },
   ],
 };
