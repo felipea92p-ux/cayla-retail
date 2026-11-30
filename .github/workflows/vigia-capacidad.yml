@@ -1,0 +1,50 @@
+name: Vigía de capacidad
+
+# ¿Le alcanza a la base? (ADR-0727). El 2026-11-30 el panel de Supabase pintó «Memory commitment: PROBLEMATIC» y resultó ser memoria PROMETIDA,
+# no usada (quedaban 2,7 GB libres de 4). Cada 15 minutos este trabajo lee la lista de métricas de Supabase y mira cuatro cifras, cada una con su
+# umbral: memoria libre de verdad, carga de la CPU de 15 minutos, conexiones y disco libre (la comprometida se anota y no avisa). Si alguna cruza su alarma abre un
+# aviso «Base al límite (vigía de capacidad)» y deja esta corrida en rojo (GitHub avisa); mientras siga abierto no repite; cuando todo vuelve a
+# su zona de calma, comenta y lo cierra. Si la base no responde, eso lo avisa el vigía de salud (ADR-0450), no este. Toda la lógica, con sus
+# pruebas, en scripts/ci/vigia-capacidad.mjs.
+#
+# Lo que hay que configurar una vez (Settings ▸ Secrets and variables ▸ Actions):
+#   pestaña VARIABLES  SUPABASE_REF             la referencia del proyecto de producción (la de su dirección pública …supabase.co)
+#   pestaña SECRETS    SUPABASE_LLAVE_METRICAS  una llave secreta sb_secret_… creada solo para esto en Supabase ▸ Project Settings ▸ API Keys
+# La llave tiene poder completo sobre la base (Supabase no da una solo para leer métricas): por eso este trabajo corre SOLO programado o a mano,
+# nunca en un pull request, y no la escribe en ningún registro. Sin la variable o el secreto, no hace nada y lo dice.
+# Para probarlo: Actions ▸ Vigía de capacidad ▸ Run workflow (con «ensayo» no escribe avisos).
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      ensayo:
+        description: "Ensayo: medir y decir qué haría, sin abrir ni cerrar ningún aviso"
+        type: boolean
+        default: false
+
+concurrency:
+  group: vigia-capacidad
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  vigia:
+    name: ¿Le alcanza a la base?
+    runs-on: ubuntu-latest
+    # 3 intentos de hasta 20 s con 20 s de pausa: cabe de sobra.
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci
+      - name: Medir la base de producción
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_REF: ${{ vars.SUPABASE_REF }}
+          SUPABASE_LLAVE_METRICAS: ${{ secrets.SUPABASE_LLAVE_METRICAS }}
+          ENSAYO: ${{ inputs.ensayo }}
+        run: node scripts/ci/vigia-capacidad.mjs
