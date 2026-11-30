@@ -65,6 +65,8 @@ export default async function PorRegularizarPage({ searchParams }: { searchParam
       colorHex: v.colorHex,
       categoriaPrefijo: v.categoriaPrefijo ?? null,
       categoriaFamilia: v.categoriaFamilia ?? null,
+      // La foto real, para reconocerla y para «Ver ficha» (Felipe 2026-11-30).
+      fotoUrl: v.fotoUrl,
     }));
 
   return (

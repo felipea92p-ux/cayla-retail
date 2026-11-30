@@ -398,6 +398,41 @@
     color: var(--color-tinta);
   }
   .vsr-ct[aria-pressed="true"] .vsr-ct-es { background: var(--color-tinta); border-color: var(--color-tinta); color: var(--color-crema); }
+  /* La tarjeta con su «Ver ficha» (un botón hermano, no adentro: un botón no va dentro de otro). */
+  .vsr-ct-caja { position: relative; display: flex; min-width: 0; }
+  .vsr-ct-caja > .vsr-ct { flex: 1; width: 100%; }
+  .vsr-ct-ficha {
+    position: absolute;
+    top: 0.875rem;
+    right: 0.875rem;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    color: var(--color-tinta);
+    background: var(--vidrio-flota-fondo, var(--color-papel));
+    border: 1px solid var(--color-borde-control);
+    transition: border-color var(--t-resp) var(--ease-cayla);
+  }
+  @media (hover: hover) {
+    .vsr-ct-ficha:hover { border-color: var(--color-tinta); }
+  }
+
+  /* «Ver ficha»: la foto grande a la izquierda y los datos a la derecha; en el celular, una debajo de otra. */
+  .vsr-ficha { display: grid; grid-template-columns: minmax(0, 21.25rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+  @media (max-width: 640px) {
+    .vsr-ficha { grid-template-columns: minmax(0, 1fr); }
+  }
+  .vsr-ficha-foto { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-campo); }
+  .vsr-ficha-foto > div { position: absolute; inset: 0; }
+  .vsr-ficha-datos { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+  .vsr-ficha-veredicto { font-size: var(--text-lg); padding: 0; }
+  .vsr-ficha-calce { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--color-verde); }
+  .vsr-ficha-calce li { display: inline-flex; align-items: center; gap: 0.375rem; }
+  .vsr-ficha-calce li[data-no] { color: var(--color-ambar); }
+  .vsr-ficha-contra { margin: 0; padding-left: 1.125rem; font-size: var(--text-sm); color: var(--color-secundario); }
   @media (prefers-reduced-motion: reduce) {
     .vsr-tn-cuerpo { animation: none; }
   }

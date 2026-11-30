@@ -27,6 +27,8 @@ export type PrendaParaRegularizar = {
   colorHex?: string | null;
   categoriaPrefijo?: string | null;
   categoriaFamilia?: string | null;
+  /** La foto de su color, o la general de la prenda (`fotoDeVariante`); sin foto, el dibujo de su categoría (ADR-0333). */
+  fotoUrl?: string | null;
 };
 
 /** Lo de una venta sin registrar que sirve para compararla con una prenda. */

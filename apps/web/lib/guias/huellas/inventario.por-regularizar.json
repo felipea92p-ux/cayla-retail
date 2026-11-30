@@ -2,7 +2,7 @@
   "guia": "inventario.por-regularizar",
   "ruta": "/inventario/por-regularizar",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 45,
+  "total": 47,
   "controles": {
     "app/(app)/inventario/por-regularizar/page.tsx": [
       "Volver «{volverA}»"
@@ -47,6 +47,9 @@
       "Boton «Cancelar»",
       "Boton «→() => void confirmar()»"
     ],
+    "components/por-regularizar/FichaCandidata.tsx": [
+      "Boton «{elegida ? \"Elegida\" : \"Es esta\"}»"
+    ],
     "components/por-regularizar/FranjaAvance.tsx": [
       "button «{vencidas}»"
     ],
@@ -74,7 +77,8 @@
       "button «regularizar.talon»"
     ],
     "components/por-regularizar/TarjetaCandidata.tsx": [
-      "button «regularizar.candidata»"
+      "button «regularizar.candidata»",
+      "button «{`Ver ficha de ${p.nombre}»"
     ],
     "components/por-regularizar/VentaDeTurno.tsx": [
       "button «Corregir lo anotado»"

@@ -849,7 +849,7 @@ export const GUIA_POR_REGULARIZAR: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "regularizar.talon" }],
       titulo: "¿Qué prenda es?",
-      texto: "Primero salen las que más se parecen a lo que anotó caja. Cada tarjeta dice si calza en todo o qué cambia (la talla, el color, el precio).",
+      texto: "Primero salen las que más se parecen a lo que anotó caja. Cada tarjeta dice si calza en todo o qué no calza (la talla, el color, el precio). El botón de su esquina abre su ficha: la foto grande y cada dato.",
     },
     {
       id: "catalogo",

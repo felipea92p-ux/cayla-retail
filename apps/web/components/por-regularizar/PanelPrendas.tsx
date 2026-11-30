@@ -7,6 +7,7 @@ import type { FilaPorRegularizar } from "@/lib/por-regularizar";
 import { CampoGuiado } from "@/components/guia-de-foco/CampoGuiado";
 import type { GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { TarjetaCandidata } from "./TarjetaCandidata";
+import { FichaCandidata } from "./FichaCandidata";
 import { PorQue } from "./PorQue";
 import { Buscador } from "@/components/ui/Buscador";
 import { SearchX } from "lucide-react";
@@ -43,10 +44,13 @@ export function PanelPrendas({
   onApuntar: (id: string | null) => void;
 }) {
   const [consulta, setConsulta] = useState("");
+  // «Ver ficha» (Felipe 2026-11-30): la prenda cuya ficha está abierta.
+  const [fichaId, setFichaId] = useState<string | null>(null);
   const arriba = useMemo(() => candidatasDe(venta, prendas, disponible), [venta, prendas, disponible]);
   const idsArriba = useMemo(() => new Set(arriba.map((c) => c.prenda.id)), [arriba]);
   const { lista, enLasDeArriba } = useMemo(() => buscarPrendas(indice, consulta, venta, disponible, idsArriba), [indice, consulta, venta, disponible, idsArriba]);
   const buscando = consulta.trim().length > 0;
+  const fichaAbierta = fichaId ? ([...arriba, ...lista].find((c) => c.prenda.id === fichaId) ?? null) : null;
 
   return (
     <div className="vsr-prendas" data-guia="regularizar.prendas" data-vsr-prendas>
@@ -67,7 +71,7 @@ export function PanelPrendas({
         )}
         <div className="vsr-rejilla" role="group" aria-label="Prendas que más calzan">
           {arriba.map((c, i) => (
-            <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={sugerida?.id === c.prenda.id} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onApuntar={onApuntar} />
+            <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={sugerida?.id === c.prenda.id} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onApuntar={onApuntar} onVerFicha={setFichaId} />
           ))}
         </div>
       </CampoGuiado>
@@ -100,7 +104,7 @@ export function PanelPrendas({
               </p>
               <div className="vsr-rejilla">
                 {lista.map((c, i) => (
-                  <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={false} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onApuntar={onApuntar} />
+                  <TarjetaCandidata key={c.prenda.id} candidata={c} sugerida={false} seleccionada={seleccionadaId === c.prenda.id} indice={i} sede={sede} onElegir={onElegir} onApuntar={onApuntar} onVerFicha={setFichaId} />
                 ))}
               </div>
             </>
@@ -125,6 +129,17 @@ export function PanelPrendas({
           )}
         </div>
       </div>
+      {fichaAbierta && (
+        <FichaCandidata
+          candidata={fichaAbierta}
+          venta={venta}
+          sede={sede}
+          sugerida={sugerida?.id === fichaAbierta.prenda.id}
+          elegida={seleccionadaId === fichaAbierta.prenda.id}
+          onElegir={() => onElegir(fichaAbierta.prenda.id)}
+          onClose={() => setFichaId(null)}
+        />
+      )}
     </div>
   );
 }
