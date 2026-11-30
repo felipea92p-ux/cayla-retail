@@ -187,6 +187,28 @@ export const GUIA_PEDIDOS_WEB: Guia = {
       titulo: "Dónde va el pedido",
       texto: "Confirmar, Cobrar, Entregar: lo hecho en verde y el paso de ahora marcado. A la derecha, cuánto le queda si corre un plazo. Un pedido cerrado dice, en una línea, cómo terminó.",
     },
+    // ADR-0724: dar más tiempo a un plazo que corre, la historia de ese tiempo, y reabrir lo que venció solo. Se explican, no se tocan.
+    {
+      id: "mas-tiempo",
+      ancla: "pedido-web.mas-tiempo",
+      opcional: true,
+      titulo: "Dar más tiempo",
+      texto: "Si el cliente te pide unos días más, mueves el plazo que corre: para confirmarlo, para pagar o para recogerlo. Eliges 1 día, 2, 3 o una semana, y él ve su plazo nuevo en «Mis pedidos». Queda anotado quién lo dio.",
+    },
+    {
+      id: "tiempo-extra",
+      ancla: "pedido-web.tiempo-extra",
+      opcional: true,
+      titulo: "El tiempo que se le dio",
+      texto: "Cada vez que alguien le dio más tiempo o lo volvió a abrir, con su nombre y cuándo.",
+    },
+    {
+      id: "reabrir",
+      ancla: "pedido-web.reabrir",
+      opcional: true,
+      titulo: "Volver a abrir",
+      texto: "Un pedido que se cerró solo porque nadie lo confirmó a tiempo vuelve a «Por confirmar», con sus mismas prendas y precios y el plazo completo desde ahora. Uno anulado no se reabre. En la demo no se abre nada.",
+    },
     {
       id: "llega",
       ancla: "pedido-web.llega",

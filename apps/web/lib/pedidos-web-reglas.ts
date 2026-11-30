@@ -70,6 +70,10 @@ export type PedidoDeLista = {
   sinPagar: boolean;
   listoParaRecoger: boolean;
   sinRecoger: boolean;
+  /** ADR-0724: hasta cuándo paga (y, sin ningún pago, cuándo se anula solo) y hasta cuándo lo recoge, con el tiempo extra que se le dio.
+   *  Los calcula la base; ausente en una base sin ADR-0724: se calcula como antes, desde que se confirmó o se pagó. */
+  pagarHasta?: string | null;
+  recogerHasta?: string | null;
   prendasVista: (PrendaWeb & { estado: EstadoLineaWeb })[];
 };
 
@@ -166,6 +170,19 @@ export type CaminoBoleta = {
 /** La nota de crédito que anuló la boleta de un pedido pagado y anulado. */
 export type NotaCreditoWeb = { comprobanteId: string; texto: string; estado: string; total: number };
 
+/** ADR-0724: una vez que se le dio tiempo a un pedido (`aplazar`) o se volvió a abrir (`reabrir`). */
+export type ProrrogaWeb = {
+  que: "aplazar" | "reabrir";
+  etapa: "por_confirmar" | "confirmado" | "pagado";
+  horas: number | null;
+  venceEn: string;
+  persona: string | null;
+  creadoEn: string;
+};
+
+/** ADR-0724: por qué un pedido no se vuelve a abrir (lo dice `fn_pedido_web_por_que_no_reabrir`). */
+export type MotivoNoReabrir = "no_vencido" | "cupon" | "viejo";
+
 export type PedidoDetalle = {
   id: string;
   codigo: string;
@@ -186,6 +203,13 @@ export type PedidoDetalle = {
   sinPagar: boolean;
   listoParaRecoger: boolean;
   sinRecoger: boolean;
+  /** ADR-0724: ver `PedidoDeLista`. */
+  pagarHasta?: string | null;
+  recogerHasta?: string | null;
+  /** ADR-0724: cada vez que se le dio más tiempo o se volvió a abrir, la más vieja primero. */
+  prorrogas: ProrrogaWeb[];
+  /** ADR-0724: por qué no se vuelve a abrir (null: sí se puede). «sin_base»: la base todavía no lo dice (no se ofrece). */
+  noSeReabre: MotivoNoReabrir | "sin_base" | null;
   lineas: LineaDetalle[];
   pagos: PagoDeLista[];
   plazos: PlazosPedidosWeb;
@@ -348,6 +372,7 @@ export function leerTablero(data: unknown): TableroPedidosWeb {
         sinPagar: booleano(p.sin_pagar),
         listoParaRecoger: booleano(p.listo_para_recoger),
         sinRecoger: booleano(p.sin_recoger),
+        ...("pagar_hasta" in p ? { pagarHasta: texto(p.pagar_hasta), recogerHasta: texto(p.recoger_hasta) } : {}),
         prendasVista: lista(p.prendas_vista).map((v) => ({ ...leerPrenda(v), estado: estadoLineaDe(obj(v).estado) })),
       };
     })
@@ -430,6 +455,24 @@ export function leerDetalle(data: unknown): PedidoDetalle | null {
     sinPagar: booleano(d.sin_pagar),
     listoParaRecoger: booleano(d.listo_para_recoger),
     sinRecoger: booleano(d.sin_recoger),
+    ...("pagar_hasta" in d ? { pagarHasta: texto(d.pagar_hasta), recogerHasta: texto(d.recoger_hasta) } : {}),
+    prorrogas: lista(d.prorrogas)
+      .map((x): ProrrogaWeb | null => {
+        const g = obj(x);
+        const venceEn = texto(g.vence_en);
+        const creadoEn = texto(g.creado_en);
+        const etapa = g.etapa === "confirmado" || g.etapa === "pagado" ? g.etapa : "por_confirmar";
+        if (!venceEn || !creadoEn) return null;
+        return { que: g.que === "reabrir" ? "reabrir" : "aplazar", etapa, horas: g.horas == null ? null : numero(g.horas), venceEn, persona: texto(g.persona), creadoEn };
+      })
+      .filter((x): x is ProrrogaWeb => x !== null),
+    noSeReabre: !("no_se_reabre" in d)
+      ? "sin_base"
+      : d.no_se_reabre === null
+        ? null
+        : d.no_se_reabre === "cupon" || d.no_se_reabre === "viejo"
+          ? d.no_se_reabre
+          : "no_vencido",
     plazos: leerPlazos(d.plazos),
     tiendaWeb: { nombre: texto(tw.nombre) ?? texto(d.tienda) ?? "la tienda", direccion: texto(tw.direccion), horario: texto(tw.horario) },
     lugares: {
@@ -641,7 +684,7 @@ export function estadoVisible(
  * `estadoVisible` (rojo si urge o ya pasó; ámbar pasada la mitad), así barra y chip nunca dicen dos cosas. `null`: nada que medir.
  */
 export function relojDelPlazo(
-  p: Pick<PedidoDeLista, "estado" | "creadoEn" | "venceEn" | "confirmadoEn" | "pagadoEn" | "sinPagar" | "sinRecoger">,
+  p: Pick<PedidoDeLista, "estado" | "creadoEn" | "venceEn" | "confirmadoEn" | "pagadoEn" | "sinPagar" | "sinRecoger" | "pagarHasta" | "recogerHasta">,
   plazos: PlazosPedidosWeb,
   ahora: number,
 ): { pct: number; tono: "tinta" | "ambar" | "rojo"; texto: string } | null {
@@ -659,12 +702,17 @@ export function relojDelPlazo(
     const queda = p.venceEn ? Date.parse(p.venceEn) - ahora : total * (1 - m.pct / 100);
     return { ...m, tono: queda < URGENTE_MS ? "rojo" : m.pct >= 50 ? "ambar" : "tinta" };
   }
+  // ADR-0724: con tiempo extra, el plazo se mide hacia atrás desde su vencimiento (el que manda la base), como el de confirmar.
+  const desdeElFinal = (hasta: string | null | undefined, total: number, otro: string | null) =>
+    hasta ? new Date(Date.parse(hasta) - total).toISOString() : otro;
   if (p.estado === "confirmado") {
-    const m = medir(p.confirmadoEn, plazos.horasAvisoSinPagar * HORA, "pagar");
+    const total = plazos.horasAvisoSinPagar * HORA;
+    const m = medir(desdeElFinal(p.pagarHasta, total, p.confirmadoEn), total, "pagar");
     return m && { ...m, tono: p.sinPagar ? "rojo" : m.pct >= 50 ? "ambar" : "tinta" };
   }
   if (p.estado === "pagado") {
-    const m = medir(p.pagadoEn, plazos.diasAvisoSinRecoger * 24 * HORA, "recoger");
+    const total = plazos.diasAvisoSinRecoger * 24 * HORA;
+    const m = medir(desdeElFinal(p.recogerHasta, total, p.pagadoEn), total, "recoger");
     return m && { ...m, tono: p.sinRecoger ? "rojo" : m.pct >= 50 ? "ambar" : "tinta" };
   }
   return null;
@@ -810,15 +858,23 @@ export function pideAlgo(p: Pick<PedidoDeLista, "estado" | "pagado">): boolean {
 }
 
 /** El momento en que vence el plazo del paso en que está (se cierra solo o salta su aviso); null si no tiene. */
-function limiteDe(p: Pick<PedidoDeLista, "estado" | "venceEn" | "confirmadoEn" | "pagadoEn" | "cerradoEn">, plazos: PlazosPedidosWeb): number | null {
-  const t = (x: string | null) => (x ? Date.parse(x) : Number.NaN);
+function limiteDe(
+  p: Pick<PedidoDeLista, "estado" | "venceEn" | "confirmadoEn" | "pagadoEn" | "cerradoEn" | "pagarHasta" | "recogerHasta">,
+  plazos: PlazosPedidosWeb,
+): number | null {
+  const t = (x: string | null | undefined) => (x ? Date.parse(x) : Number.NaN);
+  // ADR-0724: el que manda la base (con el tiempo extra); sin él, una base de antes: se cuenta desde que se confirmó o se pagó.
   const v =
     p.estado === "por_confirmar"
       ? t(p.venceEn)
       : p.estado === "confirmado"
-        ? t(p.confirmadoEn) + plazos.horasAvisoSinPagar * HORA
+        ? p.pagarHasta
+          ? t(p.pagarHasta)
+          : t(p.confirmadoEn) + plazos.horasAvisoSinPagar * HORA
         : p.estado === "pagado"
-          ? t(p.pagadoEn) + plazos.diasAvisoSinRecoger * 24 * HORA
+          ? p.recogerHasta
+            ? t(p.recogerHasta)
+            : t(p.pagadoEn) + plazos.diasAvisoSinRecoger * 24 * HORA
           : t(p.cerradoEn);
   return Number.isFinite(v) ? v : null;
 }
@@ -903,7 +959,11 @@ export type RelojDeFila = {
  * pasa si no, y el verbo del botón (`verboDe`) dice QUÉ. El tono es el de `relojDelPlazo`, así barra y texto nunca dicen dos cosas.
  */
 export function relojDeFila(
-  p: Pick<PedidoDeLista, "estado" | "creadoEn" | "venceEn" | "confirmadoEn" | "pagadoEn" | "cerradoEn" | "cierreMotivo" | "total" | "pagado" | "sinPagar" | "sinRecoger" | "listoParaRecoger" | "porConseguir" | "porTraer">,
+  p: Pick<
+    PedidoDeLista,
+    | "estado" | "creadoEn" | "venceEn" | "confirmadoEn" | "pagadoEn" | "cerradoEn" | "cierreMotivo" | "total" | "pagado" | "sinPagar" | "sinRecoger"
+    | "listoParaRecoger" | "porConseguir" | "porTraer" | "pagarHasta" | "recogerHasta"
+  >,
   plazos: PlazosPedidosWeb,
   ahora: number,
 ): RelojDeFila {
@@ -1462,6 +1522,12 @@ export function errorDePedidoWeb(
     pedido_web_no_listo: "Todavía no se puede entregar",
     pedido_web_por_entregar: "El pedido todavía no se entrega",
     pedido_web_sin_caja: "No hay una caja abierta",
+    // ADR-0724
+    pedido_web_ya_vencio: "Ya pasó su plazo",
+    pedido_web_sin_plazo: "No tiene un plazo que mover",
+    pedido_web_horas: "Elige cuánto tiempo más",
+    pedido_web_reabrir_cupon: "No se puede volver a abrir",
+    pedido_web_reabrir_viejo: "No se puede volver a abrir",
   };
   return { titulo: titulos[hint] ?? "No se pudo guardar", detalle: mensaje, yaEstaba: hint === "pedido_web_estado", releer };
 }

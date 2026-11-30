@@ -63,6 +63,9 @@ const ORDEN_DE_ENVIO = "case d.estado when 'abierto' then 0 when 'en_camino' the
 const SIN_RECEPCION_DE_ENVIO = `select case when not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'retail' and p.proname = 'recibir_despacho') then 'la base local no tiene recibir_despacho (migraciones 20261013001000 y 20261013002000, la recepción de la fase 4): la pantalla no puede recibir' when query_to_xml('select 1 from retail.despachos limit 1', false, true, '')::text = '' then 'no hay ningún envío de orden de compra en la base local' when not exists (select 1 from retail.rol_modulos m join retail.colaboradores c on c.rol_id = m.rol_id join public.personas p on p.id = c.persona_id join auth.users u on u.id = p.auth_user_id where u.email = '${CORREO_QUIEN_RECIBE}' and m.modulo = 'recibir') then 'la cuenta de prueba «${QUIEN_RECIBE}» no tiene el módulo Recibir en la base local: cae en «Sin acceso»' end`;
 
 export const EJEMPLOS = {
+  // Pedidos web (ADR-0724): sin un pedido no hay hoja que abrir, y los pasos de la hoja (confirmar, cobrar, dar más tiempo, volver a abrir)
+  // quedan sin su pieza. No se crean pedidos para la demo.
+  "/tienda-web/pedidos": { sinDatos: "select 'la base local no tiene ningún pedido web' where not exists (select 1 from retail.pedidos_web)" },
   // La factura con más que enseñar: con saldo y mercadería por llegar (así se ven «Cerrar con faltante», «Ir a recibir» y «Registrar pago»).
   "/compras/factura/[compraId]": {
     url: () => `/compras/factura/${id("select id from retail.compras where estado = 'vigente' order by (saldo > 0) desc, (estado_recepcion <> 'recibida') desc, created_at desc limit 1")}`,

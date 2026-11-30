@@ -1,0 +1,4 @@
+## 2026-11-30 (Pedidos web: dar más tiempo y volver a abrir un vencido, ADR-0724)
+Qué hice: cada pedido web tiene un tiempo extra por etapa (confirmar, pagar o recoger), que la tienda da con «Dar más tiempo» (1 día a 1 semana) y que todo reloj suma en la base; un pedido que venció solo vuelve a «Por confirmar» con «Volver a abrir». Cada vez queda anotada con su nombre en `pedido_web_prorrogas`.
+Por qué así: un solo extra que vale en su etapa se suma a cualquier plazo (incluido el del pago parcial) sin tres columnas de fechas; la base devuelve el plazo ya calculado y la pantalla deja de hacer su propia cuenta; los anulados no se reabren porque sus prendas ya se vendieron y puede haber plata de por medio.
+Felipe se lleva: la migración `20261130142000` sin pegar en producción (va antes de publicar el ERP), y una decisión mía por revisar: no se reabre un pedido que venció hace más de 7 días.

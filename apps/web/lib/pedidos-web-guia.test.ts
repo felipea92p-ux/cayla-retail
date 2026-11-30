@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sePuedeConfirmar } from "./guia-campos";
-import { camposAnularPagado, camposAnularPago, camposConfirmar, camposEntregar, camposEnviar, camposMotivo, camposPago, camposReservar, campoDeLinea } from "./pedidos-web-guia";
+import { camposAnularPagado, camposAnularPago, camposConfirmar, camposEntregar, camposEnviar, camposMasTiempo, camposMotivo, camposPago, camposReabrir, camposReservar, campoDeLinea } from "./pedidos-web-guia";
 import { faltaDeLlegada, problemaDelCodigo, problemaParaConfirmar, type CaminoBoleta, type DecisionLinea, type MotivoAnularPagado } from "./pedidos-web-reglas";
 import { problemaParaAnularPagado } from "./pedidos-web-anular-reglas";
 import { MEDIOS_PAGO_WEB, problemaDelPago, problemaParaAnular, type FormPago, type MedioPagoWeb, type MotivoAnularPago } from "./pedidos-web-cobro-reglas";
@@ -64,6 +64,16 @@ describe("No confirmar o anular: la guía", () => {
     expect(sePuedeConfirmar(camposMotivo({ motivo: null, ...listo }))).toBe(false);
     expect(sePuedeConfirmar(camposMotivo({ motivo: "cliente_desistio", responsableListo: false, responsableMotivo: null }))).toBe(false);
     expect(sePuedeConfirmar(camposMotivo({ motivo: "cliente_desistio", ...listo }))).toBe(true);
+  });
+});
+
+describe("Dar más tiempo y volver a abrir (ADR-0724): la guía", () => {
+  it("más tiempo pide cuánto y quién; reabrir solo quién", () => {
+    expect(sePuedeConfirmar(camposMasTiempo({ horas: null, ...listo }))).toBe(false);
+    expect(sePuedeConfirmar(camposMasTiempo({ horas: 24, responsableListo: false, responsableMotivo: null }))).toBe(false);
+    expect(sePuedeConfirmar(camposMasTiempo({ horas: 24, ...listo }))).toBe(true);
+    expect(sePuedeConfirmar(camposReabrir(listo))).toBe(true);
+    expect(sePuedeConfirmar(camposReabrir({ responsableListo: false, responsableMotivo: "Marca tu entrada" }))).toBe(false);
   });
 });
 

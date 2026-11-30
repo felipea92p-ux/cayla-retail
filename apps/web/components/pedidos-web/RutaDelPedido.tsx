@@ -6,10 +6,10 @@ const PASOS = ["Confirmar", "Cobrar", "Entregar"] as const;
 
 /**
  * La ruta de un pedido, arriba de su hoja: Confirmar → Cobrar → Entregar, con lo hecho en verde y el paso de ahora marcado. A la derecha,
- * cuánto le queda si lo que le queda es urgente (el mismo reloj de la fila de la lista). Un pedido cerrado no tiene ruta: dice cómo terminó,
+ * cuánto le queda si lo que le queda es urgente (el mismo reloj de la fila de la lista) y, si hay un plazo que corre, «Dar más tiempo» (ADR-0724). Un pedido cerrado no tiene ruta: dice cómo terminó,
  * en una línea. Sin estado ni movimiento propio: la hoja la dibuja con su cascada.
  */
-export function RutaDelPedido({ pedido: p, ahora }: { pedido: PedidoDetalle; ahora: number }) {
+export function RutaDelPedido({ pedido: p, ahora, onMasTiempo }: { pedido: PedidoDetalle; ahora: number; onMasTiempo?: () => void }) {
   const paso = pasoDeLaRuta(p.estado);
   if (paso === null) {
     return (
@@ -50,12 +50,20 @@ export function RutaDelPedido({ pedido: p, ahora }: { pedido: PedidoDetalle; aho
           </li>
         );
       })}
-      {correPlazo && (
-        <li className="ml-auto max-sm:w-full">
-          <Chip tono={tono} versalitas={false}>
-            <Clock aria-hidden className="h-3.5 w-3.5 shrink-0" />
-            {reloj.texto.replace("Se cierra solo en", "Se cierra en")}
-          </Chip>
+      {(correPlazo || onMasTiempo) && (
+        <li className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:w-full">
+          {correPlazo && (
+            <Chip tono={tono} versalitas={false}>
+              <Clock aria-hidden className="h-3.5 w-3.5 shrink-0" />
+              {reloj.texto.replace("Se cierra solo en", "Se cierra en")}
+            </Chip>
+          )}
+          {/* ADR-0724: mover el plazo que corre (confirmar, pagar o recoger), un día, dos, tres o una semana. */}
+          {onMasTiempo && (
+            <button type="button" className="btn-enlace text-sm" onClick={onMasTiempo} data-guia="pedido-web.mas-tiempo">
+              Dar más tiempo
+            </button>
+          )}
         </li>
       )}
     </ol>
