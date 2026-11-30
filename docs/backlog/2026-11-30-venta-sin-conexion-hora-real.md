@@ -1,4 +1,4 @@
-## 🕐 Venta y llegada sin conexión con su hora (2026-11-30, ADR-0725) — migración 20261130161000 **sin pegar**; rama `claude/venta-sin-conexion-hora-real`
+## 🕐 Venta y llegada sin conexión con su hora (2026-11-30, ADR-0725) — migración 20261130161000 **en producción desde el 2026-11-30**; rama `claude/venta-sin-conexion-hora-real`
 
 ### Hecho
 
@@ -9,8 +9,9 @@
 
 ### Sin hacer (dicho sin adornos)
 
-- [ ] **Pegar en producción** con el OK de Felipe (una parte, `lock_timeout` 3 s). Después: `pnpm datos:generar:produccion` y
-  `pnpm datos:comparar` para que las tres columnas entren al diccionario (hasta entonces no están en `docs/datos/generado/`).
+- [x] Pegada en producción el 2026-11-30 con el OK de Felipe; la comprobación del PR dio todo `true`.
+- [ ] Refrescar el diccionario (`pnpm datos:generar:produccion` y `pnpm datos:comparar`) con el próximo volcado: las tres columnas
+  todavía no están en `docs/datos/generado/`.
 - [ ] **A los 30 días de pegado:** contar cuántas ventas y llegadas subieron desde la cola (`subida_en is not null`) y cuánto esperaron
   (`subida_en - created_at`); con eso decidir si vale la pena mostrar la marca en Ventas.
 - [ ] `recibir_envio` (llegada contra factura) sigue con la hora de subida: pasa por `recibir_compras`, `cerrar_linea_compra` y las notas

@@ -1,7 +1,7 @@
 # ADR-0725 — Una venta y una llegada hechas sin conexión quedan con la hora en que se hicieron
 
 - **Fecha:** 2026-11-30 · **Estado:** ACEPTADO por Felipe el 2026-11-30 (eligió las dos recomendaciones). Construido en la rama
-  `claude/venta-sin-conexion-hora-real`; la migración `20261130161000` **no está en producción** (se pega con el OK de Felipe). Número
+  `claude/venta-sin-conexion-hora-real`; la migración `20261130161000` está **en producción desde el 2026-11-30** (pegada con el OK de Felipe, antes de fusionar). Número
   reservado con `pnpm reservar adr` (ADR-0381).
 - **Nació de:** el arreglo de `regularizar_prenda`, que escribía la salida con la hora de regularizar en vez de la de la venta (ADR-0179,
   act. 2026-11-30). Buscando dónde más pasaba, apareció la cola sin conexión.
