@@ -9,6 +9,7 @@
 //   NO HACE: no decide nada de negocio nuevo. El plazo, el motivo y el permiso los hace cumplir `cerrar_cola_arranque`; esto solo
 //            evita ofrecer un botón que la base va a rechazar.
 import { hoyLima } from "./fechas-lima";
+import { listaDicha } from "./lista-dicha";
 
 export type MotivoCierre = "no_se_sabe" | "aun_no_cargada" | "ultima_unidad";
 
@@ -202,20 +203,21 @@ export const diaMes = (fecha: string) => {
 };
 
 /**
- * Lo que la pantalla le dice a quien cierra sobre el plazo de cada tienda con ventas pendientes. Sin esto, vencido el plazo el botón
- * desaparecía sin explicación: quien lo buscaba no sabía si era un permiso, un error o una fecha.
+ * Por qué «Cerrar la cola de arranque» no se puede, en pocas palabras: va bajo la opción apagada del menú «Más» (Felipe 2026-11-30: el párrafo
+ * a la vista —«Tienda TRU: el plazo para cerrar su cola de arranque venció el 18/10. Si hace falta más tiempo…»— era engorroso de leer).
+ * Solo cuenta lo que impide cerrar: sin plazo, plazo vencido (se dice antes que el cuadre) o sin un cuadre del piso después de la última venta
+ * (A6, ADR-0334 act. 2026-10-14). Con una sola tienda, la frase sola; con varias, cada una con su nombre. `null` si nada lo impide.
  */
-export function avisosDePlazo(sedes: readonly SedeParaCerrar[]): string[] {
-  return sedes.map((s) => {
-    if (s.plazoHasta === null) return `${s.sede}: no tiene plazo abierto para cerrar su cola de arranque.`;
-    // `diasDePlazo` es null con el plazo vencido (o sin plazo, que ya salió arriba): el plazo se dice antes que el cuadre.
-    if (s.diasDePlazo === null) return `${s.sede}: el plazo para cerrar su cola de arranque venció el ${diaMes(s.plazoHasta)}. Si hace falta más tiempo, avisa a quien administra el sistema.`;
-    // A6 (ADR-0334 act. 2026-10-14): sin un cuadre del piso después de la última venta, el cierre en bloque no se ofrece.
-    if (s.sinCuadre) return `${s.sede}: para cerrar su cola de arranque, primero cuadra el piso (Existencias ▸ Cuadrar el piso) después de la última venta sin registrar; cerrar sin contar entierra las prendas que sí están en el sistema.`;
-    if (s.diasDePlazo === 0) return `${s.sede}: hoy es el último día para cerrar su cola de arranque.`;
-    const dias = s.diasDePlazo ?? 0;
-    return `${s.sede}: puedes cerrar su cola de arranque hasta el ${diaMes(s.plazoHasta)} (${dias} ${dias === 1 ? "día" : "días"} más).`;
-  });
+export function motivoSinCierre(sedes: readonly SedeParaCerrar[]): string | null {
+  const trabadas = sedes.filter((s) => !s.puedeCerrar);
+  if (trabadas.length === 0) return null;
+  const porque = (s: SedeParaCerrar) =>
+    s.plazoHasta === null ? "no tiene plazo abierto" : s.diasDePlazo === null ? `el plazo venció el ${diaMes(s.plazoHasta)}` : s.sinCuadre ? "primero cuadra el piso" : "no se puede cerrar";
+  if (trabadas.length === 1) {
+    const f = porque(trabadas[0]);
+    return `${f.charAt(0).toUpperCase()}${f.slice(1)}.`;
+  }
+  return `${listaDicha(trabadas.map((s) => `${s.sede}: ${porque(s)}`))}.`;
 }
 
 /** El aviso de éxito del cierre: con la cifra que cerró la BASE (puede ser menor que la que vio quien cierra si otra persona regularizó mientras tanto). */

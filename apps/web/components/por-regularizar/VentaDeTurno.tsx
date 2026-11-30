@@ -21,11 +21,27 @@ function quienYCuando(quien: string, dia: string, hora: string, sede: string | n
   return nombre ? `${nombre}, ${cuando}` : cuando;
 }
 
-export function VentaDeTurno({ venta, ahora, variasSedes, bloqueado, onCorregir }: { venta: FilaPorRegularizar; ahora: Date; variasSedes: boolean; bloqueado: boolean; onCorregir: () => void }) {
+export function VentaDeTurno({
+  venta,
+  ahora,
+  variasSedes,
+  bloqueado,
+  compacta = false,
+  onCorregir,
+}: {
+  venta: FilaPorRegularizar;
+  ahora: Date;
+  variasSedes: boolean;
+  bloqueado: boolean;
+  /** Ya hay una prenda elegida: la venta se achica (miniatura al lado del nombre) para que «¿Cómo estaba?» y «Regularizar» quepan a la vista
+   *  debajo (Felipe 2026-11-30: «la pieza de abajo se pierde»). Lo que dice no cambia. */
+  compacta?: boolean;
+  onCorregir: () => void;
+}) {
   const { dia, hora } = diaYHoraLima(venta.vendidoEn);
   const vencida = estaVencida(venta.vendidoEn, ahora);
   return (
-    <section className="vsr-vt vd-placa" data-guia="regularizar.venta" aria-label="La venta de turno">
+    <section className="vsr-vt vd-placa" data-compacta={compacta ? "" : undefined} data-guia="regularizar.venta" aria-label="La venta de turno">
       <div className="vsr-vt-cab">
         <span className="vsr-vt-rot">Se vendió</span>
         {vencida && (
@@ -38,6 +54,7 @@ export function VentaDeTurno({ venta, ahora, variasSedes, bloqueado, onCorregir 
         <MosaicoDeVenta venta={venta} />
       </span>
       <h3 className="vsr-vt-cat">{venta.categoria || venta.descripcion}</h3>
+      <div className="vsr-vt-datos">
       <Pares>
         {venta.talla && (
           <ParDato rotulo="Talla" grande>
@@ -50,6 +67,7 @@ export function VentaDeTurno({ venta, ahora, variasSedes, bloqueado, onCorregir 
           </ParDato>
         )}
       </Pares>
+      </div>
       <p className="vsr-vt-precio">
         {soles(venta.precioCobrado)}
         <small>cobrado</small>

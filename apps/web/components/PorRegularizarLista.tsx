@@ -5,7 +5,7 @@ import { ArrowDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { cifrasPorRegularizar, coincideConBusqueda, estaVencida, ordenarVentas, ORDEN_INICIAL, VENTAS_POR_PAGINA, type Orden } from "@/lib/por-regularizar-reglas";
 import { paginar } from "@/lib/paginacion";
-import { avisosDePlazo, diaMes as diaMesDe, sedesParaCerrar, type CuadresPorSede } from "@/lib/cola-arranque-reglas";
+import { motivoSinCierre, diaMes as diaMesDe, sedesParaCerrar, type CuadresPorSede } from "@/lib/cola-arranque-reglas";
 import type { FilaPorRegularizar } from "@/lib/por-regularizar";
 import type { PrendaParaRegularizar } from "@/lib/por-regularizar-mesa";
 import type { LibroPorVenta } from "@/lib/por-regularizar-deduccion";
@@ -162,17 +162,18 @@ export function PorRegularizarLista({
   const sedesCerrables = useMemo(() => sedesConCola.filter((s) => s.puedeCerrar), [sedesConCola]);
   // Las sugerencias no dependen del plazo: identificar una venta nunca está vedado, solo cerrarla sin prenda.
   const sedesConPendientes = useMemo(() => sedesConCola.map((s) => ({ ubicacionId: s.ubicacionId, sede: s.sede, pendientes: s.pendientes })), [sedesConCola]);
-  // Qué dice el plazo de cada tienda: sin esto, vencido el plazo el botón desaparecía sin explicación. Solo se muestra a la vista cuando hay algo que
-  // explicar (venció, no hay plazo, o hoy es el último día); con el plazo corriendo, va en el propio «Cerrar la cola de arranque» del menú «Más».
-  const avisosUrgentes = useMemo(() => avisosDePlazo(sedesConCola.filter((s) => !s.puedeCerrar || s.diasDePlazo === 0)), [sedesConCola]);
+  // Por qué no se puede cerrar (plazo vencido, sin plazo, sin cuadre): ya no es un párrafo a la vista (Felipe 2026-11-30: «engorroso de
+  // leer»), sino la opción apagada del menú «Más», con su motivo corto debajo. Sin él, el botón desaparecía sin explicación.
+  const sinCierre = useMemo(() => (sedesCerrables.length > 0 ? null : motivoSinCierre(sedesConCola)), [sedesCerrables.length, sedesConCola]);
   const plazoUnico = sedesCerrables.length === 1 && sedesCerrables[0].plazoHasta ? `hasta el ${diaMesDe(sedesCerrables[0].plazoHasta)}` : null;
   // Lo que se hace de vez en cuando (en bloque) va en un menú: dos botones de peso igual compitiendo con el trabajo de la mesa.
   const accionesEnBloque = useMemo<ItemMenu[]>(
     () => [
       ...(sedesConPendientes.length > 0 ? [{ clave: "sugerencias", etiqueta: "Identificar con sugerencias", onSelect: () => setSugiriendo(true) }] : []),
-      ...(sedesCerrables.length > 0 ? [{ clave: "cerrar", etiqueta: `Cerrar la cola de arranque${plazoUnico ? ` · ${plazoUnico}` : ""}`, onSelect: () => setCerrando(true) }] : []),
+      ...(sedesCerrables.length > 0 ? [{ clave: "cerrar", etiqueta: `Cerrar la cola de arranque${plazoUnico ? ` (${plazoUnico})` : ""}`, onSelect: () => setCerrando(true) }] : []),
+      ...(sinCierre ? [{ clave: "cerrar", etiqueta: "Cerrar la cola de arranque", motivo: sinCierre, onSelect: () => {} }] : []),
     ],
-    [sedesConPendientes.length, sedesCerrables.length, plazoUnico],
+    [sedesConPendientes.length, sedesCerrables.length, plazoUnico, sinCierre],
   );
   return (
     <div className="vsr space-y-6">
@@ -201,7 +202,7 @@ export function PorRegularizarLista({
               etiqueta="Buscar una venta sin registrar"
               className="min-w-[11rem] flex-1 basis-44"
             />
-            <BotonFiltros abierto={viendoFiltros} activos={cuantosFiltros(filtros)} onClick={() => setViendoFiltros(true)} data-guia="regularizar.boton-filtros" />
+            <BotonFiltros abierto={viendoFiltros} activos={cuantosFiltros(filtros)} onClick={() => setViendoFiltros((v) => !v)} data-guia="regularizar.boton-filtros" />
             <div data-guia="regularizar.filtros" className="flex flex-wrap items-center gap-2">
               {FILTROS.map((f) => (
                 <button
@@ -233,6 +234,12 @@ export function PorRegularizarLista({
               {accionesEnBloque.length > 0 && <MenuAcciones etiqueta="Más acciones" texto="Más" items={accionesEnBloque} />}
             </div>
           </div>
+          {/* El panel de los filtros, en la página (Felipe 2026-11-30: la hoja «desentonaba»): la misma pieza de Productos y Existencias. */}
+          {viendoFiltros && (
+            <div className="px-5 pb-3">
+              <FiltrosCola filtros={filtros} opciones={opcionesFiltro} onCambiar={ponerFiltros} />
+            </div>
+          )}
           {cuantosFiltros(filtros) > 0 && (
             <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
               {filtrosPuestos(filtros).map((p) => (
@@ -242,13 +249,6 @@ export function PorRegularizarLista({
               ))}
               <BotonLimpiar onClick={() => ponerFiltros(SIN_FILTROS)}>Limpiar filtros</BotonLimpiar>
             </div>
-          )}
-          {avisosUrgentes.length > 0 && (
-            <ul className="max-w-prose space-y-0.5 px-5 pb-3 text-sm text-taupe">
-              {avisosUrgentes.map((aviso) => (
-                <li key={aviso}>{aviso}</li>
-              ))}
-            </ul>
           )}
           <div className="border-t border-sand pt-4">
             <MesaRegularizar
@@ -300,9 +300,6 @@ export function PorRegularizarLista({
         Prendas que caja vendió antes de estar en el sistema. Al regularizarlas, el stock cuadra.
       </p>
 
-      {viendoFiltros && (
-        <FiltrosCola filtros={filtros} opciones={opcionesFiltro} quedan={visibles.length} onCambiar={ponerFiltros} onClose={() => setViendoFiltros(false)} />
-      )}
       {sugiriendo && <SugerenciasColaModal filas={filas} prendas={prendas} preciosPorSede={preciosPorSede} sedes={sedesConPendientes} inicial={sedeInicial} onClose={() => setSugiriendo(false)} />}
       {reabriendo && <ReabrirPrendaModal fila={reabriendo} onClose={() => setReabriendo(null)} />}
       {corrigiendo && <CorregirPrendaSinRegistrarModal fila={corrigiendo} listas={listas} onClose={() => setCorrigiendo(null)} />}

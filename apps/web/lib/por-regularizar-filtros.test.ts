@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cumpleFiltros, cuantosFiltros, filtrosDeLaUrl, filtrosPuestos, fraseDeFiltros, opcionesDeFiltros, quitarFiltro, SIN_FILTROS, urlConFiltros, type VentaFiltrable } from "./por-regularizar-filtros";
+import { fechasDePeriodo, periodoDeFiltros, precioDeFiltros, PRECIOS_COLA, cumpleFiltros, cuantosFiltros, filtrosDeLaUrl, filtrosPuestos, fraseDeFiltros, opcionesDeFiltros, quitarFiltro, SIN_FILTROS, urlConFiltros, type VentaFiltrable } from "./por-regularizar-filtros";
 
 const venta = (o: Partial<VentaFiltrable> = {}): VentaFiltrable => ({
   id: "v1",
@@ -77,5 +77,29 @@ describe("opciones y píldoras", () => {
     expect(quitarFiltro(f, "fecha")).toMatchObject({ desde: null, hasta: null, talla: "M" });
     expect(quitarFiltro(f, "precio")).toMatchObject({ precioMin: null, precioMax: null });
     expect(quitarFiltro(f, "talla").talla).toBeNull();
+  });
+});
+
+describe("las píldoras de fecha y de precio", () => {
+  const hoy = "2026-11-30";
+  it("cada período da sus fechas y se reconoce de vuelta", () => {
+    for (const p of ["hoy", "ayer", "7", "mes"] as const) expect(periodoDeFiltros(fechasDePeriodo(p, hoy), hoy)).toBe(p);
+    expect(fechasDePeriodo("ayer", hoy)).toEqual({ desde: "2026-11-29", hasta: "2026-11-29" });
+    expect(fechasDePeriodo("7", hoy)).toEqual({ desde: "2026-11-24", hasta: null });
+    expect(fechasDePeriodo("mes", hoy)).toEqual({ desde: "2026-11-01", hasta: null });
+  });
+  it("sin fechas es «cualquier día»; otras fechas son «un día o un rango»", () => {
+    expect(periodoDeFiltros({ desde: null, hasta: null }, hoy)).toBe("todas");
+    expect(periodoDeFiltros({ desde: "2026-11-05", hasta: "2026-11-05" }, hoy)).toBe("rango");
+  });
+  it("cada tramo de precio se reconoce; otro rango de la URL es «otro»", () => {
+    for (const t of PRECIOS_COLA) expect(precioDeFiltros({ precioMin: t.min, precioMax: t.max })).toBe(t.valor);
+    expect(precioDeFiltros({ precioMin: 10, precioMax: 20 })).toBe("otro");
+  });
+  it("los tramos no se pisan: un precio de S/ 39.90 o de S/ 79.90 cae en uno solo", () => {
+    for (const precio of [19.9, 39.9, 40, 79.9, 80, 149.9]) {
+      const en = PRECIOS_COLA.slice(1).filter((t) => (t.min === null || precio >= t.min) && (t.max === null || precio <= t.max));
+      expect(en).toHaveLength(1);
+    }
   });
 });

@@ -1,11 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Banknote, CalendarDays, MessageSquare, Palette, Ruler, Shirt, Sparkles, UserRound } from "lucide-react";
+import { DesplegablePildora, FilaPildoras, PanelPildoras } from "@/components/ui/FiltrosPildora";
 import { CampoFecha } from "@/components/ui/CampoFecha";
-import { CampoMonto, CampoSelect } from "@/components/ui/campos";
-import { BotonLimpiar } from "@/components/ui/FiltrosPuestos";
-import { cuantosFiltros, SIN_FILTROS, type FiltrosCola as Filtros } from "@/lib/por-regularizar-filtros";
+import { hoyLima } from "@/lib/fechas-lima";
+import {
+  fechasDePeriodo,
+  periodoDeFiltros,
+  precioDeFiltros,
+  PERIODOS_COLA,
+  PRECIOS_COLA,
+  type FiltrosCola as Filtros,
+  type PeriodoCola,
+} from "@/lib/por-regularizar-filtros";
 
 type Opciones = { categorias: string[]; tallas: string[]; colores: string[]; motivos: string[]; vendedoras: string[] };
 
@@ -13,36 +21,71 @@ const TODAS = "";
 const lista = (todas: string, valores: string[]) => [{ valor: TODAS, texto: todas }, ...valores.map((v) => ({ valor: v, texto: v }))];
 
 /**
- * La hoja «Filtros» de Ventas sin registrar (Felipe 2026-11-30; innovación ventas-sin-registrar#8): cuándo se vendió (un día o un rango),
- * qué anotó caja (prenda, talla, color), cuánto se cobró, por qué se anotó a mano, quién vendió y si el sistema ya sugiere la prenda.
- * Cada control filtra al momento (no hay «Aplicar» que olvidar) y el pie dice cuántas ventas quedan; los precios se aplican al salir de
- * su caja (escribir «4» camino a «45» no debe vaciar la lista a medias). Las listas salen de lo que hay en la cola, no del catálogo.
+ * Los filtros de Ventas sin registrar, con la cara de los filtros del ERP (Felipe 2026-11-30: «ese modal desentona muchísimo»): el panel
+ * de píldoras que abre «Filtros» en la misma página, como Productos, Existencias y Análisis (`PanelPildoras` + `FilaPildoras` +
+ * `DesplegablePildora`, ADR-0358 «Filtro que se abre»). Tres filas con nombre: cuándo se vendió, qué anotó caja y cómo fue la venta. La
+ * fecha y el precio también son píldoras (períodos y tramos); «Un día o un rango» abre sus dos fechas al lado. Cada cambio filtra al
+ * momento. Las listas salen de lo que hay en la cola, no del catálogo.
  */
-export function FiltrosCola({ filtros, opciones, quedan, onCambiar, onClose }: { filtros: Filtros; opciones: Opciones; quedan: number; onCambiar: (f: Filtros) => void; onClose: () => void }) {
+export function FiltrosCola({ filtros, opciones, onCambiar }: { filtros: Filtros; opciones: Opciones; onCambiar: (f: Filtros) => void }) {
   const poner = (cambio: Partial<Filtros>) => onCambiar({ ...filtros, ...cambio });
-  const [pmin, setPmin] = useState(filtros.precioMin === null ? "" : String(filtros.precioMin));
-  const [pmax, setPmax] = useState(filtros.precioMax === null ? "" : String(filtros.precioMax));
-  const monto = (t: string) => {
-    const n = Number(t.replace(",", "."));
-    return t.trim() === "" || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100) / 100;
-  };
+  const hoy = hoyLima();
+  const periodo = periodoDeFiltros(filtros, hoy);
+  // «Un día o un rango» elegido pero sin fechas todavía: las dos cajas se muestran igual, para escribirlas.
+  const [conFechas, setConFechas] = useState(periodo === "rango");
+  const verFechas = conFechas || periodo === "rango";
+  const precio = precioDeFiltros(filtros);
+
+  function elegirPeriodo(p: string) {
+    if (p === "rango") {
+      setConFechas(true);
+      return;
+    }
+    setConFechas(false);
+    poner(fechasDePeriodo(p as Exclude<PeriodoCola, "rango">, hoy));
+  }
+
   return (
-    <Modal conCerrar titulo="Filtros" subtitulo={`${quedan} ${quedan === 1 ? "venta" : "ventas"} con estos filtros`} onClose={onClose} tamano="mediana">
-      <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-        <CampoFecha etiqueta="Vendida desde" valor={filtros.desde ?? ""} onValor={(v) => poner({ desde: v || null })} />
-        <CampoFecha etiqueta="Vendida hasta" valor={filtros.hasta ?? ""} onValor={(v) => poner({ hasta: v || null })} />
-        <CampoSelect etiqueta="Prenda" valor={filtros.categoria ?? TODAS} onValor={(v) => poner({ categoria: v || null })} opciones={lista("Todas", opciones.categorias)} />
-        <CampoSelect etiqueta="Talla" valor={filtros.talla ?? TODAS} onValor={(v) => poner({ talla: v || null })} opciones={lista("Todas", opciones.tallas)} />
-        <CampoSelect etiqueta="Color" valor={filtros.color ?? TODAS} onValor={(v) => poner({ color: v || null })} opciones={lista("Todos", opciones.colores)} />
-        <CampoSelect etiqueta="Vendió" valor={filtros.quien ?? TODAS} onValor={(v) => poner({ quien: v || null })} opciones={lista("Todas las colaboradoras", opciones.vendedoras)} />
-        <CampoMonto etiqueta="Cobrado desde" inputMode="decimal" value={pmin} onChange={(e) => setPmin(e.target.value)} onBlur={() => poner({ precioMin: monto(pmin) })} />
-        <CampoMonto etiqueta="Cobrado hasta" inputMode="decimal" value={pmax} onChange={(e) => setPmax(e.target.value)} onBlur={() => poner({ precioMax: monto(pmax) })} />
-        {opciones.motivos.length > 0 && (
-          <CampoSelect etiqueta="Por qué se anotó a mano" valor={filtros.motivo ?? TODAS} onValor={(v) => poner({ motivo: v || null })} opciones={lista("Cualquier motivo", opciones.motivos)} />
+    <PanelPildoras filas>
+      <FilaPildoras titulo="Cuándo">
+        <DesplegablePildora icono={CalendarDays} etiqueta="Vendida" valor={verFechas ? "rango" : periodo} valorPorDefecto="todas" onValor={elegirPeriodo} opciones={PERIODOS_COLA} />
+        {verFechas && (
+          <span className="anim-revelar flex flex-wrap items-end gap-x-3">
+            <span className="w-40">
+              <CampoFecha etiqueta="Desde" valor={filtros.desde ?? ""} onValor={(v) => poner({ desde: v || null })} />
+            </span>
+            <span className="w-40">
+              <CampoFecha etiqueta="Hasta" valor={filtros.hasta ?? ""} onValor={(v) => poner({ hasta: v || null })} />
+            </span>
+          </span>
         )}
-        <CampoSelect
-          etiqueta="Prenda sugerida"
+      </FilaPildoras>
+      <FilaPildoras titulo="Prenda">
+        <DesplegablePildora icono={Shirt} etiqueta="Prenda" valor={filtros.categoria ?? TODAS} valorPorDefecto={TODAS} onValor={(v) => poner({ categoria: v || null })} opciones={lista("Todas", opciones.categorias)} />
+        <DesplegablePildora icono={Ruler} etiqueta="Talla" valor={filtros.talla ?? TODAS} valorPorDefecto={TODAS} onValor={(v) => poner({ talla: v || null })} opciones={lista("Todas", opciones.tallas)} />
+        <DesplegablePildora icono={Palette} etiqueta="Color" valor={filtros.color ?? TODAS} valorPorDefecto={TODAS} onValor={(v) => poner({ color: v || null })} opciones={lista("Todos", opciones.colores)} />
+      </FilaPildoras>
+      <FilaPildoras titulo="Venta">
+        <DesplegablePildora
+          icono={Banknote}
+          etiqueta="Cobrado"
+          valor={precio}
+          valorPorDefecto="todos"
+          onValor={(v) => {
+            const t = PRECIOS_COLA.find((x) => x.valor === v);
+            if (t) poner({ precioMin: t.min, precioMax: t.max });
+          }}
+          opciones={precio === "otro" ? [...PRECIOS_COLA, { valor: "otro", texto: "Otro rango (del enlace)" }] : PRECIOS_COLA}
+        />
+        <DesplegablePildora icono={UserRound} etiqueta="Vendió" valor={filtros.quien ?? TODAS} valorPorDefecto={TODAS} onValor={(v) => poner({ quien: v || null })} opciones={lista("Todas las colaboradoras", opciones.vendedoras)} />
+        {opciones.motivos.length > 0 && (
+          <DesplegablePildora icono={MessageSquare} etiqueta="Por qué a mano" valor={filtros.motivo ?? TODAS} valorPorDefecto={TODAS} onValor={(v) => poner({ motivo: v || null })} opciones={lista("Cualquier motivo", opciones.motivos)} />
+        )}
+        <DesplegablePildora
+          icono={Sparkles}
+          etiqueta="Sugerida"
           valor={filtros.sugerida ?? TODAS}
+          valorPorDefecto={TODAS}
           onValor={(v) => poner({ sugerida: v === "con" || v === "sin" ? v : null })}
           opciones={[
             { valor: TODAS, texto: "Con y sin sugerida" },
@@ -50,20 +93,7 @@ export function FiltrosCola({ filtros, opciones, quedan, onCambiar, onClose }: {
             { valor: "sin", texto: "Sin sugerida" },
           ]}
         />
-      </div>
-      {cuantosFiltros(filtros) > 0 && (
-        <div className="mt-3 flex justify-end">
-          <BotonLimpiar
-            onClick={() => {
-              setPmin("");
-              setPmax("");
-              onCambiar(SIN_FILTROS);
-            }}
-          >
-            Limpiar filtros
-          </BotonLimpiar>
-        </div>
-      )}
-    </Modal>
+      </FilaPildoras>
+    </PanelPildoras>
   );
 }
