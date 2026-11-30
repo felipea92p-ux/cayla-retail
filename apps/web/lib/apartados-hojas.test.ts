@@ -3,12 +3,12 @@ import { comoDevolver, comoPagoAlEntregar, hoyPor, loQueDejo, pasosConLaPrenda, 
 
 describe("las hojas finales de Apartados (ADR-0720, actividad 8)", () => {
   it("las tareas con la prenda en la mano, con el celular en tres grupos y sin «·»", () => {
-    expect(pasosConLaPrenda({ codigo: "APT-TRU-0042", estante: "A-42", celular: "987222333" }, true)).toEqual([
+    expect(pasosConLaPrenda({ codigo: "APT-TRU-0042", celular: "987222333" }, true)).toEqual([
       "Pega la etiqueta del apartado APT-TRU-0042 en la prenda.",
-      "Guárdala en el estante A-42 de Apartados, no en el piso.",
+      "Guárdala en «Apartados» del almacén, no en el piso.",
       "Envía la constancia por WhatsApp al 987 222 333.",
     ]);
-    const sinNada = pasosConLaPrenda({ codigo: "APT-TRU-0043", estante: null, celular: "" }, true);
+    const sinNada = pasosConLaPrenda({ codigo: "APT-TRU-0043", celular: "" }, true);
     expect(sinNada[1]).toBe("Guárdala en «Apartados» del almacén, no en el piso.");
     expect(sinNada[2]).toBe("Entrégale la constancia impresa: no dejó celular.");
     expect(sinNada.join(" ")).not.toMatch(/·/);

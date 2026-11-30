@@ -81,7 +81,6 @@ export function HistorialVista({
   const canales = useCanalesDeApartados();
   const conCanal = canales.length >= 2;
   const conAbonos = encendida(apagadas, "abonos");
-  const conEstante = encendida(apagadas, "estante");
   const ubicacion = { ubicacionId, etiqueta: ubicacionEtiqueta };
   const [texto, setTexto] = useState(buscarInicial);
   const [reimprimir, setReimprimir] = useState<Apartado | null>(null);
@@ -282,7 +281,6 @@ export function HistorialVista({
           cajaAbierta={cajaAbierta}
           puedeGestionar={puedeGestionar}
           conAbonos={conAbonos}
-          conEstante={conEstante}
           prendas={prendas}
           modoInicial="ver"
           alCerrarEnfocar={filaQueAbrio}

@@ -21,7 +21,7 @@ web: `components/apartados/*`, `lib/separaciones*.ts`, `lib/actividad-reglas.ts`
   Corrección de lectura: «El primero estaría bien» se refería a la PRIMERA opción de la pregunta («No, el plazo queda
   fijo»), no a «el primer abono corre la fecha».
 
-## Paso 3 · Estante «Apartados»
+## Paso 3 · Estante «Apartados» (deshecho por ADR-0726, 2026-11-30)
 
 Cada apartado abierto recibe el lugar libre más bajo de su tienda (A-01, A-02…) por un disparador BEFORE INSERT, con un
 candado por tienda. El lugar se libera al cerrarse el apartado. **No es un movimiento de stock:** la prenda ya queda
