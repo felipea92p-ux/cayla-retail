@@ -54,16 +54,16 @@ figure img{width:100%;height:auto;border-radius:14px;border:1px solid var(--line
 <main class="hoja">
   <header>
     <h1>Mis compras más clara</h1>
-    <p class="bajada">Pregunta: ¿quien la ve por primera vez sabe qué hacer? Una compradora simulada, sin contexto, respondió mirando solo la captura. Estos tres arreglos están probados en el código, pero todavía no entran al PR.</p>
+    <p class="bajada">Pregunta: ¿quien la ve por primera vez sabe qué hacer? Una compradora simulada, sin contexto, respondió mirando solo la captura. Versión 2: los tres arreglos más tres cambios de palabras. Todo está probado en el código, pero todavía no entra al PR ni a producción.</p>
     <div class="cifras">
-      <div><b>5 → 6</b><span>de 10, «sé qué hacer»</span></div>
-      <div><b>868 → 469 px</b><span>«Apuntar una bolsa» en el celular</span></div>
-      <div><b>3 → 2</b><span>bloques negros arriba</span></div>
+      <div><b>5 de 15</b><span>dudas de la primera prueba que ya no aparecen</span></div>
+      <div><b>868 → 469 px</b><span>el botón de anotar, en el celular</span></div>
+      <div><b>1</b><span>botón negro: «Mandar»</span></div>
     </div>
   </header>
 
   <section class="seccion">
-    <h2>Los tres arreglos</h2>
+    <h2>Lo que cambia</h2>
     <ul class="cambios">
       <li>
         <span class="n">1 · Qué prenda mandar</span>
@@ -78,7 +78,12 @@ figure img{width:100%;height:auto;border-radius:14px;border:1px solid var(--line
       <li>
         <span class="n">3 · Un solo negro</span>
         <b>El botón negro es el que pide «Lo que sigue»</b>
-        <p>Mientras falte mandar, «Apuntar una bolsa» va como las otras dos; cuando ya no, vuelve a ser la negra. «Sin categoría» y «Sin precio» pasan de ámbar a neutro: son opcionales. La ronda sale de la cabecera, donde parecía un botón, y va a la tarjeta de su plata.</p>
+        <p>Mientras falte mandar, «Anotar una compra» va como las otras dos; cuando ya no, vuelve a ser la negra. «Sin categoría» y «Sin precio» pasan de ámbar a neutro: son opcionales. La ronda sale de la cabecera, donde parecía un botón, y va a la tarjeta de su plata.</p>
+      </li>
+      <li>
+        <span class="n">4 · Palabras (versión 2)</span>
+        <b>«Anotar una compra», «En revisión» y «Cerrar» recién al final</b>
+        <p><span class="antes">Apuntar una bolsa</span>: el camino dice «Anota»; la bolsa con su sticker sigue dentro de esa pantalla. <span class="antes">Compras la revisa</span> pasa a «En revisión»: quién la revisa queda al pasar el mouse. «Cerrar mi ronda» no se ve mientras falte mandar, porque igual no deja cerrar.</p>
       </li>
     </ul>
   </section>
@@ -117,13 +122,22 @@ figure img{width:100%;height:auto;border-radius:14px;border:1px solid var(--line
   </section>
 
   <section class="seccion">
-    <h2>Lo que sigue confundiendo</h2>
-    <p>Con el después, la misma prueba subió de 5 a 6. Estas dudas no se arreglan moviendo piezas: son palabras del negocio y las decides tú.</p>
+    <h2>La prueba ciega, antes y después</h2>
+    <p>La misma pregunta a una compradora simulada que nunca vio el sistema. Su nota de 0 a 10 baila un punto de una vez a otra (5, 6 y 5), así que lo que vale es qué dudas desaparecieron.</p>
     <ul class="pend">
-      <li><b>«Ronda»</b><span>«¿Un periodo, un lote? No sé quién lo abre ni cuánto dura.» Si tus compradoras ya la usan, se queda.</span></li>
-      <li><b>«Apuntar una bolsa»</b><span>«No sé qué es una bolsa: ¿una compra, un paquete?» «Me dieron plata» y «Gasté en otra cosa» sí se entienden.</span></li>
-      <li><b>«Compras la revisa»</b><span>«¿Quién es Compras? ¿Yo no soy Compras? ¿Es bueno o malo?»</span></li>
-      <li><b>Mandar o cerrar</b><span>«No sé si puedo cerrar sin mandar.» Hoy, al tocar «Cerrar mi ronda» la hoja dice «Antes, manda»; en la pantalla no se ve.</span></li>
+      <li><b>Ya no aparecen</b><span>«¿Qué es una bolsa?», «¿Puedo cerrar sin mandar?», «¿Quién es Compras?», «Tres cosas negras, no sé cuál toco» (ahora: «Mandar es el único botón relleno») y «El jueves repite la cifra de arriba».</span></li>
+      <li><b>Mejoran, pero siguen</b><span>Une «De Rosa Quispe» con la compra de la lista, pero duda si «Mercadería de Rosa» en Por definir es la misma. Con «En revisión» ya no pregunta quién es Compras, pero sí «¿debo esperar?».</span></li>
+    </ul>
+  </section>
+
+  <section class="seccion">
+    <h2>Lo que sigue confundiendo</h2>
+    <p>Estas dudas no se arreglan moviendo piezas ni cambiando una palabra: piden decidir algo del negocio.</p>
+    <ul class="pend">
+      <li><b>«Ronda»</b><span>«¿Un periodo, un pedido, un presupuesto?» Propuesta: se queda, es la palabra de ustedes, y se explica una vez detrás del «?».</span></li>
+      <li><b>«No sale de tu plata»</b><span>«¿Quién la paga, entonces?» Se podría decir «La paga Compras», volviendo a nombrar a Compras.</span></li>
+      <li><b>Saldo en cero</b><span>«¿Puedo seguir comprando o pido más plata?» Hoy la pantalla no lo dice.</span></li>
+      <li><b>Por definir</b><span>«Parece pendiente: ¿va antes o después de mandar?» Es opcional y el «Opcional» solo se ve en el celular.</span></li>
     </ul>
     <p class="nota">La prueba es de un agente, no de una persona: Formidable pide además 3 a 5 compradoras reales. Algunas dudas («en camino a AQP» frente a «Enviada», «1 de 2 prendas») salen de los datos inventados de la prueba, no de la pantalla.</p>
   </section>
