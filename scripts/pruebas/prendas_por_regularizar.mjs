@@ -227,6 +227,29 @@ rollback;`
   ([salida, entrada]) => salida === "t" && entrada === "t"
 );
 
+// El resguardo: la prenda entró al sistema DESPUÉS de venderse (una recepción de hoy) y se regulariza como «ya estaba
+// registrada». Con la salida a la hora de la venta, la sede habría tenido −1 de esa prenda entre la venta y la recepción: la
+// salida va con la hora de regularizar, y la reconstrucción del stock nunca baja de 0.
+exito(
+  "«ya estaba registrada» de una prenda que entró al sistema después de la venta: la salida va con la hora de regularizar, sin −1",
+  comoPersona(
+    FELIPE,
+    `${fixture()}${venderLibre(50)}${VENTA_DE_AYER}
+select v.id as nueva from retail.variantes v
+  where v.id <> '${CENTINELA}' and not exists (select 1 from retail.movimientos m where m.variante_id = v.id and m.ubicacion_id = :'ubic')
+  limit 1 \\gset
+insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo)
+  values (:'nueva', :'ubic', :'sub_piso', 'entrada', 1, 'recepcion') returning id as llego \\gset
+select retail.fn_aplicar_movimiento(:'llego') as _ll \\gset
+select retail.regularizar_prenda(p.id, :'nueva', 'ya_registrada') as dif from retail.prendas_por_regularizar p where venta_item_id = :'item_id' \\gset
+select (select created_at = now() from retail.movimientos where venta_item_id = :'item_id' and tipo = 'salida'),
+       (select min(lp.nivel) from retail.fn_ledger_puntos(:'ubic', :'vendida'::timestamptz - interval '1 day', array[:'nueva'::uuid]) lp
+         where lp.bucket = 'total');
+rollback;`
+  ),
+  ([conLaHoraDeRegularizar, minimo]) => conLaHoraDeRegularizar === "t" && minimo === "0"
+);
+
 exito(
   "cobrar más que el precio oficial queda como sobreprecio (diferencia positiva)",
   comoPersona(FELIPE, `${fixture()}${venderLibre(90)}${regularizar("ya_registrada")}

@@ -73,6 +73,11 @@ entrada va 1 ms antes, para que el libro lea primero que llegó. El detalle del 
 (`supabase/migrations/20261130145000_regularizar_con_la_fecha_de_la_venta.sql`, `getRegularizacionesDeMovimientos` en
 `lib/movimientos-v2.ts`, `pasoDeRegularizacion` en `lib/movimientos-cajon.ts`).
 
+- **El resguardo del −1 (Felipe 2026-11-30):** con «ya estaba registrada», la salida va a la hora de la venta solo si el sistema tuvo
+  esa prenda en la sede en todo momento desde la venta (`fn_ledger_puntos`, la reconstrucción de «quedan N en la sede»). Si en algún
+  momento tuvo 0 —la prenda se registró en el sistema después de venderse, o se agotó y volvió—, la salida en el pasado dejaría ese
+  tramo en −1 y Movimientos diría «quedan −1 en la sede»: entonces va con la hora de regularizar, como antes, y el detalle dice
+  «Se vendió …». Con «llegó nueva» no hace falta, porque su entrada va justo antes.
 - **Un mes cerrado no se toca:** una venta de un mes cerrado no se puede regularizar (el disparador `venta_items_mes_abierto` frena el
   cambio de costo en la misma transacción), así que la salida nunca cae en un mes cerrado. Con esto, la salida y el costo de la línea
   quedan en el mismo mes. Antes podían quedar en meses distintos.
