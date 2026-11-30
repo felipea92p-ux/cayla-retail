@@ -36,6 +36,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { DESHACER_20261130142000 } from "./_deshacer_20261130142000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -664,7 +665,8 @@ select :'antes' || '|' || (select puede::text || '|' || razon from retail.fn_pro
 function migraciones() {
   console.log("— G. Las migraciones —");
   const sql = MIGRACIONES.map((m) => readFileSync(m, "utf8")).join("\n");
-  const pegados = `${EN_SU_DIA}\n${sql}\n${sql}\n${TIENDA_WEB}`;
+  // 20261130142000 (ADR-0724) cambió después funciones que estas parchan con anclas: se deshace antes (ver _deshacer_20261130142000.mjs).
+  const pegados = `${DESHACER_20261130142000}${EN_SU_DIA}\n${sql}\n${sql}\n${TIENDA_WEB}`;
   const dos = correr(`begin;\n${pegados}\nselect count(*) || '|' || (select grupo from retail.modulos where clave = 'pedidos_web') from pg_proc where pronamespace = 'retail'::regnamespace and proname in ('enviar_pedido_web_desde', 'fn_pedidos_web_tablero', 'fn_pedido_web_detalle', 'fn_apartados_de_pedidos_web');\nrollback;\n`);
   esperarValor("se pueden volver a correr (dos veces seguidas, como un segundo pegado), y la de Tienda web encima lo deja en su grupo", dos, "4|Tienda web");
   const despues = correr(`${preparar(pegados)}select pg_temp.dejar(:'v1', :'lim', :'lim_alm', 1);\n${separar("a")}\n${confirmar("a", "reservar", "lim")}\n${enviar("a")}\n${recibir("tr", "v1", 1)}\nselect (select estado from retail.pedido_web_lineas where pedido_id = :'a');\nrollback;\n`);

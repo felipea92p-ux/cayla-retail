@@ -272,6 +272,7 @@
     "pruebas:pedidos-web-cobrar": "node scripts/pruebas/pedidos_web_cobrar.mjs",
     "pruebas:pedidos-web-entregar": "node scripts/pruebas/pedidos_web_entregar.mjs",
     "pruebas:pedidos-web-anular": "node scripts/pruebas/pedidos_web_anular.mjs",
+    "pruebas:pedidos-web-mas-tiempo": "node scripts/pruebas/pedidos_web_mas_tiempo.mjs",
     "pruebas:tienda-avisos": "node scripts/pruebas/tienda_avisos_al_entrar.mjs",
     "pruebas:recomendaciones-web": "node scripts/pruebas/recomendaciones_web.mjs",
     "pruebas:libro-reclamaciones": "node scripts/pruebas/libro_reclamaciones.mjs",
