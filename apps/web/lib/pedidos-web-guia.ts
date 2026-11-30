@@ -1,6 +1,6 @@
 // La guía de foco de las hojas de Tienda web ▸ Pedidos (ADR-0284, ADR-0408 act. 8 y 9). No agrega reglas: cada «falta» es exactamente
 // lo que `confirmar_pedido_web`, `no_confirmar_pedido_web`, `anular_pedido_web`, `reservar_linea_pedido_web`, `enviar_pedido_web_desde`,
-// `registrar_pago_pedido_web`, `anular_pago_pedido_web` y `anular_pedido_web_pagado` rechazarían (o lo que apaga el botón), y la prueba lo
+// `registrar_pago_pedido_web`, `anular_pago_pedido_web`, `anular_pedido_web_pagado`, `aplazar_pedido_web` y `reabrir_pedido_web` rechazarían (o lo que apaga el botón), y la prueba lo
 // compara contra `problemaParaConfirmar`, `faltaDeLlegada`, `problemaDelPago`, `problemaParaAnular` y `problemaParaAnularPagado`.
 
 import type { CampoDeGuia } from "./guia-campos";
@@ -67,6 +67,16 @@ export function camposConfirmar(
 /** No confirmar o anular: el motivo (uno de los de la base) y quién lo hace. */
 export function camposMotivo(h: { motivo: string | null } & Responsable): CampoDeGuia[] {
   return [{ id: "motivo", nombre: "Por qué", requerido: true, hecho: h.motivo !== null, pendiente: "Elige por qué." }, responsable(h)];
+}
+
+/** Dar más tiempo (ADR-0724): cuánto (una de las opciones, todas dentro de lo que acepta `aplazar_pedido_web`) y quién lo hace. */
+export function camposMasTiempo(h: { horas: number | null } & Responsable): CampoDeGuia[] {
+  return [{ id: "tiempo", nombre: "Cuánto tiempo más", requerido: true, hecho: h.horas !== null, pendiente: "Elige cuánto tiempo más." }, responsable(h)];
+}
+
+/** Volver a abrir un vencido (ADR-0724): solo quién lo hace (el plazo nuevo es el de Configuración, desde ahora). */
+export function camposReabrir(h: Responsable): CampoDeGuia[] {
+  return [responsable(h)];
 }
 
 /** Reservar una prenda que estaba por conseguir y ya llegó: solo quién lo hace (de dónde sale viene elegido, el almacén primero). */

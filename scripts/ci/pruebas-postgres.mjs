@@ -640,6 +640,10 @@ export const PRUEBAS = [
   // salen de Configuración ▸ Tienda web; el aviso de 48 h calla con adelanto y una prenda por conseguir o en camino; enviar desde
   // otra tienda arma un traslado que se reserva solo al llegar (y vuelve si se anula); Catálogo dice «tiene pedidos web». ROLLBACK.
   "pruebas:pedidos-web-erp",
+  // «Dar más tiempo» y «Volver a abrir» (ADR-0724): el extra mueve el reloj de su etapa (cerrar, anular sin pago, avisar sin recoger)
+  // en la base y en la lectura; no pasa de una etapa a otra; un vencido vuelve a «por confirmar» con su cierre anotado y se confirma;
+  // un anulado, uno viejo o uno con su cupón devuelto no; escribiendo directo no se reabre ni se toca el extra. ROLLBACK.
+  "pruebas:pedidos-web-mas-tiempo",
   // El aviso en el celular de la sede (ADR-0582): cada pedido nuevo deja su ficha (y nace aunque la cola falle); activar pide el
   // módulo y la sede; el envío lleva solo los teléfonos de esa sede y vuelve a preguntar el permiso; lo viejo o cerrado no sale. ROLLBACK.
   "pruebas:pedidos-web-push",

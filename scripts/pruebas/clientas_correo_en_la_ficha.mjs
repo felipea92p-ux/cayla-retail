@@ -35,6 +35,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { DESHACER_20261130142000 } from "./_deshacer_20261130142000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -298,7 +299,8 @@ function main() {
   console.log("— E. El pegado —");
   esperarValor(
     "la migración se puede pegar dos veces, y después todo sigue igual (una sola editar_clienta; el correo de otra ficha dice de cuál)",
-    caso(`${SQL}\n${SQL}\nset local search_path = retail, public, extensions;
+    // 20261130142000 (ADR-0724) parchó después fn_clienta_tienda_online: se deshace antes (ver _deshacer_20261130142000.mjs).
+    caso(`${DESHACER_20261130142000}${SQL}\n${SQL}\nset local search_path = retail, public, extensions;
           select count(*) from pg_proc where pronamespace = 'retail'::regnamespace and proname = 'editar_clienta';
           ${COMO_CUENTA}select pg_temp.corto(pg_temp.intento(pg_temp.editar_bea(:'bea', 'zz.ana.ficha@ejemplo.com', true)));`),
     "1\n23505|correo_de_otra_ficha|correo",

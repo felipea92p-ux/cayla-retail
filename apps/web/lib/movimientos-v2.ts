@@ -3,6 +3,7 @@ import { exigir } from "@/lib/resultado";
 import { fotoPrincipal, sumarCantidades, type Cantidades, type FilaCantidadCruda } from "@/lib/inventario-reglas";
 import { leerSaldos } from "@/lib/movimientos-saldo";
 import type { ApartadoDeMovimiento } from "@/lib/movimientos-atajos";
+import type { RegularizacionDeMovimiento } from "@/lib/movimientos-cajon";
 import {
   leerCursorMovimientos,
   leerResumenTienda,
@@ -281,6 +282,43 @@ export async function getSaldosDeMovimientos(ubicacionId: string, filas: readonl
     return null;
   }
   return leerSaldos(data);
+}
+
+/** Cuándo se regularizó cada movimiento de una venta sin registrar de la página (Felipe 2026-11-30): desde 20261130145000 la
+ *  salida lleva la hora de la VENTA, y su detalle dice además el día y la hora en que alguien la regularizó
+ *  (`prendas_por_regularizar.regularizado_en`). Por id de movimiento, el instante tal cual lo manda la base. Sin migración: dos
+ *  lecturas con la RLS de siempre. Si falla, la lista sigue: el detalle sale sin esa línea (principio 9). */
+export async function getRegularizacionesDeMovimientos(filas: readonly Movimiento[]): Promise<Record<string, RegularizacionDeMovimiento>> {
+  const ids = filas.filter((f) => f.motivo === "venta" || f.motivo === "ingreso_regularizado").map((f) => f.id);
+  if (ids.length === 0) return {};
+  const supabase = await createClient();
+  const { data: movs, error: errorMovs } = await supabase.from("movimientos").select("id, venta_item_id").in("id", ids).not("venta_item_id", "is", null);
+  if (errorMovs) {
+    console.error("Regularizaciones de Movimientos:", errorMovs.message);
+    return {};
+  }
+  const items = [...new Set((movs ?? []).map((m) => m.venta_item_id as string))];
+  if (items.length === 0) return {};
+  const { data: prendas, error } = await supabase
+    .from("prendas_por_regularizar")
+    .select("venta_item_id, vendido_en, regularizado_en")
+    .eq("estado", "regularizada")
+    .in("venta_item_id", items);
+  if (error) {
+    console.error("Regularizaciones de Movimientos:", error.message);
+    return {};
+  }
+  const porItem = new Map(
+    (prendas ?? [])
+      .filter((p) => p.regularizado_en)
+      .map((p) => [p.venta_item_id as string, { vendidoEn: p.vendido_en as string, regularizadoEn: p.regularizado_en as string }])
+  );
+  const porMovimiento: Record<string, RegularizacionDeMovimiento> = {};
+  for (const m of movs ?? []) {
+    const cuando = porItem.get(m.venta_item_id as string);
+    if (cuando) porMovimiento[m.id as string] = cuando;
+  }
+  return porMovimiento;
 }
 
 /** El apartado de cada movimiento de apartar o liberar de la página (ADR-0241), para que la fila diga su código y el

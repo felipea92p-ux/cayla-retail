@@ -1982,6 +1982,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `EnviarPedidoWebHoja.tsx` (lo reservado en otra tienda viaja en un traslado → `enviar_pedido_web_desde`; al llegar
   se reserva solo, disparador `pedido_web_llega_en_traslado`). Guía de foco: `lib/pedidos-web-guia.ts`. Todo firma con el Responsable;
   candado de la base `fn_pedido_web_exigir`. Los plazos (24 h, 48 h, 7 días) salen de `configuracion_tienda_web` (`fn_pedido_web_plazos`).
+  **Dar más tiempo y volver a abrir** (ADR-0724, `20261130142000`): «Dar más tiempo» en la ruta del pedido (`RutaDelPedido.tsx`) abre
+  su paso en `PedidoWebHoja.tsx` → `aplazar_pedido_web` (1 a 168 h al reloj que corre: confirmar, pagar o recoger); un vencido tiene
+  «Volver a abrir» → `reabrir_pedido_web`. Cada vez queda en `pedido_web_prorrogas`; el extra vive en `pedidos_web.prorroga` y lo suman
+  todos los relojes (`fn_pedido_web_extra`). La base devuelve cada plazo ya calculado (`vence_en`, `pagar_hasta`, `recoger_hasta`) y
+  `lib/pedidos-web-mas-tiempo-reglas.ts` lo dice en palabras de tienda.
   El número del menú: `lib/pedidos-web.ts` → `fn_pedidos_web_por_confirmar` (desde `app/(app)/layout.tsx`, contador
   `pedidosWebPorConfirmar`). Existencias rotula la reserva de un pedido web en «Apartados» (`fn_apartados_de_pedidos_web` en
   `lib/apartados.ts`; sin «Liberar»); igual la prenda de un apartado con adelanto (`fn_apartados_de_separaciones`, `20261128162000`: enlace «Liberar en Apartados» y `liberar_apartado` la rechaza) y Catálogo dice «tiene pedidos web» (renglón 25 de `fn_producto_historia`). Migraciones

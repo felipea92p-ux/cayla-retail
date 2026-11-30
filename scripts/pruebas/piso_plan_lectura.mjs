@@ -665,10 +665,12 @@ caso(
   "1,1;2,0;2→2;hoy 1→1;14 días 1→2;regularizada"
 );
 caso(
-  "U2 la regularizada no se cuenta otra vez por su salida del libro (que lleva la fecha de HOY): la lectura no mira movimientos",
+  // Desde 20261130145000 la salida lleva la fecha de la VENTA (hace 5 días), no la de regularizar: la primera cifra lo comprueba.
+  "U2 la regularizada no se cuenta otra vez por su salida del libro (que lleva la fecha de la venta): la lectura no mira movimientos",
   ANTES_DE_REGULARIZAR +
     `select retail.regularizar_prenda((select id from retail.prendas_por_regularizar where venta_item_id = :'li'), :'v', 'llego_nueva') as _dif \\gset
-     select concat_ws(',', (select count(*) from retail.movimientos where venta_item_id = :'li' and motivo = 'venta' and created_at::date >= retail.fn_hoy_lima() - 1),
+     select concat_ws(',', (select count(*) from retail.movimientos m join retail.prendas_por_regularizar p on p.venta_item_id = m.venta_item_id
+                             where m.venta_item_id = :'li' and m.motivo = 'venta' and m.created_at = p.vendido_en),
        pg_temp.talla(:'sede', :'v') ->> 'vendidas_ayer', pg_temp.talla(:'sede', :'v') ->> 'vendidas_hoy');`,
   "1,0,1"
 );

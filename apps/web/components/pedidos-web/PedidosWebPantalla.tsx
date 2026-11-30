@@ -353,6 +353,8 @@ export function PedidosWebPantalla({
               return;
             }
             if (estado === "confirmado") seguirA("cobrar");
+            // ADR-0724: un vencido que se volvió a abrir vuelve a «Por confirmar» (la hoja sigue abierta con el pedido releído).
+            if (estado === "por_confirmar") seguirA("confirmar");
             router.refresh();
           }}
           onEnviar={(desdeId) => {

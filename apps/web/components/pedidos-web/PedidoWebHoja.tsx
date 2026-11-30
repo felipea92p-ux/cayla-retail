@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { BotonDeshacer } from "@/components/ui/BotonDeshacer";
-import { MessageCircle, PackageSearch, ReceiptText, Wallet } from "lucide-react";
+import { MessageCircle, PackageSearch, ReceiptText, RotateCcw, Wallet } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso, AvisoNoSeDeshace } from "@/components/ui/Aviso";
 import { AvatarPersona } from "@/components/ui/AvatarPersona";
@@ -31,12 +31,23 @@ import { traducirError } from "@/lib/error-escritura";
 import { hoyLima } from "@/lib/fechas-lima";
 import { haceCuanto } from "@/lib/vender-hoy-reglas";
 import { soles } from "@/lib/precio-sede-reglas";
-import { camposConfirmar, camposEntregar, camposMotivo, camposReservar, campoDeLinea } from "@/lib/pedidos-web-guia";
+import { camposConfirmar, camposEntregar, camposMasTiempo, camposMotivo, camposReabrir, camposReservar, campoDeLinea } from "@/lib/pedidos-web-guia";
+import {
+  OPCIONES_DE_TIEMPO,
+  enlaceMasTiempo,
+  reabrir as sePuedeReabrir,
+  relojQueCorre,
+  textoDeProrroga,
+  textoDelNuevoPlazo,
+  textoDelReloj,
+  type EtapaConReloj,
+} from "@/lib/pedidos-web-mas-tiempo-reglas";
 import { detalleDelPago, esAdelanto, estadoDelPago, porDevolver, sePuedeAnular, textoDelPago } from "@/lib/pedidos-web-cobro-reglas";
 import { devueltoAlCliente } from "@/lib/pedidos-web-anular-reglas";
 import {
   avisoCoordinar,
   avisosDeLinea,
+  cuandoEnLima,
   empresaDeLaPrenda,
   datosDelCliente,
   decisionDeFabrica,
@@ -77,7 +88,20 @@ import {
   type PlantillaWhatsapp,
 } from "@/lib/pedidos-web-reglas";
 
-type Modo = "revisar" | "no_confirmar" | "anular" | "reservar";
+type Modo = "revisar" | "no_confirmar" | "anular" | "reservar" | "mas_tiempo" | "reabrir";
+
+// ADR-0724: las palabras de Felipe («se podría volver a abrir»). Reabre un pedido vencido: no es la flecha de vuelta a otra pantalla.
+const TEXTO_REABRIR = "Volver a abrir"; // unificar-fijo: reabre un pedido vencido, no lleva a la pantalla anterior
+
+/** El botón con su ícono, en una línea (sin la caja, el ícono se apilaba sobre el texto). */
+function ConIcono({ icono, children }: { icono: ReactNode; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {icono}
+      <span>{children}</span>
+    </span>
+  );
+}
 
 // Una opción que se elige entre pocas (qué hacer con una prenda que no hay, para qué fecha): la píldora de la maqueta del rediseño, con borde de
 // control, texto en tinta y, elegida, rellena de tinta.
@@ -155,6 +179,12 @@ export function PedidoWebHoja({
   const [guardando, setGuardando] = useState(false);
   // «Confirmado» recién: la hoja lo celebra una vez con su aviso y el mensaje para el cliente.
   const [recien, setRecien] = useState<"confirmado" | null>(null);
+  // ADR-0724: cuánto tiempo más se elige, y lo que se acaba de dar (o el pedido recién reabierto): la hoja lo dice una vez, con el botón
+  // para avisarle al cliente por WhatsApp.
+  const [horasExtra, setHorasExtra] = useState<number | null>(null);
+  const [recienTiempo, setRecienTiempo] = useState<{ etapa: EtapaConReloj | "reabierto"; hasta: string } | null>(null);
+  // Lo que la base rechazó de toda la hoja (ya vencido, sin plazo, el cupón…): va sobre los botones, no en un aviso que se va solo.
+  const [errorTiempo, setErrorTiempo] = useState<{ titulo: string; detalle: string } | null>(null);
   // Entregar (actividad 10): el código que el cliente muestra, lo que la base rechazó de él y el aviso de toda la hoja. La marca del
   // envío sigue a lo que se manda (`useIntento`): un doble clic devuelve la MISMA entrega; si la respuesta se pierde, la hoja se congela
   // hasta saber si quedó.
@@ -180,6 +210,9 @@ export function PedidoWebHoja({
 
   const estado = estadoVisible(p, ahora);
   const porConfirmar = p.estado === "por_confirmar";
+  // ADR-0724: el reloj al que se le puede dar más tiempo, y si se vuelve a abrir (lo mismo que aceptaría la base).
+  const reloj = relojQueCorre(p, ahora);
+  const reabre = sePuedeReabrir(p, ahora);
   const lineasVivas = p.lineas.filter((l) => l.estado !== "quitada");
   const whatsapp = (pl: PlantillaWhatsapp) => enlaceWhatsappPedido(p, pl);
   // El único WhatsApp de la hoja (la tarjeta del cliente): cada estado abre el mensaje que le toca.
@@ -190,8 +223,20 @@ export function PedidoWebHoja({
   const camposCierre = camposMotivo({ motivo, responsableListo: responsable.listo, responsableMotivo: responsable.motivo });
   const camposDeReservar = camposReservar({ responsableListo: responsable.listo, responsableMotivo: responsable.motivo });
   const camposDeEntregar = camposEntregar({ codigo, rechazo: rechazoCodigo, responsableListo: responsable.listo, responsableMotivo: responsable.motivo });
+  const camposDeMasTiempo = camposMasTiempo({ horas: horasExtra, responsableListo: responsable.listo, responsableMotivo: responsable.motivo });
+  const camposDeReabrir = camposReabrir({ responsableListo: responsable.listo, responsableMotivo: responsable.motivo });
   const guia = useGuiaCampos(
-    modo === "revisar" ? (p.estado === "pagado" ? camposDeEntregar : camposRevisar) : modo === "reservar" ? camposDeReservar : camposCierre,
+    modo === "revisar"
+      ? p.estado === "pagado"
+        ? camposDeEntregar
+        : camposRevisar
+      : modo === "reservar"
+        ? camposDeReservar
+        : modo === "mas_tiempo"
+          ? camposDeMasTiempo
+          : modo === "reabrir"
+            ? camposDeReabrir
+            : camposCierre,
   );
   const faltan = faltanParaEntregar(p.lineas, p.ubicacionId);
   const reservar = (l: LineaDetalle) => {
@@ -291,6 +336,53 @@ export function PedidoWebHoja({
     cerrar();
   }
 
+  /** «Dar más tiempo» o «Volver a abrir» (ADR-0724). La base decide: el estado, el plazo, las horas, el cupón y el permiso. */
+  async function guardarTiempo(accion: "mas_tiempo" | "reabrir") {
+    if (enVuelo.current || !guia.puedeConfirmar) return;
+    if (accion === "mas_tiempo" && (!reloj || horasExtra === null)) return;
+    enVuelo.current = true;
+    setGuardando(true);
+    setErrorTiempo(null);
+    const supabase = createClient();
+    // Los tipos generados todavía no conocen estas dos funciones (20261130142000).
+    const llamada =
+      accion === "mas_tiempo"
+        ? supabase.rpc("aplazar_pedido_web" as never, { p_pedido_id: p.id, p_horas: horasExtra } as never)
+        : supabase.rpc("reabrir_pedido_web" as never, { p_pedido_id: p.id } as never);
+    const { data, error } = await firmar(llamada, responsable.firma());
+    enVuelo.current = false;
+    setGuardando(false);
+    responsable.despues(error);
+    if (error) {
+      const propio = errorDePedidoWeb(error);
+      if (propio?.yaEstaba) {
+        // Otra caja ya lo cerró, lo pagó o lo reabrió: se muestra cómo quedó.
+        avisar.aviso(propio.titulo, { detalle: propio.detalle });
+        setModo("revisar");
+        onCambio(p.estado);
+        return;
+      }
+      // Las horas fuera de rango son de UN dato: van bajo su campo. Lo demás es de toda la hoja: sobre los botones.
+      if (accion === "mas_tiempo" && error.hint === "pedido_web_horas") return guia.marcarError("tiempo", propio?.detalle ?? error.message);
+      setErrorTiempo(
+        propio
+          ? { titulo: propio.titulo, detalle: propio.detalle }
+          : { titulo: "No se pudo guardar", detalle: traducirError(error, accion === "mas_tiempo" ? "darle más tiempo al pedido" : "volver a abrir el pedido") },
+      );
+      return;
+    }
+    const vence = (data as { vence_en?: unknown } | null)?.vence_en;
+    const hasta = typeof vence === "string" ? vence : null;
+    const etapa = accion === "reabrir" ? "reabierto" : (reloj?.etapa ?? "por_confirmar");
+    setRecienTiempo(hasta ? { etapa, hasta } : null);
+    setModo("revisar");
+    setHorasExtra(null);
+    avisar.exito(accion === "reabrir" ? `Pedido ${p.codigo} abierto otra vez` : `Pedido ${p.codigo} con más tiempo`, {
+      detalle: hasta ? (accion === "reabrir" ? `Por confirmar hasta ${cuandoEnLima(hasta, ahora)}.` : `Ahora ${reloj?.quePasa ?? "vence"} ${cuandoEnLima(hasta, ahora)}.`) : undefined,
+    });
+    onCambio(accion === "reabrir" ? "por_confirmar" : p.estado);
+  }
+
   /** Entregar con el código (actividad 10). La base decide: el código, que todo esté en la tienda, el permiso y que no se haya entregado. */
   async function entregar(cerrar: () => void) {
     if (!guia.puedeConfirmar) return;
@@ -372,7 +464,150 @@ export function PedidoWebHoja({
     >
       {(cerrar) => (
         <div className="space-y-5">
-          {modo === "revisar" && <RutaDelPedido pedido={p} ahora={ahora} />}
+          {modo === "revisar" && <RutaDelPedido pedido={p} ahora={ahora} onMasTiempo={reloj ? () => setModo("mas_tiempo") : undefined} />}
+
+          {modo === "revisar" && recienTiempo && (
+            <Aviso
+              tono="exito"
+              titulo={recienTiempo.etapa === "reabierto" ? "Abierto otra vez" : "Le diste más tiempo"}
+              className={AVISO_CON_BOTON}
+              accion={
+                <BotonAncla href={enlaceMasTiempo(p, recienTiempo, ahora)} target="_blank" rel="noopener noreferrer" className="btn-chico">
+                  <MessageCircle aria-hidden className="h-4 w-4" />
+                  Avisarle
+                </BotonAncla>
+              }
+            >
+              Hasta {cuandoEnLima(recienTiempo.hasta, ahora)}.
+            </Aviso>
+          )}
+
+          {modo === "revisar" && porConfirmar && reabre.puede && (
+            <Aviso
+              tono="atencion"
+              titulo="Ya pasó su plazo"
+              className={AVISO_CON_BOTON}
+              accion={
+                <Boton type="button" className="btn-chico" onClick={() => setModo("reabrir")}>
+                  <ConIcono icono={<RotateCcw aria-hidden className="h-4 w-4" />}>{TEXTO_REABRIR}</ConIcono>
+                </Boton>
+              }
+            >
+              Nadie lo confirmó a tiempo: ya no se confirma.
+            </Aviso>
+          )}
+
+          {modo === "revisar" && p.prorrogas.length > 0 && (
+            <div className="space-y-2" data-guia="pedido-web.tiempo-extra">
+              <TituloGrupo cuenta={p.prorrogas.length}>Tiempo extra</TituloGrupo>
+              <ul className="space-y-1 text-sm text-secundario">
+                {p.prorrogas.map((x) => (
+                  <li key={`${x.creadoEn}-${x.que}`}>{textoDeProrroga(x, ahora)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {modo === "mas_tiempo" && reloj && (
+            <>
+              <Aviso tono="info" titulo={textoDelReloj(reloj, ahora)}>
+                El cliente ve su plazo nuevo en «Mis pedidos».
+              </Aviso>
+              <CampoGuiado id="tiempo" guia={guia} titulo="¿Cuánto tiempo más?">
+                <SegmentoDeslizante
+                  etiqueta="Cuánto tiempo más"
+                  opciones={OPCIONES_DE_TIEMPO.map((o) => ({ clave: String(o.horas), etiqueta: o.etiqueta }))}
+                  valor={horasExtra === null ? "" : String(horasExtra)}
+                  onCambio={(v) => {
+                    setHorasExtra(Number(v));
+                    setErrorTiempo(null);
+                  }}
+                />
+              </CampoGuiado>
+              {horasExtra !== null && <p className="text-sm text-secundario">{textoDelNuevoPlazo(reloj, horasExtra, ahora)}.</p>}
+              <CampoGuiado id="responsable" guia={guia}>
+                <ComboResponsable control={responsable} deshabilitado={guardando} />
+              </CampoGuiado>
+              <div className="pie-hoja-fijo space-y-2 pt-2">
+                {errorTiempo ? (
+                  <Aviso tono="error" titulo={errorTiempo.titulo}>
+                    {errorTiempo.detalle}
+                  </Aviso>
+                ) : (
+                  <PieGuia guia={guia} />
+                )}
+                <PieAcciones>
+                  <Boton
+                    type="button"
+                    onClick={() => {
+                      setModo("revisar");
+                      setHorasExtra(null);
+                      setErrorTiempo(null);
+                    }}
+                    disabled={guardando}
+                  >
+                    Cancelar
+                  </Boton>
+                  <Boton
+                    type="button"
+                    peso="primario"
+                    cargando={guardando}
+                    textoCargando="Guardando…"
+                    confirma={guia}
+                    title={guia.frase ?? undefined}
+                    className={guia.claseConfirmar}
+                    onClick={() => guardarTiempo("mas_tiempo")}
+                  >
+                    Dar más tiempo
+                  </Boton>
+                </PieAcciones>
+              </div>
+            </>
+          )}
+
+          {modo === "reabrir" && reabre.puede && (
+            <>
+              <Aviso tono="info" titulo={`Vuelve a «Por confirmar» por ${p.plazos.horasParaConfirmar} h`}>
+                Con sus mismas prendas y precios. Nada se reserva hasta que lo confirmes.
+              </Aviso>
+              <CampoGuiado id="responsable" guia={guia}>
+                <ComboResponsable control={responsable} deshabilitado={guardando} />
+              </CampoGuiado>
+              <div className="pie-hoja-fijo space-y-2 pt-2">
+                {errorTiempo ? (
+                  <Aviso tono="error" titulo={errorTiempo.titulo}>
+                    {errorTiempo.detalle}
+                  </Aviso>
+                ) : (
+                  <PieGuia guia={guia} />
+                )}
+                <PieAcciones>
+                  <Boton
+                    type="button"
+                    onClick={() => {
+                      setModo("revisar");
+                      setErrorTiempo(null);
+                    }}
+                    disabled={guardando}
+                  >
+                    Cancelar
+                  </Boton>
+                  <Boton
+                    type="button"
+                    peso="primario"
+                    cargando={guardando}
+                    textoCargando="Abriendo…"
+                    confirma={guia}
+                    title={guia.frase ?? undefined}
+                    className={guia.claseConfirmar}
+                    onClick={() => guardarTiempo("reabrir")}
+                  >
+                    {TEXTO_REABRIR}
+                  </Boton>
+                </PieAcciones>
+              </div>
+            </>
+          )}
 
           {porConfirmar && modo === "revisar" && (
             <>
@@ -740,7 +975,8 @@ export function PedidoWebHoja({
             </>
           )}
 
-          {!porConfirmar && p.estado !== "confirmado" && p.estado !== "pagado" && modo !== "reservar" && (
+          {!porConfirmar && p.estado !== "confirmado" && p.estado !== "pagado" && modo === "revisar" && (
+            <>
             <Columnas
               izq={
                 <>
@@ -763,6 +999,19 @@ export function PedidoWebHoja({
                 </>
               }
             />
+            {/* ADR-0724: un pedido que venció solo se vuelve a abrir (si la base dice que no, por qué, en una línea). */}
+            {reabre.puede ? (
+              <div className="pie-hoja-fijo pt-2">
+                <PieAcciones guia="pedido-web.reabrir">
+                  <Boton type="button" peso="primario" onClick={() => setModo("reabrir")}>
+                    <ConIcono icono={<RotateCcw aria-hidden className="h-4 w-4" />}>{TEXTO_REABRIR}</ConIcono>
+                  </Boton>
+                </PieAcciones>
+              </div>
+            ) : (
+              reabre.porque && <p className="text-sm text-secundario">{reabre.porque}</p>
+            )}
+            </>
           )}
         </div>
       )}

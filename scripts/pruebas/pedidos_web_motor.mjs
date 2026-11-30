@@ -39,6 +39,7 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { DESHACER_20261130142000 } from "./_deshacer_20261130142000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -824,7 +825,8 @@ select string_agg(case when y.r like 'error|pedido_web_sin_modulo|%' then 'sin_m
     // el detalle, el número del menú y los apartados que Existencias rotula; desde la actividad 10 (20261015052000), entregar con el
     // código; y desde 20261015114000, anular un pedido pagado. Todas con su permiso adentro. Desde 20261030150000 (ADR-0582), las tres
     // del aviso en el celular: activar, apagar y preguntar por ESTE teléfono (activar exige el módulo y la sede).
-    "0|anular_pago_pedido_web,anular_pedido_web,anular_pedido_web_pagado,confirmar_pedido_web,entregar_pedido_web,enviar_pedido_web_desde,fn_apartados_de_pedidos_web,fn_guardar_mensaje_pedidos_web,fn_mensaje_pedidos_web_mio,fn_pedido_web,fn_pedido_web_detalle,fn_pedidos_web_por_confirmar,fn_pedidos_web_push_estado,fn_pedidos_web_sede,fn_pedidos_web_tablero,no_confirmar_pedido_web,pedidos_web_push_activar,pedidos_web_push_apagar,registrar_pago_pedido_web,reservar_linea_pedido_web|0|true|0|true",
+    // Desde 20261130142000 (ADR-0724), «Dar más tiempo» y «Volver a abrir», con el mismo permiso adentro (`fn_pedido_web_exigir`).
+    "0|anular_pago_pedido_web,anular_pedido_web,anular_pedido_web_pagado,aplazar_pedido_web,confirmar_pedido_web,entregar_pedido_web,enviar_pedido_web_desde,fn_apartados_de_pedidos_web,fn_guardar_mensaje_pedidos_web,fn_mensaje_pedidos_web_mio,fn_pedido_web,fn_pedido_web_detalle,fn_pedidos_web_por_confirmar,fn_pedidos_web_push_estado,fn_pedidos_web_sede,fn_pedidos_web_tablero,no_confirmar_pedido_web,pedidos_web_push_activar,pedidos_web_push_apagar,reabrir_pedido_web,registrar_pago_pedido_web,reservar_linea_pedido_web|0|true|0|true",
   );
 
   // ===================================================================================================================
@@ -906,7 +908,8 @@ select :'amano' || '|' || :'unida' || '|' || ((select clienta_id from retail.ped
   // ===================================================================================================================
   console.log("— I. La migración —");
   {
-    const sql = MIGRACIONES.map((m) => readFileSync(m, "utf8")).join("\n");
+    // 20261130142000 (ADR-0724) cambió después funciones que estas reescriben: se deshace antes (ver _deshacer_20261130142000.mjs).
+    const sql = `${DESHACER_20261130142000}${MIGRACIONES.map((m) => readFileSync(m, "utf8")).join("\n")}`;
     const dos = correr(`begin;\n${sql}\n${sql}\nselect count(*) from pg_proc where pronamespace = 'retail'::regnamespace and proname in ('crear_pedido_web', 'confirmar_pedido_web', 'registrar_pago_pedido_web');\nrollback;\n`);
     esperarValor("se puede volver a correr (dos veces seguidas, como un segundo pegado)", dos, "3");
     const despues = correr(`${preparar(`${sql}\n${sql}`)}select pg_temp.dejar(:'v', :'tru', :'tru_piso', 1);\n${separar("a")}\n${confirmarTodas("a")}\nselect (select estado from retail.pedidos_web where id = :'a');\nrollback;\n`);
