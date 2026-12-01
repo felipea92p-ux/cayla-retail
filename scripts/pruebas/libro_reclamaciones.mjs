@@ -53,6 +53,7 @@ const MIGRACIONES = [
   "supabase/migrations/20261118151000_libro_reclamaciones_erp.sql",
   "supabase/migrations/20261118152000_libro_reclamaciones_respuesta.sql",
   "supabase/migrations/20261118170000_libro_reclamaciones_ajustes_legales.sql",
+  "supabase/migrations/20261201163000_libro_reclamaciones_telefono_y_domicilio_opcionales.sql",
 ];
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (y Admin)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante de Trujillo
@@ -236,6 +237,22 @@ select count(*) from retail.hojas_reclamacion;`);
     esperar(`T3 · ${JSON.stringify(c)} → invalido en «${campo}»`, lineas[i] === campo, r.mensaje ?? lineas[i]),
   );
   esperar("T3 · ningún rechazo guardó nada", lineas[malos.length] === "0", lineas[malos.length]);
+}
+{
+  // Teléfono y domicilio, opcionales (20261201163000; reglamento, art. 5: la hoja vale con domicilio O correo). Vacíos se guardan en
+  // null y la constancia los trae en null; escritos y malos se siguen rechazando (T3).
+  const r = escenario(`${COMO_TIENDA}
+select ${registrar(datos({ telefono: "", domicilio: "  " }), { marca: "aaaaaaaa-0000-4000-8000-000000000001" }).replace(/^select /, "")} ->> 'estado';
+${COMO_POSTGRES}
+select (retail.tienda_ver_hoja_reclamacion(h.id, h.marca) -> 'consumidor') ->> 'telefono' is null
+  from (select id, marca from retail.hojas_reclamacion) h;
+select format('%s|%s', consumidor_telefono is null, consumidor_domicilio is null) from retail.hojas_reclamacion;`);
+  const [estado, enLaConstancia, fila] = r.ok ? r.salida.split("\n") : [];
+  esperar(
+    "T6b · sin teléfono ni domicilio la hoja se guarda, con los dos en null (también en la constancia)",
+    estado === "registrada" && fila === "t|t" && enLaConstancia === "t",
+    r.mensaje ?? `${estado} ${enLaConstancia} ${fila}`,
+  );
 }
 {
   const r = escenario(`${COMO_TIENDA}
@@ -545,7 +562,7 @@ select count(*) from retail.hojas_reclamacion where marca = '${m}';`);
 {
   const sql = MIGRACIONES.map((m) => readFileSync(m, "utf8")).join("\n");
   const r = correr(`begin;\n${sql}\n${sql}\nrollback;\n`);
-  esperar("P1 · las cinco partes se pueden pegar dos veces", r.ok, r.mensaje);
+  esperar("P1 · las seis partes se pueden pegar dos veces", r.ok, r.mensaje);
 }
 
 console.log(`\n${total - fallos}/${total} ${fallos ? "con fallos" : "bien"}`);

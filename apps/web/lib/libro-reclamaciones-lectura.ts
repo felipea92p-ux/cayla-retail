@@ -15,8 +15,9 @@ const esquemaHoja = z.object({
     nombre: z.string(),
     tipo_documento: z.enum(["dni", "ce", "pasaporte"]),
     documento: z.string(),
-    domicilio: z.string(),
-    telefono: z.string(),
+    // Opcionales desde 20261201163000 (reglamento, art. 5): la base los manda en null si el cliente no los dio.
+    domicilio: z.string().nullable(),
+    telefono: z.string().nullable(),
     correo: z.string(),
     menor_de_edad: z.boolean(),
     apoderado: z.string().nullable(),
