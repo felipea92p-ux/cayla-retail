@@ -286,9 +286,10 @@ jobs:
       # sin compilar en Vercel sin que nadie lo note: por eso sus pruebas corren aquí. Solo usan Node.
       # Y el vigía del acuse (ADR-0425, `vigia-vercel.yml`): si Vercel no recibe el último commit de main, pide la
       # publicación al Deploy Hook. Sus pruebas simulan un commit sin publicación contra un GitHub falso en 127.0.0.1.
+      # Y los vigías de la base: el de salud (ADR-0450, ¿responde?) y el de capacidad (ADR-0727, ¿le alcanza?).
       - name: Qué construye Vercel
         if: ${{ !cancelled() }}
-        run: node --test scripts/ci/vercel-ignorar.test.mjs scripts/ci/vercel-ignorar-tienda.test.mjs scripts/ci/vigia-vercel.test.mjs scripts/ci/vigia-salud.test.mjs
+        run: node --test scripts/ci/vercel-ignorar.test.mjs scripts/ci/vercel-ignorar-tienda.test.mjs scripts/ci/vigia-vercel.test.mjs scripts/ci/vigia-salud.test.mjs scripts/ci/vigia-capacidad.test.mjs
 
       # Una entrada nueva de bitácora o de backlog vive en su propio archivo (ADR-0259): BITACORA.md y BACKLOG.md eran los
       # dos archivos más tocados del repo y cada PR chocaba ahí con el anterior. Desde el 2026-11-17 el mismo candado cuida
