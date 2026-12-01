@@ -60,7 +60,7 @@ código (abajo, «Lo que queda»).
 ## Lo que queda
 
 1. **La firma del abogado** sobre esta revisión y la del 2026-11-18.
-2. **Pegar `20261201163000` en producción** (con el OK de Felipe) y refrescar el diccionario (`pnpm datos:generar:produccion`).
+2. ~~Pegar `20261201163000` en producción~~: aplicada el 2026-12-01 con el OK de Felipe.
 3. **El libro de respaldo de la web.** Si una hoja de la tienda online se escribe en el libro de papel de una tienda porque la web no
    funcionaba, el art. 4-A pide pasarla al libro virtual en un día, con su número. Hoy el ERP no tiene cómo registrar esa hoja a mano.
    Mientras sea raro, basta con que la tienda la trate como una hoja de su propio libro de papel; si pasa seguido, es una obra aparte.

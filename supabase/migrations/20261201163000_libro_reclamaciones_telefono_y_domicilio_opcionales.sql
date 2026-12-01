@@ -20,8 +20,9 @@
 -- DECIDÍ: los datos de quien representa a un menor siguen obligatorios (el reglamento los nombra uno por uno para ese caso).
 -- DESCARTÉ: hacer opcional el correo (sin correo no hay cómo mandar la copia ni la respuesta del libro virtual).
 --
--- PRODUCCIÓN. NO está aplicada: espera el OK de Felipe. Idempotente, una transacción, sin políticas, sin `drop trigger`, sin `select …
--- into` dentro de un texto entre comillas. El `alter` toca una tabla sin filas en producción (0 hojas el 2026-12-01).
+-- PRODUCCIÓN. APLICADA el 2026-12-01 con el OK de Felipe (en una transacción, registrada con esta misma versión en
+-- schema_migrations; la función quedó idéntica a la de la base local probada: md5 98c286f36eecce0a4c5b28afacb601fa). Idempotente, sin
+-- políticas, sin `drop trigger`, sin `select … into` dentro de un texto entre comillas. El `alter` tocó una tabla sin filas (0 hojas).
 --
 -- VERIFICACIÓN (solo lectura, después de pegar):
 --   select column_name, is_nullable from information_schema.columns where table_schema = 'retail' and table_name = 'hojas_reclamacion'

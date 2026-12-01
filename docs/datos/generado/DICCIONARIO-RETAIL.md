@@ -5130,8 +5130,8 @@
 | `consumidor_nombre` | text | **no** | — | — |
 | `consumidor_tipo_documento` | text | **no** | — | — |
 | `consumidor_documento` | text | **no** | — | — |
-| `consumidor_domicilio` | text | **no** | — | — |
-| `consumidor_telefono` | text | **no** | — | — |
+| `consumidor_domicilio` | text | sí | — | — |
+| `consumidor_telefono` | text | sí | — | — |
 | `consumidor_correo` | text | **no** | — | — |
 | `menor_de_edad` | boolean | **no** | `false` | — |
 | `apoderado_nombre` | text | sí | — | — |
