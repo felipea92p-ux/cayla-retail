@@ -120,6 +120,15 @@ export function partesDelModelo(m: Pick<ModeloPorDefinir, "proveedor" | "comprad
   return [m.proveedor, m.mia ? null : `lo compró ${m.compradora.split(" ")[0]}`, destino].filter((x): x is string => Boolean(x));
 }
 
+/**
+ * ¿El nombre del modelo ya dice de quién es? («Chompas navideñas Temu» y Temu: sí; «Mercadería de Rosa por detallar» y Rosa Quispe: no, falta el
+ * apellido). Sin tildes ni mayúsculas. Mis compras escribe «De <proveedor>» solo cuando no.
+ */
+export function proveedorEnElNombre(m: Pick<ModeloPorDefinir, "nombre" | "proveedor">): boolean {
+  const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return plano(m.proveedor) !== "" && plano(m.nombre).includes(plano(m.proveedor));
+}
+
 /** Lo que se escribe en la hoja «Definir». `categoriaId` vacío y `precio` vacío = todavía nada. */
 export type BorradorDefinir = { categoriaId: string | null; precio: string };
 

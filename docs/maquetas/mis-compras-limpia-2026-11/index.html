@@ -1,0 +1,342 @@
+<title>Mis compras limpia</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=EB+Garamond:wght@500&display=swap">
+<style>
+/* ====================================================================
+   MAQUETA · Compras ▸ Mis compras, LIMPIA (2026-11-30)
+   Felipe: «¿todo lo que muestra sirve? Toma como referencia a las grandes empresas». Parte de la pantalla del PR #2075 y deja a la vista
+   solo lo que ella HACE o DECIDE; lo que se consulta queda a un toque. Solo tokens del ERP (globals.css / tema.css).
+   La misma pantalla se pinta en un marco de 1440 px y en un celular de 375 px: el paso de PC a celular lo hace una consulta de contenedor.
+   Datos de la captura del 30/11 con los nombres de personas cambiados.
+   ==================================================================== */
+:root{
+  --crema:#f5f0e8;--papel:#fbf8f2;--tinta:#1a1a18;--rojo:#b8412d;--rojo-p:#8b2a1f;--verde:#48603f;--ambar:#74501a;--pizarra:#4c5d6e;
+  --borde:#96786a;--sombra:#1a1a18;--vidrio:#ffffff;--lienzo:#ddd5c6;--tinta-fija:#1a1a18;--crema-fija:#f5f0e8;--marco:#171614;
+  --sec:color-mix(in oklab,var(--tinta) 80%,transparent);--tenue:color-mix(in oklab,var(--tinta) 64%,transparent);
+  --linea:color-mix(in srgb,var(--tinta) 10%,transparent);--t06:color-mix(in srgb,var(--tinta) 6%,transparent);
+  --serif:'EB Garamond',Georgia,'Times New Roman',serif;--sans:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --crema:#1c1a17;--papel:#26241f;--tinta:#f5f0e8;--rojo:#e8806a;--rojo-p:#f29a86;--verde:#9ccb8d;--ambar:#e4b968;--pizarra:#a2b8cd;
+  --borde:#8d7a6e;--sombra:#000000;--vidrio:#33302a;--lienzo:#0f0e0c;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --crema:#1c1a17;--papel:#26241f;--tinta:#f5f0e8;--rojo:#e8806a;--rojo-p:#f29a86;--verde:#9ccb8d;--ambar:#e4b968;--pizarra:#a2b8cd;
+  --borde:#8d7a6e;--sombra:#000000;--vidrio:#33302a;--lienzo:#0f0e0c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--lienzo);color:var(--tinta);font-family:var(--sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 56px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+svg.ic{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- envoltorio de la maqueta ---------- */
+.hoja{max-width:1480px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.hoja>header h1{font-family:var(--serif);font-weight:500;font-size:40px;line-height:1.05;margin:0;text-wrap:balance}
+.hoja>header p{margin:8px 0 0;color:var(--sec);max-width:68ch}
+.cifras{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.cifras div{padding:10px 16px;border-radius:14px;background:color-mix(in srgb,var(--papel) 75%,transparent);border:1px solid var(--linea)}
+.cifras b{display:block;font-family:var(--serif);font-weight:500;font-size:28px;line-height:1.1}
+.cifras span{font-size:13px;color:var(--tenue)}
+h2.sec{font-family:var(--serif);font-weight:500;font-size:28px;margin:0}
+.tabla-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--linea);background:color-mix(in srgb,var(--papel) 80%,transparent)}
+table.analisis{border-collapse:collapse;width:100%;min-width:860px;font-size:14px}
+.analisis th{text-align:left;font-size:13px;font-weight:600;color:var(--tenue);padding:10px 14px;border-bottom:1px solid var(--linea)}
+.analisis td{padding:10px 14px;border-bottom:1px solid var(--linea);vertical-align:top}
+.analisis tr:last-child td{border-bottom:0}
+.analisis td:first-child{font-weight:600;width:22%}
+.analisis td:nth-child(2){color:var(--sec);width:34%}
+.analisis td:nth-child(4){color:var(--tenue);font-size:13px;width:22%}
+.v{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.v.queda{color:var(--verde);background:color-mix(in srgb,var(--verde) 12%,transparent)}
+.v.toque{color:var(--pizarra);background:color-mix(in srgb,var(--pizarra) 12%,transparent)}
+.v.sale{color:var(--rojo);background:color-mix(in srgb,var(--rojo) 10%,transparent)}
+.v.felipe{color:var(--ambar);background:color-mix(in srgb,var(--ambar) 14%,transparent)}
+.refs{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin:0;padding:0;list-style:none}
+@media (min-width:760px){.refs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1180px){.refs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.refs li{padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--papel) 75%,transparent);border:1px solid var(--linea)}
+.refs b{display:block;font-size:14px;margin-bottom:4px}
+.refs span{font-size:13px;color:var(--sec)}
+.comparar{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.rotulo{font-size:13px;color:var(--tenue);margin:0 0 8px}
+.rotulo b{font-family:var(--serif);font-weight:500;font-size:21px;color:var(--tinta);margin-right:8px}
+.escala{width:100%;overflow:hidden}
+.telefonos{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start}
+.telefonos figure{margin:0;display:flex;flex-direction:column;gap:8px;align-items:center}
+.telefonos figcaption{font-size:13px;color:var(--tenue)}
+.telefonos img{width:375px;max-width:100%;border-radius:24px;border:1px solid var(--linea)}
+img.hoy-pc{width:100%;border-radius:14px;border:1px solid var(--linea)}
+
+/* ---------- los aparatos ---------- */
+.aparato{position:relative;isolation:isolate;overflow:hidden;background:var(--crema)}
+.aparato.pc{width:1440px;border-radius:16px;border:1px solid color-mix(in srgb,var(--tinta) 22%,transparent);display:grid;grid-template-columns:72px minmax(0,1fr);transform-origin:top left}
+.aparato.tel{width:375px;height:812px;border-radius:46px;border:10px solid var(--marco);flex:none}
+.aparato.tel .pant{height:100%;overflow-y:auto;scrollbar-width:none}
+.aparato.tel .pant::-webkit-scrollbar{display:none}
+.riel{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0;border-right:1px solid var(--linea);background:color-mix(in srgb,var(--vidrio) 40%,transparent)}
+.riel i{width:36px;height:36px;border-radius:10px;display:block;background:var(--t06)}
+.riel i.on{background:var(--tinta)}
+.riel .logo{font-family:var(--serif);font-size:21px;margin-bottom:8px}
+
+/* ====================================================================
+   LA PANTALLA
+   ==================================================================== */
+.pant{container:pant/inline-size;position:relative;min-width:0;background:linear-gradient(180deg,var(--papel),var(--crema) 420px)}
+.cont{display:flex;flex-direction:column;gap:20px;padding:26px 32px 48px}
+.placa{border-radius:22px;border:1px solid color-mix(in srgb,var(--vidrio) 60%,transparent);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--vidrio) 70%,transparent),color-mix(in srgb,var(--vidrio) 48%,transparent));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--vidrio) 90%,transparent),0 24px 50px -34px color-mix(in srgb,var(--sombra) 40%,transparent)}
+:root[data-theme="dark"] .placa{border-color:var(--linea)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .placa{border-color:var(--linea)}}
+.vs{font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--tenue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}
+.btn.primario{color:var(--crema-fija);background:linear-gradient(180deg,color-mix(in srgb,var(--tinta-fija) 80%,var(--borde)),var(--tinta-fija))}
+.btn.secundario{color:var(--tinta);border:1px solid var(--borde);background:color-mix(in srgb,var(--vidrio) 50%,transparent)}
+.chip{--c:var(--ambar);display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;white-space:nowrap;color:var(--c);
+  background:color-mix(in srgb,var(--c) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent)}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* cabecera */
+.cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.cab small{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--tenue)}
+.cab h1{margin:4px 0 0;font-family:var(--serif);font-weight:500;font-size:46px;line-height:1}
+.cab .btn{height:40px;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+
+/* fila 1 */
+.ahora{display:grid;gap:16px;grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,3fr)}
+.plata{justify-content:space-between;border-radius:22px;padding:20px 22px;color:var(--crema-fija);display:flex;flex-direction:column;gap:12px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--tinta-fija) 86%,var(--borde)),var(--tinta-fija));
+  box-shadow:0 24px 44px -28px color-mix(in srgb,var(--sombra) 70%,transparent)}
+.plata .vs{color:color-mix(in srgb,var(--crema-fija) 72%,transparent)}
+.plata .monto{font-family:var(--serif);font-weight:500;font-size:52px;line-height:1}
+.plata .monto span{font-size:24px;opacity:.7;margin-right:4px;vertical-align:.5em}
+.pista{height:6px;border-radius:999px;background:color-mix(in srgb,var(--crema-fija) 18%,transparent);overflow:hidden}
+.pista i{display:block;height:100%;border-radius:inherit;background:var(--crema-fija)}
+.plata p{margin:0;font-size:14px;color:color-mix(in srgb,var(--crema-fija) 80%,transparent)}
+.plata p b{color:var(--crema-fija);font-weight:600}
+.sigue{padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.sigue h2{margin:0;font-family:var(--serif);font-weight:500;font-size:30px;line-height:1.1}
+.sigue .pista{background:var(--t06)}.sigue .pista i{background:var(--tinta)}
+.sigue p{margin:0;font-size:14px;color:var(--sec)}
+.sigue .botones{display:flex;gap:10px;margin-top:auto;flex-wrap:wrap}
+.acciones{display:flex;flex-direction:column;gap:10px}
+.accion{flex:1;display:flex;align-items:center;gap:12px;min-height:60px;padding:0 16px;border-radius:14px;font-size:14px;font-weight:600;text-align:left;
+  border:1px solid var(--linea);background:color-mix(in srgb,var(--vidrio) 60%,transparent)}
+.accion.grande{color:var(--crema-fija);border-color:transparent;background:linear-gradient(180deg,color-mix(in srgb,var(--tinta-fija) 82%,var(--borde)),var(--tinta-fija))}
+.accion .ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--t06);flex:none}
+.accion.grande .ico{background:color-mix(in srgb,var(--crema-fija) 16%,transparent)}
+.accion .flecha{margin-left:auto;opacity:.6}
+
+/* fila 2 */
+.paso{display:grid;gap:16px;grid-template-columns:minmax(0,8fr) minmax(0,4fr);align-items:start}
+.titulo-sec{display:flex;align-items:center;gap:8px;font-family:var(--serif);font-weight:500;font-size:21px;margin:0 0 10px}
+.globo{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;font-family:var(--sans);font-size:13px;font-weight:600;background:var(--t06)}
+.extracto{padding:6px 0}
+.dia{padding:12px 22px 4px;font-size:13px;font-weight:600;color:var(--tenue)}
+.mov{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 22px;width:100%;text-align:left}
+.mov+.mov{border-top:1px solid var(--linea)}
+.mov .ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--t06)}
+.mov .t{font-size:16px;font-weight:500;line-height:1.3}
+.mov .d{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;color:var(--sec);align-items:center}
+.mov .m{text-align:right;font-size:16px;font-weight:600;white-space:nowrap}
+.mov .m small{display:block;font-size:13px;font-weight:400;color:var(--tenue)}
+.mov .m.entra{color:var(--verde)}
+.mov .m.compras{color:var(--sec)}
+.ver{color:var(--rojo);font-weight:600;font-size:14px}
+.pend{padding:6px 0}
+.fila{display:grid;grid-template-columns:36px minmax(0,1fr) auto 16px;gap:12px;align-items:center;padding:12px 20px;width:100%;text-align:left}
+.fila+.fila{border-top:1px solid var(--linea)}
+.fila .ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--t06)}
+.fila b{display:block;font-size:16px;font-weight:500}
+.fila span.d{display:block;font-size:14px;color:var(--sec)}
+.fila .alerta{color:var(--ambar);font-weight:600;white-space:nowrap}
+
+/* En oscuro, lo que es negro en claro se invierte a crema, como la billetera del ERP (ADR-0336). */
+:root[data-theme="dark"] .plata,:root[data-theme="dark"] .accion.grande,:root[data-theme="dark"] .btn.primario{background:linear-gradient(180deg,var(--crema-fija),color-mix(in srgb,var(--crema-fija) 86%,var(--borde)));color:var(--tinta-fija)}
+:root[data-theme="dark"] .plata .vs,:root[data-theme="dark"] .plata p{color:color-mix(in srgb,var(--tinta-fija) 72%,transparent)}
+:root[data-theme="dark"] .plata p b{color:var(--tinta-fija)}
+:root[data-theme="dark"] .plata .pista{background:color-mix(in srgb,var(--tinta-fija) 14%,transparent)}
+:root[data-theme="dark"] .plata .pista i{background:var(--tinta-fija)}
+:root[data-theme="dark"] .accion.grande .ico{background:color-mix(in srgb,var(--tinta-fija) 10%,transparent)}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .plata,:root:not([data-theme="light"]) .accion.grande,:root:not([data-theme="light"]) .btn.primario{background:linear-gradient(180deg,var(--crema-fija),color-mix(in srgb,var(--crema-fija) 86%,var(--borde)));color:var(--tinta-fija)}
+:root:not([data-theme="light"]) .plata .vs,:root:not([data-theme="light"]) .plata p{color:color-mix(in srgb,var(--tinta-fija) 72%,transparent)}
+:root:not([data-theme="light"]) .plata p b{color:var(--tinta-fija)}
+:root:not([data-theme="light"]) .plata .pista{background:color-mix(in srgb,var(--tinta-fija) 14%,transparent)}
+:root:not([data-theme="light"]) .plata .pista i{background:var(--tinta-fija)}
+:root:not([data-theme="light"]) .accion.grande .ico{background:color-mix(in srgb,var(--tinta-fija) 10%,transparent)}
+}
+
+/* ---------- celular ---------- */
+@container pant (max-width:700px){
+  .cont{padding:18px 16px 40px;gap:16px}
+  .cab h1{font-size:36px}
+  .cab .btn{height:40px;width:40px;padding:0}
+  .cab .btn .txt{display:none}
+  .ahora,.paso{grid-template-columns:minmax(0,1fr)}
+  .plata .monto{font-size:44px}
+  .acciones{flex-direction:row;order:-1}
+  .ahora .plata{order:-2}
+  .accion{flex:1 1 0;flex-direction:column;justify-content:center;gap:8px;min-height:92px;padding:10px 6px;text-align:center;font-size:14px}
+  .accion .flecha{display:none}
+  .sigue h2{font-size:26px}
+  .sigue .botones .btn{flex:1}
+  .mov,.fila{padding-left:16px;padding-right:16px}
+  .dia{padding-left:16px}
+  .paso .pendientes{order:-1}
+}
+</style>
+
+<div class="hoja">
+  <header>
+    <h1>Mis compras: ¿todo lo que se ve sirve?</h1>
+    <p>No todo. Se queda a la vista lo que ella hace o decide; lo que se consulta, a un toque. Abajo, pieza por pieza, y la propuesta en PC y celular.</p>
+    <div class="cifras">
+      <div><b class="num">10 → 1</b><span>chips de estado</span></div>
+      <div><b class="num">260 → 147</b><span>palabras en PC</span></div>
+      <div><b class="num">3 → 1</b><span>tarjetas en la columna derecha</span></div>
+    </div>
+  </header>
+
+  <section>
+    <h2 class="sec">Pieza por pieza</h2>
+    <p class="rotulo">La pregunta para cada una: ¿ella hace algo con esto ahora mismo?</p>
+    <div class="tabla-wrap">
+      <table class="analisis">
+        <thead><tr><th>Lo que se ve hoy</th><th>¿Para qué le sirve?</th><th>Veredicto</th><th>Así lo hacen</th></tr></thead>
+        <tbody>
+          <tr><td>Saldo «Tienes para comprar»</td><td>Saber si puede seguir comprando.</td><td><span class="v queda">Se queda</span></td><td>Bancos: el saldo es lo primero</td></tr>
+          <tr><td>Barra + «Usaste todo» + tres columnas</td><td>Dicen lo mismo dos veces.</td><td><span class="v toque">Barra y una línea</span></td><td>Tarjetas corporativas: «gastado de tu límite»</td></tr>
+          <tr><td>«Ronda RC-000011» en la cabecera</td><td>El código no lo usa; la fecha sí.</td><td><span class="v toque">Dentro del saldo</span></td><td>—</td></tr>
+          <tr><td>Rayitas Abre, Anota, Manda, Cierra</td><td>Enseñan el proceso; desde la segunda ronda ya no dicen nada nuevo.</td><td><span class="v sale">Sale</span></td><td>Las listas de primeros pasos desaparecen al aprenderse</td></tr>
+          <tr><td>«Lo que sigue» + avance + Mandar</td><td>Es lo que tiene que hacer ahora.</td><td><span class="v queda">Se queda</span></td><td>Paneles: una tarea, un botón</td></tr>
+          <tr><td>Apuntar, Me dieron plata, Gasté</td><td>Lo que más toca.</td><td><span class="v queda">Se queda</span></td><td>Bancos: acciones bajo el saldo</td></tr>
+          <tr><td>Tarjeta «Envíos»</td><td>Repite el avance de «Lo que sigue» y la página Mis envíos.</td><td><span class="v toque">Una fila</span></td><td>Paneles: filas con su cuenta que llevan a su lista</td></tr>
+          <tr><td>Tarjeta «Por definir» con sus prendas</td><td>Es opcional; hoy ocupa media columna.</td><td><span class="v toque">Una fila</span></td><td>Igual</td></tr>
+          <tr><td>Tarjeta «Rondas anteriores»</td><td>Es historia; lo único que importa es si Compras aún revisa.</td><td><span class="v toque">Una fila</span></td><td>Bancos: estados de cuenta en otra pantalla</td></tr>
+          <tr><td>Filtros Todo, Compras, Plata</td><td>Con 11 movimientos no hacen falta.</td><td><span class="v toque">Desde 15</span></td><td>Aparecen con la lista larga, como el buscador</td></tr>
+          <tr><td>Cabecera Hora, Movimiento, Estado, Monto</td><td>Un extracto se entiende sin títulos de columna.</td><td><span class="v sale">Sale</span></td><td>Bancos: extracto por día, sin cabecera</td></tr>
+          <tr><td>Sumas por día (Compraste, Te dieron)</td><td>Repiten el saldo cuando la ronda es corta.</td><td><span class="v sale">Sale</span></td><td>—</td></tr>
+          <tr><td>«Compras la revisa» en cada compra</td><td>No es algo que ella haga; se lee en la hoja de la compra.</td><td><span class="v felipe">Decide Felipe</span></td><td>Bancos: solo «pendiente» marca, y en gris</td></tr>
+          <tr><td>«Falta mandar a TRU»</td><td>Sí es su tarea.</td><td><span class="v queda">Se queda</span></td><td>Lo que pide acción, marcado</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">Cómo distribuyen los grandes</h2>
+    <p class="rotulo">Patrones conocidos, no copias de una pantalla.</p>
+    <ul class="refs">
+      <li><b>Apps de banco y billetera</b><span>Yape, BCP, Revolut: saldo arriba, tres o cuatro acciones justo debajo, y el extracto por día. Lo pendiente se marca; lo normal, no.</span></li>
+      <li><b>Tarjetas corporativas de gastos</b><span>Ramp, Brex, Expensify: «gastaste X de Y» en una barra, y lo único marcado en cada gasto es lo que falta (el recibo).</span></li>
+      <li><b>Paneles de tienda</b><span>Shopify: el inicio dice «3 pedidos por preparar» como una fila que lleva a su lista; la lista no está en el inicio.</span></li>
+      <li><b>Divulgación progresiva</b><span>Apple y Nielsen Norman: a la vista lo que se usa siempre; el detalle, al tocar. Cada cosa extra le quita atención a la importante.</span></li>
+    </ul>
+  </section>
+
+  <section class="comparar">
+    <div>
+      <p class="rotulo"><b>Propuesta en PC</b>1440 px</p>
+      <div class="escala" id="escala-pc"><div class="aparato pc" id="pc"><aside class="riel"><span class="logo">C</span><i></i><i class="on"></i><i></i><i></i><i></i></aside></div></div>
+    </div>
+    <div>
+      <p class="rotulo"><b>Celular: hoy y propuesta</b>375 px</p>
+      <div class="telefonos">
+        <figure><img src="capturas/hoy-celular.png" alt="Mis compras hoy, en el celular"><figcaption>Hoy (PR #2075)</figcaption></figure>
+        <figure><div class="aparato tel" id="tel"></div><figcaption>Propuesta</figcaption></figure>
+      </div>
+    </div>
+    <div>
+      <p class="rotulo"><b>Hoy en PC</b>para comparar</p>
+      <img class="hoy-pc" src="capturas/hoy-pc.png" alt="Mis compras hoy, en PC">
+    </div>
+  </section>
+</div>
+
+<template id="pantalla">
+  <div class="pant"><div class="cont">
+    <header class="cab">
+      <div><small>TRU, lunes 30 de noviembre</small><h1>Mis compras</h1></div>
+      <button class="btn secundario" aria-label="Mis envíos"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg><span class="txt">Mis envíos</span></button>
+    </header>
+
+    <div class="ahora">
+      <section class="plata" aria-label="Tu plata">
+        <span class="vs">Tienes para comprar</span>
+        <div class="monto num"><span>S/</span>0.00</div>
+        <div class="pista"><i style="width:100%"></i></div>
+        <p>Usaste <b class="num">S/ 4,738</b> de <b class="num">S/ 4,738</b>. Ronda desde el 26/11.</p>
+      </section>
+
+      <section class="placa sigue" aria-label="Lo que sigue">
+        <span class="vs">Lo que sigue</span>
+        <h2>Manda 1 prenda a TRU</h2>
+        <div class="pista"><i style="width:50%"></i></div>
+        <p class="num">1 de 2 prendas mandadas</p>
+        <div class="botones">
+          <button class="btn primario">Mandar</button>
+          <button class="btn secundario">Cerrar mi ronda</button>
+        </div>
+      </section>
+
+      <nav class="acciones" aria-label="Anotar">
+        <button class="accion grande"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 016 0"/></svg></span>Apuntar una bolsa<svg class="ic flecha" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="accion"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></span>Me dieron plata<svg class="ic flecha" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="accion"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6"/></svg></span>Gasté en otra cosa<svg class="ic flecha" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </nav>
+    </div>
+
+    <div class="paso">
+      <section aria-label="En esta ronda">
+        <h3 class="titulo-sec">En esta ronda <span class="globo">11</span></h3>
+        <div class="placa extracto">
+          <div class="dia">Sábado 28 de noviembre</div>
+          <button class="mov"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 016 0"/></svg></span>
+            <span><span class="t">Temu</span><span class="d">1 prenda</span></span>
+            <span class="m compras num">S/ 986.96<small>Paga Compras</small></span></button>
+          <div class="dia">Jueves 26 de noviembre</div>
+          <button class="mov"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 016 0"/></svg></span>
+            <span><span class="t">Compra a Rosa Quispe</span><span class="d">1 prenda <span class="chip">Falta mandar a TRU</span></span></span>
+            <span class="m num">− S/ 1,713.00</span></button>
+          <button class="mov"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 016 0"/></svg></span>
+            <span><span class="t">Divas Now</span><span class="d">Carmen Ruiz, 7 prendas</span></span><span class="m num">− S/ 385.00</span></button>
+          <button class="mov"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 016 0"/></svg></span>
+            <span><span class="t">Jirish</span><span class="d">Textil Anqori, 13 prendas</span></span><span class="m num">− S/ 624.00</span></button>
+          <button class="mov"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 016 0"/></svg></span>
+            <span><span class="t">Krisstell</span><span class="d">Jacard Peru, 56 prendas</span></span><span class="m num">− S/ 1,238.00</span></button>
+          <button class="mov"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 016 0"/></svg></span>
+            <span><span class="t">Krisstell</span><span class="d">Jacard Peru, 36 prendas</span></span><span class="m num">− S/ 778.00</span></button>
+          <button class="mov"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></span>
+            <span><span class="t">Te transfirieron 5 veces</span><span class="d"><span class="ver">Ver cada una</span></span></span><span class="m entra num">+ S/ 4,738.00</span></button>
+        </div>
+      </section>
+
+      <section class="pendientes" aria-label="Pendientes">
+        <h3 class="titulo-sec">Pendientes</h3>
+        <div class="placa pend">
+          <button class="fila"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/></svg></span>
+            <span><b>1 envío en camino</b><span class="d">A AQP, <span class="alerta">hace 2 días</span></span></span><span></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="fila"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8z"/></svg></span>
+            <span><b>2 prendas por definir</b><span class="d">Opcional</span></span><span></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="fila"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></svg></span>
+            <span><b>Rondas anteriores</b><span class="d">2 de 4 en revisión</span></span><span></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+      </section>
+    </div>
+  </div></div>
+</template>
+
+<script>
+  const t = document.getElementById('pantalla');
+  document.getElementById('pc').appendChild(t.content.cloneNode(true));
+  document.getElementById('tel').appendChild(t.content.cloneNode(true));
+  const caja = document.getElementById('escala-pc'), pc = document.getElementById('pc');
+  function ajustar() {
+    const k = Math.min(1, caja.clientWidth / 1440);
+    pc.style.transform = `scale(${k})`;
+    caja.style.height = pc.offsetHeight * k + 'px';
+  }
+  addEventListener('resize', ajustar); ajustar();
+  if (document.fonts) document.fonts.ready.then(ajustar);
+</script>

@@ -5,6 +5,7 @@
   "total": 91,
   "controles": {
     "app/(app)/compras/mi-plata/page.tsx": [
+      "BotonVer «(sin nombre)»",
       "BotonVer «Mis envíos»"
     ],
     "components/fondos/FichasCuenta.tsx": [
@@ -87,10 +88,9 @@
       "button «{cara}»",
       "button «{e.titulo}»",
       "button «→() => setAbierta(true)»",
-      "BotonVerMas «{`Ver ${masRondas.length}»",
-      "BotonVerMas «{`Lo anotado fuera de una ronda (${sueltas.length}»",
       "BotonVerMas «{`Ver ${historial.length}»",
-      "BotonVerMas «{`Ver ${guardadas.length}»"
+      "BotonVerMas «{`Ver ${guardadas.length}»",
+      "BotonVerMas «{`Ver ${masRondas.length}»"
     ],
     "components/mi-plata/ListaPorDia.tsx": [
       "button «{horaDeMovimiento(m) ?? \"—\"}»",

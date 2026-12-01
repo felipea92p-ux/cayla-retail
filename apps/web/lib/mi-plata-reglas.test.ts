@@ -53,6 +53,7 @@ import {
   nombreDelDia,
   PASOS_CORTOS_DE_LA_RONDA,
   coincideConLaBusqueda,
+  diasConCifras,
 } from "./mi-plata-reglas";
 import type { MovimientoCompradora } from "./mi-plata-reglas";
 import type { CuentaOpcion } from "./fondos-reglas";
@@ -108,7 +109,7 @@ describe("leerMiPlata: lo que tiene para comprar es su fondo más lo por confirm
     const [fila] = [...actuales, ...antes];
     expect(fila.titulo).toBe("Kero");
     expect(fila.detalle).toMatch(/^Textiles Sol del Norte · Bolsas 0419, 0420 · 24 prendas · Compras paga S\/\s160\.00/);
-    expect(fila.envio).toEqual({ texto: "Falta mandar a Tienda Trujillo", tono: "ambar" });
+    expect(fila.envio).toEqual({ texto: "Falta mandar a Tienda Trujillo", corto: "Falta mandar a TRU", tono: "ambar" });
   });
 
   it("un fondo en negativo (pagó de su bolsillo) resta: tiene lo que queda de verdad", () => {
@@ -411,9 +412,9 @@ describe("el resto del día de compras (actividad 5)", () => {
 
 describe("el estado de lo anotado, dicho por quién lo hace", () => {
   it("pendiente lo hace Compras; hecho, está en los libros (o confirmada, la plata)", () => {
-    expect(estadoParaLaCompradora("compra", true).texto).toBe("Compras la revisa");
+    expect(estadoParaLaCompradora("compra", true).texto).toBe("En revisión");
     expect(estadoParaLaCompradora("compra", false).texto).toBe("En los libros");
-    expect(estadoParaLaCompradora("gasto", true).texto).toBe("Compras lo revisa");
+    expect(estadoParaLaCompradora("gasto", true).texto).toBe("En revisión");
     expect(estadoParaLaCompradora("gasto", false).detalle).toBe("Compras ya lo pasó a los libros");
     expect(estadoParaLaCompradora("plata", true).texto).toBe("Compras la confirma");
     expect(estadoParaLaCompradora("plata", false).texto).toBe("Confirmada");
@@ -453,9 +454,9 @@ describe("Mi plata rediseñada (maqueta compras-formidable-2026-10)", () => {
     const { actuales } = movimientosDeLaCompradora(p);
     const [andina, yape, rosa, taxi] = actuales;
     expect([andina.titulo, andina.detalle, andina.entra]).toEqual(["Compra a Andina", "1 prenda · Boleta · falta mandar a LIM", false]);
-    expect([rosa.detalle, rosa.estado.texto, rosa.estado.pendiente]).toEqual(["35 prendas · Factura · AQP", "Compras la revisa", true]);
+    expect([rosa.detalle, rosa.estado.texto, rosa.estado.pendiente]).toEqual(["35 prendas · Factura · AQP", "En revisión", true]);
     expect([yape.titulo, yape.detalle, yape.entra, yape.estado.texto]).toEqual(["Te yapearon", "Yape o Plin · con foto", true, "Compras la confirma"]);
-    expect([taxi.titulo, taxi.icono, taxi.detalle, taxi.estado.texto]).toEqual(["Taxi", "taxi", "Sin papel", "Compras lo revisa"]);
+    expect([taxi.titulo, taxi.icono, taxi.detalle, taxi.estado.texto]).toEqual(["Taxi", "taxi", "Sin papel", "En revisión"]);
   });
 
   it("la marca primero (ADR-0644): con marcas, son el título y el proveedor baja al detalle; sin ellas, «Compra a …»", () => {
@@ -478,8 +479,8 @@ describe("Mi plata rediseñada (maqueta compras-formidable-2026-10)", () => {
     const codigos = new Map([["c1", ["ENV-000118", "ENV-000119"]]]);
     const { actuales } = movimientosDeLaCompradora(p, codigos);
     const [andina, yape, rosa, taxi] = actuales;
-    expect([andina.envio, andina.resumen, andina.detalle]).toEqual([{ texto: "Falta mandar a LIM", tono: "ambar" }, "1 prenda · Boleta", "1 prenda · Boleta · falta mandar a LIM"]);
-    expect([rosa.envio, rosa.resumen]).toEqual([{ texto: "Enviada · ENV-000118, ENV-000119", tono: "verde" }, "35 prendas · Factura"]);
+    expect([andina.envio, andina.resumen, andina.detalle]).toEqual([{ texto: "Falta mandar a LIM", corto: "Falta mandar a LIM", tono: "ambar" }, "1 prenda · Boleta", "1 prenda · Boleta · falta mandar a LIM"]);
+    expect([rosa.envio, rosa.resumen]).toEqual([{ texto: "Enviada · ENV-000118, ENV-000119", corto: "Enviada", tono: "verde" }, "35 prendas · Factura"]);
     // Sin envío que decir (ni por mandar ni enviada con código), las tiendas se quedan en el resumen; la plata y el gasto no llevan chip de envío.
     const sinCodigos = movimientosDeLaCompradora(p).actuales[2];
     expect([sinCodigos.envio, sinCodigos.resumen]).toEqual([null, "35 prendas · Factura · AQP"]);
@@ -527,18 +528,18 @@ describe("Mi plata rediseñada (maqueta compras-formidable-2026-10)", () => {
 
   it("la barra de uso: lo usado contra lo que te dieron (y lo que ya tenías), redondeado hacia abajo, y sin base no se dibuja", () => {
     // Los datos de la maqueta: te dieron 5,700, compraste 198, no gastaste: 3,47 % → «3 %».
-    expect(usoDeLaPlata({ dieron: 5700, compraste: 198, gastaste: 0, antes: 0 })).toEqual({ pct: 3, usado: 198, base: 5700, texto: "Usaste el 3 % de lo que te dieron" });
+    expect(usoDeLaPlata({ dieron: 5700, compraste: 198, gastaste: 0, antes: 0 })).toEqual({ pct: 3, usado: 198, base: 5700, texto: "Usaste el 3 %" });
     // Lo que ya tenías al abrir la ronda suma a la base y el texto lo dice.
-    expect(usoDeLaPlata({ dieron: 500, compraste: 624, gastaste: 12, antes: 1000 })).toEqual({ pct: 42, usado: 636, base: 1500, texto: "Usaste el 42 % de lo que tenías" });
+    expect(usoDeLaPlata({ dieron: 500, compraste: 624, gastaste: 12, antes: 1000 })).toEqual({ pct: 42, usado: 636, base: 1500, texto: "Usaste el 42 %" });
     // Si al abrir te debían (antes negativo), eso no suma a la base: no inventa plata.
     expect(usoDeLaPlata({ dieron: 1000, compraste: 250, gastaste: 0, antes: -300 })?.base).toBe(1000);
     // Hacia abajo: 99,9 % no es «100 %».
     expect(usoDeLaPlata({ dieron: 1000, compraste: 999, gastaste: 0, antes: 0 })?.pct).toBe(99);
     // Nada usado, casi nada, todo y de más.
-    expect(usoDeLaPlata({ dieron: 800, compraste: 0, gastaste: 0, antes: 0 })).toMatchObject({ pct: 0, texto: "Todavía no usas nada de lo que te dieron" });
-    expect(usoDeLaPlata({ dieron: 5000, compraste: 10, gastaste: 0, antes: 0 })).toMatchObject({ pct: 0, texto: "Usaste menos del 1 % de lo que te dieron" });
-    expect(usoDeLaPlata({ dieron: 100, compraste: 100, gastaste: 0, antes: 0 })).toMatchObject({ pct: 100, texto: "Ya usaste todo lo que te dieron" });
-    expect(usoDeLaPlata({ dieron: 100, compraste: 130, gastaste: 20, antes: 0 })).toMatchObject({ pct: 100, texto: "Ya usaste todo lo que te dieron" });
+    expect(usoDeLaPlata({ dieron: 800, compraste: 0, gastaste: 0, antes: 0 })).toMatchObject({ pct: 0, texto: "Sin usar" });
+    expect(usoDeLaPlata({ dieron: 5000, compraste: 10, gastaste: 0, antes: 0 })).toMatchObject({ pct: 0, texto: "Usaste menos del 1 %" });
+    expect(usoDeLaPlata({ dieron: 100, compraste: 100, gastaste: 0, antes: 0 })).toMatchObject({ pct: 100, texto: "Usaste todo: pide más plata" });
+    expect(usoDeLaPlata({ dieron: 100, compraste: 130, gastaste: 20, antes: 0 })).toMatchObject({ pct: 100, texto: "Usaste todo" });
     // Sin ronda (la cuenta es null) o sin nada dado ni de antes: no hay qué medir.
     expect(usoDeLaPlata(null)).toBeNull();
     expect(usoDeLaPlata({ dieron: 0, compraste: 50, gastaste: 0, antes: 0 })).toBeNull();
@@ -674,20 +675,20 @@ describe("el historial por ronda (Felipe 2026-10-23)", () => {
     // Lo que salió de su plata: lo pagado (100 de 250) y el taxi (20).
     expect(r2?.tipo === "ronda" && [r2.titulo, r2.detalle, r2.monto, r2.pendiente, r2.cierre]).toEqual([
       "Ronda RC-000002",
-      "21/10 al 22/10 · 1 compra · 1 gasto",
+      "21/10 al 22/10, 1 compra, 1 gasto",
       soles(120),
       true,
       null,
     ]);
     const r1 = h.find((e) => e.clave === "ronda-r1");
-    expect(r1?.tipo === "ronda" && [r1.detalle, r1.pendiente, r1.cierre]).toEqual(["20/10 · 1 compra", false, `Te quedaste ${soles(200)} para tu próxima ronda.`]);
+    expect(r1?.tipo === "ronda" && [r1.detalle, r1.pendiente, r1.cierre]).toEqual(["20/10, 1 compra", false, `Te quedaste ${soles(200)} para tu próxima ronda.`]);
   });
 
   it("lo que devolvió dice cuánto, dónde y si Compras ya lo recibió", () => {
     const c = h[0];
     expect(c.tipo === "cierre" && [c.titulo, c.detalle, c.entra, c.monto, c.estado.texto, c.estado.pendiente]).toEqual([
       "Por devolver en caja",
-      "RC-000002 · 22/10",
+      "RC-000002, 22/10",
       false,
       soles(80),
       "Entrégalo en caja",
@@ -707,7 +708,7 @@ describe("el historial por ronda (Felipe 2026-10-23)", () => {
     expect(cierreR6?.tipo === "cierre" && cierreR6.entra).toBeNull();
     expect(vacia.map((e) => [e.clave, e.tipo === "ronda" ? e.detalle : e.tipo === "cierre" ? e.estado.texto : ""])).toEqual([
       ["cierre-r5", "Te lo devolvieron"],
-      ["ronda-r5", "22/10 · Sin compras ni gastos"],
+      ["ronda-r5", "22/10, sin compras ni gastos"],
     ]);
   });
 
@@ -730,7 +731,7 @@ describe("el historial por ronda (Felipe 2026-10-23)", () => {
     ]);
     // Algo sin pasar a los libros y ningún cierre aparte.
     const sinCierre = ultimaRondaDelHistorial(h.filter((e) => e.clave !== "cierre-r2"))!;
-    expect([sinCierre.estado.texto, sinCierre.estado.pendiente]).toEqual(["Compras la revisa", true]);
+    expect([sinCierre.estado.texto, sinCierre.estado.pendiente]).toEqual(["En revisión", true]);
     // «Antes de las rondas» no es una ronda: no se destaca.
     expect(ultimaRondaDelHistorial(h.filter((e) => e.clave === "ronda-sin-ronda"))).toBeNull();
     expect(ultimaRondaDelHistorial([])).toBeNull();
@@ -820,14 +821,36 @@ describe("Mis compras compacta (maqueta mis-compras-compacto-2026-11, Felipe 202
     expect(loQueSigue({ ronda: { abierta: null, ultimaCerrada: null }, porMandar: [] })).toBeNull();
     expect(loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [tienda("Tienda TRU", 1, ["a"])] })).toEqual({
       paso: 2,
-      titulo: "Manda 1 prenda a Tienda TRU",
-      detalle: "Es de 1 compra de esta ronda.",
-      mandar: "Mandar a TRU",
+      titulo: "Manda 1 prenda a TRU",
+      mandar: "Mandar",
+      de: "De Rosa",
     });
     const dos = loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [tienda("Tienda TRU", 4, ["a", "b"]), tienda("Tienda AQP", 3, ["c"]), tienda("Tienda LIM", 0, [])] });
-    expect(dos).toMatchObject({ titulo: "Manda 7 prendas: 4 a TRU y 3 a AQP", detalle: "Son de 3 compras de esta ronda.", mandar: "Mandar a las tiendas" });
+    expect(dos).toMatchObject({ titulo: "Manda 7 prendas: 4 a TRU y 3 a AQP", mandar: "Mandar" });
     expect(loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [] })).toMatchObject({ paso: 3, titulo: "Todo está mandado", mandar: null });
     expect(loQueSigue({ ronda: { abierta: { ...abierta, compras: 0 }, ultimaCerrada: null }, porMandar: [] })).toMatchObject({ paso: 1, mandar: null });
+  });
+
+  it("lo que sigue dice de quién son las prendas: sin repetir, hasta dos y el resto contado; sin mandar, nada", () => {
+    const de = (...proveedores: string[]) => ({
+      tiendaId: "tru",
+      tienda: "Tienda TRU",
+      unidades: proveedores.length,
+      prendas: proveedores.map((proveedor, i) => ({ papelId: String(i), proveedor, nombre: "Blusa", cantidad: 1 })),
+    });
+    const sigue = (...p: string[]) => loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [de(...p)] })?.de;
+    expect(sigue("Rosa Quispe", "Rosa Quispe")).toBe("De Rosa Quispe");
+    expect(sigue("Rosa Quispe", "Temu")).toBe("De Rosa Quispe y Temu");
+    expect(sigue("Rosa Quispe", "Temu", "Jirish", "Krisstell")).toBe("De Rosa Quispe, Temu y 2 más");
+    expect(loQueSigue({ ronda: { abierta, ultimaCerrada: null }, porMandar: [] })?.de).toBeNull();
+  });
+
+  it("las cifras de cada día, solo si la plata se movió en más de un día", () => {
+    const dia = (compraste: number, teDieron = 0, gastaste = 0) => ({ compraste, teDieron, gastaste });
+    expect(diasConCifras([dia(0), dia(4738, 4738)])).toBe(false);
+    expect(diasConCifras([dia(100), dia(4738, 4738)])).toBe(true);
+    expect(diasConCifras([dia(0, 0, 20), dia(0, 50)])).toBe(true);
+    expect(diasConCifras([])).toBe(false);
   });
 
   const mov = (clave: string, tipo: MovimientoCompradora["tipo"], creadoEn: string, valor: number, pendiente = false): MovimientoCompradora => ({
@@ -906,6 +929,7 @@ describe("Mis compras compacta (maqueta mis-compras-compacto-2026-11, Felipe 202
     });
     const [m] = movimientosDeLaCompradora(p!).actuales;
     expect(plano(m!.pagaCompras)).toBe("S/ 200.00");
-    expect(m!.partes).toEqual(["2 prendas", "Boleta"]);
+    // El tipo de papel no va a la vista: vive en la hoja (palabras precisas, Felipe 2026-11-30).
+    expect(m!.partes).toEqual(["2 prendas"]);
   });
 });

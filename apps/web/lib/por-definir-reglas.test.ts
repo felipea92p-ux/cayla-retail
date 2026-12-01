@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camposDefinir, definirParaBase, detalleDelModelo, faltasDelModelo, gananciaDefinida, leerPorDefinir, textoAvisoPorDefinir, type ModeloPorDefinir } from "./por-definir-reglas";
+import { camposDefinir, definirParaBase, detalleDelModelo, faltasDelModelo, gananciaDefinida, leerPorDefinir, proveedorEnElNombre, textoAvisoPorDefinir, type ModeloPorDefinir } from "./por-definir-reglas";
 
 // ADR-0660 (Felipe 2026-11-13): «Hay que crear esa opción de por definir y un aviso en pantalla. Ejemplo: 3 productos a la espera de definir categoría».
 
@@ -86,5 +86,14 @@ describe("la hoja «Definir»", () => {
     expect(gananciaDefinida(25, "49.90", false)).toBe(24.9);
     expect(gananciaDefinida(null, "49.90", false)).toBeNull();
     expect(gananciaDefinida(25, "", false)).toBeNull();
+  });
+});
+
+describe("el proveedor en el nombre", () => {
+  it("sin tildes ni mayúsculas; un nombre a medias no cuenta", () => {
+    expect(proveedorEnElNombre({ nombre: "Chompas navideñas Temu (por detallar)", proveedor: "temu" })).toBe(true);
+    expect(proveedorEnElNombre({ nombre: "Mercadería de Rosa por detallar", proveedor: "Rosa Quispe" })).toBe(false);
+    expect(proveedorEnElNombre({ nombre: "Blusas de JOSÉ", proveedor: "Jose" })).toBe(true);
+    expect(proveedorEnElNombre({ nombre: "Blusa", proveedor: "" })).toBe(false);
   });
 });

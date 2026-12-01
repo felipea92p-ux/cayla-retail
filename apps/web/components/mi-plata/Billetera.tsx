@@ -22,7 +22,7 @@ export function Billetera({ plata, sinRonda = false }: { plata: Pick<MiPlata, "t
       <span className="flex items-baseline justify-between gap-3">
         <span className="label-cayla text-xs text-crema/75">Tienes para comprar</span>
         {!sinRonda && (
-          <span className="text-sm tabular-nums text-crema/75" data-guia="mi-plata.ronda" title="Lo comprado y gastado es de esta ronda">
+          <span className="whitespace-nowrap text-sm tabular-nums text-crema/75" data-guia="mi-plata.ronda" title="Lo comprado y gastado es de esta ronda">
             {plata.ronda.abierta ? `Ronda ${plata.ronda.abierta.texto}` : "Sin ronda"}
           </span>
         )}
@@ -48,7 +48,7 @@ export function Billetera({ plata, sinRonda = false }: { plata: Pick<MiPlata, "t
             // − S/ 448» se leía como un saldo negativo (auditoría 2026-11-12).
             { clave: "dieron", nombre: "Te dieron", monto: cuenta.dieron },
             { clave: "compraste", nombre: "Compraste", monto: cuenta.compraste },
-            { clave: "gastaste", nombre: "Gastaste", monto: cuenta.gastaste },
+            { clave: "gastaste", nombre: "Otros gastos", monto: cuenta.gastaste },
           ].map((c) => (
             // Los montos quedan alineados abajo aunque un nombre ocupe dos líneas a 375 px.
             <div key={c.clave} className="flex min-w-0 flex-col justify-between gap-px">

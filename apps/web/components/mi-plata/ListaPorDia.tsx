@@ -11,6 +11,7 @@ import { soles } from "@/lib/compras-reglas";
 import {
   coincideConLaBusqueda,
   cuentasDeLaLista,
+  diasConCifras,
   diasDeLaLista,
   filtrarLista,
   horaDeMovimiento,
@@ -41,8 +42,21 @@ const FILTROS: { clave: FiltroLista; texto: string }[] = [
 const COLUMNAS: Columna[] = [{ titulo: "Hora" }, { titulo: "Movimiento" }, { titulo: "Estado" }, { titulo: "Monto", alinear: "der" }];
 const PLANTILLA = "lg:grid-cols-[4rem_minmax(0,1.6fr)_minmax(0,1.3fr)_10rem]";
 
-/** El monto con su signo (+ en verde lo que entra); en cero, sin signo. Debajo, lo que paga Compras si dejó algo por pagar. */
+/**
+ * El monto con su signo (+ en verde lo que entra). Si Compras paga algo, se dice debajo; si lo paga todo, ese es el monto, sin un
+ * «S/ 0.00» encima (palabras precisas, Felipe 2026-11-30).
+ */
 function Monto({ m }: { m: MovimientoCompradora }) {
+  if (m.valor === 0 && m.pagaCompras) {
+    return (
+      <span className="flex flex-col items-end">
+        {/* Sin signo y en tono tenue: no sale de su plata ni entra en «Compraste» (la prueba ciega preguntaba quién la pagaba). */}
+        <span className="whitespace-nowrap font-semibold tabular-nums text-tenue">{m.pagaCompras}</span>
+        {/* «La paga Compras» (Felipe 2026-11-30): «No sale de tu plata» dejaba la pregunta «¿quién la paga, entonces?». */}
+        <span className="whitespace-nowrap text-detalle font-normal text-tenue">La paga Compras</span>
+      </span>
+    );
+  }
   const signo = m.valor === 0 ? "" : m.entra ? "+ " : "− ";
   return (
     <span className="flex flex-col items-end">
@@ -50,18 +64,21 @@ function Monto({ m }: { m: MovimientoCompradora }) {
         {signo}
         {m.monto}
       </span>
-      {m.pagaCompras && <span className="whitespace-normal text-right text-detalle font-normal text-tenue">Lo paga Compras: {m.pagaCompras}</span>}
+      {m.pagaCompras && <span className="whitespace-nowrap text-detalle font-normal tabular-nums text-tenue">Compras paga {m.pagaCompras}</span>}
     </span>
   );
 }
 
+/** Solo lo que falta o se mueve: lo que ya está en los libros o confirmado no lleva chip (lo normal no se escribe). */
 function Estados({ m }: { m: MovimientoCompradora }) {
   return (
     <>
-      {m.envio && <Chip tono={m.envio.tono}>{m.envio.texto}</Chip>}
-      <Chip tono={m.estado.pendiente ? "pizarra" : "verde"} title={m.estado.detalle}>
-        {m.estado.texto}
-      </Chip>
+      {m.envio && <Chip tono={m.envio.tono}>{m.envio.corto}</Chip>}
+      {m.estado.pendiente && (
+        <Chip tono="pizarra" title={m.estado.detalle}>
+          {m.estado.texto}
+        </Chip>
+      )}
     </>
   );
 }
@@ -122,9 +139,11 @@ function FilaMovimiento({ m, enTabla, adentro = false }: { m: MovimientoComprado
       <span className="max-w-36 text-sm">
         <Monto m={m} />
       </span>
-      <span className="col-span-2 col-start-2 flex flex-wrap gap-1.5">
-        <Estados m={m} />
-      </span>
+      {(m.envio || m.estado.pendiente) && (
+        <span className="col-span-2 col-start-2 flex flex-wrap gap-1.5">
+          <Estados m={m} />
+        </span>
+      )}
     </button>
   );
   return (
@@ -141,7 +160,7 @@ function FilaPlataJunta({ f, enTabla }: { f: Extract<FilaDeLaLista, { tipo: "pla
   const primera = f.movimientos[0]!;
   const titulo = `${primera.titulo} ${f.movimientos.length} veces`;
   const Flecha = abierta ? ChevronDown : ChevronRight;
-  const chip = f.confirmadas ? <Chip tono="verde">Confirmadas</Chip> : <Chip tono="pizarra">Compras las confirma</Chip>;
+  const chip = f.confirmadas ? null : <Chip tono="pizarra">Compras las confirma</Chip>;
   const icono = (
     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full vd-lente text-verde">
       <HandCoins className="h-4 w-4" aria-hidden />
@@ -177,7 +196,7 @@ function FilaPlataJunta({ f, enTabla }: { f: Extract<FilaDeLaLista, { tipo: "pla
             {abrir}
           </span>
           <span className="text-sm">{monto}</span>
-          <span className="col-span-2 col-start-2 flex flex-wrap gap-1.5">{chip}</span>
+          {chip && <span className="col-span-2 col-start-2 flex flex-wrap gap-1.5">{chip}</span>}
         </button>
       )}
       {abierta && f.movimientos.map((m) => <FilaMovimiento key={m.clave} m={m} enTabla={enTabla} adentro />)}
@@ -186,11 +205,11 @@ function FilaPlataJunta({ f, enTabla }: { f: Extract<FilaDeLaLista, { tipo: "pla
 }
 
 /** La cabecera de un día: su nombre y lo que compró, le dieron y gastó ese día. Se toca y pliega el día. */
-function CabeceraDelDia({ d, abierto, onCambiar }: { d: DiaDeLaLista; abierto: boolean; onCambiar: () => void }) {
-  const cifras = [
+function CabeceraDelDia({ d, abierto, onCambiar, conCifras }: { d: DiaDeLaLista; abierto: boolean; onCambiar: () => void; conCifras: boolean }) {
+  const cifras = !conCifras ? [] : [
     d.compraste > 0 ? { clave: "c", nombre: "Compraste", monto: d.compraste } : null,
     d.teDieron > 0 ? { clave: "d", nombre: "Te dieron", monto: d.teDieron } : null,
-    d.gastaste > 0 ? { clave: "g", nombre: "Gastaste", monto: d.gastaste } : null,
+    d.gastaste > 0 ? { clave: "g", nombre: "Otros gastos", monto: d.gastaste } : null,
   ].filter((x) => x !== null);
   const Flecha = abierto ? ChevronDown : ChevronRight;
   return (
@@ -219,13 +238,15 @@ export function ListaPorDia({ actuales, hoy, desde }: { actuales: MovimientoComp
     filtrarLista(actuales, filtro).filter((m) => coincideConLaBusqueda(m, busqueda)),
     hoy,
   );
+  // Las cifras de cada día, solo si la plata se movió en más de un día de la ronda (si no, repiten la tarjeta de plata).
+  const conCifras = diasConCifras(diasDeLaLista(actuales, hoy));
   // Con pocas filas, todos los días abiertos; con muchas, solo el más nuevo (y todos mientras se busca).
   const estaAbierto = (d: DiaDeLaLista, i: number) => abiertos[d.fecha] ?? (!muchas || busqueda.trim() !== "" || i === 0);
   const alternar = (d: DiaDeLaLista, i: number) => setAbiertos((a) => ({ ...a, [d.fecha]: !estaAbierto(d, i) }));
   const cuerpo = (enTabla: boolean) =>
     dias.map((d, i) => (
       <div key={d.fecha} className={enTabla ? "" : "divide-y divide-sand"}>
-        <CabeceraDelDia d={d} abierto={estaAbierto(d, i)} onCambiar={() => alternar(d, i)} />
+        <CabeceraDelDia d={d} abierto={estaAbierto(d, i)} onCambiar={() => alternar(d, i)} conCifras={conCifras} />
         {estaAbierto(d, i) &&
           d.filas.map((f) => (f.tipo === "uno" ? <FilaMovimiento key={f.clave} m={f.m} enTabla={enTabla} /> : <FilaPlataJunta key={f.clave} f={f} enTabla={enTabla} />))}
       </div>
@@ -241,7 +262,8 @@ export function ListaPorDia({ actuales, hoy, desde }: { actuales: MovimientoComp
             {FILTROS.filter((f) => f.clave === "todo" || cuentas[f.clave] > 0).map((f) => (
               <button key={f.clave} type="button" className="pildora-cayla shrink-0" aria-pressed={filtro === f.clave} onClick={() => setFiltro(f.clave)}>
                 {f.texto}
-                <span className="ml-1.5 font-medium tabular-nums">{cuentas[f.clave]}</span>
+                {/* «Todo» no repite la cuenta del título. */}
+                {f.clave !== "todo" && <span className="ml-1.5 font-medium tabular-nums">{cuentas[f.clave]}</span>}
               </button>
             ))}
           </nav>
@@ -257,7 +279,7 @@ export function ListaPorDia({ actuales, hoy, desde }: { actuales: MovimientoComp
       )}
       {actuales.length === 0 ? (
         <Vacio icono={<HandCoins aria-hidden />} titulo="Todavía no anotas nada" tamano="chico">
-          Cuando te den plata, tócala en «Me dieron plata»; lo que compres y gastes aparece aquí.
+          Lo que anotes aparece aquí.
         </Vacio>
       ) : dias.length === 0 ? (
         <Vacio
