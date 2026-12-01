@@ -1658,6 +1658,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   guardar con la RPC `registrar_marca_de_compra` (`20261024214000`, vía `registrarMarcaDeCompra` de `lib/compra-rapida-acciones.ts`), unida al proveedor.
   **Mis envíos, el banco de la plata y la pantalla en tres columnas (2026-10-26/27, sin cambio de módulo):**
   - **Mis envíos** (`/compras/mi-plata/envios`, solo lectura): los paquetes que mandó quien compra, con su código (`ENV-000118`) y agrupados por ronda.
+  - **Historial de rondas** (`/compras/mi-plata/rondas`, solo lectura; Felipe 2026-11-30): las rondas cerradas y lo anotado sin ronda (`historialDeLaCompradora` → `HistorialDeRondas` de `components/mi-plata/ListaDelDia.tsx`). Desde la cabecera de Mis compras con la ronda abierta, a la izquierda de Mis envíos.
     `lib/mi-plata.ts:getMisEnvios` → RPC `fn_mis_envios()` (`20261026174000`) → `lib/mis-envios-reglas.ts` (puro: lectura, `enviosDeLaRonda`,
     `rondasConEnvios`, `codigosPorCompra`, buscador y filtros «Sin recibir / Recibidos», resumen y estado de cada envío) → `components/mi-plata/MisEnvios.tsx`
     (pestañas «Esta ronda» / «Rondas anteriores», `TablaEnvios.tsx` y `FilaEnvio.tsx`, el detalle en `HojaEnvio.tsx` —hoja en celular, cajón en escritorio— con

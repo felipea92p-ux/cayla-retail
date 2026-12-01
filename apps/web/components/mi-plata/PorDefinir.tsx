@@ -30,6 +30,7 @@ import {
   definirParaBase,
   detalleDelModelo,
   partesDelModelo,
+  proveedorEnElNombre,
   faltasDelModelo,
   gananciaDefinida,
   textoAvisoPorDefinir,
@@ -68,14 +69,21 @@ export function PorDefinir({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight text-tinta">{m.nombre}</p>
           <p className="mt-0.5 flex flex-wrap gap-x-3 text-detalle text-secundario">
-            <span>{m.cantidad} unid.</span>
-            {partesDelModelo(m).map((d) => (
-              <span key={d}>{d}</span>
-            ))}
+            <span>{m.cantidad === 1 ? "1 prenda" : `${m.cantidad} prendas`}</span>
+            {/* El proveedor, con el nombre que tiene en la lista («De Rosa Quispe»), salvo que ya esté en el nombre («Chompas navideñas Temu»):
+                la prueba ciega del 2026-11-30 no sabía que «Mercadería de Rosa» era la «Compra a Rosa Quispe» de la lista. */}
+            {partesDelModelo(m).map((d) =>
+              d === m.proveedor ? (
+                proveedorEnElNombre(m) ? null : <span key={d}>De {d}</span>
+              ) : (
+                <span key={d}>{d}</span>
+              ),
+            )}
           </p>
           <span className="mt-1.5 flex flex-wrap gap-1.5">
             {faltasDelModelo(m).map((f) => (
-              <Chip key={f} tono="ambar" title={f === "Sin categoría" ? "Todavía no se sabe qué es" : "A la espera de precio sugerido"}>
+              // Neutro, no ámbar: es opcional, y en ámbar se leía como un error suyo (prueba ciega 2026-11-30).
+              <Chip key={f} tono="neutro" title={f === "Sin categoría" ? "Todavía no se sabe qué es" : "A la espera de precio sugerido"}>
                 {f}
               </Chip>
             ))}
@@ -88,8 +96,7 @@ export function PorDefinir({
     );
     return (
       <div id="por-definir" className="flex scroll-mt-8 flex-col" data-guia={guia}>
-        <p className="text-detalle text-secundario">Opcional. Lo que nadie defina antes, lo dice la tienda al recibirlo.</p>
-        <ul className="mt-2 divide-y divide-sand border-t border-sand">{modelos.slice(0, EN_COLUMNA).map(fila)}</ul>
+        <ul className="divide-y divide-sand border-t border-sand">{modelos.slice(0, EN_COLUMNA).map(fila)}</ul>
         {modelos.length > EN_COLUMNA && (
           <>
             <FilasDeMas abierto={mas} id="por-definir-mas">

@@ -74,6 +74,9 @@ pantalla, hoja o pieza nueva o editada:
    donde se usa (en la hoja que se abre, junto al botón que lo gasta).
 3. **Un estado lo dice el control** (el interruptor prendido, un `<Chip>`), nunca una frase debajo («Apagado: las fotos se suben tal cual»).
 4. **No se repite:** si el título lo dice, la línea no lo vuelve a decir; si la pieza ya lo muestra, no se escribe.
+5. **Lo normal no se escribe (Felipe 2026-11-30: «una pantalla limpia, palabras precisas»):** un chip o una línea solo dice lo que falta o lo que
+   cambia («Compras la revisa», «Sin papel»); lo que ya está bien («En los libros», «Confirmada», «Con foto») no lleva nada. Un código, una hora
+   o un tipo de papel que nadie busca en la lista vive en la hoja que se abre. El ejemplo: Mis compras con la ronda abierta, de 358 a 260 palabras.
 
 Ejemplo: «Foto de catálogo con IA» + «Maniquí invisible, sin fondo.» + el interruptor; el tiempo y el costo van en el pie de la hoja que se abre.
 Lo revisan `/textos` y `/formidable` (ley 8, «quitar antes de agregar»).
