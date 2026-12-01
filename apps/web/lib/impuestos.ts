@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { leerIgvCambiado, leerPagosSunat, leerPanelImpuestos, leerParametro, type IgvCambiado, type PanelImpuestos, type ParametroFila } from "@/lib/impuestos-reglas";
+import { leerIgvCambiado, type MesIgv, leerPagosSunat, leerPanelImpuestos, leerParametro, type IgvCambiado, type PanelImpuestos, type ParametroFila } from "@/lib/impuestos-reglas";
 
 // Finanzas ▸ Impuestos (ADR-0195 F8, 20260925140000). Todo sale de funciones que piden `fn_es_lider()`: el módulo es «solo
 // líder por ahora» y de CAYLA entera. Si una lectura falla, la pantalla se dibuja igual y lo dice (principio 9): nunca
@@ -30,6 +30,17 @@ export async function getPanelImpuestos(mes?: string): Promise<Lectura<PanelImpu
   // Sin esta lectura el panel se dibuja igual, ningún mes se da por pagado y la pantalla lo dice (principio 9): `pagosFalla` evita que invite a registrar un pago que puede estar hecho.
   if (pagos.error) return { datos: { ...leerPanelImpuestos(data), pagosFalla: true }, falla: `No se pudo leer lo pagado a SUNAT: ${pagos.error.message}` };
   return { datos: { ...leerPanelImpuestos(data), pagos: leerPagosSunat(pagos.data) }, falla: null };
+}
+
+/**
+ * El IGV de un mes de CAYLA entera, para decir en Ganancias y pérdidas cuánto pagó el saldo a favor (ADR-0729). Pide el módulo «Impuestos»: quien no lo tiene, o si la base no
+ * responde, recibe `null` y Ganancias queda como antes, sin las filas del saldo.
+ */
+export async function getMesIgv(mes: string): Promise<MesIgv | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_impuestos_panel" as never, { p_mes: `${mes}-01` } as never);
+  if (error) return null;
+  return leerPanelImpuestos(data).foco;
 }
 
 /** Configuración ▸ Impuestos: cada vigencia con su valor de hoy. */
