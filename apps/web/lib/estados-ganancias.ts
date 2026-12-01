@@ -9,6 +9,7 @@ import { solesCentimos, soles as solesEntero } from "./flujo-caja-reglas";
 import { cascadaGanamos, NOMBRE_CLAURE_VENTAS, NOMBRE_IGV_VENTAS, NOMBRE_VENDISTE_CON_IGV, NOTA_CLAURE_VENTAS, NOTA_IGV_VENTAS, NOTA_VENDISTE_CON_IGV, NOTA_VENTAS, porSede, type DejaSede } from "./ganamos-reglas";
 import { nombreCortoSede, SEDE_EMPRESA } from "./finanzas-telar-reglas";
 import { ventaParaDecir } from "./igv-ventas-reglas";
+import { resultadoConSaldo, type SaldoQueCubre } from "./saldo-favor-ganancias-reglas";
 import { chipContraAnterior, type ColumnaDeParte, type FilaDeParte, type ParteEstado } from "./estados-partes";
 import { nombreDelAnterior, type Periodo } from "./estados-periodo";
 import { pesoContra, type FilaInforme, type Informe } from "./estados-informe";
@@ -168,6 +169,25 @@ export function partesDeGanancias({
   return partes.filter((p) => p.clave === "resultado" || Math.round(p.cifra) !== 0);
 }
 
+/** «+ Lo paga tu saldo a favor» y «En la caja», con «—» en las columnas de antes. */
+function filasDelSaldo(resultado: number, saldo: SaldoQueCubre, antes: number, verImpuestos?: string): FilaInforme[] {
+  const caja = resultadoConSaldo(resultado, saldo);
+  const vacias = Array.from({ length: antes }, () => null);
+  return [
+    {
+      clave: "saldo_favor",
+      nombre: "Lo paga tu saldo a favor",
+      contable: "IGV compensado con crédito fiscal",
+      tipo: "linea",
+      valores: [...vacias, saldo.usado],
+      peso: null,
+      que: `El IGV de tus ventas que SUNAT descuenta de tu saldo a favor: no sale de tu caja. Te quedan ${solesCentimos(saldo.queda)} a favor; cuando se acabe, este IGV se paga en efectivo.`,
+      ...(verImpuestos ? { ver: { href: verImpuestos, texto: "Ver tu saldo a favor en Impuestos" } } : {}),
+    },
+    { clave: "caja", nombre: caja >= 0 ? "En la caja, te quedó" : "En la caja, faltó", contable: "Resultado más IGV compensado", tipo: "total", valores: [...vacias, caja], peso: null, tono: caja >= 0 ? "bien" : "mal" },
+  ];
+}
+
 export type LecturaDeGanancias = {
   valor: number;
   /** La cifra va en rojo. */
@@ -213,7 +233,7 @@ function notaDeGanancias(actual: MontosDeGanancias, antes: MontosDeGanancias | n
 }
 
 /** Lo que dice la pantalla arriba: la cifra, la frase que la interpreta, contra qué se compara y la razón. */
-export function lecturaDeGanancias(fila: FilaER | null, antes: FilaER | null, p: Periodo, ventaDelMes?: number | null): LecturaDeGanancias {
+export function lecturaDeGanancias(fila: FilaER | null, antes: FilaER | null, p: Periodo, ventaDelMes?: number | null, saldo: SaldoQueCubre | null = null): LecturaDeGanancias {
   if (!fila) return { valor: 0, mal: false, frase: `Todavía no hay ventas ni gastos ${p.en}.`, chip: null, nota: null };
   const m = montosDeGanancias(fila);
   const r = Math.round(fila.resultado * 100) / 100;
@@ -236,7 +256,16 @@ export function lecturaDeGanancias(fila: FilaER | null, antes: FilaER | null, p:
   const mAntes = antes ? montosDeGanancias(antes) : null;
   const d = mAntes ? Math.round((r - mAntes.resultado) * 100) / 100 : 0;
   const chip = !mAntes ? null : d === 0 ? { texto: `Igual que ${anterior}`, tono: null } : { texto: `${solesCentimos(Math.abs(d))} ${d > 0 ? "más" : "menos"} que ${anterior}`, tono: d > 0 ? ("bien" as const) : ("mal" as const) };
-  return { valor: r, mal: r < 0 && vende, frase, chip, nota: notaDeGanancias(m, mAntes, anterior, p.enCurso && p.unMes ? (ventaDelMes ?? null) : undefined) };
+  const nota = notaDeGanancias(m, mAntes, anterior, p.enCurso && p.unMes ? (ventaDelMes ?? null) : undefined);
+  // Mientras haya saldo a favor, el IGV de las ventas no sale de la caja (Felipe 2026-11-30, ADR-0729): la cifra grande sigue siendo la del contador y la nota dice la de la caja.
+  return { valor: r, mal: r < 0 && vende, frase, chip, nota: saldo ? [notaDelSaldo(r, saldo), nota].filter(Boolean).join(" ") : nota };
+}
+
+/** «Tu saldo a favor paga S/ 19,724.80 de IGV: en la caja, faltan S/ 9,848.26.» */
+export function notaDelSaldo(resultado: number, saldo: SaldoQueCubre): string {
+  const caja = resultadoConSaldo(resultado, saldo);
+  const enCaja = caja >= 0 ? `te quedan ${solesCentimos(caja)}` : `faltan ${solesCentimos(-caja)}`;
+  return `Tu saldo a favor paga ${solesCentimos(saldo.usado)} de ese IGV: en la caja, ${enCaja}.`;
 }
 
 
@@ -250,9 +279,12 @@ export function informeDeGanancias({
   comparadas,
   etiquetaActual,
   verImpuestos,
+  saldo = null,
 }: {
   fila: FilaER;
   partes: readonly ParteEstado[];
+  /** Lo que pagó el saldo a favor de IGV en el período (`saldoQueCubre`): solo de CAYLA entera y solo la columna de ahora. Sin esto, no se dibujan sus dos filas. */
+  saldo?: SaldoQueCubre | null;
   /** A dónde lleva el detalle del IGV: Impuestos con la misma sede y el mismo mes. Sin esto, el detalle no lleva enlace. */
   verImpuestos?: string;
   /** Los períodos anteriores, del más viejo al más nuevo. Uno que no se pudo leer va con `fila: null`. */
@@ -308,6 +340,9 @@ export function informeDeGanancias({
       tono: gano ? "bien" : m.ventas > 0 ? "mal" : null,
       ...deParte("resultado"),
     },
+    // Debajo del resultado del contador, lo que ve la caja (Felipe 2026-11-30, ADR-0729): el IGV que pagó el saldo a favor no salió de la plata. Solo en la columna de ahora: la
+    // de antes no se leyó de Impuestos, y un «—» dice eso mejor que una cifra en otra base.
+    ...(saldo ? filasDelSaldo(m.resultado, saldo, comparadas.length, verImpuestos) : []),
   ];
   return {
     titulo: "Ganancias y pérdidas",

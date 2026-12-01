@@ -1,0 +1,5 @@
+## 2026-11-30 (Ganancias y pérdidas dice lo que paga tu saldo a favor de IGV, ADR-0729)
+Qué hice: debajo de «Perdiste» (el resultado del contador, que no cambia) Ganancias muestra «Lo paga tu saldo a favor» y «En la caja, faltó/te quedó», y la nota de la cifra grande lo dice en una frase. La cifra es cuánto bajó el saldo a favor en el mes según Impuestos, sin pasar del IGV de tus ventas; solo con todas las sedes y un mes.
+Por qué así: Felipe eligió «dos líneas: libro y caja». Noviembre decía −29,573.06 aunque S/ 19,724.80 de ese IGV los paga el saldo a favor: en la caja son −9,848.26. Medido en producción: los gastos casi no traen IGV (S/ 72) y la mercadería solo puede traer IGV en las prendas de la carga inicial con factura (entrega 2 de ADR-0624).
+Qué se rompería sin esto: Felipe seguiría leyendo una pérdida de 29 mil que su caja no ve, o la pantalla volvería a contar el IGV como ganancia y caería 20 mil sola el mes en que se acabe el saldo.
+Estado: en la rama, sin PR, sin migración. Pruebas unitarias y tsc en verde. Falta verlo en el navegador con la sesión de Felipe (necesita el módulo Impuestos).

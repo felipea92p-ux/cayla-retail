@@ -20,6 +20,8 @@ import { hrefTelar, mesDelDia, SEDE_EMPRESA, sedeDeLaUrl, SEDE_TODAS, type Clave
 import { filaDeLaSede, paramsDe } from "@/lib/estados-financieros-reglas";
 import { campanasDelMes, cascadaGanamos, filasDeSedes, metaDeVentas, porSede, pptoDeLaSede, recomendacionesGanamos } from "@/lib/ganamos-reglas";
 import { conIgvDeLasVentasDe } from "@/lib/igv-ventas";
+import { getMesIgv } from "@/lib/impuestos";
+import { saldoQueCubre } from "@/lib/saldo-favor-ganancias-reglas";
 import { contarPrendasPorRegistrar, getCostoEstimado } from "@/lib/costo-estimado";
 import { aplicaNotaDeCosto, notaCostoEstimado } from "@/lib/costo-estimado-reglas";
 import { CabeceraEstados } from "@/components/finanzas/estados/CabeceraEstados";
@@ -63,7 +65,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
   // En el mes en curso se compara con los mismos días de los meses pasados: esos días también llevan su parte de sueldos, como hoy (`getEstadoResultadosAEstaFecha`).
   const leerAnterior = enCurso && unMes ? getEstadoResultadosAEstaFecha : getEstadoResultados;
   // Cada lectura de arriba lleva el IGV de sus ventas (ADR-0624): solo para presentar «Vendiste con IGV» e «IGV de tus ventas» sobre «Lo que vendiste». No cambia ninguna cifra.
-  const [actual, anterior, comparadas, cerradas, claure, ppto, campanas, cuadre, costoEst, faltaDelMes, porRegistrar] = await Promise.all([
+  const [actual, anterior, comparadas, cerradas, claure, ppto, campanas, cuadre, costoEst, faltaDelMes, porRegistrar, mesIgv] = await Promise.all([
     getEstadoResultados(desde, hasta).then((l) => conIgvDeLasVentasDe(desde, hasta, l)),
     comparar && antes ? leerAnterior(antes.desde, antes.hasta) : Promise.resolve(null),
     Promise.all(anteriores.map(async (c) => ({ etiqueta: c.etiqueta, lectura: await conIgvDeLasVentasDe(c.desde, c.hasta, await leerAnterior(c.desde, c.hasta)) }))),
@@ -82,6 +84,8 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     enCurso && unMes ? getFaltaDelMes(mes) : Promise.resolve(null),
     // Cuántas ventas del período siguen por registrar: las cerradas sin prenda no se corrigen solas, y el aviso no lo promete (tarea 75).
     contarPrendasPorRegistrar(desde, hasta, ubicacionId),
+    // Cuánto pagó el saldo a favor de IGV (ADR-0729): es de CAYLA entera y va por mes, así que solo con todas las sedes y un mes. Sin el módulo Impuestos llega `null`.
+    sede === SEDE_TODAS && unMes ? getMesIgv(mes) : Promise.resolve(null),
   ]);
   // ADR-0332: un mes anterior a la fecha desde la que cuenta Finanzas sale vacío; se dice por qué en vez de dejar ceros mudos.
   const avisoCorte = inicio && mesAntesDelCorte(mes, inicio) ? avisoAntesDelCorte(inicio) : null;
@@ -95,6 +99,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
   const href = (ruta: string, otra?: ClaveSede) => hrefTelar(ruta, params, otra ? { sede: otra } : {}, { mismaPantalla: false, mesDeHoy });
 
   const fila = filaDeLaSede(actual.datos, sede);
+  const saldo = fila?.unidad === "consolidado" ? saldoQueCubre(mesIgv, fila.igvCobrado) : null;
   const pptoSede = pptoDeLaSede(ppto.datos, sede);
   const tramos = fila ? cascadaGanamos(fila, pptoSede) : [];
   const meta = metaDeVentas(pptoSede);
@@ -147,7 +152,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
       ) : (
         <EstadoEnInforme
           nombre={`Resultado · ${periodo.titulo}`}
-          lectura={lecturaDeGanancias(fila, leidas.at(-1)?.fila ?? null, periodo, fila ? ventaParaElMesEntero(fila, faltaDelMes) : null)}
+          lectura={lecturaDeGanancias(fila, leidas.at(-1)?.fila ?? null, periodo, fila ? ventaParaElMesEntero(fila, faltaDelMes) : null, saldo)}
           grafico={
             <Suspense fallback={<LineaEsperando />}>
               <LineaDeGanancias hoy={hoy} minimo={inicio} sede={sede} periodo={periodo} resultado={fila?.resultado ?? 0} />
@@ -188,7 +193,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
           }
           informe={
             fila
-              ? informeDeGanancias({ fila, partes: partesDeGanancias({ fila, ppto: pptoSede, datos: actual.datos, veCadaSede: !!deCadaSede, comparadas: leidas, etiquetaActual: etiquetaDelPeriodo(periodo), periodo, notaOtros: notaDeLoQueFaltaDelMes(fila, faltaDelMes) }), comparadas: leidas, etiquetaActual: etiquetaDelPeriodo(periodo), verImpuestos: href("/finanzas/impuestos") })
+              ? informeDeGanancias({ fila, partes: partesDeGanancias({ fila, ppto: pptoSede, datos: actual.datos, veCadaSede: !!deCadaSede, comparadas: leidas, etiquetaActual: etiquetaDelPeriodo(periodo), periodo, notaOtros: notaDeLoQueFaltaDelMes(fila, faltaDelMes) }), comparadas: leidas, etiquetaActual: etiquetaDelPeriodo(periodo), verImpuestos: href("/finanzas/impuestos"), saldo })
               : { titulo: "Ganancias y pérdidas", columnas: [], pesoDe: null, filas: [] }
           }
         />
