@@ -49,3 +49,16 @@ En la caja, faltó                 −S/  9,848.26
 - **Se mira el mes en curso con compras con factura:** el saldo baja menos que el IGV de las ventas (las compras lo suben), y la línea dice lo que bajó, no el IGV entero. Es lo
   correcto para la caja: el IGV de esas compras sí salió de la plata, al proveedor.
 - **Se acaba el saldo:** las filas desaparecen solas y el resultado del libro pasa a ser también el de la caja.
+
+## Actualización 2026-12-01: la cifra grande es la de la caja (Felipe)
+
+Al ver noviembre publicado, Felipe: «ese 29,601 me sigue haciendo ruido y me dice que somos un fracaso». Se pasó a la opción que antes quedó segunda para la cifra grande:
+
+- **La cifra grande, la frase, el chip y la línea de meses dicen la caja** (resultado + lo que pagó el saldo a favor), solo con todas las sedes y un mes. La frase empieza con «En la caja, …».
+- **La del contador va en la nota:** «Para el contador perdiste S/ 29,601.31: tu saldo a favor paga S/ 17,017.21 de IGV.» La tabla no cambia: «Perdiste» (libro), «Lo paga tu saldo a favor», «En la caja».
+- **El chip compara caja contra caja:** el mes de antes suma lo que pagó su saldo, del historial de Impuestos (`saldoDelMes`, tope en el IGV de sus comprobantes). En el mes en curso no hay chip: lo de antes es «a esta fecha» y lo de Impuestos es del mes entero.
+- **La línea de meses** suma a cada mes lo que pagó su saldo, con la misma lectura (`getIgvDeLosMeses`, con `cache`).
+
+SE ROMPE SI: se acaba el saldo a favor. La cifra grande baja de golpe (unos S/ 17–20 mil al mes) sin que cambie el negocio. La frase lo dice porque empieza con «En la caja», y la nota deja de nombrar al contador.
+
+**El saldo de partida:** el PDT 621 de octubre (presentado el 13-nov) dice casilla 184 = **S/ 49,421** a favor (IGV de ventas 20,214, crédito de compras 7,600). El arranque del ERP tenía 41,878, porque en octubre solo veía S/ 59 de crédito. Lo que pagó el saldo en noviembre no cambia (alcanza de sobra); lo que **queda** sí. Corregirlo es cargar la casilla 184 en Configuración ▸ Impuestos, como Felipe decidió el 2-nov.

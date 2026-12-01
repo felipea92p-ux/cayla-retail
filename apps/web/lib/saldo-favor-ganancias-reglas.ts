@@ -33,3 +33,9 @@ export function saldoQueCubre(mes: Pick<MesIgv, "saldoAnterior" | "saldoAFavor">
 
 /** El resultado con lo que pagó el saldo: lo que la caja ve del período. */
 export const resultadoConSaldo = (resultado: number, s: SaldoQueCubre) => r2(resultado + s.usado);
+
+/** Lo que pagó el saldo en un mes del historial de Impuestos, con el IGV de sus comprobantes como tope. `null` si ese mes no está o no pagó nada. */
+export function saldoDelMes(historial: readonly Pick<MesIgv, "mes" | "saldoAnterior" | "saldoAFavor" | "debito">[], mes: string): SaldoQueCubre | null {
+  const m = historial.find((x) => x.mes === mes);
+  return m ? saldoQueCubre(m, m.debito) : null;
+}
