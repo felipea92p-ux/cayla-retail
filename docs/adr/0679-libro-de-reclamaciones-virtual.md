@@ -44,6 +44,23 @@ Lo que la revisión confirmó sin cambios: el enlace sin sesión en el pie, el n
 hábiles improrrogables, y que CAYLA no reporta al SIREC (eso es desde 3 000 UIT de ingresos al año). Quedan para el abogado: copiar
 literalmente las leyendas del Anexo I y el aviso del Anexo II, y confirmar los 2 años de conservación.
 
+## Actualización 2026-12-01: el texto oficial y teléfono y domicilio opcionales
+
+La revisión `docs/legal/2026-12-01-libro-reclamaciones-revision.md` leyó el Anexo I vigente (PDF firmado por el Indecopi, DS 101-2022-PCM)
+y los arts. 4-A, 4-B, 5, 6, 6-B y 12 en El Peruano. Cambió:
+
+- **Las leyendas, palabra por palabra** (`NOTA_LEGAL`): las definiciones de reclamo y queja del formato, «INDECOPI» y «el cual es
+  improrrogable». Los rótulos de las secciones, los del formato (`TITULOS_DE_LA_HOJA`). La explicación para el cliente (`QUE_ES`) sigue en
+  palabras simples, y la de queja suma su otro lado: lo que no es sobre el producto o el servicio.
+- **Teléfono y domicilio, opcionales** (Felipe, 2026-12-01; `20261201163000`): el art. 5 da la hoja por no presentada solo sin nombre, DNI,
+  domicilio **o** correo, fecha o detalle. El correo sigue obligatorio (por ahí van la copia y la respuesta); los datos de quien representa
+  a un menor, también.
+- **«Como mínimo 2 años»** en la línea de privacidad: el art. 12 pide ese mínimo y la base no borra ninguna hoja.
+- **Cuando el libro virtual no guarda** (tope por conexión o base caída), el mensaje manda al libro de papel de cualquier tienda (art. 4-A),
+  no al WhatsApp.
+- **La respuesta del ERP** pide decir qué hace CAYLA y, si no da lo pedido, por qué (art. 6 e Indecopi).
+- La terminal de ventas recibió el módulo (Felipe); quien lo tiene ve todas las hojas y responde.
+
 ## Cómo está hecho
 
 - **Base** (cinco partes, en orden; la quinta, `20261118170000`, es la de la revisión legal): `20261118145000` la hoja y sus tres `tienda_*`; `20261118150000` la copia al correo (cola en la misma fila,

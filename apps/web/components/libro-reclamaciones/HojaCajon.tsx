@@ -196,8 +196,9 @@ export function HojaCajon({
               ["Nombre", h.consumidor.nombre],
               [NOMBRE_DOCUMENTO[h.consumidor.tipo_documento], h.consumidor.documento],
               ["Correo", h.consumidor.correo],
-              ["Teléfono", h.consumidor.telefono],
-              ["Domicilio", h.consumidor.domicilio],
+              // Opcionales desde el 2026-12-01 (reglamento, art. 5): si el cliente no los dio, la fila no se dibuja.
+              ...(h.consumidor.telefono ? ([["Teléfono", h.consumidor.telefono]] as [string, string][]) : []),
+              ...(h.consumidor.domicilio ? ([["Domicilio", h.consumidor.domicilio]] as [string, string][]) : []),
               ...(h.consumidor.menor_de_edad
                 ? ([
                     ["Menor de edad, lo representa", h.consumidor.apoderado ?? ""],
@@ -243,7 +244,9 @@ export function HojaCajon({
                     ? problemaDeLaRespuesta(respuesta)
                     : n > 0
                       ? `${n} de ${MAX_RESPUESTA} letras. Le llega a ${h.consumidor.correo}.`
-                      : `Le llega a ${h.consumidor.correo}. Responde a lo que pide: «${h.pedido.length > 60 ? `${h.pedido.slice(0, 60)}…` : h.pedido}».`
+                      : // Lo que la ley pide de una respuesta (reglamento del libro, art. 6; Indecopi 2025): las acciones adoptadas y, si
+                        // no se acepta lo pedido, por qué. Lo que pide el cliente ya se ve arriba («Lo que pide»).
+                        `Le llega a ${h.consumidor.correo}. Di qué hace CAYLA y, si no le das lo que pide, por qué.`
                 }
               >
                 <div className="caja-cayla caja-campo caja-campo-texto-largo">

@@ -22,8 +22,9 @@ export type HojaLibro = {
     nombre: string;
     tipo_documento: "dni" | "ce" | "pasaporte";
     documento: string;
-    domicilio: string;
-    telefono: string;
+    /** Opcionales: null si el cliente no los dio (20261201163000). */
+    domicilio: string | null;
+    telefono: string | null;
     correo: string;
     menor_de_edad: boolean;
     apoderado: string | null;

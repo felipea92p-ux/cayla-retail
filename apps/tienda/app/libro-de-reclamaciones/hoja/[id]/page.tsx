@@ -4,7 +4,7 @@ import { z } from "zod";
 import { EncabezadoAyuda } from "@/components/ayuda/EncabezadoAyuda";
 import { MarcoCuenta } from "@/components/cuenta/MarcoCuenta";
 import { BotonImprimirHoja } from "@/components/libro/BotonImprimirHoja";
-import { fechaDeLaHoja, filasDelApoderado, montoEnSoles, NOMBRE_DOCUMENTO, NOTA_LEGAL, tipoConSuSentido, type Hoja } from "@/lib/libro-reclamaciones";
+import { fechaDeLaHoja, filasDelApoderado, montoEnSoles, NOMBRE_DOCUMENTO, NOTA_LEGAL, tipoConSuSentido, TITULOS_DE_LA_HOJA, type Hoja } from "@/lib/libro-reclamaciones";
 import { leerHojaEnBase } from "@/lib/libro-reclamaciones-servidor";
 import { nombreTienda } from "@/lib/pedidos";
 import "../../../estilos/ayuda.css";
@@ -101,29 +101,29 @@ function HojaImpresa({ h }: { h: Hoja }) {
         <Dato t="Domicilio" v={h.proveedor.domicilio} />
         <Dato t="Tienda" v={h.tienda ? `${nombreTienda(h.tienda.nombre)}${h.tienda.direccion ? `, ${h.tienda.direccion}` : ""}` : "Tienda online"} />
       </Bloque>
-      <Bloque titulo="1. Identificación del consumidor">
+      <Bloque titulo={TITULOS_DE_LA_HOJA.consumidor}>
         <Dato t="Nombre" v={h.consumidor.nombre} />
         <Dato t={NOMBRE_DOCUMENTO[h.consumidor.tipo_documento]} v={h.consumidor.documento} />
-        <Dato t="Domicilio" v={h.consumidor.domicilio} />
-        <Dato t="Teléfono" v={h.consumidor.telefono} />
+        <Dato t="Domicilio" v={h.consumidor.domicilio ?? "—"} />
+        <Dato t="Teléfono" v={h.consumidor.telefono ?? "—"} />
         <Dato t="Correo" v={h.consumidor.correo} />
         {filasDelApoderado(h).map(([t, v]) => (
           <Dato key={t} t={t} v={v} />
         ))}
       </Bloque>
-      <Bloque titulo="2. Identificación del bien contratado">
+      <Bloque titulo={TITULOS_DE_LA_HOJA.bien}>
         <Dato t="Tipo" v={h.bien.tipo === "producto" ? "Producto" : "Servicio"} />
         <Dato t="Monto reclamado" v={monto ?? "—"} />
         <Dato t="Descripción" v={h.bien.descripcion} />
       </Bloque>
-      <Bloque titulo="3. Detalle de la reclamación">
+      <Bloque titulo={TITULOS_DE_LA_HOJA.detalle}>
         <Dato t="Tipo" v={tipoConSuSentido(h.tipo)} />
         <Dato t="Detalle" v={h.detalle} largo />
         <Dato t="Pedido" v={h.pedido} largo />
       </Bloque>
       {h.respuesta && (
-        <Bloque titulo="4. Observaciones y acciones adoptadas por el proveedor">
-          <Dato t="Fecha" v={h.respondida_en ? fechaDeLaHoja(h.respondida_en) : "—"} />
+        <Bloque titulo={TITULOS_DE_LA_HOJA.respuesta}>
+          <Dato t="Fecha de comunicación de la respuesta" v={h.respondida_en ? fechaDeLaHoja(h.respondida_en) : "—"} />
           <Dato t="Respuesta" v={h.respuesta} largo />
         </Bloque>
       )}

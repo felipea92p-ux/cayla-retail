@@ -55,8 +55,6 @@ describe("la hoja del Libro de Reclamaciones", () => {
     expect(faltanEnLaHoja(estadoDeLaHoja(BORRADOR_VACIO))).toEqual([
       "nombre",
       "documento",
-      "domicilio",
-      "telefono",
       "correo",
       "bien_tipo",
       "bien_descripcion",
@@ -66,7 +64,10 @@ describe("la hoja del Libro de Reclamaciones", () => {
       "conforme",
     ]);
     const e = estadoDeLaHoja(BORRADOR_VACIO);
-    expect([e.monto, e.apoderado, e.ubicacion]).toEqual(["opcional", "opcional", "opcional"]);
+    // Teléfono y domicilio, opcionales (reglamento, art. 5: domicilio O correo; Felipe 2026-12-01): vacíos no frenan, mal escritos sí.
+    expect([e.monto, e.apoderado, e.ubicacion, e.telefono, e.domicilio]).toEqual(["opcional", "opcional", "opcional", "opcional", "opcional"]);
+    const malos = estadoDeLaHoja({ ...BORRADOR_VACIO, telefono: "12", domicilio: "x" });
+    expect([malos.telefono, malos.domicilio]).toEqual(["mal", "mal"]);
   });
 
   // Los mismos casos que rechaza la base (scripts/pruebas/libro_reclamaciones.mjs, T3): si uno pasa aquí y la base lo rechaza, el
@@ -194,8 +195,10 @@ describe("lo que contesta la base", () => {
 
   it("cada respuesta que no guarda tiene una frase que dice qué hacer", () => {
     expect(mensajeDelEnvio({ estado: "invalido", campo: "correo" })).toContain("Correo");
-    expect(mensajeDelEnvio({ estado: "limite" })).toMatch(/Espera/);
+    expect(mensajeDelEnvio({ estado: "limite" })).toMatch(/Vuelve a intentarlo en un rato/);
     expect(mensajeDelEnvio({ estado: "sin_respuesta" })).toMatch(/sigue aquí/);
+    // Nunca un callejón sin salida: si el libro virtual no guarda, el cliente sabe dónde dejar su hoja (el libro de papel de cada tienda).
+    for (const estado of ["limite", "sin_respuesta"] as const) expect(mensajeDelEnvio({ estado })).toContain("libro de cualquiera de nuestras tiendas");
   });
 
   it("la constancia: se lee entera o no se muestra", () => {
@@ -280,7 +283,13 @@ describe("la copia al correo", () => {
     expect(c.texto).toContain("Padre, madre o apoderado: María Prueba");
     expect(c.texto).toContain("Monto reclamado: S/\u00a089.90");
     expect(c.texto).toContain(enlace);
-    expect(c.texto).toContain("Indecopi");
+    // Las leyendas del Anexo I, palabra por palabra (DS 101-2022-PCM): las dos definiciones, la otra vía y el plazo improrrogable.
+    expect(c.texto).toContain("RECLAMO: Disconformidad relacionada a los productos o servicios.");
+    expect(c.texto).toContain("QUEJA: Disconformidad no relacionada a los productos o servicios; o, malestar o descontento respecto a la atención al público.");
+    expect(c.texto).toContain("ni es requisito previo para interponer una denuncia ante el INDECOPI.");
+    expect(c.texto).toContain("en un plazo no mayor a quince (15) días hábiles, el cual es improrrogable.");
+    expect(c.texto).toContain("1. IDENTIFICACIÓN DEL CONSUMIDOR RECLAMANTE");
+    expect(c.texto).toContain("3. DETALLE DE LA RECLAMACIÓN Y PEDIDO DEL CONSUMIDOR");
     expect(c.texto).toContain("Tipo: Reclamo (no estás conforme con el producto o el servicio)");
     expect(c.texto).not.toMatch(/\.\./);
     expect(c.html).not.toContain("<script>");

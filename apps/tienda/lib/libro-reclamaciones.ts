@@ -116,10 +116,12 @@ export const ETIQUETA: Record<CampoHoja, string> = {
 
 export const NOMBRE_DOCUMENTO: Record<TipoDocumentoHoja, string> = { dni: "DNI", ce: "Carné de extranjería", pasaporte: "Pasaporte" };
 
-/** Lo que es cada uno, con las palabras del reglamento (DS 011-2011-PCM), dicho para el cliente. */
+/** Lo que es cada uno, con las palabras del reglamento (DS 011-2011-PCM, art. 3.3 y 3.4 según DS 101-2022-PCM), dicho para el
+ *  cliente. La queja tiene DOS lados: lo que no es sobre el producto o el servicio, y la atención (revisión legal 2026-12-01: decir solo
+ *  «la atención» dejaba fuera el primero). El texto literal del formato va en la hoja impresa (`NOTA_LEGAL`). */
 export const QUE_ES: Record<TipoHoja, string> = {
   reclamo: "No estás conforme con el producto o el servicio.",
-  queja: "No estás conforme con la atención, pero no es sobre el producto o el servicio.",
+  queja: "No estás conforme con la atención, o con algo que no es el producto o el servicio.",
 };
 
 /** «Reclamo (no estás conforme con el producto o el servicio)»: el tipo con lo que significa, en la constancia y en el correo. */
@@ -170,8 +172,10 @@ export function estadoDeLaHoja(b: BorradorHoja): Record<CampoHoja, EstadoCampoHo
   return {
     nombre: texto(b.nombre, LARGOS.nombre, true),
     documento: b.documento.trim() === "" ? "vacio" : documentoValido(b.tipoDocumento, b.documento) ? "ok" : "mal",
-    domicilio: texto(b.domicilio, LARGOS.domicilio, true),
-    telefono: b.telefono.trim() === "" ? "vacio" : telefonoValido(b.telefono) ? "ok" : "mal",
+    // Opcionales (reglamento, art. 5: la hoja vale con domicilio O correo, y el correo es obligatorio; Felipe 2026-12-01). Lo que se
+    // escribe se valida igual. Los del apoderado de un menor siguen obligatorios.
+    domicilio: b.domicilio.trim() === "" ? "opcional" : texto(b.domicilio, LARGOS.domicilio, true),
+    telefono: b.telefono.trim() === "" ? "opcional" : telefonoValido(b.telefono) ? "ok" : "mal",
     correo: b.correo.trim() === "" ? "vacio" : correoValido(b.correo) ? "ok" : "mal",
     apoderado: b.menor ? texto(b.apoderado, LARGOS.apoderado, true) : "opcional",
     apoderado_documento: !b.menor
@@ -311,9 +315,11 @@ export function mensajeDelEnvio(r: Exclude<ResultadoHoja, { estado: "registrada"
         ? `Revisa «${ETIQUETA[r.campo]}»: algo no está bien escrito.`
         : "Algo de la hoja no está bien escrito. Revísala y vuelve a intentarlo.";
     case "limite":
-      return "Desde esta conexión ya se enviaron varias hojas en la última hora. Espera un rato y vuelve a intentarlo, o escríbenos al WhatsApp de una tienda.";
+      // Nunca un callejón sin salida: el respaldo del libro virtual es el libro de papel de cada tienda (Indecopi, Preguntas y
+      // respuestas, 12-11-2025). WhatsApp no es un libro: lo que se escribe ahí no es una hoja de reclamación.
+      return "Desde esta conexión ya se enviaron varias hojas en la última hora. Vuelve a intentarlo en un rato o déjala en el libro de cualquiera de nuestras tiendas.";
     case "sin_respuesta":
-      return "No pudimos guardar tu hoja ahora. Vuelve a intentarlo en unos minutos: lo que escribiste sigue aquí.";
+      return "No pudimos guardar tu hoja ahora. Vuelve a intentarlo en unos minutos (lo que escribiste sigue aquí) o déjala en el libro de cualquiera de nuestras tiendas.";
   }
 }
 
@@ -331,8 +337,8 @@ const esquemaHoja = z.object({
     nombre: z.string(),
     tipo_documento: z.enum(["dni", "ce", "pasaporte"]),
     documento: z.string(),
-    domicilio: z.string(),
-    telefono: z.string(),
+    domicilio: z.string().nullable(),
+    telefono: z.string().nullable(),
     correo: z.string(),
     menor_de_edad: z.boolean(),
     apoderado: z.string().nullable(),
@@ -430,6 +436,14 @@ export function filasDelApoderado(h: Hoja): [string, string][] {
   ];
 }
 
+/** Los títulos de las secciones, con los rótulos del formato oficial (Anexo I, DS 101-2022-PCM). Los usan la constancia y el correo. */
+export const TITULOS_DE_LA_HOJA = {
+  consumidor: "1. Identificación del consumidor reclamante",
+  bien: "2. Identificación del bien contratado",
+  detalle: "3. Detalle de la reclamación y pedido del consumidor",
+  respuesta: "4. Observaciones y acciones adoptadas por el proveedor",
+} as const;
+
 /** Las filas de la hoja, en el orden de la constancia: [título, valor]. Una sola definición para el texto y el HTML del correo. */
 function filasDeLaHoja(h: Hoja): [string, [string, string][]][] {
   return [
@@ -443,18 +457,18 @@ function filasDeLaHoja(h: Hoja): [string, [string, string][]][] {
       ],
     ],
     [
-      "1. Identificación del consumidor",
+      TITULOS_DE_LA_HOJA.consumidor,
       [
         ["Nombre", h.consumidor.nombre],
         [NOMBRE_DOCUMENTO[h.consumidor.tipo_documento], h.consumidor.documento],
-        ["Domicilio", h.consumidor.domicilio],
-        ["Teléfono", h.consumidor.telefono],
+        ["Domicilio", h.consumidor.domicilio ?? "—"],
+        ["Teléfono", h.consumidor.telefono ?? "—"],
         ["Correo", h.consumidor.correo],
         ...filasDelApoderado(h),
       ],
     ],
     [
-      "2. Identificación del bien contratado",
+      TITULOS_DE_LA_HOJA.bien,
       [
         ["Tipo", h.bien.tipo === "producto" ? "Producto" : "Servicio"],
         ["Monto reclamado", montoEnSoles(h.bien.monto) ?? "—"],
@@ -462,7 +476,7 @@ function filasDeLaHoja(h: Hoja): [string, [string, string][]][] {
       ],
     ],
     [
-      "3. Detalle de la reclamación",
+      TITULOS_DE_LA_HOJA.detalle,
       [
         ["Tipo", tipoConSuSentido(h.tipo)],
         ["Detalle", h.detalle],
@@ -472,8 +486,11 @@ function filasDeLaHoja(h: Hoja): [string, [string, string][]][] {
   ];
 }
 
+/** Las leyendas del formato oficial, palabra por palabra (Anexo I del DS 011-2011-PCM, aprobado por el DS 101-2022-PCM; PDF firmado por
+ *  el Indecopi, leído el 2026-12-01). Van al pie de la hoja impresa y del correo con su copia. No se reescriben con otras palabras: lo que
+ *  el cliente lee para entender va en `QUE_ES`. */
 export const NOTA_LEGAL =
-  "La formulación del reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo para interponer una denuncia ante el Indecopi. El proveedor debe dar respuesta en un plazo no mayor a quince (15) días hábiles.";
+  "RECLAMO: Disconformidad relacionada a los productos o servicios. QUEJA: Disconformidad no relacionada a los productos o servicios; o, malestar o descontento respecto a la atención al público. La formulación del reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo para interponer una denuncia ante el INDECOPI. El proveedor debe dar respuesta al reclamo o queja en un plazo no mayor a quince (15) días hábiles, el cual es improrrogable.";
 
 /** El correo con la copia de la hoja: asunto, texto plano y HTML (todo lo que escribió la persona va escapado en el HTML). */
 export function correoDeLaHoja(h: Hoja, enlace: string): { asunto: string; texto: string; html: string } {
@@ -547,4 +564,6 @@ export function correoDeLaRespuesta(h: Hoja, enlace: string): { asunto: string; 
 }
 
 /** La línea de privacidad de la hoja (informe legal 2026-11-18: el libro trata datos por obligación legal y hay que decirlo). */
-export const LINEA_PRIVACIDAD = "Usamos tus datos solo para atender tu reclamo y los guardamos 2 años, como pide la ley.";
+// «Como mínimo»: el reglamento pide conservar las hojas y la constancia de la respuesta al menos 2 años desde que se presentó la hoja
+// (art. 12, DS 006-2014-PCM), y la base no borra ninguna. Decir «los guardamos 2 años» prometía un borrado que no existe.
+export const LINEA_PRIVACIDAD = "Usamos tus datos solo para atender tu reclamo y los guardamos como mínimo 2 años, como pide la ley.";

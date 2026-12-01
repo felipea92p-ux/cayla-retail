@@ -17060,7 +17060,7 @@
    "column_default": null,
    "column_name": "consumidor_domicilio",
    "data_type": "text",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "ordinal_position": 17,
    "table_name": "hojas_reclamacion",
    "table_schema": "retail"
@@ -17069,7 +17069,7 @@
    "column_default": null,
    "column_name": "consumidor_telefono",
    "data_type": "text",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "ordinal_position": 18,
    "table_name": "hojas_reclamacion",
    "table_schema": "retail"

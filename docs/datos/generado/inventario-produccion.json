@@ -29032,7 +29032,7 @@
           "nombre": "consumidor_domicilio",
           "orden": 17,
           "tipo": "text",
-          "acepta_vacio": false,
+          "acepta_vacio": true,
           "por_defecto": null,
           "generada": false,
           "comentario": null
@@ -29041,7 +29041,7 @@
           "nombre": "consumidor_telefono",
           "orden": 18,
           "tipo": "text",
-          "acepta_vacio": false,
+          "acepta_vacio": true,
           "por_defecto": null,
           "generada": false,
           "comentario": null
