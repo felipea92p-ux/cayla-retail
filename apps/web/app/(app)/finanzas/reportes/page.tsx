@@ -20,8 +20,8 @@ import { hrefTelar, mesDelDia, SEDE_EMPRESA, sedeDeLaUrl, SEDE_TODAS, type Clave
 import { filaDeLaSede, paramsDe } from "@/lib/estados-financieros-reglas";
 import { campanasDelMes, cascadaGanamos, filasDeSedes, metaDeVentas, porSede, pptoDeLaSede, recomendacionesGanamos } from "@/lib/ganamos-reglas";
 import { conIgvDeLasVentasDe } from "@/lib/igv-ventas";
-import { getMesIgv } from "@/lib/impuestos";
-import { saldoQueCubre } from "@/lib/saldo-favor-ganancias-reglas";
+import { getIgvDeLosMeses } from "@/lib/impuestos";
+import { saldoDelMes, saldoQueCubre } from "@/lib/saldo-favor-ganancias-reglas";
 import { contarPrendasPorRegistrar, getCostoEstimado } from "@/lib/costo-estimado";
 import { aplicaNotaDeCosto, notaCostoEstimado } from "@/lib/costo-estimado-reglas";
 import { CabeceraEstados } from "@/components/finanzas/estados/CabeceraEstados";
@@ -85,7 +85,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     // Cuántas ventas del período siguen por registrar: las cerradas sin prenda no se corrigen solas, y el aviso no lo promete (tarea 75).
     contarPrendasPorRegistrar(desde, hasta, ubicacionId),
     // Cuánto pagó el saldo a favor de IGV (ADR-0729): es de CAYLA entera y va por mes, así que solo con todas las sedes y un mes. Sin el módulo Impuestos llega `null`.
-    sede === SEDE_TODAS && unMes ? getMesIgv(mes) : Promise.resolve(null),
+    sede === SEDE_TODAS && unMes ? getIgvDeLosMeses(mes) : Promise.resolve(null),
   ]);
   // ADR-0332: un mes anterior a la fecha desde la que cuenta Finanzas sale vacío; se dice por qué en vez de dejar ceros mudos.
   const avisoCorte = inicio && mesAntesDelCorte(mes, inicio) ? avisoAntesDelCorte(inicio) : null;
@@ -99,7 +99,9 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
   const href = (ruta: string, otra?: ClaveSede) => hrefTelar(ruta, params, otra ? { sede: otra } : {}, { mismaPantalla: false, mesDeHoy });
 
   const fila = filaDeLaSede(actual.datos, sede);
-  const saldo = fila?.unidad === "consolidado" ? saldoQueCubre(mesIgv, fila.igvCobrado) : null;
+  const saldo = fila?.unidad === "consolidado" ? saldoQueCubre(mesIgv?.foco ?? null, fila.igvCobrado) : null;
+  // El chip compara caja contra caja: lo que pagó el saldo en el período de antes (ADR-0729 act.).
+  const saldoAntes = saldo && mesIgv && antes ? saldoDelMes(mesIgv.historial, antes.desde.slice(0, 7)) : null;
   const pptoSede = pptoDeLaSede(ppto.datos, sede);
   const tramos = fila ? cascadaGanamos(fila, pptoSede) : [];
   const meta = metaDeVentas(pptoSede);
@@ -152,10 +154,10 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
       ) : (
         <EstadoEnInforme
           nombre={`Resultado · ${periodo.titulo}`}
-          lectura={lecturaDeGanancias(fila, leidas.at(-1)?.fila ?? null, periodo, fila ? ventaParaElMesEntero(fila, faltaDelMes) : null, saldo)}
+          lectura={lecturaDeGanancias(fila, leidas.at(-1)?.fila ?? null, periodo, fila ? ventaParaElMesEntero(fila, faltaDelMes) : null, saldo, saldoAntes)}
           grafico={
             <Suspense fallback={<LineaEsperando />}>
-              <LineaDeGanancias hoy={hoy} minimo={inicio} sede={sede} periodo={periodo} resultado={fila?.resultado ?? 0} />
+              <LineaDeGanancias hoy={hoy} minimo={inicio} sede={sede} periodo={periodo} resultado={saldo ? fila!.resultado + saldo.usado : (fila?.resultado ?? 0)} enCaja={!!saldo} mes={mes} />
             </Suspense>
           }
           guiaRespuesta="fin-ganamos.respuesta"

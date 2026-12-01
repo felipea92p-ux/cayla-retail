@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { leerIgvCambiado, type MesIgv, leerPagosSunat, leerPanelImpuestos, leerParametro, type IgvCambiado, type PanelImpuestos, type ParametroFila } from "@/lib/impuestos-reglas";
 
@@ -33,15 +34,16 @@ export async function getPanelImpuestos(mes?: string): Promise<Lectura<PanelImpu
 }
 
 /**
- * El IGV de un mes de CAYLA entera, para decir en Ganancias y pérdidas cuánto pagó el saldo a favor (ADR-0729). Pide el módulo «Impuestos»: quien no lo tiene, o si la base no
- * responde, recibe `null` y Ganancias queda como antes, sin las filas del saldo.
+ * El IGV de CAYLA entera mes a mes (el mes pedido y su historial), para decir en Ganancias y pérdidas cuánto pagó el saldo a favor (ADR-0729). Pide el módulo «Impuestos»:
+ * quien no lo tiene, o si la base no responde, recibe `null` y Ganancias queda con la cifra del contador.
  */
-export async function getMesIgv(mes: string): Promise<MesIgv | null> {
+export const getIgvDeLosMeses = cache(async (mes: string): Promise<{ foco: MesIgv | null; historial: MesIgv[] } | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_impuestos_panel" as never, { p_mes: `${mes}-01` } as never);
   if (error) return null;
-  return leerPanelImpuestos(data).foco;
-}
+  const panel = leerPanelImpuestos(data);
+  return { foco: panel.foco, historial: panel.historial };
+});
 
 /** Configuración ▸ Impuestos: cada vigencia con su valor de hoy. */
 export async function getParametrosTributarios(): Promise<Lectura<ParametroFila[]>> {

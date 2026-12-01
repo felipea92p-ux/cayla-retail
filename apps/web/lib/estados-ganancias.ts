@@ -232,40 +232,55 @@ function notaDeGanancias(actual: MontosDeGanancias, antes: MontosDeGanancias | n
   return dm > dv ? `Las ventas subieron ${dv} % y la mercadería ${dm} %: cada sol vendido te costó un poco más.` : `Las ventas subieron ${dv} % y la mercadería ${dm} %: cada sol vendido te dejó un poco más.`;
 }
 
-/** Lo que dice la pantalla arriba: la cifra, la frase que la interpreta, contra qué se compara y la razón. */
-export function lecturaDeGanancias(fila: FilaER | null, antes: FilaER | null, p: Periodo, ventaDelMes?: number | null, saldo: SaldoQueCubre | null = null): LecturaDeGanancias {
+/**
+ * Lo que dice la pantalla arriba: la cifra, la frase que la interpreta, contra qué se compara y la razón.
+ *
+ * Con `saldo` (CAYLA entera, con saldo a favor de IGV), la cifra grande es la de la CAJA: el resultado más el IGV que pagó el saldo (Felipe 2026-11-30, ADR-0729 act.). La del contador
+ * va en la nota. El chip compara caja contra caja: `saldoAntes` es lo que pagó el saldo en el período de antes (`null` = no pagó nada; entonces su caja es su libro). En el mes en
+ * curso el período de antes es «a esta fecha» y lo de Impuestos es del mes entero: no se comparan, y el chip no sale.
+ */
+export function lecturaDeGanancias(
+  fila: FilaER | null,
+  antes: FilaER | null,
+  p: Periodo,
+  ventaDelMes?: number | null,
+  saldo: SaldoQueCubre | null = null,
+  saldoAntes: SaldoQueCubre | null = null,
+): LecturaDeGanancias {
   if (!fila) return { valor: 0, mal: false, frase: `Todavía no hay ventas ni gastos ${p.en}.`, chip: null, nota: null };
   const m = montosDeGanancias(fila);
-  const r = Math.round(fila.resultado * 100) / 100;
+  const libro = Math.round(fila.resultado * 100) / 100;
+  const r = saldo ? resultadoConSaldo(libro, saldo) : libro;
   const vende = fila.ventas > 0;
   if (!vende && r === 0) return { valor: 0, mal: false, frase: `No hubo ventas ni gastos ${p.en}.`, chip: null, nota: null };
-  const pc = vende ? Math.round((Math.abs(fila.resultado) / fila.ventas) * 100) : 0;
+  const pc = vende ? Math.round((Math.abs(r) / fila.ventas) * 100) : 0;
   // La proporción se mide sin IGV (ADR-0624). Si la pantalla habla con IGV, se dice, o quien saque la cuenta contra «Vendiste con IGV» no llega a esa cifra.
   const dichoSinIgv = fila.igvCobrado !== undefined;
+  const enCaja = saldo ? "En la caja, " : "";
+  const verbo = (v: string) => (saldo ? v.toLowerCase() : v);
   const frase = !vende
     ? (QUE_NO_VENDE[fila.unidad] ?? `No hubo ventas ${p.en}: se gastaron ${solesCentimos(Math.abs(r))}.`)
     : r >= 0
       ? pc > 100
-        ? `Ganaste ${p.en}: te quedó más de lo que vendiste, por ajustes a favor que no son ventas.`
-        : `Ganaste ${p.en}: te quedó el ${pc} % de lo que vendiste${dichoSinIgv ? ", sin IGV" : ""}.`
+        ? `${enCaja}${verbo("Ganaste")} ${p.en}: te quedó más de lo que vendiste, por ajustes a favor que no son ventas.`
+        : `${enCaja}${verbo("Ganaste")} ${p.en}: te quedó el ${pc} % de lo que vendiste${dichoSinIgv ? ", sin IGV" : ""}.`
       : p.enCurso && p.unMes
         ? // Un mes a medias: las ventas van por día y los sueldos se cuentan desde el 29 del mes pasado. Se dice, para no asustar con la foto del día 6 (Felipe 2026-11-06).
-          `Vas perdiendo ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltan ${solesEntero(pc)}. Las ventas llevan ${p.dias} ${p.dias === 1 ? "día" : "días"} y los sueldos corren desde el 29: el mes recién empieza.`
-        : `Perdiste ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltaron ${solesEntero(pc)}.`;
+          `${enCaja}${verbo("Vas")} perdiendo ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltan ${solesEntero(pc)}. Las ventas llevan ${p.dias} ${p.dias === 1 ? "día" : "días"} y los sueldos corren desde el 29: el mes recién empieza.`
+        : `${enCaja}${verbo("Perdiste")} ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltaron ${solesEntero(pc)}.`;
   const anterior = nombreDelAnterior(p);
   const mAntes = antes ? montosDeGanancias(antes) : null;
-  const d = mAntes ? Math.round((r - mAntes.resultado) * 100) / 100 : 0;
-  const chip = !mAntes ? null : d === 0 ? { texto: `Igual que ${anterior}`, tono: null } : { texto: `${solesCentimos(Math.abs(d))} ${d > 0 ? "más" : "menos"} que ${anterior}`, tono: d > 0 ? ("bien" as const) : ("mal" as const) };
+  const rAntes = !mAntes ? null : !saldo ? mAntes.resultado : p.enCurso ? null : resultadoConSaldo(mAntes.resultado, saldoAntes ?? { usado: 0, queda: 0 });
+  const d = rAntes === null ? 0 : Math.round((r - rAntes) * 100) / 100;
+  const chip = rAntes === null ? null : d === 0 ? { texto: `Igual que ${anterior}`, tono: null } : { texto: `${solesCentimos(Math.abs(d))} ${d > 0 ? "más" : "menos"} que ${anterior}`, tono: d > 0 ? ("bien" as const) : ("mal" as const) };
   const nota = notaDeGanancias(m, mAntes, anterior, p.enCurso && p.unMes ? (ventaDelMes ?? null) : undefined);
-  // Mientras haya saldo a favor, el IGV de las ventas no sale de la caja (Felipe 2026-11-30, ADR-0729): la cifra grande sigue siendo la del contador y la nota dice la de la caja.
-  return { valor: r, mal: r < 0 && vende, frase, chip, nota: saldo ? [notaDelSaldo(r, saldo), nota].filter(Boolean).join(" ") : nota };
+  return { valor: r, mal: r < 0 && vende, frase, chip, nota: saldo ? [notaDelContador(libro, saldo), nota].filter(Boolean).join(" ") : nota };
 }
 
-/** «Tu saldo a favor paga S/ 19,724.80 de IGV: en la caja, faltan S/ 9,848.26.» */
-export function notaDelSaldo(resultado: number, saldo: SaldoQueCubre): string {
-  const caja = resultadoConSaldo(resultado, saldo);
-  const enCaja = caja >= 0 ? `te quedan ${solesCentimos(caja)}` : `faltan ${solesCentimos(-caja)}`;
-  return `Tu saldo a favor paga ${solesCentimos(saldo.usado)} de ese IGV: en la caja, ${enCaja}.`;
+/** «Para el contador perdiste S/ 29,601.31: tu saldo a favor paga S/ 17,017.21 de IGV.» */
+export function notaDelContador(libro: number, saldo: SaldoQueCubre): string {
+  const dicho = libro >= 0 ? `ganaste ${solesCentimos(libro)}` : `perdiste ${solesCentimos(-libro)}`;
+  return `Para el contador ${dicho}: tu saldo a favor paga ${solesCentimos(saldo.usado)} de IGV.`;
 }
 
 
