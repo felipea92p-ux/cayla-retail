@@ -8,12 +8,12 @@ import { formatoCelular, soloDigitos, type Apartado } from "./separaciones-regla
  */
 
 /** Las tres tareas con la prenda en la mano, en el orden en que se hacen. */
-export function pasosConLaPrenda(a: Pick<Apartado, "codigo" | "estante" | "celular">, constancia: boolean): string[] {
+export function pasosConLaPrenda(a: Pick<Apartado, "codigo" | "celular">, constancia: boolean): string[] {
   const papel = constancia ? "la constancia" : "la boleta";
   const celular = soloDigitos(a.celular);
   return [
     `Pega la etiqueta del apartado ${a.codigo} en la prenda.`,
-    a.estante ? `Guárdala en el estante ${a.estante} de Apartados, no en el piso.` : "Guárdala en «Apartados» del almacén, no en el piso.",
+    "Guárdala en «Apartados» del almacén, no en el piso.",
     // Sin celular (ADR-0367) no hay a dónde enviarla: el papel impreso es el que se lleva.
     celular ? `Envía ${papel} por WhatsApp al ${formatoCelular(celular)}.` : `Entrégale ${papel} impresa: no dejó celular.`,
   ];

@@ -78,8 +78,6 @@ export type Apartado = {
   notaCredito: string | null;
   prendas: PrendaApartada[];
   pagos: PagoApartado[];
-  /** El lugar en el estante de Apartados (A-01…), solo mientras está abierto (20260927110000). */
-  estante: string | null;
   /** ADR-0607: por dónde se vendió (`tienda`, `tiktok`…) y cómo se entrega. En la tienda siempre `recojo`. */
   canal: string;
   modoEntrega: "recojo" | "envio";
@@ -536,7 +534,6 @@ export function apartadoDeFila(f: Record<string, unknown>): Apartado {
       ofertaGrupo: ofertaGrupoDeFila(i.oferta_grupo),
     })),
     pagos: pagos.map((p) => ({ metodo: p.metodo as MetodoPago, monto: n(p.monto), fecha: (p.fecha as string | null) ?? null, abono: Boolean(p.abono) })),
-    estante: (f.estante as string | null) ?? null,
     // Una base sin la migración no trae estas columnas: todo apartado es de la tienda y se recoge.
     canal: typeof f.canal === "string" && f.canal ? f.canal : "tienda",
     modoEntrega: f.modo_entrega === "envio" ? "envio" : "recojo",
@@ -577,7 +574,6 @@ export function diasEsperaPorAbono(monto: number, saldo: number): 2 | 3 {
 export const FUNCIONES_APARTADOS = [
   { clave: "clienta", grupo: "Apartar", titulo: "Cliente por DNI o celular", texto: "Busca al cliente en la ficha y llena sus datos solos." },
   { clave: "qr", grupo: "Apartar", titulo: "Cámara QR en el celular", texto: "El mismo escáner de Vender, para apartar sin pistola." },
-  { clave: "estante", grupo: "Apartar", titulo: "Estante «Apartados»", texto: "Cada apartado recibe su lugar (A-01, A-02…) para encontrarlo al entregar." },
   { clave: "otra_sede", grupo: "Apartar", titulo: "Pedir a otra sede", texto: "Si aquí no queda, se pide a la tienda que la tiene y al llegar se guarda sola." },
   { clave: "abonos", grupo: "Cobro", titulo: "Abonos a cuenta", texto: "Pagar una parte antes de recoger, las veces que quiera." },
   { clave: "editar", grupo: "Cobro", titulo: "Editar un apartado abierto", texto: "Sumar, quitar o cambiar la talla sin liberar y volver a apartar." },
@@ -588,7 +584,7 @@ export type FuncionApartados = (typeof FUNCIONES_APARTADOS)[number]["clave"];
 /** Puntos de partida. De fábrica, Completo (Felipe, 2026-09-26): una tienda sin opciones guardadas lo tiene todo. */
 export const PRESETS_APARTADOS: Record<"esencial" | "recomendado" | "completo", { titulo: string; texto: string; encendidas: readonly FuncionApartados[] }> = {
   esencial: { titulo: "Esencial", texto: "Apartar, entregar y devolver; nada más.", encendidas: [] },
-  recomendado: { titulo: "Recomendado", texto: "Lo que más ahorra tiempo en el piso y reduce vencidos.", encendidas: ["clienta", "qr", "abonos", "lote", "estante"] },
+  recomendado: { titulo: "Recomendado", texto: "Lo que más ahorra tiempo en el piso y reduce vencidos.", encendidas: ["clienta", "qr", "abonos", "lote"] },
   completo: { titulo: "Completo", texto: "Todo encendido. Es el de fábrica.", encendidas: FUNCIONES_APARTADOS.map((f) => f.clave) },
 };
 

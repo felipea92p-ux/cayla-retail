@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArrowDown, ShieldCheck, ShoppingBag, Trash2, Wallet } from "lucide-react";
+import { ArrowDown, ShieldCheck, ShoppingBag, Trash2, Wallet } from "lucide-react";
 import { METODOS_PAGO, type MetodoPago } from "@cayla-retail/shared";
 import { money } from "@/lib/money";
 import { ICONO_METODO } from "@/components/punto-de-venta/iconoMetodo";
@@ -94,7 +94,6 @@ export function EntregarVista({
   const [detalle, setDetalle] = useState<ModoDetalle | null>(null);
   const conAbonos = encendida(apagadas, "abonos");
   const conEditar = encendida(apagadas, "editar");
-  const conEstante = encendida(apagadas, "estante");
   const ubicacion = { ubicacionId, etiqueta: ubicacionEtiqueta };
   const [entregado, setEntregado] = useState<{ apartado: Apartado; pagadoHoy: { metodo: string; monto: number }[]; vuelto: number; redondeo: number } | null>(null);
   // Entregar guarda en la tienda (cobra el saldo y cierra la venta): pide Responsable (ADR-0161), vacío en cada entrega
@@ -232,7 +231,7 @@ export function EntregarVista({
         <Volver onClick={() => elegir(null)} a="Volver a la lista de pendientes" className="self-start" />
 
         {/* La tarjeta dice quién, cuál y dónde (la Mínima): el nombre con el código del apartado al lado, como en la lista; debajo, cómo
-            va, por dónde se vendió y en qué estante está. Lo que se le puede hacer además de cobrarlo, en «Más acciones». */}
+            va y por dónde se vendió. Lo que se le puede hacer además de cobrarlo, en «Más acciones». */}
         <article className="ap-placa anim-revelar space-y-4 rounded-tarjeta border border-sand p-5">
           <div className="flex items-start gap-3">
             <AvatarPersona personaId={null} nombre={nombreParaIniciales(a)} />
@@ -244,11 +243,6 @@ export function EntregarVista({
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <EstadoChip {...estadoVisible(a, hoy)} />
                 <CanalChip a={a} className="max-w-full" />
-                {conEstante && a.estante && (
-                  <span className="inline-flex items-center gap-1 rounded-md vd-gota-chica px-2 py-0.5 font-mono text-sm">
-                    <Archive className="h-3 w-3" aria-hidden /> Estante {a.estante}
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -447,7 +441,6 @@ export function EntregarVista({
           cajaAbierta={cajaAbierta}
           puedeGestionar={puedeGestionar}
           conAbonos={conAbonos}
-          conEstante={conEstante}
           prendas={prendas}
           modoInicial={detalle}
           onEntregar={() => setDetalle(null)}

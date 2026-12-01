@@ -732,17 +732,13 @@ select s.estado, s.adelanto, (:'r'::jsonb ->> 'aviso') is null,
   (x) => x === "devuelta|60.00|t|0");
 
 // ---------------------------------------------------------------------------
-// Estante (20260927110000): un lugar por apartado abierto, el más bajo libre
+// Sin estante (20261130202000, ADR-0726): el disparador que ponía «A-01, A-02…» está apagado; un apartado nace sin estante
 // ---------------------------------------------------------------------------
-exito("estante: dos apartados abiertos, dos lugares distintos; al entregar uno, su lugar lo toma el siguiente",
-  `${preparar(FELIPE)}${separar({ como: "s1" })}${separar({ como: "s2" })}
-select estante as e1 from retail.separaciones where id = :'s1' \\gset
-select estante as e2 from retail.separaciones where id = :'s2' \\gset
-select retail.entregar_separacion(:'s1', jsonb_build_array(jsonb_build_object('metodo', 'yape', 'monto', :'precio'::numeric - 50))) as _v \\gset
-${separar({ como: "s3" })}
-select :'e1' ~ '^A-[0-9]{2}$', :'e1' <> :'e2', (select estante from retail.separaciones where id = :'s3') = :'e1',
-       (select estante from retail.buscar_separaciones(:'ubic', :'s2'::text)) = :'e2';`,
-  (x) => x === "t|t|t|t");
+exito("sin estante: un apartado nuevo nace sin número de estante y buscar_separaciones lo devuelve vacío",
+  `${preparar(FELIPE)}${separar({ como: "s1" })}
+select (select estante from retail.separaciones where id = :'s1') is null,
+       (select estante from retail.buscar_separaciones(:'ubic', :'s1'::text)) is null;`,
+  (x) => x === "t|t");
 
 // ---------------------------------------------------------------------------
 // Historial por fecha (20261010180000): el rango acota lo cerrado; lo que espera algo sale siempre
@@ -882,7 +878,7 @@ select retail.separar_pedido_para_apartar(:'ped', jsonb_build_object(
   'p_ubicacion_id', :'ubic', 'p_items', ${items(1)}, 'p_pagos', ${pagos(["yape", 30])},
   'p_clienta_nombres', 'Ana', 'p_clienta_apellidos', 'Lozano', 'p_clienta_celular', '987111222', 'p_devolucion_medio', 'yape')) as sep2 \\gset
 select pe.estado, pe.separacion_id = :'sep2', (select estado from retail.apartados where id = pe.apartado_id),
-       (select s.estado || ':' || s.adelanto || ':' || (s.estante is not null) from retail.separaciones s where s.id = :'sep2'),
+       (select s.estado || ':' || s.adelanto || ':' || (s.estante is null) from retail.separaciones s where s.id = :'sep2'),
        (select count(*) from retail.fn_verificar_separaciones()), (select count(*) from retail.fn_verificar_apartados())
   from retail.separacion_pedidos pe where pe.id = :'ped';`,
   (x) => x === "apartado|t|liberado|abierta:30.00:true|0|0");
