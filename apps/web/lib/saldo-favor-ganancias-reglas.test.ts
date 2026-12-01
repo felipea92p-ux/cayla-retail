@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { informeDeGanancias, lecturaDeGanancias, notaDelSaldo, partesDeGanancias } from "./estados-ganancias";
-import { solesCentimos } from "./flujo-caja-reglas";
+import { informeDeGanancias, lecturaDeGanancias, notaDelContador, partesDeGanancias } from "./estados-ganancias";
+import { solesCentimos, soles as solesEntero } from "./flujo-caja-reglas";
 import { periodoDe } from "./estados-periodo";
-import { resultadoConSaldo, saldoQueCubre } from "./saldo-favor-ganancias-reglas";
+import { resultadoConSaldo, saldoDelMes, saldoQueCubre } from "./saldo-favor-ganancias-reglas";
 import type { FilaER } from "./resultados-reglas";
 
 // ADR-0729: lo que paga el saldo a favor de IGV va DEBAJO del resultado del contador, que no cambia.
@@ -53,11 +53,37 @@ describe("Ganancias con saldo a favor", () => {
   it("sin saldo no se dibujan", () => {
     expect(informe(null).filas.some((f) => f.clave === "saldo_favor" || f.clave === "caja")).toBe(false);
   });
-  it("la nota dice la cifra de la caja, y la grande sigue siendo la del contador", () => {
+  it("la cifra grande es la de la caja y la nota dice la del contador", () => {
     const l = lecturaDeGanancias(fila(), null, NOV, undefined, saldo);
+    expect(l.valor).toBe(-9848.26);
+    expect(l.mal).toBe(true);
+    expect(l.frase.startsWith("En la caja, perdiste en noviembre")).toBe(true);
+    expect(l.frase).toContain(`faltaron ${solesEntero(9)}`);
+    expect(l.nota?.startsWith(notaDelContador(-29573.06, saldo))).toBe(true);
+    expect(notaDelContador(-29573.06, saldo)).toBe(`Para el contador perdiste ${solesCentimos(29573.06)}: tu saldo a favor paga ${solesCentimos(19724.8)} de IGV.`);
+  });
+  it("con lo que pagó el saldo, puede ganar en la caja", () => {
+    const l = lecturaDeGanancias(fila({ resultado: -1000 }), null, NOV, undefined, saldo);
+    expect(l.valor).toBe(18724.8);
+    expect(l.frase.startsWith("En la caja, ganaste")).toBe(true);
+  });
+  it("el chip compara caja contra caja; sin saldo el mes de antes, su caja es su libro", () => {
+    const antes = fila({ resultado: -20000 });
+    expect(lecturaDeGanancias(fila(), antes, NOV, undefined, saldo, { usado: 15000, queda: 0 }).chip?.texto).toContain(`${solesCentimos(4848.26)} menos`);
+    expect(lecturaDeGanancias(fila(), antes, NOV, undefined, saldo, null).chip?.texto).toContain(`${solesCentimos(10151.74)} más`);
+  });
+  it("en el mes en curso no compara: lo de antes es «a esta fecha» y el saldo es del mes entero", () => {
+    const enCurso = periodoDe("2026-11-01", "2026-11-20", "2026-11-20");
+    expect(lecturaDeGanancias(fila(), fila(), enCurso, null, saldo, null).chip).toBeNull();
+  });
+  it("sin saldo todo queda como el libro", () => {
+    const l = lecturaDeGanancias(fila(), null, NOV);
     expect(l.valor).toBe(-29573.06);
-    expect(l.nota?.startsWith(notaDelSaldo(-29573.06, saldo))).toBe(true);
-    expect(notaDelSaldo(-29573.06, saldo)).toBe(`Tu saldo a favor paga ${solesCentimos(19724.8)} de ese IGV: en la caja, faltan ${solesCentimos(9848.26)}.`);
-    expect(notaDelSaldo(-1000, saldo)).toContain(`te quedan ${solesCentimos(18724.8)}`);
+    expect(l.frase.startsWith("Perdiste")).toBe(true);
+  });
+  it("saldoDelMes lee el mes del historial con su IGV de comprobantes como tope", () => {
+    const h = [{ mes: "2026-10", saldoAnterior: 62035, saldoAFavor: 41878, debito: 20501.26 }];
+    expect(saldoDelMes(h, "2026-10")).toEqual({ usado: 20157, queda: 41878 });
+    expect(saldoDelMes(h, "2026-09")).toBeNull();
   });
 });
