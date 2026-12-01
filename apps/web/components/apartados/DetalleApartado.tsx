@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useReducer, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, Bookmark, CalendarClock, MapPin, MessageCircle, ShoppingBag, Truck, Undo2, Unlock, Wallet } from "lucide-react";
+import { Bookmark, CalendarClock, MapPin, MessageCircle, ShoppingBag, Truck, Undo2, Unlock, Wallet } from "lucide-react";
 import { money } from "@/lib/money";
 import type { VarianteBusqueda } from "@/components/PuntoDeVenta";
 import { ICONO_METODO } from "@/components/punto-de-venta/iconoMetodo";
@@ -63,7 +63,6 @@ export function DetalleApartadoModal({
   cajaAbierta,
   puedeGestionar,
   conAbonos,
-  conEstante,
   prendas,
   modoInicial = "ver",
   alCerrarEnfocar,
@@ -78,7 +77,6 @@ export function DetalleApartadoModal({
   puedeGestionar: boolean;
   /** La tienda no apagó «Abonos a cuenta» en Opciones. */
   conAbonos: boolean;
-  conEstante: boolean;
   prendas: VarianteBusqueda[];
   /** Desde el botón «Aplazar» de la fila se abre directo en ese modo, y al terminar o cancelar se cierra. */
   modoInicial?: ModoDetalle;
@@ -133,7 +131,6 @@ export function DetalleApartadoModal({
             fallo={Boolean(lectura?.fallo) && !leyendo}
             puedeGestionar={puedeGestionar}
             conAbonos={conAbonos}
-            conEstante={conEstante}
             prendas={prendas}
             onAbonar={() => setModo("abonar")}
             onAplazar={() => setModo("aplazar")}
@@ -154,7 +151,6 @@ function VistaDetalle({
   fallo,
   puedeGestionar,
   conAbonos,
-  conEstante,
   prendas,
   onAbonar,
   onAplazar,
@@ -168,7 +164,6 @@ function VistaDetalle({
   fallo: boolean;
   puedeGestionar: boolean;
   conAbonos: boolean;
-  conEstante: boolean;
   prendas: VarianteBusqueda[];
   onAbonar: () => void;
   onAplazar: () => void;
@@ -215,11 +210,6 @@ function VistaDetalle({
           ))}
         </dl>
         <BarraAvance pct={(Math.min(a.adelanto, a.total) / a.total) * 100} decorativa />
-        {conEstante && a.estante && abierto && (
-          <p className="inline-flex items-center gap-1 rounded-md vd-gota-chica px-2 py-0.5 font-mono text-xs text-tinta/80">
-            <Archive className="h-3 w-3" aria-hidden /> Estante {a.estante}
-          </p>
-        )}
       </section>
 
       {/* ADR-0607: la venta de un canal online dice por dónde se vendió y cómo se entrega (a dónde va, si es un envío). */}

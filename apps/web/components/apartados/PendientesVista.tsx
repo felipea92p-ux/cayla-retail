@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Archive, Check, ClipboardList, MessageCircle, SearchX } from "lucide-react";
+import { Check, ClipboardList, MessageCircle, SearchX } from "lucide-react";
 import { money } from "@/lib/money";
 import type { VarianteBusqueda } from "@/components/PuntoDeVenta";
 import { coincide, colaPorAvisar, encendida, paraQuienPedido, textoEstadoPedido, type Apartado, type AvisoApartado, type PedidoApartado } from "@/lib/separaciones-reglas";
@@ -89,7 +89,6 @@ export function PendientesVista({
 }) {
   const porVariante = useMemo(() => new Map(prendas.map((p) => [p.varianteId, p])), [prendas]);
   const ubicacion = { ubicacionId, etiqueta: ubicacionEtiqueta };
-  const conEstante = encendida(apagadas, "estante");
   const conLote = encendida(apagadas, "lote");
   const conAbonos = encendida(apagadas, "abonos");
   const conOtraSede = encendida(apagadas, "otra_sede");
@@ -201,24 +200,6 @@ export function PendientesVista({
         textosOrden: { asc: "Le falta menos primero", desc: "Le falta más primero" },
       },
     ];
-    if (conEstante) {
-      const ficha = (a: Apartado) =>
-        a.estante ? (
-          <span className="inline-flex items-center gap-1 rounded-sm vd-gota-chica px-1.5 font-mono text-sm text-tinta">
-            <Archive className="h-3 w-3" aria-hidden /> {a.estante}
-          </span>
-        ) : null;
-      cols.push({
-        clave: "estante",
-        titulo: "Estante",
-        tipo: "texto",
-        valor: ({ a }) => a.estante,
-        ancho: "7rem",
-        seVa: 840,
-        celda: ({ a }) => ficha(a) ?? <span className="text-tenue">—</span>,
-        resumen: ({ a }) => ficha(a),
-      });
-    }
     cols.push({
       clave: "accion",
       titulo: "",
@@ -230,7 +211,7 @@ export function PendientesVista({
       celda: (f) => accionDe(f),
     });
     return cols;
-  }, [porVariante, conEstante, conCanal, canales, accionDe, puedeGestionar]);
+  }, [porVariante, conCanal, canales, accionDe, puedeGestionar]);
 
   // De fábrica, lo urgente primero (por devolver, vencido, por vencer, a tiempo): el orden de la columna «Estado».
   const ordenar = useMemo(
@@ -384,7 +365,6 @@ export function PendientesVista({
           cajaAbierta={cajaAbierta}
           puedeGestionar={puedeGestionar}
           conAbonos={conAbonos}
-          conEstante={conEstante}
           prendas={prendas}
           modoInicial="ver"
           alCerrarEnfocar={filaQueAbrio}
