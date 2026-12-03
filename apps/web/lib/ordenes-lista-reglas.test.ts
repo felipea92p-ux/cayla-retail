@@ -113,7 +113,7 @@ describe("filaDeLaLista — una orden en una fila, con las reglas de su página"
   });
   it("con todas las fases hechas está «lista»: cuenta en la última, no marca días y dice que todo está listo", () => {
     const f = fila({ fases: [hecha("corte", 10), hecha("costura", 30), hecha("acabado", 60)] });
-    expect(f).toMatchObject({ lista: true, grupo: "acabado", dias: null, quien: "Taller · todas las fases listas", chip: { texto: "Lista para pasar al stock", tono: "verde" } });
+    expect(f).toMatchObject({ lista: true, grupo: "acabado", dias: null, quien: "Taller · todas las fases listas", chip: { texto: "Lista para guardar", tono: "verde" } });
   });
   it("la entrega pasada se lee como una causa con su porqué, y la fecha dice «ayer»", () => {
     const f = fila({ orden: { fecha_entrega: "2026-10-18" } });
@@ -126,13 +126,13 @@ describe("filaDeLaLista — una orden en una fila, con las reglas de su página"
       insumos: [{ id: "i-1", insumo_id: "ins-1", nombre: "Lino", tipo: "tela", unidad: "metro", color_codigo: null, color_nombre: null, consumo_por_prenda: 1.5, cantidad_plan: 72, usado: 0, saldo: 28 }],
     });
     expect(sinTela.causas.map((c) => c.clave)).toEqual(["tela_no_llega"]);
-    const parada = fila({ fases: [fase("corte", 10, { actual: true, entrada: 48 }), fase("costura", 30), fase("acabado", 60)], linea_de_tiempo: [{ id: "e", cuando: "2026-10-13T14:05:00+00:00", tipo: "apertura" }] });
+    const parada = fila({ fases: [fase("corte", 10, { actual: true, entrada: 48 }), fase("costura", 30), fase("acabado", 60)], linea_de_tiempo: [{ id: "e", cuando: "2026-10-12T14:05:00+00:00", tipo: "apertura" }] });
     expect(parada.causas.map((c) => c.clave)).toContain("sin_moverse");
     expect(fila().causas).toEqual([]);
   });
   it("una terminada dice cuántas salieron buenas y desde cuándo está en el stock; una muestra, que no entra; no tiene días ni «pide algo»", () => {
     const terminada = fila({ orden: { estado: "terminada", cantidad_buenas: 45, inventariado_at: "2026-10-12T20:00:00+00:00" }, fases: [hecha("corte", 10), hecha("costura", 30), hecha("acabado", 60)] });
-    expect(terminada).toMatchObject({ estado: "terminada", cuantas: 45, grupo: null, dias: null, causas: [], chip: { texto: "Pasó al stock" }, cierre: "45 buenas de 48 · en el stock desde el lun 12 oct", quien: "45 buenas de 48 · en el stock desde el lun 12 oct" });
+    expect(terminada).toMatchObject({ estado: "terminada", cuantas: 45, grupo: null, dias: null, causas: [], chip: { texto: "Guardada en el Taller" }, cierre: "45 buenas de 48 · guardadas en el Taller el lun 12 oct", quien: "45 buenas de 48 · guardadas en el Taller el lun 12 oct" });
     const muestra = fila({ orden: { estado: "terminada", es_muestra: true, cantidad_buenas: 3, cantidad_plan: 3 } });
     expect(muestra.cierre).toBe("3 buenas de 3 · muestra, no entra al stock");
   });
@@ -157,9 +157,9 @@ describe("la fila, dato por dato: ninguna pieza junta dos datos con un punto med
     expect(sinRegistrar.donde.lineas).toEqual(["Afuera, falta registrar con quién"]);
   });
   it("lista para el stock, terminada y anulada: lo que dice la página, y lo del cierre en líneas aparte", () => {
-    expect(fila({ fases: [hecha("corte", 10), hecha("costura", 30), hecha("acabado", 60)] }).donde).toEqual({ fase: "Lista para pasar al stock", tono: "verde", lineas: ["En el Taller"] });
+    expect(fila({ fases: [hecha("corte", 10), hecha("costura", 30), hecha("acabado", 60)] }).donde).toEqual({ fase: "Lista para guardar", tono: "verde", lineas: ["En el Taller"] });
     const terminada = fila({ orden: { estado: "terminada", cantidad_buenas: 45, inventariado_at: "2026-10-12T20:00:00+00:00" }, fases: [hecha("corte", 10), hecha("costura", 30), hecha("acabado", 60)] });
-    expect(terminada.donde).toEqual({ fase: "Pasó al stock", tono: "verde", lineas: ["45 buenas de 48", "En el stock desde el lun 12 oct"] });
+    expect(terminada.donde).toEqual({ fase: "Guardada en el Taller", tono: "verde", lineas: ["45 buenas de 48", "Guardadas en el Taller el lun 12 oct"] });
     const anulada = fila({ orden: { estado: "anulada", nota: "se abrió por error" } });
     expect(anulada.donde).toEqual({ fase: "Anulada", tono: "neutro", lineas: ["Se abrió el mar 13 oct", "Se abrió por error"] });
   });
@@ -183,8 +183,8 @@ describe("la fila, dato por dato: ninguna pieza junta dos datos con un punto med
     expect(atrasada.atencion).toEqual([{ clave: "entrega_pasada", insignia: "Atrasada", motivo: "Debía entregarse el jue 15 oct" }]);
     const sinTela = fila({ fases: enCorte, insumos: [LINO] });
     expect(sinTela.atencion).toEqual([{ clave: "tela_no_llega", insignia: "Falta tela", motivo: "Faltan 44 m de lino" }]);
-    const parada = fila({ fases: enCorte, linea_de_tiempo: [{ id: "e", cuando: "2026-10-13T14:05:00+00:00", tipo: "apertura" }] });
-    expect(parada.atencion).toEqual([{ clave: "sin_moverse", insignia: "Sin moverse", motivo: "6 días sin que nadie anote nada" }]);
+    const parada = fila({ fases: enCorte, linea_de_tiempo: [{ id: "e", cuando: "2026-10-12T14:05:00+00:00", tipo: "apertura" }] });
+    expect(parada.atencion).toEqual([{ clave: "sin_moverse", insignia: "Sin moverse", motivo: "7 días sin que nadie anote nada" }]);
   });
   it("si lo que falta son solo avíos lo dice, y con varios insumos nombra el primero y cuenta los demás", () => {
     const BOTON = { ...LINO, id: "i-2", insumo_id: "ins-2", nombre: "Botón nácar", tipo: "avio", unidad: "unidad", consumo_por_prenda: 4, cantidad_plan: 192, saldo: 100 };
@@ -202,7 +202,7 @@ describe("la fila, dato por dato: ninguna pieza junta dos datos con un punto med
     expect(dosColores.motivo).not.toContain("·");
   });
   it("la atención nunca dice más ni menos que la página: una causa por cada una de `rojoDeLaOrden`, en su orden", () => {
-    const f = fila({ orden: { fecha_entrega: "2026-10-15" }, fases: enCorte, insumos: [LINO], linea_de_tiempo: [{ id: "e", cuando: "2026-10-13T14:05:00+00:00", tipo: "apertura" }] });
+    const f = fila({ orden: { fecha_entrega: "2026-10-15" }, fases: enCorte, insumos: [LINO], linea_de_tiempo: [{ id: "e", cuando: "2026-10-12T14:05:00+00:00", tipo: "apertura" }] });
     expect(f.atencion.map((a) => a.clave)).toEqual(f.causas.map((c) => c.clave));
     expect(f.atencion).toHaveLength(3);
   });
@@ -239,13 +239,13 @@ describe("la franja «dónde está cada orden»", () => {
   it("cada orden abierta está en un solo tramo: su fase o, con todo hecho, «listas»; una cerrada, en ninguno", () => {
     expect(filas.map(tramoDe)).toEqual(["corte", "corte", "costura", "listas", null]);
   });
-  it("«Todas» cuenta las abiertas (lotes y muestras) y sus prendas; después cada fase en el orden de la ruta y «Listas para el stock» al final", () => {
+  it("«Todas» cuenta las abiertas (lotes y muestras) y sus prendas; después cada fase en el orden de la ruta y «Listas para guardar» al final", () => {
     const camino = caminoDeLasOrdenes(filas);
     expect(camino.todas).toEqual({ ordenes: 4, prendas: "174 prendas" });
     expect(camino.tramos).toEqual([
       { clave: "corte", titulo: "Por cortar", ordenes: 2, prendas: "90 prendas", atencion: true },
       { clave: "costura", titulo: "En costura", ordenes: 1, prendas: "48 prendas", atencion: false },
-      { clave: "listas", titulo: "Listas para el stock", ordenes: 1, prendas: "36 prendas", atencion: false },
+      { clave: "listas", titulo: "Listas para guardar", ordenes: 1, prendas: "36 prendas", atencion: false },
     ]);
   });
   it("los tramos suman lo que dice «Todas»: la lista no se cuenta además en su última fase", () => {
@@ -259,7 +259,7 @@ describe("la franja «dónde está cada orden»", () => {
       tramos: [
         { clave: "corte", titulo: "Por cortar", ordenes: 0, prendas: "Ninguna", atencion: false },
         { clave: "costura", titulo: "En costura", ordenes: 0, prendas: "Ninguna", atencion: false },
-        { clave: "listas", titulo: "Listas para el stock", ordenes: 0, prendas: "Ninguna", atencion: false },
+        { clave: "listas", titulo: "Listas para guardar", ordenes: 0, prendas: "Ninguna", atencion: false },
       ],
     });
     const enBordado = fila({ orden: { id: "e", numero: 8, numero_texto: "OP-000008", cantidad_plan: 1 }, fases: [hecha("corte", 10, 1), fase("bordado", 20, { actual: true, entrada: 1 }), fase("costura", 30), fase("acabado", 60)] });
@@ -285,7 +285,7 @@ describe("una fase que se marca (Ploteo) en la fila de la lista", () => {
     const marcado = fila({ fases: NUEVA(ploteo({ estado: "hecha", actual: false, empezada: true, marcada: true })).map((f) => (f.clave === "corte" ? { ...f, actual: true, estado: "en_curso", empezada: true, hechas: 10 } : f)) });
     expect(marcado).toMatchObject({ grupo: "corte", chip: { texto: "En corte" } });
     const todas = fila({ fases: [ploteo({ actual: false }), ...["corte", "habilitado", "costura", "limpieza_revision", "planchado", "etiquetado_embolsado"].map((c, i) => hecha(c, [10, 15, 30, 55, 65, 70][i]))] });
-    expect(todas).toMatchObject({ lista: true, grupo: "etiquetado_embolsado", quien: "Taller · todas las fases listas", chip: { texto: "Lista para pasar al stock" } });
+    expect(todas).toMatchObject({ lista: true, grupo: "etiquetado_embolsado", quien: "Taller · todas las fases listas", chip: { texto: "Lista para guardar" } });
   });
 });
 

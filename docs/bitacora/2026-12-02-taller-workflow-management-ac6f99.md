@@ -1,0 +1,9 @@
+## 2026-12-02 (El Taller: el flujo de hoy y cómo ordenan producción y almacén los programas líderes)
+Qué hice: medí el Taller en producción (solo lectura) y armé `docs/investigacion/2026-12-02-taller-produccion-y-almacen/`: el flujo actual (`00-flujo-actual.md`), tres frentes de investigación de afuera (control de órdenes, almacén y reparto a tiendas, venta mayorista) y el informe con 7 pasos de adopción.
+Por qué así: lo de adentro de la orden (pasos, servicios, tela, costeo) ya estaba estudiado en octubre; lo nuevo era qué pasa DESPUÉS de «Pasar al stock», y ahí los datos mostraron el hueco: 139 prendas de 3 modelos nuevos quietas 27 días en el Taller, porque el motor solo repone lo que ya se vende.
+Felipe se lleva: el sistema sabe fabricar y reponer, pero no hace la primera distribución de un modelo nuevo; para construirla faltan tres números suyos (qué sede recibe primero, cuántas por talla, cuánto se queda en el Taller).
+
+## 2026-12-03 (El Taller, paso 1: «Guardar en el almacén del Taller»)
+Qué hice: «Pasar al stock» pasó a llamarse «Guardar en el almacén del Taller» en el botón, la hoja, el chip, el tramo de la lista, los avisos y la guía; el botón sale también en el último paso de la ruta, donde se tocó «Terminé», y el aviso de orden quieta subió de 4 a 7 días. Lo vi en local a 1440 y 375 px: con los tres pasos de la OP-379 anotados, el botón sale en el último paso y en la cabecera, y la hoja se abrió y se cerró sin guardar.
+Por qué así: la OP-6 quedó 15 días sin cerrar porque «stock» se leía como «mandar a una sede»; el aviso ya existía, el problema era la palabra. Una sola pieza (`GuardarEnElAlmacen`) sirve a la cabecera y al paso, y la base no se tocó.
+Felipe se lleva: guardar deja las prendas en el Taller y no las manda a ninguna sede; repartirlas sigue siendo un traslado, y la propuesta de a qué sede va cada una es el paso 4.

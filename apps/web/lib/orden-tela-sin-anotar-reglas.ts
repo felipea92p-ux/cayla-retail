@@ -34,7 +34,7 @@ export type AvisoTelaSinAnotar = {
 
 const nombres = (lista: readonly string[]) => (lista.length < 2 ? (lista[0] ?? "") : `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}`);
 
-/** El aviso de la hoja «Pasar al stock», o `null` si no corresponde (nada sin anotar, o una muestra). */
+/** El aviso de la hoja «Guardar en el almacén del Taller», o `null` si no corresponde (nada sin anotar, o una muestra). */
 export function avisoTelaSinAnotar(insumos: readonly InsumoPagina[], esMuestra: boolean): AvisoTelaSinAnotar | null {
   if (esMuestra) return null;
   const telas = telasSinAnotar(insumos);
@@ -42,8 +42,8 @@ export function avisoTelaSinAnotar(insumos: readonly InsumoPagina[], esMuestra: 
   const quienes = nombres([...new Set(telas.map((t) => t.nombre))]);
   const texto =
     telas.length === 1
-      ? `Falta anotar la tela de este lote (${quienes}): sin ella no pasa al stock, porque el costo por prenda saldría sin tela.`
-      : `Falta anotar las telas de este lote (${quienes}): sin ellas no pasa al stock, porque el costo por prenda saldría sin tela.`;
+      ? `Falta anotar la tela de este lote (${quienes}): sin ella no se puede guardar en el almacén, porque el costo por prenda saldría sin tela.`
+      : `Falta anotar las telas de este lote (${quienes}): sin ellas no se puede guardar en el almacén, porque el costo por prenda saldría sin tela.`;
   return { insumoId: telas[0].insumoId, texto };
 }
 
@@ -70,7 +70,7 @@ export function avisoSinTelaDeclarada(insumos: readonly InsumoPagina[], esMuestr
  */
 export function frenoSinTelaDeclarada(insumos: readonly InsumoPagina[], esMuestra: boolean, yaEstaba: boolean): AvisoSinTelaDeclarada | null {
   if (yaEstaba || avisoSinTelaDeclarada(insumos, esMuestra) === null) return null;
-  return { texto: "Esta orden no declaró qué tela lleva: sin ella no pasa al stock, porque el costo por prenda saldría sin tela." };
+  return { texto: "Esta orden no declaró qué tela lleva: sin ella no se puede guardar en el almacén, porque el costo por prenda saldría sin tela." };
 }
 
 /**

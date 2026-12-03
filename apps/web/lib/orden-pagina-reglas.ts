@@ -49,8 +49,14 @@ export const RPC_ANULAR_PRODUCCION = "anular_produccion";
 export const RPC_REVERTIR_PRODUCCION = "revertir_produccion";
 export const RPC_GUARDAR_INSUMOS_ORDEN = "guardar_insumos_orden";
 
-/** Días sin que nadie anote nada para que la orden pida atención (ADR-0400, «Pantallas» punto 1). */
-export const DIAS_SIN_MOVERSE = 4;
+/** Días sin que nadie anote nada para que la orden pida atención (ADR-0400, «Pantallas» punto 1; 4 → 7 por Felipe, ADR-0730 decisión 1). */
+export const DIAS_SIN_MOVERSE = 7;
+
+/**
+ * El nombre del botón que cierra la orden y guarda las prendas buenas en el almacén del Taller (antes «Pasar al stock»; ADR-0730, decisión 2: Felipe lo
+ * leía como «mandar a una sede» y por eso la OP-6 quedó sin cerrar). Guardar no es repartir: la prenda queda en el Taller hasta que un traslado la lleva.
+ */
+export const TEXTO_GUARDAR_EN_EL_ALMACEN = "Guardar en el almacén del Taller";
 
 // ---------- Lo que la página lee ----------
 
@@ -666,11 +672,11 @@ export function textoSeVende(precio: number | null): string | null {
 
 export type EstadoDeLaOrden = { texto: string; tono: "pizarra" | "verde" | "neutro" | "ambar" };
 
-/** Dónde está la orden, en un chip: «En costura · afuera», «Lista para pasar al stock», «Pasó al stock», «Anulada». */
+/** Dónde está la orden, en un chip: «En costura · afuera», «Lista para guardar», «Guardada en el Taller», «Anulada» (ADR-0730: «stock» se leía como «mandar a una sede»). */
 export function estadoDeLaOrden(o: OrdenPagina["orden"], fases: readonly FasePagina[]): EstadoDeLaOrden {
   if (o.estado === "anulada") return { texto: "Anulada", tono: "neutro" };
-  if (o.estado === "terminada") return { texto: "Pasó al stock", tono: "verde" };
-  if (todasLasQueCuentanHechas(fases)) return { texto: "Lista para pasar al stock", tono: "verde" };
+  if (o.estado === "terminada") return { texto: "Guardada en el Taller", tono: "verde" };
+  if (todasLasQueCuentanHechas(fases)) return { texto: "Lista para guardar", tono: "verde" };
   const actual = fases.find((f) => f.actual) ?? null;
   if (!actual) return { texto: "En proceso", tono: "pizarra" };
   return { texto: `En ${actual.nombre.toLocaleLowerCase("es")}${actual.quien === "servicio" ? " · afuera" : ""}`, tono: "pizarra" };
@@ -720,7 +726,7 @@ export function cifrasDeLaOrden(p: OrdenPagina, hoy: string): CifrasDeLaOrden {
 
 /**
  * ¿Terminaron todas las fases que cuentan prendas? Una fase que se MARCA (Ploteo) no bloquea el paso al stock aunque nadie la marcó: la base solo mira lo terminado en la
- * ÚLTIMA fase (`cerrar_produccion`), y un modelo que se repite no vuelve a plotear. Es la misma regla de «Lista para pasar al stock» en la página y en la lista.
+ * ÚLTIMA fase (`cerrar_produccion`), y un modelo que se repite no vuelve a plotear. Es la misma regla de «Lista para guardar» en la página y en la lista.
  */
 export function todasLasQueCuentanHechas(fases: readonly FasePagina[]): boolean {
   const cuentan = fases.filter((f) => !f.hito);
@@ -832,9 +838,19 @@ export function queSigue(fases: readonly FasePagina[], estado: EstadoOrden): Sig
   return { fase: actual, accion: porMandar(actual) > 0 ? "salida" : "nada" };
 }
 
+/**
+ * ¿El paso abierto de la ruta ofrece «Guardar en el almacén del Taller»? Sí en el ÚLTIMO paso, apenas todas las fases que cuentan terminaron y para quien puede operar la orden
+ * (ADR-0730, decisión 2: «se ofrece en el momento en que alguien del Taller marca el último paso»). Es el mismo momento en que la cabecera muestra el botón (`queSigue`).
+ */
+export function ofreceGuardarEnElPaso(fase: Pick<FasePagina, "id">, p: Pick<OrdenPagina, "fases" | "orden" | "permisos">): boolean {
+  if (!p.permisos.puedeOperar) return false;
+  const sigue = queSigue(p.fases, p.orden.estado);
+  return sigue.accion === "pasar_al_stock" && sigue.fase?.id === fase.id;
+}
+
 /** Lo que sigue, dicho como una frase: «Sigue: terminar el corte (faltan 30)». `null` si no hay nada que decir. */
 export function textoQueSigue(s: Siguiente, fases: readonly FasePagina[]): string | null {
-  if (s.accion === "pasar_al_stock") return "Sigue: pasar las prendas al stock del Taller.";
+  if (s.accion === "pasar_al_stock") return "Sigue: guardar las prendas en el almacén del Taller.";
   if (!s.fase) return null;
   const fase = s.fase.nombre.toLocaleLowerCase("es");
   switch (s.accion) {
@@ -1698,7 +1714,7 @@ function entradaDeCambio(c: CambioOrden, lineas: readonly LineaPagina[]): Entrad
     titulo = "Nota";
     detalle = c.texto;
   } else if (c.accion === "sin_tela") {
-    titulo = "Dejó pasar al stock sin tela";
+    titulo = "Dejó guardar sin tela";
   } else if (c.accion === "tipo") {
     ({ titulo, detalle } = entradaDeCambioDeTipo(c.pasoAMuestra, c.texto));
   } else if (c.accion === "plan") {
@@ -2022,7 +2038,7 @@ export function textoPrendasAfuera(a: PrendasAfuera): string {
   return `Hay ${cuantas(a.n, "prenda", "prendas")} de ${a.fase.nombre} afuera con ${a.servicio}: anota primero su vuelta (o los faltantes, con su motivo).`;
 }
 
-/** Lo terminado en la última fase, por talla y color (solo las que tienen algo): es lo máximo que puede entrar al stock y el valor de fábrica de «Pasar al stock». */
+/** Lo terminado en la última fase, por talla y color (solo las que tienen algo): es lo máximo que puede entrar al stock y el valor de fábrica de «Guardar en el almacén del Taller». */
 export function cantidadesTerminadas(fases: readonly FasePagina[]): Record<string, number> {
   const ultima = [...fases].sort((a, b) => a.secuencia - b.secuencia).at(-1);
   const salida: Record<string, number> = {};
@@ -2049,9 +2065,9 @@ export function problemasDeCierre(fases: readonly FasePagina[], lineas: readonly
   for (const l of lineas) {
     const n = celdaEntera(cantidades[l.varianteId]);
     const puede = tope[l.varianteId] ?? 0;
-    if (n > puede) problemas.push({ hint: "cierre_buenas_exceden", texto: `No puedes pasar al stock ${n} de ${nombreDe(l.varianteId)}: en ${ultima?.nombre ?? "la última fase"} se terminaron ${puede}.` });
+    if (n > puede) problemas.push({ hint: "cierre_buenas_exceden", texto: `No puedes guardar ${n} de ${nombreDe(l.varianteId)}: en ${ultima?.nombre ?? "la última fase"} se terminaron ${puede}.` });
   }
-  if (problemas.length === 0 && totalDeCierre(cantidades) === 0) return [{ hint: "cierre_sin_buenas", texto: "No salió ninguna prenda buena: si el lote se perdió, anula la orden en vez de pasarla al stock." }];
+  if (problemas.length === 0 && totalDeCierre(cantidades) === 0) return [{ hint: "cierre_sin_buenas", texto: "No salió ninguna prenda buena: si el lote se perdió, anula la orden en vez de guardarla." }];
   return problemas;
 }
 
@@ -2073,24 +2089,24 @@ export function resumenDeCierre(p: Pick<OrdenPagina, "fases" | "costos" | "permi
   return { buenas, segundas, faltantes, costoTotal, costoPorPrenda: costoTotal !== null && buenas > 0 ? Math.round((costoTotal / buenas) * 100) / 100 : null };
 }
 
-/** Lo que dice la hoja «Pasar al stock» sobre qué pasa con el stock al confirmar (la misma frase de siempre salvo que las prendas ya estuvieran registradas). */
+/** Lo que dice la hoja «Guardar en el almacén del Taller» sobre qué pasa con el stock al confirmar (la misma frase de siempre salvo que las prendas ya estuvieran registradas). */
 export function textoQuePasaConElStock(total: number, esMuestra: boolean, yaEstaba: boolean): string {
   if (esMuestra) return "La muestra se da por terminada";
   if (yaEstaba) return `${total === 1 ? "La prenda ya estaba registrada" : `Las ${total} prendas ya estaban registradas`}: no entra stock, la orden solo se cierra con su costo`;
-  return `Entran ${total} ${total === 1 ? "prenda" : "prendas"} al stock del Taller y cada talla queda en Movimientos`;
+  return `${total === 1 ? "Se guarda 1 prenda" : `Se guardan ${total} prendas`} en el almacén del Taller, sin ir todavía a ninguna sede, y cada talla queda en Movimientos`;
 }
 
-/** La casilla de la hoja «Pasar al stock» (solo un líder la cambia): para el caso de una orden que se abre después de que las prendas ya se cargaron en una sede. */
+/** La casilla de la hoja «Guardar en el almacén del Taller» (solo un líder la cambia): para el caso de una orden que se abre después de que las prendas ya se cargaron en una sede. */
 export const TEXTO_YA_ESTABA = {
   etiqueta: "Estas prendas ya estaban registradas en una sede",
   ayuda: "Márcala si ya las cargaste en una tienda (por ejemplo, como «Encontré prendas»). La orden se cierra con su costo, pero no suma al stock: así no se duplican. Solo un líder.",
-  avisoParaOtros: "Un líder marcó que estas prendas ya estaban registradas en una sede: al pasar la orden no se suma stock.",
+  avisoParaOtros: "Un líder marcó que estas prendas ya estaban registradas en una sede: al guardar la orden no se suma stock.",
 } as const;
 
-/** El aviso de éxito: «48 prendas de Pantalón Lía entraron al stock del Taller» (una muestra solo se da por terminada). */
+/** El aviso de éxito: «48 prendas de Pantalón Lía quedaron guardadas en el almacén del Taller» (una muestra solo se da por terminada). */
 export function textoPasasteAlStock(total: number, referencia: string, esMuestra: boolean, yaEstaba = false): string {
   if (!esMuestra && yaEstaba) return `Orden de ${referencia} cerrada: ${cuantas(total, "prenda", "prendas")} ya estaba${total === 1 ? "" : "n"} registrada${total === 1 ? "" : "s"}, no se sumó stock`;
-  return esMuestra ? `Muestra ${referencia} terminada` : `${cuantas(total, "prenda", "prendas")} de ${referencia} ${total === 1 ? "entró" : "entraron"} al stock del Taller`;
+  return esMuestra ? `Muestra ${referencia} terminada` : `${cuantas(total, "prenda", "prendas")} de ${referencia} ${total === 1 ? "quedó guardada" : "quedaron guardadas"} en el almacén del Taller`;
 }
 
 /** La tela y los avíos que vuelven al estante si se anula la orden: lo que ya se usó, una vez por insumo (el libro no sabe de colores: el usado es el mismo en cada fila de un insumo). */

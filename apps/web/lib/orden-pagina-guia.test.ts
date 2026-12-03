@@ -142,7 +142,7 @@ describe("camposDeCierre — la guía coincide con lo que cerrar_produccion exig
 
   it("recorre las combinaciones: «se puede confirmar» es exactamente «la base acepta»", () => {
     for (const total of [0, 1, 48]) {
-      for (const problemas of [[], ["No puedes pasar al stock 9 de Negro · 30: en Acabado se terminaron 8."]]) {
+      for (const problemas of [[], ["No puedes guardar 9 de Negro · 30: en Acabado se terminaron 8."]]) {
         for (const responsableListo of [true, false]) {
           expect(sePuedeConfirmar(camposDeCierre({ total, problemas, responsableListo })), `${total}/${problemas.length}/${responsableListo}`).toBe(laBaseAcepta(total, problemas, responsableListo));
         }
@@ -155,7 +155,7 @@ describe("camposDeCierre — la guía coincide con lo que cerrar_produccion exig
     expect(estadosDe(campos).cantidades).toBe("hecho");
   });
   it("lo que dice la guía de lo que falta es lo que dice la base: el primer problema, o cómo completar", () => {
-    expect(camposDeCierre({ total: 9, problemas: ["No puedes pasar al stock 9 de X: en Acabado se terminaron 8."], responsableListo: true })[0].pendiente).toBe("No puedes pasar al stock 9 de X: en Acabado se terminaron 8.");
+    expect(camposDeCierre({ total: 9, problemas: ["No puedes guardar 9 de X: en Acabado se terminaron 8."], responsableListo: true })[0].pendiente).toBe("No puedes guardar 9 de X: en Acabado se terminaron 8.");
     expect(camposDeCierre({ total: 0, problemas: [], responsableListo: true })[0].pendiente).toBe("Escribe cuántas salieron buenas en cada talla y color.");
   });
 });

@@ -87,7 +87,7 @@ export function avisosDeTelaCortada(filas: readonly TelaCortadaSinAnotar[]): Avi
         numeroTexto: num,
         href: `/produccion/ordenes/${num}`,
         titulo: `La ${num} ya cortó y no tiene su tela anotada`,
-        texto: `Hay ${cuales} en el estante, pero la orden no descontó nada: su costo sale sin tela y no puede pasar al stock. Abre la orden y anota cuánto quedó.`,
+        texto: `Hay ${cuales} en el estante, pero la orden no descontó nada: su costo sale sin tela y no se puede guardar en el almacén del Taller. Abre la orden y anota cuánto quedó.`,
       };
     });
 }

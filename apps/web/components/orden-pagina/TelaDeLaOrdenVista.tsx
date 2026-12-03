@@ -72,7 +72,7 @@ export function TelaDeLaOrdenVista({ datos, edicion = null, edicionFalla = false
             </button>
           }
         >
-          {datos.orden.esMuestra ? "De la muestra sale cuánta tela lleva el modelo: anótala para que la ficha aprenda." : "Sin ese dato no pasa al stock: el costo de la prenda saldría sin tela."}
+          {datos.orden.esMuestra ? "De la muestra sale cuánta tela lleva el modelo: anótala para que la ficha aprenda." : "Sin ese dato no se puede guardar en el almacén: el costo de la prenda saldría sin tela."}
         </Aviso>
       )}
       {filas.length === 0 ? (

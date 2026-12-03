@@ -66,7 +66,6 @@
       "Boton «prod-orden.cambiar-datos»",
       "Boton «prod-orden.cambiar-tipo»",
       "Boton «prod-orden.anular-orden»",
-      "Boton «prod-orden.pasar-al-stock»",
       "Boton «prod-orden.revertir»"
     ],
     "components/orden-pagina/AgregarPasoModal.tsx": [
@@ -189,6 +188,9 @@
       "button «+ Otra talla o color»",
       "button «{m}»",
       "CampoTexto «O cuéntalo con tus palabras»"
+    ],
+    "components/orden-pagina/GuardarEnElAlmacen.tsx": [
+      "Boton «{guia}»"
     ],
     "components/orden-pagina/LineaDeTiempo.tsx": [
       "Boton «prod-orden.nota»",

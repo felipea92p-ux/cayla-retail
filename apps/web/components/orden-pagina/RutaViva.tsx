@@ -12,6 +12,7 @@ import { MarcarFaseModal } from "@/components/orden-pagina/MarcarFaseModal";
 import { CambioConMotivoModal } from "@/components/orden-pagina/CambioConMotivoModal";
 import { AnularSalidaOVueltaModal } from "@/components/orden-pagina/AnularSalidaOVueltaModal";
 import { CorregirAnotacionModal } from "@/components/orden-pagina/CorregirAnotacionModal";
+import { GuardarEnElAlmacen } from "@/components/orden-pagina/GuardarEnElAlmacen";
 import { LapizEditar } from "@/components/ui/BotonEditar";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
@@ -19,6 +20,7 @@ import { Chip } from "@/components/ui/Chip";
 import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Vacio } from "@/components/ui/Vacio";
 import { BotonVerMas, FilasDeMas } from "@/components/ui/VerMas";
+import type { DatosEditarTela } from "@/lib/orden-tela-editar-reglas";
 import type { OpcionesNuevaOrden } from "@/lib/produccion";
 import type { Tolerado } from "@/lib/resultado";
 import {
@@ -33,6 +35,7 @@ import {
   faltaTerminar,
   faseAbiertaDeLaRuta,
   marcaVivaDeFase,
+  ofreceGuardarEnElPaso,
   previaQueCuenta,
   pasoAgregadoTarde,
   pasosAgregables,
@@ -71,8 +74,11 @@ export function RutaViva({
   izquierda,
   derecha,
   esLider = false,
+  edicion = null,
 }: {
   datos: OrdenPagina;
+  /** Lo que la hoja «Editar tela y avíos» necesita (la hoja de guardar la ofrece si la orden no declaró tela); null si la cuenta no puede editarla. */
+  edicion?: DatosEditarTela | null;
   /** Un líder ve «+ Agregar un paso» aunque el catálogo no tenga nada más que ofrecer: puede dar de alta «Otro proceso…» (ADR-0570, actividad 5). */
   esLider?: boolean;
   opciones: Tolerado<OpcionesNuevaOrden> | null;
@@ -207,6 +213,7 @@ export function RutaViva({
               datos={datos}
               hoy={hoy}
               esLider={esLider}
+              edicion={edicion}
               alAbrirHoja={(tipo) => setHoja({ tipo, faseId: abierta.id })}
               alCorregir={(entrada) => setHoja({ tipo: "corregir", faseId: abierta.id, entrada })}
             />
@@ -241,6 +248,7 @@ function PasoAbierto({
   datos,
   hoy,
   esLider,
+  edicion,
   alAbrirHoja,
   alCorregir,
 }: {
@@ -248,6 +256,7 @@ function PasoAbierto({
   datos: OrdenPagina;
   hoy: string;
   esLider: boolean;
+  edicion: DatosEditarTela | null;
   alAbrirHoja: (tipo: Exclude<Hoja["tipo"], "corregir">) => void;
   alCorregir: (entrada: EntradaDeTiempo) => void;
 }) {
@@ -261,6 +270,8 @@ function PasoAbierto({
   const registrar = puedeRegistrarQuien(fase, datos);
   const cambiar = registrar || puedeCambiarQuien(fase, datos);
   const quitar = puedeQuitarPaso(fase, datos);
+  // ADR-0730: al terminar el último paso, lo que sigue se ofrece aquí mismo, donde se tocó «Terminé», y no solo en la cabecera.
+  const guardar = ofreceGuardarEnElPaso(fase, datos);
   const servicio = fase.quien === "servicio";
   const estado = estadoEnRuta(fase);
   // ADR-0586: un paso que se olvidó y entró ya hecho lo dice, con su motivo al pasar el mouse (y completo en la historia).
@@ -332,8 +343,10 @@ function PasoAbierto({
         </Aviso>
       )}
       {soloLider && <p className="op-paso-detalle">{soloLider}</p>}
-      {(acciones.length > 0 || cambiar || quitar) && (
+      {guardar && <p className="op-paso-detalle">Todos los pasos están hechos.</p>}
+      {(acciones.length > 0 || cambiar || quitar || guardar) && (
         <div className="op-paso-acciones">
+          {guardar && <GuardarEnElAlmacen datos={datos} edicion={edicion} esLider={esLider} guia="prod-orden.guardar-paso" />}
           {acciones.includes("marcar") && (
             <Boton type="button" peso={peso} aria-haspopup="dialog" data-guia="prod-orden.marcar" onClick={() => alAbrirHoja("marcar")}>
               {fase.nombre} hecho

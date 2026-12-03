@@ -167,7 +167,7 @@ export function camposDeNota(e: EleccionAnulacion): CampoDeGuia[] {
 }
 
 export type EleccionCierre = {
-  /** Cuántas prendas buenas se pasan al stock en total. */
+  /** Cuántas prendas buenas se guardan en el almacén del Taller en total. */
   total: number;
   /** Lo que `problemasDeCierre` dice de lo escrito (vacío = la base lo aceptaría). */
   problemas: readonly string[];
@@ -177,13 +177,13 @@ export type EleccionCierre = {
   tela?: { hecho: boolean; pendiente: string } | null;
 };
 
-/** «Pasar al stock»: cuántas salieron buenas (precargado con lo terminado en la última fase), la tela si falta y quién lo anota. La guía y el botón dicen lo mismo que `cerrar_produccion`. */
+/** «Guardar en el almacén del Taller» (antes «Pasar al stock», ADR-0730): cuántas salieron buenas (precargado con lo terminado en la última fase), la tela si falta y quién lo anota. La guía y el botón dicen lo mismo que `cerrar_produccion`. */
 export function camposDeCierre(e: EleccionCierre): CampoDeGuia[] {
   const malas = e.total <= 0 || e.problemas.length > 0;
   return [
     { id: "cantidades", nombre: "Cuántas salieron buenas", requerido: true, hecho: !malas, pendiente: e.problemas[0] ?? "Escribe cuántas salieron buenas en cada talla y color." },
     ...(e.tela ? [{ id: "tela", nombre: "La tela", requerido: true, hecho: e.tela.hecho, pendiente: e.tela.pendiente }] : []),
-    { id: "quien", nombre: "Quién lo anota", requerido: true, hecho: e.responsableListo, pendiente: "Elige quién pasa esto al stock." },
+    { id: "quien", nombre: "Quién lo anota", requerido: true, hecho: e.responsableListo, pendiente: "Elige quién guarda esto en el almacén." },
   ];
 }
 

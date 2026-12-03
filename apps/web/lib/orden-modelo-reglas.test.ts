@@ -253,7 +253,7 @@ describe("frasesDelMolde", () => {
     expect(r.pregunta).toBe(true);
     expect(r.texto).toMatch(/^¿Se va a vender\? Para vender/);
     expect(r.texto).toMatch(/¿Es una prueba del modelo\? Muestra/);
-    expect(r.texto).toMatch(/entra al stock/);
+    expect(r.texto).toMatch(/se guarda en el almacén del Taller/);
     expect(r.texto).toMatch(/no entra al stock/);
     expect(r.texto).not.toMatch(/arranca como/);
   });
@@ -269,11 +269,11 @@ describe("frasesDelMolde", () => {
     expect(r.texto).toMatch(/Si se va a vender, elige Para vender/);
     expect(r.texto).not.toMatch(/arranca como/);
   });
-  it("un modelo nuevo con Lote elegido dice que se fabrica para vender y entra al stock", () => {
+  it("un modelo nuevo con Lote elegido dice que se fabrica para vender y se guarda en el almacén del Taller", () => {
     const r = frasesDelMolde({ tipo: "produccion", esNuevo: true, molde: { estado: "sin_historia" } });
     expect(r.pregunta).toBe(false);
     expect(r.texto).toMatch(/^Se fabrica para vender/);
-    expect(r.texto).toMatch(/entra al stock del Taller/);
+    expect(r.texto).toMatch(/se guarda en el almacén del Taller/);
     expect(r.texto).toMatch(/elige Muestra/);
   });
   it("con el molde listo lo dice y no pregunta", () => {

@@ -336,9 +336,9 @@ describe("la ficha", () => {
   it("dónde está la orden, en un chip", () => {
     const p = orden();
     expect(estadoDeLaOrden(p.orden, p.fases)).toEqual({ texto: "En costura · afuera", tono: "pizarra" });
-    expect(estadoDeLaOrden({ ...p.orden, estado: "terminada" }, p.fases).texto).toBe("Pasó al stock");
+    expect(estadoDeLaOrden({ ...p.orden, estado: "terminada" }, p.fases).texto).toBe("Guardada en el Taller");
     expect(estadoDeLaOrden({ ...p.orden, estado: "anulada" }, p.fases).texto).toBe("Anulada");
-    expect(estadoDeLaOrden(p.orden, p.fases.map((f) => ({ ...f, estado: "hecha" as const, actual: false }))).texto).toBe("Lista para pasar al stock");
+    expect(estadoDeLaOrden(p.orden, p.fases.map((f) => ({ ...f, estado: "hecha" as const, actual: false }))).texto).toBe("Lista para guardar");
   });
   it("las cifras de la cabecera: prendas por color, entrega en días y el costo solo si se ve", () => {
     const p = orden();
@@ -421,7 +421,7 @@ describe("las fases", () => {
   });
   it("textoQueSigue", () => {
     expect(textoQueSigue(queSigue(p.fases, "en_proceso"), p.fases)).toBe("Sigue: recibir costura de Confecciones del Norte (48 afuera).");
-    expect(textoQueSigue({ fase: acabado, accion: "pasar_al_stock" }, p.fases)).toBe("Sigue: pasar las prendas al stock del Taller.");
+    expect(textoQueSigue({ fase: acabado, accion: "pasar_al_stock" }, p.fases)).toBe("Sigue: guardar las prendas en el almacén del Taller.");
     expect(textoQueSigue({ fase: null, accion: "nada" }, p.fases)).toBeNull();
     const cortando: FasePagina = { ...corte, estado: "en_curso", actual: true, porVariante: corte.porVariante.map((v) => ({ ...v, hechas: 0, entrada: 9 })) };
     expect(textoQueSigue({ fase: cortando, accion: "terminar" }, [cortando])).toBe("Sigue: terminar corte (faltan 48).");
@@ -606,14 +606,16 @@ describe("rojoDeLaOrden — las tres causas, cada una con su porqué", () => {
     const sinServicio = orden({
       fases: [faseCruda({ clave: "corte", secuencia: 10, quien: "taller", estado: "hecha" }, { entrada: 9, hechas: 8 }), faseCruda({ clave: "costura", secuencia: 30, quien: "taller", estado: "en_curso", actual: true }, { entrada: 8, hechas: 2 }), faseCruda({ clave: "acabado", secuencia: 60, quien: "taller" })],
     });
-    const causa = rojoDeLaOrden(sinServicio, "2026-10-21").find((c) => c.clave === "sin_moverse");
-    expect(causa).toEqual({ clave: "sin_moverse", titulo: "5 días sin moverse", porque: "Hace 5 días que nadie anota nada en esta orden: lo último fue el vie 16 oct." });
-    expect(rojoDeLaOrden(sinServicio, "2026-10-19").map((c) => c.clave)).not.toContain("sin_moverse");
-    expect(rojoDeLaOrden(sinServicio, "2026-10-20").map((c) => c.clave)).toContain("sin_moverse");
-    // El servicio prometió para el mié 21: el 20 todavía está dentro de lo prometido.
-    expect(rojoDeLaOrden(orden(), "2026-10-20").map((c) => c.clave)).not.toContain("sin_moverse");
+    // Lo último se anotó el vie 16 oct: 6 días después todavía no pide nada; a los 7, sí (ADR-0730, decisión 1).
+    const causa = rojoDeLaOrden(sinServicio, "2026-10-23").find((c) => c.clave === "sin_moverse");
+    expect(causa).toEqual({ clave: "sin_moverse", titulo: "7 días sin moverse", porque: "Hace 7 días que nadie anota nada en esta orden: lo último fue el vie 16 oct." });
+    expect(rojoDeLaOrden(sinServicio, "2026-10-22").map((c) => c.clave)).not.toContain("sin_moverse");
+    expect(rojoDeLaOrden(sinServicio, "2026-10-23").map((c) => c.clave)).toContain("sin_moverse");
+    // El servicio prometió para el dom 25: el 24 (8 días sin anotar) todavía está dentro de lo prometido.
+    const promesaLarga = orden({ fases: (crudo().fases as Record<string, unknown>[]).map((f) => (f.clave === "costura" ? { ...f, fecha_prometida: "2026-10-25" } : f)) });
+    expect(rojoDeLaOrden(promesaLarga, "2026-10-24").map((c) => c.clave)).not.toContain("sin_moverse");
     // Pasada la promesa, sí.
-    expect(rojoDeLaOrden(orden(), "2026-10-22").map((c) => c.clave)).toContain("sin_moverse");
+    expect(rojoDeLaOrden(promesaLarga, "2026-10-26").map((c) => c.clave)).toContain("sin_moverse");
   });
   it("una orden cerrada o anulada no pide nada, aunque su fecha ya pasó", () => {
     for (const estado of ["terminada", "anulada"]) expect(rojoDeLaOrden(orden({ orden: { ...crudo().orden, estado } }), "2026-12-01")).toEqual([]);
@@ -1090,8 +1092,8 @@ describe("pasar la orden al stock, anularla y revertirla", () => {
     expect(problemasDeCierre(o.fases, o.lineas, escritas(8), nombreDe)).toEqual([]);
     expect(problemasDeCierre(o.fases, o.lineas, escritas(3), nombreDe)).toEqual([]);
     expect(problemasDeCierre(o.fases, o.lineas, { ...escritas(8), n28: "9", c32: "10" }, nombreDe)).toEqual([
-      { hint: "cierre_buenas_exceden", texto: "No puedes pasar al stock 9 de la variante n28: en Acabado se terminaron 8." },
-      { hint: "cierre_buenas_exceden", texto: "No puedes pasar al stock 10 de la variante c32: en Acabado se terminaron 8." },
+      { hint: "cierre_buenas_exceden", texto: "No puedes guardar 9 de la variante n28: en Acabado se terminaron 8." },
+      { hint: "cierre_buenas_exceden", texto: "No puedes guardar 10 de la variante c32: en Acabado se terminaron 8." },
     ]);
     expect(problemasDeCierre(o.fases, o.lineas, {}, nombreDe).map((p) => p.hint)).toEqual(["cierre_sin_buenas"]);
     expect(problemasDeCierre(o.fases, o.lineas, escritas(0), nombreDe).map((p) => p.hint)).toEqual(["cierre_sin_buenas"]);
@@ -1127,8 +1129,8 @@ describe("pasar la orden al stock, anularla y revertirla", () => {
   });
 
   it("los avisos: cuántas entraron (o que la muestra se dio por terminada), y que la orden se anuló o volvió a estar en proceso", () => {
-    expect(textoPasasteAlStock(48, "Pantalón Lía", false)).toBe("48 prendas de Pantalón Lía entraron al stock del Taller");
-    expect(textoPasasteAlStock(1, "Pantalón Lía", false)).toBe("1 prenda de Pantalón Lía entró al stock del Taller");
+    expect(textoPasasteAlStock(48, "Pantalón Lía", false)).toBe("48 prendas de Pantalón Lía quedaron guardadas en el almacén del Taller");
+    expect(textoPasasteAlStock(1, "Pantalón Lía", false)).toBe("1 prenda de Pantalón Lía quedó guardada en el almacén del Taller");
     expect(textoPasasteAlStock(3, "Pantalón Lía", true)).toBe("Muestra Pantalón Lía terminada");
     expect(textoAnulasteLaOrden("Pantalón Lía")).toBe("Orden de Pantalón Lía anulada");
   });
@@ -1137,9 +1139,9 @@ describe("pasar la orden al stock, anularla y revertirla", () => {
     expect(textoPasasteAlStock(57, "Chaleco Cayla", false, true)).toBe("Orden de Chaleco Cayla cerrada: 57 prendas ya estaban registradas, no se sumó stock");
     expect(textoPasasteAlStock(1, "Chaleco Cayla", false, true)).toBe("Orden de Chaleco Cayla cerrada: 1 prenda ya estaba registrada, no se sumó stock");
     expect(textoPasasteAlStock(3, "Chaleco Cayla", true, true)).toBe("Muestra Chaleco Cayla terminada");
-    expect(textoPasasteAlStock(48, "Pantalón Lía", false, false)).toBe("48 prendas de Pantalón Lía entraron al stock del Taller");
-    expect(textoQuePasaConElStock(48, false, false)).toBe("Entran 48 prendas al stock del Taller y cada talla queda en Movimientos");
-    expect(textoQuePasaConElStock(1, false, false)).toBe("Entran 1 prenda al stock del Taller y cada talla queda en Movimientos");
+    expect(textoPasasteAlStock(48, "Pantalón Lía", false, false)).toBe("48 prendas de Pantalón Lía quedaron guardadas en el almacén del Taller");
+    expect(textoQuePasaConElStock(48, false, false)).toBe("Se guardan 48 prendas en el almacén del Taller, sin ir todavía a ninguna sede, y cada talla queda en Movimientos");
+    expect(textoQuePasaConElStock(1, false, false)).toBe("Se guarda 1 prenda en el almacén del Taller, sin ir todavía a ninguna sede, y cada talla queda en Movimientos");
     expect(textoQuePasaConElStock(57, false, true)).toBe("Las 57 prendas ya estaban registradas: no entra stock, la orden solo se cierra con su costo");
     expect(textoQuePasaConElStock(57, true, true)).toBe("La muestra se da por terminada");
     expect(textoQuePasaAlRevertir({ inventariadoEn: null, cantidadBuenas: 57, ingresoAlStock: "ya_estaba" })).toContain("no hay stock que devolver");
@@ -1191,6 +1193,7 @@ describe("pasar la orden al stock, anularla y revertirla", () => {
       for (const h of ["cierre_con_prendas_afuera", "cierre_buenas_exceden"]) expect(cerrar, h).toContain(`hint = '${h}'`);
       expect(SQL_CIERRE).toContain("hint = 'anular_con_prendas_afuera'");
       expect(SQL_CIERRE.match(/anota primero su vuelta \(o los faltantes, con su motivo\)/g)).toHaveLength(2);
+      // La base todavía dice «pasar al stock» (ADR-0730 paso 1 es solo web): la web lo dice como «guardar» y lo detecta antes de mandar.
       expect(cerrar).toContain("No puedes pasar al stock % de %: en % se terminaron %");
       expect(cerrar).toContain("No salió ninguna prenda buena — si la corrida se perdió, anula la orden en vez de cerrarla");
     });
@@ -1384,7 +1387,7 @@ describe("una fase que se marca (Ploteo, ADR-0400 act. k y l): hecha con un toqu
     expect(queSigue(con.fases, "en_proceso")).toMatchObject({ accion: "terminar", fase: { clave: "corte" } });
   });
 
-  it("«Lista para pasar al stock» no espera a un ploteo sin marcar (la base solo mira lo terminado en la última fase)", () => {
+  it("«Lista para guardar» no espera a un ploteo sin marcar (la base solo mira lo terminado en la última fase)", () => {
     const todo = orden({
       fases: [
         ploteo(),
@@ -1393,7 +1396,7 @@ describe("una fase que se marca (Ploteo, ADR-0400 act. k y l): hecha con un toqu
       ],
     });
     expect(todasLasQueCuentanHechas(todo.fases)).toBe(true);
-    expect(estadoDeLaOrden(todo.orden, todo.fases)).toEqual({ texto: "Lista para pasar al stock", tono: "verde" });
+    expect(estadoDeLaOrden(todo.orden, todo.fases)).toEqual({ texto: "Lista para guardar", tono: "verde" });
     expect(queSigue(todo.fases, "en_proceso").accion).toBe("pasar_al_stock");
     expect(estadoDeLaOrden(conPloteo().orden, conPloteo().fases)).toEqual({ texto: "En ploteo", tono: "pizarra" });
     expect(todasLasQueCuentanHechas([])).toBe(false);

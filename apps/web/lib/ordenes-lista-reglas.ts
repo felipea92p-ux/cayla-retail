@@ -29,7 +29,7 @@ import {
 // CONTRATO
 //   PROMETE: que una fila dice dónde está la orden, quién la tiene y cuánto lleva ahí; que «pide atención» es exactamente `rojoDeLaOrden` (la lista solo lo dice más corto); que «Hoy en
 //            el Taller» (el Resumen) cuenta órdenes y prendas por la fase en que está cada orden abierta (una orden con todas las fases hechas cuenta en la última: espera pasar al
-//            stock); que la franja «dónde está cada orden» pone cada orden abierta en UN solo tramo (su fase, o «Listas para el stock»); que una orden no se pierde al filtrar sin
+//            stock); que la franja «dónde está cada orden» pone cada orden abierta en UN solo tramo (su fase, o «Listas para guardar»); que una orden no se pierde al filtrar sin
 //            que la pantalla diga cuántas hay; y que la búsqueda no distingue tildes ni mayúsculas ni el guion de «OP-000012».
 //   Lo que se VE no junta datos con un punto medio (Felipe 2026-11-26, «Producción más clara»): cada dato de la fila es su pieza (`donde`, `dias`, `entrega`, `atencion`,
 //            `coloresDeLaOrden`). `chip`, `quien` y `cierre` conservan su forma de siempre porque los leen el Resumen y la página de la orden.
@@ -39,7 +39,7 @@ import {
 export const RPC_LISTA_DE_ORDENES = "fn_ordenes_produccion_lista";
 
 export type PestanaLista = "en_curso" | "muestras" | "terminadas";
-/** Un tramo de la franja «dónde está cada orden»: una fase, o las que ya esperan pasar al stock. */
+/** Un tramo de la franja «dónde está cada orden»: una fase, o las que ya esperan que las guarden en el almacén del Taller. */
 export type TramoClave = FaseClave | "listas";
 
 /** Por qué una fila pide atención, en corto: la insignia y su motivo en una línea. Las mismas tres causas de la página de la orden. */
@@ -66,7 +66,7 @@ export type FilaDeLista = {
   cuantas: number;
   /** La fase en que está (de «Hoy en el Taller»); en una orden lista para el stock, la última. `null` si ya no está en proceso. */
   grupo: FaseClave | null;
-  /** Todas las fases terminaron y solo falta pasar las prendas al stock. */
+  /** Todas las fases terminaron y solo falta guardar las prendas en el almacén del Taller. */
   lista: boolean;
   /** Dónde está, como lo dice la página de la orden: «En costura · afuera». La fila muestra `donde`. */
   chip: EstadoDeLaOrden;
@@ -85,7 +85,7 @@ export type FilaDeLista = {
   atencion: AtencionDeFila[];
   /** El día en que se abrió (`aaaa-mm-dd`). */
   abierta: string;
-  /** Lo que se lee de una orden que ya no está en proceso: «45 buenas de 48 · en el stock desde el 12 oct». */
+  /** Lo que se lee de una orden que ya no está en proceso: «45 buenas de 48 · guardadas en el Taller el 12 oct». */
   cierre: string | null;
 };
 
@@ -144,7 +144,7 @@ function partesDeCierre(p: OrdenPagina): string[] | null {
   if (o.estado === "terminada") {
     const buenas = `${o.cantidadBuenas ?? 0} buenas de ${o.cantidadPlan}`;
     if (o.ingresoAlStock === "ya_estaba") return [buenas, "ya estaban registradas, no sumó al stock"];
-    if (o.inventariadoEn) return [buenas, `en el stock desde el ${diaCorto(fechaLimaDe(o.inventariadoEn))}`];
+    if (o.inventariadoEn) return [buenas, `guardadas en el Taller el ${diaCorto(fechaLimaDe(o.inventariadoEn))}`];
     return o.esMuestra ? [buenas, "muestra, no entra al stock"] : [buenas];
   }
   if (o.estado === "anulada") return ["Anulada", `se abrió el ${diaCorto(fechaLimaDe(o.creadoEn))}`, ...(o.nota ? [o.nota] : [])];
@@ -311,16 +311,16 @@ const TARJETAS_SIEMPRE: readonly FaseClave[] = ["corte", "costura"];
 export type TramoDelCamino = { clave: TramoClave; titulo: string; ordenes: number; /** «70 prendas», o «Ninguna» si no hay órdenes ahí. */ prendas: string; /** Alguna orden del tramo pide atención. */ atencion: boolean };
 export type CaminoDeLasOrdenes = { todas: { ordenes: number; prendas: string }; tramos: TramoDelCamino[] };
 
-/** El tramo en que está una orden abierta: su fase o, con todas las fases hechas, «listas» (espera pasar al stock). `null` si ya no está en proceso o no tiene fase. */
+/** El tramo en que está una orden abierta: su fase o, con todas las fases hechas, «listas» (espera que la guarden en el almacén del Taller). `null` si ya no está en proceso o no tiene fase. */
 export function tramoDe(f: FilaDeLista): TramoClave | null {
   if (f.estado !== "en_proceso") return null;
   return f.lista ? "listas" : f.grupo;
 }
 
 /**
- * La franja de arriba de la lista: «Todas» (las órdenes abiertas, lotes y muestras, y sus prendas) y un tramo por fase, en el orden de la ruta, con «Listas para el stock» al final.
+ * La franja de arriba de la lista: «Todas» (las órdenes abiertas, lotes y muestras, y sus prendas) y un tramo por fase, en el orden de la ruta, con «Listas para guardar» al final.
  * Cada orden abierta está en UN solo tramo: a diferencia de las tarjetas «Hoy en el Taller» de antes, la que ya terminó todas sus fases no se cuenta en la última sino
- * en «Listas para el stock». Corte, Costura y «Listas» se ven siempre; las demás fases, solo si alguna orden está ahí.
+ * en «Listas para guardar». Corte, Costura y «Listas» se ven siempre; las demás fases, solo si alguna orden está ahí.
  */
 export function caminoDeLasOrdenes(filas: readonly FilaDeLista[]): CaminoDeLasOrdenes {
   const abiertas = filas.filter((f) => f.estado === "en_proceso");
@@ -330,7 +330,7 @@ export function caminoDeLasOrdenes(filas: readonly FilaDeLista[]): CaminoDeLasOr
     return { clave, titulo, ordenes: aca.length, prendas: prendasDe(aca), atencion: aca.some((f) => f.causas.length > 0) };
   };
   const fases = ORDEN_DE_FASES.filter((c) => TARJETAS_SIEMPRE.includes(c) || abiertas.some((f) => tramoDe(f) === c));
-  return { todas: { ordenes: abiertas.length, prendas: prendasDe(abiertas) }, tramos: [...fases.map((c) => tramo(c, TITULO_DE_FASE[c])), tramo("listas", "Listas para el stock")] };
+  return { todas: { ordenes: abiertas.length, prendas: prendasDe(abiertas) }, tramos: [...fases.map((c) => tramo(c, TITULO_DE_FASE[c])), tramo("listas", "Listas para guardar")] };
 }
 
 // ---------- Pestañas, filtros, búsqueda y orden ----------

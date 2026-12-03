@@ -36,17 +36,17 @@ describe("telasSinAnotar — la tela del plan que todavía no se descontó", () 
   });
 });
 
-describe("avisoTelaSinAnotar — lo que dice la hoja «Pasar al stock»", () => {
+describe("avisoTelaSinAnotar — lo que dice la hoja «Guardar en el almacén del Taller»", () => {
   it("con una tela sin anotar, la nombra y dice lo que pasaría con el costo", () => {
     const aviso = avisoTelaSinAnotar([insumo()], false);
     expect(aviso).not.toBeNull();
     expect(aviso?.insumoId).toBe("i-1");
-    expect(aviso?.texto).toBe("Falta anotar la tela de este lote (Lino lavado): sin ella no pasa al stock, porque el costo por prenda saldría sin tela.");
+    expect(aviso?.texto).toBe("Falta anotar la tela de este lote (Lino lavado): sin ella no se puede guardar en el almacén, porque el costo por prenda saldría sin tela.");
   });
   it("con dos telas sin anotar, las nombra a las dos, en plural, y abre la primera", () => {
     const aviso = avisoTelaSinAnotar([insumo(), insumo({ id: "pi-3", insumoId: "i-2", nombre: "Algodón pima" })], false);
     expect(aviso?.insumoId).toBe("i-1");
-    expect(aviso?.texto).toBe("Falta anotar las telas de este lote (Lino lavado y Algodón pima): sin ellas no pasa al stock, porque el costo por prenda saldría sin tela.");
+    expect(aviso?.texto).toBe("Falta anotar las telas de este lote (Lino lavado y Algodón pima): sin ellas no se puede guardar en el almacén, porque el costo por prenda saldría sin tela.");
   });
   it("con tres telas las separa con comas y la última con «y»", () => {
     const aviso = avisoTelaSinAnotar([insumo(), insumo({ id: "pi-3", insumoId: "i-2", nombre: "Algodón pima" }), insumo({ id: "pi-4", insumoId: "i-3", nombre: "Drill" })], false);
@@ -89,7 +89,7 @@ describe("avisoSinTelaDeclarada — la orden que no dijo qué tela lleva", () =>
 describe("frenoSinTelaDeclarada — la orden sin tela declarada no pasa al stock sin el permiso de un líder", () => {
   it("un lote sin ninguna fila de insumos frena, y la frase dice qué le falta y por qué", () => {
     const f = frenoSinTelaDeclarada([], false, false);
-    expect(f?.texto).toBe("Esta orden no declaró qué tela lleva: sin ella no pasa al stock, porque el costo por prenda saldría sin tela.");
+    expect(f?.texto).toBe("Esta orden no declaró qué tela lleva: sin ella no se puede guardar en el almacén, porque el costo por prenda saldría sin tela.");
   });
   it("un avío solo o un forro solo no son tela: sigue frenando", () => {
     expect(frenoSinTelaDeclarada([avio()], false, false)).not.toBeNull();

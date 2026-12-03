@@ -40,7 +40,7 @@ describe("destinoDeTipo", () => {
 describe("queCambiaAlCerrar", () => {
   it("a lote: las prendas entran al stock y Análisis las cuenta en camino", () => {
     const t = queCambiaAlCerrar(destinoDeTipo(true), 54);
-    expect(t).toContain("entran al stock del Taller con su costo");
+    expect(t).toContain("Al guardarla en el almacén del Taller, las prendas buenas entran con su costo");
     expect(t).toContain("sus 54 prendas");
     expect(t).toContain("«en camino»");
   });
