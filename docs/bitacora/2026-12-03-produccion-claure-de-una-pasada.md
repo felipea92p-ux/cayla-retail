@@ -1,0 +1,4 @@
+## 2026-12-03 (Producción ▸ Resumen: la demanda y el motor de demanda, 2 a 4 veces más rápidos en la base)
+Qué hice: medí en producción por qué tardan `fn_demanda_sede` y `fn_motor_demanda_preparacion`: preguntaban a CLAURE línea por línea. La migración `20261203174000` les pone la misma pregunta de una pasada que ya usan el plan del piso y el plan de compra (ADR-0658). Medido en producción con copias: el motor de toda la red pasa de 964 a 256 ms y la demanda de Trujillo de 1.002 a 448 ms, con la misma salida.
+Por qué así: se sospechaba de los ajustes `security definer`/`search_path` (lo de Tráfico), pero medidos no cuestan nada por llamada; lo que costaba era correr la regla 4.363 veces. La lista de órdenes del Taller no tiene ese problema: tarda por cientos de consultas pequeñas dentro de `fn_orden_produccion`, y eso pide su propio rediseño.
+Felipe se lleva: una migración para pegar en el SQL Editor (una sola vez) y la consulta para comprobarla.
