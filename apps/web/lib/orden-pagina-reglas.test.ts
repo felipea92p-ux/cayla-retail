@@ -64,6 +64,7 @@ import {
   pendienteConCosto,
   pasosAgregables,
   salidaDelExistente,
+  despuesDeParaOtro,
   pasoPosteriorEmpezado,
   textoDePasosBloqueados,
   puedeQuitarPaso,
@@ -1642,6 +1643,37 @@ describe("«Existe también» en «Otro proceso…»: el botón del proceso que 
         expect(s.texto.endsWith("ya está en la orden"), c.clave).toBe(fases.some((f) => f.clave === c.clave));
         expect(s.accion === "usar", c.clave).toBe(ofrecidos.includes(c.clave));
       }
+    }
+  });
+});
+
+describe("«Va después de» de fábrica en «Otro proceso…» (caos #5, 2026-12-03): nunca lleva a un paso que ya empezó", () => {
+  const base = orden();
+  const fase = (clave: FasePagina["clave"], nombre: string, secuencia: number, extra: Partial<FasePagina> = {}): FasePagina => ({ ...base.fases[0], id: `f-${clave}`, clave, nombre, secuencia, estado: "pendiente", actual: false, empezada: false, hechas: 0, ...extra });
+  const hecha = { estado: "hecha" as const, empezada: true };
+  it("la OP-379 (ruta anterior, Acabado ya hecho): después de Acabado, no de Costura (Costura llevaba directo al freno)", () => {
+    const op379 = [fase("corte", "Corte", 10, hecha), fase("costura", "Costura", 30, hecha), fase("acabado", "Acabado", 60, hecha)];
+    expect(despuesDeParaOtro(op379)).toBe("acabado");
+    expect(pasoPosteriorEmpezado(op379, 60.5)).toBeUndefined();
+  });
+  it("si nada después de Costura empezó, sigue siendo Costura", () => {
+    const nueva = [fase("ploteo", "Ploteo", 5, hecha), fase("corte", "Corte", 10, hecha), fase("costura", "Costura", 30, { estado: "en_curso", empezada: true }), fase("planchado", "Planchado", 65)];
+    expect(despuesDeParaOtro(nueva)).toBe("costura");
+  });
+  it("con Planchado empezado, o con algo anotado y deshecho en él (la base lo frena igual), va después de Planchado", () => {
+    const planchando = [fase("corte", "Corte", 10, hecha), fase("costura", "Costura", 30, hecha), fase("planchado", "Planchado", 65, { estado: "en_curso", empezada: true })];
+    expect(despuesDeParaOtro(planchando)).toBe("planchado");
+    const deshecho = [fase("corte", "Corte", 10, hecha), fase("costura", "Costura", 30, hecha), fase("planchado", "Planchado", 65)];
+    expect(despuesDeParaOtro(deshecho, [{ faseClave: "planchado" }])).toBe("planchado");
+    expect(despuesDeParaOtro(deshecho)).toBe("costura");
+  });
+  it("lo de fábrica nunca frena: en cada ruta y con cada paso empezado, el lugar elegido no tiene un paso empezado después", () => {
+    const ruta = [fase("corte", "Corte", 10), fase("costura", "Costura", 30), fase("lavanderia", "Lavado o teñido", 50), fase("planchado", "Planchado", 65)];
+    for (let hasta = 0; hasta <= ruta.length; hasta++) {
+      const fases = ruta.map((f, i) => (i < hasta ? { ...f, ...hecha } : f));
+      const despues = despuesDeParaOtro(fases);
+      const lugar = (fases.find((f) => f.clave === despues)?.secuencia ?? 0) + 0.5;
+      expect(pasoPosteriorEmpezado(fases, lugar), `${hasta} empezados`).toBeUndefined();
     }
   });
 });

@@ -19,7 +19,7 @@ import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import { faseDe, fasesParaRpc, problemasFases, proveedoresQueSirven, type FaseBorrador, type FaseClave, type FaseDelCatalogo, type Quien, type TarifaDeLista } from "@/lib/orden-fases-reglas";
 import { camposDeAgregarPaso } from "@/lib/orden-pagina-guia";
-import { OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, despuesDeEnLaRuta, problemaDeNombreDeProceso, procesoRepetido } from "@/lib/procesos-reglas";
+import { OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, problemaDeNombreDeProceso, procesoRepetido } from "@/lib/procesos-reglas";
 import {
   MAX_MOTIVO_CAMBIO,
   MOTIVOS_PASO_TARDE,
@@ -27,6 +27,7 @@ import {
   RPC_AGREGAR_PASO_TARDE,
   RPC_QUITAR_PASO,
   avisoDePasoTarde,
+  despuesDeParaOtro,
   diaParaLaBase,
   fechaLimaDe,
   pasoPosteriorEmpezado,
@@ -103,7 +104,8 @@ export function AgregarPasoModal({
   const esOtro = clave === OTRO_PROCESO;
   const [nombreOtro, setNombreOtro] = useState("");
   const rutaOrdenada = useMemo(() => [...datos.fases].sort((a, b) => a.secuencia - b.secuencia), [datos.fases]);
-  const [despuesDe, setDespuesDe] = useState<string>(() => despuesDeEnLaRuta(datos.fases));
+  // De fábrica va tras el último paso de la ruta del Taller; si eso cae antes de un paso que ya empezó (caos #5), tras el último que empezó.
+  const [despuesDe, setDespuesDe] = useState<string>(() => despuesDeParaOtro(datos.fases, datos.lineaDeTiempo));
   const problemaNombre = esOtro ? problemaDeNombreDeProceso(nombreOtro, datos.procesos) : null;
   // «Existe también» (ADR-0576; ADR-0730, decisión 3): lo que el catálogo ya tiene y se parece al proceso nuevo («Ojal y botón» → «Ojales y botones»).
   const existentes = useMemo(() => datos.procesos.map((p) => ({ id: p.clave, nombre: p.nombre, activo: p.activo })), [datos.procesos]);
@@ -139,8 +141,17 @@ export function AgregarPasoModal({
   );
   // La fila de un proceso nuevo todavía no tiene clave: se valida con la de un proceso del Taller cualquiera (las reglas de quién lo hace no dependen del proceso, salvo el Ploteo).
   const problemas = useMemo(() => problemasFases([esOtro ? { ...borrador, clave: "pegar_cierre" } : borrador], { hoy, proveedores, lista, catalogo: datos.procesos, totalPrendas: datos.orden.cantidadPlan }), [borrador, esOtro, hoy, proveedores, lista, datos.procesos, datos.orden.cantidadPlan]);
-  const faltas = [...(esOtro && !esLider ? ["Solo un líder da de alta un proceso nuevo. Pídeselo, o elige uno de la lista."] : []), ...(problemaNombre ? [problemaNombre] : []), ...(faltaExiste ? [faltaExiste] : []), ...(otroTarde ? [`${otroTarde.nombre} ya empezó, y ${paso.nombre === "Otro proceso" ? "un proceso nuevo" : paso.nombre} iría antes. Elige un paso de más adelante en «Va después de».`] : []), ...problemas.map((p) => p.texto)];
-  const guia = useGuiaCampos(camposDeAgregarPaso({ faltas, responsableListo: responsable.listo, tarde: tarde ? { problemaDia, problemaMotivo } : null }));
+  // Lo de «Otro proceso…» va a su propio campo (caos #5): «Sigue» señala el nombre o «Va después de», no «Quién lo hace».
+  const otro = esOtro
+    ? {
+        esLider,
+        problemaNombre,
+        faltaExiste,
+        otroTarde: otroTarde ? `${otroTarde.nombre} ya empezó, y ${paso.nombre === "Otro proceso" ? "un proceso nuevo" : paso.nombre} iría antes. Elige un paso de más adelante en «Va después de».` : null,
+      }
+    : null;
+  const faltas = problemas.map((p) => p.texto);
+  const guia = useGuiaCampos(camposDeAgregarPaso({ faltas, responsableListo: responsable.listo, tarde: tarde ? { problemaDia, problemaMotivo } : null, otro }));
 
   // Entre qué pasos de la ruta cae: lo dice la bajada para que se entienda qué cambia en la orden.
   const entre = useMemo(() => {
@@ -281,20 +292,22 @@ export function AgregarPasoModal({
       antesDeCerrar={avisoSalida.pedirAccion}
     >
       <form onSubmit={onSubmit} className="mt-3.5 space-y-5">
-        <CampoSelect
-          id="agregar-paso-cual"
-          etiqueta="Qué paso"
-          valor={clave}
-          onValor={(v) => {
-            setClave(v as FaseClave);
-            setBorrador(borradorNuevo(v as FaseClave, pasos.find((p) => p.clave === v)?.quienSugerido));
-          }}
-          opciones={[
-            ...pasos.map((p) => ({ valor: p.clave, texto: p.tarde ? `${p.nombre} · se agrega tarde` : p.nombre })),
-            ...bloqueados.map((b) => ({ valor: b.clave, texto: `${b.nombre} · ${b.yaEmpezo} ya empezó`, deshabilitada: true })),
-            { valor: OTRO_PROCESO, texto: "Otro proceso…" },
-          ]}
-        />
+        <CampoGuiado id="cual" guia={guia}>
+          <CampoSelect
+            id="agregar-paso-cual"
+            etiqueta={guia.etiqueta("cual", "Qué paso")}
+            valor={clave}
+            onValor={(v) => {
+              setClave(v as FaseClave);
+              setBorrador(borradorNuevo(v as FaseClave, pasos.find((p) => p.clave === v)?.quienSugerido));
+            }}
+            opciones={[
+              ...pasos.map((p) => ({ valor: p.clave, texto: p.tarde ? `${p.nombre} · se agrega tarde` : p.nombre })),
+              ...bloqueados.map((b) => ({ valor: b.clave, texto: `${b.nombre} · ${b.yaEmpezo} ya empezó`, deshabilitada: true })),
+              { valor: OTRO_PROCESO, texto: "Otro proceso…" },
+            ]}
+          />
+        </CampoGuiado>
         {textoBloqueados && (
           <Aviso tono="info" chico>
             {textoBloqueados}
@@ -310,17 +323,18 @@ export function AgregarPasoModal({
           <div className="space-y-3" data-guia="prod-orden-agregar.otro">
             {esLider ? (
               <>
-                <CampoTexto
-                  id="agregar-paso-nombre"
-                  etiqueta="Nombre del proceso"
-                  value={nombreOtro}
-                  onChange={(e) => setNombreOtro(e.target.value)}
-                  placeholder="Ej. Teñido en frío" // sugerir-fijo: el nombre de un proceso del Taller no depende de nada elegido antes en la hoja
-                  maxLength={40}
-                  pie={problemaNombre ?? "Queda en el catálogo del Taller para las próximas órdenes."}
-                  tono={problemaNombre && nombreOtro.trim() !== "" ? "error" : undefined}
-                  caja
-                />
+                <CampoGuiado id="nombre" guia={guia}>
+                  <CampoTexto
+                    id="agregar-paso-nombre"
+                    etiqueta={guia.etiqueta("nombre", "Nombre del proceso")}
+                    value={nombreOtro}
+                    onChange={(e) => setNombreOtro(e.target.value)}
+                    placeholder="Ej. Teñido en frío" // sugerir-fijo: el nombre de un proceso del Taller no depende de nada elegido antes en la hoja
+                    maxLength={40}
+                    pie={problemaNombre ?? "Queda en el catálogo del Taller para las próximas órdenes."}
+                    tono={problemaNombre && nombreOtro.trim() !== "" ? "error" : undefined}
+                  />
+                </CampoGuiado>
                 <ExisteTambien
                   que="proceso"
                   nombre={nombreOtro}
@@ -349,13 +363,15 @@ export function AgregarPasoModal({
                   }}
                   deshabilitado={cargando}
                 />
-                <CampoSelect
-                  id="agregar-paso-despues"
-                  etiqueta="Va después de"
-                  valor={despuesDe}
-                  onValor={setDespuesDe}
-                  opciones={rutaOrdenada.map((f) => ({ valor: f.clave, texto: f.nombre }))}
-                />
+                <CampoGuiado id="despues" guia={guia}>
+                  <CampoSelect
+                    id="agregar-paso-despues"
+                    etiqueta={guia.etiqueta("despues", "Va después de")}
+                    valor={despuesDe}
+                    onValor={setDespuesDe}
+                    opciones={rutaOrdenada.map((f) => ({ valor: f.clave, texto: f.nombre }))}
+                  />
+                </CampoGuiado>
               </>
             ) : (
               <Aviso tono="info" chico>

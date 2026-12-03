@@ -209,3 +209,40 @@ describe("camposDeAgregarPaso — la guía de «Agregar un paso» dice lo mismo 
     expect(camposDeAgregarPaso({ faltas: [], responsableListo: true, tarde: null }).map((c) => c.id)).toEqual(["fase", "quien"]);
   });
 });
+
+describe("camposDeAgregarPaso con «Otro proceso…» (caos #5, 2026-12-03): cada falta en su campo", () => {
+  type Otro = { esLider: boolean; problemaNombre: string | null; faltaExiste: string | null; otroTarde: string | null };
+  const otro = (o: Partial<Otro> = {}, faltas: string[] = [], responsableListo = true) => camposDeAgregarPaso({ faltas, responsableListo, otro: { esLider: true, problemaNombre: null, faltaExiste: null, otroTarde: null, ...o } });
+  const TARDE = "Acabado ya empezó, y Vapor iría antes. Elige un paso de más adelante en «Va después de».";
+
+  it("con Acabado empezado sigue «Va después de», no «Quién lo hace» (antes la guía decía «Sigue: Quién lo hace»)", () => {
+    const campos = otro({ otroTarde: TARDE });
+    expect(siguienteDe(campos)).toMatchObject({ id: "despues", nombre: "Va después de", pendiente: TARDE });
+    expect(estadosDe(campos).fase).toBe("hecho");
+    expect(sePuedeConfirmar(campos)).toBe(false);
+  });
+  it("sin nombre, o con una pregunta de «Existe también» sin contestar, sigue el nombre", () => {
+    expect(siguienteDe(otro({ problemaNombre: "Escribe el nombre del proceso." }))).toMatchObject({ id: "nombre", pendiente: "Escribe el nombre del proceso." });
+    expect(siguienteDe(otro({ faltaExiste: "Contesta si es «Ojales y botones»." }))).toMatchObject({ id: "nombre", pendiente: "Contesta si es «Ojales y botones»." });
+  });
+  it("quien no es líder ve la falta en «Qué paso», donde puede elegir uno de la lista", () => {
+    const campos = otro({ esLider: false });
+    expect(campos.map((c) => c.id)).toEqual(["cual", "fase", "quien"]);
+    expect(siguienteDe(campos)).toMatchObject({ id: "cual", pendiente: "Solo un líder da de alta un proceso nuevo. Pídeselo, o elige uno de la lista." });
+    expect(sePuedeConfirmar(campos)).toBe(false);
+  });
+  it("va en el orden de la hoja, y se confirma solo sin ninguna falta: la guía no cambia qué se puede confirmar", () => {
+    expect(otro().map((c) => c.id)).toEqual(["nombre", "despues", "fase", "quien"]);
+    for (const problemaNombre of [null, "Escribe el nombre del proceso."])
+      for (const faltaExiste of [null, "Contesta si es «Ojales y botones»."])
+        for (const otroTarde of [null, TARDE])
+          for (const faltas of [[], ["Si «Vapor» sale afuera, elige a quién."]])
+            for (const responsableListo of [true, false]) {
+              const todo = { problemaNombre, faltaExiste, otroTarde, faltas, responsableListo };
+              expect(sePuedeConfirmar(otro({ problemaNombre, faltaExiste, otroTarde }, faltas, responsableListo)), JSON.stringify(todo)).toBe(!problemaNombre && !faltaExiste && !otroTarde && faltas.length === 0 && responsableListo);
+            }
+  });
+  it("un paso del catálogo no cambia: la fila y quién lo anota", () => {
+    expect(camposDeAgregarPaso({ faltas: [], responsableListo: true, otro: null }).map((c) => c.id)).toEqual(["fase", "quien"]);
+  });
+});

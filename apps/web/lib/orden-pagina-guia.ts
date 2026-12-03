@@ -50,10 +50,31 @@ export function camposDeCambiarQuien(e: EleccionCambioDeQuien): CampoDeGuia[] {
   ];
 }
 
+/** Lo que falta de «Otro proceso…» (ADR-0570), cada cosa con su campo: el nombre (vacío, largo, repetido o con la pregunta de «Existe también» sin contestar) y el lugar en la ruta. */
+export type FaltasDeOtroProceso = {
+  /** Solo un líder da de alta un proceso (`proceso_solo_lider`): a los demás les falta elegir uno de la lista en «Qué paso». */
+  esLider: boolean;
+  /** `problemaDeNombreDeProceso`: lo que la base rechazaría del nombre. */
+  problemaNombre: string | null;
+  /** `faltaPorExistente`: la pregunta de «Existe también» sin contestar. */
+  faltaExiste: string | null;
+  /** El paso iría antes de uno que ya empezó (`paso_despues_empezado`): se arregla en «Va después de». */
+  otroTarde: string | null;
+};
+
 /** «Agregar un paso» (ADR-0566): igual que «Cambiar quién» —el paso entero es UN campo: quién lo hace, a quién y a cuánto— y después quién lo anota. Un paso que entra tarde (ADR-0586)
- *  pide además cuándo se hizo y por qué se agrega tarde: los dos los exige la base (`avance_fecha_*`, `cambio_sin_motivo`). */
-export function camposDeAgregarPaso(e: EleccionCambioDeQuien & { tarde?: { problemaDia: string | null; problemaMotivo: string | null } | null }): CampoDeGuia[] {
+ *  pide además cuándo se hizo y por qué se agrega tarde: los dos los exige la base (`avance_fecha_*`, `cambio_sin_motivo`). Con «Otro proceso…» van antes el nombre y «Va después de», cada uno
+ *  con su falta (caos #5, 2026-12-03: todo caía en «Quién lo hace», y con Acabado empezado la guía decía «Sigue: Quién lo hace» cuando lo que había que cambiar era el lugar). */
+export function camposDeAgregarPaso(e: EleccionCambioDeQuien & { tarde?: { problemaDia: string | null; problemaMotivo: string | null } | null; otro?: FaltasDeOtroProceso | null }): CampoDeGuia[] {
+  const otro = e.otro;
   return [
+    ...(otro && !otro.esLider ? [{ id: "cual", nombre: "Qué paso", requerido: true, hecho: false, pendiente: "Solo un líder da de alta un proceso nuevo. Pídeselo, o elige uno de la lista." }] : []),
+    ...(otro && otro.esLider
+      ? [
+          { id: "nombre", nombre: "Nombre del proceso", requerido: true, hecho: otro.problemaNombre === null && otro.faltaExiste === null, pendiente: otro.problemaNombre ?? otro.faltaExiste ?? "Escribe el nombre del proceso." },
+          { id: "despues", nombre: "Va después de", requerido: true, hecho: otro.otroTarde === null, pendiente: otro.otroTarde ?? "Elige después de qué paso va." },
+        ]
+      : []),
     { id: "fase", nombre: "Quién lo hace", requerido: true, hecho: e.faltas.length === 0, pendiente: e.faltas[0] ?? "Elige quién hace este paso." },
     ...(e.tarde
       ? [

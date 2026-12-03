@@ -7,6 +7,7 @@ import { cantidadAPedir, veredictoTela } from "./orden-tela-reglas";
 import { esRespuestaIncierta, traducirError, type ErrorEscritura } from "./error-escritura";
 import { entradaDeCambioDeTipo } from "./orden-tipo-reglas";
 import { listaDicha } from "./lista-dicha";
+import { despuesDeEnLaRuta } from "./procesos-reglas";
 
 // La página de UNA orden de producción (ADR-0400, actividad 3; «D · Página propia», elegida por Felipe el 2026-10-14): las reglas puras. Sin React ni Supabase, para que
 // las importen la página (servidor) y sus piezas (cliente), y para probar cada frase que la persona lee sin abrir el navegador.
@@ -920,8 +921,29 @@ export function pasoPosteriorEmpezado(
   lugar: number,
   linea: ReadonlyArray<Pick<EventoTiempo, "faseClave">> = []
 ): { nombre: string } | undefined {
+  const empezo = yaEmpezo(linea);
+  return [...fases].sort((a, b) => a.secuencia - b.secuencia).find((f) => f.secuencia > lugar && empezo(f));
+}
+
+/** Si un paso ya «empezó» para la base: tiene algo anotado, está hecho o tuvo algo anotado y deshecho (un evento suyo en la línea de tiempo). */
+function yaEmpezo(linea: ReadonlyArray<Pick<EventoTiempo, "faseClave">>) {
   const conHistoria = new Set(linea.map((e) => e.faseClave).filter((c): c is FaseClave => c !== null));
-  return [...fases].sort((a, b) => a.secuencia - b.secuencia).find((f) => f.secuencia > lugar && (f.empezada || f.estado === "hecha" || conHistoria.has(f.clave)));
+  return (f: Pick<FasePagina, "empezada" | "estado" | "clave">) => f.empezada || f.estado === "hecha" || conHistoria.has(f.clave);
+}
+
+/**
+ * «Va después de», de fábrica, en «Otro proceso…» (caos #5, 2026-12-03): Costura, como en el catálogo (`despuesDeEnLaRuta`), salvo que un paso de después ya empezó; entonces, el último paso
+ * que empezó, que es el primer lugar que la base acepta (`paso_despues_empezado`). Antes venía en Costura también en la OP-379 (Acabado hecho), y la hoja nacía frenada.
+ */
+export function despuesDeParaOtro(
+  fases: ReadonlyArray<Pick<FasePagina, "secuencia" | "empezada" | "estado" | "nombre" | "clave">>,
+  linea: ReadonlyArray<Pick<EventoTiempo, "faseClave">> = []
+): FaseClave {
+  const deFabrica = despuesDeEnLaRuta(fases);
+  const lugar = (fases.find((f) => f.clave === deFabrica)?.secuencia ?? 0) + 0.5;
+  if (!pasoPosteriorEmpezado(fases, lugar, linea)) return deFabrica;
+  const empezo = yaEmpezo(linea);
+  return [...fases].sort((a, b) => a.secuencia - b.secuencia).filter(empezo).at(-1)?.clave ?? deFabrica;
 }
 
 /**
