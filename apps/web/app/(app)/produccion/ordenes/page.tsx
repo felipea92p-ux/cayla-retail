@@ -7,7 +7,7 @@ import { ProduccionSoloEnTaller } from "@/components/ProduccionSoloEnTaller";
 import { puedeVerProduccion } from "@/lib/produccion-menu";
 import { hoyLima } from "@/lib/fechas-lima";
 import { getInsumosDelTaller } from "@/lib/insumos";
-import { getDecisionProduccion } from "@/lib/decision-produccion";
+import { getDecisionProduccion, leerLaRed } from "@/lib/decision-produccion";
 import { getLineasPorRecibir } from "@/lib/recibir-produccion";
 import { Factory } from "lucide-react";
 import { Vacio } from "@/components/ui/Vacio";
@@ -43,6 +43,10 @@ export default async function OrdenesProduccionPage({ searchParams }: { searchPa
     return <ProduccionSoloEnTaller ubicacionActual={persona.ubicacionEtiqueta} puedeCambiarUbicacion={persona.puedeCambiarUbicacion} />;
   }
 
+  const esLider = persona.rol === "lider";
+  // F5: solo el líder recibe el consejo de la red de «Nueva orden» (ventas y stock de todas las tiendas, y el motor de demanda). Es lo más lento de la
+  // página (~3 s en producción el 2026-12-03) y no depende de nada de lo que sigue: sale YA, en paralelo con el Taller y las demás lecturas.
+  const red = esLider ? leerLaRed({ conMotor: true }) : null;
   const taller = await getTaller();
   if (!taller) {
     return (
@@ -57,12 +61,11 @@ export default async function OrdenesProduccionPage({ searchParams }: { searchPa
     );
   }
 
-  const esLider = persona.rol === "lider";
   // Quien edita el catálogo (el líder o un rol con Productos) puede crear el modelo que falta sin salir de la orden; el candado real
   // es `fn_puede_editar_catalogo()` en la base. Los demás ven a quién pedírselo.
   const puedeEditarCatalogo = puede(persona, "editarCatalogo");
   const hoy = hoyLima();
-  const [ordenesBase, modelosBase, datosInsumos, vocabulario, preciosTiendas, opcionesNuevaOrden, listaDeOrdenes, historialDeMoldes] = await Promise.all([
+  const [ordenesBase, modelosBase, datosInsumos, vocabulario, preciosTiendas, opcionesNuevaOrden, listaDeOrdenes, historialDeMoldes, lineasPorRecibir] = await Promise.all([
     getOrdenesProduccion(taller.id, { conCostos: esLider }),
     getModelosProducibles(),
     getInsumosDelTaller(taller.id, { conCostos: esLider, hoy }),
@@ -77,6 +80,8 @@ export default async function OrdenesProduccionPage({ searchParams }: { searchPa
     getListaDeOrdenes(taller.id, hoy),
     // Qué modelos ya tienen molde (muestra hecha o lote abierto): decide qué dice «Nueva orden» sobre el tipo. Secundario: sin esto, la hoja pregunta.
     getHistorialDeMoldes(taller.id),
+    // Lo facturado que falta llegar: solo lo pide el consejo de la red (líder). Antes se leía DESPUÉS de todo lo de arriba, en fila.
+    esLider ? getLineasPorRecibir(taller.id) : Promise.resolve([]),
   ]);
   // `?orden=<id>` (los enlaces del Resumen y de antes) lleva a la página de la orden.
   const pedida = sp.orden ? listaDeOrdenes.lista?.filas.find((f) => f.id === sp.orden) : undefined;
@@ -84,9 +89,9 @@ export default async function OrdenesProduccionPage({ searchParams }: { searchPa
   const ordenes = preciosTiendas ? conPreciosMasBajos(ordenesBase, preciosTiendas) : ordenesBase;
   const modelos = preciosTiendas ? conPreciosMasBajosDeModelos(modelosBase, preciosTiendas) : modelosBase;
 
-  // F5: solo el líder recibe el consejo de la red (ventas y stock de todas las tiendas, costos de insumos). Es secundario: si falla, la orden se abre igual.
-  const decision = esLider
-    ? await getDecisionProduccion({ modelos, ordenes, insumos: datosInsumos.insumos, consumosPorOrden: datosInsumos.consumosPorOrden, lineasPorRecibir: await getLineasPorRecibir(taller.id) })
+  // El consejo de la red (su lectura salió al empezar, `red`), con los costos de insumos. Es secundario: si falla, la orden se abre igual.
+  const decision = red
+    ? await getDecisionProduccion({ modelos, ordenes, insumos: datosInsumos.insumos, consumosPorOrden: datosInsumos.consumosPorOrden, lineasPorRecibir, red })
     : null;
 
   return (

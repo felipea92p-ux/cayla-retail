@@ -24,6 +24,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { RAIZ, WEB, cargarTS, leer, leerArgs, listarFuentes, parsear, rel, tabla } from "./comun.mjs";
+import { pathToFileURL } from "node:url";
 
 export const UMBRAL_CASCADA = 3;
 export const UMBRAL_PESO_CLIENTE_LINEAS = 1500;
@@ -193,7 +194,8 @@ export function escanear({ ruta = null } = {}) {
   return { paginas: filas.length, hallazgos: filas.filter((f) => f.banderas.length).sort((a, b) => b.puntaje - a.puntaje), todas: filas };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// `pathToFileURL`: con `file://${…}` a mano, una ruta con espacio («Proyectos /») no coincidía (`%20`) y el script no imprimía nada.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const a = leerArgs(process.argv.slice(2));
   const r = escanear({ ruta: a.ruta || null });
   const top = Number(a.top ?? 25);
