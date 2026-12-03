@@ -3,8 +3,8 @@
 - [x] **Main al día en producción:** 20261113174000, 20261117141000 y 20261127150000 pegadas con el OK de Felipe (comprobado con la deriva).
 - [x] **Al repo tal cual (`20261203210000`):** verificación de pagos web, `fn_analisis_pedido_en_camino`, `fn_ingresos_por_modelo` con el valor de
       lo que entró y `cerrar_produccion_con_motivo`. En producción ya está: pegarla no cambia nada. Las 8 piezas dan la misma huella que allá.
-- [ ] **Pegar `20261203211000` (retirar `tickets_abiertos`) en producción**, con el OK de Felipe: borra una tabla vacía, cinco funciones y el
-      disparador de `ventas`. Después, `select to_regclass('retail.tickets_abiertos')` → nulo.
+- [x] **`20261203211000` (retirar `tickets_abiertos`) pegada en producción** el 2026-12-03 con el OK de Felipe: la tabla, sus cinco
+      funciones y el disparador de `ventas` ya no existen; los otros 12 disparadores de `ventas` y `tickets_compartidos` siguen.
 - [ ] **Después de pegarla:** refrescar el volcado (`docs/datos/generado/COMO-REFRESCAR.md`), `pnpm datos:generar:produccion`, y quitar
       `"tickets_abiertos"` de `scripts/datos/aviario.mjs` (hoy no se puede: el volcado todavía la tiene y el CI pediría su pájaro).
 - [ ] **La verificación de pagos web no tiene flujo:** las columnas y los candados existen, pero ninguna función deja un Yape de la tienda «por

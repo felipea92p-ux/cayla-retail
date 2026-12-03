@@ -1,7 +1,7 @@
 # ADR-0731 — Lo que producción tenía sin migración: al repo tal cual, y `tickets_abiertos` se retira
 
 **Estado:** aceptada. `20261203210000_produccion_sin_migracion_al_repo.sql` copia lo que producción ya tiene: pegarla allá no cambia
-nada. `20261203211000_retirar_tickets_abiertos.sql` borra una tabla vacía y **espera el OK de Felipe para pegarse en producción**.
+nada. `20261203211000_retirar_tickets_abiertos.sql` borra una tabla vacía: **pegada en producción el 2026-12-03 con el OK de Felipe**.
 **Fecha:** 2026-12-03 · **Decidió:** Felipe («Traerlo al repo tal cual» para los pagos web; «Si esa tabla no sirve entonces para qué
 tenerla, ¿no sería mejor eliminarla?» para los tickets) · **Sigue a:** ADR-0511, ADR-0701, ADR-0357, ADR-0700
 
@@ -37,8 +37,7 @@ otra cosa.
 
 ## Consecuencias
 
-- La deriva diaria queda solo con lo de `CONOCIDAS` una vez que se pegue el retiro de los tickets.
-- Mientras no se pegue, la deriva sigue mostrando las líneas de `tickets_abiertos`, y el aviario la sigue contando (se quita de
-  `scripts/datos/aviario.mjs` al refrescar el volcado después del pegado).
+- Con las dos pegadas, la deriva diaria queda solo con lo de `CONOCIDAS` (cuando main tenga `20261203210000`).
+- El aviario sigue contando `tickets_abiertos` hasta que se refresque el volcado; entonces se quita de `scripts/datos/aviario.mjs`.
 - **Se rompe si** alguien vuelve a crear en producción una tabla o una función a mano: la deriva lo ve al día siguiente, pero nada lo
   impide. La regla sigue siendo que todo nace en una migración.
