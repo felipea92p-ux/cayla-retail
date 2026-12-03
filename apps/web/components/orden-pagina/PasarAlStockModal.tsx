@@ -264,11 +264,12 @@ export function PasarAlStockModal({
         </div>
 
         <div data-guia="prod-orden-stock.resumen" className="space-y-2 rounded-xl vd-placa px-4 py-3 text-sm">
-          <p className="flex items-baseline justify-between gap-3">
+          {/* En el celular la cifra va bajo la frase; desde 640 px, al lado. Nunca se parte: a 375 px la frase la apretaba hasta «S/ 6.67», «/» y «prenda». */}
+          <p className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
             <span className="text-tinta/75">
               {textoQuePasaConElStock(total, orden.esMuestra, yaEstabaEfectivo)}
             </span>
-            {resumen.costoPorPrenda !== null && !orden.esMuestra && <span className="font-display text-lg tabular-nums text-tinta">{soles(resumen.costoPorPrenda)} / prenda</span>}
+            {resumen.costoPorPrenda !== null && !orden.esMuestra && <span className="shrink-0 whitespace-nowrap font-display text-lg tabular-nums text-tinta">{soles(resumen.costoPorPrenda)} / prenda</span>}
           </p>
           {(resumen.segundas > 0 || resumen.faltantes > 0) && (
             <p className="text-sm text-tinta/70">
