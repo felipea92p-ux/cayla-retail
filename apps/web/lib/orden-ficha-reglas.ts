@@ -8,6 +8,7 @@
 //   NO HACE: no calcula el margen ni el costo (eso es `produccion-reglas.ts`), no mira permisos ni guarda nada.
 
 import type { CeldaAlta } from "./alta-producto";
+import { cuentaDelPrecio } from "./cuenta-de-precio";
 import { totalesCantidades } from "./tabla-alta-reglas";
 
 /** «S/ 1,234.50»: el formato de dinero de las pantallas de Producción. */
@@ -86,13 +87,15 @@ export function textoSeVendeA(o: { precio: number; esNuevo: boolean; esMuestra: 
 }
 
 /**
- * «Ganancia por prenda», en soles (Felipe 2026-11-26: reemplaza al margen en %, que había que saber leer): el precio con que se mide menos lo que cuesta hacerla.
- * El precio es el MISMO con que se pinta el semáforo (`precioParaMargen`: el más bajo de cualquier tienda, ADR-0370), así el número y su color nunca se contradicen.
- * `null` si falta el precio o el costo: igual que el semáforo, no se inventa una ganancia.
+ * «Ganancia por prenda», en soles (Felipe 2026-11-26: reemplaza al margen en %, que había que saber leer): lo que queda de cada prenda vendida después de
+ * darle a SUNAT su parte y de pagar lo que cuesta hacerla, o sea el precio SIN IGV menos el costo (la base del contador). Es la MISMA cuenta de toda prenda del
+ * ERP (`cuentaDelPrecio().teQuedan`, ADR-0668): hasta el 2026-12-03 restaba el precio con IGV y, para la misma prenda, decía una ganancia más alta que Recibir
+ * o Nuevo producto (89.00 − 38.40 = 50.60, cuando de verdad quedan 37.02).
+ * El precio es el MISMO con que se pinta el semáforo (`precioParaMargen`: el más bajo de cualquier tienda, ADR-0370), y el semáforo también mide sin IGV
+ * (`semaforoMargen`), así el número y su color nunca se contradicen. `null` si falta el precio o el costo: igual que el semáforo, no se inventa una ganancia.
  */
 export function gananciaPorPrenda(precioDeMedir: number, costoPorPrenda: number): number | null {
-  if (!(precioDeMedir > 0) || !(costoPorPrenda > 0)) return null;
-  return Math.round((precioDeMedir - costoPorPrenda) * 100) / 100;
+  return cuentaDelPrecio(costoPorPrenda, precioDeMedir)?.teQuedan ?? null;
 }
 
 /** La ganancia escrita: «S/ 50.60»; si hacerla cuesta más de lo que se cobra, con su signo delante («−S/ 4.20»), nunca un monto que se lea como ganancia. */

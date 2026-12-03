@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { traducirError } from "@/lib/error-escritura";
 import { avisar, enfocar } from "@/components/ui/Avisos";
 import { campoEtiqueta, campoTexto } from "@/components/ui/Modal";
-import { Boton, CampoSelect, Desplegable } from "@/components/ui/campos";
+import { Boton, Campo, CampoSelect, Desplegable } from "@/components/ui/campos";
+import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
+import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
+import { camposDelTraslado, idCampoLinea } from "@/lib/traslado-nuevo-guia";
+import { avisoVisible, salioAlDejarlo, salioTrasCambiar } from "@/lib/validar-al-salir";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { useResponsable } from "@/lib/useResponsable";
 import { firmar } from "@/lib/responsable-reglas";
@@ -17,7 +21,6 @@ import { enteroEscrito } from "@/lib/cantidad-escrita-reglas";
 import { cantidadAlSalirDeLaLinea, juntarPorPrenda, prendasNoDisponibles, problemaDeCantidadDeLinea } from "@/lib/traslado-lineas-reglas";
 import { CLASE_MONTO_ILEGIBLE } from "@/components/ui/CampoMonto";
 import { Package } from "lucide-react";
-import { Aviso } from "@/components/ui/Aviso";
 import { Vacio } from "@/components/ui/Vacio";
 import { AvisoIntentoIncierto, avisarCongelado } from "@/components/ui/AvisoIntentoIncierto";
 import { useIntento } from "@/lib/useIntento";
@@ -62,17 +65,23 @@ type Ubicacion = { id: string; nombre: string; whatsapp?: string | null };
 // vaciar el campo mientras se escribe; el tope de stock se aplica recién al
 // salir del campo (`normalizarCantidad`) y otra vez al enviar — nunca a
 // mitad de tecla.
-type Linea = { varianteId: string; cantidad: string };
+// `clave` no cambia al quitar las líneas de arriba: la guía de foco sigue a SU línea (su error, su luz). `salio`: ya salió de la caja de
+// cantidad con algo que no es un número (ADR-0611, mejora 2: lo mal escrito se dice al salir, no a la primera letra).
+type Linea = { clave: number; varianteId: string; cantidad: string; salio?: boolean };
 
 // El formulario no decide por ti (ADR-0239, hallazgo 6): el destino y cada prenda empiezan VACÍOS, con su marcador,
 // y «+ Agregar otra prenda» suma una línea vacía. Antes el destino venía puesto en el primero de la lista (el Taller)
 // y cada línea nueva traía la primera prenda del catálogo: si se te olvidaba cambiarla, esa prenda viajaba.
 // Enviar exige destino y prenda en cada línea; el error sale JUNTO al campo (no en una esquina) y el cursor va ahí.
-const LINEA_VACIA: Linea = { varianteId: "", cantidad: "1" };
+const LINEA_VACIA: Omit<Linea, "clave"> = { varianteId: "", cantidad: "1" };
 /** El tope de la nota: el mismo que pone la base (`traslado_nota_larga`, ADR-0401). */
 const MAX_NOTA_TRASLADO = 200;
-type Errores = { destino?: string; eta?: string; lineas: Record<number, string> };
-const SIN_ERRORES: Errores = { lineas: {} };
+/** El «*» de lo obligatorio, como el de «Responsable» (`ComboResponsable`). */
+const OBLIGATORIO = (
+  <span className="text-rojo" aria-hidden>
+    {" *"}
+  </span>
+);
 const idLinea = (i: number) => `mover-linea-${i}`;
 
 /** Cuánto se espera el número antes de mostrar la pantalla sin él. El formulario sigue bloqueado mientras tanto (un clic
@@ -123,15 +132,17 @@ export function MoverMercaderiaFormV2({
   const [destinoId, setDestinoId] = useState(destinoInicialId ?? "");
   const [nota, setNota] = useState("");
   const [etaLocal, setEtaLocal] = useState("");
-  const [lineas, setLineas] = useState<Linea[]>(
-    lineasIniciales && lineasIniciales.length > 0
+  const [lineas, setLineas] = useState<Linea[]>(() =>
+    (lineasIniciales && lineasIniciales.length > 0
       ? lineasIniciales.map((l) => ({ varianteId: l.varianteId, cantidad: String(Math.max(1, l.cantidad)) }))
       : [
-    lineaInicial
-      ? { varianteId: lineaInicial.varianteId, cantidad: String(Math.max(1, Math.min(lineaInicial.cantidad, variantes.find((v) => v.varianteId === lineaInicial.varianteId)?.cantidad ?? 1))) }
-      : LINEA_VACIA,
-  ]);
-  const [errores, setErrores] = useState<Errores>(SIN_ERRORES);
+          lineaInicial
+            ? { varianteId: lineaInicial.varianteId, cantidad: String(Math.max(1, Math.min(lineaInicial.cantidad, variantes.find((v) => v.varianteId === lineaInicial.varianteId)?.cantidad ?? 1))) }
+            : LINEA_VACIA,
+        ]
+    ).map((l, clave) => ({ ...l, clave })),
+  );
+  const siguienteClave = useRef(lineas.length);
   const [loading, setLoading] = useState(false);
   const [revisando, setRevisando] = useState(false);
   // Lo que se ve tras enviar: el traslado ya está guardado, con su número y su lista (`TrasladoEnviado`).
@@ -146,6 +157,12 @@ export function MoverMercaderiaFormV2({
   // Enviar un traslado saca stock del origen: pide Responsable (ADR-0161). La lista es la de turno en el ORIGEN,
   // que es donde está parada quien envía.
   const responsable = useResponsable({ ubicacionId: origenId, etiqueta: origenEtiqueta });
+  // La guía de foco (ADR-0284): qué está hecho, qué sigue y qué falta. Sale de lo MISMO que el envío ya rechazaba (`lib/traslado-nuevo-guia.ts`,
+  // probado contra esas reglas): no cambia qué se puede enviar. El botón no se apaga por lo que falta: al tocarlo, cada cosa lo dice bajo ella.
+  const guia = useGuiaCampos(
+    camposDelTraslado({ destinoId, eta: etaLocal, hoy: hoyLima(), lineas, responsableListo: responsable.listo, responsableMotivo: responsable.motivo }),
+    { enModal: false },
+  );
 
   useEnviosEnCurso({
     clave: claveTraslado,
@@ -172,23 +189,15 @@ export function MoverMercaderiaFormV2({
   }
 
   function agregarLinea() {
-    setLineas((actual) => [...actual, LINEA_VACIA]);
+    const clave = siguienteClave.current++;
+    setLineas((actual) => [...actual, { ...LINEA_VACIA, clave }]);
     // La línea nueva recibe el cursor: se agregó para elegir una prenda.
     enfocar(idLinea(lineas.length));
   }
 
   function quitarLinea(i: number) {
+    // El error de cada línea va con su `clave`: al quitar una, los de abajo suben con la suya.
     setLineas((actual) => actual.filter((_, n) => n !== i));
-    // Los errores de línea van por posición: al quitar una, los de abajo suben un lugar.
-    setErrores((e) => {
-      const lineasErr: Record<number, string> = {};
-      for (const [k, v] of Object.entries(e.lineas)) {
-        const n = Number(k);
-        if (n < i) lineasErr[n] = v;
-        else if (n > i) lineasErr[n - 1] = v;
-      }
-      return { ...e, lineas: lineasErr };
-    });
   }
 
   // El tope de una línea no es el stock total de la variante: hay que restar
@@ -207,14 +216,7 @@ export function MoverMercaderiaFormV2({
     return Math.max(0, stockDe(varianteId) - usadoEnOtras);
   }
 
-  function actualizarLinea(i: number, cambio: Partial<Linea>) {
-    if (errores.lineas[i]) {
-      setErrores((e) => {
-        const resto = { ...e.lineas };
-        delete resto[i];
-        return { ...e, lineas: resto };
-      });
-    }
+  function actualizarLinea(i: number, cambio: Partial<Omit<Linea, "clave" | "salio">>) {
     setLineas((actual) =>
       actual.map((l, n) => {
         if (n !== i) return l;
@@ -223,8 +225,10 @@ export function MoverMercaderiaFormV2({
         // exactamente lo que el usuario está escribiendo, vacío incluido.
         // Cambiar la PRENDA sí revalida al toque: el tope cambia con ella,
         // y una cantidad que ya no cabe se recorta antes de mostrarla.
-        if (!("varianteId" in cambio)) return siguiente;
-        return { ...siguiente, cantidad: cantidadAlSalirDeLaLinea(siguiente.cantidad, topeDeLinea(actual, i, siguiente.varianteId)) };
+        // Lo mal escrito que ya se dijo al salir se va apenas queda bien (`salioTrasCambiar`).
+        if (!("varianteId" in cambio)) return { ...siguiente, salio: salioTrasCambiar(l.salio ?? false, problemaDeCantidadDeLinea(siguiente.cantidad)) };
+        const cantidad = cantidadAlSalirDeLaLinea(siguiente.cantidad, topeDeLinea(actual, i, siguiente.varianteId));
+        return { ...siguiente, cantidad, salio: salioTrasCambiar(l.salio ?? false, problemaDeCantidadDeLinea(cantidad)) };
       })
     );
   }
@@ -236,7 +240,9 @@ export function MoverMercaderiaFormV2({
     setLineas((actual) =>
       actual.map((l, n) => {
         if (n !== i) return l;
-        return { ...l, cantidad: cantidadAlSalirDeLaLinea(l.cantidad, topeDeLinea(actual, i, l.varianteId)) };
+        const cantidad = cantidadAlSalirDeLaLinea(l.cantidad, topeDeLinea(actual, i, l.varianteId));
+        // Si sale con algo que no es un número, recién ahora se le dice (`salioAlDejarlo`).
+        return { ...l, cantidad, salio: salioAlDejarlo(problemaDeCantidadDeLinea(cantidad)) };
       })
     );
   }
@@ -244,23 +250,10 @@ export function MoverMercaderiaFormV2({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!responsable.listo) return;
-    // Todo lo que falta se dice de una vez, cada cosa junto a su campo; el cursor va a la primera.
-    const nuevos: Errores = { lineas: {} };
-    if (!destinoId) nuevos.destino = "Elige a qué sede va el traslado.";
-    if (!etaLocal) nuevos.eta = "Indica cuándo esperas que llegue.";
-    else if (etaLocal.slice(0, 10) < hoyLima()) nuevos.eta = "La llegada no puede ser antes de hoy.";
+    // Todo lo que falta se dice de una vez, cada cosa junto a su campo; el cursor va a la primera. Es la red por si se llega aquí sin pasar por
+    // el botón: `<Boton confirma={guia}>` ya lo hace al tocarlo (y con Enter en un campo).
+    if (!guia.revisar()) return;
     const conCantidad = lineas.map((l) => ({ ...l, cantidadNum: enteroEscrito(l.cantidad) ?? 0 }));
-    conCantidad.forEach((l, i) => {
-      if (!l.varianteId) nuevos.lineas[i] = "Elige la prenda, o quita esta línea.";
-      else if (!(l.cantidadNum > 0)) nuevos.lineas[i] = problemaDeCantidadDeLinea(l.cantidad) ?? "Escribe cuántas envías.";
-    });
-    const primeraLineaMala = Object.keys(nuevos.lineas).map(Number).sort((a, b) => a - b)[0];
-    const primerError = nuevos.destino ? "mover-destino" : nuevos.eta ? "mover-eta" : primeraLineaMala !== undefined ? idLinea(primeraLineaMala) : null;
-    setErrores(nuevos);
-    if (primerError) {
-      enfocar(primerError);
-      return;
-    }
     // Una fila por prenda: `transferencia_items` no admite la misma `variante_id` dos veces en un traslado. El combo ya
     // no deja repetirla; esto es la red por si dos líneas llegaran con la misma (se suman, no se rechazan).
     const items = juntarPorPrenda(conCantidad);
@@ -364,10 +357,9 @@ export function MoverMercaderiaFormV2({
           // El siguiente envío también empieza vacío: el destino de este no se arrastra al otro.
           setOk(null);
           setDestinoId("");
-          setLineas([LINEA_VACIA]);
+          setLineas([{ ...LINEA_VACIA, clave: siguienteClave.current++ }]);
           setNota("");
           setEtaLocal("");
-          setErrores(SIN_ERRORES);
         }}
       />
     );
@@ -394,46 +386,44 @@ export function MoverMercaderiaFormV2({
           <p className="w-full border-b border-tinta/10 px-1 py-2 text-sm text-tinta/75">{origenEtiqueta}</p>
         </div>
         {/* Vacío hasta que la persona elige (marcador, no una opción): ADR-0209. El id es el del disparador, para
-            llevar el cursor ahí si falta. */}
-        <CampoSelect
-          etiqueta="Hacia"
-          id="mover-destino"
-          valor={destinoId}
-          onValor={(v) => {
-            setDestinoId(v);
-            if (errores.destino) setErrores((e) => ({ ...e, destino: undefined }));
-          }}
-          opciones={destinos.map((d) => ({ valor: d.id, texto: d.nombre }))}
-          marcador="Elige a qué sede"
-          pie={errores.destino}
-          tono={errores.destino ? "error" : "neutro"}
-        />
+            llevar el cursor ahí si falta. El error va en el renglón que `Campo` ya reserva: aparecer no mueve nada. */}
+        <CampoGuiado id="destino" guia={guia}>
+          <CampoSelect
+            etiqueta="Hacia"
+            ayuda={OBLIGATORIO}
+            id="mover-destino"
+            valor={destinoId}
+            onValor={setDestinoId}
+            opciones={destinos.map((d) => ({ valor: d.id, texto: d.nombre }))}
+            marcador="Elige a qué sede"
+            pie={guia.errorDe("destino") ?? undefined}
+            tono={guia.errorDe("destino") ? "error" : "neutro"}
+          />
+        </CampoGuiado>
       </div>
 
       <div data-guia="nuevo-traslado.cuando" className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <label className={campoEtiqueta} htmlFor="mover-eta">
-            Llega aproximadamente
-          </label>
-          <input
-            id="mover-eta"
-            type="datetime-local"
-            className={campoTexto}
-            min={`${hoyLima()}T00:00`}
-            value={etaLocal}
-            onChange={(e) => {
-              setEtaLocal(e.target.value);
-              if (errores.eta) setErrores((x) => ({ ...x, eta: undefined }));
-            }}
-            aria-invalid={errores.eta ? true : undefined}
-            aria-describedby={errores.eta ? "mover-eta-error" : undefined}
-          />
-          {errores.eta && (
-            <Aviso tono="error" chico id="mover-eta-error">
-              {errores.eta}
-            </Aviso>
-          )}
-        </div>
+        {/* Obligatoria, y ahora lo dice: su marca, el «*» y, al intentar enviar, su error en el renglón reservado (antes salía un aviso que
+            empujaba todo hacia abajo). La etiqueta va por `aria-labelledby`: con `htmlFor`, el pie llevaría un id que la guía esconde. */}
+        <CampoGuiado id="eta" guia={guia}>
+          <Campo
+            etiqueta={guia.etiqueta("eta", <>Llega aproximadamente{OBLIGATORIO}</>)}
+            idEtiqueta="mover-eta-etiqueta"
+            pie={guia.errorDe("eta") ?? undefined}
+            tono={guia.errorDe("eta") ? "error" : "neutro"}
+          >
+            <input
+              id="mover-eta"
+              type="datetime-local"
+              aria-labelledby="mover-eta-etiqueta"
+              aria-required
+              className={campoTexto}
+              min={`${hoyLima()}T00:00`}
+              value={etaLocal}
+              onChange={(e) => setEtaLocal(e.target.value)}
+            />
+          </Campo>
+        </CampoGuiado>
         <div className="space-y-1.5">
           <label className={campoEtiqueta} htmlFor="mover-nota">
             Nota (opcional)
@@ -443,15 +433,19 @@ export function MoverMercaderiaFormV2({
       </div>
 
       <div data-guia="nuevo-traslado.prendas" className="space-y-3">
-        <p className={campoEtiqueta}>Prendas que envías</p>
+        <p className={campoEtiqueta}>Prendas que envías{OBLIGATORIO}</p>
         {lineas.map((l, i) => {
           const tope = stockDe(l.varianteId);
-          const malEscrita = problemaDeCantidadDeLinea(l.cantidad);
-          const error = errores.lineas[i] ?? malEscrita;
+          const idGuia = idCampoLinea(l.clave);
+          // Lo mal escrito de la cantidad se dice al salir de la caja; lo que falta, al intentar enviar (la guía, que manda).
+          const malEscrita = avisoVisible(l.salio ?? false, problemaDeCantidadDeLinea(l.cantidad));
+          const error = guia.errorDe(idGuia) ?? malEscrita;
           // Una prenda va una sola vez por traslado: la que ya está en otra línea se ve, con su motivo, pero no se elige.
           const yaElegidas = prendasNoDisponibles(lineas, i);
           return (
-            <div key={i} className="space-y-1">
+            <CampoGuiado key={l.clave} id={idGuia} guia={guia}>
+            {/* `Campo` reserva el renglón del error bajo la línea: aparecer o irse no corre las líneas de abajo. */}
+            <Campo etiqueta={`Prenda ${i + 1}`} etiquetaOculta pie={error ?? undefined} tono={error ? "error" : "neutro"}>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[14rem] flex-1">
                 {/* Vacía hasta que se elige (ADR-0239): el marcador lo pide. El código va al final y solo si existe —
@@ -477,24 +471,29 @@ export function MoverMercaderiaFormV2({
                 autoComplete="off"
                 aria-label="Cantidad"
                 aria-invalid={malEscrita ? true : undefined}
+                aria-required
                 value={l.cantidad}
                 onChange={(e) => actualizarLinea(i, { cantidad: limpiarCantidad(e.target.value) })}
                 onBlur={() => normalizarCantidad(i)}
                 className={`caja-campo-input w-20 text-center ${CLASE_MONTO_ILEGIBLE}`}
               />
-              {l.varianteId && <span className="text-sm text-tinta/65">de {tope}</span>}
-              {lineas.length > 1 && (
-                <button type="button" onClick={() => quitarLinea(i)} className="btn-cayla btn-peligro btn-chico">
-                  Quitar
-                </button>
-              )}
+              {/* «de N» y «Quitar» guardan su lugar aunque no se vean: elegir la prenda o sumar una línea no corre la fila. */}
+              <span aria-hidden={!l.varianteId || undefined} className={`min-w-[3.5rem] text-sm tabular-nums text-tenue ${l.varianteId ? "" : "invisible"}`}>
+                de {tope}
+              </span>
+              <button
+                type="button"
+                onClick={() => quitarLinea(i)}
+                disabled={lineas.length < 2}
+                aria-hidden={lineas.length < 2 || undefined}
+                tabIndex={lineas.length < 2 ? -1 : undefined}
+                className={`btn-cayla btn-peligro btn-chico ${lineas.length < 2 ? "invisible" : ""}`}
+              >
+                Quitar
+              </button>
             </div>
-            {error && (
-              <Aviso tono="error" chico>
-                {error}
-              </Aviso>
-            )}
-            </div>
+            </Campo>
+            </CampoGuiado>
           );
         })}
         {/* Una acción chica que agrega algo: botón chico (ADR-0358, ronda 9); el «+» lo dibuja la pieza y da su cuarto de vuelta. */}
@@ -504,11 +503,27 @@ export function MoverMercaderiaFormV2({
       </div>
 
       <div data-guia="nuevo-traslado.responsable">
-        <ComboResponsable control={responsable} deshabilitado={loading || intento.incierto} />
+        <CampoGuiado id="responsable" guia={guia}>
+          {/* El renglón de su error, reservado (el combo trae su propia etiqueta, visible). */}
+          <Campo etiqueta="Responsable" etiquetaOculta pie={guia.errorDe("responsable") ?? undefined} tono={guia.errorDe("responsable") ? "error" : "neutro"}>
+            <ComboResponsable control={responsable} deshabilitado={loading || intento.incierto} />
+          </Campo>
+        </CampoGuiado>
       </div>
       </fieldset>
       {intento.incierto && <AvisoIntentoIncierto onRevisar={revisar} revisando={revisando} />}
-      <Boton type="submit" peso="primario" cargando={loading} textoCargando="Enviando…" data-guia="nuevo-traslado.enviar" disabled={revisando || !responsable.listo} title={responsable.motivo ?? undefined} className="flex-1">
+      <PieGuia guia={guia} />
+      <Boton
+        type="submit"
+        peso="primario"
+        cargando={loading}
+        textoCargando="Enviando…"
+        data-guia="nuevo-traslado.enviar"
+        disabled={revisando}
+        confirma={guia}
+        title={guia.frase ?? undefined}
+        className={`flex-1 ${guia.claseConfirmar}`}
+      >
         {intento.incierto ? "Volver a intentar" : destinoId ? `Enviar a ${destinos.find((d) => d.id === destinoId)?.nombre ?? "…"}` : "Enviar traslado"}
       </Boton>
     </form>

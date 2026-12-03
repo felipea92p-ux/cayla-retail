@@ -82,6 +82,7 @@ import { cantidadesAlCambiarColores, lineasDeModeloExistente, tablaDeModeloExist
 import { sugerirNotaDeOrden } from "@/lib/sugerencias-orden-produccion";
 import { categoriaDe } from "@/lib/categoria-de-prenda";
 import { contarQueSeFabrica, detalleDeOrdenAbierta, faseDeAfuera, fechaCorta, fraseDelBorradorGuardado, gananciaPorPrenda, nombreDeLaFicha, partesDelCostoPorPrenda, soles, textoDeGanancia, textoSeVendeA } from "@/lib/orden-ficha-reglas";
+import { filaConElTaller, type TasaDelTaller } from "@/lib/costo-con-taller-reglas";
 import type { ColorAlta } from "@/lib/alta-producto";
 import {
   TEXTO_FUNCION_AUSENTE,
@@ -190,6 +191,7 @@ export function NuevaOrdenProduccionForm({
   abiertas,
   recientes = [],
   historialDeMoldes = null,
+  tasaDelTaller = null,
   diasDelTaller = null,
   opciones = null,
   insumos = [],
@@ -221,6 +223,8 @@ export function NuevaOrdenProduccionForm({
   recientes?: readonly string[];
   /** El historial de órdenes del Taller: de él se deduce si el modelo ya tiene molde. `null` si no se pudo leer (la hoja pregunta). */
   historialDeMoldes?: readonly OrdenParaMolde[] | null;
+  /** La tasa del Taller por prenda (ADR-0732): la ficha suma «Con el Taller» debajo de «Cuesta hacerla». `null` si la cuenta no la ve (no es líder). */
+  tasaDelTaller?: TasaDelTaller | null;
   /** Lo que tarda de verdad el Taller, de la apertura al guardado (ADR-0730, paso 2): con eso se propone la fecha de entrega. `null`: sin propuesta. */
   diasDelTaller?: DiasDelTaller | null;
   /** Lo que la hoja ofrece elegir (ADR-0400): servicios con su lista de precios, consumo por modelo, tela comprometida. Secundario: sin esto, fases en el Taller y sin tela. */
@@ -533,6 +537,8 @@ export function NuevaOrdenProduccionForm({
   const semaforo = semaforoMargen(precioParaMargen({ precioVenta: precio, precioMasBajo }), unitario);
   // Lo que deja cada prenda, en soles, con el MISMO precio que pinta el semáforo: el número y su color nunca se contradicen.
   const ganancia = gananciaPorPrenda(precioParaMargen({ precioVenta: precio, precioMasBajo }), unitario);
+  // «Con el Taller» (ADR-0732, decisión 1): el costo de hacerla más la tasa del Taller, al lado; el costo y la ganancia de arriba no cambian.
+  const conTaller = filaConElTaller({ estimado: total > 0 && unitario > 0 ? unitario : null, real: null }, tasaDelTaller);
 
   // ----- La ficha viva (A3): solo se arman los textos; los números son los de arriba -----
   const hayModelo = modeloExistente !== null || esNuevo;
@@ -1176,6 +1182,14 @@ export function NuevaOrdenProduccionForm({
                   total: soles(costoTotal),
                   porPrenda: total > 0 ? soles(unitario) : null,
                   partes: partesDelCosto.map((p) => ({ clave: p.clave, nombre: p.nombre, detalle: p.detalle, valor: soles(p.porPrenda) })),
+                  conTaller:
+                    conTaller === null
+                      ? null
+                      : conTaller.forma === "falta"
+                        ? { valor: conTaller.texto, ayuda: null }
+                        : conTaller.estimado === null
+                          ? null
+                          : { valor: soles(conTaller.estimado), ayuda: conTaller.ayuda },
                 }
               : null
           }

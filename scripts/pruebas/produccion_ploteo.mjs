@@ -86,6 +86,18 @@ const DESHACER_PROVEEDOR_ACTUAL = PARCHES_PROVEEDOR_ACTUAL.map(
   ({ viejo, nuevo }) => `  v_def := pg_get_functiondef('retail.cambiar_quien_fase(uuid,text,uuid,numeric,numeric,integer,date)'::regprocedure);
   execute replace(v_def, $q$${nuevo}$q$, $q$${viejo}$q$);`
 ).join("\n");
+// 20261203213000 (ADR-0732, el cobro de lo que faltó en una Vuelta) insertó cuatro bloques en `fn_fases_de_orden` (lo cobrado se resta de lo devengado). Su inverso exacto se LEE
+// de la misma migración y va antes que todo: es lo más nuevo.
+const PARCHES_COBRO = [
+  ...leer("20261203213000_faltantes_cobrables_en_la_vuelta.sql").matchAll(
+    /select pg_temp\.reemplazar_anclado\(\s*'retail\.fn_fases_de_orden\(uuid\)',\s*\$v\$([\s\S]*?)\$v\$,\s*\$v\$([\s\S]*?)\$v\$\s*\);/g
+  ),
+].map(([, viejo, nuevo]) => ({ viejo, nuevo }));
+if (PARCHES_COBRO.length !== 4) throw new Error(`20261203213000 debería tener 4 reemplazos de fn_fases_de_orden y tiene ${PARCHES_COBRO.length}: revisa el inverso de esta suite`);
+const DESHACER_COBRO = [...PARCHES_COBRO].reverse().map(
+  ({ viejo, nuevo }) => `  v_def := pg_get_functiondef('retail.fn_fases_de_orden(uuid)'::regprocedure);
+  execute replace(v_def, $q$${nuevo}$q$, $q$${viejo}$q$);`
+).join("\n");
 // Y `registrar_avance`, que ADR-0570 volvió un envoltorio de `anotar_termine`: vuelve a ser la de 20261014155000 (leída de esa migración), donde 20261019192000 inserta su regla
 // «una fase que se marca no lleva Terminé» como la primera vez.
 const REGISTRAR_AVANCE_DE_ANTES = (() => {
@@ -109,6 +121,7 @@ ${REGISTRAR_AVANCE_DE_ANTES}
 do $deshacer_cinco$
 declare v_def text;
 begin
+${DESHACER_COBRO}
 ${DESHACER_PROVEEDOR_ACTUAL}
 ${DESHACER_CATALOGO}
 ${DESHACER_FALLAS}

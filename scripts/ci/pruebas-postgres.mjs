@@ -2184,6 +2184,18 @@ export const PRUEBAS = [
   // de cordura (`ya_estaba_sin_registro`), desmarcar vuelve al cierre de siempre y «Revertir» no descuenta un stock que nunca entró. ROLLBACK.
   "pruebas:produccion-ya-estaba",
 
+  // Los avíos salen del estante al anotar «Terminé» de Habilitado (ADR-0732, decisión 3): el kit de las habilitadas por color, solo lo que falta,
+  // estante corto sin frenar, «Deshacer» y las correcciones devuelven al lote de origen, y el cierre no descuenta dos veces. ROLLBACK.
+  "pruebas:produccion-avios-al-habilitar",
+
+  // Lo que pierde la maquila (ADR-0732, decisiones 2 y 4): una vuelta con faltantes o segundas no se guarda sin decidir el cobro, el monto lo calcula
+  // la base, baja el devengado de la fase y una vuelta anulada lo suelta; la tabla no se toca directo. ROLLBACK.
+  "pruebas:produccion-faltantes-cobrables",
+
+  // El destino de la segunda sin arreglo (ADR-0732, decisión 5): cuenta las del Taller y las de la maquila, no deja anotar más de lo que queda,
+  // donación y destrucción piden nota, Deshacer una sola vez y la tabla no se toca directo. ROLLBACK.
+  "pruebas:produccion-destino-de-segundas",
+
   // Revertir el cierre devuelve el costo de la prenda (ADR-0614, actividad 1): el costo exacto de antes, rechazo si ya está mezclado con otra compra
   // o cierre, en orden inverso sí se puede, y el par cierre + reversión no sale en la pestaña «Costo». ROLLBACK.
   "pruebas:produccion-revertir-costo",

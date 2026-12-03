@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { claveCelda, construirCeldas } from "./alta-producto";
 import { contarQueSeFabrica, detalleDeOrdenAbierta, faseDeAfuera, fechaCorta, fraseDelBorradorGuardado, gananciaPorPrenda, nombreDeLaFicha, partesDelCostoPorPrenda, soles, textoDeGanancia, textoSeVendeA } from "./orden-ficha-reglas";
+import { cuentaDelPrecio } from "./cuenta-de-precio";
+import { semaforoMargen } from "./produccion-reglas";
 
 // Contrato en `orden-ficha-reglas.ts`. La ficha solo escribe lo que el formulario ya calculó: aquí se prueba que lo escriba bien.
 
@@ -117,21 +119,40 @@ describe("partesDelCostoPorPrenda", () => {
   });
 });
 
-describe("gananciaPorPrenda — en soles, con el mismo precio que pinta el semáforo", () => {
-  it("es el precio menos lo que cuesta hacerla, a dos decimales (el ejemplo de la maqueta: 89.00 − 38.40)", () => {
-    expect(gananciaPorPrenda(89, 38.4)).toBe(50.6);
-    expect(gananciaPorPrenda(79.9, 31.37)).toBe(48.53);
+describe("gananciaPorPrenda — en soles, sin IGV y con el mismo precio que pinta el semáforo", () => {
+  it("es el precio SIN IGV menos lo que cuesta hacerla, a dos decimales (el ejemplo de la maqueta: 89.00 ÷ 1.18 − 38.40)", () => {
+    expect(gananciaPorPrenda(89, 38.4)).toBe(37.02);
+    expect(gananciaPorPrenda(79.9, 31.37)).toBe(36.34);
+  });
+  it("dice lo mismo que el resto del ERP para la misma prenda (`cuentaDelPrecio`, la de Recibir y Nuevo producto)", () => {
+    for (const [precio, costo] of [[89, 38.4], [79.9, 31.37], [59.9, 22.5], [30, 34.2], [149.9, 61.05]] as const) {
+      expect(gananciaPorPrenda(precio, costo), `${precio} / ${costo}`).toBe(cuentaDelPrecio(costo, precio)?.teQuedan);
+    }
   });
   it("sin precio o sin costo no hay ganancia que decir (igual que el semáforo)", () => {
     expect(gananciaPorPrenda(0, 38.4)).toBeNull();
     expect(gananciaPorPrenda(89, 0)).toBeNull();
     expect(gananciaPorPrenda(Number.NaN, 10)).toBeNull();
   });
-  it("si cuesta más de lo que se cobra, sale negativa y se escribe con su signo", () => {
-    expect(gananciaPorPrenda(30, 34.2)).toBe(-4.2);
+  it("si cuesta más de lo que queda sin IGV, sale negativa y se escribe con su signo", () => {
+    expect(gananciaPorPrenda(30, 34.2)).toBe(-8.78);
+    // Cobrar S/ 30 y gastar S/ 27 parece ganar S/ 3, pero S/ 4.58 son de SUNAT: se pierde.
+    expect(gananciaPorPrenda(30, 27)).toBe(-1.58);
     expect(textoDeGanancia(-4.2)).toBe(`−${soles(4.2)}`);
     expect(textoDeGanancia(50.6)).toBe(soles(50.6));
     expect(textoDeGanancia(0)).toBe(soles(0));
+  });
+  it("el número y el color nunca se contradicen: misma base (margen × precio sin IGV = ganancia) y una ganancia de cero o menos nunca sale en verde ni en ámbar", () => {
+    for (let precio = 19.9; precio <= 199.9; precio += 10)
+      for (let costo = 0.5; costo <= precio * 1.2; costo += 3.37) {
+        const [p, c] = [Math.round(precio * 100) / 100, Math.round(costo * 100) / 100];
+        const ganancia = gananciaPorPrenda(p, c);
+        const semaforo = semaforoMargen(p, c);
+        expect(ganancia).not.toBeNull();
+        expect(semaforo).not.toBeNull();
+        expect(semaforo!.margen * (p / 1.18), `${p} / ${c}`).toBeCloseTo(ganancia!, 1);
+        if (ganancia! <= 0) expect(semaforo!.tono, `${p} / ${c}`).toBe("pierde");
+      }
   });
 });
 

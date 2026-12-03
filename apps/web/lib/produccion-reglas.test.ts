@@ -4,18 +4,41 @@ import { join } from "node:path";
 import { conPreciosMasBajos, esProducible, problemaDeEntrega, conPreciosMasBajosDeModelos, costoUnitario, parsearLineasPrellenadas, precioParaMargen, semaforoMargen, urlLlevarATiendas, ETAPAS_MUESTRA, ETAPAS_PRODUCCION, TEXTO_SEMAFORO } from "./produccion-reglas";
 
 describe("semaforoMargen", () => {
-  it("gana con 60% o más de margen", () => {
+  it("gana si hacerla cuesta hasta el 40 % del precio de etiqueta", () => {
     expect(semaforoMargen(100, 40)?.tono).toBe("gana");
   });
-  it("al filo entre 40% y 60%", () => {
+  it("al filo si cuesta entre el 40 % y el 60 %", () => {
     expect(semaforoMargen(100, 50)?.tono).toBe("filo");
   });
-  it("pierde por debajo de 40%", () => {
+  it("margen bajo si cuesta más del 60 %", () => {
     expect(semaforoMargen(100, 70)?.tono).toBe("pierde");
   });
   it("sin precio o sin costo no opina", () => {
     expect(semaforoMargen(0, 40)).toBeNull();
     expect(semaforoMargen(100, 0)).toBeNull();
+    expect(semaforoMargen(Number.NaN, 40)).toBeNull();
+  });
+  it("el borde exacto no depende del punto flotante: un costo de justo el 40 % o el 60 % queda del lado bueno", () => {
+    expect(semaforoMargen(79.9, 31.96)?.tono).toBe("gana");
+    expect(semaforoMargen(79.9, 47.94)?.tono).toBe("filo");
+    expect(semaforoMargen(79.9, 47.95)?.tono).toBe("pierde");
+  });
+});
+
+describe("el margen se mide SIN IGV, como la ganancia en soles (2026-12-03)", () => {
+  it("el margen es lo que queda sobre el precio sin IGV: con 100 y costo 40 quedan 44.75 de 84.75 (52.8 %), no el 60 % de antes", () => {
+    expect(semaforoMargen(100, 40)?.margen).toBeCloseTo(1 - (40 * 1.18) / 100, 9);
+    expect(semaforoMargen(89, 38.4)?.margen).toBeCloseTo(1 - (38.4 * 1.18) / 89, 9);
+  });
+  it("el color no cambia para ninguna orden: los cortes son los de V1 sobre el precio de etiqueta (solo cambia la base del número)", () => {
+    const tonoDeV1 = (p: number, c: number) => ((p - c) / p >= 0.6 ? "gana" : (p - c) / p >= 0.4 ? "filo" : "pierde");
+    for (let precio = 1990; precio <= 19990; precio += 1000)
+      for (let costo = 10; costo <= precio * 1.2; costo += 137) {
+        const [p, c] = [precio / 100, costo / 100];
+        // Lejos del borde exacto, donde la cuenta de V1 en punto flotante podía caer de cualquier lado.
+        if (Math.abs(c / p - 0.4) < 1e-6 || Math.abs(c / p - 0.6) < 1e-6) continue;
+        expect(semaforoMargen(p, c)?.tono, `${p} / ${c}`).toBe(tonoDeV1(p, c));
+      }
   });
 });
 
@@ -49,7 +72,7 @@ describe("el margen se mide con el precio más bajo de cualquier tienda (ADR-037
   });
 
   it("el mismo costo da otro semáforo con el precio de la tienda más barata (esto es lo que Felipe quiere ver)", () => {
-    // Costo 30: con 79.90 el margen es 62 % (gana); con 69.90 es 57 % (al filo).
+    // Costo 30: con 79.90 cuesta el 38 % del precio (gana); con 69.90, el 43 % (al filo).
     expect(semaforoMargen(79.9, 30)?.tono).toBe("gana");
     expect(semaforoMargen(precioParaMargen({ precioVenta: 79.9, precioMasBajo: { precio: 69.9, sede: "Trujillo" } }), 30)?.tono).toBe("filo");
   });
@@ -80,11 +103,12 @@ describe("el margen se mide con el precio más bajo de cualquier tienda (ADR-037
 
   it("resumenTablero: el margen promedio usa el precio más bajo de cada orden", () => {
     const base = { estado: "en_proceso" as const, esMuestra: false, cantidadPlan: 10, fechaEntrega: null, precioVenta: 100, costoUnitario: 40 };
-    expect(resumenTablero([base], "2026-10-11").margenPromedio).toBeCloseTo(0.6, 5);
+    // Sin IGV (2026-12-03): con 100 y costo 40 queda el 52.8 %; con 80, el 41 %.
+    expect(resumenTablero([base], "2026-10-11").margenPromedio).toBeCloseTo(0.528, 5);
     const conTienda = { ...base, precioMasBajo: { precio: 80, sede: "Trujillo" } };
-    expect(resumenTablero([conTienda], "2026-10-11").margenPromedio).toBeCloseTo(0.5, 5);
+    expect(resumenTablero([conTienda], "2026-10-11").margenPromedio).toBeCloseTo(0.41, 5);
     // Mezcla: el promedio es el de ambas.
-    expect(resumenTablero([base, conTienda], "2026-10-11").margenPromedio).toBeCloseTo(0.55, 5);
+    expect(resumenTablero([base, conTienda], "2026-10-11").margenPromedio).toBeCloseTo(0.469, 5);
   });
 
   it("nadie vuelve a medir el margen con el precio de la grilla a secas: todo `semaforoMargen(` de una pantalla pasa por `precioParaMargen`", () => {
@@ -210,7 +234,8 @@ describe("resumenTablero", () => {
   });
   it("el margen promedio ignora las órdenes sin precio o sin costo", () => {
     const r = resumenTablero([base, { ...base, precioVenta: 0 }, { ...base, costoUnitario: 0 }, { ...base, costoUnitario: 50 }], hoy);
-    expect(r.margenPromedio).toBeCloseTo((0.7 + 0.5) / 2, 5);
+    // Sin IGV: costo 30 sobre 100 deja el 64.6 %; costo 50, el 41 %.
+    expect(r.margenPromedio).toBeCloseTo((0.646 + 0.41) / 2, 5);
   });
   it("sin nada con qué comparar, el margen es null", () => {
     expect(resumenTablero([], hoy).margenPromedio).toBeNull();

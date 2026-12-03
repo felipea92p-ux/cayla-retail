@@ -24,7 +24,6 @@ import {
   accionesDeFase,
   avisoMarcaSoloLider,
   avisoMinimoDeFase,
-  buenasAlAnotarExcepcion,
   cantidadConUnidad,
   cantidadesAfuera,
   cantidadesDeFabricaDeSalida,
@@ -578,6 +577,21 @@ describe("el costo", () => {
   it("con algún costo conocido ya no es «sin costo»", () => {
     expect(textoCosto(orden())!.sinCosto).toBe(false);
   });
+  it("«Con el Taller» va en su propia fila y no cambia el costo por prenda (ADR-0732, decisión 1)", () => {
+    // Tasa inventada de S/ 10.00 por prenda (no es la de CAYLA).
+    const tasa = { porPrenda: 10, periodosUsados: 3, prendasBuenas: 600, costoDelTaller: 6000, periodos: [], motivo: null };
+    const abierta = textoCosto(orden(), tasa)!;
+    expect(abierta.porPrenda).toEqual(textoCosto(orden())!.porPrenda);
+    expect(abierta.conElTaller).toMatchObject({ estimado: "39.00", real: "al cerrar", realPendiente: true });
+    const p = orden();
+    const cerrada = textoCosto({ ...p, orden: { ...p.orden, estado: "terminada" as const, cantidadBuenas: 46 } }, tasa)!;
+    expect(cerrada.conElTaller).toMatchObject({ estimado: "39.00", real: "32.83", realPendiente: false });
+  });
+  it("sin la tasa no hay fila; sin planilla dice qué falta", () => {
+    expect(textoCosto(orden())!.conElTaller).toBeNull();
+    const sinPlanilla = { porPrenda: null, periodosUsados: 0, prendasBuenas: 0, costoDelTaller: 0, periodos: [], motivo: "falta_planilla" as const };
+    expect(textoCosto(orden(), sinPlanilla)!.conElTaller).toEqual({ falta: "Falta la planilla del Taller" });
+  });
 });
 
 describe("rojoDeLaOrden — las tres causas, cada una con su porqué", () => {
@@ -906,22 +920,6 @@ describe("Salida y Vuelta — lo que se puede mandar y lo que está afuera, por 
       expect(quedanAfuera(f(), { buenas: { n28: "5" }, segundas: { n28: "1" }, faltantes: { n28: "1" } })).toBe(41);
       // Pasarse en una celda no hace negativo el total (el exceso lo dice `problemasDeVuelta`, por talla y color).
       expect(quedanAfuera(f(), { buenas: { n28: "99" }, segundas: {}, faltantes: {} })).toBe(0);
-    });
-  });
-
-  describe("buenasAlAnotarExcepcion — «volvieron buenas» nace con todo; lo que faltó deja de ser bueno", () => {
-    it("una celda cuadrada baja sus buenas al anotar una segunda o un faltante", () => {
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "8", segundas: "", faltantes: "" }, { faltantes: "3" })).toBe("5");
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "5", segundas: "", faltantes: "3" }, { segundas: "2" })).toBe("3");
-    });
-    it("quitar la excepción devuelve las buenas", () => {
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "5", segundas: "", faltantes: "3" }, { faltantes: "" })).toBe("8");
-    });
-    it("una celda que la persona ya dejó sin cuadrar no se toca", () => {
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "4", segundas: "", faltantes: "" }, { faltantes: "3" })).toBe("4");
-    });
-    it("nunca baja de cero", () => {
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "8", segundas: "", faltantes: "" }, { faltantes: "20" })).toBe("0");
     });
   });
 

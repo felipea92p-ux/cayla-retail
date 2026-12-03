@@ -2,6 +2,7 @@ import { compararTallas } from "./tallas";
 import { diaLima, diasEntreFechas } from "./fechas-lima";
 import { codigoDeEtiqueta } from "./prenda-reglas";
 import { precioPropioMasBajo } from "./precio-sede-reglas";
+import { cts, IGV } from "./cuenta-de-precio";
 
 // Reglas puras de Producción: sin Supabase, sin `next/headers`, para que las
 // importen tanto la página (servidor) como los formularios (cliente) — mismo
@@ -28,12 +29,13 @@ export type EtapaClave = (typeof ETAPAS_MUESTRA)[number]["clave"] | (typeof ETAP
 export type EstadoEtapa = "pendiente" | "hecho" | "tercerizado";
 export type EstadoOrden = "en_proceso" | "terminada" | "anulada";
 
-// Umbrales del semáforo — margen = precio de venta − costo directo, como % del
-// precio. Alto a propósito: de ese margen salen costura, taller y utilidad
-// (mano de obra fija que el costo directo no incluye). Heredado de V1.
-const UMBRAL_GANA = 0.6;
-const UMBRAL_FILO = 0.4;
+// Los cortes del semáforo, heredados de V1: «gana» si hacer la prenda cuesta hasta el 40 % de su precio de etiqueta, «al filo» hasta el 60 %.
+// Altos a propósito: de lo que queda salen costura, taller y utilidad (mano de obra fija que el costo directo no incluye). Son una regla de
+// precios: no cambian con la base del margen (2026-12-03, ver `semaforoMargen`), y moverlos lo decide Felipe.
+const COSTO_HASTA_GANA_PCT = 40;
+const COSTO_HASTA_FILO_PCT = 60;
 
+/** `margen`: lo que queda sobre el precio SIN IGV (0.528 = 52.8 %), la misma base de la ganancia en soles (`gananciaPorPrenda`). */
 export type Semaforo = { tono: "gana" | "filo" | "pierde"; margen: number };
 
 /** Las palabras del semáforo, UNA sola vez (la hoja de Nueva orden, la tarjeta y el panel). El tono `pierde` se mostraba como «Pierde» junto a un margen de 38 %
@@ -41,12 +43,22 @@ export type Semaforo = { tono: "gana" | "filo" | "pierde"; margen: number };
  *  taller y utilidad». Se llama «Margen bajo», como en Nuevo producto. El nombre del tono y los umbrales NO cambian: son una regla de precios. */
 export const TEXTO_SEMAFORO: Record<Semaforo["tono"], string> = { gana: "Gana", filo: "Al filo", pierde: "Margen bajo" };
 
-/** null cuando no hay con qué comparar (modelo sin precio o costo en cero). */
+/**
+ * El semáforo del margen de una orden. `null` cuando no hay con qué comparar (modelo sin precio o costo en cero).
+ *
+ * El margen se mide SIN IGV (2026-12-03): la base del contador y la de toda prenda del ERP (`cuentaDelPrecio`, ADR-0668), la MISMA con que la ficha de
+ * Nueva orden dice la ganancia en soles. Antes se medía sobre el precio con IGV y el número de al lado salía 18 % inflado. El COLOR no cambia para
+ * ninguna orden: los cortes siguen siendo los de V1 sobre el precio de etiqueta, que sin IGV son 52.8 % y 29.2 % de margen. Se comparan en céntimos
+ * enteros para que el borde (un costo de justo el 40 %) no dependa del punto flotante.
+ */
 export function semaforoMargen(precioVenta: number, costoUnitario: number): Semaforo | null {
-  if (precioVenta <= 0 || costoUnitario <= 0) return null;
-  const margen = (precioVenta - costoUnitario) / precioVenta;
-  if (margen >= UMBRAL_GANA) return { tono: "gana", margen };
-  if (margen >= UMBRAL_FILO) return { tono: "filo", margen };
+  if (!(precioVenta > 0) || !(costoUnitario > 0) || !Number.isFinite(precioVenta) || !Number.isFinite(costoUnitario)) return null;
+  const precio = cts(precioVenta);
+  const costo = cts(costoUnitario);
+  const sinIgv = precio / IGV;
+  const margen = (sinIgv - costo) / sinIgv;
+  if (100 * costo <= COSTO_HASTA_GANA_PCT * precio) return { tono: "gana", margen };
+  if (100 * costo <= COSTO_HASTA_FILO_PCT * precio) return { tono: "filo", margen };
   return { tono: "pierde", margen };
 }
 

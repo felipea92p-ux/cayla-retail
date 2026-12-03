@@ -7,6 +7,7 @@ import { cantidadAPedir, veredictoTela } from "./orden-tela-reglas";
 import { esRespuestaIncierta, traducirError, type ErrorEscritura } from "./error-escritura";
 import { entradaDeCambioDeTipo } from "./orden-tipo-reglas";
 import { listaDicha } from "./lista-dicha";
+import { filaConElTaller, type TasaDelTaller } from "./costo-con-taller-reglas";
 import { despuesDeEnLaRuta } from "./procesos-reglas";
 
 // La página de UNA orden de producción (ADR-0400, actividad 3; «D · Página propia», elegida por Felipe el 2026-10-14): las reglas puras. Sin React ni Supabase, para que
@@ -38,7 +39,6 @@ export const RPC_AGREGAR_PASO_TARDE = "agregar_paso_tarde";
 export const RPC_MARCAR_FASE = "marcar_fase_hecha";
 /** La Salida a un servicio y la tela que sale con ella, en una transacción y con token (ADR-0587). */
 export const RPC_REGISTRAR_SALIDA_CON_TELA = "registrar_salida_con_tela";
-export const RPC_REGISTRAR_VUELTA = "registrar_vuelta";
 export const RPC_ANULAR_SALIDA = "anular_salida";
 export const RPC_ANULAR_VUELTA = "anular_vuelta";
 export const RPC_CERRAR_PRODUCCION = "cerrar_produccion";
@@ -1252,13 +1252,22 @@ const lugarEnLaTabla = (f: Pick<FilaDeTela, "tipo" | "complemento">): number => 
 
 export type FilaDeCosto = { clave: string; concepto: string; detalle: string | null; estimado: string; real: string; realPendiente: boolean };
 /** `sinCosto`: no hay tela, avíos ni servicios con costo (la orden no declaró nada): el total y el costo por prenda no son cero, son «—» (se desconocen). */
-export type TablaDeCosto = { filas: FilaDeCosto[]; sinCosto: boolean; total: { estimado: string; real: string }; porPrenda: { estimado: string; real: string; realPendiente: boolean } };
+/** «Con el Taller» (ADR-0732): el costo por prenda con la tasa del Taller sumada, o lo que falta para saberla. Solo para quien ve la tasa. */
+export type ConElTallerEnTabla = { estimado: string; real: string; realPendiente: boolean; ayuda: string } | { falta: string };
+
+export type TablaDeCosto = {
+  filas: FilaDeCosto[];
+  sinCosto: boolean;
+  total: { estimado: string; real: string };
+  porPrenda: { estimado: string; real: string; realPendiente: boolean };
+  conElTaller?: ConElTallerEnTabla | null;
+};
 
 /**
  * Estimado contra real por concepto (tela, avíos y cada servicio de afuera), el total y el costo por prenda. Donde todavía no hay real lo dice con su momento («al volver», «al
  * cerrar»), no con un cero. `null` si quien mira no ve los costos. Los montos son los de la base: aquí solo se acomodan.
  */
-export function textoCosto(p: OrdenPagina): TablaDeCosto | null {
+export function textoCosto(p: OrdenPagina, tasa: TasaDelTaller | null = null): TablaDeCosto | null {
   if (!p.permisos.veCostos || !p.costos) return null;
   const c = p.costos;
   const filas: FilaDeCosto[] = [];
@@ -1301,9 +1310,20 @@ export function textoCosto(p: OrdenPagina): TablaDeCosto | null {
   const cerrada = p.orden.estado === "terminada" && (p.orden.cantidadBuenas ?? 0) > 0;
   // Sin una sola fila con costo, un «0.00» diría que la orden sale gratis; el Resumen ya dice «—» con su motivo, y acá también (P13 del análisis del Taller, 2-nov-2026).
   const sinCosto = filas.length === 0 && c.totalEstimado === 0 && c.totalRealHastaHoy === 0;
+  const estimadoPorPrenda = plan > 0 && !sinCosto ? c.totalEstimado / plan : null;
+  const realPorPrenda = cerrada ? c.totalRealHastaHoy / (p.orden.cantidadBuenas ?? 1) : null;
+  // El costo de la prenda no cambia (ADR-0732, decisión 1): «Con el Taller» es otra fila, debajo de «Por prenda», solo para quien ve la tasa.
+  const conTaller = filaConElTaller({ estimado: estimadoPorPrenda, real: realPorPrenda }, tasa);
+  const conElTaller: ConElTallerEnTabla | null =
+    conTaller === null
+      ? null
+      : conTaller.forma === "falta"
+        ? { falta: conTaller.texto }
+        : { estimado: conTaller.estimado === null ? "—" : monto(conTaller.estimado), real: conTaller.real === null ? "al cerrar" : monto(conTaller.real), realPendiente: conTaller.real === null, ayuda: conTaller.ayuda };
   return {
     filas,
     sinCosto,
+    conElTaller,
     total: sinCosto ? { estimado: "—", real: "—" } : { estimado: monto(c.totalEstimado), real: monto(c.totalRealHastaHoy) },
     porPrenda: {
       estimado: plan > 0 && !sinCosto ? monto(c.totalEstimado / plan) : "—",
@@ -2017,18 +2037,6 @@ export function problemasDeVuelta(f: FasePagina, c: CantidadesDeVuelta, motivo: 
 export function quedanAfuera(f: FasePagina, c: CantidadesDeVuelta): number {
   const anotadas = f.porVariante.reduce((s, v) => s + celdaEntera(c.buenas[v.varianteId]) + celdaEntera(c.segundas[v.varianteId]) + celdaEntera(c.faltantes[v.varianteId]), 0);
   return Math.max(Object.values(cantidadesAfuera(f)).reduce((a, b) => a + b, 0) - anotadas, 0);
-}
-
-/**
- * Las buenas de una celda al anotar segundas o faltantes en ella. «Volvieron buenas» nace con TODO lo que está afuera: al decir que 3 faltaron, esas 3 dejan de ser buenas. Solo se
- * ajusta una celda que estaba «cuadrada» (buenas + segundas + faltantes = lo que hay afuera); si la persona ya había dejado prendas sin volver, su número no se toca.
- */
-export function buenasAlAnotarExcepcion(o: { afuera: number; buenas: string; segundas: string; faltantes: string }, nuevo: { segundas?: string; faltantes?: string }): string {
-  const cuadrada = celdaEntera(o.buenas) + celdaEntera(o.segundas) + celdaEntera(o.faltantes) === o.afuera;
-  if (!cuadrada) return o.buenas;
-  const segundas = celdaEntera(nuevo.segundas ?? o.segundas);
-  const faltantes = celdaEntera(nuevo.faltantes ?? o.faltantes);
-  return String(Math.max(o.afuera - segundas - faltantes, 0));
 }
 
 /** El texto del aviso de una Salida: «Mandaste 48 prendas a Confecciones del Norte». */

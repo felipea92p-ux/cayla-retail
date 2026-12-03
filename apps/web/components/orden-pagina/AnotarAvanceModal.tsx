@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Ayuda } from "@/components/Ayuda";
 import { MatrizCantidades } from "@/components/alta-producto/MatrizCantidades";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
@@ -38,6 +39,7 @@ import {
   type FasePagina,
   type OrdenPagina,
 } from "@/lib/orden-pagina-reglas";
+import { aviosQueSalen, detalleDelDeshacer, detalleDelTermine, leerAviosDelEnvio, lineaDeAvios } from "@/lib/avios-al-habilitar-reglas";
 import { lineasDeUso, problemaDeLoUsado, telasDeLaOrden, textoDeLoUsado, usoDeLaFila, valorDeFabrica } from "@/lib/orden-tela-usada-reglas";
 import { camposDeAvance } from "@/lib/orden-pagina-guia";
 import { avisoCorteSinTela } from "@/lib/orden-tela-sin-anotar-reglas";
@@ -64,6 +66,10 @@ import { useResponsable } from "@/lib/useResponsable";
 // Se anota con quien se elige en «Responsable» (ADR-0161/0162). Un doble clic no escribe dos veces (una marca síncrona corta la segunda llamada) y un reintento tras un corte de red
 // tampoco: la hoja lleva un token, y con el mismo token la base responde «repetido» sin anotar nada. El token se renueva solo cuando la base dijo que no (lo corregido es otro
 // envío). El aviso de éxito trae «Deshacer» (ADR-0400): con los ids que devolvió el envío, `deshacer_termine` deshace las prendas, las fallas y devuelve la tela a su lote, todo o nada.
+//
+// Los avíos salen con el Habilitado (ADR-0732, migración 20261203212000): al anotar «Terminé» del Habilitado del Taller, la base saca del estante el kit de esas prendas (botones,
+// etiquetas, cierres). La hoja lo dice antes en una línea (`aviosQueSalen`, la misma regla de la base) y el aviso de éxito dice lo que salió y lo que faltó. Un estante corto no frena:
+// se avisa y lo que falta sale después. «Deshacer» también devuelve esos avíos (sus ids vienen en `consumo_ids`).
 
 export function AnotarAvanceModal({ datos, fase, onClose }: { datos: OrdenPagina; fase: FasePagina; onClose: () => void }) {
   const router = useRouter();
@@ -89,6 +95,8 @@ export function AnotarAvanceModal({ datos, fase, onClose }: { datos: OrdenPagina
   const lineasPorId = useMemo(() => new Map(datos.lineas.map((l) => [l.varianteId, l] as const)), [datos.lineas]);
   const lineas = lineasDeModeloExistente(datos.lineas, cantidades);
   const total = lineas.reduce((s, l) => s + l.cantidad, 0);
+  // Lo que sale del estante con este Habilitado: solo informa, no cambia qué se puede confirmar.
+  const lineaAvios = lineaDeAvios(aviosQueSalen(datos.insumos, datos.lineas, fase, lineas));
   const nombreMinuscula = fase.nombre.toLocaleLowerCase("es");
 
   // Las tallas y colores donde todavía falta algo: de ahí sale una prenda con falla.
@@ -198,16 +206,18 @@ export function AnotarAvanceModal({ datos, fase, onClose }: { datos: OrdenPagina
       return;
     }
     const anotada = escribioTela ? textoDeLoUsado(telas, telaUsada) : null;
+    const aviosSalidos = leerAviosDelEnvio(data);
+    const vuelta = { tela: anotada !== null, avios: aviosSalidos.some((a) => a.salio > 0) };
     const deshacer = envio.deshacer;
     avisar.exito(total > 0 ? textoTermine(total, fase.nombre) : `Anotaste ${conFalla} con falla en ${fase.nombre}`, {
-      detalle: `${datos.orden.numeroTexto} · ${datos.orden.producto.referencia}${total > 0 && conFalla > 0 ? ` · ${conFalla} con falla` : ""}${anotada ? ` · ${anotada.toLocaleLowerCase("es")}` : ""}`,
+      detalle: detalleDelTermine({ numeroTexto: datos.orden.numeroTexto, referencia: datos.orden.producto.referencia, conFalla: total > 0 ? conFalla : 0, usaste: anotada, avios: aviosSalidos }),
       accion: deshacer
         ? {
             texto: "Deshacer",
             onClick: async () => {
               const { error: e2 } = await firmar(createClient().rpc(RPC_DESHACER_TERMINE as never, argsDeshacerTermine(deshacer) as never), firma);
               if (e2) avisar.error(traducirError(e2, "deshacer lo que anotaste"));
-              else avisar.exito(`Deshiciste lo que anotaste en ${fase.nombre}`, { detalle: `${datos.orden.numeroTexto}${deshacer.consumoIds.length > 0 ? " · la tela volvió al estante" : ""}` });
+              else avisar.exito(`Deshiciste lo que anotaste en ${fase.nombre}`, { detalle: detalleDelDeshacer(datos.orden.numeroTexto, deshacer.consumoIds.length > 0 ? vuelta : { tela: false, avios: false }) });
               router.refresh();
             },
           }
@@ -297,6 +307,18 @@ export function AnotarAvanceModal({ datos, fase, onClose }: { datos: OrdenPagina
         )}
 
         {sinTela && <Aviso tono="atencion">{sinTela.texto}</Aviso>}
+
+        {lineaAvios && (
+          <Aviso
+            tono={lineaAvios.tono}
+            chico
+            titulo={
+              <>
+                {lineaAvios.texto} <Ayuda titulo="Avíos del Habilitado">{lineaAvios.explicacion}</Ayuda>
+              </>
+            }
+          />
+        )}
 
         <div data-guia="prod-orden-terminar.dia" className="grid gap-4 sm:grid-cols-2">
           <CampoGuiado id="dia" guia={guia}>
