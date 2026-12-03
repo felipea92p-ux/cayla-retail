@@ -49,6 +49,11 @@ const GRUPOS = leer("20261013130000_plan_del_piso_grupos_ignoran_familias_apagad
 // 20261029041000 (ADR-0560, 6d) parcha a propósito estas mismas funciones (lo vendido de CLAURE no es demanda de CAYLA) con reemplazos anclados DESPUÉS de los de
 // familias apagadas: aquí se recargan las migraciones de familias sobre la función viva, así que primero se deshacen los de CLAURE (dentro de la transacción).
 // 20261104032000 (ADR-0607) parcha a propósito el motor del piso, la demanda y la preparación con reemplazos anclados DESPUÉS de los de CLAURE: se deshace primero (dentro de la transacción).
+// 20261203174000 (ADR-0658, act. 2026-12-03) cambia después la línea de CLAURE de la demanda y la preparación por `fn_lineas_de_claure`: se deshace antes que todo.
+const DESHACER_UNA_PASADA_DEMANDA = sqlDeshacer("20261203174000_claure_de_una_pasada_en_demanda_y_motor.sql", [
+  "retail.fn_demanda_sede(uuid, integer)",
+  "retail.fn_motor_demanda_preparacion(uuid)",
+]);
 const DESHACER_CANAL = sqlDeshacer("20261104032000_motores_del_piso_solo_tienda.sql", [
   "retail.fn_piso_plan_lectura(uuid)",
   "retail.fn_demanda_sede(uuid, integer)",
@@ -84,6 +89,7 @@ const como = (auth) => `set local request.jwt.claim.sub = '${auth}';\nset local 
 
 const PRELUDIO = `
 begin;
+${DESHACER_UNA_PASADA_DEMANDA}
 ${DESHACER_CANAL}
 ${DESHACER_CLAURE}
 set local search_path = retail, public, extensions;
