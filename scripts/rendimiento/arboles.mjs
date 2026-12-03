@@ -19,6 +19,7 @@
  */
 import { join, resolve } from "node:path";
 import { RAIZ, WEB, cargarTS, leer, leerArgs, lineaDe, listarFuentes, parsear, rel, tabla } from "./comun.mjs";
+import { pathToFileURL } from "node:url";
 
 export const UMBRALES = { cc: 15, profundidad: 4, escalera: 5, guardas: 10, repetida: 2 };
 
@@ -152,7 +153,8 @@ export function escanear({ dir = join(WEB, "lib"), archivo = null, umbrales = UM
   return { archivosLeidos: archivos.length, hallazgos: todo.sort((a, b) => b.puntaje - a.puntaje) };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// `pathToFileURL`: con `file://${…}` a mano, una ruta con espacio («Proyectos /») no coincidía (`%20`) y el script no imprimía nada.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const a = leerArgs(process.argv.slice(2));
   const umbrales = { ...UMBRALES, ...(a.umbral ? { cc: Number(a.umbral) } : {}) };
   const r = escanear({ dir: a.dir ? resolve(RAIZ, a.dir) : undefined, archivo: a.archivo || null, umbrales });

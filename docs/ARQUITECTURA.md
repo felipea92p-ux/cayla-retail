@@ -1141,7 +1141,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `lib/produccion-decisiones.ts` (`resumenDeDecisiones`, `filasDeTela`). La cuenta de cada asunto de tela va bajo un «¿Por qué?» (`components/produccion-resumen/PorQue.tsx`).
 - **Nueva orden con decisión (F5, solo líder):** `app/(app)/produccion/ordenes/page.tsx` → `lib/decision-produccion.ts:getDecisionProduccion` (ritmo y stock de cada sede por `getFilasRecientesDeSede` →
   `fn_resumen_variantes`; consumo real de órdenes cerradas; saldo de Insumos; lo facturado por llegar) + `lib/produccion-decision-reglas.ts` (puro: demanda de la red, curva sugerida, rendimiento medido, ¿alcanza?) →
-  `OrdenesLista.tsx` → `NuevaOrdenProduccionForm.tsx`. Sin esquema nuevo.
+  `OrdenesLista.tsx` → `NuevaOrdenProduccionForm.tsx`. Sin esquema nuevo. Desde el 2026-12-03 la lectura de la red va aparte, `leerLaRed({ conMotor })`: la página la
+  lanza al empezar, en paralelo con sus demás lecturas, y se la pasa a `getDecisionProduccion({ red })`; Órdenes la pide con el motor y el Resumen sin él (no lo muestra).
   **«+ Talla» y «+ Color» (2026-10-31, ADR-0591):** sobre la matriz de un modelo que existe, `NuevaOrdenProduccionForm.tsx` abre `orden-produccion/AgregarTallaModal.tsx` y `AgregarColorAlModeloModal.tsx` (llamada, responsable y refresco en `useAgregarVariantes.ts`; qué se ofrece y qué se dice en `lib/agregar-variantes-orden-reglas.ts`) → RPC `agregar_variantes_a_modelo(taller, modelo, tallas[], colores[])` (migración `20261031172000`, todo o nada, sin stock).
 - **Candado del dinero de Producción (F4e, D-G):** `authenticated` no tiene SELECT sobre `insumo_lotes.costo_unitario`, `movimientos_insumo.costo_unitario` ni `producciones.costo_*` (privilegio por columna).
   El líder los lee por `fn_costos_insumos_taller` y `fn_costos_producciones` (`lib/insumos.ts`, `lib/produccion.ts`); las RPC `security definer` los leen por su dueño. `v_insumo_saldos` cerrada.
@@ -2351,8 +2352,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     (`fn_motor_demanda_preparacion`) + `lib/motor-demanda-reglas.ts` (90 % sostenido 14 días, piso cuadrado, almacén contado) +
     `components/motor-demanda/PreparacionMotor.tsx`.
     Producción ▸ «Nueva orden», bloque «Lo que dice el motor de demanda» (ADR-0347, al lado de la curva de siempre) →
-    `lib/decision-produccion.ts` → `getMotorDeLaRed` (`lib/motor-demanda.ts`: `fn_motor_demanda_preparacion` + `fn_demanda_sede` por
-    tienda) + `lib/demanda-reglas.ts` (ritmo de cada prenda apoyado en su grupo, curva del motor, «se vendió rápido y falta») +
+    `lib/decision-produccion.ts:leerLaRed({ conMotor: true })` → `getMotorDeLaRed` (`lib/motor-demanda.ts`: `fn_motor_demanda_preparacion` + `fn_demanda_sede` por
+    tienda; solo Órdenes, el Resumen no lo lee) + `lib/demanda-reglas.ts` (ritmo de cada prenda apoyado en su grupo, curva del motor, «se vendió rápido y falta») +
     `components/motor-demanda/MotorEnProduccion.tsx`.
     Venta perdida con la prenda exacta (ADR-0348): `AnotarNoHabia` (Vender) y `CambioSalidas` (Cambios) mandan `p_variante_id` a
     `registrar_pedido_no_atendido` (`lib/se-probo-reglas.ts` → `argsRegistrarPedido`); `fn_demanda_sede` la suma a su grupo.

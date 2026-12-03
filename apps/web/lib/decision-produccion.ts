@@ -1,7 +1,7 @@
 import { getUbicaciones } from "@/lib/ubicaciones";
 import { getFilasRecientesDeSede } from "@/lib/resumen-inventario";
 import { loteMasAntiguoConSaldo } from "@/lib/insumos-reglas";
-import { demandaPorSede, type DemandaDeSede } from "@/lib/produccion-por-tienda";
+import { demandaPorSede, type DemandaDeSede, type SedeConFilas } from "@/lib/produccion-por-tienda";
 import { demandaDeLaRed, enProduccionPorVariante, productosParaRendimiento, rendimientoMedido, type DemandaVariante, type Rendimiento } from "@/lib/produccion-decision-reglas";
 import type { InsumoVista, ConsumoDeOrden } from "@/lib/insumos";
 import type { LineaPorRecibir } from "@/lib/recibir-produccion-reglas";
@@ -34,23 +34,53 @@ export type DecisionProduccion = {
   sedes?: DemandaDeSede[];
 };
 
+/**
+ * Lo que la decisión lee de la RED: el ritmo y el stock de cada sede (`fn_resumen_variantes_json`, una por sede) y, si se pide, el motor de demanda.
+ * Nada de eso depende de las órdenes, los modelos ni los insumos que lee la página, así que la página lo lanza AL EMPEZAR (`leerLaRed`), en paralelo
+ * con sus otras lecturas, y se lo pasa a `getDecisionProduccion`. Antes esperaba a que esas lecturas terminaran: medido en producción el 2026-12-03, el
+ * Resumen de Producción tardaba ~6,7 s, y ~4,3 s eran estas lecturas puestas en fila detrás de las demás.
+ *
+ * Nunca rechaza: un error viaja dentro (`error`) y lo atiende `getDecisionProduccion`, que avisa y deja la pantalla en pie. Así, si la página se cae
+ * antes de esperarla, no queda un rechazo suelto en el servidor.
+ */
+export type LecturaDeLaRed = { conFilas: SedeConFilas[]; motor: MotorDeLaRed | null } | { error: unknown };
+
+export function leerLaRed(opciones: {
+  /** El motor de demanda (ADR-0347) son DOS lecturas pesadas por tienda (~2 s cada una en producción, 2026-12-03) y solo lo muestra «Nueva orden».
+   *  El Resumen no lo pide: antes lo leía y lo tiraba, y sus 6 lecturas competían por la base con las 4 que sí usa. */
+  conMotor: boolean;
+}): Promise<LecturaDeLaRed> {
+  // El motor va aparte y tolera su propia falla: si se cae, la curva de siempre no se pierde.
+  const motor = opciones.conMotor
+    ? getMotorDeLaRed().catch((e: unknown) => {
+        console.error("motor de demanda:", e);
+        return null;
+      })
+    : Promise.resolve(null);
+  const leer = async () => {
+    const sedes = await getUbicaciones();
+    const conFilas = await Promise.all(sedes.map(async (u) => ({ id: u.id, nombre: u.nombre, tipo: u.tipo, filas: await getFilasRecientesDeSede(u.id) })));
+    return { conFilas, motor: await motor };
+  };
+  // No es relleno: el error viaja entero y `getDecisionProduccion` lo atiende (lo vuelve a lanzar si es de Next; si no, avisa en pantalla).
+  return leer().catch((error: unknown) => ({ error }));
+}
+
 export async function getDecisionProduccion(args: {
   modelos: ModeloProducible[];
   ordenes: OrdenProduccion[];
   insumos: InsumoVista[];
   consumosPorOrden: Record<string, ConsumoDeOrden[]>;
   lineasPorRecibir: LineaPorRecibir[];
+  /** La lectura de la red, lanzada por la página al empezar (`leerLaRed`). */
+  red: Promise<LecturaDeLaRed>;
   /** Suma `sedes` (lo de cada sede, por variante) al resultado. */
   conSedes?: boolean;
 }): Promise<Tolerado<DecisionProduccion>> {
   try {
-    const sedes = await getUbicaciones();
-    // El motor va aparte y tolera su propia falla: si se cae, la curva de siempre no se pierde.
-    const motor = getMotorDeLaRed().catch((e: unknown) => {
-      console.error("motor de demanda:", e);
-      return null;
-    });
-    const conFilas = await Promise.all(sedes.map(async (u) => ({ id: u.id, nombre: u.nombre, tipo: u.tipo, filas: await getFilasRecientesDeSede(u.id) })));
+    const red = await args.red;
+    if ("error" in red) throw red.error;
+    const { conFilas, motor } = red;
     const variantesDeModelos = new Set(args.modelos.flatMap((m) => m.variantes.map((v) => v.varianteId)));
     const demanda = [...demandaDeLaRed(conFilas).values()].filter((d) => variantesDeModelos.has(d.varianteId));
 
@@ -74,7 +104,7 @@ export async function getDecisionProduccion(args: {
           const lote = loteMasAntiguoConSaldo(i.lotes) ?? i.lotes[i.lotes.length - 1] ?? null;
           return { insumoId: i.id, nombre: i.nombre, unidad: i.unidad, saldo: i.saldo, porLlegar: porLlegar.get(i.id) ?? 0, costoUnitario: lote?.costoUnitario ?? null };
         }),
-        motor: await motor,
+        motor,
         ...(args.conSedes ? { sedes: demandaPorSede(conFilas, variantesDeModelos) } : {}),
       },
       fallo: null,
