@@ -51,8 +51,9 @@ fuentes de la tabla]**:
   segundas y faltantes, tela por lote, tarifa del servicio que se devenga sola. Es lo que AIMS360 vende como «cada etapa con su propio
   contratista» **[marketing]** ([AIMS360](https://www.aims360.com/features-integrations/production-process-tracking)).
 - **El costo era de peldaño 1.** Tela + avíos + maquila ÷ buenas, sin la gente ni los gastos del Taller. Odoo, Katana, MRPeasy y Business
-  Central meten las dos cosas en el costo de cada orden (sección 4.A). La decisión de Felipe del 2026-12-03 sube a CAYLA al peldaño 3 en
-  costo, por el camino más simple que existe: una tasa por prenda en vez de horas por operación.
+  Central meten las dos cosas en el costo de cada orden (sección 4.A). Con la decisión final de Felipe del 2026-12-03, CAYLA muestra ese
+  número al lado del costo («Con el Taller»), como una tasa por prenda en vez de horas por operación. No lo mete dentro del costo: la
+  planilla ya va al resultado del mes y se contaría dos veces (ADR-0732, decisión 1).
 - **La alerta de costo ya es de peldaño 3 o más.** Odoo, Katana y MRPeasy muestran estimado contra real en un informe, pero no frenan nada
   (sección 4.E). CAYLA pide la firma del líder antes de que un costo raro entre al promedio. Es más protección que la de un MRP de pyme.
 
@@ -260,7 +261,12 @@ tiempo.
   La Ley del Impuesto a la Renta define el costo de producción como materiales directos, mano de obra directa y costos indirectos de
   fabricación **[solo resumen del buscador]** ([SUNAT, LIR cap. V](https://www.sunat.gob.pe/legislacion/renta/ley/capv.pdf)).
 
-**Cómo calza lo decidido.** La tasa de Felipe, (planilla + gastos) ÷ buenas del último período, es la «tasa de carga del taller» por prenda.
+**Actualización (2026-12-03, ADR-0732).** Felipe eligió primero meter la tasa en el costo de la prenda. Al ver que la planilla ya va al
+resultado del mes y quedaría contada dos veces, la decisión final fue mostrarla **al lado**, como «Con el Taller», sin cambiar el costo. La
+tasa sale de los últimos 3 períodos cerrados, ponderados por prendas buenas, y no del último: eso resuelve el punto 1 de abajo. El punto 2 ya
+no aplica, porque el costo promedio no cambia de base. Lo que sigue explica la tasa, que es la misma.
+
+**Cómo calza lo decidido.** La tasa de Felipe, (planilla + gastos) ÷ buenas, es la «tasa de carga del taller» por prenda.
 Es la versión más simple del costo por minuto de CBI: no mide minutos, reparte por prenda **[inferencia]**. Su límite es que una casaca y un
 polo cargan la misma mano de obra. Para 3 tiendas y 1 taller con prendas de esfuerzo parecido, alcanza; si un día pesa, el arreglo es un
 factor por categoría, no un estudio de tiempos **[inferencia]**.
