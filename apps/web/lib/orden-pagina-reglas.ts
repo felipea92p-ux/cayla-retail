@@ -935,6 +935,38 @@ export function textoDePasosBloqueados(bloqueados: ReadonlyArray<Pick<PasoNoAgre
 }
 
 /**
+ * Por qué un proceso del catálogo no entra a «Qué paso» de «Agregar un paso», o `null` si entra (mientras tenga lugar en la ruta). Es la regla de `pasosAgregables` y la del botón de
+ * «Existe también» (`salidaDelExistente`): una sola, para que el botón no diga algo que la lista no hace. En este orden: ya está en la ruta; no se agrega a esta orden (va siempre, la hoja no
+ * lo ofrece —Bordado, Estampado— o es de la otra ruta: una orden de la ruta anterior no mezcla con las fases nuevas); y apagado (un líder lo vuelve a ofrecer en Procesos).
+ */
+type PorQueNoSeOfrece = "en-la-orden" | "no-se-agrega" | "apagado";
+function porQueNoSeOfrece(c: FaseDelCatalogo, p: Pick<OrdenPagina, "fases" | "procesos">): PorQueNoSeOfrece | null {
+  if (p.fases.some((f) => f.clave === c.clave)) return "en-la-orden";
+  const rutaAnterior = p.fases.some((f) => faseDe(f.clave, p.procesos).ruta === "anterior");
+  if (c.siempre || !c.enLaHoja || (rutaAnterior && c.ruta === "nueva")) return "no-se-agrega";
+  if (!c.activo) return "apagado";
+  return null;
+}
+
+/**
+ * Qué hace el botón de un proceso que ya existe en «Otro proceso…» (caos #1, 2026-12-03): si la lista lo ofrece, «Usar X» lo elige ahí mismo; si ya está en la ruta, lo dice y cierra la hoja;
+ * si está apagado, lleva a Procesos, donde un líder lo vuelve a ofrecer; si no, dice que no se agrega a esta orden. Antes, todo lo que no se ofrecía decía «X ya está en la orden», y la persona se
+ * iba creyendo que la orden lo llevaba (en la OP-379, de la ruta anterior, con Ojales y botones y con Bordado).
+ */
+export function salidaDelExistente(
+  existente: { id: string; nombre: string },
+  p: Pick<OrdenPagina, "fases" | "procesos">,
+  ofrecidos: ReadonlyArray<Pick<PasoAgregable, "clave">>
+): { accion: "usar" | "cerrar" | "procesos"; texto: string } {
+  if (ofrecidos.some((o) => o.clave === existente.id)) return { accion: "usar", texto: `Usar ${existente.nombre}` };
+  const c = p.procesos.find((x) => x.clave === existente.id);
+  const motivo = c ? porQueNoSeOfrece(c, p) : null;
+  if (motivo === "en-la-orden") return { accion: "cerrar", texto: `${existente.nombre} ya está en la orden` };
+  if (motivo === "apagado") return { accion: "procesos", texto: `Ver ${existente.nombre} en Procesos` };
+  return { accion: "cerrar", texto: `${existente.nombre} no se agrega a esta orden` };
+}
+
+/**
  * Los pasos opcionales que una orden en proceso todavía puede sumar (ADR-0566): los que la hoja «Nueva orden» ofrece (`enLaHoja`, hoy solo Ojales y botones), que no están ya en la ruta y que
  * no se mezclan con la ruta anterior. Uno al que ya empezó un paso POSTERIOR iría antes de esas prendas: a un líder se le ofrece igual, marcado `tarde` (entra ya hecho, ADR-0586); a los demás
  * sale en `bloqueados` con su porqué, para decirlo en vez de esconderlo.
@@ -948,10 +980,8 @@ export function pasosAgregables(
   const ofrecidos: PasoAgregable[] = [];
   const bloqueados: PasoNoAgregable[] = [];
   if (!p.permisos.puedeOperar || p.orden.estado !== "en_proceso" || p.fases.length === 0) return { ofrecidos, bloqueados };
-  const enLaRuta = new Set(p.fases.map((f) => f.clave));
-  const rutaAnterior = p.fases.some((f) => faseDe(f.clave, p.procesos).ruta === "anterior");
   for (const c of p.procesos) {
-    if (c.siempre || !c.enLaHoja || !c.activo || enLaRuta.has(c.clave) || (rutaAnterior && c.ruta === "nueva")) continue;
+    if (porQueNoSeOfrece(c, p) !== null) continue;
     const lugar = secuenciaDe(c.clave, null, p.procesos);
     if (lugar === null) continue;
     const tarde = pasoPosteriorEmpezado(p.fases, lugar, p.lineaDeTiempo);

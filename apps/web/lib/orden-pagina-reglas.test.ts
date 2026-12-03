@@ -63,6 +63,7 @@ import {
   fasesSinRegistrar,
   pendienteConCosto,
   pasosAgregables,
+  salidaDelExistente,
   pasoPosteriorEmpezado,
   textoDePasosBloqueados,
   puedeQuitarPaso,
@@ -1596,6 +1597,52 @@ describe("agregar un paso: cuándo se ofrece (la base repite todo y manda)", () 
     // La ruta completa pasa la validación de abrir y el candado es el de las demás escrituras de la orden.
     expect(sql).toContain("retail.fn_produccion_fases_normalizar(");
     expect(sql).toContain("pg_advisory_xact_lock(hashtextextended('produccion:'");
+  });
+});
+
+describe("«Existe también» en «Otro proceso…»: el botón del proceso que ya existe dice la verdad (caos #1, 2026-12-03)", () => {
+  const base = orden();
+  const fase = (clave: FasePagina["clave"], nombre: string, secuencia: number): FasePagina => ({ ...base.fases[0], id: `f-${clave}`, clave, nombre, secuencia, estado: "pendiente", actual: false, empezada: false, hechas: 0 });
+  // La OP-379 local: ruta anterior (Corte, Costura, Acabado). «Ojal y botón» mostraba «Ojales y botones ya está en la orden» y «Bordados», «Bordado ya está en la orden»: ninguno lo estaba.
+  const ANTERIOR = [fase("corte", "Corte", 10), fase("costura", "Costura", 30), fase("acabado", "Acabado", 60)];
+  const NUEVA = [fase("ploteo", "Ploteo", 5), fase("corte", "Corte", 10), fase("habilitado", "Habilitado", 15), fase("costura", "Costura", 30), fase("planchado", "Planchado", 65)];
+  const q = (fases: FasePagina[], procesos = FASES) => ({ orden: { ...base.orden, estado: "en_proceso" as const }, permisos: { puedeOperar: true, veCostos: true }, fases, procesos });
+  const salida = (clave: string, fases: FasePagina[], procesos = FASES) => {
+    const ofrecidos = pasosAgregables(q(fases, procesos), { esLider: true }).ofrecidos;
+    return salidaDelExistente({ id: clave, nombre: faseDe(clave as FasePagina["clave"], procesos).nombre }, { fases, procesos }, ofrecidos);
+  };
+
+  it("un proceso de la otra ruta no dice que ya está en la orden: dice que no se agrega a esta orden", () => {
+    expect(salida("ojales_botones", ANTERIOR)).toEqual({ accion: "cerrar", texto: "Ojales y botones no se agrega a esta orden" });
+  });
+  it("uno que la hoja no ofrece (Bordado) tampoco", () => {
+    expect(salida("bordado", ANTERIOR)).toEqual({ accion: "cerrar", texto: "Bordado no se agrega a esta orden" });
+    expect(salida("bordado", NUEVA)).toEqual({ accion: "cerrar", texto: "Bordado no se agrega a esta orden" });
+  });
+  it("el que de verdad está en la ruta sí lo dice, y cierra la hoja", () => {
+    expect(salida("costura", ANTERIOR)).toEqual({ accion: "cerrar", texto: "Costura ya está en la orden" });
+  });
+  it("el que se puede agregar se elige aquí mismo", () => {
+    expect(salida("pegar_cierre", ANTERIOR)).toEqual({ accion: "usar", texto: "Usar Pegar cierre" });
+    expect(salida("ojales_botones", NUEVA)).toEqual({ accion: "usar", texto: "Usar Ojales y botones" });
+  });
+  it("uno apagado lleva a Procesos, donde un líder lo vuelve a ofrecer; si además es de la otra ruta, prenderlo no ayuda y no se agrega", () => {
+    const procesos = FASES.map((f) => (f.clave === "lavanderia" || f.clave === "ojales_botones" ? { ...f, activo: false } : f));
+    expect(salida("lavanderia", NUEVA, procesos)).toEqual({ accion: "procesos", texto: "Ver Lavado o teñido en Procesos" });
+    expect(salida("ojales_botones", ANTERIOR, procesos)).toEqual({ accion: "cerrar", texto: "Ojales y botones no se agrega a esta orden" });
+  });
+  it("una clave que el catálogo no conoce no promete nada", () => {
+    expect(salidaDelExistente({ id: "no_existe", nombre: "Vapor" }, { fases: NUEVA, procesos: FASES }, [])).toEqual({ accion: "cerrar", texto: "Vapor no se agrega a esta orden" });
+  });
+  it("en las dos rutas y con todo el catálogo: «ya está en la orden» solo si está en la ruta, y «Usar» solo si la lista de «Qué paso» lo ofrece", () => {
+    for (const fases of [ANTERIOR, NUEVA]) {
+      const ofrecidos = pasosAgregables(q(fases), { esLider: true }).ofrecidos.map((x) => x.clave);
+      for (const c of FASES) {
+        const s = salida(c.clave, fases);
+        expect(s.texto.endsWith("ya está en la orden"), c.clave).toBe(fases.some((f) => f.clave === c.clave));
+        expect(s.accion === "usar", c.clave).toBe(ofrecidos.includes(c.clave));
+      }
+    }
   });
 });
 

@@ -17,6 +17,8 @@ export const OTRO_PROCESO = "__otro__";
 export const NOMBRE_MAXIMO = 40;
 /** El tope de la base: `length(ayuda) <= 160`. */
 export const AYUDA_MAXIMA = 160;
+/** Dónde vive el catálogo: Proveedores ▸ «Servicios y tarifas», sección «Procesos del Taller». Ahí un líder vuelve a ofrecer uno apagado. */
+export const RUTA_DE_PROCESOS = "/produccion/proveedores?vista=tarifas";
 
 /** El nombre como lo compara la base para decir «repetido»: sin tildes, mayúsculas ni signos («CONTROL FINAL!» es «Control final»). */
 export function nombreComparable(nombre: string): string {

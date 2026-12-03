@@ -19,7 +19,7 @@ import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import { faseDe, fasesParaRpc, problemasFases, proveedoresQueSirven, type FaseBorrador, type FaseClave, type FaseDelCatalogo, type Quien, type TarifaDeLista } from "@/lib/orden-fases-reglas";
 import { camposDeAgregarPaso } from "@/lib/orden-pagina-guia";
-import { OTRO_PROCESO, RPC_GUARDAR_PROCESO, despuesDeEnLaRuta, problemaDeNombreDeProceso } from "@/lib/procesos-reglas";
+import { OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, despuesDeEnLaRuta, problemaDeNombreDeProceso } from "@/lib/procesos-reglas";
 import {
   MAX_MOTIVO_CAMBIO,
   MOTIVOS_PASO_TARDE,
@@ -32,6 +32,7 @@ import {
   pasoPosteriorEmpezado,
   problemaDeDia,
   problemaDeMotivoCambio,
+  salidaDelExistente,
   textoDePasosBloqueados,
   type OrdenPagina,
   type PasoAgregable,
@@ -323,11 +324,12 @@ export function AgregarPasoModal({
                   nombre={nombreOtro}
                   estado={existe}
                   si={(o) => {
-                    // El que ya existe: si esta orden todavía no lo lleva, se elige en «Qué paso»; si ya lo lleva, no hay nada que agregar.
+                    // El que ya existe (caos #1): si «Qué paso» lo ofrece, se elige ahí; si no, el botón dice por qué (ya está en la ruta, apagado o no se agrega a esta orden) y no promete nada.
+                    const salida = salidaDelExistente(o, datos, pasos);
                     const agregable = pasos.find((p) => p.clave === o.id);
-                    if (agregable)
+                    if (salida.accion === "usar" && agregable)
                       return {
-                        texto: `Usar ${o.nombre}`,
+                        texto: salida.texto,
                         onClick: () => {
                           setClave(agregable.clave);
                           setBorrador(borradorNuevo(agregable.clave, agregable.quienSugerido));
@@ -335,10 +337,11 @@ export function AgregarPasoModal({
                         },
                       };
                     return {
-                      texto: `${o.nombre} ya está en la orden`,
+                      texto: salida.texto,
                       onClick: () => {
-                        void avisoSalida.retirarYa();
+                        const guardiaFuera = avisoSalida.retirarYa();
                         onClose();
+                        if (salida.accion === "procesos") void guardiaFuera.then(() => router.push(RUTA_DE_PROCESOS));
                       },
                     };
                   }}
