@@ -19,7 +19,7 @@ import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import { faseDe, fasesParaRpc, problemasFases, proveedoresQueSirven, type FaseBorrador, type FaseClave, type FaseDelCatalogo, type Quien, type TarifaDeLista } from "@/lib/orden-fases-reglas";
 import { camposDeAgregarPaso } from "@/lib/orden-pagina-guia";
-import { OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, despuesDeEnLaRuta, problemaDeNombreDeProceso } from "@/lib/procesos-reglas";
+import { OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, despuesDeEnLaRuta, problemaDeNombreDeProceso, procesoRepetido } from "@/lib/procesos-reglas";
 import {
   MAX_MOTIVO_CAMBIO,
   MOTIVOS_PASO_TARDE,
@@ -194,6 +194,8 @@ export function AgregarPasoModal({
         enVuelo.current = false;
         responsable.despues(alta.error);
         setCargando(false);
+        // Otro líder lo dio de alta con esta hoja abierta (caos #3): con el catálogo nuevo, «Existe también» lo muestra con su «Usar».
+        if (procesoRepetido(alta.error)) router.refresh();
         avisar.error(traducirError(alta.error ?? { message: "sin respuesta" }, `dar de alta ${nombreMinuscula}`, { confirmarAntesDeRepetir: true }));
         return;
       }

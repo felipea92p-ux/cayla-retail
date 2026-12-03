@@ -14,7 +14,7 @@ import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import type { FaseDelCatalogo, Quien } from "@/lib/orden-fases-reglas";
 import { camposDeProceso } from "@/lib/procesos-guia";
-import { NOMBRE_MAXIMO, AYUDA_MAXIMA, RPC_GUARDAR_PROCESO, argumentosDeProceso, problemasDeProceso, sePuedeApagar, type EntradaDeProceso } from "@/lib/procesos-reglas";
+import { NOMBRE_MAXIMO, AYUDA_MAXIMA, RPC_GUARDAR_PROCESO, argumentosDeProceso, problemasDeProceso, procesoRepetido, sePuedeApagar, type EntradaDeProceso } from "@/lib/procesos-reglas";
 import { firmar } from "@/lib/responsable-reglas";
 import { fotoFormulario } from "@/lib/salida-sin-guardar";
 import { createClient } from "@/lib/supabase/client";
@@ -87,6 +87,8 @@ export function ProcesoModal({ proceso, catalogo, onClose }: { proceso: FaseDelC
     responsable.despues(error);
     setCargando(null);
     if (error) {
+      // Otro líder lo dio de alta con esta hoja abierta (caos #3): con el catálogo nuevo, «Existe también» lo muestra con su «Usar».
+      if (procesoRepetido(error)) router.refresh();
       avisar.error(traducirError(error, proceso ? "guardar el proceso" : "dar de alta el proceso", { confirmarAntesDeRepetir: true }));
       return;
     }

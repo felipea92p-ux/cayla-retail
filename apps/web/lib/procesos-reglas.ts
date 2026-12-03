@@ -20,6 +20,14 @@ export const AYUDA_MAXIMA = 160;
 /** Dónde vive el catálogo: Proveedores ▸ «Servicios y tarifas», sección «Procesos del Taller». Ahí un líder vuelve a ofrecer uno apagado. */
 export const RUTA_DE_PROCESOS = "/produccion/proveedores?vista=tarifas";
 
+/**
+ * La base dice que ese nombre ya existe (`proceso_repetido`) aunque la hoja no lo sabía: otro líder lo dio de alta con la hoja abierta (caos #3, 2026-12-03). La hoja rehace la página
+ * (`router.refresh()`) para que el catálogo nuevo llegue a «Existe también», que lo muestra con su «Usar». Sin eso, reintentar daba el mismo error hasta cerrar y recargar.
+ */
+export function procesoRepetido(error: { message?: string; hint?: string | null } | null | undefined): boolean {
+  return error?.hint === "proceso_repetido";
+}
+
 /** El nombre como lo compara la base para decir «repetido»: sin tildes, mayúsculas ni signos («CONTROL FINAL!» es «Control final»). */
 export function nombreComparable(nombre: string): string {
   return nombre
