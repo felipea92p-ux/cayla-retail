@@ -43,7 +43,7 @@ import { fotoFormulario } from "@/lib/salida-sin-guardar";
 import { createClient } from "@/lib/supabase/client";
 import { useResponsable } from "@/lib/useResponsable";
 
-// «Pasar al stock» (ADR-0400, actividad 6; OK de Felipe, 2026-10-15): cuántas salieron buenas por talla y color —nace precargado con lo terminado en la última fase, que es lo máximo que la base
+// «Guardar en el almacén del Taller» (antes «Pasar al stock»: ADR-0400, actividad 6, OK de Felipe 2026-10-15; renombrado por ADR-0730): cuántas salieron buenas por talla y color —nace precargado con lo terminado en la última fase, que es lo máximo que la base
 // deja entrar (`cerrar_produccion`, `cierre_buenas_exceden`)— y quién lo anota. Solo las BUENAS entran al stock: las segundas y las faltantes quedan anotadas en la Vuelta y su costo lo reparten
 // las buenas. El costo de los servicios sale de lo devengado, ya no se teclea; quien ve los costos del Taller ve aquí cuánto sale cada prenda. Si la base dice que el costo por prenda sale
 // fuera de lo normal (`costo_atipico`), un líder lo confirma en línea, como siempre. Una muestra solo se da por terminada: no toca el stock. Un doble clic no cierra dos veces: una marca
@@ -127,7 +127,7 @@ export function PasarAlStockModal({
   // «¿Salir sin guardar?» (ADR-0136): la hoja nace precargada, así que solo cuenta lo que la persona cambió.
   const fotoActual = fotoFormulario({ cantidades, porqueSinTela, yaEstaba });
   const [fotoAlAbrir] = useState(fotoActual);
-  const avisoSalida = useSalidaSinGuardar(fotoActual !== fotoAlAbrir, "Cambiaste cuántas salieron buenas y todavía no se pasó nada al stock. Si cierras ahora, se pierde lo que cambiaste.");
+  const avisoSalida = useSalidaSinGuardar(fotoActual !== fotoAlAbrir, "Cambiaste cuántas salieron buenas y todavía no se guardó nada. Si cierras ahora, se pierde lo que cambiaste.");
   function cerrarTrasGuardar() {
     const guardiaFuera = avisoSalida.retirarYa();
     onClose();
@@ -202,14 +202,14 @@ export function PasarAlStockModal({
         return;
       }
       // La base pudo guardar y la respuesta perderse: se dice que no se sabe y se pide mirar la orden antes de repetir.
-      avisar.error(traducirError(error, "pasar la orden al stock", { confirmarAntesDeRepetir: true }));
+      avisar.error(traducirError(error, "guardar la orden en el almacén del Taller", { confirmarAntesDeRepetir: true }));
       return;
     }
     setAtipico(null);
-    // «Siguiente paso: llevarlas a las tiendas»: el aviso trae el botón directo al traslado con el origen y las líneas ya puestas (solo un lote, no una muestra).
+    // Guardar no es repartir (ADR-0730): el aviso dice que quedan en el Taller y, si ya sabes la sede, trae el botón directo al traslado con el origen y las líneas ya puestas (solo un lote, no una muestra).
     const llevar = orden.esMuestra || yaEstabaEfectivo ? null : urlLlevarATiendas(orden.ubicacionId, lineasDeCierre(lineasOrden, cantidades).map((l) => ({ varianteId: l.variante_id, cantidadBuenas: l.cantidad })));
     avisar.exito(textoPasasteAlStock(total, orden.producto.referencia, orden.esMuestra, yaEstabaEfectivo), {
-      detalle: resumen.costoPorPrenda !== null && !orden.esMuestra ? `Costo real ${soles(resumen.costoPorPrenda)} por prenda` : yaEstabaEfectivo ? "El stock queda como estaba" : "Siguiente paso: llevarlas a las tiendas",
+      detalle: resumen.costoPorPrenda !== null && !orden.esMuestra ? `Costo real ${soles(resumen.costoPorPrenda)} por prenda` : yaEstabaEfectivo ? "El stock queda como estaba" : "Quedan en el Taller hasta que decidas a qué sede van",
       duracion: 9000,
       ...(llevar ? { accion: { texto: "Llevarlas a las tiendas", onClick: () => router.push(llevar) } } : {}),
     });
@@ -218,7 +218,7 @@ export function PasarAlStockModal({
 
   return (
     <Modal
-      titulo={orden.esMuestra ? "¿Terminamos la muestra?" : "¿Pasamos las prendas al stock?"}
+      titulo={orden.esMuestra ? "¿Terminamos la muestra?" : "¿Guardamos las prendas en el almacén del Taller?"}
       subtitulo={`${orden.producto.referencia}: dejamos lo que se terminó en ${ultima?.nombre ?? "la última fase"}. Bájalo si algo no salió bueno.`}
       variante="hoja"
       tamano="ancha"
@@ -259,23 +259,24 @@ export function PasarAlStockModal({
                 return [l?.codigo, puede > 0 ? `se terminaron ${puede}` : "no se terminó ninguna"].filter(Boolean).join(" · ");
               }}
             />
-            <p className="text-sm text-tinta/65">Una raya (—) es una combinación que este modelo no tiene. Solo las buenas entran al stock.</p>
+            <p className="text-sm text-tinta/65">Una raya (—) es una combinación que este modelo no tiene. Solo las buenas se guardan.</p>
           </CampoGuiado>
         </div>
 
         <div data-guia="prod-orden-stock.resumen" className="space-y-2 rounded-xl vd-placa px-4 py-3 text-sm">
-          <p className="flex items-baseline justify-between gap-3">
+          {/* En el celular la cifra va bajo la frase; desde 640 px, al lado. Nunca se parte: a 375 px la frase la apretaba hasta «S/ 6.67», «/» y «prenda». */}
+          <p className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
             <span className="text-tinta/75">
               {textoQuePasaConElStock(total, orden.esMuestra, yaEstabaEfectivo)}
             </span>
-            {resumen.costoPorPrenda !== null && !orden.esMuestra && <span className="font-display text-lg tabular-nums text-tinta">{soles(resumen.costoPorPrenda)} / prenda</span>}
+            {resumen.costoPorPrenda !== null && !orden.esMuestra && <span className="shrink-0 whitespace-nowrap font-display text-lg tabular-nums text-tinta">{soles(resumen.costoPorPrenda)} / prenda</span>}
           </p>
           {(resumen.segundas > 0 || resumen.faltantes > 0) && (
             <p className="text-sm text-tinta/70">
               {[resumen.segundas > 0 ? `${resumen.segundas} ${resumen.segundas === 1 ? "segunda" : "segundas"}` : null, resumen.faltantes > 0 ? `${resumen.faltantes} ${resumen.faltantes === 1 ? "faltante" : "faltantes"}` : null]
                 .filter(Boolean)
                 .join(" y ")}{" "}
-              quedan anotadas en la orden y no entran al stock.
+              quedan anotadas en la orden y no se guardan.
               {resumen.costoPorPrenda !== null && !orden.esMuestra ? " El costo del lote se reparte entre las buenas: una segunda o una faltante sube el de las demás." : ""}
             </p>
           )}
@@ -327,7 +328,7 @@ export function PasarAlStockModal({
         {sinRegistrarSinCosto.length > 0 && (
           <Aviso tono="atencion">
             {sinRegistrarSinCosto.map((f) => f.nombre).join(", ")} {sinRegistrarSinCosto.length === 1 ? "salió afuera sin proveedor y sin costo: no entra" : "salieron afuera sin proveedor y sin costo: no entran"} al costo de las prendas. Escribe lo que cuesta
-            (o regístralo) en la fase antes de pasar al stock; después de pasar ya no se puede.
+            (o regístralo) en la fase antes de guardar; después ya no se puede.
           </Aviso>
         )}
 
@@ -394,14 +395,14 @@ export function PasarAlStockModal({
           <CampoGuiado id="quien" guia={guia}>
             <ComboResponsable control={responsable} deshabilitado={cargando} compacto />
           </CampoGuiado>
-          {!atipico && <PieGuia guia={guia} listo={orden.esMuestra ? "Todo listo para terminar la muestra." : yaEstabaEfectivo ? "Todo listo para cerrar la orden." : "Todo listo para pasar al stock."} conFrase />}
+          {!atipico && <PieGuia guia={guia} listo={orden.esMuestra ? "Todo listo para terminar la muestra." : yaEstabaEfectivo ? "Todo listo para cerrar la orden." : "Todo listo para guardar."} conFrase />}
           {atipico && (
             <AvisoCostoAtipico
               costos={[atipico]}
               pie="Revisa la tela usada, lo que se le debe a cada servicio y cuántas salieron buenas. Si el costo es correcto, confírmalo: entra al costo de esta prenda en todas las sedes."
               textoCorregir="Revisar la orden"
-              textoConfirmar="Sí, es correcto — pasar al stock con este costo"
-              textoCargando="Pasando al stock…"
+              textoConfirmar="Sí, es correcto: guardar con este costo"
+              textoCargando="Guardando…"
               cargando={cargando}
               listo={responsable.listo}
               motivoNoListo={responsable.motivo}
@@ -424,8 +425,8 @@ export function PasarAlStockModal({
               <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)}>
                 Cancelar
               </Boton>
-              <Boton type="submit" peso="primario" cargando={cargando} textoCargando={yaEstabaEfectivo ? "Cerrando…" : "Pasando…"} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
-                {orden.esMuestra ? "Terminar muestra" : yaEstabaEfectivo ? "Cerrar la orden" : total > 0 ? `Pasar ${total} al stock` : "Pasar al stock"}
+              <Boton type="submit" peso="primario" cargando={cargando} textoCargando={yaEstabaEfectivo ? "Cerrando…" : "Guardando…"} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
+                {orden.esMuestra ? "Terminar muestra" : yaEstabaEfectivo ? "Cerrar la orden" : total > 0 ? `Guardar ${total} en el almacén` : "Guardar en el almacén"}
               </Boton>
             </div>
           </div>

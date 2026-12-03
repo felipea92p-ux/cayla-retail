@@ -201,14 +201,14 @@ export function moldeDelModelo(historial: readonly OrdenParaMolde[], productoId:
  */
 export function frasesDelMolde(o: { tipo: TipoOrden | null; esNuevo: boolean; molde: MoldeDelModelo }): { texto: string; corta: string | null; pregunta: boolean } {
   if (o.esNuevo && o.tipo === "produccion") {
-    return { texto: "Se fabrica para vender: al cerrarla, entra al stock del Taller. Si es una prueba del modelo, elige Muestra.", corta: null, pregunta: false };
+    return { texto: "Se fabrica para vender: al cerrarla, se guarda en el almacén del Taller. Si es una prueba del modelo, elige Muestra.", corta: null, pregunta: false };
   }
   if (o.esNuevo && o.tipo === "muestra") {
     return { texto: "Una muestra es una prueba del modelo: al cerrarla, no entra al stock. Si se va a vender, elige Para vender.", corta: "Una muestra no entra al stock.", pregunta: false };
   }
   if (o.esNuevo) {
     return {
-      texto: "¿Se va a vender? Para vender: al cerrarla, entra al stock. ¿Es una prueba del modelo? Muestra: no entra al stock.",
+      texto: "¿Se va a vender? Para vender: al cerrarla, se guarda en el almacén del Taller. ¿Es una prueba del modelo? Muestra: no entra al stock.",
       corta: "¿Se va a vender o es una prueba?",
       pregunta: true,
     };
@@ -218,7 +218,7 @@ export function frasesDelMolde(o: { tipo: TipoOrden | null; esNuevo: boolean; mo
     const de = molde.por === "muestra" ? "Ya hicieron la muestra de este modelo" : "Ya fabricaron un lote de este modelo";
     return o.tipo === "muestra"
       ? { texto: `${de}. Otra muestra solo hace falta si cambia el molde. No entra al stock.`, corta: "Una muestra no entra al stock.", pregunta: false }
-      : { texto: `${de}: el molde está listo. Fabrica el lote y, al cerrarlo, entra al stock del Taller.`, corta: null, pregunta: false };
+      : { texto: `${de}: el molde está listo. Fabrica el lote y, al cerrarlo, se guarda en el almacén del Taller.`, corta: null, pregunta: false };
   }
   const lead =
     molde.estado === "en_desarrollo" ? "Este modelo tiene una muestra en desarrollo." : molde.estado === "sin_lectura" ? "No pude revisar las órdenes anteriores de este modelo." : "El Taller todavía no ha hecho ninguna orden de este modelo.";

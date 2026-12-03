@@ -83,6 +83,7 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
         opciones={opciones}
         hoy={hoy}
         esLider={persona.rol === "lider"}
+        edicion={edicionDeTela.datos}
         izquierda={
           <>
             <TelaDeLaOrdenVista datos={datos} edicion={edicionDeTela.datos} edicionFalla={edicionDeTela.falla} />

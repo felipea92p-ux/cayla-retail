@@ -48,7 +48,7 @@
       "Boton «Apagar el proceso»",
       "Boton «Ofrecerlo otra vez»",
       "Boton «Cancelar»",
-      "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
+      "Boton «{faltaExiste ?? guia.frase ?? responsable.motivo ?? undefined}»"
     ],
     "components/proveedores-produccion/ProcesosDelTaller.tsx": [
       "Boton «prod-tarifas.nuevo-proceso»",

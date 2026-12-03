@@ -41,7 +41,7 @@ export function queCambiaAlCerrar(destino: DestinoDeTipo, prendas: number): stri
   const suyas = prendas === 1 ? "su prenda" : `sus ${prendas} prendas`;
   return destino.esMuestra
     ? `Al darla por terminada no entra nada al stock ni se toca el costo de la prenda, y Análisis deja de contar ${suyas} como «en camino».`
-    : `Al pasarla al stock, las prendas buenas entran al stock del Taller con su costo, y Análisis cuenta ${suyas} como «en camino» mientras se fabrican. Como muestra no habrían entrado.`;
+    : `Al guardarla en el almacén del Taller, las prendas buenas entran con su costo, y Análisis cuenta ${suyas} como «en camino» mientras se fabrican. Como muestra no habrían entrado.`;
 }
 
 /**

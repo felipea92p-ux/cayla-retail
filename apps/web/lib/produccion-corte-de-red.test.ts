@@ -36,7 +36,7 @@ describe("Producción: un corte de red no afirma que no se guardó nada", () => 
     // ADR-0570, actividad 4: lo usado de la orden y la tela encontrada.
     ["orden-pagina/AnotarLoUsadoModal.tsx", "anotar lo usado"],
     ["orden-pagina/EncontreTelaModal.tsx", "anotar la tela que encontraste"],
-    ["orden-pagina/PasarAlStockModal.tsx", "pasar la orden al stock"],
+    ["orden-pagina/PasarAlStockModal.tsx", "guardar la orden en el almacén del Taller"],
     ["orden-pagina/AnularLaOrdenModal.tsx", "anular la orden"],
     ["orden-pagina/CambiarTipoModal.tsx", "cambiar el tipo de la orden"],
     ["orden-pagina/RevertirLaOrdenModal.tsx", "revertir el cierre"],

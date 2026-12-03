@@ -7,6 +7,7 @@ import { cantidadAPedir, veredictoTela } from "./orden-tela-reglas";
 import { esRespuestaIncierta, traducirError, type ErrorEscritura } from "./error-escritura";
 import { entradaDeCambioDeTipo } from "./orden-tipo-reglas";
 import { listaDicha } from "./lista-dicha";
+import { despuesDeEnLaRuta } from "./procesos-reglas";
 
 // La página de UNA orden de producción (ADR-0400, actividad 3; «D · Página propia», elegida por Felipe el 2026-10-14): las reglas puras. Sin React ni Supabase, para que
 // las importen la página (servidor) y sus piezas (cliente), y para probar cada frase que la persona lee sin abrir el navegador.
@@ -49,8 +50,14 @@ export const RPC_ANULAR_PRODUCCION = "anular_produccion";
 export const RPC_REVERTIR_PRODUCCION = "revertir_produccion";
 export const RPC_GUARDAR_INSUMOS_ORDEN = "guardar_insumos_orden";
 
-/** Días sin que nadie anote nada para que la orden pida atención (ADR-0400, «Pantallas» punto 1). */
-export const DIAS_SIN_MOVERSE = 4;
+/** Días sin que nadie anote nada para que la orden pida atención (ADR-0400, «Pantallas» punto 1; 4 → 7 por Felipe, ADR-0730 decisión 1). */
+export const DIAS_SIN_MOVERSE = 7;
+
+/**
+ * El nombre del botón que cierra la orden y guarda las prendas buenas en el almacén del Taller (antes «Pasar al stock»; ADR-0730, decisión 2: Felipe lo
+ * leía como «mandar a una sede» y por eso la OP-6 quedó sin cerrar). Guardar no es repartir: la prenda queda en el Taller hasta que un traslado la lleva.
+ */
+export const TEXTO_GUARDAR_EN_EL_ALMACEN = "Guardar en el almacén del Taller";
 
 // ---------- Lo que la página lee ----------
 
@@ -666,11 +673,11 @@ export function textoSeVende(precio: number | null): string | null {
 
 export type EstadoDeLaOrden = { texto: string; tono: "pizarra" | "verde" | "neutro" | "ambar" };
 
-/** Dónde está la orden, en un chip: «En costura · afuera», «Lista para pasar al stock», «Pasó al stock», «Anulada». */
+/** Dónde está la orden, en un chip: «En costura · afuera», «Lista para guardar», «Guardada en el Taller», «Anulada» (ADR-0730: «stock» se leía como «mandar a una sede»). */
 export function estadoDeLaOrden(o: OrdenPagina["orden"], fases: readonly FasePagina[]): EstadoDeLaOrden {
   if (o.estado === "anulada") return { texto: "Anulada", tono: "neutro" };
-  if (o.estado === "terminada") return { texto: "Pasó al stock", tono: "verde" };
-  if (todasLasQueCuentanHechas(fases)) return { texto: "Lista para pasar al stock", tono: "verde" };
+  if (o.estado === "terminada") return { texto: "Guardada en el Taller", tono: "verde" };
+  if (todasLasQueCuentanHechas(fases)) return { texto: "Lista para guardar", tono: "verde" };
   const actual = fases.find((f) => f.actual) ?? null;
   if (!actual) return { texto: "En proceso", tono: "pizarra" };
   return { texto: `En ${actual.nombre.toLocaleLowerCase("es")}${actual.quien === "servicio" ? " · afuera" : ""}`, tono: "pizarra" };
@@ -720,7 +727,7 @@ export function cifrasDeLaOrden(p: OrdenPagina, hoy: string): CifrasDeLaOrden {
 
 /**
  * ¿Terminaron todas las fases que cuentan prendas? Una fase que se MARCA (Ploteo) no bloquea el paso al stock aunque nadie la marcó: la base solo mira lo terminado en la
- * ÚLTIMA fase (`cerrar_produccion`), y un modelo que se repite no vuelve a plotear. Es la misma regla de «Lista para pasar al stock» en la página y en la lista.
+ * ÚLTIMA fase (`cerrar_produccion`), y un modelo que se repite no vuelve a plotear. Es la misma regla de «Lista para guardar» en la página y en la lista.
  */
 export function todasLasQueCuentanHechas(fases: readonly FasePagina[]): boolean {
   const cuentan = fases.filter((f) => !f.hito);
@@ -832,9 +839,19 @@ export function queSigue(fases: readonly FasePagina[], estado: EstadoOrden): Sig
   return { fase: actual, accion: porMandar(actual) > 0 ? "salida" : "nada" };
 }
 
+/**
+ * ¿El paso abierto de la ruta ofrece «Guardar en el almacén del Taller»? Sí en el ÚLTIMO paso, apenas todas las fases que cuentan terminaron y para quien puede operar la orden
+ * (ADR-0730, decisión 2: «se ofrece en el momento en que alguien del Taller marca el último paso»). Es el mismo momento en que la cabecera muestra el botón (`queSigue`).
+ */
+export function ofreceGuardarEnElPaso(fase: Pick<FasePagina, "id">, p: Pick<OrdenPagina, "fases" | "orden" | "permisos">): boolean {
+  if (!p.permisos.puedeOperar) return false;
+  const sigue = queSigue(p.fases, p.orden.estado);
+  return sigue.accion === "pasar_al_stock" && sigue.fase?.id === fase.id;
+}
+
 /** Lo que sigue, dicho como una frase: «Sigue: terminar el corte (faltan 30)». `null` si no hay nada que decir. */
 export function textoQueSigue(s: Siguiente, fases: readonly FasePagina[]): string | null {
-  if (s.accion === "pasar_al_stock") return "Sigue: pasar las prendas al stock del Taller.";
+  if (s.accion === "pasar_al_stock") return "Sigue: guardar las prendas en el almacén del Taller.";
   if (!s.fase) return null;
   const fase = s.fase.nombre.toLocaleLowerCase("es");
   switch (s.accion) {
@@ -904,8 +921,29 @@ export function pasoPosteriorEmpezado(
   lugar: number,
   linea: ReadonlyArray<Pick<EventoTiempo, "faseClave">> = []
 ): { nombre: string } | undefined {
+  const empezo = yaEmpezo(linea);
+  return [...fases].sort((a, b) => a.secuencia - b.secuencia).find((f) => f.secuencia > lugar && empezo(f));
+}
+
+/** Si un paso ya «empezó» para la base: tiene algo anotado, está hecho o tuvo algo anotado y deshecho (un evento suyo en la línea de tiempo). */
+function yaEmpezo(linea: ReadonlyArray<Pick<EventoTiempo, "faseClave">>) {
   const conHistoria = new Set(linea.map((e) => e.faseClave).filter((c): c is FaseClave => c !== null));
-  return [...fases].sort((a, b) => a.secuencia - b.secuencia).find((f) => f.secuencia > lugar && (f.empezada || f.estado === "hecha" || conHistoria.has(f.clave)));
+  return (f: Pick<FasePagina, "empezada" | "estado" | "clave">) => f.empezada || f.estado === "hecha" || conHistoria.has(f.clave);
+}
+
+/**
+ * «Va después de», de fábrica, en «Otro proceso…» (caos #5, 2026-12-03): Costura, como en el catálogo (`despuesDeEnLaRuta`), salvo que un paso de después ya empezó; entonces, el último paso
+ * que empezó, que es el primer lugar que la base acepta (`paso_despues_empezado`). Antes venía en Costura también en la OP-379 (Acabado hecho), y la hoja nacía frenada.
+ */
+export function despuesDeParaOtro(
+  fases: ReadonlyArray<Pick<FasePagina, "secuencia" | "empezada" | "estado" | "nombre" | "clave">>,
+  linea: ReadonlyArray<Pick<EventoTiempo, "faseClave">> = []
+): FaseClave {
+  const deFabrica = despuesDeEnLaRuta(fases);
+  const lugar = (fases.find((f) => f.clave === deFabrica)?.secuencia ?? 0) + 0.5;
+  if (!pasoPosteriorEmpezado(fases, lugar, linea)) return deFabrica;
+  const empezo = yaEmpezo(linea);
+  return [...fases].sort((a, b) => a.secuencia - b.secuencia).filter(empezo).at(-1)?.clave ?? deFabrica;
 }
 
 /**
@@ -916,6 +954,38 @@ export function textoDePasosBloqueados(bloqueados: ReadonlyArray<Pick<PasoNoAgre
   if (bloqueados.length === 0) return null;
   const empezaron = [...new Set(bloqueados.map((b) => b.yaEmpezo))];
   return `${listaDicha(bloqueados.map((b) => b.nombre))} ya no ${bloqueados.length === 1 ? "entra" : "entran"}: ${listaDicha(empezaron)} ya ${empezaron.length === 1 ? "empezó" : "empezaron"} y ${bloqueados.length === 1 ? "iría" : "irían"} antes.`;
+}
+
+/**
+ * Por qué un proceso del catálogo no entra a «Qué paso» de «Agregar un paso», o `null` si entra (mientras tenga lugar en la ruta). Es la regla de `pasosAgregables` y la del botón de
+ * «Existe también» (`salidaDelExistente`): una sola, para que el botón no diga algo que la lista no hace. En este orden: ya está en la ruta; no se agrega a esta orden (va siempre, la hoja no
+ * lo ofrece —Bordado, Estampado— o es de la otra ruta: una orden de la ruta anterior no mezcla con las fases nuevas); y apagado (un líder lo vuelve a ofrecer en Procesos).
+ */
+type PorQueNoSeOfrece = "en-la-orden" | "no-se-agrega" | "apagado";
+function porQueNoSeOfrece(c: FaseDelCatalogo, p: Pick<OrdenPagina, "fases" | "procesos">): PorQueNoSeOfrece | null {
+  if (p.fases.some((f) => f.clave === c.clave)) return "en-la-orden";
+  const rutaAnterior = p.fases.some((f) => faseDe(f.clave, p.procesos).ruta === "anterior");
+  if (c.siempre || !c.enLaHoja || (rutaAnterior && c.ruta === "nueva")) return "no-se-agrega";
+  if (!c.activo) return "apagado";
+  return null;
+}
+
+/**
+ * Qué hace el botón de un proceso que ya existe en «Otro proceso…» (caos #1, 2026-12-03): si la lista lo ofrece, «Usar X» lo elige ahí mismo; si ya está en la ruta, lo dice y cierra la hoja;
+ * si está apagado, lleva a Procesos, donde un líder lo vuelve a ofrecer; si no, dice que no se agrega a esta orden. Antes, todo lo que no se ofrecía decía «X ya está en la orden», y la persona se
+ * iba creyendo que la orden lo llevaba (en la OP-379, de la ruta anterior, con Ojales y botones y con Bordado).
+ */
+export function salidaDelExistente(
+  existente: { id: string; nombre: string },
+  p: Pick<OrdenPagina, "fases" | "procesos">,
+  ofrecidos: ReadonlyArray<Pick<PasoAgregable, "clave">>
+): { accion: "usar" | "cerrar" | "procesos"; texto: string } {
+  if (ofrecidos.some((o) => o.clave === existente.id)) return { accion: "usar", texto: `Usar ${existente.nombre}` };
+  const c = p.procesos.find((x) => x.clave === existente.id);
+  const motivo = c ? porQueNoSeOfrece(c, p) : null;
+  if (motivo === "en-la-orden") return { accion: "cerrar", texto: `${existente.nombre} ya está en la orden` };
+  if (motivo === "apagado") return { accion: "procesos", texto: `Ver ${existente.nombre} en Procesos` };
+  return { accion: "cerrar", texto: `${existente.nombre} no se agrega a esta orden` };
 }
 
 /**
@@ -932,10 +1002,8 @@ export function pasosAgregables(
   const ofrecidos: PasoAgregable[] = [];
   const bloqueados: PasoNoAgregable[] = [];
   if (!p.permisos.puedeOperar || p.orden.estado !== "en_proceso" || p.fases.length === 0) return { ofrecidos, bloqueados };
-  const enLaRuta = new Set(p.fases.map((f) => f.clave));
-  const rutaAnterior = p.fases.some((f) => faseDe(f.clave, p.procesos).ruta === "anterior");
   for (const c of p.procesos) {
-    if (c.siempre || !c.enLaHoja || !c.activo || enLaRuta.has(c.clave) || (rutaAnterior && c.ruta === "nueva")) continue;
+    if (porQueNoSeOfrece(c, p) !== null) continue;
     const lugar = secuenciaDe(c.clave, null, p.procesos);
     if (lugar === null) continue;
     const tarde = pasoPosteriorEmpezado(p.fases, lugar, p.lineaDeTiempo);
@@ -960,7 +1028,7 @@ export type TextoDeFase = { cifra: string; de: string; detalle: string };
  * Lo que dice una pieza de la ruta: la cifra («120»), su «de 200 terminadas» y el renglón de abajo («48 afuera con Confecciones del Norte · prometido mié 21», «Empieza cuando
  * termine Corte», «Hecha el jue 15»). `previa` es la fase de antes (para decir de quién espera) y `terminoEl` el instante en que se anotó lo último de esta fase.
  */
-export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; terminoEl: string | null; totalPlan: number }): TextoDeFase {
+export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; terminoEl: string | null; totalPlan: number; quedoAtras?: boolean }): TextoDeFase {
   const total = Math.max(ctx.totalPlan, f.entrada, f.hechas);
   const previa = ctx.previa ? ctx.previa.nombre : "la fase anterior";
   // En el Taller lo que no salió bien «se perdió» (ADR-0570); en un servicio, «faltó» (no volvió).
@@ -970,7 +1038,7 @@ export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; ter
   ].filter((x): x is string => x !== null);
   const conExtras = (base: string) => [base, ...extras].join(" · ");
   const servicio = f.quien === "servicio";
-  if (f.hito) return textoDeHito(f, ctx.terminoEl);
+  if (f.hito) return textoDeHito(f, ctx.terminoEl, ctx.quedoAtras);
   const de = servicio ? `de ${total} de vuelta` : f.estado === "pendiente" && f.hechas === 0 ? `de ${total}` : `de ${total} terminadas`;
 
   if (f.estado === "hecha") {
@@ -998,10 +1066,12 @@ export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; ter
 }
 
 /** Lo que dice la pieza de una fase que se marca (Ploteo): «Hecho · Marcado el jue 15», o «Por hacer» y de quién espera la marcada. No cuenta prendas. */
-function textoDeHito(f: FasePagina, terminoEl: string | null): TextoDeFase {
+function textoDeHito(f: FasePagina, terminoEl: string | null, quedoAtras = false): TextoDeFase {
   const quien = quienDeFase(f);
   const cobra = f.quien === "servicio" && f.fijoOrden > 0 ? ` · S/\u00a0${f.fijoOrden.toFixed(2)} por orden` : "";
   if (f.marcada) return { cifra: "Hecho", de: "", detalle: `${terminoEl ? `Marcado el ${diaCorto(fechaLimaDe(terminoEl))}` : "Marcado"}${f.quien === "servicio" ? ` · con ${quien}` : ""}${cobra}` };
+  // ADR-0730, decisión 4: la orden siguió sin el Ploteo. No se pide como trabajo pendiente; se puede marcar si se hizo.
+  if (quedoAtras) return { cifra: "Sin marcar", de: "", detalle: "No frena la orden. Márcalo si se hizo" };
   const prometido = f.quien === "servicio" && f.fechaPrometida ? ` · prometido ${diaCorto(f.fechaPrometida)}` : "";
   return { cifra: "Por hacer", de: "", detalle: f.quien === "servicio" ? `Con ${quien}${prometido}${cobra}` : "Se marca con un toque cuando la marcada esté lista" };
 }
@@ -1019,13 +1089,24 @@ export function estadoEnRuta(f: Pick<FasePagina, "estado" | "actual">): EstadoEn
   return f.actual || f.estado === "en_curso" ? "toca" : "pendiente";
 }
 
-/** El paso que la ruta muestra abierto al entrar: el actual; si ninguno lo es, el primero sin terminar; si todos terminaron, el último. `null` sin pasos. */
-export function faseAbiertaDeLaRuta<T extends Pick<FasePagina, "estado" | "actual">>(fases: readonly T[]): T | null {
-  return fases.find((f) => f.actual) ?? fases.find((f) => f.estado !== "hecha") ?? fases[fases.length - 1] ?? null;
+/** El paso que la ruta muestra abierto al entrar: el actual; si ninguno lo es, el primero sin terminar que cuenta prendas; si todos terminaron, el último. `null` sin pasos.
+ *  Un paso que se marca (Ploteo) sin marcar no se abre solo: si la base no lo da por actual es que la orden siguió sin él (ADR-0730, decisión 4), y abrirlo escondería
+ *  «Guardar en el almacén del Taller» del último paso (la OP-6 tenía todo hecho menos el Ploteo). */
+export function faseAbiertaDeLaRuta<T extends Pick<FasePagina, "estado" | "actual" | "hito">>(fases: readonly T[]): T | null {
+  return fases.find((f) => f.actual) ?? fases.find((f) => f.estado !== "hecha" && !f.hito) ?? fases[fases.length - 1] ?? null;
+}
+
+/**
+ * ¿Un paso que se marca (Ploteo) quedó atrás? Sin marcar y con un paso posterior ya empezado: la orden siguió sin él, y la base deja de darlo por actual
+ * (`fn_fases_de_orden`, 20261019192000). No frena nada (ADR-0730, decisión 4): la ruta dice «Sin marcar», no «Por hacer», y se puede marcar si se hizo.
+ */
+export function hitoQuedoAtras(f: Pick<FasePagina, "hito" | "estado" | "secuencia">, fases: readonly Pick<FasePagina, "secuencia" | "empezada" | "estado">[]): boolean {
+  return f.hito && f.estado !== "hecha" && fases.some((g) => g.secuencia > f.secuencia && (g.empezada || g.estado !== "pendiente"));
 }
 
 /** El renglón chico bajo el nombre de cada paso en la ruta: «57 · mié 28 oct» si está hecho, «Te toca» o «12 de 57» si toca, y quién lo hará si falta. */
-export function subtituloEnRuta(f: FasePagina, terminoEl: string | null, totalPlan: number): string {
+export function subtituloEnRuta(f: FasePagina, terminoEl: string | null, totalPlan: number, quedoAtras = false): string {
+  if (quedoAtras) return "Sin marcar";
   const estado = estadoEnRuta(f);
   const dia = terminoEl ? diaCorto(fechaLimaDe(terminoEl)) : null;
   if (estado === "hecha") return f.hito ? (dia ? `Hecho · ${dia}` : "Hecho") : dia ? `${f.hechas} · ${dia}` : `${f.hechas} hechas`;
@@ -1698,7 +1779,7 @@ function entradaDeCambio(c: CambioOrden, lineas: readonly LineaPagina[]): Entrad
     titulo = "Nota";
     detalle = c.texto;
   } else if (c.accion === "sin_tela") {
-    titulo = "Dejó pasar al stock sin tela";
+    titulo = "Dejó guardar sin tela";
   } else if (c.accion === "tipo") {
     ({ titulo, detalle } = entradaDeCambioDeTipo(c.pasoAMuestra, c.texto));
   } else if (c.accion === "plan") {
@@ -2022,7 +2103,7 @@ export function textoPrendasAfuera(a: PrendasAfuera): string {
   return `Hay ${cuantas(a.n, "prenda", "prendas")} de ${a.fase.nombre} afuera con ${a.servicio}: anota primero su vuelta (o los faltantes, con su motivo).`;
 }
 
-/** Lo terminado en la última fase, por talla y color (solo las que tienen algo): es lo máximo que puede entrar al stock y el valor de fábrica de «Pasar al stock». */
+/** Lo terminado en la última fase, por talla y color (solo las que tienen algo): es lo máximo que puede entrar al stock y el valor de fábrica de «Guardar en el almacén del Taller». */
 export function cantidadesTerminadas(fases: readonly FasePagina[]): Record<string, number> {
   const ultima = [...fases].sort((a, b) => a.secuencia - b.secuencia).at(-1);
   const salida: Record<string, number> = {};
@@ -2049,9 +2130,9 @@ export function problemasDeCierre(fases: readonly FasePagina[], lineas: readonly
   for (const l of lineas) {
     const n = celdaEntera(cantidades[l.varianteId]);
     const puede = tope[l.varianteId] ?? 0;
-    if (n > puede) problemas.push({ hint: "cierre_buenas_exceden", texto: `No puedes pasar al stock ${n} de ${nombreDe(l.varianteId)}: en ${ultima?.nombre ?? "la última fase"} se terminaron ${puede}.` });
+    if (n > puede) problemas.push({ hint: "cierre_buenas_exceden", texto: `No puedes guardar ${n} de ${nombreDe(l.varianteId)}: en ${ultima?.nombre ?? "la última fase"} se terminaron ${puede}.` });
   }
-  if (problemas.length === 0 && totalDeCierre(cantidades) === 0) return [{ hint: "cierre_sin_buenas", texto: "No salió ninguna prenda buena: si el lote se perdió, anula la orden en vez de pasarla al stock." }];
+  if (problemas.length === 0 && totalDeCierre(cantidades) === 0) return [{ hint: "cierre_sin_buenas", texto: "No salió ninguna prenda buena: si el lote se perdió, anula la orden en vez de guardarla." }];
   return problemas;
 }
 
@@ -2073,24 +2154,24 @@ export function resumenDeCierre(p: Pick<OrdenPagina, "fases" | "costos" | "permi
   return { buenas, segundas, faltantes, costoTotal, costoPorPrenda: costoTotal !== null && buenas > 0 ? Math.round((costoTotal / buenas) * 100) / 100 : null };
 }
 
-/** Lo que dice la hoja «Pasar al stock» sobre qué pasa con el stock al confirmar (la misma frase de siempre salvo que las prendas ya estuvieran registradas). */
+/** Lo que dice la hoja «Guardar en el almacén del Taller» sobre qué pasa con el stock al confirmar (la misma frase de siempre salvo que las prendas ya estuvieran registradas). */
 export function textoQuePasaConElStock(total: number, esMuestra: boolean, yaEstaba: boolean): string {
   if (esMuestra) return "La muestra se da por terminada";
   if (yaEstaba) return `${total === 1 ? "La prenda ya estaba registrada" : `Las ${total} prendas ya estaban registradas`}: no entra stock, la orden solo se cierra con su costo`;
-  return `Entran ${total} ${total === 1 ? "prenda" : "prendas"} al stock del Taller y cada talla queda en Movimientos`;
+  return `${total === 1 ? "Se guarda 1 prenda" : `Se guardan ${total} prendas`} en el almacén del Taller, sin ir todavía a ninguna sede, y cada talla queda en Movimientos`;
 }
 
-/** La casilla de la hoja «Pasar al stock» (solo un líder la cambia): para el caso de una orden que se abre después de que las prendas ya se cargaron en una sede. */
+/** La casilla de la hoja «Guardar en el almacén del Taller» (solo un líder la cambia): para el caso de una orden que se abre después de que las prendas ya se cargaron en una sede. */
 export const TEXTO_YA_ESTABA = {
   etiqueta: "Estas prendas ya estaban registradas en una sede",
   ayuda: "Márcala si ya las cargaste en una tienda (por ejemplo, como «Encontré prendas»). La orden se cierra con su costo, pero no suma al stock: así no se duplican. Solo un líder.",
-  avisoParaOtros: "Un líder marcó que estas prendas ya estaban registradas en una sede: al pasar la orden no se suma stock.",
+  avisoParaOtros: "Un líder marcó que estas prendas ya estaban registradas en una sede: al guardar la orden no se suma stock.",
 } as const;
 
-/** El aviso de éxito: «48 prendas de Pantalón Lía entraron al stock del Taller» (una muestra solo se da por terminada). */
+/** El aviso de éxito: «48 prendas de Pantalón Lía quedaron guardadas en el almacén del Taller» (una muestra solo se da por terminada). */
 export function textoPasasteAlStock(total: number, referencia: string, esMuestra: boolean, yaEstaba = false): string {
   if (!esMuestra && yaEstaba) return `Orden de ${referencia} cerrada: ${cuantas(total, "prenda", "prendas")} ya estaba${total === 1 ? "" : "n"} registrada${total === 1 ? "" : "s"}, no se sumó stock`;
-  return esMuestra ? `Muestra ${referencia} terminada` : `${cuantas(total, "prenda", "prendas")} de ${referencia} ${total === 1 ? "entró" : "entraron"} al stock del Taller`;
+  return esMuestra ? `Muestra ${referencia} terminada` : `${cuantas(total, "prenda", "prendas")} de ${referencia} ${total === 1 ? "quedó guardada" : "quedaron guardadas"} en el almacén del Taller`;
 }
 
 /** La tela y los avíos que vuelven al estante si se anula la orden: lo que ya se usó, una vez por insumo (el libro no sabe de colores: el usado es el mismo en cada fila de un insumo). */

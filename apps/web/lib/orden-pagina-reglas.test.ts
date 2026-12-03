@@ -63,6 +63,8 @@ import {
   fasesSinRegistrar,
   pendienteConCosto,
   pasosAgregables,
+  salidaDelExistente,
+  despuesDeParaOtro,
   pasoPosteriorEmpezado,
   textoDePasosBloqueados,
   puedeQuitarPaso,
@@ -99,6 +101,8 @@ import {
   todasLasQueCuentanHechas,
   estadoEnRuta,
   faseAbiertaDeLaRuta,
+  hitoQuedoAtras,
+  ofreceGuardarEnElPaso,
   subtituloEnRuta,
   tonoDeEntrada,
   MAX_MOTIVO_FALLA,
@@ -336,9 +340,9 @@ describe("la ficha", () => {
   it("dónde está la orden, en un chip", () => {
     const p = orden();
     expect(estadoDeLaOrden(p.orden, p.fases)).toEqual({ texto: "En costura · afuera", tono: "pizarra" });
-    expect(estadoDeLaOrden({ ...p.orden, estado: "terminada" }, p.fases).texto).toBe("Pasó al stock");
+    expect(estadoDeLaOrden({ ...p.orden, estado: "terminada" }, p.fases).texto).toBe("Guardada en el Taller");
     expect(estadoDeLaOrden({ ...p.orden, estado: "anulada" }, p.fases).texto).toBe("Anulada");
-    expect(estadoDeLaOrden(p.orden, p.fases.map((f) => ({ ...f, estado: "hecha" as const, actual: false }))).texto).toBe("Lista para pasar al stock");
+    expect(estadoDeLaOrden(p.orden, p.fases.map((f) => ({ ...f, estado: "hecha" as const, actual: false }))).texto).toBe("Lista para guardar");
   });
   it("las cifras de la cabecera: prendas por color, entrega en días y el costo solo si se ve", () => {
     const p = orden();
@@ -421,7 +425,7 @@ describe("las fases", () => {
   });
   it("textoQueSigue", () => {
     expect(textoQueSigue(queSigue(p.fases, "en_proceso"), p.fases)).toBe("Sigue: recibir costura de Confecciones del Norte (48 afuera).");
-    expect(textoQueSigue({ fase: acabado, accion: "pasar_al_stock" }, p.fases)).toBe("Sigue: pasar las prendas al stock del Taller.");
+    expect(textoQueSigue({ fase: acabado, accion: "pasar_al_stock" }, p.fases)).toBe("Sigue: guardar las prendas en el almacén del Taller.");
     expect(textoQueSigue({ fase: null, accion: "nada" }, p.fases)).toBeNull();
     const cortando: FasePagina = { ...corte, estado: "en_curso", actual: true, porVariante: corte.porVariante.map((v) => ({ ...v, hechas: 0, entrada: 9 })) };
     expect(textoQueSigue({ fase: cortando, accion: "terminar" }, [cortando])).toBe("Sigue: terminar corte (faltan 48).");
@@ -606,14 +610,16 @@ describe("rojoDeLaOrden — las tres causas, cada una con su porqué", () => {
     const sinServicio = orden({
       fases: [faseCruda({ clave: "corte", secuencia: 10, quien: "taller", estado: "hecha" }, { entrada: 9, hechas: 8 }), faseCruda({ clave: "costura", secuencia: 30, quien: "taller", estado: "en_curso", actual: true }, { entrada: 8, hechas: 2 }), faseCruda({ clave: "acabado", secuencia: 60, quien: "taller" })],
     });
-    const causa = rojoDeLaOrden(sinServicio, "2026-10-21").find((c) => c.clave === "sin_moverse");
-    expect(causa).toEqual({ clave: "sin_moverse", titulo: "5 días sin moverse", porque: "Hace 5 días que nadie anota nada en esta orden: lo último fue el vie 16 oct." });
-    expect(rojoDeLaOrden(sinServicio, "2026-10-19").map((c) => c.clave)).not.toContain("sin_moverse");
-    expect(rojoDeLaOrden(sinServicio, "2026-10-20").map((c) => c.clave)).toContain("sin_moverse");
-    // El servicio prometió para el mié 21: el 20 todavía está dentro de lo prometido.
-    expect(rojoDeLaOrden(orden(), "2026-10-20").map((c) => c.clave)).not.toContain("sin_moverse");
+    // Lo último se anotó el vie 16 oct: 6 días después todavía no pide nada; a los 7, sí (ADR-0730, decisión 1).
+    const causa = rojoDeLaOrden(sinServicio, "2026-10-23").find((c) => c.clave === "sin_moverse");
+    expect(causa).toEqual({ clave: "sin_moverse", titulo: "7 días sin moverse", porque: "Hace 7 días que nadie anota nada en esta orden: lo último fue el vie 16 oct." });
+    expect(rojoDeLaOrden(sinServicio, "2026-10-22").map((c) => c.clave)).not.toContain("sin_moverse");
+    expect(rojoDeLaOrden(sinServicio, "2026-10-23").map((c) => c.clave)).toContain("sin_moverse");
+    // El servicio prometió para el dom 25: el 24 (8 días sin anotar) todavía está dentro de lo prometido.
+    const promesaLarga = orden({ fases: (crudo().fases as Record<string, unknown>[]).map((f) => (f.clave === "costura" ? { ...f, fecha_prometida: "2026-10-25" } : f)) });
+    expect(rojoDeLaOrden(promesaLarga, "2026-10-24").map((c) => c.clave)).not.toContain("sin_moverse");
     // Pasada la promesa, sí.
-    expect(rojoDeLaOrden(orden(), "2026-10-22").map((c) => c.clave)).toContain("sin_moverse");
+    expect(rojoDeLaOrden(promesaLarga, "2026-10-26").map((c) => c.clave)).toContain("sin_moverse");
   });
   it("una orden cerrada o anulada no pide nada, aunque su fecha ya pasó", () => {
     for (const estado of ["terminada", "anulada"]) expect(rojoDeLaOrden(orden({ orden: { ...crudo().orden, estado } }), "2026-12-01")).toEqual([]);
@@ -1090,8 +1096,8 @@ describe("pasar la orden al stock, anularla y revertirla", () => {
     expect(problemasDeCierre(o.fases, o.lineas, escritas(8), nombreDe)).toEqual([]);
     expect(problemasDeCierre(o.fases, o.lineas, escritas(3), nombreDe)).toEqual([]);
     expect(problemasDeCierre(o.fases, o.lineas, { ...escritas(8), n28: "9", c32: "10" }, nombreDe)).toEqual([
-      { hint: "cierre_buenas_exceden", texto: "No puedes pasar al stock 9 de la variante n28: en Acabado se terminaron 8." },
-      { hint: "cierre_buenas_exceden", texto: "No puedes pasar al stock 10 de la variante c32: en Acabado se terminaron 8." },
+      { hint: "cierre_buenas_exceden", texto: "No puedes guardar 9 de la variante n28: en Acabado se terminaron 8." },
+      { hint: "cierre_buenas_exceden", texto: "No puedes guardar 10 de la variante c32: en Acabado se terminaron 8." },
     ]);
     expect(problemasDeCierre(o.fases, o.lineas, {}, nombreDe).map((p) => p.hint)).toEqual(["cierre_sin_buenas"]);
     expect(problemasDeCierre(o.fases, o.lineas, escritas(0), nombreDe).map((p) => p.hint)).toEqual(["cierre_sin_buenas"]);
@@ -1127,8 +1133,8 @@ describe("pasar la orden al stock, anularla y revertirla", () => {
   });
 
   it("los avisos: cuántas entraron (o que la muestra se dio por terminada), y que la orden se anuló o volvió a estar en proceso", () => {
-    expect(textoPasasteAlStock(48, "Pantalón Lía", false)).toBe("48 prendas de Pantalón Lía entraron al stock del Taller");
-    expect(textoPasasteAlStock(1, "Pantalón Lía", false)).toBe("1 prenda de Pantalón Lía entró al stock del Taller");
+    expect(textoPasasteAlStock(48, "Pantalón Lía", false)).toBe("48 prendas de Pantalón Lía quedaron guardadas en el almacén del Taller");
+    expect(textoPasasteAlStock(1, "Pantalón Lía", false)).toBe("1 prenda de Pantalón Lía quedó guardada en el almacén del Taller");
     expect(textoPasasteAlStock(3, "Pantalón Lía", true)).toBe("Muestra Pantalón Lía terminada");
     expect(textoAnulasteLaOrden("Pantalón Lía")).toBe("Orden de Pantalón Lía anulada");
   });
@@ -1137,9 +1143,9 @@ describe("pasar la orden al stock, anularla y revertirla", () => {
     expect(textoPasasteAlStock(57, "Chaleco Cayla", false, true)).toBe("Orden de Chaleco Cayla cerrada: 57 prendas ya estaban registradas, no se sumó stock");
     expect(textoPasasteAlStock(1, "Chaleco Cayla", false, true)).toBe("Orden de Chaleco Cayla cerrada: 1 prenda ya estaba registrada, no se sumó stock");
     expect(textoPasasteAlStock(3, "Chaleco Cayla", true, true)).toBe("Muestra Chaleco Cayla terminada");
-    expect(textoPasasteAlStock(48, "Pantalón Lía", false, false)).toBe("48 prendas de Pantalón Lía entraron al stock del Taller");
-    expect(textoQuePasaConElStock(48, false, false)).toBe("Entran 48 prendas al stock del Taller y cada talla queda en Movimientos");
-    expect(textoQuePasaConElStock(1, false, false)).toBe("Entran 1 prenda al stock del Taller y cada talla queda en Movimientos");
+    expect(textoPasasteAlStock(48, "Pantalón Lía", false, false)).toBe("48 prendas de Pantalón Lía quedaron guardadas en el almacén del Taller");
+    expect(textoQuePasaConElStock(48, false, false)).toBe("Se guardan 48 prendas en el almacén del Taller, sin ir todavía a ninguna sede, y cada talla queda en Movimientos");
+    expect(textoQuePasaConElStock(1, false, false)).toBe("Se guarda 1 prenda en el almacén del Taller, sin ir todavía a ninguna sede, y cada talla queda en Movimientos");
     expect(textoQuePasaConElStock(57, false, true)).toBe("Las 57 prendas ya estaban registradas: no entra stock, la orden solo se cierra con su costo");
     expect(textoQuePasaConElStock(57, true, true)).toBe("La muestra se da por terminada");
     expect(textoQuePasaAlRevertir({ inventariadoEn: null, cantidadBuenas: 57, ingresoAlStock: "ya_estaba" })).toContain("no hay stock que devolver");
@@ -1191,6 +1197,7 @@ describe("pasar la orden al stock, anularla y revertirla", () => {
       for (const h of ["cierre_con_prendas_afuera", "cierre_buenas_exceden"]) expect(cerrar, h).toContain(`hint = '${h}'`);
       expect(SQL_CIERRE).toContain("hint = 'anular_con_prendas_afuera'");
       expect(SQL_CIERRE.match(/anota primero su vuelta \(o los faltantes, con su motivo\)/g)).toHaveLength(2);
+      // La base todavía dice «pasar al stock» (ADR-0730 paso 1 es solo web): la web lo dice como «guardar» y lo detecta antes de mandar.
       expect(cerrar).toContain("No puedes pasar al stock % de %: en % se terminaron %");
       expect(cerrar).toContain("No salió ninguna prenda buena — si la corrida se perdió, anula la orden en vez de cerrarla");
     });
@@ -1384,7 +1391,7 @@ describe("una fase que se marca (Ploteo, ADR-0400 act. k y l): hecha con un toqu
     expect(queSigue(con.fases, "en_proceso")).toMatchObject({ accion: "terminar", fase: { clave: "corte" } });
   });
 
-  it("«Lista para pasar al stock» no espera a un ploteo sin marcar (la base solo mira lo terminado en la última fase)", () => {
+  it("«Lista para guardar» no espera a un ploteo sin marcar (la base solo mira lo terminado en la última fase)", () => {
     const todo = orden({
       fases: [
         ploteo(),
@@ -1393,10 +1400,36 @@ describe("una fase que se marca (Ploteo, ADR-0400 act. k y l): hecha con un toqu
       ],
     });
     expect(todasLasQueCuentanHechas(todo.fases)).toBe(true);
-    expect(estadoDeLaOrden(todo.orden, todo.fases)).toEqual({ texto: "Lista para pasar al stock", tono: "verde" });
+    expect(estadoDeLaOrden(todo.orden, todo.fases)).toEqual({ texto: "Lista para guardar", tono: "verde" });
     expect(queSigue(todo.fases, "en_proceso").accion).toBe("pasar_al_stock");
     expect(estadoDeLaOrden(conPloteo().orden, conPloteo().fases)).toEqual({ texto: "En ploteo", tono: "pizarra" });
     expect(todasLasQueCuentanHechas([])).toBe(false);
+  });
+
+  it("un Ploteo sin marcar que la orden dejó atrás no frena (ADR-0730, decisión 4): la ruta abre el último paso, ofrece guardar y dice «Sin marcar»", () => {
+    // La forma de la OP-6 en producción: todo hecho menos el Ploteo. La base ya no lo da por actual.
+    const todo = orden({
+      fases: [
+        ploteo({ actual: false }),
+        faseCruda({ clave: "corte", secuencia: 10, quien: "taller", estado: "hecha", empezada: true }, { entrada: 9, hechas: 8 }),
+        faseCruda({ clave: "acabado", secuencia: 60, quien: "taller", estado: "hecha", empezada: true }, { entrada: 8, hechas: 8 }),
+      ],
+    });
+    const [pl, , acabado] = todo.fases;
+    expect(faseAbiertaDeLaRuta(todo.fases)?.clave).toBe("acabado");
+    expect(ofreceGuardarEnElPaso(acabado, todo)).toBe(true);
+    expect(hitoQuedoAtras(pl, todo.fases)).toBe(true);
+    expect(subtituloEnRuta(pl, null, 48, true)).toBe("Sin marcar");
+    expect(textoDeFase(pl, { previa: null, terminoEl: null, totalPlan: 48, quedoAtras: true })).toEqual({ cifra: "Sin marcar", de: "", detalle: "No frena la orden. Márcalo si se hizo" });
+    // Se puede marcar igual, si se hizo.
+    expect(accionesDeFase(pl, todo, { esLider: false })).toEqual(["marcar"]);
+    // Sin nada empezado después, el Ploteo sigue siendo lo que toca: no quedó atrás.
+    const nueva = conPloteo();
+    expect(hitoQuedoAtras(nueva.fases[0], nueva.fases)).toBe(false);
+    expect(faseAbiertaDeLaRuta(nueva.fases)?.clave).toBe("ploteo");
+    // Marcado, nunca «quedó atrás».
+    const marcado = conPloteo(MARCADA, { estado: "hecha", empezada: true });
+    expect(hitoQuedoAtras(marcado.fases[0], marcado.fases)).toBe(false);
   });
 
   it("textoDeFase: «Por hacer» con quién espera, «Hecho» con el día de la marca, y lo que cobra un servicio de ploteo por orden", () => {
@@ -1565,6 +1598,83 @@ describe("agregar un paso: cuándo se ofrece (la base repite todo y manda)", () 
     // La ruta completa pasa la validación de abrir y el candado es el de las demás escrituras de la orden.
     expect(sql).toContain("retail.fn_produccion_fases_normalizar(");
     expect(sql).toContain("pg_advisory_xact_lock(hashtextextended('produccion:'");
+  });
+});
+
+describe("«Existe también» en «Otro proceso…»: el botón del proceso que ya existe dice la verdad (caos #1, 2026-12-03)", () => {
+  const base = orden();
+  const fase = (clave: FasePagina["clave"], nombre: string, secuencia: number): FasePagina => ({ ...base.fases[0], id: `f-${clave}`, clave, nombre, secuencia, estado: "pendiente", actual: false, empezada: false, hechas: 0 });
+  // La OP-379 local: ruta anterior (Corte, Costura, Acabado). «Ojal y botón» mostraba «Ojales y botones ya está en la orden» y «Bordados», «Bordado ya está en la orden»: ninguno lo estaba.
+  const ANTERIOR = [fase("corte", "Corte", 10), fase("costura", "Costura", 30), fase("acabado", "Acabado", 60)];
+  const NUEVA = [fase("ploteo", "Ploteo", 5), fase("corte", "Corte", 10), fase("habilitado", "Habilitado", 15), fase("costura", "Costura", 30), fase("planchado", "Planchado", 65)];
+  const q = (fases: FasePagina[], procesos = FASES) => ({ orden: { ...base.orden, estado: "en_proceso" as const }, permisos: { puedeOperar: true, veCostos: true }, fases, procesos });
+  const salida = (clave: string, fases: FasePagina[], procesos = FASES) => {
+    const ofrecidos = pasosAgregables(q(fases, procesos), { esLider: true }).ofrecidos;
+    return salidaDelExistente({ id: clave, nombre: faseDe(clave as FasePagina["clave"], procesos).nombre }, { fases, procesos }, ofrecidos);
+  };
+
+  it("un proceso de la otra ruta no dice que ya está en la orden: dice que no se agrega a esta orden", () => {
+    expect(salida("ojales_botones", ANTERIOR)).toEqual({ accion: "cerrar", texto: "Ojales y botones no se agrega a esta orden" });
+  });
+  it("uno que la hoja no ofrece (Bordado) tampoco", () => {
+    expect(salida("bordado", ANTERIOR)).toEqual({ accion: "cerrar", texto: "Bordado no se agrega a esta orden" });
+    expect(salida("bordado", NUEVA)).toEqual({ accion: "cerrar", texto: "Bordado no se agrega a esta orden" });
+  });
+  it("el que de verdad está en la ruta sí lo dice, y cierra la hoja", () => {
+    expect(salida("costura", ANTERIOR)).toEqual({ accion: "cerrar", texto: "Costura ya está en la orden" });
+  });
+  it("el que se puede agregar se elige aquí mismo", () => {
+    expect(salida("pegar_cierre", ANTERIOR)).toEqual({ accion: "usar", texto: "Usar Pegar cierre" });
+    expect(salida("ojales_botones", NUEVA)).toEqual({ accion: "usar", texto: "Usar Ojales y botones" });
+  });
+  it("uno apagado lleva a Procesos, donde un líder lo vuelve a ofrecer; si además es de la otra ruta, prenderlo no ayuda y no se agrega", () => {
+    const procesos = FASES.map((f) => (f.clave === "lavanderia" || f.clave === "ojales_botones" ? { ...f, activo: false } : f));
+    expect(salida("lavanderia", NUEVA, procesos)).toEqual({ accion: "procesos", texto: "Ver Lavado o teñido en Procesos" });
+    expect(salida("ojales_botones", ANTERIOR, procesos)).toEqual({ accion: "cerrar", texto: "Ojales y botones no se agrega a esta orden" });
+  });
+  it("una clave que el catálogo no conoce no promete nada", () => {
+    expect(salidaDelExistente({ id: "no_existe", nombre: "Vapor" }, { fases: NUEVA, procesos: FASES }, [])).toEqual({ accion: "cerrar", texto: "Vapor no se agrega a esta orden" });
+  });
+  it("en las dos rutas y con todo el catálogo: «ya está en la orden» solo si está en la ruta, y «Usar» solo si la lista de «Qué paso» lo ofrece", () => {
+    for (const fases of [ANTERIOR, NUEVA]) {
+      const ofrecidos = pasosAgregables(q(fases), { esLider: true }).ofrecidos.map((x) => x.clave);
+      for (const c of FASES) {
+        const s = salida(c.clave, fases);
+        expect(s.texto.endsWith("ya está en la orden"), c.clave).toBe(fases.some((f) => f.clave === c.clave));
+        expect(s.accion === "usar", c.clave).toBe(ofrecidos.includes(c.clave));
+      }
+    }
+  });
+});
+
+describe("«Va después de» de fábrica en «Otro proceso…» (caos #5, 2026-12-03): nunca lleva a un paso que ya empezó", () => {
+  const base = orden();
+  const fase = (clave: FasePagina["clave"], nombre: string, secuencia: number, extra: Partial<FasePagina> = {}): FasePagina => ({ ...base.fases[0], id: `f-${clave}`, clave, nombre, secuencia, estado: "pendiente", actual: false, empezada: false, hechas: 0, ...extra });
+  const hecha = { estado: "hecha" as const, empezada: true };
+  it("la OP-379 (ruta anterior, Acabado ya hecho): después de Acabado, no de Costura (Costura llevaba directo al freno)", () => {
+    const op379 = [fase("corte", "Corte", 10, hecha), fase("costura", "Costura", 30, hecha), fase("acabado", "Acabado", 60, hecha)];
+    expect(despuesDeParaOtro(op379)).toBe("acabado");
+    expect(pasoPosteriorEmpezado(op379, 60.5)).toBeUndefined();
+  });
+  it("si nada después de Costura empezó, sigue siendo Costura", () => {
+    const nueva = [fase("ploteo", "Ploteo", 5, hecha), fase("corte", "Corte", 10, hecha), fase("costura", "Costura", 30, { estado: "en_curso", empezada: true }), fase("planchado", "Planchado", 65)];
+    expect(despuesDeParaOtro(nueva)).toBe("costura");
+  });
+  it("con Planchado empezado, o con algo anotado y deshecho en él (la base lo frena igual), va después de Planchado", () => {
+    const planchando = [fase("corte", "Corte", 10, hecha), fase("costura", "Costura", 30, hecha), fase("planchado", "Planchado", 65, { estado: "en_curso", empezada: true })];
+    expect(despuesDeParaOtro(planchando)).toBe("planchado");
+    const deshecho = [fase("corte", "Corte", 10, hecha), fase("costura", "Costura", 30, hecha), fase("planchado", "Planchado", 65)];
+    expect(despuesDeParaOtro(deshecho, [{ faseClave: "planchado" }])).toBe("planchado");
+    expect(despuesDeParaOtro(deshecho)).toBe("costura");
+  });
+  it("lo de fábrica nunca frena: en cada ruta y con cada paso empezado, el lugar elegido no tiene un paso empezado después", () => {
+    const ruta = [fase("corte", "Corte", 10), fase("costura", "Costura", 30), fase("lavanderia", "Lavado o teñido", 50), fase("planchado", "Planchado", 65)];
+    for (let hasta = 0; hasta <= ruta.length; hasta++) {
+      const fases = ruta.map((f, i) => (i < hasta ? { ...f, ...hecha } : f));
+      const despues = despuesDeParaOtro(fases);
+      const lugar = (fases.find((f) => f.clave === despues)?.secuencia ?? 0) + 0.5;
+      expect(pasoPosteriorEmpezado(fases, lugar), `${hasta} empezados`).toBeUndefined();
+    }
   });
 });
 

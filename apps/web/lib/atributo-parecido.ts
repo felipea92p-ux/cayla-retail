@@ -142,6 +142,8 @@ export const VOCABLOS = {
   categoria: { lo: "la", un: "una categoría", otro: "otra categoría", mismo: "la misma categoría", existente: "la que ya existe", consecuencia: "con dos categorías iguales, las prendas del mismo tipo quedan repartidas en dos" },
   // Las casillas de «¿Qué tiene esta prenda?» (ADR-0700): dos que dicen lo mismo cobran dos veces el mismo motivo.
   casilla: { lo: "la", un: "una casilla", otro: "otra casilla", mismo: "la misma casilla", existente: "la que ya existe", consecuencia: "con dos casillas que dicen lo mismo, una prenda suma dos veces el mismo motivo" },
+  // Los procesos del Taller (ADR-0730, decisión 3): «Ojal y botón» entró al catálogo al lado de «Ojales y botones» y la OP-7 lleva el gemelo.
+  proceso: { lo: "lo", un: "un proceso", otro: "otro proceso", mismo: "el mismo proceso", existente: "el que ya existe", consecuencia: "con dos nombres, una orden puede llevar el mismo paso dos veces y nadie sabe cuál marcar" },
 } as const;
 
 export type Vocablo = keyof typeof VOCABLOS;

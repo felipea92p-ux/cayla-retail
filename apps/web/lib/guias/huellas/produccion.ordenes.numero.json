@@ -66,13 +66,12 @@
       "Boton «prod-orden.cambiar-datos»",
       "Boton «prod-orden.cambiar-tipo»",
       "Boton «prod-orden.anular-orden»",
-      "Boton «prod-orden.pasar-al-stock»",
       "Boton «prod-orden.revertir»"
     ],
     "components/orden-pagina/AgregarPasoModal.tsx": [
-      "CampoSelect «Qué paso»",
-      "CampoTexto «Nombre del proceso»",
-      "CampoSelect «Va después de»",
+      "CampoSelect «{guia.etiqueta(\"cual\", \"Qué paso\")}»",
+      "CampoTexto «{guia.etiqueta(\"nombre\", \"Nombre del proceso\")}»",
+      "CampoSelect «{guia.etiqueta(\"despues\", \"Va después de\")}»",
       "Casilla «Recordar en la ficha del modelo»",
       "CampoFecha «agregar-paso-dia»",
       "button «{m}»",
@@ -189,6 +188,9 @@
       "button «+ Otra talla o color»",
       "button «{m}»",
       "CampoTexto «O cuéntalo con tus palabras»"
+    ],
+    "components/orden-pagina/GuardarEnElAlmacen.tsx": [
+      "Boton «{guia}»"
     ],
     "components/orden-pagina/LineaDeTiempo.tsx": [
       "Boton «prod-orden.nota»",

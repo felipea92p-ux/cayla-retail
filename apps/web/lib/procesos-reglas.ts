@@ -1,3 +1,4 @@
+import { textoParaBase } from "./orden-compra-alta";
 import { FASES, type FaseClave, type FaseDelCatalogo, type Quien } from "./orden-fases-reglas";
 
 // El catálogo de procesos del Taller (ADR-0570, actividad 5): las reglas puras de darlo de alta, renombrarlo y apagarlo. Sin React ni Supabase.
@@ -17,6 +18,16 @@ export const OTRO_PROCESO = "__otro__";
 export const NOMBRE_MAXIMO = 40;
 /** El tope de la base: `length(ayuda) <= 160`. */
 export const AYUDA_MAXIMA = 160;
+/** Dónde vive el catálogo: Proveedores ▸ «Servicios y tarifas», sección «Procesos del Taller». Ahí un líder vuelve a ofrecer uno apagado. */
+export const RUTA_DE_PROCESOS = "/produccion/proveedores?vista=tarifas";
+
+/**
+ * La base dice que ese nombre ya existe (`proceso_repetido`) aunque la hoja no lo sabía: otro líder lo dio de alta con la hoja abierta (caos #3, 2026-12-03). La hoja rehace la página
+ * (`router.refresh()`) para que el catálogo nuevo llegue a «Existe también», que lo muestra con su «Usar». Sin eso, reintentar daba el mismo error hasta cerrar y recargar.
+ */
+export function procesoRepetido(error: { message?: string; hint?: string | null } | null | undefined): boolean {
+  return error?.hint === "proceso_repetido";
+}
 
 /** El nombre como lo compara la base para decir «repetido»: sin tildes, mayúsculas ni signos («CONTROL FINAL!» es «Control final»). */
 export function nombreComparable(nombre: string): string {
@@ -26,9 +37,26 @@ export function nombreComparable(nombre: string): string {
     .replace(/[^a-z0-9]+/g, "");
 }
 
+/** Un texto de una línea tal como viaja a la base: sin el nulo ni otro invisible pegado (`textoParaBase`, el mismo arreglo de Compras) y con los espacios de
+ *  más juntados en uno. Un nulo llegaba a la base y la pantalla mostraba «unsupported Unicode escape sequence» (caos #6, 2026-12-03). */
+function enUnaLinea(texto: string): string {
+  return textoParaBase(texto).replace(/\s+/g, " ");
+}
+
+/** El nombre de un proceso tal como se guarda. La pantalla mide y manda esto mismo: lo que se cuenta es lo que llega. */
+export function nombreDeProcesoLimpio(nombre: string): string {
+  return enUnaLinea(nombre);
+}
+
+/** Cómo se nombra el proceso dentro de una frase («No se pudo agregar …»). Uno del catálogo va en minúscula, como un sustantivo («agregar pegar cierre»); el que la
+ *  persona escribió va tal cual y entre comillas: es su nombre, y bajarlo a minúscula lo cambia («agregar vaporizado caos», caos #6). */
+export function procesoEnFrase(nombre: string, escrito: boolean): string {
+  return escrito ? `«${nombreDeProcesoLimpio(nombre)}»` : nombre.toLocaleLowerCase("es");
+}
+
 /** Lo que la base rechazaría del nombre (`proceso_nombre_invalido`, `proceso_repetido`), o `null`. `clave` es el proceso que se renombra (no choca consigo mismo). */
 export function problemaDeNombreDeProceso(nombre: string, catalogo: ReadonlyArray<Pick<FaseDelCatalogo, "clave" | "nombre">>, clave: FaseClave | null = null): string | null {
-  const limpio = nombre.trim().replace(/\s+/g, " ");
+  const limpio = nombreDeProcesoLimpio(nombre);
   if (limpio === "") return "Escribe el nombre del proceso.";
   if (limpio.length > NOMBRE_MAXIMO) return `El nombre va en hasta ${NOMBRE_MAXIMO} letras.`;
   const repetido = catalogo.find((p) => p.clave !== clave && nombreComparable(p.nombre) === nombreComparable(limpio));
@@ -54,7 +82,7 @@ export function problemasDeProceso(e: EntradaDeProceso, catalogo: ReadonlyArray<
   const problemas: { campo: "nombre" | "ayuda" | "despues"; texto: string }[] = [];
   const nombre = problemaDeNombreDeProceso(e.nombre, catalogo, e.clave);
   if (nombre) problemas.push({ campo: "nombre", texto: nombre });
-  if (e.ayuda.trim().length > AYUDA_MAXIMA) problemas.push({ campo: "ayuda", texto: `La explicación va en una línea, de hasta ${AYUDA_MAXIMA} letras.` });
+  if (enUnaLinea(e.ayuda).length > AYUDA_MAXIMA) problemas.push({ campo: "ayuda", texto: `La explicación va en una línea, de hasta ${AYUDA_MAXIMA} letras.` });
   if (e.clave === null && !catalogo.some((p) => p.clave === e.despuesDe)) problemas.push({ campo: "despues", texto: "Elige después de qué proceso va." });
   return problemas;
 }
@@ -62,10 +90,10 @@ export function problemasDeProceso(e: EntradaDeProceso, catalogo: ReadonlyArray<
 /** Los argumentos de `guardar_proceso_produccion`. Al editar no se manda el lugar (no cambia nunca); al crear no se manda la clave (la base la saca del nombre). */
 export function argumentosDeProceso(e: EntradaDeProceso, activo: boolean | null = null) {
   return {
-    p_nombre: e.nombre.trim().replace(/\s+/g, " "),
+    p_nombre: nombreDeProcesoLimpio(e.nombre),
     p_clave: e.clave,
     p_despues_de: e.clave === null ? e.despuesDe : null,
-    p_ayuda: e.ayuda.trim() === "" ? null : e.ayuda.trim(),
+    p_ayuda: enUnaLinea(e.ayuda) || null,
     p_quien_sugerido: e.quien,
     p_activo: activo,
   };
