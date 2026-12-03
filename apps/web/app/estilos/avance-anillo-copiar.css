@@ -17,9 +17,13 @@
   .barra-avance-lleno {
     position: absolute; inset: 0 auto 0 0; display: block; width: var(--p); border-radius: inherit; background: var(--color-tinta);
     transform-origin: left center;
+    transition: width 500ms var(--ease-cayla), background-color 400ms var(--ease-cayla);
+  }
+  /* Se llena desde cero solo con las animaciones encendidas (2026-12-03): quieto, Safari creaba igual una animación de 0,01 ms por barra
+     (480 en «Los demás modelos» del Resumen de Producción). Es `backwards`: sin ella la barra ya está llena, quieto se ve igual. */
+  :where(:root:not([data-movimiento="quieto"])) .barra-avance-lleno {
     animation: cayla-avance-llena 760ms var(--ease-cayla) backwards;
     animation-delay: calc(var(--i, 0) * 38ms + 180ms);
-    transition: width 500ms var(--ease-cayla), background-color 400ms var(--ease-cayla);
   }
   .barra-avance[data-tono="verde"] .barra-avance-lleno { background: var(--color-verde); }
   .barra-avance[data-tono="ambar"] .barra-avance-lleno { background: var(--color-ambar); }

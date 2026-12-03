@@ -7,6 +7,7 @@ import { recuadrosDeLoDemas, tituloDeLoDemas, type OrdenEnCurso } from "@/lib/pr
 import type { HojaDeModelo } from "@/lib/produccion-hoja-modelo";
 import type { PresentacionDeModelo } from "@/lib/produccion-presentacion";
 import { TEXTO_PARA_VIGILAR, queFabricarPrimero } from "@/lib/produccion-primero";
+import { datosDeLaTabla } from "@/lib/produccion-tabla-modelos";
 import { ListaParaVigilar, ListaQueFabricarPrimero } from "@/components/produccion-resumen/ListaQueFabricarPrimero";
 import { LoDemasEnOrden } from "@/components/produccion-resumen/LoDemasEnOrden";
 import { PorResolver } from "@/components/produccion-resumen/PorResolver";
@@ -113,7 +114,8 @@ export function ResumenProduccionPanel({
           recuadros={recuadros}
           paneles={{
             telas: telas.length > 0 ? <TelasDelTaller telas={telas} /> : undefined,
-            modelos: resto.length > 0 ? <TablaDeModelos modelos={resto} hojas={hojas} presentaciones={presentaciones} /> : undefined,
+            // Viaja con filas cortas y se dibuja en el navegador recién al abrir su recuadro (`lib/produccion-tabla-modelos.ts`).
+            modelos: resto.length > 0 ? <TablaDeModelos {...datosDeLaTabla(resto, hojas, presentaciones)} /> : undefined,
             vigilar:
               primero.vigilar.length > 0 ? (
                 <div className="space-y-2.5">
