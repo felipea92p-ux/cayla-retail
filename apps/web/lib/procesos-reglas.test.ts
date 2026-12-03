@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FASES } from "./orden-fases-reglas";
-import { NOMBRE_MAXIMO, OTRO_PROCESO, argumentosDeProceso, despuesDeEnLaRuta, nombreComparable, problemaDeNombreDeProceso, problemasDeProceso, procesoRepetido, sePuedeApagar } from "./procesos-reglas";
+import { NOMBRE_MAXIMO, OTRO_PROCESO, argumentosDeProceso, despuesDeEnLaRuta, nombreComparable, nombreDeProcesoLimpio, problemaDeNombreDeProceso, problemasDeProceso, procesoEnFrase, procesoRepetido, sePuedeApagar } from "./procesos-reglas";
 
 // La pantalla dice lo mismo que `guardar_proceso_produccion` (20261029210000): mismos topes y mismo «repetido»; la base valida otra vez y manda.
 const SQL = readFileSync(join(__dirname, "../../../supabase/migrations/20261029210000_produccion_catalogo_de_procesos.sql"), "utf8");
@@ -47,5 +47,47 @@ describe("un proceso que otro líder dio de alta con la hoja abierta (caos #3, 2
       const fuente = readFileSync(join(__dirname, "..", archivo), "utf8");
       expect(fuente, archivo).toMatch(/if \(procesoRepetido\([^)]*\)\) router\.refresh\(\);/);
     }
+  });
+});
+
+describe("un carácter invisible pegado en el nombre (caos #6, 2026-12-03)", () => {
+  // Un nulo pegado desde otro programa llegaba a la base y la pantalla mostraba «unsupported Unicode escape sequence · \u0000 cannot be converted to text».
+  const INVISIBLES = [...Array.from({ length: 32 }, (_, i) => String.fromCharCode(i)), "\u007F"];
+  const base = { clave: null, quien: "taller", despuesDe: "costura" } as const;
+
+  it("el nombre y la explicación viajan sin el nulo ni otro invisible, con los espacios de siempre", () => {
+    expect(nombreDeProcesoLimpio("Vapor\u0000seco")).toBe("Vaporseco");
+    expect(nombreDeProcesoLimpio("  Vapor\t\n seco\u0007 ")).toBe("Vapor seco");
+    expect(argumentosDeProceso({ ...base, nombre: "Vapor\u0000seco", ayuda: "a\u0000b" })).toMatchObject({ p_nombre: "Vaporseco", p_ayuda: "ab" });
+    expect(argumentosDeProceso({ ...base, nombre: "Vapor seco", ayuda: "\u0000" }).p_ayuda).toBeNull();
+  });
+
+  it("ningún invisible llega a la base, esté donde esté", () => {
+    for (const c of INVISIBLES)
+      for (const nombre of [`${c}Vapor seco`, `Vapor${c}seco`, `Vapor seco${c}`]) {
+        const args = argumentosDeProceso({ ...base, nombre, ayuda: `Qué${c}es` });
+        expect(args.p_nombre, JSON.stringify(nombre)).not.toMatch(/[\u0000-\u001F\u007F]/);
+        expect(args.p_ayuda, JSON.stringify(nombre)).not.toMatch(/[\u0000-\u001F\u007F]/);
+      }
+  });
+
+  it("la pantalla mide lo mismo que viaja: solo invisibles es vacío, y un invisible no cuenta como letra", () => {
+    expect(problemaDeNombreDeProceso("\u0000", FASES)).toBe("Escribe el nombre del proceso.");
+    expect(problemaDeNombreDeProceso(`${"x".repeat(NOMBRE_MAXIMO)}\u0000`, FASES)).toBeNull();
+    expect(problemasDeProceso({ ...base, nombre: "Vapor seco", ayuda: `${"x".repeat(160)}\u0000` }, FASES)).toEqual([]);
+  });
+
+  it("el aviso nombra el proceso escrito tal como se escribió, entre comillas; uno del catálogo va en minúscula, como siempre", () => {
+    expect(procesoEnFrase("Vaporizado Caos", true)).toBe("«Vaporizado Caos»");
+    expect(procesoEnFrase("  Vapor\u0000seco ", true)).toBe("«Vaporseco»");
+    expect(procesoEnFrase("Pegar cierre", false)).toBe("pegar cierre");
+  });
+
+  it("«Otro proceso…» manda el nombre limpio y su tope sale de la regla, no de un 40 escrito a mano", () => {
+    const fuente = readFileSync(join(__dirname, "..", "components/orden-pagina/AgregarPasoModal.tsx"), "utf8");
+    expect(fuente).toMatch(/p_nombre: nombreLimpio\b/);
+    expect(fuente).toMatch(/maxLength=\{NOMBRE_MAXIMO\}/);
+    expect(fuente).not.toMatch(/maxLength=\{40\}/);
+    expect(fuente).not.toMatch(/nombreMinuscula/);
   });
 });

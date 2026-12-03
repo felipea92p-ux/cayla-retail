@@ -19,7 +19,7 @@ import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import { faseDe, fasesParaRpc, problemasFases, proveedoresQueSirven, type FaseBorrador, type FaseClave, type FaseDelCatalogo, type Quien, type TarifaDeLista } from "@/lib/orden-fases-reglas";
 import { camposDeAgregarPaso } from "@/lib/orden-pagina-guia";
-import { OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, problemaDeNombreDeProceso, procesoRepetido } from "@/lib/procesos-reglas";
+import { NOMBRE_MAXIMO, OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, nombreDeProcesoLimpio, problemaDeNombreDeProceso, procesoEnFrase, procesoRepetido } from "@/lib/procesos-reglas";
 import {
   MAX_MOTIVO_CAMBIO,
   MOTIVOS_PASO_TARDE,
@@ -103,18 +103,20 @@ export function AgregarPasoModal({
   // «Otro proceso…»: el nombre y después de qué paso de esta orden va.
   const esOtro = clave === OTRO_PROCESO;
   const [nombreOtro, setNombreOtro] = useState("");
+  // Lo que se mide, se compara y se guarda es lo mismo: sin el nulo ni otro invisible pegado (caos #6).
+  const nombreLimpio = nombreDeProcesoLimpio(nombreOtro);
   const rutaOrdenada = useMemo(() => [...datos.fases].sort((a, b) => a.secuencia - b.secuencia), [datos.fases]);
   // De fábrica va tras el último paso de la ruta del Taller; si eso cae antes de un paso que ya empezó (caos #5), tras el último que empezó.
   const [despuesDe, setDespuesDe] = useState<string>(() => despuesDeParaOtro(datos.fases, datos.lineaDeTiempo));
   const problemaNombre = esOtro ? problemaDeNombreDeProceso(nombreOtro, datos.procesos) : null;
   // «Existe también» (ADR-0576; ADR-0730, decisión 3): lo que el catálogo ya tiene y se parece al proceso nuevo («Ojal y botón» → «Ojales y botones»).
   const existentes = useMemo(() => datos.procesos.map((p) => ({ id: p.clave, nombre: p.nombre, activo: p.activo })), [datos.procesos]);
-  const existe = useExisteTambien(nombreOtro, esOtro && esLider ? existentesParecidos(nombreOtro, existentes) : []);
-  const faltaExiste = faltaPorExistente("proceso", nombreOtro, existe);
+  const existe = useExisteTambien(nombreLimpio, esOtro && esLider ? existentesParecidos(nombreLimpio, existentes) : []);
+  const faltaExiste = faltaPorExistente("proceso", nombreLimpio, existe);
   const paso: PasoAgregable = esOtro
-    ? { clave: OTRO_PROCESO, nombre: nombreOtro.trim() || "Otro proceso", ayuda: "", lugar: (rutaOrdenada.find((f) => f.clave === despuesDe)?.secuencia ?? 0) + 0.5, quienSugerido: "taller", tarde: null }
+    ? { clave: OTRO_PROCESO, nombre: nombreLimpio || "Otro proceso", ayuda: "", lugar: (rutaOrdenada.find((f) => f.clave === despuesDe)?.secuencia ?? 0) + 0.5, quienSugerido: "taller", tarde: null }
     : (pasos.find((p) => p.clave === clave) ?? pasos[0]);
-  const nombreMinuscula = paso.nombre.toLocaleLowerCase("es");
+  const nombreEnFrase = procesoEnFrase(paso.nombre, esOtro);
   const otroTarde = esOtro ? pasoPosteriorEmpezado(datos.fases, paso.lugar, datos.lineaDeTiempo) : undefined;
   const textoBloqueados = textoDePasosBloqueados(bloqueados);
   // ADR-0586: el paso va antes de uno que ya avanzó; entra ya hecho y pide el día y el motivo.
@@ -126,7 +128,7 @@ export function AgregarPasoModal({
   const problemaMotivo = tarde ? problemaDeMotivoCambio(porque) : null;
   // La fila de «Quién lo hace» dibuja el nombre del paso desde el catálogo: un proceso que todavía no existe lleva el nombre que se está escribiendo, no su clave de mentira.
   const catalogoDeLaFila = useMemo<ReadonlyArray<FaseDelCatalogo>>(
-    () => (esOtro ? [...datos.procesos, { ...faseDe("pegar_cierre", datos.procesos), clave: OTRO_PROCESO, nombre: nombreOtro.trim() || "Proceso nuevo", ayuda: "", delSistema: false }] : datos.procesos),
+    () => (esOtro ? [...datos.procesos, { ...faseDe("pegar_cierre", datos.procesos), clave: OTRO_PROCESO, nombre: nombreDeProcesoLimpio(nombreOtro) || "Proceso nuevo", ayuda: "", delSistema: false }] : datos.procesos),
     [esOtro, datos.procesos, nombreOtro]
   );
 
@@ -198,7 +200,7 @@ export function AgregarPasoModal({
     let claveFinal = paso.clave;
     if (esOtro) {
       const alta = (await firmar(
-        createClient().rpc(RPC_GUARDAR_PROCESO as never, { p_nombre: nombreOtro.trim(), p_clave: null, p_despues_de: despuesDe, p_ayuda: null, p_quien_sugerido: borrador.quien, p_activo: null } as never),
+        createClient().rpc(RPC_GUARDAR_PROCESO as never, { p_nombre: nombreLimpio, p_clave: null, p_despues_de: despuesDe, p_ayuda: null, p_quien_sugerido: borrador.quien, p_activo: null } as never),
         firma
       )) as { data: unknown; error: { message: string; code?: string; hint?: string; details?: string } | null };
       if (alta.error || typeof alta.data !== "string") {
@@ -207,7 +209,7 @@ export function AgregarPasoModal({
         setCargando(false);
         // Otro líder lo dio de alta con esta hoja abierta (caos #3): con el catálogo nuevo, «Existe también» lo muestra con su «Usar».
         if (procesoRepetido(alta.error)) router.refresh();
-        avisar.error(traducirError(alta.error ?? { message: "sin respuesta" }, `dar de alta ${nombreMinuscula}`, { confirmarAntesDeRepetir: true }));
+        avisar.error(traducirError(alta.error ?? { message: "sin respuesta" }, `dar de alta ${nombreEnFrase}`, { confirmarAntesDeRepetir: true }));
         return;
       }
       claveFinal = alta.data;
@@ -239,7 +241,7 @@ export function AgregarPasoModal({
     responsable.despues(error);
     setCargando(false);
     if (error) {
-      avisar.error(traducirError(error, `agregar ${nombreMinuscula}`, { confirmarAntesDeRepetir: true }));
+      avisar.error(traducirError(error, `agregar ${nombreEnFrase}`, { confirmarAntesDeRepetir: true }));
       return;
     }
     // Lo que la base devuelve es la ruta entera (`fn_fases_de_orden`): de ahí sale el id del paso nuevo, que es lo que «Deshacer» necesita, y cuántas prendas dio por hechas.
@@ -272,7 +274,7 @@ export function AgregarPasoModal({
               texto: "Deshacer",
               onClick: async () => {
                 const { error: e2 } = await firmar(createClient().rpc(RPC_QUITAR_PASO as never, { p_fase_id: idDelNuevo } as never), firma);
-                if (e2) avisar.error(traducirError(e2, `quitar ${nombreMinuscula}`));
+                if (e2) avisar.error(traducirError(e2, `quitar ${nombreEnFrase}`));
                 router.refresh();
               },
             },
@@ -330,14 +332,14 @@ export function AgregarPasoModal({
                     value={nombreOtro}
                     onChange={(e) => setNombreOtro(e.target.value)}
                     placeholder="Ej. Teñido en frío" // sugerir-fijo: el nombre de un proceso del Taller no depende de nada elegido antes en la hoja
-                    maxLength={40}
+                    maxLength={NOMBRE_MAXIMO}
                     pie={problemaNombre ?? "Queda en el catálogo del Taller para las próximas órdenes."}
-                    tono={problemaNombre && nombreOtro.trim() !== "" ? "error" : undefined}
+                    tono={problemaNombre && nombreLimpio !== "" ? "error" : undefined}
                   />
                 </CampoGuiado>
                 <ExisteTambien
                   que="proceso"
-                  nombre={nombreOtro}
+                  nombre={nombreLimpio}
                   estado={existe}
                   si={(o) => {
                     // El que ya existe (caos #1): si «Qué paso» lo ofrece, se elige ahí; si no, el botón dice por qué (ya está en la ruta, apagado o no se agrega a esta orden) y no promete nada.
@@ -411,7 +413,7 @@ export function AgregarPasoModal({
                   Recordar en la ficha del modelo
                   <span className="block text-sm text-tinta/70">
                     {respuestaDelModelo === false
-                      ? `La ficha de «${datos.orden.producto.referencia}» dice que no lleva ${nombreMinuscula}: márcala si de ahora en adelante sí lo lleva.`
+                      ? `La ficha de «${datos.orden.producto.referencia}» dice que no lleva ${nombreEnFrase}: márcala si de ahora en adelante sí lo lleva.`
                       : `Las próximas órdenes de «${datos.orden.producto.referencia}» nacen con este paso.`}
                   </span>
                 </span>
