@@ -14,7 +14,7 @@ import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import type { FaseDelCatalogo, Quien } from "@/lib/orden-fases-reglas";
 import { camposDeProceso } from "@/lib/procesos-guia";
-import { NOMBRE_MAXIMO, AYUDA_MAXIMA, RPC_GUARDAR_PROCESO, argumentosDeProceso, problemasDeProceso, procesoRepetido, sePuedeApagar, type EntradaDeProceso } from "@/lib/procesos-reglas";
+import { NOMBRE_MAXIMO, AYUDA_MAXIMA, RPC_GUARDAR_PROCESO, argumentosDeProceso, problemaDelNombreALaVista, problemasDeProceso, procesoRepetido, sePuedeApagar, type EntradaDeProceso } from "@/lib/procesos-reglas";
 import { firmar } from "@/lib/responsable-reglas";
 import { fotoFormulario } from "@/lib/salida-sin-guardar";
 import { createClient } from "@/lib/supabase/client";
@@ -41,6 +41,8 @@ export function ProcesoModal({ proceso, catalogo, onClose }: { proceso: FaseDelC
   const enVuelo = useRef(false);
   const cambia = (cambio: Partial<EntradaDeProceso>) => setE((antes) => ({ ...antes, ...cambio }));
   const problemas = problemasDeProceso(e, catalogo);
+  // Bajo el campo, solo con algo escrito: vacío, lo dice la guía (milímetro 2026-12-03, no se repite).
+  const problemaNombreALaVista = problemaDelNombreALaVista(e.nombre, problemas.find((p) => p.campo === "nombre")?.texto ?? null);
   // «Existe también» (ADR-0576; ADR-0730, decisión 3): al dar de alta, los procesos del catálogo que se parecen a lo escrito («Ojal y botón» → «Ojales y botones»).
   // Solo en el alta: renombrar uno que ya existe no crea otro.
   const existentes = useMemo(() => catalogo.map((p) => ({ id: p.clave, nombre: p.nombre, activo: p.activo })), [catalogo]);
@@ -124,8 +126,8 @@ export function ProcesoModal({ proceso, catalogo, onClose }: { proceso: FaseDelC
               value={e.nombre}
               onChange={(ev) => cambia({ nombre: ev.target.value })}
               maxLength={NOMBRE_MAXIMO}
-              pie={problemas.find((p) => p.campo === "nombre" && e.nombre.trim() !== "")?.texto ?? "Así lo ve el Taller en cada orden."}
-              tono={problemas.some((p) => p.campo === "nombre") && e.nombre.trim() !== "" ? "error" : undefined}
+              pie={problemaNombreALaVista ?? "Así lo ve el Taller en cada orden."}
+              tono={problemaNombreALaVista ? "error" : undefined}
               autoFocus={proceso === null}
             />
           </CampoGuiado>

@@ -48,6 +48,12 @@ export function nombreDeProcesoLimpio(nombre: string): string {
   return enUnaLinea(nombre);
 }
 
+/** El problema del nombre, para decirlo bajo el campo: solo cuando ya hay algo escrito (milímetro 2026-12-03). Vacío, el pie explica qué es el campo y la guía de
+ *  foco dice qué falta; antes, con la hoja recién abierta, «Escribe el nombre del proceso.» salía dos veces —bajo el campo y en el pie de la hoja— y tapaba la explicación. */
+export function problemaDelNombreALaVista(nombre: string, problema: string | null): string | null {
+  return nombreDeProcesoLimpio(nombre) === "" ? null : problema;
+}
+
 /** Cómo se nombra el proceso dentro de una frase («No se pudo agregar …»). Uno del catálogo va en minúscula, como un sustantivo («agregar pegar cierre»); el que la
  *  persona escribió va tal cual y entre comillas: es su nombre, y bajarlo a minúscula lo cambia («agregar vaporizado caos», caos #6). */
 export function procesoEnFrase(nombre: string, escrito: boolean): string {

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { estadosDe, faltanDe, sePuedeConfirmar, siguienteDe } from "./guia-campos";
 import { camposDeAgregarPaso, camposDeAnulacion, camposDeAvance, camposDeCambiarQuien, camposDeCierre, camposDeEditarTela, camposDeSalida, camposDeVuelta } from "./orden-pagina-guia";
@@ -244,5 +246,28 @@ describe("camposDeAgregarPaso con «Otro proceso…» (caos #5, 2026-12-03): cad
   });
   it("un paso del catálogo no cambia: la fila y quién lo anota", () => {
     expect(camposDeAgregarPaso({ faltas: [], responsableListo: true, otro: null }).map((c) => c.id)).toEqual(["fase", "quien"]);
+  });
+});
+
+describe("«Agregar el paso» no se apaga por lo que falta en «Otro proceso…» (milímetro 2026-12-03, ADR-0611 mejora 4)", () => {
+  // Con el nombre vacío, «Va después de» antes de un paso empezado o sin ser líder, el botón quedaba gris: no decía qué faltaba y con el dedo ni se podía preguntar.
+  // Todo eso ya es una falta de la guía (las pruebas de arriba), así que `confirma={guia}` lo frena y lleva al campo. Lo único que apaga el botón es la pregunta de
+  // «Existe también» sin contestar (ADR-0576): esa no se arregla llenando un campo. `lib/boton-confirma.test.ts` no lo veía: solo busca `disabled={…puedeConfirmar}`.
+  const fuente = readFileSync(join(__dirname, "..", "components/orden-pagina/AgregarPasoModal.tsx"), "utf8");
+  const boton = fuente.split("\n").find((l) => /<Boton type="submit"/.test(l) && /confirma=\{guia\}/.test(l)) ?? "";
+
+  it("el botón que confirma solo se apaga por «Existe también»", () => {
+    expect(boton, "no encontré el botón que confirma").not.toBe("");
+    expect(boton.match(/disabled=\{([^}]*)\}/)?.[1]).toBe("esOtro && existe.bloquea");
+  });
+  it("cada cosa que antes lo apagaba es una falta de la guía, que no deja confirmar", () => {
+    const base = { faltas: [], responsableListo: true };
+    const conOtro = (o: Partial<{ esLider: boolean; problemaNombre: string | null; otroTarde: string | null }>) => camposDeAgregarPaso({ ...base, otro: { esLider: true, problemaNombre: null, faltaExiste: null, otroTarde: null, ...o } });
+    expect(sePuedeConfirmar(conOtro({ esLider: false }))).toBe(false);
+    expect(sePuedeConfirmar(conOtro({ problemaNombre: "Escribe el nombre del proceso." }))).toBe(false);
+    expect(sePuedeConfirmar(conOtro({ otroTarde: "Acabado ya empezó, y Vapor iría antes." }))).toBe(false);
+  });
+  it("segundo candado: si algo que falta llegara igual al envío, la hoja lo revisa y no envía", () => {
+    expect(fuente).toMatch(/async function onSubmit\(e: React\.FormEvent\) \{\s*e\.preventDefault\(\);\s*if \(enVuelo\.current\) return;\s*\/\/[^\n]*\n\s*if \(!guia\.revisar\(\)\) return;/);
   });
 });

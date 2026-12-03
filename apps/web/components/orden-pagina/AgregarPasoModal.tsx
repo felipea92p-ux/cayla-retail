@@ -19,7 +19,7 @@ import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import { faseDe, fasesParaRpc, problemasFases, proveedoresQueSirven, type FaseBorrador, type FaseClave, type FaseDelCatalogo, type Quien, type TarifaDeLista } from "@/lib/orden-fases-reglas";
 import { camposDeAgregarPaso } from "@/lib/orden-pagina-guia";
-import { NOMBRE_MAXIMO, OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, nombreDeProcesoLimpio, problemaDeNombreDeProceso, procesoEnFrase, procesoRepetido } from "@/lib/procesos-reglas";
+import { NOMBRE_MAXIMO, OTRO_PROCESO, RPC_GUARDAR_PROCESO, RUTA_DE_PROCESOS, nombreDeProcesoLimpio, problemaDelNombreALaVista, problemaDeNombreDeProceso, procesoEnFrase, procesoRepetido } from "@/lib/procesos-reglas";
 import {
   MAX_MOTIVO_CAMBIO,
   MOTIVOS_PASO_TARDE,
@@ -109,6 +109,8 @@ export function AgregarPasoModal({
   // De fábrica va tras el último paso de la ruta del Taller; si eso cae antes de un paso que ya empezó (caos #5), tras el último que empezó.
   const [despuesDe, setDespuesDe] = useState<string>(() => despuesDeParaOtro(datos.fases, datos.lineaDeTiempo));
   const problemaNombre = esOtro ? problemaDeNombreDeProceso(nombreOtro, datos.procesos) : null;
+  // Bajo el campo, solo con algo escrito: vacío, lo dice la guía (milímetro 2026-12-03, no se repite).
+  const problemaNombreALaVista = problemaDelNombreALaVista(nombreOtro, problemaNombre);
   // «Existe también» (ADR-0576; ADR-0730, decisión 3): lo que el catálogo ya tiene y se parece al proceso nuevo («Ojal y botón» → «Ojales y botones»).
   const existentes = useMemo(() => datos.procesos.map((p) => ({ id: p.clave, nombre: p.nombre, activo: p.activo })), [datos.procesos]);
   const existe = useExisteTambien(nombreLimpio, esOtro && esLider ? existentesParecidos(nombreLimpio, existentes) : []);
@@ -181,6 +183,8 @@ export function AgregarPasoModal({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (enVuelo.current) return;
+    // Segundo candado: el botón ya no se apaga por lo que falta (ADR-0611, mejora 4) y `confirma={guia}` frena el clic y el Enter; si algo llegara igual, lleva al campo y no envía.
+    if (!guia.revisar()) return;
     if (problemas.length > 0) {
       avisar.error(problemas[0].texto);
       return;
@@ -333,8 +337,8 @@ export function AgregarPasoModal({
                     onChange={(e) => setNombreOtro(e.target.value)}
                     placeholder="Ej. Teñido en frío" // sugerir-fijo: el nombre de un proceso del Taller no depende de nada elegido antes en la hoja
                     maxLength={NOMBRE_MAXIMO}
-                    pie={problemaNombre ?? "Queda en el catálogo del Taller para las próximas órdenes."}
-                    tono={problemaNombre && nombreLimpio !== "" ? "error" : undefined}
+                    pie={problemaNombreALaVista ?? "Queda en el catálogo del Taller para las próximas órdenes."}
+                    tono={problemaNombreALaVista ? "error" : undefined}
                   />
                 </CampoGuiado>
                 <ExisteTambien
@@ -460,7 +464,7 @@ export function AgregarPasoModal({
             <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)}>
               Cancelar
             </Boton>
-            <Boton type="submit" peso="primario" cargando={cargando} textoCargando="Agregando…" disabled={esOtro && (!esLider || problemaNombre !== null || existe.bloquea || otroTarde !== undefined)} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
+            <Boton type="submit" peso="primario" cargando={cargando} textoCargando="Agregando…" disabled={esOtro && existe.bloquea} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
               {tarde ? "Agregar tarde" : "Agregar el paso"}
             </Boton>
           </div>

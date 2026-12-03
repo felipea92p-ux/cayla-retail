@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FASES } from "./orden-fases-reglas";
-import { NOMBRE_MAXIMO, OTRO_PROCESO, argumentosDeProceso, despuesDeEnLaRuta, nombreComparable, nombreDeProcesoLimpio, problemaDeNombreDeProceso, problemasDeProceso, procesoEnFrase, procesoRepetido, sePuedeApagar } from "./procesos-reglas";
+import { NOMBRE_MAXIMO, OTRO_PROCESO, argumentosDeProceso, despuesDeEnLaRuta, nombreComparable, nombreDeProcesoLimpio, problemaDelNombreALaVista, problemaDeNombreDeProceso, problemasDeProceso, procesoEnFrase, procesoRepetido, sePuedeApagar } from "./procesos-reglas";
 
 // La pantalla dice lo mismo que `guardar_proceso_produccion` (20261029210000): mismos topes y mismo «repetido»; la base valida otra vez y manda.
 const SQL = readFileSync(join(__dirname, "../../../supabase/migrations/20261029210000_produccion_catalogo_de_procesos.sql"), "utf8");
@@ -89,5 +89,24 @@ describe("un carácter invisible pegado en el nombre (caos #6, 2026-12-03)", () 
     expect(fuente).toMatch(/maxLength=\{NOMBRE_MAXIMO\}/);
     expect(fuente).not.toMatch(/maxLength=\{40\}/);
     expect(fuente).not.toMatch(/nombreMinuscula/);
+  });
+});
+
+describe("el problema del nombre se dice una vez (milímetro 2026-12-03, «Poco texto a la vista» punto 4)", () => {
+  // Con la hoja recién abierta, «Escribe el nombre del proceso.» salía bajo el campo y otra vez en el pie de la hoja (la frase de la guía), y tapaba lo que explica el campo.
+  it("vacío (o solo invisibles), el campo no lo dice: lo dice la guía; con algo escrito, el campo dice su problema", () => {
+    expect(problemaDelNombreALaVista("", "Escribe el nombre del proceso.")).toBeNull();
+    expect(problemaDelNombreALaVista("   ", "Escribe el nombre del proceso.")).toBeNull();
+    expect(problemaDelNombreALaVista("\u0000", "Escribe el nombre del proceso.")).toBeNull();
+    expect(problemaDelNombreALaVista("Costura", "Ya hay un proceso que se llama «Costura».")).toBe("Ya hay un proceso que se llama «Costura».");
+    expect(problemaDelNombreALaVista("Vapor seco", null)).toBeNull();
+  });
+  it("las dos hojas que dan de alta un proceso lo deciden con la misma regla, para el pie y para el tono", () => {
+    for (const archivo of ["components/proveedores-produccion/ProcesoModal.tsx", "components/orden-pagina/AgregarPasoModal.tsx"]) {
+      const fuente = readFileSync(join(__dirname, "..", archivo), "utf8");
+      expect(fuente, archivo).toMatch(/problemaDelNombreALaVista\(/);
+      expect(fuente, archivo).not.toMatch(/pie=\{problemaNombre \?\?/);
+      expect(fuente, archivo).not.toMatch(/e\.nombre\.trim\(\) !== ""/);
+    }
   });
 });
