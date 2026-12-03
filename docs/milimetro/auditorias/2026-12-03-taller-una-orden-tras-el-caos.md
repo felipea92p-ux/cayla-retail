@@ -20,8 +20,8 @@ en `AgregarPasoModal`:
 - El aviso de error nombra el proceso tal como se escribió.
 - El tope sale de `NOMBRE_MAXIMO`.
 
-Resumen: **0 graves · 0 medias · 0 leves del cambio** · 1 grave y 1 media heredadas en «Otro proceso…», que este informe propone arreglar
-en el PR con el OK de Felipe · 4 leves heredadas nuevas, más las 7 de la mañana.
+Resumen: **0 graves · 0 medias · 0 leves del cambio** · 1 grave y 1 media heredadas en «Otro proceso…», arregladas en el PR con el OK
+de Felipe («Sí, arréglalos») · 4 leves heredadas nuevas, más las 7 de la mañana.
 
 ## Medido
 
@@ -41,7 +41,31 @@ Nada. Los textos nuevos («Acabado ya empezó, y Vaporizado caos iría antes…�
 en claro y en oscuro. La etiqueta de la guía («Sigue» y ✓) es la pieza de `<CampoGuiado>`. «Va después de» no cambió de forma, solo de valor
 de fábrica.
 
-## Heredado que pide arreglo (estaba en `main` antes de este PR)
+## Heredado, arreglado en el PR (estaba en `main`; OK de Felipe el 2026-12-03)
+
+**Lo que se hizo.** Dos pruebas, que fallaron antes del arreglo, y el arreglo:
+- **El grave.** `disabled={esOtro && existe.bloquea}` en `AgregarPasoModal`. Además, un segundo candado en el envío: `if (!guia.revisar()) return;`.
+  Prueba: `lib/orden-pagina-guia.test.ts`, «"Agregar el paso" no se apaga por lo que falta».
+- **La media.** `problemaDelNombreALaVista` (`lib/procesos-reglas.ts`): el campo dice el problema del nombre solo con algo escrito. La usan
+  «Agregar un paso» y «Nuevo proceso», que antes miraba `e.nombre.trim()`: con un nombre hecho solo de invisibles caía en lo mismo. Prueba:
+  `lib/procesos-reglas.test.ts`, «el problema del nombre se dice una vez».
+
+**Verificado en local**, en la OP-379, a 1440 y 375 px. Las llamadas que escriben se cortaron antes de salir y no salió ninguna; la base
+quedó idéntica a la foto `chaos-origen`.
+- **Con el nombre vacío.** El botón se toca. El campo dice «Queda en el catálogo del Taller…» y solo la guía dice «Escribe el nombre del
+  proceso.». Al tocar el botón, el error sale bajo el nombre y el cursor va ahí; Enter en el campo tampoco envía.
+- **Con «Va después de» en Costura y Acabado empezado.** Al tocar el botón, el error sale bajo «Va después de» y el cursor va a ese campo.
+- **Con un nombre idéntico a uno del catálogo.** «Existe también» sigue apagando el botón (ADR-0576). En «Nuevo proceso», vacío o con solo
+  un nulo, el campo explica.
+
+**Lo que queda**, de la pieza compartida `<PieGuia conFrase>` y no de estas hojas. Cuando el campo ya muestra su error, la frase del pie de la
+hoja lo repite:
+- después de tocar el botón, el error bajo el campo y la frase del pie;
+- con un nombre ya escrito que choca, «Ya hay un proceso que se llama «Costura».» bajo el campo y en el pie.
+
+Cambiarlo toca a toda hoja con `conFrase`, que es más de un módulo: lo decide Felipe.
+
+### Lo que se encontró (tal como se midió)
 
 1. **Grave: «Agregar el paso» se apaga por lo que falta en «Otro proceso…»** (ADR-0611, mejora 4; regla «Guía de foco», punto 6).
    - **Cuándo pasa.** Con el nombre vacío o mal escrito, con «Va después de» antes de un paso que ya empezó, o sin ser líder, el botón queda
@@ -106,5 +130,6 @@ Siguen abiertas las 7 de la mañana (`2026-12-03-taller-almacen-y-procesos.md`, 
 - **El foco con teclado:** el medidor midió 1 control por hoja y dejó 7 sin medir, porque Playwright no entra en «modo teclado» sin una tecla
   real. Las piezas son las de siempre (`<Campo>`, `<Desplegable>`, `<Boton>`).
 - **El error de la base después de los arreglos** (el aviso con «Vaporizado Caos»): se vio en el caos (B-AVISO-NOMBRE), no en estas escenas.
-- **El «1 Issue» del indicador de Next** que aparece en las capturas: es de `next dev` y no se abrió aquí.
+- **El «1 Issue» del indicador de Next** que aparece en las capturas: no es de este cambio. Es un error del servidor («Reglas de precio: Could
+  not find the function retail.fn_reglas_de_precio»), porque la base local va atrás de `main`.
 - **La base local**, que quedó igual: ninguna escena confirma nada.
