@@ -1,6 +1,6 @@
 {
-  "leido_en": "2026-11-28T19:27:33.525467+00:00",
-  "funciones_en_produccion": 2308,
+  "leido_en": "2026-12-03T21:10:01.350453+00:00",
+  "funciones_en_produccion": 2318,
   "tablas": [
     {
       "esquema": "retail",
@@ -56,7 +56,7 @@
       "tabla": "actividad",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 11351,
+      "filas_estimadas": 12182,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -640,7 +640,7 @@
       "tabla": "ajustes_inventario_intentos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1024,
+      "filas_estimadas": 1040,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -721,7 +721,7 @@
       "tabla": "apartados",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 36,
+      "filas_estimadas": 39,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -1122,7 +1122,7 @@
       "tabla": "asistente_informes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4,
+      "filas_estimadas": 5,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -1310,7 +1310,7 @@
       "tabla": "asistente_preguntas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 26,
+      "filas_estimadas": 27,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2101,7 +2101,7 @@
       "tabla": "bajada_piso_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4842,
+      "filas_estimadas": 5138,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2197,7 +2197,7 @@
       "tabla": "bajadas_en_mano",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 36,
+      "filas_estimadas": 37,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2260,7 +2260,7 @@
       "tabla": "bajadas_piso",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1624,
+      "filas_estimadas": 1677,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -3692,7 +3692,7 @@
       "tabla": "caja_movimientos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 513,
+      "filas_estimadas": 548,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -3877,7 +3877,7 @@
       "tabla": "caja_traslados",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 94,
+      "filas_estimadas": 102,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -4036,7 +4036,7 @@
       "tabla": "cajas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 155,
+      "filas_estimadas": 167,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -4298,7 +4298,7 @@
       "tabla": "cambio_notas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 2,
+      "filas_estimadas": 4,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -4439,7 +4439,7 @@
       "tabla": "cambio_salidas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5,
+      "filas_estimadas": 7,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -4555,7 +4555,7 @@
       "tabla": "cambios",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 30,
+      "filas_estimadas": 35,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -7054,7 +7054,7 @@
       "tabla": "categoria_tejidos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 264,
+      "filas_estimadas": 269,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -9028,7 +9028,7 @@
       "tabla": "club_intentos_registro",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 7,
+      "filas_estimadas": 15,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -10095,7 +10095,7 @@
       "tabla": "codigos_barras",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4766,
+      "filas_estimadas": 5071,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -10648,7 +10648,7 @@
       "tabla": "colaboradores_historial",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 75,
+      "filas_estimadas": 76,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -10935,7 +10935,7 @@
       "tabla": "colores",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 152,
+      "filas_estimadas": 195,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -15517,7 +15517,7 @@
       "tabla": "comprobantes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3341,
+      "filas_estimadas": 3702,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -18188,7 +18188,7 @@
       "tabla": "costo_historial",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 954,
+      "filas_estimadas": 1198,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -19777,7 +19777,7 @@
       "tabla": "cuentas_web_pendientes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1,
+      "filas_estimadas": 3,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -20291,7 +20291,7 @@
       "tabla": "despacho_conteos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 242,
+      "filas_estimadas": 270,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -21473,7 +21473,7 @@
       "tabla": "despacho_recibidos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 918,
+      "filas_estimadas": 1156,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -21774,7 +21774,7 @@
       "tabla": "despacho_salidas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 134,
+      "filas_estimadas": 176,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -22170,7 +22170,7 @@
       "tabla": "despachos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 34,
+      "filas_estimadas": 37,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -22496,7 +22496,7 @@
       "tabla": "despachos_sin_aviso",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 17,
+      "filas_estimadas": 20,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -22573,7 +22573,7 @@
       "tabla": "devolucion_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3,
+      "filas_estimadas": 4,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -22700,7 +22700,7 @@
       "tabla": "devoluciones",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 2,
+      "filas_estimadas": 3,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -23135,7 +23135,7 @@
       "tabla": "diario_foto_lineas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 10130,
+      "filas_estimadas": 22409,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -23255,7 +23255,7 @@
       "tabla": "diario_fotos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1,
+      "filas_estimadas": 2,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -24455,7 +24455,7 @@
       "tabla": "espacio_piso",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 975,
+      "filas_estimadas": 1116,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -25581,7 +25581,7 @@
       "tabla": "foto_recortes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 853,
+      "filas_estimadas": 882,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -25732,7 +25732,7 @@
       "tabla": "fotos_por_qr",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3,
+      "filas_estimadas": 5,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -27020,7 +27020,7 @@
       "tabla": "gastos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 703,
+      "filas_estimadas": 743,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -28686,7 +28686,7 @@
       "tabla": "guias_vistas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 334,
+      "filas_estimadas": 342,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -28753,7 +28753,7 @@
       "tabla": "historial_producto_cambios",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 12146,
+      "filas_estimadas": 12758,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -29517,7 +29517,7 @@
       "tabla": "impresiones",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 55,
+      "filas_estimadas": 102,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -30475,7 +30475,7 @@
       "tabla": "intentos_con_token",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4340,
+      "filas_estimadas": 4854,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -30852,7 +30852,7 @@
       "tabla": "invariantes_corridas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 590,
+      "filas_estimadas": 740,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -31227,7 +31227,7 @@
       "tabla": "lotes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 162,
+      "filas_estimadas": 207,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -31320,6 +31320,15 @@
           "por_defecto": null,
           "generada": false,
           "comentario": null
+        },
+        {
+          "nombre": "subida_en",
+          "orden": 12,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
         }
       ],
       "candados": [
@@ -31389,7 +31398,7 @@
       "tabla": "marca_proveedores",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 133,
+      "filas_estimadas": 135,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -31465,7 +31474,7 @@
       "tabla": "marcas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 125,
+      "filas_estimadas": 126,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -32202,7 +32211,7 @@
       "tabla": "modulos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 52,
+      "filas_estimadas": 51,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -32317,7 +32326,7 @@
       "tabla": "movimientos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 15473,
+      "filas_estimadas": 16856,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -32668,7 +32677,7 @@
       "tabla": "movimientos_dinero",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 308,
+      "filas_estimadas": 311,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -32860,6 +32869,15 @@
           "por_defecto": null,
           "generada": false,
           "comentario": null
+        },
+        {
+          "nombre": "se_la_lleva_persona_id",
+          "orden": 22,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
         }
       ],
       "candados": [
@@ -32972,6 +32990,16 @@
           "nombre": "movimientos_dinero_rendicion_id_fkey",
           "clase": "llave foránea",
           "definicion": "FOREIGN KEY (rendicion_id) REFERENCES retail.rendiciones_fondo(id)"
+        },
+        {
+          "nombre": "movimientos_dinero_se_la_lleva_persona_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (se_la_lleva_persona_id) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "movimientos_dinero_se_la_lleva_solo_al_sacar",
+          "clase": "regla",
+          "definicion": "CHECK (((se_la_lleva_persona_id IS NULL) OR (tipo = ANY (ARRAY['retiro'::text, 'devolucion_prestamo'::text]))))"
         },
         {
           "nombre": "movimientos_dinero_tipo_check",
@@ -33239,7 +33267,7 @@
       "tabla": "movimientos_internos_intentos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 652,
+      "filas_estimadas": 736,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -36164,6 +36192,142 @@
     },
     {
       "esquema": "retail",
+      "tabla": "pedido_web_prorrogas",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": "gen_random_uuid()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "pedido_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "que",
+          "orden": 3,
+          "tipo": "text",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "etapa",
+          "orden": 4,
+          "tipo": "text",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "horas",
+          "orden": 5,
+          "tipo": "integer",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "vencia_en",
+          "orden": 6,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "vence_en",
+          "orden": 7,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "cerrado_en_antes",
+          "orden": 8,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "persona_id",
+          "orden": 9,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "creado_en",
+          "orden": 10,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "now()",
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "pedido_web_prorrogas_coherente",
+          "clase": "regla",
+          "definicion": "CHECK ((((que = 'aplazar'::text) AND ((horas >= 1) AND (horas <= 168)) AND (vencia_en IS NOT NULL) AND (cerrado_en_antes IS NULL) AND (vence_en > vencia_en)) OR ((que = 'reabrir'::text) AND (etapa = 'por_confirmar'::text) AND (horas IS NULL))))"
+        },
+        {
+          "nombre": "pedido_web_prorrogas_etapa",
+          "clase": "regla",
+          "definicion": "CHECK ((etapa = ANY (ARRAY['por_confirmar'::text, 'confirmado'::text, 'pagado'::text])))"
+        },
+        {
+          "nombre": "pedido_web_prorrogas_pedido_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (pedido_id) REFERENCES retail.pedidos_web(id)"
+        },
+        {
+          "nombre": "pedido_web_prorrogas_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (id)"
+        },
+        {
+          "nombre": "pedido_web_prorrogas_que",
+          "clase": "regla",
+          "definicion": "CHECK ((que = ANY (ARRAY['aplazar'::text, 'reabrir'::text])))"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "pedido_web_prorrogas_pkey",
+          "definicion": "CREATE UNIQUE INDEX pedido_web_prorrogas_pkey ON retail.pedido_web_prorrogas USING btree (id)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
       "tabla": "pedidos_campana",
       "tipo": "tabla",
       "comentario": null,
@@ -37006,6 +37170,24 @@
           "por_defecto": null,
           "generada": false,
           "comentario": null
+        },
+        {
+          "nombre": "prorroga",
+          "orden": 27,
+          "tipo": "interval",
+          "acepta_vacio": false,
+          "por_defecto": "'00:00:00'::interval",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "prorroga_estado",
+          "orden": 28,
+          "tipo": "text",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
         }
       ],
       "candados": [
@@ -37108,6 +37290,11 @@
           "nombre": "pedidos_web_pkey",
           "clase": "llave primaria",
           "definicion": "PRIMARY KEY (id)"
+        },
+        {
+          "nombre": "pedidos_web_prorroga_coherente",
+          "clase": "regla",
+          "definicion": "CHECK (((prorroga >= '00:00:00'::interval) AND ((prorroga = '00:00:00'::interval) = (prorroga_estado IS NULL)) AND ((prorroga_estado IS NULL) OR (prorroga_estado = ANY (ARRAY['por_confirmar'::text, 'confirmado'::text, 'pagado'::text])))))"
         },
         {
           "nombre": "pedidos_web_sin_pagos_sin_confirmar",
@@ -41066,7 +41253,7 @@
       "tabla": "precio_propuestas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 105,
+      "filas_estimadas": 136,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -41574,7 +41761,7 @@
       "tabla": "precios_sede_prenda",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 98,
+      "filas_estimadas": 102,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -41743,7 +41930,7 @@
       "tabla": "precios_sede_variante",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 94,
+      "filas_estimadas": 111,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -41965,7 +42152,7 @@
       "tabla": "prendas_danadas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 35,
+      "filas_estimadas": 38,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -42822,7 +43009,7 @@
       "tabla": "prendas_por_regularizar",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1556,
+      "filas_estimadas": 1615,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -46101,7 +46288,7 @@
       "tabla": "producto_fotos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1700,
+      "filas_estimadas": 1841,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -46362,7 +46549,7 @@
       "tabla": "producto_origen",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 705,
+      "filas_estimadas": 751,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -46534,7 +46721,7 @@
       "tabla": "producto_rasgos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 0,
+      "filas_estimadas": 1,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -46687,7 +46874,7 @@
       "tabla": "productos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 706,
+      "filas_estimadas": 752,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -47875,7 +48062,7 @@
       "tabla": "proveedores",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 146,
+      "filas_estimadas": 148,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -49585,7 +49772,7 @@
       "tabla": "rendimiento_corridas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 357,
+      "filas_estimadas": 479,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -49684,7 +49871,7 @@
       "tabla": "rendimiento_estado",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1062,
+      "filas_estimadas": 1108,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -49809,7 +49996,7 @@
       "tabla": "rendimiento_fotos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 36839,
+      "filas_estimadas": 49243,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -50688,7 +50875,7 @@
       "tabla": "roles_historial",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 82,
+      "filas_estimadas": 85,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -51500,7 +51687,7 @@
       "tabla": "separacion_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 25,
+      "filas_estimadas": 28,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -52148,7 +52335,7 @@
       "tabla": "separacion_pagos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 26,
+      "filas_estimadas": 28,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -52725,7 +52912,7 @@
       "tabla": "separaciones",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 21,
+      "filas_estimadas": 23,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -54050,7 +54237,7 @@
       "tabla": "stock",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 7450,
+      "filas_estimadas": 7950,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -54172,7 +54359,7 @@
       "tabla": "stock_dueno",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 73,
+      "filas_estimadas": 98,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -54444,7 +54631,7 @@
       "tabla": "tallas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 35,
+      "filas_estimadas": 36,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -55274,266 +55461,10 @@
     },
     {
       "esquema": "retail",
-      "tabla": "tickets_abiertos",
-      "tipo": "tabla",
-      "comentario": null,
-      "filas_estimadas": 0,
-      "rls_activo": true,
-      "rls_forzado": false,
-      "columnas": [
-        {
-          "nombre": "id",
-          "orden": 1,
-          "tipo": "uuid",
-          "acepta_vacio": false,
-          "por_defecto": "gen_random_uuid()",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "ubicacion_id",
-          "orden": 2,
-          "tipo": "uuid",
-          "acepta_vacio": false,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "nombre",
-          "orden": 3,
-          "tipo": "text",
-          "acepta_vacio": false,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "estado",
-          "orden": 4,
-          "tipo": "text",
-          "acepta_vacio": false,
-          "por_defecto": "'abierto'::text",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "lineas",
-          "orden": 5,
-          "tipo": "jsonb",
-          "acepta_vacio": false,
-          "por_defecto": "'[]'::jsonb",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "nota",
-          "orden": 6,
-          "tipo": "text",
-          "acepta_vacio": false,
-          "por_defecto": "''::text",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "clienta",
-          "orden": 7,
-          "tipo": "jsonb",
-          "acepta_vacio": true,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "cobro",
-          "orden": 8,
-          "tipo": "jsonb",
-          "acepta_vacio": true,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "posicion",
-          "orden": 9,
-          "tipo": "integer",
-          "acepta_vacio": false,
-          "por_defecto": "0",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "tomado_por",
-          "orden": 10,
-          "tipo": "uuid",
-          "acepta_vacio": true,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "tomado_etiqueta",
-          "orden": 11,
-          "tipo": "text",
-          "acepta_vacio": true,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "tomado_hasta",
-          "orden": 12,
-          "tipo": "timestamp with time zone",
-          "acepta_vacio": true,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "version",
-          "orden": 13,
-          "tipo": "integer",
-          "acepta_vacio": false,
-          "por_defecto": "1",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "venta_id",
-          "orden": 14,
-          "tipo": "uuid",
-          "acepta_vacio": true,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "creado_por",
-          "orden": 15,
-          "tipo": "uuid",
-          "acepta_vacio": false,
-          "por_defecto": "auth.uid()",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "creado_en",
-          "orden": 16,
-          "tipo": "timestamp with time zone",
-          "acepta_vacio": false,
-          "por_defecto": "now()",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "actualizado_en",
-          "orden": 17,
-          "tipo": "timestamp with time zone",
-          "acepta_vacio": false,
-          "por_defecto": "now()",
-          "generada": false,
-          "comentario": null
-        },
-        {
-          "nombre": "cerrado_en",
-          "orden": 18,
-          "tipo": "timestamp with time zone",
-          "acepta_vacio": true,
-          "por_defecto": null,
-          "generada": false,
-          "comentario": null
-        }
-      ],
-      "candados": [
-        {
-          "nombre": "tickets_abiertos_clienta_check",
-          "clase": "regla",
-          "definicion": "CHECK (((clienta IS NULL) OR (jsonb_typeof(clienta) = 'object'::text)))"
-        },
-        {
-          "nombre": "tickets_abiertos_cobro_check",
-          "clase": "regla",
-          "definicion": "CHECK (((cobro IS NULL) OR (jsonb_typeof(cobro) = 'object'::text)))"
-        },
-        {
-          "nombre": "tickets_abiertos_estado_check",
-          "clase": "regla",
-          "definicion": "CHECK ((estado = ANY (ARRAY['abierto'::text, 'cobrado'::text, 'descartado'::text])))"
-        },
-        {
-          "nombre": "tickets_abiertos_lineas_check",
-          "clase": "regla",
-          "definicion": "CHECK (((jsonb_typeof(lineas) = 'array'::text) AND (octet_length((lineas)::text) <= 60000)))"
-        },
-        {
-          "nombre": "tickets_abiertos_nombre_check",
-          "clase": "regla",
-          "definicion": "CHECK (((char_length(btrim(nombre)) >= 1) AND (char_length(btrim(nombre)) <= 30)))"
-        },
-        {
-          "nombre": "tickets_abiertos_nota_check",
-          "clase": "regla",
-          "definicion": "CHECK ((char_length(nota) <= 200))"
-        },
-        {
-          "nombre": "tickets_abiertos_pkey",
-          "clase": "llave primaria",
-          "definicion": "PRIMARY KEY (id)"
-        },
-        {
-          "nombre": "tickets_abiertos_tomado_etiqueta_check",
-          "clase": "regla",
-          "definicion": "CHECK (((tomado_etiqueta IS NULL) OR (char_length(tomado_etiqueta) <= 40)))"
-        },
-        {
-          "nombre": "tickets_abiertos_ubicacion_id_fkey",
-          "clase": "llave foránea",
-          "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)"
-        },
-        {
-          "nombre": "tickets_abiertos_venta_id_fkey",
-          "clase": "llave foránea",
-          "definicion": "FOREIGN KEY (venta_id) REFERENCES retail.ventas(id)"
-        },
-        {
-          "nombre": "tickets_cerrado_no_se_tiene",
-          "clase": "regla",
-          "definicion": "CHECK (((estado = 'abierto'::text) OR (tomado_por IS NULL)))"
-        },
-        {
-          "nombre": "tickets_cerrado_si_y_solo_si_no_abierto",
-          "clase": "regla",
-          "definicion": "CHECK (((estado = 'abierto'::text) = (cerrado_en IS NULL)))"
-        },
-        {
-          "nombre": "tickets_cobrado_si_y_solo_si_hay_venta",
-          "clase": "regla",
-          "definicion": "CHECK (((estado = 'cobrado'::text) = (venta_id IS NOT NULL)))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "tickets_abiertos_pkey",
-          "definicion": "CREATE UNIQUE INDEX tickets_abiertos_pkey ON retail.tickets_abiertos USING btree (id)"
-        },
-        {
-          "nombre": "tickets_un_nombre_por_sede",
-          "definicion": "CREATE UNIQUE INDEX tickets_un_nombre_por_sede ON retail.tickets_abiertos USING btree (ubicacion_id, lower(btrim(nombre))) WHERE (estado = 'abierto'::text)"
-        },
-        {
-          "nombre": "tickets_una_venta",
-          "definicion": "CREATE UNIQUE INDEX tickets_una_venta ON retail.tickets_abiertos USING btree (venta_id) WHERE (venta_id IS NOT NULL)"
-        }
-      ],
-      "politicas": [],
-      "definicion_vista": null
-    },
-    {
-      "esquema": "retail",
       "tabla": "tickets_compartidos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 0,
+      "filas_estimadas": 4,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -55754,7 +55685,7 @@
       "tabla": "tienda_push_envios",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 11,
+      "filas_estimadas": 12,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -56118,7 +56049,7 @@
       "tabla": "trafico_web",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 6933,
+      "filas_estimadas": 8141,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58049,7 +57980,7 @@
       "tabla": "variante_etiquetas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 2056,
+      "filas_estimadas": 2067,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58125,7 +58056,7 @@
       "tabla": "variantes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4705,
+      "filas_estimadas": 5007,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58340,7 +58271,7 @@
       "tabla": "variantes_nacidas_al_recibir",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 539,
+      "filas_estimadas": 716,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58538,7 +58469,7 @@
       "tabla": "venta_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5319,
+      "filas_estimadas": 5897,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58896,7 +58827,7 @@
       "tabla": "venta_pagos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3436,
+      "filas_estimadas": 3802,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -59051,7 +58982,7 @@
       "tabla": "venta_pagos_correcciones",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 26,
+      "filas_estimadas": 27,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -59183,7 +59114,7 @@
       "tabla": "ventas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3334,
+      "filas_estimadas": 3689,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -59380,6 +59311,24 @@
           "nombre": "oferta_cambiada",
           "orden": 23,
           "tipo": "jsonb",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "hora_declarada",
+          "orden": 24,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "subida_en",
+          "orden": 25,
+          "tipo": "timestamp with time zone",
           "acepta_vacio": true,
           "por_defecto": null,
           "generada": false,
@@ -59692,7 +59641,7 @@
       "tabla": "vitrina_look_piezas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 37,
+      "filas_estimadas": 39,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -59824,7 +59773,7 @@
       "tabla": "vitrina_looks",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 15,
+      "filas_estimadas": 16,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -60002,7 +59951,7 @@
       "tabla": "vitrina_productos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 636,
+      "filas_estimadas": 682,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [

@@ -2015,6 +2015,11 @@
   "tablename": "pedido_web_pagos"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX pedido_web_prorrogas_pkey ON retail.pedido_web_prorrogas USING btree (id)",
+  "indexname": "pedido_web_prorrogas_pkey",
+  "tablename": "pedido_web_prorrogas"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX pedidos_campana_pkey ON retail.pedidos_campana USING btree (id)",
   "indexname": "pedidos_campana_pkey",
   "tablename": "pedidos_campana"
@@ -3063,21 +3068,6 @@
   "indexdef": "CREATE UNIQUE INDEX terminales_pkey ON retail.terminales USING btree (id)",
   "indexname": "terminales_pkey",
   "tablename": "terminales"
- },
- {
-  "indexdef": "CREATE UNIQUE INDEX tickets_abiertos_pkey ON retail.tickets_abiertos USING btree (id)",
-  "indexname": "tickets_abiertos_pkey",
-  "tablename": "tickets_abiertos"
- },
- {
-  "indexdef": "CREATE UNIQUE INDEX tickets_un_nombre_por_sede ON retail.tickets_abiertos USING btree (ubicacion_id, lower(btrim(nombre))) WHERE (estado = 'abierto'::text)",
-  "indexname": "tickets_un_nombre_por_sede",
-  "tablename": "tickets_abiertos"
- },
- {
-  "indexdef": "CREATE UNIQUE INDEX tickets_una_venta ON retail.tickets_abiertos USING btree (venta_id) WHERE (venta_id IS NOT NULL)",
-  "indexname": "tickets_una_venta",
-  "tablename": "tickets_abiertos"
  },
  {
   "indexdef": "CREATE UNIQUE INDEX tickets_compartidos_pkey ON retail.tickets_compartidos USING btree (id)",
