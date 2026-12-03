@@ -8,7 +8,7 @@ import { getInsumosDelTaller } from "@/lib/insumos";
 import { nombreDeInsumoParaLeer } from "@/lib/insumos-vista";
 import { getLineasPorRecibir } from "@/lib/recibir-produccion";
 import { getComprobantesProduccion } from "@/lib/comprobantes-produccion";
-import { getDecisionProduccion } from "@/lib/decision-produccion";
+import { getDecisionProduccion, leerLaRed } from "@/lib/decision-produccion";
 import { getCatalogo } from "@/lib/catalogo-v2";
 import { opcional } from "@/lib/resultado";
 import { coloresDeModelos, presentacionesDeModelos } from "@/lib/produccion-presentacion";
@@ -31,6 +31,9 @@ export default async function ProduccionPage() {
   }
   if (persona.rol !== "lider") return <ProduccionSoloLider titulo="Resumen" />;
 
+  // Lo más lento del Resumen (el ritmo y el stock de las 4 sedes, ~3 s en producción el 2026-12-03) no depende de nada de lo que sigue: sale YA, en
+  // paralelo con el Taller y las demás lecturas, y no detrás de ellas. Sin el motor de demanda: el Resumen no lo muestra (solo «Nueva orden»).
+  const red = leerLaRed({ conMotor: false });
   const taller = await getTaller();
   if (!taller) redirect("/produccion/ordenes");
 
@@ -53,7 +56,7 @@ export default async function ProduccionPage() {
   const presentaciones = presentacionesDeModelos(catalogo ?? []);
   // Las fichas (marca, proveedor, material, patrón) son datos SECUNDARIOS, como las fotos: si no se leen, la hoja «Ver el modelo» lo dice y lo demás sigue en pie.
   const [decision, fichasDeModelos] = await Promise.all([
-    getDecisionProduccion({ modelos, ordenes, insumos: datosInsumos.insumos, consumosPorOrden: datosInsumos.consumosPorOrden, lineasPorRecibir: lineas, conSedes: true }),
+    getDecisionProduccion({ modelos, ordenes, insumos: datosInsumos.insumos, consumosPorOrden: datosInsumos.consumosPorOrden, lineasPorRecibir: lineas, red, conSedes: true }),
     opcional(getFichasDeModelos(modelos.map((m) => m.productoId)), "la ficha de los modelos"),
   ]);
 
