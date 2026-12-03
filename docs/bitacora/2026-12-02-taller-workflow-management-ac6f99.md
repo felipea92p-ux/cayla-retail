@@ -12,3 +12,8 @@ Felipe se lleva: guardar deja las prendas en el Taller y no las manda a ninguna 
 Qué hice: «Fecha de entrega» llega llena con lo que tarda de verdad el Taller (9 días en producción); un Ploteo sin marcar ya no esconde «Guardar» del último paso y dice «Sin marcar»; dar de alta un proceso parecido a uno que existe pregunta antes («Ojal y botón» → «Ojales y botones»).
 Por qué así: la mediana de las órdenes guardadas no se deja arrastrar por una olvidada; el Ploteo ya no frenaba en la base, solo en la pantalla; la OP-7 se corrige con quitar y agregar paso, que ya existen y dejan historia, sin migración.
 Felipe se lleva: la fecha propuesta mide hasta guardar en el Taller, no hasta la tienda; y los ojales van después de coser, así que en la OP-7 se cambia «Ojal y botón» por «Ojales y botones» del catálogo.
+
+## 2026-12-03 (El Taller: caos, modo oscuro y guías del PR #2090)
+Qué hice: ataqué con `/chaos` las dos hojas que crean un proceso (17 ataques y 4 directos a la base, semilla 2090), pasé `tema:auditar` por las tres rutas y recorrí las guías de Órdenes, una orden y Proveedores.
+Por qué así: crear un proceso escribe en la base, y la hoja de guardar cambió de nombre. El escenario del modo oscuro que buscaba «Pasar al stock» ya no abría nada y pasaba sin medir: ahora busca el botón nuevo, y se sumaron dos escenarios para «Existe también».
+Felipe se lleva: ningún estado imposible y 0 hallazgos solo en oscuro, y las guías pasan enteras. Queda un error de este cambio: en «Otro proceso…», un proceso de la otra ruta o fuera de la hoja dice «ya está en la orden» y no es cierto (hallazgo #1 del caos).

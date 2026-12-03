@@ -59,6 +59,14 @@ Resumen: **0 graves · 1 media del cambio, arreglada en el PR · 0 leves del cam
 
 ## Para las hermanas
 
-- `/chaos` sobre `ProcesoModal` y `AgregarPasoModal` (guardan): pendiente.
-- `pnpm --filter web tema:auditar` con las tres rutas: pendiente; el oscuro de esta auditoría no mostró nada del cambio.
-- `guias:recorrer` de las guías de Órdenes y de la orden, que este PR puso al día: pendiente.
+- `/chaos` sobre `ProcesoModal` y `AgregarPasoModal` (2026-12-03, semilla 2090): se corrieron 17 ataques y 4 directos a la base, y
+  resistieron 12. No quedó ningún estado imposible. Hay dos hallazgos de gravedad 2 (uno de este cambio) y cuatro de gravedad 4. Están en
+  el tablero `docs/chaos/README.md`; el informe completo es local (`.chaos/`).
+- `pnpm --filter web tema:auditar` con las tres rutas y sus escenarios (2026-12-03), a 1440 en claro y oscuro: **0 hallazgos solo en
+  oscuro** en 32 visitas, y 48 heredados del claro.
+  - El escenario de la hoja de guardar buscaba «Pasar al stock» y ya no abría nada: ahora busca «Guardar en el almacén del Taller».
+  - Se sumaron dos escenarios: «Existe también» en «Nuevo proceso» y en «Agregar un paso ▸ Otro proceso».
+  - Diez escenarios no abrieron porque la base local no tiene con qué: fases de servicio, Ploteo, un paso opcional, una tarifa
+    vigente. El PR no quitó ninguno de esos botones.
+- `guias:recorrer` de Órdenes (28 pasos), una orden (48) y Proveedores (26), el 2026-12-03: todos los pasos encontraron su pieza. La
+  demo no escribió en la base y no quedó ningún modal abierto. Se miraron las capturas de la hoja de guardar.
