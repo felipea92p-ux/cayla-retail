@@ -8515,6 +8515,16 @@
   "tabla": "retail.movimientos_dinero"
  },
  {
+  "conname": "movimientos_dinero_se_la_lleva_persona_id_fkey",
+  "definicion": "FOREIGN KEY (se_la_lleva_persona_id) REFERENCES personas(id)",
+  "tabla": "retail.movimientos_dinero"
+ },
+ {
+  "conname": "movimientos_dinero_se_la_lleva_solo_al_sacar",
+  "definicion": "CHECK (((se_la_lleva_persona_id IS NULL) OR (tipo = ANY (ARRAY['retiro'::text, 'devolucion_prestamo'::text]))))",
+  "tabla": "retail.movimientos_dinero"
+ },
+ {
   "conname": "movimientos_dinero_tipo_check",
   "definicion": "CHECK ((tipo = ANY (ARRAY['aporte'::text, 'prestamo'::text, 'retiro'::text, 'devolucion_prestamo'::text, 'deposito'::text, 'abono_tarjeta'::text, 'pago_tarjeta'::text, 'entre_cuentas'::text, 'entrega_fondo'::text, 'devolucion_fondo'::text, 'faltante_fondo_asumido'::text, 'faltante_fondo_deuda'::text, 'pago_deuda_fondo'::text, 'pago_planilla'::text, 'pago_sunat'::text, 'pago_claure'::text])))",
   "tabla": "retail.movimientos_dinero"
@@ -9460,6 +9470,31 @@
   "tabla": "retail.pedido_web_pagos"
  },
  {
+  "conname": "pedido_web_prorrogas_coherente",
+  "definicion": "CHECK ((((que = 'aplazar'::text) AND ((horas >= 1) AND (horas <= 168)) AND (vencia_en IS NOT NULL) AND (cerrado_en_antes IS NULL) AND (vence_en > vencia_en)) OR ((que = 'reabrir'::text) AND (etapa = 'por_confirmar'::text) AND (horas IS NULL))))",
+  "tabla": "retail.pedido_web_prorrogas"
+ },
+ {
+  "conname": "pedido_web_prorrogas_etapa",
+  "definicion": "CHECK ((etapa = ANY (ARRAY['por_confirmar'::text, 'confirmado'::text, 'pagado'::text])))",
+  "tabla": "retail.pedido_web_prorrogas"
+ },
+ {
+  "conname": "pedido_web_prorrogas_pedido_id_fkey",
+  "definicion": "FOREIGN KEY (pedido_id) REFERENCES retail.pedidos_web(id)",
+  "tabla": "retail.pedido_web_prorrogas"
+ },
+ {
+  "conname": "pedido_web_prorrogas_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.pedido_web_prorrogas"
+ },
+ {
+  "conname": "pedido_web_prorrogas_que",
+  "definicion": "CHECK ((que = ANY (ARRAY['aplazar'::text, 'reabrir'::text])))",
+  "tabla": "retail.pedido_web_prorrogas"
+ },
+ {
   "conname": "pedidos_campana_actualizado_con_autor",
   "definicion": "CHECK (((actualizado_por IS NULL) = (actualizado_en IS NULL)))",
   "tabla": "retail.pedidos_campana"
@@ -9722,6 +9757,11 @@
  {
   "conname": "pedidos_web_pkey",
   "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.pedidos_web"
+ },
+ {
+  "conname": "pedidos_web_prorroga_coherente",
+  "definicion": "CHECK (((prorroga >= '00:00:00'::interval) AND ((prorroga = '00:00:00'::interval) = (prorroga_estado IS NULL)) AND ((prorroga_estado IS NULL) OR (prorroga_estado = ANY (ARRAY['por_confirmar'::text, 'confirmado'::text, 'pagado'::text])))))",
   "tabla": "retail.pedidos_web"
  },
  {
@@ -14558,71 +14598,6 @@
   "conname": "terminales_ubicacion_id_fkey",
   "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
   "tabla": "retail.terminales"
- },
- {
-  "conname": "tickets_abiertos_clienta_check",
-  "definicion": "CHECK (((clienta IS NULL) OR (jsonb_typeof(clienta) = 'object'::text)))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_cobro_check",
-  "definicion": "CHECK (((cobro IS NULL) OR (jsonb_typeof(cobro) = 'object'::text)))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_estado_check",
-  "definicion": "CHECK ((estado = ANY (ARRAY['abierto'::text, 'cobrado'::text, 'descartado'::text])))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_lineas_check",
-  "definicion": "CHECK (((jsonb_typeof(lineas) = 'array'::text) AND (octet_length((lineas)::text) <= 60000)))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_nombre_check",
-  "definicion": "CHECK (((char_length(btrim(nombre)) >= 1) AND (char_length(btrim(nombre)) <= 30)))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_nota_check",
-  "definicion": "CHECK ((char_length(nota) <= 200))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_pkey",
-  "definicion": "PRIMARY KEY (id)",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_tomado_etiqueta_check",
-  "definicion": "CHECK (((tomado_etiqueta IS NULL) OR (char_length(tomado_etiqueta) <= 40)))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_ubicacion_id_fkey",
-  "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_abiertos_venta_id_fkey",
-  "definicion": "FOREIGN KEY (venta_id) REFERENCES retail.ventas(id)",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_cerrado_no_se_tiene",
-  "definicion": "CHECK (((estado = 'abierto'::text) OR (tomado_por IS NULL)))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_cerrado_si_y_solo_si_no_abierto",
-  "definicion": "CHECK (((estado = 'abierto'::text) = (cerrado_en IS NULL)))",
-  "tabla": "retail.tickets_abiertos"
- },
- {
-  "conname": "tickets_cobrado_si_y_solo_si_hay_venta",
-  "definicion": "CHECK (((estado = 'cobrado'::text) = (venta_id IS NOT NULL)))",
-  "tabla": "retail.tickets_abiertos"
  },
  {
   "conname": "tickets_compartidos_cobrado_si_tomado",

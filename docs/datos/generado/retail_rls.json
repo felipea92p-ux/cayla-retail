@@ -1134,6 +1134,11 @@
   "relkind": "r",
   "rls": true
  },
+ "pedido_web_prorrogas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "pedidos_campana": {
   "forzado": false,
   "relkind": "r",
@@ -1690,11 +1695,6 @@
   "rls": true
  },
  "terminales": {
-  "forzado": false,
-  "relkind": "r",
-  "rls": true
- },
- "tickets_abiertos": {
   "forzado": false,
   "relkind": "r",
   "rls": true

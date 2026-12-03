@@ -765,6 +765,11 @@
   "src_table": "movimientos_dinero"
  },
  {
+  "conname": "movimientos_dinero_se_la_lleva_persona_id_fkey",
+  "ref_table": "public.personas",
+  "src_table": "movimientos_dinero"
+ },
+ {
   "conname": "movimientos_insumo_usuario_id_fkey",
   "ref_table": "public.personas",
   "src_table": "movimientos_insumo"

@@ -267,6 +267,9 @@ export const AVIARIO = [
       // pedidos web y lo que la web muestra de cada tienda. Son del pájaro que responde por `ventas`, `separaciones` y `clientas`.
       // Refresco del volcado del 2026-10-16.
       "pedidos_web", "pedido_web_lineas", "pedido_web_pagos",
+      // ADR-0724: cada «Dar más tiempo» y cada «Volver a abrir» de un pedido web. Del mismo pájaro que `pedidos_web`, del que es el
+      // historial. Asignada en el refresco del volcado del 2026-12-03.
+      "pedido_web_prorrogas",
       "cuentas_web", "cuentas_web_pendientes", "cuentas_web_cambios_correo", "cuentas_web_intentos_clave", "cuentas_web_visitas",
       "favoritos_web", "esperas_web", "recomendaciones_web", "configuracion_tienda_web", "ubicacion_datos_web",
       // ADR-0518 (Tienda web ▸ Conf. Tienda): el horario por días de cada tienda en la web y los días que no abre. Son de la tienda web, como
@@ -275,11 +278,8 @@ export const AVIARIO = [
       // ADR-0495 (Tienda web ▸ Tráfico): cada paso anónimo de una persona en la tienda online (entró, vio prenda, eligió talla, bolsa,
       // separó), solo se agrega. Cuenta el embudo de los pedidos web: el mismo pájaro. Asignada en el refresco del volcado del 2026-10-26.
       "trafico_web",
-      // ADR-0511 (paso 2): los tickets de Vender compartidos por la tienda (de una MacBook a un celular). Son del mostrador, como `ventas`.
-      // Asignada en el refresco del volcado del 2026-10-26.
-      "tickets_abiertos",
       // ADR-0701 (ADR-0511 paso 2): el ticket que la asesora arma en el piso y manda a la caja de su sede. Del mostrador, como
-      // `tickets_abiertos`. Asignada en el refresco del volcado del 2026-11-24.
+      // `ventas`. Asignada en el refresco del volcado del 2026-11-24. (`tickets_abiertos`, el primer intento, se retiró: ADR-0731.)
       "tickets_compartidos",
       // ADR-0008: la huella de las lecturas del padrón de la última hora, con que la base exige que el nombre de una ficha con DNI sea
       // el del padrón (20261015133000). Cuida `clientas.nombre`. Refresco del volcado del 2026-10-16.
