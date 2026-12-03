@@ -1,53 +1,23 @@
 # Diferencias — lo que la pantalla llama vs. lo que producción acepta
 
 > ⚠️ **ARCHIVO GENERADO.** Se reescribe con `pnpm datos:comparar --md`.
-> Comparadas 1127 llamadas `.rpc` de `apps/web` contra 2308 funciones del schema `retail` en producción: 715 con los parámetros leídos (se comparan uno por uno), 98 directas cuyos parámetros no se pudieron leer (solo se comprueba que la función exista), 314 con el nombre en un ternario o una variable.
-> **Foto de producción: 2026-11-28 19:27 UTC.** Todo lo de este archivo es tan fresco como esa foto: una función
+> Comparadas 1130 llamadas `.rpc` de `apps/web` contra 2318 funciones del schema `retail` en producción: 718 con los parámetros leídos (se comparan uno por uno), 98 directas cuyos parámetros no se pudieron leer (solo se comprueba que la función exista), 314 con el nombre en un ternario o una variable.
+> **Foto de producción: 2026-12-03 21:10 UTC.** Todo lo de este archivo es tan fresco como esa foto: una función
 > creada o cambiada DESPUÉS sale como «no existe», con parámetros de más o con un aviso de un parámetro que ya no existe, aunque en
 > producción ya esté bien. Antes de dar una pantalla por rota, confirmarlo en producción; para refrescar la foto,
 > `docs/datos/generado/COMO-REFRESCAR.md`.
 
 > **Palabras de este informe.** *Foto*: la lista de funciones de producción que está en `funciones-produccion.txt`, tomada en la fecha
 > de arriba. *Aviso*: la pantalla no manda un parámetro que la función acepta (normal si tiene valor por defecto). *Sobrecarga*: dos
-> funciones con el mismo nombre y distinta lista de parámetros: una llamada por nombre queda ambigua. Las `fn_*` (1603 en la
+> funciones con el mismo nombre y distinta lista de parámetros: una llamada por nombre queda ambigua. Las `fn_*` (1613 en la
 > foto: en su mayoría disparadores, candados de dinero y ayudantes que llaman otras funciones) se dejan fuera de «sin llamada» a
-> propósito; 471 sí las nombra una pantalla y salen en las secciones de arriba, y a las otras 1132 no las nombra ninguna pantalla y aquí no se listan.
+> propósito; 474 sí las nombra una pantalla y salen en las secciones de arriba, y a las otras 1139 no las nombra ninguna pantalla y aquí no se listan.
 
 ---
 
-## Llamadas sin respaldo en la foto de producción — 3
+## Llamadas sin respaldo en la foto de producción — 0
 
-Cada entrada es una llamada que **la foto no respalda**: la función no aparece, o la app manda un parámetro que la foto no
-tiene. **No es lo mismo que «pantalla rota»**: una función creada o cambiada después de la foto sale aquí aunque en
-producción ya esté bien. Confirmarlo antes de actuar:
-
-```sql
-select proname from pg_proc where pronamespace = 'retail'::regnamespace and proname = '<nombre>';
-```
-
-Si la foto está vieja, refrescarla (`docs/datos/generado/COMO-REFRESCAR.md`). Si la entrada trae «Migración que la crea», esa
-migración define la función: se pegó en producción después de la foto, o todavía no se ha pegado.
-
-### `fn_mi_sede_de_partida` — no está en la foto
-
-- **Dónde:** `apps/web/app/(app)/vender/apartados/page.tsx:77`
-- **Qué pasa:** la función `fn_mi_sede_de_partida` no está en la foto de producción (2026-11-28 19:27 UTC)
-- **Migración que la crea:** `supabase/migrations/20261128225000_mi_sede_de_partida.sql` (se pegó después de la foto, o todavía no)
-- **Solo si producción sigue así,** esa pantalla fallaría siempre en las tiendas (no es intermitente): confírmalo con la consulta de arriba.
-
-### `fn_libro_de_prenda_en_venta` — no está en la foto
-
-- **Dónde:** `apps/web/components/por-regularizar/useLibroDeLaElegida.ts:25`
-- **Qué pasa:** la función `fn_libro_de_prenda_en_venta` no está en la foto de producción (2026-11-28 19:27 UTC)
-- **Migración que la crea:** `supabase/migrations/20261130165000_libro_de_la_prenda_elegida.sql` (se pegó después de la foto, o todavía no)
-- **Solo si producción sigue así,** esa pantalla fallaría siempre en las tiendas (no es intermitente): confírmalo con la consulta de arriba.
-
-### `fn_quien_se_la_llevo` — no está en la foto
-
-- **Dónde:** `apps/web/lib/cuentas-dinero.ts:95`
-- **Qué pasa:** la función `fn_quien_se_la_llevo` no está en la foto de producción (2026-11-28 19:27 UTC)
-- **Migración que la crea:** `supabase/migrations/20261127150000_retiro_dice_quien_y_para_que.sql` (se pegó después de la foto, o todavía no)
-- **Solo si producción sigue así,** esa pantalla fallaría siempre en las tiendas (no es intermitente): confírmalo con la consulta de arriba.
+Nada. Todas las llamadas encajan con la firma de la foto.
 
 ## Sobrecargas — 0
 
@@ -64,12 +34,12 @@ Ninguna. Cada función tiene una sola firma en producción.
 - `fn_actividad` · `apps/web/components/actividad/ListaActividad.tsx:45` — no manda `p_hasta` (normal si tienen valor por defecto)
 - `registrar_proveedor` · `apps/web/components/alta-producto/NuevaMarcaForm.tsx:228` — no manda `p_contacto`, `p_rubros`, `p_plazo_credito_dias`, `p_forma_pago_preferida`, `p_telefono`, `p_banco`, `p_cuenta_bancaria` (normal si tienen valor por defecto)
 - `buscar_separaciones` · `apps/web/components/apartados/ApartarVista.tsx:907` — no manda `p_estados`, `p_desde`, `p_hasta` (normal si tienen valor por defecto)
-- `buscar_separaciones` · `apps/web/components/apartados/HistorialVista.tsx:100` — no manda `p_texto`, `p_estados`, `p_desde`, `p_hasta` (normal si tienen valor por defecto)
+- `buscar_separaciones` · `apps/web/components/apartados/HistorialVista.tsx:99` — no manda `p_texto`, `p_estados`, `p_desde`, `p_hasta` (normal si tienen valor por defecto)
 - `censo_crear_variante` · `apps/web/components/conteo/AltaAlVuelo.tsx:96` — no manda `p_costo`, `p_precio` (normal si tienen valor por defecto)
 - `reemplazar_deposito_estimado` · `apps/web/components/finanzas/CuadrarDepositos.tsx:138` — no manda `p_fecha` (normal si tienen valor por defecto)
 - `buscar_productos_parecidos` · `apps/web/components/fusionar-productos/FusionarProductosHoja.tsx:1134` — no manda `p_excluir_id`, `p_marca_id`, `p_por_marca` (normal si tienen valor por defecto)
-- `confirmar_pedido_web` · `apps/web/components/pedidos-web/PedidoWebHoja.tsx:214` — no manda `p_horas_para_confirmar` (normal si tienen valor por defecto)
-- `no_confirmar_pedido_web` · `apps/web/components/pedidos-web/PedidoWebHoja.tsx:222` — no manda `p_horas_para_confirmar` (normal si tienen valor por defecto)
+- `confirmar_pedido_web` · `apps/web/components/pedidos-web/PedidoWebHoja.tsx:259` — no manda `p_horas_para_confirmar` (normal si tienen valor por defecto)
+- `no_confirmar_pedido_web` · `apps/web/components/pedidos-web/PedidoWebHoja.tsx:267` — no manda `p_horas_para_confirmar` (normal si tienen valor por defecto)
 - `buscar_clienta` · `apps/web/components/punto-de-venta/ClientaDelTicket.tsx:442` — no manda `p_incluir_archivadas` (normal si tienen valor por defecto)
 - `fn_presupuesto_propuesta` · `apps/web/components/vistas-config/TopesDeGasto.tsx:68` — no manda `p_hoy` (normal si tienen valor por defecto)
 - `guardar_meta_fecha` · `apps/web/components/vistas-config/VistaMetas.tsx:161` — no manda `p_nota` (normal si tienen valor por defecto)
@@ -180,8 +150,8 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/components/analisis/HojaLiquidarDesde.tsx:61` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `separar_prendas_online` · `apps/web/components/apartados/ApartarVista.tsx:865` — el objeto se arma con «...», no se puede leer entero
 - `separar_prendas` · `apps/web/components/apartados/ApartarVista.tsx:866` — el objeto se arma con «...», no se puede leer entero
-- `marcar_separacion_enviada` · `apps/web/components/apartados/DetalleApartado.tsx:601` — el objeto se arma con «...», no se puede leer entero
-- `entregar_separacion` · `apps/web/components/apartados/EntregarVista.tsx:140` — el objeto se arma con «...», no se puede leer entero
+- `marcar_separacion_enviada` · `apps/web/components/apartados/DetalleApartado.tsx:591` — el objeto se arma con «...», no se puede leer entero
+- `entregar_separacion` · `apps/web/components/apartados/EntregarVista.tsx:139` — el objeto se arma con «...», no se puede leer entero
 - `abonar_separacion` · `apps/web/components/apartados/ModalesApartado.tsx:753` — el objeto se arma con «...», no se puede leer entero
 - `previsualizar_edicion_separacion` · `apps/web/components/apartados/ModalesApartado.tsx:923` — los parámetros no van escritos ahí mismo
 - `editar_separacion_con_total` · `apps/web/components/apartados/ModalesApartado.tsx:984` — el objeto se arma con «...», no se puede leer entero
@@ -235,7 +205,7 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/components/insumos-taller/ProveedorDelLoteModal.tsx:31` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/insumos-taller/RestaurarIngresoModal.tsx:52` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/insumos-taller/RetirarColorModal.tsx:43` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `(nombre calculado)` · `apps/web/components/mi-plata/PorDefinir.tsx:176` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
+- `(nombre calculado)` · `apps/web/components/mi-plata/PorDefinir.tsx:183` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/orden-pagina/AgregarPasoModal.tsx:183` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/orden-pagina/AgregarPasoModal.tsx:211` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/orden-pagina/AgregarPasoModal.tsx:212` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -278,8 +248,8 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/components/ordenes-compra/PendientesDeCampana.tsx:359` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `anular_pedido_web_pagado` · `apps/web/components/pedidos-web/AnularPedidoPagadoHoja.tsx:110` — el objeto se arma con «...», no se puede leer entero
 - `(nombre calculado)` · `apps/web/components/pedidos-web/AvisosCelularHoja.tsx:37` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `reservar_linea_pedido_web` · `apps/web/components/pedidos-web/PedidoWebHoja.tsx:216` — el objeto se arma con «...», no se puede leer entero
-- `entregar_pedido_web` · `apps/web/components/pedidos-web/PedidoWebHoja.tsx:300` — el objeto se arma con «...», no se puede leer entero
+- `reservar_linea_pedido_web` · `apps/web/components/pedidos-web/PedidoWebHoja.tsx:261` — el objeto se arma con «...», no se puede leer entero
+- `entregar_pedido_web` · `apps/web/components/pedidos-web/PedidoWebHoja.tsx:392` — el objeto se arma con «...», no se puede leer entero
 - `registrar_pago_pedido_web` · `apps/web/components/pedidos-web/RegistrarPagoHoja.tsx:119` — el objeto se arma con «...», no se puede leer entero
 - `(nombre calculado)` · `apps/web/components/plan-compra/CampanasArchivadasModal.tsx:32` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/plan-compra/CuandoSePaga.tsx:139` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -400,8 +370,8 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/lib/motor-demanda.ts:16` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/motor-demanda.ts:47` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/motor-demanda.ts:48` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `fn_movimientos` · `apps/web/lib/movimientos-v2.ts:184` — el objeto se arma con «...», no se puede leer entero
-- `fn_movimientos_resumen_procesos` · `apps/web/lib/movimientos-v2.ts:235` — los parámetros no van escritos ahí mismo
+- `fn_movimientos` · `apps/web/lib/movimientos-v2.ts:185` — el objeto se arma con «...», no se puede leer entero
+- `fn_movimientos_resumen_procesos` · `apps/web/lib/movimientos-v2.ts:236` — los parámetros no van escritos ahí mismo
 - `(nombre calculado)` · `apps/web/lib/no-deducible.ts:17` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/nos-debe-acciones.ts:27` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/nos-debe-acciones.ts:37` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -466,7 +436,7 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/lib/plan-compra.ts:259` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra.ts:260` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/por-definir.ts:16` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `(nombre calculado)` · `apps/web/lib/por-regularizar.ts:193` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
+- `(nombre calculado)` · `apps/web/lib/por-regularizar.ts:214` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/produccion.ts:345` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/produccion.ts:352` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/produccion.ts:355` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -856,7 +826,7 @@ foto ni ninguna migración del repo conocen.
 - `crear_producto_con_variantes` · `apps/web/lib/useColaProductos.ts:16` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `empresas_de_la_venta` · `apps/web/lib/ventas-historial.ts:124` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 
-## Funciones sin llamada detectada desde `apps/web` — 198
+## Funciones sin llamada detectada desde `apps/web` — 196
 
 Existen en producción y ninguna pantalla de `apps/web` las nombra entre comillas (ni con un `.rpc("…")` directo ni de otra
 forma; los comentarios y las pruebas no cuentan; las `fn_*` se descartan a propósito). **Esto NO prueba que sobren.** Cada
@@ -960,8 +930,6 @@ select p.proname from pg_proc p
 - `resumen_sin_comprobante`
 - `retirar_pieza_liquidacion`
 - `set_etapa_produccion`
-- `ticket_abrir`
-- `ticket_guardar`
 - `tienda_anotar_entrada`
 - `tienda_anotar_invitado`
 - `tienda_anotar_lectura_padron`
