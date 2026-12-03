@@ -99,6 +99,8 @@ import {
   todasLasQueCuentanHechas,
   estadoEnRuta,
   faseAbiertaDeLaRuta,
+  hitoQuedoAtras,
+  ofreceGuardarEnElPaso,
   subtituloEnRuta,
   tonoDeEntrada,
   MAX_MOTIVO_FALLA,
@@ -1400,6 +1402,32 @@ describe("una fase que se marca (Ploteo, ADR-0400 act. k y l): hecha con un toqu
     expect(queSigue(todo.fases, "en_proceso").accion).toBe("pasar_al_stock");
     expect(estadoDeLaOrden(conPloteo().orden, conPloteo().fases)).toEqual({ texto: "En ploteo", tono: "pizarra" });
     expect(todasLasQueCuentanHechas([])).toBe(false);
+  });
+
+  it("un Ploteo sin marcar que la orden dejó atrás no frena (ADR-0730, decisión 4): la ruta abre el último paso, ofrece guardar y dice «Sin marcar»", () => {
+    // La forma de la OP-6 en producción: todo hecho menos el Ploteo. La base ya no lo da por actual.
+    const todo = orden({
+      fases: [
+        ploteo({ actual: false }),
+        faseCruda({ clave: "corte", secuencia: 10, quien: "taller", estado: "hecha", empezada: true }, { entrada: 9, hechas: 8 }),
+        faseCruda({ clave: "acabado", secuencia: 60, quien: "taller", estado: "hecha", empezada: true }, { entrada: 8, hechas: 8 }),
+      ],
+    });
+    const [pl, , acabado] = todo.fases;
+    expect(faseAbiertaDeLaRuta(todo.fases)?.clave).toBe("acabado");
+    expect(ofreceGuardarEnElPaso(acabado, todo)).toBe(true);
+    expect(hitoQuedoAtras(pl, todo.fases)).toBe(true);
+    expect(subtituloEnRuta(pl, null, 48, true)).toBe("Sin marcar");
+    expect(textoDeFase(pl, { previa: null, terminoEl: null, totalPlan: 48, quedoAtras: true })).toEqual({ cifra: "Sin marcar", de: "", detalle: "No frena la orden. Márcalo si se hizo" });
+    // Se puede marcar igual, si se hizo.
+    expect(accionesDeFase(pl, todo, { esLider: false })).toEqual(["marcar"]);
+    // Sin nada empezado después, el Ploteo sigue siendo lo que toca: no quedó atrás.
+    const nueva = conPloteo();
+    expect(hitoQuedoAtras(nueva.fases[0], nueva.fases)).toBe(false);
+    expect(faseAbiertaDeLaRuta(nueva.fases)?.clave).toBe("ploteo");
+    // Marcado, nunca «quedó atrás».
+    const marcado = conPloteo(MARCADA, { estado: "hecha", empezada: true });
+    expect(hitoQuedoAtras(marcado.fases[0], marcado.fases)).toBe(false);
   });
 
   it("textoDeFase: «Por hacer» con quién espera, «Hecho» con el día de la marca, y lo que cobra un servicio de ploteo por orden", () => {

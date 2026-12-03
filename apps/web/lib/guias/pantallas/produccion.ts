@@ -398,7 +398,7 @@ export const GUIA_PROD_ORDENES: Guia = {
       id: "entrega",
       ancla: "prod-orden-nueva.entrega",
       titulo: "Fecha y nota",
-      texto: "Para cuándo debe estar lista (así la lista avisa si se atrasa) y una nota libre: la tela, el cliente, la urgencia. Las dos son opcionales.",
+      texto: "La fecha de entrega llega propuesta: hoy más lo que tarda de verdad el Taller hasta guardar una orden. La puedes cambiar, y la lista avisa si se atrasa. La nota es libre: la tela, el cliente, la urgencia.",
     },
     {
       id: "resumen",
@@ -679,7 +679,7 @@ export const GUIA_PROD_ORDEN: Guia = {
       ancla: "prod-orden-agregar.otro",
       opcional: true,
       titulo: "Un proceso que no está",
-      texto: "Si el Taller hace algo que no está en la lista, elige «Otro proceso…»: un líder escribe su nombre y después de qué paso va, y queda en el catálogo para las próximas órdenes. Si no eres líder, pídeselo.",
+      texto: "Si el Taller hace algo que no está en la lista, elige «Otro proceso…»: un líder escribe su nombre y después de qué paso va, y queda en el catálogo para las próximas órdenes. Si ya hay uno parecido, te lo ofrece para usarlo. Si no eres líder, pídeselo.",
     },
     {
       id: "tela",
@@ -1536,7 +1536,7 @@ export const GUIA_PROD_PROVEEDORES: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "prod-tarifas.nuevo-proceso" }],
       titulo: "Dar de alta un proceso",
-      texto: "«+ Nuevo proceso» abre esta ventana (te la abrimos). Escribes el nombre —Pegar cierre, Lavado o teñido, un acabado especial— y después de qué paso va en la ruta. Su lugar no cambia después.",
+      texto: "«+ Nuevo proceso» abre esta ventana (te la abrimos). Escribes el nombre —Pegar cierre, Lavado o teñido, un acabado especial— y después de qué paso va en la ruta. Si ya hay uno parecido, la ventana te lo muestra antes de crear otro. Su lugar no cambia después.",
     },
     {
       id: "proceso-quien",

@@ -34,6 +34,7 @@ import {
   estadoEnRuta,
   faltaTerminar,
   faseAbiertaDeLaRuta,
+  hitoQuedoAtras,
   marcaVivaDeFase,
   ofreceGuardarEnElPaso,
   previaQueCuenta,
@@ -105,7 +106,8 @@ export function RutaViva({
   const dato =
     fases.length === 0
       ? undefined
-      : fases.every((f) => f.estado === "hecha")
+      : // Un Ploteo que la orden dejó atrás no cuenta como paso por hacer (ADR-0730, decisión 4).
+        fases.every((f) => f.estado === "hecha" || hitoQuedoAtras(f, fases))
         ? "los pasos terminaron"
         : `${hechas} de ${fases.length} ${hechas === 1 ? "hecho" : "hechos"}${fases.some((f) => f.quien === "servicio" && f.afuera > 0) ? " · hay prendas afuera" : ""}`;
 
@@ -189,7 +191,7 @@ export function RutaViva({
                     </span>
                     <span className="op-nodo-texto">
                       <span className="op-nodo-nombre">{fase.nombre}</span>
-                      <span className="op-nodo-sub">{subtituloEnRuta(fase, cuandoTerminoLaFase(fase.clave, lineaDeTiempo), orden.cantidadPlan)}</span>
+                      <span className="op-nodo-sub">{subtituloEnRuta(fase, cuandoTerminoLaFase(fase.clave, lineaDeTiempo), orden.cantidadPlan, hitoQuedoAtras(fase, fases))}</span>
                     </span>
                     {hayAlgo && !esAbierta && (
                       <span className="op-nodo-punto" title="Aquí hay algo para anotar">
@@ -263,7 +265,7 @@ function PasoAbierto({
   const [verTodo, setVerTodo] = useState(false);
   const { fases, orden, lineaDeTiempo } = datos;
   const previa = previaQueCuenta(fases, fases.findIndex((f) => f.id === fase.id));
-  const t = textoDeFase(fase, { previa, terminoEl: fase.estado === "hecha" ? cuandoTerminoLaFase(fase.clave, lineaDeTiempo) : null, totalPlan: orden.cantidadPlan });
+  const t = textoDeFase(fase, { previa, terminoEl: fase.estado === "hecha" ? cuandoTerminoLaFase(fase.clave, lineaDeTiempo) : null, totalPlan: orden.cantidadPlan, quedoAtras: hitoQuedoAtras(fase, fases) });
   const acciones = accionesDeFase(fase, datos, { esLider });
   const aviso = avisoMinimoDeFase(fase, orden.cantidadPlan);
   const soloLider = avisoMarcaSoloLider(fase, datos, { esLider });

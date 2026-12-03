@@ -9,11 +9,13 @@ import { FilaFase } from "@/components/orden-produccion/FasesDeLaOrden";
 import { useAltaDeProveedorServicio } from "@/components/orden-produccion/useAltaDeProveedorServicio";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
+import { ExisteTambien, faltaPorExistente, useExisteTambien } from "@/components/ui/ExisteTambien";
 import { CampoFecha } from "@/components/ui/CampoFecha";
 import { Boton, CampoSelect, CampoTexto } from "@/components/ui/campos";
 import { Casilla } from "@/components/ui/Casilla";
 import { Modal, campoEtiqueta } from "@/components/ui/Modal";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
+import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import { faseDe, fasesParaRpc, problemasFases, proveedoresQueSirven, type FaseBorrador, type FaseClave, type FaseDelCatalogo, type Quien, type TarifaDeLista } from "@/lib/orden-fases-reglas";
 import { camposDeAgregarPaso } from "@/lib/orden-pagina-guia";
@@ -102,6 +104,10 @@ export function AgregarPasoModal({
   const rutaOrdenada = useMemo(() => [...datos.fases].sort((a, b) => a.secuencia - b.secuencia), [datos.fases]);
   const [despuesDe, setDespuesDe] = useState<string>(() => despuesDeEnLaRuta(datos.fases));
   const problemaNombre = esOtro ? problemaDeNombreDeProceso(nombreOtro, datos.procesos) : null;
+  // «Existe también» (ADR-0576; ADR-0730, decisión 3): lo que el catálogo ya tiene y se parece al proceso nuevo («Ojal y botón» → «Ojales y botones»).
+  const existentes = useMemo(() => datos.procesos.map((p) => ({ id: p.clave, nombre: p.nombre, activo: p.activo })), [datos.procesos]);
+  const existe = useExisteTambien(nombreOtro, esOtro && esLider ? existentesParecidos(nombreOtro, existentes) : []);
+  const faltaExiste = faltaPorExistente("proceso", nombreOtro, existe);
   const paso: PasoAgregable = esOtro
     ? { clave: OTRO_PROCESO, nombre: nombreOtro.trim() || "Otro proceso", ayuda: "", lugar: (rutaOrdenada.find((f) => f.clave === despuesDe)?.secuencia ?? 0) + 0.5, quienSugerido: "taller", tarde: null }
     : (pasos.find((p) => p.clave === clave) ?? pasos[0]);
@@ -132,7 +138,7 @@ export function AgregarPasoModal({
   );
   // La fila de un proceso nuevo todavía no tiene clave: se valida con la de un proceso del Taller cualquiera (las reglas de quién lo hace no dependen del proceso, salvo el Ploteo).
   const problemas = useMemo(() => problemasFases([esOtro ? { ...borrador, clave: "pegar_cierre" } : borrador], { hoy, proveedores, lista, catalogo: datos.procesos, totalPrendas: datos.orden.cantidadPlan }), [borrador, esOtro, hoy, proveedores, lista, datos.procesos, datos.orden.cantidadPlan]);
-  const faltas = [...(esOtro && !esLider ? ["Solo un líder da de alta un proceso nuevo. Pídeselo, o elige uno de la lista."] : []), ...(problemaNombre ? [problemaNombre] : []), ...(otroTarde ? [`${otroTarde.nombre} ya empezó, y ${paso.nombre === "Otro proceso" ? "un proceso nuevo" : paso.nombre} iría antes. Elige un paso de más adelante en «Va después de».`] : []), ...problemas.map((p) => p.texto)];
+  const faltas = [...(esOtro && !esLider ? ["Solo un líder da de alta un proceso nuevo. Pídeselo, o elige uno de la lista."] : []), ...(problemaNombre ? [problemaNombre] : []), ...(faltaExiste ? [faltaExiste] : []), ...(otroTarde ? [`${otroTarde.nombre} ya empezó, y ${paso.nombre === "Otro proceso" ? "un proceso nuevo" : paso.nombre} iría antes. Elige un paso de más adelante en «Va después de».`] : []), ...problemas.map((p) => p.texto)];
   const guia = useGuiaCampos(camposDeAgregarPaso({ faltas, responsableListo: responsable.listo, tarde: tarde ? { problemaDia, problemaMotivo } : null }));
 
   // Entre qué pasos de la ruta cae: lo dice la bajada para que se entienda qué cambia en la orden.
@@ -312,6 +318,32 @@ export function AgregarPasoModal({
                   tono={problemaNombre && nombreOtro.trim() !== "" ? "error" : undefined}
                   caja
                 />
+                <ExisteTambien
+                  que="proceso"
+                  nombre={nombreOtro}
+                  estado={existe}
+                  si={(o) => {
+                    // El que ya existe: si esta orden todavía no lo lleva, se elige en «Qué paso»; si ya lo lleva, no hay nada que agregar.
+                    const agregable = pasos.find((p) => p.clave === o.id);
+                    if (agregable)
+                      return {
+                        texto: `Usar ${o.nombre}`,
+                        onClick: () => {
+                          setClave(agregable.clave);
+                          setBorrador(borradorNuevo(agregable.clave, agregable.quienSugerido));
+                          setNombreOtro("");
+                        },
+                      };
+                    return {
+                      texto: `${o.nombre} ya está en la orden`,
+                      onClick: () => {
+                        void avisoSalida.retirarYa();
+                        onClose();
+                      },
+                    };
+                  }}
+                  deshabilitado={cargando}
+                />
                 <CampoSelect
                   id="agregar-paso-despues"
                   etiqueta="Va después de"
@@ -405,7 +437,7 @@ export function AgregarPasoModal({
             <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)}>
               Cancelar
             </Boton>
-            <Boton type="submit" peso="primario" cargando={cargando} textoCargando="Agregando…" disabled={(esOtro && (!esLider || problemaNombre !== null || otroTarde !== undefined))} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
+            <Boton type="submit" peso="primario" cargando={cargando} textoCargando="Agregando…" disabled={esOtro && (!esLider || problemaNombre !== null || existe.bloquea || otroTarde !== undefined)} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
               {tarde ? "Agregar tarde" : "Agregar el paso"}
             </Boton>
           </div>

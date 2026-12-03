@@ -976,7 +976,7 @@ export type TextoDeFase = { cifra: string; de: string; detalle: string };
  * Lo que dice una pieza de la ruta: la cifra («120»), su «de 200 terminadas» y el renglón de abajo («48 afuera con Confecciones del Norte · prometido mié 21», «Empieza cuando
  * termine Corte», «Hecha el jue 15»). `previa` es la fase de antes (para decir de quién espera) y `terminoEl` el instante en que se anotó lo último de esta fase.
  */
-export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; terminoEl: string | null; totalPlan: number }): TextoDeFase {
+export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; terminoEl: string | null; totalPlan: number; quedoAtras?: boolean }): TextoDeFase {
   const total = Math.max(ctx.totalPlan, f.entrada, f.hechas);
   const previa = ctx.previa ? ctx.previa.nombre : "la fase anterior";
   // En el Taller lo que no salió bien «se perdió» (ADR-0570); en un servicio, «faltó» (no volvió).
@@ -986,7 +986,7 @@ export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; ter
   ].filter((x): x is string => x !== null);
   const conExtras = (base: string) => [base, ...extras].join(" · ");
   const servicio = f.quien === "servicio";
-  if (f.hito) return textoDeHito(f, ctx.terminoEl);
+  if (f.hito) return textoDeHito(f, ctx.terminoEl, ctx.quedoAtras);
   const de = servicio ? `de ${total} de vuelta` : f.estado === "pendiente" && f.hechas === 0 ? `de ${total}` : `de ${total} terminadas`;
 
   if (f.estado === "hecha") {
@@ -1014,10 +1014,12 @@ export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; ter
 }
 
 /** Lo que dice la pieza de una fase que se marca (Ploteo): «Hecho · Marcado el jue 15», o «Por hacer» y de quién espera la marcada. No cuenta prendas. */
-function textoDeHito(f: FasePagina, terminoEl: string | null): TextoDeFase {
+function textoDeHito(f: FasePagina, terminoEl: string | null, quedoAtras = false): TextoDeFase {
   const quien = quienDeFase(f);
   const cobra = f.quien === "servicio" && f.fijoOrden > 0 ? ` · S/\u00a0${f.fijoOrden.toFixed(2)} por orden` : "";
   if (f.marcada) return { cifra: "Hecho", de: "", detalle: `${terminoEl ? `Marcado el ${diaCorto(fechaLimaDe(terminoEl))}` : "Marcado"}${f.quien === "servicio" ? ` · con ${quien}` : ""}${cobra}` };
+  // ADR-0730, decisión 4: la orden siguió sin el Ploteo. No se pide como trabajo pendiente; se puede marcar si se hizo.
+  if (quedoAtras) return { cifra: "Sin marcar", de: "", detalle: "No frena la orden. Márcalo si se hizo" };
   const prometido = f.quien === "servicio" && f.fechaPrometida ? ` · prometido ${diaCorto(f.fechaPrometida)}` : "";
   return { cifra: "Por hacer", de: "", detalle: f.quien === "servicio" ? `Con ${quien}${prometido}${cobra}` : "Se marca con un toque cuando la marcada esté lista" };
 }
@@ -1035,13 +1037,24 @@ export function estadoEnRuta(f: Pick<FasePagina, "estado" | "actual">): EstadoEn
   return f.actual || f.estado === "en_curso" ? "toca" : "pendiente";
 }
 
-/** El paso que la ruta muestra abierto al entrar: el actual; si ninguno lo es, el primero sin terminar; si todos terminaron, el último. `null` sin pasos. */
-export function faseAbiertaDeLaRuta<T extends Pick<FasePagina, "estado" | "actual">>(fases: readonly T[]): T | null {
-  return fases.find((f) => f.actual) ?? fases.find((f) => f.estado !== "hecha") ?? fases[fases.length - 1] ?? null;
+/** El paso que la ruta muestra abierto al entrar: el actual; si ninguno lo es, el primero sin terminar que cuenta prendas; si todos terminaron, el último. `null` sin pasos.
+ *  Un paso que se marca (Ploteo) sin marcar no se abre solo: si la base no lo da por actual es que la orden siguió sin él (ADR-0730, decisión 4), y abrirlo escondería
+ *  «Guardar en el almacén del Taller» del último paso (la OP-6 tenía todo hecho menos el Ploteo). */
+export function faseAbiertaDeLaRuta<T extends Pick<FasePagina, "estado" | "actual" | "hito">>(fases: readonly T[]): T | null {
+  return fases.find((f) => f.actual) ?? fases.find((f) => f.estado !== "hecha" && !f.hito) ?? fases[fases.length - 1] ?? null;
+}
+
+/**
+ * ¿Un paso que se marca (Ploteo) quedó atrás? Sin marcar y con un paso posterior ya empezado: la orden siguió sin él, y la base deja de darlo por actual
+ * (`fn_fases_de_orden`, 20261019192000). No frena nada (ADR-0730, decisión 4): la ruta dice «Sin marcar», no «Por hacer», y se puede marcar si se hizo.
+ */
+export function hitoQuedoAtras(f: Pick<FasePagina, "hito" | "estado" | "secuencia">, fases: readonly Pick<FasePagina, "secuencia" | "empezada" | "estado">[]): boolean {
+  return f.hito && f.estado !== "hecha" && fases.some((g) => g.secuencia > f.secuencia && (g.empezada || g.estado !== "pendiente"));
 }
 
 /** El renglón chico bajo el nombre de cada paso en la ruta: «57 · mié 28 oct» si está hecho, «Te toca» o «12 de 57» si toca, y quién lo hará si falta. */
-export function subtituloEnRuta(f: FasePagina, terminoEl: string | null, totalPlan: number): string {
+export function subtituloEnRuta(f: FasePagina, terminoEl: string | null, totalPlan: number, quedoAtras = false): string {
+  if (quedoAtras) return "Sin marcar";
   const estado = estadoEnRuta(f);
   const dia = terminoEl ? diaCorto(fechaLimaDe(terminoEl)) : null;
   if (estado === "hecha") return f.hito ? (dia ? `Hecho · ${dia}` : "Hecho") : dia ? `${f.hechas} · ${dia}` : `${f.hechas} hechas`;

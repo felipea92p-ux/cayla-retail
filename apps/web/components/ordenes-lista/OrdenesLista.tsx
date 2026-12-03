@@ -32,6 +32,7 @@ import type { OpcionesNuevaOrden, ModeloProducible, OrdenProduccion } from "@/li
 import type { VocabularioModeloNuevo } from "@/lib/modelo-nuevo-reglas";
 import type { TipoOrden } from "@/lib/modelo-nuevo-orden-reglas";
 import { ordenesParaLaLista, type OrdenParaMolde } from "@/lib/orden-modelo-reglas";
+import { diasQueTardaElTaller } from "@/lib/orden-entrega-reglas";
 import { DIAS_SIN_MOVERSE } from "@/lib/orden-pagina-reglas";
 import {
   caminoDeLasOrdenes,
@@ -152,6 +153,8 @@ export function OrdenesLista({
   const filas = useMemo(() => lista?.filas ?? [], [lista]);
   // Para la lista de «Nueva orden»: cuántas órdenes abiertas tiene cada modelo y cuáles fueron los últimos (ADR-0396).
   const paraLaLista = useMemo(() => ordenesParaLaLista(ordenes), [ordenes]);
+  // Lo que tarda de verdad el Taller (ADR-0730, paso 2): con las órdenes que ya trae la lista, sin otra lectura. La hoja propone la fecha de entrega con esto.
+  const diasDelTaller = useMemo(() => diasQueTardaElTaller(ordenes), [ordenes]);
   // La franja cuenta las órdenes de la pestaña abierta: en «En curso» los lotes y en «Muestras» las muestras, para que «Todas» y cada tramo den lo mismo que la lista de abajo. En «Terminadas» no hay abiertas: se cuentan todas las que siguen en el Taller.
   const camino = useMemo(() => caminoDeLasOrdenes(pestana === "terminadas" ? filas : filas.filter((f) => pestanaDe(f) === pestana)), [filas, pestana]);
   const cuentas = useMemo(() => cuentasDePestanas(filas), [filas]);
@@ -399,6 +402,7 @@ export function OrdenesLista({
           vocabulario={vocabulario}
           opciones={opcionesNuevaOrden}
           historialDeMoldes={historialDeMoldes}
+          diasDelTaller={diasDelTaller}
           insumos={insumos}
           hoy={hoy}
           abiertas={paraLaLista.abiertas}

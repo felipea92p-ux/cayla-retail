@@ -1,7 +1,7 @@
 # ADR-0730 — El almacén del Taller: guardar lo terminado, avisar lo quieto y proponer el primer reparto a las sedes
 
-- **Fecha:** 2026-12-02 · **Estado:** **decisiones de Felipe aceptadas (20 preguntas, 2026-12-02). Paso 1 construido y visto en el navegador el 2026-12-03
-  (solo web; pruebas verdes; local a 1440 y 375 px); los pasos 2 a 6, sin construir.** Cada paso se construye y se verifica por separado; los que cambian la base en
+- **Fecha:** 2026-12-02 · **Estado:** **decisiones de Felipe aceptadas (20 preguntas, 2026-12-02). Pasos 1, 2 y 3 construidos el 2026-12-03 (solo web, sin
+  migraciones; pruebas verdes y vistos en local); la OP-7 se corrigió en producción desde la pantalla el mismo día. Los pasos 4 a 6, sin construir.** Cada paso se construye y se verifica por separado; los que cambian la base en
   producción esperan su OK aparte (CLAUDE.md, «Reglas de ejecución»).
 - **Número reservado (ADR-0381):** ADR-0730 (`pnpm reservar adr`, rama `claude/taller-workflow-management-ac6f99`).
 - **Investigación:** `docs/investigacion/2026-12-02-taller-produccion-y-almacen/` (`00-flujo-actual.md` y `reports/Producción y almacén del taller.md`).
@@ -71,8 +71,8 @@ Cada paso es un corte vertical que se prueba en el navegador con datos de prueba
 | Paso | Qué hace | Toca | Se detiene a confirmar |
 |---|---|---|---|
 | 1 ✅ | «Pasar al stock» se llama «Guardar en el almacén del Taller» (botón, hoja `PasarAlStockModal`, tramo «Listas para el stock» → «Listas para guardar», guía) y se ofrece al marcar el último paso; `DIAS_SIN_MOVERSE` pasa a 7 | web (`orden-pagina-reglas.ts`, `ordenes-lista-reglas.ts`, `AccionesDeLaOrden.tsx`, guías y huellas) | no: solo web, sin cambiar qué se puede hacer |
-| 2 | Fecha de entrega propuesta al abrir y «Atrasada» cuando se pasa | web; la fecha ya es columna de `producciones` | no |
-| 3 | Ploteo que no frena; un solo «Ojales y botones»; «Existe también» al crear un proceso | web; la OP-7 se corrige con su propia migración | sí, si hay que reescribir la fase de la OP-7 en producción |
+| 2 ✅ | Fecha de entrega propuesta al abrir y «Atrasada» cuando se pasa | web; la fecha ya es columna de `producciones` | no |
+| 3 ✅ | Ploteo que no frena; un solo «Ojales y botones» (después de Costura); «Existe también» al crear un proceso | web; la OP-7 se corrige desde su pantalla, sin migración | sí: corregir la OP-7 y apagar «Ojal y botón» escribe en producción |
 | 4 | Primer reparto: una regla nueva en `apps/web/lib/`, aparte de `repartirFalta` (que no cambia), para modelos en etapa `terminada` sin ventas; propone por sede y talla con las decisiones 9 a 14, y Felipe aprueba creando el traslado | web; pregunta a `fn_categoria_entra_a_motores` | no: propone, no mueve stock solo |
 | 5 | La reserva del almacén del Taller con dueño y fecha, que se suelta para reponer y avisa a los 21 días | base (la forma de ADR-0141) | **sí**: cambio de esquema en producción |
 | 6 | Venta al por mayor | base, Lucode, guía de remisión | **sí**: dinero real y comprobante con validez legal; antes, el RUC del Taller |
@@ -89,6 +89,28 @@ Cada paso es un corte vertical que se prueba en el navegador con datos de prueba
 - **La base no cambió:** `cerrar_produccion` sigue diciendo «No puedes pasar al stock % de %» si rechaza; la web lo dice como «No puedes guardar…» y lo
   frena antes de mandar. Se alinea cuando una migración toque esa función.
 - **Lo que «stock» sigue nombrando:** la muestra «no entra al stock» y la reversión «saca del stock»: ahí «stock» es el inventario, no una sede.
+
+## Los pasos 2 y 3, como quedaron (2026-12-03)
+
+- **La fecha de entrega llega propuesta** (`lib/orden-entrega-reglas.ts`). Lo que tarda el Taller es la mediana, de la apertura al guardado, de las últimas 10
+  órdenes para vender que se guardaron con su stock; quedan fuera las muestras, las «de antes» (`ya_estaba`) y las abiertas y guardadas el mismo día (un
+  registro de algo ya hecho). Mediana y no promedio: con pocas órdenes, una olvidada (la OP-6, 15 días sin guardar) arrastraría la promesa. En producción
+  da 9 días (OP-2, OP-3 y OP-4); sin ninguna orden para medir, 10, dicho como «Estimado». `NuevaOrdenProduccionForm` llena «Fecha de entrega» con hoy más
+  eso, solo en una orden para vender; se puede cambiar, no quitar. Un borrador que no la tocó la vuelve a calcular el día que se retoma. La lista la mide con
+  las órdenes que ya trae: sin lectura nueva. «Atrasada» ya existía (`orden-pagina-reglas.ts`, `ordenes-lista-reglas.ts`) y no cambió.
+- **El Ploteo ya no frenaba en la base** (20261019192000: una fase que se marca no entra a la cadena, deja de ser «actual» apenas empieza un paso posterior y
+  `cerrar_produccion` no la mira). Frenaba en la pantalla: con todo hecho menos el Ploteo, la ruta abría el Ploteo «Por hacer» y escondía «Guardar en el
+  almacén del Taller» del último paso (la forma de la OP-6). Ahora `faseAbiertaDeLaRuta` no abre sola una fase que se marca, y `hitoQuedoAtras` hace que
+  la ruta diga «Sin marcar» y «No frena la orden. Márcalo si se hizo»; se puede seguir marcando. La cabecera dice «los pasos terminaron».
+- **«Existe también» al crear un proceso** (ADR-0576, vocablo `proceso`): en el catálogo (`ProcesoModal`) y en «Otro proceso…» (`AgregarPasoModal`), lo que
+  ya existe y se parece frena el alta hasta que se elige el que existe o se contesta «es otro». Escribir «Ojal y botón» muestra «Ojales y botones».
+- **Los ojales van después de coser** (Felipe, 2026-12-03: «Después de coser»). El del catálogo, «Ojales y botones» (secuencia 35, después de Costura), está
+  bien puesto; el que sobra es «Ojal y botón» (secuencia 17, antes de Costura), que solo usa la OP-7.
+- **La OP-7 se corrige sin migración**, con lo que ya existe y deja historia: en su página, quitar el paso «Ojal y botón» y agregar «Ojales y botones»; en
+  Proveedores ▸ Servicios y tarifas, apagar «Ojal y botón» (apagar no borra: el proceso queda, sin ofrecerse en órdenes nuevas). Quitar un paso
+  (`quitar_paso_orden`, ADR-0551) borra la fila de esa fase solo si no tiene nada anotado (ni avance, ni salida, ni vuelta, ni marca) y deja la Actividad
+  `produccion_paso_quitado` con quién y cuándo; el de la OP-7 no tenía nada. **Hecho el 2026-12-03** con el OK de Felipe: la OP-7 va Ploteo, Corte,
+  Habilitado, Costura, Ojales y botones, Planchado, y «Ojal y botón» quedó apagado, sin ninguna orden que lo use.
 
 ## Lo que no cambia
 

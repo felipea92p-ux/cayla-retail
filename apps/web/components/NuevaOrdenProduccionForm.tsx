@@ -77,6 +77,7 @@ import {
 } from "@/lib/orden-tela-reglas";
 import { MatrizCantidades } from "@/components/alta-producto/MatrizCantidades";
 import { frasesDelMolde, moldeDelModelo, tipoAlElegir, tipoElegidoAMano, urgentesDeLaRed, type OrdenParaMolde } from "@/lib/orden-modelo-reglas";
+import { fechaDeEntregaPropuesta, pieDeLaEntrega, type DiasDelTaller } from "@/lib/orden-entrega-reglas";
 import { cantidadesAlCambiarColores, lineasDeModeloExistente, tablaDeModeloExistente, tablaDeModeloNuevo } from "@/lib/orden-tabla-reglas";
 import { sugerirNotaDeOrden } from "@/lib/sugerencias-orden-produccion";
 import { categoriaDe } from "@/lib/categoria-de-prenda";
@@ -189,6 +190,7 @@ export function NuevaOrdenProduccionForm({
   abiertas,
   recientes = [],
   historialDeMoldes = null,
+  diasDelTaller = null,
   opciones = null,
   insumos = [],
   hoy,
@@ -219,6 +221,8 @@ export function NuevaOrdenProduccionForm({
   recientes?: readonly string[];
   /** El historial de órdenes del Taller: de él se deduce si el modelo ya tiene molde. `null` si no se pudo leer (la hoja pregunta). */
   historialDeMoldes?: readonly OrdenParaMolde[] | null;
+  /** Lo que tarda de verdad el Taller, de la apertura al guardado (ADR-0730, paso 2): con eso se propone la fecha de entrega. `null`: sin propuesta. */
+  diasDelTaller?: DiasDelTaller | null;
   /** Lo que la hoja ofrece elegir (ADR-0400): servicios con su lista de precios, consumo por modelo, tela comprometida. Secundario: sin esto, fases en el Taller y sin tela. */
   opciones?: Tolerado<OpcionesNuevaOrden> | null;
   /** Telas y avíos del Taller con su saldo (la misma lectura de Insumos). */
@@ -279,6 +283,10 @@ export function NuevaOrdenProduccionForm({
   const [fijarAvios, setFijarAvios] = useState(false);
   const [fichaAbierta, setFichaAbierta] = useState(false);
   const [fechaEntrega, setFechaEntrega] = useState(inicio?.fechaEntrega ?? "");
+  // La fecha de entrega propuesta (ADR-0730, decisión 5): hoy más lo que tarda el Taller, solo en una orden para vender (una muestra es otra cosa).
+  // `fechaEntrega` vacío = la persona no la tocó: manda la propuesta, que se recalcula si el borrador se retoma otro día. Se puede cambiar, no quitar.
+  const propuestaDeEntrega = tipo === "produccion" && diasDelTaller ? fechaDeEntregaPropuesta(hoy, diasDelTaller) : "";
+  const entregaEfectiva = fechaEntrega || propuestaDeEntrega;
   const [nota, setNota] = useState(inicio?.nota ?? "");
   // Lo que la orden dice de sí misma (ADR-0614, P-28, P-34 y P-35). Todo opcional: nada de esto frena abrirla.
   const [motivoOrden, setMotivoOrden] = useState("");
@@ -596,7 +604,7 @@ export function NuevaOrdenProduccionForm({
   // llevar al cursor a un campo de adentro. Una vez que algo lo abrió, se queda abierto mientras esté mal: cerrarlo con el problema a la vista no lo esconde.
   const [nivelDosAMano, setNivelDosAMano] = useState(false);
   const [nivelDosPidio, setNivelDosPidio] = useState(false);
-  const nivelDosPide = nivelDosPideAbrirse({ problemasFases: problemasDeFases.length, problemasTela: problemasDeTela.length, entregaMala: problemaDeEntrega(fechaEntrega, hoyLima()) });
+  const nivelDosPide = nivelDosPideAbrirse({ problemasFases: problemasDeFases.length, problemasTela: problemasDeTela.length, entregaMala: problemaDeEntrega(entregaEfectiva, hoyLima()) });
   if (nivelDosPide && !nivelDosPidio) setNivelDosPidio(true);
   const nivelDosAbierto = nivelDosAMano || nivelDosPidio;
   // El paso 3 viene armado de fábrica: su título solo lleva el visto si la persona lo abrió alguna vez (regla 4 de la guía de foco).
@@ -736,7 +744,7 @@ export function NuevaOrdenProduccionForm({
       return;
     }
     // ADR-0415: la entrega es una promesa; no puede ser antes de hoy (la base dice lo mismo, `entrega_pasada`).
-    const entregaMala = problemaDeEntrega(fechaEntrega, hoyLima());
+    const entregaMala = problemaDeEntrega(entregaEfectiva, hoyLima());
     if (entregaMala) {
       avisar.error(entregaMala);
       return;
@@ -753,7 +761,7 @@ export function NuevaOrdenProduccionForm({
     try {
       // La MISMA carga útil de siempre para `abrir_produccion_con_modelo_nuevo` (`paramsRpcModeloNuevo`, con los costos en cero), envuelta por la
       // RPC nueva que además escribe las fases y la tela en la misma transacción (ADR-0400).
-      const p = paramsRpcModeloNuevo({ ubicacionId: tallerId, borrador, celdas: celdasNuevas, costos: SIN_COSTOS, fechaEntrega, nota, confirmoDistinto, token: token.actual() });
+      const p = paramsRpcModeloNuevo({ ubicacionId: tallerId, borrador, celdas: celdasNuevas, costos: SIN_COSTOS, fechaEntrega: entregaEfectiva, nota, confirmoDistinto, token: token.actual() });
       resultado = await firmar(
         createClient().rpc(RPC_ABRIR_ORDEN as never, {
           p_apertura: {
@@ -820,7 +828,7 @@ export function NuevaOrdenProduccionForm({
       return;
     }
     // ADR-0415: la entrega es una promesa; no puede ser antes de hoy (la base dice lo mismo, `entrega_pasada`).
-    const entregaMala = problemaDeEntrega(fechaEntrega, hoyLima());
+    const entregaMala = problemaDeEntrega(entregaEfectiva, hoyLima());
     if (entregaMala) {
       avisar.error(entregaMala);
       return;
@@ -846,7 +854,7 @@ export function NuevaOrdenProduccionForm({
             tienda_destino_id: tiendaDestinoId || null,
             urgente,
             muestra_aprobada_por: muestraAprobadaPor.trim() || null,
-            fecha_entrega: fechaEntrega || null,
+            fecha_entrega: entregaEfectiva || null,
             nota: nota.trim() || null,
             token: token.actual(),
             // Solo cuando se marcó a propósito: la base lo vuelve a comprobar (corregir lo que el modelo ya dice es de quien edita el catálogo).
@@ -1091,7 +1099,7 @@ export function NuevaOrdenProduccionForm({
           abierto={nivelDosAbierto}
           onCambio={cambiarNivelDos}
           estado={estadoDe("resto", nivelDosVisto)}
-          resumen={paresNivelDos({ hayModelo: Boolean(modelo), fases, fasesDeSiempre: fasesSinTocar, telas: materialesElegidos.telas, avios: materialesElegidos.avios, entrega: fechaCorta(fechaEntrega), nota })}
+          resumen={paresNivelDos({ hayModelo: Boolean(modelo), fases, fasesDeSiempre: fasesSinTocar, telas: materialesElegidos.telas, avios: materialesElegidos.avios, entrega: fechaCorta(entregaEfectiva), nota })}
         >
         {modelo && (
           <>
@@ -1136,7 +1144,14 @@ export function NuevaOrdenProduccionForm({
           <Interruptor etiqueta="Es urgente" activo={urgente} onActivo={setUrgente} />
         </div>
         <div data-guia="prod-orden-nueva.entrega" className="grid gap-4 sm:grid-cols-2">
-          <CampoTexto etiqueta="Fecha de entrega" pie="Opcional" type="date" min={hoyLima()} value={fechaEntrega} onChange={(e) => setFechaEntrega(e.target.value)} />
+          <CampoTexto
+            etiqueta="Fecha de entrega"
+            pie={propuestaDeEntrega && diasDelTaller ? pieDeLaEntrega(diasDelTaller, fechaEntrega !== "" && fechaEntrega !== propuestaDeEntrega) : "Opcional"}
+            type="date"
+            min={hoyLima()}
+            value={entregaEfectiva}
+            onChange={(e) => setFechaEntrega(e.target.value)}
+          />
           <CampoTexto etiqueta="Nota" pie="Opcional" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={sugerirNotaDeOrden(tipo)} maxLength={MAX_NOTA_ORDEN_BASE} />
         </div>
         </NivelDos>
@@ -1166,7 +1181,7 @@ export function NuevaOrdenProduccionForm({
           }
           afuera={serviciosSinListar.map((s) => faseDeAfuera(s))}
           ganancia={verMargen && semaforo && ganancia !== null ? { valor: textoDeGanancia(ganancia), ...TONO_SEMAFORO[semaforo.tono] } : null}
-          entrega={fechaCorta(fechaEntrega)}
+          entrega={fechaCorta(entregaEfectiva)}
           notaSinPrecio={
             modelo && !esNuevo && verMargen && precio <= 0 ? (
               <p className="text-detalle text-secundario">

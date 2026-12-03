@@ -1,14 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { avisar } from "@/components/ui/Avisos";
+import { ExisteTambien, faltaPorExistente, useExisteTambien } from "@/components/ui/ExisteTambien";
 import { Boton, CampoSelect, CampoTexto } from "@/components/ui/campos";
 import { Modal } from "@/components/ui/Modal";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
+import { existentesParecidos } from "@/lib/atributo-parecido";
 import { traducirError } from "@/lib/error-escritura";
 import type { FaseDelCatalogo, Quien } from "@/lib/orden-fases-reglas";
 import { camposDeProceso } from "@/lib/procesos-guia";
@@ -39,7 +41,12 @@ export function ProcesoModal({ proceso, catalogo, onClose }: { proceso: FaseDelC
   const enVuelo = useRef(false);
   const cambia = (cambio: Partial<EntradaDeProceso>) => setE((antes) => ({ ...antes, ...cambio }));
   const problemas = problemasDeProceso(e, catalogo);
-  const guia = useGuiaCampos(camposDeProceso(e, catalogo, responsable.listo));
+  // «Existe también» (ADR-0576; ADR-0730, decisión 3): al dar de alta, los procesos del catálogo que se parecen a lo escrito («Ojal y botón» → «Ojales y botones»).
+  // Solo en el alta: renombrar uno que ya existe no crea otro.
+  const existentes = useMemo(() => catalogo.map((p) => ({ id: p.clave, nombre: p.nombre, activo: p.activo })), [catalogo]);
+  const existe = useExisteTambien(e.nombre, proceso ? [] : existentesParecidos(e.nombre, existentes));
+  const faltaExiste = faltaPorExistente("proceso", e.nombre, existe);
+  const guia = useGuiaCampos(camposDeProceso(e, catalogo, responsable.listo, faltaExiste));
   // «Va después de»: cualquier proceso de la ruta, en su orden; bordado y estampado, por su lugar sobre la prenda (ahí cae lo que viene después).
   const lugares = catalogo.filter((p) => p.activo).map((p) => ({ valor: p.clave, texto: p.nombre }));
 
@@ -56,6 +63,10 @@ export function ProcesoModal({ proceso, catalogo, onClose }: { proceso: FaseDelC
     if (enVuelo.current) return;
     if (activo === null && problemas.length > 0) {
       avisar.error(problemas[0].texto);
+      return;
+    }
+    if (activo === null && faltaExiste) {
+      avisar.error(faltaExiste);
       return;
     }
     if (!responsable.listo) {
@@ -116,6 +127,22 @@ export function ProcesoModal({ proceso, catalogo, onClose }: { proceso: FaseDelC
               autoFocus={proceso === null}
             />
           </CampoGuiado>
+          {proceso === null && (
+            <ExisteTambien
+              que="proceso"
+              nombre={e.nombre}
+              estado={existe}
+              si={(o) => ({
+                texto: `Usar ${o.nombre}`,
+                onClick: () => {
+                  void avisoSalida.retirarYa();
+                  onClose();
+                },
+              })}
+              deshabilitado={cargando !== null}
+              className="sm:col-span-2"
+            />
+          )}
           {proceso === null ? (
             <CampoGuiado id="despues" guia={guia}>
               <CampoSelect id="proceso-despues" etiqueta={guia.etiqueta("despues", "Va después de")} valor={e.despuesDe} onValor={(v) => cambia({ despuesDe: v })} opciones={lugares} />
@@ -173,7 +200,7 @@ export function ProcesoModal({ proceso, catalogo, onClose }: { proceso: FaseDelC
             <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)}>
               Cancelar
             </Boton>
-            <Boton type="submit" peso="primario" cargando={cargando === "guardar"} disabled={cargando !== null} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
+            <Boton type="submit" peso="primario" cargando={cargando === "guardar"} disabled={cargando !== null || existe.bloquea} confirma={guia} title={faltaExiste ?? guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
               {proceso ? "Guardar el proceso" : "Dar de alta el proceso"}
             </Boton>
           </div>
