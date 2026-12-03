@@ -17,3 +17,8 @@ Felipe se lleva: la fecha propuesta mide hasta guardar en el Taller, no hasta la
 Qué hice: ataqué con `/chaos` las dos hojas que crean un proceso (17 ataques y 4 directos a la base, semilla 2090), pasé `tema:auditar` por las tres rutas y recorrí las guías de Órdenes, una orden y Proveedores.
 Por qué así: crear un proceso escribe en la base, y la hoja de guardar cambió de nombre. El escenario del modo oscuro que buscaba «Pasar al stock» ya no abría nada y pasaba sin medir: ahora busca el botón nuevo, y se sumaron dos escenarios para «Existe también».
 Felipe se lleva: ningún estado imposible y 0 hallazgos solo en oscuro, y las guías pasan enteras. Queda un error de este cambio: en «Otro proceso…», un proceso de la otra ruta o fuera de la hoja dice «ya está en la orden» y no es cierto (hallazgo #1 del caos).
+
+## 2026-12-03 (El Taller: los arreglos del caos)
+Qué hice: con el OK de Felipe arreglé cuatro hallazgos del caos (#1, #3, #5 y #6). Cada uno lleva su prueba, que falló antes, su commit y el mismo ataque vuelto a correr con la semilla 2090.
+Por qué así: cada arreglo es lógica pura en `lib/` y una sola hoja (`salidaDelExistente`, `procesoRepetido`, `despuesDeParaOtro`, `nombreDeProcesoLimpio` sobre el `textoParaBase` de Compras), sin tocar la base.
+Felipe se lleva: el botón del que ya existe dice la verdad; el proceso que da de alta otro líder se usa sin recargar; la guía señala «Va después de» cuando ese es el bloqueo; y un nulo pegado ya no muestra el error de Postgres. Quedan dos, que son de la base: el nombre sin letras (#2) y la numeración de la ruta (#4).
