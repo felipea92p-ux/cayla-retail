@@ -796,8 +796,11 @@ body {
      Lo que Comprobantes de compra ya hacía (`.cmp-fila`), para toda tabla. Va con especificidad baja (`:where`) o excluye `.cmp-fila`:
      una fila con movimiento propio por una decisión (Comprobantes, Frescura, Recepciones) conserva el suyo.
      1. Al llegar (cargar, filtrar, cambiar de página) las filas entran en cascada: suben 8 px, 28 ms entre cada una, hasta la 12; las
-        que ya estaban no se repiten (React conserva su DOM y una animación CSS no se repite). */
-  :where(.fila-cayla) {
+        que ya estaban no se repiten (React conserva su DOM y una animación CSS no se repite).
+        Solo con las animaciones encendidas (2026-12-03): quieto, la regla de `movimiento.css` la dejaba en 0,01 ms, pero Safari igual crea
+        una animación por fila, y abrir «Los demás modelos» del Resumen de Producción (670 filas) tardaba 1,6 s más solo en eso. Como es
+        `backwards`, sin animación la fila ya está en su lugar: quieto se ve igual. Especificidad 0, como antes. */
+  :where(:root:not([data-movimiento="quieto"]) .fila-cayla) {
     animation: cayla-entrada 420ms var(--ease-cayla) backwards;
     animation-delay: calc(var(--k-fila, 0) * 28ms);
   }

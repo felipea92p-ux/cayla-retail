@@ -1111,7 +1111,8 @@ export const PRUEBAS = [
 
   // CLAURE de una pasada (ADR-0658): fn_lineas_de_claure marca las mismas líneas que fn_item_es_de_claure (seis ventanas, por sede, el borde del arranque;
   // dueño por producto y por la salida del libro; devolución, cambio, anotada y regularizada, venta anulada), y el plan del piso y el plan de compra
-  // salen con el mismo md5 con el cambio y sin él (control: sin CLAURE ligada, la salida cambia). La web no la llama; la migración se repega. Cada caso: ROLLBACK.
+  // salen con el mismo md5 con el cambio y sin él (control: sin CLAURE ligada, la salida cambia). La web no la llama; la migración se repega. Lo mismo para
+  // 20261203174000 (act. 2026-12-03): la demanda de Lima y de Trujillo y la preparación del motor de toda la red. Cada caso: ROLLBACK.
   "pruebas:lineas-de-claure",
 
   // Los cambios con prendas de CLAURE (ADR-0560, actividad 13): la plata sigue a la prenda que se lleva la clienta (CLAURE→CAYLA baja lo que se le debe, CAYLA→CLAURE sube con la diferencia, CLAURE→CLAURE solo la diferencia; el

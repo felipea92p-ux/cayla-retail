@@ -11,7 +11,10 @@
  *   (3) la salida del plan del piso (dos sedes) y del plan de compra (una campaña de la escena) tiene el MISMO md5 con el cambio y sin él (el
  *       reemplazo se deshace dentro de la transacción con `sqlDeshacer`), y el control: sin CLAURE ligada a la sede, esa salida CAMBIA (la escena
  *       sí ejercita la regla);
- *   (4) la web no puede llamar al ayudante, y la migración se puede volver a pegar sin cambiar nada.
+ *   (4) la web no puede llamar al ayudante, y la migración se puede volver a pegar sin cambiar nada;
+ *   (5) lo mismo para `20261203174000_claure_de_una_pasada_en_demanda_y_motor.sql` (ADR-0658, act. 2026-12-03): la demanda por sede (Lima y Trujillo)
+ *       y la preparación del motor de demanda (toda la red) salen con el MISMO md5 con el cambio y sin él, cambian sin CLAURE ligada (control), y esa
+ *       migración también se vuelve a pegar sin cambiar nada.
  * Cada caso corre en su transacción y TERMINA EN ROLLBACK: la base local la comparten varias sesiones.
  *
  * USO: pnpm pruebas:lineas-de-claure   (necesita el stack local: `npx supabase start`, con todas las migraciones)
@@ -29,6 +32,10 @@ const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const ARCHIVO = "20261113201000_claure_de_una_pasada_en_los_motores.sql";
 const MIGRACION = readFileSync(join(RAIZ, "supabase/migrations", ARCHIVO), "utf8");
 const SIN_EL_CAMBIO = sqlDeshacer(ARCHIVO, ["retail.fn_piso_plan_lectura(uuid)", "retail.fn_plan_compra(uuid)"]);
+const ARCHIVO_DEMANDA = "20261203174000_claure_de_una_pasada_en_demanda_y_motor.sql";
+const MIGRACION_DEMANDA = readFileSync(join(RAIZ, "supabase/migrations", ARCHIVO_DEMANDA), "utf8");
+const FIRMAS_DEMANDA = ["retail.fn_demanda_sede(uuid, integer)", "retail.fn_motor_demanda_preparacion(uuid)"];
+const SIN_EL_CAMBIO_DEMANDA = sqlDeshacer(ARCHIVO_DEMANDA, FIRMAS_DEMANDA);
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const CAYLA = "'ca71a000-0000-4000-8000-000000000001'";
 const CLAURE = "'c1a07e00-0000-4000-8000-000000000002'";
@@ -164,10 +171,10 @@ select (select string_agg('i' || (right(l::text, 2)::int - 50)::text, ',' order 
 );
 
 // La salida de un motor, con el cambio, sin el cambio, y sin CLAURE ligada a Lima (el control).
-const TRES_FOTOS = (consulta) => `${COMO_FELIPE}
+const TRES_FOTOS = (consulta, sinElCambio = SIN_EL_CAMBIO) => `${COMO_FELIPE}
 select md5((${consulta})::text) as con \\gset
 \\o /dev/null
-${SIN_EL_CAMBIO}
+${sinElCambio}
 \\o
 ${COMO_FELIPE}
 select md5((${consulta})::text) as sin \\gset
@@ -207,6 +214,35 @@ ${MIGRACION}
 select (string_agg(md5(prosrc), ',' order by proname) = :'antes')::text from pg_proc where oid in ('retail.fn_piso_plan_lectura(uuid)'::regprocedure, 'retail.fn_plan_compra(uuid)'::regprocedure);
 rollback;`).split("\n").pop(),
     "true",
+  ),
+);
+
+// La preparación del motor de demanda, toda la red, en un solo valor (una fila por tienda, en orden fijo).
+const MOTOR_RED = `select jsonb_agg(to_jsonb(m) order by m.ubicacion_id) from retail.fn_motor_demanda_preparacion() m`;
+
+caso("(5a) la demanda de Lima (28 días) sale idéntica con 20261203174000 y sin él, y cambia si Lima no fuera de CLAURE (control)", () =>
+  igual(enEscena(TRES_FOTOS(`retail.fn_demanda_sede(${LIMA}, 28)`, SIN_EL_CAMBIO_DEMANDA)), "true,true"),
+);
+
+caso("(5b) la demanda de Trujillo (sin CLAURE) sale idéntica con 20261203174000 y sin él", () =>
+  igual(enEscena(TRES_FOTOS(`retail.fn_demanda_sede(${TRUJILLO}, 28)`, SIN_EL_CAMBIO_DEMANDA)).split(",")[0], "true"),
+);
+
+caso("(5c) la preparación del motor de demanda (toda la red) sale idéntica con 20261203174000 y sin él, y cambia sin CLAURE (control)", () =>
+  igual(enEscena(TRES_FOTOS(MOTOR_RED, SIN_EL_CAMBIO_DEMANDA)), "true,true"),
+);
+
+caso("(5d) 20261203174000 se puede volver a pegar: la demanda y el motor quedan con el mismo md5, y ninguna pregunta CLAURE línea por línea", () =>
+  igual(
+    psql(`begin;
+select string_agg(md5(prosrc), ',' order by proname) as antes from pg_proc where oid in ('retail.fn_demanda_sede(uuid, integer)'::regprocedure, 'retail.fn_motor_demanda_preparacion(uuid)'::regprocedure) \\gset
+\\o /dev/null
+${MIGRACION_DEMANDA}
+\\o
+select concat_ws(',', (string_agg(md5(prosrc), ',' order by proname) = :'antes')::text, bool_and(prosrc not like '%fn_item_es_de_claure(%')::text)
+  from pg_proc where oid in ('retail.fn_demanda_sede(uuid, integer)'::regprocedure, 'retail.fn_motor_demanda_preparacion(uuid)'::regprocedure);
+rollback;`).split("\n").pop(),
+    "true,true",
   ),
 );
 

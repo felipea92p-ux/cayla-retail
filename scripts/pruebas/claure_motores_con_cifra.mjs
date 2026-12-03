@@ -26,7 +26,8 @@ const leer = (f) => readFileSync(join(RAIZ, "supabase/migrations", f), "utf8");
 const ARCHIVO_6D = "20261029041000_claure_fuera_de_analisis_y_motores.sql";
 const PREVIAS = [leer("20261029004000_cuenta_con_claure.sql")].join("\n");
 const FIRMA_MOTOR = "retail.fn_motor_demanda_preparacion(uuid)";
-const SIN_EL_PARCHE = sqlDeshacer(ARCHIVO_6D, [FIRMA_MOTOR], { reverso: true });
+// 20261203174000 (ADR-0658, act. 2026-12-03) cambió después la línea del parche por `fn_lineas_de_claure`: se deshace antes, para que el de 6d encuentre su texto.
+const SIN_EL_PARCHE = sqlDeshacer("20261203174000_claure_de_una_pasada_en_demanda_y_motor.sql", [FIRMA_MOTOR]) + sqlDeshacer(ARCHIVO_6D, [FIRMA_MOTOR], { reverso: true });
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const CAYLA = "'ca71a000-0000-4000-8000-000000000001'";
 const CLAURE = "'c1a07e00-0000-4000-8000-000000000002'";

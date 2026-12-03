@@ -151,3 +151,40 @@ pantalla: leer el plan del piso aparte con `<Suspense>` en Existencias.
 3. Un día después, `pg_stat_statements`: la media de `fn_plan_compra` y de `fn_piso_plan_lectura` contra las de 2026-11-13 (2,3 s y 908 ms).
 4. **Para volver atrás:** `node -e "import('./scripts/pruebas/_deshacer_claure.mjs').then(m => console.log(m.sqlDeshacer('20261113201000_claure_de_una_pasada_en_los_motores.sql', ['retail.fn_piso_plan_lectura(uuid)', 'retail.fn_plan_compra(uuid)'])))"`
    imprime el SQL que aplica los 7 reemplazos al revés. El ayudante puede quedarse: sin uso no cuesta nada.
+
+## Actualización 2026-12-03 — también la demanda por sede y el motor de demanda (`20261203174000`)
+
+**El problema.** Producción ▸ Resumen tardaba varios segundos (PR #2088). Dos de las funciones que más pesan ahí, `fn_demanda_sede` (2.182 ms de
+media en `pg_stat_statements`) y `fn_motor_demanda_preparacion` (1.344–2.489 ms), seguían preguntando `fn_item_es_de_claure` línea por línea: esta
+decisión arregló el plan del piso y el plan de compra, y esas dos quedaron afuera.
+
+**Lo que no era (medido, para no repetirlo).** La sospecha fue la de Tráfico (ADR-0495): que el costo viniera de que `fn_item_es_de_claure` es
+`security definer` con `set search_path`. En producción, con las 4.363 líneas de 45 días: 650 ms con los ajustes, 620 ms sin ellos, 627 ms
+reescrita en PL/pgSQL; y 5.000 llamadas a una función de prueba cuestan ~30 ms con o sin ellos. **Los ajustes no cuestan por llamada**: lo que
+cuesta es correr las consultas de la función ~150 µs por línea. Lo de Tráfico fue otra cosa (una función que devuelve filas y, con esos ajustes,
+no se pliega en la consulta de quien la llama). Regla que queda: antes de quitar un ajuste «porque es lento», medir la copia sin él.
+
+**Decisión.** La misma de arriba: `and vi.id not in (select l from retail.fn_lineas_de_claure(…) l)` en los tres lugares (lo cobrado en la sede,
+lo anotado «sin registrar» —sin sede, porque ahí la sede filtrada es la de la prenda anotada— y el motor). Nada más cambia.
+
+**Resultado (producción, copias `pg_temp` del cuerpo vivo, como líder, todo deshecho al final; md5 de la salida igual antes y después):**
+
+| Lectura | Antes | Después |
+|---|---|---|
+| Motor, toda la red | 964 ms | 256 ms |
+| Motor, Tienda TRU | 559 ms | 173 ms |
+| Demanda, Tienda TRU (28 días) | 1.002 ms | 448 ms |
+| Demanda, Tienda AQP | 388 ms | 274 ms |
+| Demanda, Tienda LIM (aliada) | 166 ms | 105 ms |
+
+**En producción desde el 2026-12-03** (con el OK de Felipe; allá `20261203205534`). Las funciones reales, recién pegadas y como líder: motor de
+la red 311 ms, demanda de Trujillo 455 ms.
+
+**Cómo se comprobó en local.** `pnpm pruebas:lineas-de-claure`, casos 5a–5d: la demanda de Lima y de Trujillo y el motor de toda la red salen
+con el mismo md5 con el cambio y sin él (el «sin» se arma con `sqlDeshacer` y devuelve el md5 de main), cambian sin CLAURE ligada (control) y la
+migración se vuelve a pegar sin cambiar nada. Las cuatro suites que deshacen migraciones viejas de estas funciones (`claure_analisis_y_motores`,
+`claure_motores_con_cifra`, `motores_familias_apagadas`, `piso_plan_lectura`) deshacen primero esta.
+
+**Queda.** Otras 30 funciones de retail siguen preguntando `fn_item_es_de_claure` línea por línea; las que más pesan en producción: `fn_analisis_sede`
+(1.654 ms), `fn_rendimiento_persona_dias` (2.047 ms), `fn_metas_equipo` (1.920 ms), `fn_rendimiento_serie` (1.422 ms), `fn_costo_estimado_resumen`
+(749 ms) y `fn_observatorio_tienda` (541 ms). Mismo arreglo, cada una con su medición.
