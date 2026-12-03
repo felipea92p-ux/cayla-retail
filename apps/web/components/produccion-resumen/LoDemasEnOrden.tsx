@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Eye, Minus, TriangleAlert } from "lucide-react";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { FilasDeMas } from "@/components/ui/VerMas";
@@ -9,7 +9,7 @@ import type { ClaveDeRecuadro, Recuadro } from "@/lib/produccion-en-orden";
 
 // «Lo demás está en orden» (versión C de la maqueta, Felipe 2026-11-26): lo que antes eran secciones enteras del Resumen, en una fila de recuadros de dos líneas. Un recuadro lleva a su
 // pantalla (órdenes, pagos) o DESPLIEGA su detalle en el lugar (telas, modelos, para vigilar): nada se pierde, pero no se lee si no se pide. Qué dice cada uno lo decide
-// `lib/produccion-en-orden.ts`; los detalles los dibuja el servidor y llegan hechos (`paneles`): esto solo guarda cuál está abierto (uno a la vez).
+// `lib/produccion-en-orden.ts`; los detalles llegan hechos (`paneles`): esto guarda cuál está abierto (uno a la vez) y cuáles ya se abrieron alguna vez.
 
 const LENTE: Record<Recuadro["tono"], string> = { bien: "bg-verde/15 text-verde", atencion: "bg-ambar/15 text-ambar", neutro: "vd-lente text-tenue" };
 
@@ -33,6 +33,12 @@ function Texto({ r }: { r: Recuadro }) {
 
 const CARA = "card-cayla flex w-full items-center gap-3 px-4 py-3.5 text-left";
 
+/** ¿Este detalle ya se abrió alguna vez? Un detalle pesado (la tabla de «Los demás modelos», casi todo el catálogo) lo pregunta con `usePanelYaAbierto` y no se
+ *  dibuja hasta entonces: llega plegado y, si nadie lo abre, no tiene por qué armarse. Una vez abierto se queda armado (cerrarlo y abrirlo no lo vuelve a dibujar). Los
+ *  detalles livianos no preguntan y se dibujan con la página, como siempre (así el buscador del navegador los encuentra plegados). */
+const PanelYaAbierto = createContext(true);
+export const usePanelYaAbierto = () => useContext(PanelYaAbierto);
+
 /** El ancla de la guía de cada recuadro (ADR-0389). Órdenes y telas conservan la de la sección que resumen («Lo que ya se está fabricando», «¿Alcanza la tela?»). */
 const ANCLA: Record<ClaveDeRecuadro, { guia: string }> = {
   ordenes: { guia: "prod-resumen.hoy" },
@@ -44,6 +50,11 @@ const ANCLA: Record<ClaveDeRecuadro, { guia: string }> = {
 
 export function LoDemasEnOrden({ id, titulo, recuadros, paneles }: { /** El `id` del bloque: a él baja un «y N más» de modelos de «Por resolver». */ id: string; titulo: string; recuadros: readonly Recuadro[]; /** El detalle que despliega cada recuadro, ya dibujado por el servidor. */ paneles: Partial<Record<ClaveDeRecuadro, ReactNode>> }) {
   const [abierto, setAbierto] = useState<ClaveDeRecuadro | null>(null);
+  const [yaAbiertos, setYaAbiertos] = useState<ReadonlySet<ClaveDeRecuadro>>(() => new Set());
+  const alternar = (clave: ClaveDeRecuadro) => {
+    setAbierto((a) => (a === clave ? null : clave));
+    setYaAbiertos((vistos) => (vistos.has(clave) ? vistos : new Set(vistos).add(clave)));
+  };
   const base = useId();
   const idDe = (clave: ClaveDeRecuadro) => `${base}-${clave}`;
   const queDespliegan = recuadros.filter((r) => r.despliega && paneles[r.clave]);
@@ -67,7 +78,7 @@ export function LoDemasEnOrden({ id, titulo, recuadros, paneles }: { /** El `id`
               data-guia={ANCLA[r.clave].guia}
               aria-expanded={abierto === r.clave}
               aria-controls={idDe(r.clave)}
-              onClick={() => setAbierto((a) => (a === r.clave ? null : r.clave))}
+              onClick={() => alternar(r.clave)}
               className={`${CARA} mov-boton cursor-pointer`}
             >
               <Marca r={r} />
@@ -86,7 +97,9 @@ export function LoDemasEnOrden({ id, titulo, recuadros, paneles }: { /** El `id`
       <div>
         {queDespliegan.map((r) => (
           <FilasDeMas key={r.clave} abierto={abierto === r.clave} id={idDe(r.clave)}>
-            <div className="pt-2 pb-1">{paneles[r.clave]}</div>
+            <div className="pt-2 pb-1">
+              <PanelYaAbierto.Provider value={yaAbiertos.has(r.clave)}>{paneles[r.clave]}</PanelYaAbierto.Provider>
+            </div>
           </FilasDeMas>
         ))}
       </div>
