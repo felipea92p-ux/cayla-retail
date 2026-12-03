@@ -9,4 +9,4 @@
       `"tickets_abiertos"` de `scripts/datos/aviario.mjs` (hoy no se puede: el volcado todavía la tiene y el CI pediría su pájaro).
 - [ ] **La verificación de pagos web no tiene flujo:** las columnas y los candados existen, pero ninguna función deja un Yape de la tienda «por
       verificar» ni lo aprueba. Si se construye, empieza por esas columnas; si se descarta, se retiran como los tickets.
-- [ ] **`20261203174000` de #2089** sigue sin pegar en producción: va antes de fusionar ese PR.
+- [x] **`20261203174000` de #2089** pegada en producción el 2026-12-03 (registrada como `claure_de_una_pasada_en_demanda_y_motor`).
