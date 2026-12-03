@@ -177,6 +177,9 @@ lo anotado «sin registrar» —sin sede, porque ahí la sede filtrada es la de 
 | Demanda, Tienda AQP | 388 ms | 274 ms |
 | Demanda, Tienda LIM (aliada) | 166 ms | 105 ms |
 
+**En producción desde el 2026-12-03** (con el OK de Felipe; allá `20261203205534`). Las funciones reales, recién pegadas y como líder: motor de
+la red 311 ms, demanda de Trujillo 455 ms.
+
 **Cómo se comprobó en local.** `pnpm pruebas:lineas-de-claure`, casos 5a–5d: la demanda de Lima y de Trujillo y el motor de toda la red salen
 con el mismo md5 con el cambio y sin él (el «sin» se arma con `sqlDeshacer` y devuelve el md5 de main), cambian sin CLAURE ligada (control) y la
 migración se vuelve a pegar sin cambiar nada. Las cuatro suites que deshacen migraciones viejas de estas funciones (`claure_analisis_y_motores`,
