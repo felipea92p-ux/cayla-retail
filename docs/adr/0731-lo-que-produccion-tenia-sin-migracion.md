@@ -38,6 +38,6 @@ otra cosa.
 ## Consecuencias
 
 - Con las dos pegadas, la deriva diaria queda solo con lo de `CONOCIDAS` (cuando main tenga `20261203210000`).
-- El aviario sigue contando `tickets_abiertos` hasta que se refresque el volcado; entonces se quita de `scripts/datos/aviario.mjs`.
+- El volcado de `docs/datos/generado/` se refrescó el mismo día: ya no tiene `tickets_abiertos`, y el aviario tampoco.
 - **Se rompe si** alguien vuelve a crear en producción una tabla o una función a mano: la deriva lo ve al día siguiente, pero nada lo
   impide. La regla sigue siendo que todo nace en una migración.

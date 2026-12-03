@@ -5,8 +5,9 @@
       lo que entró y `cerrar_produccion_con_motivo`. En producción ya está: pegarla no cambia nada. Las 8 piezas dan la misma huella que allá.
 - [x] **`20261203211000` (retirar `tickets_abiertos`) pegada en producción** el 2026-12-03 con el OK de Felipe: la tabla, sus cinco
       funciones y el disparador de `ventas` ya no existen; los otros 12 disparadores de `ventas` y `tickets_compartidos` siguen.
-- [ ] **Después de pegarla:** refrescar el volcado (`docs/datos/generado/COMO-REFRESCAR.md`), `pnpm datos:generar:produccion`, y quitar
-      `"tickets_abiertos"` de `scripts/datos/aviario.mjs` (hoy no se puede: el volcado todavía la tiene y el CI pediría su pájaro).
+- [x] **Volcado refrescado** el 2026-12-03 (2370 huellas iguales a producción, 372 relaciones, 2318 funciones): sin `tickets_abiertos`,
+      con lo de 20261127150000, 20261130142000 y 20261130161000. `tickets_abiertos` sale del aviario; `pedido_web_prorrogas` (ADR-0724)
+      entra con el pájaro de los pedidos web. Todo lo nuevo del volcado tiene su migración en el repo.
 - [ ] **La verificación de pagos web no tiene flujo:** las columnas y los candados existen, pero ninguna función deja un Yape de la tienda «por
       verificar» ni lo aprueba. Si se construye, empieza por esas columnas; si se descarta, se retiran como los tickets.
 - [x] **`20261203174000` de #2089** pegada en producción el 2026-12-03 (registrada como `claure_de_una_pasada_en_demanda_y_motor`).
