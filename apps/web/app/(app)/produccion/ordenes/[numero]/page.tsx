@@ -7,6 +7,7 @@ import { cifrasDeLaOrden, fraseDeLaOrden, pasosAgregables, puedeCambiarQuien, pu
 import { hoyLima } from "@/lib/fechas-lima";
 import { getTasaDelTaller } from "@/lib/costo-con-taller";
 import { getSegundasDeOrden } from "@/lib/destino-segundas";
+import { hayQueLeerSegundas } from "@/lib/destino-segundas-reglas";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { ResumenSede } from "@/components/ui/ResumenSede";
 import { Volver } from "@/components/ui/Volver";
@@ -66,11 +67,11 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
   const hayPasoQueAgregar = pasosAgregables(datos, { esLider: persona.rol === "lider" }).ofrecidos.length > 0;
   const opciones = datos.fases.some((f) => puedeCambiarQuien(f, datos) || puedeRegistrarQuien(f, datos)) || puedeEditarTela || hayPasoQueAgregar ? await getOpcionesNuevaOrden(datos.orden.ubicacionId) : null;
   const edicionDeTela = await getEdicionDeTela(datos, opciones?.datos ?? null, hoy);
-  // ADR-0732: las segundas y su destino (solo si la orden tiene alguna) y la tasa del Taller para «Con el Taller» (solo a quien ve costos; el cargador vuelve a
-  // mirar el permiso de Eficiencia). Las dos son secundarias: si no responden, la página se ve igual, sin el botón ni la fila.
-  const haySegundas = datos.fases.some((f) => f.segundas > 0 || f.porVariante.some((v) => v.fallasSegundas > 0));
+  // ADR-0732: las segundas y su destino (si la orden ya empezó: un destino puede quedar «de más» con 0 segundas hoy, `hayQueLeerSegundas`) y la tasa del Taller
+  // para «Con el Taller» (solo a quien ve costos; el cargador vuelve a mirar el permiso de Eficiencia). Las dos son secundarias: si no responden, la página se ve
+  // igual, sin el botón ni la fila.
   const [lecturaSegundas, tasa] = await Promise.all([
-    haySegundas ? getSegundasDeOrden(datos.orden.id) : Promise.resolve({ segundas: null, falla: null }),
+    hayQueLeerSegundas(datos.fases) ? getSegundasDeOrden(datos.orden.id) : Promise.resolve({ segundas: null, falla: null }),
     datos.permisos.veCostos ? getTasaDelTaller({ tallerId: datos.orden.ubicacionId }) : Promise.resolve(null),
   ]);
 

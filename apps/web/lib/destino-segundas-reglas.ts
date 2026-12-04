@@ -181,6 +181,18 @@ export function botonDeSegundas(s: Pick<SegundasDeOrden, "total" | "porDecidir" 
   return "Destino de las segundas";
 }
 
+/** Lo que la página sabe de cada fase sin pedir las segundas (`FasePagina`, sin importarla: estas reglas no dependen de la página). */
+type FaseParaSegundas = { empezada: boolean; hechas: number; salieron: number; segundas: number; porVariante: readonly { fallasSegundas: number }[] };
+
+/**
+ * ¿La página de la orden pide sus segundas (`getSegundasDeOrden`)? Si la orden ya empezó, aunque hoy no tenga ninguna: una vuelta anulada o una falla
+ * deshecha DESPUÉS de anotar el destino dejan 0 segundas con la anotación viva («Hay 1 anotada de más»), y solo la hoja deja deshacerla. Mirar solo las
+ * segundas de hoy escondía el botón (/chaos 2026-12-03, semilla 2093). Una orden que no empezó no puede tener ni segundas ni destinos: no se pregunta.
+ */
+export function hayQueLeerSegundas(fases: readonly FaseParaSegundas[]): boolean {
+  return fases.some((f) => f.empezada || f.hechas > 0 || f.salieron > 0 || f.segundas > 0 || f.porVariante.some((v) => v.fallasSegundas > 0));
+}
+
 /** Lo anotado de más, en una frase que dice qué hacer. `null` si no hay. */
 export function avisoDeMas(deMas: number): string | null {
   if (deMas <= 0) return null;

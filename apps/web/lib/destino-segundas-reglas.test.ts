@@ -23,6 +23,7 @@ import {
   type BorradorDestino,
   type DestinoSegunda,
   botonDeSegundas,
+  hayQueLeerSegundas,
 } from "./destino-segundas-reglas";
 
 // La hoja «Destino de las segundas» (ADR-0732, decisión 5). Lo de la base (cuenta, candados, token, permisos) lo prueba
@@ -294,5 +295,30 @@ describe("el botón de la orden que abre la hoja", () => {
   });
   it("si una vuelta se anuló después de anotar, lo anotado sigue a la vista para deshacerlo", () => {
     expect(botonDeSegundas({ ...base, total: 0, porDecidir: 0, anotaciones: [{} as never] })).toBe("Destino de las segundas");
+  });
+});
+
+describe("cuándo la página de la orden pide las segundas", () => {
+  const fase = (o: Partial<{ empezada: boolean; hechas: number; salieron: number; segundas: number; fallas: number }> = {}) => ({
+    empezada: o.empezada ?? false,
+    hechas: o.hechas ?? 0,
+    salieron: o.salieron ?? 0,
+    segundas: o.segundas ?? 0,
+    porVariante: [{ fallasSegundas: o.fallas ?? 0 }],
+  });
+  it("una orden que no empezó no las pide: no puede tener segundas ni destinos", () => {
+    expect(hayQueLeerSegundas([fase(), fase()])).toBe(false);
+  });
+  it("con segundas de la maquila o del Taller, las pide", () => {
+    expect(hayQueLeerSegundas([fase({ empezada: true, salieron: 10, segundas: 1 })])).toBe(true);
+    expect(hayQueLeerSegundas([fase({ empezada: true, hechas: 9, fallas: 1 })])).toBe(true);
+  });
+  // /chaos 2026-12-03, semilla 2093: destino anotado y después la vuelta anulada. Hoy hay 0 segundas, pero la anotación sigue viva («1 de más»)
+  // y solo la hoja deja deshacerla. Si la página no las pide, no hay botón y nadie la ve.
+  it("con la vuelta anulada después de anotar el destino (0 segundas hoy), igual las pide", () => {
+    expect(hayQueLeerSegundas([fase({ empezada: true, hechas: 10 }), fase({ empezada: true, salieron: 10 })])).toBe(true);
+  });
+  it("con la falla del Taller deshecha después de anotar, también", () => {
+    expect(hayQueLeerSegundas([fase({ empezada: true, hechas: 9 })])).toBe(true);
   });
 });
