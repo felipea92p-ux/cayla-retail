@@ -201,7 +201,7 @@ export function ProveedorProduccionModal({
                 aria-pressed={rubro === r.valor}
                 title={r.ayuda}
                 onClick={() => setRubro(r.valor)}
-                className="rounded-full border border-tinta/15 px-3.5 py-1.5 text-sm text-tinta/80 outline-none transition-colors hover:border-tinta focus-visible:outline focus-visible:outline-2 focus-visible:outline-rojo/60 aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-crema"
+                className="area-dedo rounded-full border border-tinta/15 px-3.5 py-1.5 text-sm text-tinta/80 outline-none transition-colors hover:border-tinta focus-visible:outline focus-visible:outline-2 focus-visible:outline-rojo/60 aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-crema"
               >
                 {r.etiqueta}
               </button>
@@ -286,7 +286,7 @@ export function ProveedorProduccionModal({
                     type="button"
                     aria-pressed={billeteras.includes(b)}
                     onClick={() => alternarBilletera(b)}
-                    className="h-9 rounded-md border border-tinta/15 px-3 text-sm text-tinta/80 outline-none transition-colors hover:border-tinta focus-visible:outline focus-visible:outline-2 focus-visible:outline-rojo/60 aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-crema"
+                    className="area-dedo h-9 rounded-md border border-tinta/15 px-3 text-sm text-tinta/80 outline-none transition-colors hover:border-tinta focus-visible:outline focus-visible:outline-2 focus-visible:outline-rojo/60 aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-crema"
                   >
                     {ETIQUETA_BILLETERA[b]}
                   </button>

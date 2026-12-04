@@ -23,7 +23,9 @@
     .pildora-filtro-boton,
     .enlace-ver,
     .boton-compacto,
-    .vidrio-pestanas > button
+    .vidrio-pestanas > button,
+    .segmentado-cayla,
+    .segmento-campo__op
   ) {
     min-height: 44px;
   }
@@ -45,11 +47,12 @@
   }
 
   /* `pildora-cayla` solo si se toca (botón o enlace): una píldora de texto no debe quitarle el toque a la de al lado. Las píldoras
-     conservan su dibujo de 32 px (crecer cambiaría el alto de filas densas, como Roles o Ajustar stock). */
-  :is(.area-dedo, .marco-yo-salir, .pv-talla, .interruptor, .btn-enlace, .fin-eerr-celda, .fin-etq-select, .pildora-filtro-quitar, .buscador-borrar, :where(button, a).pildora-cayla) {
+     conservan su dibujo de 32 px (crecer cambiaría el alto de filas densas, como Roles o Ajustar stock). El filtro puesto de un vacío
+     (`vacio-filtro`, 28 px) hace lo mismo: se quita de un toque y medía 28 (2026-12-04). */
+  :is(.area-dedo, .marco-yo-salir, .pv-talla, .interruptor, .btn-enlace, .fin-eerr-celda, .fin-etq-select, .pildora-filtro-quitar, .buscador-borrar, .vacio-filtro, :where(button, a).pildora-cayla) {
     position: relative;
   }
-  :is(.area-dedo, .marco-yo-salir, .pv-talla, .interruptor, .btn-enlace, .fin-eerr-celda, .fin-etq-select, .pildora-filtro-quitar, .buscador-borrar, :where(button, a).pildora-cayla)::after {
+  :is(.area-dedo, .marco-yo-salir, .pv-talla, .interruptor, .btn-enlace, .fin-eerr-celda, .fin-etq-select, .pildora-filtro-quitar, .buscador-borrar, .vacio-filtro, :where(button, a).pildora-cayla)::after {
     content: "";
     position: absolute;
     top: 50%;
