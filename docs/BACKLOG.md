@@ -4474,11 +4474,14 @@ huecos son de alcance, no de correctitud.
       `iniciar_traslado`/`cerrar_caja` (ver sección "Ventas: primeras pruebas
       automatizadas de `registrar_venta`" más abajo), todavía no le tocó el turno a este
       RPC.
-- [ ] **D-45 (`docs/datos/DECISIONES-2026-09-12.md:275`, costeo del inventario) sigue
+- [x] **D-45 (`docs/datos/DECISIONES-2026-09-12.md:275`, costeo del inventario) sigue
       listada como abierta pese a que ya se resolvió en código** (promedio ponderado,
       `20260916090000_costo_promedio_ponderado.sql`, confirmado en producción hoy) — el
       documento de decisiones nunca se actualizó para cerrarla. Corregir la tabla de
       "Decisiones que quedaron abiertas" en ese archivo.
+      *Hecho el 2026-12-04 (rama `claude/jovial-stonebraker-d69b26`): el acta, el roadmap y
+      los módulos de `docs/datos/` dicen que D-45 se cerró el 2026-09-16 (ADR-0067). Detalle en
+      `docs/backlog/2026-12-04-jovial-stonebraker-d69b26.md`.*
 
 ---
 
