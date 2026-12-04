@@ -25,7 +25,8 @@ import Link from "next/link";
    estaba la vuelta. Antes convivían tres caras (la línea de 11 px en
    versalitas, el botón «← Clientes» y esta flecha).
    · Con el dedo (pointer: coarse) la zona que responde llega a 44 px con
-     un ::after invisible, sin que el círculo crezca.
+     un ::after invisible, sin que el círculo crezca. Son 6 px y no 5: el
+     ::after se mide desde adentro del borde (32 + 2 × 6 = 44; con 5 medía 42).
    · Lleva `data-pieza="volver"`: así la encuentran las fotos de /unificar sin confundirla con otra × que diga «Volver».
    · Con `onClick` (sin `href`) es un <button>: la vuelta que cierra un
      estado de la misma pantalla (el flujo de Cambios y Devoluciones, la
@@ -34,7 +35,7 @@ import Link from "next/link";
    ==================================================================== */
 
 const CLASES =
-  "group relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-sand bg-papel text-tinta transition-colors hover:border-tinta/40 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:inset-0 after:rounded-full after:content-[''] pointer-coarse:after:-inset-[5px]";
+  "group relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-sand bg-papel text-tinta transition-colors hover:border-tinta/40 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:inset-0 after:rounded-full after:content-[''] pointer-coarse:after:-inset-[6px]";
 
 type Props = {
   /** El nombre de la pantalla a la que vuelve, tal como lo dice el menú («Facturas de proveedor»). */

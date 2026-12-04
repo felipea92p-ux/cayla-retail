@@ -128,7 +128,8 @@ export function ServiciosYTarifas({
                   <div key={`${t.proveedorId}-${t.fase}`} role="row" className={fila(PLANTILLA, "text-sm")}>
                     {/* Ancho: el nombre va solo en la primera fase del servicio (las demás lo traen para el lector). Apilada, cada fila lleva su nombre: ya no hay una columna que lo sostenga. */}
                     <span className={celda("izq", "text-tinta")} title={s.nombre}>
-                      <span className={i === 0 ? undefined : "@min-[1056px]:sr-only"}>{s.nombre}</span>
+                      {/* Apilada (celular), el nombre baja de línea: cortado a 22 letras, dos servicios del mismo taller de bordado se leían igual. */}
+                      <span className={`whitespace-normal break-words @min-[1056px]:whitespace-nowrap ${i === 0 ? "" : "@min-[1056px]:sr-only"}`}>{s.nombre}</span>
                       {!s.activo && <span className={`ml-2 align-middle ${i === 0 ? "" : "@min-[1056px]:hidden"}`}><Chip tono="apagado">Archivado</Chip></span>}
                     </span>
                     {/* Ancho: `contents`, y cada dato es una columna de la fila. Apilada: una línea de datos bajo el nombre, que baja sola si no cabe. */}

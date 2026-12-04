@@ -240,7 +240,8 @@ export function PorPagarProduccionPanel({
               {deuda.slice(0, 8).map((f) => (
                 <li key={`${f.origen}-${f.proveedorId}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-tinta/10 py-2 text-sm last:border-b-0">
                   <span className="min-w-0">
-                    <span className="truncate text-tinta">{f.proveedor}</span>
+                    {/* Baja de línea, nunca `truncate`: en un <span> en línea el «…» no corta, y un nombre largo ensanchaba la página a 442 px en el celular. */}
+                    <span className="break-words text-tinta">{f.proveedor}</span>
                     <span className="ml-2 align-middle">
                       <Chip tono="neutro">{f.origen === "produccion" ? "Producción" : "Compras"}</Chip>
                     </span>

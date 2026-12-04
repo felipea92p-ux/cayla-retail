@@ -375,7 +375,7 @@ describe("las fases", () => {
   it("textoDeFase: hecha, afuera, pendiente", () => {
     const lineaTiempo = p.lineaDeTiempo;
     expect(textoDeFase(corte, { previa: null, terminoEl: cuandoTerminoLaFase("corte", lineaTiempo), totalPlan: 48 })).toEqual({ cifra: "48", de: "de 48", detalle: "Hecha el jue 15 oct" });
-    expect(textoDeFase(costura, { previa: corte, terminoEl: null, totalPlan: 48 })).toEqual({ cifra: "0", de: "de 48 de vuelta", detalle: "48 afuera con Confecciones del Norte · prometido mié 21 oct" });
+    expect(textoDeFase(costura, { previa: corte, terminoEl: null, totalPlan: 48 })).toEqual({ cifra: "0", de: "de 48 de vuelta", detalle: "48 afuera · prometido mié 21 oct" });
     expect(textoDeFase(acabado, { previa: costura, terminoEl: null, totalPlan: 48 })).toEqual({ cifra: "0", de: "de 48", detalle: "Empieza cuando termine Costura" });
   });
   it("textoDeFase: en el Taller a medias, y lo que ya puede entrar de la fase anterior", () => {
@@ -387,7 +387,7 @@ describe("las fases", () => {
     expect(textoDeFase({ ...acabado, entrada: 20 }, { previa: costura, terminoEl: null, totalPlan: 50 }).detalle).toBe("Ya pueden entrar 20 de Costura");
   });
   it("textoDeFase: un servicio antes de salir, con segundas y faltantes después de volver", () => {
-    expect(textoDeFase({ ...costura, estado: "pendiente", empezada: false, afuera: 0, salieron: 0, entrada: 48, hechas: 0 }, { previa: corte, terminoEl: null, totalPlan: 48 }).detalle).toBe("48 prendas listas para mandar a Confecciones del Norte");
+    expect(textoDeFase({ ...costura, estado: "pendiente", empezada: false, afuera: 0, salieron: 0, entrada: 48, hechas: 0 }, { previa: corte, terminoEl: null, totalPlan: 48 }).detalle).toBe("48 prendas listas para mandar");
     const volvio = textoDeFase({ ...costura, estado: "hecha", hechas: 46, segundas: 1, faltantes: 1, afuera: 0, salieron: 48 }, { previa: corte, terminoEl: "2026-10-20T20:00:00+00:00", totalPlan: 48 });
     expect(volvio).toEqual({ cifra: "46", de: "de 48", detalle: "Hecha el mar 20 oct · 1 segunda · 1 faltante" });
   });
@@ -497,7 +497,7 @@ describe("las fases", () => {
 describe("la tela", () => {
   it("alcanza o faltan N: lo que queda en el estante contra lo que falta usar", () => {
     const filas = filasDeTela(orden().insumos);
-    expect(filas[0]).toMatchObject({ id: "i-1", nombre: "Gabardina · negro", plan: "36 m", usado: "35 m", saldo: "20 m", alcanza: true, faltan: null, detalle: "1.5 m por prenda" });
+    expect(filas[0]).toMatchObject({ id: "i-1", nombre: "Gabardina · negro", plan: "36 m", usado: "35 m", saldo: "20 m", alcanza: true, faltan: null, detalle: "1.5 m por prenda", porColor: false });
     expect(filas[1]).toMatchObject({ nombre: "Botón", plan: "96 und", alcanza: true });
     const justa = filasDeTela(orden().insumos.map((i) => ({ ...i, usado: 0, saldo: 30 })));
     expect(justa[0]).toMatchObject({ alcanza: false, faltan: "6 m" });
@@ -527,6 +527,8 @@ describe("la tela", () => {
     const dosColores = [deUnColor, { ...boton, id: "pi-b", colorCodigo: "NEG", colorNombre: "Negro" }];
     expect(filasDeTela(dosColores)).toHaveLength(1);
     expect(filasDeTela(dosColores)[0].detalle).toContain("beige");
+    // Repartido entre colores, el detalle sí se muestra en la orden (el consumo por prenda de un color, no).
+    expect(filasDeTela(dosColores)[0].porColor).toBe(true);
   });
   it("una tela y un avío son dos filas", () => {
     expect(filasDeTela(orden().insumos).map((f) => f.nombre)).toEqual(["Gabardina · negro", "Botón"]);
@@ -640,7 +642,7 @@ describe("anotadoDelPaso (ADR-0586, actividad 3: corregir desde el paso)", () =>
     expect(resto).toEqual([]);
     expect(terminado.corregible).toMatchObject({ faseClave: "corte", dia: "2026-10-15" });
     expect(terminado.ids).toEqual(lineaDeTiempoAgrupada(p, "2026-10-16")[1].entradas[0].ids);
-    expect(filaDelPaso(terminado)).toEqual({ que: "Terminó", cuando: `jue 15 oct, ${terminado.hora}`, quien: "Rosa", cuanto: "48 prendas", detalle: "Negro 24 · Caqui 24", fija: null });
+    expect(filaDelPaso(terminado)).toEqual({ que: "Terminó", cuando: `jue 15 oct, ${terminado.hora}`, cuanto: "48 prendas", detalle: "Negro 24 · Caqui 24", fija: null });
   });
 
   it("un «Terminé» con una talla deshecha ya no está vivo y sale; una Salida que la base no deja anular se queda, sin lápiz y con su porqué", () => {
@@ -650,14 +652,14 @@ describe("anotadoDelPaso (ADR-0586, actividad 3: corregir desde el paso)", () =>
     const [salida, ...resto] = anotadoDelPaso(faseDeLaOrden(sinAnular, "costura"), sinAnular, "2026-10-16");
     expect(resto).toEqual([]);
     expect(salida.anulable).toBeNull();
-    expect(filaDelPaso(salida)).toMatchObject({ que: "Salida", fija: "Ya no se anula: sus prendas ya volvieron. Si la vuelta estaba mal, anula primero la vuelta." });
+    expect(filaDelPaso(salida)).toMatchObject({ que: "Salida", fija: "Ya no se anula: primero anula su vuelta." });
   });
 
   it("una Vuelta viva que ya no se anula dice que el paso siguiente ya la usó; una anulada sale de la lista", () => {
     const p = orden({ linea_de_tiempo: [evento({ id: "v-1", tipo: "vuelta", anulable: false }), evento({ id: "v-2", tipo: "vuelta", anulable: false, anulada: true, cuando: "2026-10-16T15:00:00+00:00" })] });
     const lista = anotadoDelPaso(faseDeLaOrden(p, "costura"), p, "2026-10-16");
     expect(lista.map((e) => e.ids[0])).toEqual(["v-1"]);
-    expect(filaDelPaso(lista[0]).fija).toBe("Ya no se anula: el paso siguiente ya usó estas prendas.");
+    expect(filaDelPaso(lista[0]).fija).toBe("Ya no se anula: el paso siguiente ya las usó.");
   });
 
   it("el porqué de «ya no se anula» es el único motivo que la base tiene para una salida o una vuelta viva (20261015160000)", () => {

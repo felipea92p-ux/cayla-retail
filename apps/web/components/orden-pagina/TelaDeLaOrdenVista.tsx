@@ -98,42 +98,35 @@ export function TelaDeLaOrdenVista({ datos, edicion = null, edicionFalla = false
               <span className={celda("izq", "whitespace-normal")}>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-tinta">
                   {f.nombre}
-                  {f.tipo === "avio" && (
-                    <Chip versalitas={false} title="Un avío: botones, cierres, etiquetas o hilo">
-                      Avío
-                    </Chip>
-                  )}
                   {f.tipo === "tela" && f.complemento && (
                     <Chip versalitas={false} title="Forro u otra tela: se pide y se descuenta aparte y cuesta como cualquier material, pero no es la tela del modelo">
                       Complemento
                     </Chip>
                   )}
                 </span>
-                {f.detalle && <span className="op-sub">{f.detalle}</span>}
-                <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                  {f.porAnotar ? (
+                {/* Solo lo necesario (Felipe 2026-12-04): el chip sale cuando algo falta o depende de un pedido; «Anotada» y «Alcanza» son lo normal y no se
+                    escriben. Cuánto lleva cada color sí se ve; el consumo por prenda vive en «Ficha del modelo». Lo que reservan otras órdenes, solo cuando hace faltar. */}
+                {f.porColor && f.detalle && <span className="op-sub">{f.detalle}</span>}
+                {f.porAnotar ? (
+                  <span className="mt-1.5 flex">
                     <Chip tono="ambar" versalitas={false}>
                       Falta anotar
                     </Chip>
-                  ) : f.yaCortada ? (
-                    <Chip tono="verde" versalitas={false}>
-                      Anotada
-                    </Chip>
-                  ) : !f.alcanza ? (
+                  </span>
+                ) : f.yaCortada ? null : !f.alcanza ? (
+                  <span className="mt-1.5 flex">
                     <Chip tono="ambar" versalitas={false}>
                       Faltan {f.faltan}
                     </Chip>
-                  ) : f.conLoQueViene ? (
+                  </span>
+                ) : f.conLoQueViene ? (
+                  <span className="mt-1.5 flex">
                     <Chip tono="pizarra" versalitas={false}>
                       Alcanza si llega lo pedido
                     </Chip>
-                  ) : (
-                    <Chip tono="neutro" versalitas={false}>
-                      Alcanza
-                    </Chip>
-                  )}
-                </span>
-                {f.reservadoPorOtras && <span className="op-sub">{f.reservadoPorOtras}</span>}
+                  </span>
+                ) : null}
+                {f.reservadoPorOtras && !f.alcanza && !f.yaCortada && <span className="op-sub">{f.reservadoPorOtras}</span>}
                 {f.pedidos.map((p) => (
                   <span key={p} className="op-sub">
                     En camino: {p}
@@ -146,8 +139,16 @@ export function TelaDeLaOrdenVista({ datos, edicion = null, edicionFalla = false
                 {f.saldo}
                 {f.porAnotar && <span className="op-sub">sin descontar el corte</span>}
               </span>
+              {/* Cada cifra va con su unidad: «15.1» y «m» no se separan en dos líneas en el celular. */}
               <span className="op-sub @min-[28rem]:hidden">
-                plan {f.plan} · usado {f.porAnotar ? "por anotar" : f.usado} · en el estante {f.saldo}
+                plan <span className="whitespace-nowrap">{f.plan}</span> · usado <span className="whitespace-nowrap">{f.porAnotar ? "por anotar" : f.usado}</span>
+                {/* El estante solo importa cuando no alcanza (el chip ya lo dice). */}
+                {!f.alcanza && !f.yaCortada && (
+                  <>
+                    {" "}
+                    · en el estante <span className="whitespace-nowrap">{f.saldo}</span>
+                  </>
+                )}
               </span>
             </div>
           ))}

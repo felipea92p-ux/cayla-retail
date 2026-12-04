@@ -26,13 +26,15 @@ export function PideAtencion({ causas }: { causas: CausaRoja[] }) {
       </div>
       {abierto && (
         <Aviso tono="atencion" chico>
-          <ul className="space-y-1">
+          {/* `<Aviso chico>` va dentro de un <p>: un <ul> ahí es HTML inválido y React avisaba de un error de hidratación (OP-000008, 2026-12-04).
+              La lista sigue siendo lista para el lector, con `role`. */}
+          <span role="list" className="block space-y-1">
             {causas.map((c) => (
-              <li key={c.clave}>
+              <span role="listitem" key={c.clave} className="block">
                 <b className="font-medium">{c.titulo}.</b> {c.porque}
-              </li>
+              </span>
             ))}
-          </ul>
+          </span>
         </Aviso>
       )}
     </div>
