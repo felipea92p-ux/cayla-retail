@@ -2,7 +2,7 @@
   "guia": "produccion.ordenes.numero",
   "ruta": "/produccion/ordenes/[numero]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 239,
+  "total": 250,
   "controles": {
     "app/(app)/produccion/ordenes/[numero]/page.tsx": [
       "Volver «/produccion/ordenes»",
@@ -62,6 +62,7 @@
       "button «›»"
     ],
     "components/orden-pagina/AccionesDeLaOrden.tsx": [
+      "Boton «prod-orden.segundas»",
       "Boton «prod-orden.cambiar-plan»",
       "Boton «prod-orden.cambiar-datos»",
       "Boton «prod-orden.cambiar-tipo»",
@@ -105,6 +106,8 @@
     "components/orden-pagina/AnotarVueltaModal.tsx": [
       "SegmentoDeslizante «Qué anotas»",
       "CampoTexto «Qué pasó con lo que no volvió bueno»",
+      "SegmentoDeslizante «Si se le cobran las segundas»",
+      "SegmentoDeslizante «Si se le cobra lo que no volvió»",
       "CampoTexto «N.º de guía»",
       "CampoTexto «Nota»",
       "ComboResponsable «{responsable}»",
@@ -163,6 +166,16 @@
       "CampoTexto «O cuéntalo con tus palabras»",
       "ComboResponsable «{responsable}»",
       "Boton «prod-orden-corregir.eliminar»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
+    ],
+    "components/orden-pagina/DestinoDeSegundasModal.tsx": [
+      "BotonDeshacer «{`Vuelven ${a.cantidad === 1 ? \"una\" : a.cantidad}»",
+      "button «{d.texto}»",
+      "CampoTexto «{guia.etiqueta(\"cantidad\", \"Cuántas\")}»",
+      "CampoTexto «{guia.etiqueta(\"nota\", etiquetaNota(borrador.destino))}»",
+      "ComboResponsable «{responsable}»",
+      "ComboResponsable «{responsable}» #2",
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
     ],

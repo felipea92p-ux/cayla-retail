@@ -3,14 +3,12 @@ import { requirePersonaActualV2 } from "@/lib/persona-actual";
 import { puedeVerProduccion } from "@/lib/produccion-menu";
 import { ProduccionSoloEnTaller } from "@/components/ProduccionSoloEnTaller";
 import { ProduccionSoloLider } from "@/components/ProduccionSoloLider";
-import { getTaller, getOrdenesProduccion } from "@/lib/produccion";
-import { getGastosDelTaller, getPlanillaDelTaller } from "@/lib/eficiencia";
-import { eficienciaDePeriodo, ventanasDePeriodos } from "@/lib/eficiencia-reglas";
-import { diaLima, hoyLima } from "@/lib/fechas-lima";
+import { getTaller } from "@/lib/produccion";
+import { getEficienciaDelTaller } from "@/lib/eficiencia";
 import { EficienciaTallerPanel } from "@/components/EficienciaTallerPanel";
 
 // Eficiencia del Taller (ADR-0133, F7; D-31 y D-33). Solo líder (dinero, planilla) y, como el resto de Producción, solo parado en el Taller. Mide lo que cuesta
-// cada prenda terminada: materiales (órdenes cerradas) + conversión (planilla de Dynamic + gastos generales, entre las prendas buenas). Todo se calcula acá con reglas puras.
+// cada prenda terminada: materiales (órdenes cerradas) + conversión (planilla de Dynamic + gastos generales, entre las prendas buenas). Se lee y se calcula en `getEficienciaDelTaller` (`lib/eficiencia.ts`), con reglas puras.
 export default async function EficienciaPage() {
   const persona = await requirePersonaActualV2();
   if (!puedeVerProduccion(persona)) {
@@ -21,25 +19,12 @@ export default async function EficienciaPage() {
   const taller = await getTaller();
   if (!taller) redirect("/produccion/ordenes");
 
-  const [ordenes, planilla, gastos] = await Promise.all([getOrdenesProduccion(taller.id, { conCostos: true, limite: 400 }), getPlanillaDelTaller(), getGastosDelTaller(taller.id)]);
-  const ordenesEf = ordenes.map((o) => ({
-    id: o.id,
-    referencia: o.referencia,
-    estado: o.estado,
-    esMuestra: o.esMuestra,
-    cerradaEn: diaLima(o.inventariadoEn),
-    fechaEntrega: o.fechaEntrega,
-    cantidadPlan: o.cantidadPlan,
-    cantidadBuenas: o.cantidadBuenas,
-    costoTela: o.costoTela,
-    costoAvios: o.costoAvios,
-    costoMaquila: o.costoMaquila,
-  }));
-  const periodos = ventanasDePeriodos(planilla.periodos, hoyLima()).map((v) => eficienciaDePeriodo(v, ordenesEf, gastos));
+  // La misma lectura y la misma cuenta que la tasa de «Costo con el Taller» (`lib/costo-con-taller.ts`).
+  const { periodos, estadoPlanilla, hayGastos } = await getEficienciaDelTaller(taller.id);
 
   return (
     <div className="space-y-6">
-      <EficienciaTallerPanel sede={persona.ubicacionEtiqueta} periodos={periodos} estadoPlanilla={planilla.estado} hayGastos={gastos.length > 0} />
+      <EficienciaTallerPanel sede={persona.ubicacionEtiqueta} periodos={periodos} estadoPlanilla={estadoPlanilla} hayGastos={hayGastos} />
     </div>
   );
 }

@@ -5,6 +5,9 @@ import { puedeVerProduccion } from "@/lib/produccion-menu";
 import { getEdicionDeTela, getOrdenProduccionPagina, sePuedeEditarLaTela } from "@/lib/orden-pagina";
 import { cifrasDeLaOrden, fraseDeLaOrden, pasosAgregables, puedeCambiarQuien, puedeRegistrarQuien } from "@/lib/orden-pagina-reglas";
 import { hoyLima } from "@/lib/fechas-lima";
+import { getTasaDelTaller } from "@/lib/costo-con-taller";
+import { getSegundasDeOrden } from "@/lib/destino-segundas";
+import { hayQueLeerSegundas } from "@/lib/destino-segundas-reglas";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { ResumenSede } from "@/components/ui/ResumenSede";
 import { Volver } from "@/components/ui/Volver";
@@ -67,11 +70,19 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
   const opciones = datos.fases.some((f) => puedeCambiarQuien(f, datos) || puedeRegistrarQuien(f, datos)) || puedeEditarTela || hayPasoQueAgregar ? await getOpcionesNuevaOrden(datos.orden.ubicacionId) : null;
   // El precio del Taller (ADR-0733): solo de un lote ya guardado en el almacén y para quien ve sus costos (la misma puerta de `fn_precio_taller_contexto`).
   const conPrecio = datos.orden.estado === "terminada" && !datos.orden.esMuestra && datos.permisos.veCostos;
-  const [edicionDeTela, precio] = await Promise.all([getEdicionDeTela(datos, opciones?.datos ?? null, hoy), conPrecio ? getPrecioDelTaller(datos.orden.id) : null]);
+  // ADR-0732: las segundas y su destino (si la orden ya empezó: un destino puede quedar «de más» con 0 segundas hoy, `hayQueLeerSegundas`) y la tasa del Taller
+  // para «Con el Taller» (solo a quien ve costos; el cargador vuelve a mirar el permiso de Eficiencia). Las tres lecturas de al lado son secundarias: si no
+  // responden, la página se ve igual, sin el botón ni la fila.
+  const [edicionDeTela, precio, lecturaSegundas, tasa] = await Promise.all([
+    getEdicionDeTela(datos, opciones?.datos ?? null, hoy),
+    conPrecio ? getPrecioDelTaller(datos.orden.id) : Promise.resolve(null),
+    hayQueLeerSegundas(datos.fases) ? getSegundasDeOrden(datos.orden.id) : Promise.resolve({ segundas: null, falla: null }),
+    datos.permisos.veCostos ? getTasaDelTaller({ tallerId: datos.orden.ubicacionId }) : Promise.resolve(null),
+  ]);
 
   return (
     <div className="op-pagina space-y-6">
-      <EncabezadoPagina sede={persona.ubicacionEtiqueta} titulo={datos.orden.numeroTexto} subtitulo={fraseDeLaOrden(datos.orden)} volver={volver} acciones={<AccionesDeLaOrden datos={datos} edicion={edicionDeTela.datos} esLider={persona.rol === "lider"} />}>
+      <EncabezadoPagina sede={persona.ubicacionEtiqueta} titulo={datos.orden.numeroTexto} subtitulo={fraseDeLaOrden(datos.orden)} volver={volver} acciones={<AccionesDeLaOrden datos={datos} edicion={edicionDeTela.datos} esLider={persona.rol === "lider"} segundas={lecturaSegundas.segundas} />}>
         <ResumenSede
           sede={persona.ubicacionEtiqueta}
           cifras={[
@@ -91,14 +102,14 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
         izquierda={
           <>
             <TelaDeLaOrdenVista datos={datos} edicion={edicionDeTela.datos} edicionFalla={edicionDeTela.falla} />
-            <CostoDeLaOrden datos={datos} />
+            <CostoDeLaOrden datos={datos} tasa={tasa} />
             {precio && <PrecioDelTaller datos={datos} contexto={precio.contexto} falla={precio.falla} />}
           </>
         }
         derecha={
           <>
             <FichaDeLaOrden datos={datos} hoy={hoy} />
-            <LineaDeTiempo datos={datos} hoy={hoy} esLider={persona.rol === "lider"} />
+            <LineaDeTiempo datos={datos} hoy={hoy} esLider={persona.rol === "lider"} destinos={lecturaSegundas.segundas?.anotaciones} />
           </>
         }
       />

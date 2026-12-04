@@ -222,7 +222,8 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
               // Ya se aplica sola en cada tecla: Enter solo evita que envíe el formulario del alta.
               if (e.key === "Enter") e.preventDefault();
             }}
-            className={`h-10 w-[72px] rounded-md border ${rellenoInvalido ? "border-rojo" : "border-borde-control"} vd-hundido px-1.5 text-center text-base font-semibold tabular-nums text-tinta outline-none placeholder:text-tinta/30 ${
+            // En la orden (`solo`), con el dedo crece a 44 px; Nuevo producto queda igual que siempre (lo fija `lib/matriz-cantidades.test.ts`).
+            className={`h-10 w-[72px]${solo ? " pointer-coarse:h-11" : ""} rounded-md border ${rellenoInvalido ? "border-rojo" : "border-borde-control"} vd-hundido px-1.5 text-center text-base font-semibold tabular-nums text-tinta outline-none placeholder:text-tinta/30 ${
               rellenoInvalido ? "focus:border-rojo" : "focus:border-taupe"
             }`}
           />
@@ -391,11 +392,12 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
                             />
                           ) : enCantidades ? (
                             // La orden de producción no lleva − ni +: es una caja para escribir, no un paso de cantidad.
-                            <span
+                            // Es un <label> con `area-dedo`: con el dedo, tocar a 4 px de la caja de 36 también pone el cursor adentro (44 px de toque, sin cambiar el dibujo).
+                            <label
                               className={
                                 invalida
-                                  ? "inline-flex items-center gap-0.5 rounded-sm border border-rojo bg-papel pl-0.5 pr-0.5"
-                                  : "inline-flex items-center gap-0.5 rounded-sm border border-borde-control vd-hundido pl-0.5 pr-0.5 focus-within:border-taupe focus-within:bg-papel"
+                                  ? "area-dedo inline-flex items-center gap-0.5 rounded-sm border border-rojo bg-papel pl-0.5 pr-0.5"
+                                  : "area-dedo inline-flex items-center gap-0.5 rounded-sm border border-borde-control vd-hundido pl-0.5 pr-0.5 focus-within:border-taupe focus-within:bg-papel"
                               }
                             >
                               <input
@@ -404,7 +406,7 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
                                 // Con scroll interno, el encabezado, el «Total» y la columna del color van pegados: la celda enfocada no debe quedar debajo de ellos.
                                 className="w-12 border-0 bg-transparent py-1.5 text-center text-sm tabular-nums text-tinta outline-none placeholder:text-tinta/55 sm:w-14 scroll-mt-14 scroll-mb-12 scroll-ml-32"
                               />
-                            </span>
+                            </label>
                           ) : (
                             <input
                               type="text"

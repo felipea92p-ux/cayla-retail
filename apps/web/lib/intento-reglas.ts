@@ -105,6 +105,19 @@ export function hayQueRevisar(previa: Fase, error: ErrorEscritura): boolean {
   return previa === "incierto" && faseTrasError(error) === "libre";
 }
 
+/** Un envío que quedó en duda (la respuesta se perdió): la foto del formulario al mandarlo (`fotoFormulario`) y lo que la pantalla miraba entonces. */
+export type EnvioEnDuda<T> = { foto: string; fase: T };
+
+/**
+ * Lo que una hoja mira para validar y armar su envío. Tras una respuesta perdida, la pantalla se rehace sola con los datos nuevos (`RefrescoTrasCorte`,
+ * ADR-0411): si la base sí guardó, esos datos ya lo cuentan, y validar contra ellos frenaba el reintento justo cuando la base iba a contestar «ya estaba»
+ * (la vuelta de una orden, /chaos 2026-12-03, semilla 2093: «De Beige · L no hay nada afuera»). Mientras lo escrito no cambie, la hoja sigue mirando lo de
+ * entonces: el reintento sale idéntico, con el mismo token, y la base dice si ya lo tenía. Si la persona cambió algo, es otro envío y se mira lo nuevo.
+ */
+export function vistaDelEnvio<T>(actual: T, enDuda: EnvioEnDuda<T> | null, fotoActual: string): T {
+  return enDuda !== null && enDuda.foto === fotoActual ? enDuda.fase : actual;
+}
+
 /** Lo que responde `fn_resolver_intento`, ya leído. */
 export type Resolucion = { tipo: "hecho"; datos: Record<string, unknown> } | { tipo: "no_llego" };
 

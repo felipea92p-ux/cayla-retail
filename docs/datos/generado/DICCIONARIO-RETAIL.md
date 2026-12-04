@@ -5,9 +5,9 @@
 > «Para qué sirve», que vive en `glosario.json` y este generador respeta.
 >
 > **Origen:** `volcado de producción (retail_*.json)`
-> **Leído el:** 2026-12-03 21:10:01 UTC
-> **Tablas y vistas encontradas:** 372
-> **Funciones en `retail`:** 2318 (las firmas, en `funciones-produccion.txt`)
+> **Leído el:** 2026-12-04 17:55:10 UTC
+> **Tablas y vistas encontradas:** 374
+> **Funciones en `retail`:** 2327 (las firmas, en `funciones-produccion.txt`)
 >
 > El orden sigue los 14 pájaros de `scripts/datos/aviario.mjs`, la única lista de qué
 > pájaro es cada tabla (el índice está en `AVIARIO.md`). Para entender **por qué**
@@ -335,7 +335,7 @@
 
 ### `guias_vistas`
 
-*4 columnas · ~342 filas · permisos por fila **activos***
+*4 columnas · ~345 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -391,7 +391,7 @@
 
 ### `precio_propuestas`
 
-*24 columnas · ~136 filas · permisos por fila **activos***
+*24 columnas · ~149 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -522,7 +522,7 @@
 
 ### `productos`
 
-*25 columnas · ~752 filas · permisos por fila **activos***
+*25 columnas · ~759 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -576,7 +576,7 @@
 
 ### `variantes`
 
-*11 columnas · ~5007 filas · permisos por fila **activos***
+*11 columnas · ~5070 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -700,7 +700,7 @@
 
 ### `producto_fotos`
 
-*7 columnas · ~1841 filas · permisos por fila **activos***
+*7 columnas · ~1848 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -728,7 +728,7 @@
 
 ### `historial_producto_cambios`
 
-*9 columnas · ~12758 filas · permisos por fila **activos***
+*9 columnas · ~12970 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -780,7 +780,7 @@
 
 ### `precios_sede_prenda`
 
-*11 columnas · ~102 filas · permisos por fila **activos***
+*11 columnas · ~106 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -811,7 +811,7 @@
 
 ### `precios_sede_variante`
 
-*11 columnas · ~111 filas · permisos por fila **activos***
+*11 columnas · ~120 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -840,7 +840,7 @@
 
 ### `marcas`
 
-*5 columnas · ~126 filas · permisos por fila **activos***
+*5 columnas · ~128 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -865,7 +865,7 @@
 
 ### `marca_proveedores`
 
-*3 columnas · ~135 filas · permisos por fila **activos***
+*3 columnas · ~137 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -885,7 +885,7 @@
 
 ### `codigos_barras`
 
-*5 columnas · ~5071 filas · permisos por fila **activos***
+*5 columnas · ~5134 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -933,7 +933,7 @@
 
 ### `colores`
 
-*18 columnas · ~195 filas · permisos por fila **activos***
+*18 columnas · ~205 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1218,7 +1218,7 @@
 
 ### `variante_etiquetas`
 
-*3 columnas · ~2067 filas · permisos por fila **activos***
+*3 columnas · ~2062 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1327,7 +1327,7 @@
 
 ### `producto_origen`
 
-*5 columnas · ~751 filas · permisos por fila **activos***
+*5 columnas · ~758 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1344,7 +1344,7 @@
 
 ### `vitrina_productos`
 
-*11 columnas · ~682 filas · permisos por fila **activos***
+*11 columnas · ~689 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1434,7 +1434,7 @@
 
 ### `foto_recortes`
 
-*10 columnas · ~882 filas · permisos por fila **activos***
+*10 columnas · ~889 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1887,7 +1887,7 @@
 
 ### `variantes_nacidas_al_recibir`
 
-*5 columnas · ~716 filas · permisos por fila **activos***
+*5 columnas · ~779 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1957,7 +1957,7 @@
 
 ### `movimientos`
 
-*23 columnas · ~16856 filas · permisos por fila **activos***
+*23 columnas · ~17200 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2003,7 +2003,7 @@
 
 ### `stock`
 
-*6 columnas · ~7950 filas · permisos por fila **activos***
+*6 columnas · ~8039 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2032,7 +2032,7 @@
 
 ### `lotes`
 
-*11 columnas · ~207 filas · permisos por fila **activos***
+*11 columnas · ~214 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2097,7 +2097,7 @@
 
 ### `costo_historial`
 
-*13 columnas · ~1198 filas · permisos por fila **activos***
+*13 columnas · ~1357 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2135,7 +2135,7 @@
 
 ### `prendas_danadas`
 
-*28 columnas · ~38 filas · permisos por fila **activos***
+*28 columnas · ~39 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2227,7 +2227,7 @@
 
 ### `stock_dueno`
 
-*7 columnas · ~98 filas · permisos por fila **activos***
+*7 columnas · ~99 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2516,7 +2516,7 @@
 
 ### `despachos`
 
-*22 columnas · ~37 filas · permisos por fila **activos***
+*22 columnas · ~39 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2595,7 +2595,7 @@
 
 ### `despacho_recibidos`
 
-*18 columnas · ~1156 filas · permisos por fila **activos***
+*18 columnas · ~1298 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2639,7 +2639,7 @@
 
 ### `despacho_salidas`
 
-*17 columnas · ~176 filas · permisos por fila **activos***
+*17 columnas · ~201 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2675,7 +2675,7 @@
 
 ### `despacho_conteos`
 
-*14 columnas · ~270 filas · permisos por fila **activos***
+*14 columnas · ~287 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2814,7 +2814,7 @@
 
 ### `despachos_sin_aviso`
 
-*4 columnas · ~20 filas · permisos por fila **activos***
+*4 columnas · ~22 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2896,7 +2896,7 @@
 
 ### `bajadas_piso`
 
-*6 columnas · ~1677 filas · permisos por fila **activos***
+*6 columnas · ~1682 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2919,7 +2919,7 @@
 
 ### `bajada_piso_items`
 
-*4 columnas · ~5138 filas · permisos por fila **activos***
+*4 columnas · ~5159 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3255,7 +3255,7 @@
 
 ### `movimientos_internos_intentos`
 
-*4 columnas · ~736 filas · permisos por fila **activos***
+*4 columnas · ~762 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3276,7 +3276,7 @@
 
 ### `ajustes_inventario_intentos`
 
-*5 columnas · ~1040 filas · permisos por fila **activos***
+*5 columnas · ~1041 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3468,7 +3468,7 @@
 
 ### `ventas`
 
-*24 columnas · ~3689 filas · permisos por fila **activos***
+*24 columnas · ~3754 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3521,7 +3521,7 @@
 
 ### `venta_items`
 
-*17 columnas · ~5897 filas · permisos por fila **activos***
+*17 columnas · ~6023 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3572,7 +3572,7 @@
 
 ### `venta_pagos`
 
-*7 columnas · ~3802 filas · permisos por fila **activos***
+*7 columnas · ~3869 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3606,7 +3606,7 @@
 
 ### `venta_anulacion_items`
 
-*6 columnas · ~14 filas · permisos por fila **activos***
+*6 columnas · ~17 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3634,7 +3634,7 @@
 
 ### `cajas`
 
-*20 columnas · ~167 filas · permisos por fila **activos***
+*20 columnas · ~169 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3678,7 +3678,7 @@
 
 ### `caja_movimientos`
 
-*12 columnas · ~548 filas · permisos por fila **activos***
+*12 columnas · ~553 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -4226,7 +4226,7 @@
 
 ### `separacion_pagos`
 
-*9 columnas · ~28 filas · permisos por fila **activos***
+*9 columnas · ~29 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -4347,7 +4347,7 @@
 
 ### `caja_traslados`
 
-*9 columnas · ~102 filas · permisos por fila **activos***
+*9 columnas · ~104 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -4380,7 +4380,7 @@
 
 ### `prendas_por_regularizar`
 
-*20 columnas · ~1615 filas · permisos por fila **activos***
+*20 columnas · ~1625 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -4564,7 +4564,7 @@
 
 ### `separacion_abonos`
 
-*10 columnas · ~3 filas · permisos por fila **activos***
+*10 columnas · ~4 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -4932,7 +4932,7 @@
 
 ### `club_intentos_registro`
 
-*6 columnas · ~15 filas · permisos por fila **activos***
+*6 columnas · ~12 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -5098,7 +5098,7 @@
 
 ### `intentos_con_token`
 
-*5 columnas · ~4854 filas · permisos por fila **activos***
+*5 columnas · ~4957 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -5450,7 +5450,7 @@
 
 ### `cuentas_web_pendientes`
 
-*9 columnas · ~3 filas · permisos por fila **activos***
+*9 columnas · ~2 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -5722,7 +5722,7 @@
 
 ### `trafico_web`
 
-*9 columnas · ~8141 filas · permisos por fila **activos***
+*9 columnas · ~8435 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -6277,7 +6277,7 @@
 
 ### `impresiones`
 
-*10 columnas · ~102 filas · permisos por fila **activos***
+*10 columnas · ~110 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -6311,7 +6311,7 @@
 
 ### `comprobantes`
 
-*42 columnas · ~3702 filas · permisos por fila **activos***
+*42 columnas · ~3767 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -6654,7 +6654,7 @@
 
 ### `proveedores`
 
-*18 columnas · ~148 filas · permisos por fila **activos***
+*18 columnas · ~151 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -6703,7 +6703,7 @@
 
 ### `compras`
 
-*34 columnas · ~71 filas · permisos por fila **activos***
+*34 columnas · ~74 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -6816,7 +6816,7 @@
 
 ### `compra_pagos`
 
-*12 columnas · ~71 filas · permisos por fila **activos***
+*12 columnas · ~74 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -9420,6 +9420,67 @@
 | `avio_clases_update_lider` | UPDATE | `retail.fn_es_lider()` |
 
 
+### `produccion_vuelta_cobros`
+
+*11 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `id` | uuid | **no** | `gen_random_uuid()` | — |
+| `vuelta_id` | uuid | **no** | — | — |
+| `fase_id` | uuid | **no** | — | — |
+| `faltantes` | integer | **no** | `0` | — |
+| `cobrar_faltantes` | boolean | sí | — | — |
+| `segundas` | integer | **no** | `0` | — |
+| `cobrar_segundas` | boolean | sí | — | — |
+| `valor_por_prenda` | numeric | **no** | — | — |
+| `monto` | numeric | **no** | — | — |
+| `decidido_por` | uuid | **no** | — | — |
+| `created_at` | timestamp with time zone | **no** | `now()` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `produccion_vuelta_cobros_cantidades` — `CHECK (((faltantes >= 0) AND (segundas >= 0) AND ((faltantes + segundas) > 0)))`
+- `produccion_vuelta_cobros_decide_faltantes` — `CHECK (((faltantes > 0) = (cobrar_faltantes IS NOT NULL)))`
+- `produccion_vuelta_cobros_decide_segundas` — `CHECK (((segundas > 0) = (cobrar_segundas IS NOT NULL)))`
+- `produccion_vuelta_cobros_monto` — `CHECK (((monto >= (0)::numeric) AND (monto = (valor_por_prenda * (( CASE     WHEN cobrar_faltantes THEN faltantes     ELSE 0 END + CASE     WHEN cobrar_segundas THEN segundas     ELSE 0 END))::numeric))))`
+- `produccion_vuelta_cobros_una_por_vuelta` — `UNIQUE (vuelta_id)`
+- `produccion_vuelta_cobros_valor` — `CHECK ((valor_por_prenda >= (0)::numeric))`
+
+**De qué depende:** `(decidido_por) REFERENCES personas(id)` · `(fase_id) REFERENCES retail.produccion_fases(id)` · `(vuelta_id) REFERENCES retail.produccion_vueltas(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `produccion_segundas_destinos`
+
+*8 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `id` | uuid | **no** | `gen_random_uuid()` | — |
+| `produccion_id` | uuid | **no** | — | — |
+| `destino` | text | **no** | — | — |
+| `cantidad` | integer | **no** | — | — |
+| `nota` | text | sí | — | — |
+| `deshace_id` | uuid | sí | — | — |
+| `hecho_por` | uuid | **no** | — | — |
+| `created_at` | timestamp with time zone | **no** | `now()` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `produccion_segundas_destinos_cantidad` — `CHECK ((cantidad <> 0))`
+- `produccion_segundas_destinos_destino` — `CHECK ((destino = ANY (ARRAY['remate'::text, 'kilo'::text, 'donacion'::text, 'destruccion'::text])))`
+- `produccion_segundas_destinos_nota` — `CHECK (((nota IS NULL) OR ((btrim(nota) <> ''::text) AND (length(nota) <= 200))))`
+- `produccion_segundas_destinos_nota_pedida` — `CHECK (((destino = ANY (ARRAY['remate'::text, 'kilo'::text])) OR (nota IS NOT NULL)))`
+- `produccion_segundas_destinos_signo` — `CHECK (((deshace_id IS NULL) = (cantidad > 0)))`
+- `produccion_segundas_destinos_un_deshacer` — `UNIQUE (deshace_id)`
+
+**De qué depende:** `(deshace_id) REFERENCES retail.produccion_segundas_destinos(id)` · `(hecho_por) REFERENCES personas(id)` · `(produccion_id) REFERENCES retail.producciones(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
 
 ## 11 · Garza — Finanzas operativas
 
@@ -9646,7 +9707,7 @@
 
 ### `gastos`
 
-*19 columnas · ~743 filas · permisos por fila **activos***
+*19 columnas · ~752 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -9942,7 +10003,7 @@
 
 ### `movimientos_dinero`
 
-*22 columnas · ~311 filas · permisos por fila **activos***
+*22 columnas · ~314 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11131,7 +11192,7 @@
 
 ### `actividad`
 
-*14 columnas · ~12182 filas · permisos por fila **activos***
+*14 columnas · ~12355 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11353,7 +11414,7 @@
 
 ### `invariantes_corridas`
 
-*9 columnas · ~740 filas · permisos por fila **activos***
+*9 columnas · ~770 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11380,7 +11441,7 @@
 
 ### `rendimiento_corridas`
 
-*7 columnas · ~479 filas · permisos por fila **activos***
+*7 columnas · ~499 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11402,7 +11463,7 @@
 
 ### `rendimiento_fotos`
 
-*13 columnas · ~49243 filas · permisos por fila **activos***
+*13 columnas · ~51429 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11441,7 +11502,7 @@
 
 ### `rendimiento_estado`
 
-*11 columnas · ~1108 filas · permisos por fila **activos***
+*11 columnas · ~1112 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|

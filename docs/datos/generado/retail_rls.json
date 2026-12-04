@@ -1399,6 +1399,16 @@
   "relkind": "r",
   "rls": true
  },
+ "produccion_segundas_destinos": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "produccion_vuelta_cobros": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "produccion_vuelta_lineas": {
   "forzado": false,
   "relkind": "r",

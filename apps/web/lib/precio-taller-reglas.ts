@@ -297,12 +297,6 @@ export function faltaPrecioDelTaller(precios: PreciosParaEnviar | null, variante
   return m && !m.tienePrecio ? m : null;
 }
 
-/** La primera línea que no puede salir por falta de precio del Taller (para llevar el cursor ahí), o `null`. */
-export function primeraLineaSinPrecio(precios: PreciosParaEnviar | null, lineas: { varianteId: string }[]): number | null {
-  const i = lineas.findIndex((l) => faltaPrecioDelTaller(precios, l.varianteId) !== null);
-  return i < 0 ? null : i;
-}
-
 /** Lo que dice la línea. Quien no puede fijar el precio sabe a quién pedírselo. */
 export function textoSinPrecioDelTaller(puedeFijar: boolean): string {
   return puedeFijar ? "Este modelo todavía no tiene precio del Taller." : "Este modelo todavía no tiene precio del Taller: pídeselo a quien lleva Producción.";

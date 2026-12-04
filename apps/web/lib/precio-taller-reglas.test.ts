@@ -12,7 +12,6 @@ import {
   modeloDelTaller,
   paresDelPrecio,
   pideMotivo,
-  primeraLineaSinPrecio,
   problemaDelMesNormal,
   problemaDelMotivo,
   problemaDelPrecio,
@@ -239,8 +238,6 @@ describe("el formulario de traslado sabe qué modelos del Taller tienen precio",
     expect(faltaPrecioDelTaller(p, "a-s")).toBeNull();
     expect(faltaPrecioDelTaller(p, "comprada")).toBeNull();
     expect(faltaPrecioDelTaller(null, "b-m")).toBeNull();
-    expect(primeraLineaSinPrecio(p, [{ varianteId: "a-s" }, { varianteId: "" }, { varianteId: "b-m" }])).toBe(2);
-    expect(primeraLineaSinPrecio(p, [{ varianteId: "a-s" }, { varianteId: "comprada" }])).toBeNull();
   });
 
   it("dice qué falta, y a quien no puede ponerlo, a quién pedírselo", () => {

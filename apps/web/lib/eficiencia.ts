@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { type GastoTaller, type PlanillaPeriodo } from "@/lib/eficiencia-reglas";
+import { eficienciaDePeriodo, ventanasDePeriodos, type EficienciaPeriodo, type GastoTaller, type OrdenParaEficiencia, type PlanillaPeriodo } from "@/lib/eficiencia-reglas";
 import { getGastosDeUbicacion } from "@/lib/gastos";
-import { hoyLima, sumarDias } from "@/lib/fechas-lima";
+import { getOrdenesProduccion } from "@/lib/produccion";
+import { diaLima, hoyLima, sumarDias } from "@/lib/fechas-lima";
 
 // Eficiencia del Taller (ADR-0133, F7): las dos lecturas que vienen de FUERA de Producción. Las dos son de solo lectura y toleran fallar: la pantalla mide la
 // producción igual y dice qué le falta.
@@ -42,4 +43,30 @@ export async function getGastosDelTaller(tallerId: string): Promise<GastoTaller[
   const hoy = hoyLima();
   const gastos = await getGastosDeUbicacion(tallerId, sumarDias(hoy, -366), hoy);
   return gastos.map((g) => ({ categoria: g.categoria, total: g.montoTotal, fecha: g.fecha }));
+}
+
+export type EficienciaDelTaller = { periodos: EficienciaPeriodo[]; estadoPlanilla: EstadoPlanilla; hayGastos: boolean };
+
+/**
+ * La Eficiencia del Taller, período por período: las tres lecturas (órdenes cerradas con sus costos, planilla de Dynamic y gastos generales) y la
+ * cuenta de `eficiencia-reglas.ts`. Es UNA sola puerta para la pantalla de Eficiencia y para la tasa de «Costo con el Taller»
+ * (`costo-con-taller.ts`, ADR-0732): las dos cifras salen de la misma lectura y nunca se contradicen. No mira permisos: lo hace quien la llama.
+ */
+export async function getEficienciaDelTaller(tallerId: string): Promise<EficienciaDelTaller> {
+  const [ordenes, planilla, gastos] = await Promise.all([getOrdenesProduccion(tallerId, { conCostos: true, limite: 400 }), getPlanillaDelTaller(), getGastosDelTaller(tallerId)]);
+  const ordenesEf: OrdenParaEficiencia[] = ordenes.map((o) => ({
+    id: o.id,
+    referencia: o.referencia,
+    estado: o.estado,
+    esMuestra: o.esMuestra,
+    cerradaEn: diaLima(o.inventariadoEn),
+    fechaEntrega: o.fechaEntrega,
+    cantidadPlan: o.cantidadPlan,
+    cantidadBuenas: o.cantidadBuenas,
+    costoTela: o.costoTela,
+    costoAvios: o.costoAvios,
+    costoMaquila: o.costoMaquila,
+  }));
+  const periodos = ventanasDePeriodos(planilla.periodos, hoyLima()).map((v) => eficienciaDePeriodo(v, ordenesEf, gastos));
+  return { periodos, estadoPlanilla: planilla.estado, hayGastos: gastos.length > 0 };
 }

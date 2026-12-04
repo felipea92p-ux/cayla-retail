@@ -1155,6 +1155,16 @@
   "src_table": "produccion_salidas"
  },
  {
+  "conname": "produccion_segundas_destinos_hecho_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_decidido_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "produccion_vuelta_cobros"
+ },
+ {
   "conname": "produccion_vueltas_hecho_por_fkey",
   "ref_table": "public.personas",
   "src_table": "produccion_vueltas"

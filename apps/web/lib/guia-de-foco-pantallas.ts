@@ -24,7 +24,7 @@ export type PantallaGuia =
 export const PIEZAS_DE_LA_GUIA = ["MarcaCampo", "ConMarca", "FaltanDelPaso", "EtiquetaAhora", "CampoGuiado", "PieGuia", "useGuiaCampos"] as const;
 
 /** Cuántas pantallas siguen `pendiente`. Baja a medida que se hacen; subir es romper la regla (una pantalla nueva no nace pendiente). */
-export const PENDIENTES_HOY = 45;
+export const PENDIENTES_HOY = 44;
 
 const PENDIENTE: PantallaGuia = { estado: "pendiente" };
 
@@ -169,8 +169,10 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   // ADR-0355: la billetera de pases. Abre el pase de lo primero que te toca, con su reverso (contar, revisar, anular): la misma guía
   // que «/inventario/traslados/(billetera)/[id]».
   "/inventario/traslados/(billetera)": { estado: "aplicada", evidencia: ["components/traslados-pases/ReversoPase.tsx", "components/traslados-pases/PasePedido.tsx"] },
-  // La deuda de «/inventario/mover» se mudó aquí tal cual (el formulario de envío; tarea #8 del análisis de Traslados): no es una pantalla nueva.
-  "/inventario/traslados/nuevo": PENDIENTE,
+  // La deuda de «/inventario/mover» se mudó aquí tal cual (el formulario de envío; tarea #8 del análisis de Traslados). Aplicada el 2026-12-03:
+  // «falta» = lo que el envío ya rechazaba (hacia, llegada desde hoy, prenda y cantidad en cada línea, Responsable), probado en
+  // `lib/traslado-nuevo-guia.test.ts`; la nota es opcional y no entra.
+  "/inventario/traslados/nuevo": { estado: "aplicada", evidencia: ["components/MoverMercaderiaFormV2.tsx"] },
   // ADR-0355: el pase y su reverso. «Falta» = lo que ya bloquea la base: al contar, cada prenda enviada sin número (lo mismo que
   // apaga «Terminé de contar»; la siguiente se enciende y el pie las nombra); quién recibe (ADR-0328); al cerrar con diferencia, la
   // nota; al anular, el motivo y quién. Piso o almacén no es «falta»: viene marcado (D-131).
@@ -445,6 +447,7 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/orden-pagina/CorregirAnotacionModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/CorregirAnotacionModal.tsx"] },
   "components/orden-pagina/CambioConMotivoModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/CambioConMotivoModal.tsx"] },
   "components/orden-pagina/NotaDeLaOrdenModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/NotaDeLaOrdenModal.tsx"] },
+  "components/orden-pagina/DestinoDeSegundasModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/DestinoDeSegundasModal.tsx"] },
   "components/PagarServicioModal.tsx": { estado: "aplicada", evidencia: ["components/PagarServicioModal.tsx"] },
   "components/PagarComprobanteProduccionModal.tsx": PENDIENTE, // 3 controles
   "components/PagoJuntosModal.tsx": PENDIENTE, // 5 controles
