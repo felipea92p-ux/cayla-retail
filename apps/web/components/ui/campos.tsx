@@ -412,7 +412,7 @@ export function Segmentado<T extends string>({
   return (
     <Campo etiqueta={etiqueta} ayuda={ayuda} pie={pie} tono={tono} idEtiqueta={idEtiqueta}>
       <div role="radiogroup" aria-labelledby={idEtiqueta} className="relative">
-        <div className="grid min-h-9" style={{ gridTemplateColumns: `repeat(${opciones.length}, minmax(0, 1fr))` }}>
+        <div className="segmentado-cayla grid min-h-9" style={{ gridTemplateColumns: `repeat(${opciones.length}, minmax(0, 1fr))` }}>
           {opciones.map((o, i) => (
             <button
               key={o.valor}

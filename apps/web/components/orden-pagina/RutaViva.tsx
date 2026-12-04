@@ -23,6 +23,7 @@ import { BotonVerMas, FilasDeMas } from "@/components/ui/VerMas";
 import type { DatosEditarTela } from "@/lib/orden-tela-editar-reglas";
 import type { OpcionesNuevaOrden } from "@/lib/produccion";
 import type { Tolerado } from "@/lib/resultado";
+import { sinRazonSocial } from "@/lib/razon-social";
 import {
   accionesDeFase,
   anotadoDelPaso,
@@ -295,7 +296,6 @@ function PasoAbierto({
         <span className="op-anotado-texto">
           <span>
             <b>{f.que}</b> · {f.cuando}
-            {f.quien ? ` · ${f.quien}` : ""}
           </span>
           {f.detalle && <span className="op-anotado-detalle">{f.detalle}</span>}
           {f.fija && <span className="op-anotado-detalle">{f.fija}</span>}
@@ -320,25 +320,36 @@ function PasoAbierto({
             Agregado tarde
           </Chip>
         )}
+        {/* Quién, en el mismo renglón que el estado y sin la forma legal: el camión ya dice «afuera» (Felipe 2026-12-04: la tarjeta ocupaba 2/3 del celular).
+            Si no cabe, se corta con «…»: el nombre completo está en la Salida, justo debajo, y en la ficha. */}
         <span className="op-paso-quien" title={quienDeFase(fase)}>
           {servicio ? <Truck aria-hidden /> : <House aria-hidden />}
-          <span>{servicio ? `Afuera · ${quienDeFase(fase)}` : "En el Taller"}</span>
+          <span>
+            {servicio ? (
+              <>
+                <span className="sr-only">Afuera: </span>
+                {sinRazonSocial(quienDeFase(fase))}
+              </>
+            ) : (
+              "En el Taller"
+            )}
+          </span>
         </span>
       </div>
-      <h3 className="op-paso-nombre">
-        {fase.nombre}
-        {fase.posicion && <span className="op-paso-posicion"> · sobre {fase.posicion}</span>}
-      </h3>
-      <p className="op-paso-cifra">
-        {t.cifra}
-        {t.de && <small>{t.de}</small>}
-      </p>
-      <p className="op-paso-detalle">{t.detalle}</p>
-      {servicio && fase.tarifaPrenda !== null && fase.estado !== "hecha" && (
-        <p className="op-paso-detalle">
-          S/&nbsp;{fase.tarifaPrenda.toFixed(2)} por prenda{fase.fijoOrden > 0 ? ` + S/ ${fase.fijoOrden.toFixed(2)} fijo` : ""}
+      {/* El nombre del paso y su cifra comparten renglón; si no caben, la cifra baja sola. */}
+      <div className="op-paso-titulo">
+        <h3 className="op-paso-nombre">
+          {fase.nombre}
+          {fase.posicion && <span className="op-paso-posicion"> · sobre {fase.posicion}</span>}
+        </h3>
+        <p className="op-paso-cifra">
+          {t.cifra}
+          {t.de && <small>{t.de}</small>}
         </p>
-      )}
+      </div>
+      {/* Lo que cobra el servicio no va aquí: está en «Costo» y en «Cambiar quién» (Felipe 2026-12-04, «solo mostrar información necesaria»).
+          El «·» se queda pegado a lo de antes: un renglón nunca empieza con «· 2 segundas». */}
+      <p className="op-paso-detalle">{t.detalle.replaceAll(" · ", "\u00a0· ")}</p>
       {aviso && (
         <Aviso tono="atencion" chico className="op-paso-aviso">
           {aviso}

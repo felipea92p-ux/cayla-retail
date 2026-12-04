@@ -1033,8 +1033,9 @@ export function avisoMinimoDeFase(f: FasePagina, totalPrendas: number): string |
 export type TextoDeFase = { cifra: string; de: string; detalle: string };
 
 /**
- * Lo que dice una pieza de la ruta: la cifra («120»), su «de 200 terminadas» y el renglón de abajo («48 afuera con Confecciones del Norte · prometido mié 21», «Empieza cuando
- * termine Corte», «Hecha el jue 15»). `previa` es la fase de antes (para decir de quién espera) y `terminoEl` el instante en que se anotó lo último de esta fase.
+ * Lo que dice una pieza de la ruta: la cifra («120»), su «de 200 terminadas» y el renglón de abajo («48 afuera · prometido mié 21», «Empieza cuando
+ * termine Corte», «Hecha el jue 15»). El servicio no se nombra aquí: la tarjeta ya lo dice arriba («Afuera · Confecciones del Norte»), y repetirlo
+ * eran dos líneas más en el celular (Felipe 2026-12-04: «solo mostrar información necesaria»). `previa` es la fase de antes (para decir de quién espera) y `terminoEl` el instante en que se anotó lo último de esta fase.
  */
 export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; terminoEl: string | null; totalPlan: number; quedoAtras?: boolean }): TextoDeFase {
   const total = Math.max(ctx.totalPlan, f.entrada, f.hechas);
@@ -1063,14 +1064,13 @@ export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; ter
     return { cifra: String(f.hechas), de, detalle: f.entrada > 0 ? `Ya pueden entrar ${f.entrada} de ${previa}` : `Empieza cuando termine ${previa}` };
   }
   // Un servicio: lo que salió, lo que sigue afuera y lo que prometió.
-  const quien = quienDeFase(f);
   const prometido = f.fechaPrometida ? ` · prometido ${diaCorto(f.fechaPrometida)}` : "";
   if (f.afuera > 0) {
     const faltanMandar = porMandar(f);
-    return { cifra: String(f.hechas), de, detalle: conExtras(`${f.afuera} afuera con ${quien}${prometido}${faltanMandar > 0 ? ` · ${faltanMandar} por mandar` : ""}`) };
+    return { cifra: String(f.hechas), de, detalle: conExtras(`${f.afuera} afuera${prometido}${faltanMandar > 0 ? ` · ${faltanMandar} por mandar` : ""}`) };
   }
-  if (f.salieron > 0) return { cifra: String(f.hechas), de, detalle: conExtras(porMandar(f) > 0 ? `Faltan ${porMandar(f)} por mandar a ${quien}` : `Todo volvió de ${quien}`) };
-  return { cifra: String(f.hechas), de, detalle: f.entrada > 0 ? `${cuantas(f.entrada, "prenda lista", "prendas listas")} para mandar a ${quien}` : `Empieza cuando termine ${previa}` };
+  if (f.salieron > 0) return { cifra: String(f.hechas), de, detalle: conExtras(porMandar(f) > 0 ? `Faltan ${porMandar(f)} por mandar` : "Todo volvió") };
+  return { cifra: String(f.hechas), de, detalle: f.entrada > 0 ? `${cuantas(f.entrada, "prenda lista", "prendas listas")} para mandar` : `Empieza cuando termine ${previa}` };
 }
 
 /** Lo que dice la pieza de una fase que se marca (Ploteo): «Hecho · Marcado el jue 15», o «Por hacer» y de quién espera la marcada. No cuenta prendas. */
@@ -1178,6 +1178,9 @@ export type FilaDeTela = {
   complemento: boolean;
   nombre: string;
   detalle: string;
+  /** El detalle reparte el plan entre los colores de la tela («negro 12 m · caqui 10 m»): eso sí se muestra en la orden; el consumo por prenda de un solo color
+   *  vive en la ficha del modelo (Felipe 2026-12-04, «solo mostrar información necesaria»). */
+  porColor: boolean;
   plan: string;
   usado: string;
   saldo: string;
@@ -1238,6 +1241,7 @@ export function filasDeTela(insumos: readonly InsumoPagina[], corteHecho = false
       complemento: filas.every((f) => f.esComplemento),
       nombre: unColor && !base.nombre.toLocaleLowerCase("es").includes(color(base) as string) ? `${base.nombre} · ${color(base)}` : base.nombre,
       detalle,
+      porColor: filas.length > 1,
       plan: cantidadConUnidad(plan, base.unidad),
       usado: cantidadConUnidad(usado, base.unidad),
       saldo: cantidadConUnidad(base.saldo, base.unidad),
@@ -1995,19 +1999,20 @@ export function anotadoDelPaso(fase: FasePagina, p: OrdenPagina, hoy: string): E
     .filter((e) => e.faseClave === fase.clave && (e.corregible !== null || e.anulable !== null || ((e.tipo === "salida" || e.tipo === "vuelta") && !e.anulada)));
 }
 
-/** Una fila de «Lo anotado aquí»: qué fue, cuándo pasó y quién (el paso ya se nombra arriba, así que no se repite), y debajo lo de la historia que las distingue
- *  («2 de Beige · S»): dos «Terminó» del mismo día por la misma persona se verían iguales sin eso. `fija`: por qué ya no se cambia (sin lápiz). */
-export function filaDelPaso(e: EntradaDeTiempo): { que: string; cuando: string; quien: string | null; cuanto: string | null; detalle: string | null; fija: string | null } {
+/** Una fila de «Lo anotado aquí»: qué fue y cuándo pasó (el paso ya se nombra arriba, y quién lo anotó está en la historia: Felipe 2026-12-04, «solo mostrar información
+ *  necesaria»), y debajo lo de la historia que las distingue («2 de Beige · S»): dos «Terminó» del mismo día se verían iguales sin eso. `fija`: por qué ya no se cambia
+ *  (sin lápiz), en una línea corta. */
+export function filaDelPaso(e: EntradaDeTiempo): { que: string; cuando: string; cuanto: string | null; detalle: string | null; fija: string | null } {
   const que = e.tipo === "salida" ? "Salida" : e.tipo === "vuelta" ? "Vuelta" : e.tipo === "falla" ? "Prendas con falla" : "Terminó";
   const fija =
     e.corregible || e.anulable
       ? null
       : e.tipo === "salida"
-        ? "Ya no se anula: sus prendas ya volvieron. Si la vuelta estaba mal, anula primero la vuelta."
+        ? "Ya no se anula: primero anula su vuelta."
         : e.tipo === "vuelta"
-          ? "Ya no se anula: el paso siguiente ya usó estas prendas."
+          ? "Ya no se anula: el paso siguiente ya las usó."
           : null;
-  return { que, cuando: `${diaCorto(fechaLimaDe(e.cuando))}, ${e.hora}`, quien: e.quien, cuanto: e.cuanto, detalle: e.detalle, fija };
+  return { que, cuando: `${diaCorto(fechaLimaDe(e.cuando))}, ${e.hora}`, cuanto: e.cuanto, detalle: e.detalle, fija };
 }
 
 /** La fase de una anotación de la historia, para abrir su hoja. */

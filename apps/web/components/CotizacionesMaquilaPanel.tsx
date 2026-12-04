@@ -94,7 +94,8 @@ function FilaCotizacion({ cotizacion: c, hoy }: { cotizacion: CotizacionMaquila;
     >
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold leading-normal text-tinta">{c.categoriaNombre}</p>
-        <p className="mt-0.5 truncate text-sm text-tinta/65 @min-[900px]:hidden">{c.proveedorReferencia ?? "Sin proveedor anotado"}</p>
+        {/* Apilada (celular), el proveedor baja de línea: no hay mouse que muestre el nombre entero. En columnas, se corta como el resto de la fila. */}
+        <p className="mt-0.5 break-words text-sm text-tinta/65 @min-[640px]:truncate @min-[900px]:hidden">{c.proveedorReferencia ?? "Sin proveedor anotado"}</p>
       </div>
 
       <p className="font-display text-lg leading-tight tabular-nums text-tinta @min-[640px]:text-right">S/&nbsp;{c.precioMaquila.toFixed(2)}</p>
