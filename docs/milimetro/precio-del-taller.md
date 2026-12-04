@@ -74,3 +74,46 @@ Ningún color, letra ni movimiento propio: las piezas traen los suyos (tokens de
   hechos; la cubren el código y la prueba de `abrePrecioAlGuardar`.
 - Candados verdes: `guia-de-foco`, `sugerir`, `unificar`, `letra-suelta`, `esquina-suelta`, `tema-colores`, `tema-tokens`, `sin-punto-medio`,
   `relleno-silencioso`, `antes-de-declarar`, `arquitectura-cliente-servidor`, `hojas-escape`, `espera-reglas` y `guias`.
+
+## 2026-12-04 · diseñar y auditar (ADR-0733, actividad 2): el precio en «Nuevo traslado» y en el pase
+
+**Qué es.** Lo que sale del Taller hacia una tienda lleva el precio del Taller. «Nuevo traslado» dice en cada línea a cuánto sale la prenda o,
+si su modelo no tiene precio, lo avisa y deja ponerlo ahí mismo. El reverso del pase dice cuánto vale la caja a ese precio.
+
+**Para quién:** la gente del Taller que arma la caja, desde el teléfono. Quien la recibe ve el valor de la caja solo si ve costos.
+
+### Árbol: ninguna pieza nueva
+
+| Parte | Pieza del repo | Rama |
+|---|---|---|
+| Falta el precio | `<Aviso chico>` bajo la línea, en el lugar del error de la línea (uno u otro, nunca los dos) | regla 1 («Avisos») |
+| «Poner precio» | `Boton peso="fantasma" className="btn-chico"` en la `accion` del aviso | regla 1 (acción chica) |
+| La hoja | `PrecioDelTallerModal` de la actividad 1, dibujada fuera del `<form>` del traslado | regla 1 (una función, una pieza) |
+| El precio de la línea | La misma frase de la cantidad: «de 13, a S/ 31 cada una» | regla 1 (frase, sin «·») |
+| El valor de la caja | Un `<p className="tp-dato">` del reverso, bajo lo que va en la caja | regla 1 (dato del pase) |
+| La guía | Paso opcional «El precio del Taller», ancla `nuevo-traslado.precio-taller` | regla del repo (ADR-0389) |
+
+### Estados
+
+| Estado | Nuevo traslado | El reverso del pase |
+|---|---|---|
+| default | Con precio: «1 de 13, a S/ 31 cada una». Sin precio: aviso en tono de atención con «Poner precio» | «Al precio del Taller, la caja vale S/ 128.» y, a quien ve los costos del Taller, «Al Taller le costó S/ 86, sin contar su gente ni su local.» |
+| al pedir enviar sin precio | El aviso pasa a tono de error, el cursor va a esa línea y la caja no sale | — |
+| quien no puede ponerlo | «…: pídeselo a quien lleva Producción.», sin botón | — |
+| vacío | Una prenda que el Taller no cosió (comprada, o solo muestra) no dice precio ni aviso | Una caja entre tiendas no dice nada |
+| conteo a ciegas | — | No se muestra: el total diría cuántas prendas vienen |
+| sin costo (una talla que el Taller no cosió, de un modelo que sí) | — | «A alguna prenda le falta el costo de su orden.» |
+| error de la base | Si la lectura del formulario falla, no hay aviso y la base frena el envío con el nombre del modelo | Si falla la lectura, no se dibuja |
+| éxito | Al guardar el precio, el aviso se va, la línea dice el precio y el formulario conserva lo elegido | — |
+
+### Cómo se midió (base local, `preview_start`)
+
+- **1440 px:** casaca cosida sin precio → aviso → «Enviar» frenado (aviso en rojo) → «Poner precio» → «Usar S/ 31» → «Guardar precio» → la
+  línea dice el precio y la caja sale. Con la regla del costo de la decisión 10 de ADR-0733, una blusa cosida solo en el Taller, 4 prendas a
+  S/ 32: el reverso dice «la caja vale S/ 128. Al Taller le costó S/ 86, sin contar su gente ni su local.». Sin la cola, los S/ 42 de
+  diferencia se leían como margen: el costo de la orden no lleva el sueldo ni el local del Taller.
+- **375 px:** el aviso y «Poner precio» caben en la línea; el botón mide 44 px; la hoja sube desde abajo; la línea queda «1 de 15, a S/ 28 cada
+  una».
+- **Oscuro:** el aviso, el botón y el dato del pase salen de los tokens.
+- **Un hallazgo, ya arreglado:** al principio el precio iba en otro texto al lado de la cantidad y se leía «de 13 S/ 31 cada una», como si fueran
+  otra cifra. Ahora es una sola frase (`textoPrecioDeLinea`).

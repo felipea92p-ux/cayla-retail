@@ -21,6 +21,7 @@ import { ejemploNotaCierre } from "@/lib/sugerencias-traslados";
 import { enlaceWhatsAppA } from "@/lib/facturacion-comprobantes-reglas";
 import { etiquetaDePrenda, mensajeParaLaOtraSede } from "@/lib/traslados-reglas";
 import { rutaDeLaGuia } from "@/lib/traslados-guia-reglas";
+import { textoPrecioDelTraslado, type PreciosDelTraslado } from "@/lib/precio-taller-reglas";
 import {
   anulacion,
   consecuenciaAnular,
@@ -92,6 +93,7 @@ export function ReversoPase({
   firma,
   catalogo,
   whatsappDestino,
+  preciosTaller = null,
 }: {
   vista: VistaPase;
   traslado: TrasladoDetalle;
@@ -108,6 +110,8 @@ export function ReversoPase({
   catalogo: VarianteBusqueda[];
   /** El WhatsApp de la sede destino, para avisarle desde el pase que salió la caja. */
   whatsappDestino: string | null;
+  /** Lo que vale la caja al precio del Taller (ADR-0733, actividad 2), a quien ve costos; nulo si no salió del Taller o no lo ve. */
+  preciosTaller?: PreciosDelTraslado | null;
 }) {
   const pase = usePase();
   // Al volver con «atrás», lo que esta pestaña ya guardó va encima de la copia del router, y la página se pide de nuevo (2026-11-11).
@@ -381,6 +385,9 @@ export function ReversoPase({
         </ul>
 
         {modo === "comparar" && <ResumenComparar r={r} lugar={lugar} />}
+
+        {/* Al contar a ciegas no: el total diría cuántas venían. */}
+        {preciosTaller && modo !== "contar" && <p className="tp-dato">{textoPrecioDelTraslado(preciosTaller)}</p>}
 
         {t.nota && (modo === "envio" || modo === "llegada" || modo === "anulada") && (
           <blockquote className="tp-cita">

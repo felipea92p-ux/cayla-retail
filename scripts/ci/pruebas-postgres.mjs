@@ -2493,6 +2493,12 @@ export const PRUEBAS = [
   // toque, nada se cambia ni se borra; el mes normal deja su historia; el contexto trae costo, gasto del Taller, «antes» y «afuera». ROLLBACK
   // (la carrera de dos sesiones, que commitea, corre solo con BASE_DESECHABLE=1).
   "pruebas:precio-del-taller",
+
+  // Lo que sale del Taller lleva su precio y su costo real (ADR-0733, act. 2): sin precio no sale ninguna línea de la caja; cada línea de un
+  // modelo del Taller guarda el vigente y el costo de las últimas cosidas sin las órdenes revertidas; el precio queda congelado; lo que el
+  // Taller no cosió, entre tiendas y de vuelta al Taller no pide precio; lo enviado no se toca; el detalle muestra el costo solo a quien ve
+  // los del Taller. ROLLBACK (la carrera precio nuevo contra caja que sale, que commitea, corre solo con BASE_DESECHABLE=1).
+  "pruebas:traslado-con-precio-del-taller",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

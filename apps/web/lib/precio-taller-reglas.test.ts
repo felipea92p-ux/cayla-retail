@@ -3,18 +3,26 @@ import {
   abrePrecioAlGuardar,
   calcularSugerido,
   camposDelPrecio,
+  faltaPrecioDelTaller,
   leerContextoPrecioTaller,
   leerMesNormal,
   leerPrecio,
+  leerPreciosDelTraslado,
+  leerPreciosParaEnviar,
+  modeloDelTaller,
   paresDelPrecio,
   pideMotivo,
+  primeraLineaSinPrecio,
   problemaDelMesNormal,
   problemaDelMotivo,
   problemaDelPrecio,
   solesTaller,
   tarjetaDelPrecio,
   textoDeLaCuenta,
+  textoPrecioDeLinea,
+  textoPrecioDelTraslado,
   textoPrecioGuardado,
+  textoSinPrecioDelTaller,
 } from "./precio-taller-reglas";
 
 // Lo que devuelve `fn_precio_taller_contexto` para una orden de 10 vestidos que costó S/ 114 (S/ 11.40 por prenda), con un mes del Taller de
@@ -187,5 +195,82 @@ describe("la guía de foco y cuándo se abre la hoja", () => {
     expect(abrePrecioAlGuardar({ esMuestra: false, yaEstaba: false })).toBe(true);
     expect(abrePrecioAlGuardar({ esMuestra: true, yaEstaba: false })).toBe(false);
     expect(abrePrecioAlGuardar({ esMuestra: false, yaEstaba: true })).toBe(false);
+  });
+});
+
+// Actividad 2: lo que devuelve `fn_taller_precios_para_enviar` para el Taller con dos modelos en el almacén: uno con precio y otro sin.
+const PARA_ENVIAR = {
+  es_taller: true,
+  puede_fijar: true,
+  modelos: [
+    { producto_id: "pa", referencia: "Blusa Claudia", tiene_precio: true, precio: 30, produccion_id: "oa", variantes: ["a-s", "a-m"] },
+    { producto_id: "pb", referencia: "Blusa Hanna", tiene_precio: false, precio: null, produccion_id: "ob", variantes: ["b-m"] },
+  ],
+};
+
+describe("el formulario de traslado sabe qué modelos del Taller tienen precio", () => {
+  it("lee los modelos, sus prendas y desde qué orden se pone el precio", () => {
+    const p = leerPreciosParaEnviar(PARA_ENVIAR);
+    expect(p?.puedeFijar).toBe(true);
+    expect(p?.modelos.map((m) => [m.referencia, m.tienePrecio, m.precio, m.produccionId, m.variantes.length])).toEqual([
+      ["Blusa Claudia", true, 30, "oa", 2],
+      ["Blusa Hanna", false, null, "ob", 1],
+    ]);
+  });
+
+  it("desde una tienda, o con una respuesta rara, no sabe nada y no frena nada", () => {
+    expect(leerPreciosParaEnviar({ es_taller: false, puede_fijar: false, modelos: [] })).toBeNull();
+    expect(leerPreciosParaEnviar(null)).toBeNull();
+    expect(leerPreciosParaEnviar({ es_taller: true })).toBeNull();
+    expect(leerPreciosParaEnviar({ es_taller: true, modelos: [{ referencia: "sin id" }, 3] })?.modelos).toEqual([]);
+  });
+
+  it("encuentra el modelo de cada prenda; una que el Taller no cosió no es de ninguno", () => {
+    const p = leerPreciosParaEnviar(PARA_ENVIAR);
+    expect(modeloDelTaller(p, "a-m")?.referencia).toBe("Blusa Claudia");
+    expect(modeloDelTaller(p, "comprada")).toBeNull();
+    expect(modeloDelTaller(p, "")).toBeNull();
+    expect(modeloDelTaller(null, "a-m")).toBeNull();
+  });
+
+  it("solo frena la línea de un modelo del Taller sin precio", () => {
+    const p = leerPreciosParaEnviar(PARA_ENVIAR);
+    expect(faltaPrecioDelTaller(p, "b-m")?.produccionId).toBe("ob");
+    expect(faltaPrecioDelTaller(p, "a-s")).toBeNull();
+    expect(faltaPrecioDelTaller(p, "comprada")).toBeNull();
+    expect(faltaPrecioDelTaller(null, "b-m")).toBeNull();
+    expect(primeraLineaSinPrecio(p, [{ varianteId: "a-s" }, { varianteId: "" }, { varianteId: "b-m" }])).toBe(2);
+    expect(primeraLineaSinPrecio(p, [{ varianteId: "a-s" }, { varianteId: "comprada" }])).toBeNull();
+  });
+
+  it("dice qué falta, y a quien no puede ponerlo, a quién pedírselo", () => {
+    expect(textoSinPrecioDelTaller(true)).toBe("Este modelo todavía no tiene precio del Taller.");
+    expect(textoSinPrecioDelTaller(false)).toContain("pídeselo a quien lleva Producción");
+    expect(textoPrecioDeLinea(30)).toBe("a S/\u00a030 cada una");
+  });
+});
+
+describe("el detalle de un traslado dice lo que vale la caja al precio del Taller", () => {
+  it("a quien ve los costos del Taller le dice también lo que costó", () => {
+    const p = leerPreciosDelTraslado({ ve_costo: true, lineas: [], total_precio: 180, total_costo: 80 });
+    // El costo de la orden no lleva el sueldo ni el local del Taller: sin decirlo, la diferencia se lee como margen.
+    expect(p && textoPrecioDelTraslado(p)).toBe(
+      "Al precio del Taller, la caja vale S/\u00a0180. Al Taller le costó S/\u00a080, sin contar su gente ni su local.",
+    );
+  });
+
+  it("a quien solo ve el costo de la prenda, solo lo que vale", () => {
+    const p = leerPreciosDelTraslado({ ve_costo: false, lineas: [], total_precio: 180.5, total_costo: null });
+    expect(p && textoPrecioDelTraslado(p)).toBe("Al precio del Taller, la caja vale S/\u00a0180.50.");
+  });
+
+  it("si a alguna prenda le falta el costo de su orden, lo dice en vez de sumar de menos", () => {
+    const p = leerPreciosDelTraslado({ ve_costo: true, lineas: [], total_precio: 90, total_costo: null });
+    expect(p && textoPrecioDelTraslado(p)).toContain("A alguna prenda le falta el costo de su orden.");
+  });
+
+  it("sin precio del Taller (otra sede, o no lo ve) no dice nada", () => {
+    expect(leerPreciosDelTraslado(null)).toBeNull();
+    expect(leerPreciosDelTraslado({ ve_costo: true })).toBeNull();
   });
 });

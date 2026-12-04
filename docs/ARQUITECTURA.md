@@ -741,6 +741,16 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   la sede destino sale de `getWhatsappDeSedes` (`lib/traslados.ts`, tolerante; es `ubicaciones.whatsapp_numero`, el de las
   tiendas, que nació para el QR del club); sin él, WhatsApp abre sin destinatario. El formulario sigue bloqueado hasta
   que sale esta pantalla (el token ya se renovó: un clic de más duplicaría el traslado).
+  **Lo que sale del Taller lleva su precio (ADR-0733, actividad 2):** desde un Taller, la página pide
+  `lib/precio-taller.ts:getPreciosParaEnviar` → `fn_taller_precios_para_enviar` (los modelos que cosió y tiene en el almacén, con su precio y
+  la orden desde la cual ponérselo). `MoverMercaderiaFormV2` dice en la línea «a S/ X cada una» o, si falta, lo avisa con «Poner precio», que
+  abre `PrecioDelTallerModal` (la hoja de la actividad 1) fuera del `<form>`; sin precio no envía (`primeraLineaSinPrecio`). En la base, el
+  disparador `trg_traslado_precio_del_taller` (AFTER INSERT en `transferencia_items`, dentro de `iniciar_traslado`) frena la caja entera con la
+  pista `traslado_sin_precio_taller`, o guarda en `transferencia_items_taller` la fila vigente de `precios_taller` y el costo real
+  (`fn_costo_real_taller`: el costo de la prenda en el ERP, `variantes.costo` de ADR-0067, si el Taller cosió esa talla y color; si no, nulo). Lo guardado no se cambia ni se borra.
+  El reverso del pase (`EscenarioPase` → `getPreciosDelTraslado` → `fn_traslado_precios_taller` → `ReversoPase`) dice cuánto vale la caja al
+  precio del Taller y, a quien ve los costos del Taller, cuánto le costó; no durante el conteo a ciegas. Reglas puras en
+  `lib/precio-taller-reglas.ts`.
 - `/inventario/cuadrar` (**Cuadrar el piso**, ADR-0328 decisión técnica 4 / actividad 3, 2026-10-04; **web y SQL en la rama
   `claude/inventario-cuadrar-el-piso`, sin pegar en producción**: `20261004200000` tablas → `20261004200050` Frescura →
   `20261004200070` Eliminar con historia → `20261004200100` funciones, antes de publicar la web; las funciones van al final y

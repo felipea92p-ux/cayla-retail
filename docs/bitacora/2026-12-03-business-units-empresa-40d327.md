@@ -17,4 +17,17 @@ Por qué así: el precio del Taller hoy solo existe cuando una tienda lo anota a
 cuándo, desde qué orden y con qué sugerido, es la base de las actividades 2 a 4 (el traslado con precio, el ingreso del Taller y el consolidado sin
 margen de más). La hoja es de un solo campo, porque la gente del Taller la usa desde el teléfono y sin conocer el sistema.
 Felipe se lleva: probado en local (42 casos en Postgres, con la carrera de dos personas a la vez; 30 en la web; la pantalla a 375 px y en oscuro).
-El SQL espera su OK y se pega antes de fusionar: la web sin la base diría «No pude leer el precio» en cada orden terminada; la base sin la web no molesta.
+El SQL se pega con el de las otras actividades, al final y en orden (Felipe 2026-12-04), y antes de fusionar: la web sin la base diría «No pude
+leer el precio» en cada orden terminada; la base sin la web no molesta.
+
+## 2026-12-04 (Opción A, actividad 2: lo que sale del Taller lleva su precio y su costo real)
+Qué hice: cada línea de un traslado que sale del Taller hacia una tienda, de un modelo que el Taller cosió, guarda ahora el precio vigente del
+Taller y el costo real de esas prendas. Sin precio, la caja no sale: el formulario lo avisa en la línea y «Poner precio» abre la hoja de la
+actividad 1 sin salir del traslado. El reverso del pase dice cuánto vale la caja al precio del Taller y, a quien ve los costos del Taller,
+cuánto le costó. Migración `20261204175000`, ADR-0733 (decisiones 8 a 12).
+Por qué así: Felipe eligió «Se frena y lo pone ahí» y «Promedio de sus órdenes». El precio se congela en la línea porque es lo que la tienda
+recibe, y la actividad 3 va a contar el ingreso del Taller con ese precio. El costo real es el mismo que el ERP lleva para esa prenda (el
+promedio ponderado de ADR-0067, sin las órdenes revertidas), así que el pase, el margen de la tienda y el consolidado usan una sola cifra.
+Felipe se lleva: probado en local (33 casos en Postgres, 37 con la carrera; las pruebas de traslados de antes siguen en verde; toda la web en
+verde; la pantalla a 1440 px, a 375 px y en oscuro). Al pegar esta migración, los 3 modelos que el Taller cosió y hoy tiene en su almacén
+(139 prendas, medido en producción el 2026-12-04) no salen hasta tener precio: se les pone desde la página de su orden.

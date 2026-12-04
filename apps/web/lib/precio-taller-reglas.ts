@@ -240,3 +240,98 @@ export function tarjetaDelPrecio(ctx: Pick<ContextoPrecioTaller, "vigente">): { 
   if (!ctx.vigente) return { valor: "Sin precio", pie: "Las tiendas todavía no saben a cuánto lo reciben.", accion: "Poner precio" };
   return { valor: `${solesTaller(ctx.vigente.precio)} por prenda`, pie: ctx.vigente.motivo ? `Último cambio: ${ctx.vigente.motivo}` : null, accion: "Cambiar" };
 }
+
+// ---------- Actividad 2: lo que sale del Taller lleva su precio ----------
+//
+// La base frena la caja si lleva un modelo del Taller sin precio (`traslado_sin_precio_taller`) y guarda en cada línea el precio y el costo
+// real (`transferencia_items_taller`). Aquí vive lo que el formulario y el detalle hacen con eso: el formulario lo avisa en la línea, con
+// «Poner precio», antes de que la base lo rechace (Felipe 2026-12-04: «se frena y lo pone ahí»).
+
+export const RPC_TALLER_PRECIOS_PARA_ENVIAR = "fn_taller_precios_para_enviar";
+export const RPC_TRASLADO_PRECIOS_TALLER = "fn_traslado_precios_taller";
+/** La pista con que la base frena una caja del Taller que lleva un modelo sin precio. */
+export const PISTA_SIN_PRECIO_TALLER = "traslado_sin_precio_taller";
+
+/** Un modelo que cosió el Taller y tiene prendas en su almacén. `precio` es nulo si no tiene o si quien mira no ve costos. */
+export type ModeloParaEnviar = {
+  productoId: string;
+  referencia: string;
+  tienePrecio: boolean;
+  precio: number | null;
+  /** La orden desde la que se pone el precio (la última de lote ya guardada en el almacén). */
+  produccionId: string | null;
+  variantes: string[];
+};
+/** Lo que el formulario de traslado sabe del precio del Taller. `null` = no sale del Taller o no se pudo leer: la pantalla no frena nada y la base frena igual. */
+export type PreciosParaEnviar = { puedeFijar: boolean; modelos: ModeloParaEnviar[] };
+
+export function leerPreciosParaEnviar(crudo: unknown): PreciosParaEnviar | null {
+  const o = obj(crudo);
+  if (!o || o.es_taller !== true || !Array.isArray(o.modelos)) return null;
+  const modelos: ModeloParaEnviar[] = [];
+  for (const m of o.modelos) {
+    const x = obj(m);
+    const productoId = txt(x?.producto_id);
+    if (!x || !productoId) continue;
+    modelos.push({
+      productoId,
+      referencia: txt(x.referencia) ?? "Este modelo",
+      tienePrecio: x.tiene_precio === true,
+      precio: num(x.precio),
+      produccionId: txt(x.produccion_id),
+      variantes: Array.isArray(x.variantes) ? x.variantes.filter((v): v is string => typeof v === "string") : [],
+    });
+  }
+  return { puedeFijar: o.puede_fijar === true, modelos };
+}
+
+/** El modelo del Taller de una prenda del formulario; `null` si el Taller no la cosió o no se sabe. */
+export function modeloDelTaller(precios: PreciosParaEnviar | null, varianteId: string): ModeloParaEnviar | null {
+  if (!precios || !varianteId) return null;
+  return precios.modelos.find((m) => m.variantes.includes(varianteId)) ?? null;
+}
+
+/** El modelo de la línea, si es del Taller y todavía no tiene precio: así la caja no sale. */
+export function faltaPrecioDelTaller(precios: PreciosParaEnviar | null, varianteId: string): ModeloParaEnviar | null {
+  const m = modeloDelTaller(precios, varianteId);
+  return m && !m.tienePrecio ? m : null;
+}
+
+/** La primera línea que no puede salir por falta de precio del Taller (para llevar el cursor ahí), o `null`. */
+export function primeraLineaSinPrecio(precios: PreciosParaEnviar | null, lineas: { varianteId: string }[]): number | null {
+  const i = lineas.findIndex((l) => faltaPrecioDelTaller(precios, l.varianteId) !== null);
+  return i < 0 ? null : i;
+}
+
+/** Lo que dice la línea. Quien no puede fijar el precio sabe a quién pedírselo. */
+export function textoSinPrecioDelTaller(puedeFijar: boolean): string {
+  return puedeFijar ? "Este modelo todavía no tiene precio del Taller." : "Este modelo todavía no tiene precio del Taller: pídeselo a quien lleva Producción.";
+}
+
+/** El precio junto a la cantidad de la línea, en la misma frase: «1 de 13, a S/ 31 cada una». */
+export function textoPrecioDeLinea(precio: number): string {
+  return `a ${solesTaller(precio)} cada una`;
+}
+
+/** Lo que el detalle de un traslado muestra del precio del Taller. `totalCosto` nulo: no lo ve, o a alguna prenda le falta el costo de su orden. */
+export type PreciosDelTraslado = { veCosto: boolean; totalPrecio: number; totalCosto: number | null };
+
+export function leerPreciosDelTraslado(crudo: unknown): PreciosDelTraslado | null {
+  const o = obj(crudo);
+  const total = num(o?.total_precio);
+  if (!o || total === null) return null;
+  return { veCosto: o.ve_costo === true, totalPrecio: total, totalCosto: num(o.total_costo) };
+}
+
+/**
+ * La frase del detalle: lo que vale la caja al precio del Taller y, a quien ve los costos del Taller, lo que le costó. El costo de una orden es
+ * su tela, sus avíos y sus servicios de afuera; el sueldo y el local del Taller se ven aparte, por mes (ADR-0400 d.5, ADR-0597). Sin decirlo,
+ * «vale S/ 128, le costó S/ 86» se lee como un margen que el Taller no tiene.
+ */
+export function textoPrecioDelTraslado(p: PreciosDelTraslado): string {
+  const vale = `Al precio del Taller, la caja vale ${solesTaller(p.totalPrecio)}.`;
+  if (!p.veCosto) return vale;
+  return p.totalCosto === null
+    ? `${vale} A alguna prenda le falta el costo de su orden.`
+    : `${vale} Al Taller le costó ${solesTaller(p.totalCosto)}, sin contar su gente ni su local.`;
+}

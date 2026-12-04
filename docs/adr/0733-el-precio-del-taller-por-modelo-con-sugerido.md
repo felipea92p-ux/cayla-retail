@@ -1,9 +1,11 @@
 # ADR-0733 — El Taller como centro de inversión (opción A) y su primer corte: el precio del Taller por modelo, con sugerido
 
-- **Fecha:** 2026-12-04 · **Estado:** **opción A aprobada por Felipe (2026-12-04), con sus 9 actividades. La actividad 1 está construida y probada en
-  local (migración `20261204154000_precio_del_taller.sql`, prueba `pnpm pruebas:precio-del-taller`, pantalla vista a 375 px, a 1440 px y en oscuro).
-  Su SQL no está pegado en producción: espera el OK de Felipe. Las actividades 2 a 9, sin construir.**
-- **Número reservado (ADR-0381):** ADR-0733 y la migración `20261204154000` (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
+- **Fecha:** 2026-12-04 · **Estado:** **opción A aprobada por Felipe (2026-12-04), con sus 9 actividades. Las actividades 1 y 2 están construidas y
+  probadas en local (migraciones `20261204154000_precio_del_taller.sql` y `20261204175000_traslado_con_precio_del_taller.sql`, pruebas
+  `pnpm pruebas:precio-del-taller` y `pnpm pruebas:traslado-con-precio-del-taller`, pantallas vistas a 375 px, a 1440 px y en oscuro). Su SQL no
+  está pegado en producción: Felipe pega las migraciones de las 9 actividades juntas al final, en orden. Las actividades 3 a 9, sin construir.**
+- **Números reservados (ADR-0381):** ADR-0733 y las migraciones `20261204154000` y `20261204175000` (`pnpm reservar`, rama
+  `claude/business-units-empresa-40d327`).
 - **Investigación:** `docs/investigacion/2026-12-03-taller-unidad-de-negocio/` (informe, notas y las 13 respuestas de Felipe en su §8).
 - **Cambia:** la decisión 8 de ADR-0730 («Felipe aprueba el reparto»): el reparto lo decide el Taller (se construye en la actividad 7, con sus candados).
   **Complementa:** ADR-0730 (guardar en el almacén del Taller), ADR-0400 (la página de la orden), ADR-0547 (el Taller como mayorista, que sigue
@@ -93,6 +95,62 @@ cuando una tienda lo anota al recibir.
 - SE ROMPE SI: alguien cierra la pestaña con la hoja abierta. La orden ya quedó guardada y el precio se pone después desde la tarjeta «Precio del
   Taller» («Sin precio» → «Poner precio»).
 
+## Las decisiones de la actividad 2: lo que sale del Taller lleva su precio y su costo real
+
+Felipe eligió el 2026-12-04, en dos preguntas: sin precio, «Se frena y lo pone ahí», y el costo real, «Promedio de sus órdenes».
+
+**8. Una tabla al lado de la línea, llenada por un disparador.**
+- DECIDÍ: `retail.transferencia_items_taller` guarda, por cada línea de un traslado que sale del Taller hacia otra sede de un modelo que cosió
+  (`fn_es_modelo_del_taller`: una orden de lote terminada ahí), la fila vigente de `precios_taller` y el costo real por prenda. La llena el
+  disparador `trg_traslado_precio_del_taller` (AFTER INSERT en `transferencia_items`), que corre dentro de la transacción de `iniciar_traslado`.
+- DESCARTÉ: columnas nuevas en `transferencia_items`, porque es del núcleo del stock y casi todas sus filas (los traslados entre tiendas) las
+  tendrían vacías. DESCARTÉ también recrear `iniciar_traslado`, que tiene parches de varias ramas encima. Y DESCARTÉ copiar el precio en la
+  línea: la fila de `precios_taller` no cambia nunca, así que guardar su id ya lo congela.
+- SE ROMPE SI: una función nueva que arma traslados atrapa el error de esta revisión para seguir con las otras líneas. La caja saldría con una
+  prenda del Taller sin precio.
+
+**9. Sin precio, la caja no sale, y se pone ahí mismo.**
+- DECIDÍ: la base frena la caja entera con la pista `traslado_sin_precio_taller` y el nombre del modelo. Antes de eso, el formulario lo dice en la
+  línea («Este modelo todavía no tiene precio del Taller.») y «Poner precio» abre la hoja de la actividad 1 sin salir del traslado. Al guardar el
+  precio, la línea dice «1 de 13, a S/ 31 cada una» y la caja sale. Quien no puede fijar el precio lee a quién pedírselo.
+- DESCARTÉ: dejar salir la caja y ponerle el precio después, porque ese precio llegaría a prendas ya entregadas, y Felipe decidió que un cambio de
+  precio nunca las toca. Además, el ingreso de la actividad 3 no tendría con qué contarse.
+- SE ROMPE SI: quien manda la caja no ve Producción y nadie que la ve está a mano. La caja espera; el aviso dice a quién pedírselo.
+
+**10. El costo real es el costo de la prenda en el ERP, si el Taller la cosió.**
+- DECIDÍ: `fn_costo_real_taller` devuelve `variantes.costo` de esa talla y color, el promedio ponderado que el ERP lleva para toda prenda
+  (ADR-0067), si alguna orden del Taller la cosió y no se revirtió. Es el «promedio de sus órdenes» que eligió Felipe: cada orden que se cierra
+  mezcla su costo con el de lo que ya había, y revertir la última devuelve el de antes (`fn_revertir_costo_del_cierre`). Así, el reverso del
+  pase, el margen de la tienda y el consolidado de la actividad 4 usan una sola cifra. Una talla que el Taller no cosió sale sin costo, y el
+  detalle dice «A alguna prenda le falta el costo de su orden.»: nunca lo inventa.
+- DESCARTÉ: contar solo las capas de las últimas órdenes que cubren lo que hay en el almacén, que fue la primera versión de esta actividad. Es
+  otro método (se parece a PEPS) y la misma prenda tendría dos costos: uno en el traslado y otro en el resto del ERP. DESCARTÉ también el promedio
+  simple de todas las órdenes, por lo mismo.
+- SE ROMPE SI: esa talla y color también entra por compra (Recibir con «CAYLA SAC» o con un proveedor). Su costo mezcla lo comprado con lo
+  cosido: en la base local, una casaca comprada a S/ 64 y cosida a S/ 18 sale con S/ 55,88. En producción no había ninguna así el 2026-12-04
+  (32 tallas y colores cosidos, una orden cada uno, sin compras). La actividad 6 cierra la entrada por «CAYLA SAC», pero no la de los
+  confeccionistas de afuera, que traen los mismos modelos (investigación del 2026-12-03): el día que el Taller cosa uno de ellos con su orden,
+  los dos costos se mezclan. Felipe lo decide antes de la actividad 4 y antes de pegar esta migración, porque lo guardado en una caja ya no
+  cambia (backlog).
+
+**11. La caja no espera al precio que se está cambiando.**
+- DECIDÍ: el disparador no toma el candado por modelo de la actividad 1: lee el precio vigente ya guardado. Una caja que sale mientras alguien
+  cambia el precio sale con el que estaba (prueba K: no espera, menos de 1 s).
+- DESCARTÉ: tomar el candado, porque cada envío del Taller esperaría a quien está fijando un precio en otro teléfono.
+- SE ROMPE SI: el Taller corrige un precio equivocado justo cuando sale la caja. Esa caja se lleva el anterior, y se corrige con la devolución de
+  la actividad 3, nunca reescribiendo la línea.
+
+**12. Quién ve el precio y el costo.**
+- DECIDÍ: el reverso del pase dice cuánto vale la caja al precio del Taller a quien opera el origen o el destino y ve costos de prenda o los del
+  Taller. Lo que le costó al Taller, solo a quien ve los costos del Taller (`fn_ve_costos_del_taller`), y dicho entero: «Al Taller le costó
+  S/ 86, sin contar su gente ni su local.». El costo de una orden es su tela, sus avíos y sus servicios de afuera; el sueldo y el local del
+  Taller se ven aparte, por mes (ADR-0400, ADR-0597). Sin decirlo, la diferencia con lo que vale la caja se lee como un margen que el Taller no
+  tiene. Durante el conteo a ciegas no se muestra:
+  el total diría cuántas prendas vienen.
+- DESCARTÉ: mostrárselo a todo el que ve el traslado, porque la tienda que recibe sabría el costo del Taller.
+- SE ROMPE SI: una tienda necesita el precio para su propio margen antes de que exista el ingreso del Taller (actividad 3). Hoy lo ve quien ve
+  costos de prenda.
+
 ## Estados imposibles que cierra la base
 
 - Un precio ≤ 0 o desde S/ 100,000 (check).
@@ -103,11 +161,16 @@ cuando una tienda lo anota al recibir.
 - Un precio desde una muestra (`precio_de_muestra`) o desde una orden sin terminar (`precio_orden_no_terminada`).
 - Un mes normal fuera de 1 a 100,000 o un margen fuera de 0 a 99 % (check).
 - Leer o escribir las tablas por fuera de las funciones (RLS sin políticas y `revoke`).
+- (Actividad 2) Una prenda que el Taller cosió y sale hacia una tienda sin precio del Taller: la caja entera no sale (`traslado_sin_precio_taller`).
+- (Actividad 2) Una línea con el precio de otro modelo, o con dos precios: el precio se busca por el modelo de esa misma línea, y la llave es la línea.
+- (Actividad 2) Cambiar o borrar el precio o el costo con que salió una caja (disparador `envio_taller_inmutable`). Anular la caja no lo borra.
 
 ## Lo que no hace todavía
 
-El precio queda guardado, pero nada lo usa aún. El traslado no lo lleva (actividad 2), nadie registra el ingreso del Taller (actividad 3) y Recibir
-sigue aceptando «CAYLA SAC» (actividad 6). Tampoco toca `variantes.costo` ni el stock. Los datos «Antes en {categoría}» y «Afuera en
+El precio ya viaja con la caja (actividad 2), pero nadie registra todavía el ingreso del Taller (actividad 3) y Recibir sigue aceptando «CAYLA
+SAC» (actividad 6). Nada de esto toca `variantes.costo` ni el stock. Una caja que vuelve de una tienda al Taller no lleva precio, y si el Taller
+la manda otra vez, la línea nueva guarda su propio precio: la actividad 3 tiene que contar el ingreso por línea recibida, no por prenda, y
+revertirlo con la devolución, para no contarlo dos veces. Los datos «Antes en {categoría}» y «Afuera en
 {categoría}» de la hoja son referencia: lo que el Taller cobró antes (su precio vigente por modelo o, si no tiene, lo último que entró por Recibir
 con su alias, en los últimos 365 días) y lo que cobran los de afuera (Recibir con otros proveedores, en los últimos 180 días, ponderado por cantidad).
 
@@ -121,10 +184,38 @@ con su alias, en los últimos 365 días) y lo que cobran los de afuera (Recibir 
   la tela» y la base tiene dos filas. Visto a 375 px, a 1440 px y en oscuro.
 - No se probó en el navegador la hoja que se abre sola al guardar en el almacén: la base local no tenía una orden abierta con sus pasos hechos. La
   cubren el código y la prueba de `abrePrecioAlGuardar`.
+- Actividad 2: `pnpm pruebas:traslado-con-precio-del-taller`, 33 casos (sin precio no sale nada, el precio vigente y congelado, el costo de la
+  prenda en el ERP sin la orden revertida, una talla que el Taller no cosió sale sin costo, lo comprado y la muestra salen sin precio, entre
+  tiendas no se pide, inmutable, nadie lee la tabla por fuera, las dos lecturas con cada rol). Con `BASE_DESECHABLE=1`, 37: suma la carrera de
+  una caja que sale mientras el Taller cambia el precio.
+  Las pruebas de Postgres de traslados que ya existían siguen en verde, y `pruebas:produccion-punta-a-punta` ahora le pone precio al modelo
+  antes de mandar la caja y revisa que sus dos líneas salgan con precio y costo.
+- Actividad 2, en el navegador con la base local: desde el Taller, una casaca cosida y sin precio → la línea lo avisa → «Enviar» no sale y el aviso
+  se pone en rojo → «Poner precio» abre la hoja sobre el traslado → «Usar S/ 31» → «Guardar precio» → el formulario conserva sede, prenda y
+  cantidad, y la línea dice «1 de 13, a S/ 31 cada una» → sale la caja con S/ 31. Visto a 1440 px, a 375 px (la hoja sube desde abajo y «Poner
+  precio» mide 44 px) y en oscuro. Sin la lectura del formulario (PostgREST sin las funciones nuevas), la página abre igual y la base frena el
+  envío. Con la regla del costo de la decisión 10, una blusa cosida solo en el Taller (6 a S/ 21,50, precio S/ 32): 4 prendas → la línea dice
+  «de 6, a S/ 32 cada una» → la base guardó S/ 32 y S/ 21,50, y el reverso del pase dice «Al precio del Taller, la caja vale S/ 128. Al Taller le
+  costó S/ 86, sin contar su gente ni su local.».
 
 ## SQL para producción
 
-Una sola parte: `supabase/migrations/20261204154000_precio_del_taller.sql`. Crea dos tablas y tres funciones nuevas. De las tablas en uso solo toma
-un candado corto, por sus llaves foráneas. Se puede pegar dos veces y corre después de `main` del 2026-12-04. Necesita la vista
-`retail.planilla_por_sede` de producción; si no está, el sugerido sale sin gasto del Taller. **Espera el OK de Felipe.** Después de pegarlo:
-`pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+Felipe decidió el 2026-12-04 que las migraciones de las 9 actividades se pegan juntas al final, en orden. Las de este ADR, hasta ahora:
+
+1. `supabase/migrations/20261204154000_precio_del_taller.sql`. Crea dos tablas y tres funciones nuevas. De las tablas en uso solo toma un
+   candado corto, por sus llaves foráneas. Necesita la vista `retail.planilla_por_sede` de producción; si no está, el sugerido sale sin gasto del
+   Taller.
+2. `supabase/migrations/20261204175000_traslado_con_precio_del_taller.sql`. Crea una tabla, tres funciones y un disparador en
+   `transferencia_items` (`create or replace trigger`, candado corto, con `lock_timeout`). Va después de la 1, porque usa `precios_taller`.
+
+Las dos se pueden pegar dos veces. **La 2 no se pega antes que la web.** Desde que se pega, un modelo que el Taller cosió no sale hacia una
+tienda hasta que tenga precio, y el precio solo se pone desde la web nueva. El 2026-12-04 había en producción tres modelos así, con 139 prendas
+en el almacén del Taller. El orden que no frena al Taller ni un día:
+
+1. Pegar la 1 (la web de hoy no la usa: no molesta).
+2. Fusionar y esperar a que la web nueva esté publicada. Sin la 2, la web nueva no avisa ni frena: la caja sale como hoy, sin precio.
+3. El Taller les pone precio a sus modelos desde la página de cada orden.
+4. Pegar la 2.
+
+Si la 2 se pega antes del paso 2, las cajas del Taller con prendas que cosió no salen y nadie tiene dónde ponerles precio hasta que se publique
+la web. Después de pegar: `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

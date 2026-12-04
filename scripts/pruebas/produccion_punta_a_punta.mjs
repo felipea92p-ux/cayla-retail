@@ -9,7 +9,7 @@
  *   4  Pago parcial con dos medios                   → el saldo baja; no se puede pasar del saldo
  *   5  Orden de producción: descuenta insumos        → costo REAL de tela y avíos de la orden (consumo − devolución)
  *   6  Cierre de la orden                            → Inventario: `movimientos` (motivo produccion, produccion_id) y `stock` del Taller; Catálogo: `variantes.costo` (D-45)
- *   7  «Llevarlas a las tiendas»                     → Traslados: `iniciar_traslado` saca del Taller; Movimientos lo registra
+ *   7  «Llevarlas a las tiendas»                     → el Taller fija su precio (ADR-0733); Traslados: `iniciar_traslado` saca del Taller con el precio y el costo real en cada línea; Movimientos lo registra
  *   8  Lo que ven los demás módulos                  → `fn_resumen_variantes` (Inventario/Resumen) ve el stock; el líder lee los costos solo por `fn_costos_*`
  *   9  Las protecciones                              → no se anula un comprobante con pagos ni con mercadería recibida
  *
@@ -145,7 +145,18 @@ select pg_temp.exigir(:costo_variante <> :costo_previo and :costo_variante betwe
 -- 7 ────────────────────────────────────────────────────────────────────────────
 \\echo ''
 \\echo '7. «LLEVARLAS A LAS TIENDAS» → TRASLADOS'
+-- ADR-0733 (actividades 1 y 2): lo que el Taller cosió no sale sin su precio. El Taller lo fija desde la orden y la caja sale con él.
+-- El motivo va siempre: en una base local el modelo pudo quedar con otro precio de una corrida anterior.
+select retail.fijar_precio_taller(:'ord', 30, 'Recorrido de punta a punta') as _precio \\gset
 select retail.iniciar_traslado(:'taller', :'tienda', jsonb_build_array(jsonb_build_object('variante_id', :'v1', 'cantidad', 6), jsonb_build_object('variante_id', :'v2', 'cantidad', 3)), now() + interval '2 days', 'E2E: primera tanda del Taller') as tras \\gset
+select count(*) as lineas_con_precio, coalesce(min(pt.precio), 0) as precio_linea, coalesce(max(pt.precio), 0) as precio_linea_max,
+       count(*) filter (where x.costo_real is not null) as lineas_con_costo
+  from retail.transferencia_items_taller x
+  join retail.transferencia_items ti on ti.id = x.transferencia_item_id
+  join retail.precios_taller pt on pt.id = x.precio_taller_id
+ where ti.transferencia_id = :'tras' \\gset
+\\echo '   el Taller fijó S/ 30 por prenda y cada línea de la caja salió con ese precio (' :lineas_con_precio 'líneas) y con su costo real (' :lineas_con_costo ')'
+select pg_temp.exigir(:lineas_con_precio = 2 and :precio_linea = 30 and :precio_linea_max = 30 and :lineas_con_costo = 2, 'cada línea que sale del Taller lleva su precio y su costo real') as _ok \\gset
 select coalesce(sum(cantidad), 0) as stock_taller_final from retail.stock where ubicacion_id = :'taller' and variante_id in (:'v1', :'v2') \\gset
 select count(*) as movs_traslado from retail.movimientos where transferencia_item_id in (select id from retail.transferencia_items where transferencia_id = :'tras') \\gset
 \\echo '   traslado iniciado: el stock del Taller quedó en' :stock_taller_final '(salió lo trasladado) y Movimientos registró' :movs_traslado 'líneas del traslado'

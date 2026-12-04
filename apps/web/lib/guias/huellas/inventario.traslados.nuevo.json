@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.nuevo",
   "ruta": "/inventario/traslados/nuevo",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 15,
+  "total": 23,
   "controles": {
     "app/(app)/inventario/traslados/nuevo/page.tsx": [
       "Volver «(sin nombre)»"
@@ -14,6 +14,7 @@
       "Desplegable «{idLinea(i)}»",
       "input «Cantidad»",
       "button «Quitar»",
+      "Boton «Poner precio»",
       "Boton «+ Agregar otra prenda»",
       "ComboResponsable «{responsable}»",
       "Boton «nuevo-traslado.enviar»"
@@ -24,6 +25,15 @@
       "BotonCopiar «el mensaje»",
       "Link «{id ? \"Ver el traslado\" : \"Ver traslados en curso\"}»",
       "button «Enviar otro traslado»"
+    ],
+    "components/orden-pagina/PrecioDelTallerModal.tsx": [
+      "CampoMonto «{guia.etiqueta(\"precio\", \"Precio por prenda\")}»",
+      "button «Usar»",
+      "CampoTexto «{guia.etiqueta(\"mes\", \"¿Cuántas prendas cose el Taller en un mes normal?\")}»",
+      "CampoTexto «{guia.etiqueta(\"motivo\", `Antes: ${solesTaller(ctx.vigente.precio)}»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Ahora no»",
+      "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
     ]
   }
 }

@@ -1536,6 +1536,13 @@ export const GUIA_NUEVO_TRASLADO: Guia = {
       texto: "Elige cada prenda (te dice cuántas tienes) y cuántas mandas. Con «+ Agregar otra prenda» sumas otra línea. Cada prenda va una sola vez por caja.",
     },
     {
+      id: "precio-taller",
+      ancla: "nuevo-traslado.precio-taller",
+      opcional: true,
+      titulo: "El precio del Taller",
+      texto: "Desde el Taller, cada modelo que cosió sale con su precio. Si a uno le falta, su línea lo dice y «Poner precio» abre la hoja para ponerlo sin salir de aquí. Sin precio, la caja no sale.",
+    },
+    {
       id: "responsable",
       ancla: "nuevo-traslado.responsable",
       opcional: true,
