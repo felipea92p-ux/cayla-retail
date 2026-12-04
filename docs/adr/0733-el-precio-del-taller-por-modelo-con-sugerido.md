@@ -3,7 +3,8 @@
 - **Fecha:** 2026-12-04 · **Estado:** **opción A aprobada por Felipe (2026-12-04), con sus 9 actividades. Las actividades 1 y 2 están construidas y
   probadas en local (migraciones `20261204154000_precio_del_taller.sql` y `20261204175000_traslado_con_precio_del_taller.sql`, pruebas
   `pnpm pruebas:precio-del-taller` y `pnpm pruebas:traslado-con-precio-del-taller`, pantallas vistas a 375 px, a 1440 px y en oscuro). Su SQL no
-  está pegado en producción: Felipe pega las migraciones de las 9 actividades juntas al final, en orden. Las actividades 3 a 9, sin construir.**
+  está pegado en producción: Felipe pega las migraciones de las 9 actividades juntas al final, en orden. La actividad 3a (dos costos) está en
+  ADR-0734; la 3b y las actividades 4 a 9, sin construir.**
 - **Números reservados (ADR-0381):** ADR-0733 y las migraciones `20261204154000` y `20261204175000` (`pnpm reservar`, rama
   `claude/business-units-empresa-40d327`).
 - **Investigación:** `docs/investigacion/2026-12-03-taller-unidad-de-negocio/` (informe, notas y las 13 respuestas de Felipe en su §8).
@@ -132,6 +133,8 @@ Felipe eligió el 2026-12-04, en dos preguntas: sin precio, «Se frena y lo pone
   confeccionistas de afuera, que traen los mismos modelos (investigación del 2026-12-03): el día que el Taller cosa uno de ellos con su orden,
   los dos costos se mezclan. Felipe lo decide antes de la actividad 4 y antes de pegar esta migración, porque lo guardado en una caja ya no
   cambia (backlog).
+- **Cambiada por ADR-0734 (2026-12-04, «Dos costos»):** el costo real es el costo del Taller (`fn_costo_taller`: lo que le costaron sus órdenes), no
+  `variantes.costo`. Lo comprado en una tienda ya no se mezcla con lo cosido; solo una compra recibida EN el Taller entraría a su costo.
 
 **11. La caja no espera al precio que se está cambiando.**
 - DECIDÍ: el disparador no toma el candado por modelo de la actividad 1: lee el precio vigente ya guardado. Una caja que sale mientras alguien

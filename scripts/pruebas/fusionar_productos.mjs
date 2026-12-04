@@ -619,6 +619,8 @@ const A_VARIANTES = {
   ...Object.fromEntries(
     [
       "movimientos.variante_id", "venta_items.variante_id", "cambios.variante_nueva_id", "compra_items.variante_id", "costo_historial.variante_id",
+      // ADR-0734: el costo de la juntada en el Taller, como su costo_historial.
+      "costo_taller_historial.variante_id",
       "transferencia_recepciones.variante_id", "prendas_por_regularizar.variante_id", "bajada_piso_items.variante_id",
       "separacion_items_retirados.variante_id", "separacion_pedidos.variante_id", "prendas_para_enviar.variante_id",
       "cuadre_piso_items.variante_id", "pedidos_no_atendidos.variante_id", "precios_sede.variante_id", "despacho_recibidos.variante_id",

@@ -418,6 +418,10 @@ select pg_temp.huella(:'va');`);
     // fila nace de una orden terminada del modelo (`fijar_precio_taller` la exige): la orden (`producciones`) ya frena el borrado, y la llave
     // a `productos` (sin cascada) lo impediría igual.
     "precios_taller",
+    // ADR-0734: el costo de la prenda en el Taller. Solo se agregan filas (un disparador impide borrarlas) y toda fila nace con una de
+    // `costo_historial` de la misma prenda (el recálculo y la reversión la escriben juntas; la apertura que separa el costo solo se abre si la
+    // prenda ya tiene libro), que ya frena el borrado; su llave a `variantes` (sin cascada) lo impediría igual.
+    "costo_taller_historial",
     "productos",
   ];
   // Las cuenta su tabla madre: una línea de producción cuelga de una orden del MISMO producto; una recepción de traslado, de

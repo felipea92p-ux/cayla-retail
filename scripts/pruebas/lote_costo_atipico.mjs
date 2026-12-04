@@ -87,6 +87,9 @@ select id as vm, costo as cm from retail.variantes where sku = 'BLU-EMMA-NEG-M' 
 select id as vs from retail.variantes where sku = 'BLU-EMMA-NEG-S' \\gset
 select coalesce(sum(cantidad), 0) as stm from retail.stock where variante_id = :'vm' \\gset
 select coalesce(sum(cantidad), 0) as sts from retail.stock where variante_id = :'vs' \\gset
+-- ADR-0734: lo que entra a una tienda se promedia con lo que hay FUERA de los talleres (las prendas del Taller tienen su propio costo).
+select coalesce(sum(s.cantidad), 0) as fm from retail.stock s join retail.ubicaciones u on u.id = s.ubicacion_id where s.variante_id = :'vm' and u.tipo <> 'taller' \\gset
+select coalesce(sum(s.cantidad), 0) as fs from retail.stock s join retail.ubicaciones u on u.id = s.ubicacion_id where s.variante_id = :'vs' and u.tipo <> 'taller' \\gset
 select count(*) as hm0 from retail.costo_historial where variante_id = :'vm' \\gset
 select count(*) as hs0 from retail.costo_historial where variante_id = :'vs' \\gset
 select count(*) as lotes0 from retail.lotes \\gset
@@ -135,8 +138,8 @@ select jsonb_build_object(
   'costo_m', (select costo from retail.variantes where id = :'vm'),
   'costo_s', (select costo from retail.variantes where id = :'vs'),
   'costo_previo', :cm,
-  'esperado_m', round((:stm * :cm + 5 * 70) / (:stm + 5), 2),
-  'esperado_s', round((:sts * :cm + 3 * 15) / (:sts + 3), 2)
+  'esperado_m', round((:fm * :cm + 5 * 70) / (:fm + 5), 2),
+  'esperado_s', round((:fs * :cm + 3 * 15) / (:fs + 3), 2)
 );
 rollback;`);
   return JSON.parse(salida.split("\n").filter(Boolean).at(-1));

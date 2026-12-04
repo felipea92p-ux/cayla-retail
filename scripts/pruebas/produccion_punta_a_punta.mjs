@@ -130,17 +130,22 @@ select pg_temp.exigir(:ct = 400 and :ca = 30, 'costo real = lo consumido menos l
 \\echo '6. CIERRE → INVENTARIO Y CATÁLOGO'
 select coalesce(sum(cantidad), 0) as stock_taller_antes from retail.stock where ubicacion_id = :'taller' and variante_id in (:'v1', :'v2') \\gset
 select costo as costo_previo, (select coalesce(sum(cantidad),0) from retail.stock where variante_id = :'v1') as stock_v1_previo from retail.variantes where id = :'v1' \\gset
+-- ADR-0734 (dos costos): el cierre mueve el costo del Taller; el de tienda solo lo sigue si fuera de los talleres no hay ninguna.
+select retail.fn_costo_taller(:'v1', :'taller') as costo_taller_previo,
+       (select coalesce(sum(s.cantidad), 0) from retail.stock s where s.variante_id = :'v1' and retail.fn_taller_de_la_sede(s.ubicacion_id) is null) as stock_v1_fuera \\gset
 select retail.cerrar_produccion(:'ord', jsonb_build_array(jsonb_build_object('variante_id', :'v1', 'cantidad', 6), jsonb_build_object('variante_id', :'v2', 'cantidad', 3)), null, null, null) as _cierre \\gset
 select coalesce(sum(cantidad), 0) as stock_taller_despues from retail.stock where ubicacion_id = :'taller' and variante_id in (:'v1', :'v2') \\gset
 select count(*) as movs, coalesce(sum(cantidad), 0) as unidades from retail.movimientos where produccion_id = :'ord' and motivo = 'produccion' and tipo = 'entrada' \\gset
-select costo as costo_variante from retail.variantes where id = :'v1' \\gset
+select costo as costo_variante, retail.fn_costo_taller(:'v1', :'taller') as costo_taller from retail.variantes where id = :'v1' \\gset
 select costo_unitario as cu_final from retail.fn_costos_producciones(:'taller') where produccion_id = :'ord' \\gset
 \\echo '   9 prendas buenas de 10 → el stock del Taller pasó de' :stock_taller_antes 'a' :stock_taller_despues
 \\echo '   → Inventario: ' :movs 'movimientos de entrada (motivo produccion, ligados a la orden) por' :unidades 'unidades'
-\\echo '   → Catálogo: la corrida costó S/' :cu_final 'por prenda; el costo de la variante pasó de S/' :costo_previo 'a S/' :costo_variante '(promedio ponderado con lo que ya había en stock: D-31/D-45)'
+\\echo '   → Catálogo: la corrida costó S/' :cu_final 'por prenda; el costo del Taller pasó de S/' :costo_taller_previo 'a S/' :costo_taller '(promedio ponderado con lo que el Taller ya tenía: D-31/D-45, ADR-0734)'
+\\echo '     y el de tienda, de S/' :costo_previo 'a S/' :costo_variante '(con' :stock_v1_fuera 'fuera de los talleres; con 0, sigue al del Taller)'
 select pg_temp.exigir(:stock_taller_despues - :stock_taller_antes = 9, 'el stock del Taller sube en las prendas buenas') as _ok \\gset
 select pg_temp.exigir(:unidades = 9 and :movs = 2, 'un movimiento por variante, ligado a la orden') as _ok \\gset
-select pg_temp.exigir(:costo_variante <> :costo_previo and :costo_variante between least(:costo_previo, :cu_final) and greatest(:costo_previo, :cu_final), 'el costo de la variante es el promedio ponderado entre lo que había y la corrida') as _ok \\gset
+select pg_temp.exigir(:costo_taller <> :costo_taller_previo and :costo_taller between least(:costo_taller_previo, :cu_final) and greatest(:costo_taller_previo, :cu_final), 'el costo del Taller es el promedio ponderado entre lo que el Taller tenía y la corrida') as _ok \\gset
+select pg_temp.exigir(:costo_variante = case when :stock_v1_fuera > 0 then :costo_previo else :costo_taller end, 'el costo de tienda no recibe la corrida, salvo que fuera de los talleres no haya ninguna (entonces sigue al del Taller)') as _ok \\gset
 
 -- 7 ────────────────────────────────────────────────────────────────────────────
 \\echo ''

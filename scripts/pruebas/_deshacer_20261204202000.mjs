@@ -1,0 +1,57 @@
+/**
+ * Varias pruebas vuelven a pegar, dentro de su transacción (que se deshace), la migración vieja que prueban. 20261204202000 (ADR-0734,
+ * el Taller y la tienda con dos costos) cambia funciones que esas migraciones crean enteras o parchan por ancla:
+ *   · por ancla (su PARTE 3): los candados de los traslados y lo que valoriza por sede (Existencias, el balance, Pérdidas, el diario).
+ *     Tres de sus reemplazos caen DENTRO del texto nuevo de un reemplazo viejo (`fn_asientos` de 20261106002000 y 20261107001000,
+ *     `fn_estado_resultados` de 20261029154000), y el candado de md5 de 20261014180000 ya no reconoce `cerrar_traslado_con_diferencia`:
+ *     el pegado viejo aborta. Así se quiere: si alguien volviera a pegar en producción una de esas migraciones, abortaría entera en vez
+ *     de devolver en silencio una función al costo único.
+ *   · enteras (su PARTE 2): `fn_recalcular_costo_variante`, `fn_revertir_costo_del_cierre` y `fn_costo_real_taller`. Un pegado viejo
+ *     que las crea de nuevo las deja como antes de los dos costos.
+ *
+ * Igual que `_deshacer_0622.mjs`, dentro de la transacción de la prueba:
+ *   · `DESHACER_DOS_COSTOS` devuelve cada reemplazo anclado a su texto de antes, leídos de la propia migración y en orden contrario
+ *     (nada se escribe dos veces); ahí el pegado viejo encuentra lo que busca;
+ *   · `REHACER_DOS_COSTOS` vuelve a pegar 20261204202000 entera (cada parte se puede pegar dos veces), así la prueba mide los dos costos.
+ * `PEGAR_DE_NUEVO_DOS_COSTOS(migracion)` envuelve un pegado viejo con las dos. En una rama sin 20261204202000 no hace nada.
+ */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261204202000_dos_costos_taller_y_tienda.sql");
+
+let texto = "";
+try {
+  texto = readFileSync(MIGRACION, "utf8");
+} catch {
+  // Una rama sin 20261204202000: no hay nada que deshacer ni rehacer.
+}
+
+/** Los reemplazos anclados de la migración, en el orden en que los aplica: `[{ firma, viejo, nuevo }]`. */
+export function reemplazosDosCostos() {
+  return [...texto.matchAll(/pg_temp\.reemplazar_dos_costos\(\s*'([^']+)',\s*\$v\$([\s\S]*?)\$v\$,\s*\$v\$([\s\S]*?)\$v\$(?:,\s*\d+)?\s*\);/g)].map((m) => ({
+    firma: m[1],
+    viejo: m[2],
+    nuevo: m[3],
+  }));
+}
+
+const lista = reemplazosDosCostos();
+const llamadas = (texto.match(/select pg_temp\.reemplazar_dos_costos\(/g) ?? []).length;
+if (lista.length !== llamadas) {
+  throw new Error(`20261204202000 hace ${llamadas} reemplazos anclados y este ayudante leyó ${lista.length}: no puede deshacerlos todos.`);
+}
+if (lista.some((r) => r.viejo.includes("$q$") || r.nuevo.includes("$q$"))) {
+  throw new Error("Un reemplazo de 20261204202000 lleva «$q$»: cambia el delimitador de este ayudante.");
+}
+
+export const DESHACER_DOS_COSTOS = texto
+  ? `reset role;\ndo $deshacer_dos_costos$\nbegin\n${[...lista]
+      .reverse()
+      .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
+      .join("\n")}\nend $deshacer_dos_costos$;\n`
+  : "";
+export const REHACER_DOS_COSTOS = texto ? `reset role;\n${texto}\nreset lock_timeout;\n` : "";
+export const PEGAR_DE_NUEVO_DOS_COSTOS = (migracion) => `${DESHACER_DOS_COSTOS}${migracion}\n${REHACER_DOS_COSTOS}`;

@@ -2511,6 +2511,12 @@ export const PRUEBAS = [
   // Taller no cosió, entre tiendas y de vuelta al Taller no pide precio; lo enviado no se toca; el detalle muestra el costo solo a quien ve
   // los del Taller. ROLLBACK (la carrera precio nuevo contra caja que sale, que commitea, corre solo con BASE_DESECHABLE=1).
   "pruebas:traslado-con-precio-del-taller",
+
+  // El Taller y la tienda con dos costos (ADR-0734, act. 3a): la orden entra al costo del Taller sin mezclarse con lo de la tienda; una
+  // compra de la tienda no lo mueve (la apertura guarda el de antes) y sin libro la ficha corrige los dos; la caja que cruza lleva el costo
+  // de su origen y el valor se conserva; Existencias y el balance valen cada sede a su costo; revertir y el costo atípico miran el del
+  // Taller; corregir una compra del Taller se niega; el historial solo agrega y la migración se pega dos veces. ROLLBACK.
+  "pruebas:dos-costos",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

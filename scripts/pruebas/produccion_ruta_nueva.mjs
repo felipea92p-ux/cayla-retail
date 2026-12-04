@@ -232,7 +232,11 @@ const HASTA_SALIDA_PLANCHADO = `${HASTA_VUELTA_COSTURA}
 const HASTA_ETIQUETADO = `${HASTA_SALIDA_PLANCHADO}
    select pg_temp.vuelve(:'f_planch', jsonb_build_array(${VL("v1", 27, 0, 0)}, ${VL("v2", 19, 0, 0)}), '002-2') as w2 \\gset
    select pg_temp.avanza(:'f_etiq', ${L(["v1", 27], ["v2", 19])}) as a4 \\gset
-   update retail.variantes set costo = 4.50 where id in (:'v1', :'v2');`;
+   update retail.variantes set costo = 4.50 where id in (:'v1', :'v2');
+   -- ADR-0734: el costo atípico compara contra el costo del Taller de la orden; el seed le deja el suyo, también a 4.50.
+   insert into retail.costo_taller_historial (variante_id, ubicacion_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen)
+     select v.id, :'taller', (select coalesce(sum(s.cantidad), 0) from retail.stock s where s.variante_id = v.id and s.ubicacion_id = :'taller'), 4.50, 0, 4.50, 4.50, 'apertura'
+       from retail.variantes v where v.id in (:'v1', :'v2');`;
 const MOV_ENTRADA = `(select coalesce(sum(cantidad), 0) from retail.movimientos where produccion_id = :'oid' and motivo = 'produccion')`;
 const ESTADO = `(select estado from retail.producciones where id = :'oid')`;
 const STOCK_V1 = `(select coalesce(sum(cantidad), 0) from retail.stock where variante_id = :'v1' and ubicacion_id = :'taller')`;

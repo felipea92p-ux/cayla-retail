@@ -31,3 +31,16 @@ promedio ponderado de ADR-0067, sin las órdenes revertidas), así que el pase, 
 Felipe se lleva: probado en local (33 casos en Postgres, 37 con la carrera; las pruebas de traslados de antes siguen en verde; toda la web en
 verde; la pantalla a 1440 px, a 375 px y en oscuro). Al pegar esta migración, los 3 modelos que el Taller cosió y hoy tiene en su almacén
 (139 prendas, medido en producción el 2026-12-04) no salen hasta tener precio: se les pone desde la página de su orden.
+
+## 2026-12-04 (Opción A, actividad 3a: el Taller y la tienda, cada uno con su costo)
+Qué hice: una prenda tiene ahora dos costos. Lo que está en el Taller vale lo que le costaron sus órdenes, en un libro propio que solo agrega
+filas; lo que está en una tienda, su costo de tienda de siempre. El cierre de una orden promedia en el costo del Taller y una compra en el de
+tienda, sin mezclarse. Una caja que cruza entre los dos entra a su destino con lo que costaba al salir, así que el valor total no cambia.
+Existencias, el balance, el conteo, las pérdidas, el diario y el estado de resultados valen cada sede a su costo. Migración `20261204202000`,
+ADR-0734 (cambia ADR-0067 y la decisión 10 de ADR-0733).
+Por qué así: Felipe eligió «Dos costos». Con uno solo, 60 casacas compradas a S/ 64 en Lima y 20 cosidas a S/ 18 pasaban a costar S/ 52.50 en
+todas partes, y en la 3b el precio del Taller se habría mezclado con el costo de sus propias órdenes. El costo del Taller se separa solo cuando
+el de tienda cambia (al pegar no se copia nada), y los meses pasados no cambian.
+Felipe se lleva: probado en local (41 casos y 5 mutaciones; 13 pruebas de antes ajustadas; la lista completa sin rojos nuevos; en el navegador,
+una compra de 10 faldas en Lima ya no cambia lo que vale el Taller). Antes de pegar hay que integrar el PR #2098, que reescribe la misma
+reversión del cierre (ADR-0734, «Choque con el PR #2098»). La web no cambia.

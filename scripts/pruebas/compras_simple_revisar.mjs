@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-
+import { DESHACER_DOS_COSTOS, REHACER_DOS_COSTOS } from "./_deshacer_20261204202000.mjs";
 
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const REBOBINAR_COMPRA = readFileSync(join(RAIZ, "scripts", "pruebas", "rebobinar_registrar_compra.sql"), "utf8");
@@ -53,6 +53,9 @@ const REBOBINAR = readFileSync(join(RAIZ, "scripts", "pruebas", "rebobinar_termi
 // Compras por bolsa (20261128171000) agrega `bolsas` en medio del texto que 20261023181000 deja en `fn_mi_plata_compras`: se quita antes de pegar lo
 // viejo, o el reemplazo de esa migración no encuentra lo suyo (`rebobinar_mis_compras_bolsas.sql`).
 const REBOBINAR_BOLSAS = readFileSync(join(RAIZ, "scripts", "pruebas", "rebobinar_mis_compras_bolsas.sql"), "utf8");
+
+// Los dos costos (20261204202000, ADR-0734) cambian la línea del costo que 20261023143000 ancla en `fn_bal_causas_mercaderia`: en la
+// compra de abajo se deshacen antes de pegar las migraciones viejas y se rehacen después, así la prueba corre sobre la base de hoy.
 
 // La ronda de compras (20261023183000, en MIGRACIONES): sin una abierta, la base no deja anotar. Cada persona de la semilla empieza con la suya.
 const RONDAS_ABIERTAS = `
@@ -101,8 +104,10 @@ begin;
 ${REBOBINAR_COMPRA}
 ${REBOBINAR}
 ${REBOBINAR_BOLSAS}
+${DESHACER_DOS_COSTOS}
 ${MIGRACIONES}
 ${MIGRACIONES}
+${REHACER_DOS_COSTOS}
 ${RONDAS_ABIERTAS}
 set local search_path = retail, public, extensions;
 ${ATRAPA}

@@ -231,7 +231,8 @@ flowchart TB
 
 **Catálogo / inventario**
 - `/inventario` (Existencias; rediseño 2026-10-04, ADR-0331) → `app/(app)/inventario/page.tsx` lee `lib/inventario-v2.ts`
-  (`getExistencias`, RPC `fn_stock_por_sede_json`), `lib/valor-inventario.ts` (`getValorInventario`, RPC `fn_valor_inventario_existencias`: «Ver el
+  (`getExistencias`, RPC `fn_stock_por_sede_json`), `lib/valor-inventario.ts` (`getValorInventario`, RPC `fn_valor_inventario_existencias`, que vale cada prenda al costo de su sede —lo
+  del Taller con la vista `costo_taller_hoy`, ADR-0734—: «Ver el
   valor a costo» de `components/existencias/ValorInventarioExistencias.tsx`, solo si la cuenta ve el dinero de Compras; su «Ver cuáles» pide
   `fn_tallas_sin_costo` desde el navegador; reglas en `lib/valor-inventario-reglas.ts`, ADR-0557; desde el 2026-11-26 va bajo las cifras, ADR-0709), `lib/capacidad-piso-servidor.ts`
   (`getCapacidadPiso`, RPC `fn_capacidad_piso`, tabla `capacidad_piso`, ADR-0329: la nota «de 600» de «Colgadas en el piso»; mientras la
@@ -747,10 +748,18 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   abre `PrecioDelTallerModal` (la hoja de la actividad 1) fuera del `<form>`; sin precio no envía (`primeraLineaSinPrecio`). En la base, el
   disparador `trg_traslado_precio_del_taller` (AFTER INSERT en `transferencia_items`, dentro de `iniciar_traslado`) frena la caja entera con la
   pista `traslado_sin_precio_taller`, o guarda en `transferencia_items_taller` la fila vigente de `precios_taller` y el costo real
-  (`fn_costo_real_taller`: el costo de la prenda en el ERP, `variantes.costo` de ADR-0067, si el Taller cosió esa talla y color; si no, nulo). Lo guardado no se cambia ni se borra.
+  (`fn_costo_real_taller`: el costo de la prenda en el Taller, `fn_costo_taller` de ADR-0734, si el Taller cosió esa talla y color; si no,
+  nulo). Lo guardado no se cambia ni se borra.
   El reverso del pase (`EscenarioPase` → `getPreciosDelTraslado` → `fn_traslado_precios_taller` → `ReversoPase`) dice cuánto vale la caja al
   precio del Taller y, a quien ve los costos del Taller, cuánto le costó; no durante el conteo a ciegas. Reglas puras en
   `lib/precio-taller-reglas.ts`.
+  **Dos costos (ADR-0734, actividad 3a; solo base, la web no cambia):** lo que está en el Taller vale lo que le costaron sus órdenes, y lo que
+  está en una tienda, `variantes.costo`. El del Taller vive en `costo_taller_historial` (solo agrega filas; el de hoy, la vista
+  `costo_taller_hoy`; una prenda, `fn_costo_taller`/`fn_costo_en`; a una fecha, `fn_costo_en_al`). `fn_recalcular_costo_variante` promedia lo
+  que entra con el costo de la sede donde entra. Al recibir, `trg_costo_cruza_al_entrar` (AFTER INSERT en `movimientos`, entradas de traslado)
+  promedia en el costo del destino la caja que cruza entre el Taller y una tienda, con lo que costaba al salir. `trg_costo_taller_se_separa`
+  (AFTER UPDATE OF costo en `variantes`) abre el costo del Taller, con el de antes, cuando cambia el de tienda de una prenda con libro. Existencias,
+  el balance, el conteo, las pérdidas, el diario y el estado de resultados valen cada sede a su costo.
 - `/inventario/cuadrar` (**Cuadrar el piso**, ADR-0328 decisión técnica 4 / actividad 3, 2026-10-04; **web y SQL en la rama
   `claude/inventario-cuadrar-el-piso`, sin pegar en producción**: `20261004200000` tablas → `20261004200050` Frescura →
   `20261004200070` Eliminar con historia → `20261004200100` funciones, antes de publicar la web; las funciones van al final y
