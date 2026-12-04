@@ -69,6 +69,9 @@ $$;
 
 create or replace trigger trg_taller_parametros_solo_taller before insert or update on retail.taller_parametros
   for each row execute function retail.fn_exigir_ubicacion_taller();
+-- Una función de disparador la corre su tabla, no una cuenta: Postgres mira el permiso solo al crear el disparador, así que quitárselo a las
+-- cuentas no la apaga y nadie (tampoco `anon`) la puede llamar suelta. Igual con las dos de `precios_taller`, más abajo.
+revoke all on function retail.fn_exigir_ubicacion_taller() from public, anon, authenticated;
 
 insert into retail.taller_parametros (ubicacion_id, proveedor_alias_id)
 select u.id, (select p.id from retail.proveedores p where lower(btrim(p.nombre)) = 'cayla sac' order by p.created_at, p.id limit 1)
@@ -138,6 +141,8 @@ create or replace trigger trg_precio_taller_al_insertar before insert on retail.
   for each row execute function retail.fn_precio_taller_al_insertar();
 create or replace trigger trg_precio_taller_inmutable before update or delete on retail.precios_taller
   for each row execute function retail.fn_precio_taller_inmutable();
+revoke all on function retail.fn_precio_taller_al_insertar() from public, anon, authenticated;
+revoke all on function retail.fn_precio_taller_inmutable() from public, anon, authenticated;
 
 alter table retail.precios_taller enable row level security;
 revoke all on retail.precios_taller from public, anon, authenticated;

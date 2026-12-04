@@ -588,6 +588,8 @@ const A_PRODUCTOS = {
   "costo_correcciones.producto_id": "inmutable",
   "pedidos_campana_lineas.producto_id": "inmutable",
   "precios_sede_prenda.producto_id": "inmutable",
+  // ADR-0733: el precio del Taller se queda en el duplicado; el que queda hereda sus órdenes y el Taller le fija el suyo al enviar.
+  "precios_taller.producto_id": "inmutable",
   "despacho_pendientes.producto_id": "inmutable; uno pendiente frena",
   // La propia fusión.
   "productos.fusionado_en_id": "la marca de la fusión",

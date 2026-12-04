@@ -124,6 +124,9 @@ end
 $$;
 create or replace trigger trg_transferencia_item_taller_inmutable before update or delete on retail.transferencia_items_taller
   for each row execute function retail.fn_transferencia_item_taller_inmutable();
+-- Una función de disparador la corre su tabla, no una cuenta: Postgres mira el permiso solo al crear el disparador, así que quitárselo a las
+-- cuentas no la apaga y nadie (tampoco `anon`) la puede llamar suelta.
+revoke all on function retail.fn_transferencia_item_taller_inmutable() from public, anon, authenticated;
 
 alter table retail.transferencia_items_taller enable row level security;
 revoke all on retail.transferencia_items_taller from public, anon, authenticated;

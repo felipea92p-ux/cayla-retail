@@ -414,6 +414,10 @@ select pg_temp.huella(:'va');`);
     // disparador lo impide): renglones 27 y 28 de `fn_producto_historia` (20261122194500), y Catálogo ofrece «Desactivar».
     "barrido_piso_lecturas",
     "barrido_piso_resueltos",
+    // ADR-0733 (actividad 1): cada precio al que el Taller entrega un modelo. Solo se agregan filas (un disparador impide borrarlas) y toda
+    // fila nace de una orden terminada del modelo (`fijar_precio_taller` la exige): la orden (`producciones`) ya frena el borrado, y la llave
+    // a `productos` (sin cascada) lo impediría igual.
+    "precios_taller",
     "productos",
   ];
   // Las cuenta su tabla madre: una línea de producción cuelga de una orden del MISMO producto; una recepción de traslado, de
