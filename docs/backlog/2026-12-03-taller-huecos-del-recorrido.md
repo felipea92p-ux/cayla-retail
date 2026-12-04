@@ -11,15 +11,17 @@
 - [x] **«Con el Taller» al lado del costo** (orden y ficha de «Nueva orden»), solo para quien ve Eficiencia. Sin planilla dice qué falta.
 - [ ] **Pegar las tres migraciones en producción**, en orden, con el OK de Felipe; antes, leer en producción la definición viva de cada función que
       parchan. Después, `pnpm datos:generar:produccion` y `pnpm datos:comparar` para las dos tablas nuevas.
-- [x] **/chaos** sobre la vuelta con cobro y la hoja de segundas (semilla 2093, banco propio): 0 estados imposibles; los de dinero resistieron. Quedan 3 abiertos, abajo.
+- [x] **/chaos** sobre la vuelta con cobro y la hoja de segundas (semilla 2093, banco propio): 0 estados imposibles; los de dinero resistieron. Los 3 hallazgos, arreglados el 2026-12-04 con su prueba y re-atacados con la misma semilla (abajo).
 - [ ] **/focus, /sugerir y /formidable** sobre la vuelta, la hoja de segundas y la tarjeta de costo.
-- [ ] **(chaos g2, de este cambio) «De más» sin salida:** si se anula la vuelta después de anotar el destino de su segunda, la página no lee las segundas
+- [x] **(chaos g2, de este cambio) «De más» sin salida:** si se anula la vuelta después de anotar el destino de su segunda, la página no lee las segundas
   (`app/(app)/produccion/ordenes/[numero]/page.tsx`, `haySegundas` mira solo las fases) y el aviso «Hay 1 anotada de más: deshaz una» no se puede alcanzar.
-  Arreglo de una línea en la página; que `anular_vuelta` avise o frene es de la base y lo decide Felipe.
-- [ ] **(chaos g2, heredado) Enter en «Nota» guarda la vuelta y su cobro:** `AnotarVueltaModal` está en la deuda de `lib/enter-no-guarda.test.ts`;
-  con este PR esa hoja mueve dinero. Arreglo: `enterNoGuarda` en su `<form>` y bajar `PENDIENTES_HOY`.
-- [ ] **(chaos g4) Respuesta perdida en la vuelta:** el aviso pide volver a apretar, pero la hoja ya se refrescó y frena el reintento («no hay nada
-  afuera»); nunca llega «Ya estaba anotado». La base queda bien.
+  Arreglado: la página pide las segundas si la orden ya empezó (`hayQueLeerSegundas`). Re-atacado: el botón sale y la hoja dice «Hay 1 anotada de más».
+- [ ] **(de Felipe) ¿`anular_vuelta` avisa o frena si sus segundas ya tienen destino?** Hoy el destino queda «de más» y la hoja pide deshacerlo; frenarlo es de la base.
+- [x] **(chaos g2, heredado) Enter en «Nota» guarda la vuelta y su cobro:** `AnotarVueltaModal` está en la deuda de `lib/enter-no-guarda.test.ts`;
+  con este PR esa hoja mueve dinero. Arreglado: `enterNoGuarda` en su `<form>` y `PENDIENTES_HOY` de 120 a 119. Re-atacado: ninguna llamada a la base.
+- [x] **(chaos g4) Respuesta perdida en la vuelta:** el aviso pide volver a apretar, pero la hoja ya se refrescó y frena el reintento («no hay nada
+  afuera»); nunca llega «Ya estaba anotado». La base queda bien. Arreglado: mientras lo escrito no cambie, la hoja mira la orden como estaba al mandar
+  (`vistaDelEnvio`, `lib/intento-reglas.ts`). Re-atacado: 2 llamadas, 1 vuelta, 1 cobro y la base contesta «repetido».
 - [ ] **El dinero de un remate o de la venta por kilo no llega a Finanzas:** hoy solo se anota el destino. Si se cobra, ¿entra como otro ingreso de la sede?
 - [ ] **La maquila factura el total sin descontar el cobro:** la fase sale de Por pagar (lo sin papel queda negativo) y la factura queda con su
       saldo entero. Falta decidir cómo llega el cobro al pago del comprobante (Finanzas).
