@@ -12,7 +12,21 @@
 - [ ] **Pegar las tres migraciones en producción**, en orden, con el OK de Felipe; antes, leer en producción la definición viva de cada función que
       parchan. Después, `pnpm datos:generar:produccion` y `pnpm datos:comparar` para las dos tablas nuevas.
 - [x] **/chaos** sobre la vuelta con cobro y la hoja de segundas (semilla 2093, banco propio): 0 estados imposibles; los de dinero resistieron. Los 3 hallazgos, arreglados el 2026-12-04 con su prueba y re-atacados con la misma semilla (abajo).
-- [ ] **/focus, /sugerir y /formidable** sobre la vuelta, la hoja de segundas y la tarjeta de costo.
+- [x] **/focus** en la vuelta y la hoja de segundas (banco propio, teclado real, claro y oscuro a 1440 y claro a 375): la luz espera mientras se
+  escribe, Tab sigue el orden de pantalla, el rojo sale solo en el campo que falta, nada salta ni desplaza la hoja y ninguna prueba escribió. Sin cambios.
+  Visto de paso: cada opción de `SegmentoDeslizante` es una parada de Tab (pieza compartida). Safari sin probar.
+- [x] **/sugerir** en la nota de la hoja de segundas: un ejemplo, ya derivado del destino (`sugerenciaDeNota`). En el navegador sigue al destino, ida y
+  vuelta, cambia el ejemplo sin tocar lo escrito y cabe a 375 px (el más largo, 244 de 299 px). Sin cambios ni textos nuevos que vetar.
+- [x] **tema:auditar** de la orden, la vuelta, la vuelta con cobro y la hoja de segundas, a 1440 y a 375: 0 fallas solo en oscuro. Dos escenarios
+  nuevos en `tema/escenarios/registro.mjs` (`produccion.orden-vuelta-cobro`, `produccion.orden-segundas`). Lo heredado del claro es el botón principal
+  (el auditor no lee su degradado) y tres etiquetas en 4,5 justo.
+- [x] **/formidable** sobre la vuelta, la hoja de segundas y la tarjeta de costo (`docs/formidable/produccion-orden-vuelta-segundas-costo.md`): tres ciegos
+  con Opus (Sonnet 5.5 los frenó el filtro de la API) y un escéptico. Leyes: vuelta 7,0, segundas 7,6, costo 5,7; oficio 9 en las tres.
+- [ ] **(formidable, grave, de este PR) La fila del servicio dice «al volver» de un servicio que sí volvió** cuando lo cobrado iguala o pasa lo que se le
+  debe: `hayVuelta` exige `devengado > 0` (`lib/orden-pagina-reglas.ts:1296`) y la base lo deja en 0. Va en el cambio 1 de /formidable; espera a Felipe.
+- [ ] **(formidable) Los 3 cambios propuestos, esperan el OK de Felipe:** 1) la fila del servicio dice la verdad del cobro («7 × S/ 6.50, menos S/ 1.25 que
+  se le cobró») y lo cobrado de más se ve; 2) la Historia cuenta el destino de las segundas y dice bien «1 segunda, 1 faltante»; 3) «Faltaron» pasa a
+  «No volvieron», ahora que se cobra. Más la lista aparte del informe («Quedan 1 de 1», «Falta la planilla» sin «?», «la tela y los avíos» sin tela).
 - [x] **(chaos g2, de este cambio) «De más» sin salida:** si se anula la vuelta después de anotar el destino de su segunda, la página no lee las segundas
   (`app/(app)/produccion/ordenes/[numero]/page.tsx`, `haySegundas` mira solo las fases) y el aviso «Hay 1 anotada de más: deshaz una» no se puede alcanzar.
   Arreglado: la página pide las segundas si la orden ya empezó (`hayQueLeerSegundas`). Re-atacado: el botón sale y la hoja dice «Hay 1 anotada de más».

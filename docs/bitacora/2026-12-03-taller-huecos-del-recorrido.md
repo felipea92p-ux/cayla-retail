@@ -7,3 +7,8 @@ Felipe se lleva: el estante ya no cuenta botones que van cosidos en prendas, nin
 Qué hice: arreglé los tres hallazgos de /chaos (semilla 2093), cada uno con su prueba primero y su propio commit. La orden ahora muestra el destino de una segunda que quedó «de más» tras anular su vuelta. Un Enter en «Nota» ya no guarda la vuelta con su cobro. Y el reintento tras una respuesta perdida llega al «Ya estaba anotado».
 Por qué así: tras un corte, la pantalla se rehace sola con la orden nueva. Mientras lo escrito no cambie, la hoja sigue mirando la orden como estaba al mandar, así que el reintento sale idéntico y la base, que es la que sabe, dice si ya lo tenía.
 Felipe se lleva: nada se anota dos veces y nada queda escondido. Los mismos ataques, repetidos, resistieron, con las 30 invariantes limpias y el banco restaurado idéntico.
+
+## 2026-12-04 (/focus, /sugerir, tema:auditar y /formidable de la vuelta, las segundas y el costo)
+Qué hice: recorrí con teclado real la vuelta y la hoja de segundas (/focus), el ejemplo de la nota (/sugerir) y el oscuro de las dos hojas, con dos escenarios nuevos para el auditor. Ninguna pidió cambios. Después /formidable: medí el oficio a tres anchos, mandé tres agentes ciegos con Opus a hacer tareas de tienda en el banco propio y un escéptico revisó lo que encontraron.
+Por qué así: los ciegos no leen el repo, manejan la pantalla por un navegador que solo ven en capturas, así que miden lo que entiende alguien nuevo. Lo que guardaron se deshizo con la foto del banco.
+Felipe se lleva: las dos hojas se completan al primer intento y sin errores; la tarjeta de costo no explica su cifra real y puede decir «al volver» de un servicio que volvió (grave, de este PR). Tres cambios propuestos esperan su OK.
