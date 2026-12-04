@@ -3,6 +3,7 @@ import { puede, requirePersonaActualV2 } from "@/lib/persona-actual";
 import { getTaller, getOrdenesProduccion, getModelosProducibles, getVocabularioModeloNuevo, getOpcionesNuevaOrden, getHistorialDeMoldes } from "@/lib/produccion";
 import { getListaDeOrdenes } from "@/lib/ordenes-lista";
 import { OrdenesLista } from "@/components/ordenes-lista/OrdenesLista";
+import { getTasaDelTaller } from "@/lib/costo-con-taller";
 import { ProduccionSoloEnTaller } from "@/components/ProduccionSoloEnTaller";
 import { puedeVerProduccion } from "@/lib/produccion-menu";
 import { hoyLima } from "@/lib/fechas-lima";
@@ -65,7 +66,7 @@ export default async function OrdenesProduccionPage({ searchParams }: { searchPa
   // es `fn_puede_editar_catalogo()` en la base. Los demás ven a quién pedírselo.
   const puedeEditarCatalogo = puede(persona, "editarCatalogo");
   const hoy = hoyLima();
-  const [ordenesBase, modelosBase, datosInsumos, vocabulario, preciosTiendas, opcionesNuevaOrden, listaDeOrdenes, historialDeMoldes, lineasPorRecibir] = await Promise.all([
+  const [ordenesBase, modelosBase, datosInsumos, vocabulario, preciosTiendas, opcionesNuevaOrden, listaDeOrdenes, historialDeMoldes, lineasPorRecibir, tasaDelTaller] = await Promise.all([
     getOrdenesProduccion(taller.id, { conCostos: esLider }),
     getModelosProducibles(),
     getInsumosDelTaller(taller.id, { conCostos: esLider, hoy }),
@@ -82,6 +83,8 @@ export default async function OrdenesProduccionPage({ searchParams }: { searchPa
     getHistorialDeMoldes(taller.id),
     // Lo facturado que falta llegar: solo lo pide el consejo de la red (líder). Antes se leía DESPUÉS de todo lo de arriba, en fila.
     esLider ? getLineasPorRecibir(taller.id) : Promise.resolve([]),
+    // «Con el Taller» de la ficha de Nueva orden (ADR-0732): la tasa del Taller por prenda. El cargador mira el permiso de Eficiencia y, si falla, devuelve null (dato secundario).
+    esLider ? getTasaDelTaller({ tallerId: taller.id }) : Promise.resolve(null),
   ]);
   // `?orden=<id>` (los enlaces del Resumen y de antes) lleva a la página de la orden.
   const pedida = sp.orden ? listaDeOrdenes.lista?.filas.find((f) => f.id === sp.orden) : undefined;
@@ -96,7 +99,7 @@ export default async function OrdenesProduccionPage({ searchParams }: { searchPa
 
   return (
     <div className="space-y-6">
-      <OrdenesLista tallerId={taller.id} tallerNombre={taller.nombre} lista={listaDeOrdenes.lista} falla={listaDeOrdenes.falla} ordenes={ordenes} modelos={modelos} esLider={esLider} hoy={hoy} insumos={datosInsumos.insumos} decision={decision} nuevaInicial={sp.nueva ?? null} sugeridaInicial={sp.sugerida === "1"} tipoInicial={tipoDeParametro(sp.tipo)} puedeEditarCatalogo={puedeEditarCatalogo} vocabulario={vocabulario} opcionesNuevaOrden={opcionesNuevaOrden} historialDeMoldes={historialDeMoldes} />
+      <OrdenesLista tallerId={taller.id} tallerNombre={taller.nombre} lista={listaDeOrdenes.lista} falla={listaDeOrdenes.falla} ordenes={ordenes} modelos={modelos} esLider={esLider} hoy={hoy} insumos={datosInsumos.insumos} decision={decision} nuevaInicial={sp.nueva ?? null} sugeridaInicial={sp.sugerida === "1"} tipoInicial={tipoDeParametro(sp.tipo)} puedeEditarCatalogo={puedeEditarCatalogo} vocabulario={vocabulario} opcionesNuevaOrden={opcionesNuevaOrden} historialDeMoldes={historialDeMoldes} tasaDelTaller={tasaDelTaller} />
     </div>
   );
 }

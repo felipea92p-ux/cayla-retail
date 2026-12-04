@@ -418,7 +418,11 @@ export const AVIARIO = [
       // ADR-0570: el rastro de lo que se corrige, elimina o restaura en una orden y en un ingreso de insumo, y las prendas de una fase que no salieron bien.
       // ADR-0570 (act. 5): el catálogo de procesos de una orden y los que lleva cada modelo. ADR-0580: las clases de avío. Todas de Producción del Taller.
       // Asignadas en el refresco del volcado del 2026-11-04; la sesión de Producción lo confirma.
-      "produccion_cambios", "produccion_fallas", "insumo_lote_cambios", "procesos_produccion", "producto_procesos", "avio_clases"] },
+      "produccion_cambios", "produccion_fallas", "insumo_lote_cambios", "procesos_produccion", "producto_procesos", "avio_clases",
+      // ADR-0732: si se le cobra (o no) a la maquila lo que no volvió y las segundas de cada vuelta, y a dónde van las segundas sin arreglo de una
+      // orden. Las escriben `registrar_vuelta_con_cobro` y `anotar_destino_de_segundas` desde la ficha de la orden: Producción del Taller. En
+      // producción desde el 2026-12-04 (20261203213000 y 20261203214000); asignadas en el refresco del volcado de ese día.
+      "produccion_vuelta_cobros", "produccion_segundas_destinos"] },
   // `planilla_por_sede` (vista, ADR-0133 F7 / D-33): la planilla YA PAGADA por sede y período, leída de Dynamic. Es costo
   // operativo de la sede —Producción la usa para costear la mano de obra, pero no es suya—, por eso va con los gastos.
   // Finanzas F1–F10 (ADR-0195, ADR-0198), repartidas con el criterio de GOBIERNO §1 «Repartos que no son obvios»: Garza es la

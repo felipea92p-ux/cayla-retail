@@ -2540,6 +2540,26 @@
   "tablename": "produccion_salidas"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX produccion_segundas_destinos_pkey ON retail.produccion_segundas_destinos USING btree (id)",
+  "indexname": "produccion_segundas_destinos_pkey",
+  "tablename": "produccion_segundas_destinos"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX produccion_segundas_destinos_un_deshacer ON retail.produccion_segundas_destinos USING btree (deshace_id)",
+  "indexname": "produccion_segundas_destinos_un_deshacer",
+  "tablename": "produccion_segundas_destinos"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX produccion_vuelta_cobros_pkey ON retail.produccion_vuelta_cobros USING btree (id)",
+  "indexname": "produccion_vuelta_cobros_pkey",
+  "tablename": "produccion_vuelta_cobros"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX produccion_vuelta_cobros_una_por_vuelta ON retail.produccion_vuelta_cobros USING btree (vuelta_id)",
+  "indexname": "produccion_vuelta_cobros_una_por_vuelta",
+  "tablename": "produccion_vuelta_cobros"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX produccion_vuelta_lineas_pkey ON retail.produccion_vuelta_lineas USING btree (id)",
   "indexname": "produccion_vuelta_lineas_pkey",
   "tablename": "produccion_vuelta_lineas"

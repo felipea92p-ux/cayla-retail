@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { exigir, exigirOpcional, tolerar } from "@/lib/resultado";
 import { fotosDelTraslado, type FotoCruda, type FotoTraslado } from "@/lib/producto-fotos-reglas";
 import { conteoDelTraslado, contarRequierenAccion, etiquetaDePrenda, separarVacios } from "@/lib/traslados-reglas";
+import { codigoDeEtiqueta } from "@/lib/prenda-reglas";
 import { getAparienciaVariantes } from "@/lib/apariencia-variantes";
 import { getPedidosPorAtender } from "@/lib/pedidos-entre-sedes";
 import { numeroDelMenuTraslados } from "@/lib/pedidos-por-atender-reglas";
@@ -74,7 +75,7 @@ export type { FotoTraslado };
 const SELECT_RESUMEN = `id, numero, ubicacion_origen_id, ubicacion_destino_id, estado, fecha_estimada_llegada, created_at, confirmado_en, cerrado_en, nota, creado_por,
   origen:ubicaciones!transferencias_ubicacion_origen_id_fkey ( nombre ),
   destino:ubicaciones!transferencias_ubicacion_destino_id_fkey ( nombre ),
-  transferencia_items ( cantidad, variante_id, variante:variantes ( sku, color_codigo, producto_id, color:colores ( hex ), producto:productos ( referencia ) ) ),
+  transferencia_items ( cantidad, variante_id, variante:variantes ( sku, codigo, color_codigo, producto_id, color:colores ( hex ), producto:productos ( referencia ) ) ),
   transferencia_recepciones ( variante_id, cantidad_recibida )`;
 
 // Los anulados solo pueden estar entre los terminados: las columnas de anulación (ADR-0239) se piden solo ahí. Así
@@ -101,6 +102,7 @@ type FilaResumen = {
         variante_id: string;
         variante: {
           sku: string | null;
+          codigo: string | null;
           color_codigo: string | null;
           producto_id: string;
           color: { hex: string | null } | null;
@@ -124,7 +126,9 @@ function aResumen(
   const items = f.transferencia_items ?? [];
   // Un producto con tres tallas en el mismo traslado se nombra una vez.
   const referencias = Array.from(new Set(items.map((i) => i.variante?.producto?.referencia).filter((r): r is string => !!r)));
-  const skus = Array.from(new Set(items.map((i) => i.variante?.sku).filter((c): c is string => !!c)));
+  // El código de la etiqueta (`codigo`), no la columna vieja `sku`: en producción casi todas las variantes la tienen vacía (ADR-0058) y buscar un
+  // traslado por el código impreso no encontraba nada (recorrido del Taller, ADR-0732).
+  const skus = Array.from(new Set(items.map((i) => (i.variante ? codigoDeEtiqueta(i.variante) : "")).filter((c) => !!c)));
   const colores = Array.from(new Set(items.map((i) => i.variante?.color?.hex).filter((c): c is string => !!c))).slice(0, 3);
   const conteo = conteoDelTraslado(
     items.map((i) => ({ varianteId: i.variante_id, cantidad: i.cantidad })),

@@ -7,6 +7,8 @@ import { cantidadAPedir, veredictoTela } from "./orden-tela-reglas";
 import { esRespuestaIncierta, traducirError, type ErrorEscritura } from "./error-escritura";
 import { entradaDeCambioDeTipo } from "./orden-tipo-reglas";
 import { listaDicha } from "./lista-dicha";
+import type { AnotacionDestino, DestinoSegunda } from "./destino-segundas-reglas";
+import { filaConElTaller, type TasaDelTaller } from "./costo-con-taller-reglas";
 import { despuesDeEnLaRuta } from "./procesos-reglas";
 
 // La página de UNA orden de producción (ADR-0400, actividad 3; «D · Página propia», elegida por Felipe el 2026-10-14): las reglas puras. Sin React ni Supabase, para que
@@ -38,7 +40,6 @@ export const RPC_AGREGAR_PASO_TARDE = "agregar_paso_tarde";
 export const RPC_MARCAR_FASE = "marcar_fase_hecha";
 /** La Salida a un servicio y la tela que sale con ella, en una transacción y con token (ADR-0587). */
 export const RPC_REGISTRAR_SALIDA_CON_TELA = "registrar_salida_con_tela";
-export const RPC_REGISTRAR_VUELTA = "registrar_vuelta";
 export const RPC_ANULAR_SALIDA = "anular_salida";
 export const RPC_ANULAR_VUELTA = "anular_vuelta";
 export const RPC_CERRAR_PRODUCCION = "cerrar_produccion";
@@ -71,7 +72,8 @@ export type TipoEvento = "apertura" | "avance" | "deshacer" | "salida" | "vuelta
  *  agregado tarde, con quién, cuándo y el motivo. */
 export type AccionCambio = "corregir" | "eliminar" | "restaurar" | "nota" | "sin_tela" | "tipo" | "paso_tarde" | "plan" | "datos";
 /** Una entrada de la historia: lo que pasó en la orden o un cambio que se le hizo. */
-export type TipoEntrada = TipoEvento | AccionCambio;
+/** `destino`: el destino de unas segundas (ADR-0732), que no es un evento de la orden sino de su hoja: la Historia lo suma con `entradaDeDestino`. */
+export type TipoEntrada = TipoEvento | AccionCambio | "destino";
 
 /** Un «Terminé» tal como quedó guardado en un cambio: sus buenas y sus fallas por talla y color, cuándo pasó y su nota. */
 export type TermineGuardado = {
@@ -170,6 +172,8 @@ export type FasePagina = {
   desde: string | null;
   diasEnFase: number | null;
   devengado: number | null;
+  /** Solo en una fase de servicio: lo que se le cobró por la tela y los avíos de lo que faltó y de las segundas, en sus vueltas vivas (ADR-0732). Ya está restado de `devengado`, que nunca baja de cero: si pasa lo que se le debía, la diferencia solo se ve aquí. */
+  cobrado: number | null;
   /** Una fase que se MARCA «hecha» con un toque en vez de contar prendas (Ploteo): sus cantidades vienen en 0 y no entra a la cadena de la que depende cada fase (`fn_fase_es_hito`). */
   hito: boolean;
   /** Solo en una fase hito: tiene una marca viva (la fase está `hecha`). */
@@ -272,6 +276,8 @@ export type EventoTiempo = {
   fallaId: string | null;
   /** Cuándo se anotó, si no fue el mismo día en que pasó (`cuando` es el día real que eligió quien anotó). */
   registradoEn: string | null;
+  /** Solo en una vuelta: lo que volvió, para decirlo con su singular («1 segunda», no «1 segundas»). */
+  volvieron: { buenas: number; segundas: number; faltantes: number } | null;
 };
 
 export type OrdenPagina = {
@@ -380,6 +386,7 @@ function leerFase(crudo: unknown): FasePagina | null {
     desde: texto(crudo.desde),
     diasEnFase: numero(crudo.dias_en_fase),
     devengado: numero(crudo.devengado),
+    cobrado: numero(crudo.cobrado),
     hito: crudo.hito === true,
     marcada: crudo.marcada === true,
     porVariante,
@@ -411,6 +418,7 @@ function leerEvento(crudo: unknown): EventoTiempo | null {
     destino: crudo.destino === "segunda" || crudo.destino === "perdida" || crudo.destino === "arreglo" ? crudo.destino : null,
     fallaId: texto(crudo.falla_id),
     registradoEn: texto(crudo.registrado_en),
+    volvieron: tipo === "vuelta" ? { buenas: entero(crudo.buenas), segundas: entero(crudo.segundas), faltantes: entero(crudo.faltantes) } : null,
   };
 }
 
@@ -1032,10 +1040,10 @@ export type TextoDeFase = { cifra: string; de: string; detalle: string };
 export function textoDeFase(f: FasePagina, ctx: { previa: FasePagina | null; terminoEl: string | null; totalPlan: number; quedoAtras?: boolean }): TextoDeFase {
   const total = Math.max(ctx.totalPlan, f.entrada, f.hechas);
   const previa = ctx.previa ? ctx.previa.nombre : "la fase anterior";
-  // En el Taller lo que no salió bien «se perdió» (ADR-0570); en un servicio, «faltó» (no volvió).
+  // En el Taller lo que no salió bien «se perdió» (ADR-0570); en un servicio, «no volvió», como en la hoja de la vuelta (/formidable 2026-12-04).
   const extras = [
     f.segundas > 0 ? cuantas(f.segundas, "segunda", "segundas") : null,
-    f.faltantes > 0 ? (f.quien === "taller" ? cuantas(f.faltantes, "perdida", "perdidas") : cuantas(f.faltantes, "faltante", "faltantes")) : null,
+    f.faltantes > 0 ? (f.quien === "taller" ? cuantas(f.faltantes, "perdida", "perdidas") : cuantas(f.faltantes, "no volvió", "no volvieron")) : null,
   ].filter((x): x is string => x !== null);
   const conExtras = (base: string) => [base, ...extras].join(" · ");
   const servicio = f.quien === "servicio";
@@ -1123,6 +1131,7 @@ export function tonoDeEntrada(tipo: TipoEntrada): TonoDeEntrada {
     case "avance":
     case "vuelta":
     case "marca":
+    case "destino":
       return "hecho";
     case "salida":
       return "camino";
@@ -1256,13 +1265,36 @@ const lugarEnLaTabla = (f: Pick<FilaDeTela, "tipo" | "complemento">): number => 
 
 export type FilaDeCosto = { clave: string; concepto: string; detalle: string | null; estimado: string; real: string; realPendiente: boolean };
 /** `sinCosto`: no hay tela, avíos ni servicios con costo (la orden no declaró nada): el total y el costo por prenda no son cero, son «—» (se desconocen). */
-export type TablaDeCosto = { filas: FilaDeCosto[]; sinCosto: boolean; total: { estimado: string; real: string }; porPrenda: { estimado: string; real: string; realPendiente: boolean } };
+/** «Con el Taller» (ADR-0732): el costo por prenda con la tasa del Taller sumada, o lo que falta para saberla. Solo para quien ve la tasa. */
+export type ConElTallerEnTabla = { estimado: string; real: string; realPendiente: boolean; ayuda: string } | { falta: string; ayuda: string };
+
+/**
+ * Lo que se le cobró al servicio, dicho junto a cómo se le paga, para que el real («44.25» contra «65.00») se explique solo (ADR-0732; /formidable 2026-12-04).
+ * Lo devengado nunca baja de cero: si lo cobrado pasa lo que se le debía por lo bueno, la diferencia no está en ninguna otra cifra y se dice aquí.
+ */
+export function textoDelCobro(f: Pick<FasePagina, "cobrado" | "tarifaPrenda" | "fijoOrden" | "salieron" | "afuera" | "segundas" | "faltantes">): string {
+  const cobrado = f.cobrado ?? 0;
+  if (cobrado <= 0) return "";
+  const buenas = Math.max(f.salieron - f.afuera - f.segundas - f.faltantes, 0);
+  const debido = Math.round((buenas * (f.tarifaPrenda ?? 0) + f.fijoOrden) * 100) / 100;
+  const deMas = Math.round((cobrado - debido) * 100) / 100;
+  if (deMas > 0) return `, menos ${soles(cobrado)} que se le cobró (${soles(deMas)} más de lo que se le debía)`;
+  return `, menos ${soles(cobrado)} que se le cobró`;
+}
+
+export type TablaDeCosto = {
+  filas: FilaDeCosto[];
+  sinCosto: boolean;
+  total: { estimado: string; real: string };
+  porPrenda: { estimado: string; real: string; realPendiente: boolean };
+  conElTaller?: ConElTallerEnTabla | null;
+};
 
 /**
  * Estimado contra real por concepto (tela, avíos y cada servicio de afuera), el total y el costo por prenda. Donde todavía no hay real lo dice con su momento («al volver», «al
  * cerrar»), no con un cero. `null` si quien mira no ve los costos. Los montos son los de la base: aquí solo se acomodan.
  */
-export function textoCosto(p: OrdenPagina): TablaDeCosto | null {
+export function textoCosto(p: OrdenPagina, tasa: TasaDelTaller | null = null): TablaDeCosto | null {
   if (!p.permisos.veCostos || !p.costos) return null;
   const c = p.costos;
   const filas: FilaDeCosto[] = [];
@@ -1288,15 +1320,19 @@ export function textoCosto(p: OrdenPagina): TablaDeCosto | null {
   for (const f of p.fases) {
     if (f.quien !== "servicio") continue;
     const tarifa = f.tarifaPrenda ?? 0;
-    const hayVuelta = f.devengado !== null && f.devengado > 0;
+    // «Al volver» solo mientras no volvió nada. Lo devengado no sirve para saberlo: lo cobrado lo baja y puede dejarlo en 0 con el servicio ya de vuelta
+    // (/formidable 2026-12-04, el hallazgo grave). Volvió lo que salió y ya no está afuera; una fase que se marca (el ploteo) volvió al marcarse.
+    const volvio = f.hito ? f.marcada : f.salieron - f.afuera > 0;
+    const hayVuelta = volvio || (f.devengado ?? 0) > 0;
+    // Un servicio que se cobra UNA vez por toda la orden (el ploteo) no se lee «57 × S/ 0.00 + S/ 15.00 fijo»: se dice como es, y cuánto toca por prenda.
+    const comoSePaga =
+      tarifa === 0 && f.fijoOrden > 0 && plan > 0
+        ? `Pago único por las ${plan} prendas · ${quienDeFase(f)} · ${soles(f.fijoOrden / plan)} por prenda`
+        : `${plan} × ${soles(tarifa)} · ${quienDeFase(f)}${f.fijoOrden > 0 ? ` + ${soles(f.fijoOrden)} fijo` : ""}`;
     filas.push({
       clave: `servicio-${f.id}`,
       concepto: `${f.nombre} afuera`,
-      // Un servicio que se cobra UNA vez por toda la orden (el ploteo) no se lee «57 × S/ 0.00 + S/ 15.00 fijo»: se dice como es, y cuánto toca por prenda.
-      detalle:
-        tarifa === 0 && f.fijoOrden > 0 && plan > 0
-          ? `Pago único por las ${plan} prendas · ${quienDeFase(f)} · ${soles(f.fijoOrden / plan)} por prenda`
-          : `${plan} × ${soles(tarifa)} · ${quienDeFase(f)}${f.fijoOrden > 0 ? ` + ${soles(f.fijoOrden)} fijo` : ""}`,
+      detalle: `${comoSePaga}${textoDelCobro(f)}`,
       estimado: monto(tarifa * plan + f.fijoOrden),
       real: hayVuelta ? monto(f.devengado ?? 0) : "al volver",
       realPendiente: !hayVuelta,
@@ -1305,9 +1341,20 @@ export function textoCosto(p: OrdenPagina): TablaDeCosto | null {
   const cerrada = p.orden.estado === "terminada" && (p.orden.cantidadBuenas ?? 0) > 0;
   // Sin una sola fila con costo, un «0.00» diría que la orden sale gratis; el Resumen ya dice «—» con su motivo, y acá también (P13 del análisis del Taller, 2-nov-2026).
   const sinCosto = filas.length === 0 && c.totalEstimado === 0 && c.totalRealHastaHoy === 0;
+  const estimadoPorPrenda = plan > 0 && !sinCosto ? c.totalEstimado / plan : null;
+  const realPorPrenda = cerrada ? c.totalRealHastaHoy / (p.orden.cantidadBuenas ?? 1) : null;
+  // El costo de la prenda no cambia (ADR-0732, decisión 1): «Con el Taller» es otra fila, debajo de «Por prenda», solo para quien ve la tasa.
+  const conTaller = filaConElTaller({ estimado: estimadoPorPrenda, real: realPorPrenda }, tasa);
+  const conElTaller: ConElTallerEnTabla | null =
+    conTaller === null
+      ? null
+      : conTaller.forma === "falta"
+        ? { falta: conTaller.texto, ayuda: conTaller.ayuda }
+        : { estimado: conTaller.estimado === null ? "—" : monto(conTaller.estimado), real: conTaller.real === null ? "al cerrar" : monto(conTaller.real), realPendiente: conTaller.real === null, ayuda: conTaller.ayuda };
   return {
     filas,
     sinCosto,
+    conElTaller,
     total: sinCosto ? { estimado: "—", real: "—" } : { estimado: monto(c.totalEstimado), real: monto(c.totalRealHastaHoy) },
     porPrenda: {
       estimado: plan > 0 && !sinCosto ? monto(c.totalEstimado / plan) : "—",
@@ -1434,11 +1481,53 @@ function resumenPorColor(eventos: readonly EventoTiempo[], lineas: readonly Line
 }
 
 /**
+ * El detalle de una vuelta en la Historia, con su singular y en las palabras de la hoja: «46 buenas, 1 segunda y 1 no volvió: se perdió · guía 0012».
+ * La base lo escribe «46 buenas · 1 segundas · 1 faltantes» (`fn_orden_produccion`); aquí se cambia solo ese comienzo, lo de después (el porqué, la guía y la nota)
+ * queda como vino. Si el texto no empieza como la base lo arma, se deja tal cual (/formidable 2026-12-04).
+ */
+export function detalleDeVueltaEnHistoria(detalle: string | null, v: EventoTiempo["volvieron"]): string | null {
+  if (!detalle || !v) return detalle;
+  const comoLaBase = `${v.buenas} buenas${v.segundas > 0 ? ` · ${v.segundas} segundas` : ""}${v.faltantes > 0 ? ` · ${v.faltantes} faltantes` : ""}`;
+  if (!detalle.startsWith(comoLaBase)) return detalle;
+  const dicho = listaDicha([
+    v.buenas > 0 || (v.segundas === 0 && v.faltantes === 0) ? cuantas(v.buenas, "buena", "buenas") : null,
+    v.segundas > 0 ? cuantas(v.segundas, "segunda", "segundas") : null,
+    v.faltantes > 0 ? cuantas(v.faltantes, "no volvió", "no volvieron") : null,
+  ]);
+  return `${dicho}${detalle.slice(comoLaBase.length)}`;
+}
+
+const DESTINO_EN_HISTORIA: Record<DestinoSegunda, string> = { remate: "a remate", kilo: "por kilo", donacion: "a donación", destruccion: "a destrucción" };
+
+/** El destino que se anotó para unas segundas (ADR-0732), como una entrada más de la Historia: «2 segundas a remate» y su nota. Solo lo vivo: un destino deshecho no vuelve de la base. */
+export function entradaDeDestino(a: AnotacionDestino): EntradaDeTiempo {
+  return {
+    ids: [`destino-${a.id}`],
+    cuando: a.cuando,
+    hora: horaLima(a.cuando),
+    quien: a.quien,
+    tipo: "destino",
+    faseClave: null,
+    titulo: "Destino de las segundas",
+    detalle: `${cuantas(a.cantidad, "segunda", "segundas")} ${DESTINO_EN_HISTORIA[a.destino]}${a.nota ? `: ${a.nota}` : ""}`,
+    cuanto: null,
+    anulable: null,
+    anulada: false,
+    anotado: null,
+    corregible: null,
+    marcaViva: null,
+    restaurable: null,
+    restaurado: false,
+    corregida: false,
+  };
+}
+
+/**
  * La línea de tiempo agrupada por día (del más reciente al más viejo) y con lo que se anotó de una vez junto: un «Terminé» de varias tallas es UNA entrada, con su resumen por color.
  * Salida, Vuelta y apertura van como los dice la base. Lo que un cambio quitó (y los Deshacer que escribió) sale de la vista y en su lugar va el cambio, con su motivo (ADR-0570,
  * actividad 3): «Corrigió lo terminado en Costura · 25 → 23 · Por qué: …». Lo anotado que sigue vivo trae lo que hace falta para corregirlo.
  */
-export function lineaDeTiempoAgrupada(p: OrdenPagina, hoy: string): DiaDeTiempo[] {
+export function lineaDeTiempoAgrupada(p: OrdenPagina, hoy: string, destinos: readonly AnotacionDestino[] = []): DiaDeTiempo[] {
   const ocultos = new Set(p.cambios.flatMap((c) => [...c.quitaIds, ...c.deshaceIds]));
   const deshechos = new Set(p.deshechos);
   const corregidos = new Set(p.cambios.filter((c) => c.accion === "corregir").flatMap((c) => c.poneIds));
@@ -1492,7 +1581,10 @@ export function lineaDeTiempoAgrupada(p: OrdenPagina, hoy: string): DiaDeTiempo[
       titulo = `Anuló la ${e.anula ?? "anotación"} de ${nombreFase}`;
       cuanto = e.anula === "vuelta" ? cuantas(e.cantidad, "prenda buena", "prendas buenas") : cuantas(e.cantidad, "prenda", "prendas");
       detalle = e.motivo ? `Por qué: ${e.motivo}` : null;
-    } else titulo = `Vuelta de ${nombreFase}`;
+    } else {
+      titulo = `Vuelta de ${nombreFase}`;
+      detalle = detalleDeVueltaEnHistoria(e.detalle, e.volvieron);
+    }
     const vivos = g.every((x) => !deshechos.has(x.id));
     const corregida = g.some((x) => corregidos.has(x.id));
     const rehecha = g.some((x) => rehechos.has(x.id));
@@ -1524,6 +1616,7 @@ export function lineaDeTiempoAgrupada(p: OrdenPagina, hoy: string): DiaDeTiempo[
     });
   }
   for (const c of p.cambios) entradas.push(entradaDeCambio(c, p.lineas));
+  for (const a of destinos) entradas.push(entradaDeDestino(a));
   // Lo que pasó y lo que se cambió, juntos y del más reciente al más viejo (un cambio va en el momento en que se hizo).
   entradas.sort((a, b) => Date.parse(b.cuando) - Date.parse(a.cuando));
   const dias_: DiaDeTiempo[] = [];
@@ -2024,18 +2117,6 @@ export function quedanAfuera(f: FasePagina, c: CantidadesDeVuelta): number {
   return Math.max(Object.values(cantidadesAfuera(f)).reduce((a, b) => a + b, 0) - anotadas, 0);
 }
 
-/**
- * Las buenas de una celda al anotar segundas o faltantes en ella. «Volvieron buenas» nace con TODO lo que está afuera: al decir que 3 faltaron, esas 3 dejan de ser buenas. Solo se
- * ajusta una celda que estaba «cuadrada» (buenas + segundas + faltantes = lo que hay afuera); si la persona ya había dejado prendas sin volver, su número no se toca.
- */
-export function buenasAlAnotarExcepcion(o: { afuera: number; buenas: string; segundas: string; faltantes: string }, nuevo: { segundas?: string; faltantes?: string }): string {
-  const cuadrada = celdaEntera(o.buenas) + celdaEntera(o.segundas) + celdaEntera(o.faltantes) === o.afuera;
-  if (!cuadrada) return o.buenas;
-  const segundas = celdaEntera(nuevo.segundas ?? o.segundas);
-  const faltantes = celdaEntera(nuevo.faltantes ?? o.faltantes);
-  return String(Math.max(o.afuera - segundas - faltantes, 0));
-}
-
 /** El texto del aviso de una Salida: «Mandaste 48 prendas a Confecciones del Norte». */
 export function textoMandaste(total: number, servicio: string): string {
   return `Mandaste ${cuantas(total, "prenda", "prendas")} a ${servicio}`;
@@ -2051,7 +2132,7 @@ export function textoVolvieron(o: { buenas: number; segundas: number; faltantes:
 export function detalleDeVuelta(o: { segundas: number; faltantes: number; devengado: number | null; numeroTexto: string }): string {
   const partes = [o.numeroTexto];
   if (o.segundas > 0) partes.push(cuantas(o.segundas, "segunda", "segundas"));
-  if (o.faltantes > 0) partes.push(`${cuantas(o.faltantes, "faltó", "faltaron")}: queda anotado por qué`);
+  if (o.faltantes > 0) partes.push(`${cuantas(o.faltantes, "no volvió", "no volvieron")}: queda anotado por qué`);
   if (o.devengado !== null && o.devengado > 0) partes.push(`se le deben ${soles(o.devengado)} hasta ahora`);
   return partes.join(" · ");
 }

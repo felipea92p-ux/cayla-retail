@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Ayuda } from "@/components/Ayuda";
 import { Chip } from "@/components/ui/Chip";
 import { ParDato, Pares, type TonoPar } from "@/components/ui/ParDato";
 import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
@@ -65,7 +66,13 @@ export function FichaOrden({
   /** Solo líder: «S/ 69.90 en Tienda Lima», el precio propio más bajo, que es con el que se mide la ganancia (ADR-0370). */
   precioMasBajo: string | null;
   /** `partes`: de qué se forma el costo de cada prenda (la tela y cada servicio de afuera), ya escritas; suman lo que dice `porPrenda`. */
-  costo: { total: string; porPrenda: string | null; partes?: { clave: string; nombre: string; detalle: string | null; valor: string }[] } | null;
+  costo: {
+    total: string;
+    porPrenda: string | null;
+    partes?: { clave: string; nombre: string; detalle: string | null; valor: string }[];
+    /** «Con el Taller» (ADR-0732): el costo por prenda con la tasa del Taller sumada, o lo que falta para saberla (`ayuda: null`). Solo líder. */
+    conTaller?: { valor: string; ayuda: string | null } | null;
+  } | null;
   /** Solo líder (quien ve el margen): lo que deja cada prenda, en soles. `null` sin precio o sin costo. */
   ganancia: FilaGanancia | null;
   /** «23 oct», o `null` («Sin fecha»). */
@@ -192,6 +199,23 @@ export function FichaOrden({
                       </FilasDeMas>
                     </dd>
                   )}
+                  {costo.porPrenda &&
+                    costo.conTaller &&
+                    (costo.conTaller.ayuda ? (
+                      <>
+                        <dt className="text-secundario">
+                          Con el Taller <Ayuda titulo="Con el Taller">{costo.conTaller.ayuda}</Ayuda>
+                        </dt>
+                        <dd className="text-right font-semibold tabular-nums text-tinta">{costo.conTaller.valor}</dd>
+                      </>
+                    ) : (
+                      // Lo que falta (la planilla, un período cerrado) va en su propia fila, a todo el ancho: un texto largo en la columna de las cifras
+                      // apretaba todas las etiquetas de la ficha.
+                      <div className="col-span-2 flex items-baseline justify-between gap-3 text-detalle">
+                        <dt className="text-secundario">Con el Taller</dt>
+                        <dd className="text-right text-tenue">{costo.conTaller.valor}</dd>
+                      </div>
+                    ))}
                 </>
               )}
               {seVendeA !== null && (

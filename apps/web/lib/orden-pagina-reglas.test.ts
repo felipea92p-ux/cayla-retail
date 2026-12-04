@@ -24,7 +24,6 @@ import {
   accionesDeFase,
   avisoMarcaSoloLider,
   avisoMinimoDeFase,
-  buenasAlAnotarExcepcion,
   cantidadConUnidad,
   cantidadesAfuera,
   cantidadesDeFabricaDeSalida,
@@ -46,6 +45,8 @@ import {
   horaLima,
   insumosPorDevolver,
   leerOrdenPagina,
+  detalleDeVueltaEnHistoria,
+  entradaDeDestino,
   lineaDeTiempoAgrupada,
   lineasDeCierre,
   lineasDeSalida,
@@ -79,6 +80,7 @@ import {
   textoApertura,
   textoColoresYTallas,
   textoCosto,
+  textoDelCobro,
   textoDeFase,
   textoMandaste,
   textoPasasteAlStock,
@@ -389,7 +391,7 @@ describe("las fases", () => {
   it("textoDeFase: un servicio antes de salir, con segundas y faltantes después de volver", () => {
     expect(textoDeFase({ ...costura, estado: "pendiente", empezada: false, afuera: 0, salieron: 0, entrada: 48, hechas: 0 }, { previa: corte, terminoEl: null, totalPlan: 48 }).detalle).toBe("48 prendas listas para mandar");
     const volvio = textoDeFase({ ...costura, estado: "hecha", hechas: 46, segundas: 1, faltantes: 1, afuera: 0, salieron: 48 }, { previa: corte, terminoEl: "2026-10-20T20:00:00+00:00", totalPlan: 48 });
-    expect(volvio).toEqual({ cifra: "46", de: "de 48", detalle: "Hecha el mar 20 oct · 1 segunda · 1 faltante" });
+    expect(volvio).toEqual({ cifra: "46", de: "de 48", detalle: "Hecha el mar 20 oct · 1 segunda · 1 no volvió" });
   });
 
   it("cantidadesQueFaltan: en Corte es el plan menos lo cortado (aunque la base deje cortar 3 más por talla y color); en las demás, lo que entró menos lo terminado", () => {
@@ -555,6 +557,33 @@ describe("el costo", () => {
     const cerrada = { ...p, orden: { ...p.orden, estado: "terminada" as const, cantidadBuenas: 46 } };
     expect(textoCosto(cerrada)!.porPrenda).toEqual({ estimado: "29.00", real: "22.83", realPendiente: false });
   });
+  it("lo cobrado al servicio se dice junto a cómo se le paga, y el real sale aunque quede en 0 (/formidable 2026-12-04, el hallazgo grave)", () => {
+    const p = orden();
+    const costura = (parche: Partial<(typeof p.fases)[number]>) => textoCosto({ ...p, fases: p.fases.map((f) => (f.clave === "costura" ? { ...f, ...parche } : f)) })!.filas[2];
+    // Salieron 48 y no volvió ninguna: todavía «al volver».
+    expect(costura({ salieron: 48, afuera: 48, devengado: 0, cobrado: 0 })).toMatchObject({ real: "al volver", realPendiente: true, detalle: "48 × S/\u00a04.50 · Confecciones del Norte" });
+    // Volvieron 46 buenas y faltaron 2, cobradas a S/ 10.00: se le debe lo bueno menos lo cobrado, y se dice por qué.
+    expect(costura({ salieron: 48, afuera: 0, faltantes: 2, devengado: 197, cobrado: 10 })).toMatchObject({
+      real: "197.00",
+      realPendiente: false,
+      detalle: "48 × S/\u00a04.50 · Confecciones del Norte, menos S/\u00a010.00 que se le cobró",
+    });
+    // Volvió 1 buena y faltaron 47: lo cobrado pasa lo que se le debía. Antes decía «al volver» en gris; ahora «0.00», y lo de más se ve.
+    expect(costura({ salieron: 48, afuera: 0, faltantes: 47, devengado: 0, cobrado: 10 })).toMatchObject({
+      real: "0.00",
+      realPendiente: false,
+      detalle: "48 × S/\u00a04.50 · Confecciones del Norte, menos S/\u00a010.00 que se le cobró (S/\u00a05.50 más de lo que se le debía)",
+    });
+    // Una vuelta solo con segundas (ninguna buena, nada cobrado) también es una vuelta: «0.00», no «al volver».
+    expect(costura({ salieron: 48, afuera: 0, segundas: 48, devengado: 0, cobrado: 0 })).toMatchObject({ real: "0.00", realPendiente: false });
+  });
+  it("textoDelCobro: nada cobrado no agrega nada; lo cobrado justo no dice «de más»", () => {
+    const base = { tarifaPrenda: 5, fijoOrden: 0, salieron: 10, afuera: 0, segundas: 0, faltantes: 2 };
+    expect(textoDelCobro({ ...base, cobrado: null })).toBe("");
+    expect(textoDelCobro({ ...base, cobrado: 0 })).toBe("");
+    expect(textoDelCobro({ ...base, cobrado: 40 })).toBe(", menos S/\u00a040.00 que se le cobró");
+    expect(textoDelCobro({ ...base, cobrado: 40.01 })).toBe(", menos S/\u00a040.01 que se le cobró (S/\u00a00.01 más de lo que se le debía)");
+  });
   it("un servicio de pago único (ploteo) dice «pago único» y lo que toca por prenda, no «48 × S/ 0.00»", () => {
     const p = orden();
     const unico = { ...p, fases: p.fases.map((f) => (f.clave === "costura" ? { ...f, tarifaPrenda: null, fijoOrden: 24 } : f)) };
@@ -579,6 +608,22 @@ describe("el costo", () => {
   });
   it("con algún costo conocido ya no es «sin costo»", () => {
     expect(textoCosto(orden())!.sinCosto).toBe(false);
+  });
+  it("«Con el Taller» va en su propia fila y no cambia el costo por prenda (ADR-0732, decisión 1)", () => {
+    // Tasa inventada de S/ 10.00 por prenda (no es la de CAYLA).
+    const tasa = { porPrenda: 10, periodosUsados: 3, prendasBuenas: 600, costoDelTaller: 6000, periodos: [], motivo: null };
+    const abierta = textoCosto(orden(), tasa)!;
+    expect(abierta.porPrenda).toEqual(textoCosto(orden())!.porPrenda);
+    expect(abierta.conElTaller).toMatchObject({ estimado: "39.00", real: "al cerrar", realPendiente: true });
+    const p = orden();
+    const cerrada = textoCosto({ ...p, orden: { ...p.orden, estado: "terminada" as const, cantidadBuenas: 46 } }, tasa)!;
+    expect(cerrada.conElTaller).toMatchObject({ estimado: "39.00", real: "32.83", realPendiente: false });
+  });
+  it("sin la tasa no hay fila; sin planilla dice qué falta", () => {
+    expect(textoCosto(orden())!.conElTaller).toBeNull();
+    const sinPlanilla = { porPrenda: null, periodosUsados: 0, prendasBuenas: 0, costoDelTaller: 0, periodos: [], motivo: "falta_planilla" as const };
+    // Y su «?» dice de dónde sale y por qué falta (/formidable 2026-12-04).
+    expect(textoCosto(orden(), sinPlanilla)!.conElTaller).toMatchObject({ falta: "Falta la planilla del Taller", ayuda: expect.stringContaining("todavía no se pagó, o tu cuenta no la ve en Dynamic") });
   });
 });
 
@@ -653,6 +698,32 @@ describe("anotadoDelPaso (ADR-0586, actividad 3: corregir desde el paso)", () =>
     expect(resto).toEqual([]);
     expect(salida.anulable).toBeNull();
     expect(filaDelPaso(salida)).toMatchObject({ que: "Salida", fija: "Ya no se anula: primero anula su vuelta." });
+  });
+
+  it("la Historia dice la vuelta con su singular y en las palabras de la hoja (/formidable 2026-12-04)", () => {
+    // Como lo escribe la base (fn_orden_produccion): «46 buenas · 1 segundas · 1 faltantes», y después el porqué, la guía y la nota.
+    expect(detalleDeVueltaEnHistoria("46 buenas · 1 segundas · 1 faltantes: se manchó · guía 0012", { buenas: 46, segundas: 1, faltantes: 1 })).toBe("46 buenas, 1 segunda y 1 no volvió: se manchó · guía 0012");
+    expect(detalleDeVueltaEnHistoria("1 buenas", { buenas: 1, segundas: 0, faltantes: 0 })).toBe("1 buena");
+    expect(detalleDeVueltaEnHistoria("0 buenas · 3 faltantes: se perdieron", { buenas: 0, segundas: 0, faltantes: 3 })).toBe("3 no volvieron: se perdieron");
+    // Un texto que no empieza como lo arma la base se deja tal cual.
+    expect(detalleDeVueltaEnHistoria("otra cosa", { buenas: 1, segundas: 0, faltantes: 0 })).toBe("otra cosa");
+    expect(detalleDeVueltaEnHistoria(null, { buenas: 1, segundas: 0, faltantes: 0 })).toBeNull();
+    // Y la entrada de la Historia lo usa.
+    const p = orden({ linea_de_tiempo: [evento({ id: "v-1", tipo: "vuelta", detalle: "20 buenas · 2 segundas", buenas: 20, segundas: 2, faltantes: 0 })] });
+    expect(lineaDeTiempoAgrupada(p, "2026-10-16").flatMap((d) => d.entradas).find((e) => e.tipo === "vuelta")?.detalle).toBe("20 buenas y 2 segundas");
+  });
+
+  it("el destino de las segundas entra a la Historia con su nota, en su día y su hora (ADR-0732; /formidable 2026-12-04)", () => {
+    const destino = { id: "d-1", destino: "donacion" as const, cantidad: 2, nota: "Parroquia del barrio", quien: "Rosa", cuando: "2026-10-16T18:30:00+00:00" };
+    expect(entradaDeDestino(destino)).toMatchObject({ tipo: "destino", titulo: "Destino de las segundas", detalle: "2 segundas a donación: Parroquia del barrio", quien: "Rosa", anulable: null, corregible: null });
+    expect(entradaDeDestino({ ...destino, destino: "kilo", cantidad: 1, nota: null }).detalle).toBe("1 segunda por kilo");
+    const p = orden();
+    const sin = lineaDeTiempoAgrupada(p, "2026-10-16").flatMap((d) => d.entradas);
+    const con = lineaDeTiempoAgrupada(p, "2026-10-16", [destino]).flatMap((d) => d.entradas);
+    expect(con).toHaveLength(sin.length + 1);
+    // Es lo más reciente de la orden de prueba: va primero.
+    expect(con[0].ids).toEqual(["destino-d-1"]);
+    expect(tonoDeEntrada("destino")).toBe("hecho");
   });
 
   it("una Vuelta viva que ya no se anula dice que el paso siguiente ya la usó; una anulada sale de la lista", () => {
@@ -780,6 +851,11 @@ describe("paridad con la migración 20261014155000", () => {
     for (const k of ["clave", "nombre", "secuencia", "posicion", "quien", "proveedor_id", "proveedor_nombre", "tarifa_prenda", "fijo_orden", "cantidad_minima", "fecha_prometida", "entrada", "hechas", "afuera", "salieron", "segundas", "faltantes", "estado", "actual", "empezada", "desde", "dias_en_fase", "devengado"]) {
       expect(anterior, k).toContain(`'${k}'`);
     }
+  });
+  it("cada fase de servicio dice lo que se le cobró (`cobrado`, ADR-0732), que la tarjeta de costo lee", () => {
+    const cobro = readFileSync(join(RAIZ, "supabase", "migrations", "20261203213000_faltantes_cobrables_en_la_vuelta.sql"), "utf8");
+    expect(cobro).toContain("'devengado', v_devengado, 'cobrado', v_cobrado,");
+    expect(cobro).toContain("'cobrado', case when v_f.quien = 'servicio' then 0 end,");
   });
   it("las funciones que la página llama existen con los argumentos que les manda", () => {
     expect(SQL).toContain("create or replace function retail.registrar_avance(p_fase_id uuid, p_lineas jsonb, p_nota text default null)");
@@ -911,22 +987,6 @@ describe("Salida y Vuelta — lo que se puede mandar y lo que está afuera, por 
     });
   });
 
-  describe("buenasAlAnotarExcepcion — «volvieron buenas» nace con todo; lo que faltó deja de ser bueno", () => {
-    it("una celda cuadrada baja sus buenas al anotar una segunda o un faltante", () => {
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "8", segundas: "", faltantes: "" }, { faltantes: "3" })).toBe("5");
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "5", segundas: "", faltantes: "3" }, { segundas: "2" })).toBe("3");
-    });
-    it("quitar la excepción devuelve las buenas", () => {
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "5", segundas: "", faltantes: "3" }, { faltantes: "" })).toBe("8");
-    });
-    it("una celda que la persona ya dejó sin cuadrar no se toca", () => {
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "4", segundas: "", faltantes: "" }, { faltantes: "3" })).toBe("4");
-    });
-    it("nunca baja de cero", () => {
-      expect(buenasAlAnotarExcepcion({ afuera: 8, buenas: "8", segundas: "", faltantes: "" }, { faltantes: "20" })).toBe("0");
-    });
-  });
-
   describe("los textos", () => {
     it("el aviso de una Salida y el de una Vuelta", () => {
       expect(textoMandaste(48, "Confecciones del Norte")).toBe("Mandaste 48 prendas a Confecciones del Norte");
@@ -937,8 +997,8 @@ describe("Salida y Vuelta — lo que se puede mandar y lo que está afuera, por 
     });
     it("el renglón de una Vuelta dice lo que no volvió bueno y, si se ven costos, lo que se le debe", () => {
       expect(detalleDeVuelta({ numeroTexto: "OP-000002", segundas: 0, faltantes: 0, devengado: null })).toBe("OP-000002");
-      expect(detalleDeVuelta({ numeroTexto: "OP-000002", segundas: 5, faltantes: 3, devengado: 180 })).toBe("OP-000002 · 5 segundas · 3 faltaron: queda anotado por qué · se le deben S/\u00a0180.00 hasta ahora");
-      expect(detalleDeVuelta({ numeroTexto: "OP-000002", segundas: 0, faltantes: 1, devengado: 0 })).toBe("OP-000002 · 1 faltó: queda anotado por qué");
+      expect(detalleDeVuelta({ numeroTexto: "OP-000002", segundas: 5, faltantes: 3, devengado: 180 })).toBe("OP-000002 · 5 segundas · 3 no volvieron: queda anotado por qué · se le deben S/\u00a0180.00 hasta ahora");
+      expect(detalleDeVuelta({ numeroTexto: "OP-000002", segundas: 0, faltantes: 1, devengado: 0 })).toBe("OP-000002 · 1 no volvió: queda anotado por qué");
     });
     it("el devengado se lee de la respuesta de la base, o es null", () => {
       expect(devengadoDeLaRespuesta([{ id: "a", devengado: 81 }, { id: "b", devengado: null }], "a")).toBe(81);

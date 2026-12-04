@@ -26,6 +26,7 @@ import {
   textoDelUltimoBorrador,
   type PartidaDeOrden,
 } from "@/lib/borrador-orden";
+import type { TasaDelTaller } from "@/lib/costo-con-taller-reglas";
 import type { DecisionProduccion } from "@/lib/decision-produccion";
 import type { InsumoVista } from "@/lib/insumos";
 import type { OpcionesNuevaOrden, ModeloProducible, OrdenProduccion } from "@/lib/produccion";
@@ -96,6 +97,7 @@ export function OrdenesLista({
   vocabulario = null,
   opcionesNuevaOrden = null,
   historialDeMoldes = null,
+  tasaDelTaller = null,
 }: {
   tallerId: string;
   tallerNombre: string;
@@ -124,6 +126,8 @@ export function OrdenesLista({
   opcionesNuevaOrden?: Tolerado<OpcionesNuevaOrden> | null;
   /** Las órdenes del Taller que dicen qué modelos ya tienen molde (`moldeDelModelo`). `null` si no se pudo leer: la hoja pregunta en vez de deducir. */
   historialDeMoldes?: readonly OrdenParaMolde[] | null;
+  /** La tasa del Taller por prenda (ADR-0732), para «Con el Taller» en la ficha de Nueva orden. `null` si la cuenta no la ve. */
+  tasaDelTaller?: TasaDelTaller | null;
 }) {
   const [nuevaAbierta, setNuevaAbierta] = useState(nuevaInicial !== null);
   // La sugerencia del Resumen se aplica UNA vez, a la apertura que vino por la URL: la URL no cambia al cerrar ni al guardar, así que sin esto cada «+ Nueva orden» la volvería a escribir.
@@ -402,6 +406,7 @@ export function OrdenesLista({
           vocabulario={vocabulario}
           opciones={opcionesNuevaOrden}
           historialDeMoldes={historialDeMoldes}
+          tasaDelTaller={tasaDelTaller}
           diasDelTaller={diasDelTaller}
           insumos={insumos}
           hoy={hoy}
