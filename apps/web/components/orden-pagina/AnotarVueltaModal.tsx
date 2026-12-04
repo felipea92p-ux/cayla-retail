@@ -33,7 +33,7 @@ import {
   type CantidadesConArreglo,
   type DecisionDeCobro,
 } from "@/lib/cobro-de-faltantes-reglas";
-import { faseTrasError } from "@/lib/intento-reglas";
+import { faseTrasError, vistaDelEnvio, type EnvioEnDuda } from "@/lib/intento-reglas";
 import {
   cantidadesAfuera,
   detalleDeVuelta,
@@ -73,8 +73,7 @@ type Escritas = { buenas: Record<string, string>; segundas: Record<string, strin
 export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina; fase: FasePagina; onClose: () => void }) {
   const router = useRouter();
   const responsable = useResponsable({ ubicacionId: datos.orden.ubicacionId, etiqueta: datos.orden.ubicacionNombre });
-  const afuera = useMemo(() => cantidadesAfuera(fase), [fase]);
-  const [escritas, setEscritas] = useState<Escritas>(() => ({ buenas: Object.fromEntries(Object.entries(afuera).map(([id, n]) => [id, String(n)])), segundas: {}, faltantes: {}, arreglo: {} }));
+  const [escritas, setEscritas] = useState<Escritas>(() => ({ buenas: Object.fromEntries(Object.entries(cantidadesAfuera(fase)).map(([id, n]) => [id, String(n)])), segundas: {}, faltantes: {}, arreglo: {} }));
   const [que, setQue] = useState<Que>("buenas");
   const [motivo, setMotivo] = useState("");
   const [guiaDeRemision, setGuiaDeRemision] = useState("");
@@ -86,8 +85,14 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
   const enVuelo = useRef(false);
   // Con un «no» de la base, lo que se corrija es otro envío: token nuevo. Sin respuesta, el mismo: reintentar no anota dos vueltas.
   const token = useRef<string>(crypto.randomUUID());
+  // Sin respuesta, la pantalla se rehace sola con la orden nueva. Mientras lo escrito no cambie, la hoja sigue mirando la de entonces (`vistaDelEnvio`): el
+  // reintento sale igual, con el mismo token, y la base contesta «ya estaba», en vez de que la hoja lo frene con «no hay nada afuera» (/chaos 2026-12-03).
+  const [enDuda, setEnDuda] = useState<EnvioEnDuda<FasePagina> | null>(null);
   const frenoCantidades = useRef<() => boolean>(null);
 
+  const fotoActual = fotoFormulario({ escritas, motivo, guiaDeRemision, nota, decision, decisionSegundas });
+  const faseVista = vistaDelEnvio(fase, enDuda, fotoActual);
+  const afuera = useMemo(() => cantidadesAfuera(faseVista), [faseVista]);
   const servicio = quienDeFase(fase);
   const tabla = useMemo(() => tablaDeModeloExistente(datos.lineas.map((l) => ({ varianteId: l.varianteId, talla: l.talla, color: l.colorNombre, colorHex: l.colorHex }))), [datos.lineas]);
   const lineasPorId = useMemo(() => new Map(datos.lineas.map((l) => [l.varianteId, l] as const)), [datos.lineas]);
@@ -96,18 +101,18 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
     return [l?.colorNombre ?? "Sin color", l?.talla ?? "Única"].join(" · ");
   };
   const cantidades: CantidadesConArreglo = escritas;
-  const lineas = lineasDeVuelta(fase, cantidades, motivo);
+  const lineas = lineasDeVuelta(faseVista, cantidades, motivo);
   const suma = (k: Exclude<Que, "arreglo">) => lineas.reduce((s, l) => s + l[k], 0);
   const buenasTotal = suma("buenas");
   const segundasTotal = suma("segundas");
   const faltantesTotal = suma("faltantes");
-  const enArreglo = arregloTotal(fase, escritas.arreglo);
+  const enArreglo = arregloTotal(faseVista, escritas.arreglo);
   const total = buenasTotal + segundasTotal + faltantesTotal;
   const hayExcepciones = segundasTotal + faltantesTotal > 0;
-  const problemas = () => problemasDeVueltaConArreglo(fase, cantidades, motivo, nombreDe, servicio);
+  const problemas = () => problemasDeVueltaConArreglo(faseVista, cantidades, motivo, nombreDe, servicio);
   const excesos = problemas().filter((p) => p.hint === "vuelta_excede");
   // Las que vuelven a arreglo siguen afuera: `quedanAfuera` ya las cuenta (resta solo lo que se anota).
-  const quedan = quedanAfuera(fase, cantidades);
+  const quedan = quedanAfuera(faseVista, cantidades);
 
   const hayFaltantes = faltantesTotal > 0;
   const haySegundas = segundasTotal > 0;
@@ -131,7 +136,7 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
     };
   }, [pedirValor, datos.orden.id]);
   const cobradas = prendasCobradas({ faltantes: faltantesTotal, decision, segundas: segundasTotal, decisionSegundas });
-  const lineaDescuento = veCostos && cobradas > 0 ? lineaDelDescuento(montoDelCobro(valorPorPrenda, cobradas), debidoAntesDelCobro(fase, buenasTotal)) : null;
+  const lineaDescuento = veCostos && cobradas > 0 ? lineaDelDescuento(montoDelCobro(valorPorPrenda, cobradas), debidoAntesDelCobro(faseVista, buenasTotal)) : null;
 
   const guia = useGuiaCampos(
     conCampoDeCobro(camposDeVuelta({ excesos: excesos.map((p) => p.texto), total, hayExcepciones, conMotivo: motivo.trim() !== "", responsableListo: responsable.listo }), {
@@ -144,7 +149,6 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
   );
 
   // «¿Salir sin guardar?» (ADR-0136): la hoja nace precargada, así que solo cuenta lo que la persona cambió.
-  const fotoActual = fotoFormulario({ escritas, motivo, guiaDeRemision, nota, decision, decisionSegundas });
   const [fotoAlAbrir] = useState(fotoActual);
   const avisoSalida = useSalidaSinGuardar(fotoActual !== fotoAlAbrir, "Cambiaste lo que ibas a anotar y todavía no se guardó. Si cierras ahora, se pierde lo que cambiaste.");
   function cerrarTrasGuardar() {
@@ -211,7 +215,9 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
     setCargando(false);
     if (error) {
       // La base pudo guardar y la respuesta perderse: el token deja volver a apretar sin anotar dos vueltas.
-      if (faseTrasError(error) === "libre") token.current = crypto.randomUUID();
+      const libre = faseTrasError(error) === "libre";
+      if (libre) token.current = crypto.randomUUID();
+      setEnDuda(libre ? null : { foto: fotoActual, fase: faseVista });
       avisar.error(fraseDelErrorDeVuelta(error, `anotar lo que volvió de ${servicio}`));
       return;
     }

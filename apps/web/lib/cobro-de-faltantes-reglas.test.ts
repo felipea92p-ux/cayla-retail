@@ -23,6 +23,9 @@ import {
   RPC_VALOR_MATERIAL_POR_PRENDA,
 } from "./cobro-de-faltantes-reglas";
 import { esRpcDeLectura } from "./espera-reglas";
+import { vistaDelEnvio } from "./intento-reglas";
+import { lineasDeVuelta } from "./orden-pagina-reglas";
+import { fotoFormulario } from "./salida-sin-guardar";
 
 const SQL = readFileSync(join(__dirname, "..", "..", "..", "supabase", "migrations", "20261203213000_faltantes_cobrables_en_la_vuelta.sql"), "utf8");
 const sinEspacioDuro = (s: string | null) => s?.replace(/ /g, " ") ?? null;
@@ -231,5 +234,37 @@ describe("vuelven a arreglo", () => {
     expect(notaConArreglo(1, "")).toBe("1 vuelve para arreglo");
     expect(notaConArreglo(3, "")).toBe("3 vuelven para arreglo");
     expect(notaConArreglo(3, "Llegó tarde")).toBe("3 vuelven para arreglo. Llegó tarde");
+  });
+});
+
+describe("el reintento tras una respuesta perdida (/chaos 2026-12-03, semilla 2093)", () => {
+  // La base guardó la vuelta (1 faltante de L) y la respuesta no llegó. La pantalla se rehízo sola con la orden nueva (`RefrescoTrasCorte`): ya no queda nada
+  // afuera de L. El aviso dice «vuelve a apretar», y la hoja frenaba ese reintento con «De talla L no hay nada afuera»: nunca llegaba el «Ya estaba anotado».
+  const alMandar = { porVariante: [{ varianteId: "l", afuera: 1 }] } as unknown as FasePagina;
+  const rehecha = { porVariante: [{ varianteId: "l", afuera: 0 }] } as unknown as FasePagina;
+  const nombreDe = (id: string) => `talla ${id.toUpperCase()}`;
+  const escritas = { buenas: { l: "0" }, segundas: {}, faltantes: { l: "1" }, arreglo: {} };
+  const foto = fotoFormulario({ escritas, motivo: "Se perdió", decision: "cobrar" });
+  const enDuda = { foto, fase: alMandar };
+
+  it("con la orden rehecha, la validación de siempre frena el reintento (lo que pasaba)", () => {
+    expect(problemasDeVueltaConArreglo(rehecha, escritas, "Se perdió", nombreDe, "Costura").map((p) => p.texto)).toEqual(["De talla L no hay nada afuera."]);
+  });
+
+  it("si lo escrito no cambió, la hoja sigue mirando la orden como estaba al mandar: no frena y arma las mismas líneas", () => {
+    const vista = vistaDelEnvio(rehecha, enDuda, foto);
+    expect(vista).toBe(alMandar);
+    expect(problemasDeVueltaConArreglo(vista, escritas, "Se perdió", nombreDe, "Costura")).toEqual([]);
+    // Lo mismo que se mandó, con el mismo token: la base contesta «repetido» y la hoja dice «Ya estaba anotado».
+    expect(lineasDeVuelta(vista, escritas, "Se perdió")).toEqual(lineasDeVuelta(alMandar, escritas, "Se perdió"));
+  });
+
+  it("si la persona cambió algo, es otro envío: se valida contra la orden nueva", () => {
+    const otra = fotoFormulario({ escritas, motivo: "Se perdió en el taxi", decision: "cobrar" });
+    expect(vistaDelEnvio(rehecha, enDuda, otra)).toBe(rehecha);
+  });
+
+  it("sin nada en duda, la orden de siempre", () => {
+    expect(vistaDelEnvio(rehecha, null, foto)).toBe(rehecha);
   });
 });
