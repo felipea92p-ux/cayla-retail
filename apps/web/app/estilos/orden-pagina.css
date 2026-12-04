@@ -101,31 +101,42 @@
   .op-nodo-li[data-previa="hecha"]::before { background: var(--color-verde); }
 
   /* ---- El paso abierto bajo la ruta: lo que toca, con su cifra y sus botones ---- */
-  .op-paso { display: grid; gap: 4px; padding: 18px 20px; }
+  /* La columna es `minmax(0, 1fr)`, nunca la de fábrica: una columna `auto` crece con lo más ancho de adentro, y en el celular un proveedor
+     de nombre largo ensanchaba la página a 485 px (OP-000003 a 360 px, 2026-12-04). */
+  .op-paso { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 18px 20px; }
   .op-paso[data-estado="toca"] {
     border-color: color-mix(in srgb, var(--color-ambar) 40%, var(--color-sand));
     box-shadow: inset 4px 0 0 var(--color-ambar);
   }
   .op-paso[data-estado="hecha"] { box-shadow: inset 4px 0 0 var(--color-verde); }
-  .op-paso-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-  .op-paso-quien { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-detalle); color: var(--op-tenue); }
+  .op-paso-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  /* Quién tiene el paso va en el renglón del estado y se corta con «…» si no cabe (Felipe 2026-12-04, «demasiado espacio»): sin la forma legal casi
+     siempre entra, y el nombre completo está en la Salida y en la ficha. Baja al renglón de abajo solo si le quedan menos de 8 rem (el chip «Agregado tarde»). */
+  .op-paso-quien { flex: 1 1 8rem; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-detalle); color: var(--op-tenue); }
   .op-paso-quien svg { flex: none; width: 14px; height: 14px; }
-  .op-paso-quien span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .op-paso-nombre { margin-top: 8px; font: 500 26px/1.15 var(--font-serif); }
+  .op-paso-quien > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .op-paso-titulo { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+  .op-paso-nombre { font: 500 26px/1.15 var(--font-serif); }
   .op-paso-posicion { font: 400 var(--text-sm)/1.4 var(--font-sans); color: var(--op-tenue); }
-  .op-paso-cifra { margin-top: 2px; font: 600 26px/1.1 var(--font-serif); font-variant-numeric: lining-nums tabular-nums; }
+  .op-paso-cifra { font: 600 26px/1.1 var(--font-serif); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
   .op-paso-cifra small { margin-left: 6px; font: 400 var(--text-xs)/1.4 var(--font-sans); color: var(--op-tenue); }
   .op-paso-detalle { font-size: var(--text-sm); line-height: 1.5; color: var(--op-tenue); }
   .op-paso-aviso { margin-top: 8px; }
-  .op-paso-acciones { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .op-paso-acciones { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
   /* «Lo anotado aquí» (ADR-0586 act. 3): lo que se anotó en el paso, con su lápiz, bajo los botones */
-  .op-anotado { margin-top: 16px; display: grid; gap: 4px; }
+  .op-anotado { margin-top: 12px; display: grid; gap: 4px; }
   .op-anotado-lista { margin: 0; padding: 0; list-style: none; }
   .op-anotado-fila { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--color-sand); font-size: var(--text-detalle); }
   .op-anotado > .op-anotado-lista > .op-anotado-fila:first-child { border-top: 0; }
   /* El texto pasa a la línea siguiente, como en la historia: el detalle es lo que separa dos filas del mismo día y no se corta */
-  .op-anotado-texto { flex: 1 1 auto; min-width: 0; display: grid; color: var(--op-tenue); overflow-wrap: anywhere; }
+  .op-anotado-texto { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); color: var(--op-tenue); overflow-wrap: anywhere; }
   .op-anotado-detalle { font-size: var(--text-xs); }
+  /* En el celular, cada renglón de lo anotado se corta con «…» (Felipe 2026-12-04, «demasiado espacio»): lo que distingue dos filas (las cantidades,
+     la hora) va al principio, y la historia, justo debajo, lo trae completo. La columna `minmax(0, 1fr)` de arriba es la que deja cortar. */
+  @media (max-width: 639px) {
+    .op-paso { padding: 16px; }
+    .op-anotado-detalle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
   .op-anotado-texto b { font-weight: 500; color: var(--color-tinta); }
 
   /* ---- Dos columnas: el paso abierto, la tela y el costo a la izquierda; la ficha y la historia a la derecha ---- */
@@ -137,7 +148,7 @@
   @container op (min-width: 960px) {
     .op-bloques { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); align-items: start; }
   }
-  .op-columna { display: grid; gap: 24px; min-width: 0; align-content: start; }
+  .op-columna { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; align-content: start; }
   .op-bloque { display: grid; gap: 12px; }
   .op-sub { display: block; margin-top: 1px; font-size: var(--text-detalle); color: var(--op-tenue); }
   .op-pendiente { color: var(--op-tenue); }
