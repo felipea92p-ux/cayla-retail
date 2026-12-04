@@ -17,3 +17,8 @@ Felipe se lleva: las dos hojas se completan al primer intento y sin errores; la 
 Qué hice: la fila del servicio en el costo dice lo que se le cobró a la maquila y ya no dice «al volver» de un servicio que volvió (el hallazgo grave); la Historia dice «7 buenas, 1 segunda y 1 no volvió» y suma el destino de las segundas; «Faltaron» pasó a «No volvieron» en la hoja, la pregunta, el aviso, la ruta y la guía; y tres arreglos chicos («Queda 1 de 7», el «?» de «Con el Taller» sin tasa, la pregunta de cobro nombra solo lo que la orden lleva).
 Por qué así: todo sale de lo que la página ya leía (`cobrado` de `fn_fases_de_orden`, los destinos de `fn_segundas_de_orden`): nada pedía tocar la base, y la cuenta del dinero queda donde estaba.
 Felipe se lleva: capturas antes y después a 1440 (costo, vuelta) y la Historia nueva. Lo medido no empeoró; las notas nuevas son opinión hasta repetir la ciega. El cobro de cada vuelta en la Historia sigue pidiendo la base.
+
+## 2026-12-04 (las tres migraciones, en producción)
+Qué hice: con el OK de Felipe pegué en producción 20261203212000, 213000 y 214000, en orden y por partes. Antes comparé cada función que se reescribe con la viva de producción (iguales a lo que la migración espera) y conté las anclas del parche (una vez cada una). Después refresqué el volcado y el diccionario, y les di pájaro a las dos tablas nuevas.
+Por qué así: una función reescrita sobre una versión vieja borra en silencio lo que otro PR le agregó; comparar antes y medir la huella de cada función después es lo que lo descarta.
+Felipe se lleva: las 16 funciones en producción son las mismas del banco, nadie sin sesión puede llamarlas, y las lecturas de la ficha corren con órdenes reales sin cambiar lo devengado de ninguna (todavía no hay cobros).

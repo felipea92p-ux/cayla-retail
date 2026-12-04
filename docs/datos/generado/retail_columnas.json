@@ -26407,6 +26407,181 @@
    "table_schema": "retail"
   }
  ],
+ "produccion_segundas_destinos": [
+  {
+   "column_default": "gen_random_uuid()",
+   "column_name": "id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "produccion_segundas_destinos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "produccion_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "produccion_segundas_destinos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "destino",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "produccion_segundas_destinos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "cantidad",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "produccion_segundas_destinos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "nota",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "ordinal_position": 5,
+   "table_name": "produccion_segundas_destinos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "deshace_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 6,
+   "table_name": "produccion_segundas_destinos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "hecho_por",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 7,
+   "table_name": "produccion_segundas_destinos",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 8,
+   "table_name": "produccion_segundas_destinos",
+   "table_schema": "retail"
+  }
+ ],
+ "produccion_vuelta_cobros": [
+  {
+   "column_default": "gen_random_uuid()",
+   "column_name": "id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "vuelta_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "fase_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "0",
+   "column_name": "faltantes",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "cobrar_faltantes",
+   "data_type": "boolean",
+   "is_nullable": "YES",
+   "ordinal_position": 5,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "0",
+   "column_name": "segundas",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "cobrar_segundas",
+   "data_type": "boolean",
+   "is_nullable": "YES",
+   "ordinal_position": 7,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "valor_por_prenda",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 8,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "monto",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 9,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "decidido_por",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 10,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 11,
+   "table_name": "produccion_vuelta_cobros",
+   "table_schema": "retail"
+  }
+ ],
  "produccion_vuelta_lineas": [
   {
    "column_default": "gen_random_uuid()",

@@ -9,8 +9,10 @@
 - [x] **Destino de las segundas (`20261203214000`):** remate, por kilo, donación o destrucción, con su responsable; se deshace. Siguen fuera del stock.
 - [x] **Ganancia sin IGV en «Nueva orden»** (misma base que el semáforo y «Cuenta del precio»).
 - [x] **«Con el Taller» al lado del costo** (orden y ficha de «Nueva orden»), solo para quien ve Eficiencia. Sin planilla dice qué falta.
-- [ ] **Pegar las tres migraciones en producción**, en orden, con el OK de Felipe; antes, leer en producción la definición viva de cada función que
-      parchan. Después, `pnpm datos:generar:produccion` y `pnpm datos:comparar` para las dos tablas nuevas.
+- [x] **Pegar las tres migraciones en producción** (2026-12-04, con el OK de Felipe, por partes): antes, las 6 funciones que se reescriben estaban en
+      producción tal como la migración las espera y las 4 anclas de `fn_fases_de_orden` aparecían una vez. Después, las 16 funciones con una firma y la
+      misma huella que el banco, sin EXECUTE para `anon`, y las lecturas probadas con órdenes reales en una transacción de solo lectura. Volcado
+      refrescado (2381 huellas iguales), `datos:comparar` sin llamadas sin respaldo, y las dos tablas nuevas con pájaro (Gallito).
 - [x] **/chaos** sobre la vuelta con cobro y la hoja de segundas (semilla 2093, banco propio): 0 estados imposibles; los de dinero resistieron. Los 3 hallazgos, arreglados el 2026-12-04 con su prueba y re-atacados con la misma semilla (abajo).
 - [x] **/focus** en la vuelta y la hoja de segundas (banco propio, teclado real, claro y oscuro a 1440 y claro a 375): la luz espera mientras se
   escribe, Tab sigue el orden de pantalla, el rojo sale solo en el campo que falta, nada salta ni desplaza la hoja y ninguna prueba escribió. Sin cambios.

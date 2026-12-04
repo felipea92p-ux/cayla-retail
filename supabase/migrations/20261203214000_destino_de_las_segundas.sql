@@ -57,7 +57,7 @@
 -- SE ROMPE SI: alguien deshace una falla o anula una vuelta cuyo destino ya se anotó: las anotaciones quedan por encima de las segundas hasta
 --   que se deshaga una. La lectura lo muestra (`de_mas`) y no deja anotar más, pero no se corrige solo.
 --
--- PRODUCCIÓN. NO está aplicada. Tres PARTES que se pegan por separado, en orden, cada una re-ejecutable y con `lock_timeout = 3s`. Sin
+-- PRODUCCIÓN. Aplicada el 2026-12-04 (por partes, con el OK de Felipe). Tres PARTES que se pegan por separado, en orden, cada una re-ejecutable y con `lock_timeout = 3s`. Sin
 -- políticas y sin `drop trigger`. Ningún texto entre comillas lleva una lectura con asignación a una variable.
 -- Prueba: `node scripts/pruebas/produccion_destino_de_segundas.mjs` (todo con ROLLBACK).
 -- ============================================================================

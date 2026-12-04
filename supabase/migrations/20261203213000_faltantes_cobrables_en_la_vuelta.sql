@@ -61,7 +61,7 @@
 -- SE ROMPE SI: la orden consumió la tela de TODA la orden pero se cortó solo una parte (un «tendido» anotado de una vez y el corte a medias): el valor
 --   por prenda sale alto hasta que se termine de cortar. Quien decide ve el monto antes de confirmar.
 --
--- PRODUCCIÓN. NO está aplicada. Tres PARTES que se pegan por separado, en orden, cada una re-ejecutable y con `lock_timeout = 3s`. Sin políticas y sin
+-- PRODUCCIÓN. Aplicada el 2026-12-04 (por partes, con el OK de Felipe). Tres PARTES que se pegan por separado, en orden, cada una re-ejecutable y con `lock_timeout = 3s`. Sin políticas y sin
 -- `drop trigger`. La PARTE 2 son reemplazos ANCLADOS (ADR-0288): sus textos no llevan ninguna lectura con asignación a una variable. Si alguna vez se
 -- vuelve a pegar una migración que recrea `fn_fases_de_orden` entera, se vuelve a pegar la PARTE 2 después.
 -- Prueba: `node scripts/pruebas/produccion_faltantes_cobrables.mjs` (todo con ROLLBACK).

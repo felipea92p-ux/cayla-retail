@@ -12015,6 +12015,106 @@
   "tabla": "retail.produccion_salidas"
  },
  {
+  "conname": "produccion_segundas_destinos_cantidad",
+  "definicion": "CHECK ((cantidad <> 0))",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_deshace_id_fkey",
+  "definicion": "FOREIGN KEY (deshace_id) REFERENCES retail.produccion_segundas_destinos(id)",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_destino",
+  "definicion": "CHECK ((destino = ANY (ARRAY['remate'::text, 'kilo'::text, 'donacion'::text, 'destruccion'::text])))",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_hecho_por_fkey",
+  "definicion": "FOREIGN KEY (hecho_por) REFERENCES personas(id)",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_nota",
+  "definicion": "CHECK (((nota IS NULL) OR ((btrim(nota) <> ''::text) AND (length(nota) <= 200))))",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_nota_pedida",
+  "definicion": "CHECK (((destino = ANY (ARRAY['remate'::text, 'kilo'::text])) OR (nota IS NOT NULL)))",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_produccion_id_fkey",
+  "definicion": "FOREIGN KEY (produccion_id) REFERENCES retail.producciones(id)",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_signo",
+  "definicion": "CHECK (((deshace_id IS NULL) = (cantidad > 0)))",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_segundas_destinos_un_deshacer",
+  "definicion": "UNIQUE (deshace_id)",
+  "tabla": "retail.produccion_segundas_destinos"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_cantidades",
+  "definicion": "CHECK (((faltantes >= 0) AND (segundas >= 0) AND ((faltantes + segundas) > 0)))",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_decide_faltantes",
+  "definicion": "CHECK (((faltantes > 0) = (cobrar_faltantes IS NOT NULL)))",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_decide_segundas",
+  "definicion": "CHECK (((segundas > 0) = (cobrar_segundas IS NOT NULL)))",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_decidido_por_fkey",
+  "definicion": "FOREIGN KEY (decidido_por) REFERENCES personas(id)",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_fase_id_fkey",
+  "definicion": "FOREIGN KEY (fase_id) REFERENCES retail.produccion_fases(id)",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_monto",
+  "definicion": "CHECK (((monto >= (0)::numeric) AND (monto = (valor_por_prenda * ((\nCASE\n    WHEN cobrar_faltantes THEN faltantes\n    ELSE 0\nEND +\nCASE\n    WHEN cobrar_segundas THEN segundas\n    ELSE 0\nEND))::numeric))))",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_una_por_vuelta",
+  "definicion": "UNIQUE (vuelta_id)",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_valor",
+  "definicion": "CHECK ((valor_por_prenda >= (0)::numeric))",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
+  "conname": "produccion_vuelta_cobros_vuelta_id_fkey",
+  "definicion": "FOREIGN KEY (vuelta_id) REFERENCES retail.produccion_vueltas(id)",
+  "tabla": "retail.produccion_vuelta_cobros"
+ },
+ {
   "conname": "produccion_vuelta_lineas_forma",
   "definicion": "CHECK ((((buenas >= 0) AND (segundas >= 0) AND (faltantes >= 0) AND (((buenas + segundas) + faltantes) > 0) AND (((segundas + faltantes) = 0) OR (motivo IS NOT NULL))) OR ((buenas <= 0) AND (segundas <= 0) AND (faltantes <= 0) AND (((buenas + segundas) + faltantes) < 0))))",
   "tabla": "retail.produccion_vuelta_lineas"
