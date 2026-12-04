@@ -22,11 +22,13 @@
   (el auditor no lee su degradado) y tres etiquetas en 4,5 justo.
 - [x] **/formidable** sobre la vuelta, la hoja de segundas y la tarjeta de costo (`docs/formidable/produccion-orden-vuelta-segundas-costo.md`): tres ciegos
   con Opus (Sonnet 5.5 los frenó el filtro de la API) y un escéptico. Leyes: vuelta 7,0, segundas 7,6, costo 5,7; oficio 9 en las tres.
-- [ ] **(formidable, grave, de este PR) La fila del servicio dice «al volver» de un servicio que sí volvió** cuando lo cobrado iguala o pasa lo que se le
-  debe: `hayVuelta` exige `devengado > 0` (`lib/orden-pagina-reglas.ts:1296`) y la base lo deja en 0. Va en el cambio 1 de /formidable; espera a Felipe.
-- [ ] **(formidable) Los 3 cambios propuestos, esperan el OK de Felipe:** 1) la fila del servicio dice la verdad del cobro («7 × S/ 6.50, menos S/ 1.25 que
-  se le cobró») y lo cobrado de más se ve; 2) la Historia cuenta el destino de las segundas y dice bien «1 segunda, 1 faltante»; 3) «Faltaron» pasa a
-  «No volvieron», ahora que se cobra. Más la lista aparte del informe («Quedan 1 de 1», «Falta la planilla» sin «?», «la tela y los avíos» sin tela).
+- [x] **(formidable, grave, de este PR) La fila del servicio dice «al volver» de un servicio que sí volvió** cuando lo cobrado iguala o pasa lo que se le
+  debe: `hayVuelta` exigía `devengado > 0` y la base lo deja en 0. Arreglado en `466dd368c`: «al volver» solo si no volvió nada, con su prueba.
+- [x] **(formidable) Los 3 cambios, con el OK de Felipe (`466dd368c`):** la fila del servicio dice lo cobrado («menos S/ 1.25 que se le cobró») y lo
+  cobrado de más; la Historia dice «7 buenas, 1 segunda y 1 no volvió» y una entrada por destino de las segundas; «Faltaron» pasa a «No volvieron».
+  Y los arreglos chicos: «Queda 1 de 7», el «?» de «Con el Taller» sin tasa, y la pregunta de cobro nombra solo lo que la orden lleva.
+- [ ] **(formidable) Repetir la prueba ciega** de la vuelta y del costo tras los cambios (las notas nuevas son opinión).
+- [ ] **La Historia no dice el cobro de cada vuelta** ni los destinos deshechos: pide cambiar `fn_orden_produccion` y `fn_segundas_de_orden`.
 - [x] **(chaos g2, de este cambio) «De más» sin salida:** si se anula la vuelta después de anotar el destino de su segunda, la página no lee las segundas
   (`app/(app)/produccion/ordenes/[numero]/page.tsx`, `haySegundas` mira solo las fases) y el aviso «Hay 1 anotada de más: deshaz una» no se puede alcanzar.
   Arreglado: la página pide las segundas si la orden ya empezó (`hayQueLeerSegundas`). Re-atacado: el botón sale y la hoja dice «Hay 1 anotada de más».
@@ -39,7 +41,8 @@
 - [ ] **El dinero de un remate o de la venta por kilo no llega a Finanzas:** hoy solo se anota el destino. Si se cobra, ¿entra como otro ingreso de la sede?
 - [ ] **La maquila factura el total sin descontar el cobro:** la fase sale de Por pagar (lo sin papel queda negativo) y la factura queda con su
       saldo entero. Falta decidir cómo llega el cobro al pago del comprobante (Finanzas).
-- [ ] **Un cobro mayor que lo que se le debe** deja lo devengado en 0, no en negativo: lo que sobra no queda como saldo a favor de CAYLA.
+- [ ] **Un cobro mayor que lo que se le debe** deja lo devengado en 0, no en negativo: lo que sobra no queda como saldo a favor de CAYLA. Desde
+  `466dd368c` al menos se ve en la fila del servicio («S/ X más de lo que se le debía»); qué se hace con él es de Finanzas.
 - [ ] **El valor del material es un promedio por orden, no por color:** en una orden con telas de precios muy distintos, el cobro de un color caro sale corto.
 - [ ] **Avíos cobrados antes de coserse:** si Habilitado lo hace un servicio, los avíos siguen saliendo al cerrar; y un kit que se pierde entre
       Habilitado y Costura no tiene dónde anotarse.
@@ -52,4 +55,5 @@
 - [ ] **«Todo listo para abrir la orden»** aparece aunque falten la tela y la fecha que el Taller usa para planificar.
 - [ ] **Ploteo y catálogo:** un modelo con ploteo hecho no queda marcado en el catálogo como «ya tiene molde».
 - [ ] **Permisos de anular y revertir:** hoy los tiene cualquiera con el módulo; ¿deberían ser solo del líder, como el cierre?
-- [ ] **Plural en la historia de la orden** («1 segundas · 1 faltantes») y el «·» en el nombre de los insumos con color: vienen de antes, no de este PR.
+- [ ] **El «·» en el nombre de los insumos con color** viene de antes, no de este PR. (El plural de la Historia, «1 segundas · 1 faltantes», quedó
+  arreglado en `466dd368c`.)

@@ -100,8 +100,38 @@ de toque es de 44 px por `tacto.css`).
 - **Caída externa:** en `/chaos`: red cortada y respuesta perdida, sin doble anotación (`vistaDelEnvio`).
 - **Persona sin contexto:** ciega con Opus en las tres tareas (arriba). Colaboradora real: sin probar.
 
+## Después de los cambios (2026-12-04, `466dd368c`, con el OK de Felipe)
+
+Felipe eligió los tres cambios y los arreglos 1, 2 y 3 de la lista aparte. Hechos así (sin cambios en la base):
+
+1. **El costo dice el cobro.** La fila del servicio dice «10 × S/ 6.50 · Confecciones Prueba EIRL, menos S/ 1.25 que se le cobró»; si lo cobrado
+   pasa lo que se le debía, agrega «(S/ X más de lo que se le debía)», así lo cobrado de más queda a la vista. «Al volver» sale solo si no volvió nada
+   (lo que salió y ya no está afuera; en una fase que se marca, la marca): el real dice «0.00» con el servicio de vuelta y lo cobrado cubriéndolo todo.
+   La página lee `cobrado` de `fn_fases_de_orden` (`textoDelCobro`, `orden-pagina-reglas.ts`).
+2. **La Historia.** La vuelta dice «7 buenas, 1 segunda y 1 no volvió» (`detalleDeVueltaEnHistoria`: cambia solo el comienzo que arma la base; el
+   porqué, la guía y la nota quedan como venían). Cada destino vivo de las segundas es una entrada: «Destino de las segundas · 2 segundas a donación:
+   Parroquia del barrio», con quién y cuándo (`entradaDeDestino`). Sigue sin la base: el cobro de cada vuelta en su entrada y los destinos deshechos.
+3. **«No volvieron».** El segmento, la caja («Cuántas no volvieron de»), la pregunta («… de la prenda que no volvió»), el aviso al anotar, el renglón
+   de la ruta de un servicio y la guía interactiva. Se eligió «no volvió» y no «no va a volver»: es lo que pasó, y si llega después se anula la vuelta.
+
+Arreglos de la lista aparte: «Queda 1 de 7» y «La segunda está por decidir» en vez de «Quedan 1 de 1»; «Con el Taller» sin tasa trae su «?», que
+dice qué es la fila y qué falta según la causa (planilla sin pagar o que la cuenta no ve en Dynamic, ningún período cerrado, ninguna prenda buena),
+también en la ficha de «Nueva orden»; y la pregunta de cobro y la línea del descuento nombran solo lo que la orden lleva («los avíos», «la tela» o las
+dos; sin ninguno, «el material»).
+
+**Vuelto a medir** (Medido, mismo medidor, mismos tres anchos, 0 escrituras; el banco quedó idéntico a `formidable-origen`): las mismas fallas que
+antes salvo dos. La tarjeta de costo suma un «texto chico»: el «?» de `<Ayuda>` mide 10,5 px, como en toda pieza `<Ayuda>` del ERP (es un ícono, no
+texto de lectura). La hoja de la vuelta pasa de 3 a 4 «bordes casi alineados» porque «No volvieron» es más ancho que «Faltaron». La Historia, medida
+por primera vez: 0 fallas de contraste, texto o radios. Guía interactiva: `guias:recorrer` en verde (48 pasos) y huella aceptada (solo cambió el nombre
+del segmento de cobro). `tema:auditar` de la vuelta con cobro: 0 hallazgos solo en oscuro.
+
+**Notas nuevas** (Opinión: sin repetir la prueba ciega). Vuelta: ley 4 de 6 a 7, ley 9 de 6 a 7 → **7,2**. Segundas: ley 4 de 7 a 8, ley 9 de 6 a 7
+→ **7,9**. Costo: ley 1 de 5 a 6, ley 3 de 4 a 7, ley 4 de 6 a 7, ley 6 de 5 a 7, ley 9 de 4 a 6 → **6,9**. Oficio sin cambio (9 · 9 · 9). Lo que
+queda abajo en el costo es «al cerrar» en «Por prenda ▸ Real» (lista aparte 6, decisión de negocio).
+
 ## Historial
 
 | Fecha | SHA | Leyes | Oficio | Cambios cerrados |
 |---|---|---|---|---|
 | 2026-12-04 | `05dc40c8c` | vuelta 7,0 · segundas 7,6 · costo 5,7 | 9 · 9 · 9 | — (3 propuestos, esperan a Felipe) |
+| 2026-12-04 | `466dd368c` | vuelta 7,2 · segundas 7,9 · costo 6,9 (Opinión, sin repetir la ciega) | 9 · 9 · 9 | los 3 cambios, y los arreglos 1, 2 y 3 de la lista aparte |
