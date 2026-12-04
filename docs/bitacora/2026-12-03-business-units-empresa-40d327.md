@@ -1,0 +1,20 @@
+## 2026-12-03 (El Taller como unidad de negocio: ya le vende a las tiendas, pero sin ingreso)
+Qué hice: investigué qué es una unidad de negocio (centros de costo, ingreso, utilidad e inversión), cómo se fija y cuándo se reconoce un precio interno, qué pide la norma peruana (NIC 2, art. 20 de la LIR, PCGE, guía de remisión entre establecimientos) y cómo costea un taller de confección. También medí en producción, solo lectura, cómo el ERP trata hoy al Taller. Informe en `docs/investigacion/2026-12-03-taller-unidad-de-negocio/reports/El Taller como unidad de negocio.md`. La primera versión partía de una premisa equivocada sacada de P-01 y D-31 («el Taller no fija precio ni compra su tela»). Felipe la corrigió el mismo día y el informe se rehízo.
+Por qué así: el Taller fija el precio de sus prendas, elige qué fabricar, compra sus insumos y define su plantilla, así que es un centro de utilidad de verdad. Ya le vende a las tiendas: en noviembre entraron 299 prendas por Recibir mercadería con el proveedor «CAYLA SAC», y su precio se volvió el costo. Pero la fila del Taller no registra ese ingreso y sí gasta su planilla, así que el consolidado cuenta dos veces la confección de esas prendas, unos S/ 4,400 en noviembre (acotado, no medido).
+Felipe se lleva: lo que falta no es inventar un ingreso, sino completar una venta que ya existe a medias. Eso es registrar el ingreso al recibir en la sede, tener una sola puerta para la prenda del Taller (hoy son dos: Producción y Recibir) y quitar del consolidado el margen de lo que sigue sin venderse en tiendas. La opción A espera su respuesta y la del contador. No se construyó nada.
+
+## 2026-12-04 (Felipe respondió las 13 preguntas del Taller)
+Qué hice: le pasé a Felipe las 13 preguntas del informe en tandas y anoté sus respuestas en la §8 del informe y en el backlog. Lo sensible de SUNAT (qué locales están declarados como anexos) quedó fuera de este repo público.
+Por qué así: cada respuesta cambia lo que se construye. El Taller decide también el reparto, sus máquinas y su local, así que es un centro de inversión, y la decisión 8 de ADR-0730 («Felipe aprueba el reparto») queda vieja. Las 299 prendas de «CAYLA SAC» no pasaron por una orden porque registrarla es tedioso y la gente del Taller trabaja desde el teléfono sin conocer el sistema.
+Felipe se lleva: dos pedidos nuevos para cuando se construya la opción A: que el sistema le proponga el precio de cada prenda terminada (con lo gastado en la orden y el promedio de prendas parecidas) y que todo el Taller funcione primero a 375 px y con pocas palabras. Siguen pendientes elegir A, registrar el alquiler de octubre y noviembre (S/ 4,200) y la reunión con el contador.
+
+## 2026-12-04 (Opción A, actividad 1: el precio del Taller por modelo, con sugerido)
+Qué hice: Felipe aprobó la opción A con sus 9 actividades y las reglas del dinero (gasto fijo repartido en un mes normal, margen inicial de 10 %,
+el Taller cambia el precio cuando quiera con su porqué, y lo fija todo el que usa Producción). Construí la actividad 1. La base gana una tabla de
+precios del Taller que solo agrega filas, los parámetros del Taller (mes normal, margen y alias) y tres funciones. La página de la orden gana la
+tarjeta «Precio del Taller» y una hoja que sugiere el precio y se abre sola al guardar un lote en el almacén. ADR-0733.
+Por qué así: el precio del Taller hoy solo existe cuando una tienda lo anota al recibir, sin historia y sin orden. Guardarlo por modelo, con quién,
+cuándo, desde qué orden y con qué sugerido, es la base de las actividades 2 a 4 (el traslado con precio, el ingreso del Taller y el consolidado sin
+margen de más). La hoja es de un solo campo, porque la gente del Taller la usa desde el teléfono y sin conocer el sistema.
+Felipe se lleva: probado en local (42 casos en Postgres, con la carrera de dos personas a la vez; 30 en la web; la pantalla a 375 px y en oscuro).
+El SQL espera su OK y se pega antes de fusionar: la web sin la base diría «No pude leer el precio» en cada orden terminada; la base sin la web no molesta.

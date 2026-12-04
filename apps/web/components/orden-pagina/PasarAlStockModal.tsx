@@ -36,6 +36,7 @@ import {
   totalDeCierre,
   type OrdenPagina, aviosQueSaldranSolos } from "@/lib/orden-pagina-reglas";
 import { tablaDeModeloExistente } from "@/lib/orden-tabla-reglas";
+import { abrePrecioAlGuardar } from "@/lib/precio-taller-reglas";
 import { MOTIVOS_SIN_TELA, avisoSinTelaDeclarada, avisoTelaSinAnotar, frenoSinTelaDeclarada, permisoSinTela } from "@/lib/orden-tela-sin-anotar-reglas";
 import { urlLlevarATiendas } from "@/lib/produccion-reglas";
 import { firmar } from "@/lib/responsable-reglas";
@@ -60,6 +61,7 @@ export function PasarAlStockModal({
   alAnotarTela,
   alDeclararTela,
   esLider = false,
+  alGuardarLote,
 }: {
   datos: OrdenPagina;
   onClose: () => void;
@@ -69,6 +71,8 @@ export function PasarAlStockModal({
   alDeclararTela?: () => void;
   /** La cuenta es líder: puede dejar pasar sin tela, con su porqué. */
   esLider?: boolean;
+  /** Tras guardar un lote, sigue con «Precio del Taller» (ADR-0733) en vez de cerrar: quien la abre refresca la página al cerrar esa hoja. */
+  alGuardarLote?: () => void;
 }) {
   const router = useRouter();
   const aviosSolos = aviosQueSaldranSolos(datos.insumos);
@@ -213,6 +217,11 @@ export function PasarAlStockModal({
       duracion: 9000,
       ...(llevar ? { accion: { texto: "Llevarlas a las tiendas", onClick: () => router.push(llevar) } } : {}),
     });
+    // Un lote que entró al almacén sigue con su precio (ADR-0733): la página se refresca al cerrar esa hoja, no ahora (refrescar quitaría este botón y, con él, la hoja que sigue).
+    if (alGuardarLote && abrePrecioAlGuardar({ esMuestra: orden.esMuestra, yaEstaba: yaEstabaEfectivo })) {
+      void avisoSalida.retirarYa().then(alGuardarLote);
+      return;
+    }
     cerrarTrasGuardar();
   }
 

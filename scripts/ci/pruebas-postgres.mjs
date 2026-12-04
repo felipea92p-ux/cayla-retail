@@ -2487,6 +2487,12 @@ export const PRUEBAS = [
   // con la familia y el hex de la base; el candado rechaza un color que no existe, repetido o una mezcla dentro de otra, y una
   // mezcla con prendas no cambia de colores. ROLLBACK.
   "pruebas:colores-combinados",
+
+  // El precio del Taller (ADR-0733, act. 1): solo lo ve y lo fija quien usa Producción en el Taller (o el líder), nunca en una muestra ni
+  // en una orden sin terminar; el primero entra sin motivo, otro precio pide motivo, el mismo no agrega fila, el token evita el doble
+  // toque, nada se cambia ni se borra; el mes normal deja su historia; el contexto trae costo, gasto del Taller, «antes» y «afuera». ROLLBACK
+  // (la carrera de dos sesiones, que commitea, corre solo con BASE_DESECHABLE=1).
+  "pruebas:precio-del-taller",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

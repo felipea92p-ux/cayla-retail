@@ -2,7 +2,7 @@
   "guia": "produccion.ordenes.numero",
   "ruta": "/produccion/ordenes/[numero]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 231,
+  "total": 239,
   "controles": {
     "app/(app)/produccion/ordenes/[numero]/page.tsx": [
       "Volver «/produccion/ordenes»",
@@ -223,6 +223,18 @@
     ],
     "components/orden-pagina/PideAtencion.tsx": [
       "button «{abierto ? \"Ocultar\" : \"¿Por qué?\"}»"
+    ],
+    "components/orden-pagina/PrecioDelTaller.tsx": [
+      "button «prod-orden.poner-precio»"
+    ],
+    "components/orden-pagina/PrecioDelTallerModal.tsx": [
+      "CampoMonto «{guia.etiqueta(\"precio\", \"Precio por prenda\")}»",
+      "button «Usar»",
+      "CampoTexto «{guia.etiqueta(\"mes\", \"¿Cuántas prendas cose el Taller en un mes normal?\")}»",
+      "CampoTexto «{guia.etiqueta(\"motivo\", `Antes: ${solesTaller(ctx.vigente.precio)}»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Ahora no»",
+      "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
     ],
     "components/orden-pagina/QuitarPasoModal.tsx": [
       "ComboResponsable «{responsable}»",

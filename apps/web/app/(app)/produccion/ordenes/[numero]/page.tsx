@@ -16,6 +16,8 @@ import { FichaDeLaOrden } from "@/components/orden-pagina/FichaDeLaOrden";
 import { RutaViva } from "@/components/orden-pagina/RutaViva";
 import { TelaDeLaOrdenVista } from "@/components/orden-pagina/TelaDeLaOrdenVista";
 import { CostoDeLaOrden } from "@/components/orden-pagina/CostoDeLaOrden";
+import { PrecioDelTaller } from "@/components/orden-pagina/PrecioDelTaller";
+import { getPrecioDelTaller } from "@/lib/precio-taller";
 import { LineaDeTiempo } from "@/components/orden-pagina/LineaDeTiempo";
 import { AccionesDeLaOrden } from "@/components/orden-pagina/AccionesDeLaOrden";
 
@@ -63,7 +65,9 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
   // «Agregar un paso» también la usa (quién lo hace, a quién y a cuánto): se pide si hay un paso que agregar, aunque ninguna fase pueda cambiar de quién (ADR-0586: la orden que ya avanzó entera).
   const hayPasoQueAgregar = pasosAgregables(datos, { esLider: persona.rol === "lider" }).ofrecidos.length > 0;
   const opciones = datos.fases.some((f) => puedeCambiarQuien(f, datos) || puedeRegistrarQuien(f, datos)) || puedeEditarTela || hayPasoQueAgregar ? await getOpcionesNuevaOrden(datos.orden.ubicacionId) : null;
-  const edicionDeTela = await getEdicionDeTela(datos, opciones?.datos ?? null, hoy);
+  // El precio del Taller (ADR-0733): solo de un lote ya guardado en el almacén y para quien ve sus costos (la misma puerta de `fn_precio_taller_contexto`).
+  const conPrecio = datos.orden.estado === "terminada" && !datos.orden.esMuestra && datos.permisos.veCostos;
+  const [edicionDeTela, precio] = await Promise.all([getEdicionDeTela(datos, opciones?.datos ?? null, hoy), conPrecio ? getPrecioDelTaller(datos.orden.id) : null]);
 
   return (
     <div className="op-pagina space-y-6">
@@ -88,6 +92,7 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
           <>
             <TelaDeLaOrdenVista datos={datos} edicion={edicionDeTela.datos} edicionFalla={edicionDeTela.falla} />
             <CostoDeLaOrden datos={datos} />
+            {precio && <PrecioDelTaller datos={datos} contexto={precio.contexto} falla={precio.falla} />}
           </>
         }
         derecha={
