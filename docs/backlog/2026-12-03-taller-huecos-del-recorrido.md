@@ -34,7 +34,8 @@
 - [x] **(chaos g2, de este cambio) «De más» sin salida:** si se anula la vuelta después de anotar el destino de su segunda, la página no lee las segundas
   (`app/(app)/produccion/ordenes/[numero]/page.tsx`, `haySegundas` mira solo las fases) y el aviso «Hay 1 anotada de más: deshaz una» no se puede alcanzar.
   Arreglado: la página pide las segundas si la orden ya empezó (`hayQueLeerSegundas`). Re-atacado: el botón sale y la hoja dice «Hay 1 anotada de más».
-- [ ] **(de Felipe) ¿`anular_vuelta` avisa o frena si sus segundas ya tienen destino?** Hoy el destino queda «de más» y la hoja pide deshacerlo; frenarlo es de la base.
+- [x] **(de Felipe) ¿`anular_vuelta` avisa o frena si sus segundas ya tienen destino?** Decidido el 2026-12-04: **avisa, no frena** («Dejar tachar y avisar»).
+  Queda como está: se anula, el destino queda «de más» y la hoja de segundas pide deshacerlo. Sin cambios en la base (ADR-0732, actualización 2026-12-04).
 - [x] **(chaos g2, heredado) Enter en «Nota» guarda la vuelta y su cobro:** `AnotarVueltaModal` está en la deuda de `lib/enter-no-guarda.test.ts`;
   con este PR esa hoja mueve dinero. Arreglado: `enterNoGuarda` en su `<form>` y `PENDIENTES_HOY` de 120 a 119. Re-atacado: ninguna llamada a la base.
 - [x] **(chaos g4) Respuesta perdida en la vuelta:** el aviso pide volver a apretar, pero la hoja ya se refrescó y frena el reintento («no hay nada

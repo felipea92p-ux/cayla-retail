@@ -116,3 +116,15 @@ Vender.
 - En el ERP local: habilitar 10 prendas y ver que el estante baja el kit de 10; deshacer y ver que vuelve; una vuelta con 2 faltantes pide la
   decisión y, con Sí, lo que se le debe a la maquila baja en el monto del material. Una segunda sin arreglo aparece en «Segundas por decidir» y,
   anotada como remate, deja de contar como pendiente.
+
+## Actualización 2026-12-04: anular una vuelta cuyas segundas ya tienen destino
+
+Felipe decidió que **«Anular» no se frena** cuando una segunda de esa vuelta ya tiene destino (remate, por kilo, donación o destrucción): la vuelta se
+anula como cualquier otra y el destino queda «de más». La hoja «Segundas por decidir» lo muestra («Hay 1 anotada de más») y pide deshacerlo
+(`lib/destino-segundas-reglas.ts`, `hayQueLeerSegundas` en la página de la orden). Se le preguntó con un ejemplo de 10 polos, 9 buenos y 1 fallado,
+y eligió «Dejar tachar y avisar».
+
+- **Ganas:** quien se equivocó al anotar la vuelta la corrige en un paso, sin tener que deshacer antes el destino.
+- **Pagas:** durante un rato hay un destino anotado para una prenda que ya no figura, hasta que alguien lo deshace. No mueve stock ni dinero: las
+  segundas no están en el stock y el destino no cobra nada.
+- **Sin cambios en la base:** `anular_vuelta` sigue como estaba. Si algún día se quiere frenar, se agrega la comprobación ahí y se vuelve a preguntar.
