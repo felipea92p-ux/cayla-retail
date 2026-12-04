@@ -585,7 +585,15 @@ sin historia se puede creer o no creer, pero no se puede auditar.
     traslados. **Consecuencia:** la pantalla dice "está en el almacén" y el sistema la
     cuenta como vendible.
 
-15. **Un solo costo por variante, el nuevo pisa al viejo (D-45, abierta).**
+15. ~~**Un solo costo por variante, el nuevo pisa al viejo (D-45, abierta).**~~ — **resuelto
+    el 2026-09-16 (D-45 cerrada, ADR-0067; verificado contra el repo el 2026-12-04).** Desde
+    entonces `variantes.costo` es un promedio ponderado: `recibir_lote` y las demás entradas
+    llaman a `fn_recalcular_costo_variante`, y cada cambio deja una fila en `costo_historial`
+    con la cantidad, el costo unitario de esa recepción y su `movimiento_id`. El margen ya no
+    se recalcula hacia atrás: `venta_items.costo_unitario` sella el costo en la venta
+    (ADR-0198). Queda abierta otra pregunta, del contador: qué entra al costo (roadmap,
+    «Abierta · qué entra al costo del inventario»).
+    *Texto original, conservado como quedó el 2026-09-12:*
     `variantes.costo` es un `numeric(12,2)` único. Ni `movimientos` ni `lotes` guardan el
     costo unitario de esa recepción concreta —`ordenes_compra_items.costo_unitario` existe
     pero `recibir_lote` no lo lee—, así que un fardo más caro reescribe el costo de todo lo
@@ -633,7 +641,7 @@ sin historia se puede creer o no creer, pero no se puede auditar.
 - **D-41** — Devolver del piso al almacén ya pasa en la base; **la pantalla existe desde el 2026-09-25** («Retirar del piso», bloque 2 de ADR-0208). Hueco 7: el registro está resuelto; la consecuencia no del todo, porque el semáforo de Existencias («Reponer», «Por colgar») vuelve a pedir bajar lo que se guardó a propósito, hasta que Felipe decida la marca de «retirada de la venta» (bloque 3 de ADR-0208).
 - **D-42** — La mercadería nueva entra al almacén y de ahí se baja al piso. Lo cumple
   `recibir_lote` con el contenedor `ALMACEN`.
-- **D-45 (abierta)** — Método de costeo del inventario. No se toca el núcleo hoy. Hueco 15.
+- **D-45 (cerrada el 2026-09-16, ADR-0067)** — Método de costeo del inventario: promedio ponderado. ~~No se toca el núcleo hoy.~~ Hueco 15, resuelto.
 - **D-16** — Cada tabla lleva marca de en qué base existe. Aplicado en cada ficha.
 - **D-07** — Lo muerto se marca con el motivo por el que sigue vivo: `lotes.orden_produccion_id`
   y las sedes `-ALM`.

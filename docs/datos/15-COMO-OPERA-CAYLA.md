@@ -353,11 +353,12 @@ abierta.**
 | A-02 | El umbral de «estancado» por cada categoría (R-20) — por ahora 14 días para todas; se fija por categoría con 8 semanas de ventas reales (Felipe, 2026-09-25) | Felipe con las líderes |
 | A-03 | ~~Si Compras puede crear proveedores además de pagarles (R-10)~~ — cerrado el 2026-09-12 por R-44: sí puede, con registro de quién y cuándo lo creó. **Ese registro todavía no existe**: `proveedores` no guarda quién lo creó (consultado en vivo el 2026-09-25) | *(decidido; falta el registro)* |
 | A-04 | De dónde sale el saldo a favor de IGV (R-13) | el contador |
-| A-05 | ~~El método de costeo del inventario (D-45)~~ — cerrada el 2026-09-16 por Felipe: promedio ponderado, igual para compras que para cierres de producción del Taller (ADR-0067), en producción desde entonces | *(resuelto, ver ADR-0067)* |
+| A-05 | ~~El método de costeo del inventario (D-45)~~ — cerrada el 2026-09-16 por Felipe: promedio ponderado, igual para compras que para cierres de producción del Taller (ADR-0067), en producción desde entonces. Lo que esa decisión no respondía, qué entra al costo, es A-10 | *(resuelto, ver ADR-0067; lo que quedó, en A-10)* |
 | A-06 | Cuánto se compró sin factura el último mes (R-08) | nadie lo tiene — lo da el sistema |
 | A-07 | Si el costo del flete frena los traslados a Lima (R-24) | Felipe con las líderes |
 | A-08 | Si las herramientas del taller se tratan como gasto o como activo (R-51) | el contador |
 | A-09 | La lista concreta de bugs de Alegra, de foros y usuarios reales (R-52) | pendiente, nadie lo ha mirado |
+| A-10 | Qué entra al costo del inventario: si la mano de obra y los gastos de fabricación del Taller se suman al costo de la prenda (NIC 2 párr. 10 y 12; LIR art. 20). Hoy no se suman (ADR-0400 d.5, ADR-0732). Quedó abierta al cerrarse D-45; la pregunta escrita es la 3 de ADR-0547, que sigue propuesto | el contador |
 
 ---
 

@@ -477,7 +477,11 @@ corte y equipos reales de CAYLA, y no están en ningún otro lado del sistema.
     módulo. Todos están escritos en `migrations/0020` y `0022`; ninguno se copió a
     `unificacion/06`.
 
-14. **El costo de lo vendido se recalcula con el costo de hoy (D-45 abierta).** Es el
+14. ~~**El costo de lo vendido se recalcula con el costo de hoy (D-45 abierta).**~~ — **resuelto:
+    D-45 se cerró el 2026-09-16 (ADR-0067) y el costo de lo vendido se sella en la venta
+    (`venta_items.costo_unitario`); el diario de Finanzas, en producción, asienta ese costo
+    sellado (ADR-0198). Verificado contra el repo el 2026-12-04.**
+    *Texto original, conservado como quedó el 2026-09-12:* Es el
     argumento más fuerte a favor de encender el libro diario: un asiento sella el costo el
     día de la venta. Mientras tanto, `lib/contabilidad.ts` lee `variantes.costo` vigente,
     así que subir el costo de una prenda cambia hacia atrás el margen de todos los meses en
@@ -575,9 +579,11 @@ un modelo que Felipe ya rechazó.
   y 3). Cada regla se decide con el contador, no se inventa.
 - **D-36** · Los libros electrónicos PLE los arma el contador; el sistema le entrega un
   reporte limpio. Ese reporte sale del libro diario — con 0 asientos, no hay de dónde.
-- **D-45** ⏳ · Método de costeo abierto (promedio ponderado / PEPS / por lote). El libro
-  diario sella el costo en el asiento y resuelve solo el problema del costo retroactivo
-  (hueco 14). **No se toca el núcleo hoy.**
+- **D-45** ✅ · Cerrada el 2026-09-16 (ADR-0067): promedio ponderado. ~~Método de costeo
+  abierto (promedio ponderado / PEPS / por lote). El libro diario sella el costo en el
+  asiento y resuelve solo el problema del costo retroactivo (hueco 14). **No se toca el
+  núcleo hoy.**~~ El costo de lo vendido se sella en la venta (hueco 14, resuelto). Sigue
+  abierta, y es del contador, la pregunta de qué entra al costo (`10-ROADMAP-DATOS.md`).
 - **D-46** · Cuentas por pagar e IGV son la prioridad 1: CAYLA va al 72% de las 300 UIT.
   `421` y `4011` ya están en el plan sembrado, esperando que alguien postee.
 - **ADR-0006** (`docs/adr/0006-patrimonio-items-categoria-drift.md`) · `patrimonio_items.categoria`

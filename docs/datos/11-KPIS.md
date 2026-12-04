@@ -656,6 +656,16 @@ el contador son **promedio ponderado**, **PEPS** y **costo por lote**. Hasta que
 se elija uno, el margen por prenda es una estimación, no un dato. Y mientras
 tanto, **el núcleo no se toca** (D-45 lo dice explícito).
 
+> **Actualización 2026-12-04 (D-45 cerrada, ADR-0067):** la mitad de «abajo» ya no es así.
+> Desde el 2026-09-16 el costo de la prenda es un **promedio ponderado** que
+> `fn_recalcular_costo_variante` recalcula en cada compra, recepción y cierre de producción
+> (ya no se «pisa» en cada entrada) y cada cambio queda en `costo_historial`. Y el costo de lo vendido ya no
+> usa el costo de hoy: `venta_items.costo_unitario` lo sella en la venta y el diario de
+> Finanzas lo asienta tal cual (ADR-0198). Lo vendido antes del 2026-09-16 no se recalculó
+> hacia atrás. Lo único que sigue abierto del costeo es *qué entra al costo* (la mano de
+> obra y los gastos del Taller), que es del contador: `10-ROADMAP-DATOS.md`, «Abierta · qué
+> entra al costo del inventario». *El texto de arriba se conserva como quedó el 2026-09-12.*
+
 ## Estado de resultados por sede (D-30)
 
 | | |
@@ -757,7 +767,7 @@ cuánto duele tocarlas sin avisar:
 | `gastos.metodo_pago` | El cuadre de efectivo | Hoy ya está roto: la función de producción no lo escribe y NULL nunca iguala `'efectivo'` |
 | `gastos.total` | El EERR por sede y el cuadre | Tiene `check (total > 0)` (`:90`). Es el único candado de signo en toda la sección de plata |
 | `depositos_bancarios.monto` | El cuadre de efectivo | **No tiene check de signo.** Un negativo suma al teórico (`:105`) |
-| `variantes.costo` | Margen, clase ABC, COGS, valor del inventario, patrimonio | Se pisa en cada producción. El margen del pasado cambia solo (D-45) |
+| `variantes.costo` | Margen, clase ABC, COGS, valor del inventario, patrimonio | ~~Se pisa en cada producción. El margen del pasado cambia solo (D-45)~~ Desde el 2026-09-16 es un promedio ponderado que mueve `fn_recalcular_costo_variante` (ADR-0067) y el costo de lo vendido se sella en la venta (ADR-0198). Un camino nuevo que la escriba por fuera rompe el promedio |
 | `variantes.talla` / `variantes.color` | Sell-through por talla, o sea la ventaja competitiva entera | Sin ellas CAYLA es Bsale |
 | `sedes.codigo` / `sedes.tipo` | El "por sede" de los tres | `sedes` es una **vista** sobre Dynamic. Si deja de responder, los números existen pero no se reparten. Y `codigo` ya miente: `LIM` es el Taller |
 | `cajas.diferencia` | La respuesta a "¿cuadró la caja?" | La calcula `cerrar_caja` y nadie más debería escribirla |
@@ -780,8 +790,8 @@ contra maquila externa, nunca por precio de transferencia), **D-32** (los gastos
 comunes van a `CCO`), **D-33** (los sueldos se leen del sistema de personal),
 **D-39** (las alertas cuentan piso y almacén), **D-43** y **D-34** (devoluciones
 y boleta atada a su venta: hoy nada se resta), **D-44** (los descuentos no se
-registran), **D-45 ⏳** (un solo costo por prenda — abierta, se decide con el
-contador), **D-23** (cerrar el mes con llave), **D-20** (`CCO`, no `CORP`),
+registran), **D-45 ✅** (cerrada el 2026-09-16, ADR-0067: promedio ponderado; ~~un solo costo por
+prenda — abierta, se decide con el contador~~), **D-23** (cerrar el mes con llave), **D-20** (`CCO`, no `CORP`),
 **D-13** y **D-12** (quién puede tocar la plata: hoy solo Admin) y **D-47**
 (sin insumos del Taller, D-31 es estimación). El mecanismo del módulo está en
 `modulos/13-inteligencia-y-reportes.md`; el acta manda sobre los dos.*

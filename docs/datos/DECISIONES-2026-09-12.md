@@ -253,9 +253,22 @@ nota de crédito, y decidiendo a qué sede reingresa.
 propuesto**: precio de lista, precio cobrado, motivo.
 
 **D-45 · Costo de la prenda** (hoy uno solo por variante, el nuevo pisa al viejo) →
-⏳ **Abierta.** Felipe: "es un tema contable, existen métodos, no sé si es necesario
+~~⏳ **Abierta.**~~ Felipe: "es un tema contable, existen métodos, no sé si es necesario
 ese nivel de detalle ahora". Se documenta el problema con los métodos nombrados
 (promedio ponderado, PEPS) para que el contador decida. **No se toca el núcleo hoy.**
+
+✅ **Cerrada el 2026-09-16: promedio ponderado** — actualización 2026-12-04, verificada
+contra el repo. El 2026-09-16 Felipe eligió el método, el mismo para una compra que para el
+cierre de una orden del Taller (ADR-0067, `docs/adr/0067-costo-de-variante-pasa-a-promedio-ponderado.md`).
+`variantes.costo` lo recalcula una sola función (`retail.fn_recalcular_costo_variante`,
+migración `20260916090000_costo_promedio_ponderado.sql`, en producción) y cada cambio queda
+en `retail.costo_historial`. El texto de arriba se conserva como quedó el 2026-09-12.
+**Lo que sigue abierto es otra pregunta, y es del contador:** *qué entra al costo* de la
+prenda cuando se valoriza el inventario, es decir, si la mano de obra y los gastos de
+fabricación del Taller se suman (NIC 2 párr. 10 y 12; Ley del Impuesto a la Renta, art. 20).
+Hoy el costo lleva tela, avíos y servicios de afuera (ADR-0400 d.5, ADR-0732) y la
+pregunta está escrita en ADR-0547, «Qué le preguntamos al contador», pregunta 3. Ver
+`10-ROADMAP-DATOS.md`, «Abierta · qué entra al costo del inventario».
 
 ---
 
@@ -315,7 +328,8 @@ esos tres sean los más confiables de todos (`11-KPIS.md`).
 
 | # | Tema | Qué falta |
 |---|---|---|
-| D-45 | Método de costeo del inventario | Decidir con el contador: promedio ponderado, PEPS, o costo por lote |
+| ~~D-45~~ | ~~Método de costeo del inventario~~ | ~~Decidir con el contador: promedio ponderado, PEPS, o costo por lote~~ — **cerrada el 2026-09-16** por Felipe: promedio ponderado (ADR-0067) |
+| ADR-0547 p. 3 | Qué entra al costo del inventario | Preguntarle al contador si la mano de obra y los gastos de fabricación del Taller se suman al costo de la prenda (NIC 2 párr. 10 y 12; LIR art. 20). Hoy no se suman (ADR-0400 d.5, ADR-0732). Es lo que dejó abierto D-45 al cerrarse |
 | D-09 | Nombres de personas por pájaro | Felipe asigna quién es cada pájaro en `07-GOBIERNO.md` |
 | D-29 | Respaldos | Averiguar el número real y escribirlo |
 | D-48 | Mecánica de fidelización | Qué se gana y cómo se canjea |

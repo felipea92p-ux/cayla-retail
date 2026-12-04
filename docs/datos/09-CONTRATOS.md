@@ -295,9 +295,16 @@ abril.
 **Qué lo arregla — D-31, y exige D-47 antes.** Sin inventario de insumos —la tela
 entra, se descuenta al cortar, avisa cuando falta— el "costo absorbido" es un monto que
 alguien escribió, no un consumo que el sistema vio. **D-47 es lo que convierte D-31 de
-estimación en medición.** Y la forma exacta de pegar el costo a la prenda depende de
+estimación en medición.** ~~Y la forma exacta de pegar el costo a la prenda depende de
 D-45, que Felipe dejó abierta a propósito para decidirla con su contador (promedio
-ponderado, PEPS o costo por lote).
+ponderado, PEPS o costo por lote).~~
+
+> **Actualización 2026-12-04:** D-45 se cerró el 2026-09-16 (promedio ponderado, ADR-0067):
+> el costo con que cierra una orden del Taller entra al promedio de la prenda por
+> `fn_recalcular_costo_variante`. Lo que sigue abierto, y es del contador, es *qué entra* a
+> ese costo: hoy tela, avíos y servicios de afuera; el sueldo y los gastos del Taller no se
+> suman a la prenda (ADR-0400 d.5, ADR-0732; pregunta 3 de ADR-0547). *El texto de arriba se
+> conserva como quedó el 2026-09-12.*
 
 ---
 
@@ -607,7 +614,7 @@ No es una lista de deseos: es el orden que sale de las dependencias entre ellos.
 | **3** | **§2.6** — la alarma de trabados | Barata, y es la única defensa contra un mes que se descubre incompleto tarde | Una consulta + un disparador |
 | **4** | **§2.2** — cargar el plan de cuentas | Sin cuentas ninguna regla automática tiene dónde escribir. Primero venta y gasto | Carga de datos + 2 reglas |
 | **5** | **§2.4** — sueldos por sede desde Dynamic | Sin esto el resultado por sede es fantasía, y D-30 es lo que Felipe más quiere | Una vista + el permiso |
-| **6** | **§2.3** — costo absorbido del Taller | **Exige D-47 antes** (inventario de insumos) y D-45 decidida con el contador | Es el más grande de la lista |
+| **6** | **§2.3** — costo absorbido del Taller | **Exige D-47 antes** (inventario de insumos) y ~~D-45 decidida con el contador~~ (D-45 se cerró el 2026-09-16; falta lo que entra al costo, que es del contador) | Es el más grande de la lista |
 | **—** | **§2.5** — `producto_atributos` | No bloquea a nadie hoy. Se cierra cuando se arregle `importar_catalogo` en producción (§3) | Una rama en la función |
 
 **Lo que no está en esta lista y debería preocupar más que todo lo anterior:** no hay ni
@@ -635,7 +642,7 @@ la documentación previa. Gobiernan esta página: **D-34** (unir la boleta con s
 absorbido, referencia de maquila e inventario de insumos), **D-33** y **D-30** (los
 sueldos se leen de Dynamic; cada sede con su estado de resultados), **D-32** (los gastos
 comunes van a `CCO`), **D-37** (alarma diaria de comprobantes trabados), **D-36** (los
-libros de SUNAT los arma el contador), **D-45** (método de costeo, abierta a propósito),
+libros de SUNAT los arma el contador), **D-45** (método de costeo, ~~abierta a propósito~~ cerrada el 2026-09-16, ADR-0067),
 **D-17** y **D-19** (la deuda de `unificacion/` y la comparación automática), **D-22**
 (candado en `movimientos`), **D-23** (el mes se cierra con llave), **D-25** (pruebas del
 núcleo antes del censo), **D-12** (los cuatro niveles) y **D-52** (los tres números que

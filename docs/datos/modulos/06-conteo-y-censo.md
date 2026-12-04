@@ -395,8 +395,10 @@ dato, se pierde la pantalla, que es peor porque nadie puede seguir trabajando.
 - **D-25** — pruebas sobre el núcleo de stock antes del censo. Es el hueco 12.
 - **D-38 / D-39** — piso y almacén son dos bolsillos de la misma sede; por eso
   `conteos.ubicacion` tiene dos valores y el cierre enruta por contenedor.
-- **D-45** (⏳ abierta) — método de costeo. Mientras no se decida, una prenda que nace en un
-  conteo lleva un solo costo y el nuevo pisa al viejo; es parte del hueco 14.
+- **D-45** (✅ cerrada el 2026-09-16, ADR-0067) — método de costeo: promedio ponderado.
+  ~~Mientras no se decida, una prenda que nace en un conteo lleva un solo costo y el nuevo
+  pisa al viejo; es parte del hueco 14.~~ La prenda que nace en un conteo con costo 0 es el
+  hueco 14, y es un tema aparte de D-45.
 - **D-49** — la caja sin internet no se congela nunca. El service worker de este módulo es la
   primera pieza construida de ese filo, aunque hoy cubra una sola pantalla.
 - **D-51** — un dibujo por módulo: los dos de "El mapa".
