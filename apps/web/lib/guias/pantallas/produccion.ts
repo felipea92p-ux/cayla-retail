@@ -476,7 +476,7 @@ export const GUIA_PROD_ORDEN: Guia = {
       ancla: "prod-orden.fase-actual",
       opcional: true,
       titulo: "Lo que te toca",
-      texto: "Debajo de la ruta viene abierto el paso que toca ahora. Si lo hace el Taller, aquí anotas «Terminé N». Si lo hace un servicio de afuera, se anota lo que sale (Salida) y lo que vuelve (Vuelta), con las buenas, las segundas y las que faltan.",
+      texto: "Debajo de la ruta viene abierto el paso que toca ahora. Si lo hace el Taller, aquí anotas «Terminé N». Si lo hace un servicio de afuera, se anota lo que sale (Salida) y lo que vuelve (Vuelta), con las buenas, las segundas y las que no vuelven.",
     },
     {
       id: "marcar",
@@ -574,7 +574,7 @@ export const GUIA_PROD_ORDEN: Guia = {
       opcional: true,
       preparar: [{ tipo: "escape" }],
       titulo: "Lo que vuelve del servicio",
-      texto: "Cuando el servicio devuelve prendas, «Vuelta» anota cuántas volvieron buenas, cuántas segundas y cuántas faltaron. Solo las buenas pasan a la fase que sigue y se le pagan al servicio. Te la abrimos; no se anota nada.",
+      texto: "Cuando el servicio devuelve prendas, «Vuelta» anota cuántas volvieron buenas, cuántas segundas y cuántas no volvieron. Solo las buenas pasan a la fase que sigue y se le pagan al servicio. Te la abrimos; no se anota nada.",
     },
     {
       id: "vuelta-cantidades",
@@ -582,21 +582,21 @@ export const GUIA_PROD_ORDEN: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "prod-orden.vuelta" }],
       titulo: "Cuántas volvieron",
-      texto: "Ya viene escrito todo lo que está afuera, como si hubiera vuelto bueno. Si todo volvió bien, no cambias nada. Si no, bajas de «Volvieron buenas» y lo anotas en «Segundas» o «Faltaron».",
+      texto: "Ya viene escrito todo lo que está afuera, como si hubiera vuelto bueno. Si todo volvió bien, no cambias nada. Si no, bajas de «Volvieron buenas» y lo anotas en «Segundas» o «No volvieron».",
     },
     {
       id: "vuelta-segundas",
       ancla: "prod-orden-vuelta.segundas",
       opcional: true,
       titulo: "Segundas y faltantes",
-      texto: "Lo que volvió con falla y ya no tiene arreglo va en «Segundas»; lo que no volvió, en «Faltaron». Lo que tiene arreglo va en «Vuelven a arreglo»: sigue con el servicio y se le paga una vez, cuando vuelva bueno. Solo las buenas se le pagan.",
+      texto: "Lo que volvió con falla y ya no tiene arreglo va en «Segundas»; lo que no volvió, en «No volvieron». Lo que tiene arreglo va en «Vuelven a arreglo»: sigue con el servicio y se le paga una vez, cuando vuelva bueno. Solo las buenas se le pagan.",
     },
     {
       id: "vuelta-cierre",
       ancla: "prod-orden-vuelta.cierre",
       opcional: true,
       titulo: "El cobro y quién lo anota",
-      texto: "Si hubo segundas o faltantes, cuentas qué pasó y decides, por separado, si al servicio se le cobra la tela y los avíos de esas prendas. Luego eliges quién anota y tocas «Anotar vuelta». En la demo cerramos la hoja sin anotar.",
+      texto: "Si hubo segundas o prendas que no volvieron, cuentas qué pasó y decides, por separado, si al servicio se le cobra la tela y los avíos de esas prendas. Luego eliges quién anota y tocas «Anotar vuelta». En la demo cerramos la hoja sin anotar.",
     },
     {
       id: "cambiar-quien",

@@ -40,16 +40,29 @@ export function cobroParaLaBase(prendas: number, decision: DecisionDeCobro | nul
   return decision === "si";
 }
 
-/** La pregunta de los faltantes, con el nombre del servicio y cuántas faltan. */
-export function preguntaDeCobro(servicio: string, faltantes: number): string {
-  const cuales = faltantes === 1 ? "la prenda que falta" : `las ${faltantes} prendas que faltan`;
-  return `¿Le cobras a ${servicio} la tela y los avíos de ${cuales}?`;
+/**
+ * Lo que se le cobra, dicho según lo que lleva la orden: «la tela y los avíos», «la tela» o «los avíos». Una orden sin tela no pregunta por su tela
+ * (/formidable 2026-12-04: la prueba ciega dudó de qué tela le hablaban). Sin ninguno anotado, «el material»: la base cobra lo que vale (`fn_valor_material_por_prenda`).
+ */
+export function materialQueSeCobra(insumos: readonly { tipo: string }[]): string {
+  const tela = insumos.some((i) => i.tipo === "tela");
+  const avios = insumos.some((i) => i.tipo === "avio");
+  if (tela && avios) return "la tela y los avíos";
+  if (tela) return "la tela";
+  if (avios) return "los avíos";
+  return "el material";
+}
+
+/** La pregunta de lo que no volvió, con el nombre del servicio y cuántas son. Dice «no volvió», como el segmento de la hoja (/formidable 2026-12-04: «Faltaron» se leía ambiguo). */
+export function preguntaDeCobro(servicio: string, faltantes: number, material = "la tela y los avíos"): string {
+  const cuales = faltantes === 1 ? "la prenda que no volvió" : `las ${faltantes} prendas que no volvieron`;
+  return `¿Le cobras a ${servicio} ${material} de ${cuales}?`;
 }
 
 /** La pregunta de las segundas: las que ya no tienen arreglo (lo que tiene arreglo va a «Vuelven a arreglo», no aquí). */
-export function preguntaDeCobroSegundas(servicio: string, segundas: number): string {
+export function preguntaDeCobroSegundas(servicio: string, segundas: number, material = "la tela y los avíos"): string {
   const cuales = segundas === 1 ? "la segunda" : `las ${segundas} segundas`;
-  return `¿Le cobras a ${servicio} la tela y los avíos de ${cuales}?`;
+  return `¿Le cobras a ${servicio} ${material} de ${cuales}?`;
 }
 
 /** Cuántas prendas se cobran: las que faltan si a ellas se dijo sí, más las segundas si a ellas se dijo sí. Es lo que la base multiplica por el valor. */
@@ -79,14 +92,15 @@ export function debidoAntesDelCobro(fase: Pick<FasePagina, "devengado" | "tarifa
  * La línea bajo las preguntas, solo para quien ve los costos: cuánto se descuenta de lo que se le paga (faltantes y segundas juntos). Si lo que valen la tela
  * y los avíos pasa de lo que se le debe, se descuenta lo que se le debe y se dice cuánto valían. `null` si no hay monto que decir.
  */
-export function lineaDelDescuento(monto: number | null, debido: number | null): string | null {
+export function lineaDelDescuento(monto: number | null, debido: number | null, material = "la tela y los avíos"): string | null {
   if (monto === null) return null;
   if (debido === null || monto <= debido) return `Se descuenta ${soles(monto)} de lo que le pagas.`;
-  return `Se descuenta ${soles(Math.max(debido, 0))}, todo lo que se le debe por ahora. La tela y los avíos valen ${soles(monto)}.`;
+  const sujeto = material.charAt(0).toLocaleUpperCase("es") + material.slice(1);
+  return `Se descuenta ${soles(Math.max(debido, 0))}, todo lo que se le debe por ahora. ${sujeto} ${material.includes(" y ") || material.startsWith("los ") ? "valen" : "vale"} ${soles(monto)}.`;
 }
 
 /**
- * La guía de foco de la Vuelta con las decisiones: si hay segundas, «Si se le cobran las segundas»; si faltó algo, «Si se le cobra lo que faltó»; las dos
+ * La guía de foco de la Vuelta con las decisiones: si hay segundas, «Si se le cobran las segundas»; si algo no volvió, «Si se le cobra lo que no volvió»; las dos
  * entran antes de «Quién lo anota» y en el orden de la hoja (segundas y después faltantes, como el segmento). Sin ninguna, la guía queda como estaba.
  */
 export function conCampoDeCobro(
@@ -96,7 +110,7 @@ export function conCampoDeCobro(
   const nuevos: CampoDeGuia[] = [];
   if (e.segundas > 0)
     nuevos.push({ id: "cobro_segundas", nombre: "Si se le cobran las segundas", requerido: true, hecho: e.decisionSegundas !== null, pendiente: `Decide si le cobras a ${e.servicio} las segundas.` });
-  if (e.faltantes > 0) nuevos.push({ id: "cobro", nombre: "Si se le cobra lo que faltó", requerido: true, hecho: e.decision !== null, pendiente: `Decide si le cobras a ${e.servicio} lo que faltó.` });
+  if (e.faltantes > 0) nuevos.push({ id: "cobro", nombre: "Si se le cobra lo que no volvió", requerido: true, hecho: e.decision !== null, pendiente: `Decide si le cobras a ${e.servicio} lo que no volvió.` });
   if (nuevos.length === 0) return campos;
   const i = campos.findIndex((c) => c.id === "quien");
   return i < 0 ? [...campos, ...nuevos] : [...campos.slice(0, i), ...nuevos, ...campos.slice(i)];

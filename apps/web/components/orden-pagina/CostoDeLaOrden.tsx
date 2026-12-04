@@ -58,7 +58,10 @@ export function CostoDeLaOrden({ datos, tasa = null }: { datos: OrdenPagina; tas
         {conTaller &&
           ("falta" in conTaller ? (
             <div className={fila(PLANTILLA)}>
-              <span className={celda("izq")}>Con el Taller</span>
+              <span className={celda("izq")}>
+                Con el Taller{" "}
+                <Ayuda titulo="Con el Taller">{conTaller.ayuda}</Ayuda>
+              </span>
               <span className={celda("der", "text-tenue @min-[28rem]:col-span-2")}>{conTaller.falta}</span>
             </div>
           ) : (

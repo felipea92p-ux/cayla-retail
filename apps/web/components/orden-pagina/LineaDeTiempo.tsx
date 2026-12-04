@@ -12,6 +12,7 @@ import { Boton } from "@/components/ui/campos";
 import { Chip } from "@/components/ui/Chip";
 import { SeparadorDia, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Vacio } from "@/components/ui/Vacio";
+import type { AnotacionDestino } from "@/lib/destino-segundas-reglas";
 import { faseDeLaAnotacion, lineaDeTiempoAgrupada, tonoDeEntrada, type AnotacionCorregible, type EntradaDeTiempo, type OrdenPagina } from "@/lib/orden-pagina-reglas";
 
 // La historia de la orden (ADR-0400, vista D; ADR-0570): quién, cuándo y cuánto, del más reciente al más viejo, agrupada por día. Lo que se anotó de una vez es UNA entrada. El punto de
@@ -23,12 +24,13 @@ import { faseDeLaAnotacion, lineaDeTiempoAgrupada, tonoDeEntrada, type Anotacion
 // con su motivo; una eliminación trae «Restaurar» (`<BotonDeshacer>`, la pieza de deshacer). Arriba, «Escribir una nota». Nada se borra: la historia cuenta todo.
 // La marca de Ploteo la quita y la restaura SOLO un líder (ADR-0586 act. 2; la base repite: `marca_solo_lider`): a los demás no se les ofrece ni su lápiz ni su «Restaurar».
 
-export function LineaDeTiempo({ datos, hoy, esLider = false }: { datos: OrdenPagina; hoy: string; esLider?: boolean }) {
+// El destino de las segundas (ADR-0732) se lee aparte (`getSegundasDeOrden`) y entra como una entrada más: sin él, la Historia no decía a dónde fueron (/formidable 2026-12-04).
+export function LineaDeTiempo({ datos, hoy, esLider = false, destinos = [] }: { datos: OrdenPagina; hoy: string; esLider?: boolean; destinos?: readonly AnotacionDestino[] }) {
   const [corrigiendo, setCorrigiendo] = useState<AnotacionCorregible | null>(null);
   const [anulando, setAnulando] = useState<EntradaDeTiempo | null>(null);
   const [cambio, setCambio] = useState<CambioConMotivo | null>(null);
   const [escribiendo, setEscribiendo] = useState(false);
-  const dias = lineaDeTiempoAgrupada(datos, hoy);
+  const dias = lineaDeTiempoAgrupada(datos, hoy, destinos);
   const entradas = dias.flatMap((d) => d.entradas);
   const puedeCambiar = datos.permisos.puedeOperar && datos.orden.estado === "en_proceso";
   // La guía interactiva ancla en la primera de cada una (las demás son iguales).

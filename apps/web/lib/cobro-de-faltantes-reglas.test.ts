@@ -15,6 +15,7 @@ import {
   montoDelCobro,
   notaConArreglo,
   OPCIONES_DE_COBRO,
+  materialQueSeCobra,
   preguntaDeCobro,
   preguntaDeCobroSegundas,
   prendasCobradas,
@@ -59,9 +60,21 @@ describe("lo que la hoja le manda a la base", () => {
 });
 
 describe("la pregunta y el monto", () => {
-  it("nombra al servicio y cuántas faltan, en singular y en plural", () => {
-    expect(preguntaDeCobro("Costura Rosa", 1)).toBe("¿Le cobras a Costura Rosa la tela y los avíos de la prenda que falta?");
-    expect(preguntaDeCobro("Costura Rosa", 3)).toBe("¿Le cobras a Costura Rosa la tela y los avíos de las 3 prendas que faltan?");
+  it("nombra al servicio y cuántas no volvieron, en singular y en plural, con las palabras del segmento (/formidable 2026-12-04)", () => {
+    expect(preguntaDeCobro("Costura Rosa", 1)).toBe("¿Le cobras a Costura Rosa la tela y los avíos de la prenda que no volvió?");
+    expect(preguntaDeCobro("Costura Rosa", 3)).toBe("¿Le cobras a Costura Rosa la tela y los avíos de las 3 prendas que no volvieron?");
+  });
+
+  it("dice solo lo que la orden lleva: sin tela no pregunta por su tela (/formidable 2026-12-04)", () => {
+    expect(materialQueSeCobra([{ tipo: "tela" }, { tipo: "avio" }])).toBe("la tela y los avíos");
+    expect(materialQueSeCobra([{ tipo: "tela" }])).toBe("la tela");
+    expect(materialQueSeCobra([{ tipo: "avio" }, { tipo: "avio" }])).toBe("los avíos");
+    expect(materialQueSeCobra([])).toBe("el material");
+    expect(preguntaDeCobro("Costura Rosa", 1, "los avíos")).toBe("¿Le cobras a Costura Rosa los avíos de la prenda que no volvió?");
+    expect(preguntaDeCobroSegundas("Costura Rosa", 2, "la tela")).toBe("¿Le cobras a Costura Rosa la tela de las 2 segundas?");
+    expect(lineaDelDescuento(72, 48, "los avíos")).toBe("Se descuenta S/\u00a048.00, todo lo que se le debe por ahora. Los avíos valen S/\u00a072.00.");
+    expect(lineaDelDescuento(72, 48, "la tela")).toBe("Se descuenta S/\u00a048.00, todo lo que se le debe por ahora. La tela vale S/\u00a072.00.");
+    expect(lineaDelDescuento(72, 48, "el material")).toBe("Se descuenta S/\u00a048.00, todo lo que se le debe por ahora. El material vale S/\u00a072.00.");
   });
 
   it("la de las segundas es otra pregunta, en singular y en plural", () => {
@@ -135,10 +148,10 @@ describe("la guía de foco", () => {
     expect(conCampoDeCobro(campos, nada)).toBe(campos);
   });
 
-  it("con faltantes, «Si se le cobra lo que faltó» entra antes de «Quién lo anota», requerido y hecho solo al decidir", () => {
+  it("con faltantes, «Si se le cobra lo que no volvió» entra antes de «Quién lo anota», requerido y hecho solo al decidir", () => {
     const sin = conCampoDeCobro(campos, { ...nada, faltantes: 2 });
     expect(sin.map((c) => c.id)).toEqual(["cantidades", "motivo", "cobro", "quien"]);
-    expect(sin[2]).toMatchObject({ requerido: true, hecho: false, pendiente: "Decide si le cobras a Costura Rosa lo que faltó." });
+    expect(sin[2]).toMatchObject({ requerido: true, hecho: false, pendiente: "Decide si le cobras a Costura Rosa lo que no volvió." });
     expect(conCampoDeCobro(campos, { ...nada, faltantes: 2, decision: "no" })[2].hecho).toBe(true);
   });
 

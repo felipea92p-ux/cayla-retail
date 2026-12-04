@@ -220,6 +220,10 @@ describe("los textos de la hoja", () => {
     expect(subtituloSegundas({ total: 1, porDecidir: 0 })).toBe("La segunda ya tiene destino.");
     expect(subtituloSegundas({ total: 7, porDecidir: 0 })).toBe("Las 7 segundas ya tienen destino.");
     expect(subtituloSegundas({ total: 7, porDecidir: 5 })).toBe("Quedan 5 de 7 por decidir.");
+    expect(subtituloSegundas({ total: 7, porDecidir: 1 })).toBe("Queda 1 de 7 por decidir.");
+    // Con todas por decidir no se cuenta «1 de 1» (/formidable 2026-12-04).
+    expect(subtituloSegundas({ total: 1, porDecidir: 1 })).toBe("La segunda está por decidir.");
+    expect(subtituloSegundas({ total: 7, porDecidir: 7 })).toBe("Las 7 segundas están por decidir.");
   });
 
   it("lo anotado de más dice qué hacer", () => {

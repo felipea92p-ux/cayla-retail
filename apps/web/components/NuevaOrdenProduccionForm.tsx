@@ -1186,7 +1186,7 @@ export function NuevaOrdenProduccionForm({
                     conTaller === null
                       ? null
                       : conTaller.forma === "falta"
-                        ? { valor: conTaller.texto, ayuda: null }
+                        ? { valor: conTaller.texto, ayuda: conTaller.ayuda }
                         : conTaller.estimado === null
                           ? null
                           : { valor: soles(conTaller.estimado), ayuda: conTaller.ayuda },

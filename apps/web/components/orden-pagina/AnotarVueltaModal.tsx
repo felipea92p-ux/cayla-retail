@@ -24,6 +24,7 @@ import {
   montoDelCobro,
   notaConArreglo,
   OPCIONES_DE_COBRO,
+  materialQueSeCobra,
   preguntaDeCobro,
   preguntaDeCobroSegundas,
   prendasCobradas,
@@ -54,7 +55,7 @@ import { useResponsable } from "@/lib/useResponsable";
 
 // «Vuelta» (ADR-0400, decisión 4; vista D): lo que regresa de un servicio de afuera, por talla y color: las que volvieron buenas, las segundas y las que faltaron. Es UNA tabla (la misma de
 // «Terminé» y de la Salida) con un segmento para elegir qué se anota, en vez de tres tablas apiladas. Nace PRECARGADA con todo lo que está afuera como si hubiera vuelto bueno
-// (`cantidadesAfuera`): si todo volvió bien, un clic; lo que no, se baja de «Volvieron buenas» y se anota en «Segundas» o «Faltaron» (que baja las buenas de esa celda solas:
+// (`cantidadesAfuera`): si todo volvió bien, un clic; lo que no, se baja de «Volvieron buenas» y se anota en «Segundas» o «No volvieron» (que baja las buenas de esa celda solas:
 // `buenasAlAnotarAparte`). Lo que no volvió bueno pide decir qué pasó, como la base (`registrar_vuelta_con_cobro`, `vuelta_sin_motivo`).
 //
 // Solo las buenas pasan a la fase que sigue y solo ellas se le pagan al servicio (buenas × su tarifa; las segundas y las que faltaron no entran). La base no deja anotar más de lo que
@@ -136,7 +137,9 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
     };
   }, [pedirValor, datos.orden.id]);
   const cobradas = prendasCobradas({ faltantes: faltantesTotal, decision, segundas: segundasTotal, decisionSegundas });
-  const lineaDescuento = veCostos && cobradas > 0 ? lineaDelDescuento(montoDelCobro(valorPorPrenda, cobradas), debidoAntesDelCobro(faseVista, buenasTotal)) : null;
+  // Lo que se cobra, según lo que lleva la orden: una orden sin tela no pregunta por su tela (/formidable 2026-12-04).
+  const material = materialQueSeCobra(datos.insumos);
+  const lineaDescuento = veCostos && cobradas > 0 ? lineaDelDescuento(montoDelCobro(valorPorPrenda, cobradas), debidoAntesDelCobro(faseVista, buenasTotal), material) : null;
 
   const guia = useGuiaCampos(
     conCampoDeCobro(camposDeVuelta({ excesos: excesos.map((p) => p.texto), total, hayExcepciones, conMotivo: motivo.trim() !== "", responsableListo: responsable.listo }), {
@@ -241,10 +244,10 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
     { clave: "buenas", etiqueta: "Volvieron buenas", conteo: buenasTotal },
     // La guía interactiva (ADR-0389) ancla UNA sola opción, la de las segundas: ahí explica que lo que no volvió bueno se anota aparte.
     { clave: "segundas", etiqueta: "Segundas", conteo: segundasTotal > 0 ? segundasTotal : undefined, guia: "prod-orden-vuelta.segundas" },
-    { clave: "faltantes", etiqueta: "Faltaron", conteo: faltantesTotal > 0 ? faltantesTotal : undefined },
+    { clave: "faltantes", etiqueta: "No volvieron", conteo: faltantesTotal > 0 ? faltantesTotal : undefined },
     { clave: "arreglo", etiqueta: "Vuelven a arreglo", conteo: enArreglo > 0 ? enArreglo : undefined },
   ];
-  const preguntas: Record<Que, string> = { buenas: "Cuántas volvieron buenas de", segundas: "Cuántas segundas de", faltantes: "Cuántas faltaron de", arreglo: "Cuántas vuelven a arreglo de" };
+  const preguntas: Record<Que, string> = { buenas: "Cuántas volvieron buenas de", segundas: "Cuántas segundas de", faltantes: "Cuántas no volvieron de", arreglo: "Cuántas vuelven a arreglo de" };
 
   return (
     <Modal
@@ -281,7 +284,7 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
               }}
             />
             <p className="text-sm text-tinta/65" aria-live="polite">
-              {quedan === 0 ? `Con esto no queda nada afuera con ${servicio}.` : quedan === 1 ? `Con esto queda 1 afuera con ${servicio}.` : `Con esto quedan ${quedan} afuera con ${servicio}.`} ¿Algo no volvió bien? Anótalo en «Segundas», «Faltaron» o
+              {quedan === 0 ? `Con esto no queda nada afuera con ${servicio}.` : quedan === 1 ? `Con esto queda 1 afuera con ${servicio}.` : `Con esto quedan ${quedan} afuera con ${servicio}.`} ¿Algo no volvió bien? Anótalo en «Segundas», «No volvieron» o
               «Vuelven a arreglo»: esas prendas dejan de contar como buenas. Una raya (—) es una combinación que este modelo no tiene.
             </p>
           </CampoGuiado>
@@ -295,15 +298,15 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
 
         {haySegundas && (
           <CampoGuiado id="cobro_segundas" guia={guia} className="space-y-2">
-            <span className={campoEtiqueta}>{guia.etiqueta("cobro_segundas", preguntaDeCobroSegundas(servicio, segundasTotal))}</span>
+            <span className={campoEtiqueta}>{guia.etiqueta("cobro_segundas", preguntaDeCobroSegundas(servicio, segundasTotal, material))}</span>
             <SegmentoDeslizante etiqueta="Si se le cobran las segundas" valor={decisionSegundas ?? ""} onCambio={(clave) => setDecisionSegundas(clave as DecisionDeCobro)} opciones={[...OPCIONES_DE_COBRO]} />
           </CampoGuiado>
         )}
 
         {hayFaltantes && (
           <CampoGuiado id="cobro" guia={guia} className="space-y-2">
-            <span className={campoEtiqueta}>{guia.etiqueta("cobro", preguntaDeCobro(servicio, faltantesTotal))}</span>
-            <SegmentoDeslizante etiqueta="Si se le cobra lo que faltó" valor={decision ?? ""} onCambio={(clave) => setDecision(clave as DecisionDeCobro)} opciones={[...OPCIONES_DE_COBRO]} />
+            <span className={campoEtiqueta}>{guia.etiqueta("cobro", preguntaDeCobro(servicio, faltantesTotal, material))}</span>
+            <SegmentoDeslizante etiqueta="Si se le cobra lo que no volvió" valor={decision ?? ""} onCambio={(clave) => setDecision(clave as DecisionDeCobro)} opciones={[...OPCIONES_DE_COBRO]} />
           </CampoGuiado>
         )}
 

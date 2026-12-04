@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { costoConElTaller, filaConElTaller, PERIODOS_PARA_LA_TASA, tasaDelTaller, textoSinTasa, veLaTasaDelTaller, type MotivoSinTasa, type TasaDelTaller } from "./costo-con-taller-reglas";
+import { ayudaSinTasa, costoConElTaller, filaConElTaller, PERIODOS_PARA_LA_TASA, tasaDelTaller, textoSinTasa, veLaTasaDelTaller, type MotivoSinTasa, type TasaDelTaller } from "./costo-con-taller-reglas";
 import { eficienciaDePeriodo, ventanasDePeriodos, type GastoTaller, type OrdenParaEficiencia, type PlanillaPeriodo } from "./eficiencia-reglas";
 
 // Ejemplo inventado (no son cifras de CAYLA): un Taller con planilla de 29 a 28 y tres órdenes cerradas por período.
@@ -136,6 +136,9 @@ describe("costoConElTaller", () => {
     for (const m of motivos) {
       expect(textoSinTasa(m).length).toBeGreaterThan(5);
       expect(textoSinTasa(m)).not.toMatch(/S\/|\d/);
+      // Su «?» dice qué es la fila y qué falta, sin cifras ni «·» (/formidable 2026-12-04).
+      expect(ayudaSinTasa(m)).toMatch(/^Con el Taller suma/);
+      expect(ayudaSinTasa(m)).not.toMatch(/S\/|·/);
     }
   });
 });
@@ -165,7 +168,7 @@ describe("filaConElTaller: la fila de la orden y de la ficha", () => {
 
   it("sin tasa dice qué falta, nunca un 0", () => {
     const sinPlanilla = tasaDelTaller([], HOY);
-    expect(filaConElTaller({ estimado: 29, real: null }, sinPlanilla)).toEqual({ forma: "falta", texto: textoSinTasa(sinPlanilla.motivo!) });
+    expect(filaConElTaller({ estimado: 29, real: null }, sinPlanilla)).toEqual({ forma: "falta", texto: textoSinTasa(sinPlanilla.motivo!), ayuda: ayudaSinTasa(sinPlanilla.motivo!) });
   });
 });
 

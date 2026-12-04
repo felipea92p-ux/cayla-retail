@@ -101,11 +101,11 @@ export function costoConElTaller(costoDeLaPrenda: number, tasa: TasaDelTaller | 
  * sumada. `null` si la cuenta no ve la tasa (`tasa` null) o si no hay ningún costo por prenda al que sumarle. Sin tasa (falta la planilla, no cerró un
  * período…) dice qué falta: nunca un 0, que haría creer que el Taller no cuesta.
  */
-export type FilaConElTaller = { forma: "cifras"; estimado: number | null; real: number | null; ayuda: string } | { forma: "falta"; texto: string };
+export type FilaConElTaller = { forma: "cifras"; estimado: number | null; real: number | null; ayuda: string } | { forma: "falta"; texto: string; ayuda: string };
 
 export function filaConElTaller(porPrenda: { estimado: number | null; real: number | null }, tasa: TasaDelTaller | null): FilaConElTaller | null {
   if (!tasa) return null;
-  if (tasa.porPrenda === null) return tasa.motivo ? { forma: "falta", texto: textoSinTasa(tasa.motivo) } : null;
+  if (tasa.porPrenda === null) return tasa.motivo ? { forma: "falta", texto: textoSinTasa(tasa.motivo), ayuda: ayudaSinTasa(tasa.motivo) } : null;
   const estimado = porPrenda.estimado === null ? null : costoConElTaller(porPrenda.estimado, tasa);
   const real = porPrenda.real === null ? null : costoConElTaller(porPrenda.real, tasa);
   const ayuda = (estimado ?? real)?.ayuda;
@@ -114,6 +114,19 @@ export function filaConElTaller(porPrenda: { estimado: number | null; real: numb
 }
 
 /** Lo que se dice en lugar de la cifra cuando no hay tasa: qué falta, nunca un «S/ 0.00». */
+/** Lo que explica el «?» de la fila cuando todavía no hay tasa: qué falta y de dónde sale (/formidable 2026-12-04: «Falta la planilla» no decía dónde). */
+export function ayudaSinTasa(motivo: MotivoSinTasa): string {
+  const queEs = "Con el Taller suma a cada prenda su parte de la planilla y los gastos del Taller, repartidos entre sus prendas buenas.";
+  switch (motivo) {
+    case "falta_planilla":
+      return `${queEs} A un período ya cerrado le falta la planilla: todavía no se pagó, o tu cuenta no la ve en Dynamic. Cuando esté, aquí sale la cifra.`;
+    case "sin_periodos_cerrados":
+      return `${queEs} Se calcula con períodos ya cerrados (la planilla va del 29 al 28): cuando cierre el primero, aquí sale la cifra.`;
+    case "sin_prendas_buenas":
+      return `${queEs} Los períodos cerrados no tienen prendas buenas terminadas: no hay entre cuántas repartirlo.`;
+  }
+}
+
 export function textoSinTasa(motivo: MotivoSinTasa): string {
   switch (motivo) {
     case "falta_planilla":

@@ -168,7 +168,9 @@ export function pieCantidad(porDecidir: number): string {
 export function subtituloSegundas(s: Pick<SegundasDeOrden, "total" | "porDecidir">): string {
   if (s.total === 0) return "Esta orden no tiene segundas.";
   if (s.porDecidir === 0) return s.total === 1 ? "La segunda ya tiene destino." : `Las ${s.total} segundas ya tienen destino.`;
-  return `Quedan ${s.porDecidir} de ${s.total} por decidir.`;
+  // «Quedan 1 de 1 por decidir» se leía raro (/formidable 2026-12-04): si faltan todas, se dice así; si falta una, en singular.
+  if (s.porDecidir >= s.total) return s.total === 1 ? "La segunda está por decidir." : `Las ${s.total} segundas están por decidir.`;
+  return s.porDecidir === 1 ? `Queda 1 de ${s.total} por decidir.` : `Quedan ${s.porDecidir} de ${s.total} por decidir.`;
 }
 
 /**
