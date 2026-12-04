@@ -71,7 +71,7 @@ describe("ninguna hoja que guarda se envía con un Enter de costumbre", () => {
   // La deuda de antes de la regla. Son 146 formularios y repartirlos es un despliegue módulo por módulo, no un PR:
   // este cierra las hojas de Insumos y Compras que `/chaos` señaló, y deja contadas las demás. **Una hoja NUEVA no
   // puede nacer aquí**: el número solo baja, y si sube, esta prueba se pone en rojo y dice cuál se coló.
-  const PENDIENTES_HOY = 120;
+  const PENDIENTES_HOY = 119;
 
   it("una hoja nueva que guarda no puede nacer sin la guardia", () => {
     const sinGuardia = CON_FORM.filter((a) => !a.fuente.includes("enterNoGuarda") && !(a.ruta in FUERA)).map((a) => a.ruta);
@@ -94,6 +94,8 @@ describe("ninguna hoja que guarda se envía con un Enter de costumbre", () => {
       "components/RolesModales.tsx",
       "components/RecepcionEnvio.tsx",
       "components/conteo/AltaAlVuelo.tsx",
+      // /chaos 2026-12-03 (semilla 2093): un Enter en «Nota» guardaba la vuelta con su cobro a la maquila (ADR-0732).
+      "components/orden-pagina/AnotarVueltaModal.tsx",
     ];
     for (const ruta of cerradas) {
       const a = ARCHIVOS.find((x) => x.ruta === ruta);

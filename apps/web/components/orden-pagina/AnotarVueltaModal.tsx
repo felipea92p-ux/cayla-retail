@@ -7,6 +7,7 @@ import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { avisar } from "@/components/ui/Avisos";
+import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
 import { Boton, CampoTexto } from "@/components/ui/campos";
 import { Modal, campoEtiqueta } from "@/components/ui/Modal";
 import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
@@ -248,7 +249,8 @@ export function AnotarVueltaModal({ datos, fase, onClose }: { datos: OrdenPagina
       onClose={onClose}
       antesDeCerrar={avisoSalida.pedirAccion}
     >
-      <form onSubmit={onSubmit} className="mt-3.5 space-y-5">
+      {/* Un Enter en «Guía» o «Nota» no anota la vuelta ni su cobro: guardar es «Anotar vuelta» (/chaos 2026-12-03). */}
+      <form onSubmit={onSubmit} onKeyDown={enterNoGuarda} className="mt-3.5 space-y-5">
         <div data-guia="prod-orden-vuelta.cantidades">
           <CampoGuiado id="cantidades" guia={guia} className="space-y-2">
             <span className={campoEtiqueta}>{guia.etiqueta("cantidades", "Cuántas volvieron por talla y color")}</span>
