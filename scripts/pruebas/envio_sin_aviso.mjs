@@ -92,6 +92,8 @@ const MIGRACIONES = SIN_MIGRACION
       "20261110141000_completar_lote_por_confirmar_por_marca.sql",
       // Crear la prenda al recibir le pone su temporada y sus etiquetas, en la misma llamada (casos W6 y W7, ADR-0699).
       "20261124165000_prenda_al_recibir_con_temporada_y_etiquetas.sql",
+      // Deshacer una tanda devuelve el costo por el libro, no con un `update` propio (ADR-0735): los casos que la deshacen leen la versión vigente.
+      "20261204205000_deshacer_una_tanda_devuelve_el_costo.sql",
     ]
       .map((f) =>
         readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")
