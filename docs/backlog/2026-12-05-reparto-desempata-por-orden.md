@@ -1,4 +1,4 @@
-## 🧾 El reparto por proveedor desempata la primera compra por orden de llegada (2026-12-05) — migración `20261205150000`, SIN PEGAR; rama `claude/reparto-desempata-por-orden`
+## 🧾 El reparto por proveedor desempata la primera compra por orden de llegada (2026-12-05) — migración `20261205150000`, PEGADA el 2026-12-05; rama `claude/reparto-desempata-por-orden`
 
 `retail.fn_proveedor_reparto_de(uuid, timestamptz)` (ADR-0521 act. c, ADR-0622) es lo que Compras ▸ Proveedores sabe de cada proveedor.
 Dentro arma `costo_inicial`: por talla, el `costo_anterior` de la primera fila de `costo_historial`, el costo que tenía antes de su primera
@@ -23,8 +23,11 @@ por `id`, un uuid al azar; si la primera compra trae dos líneas de la talla, la
 - [x] **Ensayado en una base privada** con todas las migraciones y el seed: antes del arreglo, md5 `4c2f1fed…`; después, `a4499b15e38c6fdef99df8eafffc1d88`,
   igual pegándola dos veces; la verificación del encabezado da `t`. `pruebas:proveedor-reparto`, `pruebas:proveedor-prendas-origen` y
   `pruebas:proveedores-ventas-diarias`, en verde antes y después (ver el pendiente de abajo: no corren esta función).
-- [ ] **Pegarla en producción** (una parte, re-ejecutable; sin tablas, políticas ni disparadores; la web no cambia). Antes, la consulta de
-  ANTES DE PEGAR del encabezado → `4c2f1fed…`; después → `a4499b15…` y la VERIFICACIÓN → `t`.
+- [x] **PEGADA en producción el 2026-12-05** (Claude, por el conector de Supabase, con la orden de Felipe): una parte. Antes, md5
+  `4c2f1fed…` y el ancla una sola vez. Un ensayo en un solo lote que terminó en excepción (no dejó nada) comparó el reparto completo antes y
+  después: 14,614 filas, 0 diferencias y la carga inicial igual (S/ 128,909.33). Después: md5 `a4499b15e38c6fdef99df8eafffc1d88`,
+  verificación `t`, sigue security definer y ni `authenticated` ni `anon` la ejecutan; `fn_proveedor_reparto()` responde con las mismas
+  14,614 filas. Casilla «SQL pegado en producción» marcada en #2105.
 - [ ] **Las tres pruebas del reparto no prueban el reparto que corre (hallazgo, 2026-12-05):** `proveedor_reparto.mjs`,
   `proveedor_prendas_origen.mjs` y `proveedores_ventas_diarias.mjs` pegan `20261026194000` al empezar su transacción, y eso devuelve
   `fn_proveedor_reparto()` y las tres lecturas de proveedor a su versión del 26 de octubre, anterior a ADR-0622. Ninguna llama a
