@@ -74,6 +74,28 @@ la migración es una sola parte.
   que una parte anterior del mismo archivo ya tomó. Tampoco mide una migración que maneja su propia transacción. El
   encabezado del script lo explica.
 
+## Costo solo por sus puertas: ninguna migración escribe `variantes.costo` por su cuenta
+
+`variantes.costo` es la caché del último `costo_resultante` del libro `costo_historial`, como `stock` lo es de `movimientos`
+(ADR-0067). Una frase no frena a nadie: el 2026-11-04 `corregir_salida` escribió el costo con un `update` propio y sin fila en el
+libro, y durante un mes el Balance y «corregir la última compra» leyeron un costo que ya no era el real (ADR-0735).
+
+`pnpm migraciones:costo-solo-por-sus-puertas` recorre `supabase/migrations/` sin comentarios y falla nombrando archivo, línea y
+función si una migración escribe `variantes.costo` (`update … set costo`, `insert … on conflict … do update set costo` o
+`merge … update set costo`) fuera de las funciones de `PERMITIDAS`, cada una con su razón y su ADR. Las migraciones que ya lo
+hacían el 2026-12-04 están en `LEGADO` con su cuenta exacta: una escritura más en cualquiera de ellas también sale rojo, y la
+prueba compara la lista con las migraciones una por una, así que no se pudre.
+
+- **En el CI** corre dentro de «Pruebas sin base» (`pnpm test`), que corre en todo PR: `apps/web/lib/costo-solo-por-sus-puertas.test.ts`
+  importa el escáner (su única definición) y comprueba las migraciones de hoy y cada forma de escribir el costo.
+- **Si sale rojo**, casi siempre es que tu función NO debe escribir el costo: llama a `fn_recalcular_costo_variante` (una entrada
+  de mercadería) o a `fn_revertir_costo_de_entrada` (deshacer una entrada), que dejan su fila en el libro. Si de verdad necesitas
+  un camino nuevo, agrégalo a `PERMITIDAS` con su razón y su ADR: el diff de esa lista es lo que revisa quien aprueba el PR.
+  Nunca agregues tu archivo al `LEGADO`: es solo lo que ya estaba.
+- **No ve** un `update` armado con `format()` y `execute`, ni una función que llama a otra que sí escribe el costo, ni la API de un
+  líder (política `variantes_write_lider`, que solo alcanza a las tallas sin costo oficial). Es una red para que un camino nuevo
+  no entre sin que alguien lo decida, no una demostración. El encabezado del script lo explica.
+
 ## Qué significa cada resultado
 
 | Resultado | Qué puedes afirmar |

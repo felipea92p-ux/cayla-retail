@@ -546,7 +546,11 @@ export function CorregirSalida({ salida, responsable, onHecho, onCerrar }: { sal
     enVuelo.current = false;
     setGuardando(false);
     if (falla) {
-      setError({ texto: mensajeAlGuardar(falla, "corregir lo que salió"), alStock: falla.hint === "salida_ya_bajo" || falla.hint === "salida_no_se_deshace" });
+      // «Costo mezclado» (ADR-0735): después de esta tanda entró otra compra; el aviso manda a «Ajustar stock», y aquí está el botón.
+      setError({
+        texto: mensajeAlGuardar(falla, "corregir lo que salió"),
+        alStock: falla.hint === "salida_ya_bajo" || falla.hint === "salida_no_se_deshace" || falla.hint === "revertir_costo_mezclado",
+      });
       return;
     }
     onHecho();
