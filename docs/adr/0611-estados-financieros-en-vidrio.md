@@ -227,9 +227,10 @@ caja mide 626 px y la tabla 663 (datos locales) u 833 (producción): CAYLA, la �
    Un `scroll-margin` en cada cifra no alcanzaba: Chrome no corre una cifra que ya se ve, aunque sea en parte.
 
 Medido después con Chrome sin ventana. A 1024 px, CAYLA queda en 514→626 al inicio, a la mitad y al final del deslizamiento, sin tocar el
-concepto (0→176). Entre las dos quedan 338 px, de dos a tres sedes enteras, en claro y en oscuro. Con Tab, las 70 cifras quedan enteras a la
-vista, también con «Comparar» y «Venta interna». A 600 px (caja de 526) ninguna queda tapada del todo y 6 de 70 quedan a medias. A 1280 px
-con todas las columnas, la tabla se desliza 66 px y CAYLA ahora se ve. A 1366, 1440 y 1920 px no cambia nada: la tabla entra entera.
+concepto (0→176). Entre las dos quedan 338 px, de dos a tres sedes enteras, en claro y en oscuro. Con Tab y los datos de producción, las 70
+cifras quedan enteras a la vista, también con «Comparar» y «Venta interna»; con los datos locales, 1 de 10 queda con el 81 % a la vista. En
+ningún ancho medido (375, 600, 768 y 1024 px) una cifra queda tapada del todo; a medias quedan 1 de 70 a 375 px, 6 a 600 y 14 a 768. A 1280
+px con todas las columnas, la tabla se desliza 66 px y CAYLA ahora se ve. A 1366, 1440 y 1920 px no cambia nada: la tabla entra entera.
 `lib/finanzas-eerr-celular.test.ts` vigila el umbral de 480 px, los fondos macizos, la gota y el relleno del foco. La auditoría, con las
 capturas 11 a 16: `docs/milimetro/auditorias/2026-12-05-finanzas-cuadro-por-sede.md`.
 

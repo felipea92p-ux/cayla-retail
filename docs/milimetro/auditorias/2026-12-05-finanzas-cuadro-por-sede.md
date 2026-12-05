@@ -81,9 +81,10 @@ Ninguna.
 
 ## Leves
 
-1. **A 600 px (caja de 526), con Tab, 6 de las 70 cifras quedan a medias debajo de una columna fija.** Ninguna queda tapada del todo, así
-   que pasa WCAG 2.4.11 (AA), pero no la 2.4.12 (AAA). Chrome no corre una cifra que ya se ve en parte, aunque sea un poco. Arreglarlo
-   pediría correr la tabla desde JavaScript al recibir el foco. A 1024 px no pasa (70 de 70 enteras).
+1. **Con Tab, alguna cifra queda a medias, debajo de una columna fija o en el borde de la caja; ninguna, tapada del todo.** A 600 px (caja
+   de 526), 6 de 70; a 768 (caja de 390, solo el concepto fijo), 14 de 70, con la mitad a la vista; a 375, 1 de 70; a 1024 con los datos
+   locales, 1 de 10, con el 81 % a la vista. Con producción a 1024, 70 de 70 enteras. Pasa WCAG 2.4.11 (AA), pero no la 2.4.12 (AAA).
+   Chrome no corre una cifra que ya se ve en parte, aunque sea un poco; arreglarlo pediría correr la tabla desde JavaScript al recibir el foco.
 
 ## Decidido a propósito
 
