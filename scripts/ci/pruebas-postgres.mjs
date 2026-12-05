@@ -375,6 +375,11 @@ export const PRUEBAS = [
   // dice lo mismo que quedó. ROLLBACK.
   "pruebas:costo-corregir-compra",
 
+  // El costo de una talla en un instante (fn_costo_variante_al, 20261205143000) toma la última fila del libro que LLEGÓ (`orden`): dos
+  // líneas de la misma talla en una transacción → la segunda, igual que variantes.costo; dos transacciones que se cruzan (ADR-0734,
+  // decisión 8) → la que escribió última; un instante antes, lo de antes de la primera; la tienda no la llama; pegar dos veces. ROLLBACK.
+  "pruebas:costo-variante-al-desempate",
+
   // Precio propio por sede (Felipe 2026-10-09): cambia solo en esa tienda, deja historial firmado, solo tu propia sede,
   // sin el módulo Productos nada, se archiva y nunca se borra ni se edita. ROLLBACK.
   "pruebas:precio-sede",
