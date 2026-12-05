@@ -1087,13 +1087,11 @@
   .fin-eerr .fin-eerr-cons {
     background: var(--hundido-fondo);
   }
-  .fin-eerr tr.fin-eerr-sub td.fin-eerr-cons {
-    background: var(--hundido-fondo);
-  }
   /* El cuadro por sede se desliza de lado cuando no cabe en su tarjeta: el nombre del concepto se queda, con un fondo macizo por tipo de fila para que los números no se vean a través.
      Se pregunta por el ancho de la caja y no por el de la ventana: con el lateral abierto, de 1024 a ~1190 px la tabla (entonces de 860 px
-     mínimo) ya se deslizaba y el concepto se iba con las cifras. */
-  .fin-tabla-wrap:has(> .fin-eerr) {
+     mínimo) ya se deslizaba y el concepto se iba con las cifras. La caja que mide (`fin-eerr-marco`) envuelve a la que se desliza: una
+     caja no puede preguntar por su propio ancho, y el relleno que guía al foco tiene que ir en la que se desliza. */
+  .fin-eerr-marco {
     container: fin-eerr / inline-size;
   }
   @container fin-eerr (max-width: 899px) {
@@ -1109,7 +1107,37 @@
       background: color-mix(in oklab, var(--color-tinta) 8%, var(--color-papel));
     }
     .fin-eerr tr.fin-eerr-sub td:first-child {
-      background: color-mix(in oklab, var(--color-tinta) 5%, var(--color-papel));
+      background: color-mix(in oklab, var(--color-tinta) 6%, var(--color-papel));
+    }
+    /* Con Tab, el navegador trae a la vista la cifra que recibe el foco, pero no sabe que hay una columna fija encima: la dejaba debajo
+       del concepto (17 de 70 cifras tapadas del todo a 1024 px). El relleno le dice qué parte de la caja está tapada. */
+    .fin-eerr-marco > .fin-tabla-wrap {
+      scroll-padding-left: 11rem;
+    }
+  }
+  /* CAYLA, la suma de todas las sedes, también se queda, a la derecha (Felipe 2026-12-05): al deslizar, cada sede se compara con el total
+     sin perderlo de vista. Solo con la caja de 480 px o más: entre el concepto (hasta 176 px) y CAYLA (hasta 160) tiene que verse entera al
+     menos una columna de cifras (hasta 160). En el teléfono la caja mide de 301 a 356 px y entre las dos quedaban de −11 a 69 px (CAYLA llegaba a tapar el concepto), ni una
+     cifra entera. El fondo es el de lo pegado (`vd-pegado`, el mismo de las filas de subtotal del concepto): opaco, para que las cifras
+     que pasan por detrás no se lean a través. */
+  @container fin-eerr (min-width: 480px) and (max-width: 899px) {
+    .fin-eerr tr > .fin-eerr-cons,
+    .fin-eerr tr.fin-eerr-sub > .fin-eerr-cons {
+      position: sticky;
+      right: 0;
+      z-index: 1;
+      background: color-mix(in oklab, var(--color-tinta) 6%, var(--color-papel));
+      box-shadow: inset 1px 0 0 var(--color-sand);
+    }
+    .fin-eerr-marco > .fin-tabla-wrap {
+      scroll-padding-right: 10rem;
+    }
+    /* Al pasar el mouse, la gota va sobre el fondo macizo: sola, dejaría ver lo de atrás. */
+    @media (hover: hover) {
+      .fin-eerr td.fin-eerr-cons:has(> button.fin-eerr-celda):hover {
+        background-color: color-mix(in oklab, var(--color-tinta) 6%, var(--color-papel));
+        background-image: var(--gota-fondo);
+      }
     }
   }
   /* Bajo 640 px el ancho lo dan las columnas que hay: con una sede elegida no hace falta deslizar tanto. El concepto se angosta para dejarles lugar a las cifras. */
@@ -1122,6 +1150,9 @@
     .fin-eerr td:first-child {
       min-width: 7.5rem;
       max-width: 9.5rem;
+    }
+    .fin-eerr-marco > .fin-tabla-wrap {
+      scroll-padding-left: 9.5rem;
     }
   }
   /* Fin del cuadro por sede en pantallas chicas */
