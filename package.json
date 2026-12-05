@@ -506,6 +506,7 @@
     "pruebas:ajuste-lo-que-habia": "node scripts/pruebas/ajuste_lo_que_habia.mjs",
     "pruebas:clientas-y-metas-candados": "node scripts/pruebas/clientas_y_metas_candados.mjs",
     "pruebas:traslado-sobrantes": "node scripts/pruebas/traslado_sobrantes.mjs",
+    "pruebas:traslado-sobrante-sin-lugar": "node scripts/pruebas/traslado_sobrante_sin_lugar.mjs",
     "pruebas:catalogo-montos-y-textos": "node scripts/pruebas/catalogo_montos_y_textos.mjs",
     "pruebas:produccion-token-y-montos": "node scripts/pruebas/produccion_token_y_montos.mjs",
     "pruebas:recomendaciones-produccion-catalogo": "node scripts/pruebas/recomendaciones_produccion_catalogo.mjs",
