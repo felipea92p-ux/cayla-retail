@@ -419,9 +419,12 @@ export function quePasaAlArreglar(sede: string, destino: DestinoArreglo = "almac
   return `Vuelve ${donde}. Para venderla, cuélgala en el piso desde Existencias.`;
 }
 
-/** Los desenlaces de una dañada en palabras de tienda (los valores de `prendas_danadas_estado_check`). */
+/** Los desenlaces de una dañada en palabras de tienda (los valores de `prendas_danadas_estado_check`). La prueba lee la regla vigente
+ *  de la base: un desenlace nuevo sin sus palabras la pone en rojo. */
 const ESTADO_DANADA_EN_PALABRAS: Record<string, string> = {
   se_arreglo: "Se arregló",
+  // ADR-0640: como «Se arregló», vuelve a la venta. Las palabras del botón de la pantalla.
+  no_estaba_danada: "No estaba dañada",
   liquidada: "Liquidada",
   se_boto: "Se botó",
   donada: "Donada",
