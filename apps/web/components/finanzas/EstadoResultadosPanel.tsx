@@ -167,18 +167,19 @@ export function EstadoResultadosPanel({
                       </tr>
                     );
                     if (k.tipo === "linea") return fila;
+                    // El rótulo va una vez, en la columna del concepto: «52,7 % de la venta» repetido en cada celda era lo más ancho de
+                    // su columna y empujaba a CAYLA fuera de la vista a 1440 px (2026-12-05). Sin ventas en ninguna columna, no hay fila.
+                    const pcts = columnas.map((c) => porcentaje(k.valor(c), ventasDe(c)));
+                    if (!pcts.some(Boolean)) return fila;
                     return [
                       fila,
                       <tr key={`${k.clave}-pct`} className="fin-eerr-pct">
-                        <td />
-                        {columnas.map((c) => {
-                          const p = porcentaje(k.valor(c), ventasDe(c));
-                          return (
-                            <td key={claveUnidad(c)} className={c.unidad === "consolidado" ? "fin-eerr-cons" : undefined}>
-                              {p ? `${p} de la venta` : ""}
-                            </td>
-                          );
-                        })}
+                        <td>% de la venta</td>
+                        {columnas.map((c, i) => (
+                          <td key={claveUnidad(c)} className={c.unidad === "consolidado" ? "fin-eerr-cons" : undefined}>
+                            {pcts[i] ?? ""}
+                          </td>
+                        ))}
                       </tr>,
                     ];
                   })}

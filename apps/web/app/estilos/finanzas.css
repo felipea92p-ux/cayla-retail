@@ -993,10 +993,14 @@
 
 /* ---- F5 ---- Reportes: Estado de resultados (tabla `eerr` del spike) y Campañas (gráfico de barras, dos columnas). */
 @layer components {
-  /* El cuadro del estado de resultados: conceptos en filas, unidades en columnas, CAYLA sombreado al final. */
+  /* El cuadro del estado de resultados: conceptos en filas, unidades en columnas, CAYLA sombreado al final.
+     Las cifras no se parten; las palabras sí (2026-12-05, ADR-0611). Con todo en una línea, el concepto más largo («Comisiones de máquinas,
+     estimadas (se ajustan al depositar)», 424 px) y la línea chica de las cifras («en parte provisionado», 160 px) daban el ancho: a 1440 px,
+     con las tres tiendas, la tabla medía 1344 px en una caja de 1027 y CAYLA, la columna que más importa, quedaba fuera de la vista. Ahora
+     cada columna de cifras mide lo que su cifra y el concepto toma el resto. Sin el mínimo de 860 px del spike: la tabla nunca baja de lo
+     que piden sus columnas, y con una sola sede no tiene por qué deslizarse. */
   .fin-eerr {
     width: 100%;
-    min-width: 860px;
     border-collapse: collapse;
     font-size: var(--text-detalle);
     color: var(--color-tinta);
@@ -1005,39 +1009,50 @@
     padding: 10px 14px;
     font-weight: 400;
     font-size: var(--text-detalle);
-    color: var(--color-taupe);
+    color: var(--color-secundario);
     text-align: right;
     white-space: nowrap;
     background: var(--placa-fondo);
     vertical-align: bottom;
   }
+  /* El concepto parte su nombre en dos líneas (tres con siete columnas de cifras) y nunca baja de 11rem. */
   .fin-eerr th:first-child,
   .fin-eerr td:first-child {
+    min-width: 11rem;
     text-align: left;
+    white-space: normal;
+    text-wrap: pretty;
   }
+  /* Cada celda se alinea por la primera línea de su fila: el concepto y las cifras quedan en el mismo renglón aunque el concepto ocupe dos
+     líneas o una cifra lleve su línea chica debajo. Centradas en la fila, con alturas distintas, las cifras de una misma fila bajaban a
+     alturas distintas (hasta 24 px en Planilla). */
   .fin-eerr td {
     padding: 8px 14px;
     text-align: right;
     border-top: 1px solid var(--color-sand);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    vertical-align: baseline;
   }
-  .fin-eerr td.fin-eerr-cta {
-    width: 44px;
-    text-align: left;
-    font-size: var(--text-detalle);
-    color: var(--color-taupe);
+  /* La línea chica bajo una cifra («en parte provisionado», «+12,345 vs nov.») parte en dos líneas parejas antes que ensanchar su columna,
+     con su propio interlineado: las dos líneas se leen como una sola nota, no como dos. */
+  .fin-eerr td .fin-delta {
+    white-space: normal;
+    text-wrap: balance;
+    line-height: var(--text-xs--line-height);
   }
   .fin-eerr td.fin-eerr-vacia {
-    color: var(--color-taupe);
+    color: var(--color-secundario);
   }
   .fin-eerr td.fin-eerr-neg {
     color: var(--color-rojo-profundo);
   }
   .fin-eerr button.fin-eerr-celda {
     all: unset;
-    /* 24 px de alto, el mínimo de un blanco con mouse (WCAG 2.5.8): medía 21. */
-    display: inline-block;
+    /* 24 px de alto, el mínimo de un blanco con mouse (WCAG 2.5.8): medía 21. En columna flexible y no en bloque: la línea base de un
+       bloque es su última línea (la nota «provisionado») y la de esta columna es la primera, la cifra, que es la que se alinea. */
+    display: inline-flex;
+    flex-direction: column;
     min-height: 24px;
     line-height: 24px;
     cursor: pointer;
@@ -1054,7 +1069,7 @@
   }
   .fin-eerr tr.fin-eerr-sub td {
     font-weight: 600;
-    color: var(--color-taupe);
+    color: var(--color-secundario);
     background: var(--hundido-fondo);
   }
   .fin-eerr tr.fin-eerr-total td {
@@ -1067,7 +1082,7 @@
     padding-top: 0;
     border-top: 0;
     font-size: var(--text-detalle);
-    color: var(--color-taupe);
+    color: var(--color-secundario);
   }
   .fin-eerr .fin-eerr-cons {
     background: var(--hundido-fondo);
@@ -1076,8 +1091,8 @@
     background: var(--hundido-fondo);
   }
   /* El cuadro por sede se desliza de lado cuando no cabe en su tarjeta: el nombre del concepto se queda, con un fondo macizo por tipo de fila para que los números no se vean a través.
-     Se pregunta por el ancho de la caja y no por el de la ventana: con el lateral abierto, de 1024 a ~1190 px la tabla (860 px mínimo) ya se
-     deslizaba y el concepto se iba con las cifras. */
+     Se pregunta por el ancho de la caja y no por el de la ventana: con el lateral abierto, de 1024 a ~1190 px la tabla (entonces de 860 px
+     mínimo) ya se deslizaba y el concepto se iba con las cifras. */
   .fin-tabla-wrap:has(> .fin-eerr) {
     container: fin-eerr / inline-size;
   }
@@ -1097,7 +1112,7 @@
       background: color-mix(in oklab, var(--color-tinta) 5%, var(--color-papel));
     }
   }
-  /* Bajo 640 px el ancho lo dan las columnas que hay: con una sede elegida no hace falta deslizar tanto. El concepto parte en dos líneas para dejarles lugar a las cifras. */
+  /* Bajo 640 px el ancho lo dan las columnas que hay: con una sede elegida no hace falta deslizar tanto. El concepto se angosta para dejarles lugar a las cifras. */
   @media (max-width: 639px) {
     .fin-eerr {
       width: max-content;
@@ -1107,17 +1122,16 @@
     .fin-eerr td:first-child {
       min-width: 7.5rem;
       max-width: 9.5rem;
-      white-space: normal;
     }
   }
   /* Fin del cuadro por sede en pantallas chicas */
-  /* La línea chica bajo una cifra o un encabezado («+S/ 1,200 vs ago.», «a la fecha»). */
+  /* La línea chica bajo una cifra o un encabezado («+1,200 vs ago.», «a la fecha»). */
   .fin-delta {
     display: block;
     font-family: var(--font-sans);
     font-size: var(--text-xs);
     font-weight: 400;
-    color: var(--color-taupe);
+    color: var(--color-secundario);
   }
 
   /* Dos columnas del spike: `par` iguales; `der` la derecha más ancha. */
