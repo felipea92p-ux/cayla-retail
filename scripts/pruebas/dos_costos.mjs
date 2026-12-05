@@ -12,8 +12,9 @@
  *   3. sin libro (costo declarado en la ficha) no se separa nada: corregir la ficha corrige los dos, también después de que una caja cruce
  *      entre el Taller y una tienda (cruzar no vuelve oficial un costo que nadie compró);
  *   4. sin prendas fuera de los talleres, la tienda sigue al Taller;
- *   5. la caja que sale del Taller lleva su costo real (el del Taller, no el de tienda) y al entrar a una tienda se promedia ahí: el valor se
- *      conserva (solo el redondeo, que el balance explica); la caja de una tienda al Taller entra al costo del Taller con el de la tienda;
+ *   5. la caja que sale del Taller lleva su costo real (el del Taller, no el de tienda) y su precio; al entrar a una tienda se promedia ahí, al
+ *      precio (la 3b, `venta_interna_taller.mjs`): el stock sube el margen del Taller y el redondeo, que el balance explica; la caja de una
+ *      tienda al Taller entra al costo del Taller con el de la tienda;
  *   6. Existencias y el balance valen cada prenda al costo de su sede; hoy, la vista y la regla de a una dicen lo mismo en todo el stock; a una
  *      fecha, el Taller vale su última fila que llegó hasta entonces (por orden de llegada, también si dos transacciones se cruzan) y la tienda,
  *      el costo único de entonces, como antes;
@@ -249,8 +250,8 @@ select pg_temp.costos(:'n', :'taller');`);
   esperar("   el costo declarado sigue sin ser oficial: la ficha lo corrige a 18 y el Taller lo sigue", r.ok && ficha === "18.00|18.00", r);
 }
 
-// 5 y 6. La caja del Taller a Lima lleva el costo del Taller, se promedia en Lima y el valor se conserva (el balance explica el redondeo).
-// La de Lima al Taller entra al costo del Taller con el de Lima.
+// 5 y 6. La caja del Taller a Lima lleva el costo del Taller y su precio; entra a Lima al precio (3b) y el stock sube el margen del Taller
+// (el balance explica el redondeo). La de Lima al Taller entra al costo del Taller con el de Lima.
 {
   const r = correr(`${ESCENA}
 ${A_COSIDA}
@@ -271,9 +272,10 @@ select round((coalesce((select sum(valor) from retail.fn_bal_stock(retail.fn_hoy
 select pg_temp.costos(:'a', :'taller');`);
   const [caja, trasLima, cuadre, alFinal] = lineas(r);
   esperar("5. la caja guarda el costo real del Taller (18), no el de tienda (64), y el precio del Taller (30)", r.ok && caja === "18.00|30.00", r);
-  esperar("   al entrar a Lima se promedia ahí: (60 × 64 + 10 × 18) / 70 = 57.43; el Taller sigue en 18 y la fila es 'traslado'", r.ok && trasLima === "18.00|57.43|traslado:60:64.00:18.00:57.43", r);
-  esperar("6. el valor se conserva: el stock sube 0.10 por el redondeo y el balance lo explica (suma cero)", r.ok && cuadre === "0.00|0.10", r);
-  esperar("   y el Taller no se movió: sigue en 18", r.ok && alFinal === "18.00|57.43", r);
+  esperar("   al entrar a Lima se promedia ahí, al precio del Taller (3b): (60 × 64 + 10 × 30) / 70 = 59.14; el Taller sigue en 18 y la fila es 'traslado'",
+    r.ok && trasLima === "18.00|59.14|traslado:60:64.00:30.00:59.14", r);
+  esperar("6. el stock sube 119.80: el margen del Taller (10 × (30 − 18) = 120) menos 0.20 de redondeo, que el balance explica", r.ok && cuadre === "120.00|119.80", r);
+  esperar("   y el Taller no se movió: sigue en 18", r.ok && alFinal === "18.00|59.14", r);
 }
 
 // 5. La caja de una tienda al Taller entra al costo del Taller con lo que costaba en la tienda al salir. (Su propia prenda: dentro de UNA

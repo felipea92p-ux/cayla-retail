@@ -462,7 +462,13 @@ function TablaTiendas({ unidades }: { unidades: UnidadBalance[] }) {
                   {solesBalance(u.utilidadMes)}
                 </td>
                 <td className="fin-num" data-l="Rinde">
-                  {u.tipo === "taller" ? <span className="text-taupe">no vende</span> : textoRinde(u.rinde)}
+                  {u.tipo === "taller" ? (
+                    <span className="text-secundario" title="Lo que rinde el Taller todavía no se mide">
+                      sin medir
+                    </span>
+                  ) : (
+                    textoRinde(u.rinde)
+                  )}
                 </td>
               </tr>
             ))}
@@ -493,7 +499,7 @@ export function MasDeLaSede({ unidad, hoy, veTodo }: { unidad: UnidadBalance; ho
           {!unidad.planillaVisible ? " · sin planilla" : unidad.sueldosEstimados > 0 ? " · con sueldos estimados" : ""}
         </TarjetaCifra>
         <TarjetaCifra etiqueta="Rinde" valor={unidad.tipo === "taller" ? null : textoRinde(unidad.rinde).replace(" al mes", "")} {...entra(2)}>
-          {unidad.tipo === "taller" ? "el Taller no vende" : "de lo invertido, al mes"}
+          {unidad.tipo === "taller" ? "todavía no se mide en el Taller" : "de lo invertido, al mes"}
         </TarjetaCifra>
         <TarjetaCifra etiqueta={`Ventas de ${mes}`} valor={solesBalance(unidad.ventasMes)} {...entra(3)}>
           sin IGV

@@ -9,6 +9,7 @@ import { informeDelPatrimonio, lecturaDelPatrimonio, partesDelPatrimonio } from 
 import { textoDeVerMas } from "@/lib/estados-partes";
 import { getParametrosFinanzas } from "@/lib/configuracion";
 import { getEstadoResultados } from "@/lib/resultados";
+import { esLugar } from "@/lib/resultados-reglas";
 import { getConciliacion } from "@/lib/balance";
 import { avisoBalanceSinCuadrar } from "@/lib/balance-reglas";
 import { empiezaAntesDelArranque, recomendacionesTuyo, tieneExtremos } from "@/lib/patrimonio-reglas";
@@ -59,7 +60,7 @@ export default async function PatrimonioPage({ searchParams }: { searchParams: P
   const recomendaciones = antesDelArranque ? [] : recomendacionesTuyo({ datos, href, sueldosEstimados });
   const porSede = er.falla
     ? []
-    : er.datos.filter((f) => f.unidad !== "consolidado").map((f) => ({ nombre: f.unidad === "empresa" ? "Empresa" : nombreCortoSede(f.nombre), valor: f.resultado + f.planillaEstimada }));
+    : er.datos.filter(esLugar).map((f) => ({ nombre: f.unidad === "empresa" ? "Empresa" : nombreCortoSede(f.nombre), valor: f.resultado + f.planillaEstimada }));
 
   return (
     <div className="space-y-4">

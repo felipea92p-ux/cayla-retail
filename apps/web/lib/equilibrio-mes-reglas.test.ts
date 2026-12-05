@@ -112,6 +112,9 @@ describe("equilibrioMes · lo que NO se calcula", () => {
 
   it("el Taller y la Empresa no venden: no hay equilibrio, y dice de dónde se pagan", () => {
     expect(eq(A, dias(10, 4_720), {}, "taller")).toMatchObject({ tipo: "no_vende" });
+    // ADR-0734: el Taller les vende a las tiendas; lo que no se calcula todavía es su equilibrio (actividad 8), y no se afirma que no vende.
+    const taller = eq(A, dias(10, 4_720), {}, "taller");
+    expect(taller.tipo === "no_vende" && taller.motivo).toBe("El Taller solo les vende a las tiendas: su equilibrio todavía no se calcula.");
     expect(eq(A, dias(10, 4_720), {}, "empresa")).toMatchObject({ tipo: "no_vende" });
   });
 });

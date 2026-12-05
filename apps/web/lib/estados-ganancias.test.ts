@@ -320,6 +320,14 @@ describe("lo que dice la pantalla", () => {
     expect(lecturaDeGanancias(f, null, OCT)).toMatchObject({ valor: -3300, mal: false, frase: "La empresa no vende: estos gastos los cubren las tiendas." });
   });
 
+  it("el Taller les vende a las tiendas (ADR-0734): sin ventas en el período dice lo que costó; con ventas, cuánto le quedó", () => {
+    const sinVender = fila({ unidad: "taller", nombre: "Taller", ubicacionId: "tal", ventas: 0, costo: 0, fletes: 0, mermas: 0, resultado: -900 });
+    expect(lecturaDeGanancias(sinVender, null, OCT)).toMatchObject({ valor: -900, mal: false, frase: "Sin ventas a las tiendas en estas fechas: esto es lo que costó tenerlo abierto." });
+    const vendio = fila({ unidad: "taller", nombre: "Taller", ubicacionId: "tal", ventas: 2000, costo: 1500, fletes: 0, mermas: 0, resultado: 200 });
+    expect(lecturaDeGanancias(vendio, null, OCT).frase).toBe("Ganaste en octubre: te quedó el 10 % de lo que vendiste.");
+    expect(lecturaDeGanancias(vendio, null, OCT).frase).not.toMatch(/no vende/i);
+  });
+
   it("el mes de hoy se compara a la misma fecha", () => {
     const l = lecturaDeGanancias(fila(), fila({ resultado: 2000 }), periodoDe("2026-11-01", HOY, HOY));
     expect(l.chip!.texto).toBe(`${solesCentimos(550)} más que octubre a esta fecha`);

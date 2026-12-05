@@ -295,6 +295,22 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
     expect(utilidadConCambios(ER, con({ gastoNuevo: { monto: 1_000, mensual: false, semana: 0 } })).cayla.despues).toBe(-1_971);
   });
 
+  it("el Taller les vende a las tiendas (ADR-0734): si todas venden más, le compran más; una sola tienda no le cambia nada", () => {
+    // TRU vendió 1,000 con prendas que compró al Taller en 600; al Taller le costaron 450 y gastó 100.
+    const conTaller: FilaER[] = [
+      fila("t1", "tienda", "Tienda TRU", 1_000, 600, 0, 0, 200, 0, 0),
+      fila("tal", "taller", "Taller", 600, 450, 0, 0, 100, 0, 0),
+      fila(null, "venta_interna", "Venta interna", -600, -600, 0, 0, 0, 0, 0),
+      fila(null, "consolidado", "CAYLA", 1_000, 450, 0, 0, 300, 0, 0),
+    ];
+    const u = utilidadConCambios(conTaller, con({ ventasTodas: 10 }));
+    expect(u.unidades.map((x) => x.unidad)).toEqual(["tienda", "taller"]); // «Venta interna» no es una fila que mover
+    expect(u.unidades.find((x) => x.unidad === "taller")).toMatchObject({ antes: 50, despues: 65 }); // (600 − 450) × 1,1 − 100: sus gastos no crecen
+    expect(u.cayla).toEqual({ antes: 250, despues: 305 }); // la de la fila CAYLA, y lo que suma CAYLA si todos venden 10 % más
+    const unaTienda = utilidadConCambios(conTaller, con({ tienda: "t1", ventasTienda: 10 }));
+    expect(unaTienda.unidades.find((x) => x.unidad === "taller")!.despues).toBe(50);
+  });
+
   it("arranca en la tienda a la que peor le fue", () => {
     expect(tiendaInicial(ER, [{ id: "t1" }, { id: "t2" }])).toBe("t2");
     expect(tiendaInicial([], [{ id: "t1" }])).toBe("t1");

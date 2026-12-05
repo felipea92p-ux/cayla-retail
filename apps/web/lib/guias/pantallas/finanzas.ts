@@ -200,7 +200,7 @@ export const GUIA_FIN_RESUMEN: Guia = {
       ancla: "fin-resumen.sedes-juntas",
       opcional: true,
       titulo: "Cada sede, junta",
-      texto: "Todo lo que vendió cada sede con IGV, cuánto de eso es IGV, lo que costó, gastó y dejó, y lo que tiene en su caja. El IGV y lo de CLAURE no cuentan en lo que dejó. El Taller y la Empresa van aparte porque no venden. Los bancos no salen aquí: son de toda CAYLA.",
+      texto: "Lo que vendió cada sede con IGV, cuánto es IGV, lo que costó, gastó y dejó, y lo que tiene en su caja. El IGV y lo de CLAURE no cuentan en lo que dejó. El Taller y la Empresa van aparte: no les venden a clientes. «Venta interna» resta lo que el Taller les vendió a las tiendas. Los bancos no salen: son de toda CAYLA.",
     },
     {
       id: "confianza",
@@ -1315,7 +1315,7 @@ export const GUIA_FIN_RESULTADOS: Guia = {
       opcional: true,
       preparar: [{ tipo: "escape" }],
       titulo: "Cómo se reparte",
-      texto: "El Taller no le vende a las tiendas: lo que cuesta hacer una prenda entra en el costo de la tienda que la vende. Y lo de la empresa (contador, publicidad) no se reparte entre tiendas.",
+      texto: "El Taller les vende a las tiendas sus cajas con precio: es su venta, y ese precio pasa al costo de la tienda. «Venta interna» resta esa venta, porque CAYLA no se vende a sí misma. Una caja sin precio llega a lo que le costó al Taller. Lo de la empresa (contador, publicidad) no se reparte entre tiendas.",
     },
     {
       id: "fin",

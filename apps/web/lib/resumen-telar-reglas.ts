@@ -22,7 +22,8 @@ function quien(r: ResumenFinanzas): string {
 
 /**
  * La pregunta del Resumen y su cifra. CAYLA o una tienda: «¿Cuánto te deja octubre?» con lo que queda a la fecha (negativo = pérdida,
- * y lo dice un chip). El Taller o la empresa: «¿Cuánto cuesta el Taller en octubre?», porque no venden. `anterior` es el mismo tramo
+ * y lo dice un chip). La empresa no vende: «¿Cuánto cuesta la empresa en octubre?». El Taller solo les vende a las tiendas (ADR-0734): si eso
+ * paga sus gastos, «¿Cuánto te deja el Taller en octubre?»; si no, «¿Cuánto cuesta…?». La cifra va en positivo. `anterior` es el mismo tramo
  * del mes pasado (del 1 al mismo día; si el mes ya cerró, el mes pasado entero, `enCurso = false`): con él va el chip «S/ 1,200 más
  * que septiembre a esta fecha»; sin él, no se inventa. `provisional`
  * (la confianza del número es baja, ADR-0417): el chip lo dice, como en la respuesta del Pulso.
@@ -42,6 +43,7 @@ export function respuestaResumen(
       ? `¿Cuánto te deja ${mes}?`
       : `¿Cuánto te deja ${quien(r)} en ${mes}?`
     : `¿Cuánto cuesta ${quien(r)} en ${mes}?`;
+  const preguntaDeja = `¿Cuánto te deja ${quien(r)} en ${mes}?`;
   if (r.resultadosMes.estado !== "ok") {
     const motivo = r.resultadosMes.estado === "no_aplica" ? "Finanzas todavía no cuenta este mes." : r.resultadosMes.mensaje;
     return { pregunta, valor: null, chips: [], motivo };
@@ -53,7 +55,18 @@ export function respuestaResumen(
   const chips: RespuestaResumen["chips"] = [];
   if (provisional) chips.push({ texto: "Provisional: falta registrar cosas", tono: "pizarra" });
   if (!vende) {
-    chips.push({ texto: "No vende: se sostiene con lo que dejan las tiendas", tono: "pizarra" });
+    // Un Taller que gana no «cuesta S/ 0»: se pregunta cuánto deja. Lo que les vende a las tiendas es su venta (ADR-0734).
+    if (r.ver.tipo === "taller" && f.resultado > 0) {
+      chips.push({ texto: "Lo que les vende a las tiendas paga sus gastos", tono: "pizarra" });
+      return { pregunta: preguntaDeja, valor: f.resultado, chips };
+    }
+    const texto =
+      r.ver.tipo !== "taller"
+        ? "No vende: se sostiene con lo que dejan las tiendas"
+        : f.ventas > 0
+          ? "Lo que les vende a las tiendas no alcanza: lo ponen ellas"
+          : "Sin ventas a las tiendas: se sostiene con lo que dejan ellas";
+    chips.push({ texto, tono: "pizarra" });
     return { pregunta, valor: Math.max(0, -f.resultado), chips };
   }
   if (f.resultado < 0) chips.push({ texto: enCurso ? "Este mes vas perdiendo plata" : "Este mes perdió plata", tono: "ambar" });
@@ -80,7 +93,7 @@ export type VendidoDeSedes = {
 /**
  * Lo que pone cada sede en «Vendido por sede» del Resumen: todo lo vendido en la tienda con IGV, también lo de CLAURE (Felipe 2026-11-09), o una sede que solo vendió CLAURE desaparecería. El
  * porcentaje de cada tramo sale de lo mismo que su monto, pero sin IGV (ADR-0624): quitar el IGV no cambia la proporción de una sede, quitar lo de CLAURE sí. Sin la lectura del IGV, los montos
- * quedan sin IGV ni CLAURE y la frase lo dice. El Taller y la Empresa no venden: no tienen tramo.
+ * quedan sin IGV ni CLAURE y la frase lo dice. El Taller y la Empresa no les venden a clientes: no tienen tramo.
  */
 export function vendidoPorSede(filas: readonly FilaER[], sedes: readonly SedeTelar[], mes: string): VendidoDeSedes {
   const tiendas = filas.filter((f) => f.unidad === "tienda");
@@ -218,7 +231,7 @@ export function mesAnteriorDe(mes: string): string {
 }
 
 
-/** Las tiendas cuyo ritmo de ventas entra a la línea: todas las que se ven, o la elegida. El Taller y la Empresa no venden. */
+/** Las tiendas cuyo ritmo de ventas entra a la línea: todas las que se ven, o la elegida. El Taller y la Empresa no les venden a clientes. */
 export function tiendasDeLaLinea(r: ResumenFinanzas): string[] {
   if (r.ver.todas) return r.unidades.filter((u) => u.tipo === "tienda").map((u) => u.id);
   return r.ver.tipo === "tienda" && r.ver.ubicacionId ? [r.ver.ubicacionId] : [];

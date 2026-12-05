@@ -23,6 +23,11 @@ describe("el IGV de las ventas por columna (ADR-0624)", () => {
     expect(tru!.igvCobrado).toBe(108);
     expect(otra!.igvCobrado).toBe(0);
   });
+  it("«Venta interna» (ADR-0734) no le vende a ningún cliente: no tiene IGV, aunque no tenga sede como la Empresa", () => {
+    const [vi, empresa] = conIgvDeLasVentas([columna("venta_interna", null), columna("empresa", null)], igv, []);
+    expect(vi!.igvCobrado).toBe(0);
+    expect(empresa!.igvCobrado).toBe(-1.5);
+  });
   it("no toca ninguna cifra del libro", () => {
     const [f] = conIgvDeLasVentas([columna("tienda", "tru")], igv, []);
     expect(f).toMatchObject({ ventas: 100, margen: 50, resultado: 10 });

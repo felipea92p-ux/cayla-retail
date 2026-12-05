@@ -133,7 +133,7 @@ export function lecturaDeLaSede(u: UnidadBalance, antes: UnidadBalance | null, c
     mal: u.invertido < 0,
     frase: `Es lo que hay invertido en ${u.nombre}: tiene ${solesCentimos(tieneLaSede(u))} y debe ${solesCentimos(u.facturasPorPagar)}.`,
     chip: d === null ? null : d === 0 ? { texto: `Igual que a ${cierre}`, tono: null } : { texto: `${solesCentimos(Math.abs(d))} ${d > 0 ? "más" : "menos"} que a ${cierre}`, tono: d > 0 ? "bien" : "mal" },
-    nota: u.tipo === "taller" ? "No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. El Taller no vende." : `No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Rinde ${textoRinde(u.rinde)}.`,
+    nota: u.tipo === "taller" ? "No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Lo que rinde el Taller todavía no se mide." : `No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Rinde ${textoRinde(u.rinde)}.`,
   };
 }
 

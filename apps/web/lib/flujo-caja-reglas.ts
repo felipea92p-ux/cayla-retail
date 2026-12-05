@@ -8,7 +8,7 @@
 
 import { fechaCorta, solesRedondo, textoMes } from "./gastos-reglas";
 import { sumarDias } from "./fechas-lima";
-import { puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
+import { esLugar, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
 
 type Fila = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? 0 : Number(v));
@@ -666,9 +666,13 @@ function aplicar(f: FilaER, p: Palancas, alquilerBase: number | null): Cifras {
   if (esLa && p.cerrarTienda) return { ventas: 0, costo: 0, fletes: 0, mermas: 0, gastos: f.depreciacion };
   let factor = f.unidad === "tienda" ? 1 + p.ventasTodas / 100 : 1;
   if (esLa) factor *= 1 + p.ventasTienda / 100;
+  // El Taller les vende a las tiendas (ADR-0734): si todas venden más, él les entrega más, y su venta y su costo se mueven con ellas (sus mermas
+  // y fletes no). Sin esto, la palanca contaba lo que las tiendas le pagan al Taller y perdía su margen. Una sola tienda que vende más no se le
+  // pasa: haría falta saber cuánto le vende a cada una.
+  const loQueVende = f.unidad === "taller" ? 1 + p.ventasTodas / 100 : factor;
   const alquiler = esLa && p.alquilerTienda !== null ? p.alquilerTienda - (alquilerBase ?? alquilerDe(f)) : 0;
   const nuevo = f.unidad === "empresa" && p.gastoNuevo?.mensual ? p.gastoNuevo.monto : 0;
-  return { ventas: f.ventas * factor, costo: f.costo * factor, fletes: f.fletes * factor, mermas: f.mermas * factor, gastos: f.gastos + alquiler + nuevo };
+  return { ventas: f.ventas * loQueVende, costo: f.costo * loQueVende, fletes: f.fletes * factor, mermas: f.mermas * factor, gastos: f.gastos + alquiler + nuevo };
 }
 
 /**
@@ -682,8 +686,9 @@ export function utilidadConCambios(
   /** El alquiler del que parte el deslizador (`alquilerDePartida`); sin dato, el del estado de resultados de la tienda. */
   alquilerBase: number | null = null,
 ): { unidades: UtilidadUnidad[]; cayla: { antes: number; despues: number } } {
+  // Solo los lugares: «Venta interna» (ADR-0734) suma cero antes y después de cualquier palanca, y no es una fila que mover.
   const unidades = filas
-    .filter((f) => f.unidad !== "consolidado")
+    .filter(esLugar)
     .map((f) => {
       const d = aplicar(f, p, alquilerBase);
       const eq = f.unidad === "tienda" ? puntoDeEquilibrio({ ventas: d.ventas, margen: d.ventas - d.costo - d.fletes - d.mermas, gastos: d.gastos }) : null;

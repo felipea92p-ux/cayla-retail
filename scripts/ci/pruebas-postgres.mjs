@@ -2514,9 +2514,15 @@ export const PRUEBAS = [
 
   // El Taller y la tienda con dos costos (ADR-0734, act. 3a): la orden entra al costo del Taller sin mezclarse con lo de la tienda; una
   // compra de la tienda no lo mueve (la apertura guarda el de antes) y sin libro la ficha corrige los dos; la caja que cruza lleva el costo
-  // de su origen y el valor se conserva; Existencias y el balance valen cada sede a su costo; revertir y el costo atípico miran el del
-  // Taller; corregir una compra del Taller se niega; el historial solo agrega y la migración se pega dos veces. ROLLBACK.
+  // de su origen (la del Taller entra a la tienda a su precio, 3b); Existencias y el balance valen cada sede a su costo; revertir y el costo
+  // atípico miran el del Taller; corregir una compra del Taller se niega; el historial solo agrega y la migración se pega dos veces. ROLLBACK.
   "pruebas:dos-costos",
+
+  // La venta interna del Taller (ADR-0734, act. 3b): la caja del Taller entra a la tienda a su precio; el diario asienta la venta en el
+  // Taller (1699/7019 y 691/201) y la entrada en la tienda (201/1699), por lo recibido, y la prenda de más al costo del día en que salió;
+  // la columna «Venta interna» la quita de CAYLA; el cuadre de Ventas no la ve y el presupuesto no le da topes; el balance cuadra (diario
+  // = stock + redondeo); la caja de vuelta y entre tiendas no venden; la migración se pega dos veces y se deshace. ROLLBACK.
+  "pruebas:venta-interna-taller",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

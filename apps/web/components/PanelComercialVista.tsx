@@ -48,7 +48,7 @@ export function PanelComercialVista({ panel }: { panel: PanelComercial }) {
   if (panel.sedes.length === 0) {
     return (
       <div className="card-cayla p-6 text-sm text-tinta/75">
-        No hay tiendas activas para mostrar. El panel comercial mide tiendas; el Taller y los almacenes no venden.
+        No hay tiendas activas para mostrar. El panel comercial mide tiendas; el Taller y los almacenes no les venden a clientes.
       </div>
     );
   }

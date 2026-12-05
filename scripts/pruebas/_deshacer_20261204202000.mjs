@@ -14,10 +14,16 @@
  *     (nada se escribe dos veces); ahí el pegado viejo encuentra lo que busca;
  *   · `REHACER_DOS_COSTOS` vuelve a pegar 20261204202000 entera (cada parte se puede pegar dos veces), así la prueba mide los dos costos.
  * `PEGAR_DE_NUEVO_DOS_COSTOS(migracion)` envuelve un pegado viejo con las dos. En una rama sin 20261204202000 no hace nada.
+ *
+ * La 3b (20261204224000, la venta interna del Taller) va ENCIMA: parcha por ancla el diario, el estado de resultados, el cuadre y el
+ * presupuesto, y reescribe el disparador que esta migración crea. Por eso deshacer los dos costos empieza por deshacer la 3b (lo último que
+ * se pegó sale primero) y rehacerlos termina volviendo a pegarla: sin ella, el disparador volvería a recibir sin precio
+ * (`_deshacer_20261204224000.mjs`).
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_VENTA_INTERNA, REHACER_VENTA_INTERNA } from "./_deshacer_20261204224000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261204202000_dos_costos_taller_y_tienda.sql");
@@ -48,10 +54,10 @@ if (lista.some((r) => r.viejo.includes("$q$") || r.nuevo.includes("$q$"))) {
 }
 
 export const DESHACER_DOS_COSTOS = texto
-  ? `reset role;\ndo $deshacer_dos_costos$\nbegin\n${[...lista]
+  ? `${DESHACER_VENTA_INTERNA}reset role;\ndo $deshacer_dos_costos$\nbegin\n${[...lista]
       .reverse()
       .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
       .join("\n")}\nend $deshacer_dos_costos$;\n`
   : "";
-export const REHACER_DOS_COSTOS = texto ? `reset role;\n${texto}\nreset lock_timeout;\n` : "";
+export const REHACER_DOS_COSTOS = texto ? `reset role;\n${texto}\nreset lock_timeout;\n${REHACER_VENTA_INTERNA}` : "";
 export const PEGAR_DE_NUEVO_DOS_COSTOS = (migracion) => `${DESHACER_DOS_COSTOS}${migracion}\n${REHACER_DOS_COSTOS}`;

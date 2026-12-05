@@ -127,7 +127,7 @@ export function equilibrioMes(o: {
 }): EquilibrioMes {
   const { r, filas, ventasPorDia, hoy, mes, enCurso, faltaDelMes, inicioFinanzas = null } = o;
   if (!(r.ver.todas || r.ver.tipo === "tienda"))
-    return { tipo: "no_vende", motivo: r.ver.tipo === "taller" ? "El Taller no vende: no hay equilibrio que calcular. Se paga con lo que dejan las tiendas." : "La empresa no vende: no hay equilibrio que calcular. Se paga con lo que dejan las tiendas." };
+    return { tipo: "no_vende", motivo: r.ver.tipo === "taller" ? "El Taller solo les vende a las tiendas: su equilibrio todavía no se calcula." : "La empresa no vende: no hay equilibrio que calcular. Se paga con lo que dejan las tiendas." };
 
   const f = filaDeVer(filas, r.ver);
   if (!f) return { tipo: "sin_calculo", motivo: inicioFinanzas && mesAntesDelCorte(mes, inicioFinanzas) ? `${empezoAContar(inicioFinanzas)}: este mes no se mide.` : "No hay movimientos de este mes para lo que miras." };

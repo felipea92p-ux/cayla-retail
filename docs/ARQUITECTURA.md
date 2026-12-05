@@ -760,6 +760,12 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   promedia en el costo del destino la caja que cruza entre el Taller y una tienda, con lo que costaba al salir. `trg_costo_taller_se_separa`
   (AFTER UPDATE OF costo en `variantes`) abre el costo del Taller, con el de antes, cuando cambia el de tienda de una prenda con libro. Existencias,
   el balance, el conteo, las pérdidas, el diario y el estado de resultados valen cada sede a su costo.
+  **La venta interna (ADR-0734, actividad 3b):** una línea que salió del Taller con precio entra a la tienda a ese precio (`fn_precio_del_taller`,
+  leído por `trg_costo_cruza_al_entrar`). El diario lo asienta el día en que la tienda recibe (`fn_asientos_venta_interna`, unida a `fn_asientos`):
+  en el Taller, 1699/7019 al precio y 691/201 al costo de salida (`fn_costo_al_salir`); en la tienda, 201/1699 al precio. `fn_estado_resultados`
+  suma la columna `venta_interna` («Venta interna»: resta esa venta en CAYLA), `fn_cuadre_ventas_finanzas` deja fuera la 7019 y
+  `fn_presupuesto_vs_real_de` no le da topes a esa columna. En la web, `esLugar` (`lib/resultados-reglas.ts`) separa las columnas que son un
+  lugar de CAYLA y de «Venta interna».
 - `/inventario/cuadrar` (**Cuadrar el piso**, ADR-0328 decisión técnica 4 / actividad 3, 2026-10-04; **web y SQL en la rama
   `claude/inventario-cuadrar-el-piso`, sin pegar en producción**: `20261004200000` tablas → `20261004200050` Frescura →
   `20261004200070` Eliminar con historia → `20261004200100` funciones, antes de publicar la web; las funciones van al final y

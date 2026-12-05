@@ -2,9 +2,13 @@
 
 - **Fecha:** 2026-12-04 · **Estado:** **«Dos costos», elegido por Felipe (2026-12-04), para la actividad 3 de la opción A (ADR-0733). La parte 3a
   (los dos costos) está construida y probada en local: migración `20261204202000_dos_costos_taller_y_tienda.sql` y prueba `pnpm pruebas:dos-costos`.
-  Su SQL no está pegado en producción. Va con las migraciones de las 9 actividades, al final y en orden, y después de integrar el PR #2098 (ver
-  «Choque con el PR #2098»). La parte 3b (el ingreso del Taller y «Devolver al Taller») se suma a este ADR.**
-- **Números reservados (ADR-0381):** ADR-0734 y la migración `20261204202000` (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
+  La parte 3b (la venta interna: el ingreso del Taller cuando una tienda recibe) también: migración `20261204224000_venta_interna_del_taller.sql`
+  y prueba `pnpm pruebas:venta-interna-taller`. Ninguna está pegada en producción. Van con las migraciones de las 9 actividades, al final y en
+  orden, después de integrar el PR #2098 (ver «Choque con el PR #2098»). La 3b no se pega sola: va con la actividad 4, en la misma ventana (ver
+  «Lo que no hace la 3b»). La parte 3c
+  («Devolver al Taller») se suma a este ADR.**
+- **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000` y `20261204224000` (`pnpm reservar`, rama
+  `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
   de ADR-0733: el costo real de lo que sale del Taller pasa a ser el costo del Taller.
 - **Complementa:** ADR-0188 (el orden de los candados), ADR-0298 (el costo atípico), ADR-0515 (corregir el costo de la última compra), ADR-0668 (el
@@ -83,6 +87,8 @@ El problema crece en la actividad 3b. Cuando la tienda reciba al precio del Tall
   - Entre dos tiendas no hace nada, como siempre.
   - Con una prenda sin libro tampoco hace nada: su costo declarado vale igual en los dos lados. Recalcularlo lo volvería oficial sin que nadie
     comprara nada, y la ficha ya no dejaría corregirlo.
+  - **Desde la 3b**, una línea que salió del Taller con precio entra a la tienda a ese precio (decisión 13). Lo de arriba sigue valiendo para una
+    línea sin precio, para la caja que vuelve al Taller y para la prenda de más que no venía en la caja.
 - DESCARTÉ:
   - Que la caja entre al costo del destino sin promediar. Cada caja haría aparecer o desaparecer la diferencia: 10 casacas a S/ 18 que entran a una
     tienda que las tiene a S/ 64 «ganarían» S/ 460 sin que nadie vendiera nada.
@@ -184,6 +190,93 @@ El problema crece en la actividad 3b. Cuando la tienda reciba al precio del Tall
 - SE ROMPE SI: alguien escribe una función de lectura nueva, sin `security definer`, que lee la vista. No da error: ve la vista vacía y vale todo el
   Taller al costo de tienda. El caso 11 de la prueba la pone en rojo en el CI.
 
+## Las decisiones de la 3b: la venta interna
+
+El problema: desde la actividad 2 cada caja que sale del Taller lleva su precio y lo que le costó, pero nadie los usaba. La tienda recibía al costo
+del Taller, el Taller no registraba ningún ingreso y su columna del estado de resultados solo tenía gastos. Así no se sabe si el Taller gana o
+pierde. La 3b hace que una tienda le compre al Taller cuando recibe su caja.
+
+**13. La caja del Taller entra a la tienda a su precio, como una compra.**
+- DECIDÍ:
+  - `fn_costo_cruza_al_entrar` (el disparador de la decisión 4, reescrito) mira primero el precio de la línea (`fn_precio_del_taller`). Con precio,
+    la prenda entra al costo de tienda a ese precio y se promedia con lo que la tienda ya tenía, como una compra. También una prenda sin libro: desde
+    ahí su costo de tienda es oficial, como después de su primera compra.
+  - Sin precio, todo sigue como en la decisión 4.
+  - El costo de la tienda y su asiento (decisión 14) leen el mismo precio, de la misma función.
+- DESCARTÉ: que la tienda reciba al costo del Taller y la venta viva solo en el diario. El costo de la tienda y su asiento dirían montos distintos,
+  y el margen de cada venta en la tienda no contaría lo que le cobra el Taller.
+- SE ROMPE SI: se abre una puerta para cambiar el precio de una línea ya enviada. Hoy no la hay (`precio_taller_inmutable`,
+  `envio_taller_inmutable`, ADR-0733). Si se abre, el costo de la tienda queda con el precio viejo y el diario, que se arma al leerlo, con el nuevo.
+
+**14. La venta se asienta el día en que la tienda recibe, por lo recibido, y cada sede cuadra sola.**
+- DECIDÍ: `fn_asientos_venta_interna`, unida al diario vivo (`fn_asientos`):
+  - en el Taller, la venta a su precio (1699 contra 7019) y la prenda que sale a su costo de salida (691 contra 201);
+  - en la tienda, la prenda que entra al precio (201 contra 1699).
+
+  La 201 de cada sede sigue siendo el valor de su stock. La 1699 es lo que las tiendas le deben al Taller: en CAYLA suma cero. Lo que faltó en la
+  caja no se vende: es merma del traslado en el Taller, a su costo (`fn_perdidas_de_traslados`).
+- DESCARTÉ:
+  - Un asiento que cruce sedes (debe en la tienda, haber en el Taller). Cuadra en CAYLA pero no en cada sede, y `fn_asientos_descuadrados`
+    atribuye cada asiento a una sola sede.
+  - Asentar al enviar. Mientras viaja, la caja no está en ninguna sede, y lo que se pierde en el camino se habría vendido sin llegar.
+- SE ROMPE SI: alguien cuadra la 1699 contra el banco. Es un número de gestión: nadie le paga al Taller.
+
+**15. La venta del Taller va a la 7019, no a la 7012.**
+- DECIDÍ: dos cuentas de gestión nuevas. La 7019 «Venta interna del Taller a las tiendas» es de la sección «ventas», para que la columna del Taller
+  la muestre. La 1699 es «Entre sedes».
+- DESCARTÉ: la 7012 «Ventas de producción propia (Taller)». Con un solo RUC los libros van a costo real (informe de ADR-0733, §4), y la 7012 queda
+  para cuando el Taller le venda a alguien de afuera (ADR-0547).
+- SE ROMPE SI: el contador exporta el diario a SUNAT sin quitar la 7019 ni la 1699.
+
+**16. CAYLA no se vende a sí misma: una columna «Venta interna».**
+- DECIDÍ: el estado de resultados suma una columna más, «Venta interna». No tiene sede, sale solo para quien ve todo y solo si la hubo. Resta de
+  las ventas y del costo lo que el Taller les vendió a las tiendas, y CAYLA sigue siendo la suma de sus columnas. Además:
+  - El cuadre de Ventas con Finanzas deja fuera la 7019: no es una venta a un cliente.
+  - El presupuesto le deja a esa columna su línea de ventas, sin topes de gasto. Sin sede, igual que «De la empresa», habría tomado sus topes.
+- DESCARTÉ: restar solo dentro de CAYLA. El presupuesto y varias pantallas suman las columnas para armar CAYLA, y la venta interna habría inflado
+  sus ventas.
+- SE ROMPE SI: un lector nuevo trata toda fila sin sede como «De la empresa», como hacía el presupuesto. O una pantalla nueva suma solo las sedes y
+  llama a eso CAYLA: contaría dos veces lo que el Taller les vendió a las tiendas.
+
+**17. La prenda de más se vende al costo del día en que salió.**
+- DECIDÍ: la prenda de más que «salió del origen» (ADR-0404), de una talla y color que venía en la caja, también se vende al precio de su línea.
+  Su costo es el del Taller en el instante en que salió (`fn_costo_en_al`), no el que la caja congeló al enviarse. Una talla o un color que no
+  venía en la caja no tiene precio: cruza al costo del Taller, sin venta (decisión 4).
+- DESCARTÉ: el costo congelado. Si el Taller cerró otra orden de esa talla y color en el medio, su stock bajó a otro costo y el balance no cuadraría
+  (caso 6 de la prueba: 21 contra 18).
+- SE ROMPE SI: una prenda de más se resuelve sin `resolver_sobrante_traslado`, sin su fila en `traslado_sobrantes`. El asiento toma el costo
+  congelado y, si el Taller cosió otra orden en el medio, el balance muestra la diferencia sin causa.
+
+**18. La foto del diario se entera de las tres tablas nuevas.**
+- DECIDÍ: el disparador `diario_vence` (ADR-0633) en `precios_taller`, `transferencia_items_taller` y `traslado_sobrantes`, las tres tablas que
+  el diario lee desde la 3b.
+- DESCARTÉ: dejarlas sin vigilar porque en el día a día no cambian. Una corrección a mano de un mes pasado no vencería su foto, y el mes cerrado
+  seguiría mostrando la venta de antes. `pnpm pruebas:foto-diario` exige el disparador en toda tabla que el diario lee.
+- SE ROMPE SI: la 3c («Devolver al Taller») hace que el diario lea otra tabla y no le pone el disparador. La prueba de la foto lo pone en rojo.
+
+**19. La migración no cambia la ruta de búsqueda de quien la pega.**
+- DECIDÍ: todo va con `retail.` adelante, como en la 3a, sin `set search_path` de sesión.
+- DESCARTÉ: `set search_path = retail, public, extensions;` al inicio. Se queda puesta en la pestaña del SQL Editor, y `pg_get_functiondef`
+  escribe distinto los tipos según esa ruta: la prueba de «pegar dos veces deja todo igual» veía funciones distintas sin que ninguna cambiara.
+- SE ROMPE SI: alguien agrega a esta migración una función o una tabla sin `retail.`. En el SQL Editor de producción se crearía en el `public` de
+  Dynamic.
+
+**20. La web cambia solo lo que mueve una cifra o vuelve falsa una frase.**
+- DECIDÍ:
+  - `esLugar` (`apps/web/lib/resultados-reglas.ts`): lo que lista o reparte por sede deja fuera a CAYLA y a «Venta interna». Lo que suma
+    columnas la incluye, para que las filas sumen CAYLA: el cuadro por sede de Estados financieros y «Cada sede, junta» del Resumen.
+  - «De dónde sale» explica las ventas y el costo del Taller y de «Venta interna».
+  - Escenarios: si todas las tiendas venden más, el Taller les entrega más, y su venta y su costo se mueven con ellas.
+  - «A dónde va la plata», mirando todo: las prendas cuentan a lo que le costaron a CAYLA, no al precio del Taller, y el Taller sale con lo que
+    gasta fuera de las prendas. Mirando el Taller, lo que deja entra como una entrada, si gana.
+  - El Resumen del Taller pregunta según el signo: «¿Cuánto te deja el Taller?» si gana, «¿Cuánto cuesta…?» si no.
+  - «El Taller no vende» pasa a «no les vende a clientes» o «no les cobra a clientes». Las guías de Estados financieros y del Resumen dicen qué
+    es «Venta interna».
+- DESCARTÉ: ver al Taller como un negocio completo: su equilibrio, lo que rinde en el Balance, el cambio de sus ventas en el Resumen y la palanca de
+  una sola tienda en Escenarios. Es la actividad 8; meterlo aquí mezclaría dos cortes.
+- SE ROMPE SI: una pantalla nueva filtra `unidad !== "consolidado"` para listar sedes. Mostraría «Venta interna» como una sede más, sin caja ni
+  gente.
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -198,6 +291,16 @@ El problema crece en la actividad 3b. Cuando la tienda reciba al precio del Tall
 - Leer o escribir el libro o su vista por fuera de las funciones (RLS sin políticas y `revoke`).
 - Un costo declarado que se vuelve oficial porque una caja cruzó (decisión 4).
 
+Desde la 3b:
+- La tienda con una prenda del Taller a un costo y su asiento a otro: los dos leen el mismo precio (`fn_precio_del_taller`).
+- El Taller dando de baja una prenda a un costo y asentándola a otro: el asiento y el cruce sin precio leen el mismo costo de salida
+  (`fn_costo_al_salir`, el que la caja congeló, ADR-0733); la prenda de más, el de su día (decisión 17).
+- La venta interna contada como venta de CAYLA: «Venta interna» la resta y el cuadre de Ventas no la mira (decisión 16).
+- Un asiento de una sola sede descuadrado: el del Taller cuadra solo (1699 = 7019 y 691 = 201), y el de la tienda también (201 = 1699).
+- La foto de un mes cerrado que no ve una venta interna corregida después (decisión 18).
+- Llamar por fuera `fn_precio_del_taller`, `fn_costo_al_salir` o `fn_asientos_venta_interna`: `revoke` a `public`, `anon` y `authenticated`; las
+  usan el disparador y el diario, que son `security definer`.
+
 ## Lo que no hace
 
 - No pone precio ni ingreso del Taller: una caja pasa entre los dos costos a su costo, sin precio. Eso es la 3b.
@@ -206,6 +309,18 @@ El problema crece en la actividad 3b. Cuando la tienda reciba al precio del Tall
 - No toca la web. Existencias y el balance cambian sus números solos.
 - La pestaña «Costo» de la prenda no muestra el costo del Taller, y llama «compra» a una fila 'traslado' (`apps/web/lib/costo-prenda-reglas.ts`,
   backlog).
+
+## Lo que no hace la 3b
+
+- **No quita del consolidado el margen de lo que las tiendas todavía no venden.** Es la actividad 4, que se construye sobre la 3b y se pega con
+  ella. Sin la 4, CAYLA gana de más ese margen. En la base local, una caja de 4 blusas a S/ 32, que al Taller le costaron S/ 21.50, subió la utilidad de diciembre de CAYLA en
+  S/ 42 (128 − 86) sin que ninguna tienda vendiera una. La renta del año (`apps/web/lib/renta-anual.ts`) lee el consolidado: pegada sin la
+  actividad 4, contaría ese margen como ganancia.
+- **No revierte la venta cuando una tienda le devuelve prendas al Taller.** La caja de vuelta no lleva precio y cruza al costo de tienda, como en
+  la 3a. El margen del viaje completo sale bien: el Taller la recibe a lo que la tienda pagó y, si la vuelve a mandar, gana cero con ella. Pero su
+  venta y su costo cuentan el viaje dos veces. Lo arreglan la 3c («Devolver al Taller», por falla) y la actividad 7 (devolver lo que no se vende).
+- **No cambia lo que ya pasó.** Solo una caja con precio (actividad 2) genera asientos, y esas recién existen al pegar.
+- **No muestra al Taller como un negocio completo** (decisión 20): actividad 8.
 
 ## Choque con el PR #2098 (ADR-0735)
 
@@ -267,6 +382,40 @@ Si el #2098 se cierra sin fusionar, el paso 5 se hace igual antes de abrir el PR
 - La pantalla dice: Taller S/ 23,863.35 (igual), Lima S/ 9,047.70 y Trujillo S/ 3,037.12.
 - Con un solo costo, el Taller habría subido a S/ 23,938.80 sin que nada entrara.
 
+**La 3b: `pnpm pruebas:venta-interna-taller`, 27 casos.** Cubren:
+- Con la tienda vacía, la caja de 10 a S/ 30 entra a 30 y el Taller sigue en 18.
+- El diario, el día en que la tienda recibe: la venta y el costo en el Taller, la entrada en la tienda, y cada asiento cuadra en su sede.
+- El estado de resultados: el Taller vende 300 y le cuesta 180, «Venta interna» resta 300 y 300, y el cuadre de Ventas no ve nada nuevo.
+- Con 60 compradas a S/ 64 en la tienda, la caja se promedia al precio (59.14), y el balance explica la diferencia con el redondeo.
+- Recibir 8 de 10: los asientos van por lo recibido, y lo que faltó es merma del traslado en el Taller, a su costo.
+- La prenda de más se vende al costo del día en que salió (21), no al congelado (18).
+- La caja de vuelta no asienta venta, y entre dos tiendas no pasa nada.
+- El presupuesto: CAYLA no vende más, el Taller sí, y «Venta interna» no tiene topes.
+- Los permisos, y que la migración se pega dos veces, se deshace y se rehace, también al volver a pegar la 3a.
+
+`pnpm pruebas:dos-costos` (41 casos) ahora recibe la caja del Taller a su precio.
+
+**Mutaciones de la 3b.** Con cada pieza deshecha, su caso sale en rojo (en cada ronda, además, los 3 de «se pega dos veces»):
+- sin el costo del día de la prenda de más: 5 de 27;
+- sin la columna «Venta interna» del estado de resultados: 8;
+- sin sacar la 7019 del cuadre de Ventas: 4;
+- sin quitarle los topes en el presupuesto: 4.
+
+**La lista completa de pruebas de Postgres, con la 3b:** 534 de 543 en verde. Las 9 en rojo son las mismas de la 3a, con los mismos errores.
+`pnpm pruebas:foto-diario` pasa con los disparadores de la decisión 18; sin ellos salía en rojo.
+
+**La web:** 1,008 archivos de pruebas (169,686 casos), los tipos y el estilo, sin errores. Pruebas nuevas en `resultados-reglas`, `sedes-juntas`,
+`recorrido-plata`, `resumen-telar`, `flujo-caja`, `presupuesto`, `ganamos`, `igv-ventas`, `cuadre-ventas`, `estados-ganancias`,
+`equilibrio-mes` y `bolsillos`.
+
+**En el navegador, con la base local y la 3b pegada.**
+- Trujillo recibe la caja 205: 4 blusas a S/ 32, que al Taller le costaron S/ 21.50. Antes de confirmar, la pantalla dice cuánto vale la caja al
+  precio del Taller (S/ 128) y cuánto le costó al Taller (S/ 86).
+- El diario: en el Taller, 1699 128 / 7019 128 y 691 86 / 201 86; en Trujillo, 201 128 / 1699 128.
+- Estados financieros de diciembre, mirando todo: el Taller vende 128 y le cuesta 86 (deja 42). «Venta interna» resta 128 de las ventas y 128 del
+  costo. «De dónde sale» explica las dos columnas. «Cada sede, junta», en el Resumen, suma lo mismo que CAYLA.
+- El Resumen del Taller pregunta «¿Cuánto te deja el Taller en diciembre?» (S/ 42), y su caja dice que no les cobra a clientes.
+
 ## SQL para producción
 
 1. **El orden.**
@@ -285,3 +434,17 @@ Si el #2098 se cierra sin fusionar, el paso 5 se hace igual antes de abrir el PR
    ninguna. Si aparece alguna, se revisa antes la decisión 11 o la 1.
 4. **Si después se vuelve a pegar una migración anterior** que toca estas funciones, se vuelve a pegar esta entera.
 5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**La 3b (`20261204224000`).**
+1. **El orden.**
+   - Va después de la 3a: reescribe su disparador `fn_costo_cruza_al_entrar`.
+   - No se pega sola: va con la actividad 4, en la misma ventana (la 3b primero, la 4 enseguida). Sin la 4, el consolidado y la renta del año
+     cuentan el margen de lo que las tiendas no vendieron.
+   - No hace falta publicar la web antes. Mientras ninguna tienda reciba una caja con precio no hay asientos ni columna nueva, y las cajas con
+     precio nacen con la web de la actividad 2. Pero la web de hoy leería la columna «Venta interna» como una tienda más: la web de este PR tiene
+     que estar publicada antes de que llegue la primera caja con precio.
+2. **Una sola parte.** Dos cuentas, funciones nuevas, cuatro reemplazos anclados y tres disparadores de la foto del diario (`create or replace
+   trigger`). Sin `alter` de tablas en uso, sin políticas y sin `drop trigger`. Lleva `lock_timeout = '3s'`: si dice «lock timeout», se repite. Se
+   puede pegar dos veces. Si un reemplazo no encuentra su texto, todo aborta y no queda nada a medias.
+3. **Si después se vuelve a pegar la 3a**, se vuelve a pegar esta: la 3a recrea entero el disparador y lo deja sin precio.
+4. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

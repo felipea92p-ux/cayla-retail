@@ -131,6 +131,8 @@ describe("las demás piezas", () => {
     const s = porSede([fila({}), fila({ unidad: "tienda", ubicacionId: "u-lim", nombre: "Tienda Lima", resultado: -1450 }), fila({ unidad: "empresa", nombre: "Empresa", resultado: -2680 }), fila({ unidad: "tienda", ubicacionId: "u-tru", nombre: "Tienda Trujillo", resultado: 6120 })]);
     expect(s.map((x) => x.clave)).toEqual(["u-tru", "u-lim", "empresa"]);
     expect(s.at(-1)?.nombre).toBe("De la empresa");
+    // «Venta interna» (ADR-0734) no es una sede: no sale en la lista, aunque su fila venga del estado de resultados.
+    expect(porSede([fila({ unidad: "venta_interna", nombre: "Venta interna", ubicacionId: null, ventas: -600, resultado: 0 }), fila({ unidad: "taller", ubicacionId: "u-tal", nombre: "Taller", resultado: 50 })]).map((x) => x.clave)).toEqual(["u-tal"]);
   });
   it("ventaQueCubre: los gastos ÷ el margen por sol vendido", () => {
     expect(ventaQueCubre({ ventas: 12000, margen: 5700, resultado: -1450 })).toBe(15100);

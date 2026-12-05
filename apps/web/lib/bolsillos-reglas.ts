@@ -194,7 +194,8 @@ export function saldoEnBolsillos({
   if (caja.tipo === "oculta") return { tipo: "sin_dato", motivo: "Tu rol no ve la caja de CAYLA.", noSePudoLeer: false };
   if (caja.tipo === "sede") {
     const dicho = !caja.vende
-      ? `${caja.nombre} no vende: su plata vive en los bancos de CAYLA. Míralos con «Todas».`
+      ? // El Taller les vende a las tiendas (ADR-0734), pero no les cobra a clientes: no tiene caja.
+        `${caja.nombre} no les cobra a clientes: su plata vive en los bancos de CAYLA. Míralos con «Todas».`
       : caja.efectivo === null
         ? "Tu rol no ve el efectivo de esta sede."
         : "El efectivo de la caja y la caja fuerte. Los bancos son de toda CAYLA: míralos con «Todas».";

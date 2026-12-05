@@ -9,6 +9,7 @@ import {
   conceptosER,
   csvEstado,
   deltaTexto,
+  esLugar,
   extraNecesario,
   fraseCampanasMalas,
   fuentesDe,
@@ -286,6 +287,40 @@ describe("de dónde sale una cifra", () => {
   it("CAYLA suma todas las unidades; «empresa», solo lo que no tiene tienda", () => {
     expect(Math.round(origenDeCifra(lineas, ["7011"], "consolidado").total * 100) / 100).toBe(296.61);
     expect(origenDeCifra(lineas, ["7011"], "empresa").total).toBe(0);
+  });
+
+  // ADR-0734: el Taller le entrega a TRU una caja de 600 (le costó 450) y TRU la vende a 1,000. La venta del Taller es suya; CAYLA no se vende a sí misma.
+  const interna = [
+    l({ ubicacionId: "u-tal", cuenta: "7019", haber: 600, regla: "venta_interna", asiento: "vi1", glosa: "El Taller la entrega a su precio" }),
+    l({ ubicacionId: "u-tal", cuenta: "691", debe: 450, regla: "venta_interna", asiento: "vi1", glosa: "Lo que le costó al Taller" }),
+    l({ ubicacionId: "u-tru", cuenta: "7011", haber: 1000, asiento: "v1" }),
+    l({ ubicacionId: "u-tru", cuenta: "691", debe: 600, asiento: "v1" }),
+  ];
+  const cuentasDe = (clave: string) => conceptosER([TAL]).find((c) => c.clave === clave)!.cuentas;
+
+  it("«Venta interna»: la venta del Taller es suya; en su columna y en CAYLA se resta, en ventas y en costo", () => {
+    const ventas = cuentasDe("ventas");
+    const costo = cuentasDe("costo");
+    expect(origenDeCifra(interna, ventas, "u-tal").total).toBe(600);
+    expect(origenDeCifra(interna, costo, "u-tal").total).toBe(450);
+    expect(origenDeCifra(interna, ventas, "venta_interna").total).toBe(-600);
+    expect(origenDeCifra(interna, costo, "venta_interna").total).toBe(-600);
+    // CAYLA: vendió 1,000 a un cliente, y esas prendas le costaron 450 (lo del Taller), no 600 (el precio que pagó TRU).
+    expect(origenDeCifra(interna, ventas, "consolidado").total).toBe(1000);
+    expect(origenDeCifra(interna, costo, "consolidado").total).toBe(450);
+    const resta = origenDeCifra(interna, ventas, "consolidado").porRegla.find((g) => g.regla === "venta_interna_restada");
+    expect(resta).toMatchObject({ texto: "Venta interna restada: CAYLA no se vende a sí misma", monto: -600, n: 1 });
+    // La lista de «las más grandes» lleva el monto de cada línea con su signo: la que se resta, en negativo.
+    expect(origenDeCifra(interna, ventas, "consolidado").mayores.map((x) => x.monto)).toEqual([1000, 600, -600]);
+  });
+
+  it("«Venta interna» no es un lugar, y cada columna dice de dónde salen su venta y su costo", () => {
+    const vi = leerFilaER({ ubicacion_id: null, unidad: "venta_interna", nombre: "Venta interna", orden: 3, ventas_netas: "-600", costo_ventas: "-600" });
+    expect(vi).toMatchObject({ unidad: "venta_interna", ventas: -600, costo: -600 });
+    expect([vi, TAL, EMP, CONS].map(esLugar)).toEqual([false, true, true, false]);
+    expect(fuentesDe("ventas", "venta_interna").join(" ")).toContain("CAYLA no se vende a sí misma");
+    expect(fuentesDe("costo", "taller").join(" ")).toContain("el costo con que salió cada caja");
+    expect(fuentesDe("ventas", "tienda")).toEqual(fuentesDe("ventas"));
   });
 });
 

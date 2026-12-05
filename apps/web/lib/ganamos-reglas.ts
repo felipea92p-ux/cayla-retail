@@ -13,7 +13,7 @@ import { metaConIgv, ventaParaDecir } from "./igv-ventas-reglas";
 import type { FilaCascada } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { TramoCascada } from "./pulso-reglas";
-import type { CampanaFila, FilaER } from "./resultados-reglas";
+import { esLugar, type CampanaFila, type FilaER } from "./resultados-reglas";
 
 /** Desde cuánto un desvío contra lo planeado merece decirse: lo que se mira de un presupuesto son los desvíos grandes. */
 export const DESVIO_QUE_IMPORTA = 0.1;
@@ -184,8 +184,9 @@ export function filasConMeta(filas: readonly FilaCascada[], m: ReturnType<typeof
 /** Lo que dejó cada sede (sin CAYLA, que es la suma): de la que más deja a la que menos. */
 export type DejaSede = { clave: ClaveSede; nombre: string; color: ColorSede; resultado: number; ventas: number; margen: number } & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>;
 export function porSede(filas: readonly FilaER[]): DejaSede[] {
+  // Solo los lugares: CAYLA es la suma, y «Venta interna» (ADR-0734) no es una sede (resta lo que el Taller les vendió a las tiendas).
   return filas
-    .filter((f) => f.unidad !== "consolidado")
+    .filter(esLugar)
     .map((f) => ({
       clave: f.unidad === "empresa" ? SEDE_EMPRESA : (f.ubicacionId ?? ""),
       nombre: f.unidad === "empresa" ? "De la empresa" : f.nombre,

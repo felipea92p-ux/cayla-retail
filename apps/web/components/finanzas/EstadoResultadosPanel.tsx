@@ -20,7 +20,6 @@ import {
   leerVerER,
   mesNombre,
   NOTA_MES_CERRADO,
-  montoNatural,
   nombreCorto,
   ORDEN_DIARIO,
   origenDeCifra,
@@ -172,7 +171,8 @@ export function EstadoResultadosPanel({
                       <tr key={`${k.clave}-pct`} className="fin-eerr-pct">
                         <td />
                         {columnas.map((c) => {
-                          const p = porcentaje(k.valor(c), ventasDe(c));
+                          // «Venta interna» no tiene margen propio (siempre cero): un porcentaje sobre una venta que resta no dice nada.
+                          const p = c.unidad === "venta_interna" ? null : porcentaje(k.valor(c), ventasDe(c));
                           return (
                             <td key={claveUnidad(c)} className={c.unidad === "consolidado" ? "fin-eerr-cons" : undefined}>
                               {p ? `${p} de la venta` : ""}
@@ -227,7 +227,7 @@ export function EstadoResultadosPanel({
       {veTodo ? (
         <div {...entra(2, "fin-dos-col")} data-guia="fin-resultados.notas">
           <div className="nota-cayla">
-            <b>El Taller no le vende a las tiendas</b>: el costo de cada prenda entra en la tienda que la vende. Su columna es lo que gasta para producir (planilla, local, máquinas).
+            <b>El Taller les vende a las tiendas</b>: cada caja con precio que una tienda recibe es su venta, y ese precio es el costo de la tienda. <b>«Venta interna»</b> resta esa venta: CAYLA no se vende a sí misma.
           </div>
           <div className="nota-cayla">
             <b>«De la empresa»</b>: lo que no es de ninguna tienda. Incluye a quienes trabajan en la central y en la Oficina Trujillo (con sus practicantes), más contador, publicidad, software y oficina. No se reparten entre tiendas.
@@ -247,7 +247,8 @@ export function EstadoResultadosPanel({
 function subtituloColumna(c: FilaER, enCurso: boolean): string {
   if (c.unidad === "consolidado") return "suma de todo";
   if (c.unidad === "empresa") return "sin tienda";
-  if (c.unidad === "taller") return "no vende";
+  if (c.unidad === "taller") return "vende a las tiendas";
+  if (c.unidad === "venta_interna") return "se resta en CAYLA";
   return enCurso ? "a la fecha" : "";
 }
 
@@ -266,8 +267,9 @@ function Celda({
 }) {
   const v = k.valor(c);
   const cons = c.unidad === "consolidado" ? "fin-eerr-cons" : "";
-  // Como el spike: una línea en cero, o el margen de quien no vende, es «—» (no «S/ 0»).
-  if ((k.tipo === "linea" || (k.tipo === "sub" && c.ventas === 0)) && Math.round(v) === 0) {
+  // Como el spike: una línea en cero, o el margen de quien no vende, es «—» (no «S/ 0»). «Venta interna» solo mueve la venta y el costo: su
+  // margen y su utilidad son siempre cero, y también van con «—».
+  if ((k.tipo === "linea" || (k.tipo === "sub" && c.ventas === 0) || c.unidad === "venta_interna") && Math.round(v) === 0) {
     return <td className={`${cons} fin-eerr-vacia`}>—</td>;
   }
   const delta = previa && (k.tipo !== "linea" || k.clave === "ventas") ? deltaTexto(v, k.valor(previa), mesPrevio) : null;
@@ -319,7 +321,7 @@ function OrigenCifra({ origen: { concepto: k, columna: c }, desde, hasta, titulo
   }, [desde, hasta, c.ubicacionId]);
 
   const o = lineas ? origenDeCifra(lineas, k.cuentas, claveUnidad(c)) : null;
-  const fuentes = fuentesDe(k.clave);
+  const fuentes = fuentesDe(k.clave, c.unidad);
   return (
     <Modal conCerrar
       variante="hoja"
@@ -383,7 +385,7 @@ function OrigenCifra({ origen: { concepto: k, columna: c }, desde, hasta, titulo
           <ListaDatos
             filas={o.mayores.map((l) => ({
               dato: `${fechaCorta(l.fecha)} · ${l.glosa}`,
-              valor: solesER(montoNatural(l)),
+              valor: solesER(l.monto),
             }))}
           />
         </>

@@ -33,6 +33,8 @@ export function igvDeLaColumna(f: Pick<FilaER, "ubicacionId" | "unidad">, igv: r
 }
 
 function deLaColumna<T extends { ubicacionId: string | null }>(f: Pick<FilaER, "ubicacionId" | "unidad">, filas: readonly T[]): readonly T[] {
+  // «Venta interna» (ADR-0734) no le vende a ningún cliente: no tiene IGV ni CLAURE. Sin esto, su ubicación vacía la confundía con la Empresa.
+  if (f.unidad === "venta_interna") return [];
   return f.unidad === "consolidado" ? filas : filas.filter((x) => x.ubicacionId === (f.unidad === "empresa" ? null : f.ubicacionId));
 }
 

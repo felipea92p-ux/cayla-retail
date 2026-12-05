@@ -44,3 +44,17 @@ el de tienda cambia (al pegar no se copia nada), y los meses pasados no cambian.
 Felipe se lleva: probado en local (41 casos y 5 mutaciones; 13 pruebas de antes ajustadas; la lista completa sin rojos nuevos; en el navegador,
 una compra de 10 faldas en Lima ya no cambia lo que vale el Taller). Antes de pegar hay que integrar el PR #2098, que reescribe la misma
 reversión del cierre (ADR-0734, «Choque con el PR #2098»). La web no cambia.
+
+## 2026-12-04 (Opción A, actividad 3b: el Taller cobra su precio cuando una tienda recibe su caja)
+Qué hice: cuando una tienda recibe una caja del Taller con precio, la prenda entra a su costo a ese precio, como una compra. El diario asienta la
+venta del Taller y lo que le costó, y la entrada en la tienda, el día en que recibe y por lo que llegó. Una columna nueva del estado de
+resultados, «Venta interna», resta esa venta en CAYLA, porque CAYLA no se vende a sí misma. En la web, Estados financieros, el Resumen,
+Escenarios y «A dónde va la plata» suman bien la columna nueva, y se corrigieron las frases que decían «el Taller no vende». Migración
+`20261204224000`, ADR-0734 (decisiones 13 a 20).
+Por qué así: Felipe eligió «Dos costos»: lo que está en una tienda vale al precio del Taller. Cada sede cuadra sola con una cuenta puente (1699),
+así el Taller tiene por fin su venta y su costo, y CAYLA no cambia sus ventas. La venta va a una cuenta de gestión (7019) y no a la 7012, que
+queda para cuando el Taller le venda a alguien de afuera.
+Felipe se lleva: probado en local (27 casos en Postgres y 4 mutaciones; la lista completa sin rojos nuevos; toda la web en verde). En el navegador, Trujillo recibió una caja de 4 blusas a S/ 32: el Taller vendió S/ 128 que le
+costaron S/ 86, «Venta interna» los restó y el Resumen del Taller pregunta «¿Cuánto te deja el Taller?». La 3b no se pega sola, va con la actividad 4:
+sin ella CAYLA gana de más el margen de lo que las tiendas no vendieron (S/ 42 en esa caja), y la renta del año lo contaría. Una falla que vuelve al
+Taller todavía no revierte la venta: es la 3c.

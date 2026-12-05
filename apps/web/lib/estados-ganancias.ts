@@ -157,7 +157,7 @@ export function partesDeGanancias({
       texto: solesCentimos(Math.abs(m.resultado)),
       sub: porciento(m.resultado, m.ventas),
       tono: gano ? "bien" : m.ventas > 0 ? "mal" : undefined,
-      que: m.ventas <= 0 && !gano ? "Lo que costó en estas fechas. No vende: lo cubren las tiendas." : sedes.length > 1 ? "Lo que quedó del período, y cuánto dejó cada sede. El Taller y la Empresa no venden: solo gastan." : gano ? "Lo que quedó después de pagar todo lo del período." : "Lo que faltó para cubrir el período.",
+      que: m.ventas <= 0 && !gano ? "Lo que costó en estas fechas. Sin ventas: lo cubren las tiendas." : sedes.length > 1 ? "Lo que quedó del período, y cuánto dejó cada sede. El Taller les vende a las tiendas y la Empresa solo gasta." : gano ? "Lo que quedó después de pagar todo lo del período." : "Lo que faltó para cubrir el período.",
       cifra: m.resultado,
       filas: sedes.length > 1 ? sedes.map((s) => ({ nombre: nombreDeUnidad(s), valor: s.resultado })) : [],
       conSignos: true,
@@ -198,7 +198,8 @@ export type LecturaDeGanancias = {
 };
 
 const QUE_NO_VENDE: Partial<Record<FilaER["unidad"], string>> = {
-  taller: "El Taller no vende: sus prendas pasan a las tiendas a su costo. Esto es lo que costó tenerlo abierto.",
+  // El Taller les vende a las tiendas sus cajas con precio (ADR-0734); esto sale solo en un período en que no les vendió nada.
+  taller: "Sin ventas a las tiendas en estas fechas: esto es lo que costó tenerlo abierto.",
   empresa: "La empresa no vende: estos gastos los cubren las tiendas.",
 };
 

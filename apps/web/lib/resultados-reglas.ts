@@ -5,7 +5,11 @@
 // la base (20260925130000), no aquí. La excepción es la cuenta de «cuánto más hay que vender» de una campaña que viene:
 // es un despeje sobre dos datos de la base (su margen normal y su descuento), y vive aquí con sus pruebas.
 
-export type UnidadER = "tienda" | "taller" | "empresa" | "consolidado";
+/**
+ * «venta_interna» (ADR-0734): la columna que resta lo que el Taller les vendió a las tiendas, porque CAYLA no se vende a sí misma. No es un lugar:
+ * no tiene ubicación ni gastos, solo ventas y costo en negativo, y con ella CAYLA sigue siendo la suma de las columnas.
+ */
+export type UnidadER = "tienda" | "taller" | "empresa" | "venta_interna" | "consolidado";
 export type DetalleGastoER = { cuenta: string; nombre: string; monto: number };
 export type DetalleMermaER = { regla: string; monto: number };
 
@@ -66,7 +70,7 @@ export type PlanillaDeSede = { sedeCodigo: string; nombre: string; personas: num
 type Fila = Record<string, unknown>;
 const n = (v: unknown): number => (v == null ? 0 : Number(v));
 const texto = (v: unknown): string | null => (v == null ? null : String(v));
-const UNIDADES: readonly UnidadER[] = ["tienda", "taller", "empresa", "consolidado"];
+const UNIDADES: readonly UnidadER[] = ["tienda", "taller", "empresa", "venta_interna", "consolidado"];
 
 /** Una fila de `fn_estado_resultados` (los `numeric` viajan como texto) → tipos de la pantalla. */
 export function leerFilaER(r: Fila): FilaER {
@@ -107,7 +111,18 @@ export function leerFilaER(r: Fila): FilaER {
   };
 }
 
-/** La llave de una columna: la ubicación, o «empresa» / «consolidado». */
+/**
+ * ¿Es un lugar? Una tienda, el Taller o «De la empresa»; CAYLA no (es la suma) ni «Venta interna» (solo resta). Lo que lista o reparte por sede
+ * pregunta esto: «Venta interna» no tiene caja, ni gente, ni a dónde ir.
+ */
+export const esLugar = (f: Pick<FilaER, "unidad">): boolean => f.unidad !== "consolidado" && f.unidad !== "venta_interna";
+
+/** La cuenta de lo que el Taller les vende a las tiendas (ADR-0734): venta del Taller, que CAYLA no cuenta. */
+export const CUENTA_VENTA_INTERNA = "7019";
+/** El grupo de las líneas que «Venta interna» resta (ADR-0734). No es una regla del diario: la arma `origenDeCifra`. */
+export const REGLA_VENTA_INTERNA_RESTADA = "venta_interna_restada";
+
+/** La llave de una columna: la ubicación, o «empresa» / «venta_interna» / «consolidado». */
 export const claveUnidad = (f: Pick<FilaER, "ubicacionId" | "unidad">): string => f.ubicacionId ?? f.unidad;
 
 /** «Tienda Trujillo» → «Trujillo»; el consolidado se llama CAYLA (como en el spike). */
@@ -205,7 +220,8 @@ export function conceptosER(columnas: readonly FilaER[]): ConceptoER[] {
       nombre: "Ventas",
       cuenta: "7011",
       tipo: "linea",
-      cuentas: ["7011", "7012"],
+      // 7019: lo que el Taller les vende a las tiendas (ADR-0734). Es la venta de su columna; «Venta interna» la resta en CAYLA.
+      cuentas: ["7011", "7012", CUENTA_VENTA_INTERNA],
       valor: (f) => f.ventas,
     },
     {
@@ -438,6 +454,9 @@ export const TEXTO_REGLA: Record<string, string> = {
   merma_cuarentena: "Prendas dañadas botadas o donadas",
   merma_conteo: "Faltantes de conteo",
   merma_traslado: "Faltó en un traslado (en la sede que lo envió)",
+  // ADR-0734: la caja con precio que una tienda recibe del Taller (su venta y lo que le costó; en la tienda, lo que entra a ese precio).
+  venta_interna: "Cajas del Taller que recibió una tienda",
+  [REGLA_VENTA_INTERNA_RESTADA]: "Venta interna restada: CAYLA no se vende a sí misma",
   // ADR-0560: lo cobrado de prendas de CLAURE no es ingreso de CAYLA: se reclasifica a lo que se le debe a Claudia (cuenta 479). Manda sobre el ADR-0558.
   claure_venta: "Ventas de CLAURE (se le debe a Claudia lo cobrado, con IGV; el IGV lo pone CAYLA)",
   claure_anulacion: "Ventas anuladas de CLAURE",
@@ -475,8 +494,15 @@ export const TEXTO_REGLA: Record<string, string> = {
   entre_cuentas: "Pasos entre cuentas",
 };
 
-/** Las tablas de las que sale cada concepto (lo que el spike llama «De dónde sale»). */
-export function fuentesDe(clave: string): string[] {
+/** Las tablas de las que sale cada concepto (lo que el spike llama «De dónde sale»). La columna cambia la respuesta en el Taller y en «Venta interna». */
+export function fuentesDe(clave: string, unidad?: UnidadER): string[] {
+  if (unidad === "venta_interna" && clave === "ventas")
+    return ["lo que el Taller les vendió a las tiendas: sus cajas con precio, el día en que una tienda las recibió", "CAYLA no se vende a sí misma: esa venta se resta"];
+  if (unidad === "venta_interna" && clave === "costo")
+    return ["el mismo monto: lo que una tienda le paga al Taller no es un costo para CAYLA", "lo que le costaron esas prendas al Taller está en su columna"];
+  if (unidad === "taller" && clave === "ventas")
+    return ["las cajas con precio que mandó el Taller, a ese precio, el día en que una tienda las recibió", "una caja sin precio no es venta: llega a lo que le costó al Taller"];
+  if (unidad === "taller" && clave === "costo") return ["lo que le costaron al Taller las prendas de esas cajas (sus órdenes)", "el costo con que salió cada caja, no el de hoy"];
   if (clave === "ventas")
     return ["venta_items, sin el IGV", "menos las anulaciones, devoluciones y cambios de este mes, aunque la venta sea de otro"];
   if (clave === "costo") return ["venta_items.costo_unitario", "el costo sellado el día de cada venta, no el de hoy"];
@@ -501,19 +527,29 @@ export function fuentesDe(clave: string): string[] {
 }
 
 /** El monto de una línea con el signo natural de su cuenta: una venta suma por el haber; un costo o gasto, por el debe. */
-export const montoNatural = (l: LineaDiario, cuentasIngreso = ["7011", "7012"]) =>
+export const montoNatural = (l: LineaDiario, cuentasIngreso = ["7011", "7012", CUENTA_VENTA_INTERNA]) =>
   cuentasIngreso.includes(l.cuenta) ? l.haber - l.debe : l.debe - l.haber;
 
 /**
  * Las líneas del diario detrás de una cifra: las de esas cuentas y esa columna, agrupadas por la operación que las generó,
- * con las más grandes a la vista. `unidad`: la llave de la columna (una ubicación, «empresa» o «consolidado»).
+ * con las más grandes a la vista. `unidad`: la llave de la columna (una ubicación, «empresa», «venta_interna» o «consolidado»).
+ * «Venta interna» no tiene líneas propias (ADR-0734): resta la venta del Taller a las tiendas (sus líneas de la 7019) de las ventas y del costo,
+ * así que esas líneas entran con el signo cambiado en su columna y en la de CAYLA, que es la suma. `monto` dice cuánto suma cada una.
  */
 export function origenDeCifra(lineas: readonly LineaDiario[], cuentas: readonly string[], unidad: string, mayores = 6) {
-  const propias = lineas.filter(
-    (l) =>
-      cuentas.includes(l.cuenta) &&
-      (unidad === "consolidado" || (unidad === "empresa" ? l.ubicacionId === null : l.ubicacionId === unidad)),
-  );
+  const propias: (LineaDiario & { monto: number })[] = lineas
+    .filter(
+      (l) =>
+        unidad !== "venta_interna" &&
+        cuentas.includes(l.cuenta) &&
+        (unidad === "consolidado" || (unidad === "empresa" ? l.ubicacionId === null : l.ubicacionId === unidad)),
+    )
+    .map((l) => ({ ...l, monto: montoNatural(l) }));
+  // Las dos cifras que «Venta interna» toca: la venta (cuentas con la 7019) y el costo (691).
+  const resta = (unidad === "venta_interna" || unidad === "consolidado") && (cuentas.includes(CUENTA_VENTA_INTERNA) || cuentas.includes("691"));
+  if (resta)
+    for (const l of lineas.filter((x) => x.cuenta === CUENTA_VENTA_INTERNA))
+      propias.push({ ...l, regla: REGLA_VENTA_INTERNA_RESTADA, glosa: `Se resta en CAYLA: ${l.glosa}`, monto: -montoNatural(l) });
   const grupos = new Map<string, { regla: string; texto: string; monto: number; n: number }>();
   for (const l of propias) {
     const g = grupos.get(l.regla) ?? {
@@ -522,14 +558,14 @@ export function origenDeCifra(lineas: readonly LineaDiario[], cuentas: readonly 
       monto: 0,
       n: 0,
     };
-    g.monto += montoNatural(l);
+    g.monto += l.monto;
     g.n += 1;
     grupos.set(l.regla, g);
   }
   return {
-    total: propias.reduce((a, l) => a + montoNatural(l), 0),
+    total: propias.reduce((a, l) => a + l.monto, 0),
     porRegla: [...grupos.values()].sort((a, b) => Math.abs(b.monto) - Math.abs(a.monto)),
-    mayores: [...propias].sort((a, b) => Math.abs(montoNatural(b)) - Math.abs(montoNatural(a))).slice(0, mayores),
+    mayores: [...propias].sort((a, b) => Math.abs(b.monto) - Math.abs(a.monto)).slice(0, mayores),
   };
 }
 
