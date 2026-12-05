@@ -128,4 +128,5 @@ líneas de su migración (todavía no está en producción) y se pega después d
 reemplazo anclado. La prueba E2 pone en rojo a la que lo olvide.
 
 **Cómo se pega.** Una sola parte, en el SQL Editor, cuando sea: la web no cambia. Sin políticas, sin `drop trigger`, sin `alter table`;
-idempotente. El camino de vuelta está en el PR.
+idempotente. El camino de vuelta está en el PR. **Pegada en producción el 2026-12-05** (por el conector, con el OK de Felipe, después de
+un ensayo que se deshizo solo); las huellas que dejó son las de la base local.
