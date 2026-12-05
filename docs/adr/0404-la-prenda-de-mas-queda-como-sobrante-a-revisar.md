@@ -123,3 +123,6 @@ el tramo viejo no aparece exactamente una vez, se detiene sin tocar nada. Antes,
 `resolver_sobrante_traslado(uuid,text,text)` debe dar `ed69ca62…` (producción el 2026-12-05); después, `f6b56c76…`, o `e97299db…` si
 ya se pegó el parche de ADR-0734 tal como estaba ese día, que cambia otro tramo de la misma función (los dos órdenes dan lo mismo). Sin
 volcado de `docs/datos/generado/`: la firma no cambia. El camino de vuelta va en la sección «SQL para producción» del PR.
+
+**En producción desde el 2026-12-05, 09:52 (Lima)**, por el conector de Supabase (registro `20261205145236`), con la sonda y un ensayo
+previos; verificada por huella: `f6b56c76…`, con el mismo dueño, `security definer`, `search_path` y permisos.
