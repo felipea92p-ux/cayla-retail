@@ -70,3 +70,15 @@ de las que trajo. La tienda la da de baja a lo que valía en ella al salir, un d
 Felipe se lleva: probado en local (56 casos en Postgres, 14 mutaciones y una carrera con dos sesiones; tres pruebas de antes aprendieron la 3c; toda
 la web en verde). En el navegador, Trujillo devolvió 1 blusa de S/ 32: el Taller la recibió y sus ventas de diciembre bajaron de 128 a 96. Queda
 una decisión suya: en el Taller, la prenda con falla entra a su stock sin nada que la distinga de una buena (backlog).
+
+## 2026-12-05 (Opción A, antes de la actividad 4: las líneas del Balance)
+Qué hice: la cuenta de prendas que tiene CAYLA a una fecha, en cada tienda y viajando, sale ahora de una sola función, por prenda y sede. El
+Balance la lee y la valoriza igual que antes: ninguna cifra cambia, a ninguna fecha. La cuenta acepta una lista de prendas, que es lo que
+pedirá la actividad 4. Migración `20261205151000`, ADR-0734 (decisiones 29 y 30).
+Por qué así: la 4 quita del consolidado el margen del Taller en lo que las tiendas no vendieron, y para eso necesita esa misma cuenta, por
+prenda. Copiarla dejaba dos cuentas de lo mismo, y el próximo cambio de regla (como cuando entró CLAURE) habría arreglado solo una. La lista
+salió de medir producción: contar todas las prendas al 1 de octubre toma 8.7 s, casi todo en preguntar si cada movimiento es de CLAURE. Con 30
+prendas toma 86 ms.
+Felipe se lleva: probado en local (19 casos y 4 mutaciones: el Balance da lo mismo antes y después a cuatro fechas; 2 casos nuevos con lo de
+CLAURE; cinco pruebas de antes aprendieron la nueva capa; la lista completa sin rojos nuevos). La web no cambia. Se pega con la 3c y la 4, en
+la misma ventana. El Balance a una fecha pasada ya tarda esos 8.7 s hoy, desde antes de este cambio: va como tarea aparte.

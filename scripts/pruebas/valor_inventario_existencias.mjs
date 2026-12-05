@@ -33,6 +33,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_LINEAS } from "./_deshacer_20261205151000.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -41,6 +42,8 @@ const DUENO = leer("20261027222000_stock_dueno_en_sedes_con_dos_empresas.sql");
 const MIGRACION = leer("20261028211000_valor_inventario_existencias.sql");
 // ADR-0558: el Balance deja a CLAURE fuera de la Mercadería de CAYLA; el caso del cuadre las necesita puestas (en el CI ya están: no cambia nada).
 const LECTURAS = leer("20261028153000_dueno_real_en_caja_historial_y_movimientos.sql");
+// Las líneas del Balance (20261205151000, ADR-0734) reemplazan el cuerpo de `fn_bal_stock` que esta parcha: se deshacen antes de volver a
+// pegarla y se vuelven a pegar después (`_deshacer_20261205151000.mjs`).
 const BALANCE_CLAURE = leer("20261028212000_balance_mercaderia_de_claure_en_consignacion.sql");
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder del seed
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // colaboradora fija a Tienda Trujillo
@@ -104,7 +107,7 @@ const DELTA_BAL = (sede) =>
   `(coalesce((select valor from retail.fn_bal_stock(retail.fn_hoy_lima()) where ubicacion_id = :'${sede}'), 0) - coalesce((select valor from antes_bal where ubicacion_id = :'${sede}'), 0))`;
 
 const dentro = (cuerpo, { dosVeces = false } = {}) =>
-  psql(`begin;\n${DUENO}\n${LECTURAS}\n${BALANCE_CLAURE}\n${MIGRACION}\n${dosVeces ? MIGRACION : ""}\n${SEDES}\n${ANTES}\n${PRENDAS}\n${cuerpo}\nrollback;`);
+  psql(`begin;\n${DUENO}\n${LECTURAS}\n${PEGAR_DE_NUEVO_LINEAS(BALANCE_CLAURE)}\n${MIGRACION}\n${dosVeces ? MIGRACION : ""}\n${SEDES}\n${ANTES}\n${PRENDAS}\n${cuerpo}\nrollback;`);
 
 /** Entrada de CLAURE en el almacén de Lima, por el camino real de los movimientos. */
 const ENTRADA_CLAURE = (cantidad) => `

@@ -7,9 +7,10 @@
   migración `20261205003000_falla_vuelve_al_taller.sql` y prueba `pnpm pruebas:falla-vuelve-al-taller`. Ninguna está pegada en producción. Van
   con las migraciones de las 9 actividades, al final y en orden, después de integrar el PR #2098 (ver «Choque con el PR #2098»). La 3b no se pega
   sola: va con la actividad 4, en la misma ventana (ver «Lo que no hace la 3b»). La parte 3d (la cuarentena del Taller, elegida por Felipe el
-  2026-12-05) está sin construir: va después de la actividad 4, y la 3c se pega con ella.**
-- **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000` y `20261205003000` (`pnpm reservar`, rama
-  `claude/business-units-empresa-40d327`).
+  2026-12-05) está sin construir: va después de la actividad 4, y la 3c se pega con ella. Antes de la 4, las líneas del Balance (decisiones 29 y 30):
+  migración `20261205151000_lineas_del_balance.sql` y prueba `pnpm pruebas:lineas-del-balance`, también sin pegar.**
+- **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000` y
+  `20261205152000` (la de la actividad 4) (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
   de ADR-0733: el costo real de lo que sale del Taller pasa a ser el costo del Taller.
 - **Complementa:** ADR-0188 (el orden de los candados), ADR-0298 (el costo atípico), ADR-0515 (corregir el costo de la última compra), ADR-0668 (el
@@ -381,6 +382,46 @@ para sumar y la 3c para restar, así nunca se resta un precio distinto del que s
 - DESCARTÉ: «Traslado 339» en Dañadas. La persona buscaría un nombre que Traslados no muestra.
 - SE ROMPE SI: Traslados cambia cómo llama a sus pases. El aviso de Dañadas quedaría con el nombre viejo.
 
+## Antes de la actividad 4: las líneas del Balance
+
+El problema: la actividad 4 quita del consolidado el margen del Taller que sigue en las tiendas. Para eso necesita saber, a una fecha, cuántas
+prendas de cada talla y color tenía CAYLA en cada tienda y viajando. Esa cuenta ya existía una sola vez, dentro del Balance (`fn_bal_stock` y
+`fn_bal_transito`): el stock de hoy menos lo que se movió después, sin lo que en una sede es de CLAURE y con lo vendido por la web. Pero salía
+sumada por sede y en soles, no por prenda.
+
+**29. La cuenta de prendas al corte sale de una sola función, y el Balance solo la valoriza (`20261205151000_lineas_del_balance.sql`).**
+- DECIDÍ:
+  - `fn_bal_stock_lineas(fecha, prendas)`: la mercadería de CAYLA al corte, por prenda y sede. Es el cuerpo que tenía `fn_bal_stock`, tal cual,
+    sin la última consulta. La lista de prendas es opcional: sin ella, cuenta todas (lo que pide el Balance); con ella, devuelve solo las
+    suyas (lo que pedirá la 4).
+  - `fn_bal_transito_lineas(fecha)`: lo que viaja al corte, por prenda y sede de donde salió. Es el cuerpo de `fn_bal_transito`, sin la
+    valorización.
+  - `fn_bal_stock` y `fn_bal_transito` leen esas líneas y las valorizan como antes, cada sede a su costo. No cambia ninguna cifra.
+  - Las dos funciones nuevas son de uso interno, como las del Balance: ni authenticated ni anon las ejecutan.
+  - El cuerpo viejo se reemplaza ENTERO, y la migración lo lleva copiado tal cual de la base. Si alguien lo cambió en vivo, aborta en vez de
+    pisarlo. El 2026-12-05 producción tenía las dos funciones iguales a las del repo antes de la 3a: ningún parche vivo.
+- DESCARTÉ: copiar la cuenta en la función de la 4, con una prueba que avise si las dos copias se separan. El día que cambie una regla del stock
+  al corte (como cuando entró CLAURE, ADR-0558), una copia quedaría vieja. El consolidado restaría el margen de prendas que el Balance ya no
+  cuenta, y la prueba solo vería el caso que alguien pensó.
+- SE ROMPE SI: alguien vuelve a pegar una migración vieja que parcha `fn_bal_stock` o `fn_bal_transito` por ancla (`20260927160000`,
+  `20261015053000`, `20261015115000`, `20261028212000` o la 3a). No encuentra su texto y aborta entera. Eso es lo que se quiere: el Balance no
+  vuelve a una cuenta vieja. Para volver a pegarla, primero se deshace esta y después se vuelve a pegar. `scripts/pruebas/_deshacer_20261205151000.mjs`
+  lo hace dentro de las pruebas, y la 3a y la 3b lo llaman en sus ayudantes.
+
+**30. La cuenta de prendas acepta una lista, y con ella pregunta el dueño solo de esas prendas.**
+- El problema, medido en producción el 2026-12-05 (solo lectura, `explain analyze`): contar todas las prendas al 1 de octubre tomó 8.7 s. Casi
+  todo es `fn_dueno_del_movimiento`, que pregunta si cada movimiento desde el corte es de CLAURE: 16,855 llamadas, una por movimiento de las
+  sedes con dos empresas. Con una lista de 30 prendas, la misma cuenta tomó 86 ms.
+- DECIDÍ: la lista filtra dos veces. Antes de preguntar el dueño de cada movimiento (lo caro) y al final, en la consulta que suma. Lo de en medio
+  no cambia: cada parte de la cuenta agrupa por prenda y sede, así que quitar una prenda no mueve el número de otra.
+- DESCARTÉ que la 4 pida la cuenta entera y filtre después. El estado de resultados la pediría dos veces (al empezar y al terminar el periodo):
+  unos 17 s más para un periodo que empieza en octubre, y el Balance otros tantos, para prendas que en su mayoría no llevan margen del Taller.
+- SE ROMPE SI una regla futura del stock al corte resta de una prenda lo que se movió en otra (un juego que se arma con dos prendas, por
+  ejemplo): el filtro de antes de preguntar el dueño se llevaría esa resta. Hoy no hay ninguna. `pruebas:balance-claure` compara la cuenta
+  con lista y sin ella, hoy y ayer, con lo de CLAURE, y `pruebas:lineas-del-balance` en las cuatro fechas: las dos verían la diferencia.
+- Lo que no arregla: el Balance a una fecha pasada sigue pidiendo la cuenta entera, y paga esos 8.7 s hoy, desde antes de esta migración (la
+  parte de CLAURE, `20261028212000`). Es otro arreglo, con su propia tarea.
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -603,6 +644,29 @@ Con las tres al día, la lista completa da 535 de 544 en verde. Las 9 en rojo so
 - El diario del 4 de diciembre: en el Taller, 7019 32 / 1699 32 y 201 21.50 / 691 21.50; en Trujillo, 1699 32 / 201 32.
 - Estados financieros de diciembre, el Taller: vende 96 (128 − 32), con la línea «Fallas que volvieron al Taller», y su margen es S/ 32 (32,8 %).
 
+**Las líneas del Balance: `pnpm pruebas:lineas-del-balance`, 19 casos en 2 bloques.** Cubren:
+- el Balance da lo mismo antes y después del cambio a cuatro fechas (mañana, hoy, ayer y hace una semana), en cada sede y en lo que viaja, con
+  todo lo que la base ya tenía: ninguna fila distinta;
+- las líneas dicen lo que el Balance cuenta. Hoy, la prenda de la escena tiene 10 en el Taller y 2 en Lima. Ayer y hace una semana, solo las 5
+  de Lima, a S/ 25, lo que costaban esos días. Lo que viaja sale de su sede de origen: 10 × 18 + 3 × 40 = 300;
+- con una lista de prendas, las mismas líneas que la cuenta entera, solo las de la lista, en las cuatro fechas;
+- la migración se pega dos veces, se deshace y se rehace. Rehacer la 3a y volver a pegar la de CLAURE pasan por esta capa sin cambiar nada;
+- nadie ejecuta las líneas por fuera.
+
+**Mutaciones.** Cuatro, cada una sola, y las cuatro salen en rojo: lo que viaja contado en su destino; a una fecha pasada, lo de hoy sin
+deshacer; a una fecha pasada, el costo de hoy; la lista sin su filtro final.
+
+**`pruebas:balance-claure`, dos casos nuevos (18 en total).** Con prendas de CAYLA y de CLAURE vendidas en Lima, la cuenta con lista resta lo
+ajeno igual que la cuenta entera, hoy y ayer. Si lo ajeno de esas prendas no se revierte, la lista se separa de la cuenta entera: un mutante lo
+comprueba.
+
+**Cinco pruebas de antes aprendieron la nueva capa.** Los ayudantes de la 3a y la 3b la deshacen y la rehacen. `pedidos-web-entregar` y
+`pedidos-web-anular` miran las funciones nuevas en sus huellas, y `valor-inventario-existencias` vuelve a pegar la de CLAURE por el ayudante.
+`pedidos-web-anular --mutantes` tiene un mutante en rojo desde antes: su texto ya no está en `fn_pedido_web_reglas()`. Tiene su propia tarea.
+
+**La lista completa de pruebas de Postgres, con las líneas:** 536 de 545 en verde. Las 9 en rojo son las mismas del entorno de la 3a, la 3b y la
+3c. `migraciones:partes-sin-deadlock` y `sin-drop-trigger` pasan con la migración nueva, y las 120 pruebas de `scripts/ci/` también.
+
 ## SQL para producción
 
 1. **El orden.**
@@ -658,3 +722,18 @@ Con las tres al día, la lista completa da 535 de 544 en verde. Las 9 en rojo so
    `prendas_danadas` (`20260918070000`, `20261005140000` y `20261110173000`): la dejan sin «devuelta_taller», y si ya hay una prenda así, se
    frenan.
 5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**Las líneas del Balance (`20261205151000`, decisiones 29 y 30).**
+1. **El orden.**
+   - Va después de la 3c y antes de la actividad 4 (`20261205152000`), en la misma ventana. Reemplaza los cuerpos de `fn_bal_stock` y
+     `fn_bal_transito` que deja la 3a.
+   - No pide web: no cambia ninguna cifra.
+2. **Una sola parte.** Dos funciones nuevas y dos reemplazos de cuerpo entero. Sin `alter` de tablas, sin políticas y sin `drop trigger`. Lleva
+   `lock_timeout = '3s'`: si dice «lock timeout», se repite. Se puede pegar dos veces. Si un cuerpo no es el que dejó la 3a, aborta y no queda
+   nada a medias. `pnpm migraciones:partes-sin-deadlock` y `scripts/migraciones/sin-drop-trigger.mjs` pasan.
+3. **Si después se vuelve a pegar** una migración que parcha `fn_bal_stock` o `fn_bal_transito` por ancla (la 3a, `20261028212000`,
+   `20261015115000`, `20261015053000` o `20260927160000`), se frena: no encuentra su texto. Primero se devuelven los dos cuerpos que dejó la 3a
+   (la migración los trae, como texto viejo de cada reemplazo), después se pega la vieja y al final esta otra vez. La única que no se frena es
+   `20260925170000`, que crea las dos funciones enteras: las devuelve a su primera versión sin avisar, y hay que volver a pegar en orden todo
+   lo que vino después (eso ya pasaba antes de esta migración).
+4. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

@@ -45,6 +45,7 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { DESHACER_LINEAS, REHACER_LINEAS } from "./_deshacer_20261205151000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -735,7 +736,7 @@ const MUTANTES = [
     "    union all select * from retail.fn_asientos_pedidos_web(p_desde, p_hasta, v_todo, v_ubics)", ""],
   ["los adelantos del Balance no cuentan lo pagado de los pedidos web", "retail.fn_bal_anticipos(date)",
     "   where x.origen = 'tienda' and x.registrado_en < fin.t", "   where false"],
-  ["la mercadería del Balance cuenta lo vendido por la web que falta entregar", "retail.fn_bal_stock(date)",
+  ["la mercadería del Balance cuenta lo vendido por la web que falta entregar", "retail.fn_bal_stock_lineas(date, uuid[])",
     "union all select * from vendido_web) x", ") x"],
   ["el Balance cree que el efectivo del pedido web no dice de dónde vino", "retail.fn_bal_causas_dinero(date, date)",
     "and not exists (select 1 from retail.pedido_web_pagos pw where pw.caja_movimiento_id = cm.id)", "and true"],
@@ -894,9 +895,13 @@ async function main() {
   console.log("— F. Las migraciones —");
   const textos = MIGRACIONES.map((f) => readFileSync(f, "utf8"));
   total++;
+  // Las líneas del Balance (20261205151000, ADR-0734) van encima y reemplazan el cuerpo de `fn_bal_stock` que 053000 parcha: se deshacen antes
+  // y se vuelven a pegar después (`_deshacer_20261205151000.mjs`). Lo vendido por la web vive ahora en `fn_bal_stock_lineas`.
   const dosVeces = correr(`${PREPARAR_BASE}
+${DESHACER_LINEAS}
 ${textos.join("\n")}
 ${textos.join("\n")}
+${REHACER_LINEAS}
 set local request.jwt.claim.sub = '${FELIPE}';
 ${pagadoListo("a")}
 create function pg_temp.veces(p_firma text, p_texto text) returns integer language sql as $f$
@@ -908,7 +913,7 @@ select concat_ws('|', (select count(*) from pg_proc where pronamespace = 'retail
   pg_temp.veces('retail.fn_dinero_libro(date)', 'retail.pedido_web_pagos pw'),
   pg_temp.veces('retail.fn_asientos(date, date, uuid)', 'fn_asientos_pedidos_web'),
   pg_temp.veces('retail.fn_bal_anticipos(date)', 'retail.pedido_web_pagos'),
-  pg_temp.veces('retail.fn_bal_stock(date)', 'select * from vendido_web'),
+  pg_temp.veces('retail.fn_bal_stock_lineas(date, uuid[])', 'select * from vendido_web'),
   pg_temp.veces('retail.fn_bal_causas_dinero(date, date)', 'retail.pedido_web_pagos pw'),
   pg_temp.veces('retail.fn_flujo_lineas(date, date)', 'retail.pedido_web_pagos pw'));
 rollback;

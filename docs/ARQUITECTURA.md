@@ -775,6 +775,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   tienda 1699 al precio, 201 a lo que valía en ella (`vueltas_al_taller.costo_tienda`, congelado al salir) y la diferencia en 691. Anular la
   caja devuelve la prenda a Dañadas (`trg falla_vuelve_a_danadas_si_se_anula`). En la web: el grupo «Fallas que volvieron al Taller»
   (`TEXTO_REGLA.vuelta_al_taller`, `lib/resultados-reglas.ts`).
+  **Las líneas del Balance (ADR-0734, decisiones 29 y 30; migración `20261205151000`, sin pegar; solo base):** la mercadería de CAYLA al
+  corte, por prenda y sede, sale de `fn_bal_stock_lineas(fecha, prendas)`, y lo que viaja, por prenda y sede de origen, de
+  `fn_bal_transito_lineas`. `fn_bal_stock` y `fn_bal_transito` solo las valorizan, cada sede a su costo. Las dos son internas (sin `execute`
+  para las cuentas); las lee también el margen del Taller sin vender (actividad 4), con la lista de prendas (`p_variantes`), que pregunta el
+  dueño de cada movimiento solo para esas prendas: 86 ms en vez de 8.7 s a una fecha de octubre.
 - `/inventario/cuadrar` (**Cuadrar el piso**, ADR-0328 decisión técnica 4 / actividad 3, 2026-10-04; **web y SQL en la rama
   `claude/inventario-cuadrar-el-piso`, sin pegar en producción**: `20261004200000` tablas → `20261004200050` Frescura →
   `20261004200070` Eliminar con historia → `20261004200100` funciones, antes de publicar la web; las funciones van al final y

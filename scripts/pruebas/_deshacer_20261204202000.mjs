@@ -18,12 +18,14 @@
  * La 3b (20261204224000, la venta interna del Taller) va ENCIMA: parcha por ancla el diario, el estado de resultados, el cuadre y el
  * presupuesto, y reescribe el disparador que esta migración crea. Por eso deshacer los dos costos empieza por deshacer la 3b (lo último que
  * se pegó sale primero) y rehacerlos termina volviendo a pegarla: sin ella, el disparador volvería a recibir sin precio
- * (`_deshacer_20261204224000.mjs`).
+ * (`_deshacer_20261204224000.mjs`). Las líneas del Balance (20261205151000) reemplazan enteros dos cuerpos que la 3a parcha: rehacer los dos
+ * costos las deshace antes de volver a pegar la 3a (que si no, no encuentra su texto en `fn_bal_stock`) y las vuelve a pegar al final.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DESHACER_VENTA_INTERNA, REHACER_VENTA_INTERNA } from "./_deshacer_20261204224000.mjs";
+import { DESHACER_LINEAS } from "./_deshacer_20261205151000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261204202000_dos_costos_taller_y_tienda.sql");
@@ -59,5 +61,5 @@ export const DESHACER_DOS_COSTOS = texto
       .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
       .join("\n")}\nend $deshacer_dos_costos$;\n`
   : "";
-export const REHACER_DOS_COSTOS = texto ? `reset role;\n${texto}\nreset lock_timeout;\n${REHACER_VENTA_INTERNA}` : "";
+export const REHACER_DOS_COSTOS = texto ? `${DESHACER_LINEAS}reset role;\n${texto}\nreset lock_timeout;\n${REHACER_VENTA_INTERNA}` : "";
 export const PEGAR_DE_NUEVO_DOS_COSTOS = (migracion) => `${DESHACER_DOS_COSTOS}${migracion}\n${REHACER_DOS_COSTOS}`;

@@ -2529,6 +2529,13 @@ export const PRUEBAS = [
   // (la tienda sale a lo que valía al salir, congelado); lo que no llegó es merma; anular la devuelve a Dañadas; permisos, la red del insert
   // directo y la migración que se pega dos veces. ROLLBACK (la carrera de dos fallas contra la misma caja se mide con commit, aparte).
   "pruebas:falla-vuelve-al-taller",
+
+  // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
+  // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la
+  // comparación mira), lo que viaja sale de su origen, a una fecha pasada vale lo de ese día; con una lista de prendas, las mismas líneas,
+  // solo las suyas (con su mutante); la migración se pega dos veces, se deshace y las capas viejas (la 3a, CLAURE) pasan por ella; nadie
+  // ejecuta las líneas por fuera. ROLLBACK.
+  "pruebas:lineas-del-balance",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */
