@@ -6,7 +6,8 @@
   y prueba `pnpm pruebas:venta-interna-taller`. La parte 3c («Devolver al Taller»: una falla vuelve al Taller y deshace su venta) también:
   migración `20261205003000_falla_vuelve_al_taller.sql` y prueba `pnpm pruebas:falla-vuelve-al-taller`. Ninguna está pegada en producción. Van
   con las migraciones de las 9 actividades, al final y en orden, después de integrar el PR #2098 (ver «Choque con el PR #2098»). La 3b no se pega
-  sola: va con la actividad 4, en la misma ventana (ver «Lo que no hace la 3b»).**
+  sola: va con la actividad 4, en la misma ventana (ver «Lo que no hace la 3b»). La parte 3d (la cuarentena del Taller, elegida por Felipe el
+  2026-12-05) está sin construir: va después de la actividad 4, y la 3c se pega con ella.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000` y `20261205003000` (`pnpm reservar`, rama
   `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
@@ -33,6 +34,9 @@ El problema crece en la actividad 3b. Cuando la tienda reciba al precio del Tall
   Taller vuelve en una caja marcada «Falla»; cuando el Taller la recibe, se le resta el precio con que la entregó. Queda escrito que fue falla
   (sirve para medir la calidad del Taller) y no se mezcla con devolver lo que no se vende (actividad 7). «Sacar a arreglar» sigue igual: la
   prenda vuelve a la tienda y no resta nada.
+- **«Cuarentena del Taller» (2026-12-05)**, para la prenda que vuelve por falla. Entra a una cuarentena del Taller y no se puede enviar hasta que
+  alguien la marque «Se arregló» (vuelve a su stock) o la dé de baja. Así nunca vuelve sin arreglar a una tienda, y el Taller ve sus fallas
+  juntas, lo que mide su calidad. Lo construye la 3d, después de la actividad 4.
 
 ## Las decisiones de la 3a
 
@@ -441,8 +445,8 @@ Desde la 3c:
 
 - **No le pone Dañadas al Taller.** La prenda entra a su stock, para arreglarla y volver a mandarla, o darla de baja. En el Taller nada la
   distingue de una buena: en producción el Taller no tiene ningún lugar, ni cuarentena (2026-12-04), así que entra sin lugar, como todo su
-  stock, y Dañadas no se puede usar ahí. Si el Taller la vuelve a mandar sin arreglar, la tienda la recibe y le paga su precio otra vez. Qué
-  hace el Taller con una falla es una decisión de Felipe (backlog).
+  stock, y Dañadas no se puede usar ahí. Si el Taller la vuelve a mandar sin arreglar, la tienda la recibe y le paga su precio otra vez. Felipe
+  eligió una cuarentena del Taller (2026-12-05): la construye la 3d, y la 3c no se pega sin ella.
 - **No deshace lo que no llegó.** Es merma del traslado en la tienda, como en toda caja.
 - **No devuelve lo que no se vende.** Es la actividad 7.
 - **No cambia el costo de tienda de las prendas que se quedan** (decisión 25).
@@ -636,6 +640,7 @@ Con las tres al día, la lista completa da 535 de 544 en verde. Las 9 en rojo so
 1. **El orden.**
    - Va después de la 3b: reescribe enteras `fn_costo_cruza_al_entrar` y `fn_asientos_venta_interna`, que la 3b escribió.
    - Puede ir en la misma ventana que la 3b y la 4, o después. Mientras no esté pegada, nadie puede devolver una falla, y nada más cambia.
+   - No se pega sin la 3d (la cuarentena del Taller, sin construir): sin ella, la falla entra al stock del Taller como una prenda buena.
    - La web puede publicarse antes o después. Si se publica antes, Dañadas pregunta `fn_danadas_al_taller` y, sin la función, la lista sale sin el
      botón. Si la migración se pega antes, la web de hoy no conoce el botón y nadie la llama. La marca «Falla» de una caja se lee de su nota y no
      necesita la migración.
