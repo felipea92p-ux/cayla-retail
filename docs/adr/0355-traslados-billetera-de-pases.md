@@ -79,3 +79,30 @@ actualización de ADR-0242): el frente del pase que sale lleva el QR «va en la 
 - ~~**La guía impresa con QR** (ADR-0242 D-3)~~: construida el 2026-10-06 (punto 8 y la actualización de ADR-0242).
 - **PR #808** («Colgar en el piso», ADR-0339) cambia textos de Traslados que aquí no se tocaron («Bajar estas al piso»): al fusionar, gana su texto.
 - **`/formidable`** sobre el pase: ver la bitácora del día.
+
+## Actualización 2026-12-05 · Al sellar, el frente dice lo mismo que el sello (rama `claude/charming-shtern-773999`)
+
+**El problema.** El 2026-12-04, en local, las cajas 205 y 339 quedaron con el sello RECIBIDA puesto y el frente diciendo todavía «Viene hacia
+ti», con «Si ya llegó, ábrela y cuéntala». El sello lo ponía el navegador al instante, con una regla aparte que leía solo el conteo
+(`selloAlConfirmar`); el nombre y el botón eran los de la página que el servidor armó antes de recibir, y se ponían al día recién con el
+`router.refresh()` de `sellar`: 0,4 s después sin animaciones, 2,3 s con ellas, más lo que tarde la red (en local, con el servidor
+compilando, varios segundos). Dos fuentes para un mismo pase: el sello decía «terminada» y el frente, «en camino».
+
+DECIDÍ: al sellar, el reverso arma el frente como queda con **la misma función que usa el servidor** (`vistaDelPase`), sobre los datos del
+pase corregidos con lo que respondió la base: `paseAlSellar` (`lib/traslados-pases-reglas.ts`) recibe el desenlace —lo que devolvió
+`confirmar_traslado` («cerrada» o «recibido_con_diferencia») y lo contado; al cerrar con nota, lo que faltó y lo que sobró
+(`consecuenciaCierre`); o la anulación— y devuelve el frente y el sello, que sale de ese frente. `PaseTraslado` dibuja ese frente desde
+que se sella hasta que llega la página nueva (la reconoce porque trae otra `vista`), y desde ahí manda el servidor. El sello sigue cayendo
+a su tiempo: al instante sin animaciones, a los 720 ms con ellas, al terminar de girar.
+ES COMO ESTÁ PORQUE lo que se ve antes y después de la página nueva sale de la misma función: si el navegador y el servidor llegaran a
+decir cosas distintas, lo dice una prueba antes que una tienda (`traslados-pases-reglas.test.ts`, «al sellar…», que recorre los siete
+desenlaces en cuatro contextos). De paso quedan iguales al servidor dos sellos que no lo eran: un cierre con nota que deja prendas de más
+por revisar ya no queda con «CON NOTA» (cae «LLEGÓ DE MÁS» y se levanta con la página nueva, como «FALTÓ ALGO»), y un cierre en el que el
+líder corrigió el conteo hasta que todo coincidió dice RECIBIDA y «Recibida completa».
+DESCARTÉ esconder el frente hasta la página nueva (la caja desaparecería justo cuando la persona la mira) y refrescar al instante (la red
+y el servidor siguen tardando, y con animaciones la página llegaría a mitad del giro).
+SE ROMPE SI `confirmar_traslado` deja de devolver `resultado`, o si `vistaDelPase` empieza a leer un dato que `paseAlSellar` no corrige
+(una hora que la base calcula distinto, un campo nuevo del detalle): el frente de esos segundos y el de después volverían a diferir.
+
+**Lo que no cambia:** la billetera de la izquierda (la lista, el anillo y las pestañas) llega aparte, en el layout, y se pone al día con
+la página nueva; el pedido que se sella (`PasePedido`) tampoco arma su frente. Los dos quedan en `docs/backlog/2026-12-05-charming-shtern-773999.md`.
