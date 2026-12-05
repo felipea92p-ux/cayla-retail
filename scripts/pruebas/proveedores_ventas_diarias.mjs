@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Prueba de las ventas por día de cada proveedor (ranking de Proveedores, ADR-0521): `20261026172000_proveedores_ventas_diarias.sql`.
+ * Prueba de las ventas por día de cada proveedor (ranking de Proveedores, ADR-0521). La función nació en `20261026172000_proveedores_ventas_diarias.sql`,
+ * el reparto entre proveedores (20261026194000) la reemplazó, y desde `20261107202000` (ADR-0622) lee solo las ventas desde el primer día pedido
+ * del motor `fn_proveedor_reparto_de`: eso es lo que corre producción y lo que esta prueba ejercita.
  *
  * QUÉ PROMETE
  *   · Una venta de hoy de una prenda del proveedor suma en el día de hoy de ESE proveedor, y una devolución la resta (lo vendido es neto,
@@ -10,37 +12,46 @@
  *   · El Taller (CAYLA SAC) no aparece: va aparte en todo Proveedores.
  *   · Los días pedidos se acotan a 7–90.
  *   · La llave: sin la sesión de quien ve la plata de proveedores se rechaza, y anon no la ejecuta.
+ *   · CORRE LA VERSIÓN VIVA (`_reparto_vivo.mjs`): cada transacción dice qué cuerpos corrió; tienen que leer el motor de ADR-0622 y ser los mismos
+ *     que deja la base.
  *
- * CÓMO. Sesión simulada con `request.jwt.claim.sub`, la migración pegada, y ROLLBACK siempre.
+ * CÓMO. Sobre las funciones que deja la base (en el CI, todas las migraciones): no pega ninguna migración. Hasta el 2026-12-05 pegaba
+ * 20261026172000 y 20261026194000, que devolvían las ventas por día y el reparto a su versión de octubre. Sesión simulada con
+ * `request.jwt.claim.sub` y ROLLBACK siempre.
  *
  * USO
- *   pnpm pruebas:proveedores-ventas-diarias                                   → contra el Postgres local (supabase_db_cayla-retail)
+ *   pnpm pruebas:proveedores-ventas-diarias                                   → contra el Postgres local (supabase_db_cayla-retail), al día con main
  *   node scripts/pruebas/proveedores_ventas_diarias.mjs --contenedor <otro>   → contra otro contenedor
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { CHEQUEO_VERSION_VIVA, SQL_HUELLA, huellaDe, revisarVersionViva, separarVersion } from "./_reparto_vivo.mjs";
 
-const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const arg = (nombre, porDefecto) => {
   const i = process.argv.indexOf(nombre);
   return i > 0 ? process.argv[i + 1] : porDefecto;
 };
 const CONTENEDOR = arg("--contenedor", process.env.RETAIL_CONTENEDOR_PG ?? "supabase_db_cayla-retail");
-// La función nació en 20261026172000 y el reparto entre proveedores (20261026194000) la reemplazó: se pegan las dos, en orden.
-const leer = (archivo) => readFileSync(join(RAIZ, "supabase", "migrations", archivo), "utf8").replace(/^set lock_timeout.*$/gm, "");
-const MIGRACION = `${leer("20261026172000_proveedores_ventas_diarias.sql")}\n${leer("20261026194000_proveedor_reparto_entre_proveedores.sql")}`;
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
 const ARGS = ["exec", "-i", CONTENEDOR, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
 
-function correr(sql) {
+function psql(entrada) {
   try {
-    return { ok: true, salida: execFileSync("docker", ARGS, { input: `${sql}\nrollback;\n`, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] }).trim() };
+    return { ok: true, salida: execFileSync("docker", ARGS, { input: entrada, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] }).trim() };
   } catch (e) {
     return { ok: false, salida: String(e.stdout ?? "").trim(), error: String(e.stderr ?? e.message) };
   }
+}
+
+// Fuera de toda transacción: la huella de las funciones del reparto que deja la base.
+const HUELLA_BASE = huellaDe(psql(SQL_HUELLA).salida);
+// Cada transacción termina diciendo qué versión de esas funciones corrió; `salida` queda como si no lo dijera.
+const versiones = [];
+function correr(sql) {
+  const r = psql(`${sql}\n${CHEQUEO_VERSION_VIVA}\nrollback;\n`);
+  const { salida, version } = separarVersion(r.salida);
+  versiones.push(version);
+  return { ...r, salida };
 }
 
 let fallas = 0;
@@ -57,7 +68,6 @@ function esperar(nombre, ok, detalle) {
 // no, la carga estimada le inventaría prendas al proveedor habitual y la talla pasaría a tener dos.
 const PREPARAR = `
 begin;
-${MIGRACION}
 set local request.jwt.claim.sub = '${FELIPE}';
 select id as yo from public.personas where auth_user_id = '${FELIPE}' \\gset
 select id as lima from retail.ubicaciones where nombre = 'Tienda Lima' \\gset
@@ -102,11 +112,16 @@ select 'largo|' || coalesce(bool_and(dia >= retail.fn_hoy_lima() - 89), true) fr
 `);
 esperar("pedir 1 día da los últimos 7 y pedir 1000 da los últimos 90", d.ok && d.salida.includes("corto|true") && d.salida.includes("largo|true"), d.salida || d.error);
 
-// 4. La llave.
-const sin = correr(`begin;\n${MIGRACION}\nset local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000000';\nselect count(*) from retail.fn_proveedores_ventas_diarias(28);`);
+// 4. La llave. El chequeo de versión corre antes de lo que tiene que fallar: después ya no llegaría a decir qué versión corrió.
+const sin = correr(`begin;\nset local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000000';\n${CHEQUEO_VERSION_VIVA}\nselect count(*) from retail.fn_proveedores_ventas_diarias(28);`);
 esperar("sin la llave de la plata de proveedores, se rechaza", !sin.ok && /necesitan Proveedores/.test(sin.error), sin.salida || sin.error);
-const anon = correr(`begin;\n${MIGRACION}\nselect has_function_privilege('anon', 'retail.fn_proveedores_ventas_diarias(integer)', 'execute');`);
+const anon = correr(`begin;\nselect has_function_privilege('anon', 'retail.fn_proveedores_ventas_diarias(integer)', 'execute');`);
 esperar("anon no la ejecuta", anon.ok && anon.salida.endsWith("f"), anon.salida || anon.error);
+
+// 5. Lo que corrió fue la versión viva, en cada transacción de arriba.
+const viva = revisarVersionViva(HUELLA_BASE, versiones);
+esperar(`corre el motor vivo (ADR-0622): las ventas por día y el reparto leen fn_proveedor_reparto_de, en las ${viva.transacciones} transacciones`, viva.motor.ok, viva.motor.detalle);
+esperar(`no repega nada: en las ${viva.transacciones} transacciones, las ocho funciones del reparto son las que deja la base`, viva.huella.ok, viva.huella.detalle);
 
 console.log(fallas === 0 ? "\nTodo bien." : `\n${fallas} falla(s).`);
 process.exit(fallas === 0 ? 0 : 1);
