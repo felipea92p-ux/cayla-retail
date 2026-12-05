@@ -58,3 +58,15 @@ Felipe se lleva: probado en local (27 casos en Postgres y 4 mutaciones; la lista
 costaron S/ 86, «Venta interna» los restó y el Resumen del Taller pregunta «¿Cuánto te deja el Taller?». La 3b no se pega sola, va con la actividad 4:
 sin ella CAYLA gana de más el margen de lo que las tiendas no vendieron (S/ 42 en esa caja), y la renta del año lo contaría. Una falla que vuelve al
 Taller todavía no revierte la venta: es la 3c.
+
+## 2026-12-04 (Opción A, actividad 3c: una falla vuelve al Taller y le resta lo que cobró)
+Qué hice: en Dañadas, una prenda que llegó del Taller con precio tiene ahora «Devolver al Taller». La saca de la cuarentena de la tienda y la
+manda al Taller en una caja propia, marcada «Falla» en Traslados, con la falla en su nota. El Taller la cuenta a ciegas, como toda caja, y al
+recibirla el diario le resta la venta y su costo por lo que llegó. La prenda vuelve al Taller a lo que le costó, y si la caja se anula, vuelve a
+Dañadas. Migración `20261205003000`, ADR-0734 (decisiones 21 a 28).
+Por qué así: Felipe eligió «Devolver al Taller». Una caja común no servía: no lleva precio, cruza al costo de tienda y el Taller contaba el viaje
+dos veces. La vuelta deshace primero la caja más nueva (lo que queda en la tienda es lo último que llegó), sin restar nunca más prendas de una caja
+de las que trajo. La tienda la da de baja a lo que valía en ella al salir, un dato que se congela en ese momento.
+Felipe se lleva: probado en local (56 casos en Postgres, 14 mutaciones y una carrera con dos sesiones; tres pruebas de antes aprendieron la 3c; toda
+la web en verde). En el navegador, Trujillo devolvió 1 blusa de S/ 32: el Taller la recibió y sus ventas de diciembre bajaron de 128 a 96. Queda
+una decisión suya: en el Taller, la prenda con falla entra a su stock sin nada que la distinga de una buena (backlog).

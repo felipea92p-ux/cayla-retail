@@ -163,7 +163,9 @@ ${TABLA.map(
 // salvo los que la base resuelve SIN salida: 'en_cuarentena' (todavía no se resolvió) y 'se_arreglo' (ADR-0328 act. 10,
 // 20261005140000: la prenda vuelve al almacén con `mover_interno`, un traslado dentro de la sede; nunca escribe
 // 'cuarentena_se_arreglo'). Que siga siendo así lo vigila la verificación «T "Se arregló" no es una salida». Lo mismo
-// 'no_estaba_danada' (ADR-0640, 20261110173000: `devolver_danada_sin_dano` la devuelve con `mover_interno`).
+// 'no_estaba_danada' (ADR-0640, 20261110173000: `devolver_danada_sin_dano` la devuelve con `mover_interno`). Y 'devuelta_taller'
+// (ADR-0734, 3c, 20261205003000): `devolver_danada_al_taller` la manda al Taller en una caja, con la 'traslado_salida' de todo
+// traslado; nunca escribe 'cuarentena_devuelta_taller'. Lo vigila «T "Devuelta al Taller" sale en una caja».
 // ============================================================================================================================
 const DECIDIDOS = {
   salida: ["venta", "cambio", "traslado_salida", "reversion_produccion", "correccion_recepcion", "fusion_producto", "cuarentena_liquidada", "cuarentena_se_boto", "cuarentena_donada", "cuarentena_devuelta_proveedor"],
@@ -187,7 +189,11 @@ insert into escritos
 select distinct 'salida', 'cuarentena_' || m[1]
   from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') m
  where c.conrelid = 'retail.prendas_danadas'::regclass and pg_get_constraintdef(c.oid) like '%en_cuarentena%liquidada%'
-   and m[1] not in ('en_cuarentena', 'se_arreglo', 'no_estaba_danada');
+   and m[1] not in ('en_cuarentena', 'se_arreglo', 'no_estaba_danada', 'devuelta_taller');
+select 'T «Devuelta al Taller» sale en una caja: resolver_prenda_danada no la acepta y devolver_danada_al_taller escribe la traslado_salida de todo traslado, ninguna salida de cuarentena',
+  (select count(*) >= 1 and bool_and(p.prosrc !~ 'devuelta_taller') from pg_proc p where p.pronamespace = 'retail'::regnamespace and p.proname = 'resolver_prenda_danada')
+  and (select count(*) = 1 and bool_and(p.prosrc ~ '''salida''\\s*,\\s*[^,]+,\\s*''traslado_salida''' and p.prosrc !~ 'cuarentena_')
+         from pg_proc p where p.pronamespace = 'retail'::regnamespace and p.proname = 'devolver_danada_al_taller');
 select 'T «Se arregló» no es una salida: resolver_prenda_danada no la acepta y arreglar_prenda_danada mueve con mover_interno sin escribir en movimientos',
   (select count(*) >= 1 and bool_and(p.prosrc !~ 'se_arreglo') from pg_proc p where p.pronamespace = 'retail'::regnamespace and p.proname = 'resolver_prenda_danada')
   and (select count(*) = 1 and bool_and(p.prosrc ~ 'mover_interno\\s*\\(' and p.prosrc !~* 'insert\\s+into\\s+(retail\\.)?movimientos')

@@ -105,6 +105,8 @@ export function vistaDelPedido(p: PedidoEntreSedes, ctx: { miUbicacionId: string
     enviaNombre: null,
     conGuia: false,
     nota: p.nota,
+    // Un pedido no es una caja todavía: ninguna falla vuelve en un pedido.
+    falla: false,
     fotos: [],
     colores: [],
   };
@@ -144,6 +146,7 @@ export function vistaParaEnviar(g: GrupoParaEnviar, ctx: { ahoraIso: string }, c
     enviaNombre: null,
     conGuia: false,
     nota: null,
+    falla: false,
     fotos: [],
     colores: [],
   };

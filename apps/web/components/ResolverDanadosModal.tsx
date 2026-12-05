@@ -26,19 +26,26 @@ import {
   type DestinoArreglo,
   camposGuiaArreglo,
   camposGuiaDevolucion,
+  detalleExitoVuelta,
   interpretarErrorDeDanada,
   leerRespuestaDanada,
+  leerRespuestaVuelta,
   MAX_TEXTO_DANADA,
   quePasaAlArreglar,
   quePasaAlDevolver,
+  QUE_PASA_AL_DEVOLVER_AL_TALLER,
   RPC_ARREGLAR_DANADA,
+  RPC_DEVOLVER_AL_TALLER,
   RPC_DEVOLVER_DANADA,
   TEXTO_ARREGLO_YA_ESTABA,
   TEXTO_DEVOLUCION_YA_ESTABA,
+  TEXTO_VUELTA_YA_ESTABA,
   textoErrorDeResolucion,
   textoOrigenDanada,
   tituloExitoArreglo,
   tituloExitoDevolucion,
+  tituloExitoVuelta,
+  vueltaPideReleer,
 } from "@/lib/danadas-reglas";
 import {
   argumentosDeNoSePudo,
@@ -111,6 +118,11 @@ import type { DesdeDanada } from "@/lib/danadas-reglas";
 // queda como deuda «por reponer» en su ficha, con las mismas salidas que un
 // faltante. Lo hace quien ve Existencias, como «Se arregló»: el grupo entero,
 // con una nota opcional y marca de reintento (`devolver_danada_al_proveedor`).
+//
+// "Devolver al Taller" (ADR-0734, parte 3c; Felipe 2026-12-04): una prenda que llegó
+// del Taller con precio y salió con una falla vuelve al Taller en una caja propia,
+// marcada «Falla»; al recibirla, al Taller se le resta lo que cobró por ella. Igual que
+// devolver al proveedor: nota opcional y marca de reintento (`devolver_danada_al_taller`).
 const ESTADOS_SIMPLES = [
   { valor: "se_boto", texto: "Se botó" },
   { valor: "donada", texto: "Donada" },
@@ -193,6 +205,12 @@ export function ResolverDanadosModal({
   const [errorDevolucion, setErrorDevolucion] = useState<string | null>(null);
   const [devolucionEnDuda, setDevolucionEnDuda] = useState(false);
   const tokenDevolucion = useRef<string>("");
+  // «Devolver al Taller» (ADR-0734, 3c): lo mismo que devolver al proveedor, con su propia marca.
+  const [devolviendoAlTaller, setDevolviendoAlTaller] = useState<string | null>(null);
+  const [notaVuelta, setNotaVuelta] = useState("");
+  const [errorVuelta, setErrorVuelta] = useState<string | null>(null);
+  const [vueltaEnDuda, setVueltaEnDuda] = useState(false);
+  const tokenVuelta = useRef<string>("");
   // «Me equivoqué de prenda» (ADR-0640): la dañada abierta, la prenda correcta elegida («varianteId|desde»), su marca y si quedó en duda.
   const [corrigiendo, setCorrigiendo] = useState<string | null>(null);
   const [eleccion, setEleccion] = useState("");
@@ -224,6 +242,8 @@ export function ResolverDanadosModal({
     ? camposGuiaNoSePudo(motivoNoPudo, responsable.listo)
     : devolviendo
     ? camposGuiaDevolucion(notaDevolucion, responsable.listo)
+    : devolviendoAlTaller
+    ? camposGuiaDevolucion(notaVuelta, responsable.listo)
     : arreglando
     ? camposGuiaArreglo(notaArreglo, responsable.listo, destinoConfirmado, costoArreglo, medioArreglo)
     : liquidando
@@ -347,6 +367,7 @@ export function ResolverDanadosModal({
     setLiquidando(null);
     setArreglando(null);
     setDevolviendo(null);
+    setDevolviendoAlTaller(null);
   }
 
   function abrirCorreccion(id: string) {
@@ -435,6 +456,7 @@ export function ResolverDanadosModal({
     setNoPudo(null);
     setLiquidando(null);
     setDevolviendo(null);
+    setDevolviendoAlTaller(null);
     setArreglando(null);
     setSacando(id);
     // Lo escrito en «Nota (opcional)» antes de tocar «Salió a arreglar» no se pierde: suele ser con quién va.
@@ -477,6 +499,7 @@ export function ResolverDanadosModal({
     cerrarCorreccion();
     setLiquidando(null);
     setDevolviendo(null);
+    setDevolviendoAlTaller(null);
     setArreglando(null);
     setSacando(null);
     setNoPudo(id);
@@ -519,6 +542,7 @@ export function ResolverDanadosModal({
     setSacando(null);
     setLiquidando(null);
     setDevolviendo(null);
+    setDevolviendoAlTaller(null);
     setArreglando(id);
     // Lo escrito en «Nota (opcional)» antes de tocar «Se arregló» no se pierde: suele ser justo lo que se le hizo.
     setNotaArreglo(notas[id] ?? "");
@@ -572,6 +596,7 @@ export function ResolverDanadosModal({
     setSacando(null);
     setLiquidando(null);
     setArreglando(null);
+    setDevolviendoAlTaller(null);
     setDevolviendo(id);
     // Lo escrito en «Nota (opcional)» antes de tocar el botón no se pierde.
     setNotaDevolucion(notas[id] ?? "");
@@ -610,6 +635,57 @@ export function ResolverDanadosModal({
     if (r.ya_registrada) avisar.aviso(TEXTO_DEVOLUCION_YA_ESTABA, { detalle: p.referencia });
     else avisar.exito(tituloExitoDevolucion(r.unidades, proveedor), { detalle: `${p.referencia} · queda en «Nos debe», en la ficha del proveedor` });
     setDevolviendo(null);
+    router.refresh();
+  }
+
+  function abrirVuelta(id: string) {
+    cerrarCorreccion();
+    cerrarOtros();
+    setDevolviendoAlTaller(id);
+    // Lo escrito en «Nota (opcional)» antes de tocar el botón no se pierde: suele ser qué falla tiene.
+    setNotaVuelta(notas[id] ?? "");
+    setErrorVuelta(null);
+    setVueltaEnDuda(false);
+    tokenVuelta.current = crypto.randomUUID();
+  }
+
+  async function confirmarVuelta(p: PrendaDanada) {
+    if (!guia.puedeConfirmar || resolviendo !== null) return;
+    setResolviendo(p.id);
+    setErrorVuelta(null);
+    let data: unknown = null;
+    let error: ErrorEscritura = null;
+    try {
+      const r = await firmar(
+        createClient().rpc(RPC_DEVOLVER_AL_TALLER as never, argumentosDeDevolucion(p.id, notaVuelta, tokenVuelta.current) as never),
+        responsable.firma(),
+      );
+      data = r.data;
+      error = r.error;
+    } catch (excepcion) {
+      error = { message: excepcion instanceof Error ? excepcion.message : String(excepcion) };
+    }
+    setResolviendo(null);
+    responsable.despues(error);
+    if (error) {
+      const fallo = interpretarErrorDeDanada(error, "devolver la prenda al Taller");
+      // La lista quedó vieja (otra persona la resolvió o la sacó a arreglar, o ya volvió lo que vino del Taller): el aviso queda a la vista,
+      // la hoja se cierra y la lista se relee, para que no siga ofreciendo lo que ya no se puede.
+      if (vueltaPideReleer(error)) {
+        avisar.error(fallo.mensaje);
+        setDevolviendoAlTaller(null);
+        router.refresh();
+        return;
+      }
+      // Tras un corte de red no se sabe si volvió: la nota queda fija y se reenvía igual, con la misma marca.
+      if (fallo.tipo === "red") setVueltaEnDuda(true);
+      setErrorVuelta(fallo.mensaje);
+      return;
+    }
+    const r = leerRespuestaVuelta(data) ?? { ya_registrada: false, id: p.id, unidades: p.cantidad, numero: null };
+    if (r.ya_registrada) avisar.aviso(TEXTO_VUELTA_YA_ESTABA, { detalle: p.referencia });
+    else avisar.exito(tituloExitoVuelta(r.unidades), { detalle: detalleExitoVuelta(p.referencia, r.numero) });
+    setDevolviendoAlTaller(null);
     router.refresh();
   }
 
@@ -733,7 +809,7 @@ export function ResolverDanadosModal({
                       </p>
                     )}
                   </div>
-                  {puedeDecidir && liquidando !== p.id && arreglando !== p.id && devolviendo !== p.id && sacando !== p.id && noPudo !== p.id && corrigiendo !== p.id && sinDano !== p.id && (
+                  {puedeDecidir && liquidando !== p.id && arreglando !== p.id && devolviendo !== p.id && sacando !== p.id && noPudo !== p.id && corrigiendo !== p.id && sinDano !== p.id && devolviendoAlTaller !== p.id && (
                     <>
                       <CampoTexto
                         etiqueta="Nota (opcional)"
@@ -783,6 +859,18 @@ export function ResolverDanadosModal({
                       {/* Lo que no tiene arreglo, aparte y en segundo plano: son salidas que pierden la prenda (o la cobran barata). */}
                       <p className="text-sm text-taupe">Si no tiene arreglo:</p>
                       <div className="flex flex-wrap gap-2">
+                        {/* Lo que llegó del Taller con precio vuelve a él por falla y se le resta lo que cobró (ADR-0734, 3c). */}
+                        {p.alTaller && (
+                          <Boton
+                            type="button"
+                            onClick={() => abrirVuelta(p.id)}
+                            disabled={resolviendo !== null || !responsable.listo}
+                            title={responsable.motivo ?? "Vuelve al Taller por falla: se le resta lo que cobró por ella"}
+                            className="flex-1"
+                          >
+                            Devolver al Taller
+                          </Boton>
+                        )}
                         {/* Lo que llegó dañado en una recepción vuelve a su proveedor y queda como deuda «por reponer» (actividad 6a). */}
                         {p.devolucion && (
                           <Boton
@@ -802,6 +890,7 @@ export function ResolverDanadosModal({
                             setSacando(null);
                             setArreglando(null);
                             setDevolviendo(null);
+                            setDevolviendoAlTaller(null);
                             setLiquidando(p.id);
                             setPrecios((prev) => ({ ...prev, [p.id]: prev[p.id] ?? (p.precioReferencia || "").toString() }));
                           }}
@@ -1135,6 +1224,45 @@ export function ResolverDanadosModal({
                           className={`flex-1 ${guia.claseConfirmar}`}
                         >
                           {devolucionEnDuda ? "Confirmar de nuevo" : "Devolver al proveedor"}
+                        </Boton>
+                      </div>
+                    </div>
+                  )}
+                  {puedeDecidir && devolviendoAlTaller === p.id && (
+                    <div className="space-y-3 rounded-md vd-hundido p-3">
+                      <p className="text-sm text-secundario">{QUE_PASA_AL_DEVOLVER_AL_TALLER}</p>
+                      <CampoGuiado id="devolucion" guia={guia}>
+                        <CampoTexto
+                          etiqueta={guia.etiqueta("devolucion", "Nota")}
+                          // Sin un ejemplo: uno fijo («costura abierta») contradiría a una prenda reportada por una mancha.
+                          placeholder="Escribe qué falla tiene (opcional)"
+                          maxLength={MAX_TEXTO_DANADA}
+                          value={notaVuelta}
+                          onChange={(e) => {
+                            setNotaVuelta(e.target.value);
+                            setErrorVuelta(null);
+                          }}
+                          disabled={resolviendo !== null || vueltaEnDuda}
+                        />
+                      </CampoGuiado>
+                      {errorVuelta && <Aviso tono="error">{errorVuelta}</Aviso>}
+                      <PieGuia guia={guia} listo="Todo listo: vuelve al Taller." />
+                      <div className="pie-acciones">
+                        <Boton type="button" onClick={() => setDevolviendoAlTaller(null)} disabled={resolviendo !== null}>
+                          Cancelar
+                        </Boton>
+                        <Boton
+                          type="button"
+                          peso="primario"
+                          onClick={() => confirmarVuelta(p)}
+                          cargando={resolviendo === p.id}
+                          textoCargando="Devolviendo…"
+                          disabled={resolviendo !== null}
+                          confirma={guia}
+                          title={responsable.motivo ?? guia.frase ?? undefined}
+                          className={`flex-1 ${guia.claseConfirmar}`}
+                        >
+                          {vueltaEnDuda ? "Confirmar de nuevo" : "Devolver al Taller"}
                         </Boton>
                       </div>
                     </div>

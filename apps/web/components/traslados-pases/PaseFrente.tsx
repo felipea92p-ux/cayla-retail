@@ -6,7 +6,8 @@ import { LetrasQueGiran } from "@/components/traslados-pases/LetrasQueGiran";
 import { LineaViaje } from "@/components/traslados-pases/LineaViaje";
 import { SelloPase, glifoDeTono } from "@/components/traslados-pases/SelloPase";
 import { QrDeLaGuia } from "@/components/traslados-guia/QrDeLaGuia";
-import type { VistaPase } from "@/lib/traslados-pases-reglas";
+import { Chip } from "@/components/ui/Chip";
+import { AYUDA_CAJA_DE_FALLA, type VistaPase } from "@/lib/traslados-pases-reglas";
 
 /** El sello de goma que cae sobre el pase (RECIBIDA, CON NOTA, ANULADA…). `cae`: recién puesto, con su animación. */
 export type SelloPuesto = { texto: string; tono: VistaPase["tono"]; fecha: string; cae?: boolean };
@@ -41,10 +42,16 @@ export function PaseFrente({ vista, accion, sello }: { vista: VistaPase; accion:
   const estampa = sello === undefined ? vista.sello : sello;
   const ref = useAlturaDeLaPerforacion();
   return (
-    <article ref={ref} data-guia="pase.frente" className="tp-pase" data-tp-tono={vista.tono} data-clase={vista.clase} aria-label={`${vista.rotulo}: ${vista.nombre}`}>
+    <article ref={ref} data-guia="pase.frente" className="tp-pase" data-tp-tono={vista.tono} data-clase={vista.clase} aria-label={`${vista.rotulo}${vista.falla ? ", falla" : ""}: ${vista.nombre}`}>
       <header className="tp-banda">
         <SelloPase glifo={glifoDeTono(vista.tono)} tono={vista.tono} />
         <span className="tp-banda-nombre">{vista.nombre}</span>
+        {/* La caja marcada «Falla» (ADR-0734, 3c): contorno de tinta y no ámbar, porque la franja ya es ámbar cuando la caja se atrasa. */}
+        {vista.falla && (
+          <Chip tono="tinta" title={AYUDA_CAJA_DE_FALLA}>
+            Falla
+          </Chip>
+        )}
         <span className="tp-banda-num">{vista.rotulo}</span>
       </header>
       <div data-guia="pase.ruta" className="tp-ruta">

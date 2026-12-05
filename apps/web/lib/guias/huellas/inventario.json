@@ -2,7 +2,7 @@
   "guia": "inventario",
   "ruta": "/inventario",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 207,
+  "total": 211,
   "controles": {
     "app/(app)/inventario/page.tsx": [
       "BotonVer «{avisoBarrido.boton}»"
@@ -103,6 +103,7 @@
       "Boton «{responsable.motivo ?? \"Vuelve a la venta: al almacén o al piso\"}»",
       "Boton «{responsable.motivo ?? \"Anota que la prenda sale de la tienda a arreglarse\"}»",
       "Boton «{responsable.motivo ?? \"Volvió de arreglarse, pero no se pudo arreglar\"}»",
+      "Boton «Devolver al Taller»",
       "Boton «{responsable.motivo ?? `Vuelve a ${p.devolucion.proveedor}»",
       "Boton «{responsable.motivo ?? undefined}»",
       "Boton «{responsable.motivo ?? undefined}» #2",
@@ -130,9 +131,12 @@
       "CampoTexto «{guia.etiqueta(\"devolucion\", \"Nota\")}»",
       "Boton «Cancelar» #7",
       "Boton «{responsable.motivo ?? guia.frase ?? undefined}» #7",
+      "CampoTexto «{guia.etiqueta(\"devolucion\", \"Nota\")}» #2",
+      "Boton «Cancelar» #8",
+      "Boton «{responsable.motivo ?? guia.frase ?? undefined}» #8",
       "CampoMonto «0.00»",
       "CampoSelect «{guia.etiqueta(\"metodo\", \"Forma de pago\")}»",
-      "Boton «Cancelar» #8",
+      "Boton «Cancelar» #9",
       "Boton «{responsable.motivo ?? undefined}» #3"
     ],
     "components/ResumenStockOverlay.tsx": [

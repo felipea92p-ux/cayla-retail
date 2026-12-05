@@ -2523,6 +2523,12 @@ export const PRUEBAS = [
   // la columna «Venta interna» la quita de CAYLA; el cuadre de Ventas no la ve y el presupuesto no le da topes; el balance cuadra (diario
   // = stock + redondeo); la caja de vuelta y entre tiendas no venden; la migración se pega dos veces y se deshace. ROLLBACK.
   "pruebas:venta-interna-taller",
+
+  // La falla vuelve al Taller (ADR-0734, act. 3c): «Devolver al Taller» saca la prenda dañada en su caja y dice qué ventas deshace (la caja
+  // más nueva primero, nunca más de lo que trajo); al recibirla, el Taller la vuelve a su costo y el diario deshace la venta por lo recibido
+  // (la tienda sale a lo que valía al salir, congelado); lo que no llegó es merma; anular la devuelve a Dañadas; permisos, la red del insert
+  // directo y la migración que se pega dos veces. ROLLBACK (la carrera de dos fallas contra la misma caja se mide con commit, aparte).
+  "pruebas:falla-vuelve-al-taller",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

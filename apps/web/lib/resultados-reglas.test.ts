@@ -314,6 +314,25 @@ describe("de dónde sale una cifra", () => {
     expect(origenDeCifra(interna, ventas, "consolidado").mayores.map((x) => x.monto)).toEqual([1000, 600, -600]);
   });
 
+  // ADR-0734 (3c): una de esas prendas (precio 30, le costó 18) salió con una falla y volvió al Taller; en TRU valía 30.
+  const vuelta = [
+    ...interna,
+    l({ ubicacionId: "u-tal", cuenta: "7019", debe: 30, regla: "vuelta_al_taller", asiento: "vt1", glosa: "La falla vuelve: se resta lo que cobró" }),
+    l({ ubicacionId: "u-tal", cuenta: "691", haber: 18, regla: "vuelta_al_taller", asiento: "vt1", glosa: "Se le quita lo que le costó" }),
+  ];
+
+  it("una falla que vuelve al Taller le resta esa venta y ese costo, y CAYLA deja de restarla", () => {
+    const ventas = cuentasDe("ventas");
+    const costo = cuentasDe("costo");
+    expect(origenDeCifra(vuelta, ventas, "u-tal").total).toBe(570);
+    expect(origenDeCifra(vuelta, costo, "u-tal").total).toBe(432);
+    expect(origenDeCifra(vuelta, ventas, "u-tal").porRegla.find((g) => g.regla === "vuelta_al_taller")).toMatchObject({ texto: "Fallas que volvieron al Taller", monto: -30 });
+    // «Venta interna» resta lo que quedó vendido (570); CAYLA sigue sumando solo lo que vendió a sus clientes.
+    expect(origenDeCifra(vuelta, ventas, "venta_interna").total).toBe(-570);
+    expect(origenDeCifra(vuelta, ventas, "consolidado").total).toBe(1000);
+    expect(fuentesDe("ventas", "taller").join(" ")).toContain("fallas");
+  });
+
   it("«Venta interna» no es un lugar, y cada columna dice de dónde salen su venta y su costo", () => {
     const vi = leerFilaER({ ubicacion_id: null, unidad: "venta_interna", nombre: "Venta interna", orden: 3, ventas_netas: "-600", costo_ventas: "-600" });
     expect(vi).toMatchObject({ unidad: "venta_interna", ventas: -600, costo: -600 });

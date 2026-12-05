@@ -103,9 +103,33 @@ export type VistaPase = {
   /** El QR de la guía en el frente («va en la caja», ADR-0242 D-3): solo para quien envió, mientras la caja viaja. */
   conGuia: boolean;
   nota: string | null;
+  /** La caja lleva de vuelta al Taller una falla de Dañadas (ADR-0734, 3c): su franja dice «Falla». Ver `esCajaDeFalla`. */
+  falla: boolean;
   fotos: FotoTraslado[];
   colores: string[];
 };
+
+// --- La caja de una falla (ADR-0734, 3c) ---------------------------------------
+
+/**
+ * Cómo empieza la nota de la caja que «Devolver al Taller» arma desde Dañadas: la escribe `retail.devolver_danada_al_taller`
+ * (`supabase/migrations/20261205003000_falla_vuelve_al_taller.sql`), siempre, y nadie la edita después. La prueba de este archivo lee la
+ * migración y se pone en rojo si el SQL deja de escribirla.
+ */
+export const PREFIJO_NOTA_FALLA = "Falla: ";
+
+/**
+ * ¿La caja es una falla que vuelve al Taller? Se lee de la nota, no de `retail.vueltas_al_taller`: esa tabla no tiene políticas
+ * (la web no la lee) y la marca es solo para quien recibe, que tiene que apartar la prenda en vez de colgarla. El dinero no
+ * depende de esta marca: el Taller devuelve lo que cobró por lo que dice `vueltas_al_taller`, al recibir. Si alguien escribe
+ * «Falla: …» a mano en un traslado común, su caja también se marca: dice lo mismo que su nota.
+ */
+export function esCajaDeFalla(nota: string | null): boolean {
+  return !!nota && nota.startsWith(PREFIJO_NOTA_FALLA);
+}
+
+/** Lo que dice la marca «Falla» al pasarle el mouse. Solo el hecho: qué hace el Taller con la prenda no lo decide la pantalla. */
+export const AYUDA_CAJA_DE_FALLA = "Una tienda la devuelve al Taller por falla";
 
 // --- Códigos de sede ----------------------------------------------------------
 
@@ -409,6 +433,7 @@ export function vistaDelPase(t: DatosPase, ctx: ContextoTraslados, codigos: { or
     enviaNombre: t.creadoPorNombre,
     conGuia: llevaGuia(t, ctx),
     nota: t.nota,
+    falla: esCajaDeFalla(t.nota),
     fotos: t.fotos,
     colores: t.colores,
   };

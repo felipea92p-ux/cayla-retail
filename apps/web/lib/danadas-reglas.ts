@@ -391,6 +391,76 @@ export function tituloExitoDevolucion(unidades: number, proveedor: string): stri
 
 export const TEXTO_DEVOLUCION_YA_ESTABA = "Esta prenda ya se había devuelto al proveedor. No se repitió.";
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+// «Devolver al Taller» (ADR-0734, parte 3c; Felipe 2026-12-04): una prenda que llegó del Taller con precio y salió con una falla vuelve al
+// Taller en un traslado propio, con la nota «Falla: …»; cuando el Taller lo recibe, se le resta el precio con que la entregó. Lo hace quien
+// tiene Existencias, como «Devolver al proveedor», con los mismos argumentos y la misma guía (la nota es opcional; quién lo hace, no):
+// `argumentosDeDevolucion` y `camposGuiaDevolucion` sirven a los dos. La base decide qué prendas pueden volver (`fn_danadas_al_taller`) y lo
+// hace (`devolver_danada_al_taller`, 20261205003000). «Salió a arreglar» con el Taller sigue igual: la prenda vuelve a la tienda y no resta nada.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export const RPC_DEVOLVER_AL_TALLER = "devolver_danada_al_taller";
+/** @internal Lo lee solo su prueba, que lo cruza con la firma de la migración y con los argumentos que arma la pantalla. */
+export const PARAMETROS_RPC_DEVOLVER_AL_TALLER = ["p_id", "p_nota", "p_token"] as const;
+/** Lectura (`fn_`: el loader no tapa Existencias): cuáles de la cuarentena de una sede pueden volver al Taller ahora. */
+export const RPC_DANADAS_AL_TALLER = "fn_danadas_al_taller";
+
+/**
+ * Lee `fn_danadas_al_taller`: los ids de las prendas dañadas que pueden volver al Taller. Una fila rara se descarta; lo que no se entiende,
+ * vacío (sin el botón). El nombre del Taller no se usa: hoy hay uno, y la pantalla dice «al Taller».
+ */
+export function leerDanadasAlTaller(data: unknown): Set<string> {
+  const out = new Set<string>();
+  if (!Array.isArray(data)) return out;
+  for (const f of data) {
+    if (typeof f !== "object" || f === null) continue;
+    const r = f as Record<string, unknown>;
+    const id = textoDe(r.id);
+    if (id && textoDe(r.taller_id)) out.add(id);
+  }
+  return out;
+}
+
+/** Lo que pasa al devolverla al Taller, antes de confirmar: sale en una caja marcada «Falla» (la de Traslados) y, al recibirla, el Taller pierde esa
+ *  venta. «Caja», como la llama Traslados, donde se la busca y se la manda. */
+export const QUE_PASA_AL_DEVOLVER_AL_TALLER =
+  "Sale de Dañadas en una caja al Taller marcada «Falla». Mándala con una nota de lo que tiene: cuando la reciban, al Taller se le resta lo que cobró por ella.";
+
+export type RespuestaVuelta = RespuestaDanada & { numero: number | null };
+
+/** La respuesta de `devolver_danada_al_taller`: la de toda RPC de Dañadas, más el número de la caja (null si no vino). */
+export function leerRespuestaVuelta(data: unknown): RespuestaVuelta | null {
+  const base = leerRespuestaDanada(data);
+  if (!base) return null;
+  const { numero } = data as Record<string, unknown>;
+  return { ...base, numero: typeof numero === "number" && Number.isInteger(numero) && numero > 0 ? numero : null };
+}
+
+export function tituloExitoVuelta(unidades: number): string {
+  return unidades === 1 ? "Va de vuelta al Taller" : `${unidades} prendas van de vuelta al Taller`;
+}
+
+/** El detalle del aviso de éxito: en qué caja va, con el número con que Traslados la muestra («Caja Nº 57»), para encontrarla y mandarla. */
+export function detalleExitoVuelta(referencia: string, numero: number | null): string {
+  return numero === null ? `${referencia}: va en una caja marcada «Falla», en Traslados` : `${referencia}: va en la caja Nº ${numero}, marcada «Falla», en Traslados`;
+}
+
+export const TEXTO_VUELTA_YA_ESTABA = "Esta prenda ya se había devuelto al Taller. No se repitió.";
+
+// Los rechazos que dicen que la lista quedó vieja: otra persona la resolvió o la sacó a arreglar, o lo que vino del Taller ya volvió.
+const HINTS_VUELTA_LISTA_VIEJA = new Set([
+  "danada_al_taller_no_existe",
+  "danada_al_taller_ya_resuelta",
+  "danada_al_taller_en_arreglo",
+  "danada_al_taller_sin_venta",
+  "danada_al_taller_no_alcanza",
+]);
+
+/** ¿Este rechazo de «Devolver al Taller» pide releer la lista? (para que no siga ofreciendo lo que ya no se puede). */
+export function vueltaPideReleer(error: ErrorEscritura): boolean {
+  return !!error?.hint && HINTS_VUELTA_LISTA_VIEJA.has(error.hint);
+}
+
 const DESTINOS_DE_DANADAS = "En el sistema pasa a Dañadas, donde se decide si se arregla y vuelve, se liquida, se bota o se dona.";
 
 /**
@@ -426,6 +496,7 @@ const ESTADO_DANADA_EN_PALABRAS: Record<string, string> = {
   se_boto: "Se botó",
   donada: "Donada",
   devuelta_proveedor: "Devuelta al proveedor",
+  devuelta_taller: "Devuelta al Taller",
 };
 const YA_RESUELTA_CRUDO = /^Esta prenda ya se resolvió como ([a-z_]+)$/;
 

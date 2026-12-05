@@ -4,8 +4,8 @@
   probadas en local (migraciones `20261204154000_precio_del_taller.sql` y `20261204175000_traslado_con_precio_del_taller.sql`, pruebas
   `pnpm pruebas:precio-del-taller` y `pnpm pruebas:traslado-con-precio-del-taller`, pantallas vistas a 375 px, a 1440 px y en oscuro). Su SQL no
   está pegado en producción: Felipe pega las migraciones de las 9 actividades juntas al final, en orden. La actividad 3 está en ADR-0734: la 3a
-  (dos costos) y la 3b (la venta interna: el Taller cobra su precio cuando una tienda recibe su caja) están construidas; la 3c («Devolver al
-  Taller») y las actividades 4 a 9, sin construir.**
+  (dos costos), la 3b (la venta interna: el Taller cobra su precio cuando una tienda recibe su caja) y la 3c («Devolver al Taller»: una falla
+  vuelve al Taller y le resta lo que cobró) están construidas; las actividades 4 a 9, sin construir.**
 - **Números reservados (ADR-0381):** ADR-0733 y las migraciones `20261204154000` y `20261204175000` (`pnpm reservar`, rama
   `claude/business-units-empresa-40d327`).
 - **Investigación:** `docs/investigacion/2026-12-03-taller-unidad-de-negocio/` (informe, notas y las 13 respuestas de Felipe en su §8).

@@ -3,11 +3,11 @@
 - **Fecha:** 2026-12-04 · **Estado:** **«Dos costos», elegido por Felipe (2026-12-04), para la actividad 3 de la opción A (ADR-0733). La parte 3a
   (los dos costos) está construida y probada en local: migración `20261204202000_dos_costos_taller_y_tienda.sql` y prueba `pnpm pruebas:dos-costos`.
   La parte 3b (la venta interna: el ingreso del Taller cuando una tienda recibe) también: migración `20261204224000_venta_interna_del_taller.sql`
-  y prueba `pnpm pruebas:venta-interna-taller`. Ninguna está pegada en producción. Van con las migraciones de las 9 actividades, al final y en
-  orden, después de integrar el PR #2098 (ver «Choque con el PR #2098»). La 3b no se pega sola: va con la actividad 4, en la misma ventana (ver
-  «Lo que no hace la 3b»). La parte 3c
-  («Devolver al Taller») se suma a este ADR.**
-- **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000` y `20261204224000` (`pnpm reservar`, rama
+  y prueba `pnpm pruebas:venta-interna-taller`. La parte 3c («Devolver al Taller»: una falla vuelve al Taller y deshace su venta) también:
+  migración `20261205003000_falla_vuelve_al_taller.sql` y prueba `pnpm pruebas:falla-vuelve-al-taller`. Ninguna está pegada en producción. Van
+  con las migraciones de las 9 actividades, al final y en orden, después de integrar el PR #2098 (ver «Choque con el PR #2098»). La 3b no se pega
+  sola: va con la actividad 4, en la misma ventana (ver «Lo que no hace la 3b»).**
+- **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000` y `20261205003000` (`pnpm reservar`, rama
   `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
   de ADR-0733: el costo real de lo que sale del Taller pasa a ser el costo del Taller.
@@ -29,7 +29,10 @@ El problema crece en la actividad 3b. Cuando la tienda reciba al precio del Tall
 ## Lo que decidió Felipe (2026-12-04)
 
 - **«Dos costos».** Lo que está en el Taller vale lo que le costaron sus órdenes; lo que está en una tienda, su costo de tienda.
-- **«Devolver al Taller»**, para una falla que la tienda devuelve. Lo construye la 3b.
+- **«Devolver al Taller»**, para una falla que la tienda devuelve. Lo construye la 3c. En sus palabras: desde Dañadas, una prenda que vino del
+  Taller vuelve en una caja marcada «Falla»; cuando el Taller la recibe, se le resta el precio con que la entregó. Queda escrito que fue falla
+  (sirve para medir la calidad del Taller) y no se mezcla con devolver lo que no se vende (actividad 7). «Sacar a arreglar» sigue igual: la
+  prenda vuelve a la tienda y no resta nada.
 
 ## Las decisiones de la 3a
 
@@ -277,6 +280,103 @@ pierde. La 3b hace que una tienda le compre al Taller cuando recibe su caja.
 - SE ROMPE SI: una pantalla nueva filtra `unidad !== "consolidado"` para listar sedes. Mostraría «Venta interna» como una sede más, sin caja ni
   gente.
 
+## Las decisiones de la 3c: la falla vuelve al Taller
+
+El problema: desde la 3b el Taller cobra cada caja que una tienda recibe. Si una prenda de esa caja sale con una falla de confección, no había cómo
+deshacer esa venta. La tienda la sacaba a arreglar o la botaba, y el Taller se quedaba con el ingreso de una prenda que no servía. Mandarla de
+vuelta en una caja común tampoco servía: la caja no lleva precio, cruza al costo de tienda (3a) y la venta y el costo del Taller cuentan el viaje
+dos veces. Antes de la 3c se movió a una sola función qué es una venta interna y cuánto vale (`fn_venta_interna_de`, commit aparte): la 3b la usa
+para sumar y la 3c para restar, así nunca se resta un precio distinto del que se sumó.
+
+**21. «Devolver al Taller» es un desenlace más de Dañadas, con una caja propia.**
+- DECIDÍ:
+  - `devolver_danada_al_taller` saca la prenda de la cuarentena de la tienda y la manda al Taller en una caja de una línea. La nota de la caja
+    siempre empieza con «Falla: » y sigue con la nota de quien la manda, o el motivo del reporte.
+  - La prenda dañada queda en un estado nuevo, `devuelta_taller`, con la línea de esa caja (`prendas_danadas.vuelta_item_id`).
+  - Lo hace quien ve Existencias, como «Devolver al proveedor» (decisión 60), y firma quién lo hizo.
+  - El botón sale solo en la prenda que puede volver: llegó del Taller con precio a esa tienda, queda venta por deshacer y no está afuera
+    arreglándose (`fn_danadas_al_taller`). Si la web no encuentra la función, la lista sale igual, sin el botón.
+- DESCARTÉ: que la tienda arme una caja común en «Nuevo traslado» y diga en la nota que es falla. Una caja común no sabe qué venta deshace ni
+  sale de la cuarentena, y la prenda seguiría en Dañadas sin desenlace.
+- SE ROMPE SI: alguien manda una falla por «Nuevo traslado». Cruza al costo de tienda, como en la 3a, y la venta del Taller no se deshace.
+
+**22. Deshace las ventas más nuevas primero, con tope por caja.**
+- DECIDÍ:
+  - `vueltas_al_taller` guarda qué ventas internas deshace cada línea y cuántas prendas de cada una, en orden.
+  - El reparto (`fn_vuelta_reparto`) toma las ventas del Taller de la venta más nueva, de la más nueva a la más vieja. A cada una le resta hasta
+    lo que le queda por devolver (`fn_ventas_internas_por_devolver`: lo que trajo menos lo que ya volvió en cajas no anuladas).
+  - Si dos ventas llegaron en el mismo instante, desempata el libro de costos de la tienda. Nunca al azar.
+  - La misma función decide si el botón se muestra y qué se guarda: una sola regla.
+- DESCARTÉ:
+  - El precio de la última caja, sin tope. Podría restar más prendas a un precio de las que se entregaron a ese precio.
+  - Las cajas más viejas primero. Lo que queda en la tienda es lo último que llegó, porque lo de antes se vendió primero.
+- SE ROMPE SI: una tienda guarda en el almacén lo viejo y vende lo nuevo. La falla de una caja vieja se restaría al precio de la nueva. Son
+  iguales mientras el Taller no cambie el precio del modelo.
+
+**23. La venta se deshace el día en que el Taller recibe, por lo recibido.**
+- DECIDÍ:
+  - El diario asienta la regla `vuelta_al_taller` al recibir, como la 3b asienta la venta al recibir la tienda. En el Taller, al revés que la
+    venta: 7019 contra 1699 al precio, y 201 contra 691 a lo que vuelve a su existencia.
+  - Solo deshace lo que entró. Lo que no llegó es merma del traslado en la tienda, como en toda caja.
+  - Lo contado de más (ADR-0404) no deshace nada: `fn_vuelta_recibida` pregunta a la recepción qué entrada es la de la línea, no a la hora.
+- DESCARTÉ:
+  - Deshacer al enviar. Mientras viaja, la caja no está en ninguna sede, y si se pierde en el camino el Taller habría devuelto la venta de una
+    prenda que nunca recibió.
+  - Preguntar por la hora. Dos entradas de una misma transacción llevan la misma hora, y la prueba lo encontró.
+- SE ROMPE SI: alguien cambia la recepción para que una línea entre al stock en dos movimientos (hoy entra una sola vez, D-129). Mientras la
+  recepción no anota cuál es su entrada, cada uno deshace desde la primera venta, y el Taller devolvería dos veces la misma.
+
+**24. La prenda vuelve al Taller a lo que le costó cuando la vendió, y el diario lee ese valor, no lo recalcula.**
+- DECIDÍ:
+  - `fn_costo_cruza_al_entrar` (la de la 3b, reescrita) promedia la prenda en el costo del Taller a lo que le costó cuando salió. Si deshace
+    cajas de costos distintos, a su promedio. Lo que llegue de más en esa línea cruza como siempre.
+  - El asiento del Taller lee la fila del libro del Taller que escribió esa entrada.
+- DESCARTÉ: recalcular el costo en el asiento. Un promedio redondeado a céntimos no siempre es la suma de sus partes, y el diario y la
+  existencia dirían cifras distintas.
+- SE ROMPE SI: una vuelta se recibe con los disparadores apagados (una corrección en lote con `session_replication_role = replica`). No
+  queda fila del libro del Taller, el diario no asienta la vuelta y el Taller conserva la venta.
+
+**25. La tienda da de baja la prenda a lo que valía en ella al salir, congelado en la vuelta.**
+- DECIDÍ:
+  - En la tienda, la vuelta asienta 1699 al precio (ya no le debe esa prenda al Taller) y 201 a lo que valía en la tienda cuando salió. La
+    diferencia con el precio va a su costo de ventas (691).
+  - Ese valor se congela al salir, en `vueltas_al_taller.costo_tienda`. Lo pone el disparador `vuelta_al_taller_valida`, bajo el candado de la
+    variante, e ignora lo que le pasen.
+- DESCARTÉ:
+  - Devolverla al precio rehaciendo el promedio de la tienda, como una compra al revés. Sería otro escritor de `variantes.costo`, que el
+    candado del PR #2098 deja en cinco puertas, y un promedio con cantidad negativa, que no existe.
+  - Buscar ese valor después por la hora (`fn_costo_al_salir`). Dos filas del libro de tienda con la misma hora no dicen cuál fue la última,
+    y el asiento salía con el costo de otra entrada.
+- SE ROMPE SI: la tienda compró la misma talla y color a un precio muy distinto. Esa diferencia, que hoy son céntimos de redondeo, saldría
+  entera en su costo de ventas del mes de la vuelta.
+
+**26. Si la caja se anula antes de llegar, la prenda vuelve a Dañadas.**
+- DECIDÍ: el disparador `falla_vuelve_a_danadas_si_se_anula` (en `transferencias`) devuelve la prenda a `en_cuarentena`, sin caja.
+  `anular_traslado` ya devuelve el stock a la cuarentena; la caja anulada y su línea quedan, con lo que deshacía. Lo que la caja deshacía deja de contar solo, porque las cajas anuladas no restan.
+- DESCARTÉ: que la vuelta guarde su propio estado. Habría dos lugares que dicen si la caja sigue en pie.
+- SE ROMPE SI: una caja se anula con otra puerta que no cambia `transferencias.estado` a 'anulada'. La prenda quedaría «Devuelta al Taller» sin
+  viajar.
+
+**27. La caja se marca «Falla» por su nota, y la marca no dice más que eso.**
+- DECIDÍ:
+  - El pase lee la marca de la nota (`esCajaDeFalla`, `apps/web/lib/traslados-pases-reglas.ts`). La franja del pase y la del pase chico de la
+    lista dicen «Falla», con contorno de tinta y no en ámbar, porque la franja ya es ámbar cuando la caja se atrasa.
+  - Quien recibe ve la marca antes de contar, pero no la nota. El conteo es a ciegas (ADR-0239), y la nota podría decir cuántas vienen
+    («las 2 tienen…»). La nota se lee en «Lo que llegó», al terminar de contar.
+  - La prueba de la web lee la migración y se pone en rojo si el SQL deja de escribir «Falla: ».
+- DESCARTÉ:
+  - Leer `vueltas_al_taller`. No tiene políticas, y haría falta otra función solo para una marca.
+  - Una columna nueva en `transferencias`. Sería cambiar una tabla en uso para algo que la nota ya dice.
+- SE ROMPE SI: alguien escribe a mano «Falla: …» en una caja común. Se marca igual, aunque no deshace ninguna venta: dice lo mismo que su
+  nota. El dinero no depende de la marca.
+
+**28. En pantalla, «caja Nº»; en la actividad, «traslado N».**
+- DECIDÍ:
+  - El aviso de Dañadas dice «va en la caja Nº 339, marcada «Falla», en Traslados», porque Traslados la llama así y ahí se la busca.
+  - La línea de actividad dice «(traslado 339)», como las demás líneas de traslados.
+- DESCARTÉ: «Traslado 339» en Dañadas. La persona buscaría un nombre que Traslados no muestra.
+- SE ROMPE SI: Traslados cambia cómo llama a sus pases. El aviso de Dañadas quedaría con el nombre viejo.
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -301,6 +401,20 @@ Desde la 3b:
 - Llamar por fuera `fn_precio_del_taller`, `fn_costo_al_salir` o `fn_asientos_venta_interna`: `revoke` a `public`, `anon` y `authenticated`; las
   usan el disparador y el diario, que son `security definer`.
 
+Desde la 3c:
+- Deshacer más prendas de una caja del Taller de las que trajo, o más de las que lleva la línea de vuelta: `vuelta_al_taller_valida`, con el
+  candado de la variante (el de `fn_recalcular_costo_variante`, ADR-0188). Dos vueltas de la misma prenda se esperan, y la segunda ve lo que
+  guardó la primera.
+- Una vuelta que no sabe a cuánto salió de la tienda, o a un valor que alguien eligió: `costo_tienda` no admite nulo y lo pone el disparador.
+- Una prenda «Devuelta al Taller» sin su caja, o una línea con dos prendas dañadas: `prendas_danadas_taller_coherente` y
+  `prendas_danadas_vuelta_item_key`.
+- Una caja anulada con su prenda fuera de Dañadas: `falla_vuelve_a_danadas_si_se_anula`.
+- Restarle al Taller un precio distinto del que se le sumó: la venta y la vuelta leen `fn_venta_interna_de`.
+- Un diario del Taller que dice otra cifra que su existencia: el asiento lee la fila del libro del Taller (decisión 24).
+- Cambiar o borrar lo que una vuelta deshizo: `vuelta_al_taller_inmutable`. Si fue un error, se anula la caja.
+- La foto de un mes cerrado que no ve una vuelta: `diario_vence` en `vueltas_al_taller`.
+- Leer o escribir `vueltas_al_taller` por fuera de las funciones: RLS sin políticas, y `revoke` de las funciones de adentro.
+
 ## Lo que no hace
 
 - No pone precio ni ingreso del Taller: una caja pasa entre los dos costos a su costo, sin precio. Eso es la 3b.
@@ -318,9 +432,23 @@ Desde la 3b:
   actividad 4, contaría ese margen como ganancia.
 - **No revierte la venta cuando una tienda le devuelve prendas al Taller.** La caja de vuelta no lleva precio y cruza al costo de tienda, como en
   la 3a. El margen del viaje completo sale bien: el Taller la recibe a lo que la tienda pagó y, si la vuelve a mandar, gana cero con ella. Pero su
-  venta y su costo cuentan el viaje dos veces. Lo arreglan la 3c («Devolver al Taller», por falla) y la actividad 7 (devolver lo que no se vende).
+  venta y su costo cuentan el viaje dos veces. Lo arreglan la 3c («Devolver al Taller», por falla, ya construida) y la actividad 7 (devolver
+  lo que no se vende).
 - **No cambia lo que ya pasó.** Solo una caja con precio (actividad 2) genera asientos, y esas recién existen al pegar.
 - **No muestra al Taller como un negocio completo** (decisión 20): actividad 8.
+
+## Lo que no hace la 3c
+
+- **No le pone Dañadas al Taller.** La prenda entra a su stock, para arreglarla y volver a mandarla, o darla de baja. En el Taller nada la
+  distingue de una buena: en producción el Taller no tiene ningún lugar, ni cuarentena (2026-12-04), así que entra sin lugar, como todo su
+  stock, y Dañadas no se puede usar ahí. Si el Taller la vuelve a mandar sin arreglar, la tienda la recibe y le paga su precio otra vez. Qué
+  hace el Taller con una falla es una decisión de Felipe (backlog).
+- **No deshace lo que no llegó.** Es merma del traslado en la tienda, como en toda caja.
+- **No devuelve lo que no se vende.** Es la actividad 7.
+- **No cambia el costo de tienda de las prendas que se quedan** (decisión 25).
+- **No sirve para una prenda que el Taller no le cobró a esa tienda.** Una prenda de antes de la 3b, una comprada o una que ya volvió entera no
+  tiene el botón: no hay venta que deshacer. Sigue con los desenlaces de siempre.
+- **No deja devolver una prenda que salió a arreglar** hasta que vuelva («Sacar a arreglar», ADR-0564).
 
 ## Choque con el PR #2098 (ADR-0735)
 
@@ -416,6 +544,61 @@ Si el #2098 se cierra sin fusionar, el paso 5 se hace igual antes de abrir el PR
   costo. «De dónde sale» explica las dos columnas. «Cada sede, junta», en el Resumen, suma lo mismo que CAYLA.
 - El Resumen del Taller pregunta «¿Cuánto te deja el Taller en diciembre?» (S/ 42), y su caja dice que no les cobra a clientes.
 
+**La 3c: `pnpm pruebas:falla-vuelve-al-taller`, 56 casos en 10 bloques.** Cubren:
+- La prenda dañada que llegó del Taller con precio aparece para volver, y deja de aparecer cuando vuelve. Al recibirla, el Taller deshace su venta
+  y su costo, y cada asiento cuadra en su sede.
+- Una falla de 2 deshace primero la caja más nueva (1 a S/ 36) y después la otra (1 a S/ 30). Vuelve al Taller al promedio de lo que le costaron,
+  y el diario dice lo mismo que la existencia. El balance explica los céntimos con el redondeo del promedio.
+- No aparecen: más de las que el Taller le vendió a esa tienda, una prenda de proveedor ni una que salió a arreglar.
+- El Taller cuenta 1 de 2: la caja queda con diferencia y deshace solo lo que llegó.
+- Al anular la caja, la prenda vuelve a «En cuarentena», sin caja, y lo que deshacía queda libre.
+- El mismo intento dos veces responde la misma caja. Sin responsable, de otra sede o sin Existencias, responde 42501 con su frase.
+- Dos fallas, una por caja. Un insert directo que pasa de lo que trajo la caja se rechaza, y lo que valía en la tienda lo pone la red: un insert
+  que trae 999 guarda 30.
+- Nadie llama por fuera las funciones de adentro ni los disparadores.
+- El Taller cuenta 2 cuando volvió 1: la de más no deshace otra venta (ADR-0404).
+- La migración se pega dos veces, y se vuelve a pegar después de la 3a o de la 3b sin perder la vuelta.
+
+**Mutaciones de la 3c.** Con cada pieza deshecha, su caso sale en rojo (en cada ronda, además, los 3 de «se pega dos veces»):
+- el reparto sin tope por caja: 7 de 56;
+- el reparto que empieza por la caja más vieja: 10;
+- el reparto sin desempate por el libro: 7;
+- el diario que recalcula el costo del Taller en vez de leer el libro: 3;
+- el asiento de la tienda que busca su costo por la hora, sin congelarlo: 6;
+- la red que acepta el costo de tienda que le pasen: 1;
+- la red sin el tope de la línea: 3;
+- la red sin lo que le queda a la venta: 1;
+- la prenda de más que también deshace: 4;
+- «por devolver» que cuenta las cajas anuladas: 2;
+- anular sin devolver la prenda a Dañadas: 4;
+- «Devolver al Taller» que deja pasar la que salió a arreglar: 4;
+- el costo al entrar que no mira la vuelta: 11;
+- la red sin el candado de la variante: ninguno con una sola sesión. Lo ve la carrera.
+
+**La carrera, con dos sesiones de verdad.**
+- Dos «Devolver al Taller» a la vez, con lugar para una: la segunda espera a la primera y se rechaza (`danada_al_taller_sin_venta`). Queda una
+  vuelta, y la otra prenda sigue en Dañadas.
+- Dos inserts directos contra la misma venta, con el candado: el segundo espera y se rechaza (`vuelta_de_mas`).
+- Lo mismo sin el candado: los dos pasan, y una caja a la que le quedaba 1 deshace 2.
+
+**Tres pruebas de antes aprendieron la 3c.** La primera corrida de la lista completa dio 532 de 544: las 9 del entorno y estas tres.
+- `pruebas:perdidas`: «devuelta_taller» no es una salida de cuarentena. La prenda sale en una caja, con la `traslado_salida` de todo traslado.
+  Una verificación nueva lo vigila.
+- `pruebas:eliminar-producto-con-historia`: `vueltas_al_taller` frena el borrado, como las tablas que cuelgan de un traslado.
+- `pruebas:danadas-reportar-arreglar`: `prendas_danadas` tiene ahora 16 reglas.
+
+Con las tres al día, la lista completa da 535 de 544 en verde. Las 9 en rojo son las mismas del entorno de la 3a y la 3b.
+
+**La web:** 1,008 archivos de pruebas (169,696 casos), los tipos, el estilo y Knip, sin errores. Pruebas nuevas en `traslados-pases-reglas`
+(la marca «Falla», que no revela nada en la cuenta a ciegas), `danadas-reglas` y `resultados-reglas`.
+
+**En el navegador, con la base local y la 3c pegada.**
+- Trujillo devuelve 1 blusa de la caja 205 (S/ 32) desde Dañadas. Sale la caja Nº 339, marcada «Falla», en la lista y en su frente, a 800 px, a
+  375 px y en oscuro.
+- El Taller la cuenta a ciegas, sin ver la nota. Después de contar, «Lo que llegó» la muestra.
+- El diario del 4 de diciembre: en el Taller, 7019 32 / 1699 32 y 201 21.50 / 691 21.50; en Trujillo, 1699 32 / 201 32.
+- Estados financieros de diciembre, el Taller: vende 96 (128 − 32), con la línea «Fallas que volvieron al Taller», y su margen es S/ 32 (32,8 %).
+
 ## SQL para producción
 
 1. **El orden.**
@@ -448,3 +631,25 @@ Si el #2098 se cierra sin fusionar, el paso 5 se hace igual antes de abrir el PR
    puede pegar dos veces. Si un reemplazo no encuentra su texto, todo aborta y no queda nada a medias.
 3. **Si después se vuelve a pegar la 3a**, se vuelve a pegar esta: la 3a recrea entero el disparador y lo deja sin precio.
 4. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**La 3c (`20261205003000`).**
+1. **El orden.**
+   - Va después de la 3b: reescribe enteras `fn_costo_cruza_al_entrar` y `fn_asientos_venta_interna`, que la 3b escribió.
+   - Puede ir en la misma ventana que la 3b y la 4, o después. Mientras no esté pegada, nadie puede devolver una falla, y nada más cambia.
+   - La web puede publicarse antes o después. Si se publica antes, Dañadas pregunta `fn_danadas_al_taller` y, sin la función, la lista sale sin el
+     botón. Si la migración se pega antes, la web de hoy no conoce el botón y nadie la llama. La marca «Falla» de una caja se lee de su nota y no
+     necesita la migración.
+2. **Una sola parte.**
+   - En `prendas_danadas`: una columna, la regla de estados con «devuelta_taller», otra regla y un índice único. Esto la bloquea un momento: el
+     2026-12-04 tenía 39 filas, que la regla revisa en milisegundos.
+   - Una tabla nueva, funciones y disparadores (`create or replace trigger`). Uno de ellos está en `transferencias`, así que también la bloquea un
+     momento, igual que `transferencia_items` por la referencia de la columna nueva.
+   - Sin políticas y sin `drop trigger`. Lleva `lock_timeout = '3s'`: si dice «lock timeout», se repite. Se puede pegar dos veces.
+   - `pnpm migraciones:partes-sin-deadlock` y `scripts/migraciones/sin-drop-trigger.mjs` pasan.
+3. **Antes de pegar**, preguntar a producción la regla `prendas_danadas_estado_check`. La migración la vuelve a crear con los siete estados que tenía
+   el 2026-12-04, más «devuelta_taller». Ese día las filas solo estaban en «en_cuarentena» (34) y «se_arreglo» (5). Si producción sumó un estado
+   después, hay que agregarlo a la lista. Si no, la regla se frena, la parte entera aborta y no queda nada a medias.
+4. **Si después se vuelve a pegar la 3a o la 3b**, se vuelve a pegar esta. Lo mismo con las tres migraciones que recrean la regla de estados de
+   `prendas_danadas` (`20260918070000`, `20261005140000` y `20261110173000`): la dejan sin «devuelta_taller», y si ya hay una prenda así, se
+   frenan.
+5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

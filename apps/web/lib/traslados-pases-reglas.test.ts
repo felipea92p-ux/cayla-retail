@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contarRequierenAccion } from "./traslados-reglas";
 import {
@@ -9,12 +11,14 @@ import {
   codigoDeSede,
   buscableDelPase,
   duracionCorta,
+  esCajaDeFalla,
   esCiego,
   hechasHoy,
   llevaGuia,
   nombreDelPase,
   pasesPorPestana,
   paseInicial,
+  PREFIJO_NOTA_FALLA,
   primeroPorHacer,
   vecinosEnPestana,
   pestanaDelPase,
@@ -161,6 +165,35 @@ describe("conteo a ciegas (ADR-0239 D-130)", () => {
   it("tampoco mientras se cuenta", () => {
     const t = pase({ unidadesEnviadas: 17, lineasContadas: 1 });
     expect(JSON.stringify(camposDelPase(t, ctx, "Taller"))).not.toContain("17");
+  });
+});
+
+describe("la caja de una falla (ADR-0734, 3c)", () => {
+  const sql = readFileSync(join(__dirname, "..", "..", "..", "supabase", "migrations", "20261205003000_falla_vuelve_al_taller.sql"), "utf8").replace(
+    /--[^\n]*/g,
+    "",
+  );
+  it("«Devolver al Taller» escribe la nota con el mismo comienzo que la pantalla lee", () => {
+    expect(PREFIJO_NOTA_FALLA).toBe("Falla: ");
+    expect(sql).toContain(`left('${PREFIJO_NOTA_FALLA}' || coalesce(`);
+  });
+  it("se marca por cómo empieza su nota, no porque diga «falla» en otro lado", () => {
+    expect(esCajaDeFalla("Falla: costura abierta")).toBe(true);
+    expect(esCajaDeFalla("Falla: vuelve al Taller")).toBe(true);
+    expect(esCajaDeFalla(null)).toBe(false);
+    expect(esCajaDeFalla("")).toBe(false);
+    expect(esCajaDeFalla("Van dos con falla de costura")).toBe(false);
+    expect(esCajaDeFalla("falla: en minúscula")).toBe(false);
+  });
+  it("la ven quien recibe y quien envía; a quien recibe no le dice cuántas vienen (conteo a ciegas)", () => {
+    const vuelta = pase({ ubicacionOrigenId: TRU, ubicacionOrigenNombre: "Tienda TRU", ubicacionDestinoId: TALLER, ubicacionDestinoNombre: "Taller", nota: "Falla: las 17 con costura abierta", unidadesEnviadas: 17 });
+    const enElTaller = vistaDelPase(vuelta, { ...ctx, miUbicacionId: TALLER }, { origen: "TRU", destino: "Taller" });
+    expect(enElTaller.falla).toBe(true);
+    expect(enElTaller.ciego).toBe(true);
+    // Lo que el frente dibuja no trae la nota: la marca dice «Falla» y nada más; la nota se lee al terminar de contar.
+    expect(JSON.stringify([enElTaller.rotulo, enElTaller.nombre, enElTaller.campos, enElTaller.cifra, enElTaller.boton])).not.toMatch(/17|costura/);
+    expect(vistaDelPase(vuelta, ctx, { origen: "TRU", destino: "Taller" }).falla).toBe(true);
+    expect(vistaDelPase(pase(), ctx, { origen: "Taller", destino: "TRU" }).falla).toBe(false);
   });
 });
 

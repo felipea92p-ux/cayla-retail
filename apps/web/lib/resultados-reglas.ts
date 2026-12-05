@@ -456,6 +456,8 @@ export const TEXTO_REGLA: Record<string, string> = {
   merma_traslado: "Faltó en un traslado (en la sede que lo envió)",
   // ADR-0734: la caja con precio que una tienda recibe del Taller (su venta y lo que le costó; en la tienda, lo que entra a ese precio).
   venta_interna: "Cajas del Taller que recibió una tienda",
+  // ADR-0734 (3c): la falla que una tienda devolvió al Taller, el día en que el Taller la recibe (deshace esa venta, por lo recibido).
+  vuelta_al_taller: "Fallas que volvieron al Taller",
   [REGLA_VENTA_INTERNA_RESTADA]: "Venta interna restada: CAYLA no se vende a sí misma",
   // ADR-0560: lo cobrado de prendas de CLAURE no es ingreso de CAYLA: se reclasifica a lo que se le debe a Claudia (cuenta 479). Manda sobre el ADR-0558.
   claure_venta: "Ventas de CLAURE (se le debe a Claudia lo cobrado, con IGV; el IGV lo pone CAYLA)",
@@ -497,11 +499,18 @@ export const TEXTO_REGLA: Record<string, string> = {
 /** Las tablas de las que sale cada concepto (lo que el spike llama «De dónde sale»). La columna cambia la respuesta en el Taller y en «Venta interna». */
 export function fuentesDe(clave: string, unidad?: UnidadER): string[] {
   if (unidad === "venta_interna" && clave === "ventas")
-    return ["lo que el Taller les vendió a las tiendas: sus cajas con precio, el día en que una tienda las recibió", "CAYLA no se vende a sí misma: esa venta se resta"];
+    return [
+      "lo que el Taller les vendió a las tiendas: sus cajas con precio, el día en que una tienda las recibió, menos las fallas que le volvieron",
+      "CAYLA no se vende a sí misma: esa venta se resta",
+    ];
   if (unidad === "venta_interna" && clave === "costo")
     return ["el mismo monto: lo que una tienda le paga al Taller no es un costo para CAYLA", "lo que le costaron esas prendas al Taller está en su columna"];
   if (unidad === "taller" && clave === "ventas")
-    return ["las cajas con precio que mandó el Taller, a ese precio, el día en que una tienda las recibió", "una caja sin precio no es venta: llega a lo que le costó al Taller"];
+    return [
+      "las cajas con precio que mandó el Taller, a ese precio, el día en que una tienda las recibió",
+      "menos las fallas que una tienda le devolvió, el día en que el Taller las recibió",
+      "una caja sin precio no es venta: llega a lo que le costó al Taller",
+    ];
   if (unidad === "taller" && clave === "costo") return ["lo que le costaron al Taller las prendas de esas cajas (sus órdenes)", "el costo con que salió cada caja, no el de hoy"];
   if (clave === "ventas")
     return ["venta_items, sin el IGV", "menos las anulaciones, devoluciones y cambios de este mes, aunque la venta sea de otro"];
