@@ -87,3 +87,45 @@ crea políticas ni quita disparadores (ADR-0195). Si la web sale primero, la lis
 - alguien vuelve a pegar `20261005140000` (recrea el CHECK de estados sin `no_estaba_danada`);
 - `reportar_danada` deja de entrar a la cuarentena con un traslado (las dos funciones dejarían de reconocer lo reportado en la tienda);
 - `resolver_prenda_danada` acepta `no_estaba_danada` (escribiría una salida que nadie decidió si es pérdida; lo vigila `perdidas.mjs`).
+
+## Actualización 2026-12-05 — el desenlace en palabras, en un solo lugar de la base (Felipe)
+
+**El problema.** «No estaba dañada» es un desenlace más de `prendas_danadas.estado`, pero dos funciones que avisan «Esta prenda ya se
+resolvió como «…»» traducían el estado con su propio `case`, y a ninguna le llegó: `arreglar_prenda_danada` (hint `arreglo_ya_resuelta`)
+y `devolver_danada_al_proveedor` (hint `danada_devolver_ya_resuelta`). Si «Se arregló» perdía la carrera contra «No estaba dañada», el
+modal de Dañadas decía «…como «no_estaba_danada»». Era el mismo estado traducido en cuatro lugares: esos dos `case`, el de «Devolver al
+Taller» (rama `claude/business-units-empresa-40d327`) y `ESTADO_DANADA_EN_PALABRAS` en la web (#2099).
+
+**Lo que decidió Felipe.**
+- DECIDÍ: `retail.fn_estado_danada_en_palabras(p_estado)` dice cada desenlace con las palabras de la pantalla, y los avisos de las dos
+  funciones la llaman. Es inmutable, no lee tablas y solo la ejecutan las funciones de la base. Ya trae `devuelta_taller` («Devuelta al
+  Taller»): da igual cuál de las dos ramas se pegue primero.
+- DESCARTÉ: sumar `'no_estaba_danada'` a cada `case`. Era lo más chico hoy, pero cada desenlace nuevo había que sumarlo en cada función, y
+  ya se olvidó uno.
+- SE ROMPE SI: alguien agrega un desenlace a `prendas_danadas_estado_check` sin sumarlo a la función (el aviso vuelve a decir el código),
+  o una función nueva escribe el aviso con su propio `case`.
+
+**Lo que se construyó.** `20261205145000_danadas_estado_en_palabras.sql`: la función y un reemplazo anclado en las dos funciones (solo
+cambia su `case` por la llamada; el resto queda como en la base viva, que el 2026-12-05 tenía las mismas huellas que `main`: no había
+parches vivos que perder). Termina en una guarda: si un desenlace de la regla viva queda sin palabras, o una de las dos sigue con su
+`case`, no se aplica nada y lo dice.
+
+**Lo que lo vigila.**
+- `pnpm pruebas:danadas-estado-en-palabras` (CI): cada estado de la regla viva tiene palabras; toda función de `retail` con el aviso llama a
+  la traducción y ninguna trae su `case`; «Se arregló» y «Devolver al proveedor» que llegan tarde dicen «No estaba dañada» con su hint;
+  pegarla dos veces no cambia nada.
+- `apps/web/lib/danadas-estado-en-palabras.test.ts`: lee en las migraciones la regla de estados vigente y la traducción vigente, y exige
+  palabras para cada desenlace, las mismas que la pantalla.
+- K6 de `pnpm pruebas:danadas-concurrencia` (fuera del CI, `BASE_DESECHABLE=1`): la carrera de verdad, dos sesiones con COMMIT.
+
+**Lo que no cambió.** `resolver_prenda_danada` y `liquidar_prenda_danada` siguen diciendo el estado crudo («…como se_boto») y lo traduce la
+web (`textoErrorDeResolucion`, que además relee la lista). Llevarlas a la misma traducción y borrar el mapa de la web es un paso aparte,
+con la web en el mismo PR (backlog).
+
+**Con la rama business-units.** Su `devolver_danada_al_taller` (`20261205003000`) escribe el mismo aviso con su propio `case`. La que entre
+segunda a `main` lo cambia por `retail.fn_estado_danada_en_palabras(pd.estado)`: si entra antes esta, la rama business-units cambia esas
+líneas de su migración (todavía no está en producción) y se pega después de `20261205145000`; si entra antes la otra, esta suma un tercer
+reemplazo anclado. La prueba E2 pone en rojo a la que lo olvide.
+
+**Cómo se pega.** Una sola parte, en el SQL Editor, cuando sea: la web no cambia. Sin políticas, sin `drop trigger`, sin `alter table`;
+idempotente. El camino de vuelta está en el PR.
