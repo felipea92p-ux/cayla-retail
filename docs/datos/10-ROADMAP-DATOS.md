@@ -975,7 +975,11 @@ Esto es lo que existe, para no reconstruirlo:
 - **El rastro:** `retail.costo_historial`, solo se agrega y nunca se edita, con una fila por
   cambio: los datos de la fórmula, el `origen` (`compra`, `produccion` o `reversion`) y el
   `movimiento_id`. `retail.fn_costo_variante_al(variante_id, instante)` responde «cuánto
-  costaba esta prenda ese día» y `retail.fn_costo_historial_efectivo(producto_id)` lo lee con
+  costaba esta prenda ese día»: la última fila que LLEGÓ (`orden`) con hora hasta ese instante,
+  porque `created_at` es la hora en que empezó la transacción y empata entre las líneas de una
+  misma compra (`20261205143000`; la misma regla que ADR-0734 d.8, en revisión, usa para el
+  costo del Taller); y
+  `retail.fn_costo_historial_efectivo(producto_id)` lo lee con
   la última corrección de cada fila puesta (la usa `fn_costo_de_la_prenda`). La función
   `fn_costo_historial` que cita ADR-0067 se retiró el 2026-10-28.
 - **El costo de lo vendido ya no sigue al costo de hoy:** `venta_items.costo_unitario` lo
