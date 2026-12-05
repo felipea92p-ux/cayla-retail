@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sePuedeConfirmar } from "./guia-campos";
 import { leerConteo, puedeTerminar, type Conteos, type LineaRecepcion } from "./traslados-recepcion-reglas";
-import { camposAnular, camposCerrar, camposDelConteo, consejoAlComparar, faltaQue, modoDelReverso, pieDelConteo, resumenCorto, selloAlConfirmar, tituloDelReverso, tonoDelReverso } from "./traslados-reverso-reglas";
+import { camposAnular, camposCerrar, camposDelConteo, consejoAlComparar, faltaQue, modoDelReverso, pieDelConteo, resumenCorto, tituloDelReverso, tonoDelReverso } from "./traslados-reverso-reglas";
 
 const linea = (p: Partial<LineaRecepcion> & { varianteId: string }): LineaRecepcion => ({
   referencia: "Falda Renata",
@@ -81,11 +81,6 @@ describe("cabecera, color, botón y sello", () => {
         expect(pieDelConteo(l, t).tipo === "listo").toBe(t.habilitado);
       }
     }
-  });
-  it("el sello al confirmar: RECIBIDA si todo coincide, FALTÓ ALGO si no", () => {
-    const ls = [linea({ varianteId: "a" })];
-    expect(selloAlConfirmar(leerConteo(ls, { a: 3 }))).toEqual({ texto: "RECIBIDA", tono: "cerrado" });
-    expect(selloAlConfirmar(leerConteo(ls, { a: 2 }))).toEqual({ texto: "FALTÓ ALGO", tono: "revisar" });
   });
 });
 

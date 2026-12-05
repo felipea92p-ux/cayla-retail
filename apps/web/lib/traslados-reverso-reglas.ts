@@ -118,11 +118,6 @@ export function resumenCorto(lectura: Pick<LecturaConteo, "unidadesQueCoinciden"
   return [entran, k === 1 ? `${nombrePrenda(lectura.conDiferencia[0])} queda para revisar` : `${k} prendas quedan para revisar`];
 }
 
-/** Lo que el sello dice al confirmar: RECIBIDA si todo coincidió; FALTÓ ALGO si algo espera revisión. */
-export function selloAlConfirmar(lectura: Pick<LecturaConteo, "conDiferencia">): { texto: string; tono: TonoPase } {
-  return lectura.conDiferencia.length === 0 ? { texto: "RECIBIDA", tono: "cerrado" } : { texto: "FALTÓ ALGO", tono: "revisar" };
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // La guía de foco del reverso (ADR-0284): sale de lo que la base ya exige, sin reglas nuevas.
 // ---------------------------------------------------------------------------------------------------------------

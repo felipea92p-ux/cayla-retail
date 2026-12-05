@@ -15,14 +15,16 @@ import { prefiereQuieto } from "@/lib/movimiento-cliente";
 // El escenario: el pase grande que GIRA (ADR-0355). Al frente, de dónde a dónde y un botón; al reverso, lo que se hace con la
 // caja (contar, revisar, ver lo enviado). Al terminar, el pase vuelve al frente, le cae un sello y, un momento después, se abre
 // la siguiente caja que te toca. El reverso le habla al pase por `usePase()`. Quien lo dibuja le pone `key={id}`: otro pase
-// empieza siempre por el frente y sin sello puesto a mano.
+// empieza siempre por el frente y sin sello puesto a mano. Al sellar, el reverso trae el frente como quedó: se dibuja desde ese
+// momento, para que el nombre y el botón digan lo mismo que el sello mientras llega la página nueva (2026-12-05).
 
 type Pase = {
   /** Da vuelta el pase (true = reverso). */
   girar: (alReverso: boolean) => void;
   /** Vuelve al frente, pone el sello y, 1,6 s después, abre la siguiente caja que te toca (o refresca esta). `luego`: a dónde ir si
-   *  no queda otra que te toque y este pase deja de existir (un pedido enviado ya es una caja en camino). */
-  sellar: (texto: string, tono: TonoPase, opciones?: { luego?: string }) => void;
+   *  no queda otra que te toque y este pase deja de existir (un pedido enviado ya es una caja en camino). `frente`: el pase como lo
+   *  dejó lo que se hizo (`paseAlSellar`), que se ve desde ya y hasta que el servidor mande el suyo. */
+  sellar: (texto: string, tono: TonoPase, opciones?: { luego?: string; frente?: VistaPase }) => void;
 };
 const CtxPase = createContext<Pase | null>(null);
 export function usePase(): Pase {
@@ -59,6 +61,9 @@ export function PaseTraslado({
   const v = useVecinos(vista.id);
   const [vuelta, setVuelta] = useState(false);
   const [sello, setSello] = useState<SelloPuesto | null | undefined>(undefined);
+  const [sellado, setSellado] = useState<{ sobre: VistaPase; frente: VistaPase } | null>(null);
+  // El frente que se ve: el que trajo el sello mientras la página siga siendo la de antes; la nueva trae otra `vista`, y manda ella.
+  const frente = sellado?.sobre === vista ? sellado.frente : vista;
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const escenario = useRef<HTMLDivElement>(null);
   useEffect(() => () => clearTimeout(temporizador.current), []);
@@ -84,6 +89,8 @@ export function PaseTraslado({
     girar: (alReverso) => setVuelta(alReverso),
     sellar: (texto, tono, opciones) => {
       setVuelta(false);
+      // El frente trae todo menos el sello: ese lo pone la caída de abajo, a su tiempo (con las animaciones, al terminar de girar).
+      if (opciones?.frente) setSellado({ sobre: vista, frente: { ...opciones.frente, sello: null } });
       const reducir = prefiereQuieto();
       temporizador.current = setTimeout(() => setSello({ texto, tono, fecha: fechaDeSello(new Date().toISOString()), cae: true }), reducir ? 0 : 720);
       temporizador.current = setTimeout(
@@ -131,15 +138,15 @@ export function PaseTraslado({
             <div className="tp-pase3d" data-vuelta={vuelta ? "" : undefined}>
               <div inert={vuelta}>
                 <PaseFrente
-                  vista={vista}
+                  vista={frente}
                   sello={sello}
                   accion={
                     accion ??
                     (siguiente ? (
-                      <FrenteLoSiguiente vista={vista} siguiente={siguiente} />
+                      <FrenteLoSiguiente vista={frente} siguiente={siguiente} />
                     ) : (
-                      <button type="button" data-guia="pase.boton" onClick={() => setVuelta(true)} className={`btn-cayla ${vista.boton.principal ? "btn-primario" : "btn-secundario"} tp-boton`}>
-                        {vista.boton.texto} <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.8} />
+                      <button type="button" data-guia="pase.boton" onClick={() => setVuelta(true)} className={`btn-cayla ${frente.boton.principal ? "btn-primario" : "btn-secundario"} tp-boton`}>
+                        {frente.boton.texto} <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.8} />
                       </button>
                     ))
                   }
