@@ -98,3 +98,20 @@ patrón de sobre-escritura ciega, sin leer costo ni stock previos.
 - No decide el método de costeo del Taller de forma distinta a compras (D-31) — ambos
   entran al mismo promedio. Si algún día se necesita separarlos (ej. para margen por canal
   de abastecimiento), es un cambio de `origen` en la llamada, no de esquema.
+
+## Actualización 2026-12-04 (ADR-0735)
+
+La auditoría de quién escribe `variantes.costo` (felipea92p-ux/cayla-retail#2097) encontró cuatro cosas que este ADR no decía:
+
+1. Las funciones que calculan el costo por esta vía son **cinco**, no tres: `recibir_lote`, `recibir_compras`, `recibir_envio`,
+   `fn_recepcion_entrar` y `cerrar_produccion`.
+2. `fn_costo_historial` se retiró el 2026-10-28 (`20261028003000_retirar_funciones_sin_llamador.sql`). Hoy el libro se lee con
+   `fn_costo_historial_efectivo` (con las correcciones de ADR-0515 aplicadas) y el costo a una fecha, con `fn_costo_variante_al`.
+3. **El invariante**, como lo dice el comentario de la tabla: `variantes.costo` es la caché del último `costo_resultante` del libro.
+   Fuera de `fn_recalcular_costo_variante` lo cambian solo caminos con su propio rastro: deshacer un cierre del Taller
+   (`fn_revertir_costo_del_cierre`, ADR-0614), corregir la última compra (`costo_correcciones`, ADR-0515) y, solo en tallas sin
+   compras, el costo declarado a mano (ADR-0668 A3).
+4. **El «cuarto camino» que el último punto de «Consecuencias» temía existió:** `corregir_salida` (deshacer una tanda de «Llevar al
+   stock», 2026-11-04) devolvía el costo con un `update` propio y sin fila. Desde ADR-0735 lo devuelve por la misma puerta que el cierre
+   del Taller (`fn_revertir_costo_de_entrada`): deja una fila `reversion` en el libro y se niega si el costo ya se mezcló con otra
+   compra u otra tanda. Las tandas que se deshicieron antes de ese cambio no tienen su fila: se miden aparte (ADR-0735, «El pasado»).
