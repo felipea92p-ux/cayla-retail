@@ -78,3 +78,48 @@ funciones). Sin políticas ni `drop trigger`. Antes: comprobar que `cerrar_trasl
 con el md5 del 2026-10-14 (`96c5a2…` y `6d7973…`, iguales en local y producción ese día). **Se pegan ANTES de fusionar la web:** la
 web nueva pide `fn_sobrantes_de_traslado` y `fn_sobrantes_por_revisar` (si faltan, el pase se abre igual, sin la sección), y la web de
 hoy funciona igual con la base nueva. Después: el volcado de `docs/datos/generado/` (tabla nueva) y su pájaro.
+
+## Actualización (2026-12-05) — «Salió del origen» también descuenta de la fila sin lugar (el Taller)
+
+**El problema.** La búsqueda de «donde la tenga libre» unía `stock` con `sububicaciones` con un `join` que deja fuera la fila sin
+lugar, y una sede sin piso ni almacén guarda todo su stock justo ahí: el Taller (en producción, el 2026-12-05: 139 prendas en 32 filas
+sin lugar y ninguna sububicación; las tiendas tienen todo su stock con lugar). De esa fila sale su caja: `iniciar_traslado` envía desde
+`fn_sububicacion_por_defecto(origen, 'traslado_salida')`, que en el Taller es nulo. Una caja del Taller que llegara con una prenda de
+más no se podía revisar como «Salió del Taller»: se rechazaba («Taller no tiene esa prenda libre…») aunque la tuviera, y solo quedaba
+«No sé de dónde salió», que deja al Taller contando una prenda que ya no está y la muestra en Pérdidas como aparecida. No había pasado:
+`traslado_sobrantes` tenía 0 filas ese día.
+
+**El arreglo** (`20261205144000`, un reemplazo anclado de ese tramo, sin recrear la función):
+
+1. `left join` y `sb.tipo is distinct from 'cuarentena'`: la fila sin lugar entra; la cuarentena sigue fuera.
+2. El lugar de envío se compara con `is not distinct from`. En el Taller ese lugar ES la fila sin lugar; con `=` la comparación da
+   nulo, y un nulo va primero en un orden descendente: en Lima la fila sin lugar le habría ganado al almacén.
+3. «La tiene» lo dice una bandera (`v_la_tiene`), no `v_sub_origen is null`: en la fila sin lugar, nulo es la respuesta correcta y no
+   «no la encontré».
+
+`fn_sobrante_viaja` y `fn_aplicar_movimiento` ya aceptaban la fila sin lugar (comparan con `is not distinct from`, y `stock` la hace
+única con `nulls not distinct`): no cambian. El candado de ADR-0190 (bloquear el stock antes de buscar) tampoco: dos revisiones a la
+vez sobre la última prenda libre del Taller, ensayadas con dos sesiones y COMMIT reales, terminan con la segunda esperando a la primera
+y recibiendo `sobrante_origen_sin_stock`; el stock nunca quedó negativo. Las otras cuatro funciones vivas que unen `stock` con
+`sububicaciones` sin `left` (las tres del piso y la de la cuarentena en `fn_fusion_productos_plan`) preguntan por un tipo de lugar que
+la fila sin lugar no es: están bien así.
+
+```
+DECIDÍ: que «Salió del origen» busque también en la fila sin lugar, primero el lugar de envío del origen
+  (en el Taller, esa fila) y nunca la cuarentena.
+DESCARTÉ: darle al Taller un almacén y mudar allá sus 139 prendas, porque es una migración de datos en
+  producción que toca Producción, Recibir y Traslados a la vez, y lo que entra por Producción volvería a
+  caer en la fila sin lugar; el motor de stock ya trata esa fila como una más.
+SE ROMPE SI: un sobrante de 2 prendas encuentra al origen con 1 en la fila sin lugar y 1 en un lugar:
+  ninguna fila sola alcanza y se rechaza, igual que antes con dos lugares. Hoy el Taller no tiene lugares;
+  repartir la salida entre filas es otro cambio.
+```
+
+**La vigila** `pruebas:traslado-sobrante-sin-lugar`, que prueba la función viva (no re-pega la migración del 2026-10-14, como hace
+`pruebas:traslado-sobrantes`), con control: sin el arreglo, el caso del Taller se rechaza.
+
+**Cómo se pega:** una sola parte (una función; ninguna tabla ni política), re-ejecutable: si el tramo nuevo ya está, no hace nada; si
+el tramo viejo no aparece exactamente una vez, se detiene sin tocar nada. Antes, `md5(prosrc)` de
+`resolver_sobrante_traslado(uuid,text,text)` debe dar `ed69ca62…` (producción el 2026-12-05); después, `f6b56c76…`, o `e97299db…` si
+ya se pegó el parche de ADR-0734 tal como estaba ese día, que cambia otro tramo de la misma función (los dos órdenes dan lo mismo). Sin
+volcado de `docs/datos/generado/`: la firma no cambia. El camino de vuelta va en la sección «SQL para producción» del PR.
