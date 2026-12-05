@@ -93,7 +93,7 @@ Ninguna.
 3. **Las cifras se alinean con la primera línea del concepto**, no con su centro. Cuando el concepto ocupa dos líneas, la segunda queda colgando debajo de la cifra, como en un estado financiero impreso.
 4. **CAYLA no se fija con la caja bajo 480 px: en el teléfono ni a 768 px con el lateral abierto.** Entre el concepto y CAYLA fijos tiene que
    verse entera al menos una columna de cifras. En el teléfono quedaban de −11 a 69 px y a 768 px, 102 px; la columna más angosta mide 106.
-   Felipe había dicho que sí también para el teléfono: decide él si la quiere ahí de otra forma (backlog de la rama).
+   Felipe había dicho que sí también para el teléfono; al verlo medido, lo confirmó: «Así está bien».
 
 ## Heredado (no lo cambia este PR)
 

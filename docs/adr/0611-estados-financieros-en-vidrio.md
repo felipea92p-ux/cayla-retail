@@ -237,8 +237,8 @@ capturas 11 a 16: `docs/milimetro/auditorias/2026-12-05-finanzas-cuadro-por-sede
 - **DECIDÍ:** fijar CAYLA solo con la caja de 480 px o más, con el fondo de lo pegado y el relleno que saca el foco de debajo de las dos
   columnas fijas.
 - **DESCARTÉ:** fijarla también en el teléfono, como se le preguntó a Felipe: CAYLA tapaba el concepto y ninguna sede se veía. También
-  descarté poner CAYLA de segunda columna solo en el teléfono: el orden de un estado financiero cambiaría de un aparato a otro. Si Felipe la
-  quiere a la vista en el teléfono, esa es la decisión que queda (backlog de la rama).
+  descarté poner CAYLA de segunda columna solo en el teléfono: el orden de un estado financiero cambiaría de un aparato a otro. Felipe, al verlo
+  medido: «Así está bien». En el teléfono CAYLA queda al final y se ve al deslizar.
 - **SE ROMPE SI:** el concepto, CAYLA y la columna más ancha suman más de 480 px. Pasaría, por ejemplo, con una nota de más de dos palabras
   bajo la cifra de CAYLA en un teléfono horizontal (bajo 640 px la tabla mide cada columna en una sola línea), o con una sede de nombre largo
   que no se parte. Con la caja entre 480 y unos 520 px, entre las dos columnas fijas no se vería ninguna sede entera. Y, como antes, si la
