@@ -7,11 +7,13 @@
  * Igual que `_deshacer_20261204202000.mjs` (que ya usa estas dos: deshacer y rehacer los dos costos incluye esta capa, que va encima):
  *   · `DESHACER_VENTA_INTERNA` devuelve cada reemplazo anclado a su texto de antes, leídos de la propia migración y en orden contrario;
  *   · `REHACER_VENTA_INTERNA` vuelve a pegar 20261204224000 entera (se puede pegar dos veces): el disparador vuelve a mirar el precio.
- * En una rama sin 20261204224000 no hace nada.
+ * En una rama sin 20261204224000 no hace nada. La 3c (20261205003000) va ENCIMA y reescribe el asiento y el disparador: rehacer esta capa
+ * vuelve a pegar también la 3c (`_deshacer_20261205003000.mjs`).
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { REHACER_FALLA } from "./_deshacer_20261205003000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261204224000_venta_interna_del_taller.sql");
@@ -45,4 +47,4 @@ export const DESHACER_VENTA_INTERNA = texto
       .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
       .join("\n")}\nend $deshacer_venta_interna$;\n`
   : "";
-export const REHACER_VENTA_INTERNA = texto ? `reset role;\n${texto}\nreset lock_timeout;\n` : "";
+export const REHACER_VENTA_INTERNA = texto ? `reset role;\n${texto}\nreset lock_timeout;\n${REHACER_FALLA}` : "";
