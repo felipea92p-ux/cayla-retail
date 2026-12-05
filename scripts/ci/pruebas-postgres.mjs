@@ -375,6 +375,11 @@ export const PRUEBAS = [
   // dice lo mismo que quedó. ROLLBACK.
   "pruebas:costo-corregir-compra",
 
+  // El costo de una talla en un instante (fn_costo_variante_al, 20261205143000) toma la última fila del libro que LLEGÓ (`orden`): dos
+  // líneas de la misma talla en una transacción → la segunda, igual que variantes.costo; dos transacciones que se cruzan (ADR-0734,
+  // decisión 8) → la que escribió última; un instante antes, lo de antes de la primera; la tienda no la llama; pegar dos veces. ROLLBACK.
+  "pruebas:costo-variante-al-desempate",
+
   // Precio propio por sede (Felipe 2026-10-09): cambia solo en esa tienda, deja historial firmado, solo tu propia sede,
   // sin el módulo Productos nada, se archiva y nunca se borra ni se edita. ROLLBACK.
   "pruebas:precio-sede",
@@ -923,6 +928,9 @@ export const PRUEBAS = [
   "pruebas:clientas-y-metas-candados",
   // ADR-0404: lo contado de más al recibir un traslado queda como sobrante a revisar, fuera del stock.
   "pruebas:traslado-sobrantes",
+  // ADR-0404 (act. 2026-12-05): «salió del origen» descuenta también de la fila sin lugar (el Taller no tiene lugares), primero del
+  // lugar de envío del origen y nunca de la cuarentena. Prueba la función viva; con control y la migración re-ejecutable. ROLLBACK.
+  "pruebas:traslado-sobrante-sin-lugar",
   // ADR-0405 (/chaos de Catálogo 2026-10-14): precio y costo NaN y nombres sin tope rebotan en la tabla. Con control.
   "pruebas:catalogo-montos-y-textos",
   // ADR-0409 (/chaos de Producción 2026-10-14): el token sigue al contenido en seis funciones del Taller, el IGV de una factura
