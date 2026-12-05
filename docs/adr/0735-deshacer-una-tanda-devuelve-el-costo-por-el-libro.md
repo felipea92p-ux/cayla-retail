@@ -1,6 +1,6 @@
 # ADR-0735 · Deshacer una tanda de «Llevar al stock» devuelve el costo por el libro
 
-- **Fecha:** 2026-12-04 · **Estado:** construido y probado en una base privada con todas las migraciones; **el SQL no está en producción** (lo pega Felipe: «Producción», más abajo).
+- **Fecha:** 2026-12-04 · **Estado:** construido, probado en una base privada con todas las migraciones y **pegado en producción el 2026-12-05** (ver «Producción», más abajo).
 - **Decide:** Felipe, 2026-12-04: «Sí, construirlo», sobre la propuesta con que cerró la auditoría de quién escribe `variantes.costo` (felipea92p-ux/cayla-retail#2097).
 - **Toca:** ADR-0067 (el libro del costo; lleva su nota al pie), ADR-0614 (la puerta de devolver el costo de un cierre del Taller, ahora compartida), ADR-0393 y ADR-0608 (Llevar al stock, la salida anticipada) y ADR-0515 (correcciones del costo).
 
@@ -85,6 +85,7 @@ select to_regprocedure('retail.fn_devolver_costo_de_tanda(uuid,uuid,integer,uuid
 - **Ensayado** en una copia descartable de una base con todas las migraciones anteriores (Postgres 17): pegado en una sola transacción, re-pegado idempotente (la definición de `corregir_salida` queda idéntica), verificación `t | t | t`, y el camino de vuelta completo (abajo) deja la huella de las 2.313 funciones de `retail` idéntica a la de antes de pegar, y se puede volver a pegar después de volver.
 - **Camino de vuelta**, en este orden: (1) el bloque comentado al final de la migración, copiado sin su «-- » inicial, vuelve a poner el `update` de antes en `corregir_salida`; (2) pegar de nuevo `20261105213000_revertir_cierre_restaura_el_costo.sql` devuelve el cuerpo de antes de `fn_revertir_costo_del_cierre`; (3) recién entonces, borrar las dos funciones nuevas (las dos últimas líneas del archivo; antes del paso 2, `fn_revertir_costo_del_cierre` todavía usa la segunda). Las filas de reversión que ya se escribieron se quedan: el libro es append-only y cada una cuadra con su costo.
 - **Es lo que cambia con el pegado:** desde ese momento, deshacer una tanda cuyo costo ya se mezcló se rechaza en vez de dejar el costo sin tocar.
+- **Pegado el 2026-12-05, ≈ 10:00 (hora de Lima), por el conector de Supabase, a pedido de Felipe.** Una sola transacción: el contenido ejecutable del archivo (sin su encabezado ni el bloque «Cómo se deshace», que son comentarios) más una guardia de solo lectura al final que revierte todo si las huellas no son las de la prueba hecha en la copia privada. El conector recibe el texto, no el archivo; la guardia es lo que asegura que no difiere ni una letra. Antes, una sonda de solo lectura: el ancla de `corregir_salida` aparecía una sola vez, nada estaba parchado, las dos funciones nuevas no existían y las 24 columnas que usan existen. Después: `t | t | t`, las cuatro huellas de las funciones iguales a las de la copia privada, y las tres funciones internas sin permiso de ejecución para `anon` ni `authenticated`.
 
 ## Pruebas
 
