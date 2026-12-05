@@ -928,6 +928,9 @@ export const PRUEBAS = [
   "pruebas:clientas-y-metas-candados",
   // ADR-0404: lo contado de más al recibir un traslado queda como sobrante a revisar, fuera del stock.
   "pruebas:traslado-sobrantes",
+  // ADR-0404 (act. 2026-12-05): «salió del origen» descuenta también de la fila sin lugar (el Taller no tiene lugares), primero del
+  // lugar de envío del origen y nunca de la cuarentena. Prueba la función viva; con control y la migración re-ejecutable. ROLLBACK.
+  "pruebas:traslado-sobrante-sin-lugar",
   // ADR-0405 (/chaos de Catálogo 2026-10-14): precio y costo NaN y nombres sin tope rebotan en la tabla. Con control.
   "pruebas:catalogo-montos-y-textos",
   // ADR-0409 (/chaos de Producción 2026-10-14): el token sigue al contenido en seis funciones del Taller, el IGV de una factura
