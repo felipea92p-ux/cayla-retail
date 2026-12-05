@@ -1133,6 +1133,12 @@ export const PRUEBAS = [
   // pérdida. Solo lo reportado en la tienda; lo libre, la marca de reintento y el candado de Existencias. Cada caso: ROLLBACK.
   "pruebas:danadas-corregir",
 
+  // Dañadas (ADR-0640 act. 2026-12-05): el desenlace en palabras vive en UNA función, `fn_estado_danada_en_palabras`, que cubre
+  // cada estado de la regla viva; toda función con el aviso «ya se resolvió como «…»» la llama (ninguna trae su propio `case`);
+  // «Se arregló» y «Devolver al proveedor» que llegan tarde a una prenda que «No estaba dañada» lo dicen así, con su hint; la
+  // migración se repega sin cambiar nada. Cada caso: ROLLBACK.
+  "pruebas:danadas-estado-en-palabras",
+
   // Cron de SUNAT (PL-113): la llave de servicio toma la cola solo de las últimas 4 horas, sin claims el candado
   // sigue cerrado y las tres funciones de la cola la dejan pasar. Control sin la migración. Cada caso: ROLLBACK.
   "pruebas:sunat-reintento-por-cron",
