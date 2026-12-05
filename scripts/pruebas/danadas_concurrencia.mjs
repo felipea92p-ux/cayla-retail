@@ -23,6 +23,9 @@
  *      se_arreglo», el texto EXACTO que la pantalla traduce (`textoErrorDeResolucion`).
  *   K5 reportar contra apartar para un cliente la última libre, en los dos órdenes → nunca se usa dos veces: si gana el
  *      reporte, el apartado no alcanza; si gana el apartado, el reporte dice «hay 0 libres (1 apartada…)».
+ *   K6 «No estaba dañada» contra «Se arregló» la misma dañada (ADR-0640, act. 2026-12-05, `20261205145000`) → gana la primera
+ *      y la prenda vuelve al piso una vez; la segunda espera y dice «Esta prenda ya se resolvió como «No estaba dañada»», en
+ *      palabras (`fn_estado_danada_en_palabras`), nunca el código.
  *
  * USO
  *   BASE_DESECHABLE=1 pnpm pruebas:danadas-concurrencia    → SOLO contra un Postgres desechable
@@ -80,7 +83,8 @@ set local request.jwt.claims = '{"sub":"${FELIPE}","role":"authenticated"}';
 
 /**
  * Prendas propias con stock COMMITEADO en Trujillo (piso y almacén) y, para K3 y K4, dañadas ya reportadas. Cada variante es
- * de un solo caso: A (K1, piso 5), B (K2, piso 1), C (K3: dos dañadas de 1 y 2), D (K4: una dañada de 1), E y F (K5, piso 1).
+ * de un solo caso: A (K1, piso 5), B (K2, piso 1), C (K3: dos dañadas de 1 y 2), D (K4: una dañada de 1), E y F (K5, piso 1),
+ * G (K6: una dañada de 1).
  */
 function preparar() {
   const marca = Date.now().toString(36);
@@ -99,8 +103,8 @@ select codigo as color from retail.colores order by codigo limit 1 \\gset
 insert into retail.productos (referencia, marca_id, proveedor_id)
   select 'Blusa Dañada Concurrencia ${marca}', marca_id, proveedor_id from retail.productos order by created_at limit 1 returning id as p \\gset
 insert into retail.variantes (producto_id, talla_id, color_codigo, sku, precio)
-  select :'p', t.id, :'color', 'DANC-${marca}-' || t.n, 50 from (select id, row_number() over (order by valor, id) n from retail.tallas) t where t.n <= 6;
--- A 5, B 1, C 3, D 1, E 1, F 1: todo en el piso.
+  select :'p', t.id, :'color', 'DANC-${marca}-' || t.n, 50 from (select id, row_number() over (order by valor, id) n from retail.tallas) t where t.n <= 7;
+-- A 5, B 1, C 3, D 1, E 1, F 1, G 1: todo en el piso.
 insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo)
   select v.id, :'tru', :'piso', 'entrada',
          case right(v.sku, 2) when '-1' then 5 when '-3' then 3 else 1 end, 'prueba de concurrencia de dañadas: colchón'
@@ -109,18 +113,21 @@ select count(*) as _n from (select retail.fn_aplicar_movimiento(m.id) from retai
   join retail.variantes v on v.id = m.variante_id where v.producto_id = :'p' and m.tipo = 'entrada') x \\gset
 select id as vc from retail.variantes where sku = 'DANC-${marca}-3' \\gset
 select id as vd from retail.variantes where sku = 'DANC-${marca}-4' \\gset
+select id as vg from retail.variantes where sku = 'DANC-${marca}-7' \\gset
 -- K3: dos dañadas del MISMO código en la cuarentena (1 y 2). K4: una de 1.
 select retail.reportar_danada(:'tru', :'vc', 1, 'piso', 'Mancha en la manga', gen_random_uuid()) ->> 'id' as c1 \\gset
 select retail.reportar_danada(:'tru', :'vc', 2, 'piso', 'Botón descosido', gen_random_uuid()) ->> 'id' as c2 \\gset
 select retail.reportar_danada(:'tru', :'vd', 1, 'piso', 'Roto en la costura', gen_random_uuid()) ->> 'id' as d1 \\gset
+-- K6: una de 1, reportada desde el piso (así «No estaba dañada» tiene a dónde volver).
+select retail.reportar_danada(:'tru', :'vg', 1, 'piso', 'Mancha del probador', gen_random_uuid()) ->> 'id' as g1 \\gset
 commit;
-select :'tru' || '|' || :'piso' || '|' || :'alm' || '|' || :'cua' || '|' || :'c1' || '|' || :'c2' || '|' || :'d1';
+select :'tru' || '|' || :'piso' || '|' || :'alm' || '|' || :'cua' || '|' || :'c1' || '|' || :'c2' || '|' || :'d1' || '|' || :'g1';
 select string_agg(id::text, '|' order by sku) from retail.variantes where sku like 'DANC-${marca}-%';
 `);
   const [sede, variantes] = salida.split("\n").slice(-2);
-  const [tru, piso, alm, cua, c1, c2, d1] = sede.split("|");
-  const [A, B, C, D, E, F] = variantes.split("|");
-  return { tru, piso, alm, cua, c1, c2, d1, A, B, C, D, E, F };
+  const [tru, piso, alm, cua, c1, c2, d1, g1] = sede.split("|");
+  const [A, B, C, D, E, F, G] = variantes.split("|");
+  return { tru, piso, alm, cua, c1, c2, d1, g1, A, B, C, D, E, F, G };
 }
 
 const stockDe = (e, v, sub) =>
@@ -129,6 +136,7 @@ const apartadasDe = (e, v, sub) =>
   Number(psql(`select coalesce((select cantidad_apartada from retail.stock where variante_id = '${v}' and ubicacion_id = '${e.tru}' and sububicacion_id = '${sub}'), 0);`));
 const reportarSql = (e, v, n, tok, motivo = "Mancha en la manga") => `select retail.reportar_danada('${e.tru}', '${v}', ${n}, 'piso', '${motivo}', '${tok}');`;
 const arreglarSql = (id, tok) => `select retail.arreglar_prenda_danada('${id}', 'Se cosió el botón', '${tok}');`;
+const sinDanoSql = (id, tok) => `select retail.devolver_danada_sin_dano('${id}', null, '${tok}');`;
 const apartarSql = (e, v) => `select retail.apartar_stock('${v}', '${e.tru}', 1, 'Ana Torres', '999111222', retail.fn_hoy_lima() + 3, null, '${e.piso}', null);`;
 /** La primera toma lo suyo y espera 1,5 s antes de confirmar; la segunda sale 0,4 s después y tiene que esperarla. */
 async function carrera(primera, segunda) {
@@ -209,6 +217,18 @@ async function k5(e) {
     okApartado, `b1=${b1.code} ${b1.stderr.trim()} · b2=${b2.code} ${b2.stderr.trim()} · piso=${stockDe(e, e.F, e.piso)} apartadas=${apartadasDe(e, e.F, e.piso)}`);
 }
 
+async function k6(e) {
+  const [s1, s2] = await carrera(sinDanoSql(e.g1, randomUUID()), arreglarSql(e.g1, randomUUID()));
+  const estado = psql(`select estado from retail.prendas_danadas where id = '${e.g1}';`);
+  const ok =
+    s1.code === 0 && s2.code !== 0 && sinDeadlock(s1, s2) &&
+    /ERROR:\s+Esta prenda ya se resolvió como «No estaba dañada»\. Recarga la pantalla\.$/m.test(s2.stderr) &&
+    s2.stderr.includes("arreglo_ya_resuelta") && !s2.stderr.includes("no_estaba_danada") &&
+    estado === "no_estaba_danada" && stockDe(e, e.G, e.piso) === 1 && stockDe(e, e.G, e.cua) === 0 && stockDe(e, e.G, e.alm) === 0 && s2.ms > 900;
+  esperar("K6 · «No estaba dañada» contra «Se arregló» la misma dañada: gana la primera; la segunda espera y dice «No estaba dañada», nunca el código",
+    ok, `s1=${s1.code} ${s1.stderr.trim()} · s2=${s2.code} ${s2.stderr.trim()} (${s2.ms} ms) · estado=${estado} piso=${stockDe(e, e.G, e.piso)}`);
+}
+
 async function main() {
   try {
     execFileSync("docker", ["exec", CONTENEDOR_LOCAL, "true"]);
@@ -222,6 +242,7 @@ async function main() {
   await k3(e);
   await k4(e);
   await k5(e);
+  await k6(e);
   console.log(`\n${total - fallos}/${total} pruebas en verde.`);
   process.exit(fallos > 0 ? 1 : 0);
 }
