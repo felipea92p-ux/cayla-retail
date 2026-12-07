@@ -10,8 +10,11 @@
 // idénticas («2 iguales»). Asume: que la base ya filtró por permisos (Producción y operar el Taller) y que quien ve la lista ve
 // los costos de la orden (la misma regla). No hace: decidir quién puede resolver ni calcular cuánto se pierde: lo dice la base
 // (`costo`, lo que la prenda le cuesta al Taller) y lo anota `retail.resolver_falla_del_taller`, una prenda por vez.
+// La baja anota a dónde va la prenda, con los cuatro destinos de las segundas (decisión 43, ADR-0732): `problemasDelDesenlace`,
+// `camposDeResolver`, `cajaDeNota` y `envioDeResolver` dicen lo mismo que los candados de la base, en palabras de una prenda.
 
 import { leerTipoDano, partesDeLoQueTiene, type TipoDano } from "./danadas-reglas";
+import { etiquetaNota, pideNota, pieNota, type DestinoSegunda } from "./destino-segundas-reglas";
 import type { CampoDeGuia } from "./guia-campos";
 import { prendaDicha } from "./lista-dicha";
 import { soles } from "./orden-ficha-reglas";
@@ -172,12 +175,88 @@ export function trasElError(hint: string | null | undefined): "releer" | "avisar
   return hint != null && SE_RELEE_LA_LISTA.has(hint) ? "releer" : "avisar";
 }
 
+/** Lo que la persona va eligiendo en la confirmación: a dónde va la prenda (solo en la baja) y la nota. */
+export type BorradorDesenlace = { destino: DestinoSegunda | null; nota: string };
+
+export const BORRADOR_DESENLACE_VACIO: BorradorDesenlace = { destino: null, nota: "" };
+
+/** El tope de la nota: el mismo CHECK de `fallas_del_taller.nota`. Su pie (`pieNota`, de las segundas) dice el de ellas: son iguales. */
+export const MAX_NOTA_FALLA = 200;
+
+/** La frase de lo que falta cuando el destino pide nota (los mismos dos de `pideNota`), dicha para una prenda. */
+const NOTA_QUE_PIDE: Partial<Record<DestinoSegunda, string>> = {
+  donacion: "Escribe a quién se dona.",
+  destruccion: "Escribe el acta o quién la vio.",
+};
+
 /**
- * La guía de foco de la confirmación (ADR-0284): lo único que pide es quién lo anota. La nota es opcional (decisión 39) y no entra.
- * Dice lo mismo que la base: `resolver_falla_del_taller` rechaza un desenlace sin responsable (`responsable_requerido`).
+ * Lo que impide confirmar, campo por campo (`null` = listo). Los mismos rechazos de `resolver_falla_del_taller`, en palabras de UNA
+ * prenda (decisión 43): la baja elige a dónde va, como las segundas, y una donación o una destrucción piden su nota. El arreglo no lleva
+ * destino (vuelve al almacén del Taller) y su nota es opcional (decisión 39): no tiene nada que falte.
  */
-export function camposDeResolver(e: { responsableListo: boolean }): CampoDeGuia[] {
-  return [{ id: "quien", nombre: "Quién lo anota", requerido: true, hecho: e.responsableListo, pendiente: "Elige quién anota esto." }];
+export function problemasDelDesenlace(d: Desenlace, b: BorradorDesenlace): { destino: string | null; nota: string | null } {
+  if (d === "se_arreglo") return { destino: null, nota: null };
+  return {
+    destino: b.destino === null ? "Elige a dónde va." : null,
+    nota: b.destino !== null && b.nota.trim() === "" ? (NOTA_QUE_PIDE[b.destino] ?? null) : null,
+  };
+}
+
+/**
+ * La guía de foco de la confirmación (ADR-0284), en el orden de la hoja. El arreglo pide solo quién lo anota. La baja pide a dónde va,
+ * la nota (que cuenta solo si el destino la pide: si no, es opcional y no le quita la luz a nadie) y quién lo anota. Sale de
+ * `problemasDelDesenlace`: deja confirmar lo mismo que la base, que también rechaza un desenlace sin responsable (`responsable_requerido`).
+ */
+export function camposDeResolver(e: { desenlace: Desenlace; borrador: BorradorDesenlace; responsableListo: boolean }): CampoDeGuia[] {
+  const quien: CampoDeGuia = { id: "quien", nombre: "Quién lo anota", requerido: true, hecho: e.responsableListo, pendiente: "Elige quién anota esto." };
+  if (e.desenlace === "se_arreglo") return [quien];
+  const p = problemasDelDesenlace(e.desenlace, e.borrador);
+  return [
+    { id: "destino", nombre: "A dónde va", requerido: true, hecho: p.destino === null, pendiente: p.destino ?? "" },
+    {
+      id: "nota",
+      nombre: etiquetaNota(e.borrador.destino),
+      requerido: pideNota(e.borrador.destino),
+      hecho: p.nota === null && e.borrador.nota.trim() !== "",
+      pendiente: p.nota ?? "",
+    },
+    quien,
+  ];
+}
+
+/**
+ * La caja de la nota. En el arreglo, la de siempre: «Nota (opcional)», sin ejemplo. En la baja sigue al destino, igual que en las
+ * segundas (`etiquetaNota`, `pieNota`): «Para quién» en una donación, «Acta o quién la vio» en una destrucción, y su pie dice si se pide.
+ * El ejemplo es el de las segundas dicho para UNA prenda (regla «Sugerencias coherentes», ADR-0290): por kilo, sin «3 kg». Sin destino,
+ * ninguno: no promete el ejemplo de otro.
+ */
+export function cajaDeNota(d: Desenlace, destino: DestinoSegunda | null): { etiqueta: string; pie: string | null; ejemplo: string } {
+  if (d === "se_arreglo") return { etiqueta: "Nota (opcional)", pie: null, ejemplo: "" };
+  return { etiqueta: etiquetaNota(destino), pie: pieNota(destino), ejemplo: ejemploDeNotaDeBaja(destino) };
+}
+
+function ejemploDeNotaDeBaja(destino: DestinoSegunda | null): string {
+  switch (destino) {
+    case "remate":
+      return "Ej. feria del sábado en el Taller";
+    case "kilo":
+      return "Ej. al reciclador del mercado";
+    case "donacion":
+      return "Ej. Parroquia San José";
+    case "destruccion":
+      return "Ej. acta 12, la vio la encargada";
+    default:
+      return "";
+  }
+}
+
+/**
+ * Lo que se manda a `resolver_falla_del_taller`, sin el token. Es también la huella del intento (`marcaPara`): el mismo envío repetido
+ * lleva el mismo token y la base devuelve lo que ya hizo; otro destino u otra nota es otro intento. El arreglo nunca manda destino.
+ */
+export function envioDeResolver(id: string, d: Desenlace, b: BorradorDesenlace) {
+  const nota = b.nota.trim();
+  return { p_id: id, p_desenlace: d, p_destino: d === "de_baja" ? b.destino : null, p_nota: nota === "" ? null : nota };
 }
 
 /** «1 prenda volvió con falla», «3 prendas volvieron con falla»: el título del aviso. */

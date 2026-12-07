@@ -13,13 +13,15 @@
  *   2. no sale sin su desenlace: ni en una caja, ni con un movimiento suelto, ni con uno interno, ni vendida o ajustada; tampoco entra nada
  *      que no sea una falla; el estante y la lista siguen diciendo lo mismo;
  *   3. «Se arregló»: vuelve a su stock a su mismo costo, firma quien lo hizo, sale de la lista y ya se puede mandar;
- *   4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18), la misma cifra que decía la lista; el diario y el balance
- *      lo explican; queda en la actividad;
+ *   4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18), la misma cifra que decía la lista; anota a dónde va (a
+ *      remate, con su nota), en la fila, en el movimiento y en la actividad; el diario y el balance lo explican; el mismo intento con otro
+ *      destino se rechaza;
  *   5. el mismo intento dos veces responde lo mismo, y la marca del intento se lee con la prenda ya tomada (el mismo intento que llega
  *      mientras el primero guarda espera y recibe lo hecho); el token con otra nota se rechaza; otra vez la misma prenda, «ya se resolvió»;
- *      y los datos que faltan;
+ *      y los datos que faltan: una baja sin destino o con otro, un arreglo con destino, una donación o una destrucción sin su nota;
  *   6. la fila no se toca: nace solo con la entrada de una falla y sin pasarse de las prendas, no se borra, no cambia, se resuelve una vez y
- *      con el movimiento que la saca;
+ *      con el movimiento que la saca; y, aunque alguien se salte la función, la tabla no guarda una baja sin destino, un destino sin baja,
+ *      otro destino ni una donación sin su nota;
  *   7. lo contado de más no es falla (entra al stock), y lo recibido con diferencia entra a la cuarentena por lo que llegó;
  *   8. permisos: sin Producción, 42501 (también la lista); con Producción pero en Trujillo, 42501 y la lista vacía; sin responsable, 42501;
  *      quien ve la lista ve lo que le costó al Taller, como ve los costos de la orden;
@@ -153,15 +155,15 @@ exception when others then
   return jsonb_build_object('error', v_estado, 'hint', nullif(v_hint, ''), 'msg', v_msg);
 end $f$;
 grant execute on function pg_temp.vuelve(uuid, text, uuid) to authenticated;
-create function pg_temp.resuelve(p_id uuid, p_desenlace text, p_nota text, p_token uuid) returns jsonb language plpgsql as $f$
+create function pg_temp.resuelve(p_id uuid, p_desenlace text, p_destino text, p_nota text, p_token uuid) returns jsonb language plpgsql as $f$
 declare v_estado text; v_msg text; v_hint text;
 begin
-  return retail.resolver_falla_del_taller(p_id, p_desenlace, p_nota, p_token);
+  return retail.resolver_falla_del_taller(p_id, p_desenlace, p_destino, p_nota, p_token);
 exception when others then
   get stacked diagnostics v_estado = returned_sqlstate, v_msg = message_text, v_hint = pg_exception_hint;
   return jsonb_build_object('error', v_estado, 'hint', nullif(v_hint, ''), 'msg', v_msg);
 end $f$;
-grant execute on function pg_temp.resuelve(uuid, text, text, uuid) to authenticated;
+grant execute on function pg_temp.resuelve(uuid, text, text, text, uuid) to authenticated;
 create function pg_temp.fallas() returns jsonb language plpgsql as $f$
 declare v_estado text; v_msg text; v_hint text;
 begin
@@ -348,11 +350,12 @@ ${COMO_API}select pg_temp.intento(format($q$select retail.iniciar_traslado(%L, %
   const r = correr(`${ESCENA}
 ${FALLA(1)}
 select pg_temp.costos(:'a', :'taller') as costo0 \\gset
-${COMO_API}select pg_temp.resuelve(:'f1', 'se_arreglo', '  Se recosió la manga  ', gen_random_uuid()) as r \\gset
+${COMO_API}select pg_temp.resuelve(:'f1', 'se_arreglo', null, '  Se recosió la manga  ', gen_random_uuid()) as r \\gset
 select pg_temp.fallas() as lista \\gset
 ${COMO_POSTGRES}select concat_ws('|', pg_temp.e(:'r'::jsonb), :'r'::jsonb ->> 'ya_registrada', :'r'::jsonb ->> 'estado');
 select pg_temp.estante(:'a', :'taller');
-select concat_ws('|', f.estado, f.resuelto_por = :'felipe_p', f.nota, f.movimiento_salida_id::text = :'r'::jsonb ->> 'movimiento_id', f.resuelto_en is not null)
+select concat_ws('|', f.estado, f.resuelto_por = :'felipe_p', f.nota, f.movimiento_salida_id::text = :'r'::jsonb ->> 'movimiento_id', f.resuelto_en is not null,
+                 coalesce(f.destino, 'sin destino'))
   from retail.fallas_del_taller f where f.id = :'f1';
 select concat_ws('|', m.tipo, m.motivo, m.sububicacion_id = :'cuar', m.sububicacion_destino_id is null, m.cantidad, m.nota, m.usuario_id = :'felipe_p')
   from retail.movimientos m where m.id = (:'r'::jsonb ->> 'movimiento_id')::uuid;
@@ -363,7 +366,7 @@ ${COMO_API}select pg_temp.intento(format($q$select retail.iniciar_traslado(%L, %
   const [respuesta, estante, fila, mov, revision, costo, enLista, diecisiete] = lineas(r);
   esperar("3. «Se arregló» responde lo hecho", r.ok && respuesta === "OK|false|se_arreglo", r);
   esperar("   la prenda vuelve al stock del Taller: 17 fuera, 0 dentro, 0 por resolver", r.ok && estante === "17|0|0", r);
-  esperar("   la fila queda «se arregló», firmada por Felipe, con la nota limpia y su movimiento", r.ok && fila === "se_arreglo|t|Se recosió la manga|t|t", r);
+  esperar("   la fila queda «se arregló», firmada por Felipe, con la nota limpia y su movimiento, y sin destino", r.ok && fila === "se_arreglo|t|Se recosió la manga|t|t|sin destino", r);
   esperar(
     "   el movimiento es interno, de la cuarentena a donde entra lo que llega al Taller, de 1, con la nota y quien lo hizo",
     r.ok && mov === "traslado|movimiento_interno|t|t|1|Se arregló en el Taller: Se recosió la manga|t",
@@ -374,16 +377,16 @@ ${COMO_API}select pg_temp.intento(format($q$select retail.iniciar_traslado(%L, %
   esperar("   sale de la lista, y ya puede viajar en una caja de 17", r.ok && enLista === "0" && diecisiete === "SIN_ERROR", r);
 }
 
-// 4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18), la misma cifra que decía la lista; el diario y el balance lo
-//    explican; queda en la actividad.
+// 4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18), la misma cifra que decía la lista; anota a dónde va; el diario
+//    y el balance lo explican; queda en la actividad; el mismo intento con otro destino se rechaza.
 {
   const r = correr(`${ESCENA}
 ${FALLA(1)}
-select pg_temp.er(:'taller', :'lima') as er0, pg_temp.bal() as bal0 \\gset
+select pg_temp.er(:'taller', :'lima') as er0, pg_temp.bal() as bal0, gen_random_uuid() as t1 \\gset
 ${COMO_API}select coalesce((select round((y ->> 'costo')::numeric, 2)::text from jsonb_array_elements(pg_temp.fallas()) y where y ->> 'id' = :'f1'),
                 'sin costo') as costo_lista \\gset
-select pg_temp.resuelve(:'f1', 'de_baja', null, gen_random_uuid()) as r \\gset
-${COMO_POSTGRES}select concat_ws('|', pg_temp.e(:'r'::jsonb), :'r'::jsonb ->> 'estado');
+select pg_temp.resuelve(:'f1', 'de_baja', ' Remate ', '  feria del sábado  ', :'t1') as r \\gset
+${COMO_POSTGRES}select concat_ws('|', pg_temp.e(:'r'::jsonb), :'r'::jsonb ->> 'estado', :'r'::jsonb ->> 'destino');
 select pg_temp.estante(:'a', :'taller');
 select concat_ws('|', m.tipo, m.motivo, m.sububicacion_id = :'cuar', m.cantidad, m.nota, m.usuario_id = :'felipe_p', retail.fn_perdida_razon(m.tipo, m.motivo, m.cantidad))
   from retail.movimientos m where m.id = (:'r'::jsonb ->> 'movimiento_id')::uuid;
@@ -391,16 +394,30 @@ select pg_temp.revisar();
 select pg_temp.delta_er(:'er0'::jsonb, pg_temp.er(:'taller', :'lima'));
 select pg_temp.delta_bal(:'bal0'::jsonb, pg_temp.bal());
 select string_agg(concat_ws(':', a.modulo, a.accion, a.persona_id = :'felipe_p', a.ubicacion_id = :'taller', a.tabla,
-                            a.descripcion = 'dio de baja en el Taller una prenda con falla: '
-                                            || (select p.referencia from retail.productos p where p.id = :'prod_a')), ',')
+                            a.descripcion = 'dio de baja en el Taller una prenda con falla, a remate: '
+                                            || (select p.referencia from retail.productos p where p.id = :'prod_a'),
+                            a.detalle ->> 'destino'), ',')
   from retail.actividad a where a.accion = 'falla_dada_de_baja' and a.registro_id = :'f1';
-select :'costo_lista';`);
-  const [respuesta, estante, mov, revision, er, bal, actividad, costoLista] = lineas(r);
-  esperar("4. «Dar de baja» responde lo hecho", r.ok && respuesta === "OK|de_baja", r);
+select :'costo_lista';
+select concat_ws('|', f.estado, f.destino, f.nota) from retail.fallas_del_taller f where f.id = :'f1';
+${COMO_API}select concat_ws(' / ', pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'kilo', 'feria del sábado', :'t1')),
+                 (select (x ->> 'ya_registrada') || '|' || (x ->> 'destino')
+                    from (select pg_temp.resuelve(:'f1', 'de_baja', 'remate', 'feria del sábado', :'t1') as x) y)) as repetidos \\gset
+${COMO_POSTGRES}select :'repetidos';`);
+  const [respuesta, estante, mov, revision, er, bal, actividad, costoLista, fila, repetidos] = lineas(r);
+  esperar("4. «Dar de baja» responde lo hecho, con su destino limpio", r.ok && respuesta === "OK|de_baja|remate", r);
   esperar("   la prenda sale de la cuarentena y no vuelve al stock: 16 fuera, 0 dentro, 0 por resolver", r.ok && estante === "16|0|0", r);
   esperar(
-    "   sale como prenda dañada que se botó (cuarentena_se_boto), de 1, con su nota y quien lo hizo: Pérdidas la cuenta como dañada",
-    r.ok && mov === "salida|cuarentena_se_boto|t|1|Falla sin arreglo: se dio de baja en el Taller|t|danada",
+    "   sale como prenda dañada que se botó (cuarentena_se_boto), de 1, con su destino, su nota y quien lo hizo: Pérdidas la cuenta como dañada",
+    r.ok && mov === "salida|cuarentena_se_boto|t|1|Falla sin arreglo: se dio de baja en el Taller, a remate (feria del sábado)|t|danada",
+    r,
+  );
+  esperar("   la fila dice a dónde fue y la nota limpia (decisión 43)", r.ok && fila === "de_baja|remate|feria del sábado", r);
+  esperar(
+    "   el mismo intento con otro destino se rechaza; el mismo, igual, responde lo hecho y su destino",
+    r.ok &&
+      repetidos ===
+        "P0001|token_reusado|Lo que mandas ahora no es lo que se mandó la primera vez. Revisa si el envío anterior se guardó antes de volver a intentar. / true|remate",
     r,
   );
   esperar("   la regla de la cuarentena lo acepta: es el desenlace de su fila", r.ok && revision === "SIN_ERROR", r);
@@ -411,7 +428,11 @@ select :'costo_lista';`);
     r,
   );
   esperar("   el balance lo explica: la 201 y el stock bajan 18, nada sin explicar", r.ok && bal === "-18.00|-18.00|0.00|0.00", r);
-  esperar("   queda en la actividad de Producción, en el Taller, con quién la dio de baja y qué prenda era, sin montos", r.ok && actividad === "produccion:falla_dada_de_baja:t:t:fallas_del_taller:t", r);
+  esperar(
+    "   queda en la actividad de Producción, en el Taller, con quién la dio de baja, a dónde fue y qué prenda era, sin montos",
+    r.ok && actividad === "produccion:falla_dada_de_baja:t:t:fallas_del_taller:t:remate",
+    r,
+  );
 }
 
 // 5. El mismo intento dos veces, el token con otra nota, otra vez la misma prenda, y los datos que faltan.
@@ -419,15 +440,20 @@ select :'costo_lista';`);
   const r = correr(`${ESCENA}
 ${FALLA(1)}
 select gen_random_uuid() as t1 \\gset
-${COMO_API}select pg_temp.resuelve(:'f1', 'se_arreglo', 'Recosida', :'t1') as r1 \\gset
-select pg_temp.resuelve(:'f1', 'se_arreglo', 'Recosida', :'t1') as r2 \\gset
+${COMO_API}select pg_temp.resuelve(:'f1', 'se_arreglo', null, 'Recosida', :'t1') as r1 \\gset
+select pg_temp.resuelve(:'f1', 'se_arreglo', null, 'Recosida', :'t1') as r2 \\gset
 select concat_ws(' / ',
-  pg_temp.e(pg_temp.resuelve(:'f1', 'se_arreglo', 'Otra nota', :'t1')),
-  pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', null, gen_random_uuid())),
-  pg_temp.e(pg_temp.resuelve(:'f1', 'se_arreglo', null, null)),
-  pg_temp.e(pg_temp.resuelve(:'f1', 'se_vendio', null, gen_random_uuid())),
-  pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', repeat('x', 201), gen_random_uuid())),
-  pg_temp.e(pg_temp.resuelve(gen_random_uuid(), 'de_baja', null, gen_random_uuid()))) as errores \\gset
+  pg_temp.e(pg_temp.resuelve(:'f1', 'se_arreglo', null, 'Otra nota', :'t1')),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'remate', null, gen_random_uuid())),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'se_arreglo', null, null, null)),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'se_vendio', null, null, gen_random_uuid())),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'remate', repeat('x', 201), gen_random_uuid())),
+  pg_temp.e(pg_temp.resuelve(gen_random_uuid(), 'de_baja', 'remate', null, gen_random_uuid())),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', null, null, gen_random_uuid())),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'regalo', null, gen_random_uuid())),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'se_arreglo', 'remate', null, gen_random_uuid())),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'donacion', '   ', gen_random_uuid())),
+  pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'destruccion', null, gen_random_uuid()))) as errores \\gset
 ${COMO_POSTGRES}select concat_ws('|', :'r1'::jsonb ->> 'ya_registrada', :'r2'::jsonb ->> 'ya_registrada', :'r2'::jsonb ->> 'estado',
                  (:'r1'::jsonb ->> 'movimiento_id') = (:'r2'::jsonb ->> 'movimiento_id'));
 select :'errores';
@@ -437,7 +463,7 @@ select pg_temp.estante(:'a', :'taller');
 -- DESPUÉS de tomar la fila. Leída antes, el mismo intento que llega mientras el primero guarda no ve su marca y responde «ya se resolvió».
 select strpos(d, 'where x.id = p_id for update') between 1 and strpos(d, 'from retail.intentos_con_token i') - 1
    and strpos(d, 'where x.id = p_id for update') < strpos(d, 'perform retail.fn_intento_con_huella(')
-  from (select pg_get_functiondef('retail.resolver_falla_del_taller(uuid, text, text, uuid)'::regprocedure) as d) x;`);
+  from (select pg_get_functiondef('retail.resolver_falla_del_taller(uuid, text, text, text, uuid)'::regprocedure) as d) x;`);
   const [repetido, errores, salidas, estante, orden] = lineas(r);
   esperar("5. el mismo intento dos veces responde lo mismo: la segunda, como ya registrada y con el mismo movimiento", r.ok && repetido === "false|true|se_arreglo|t", r);
   esperar(
@@ -446,7 +472,7 @@ select strpos(d, 'where x.id = p_id for update') between 1 and strpos(d, 'from r
     r,
   );
   esperar(
-    "   el mismo token con otra nota se rechaza; otra vez la misma prenda, «ya se resolvió»; sin token, otro desenlace, nota larga o una que no existe, cada uno con su frase",
+    "   el mismo token con otra nota se rechaza; otra vez la misma prenda, «ya se resolvió»; sin token, otro desenlace, nota larga, una que no existe, una baja sin destino o con otro, un arreglo con destino, una donación o una destrucción sin su nota: cada uno con su frase",
     r.ok &&
       errores ===
         [
@@ -456,6 +482,11 @@ select strpos(d, 'where x.id = p_id for update') between 1 and strpos(d, 'from r
           "P0001|falla_del_taller_desenlace|Elige si la prenda se arregló o se da de baja.",
           "P0001|falla_del_taller_nota_larga|La nota va hasta 200 letras.",
           "P0001|falla_del_taller_no_existe|Esa prenda ya no está en la lista.",
+          "P0001|falla_del_taller_destino|Elige a dónde va: remate, por kilo, donación o destrucción.",
+          "P0001|falla_del_taller_destino|Elige a dónde va: remate, por kilo, donación o destrucción.",
+          "P0001|falla_del_taller_destino|Una prenda que se arregló vuelve al almacén del Taller: no lleva destino.",
+          "P0001|falla_del_taller_destino_sin_nota|Escribe a quién se dona.",
+          "P0001|falla_del_taller_destino_sin_nota|Escribe el acta o quién la vio.",
         ].join(" / "),
     r,
   );
@@ -478,15 +509,29 @@ select concat_ws(' / ',
   pg_temp.intento(format('insert into retail.fallas_del_taller (movimiento_entrada_id, unidad, estado, movimiento_salida_id, resuelto_por, resuelto_en) values (%L, 2, %L, %L, %L, now())',
                          :'entrada', 'se_arreglo', :'entrada', :'felipe_p')),
   pg_temp.intento(format('insert into retail.fallas_del_taller (movimiento_entrada_id, unidad) values (%L, 1)', :'entrada'))) as antes \\gset
-${COMO_API}select pg_temp.resuelve(:'f1', 'de_baja', null, gen_random_uuid()) as r \\gset
+${COMO_API}select pg_temp.resuelve(:'f1', 'de_baja', 'kilo', null, gen_random_uuid()) as r \\gset
 ${COMO_POSTGRES}select concat_ws(' / ',
   pg_temp.intento(format('update retail.fallas_del_taller set nota = %L where id = %L', 'otra', :'f1')),
+  pg_temp.intento(format('update retail.fallas_del_taller set estado = %L, destino = %L, movimiento_salida_id = %L, resuelto_por = %L, resuelto_en = now() where id = %L',
+                         'de_baja', 'kilo', :'r'::jsonb ->> 'movimiento_id', :'felipe_p', :'f2'))) as despues \\gset
+-- El destino lo cuida la tabla, no solo la función: con el disparador de la fila apagado (solo en esta prueba, que termina en ROLLBACK),
+-- lo que se escriba a mano choca con sus reglas.
+alter table retail.fallas_del_taller disable trigger fallas_del_taller_inmutable;
+select concat_ws(' / ',
   pg_temp.intento(format('update retail.fallas_del_taller set estado = %L, movimiento_salida_id = %L, resuelto_por = %L, resuelto_en = now() where id = %L',
-                         'de_baja', :'r'::jsonb ->> 'movimiento_id', :'felipe_p', :'f2'))) as despues \\gset
+                         'de_baja', :'entrada', :'felipe_p', :'f2')),
+  pg_temp.intento(format('update retail.fallas_del_taller set estado = %L, destino = %L, movimiento_salida_id = %L, resuelto_por = %L, resuelto_en = now() where id = %L',
+                         'se_arreglo', 'remate', :'entrada', :'felipe_p', :'f2')),
+  pg_temp.intento(format('update retail.fallas_del_taller set estado = %L, destino = %L, nota = %L, movimiento_salida_id = %L, resuelto_por = %L, resuelto_en = now() where id = %L',
+                         'de_baja', 'regalo', 'a una vecina', :'entrada', :'felipe_p', :'f2')),
+  pg_temp.intento(format('update retail.fallas_del_taller set estado = %L, destino = %L, nota = %L, movimiento_salida_id = %L, resuelto_por = %L, resuelto_en = now() where id = %L',
+                         'de_baja', 'destruccion', '   ', :'entrada', :'felipe_p', :'f2'))) as sin_la_funcion \\gset
+alter table retail.fallas_del_taller enable trigger fallas_del_taller_inmutable;
 select :'antes';
 select :'despues';
+select :'sin_la_funcion';
 select pg_temp.estante(:'a', :'taller');`);
-  const [antes, despues, estante] = lineas(r);
+  const [antes, despues, sinLaFuncion, estante] = lineas(r);
   esperar(
     "6. por resolver no cambia ni se borra; no se resuelve con un movimiento que no la saca; no nace de otra entrada, de más ni resuelta, ni dos veces",
     r.ok &&
@@ -507,6 +552,18 @@ select pg_temp.estante(:'a', :'taller');`);
     r.ok &&
       despues ===
         ["falla_del_taller_inmutable|Esta prenda ya se resolvió: no se cambia.", '|duplicate key value violates unique constraint "fallas_del_taller_salida_key"'].join(" / "),
+    r,
+  );
+  esperar(
+    "   aun saltándose la función, la tabla no guarda una baja sin destino, un destino sin baja, otro destino ni una destrucción sin su nota (decisión 43)",
+    r.ok &&
+      sinLaFuncion ===
+        [
+          '|new row for relation "fallas_del_taller" violates check constraint "fallas_del_taller_baja_con_destino"',
+          '|new row for relation "fallas_del_taller" violates check constraint "fallas_del_taller_baja_con_destino"',
+          '|new row for relation "fallas_del_taller" violates check constraint "fallas_del_taller_destino_valido"',
+          '|new row for relation "fallas_del_taller" violates check constraint "fallas_del_taller_destino_con_nota"',
+        ].join(" / "),
     r,
   );
   esperar("   el estante sigue con su lista: 16 fuera, 1 dentro, 1 por resolver", r.ok && estante === "16|1|1", r);
@@ -546,7 +603,7 @@ select pg_temp.revisar();`);
 set local request.jwt.claims = '{"sub":"${MICAELA}","role":"authenticated"}';
 `;
   const RESUELVE = `(select split_part(x.e, '|', 1) || '|' || split_part(x.e, '|', 2)
-                     from (select pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', null, gen_random_uuid())) as e) x)`;
+                     from (select pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'remate', null, gen_random_uuid())) as e) x)`;
   const r = correr(`${ESCENA}
 ${FALLA(1)}
 select p.id as micaela_p from public.personas p where p.auth_user_id = '${MICAELA}' \\gset
@@ -565,7 +622,7 @@ ${COMO_POSTGRES}insert into retail.rol_modulos (rol_id, modulo) values (:'rol', 
 ${COMO_API}select concat_ws(' / ', ${RESUELVE}, (select count(*) from jsonb_array_elements(pg_temp.fallas()) y where y ->> 'id' = :'f1')) as en_trujillo \\gset
 ${COMO_POSTGRES}update retail.colaboradores set ubicacion_asignada_id = :'taller' where persona_id = :'micaela_p';
 select set_config('request.headers', '', true) \\g /dev/null
-${COMO_API}select pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', null, gen_random_uuid())) as sin_responsable \\gset
+${COMO_API}select pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'remate', null, gen_random_uuid())) as sin_responsable \\gset
 ${COMO_POSTGRES}select pg_temp.estante(:'a', :'taller') as quieto \\gset
 insert into public.marcajes (persona_id, sede_id, tipo, timestamp_marca, fecha_jornada)
   values (:'micaela_p', :'sede_taller', 'entrada', now() - interval '1 second', (now() at time zone 'America/Lima')::date);
@@ -574,7 +631,7 @@ ${COMO_API}select (select count(*) from jsonb_array_elements(pg_temp.fallas()) y
 select concat_ws('|', coalesce((select round((y ->> 'costo')::numeric, 2)::text from jsonb_array_elements(pg_temp.fallas()) y where y ->> 'id' = :'f1'),
                                'sin costo'),
                  retail.fn_orden_produccion(:'ord_a') -> 'permisos' ->> 've_costos') as sus_costos \\gset
-select pg_temp.resuelve(:'f1', 'se_arreglo', 'Recosida', gen_random_uuid()) as r \\gset
+select pg_temp.resuelve(:'f1', 'se_arreglo', null, 'Recosida', gen_random_uuid()) as r \\gset
 ${COMO_POSTGRES}select :'sin_modulo';
 select :'en_trujillo';
 select :'sin_responsable';
@@ -613,9 +670,9 @@ select concat_ws(',',
   has_function_privilege('authenticated', 'retail.fn_falla_entra_a_la_cuarentena_del_taller()', 'execute'),
   has_function_privilege('authenticated', 'retail.fn_falla_queda_anotada_en_el_taller()', 'execute'),
   has_function_privilege('authenticated', 'retail.fn_cuarentena_del_taller_solo_fallas()', 'execute'),
-  has_function_privilege('anon', 'retail.resolver_falla_del_taller(uuid,text,text,uuid)', 'execute'),
+  has_function_privilege('anon', 'retail.resolver_falla_del_taller(uuid,text,text,text,uuid)', 'execute'),
   has_function_privilege('anon', 'retail.fn_fallas_del_taller()', 'execute'));
-select concat_ws(',', has_function_privilege('authenticated', 'retail.resolver_falla_del_taller(uuid,text,text,uuid)', 'execute'),
+select concat_ws(',', has_function_privilege('authenticated', 'retail.resolver_falla_del_taller(uuid,text,text,text,uuid)', 'execute'),
                       has_function_privilege('authenticated', 'retail.fn_fallas_del_taller()', 'execute'),
                       (select c.relrowsecurity from pg_class c where c.oid = 'retail.fallas_del_taller'::regclass),
                       (select count(*) from pg_policies p where p.schemaname = 'retail' and p.tablename = 'fallas_del_taller'));

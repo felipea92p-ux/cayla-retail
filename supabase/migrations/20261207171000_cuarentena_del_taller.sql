@@ -13,7 +13,9 @@
 --   3. En Producción, quien opera el Taller resuelve cada prenda (`resolver_falla_del_taller`; la lista, `fn_fallas_del_taller`):
 --        · «Se arregló»: vuelve a su stock, a donde entra lo que llega al Taller. Su costo no cambia: arreglarla es trabajo del mes del Taller.
 --        · «Dar de baja»: sale como pérdida de una prenda dañada (`cuarentena_se_boto`, la misma salida que «Se botó» en Dañadas), a lo que le
---          cuesta al Taller. La falla es del Taller, y su pérdida también.
+--          cuesta al Taller. La falla es del Taller, y su pérdida también. Y dice a dónde va: remate, por kilo, donación o destrucción, las
+--          cuatro palabras del destino de las segundas (ADR-0732); donación y destrucción, con su nota (para quién; el acta o quién la vio).
+--          Así ninguna prenda sale del Taller sin que el sistema sepa dónde quedó (Felipe 2026-12-07).
 --   4. Nada más toca esa cuarentena (`movimientos_cuarentena_del_taller_solo_fallas`): entra solo la falla, con sus filas, y sale solo el
 --      desenlace de una de ellas. Ni una caja, ni un movimiento suelto, ni una compra con prendas dañadas. Que no se vende, no se aparta y no se
 --      ajusta ya lo dicen las guardas de cualquier cuarentena (`movimientos_no_salen_de_cuarentena_a_la_clienta`,
@@ -21,7 +23,7 @@
 --
 -- CONTRATO (Liskov)
 --   PROMETE: cada prenda que vuelve al Taller por falla entra a su cuarentena con su fila, y sale de ahí una sola vez, con su desenlace: a su
---            stock o como pérdida. Lo que hay en la cuarentena del Taller es lo que su lista dice que falta resolver, ni una más ni una menos.
+--            stock, o como pérdida y con su destino. Lo que hay en la cuarentena del Taller es lo que su lista dice que falta resolver, ni una más ni una menos.
 --   ASUME:   una falla vuelve en la caja propia de «Devolver al Taller» (3c), cuya línea es la de una prenda dañada
 --            (`prendas_danadas.vuelta_item_id`); la recepción anota su entrada después de crearla (D-129), como hacen hoy las tres puertas
 --            que reciben (`confirmar_traslado`, `cerrar_traslado_con_diferencia`, `fn_sobrante_viaja`).
@@ -36,6 +38,8 @@
 --     (`movimientos_cuarentena_del_taller_solo_fallas`).
 --   · Resolver dos veces la misma prenda, o cambiar o borrar lo resuelto: `fallas_del_taller_inmutable`, con el candado de la fila.
 --   · Anotar como falla del Taller algo que no volvió por falla: la fila pide la entrada de la caja de una falla a la cuarentena de un Taller.
+--   · Una baja sin destino, un destino en una prenda que no se dio de baja, otro destino que los cuatro, o una donación o destrucción sin su
+--     nota: `fallas_del_taller_baja_con_destino`, `fallas_del_taller_destino_valido` y `fallas_del_taller_destino_con_nota`, en la tabla.
 --
 -- DECIDÍ una tabla propia para las fallas del Taller y no filas en `prendas_danadas`. DESCARTÉ reusar Dañadas: sus desenlaces son de una tienda
 -- (liquidar, donar, devolver al proveedor, sacar a arreglar afuera), los decide Existencias y no Producción, y en el Taller dos de sus caminos
@@ -54,6 +58,10 @@
 -- DECIDÍ «Dar de baja» como pérdida del Taller, a su costo. DESCARTÉ cargársela a la tienda: la 3c ya deshizo la venta y la prenda volvió al
 -- costo del Taller. SE ROMPE SI la falla resulta ser de la tienda (se manchó en el piso): igual la paga el Taller. Para eso la tienda tiene
 -- «Se botó» en Dañadas, en vez de devolverla.
+-- DECIDÍ que la baja diga a dónde va, en la fila de la prenda y con las cuatro palabras de las segundas (decisión 43). DESCARTÉ un motivo de
+-- movimiento por destino: cada motivo nuevo de `movimientos` lo tienen que conocer Pérdidas, el Kardex y el diario, y la pérdida es la misma
+-- vaya a donde vaya (lo que la prenda le cuesta al Taller). SE ROMPE SI un remate o una venta por kilo trae plata: no entra por aquí, como en
+-- las segundas (ADR-0732). La pérdida queda completa, y lo cobrado no lo anota nadie.
 -- DECIDÍ una fila por prenda. DESCARTÉ una fila con cantidad por caja: de tres que vuelven, una se arregla y dos no, y la fila tendría que
 -- partirse. SE ROMPE SI vuelve un lote entero en una caja: cien filas iguales que nadie resolvería una por una. Hoy una caja de falla lleva una
 -- prenda dañada de Dañadas, que casi siempre es una.
@@ -143,21 +151,29 @@ create table if not exists retail.fallas_del_taller (
   resuelto_por          uuid references public.personas(id),
   resuelto_en           timestamptz,
   nota                  text check (char_length(nota) <= 200),
+  destino               text,
   created_at            timestamptz not null default now(),
   unique (movimiento_entrada_id, unidad),
   constraint fallas_del_taller_resuelta_coherente check (
     (estado = 'en_cuarentena' and movimiento_salida_id is null and resuelto_por is null and resuelto_en is null and nota is null)
-    or (estado <> 'en_cuarentena' and movimiento_salida_id is not null and resuelto_por is not null and resuelto_en is not null))
+    or (estado <> 'en_cuarentena' and movimiento_salida_id is not null and resuelto_por is not null and resuelto_en is not null)),
+  -- El destino de la baja (decisión 43): los cuatro de las segundas (ADR-0732); toda baja lleva uno y nada más lo lleva; donación y
+  -- destrucción dicen para quién o el acta. En la tabla y no solo en la función: «cero estados inconsistentes», como las segundas.
+  constraint fallas_del_taller_destino_valido check (destino in ('remate', 'kilo', 'donacion', 'destruccion')),
+  constraint fallas_del_taller_baja_con_destino check ((estado = 'de_baja') = (destino is not null)),
+  constraint fallas_del_taller_destino_con_nota check (destino is null or destino in ('remate', 'kilo') or nullif(btrim(nota), '') is not null)
 );
 create unique index if not exists fallas_del_taller_salida_key on retail.fallas_del_taller (movimiento_salida_id) where movimiento_salida_id is not null;
 -- Solo la leen y la escriben funciones security definer: seguridad de filas encendida y sin políticas.
 alter table retail.fallas_del_taller enable row level security;
 comment on table retail.fallas_del_taller is
-  'ADR-0734 (3d): cada prenda que volvió al Taller por falla (la entrada de la caja de «Devolver al Taller», 3c), una fila por prenda, en la cuarentena del Taller hasta que alguien de Producción dice «Se arregló» (vuelve a su stock) o la da de baja (pérdida de prenda dañada, al costo del Taller).';
+  'ADR-0734 (3d): cada prenda que volvió al Taller por falla (la entrada de la caja de «Devolver al Taller», 3c), una fila por prenda, en la cuarentena del Taller hasta que alguien de Producción dice «Se arregló» (vuelve a su stock) o la da de baja (pérdida de prenda dañada, al costo del Taller, con su destino).';
 comment on column retail.fallas_del_taller.unidad is
   'ADR-0734 (3d): qué prenda de esa entrada es (1, 2, …, hasta las que entraron): una fila por prenda, para resolver cada una por su lado.';
 comment on column retail.fallas_del_taller.movimiento_salida_id is
   'ADR-0734 (3d): el movimiento que la sacó de la cuarentena: el movimiento interno a su stock (se_arreglo) o la salida cuarentena_se_boto (de_baja), de una prenda.';
+comment on column retail.fallas_del_taller.destino is
+  'ADR-0734 (3d, decisión 43): a dónde fue la prenda dada de baja: remate, kilo, donacion o destruccion (las palabras del destino de las segundas, ADR-0732). Solo en de_baja, y siempre en ella; donación y destrucción, con su nota (para quién; el acta o quién la vio).';
 
 -- ---------- 3. ¿Es la falla que vuelve a un Taller? ----------
 -- La entrada de una recepción (el movimiento p_movimiento, que todavía puede no existir) es una falla que vuelve a un Taller si la sede es un
@@ -329,7 +345,7 @@ end
 $$;
 
 -- ---------- 7. «Se arregló» o «Dar de baja» ----------
-create or replace function retail.resolver_falla_del_taller(p_id uuid, p_desenlace text, p_nota text, p_token uuid)
+create or replace function retail.resolver_falla_del_taller(p_id uuid, p_desenlace text, p_destino text, p_nota text, p_token uuid)
 returns jsonb
 language plpgsql
 security definer
@@ -338,11 +354,13 @@ as $$
 declare
   f retail.fallas_del_taller%rowtype;
   e retail.movimientos%rowtype;
+  v_destino text := nullif(lower(btrim(coalesce(p_destino, ''))), '');
   v_nota text := nullif(btrim(retail.fn_sin_invisibles(coalesce(p_nota, ''))), '');
   v_repetido boolean;
   v_actor uuid;
   v_mov uuid;
   v_prenda text;
+  v_a_donde text;
 begin
   if p_token is null then
     raise exception 'Falta la marca de este intento. Cierra la ventana y vuelve a abrirla.' using hint = 'falla_del_taller_sin_token';
@@ -350,8 +368,21 @@ begin
   if p_desenlace is null or p_desenlace not in ('se_arreglo', 'de_baja') then
     raise exception 'Elige si la prenda se arregló o se da de baja.' using hint = 'falla_del_taller_desenlace';
   end if;
+  -- El destino es de la baja (decisión 43), con las palabras de las segundas. La que se arregló vuelve a su stock: no va a ningún lado.
+  if p_desenlace = 'de_baja' and (v_destino is null or v_destino not in ('remate', 'kilo', 'donacion', 'destruccion')) then
+    raise exception 'Elige a dónde va: remate, por kilo, donación o destrucción.' using hint = 'falla_del_taller_destino';
+  end if;
+  if p_desenlace = 'se_arreglo' and v_destino is not null then
+    raise exception 'Una prenda que se arregló vuelve al almacén del Taller: no lleva destino.' using hint = 'falla_del_taller_destino';
+  end if;
   if char_length(v_nota) > 200 then
     raise exception 'La nota va hasta 200 letras.' using hint = 'falla_del_taller_nota_larga';
+  end if;
+  if v_nota is null and v_destino = 'donacion' then
+    raise exception 'Escribe a quién se dona.' using hint = 'falla_del_taller_destino_sin_nota';
+  end if;
+  if v_nota is null and v_destino = 'destruccion' then
+    raise exception 'Escribe el acta o quién la vio.' using hint = 'falla_del_taller_destino_sin_nota';
   end if;
 
   -- La prenda y su Taller, sin candado (no cambian nunca): para saber qué bloquear y quién puede.
@@ -368,17 +399,17 @@ begin
   perform retail.fn_bloquear_en_orden(e.ubicacion_id, array[e.variante_id]);
   perform 1 from retail.fallas_del_taller x where x.id = p_id for update;
 
-  -- El token sigue al contenido: el mismo token con otra prenda, otro desenlace u otra nota se rechaza; el mismo pedido repetido (se perdió
-  -- la respuesta, o llegó dos veces) devuelve lo hecho, sin error. Su marca se mira con la fila ya tomada (decisión 40): si el mismo pedido
-  -- llega mientras el primero guarda, espera en el candado de arriba y aquí ya la ve. Mirada antes de los candados no la veía, y el segundo
-  -- recibía «ya se resolvió» por algo que él mismo pidió (caos, 2026-12-07).
+  -- El token sigue al contenido: el mismo token con otra prenda, otro desenlace, otro destino u otra nota se rechaza; el mismo pedido
+  -- repetido (se perdió la respuesta, o llegó dos veces) devuelve lo hecho, sin error. Su marca se mira con la fila ya tomada (decisión 40):
+  -- si el mismo pedido llega mientras el primero guarda, espera en el candado de arriba y aquí ya la ve. Mirada antes de los candados no la
+  -- veía, y el segundo recibía «ya se resolvió» por algo que él mismo pidió (caos, 2026-12-07).
   v_repetido := exists (select 1 from retail.intentos_con_token i where i.operacion = 'resolver_falla_del_taller' and i.token = p_token);
-  perform retail.fn_intento_con_huella('resolver_falla_del_taller', p_token, md5(jsonb_build_array(p_id, p_desenlace, v_nota)::text));
+  perform retail.fn_intento_con_huella('resolver_falla_del_taller', p_token, md5(jsonb_build_array(p_id, p_desenlace, v_destino, v_nota)::text));
 
   f := (select x from retail.fallas_del_taller x where x.id = p_id);
   if f.estado <> 'en_cuarentena' then
     if v_repetido then
-      return jsonb_build_object('ya_registrada', true, 'id', f.id, 'estado', f.estado, 'movimiento_id', f.movimiento_salida_id);
+      return jsonb_build_object('ya_registrada', true, 'id', f.id, 'estado', f.estado, 'destino', f.destino, 'movimiento_id', f.movimiento_salida_id);
     end if;
     -- La resolvió otra persona: la pantalla cierra la confirmación y vuelve a leer la lista sola, así que no se pide recargar.
     raise exception 'Esta prenda ya se resolvió: %.',
@@ -397,35 +428,37 @@ begin
                                   retail.fn_sububicacion_por_defecto(e.ubicacion_id, 'traslado_entrada'),
                                   left('Se arregló en el Taller' || coalesce(': ' || v_nota, ''), 300), null);
   else
+    -- El destino, como lo dicen las segundas («2 a remate», «1 por kilo»), y la nota entre paréntesis.
+    v_a_donde := case v_destino when 'remate' then 'a remate' when 'kilo' then 'por kilo' when 'donacion' then 'en donación' else 'a destrucción' end;
     insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo, usuario_id, nota)
     values (e.variante_id, e.ubicacion_id, e.sububicacion_id, 'salida', 1, 'cuarentena_se_boto', v_actor,
-            left('Falla sin arreglo: se dio de baja en el Taller' || coalesce(': ' || v_nota, ''), 300))
+            left('Falla sin arreglo: se dio de baja en el Taller, ' || v_a_donde || coalesce(' (' || v_nota || ')', ''), 300))
     returning id into v_mov;
     perform retail.fn_aplicar_movimiento(v_mov);
   end if;
 
   update retail.fallas_del_taller
-     set estado = p_desenlace, movimiento_salida_id = v_mov, resuelto_por = v_actor, resuelto_en = now(), nota = v_nota
+     set estado = p_desenlace, movimiento_salida_id = v_mov, resuelto_por = v_actor, resuelto_en = now(), nota = v_nota, destino = v_destino
    where id = p_id;
 
-  -- Actividad (ADR-0207), sin montos: la baja es una pérdida y se dice quién la decidió. Si falla, igual queda.
+  -- Actividad (ADR-0207), sin montos: la baja es una pérdida y se dice quién la decidió y a dónde fue. Si falla, igual queda.
   if p_desenlace = 'de_baja' then
     v_prenda := (select p.referencia from retail.variantes v join retail.productos p on p.id = v.producto_id where v.id = e.variante_id);
     begin
       perform retail.fn_actividad_anotar('produccion', 'falla_dada_de_baja',
-                                         left('dio de baja en el Taller una prenda con falla: ' || coalesce(v_prenda, 'una prenda'), 300),
+                                         left('dio de baja en el Taller una prenda con falla, ' || v_a_donde || ': ' || coalesce(v_prenda, 'una prenda'), 300),
                                          v_actor, retail.fn_actividad_terminal_ahora(), e.ubicacion_id, null, 'fallas_del_taller', p_id::text,
-                                         now(), jsonb_build_object('falla_id', p_id, 'movimiento_id', v_mov, 'nota', v_nota), 'vivo');
+                                         now(), jsonb_build_object('falla_id', p_id, 'movimiento_id', v_mov, 'destino', v_destino, 'nota', v_nota), 'vivo');
     exception when others then
       raise warning 'actividad: no se anotó la baja de la falla del Taller % (%)', p_id, sqlerrm;
     end;
   end if;
 
-  return jsonb_build_object('ya_registrada', false, 'id', p_id, 'estado', p_desenlace, 'movimiento_id', v_mov);
+  return jsonb_build_object('ya_registrada', false, 'id', p_id, 'estado', p_desenlace, 'destino', v_destino, 'movimiento_id', v_mov);
 end
 $$;
-comment on function retail.resolver_falla_del_taller(uuid, text, text, uuid) is
-  'ADR-0734 (3d): el desenlace de una prenda con falla en la cuarentena del Taller. se_arreglo: vuelve a su stock (movimiento interno); de_baja: sale como pérdida de prenda dañada (cuarentena_se_boto), al costo del Taller. Necesita Producción y operar ese Taller, quién lo hace y una marca de intento.';
+comment on function retail.resolver_falla_del_taller(uuid, text, text, text, uuid) is
+  'ADR-0734 (3d): el desenlace de una prenda con falla en la cuarentena del Taller. se_arreglo: vuelve a su stock (movimiento interno), sin destino; de_baja: sale como pérdida de prenda dañada (cuarentena_se_boto), al costo del Taller, con su destino (remate, kilo, donacion o destruccion, como las segundas; donación y destrucción, con su nota). Necesita Producción y operar ese Taller, quién lo hace y una marca de intento.';
 
 -- ---------- 8. La lista del Taller ----------
 -- Las prendas con falla que esperan en la cuarentena de los Talleres que esta cuenta ve, de la más antigua a la más nueva (las de una misma
@@ -489,8 +522,8 @@ revoke all on function retail.fn_falla_entra_a_la_cuarentena_del_taller() from p
 revoke all on function retail.fn_falla_queda_anotada_en_el_taller() from public, anon, authenticated;
 revoke all on function retail.fn_cuarentena_del_taller_solo_fallas() from public, anon, authenticated;
 -- Las dos de la pantalla: con sesión.
-revoke all on function retail.resolver_falla_del_taller(uuid, text, text, uuid) from public, anon;
-grant execute on function retail.resolver_falla_del_taller(uuid, text, text, uuid) to authenticated;
+revoke all on function retail.resolver_falla_del_taller(uuid, text, text, text, uuid) from public, anon;
+grant execute on function retail.resolver_falla_del_taller(uuid, text, text, text, uuid) to authenticated;
 revoke all on function retail.fn_fallas_del_taller() from public, anon;
 grant execute on function retail.fn_fallas_del_taller() to authenticated;
 

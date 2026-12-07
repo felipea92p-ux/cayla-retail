@@ -10,7 +10,7 @@
   migración `20261205151000_lineas_del_balance.sql` y prueba `pnpm pruebas:lineas-del-balance`, también sin pegar. La actividad 4 (el consolidado
   quita el margen del Taller en las prendas que las tiendas no vendieron, decisiones 31 a 34) está construida y probada en local: migración
   `20261205152000_margen_del_taller_sin_vender.sql` y prueba `pnpm pruebas:margen-sin-vender`, sin pegar. La parte 3d (la cuarentena del Taller,
-  elegida por Felipe el 2026-12-05, decisiones 35 a 41) también: migración `20261207171000_cuarentena_del_taller.sql`, prueba
+  elegida por Felipe el 2026-12-05, decisiones 35 a 43) también: migración `20261207171000_cuarentena_del_taller.sql`, prueba
   `pnpm pruebas:cuarentena-del-taller` y su lista en Producción ▸ Órdenes, sin pegar. La 3c se pega con ella, en la misma ventana.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000`,
   `20261205152000` (la de la actividad 4) y `20261207171000` (la de la 3d) (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
@@ -552,7 +552,8 @@ Producción diga «Se arregló» o la dé de baja (`20261207171000_cuarentena_de
     Taller.
   - «Dar de baja» la saca como prenda dañada que se botó (`cuarentena_se_boto`, la misma salida que «Se botó» en Dañadas), a lo que le cuesta
     al Taller. Pérdidas la cuenta como dañada, el estado de resultados le resta su costo al Taller y a CAYLA, y el balance lo explica.
-  - La nota es opcional en los dos: lo que tiene la prenda ya lo dijo la tienda.
+  - La nota es opcional en los dos: lo que tiene la prenda ya lo dijo la tienda. Desde la decisión 43, una baja que va a donación o a
+    destrucción pide la suya (para quién; el acta o quién la vio), como las segundas.
 - DESCARTÉ:
   - Cargarle la baja a la tienda. La 3c ya deshizo la venta, y la prenda volvió al costo del Taller.
   - Sumarle el arreglo al costo de la prenda. No hay un dato de cuánto costó: el hilo y la hora de la costurera ya están en el mes del Taller.
@@ -616,6 +617,30 @@ Producción diga «Se arregló» o la dé de baja (`20261207171000_cuarentena_de
 - SE ROMPE SI ver los costos se separa de ver Producción (un integrante del Taller que arregla y no debe ver costos): la lista mostraría la
   cifra igual. Está escrito junto a la función, para que ese cambio también la tape aquí.
 
+**43. «Dar de baja» anota a dónde va la prenda, con los cuatro destinos de las segundas (Felipe, 2026-12-07: «La baja anota su destino»).**
+- DECIDÍ:
+  - La confirmación de la baja pide «A dónde va»: remate, por kilo, donación o destrucción, las mismas cuatro palabras y el mismo orden que el
+    destino de las segundas de una orden (ADR-0732). Una prenda que no se arregla y la que sale fallada de una orden terminan en el mismo lugar,
+    y se dicen igual.
+  - Como en las segundas, la donación pide para quién y la destrucción, el acta o quién la vio; en remate y por kilo la nota es opcional. La
+    caja de la nota cambia su título, su pie y su ejemplo según el destino, con el ejemplo dicho para una prenda («Ej. al reciclador del
+    mercado», sin los «3 kg» de un lote).
+  - El destino vive en la fila de la prenda (`fallas_del_taller.destino`) y lo cuidan tres reglas de la tabla, aun saltándose la función: toda
+    baja lleva uno y nada más lo lleva (`fallas_del_taller_baja_con_destino`), solo los cuatro (`fallas_del_taller_destino_valido`), y la
+    donación o la destrucción con su nota (`fallas_del_taller_destino_con_nota`).
+  - La salida sigue siendo `cuarentena_se_boto`, a lo que la prenda le cuesta al Taller (decisión 39). El destino va en la nota del movimiento
+    («Falla sin arreglo: se dio de baja en el Taller, por kilo (al reciclador del mercado)»), en la actividad de Producción y en lo que
+    responde la función. Entra en la huella del intento: el mismo intento con otro destino se rechaza.
+  - «Se arregló» no lleva destino: la prenda vuelve al almacén del Taller. Su confirmación queda igual que antes.
+- DESCARTÉ:
+  - Un motivo de movimiento por destino (`cuarentena_a_remate`…). Cada motivo nuevo lo tienen que conocer Pérdidas, el Kardex y el diario, y la
+    pérdida es la misma vaya a donde vaya.
+  - Anotarlo en la tabla de las segundas (`produccion_segundas_destinos`). Allí se cuentan cantidades contra una orden; una falla es una prenda
+    que ya tiene su fila.
+  - Pedirlo después, en otra pantalla. La prenda sale de la cuarentena con la baja: después, nadie volvería a mirarla.
+- SE ROMPE SI un remate o una venta por kilo trae plata: no entra por aquí, igual que en las segundas. La pérdida queda completa y lo cobrado no
+  lo anota nadie. Si un día se cobra seguido, es un ingreso del Taller que pide su propia pantalla, no una nota.
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -671,6 +696,9 @@ Desde la 3d:
 - Resolver dos veces la misma prenda, o cambiar o borrar lo resuelto: `fallas_del_taller_inmutable`, con el candado de la fila.
 - Anotar como falla del Taller algo que no volvió por falla: la fila pide la entrada de la caja de una falla a la cuarentena de un Taller.
 - Leer o escribir `fallas_del_taller` por fuera: RLS sin políticas, y `revoke` de las funciones de adentro y de los disparadores.
+- Una baja sin destino, un destino en una prenda que no se dio de baja, otro destino que los cuatro, o una donación o una destrucción sin su
+  nota (decisión 43): `fallas_del_taller_baja_con_destino`, `fallas_del_taller_destino_valido` y `fallas_del_taller_destino_con_nota`, en la
+  tabla.
 
 ## Lo que no hace
 
@@ -699,7 +727,7 @@ Desde la 3d:
 - **No le pone Dañadas al Taller.** La prenda entra a su stock, para arreglarla y volver a mandarla, o darla de baja. En el Taller nada la
   distingue de una buena: en producción el Taller no tiene ningún lugar, ni cuarentena (2026-12-04), así que entra sin lugar, como todo su
   stock, y Dañadas no se puede usar ahí. Si el Taller la vuelve a mandar sin arreglar, la tienda la recibe y le paga su precio otra vez. Felipe
-  eligió una cuarentena del Taller (2026-12-05): la construyó la 3d (decisiones 35 a 41), y con ella la falla entra a esa cuarentena y no al
+  eligió una cuarentena del Taller (2026-12-05): la construyó la 3d (decisiones 35 a 43), y con ella la falla entra a esa cuarentena y no al
   stock. La 3c no se pega sin ella.
 - **No deshace lo que no llegó.** Es merma del traslado en la tienda, como en toda caja.
 - **No devuelve lo que no se vende.** Es la actividad 7.
@@ -735,6 +763,7 @@ Lo de abajo es lo principal; la lista entera, con su porqué, está en el encabe
 - **No pasa a la cuarentena lo que un Taller recibió por falla antes de la 3d.** Se queda en su stock. En producción no hay nada así (la 3c no
   está pegada), y moverlo sería justo lo que la regla rechaza.
 - **No le pone Dañadas al Taller** (decisión 35).
+- **No anota lo que se cobra en un remate o por kilo** (decisión 43). La baja es pérdida completa, como en las segundas.
 
 ## Choque con el PR #2098 (ADR-0735)
 
@@ -947,7 +976,7 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - `/milimetro auditar`, a 1440 y 375 px, en claro y en oscuro: 0 graves, 0 medias y 0 leves del cambio
   (`docs/milimetro/auditorias/2026-12-07-margen-taller-sin-vender.md`).
 
-**La 3d: `pnpm pruebas:cuarentena-del-taller`, 46 casos en 10 bloques.** Cubren:
+**La 3d: `pnpm pruebas:cuarentena-del-taller`, 49 casos en 10 bloques.** Cubren:
 - El Taller no tenía cuarentena y nace con la primera falla. Las 2 prendas de una caja entran a la cuarentena y no al stock, cada una con su fila
   («1 de 2», «2 de 2»). La lista de Producción las muestra con la prenda, la tienda, el número de la caja, lo que dijo la tienda y lo que le
   costó al Taller (18).
@@ -956,8 +985,11 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - «Se arregló»: vuelve al stock, la fila queda firmada, el movimiento es interno, el costo no cambia y la prenda ya puede viajar.
 - «Dar de baja»: sale como dañada que se botó. El Taller pierde 18 (lo que le costó), CAYLA lo mismo, el balance lo explica y queda en la
   actividad de Producción, sin montos. Lo que la lista decía que perdía es lo que pierde (decisión 42).
-- El mismo intento dos veces responde lo mismo, y la marca se mira con la prenda ya tomada (decisión 40). Con otra nota se rechaza, y cada
-  error tiene su frase.
+- La baja anota su destino (decisión 43): la fila, la nota del movimiento, la actividad y la respuesta dicen a dónde fue. Una baja sin destino
+  o con otro, un arreglo con destino y una donación o una destrucción sin su nota se rechazan, cada uno con su frase, y la tabla tampoco los
+  guarda si alguien se salta la función.
+- El mismo intento dos veces responde lo mismo, y la marca se mira con la prenda ya tomada (decisión 40). Con otra nota o con otro destino se
+  rechaza, y cada error tiene su frase.
 - La fila no cambia ni se borra, no nace de otra entrada ni dos veces, y un movimiento no resuelve dos filas.
 - Lo contado de más entra al stock y no es falla. Lo recibido con diferencia entra a la cuarentena por lo que llegó.
 - Los permisos. Sin Producción, 42501. En otra sede, 42501, y la lista no muestra el Taller. Sin responsable, 42501 con su frase. De turno en el
@@ -977,7 +1009,10 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - sin la marca del intento: bloque 5;
 - la marca mirada antes de los candados, como nació: el caso de la decisión 40, en el bloque 5;
 - la lista sin lo que costó la prenda, como nació: los tres casos de la decisión 42, en los bloques 1, 4 y 8;
-- la regla con el filtro ancho («tiene sububicación»): el caso 10, con «pending trigger events» (41 de 42).
+- la regla con el filtro ancho («tiene sububicación»): el caso 10, con «pending trigger events» (41 de 42);
+- la tabla sin las tres reglas del destino (decisión 43): el caso que se las salta, en el bloque 6, y el estante que deja escrito (47 de 49);
+- el destino fuera de la huella del intento: «el mismo intento con otro destino se rechaza», en el bloque 4 (47 de 49; cae también «se pega dos
+  veces», porque la función ya no es la del archivo).
 
 **La suite completa encontró dos huecos de la 3d** (547 pruebas en cuatro bases locales, 2026-12-07):
 - Con el filtro ancho de la regla (decisión 37) se caían 9 pruebas de otros módulos: bajar-en-mano, las tres de Frescura, club-avisos,
@@ -1009,6 +1044,12 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - La baja dice su cifra (decisión 42): «Sale del Taller como pérdida de S/ 23.76.», lo que da `fn_costo_en` para esa prenda en la base
   local, y «de S/ 22.29.» para la otra. Cabe en una línea a 1440 y a 375 px (300 de 325 px; con S/ 1,234.50 serían 319), y la cifra
   no se parte de su «S/». «Se arregló» dice lo mismo que antes. Nada se guardó: la base quedó igual a su foto.
+- La baja pide a dónde va (decisión 43), a 375 px. Al abrirla, «A dónde va» es lo que sigue y la nota dice «Opcional», sin ejemplo. Tocar «Dar
+  de baja» sin elegir no manda nada a la base y dice «Falta: A dónde va». Con «Donación», la nota pasa a «Para quién», se pide y es lo que
+  sigue; con «Destrucción», «Acta o quién la vio». Los cuatro ejemplos caben en la caja (el más largo, 222 de 299 px). Una baja «Por kilo»
+  con la nota «  al reciclador del mercado  » dejó en la base la fila con `kilo` y la nota sin espacios, el movimiento «…se dio de baja en el
+  Taller, por kilo (al reciclador del mercado)» y la actividad «…por kilo: Blusa Emma»; el foco volvió a la misma fila, donde quedaba la otra
+  igual. «Se arregló» sigue sin destino y con «Nota (opcional)». La base volvió a su foto.
 
 ## SQL para producción
 
@@ -1100,7 +1141,7 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
    al final. La 3b no hace falta: aborta entera sin cambiar nada, porque su ancla ya no está.
 4. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
 
-**La 3d (`20261207171000`, decisiones 35 a 41).**
+**La 3d (`20261207171000`, decisiones 35 a 43).**
 1. **El orden.**
    - Va después de la actividad 4 (`20261205152000`) y en la misma ventana que la 3c (`20261205003000`), que no se pega sin ella. Lee la caja de
      la falla que arma la 3c (`prendas_danadas.vuelta_item_id`).

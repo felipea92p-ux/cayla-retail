@@ -120,3 +120,15 @@ el repo, la terminó en 3 toques (el mínimo) y sin errores. Encontró dos cosas
 animaciones apagadas, lo de fábrica, el aviso de éxito se borra antes de verse cuando la base responde rápido y la pantalla se refresca.
 Es de una pieza de todo el ERP y va en su propia sesión. La segunda: dos prendas iguales de la misma caja salen en dos filas idénticas con
 «1 de 2» y «2 de 2», y no supo cuál elegir. Juntarlas en una fila espera el OK de Felipe.
+
+## 2026-12-07 (Opción A, 3d: lo que Felipe eligió después de /formidable)
+Qué hice: dos de las tres cosas que Felipe eligió. Las prendas que se verían idénticas van en una fila que dice «2 iguales», y sus botones
+resuelven una. Y «Dar de baja» anota a dónde va la prenda: remate, por kilo, donación o destrucción, los mismos cuatro destinos que las segundas
+de una orden. La donación pide para quién y la destrucción, el acta o quién la vio (ADR-0734, decisión 43). La tercera, que la baja se frene si
+el costo cambió mientras la hoja estaba abierta, es lo que sigue.
+Por qué así: una prenda que no se arregla y una segunda que sale fallada de una orden terminan en el mismo lugar, así que se dicen igual y piden
+lo mismo. El destino vive en la fila de la prenda, cuidado por tres reglas de la tabla, y no en un motivo de movimiento nuevo: la pérdida es la
+misma vaya a donde vaya, y un motivo nuevo lo tendrían que aprender Pérdidas, el Kardex y el diario.
+Felipe se lleva: 49 casos en Postgres, con dos mutaciones nuevas que se ponen en rojo, y las pruebas de la pantalla. A 375 px, una baja «Por
+kilo» dejó en la base el destino, la nota sin espacios de más, y el movimiento y la actividad que lo dicen; sin destino, el botón no manda nada y
+dice qué falta. Lo que se cobre en un remate o por kilo no entra por aquí, igual que en las segundas.

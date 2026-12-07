@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { DESTINOS_SEGUNDA, MAX_NOTA_DESTINO, pideNota, type DestinoSegunda } from "./destino-segundas-reglas";
 import { sePuedeConfirmar, siguienteDe } from "./guia-campos";
+import { huellaDe } from "./intento-reglas";
 import {
+  BORRADOR_DESENLACE_VACIO,
+  MAX_NOTA_FALLA,
+  cajaDeNota,
   camposDeResolver,
   cuantasIguales,
   delTaller,
   detalleDeLasFallas,
+  envioDeResolver,
   filasDeFallas,
   filaTrasResolver,
   leerFallas,
   loQueTiene,
   nombreDeLaFalla,
+  problemasDelDesenlace,
   textosDelDesenlace,
   tituloDeLasFallas,
   trasElError,
@@ -189,14 +196,107 @@ describe("después de responder la base", () => {
   });
 });
 
+// Cada destino de las segundas, y «todavía ninguno».
+const DESTINOS: (DestinoSegunda | null)[] = [null, ...DESTINOS_SEGUNDA.map((d) => d.valor)];
+
 describe("camposDeResolver", () => {
-  it("la guía deja confirmar lo mismo que la base: solo con quién lo anota", () => {
-    for (const responsableListo of [true, false]) expect(sePuedeConfirmar(camposDeResolver({ responsableListo }))).toBe(responsableListo);
+  it("el arreglo pide solo quién lo anota y deja confirmar lo mismo que la base; la nota nunca se pide", () => {
+    for (const responsableListo of [true, false]) {
+      const campos = camposDeResolver({ desenlace: "se_arreglo", borrador: BORRADOR_DESENLACE_VACIO, responsableListo });
+      expect(campos.map((c) => c.id)).toEqual(["quien"]);
+      expect(sePuedeConfirmar(campos)).toBe(responsableListo);
+    }
+    expect(siguienteDe(camposDeResolver({ desenlace: "se_arreglo", borrador: BORRADOR_DESENLACE_VACIO, responsableListo: false }))?.id).toBe("quien");
   });
 
-  it("sin responsable, lo que sigue es elegirlo; la nota nunca se pide", () => {
-    expect(siguienteDe(camposDeResolver({ responsableListo: false }))?.id).toBe("quien");
-    expect(camposDeResolver({ responsableListo: true }).map((c) => c.id)).toEqual(["quien"]);
+  it("la baja pide a dónde va, la nota y quién lo anota, en el orden de la hoja: lo primero que sigue es el destino (decisión 43)", () => {
+    const campos = camposDeResolver({ desenlace: "de_baja", borrador: BORRADOR_DESENLACE_VACIO, responsableListo: false });
+    expect(campos.map((c) => c.id)).toEqual(["destino", "nota", "quien"]);
+    expect(siguienteDe(campos)?.id).toBe("destino");
+    expect(campos[0].pendiente).toBe("Elige a dónde va.");
+  });
+
+  it("la baja deja confirmar lo mismo que la base: con destino, con la nota si el destino la pide y con responsable", () => {
+    for (const destino of DESTINOS)
+      for (const nota of ["", "   ", "Parroquia San José"])
+        for (const responsableListo of [true, false]) {
+          const laBaseAcepta = destino !== null && (!pideNota(destino) || nota.trim() !== "") && responsableListo;
+          expect(sePuedeConfirmar(camposDeResolver({ desenlace: "de_baja", borrador: { destino, nota }, responsableListo }))).toBe(laBaseAcepta);
+        }
+  });
+
+  it("requerido y sin hacer, justo donde hay un problema; la nota de remate o por kilo no se pide pero cuenta al escribirla", () => {
+    for (const destino of DESTINOS)
+      for (const nota of ["", "feria"]) {
+        const borrador = { destino, nota };
+        const p = problemasDelDesenlace("de_baja", borrador);
+        const campos = camposDeResolver({ desenlace: "de_baja", borrador, responsableListo: true });
+        const falta = (id: string) => campos.some((c) => c.id === id && c.requerido && !c.hecho);
+        expect(falta("destino")).toBe(p.destino !== null);
+        expect(falta("nota")).toBe(p.nota !== null);
+        expect(campos.find((c) => c.id === "nota")?.hecho).toBe(p.nota === null && nota !== "");
+      }
+  });
+});
+
+describe("problemasDelDesenlace", () => {
+  it("la nota falta justo en los destinos donde las segundas la piden, dicho para una prenda", () => {
+    for (const { valor } of DESTINOS_SEGUNDA) expect(problemasDelDesenlace("de_baja", { destino: valor, nota: "  " }).nota !== null).toBe(pideNota(valor));
+    expect(problemasDelDesenlace("de_baja", { destino: "donacion", nota: "" }).nota).toBe("Escribe a quién se dona.");
+    expect(problemasDelDesenlace("de_baja", { destino: "destruccion", nota: "" }).nota).toBe("Escribe el acta o quién la vio.");
+    // Sin destino, falta el destino; la nota todavía no se sabe si se pide.
+    expect(problemasDelDesenlace("de_baja", BORRADOR_DESENLACE_VACIO)).toEqual({ destino: "Elige a dónde va.", nota: null });
+  });
+
+  it("al arreglo no le falta nada: no lleva destino y su nota es opcional", () => {
+    for (const destino of DESTINOS) expect(problemasDelDesenlace("se_arreglo", { destino, nota: "" })).toEqual({ destino: null, nota: null });
+  });
+});
+
+describe("cajaDeNota", () => {
+  it("el arreglo deja la caja de siempre", () => {
+    expect(cajaDeNota("se_arreglo", null)).toEqual({ etiqueta: "Nota (opcional)", pie: null, ejemplo: "" });
+  });
+
+  it("en la baja, el título, el pie y el ejemplo siguen al destino, como en las segundas; sin destino, sin ejemplo", () => {
+    expect(cajaDeNota("de_baja", null)).toEqual({ etiqueta: "Nota", pie: "Opcional", ejemplo: "" });
+    expect(cajaDeNota("de_baja", "remate")).toEqual({ etiqueta: "Nota", pie: "Opcional", ejemplo: "Ej. feria del sábado en el Taller" });
+    expect(cajaDeNota("de_baja", "donacion")).toEqual({ etiqueta: "Para quién", pie: "Se pide, hasta 200 letras", ejemplo: "Ej. Parroquia San José" });
+    expect(cajaDeNota("de_baja", "destruccion")).toEqual({ etiqueta: "Acta o quién la vio", pie: "Se pide, hasta 200 letras", ejemplo: "Ej. acta 12, la vio la encargada" });
+  });
+
+  // A 375 px la caja de la nota deja 299 px y el ejemplo más largo (33 letras) mide 222 (medido en el navegador, 2026-12-07): el tope de 34
+  // letras deja aire para una letra más ancha.
+  it("cada destino tiene su propio ejemplo, de una prenda (por kilo, sin «kg»), y uno que cabe en la caja del celular", () => {
+    const ejemplos = DESTINOS_SEGUNDA.map((d) => cajaDeNota("de_baja", d.valor).ejemplo);
+    expect(ejemplos.every((e) => e.startsWith("Ej. "))).toBe(true);
+    expect(new Set(ejemplos).size).toBe(ejemplos.length);
+    expect(ejemplos.join(" ")).not.toMatch(/\bkg\b/);
+    for (const e of ejemplos) expect(e.length).toBeLessThanOrEqual(34);
+    // El mismo destino, el mismo ejemplo: nada al azar.
+    expect(cajaDeNota("de_baja", "kilo")).toEqual(cajaDeNota("de_baja", "kilo"));
+  });
+
+  it("el tope de la nota es el que dice su pie", () => {
+    expect(MAX_NOTA_FALLA).toBe(MAX_NOTA_DESTINO);
+  });
+});
+
+describe("envioDeResolver", () => {
+  it("la baja manda su destino y la nota limpia; el arreglo nunca manda destino", () => {
+    expect(envioDeResolver("f1", "de_baja", { destino: "kilo", nota: "  al reciclador  " })).toEqual({
+      p_id: "f1",
+      p_desenlace: "de_baja",
+      p_destino: "kilo",
+      p_nota: "al reciclador",
+    });
+    expect(envioDeResolver("f1", "se_arreglo", { destino: "kilo", nota: "   " })).toEqual({ p_id: "f1", p_desenlace: "se_arreglo", p_destino: null, p_nota: null });
+  });
+
+  it("es la huella del intento: otro destino es otro envío; los espacios de más, el mismo", () => {
+    const a = huellaDe(envioDeResolver("f1", "de_baja", { destino: "remate", nota: "feria" }));
+    expect(huellaDe(envioDeResolver("f1", "de_baja", { destino: "remate", nota: " feria " }))).toBe(a);
+    expect(huellaDe(envioDeResolver("f1", "de_baja", { destino: "kilo", nota: "feria" }))).not.toBe(a);
   });
 });
 

@@ -271,7 +271,7 @@ export const GUIA_PROD_ORDENES: Guia = {
       // Solo si hay prendas con falla: sin el aviso, no hay nada que abrir y el toque no espera ni avisa.
       preparar: [{ tipo: "clic", ancla: "prod-ordenes.fallas-revisar", siEsta: true }],
       titulo: "Qué pasó con cada una",
-      texto: "Cada prenda dice qué anotó la tienda. «Se arregló» la devuelve al almacén del Taller, lista para enviar; «Dar de baja» la saca como pérdida. Las dos piden confirmar y quién lo anota. En la demo no tocamos ninguna.",
+      texto: "Cada prenda dice qué anotó la tienda. «Se arregló» la devuelve al almacén del Taller, lista para enviar; «Dar de baja» la saca como pérdida y te pide a dónde va: remate, por kilo, donación o destrucción. Las dos piden confirmar y quién lo anota. En la demo no tocamos ninguna.",
     },
     {
       id: "borrador",

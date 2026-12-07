@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type RefObject } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Layers, MapPin } from "lucide-react";
 import { ComboResponsable } from "@/components/ComboResponsable";
@@ -11,20 +11,26 @@ import { avisar } from "@/components/ui/Avisos";
 import { Boton, CampoTexto } from "@/components/ui/campos";
 import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
 import { LineaDeDatos } from "@/components/ui/LineaDeDatos";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, campoEtiqueta } from "@/components/ui/Modal";
 import { Vacio } from "@/components/ui/Vacio";
 import { MiniaturaPrenda, categoriaDe } from "@/components/ui/PrendaCelda";
+import { DESTINOS_SEGUNDA } from "@/lib/destino-segundas-reglas";
 import { esRespuestaIncierta, traducirError } from "@/lib/error-escritura";
 import {
+  BORRADOR_DESENLACE_VACIO,
+  MAX_NOTA_FALLA,
+  cajaDeNota,
   camposDeResolver,
   cuantasIguales,
   detalleDeLasFallas,
+  envioDeResolver,
   filasDeFallas,
   filaTrasResolver,
   nombreDeLaFalla,
   textosDelDesenlace,
   tituloDeLasFallas,
   trasElError,
+  type BorradorDesenlace,
   type Desenlace,
   type FallaDelTaller,
 } from "@/lib/fallas-del-taller-reglas";
@@ -42,6 +48,7 @@ import { useResponsable, type ControlResponsable } from "@/lib/useResponsable";
 // anotó y los dos botones dicen lo que pasa. Toda escritura es `retail.resolver_falla_del_taller` (firma con el responsable, un token que sigue
 // a lo que se manda, el candado de la prenda); si otra persona la resolvió antes, la base lo dice y la lista se vuelve a leer. Un error se
 // dice dentro de la confirmación, junto al botón que se tocó, y al cerrarla el foco vuelve a la lista (ficha al milímetro, 2026-12-07).
+// La baja dice a dónde va la prenda, con los mismos cuatro destinos y la misma nota que las segundas de una orden (decisión 43, ADR-0732).
 
 /** Todavía no está en los tipos generados de la base (`packages/database`): entra con `datos:generar:produccion` al pegarse la 3d. */
 const RPC_RESOLVER_FALLA = "resolver_falla_del_taller";
@@ -234,18 +241,22 @@ function ConfirmarDesenlace({
 }) {
   const router = useRouter();
   // El token sigue a lo que se manda (`marcaPara`): el mismo toque repetido tras un corte lleva el mismo token y la base devuelve lo que ya
-  // guardó; con otra nota es otro intento. La base resuelve una prenda una sola vez, así que nada se anota dos veces.
+  // guardó; con otro destino u otra nota es otro intento. La base resuelve una prenda una sola vez, así que nada se anota dos veces.
   const marca = useRef<Marca | null>(null);
   // Dos toques en el mismo instante, antes de que el botón alcance a decir «Guardando…», mandan un solo pedido (caos, 2026-12-07).
   const enviando = useRef(false);
-  const [nota, setNota] = useState("");
+  const [borrador, setBorrador] = useState<BorradorDesenlace>(BORRADOR_DESENLACE_VACIO);
+  const cambiar = (cambio: Partial<BorradorDesenlace>) => setBorrador((b) => ({ ...b, ...cambio }));
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Se cortó la conexión y no se sabe si llegó: hasta saberlo, solo se reenvía lo mismo (como toda pantalla con token, ADR-0410).
   const [incierto, setIncierto] = useState(false);
-  const guia = useGuiaCampos(camposDeResolver({ responsableListo: responsable.listo }));
+  const guia = useGuiaCampos(camposDeResolver({ desenlace, borrador, responsableListo: responsable.listo }));
   // La baja dice cuánto pierde el Taller (lo que la prenda le cuesta): quien ve esta lista ve los costos de la orden (Felipe 2026-12-07).
   const textos = textosDelDesenlace(desenlace, falla, iguales);
+  // En la baja, el título, el pie y el ejemplo de la nota siguen al destino elegido (como en las segundas).
+  const caja = cajaDeNota(desenlace, borrador.destino);
+  const idDestino = useId();
   const nombre = nombreDeLaFalla(falla);
   const quieto = cargando || incierto;
 
@@ -260,12 +271,12 @@ function ConfirmarDesenlace({
   }
 
   async function guardar(cerrar: () => void) {
-    const notaLimpia = nota.trim() || null;
-    marca.current = marcaPara(marca.current, huellaDe([falla.id, desenlace, notaLimpia]), () => crypto.randomUUID());
+    const envio = envioDeResolver(falla.id, desenlace, borrador);
+    marca.current = marcaPara(marca.current, huellaDe(envio), () => crypto.randomUUID());
     setCargando(true);
     setError(null);
     const { error: fallo } = await firmar(
-      createClient().rpc(RPC_RESOLVER_FALLA as never, { p_id: falla.id, p_desenlace: desenlace, p_nota: notaLimpia, p_token: marca.current.token } as never),
+      createClient().rpc(RPC_RESOLVER_FALLA as never, { ...envio, p_token: marca.current.token } as never),
       responsable.firma(),
     );
     responsable.despues(fallo);
@@ -299,7 +310,38 @@ function ConfirmarDesenlace({
           }}
         >
           <p className="text-sm text-secundario">{textos.consecuencia}</p>
-          <CampoTexto etiqueta="Nota (opcional)" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} disabled={quieto} />
+          {desenlace === "de_baja" && (
+            <CampoGuiado id="destino" guia={guia} className="space-y-2">
+              <span id={`${idDestino}-titulo`} className={campoEtiqueta}>
+                {guia.etiqueta("destino", "A dónde va")}
+              </span>
+              <div role="group" aria-labelledby={`${idDestino}-titulo`} className="flex flex-wrap gap-2">
+                {DESTINOS_SEGUNDA.map((d) => (
+                  <button
+                    key={d.valor}
+                    type="button"
+                    className="pildora-cayla"
+                    aria-pressed={borrador.destino === d.valor}
+                    disabled={quieto}
+                    onClick={() => cambiar({ destino: d.valor })}
+                  >
+                    {d.texto}
+                  </button>
+                ))}
+              </div>
+            </CampoGuiado>
+          )}
+          <CampoGuiado id="nota" guia={guia}>
+            <CampoTexto
+              etiqueta={guia.etiqueta("nota", caja.etiqueta)}
+              pie={caja.pie ?? undefined}
+              placeholder={caja.ejemplo || undefined}
+              value={borrador.nota}
+              onChange={(e) => cambiar({ nota: e.target.value })}
+              maxLength={MAX_NOTA_FALLA}
+              disabled={quieto}
+            />
+          </CampoGuiado>
           <CampoGuiado id="quien" guia={guia}>
             <ComboResponsable control={responsable} deshabilitado={quieto} compacto />
           </CampoGuiado>
