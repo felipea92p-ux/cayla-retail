@@ -72,14 +72,33 @@ describe("punto de equilibrio (la regla de F5) y el día en que se cubre", () =>
   });
 
   it("sin ventas o sin margen no hay punto de equilibrio", () => {
-    expect(equilibrio({ ventas: 0, margen: 0, gastos: 100 }, 30)).toBeNull();
-    expect(equilibrio({ ventas: 1000, margen: -10, gastos: 100 }, 30)).toBeNull();
+    expect(equilibrio({ ventas: 0, margen: 0, gastos: 100, detalleGastos: [] }, 30)).toBeNull();
+    expect(equilibrio({ ventas: 1000, margen: -10, gastos: 100, detalleGastos: [] }, 30)).toBeNull();
     expect(equilibrio(undefined, 30)).toBeNull();
     // Gastos en cero, o solo un sobrante de caja: no hay con qué medir (antes decía «cubre desde el día 1»; auditoría v3, hallazgo 1).
-    expect(equilibrio({ ventas: 1000, margen: 500, gastos: -20 }, 30)).toBeNull();
+    expect(equilibrio({ ventas: 1000, margen: 500, gastos: -20, detalleGastos: [] }, 30)).toBeNull();
     expect(equilibrio({ ventas: 1000, margen: 500, gastos: -20, detalleGastos: [{ cuenta: "6599", nombre: "Diferencias de caja", monto: -20 }] }, 30)).toBeNull();
     // Un sobrante sobre gastos reales sigue contando: cubre desde el día 1.
     expect(equilibrio({ ventas: 1000, margen: 500, gastos: -20, detalleGastos: [{ cuenta: "63", nombre: "Alquiler", monto: 100 }, { cuenta: "6599", nombre: "Diferencias de caja", monto: -120 }] }, 30)?.dia).toBe(1);
+  });
+
+  // Felipe 2026-12-07: las prendas que aparecieron (6959) no cuentan, como en Ganancias y pérdidas y en «¿Qué pasa si…?». El sobrante de caja (6599) sí, como arriba.
+  it("las prendas que aparecieron no bajan lo que hay que vender", () => {
+    const aparecieron = (monto: number) => ({ cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto });
+    // 400 de alquiler y 100 que aparecieron: la base dice 300 de gastos, pero con 50 % de margen hay que vender 800, no 600.
+    expect(equilibrio({ ventas: 1000, margen: 500, gastos: 300, detalleGastos: [{ cuenta: "63", nombre: "Alquiler", monto: 400 }, aparecieron(-100)] }, 30)?.pe).toBe(800);
+    // 100 de gastos reales y 500 que aparecieron: la base dice −400, pero hay con qué medir.
+    expect(motivoSinEquilibrio({ ventas: 1000, margen: 500, gastos: -400, detalleGastos: [{ cuenta: "63", nombre: "Alquiler", monto: 100 }, aparecieron(-500)] })).toBeNull();
+    // Solo prendas que aparecieron, sin gastos registrados: no hay con qué medir.
+    expect(motivoSinEquilibrio({ ventas: 1000, margen: 500, gastos: -100, detalleGastos: [aparecieron(-100)] })).toBe("sin_gastos");
+  });
+
+  it("no se puede pedir sin el detalle de gastos, ni el punto de equilibrio ni su motivo", () => {
+    const sinDetalle = { ventas: 1000, margen: 500, gastos: 300 };
+    // @ts-expect-error — sin `detalleGastos` no se sabe cuánto apareció, y la cifra bajaría sin avisar.
+    expect(() => equilibrio(sinDetalle, 30)).toThrow();
+    // @ts-expect-error — tampoco se decide «sin gastos» sin ver lo que apareció.
+    expect(() => motivoSinEquilibrio(sinDetalle)).toThrow();
   });
 
   it("los días de cada mes", () => {
@@ -352,10 +371,10 @@ describe("Finanzas cuenta desde una fecha", () => {
 
 describe("que el número diga la verdad (auditoría v3 del Resumen, 2026-10-23)", () => {
   it("cada motivo por su nombre", () => {
-    expect(motivoSinEquilibrio({ ventas: 0, margen: 0, gastos: 500 })).toBe("sin_ventas");
-    expect(motivoSinEquilibrio({ ventas: 500, margen: -10, gastos: 500 })).toBe("sin_margen");
-    expect(motivoSinEquilibrio({ ventas: 500, margen: 200, gastos: 0 })).toBe("sin_gastos");
-    expect(motivoSinEquilibrio({ ventas: 500, margen: 200, gastos: 100 })).toBeNull();
+    expect(motivoSinEquilibrio({ ventas: 0, margen: 0, gastos: 500, detalleGastos: [] })).toBe("sin_ventas");
+    expect(motivoSinEquilibrio({ ventas: 500, margen: -10, gastos: 500, detalleGastos: [] })).toBe("sin_margen");
+    expect(motivoSinEquilibrio({ ventas: 500, margen: 200, gastos: 0, detalleGastos: [] })).toBe("sin_gastos");
+    expect(motivoSinEquilibrio({ ventas: 500, margen: 200, gastos: 100, detalleGastos: [] })).toBeNull();
   });
 
   it("una lectura que falla se explica sin el texto crudo de la base", () => {

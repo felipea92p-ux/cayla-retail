@@ -34,7 +34,8 @@ import {
 import { accionesDe, avisoAlCliente, estadoVisibleConCliente, paraSubirDe, type ClientePedido } from "@/lib/pedidos-con-cliente-reglas";
 import { estadoVisiblePedido } from "@/lib/pedidos-entre-sedes-reglas";
 import { avisoNoEstaCompleta, esperaParaEnviar, etiquetaParaEnviar, noEstaCompleta, urlArmarEnvio, type GrupoParaEnviar, type PrendaParaEnviar } from "@/lib/para-enviar-reglas";
-import { camposDelPedido } from "@/lib/traslados-pedidos-pases-reglas";
+import { camposDelPedido, type CodigosDePedido, type RespuestaPedido } from "@/lib/traslados-pedidos-pases-reglas";
+import { pedidoAlSellar } from "@/lib/traslados-billetera-reglas";
 import type { VistaPase } from "@/lib/traslados-pases-reglas";
 import { Boton } from "@/components/ui/campos";
 
@@ -42,22 +43,48 @@ import { Boton } from "@/components/ui/campos";
 // los botones de siempre (`accionesDe`): «No la tengo» y «Enviar», «Subir al almacén», «Avisar al cliente», «¿Sigue en pie?». Al
 // reverso, lo que antes eran las ventanas «Enviar» y «No la tengo»: la lista, cuándo llega y quién lo hace. Al terminar, el sello
 // (ENVIADO, NO LA TENGO) y la siguiente caja que te toca. Las RPC son las mismas que usaba la tarjeta «Pedidos y envíos entre sedes».
+// Desde el sello, el pedido se dibuja como lo dejó la respuesta (`pedidoAlSellar`, la cuenta de la página nueva): el frente ya no
+// ofrece «No la tengo» ni «Enviar» y la billetera lo cuenta, hasta que llega la página (2026-12-07).
 
 type Sede = { ubicacionId: string; etiqueta: string };
 type Modo = "enviar" | "cancelar" | "ver";
 const conCliente = (p: PedidoEntreSedes): p is PedidoEntreSedes & { cliente: ClientePedido } => !!p.cliente;
 
-export function PasePedido({ pedido: p, vista, sede, ahoraIso }: { pedido: PedidoEntreSedes; vista: VistaPase; sede: Sede; ahoraIso: string }) {
+export function PasePedido({
+  pedido: pedidoDeLaPagina,
+  vista: vistaDeLaPagina,
+  sede,
+  codigos,
+  ahoraIso,
+}: {
+  pedido: PedidoEntreSedes;
+  vista: VistaPase;
+  sede: Sede;
+  /** Los códigos de las dos sedes, con los que el servidor armó `vista`: al sellar, el frente se arma igual. */
+  codigos: CodigosDePedido;
+  ahoraIso: string;
+}) {
   const [modo, setModo] = useState<Modo>("ver");
   const [ventana, setVentana] = useState<null | "subir" | "avisar" | "sigue">(null);
+  // El pedido como lo dejó la respuesta, mientras la página siga siendo la de antes; la nueva trae otro pedido, y manda ella.
+  const [sellado, setSellado] = useState<{ sobre: PedidoEntreSedes; pedido: PedidoEntreSedes; vista: VistaPase } | null>(null);
+  const vigente = sellado?.sobre === pedidoDeLaPagina ? sellado : null;
+  const p = vigente?.pedido ?? pedidoDeLaPagina;
+  const vista = vigente?.vista ?? vistaDeLaPagina;
   const aviso = avisoAlCliente(p);
+  /** La cuenta del sello: el pedido, su frente, el sello y su lugar en la billetera, con lo que respondió la base. */
+  function alResponder(r: RespuestaPedido) {
+    const s = pedidoAlSellar(p, r, { miUbicacionId: sede.ubicacionId, ahoraIso: new Date().toISOString() }, codigos);
+    setSellado({ sobre: pedidoDeLaPagina, pedido: s.pedido, vista: s.frente });
+    return s;
+  }
   return (
     <>
       <PaseTraslado
-        key={vista.id}
-        vista={vista}
+        key={vistaDeLaPagina.id}
+        vista={vistaDeLaPagina}
         accion={<FrentePedido pedido={p} vista={vista} ahoraIso={ahoraIso} onModo={setModo} onVentana={setVentana} />}
-        reverso={<ReversoPedido pedido={p} modo={modo} sede={sede} onModo={setModo} />}
+        reverso={<ReversoPedido pedido={p} modo={modo} sede={sede} onModo={setModo} onResponder={alResponder} />}
       />
       {ventana === "subir" && conCliente(p) && <SubirPedidoAlAlmacenModal pedido={paraSubirDe(p)} ubicacion={sede} onClose={() => setVentana(null)} />}
       {ventana === "avisar" && conCliente(p) && aviso && <AvisarAlClienteModal pedido={p} aviso={aviso} sede={sede} onClose={() => setVentana(null)} />}
@@ -140,8 +167,25 @@ function FrentePedido({
   return <div className="tp-acciones">{botones}</div>;
 }
 
+/** El traslado en que salió el pedido, según lo que guardó la base: `enviar_pedido_*` devuelve su id y la revisión de un envío en
+ *  duda, `transferencia_id` (`fn_resolver_intento`). */
+const trasladoQueSalio = (datos: unknown): string | null =>
+  typeof datos === "string" ? datos : datos && typeof datos === "object" && "transferencia_id" in datos && typeof datos.transferencia_id === "string" ? datos.transferencia_id : null;
+
 /** El reverso: enviar (la lista, cuándo llega, quién), cancelar («No la tengo» / «Ya no la necesito») o mirar el pedido. */
-function ReversoPedido({ pedido: p, modo, sede, onModo }: { pedido: PedidoEntreSedes; modo: Modo; sede: Sede; onModo: (m: Modo) => void }) {
+function ReversoPedido({
+  pedido: p,
+  modo,
+  sede,
+  onModo,
+  onResponder,
+}: {
+  pedido: PedidoEntreSedes;
+  modo: Modo;
+  sede: Sede;
+  onModo: (m: Modo) => void;
+  onResponder: (r: RespuestaPedido) => ReturnType<typeof pedidoAlSellar>;
+}) {
   const pase = usePase();
   const opciones = opcionesLlegada(hoyLima());
   const [llegada, setLlegada] = useState<OpcionLlegada>(opciones[1]);
@@ -179,12 +223,18 @@ function ReversoPedido({ pedido: p, modo, sede, onModo }: { pedido: PedidoEntreS
     // En duda: el pase lo dice sobre los botones y se congela hasta saber qué pasó.
     if (r.tipo === "incierto") return;
     if (r.tipo === "error") return avisar.error(traducirError(r.error, "enviar el pedido", { confirmarAntesDeRepetir: true }));
-    enviado();
+    enviado(trasladoQueSalio(r.tipo === "ok" ? r.data : r.datos));
   }
 
-  function enviado() {
+  /** Cae el sello con el pedido como quedó: el frente, el sello y la billetera salen de la misma cuenta (`pedidoAlSellar`). */
+  function sellar(respuesta: RespuestaPedido) {
+    const s = onResponder(respuesta);
+    pase.sellar(s.sello.texto, s.sello.tono, { luego: RUTA_TRASLADOS, frente: s.frente, billetera: s.billetera });
+  }
+
+  function enviado(trasladoId: string | null) {
     avisar.exito(`Enviado a ${p.otraSede}`, { detalle: `Salió como traslado: ${textoPrendas(total)}, llega ${llegada.etiqueta.toLowerCase()}.` });
-    pase.sellar("ENVIADO", "sale", { luego: RUTA_TRASLADOS });
+    sellar({ accion: "enviar", trasladoId });
   }
 
   /** «Revisar si se guardó»: le pregunta a la base por el envío en duda. */
@@ -192,7 +242,7 @@ function ReversoPedido({ pedido: p, modo, sede, onModo }: { pedido: PedidoEntreS
     setRevisando(true);
     const res = await intento.revisar();
     setRevisando(false);
-    if (res.tipo === "hecho") return enviado();
+    if (res.tipo === "hecho") return enviado(trasladoQueSalio(res.datos));
     if (res.tipo === "no_llego") {
       avisar.aviso("El pedido no se envió", { detalle: "No salió nada de tu almacén. Vuelve a enviarlo." });
       return;
@@ -214,7 +264,7 @@ function ReversoPedido({ pedido: p, modo, sede, onModo }: { pedido: PedidoEntreS
     responsable.despues(error);
     if (error) return avisar.error(traducirError(error, "cancelar el pedido"));
     avisar.exito("Pedido cancelado", { detalle: `${p.otraSede} lo verá como «${motivo}».` });
-    pase.sellar(mePiden ? "NO LA TENGO" : "CANCELADO", "anulado", { luego: RUTA_TRASLADOS });
+    sellar({ accion: "cancelar", motivo });
   }
 
   const titulo =
