@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * PRUEBA EN ROJO, a la espera de una decisión de negocio (2026-12-07): el costo de una tanda deshecha no debe volver a entrar solo.
+ * El costo de una tanda deshecha no vuelve a entrar solo (migración 20261207204000, ADR-0735 act. 2026-12-07).
  *
- * LO QUE PASA HOY. «Llevar al stock» guarda el costo escrito en `despacho_conteos.costos_prendas`. `corregir_salida` devuelve el costo de la
- * ficha (ADR-0735) pero deja ese guardado: la siguiente tanda en la que nadie escribe costo entra con el descartado, y la hoja de cerrar el
- * envío lo trae escrito en su caja.
+ * LA REGLA (decidida el 2026-12-07). «Llevar al stock» guarda el costo escrito en `despacho_conteos.costos_prendas` y la tanda siguiente lo
+ * reusa. Al deshacer una tanda **por «Precio o costo»**, el costo con el que entró deja de estar guardado y vuelve el que había antes (o
+ * ninguno). Al deshacerla por otro motivo (talla, color, cantidad…) se conserva: nadie dijo que estuviera mal.
  *
  * QUÉ PRUEBA (cada caso en su transacción con ROLLBACK, en un envío sin guía, que es donde se han deshecho tandas).
- *   C  control: pasa hoy y debe seguir pasando. Sin deshacer nada, el costo escrito se recuerda para la tanda siguiente.
- *   F  fallan hoy. Deshecha una tanda por «Precio o costo», ese costo no vuelve a entrar y queda guardado el de antes de la tanda.
- * No dice qué pasa al deshacer por talla o color (si el costo se conserva o no): eso se decide antes de escribir la migración.
+ *   C  lo que no cambia: sin deshacer, deshecha por otro motivo, o con un costo escrito después, el costo guardado se respeta.
+ *   F  deshecha por «Precio o costo»: ese costo no vuelve por ningún camino y queda el de antes.
+ *   G  deshacer una tanda que entró sin costo no rompe nada.
+ * El motivo es el texto exacto del botón de la pantalla (`motivoParaLaBase`, apps/web/lib/recepcion-correccion-reglas.ts).
  *
  * USO
- *   node scripts/pruebas/costo_descartado_al_deshacer.mjs [--contenedor supabase_db_x] [--base otra]
- * Todavía NO está en `package.json` ni en el CI: entra junto con la migración que la pone en verde.
+ *   pnpm pruebas:costo-descartado-al-deshacer [--contenedor supabase_db_x] [--base otra]
  */
 
 import { execFileSync } from "node:child_process";
@@ -71,16 +71,17 @@ ${atrapa(
   "p_d uuid, p_extra integer, p_ver integer, p_prod uuid, p_vars jsonb, p_costo numeric, p_conf boolean",
   "retail.llevar_al_stock_ahora(p_d, null, p_extra, p_ver, p_prod, p_vars, p_costo, p_conf, gen_random_uuid())",
 )}
-${atrapa("corrige", "p_id uuid", "retail.corregir_salida(p_id, 'Precio o costo', gen_random_uuid())")}
+${atrapa("corrige", "p_id uuid, p_motivo text", "retail.corregir_salida(p_id, p_motivo, gen_random_uuid())")}
 
--- Datos propios: una prenda de una talla, con S/ 25 de costo en su ficha, y 30 contadas en un envío sin guía.
+-- Datos propios: una prenda de dos tallas (S y M), con S/ 25 de costo en su ficha, y 30 contadas en un envío sin guía.
 select set_config('request.jwt.claim.sub', '${LIDER}', true) \\g /dev/null
 select set_config('request.jwt.claims', '{"sub":"${LIDER}","role":"authenticated"}', true) \\g /dev/null
 insert into retail.proveedores (nombre) values ('Proveedor Costo Descartado') returning id as prov \\gset
 insert into retail.marcas (nombre) values ('Marca Costo Descartado') returning id as marca \\gset
 insert into retail.categorias (nombre, familia) values ('Chompas Costo Descartado', 'accesorios') returning id as cat \\gset
 select id as talla from retail.tallas where valor = 'S' \\gset
-insert into retail.categoria_tallas (categoria_id, talla_id) values (:'cat', :'talla');
+select id as talla_m from retail.tallas where valor = 'M' \\gset
+insert into retail.categoria_tallas (categoria_id, talla_id) values (:'cat', :'talla'), (:'cat', :'talla_m');
 select codigo as color from retail.colores where activo order by orden, codigo limit 1 \\gset
 select p.id as lider_p from public.personas p where p.auth_user_id = '${LIDER}' \\gset
 select id as tru from retail.ubicaciones where nombre = 'Tienda Trujillo' \\gset
@@ -89,6 +90,8 @@ insert into retail.productos (categoria_id, referencia, marca_id, proveedor_id) 
   returning id as prod \\gset
 insert into retail.variantes (producto_id, talla_id, color_codigo, precio, costo) values (:'prod', :'talla', :'color', 79.90, 25)
   returning id as v \\gset
+insert into retail.variantes (producto_id, talla_id, color_codigo, precio, costo) values (:'prod', :'talla_m', :'color', 79.90, 25)
+  returning id as v2 \\gset
 select set_config('request.jwt.claim.sub', '', true) \\g /dev/null
 select set_config('request.jwt.claims', '', true) \\g /dev/null
 ${SOY_LIDER}
@@ -99,19 +102,24 @@ reset role;
 select k.extra_posicion as extra from retail.despacho_conteos k where k.despacho_id = :'d' \\gset
 `;
 
-// Una tanda de 4: con costo escrito (y confirmado por su monto, ADR-0668) o sin escribir nada.
-const TANDA = (nombre, costo) => `
+// Una tanda de 4 (de la talla S salvo que se diga otra): con costo escrito (y confirmado por su monto, ADR-0668) o sin escribir nada.
+const TANDA = (nombre, costo, talla = "v") => `
 reset role;
 select k.version as ver from retail.despacho_conteos k where k.despacho_id = :'d' \\gset
 ${SOY_LIDER}
-select pg_temp.lleva(:'d', :extra, :ver, :'prod', jsonb_build_array(jsonb_build_object('variante_id', :'v', 'cantidad', 4, 'danadas', 0,
+select pg_temp.lleva(:'d', :extra, :ver, :'prod', jsonb_build_array(jsonb_build_object('variante_id', :'${talla}', 'cantidad', 4, 'danadas', 0,
   'danada_solucion', null::text)), ${costo ?? "null::numeric"}, ${costo !== null}) as ${nombre} \\gset
 reset role;
 `;
-const DESHACE = (como, nombre) => `
+const DESHACE = (como, nombre, motivo = "Precio o costo") => `
 ${SOY_LIDER}
-select pg_temp.corrige((:'${nombre}'::jsonb ->> 'salida_id')::uuid) as ${como} \\gset
+select pg_temp.corrige((:'${nombre}'::jsonb ->> 'salida_id')::uuid, '${motivo}') as ${como} \\gset
 reset role;
+`;
+// Un costo que dejó otra pantalla («Hacer ahora» o el cierre de un envío que se reabrió): por prenda o por talla y color.
+const YA_GUARDADO = (clave, costo) => `
+reset role;
+update retail.despacho_conteos k set costos_prendas = jsonb_build_object(lower(:'${clave}'), ${costo}) where k.despacho_id = :'d';
 `;
 
 // Se compara como número: «20» y «20.00» son el mismo costo.
@@ -159,6 +167,85 @@ caso(
    ${TANDA("t3", null)}
    select concat_ws(' / ', pg_temp.h(:'t2'::jsonb), pg_temp.h(:'c'::jsonb), :'guardado', ${ENTRADAS_A(33)}, ${ENTRADAS_A(20)}, ${FICHA});`,
   "OK / OK / 20 / 0 / 8 / 20.00",
+);
+
+caso(
+  "C2 deshecha por «Talla», el costo escrito se conserva y la tanda siguiente entra con él",
+  `${TANDA("t1", 33)}
+   ${DESHACE("c", "t1", "Talla")}
+   select ${GUARDADO} as guardado \\gset
+   ${TANDA("t2", null)}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'c'::jsonb), :'guardado', ${ENTRADAS_A(33)}, ${FICHA});`,
+  "OK / OK / 33 / 4 / 33.00",
+);
+
+caso(
+  "C3 un costo escrito después manda: deshecha la tanda vieja por «Precio o costo», el nuevo sigue guardado",
+  `${TANDA("t1", 20)}
+   ${TANDA("t2", 33, "v2")}
+   ${DESHACE("c", "t1")}
+   select concat_ws(' / ', pg_temp.h(:'t2'::jsonb), pg_temp.h(:'c'::jsonb), ${GUARDADO});`,
+  "OK / OK / 33",
+);
+
+caso(
+  "F3 deshechas las dos por «Precio o costo», la vieja primero, no vuelve ninguno de los dos",
+  `${TANDA("t1", 20)}
+   ${TANDA("t2", 33, "v2")}
+   ${DESHACE("c1", "t1")}
+   ${DESHACE("c2", "t2")}
+   select concat_ws(' / ', pg_temp.h(:'c1'::jsonb), pg_temp.h(:'c2'::jsonb), ${GUARDADO});`,
+  "OK / OK / -",
+);
+
+caso(
+  "F4 corregida primero la talla y reusado el costo, al deshacer por «Precio o costo» ese costo se va igual",
+  `${TANDA("t1", 33)}
+   ${DESHACE("c1", "t1", "Talla")}
+   ${TANDA("t2", null)}
+   ${DESHACE("c2", "t2")}
+   select concat_ws(' / ', pg_temp.h(:'t2'::jsonb), pg_temp.h(:'c2'::jsonb), ${GUARDADO});`,
+  "OK / OK / -",
+);
+
+caso(
+  "F5 el costo que dejó otra pantalla vuelve si se deshace la tanda que lo reemplazó",
+  `${YA_GUARDADO("prod", 30)}
+   ${TANDA("t1", 33)}
+   ${DESHACE("c", "t1")}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'c'::jsonb), ${GUARDADO});`,
+  "OK / OK / 30",
+);
+
+caso(
+  "F6 un costo guardado por talla y color, usado en la tanda, también deja de estarlo",
+  `${YA_GUARDADO("v", 33)}
+   ${TANDA("t1", null)}
+   select ${ENTRADAS_A(33)} as entraron \\gset
+   ${DESHACE("c", "t1")}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), :'entraron', pg_temp.h(:'c'::jsonb),
+     (select (k.costos_prendas ? lower(:'v'))::text from retail.despacho_conteos k where k.despacho_id = :'d'));`,
+  "OK / 4 / OK / false",
+);
+
+caso(
+  "F7 vuelto a escribir un costo anterior (20, 33, 20), deshacer por «Precio o costo» devuelve el 33 y después ninguno",
+  `${TANDA("t1", 20)}
+   ${TANDA("t2", 33, "v2")}
+   ${TANDA("t3", 20)}
+   ${DESHACE("c1", "t3")}
+   select ${GUARDADO} as primero \\gset
+   ${DESHACE("c2", "t2")}
+   select concat_ws(' / ', pg_temp.h(:'c1'::jsonb), pg_temp.h(:'c2'::jsonb), :'primero', ${GUARDADO});`,
+  "OK / OK / 33 / -",
+);
+
+caso(
+  "G1 deshacer por «Precio o costo» una tanda que entró sin costo no rompe nada",
+  `${TANDA("t1", null)}
+   ${DESHACE("c", "t1")}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'c'::jsonb), ${GUARDADO}, ${FICHA});`,
+  "OK / OK / - / 25.00",
 );
 
 console.log(`\n${casos - fallas}/${casos} casos bien${fallas ? ` — ${fallas} en rojo` : ""} (contenedor: ${CONTENEDOR}, base: ${BASE})`);
