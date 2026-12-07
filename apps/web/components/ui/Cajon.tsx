@@ -41,6 +41,7 @@ const MS_ENTRADA_CELULAR = 460;
    Al cerrarse le devuelve el foco a quien lo abrió, si el foco se perdió (ADR-0736, `useFocoDeVuelta`, como `Modal`): con el teclado, el
    siguiente Tab sigue desde la fila que lo abrió y no desde arriba de la página. Sin velo no se lleva el foco al abrir, y si al cerrarse
    el foco sigue afuera, no se toca. Una hoja abierta desde adentro recuerda también a quien abrió el cajón, por si este se va primero.
+   Con `alCerrarEnfocar`, a otro destino (como `Modal`): un cajón que pasa de registro vuelve a la fila del registro que se miraba.
 
    En el celular (ADR-0479, actividad 5) el cajón es la misma hoja que `Modal`: alta (92 %), llega desde abajo con su asa, se baja
    con el dedo, aleja lo de atrás y SIEMPRE lleva velo (la lista de atrás queda tapada, no sirve tocarla). Con `navegacion`, se
@@ -165,6 +166,10 @@ type Props = {
   velo?: boolean;
   /** Sin velo no se lleva el foco (la lista de atrás sigue siendo la que se usa); con velo, `true` lo deja donde estaba. */
   sinFocoInicial?: boolean;
+  /** A qué elemento devolver el foco al cerrar, si NO es quien abrió el cajón (como en `Modal`, ADR-0736). Sin esto vuelve solo a
+      quien lo abrió. Es para otro destino: un cajón que pasa de registro vuelve a la fila del registro que se estaba mirando, que
+      puede no ser la que lo abrió (Tráfico). Si este elemento no toma el foco, vuelve a quien abrió. */
+  alCerrarEnfocar?: RefObject<HTMLElement | null>;
   /** Cambia con el registro: el contenido se reacomoda sin cerrar el cajón. */
   clave?: string;
   navegacion?: {
@@ -199,6 +204,7 @@ export function Cajon({
   ancho = "normal",
   velo = true,
   sinFocoInicial = !velo,
+  alCerrarEnfocar,
   clave,
   navegacion,
   pie,
@@ -212,7 +218,8 @@ export function Cajon({
   guiaPie,
 }: Props) {
   // Recuerda, en este primer render (antes de que Radix lleve el foco adentro), quién tenía el foco; al cerrarse se lo devuelve.
-  const focoDeVuelta = useFocoDeVuelta();
+  // `alCerrarEnfocar` sigue mandando (ADR-0736).
+  const focoDeVuelta = useFocoDeVuelta(alCerrarEnfocar);
   const enCelular = useEnCelular();
   // En el celular la hoja tapa la lista de atrás: siempre con velo (y modal).
   const conVelo = velo || enCelular;
