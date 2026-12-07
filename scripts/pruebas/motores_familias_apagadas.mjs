@@ -25,6 +25,13 @@
  *   V  VENTA INTACTA: la venta de la bolsa SIGUE en `ventas`/`venta_items` (los motores la ignoran, la caja no).
  *   R  RE-EJECUTABLE: cargar la migración dos veces no cambia nada ni falla.
  *
+ * LAS FECHAS DE M NO DEPENDEN DEL DÍA EN QUE CORRE. El plan cuenta en tres ventanas: la campaña (sus fechas), los últimos 30 días y los
+ * últimos 90 días (las dos se cuentan desde `now()`). M arma algo para cada una y espera que no se crucen. Antes la campaña quedaba en sus
+ * fechas sembradas (1 al 31 de diciembre de 2026) y su venta tenía fecha fija, el 5 de diciembre. Desde ese día al mediodía esa venta
+ * también caía en los 30 días, y desde el 6 la anotada de hace 5 días caía en la campaña: el CI de todo el repo quedó en rojo el
+ * 2026-12-07. Ahora `pg_temp.campana_lejos()` corre la campaña a «hace 150 a 121 días», solo dentro de la transacción del caso, y su
+ * venta queda hace 135 días.
+ *
  * USO (necesita la base AL DÍA con las migraciones del repo, como la del CI: los anclajes parchan la definición viva)
  *   pnpm pruebas:motores-familias-apagadas              → contra la base `postgres` del stack local
  *   pnpm pruebas:motores-familias-apagadas --base otra  → contra otra base del mismo contenedor
@@ -162,6 +169,15 @@ begin
   insert into retail.venta_items (venta_id, variante_id, cantidad, precio_unitario, costo_unitario) values (vt, v, n, 100, 40) returning id into li;
   return li;
 end $$;
+-- La campaña «Diciembre 2026», corrida a «hace 150 a 121 días» solo en esta transacción: así la campaña, los 30 días y los 90 días de la
+-- curva no se cruzan, sea el día que sea (ver «Las fechas de M» arriba). Si no corrió ninguna fila, falla en vez de medir con las fechas sembradas.
+create function pg_temp.campana_lejos() returns void language plpgsql as $$
+begin
+  update retail.planes_compra set desde = retail.fn_hoy_lima() - 150, hasta = retail.fn_hoy_lima() - 121 where nombre = 'Diciembre 2026';
+  if not found then
+    raise exception 'No está el plan «Diciembre 2026»: M no tiene campaña que leer.';
+  end if;
+end $$;
 -- Una venta «sin registrar» pendiente anotada en la categoría dada.
 create function pg_temp.anota(p_cat uuid, cuando timestamptz default now()) returns uuid language plpgsql as $$
 declare vt uuid; li uuid; u uuid := current_setting('bf.sede')::uuid;
@@ -265,10 +281,11 @@ caso(
    select pg_temp.prenda(:'cat_p', 'BF-POL') as vp \\gset
    select pg_temp.mueve(:'vb', 9);
    select pg_temp.mueve(:'vp', 9);
+   select pg_temp.campana_lejos();
    select pg_temp.vende(:'vb', 3, now() - interval '10 days');
    select pg_temp.vende(:'vp', 3, now() - interval '10 days');
-   select pg_temp.vende(:'vb', 4, timestamptz '2026-12-05 12:00-05');
-   select pg_temp.vende(:'vp', 4, timestamptz '2026-12-05 12:00-05');
+   select pg_temp.vende(:'vb', 4, now() - interval '135 days');
+   select pg_temp.vende(:'vp', 4, now() - interval '135 days');
    select pg_temp.anota(:'cat_b', now() - interval '5 days');
    select pg_temp.anota(:'cat_p', now() - interval '5 days');
    select retail.fn_plan_compra((select id from retail.planes_compra where nombre = 'Diciembre 2026')) as h \\gset
@@ -286,10 +303,11 @@ caso(
   "M2 lo vendido del polo en el plan suma lo suyo (3 + 1 anotada en 30 días; 4 dentro de la campaña) y nada de la bolsa",
   `select pg_temp.prenda(:'cat_b', 'BF-BOL') as vb \\gset
    select pg_temp.prenda(:'cat_p', 'BF-POL') as vp \\gset
+   select pg_temp.campana_lejos();
    select pg_temp.vende(:'vb', 3, now() - interval '10 days');
    select pg_temp.vende(:'vp', 3, now() - interval '10 days');
-   select pg_temp.vende(:'vb', 4, timestamptz '2026-12-05 12:00-05');
-   select pg_temp.vende(:'vp', 4, timestamptz '2026-12-05 12:00-05');
+   select pg_temp.vende(:'vb', 4, now() - interval '135 days');
+   select pg_temp.vende(:'vp', 4, now() - interval '135 days');
    select pg_temp.anota(:'cat_b', now() - interval '5 days');
    select pg_temp.anota(:'cat_p', now() - interval '5 days');
    select retail.fn_plan_compra((select id from retail.planes_compra where nombre = 'Diciembre 2026')) as h \\gset

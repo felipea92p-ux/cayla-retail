@@ -198,6 +198,17 @@ describe("las filas del cuadro", () => {
     expect(fuentesDe("g6598").join(" ")).toContain("redondear el efectivo");
     expect(fuentesDe("g6598").join(" ")).not.toContain("factura"); // no es un gasto de una factura de proveedor
   });
+  it("la comisión estimada de las máquinas (6392) sale con el nombre corto que eligió Felipe y dice que se ajusta al depositar", () => {
+    // El plan de cuentas la llama largo, para el contador; el cuadro la nombra corto y la explicación va a «de dónde sale».
+    const conEstimada: FilaER = {
+      ...TRU,
+      detalleGastos: [...TRU.detalleGastos, { cuenta: "6392", nombre: "Comisiones de máquinas, estimadas (se ajustan al depositar)", monto: 31.4 }],
+    };
+    const k = conceptosER([conEstimada]).find((c) => c.clave === "g6392")!;
+    expect([k.nombre, k.cuenta]).toEqual(["Comisiones de máquinas (estimadas)", "6392"]);
+    expect(fuentesDe("g6392").join(" ")).toContain("al depositar");
+    expect(fuentesDe("g6392").join(" ")).not.toContain("factura"); // no es un gasto de una factura de proveedor
+  });
 });
 
 describe("cómo se escribe", () => {
@@ -282,6 +293,18 @@ describe("de dónde sale una cifra", () => {
       ["Faltantes de conteo", 50],
       ["Quitadas a mano, sin contar", 30],
     ]);
+  });
+  it("la comisión estimada (6392) se agrupa con un texto que se lee, nunca con el nombre interno de la regla", () => {
+    // La base marca con la misma regla lo estimado (el día de la venta) y lo que sale al depositar: un solo grupo, sin sede.
+    const comision = [
+      l({ ubicacionId: null, cuenta: "6392", debe: 12.4, regla: "comision_estimada", asiento: "comision_est:1", origenTabla: "pos_tarifas" }),
+      l({ ubicacionId: null, cuenta: "6392", haber: 12.4, regla: "comision_estimada", asiento: "comision_rev:1", origenTabla: "movimientos_dinero" }),
+      l({ ubicacionId: null, cuenta: "6392", debe: 8.1, regla: "comision_estimada", asiento: "comision_est:2", origenTabla: "pos_tarifas" }),
+    ];
+    const o = origenDeCifra(comision, ["6392"], "empresa");
+    expect(o.porRegla).toHaveLength(1);
+    expect(o.porRegla[0]!.texto).not.toBe("comision_estimada");
+    expect(o.porRegla[0]!.texto).toContain("al depositar");
   });
   it("CAYLA suma todas las unidades; «empresa», solo lo que no tiene tienda", () => {
     expect(Math.round(origenDeCifra(lineas, ["7011"], "consolidado").total * 100) / 100).toBe(296.61);
