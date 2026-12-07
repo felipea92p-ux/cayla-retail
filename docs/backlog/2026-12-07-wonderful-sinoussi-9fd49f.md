@@ -19,7 +19,8 @@ roja sin que nadie la toque, solo porque avanza el calendario?
 - [x] **Bordes, con una base nueva en cada hora** (tabla «Verificación»): cada suite de `main` pasa justo antes de su fecha y cae justo
   después; la arreglada pasa en las dos.
 - [x] **Lo que trajo `main` el mismo día** (dos suites nuevas, `danadas-estado-en-palabras` y `proveedor-reparto-desempate`, y tres
-  cambiadas del reparto): verdes el 11, 22 y 31-dic (23:30) y el 1-ene-2027.
+  cambiadas del reparto; a la tarde, `resumen-desempate-por-orden` con su migración, que parcha las dos funciones del resumen, y las
+  suites de esas funciones, `fn-resumen-comparacion` y `fn-resumen-variantes`): verdes el 11, 22 y 31-dic (23:30) y el 1-ene-2027.
 - [x] **Segunda vuelta: 2027, las 544 pruebas del CI** (15-ene, 1-feb, 1-mar, 15-abr, 1-jun y 1-ago).
   Ninguna roja del calendario: solo las ocho del arnés, las mismas que con la hora de hoy. Las tres arregladas, verdes en las seis.
 - [x] **Tercera vuelta: el horizonte lejano** (22-dic-2027, 1-mar-2028, 1-sep-2029 y 2-ene-2031 con las 81 suites del CI que tienen
