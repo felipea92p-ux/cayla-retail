@@ -465,6 +465,11 @@ const VOLUMEN = `
 begin;
 ${AYUDANTES}
 ${cambiaA(FELIPE)}
+-- El año del volumen va relativo a hoy, dentro de la transacción (#2112): cinco años adelante, donde no vive ningún otro dato. Era
+-- 2031 fijo: desde el 1-ene-2031 lo que el seed siembra «hoy» caía dentro del año y la siembra chocaba con sus devoluciones.
+select extract(year from retail.fn_hoy_lima())::int + 5 as yv \\gset
+select make_date(:yv, 1, 1) as d0, make_date(:yv, 12, 31) as d1, make_date(:yv, 6, 1) as m0, make_date(:yv, 6, 30) as m1,
+       make_timestamptz(:yv, 1, 1, 9, 0, 0, 'America/Lima') as t0 \\gset
 select setseed(0.42);
 create temp table ub as select id, row_number() over (order by nombre) as n from retail.ubicaciones where nombre in ('Tienda Trujillo', 'Tienda Lima');
 create temp table vs as select id, row_number() over (order by id) as n from (select id from retail.variantes where id <> '22222222-2222-4222-8222-222222222222' order by id limit 40) x;
@@ -473,39 +478,39 @@ insert into retail.ventas (id, ubicacion_id, estado, anulado_en, motivo_anulacio
   select gen_random_uuid(), (select id from ub where n = 1 + (x.g % 2)),
          case when x.anula then 'anulada' else 'completada' end, case when x.anula then x.ts + interval '2 days' end,
          case when x.anula then 'volumen' end, x.ts
-    from (select g, random() < 0.05 as anula, timestamptz '2031-01-01 09:00-05' + (random() * interval '364 days') as ts
+    from (select g, random() < 0.05 as anula, :'t0'::timestamptz + (random() * interval '364 days') as ts
             from generate_series(1, 20000) g) x;
 insert into retail.venta_items (venta_id, variante_id, cantidad, precio_unitario, descuento_unitario, costo_unitario)
   select x.id, (select vs.id from vs where vs.n = x.k), 1 + floor(random() * 2)::int, round((60 + random() * 140)::numeric, 2), 0,
          case when random() < 0.8 then round((20 + random() * 50)::numeric, 2) else 0 end
     from (select v.id, 1 + floor(random() * :nvs)::int as k, case when random() < 0.45 then 1 when random() < 0.8 then 2 else 3 end as nl
-            from retail.ventas v where v.created_at >= '2031-01-01') x,
+            from retail.ventas v where v.created_at >= :'d0') x,
          lateral generate_series(1, x.nl) l;
 insert into retail.venta_pagos (venta_id, metodo, monto)
   select t.venta_id, (array['efectivo', 'tarjeta', 'yape', 'plin', 'transferencia'])[1 + floor(random() * 5)::int], t.tot
     from (select vi.venta_id, sum(vi.subtotal) as tot from retail.venta_items vi join retail.ventas v on v.id = vi.venta_id
-           where v.created_at >= '2031-01-01' group by vi.venta_id) t;
+           where v.created_at >= :'d0' group by vi.venta_id) t;
 insert into retail.devoluciones (venta_id, ubicacion_id, motivo, estado, reembolso_metodo, aprobado_en)
   select id, ubicacion_id, 'talla', 'aprobada', 'efectivo', created_at + interval '3 days'
-    from retail.ventas where created_at >= '2031-01-01' and estado = 'completada' and random() < 0.03;
+    from retail.ventas where created_at >= :'d0' and estado = 'completada' and random() < 0.03;
 insert into retail.devolucion_items (devolucion_id, venta_item_id, cantidad, condicion)
   select d.id, (select vi.id from retail.venta_items vi where vi.venta_id = d.venta_id limit 1), 1, 'vendible'
-    from retail.devoluciones d where d.aprobado_en >= '2031-01-01';
+    from retail.devoluciones d where d.aprobado_en >= :'d0';
 insert into retail.cambios (venta_item_id, ubicacion_id, variante_nueva_id, cantidad, diferencia, metodo_pago_diferencia, motivo, condicion, created_at)
   select x.id, x.ubicacion_id, (select vs.id from vs where vs.n = 1), 1, 10, 'efectivo', 'talla_chica', 'vendible', x.created_at + interval '1 day'
     from (select vi.id, v.ubicacion_id, v.created_at from retail.venta_items vi join retail.ventas v on v.id = vi.venta_id
-           where v.created_at >= '2031-01-01' and v.estado = 'completada' and random() < 0.01) x;
+           where v.created_at >= :'d0' and v.estado = 'completada' and random() < 0.01) x;
 insert into retail.movimientos (variante_id, ubicacion_id, tipo, cantidad, motivo, created_at)
   select (select vs.id from vs where vs.n = x.k), (select ub.id from ub where ub.n = 1 + (x.g % 2)),
          case when x.r < 0.02 then 'ajuste' when x.r < 0.6 then 'entrada' else 'salida' end,
          case when x.r < 0.02 then -1 else 1 + floor(random() * 3)::int end,
          case when x.r < 0.01 then 'merma' when x.r < 0.02 then 'conteo' when x.r < 0.6 then 'recepcion' else 'venta' end,
-         timestamptz '2031-01-01 09:00-05' + (random() * interval '364 days')
+         :'t0'::timestamptz + (random() * interval '364 days')
     from (select g, random() as r, 1 + floor(random() * :nvs)::int as k from generate_series(1, 30000) g) x;
 insert into retail.gastos (ubicacion_id, categoria, descripcion, fecha, monto_total, igv, medio_pago)
   select case when random() < 0.2 then null else (select id from ub where n = 1 + (g % 2)) end,
          (array['alquileres', 'servicios_basicos', 'transporte', 'suministros'])[1 + (g % 4)], 'gasto simulado',
-         date '2031-01-01' + floor(random() * 364)::int, round((50 + random() * 900)::numeric, 2), 0, 'transferencia'
+         :'d0'::date + floor(random() * 364)::int, round((50 + random() * 900)::numeric, 2), 0, 'transferencia'
     from generate_series(1, 1800) g;
 analyze retail.ventas; analyze retail.venta_items; analyze retail.movimientos;
 create function pg_temp.medir(p_sql text) returns numeric language plpgsql as $f$
@@ -514,14 +519,14 @@ begin
   execute p_sql;
   return round(extract(epoch from clock_timestamp() - t) * 1000);
 end $f$;
-select 'volumen', (select count(*) from retail.ventas where created_at >= '2031-01-01'), (select count(*) from retail.venta_items vi join retail.ventas v on v.id = vi.venta_id where v.created_at >= '2031-01-01'),
-       (select count(*) from retail.movimientos where created_at >= '2031-01-01');
-select 'ms_er_mes', pg_temp.medir($$select count(*) from retail.fn_estado_resultados('2031-06-01', '2031-06-30')$$);
-select 'ms_diario_mes', pg_temp.medir($$select count(*) from retail.fn_asientos('2031-06-01', '2031-06-30')$$);
-select 'ms_diario_anio', pg_temp.medir($$select count(*) from retail.fn_asientos('2031-01-01', '2031-12-31')$$);
-select 'ms_er_anio', pg_temp.medir($$select count(*) from retail.fn_estado_resultados('2031-01-01', '2031-12-31')$$);
-select 'lineas_anio', (select count(*) from retail.fn_asientos('2031-01-01', '2031-12-31'));
-select 'cuadra_anio', (select count(*) = 0 from retail.fn_asientos_descuadrados('2031-01-01', '2031-12-31'));
+select 'volumen', (select count(*) from retail.ventas where created_at >= :'d0'), (select count(*) from retail.venta_items vi join retail.ventas v on v.id = vi.venta_id where v.created_at >= :'d0'),
+       (select count(*) from retail.movimientos where created_at >= :'d0');
+select 'ms_er_mes', pg_temp.medir(format('select count(*) from retail.fn_estado_resultados(%L, %L)', :'m0', :'m1'));
+select 'ms_diario_mes', pg_temp.medir(format('select count(*) from retail.fn_asientos(%L, %L)', :'m0', :'m1'));
+select 'ms_diario_anio', pg_temp.medir(format('select count(*) from retail.fn_asientos(%L, %L)', :'d0', :'d1'));
+select 'ms_er_anio', pg_temp.medir(format('select count(*) from retail.fn_estado_resultados(%L, %L)', :'d0', :'d1'));
+select 'lineas_anio', (select count(*) from retail.fn_asientos(:'d0', :'d1'));
+select 'cuadra_anio', (select count(*) = 0 from retail.fn_asientos_descuadrados(:'d0', :'d1'));
 `;
 
 // ============================================================================================================================
