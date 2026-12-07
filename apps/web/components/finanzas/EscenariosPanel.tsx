@@ -54,6 +54,7 @@ export function EscenariosPanel({
   mesBase,
   hoy,
   vePlan = false,
+  tiendaPedida = null,
 }: {
   proyeccion: Proyeccion | null;
   /** El estado de resultados del último mes completo (F5). `null` si no se pudo leer. */
@@ -62,13 +63,15 @@ export function EscenariosPanel({
   hoy: string;
   /** La cuenta ve el Plan de campaña (módulo `plan_compra`): la línea de la compra planeada lleva su enlace. */
   vePlan?: boolean;
+  /** La sede que pide la URL (`?sede=`): si es una de estas tiendas, el simulador arranca en ella. La lleva el aviso de una tienda que perdió. */
+  tiendaPedida?: string | null;
 }) {
   const tiendas = useMemo(() => {
     const deProy = proyeccion ? tiendasDeLaProyeccion(proyeccion).map((t) => ({ id: t.id, nombre: t.nombre })) : [];
     const deER = (resultados ?? []).filter((f) => f.unidad === "tienda" && f.ubicacionId && !deProy.some((t) => t.id === f.ubicacionId));
     return [...deProy, ...deER.map((f) => ({ id: f.ubicacionId!, nombre: f.nombre }))];
   }, [proyeccion, resultados]);
-  const inicial = useMemo<Palancas>(() => ({ ...PALANCAS_INICIALES, tienda: tiendaInicial(resultados ?? [], tiendas) }), [resultados, tiendas]);
+  const inicial = useMemo<Palancas>(() => ({ ...PALANCAS_INICIALES, tienda: tiendaInicial(resultados ?? [], tiendas, tiendaPedida) }), [resultados, tiendas, tiendaPedida]);
   const [p, setP] = useState<Palancas>(inicial);
   const [montoNuevo, setMontoNuevo] = useState("1000");
   const cambiar = (x: Partial<Palancas>) => setP((a) => ({ ...a, ...x }));

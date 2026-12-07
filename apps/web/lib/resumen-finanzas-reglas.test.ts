@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./resumen-finanzas.fixture.json";
-import { soles } from "./flujo-caja-reglas";
+import { soles, tiendaInicial } from "./flujo-caja-reglas";
+import { sedeDeLaUrl } from "./finanzas-telar-reglas";
 import { ventaQueCubre } from "./ganamos-reglas";
 import type { FilaER } from "./resultados-reglas";
 import type { ResumenFinanzas } from "./resumen-finanzas-reglas";
@@ -169,6 +170,22 @@ describe("Para decidir hoy", () => {
   it("sin equilibrio calculable, lo vendido lleva su rótulo junto a los gastos", () => {
     expect(pierde(conAnterior({ margen: -10, igvCobrado: 3_564, claureSinIgv: 0 })).detalle).toMatch(/^Vendió S\/\u00a023,364 con IGV; sus gastos fueron /);
     expect(pierde(conAnterior({ margen: -10 })).detalle).toMatch(/^Vendió S\/\u00a019,800 sin IGV; sus gastos fueron /);
+  });
+
+  // Con dos tiendas que perdieron, «Probar escenario» abría el simulador en la que más perdió, también desde el aviso de la otra
+  // (Felipe 2026-12-07). Cada aviso lleva su sede, y el simulador arranca en ella: la página la lee como el resto de Finanzas.
+  it("«Probar escenario» abre el simulador en la tienda del aviso, también cuando perdieron dos", () => {
+    const r = todas();
+    if (r.resultadosAnterior.estado !== "ok") throw new Error("fixture");
+    // AQP también pierde: 6,501 más de gastos la dejan en −300.
+    const filas = r.resultadosAnterior.datos.map((f) => (f.nombre === "Tienda AQP" ? { ...f, gastos: f.gastos + 6_501, resultado: f.resultado - 6_501 } : f));
+    const avisos = avisosParaDecidir({ ...r, resultadosAnterior: { estado: "ok" as const, datos: filas } }, LIDER).filter((a) => a.clave.startsWith("pierde:"));
+    const tiendas = filas.filter((f) => f.unidad === "tienda").map((f) => ({ id: f.ubicacionId! }));
+    expect(avisos.map((a) => a.titulo)).toEqual(["LIM perdió S/ 2,484 en agosto", "AQP perdió S/ 300 en agosto"]);
+    for (const a of avisos) {
+      const sede = sedeDeLaUrl({ sede: new URL(a.href!, "https://erp.local").searchParams.get("sede") });
+      expect(tiendaInicial(filas, tiendas, sede)).toBe(a.clave.slice("pierde:".length));
+    }
   });
 
   it("cada aviso dice de dónde sale y a dónde ir", () => {

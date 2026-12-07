@@ -90,6 +90,28 @@ que no entra a ninguna suma. Se llama `igvCobrado` y no `igvVentas` porque `fn_e
 
 **En el Resumen (mismo día):** «Vendido por sede», la frase de «¿Cuánto te deja?» y «A dónde va la plata» dicen lo vendido con IGV y con lo de CLAURE. En el anillo, el IGV y las Prendas de CLAURE salen por su propio hilo, sin porcentaje, así que «Otros ajustes» y lo que te deja no cambian; los porcentajes de los demás se siguen midiendo sin IGV. «Lo que más se movió» conserva la fila «Ventas, sin IGV», porque es la que suma la diferencia de lo que te deja.
 
+## Actualización 2026-12-07: «¿Qué pasa si…?» dice «cuánto hay que vender» con IGV (Felipe)
+
+**El problema primero.** El aviso del Resumen de una tienda que perdió dice cuánto necesita vender con IGV, y su botón «Probar escenario» lleva al simulador
+«¿Qué pasa si…?», en Flujo de efectivo ▸ Ver más. El simulador decía la misma cifra sin IGV y al sol: con las cifras de las pruebas, el aviso dice S/ 29,300 y,
+un clic después, el simulador dice S/ 24,763. No podía decirla con IGV porque esta ADR dejó la página del Flujo fuera de la capa, y su prueba nombraba la página entera.
+
+- **DECIDÍ** (Felipe: «Con IGV»): la página del Flujo lee el IGV de las ventas solo para las filas del último mes completo que van al simulador
+  (`getEstadoResultados(base…).then(… conIgvDeLasVentasDe …)`), y el simulador dice «cuánto hay que vender» como la tarjeta de su sede en Ganancias y
+  pérdidas (ADR-0585): en la base de su rótulo y a la centena de arriba. Es presentación: `ventas`, `margen`, `resultado` y todas las cifras del Flujo siguen
+  siendo las del libro. La prueba se afina: `lib/igv-ventas-uso.test.ts` ya no prohíbe la página entera, sino que exige que nombre la capa en dos líneas
+  exactas (el `import` y esa lectura), y suma los archivos que arman las cifras del Flujo: `lib/estados-flujo.ts`, `lib/flujo-caja.ts`, `lib/plata-reglas.ts`
+  y `components/finanzas/estados/PlataPanel.tsx`.
+- **DESCARTÉ** redondear sin IGV y dejar esta ADR como estaba: en el camino del clic quedaban dos cifras para una pregunta (S/ 29,300 con IGV y S/ 24,800 sin
+  IGV), y la tarea 19 ya había decidido que «cuánto hay que vender» se dice con IGV. **DESCARTÉ** un 18 % fijo en lugar de la lectura: sería otra forma de
+  pasar a IGV, y en Lima, con lo de CLAURE, no usaría la tasa de la tarjeta, así que la cifra podría correrse una centena. **DESCARTÉ** leer el IGV desde
+  otro archivo para que la prueba no lo viera: pasaría en verde y la regla quedaría rota sin que nadie lo decidiera.
+- **SE ROMPE SI** alguien usa el `igvCobrado` de esas filas para una cifra de la caja dentro de `lib/flujo-caja-reglas.ts`: las reglas del simulador comparten
+  archivo con la proyección de la caja, y la prueba no puede vigilarlo porque el simulador lee ahí `ventaParaDecir` con derecho. También se ve distinto, sin
+  contradecirse, si la lectura del IGV falla en el Flujo y no en el Resumen: el simulador dice «sin IGV» (S/ 24,800) y el aviso «con IGV» (S/ 29,300).
+- **Lo que cuesta:** dos lecturas más al abrir el Flujo (`fn_igv_de_las_ventas` y `fn_cuadre_ventas_finanzas`, de un mes), las mismas que Ganancias y pérdidas
+  hace en cada período. Van después del último mes, no en serie con lo demás. Si fallan, las filas llegan como antes y el simulador dice «sin IGV».
+
 ## Alternativas descartadas
 
 - **Seguir con el IGV dicho y restar el arranque aparte:** dos cifras de resultado que no cuadran entre sí, y el doble conteo del saldo a favor sigue en otra forma.

@@ -8,7 +8,8 @@
 
 import { fechaCorta, solesRedondo, textoMes } from "./gastos-reglas";
 import { sumarDias } from "./fechas-lima";
-import { puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
+import { ventaParaDecir } from "./igv-ventas-reglas";
 
 type Fila = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? 0 : Number(v));
@@ -654,8 +655,11 @@ export type UtilidadUnidad = {
   antes: number;
   despues: number;
   ventasDespues: number;
-  /** Lo que necesita vender para no perder (gastos ÷ margen %, la regla de F5); `null` si su margen no cubre nada. */
-  equilibrio: number | null;
+  /**
+   * Lo que necesita vender para no perder, dicho como la tarjeta de su sede en Ganancias y pérdidas (`ventaQueCubre`): gastos ÷ margen %
+   * (`puntoDeEquilibrio`), en la base de su rótulo (con IGV si la fila trae la lectura) y a la centena de arriba. `null` si su margen no cubre nada.
+   */
+  necesita: { monto: number; rotulo: string } | null;
 };
 
 type Cifras = { ventas: number; costo: number; fletes: number; mermas: number; gastos: number };
@@ -688,6 +692,8 @@ export function utilidadConCambios(
       const d = aplicar(f, p, alquilerBase);
       // Con su `detalleGastos`: sin él, las prendas que aparecieron en el mes de partida bajarían lo que hay que vender.
       const eq = f.unidad === "tienda" ? puntoDeEquilibrio({ ventas: d.ventas, margen: d.ventas - d.costo - d.fletes - d.mermas, gastos: d.gastos, detalleGastos: f.detalleGastos }) : null;
+      // La tasa del IGV es la del mes: las palancas mueven las ventas y su IGV juntos. Se convierte antes de redondear, o la centena se correría.
+      const venta = ventaParaDecir(f);
       return {
         ubicacionId: f.ubicacionId,
         unidad: f.unidad,
@@ -695,15 +701,29 @@ export function utilidadConCambios(
         antes: r2(utilidad(f)),
         despues: r2(utilidad(d)),
         ventasDespues: r2(d.ventas),
-        equilibrio: eq?.ventas ?? null,
+        necesita: eq ? { monto: centenaQueAlcanza(eq.ventas * venta.factor), rotulo: venta.rotulo } : null,
       };
     });
   const suma = (k: "antes" | "despues") => r2(unidades.reduce((a, u) => a + u[k], 0));
   return { unidades, cayla: { antes: suma("antes"), despues: suma("despues") } };
 }
 
-/** La tienda que arranca elegida en Escenarios: la que peor le fue en el mes (el spike arranca en LIM, la que pierde). */
-export function tiendaInicial(filas: readonly FilaER[], tiendas: readonly { id: string }[]): string | null {
+/**
+ * El enlace a «¿Y si…?»: la página del Flujo, abierta en el pliegue del simulador (`#y-si`; el servidor no ve el ancla, la lee el navegador).
+ * Con una tienda, lleva su sede en `?sede=`, la clave con que Finanzas lleva la sede de una pantalla a otra, y el simulador arranca en ella
+ * (`tiendaInicial`): el aviso de una tienda que perdió abre sus cifras, no las de la que más perdió (Felipe 2026-12-07).
+ */
+export function hrefEscenarios(tienda: string | null = null): string {
+  return `/finanzas/reportes/flujo${tienda ? `?sede=${encodeURIComponent(tienda)}` : ""}#y-si`;
+}
+
+/**
+ * La tienda que arranca elegida en Escenarios: la que pide la URL (`?sede=`, la del aviso de una tienda que perdió o la de la barra de
+ * Finanzas), si es una de las suyas. Si no («todas», «Empresa», una sede sin tienda en el simulador), la que peor le fue en el mes: el
+ * spike arranca en LIM, la que pierde.
+ */
+export function tiendaInicial(filas: readonly FilaER[], tiendas: readonly { id: string }[], pedida: string | null = null): string | null {
+  if (pedida && tiendas.some((t) => t.id === pedida)) return pedida;
   const conResultado = filas.filter((f) => f.unidad === "tienda" && f.ubicacionId && tiendas.some((t) => t.id === f.ubicacionId));
   if (conResultado.length) return [...conResultado].sort((a, b) => utilidad(a) - utilidad(b))[0]!.ubicacionId;
   return tiendas[0]?.id ?? null;
@@ -775,7 +795,7 @@ export function conclusiones(args: {
         salida.push([
           `${nombreTienda} ${t.despues >= 0 ? "dejaría" : "perdería"} `,
           { b: soles(Math.abs(t.despues)) },
-          t.equilibrio !== null ? ` al mes; necesitaría vender ${soles(t.equilibrio)} sin IGV para no perder.` : " al mes.",
+          t.necesita ? ` al mes; necesitaría vender ${soles(t.necesita.monto)} ${t.necesita.rotulo} para no perder.` : " al mes.",
         ]);
       }
     }
