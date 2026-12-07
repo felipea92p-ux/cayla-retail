@@ -513,3 +513,27 @@ avisara. Felipe, el mismo día: «Sí, hazlo aquí».
   - También fallaron tres pruebas de `vitest`, que esperaban un error y recibían una cifra.
   - Después, 17 filas de prueba armadas a mano pasaron a decir `detalleGastos: []`, y la prueba de `prendasQueAparecieron` sin nada pasó
     a darle `[]`. El código de producción no cambió: todas sus llamadas ya lo pasaban.
+
+### Una sola centena, hacia arriba (mismo día)
+
+La nota de un mes cerrado redondeaba a la centena más cercana y decía céntimos («unos S/ 19,400.00»). La tarjeta de cada sede y el mes
+entero redondeaban hacia arriba, así que en la misma pantalla la nota y la tarjeta podían diferir en 100. Peor: en un mes que pierde por
+poco, la nota se contradecía. Si hacían falta 19,449 y se vendieron 19,420, decía «hacía falta vender unos S/ 19,400.00 y vendiste
+S/ 19,420.00»: se vendió más de lo que «hacía falta» y aun así se perdió. Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** una sola regla, `centenaQueAlcanza`, en `lib/resultados-reglas.ts`, junto a `puntoDeEquilibrio`.
+  - Redondea a la centena de arriba: vender la cifra que se dice siempre alcanza.
+  - La usan la nota de Ganancias y pérdidas, la tarjeta de cada sede (`ventaQueCubre`) y el mes entero (`ventaParaElMesEntero`). Las dos
+    últimas tenían la misma cuenta escrita dos veces; la nota, una distinta.
+  - La nota dice «unos S/ 19,500», sin céntimos, como el resto del ERP cuando dice «unos».
+  - Cuenta en céntimos enteros, para que un monto justo en la centena no suba otra por el error de los decimales: 30,000 no se dice
+    «S/ 30,100».
+- **DESCARTÉ** llevar las tres a la centena más cercana: es la cifra que se toma como meta, y quedarse hasta 49 soles corto es perder.
+- **SE ROMPE SI** una pantalla nueva redondea esa cifra a la centena por su cuenta, en vez de llamar a `centenaQueAlcanza`. Hoy no hay otra:
+  el Resumen y «¿Qué pasa si…?» la dicen al sol, sin redondear a la centena.
+- **Cómo se verificó.**
+  - Primero, un commit que no cambia ninguna cifra llevó a la regla las dos copias, la de la tarjeta y la del mes entero. Su prueba falló
+    antes, porque la regla no existía.
+  - Después, siete pruebas fallaron antes del cambio: la nota del mes que pierde por poco (decía 19,400.00 y debe decir 19,500), cinco notas
+    que pasan de céntimos a soles y la de los decimales, que daba 30,100.
+  - La tarjeta y el mes entero dan las mismas cifras que antes, salvo un monto justo en la centena.

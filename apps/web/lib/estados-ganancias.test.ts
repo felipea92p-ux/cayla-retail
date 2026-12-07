@@ -5,7 +5,7 @@ import { chipContraAnterior, textoDeVerMas } from "./estados-partes";
 import { franjaDelPeriodo, geometriaDeLinea } from "./estados-linea";
 import { periodoDe } from "./estados-periodo";
 import { solesCentimos, soles as solesEntero } from "./flujo-caja-reglas";
-import { puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
 
 const HOY = "2026-11-05";
 const fila = (o: Partial<FilaER> = {}): FilaER => ({
@@ -326,9 +326,9 @@ describe("las prendas que aparecieron", () => {
     const sinEllas = fila({ ...perdida, gastos: 3300, resultado: -2450 });
     const nota = lecturaDeGanancias(conEllas, null, OCT).nota;
     expect(nota).toBe(lecturaDeGanancias(sinEllas, null, OCT).nota);
-    expect(nota).toContain(solesCentimos(19400));
-    // Es la misma regla del Resumen y de «¿Qué pasa si…?», dicha a la centena.
-    expect(nota).toContain(solesCentimos(Math.round(puntoDeEquilibrio(conEllas)!.ventas / 100) * 100));
+    expect(nota).toContain(`unos ${solesEntero(19_500)} y`);
+    // Es la misma regla del Resumen y de «¿Qué pasa si…?», dicha a la centena de arriba y sin céntimos.
+    expect(nota).toContain(`unos ${solesEntero(centenaQueAlcanza(puntoDeEquilibrio(conEllas)!.ventas))} y`);
   });
 });
 
@@ -382,7 +382,12 @@ describe("lo que dice la pantalla", () => {
 describe("la razón de la cifra", () => {
   const nota = (f: FilaER, a: FilaER | null) => lecturaDeGanancias(f, a, OCT).nota;
   it("cuánto hacía falta para no perder", () => {
-    expect(nota(fila({ ventas: 5000, costo: 2500, fletes: 0, mermas: 0, resultado: -300 }), null)).toBe(`Para no perder hacía falta vender unos ${solesCentimos(5600)} y vendiste ${solesCentimos(5000)}, sin IGV.`);
+    expect(nota(fila({ ventas: 5000, costo: 2500, fletes: 0, mermas: 0, resultado: -300 }), null)).toBe(`Para no perder hacía falta vender unos ${solesEntero(5600)} y vendiste ${solesCentimos(5000)}, sin IGV.`);
+  });
+  // Felipe 2026-12-07 («Sí, hazlo aquí»): a la centena de arriba, como la tarjeta de cada sede, y sin céntimos, porque es «unos».
+  it("un mes que pierde por poco no dice que hacía falta vender menos de lo que vendió", () => {
+    // Hacían falta 19,449 y se vendieron 19,420. A la centena más cercana decía «unos S/ 19,400.00»: menos de lo vendido, y se perdió igual.
+    expect(nota(fila({ ventas: 19_420, costo: 9_710, fletes: 0, mermas: 0, resultado: -14.5 }), null)).toBe(`Para no perder hacía falta vender unos ${solesEntero(19_500)} y vendiste ${solesCentimos(19_420)}, sin IGV.`);
   });
   it("cuando la mercadería ya se comió lo vendido", () => {
     expect(nota(fila({ ventas: 1000, costo: 1200, fletes: 0, mermas: 0, resultado: -1800 }), null)).toBe(`Lo que costó la mercadería ya pasa lo que vendiste: ${solesCentimos(1200)} contra ${solesCentimos(1000)}, sin IGV.`);
@@ -401,15 +406,15 @@ describe("la razón de la cifra", () => {
   });
 
   it("Trujillo: unos S/ 105,400 junto a lo vendido con IGV", () => {
-    expect(nota(fila({ ...TRUJILLO, igvCobrado: 13_500, claureSinIgv: 0 }), null)).toBe(`Para no perder hacía falta vender unos ${solesCentimos(105_400)} y vendiste ${solesCentimos(88_500)}, con IGV.`);
+    expect(nota(fila({ ...TRUJILLO, igvCobrado: 13_500, claureSinIgv: 0 }), null)).toBe(`Para no perder hacía falta vender unos ${solesEntero(105_400)} y vendiste ${solesCentimos(88_500)}, con IGV.`);
   });
   it("Tienda LIM: lo de CAYLA con IGV y dice que no incluye a CLAURE", () => {
     const n = nota(fila({ unidad: "tienda", ventas: 1_000, costo: 500, fletes: 0, mermas: 0, planilla: 1_000, depreciacion: 0, gastos: 1_000, detalleGastos: [], resultado: -500, igvCobrado: 270, claureSinIgv: 500 }), null);
-    expect(n).toBe(`Para no perder hacía falta vender unos ${solesCentimos(2_400)} y vendiste ${solesCentimos(1_180)}, con IGV y sin lo de CLAURE.`);
+    expect(n).toBe(`Para no perder hacía falta vender unos ${solesEntero(2_400)} y vendiste ${solesCentimos(1_180)}, con IGV y sin lo de CLAURE.`);
   });
   it("mes en curso: la cifra del mes entero va con lo que lleva, con IGV", () => {
     const f = fila({ ...TRUJILLO, igvCobrado: 13_500, claureSinIgv: 0 });
-    expect(lecturaDeGanancias(f, null, periodoDe("2026-11-01", HOY, HOY), 105_400).nota).toBe(`Para cubrir el mes entero hacen falta unos ${solesCentimos(105_400)} y llevas ${solesCentimos(88_500)}, con IGV.`);
+    expect(lecturaDeGanancias(f, null, periodoDe("2026-11-01", HOY, HOY), 105_400).nota).toBe(`Para cubrir el mes entero hacen falta unos ${solesEntero(105_400)} y llevas ${solesCentimos(88_500)}, con IGV.`);
     expect(lecturaDeGanancias(f, null, periodoDe("2026-11-01", HOY, HOY), null).nota).toBe(`Llevas ${solesCentimos(88_500)}, con IGV, en lo que va del mes.`);
   });
   it("ventas contra mercadería", () => {

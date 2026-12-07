@@ -347,6 +347,10 @@ describe("punto de equilibrio (para el Resumen)", () => {
     expect(centenaQueAlcanza(19_400.01)).toBe(19_500);
     expect(centenaQueAlcanza(19_400)).toBe(19_400);
   });
+  it("un monto justo en la centena no sube otra por el error de los decimales: se cuenta en céntimos", () => {
+    // Las cuentas con decimales arrastran un error mínimo: 0.1 + 0.2 da 0.30000000000000004. Sin contar en céntimos, 30,000 justos se decían «S/ 30,100».
+    expect(centenaQueAlcanza((0.1 + 0.2) * 100_000)).toBe(30_000);
+  });
 });
 
 describe("descargar", () => {

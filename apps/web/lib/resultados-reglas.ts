@@ -579,12 +579,14 @@ export function puntoDeEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos"
 }
 
 /**
- * La cifra de «cuánto hay que vender» como se dice, a la centena de ARRIBA: si dijera menos, vender esa cifra no alcanzaría. Es una sola
- * regla para las pantallas que la dicen: la tarjeta de cada sede (`ventaQueCubre`) y el mes entero (`ventaParaElMesEntero`). Si la
+ * La cifra de «cuánto hay que vender» como se dice, a la centena de ARRIBA: si dijera menos, vender esa cifra no alcanzaría, y un mes que
+ * pierde por poco diría que hacía falta vender menos de lo que vendió (Felipe 2026-12-07). Es una sola regla para las pantallas que la
+ * dicen: la nota de Ganancias y pérdidas, la tarjeta de cada sede (`ventaQueCubre`) y el mes entero (`ventaParaElMesEntero`). Si la
  * pantalla habla con IGV, se convierte antes de redondear, o la centena se correría.
  */
 export function centenaQueAlcanza(n: number): number {
-  return Math.ceil(n / 100) * 100;
+  // En céntimos enteros: un monto justo en la centena que las cuentas con decimales dejan en 30,000.000000000004 no sube a 30,100.
+  return Math.ceil(Math.round(n * 100) / 10_000) * 100;
 }
 
 // ---- Descargar (Excel abre el CSV) -----------------------------------------------------------------------------------------

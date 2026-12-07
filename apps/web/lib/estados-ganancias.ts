@@ -28,7 +28,7 @@ import { nombreDelAnterior, type Periodo } from "./estados-periodo";
 import { pesoContra, type FilaInforme, type Informe } from "./estados-informe";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { TramoCascada } from "./pulso-reglas";
-import type { FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, type FilaER } from "./resultados-reglas";
 
 const conSigno = (t: TramoCascada) => (t.tipo === "entra" ? -t.monto : t.monto);
 
@@ -243,11 +243,12 @@ function notaDeGanancias(actual: MontosDeGanancias, antes: MontosDeGanancias | n
     const margen = (v - mercaderia) / v;
     if (margen <= 0) return `Lo que costó la mercadería ya pasa lo que vendiste: ${solesCentimos(mercaderia)} contra ${solesCentimos(v)}, sin IGV.`;
     // Mes en curso: los gastos de los días que van no dicen cuánto cuesta el mes (ADR-0621).
-    if (ventaDelMes !== undefined) return ventaDelMes === null ? `Llevas ${dicho}, en lo que va del mes.` : `Para cubrir el mes entero hacen falta unos ${solesCentimos(ventaDelMes)} y llevas ${dicho}.`;
-    // Se convierte antes de redondear, o la centena se correría. Sin las prendas que aparecieron: no se repiten cada mes (Felipe 2026-12-07). Es
-    // `puntoDeEquilibrio`, la regla del Resumen y de «¿Qué pasa si…?», con los montos de la cascada; una prueba vigila que digan lo mismo.
-    const cubre = Math.round((((sueldos + local + otros) / margen) * venta.factor) / 100) * 100;
-    return `Para no perder hacía falta vender unos ${solesCentimos(cubre)} y vendiste ${dicho}.`;
+    if (ventaDelMes !== undefined) return ventaDelMes === null ? `Llevas ${dicho}, en lo que va del mes.` : `Para cubrir el mes entero hacen falta unos ${solesEntero(ventaDelMes)} y llevas ${dicho}.`;
+    // Es `puntoDeEquilibrio`, la regla del Resumen y de «¿Qué pasa si…?», con los montos de la cascada: sin las prendas que aparecieron, que no se
+    // repiten cada mes. Una prueba vigila que digan lo mismo. Va a la centena de arriba, como la tarjeta de cada sede (`centenaQueAlcanza`), y sin
+    // céntimos, porque es «unos» (Felipe 2026-12-07).
+    const cubre = centenaQueAlcanza(((sueldos + local + otros) / margen) * venta.factor);
+    return `Para no perder hacía falta vender unos ${solesEntero(cubre)} y vendiste ${dicho}.`;
   }
   if (resultado > v) return null;
   if (!antes || antes.ventas <= 0) return `Te quedaron ${solesCentimos(resultado)} de ${solesCentimos(v)} vendidos sin IGV.`;
