@@ -69,12 +69,15 @@ del otro antes de que aterrizara en `main`.
 4. **`main` exige los dos checks del CI antes de fusionar** (activo desde el 2026-09-25):
    `Tipos, lint y pruebas` y `Pruebas de RPC contra Postgres` (`.github/workflows/ci.yml`),
    en el ruleset `main-protegida` (Settings ▸ Rules). No tiene excepciones, ni para el
-   administrador. **`main` usa la cola de fusión (ADR-0627, 2026-11-07):** un PR en verde entra a la fila («Merge when
-   ready» o la fusión automática) y GitHub lo prueba junto con el `main` de ese momento antes de fusionarlo; ya no hay que
-   ponerse al día a mano. El CI responde al evento `merge_group` (`ci.yml` y `sql-pegado.yml`). El CI del push a `main` no
-   repite lo que ya se probó porque el árbol de `main` es el que probó la cola (ADR-0345). **Si alguien apaga la cola,
-   vuelve a encender «Require branches to be up to date»** (`strict_required_status_checks_policy`), o revierte primero el
-   recorte del push en `scripts/ci/alcance.mjs`.
+   administrador. **Exige además la rama al día** («Require branches to be up to date», `strict_required_status_checks_policy`,
+   desde el 2026-10-02): un PR en verde pero atrás de `main` no entra hasta traer `main` y volver a pasar el CI. **La cola de
+   fusión de ADR-0627 no está encendida:** GitHub no la ofrece en un repo de cuenta personal (ADR-0627, act. 2026-12-07).
+   Mientras tanto, si el CI está en verde y la rama quedó atrás, trae `main` una vez y deja correr esa vuelta. Si tienes
+   varios PR esperando, tráelo en uno a la vez: el primero que entra deja atrás a los demás. El CI ya responde al evento
+   `merge_group` (`ci.yml` y `sql-pegado.yml`) para cuando la cola se encienda. El CI del push a `main` no repite lo que ya se
+   probó porque, con la rama al día, el árbol de `main` es el que se probó (ADR-0345). **No apagues «Require branches to be
+   up to date» mientras la cola no esté encendida:** el push a `main` no repetiría las pruebas, y Vercel publicaría sin
+   revisar tipos (ADR-0648) una combinación que nadie probó.
    Si hay que cambiar el ruleset, lo hace quien tenga permiso de administrador en
    GitHub; este es el comando con el que se activó:
    ```bash
@@ -99,8 +102,9 @@ del otro antes de que aterrizara en `main`.
    }
    EOF
    ```
-   Ese era el ruleset antes de la cola. Con la cola (ADR-0627) se le suma la regla «Require merge queue» y `strict` pasa a
-   `false`: la cola prueba contra el `main` de verdad. Las pruebas de Postgres corren en tandas a la vez (~4 min, ADR-0381).
+   Es el ruleset vigente. El día que el repo esté en una organización y se encienda la cola (ADR-0627), el ruleset suma la
+   regla «Require merge queue» y `strict` pasa a `false`, porque la cola prueba contra el `main` de verdad. Las pruebas de
+   Postgres corren en tandas a la vez (~4 min, ADR-0381).
 5. **Números reservados al empezar y PR abiertos con `/abrir-pr`** (ADR-0381). Antes de crear un ADR o una migración:
    `pnpm reservar adr` / `pnpm reservar migracion` (una etiqueta `reserva/…` en el remoto; dos personas nunca se llevan el
    mismo número). Antes de abrir el PR: `pnpm abrir-pr:choques`, que compara tu rama con `main` y con los PR abiertos
