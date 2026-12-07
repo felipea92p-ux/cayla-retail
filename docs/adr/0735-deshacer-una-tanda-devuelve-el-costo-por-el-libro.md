@@ -133,6 +133,20 @@ SE ROMPE SI: se cierra esa confirmación sin llevar y se vuelve a abrir desde la
 
 **Producción.** Sin pegar (2026-12-07). Primero se publica la pantalla y después se pega: es la única que manda ese motivo. Es una sola parte, repetible, sin políticas ni disparadores; la web publicada no cambia mientras el motivo no sea exactamente «Precio o costo». Sonda de solo lectura ese día: las dos funciones que parcha son idénticas, letra por letra, a las de la base donde se probó; ensayados el pegado repetido y la vuelta, que deja las dos como estaban.
 
+## Actualización 2026-12-07 (b) · Lo que se escribe al llevar manda sobre el costo de la talla
+
+**El hueco.** Al cerrar un envío se puede poner un costo por talla y color (`costos_prendas = {variante_id: costo}`, 20261028234000). Si el envío se reabre, ese costo sigue guardado y manda sobre el de la prenda, que es el único que escribe «Llevar al stock»: se escribía S/ 25 y la S entraba a S/ 40, sin aviso, y su ficha quedaba así (reproducido en un Postgres desechable). En producción, ese día (solo lectura): ningún envío tenía costo por talla, hubo una sola reapertura y ninguna tanda afectada. No había hecho daño todavía.
+
+DECIDÍ (negocio, 2026-12-07): **lo que se escribe al llevar manda**: las tallas de esa tanda entran a ese costo y pasa a ser el suyo; las que no salen conservan el suyo; sin escribir, todo como antes.
+DESCARTÉ: (1) que mande el de la talla y la hoja lo avise: desde ahí no se podría corregir y pedía cambiar la pantalla; (2) dejarlo: si pasa, no se nota.
+SE ROMPE SI: se deja la caja sin tocar creyendo que su número vale para todas (una talla con costo propio sigue con el suyo y la hoja no lo muestra), o se escribe un solo costo para una tanda de tallas que de verdad cuestan distinto.
+
+**Cómo queda** (`20261207215000`, encima de la de arriba). `llevar_al_stock_ahora`, con un costo escrito, reescribe el guardado de las tallas de la tanda que tenían uno propio (no inventa uno donde no había) y anota lo reemplazado en `costos_reemplazados`, ahora también por `variante_id`; `fn_envio_soltar_costo_de_tanda` trata igual el de la talla y el de la prenda. La web no cambia: la hoja ya manda el costo solo cuando alguien lo escribe.
+
+**Pruebas.** Casos T1–T9 de `pnpm pruebas:costo-descartado-al-deshacer` (21 en total); 7 fallaban sin la migración. Probado también sobre una base armada desde cero, pegando dos veces y con la vuelta (seguida de repegar `20261207204000`, deja las dos funciones como estaban).
+
+**Producción.** Sin pegar. Va después de `20261207204000` (se detiene si falta). Repegar `20261207204000` después de esta devuelve, sin error, la función que suelta a la versión anterior: se arregla repegando `20261207215000`.
+
 ## Pruebas
 
 `pnpm pruebas:costo-deshacer-salida` (`scripts/pruebas/costo_deshacer_salida.mjs`, 12 casos, en la tanda de Postgres del CI):

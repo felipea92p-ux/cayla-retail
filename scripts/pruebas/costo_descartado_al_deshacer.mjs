@@ -5,8 +5,10 @@
  * LA REGLA (decidida el 2026-12-07). «Llevar al stock» guarda el costo escrito en `despacho_conteos.costos_prendas` y la tanda siguiente lo
  * reusa. Al deshacer una tanda **por «Precio o costo»**, el costo con el que entró deja de estar guardado y vuelve el que había antes (o
  * ninguno). Al deshacerla por otro motivo (talla, color, cantidad…) se conserva: nadie dijo que estuviera mal.
+ * Y **lo que se escribe al llevar manda** sobre el costo que una talla o color tuviera guardado de un cierre (envío reabierto).
  *
  * QUÉ PRUEBA (cada caso en su transacción con ROLLBACK, en un envío sin guía, que es donde se han deshecho tandas).
+ *   T  una talla o color con costo propio guardado: lo escrito le gana, sin tocar las que no salen ahora; sin escribir, sigue el suyo.
  *   C  lo que no cambia: sin deshacer, deshecha por otro motivo, o con un costo escrito después, el costo guardado se respeta.
  *   F  deshecha por «Precio o costo»: ese costo no vuelve por ningún camino y queda el de antes.
  *   G  deshacer una tanda que entró sin costo no rompe nada.
@@ -126,8 +128,15 @@ reset role;
 update retail.despacho_conteos k set costos_prendas = jsonb_build_object(lower(:'${clave}'), ${costo}) where k.despacho_id = :'d';
 `;
 
+// Lo que deja un cierre con un costo distinto por talla, en un envío que se reabrió: el de la S y el de la M.
+const YA_GUARDADO_S_Y_M = (s, m) => `
+reset role;
+update retail.despacho_conteos k set costos_prendas = jsonb_build_object(lower(:'v'), ${s}, lower(:'v2'), ${m}) where k.despacho_id = :'d';
+`;
+
 // Se compara como número: «20» y «20.00» son el mismo costo.
-const GUARDADO = `coalesce((select trim_scale((k.costos_prendas ->> lower(:'prod'))::numeric)::text from retail.despacho_conteos k where k.despacho_id = :'d'), '-')`;
+const GUARDADO_DE = (clave) => `coalesce((select trim_scale((k.costos_prendas ->> lower(:'${clave}'))::numeric)::text from retail.despacho_conteos k where k.despacho_id = :'d'), '-')`;
+const GUARDADO = GUARDADO_DE("prod");
 const ENTRADAS_A = (costo) => `(select coalesce(sum(r.cantidad), 0) from retail.despacho_recibidos r where r.despacho_id = :'d' and r.costo_unitario = ${costo})`;
 const FICHA = `(select costo from retail.variantes where id = :'v')`;
 
@@ -250,6 +259,91 @@ caso(
    ${DESHACE("c", "t1")}
    select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'c'::jsonb), ${GUARDADO}, ${FICHA});`,
   "OK / OK / - / 25.00",
+);
+
+caso(
+  "T1 la S tenía S/ 40 propios y al llevar se escribe 25: entra a 25 y ese pasa a ser el suyo",
+  `${YA_GUARDADO("v", 40)}
+   ${TANDA("t1", 25)}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), ${ENTRADAS_A(25)}, ${ENTRADAS_A(40)}, ${GUARDADO}, ${GUARDADO_DE("v")}, ${FICHA});`,
+  "OK / 4 / 0 / 25 / 25 / 25.00",
+);
+
+caso(
+  "T2 sin escribir nada, la S sigue entrando con su costo propio",
+  `${YA_GUARDADO("v", 40)}
+   ${TANDA("t1", null)}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), ${ENTRADAS_A(40)}, ${GUARDADO_DE("v")});`,
+  "OK / 4 / 40",
+);
+
+caso(
+  "T3 lo escrito se queda: la tanda siguiente de la S, sin escribir, ya no vuelve al costo viejo",
+  `${YA_GUARDADO("v", 40)}
+   ${TANDA("t1", 25)}
+   ${TANDA("t2", null)}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'t2'::jsonb), ${ENTRADAS_A(25)}, ${ENTRADAS_A(40)});`,
+  "OK / OK / 8 / 0",
+);
+
+caso(
+  "T4 la M, que no salía en esa tanda, conserva su costo propio",
+  `${YA_GUARDADO_S_Y_M(40, 45)}
+   ${TANDA("t1", 25)}
+   ${TANDA("t2", null, "v2")}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'t2'::jsonb), ${GUARDADO_DE("v")}, ${GUARDADO_DE("v2")}, ${ENTRADAS_A(25)}, ${ENTRADAS_A(45)});`,
+  "OK / OK / 25 / 45 / 4 / 4",
+);
+
+caso(
+  "T5 deshecha por «Precio o costo», la S recupera su costo propio y el escrito no queda en ninguna parte",
+  `${YA_GUARDADO_S_Y_M(40, 45)}
+   ${TANDA("t1", 25)}
+   ${DESHACE("c", "t1")}
+   select concat_ws(' / ', pg_temp.h(:'c'::jsonb), ${GUARDADO}, ${GUARDADO_DE("v")}, ${GUARDADO_DE("v2")});`,
+  "OK / - / 40 / 45",
+);
+
+caso(
+  "T6 deshecha por «Talla», el costo escrito sigue siendo el de la S",
+  `${YA_GUARDADO("v", 40)}
+   ${TANDA("t1", 25)}
+   ${DESHACE("c", "t1", "Talla")}
+   ${TANDA("t2", null)}
+   select concat_ws(' / ', pg_temp.h(:'c'::jsonb), pg_temp.h(:'t2'::jsonb), ${GUARDADO_DE("v")}, ${ENTRADAS_A(25)});`,
+  "OK / OK / 25 / 4",
+);
+
+caso(
+  "T7 dos costos escritos seguidos (25, 30), deshechos del último al primero, devuelven 25 y después 40",
+  `${YA_GUARDADO("v", 40)}
+   ${TANDA("t1", 25)}
+   ${TANDA("t2", 30)}
+   ${DESHACE("c2", "t2")}
+   select ${GUARDADO_DE("v")} as primero \\gset
+   ${DESHACE("c1", "t1")}
+   select concat_ws(' / ', pg_temp.h(:'c2'::jsonb), pg_temp.h(:'c1'::jsonb), :'primero', ${GUARDADO_DE("v")});`,
+  "OK / OK / 25 / 40",
+);
+
+// De la misma talla solo se deshace de la última a la primera (`revertir_costo_mezclado`); de tallas distintas, en cualquier orden.
+caso(
+  "T8 una tanda de S (25) y otra de M (30), deshecha primero la vieja: cada talla recupera la suya y no queda ningún costo escrito",
+  `${YA_GUARDADO_S_Y_M(40, 45)}
+   ${TANDA("t1", 25)}
+   ${TANDA("t2", 30, "v2")}
+   ${DESHACE("c1", "t1")}
+   select concat_ws(' / ', ${GUARDADO_DE("v")}, ${GUARDADO}) as medio \\gset
+   ${DESHACE("c2", "t2")}
+   select concat_ws(' / ', pg_temp.h(:'c1'::jsonb), pg_temp.h(:'c2'::jsonb), :'medio', ${GUARDADO_DE("v")}, ${GUARDADO_DE("v2")}, ${GUARDADO});`,
+  "OK / OK / 40 / 30 / 40 / 45 / -",
+);
+
+caso(
+  "T9 escribir un costo no inventa costos por talla donde no había",
+  `${TANDA("t1", 33)}
+   select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), ${GUARDADO}, ${GUARDADO_DE("v")});`,
+  "OK / 33 / -",
 );
 
 // El rol de prueba y la entrada del día (sin ella no puede firmar) nacen y mueren con la transacción del caso.

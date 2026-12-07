@@ -2,3 +2,8 @@
 Qué hice: confirmé en un Postgres desechable que el costo de una tanda deshecha volvía a entrar (al llevar otra vez sin escribirlo y al cerrar el envío) y, con la decisión de negocio tomada, escribí la migración `20261207204000`: al deshacer por «Precio o costo» ese costo se suelta y vuelve el de antes; por talla, color o cantidad se conserva (ADR-0735, actualización 2026-12-07). **Sin pegar en producción.** Después, la pantalla: al volver de «Precio o costo» la hoja dice «Habían entrado a S/ X. Usar ese costo» y la guía pide el costo sin exigirlo (puede llegar con la factura); probada en la app contra un Postgres desechable.
 Por qué así: para devolver «el de antes» hay que anotar qué reemplazó cada costo escrito; deducirlo de las tandas no alcanza, porque también lo escriben otras pantallas. Prueba de 12 casos: 7 fallan sin la migración, quitando cualquier pieza alguno se pone rojo, y el 12.º cubre a quien solo tiene «Recibir».
 Para quien siga: primero se publica la pantalla y después se pega `20261207204000`; luego, refrescar el diccionario.
+
+## 2026-12-07 (b) (Al llevar al stock, el costo que se escribe le gana al que una talla tenía guardado)
+Qué hice: reproduje que, en un envío cerrado con costos por talla y reabierto, la talla entraba al costo viejo aunque se escribiera otro; decidido el negocio («lo que escribes manda»), escribí `20261207215000` (ADR-0735, actualización 2026-12-07 b). **Sin pegar.**
+Por qué así: lo escrito reemplaza el costo de las tallas que salen y queda anotado, así deshacer por «Precio o costo» devuelve el de cada una; las que no salen no se tocan. En producción no había ningún envío con costo por talla.
+Para quien siga: se pega después de `20261207204000`, y no hace falta cambiar la pantalla.
