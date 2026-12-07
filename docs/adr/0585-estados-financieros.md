@@ -96,13 +96,14 @@ En la web, pasan los tipos, las 744 pruebas de vitest, Knip y eslint.
   con propiedades opcionales: el Resumen se ve igual. Los gastos van agrupados como los dice una tienda, no por cuenta:
   - Sueldos;
   - Local y servicios;
-  - Publicidad, envíos y comisiones;
+  - Publicidad, envíos y comisiones (desde el 2026-12-07, también la comisión estimada de la máquina: ver esa actualización, al final);
   - Administración;
   - Diferencias de caja, aparte, porque no son un gasto que se decide;
   - Otros gastos;
   - Desgaste.
 
-  Lo que los grupos no nombran va en «Otros ajustes»: la cascada siempre suma (`lib/ganamos-reglas.ts`, con su prueba).
+  Lo que los grupos no nombran va en «Otros gastos», y lo que la cascada no explica, en «Otros ajustes»: la cascada siempre suma
+  (`lib/ganamos-reglas.ts`, con su prueba).
 - **El presupuesto vive aquí y su pantalla se retiró** (Felipe 2026-10-30). Cada gasto con tope lleva una raya en «lo planeado» y,
   desde un 10 % de desvío, una píldora que lo dice. En el mes en curso se compara la proyección al cierre que ya calcula
   `fn_presupuesto_vs_real`, no lo que lleva gastado: a mitad de mes todo parecería «dentro». Al tocar el gasto se ven sus partes, con
@@ -347,3 +348,145 @@ Es justo lo que hace falta para la única decisión que ayuda a tomar: cuánto r
 
 **Pegadas en producción por Felipe el 2026-10-31**, y verificadas con solo lectura (las cinco funciones nuevas, las lecturas ancladas, el módulo renombrado y los permisos). Se pegaron en orden: primero la 20261030235000 (que además renombra el módulo en Roles y accesos), después la 20261030235100 y al final la 20261031120000. Cada una se pega entera, de una vez: no tiene `alter` de tablas en uso ni políticas (ADR-0195, «Políticas y deadlocks»). Cada reemplazo está
 anclado al texto vivo: si producción no coincide, la migración aborta sin cambiar nada.
+
+## Actualización 2026-12-07 · La comisión estimada de la máquina va con la real
+
+### El problema primero
+
+Desde ADR-0552 (tarea 14), la comisión de la máquina se anota el día de la venta como estimada, en la 6392. El día que el banco deposita,
+lo estimado vuelve a salir y entra lo que la máquina cobró de verdad, en la 639. En «Ganancias y pérdidas» la 639 iba en «Publicidad,
+envíos y comisiones», y la 6392, que ningún grupo nombraba, caía en «Otros gastos». Separadas, cada una contaba la mitad de la comisión del
+mes. Además, el mes en que se devuelve más estimado del que se anota (se deposita lo vendido al final del mes anterior), la 6392 sale
+negativa y, sola en «Otros gastos», restaba como si entrara plata.
+
+### Lo que se decidió
+
+- **DECIDÍ:** la 6392 entra al grupo «Publicidad, envíos y comisiones», con la 637, la 631 y la 639 (`GRUPOS` de `lib/ganamos-reglas.ts`;
+  Felipe 2026-12-07: «Sí, llévala»). Juntas son la comisión del mes: lo estimado de lo que falta depositar, más lo cobrado de verdad.
+- **DESCARTÉ:** un grupo propio, «Comisiones de la máquina», porque partía la comisión real en dos (la 639 también lleva los gastos del
+  banco y el software) y sumaba una fila más dentro de «Otros gastos», que ya tiene cinco; y dejarla donde estaba, porque es lo que hacía
+  que el grupo de comisiones contara la mitad.
+- **SE ROMPE SI** un día se le pone tope a la 6392. Hoy ninguna categoría de gasto apunta a ella, así que no tiene línea de presupuesto. Con
+  tope, lo planeado del grupo sumaría lo estimado y lo real, y la comisión quedaría planeada dos veces. **También se rompe si** la comisión
+  real deja de entrar a la 639 al depositar: el grupo volvería a contar la mitad.
+- El nombre de la 6392 no cambia aquí. En el informe se ve el grupo, y el nombre de su línea, que es el del plan de cuentas, solo sale al
+  abrir el grupo en «Contra lo planeado». Que el cuadro por sede la llame «Comisiones de máquinas (estimadas)» y el plan de cuentas use su
+  nombre largo es otra decisión, todavía abierta (backlog de la rama `pensive-gauss-e25e20`, pendiente 2).
+
+### Cómo se verificó
+
+Primero la prueba (`ganamos-reglas.test.ts`, «la comisión estimada de la máquina va con la real»). Sin el cambio, el grupo sumaba solo la
+639 y aparecía «Otros gastos»; el mes con la 6392 negativa, «Otros gastos» salía como si entrara plata. Después, en local, una página de
+prueba (no se subió) dibujó el informe de noviembre dos veces, antes y ahora. El total de «Otros gastos» y el resultado no cambian: cambia
+la fila de adentro donde cae lo estimado. La suite web pasa entera. No hay migración: producción no se toca.
+
+## Actualización 2026-12-07 (b) · Las prendas que aparecieron, junto al margen
+
+### El problema primero
+
+Desde el 1 de noviembre, lo que aparece en un conteo o en un ajuste de stock hacia arriba entra al diario contra la 6959, «Sobrantes de
+inventario», al costo de ese día (migración 20261106002000, ADR-0617, ADR-0636). La 6959 es de la sección de gastos de operación y entra
+con haber, así que en el detalle de gastos viene en negativo. Ningún grupo de «Ganancias y pérdidas» la nombraba, y caía en «Otros gastos».
+Un mes con sobrantes grandes dejaba esa fila en negativo, restando como si entrara plata, y una de las cifras que más pesaban en el mes
+quedaba bajo un nombre que no decía qué era.
+
+### Lo que se decidió
+
+- **DECIDÍ:** los sobrantes tienen su propia línea, «Prendas que aparecieron», justo después de «Te queda de las prendas», y suman. La línea
+  sale en el informe (fila `sobrantes` de `informeDeGanancias`, en `lib/estados-ganancias.ts`) y en sus partes, como una tarjeta a favor,
+  en verde y fuera de la barra. También sale en la cascada de «Ver más» (tramo `sobrantes` de `cascadaGanamos`, en
+  `lib/ganamos-reglas.ts`). Salen de «Otros gastos». El margen sigue siendo el de la base (`margen_bruto` de `fn_estado_resultados`), el
+  mismo que muestran el cuadro por sede y el Resumen (Felipe 2026-12-07: «Junto al margen»). El nombre no dice «en un conteo» porque la
+  6959 también recibe los ajustes de stock hechos a mano.
+- **DESCARTÉ:** sumarlos a «Lo que costaron esas prendas», junto a las mermas (6951), como proponía el backlog de esta rama. La base calcula
+  el margen sin los sobrantes, así que el resumen habría dicho un margen y el cuadro y el Resumen otro. Además, lo que costaron las prendas
+  vendidas no cambia porque aparezcan otras: en el primer mes, casi todo lo que apareció era mercadería sin papel de entrada, y solo una
+  parte muy chica eran mermas anteriores que volvían. También descarté cambiar `fn_estado_resultados` para que el margen los cuente: tocaba
+  la base y producción, y movía una cifra que el Resumen y el cuadro ya muestran. Y descarté dejarlos donde estaban, porque eso dejaba
+  «Otros gastos» en negativo.
+- **SE ROMPE SI** el contador pide pasar los sobrantes a la 759, «otros ingresos», como prevé la migración 20261106002000. La línea busca
+  la 6959 (`CUENTA_SOBRANTES`), así que dejaría de encontrarlos: la constante cambia en el mismo PR que esa migración. **También se rompe
+  si** la base empieza a contar los sobrantes dentro del margen, porque se sumarían dos veces, en el margen y en su línea.
+- Un mes en que se deshacen más sobrantes de los que aparecen, la 6959 sale positiva y la misma línea resta: lleva «−» en el informe y baja
+  en la cascada.
+- Bajo el nombre, en la cascada, se lee solo «No entró plata: quedó en el stock.» (`NOTA_SOBRANTES`). De dónde salen y cuánto valen se lee
+  al abrir la fila del informe (`QUE_SOBRANTES`). La primera nota tenía 20 palabras y a 375 px ocupaba 6 renglones. Lo encontró la
+  auditoría al milímetro del mismo día (`docs/milimetro/auditorias/2026-12-07-finanzas-prendas-que-aparecieron.md`), por «Poco texto a la
+  vista».
+
+### Lo que NO cambia
+
+No cambian el resultado del mes, el margen, el total de gastos de la base ni la nota «Para no perder hacía falta vender…», que cuenta los
+sobrantes igual que cuando estaban en «Otros gastos» (esto último lo cambió el mismo día la actualización 2026-12-07 c). Lo que sí cambia es
+el total de «Otros gastos» del informe: sube lo que antes le restaban los sobrantes, y la línea nueva suma lo mismo.
+
+### Cómo se verificó
+
+Primero las pruebas, que fallaron antes del cambio. En `ganamos-reglas.test.ts`, «las prendas que aparecieron van junto al margen», los
+sobrantes caían en «Otros gastos» restando. En `estados-ganancias.test.ts`, «las prendas que aparecieron», el informe no tenía la línea.
+Después, en local, una página de prueba (no se subió) dibujó el informe y la cascada de noviembre. El margen es el del cuadro y el Resumen,
+la línea nueva sale justo después y «Otros gastos» ya no queda en negativo. El resultado y la nota no cambian. Con cifras inventadas, la
+misma página pasó por los medidores de `/milimetro` a 1440 px en claro y oscuro y a 375 px: 0 graves, y la nota larga, que se acortó. No
+hay migración, así que producción no se toca.
+
+## Actualización 2026-12-07 (c) · «Cuánto hay que vender» no cuenta las prendas que aparecieron
+
+### El problema primero
+
+«Cuánto hay que vender para no perder» sale de una sola cuenta, los gastos ÷ el margen %, y se dice en tres pantallas de Finanzas:
+
+- el Resumen, que dice cuánto hay que vender para pagar el mes;
+- «¿Qué pasa si…?», que lo dice tienda por tienda;
+- Ganancias y pérdidas, en su nota al pie y en sus recomendaciones.
+
+Todas tomaban los gastos de la base, que traen restadas las prendas que aparecieron (la 6959, actualización b). Pero esas prendas pasan una
+vez y no traen plata. Un mes con sobrantes grandes mostraba una venta necesaria más baja que la de un mes normal con los mismos gastos, y
+quien la tomara como la meta de cada mes se quedaba corto.
+
+### Lo que se decidió
+
+- **DECIDÍ:** «cuánto hay que vender» cuenta los gastos sin las prendas que aparecieron, en las tres pantallas (Felipe 2026-12-07: «Sí,
+  déjalas fuera» y, para el alcance, «En las tres»).
+  - **Dónde vive.** La regla está en un solo lugar: `puntoDeEquilibrio`, en `lib/resultados-reglas.ts`, les devuelve a los gastos lo que
+    apareció (`prendasQueAparecieron`, que lee la 6959 del detalle de gastos).
+  - **Quién la usa.** El Resumen (`equilibrio`, `equilibrioMes` y `ventaParaElMesEntero`), «¿Qué pasa si…?» (`utilidadConCambios`) y las
+    recomendaciones de Ganancias y pérdidas (`ventaQueCubre`). Esta última tenía su propia cuenta y ahora llama a la regla.
+  - **La nota de un mes cerrado.** `notaDeGanancias` hace la misma cuenta con los montos de la cascada, sin la línea de las prendas que
+    aparecieron. Una prueba vigila que diga lo mismo que `puntoDeEquilibrio`.
+  - **Cuándo no hay con qué medir.** `motivoSinEquilibrio` tampoco las cuenta: si solo hubo prendas que aparecieron, no hay con qué medir; si
+    hubo gastos reales, aunque sean menores que lo que apareció, sí.
+- **DESCARTÉ:**
+  - Cambiar solo la nota, que fue lo primero que se preguntó: para un mismo mes, la nota y el Resumen habrían dado dos cifras distintas a la
+    misma pregunta.
+  - Sacarlas en la base (`fn_estado_resultados`): el resultado sí debe contarlas, porque pasaron, y además tocaba producción.
+- **SE ROMPE SI:**
+  - Una fila armada a mano llega a `puntoDeEquilibrio` sin su `detalleGastos`, como le pasaba a «¿Qué pasa si…?» antes de este cambio:
+    vuelve a contarlas sin avisar. Por eso las dos filas que se arman a mano (la de `utilidadConCambios` y la de la sede en
+    `recomendacionesGanamos`) lo pasan, cada una con su prueba.
+  - La 6959 pasa a la 759: `CUENTA_SOBRANTES`, que ahora vive en `lib/resultados-reglas.ts`, cambia en el mismo PR.
+- **Las diferencias de caja (6599) siguen como estaban:** un sobrante de caja sobre gastos reales sigue bajando lo que hay que vender
+  (auditoría v3 del Resumen). No se preguntó por ellas.
+
+### Lo que NO cambia
+
+- **Todo lo que pasó sigue contándolas:** el resultado del mes, el margen, lo que pierde cada sede y la línea «Prendas que aparecieron».
+- **Un mes sin prendas que aparecieron** dice lo mismo que antes.
+- **Un mes con ellas:** vender la cifra nueva deja un poco de ganancia, no cero, porque es la cifra de un mes normal.
+- **La base de cada pantalla:** cada una la sigue diciendo como antes, con IGV o sin IGV.
+
+### Cómo se verificó
+
+- **Primero, un commit que no cambia ninguna cifra.** Llevó la 6959 y la cuenta de lo que apareció de `ganamos-reglas.ts` a
+  `resultados-reglas.ts`.
+- **Después, las pruebas.** Cada una falló antes del cambio:
+
+  | Archivo | Qué daba | Qué debe dar |
+  |---|---|---|
+  | `resultados-reglas.test.ts` | 8,200 | 10,000 |
+  | `resumen-finanzas-reglas.test.ts` | 600, y «sin gastos» habiendo gastos reales | 800 |
+  | `equilibrio-mes-reglas.test.ts` | 20,000 y 15,000 | 24,000 y 16,000 |
+  | `flujo-caja-reglas.test.ts` | un equilibrio de la tienda más bajo | el de la tienda sin ellas |
+  | `estados-ganancias.test.ts` | una nota de 14,100 | 19,400 |
+  | `ganamos-reglas.test.ts` | una recomendación de 15,100 | 17,000 |
+
+- **Producción.** No hay migración, así que no se toca.

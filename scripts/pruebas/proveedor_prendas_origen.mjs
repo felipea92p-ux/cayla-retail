@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Prueba de «Lo que le compré» de Proveedores (ADR-0502, act. 2026-10-24 (b)): `20261024231000_proveedor_prendas_origen_compras_y_carga.sql`.
+ * Prueba de «Lo que le compré» de Proveedores (ADR-0502, act. 2026-10-24 (b)). Los dos orígenes nacieron en
+ * `20261024231000_proveedor_prendas_origen_compras_y_carga.sql`; el reparto entre proveedores (20261026194000) y su motor `fn_proveedor_reparto_de`
+ * (`20261107202000`, ADR-0622) reescribieron la base después, y lo que esta prueba promete tiene que seguir valiendo sobre lo que corre hoy.
  *
  * QUÉ PROMETE
  *   · El enlace con Compras: una compra registrada y recibida cuenta como origen COMPRAS, con el costo de su FACTURA y atribuida al
@@ -9,38 +11,46 @@
  *   · Una entrada sin factura (un envío sin guía) cuenta como Compras «sin factura»: proveedor del lote y costo de `costo_historial`.
  *   · Lo que no llegó por una recepción es carga inicial (estimado) y solo del proveedor habitual; nunca se suma a lo de Compras.
  *   · La llave: sin sesión de quien ve la plata de proveedores, las lecturas se rechazan; la función base no la ejecuta nadie.
+ *   · CORRE LA VERSIÓN VIVA (`_reparto_vivo.mjs`): cada transacción dice qué cuerpos corrió; tienen que leer el motor de ADR-0622 y ser los mismos
+ *     que deja la base.
  *
- * CÓMO. Sesión simulada con `request.jwt.claim.sub`, la migración pegada, y ROLLBACK siempre.
+ * CÓMO. Sobre las funciones que deja la base (en el CI, todas las migraciones): no pega ninguna migración. Hasta el 2026-12-05 pegaba
+ * 20261024231000 y 20261026194000, que devolvían la base, el reparto y el rendimiento a su versión de octubre. Sesión simulada con
+ * `request.jwt.claim.sub` y ROLLBACK siempre.
  *
  * USO
- *   pnpm pruebas:proveedor-prendas-origen                                   → contra el Postgres local (supabase_db_cayla-retail)
+ *   pnpm pruebas:proveedor-prendas-origen                                   → contra el Postgres local (supabase_db_cayla-retail), al día con main
  *   node scripts/pruebas/proveedor_prendas_origen.mjs --contenedor <otro>   → contra otro contenedor
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { CHEQUEO_VERSION_VIVA, SQL_HUELLA, huellaDe, revisarVersionViva, separarVersion } from "./_reparto_vivo.mjs";
 
-const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const arg = (nombre, porDefecto) => {
   const i = process.argv.indexOf(nombre);
   return i > 0 ? process.argv[i + 1] : porDefecto;
 };
 const CONTENEDOR = arg("--contenedor", process.env.RETAIL_CONTENEDOR_PG ?? "supabase_db_cayla-retail");
-// La de los dos orígenes y, encima, la del reparto entre proveedores (20261026194000), que reemplaza la base: lo que esta prueba promete
-// (los orígenes, el costo de la factura, lo sin factura aparte) tiene que seguir valiendo con el reparto.
-const leer = (archivo) => readFileSync(join(RAIZ, "supabase", "migrations", archivo), "utf8").replace(/^set lock_timeout.*$/gm, "");
-const MIGRACION = `${leer("20261024231000_proveedor_prendas_origen_compras_y_carga.sql")}\n${leer("20261026194000_proveedor_reparto_entre_proveedores.sql")}`;
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
 const ARGS = ["exec", "-i", CONTENEDOR, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
 
-function correr(sql) {
+function psql(entrada) {
   try {
-    return { ok: true, salida: execFileSync("docker", ARGS, { input: `${sql}\nrollback;\n`, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] }).trim() };
+    return { ok: true, salida: execFileSync("docker", ARGS, { input: entrada, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] }).trim() };
   } catch (e) {
     return { ok: false, salida: String(e.stdout ?? "").trim(), error: String(e.stderr ?? e.message) };
   }
+}
+
+// Fuera de toda transacción: la huella de las funciones del reparto que deja la base.
+const HUELLA_BASE = huellaDe(psql(SQL_HUELLA).salida);
+// Cada transacción termina diciendo qué versión de esas funciones corrió; `salida` queda como si no lo dijera.
+const versiones = [];
+function correr(sql) {
+  const r = psql(`${sql}\n${CHEQUEO_VERSION_VIVA}\nrollback;\n`);
+  const { salida, version } = separarVersion(r.salida);
+  versiones.push(version);
+  return { ...r, salida };
 }
 
 let fallas = 0;
@@ -55,7 +65,6 @@ function esperar(nombre, ok, detalle) {
 // Todo sale del seed por su nombre o su código (los ids cambian en cada base).
 const PREPARAR = `
 begin;
-${MIGRACION}
 set local request.jwt.claim.sub = '${FELIPE}';
 select id as yo from public.personas where auth_user_id = '${FELIPE}' \\gset
 select id as lima from retail.ubicaciones where nombre = 'Tienda Lima' \\gset
@@ -108,10 +117,16 @@ select 'suma|' || bool_and(unidades_compradas = unidades_compras + unidades_carg
 esperar("en cada fila, lo comprado es exactamente Compras + Carga inicial (unidades y soles)", carga.ok && carga.salida.includes("suma|true|true"), carga.salida || carga.error);
 
 // 5. La llave: sin la sesión de quien ve la plata de proveedores, se rechaza; y la función base no la ejecuta nadie.
-const sin = correr(`begin;\n${MIGRACION}\nset local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000000';\nselect count(*) from retail.fn_proveedores_rendimiento();`);
+// El chequeo de versión corre antes de lo que tiene que fallar: después ya no llegaría a decir qué versión corrió.
+const sin = correr(`begin;\nset local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000000';\n${CHEQUEO_VERSION_VIVA}\nselect count(*) from retail.fn_proveedores_rendimiento();`);
 esperar("sin la llave de la plata de proveedores, el rendimiento se rechaza", !sin.ok && /necesita Proveedores/.test(sin.error), sin.salida || sin.error);
 const base = correr(`select has_function_privilege('authenticated', 'retail.fn_proveedor_prendas_base(uuid)', 'execute') as base, has_function_privilege('anon', 'retail.fn_proveedores_prendas()', 'execute') as anon;`);
 esperar("la función base no la ejecuta ninguna cuenta, y anon no lee las prendas de los proveedores", base.ok && base.salida === "f|f" , base.salida || base.error);
+
+// 6. Lo que corrió fue la versión viva, en cada transacción de arriba.
+const viva = revisarVersionViva(HUELLA_BASE, versiones);
+esperar(`corre el motor vivo (ADR-0622): la base de «Lo que le compré» y el reparto leen fn_proveedor_reparto_de, en las ${viva.transacciones} transacciones`, viva.motor.ok, viva.motor.detalle);
+esperar(`no repega nada: en las ${viva.transacciones} transacciones, las ocho funciones del reparto (con el rendimiento) son las que deja la base`, viva.huella.ok, viva.huella.detalle);
 
 console.log(fallas === 0 ? "\nTodo bien." : `\n${fallas} falla(s).`);
 process.exit(fallas === 0 ? 0 : 1);

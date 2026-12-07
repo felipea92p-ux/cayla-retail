@@ -32,6 +32,7 @@ import {
   mesNombre,
   nombreCorto,
   porcentaje,
+  prendasQueAparecieron,
   puntoDeEquilibrio,
   veredictoCampana,
   type CampanaFila,
@@ -354,13 +355,13 @@ const CUENTA_DIFERENCIAS_CAJA = "6599";
  * menos, con un sobrante de caja) y «cubre» salía 100 % o «desde el día 1»: en local, Trujillo sin alquiler ni sueldos cargados,
  * solo con un sobrante de S/ 139.90, parecía sana (auditoría v3 del Resumen, hallazgo 1). Lo que cuenta es lo registrado SIN las
  * diferencias de caja; si eso es 0, no se sabe si cubre y se dice eso, no un número. Un sobrante sobre gastos reales sigue
- * contando como antes.
+ * contando como antes. Las prendas que aparecieron (6959) no cuentan aquí ni en `puntoDeEquilibrio` (Felipe 2026-12-07).
  */
 export function motivoSinEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos"> & { detalleGastos?: FilaER["detalleGastos"] }): "sin_ventas" | "sin_margen" | "sin_gastos" | null {
   if (f.ventas <= 0) return "sin_ventas";
   if (f.margen <= 0) return "sin_margen";
   const caja = (f.detalleGastos ?? []).filter((g) => g.cuenta === CUENTA_DIFERENCIAS_CAJA).reduce((s, g) => s + g.monto, 0);
-  if (f.gastos - caja <= 0) return "sin_gastos";
+  if (f.gastos + prendasQueAparecieron(f.detalleGastos) - caja <= 0) return "sin_gastos";
   return null;
 }
 

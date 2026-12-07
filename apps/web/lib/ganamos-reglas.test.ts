@@ -111,6 +111,70 @@ describe("cascadaGanamos (ADR-0585)", () => {
   });
 });
 
+// ADR-0552, tarea 14: la comisión de la máquina se estima el día de la venta (6392) y la que cobró de verdad entra al depositar (639).
+// Separadas, cada una cuenta la mitad; juntas, son la comisión del mes (Felipe 2026-12-07, ADR-0585).
+describe("la comisión estimada de la máquina va con la real", () => {
+  const ESTIMADA = "Comisiones de máquinas, estimadas (se ajustan al depositar)";
+  const conMaquina = (estimada: number) =>
+    fila({
+      detalleGastos: [...fila({}).detalleGastos, { cuenta: "639", nombre: "Otros servicios de terceros", monto: 180 }, { cuenta: "6392", nombre: ESTIMADA, monto: estimada }],
+      gastos: 20450 + 180 + estimada,
+      resultado: Math.round((3850 - 180 - estimada) * 100) / 100,
+    });
+
+  it("la 6392 suma en «Publicidad, envíos y comisiones», junto a la 639, y no abre «Otros gastos»", () => {
+    const t = cascadaGanamos(conMaquina(335.35), [ppto({ linea: "639", presupuesto: 300, aLaFecha: 180 })]);
+    expect(t.find((x) => x.clave === "publicidad")).toMatchObject({ nombre: "Publicidad, envíos y comisiones", tipo: "sale", monto: 1015.35, plan: 300 });
+    expect(t.find((x) => x.clave === "publicidad")?.lineas).toEqual([
+      { nombre: "Publicidad", real: 500, plan: null },
+      { nombre: "Otros servicios de terceros", real: 180, plan: 300 },
+      { nombre: ESTIMADA, real: 335.35, plan: null },
+    ]);
+    expect(t.some((x) => x.clave === "otros" || x.clave === "ajustes")).toBe(false);
+  });
+
+  it("el mes en que se devuelve más estimado del que se anota, la 6392 resta dentro del grupo: «Otros gastos» no sale sumando plata", () => {
+    const t = cascadaGanamos(conMaquina(-120), []);
+    expect(t.find((x) => x.clave === "publicidad")).toMatchObject({ tipo: "sale", monto: 560 });
+    expect(t.some((x) => x.clave === "otros" || x.clave === "ajustes")).toBe(false);
+  });
+});
+
+// La 6959 «Sobrantes de inventario» entra con haber (lo que apareció en un conteo o un ajuste, al costo de ese día): en el detalle de gastos viene en negativo.
+// Va en su tramo junto al margen, no dentro de «Otros gastos», y el margen de las prendas sigue siendo el de la base (Felipe 2026-12-07).
+describe("las prendas que aparecieron van junto al margen, no en «Otros gastos»", () => {
+  const conSobrantes = (aparecieron: number, mas: FilaER["detalleGastos"] = []) => {
+    const otros = mas.reduce((a, d) => a + d.monto, 0);
+    return fila({
+      detalleGastos: [...fila({}).detalleGastos, ...mas, { cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -aparecieron }],
+      gastos: 20450 + otros - aparecieron,
+      resultado: Math.round((3850 - otros + aparecieron) * 100) / 100,
+    });
+  };
+  it("van en su tramo, justo después de «Lo que costaron esas prendas», y suman; lo que costaron las prendas no cambia", () => {
+    const t = cascadaGanamos(conSobrantes(2400), []);
+    expect(t.map((x) => x.clave)).toEqual(["ventas", "costo", "sobrantes", "planilla", "local", "publicidad", "administracion", "caja", "desgaste", "queda"]);
+    expect(t.find((x) => x.clave === "costo")?.monto).toBe(24300);
+    expect(t.find((x) => x.clave === "sobrantes")).toMatchObject({ nombre: "Prendas que aparecieron", tipo: "entra", monto: 2400 });
+    // En «Ver más», «Te quedó de margen» va después del costo: sigue siendo el margen de la base, y los sobrantes vienen justo después.
+    const filas = filasDeTramos(t, { tras: "costo", clave: "margen", nombre: "Te quedó de margen" });
+    expect(filas.slice(1, 4).map((x) => [x.clave, x.valor])).toEqual([["costo", -24300], ["margen", 24300], ["sobrantes", 2400]]);
+  });
+  it("«Otros gastos» se queda con lo suyo: los sobrantes ya no lo vuelven un gasto que suma plata", () => {
+    const t = cascadaGanamos(conSobrantes(2400, [{ cuenta: "659", nombre: "Otros gastos de gestión", monto: 150 }]), []);
+    expect(t.find((x) => x.clave === "otros")).toMatchObject({ tipo: "sale", monto: 150 });
+    expect(t.find((x) => x.clave === "otros")?.lineas?.map((l) => l.nombre)).toEqual(["Otros gastos de gestión"]);
+    expect(t.some((x) => x.clave === "ajustes")).toBe(false);
+  });
+  it("su nota a la vista cabe en una línea: 8 palabras o menos, sin repetir el nombre («Poco texto a la vista»)", () => {
+    // A 375 px la nota larga ocupaba 6 renglones y el tramo medía 216 px de alto (auditoría al milímetro del 2026-12-07).
+    const nota = cascadaGanamos(conSobrantes(2400), []).find((x) => x.clave === "sobrantes")?.detalle ?? "";
+    expect(nota.trim().split(/\s+/).length).toBeLessThanOrEqual(8);
+    expect(nota).toMatch(/plata/);
+    expect(nota).not.toMatch(/aparec/i);
+  });
+});
+
 describe("las demás piezas", () => {
   it("desvío: sin tope no hay", () => {
     expect(desvio(110, 100)).toBeCloseTo(0.1);
@@ -178,6 +242,19 @@ describe("recomendacionesGanamos", () => {
     // 1,000 ÷ 50 % = 2,000 sin IGV → 2,360 con IGV → 2,400. Con la tasa inflada (27 %) serían 2,600.
     expect(r.texto.replace(/\s/g, " ")).toBe("Para cubrir lo que cuesta tenerla abierta necesita vender S/ 2,400 al mes; este mes vendió S/ 1,180, con IGV y sin lo de CLAURE.");
     expect(r.texto).not.toContain("1,770");
+  });
+  it("las prendas que aparecieron no bajan lo que necesita vender al mes, mirando CAYLA o la sede (Felipe 2026-12-07)", () => {
+    // Lima pierde 1,450 porque aparecieron 900: sin ellas perdía 2,350, y eso es lo que cuesta tenerla abierta.
+    // 5,700 + 2,350 = 8,050 de gastos ÷ 47.5 % = 16,947.37 → S/ 17,000 (con ellas habría dicho S/ 15,100).
+    const lima = fila({ unidad: "tienda", ubicacionId: "u-lim", nombre: "Tienda Lima", ventas: 12000, margen: 5700, resultado: -1450, detalleGastos: [{ cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -900 }] });
+    expect(ventaQueCubre(lima)).toBe(17000);
+    const dice = "Para cubrir lo que cuesta tenerla abierta necesita vender S/ 17,000 al mes; este mes vendió S/ 12,000, sin IGV.";
+    const deCayla = recomendacionesGanamos({ fila: fila({}), sedes: porSede([lima]), tramos: [], meta: null, campanas: [], enCurso: false, href })[0]!;
+    // Lo que pierde sí las cuenta: es lo que pasó.
+    expect(deCayla.titulo.replace(/\s/g, " ")).toBe("Tienda Lima pierde S/ 1,450");
+    expect(deCayla.texto.replace(/\s/g, " ")).toBe(dice);
+    const deLaSede = recomendacionesGanamos({ fila: lima, sedes: null, tramos: [], meta: null, campanas: [], enCurso: false, href })[0]!;
+    expect(deLaSede.texto.replace(/\s/g, " ")).toBe(dice);
   });
   it("otras fechas: ninguna cifra mensual", () => {
     expect(recomendacionesGanamos({ fila: fila({}), sedes, tramos, meta: null, campanas: [], enCurso: false, unMes: false, href })[0]!.texto).toBe("En estas fechas, sus gastos pasan lo que deja la venta.");
