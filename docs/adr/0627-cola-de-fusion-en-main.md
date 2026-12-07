@@ -36,6 +36,12 @@ Lo que cambió en el repo para que la cola funcione (este ADR):
 - **Las tandas de Postgres reservan los puertos de la base** (`sysctl net.ipv4.ip_local_reserved_ports=54420-54429`). Caían
   en el rango de puertos salientes de Linux y una conexión de la instalación a veces tomaba el 54422 («address already in
   use»): pasó dos veces el 2026-11-07, y con la cola cada tanda en rojo frena la fila entera.
+  **Act. 2026-12-07 (Felipe):** la reserva no alcanzó. Con ella puesta cayeron 5 tandas entre el 13-nov y el 7-dic, las cinco
+  con el reintento también caído: la reserva solo frena préstamos nuevos, y el 54422 ya lo tenía una conexión anterior al
+  paso. Se reemplazó por mover el puerto, solo en el CI: la base se publica en el 24422 (`SUPABASE_DB_PORT`) y la API de los
+  caminos del dinero en el 24421 (`SUPABASE_API_PORT`), por debajo del rango que Linux presta (32768–60999). El choque ya no
+  puede pasar. `scripts/ci/levantar-base.mjs` comprueba que quedaron ahí, y si un intento cae por un puerto ocupado, deja
+  escrito quién lo tenía. En cada máquina sigue el 54422.
 - **El push a `main` sigue sin repetir lo probado (ADR-0345).** Su premisa era «el árbol de `main` es el que se probó»; con la
   cola obligatoria eso se cumple por construcción, también con «Require branches to be up to date» apagado.
 

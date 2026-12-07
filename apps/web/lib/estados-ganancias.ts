@@ -28,7 +28,7 @@ import { nombreDelAnterior, type Periodo } from "./estados-periodo";
 import { pesoContra, type FilaInforme, type Informe } from "./estados-informe";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { TramoCascada } from "./pulso-reglas";
-import type { FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, type FilaER } from "./resultados-reglas";
 
 const conSigno = (t: TramoCascada) => (t.tipo === "entra" ? -t.monto : t.monto);
 
@@ -61,7 +61,11 @@ export function montosDeGanancias(f: FilaER, tramos: readonly TramoCascada[] = c
   };
 }
 
-const porciento = (v: number, ventas: number) => (ventas > 0 ? `${Math.round((Math.abs(v) / ventas) * 100)} % de lo vendido` : undefined);
+// La misma cuenta que la columna «De lo vendido» del informe (`pesoContra`): la tarjeta y la fila no pueden decir dos pesos distintos.
+const porciento = (v: number, ventas: number) => {
+  const peso = pesoContra(v, ventas);
+  return peso ? `${peso} de lo vendido` : undefined;
+};
 
 export type ComparadaGanancias = { etiqueta: string; fila: FilaER | null };
 
@@ -243,11 +247,12 @@ function notaDeGanancias(actual: MontosDeGanancias, antes: MontosDeGanancias | n
     const margen = (v - mercaderia) / v;
     if (margen <= 0) return `Lo que costó la mercadería ya pasa lo que vendiste: ${solesCentimos(mercaderia)} contra ${solesCentimos(v)}, sin IGV.`;
     // Mes en curso: los gastos de los días que van no dicen cuánto cuesta el mes (ADR-0621).
-    if (ventaDelMes !== undefined) return ventaDelMes === null ? `Llevas ${dicho}, en lo que va del mes.` : `Para cubrir el mes entero hacen falta unos ${solesCentimos(ventaDelMes)} y llevas ${dicho}.`;
-    // Se convierte antes de redondear, o la centena se correría. Sin las prendas que aparecieron: no se repiten cada mes (Felipe 2026-12-07). Es
-    // `puntoDeEquilibrio`, la regla del Resumen y de «¿Qué pasa si…?», con los montos de la cascada; una prueba vigila que digan lo mismo.
-    const cubre = Math.round((((sueldos + local + otros) / margen) * venta.factor) / 100) * 100;
-    return `Para no perder hacía falta vender unos ${solesCentimos(cubre)} y vendiste ${dicho}.`;
+    if (ventaDelMes !== undefined) return ventaDelMes === null ? `Llevas ${dicho}, en lo que va del mes.` : `Para cubrir el mes entero hacen falta unos ${solesEntero(ventaDelMes)} y llevas ${dicho}.`;
+    // Es `puntoDeEquilibrio`, la regla del Resumen y de «¿Qué pasa si…?», con los montos de la cascada: sin las prendas que aparecieron, que no se
+    // repiten cada mes. Una prueba vigila que digan lo mismo. Va a la centena de arriba, como la tarjeta de cada sede (`centenaQueAlcanza`), y sin
+    // céntimos, porque es «unos» (Felipe 2026-12-07).
+    const cubre = centenaQueAlcanza(((sueldos + local + otros) / margen) * venta.factor);
+    return `Para no perder hacía falta vender unos ${solesEntero(cubre)} y vendiste ${dicho}.`;
   }
   if (resultado > v) return null;
   if (!antes || antes.ventas <= 0) return `Te quedaron ${solesCentimos(resultado)} de ${solesCentimos(v)} vendidos sin IGV.`;
@@ -284,6 +289,10 @@ export function lecturaDeGanancias(
   const vende = fila.ventas > 0;
   if (!vende && r === 0) return { valor: 0, mal: false, frase: `No hubo ventas ni gastos ${p.en}.`, chip: null, nota: null };
   const pc = vende ? Math.round((Math.abs(r) / fila.ventas) * 100) : 0;
+  // Lo que redondea a cero sin serlo se dice «menos de 1», como el peso del informe (`pesoContra`): «faltaron S/ 0» negaba la pérdida que la cifra
+  // muestra en rojo (Felipe 2026-12-07).
+  const casiNada = pc === 0 && r !== 0;
+  const falto = casiNada ? `menos de ${solesEntero(1)}` : solesEntero(pc);
   // La proporción se mide sin IGV (ADR-0624). Si la pantalla habla con IGV, se dice, o quien saque la cuenta contra «Vendiste con IGV» no llega a esa cifra.
   const dichoSinIgv = fila.igvCobrado !== undefined;
   const enCaja = saldo ? "En la caja, " : "";
@@ -293,11 +302,11 @@ export function lecturaDeGanancias(
     : r >= 0
       ? pc > 100
         ? `${enCaja}${verbo("Ganaste")} ${p.en}: te quedó más de lo que vendiste, por ajustes a favor que no son ventas.`
-        : `${enCaja}${verbo("Ganaste")} ${p.en}: te quedó el ${pc} % de lo que vendiste${dichoSinIgv ? ", sin IGV" : ""}.`
+        : `${enCaja}${verbo("Ganaste")} ${p.en}: te quedó ${casiNada ? "menos del 1 %" : `el ${pc} %`} de lo que vendiste${dichoSinIgv ? ", sin IGV" : ""}.`
       : p.enCurso && p.unMes
         ? // Un mes a medias: las ventas van por día y los sueldos se cuentan desde el 29 del mes pasado. Se dice, para no asustar con la foto del día 6 (Felipe 2026-11-06).
-          `${enCaja}${verbo("Vas")} perdiendo ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltan ${solesEntero(pc)}. Las ventas llevan ${p.dias} ${p.dias === 1 ? "día" : "días"} y los sueldos corren desde el 29: el mes recién empieza.`
-        : `${enCaja}${verbo("Perdiste")} ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltaron ${solesEntero(pc)}.`;
+          `${enCaja}${verbo("Vas")} perdiendo ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltan ${falto}. Las ventas llevan ${p.dias} ${p.dias === 1 ? "día" : "días"} y los sueldos corren desde el 29: el mes recién empieza.`
+        : `${enCaja}${verbo("Perdiste")} ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltaron ${falto}.`;
   const anterior = nombreDelAnterior(p);
   const mAntes = antes ? montosDeGanancias(antes) : null;
   const rAntes = !mAntes ? null : !saldo ? mAntes.resultado : p.enCurso ? null : resultadoConSaldo(mAntes.resultado, saldoAntes ?? { usado: 0, queda: 0 });
@@ -393,7 +402,7 @@ export function informeDeGanancias({
       contable: "Resultado del período",
       tipo: "total",
       valores: valores((x) => x.resultado),
-      peso: m.ventas > 0 ? `${gano ? "" : "−"}${pesoContra(m.resultado, m.ventas)}` : null,
+      peso: pesoContra(m.resultado, m.ventas, { conSigno: true }),
       tono: gano ? "bien" : m.ventas > 0 ? "mal" : null,
       ...deParte("resultado"),
     },

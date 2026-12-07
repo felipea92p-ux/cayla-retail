@@ -26,6 +26,7 @@ import { avisoUmbral, leerPanelImpuestos, nombreMes, proyectarUmbral, tonoAvance
 import { chipPpto, leerFilaPpto, type FilaPpto } from "./presupuesto-reglas";
 import { ventaParaDecir } from "./igv-ventas-reglas";
 import {
+  centenaQueAlcanza,
   extraNecesario,
   leerCampana,
   leerFilaER,
@@ -338,7 +339,7 @@ export type Equilibrio = {
  * El punto de equilibrio de F5 (`puntoDeEquilibrio`: gastos ÷ margen %) y el día del mes en que se cubre, vendiendo cada día
  * lo mismo (lo del spike: pe ÷ lo vendido por día). `null` si no hubo ventas o el margen no es positivo.
  */
-export function equilibrio(f: (Pick<FilaER, "ventas" | "margen" | "gastos"> & { detalleGastos?: FilaER["detalleGastos"] }) | undefined, diasMes: number): Equilibrio | null {
+export function equilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos" | "detalleGastos"> | undefined, diasMes: number): Equilibrio | null {
   if (!f || motivoSinEquilibrio(f)) return null;
   const eq = puntoDeEquilibrio(f);
   if (!eq) return null;
@@ -355,12 +356,13 @@ const CUENTA_DIFERENCIAS_CAJA = "6599";
  * menos, con un sobrante de caja) y «cubre» salía 100 % o «desde el día 1»: en local, Trujillo sin alquiler ni sueldos cargados,
  * solo con un sobrante de S/ 139.90, parecía sana (auditoría v3 del Resumen, hallazgo 1). Lo que cuenta es lo registrado SIN las
  * diferencias de caja; si eso es 0, no se sabe si cubre y se dice eso, no un número. Un sobrante sobre gastos reales sigue
- * contando como antes. Las prendas que aparecieron (6959) no cuentan aquí ni en `puntoDeEquilibrio` (Felipe 2026-12-07).
+ * contando como antes. Las prendas que aparecieron (6959) no cuentan aquí ni en `puntoDeEquilibrio` (Felipe 2026-12-07): por eso las dos
+ * piden el `detalleGastos`.
  */
-export function motivoSinEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos"> & { detalleGastos?: FilaER["detalleGastos"] }): "sin_ventas" | "sin_margen" | "sin_gastos" | null {
+export function motivoSinEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos" | "detalleGastos">): "sin_ventas" | "sin_margen" | "sin_gastos" | null {
   if (f.ventas <= 0) return "sin_ventas";
   if (f.margen <= 0) return "sin_margen";
-  const caja = (f.detalleGastos ?? []).filter((g) => g.cuenta === CUENTA_DIFERENCIAS_CAJA).reduce((s, g) => s + g.monto, 0);
+  const caja = f.detalleGastos.filter((g) => g.cuenta === CUENTA_DIFERENCIAS_CAJA).reduce((s, g) => s + g.monto, 0);
   if (f.gastos + prendasQueAparecieron(f.detalleGastos) - caja <= 0) return "sin_gastos";
   return null;
 }
@@ -565,6 +567,8 @@ export function avisosParaDecidir(r: ResumenFinanzas, acceso: Acceso): Aviso[] {
     for (const f of tiendas.filter((x) => x.resultado < 0).sort((a, b) => a.resultado - b.resultado)) {
       const eq = equilibrio(f, diasDelMes(r.mesAnterior));
       // Lo que necesita y lo que vendió, en la misma base: con IGV y lo de CAYLA, nunca lo cobrado con CLAURE. Sin la lectura, sin IGV y lo dice (tarea 19).
+      // Lo que necesita, a la centena de arriba, con la regla de la tarjeta de su sede en Ganancias y pérdidas (`ventaQueCubre`): la misma pregunta,
+      // una sola cifra (Felipe 2026-12-07). Se convierte a la base que se dice antes de redondear, o la centena se correría.
       const venta = ventaParaDecir(f);
       out.push({
         clave: `pierde:${f.ubicacionId}`,
@@ -572,7 +576,7 @@ export function avisosParaDecidir(r: ResumenFinanzas, acceso: Acceso): Aviso[] {
         tono: "ambar",
         titulo: `${nombreCorto(f)} perdió ${soles(-f.resultado)} en ${mes}`,
         detalle: eq
-          ? `Necesita vender ${soles(eq.pe * venta.factor)} al mes y vendió ${soles(venta.vendido)}, ${venta.rotulo}.`
+          ? `Necesita vender ${soles(centenaQueAlcanza(eq.pe * venta.factor))} al mes y vendió ${soles(venta.vendido)}, ${venta.rotulo}.`
           : `Vendió ${soles(venta.vendido)} ${venta.rotulo}; sus gastos fueron ${soles(f.gastos)}.`,
         impacto: `${soles(-f.resultado)} al mes`,
         href: acceso.lider ? "/finanzas/reportes/flujo#y-si" : enlace("reportes_financieros", "/finanzas/reportes"),

@@ -15,8 +15,11 @@ export type DetalleMermaER = { regla: string; monto: number };
  */
 export const CUENTA_SOBRANTES = "6959";
 
-/** Lo que apareció en el período, en positivo: lo contrario de lo que trae el detalle de la 6959. Sin 6959, 0 (nunca −0). */
-export function prendasQueAparecieron(detalle: readonly DetalleGastoER[] = []): number {
+/**
+ * Lo que apareció en el período, en positivo: lo contrario de lo que trae el detalle de la 6959. Sin 6959, 0 (nunca −0). Pide el detalle:
+ * sin él no se sabe qué apareció, y un `[]` por defecto dejaría olvidarlo sin que nada avise (Felipe 2026-12-07).
+ */
+export function prendasQueAparecieron(detalle: readonly DetalleGastoER[]): number {
   const r = Math.round(-detalle.filter((d) => d.cuenta === CUENTA_SOBRANTES).reduce((a, d) => a + d.monto, 0) * 100) / 100;
   return r === 0 ? 0 : r;
 }
@@ -563,15 +566,27 @@ export function origenDeCifra(lineas: readonly LineaDiario[], cuentas: readonly 
  *
  * Los gastos van SIN las prendas que aparecieron (6959): la base las resta de los gastos, pero no se repiten cada mes y, contadas, la
  * cifra saldría más baja que la de un mes normal (Felipe 2026-12-07, ADR-0585). Es la regla del Resumen, de «¿Qué pasa si…?» y de la
- * nota de Ganancias y pérdidas: una fila armada a mano trae su `detalleGastos`, o las cuenta sin querer.
+ * nota de Ganancias y pérdidas. Por eso pide el `detalleGastos`, también a una fila armada a mano: un mes sin prendas que aparecieron
+ * lo dice con `[]`. Si alguien lo fuerza sin él, falla en vez de dar una cifra más baja (Felipe 2026-12-07: «Sí, hazlo aquí»).
  */
-export function puntoDeEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos"> & { detalleGastos?: FilaER["detalleGastos"] }): { ventas: number; cubre: number } | null {
+export function puntoDeEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos" | "detalleGastos">): { ventas: number; cubre: number } | null {
   if (f.ventas <= 0 || f.margen <= 0) return null;
   const pe = (f.gastos + prendasQueAparecieron(f.detalleGastos)) / (f.margen / f.ventas);
   return {
     ventas: Math.round(pe * 100) / 100,
     cubre: pe > 0 ? f.ventas / pe : 1,
   };
+}
+
+/**
+ * La cifra de «cuánto hay que vender» como se dice, a la centena de ARRIBA: si dijera menos, vender esa cifra no alcanzaría, y un mes que
+ * pierde por poco diría que hacía falta vender menos de lo que vendió (Felipe 2026-12-07). Es una sola regla para las pantallas que la
+ * dicen: la nota de Ganancias y pérdidas, la tarjeta de cada sede (`ventaQueCubre`), el mes entero (`ventaParaElMesEntero`) y el aviso
+ * del Resumen de una tienda que perdió. Si la pantalla habla con IGV, se convierte antes de redondear, o la centena se correría.
+ */
+export function centenaQueAlcanza(n: number): number {
+  // En céntimos enteros: un monto justo en la centena que las cuentas con decimales dejan en 30,000.000000000004 no sube a 30,100.
+  return Math.ceil(Math.round(n * 100) / 10_000) * 100;
 }
 
 // ---- Descargar (Excel abre el CSV) -----------------------------------------------------------------------------------------
