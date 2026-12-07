@@ -5,5 +5,5 @@
 - [x] Job «Qué toca el PR» (`scripts/ci/alcance.mjs`) y modo «solo web» (`scripts/ci/pruebas-web.mjs`, que deduce las pruebas que leen `apps/web`: hoy 3). Pruebas con `node --test`; `ci-paridad.test.ts` en verde.
 - [ ] **Sin probar en GitHub:** que un PR de solo documentos quede con el check «Pruebas de RPC contra Postgres» saltado y **aprobado** por la protección de `main`. Mirarlo en el primer PR así; si queda «esperando», cambiar el `if` del job por pasos saltados (ADR-0259, «Cómo falla»).
 - [ ] **Sin medir:** el tiempo real del modo «solo web» en el primer PR de pantallas (estimado ~2 min).
-- [ ] **Decisión de Felipe:** pasar el repo a una organización de GitHub para usar la merge queue (cierra el hueco de dos PR que pasan solos y rompen juntos).
+- [ ] **Decisión de Felipe:** pasar el repo a una organización de GitHub para usar la merge queue (cierra el hueco de dos PR que pasan solos y rompen juntos). **2026-12-07:** sigue pendiente. Felipe lo vuelve a ver el 2026-12-08; la mudanza ya está inventariada en ADR-0627 (act. 2026-12-07).
 - [ ] **Siguientes candidatos a chocar:** `docs/ARQUITECTURA.md` (100 commits en la semana) y `docs/SESIONES-ACTIVAS.md` (74). Mismo arreglo si empiezan a molestar.

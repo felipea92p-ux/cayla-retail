@@ -51,6 +51,9 @@ US$ 0,0035 el minuto-núcleo. Se paga más por compilar seguido, por compilar le
   no se compilaría con su cambio. Se suma a la lista, y la prueba que la cruza con `compilaLaWeb` del CI avisa si las dos se separan.
 - **Un commit llega a `main` sin la cola de fusión** (un administrador que se salta el ruleset): Vercel publicaría sin revisar tipos.
   El push a `main` sí corre «Tipos» (`alcance.mjs`: un commit directo pide `verificar`), pero eso sería después de publicar.
+  **Act. 2026-12-07:** la cola nunca se encendió: GitHub no la ofrece en un repo de cuenta personal (ADR-0627). Hoy, lo que asegura
+  que el commit de `main` es el que revisó el CI es la regla «rama al día». Si se apaga mientras no haya cola, pasa lo de arriba en
+  cada fusión.
 - **Basic se queda sin memoria** (tiene los mismos 8 GB que Standard, así que no debería pasar): la compilación falla en rojo, nada se
   publica roto. Se vuelve a Elastic en el panel.
 
