@@ -12,11 +12,15 @@ Pedido por la actividad 3d de ADR-0734: que `<Modal>` devuelva el foco a quien l
 - [x] **`MenuAcciones`:** el foco vuelve al «⋯» antes de la acción (el «menú de acciones» de WAI-ARIA), para que la hoja que abre lo
   recuerde.
 - [x] **`ComboBuscable`:** con el foco que vuelve no despliega su lista (`esFocoQueVuelve()`); lo encontró la medición en el navegador.
-- [x] **Pruebas y medición:** 15 casos en `lib/hojas-foco-de-vuelta.test.ts`. En el navegador local, antes (código de `main`) y después:
+- [x] **Pruebas y medición:** 15 casos de la decisión en `lib/hojas-foco-de-vuelta.test.ts`. En el navegador local, antes (código de `main`) y después:
   hoja sin destino, con `alCerrarEnfocar`, dos apiladas, menú, paso reemplazado, Vender, `<ModalRuta>` y combo, con teclado, mouse y
   dedo, en claro y en oscuro. `/milimetro auditar`: 0 graves, 1 media corregida.
+- [x] **Candado** (la segunda mitad de `lib/hojas-foco-de-vuelta.test.ts`, con el OK de Felipe): toda pieza que arme su propio
+  `Dialog.Content` llama a `useFocoDeVuelta` (`enlazar` en el ref, `alCerrar` en `onCloseAutoFocus`); la deuda (`FALTAN`: solo `Cajon`)
+  solo baja. Comprobado que atrapa una hoja sin el gancho, un `onCloseAutoFocus` que no es el suyo y una entrada vieja en `FALTAN`.
 - [ ] **`<Cajon>` devuelve el foco** (20 usos en 18 archivos, con y sin velo): arma su propio `Dialog.Content` y no llama a
-  `useFocoDeVuelta`. Lo mismo `CapaDeFiltro` (2 hojas). Mismo gancho, con su medición en el navegador.
+  `useFocoDeVuelta`. Mismo gancho, con su medición en el navegador; al terminar sale de `FALTAN` (el candado lo exige). `CapaDeFiltro` no
+  entra: es un `Popover` de Radix, que ya devuelve el foco a su disparador.
 - [ ] **«¿Salir sin guardar?» sobre otra hoja abre con el foco en «Salir sin guardar»** (heredado, medido igual en `main`): el
   `autoFocus` de «Seguir editando» corre mientras la trampa de foco de la hoja de abajo sigue activa y se lo quita; después Radix enfoca
   lo primero. Un Enter sin mirar descarta lo anotado. Idea: que `<Modal>` respete el `autoFocus` de su contenido en `onOpenAutoFocus`.
@@ -24,7 +28,4 @@ Pedido por la actividad 3d de ADR-0734: que `<Modal>` devuelva el foco a quien l
   para «otro destino».
 - [ ] **Medir en aparatos reales:** el teclado en pantalla de Android al volverle el foco a un campo de texto (el combo que crea), y
   Safari/WebKit con teclado.
-- [ ] **Propuesta, no impuesta: un candado** (`lib/hojas-foco-de-vuelta-candado.test.ts`) que lea las piezas de `components/ui/` que
-  arman un `Dialog.Content` y falle si una no pasa su `onCloseAutoFocus` por `useFocoDeVuelta`, con la lista de las que faltan
-  (`Cajon`, `CapaDeFiltro`) que solo puede bajar. Felipe decide.
 - [ ] **CAYLA Dynamic:** `components/ui/` es de las dos apps; queda como tarea allá (lo que cambia está al final de ADR-0736).

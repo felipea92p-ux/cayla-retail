@@ -1,8 +1,10 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { aQuienDevolverElFoco, cadenaAlAbrir, type Candidato } from "./hojas-foco-de-vuelta";
 
-// «El foco vuelve a quien abrió la hoja» (ADR-0736). Los elementos son nombres: la decisión no necesita navegador.
-// Lo que rompe cada prueba está en su nombre; las del navegador (Radix, el modo estricto de React, el teclado) se miden en la pantalla.
+// «El foco vuelve a quien abrió la hoja» (ADR-0736). La primera mitad prueba la decisión: los elementos son nombres, no hace falta
+// navegador, y lo que rompe cada prueba está en su nombre (Radix, el modo estricto de React y el teclado se miden en la pantalla).
+// La segunda es el candado: toda pieza que arma su propio `Dialog.Content` devuelve el foco con `useFocoDeVuelta`.
 
 const vivo = (el: string, enLaHojaDelFoco = false): Candidato<string> => ({ el, conectado: true, enLaHojaDelFoco });
 const ido = (el: string): Candidato<string> => ({ el, conectado: false, enLaHojaDelFoco: false });
@@ -91,5 +93,58 @@ describe("la cadena de quien abrió", () => {
 
   it("abierta sin foco en ningún lado (un clic en Safari no enfoca botones): nadie", () => {
     expect(cadenaAlAbrir(null, ["boton-orden"])).toEqual([]);
+  });
+});
+
+// ── El candado ──
+// Una hoja que arma su propio `Dialog.Content` sin `onCloseAutoFocus` deja el foco en `<body>` al cerrarse, y quien usa el teclado
+// vuelve a empezar desde arriba de la página (medido el 2026-12-07: así cerraban todas antes de ADR-0736). `<Modal>` lo resuelve con
+// `useFocoDeVuelta`; este candado se lo pide a toda pieza nueva. La que todavía no lo hace va en `FALTAN`, que solo baja.
+//
+// Contrato (3 líneas). PROMETE: que cada `.tsx` de `components/` o `app/` con `<Dialog.Content` llama a `useFocoDeVuelta`, pone su
+// `enlazar` en el ref y su `alCerrar` en el `onCloseAutoFocus` de cada `Dialog.Content`, salvo las de `FALTAN`, y que `FALTAN` no guarda
+// una que ya cumple. ASUME: las hojas usan el `Dialog` de `@radix-ui/react-dialog` con ese nombre, como los candados de Escape y de
+// «atrás». NO PROMETE: que el foco vuelva de verdad (se mide con el teclado), ni mira `Popover` ni `DropdownMenu`, que lo devuelven solos.
+
+const RAICES = ["components", "app"];
+const HOJAS = RAICES.flatMap((raiz) => {
+  const dir = new URL(`../${raiz}/`, import.meta.url);
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .map((f) => f.replaceAll("\\", "/"))
+    .filter((f) => f.endsWith(".tsx"))
+    .map((f) => ({ ruta: `${raiz}/${f}`, fuente: readFileSync(new URL(f, dir), "utf8") }));
+}).filter(({ fuente }) => fuente.includes("<Dialog.Content"));
+
+// Las piezas que todavía cierran dejando el foco en `<body>`. Solo baja: la que aprende sale de aquí (la última prueba lo exige).
+const FALTAN: string[] = ["components/ui/Cajon.tsx"];
+
+const veces = (texto: string, trozo: string) => texto.split(trozo).length - 1;
+
+/** Lo que le falta a una hoja para devolver el foco, dicho como se arregla; vacío si ya lo hace. */
+function loQueLeFalta(fuente: string): string[] {
+  const foco = /const (\w+) = useFocoDeVuelta\(/.exec(fuente)?.[1];
+  if (!foco) return ["const foco = useFocoDeVuelta() (components/ui/useFocoDeVuelta.ts)"];
+  const cadaHoja = veces(fuente, `onCloseAutoFocus={${foco}.alCerrar}`) === veces(fuente, "<Dialog.Content");
+  return [
+    ...(fuente.includes(`${foco}.enlazar(`) ? [] : [`${foco}.enlazar(el) en el ref del Dialog.Content`]),
+    ...(cadaHoja ? [] : [`onCloseAutoFocus={${foco}.alCerrar} en cada Dialog.Content`]),
+  ];
+}
+
+describe("toda hoja devuelve el foco a quien la abrió (el candado)", () => {
+  it("encuentra las hojas (no mira una carpeta vacía)", () => {
+    expect(HOJAS.map((h) => h.ruta)).toEqual(expect.arrayContaining(["components/ui/Modal.tsx", "components/ui/Cajon.tsx"]));
+  });
+
+  it.each(HOJAS.filter((h) => !FALTAN.includes(h.ruta)).map((h) => [h.ruta, h.fuente] as const))("%s devuelve el foco al cerrarse", (ruta, fuente) => {
+    expect(loQueLeFalta(fuente), `${ruta}: una hoja devuelve el foco como <Modal> (ADR-0736); le falta`).toEqual([]);
+  });
+
+  it("FALTAN solo guarda piezas que todavía no lo devuelven", () => {
+    for (const ruta of FALTAN) {
+      const hoja = HOJAS.find((h) => h.ruta === ruta);
+      expect(hoja, `${ruta} ya no arma un Dialog.Content: sácala de FALTAN`).toBeDefined();
+      expect(loQueLeFalta(hoja?.fuente ?? ""), `${ruta} ya devuelve el foco: sácala de FALTAN`).not.toEqual([]);
+    }
   });
 });
