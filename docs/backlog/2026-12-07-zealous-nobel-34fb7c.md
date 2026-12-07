@@ -3,7 +3,7 @@
 - [x] Confirmado en un Postgres desechable y decidido el negocio: vuelve el costo de antes **solo** si el motivo fue «Precio o costo».
 - [x] Migración `20261207204000` + `pnpm pruebas:costo-descartado-al-deshacer` (en el CI). ADR-0735, actualización 2026-12-07.
 - [x] La hoja, al volver de «Precio o costo», dice con cuánto habían entrado, lo ofrece y la guía pide el costo sin exigirlo.
-- [ ] **No está en producción.** Orden: publicar la pantalla y después pegar `20261207204000`.
+- [ ] **No está en producción.** Se pega antes de fusionar: `20261207204000` y después `20261207215000`.
 - [ ] Después de pegar: refrescar el diccionario (columna `despacho_conteos.costos_reemplazados`), `pnpm datos:generar:produccion`.
 - [x] Un costo por talla que dejó un cierre anterior (envío reabierto) ya no le gana al que se escribe al llevar: `20261207215000`,
   decidido «lo que escribes manda» (ADR-0735, actualización 2026-12-07 b).
