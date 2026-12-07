@@ -13,7 +13,8 @@
  *      distintas del código). Un desenlace nuevo sin sus palabras la pone en rojo, venga de la migración que venga.
  *   E2 una sola traducción: toda función de `retail` que dice «ya se resolvió como «%»» la usa y no trae su propio `case`.
  *      `resolver_prenda_danada` y `liquidar_prenda_danada` no entran: dicen el estado crudo («…como se_boto») y lo traduce la
- *      pantalla (`textoErrorDeResolucion`, `apps/web/lib/danadas-reglas.ts`).
+ *      pantalla (`textoErrorDeResolucion`, en `lib/danadas-reglas.ts` de la web). Esta prueba no abre ningún archivo de la
+ *      web: por eso ese camino no se escribe entero aquí, o `scripts/ci/pruebas-web.mjs` la contaría entre las que lo hacen.
  *   E3 la carrera: la dañada se cerró con «No estaba dañada» y llegan tarde «Se arregló» y «Devolver al proveedor»: cada rechazo
  *      dice «No estaba dañada», con su pista de siempre, y nunca el código. Con un desenlace de antes («Se botó») dicen lo mismo
  *      que decían.
