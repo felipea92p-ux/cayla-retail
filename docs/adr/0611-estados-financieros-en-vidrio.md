@@ -171,3 +171,101 @@ no cambia nada.
   `@media` en la hoja (todo vive en `pointer: coarse`) y el `min-` ya da el mismo resultado: desde 640 px la píldora mide lo que su botón.
 - **SE ROMPE SI:** una barra del celular junta el buscador con tres o más de estos íconos: cada uno le quita 6 px al buscador (en la Vitrina quedó en
   151 px y «Busca un modelo» ya se cortaba antes del cambio).
+
+## Actualización 2026-12-05 — El cuadro por sede entra entero a 1440 px: las palabras se parten, las cifras no
+
+En «Ganancias y pérdidas ▸ Ver más», el cuadro por sede ponía `white-space: nowrap` en todas sus celdas y tenía el `min-width: 860px` del spike.
+El ancho de cada columna lo daba su texto más largo en una sola línea: el concepto «Comisiones de máquinas, estimadas (se ajustan al
+depositar)» (424 px), la nota «en parte provisionado» bajo cada cifra de Planilla y «52,7 % de la venta» repetido en cada celda. Medido con
+Chrome sin ventana a 1440 px, en una caja de 1042 px (1027 con la barra de desplazamiento a la vista), la tabla medía 1084 px con los
+datos locales, 1344 px con los de producción (tres tiendas, Taller, «De la empresa» y CAYLA, simulados en la página solo para medir) y
+1460 px con «Comparar» y la columna «Venta interna» de ADR-0734. En los tres casos, CAYLA, la columna que más importa, quedaba fuera de la
+vista. Cambia, frente al spike (`docs/maquetas/finanzas-2026-09/src/finanzas.css`):
+
+1. El concepto parte su nombre en líneas (`white-space: normal`, `text-wrap: pretty`) y nunca baja de 11rem.
+2. La nota bajo una cifra parte en dos líneas parejas (`text-wrap: balance`) con su propio interlineado (`--text-xs--line-height`).
+3. «% de la venta» se dice una vez, en la columna del concepto, y cada celda solo lleva su porcentaje. Si ninguna columna tiene ventas,
+   la fila no se dibuja.
+4. Sin ancho mínimo fijo: la tabla mide lo que piden sus columnas.
+5. Las celdas se alinean por su primera línea (`vertical-align: baseline`). La cifra que se toca es una columna flexible
+   (`inline-flex` en columna), porque la línea base de un bloque es su última línea, la nota, y no la cifra. Con las celdas centradas,
+   una cifra quedaba hasta 11,5 px por debajo de su concepto a 1440 px (Planilla) y 42,5 px a 375 (Comisiones).
+6. «El café no es texto» (ADR-0694) en las reglas que se tocaron: subtotales, fila del porcentaje y `.fin-delta` pasan de `taupe` a
+   `--color-secundario`. Quedan 53 en el resto de `finanzas.css`.
+
+Medido después (`lib/finanzas-eerr-ancho.test.ts` vigila las cinco primeras): a 1440 px la tabla mide lo mismo que su caja con datos locales, con
+los de producción y con «Comparar» y «Venta interna». CAYLA queda entera a la vista y no hay ningún salto entre el concepto y sus cifras.
+A 1920 px igual. A 375 px se sigue deslizando, con el concepto fijo, pero con datos locales ahora mide 639 px en vez de 812. La auditoría al milímetro,
+con las capturas: `docs/milimetro/auditorias/2026-12-05-finanzas-cuadro-por-sede.md`.
+
+- **DECIDÍ:** partir las palabras (concepto y nota) y decir el porcentaje una vez. Las cifras siguen en una línea y en columna
+  (`tabular-nums`).
+- **DESCARTÉ:** partir solo el concepto, que era lo que pedía la tarea. Con los datos de producción la tabla seguía en 1096 a 1181 px en una
+  caja de 1027, porque el ancho también lo daban la nota y el porcentaje de cada celda. También descarté dejar CAYLA fija a la derecha: una
+  segunda columna fija le quita espacio a las demás sin resolver que el concepto era lo más ancho. Queda como mejora para los anchos donde la
+  tabla todavía se desliza (Felipe la pidió ese mismo día: ver la actualización siguiente).
+- **SE ROMPE SI:** aparece una octava columna de cifras, por ejemplo una cuarta tienda con «Venta interna» y «Comparar» a la vista. Cada
+  columna no baja de unos 115 px (la cifra más larga, o «De la empresa», que no se parte), así que 11rem más 8 × 115 suman unos 1100 px en
+  una caja de 1027 a 1042 px a 1440. La tabla vuelve a deslizarse y, como la caja mide más de 900 px, el concepto no se queda fijo.
+
+## Actualización 2026-12-05 (b) — CAYLA se queda a la derecha cuando el cuadro se desliza
+
+Felipe, al ver el cuadro: «Sí, deja CAYLA fija en este PR». Desde 1280 px el cuadro entra entero, pero a 1024 px con el lateral abierto la
+caja mide 626 px y la tabla 663 (datos locales) u 833 (producción): CAYLA, la última columna, quedaba fuera de la vista hasta deslizar. Cambia:
+
+1. Con la caja entre 480 y 899 px, CAYLA queda fija a la derecha (`position: sticky; right: 0`), con el fondo de lo pegado (`vd-pegado`:
+   6 % de tinta sobre papel, opaco) y una línea a su izquierda. Al pasar el mouse, la gota va sobre ese fondo y no en su lugar. Las filas de
+   subtotal del concepto fijo pasan de 5 % a 6 %, para que las dos columnas fijas lleven el mismo fondo.
+2. En el teléfono no se fija. Ahí la caja mide de 301 a 356 px. Con el concepto (152 px) y CAYLA (112 a 160 px) fijos, entre los dos
+   quedaban de −11 a 69 px. Con los datos de producción a 375 px, CAYLA tapaba 11 px del concepto y ninguna sede se veía nunca: todas
+   pasaban por debajo (captura 16 de la auditoría). Tampoco se fija a 768 px con el lateral abierto (caja de 390 px): entre las dos quedaban
+   102 px, y ninguna columna de cifras mide menos de 106.
+3. El foco con Tab. El navegador trae a la vista la cifra que recibe el foco, pero no sabe que hay una columna fija encima. A 1024 px, 17 de
+   las 70 cifras quedaban tapadas del todo: debajo del concepto al pasar a la fila siguiente, debajo de CAYLA al avanzar por la fila. Ahora la
+   caja que se desliza le dice al navegador qué parte está tapada (`scroll-padding`: 11rem a la izquierda, 9.5rem en el teléfono, y 10rem
+   a la derecha). Esa caja no puede preguntar por su propio ancho, así que la que mide es una nueva que la envuelve (`fin-eerr-marco`).
+   Un `scroll-margin` en cada cifra no alcanzaba: Chrome no corre una cifra que ya se ve, aunque sea en parte.
+
+Medido después con Chrome sin ventana. A 1024 px, CAYLA queda en 514→626 al inicio, a la mitad y al final del deslizamiento, sin tocar el
+concepto (0→176). Entre las dos quedan 338 px, de dos a tres sedes enteras, en claro y en oscuro. Con Tab y los datos de producción, las 70
+cifras quedan enteras a la vista, también con «Comparar» y «Venta interna»; con los datos locales, 1 de 10 queda con el 81 % a la vista. En
+ningún ancho medido (375, 600, 768 y 1024 px) una cifra queda tapada del todo; a medias quedan 1 de 70 a 375 px, 6 a 600 y 14 a 768. A 1280
+px con todas las columnas, la tabla se desliza 66 px y CAYLA ahora se ve. A 1366, 1440 y 1920 px no cambia nada: la tabla entra entera.
+`lib/finanzas-eerr-celular.test.ts` vigila el umbral de 480 px, los fondos macizos, la gota y el relleno del foco. La auditoría, con las
+capturas 11 a 16: `docs/milimetro/auditorias/2026-12-05-finanzas-cuadro-por-sede.md`.
+
+- **DECIDÍ:** fijar CAYLA solo con la caja de 480 px o más, con el fondo de lo pegado y el relleno que saca el foco de debajo de las dos
+  columnas fijas.
+- **DESCARTÉ:** fijarla también en el teléfono, como se le preguntó a Felipe: CAYLA tapaba el concepto y ninguna sede se veía. También
+  descarté poner CAYLA de segunda columna solo en el teléfono: el orden de un estado financiero cambiaría de un aparato a otro. Felipe, al verlo
+  medido: «Así está bien». En el teléfono CAYLA queda al final y se ve al deslizar.
+- **SE ROMPE SI:** el concepto, CAYLA y la columna más ancha suman más de 480 px. Pasaría, por ejemplo, con una nota de más de dos palabras
+  bajo la cifra de CAYLA en un teléfono horizontal (bajo 640 px la tabla mide cada columna en una sola línea), o con una sede de nombre largo
+  que no se parte. Con la caja entre 480 y unos 520 px, entre las dos columnas fijas no se vería ninguna sede entera. Y, como antes, si la
+  caja mide más de 899 px y la tabla se desliza (la octava columna de arriba), no se queda fija ninguna de las dos.
+
+## Actualización 2026-12-07 — En el cuadro, la 6392 se llama «Comisiones de máquinas (estimadas)»
+
+Felipe eligió el nombre: «Usa «Comisiones de máquinas (estimadas)» para la 6392». El cuadro lo toma de `NOMBRE_GASTO`
+(`apps/web/lib/resultados-reglas.ts`), como el resto de las cuentas de gasto, y `retail.cuentas` sigue diciendo «Comisiones de máquinas,
+estimadas (se ajustan al depositar)», que es lo que lee el contador. Lo de «se ajustan al depositar» pasó a «de dónde sale», que hasta hoy
+explicaba la 6392 como a cualquier gasto (facturas de proveedor y sus notas de crédito) y agrupaba sus líneas bajo la palabra interna
+`comision_estimada`. Ahora dice que sale de lo cobrado con la máquina, con la tarifa de ese día, el mismo día de la venta, y que al depositar
+sale lo estimado y entra lo real en Comisiones bancarias (639).
+
+Medido en una página de prueba con el cuadro real y cifras inventadas con la forma de producción (tres tiendas, Taller, «De la empresa» y
+CAYLA). El antes, en la misma página, con el nombre largo en esa celda:
+
+| Ancho (caja) | Antes | Ahora |
+|---|---|---|
+| 1440 (1042) | 2 líneas; el concepto mide 410 px | 1 línea; 313 px |
+| 1440 con «Comparar» | 2 líneas; 369 px | 1 línea; 296 px |
+| 1280 (882) con «Comparar» | 3 líneas | 2 líneas |
+| 375 (301; el concepto fijo mide 152 px) | 5 líneas; la fila, 124 px de alto | 3 líneas; 82 px |
+
+- **DECIDÍ:** el nombre corto solo en la pantalla, y la explicación en «de dónde sale», donde se lee al tocar la cifra.
+- **DESCARTÉ:** renombrar la cuenta en `retail.cuentas`. Es el plan de cuentas del contador, el cambio es en producción, y el contador
+  perdería justo la nota de que la cuenta se ajusta.
+- **SE ROMPE SI:** `fn_diario` marca la 6392 con una regla que no sea `comision_estimada`: «de dónde sale» volvería a mostrar la palabra
+  interna. Y el resumen de «Ganancias y pérdidas» sigue diciendo el nombre largo en «Otros gastos», porque lee el plan de cuentas y no
+  `NOMBRE_GASTO`: queda en el backlog de la rama.
