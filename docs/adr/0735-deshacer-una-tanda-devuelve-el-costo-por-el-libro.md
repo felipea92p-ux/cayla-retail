@@ -40,15 +40,15 @@ Contrato de las dos funciones nuevas (Liskov): está en la cabecera de la migrac
 
 ## El pasado
 
-**Esto no repara lo que ya pasó.** Una tanda que se deshizo antes de este pegado no tiene fila de reversión, y una fila retroactiva caería al final del libro (`orden` es una identidad `GENERATED ALWAYS`: no se puede insertar en medio).
+**#2098 no reparó lo que ya había pasado** (lo reparable se arregló aparte el 2026-12-07: ver «La reparación»). Una tanda que se deshizo antes de este pegado no tiene fila de reversión, y una fila retroactiva caería al final del libro (`orden` es una identidad `GENERATED ALWAYS`: no se puede insertar en medio).
 
 **Cuánto es** (medido en producción, solo lectura, el 2026-12-04; recontadas las tandas el 2026-12-05, ya con el cambio pegado):
 
 - **14 de 205 tandas** se habían deshecho (del 2026-11-17 al 2026-12-04): 84 líneas (una por talla y tanda), 179 prendas, ninguna con su fila `reversion`. Tras pegar seguían siendo 14: ya no crece.
 - **56 de las 84 líneas dejaron marca en el libro** (48 + 8); en las otras 28 no se ve nada.
   - **48 eslabones rotos:** la compra siguiente partió del costo restaurado sobre una fila que todavía decía el de la tanda. No mueve dinero y ninguna pantalla lo muestra.
-  - **8 tallas con el costo de hoy distinto del último del libro:** les bloquea «Corregir la última compra» y `fn_costo_variante_al` responde con el costo de una tanda que ya no existe. Cada una tiene una sola fila en el libro (la de la tanda); al medir, 7 no tenían prendas.
-- **S/ 5.75 netos de diferencia en el Balance** (cuenta 201 Mercaderías): 4 de las 84 líneas, la mayor de S/ 2.00. Es solo la entrada contra la salida de cada línea deshecha: no cuenta lo que vino después, unos S/ 50 de la única talla con prendas (ver «Qué se puede reparar»).
+  - **8 tallas con el costo de hoy distinto del último del libro:** les bloqueaba «Corregir la última compra» y `fn_costo_variante_al` respondía con el costo de una tanda que ya no existe. Cada una tiene una sola fila en el libro (la de la tanda); al medir, 7 no tenían prendas.
+- **S/ 5.75 netos de diferencia en el Balance** (cuenta 201 Mercaderías): 4 de las 84 líneas, la mayor de S/ 2.00. Es solo la entrada contra la salida de cada línea deshecha: no cuenta lo que vino después, unos S/ 50 de la única talla con prendas (ver «La reparación»).
 - **La regla nueva no habría negado ninguna** de las 14 (no entró otra compra ni otra tanda antes de deshacerlas), y **no hay un quinto camino**: las 8 y los 48 salen de tandas deshechas.
 
 Para volver a contar (solo lectura):
@@ -79,16 +79,18 @@ where v.costo is distinct from u.costo_resultante
 order by u.created_at desc;
 ```
 
-Si la 2 devuelve tallas que están en la 1, es este caso; si devuelve otras, hay un quinto camino que la auditoría no vio.
+Si la 2 devuelve tallas que están en la 1, es este caso; si devuelve otras, hay un quinto camino que la auditoría no vio. Desde la reparación no devuelve ninguna.
 
 **Trampa para quien repare:** al deshacer, `corregir_salida` borra las filas de la tanda en `despacho_recibidos` y las guarda en `despacho_salidas.recibidos_archivados` (jsonb). De una tanda ya deshecha a su entrada en el libro se llega por ahí; por `despacho_recibidos`, las 84 líneas salen «sin fila».
 
-**Qué se puede reparar** (preparado y ensayado el 2026-12-07; **no se ha corrido**: espera el OK de Felipe, y los archivos quedan fuera del repo porque llevan códigos y costos de prendas). Son las 8 tallas cuyo costo no es el último de su libro, y no todas se arreglan igual:
+**La reparación** (2026-12-07, ≈ 10:53 hora de Lima, con el OK de Felipe; por el conector de Supabase, en dos transacciones que se detienen si la lista no es la que se midió. Los archivos quedan fuera del repo porque llevan códigos y costos de prendas). Alcanzó a las 8 tallas cuyo costo no era el último de su libro, y no todas se arreglan igual:
 
-- **Las 7 sin prendas:** la fila `reversion` que faltó, fechada el día de la reparación (cae al final del libro, donde le toca). No cambia ningún costo, stock ni el Balance de hoy.
-- **La que tiene prendas** (entraron por un ajuste después de deshacer la tanda, y los libros las contaron al costo de la tanda): una reversión dejaría esas prendas sin costo, su valor sin explicar en el Balance y la próxima compra promediada hacia abajo. Se pone su costo en lo que dice su libro, que es el de las demás tallas del modelo. Es una escritura directa de `variantes.costo` (el Catálogo no la permite en una talla con libro), que devuelve el invariante de ADR-0067 en vez de romperlo.
+- **Las 7 sin prendas:** se escribió la fila `reversion` que faltó, con los números que habría puesto `fn_revertir_costo_de_entrada`, fechada el día de la reparación (cae al final del libro, donde le toca).
+- **La que tiene prendas** (entraron por un ajuste después de deshacer la tanda, y los libros las contaron al costo de la tanda): una reversión habría dejado esas prendas sin costo, su valor sin explicar en el Balance y la próxima compra promediada hacia abajo. Se puso su costo en lo que dice su libro, que es el de las demás tallas del modelo. Es una escritura directa de `variantes.costo` (el Catálogo no la permite en una talla con libro) que devuelve el invariante de ADR-0067 en vez de romperlo; queda en el historial de la prenda, sin usuario.
 
-Las que ya tuvieron otra compra después (las 48) tienen la cadena rota en medio y no se arreglan agregando al final. Nada de esto formó parte de #2098.
+**Verificado después** (solo lectura): ninguna talla del ERP tiene un costo distinto del último de su libro; el libro creció en 7 filas; ninguna otra talla cambió de costo y las 8 conservan su stock y sus movimientos; el cambio de costo marcó el diario para recalcularse, como cualquier compra. La pantalla del Balance no se miró (pide el permiso de «Estados financieros»).
+
+Las que ya tuvieron otra compra después (las 48) tienen la cadena rota en medio y no se arreglan agregando al final; los S/ 5.75 siguen. Nada de esto formó parte de #2098.
 
 ## Producción
 
