@@ -226,7 +226,7 @@ test("ci.yml: las tandas de Postgres reservan los puertos de la base antes de in
   const reserva = job.indexOf("net.ipv4.ip_local_reserved_ports=54420-54429");
   assert.ok(reserva > 0, "falta reservar los puertos de la base en las tandas");
   assert.ok(reserva < job.indexOf("pnpm install --frozen-lockfile"), "la reserva va antes de instalar");
-  assert.ok(reserva < job.indexOf('SUPABASE_CLI" start'), "la reserva va antes de levantar la base");
+  assert.ok(reserva < job.indexOf("scripts/ci/levantar-base.mjs"), "la reserva va antes de levantar la base");
   // Los puertos de `supabase/config.toml` siguen dentro de lo reservado.
   const config = readFileSync(join(RAIZ, "supabase", "config.toml"), "utf8");
   for (const [, puerto] of config.matchAll(/^(?:port|shadow_port) = (\d+)$/gm)) {

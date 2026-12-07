@@ -86,7 +86,7 @@ jobs:
           SIN_SERVICIOS: gotrue,kong,mailpit,postgres-meta,postgrest,storage-api,studio
         run: |
           cp supabase/0000_local_stub_dynamic.sql.example supabase/migrations/0000_local_stub_dynamic.sql
-          npx "$SUPABASE_CLI" start -x "$SIN_SERVICIOS" || { npx "$SUPABASE_CLI" stop --no-backup || true; sleep 15; npx "$SUPABASE_CLI" start -x "$SIN_SERVICIOS"; }
+          node scripts/ci/levantar-base.mjs "$SUPABASE_CLI" "$SIN_SERVICIOS"
 
       - name: Huellas de main
         id: huellas_main
