@@ -7,6 +7,7 @@ import { avisoPorVolver, columnasDeCascada, comparadaDelFlujo, informeDelFlujo, 
 import { textoDeVerMas } from "@/lib/estados-partes";
 import { getFlujoReal, getProyeccion } from "@/lib/flujo-caja";
 import { getEstadoResultados } from "@/lib/resultados";
+import { conIgvDeLasVentasDe } from "@/lib/igv-ventas";
 import { getParametrosFinanzas } from "@/lib/configuracion";
 import { mesAnterior } from "@/lib/resultados-reglas";
 import { hrefTelar, mesDelDia, sedeDeLaUrl } from "@/lib/finanzas-telar-reglas";
@@ -44,7 +45,9 @@ export default async function FlujoPage({ searchParams }: { searchParams: Promis
     Promise.all(anteriores.map(async (c) => ({ etiqueta: c.etiqueta, lectura: await getFlujoReal(c.desde, c.hasta) }))),
     getProyeccion(semanas),
     getEstadoResultados(desde, hasta),
-    getEstadoResultados(base.desde, base.hasta),
+    // Solo el último mes completo, el de «¿Y si…?», llega con el IGV de sus ventas: así dice «cuánto hay que vender» con IGV, como la tarjeta de su sede
+    // (ADR-0624, act. 2026-12-07). Es presentación: no cambia ninguna cifra. Lo que entró y salió y la ganancia de arriba siguen leyendo el libro, sin él.
+    getEstadoResultados(base.desde, base.hasta).then((l) => conIgvDeLasVentasDe(base.desde, base.hasta, l)),
   ]);
   const params = paramsDe(sp);
   const href = (ruta: string) => hrefTelar(ruta, params, {}, { mismaPantalla: false, mesDeHoy: mesDelDia(hoy) });

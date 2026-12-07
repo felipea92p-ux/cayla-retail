@@ -2109,7 +2109,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   todo el IGV de las ventas se resta siempre, porque es de SUNAT. `fn_igv_de_las_ventas` → `lib/igv-ventas.ts` (`conIgvDeLasVentasDe`) → `lib/igv-ventas-reglas.ts` (`conIgvDeLasVentas`, `FilaER.igvCobrado`)
   solo PRESENTAN lo cobrado en `/finanzas/reportes`: «Cobraste» → «IGV de tus ventas · es de SUNAT» → «Lo que vendiste» en el informe (`lib/estados-ganancias.ts`) y en la cascada (`lib/ganamos-reglas.ts`,
   tramo `subtotal` de `filasDeTramos`). Sin la lectura no se dibujan esas filas. `decir_igv_del_mes`, `fn_igv_de_gestion` y (vacía) `retail.igv_del_mes` se retiraron; `lib/igv-ventas-uso.test.ts`
-  falla si la renta, el contador, el Balance, Patrimonio o el Flujo leen esta capa.
+  falla si la renta, el contador, el Balance, Patrimonio o las cifras del Flujo leen esta capa; la página del Flujo la lee solo para el último mes de «¿Y si…?», que dice
+  «cuánto hay que vender» con IGV (act. 2026-12-07).
   **El arranque resta el crédito (ADR-0620, 20261107035000, en producción):** dos filas en `saldos_iniciales` (4011 = 41,878.00 a favor, 50 = 201,758.78) y ninguna función cambia; el Balance pone la 4011 a favor en su grupo «Saldo a favor de IGV», fuera de plata y cobros. Pruebas: `pnpm pruebas:igv-ventas`, `pnpm pruebas:arranque-igv`.
 - **Finanzas F3–F10** (2026-09-25, ADR-0195, PR #396; detalle por fase en `docs/finanzas/fases/`). Todas las pantallas se
   arman con `components/finanzas/kit.tsx` + `app/estilos/finanzas.css`; permisos en la base con `fn_es_lider()` o
@@ -2268,7 +2269,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
       interna con su vuelta (`CampanasPanel.tsx`). El cuadre con Ventas: `CuadreVentas.tsx`, `lib/cuadre-ventas.ts` (`fn_cuadre_ventas_finanzas`, ADR-0609).
     - `/finanzas/reportes/flujo` Flujo de efectivo → `lib/estados-flujo.ts`, `CascadaDeColumnas.tsx`; en «Ver más», `components/finanzas/estados/PlataPanel.tsx` (`MasDelFlujo`), `lib/plata-reglas.ts` →
       `lib/flujo-caja.ts` (`fn_flujo_caja_real`, `fn_flujo_caja_proyeccion`); «¿Y si…?» es `EscenariosPanel.tsx` adentro (`escenarios`
-      redirige a `flujo#y-si`). Lo que el Flujo no cubre: `arranques` de `fn_flujo_caja_real` y `loQueNoCubre` (ADR-0609).
+      redirige a `flujo#y-si`), con el último mes de `lib/resultados.ts` y, para decir «cuánto hay que vender» con IGV, `lib/igv-ventas.ts` (`fn_igv_de_las_ventas`,
+      `fn_cuadre_ventas_finanzas`; ADR-0624, act. 2026-12-07). Lo que el Flujo no cubre: `arranques` de `fn_flujo_caja_real` y `loQueNoCubre` (ADR-0609).
     - `/finanzas/reportes/balance` Balance general → `lib/estados-balance.ts`, `TubosDelBalance.tsx`, `EcuacionDelBalance.tsx`; `components/finanzas/BalancePanel.tsx` (la vista cuando no cuadra y «Ver más»),
       `lib/vale-reglas.ts` → `lib/balance.ts` (`fn_balance_general`, `fn_conciliacion_contable`, `fn_balance_por_tienda`,
       `fn_saldos_iniciales`; los registra el líder con `registrar_saldo_inicial`). Tabla `saldos_iniciales`.
