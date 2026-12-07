@@ -2,7 +2,7 @@
   "guia": "recibir.envio.id",
   "ruta": "/recibir/envio/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 339,
+  "total": 344,
   "controles": {
     "app/(app)/recibir/envio/[id]/page.tsx": [
       "Volver «/recibir»",
@@ -186,6 +186,7 @@
     "components/recepcion-conteo/ContarEnvio.tsx": [
       "button «Reintentar»",
       "ComboResponsable «{responsable}»",
+      "button «Actualizar»",
       "Boton «(sin nombre)»"
     ],
     "components/recepcion-conteo/CorregirCategoriaModelo.tsx": [
@@ -270,12 +271,15 @@
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? \"Entra al stock sin imprimir las etiquetas\"}»",
       "Boton «{guia.frase ?? \"Entra al stock y manda sus etiquetas a la impresora\"}»",
+      "BotonEditar «Corregir»",
+      "BotonImprimir «Imprimir etiquetas»",
       "button «Reintentar»",
       "BotonImprimir «→() => setPedida(true)»",
       "BotonEnlace «Bajar al piso»",
       "Boton «Seguir contando»",
       "Link «Ajustar antes de imprimir»",
-      "CampoTexto «{guia.etiqueta(\"corregir-motivo\", \"¿Por qué se corrige?\")}»",
+      "button «{o.etiqueta}»",
+      "CampoTexto «{guia.etiqueta(\"corregir-motivo\", \"¿Qué pasó?\")}»",
       "ComboResponsable «{responsable}» #2",
       "BotonEnlace «Ir a Ajustar stock»",
       "Boton «Cancelar» #2",
@@ -410,8 +414,9 @@
       "Boton «Crear la prenda»",
       "Boton «Crearla ahora»",
       "Boton «recepcion.abrir-tallas»",
+      "Boton «recepcion.abrir-tallas» #2",
       "button «recepcion.abrir-tallas»",
-      "Boton «recepcion.abrir-tallas» #2"
+      "Boton «recepcion.abrir-tallas» #3"
     ],
     "components/recepcion-conteo/YaExisteLaPrenda.tsx": [
       "CampoSelect «Categoría»",

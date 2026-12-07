@@ -45,3 +45,16 @@ Sin la misma entrada al stock, una tanda se saltaría el costo fuera de lo norma
 ## Lo no cubierto
 
 Dos personas a la vez solo corre en el CI (`DOS_SESIONES`). No se probó con una colaboradora real ni en un teléfono real.
+
+## Actualización 2026-12-07: corregir sin empezar de nuevo (solo pantalla)
+
+De 224 tandas se habían deshecho 16 y en 10 el motivo decía solo «mal» (`docs/formidable/recibir-salida-anticipada.md`). Quien corregía volvía a repartir todo, porque `corregir_salida` devuelve las unidades sin tallas. La base no cambia.
+
+- **El motivo se elige:** «Talla», «Color», «Cantidad», «Precio o costo», «Era otra prenda» u «Otra cosa: <lo escrito>». Así `corregida_motivo` se puede contar.
+- **La pantalla recuerda lo repartido** antes de deshacer y lo vuelve a escribir (`lib/recepcion-correccion-reglas.ts`); con «Precio o costo» va a la confirmación.
+- **Lo que vuelve escrito no se guarda solo** (salvo con «Precio o costo», donde las tallas estaban bien): si se guardara y nadie lo tocara, al cerrar el envío entraría otra vez con la talla que se dijo que estaba mal. La base queda sin tallas hasta que alguien toque la tabla o la lleve desde ella; la tarjeta lo dice («El reparto de antes de corregir») y no ofrece llevar de un toque.
+- **Con talla o color el total está bien:** el pie de la tabla no ofrece cambiar lo contado, solo «Quita N de donde estaban».
+- **Lo que está fuera del stock se dice** («N todavía no están en el stock»), y si tras corregir la pantalla no se pudo releer, lo avisa con «Actualizar».
+- **Lo último que entró queda a la vista** con «Corregir» e «Imprimir etiquetas».
+
+DECIDÍ: arreglarlo en la pantalla. DESCARTÉ: que `corregir_salida` devuelva las tallas, porque es tocar una función de stock para un dato que la pantalla ya tiene. SE ROMPE SI: la pestaña se recarga después de corregir sin tocar la tabla: se pierde lo que venía escrito y las unidades quedan contadas y sin tallas, como antes de este cambio.

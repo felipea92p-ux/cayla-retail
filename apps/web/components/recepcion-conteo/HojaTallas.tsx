@@ -13,6 +13,7 @@ import type { ColorAlta } from "@/lib/alta-producto";
 import { sumasDe, type CategoriaDeLinea, type Conteo, type PrendaRecepcion } from "@/lib/recepcion-envio-reglas";
 import { conteoDeVariantes, ejesQuitables, variantesDeConteo, type VarianteSeparada } from "@/lib/recepcion-conteo-reglas";
 import { PieAcciones } from "@/components/ui/PieAcciones";
+import { AVISO_ETIQUETAS } from "@/lib/recepcion-correccion-reglas";
 
 // «Tallas y colores» de una prenda separada (ADR-0393; decisión 1: solo lo que tiene talla y color entra al stock). Es la matriz de la
 // recepción de la fase 4 —el mismo bloque: cuántas de cada talla y color, si llegó algo dañado y si tiene arreglo—, en una hoja. Sirve al
@@ -37,9 +38,13 @@ export function HojaTallas({
   precioDe,
   dueno = null,
   quitar,
+  vieneDeCorregir = false,
   onCerrar,
 }: {
-  prenda: PrendaRecepcion;
+  /** Sin prenda, la hoja abre en «¿Qué prenda es?». */
+  prenda: PrendaRecepcion | null;
+  /** Lo que se muestra salió del stock porque era otra prenda: sus etiquetas ya no valen. */
+  vieneDeCorregir?: boolean;
   categoria: CategoriaDeLinea;
   /** `id` vacío = sin marca (ADR-0393, 2026-10-14). */
   marca: { id: string | null; nombre: string };
@@ -141,6 +146,7 @@ export function HojaTallas({
           }}
           className="space-y-4"
         >
+          {vieneDeCorregir && <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS} />}
           <BloquePrenda
             ids={IDS}
             guia={guia}
