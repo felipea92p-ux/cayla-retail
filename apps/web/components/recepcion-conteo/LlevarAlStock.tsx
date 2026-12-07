@@ -29,10 +29,10 @@ import { dudaDeCosto } from "@/lib/referencia-de-costo";
 import { usePreciosDeVenta } from "./usePreciosDeVenta";
 import { esFalloDeRed } from "@/lib/error-escritura";
 import { cambiarPreciosEnRecepcion, corregirSalida, llevarAlStock } from "@/lib/recepcion-conteo-acciones";
-import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, hoyDelPrecio, leerPrecioNuevo, mensajeAlGuardar, costoComoTexto, leerCostoCierre, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
+import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, hoyDelPrecio, leerPrecioNuevo, mensajeAlGuardar, costoComoTexto, costoDePrendaEnLinea, leerCostoCierre, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
 import { atipicosPorLinea, leerCostoAtipicoRecepcion, type CostoAtipicoRecepcion } from "@/lib/recepcion-envio-reglas";
 import { argsLlevarAlStock, textoDeImprimirTanda, urlBajarDeLaTanda, urlEtiquetasDeLaTanda, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
-import { AVISO_ETIQUETAS, MAXIMO_DETALLE, motivoParaLaBase, OPCIONES_DE_CORRECCION, resumenDeLaTanda, subtituloDeCorregir, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
+import { AVISO_ETIQUETAS, MAXIMO_DETALLE, costoQueSeSolto, motivoParaLaBase, OPCIONES_DE_CORRECCION, resumenDeLaTanda, subtituloDeCorregir, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
 import { expandir } from "@/lib/etiqueta-precio-reglas";
 import { useEtiquetasDeLaTanda } from "@/lib/useEtiquetasDeLaTanda";
 import type { ControlResponsable } from "@/lib/useResponsable";
@@ -76,6 +76,7 @@ export function LlevarAlStock({
   sinBoton = false,
   abrirAlMontar = false,
   vienDeCorregir = false,
+  costoAntes,
   onCerrar,
 }: {
   despachoId: string;
@@ -113,12 +114,14 @@ export function LlevarAlStock({
   abrirAlMontar?: boolean;
   /** Vuelve de corregir: recuerda botar las etiquetas y, con mouse, deja el cursor en el costo. */
   vienDeCorregir?: boolean;
+  /** Al volver de corregir: lo que esta confirmación proponía de costo antes de deshacer (si la base lo soltó, se dice y se ofrece). */
+  costoAntes?: number | null;
   /** Se cerró sin llevar. */
   onCerrar?: () => void;
 }) {
   const [abierta, setAbierta] = useState(abrirAlMontar);
   const [token, setToken] = useState(() => crypto.randomUUID());
-  const costoInicial = linea.conteo?.costosPrendas[productoId] ?? linea.conteo?.costoUnitario ?? linea.linea?.costoUnitario ?? null;
+  const costoInicial = costoDePrendaEnLinea(linea, productoId);
   const textoInicial = costoInicial == null ? "" : costoComoTexto(costoInicial);
   const [costo, setCosto] = useState(textoInicial);
   const [guardando, setGuardando] = useState(false);
@@ -152,13 +155,17 @@ export function LlevarAlStock({
     : null;
   const dudaSinConfirmar = duda && costoConfirmado !== valorQueQueda ? duda : null;
   const problemaCosto = editaCosto ? (lectura.problema ?? (faltaCosto ? "Escribe el costo." : dudaSinConfirmar ? "Confirma lo que pagaste." : null)) : null;
+  // Al volver de corregir por «Precio o costo» la base soltó el costo tecleado: con la caja vacía la guía lo pide, sin exigirlo (puede llegar con la factura).
+  const soltado = costoQueSeSolto(costoAntes, textoInicial, costo);
+  const pideElCosto = editaCosto && soltado !== null && costo.trim() === "" && problemaPrecio === null;
   const campos = [
     {
       id: "salida-precio",
-      nombre: editaCosto ? "Costo y precio" : "Precio de venta",
+      nombre: pideElCosto ? "El costo" : editaCosto ? "Costo y precio" : "Precio de venta",
       requerido: problemaCosto !== null || problemaPrecio !== null,
+      sugerido: pideElCosto,
       hecho: problemaCosto === null && problemaPrecio === null && (!editaCosto || costo.trim() !== ""),
-      pendiente: problemaCosto ?? problemaPrecio ?? "Revisa el precio de venta.",
+      pendiente: problemaCosto ?? problemaPrecio ?? (pideElCosto ? "Escribe el costo, o déjalo vacío si llega con la factura." : "Revisa el precio de venta."),
     },
     ...(responsable.listo ? [] : [{ id: "salida-responsable", nombre: "Quién lo lleva", requerido: true, hecho: false, pendiente: responsable.motivo ?? "Elige quién lo lleva." }]),
   ];
@@ -175,8 +182,9 @@ export function LlevarAlStock({
     // Con lo último contado todavía viajando (o sin guardar) la base respondería que el conteo cambió, o movería otro número que el que se ve.
     if (guardando || enVuelo.current || esperandoGuardar || noSeGuardo) return;
     if (!guia.puedeConfirmar) {
-      const ahora = guia.ahora ?? guia.faltan[0]?.id;
-      if (ahora) guia.ir(ahora);
+      // A lo que de verdad impide llevar, no a lo que solo conviene (el costo que se soltó al corregir).
+      const falta = guia.faltan.find((c) => c.requerido)?.id;
+      if (falta) guia.ir(falta);
       return;
     }
     if (!linea.conteo) return;
@@ -323,7 +331,7 @@ export function LlevarAlStock({
                   editado={venta}
                   costo={
                     editaCosto
-                      ? { valor: costo, deLaLinea: textoInicial, antes: textoInicial, problema: lectura.problema, duda: dudaSinConfirmar, onConfirmar: setCostoConfirmado, sinReferencia }
+                      ? { valor: costo, deLaLinea: textoInicial, antes: textoInicial, problema: lectura.problema, duda: dudaSinConfirmar, onConfirmar: setCostoConfirmado, sinReferencia, soltado }
                       : undefined
                   }
                   onCosto={editaCosto ? setCosto : undefined}
