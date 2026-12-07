@@ -17,6 +17,7 @@ import { estadoVisiblePedido, etiquetaLinea, textoPrendas, totalPrendas, type Pe
 import { esperaVisible } from "./pedidos-por-atender-reglas";
 import { esperaParaEnviar, etiquetaParaEnviar, type GrupoParaEnviar } from "./para-enviar-reglas";
 import { diaHora, type TrasladoBuscable } from "./traslados-reglas";
+import { esUuid } from "./club-registro-reglas";
 import type { PestanaPase, TonoPase, VistaPase } from "./traslados-pases-reglas";
 
 export const PREFIJO_PEDIDO = "pedido-";
@@ -29,6 +30,13 @@ export function claseDelId(id: string): { clase: VistaPase["clase"]; ref: string
   if (id.startsWith(PREFIJO_PEDIDO)) return { clase: "pedido", ref: id.slice(PREFIJO_PEDIDO.length) };
   if (id.startsWith(PREFIJO_PARA_ENVIAR)) return { clase: "para-enviar", ref: id.slice(PREFIJO_PARA_ENVIAR.length) };
   return { clase: "traslado", ref: id };
+}
+
+/** Una dirección de Traslados que se le pregunta a la base: el id de una caja, o `pedido-`/`enviar-` seguido del uuid del pedido
+ *  o de la sede de destino. Lo demás es 404 sin ir a la base (/chaos 2026-10-14). Del 2026-10-14 al 2026-12-07 la página miraba
+ *  la dirección entera y no lo que sigue al prefijo: un pedido y «Para enviar» daban 404 al abrirlos desde la billetera. */
+export function esDireccionDePase(id: string): boolean {
+  return esUuid(claseDelId(id).ref);
 }
 
 const conCliente = (p: PedidoEntreSedes): p is PedidoEntreSedes & { cliente: ClientePedido } => !!p.cliente;
