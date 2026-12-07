@@ -218,24 +218,31 @@ function pendienteDesdeMs(t: TrasladoLeible & { creadoEn: string }, s: Situacion
   return primeraFecha(t.fechaEstimadaLlegada, t.creadoEn);
 }
 
+const msDe = (iso: string | null) => (iso ? new Date(iso).getTime() : Infinity);
+
+/** El lugar de un traslado en la lista, como números que se comparan de izquierda a derecha (`compararClaves`): primero lo que
+ *  me toca, luego las diferencias que esperan a otra persona, luego lo que salió de acá y al final el historial. La billetera
+ *  la guarda en cada pase para reacomodar uno recién sellado con la MISMA regla, sin esperar a la página nueva (ADR-0355). */
+export function claveDeOrden(t: TrasladoLeible & { creadoEn: string; numero: number }, ctx: ContextoTraslados): [number, number, number] {
+  const s = situacionTraslado(t, ctx);
+  if (requiereAccion(s)) return [0, pendienteDesdeMs(t, s), t.numero];
+  if (s === "con_diferencia") return [1, pendienteDesdeMs(t, s), t.numero];
+  if (esTerminado(s)) return [3, -msDe(t.creadoEn), -t.numero];
+  return [2, msDe(t.fechaEstimadaLlegada), t.numero];
+}
+
+/** Compara dos claves de orden número por número; a igual comienzo, la más corta va antes. */
+export function compararClaves(a: readonly number[], b: readonly number[]): number {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+  return a.length - b.length;
+}
+
 /** El orden con el que se lee la lista: primero lo que me toca (lo que lleva más tiempo esperando
  *  arriba), luego las diferencias que esperan a otra persona, luego lo que salió de acá (lo que llega
  *  antes, primero) y al final el historial, lo más reciente primero. A igual tiempo, por número. */
 export function ordenarTraslados<T extends TrasladoLeible & { creadoEn: string; numero: number }>(ts: T[], ctx: ContextoTraslados): T[] {
-  const ms = (iso: string | null) => (iso ? new Date(iso).getTime() : Infinity);
-  const clave = (t: T): [number, number, number] => {
-    const s = situacionTraslado(t, ctx);
-    if (requiereAccion(s)) return [0, pendienteDesdeMs(t, s), t.numero];
-    if (s === "con_diferencia") return [1, pendienteDesdeMs(t, s), t.numero];
-    if (esTerminado(s)) return [3, -ms(t.creadoEn), -t.numero];
-    return [2, ms(t.fechaEstimadaLlegada), t.numero];
-  };
-  return [...ts].sort((a, b) => {
-    const ka = clave(a);
-    const kb = clave(b);
-    for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
-    return 0;
-  });
+  return [...ts].sort((a, b) => compararClaves(claveDeOrden(a, ctx), claveDeOrden(b, ctx)));
 }
 
 /** Lo que la lista sabe del conteo de un traslado sin abrirlo: cuántas prendas enviadas ya tienen su conteo guardado
