@@ -37,6 +37,7 @@ import {
   RPC_DANADAS_DEVOLVIBLES,
   RPC_DEVOLVER_DANADA,
   RPC_REPORTAR_DANADA,
+  partesDeLoQueTiene,
   tallasReportables,
   textoBotonReportar,
   textoDeLoQueTiene,
@@ -190,6 +191,14 @@ describe("el tipo de daño (ADR-0564)", () => {
     expect(textoDeLoQueTiene(null, null)).toBeNull();
     expect(textoOrigenDanada("reporte", "cerca del cuello", null, "mancha")).toBe("Reportada en la tienda: Mancha · cerca del cuello");
     expect(textoOrigenDanada("reporte", null, null, null)).toBe("Reportada en la tienda");
+  });
+
+  it("la regla es una sola: el tipo y la nota por separado, para que cada lista los una a su modo", () => {
+    expect(partesDeLoQueTiene("mancha", "cerca del cuello")).toEqual({ tipo: "Mancha", nota: "cerca del cuello" });
+    expect(partesDeLoQueTiene("mancha", "Mancha")).toEqual({ tipo: "Mancha", nota: null });
+    expect(partesDeLoQueTiene("otro", "Tela pellizcada")).toEqual({ tipo: null, nota: "Tela pellizcada" });
+    expect(partesDeLoQueTiene("otro", "  ")).toEqual({ tipo: "Otro", nota: null });
+    expect(partesDeLoQueTiene(null, null)).toEqual({ tipo: null, nota: null });
   });
 });
 

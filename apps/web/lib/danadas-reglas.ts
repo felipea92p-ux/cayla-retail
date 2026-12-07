@@ -536,15 +536,22 @@ export function origenDeDanada(f: { motivoReporte: string | null; cambioId: stri
 }
 
 /**
- * Lo que tiene la prenda, para la lista de Dañadas: el tipo y, si quien la reportó escribió algo más, su nota («Mancha · cerca del
- * cuello»). Sin nota, la base ya escribió el nombre del tipo en `motivo_reporte`, así que no se repite. «Otro» es solo su nota. Una
- * fila de antes de los tipos trae solo el texto.
+ * Lo que tiene la prenda, en sus dos partes: el tipo dicho («Mancha») y, si quien la reportó escribió algo más, su nota. Sin nota, la
+ * base ya escribió el nombre del tipo en `motivo_reporte`, así que no se repite. «Otro» es solo su nota (o «Otro», sin ella). Una fila
+ * de antes de los tipos trae solo el texto. Es la regla; cada lista la une a su modo: Dañadas con «·» y la cuarentena del Taller con
+ * paréntesis (ADR-0716, fila 5; si Dañadas también pasa a paréntesis lo decide Felipe).
  */
-export function textoDeLoQueTiene(tipo: TipoDano | null, motivoReporte: string | null): string | null {
+export function partesDeLoQueTiene(tipo: TipoDano | null, motivoReporte: string | null): { tipo: string | null; nota: string | null } {
   const nota = motivoReporte?.trim() || null;
-  if (!tipo || tipo === "otro") return nota ?? (tipo ? etiquetaDeTipo(tipo) : null);
+  if (!tipo || tipo === "otro") return nota ? { tipo: null, nota } : { tipo: tipo ? etiquetaDeTipo(tipo) : null, nota: null };
   const etiqueta = etiquetaDeTipo(tipo);
-  return !nota || nota === etiqueta ? etiqueta : `${etiqueta} · ${nota}`;
+  return { tipo: etiqueta, nota: nota && nota !== etiqueta ? nota : null };
+}
+
+/** Lo que tiene la prenda, para la lista de Dañadas: «Mancha · cerca del cuello». */
+export function textoDeLoQueTiene(tipo: TipoDano | null, motivoReporte: string | null): string | null {
+  const { tipo: dicho, nota } = partesDeLoQueTiene(tipo, motivoReporte);
+  return dicho && nota ? `${dicho} · ${nota}` : (dicho ?? nota);
 }
 
 /** La línea que dice de dónde llegó: «Reportada en la tienda: mancha en la manga», «Volvió en una devolución», «Llegó dañada en
