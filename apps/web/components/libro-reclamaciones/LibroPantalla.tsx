@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, SearchX, Tag } from "lucide-react";
 import { Aviso } from "@/components/ui/Aviso";
@@ -45,6 +45,10 @@ export function LibroPantalla({ libro, abiertaInicial }: { libro: ListaLibro; ab
   const [q, setQ] = useState("");
   const [pagina, setPagina] = useState(1);
   const [abiertaId, setAbiertaId] = useState<string | null>(abiertaInicial);
+  // La fila de la hoja que se miraba al cerrar: con ↑ ↓ el cajón pasa de hoja (y de página), así que puede no ser la que lo abrió.
+  // Se anota al cerrar, cuando se sabe cuál es, y se vacía al abrir; el cajón la enfoca cuando termina de irse (ADR-0736).
+  const pantalla = useRef<HTMLDivElement>(null);
+  const filaAlCerrar = useRef<HTMLElement | null>(null);
 
   const cifras = useMemo(() => cifrasDe(libro.hojas, libro.hoy), [libro.hojas, libro.hoy]);
   const visibles = useMemo(() => filtrar(libro.hojas, { estado, q }), [libro.hojas, estado, q]);
@@ -55,10 +59,12 @@ export function LibroPantalla({ libro, abiertaInicial }: { libro: ListaLibro; ab
 
   const conUrl = (id: string | null) => window.history.replaceState(null, "", id ? `${RUTA}?h=${id}` : RUTA);
   const abrir = (id: string) => {
+    filaAlCerrar.current = null;
     setAbiertaId(id);
     conUrl(id);
   };
   const cerrar = () => {
+    filaAlCerrar.current = pantalla.current?.querySelector<HTMLElement>(`[data-hoja="${abiertaId}"]`) ?? null;
     setAbiertaId(null);
     conUrl(null);
   };
@@ -92,7 +98,7 @@ export function LibroPantalla({ libro, abiertaInicial }: { libro: ListaLibro; ab
       : undefined;
 
   return (
-    <div className="space-y-6">
+    <div ref={pantalla} className="space-y-6">
       {abiertaInicial && !libro.hojas.some((h) => h.id === abiertaInicial) && (
         <Aviso tono="atencion" titulo="No se encontró esa hoja">
           Puede que el enlace esté mal copiado. Elige una de la lista.
@@ -192,6 +198,7 @@ export function LibroPantalla({ libro, abiertaInicial }: { libro: ListaLibro; ab
                   role="row"
                   tabIndex={0}
                   aria-current={abierta?.id === h.id ? "true" : undefined}
+                  data-hoja={h.id}
                   data-guia={i === 0 ? "libro.fila" : undefined}
                   onClick={(ev) => {
                     // Un clic que sube desde el cajón abierto (vive en un portal) no vuelve a abrir.
@@ -249,7 +256,16 @@ export function LibroPantalla({ libro, abiertaInicial }: { libro: ListaLibro; ab
         </p>
       </div>
 
-      {abierta && <HojaCajon hoja={abierta} hoy={libro.hoy} navegacion={navegacion} onClose={cerrar} onCambio={() => router.refresh()} />}
+      {abierta && (
+        <HojaCajon
+          hoja={abierta}
+          hoy={libro.hoy}
+          navegacion={navegacion}
+          alCerrarEnfocar={filaAlCerrar}
+          onClose={cerrar}
+          onCambio={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }
