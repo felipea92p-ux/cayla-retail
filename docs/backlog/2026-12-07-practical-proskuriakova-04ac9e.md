@@ -18,7 +18,9 @@
   en 9 fechas: 7, 11, 22 y 31-dic (23:30 de Lima, ya 1-ene en UTC), 1-ene, 10-mar, 1-may y 15-dic de 2027, y
   29-feb-2028. Las dos nuevas, verdes en las nueve. Las de `main`, rojas del 7-dic al 1-ene y verdes desde marzo, cuando la venta fija ya
   queda a más de 90 días: eso confirma que fallaba la fecha.
-- [ ] **El mismo patrón en otras pruebas (sin revisar):** 24 suites más de `scripts/pruebas/` mezclan una fecha fija de 2026-2027 con
+- [x] **El mismo patrón en otras pruebas:** 24 suites más de `scripts/pruebas/` mezclan una fecha fija de 2026-2027 con
   `now()`/`fn_hoy_lima()`. En la familia del plan: `plan_compra_pagos` y `plan_compra_calendario` (campañas fijas del 11 al 25-dic).
   Fuera de ella: Finanzas, POS, CLAURE, puentes y banco. Barrerlas con el mismo reloj, sobre todo antes del 22-dic y del 1-ene, diría
-  cuál es la próxima en ponerse roja.
+  cuál es la próxima en ponerse roja. *Hecho el mismo 7-dic: todas las pruebas de Postgres del CI con el reloj adelantado hasta enero de
+  2029, y las que tienen una fecha fija hasta 2031; caducaban tres en diciembre y tres más entre 2028 y 2031, y se arreglaron; un candado
+  frena las nuevas y quedan anotadas tres escenas de 2030-2031 (`docs/backlog/2026-12-07-wonderful-sinoussi-9fd49f.md`).*
