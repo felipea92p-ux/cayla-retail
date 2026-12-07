@@ -1,0 +1,17 @@
+## 🚦 Cola de fusión: el repo personal no la deja encender (2026-12-07, ADR-0627 act.)
+- [x] **Bloqueo confirmado:**
+  - `owner.type` da `User`.
+  - Según Felipe, «Require merge queue» no aparece en Settings.
+  - Hubo 0 corridas de `merge_group` en 506 corridas del CI, del 23-nov al 7-dic.
+- [x] **Medido lo que cuesta seguir sin cola:** 169 de 366 corridas del CI en PR solo traían `main`, y 99 de 141 PR pagaron al menos una vuelta.
+- [x] **Medido lo que compra la regla:** de 94 vueltas que trajeron `main` con el PR en verde, 3 quedaron en rojo. Dos fueron choques reales (esquinas, ADR-0698).
+- [x] **Inventario y orden de la mudanza** a una organización: en ADR-0627 (act. 2026-12-07).
+- [x] **CONTRIBUTING §2.4 y ADR-0648 corregidos:** ya no dan la cola por encendida.
+- [ ] **Felipe, 2026-12-08: ¿se muda el repo a la organización `cayla-pe`?** Hay un recordatorio programado.
+  - Si sí, se siguen los pasos de ADR-0627, fuera del horario de tiendas.
+  - Si no, queda la regla «rama al día».
+- [ ] **Si se muda: el PR de los respaldos.** Cambia `GITHUB_REPOSITORY ?? "felipea92p-ux/cayla-retail"` en `scripts/ci/vigia-capacidad.mjs`, `vigia-salud.mjs` y `vigia-vercel.mjs`, y el comando de CONTRIBUTING §2.4.
+- [ ] **Si se muda: medir a las dos semanas.**
+  - Las vueltas de «traer `main`» deberían ser casi cero.
+  - Con la espera por máquina en la hora pico, Felipe decide si pasa a GitHub Team.
+- [ ] **Si algún día se prefiere apagar «rama al día» en vez de mudar,** primero hay que construir la puerta en Vercel: Deployment Checks más un workflow que le reporte el CI de `main` con `repository_dispatch`.

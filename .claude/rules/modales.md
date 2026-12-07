@@ -47,6 +47,20 @@ nada**, y nadie pone su propia entrada de historial para una hoja. Solo `<ModalR
 `lib/hojas-atras.test.ts` falla si otra hoja lo apaga o nace sin él. La guardia de `useSalidaSinGuardar` cede sola mientras haya hojas: un
 formulario dentro de una hoja no necesita opción alguna.
 
+**El foco vuelve a quien abrió la hoja (ADR-0736, 2026-12-07):** al cerrarse, todo `<Modal>` (también `<ModalRuta>`) y todo `<Cajon>` le
+devuelven el foco al elemento que lo tenía al abrirse, **solo si el foco se perdió** (quedó en `<body>`); si otra hoja lo tomó o la pantalla enfocó algo a
+propósito, no lo toca, y si quien abrió vivía en una hoja que ya se cerró, sigue con quien abrió esa. **Una pantalla nueva no hace nada:**
+`alCerrarEnfocar` (en `<Modal>` y en `<Cajon>`) queda para un destino DISTINTO de quien abrió (Vender: el escáner; después de guardar:
+la fila siguiente; un cajón que pasa de registro: la fila del registro que se miraba, como Tráfico) y sigue mandando. **Nunca un
+temporizador propio** que enfoque algo «si el foco quedó en `<body>`» después de cerrar una hoja: la hoja ya lo devolvió y el
+temporizador no hace nada (le pasó a Tráfico); el destino se pide con `alCerrarEnfocar`. La decisión es pura (`lib/hojas-foco-de-vuelta.ts`, con su prueba); la hoja solo la llama (`components/ui/useFocoDeVuelta.ts`).
+La vuelta no mueve la página, y **una pieza que abre algo al recibir el foco pregunta `esFocoQueVuelve()`** para no abrirse sola (el combo
+no despliega su lista). Una acción de un menú devuelve el foco a su «⋯» antes de abrir su hoja (`MenuAcciones`). **Lo vigila la segunda
+mitad de `lib/hojas-foco-de-vuelta.test.ts`:** toda pieza que arme su propio `Dialog.Content` llama a `useFocoDeVuelta`, con su `enlazar` en
+el ref y su `alCerrar` en el `onCloseAutoFocus` (el gancho devuelve el mismo objeto mientras la hoja vive: va entero en las dependencias
+del ref). Su lista de deuda, `FALTAN`, quedó vacía cuando `<Cajon>` aprendió: una pieza nueva lo hace desde el primer día (un `Popover` de
+Radix no cuenta: ya devuelve el foco a su disparador). Un cajón sin velo no se lleva el foco al abrir: si al cerrarse sigue afuera, no se toca.
+
 **Teclas y clics que suben desde un modal (ADR-0128, «Actualización 2026-09-26»):** React hace subir los eventos de un
 portal por sus ancestros de React: un `<Modal>` abierto desde un cajón o una fila le entrega sus teclas y sus clics al
 `onKeyDown`/`onClick` de ese cajón o esa fila, aunque en la página viva fuera. Un cajón que pasa de registro con ↑ ↓ lo

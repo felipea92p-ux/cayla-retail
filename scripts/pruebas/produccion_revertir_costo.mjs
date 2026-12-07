@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Pruebas de «revertir el cierre devuelve el costo de la prenda» (ADR-0614, actividad 1) — migración
- * `20261105213000_revertir_cierre_restaura_el_costo.sql`, con los dos costos de `20261204202000` (ADR-0734). CAYLA V2.
+ * `20261105213000_revertir_cierre_restaura_el_costo.sql`, con los dos costos de `20261204202000` (ADR-0734), que desde
+ * `20261207234000` viven en la puerta de ADR-0735 (`fn_revertir_costo_de_entrada`, la que también usa deshacer una tanda). CAYLA V2.
  *
  * LO QUE VIGILA. Que revertir deje el costo de la prenda EN EL TALLER exactamente como estaba antes del cierre (la orden entra a ese costo, no al de
  * tienda); que volver a cerrar calcule igual que la primera vez; que un cierre ya mezclado con otra compra u otro cierre se rechace sin dejar nada
@@ -9,7 +10,8 @@
  * nada; y que el balance solo vea el redondeo.
  *
  * La migración de ADR-0614 ya no se vuelve a pegar aquí: los dos costos cambiaron el chequeo del origen de `costo_historial` y la función que
- * revierte, y pegarla de nuevo devolvería la reversión al costo único. La prueba mide la función de hoy.
+ * revierte, y pegarla de nuevo devolvería la reversión al costo único. Tampoco la de ADR-0735 (`20261204205000`), que `main` pegaba después de
+ * ella: deja la puerta con un solo costo. La prueba mide la función de hoy.
  *
  * USO
  *   node scripts/pruebas/produccion_revertir_costo.mjs                             → contra el stack local compartido (todo con ROLLBACK)
@@ -133,13 +135,15 @@ function caso(nombre, sql, esperado) {
 }
 
 caso(
-  "M1 una sola revertir_produccion, la función auxiliar no la llama la cuenta, y la auxiliar es la de los dos costos (devuelve el costo del Taller)",
+  "M1 una sola revertir_produccion, las auxiliares no las llama la cuenta, y la del cierre le pregunta a la puerta de ADR-0735, que es la de los dos costos (devuelve el costo del Taller)",
   `select concat_ws(',',
      (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'retail' and p.proname = 'revertir_produccion'),
      has_function_privilege('authenticated', 'retail.fn_revertir_costo_del_cierre(uuid,integer,uuid,uuid)', 'execute'),
+     has_function_privilege('authenticated', 'retail.fn_revertir_costo_de_entrada(uuid,integer,uuid,uuid)', 'execute'),
      has_function_privilege('authenticated', 'retail.revertir_produccion(uuid)', 'execute'),
-     pg_get_functiondef('retail.fn_revertir_costo_del_cierre(uuid,integer,uuid,uuid)'::regprocedure) like '%costo_taller_historial%');`,
-  "1,f,t,t"
+     pg_get_functiondef('retail.fn_revertir_costo_del_cierre(uuid,integer,uuid,uuid)'::regprocedure) like '%fn_revertir_costo_de_entrada(%',
+     pg_get_functiondef('retail.fn_revertir_costo_de_entrada(uuid,integer,uuid,uuid)'::regprocedure) like '%costo_taller_historial%');`,
+  "1,f,f,t,t,t"
 );
 
 caso(

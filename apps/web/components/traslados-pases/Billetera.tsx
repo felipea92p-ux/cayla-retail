@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Package, SearchX } from "lucide-react";
@@ -9,7 +9,7 @@ import { MiniPase } from "@/components/traslados-pases/MiniPase";
 import { Pestanas } from "@/components/ui/Pestanas";
 import { coincideBusqueda } from "@/lib/traslados-reglas";
 import { PESTANAS, paseInicial, primeroPorHacer, textoDelAnillo, vecinosEnPestana, type PestanaPase } from "@/lib/traslados-pases-reglas";
-import type { Billetera as DatosBilletera, PaseDeBilletera } from "@/lib/traslados-billetera";
+import { billeteraAlSellar, type Billetera as DatosBilletera, type PaseDeBilletera, type PaseSellado } from "@/lib/traslados-billetera-reglas";
 import { Anillo } from "@/components/ui/Anillo";
 import { Buscador } from "@/components/ui/Buscador";
 import { Vacio } from "@/components/ui/Vacio";
@@ -24,8 +24,16 @@ export const rutaDelPase = (id: string) => `${RUTA_TRASLADOS}/${id}`;
 // Una caja (uuid), un pedido (`pedido-<uuid>`) o lo que hay para enviar a una sede (`enviar-<uuid>`).
 const ID_EN_RUTA = /\/inventario\/traslados\/((?:pedido-|enviar-)?[0-9a-f-]{36})/;
 
-type Contexto = { billetera: DatosBilletera; seleccion: string | null; idEnRuta: string | null };
+/** Lo que hace el pase grande al sellar: le pasa a la billetera cómo quedó (`sigue`: si el escenario se queda en ese pase). */
+type AlSellar = (s: PaseSellado, o: { sigue: boolean }) => void;
+type Contexto = { billetera: DatosBilletera; seleccion: string | null; idEnRuta: string | null; alSellar: AlSellar };
 const CtxBilletera = createContext<Contexto | null>(null);
+const sinBilletera: AlSellar = () => {};
+
+/** Para el pase grande: avisarle a la billetera lo que acaba de sellar (fuera de la billetera, no hace nada). */
+export function useAlSellarEnBilletera(): AlSellar {
+  return useContext(CtxBilletera)?.alSellar ?? sinBilletera;
+}
 
 /** La caja anterior y la siguiente del pase abierto, en su pestaña; y la siguiente que te toca (a dónde ir tras sellar). */
 export function useVecinos(id: string) {
@@ -58,9 +66,23 @@ export function Billetera({ billetera, puedeVerVacios, children }: { billetera: 
   const pathname = usePathname();
   const router = useRouter();
   const idEnRuta = ID_EN_RUTA.exec(pathname ?? "")?.[1] ?? null;
+  // Lo recién sellado se ve desde el sello (ADR-0355, 2026-12-07): la billetera de la página de antes con los pases sellados ya en
+  // su lugar (`billeteraAlSellar`, las reglas con que el servidor la arma). Vale mientras la página siga siendo la de antes: la
+  // nueva trae otra billetera, y manda ella.
+  const [sellada, setSellada] = useState<{ sobre: DatosBilletera; billetera: DatosBilletera; sigue: boolean } | null>(null);
+  const vigente = sellada?.sobre === billetera ? sellada : null;
+  const vista = vigente?.billetera ?? billetera;
+  // Dónde vive el pase abierto (su pestaña, sus vecinos). Si el escenario pasa a la siguiente caja que te toca, sigue siendo donde
+  // estaba (la billetera no salta a Terminadas para volver enseguida); si se queda en el pase sellado, la billetera lo acompaña ya.
+  const donde = vigente?.sigue ? vista : billetera;
+  const alSellar = useCallback<AlSellar>(
+    (s, o) => setSellada((antes) => ({ sobre: billetera, billetera: billeteraAlSellar(antes?.sobre === billetera ? antes.billetera : billetera, s), sigue: o.sigue })),
+    [billetera],
+  );
+  // El pase que se abre sin elegir es el de la página (el servidor lo dibuja con su billetera), no el de lo recién sellado.
   const inicial = useMemo(() => paseInicial(billetera.pases), [billetera.pases]);
   const seleccion = idEnRuta ?? inicial?.id ?? null;
-  const pestanaDeSeleccion = seleccion ? (PESTANAS.find((p) => billetera.pases[p.id].some((x) => x.id === seleccion))?.id ?? null) : null;
+  const pestanaDeSeleccion = seleccion ? (PESTANAS.find((p) => donde.pases[p.id].some((x) => x.id === seleccion))?.id ?? null) : null;
   // Al abrir un pase de otra pestaña (desde un enlace, al pasar a la siguiente caja tras sellar, o porque la caja abierta acaba de
   // terminarse y pasó a Terminadas), la billetera lo acompaña. Se deriva al dibujar (el patrón de React para «estado que sigue a
   // una prop»), no con un efecto: la clave es el pase abierto Y la pestaña donde vive.
@@ -71,7 +93,7 @@ export function Billetera({ billetera, puedeVerVacios, children }: { billetera: 
   const setPestana = (p: PestanaPase) => setElegida({ para, pestana: p });
   const [consulta, setConsulta] = useState("");
   const coincide = (p: PaseDeBilletera) => !consulta.trim() || coincideBusqueda(p.buscable, consulta);
-  const lista = billetera.pases[pestana].filter(coincide);
+  const lista = vista.pases[pestana].filter(coincide);
   const k = PESTANAS.findIndex((p) => p.id === pestana);
 
   // ← → pasa a la caja anterior o siguiente de la pestaña (nunca mientras se escribe ni con una ventana abierta).
@@ -98,11 +120,11 @@ export function Billetera({ billetera, puedeVerVacios, children }: { billetera: 
     return () => document.removeEventListener("keydown", alTeclear);
   }, [router, seleccion]);
 
-  const { anillo } = billetera;
+  const { anillo } = vista;
   const dia = textoDelAnillo(anillo);
   // A dónde lleva el anillo en el celular: a lo primero que te toca. Solo si el anillo dice que hay algo (su cuenta y los pases salen de
   // dos lecturas de la base): sin pendientes, o si no se encuentra el pase, queda como dibujo y no promete un toque que no lleva a nada.
-  const teToca = anillo.pendientes > 0 ? primeroPorHacer(billetera.pases) : null;
+  const teToca = anillo.pendientes > 0 ? primeroPorHacer(vista.pases) : null;
   const anilloChico = (
     <Anillo pct={anillo.fraccion * 100} tamano="chico" tono={anillo.pendientes === 0 ? "verde" : "ambar"} decorativa>
       <span className="text-tinta">{anillo.pendientes > 0 ? anillo.pendientes : "✓"}</span>
@@ -111,7 +133,7 @@ export function Billetera({ billetera, puedeVerVacios, children }: { billetera: 
   // La píldora del «N de M hoy» que tuvo Existencias hasta el 2026-11-26 (`AnilloMision`, ya borrado): 40 px, crema con su línea arena.
   const clasePildora = "tp-dia-chico h-10 shrink-0 items-center rounded-full border border-sand bg-crema";
   return (
-    <CtxBilletera.Provider value={{ billetera, seleccion, idEnRuta }}>
+    <CtxBilletera.Provider value={{ billetera: donde, seleccion, idEnRuta, alSellar }}>
       {/* `.tp-marco`: el contenedor que decide si billetera y pase van lado a lado (`traslados-pases.css`), por su ancho y no el de la ventana. */}
       <div className="tp-marco">
         <div className="tp-cols" data-con-pase={idEnRuta ? "" : undefined}>
@@ -166,8 +188,8 @@ export function Billetera({ billetera, puedeVerVacios, children }: { billetera: 
               guia="traslados.pestanas"
               className="pestanas-cayla--llenar"
               items={PESTANAS.map((p) => {
-                const hay = billetera.pases[p.id].filter(coincide).length;
-                const porHacer = consulta.trim() ? 0 : billetera.porHacer[p.id];
+                const hay = vista.pases[p.id].filter(coincide).length;
+                const porHacer = consulta.trim() ? 0 : vista.porHacer[p.id];
                 return porHacer > 0
                   ? { clave: p.id, etiqueta: p.nombre, conteo: porHacer, pide: "por hacer", guia: `traslados.pestana-${p.id}` }
                   : { clave: p.id, etiqueta: p.nombre, conteo: hay, tono: "neutro" as const, pide: hay === 1 ? "caja" : "cajas", guia: `traslados.pestana-${p.id}` };

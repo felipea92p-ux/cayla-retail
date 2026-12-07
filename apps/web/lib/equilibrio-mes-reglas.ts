@@ -1,6 +1,6 @@
 import { empezoAContar, mesAntesDelCorte } from "./finanzas-arranque-reglas";
 import { soles } from "./flujo-caja-reglas";
-import { mesNombre, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, mesNombre, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
 import { filaDeVer, motivoSinEquilibrio, type ResumenFinanzas } from "./resumen-finanzas-reglas";
 import { metaConIgv, ventaParaDecir } from "./igv-ventas-reglas";
 import { lineaVentasMeta, metaVentasPresupuesto, type DiaVenta } from "./resumen-telar-reglas";
@@ -73,7 +73,7 @@ export function ventaParaElMesEntero(f: FilaER, falta: readonly FaltaDelMes[] | 
   if (falta === null) return null;
   const ver = { todas: f.unidad === "consolidado", soloEmpresa: f.unidad === "empresa", ubicacionId: f.ubicacionId };
   const eq = puntoDeEquilibrio({ ...f, gastos: gastosDelMesEntero(f, ver, falta) });
-  return eq ? Math.ceil((eq.ventas * ventaParaDecir(f).factor) / 100) * 100 : null;
+  return eq ? centenaQueAlcanza(eq.ventas * ventaParaDecir(f).factor) : null;
 }
 
 export type EquilibrioMes =

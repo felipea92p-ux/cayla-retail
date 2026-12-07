@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   argumentosDeArreglo,
@@ -375,13 +375,30 @@ describe("tras una respuesta incierta: el paso no se traba", () => {
   });
 });
 
+/**
+ * Los estados que la base acepta hoy: los de la ÚLTIMA migración que recrea `prendas_danadas_estado_check`. Leer una migración fija
+ * dejaba de ver los desenlaces nuevos (no avisó cuando nació 'no_estaba_danada', ADR-0640). Las viejas escriben la regla
+ * `check (estado in ('a', 'b'))` y las nuevas `check (estado = any (array['a'::text, 'b'::text]))`: de las dos se leen los textos
+ * entre comillas hasta el `;` que cierra la orden.
+ */
+function estadosDeLaBase(): { archivo: string; estados: string[] } | null {
+  let vigente: { archivo: string; estados: string[] } | null = null;
+  const archivos = readdirSync(join(__dirname, "..", "..", "..", "supabase", "migrations")).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort();
+  for (const archivo of archivos) {
+    for (const m of leerMigracion(archivo).matchAll(/add\s+constraint\s+prendas_danadas_estado_check\s+check\s*\(([^;]*);/gi)) {
+      vigente = { archivo, estados: [...m[1].matchAll(/'([a-z_]+)'/g)].map((v) => v[1]) };
+    }
+  }
+  return vigente;
+}
+
 describe("cuando otra persona la resolvió antes", () => {
   it("el estado crudo de resolver/liquidar se dice en palabras de tienda y pide releer la lista", () => {
     expect(textoErrorDeResolucion({ code: "P0001", message: "Esta prenda ya se resolvió como se_arreglo" }, "resolver esta prenda dañada")).toEqual({
       mensaje: "Esta prenda ya se resolvió como «Se arregló». La lista se actualizó.",
       yaResuelta: true,
     });
-    for (const [crudo, palabras] of [["liquidada", "Liquidada"], ["se_boto", "Se botó"], ["donada", "Donada"], ["devuelta_proveedor", "Devuelta al proveedor"]]) {
+    for (const [crudo, palabras] of [["liquidada", "Liquidada"], ["se_boto", "Se botó"], ["donada", "Donada"], ["devuelta_proveedor", "Devuelta al proveedor"], ["no_estaba_danada", "No estaba dañada"]]) {
       const r = textoErrorDeResolucion({ code: "P0001", message: `Esta prenda ya se resolvió como ${crudo}` }, "x");
       expect(r.mensaje).toContain(`«${palabras}»`);
       expect(r.mensaje).not.toContain("_");
@@ -389,12 +406,14 @@ describe("cuando otra persona la resolvió antes", () => {
   });
 
   it("traduce TODOS los desenlaces que la base acepta (si se agrega uno, la prueba avisa)", () => {
-    const check = /prendas_danadas_estado_check\s+check \(estado in \(([^)]*)\)\)/.exec(MIGRACION);
-    expect(check).not.toBeNull();
-    const estados = check![1].split(",").map((e) => e.trim().replace(/'/g, "")).filter((e) => e !== "en_cuarentena");
-    expect(estados.length).toBe(5);
-    for (const e of estados) {
-      expect(textoErrorDeResolucion({ code: "P0001", message: `Esta prenda ya se resolvió como ${e}` }, "x").mensaje, e).not.toContain(e);
+    const vigente = estadosDeLaBase();
+    expect(vigente, "ninguna migración recrea prendas_danadas_estado_check").not.toBeNull();
+    const { archivo, estados } = vigente!;
+    // La lectura no salió vacía ni a medias (una forma del SQL que la expresión no entienda): trae el estado de entrada y los seis
+    // desenlaces de hoy. Uno nuevo no hace falta anotarlo aquí: entra solo a la vuelta de abajo.
+    expect(estados, archivo).toEqual(expect.arrayContaining(["en_cuarentena", "se_arreglo", "no_estaba_danada", "liquidada", "se_boto", "donada", "devuelta_proveedor"]));
+    for (const e of estados.filter((x) => x !== "en_cuarentena")) {
+      expect(textoErrorDeResolucion({ code: "P0001", message: `Esta prenda ya se resolvió como ${e}` }, "x").mensaje, `${e} (${archivo})`).not.toContain(e);
     }
   });
 

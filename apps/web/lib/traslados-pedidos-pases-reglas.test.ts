@@ -9,6 +9,7 @@ import {
   camposDelPedido,
   buscableDelPedido,
   claseDelId,
+  esDireccionDePase,
   idPasePedido,
   idPaseParaEnviar,
   pedidoPorHacer,
@@ -56,6 +57,18 @@ describe("ids de los pases", () => {
     expect(claseDelId(idPasePedido("abc"))).toEqual({ clase: "pedido", ref: "abc" });
     expect(claseDelId(idPaseParaEnviar("lim"))).toEqual({ clase: "para-enviar", ref: "lim" });
     expect(claseDelId("2d7fa0ee-0167-479c-9b08-3a4221cb7761").clase).toBe("traslado");
+  });
+
+  it("una dirección vale si lo que sigue al prefijo es un uuid; lo demás es 404 sin preguntar a la base", () => {
+    const uuid = "2d7fa0ee-0167-479c-9b08-3a4221cb7761";
+    // La caja, el pedido y «Para enviar» se abren: del 14-oct al 7-dic los dos últimos daban 404 desde la billetera.
+    expect(esDireccionDePase(uuid)).toBe(true);
+    expect(esDireccionDePase(idPasePedido(uuid))).toBe(true);
+    expect(esDireccionDePase(idPaseParaEnviar(uuid))).toBe(true);
+    expect(esDireccionDePase("abc")).toBe(false);
+    expect(esDireccionDePase(idPasePedido("abc"))).toBe(false);
+    expect(esDireccionDePase(idPasePedido(""))).toBe(false);
+    expect(esDireccionDePase(idPasePedido(idPasePedido(uuid)))).toBe(false);
   });
 });
 

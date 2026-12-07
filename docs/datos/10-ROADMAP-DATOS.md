@@ -529,7 +529,7 @@ prioridad. **La mitad que importa es el consumo, no la entrada.**
 
 **DECIDIDA en el qué, ABIERTA en la mecánica** — D-48: clienta de verdad +
 fidelización desde el principio, no solo historial. Qué se gana y cómo se canjea es
-una de las cuatro decisiones abiertas del acta.
+una de las decisiones que siguen abiertas en el acta.
 
 ## Qué hay hoy, y es poco
 
@@ -885,33 +885,52 @@ solo la línea que falta y el puntero — no se repite el análisis.
 
 ---
 
-# Abierta · el costeo del inventario
+# Abierta · qué entra al costo del inventario
 
-**D-45 · ABIERTA. No la decide quien lea esto.**
+**Pregunta del contador · ABIERTA. No la decide quien lea esto.**
 
-**El problema.** Hoy el costo de una prenda es **uno solo por variante, y el nuevo
-pisa al viejo**. `variantes.costo` se escribe con el costo estimado de apertura de la
-producción (`supabase/migrations/0029_orden_produccion.sql:246-258`) y
-`cerrar_produccion` recalcula `producciones.costo_unitario` con el costo real **y no
-toca `variantes.costo`**. Si en enero la blusa costó S/28 y en junio S/34, las 12 que
-quedan de enero valen S/34 a partir de junio — y el margen de todas las ventas de ese
-modelo queda mal sin que nada avise.
+> **Esta sección era D-45, «el costeo del inventario».** El **método** se cerró el
+> 2026-09-16: promedio ponderado (ADR-0067). Está en «El costo promedio · D-45 · HECHA»,
+> más abajo, con el texto original conservado. Lo que sigue abierto es **otra** pregunta,
+> la que D-45 rozaba sin nombrarla: *qué se suma* al costo de una prenda, no *cómo se
+> promedia*.
 
-Felipe, textual: *"es un tema contable, existen métodos, no sé si es necesario ese
-nivel de detalle ahora"*. **Se documenta el problema con los métodos nombrados para
-que el contador decida. No se toca el núcleo hoy.**
+**La pregunta.** Cuando se valoriza el inventario (el balance, y el costo de ventas que se
+declara a la renta), ¿qué debe sumar el costo de una prenda además de la tela, los avíos y
+los servicios de afuera? Las dos normas piden más que el material:
 
-Los tres métodos estándar, para tener la conversación con el contador:
+- **NIC 2, párr. 10 y 12:** el costo de transformación incluye la mano de obra directa y una
+  parte sistemática de los gastos indirectos de producción, fijos y variables.
+- **Ley del Impuesto a la Renta, art. 20:** el costo de producción de lo que se vende suma
+  los materiales directos, la mano de obra directa y los costos indirectos de fabricación.
 
-| Método | Cómo funciona | Qué exigiría en la base |
-|---|---|---|
-| **Promedio ponderado** | Cada entrada recalcula un costo promedio sobre lo que ya había | Una columna de costo promedio por variante y sede, recalculada en cada entrada. Es lo más cercano a lo que hay hoy |
-| **PEPS (FIFO)** | Lo que sale es lo que entró primero, con su costo original | Capas de costo: una tabla que guarde cada entrada con su cantidad restante y su costo, y consuma de la más vieja |
-| **Costo por lote** | Cada unidad arrastra el costo de su lote de origen | `movimientos.lote_id` **ya existe** y `lotes` ya se llena al recibir. Es el que menos estructura nueva pide |
+**Lo que hace hoy el ERP.** El costo de una orden es tela + avíos + servicios de afuera,
+entre las prendas buenas (ADR-0732). La planilla y los gastos del Taller **no entran a la
+prenda**: van al resultado del mes (cuenta 62 de Finanzas) y se ven aparte, como «costo con
+el Taller», solo para quien ve Eficiencia (ADR-0400 d.5, ADR-0732). Felipe lo eligió así
+porque meterlos en la prenda los contaba dos veces: una en el costo de lo vendido y otra en
+la cuenta 62. Es una decisión **de gestión**, y el contador todavía debe confirmar cómo
+cierra el costo de ventas (ADR-0400 d.5).
 
-**Qué NO se hace mientras siga abierta.** No se agrega una columna de costo nueva "por
-si acaso", no se cambia cómo escribe `cerrar_produccion`, y no se construye un cálculo
-de margen que asuma un método. Elegir por defecto es elegir.
+**Qué se le pregunta al contador.** La pregunta 3 de «Qué le preguntamos al contador», en
+ADR-0547: si el costo de ventas legal debe incluir la mano de obra directa y los gastos de
+producción del Taller (NIC 2 y PCGE), hoy fuera del costo de la prenda. De la respuesta
+sale la base del «costo real» y el costo computable para la renta. ADR-0547 sigue
+**propuesto**: nada de esa lista consta como enviada ni respondida.
+
+**Qué NO se hace mientras siga abierta.** No se cambia qué entra al costo de una orden (lo
+que `cerrar_produccion` le entrega a `fn_recalcular_costo_variante`), no se agrega a
+`variantes` una columna «costo con mano de obra» por si acaso, y no se construye un asiento
+ni un reporte que asuma la respuesta. Elegir por defecto es elegir. Mientras tanto, «costo
+con el Taller» sigue al lado, con su rótulo.
+
+**Qué cambiaría una respuesta «sí».** Solo el número que entra al promedio: el costo
+unitario que `cerrar_produccion` le entrega a `fn_recalcular_costo_variante` incluiría una
+parte de la planilla y de los gastos del Taller. La función, el promedio ponderado y
+`costo_historial` no cambian. Lo que habría que resolver antes: cómo sacar esa misma parte
+del resultado del mes (cuenta 62) para no contarla dos veces (ADR-0732), y qué pasa con las
+prendas ya valorizadas a costo limpio, porque el promedio no se recalcula hacia atrás
+(ADR-0067).
 
 ---
 
@@ -937,6 +956,83 @@ consecuencia de D-49 sobre lo que se construya encima: **ninguna pieza nueva pue
 frenar la caja**. Si `clienta_id` fuera obligatorio, si el descuento exigiera
 aprobación en línea, o si el cierre de mes bloqueara una venta del día, se rompe el
 filo. Todo lo de este roadmap se diseña con ese límite.
+
+## El costo promedio · D-45 · HECHA (cerrada el 2026-09-16)
+
+El costo de cada variante es un **promedio ponderado**, el mismo para una compra que para el
+cierre de una orden del Taller. Lo decidió Felipe el 2026-09-16 y está construido y en
+producción (ADR-0067, `supabase/migrations/20260916090000_costo_promedio_ponderado.sql`).
+Esto es lo que existe, para no reconstruirlo:
+
+- **La fórmula:** `costo_nuevo = ((stock_previo × costo_anterior) + (cantidad_nueva ×
+  costo_unitario_nuevo)) / (stock_previo + cantidad_nueva)`. Con `stock_previo = 0` entra
+  el costo nuevo, directo.
+- **Una sola función la calcula:** `retail.fn_recalcular_costo_variante(variante_id,
+  cantidad_nueva, costo_unitario_nuevo, origen, movimiento_id)`. La llaman `recibir_lote`,
+  `recibir_compras`, `recibir_envio`, `fn_recepcion_entrar` (la recepción de un despacho) y
+  `cerrar_produccion`. El permiso de ejecutarla está revocado a `public` y a
+  `authenticated`: una cuenta no la llama desde el navegador (ADR-0067 d.5).
+- **El rastro:** `retail.costo_historial`, solo se agrega y nunca se edita, con una fila por
+  cambio: los datos de la fórmula, el `origen` (`compra`, `produccion` o `reversion`) y el
+  `movimiento_id`. `retail.fn_costo_variante_al(variante_id, instante)` responde «cuánto
+  costaba esta prenda ese día»: la última fila que LLEGÓ (`orden`) con hora hasta ese instante,
+  porque `created_at` es la hora en que empezó la transacción y empata entre las líneas de una
+  misma compra (`20261205143000`; la misma regla que ADR-0734 d.8, en revisión, usa para el
+  costo del Taller); y
+  `retail.fn_costo_historial_efectivo(producto_id)` lo lee con
+  la última corrección de cada fila puesta (la usa `fn_costo_de_la_prenda`). La función
+  `fn_costo_historial` que cita ADR-0067 se retiró el 2026-10-28.
+- **El costo de lo vendido ya no sigue al costo de hoy:** `venta_items.costo_unitario` lo
+  sella en la venta y el diario de Finanzas lo asienta como «sellado en la venta» (ADR-0198).
+  Lo vendido antes del 2026-09-16 no se recalculó hacia atrás.
+- **Corregir y revertir tienen su carril:** corregir el costo de la última compra deja su
+  fila en `costo_correcciones` y no toca `costo_historial` (ADR-0515); revertir un cierre
+  restaura el costo y escribe `origen = 'reversion'` (ADR-0614). La ficha del producto
+  permite un costo a mano solo para una talla sin costo de Compras ni del Taller (ADR-0668,
+  A3). Todo cambio de `variantes.costo`, venga de donde venga, deja además su línea en el
+  historial del producto (ADR-0067 d.4).
+- **Los insumos van por otro camino:** la tela y los avíos se costean **por lote**
+  (`insumo_lotes`, se consume del más viejo; ADR-0090): es la mitad de D-45 que le toca a la
+  materia prima. El promedio es de la prenda terminada.
+- **Se rompe si** aparece otro camino que escriba `variantes.costo` sin pasar por la función
+  ni dejar su rastro (ADR-0067).
+
+**Lo que quedó abierto al cerrarla** es la pregunta de «Abierta · qué entra al costo del
+inventario», más arriba: promediar bien no responde qué se promedia.
+
+**Cómo estaba planteada hasta el 2026-09-16.** Texto original de esta sección, conservado tal
+como quedó el 2026-09-12 (lo que dice «hoy» era cierto ese día, y ya no lo es):
+
+> **D-45 · ABIERTA. No la decide quien lea esto.**
+>
+> **El problema.** Hoy el costo de una prenda es **uno solo por variante, y el nuevo
+> pisa al viejo**. `variantes.costo` se escribe con el costo estimado de apertura de la
+> producción (`supabase/migrations/0029_orden_produccion.sql:246-258`) y
+> `cerrar_produccion` recalcula `producciones.costo_unitario` con el costo real **y no
+> toca `variantes.costo`**. Si en enero la blusa costó S/28 y en junio S/34, las 12 que
+> quedan de enero valen S/34 a partir de junio — y el margen de todas las ventas de ese
+> modelo queda mal sin que nada avise.
+>
+> Felipe, textual: *"es un tema contable, existen métodos, no sé si es necesario ese
+> nivel de detalle ahora"*. **Se documenta el problema con los métodos nombrados para
+> que el contador decida. No se toca el núcleo hoy.**
+>
+> Los tres métodos estándar, para tener la conversación con el contador:
+>
+> | Método | Cómo funciona | Qué exigiría en la base |
+> |---|---|---|
+> | **Promedio ponderado** | Cada entrada recalcula un costo promedio sobre lo que ya había | Una columna de costo promedio por variante y sede, recalculada en cada entrada. Es lo más cercano a lo que hay hoy |
+> | **PEPS (FIFO)** | Lo que sale es lo que entró primero, con su costo original | Capas de costo: una tabla que guarde cada entrada con su cantidad restante y su costo, y consuma de la más vieja |
+> | **Costo por lote** | Cada unidad arrastra el costo de su lote de origen | `movimientos.lote_id` **ya existe** y `lotes` ya se llena al recibir. Es el que menos estructura nueva pide |
+>
+> **Qué NO se hace mientras siga abierta.** No se agrega una columna de costo nueva "por
+> si acaso", no se cambia cómo escribe `cerrar_produccion`, y no se construye un cálculo
+> de margen que asuma un método. Elegir por defecto es elegir.
+
+**Lo que ya no vale de ese texto:** que `cerrar_produccion` no tocaba `variantes.costo` (hoy
+entrega su costo a la función y el promedio lo recalcula); que el método lo decidiría el
+contador (lo cerró Felipe, y el contador responde aparte lo de arriba); y que «no se toca el
+núcleo» (se tocó con ADR-0067, con la fórmula y el rastro de esta lista).
 
 ---
 
@@ -1007,16 +1103,18 @@ sirve de base para los insumos del Taller.
 
 ---
 
-# Las cuatro decisiones abiertas del acta
+# Las decisiones abiertas del acta
 
-Estas cuatro son las únicas que se pueden renegociar sin discutir el resto. Mientras
+Eran cuatro. **D-45 se cerró el 2026-09-16** (ADR-0067) y dejó una pregunta del contador en
+su lugar. Estas son las únicas que se pueden renegociar sin discutir el resto. Mientras
 estén abiertas, **no se construye lo que dependa de ellas**.
 
 | # | Tema | Qué falta, y quién | Qué bloquea |
 |---|---|---|---|
-| **D-45** | Método de costeo del inventario | Decidir con el contador entre promedio ponderado, PEPS y costo por lote. **No lo decide un desarrollador ni un agente** | El margen real por venta, el estado de resultados por sede (D-30) y la medición del Taller (D-31) |
+| ~~**D-45**~~ | ~~Método de costeo del inventario~~ | ~~Decidir con el contador entre promedio ponderado, PEPS y costo por lote. **No lo decide un desarrollador ni un agente**~~ — **cerrada el 2026-09-16**: Felipe eligió promedio ponderado (ADR-0067) | ~~El margen real por venta, el estado de resultados por sede (D-30) y la medición del Taller (D-31)~~ — el método ya no frena nada |
+| **ADR-0547 p. 3** | Qué entra al costo del inventario | Preguntarle al contador si la mano de obra y los gastos de fabricación del Taller se suman al costo de la prenda (NIC 2 párr. 10 y 12; LIR art. 20). **No lo decide un desarrollador ni un agente** | Cambiar qué entra al costo de una orden, y mostrar un costo «con mano de obra» como el costo de la prenda |
 | **D-48** | Mecánica de fidelización | Qué se gana, cómo se canjea, si vence, y si vale igual en las tres tiendas. Solo Felipe | `clienta_puntos_movimientos`. **`clientas` + `clienta_id` sí se pueden construir ya**: no cambian con ninguna mecánica |
-| **D-29** | Respaldos | Averiguar el número real y escribirlo acá. Solo Felipe tiene acceso al dashboard (D-11): Supabase → proyecto `vovjyyiafkxteijimpuy` → Project Settings → Database → Backups | Nada técnico, y por eso es **la más urgente de las cuatro**: es el único riesgo de esta lista que puede cerrar el negocio en un día |
+| **D-29** | Respaldos | Averiguar el número real y escribirlo acá. Solo Felipe tiene acceso al dashboard (D-11): Supabase → proyecto `vovjyyiafkxteijimpuy` → Project Settings → Database → Backups | Nada técnico, y por eso es **la más urgente de esta lista**: es el único riesgo de ella que puede cerrar el negocio en un día |
 | **D-09** | Nombres de personas por pájaro | Felipe asigna quién es cada uno de los 14 pájaros en `07-GOBIERNO.md` | Que cada hueco de este roadmap tenga dueño con nombre, no solo con módulo |
 
 Sobre D-29, y para que no quede una frase amable en vez de un dato: **no se pudo
@@ -1038,7 +1136,7 @@ es una suposición.
 *Gobernado por D-46 (el orden de las tres prioridades), D-36 (el PLE lo arma el
 contador), D-47 (insumos del Taller, completo), D-48 (clientas + fidelización, con la
 mecánica abierta), D-43 (devoluciones con nota de crédito), D-44 (descuentos con
-precio de lista, cobrado y motivo), D-45 (costeo del inventario, **abierta**), D-23
+precio de lista, cobrado y motivo), D-45 (costeo del inventario, ~~abierta~~ **cerrada el 2026-09-16**, ADR-0067), D-23
 (cierre de mes con llave), D-14 (cubrir otra sede con fecha de fin), D-12 (los cuatro
 niveles de permiso), D-41 (devolver al almacén), D-49 (la caja no se congela), D-50
 (cada marca su propia base), D-25 (pruebas antes del censo), D-29 (respaldos,

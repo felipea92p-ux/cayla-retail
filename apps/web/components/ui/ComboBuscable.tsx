@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useAireParaLaLista } from "@/components/ui/useAireParaLaLista";
 import { useDestinoFlotante, usePosicionLista } from "@/components/ui/useAnclaje";
 import { useComboLista } from "@/components/ui/useCombo";
+import { esFocoQueVuelve } from "@/components/ui/useFocoDeVuelta";
 import { clave } from "@/lib/buscar-prenda-v2";
 import { coincidenciaCombo, filtrarCombo, mismoNombreCombo } from "@/lib/combo-reglas";
 import { Check, ChevronDown, Search, SearchX } from "lucide-react";
@@ -324,6 +325,9 @@ export function ComboBuscable<T extends string>({
         value={texto}
         placeholder={marcador}
         onFocus={() => {
+          // El foco que devuelve una hoja al cerrarse (la que abrió «+ Registrar…») no despliega la lista: la persona no entró al
+          // combo, volvió. Queda como tras elegir o tras Escape, con la lista cerrada; ↓, Enter o escribir la abren (ADR-0736).
+          if (esFocoQueVuelve()) return;
           abrir();
           // Todo seleccionado al entrar: tipear reemplaza, no agrega al final.
           requestAnimationFrame(() => input.current?.select());

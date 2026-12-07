@@ -138,55 +138,60 @@ export function EstadoResultadosPanel({
           </Herramientas>
 
           {columnas.length ? (
-            <div className="fin-tabla-wrap" data-guia="fin-resultados.tabla">
-              <table className="fin-eerr">
-                <thead>
-                  <tr>
-                    <th scope="col">Concepto</th>
-                    {columnas.map((c) => (
-                      <th key={claveUnidad(c)} scope="col" className={c.unidad === "consolidado" ? "fin-eerr-cons" : undefined}>
-                        {nombreCorto(c)}
-                        <span className="fin-delta">{[subtituloColumna(c, enCurso), cerrada(c) ? "cerrado" : ""].filter(Boolean).join(" · ")}</span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {conceptos.map((k) => {
-                    const fila = (
-                      <tr key={k.clave} className={k.tipo === "sub" ? "fin-eerr-sub" : k.tipo === "total" ? "fin-eerr-total" : undefined}>
-                        <td>{k.nombre}</td>
-                        {columnas.map((c) => (
-                          <Celda
-                            key={claveUnidad(c)}
-                            concepto={k}
-                            columna={c}
-                            previa={comparar ? (previas.get(claveUnidad(c)) ?? null) : null}
-                            mesPrevio={mesPrevio ?? mes}
-                            onAbrir={() => setOrigen({ concepto: k, columna: c })}
-                          />
-                        ))}
-                      </tr>
-                    );
-                    if (k.tipo === "linea") return fila;
-                    return [
-                      fila,
-                      <tr key={`${k.clave}-pct`} className="fin-eerr-pct">
-                        <td />
-                        {columnas.map((c) => {
-                          // «Venta interna» no es un lugar: un porcentaje sobre una venta que resta no dice nada.
-                          const p = c.unidad === "venta_interna" ? null : porcentaje(k.valor(c), ventasDe(c));
-                          return (
+            // La caja que mide (`fin-eerr-marco`) no es la que se desliza: una caja no puede preguntar por su propio ancho, y el relleno
+            // que saca el foco de debajo de las columnas fijas va en la que se desliza (finanzas.css, «El cuadro por sede se desliza»).
+            <div className="fin-eerr-marco">
+              <div className="fin-tabla-wrap" data-guia="fin-resultados.tabla">
+                <table className="fin-eerr">
+                  <thead>
+                    <tr>
+                      <th scope="col">Concepto</th>
+                      {columnas.map((c) => (
+                        <th key={claveUnidad(c)} scope="col" className={c.unidad === "consolidado" ? "fin-eerr-cons" : undefined}>
+                          {nombreCorto(c)}
+                          <span className="fin-delta">{[subtituloColumna(c, enCurso), cerrada(c) ? "cerrado" : ""].filter(Boolean).join(" · ")}</span>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {conceptos.map((k) => {
+                      const fila = (
+                        <tr key={k.clave} className={k.tipo === "sub" ? "fin-eerr-sub" : k.tipo === "total" ? "fin-eerr-total" : undefined}>
+                          <td>{k.nombre}</td>
+                          {columnas.map((c) => (
+                            <Celda
+                              key={claveUnidad(c)}
+                              concepto={k}
+                              columna={c}
+                              previa={comparar ? (previas.get(claveUnidad(c)) ?? null) : null}
+                              mesPrevio={mesPrevio ?? mes}
+                              onAbrir={() => setOrigen({ concepto: k, columna: c })}
+                            />
+                          ))}
+                        </tr>
+                      );
+                      if (k.tipo === "linea") return fila;
+                      // El rótulo va una vez, en la columna del concepto: «52,7 % de la venta» repetido en cada celda era lo más ancho de
+                      // su columna y empujaba a CAYLA fuera de la vista a 1440 px (2026-12-05). Sin ventas en ninguna columna, no hay fila.
+                      // «Venta interna» no es un lugar: un porcentaje sobre una venta que resta no dice nada (ADR-0734).
+                      const pcts = columnas.map((c) => (c.unidad === "venta_interna" ? null : porcentaje(k.valor(c), ventasDe(c))));
+                      if (!pcts.some(Boolean)) return fila;
+                      return [
+                        fila,
+                        <tr key={`${k.clave}-pct`} className="fin-eerr-pct">
+                          <td>% de la venta</td>
+                          {columnas.map((c, i) => (
                             <td key={claveUnidad(c)} className={c.unidad === "consolidado" ? "fin-eerr-cons" : undefined}>
-                              {p ? `${p} de la venta` : ""}
+                              {pcts[i] ?? ""}
                             </td>
-                          );
-                        })}
-                      </tr>,
-                    ];
-                  })}
-                </tbody>
-              </table>
+                          ))}
+                        </tr>,
+                      ];
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : (
             <Vacio tamano="chico" className="py-8" icono={<CalendarX />}>No hay números que mostrar para este mes.</Vacio>

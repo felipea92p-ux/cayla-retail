@@ -15,6 +15,21 @@ export type UnidadER = "tienda" | "taller" | "empresa" | "venta_interna" | "cons
 export type DetalleGastoER = { cuenta: string; nombre: string; monto: number };
 export type DetalleMermaER = { regla: string; monto: number };
 
+/**
+ * Las prendas que aparecieron en un conteo o un ajuste de stock (6959, «Sobrantes de inventario»). Entran al diario con haber, al costo de
+ * ese día, y la base las resta de los gastos (`gastos_operacion`): en el detalle vienen en negativo.
+ */
+export const CUENTA_SOBRANTES = "6959";
+
+/**
+ * Lo que apareció en el período, en positivo: lo contrario de lo que trae el detalle de la 6959. Sin 6959, 0 (nunca −0). Pide el detalle:
+ * sin él no se sabe qué apareció, y un `[]` por defecto dejaría olvidarlo sin que nada avise (Felipe 2026-12-07).
+ */
+export function prendasQueAparecieron(detalle: readonly DetalleGastoER[]): number {
+  const r = Math.round(-detalle.filter((d) => d.cuenta === CUENTA_SOBRANTES).reduce((a, d) => a + d.monto, 0) * 100) / 100;
+  return r === 0 ? 0 : r;
+}
+
 export type FilaER = {
   /** `null` en «De la empresa» y en el consolidado (los distingue `unidad`). */
   ubicacionId: string | null;
@@ -198,6 +213,9 @@ const NOMBRE_GASTO: Record<string, string> = {
   "656": "Suministros",
   "634": "Mantenimiento",
   "639": "Comisiones bancarias",
+  // ADR-0552, tarea 14: la comisión de la máquina, estimada el día de la venta, que se ajusta al depositar. El nombre corto lo eligió
+  // Felipe (2026-12-07); el del plan de cuentas sigue largo, para el contador, y lo de «se ajustan» va en «de dónde sale».
+  "6392": "Comisiones de máquinas (estimadas)",
   "6393": "Gastos del CEO",
   "64": "Tributos y licencias",
   "651": "Seguros",
@@ -508,6 +526,8 @@ export const TEXTO_REGLA: Record<string, string> = {
   devolucion_prestamo: "Devoluciones de préstamo al dueño",
   deposito: "Depósitos al banco",
   abono_tarjeta: "Abonos del POS",
+  // ADR-0552, tarea 14: lo estimado el día de la venta y lo que sale al depositar llevan la misma regla.
+  comision_estimada: "Comisión estimada de lo cobrado con la máquina, que sale al depositar",
   pago_tarjeta: "Pagos de la tarjeta de crédito",
   entre_cuentas: "Pasos entre cuentas",
 };
@@ -551,6 +571,11 @@ export function fuentesDe(clave: string, unidad?: UnidadER): string[] {
   if (clave === "g681") return ["activos_fijos", "costo ÷ vida útil, mes a mes, desde el mes siguiente a la compra"];
   if (clave === "g655") return ["activos_fijos dados de baja", "lo que faltaba depreciar el día de la baja"];
   if (clave === "g6599") return ["cajas: lo contado − lo que decía el sistema al cerrar, y lo contado al abrir − el fondo que quedó", "un sobrante resta"];
+  if (clave === "g6392")
+    return [
+      "venta_pagos cobrados con la máquina: la comisión de cada operación con la tarifa de ese día (pos_tarifas), más su IGV y el cargo fijo, el mismo día de la venta",
+      "se ajusta al depositar: ese día sale lo estimado, y lo que la máquina cobró de verdad entra en Comisiones bancarias (639)",
+    ];
   if (clave === "g6598")
     return ["venta_pagos: lo que no se cobró por redondear el efectivo al múltiplo de S/\u00a00.10, hacia abajo (Ley 29571)", "una venta anulada lo devuelve: queda en cero"];
   return ["gastos vigentes con fecha del mes, sin el IGV de su factura", "menos las notas de crédito de su proveedor"];
@@ -615,14 +640,31 @@ export function origenDeCifra(
 /**
  * Cuánto hay que vender en el mes para cubrir los gastos con el margen que se tiene: gastos ÷ margen %. `null` si no hubo
  * ventas o el margen no es positivo (con margen cero o negativo, vender más no cubre nada).
+ *
+ * Los gastos van SIN las prendas que aparecieron (6959): la base las resta de los gastos, pero no se repiten cada mes y, contadas, la
+ * cifra saldría más baja que la de un mes normal (Felipe 2026-12-07, ADR-0585). Es la regla del Resumen, de «¿Qué pasa si…?» y de la
+ * nota de Ganancias y pérdidas. Por eso pide el `detalleGastos`, también a una fila armada a mano: un mes sin prendas que aparecieron
+ * lo dice con `[]`. Si alguien lo fuerza sin él, falla en vez de dar una cifra más baja (Felipe 2026-12-07: «Sí, hazlo aquí»).
  */
-export function puntoDeEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos">): { ventas: number; cubre: number } | null {
+export function puntoDeEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos" | "detalleGastos">): { ventas: number; cubre: number } | null {
   if (f.ventas <= 0 || f.margen <= 0) return null;
-  const pe = f.gastos / (f.margen / f.ventas);
+  const pe = (f.gastos + prendasQueAparecieron(f.detalleGastos)) / (f.margen / f.ventas);
   return {
     ventas: Math.round(pe * 100) / 100,
     cubre: pe > 0 ? f.ventas / pe : 1,
   };
+}
+
+/**
+ * La cifra de «cuánto hay que vender» como se dice, a la centena de ARRIBA: si dijera menos, vender esa cifra no alcanzaría, y un mes que
+ * pierde por poco diría que hacía falta vender menos de lo que vendió (Felipe 2026-12-07). Es una sola regla para las pantallas que la
+ * dicen: la nota de Ganancias y pérdidas, la tarjeta de cada sede (`ventaQueCubre`), el mes entero (`ventaParaElMesEntero`), el aviso
+ * del Resumen de una tienda que perdió y la frase de «¿Qué pasa si…?» (`utilidadConCambios`). Si la pantalla habla con IGV, se convierte
+ * antes de redondear, o la centena se correría.
+ */
+export function centenaQueAlcanza(n: number): number {
+  // En céntimos enteros: un monto justo en la centena que las cuentas con decimales dejan en 30,000.000000000004 no sube a 30,100.
+  return Math.ceil(Math.round(n * 100) / 10_000) * 100;
 }
 
 // ---- Descargar (Excel abre el CSV) -----------------------------------------------------------------------------------------

@@ -50,7 +50,7 @@ Recibir (también para quien trabaja en el Taller, sin montos), Por pagar (con �
 **Hueco conocido:** la lista de Movimientos muestra esos movimientos como «Producción → Taller» pero **sin referencia de la orden** (la orden no tiene número y `fn_movimientos` no devuelve `produccion_id`); mostrar
 «Orden de <modelo>» exige agregar ese dato a `fn_movimientos` (función de Inventario). Anotado en `docs/BACKLOG.md`.
 
-**Decisiones que gobiernan esta versión:** D-31 (costo absorbido; la mitad «contra una cotización de maquila» se descartó el 2026-09-22), D-33 (sueldos se leen de Dynamic), D-45 (costo por lote), D-47 (insumos), ADR-0126 (dinero solo del líder),
+**Decisiones que gobiernan esta versión:** D-31 (costo absorbido; la mitad «contra una cotización de maquila» se descartó el 2026-09-22), D-33 (sueldos se leen de Dynamic), D-45 (cerrada el 2026-09-16: promedio ponderado para la prenda terminada, ADR-0067, y costo por lote para la tela y los avíos, ADR-0090), D-47 (insumos), ADR-0126 (dinero solo del líder),
 ADR-0133 (Producción propia) y las de `docs/PLAN-PRODUCCION.md` (D-A a D-I).
 
 ---
@@ -456,8 +456,11 @@ columna existe, la lectura no se construyó.
   referencia de maquila y la eficiencia siguen sin construirse (huecos 3 y 4).
 - **D-45** — Costeo del inventario. Estaba **abierta** en `DECISIONES-2026-09-12.md`;
   el 2026-09-16 se decidió **promedio ponderado**, y al 2026-09-17 ya está aplicado
-  en local **y en producción** (hueco 1, resuelto). `10-ROADMAP-DATOS.md` todavía la
-  describe como abierta — desactualizado en ese punto específico.
+  en local **y en producción** (hueco 1, resuelto). ~~`10-ROADMAP-DATOS.md` todavía la
+  describe como abierta — desactualizado en ese punto específico.~~ El roadmap y el acta
+  se corrigieron el 2026-12-04 y dicen lo mismo (cerrada el 2026-09-16, ADR-0067). Sigue
+  abierta, y es del contador, la pregunta de qué entra al costo de la prenda: el sueldo y
+  los gastos del Taller no se suman hoy (ADR-0400 d.5, ADR-0732).
 - **D-47** — Inventario de insumos completo: la tela entra, se descuenta al cortar y
   avisa cuando falta. **Resuelto en local 2026-09-17** (hueco 9 cerrado): el esquema
   huérfano de producción se adoptó tal cual (catálogo + recepción + ajuste por

@@ -96,13 +96,14 @@ En la web, pasan los tipos, las 744 pruebas de vitest, Knip y eslint.
   con propiedades opcionales: el Resumen se ve igual. Los gastos van agrupados como los dice una tienda, no por cuenta:
   - Sueldos;
   - Local y servicios;
-  - Publicidad, envíos y comisiones;
+  - Publicidad, envíos y comisiones (desde el 2026-12-07, también la comisión estimada de la máquina: ver esa actualización, al final);
   - Administración;
   - Diferencias de caja, aparte, porque no son un gasto que se decide;
   - Otros gastos;
   - Desgaste.
 
-  Lo que los grupos no nombran va en «Otros ajustes»: la cascada siempre suma (`lib/ganamos-reglas.ts`, con su prueba).
+  Lo que los grupos no nombran va en «Otros gastos», y lo que la cascada no explica, en «Otros ajustes»: la cascada siempre suma
+  (`lib/ganamos-reglas.ts`, con su prueba).
 - **El presupuesto vive aquí y su pantalla se retiró** (Felipe 2026-10-30). Cada gasto con tope lleva una raya en «lo planeado» y,
   desde un 10 % de desvío, una píldora que lo dice. En el mes en curso se compara la proyección al cierre que ya calcula
   `fn_presupuesto_vs_real`, no lo que lleva gastado: a mitad de mes todo parecería «dentro». Al tocar el gasto se ven sus partes, con
@@ -347,3 +348,303 @@ Es justo lo que hace falta para la única decisión que ayuda a tomar: cuánto r
 
 **Pegadas en producción por Felipe el 2026-10-31**, y verificadas con solo lectura (las cinco funciones nuevas, las lecturas ancladas, el módulo renombrado y los permisos). Se pegaron en orden: primero la 20261030235000 (que además renombra el módulo en Roles y accesos), después la 20261030235100 y al final la 20261031120000. Cada una se pega entera, de una vez: no tiene `alter` de tablas en uso ni políticas (ADR-0195, «Políticas y deadlocks»). Cada reemplazo está
 anclado al texto vivo: si producción no coincide, la migración aborta sin cambiar nada.
+
+## Actualización 2026-12-07 · La comisión estimada de la máquina va con la real
+
+### El problema primero
+
+Desde ADR-0552 (tarea 14), la comisión de la máquina se anota el día de la venta como estimada, en la 6392. El día que el banco deposita,
+lo estimado vuelve a salir y entra lo que la máquina cobró de verdad, en la 639. En «Ganancias y pérdidas» la 639 iba en «Publicidad,
+envíos y comisiones», y la 6392, que ningún grupo nombraba, caía en «Otros gastos». Separadas, cada una contaba la mitad de la comisión del
+mes. Además, el mes en que se devuelve más estimado del que se anota (se deposita lo vendido al final del mes anterior), la 6392 sale
+negativa y, sola en «Otros gastos», restaba como si entrara plata.
+
+### Lo que se decidió
+
+- **DECIDÍ:** la 6392 entra al grupo «Publicidad, envíos y comisiones», con la 637, la 631 y la 639 (`GRUPOS` de `lib/ganamos-reglas.ts`;
+  Felipe 2026-12-07: «Sí, llévala»). Juntas son la comisión del mes: lo estimado de lo que falta depositar, más lo cobrado de verdad.
+- **DESCARTÉ:** un grupo propio, «Comisiones de la máquina», porque partía la comisión real en dos (la 639 también lleva los gastos del
+  banco y el software) y sumaba una fila más dentro de «Otros gastos», que ya tiene cinco; y dejarla donde estaba, porque es lo que hacía
+  que el grupo de comisiones contara la mitad.
+- **SE ROMPE SI** un día se le pone tope a la 6392. Hoy ninguna categoría de gasto apunta a ella, así que no tiene línea de presupuesto. Con
+  tope, lo planeado del grupo sumaría lo estimado y lo real, y la comisión quedaría planeada dos veces. **También se rompe si** la comisión
+  real deja de entrar a la 639 al depositar: el grupo volvería a contar la mitad.
+- El nombre de la 6392 no cambia aquí. En el informe se ve el grupo, y el nombre de su línea, que es el del plan de cuentas, solo sale al
+  abrir el grupo en «Contra lo planeado». Que el cuadro por sede la llame «Comisiones de máquinas (estimadas)» y el plan de cuentas use su
+  nombre largo es otra decisión, todavía abierta (backlog de la rama `pensive-gauss-e25e20`, pendiente 2).
+
+### Cómo se verificó
+
+Primero la prueba (`ganamos-reglas.test.ts`, «la comisión estimada de la máquina va con la real»). Sin el cambio, el grupo sumaba solo la
+639 y aparecía «Otros gastos»; el mes con la 6392 negativa, «Otros gastos» salía como si entrara plata. Después, en local, una página de
+prueba (no se subió) dibujó el informe de noviembre dos veces, antes y ahora. El total de «Otros gastos» y el resultado no cambian: cambia
+la fila de adentro donde cae lo estimado. La suite web pasa entera. No hay migración: producción no se toca.
+
+## Actualización 2026-12-07 (b) · Las prendas que aparecieron, junto al margen
+
+### El problema primero
+
+Desde el 1 de noviembre, lo que aparece en un conteo o en un ajuste de stock hacia arriba entra al diario contra la 6959, «Sobrantes de
+inventario», al costo de ese día (migración 20261106002000, ADR-0617, ADR-0636). La 6959 es de la sección de gastos de operación y entra
+con haber, así que en el detalle de gastos viene en negativo. Ningún grupo de «Ganancias y pérdidas» la nombraba, y caía en «Otros gastos».
+Un mes con sobrantes grandes dejaba esa fila en negativo, restando como si entrara plata, y una de las cifras que más pesaban en el mes
+quedaba bajo un nombre que no decía qué era.
+
+### Lo que se decidió
+
+- **DECIDÍ:** los sobrantes tienen su propia línea, «Prendas que aparecieron», justo después de «Te queda de las prendas», y suman. La línea
+  sale en el informe (fila `sobrantes` de `informeDeGanancias`, en `lib/estados-ganancias.ts`) y en sus partes, como una tarjeta a favor,
+  en verde y fuera de la barra. También sale en la cascada de «Ver más» (tramo `sobrantes` de `cascadaGanamos`, en
+  `lib/ganamos-reglas.ts`). Salen de «Otros gastos». El margen sigue siendo el de la base (`margen_bruto` de `fn_estado_resultados`), el
+  mismo que muestran el cuadro por sede y el Resumen (Felipe 2026-12-07: «Junto al margen»). El nombre no dice «en un conteo» porque la
+  6959 también recibe los ajustes de stock hechos a mano.
+- **DESCARTÉ:** sumarlos a «Lo que costaron esas prendas», junto a las mermas (6951), como proponía el backlog de esta rama. La base calcula
+  el margen sin los sobrantes, así que el resumen habría dicho un margen y el cuadro y el Resumen otro. Además, lo que costaron las prendas
+  vendidas no cambia porque aparezcan otras: en el primer mes, casi todo lo que apareció era mercadería sin papel de entrada, y solo una
+  parte muy chica eran mermas anteriores que volvían. También descarté cambiar `fn_estado_resultados` para que el margen los cuente: tocaba
+  la base y producción, y movía una cifra que el Resumen y el cuadro ya muestran. Y descarté dejarlos donde estaban, porque eso dejaba
+  «Otros gastos» en negativo.
+- **SE ROMPE SI** el contador pide pasar los sobrantes a la 759, «otros ingresos», como prevé la migración 20261106002000. La línea busca
+  la 6959 (`CUENTA_SOBRANTES`), así que dejaría de encontrarlos: la constante cambia en el mismo PR que esa migración. **También se rompe
+  si** la base empieza a contar los sobrantes dentro del margen, porque se sumarían dos veces, en el margen y en su línea.
+- Un mes en que se deshacen más sobrantes de los que aparecen, la 6959 sale positiva y la misma línea resta: lleva «−» en el informe y baja
+  en la cascada.
+- Bajo el nombre, en la cascada, se lee solo «No entró plata: quedó en el stock.» (`NOTA_SOBRANTES`). De dónde salen y cuánto valen se lee
+  al abrir la fila del informe (`QUE_SOBRANTES`). La primera nota tenía 20 palabras y a 375 px ocupaba 6 renglones. Lo encontró la
+  auditoría al milímetro del mismo día (`docs/milimetro/auditorias/2026-12-07-finanzas-prendas-que-aparecieron.md`), por «Poco texto a la
+  vista».
+
+### Lo que NO cambia
+
+No cambian el resultado del mes, el margen, el total de gastos de la base ni la nota «Para no perder hacía falta vender…», que cuenta los
+sobrantes igual que cuando estaban en «Otros gastos» (esto último lo cambió el mismo día la actualización 2026-12-07 c). Lo que sí cambia es
+el total de «Otros gastos» del informe: sube lo que antes le restaban los sobrantes, y la línea nueva suma lo mismo.
+
+### Cómo se verificó
+
+Primero las pruebas, que fallaron antes del cambio. En `ganamos-reglas.test.ts`, «las prendas que aparecieron van junto al margen», los
+sobrantes caían en «Otros gastos» restando. En `estados-ganancias.test.ts`, «las prendas que aparecieron», el informe no tenía la línea.
+Después, en local, una página de prueba (no se subió) dibujó el informe y la cascada de noviembre. El margen es el del cuadro y el Resumen,
+la línea nueva sale justo después y «Otros gastos» ya no queda en negativo. El resultado y la nota no cambian. Con cifras inventadas, la
+misma página pasó por los medidores de `/milimetro` a 1440 px en claro y oscuro y a 375 px: 0 graves, y la nota larga, que se acortó. No
+hay migración, así que producción no se toca.
+
+## Actualización 2026-12-07 (c) · «Cuánto hay que vender» no cuenta las prendas que aparecieron
+
+### El problema primero
+
+«Cuánto hay que vender para no perder» sale de una sola cuenta, los gastos ÷ el margen %, y se dice en tres pantallas de Finanzas:
+
+- el Resumen, que dice cuánto hay que vender para pagar el mes;
+- «¿Qué pasa si…?», que lo dice tienda por tienda;
+- Ganancias y pérdidas, en su nota al pie y en sus recomendaciones.
+
+Todas tomaban los gastos de la base, que traen restadas las prendas que aparecieron (la 6959, actualización b). Pero esas prendas pasan una
+vez y no traen plata. Un mes con sobrantes grandes mostraba una venta necesaria más baja que la de un mes normal con los mismos gastos, y
+quien la tomara como la meta de cada mes se quedaba corto.
+
+### Lo que se decidió
+
+- **DECIDÍ:** «cuánto hay que vender» cuenta los gastos sin las prendas que aparecieron, en las tres pantallas (Felipe 2026-12-07: «Sí,
+  déjalas fuera» y, para el alcance, «En las tres»).
+  - **Dónde vive.** La regla está en un solo lugar: `puntoDeEquilibrio`, en `lib/resultados-reglas.ts`, les devuelve a los gastos lo que
+    apareció (`prendasQueAparecieron`, que lee la 6959 del detalle de gastos).
+  - **Quién la usa.** El Resumen (`equilibrio`, `equilibrioMes` y `ventaParaElMesEntero`), «¿Qué pasa si…?» (`utilidadConCambios`) y las
+    recomendaciones de Ganancias y pérdidas (`ventaQueCubre`). Esta última tenía su propia cuenta y ahora llama a la regla.
+  - **La nota de un mes cerrado.** `notaDeGanancias` hace la misma cuenta con los montos de la cascada, sin la línea de las prendas que
+    aparecieron. Una prueba vigila que diga lo mismo que `puntoDeEquilibrio`.
+  - **Cuándo no hay con qué medir.** `motivoSinEquilibrio` tampoco las cuenta: si solo hubo prendas que aparecieron, no hay con qué medir; si
+    hubo gastos reales, aunque sean menores que lo que apareció, sí.
+- **DESCARTÉ:**
+  - Cambiar solo la nota, que fue lo primero que se preguntó: para un mismo mes, la nota y el Resumen habrían dado dos cifras distintas a la
+    misma pregunta.
+  - Sacarlas en la base (`fn_estado_resultados`): el resultado sí debe contarlas, porque pasaron, y además tocaba producción.
+- **SE ROMPE SI:**
+  - Una fila armada a mano llega a `puntoDeEquilibrio` sin su `detalleGastos`, como le pasaba a «¿Qué pasa si…?» antes de este cambio:
+    vuelve a contarlas sin avisar. Por eso las dos filas que se arman a mano (la de `utilidadConCambios` y la de la sede en
+    `recomendacionesGanamos`) lo pasan, cada una con su prueba. Desde el candado de abajo, olvidarlo ya no compila.
+  - La 6959 pasa a la 759: `CUENTA_SOBRANTES`, que ahora vive en `lib/resultados-reglas.ts`, cambia en el mismo PR.
+- **Las diferencias de caja (6599) siguen como estaban:** un sobrante de caja sobre gastos reales sigue bajando lo que hay que vender
+  (auditoría v3 del Resumen). No se preguntó por ellas.
+
+### Lo que NO cambia
+
+- **Todo lo que pasó sigue contándolas:** el resultado del mes, el margen, lo que pierde cada sede y la línea «Prendas que aparecieron».
+- **Un mes sin prendas que aparecieron** dice lo mismo que antes.
+- **Un mes con ellas:** vender la cifra nueva deja un poco de ganancia, no cero, porque es la cifra de un mes normal.
+- **La base de cada pantalla:** cada una la sigue diciendo como antes, con IGV o sin IGV.
+
+### Cómo se verificó
+
+- **Primero, un commit que no cambia ninguna cifra.** Llevó la 6959 y la cuenta de lo que apareció de `ganamos-reglas.ts` a
+  `resultados-reglas.ts`.
+- **Después, las pruebas.** Cada una falló antes del cambio:
+
+  | Archivo | Qué daba | Qué debe dar |
+  |---|---|---|
+  | `resultados-reglas.test.ts` | 8,200 | 10,000 |
+  | `resumen-finanzas-reglas.test.ts` | 600, y «sin gastos» habiendo gastos reales | 800 |
+  | `equilibrio-mes-reglas.test.ts` | 20,000 y 15,000 | 24,000 y 16,000 |
+  | `flujo-caja-reglas.test.ts` | un equilibrio de la tienda más bajo | el de la tienda sin ellas |
+  | `estados-ganancias.test.ts` | una nota de 14,100 | 19,400 |
+  | `ganamos-reglas.test.ts` | una recomendación de 15,100 | 17,000 |
+
+- **Producción.** No hay migración, así que no se toca.
+
+### El candado: la regla pide el detalle de gastos (mismo día)
+
+Hasta aquí, que una fila llevara su `detalleGastos` dependía de que nadie lo olvidara. Si alguien lo olvidaba, la cifra bajaba sin que nada
+avisara. Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** `puntoDeEquilibrio`, `equilibrio`, `motivoSinEquilibrio`, `ventaQueCubre` y `prendasQueAparecieron` piden el
+  `detalleGastos`, y `DejaSede` lo lleva siempre.
+  - Olvidarlo ya no compila.
+  - Si alguien lo fuerza con un `as`, recibe un error en vez de una cifra.
+  - Un mes sin prendas que aparecieron lo dice con `[]`.
+- **DESCARTÉ** dejarlo opcional y avisarlo en la documentación. La próxima fila armada a mano, como la del Taller, que también tiene
+  sobrantes, podía olvidarlo sin que nada avisara.
+- **SE ROMPE SI** alguien arma una fila con `as FilaER`, sin el detalle, y la pasa a la regla: la pantalla se cae en vez de mostrar una cifra
+  más baja.
+  - Al hacer el cambio pasó en dos pruebas de `equilibrio-mes-reglas.test.ts`, y se vio al correrlas.
+  - En el código de producción no hay filas armadas con `as`. Las filas reales nacen con su detalle: el lector de la base pone `[]` si no
+    viene nada, y la provisión de sueldos lo copia.
+- **Cómo se verificó.**
+  - Antes del cambio fallaron cuatro directivas `@ts-expect-error`, que `tsc` marcó sin usar.
+  - También fallaron tres pruebas de `vitest`, que esperaban un error y recibían una cifra.
+  - Después, 17 filas de prueba armadas a mano pasaron a decir `detalleGastos: []`, y la prueba de `prendasQueAparecieron` sin nada pasó
+    a darle `[]`. El código de producción no cambió: todas sus llamadas ya lo pasaban.
+
+### Una sola centena, hacia arriba (mismo día)
+
+La nota de un mes cerrado redondeaba a la centena más cercana y decía céntimos («unos S/ 19,400.00»). La tarjeta de cada sede y el mes
+entero redondeaban hacia arriba, así que en la misma pantalla la nota y la tarjeta podían diferir en 100. Peor: en un mes que pierde por
+poco, la nota se contradecía. Si hacían falta 19,449 y se vendieron 19,420, decía «hacía falta vender unos S/ 19,400.00 y vendiste
+S/ 19,420.00»: se vendió más de lo que «hacía falta» y aun así se perdió. Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** una sola regla, `centenaQueAlcanza`, en `lib/resultados-reglas.ts`, junto a `puntoDeEquilibrio`.
+  - Redondea a la centena de arriba: vender la cifra que se dice siempre alcanza.
+  - La usan la nota de Ganancias y pérdidas, la tarjeta de cada sede (`ventaQueCubre`) y el mes entero (`ventaParaElMesEntero`). Las dos
+    últimas tenían la misma cuenta escrita dos veces; la nota, una distinta.
+  - La nota dice «unos S/ 19,500», sin céntimos, como el resto del ERP cuando dice «unos».
+  - Cuenta en céntimos enteros, para que un monto justo en la centena no suba otra por el error de los decimales: 30,000 no se dice
+    «S/ 30,100».
+- **DESCARTÉ** llevar las tres a la centena más cercana: es la cifra que se toma como meta, y quedarse hasta 49 soles corto es perder.
+- **SE ROMPE SI** una pantalla nueva redondea esa cifra a la centena por su cuenta, en vez de llamar a `centenaQueAlcanza`. Hoy no hay otra.
+  El aviso del Resumen también va a la centena (sección «El aviso del Resumen», abajo), y «¿Qué pasa si…?» también (sección «¿Qué pasa si…?», abajo).
+- **Cómo se verificó.**
+  - Primero, un commit que no cambia ninguna cifra llevó a la regla las dos copias, la de la tarjeta y la del mes entero. Su prueba falló
+    antes, porque la regla no existía.
+  - Después, siete pruebas fallaron antes del cambio: la nota del mes que pierde por poco (decía 19,400.00 y debe decir 19,500), cinco notas
+    que pasan de céntimos a soles y la de los decimales, que daba 30,100.
+  - La tarjeta y el mes entero dan las mismas cifras que antes, salvo un monto justo en la centena.
+
+### Una proporción chica se dice «menos de 1» (mismo día)
+
+Un mes que pierde menos de medio punto de lo vendido decía «Perdiste en octubre: por cada S/ 100 que vendiste, faltaron S/ 0.», y la última
+fila del informe decía «−0 %». La frase negaba la pérdida que la cifra mostraba en rojo. Pasaba lo mismo con una ganancia chica («te quedó
+el 0 %») y con la tarjeta de «Ver más» («0 % de lo vendido»). Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** lo que redondea a cero sin ser cero se dice «menos de 1».
+  - La frase dice «faltaron menos de S/ 1» («faltan», en el mes en curso) y «te quedó menos del 1 %».
+  - La columna «De lo vendido» y la tarjeta dicen «menos de 1 %». Es la regla que ya usaban el gasto por categoría («menos de 1 % de lo
+    gastado», `parteDeLoGastado`) y el riel del plan de piso (`ocupadoEs`).
+  - Vive en `pesoContra` (`lib/estados-informe.ts`), que también pesa las filas del Balance: allí una fila chica tampoco dice «0 %». La
+    tarjeta de «Ver más» ya no tiene su propia cuenta: le pide el peso a `pesoContra`.
+  - En la fila «Perdiste», «menos de 1 %» va sin «−»: el nombre y el rojo ya dicen que es pérdida, y «−menos de 1 %» no se lee.
+  - Un cero de verdad sigue diciendo «0 %».
+- **DESCARTÉ** un decimal cuando el entero da cero («−0.1 %», «faltaron S/ 0.07»). Así lo escribiría un contador, pero mezcla cifras con y
+  sin decimales en la misma columna, y una pérdida de 0.04 % volvería a decir «0.0 %».
+- **SE ROMPE SI** algo lee la columna de pesos como número, por ejemplo una exportación a Excel que la convierta: «menos de 1 %» no es un
+  número. Hoy nadie la lee así: el informe solo la dibuja (`InformeEstado.tsx`), y la descarga para el contador arma sus propios archivos.
+- **Cómo se verificó.**
+  - Primero, un commit que no cambia nada de lo que se ve llevó a `pesoContra` el «−» de la fila «Perdiste» y la cuenta de la tarjeta. Lo
+    cubren las pruebas que ya había («−49 %», «26 % de lo vendido»).
+  - Después, cinco pruebas fallaron antes del cambio, en `lib/estados-ganancias.test.ts`: la frase de una pérdida chica (mes cerrado y mes
+    en curso), la de una ganancia chica, la fila y la tarjeta de una pérdida chica, y las dos de `pesoContra`, con y sin signo.
+  - En pantalla, con cifras inventadas (19,420 vendidos, 14.50 de pérdida o de ganancia), a 1024, 1440 y 375 px: «menos de 1 %» cabe en su
+    columna sin partirse, y en el celular esa columna se esconde como antes.
+
+### El aviso del Resumen, con la misma centena (mismo día)
+
+El aviso del Resumen de una tienda que perdió decía la cifra al sol. Con las cifras de las pruebas: «Necesita vender S/ 24,763 al mes»,
+donde la tarjeta de esa sede en Ganancias y pérdidas dice «S/ 24,800». Eran dos cifras para la misma pregunta, en dos pantallas que un
+líder de equipo mira el mismo día. Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** el aviso llama a `centenaQueAlcanza` después de convertir a la base que dice (con IGV, si hay lectura).
+  - Dice «Necesita vender S/ 24,800 al mes», sin «unos», como la tarjeta: vender esa cifra alcanza.
+  - Una prueba compara el aviso con la tarjeta (`ventaQueCubre`) para la misma fila, sin IGV y con IGV.
+- **DESCARTÉ** que el aviso llame a `ventaQueCubre`. Daría la misma cifra por construcción, pero el aviso ya tiene su `equilibrio`, el que
+  decide si hay cifra y en qué día del mes se cubre; con dos cuentas para la misma fila, una podría dar cifra y la otra no. La prueba que
+  las compara da la misma garantía sin atar el Resumen a las reglas de Ganancias y pérdidas.
+- **SE ROMPE SI** la tarjeta y el aviso dejan de partir de los mismos gastos. La tarjeta toma `margen − resultado` y el aviso, `gastos`.
+  En la base son lo mismo, porque `fn_estado_resultados` arma el resultado como ventas − costo − fletes − mermas − gastos. Si un día el
+  resultado restara algo que no está en `gastos`, la prueba de la misma cifra se pondría en rojo.
+- **Lo que queda al sol:** la frase de «¿Qué pasa si…?» («necesitaría vender S/ 24,763 sin IGV para no perder»). Responde a otra pregunta,
+  la del escenario que se mueve con las palancas, y habla sin IGV. Es la pantalla adonde lleva el botón «Probar escenario» del aviso.
+  Se igualó el mismo día: sección siguiente.
+- **Cómo se verificó.** Cuatro pruebas fallaron antes del cambio, en `lib/resumen-finanzas-reglas.test.ts`: las tres que fijaban la cifra
+  al sol (24,763, y 29,220 dos veces; ahora 24,800 y 29,300) y la nueva, que compara con la tarjeta. Pasan las 231 pruebas de las cinco
+  suites de reglas que dicen «cuánto hay que vender».
+
+### «¿Qué pasa si…?», con la misma cifra y con IGV (mismo día)
+
+La frase del simulador decía «necesitaría vender S/ 24,763 sin IGV para no perder» (cifras de las pruebas): al sol y sin IGV. A esa
+pantalla lleva «Probar escenario» desde el aviso del Resumen, que dice S/ 29,300 con IGV. Felipe: «Sí, hazlo aquí» y, cuando supo que
+decirla con IGV abría ADR-0624, «Con IGV».
+
+- **DECIDÍ:** `utilidadConCambios` da `necesita` (la cifra y su rótulo) en lugar de `equilibrio`. Es `puntoDeEquilibrio` con las
+  palancas, convertido con la tasa del IGV de la fila del mes (`ventaParaDecir`) y a la centena de arriba (`centenaQueAlcanza`).
+  - Sin palancas, es la cifra de la tarjeta de su sede (`ventaQueCubre`). Una prueba lo compara sin IGV, con IGV y con lo de CLAURE:
+    «S/ 24,800 sin IGV», «S/ 29,300 con IGV» y «S/ 29,300 con IGV y sin lo de CLAURE».
+  - La página del Flujo le pasa el último mes con el IGV de sus ventas (ADR-0624, actualización del 2026-12-07). Si esa lectura falla,
+    la frase dice «sin IGV».
+  - La cifra exacta sin IGV sale de `UtilidadUnidad`: solo la frase la leía.
+- **DESCARTÉ** armar una `FilaER` con las palancas para llamar a `ventaQueCubre`: el escenario mueve ventas, costos y gastos a la vez, y
+  habría que inventar un `margen` y un `resultado` que cuadren. La prueba que compara las dos da la misma garantía. La tasa del IGV sale
+  del mes y no de las palancas porque vender más mueve el IGV en la misma proporción.
+- **SE ROMPE SI** el escenario sin palancas deja de partir de los gastos de la tarjeta. El escenario arma el margen como ventas − costo −
+  fletes − mermas y toma `gastos`; la tarjeta toma `margen − resultado`. En `fn_estado_resultados` son lo mismo: el margen es ventas −
+  costo − fletes − mermas, y el resultado, margen − gastos. Si eso cambia en la base, la prueba no lo ve, porque arma sus filas a mano.
+- **Lo que se pierde:** la cifra al sol mientras se mueve el alquiler. Con el margen de Lima en las pruebas (50 %), cada paso de S/ 50 del
+  deslizador son S/ 99.90 de venta, así que la cifra cambia una centena por paso: en pantalla, un paso abajo la llevó de S/ 29,300 a
+  S/ 29,200 con IGV. Con un margen más alto, algún paso la deja igual, pero «dejaría» o «perdería», justo antes, cambia en cada paso.
+- **Cómo se verificó.**
+  - Antes del cambio, una prueba falló en `lib/igv-ventas-uso.test.ts` (la página no leía el IGV) y tres en
+    `lib/flujo-caja-reglas.test.ts`: la nueva, que pedía S/ 24,800 y recibió S/ 24,763, y las dos que leían la cifra exacta, ahora
+    `necesita` (22,400 sin IGV y 26,400 con IGV con el alquiler a S/ 5,000; 25,200 con las prendas que aparecieron).
+  - En pantalla, una página temporal que no se sube dibujó el `EscenariosPanel` real con las cifras de las pruebas, en los tres casos. Dice
+    «Tienda LIM perdería S/ 2,484 al mes; necesitaría vender S/ 24,800 sin IGV para no perder.», con IGV «S/ 29,300 con IGV» y, con lo de
+    CLAURE, «S/ 29,300 con IGV y sin lo de CLAURE». A 1440 px la frase más larga ocupa dos líneas en su caja y a 375 px, cuatro; la
+    página no desborda y la consola no da errores.
+
+### «Probar escenario» abre la tienda del aviso (mismo día)
+
+El Resumen da un aviso por cada tienda que perdió el último mes, y todos llevaban al simulador con el mismo enlace, sin tienda. El
+simulador arranca en la que más perdió. Con dos tiendas en pérdida, el aviso de la segunda abría las cifras de la primera: quien leía
+«AQP perdió…» y apretaba «Probar escenario» veía a LIM. Le pasaba también a una cuenta de líder que miraba una sola sede en el
+Resumen, si otra había perdido más. Felipe: «Sí, hazlo aquí».
+
+- **DECIDÍ:** el aviso lleva su sede en la URL, con la misma clave con que Finanzas lleva la sede de una pantalla a otra (`?sede=`,
+  `hrefEscenarios` en `lib/flujo-caja-reglas.ts`). La página del Flujo la lee con `sedeDeLaUrl`, y el simulador arranca en ella si es
+  una de sus tiendas (`tiendaInicial`). Si no lo es («todas», «Empresa», una sede que no es tienda), arranca como antes, en la que más
+  perdió. La cabecera del Flujo no cambia: sus cifras son de CAYLA entera y ya no nombraba la sede.
+  - También arranca ahí quien llega al Flujo con una sede elegida en la barra de Finanzas, y quien abre un enlace guardado a la dirección
+    vieja de Escenarios, que redirige con la sede.
+- **DESCARTÉ:**
+  - un parámetro propio (`?tienda=`), porque sería una segunda forma de decir la sede en Finanzas, y la barra no lo conocería
+    (`lib/finanzas-telar-reglas.ts`: «una sola manera de decir qué sede»);
+  - la tienda dentro del ancla (`#y-si-<id>`), porque el ancla es el lugar que se abre, y el servidor no la ve: la tienda se elegiría
+    después de dibujar.
+- **SE ROMPE SI** la sede se cambia con la barra estando ya en el Flujo: el simulador no vuelve a arrancar y conserva la tienda que tenía
+  hasta «Volver a como está». La sede pesa al abrir la página; después manda «¿Qué tienda?», el selector del propio simulador.
+- **Cómo se verificó.**
+  - Primero, sin cambiar ningún enlace, el que estaba escrito a mano en tres lugares (los dos avisos del Resumen y la caja del Resumen)
+    pasó a salir de `hrefEscenarios`.
+  - Antes del cambio fallaron tres pruebas. En `lib/flujo-caja-reglas.test.ts`, el enlace con una tienda salía sin `?sede=`, y el
+    simulador arrancaba en la que peor le fue aunque la URL pidiera otra. En `lib/resumen-finanzas-reglas.test.ts`, la prueba que hace
+    perder también a AQP vio que su aviso abría el simulador en LIM.
+  - En pantalla, una página temporal que no se sube dibujó el bloque de avisos real (`ResumenDecidir`) con dos tiendas en pérdida y el
+    `EscenariosPanel` real, con las cifras de las pruebas. Los dos «Probar escenario» llevan su sede. Con la de AQP, el simulador arranca
+    en «Tienda AQP» y dice «necesitaría vender S/ 34,200 sin IGV», la cifra de su aviso. Con «Empresa», con una sede que no es tienda o
+    con la de LIM, arranca en LIM. A 375 px arranca igual y la página no desborda. La consola solo da el 503 de `/api/finanzas/te-toca`,
+    porque esa página no tiene base.

@@ -8,7 +8,9 @@ import { aPrendasBajables } from "@/lib/bajada-reglas";
 import { getCatalogo } from "@/lib/catalogo-v2";
 import { encontrarPorTipo, getSububicaciones, type Sububicacion } from "@/lib/sububicaciones";
 import { loSiguienteDeLaRecepcion, type DestinoRecepcion } from "@/lib/traslados-recepcion-reglas";
-import { datosDeDetalle, getCodigosDeSede, vistaConCodigos } from "@/lib/traslados-billetera";
+import { getCodigosDeSede } from "@/lib/traslados-billetera";
+import { vistaConCodigos } from "@/lib/traslados-billetera-reglas";
+import { datosDeDetalle } from "@/lib/traslados-pases-reglas";
 import { PaseTraslado } from "@/components/traslados-pases/PaseTraslado";
 import { getPreciosPorSede } from "@/lib/precios-sede-datos";
 import { avisoEtiquetasDeTraslado, prendasConOtroPrecio } from "@/lib/precio-sede-reglas";
@@ -63,7 +65,8 @@ export async function EscenarioPase({ id, volverA }: { id: string; volverA?: { h
   const puedeCerrarDiferencia = puede(persona, "ajustarInventario");
   const firmaRecepcion = firmaDelPaso({ terminal: persona.terminal, firma: firmaVigente });
 
-  const vista = vistaConCodigos(datosDeDetalle(traslado), { miUbicacionId: persona.ubicacionId, puedeCerrarDiferencia, ahoraIso }, codigo);
+  const datos = datosDeDetalle(traslado);
+  const vista = vistaConCodigos(datos, { miUbicacionId: persona.ubicacionId, puedeCerrarDiferencia, ahoraIso }, codigo);
 
   // D-131: se pregunta «¿piso de venta o almacén?» solo si la sede destino tiene piso de venta (el Taller no).
   const tienePiso = encontrarPorTipo(sububicaciones, "piso_venta") !== null;
@@ -103,6 +106,7 @@ export async function EscenarioPase({ id, volverA }: { id: string; volverA?: { h
       reverso={
         <ReversoPase
           vista={vista}
+          miUbicacionId={persona.ubicacionId}
           traslado={traslado}
           carga={idDeCarga()}
           esDestino={esDestino}

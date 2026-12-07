@@ -478,10 +478,9 @@ begin
                 join retail.ubicaciones u on u.id = t.ubicacion_destino_id
                where ti.id = pd.vuelta_item_id);
     end if;
-    raise exception 'Esta prenda ya se resolvió como «%». Recarga la pantalla.',
-      case pd.estado when 'se_arreglo' then 'Se arregló' when 'liquidada' then 'Liquidada' when 'se_boto' then 'Se botó'
-                     when 'donada' then 'Donada' when 'devuelta_proveedor' then 'Devuelta al proveedor'
-                     when 'devuelta_taller' then 'Devuelta al Taller' when 'no_estaba_danada' then 'No estaba dañada' else pd.estado end
+    -- El desenlace en palabras sale de la traducción única de Dañadas (`20261205145000`, ADR-0640), que ya dice «Devuelta al Taller». En local
+    -- esta migración corre antes que esa: PL/pgSQL busca la función al correr, no al crearse.
+    raise exception 'Esta prenda ya se resolvió como «%». Recarga la pantalla.', retail.fn_estado_danada_en_palabras(pd.estado)
       using hint = 'danada_al_taller_ya_resuelta';
   end if;
   if not retail.fn_puede_operar_ubicacion(pd.ubicacion_id) then

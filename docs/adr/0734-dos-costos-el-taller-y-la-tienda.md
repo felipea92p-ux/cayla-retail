@@ -5,7 +5,9 @@
   La parte 3b (la venta interna: el ingreso del Taller cuando una tienda recibe) también: migración `20261204224000_venta_interna_del_taller.sql`
   y prueba `pnpm pruebas:venta-interna-taller`. La parte 3c («Devolver al Taller»: una falla vuelve al Taller y deshace su venta) también:
   migración `20261205003000_falla_vuelve_al_taller.sql` y prueba `pnpm pruebas:falla-vuelve-al-taller`. Ninguna está pegada en producción. Van
-  con las migraciones de las 9 actividades, al final y en orden, después de integrar el PR #2098 (ver «Choque con el PR #2098»). La 3b no se pega
+  con las migraciones de las 9 actividades, al final y en orden. El PR #2098 (ADR-0735) ya está integrado (2026-12-07): la regla de los dos costos
+  al deshacer una entrada vive en su puerta, migración `20261207234000_dos_costos_al_deshacer_una_entrada.sql` (ver «Choque con el PR #2098»), sin
+  pegar. La 3b no se pega
   sola: va con la actividad 4, en la misma ventana (ver «Lo que no hace la 3b»). Antes de la 4, las líneas del Balance (decisiones 29 y 30):
   migración `20261205151000_lineas_del_balance.sql` y prueba `pnpm pruebas:lineas-del-balance`, también sin pegar. La actividad 4 (el consolidado
   quita el margen del Taller en las prendas que las tiendas no vendieron, decisiones 31 a 34) está construida y probada en local: migración
@@ -13,7 +15,8 @@
   elegida por Felipe el 2026-12-05, decisiones 35 a 44) también: migración `20261207171000_cuarentena_del_taller.sql`, prueba
   `pnpm pruebas:cuarentena-del-taller` y su lista en Producción ▸ Órdenes, sin pegar. La 3c se pega con ella, en la misma ventana.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000`,
-  `20261205152000` (la de la actividad 4) y `20261207171000` (la de la 3d) (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
+  `20261205152000` (la de la actividad 4), `20261207171000` (la de la 3d) y `20261207234000` (la integración con ADR-0735) (`pnpm reservar`,
+  rama `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
   de ADR-0733: el costo real de lo que sale del Taller pasa a ser el costo del Taller.
 - **Complementa:** ADR-0188 (el orden de los candados), ADR-0298 (el costo atípico), ADR-0515 (corregir el costo de la última compra), ADR-0668 (el
@@ -108,16 +111,27 @@ El problema crece en la actividad 3b. Cuando la tienda reciba al precio del Tall
   balance vale lo que viaja al costo del Taller de ese día. La diferencia sale sin causa. Con un solo costo pasaba lo mismo con una compra durante el
   viaje (backlog).
 
-**5. Revertir un cierre devuelve el costo del Taller.**
-- DECIDÍ: `fn_revertir_costo_del_cierre`, reescrita.
-  - Devuelve el costo del Taller a lo que era antes de ese cierre, si nada más entró ahí después y si el costo es el que dejó el cierre. Si no, frena
-    con las pistas de siempre: `revertir_costo_mezclado` y `revertir_costo_desalineado`.
-  - El de tienda sigue la regla de la entrada.
-  - Un cierre de antes de los dos costos (sin fila del Taller) se revierte como siempre, con el costo único. Antes de devolver el costo de tienda,
-    abre cada Taller en el costo de antes del cierre: si no, el disparador de la decisión 3 congelaría en el Taller el costo que se está deshaciendo.
-- DESCARTÉ: no dejar revertir los cierres de antes de pegar. Las órdenes ya cerradas en producción se quedarían sin reversa.
-- SE ROMPE SI: se pegan esta migración y la del PR #2098 sin integrarlas. Las dos reescriben la reversión del cierre, y la que se pegue última
-  borra la otra: o la reversión vuelve al costo único, o deshacer una tanda deja de devolver el costo. Por eso se integran antes de pegar.
+**5. Revertir un cierre (y deshacer una tanda) devuelve el costo de la sede donde entró.**
+- DECIDÍ: la regla vive en la puerta de ADR-0735, `fn_revertir_costo_de_entrada`, reescrita con los dos costos en `20261207234000`. La 3a la
+  escribía en `fn_revertir_costo_del_cierre` (ver «Choque con el PR #2098»). El cierre de una orden y una tanda de «Llevar al stock» le preguntan a
+  la misma puerta, que responde según dónde entró la prenda:
+  - Entró a un Taller con los dos costos: devuelve el costo de ESE Taller a lo que era antes de la entrada, si nada más entró ahí después y si el
+    costo es el que dejó. Si no, frena con las pistas de siempre: `revertir_costo_mezclado` y `revertir_costo_desalineado`. El de tienda sigue la
+    regla de la entrada.
+  - Entró a una tienda: devuelve el costo de tienda, como antes. Su fila cuenta solo lo que hay fuera de los talleres, que es lo que vale a ese
+    costo: así el balance no ve una diferencia sin causa.
+  - Entró a un Taller antes de los dos costos (un cierre de antes de pegar, sin fila del Taller): se revierte como siempre, con el costo único.
+    Antes de devolver el costo de tienda, abre cada Taller en el costo de antes de la entrada: si no, el disparador de la decisión 3 congelaría en
+    el Taller el costo que se está deshaciendo.
+- DESCARTÉ:
+  - No dejar revertir los cierres de antes de pegar. Las órdenes ya cerradas en producción se quedarían sin reversa.
+  - Dejar la regla en `fn_revertir_costo_del_cierre`, como la escribió la 3a. En producción la 3a se pega después de ADR-0735 y pisaría su delegado
+    con una función que escribe `variantes.costo` por su cuenta (el candado `costo-solo-por-sus-puertas` la rechaza). Y deshacer una tanda que
+    entró al Taller seguiría devolviendo el costo de tienda.
+- SE ROMPE SI: una tienda deshace una tanda después de que el Taller cerró una orden de esa misma talla y color. La orden deja su fila en
+  `costo_historial` (decisión 2), y para la tienda es una entrada posterior: la puerta responde «mezclado» aunque la orden no le movió el costo
+  de tienda. Frena de más, nunca de menos, y la salida es «Ajustar stock», como cuando entra otra compra. Si pasa seguido, se afina mirando solo
+  las filas que movieron el costo de tienda.
 
 **6. Cada sede vale a su costo en todo lo que valoriza.**
 - DECIDÍ: usan el costo de la sede de cada prenda:
@@ -795,25 +809,31 @@ Lo de abajo es lo principal; la lista entera, con su porqué, está en el encabe
 
 ## Choque con el PR #2098 (ADR-0735)
 
-El PR #2098 (abierto, sin fusionar el 2026-12-04) también reescribe cómo se devuelve un costo:
+El PR #2098 se fusionó en `main` y su migración `20261204205000` ya está en producción. También reescribe cómo se devuelve un costo:
 
 - Crea `fn_revertir_costo_de_entrada`, que responde 'revertido', 'sin_fila', 'mezclado' o 'desalineado', y hace que `fn_revertir_costo_del_cierre`
   le delegue.
-- Con su migración `20261204205000`, deshacer una tanda de «Llevar al stock» (`corregir_salida`) devuelve el costo por el libro.
+- Deshacer una tanda de «Llevar al stock» (`corregir_salida`) devuelve el costo por el libro, por esa misma puerta.
 - Su candado del CI, `pnpm migraciones:costo-solo-por-sus-puertas`, solo deja escribir `variantes.costo` a cinco funciones, y
   `fn_revertir_costo_del_cierre` no es una de ellas.
 
-Esta rama se fusiona después, así que la integración se hace aquí:
+**Cómo se integró (2026-12-07, al traer `main` a esta rama).**
 
-1. Traer main con el #2098.
-2. Reservar una versión de migración posterior a `20261204205000`, mover ahí esta migración y renombrar con ella `_deshacer_20261204202000.mjs` y
-   sus imports.
-3. Pasar la regla de dos costos a `fn_revertir_costo_de_entrada`, con las mismas cuatro respuestas, una rama para la fila del Taller y otra para la
-   apertura de los cierres de antes. `fn_revertir_costo_del_cierre` queda como su delegado, sin escribir `variantes.costo`.
-4. Hacer que deshacer una tanda devuelva el costo del Taller.
-5. Agregar a ADR-0067 su actualización por este ADR, después de la de ADR-0735.
+1. Se trajo `main` con el #2098.
+2. El plan era mover la 3a a una versión posterior a `20261204205000`. No se pudo: `pnpm reservar migracion` solo da una versión después de todas
+   las usadas, y la 3a tiene que ir antes de la 3b y de las demás de esta rama, que la usan. En su lugar, la regla salió de la 3a (su sección 3 ya
+   no reescribe `fn_revertir_costo_del_cierre`) y entró a una migración nueva, `20261207234000`, que va después de las dos en cualquier orden.
+3. `fn_revertir_costo_de_entrada` tiene la regla de los dos costos, con las mismas cuatro respuestas y tres caminos (decisión 5).
+   `fn_revertir_costo_del_cierre` queda como el delegado de ADR-0735, sin escribir `variantes.costo`. Solo cambia su frase de «mezclado», que
+   ahora nombra también un traslado: con dos costos, una falla que una tienda devuelve al Taller también mezcla el costo del Taller.
+4. Deshacer una tanda devuelve el costo del Taller sin tocar nada más: `fn_devolver_costo_de_tanda` le pregunta a la misma puerta.
+5. ADR-0067 suma su actualización por este ADR, después de la de ADR-0735.
 
-Si el #2098 se cierra sin fusionar, el paso 5 se hace igual antes de abrir el PR de esta rama.
+**El orden ya no importa.** En local y en el CI las migraciones corren por nombre (la 3a antes de ADR-0735); en producción ADR-0735 ya está y la
+3a va después. Se armaron dos bases, una en cada orden, y se compararon objeto por objeto: cada función con sus permisos y su comentario, cada
+disparador, vista, política, columna, restricción e índice de `retail` y `public`. Las 11,405 huellas son iguales. De las migraciones de `main`
+que se cruzan por fecha con las de esta rama, solo `20261205144000` toca una función que la 3a también parcha (`resolver_sobrante_traslado`), y
+las dos conmutan. `20261207204000` y `20261207215000` (las de «Llevar al stock») no tocan nada de esta rama: da igual si se pegan antes o después.
 
 ## Cómo se verifica
 
@@ -1098,11 +1118,30 @@ Las cinco de la decisión 44, con 57 casos (en cada una cae también «se pega d
   pasó a S/ 26.01. No se movió nada ni quedó marca. Al confirmar otra vez, la baja quedó anotada a S/ 26.01, por kilo y con su nota. La base
   volvió a su foto. Las pruebas de la web: 1,009 archivos (169,755 casos), los tipos y el estilo, sin errores.
 
+**La integración con ADR-0735 (`20261207234000`), al traer `main` (2026-12-07).**
+- `pnpm pruebas:costo-deshacer-salida`, 14 casos. Carga las dos migraciones en el orden de producción y suma dos:
+  - D1: una tanda que entró al Taller se deshace y el Taller vuelve a su costo de antes (S/ 15, no los S/ 20 de tienda), con su fila de
+    reversión. El de tienda no se mueve, el libro sigue encadenado y el Balance no ve nada sin explicar.
+  - D2: con prendas en el Taller sin costo propio, deshacer una tanda de la tienda deja al Taller en S/ 25. La fila cuenta 20 (lo de fuera de los
+    talleres, no 25) y el Balance no ve nada sin explicar.
+- Mutación: con la puerta de un solo costo de ADR-0735 salen en rojo M1, D1 (el Taller se queda en S/ 13.50 y el Balance ve S/ 80 sin
+  explicar) y D2 (la fila cuenta 25 y el Balance ve S/ 25).
+- `pnpm pruebas:produccion-revertir-costo` (11) mide que el cierre le pregunta a la puerta y que la puerta es la de los dos costos. `dos-costos`
+  (41), `venta-interna-taller` (27), `falla-vuelve-al-taller` (56), `margen-sin-vender`, `lineas-del-balance` y `cuarentena-del-taller` siguen en
+  verde. `_deshacer_20261204202000.mjs` vuelve a pegar también la puerta al rehacer los dos costos.
+- Dos bases, una por nombre y otra en el orden de producción: las 11,405 huellas son iguales (ver «Choque con el PR #2098»).
+- La lista completa de pruebas de Postgres del CI, en local: 548 de 554 en verde. Una era de la fusión: la prueba de `main` de la traducción
+  única de Dañadas (`danadas-estado-en-palabras`, E2) encontró el `case` propio del aviso de la 3c, que ahora usa `fn_estado_danada_en_palabras`.
+  Las otras cinco son del entorno, como en `main`: la bóveda de Lucode, `pg_stat_statements`, los esquemas `auth` y `storage` de Supabase, y la
+  colación C de la base local (`tienda-inicio` y `precio-sede`).
+- Los candados del CI sin base (versiones, números, `sin-drop-trigger`, `pg_temp`, fechas fijas, `costo-solo-por-sus-puertas` y los demás): en
+  verde.
+
 ## SQL para producción
 
 1. **El orden.**
    - Va después de `20261204175000` (ADR-0733), que se pega después de publicar la web.
-   - Va después de integrar el #2098 (ver arriba).
+   - Va después de `20261204205000` (ADR-0735), que ya está en producción, y enseguida de ella se pega `20261207234000` (ver abajo).
    - No pide web nueva: la 3a no cambia la web.
 2. **Cinco partes**, que se pegan por separado y en orden. Cada una se puede pegar dos veces y lleva `lock_timeout = '3s'`; ninguna tiene políticas
    ni `drop trigger`.
@@ -1114,8 +1153,20 @@ Las cinco de la decisión 44, con 57 casos (en cada una cae también «se pega d
    - PARTE 5: los permisos.
 3. **Antes de pegar**, preguntar a producción si hay alguna compra recibida en el Taller o alguna venta en el Taller. El 2026-12-04 no había
    ninguna. Si aparece alguna, se revisa antes la decisión 11 o la 1.
-4. **Si después se vuelve a pegar una migración anterior** que toca estas funciones, se vuelve a pegar esta entera.
+4. **Si después se vuelve a pegar una migración anterior** que toca estas funciones, se vuelve a pegar esta entera, y después `20261207234000`.
 5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**La integración con ADR-0735 (`20261207234000`).**
+1. **El orden.**
+   - Va después de la 3a, cuyo libro del Taller y funciones usa, y de `20261204205000` (ADR-0735), que ya está en producción. Se pega enseguida
+     de la 3a, en la misma ventana: entre las dos, deshacer un cierre o una tanda del Taller devolvería un solo costo.
+   - No pide web.
+2. **Una sola parte.** Solo dos funciones (`create or replace`): sin tablas, sin políticas y sin `drop trigger`. Lleva `lock_timeout = '3s'`: si
+   dice «lock timeout», se repite. Se puede pegar dos veces.
+3. **Después de pegar**, la consulta de verificación de su cabecera devuelve `t | t | t`.
+4. **Si después se vuelve a pegar** `20261204205000` o `20261105213000`, se vuelve a pegar esta: las dos dejan la puerta con un solo costo.
+5. **Cómo se deshace:** volver a pegar `20261204205000` entera. Las filas de reversión que ya se escribieron se quedan: el libro solo agrega filas.
+6. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
 
 **La 3b (`20261204224000`).**
 1. **El orden.**
@@ -1134,6 +1185,8 @@ Las cinco de la decisión 44, con 57 casos (en cada una cae también «se pega d
 **La 3c (`20261205003000`).**
 1. **El orden.**
    - Va después de la 3b: reescribe enteras `fn_costo_cruza_al_entrar` y `fn_asientos_venta_interna`, que la 3b escribió.
+   - Su aviso «ya se resolvió como…» usa la traducción única de Dañadas, `fn_estado_danada_en_palabras` (`20261205145000`, de `main`), que ya
+     está en producción y ya dice «Devuelta al Taller» (consultado el 2026-12-07). En local corre antes que ella: PL/pgSQL la busca al correr.
    - Puede ir en la misma ventana que la 3b y la 4, o después. Mientras no esté pegada, nadie puede devolver una falla, y nada más cambia.
    - No se pega sin la 3d (`20261207171000`, en la misma ventana): sin ella, la falla entra al stock del Taller como una prenda buena.
    - La web puede publicarse antes o después. Si se publica antes, Dañadas pregunta `fn_danadas_al_taller` y, sin la función, la lista sale sin el

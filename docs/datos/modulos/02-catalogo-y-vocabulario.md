@@ -151,7 +151,7 @@ para todas las variantes del modelo de una sola vez.
 | `talla` | text | sí | — | Texto libre acotado por `categorias.tallas_sugeridas`. No hay tabla de tallas, a propósito. |
 | `color` | text | sí | — | El nombre del color **desnormalizado**, para mostrar y para no romper lo que ya lo leía. |
 | `color_id` | text | sí | — | FK dura contra `colores.codigo`. O es null (legado / sin resolver) o es un color real. |
-| `costo` | numeric(12,2) | no | `0` | Lo que costó la prenda. Uno solo por variante: el nuevo pisa al viejo (D-45, abierta). |
+| `costo` | numeric(12,2) | no | `0` | Lo que costó la prenda. Uno solo por variante. ~~El nuevo pisa al viejo (D-45, abierta).~~ Desde el 2026-09-16 es un **promedio ponderado** que recalcula `fn_recalcular_costo_variante` (D-45 cerrada, ADR-0067). |
 | `precio` | numeric(12,2) | no | `0` | Precio de lista. Lo ve todo el mundo: la tienda lo necesita para vender. |
 | `precio_oferta` | numeric(12,2) | sí | — | **MUERTO.** Lo escribe `crear_producto_con_variantes`; ninguna pantalla lo lee ni lo aplica en la venta. |
 | `foto_url` | text | sí | — | **MUERTO.** Ninguna RPC lo escribe y ninguna pantalla lo lee: la foto es del modelo, no de la variante. |
@@ -573,7 +573,7 @@ teléfono vuelve a ser `BLUSA-MANGA-LARGA-ESCOTE-V-M-AZUL-MARINO`.
 - **D-24** — Las promesas incumplidas se escriben con la cita exacta: huecos 1, 2, 3, 6, 8.
 - **D-25** — Pruebas sobre el núcleo antes del censo: hueco 15.
 - **D-27** — Costos y márgenes visibles a propósito. El comentario de `0003_rls.sql:1-3` que dice lo contrario se corrige, porque describe algo que nunca fue cierto.
-- **D-45 (abierta)** — Un solo `costo` por variante, el nuevo pisa al viejo. El método de costeo lo decide el contador; no se toca el núcleo hoy.
+- **D-45 (cerrada el 2026-09-16, ADR-0067)** — Un solo `costo` por variante, y es un promedio ponderado. ~~El nuevo pisa al viejo. El método de costeo lo decide el contador; no se toca el núcleo hoy.~~ Queda abierta, y es del contador, otra pregunta: qué entra a ese costo (`10-ROADMAP-DATOS.md`, «Abierta · qué entra al costo del inventario»).
 - **D-50** — Cada marca, su propia base. Por eso el vocabulario propio *cuelga* del estándar universal en vez de ser reemplazado por él.
 - **ADR-0024** — El color deja de ser texto libre: tabla `colores`, FK en columna nueva, y `colores_clave_unica` como candado real.
 - **ADR-0025** — Código corto y varios códigos de barras por prenda. **Leer la corrección del 2026-09-10 que encabeza el ADR**: el diagnóstico original (el código largo no se lee) era falso; la causa era el estirado del SVG, y la etiqueta pasó a imprimir QR. La decisión se sostiene por otras razones: el código es estable ante un typo y se dicta por teléfono.

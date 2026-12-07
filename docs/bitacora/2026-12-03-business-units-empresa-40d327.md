@@ -146,3 +146,16 @@ Felipe se lleva: 57 casos en Postgres y cinco mutaciones nuevas que se ponen en 
 con la hoja abierta: la base frenó la baja sin mover nada, la hoja dijo S/ 26.01 y al confirmar otra vez quedó anotada a S/ 26.01, por kilo. Si
 la página ya se había puesto al día sola (mira cada 10 s si cambió el catálogo), la cifra nueva aparece antes de confirmar y no hay freno.
 Queda una ventana de milisegundos que no es de esta pantalla: el diario valoriza cada salida del Taller por la hora en que empezó.
+
+### 2026-12-07 — Traer `main` a la rama: los dos costos entran a la puerta de ADR-0735
+
+Qué hice: junté la rama con `main` antes de la 5a, que reescribe «Llevar al stock» y `main` acababa de cambiar. Siete archivos chocaban y se
+resolvieron a mano. El choque de fondo era otro: `main` llevó «devolver el costo de una entrada» a una sola puerta (ADR-0735, ya en producción) y
+mi 3a reescribía la del cierre por su cuenta. La regla de los dos costos pasó a esa puerta en una migración nueva, `20261207234000`, y la 3a ya no
+toca el cierre. Deshacer una tanda que entró al Taller ahora devuelve el costo del Taller. La prueba de Dañadas de `main` encontró además que el
+aviso de la 3c traía su propia traducción de estados: ahora usa la de la base.
+Por qué así: en producción la 3a se pega después de ADR-0735 y habría pisado su puerta con una función que escribe el costo por fuera (el candado
+nuevo de `main` la rechaza); en local corría al revés y la puerta quedaba con un solo costo. Con la regla en una migración que va después de las
+dos, los dos órdenes dan lo mismo: lo comprobé armando una base en cada orden, 11,405 objetos iguales.
+Felipe se lleva: una migración más para pegar, enseguida de la 3a. Las pruebas del CI en local: 548 de 554, y las seis en rojo son del entorno
+salvo la de Dañadas, ya arreglada. La prueba de deshacer una tanda suma dos casos del Taller, y con la puerta vieja salen en rojo.

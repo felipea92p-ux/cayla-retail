@@ -4,6 +4,7 @@ import {
   AVISO_SUELDOS_SIN_LEER,
   primerasLineasDeSueldos,
   avisosER,
+  centenaQueAlcanza,
   clavesCerradas,
   columnasER,
   conceptosER,
@@ -26,6 +27,7 @@ import {
   nombreEje,
   origenDeCifra,
   porcentaje,
+  prendasQueAparecieron,
   puntoDeEquilibrio,
   REGLA_MARGEN_SIN_VENDER,
   separarCampanas,
@@ -201,6 +203,17 @@ describe("las filas del cuadro", () => {
     expect(fuentesDe("g6598").join(" ")).toContain("redondear el efectivo");
     expect(fuentesDe("g6598").join(" ")).not.toContain("factura"); // no es un gasto de una factura de proveedor
   });
+  it("la comisión estimada de las máquinas (6392) sale con el nombre corto que eligió Felipe y dice que se ajusta al depositar", () => {
+    // El plan de cuentas la llama largo, para el contador; el cuadro la nombra corto y la explicación va a «de dónde sale».
+    const conEstimada: FilaER = {
+      ...TRU,
+      detalleGastos: [...TRU.detalleGastos, { cuenta: "6392", nombre: "Comisiones de máquinas, estimadas (se ajustan al depositar)", monto: 31.4 }],
+    };
+    const k = conceptosER([conEstimada]).find((c) => c.clave === "g6392")!;
+    expect([k.nombre, k.cuenta]).toEqual(["Comisiones de máquinas (estimadas)", "6392"]);
+    expect(fuentesDe("g6392").join(" ")).toContain("al depositar");
+    expect(fuentesDe("g6392").join(" ")).not.toContain("factura"); // no es un gasto de una factura de proveedor
+  });
 });
 
 describe("cómo se escribe", () => {
@@ -285,6 +298,18 @@ describe("de dónde sale una cifra", () => {
       ["Faltantes de conteo", 50],
       ["Quitadas a mano, sin contar", 30],
     ]);
+  });
+  it("la comisión estimada (6392) se agrupa con un texto que se lee, nunca con el nombre interno de la regla", () => {
+    // La base marca con la misma regla lo estimado (el día de la venta) y lo que sale al depositar: un solo grupo, sin sede.
+    const comision = [
+      l({ ubicacionId: null, cuenta: "6392", debe: 12.4, regla: "comision_estimada", asiento: "comision_est:1", origenTabla: "pos_tarifas" }),
+      l({ ubicacionId: null, cuenta: "6392", haber: 12.4, regla: "comision_estimada", asiento: "comision_rev:1", origenTabla: "movimientos_dinero" }),
+      l({ ubicacionId: null, cuenta: "6392", debe: 8.1, regla: "comision_estimada", asiento: "comision_est:2", origenTabla: "pos_tarifas" }),
+    ];
+    const o = origenDeCifra(comision, ["6392"], "empresa");
+    expect(o.porRegla).toHaveLength(1);
+    expect(o.porRegla[0]!.texto).not.toBe("comision_estimada");
+    expect(o.porRegla[0]!.texto).toContain("al depositar");
   });
   it("CAYLA suma todas las unidades; «empresa», solo lo que no tiene tienda", () => {
     expect(Math.round(origenDeCifra(lineas, ["7011"], "consolidado").total * 100) / 100).toBe(296.61);
@@ -377,11 +402,40 @@ describe("de dónde sale una cifra", () => {
 
 describe("punto de equilibrio (para el Resumen)", () => {
   it("gastos ÷ margen %: con 50 % de margen y 5,000 de gastos hay que vender 10,000", () => {
-    expect(puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 5000 })).toEqual({ ventas: 10000, cubre: 0.8 });
+    expect(puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 5000, detalleGastos: [] })).toEqual({ ventas: 10000, cubre: 0.8 });
   });
   it("sin ventas o con margen negativo no hay punto de equilibrio", () => {
-    expect(puntoDeEquilibrio({ ventas: 0, margen: 0, gastos: 100 })).toBeNull();
-    expect(puntoDeEquilibrio({ ventas: 100, margen: -5, gastos: 100 })).toBeNull();
+    expect(puntoDeEquilibrio({ ventas: 0, margen: 0, gastos: 100, detalleGastos: [] })).toBeNull();
+    expect(puntoDeEquilibrio({ ventas: 100, margen: -5, gastos: 100, detalleGastos: [] })).toBeNull();
+  });
+  // Felipe 2026-12-07: las prendas que aparecieron no se repiten cada mes; contadas, bajarían lo que hay que vender en un mes normal.
+  it("las prendas que aparecieron no bajan lo que hay que vender: se cuentan los gastos sin ellas", () => {
+    // La base trae 4,100 de gastos porque les restó 900 de prendas que aparecieron: hay que vender lo mismo que con los 5,000 de verdad.
+    const sobrante = { cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -900 };
+    expect(puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 4100, detalleGastos: [sobrante] })).toEqual({ ventas: 10000, cubre: 0.8 });
+  });
+  // Felipe 2026-12-07 («Sí, hazlo aquí»): olvidar el detalle no puede dar, sin que nada avise, una cifra más baja.
+  it("no se puede pedir sin el detalle de gastos: TypeScript no deja olvidarlo y, si alguien lo fuerza, falla en vez de dar una cifra", () => {
+    // @ts-expect-error — sin `detalleGastos` no se sabe cuánto apareció, y la cifra bajaría sin avisar.
+    const olvidado = () => puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 4100 });
+    expect(olvidado).toThrow();
+    // Un mes sin prendas que aparecieron lo dice con su detalle vacío.
+    expect(puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 4100, detalleGastos: [] })).toEqual({ ventas: 8200, cubre: 8000 / 8200 });
+  });
+  it("lo que apareció se cuenta en positivo, solo de la 6959, y sin ella es cero (no −0)", () => {
+    const d = (cuenta: string, monto: number) => ({ cuenta, nombre: cuenta, monto });
+    expect(prendasQueAparecieron([d("6959", -900), d("6959", 120.5), d("635", 800)])).toBe(779.5);
+    expect(Object.is(prendasQueAparecieron([d("635", 800)]), 0)).toBe(true);
+    expect(Object.is(prendasQueAparecieron([]), 0)).toBe(true);
+  });
+  it("la cifra que se dice va a la centena de arriba: si dijera menos, vender eso no alcanzaría", () => {
+    expect(centenaQueAlcanza(19_449)).toBe(19_500);
+    expect(centenaQueAlcanza(19_400.01)).toBe(19_500);
+    expect(centenaQueAlcanza(19_400)).toBe(19_400);
+  });
+  it("un monto justo en la centena no sube otra por el error de los decimales: se cuenta en céntimos", () => {
+    // Las cuentas con decimales arrastran un error mínimo: 0.1 + 0.2 da 0.30000000000000004. Sin contar en céntimos, 30,000 justos se decían «S/ 30,100».
+    expect(centenaQueAlcanza((0.1 + 0.2) * 100_000)).toBe(30_000);
   });
 });
 

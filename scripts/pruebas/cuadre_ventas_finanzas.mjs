@@ -11,12 +11,14 @@
  *   · el Flujo: lo cobrado antes de que arranque una cuenta no suma, pero se dice; la identidad del saldo no se mueve; cobros − salidas +
  *     entre cuentas es TODO lo que el libro registró antes; una cuenta que arrancó antes del período no aparece.
  *
- * CÓMO. Cada escena en su transacción con ROLLBACK (la base la comparten otras sesiones). El cuadre se prueba en septiembre de 2030, un mes sin
- * datos de nadie más. USO: pnpm pruebas:cuadre-ventas-finanzas, con las migraciones ya aplicadas en el local.
+ * CÓMO. Cada escena en su transacción con ROLLBACK (la base la comparten otras sesiones). El cuadre se prueba en septiembre de dentro de
+ * cuatro años (en 2026, el de 2030; `_escena_futura.mjs`), un mes sin datos de nadie más. USO: pnpm pruebas:cuadre-ventas-finanzas, con
+ * las migraciones ya aplicadas en el local.
  */
 
 import { execFileSync } from "node:child_process";
 import { ELEGIR_A, ELEGIR_B } from "./_claure_prendas.mjs";
+import { anioEscena, fecha, hora } from "./_escena_futura.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
@@ -87,6 +89,9 @@ $f$;
 
 const ESCENA_VENTAS = `
 begin;
+-- La escena vive cuatro años adelante, contados desde hoy dentro de la transacción (en 2026, 2030). Con 2030 fijo, en septiembre y
+-- octubre de 2030 lo que el seed siembra «hoy» caía en sus meses y cambiaba las filas del cuadre.
+${anioEscena(4)}
 ${AYUDAS}
 ${cambiaA(FELIPE)}
 select id as tru from retail.ubicaciones where nombre in ('Tienda TRU', 'Tienda Trujillo') order by nombre limit 1 \\gset
@@ -94,36 +99,36 @@ select id as lim from retail.ubicaciones where nombre in ('Tienda LIM', 'Tienda 
 ${ELEGIR_A}
 ${ELEGIR_B}
 set local session_replication_role = replica;
--- Septiembre de 2030, con IGV de 18 % (a mano):
+-- Septiembre del año de la escena, con IGV de 18 % (a mano):
 --   TRU  S1  118.00 (base 100, IGV 18), vigente
 --        S2   59.00 (base 50, IGV 9), vigente; devuelta el 7-sep: −50 sin IGV
 --        S4  118.00 (base 100) vendida en septiembre y anulada en octubre: Ventas no la cuenta, el diario de septiembre sí: +100
 --        C1  cambio de S1 con +11.80 de diferencia: +10 sin IGV
 --   LIM  S3  236.00 (base 200) vendida y anulada en septiembre: nada
 --        S5  118.00 (base 100) vendida en agosto y anulada en septiembre: −100
-select pg_temp.vender('S1', :'tru', '2030-09-05 12:00-05', :'va_b', 118);
-select pg_temp.vender('S2', :'tru', '2030-09-06 12:00-05', :'va_b', 59);
-select pg_temp.vender('S4', :'tru', '2030-09-10 12:00-05', :'va_b', 118, '2030-10-02 12:00-05');
-select pg_temp.vender('S3', :'lim', '2030-09-08 12:00-05', :'va_b', 236, '2030-09-09 12:00-05');
-select pg_temp.vender('S5', :'lim', '2030-08-20 12:00-05', :'va_b', 118, '2030-09-12 12:00-05');
+select pg_temp.vender('S1', :'tru', ${hora("09-05 12:00")}, :'va_b', 118);
+select pg_temp.vender('S2', :'tru', ${hora("09-06 12:00")}, :'va_b', 59);
+select pg_temp.vender('S4', :'tru', ${hora("09-10 12:00")}, :'va_b', 118, ${hora("10-02 12:00")});
+select pg_temp.vender('S3', :'lim', ${hora("09-08 12:00")}, :'va_b', 236, ${hora("09-09 12:00")});
+select pg_temp.vender('S5', :'lim', ${hora("08-20 12:00")}, :'va_b', 118, ${hora("09-12 12:00")});
 insert into retail.devoluciones (id, venta_id, ubicacion_id, motivo, estado, reembolso_monto, reembolso_metodo, aprobado_en)
-values (pg_temp.k('D1'), pg_temp.k('S2'), :'tru', 'talla', 'aprobada', null, 'efectivo', '2030-09-07 10:00-05');
+values (pg_temp.k('D1'), pg_temp.k('S2'), :'tru', 'talla', 'aprobada', null, 'efectivo', ${hora("09-07 10:00")});
 insert into retail.devolucion_items (devolucion_id, venta_item_id, cantidad, condicion) values (pg_temp.k('D1'), pg_temp.k('S2i'), 1, 'vendible');
 insert into retail.cambios (id, venta_item_id, ubicacion_id, variante_nueva_id, cantidad, diferencia, metodo_pago_diferencia, motivo, condicion, created_at)
-values (pg_temp.k('C1'), pg_temp.k('S1i'), :'tru', :'va_b', 1, 11.80, 'efectivo', 'talla_chica', 'vendible', '2030-09-11 12:00-05');
+values (pg_temp.k('C1'), pg_temp.k('S1i'), :'tru', :'va_b', 1, 11.80, 'efectivo', 'talla_chica', 'vendible', ${hora("09-11 12:00")});
 `;
 
 // 1. Cada fila, calculada a mano, y la identidad.
 {
   const r = correr(`${ESCENA_VENTAS}
-select pg_temp.fila('2030-09-01', '2030-09-30', :'tru');
-select pg_temp.fila('2030-09-01', '2030-09-30', :'lim');
-select pg_temp.fila('2030-10-01', '2030-10-31', :'tru');
+select pg_temp.fila(${fecha("09-01")}, ${fecha("09-30")}, :'tru');
+select pg_temp.fila(${fecha("09-01")}, ${fecha("09-30")}, :'lim');
+select pg_temp.fila(${fecha("10-01")}, ${fecha("10-31")}, :'tru');
 select bool_and(round(c.vendido + c.igv + c.anulaciones_otro_mes + c.devoluciones + c.cambios + c.claure + c.otras, 2) = round(c.ventas_netas, 2))
-  from retail.fn_cuadre_ventas_finanzas('2030-09-01', '2030-09-30') c;
+  from retail.fn_cuadre_ventas_finanzas(${fecha("09-01")}, ${fecha("09-30")}) c;
 select bool_and(round(c.ventas_netas, 2) = round(e.ventas_netas, 2))
-  from retail.fn_cuadre_ventas_finanzas('2030-09-01', '2030-09-30') c
-  join retail.fn_estado_resultados('2030-09-01', '2030-09-30') e on e.ubicacion_id = c.ubicacion_id;
+  from retail.fn_cuadre_ventas_finanzas(${fecha("09-01")}, ${fecha("09-30")}) c
+  join retail.fn_estado_resultados(${fecha("09-01")}, ${fecha("09-30")}) e on e.ubicacion_id = c.ubicacion_id;
 `);
   const [tru, lim, trOct, identidad, igualER] = lineas(r);
   esperar("Trujillo: 177 con IGV → −27 de IGV, +100 de la venta anulada en octubre, −50 de devolución, +10 de cambio = 210", tru === "177.00,-27.00,100.00,-50.00,10.00,0.00,0.00,210.00", r.ok ? tru : r);
@@ -138,8 +143,8 @@ select bool_and(round(c.ventas_netas, 2) = round(e.ventas_netas, 2))
   const r = correr(`${ESCENA_VENTAS}
 insert into retail.empresa_sedes (empresa_id, ubicacion_id) values (${CLAURE}, :'lim') on conflict do nothing;
 update retail.productos set empresa_id = ${CLAURE} where id = :'p_a';
-select pg_temp.vender('SC', :'lim', '2030-09-15 12:00-05', :'va_a', 118);
-select pg_temp.fila('2030-09-01', '2030-09-30', :'lim');
+select pg_temp.vender('SC', :'lim', ${hora("09-15 12:00")}, :'va_a', 118);
+select pg_temp.fila(${fecha("09-01")}, ${fecha("09-30")}, :'lim');
 `);
   esperar("Lima con una prenda de CLAURE de S/ 118: Ventas +118, IGV −18, CLAURE −100, y el ingreso de CAYLA no sube", lineas(r)[0] === "118.00,-18.00,-100.00,0.00,0.00,-100.00,0.00,-100.00", r.ok ? lineas(r)[0] : r);
 }
@@ -149,18 +154,18 @@ select pg_temp.fila('2030-09-01', '2030-09-30', :'lim');
   const r = correr(`${ESCENA_VENTAS}
 ${cambiaA(MICAELA)}
 delete from retail.rol_modulos where rol_id = retail.fn_rol_por_clave('integrante') and modulo = 'reportes_financieros';
-select pg_temp.intento($$select * from retail.fn_cuadre_ventas_finanzas('2030-09-01', '2030-09-30')$$);
+select pg_temp.intento(format('select * from retail.fn_cuadre_ventas_finanzas(%L, %L)', ${fecha("09-01")}, ${fecha("09-30")}));
 ${conModulo("reportes_financieros")}
-select (select coalesce(string_agg(c.ubicacion_id::text, ',' order by c.ubicacion_id), '') from retail.fn_cuadre_ventas_finanzas('2030-09-01', '2030-09-30') c)
-     = (select coalesce(string_agg(e.ubicacion_id::text, ',' order by e.ubicacion_id), '') from retail.fn_estado_resultados('2030-09-01', '2030-09-30') e
-         where e.ubicacion_id is not null and exists (select 1 from retail.fn_cuadre_ventas_finanzas('2030-09-01', '2030-09-30') c where c.ubicacion_id = e.ubicacion_id)),
-       (select count(*) > 0 from retail.fn_cuadre_ventas_finanzas('2030-09-01', '2030-09-30') c where c.ubicacion_id = :'tru');
+select (select coalesce(string_agg(c.ubicacion_id::text, ',' order by c.ubicacion_id), '') from retail.fn_cuadre_ventas_finanzas(${fecha("09-01")}, ${fecha("09-30")}) c)
+     = (select coalesce(string_agg(e.ubicacion_id::text, ',' order by e.ubicacion_id), '') from retail.fn_estado_resultados(${fecha("09-01")}, ${fecha("09-30")}) e
+         where e.ubicacion_id is not null and exists (select 1 from retail.fn_cuadre_ventas_finanzas(${fecha("09-01")}, ${fecha("09-30")}) c where c.ubicacion_id = e.ubicacion_id)),
+       (select count(*) > 0 from retail.fn_cuadre_ventas_finanzas(${fecha("09-01")}, ${fecha("09-30")}) c where c.ubicacion_id = :'tru');
 select has_function_privilege('anon', 'retail.fn_cuadre_ventas_finanzas(date, date)', 'execute'),
        has_function_privilege('authenticated', 'retail.fn_cuadre_ventas_finanzas(date, date)', 'execute'),
        has_function_privilege('authenticated', 'retail.fn_flujo_antes_del_arranque(date, date)', 'execute');
 ${cambiaA(FELIPE)}
-update retail.parametros_finanzas set inicio_finanzas = '2030-10-01';
-select count(*) from retail.fn_cuadre_ventas_finanzas('2030-09-01', '2030-09-30');
+update retail.parametros_finanzas set inicio_finanzas = ${fecha("10-01")};
+select count(*) from retail.fn_cuadre_ventas_finanzas(${fecha("09-01")}, ${fecha("09-30")});
 `);
   const [sinModulo, conEl, privs, tras] = lineas(r);
   esperar("sin el módulo no se lee: la base lo dice", (sinModulo ?? "").includes("necesita el módulo"), r.ok ? sinModulo : r);

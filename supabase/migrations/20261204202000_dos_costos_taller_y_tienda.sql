@@ -24,8 +24,9 @@
 --      destino con lo que costaba en su origen al salir (si salió del Taller, el costo real que la caja congeló al enviarse, ADR-0733). Así el valor
 --      total no cambia: lo que sale de un costo entra igual al otro. Entre dos tiendas no hace nada (es el mismo costo, como siempre), ni con una
 --      prenda sin libro: su costo declarado vale igual en los dos lados, y recalcularlo lo volvería oficial sin que nadie comprara nada.
---   4. `fn_revertir_costo_del_cierre` (reescrita): revertir un cierre devuelve el costo del Taller; el de tienda sigue la misma regla de la entrada.
---      Un cierre de antes de esta migración se revierte como siempre y el Taller vuelve con él.
+--   4. Revertir un cierre devuelve el costo del Taller; el de tienda sigue la misma regla de la entrada, y un cierre de antes de esta migración
+--      se revierte como siempre, con el Taller. Esa regla vive en la puerta de ADR-0735 (`fn_revertir_costo_de_entrada`) desde
+--      `20261207234000_dos_costos_al_deshacer_una_entrada.sql`: esta migración ya no reescribe `fn_revertir_costo_del_cierre` (sección 3).
 --   5. `fn_costo_real_taller` (ADR-0733) toma el costo del Taller, no el de tienda.
 --   6. Los que valorizan lo que hay en una sede usan el costo de ESA sede: Existencias, el balance (stock, en tránsito y sus causas), el conteo,
 --      las pérdidas, las mermas y sobrantes del diario y el estado de resultados. Reemplazos anclados. Lo de HOY se lee de a muchas prendas con la
@@ -309,131 +310,11 @@ $$;
 comment on function retail.fn_recalcular_costo_variante(uuid, integer, numeric, text, uuid) is
   'ADR-0067 + ADR-0734: promedio ponderado al costo de la sede donde entra la prenda. En una tienda, con lo que hay fuera de los talleres (variantes.costo). En un Taller, con lo que ese Taller tenía (costo_taller_historial); el costo de tienda solo lo sigue si fuera de los talleres no hay ninguna. Se llama ANTES de fn_aplicar_movimiento.';
 
--- ---------- 3. Revertir un cierre devuelve el costo del Taller ----------
-create or replace function retail.fn_revertir_costo_del_cierre(p_variante_id uuid, p_cantidad integer, p_produccion_id uuid, p_movimiento_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = retail, public, extensions
-as $$
-declare
-  v_cierre       retail.costo_historial%rowtype;
-  v_fila_taller  retail.costo_taller_historial%rowtype;
-  v_tiene_fila   boolean;
-  v_costo        numeric;
-  v_codigo       text;
-  v_stock        integer;
-  v_costo_taller numeric;
-  v_stock_fuera  integer;
-  v_tienda_queda numeric;
-  v_persona      uuid;
-begin
-  -- El mismo candado de `fn_recalcular_costo_variante`: una compra o un cierre de esta prenda se turna con esta reversión.
-  select v.costo, coalesce(v.codigo, v.sku, 'esta prenda') into v_costo, v_codigo
-    from retail.variantes v where v.id = p_variante_id for no key update;
-
-  select ch.* into v_cierre
-    from retail.costo_historial ch
-    join retail.movimientos m on m.id = ch.movimiento_id
-   where ch.variante_id = p_variante_id
-     and ch.origen = 'produccion'
-     and m.produccion_id = p_produccion_id
-     and not exists (select 1 from retail.costo_historial r where r.revierte_movimiento_id = ch.movimiento_id)
-   order by ch.orden desc
-   limit 1;
-  if not found then
-    return; -- Ese cierre no movió el costo: no hay nada que devolver.
-  end if;
-
-  -- Quién revierte: una sola vez por operación (las dos filas que se escriben firman igual).
-  v_persona := retail.fn_actor_persona_id(true);
-  select h.* into v_fila_taller from retail.costo_taller_historial h where h.movimiento_id = v_cierre.movimiento_id;
-  v_tiene_fila := found;
-
-  if not v_tiene_fila then
-    -- Un cierre de antes de los dos costos (ADR-0734): se revierte como siempre, con el costo único de entonces...
-    if exists (
-      select 1 from retail.costo_historial d
-       where d.variante_id = p_variante_id
-         and d.orden > v_cierre.orden
-         and d.origen <> 'reversion'
-         and not exists (select 1 from retail.costo_historial r where r.revierte_movimiento_id = d.movimiento_id)
-    ) then
-      raise exception 'Después de este cierre entró otra compra, otro cierre o un traslado de %, y su costo ya está mezclado. Si fue otra orden, revierte esa primero.', v_codigo
-        using hint = 'revertir_costo_mezclado';
-    end if;
-    if v_costo is distinct from v_cierre.costo_resultante then
-      raise exception 'El costo de % no es el que dejó este cierre: no se revierte para no pisarlo. Avisa al líder.', v_codigo
-        using hint = 'revertir_costo_desalineado';
-    end if;
-    v_stock := (select coalesce(sum(s.cantidad), 0)::integer from retail.stock s where s.variante_id = p_variante_id);
-    insert into retail.costo_historial (
-      variante_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen, movimiento_id, usuario_id, revierte_movimiento_id
-    ) values (
-      p_variante_id, v_stock, v_costo, p_cantidad, v_cierre.costo_unitario_nuevo, v_cierre.costo_anterior, 'reversion', p_movimiento_id,
-      v_persona, v_cierre.movimiento_id
-    );
-    -- ...y el costo del Taller vuelve con él: entonces era uno solo. La fila de arriba ya hizo la cuenta con TODO el stock, así que en cada Taller
-    -- donde la prenda tiene stock (o ya tiene su costo del Taller) el costo se abre de nuevo en el de antes del cierre, con una apertura, que no suma
-    -- ni resta nada al balance (una «reversión» aquí lo contaría dos veces). Va ANTES de devolver el costo de tienda: si no, `trg_costo_taller_se_separa`
-    -- congelaría en el Taller el costo del cierre que se deshace.
-    insert into retail.costo_taller_historial (
-      variante_id, ubicacion_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen
-    )
-    select p_variante_id, u.id,
-           (select coalesce(sum(s.cantidad), 0)::integer from retail.stock s where s.variante_id = p_variante_id and s.ubicacion_id = u.id),
-           v_cierre.costo_anterior, 0, v_cierre.costo_anterior, v_cierre.costo_anterior, 'apertura'
-      from retail.ubicaciones u
-     where u.tipo = 'taller'
-       and (exists (select 1 from retail.stock s where s.variante_id = p_variante_id and s.ubicacion_id = u.id and s.cantidad > 0)
-            or exists (select 1 from retail.costo_taller_historial h where h.variante_id = p_variante_id and h.ubicacion_id = u.id));
-    update retail.variantes set costo = v_cierre.costo_anterior where id = p_variante_id;
-    return;
-  end if;
-
-  -- Un cierre con su fila del Taller: se devuelve el costo del Taller a lo que era antes de ese cierre.
-  if exists (
-    select 1 from retail.costo_taller_historial d
-     where d.variante_id = p_variante_id
-       and d.ubicacion_id = v_fila_taller.ubicacion_id
-       and d.orden > v_fila_taller.orden
-       and d.origen not in ('reversion', 'apertura')
-       and not exists (select 1 from retail.costo_taller_historial r where r.revierte_movimiento_id = d.movimiento_id)
-  ) then
-    raise exception 'Después de este cierre entró al Taller otra orden, una compra o un traslado de %, y su costo ya está mezclado. Si fue otra orden, revierte esa primero.', v_codigo
-      using hint = 'revertir_costo_mezclado';
-  end if;
-  v_costo_taller := retail.fn_costo_taller(p_variante_id, v_fila_taller.ubicacion_id);
-  if v_costo_taller is distinct from v_fila_taller.costo_resultante then
-    raise exception 'El costo de % en el Taller no es el que dejó este cierre: no se revierte para no pisarlo. Avisa al líder.', v_codigo
-      using hint = 'revertir_costo_desalineado';
-  end if;
-  v_stock := (select coalesce(sum(s.cantidad), 0)::integer from retail.stock s
-               where s.variante_id = p_variante_id and s.ubicacion_id = v_fila_taller.ubicacion_id);
-  insert into retail.costo_taller_historial (
-    variante_id, ubicacion_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen, movimiento_id,
-    usuario_id, revierte_movimiento_id
-  ) values (
-    p_variante_id, v_fila_taller.ubicacion_id, v_stock, v_costo_taller, p_cantidad, v_fila_taller.costo_unitario_nuevo,
-    v_fila_taller.costo_anterior, 'reversion', p_movimiento_id, v_persona, v_cierre.movimiento_id
-  );
-
-  -- El costo de tienda sigue la misma regla de la entrada: si fuera de los talleres no hay ninguna, sigue al del Taller; si no, se queda.
-  -- La fila de costo_historial marca el cierre como revertido (la leen el precio del Taller y la historia de la prenda).
-  v_stock_fuera := (select coalesce(sum(s.cantidad), 0)::integer from retail.stock s
-                     where s.variante_id = p_variante_id and retail.fn_taller_de_la_sede(s.ubicacion_id) is null);
-  v_tienda_queda := case when v_stock_fuera = 0 then v_fila_taller.costo_anterior else v_costo end;
-  insert into retail.costo_historial (
-    variante_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen, movimiento_id, usuario_id, revierte_movimiento_id
-  ) values (
-    p_variante_id, v_stock, v_costo, p_cantidad, v_cierre.costo_unitario_nuevo, v_tienda_queda, 'reversion', p_movimiento_id,
-    v_persona, v_cierre.movimiento_id
-  );
-  update retail.variantes set costo = v_tienda_queda where id = p_variante_id and costo is distinct from v_tienda_queda;
-end;
-$$;
-comment on function retail.fn_revertir_costo_del_cierre(uuid, integer, uuid, uuid) is
-  'ADR-0734: revertir un cierre devuelve el costo del Taller a lo que era antes de él (si nada más entró después); el de tienda sigue la regla de la entrada. Un cierre de antes de los dos costos se revierte como siempre.';
+-- ---------- 3. Revertir un cierre: en la puerta de ADR-0735 ----------
+-- Revertir un cierre devuelve el costo del Taller, pero esa regla ya no vive aquí. ADR-0735 (`20261204205000`) llevó «devolver el costo de una
+-- entrada» a una sola puerta, `fn_revertir_costo_de_entrada`, que usan el cierre y deshacer una tanda; en local y en el CI corre DESPUÉS de esta
+-- migración y en producción ya está pegada ANTES. La regla de los dos costos entra a esa puerta en `20261207234000_dos_costos_al_deshacer_una_entrada.sql`,
+-- que corre después de las dos en cualquier orden. Reescribir aquí `fn_revertir_costo_del_cierre` pisaría al delegado de ADR-0735 en producción.
 
 -- ---------- 4. El costo real de lo que sale del Taller es el del Taller ----------
 create or replace function retail.fn_costo_real_taller(p_variante_id uuid, p_ubicacion_id uuid)

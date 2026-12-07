@@ -1,6 +1,6 @@
 # Radar de innovación
 
-**Último refresco:** 2026-11-23 · **Próximo:** 2026-11-30 (cada lunes, con la rutina semanal; con más de 14 días, `/innovar` avisa)
+**Último refresco:** 2026-12-07 · **Próximo:** 2026-12-14 (cada lunes, con la rutina semanal; con más de 14 días, `/innovar` avisa)
 
 El radar es la memoria de «lo último» que usa `/innovar` (ADR-0651): lo que salió en el stack del ERP y lo que hacen hoy los mejores, cada cosa
 con su fuente, su fecha y un anillo que dice qué tan lista está **para CAYLA** (3 tiendas + 1 taller), no para el mundo en general. Existe para
@@ -31,6 +31,57 @@ propuesta concreta, con su escenario de negocio, la arma `/innovar` y la decide 
 `.claude/skills/innovar/referencia/radar.md`. Cada refresco agrega su sección al tope del registro de abajo.
 
 ## Registro de cambios
+
+### 2026-12-07
+Refresco semanal (rutina del lunes): dos investigaciones en paralelo limitadas a lo publicado desde el 2026-11-23 (la rutina del 2026-11-30 no dejó
+refresco), más una mirada de solo lectura a Vercel, Sentry y Supabase. Sin cambios de versión en el repo desde el 2026-11-23.
+
+- **Avisos de seguridad que tocan versiones del repo:**
+  - **Next anunció para el martes 15 de diciembre un parche de seguridad (8 avisos altos, 1 medio y 1 bajo, más 1 medio en su integración con
+    Vercel) que sale solo para la línea 16.5.x.** El repo y la tienda están en 16.4.6: hay que pasar a 16.5 antes del 15 para recibirlo con un
+    parche y no con un salto apurado. Los avisos todavía no tienen GHSA (se publican ese día), así que no se pudieron verificar en la base de avisos;
+    el anuncio se leyó vía buscador (nextjs.org no abre desde esta sesión) y una fuente secundaria confirma que no habrá parche para 16.4. Que 16.5.0
+    (2026-12-02) y 16.5.1 (2026-12-07) existen sí se confirmó en el registro de npm.
+  - `pnpm audit` pasa de 0 · 4 · 10 · 3 a **1 · 6 · 14 · 3** (crítico, altos, moderados, bajos), todo en herramientas de desarrollo o de build:
+    nuevos `cross-spawn` 7.0.6 vía `eslint` (GHSA-ghv9-86vm-4v8m crítico, GHSA-m6qr-m48x-3xhh y GHSA-w3gc-668g-rf8f altos; los tres solo en
+    Windows), `terser` 5.51.2 vía el build de Sentry (GHSA-6jpm-p5cq-9q44) y más avisos de `glob`/`minimatch`. Siguen zod 3.25.76, vitest 4.1.10 y
+    vite 8.1.5. Para `next@16.4.6` y `react@19.2.4` la base de npm sigue en cero. La API de avisos de GitHub respondió 403: todo sale de la base de npm.
+- **Stack** (60 entradas: ADOPTAR 16 · PROBAR 20 · EVALUAR 19 · ESPERAR 5):
+  - nuevo: **Next 16.5 antes del parche de seguridad del 15-dic** (ADOPTAR, con fecha). Reemplaza a «Parche de seguridad 16.4.5», ya adoptado;
+    su historia queda dentro de la entrada nueva.
+  - nuevo: **Optimizador de imágenes en modo seguro** (EVALUAR; experimental en 16.5).
+  - salió: **Vercel Queues (beta pública)**, por el tope de 60: sin novedad en la semana y ya cubierta por Vercel Workflows (corre sobre ella) y por
+    Supabase Queues (`pgmq`), que el radar prefiere para la cola de SUNAT.
+  - Corregidos, mismo anillo: las llaves heredadas `anon`/`service_role` de Supabase se retiran «a inicios de 2027» según su guía (antes «a fines de
+    2026»); Cache Components suma en 16.5 la caché entre despliegues (`'use cache: remote'`); TypeScript 7.1 RC (2026-12-04); AI SDK 7.1; la próxima
+    especificación de MCP apunta al 2027-03-30; Temporal en la beta de Safari 27.3 (fuente secundaria). Versiones al día: supabase-js 2.120.0, CLI de
+    Supabase 3.5.0, Sentry 11.23.0, vitest 5.1.2, turbo 2.11.14, pnpm 12.26.0, knip 6.53.0.
+  - Postgres 18 sigue sin estar en Supabase hospedado (confirmado en su documentación el 2026-12-07); su Launch Week 16 corre del 7 al 11 de diciembre.
+- **Referentes** (53 patrones: ADOPTAR 20 · PROBAR 21 · EVALUAR 10 · ESPERAR 2):
+  - nuevo: **54 · Ensayar sin efecto antes de aplicar un cambio en lote** (PROBAR, ahora; Linear Automations, 3-dic): la misma función con un modo
+    ensayo que muestra qué filas cambiarían y su efecto, sin escribir. Para la rebaja en lote, el mín/máx por categoría y los traslados propuestos.
+  - ↑ **50 · Código de producto SUNAT por categoría**, de PROBAR a ADOPTAR (solo guardar el código por categoría, sin enviarlo a Lucode): quedan 25
+    días para el 1-ene-2027 y no apareció prórroga; el rechazo reemplaza a las observaciones desde el 25-nov (fuente secundaria). Que viaje en el
+    comprobante sigue esperando al contador, a Lucode y a Felipe.
+  - Corregidos, mismo anillo: 1, 5 y 22 (Square: pedido automático al proveedor, etiquetas desde el equipo de mano para todos el 8-dic, Squaremates
+    con preguntas en lenguaje natural), 10 (un error abierto de Odoo 20 al descontar stock en lote al cerrar la sesión: cada venta, su movimiento),
+    15 (sorteo de boletas con DNI de SUNAT, nov-2026 a ene-2027), 23 (conectores MCP limitados por rol en Linear y NetSuite), 25 (7 días para
+    comunicar una baja desde 2027), 27 (terminó la gracia de la guía de remisión), 41 y 53.
+- **Lo que se vio en producción** (últimos 7 días, solo lectura):
+  - **Tienda (Vercel):** los fallos por leer la hora durante el prerender siguen subiendo: **unos catorce mil en la semana** (más de doce mil en la
+    ficha de prenda y unos dos mil en «arma tu look»), más unas decenas de `fetch` rechazados al terminar el prerender. `ensureStatic` sigue en ADOPTAR
+    por eso. Además, unas decenas de fallos por el tope de conexiones del usuario de la tienda y tiempos agotados del probador: ninguna novedad del
+    stack los arregla.
+  - **ERP (Vercel):** sigue dominando el refresco de sesión vencido en el `proxy` (ruido). Nuevo desde el 27-nov: una tarea programada diaria de
+    empresas falla cada día por un permiso de función que le falta; además la consulta diaria a SIRE vuelve rechazada, el vigía de invariantes repite
+    una regla leve y quedan unos pocos tiempos agotados en Ventas sin registrar. Son arreglos del ERP, no del radar.
+  - **ERP (Sentry):** lo más frecuente son cortes hacia el servicio local de impresión de la sede en Etiquetas de precio (unas 650 veces) y peticiones
+    canceladas en Vender ▸ Historial (unas 430, desde el 30-nov), más cortes de red en Caja. Ninguna novedad del stack los arregla. La tienda sigue
+    sin proyecto propio en Sentry.
+  - **Configuración:** Node 24.x en el ERP y en la tienda; Postgres 17.6 en producción; el asesor de salud de Supabase no marca nada.
+  - Ninguna propuesta del tablero de innovación pasa a `vencida` esta semana (ninguna dependía del 50 ni de Next 16.5).
+- **Límites:** desde esta sesión no abrieron nextjs.org, supabase.com, vercel.com, react.dev, postgresql.org, changelog.shopify.com, squareup.com ni
+  linear.app, y la API de avisos de GitHub y OSV respondieron 403; lo de ahí viene del resumen del buscador y está marcado en cada entrada.
 
 ### 2026-11-23
 Refresco semanal (rutina del lunes): dos investigaciones en paralelo limitadas a lo publicado desde el 2026-11-16, más una mirada de solo lectura a

@@ -192,7 +192,7 @@ es de este módulo es **la dependencia**, y por eso va escrita acá.
 | **Vendido en el mes por sede** (D-52 ①) | `finanzas-nucleo.ts:85` | lo mismo, acotado por `mesLimaUTC(anio, mes)` (`finanzas-nucleo.ts:14`) | El mes es **calendario de Lima (UTC−5)**, no "últimos 30 días". Eso está bien hecho acá y mal hecho en `lib/finanzas.ts:145`, que sigue siendo rodante. |
 | **Qué se está quedando** (D-52 ②) | `inteligencia.ts:117` + `app/(app)/page.tsx:38` | `stock.ultima_venta` | Es el más frágil de los tres números de D-52: hoy cuelga entero de una columna que producción empezó a escribir recién el 2026-09-09. |
 | **Efectivo y caja** (D-52 ③) | `finanzas-nucleo.ts:121-171` | `ajustes_efectivo.monto` + `ventas.monto_total` con `metodo_pago='efectivo'` − `gastos.total` con `metodo_pago='efectivo'` − `depositos_bancarios.monto` | En producción `ajustes_efectivo`, `gastos` y `depositos_bancarios` tienen **0 filas**: el teórico es hoy la suma de 2 ventas y nada más. |
-| **Costo de lo vendido (COGS)** | `finanzas-nucleo.ts:88` y `contabilidad.ts:138` | `variantes.costo` **de hoy** × cantidad vendida en el mes | Un solo costo por variante, el nuevo pisa al viejo. Cerrar marzo hoy da otro número que el que dio en abril. Ver hueco 4 y D-45. |
+| **Costo de lo vendido (COGS)** | `finanzas-nucleo.ts:88` y `contabilidad.ts:138` | `variantes.costo` **de hoy** × cantidad vendida en el mes | **Resuelto el 2026-09-16 (D-45 cerrada, ADR-0067):** el costo es un promedio ponderado y el costo de lo vendido se sella en la venta (`venta_items.costo_unitario`, ADR-0198); las dos columnas de la izquierda describen cómo se calculaba el 2026-09-12. ~~Un solo costo por variante, el nuevo pisa al viejo. Cerrar marzo hoy da otro número que el que dio en abril. Ver hueco 4 y D-45.~~ Ver hueco 4. |
 | **Margen bruto** | `finanzas-nucleo.ts:98` y `contabilidad.ts:153` | ventas − costo − mermas | Dos fórmulas distintas en dos pantallas: `/finanzas` compara ventas **con IGV** contra costos; `/finanzas/balances` divide las ventas entre 1.18 antes. Ver hueco 7. |
 | **Comparativo año contra año** | `finanzas-nucleo.ts:185-231` | `ventas_historicas_mensuales.monto` **+** `ventas.monto_total` del mismo mes | Se **suman**, no se pisan (`finanzas-nucleo.ts:174-177`). Sembrar a mano un mes que el sistema ya registró lo duplica en silencio. Ver hueco 8. |
 | **Patrimonio neto** | `finanzas-nucleo.ts:248-286` | efectivo teórico + `stock.cantidad × variantes.costo` + `patrimonio_items` | `activos_fijos` (39 filas reales en producción) **no entra**. Ver hueco 9. |
@@ -346,8 +346,16 @@ el comparativo empieza en el mes en que arrancó el ERP y ya no hay con qué com
    (`finanzas-nucleo.ts:57`) y para el sello de `ultima_venta`
    (`unificacion/27:197`), y la prenda empieza a verse muerta mientras se vende bien.
 
-4. **Un solo costo por variante, y el nuevo pisa al viejo — el margen del pasado
-   cambia solo (D-45).** `variantes.costo` es un `numeric(12,2)` único
+4. ~~**Un solo costo por variante, y el nuevo pisa al viejo — el margen del pasado
+   cambia solo (D-45).**~~ — **resuelto el 2026-09-16 (D-45 cerrada, ADR-0067; verificado
+   contra el repo el 2026-12-04).** `variantes.costo` es un promedio ponderado que recalcula
+   `fn_recalcular_costo_variante` en cada compra, recepción y cierre de producción: ya no lo
+   sobreescribe `cerrar_produccion`, le entrega su costo a la función. El costo de lo
+   vendido se sella en la venta (`venta_items.costo_unitario`) y el estado de resultados de
+   un mes cerrado se congela (ADR-0198). Lo vendido antes del 2026-09-16 no se recalculó
+   hacia atrás. Queda abierta, y es del contador, otra pregunta: qué entra al costo
+   (`10-ROADMAP-DATOS.md`, «Abierta · qué entra al costo del inventario»).
+   *Texto original, conservado como quedó el 2026-09-12:* `variantes.costo` es un `numeric(12,2)` único
    (`0001_init.sql:57`). Lo sobreescriben `cerrar_produccion`
    (`unificacion/09_funciones_produccion.sql:157`,
    `unificacion/11_produccion_material_etapas.sql:93`), `registrar_orden_produccion`
@@ -479,9 +487,11 @@ el comparativo empieza en el mes en que arrancó el ERP y ya no hay con qué com
   más frágil (huecos 1 y 2) y el ③ está vacío en producción por falta de datos.
 - **D-44** — los descuentos no se registran. Hueco 5: es la mitad de por qué el margen
   está sucio.
-- **D-45** (⏳ abierta) — un solo costo por prenda, el nuevo pisa al viejo. Hueco 4: la
-  otra mitad. Mientras no se decida el método de costeo con el contador, ningún margen
-  histórico de este módulo es reproducible.
+- **D-45** (✅ cerrada el 2026-09-16, ADR-0067) — ~~un solo costo por prenda, el nuevo
+  pisa al viejo. Hueco 4: la otra mitad. Mientras no se decida el método de costeo con el
+  contador, ningún margen histórico de este módulo es reproducible.~~ El costo es un
+  promedio ponderado y el de lo vendido se sella en la venta: hueco 4, resuelto. Sigue
+  abierta, y es del contador, la pregunta de qué entra al costo (`10-ROADMAP-DATOS.md`).
 - **D-16** — cada tabla lleva marcado en qué base existe. `ventas_historicas_mensuales`
   existe en las dos, con FK, policy y motor de rol distintos.
 - **D-12** — los cuatro niveles de permiso. En este módulo hoy solo hay dos, y el Líder
