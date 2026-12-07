@@ -417,8 +417,8 @@ quedaba bajo un nombre que no decía qué era.
 ### Lo que NO cambia
 
 No cambian el resultado del mes, el margen, el total de gastos de la base ni la nota «Para no perder hacía falta vender…», que cuenta los
-sobrantes igual que cuando estaban en «Otros gastos». Lo que sí cambia es el total de «Otros gastos» del informe: sube lo que antes le
-restaban los sobrantes, y la línea nueva suma lo mismo.
+sobrantes igual que cuando estaban en «Otros gastos» (esto último lo cambió el mismo día la actualización 2026-12-07 c). Lo que sí cambia es
+el total de «Otros gastos» del informe: sube lo que antes le restaban los sobrantes, y la línea nueva suma lo mismo.
 
 ### Cómo se verificó
 
@@ -428,3 +428,65 @@ Después, en local, una página de prueba (no se subió) dibujó el informe y la
 la línea nueva sale justo después y «Otros gastos» ya no queda en negativo. El resultado y la nota no cambian. Con cifras inventadas, la
 misma página pasó por los medidores de `/milimetro` a 1440 px en claro y oscuro y a 375 px: 0 graves, y la nota larga, que se acortó. No
 hay migración, así que producción no se toca.
+
+## Actualización 2026-12-07 (c) · «Cuánto hay que vender» no cuenta las prendas que aparecieron
+
+### El problema primero
+
+«Cuánto hay que vender para no perder» sale de una sola cuenta, los gastos ÷ el margen %, y se dice en tres pantallas de Finanzas:
+
+- el Resumen, que dice cuánto hay que vender para pagar el mes;
+- «¿Qué pasa si…?», que lo dice tienda por tienda;
+- Ganancias y pérdidas, en su nota al pie y en sus recomendaciones.
+
+Todas tomaban los gastos de la base, que traen restadas las prendas que aparecieron (la 6959, actualización b). Pero esas prendas pasan una
+vez y no traen plata. Un mes con sobrantes grandes mostraba una venta necesaria más baja que la de un mes normal con los mismos gastos, y
+quien la tomara como la meta de cada mes se quedaba corto.
+
+### Lo que se decidió
+
+- **DECIDÍ:** «cuánto hay que vender» cuenta los gastos sin las prendas que aparecieron, en las tres pantallas (Felipe 2026-12-07: «Sí,
+  déjalas fuera» y, para el alcance, «En las tres»).
+  - **Dónde vive.** La regla está en un solo lugar: `puntoDeEquilibrio`, en `lib/resultados-reglas.ts`, les devuelve a los gastos lo que
+    apareció (`prendasQueAparecieron`, que lee la 6959 del detalle de gastos).
+  - **Quién la usa.** El Resumen (`equilibrio`, `equilibrioMes` y `ventaParaElMesEntero`), «¿Qué pasa si…?» (`utilidadConCambios`) y las
+    recomendaciones de Ganancias y pérdidas (`ventaQueCubre`). Esta última tenía su propia cuenta y ahora llama a la regla.
+  - **La nota de un mes cerrado.** `notaDeGanancias` hace la misma cuenta con los montos de la cascada, sin la línea de las prendas que
+    aparecieron. Una prueba vigila que diga lo mismo que `puntoDeEquilibrio`.
+  - **Cuándo no hay con qué medir.** `motivoSinEquilibrio` tampoco las cuenta: si solo hubo prendas que aparecieron, no hay con qué medir; si
+    hubo gastos reales, aunque sean menores que lo que apareció, sí.
+- **DESCARTÉ:**
+  - Cambiar solo la nota, que fue lo primero que se preguntó: para un mismo mes, la nota y el Resumen habrían dado dos cifras distintas a la
+    misma pregunta.
+  - Sacarlas en la base (`fn_estado_resultados`): el resultado sí debe contarlas, porque pasaron, y además tocaba producción.
+- **SE ROMPE SI:**
+  - Una fila armada a mano llega a `puntoDeEquilibrio` sin su `detalleGastos`, como le pasaba a «¿Qué pasa si…?» antes de este cambio:
+    vuelve a contarlas sin avisar. Por eso las dos filas que se arman a mano (la de `utilidadConCambios` y la de la sede en
+    `recomendacionesGanamos`) lo pasan, cada una con su prueba.
+  - La 6959 pasa a la 759: `CUENTA_SOBRANTES`, que ahora vive en `lib/resultados-reglas.ts`, cambia en el mismo PR.
+- **Las diferencias de caja (6599) siguen como estaban:** un sobrante de caja sobre gastos reales sigue bajando lo que hay que vender
+  (auditoría v3 del Resumen). No se preguntó por ellas.
+
+### Lo que NO cambia
+
+- **Todo lo que pasó sigue contándolas:** el resultado del mes, el margen, lo que pierde cada sede y la línea «Prendas que aparecieron».
+- **Un mes sin prendas que aparecieron** dice lo mismo que antes.
+- **Un mes con ellas:** vender la cifra nueva deja un poco de ganancia, no cero, porque es la cifra de un mes normal.
+- **La base de cada pantalla:** cada una la sigue diciendo como antes, con IGV o sin IGV.
+
+### Cómo se verificó
+
+- **Primero, un commit que no cambia ninguna cifra.** Llevó la 6959 y la cuenta de lo que apareció de `ganamos-reglas.ts` a
+  `resultados-reglas.ts`.
+- **Después, las pruebas.** Cada una falló antes del cambio:
+
+  | Archivo | Qué daba | Qué debe dar |
+  |---|---|---|
+  | `resultados-reglas.test.ts` | 8,200 | 10,000 |
+  | `resumen-finanzas-reglas.test.ts` | 600, y «sin gastos» habiendo gastos reales | 800 |
+  | `equilibrio-mes-reglas.test.ts` | 20,000 y 15,000 | 24,000 y 16,000 |
+  | `flujo-caja-reglas.test.ts` | un equilibrio de la tienda más bajo | el de la tienda sin ellas |
+  | `estados-ganancias.test.ts` | una nota de 14,100 | 19,400 |
+  | `ganamos-reglas.test.ts` | una recomendación de 15,100 | 17,000 |
+
+- **Producción.** No hay migración, así que no se toca.

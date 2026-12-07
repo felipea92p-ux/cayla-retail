@@ -13,7 +13,7 @@ import { metaConIgv, ventaParaDecir } from "./igv-ventas-reglas";
 import type { FilaCascada } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { TramoCascada } from "./pulso-reglas";
-import { CUENTA_SOBRANTES, prendasQueAparecieron, type CampanaFila, type FilaER } from "./resultados-reglas";
+import { CUENTA_SOBRANTES, prendasQueAparecieron, puntoDeEquilibrio, type CampanaFila, type FilaER } from "./resultados-reglas";
 
 /** Desde cuánto un desvío contra lo planeado merece decirse: lo que se mira de un presupuesto son los desvíos grandes. */
 export const DESVIO_QUE_IMPORTA = 0.1;
@@ -199,7 +199,7 @@ export function filasConMeta(filas: readonly FilaCascada[], m: ReturnType<typeof
 }
 
 /** Lo que dejó cada sede (sin CAYLA, que es la suma): de la que más deja a la que menos. */
-export type DejaSede = { clave: ClaveSede; nombre: string; color: ColorSede; resultado: number; ventas: number; margen: number } & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>;
+export type DejaSede = { clave: ClaveSede; nombre: string; color: ColorSede; resultado: number; ventas: number; margen: number } & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv" | "detalleGastos">>;
 export function porSede(filas: readonly FilaER[]): DejaSede[] {
   return filas
     .filter((f) => f.unidad !== "consolidado")
@@ -212,6 +212,8 @@ export function porSede(filas: readonly FilaER[]): DejaSede[] {
       margen: f.margen,
       igvCobrado: f.igvCobrado,
       claureSinIgv: f.claureSinIgv,
+      // Para que «necesita vender» no cuente las prendas que aparecieron (`ventaQueCubre`).
+      detalleGastos: f.detalleGastos,
     }))
     .filter((s) => s.clave)
     .sort((a, b) => b.resultado - a.resultado);
@@ -249,11 +251,11 @@ export function campanasDelMes(campanas: readonly CampanaFila[], mes: string): C
 /**
  * Cuánto hay que vender para cubrir los gastos de las fechas que se miran, con su margen de hoy: es «al mes» solo en un mes ya terminado. `null` sin margen.
  * Con IGV si la fila lo trae: el margen se calcula sin IGV y se convierte antes de redondear, o la centena se correría (tarea 19).
+ * Es `puntoDeEquilibrio`, la regla del Resumen: los gastos son lo que el margen no alcanzó a cubrir, sin las prendas que aparecieron (Felipe 2026-12-07).
  */
-export function ventaQueCubre(f: Pick<FilaER, "ventas" | "margen" | "resultado"> & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>): number | null {
-  if (f.ventas <= 0 || f.margen <= 0) return null;
-  const gastos = f.margen - f.resultado;
-  return Math.ceil((gastos / (f.margen / f.ventas)) * ventaParaDecir(f).factor / 100) * 100;
+export function ventaQueCubre(f: Pick<FilaER, "ventas" | "margen" | "resultado"> & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv" | "detalleGastos">>): number | null {
+  const eq = puntoDeEquilibrio({ ventas: f.ventas, margen: f.margen, gastos: f.margen - f.resultado, detalleGastos: f.detalleGastos });
+  return eq ? Math.ceil((eq.ventas * ventaParaDecir(f).factor) / 100) * 100 : null;
 }
 
 export type Recomendacion = {
@@ -301,7 +303,7 @@ export function recomendacionesGanamos({
   const pierden: DejaSede[] = sedes
     ? sedes.filter((s) => s.resultado < 0 && s.ventas > 0)
     : fila && fila.resultado < 0 && fila.ventas > 0
-      ? [{ clave: "", nombre: fila.nombre, color: "otra", resultado: fila.resultado, ventas: fila.ventas, margen: fila.margen, igvCobrado: fila.igvCobrado, claureSinIgv: fila.claureSinIgv }]
+      ? [{ clave: "", nombre: fila.nombre, color: "otra", resultado: fila.resultado, ventas: fila.ventas, margen: fila.margen, igvCobrado: fila.igvCobrado, claureSinIgv: fila.claureSinIgv, detalleGastos: fila.detalleGastos }]
       : [];
   // De la que más pierde a la que menos: `porSede` viene al revés, y el corte dejaba fuera a la peor.
   for (const s of [...pierden].sort((a, b) => a.resultado - b.resultado).slice(0, 2)) {

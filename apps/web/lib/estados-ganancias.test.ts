@@ -5,7 +5,7 @@ import { chipContraAnterior, textoDeVerMas } from "./estados-partes";
 import { franjaDelPeriodo, geometriaDeLinea } from "./estados-linea";
 import { periodoDe } from "./estados-periodo";
 import { solesCentimos, soles as solesEntero } from "./flujo-caja-reglas";
-import type { FilaER } from "./resultados-reglas";
+import { puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
 
 const HOY = "2026-11-05";
 const fila = (o: Partial<FilaER> = {}): FilaER => ({
@@ -318,12 +318,17 @@ describe("las prendas que aparecieron", () => {
     expect(p.find((x) => x.clave === "otros")).toMatchObject({ nombre: "Otros gastos", cifra: 500 });
   });
 
-  it("cuánto hacía falta vender para no perder no cambia por llevarlos aparte", () => {
-    const perdida = { ventas: 5000, costo: 4000, fletes: 100, mermas: 50, resultado: -1550 };
-    const aparte = lecturaDeGanancias(conSobrantes(perdida), null, OCT).nota;
-    const enOtros = lecturaDeGanancias(fila({ ...perdida, detalleGastos: [...fila().detalleGastos, { ...SOBRANTE, cuenta: "659" }] }), null, OCT).nota;
-    expect(aparte).toBe(enOtros);
-    expect(aparte).toContain(solesCentimos(14100));
+  // Felipe 2026-12-07: no se repiten cada mes; contadas, la cifra saldría más baja que la de un mes normal.
+  it("cuánto hacía falta vender para no perder no las cuenta: dice lo mismo que el mes sin ellas", () => {
+    // 3,300 de gastos de verdad y 850 de margen. Las 900 que aparecieron dejan la pérdida en 1,550, pero hacía falta vender lo mismo.
+    const perdida = { ventas: 5000, costo: 4000, fletes: 100, mermas: 50, margen: 850 };
+    const conEllas = conSobrantes({ ...perdida, gastos: 2400, resultado: -1550 });
+    const sinEllas = fila({ ...perdida, gastos: 3300, resultado: -2450 });
+    const nota = lecturaDeGanancias(conEllas, null, OCT).nota;
+    expect(nota).toBe(lecturaDeGanancias(sinEllas, null, OCT).nota);
+    expect(nota).toContain(solesCentimos(19400));
+    // Es la misma regla del Resumen y de «¿Qué pasa si…?», dicha a la centena.
+    expect(nota).toContain(solesCentimos(Math.round(puntoDeEquilibrio(conEllas)!.ventas / 100) * 100));
   });
 });
 

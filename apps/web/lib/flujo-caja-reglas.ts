@@ -686,7 +686,8 @@ export function utilidadConCambios(
     .filter((f) => f.unidad !== "consolidado")
     .map((f) => {
       const d = aplicar(f, p, alquilerBase);
-      const eq = f.unidad === "tienda" ? puntoDeEquilibrio({ ventas: d.ventas, margen: d.ventas - d.costo - d.fletes - d.mermas, gastos: d.gastos }) : null;
+      // Con su `detalleGastos`: sin él, las prendas que aparecieron en el mes de partida bajarían lo que hay que vender.
+      const eq = f.unidad === "tienda" ? puntoDeEquilibrio({ ventas: d.ventas, margen: d.ventas - d.costo - d.fletes - d.mermas, gastos: d.gastos, detalleGastos: f.detalleGastos }) : null;
       return {
         ubicacionId: f.ubicacionId,
         unidad: f.unidad,

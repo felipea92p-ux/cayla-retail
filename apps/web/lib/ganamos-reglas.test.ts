@@ -243,6 +243,19 @@ describe("recomendacionesGanamos", () => {
     expect(r.texto.replace(/\s/g, " ")).toBe("Para cubrir lo que cuesta tenerla abierta necesita vender S/ 2,400 al mes; este mes vendió S/ 1,180, con IGV y sin lo de CLAURE.");
     expect(r.texto).not.toContain("1,770");
   });
+  it("las prendas que aparecieron no bajan lo que necesita vender al mes, mirando CAYLA o la sede (Felipe 2026-12-07)", () => {
+    // Lima pierde 1,450 porque aparecieron 900: sin ellas perdía 2,350, y eso es lo que cuesta tenerla abierta.
+    // 5,700 + 2,350 = 8,050 de gastos ÷ 47.5 % = 16,947.37 → S/ 17,000 (con ellas habría dicho S/ 15,100).
+    const lima = fila({ unidad: "tienda", ubicacionId: "u-lim", nombre: "Tienda Lima", ventas: 12000, margen: 5700, resultado: -1450, detalleGastos: [{ cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -900 }] });
+    expect(ventaQueCubre(lima)).toBe(17000);
+    const dice = "Para cubrir lo que cuesta tenerla abierta necesita vender S/ 17,000 al mes; este mes vendió S/ 12,000, sin IGV.";
+    const deCayla = recomendacionesGanamos({ fila: fila({}), sedes: porSede([lima]), tramos: [], meta: null, campanas: [], enCurso: false, href })[0]!;
+    // Lo que pierde sí las cuenta: es lo que pasó.
+    expect(deCayla.titulo.replace(/\s/g, " ")).toBe("Tienda Lima pierde S/ 1,450");
+    expect(deCayla.texto.replace(/\s/g, " ")).toBe(dice);
+    const deLaSede = recomendacionesGanamos({ fila: lima, sedes: null, tramos: [], meta: null, campanas: [], enCurso: false, href })[0]!;
+    expect(deLaSede.texto.replace(/\s/g, " ")).toBe(dice);
+  });
   it("otras fechas: ninguna cifra mensual", () => {
     expect(recomendacionesGanamos({ fila: fila({}), sedes, tramos, meta: null, campanas: [], enCurso: false, unMes: false, href })[0]!.texto).toBe("En estas fechas, sus gastos pasan lo que deja la venta.");
   });

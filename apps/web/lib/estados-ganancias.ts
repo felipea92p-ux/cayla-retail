@@ -233,7 +233,7 @@ const QUE_NO_VENDE: Partial<Record<FilaER["unidad"], string>> = {
 
 /** La nota al pie: la razón de la cifra, en una línea. */
 function notaDeGanancias(actual: MontosDeGanancias, antes: MontosDeGanancias | null, anterior: string, ventaDelMes?: number | null): string | null {
-  const { ventas: v, mercaderia, sobrantes, sueldos, local, otros, resultado } = actual;
+  const { ventas: v, mercaderia, sueldos, local, otros, resultado } = actual;
   if (v <= 0) return null;
   // «Cuánto hay que vender» y lo vendido van juntos y con IGV (tarea 19): es lo de CAYLA, así que en Lima no es la fila «Vendiste con IGV», y la frase dice por qué. Lo que compara contra el
   // costo o reparte lo vendido sigue sin IGV: con IGV, la venta parecería mayor que el costo.
@@ -244,8 +244,9 @@ function notaDeGanancias(actual: MontosDeGanancias, antes: MontosDeGanancias | n
     if (margen <= 0) return `Lo que costó la mercadería ya pasa lo que vendiste: ${solesCentimos(mercaderia)} contra ${solesCentimos(v)}, sin IGV.`;
     // Mes en curso: los gastos de los días que van no dicen cuánto cuesta el mes (ADR-0621).
     if (ventaDelMes !== undefined) return ventaDelMes === null ? `Llevas ${dicho}, en lo que va del mes.` : `Para cubrir el mes entero hacen falta unos ${solesCentimos(ventaDelMes)} y llevas ${dicho}.`;
-    // Se convierte antes de redondear, o la centena se correría. Las prendas que aparecieron cuentan como cuando iban en «Otros gastos»: son de este período.
-    const cubre = Math.round((((sueldos + local + otros + sobrantes) / margen) * venta.factor) / 100) * 100;
+    // Se convierte antes de redondear, o la centena se correría. Sin las prendas que aparecieron: no se repiten cada mes (Felipe 2026-12-07). Es
+    // `puntoDeEquilibrio`, la regla del Resumen y de «¿Qué pasa si…?», con los montos de la cascada; una prueba vigila que digan lo mismo.
+    const cubre = Math.round((((sueldos + local + otros) / margen) * venta.factor) / 100) * 100;
     return `Para no perder hacía falta vender unos ${solesCentimos(cubre)} y vendiste ${dicho}.`;
   }
   if (resultado > v) return null;
