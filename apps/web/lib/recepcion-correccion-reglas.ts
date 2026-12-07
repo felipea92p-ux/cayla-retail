@@ -2,7 +2,7 @@
 // De 224 tandas se habían deshecho 16: casi siempre por la talla, el color o la plata, y quien corregía volvía a repartir todo desde cero y escribía «mal».
 // Ahora se elige qué quedó mal con un toque y la tabla vuelve como estaba. Lógica pura: la base sigue siendo `corregir_salida` y `llevar_al_stock_ahora`.
 
-import type { VarianteSeparada } from "./recepcion-conteo-reglas";
+import { costoComoTexto, type VarianteSeparada } from "./recepcion-conteo-reglas";
 import type { PrendaRecepcion, TallaDeLaCategoria } from "./recepcion-envio-reglas";
 import type { LineaDeSalida } from "./recepcion-salida-reglas";
 import { borradorDeTallas, type BorradorTallas } from "./recepcion-tallas-reglas";
@@ -45,6 +45,16 @@ export function destinoDeLaCorreccion(que: QueQuedoMal, habiaMas = false): "tabl
  */
 export function seGuardaAlVolver(que: QueQuedoMal): boolean {
   return que === "precio";
+}
+
+/**
+ * El costo que la base soltó al deshacer por «Precio o costo» (ADR-0735 act. 2026-12-07), para decirlo en la confirmación y ofrecerlo: si lo malo era solo el precio de venta,
+ * se usa con un toque. `antes`: lo que la confirmación proponía antes de deshacer (`undefined`: no se viene de corregir); `propone`: lo que propone ya releído; `casilla`:
+ * lo que dice el campo. `null`: nada que decir (no cambió, no había, o la persona ya escribió).
+ */
+export function costoQueSeSolto(antes: number | null | undefined, propone: string, casilla: string): number | null {
+  if (antes == null || casilla.trim() !== propone.trim() || costoComoTexto(antes) === propone.trim()) return null;
+  return antes;
 }
 
 /** Con la talla o el color mal puestos el total está bien: solo se mueven de casilla. Ahí el pie de la tabla no ofrece cambiar lo contado (la prueba a ciegas casi lo cambia de 3 a 6). */

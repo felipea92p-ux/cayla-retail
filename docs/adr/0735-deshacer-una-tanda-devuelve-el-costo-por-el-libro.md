@@ -111,6 +111,42 @@ select to_regprocedure('retail.fn_devolver_costo_de_tanda(uuid,uuid,integer,uuid
 - **Pegado el 2026-12-05, ≈ 10:00 (hora de Lima), por el conector de Supabase, a pedido de Felipe.** Una sola transacción: el contenido ejecutable del archivo (sin su encabezado ni el bloque «Cómo se deshace», que son comentarios) más una guardia de solo lectura al final que revierte todo si las huellas no son las de la prueba hecha en la copia privada. El conector recibe el texto, no el archivo; la guardia es lo que asegura que no difiere ni una letra. Antes, una sonda de solo lectura: el ancla de `corregir_salida` aparecía una sola vez, nada estaba parchado, las dos funciones nuevas no existían y las 24 columnas que usan existen. Después: `t | t | t`, las cuatro huellas de las funciones iguales a las de la copia privada, y las tres funciones internas sin permiso de ejecución para `anon` ni `authenticated`.
 - **Cuidado: no repegar las dos migraciones anteriores que redefinen estas funciones.** `20261104005000_salida_anticipada_de_un_modelo.sql` (define `corregir_salida` entera, con su `update` propio del costo) y `20261105213000_revertir_cierre_restaura_el_costo.sql` (define `fn_revertir_costo_del_cierre` entera) usan `create or replace` con el cuerpo de antes: pegarlas después de esta devuelve la función a la versión vieja, sin ningún error, y el costo vuelve a quedar sin rastro en el libro. Se arregla pegando otra vez `20261204205000` (se puede repetir). La deriva diaria, que compara producción con lo que arma el CI, lo marcaría en rojo, pero recién al día siguiente. Pegar `20261105213000` solo sirve a propósito: es el paso 2 del camino de vuelta.
 
+## Actualización 2026-12-07 · El costo que el envío tenía guardado
+
+**El hueco que quedaba.** Deshacer devolvía el costo de la ficha, pero no el que «Llevar al stock» guarda en el envío (`despacho_conteos.costos_prendas`). La tanda siguiente en la que nadie escribía costo entraba con el descartado, y la hoja de cerrar el envío lo traía escrito y se lo ponía a todas las unidades. En producción, de 16 veces que se volvió a llevar tras deshacer, 13 lo reusaron sin escribirlo; no se vio ninguno mal puesto.
+
+DECIDÍ (negocio, 2026-12-07): al deshacer **por «Precio o costo»**, el costo con el que entró la tanda deja de estar guardado y vuelve el de antes (o ninguno). Por talla, color o cantidad se conserva.
+DESCARTÉ: (1) soltarlo siempre: cada corrección de talla obligaba a escribir el costo otra vez; (2) dejarlo y avisar en la pantalla: la única defensa era que alguien leyera el aviso.
+SE ROMPE SI: lo que estaba mal era el costo y se elige otro motivo (se queda guardado, como antes), o cambia el texto del botón «Precio o costo» sin cambiar la comparación en `corregir_salida` (la regla deja de activarse, sin error).
+
+**Cómo queda** (`20261207204000`). Para devolver «el de antes» hay que haberlo anotado: `despacho_conteos.costos_reemplazados` guarda qué reemplazó cada costo escrito (`{"<producto_id>|<costo nuevo>": <anterior>}`). `llevar_al_stock_ahora` lo anota; `corregir_salida`, solo con ese motivo, llama a `fn_envio_soltar_costo_de_tanda` (interna), que toma los costos con los que de verdad entró la tanda (sus recibidos), suelta también el guardado por talla y color, respeta un costo escrito después y reencadena para que uno descartado no vuelva. Una columna y no un cálculo sobre las tandas: el «de antes» puede haberlo dejado otra pantalla, que no escribe tandas.
+
+**La pantalla** (va con la migración, sobre la de corregir). Al volver de «Precio o costo», si la base soltó el costo la hoja lo dice bajo la caja, «Habían entrado a S/ X. Usar ese costo», y con la caja vacía la guía lo pide («Sin elegir: El costo»). No lo exige, porque puede llegar con la factura: donde ya era obligatorio (envío con guía, modelo que no venía en ella) sigue siéndolo. Quien corrigió solo el precio de venta lo recupera con un toque. Vale también para quien no ve el dinero de Compras: con «Recibir» alcanza para poner el costo (ADR-0393). Publicada antes de pegar el SQL no cambia nada, porque la línea solo sale si el costo propuesto cambió.
+
+DECIDÍ: ofrecer el costo anterior en la confirmación que vuelve de corregir.
+DESCARTÉ: (1) hacerlo obligatorio: frenaría a quien todavía no tiene la factura; (2) que la lista de lo que salió traiga el costo de cada tanda: pide cambiar la base y mostrar dinero en un lugar más.
+SE ROMPE SI: se cierra esa confirmación sin llevar y se vuelve a abrir desde la tarjeta: la línea ya no sale (la caja sigue sin el costo descartado); y un modelo repartido en varias líneas de la guía puede no mostrarla.
+
+**Límites.** Una tanda llevada antes de pegar la migración no tiene anotado qué reemplazó: al deshacerla por ese motivo el costo se suelta y la caja sale sin él. No toca el precio de venta cambiado en la misma hoja.
+
+**Pruebas.** `pnpm pruebas:costo-descartado-al-deshacer` (12 casos, en la tanda de Postgres del CI); de los 11 primeros, contra la base de antes fallan 7, y quitando a mano cada una de las seis piezas de la migración algún caso se pone rojo. El 12.º comprueba que quien solo tiene «Recibir» deshace y vuelve a poner el costo (se pone rojo si se le quita ese permiso). La regla de la línea, en `recepcion-correccion-reglas.test.ts`; la hoja se probó en la app contra un Postgres desechable. Repegar `20261104005000` borra este parche junto con el de arriba: se arregla pegando otra vez `20261204205000` y `20261207204000`.
+
+**Producción.** Sin pegar (2026-12-07). Se pega antes de fusionar: la pantalla que manda ese motivo (la de «Corregir») ya está en `main`, y lo que este cambio le suma a la hoja solo aparece cuando la base ya soltó el costo; sin esa línea, la hoja publicada muestra el costo de antes, el de la factura o la caja vacía. Es una sola parte, repetible, sin políticas ni disparadores; la web publicada no cambia mientras el motivo no sea exactamente «Precio o costo». Sonda de solo lectura ese día: las dos funciones que parcha son idénticas, letra por letra, a las de la base donde se probó; ensayados el pegado repetido y la vuelta, que deja las dos como estaban.
+
+## Actualización 2026-12-07 (b) · Lo que se escribe al llevar manda sobre el costo de la talla
+
+**El hueco.** Al cerrar un envío se puede poner un costo por talla y color (`costos_prendas = {variante_id: costo}`, 20261028234000). Si el envío se reabre, ese costo sigue guardado y manda sobre el de la prenda, que es el único que escribe «Llevar al stock»: se escribía S/ 25 y la S entraba a S/ 40, sin aviso, y su ficha quedaba así (reproducido en un Postgres desechable). En producción, ese día (solo lectura): ningún envío tenía costo por talla, hubo una sola reapertura y ninguna tanda afectada. No había hecho daño todavía.
+
+DECIDÍ (negocio, 2026-12-07): **lo que se escribe al llevar manda**: las tallas de esa tanda entran a ese costo y pasa a ser el suyo; las que no salen conservan el suyo; sin escribir, todo como antes.
+DESCARTÉ: (1) que mande el de la talla y la hoja lo avise: desde ahí no se podría corregir y pedía cambiar la pantalla; (2) dejarlo: si pasa, no se nota.
+SE ROMPE SI: se deja la caja sin tocar creyendo que su número vale para todas (una talla con costo propio sigue con el suyo y la hoja no lo muestra), o se escribe un solo costo para una tanda de tallas que de verdad cuestan distinto.
+
+**Cómo queda** (`20261207215000`, encima de la de arriba). `llevar_al_stock_ahora`, con un costo escrito, reescribe el guardado de las tallas de la tanda que tenían uno propio (no inventa uno donde no había) y anota lo reemplazado en `costos_reemplazados`, ahora también por `variante_id`; `fn_envio_soltar_costo_de_tanda` trata igual el de la talla y el de la prenda. La web no cambia: la hoja ya manda el costo solo cuando alguien lo escribe.
+
+**Pruebas.** Casos T1–T9 de `pnpm pruebas:costo-descartado-al-deshacer` (21 en total); 7 fallaban sin la migración. Probado también sobre una base armada desde cero, pegando dos veces y con la vuelta (seguida de repegar `20261207204000`, deja las dos funciones como estaban).
+
+**Producción.** Sin pegar. Va después de `20261207204000` (se detiene si falta). Repegar `20261207204000` después de esta devuelve, sin error, la función que suelta a la versión anterior: se arregla repegando `20261207215000`.
+
 ## Pruebas
 
 `pnpm pruebas:costo-deshacer-salida` (`scripts/pruebas/costo_deshacer_salida.mjs`, 12 casos, en la tanda de Postgres del CI):
