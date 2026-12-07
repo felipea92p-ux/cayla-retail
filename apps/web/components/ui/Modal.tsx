@@ -9,6 +9,7 @@ import { useHojaAlCentro } from "@/components/ui/HojasAlCentro";
 import { useHojaArrastre } from "@/components/ui/useHojaArrastre";
 import { useHojaSobreElTeclado } from "@/components/ui/useHojaSobreElTeclado";
 import { useAtrasCierraLaHoja } from "@/components/ui/useAtrasCierraLaHoja";
+import { useFocoDeVuelta } from "@/components/ui/useFocoDeVuelta";
 import { CELULAR, ESCRITORIO } from "@/components/ui/useEnCelular";
 import { VeloDeHoja } from "@/components/ui/VeloDeHoja";
 import { useVidrioQueDoblaEn } from "@/components/ui/useVidrioQueDobla";
@@ -38,9 +39,10 @@ type Props = {
   /** Solo para una hoja con DISEÑO PROPIO (la vista rápida de un producto, Nueva orden de producción): un `max-w-*` a medida. Manda
       sobre `tamano` y lleva su `unificar-fijo` con el motivo (lo vigila `lib/unificar.test.ts`, familia `modal`). */
   ancho?: string;
-  /** A qué elemento devolver el foco al cerrar. Sin esto, Radix intenta volver al
-      trigger del diálogo — que estos modales controlados no tienen — y el foco cae al
-      `body`. Vender lo usa para que el escáner vuelva a estar listo tras cada modal. */
+  /** A qué elemento devolver el foco al cerrar, si NO es quien abrió la hoja. Sin esto, el foco vuelve solo a quien la abrió
+      (ADR-0736, `useFocoDeVuelta`): una pantalla nueva no hace nada. Es para otro destino: Vender lo usa para que el escáner
+      vuelva a estar listo tras cada modal; después de guardar, la fila siguiente. Si este elemento no toma el foco (no está, o
+      se deshabilitó), el foco vuelve a quien abrió. */
   alCerrarEnfocar?: RefObject<HTMLElement | null>;
   /** Escape, el velo y la ✕ no cierran mientras guarda algo sin token: cerrar y reabrir dejaría enviarlo dos veces. */
   bloqueado?: boolean;
@@ -128,6 +130,8 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
   const velo = useRef<HTMLDivElement>(null);
   // La llave de lo de atrás (fondoDeLaHoja.ts): solo la tiene la hoja que lo alejó.
   const fondo = useRef<symbol | null>(null);
+  // Recuerda, en este primer render, quién tenía el foco; al cerrar se lo devuelve (ADR-0736). `alCerrarEnfocar` sigue mandando.
+  const focoDeVuelta = useFocoDeVuelta(alCerrarEnfocar);
   // En el celular la hoja va pegada abajo: con el teclado abierto se apoya sobre él (la cámara no tiene campos).
   const contenedor = useHojaSobreElTeclado<HTMLDivElement>(variante !== "camara");
 
@@ -234,9 +238,10 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
     (el: HTMLDivElement | null) => {
       hoja.current = el;
       arrastre.enlazar(el);
+      focoDeVuelta.enlazar(el);
       setHojaMontada(el);
     },
-    [arrastre]
+    [arrastre, focoDeVuelta]
   );
   // Dentro de `<HojasAlCentro>` (hoy, Recibir), la hoja abre al centro y desde ahí solo crece hacia abajo (HojasAlCentro.tsx).
   const arribaAlCentro = useHojaAlCentro(deCara, hojaMontada);
@@ -313,22 +318,11 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
                   }
                 : undefined
             }
-            // Radix dispara esto al desmontar el diálogo; `preventDefault` evita que
-            // su default (enfocar el trigger) pise el foco que se pone acá.
-            // Si otra hoja se abrió en el lugar de esta (Vender: el ticket se cierra en el mismo instante en que
-            // abre «Venta registrada»), el foco ya está en ella y no se le quita: Radix corre esto un tick
-            // después, cuando la hoja nueva ya enfocó su botón, y devolverlo al escáner dejaba a Enter sin hoja.
-            onCloseAutoFocus={
-              alCerrarEnfocar
-                ? (e) => {
-                    e.preventDefault();
-                    const destino = alCerrarEnfocar.current;
-                    const otraHoja = document.activeElement instanceof HTMLElement ? document.activeElement.closest('[role="dialog"]') : null;
-                    if (otraHoja && destino && !otraHoja.contains(destino)) return;
-                    destino?.focus();
-                  }
-                : undefined
-            }
+            // Radix dispara esto un tick después de desmontar la hoja: el foco vuelve a quien la abrió, o a `alCerrarEnfocar`
+            // (ADR-0736, `useFocoDeVuelta`). Si otra hoja se abrió en el lugar de esta (Vender: el ticket se cierra en el mismo
+            // instante en que abre «Venta registrada»), el foco ya está en ella y no se le quita: devolverlo al escáner dejaba a
+            // Enter sin hoja.
+            onCloseAutoFocus={focoDeVuelta.alCerrar}
           >
           {(variante === "papel" || conCerrar) && (
             <button
