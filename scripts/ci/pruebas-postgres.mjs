@@ -380,6 +380,11 @@ export const PRUEBAS = [
   // decisión 8) → la que escribió última; un instante antes, lo de antes de la primera; la tienda no la llama; pegar dos veces. ROLLBACK.
   "pruebas:costo-variante-al-desempate",
 
+  // El estado del costo de Resumen y Comparar períodos (fn_resumen_variantes, fn_resumen_comparacion, 20261205153000) lee el libro por
+  // `orden`: dos líneas de la misma talla en una compra (con los uuid al revés) y dos compras que se cruzan salen «oficial»; una cadena
+  // rota de verdad y un costo que no es el de la última fila siguen «alterado»; las dos funciones dicen lo mismo; pegar dos veces. ROLLBACK.
+  "pruebas:resumen-desempate-por-orden",
+
   // Precio propio por sede (Felipe 2026-10-09): cambia solo en esa tienda, deja historial firmado, solo tu propia sede,
   // sin el módulo Productos nada, se archiva y nunca se borra ni se edita. ROLLBACK.
   "pruebas:precio-sede",
