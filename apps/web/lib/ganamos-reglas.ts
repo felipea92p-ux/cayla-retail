@@ -13,7 +13,7 @@ import { metaConIgv, ventaParaDecir } from "./igv-ventas-reglas";
 import type { FilaCascada } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { TramoCascada } from "./pulso-reglas";
-import { CUENTA_SOBRANTES, prendasQueAparecieron, puntoDeEquilibrio, type CampanaFila, type FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, CUENTA_SOBRANTES, prendasQueAparecieron, puntoDeEquilibrio, type CampanaFila, type FilaER } from "./resultados-reglas";
 
 /** Desde cuánto un desvío contra lo planeado merece decirse: lo que se mira de un presupuesto son los desvíos grandes. */
 export const DESVIO_QUE_IMPORTA = 0.1;
@@ -256,7 +256,7 @@ export function campanasDelMes(campanas: readonly CampanaFila[], mes: string): C
  */
 export function ventaQueCubre(f: Pick<FilaER, "ventas" | "margen" | "resultado" | "detalleGastos"> & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>): number | null {
   const eq = puntoDeEquilibrio({ ventas: f.ventas, margen: f.margen, gastos: f.margen - f.resultado, detalleGastos: f.detalleGastos });
-  return eq ? Math.ceil((eq.ventas * ventaParaDecir(f).factor) / 100) * 100 : null;
+  return eq ? centenaQueAlcanza(eq.ventas * ventaParaDecir(f).factor) : null;
 }
 
 export type Recomendacion = {

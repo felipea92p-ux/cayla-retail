@@ -513,3 +513,74 @@ avisara. Felipe, el mismo día: «Sí, hazlo aquí».
   - También fallaron tres pruebas de `vitest`, que esperaban un error y recibían una cifra.
   - Después, 17 filas de prueba armadas a mano pasaron a decir `detalleGastos: []`, y la prueba de `prendasQueAparecieron` sin nada pasó
     a darle `[]`. El código de producción no cambió: todas sus llamadas ya lo pasaban.
+
+### Una sola centena, hacia arriba (mismo día)
+
+La nota de un mes cerrado redondeaba a la centena más cercana y decía céntimos («unos S/ 19,400.00»). La tarjeta de cada sede y el mes
+entero redondeaban hacia arriba, así que en la misma pantalla la nota y la tarjeta podían diferir en 100. Peor: en un mes que pierde por
+poco, la nota se contradecía. Si hacían falta 19,449 y se vendieron 19,420, decía «hacía falta vender unos S/ 19,400.00 y vendiste
+S/ 19,420.00»: se vendió más de lo que «hacía falta» y aun así se perdió. Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** una sola regla, `centenaQueAlcanza`, en `lib/resultados-reglas.ts`, junto a `puntoDeEquilibrio`.
+  - Redondea a la centena de arriba: vender la cifra que se dice siempre alcanza.
+  - La usan la nota de Ganancias y pérdidas, la tarjeta de cada sede (`ventaQueCubre`) y el mes entero (`ventaParaElMesEntero`). Las dos
+    últimas tenían la misma cuenta escrita dos veces; la nota, una distinta.
+  - La nota dice «unos S/ 19,500», sin céntimos, como el resto del ERP cuando dice «unos».
+  - Cuenta en céntimos enteros, para que un monto justo en la centena no suba otra por el error de los decimales: 30,000 no se dice
+    «S/ 30,100».
+- **DESCARTÉ** llevar las tres a la centena más cercana: es la cifra que se toma como meta, y quedarse hasta 49 soles corto es perder.
+- **SE ROMPE SI** una pantalla nueva redondea esa cifra a la centena por su cuenta, en vez de llamar a `centenaQueAlcanza`. Hoy no hay otra.
+  El aviso del Resumen también va a la centena (sección «El aviso del Resumen», abajo); «¿Qué pasa si…?» la dice al sol.
+- **Cómo se verificó.**
+  - Primero, un commit que no cambia ninguna cifra llevó a la regla las dos copias, la de la tarjeta y la del mes entero. Su prueba falló
+    antes, porque la regla no existía.
+  - Después, siete pruebas fallaron antes del cambio: la nota del mes que pierde por poco (decía 19,400.00 y debe decir 19,500), cinco notas
+    que pasan de céntimos a soles y la de los decimales, que daba 30,100.
+  - La tarjeta y el mes entero dan las mismas cifras que antes, salvo un monto justo en la centena.
+
+### Una proporción chica se dice «menos de 1» (mismo día)
+
+Un mes que pierde menos de medio punto de lo vendido decía «Perdiste en octubre: por cada S/ 100 que vendiste, faltaron S/ 0.», y la última
+fila del informe decía «−0 %». La frase negaba la pérdida que la cifra mostraba en rojo. Pasaba lo mismo con una ganancia chica («te quedó
+el 0 %») y con la tarjeta de «Ver más» («0 % de lo vendido»). Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** lo que redondea a cero sin ser cero se dice «menos de 1».
+  - La frase dice «faltaron menos de S/ 1» («faltan», en el mes en curso) y «te quedó menos del 1 %».
+  - La columna «De lo vendido» y la tarjeta dicen «menos de 1 %». Es la regla que ya usaban el gasto por categoría («menos de 1 % de lo
+    gastado», `parteDeLoGastado`) y el riel del plan de piso (`ocupadoEs`).
+  - Vive en `pesoContra` (`lib/estados-informe.ts`), que también pesa las filas del Balance: allí una fila chica tampoco dice «0 %». La
+    tarjeta de «Ver más» ya no tiene su propia cuenta: le pide el peso a `pesoContra`.
+  - En la fila «Perdiste», «menos de 1 %» va sin «−»: el nombre y el rojo ya dicen que es pérdida, y «−menos de 1 %» no se lee.
+  - Un cero de verdad sigue diciendo «0 %».
+- **DESCARTÉ** un decimal cuando el entero da cero («−0.1 %», «faltaron S/ 0.07»). Así lo escribiría un contador, pero mezcla cifras con y
+  sin decimales en la misma columna, y una pérdida de 0.04 % volvería a decir «0.0 %».
+- **SE ROMPE SI** algo lee la columna de pesos como número, por ejemplo una exportación a Excel que la convierta: «menos de 1 %» no es un
+  número. Hoy nadie la lee así: el informe solo la dibuja (`InformeEstado.tsx`), y la descarga para el contador arma sus propios archivos.
+- **Cómo se verificó.**
+  - Primero, un commit que no cambia nada de lo que se ve llevó a `pesoContra` el «−» de la fila «Perdiste» y la cuenta de la tarjeta. Lo
+    cubren las pruebas que ya había («−49 %», «26 % de lo vendido»).
+  - Después, cinco pruebas fallaron antes del cambio, en `lib/estados-ganancias.test.ts`: la frase de una pérdida chica (mes cerrado y mes
+    en curso), la de una ganancia chica, la fila y la tarjeta de una pérdida chica, y las dos de `pesoContra`, con y sin signo.
+  - En pantalla, con cifras inventadas (19,420 vendidos, 14.50 de pérdida o de ganancia), a 1024, 1440 y 375 px: «menos de 1 %» cabe en su
+    columna sin partirse, y en el celular esa columna se esconde como antes.
+
+### El aviso del Resumen, con la misma centena (mismo día)
+
+El aviso del Resumen de una tienda que perdió decía la cifra al sol. Con las cifras de las pruebas: «Necesita vender S/ 24,763 al mes»,
+donde la tarjeta de esa sede en Ganancias y pérdidas dice «S/ 24,800». Eran dos cifras para la misma pregunta, en dos pantallas que un
+líder de equipo mira el mismo día. Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** el aviso llama a `centenaQueAlcanza` después de convertir a la base que dice (con IGV, si hay lectura).
+  - Dice «Necesita vender S/ 24,800 al mes», sin «unos», como la tarjeta: vender esa cifra alcanza.
+  - Una prueba compara el aviso con la tarjeta (`ventaQueCubre`) para la misma fila, sin IGV y con IGV.
+- **DESCARTÉ** que el aviso llame a `ventaQueCubre`. Daría la misma cifra por construcción, pero el aviso ya tiene su `equilibrio`, el que
+  decide si hay cifra y en qué día del mes se cubre; con dos cuentas para la misma fila, una podría dar cifra y la otra no. La prueba que
+  las compara da la misma garantía sin atar el Resumen a las reglas de Ganancias y pérdidas.
+- **SE ROMPE SI** la tarjeta y el aviso dejan de partir de los mismos gastos. La tarjeta toma `margen − resultado` y el aviso, `gastos`.
+  En la base son lo mismo, porque `fn_estado_resultados` arma el resultado como ventas − costo − fletes − mermas − gastos. Si un día el
+  resultado restara algo que no está en `gastos`, la prueba de la misma cifra se pondría en rojo.
+- **Lo que queda al sol:** la frase de «¿Qué pasa si…?» («necesitaría vender S/ 24,763 sin IGV para no perder»). Responde a otra pregunta,
+  la del escenario que se mueve con las palancas, y habla sin IGV. Es la pantalla adonde lleva el botón «Probar escenario» del aviso.
+- **Cómo se verificó.** Cuatro pruebas fallaron antes del cambio, en `lib/resumen-finanzas-reglas.test.ts`: las tres que fijaban la cifra
+  al sol (24,763, y 29,220 dos veces; ahora 24,800 y 29,300) y la nueva, que compara con la tarjeta. Pasan las 231 pruebas de las cinco
+  suites de reglas que dicen «cuánto hay que vender».

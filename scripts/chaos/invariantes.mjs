@@ -56,7 +56,9 @@ const MAX = 64 * 1024 * 1024;
  *
  * `nivel`: `cruzada` = la base NO lo impide (solo este script lo ve) · `sospecha` = heurística, puede ser legítima: se confirma mirando.
  * `sql`: devuelve UNA FILA POR VIOLACIÓN (vacío = limpia). `corrompe`: SQL que rompe a propósito el dato que vigila (solo para la
- * autoprueba, siempre revertido). `sinAutoprueba`: por qué no se puede corromper (se dice en voz alta).
+ * autoprueba, siempre revertido). Elige un dato que la invariante vigila y que HOY cuadra: si agarra uno que ya estaba roto, la
+ * corrupción puede «arreglarlo» y el detector sale ciego sin estarlo (INV-03, 2026-12-07). `sinAutoprueba`: por qué no se puede
+ * corromper (se dice en voz alta).
  * `clave`: las columnas que dicen QUÉ está roto (la venta, la caja, la prenda en su sede), nunca los montos. Las usa el vigía diario de
  * producción (`vigia-semilla.mjs`, ADR-0632): una violación que sigue abierta cambia de cifras de un día a otro, y con la fila entera
  * volvería a contarse como «nueva» cada mañana. Aquí, en un ataque de minutos, se sigue comparando la fila entera (`huellaDe`).
@@ -163,7 +165,19 @@ select i.id as venta_item_id, i.venta_id, i.variante_id, i.cantidad as vendido, 
    and not (coalesce(m.t, 0) = 0
             and exists (select 1 from retail.prendas_por_regularizar pr
                          where pr.venta_item_id = i.id and pr.estado in ('pendiente', 'cerrada_sin_prenda')))`,
-    corrompe: `update retail.venta_items set cantidad = cantidad + 1 where ctid = (select ctid from retail.venta_items limit 1);`,
+    // La corrupción le suma una unidad a una línea que esta invariante vigila y que HOY cuadra: de una venta completada, que no
+    // es pieza de liquidación y cuyas salidas ya suman su cantidad. Como `cantidad > 0` (`venta_items_cantidad_check`), esa línea
+    // tiene salidas, y las excepciones del pedido web y de la prenda por regularizar (solo valen sin salida) no la tapan.
+    // Antes agarraba una línea cualquiera, y el 2026-12-07 la primera de la base local ya estaba rota (vendió 1, salieron 2):
+    // con +1 quedaba 2 = 2 y el detector salía ciego sin estarlo. Sin una línea así, la corrupción no toca nada y es «sin datos».
+    corrompe: `
+update retail.venta_items set cantidad = cantidad + 1
+ where ctid = (select i.ctid from retail.venta_items i
+                 join retail.ventas v on v.id = i.venta_id and v.estado = 'completada'
+                where not exists (select 1 from retail.piezas_liquidacion pl where pl.venta_item_id = i.id)
+                  and i.cantidad = (select coalesce(sum(m.cantidad), 0) from retail.movimientos m
+                                     where m.tipo = 'salida' and m.venta_item_id = i.id)
+                limit 1);`,
   },
   {
     id: "INV-04",

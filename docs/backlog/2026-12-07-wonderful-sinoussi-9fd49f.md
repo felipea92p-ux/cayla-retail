@@ -26,11 +26,17 @@ roja sin que nadie la toque, solo porque avanza el calendario?
 - [x] **Tercera vuelta: el horizonte lejano** (22-dic-2027, 1-mar-2028, 1-sep-2029 y 2-ene-2031 con las 81 suites del CI que tienen
   una fecha fija; 1-jul-2028 y 2-ene-2029 con las 544, porque el calendario de estaciones sembrado termina el 21-dic-2028). Caen tres
   más, lejos: `temporadas` desde el 1-ene-2028, `compras-candados-y-token` el 1-ene-2030 y el volumen de `estado-resultados` al llegar
-  2031. Se arreglaron igual, en la prueba (las tres últimas filas de la tabla).
+  2031. Se arreglaron igual, en la prueba (sus filas en la tabla, después de `impuestos`).
 - [x] **Cuarta y quinta vuelta: dentro de las «escenas en el futuro».** 22 suites arman su escena en 2029, 2030 o 2031, lejos de hoy,
   para que nada más caiga adentro. Con el reloj a mitad de cada mes de escena (13 fechas, de dic-2029 a dic-2031, las 81 suites con
   fecha fija) caen tres, todas por lo mismo: cuando el calendario llega al mes de la escena, lo que el seed siembra «hoy» cae adentro y
-  cambia las cifras hechas a mano. Pasado el mes, vuelven a verde solas. No se arreglaron aquí: pendiente abajo.
+  cambia las cifras hechas a mano. Pasado el mes, vuelven a verde solas, pero eran cuatro meses con el CI de todo el equipo en rojo.
+  Se arreglaron también en la prueba: el año de la escena, contado desde hoy (las tres últimas filas de la tabla).
+- [x] **Sexta vuelta: las tres escenas, con su año contado desde hoy**, cada fecha en una base nueva: hoy con la hora real, 11, 22 y
+  26-dic, 31-dic 23:30 y 1-ene-2027 00:30 (el año de la escena cambia ahí), 15-mar-2027 (la escena de `perdidas` cae en 2032, bisiesto)
+  y, en el mes de cada escena vieja, 20-ago, 20-sep y 20-oct-2030 y 15-mar-2031 (la de `perdidas`, en 2036, también bisiesto). Las
+  arregladas, verdes en las 11; la versión de `main`, corrida al lado en la misma base, roja solo en su mes (tabla «Verificación»). No
+  hace falta barrer más fechas: la escena queda siempre a más de tres años de hoy, así que lo del seed ya no puede caer adentro.
 
 | Suite | Caducaba | Por qué | Arreglo (solo la prueba) |
 |---|---|---|---|
@@ -39,9 +45,12 @@ roja sin que nadie la toque, solo porque avanza el calendario?
 | `pruebas:impuestos` (14b) | 1-ene-2027 00:00 de Lima (la base del CI nacida desde ese momento) | Probaba el cambio de año con 2026 → 2027 fijos. El seed siembra una boleta «hoy»: con la base nacida el 1-ene-2027 cae en enero, y la cuenta de enero daba 5 067.71 en vez de 5 000. | El cambio de año es el del año que viene contado desde hoy (`extract(year from fn_hoy_lima()) + 1`), dentro de la transacción del caso: el seed nunca cae a ningún lado del cambio. El chequeo de diciembre pasa de «al menos 10 000» a exactamente 10 000. |
 | `pruebas:temporadas` (T8) | 1-ene-2028 00:00 de Lima | El preludio de cada caso siembra el año siguiente al de hoy si el calendario no lo trae. Hasta el 31-dic-2027 ese año (2028) ya está sembrado; desde el 1-ene-2028 lo siembra el preludio y su revisión de orden, que es diferida, queda pendiente en la transacción. T8 vuelve a pegar la migración ahí mismo, y Postgres no deja su `alter table` con una revisión pendiente («pending trigger events»). | El preludio corre esa revisión en el momento y la deja diferida otra vez (`set constraints retail.temporada_fechas_orden immediate`, luego `deferred`): lo sembrado queda como un calendario ya guardado, que es lo que el preludio quería imitar. |
 | `pruebas:compras-candados-y-token` (emisión futura) | 1-ene-2030 00:00 de Lima | Probaba que se rechaza una factura emitida en el futuro con una fecha fija, el 1-ene-2030: ese día deja de ser futura. | La emisión va a tres años de hoy (`fn_hoy_lima() + interval '3 years'`), dentro de la transacción del caso. Sale del `LEGADO`: ya no tiene fechas fijas. |
-| `pruebas:estado-resultados` (V1, el volumen) | Al llegar 2031 (verde el 31-dic-2030 a mediodía, roja el 2-ene-2031) | Sembraba un año de datos sintéticos en 2031 y los apartaba con «desde el 1-ene-2031», dando por hecho que ahí no vivía nada más. Con la base nacida en 2031, lo que el seed siembra «hoy» cae en ese año: la siembra lo toma también y choca («duplicate key … devolucion_items»). | El año del volumen es el de hoy + 5, dentro de la transacción: en 2026 da 2031, como antes. Su `LEGADO` baja de 145 a 122. |
+| `pruebas:estado-resultados` (V1, el volumen) | Al llegar 2031 (verde el 31-dic-2030 a mediodía, roja el 2-ene-2031) | Sembraba un año de datos sintéticos en 2031 y los apartaba con «desde el 1-ene-2031», dando por hecho que ahí no vivía nada más. Con la base nacida en 2031, lo que el seed siembra «hoy» cae en ese año: la siembra lo toma también y choca («duplicate key … devolucion_items»). | El año del volumen es el de hoy + 5, dentro de la transacción: en 2026 da 2031, como antes. Su `LEGADO` bajó de 145 a 122 (con la escena, abajo, sale). |
+| `pruebas:estado-resultados` (E6, E1, T1: la escena) | Agosto, septiembre y octubre de 2030 (verde otra vez desde noviembre) | Su escena vive de agosto a octubre de 2030 para que nada más caiga adentro, con cifras hechas a mano. Con la base del CI nacida en uno de esos meses, lo que el seed siembra «hoy» cae dentro del mes de la escena y cambian las cifras de agosto (E6), septiembre (E1) y octubre (T1). | El año de la escena es el de hoy + 4, calculado por la base dentro de la transacción del caso (`anioEscena(4)` de `scripts/pruebas/_escena_futura.mjs`, en los ayudantes que comparten la escena, las campañas y el volumen); cada fecha se escribe `fecha("09-10")` u `hora("09-05 12:00")`. En 2026 da 2030: el SQL que corre hoy es el mismo y las cifras no se tocaron. Sale del `LEGADO` (122 fechas fijas). |
+| `pruebas:cuadre-ventas-finanzas` (la escena) | Septiembre y octubre de 2030 | Lo mismo: su escena de septiembre y octubre de 2030 recibe las ventas que el seed siembra «hoy», y las filas del cuadre de esos meses cambian. | `anioEscena(4)`, como `estado-resultados`. Sale del `LEGADO` (38). |
+| `pruebas:perdidas` (F3: la escena) | Marzo de 2031 | Lo mismo con su escena de marzo de 2031 (febrero es el mes de comparación): lo del seed cae en marzo y cambia lo que F3 suma. | `anioEscena(5)`: en 2026 da 2031. Ese año puede ser bisiesto (2032, 2036), así que el último de febrero se escribe `fecha("03-01") - 1` y no el 28, y la merma de las 23:50 del último de febrero (M13, la que revisa R4) es el 1-mar menos diez minutos. Sale del `LEGADO` (105). |
 
-**Verificación en los bordes** (una base nueva nacida 30 minutos antes de cada hora; «de `main`» es la versión de antes de este PR):
+**Verificación en los bordes** (una base nueva nacida 30 minutos antes de cada hora; «de `main`» es la versión de antes del arreglo):
 
 | Hora de Lima | De `main` | Arreglada |
 |---|---|---|
@@ -51,18 +60,24 @@ roja sin que nadie la toque, solo porque avanza el calendario?
 | 21-dic-2026 15:55 | `frescura-lectura` **roja** (T4j) | verde |
 | 1-ene-2027 00:20 (base nacida el 31-dic 23:50) | `impuestos` verde | verde |
 | 1-ene-2027 00:45 (base nacida el 1-ene 00:15) | `impuestos` **roja** (14b) | verde |
+| 15-mar-2027 12:00 | — | las tres escenas verdes; la de `perdidas` cae en 2032, bisiesto |
 | 1-jun-2027 12:00 | `frescura-lectura` verde (se habría arreglado sola) | verde |
 | 22-dic-2027 12:00 | `frescura-lectura` **roja** otra vez | verde |
 | 31-dic-2027 23:30 | `temporadas` verde | verde |
 | 1-ene-2028 00:30 | `temporadas` **roja** (T8) | verde |
 | 31-dic-2029 23:30 | `compras-candados-y-token` verde | verde |
 | 1-ene-2030 00:30 | `compras-candados-y-token` **roja** (emisión futura) | verde |
+| 20-ago-2030 12:00 | `estado-resultados` **roja** (E6) | verde |
+| 20-sep-2030 12:00 | `estado-resultados` **roja** (E1) y `cuadre-ventas-finanzas` **roja** | verdes |
+| 20-oct-2030 12:00 | `estado-resultados` **roja** (T1) y `cuadre-ventas-finanzas` **roja** | verdes |
 | 31-dic-2030 12:00 | `estado-resultados` verde | verde |
 | 2-ene-2031 12:00 | `estado-resultados` **roja** (V1) | verde |
+| 15-mar-2031 12:00 | `perdidas` **roja** (F3) | verde, con su escena en 2036 |
 
 Las tres de la tercera vuelta, arregladas, pasan también hoy (en una base nueva) y en las 13 fechas de la cuarta y quinta vuelta; ahí
-solo cae la escena de `estado-resultados`, que es el pendiente de abajo. `impuestos` y `frescura-lectura`, verdes en las 19 fechas
-lejanas.
+solo caía la escena de `estado-resultados`, arreglada en la sexta. `impuestos` y `frescura-lectura`, verdes en las 19 fechas lejanas.
+Las escenas de agosto a octubre de 2030 y de marzo de 2031 no tienen un «justo antes»: caen el mes entero, y fuera de su mes la versión
+de `main` salía verde en las 13 fechas de la cuarta y quinta vuelta.
 
 - [x] **Rojas que no son del calendario.** Ocho suites salen rojas también con la hora real; son límites del arnés local, no del CI:
   `tienda-inicio` y `precio-sede` (la base local ordena con la colación C y no con la `en_US` de Supabase: «Zz Inicio e» queda después de
@@ -70,28 +85,33 @@ lejanas.
   `productos-facetas-demanda` (sin el rol `supabase_admin`), `nombre-del-padron` (busca el contenedor de Supabase) y
   `partes-sin-deadlock` (sin `supautils`, una política no toma `auth` ni `storage`). En las cinco que corren a medias, los casos rojos son los mismos en todas
   las fechas; ninguna de las ocho tiene una fecha fija. `danadas-concurrencia` no corre en el CI (pide `BASE_DESECHABLE=1`).
-- [x] **Las funciones de la base cuentan bien en los seis casos.** `guardar_campana_regla` no deja crear una oferta que empieza antes de
+- [x] **Las funciones de la base cuentan bien en los nueve casos.** `guardar_campana_regla` no deja crear una oferta que empieza antes de
   hoy; `fn_impuestos_panel` toma el año de `fn_hoy_lima()`; `fn_frescura_sede` toma el fin de estación de la última llegada a CAYLA con
   `fn_ocurrencia_temporada`, como dice su comentario; `registrar_compra` rechaza una emisión posterior a hoy; el orden del calendario se
   revisa diferido a propósito (con todas las filas escritas), y nadie siembra el calendario en la misma transacción en que pega su
-  migración; el Estado de resultados suma todo lo del período, como debe. Lo que caducaba era lo que cada prueba daba por cierto sobre
-  «hoy».
+  migración; el Estado de resultados, el cuadre y las pérdidas suman todo lo del período, como deben: una venta que el seed siembra
+  «hoy» es una venta de su mes. Lo que caducaba era lo que cada prueba daba por cierto sobre «hoy».
 - [x] **Candado `scripts/ci/fechas-fijas.mjs`** (paso «Pruebas sin fecha que caduca» del trabajo «Tipos y candados» del CI): una suite
-  nueva que mezcla una fecha fija con el reloj sale en rojo, con el archivo y las líneas. Las 61 que todavía mezclan quedan en su
-  `LEGADO` con su número exacto de fechas fijas (1,690 en total; `compras-candados-y-token` salió al arreglarse y `estado-resultados`
-  bajó de 145 a 122): si una suma una, rojo; si una baja, pide bajar el número («la lista no miente», como `relleno-silencioso`). Lee el texto y no mira el calendario: no se pone rojo solo. La regla, en
-  `.claude/rules/pruebas.md` (se carga al abrir una prueba) y en el índice de `CLAUDE.md`.
-- [ ] **Las escenas en el futuro, antes de agosto de 2030.** Tres suites caen mientras el calendario está en el mes de su escena
-  (comprobado con el reloj a mitad de cada mes; los demás meses barridos, verdes):
+  nueva que mezcla una fecha fija con el reloj sale en rojo, con el archivo y las líneas, y su aviso dice cómo arreglarla: la fecha
+  relativa a hoy o, si es una escena «en el futuro», `scripts/pruebas/_escena_futura.mjs`. Las 58 que todavía mezclan quedan en su
+  `LEGADO` con su número exacto de fechas fijas (1,425 en total; salieron al arreglarse `compras-candados-y-token`, `estado-resultados`,
+  `cuadre-ventas-finanzas` y `perdidas`): si una suma una, rojo; si una baja, pide bajar el número («la lista no miente», como
+  `relleno-silencioso`). Lee el texto y no mira el calendario: no se pone rojo solo. La regla, en `.claude/rules/pruebas.md` (se carga
+  al abrir una prueba) y en el índice de `CLAUDE.md`.
+- [x] **Las escenas en el futuro, con su año contado desde hoy.** Tres suites caían mientras el calendario estaba en el mes de su
+  escena (comprobado con el reloj a mitad de cada mes; los demás meses barridos, verdes):
   - `pruebas:estado-resultados`: agosto (E6), septiembre (E1) y octubre (T1) de 2030.
   - `pruebas:cuadre-ventas-finanzas`: septiembre y octubre de 2030.
   - `pruebas:perdidas`: marzo de 2031 (F3).
 
-  Pasado el mes vuelven a verde solas, pero son cuatro meses con el CI de todo el equipo en rojo. Arreglo propuesto: el año de la escena
-  contado desde hoy (en 2026 da el mismo de ahora), como el volumen de `estado-resultados`. No va en este PR: son escenas de plata con
-  cientos de fechas y cifras hechas a mano; cada una se mueve entera y se comprueba en el mes donde hoy cae.
+  Arregladas en el segundo PR de esta rama (después de #2113) con `scripts/pruebas/_escena_futura.mjs`: la base calcula el año de la
+  escena dentro de la transacción del caso (hoy + 4; en `perdidas`, + 5) y cada fecha de la escena se escribe desde ahí. En 2026 da el
+  mismo 2030 y 2031 de antes, así que las cifras hechas a mano no se tocaron. Dos cuidados que salieron al moverlas: psql no reemplaza variables dentro de un texto entre
+  `$$` (ahí la fecha entra con `format('…%L…')`), y el año de la escena puede ser bisiesto (el último de febrero es `fecha("03-01") - 1`).
+  Las otras 18 suites con una escena en 2029-2031 no caían en ninguna de las 13 fechas, y ninguna deja datos guardados (`commit`): una
+  escena que se mueve no puede chocar con ellas.
 - [ ] **Lo que el candado no ve, y nadie vuelve a mirar.** El reloj que una función usa por dentro (`fn_plan_compra` y su `now()`, la
-  bomba de #2112), un año pasado como número (`crear_plan_compra_propio(…, 2027)`) y las fechas que la base ya trae. De las seis de hoy,
+  bomba de #2112), un año pasado como número (`crear_plan_compra_propio(…, 2027)`) y las fechas que la base ya trae. De las nueve de hoy,
   dos no las habría visto ningún candado de texto: frescura (lo que caducaba era una regla con calendario) y temporadas (el calendario
   sembrado se acaba en 2028). Este barrido es una foto del 7-dic; solo correr las suites con el reloj adelantado, cada tanto, encuentra la
   próxima. Propuesta: un vigía programado del CI.
