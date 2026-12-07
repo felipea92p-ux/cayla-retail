@@ -1,7 +1,8 @@
 # Auditoría al milímetro — `<Cajon>`: a dónde vuelve el foco al cerrar un cajón (ADR-0736, actualización) · 2026-12-07 · `claude/cajon-devuelve-el-foco` (sobre `e3390f076`)
 
-Medido: 1440×900 claro, quieto y vivo, con teclado y con mouse · 1440 oscuro, con teclado · 375×812 claro con dedo (`pointer: coarse`).
-Resumen: **0 graves · 0 medias · 0 leves** · 3 decididos a propósito · 1 hallazgo de paso, corregido en este PR (el ref de `<Modal>`).
+Medido: 1440×900 claro, quieto y vivo, con teclado y con mouse · 1440 oscuro, con teclado · 375×812 claro con dedo (`pointer: coarse`) ·
+la tabla real de Tráfico (`PrendasTrafico`, seis prendas inventadas), 1440 claro, con teclado y con mouse, sobre `30fe992ea`.
+Resumen: **0 graves · 0 medias · 0 leves** · 3 decididos a propósito · 2 hallazgos de paso, corregidos en este PR (el ref de `<Modal>` y la vuelta de Tráfico).
 
 Lo nuevo es un comportamiento, no un dibujo: al cerrarse, `<Cajon>` le devuelve el foco a quien lo abrió, con el mismo gancho que
 `<Modal>` (`components/ui/useFocoDeVuelta.ts`; la decisión, pura, en `lib/hojas-foco-de-vuelta.ts`). No cambió ningún `.css` ni la cara del
@@ -26,6 +27,9 @@ una carpeta de la página de prueba.
 | Con mouse: clic en abrir, clic en la × | sin medir | «Abrir cajón con velo», **sin anillo**, la página no se movió |
 | 375 px con dedo: la × | sin medir | quien lo abrió, sin anillo, `scrollY` 0 |
 | 375 px: «atrás» del teléfono | sin medir | el cajón se cierra sin salir de la pantalla y el foco vuelve a quien lo abrió, sin anillo |
+| Tráfico: Enter en la prenda 1, ↓ ↓ ↓ hasta la 4, Escape | la 4 (su temporizador propio) | la 4, con anillo (`alCerrarEnfocar`). Con el cajón nuevo y Tráfico sin tocar: **la 1** (ver «Hallazgo de paso») |
+| Tráfico con mouse: clic en la 3, «Prenda siguiente», la × | sin medir | la 4, sin anillo, la página no se movió |
+| Tráfico sin flechas: Enter en la 2, Escape | sin medir | la 2, con anillo |
 
 ## Medido
 
@@ -69,9 +73,17 @@ página, no del cajón, y las vigila `lib/hover-con-mouse.test.ts`, en verde.)
   que el arrastre no se rearmaba (0 oyentes nuevos y 0 llamadas a `enlazar` en 5 redibujos). Arreglo: el gancho devuelve el mismo objeto
   mientras la hoja vive (`useMemo`, como `useHojaArrastre`); medido después, el `ponerHoja` de `<Modal>` y el de `<Cajon>` son los mismos
   entre redibujos.
+- **Tráfico volvía a la primera prenda, no a la última que se miró** (lo traía este mismo cambio; se vio antes de abrir el PR). Su cajón
+  pasa de prenda con ↑ ↓, y un temporizador propio de 50 ms devolvía el foco a la fila de la última, solo si el foco se había perdido.
+  `<Cajon>` ahora lo devuelve antes (un tick después de irse) a quien lo abrió, y el temporizador ya no hacía nada. Medido: con ↓ ↓ ↓
+  desde la 1, el foco caía en la 1 (en `main`, en la 4). Habría sido **media**: rompía algo que la pantalla ya hacía bien. Arreglo:
+  `<Cajon>` acepta `alCerrarEnfocar`, como `<Modal>`, y Tráfico le pide la fila de la última prenda que se miró; su temporizador se
+  borró. Medido después: la 4.
 
 ## Sin medir
 
 - **Safari/WebKit**, con teclado y con mouse (un clic no enfoca un botón: no hay a quién volver, como antes).
 - **Bajar el cajón con el dedo:** el panel del navegador manda clics de mouse, no gestos. Usa el mismo camino que la × (`setCerrando`).
 - **Un aparato Android real** (el teclado en pantalla al volver a un campo de texto).
+- **Libro de reclamaciones y Recomendaciones** (también pasan de registro con ↑ ↓): sin medir en su pantalla. Por el código, al cerrar
+  vuelven a la fila que abrió el cajón, no a la del registro que se miraba (antes, a `<body>`). Backlog de la rama.
