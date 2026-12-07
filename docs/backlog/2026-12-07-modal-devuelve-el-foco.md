@@ -18,9 +18,9 @@ Pedido por la actividad 3d de ADR-0734: que `<Modal>` devuelva el foco a quien l
 - [x] **Candado** (la segunda mitad de `lib/hojas-foco-de-vuelta.test.ts`, con el OK de Felipe): toda pieza que arme su propio
   `Dialog.Content` llama a `useFocoDeVuelta` (`enlazar` en el ref, `alCerrar` en `onCloseAutoFocus`); la deuda (`FALTAN`: solo `Cajon`)
   solo baja. Comprobado que atrapa una hoja sin el gancho, un `onCloseAutoFocus` que no es el suyo y una entrada vieja en `FALTAN`.
-- [ ] **`<Cajon>` devuelve el foco** (20 usos en 18 archivos, con y sin velo): arma su propio `Dialog.Content` y no llama a
-  `useFocoDeVuelta`. Mismo gancho, con su medición en el navegador; al terminar sale de `FALTAN` (el candado lo exige). `CapaDeFiltro` no
-  entra: es un `Popover` de Radix, que ya devuelve el foco a su disparador.
+- [x] **`<Cajon>` devuelve el foco** (15 usos en 15 archivos, contados de nuevo; antes decía 20 en 18): hecho en la rama `claude/cajon-devuelve-el-foco` (su backlog:
+  `docs/backlog/2026-12-07-cajon-devuelve-el-foco.md`); salió de `FALTAN`, que quedó vacía. `CapaDeFiltro` no entra: es un `Popover` de
+  Radix, que ya devuelve el foco a su disparador.
 - [ ] **«¿Salir sin guardar?» sobre otra hoja abre con el foco en «Salir sin guardar»** (heredado, medido igual en `main`): el
   `autoFocus` de «Seguir editando» corre mientras la trampa de foco de la hoja de abajo sigue activa y se lo quita; después Radix enfoca
   lo primero. Un Enter sin mirar descarta lo anotado. Idea: que `<Modal>` respete el `autoFocus` de su contenido en `onOpenAutoFocus`.

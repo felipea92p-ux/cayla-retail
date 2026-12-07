@@ -8,6 +8,7 @@ import { useEscapeLibre } from "@/components/ui/useEscapeLibre";
 import { useFlechasDelCajon } from "@/components/ui/useFlechasDelCajon";
 import { useHojaArrastre } from "@/components/ui/useHojaArrastre";
 import { useAtrasCierraLaHoja } from "@/components/ui/useAtrasCierraLaHoja";
+import { useFocoDeVuelta } from "@/components/ui/useFocoDeVuelta";
 import { CELULAR, ESCRITORIO, useEnCelular } from "@/components/ui/useEnCelular";
 import { VeloDeHoja } from "@/components/ui/VeloDeHoja";
 import { useVidrioQueDobla } from "@/components/ui/useVidrioQueDobla";
@@ -36,6 +37,10 @@ const MS_ENTRADA_CELULAR = 460;
    contenido se reacomoda sin cerrar el cajón. El cierre va en dos tiempos, como `Modal`: primero se anima la salida y recién ahí se
    le avisa a quien lo abrió. Escape cierra solo si ningún control de adentro lo usó (`useEscapeLibre`). Lo que necesita cerrarlo
    desde adentro (un «Listo» del cuerpo) recibe `cerrar` si `children` o `pie` son una función.
+
+   Al cerrarse le devuelve el foco a quien lo abrió, si el foco se perdió (ADR-0736, `useFocoDeVuelta`, como `Modal`): con el teclado, el
+   siguiente Tab sigue desde la fila que lo abrió y no desde arriba de la página. Sin velo no se lleva el foco al abrir, y si al cerrarse
+   el foco sigue afuera, no se toca. Una hoja abierta desde adentro recuerda también a quien abrió el cajón, por si este se va primero.
 
    En el celular (ADR-0479, actividad 5) el cajón es la misma hoja que `Modal`: alta (92 %), llega desde abajo con su asa, se baja
    con el dedo, aleja lo de atrás y SIEMPRE lleva velo (la lista de atrás queda tapada, no sirve tocarla). Con `navegacion`, se
@@ -206,6 +211,8 @@ export function Cajon({
   guiaCuerpo,
   guiaPie,
 }: Props) {
+  // Recuerda, en este primer render (antes de que Radix lleve el foco adentro), quién tenía el foco; al cerrarse se lo devuelve.
+  const focoDeVuelta = useFocoDeVuelta();
   const enCelular = useEnCelular();
   // En el celular la hoja tapa la lista de atrás: siempre con velo (y modal).
   const conVelo = velo || enCelular;
@@ -272,6 +279,8 @@ export function Cajon({
       arrastre.enlazar(el);
       deslizar(el);
       if (!el) return;
+      // Lo que recordó al abrir queda con esta hoja: una hoja que se abra desde adentro lo encuentra (la cadena, ADR-0736).
+      focoDeVuelta.enlazar(el);
       const soltar = dobla(el);
       // Con una limpieza, React ya no llama a esta función con `null` al desmontar: se avisa aquí a quien lo esperaba.
       return () => {
@@ -280,7 +289,7 @@ export function Cajon({
         deslizar(null);
       };
     },
-    [arrastre, deslizar, dobla]
+    [arrastre, deslizar, dobla, focoDeVuelta]
   );
 
   const describe = frase ? "frase" : sobre ? "sobre" : null;
@@ -307,6 +316,8 @@ export function Cajon({
           onKeyDown={n ? alFlecha : undefined}
           onInteractOutside={conVelo ? undefined : (e) => e.preventDefault()}
           onOpenAutoFocus={sinFocoInicial ? (e) => e.preventDefault() : undefined}
+          // Radix lo llama un tick después de desmontar el cajón: devuelve el foco a quien lo abrió si se perdió (ADR-0736).
+          onCloseAutoFocus={focoDeVuelta.alCerrar}
           // En el celular: una hoja alta que llega desde abajo (`cajon-hoja`, globals.css «HOJA DEL CELULAR»).
           className={`cajon-hoja fixed inset-y-0 right-0 z-50 flex w-full ${ancho === "ancho" ? "max-w-[34rem]" : "max-w-[28.5rem]"} flex-col cajon-serena outline-none max-sm:inset-x-0 max-sm:top-auto max-sm:h-[min(92dvh,92%)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:max-w-none max-sm:rounded-t-2xl max-sm:border-l-0 max-sm:border-t ${
             cerrando ? (salidaPropia ? "" : "anim-cajon-salida") : "anim-cajon"
