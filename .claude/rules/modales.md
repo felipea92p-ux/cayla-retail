@@ -47,6 +47,15 @@ nada**, y nadie pone su propia entrada de historial para una hoja. Solo `<ModalR
 `lib/hojas-atras.test.ts` falla si otra hoja lo apaga o nace sin él. La guardia de `useSalidaSinGuardar` cede sola mientras haya hojas: un
 formulario dentro de una hoja no necesita opción alguna.
 
+**El foco vuelve a quien abrió la hoja (ADR-0736, 2026-12-07):** al cerrarse, todo `<Modal>` (también `<ModalRuta>`) le devuelve el foco
+al elemento que lo tenía al abrirse, **solo si el foco se perdió** (quedó en `<body>`); si otra hoja lo tomó o la pantalla enfocó algo a
+propósito, no lo toca, y si quien abrió vivía en una hoja que ya se cerró, sigue con quien abrió esa. **Una pantalla nueva no hace nada:**
+`alCerrarEnfocar` queda para un destino DISTINTO de quien abrió (Vender: el escáner; después de guardar: la fila siguiente) y sigue
+mandando. La decisión es pura (`lib/hojas-foco-de-vuelta.ts`, con su prueba); la hoja solo la llama (`components/ui/useFocoDeVuelta.ts`).
+La vuelta no mueve la página, y **una pieza que abre algo al recibir el foco pregunta `esFocoQueVuelve()`** para no abrirse sola (el combo
+no despliega su lista). Una acción de un menú devuelve el foco a su «⋯» antes de abrir su hoja (`MenuAcciones`). `<Cajon>` todavía no la
+hereda: arma su propio `Dialog.Content` (pendiente en el backlog de ADR-0736).
+
 **Teclas y clics que suben desde un modal (ADR-0128, «Actualización 2026-09-26»):** React hace subir los eventos de un
 portal por sus ancestros de React: un `<Modal>` abierto desde un cajón o una fila le entrega sus teclas y sus clics al
 `onKeyDown`/`onClick` de ese cajón o esa fila, aunque en la página viva fuera. Un cajón que pasa de registro con ↑ ↓ lo
