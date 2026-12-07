@@ -84,6 +84,9 @@ jobs:
         env:
           SUPABASE_CLI: supabase@2.118.0
           SIN_SERVICIOS: gotrue,kong,mailpit,postgres-meta,postgrest,storage-api,studio
+          # El puerto de la base en el runner, fuera de los que Linux presta a las conexiones salientes (el porqué, en
+          # `SUPABASE_DB_PORT` de ci.yml; el mismo número, lo vigila scripts/ci/levantar-base.test.mjs).
+          SUPABASE_DB_PORT: "24422"
         run: |
           cp supabase/0000_local_stub_dynamic.sql.example supabase/migrations/0000_local_stub_dynamic.sql
           node scripts/ci/levantar-base.mjs "$SUPABASE_CLI" "$SIN_SERVICIOS"

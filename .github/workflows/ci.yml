@@ -406,12 +406,13 @@ jobs:
       # `scripts/ci/caminos-del-dinero.test.mjs`). Nombres propios: `deriva-diaria.test.mjs` lee el primer `SUPABASE_CLI` y `SIN_SERVICIOS`.
       SUPABASE_CLI_E2E: supabase@2.118.0
       SIN_SERVICIOS_E2E: mailpit,postgres-meta,studio,storage-api
+      # Los puertos de la base y de la API EN EL RUNNER, fuera de los que Linux presta a las conexiones salientes: el porqué, en
+      # `SUPABASE_DB_PORT` de las pruebas de Postgres, más abajo. La dirección de la API la saca el paso de la base de
+      # `supabase status`, que toma el mismo número.
+      SUPABASE_DB_PORT: "24422"
+      SUPABASE_API_PORT: "24421"
     steps:
       - uses: actions/checkout@v4
-
-      # El mismo choque de puertos que en las pruebas de Postgres (ver «Reservar los puertos de la base local» más arriba).
-      - name: Reservar los puertos de la base local
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54429
 
       - uses: pnpm/action-setup@v4
 
@@ -425,9 +426,8 @@ jobs:
       - name: Stub local de Dynamic
         run: cp supabase/0000_local_stub_dynamic.sql.example supabase/migrations/0000_local_stub_dynamic.sql
 
-      # Las migraciones de la rama y el seed. La levanta `scripts/ci/levantar-base.mjs`, con el reintento del puerto ocupado de
-      # arriba. La llave de servicio es la de esta base local (la imprime `supabase start`): con ella el servidor anota lo que
-      # respondió el Lucode falso.
+      # Las migraciones de la rama y el seed. La levanta `scripts/ci/levantar-base.mjs`, con un reintento. La llave de servicio
+      # es la de esta base local (la imprime `supabase start`): con ella el servidor anota lo que respondió el Lucode falso.
       - name: Base desechable con login y API
         run: |
           node scripts/ci/levantar-base.mjs "$SUPABASE_CLI_E2E" "$SIN_SERVICIOS_E2E"
@@ -537,6 +537,16 @@ jobs:
     env:
       SUPABASE_CLI: supabase@2.118.0
       SIN_SERVICIOS: gotrue,kong,mailpit,postgres-meta,postgrest,storage-api,studio
+      # El puerto de la base EN EL RUNNER (en tu máquina sigue el 54422 de `supabase/config.toml`): el CLI toma
+      # `SUPABASE_DB_PORT` antes que el archivo, y `supabase status` también. El 54422 cae en el rango de puertos que Linux
+      # presta a las conexiones salientes (32768–60999, y presta primero los pares): a veces una conexión que el runner abrió
+      # antes de cualquier paso nuestro ya lo tenía, y `supabase start` caía dos veces con «failed to bind host port …
+      # address already in use». Con la cola de fusión (ADR-0627) cada tanda en rojo frena la fila entera. La reserva de
+      # esos puertos (`sysctl ip_local_reserved_ports`, desde el 2026-11-07) llegaba tarde: solo frena préstamos nuevos, y
+      # con ella puesta cayeron 5 tandas entre el 13-nov y el 7-dic de 2026. Bajo 32768 Linux no presta ningún puerto: el
+      # choque deja de ser posible. Nada del CI entra por este puerto (las pruebas usan `docker exec`). `levantar-base.mjs`
+      # comprueba que la base quedó ahí, y su prueba, que los caminos del dinero y la deriva diaria usan el mismo número.
+      SUPABASE_DB_PORT: "24422"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -549,14 +559,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-
-      # Los puertos de la base local (54420–54429, `supabase/config.toml`) caen en el rango de puertos salientes de Linux
-      # (32768–60999): una conexión de `pnpm install` o de la bajada de imágenes a veces toma el 54422 y `supabase start`
-      # falla con «address already in use». El reintento de abajo no alcanzó: pasó dos veces el 2026-11-07 (#1696, #1708), y
-      # con la cola de fusión (ADR-0627) cada tanda en rojo frena la fila entera. Reservarlos saca esos puertos del rango que
-      # el sistema reparte para salir; se puede seguir escuchando en ellos. Va antes de instalar, que es lo que abre conexiones.
-      - name: Reservar los puertos de la base local
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54429
 
       - id: instalar
         run: pnpm install --frozen-lockfile
@@ -577,9 +579,8 @@ jobs:
       # Al final los archivos vuelven a su carpeta: hay pruebas que leen el de su migración.
       #
       # La base la levanta `scripts/ci/levantar-base.mjs` (`supabase start`, el mismo en los cuatro lugares del CI que la
-      # levantan), con UN reintento: el 54422 de la base cae en el rango de puertos salientes de Linux (32768–60999), y alguna
-      # conexión a veces lo ocupa («failed to bind host port … address already in use»; tres tandas el 2026-10-15, en PR
-      # distintos). Un error de verdad (una migración, la semilla) falla igual en el segundo intento.
+      # levantan), en el puerto de `SUPABASE_DB_PORT` y con UN reintento, para un tropiezo de Docker o de la red. Un error de
+      # verdad (una migración, la semilla) falla igual en el segundo intento.
       - id: supabase
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' && needs.alcance.outputs.alcance != 'web' }}
         run: |
