@@ -8,7 +8,9 @@ import { aPrendasBajables } from "@/lib/bajada-reglas";
 import { getCatalogo } from "@/lib/catalogo-v2";
 import { encontrarPorTipo, getSububicaciones, type Sububicacion } from "@/lib/sububicaciones";
 import { loSiguienteDeLaRecepcion, type DestinoRecepcion } from "@/lib/traslados-recepcion-reglas";
-import { datosDeDetalle, getCodigosDeSede, vistaConCodigos } from "@/lib/traslados-billetera";
+import { getCodigosDeSede } from "@/lib/traslados-billetera";
+import { vistaConCodigos } from "@/lib/traslados-billetera-reglas";
+import { datosDeDetalle } from "@/lib/traslados-pases-reglas";
 import { PaseTraslado } from "@/components/traslados-pases/PaseTraslado";
 import { getPreciosPorSede } from "@/lib/precios-sede-datos";
 import { avisoEtiquetasDeTraslado, prendasConOtroPrecio } from "@/lib/precio-sede-reglas";
@@ -101,7 +103,6 @@ export async function EscenarioPase({ id, volverA }: { id: string; volverA?: { h
       reverso={
         <ReversoPase
           vista={vista}
-          datos={datos}
           miUbicacionId={persona.ubicacionId}
           traslado={traslado}
           carga={idDeCarga()}

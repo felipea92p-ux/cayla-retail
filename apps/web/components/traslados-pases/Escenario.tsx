@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { requirePersonaActualV2 } from "@/lib/persona-actual";
-import { codigosParaPedido, getCodigosDeSede, getEnviosDeLaSede } from "@/lib/traslados-billetera";
+import { getCodigosDeSede, getEnviosDeLaSede } from "@/lib/traslados-billetera";
+import { codigosParaPedido } from "@/lib/traslados-billetera-reglas";
 import { claseDelId, vistaDelPedido, vistaParaEnviar } from "@/lib/traslados-pedidos-pases-reglas";
 import { EscenarioPase } from "@/components/traslados-pases/EscenarioPase";
 import { PasePedido, PaseParaEnviar } from "@/components/traslados-pases/PasePedido";
@@ -22,7 +23,7 @@ export async function Escenario({ id, volverA }: { id: string; volverA?: { href:
     if (!pedido) redirect("/inventario/traslados");
     const cods = codigosParaPedido(codigo, persona.ubicacionId, { id: pedido.otraSedeId, nombre: pedido.otraSede });
     const vista = vistaDelPedido(pedido, { miUbicacionId: persona.ubicacionId, ahoraIso }, cods);
-    return <PasePedido pedido={pedido} vista={vista} sede={sede} ahoraIso={ahoraIso} />;
+    return <PasePedido pedido={pedido} vista={vista} sede={sede} codigos={cods} ahoraIso={ahoraIso} />;
   }
 
   const grupo = envios.paraEnviar.find((g) => g.destinoId === ref);

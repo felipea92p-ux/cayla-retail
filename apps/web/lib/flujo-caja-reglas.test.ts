@@ -283,6 +283,15 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
     expect(lim.equilibrio).toBeCloseTo(11_194 / (11_396.5 / 22_770), 1);
   });
 
+  it("las prendas que aparecieron suben la utilidad, pero no bajan lo que hay que vender (Felipe 2026-12-07)", () => {
+    const tru = ER[0]!;
+    const conAparecidas: FilaER = { ...tru, gastos: tru.gastos - 1_000, resultado: tru.resultado + 1_000, detalleGastos: [...tru.detalleGastos, { cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -1_000 }] };
+    const sin = utilidadConCambios([tru], PALANCAS_INICIALES).unidades[0]!;
+    const conEllas = utilidadConCambios([conAparecidas], PALANCAS_INICIALES).unidades[0]!;
+    expect(conEllas.antes).toBe(sin.antes + 1_000);
+    expect(conEllas.equilibrio).toBe(sin.equilibrio);
+  });
+
   it("cerrar una tienda: sin ventas ni costos, pero su depreciación sigue", () => {
     const u = utilidadConCambios(ER, con({ tienda: "t2", cerrarTienda: true }));
     expect(u.unidades.find((x) => x.ubicacionId === "t2")!.despues).toBe(-154);

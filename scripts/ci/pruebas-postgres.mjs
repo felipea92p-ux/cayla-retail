@@ -380,6 +380,11 @@ export const PRUEBAS = [
   // decisión 8) → la que escribió última; un instante antes, lo de antes de la primera; la tienda no la llama; pegar dos veces. ROLLBACK.
   "pruebas:costo-variante-al-desempate",
 
+  // El estado del costo de Resumen y Comparar períodos (fn_resumen_variantes, fn_resumen_comparacion, 20261205153000) lee el libro por
+  // `orden`: dos líneas de la misma talla en una compra (con los uuid al revés) y dos compras que se cruzan salen «oficial»; una cadena
+  // rota de verdad y un costo que no es el de la última fila siguen «alterado»; las dos funciones dicen lo mismo; pegar dos veces. ROLLBACK.
+  "pruebas:resumen-desempate-por-orden",
+
   // Precio propio por sede (Felipe 2026-10-09): cambia solo en esa tienda, deja historial firmado, solo tu propia sede,
   // sin el módulo Productos nada, se archiva y nunca se borra ni se edita. ROLLBACK.
   "pruebas:precio-sede",
@@ -1141,6 +1146,12 @@ export const PRUEBAS = [
   // pérdida. Solo lo reportado en la tienda; lo libre, la marca de reintento y el candado de Existencias. Cada caso: ROLLBACK.
   "pruebas:danadas-corregir",
 
+  // Dañadas (ADR-0640 act. 2026-12-05): el desenlace en palabras vive en UNA función, `fn_estado_danada_en_palabras`, que cubre
+  // cada estado de la regla viva; toda función con el aviso «ya se resolvió como «…»» la llama (ninguna trae su propio `case`);
+  // «Se arregló» y «Devolver al proveedor» que llegan tarde a una prenda que «No estaba dañada» lo dicen así, con su hint; la
+  // migración se repega sin cambiar nada. Cada caso: ROLLBACK.
+  "pruebas:danadas-estado-en-palabras",
+
   // Cron de SUNAT (PL-113): la llave de servicio toma la cola solo de las últimas 4 horas, sin claims el candado
   // sigue cerrado y las tres funciones de la cola la dejan pasar. Control sin la migración. Cada caso: ROLLBACK.
   "pruebas:sunat-reintento-por-cron",
@@ -1349,6 +1360,9 @@ export const PRUEBAS = [
   // El reparto entre proveedores (ADR-0521 act. c): en toda la base, lo vendido y el stock de todos los proveedores de una variante suman lo real
   // (por día y por sede); una prenda de dos proveedores no le cuenta a B las ventas de antes de que llegara lo suyo. ROLLBACK siempre.
   "pruebas:proveedor-reparto",
+  // El costo de antes de la primera compra (20261205150000): la carga inicial se valúa con la primera fila del libro que LLEGÓ, también cuando
+  // dos líneas de una compra empatan en la hora o dos compras se cruzan; pegarla dos veces no cambia nada y se niega sin su ancla. ROLLBACK.
+  "pruebas:proveedor-reparto-desempate",
 
   // El reparto de un comprobante entre tiendas (ADR-0139) y su filtro «Destino»: 24 unidades repartidas 12/12, una suma distinta
   // de lo facturado se rechaza (por la RPC y por la base misma), una tienda no recibe más de lo suyo ni se «come» la de otra,

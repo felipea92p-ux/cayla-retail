@@ -47,7 +47,8 @@ import {
   tonoDelReverso,
 } from "@/lib/traslados-reverso-reglas";
 import type { LineaTraslado, TrasladoDetalle } from "@/lib/traslados";
-import { paseAlSellar, type DatosPase, type DesenlacePase, type VistaPase } from "@/lib/traslados-pases-reglas";
+import type { DesenlacePase, VistaPase } from "@/lib/traslados-pases-reglas";
+import { cajaAlSellar } from "@/lib/traslados-billetera-reglas";
 import type { FirmaDelPaso } from "@/lib/firma-heredada";
 import { preguntaFirma } from "@/lib/firma-heredada";
 import { useResponsable } from "@/lib/useResponsable";
@@ -80,7 +81,6 @@ const LUGARES: Record<"piso_venta" | "almacen_tienda", { texto: string; icono: R
 
 export function ReversoPase({
   vista,
-  datos,
   miUbicacionId,
   traslado: trasladoDeLaPagina,
   carga,
@@ -95,9 +95,8 @@ export function ReversoPase({
   whatsappDestino,
 }: {
   vista: VistaPase;
-  /** Lo que el pase leyó de la caja (con eso el servidor armó `vista`) y la sede de quien mira: al sellar, el frente se arma igual
-   *  con lo que respondió la base (`paseAlSellar`), y el nombre y el botón dicen lo mismo que el sello desde que cae. */
-  datos: DatosPase;
+  /** La sede de quien mira: al sellar, la caja, el frente y su lugar en la billetera se arman con la cuenta de la página nueva
+   *  (`cajaAlSellar`), y el nombre, el botón y la billetera dicen lo mismo que el sello desde que cae. */
   miUbicacionId: string;
   traslado: TrasladoDetalle;
   /** Un texto distinto por cada vez que el servidor armó la página: si se repite, lo que se dibuja es una copia guardada por el router. */
@@ -116,7 +115,12 @@ export function ReversoPase({
 }) {
   const pase = usePase();
   // Al volver con «atrás», lo que esta pestaña ya guardó va encima de la copia del router, y la página se pide de nuevo (2026-11-11).
-  const t = useTrasladoAlDia(trasladoDeLaPagina, carga);
+  const alDia = useTrasladoAlDia(trasladoDeLaPagina, carga);
+  // Desde el sello, la caja como la dejó lo que se hizo, mientras la página siga siendo la de antes: «Ver lo que llegó» abre lo que
+  // llegó y no el conteo. La página nueva trae otro `traslado`, y manda ella (2026-12-07).
+  const [sellado, setSellado] = useState<{ sobre: TrasladoDetalle; traslado: TrasladoDetalle; vista: VistaPase } | null>(null);
+  const vigente = sellado?.sobre === trasladoDeLaPagina ? sellado : null;
+  const t = vigente?.traslado ?? alDia;
   const r = useRecepcion({
     traslado: t,
     esDestino,
@@ -143,7 +147,7 @@ export function ReversoPase({
   });
   const que = faltaQue(t.lineas, r.conteos);
   const tono = tonoDelReverso(modo, {
-    tonoDelPase: vista.tono,
+    tonoDelPase: (vigente?.vista ?? vista).tono,
     hayDiferencia: que !== "",
   });
   const titulo = tituloDelReverso(modo, { numero: t.numero, faltaQue: que });
@@ -168,23 +172,24 @@ export function ReversoPase({
     if (await r.terminarDeContar()) setTermino(true);
   }
 
-  /** Vuelve el pase al frente como lo dejó lo que se hizo, con su sello: el frente y el sello salen de la misma respuesta. */
+  /** Vuelve el pase al frente como lo dejó lo que se hizo, con su sello: la caja, el frente, el sello y su lugar en la billetera
+   *  salen de una sola cuenta (`cajaAlSellar`), la misma que hará la página nueva con lo que guardó la base. */
   function sellar(d: DesenlacePase) {
     const ctx = { miUbicacionId, puedeCerrarDiferencia, ahoraIso: new Date().toISOString() };
-    const { frente, sello } = paseAlSellar(datos, d, ctx, { origen: vista.codigoOrigen, destino: vista.codigoDestino });
-    pase.sellar(sello.texto, sello.tono, { frente });
+    const s = cajaAlSellar(t, d, ctx, { origen: vista.codigoOrigen, destino: vista.codigoDestino });
+    setSellado({ sobre: trasladoDeLaPagina, traslado: s.traslado, vista: s.frente });
+    pase.sellar(s.sello.texto, s.sello.tono, { frente: s.frente, billetera: s.billetera });
   }
 
   async function alConfirmar() {
     const resultado = await r.confirmar(lugar);
-    if (resultado) sellar({ accion: "confirmar", resultado, unidadesContadas: r.lectura.unidadesContadas });
+    if (resultado) sellar({ accion: "confirmar", resultado, conteos: r.conteos });
   }
 
   async function alCerrar() {
-    if (!(await r.cerrarConDiferencia(nota.trim()))) return;
-    // La misma cuenta que el líder leyó antes de cerrar: qué se dio por perdido y qué quedó de más por revisar (ADR-0404).
-    const c = consecuenciaCierre(t.lineas, r.conteos, { destino: lugarRecibido, sede: t.ubicacionDestinoNombre });
-    sellar({ accion: "cerrar-con-nota", unidadesContadas: r.lectura.unidadesContadas, unidadesPerdidas: c.unidadesPerdidas, unidadesDeMas: c.unidadesDeMas });
+    const escrita = nota.trim();
+    if (!(await r.cerrarConDiferencia(escrita))) return;
+    sellar({ accion: "cerrar-con-nota", conteos: r.conteos, nota: escrita });
   }
 
   async function alAnular() {
@@ -210,7 +215,9 @@ export function ReversoPase({
     avisar.exito(`Traslado ${t.numero} anulado`, {
       detalle: n === 1 ? `La prenda volvió al stock de ${t.ubicacionOrigenNombre}.` : `Las ${n} prendas volvieron al stock de ${t.ubicacionOrigenNombre}.`,
     });
-    sellar({ accion: "anular" });
+    // El reverso de una caja anulada ya no pregunta por qué se anula: lo dice su motivo.
+    setAnulando(false);
+    sellar({ accion: "anular", motivo: motivo.trim() });
   }
 
   function avisarPorWhatsApp() {
