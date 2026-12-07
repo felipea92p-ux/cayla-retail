@@ -147,9 +147,22 @@ cobra el nuevo. No está verificado: se comprueba mirando el piso.
 - **Caída externa:** cada operación es una transacción; entre deshacer y volver a llevar, las prendas quedan contadas y a la vista.
 - **Persona sin contexto:** la ciega corrige hoy; las propuestas no se han probado y falta una colaboradora real.
 
+## Cambio 1 construido (2026-12-07): «Corregir sin empezar de nuevo»
+
+Felipe eligió solo el 1. Ficha: `docs/milimetro/corregir-lo-que-salio.md`. Solo pantalla; la base no cambia.
+
+**Prueba a ciegas** (agente sin contexto, andamio sin base; no es una colaboradora real): las dos situaciones quedaron arregladas sin ayuda
+(talla en escritorio, color en el celular; la segunda ya conocía «Corregir»). Lo que tropezó y se arregló: escribió 3 en M creyendo que se
+movían solas y la pantalla ofrecía «corrige lo contado a 6»; «Bota las etiquetas» sin haber impreso; y cerrar tras «Corregir» dejaba las
+prendas fuera del stock sin decirlo. Al revisar se encontró además que la tabla que volvía se guardaba sola con el reparto equivocado.
+
+**Quedó sin tocar (de antes de este cambio):** a 375 px la hoja de tallas crece con el primer «+» y el botón se mueve; las categorías se
+cortan («T…»); la confirmación no dice color ni talla (es el cambio 2); «Te quedan S/ …» y «¿Dónde vale?» no se entienden.
+
 ## Historial
 
 | Fecha | SHA | Leyes | Oficio | Cambios cerrados |
 |---|---|---|---|---|
 | 2026-11-03 | rama `claude/recibir-marca-opcional` | 7,5 | 7,5 | 6 tras la ciega |
 | 2026-12-07 | `3b465ae13` | 5,8 | sin nota | ninguno: solo análisis |
+| 2026-12-07 | rama `claude/happy-aryabhata-f91c30` | sin repetir | sin nota | cambio 1, probado a ciegas |
