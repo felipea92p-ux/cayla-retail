@@ -15,7 +15,8 @@
 --        · «Dar de baja»: sale como pérdida de una prenda dañada (`cuarentena_se_boto`, la misma salida que «Se botó» en Dañadas), a lo que le
 --          cuesta al Taller. La falla es del Taller, y su pérdida también. Y dice a dónde va: remate, por kilo, donación o destrucción, las
 --          cuatro palabras del destino de las segundas (ADR-0732); donación y destrucción, con su nota (para quién; el acta o quién la vio).
---          Así ninguna prenda sale del Taller sin que el sistema sepa dónde quedó (Felipe 2026-12-07).
+--          Así ninguna prenda sale del Taller sin que el sistema sepa dónde quedó (Felipe 2026-12-07). Y sale a la pérdida que la persona
+--          vio: si el costo cambió desde que se le mostró, se frena y dice el nuevo (Felipe 2026-12-07, «Baja con el costo visto»).
 --   4. Nada más toca esa cuarentena (`movimientos_cuarentena_del_taller_solo_fallas`): entra solo la falla, con sus filas, y sale solo el
 --      desenlace de una de ellas. Ni una caja, ni un movimiento suelto, ni una compra con prendas dañadas. Que no se vende, no se aparta y no se
 --      ajusta ya lo dicen las guardas de cualquier cuarentena (`movimientos_no_salen_de_cuarentena_a_la_clienta`,
@@ -40,6 +41,8 @@
 --   · Anotar como falla del Taller algo que no volvió por falla: la fila pide la entrada de la caja de una falla a la cuarentena de un Taller.
 --   · Una baja sin destino, un destino en una prenda que no se dio de baja, otro destino que los cuatro, o una donación o destrucción sin su
 --     nota: `fallas_del_taller_baja_con_destino`, `fallas_del_taller_destino_valido` y `fallas_del_taller_destino_con_nota`, en la tabla.
+--   · Una baja anotada a otra pérdida que la confirmada: la función compara la cifra que se mostró con la de ahora, con el candado del costo
+--     de la prenda tomado (en la función y no en la tabla: la cifra vista no es un dato de la prenda, es lo que se le dijo a quien confirmó).
 --
 -- DECIDÍ una tabla propia para las fallas del Taller y no filas en `prendas_danadas`. DESCARTÉ reusar Dañadas: sus desenlaces son de una tienda
 -- (liquidar, donar, devolver al proveedor, sacar a arreglar afuera), los decide Existencias y no Producción, y en el Taller dos de sus caminos
@@ -62,6 +65,11 @@
 -- movimiento por destino: cada motivo nuevo de `movimientos` lo tienen que conocer Pérdidas, el Kardex y el diario, y la pérdida es la misma
 -- vaya a donde vaya (lo que la prenda le cuesta al Taller). SE ROMPE SI un remate o una venta por kilo trae plata: no entra por aquí, como en
 -- las segundas (ADR-0732). La pérdida queda completa, y lo cobrado no lo anota nadie.
+-- DECIDÍ que la baja mande la pérdida que la confirmación mostró y que la base la frene si ya no es la de ahora (decisión 44). DESCARTÉ
+-- anotarla al costo de ahora sin mirar (si en el medio cerró una orden de esa prenda, la pérdida anotada no era la confirmada) y anotarla a la
+-- cifra vista (el costo de la prenda en el Taller es uno, y el stock quedaría valorizado distinto de lo que salió). SE ROMPE SI un cambio de
+-- costo empieza antes que la baja y toma el candado de la prenda después (una ventana de milisegundos): el diario valoriza cada salida por la
+-- hora en que empezó (`fn_costo_en_al`) y le daría a la baja el costo nuevo. Es de cómo el diario lee la hora, igual para toda salida del Taller.
 -- DECIDÍ una fila por prenda. DESCARTÉ una fila con cantidad por caja: de tres que vuelven, una se arregla y dos no, y la fila tendría que
 -- partirse. SE ROMPE SI vuelve un lote entero en una caja: cien filas iguales que nadie resolvería una por una. Hoy una caja de falla lleva una
 -- prenda dañada de Dañadas, que casi siempre es una.
@@ -72,9 +80,10 @@
 -- Taller recibió por falla antes de esta migración se queda en su stock: en producción no hay nada así (ver CÓMO SE PEGA), y pasarlo a la
 -- cuarentena sería justo el movimiento que la regla rechaza.
 -- CONCURRENCIA. Dos personas que resuelven la misma prenda: la segunda espera el candado de la fila y ve lo que hizo la primera; con la misma
--- marca de intento recibe lo hecho, sin error. Antes de la fila se toma el stock de la prenda en el Taller, en el orden de siempre
--- (`fn_bloquear_en_orden`, ADR-0190). Dos fallas que llegan a la vez a un Taller sin cuarentena chocan en el índice único de su tipo, y la
--- segunda usa la de la primera.
+-- marca de intento recibe lo hecho, sin error. Antes de la fila se toman la prenda (el candado de su costo, ADR-0188) y su stock en el
+-- Taller, en el orden de siempre (`fn_bloquear_en_orden`, ADR-0190): una baja y un cierre de la misma prenda se turnan, y la baja comprueba
+-- un costo que nadie cambia hasta que termina. Dos fallas que llegan a la vez a un Taller sin cuarentena chocan en el índice único de su
+-- tipo, y la segunda usa la de la primera.
 -- CUÁNTO CUESTA. Decenas de filas al año. Cada entrada de traslado paga dos lecturas por llave (¿es de una falla a un Taller?), y cada
 -- movimiento con sububicación (casi todos los de las tiendas) una o dos más (¿toca la cuarentena de un Taller?). Un conteo de 3,000 prendas,
 -- unos 100 ms más. La revisión del final de la operación solo queda pendiente para lo que toca esa cuarentena (ver la regla, en la parte 3).
@@ -345,7 +354,9 @@ end
 $$;
 
 -- ---------- 7. «Se arregló» o «Dar de baja» ----------
-create or replace function retail.resolver_falla_del_taller(p_id uuid, p_desenlace text, p_destino text, p_nota text, p_token uuid)
+-- `p_costo_visto` es la pérdida que la confirmación mostró (el `costo` de la lista; nulo si no mostró cifra). Solo cuenta en la baja.
+create or replace function retail.resolver_falla_del_taller(p_id uuid, p_desenlace text, p_destino text, p_nota text, p_costo_visto numeric,
+                                                            p_token uuid)
 returns jsonb
 language plpgsql
 security definer
@@ -356,6 +367,10 @@ declare
   e retail.movimientos%rowtype;
   v_destino text := nullif(lower(btrim(coalesce(p_destino, ''))), '');
   v_nota text := nullif(btrim(retail.fn_sin_invisibles(coalesce(p_nota, ''))), '');
+  -- La cifra vista, al céntimo, como se muestra: «sin cifra» (cero, nada, o algo que no es un monto) es una sola cosa, porque la confirmación
+  -- no promete S/ 0.00. En el arreglo no hay pérdida que ver, así que no cuenta (tampoco en la marca del intento).
+  v_visto numeric := case when p_desenlace = 'de_baja' and p_costo_visto > 0 and p_costo_visto < 'Infinity' then round(p_costo_visto, 2) end;
+  v_costo numeric;
   v_repetido boolean;
   v_actor uuid;
   v_mov uuid;
@@ -394,17 +409,19 @@ begin
   -- La resuelve quien ve Producción y opera ese Taller, como el precio del Taller (ADR-0534: sin validaciones del líder).
   perform retail.fn_produccion_exigir_operar(e.ubicacion_id);
 
-  -- Candados en orden (ADR-0190): el stock de la prenda en el Taller, después la fila. Dos que la resuelven a la vez se esperan, y la segunda
-  -- ve lo que hizo la primera.
-  perform retail.fn_bloquear_en_orden(e.ubicacion_id, array[e.variante_id]);
+  -- Candados en orden (ADR-0190): la prenda, su stock en el Taller y después la fila. Dos que la resuelven a la vez se esperan, y la segunda
+  -- ve lo que hizo la primera. El de la prenda es el candado de su costo (ADR-0188): lo toman el cierre de una orden, una compra, un traslado
+  -- que cambia de costo y deshacer un cierre, así que mientras esta baja lo tiene nadie le cambia la cifra que comprueba abajo (decisión 44).
+  perform retail.fn_bloquear_en_orden(e.ubicacion_id, array[e.variante_id], true);
   perform 1 from retail.fallas_del_taller x where x.id = p_id for update;
 
-  -- El token sigue al contenido: el mismo token con otra prenda, otro desenlace, otro destino u otra nota se rechaza; el mismo pedido
-  -- repetido (se perdió la respuesta, o llegó dos veces) devuelve lo hecho, sin error. Su marca se mira con la fila ya tomada (decisión 40):
-  -- si el mismo pedido llega mientras el primero guarda, espera en el candado de arriba y aquí ya la ve. Mirada antes de los candados no la
-  -- veía, y el segundo recibía «ya se resolvió» por algo que él mismo pidió (caos, 2026-12-07).
+  -- El token sigue al contenido: el mismo token con otra prenda, otro desenlace, otro destino, otra nota u otra cifra vista se rechaza; el
+  -- mismo pedido repetido (se perdió la respuesta, o llegó dos veces) devuelve lo hecho, sin error. Su marca se mira con la fila ya tomada
+  -- (decisión 40): si el mismo pedido llega mientras el primero guarda, espera en el candado de arriba y aquí ya la ve. Mirada antes de los
+  -- candados no la veía, y el segundo recibía «ya se resolvió» por algo que él mismo pidió (caos, 2026-12-07).
   v_repetido := exists (select 1 from retail.intentos_con_token i where i.operacion = 'resolver_falla_del_taller' and i.token = p_token);
-  perform retail.fn_intento_con_huella('resolver_falla_del_taller', p_token, md5(jsonb_build_array(p_id, p_desenlace, v_destino, v_nota)::text));
+  perform retail.fn_intento_con_huella('resolver_falla_del_taller', p_token,
+                                       md5(jsonb_build_array(p_id, p_desenlace, v_destino, v_nota, v_visto)::text));
 
   f := (select x from retail.fallas_del_taller x where x.id = p_id);
   if f.estado <> 'en_cuarentena' then
@@ -415,6 +432,22 @@ begin
     raise exception 'Esta prenda ya se resolvió: %.',
       case f.estado when 'se_arreglo' then 'se arregló' else 'se dio de baja' end
       using hint = 'falla_del_taller_ya_resuelta';
+  end if;
+  -- Lo que pierde es lo que la persona vio (decisión 44). La confirmación dice «Sale del Taller como pérdida de S/ 18.00» con el costo que
+  -- la lista leyó al abrir la hoja, y la baja se anota al costo de ahora. Si en el medio cerró en el Taller una orden de esa prenda, entró una
+  -- compra o se deshizo un cierre, son dos cifras: la baja se frena y dice la nueva, en vez de anotar una pérdida que nadie confirmó. No se
+  -- anota la vista: el costo de una prenda en el Taller es uno solo, y una baja a otra cifra dejaría el stock valorizado distinto de lo que
+  -- salió. Va después de la marca: el mismo pedido que ya se guardó responde lo hecho aunque el costo cambie después; y una baja frenada no
+  -- deja marca (todo se deshace), así que la misma marca vale para volver a confirmar con la cifra nueva.
+  if p_desenlace = 'de_baja' then
+    -- La cifra de ahora, dicha como la vista: al céntimo, y sin cifra si no es más de cero.
+    v_costo := nullif(greatest(round(retail.fn_costo_en(e.variante_id, e.ubicacion_id), 2), 0), 0);
+    if v_costo is distinct from v_visto then
+      raise exception '% Revísala y vuelve a confirmar.',
+        coalesce('La pérdida cambió a S/ ' || to_char(v_costo, 'FM999999990.00') || ' mientras mirabas.',
+                 'La pérdida cambió mientras mirabas: ya no tiene monto.')
+        using hint = 'falla_del_taller_costo_cambio';
+    end if;
   end if;
   v_actor := retail.fn_actor_persona_id(true);
   if v_actor is null then
@@ -457,14 +490,15 @@ begin
   return jsonb_build_object('ya_registrada', false, 'id', p_id, 'estado', p_desenlace, 'destino', v_destino, 'movimiento_id', v_mov);
 end
 $$;
-comment on function retail.resolver_falla_del_taller(uuid, text, text, text, uuid) is
-  'ADR-0734 (3d): el desenlace de una prenda con falla en la cuarentena del Taller. se_arreglo: vuelve a su stock (movimiento interno), sin destino; de_baja: sale como pérdida de prenda dañada (cuarentena_se_boto), al costo del Taller, con su destino (remate, kilo, donacion o destruccion, como las segundas; donación y destrucción, con su nota). Necesita Producción y operar ese Taller, quién lo hace y una marca de intento.';
+comment on function retail.resolver_falla_del_taller(uuid, text, text, text, numeric, uuid) is
+  'ADR-0734 (3d): el desenlace de una prenda con falla en la cuarentena del Taller. se_arreglo: vuelve a su stock (movimiento interno), sin destino; de_baja: sale como pérdida de prenda dañada (cuarentena_se_boto), al costo del Taller, con su destino (remate, kilo, donacion o destruccion, como las segundas; donación y destrucción, con su nota), y solo si ese costo es el que la confirmación mostró (p_costo_visto, al céntimo; si cambió, se frena y dice el nuevo: decisión 44). Necesita Producción y operar ese Taller, quién lo hace y una marca de intento.';
 
 -- ---------- 8. La lista del Taller ----------
 -- Las prendas con falla que esperan en la cuarentena de los Talleres que esta cuenta ve, de la más antigua a la más nueva (las de una misma
 -- caja, por su número: 1 de 2, 2 de 2): qué prenda es, de qué tienda volvió, qué dijo la tienda y cuándo llegó. Las fotos van crudas: la web
 -- elige la del color (`fotoDeVariante`, una sola regla).
--- `costo` es lo que la prenda le cuesta hoy al Taller (`fn_costo_en`): lo que pierde si la da de baja (decisión 39), y la confirmación lo dice.
+-- `costo` es lo que la prenda le cuesta hoy al Taller (`fn_costo_en`): lo que pierde si la da de baja (decisión 39). La confirmación lo dice y
+-- lo manda de vuelta con la baja: si cambió desde que se leyó, la baja se frena (decisión 44).
 -- Lo ve quien ve los costos de la orden (Felipe 2026-12-07), y va en toda fila porque es la misma regla: las filas se filtran con
 -- `fn_produccion_puede_leer`, que es el `ve_costos` de `fn_orden_produccion`. Si un día ver los costos se separa de ver Producción, aquí también.
 create or replace function retail.fn_fallas_del_taller()
@@ -522,8 +556,8 @@ revoke all on function retail.fn_falla_entra_a_la_cuarentena_del_taller() from p
 revoke all on function retail.fn_falla_queda_anotada_en_el_taller() from public, anon, authenticated;
 revoke all on function retail.fn_cuarentena_del_taller_solo_fallas() from public, anon, authenticated;
 -- Las dos de la pantalla: con sesión.
-revoke all on function retail.resolver_falla_del_taller(uuid, text, text, text, uuid) from public, anon;
-grant execute on function retail.resolver_falla_del_taller(uuid, text, text, text, uuid) to authenticated;
+revoke all on function retail.resolver_falla_del_taller(uuid, text, text, text, numeric, uuid) from public, anon;
+grant execute on function retail.resolver_falla_del_taller(uuid, text, text, text, numeric, uuid) to authenticated;
 revoke all on function retail.fn_fallas_del_taller() from public, anon;
 grant execute on function retail.fn_fallas_del_taller() to authenticated;
 

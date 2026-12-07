@@ -1238,8 +1238,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   **Desde ADR-0734 (3d, 2026-12-07) arriba de la lista van las prendas con falla que una tienda devolvió al Taller** (su cuarentena): `produccion/ordenes/page.tsx` →
   `lib/fallas-del-taller.ts:getFallasDelTaller` (RPC de lectura `fn_fallas_del_taller`; si la base todavía no tiene la función, la lista sale vacía) →
   `components/fallas-del-taller/FallasDelTaller.tsx` (el aviso, la hoja «Prendas con falla» y la confirmación «Se arregló» / «Dar de baja» de cada prenda; la baja
-  pide a dónde va, con los destinos de las segundas de `lib/destino-segundas-reglas.ts`; RPC `resolver_falla_del_taller` con `p_destino` y `p_token`) +
-  `lib/fallas-del-taller-reglas.ts` (puro: la lectura, el nombre, la caja, la guía, lo que falta, la caja de la nota, lo que se manda y qué hacer tras un error).
+  pide a dónde va, con los destinos de las segundas de `lib/destino-segundas-reglas.ts`; RPC `resolver_falla_del_taller` con `p_destino`, `p_costo_visto` (la pérdida que mostró: si cambió, la base frena la baja, decisión 44) y `p_token`) +
+  `lib/fallas-del-taller-reglas.ts` (puro: la lectura, el nombre, la caja, la guía, lo que falta, la caja de la nota, lo que se manda, la prenda viva que dice la confirmación y qué hacer tras un error).
   Tabla `fallas_del_taller` (con su `destino`) y candado `movimientos_cuarentena_del_taller_solo_fallas` (migración `20261207171000`).
 - `/ordenes-insumos` («Órdenes de insumos», ADR-0362 fase 7) **se retiró el 2026-11-25 (ADR-0702)**: 0 órdenes en producción. Las tablas `ordenes_insumo` y sus
   hijas quedan quietas; la web ya no puede llamar a sus funciones (`20261125231000`). `fn_ordenes_insumo_nos_debe` sigue (el aviso de faltantes de Facturas y Por

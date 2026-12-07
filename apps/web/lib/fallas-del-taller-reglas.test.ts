@@ -10,6 +10,7 @@ import {
   cuantasIguales,
   delTaller,
   detalleDeLasFallas,
+  eleccionViva,
   envioDeResolver,
   filasDeFallas,
   filaTrasResolver,
@@ -21,6 +22,7 @@ import {
   tituloDeLasFallas,
   trasElError,
   type Desenlace,
+  type FilaDeFallas,
 } from "./fallas-del-taller-reglas";
 
 // Las prendas con falla en la cuarentena del Taller (ADR-0734, 3d): la fila cruda de `fn_fallas_del_taller()` tal como la manda la base.
@@ -194,6 +196,48 @@ describe("después de responder la base", () => {
     expect(trasElError("responsable_requerido")).toBe("avisar");
     expect(trasElError(null)).toBe("avisar");
   });
+
+  it("si la pérdida cambió desde que se mostró, la confirmación se queda abierta con lo elegido y la lista se vuelve a leer (decisión 44)", () => {
+    expect(trasElError("falla_del_taller_costo_cambio")).toBe("revisar");
+  });
+});
+
+describe("eleccionViva: la confirmación dice la prenda como la lista la tiene ahora (decisión 44)", () => {
+  const eleccion = (filas: FilaDeFallas[], i = 0) => ({
+    falla: filas[i].prendas[0],
+    desenlace: "de_baja" as Desenlace,
+    fila: filas[i].clave,
+    iguales: filas[i].prendas.length,
+  });
+
+  it("si la pérdida cambió, trae la cifra nueva, la clave nueva de su fila y cuántas iguales junta ahora; lo elegido no cambia", () => {
+    const antes = filasDeFallas(leerFallas([cruda({ id: "a", costo: 18 }), cruda({ id: "b", costo: 18 })]));
+    const e = eleccion(antes);
+    const ahora = filasDeFallas(leerFallas(["a", "b", "c"].map((id) => cruda({ id, costo: "20.29" }))));
+    const viva = eleccionViva(ahora, e);
+    expect(viva.falla.costo).toBe(20.29);
+    expect(viva.fila).toBe(ahora[0].clave);
+    expect(viva.fila).not.toBe(e.fila);
+    expect(viva.iguales).toBe(3);
+    expect(viva.desenlace).toBe("de_baja");
+  });
+
+  it("la busca por su id, no por el lugar de su fila", () => {
+    const antes = filasDeFallas(leerFallas([cruda({ id: "x", variante_id: "v2" }), cruda({ id: "a", costo: 18 })]));
+    const ahora = filasDeFallas(leerFallas([cruda({ id: "a", costo: 20 }), cruda({ id: "x", variante_id: "v2" })]));
+    const viva = eleccionViva(ahora, eleccion(antes, 1));
+    expect(viva.falla.id).toBe("a");
+    expect(viva.falla.costo).toBe(20);
+    expect(viva.fila).toBe(ahora[0].clave);
+  });
+
+  it("sin cambios dice lo mismo; si ya no está en la lista (se resolvió), queda la elegida", () => {
+    const filas = filasDeFallas(leerFallas([cruda({ id: "a", costo: 18 })]));
+    const e = eleccion(filas);
+    expect(eleccionViva(filas, e)).toEqual(e);
+    expect(eleccionViva(filasDeFallas(leerFallas([cruda({ id: "x", variante_id: "v2" })])), e)).toBe(e);
+    expect(eleccionViva([], e)).toBe(e);
+  });
 });
 
 // Cada destino de las segundas, y «todavía ninguno».
@@ -283,20 +327,34 @@ describe("cajaDeNota", () => {
 });
 
 describe("envioDeResolver", () => {
-  it("la baja manda su destino y la nota limpia; el arreglo nunca manda destino", () => {
-    expect(envioDeResolver("f1", "de_baja", { destino: "kilo", nota: "  al reciclador  " })).toEqual({
+  const prenda = { id: "f1", costo: 18 };
+
+  it("la baja manda su destino, la nota limpia y la pérdida que mostró; el arreglo nunca manda destino ni cifra", () => {
+    expect(envioDeResolver(prenda, "de_baja", { destino: "kilo", nota: "  al reciclador  " })).toEqual({
       p_id: "f1",
       p_desenlace: "de_baja",
       p_destino: "kilo",
       p_nota: "al reciclador",
+      p_costo_visto: 18,
     });
-    expect(envioDeResolver("f1", "se_arreglo", { destino: "kilo", nota: "   " })).toEqual({ p_id: "f1", p_desenlace: "se_arreglo", p_destino: null, p_nota: null });
+    expect(envioDeResolver(prenda, "se_arreglo", { destino: "kilo", nota: "   " })).toEqual({
+      p_id: "f1",
+      p_desenlace: "se_arreglo",
+      p_destino: null,
+      p_nota: null,
+      p_costo_visto: null,
+    });
   });
 
-  it("es la huella del intento: otro destino es otro envío; los espacios de más, el mismo", () => {
-    const a = huellaDe(envioDeResolver("f1", "de_baja", { destino: "remate", nota: "feria" }));
-    expect(huellaDe(envioDeResolver("f1", "de_baja", { destino: "remate", nota: " feria " }))).toBe(a);
-    expect(huellaDe(envioDeResolver("f1", "de_baja", { destino: "kilo", nota: "feria" }))).not.toBe(a);
+  it("una baja que no mostró cifra manda la pérdida vacía: si ahora tiene monto, la base la frena (decisión 44)", () => {
+    expect(envioDeResolver({ id: "f1", costo: null }, "de_baja", { destino: "kilo", nota: "" }).p_costo_visto).toBeNull();
+  });
+
+  it("es la huella del intento: otro destino u otra cifra es otro envío; los espacios de más, el mismo", () => {
+    const a = huellaDe(envioDeResolver(prenda, "de_baja", { destino: "remate", nota: "feria" }));
+    expect(huellaDe(envioDeResolver(prenda, "de_baja", { destino: "remate", nota: " feria " }))).toBe(a);
+    expect(huellaDe(envioDeResolver(prenda, "de_baja", { destino: "kilo", nota: "feria" }))).not.toBe(a);
+    expect(huellaDe(envioDeResolver({ id: "f1", costo: 20.29 }, "de_baja", { destino: "remate", nota: "feria" }))).not.toBe(a);
   });
 });
 

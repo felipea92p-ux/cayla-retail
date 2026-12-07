@@ -25,7 +25,11 @@
  *   7. lo contado de más no es falla (entra al stock), y lo recibido con diferencia entra a la cuarentena por lo que llegó;
  *   8. permisos: sin Producción, 42501 (también la lista); con Producción pero en Trujillo, 42501 y la lista vacía; sin responsable, 42501;
  *      quien ve la lista ve lo que le costó al Taller, como ve los costos de la orden;
- *   9. nadie llama por fuera las funciones de adentro; la tabla solo la leen las funciones; la migración se pega dos veces.
+ *   9. nadie llama por fuera las funciones de adentro; la tabla solo la leen las funciones; la migración se pega dos veces;
+ *  10. lo que no toca la cuarentena del Taller no deja su regla pendiente;
+ *  11. la baja se frena si la pérdida cambió desde que la confirmación la mostró (decisión 44): dice la cifra nueva, no mueve nada y no
+ *      gasta la marca; con la nueva pasa, y lo que pierde el Taller es lo que se confirmó. `pg_temp.resuelve` manda, como la pantalla, la
+ *      pérdida que la lista mostró; con un parámetro más, la que se le diga.
  *
  * CÓMO. Como `falla_vuelve_al_taller.mjs`: cada bloque en su transacción con ROLLBACK, con una prenda nueva cosida en el Taller (20 a S/ 18,
  * precio 30) que viaja a Lima y vuelve por falla. Las cajas, Dañadas, «Devolver al Taller» y la cuarentena van con las funciones de la web como
@@ -155,14 +159,29 @@ exception when others then
   return jsonb_build_object('error', v_estado, 'hint', nullif(v_hint, ''), 'msg', v_msg);
 end $f$;
 grant execute on function pg_temp.vuelve(uuid, text, uuid) to authenticated;
-create function pg_temp.resuelve(p_id uuid, p_desenlace text, p_destino text, p_nota text, p_token uuid) returns jsonb language plpgsql as $f$
+-- La pérdida que la confirmación muestra (decisión 44): el costo de la prenda en su Taller, como lo dice la lista. Se lee como la base
+-- (security definer) y no de la lista: una prenda ya resuelta sale de la lista, y la pantalla repite el pedido con la cifra que tenía.
+create function pg_temp.costo_de(p_id uuid) returns numeric language sql security definer as $f$
+  select retail.fn_costo_en(m.variante_id, m.ubicacion_id)
+    from retail.fallas_del_taller f join retail.movimientos m on m.id = f.movimiento_entrada_id
+   where f.id = p_id
+$f$;
+grant execute on function pg_temp.costo_de(uuid) to authenticated;
+-- Con la cifra vista que se le pase: para mandar otra que la de ahora.
+create function pg_temp.resuelve(p_id uuid, p_desenlace text, p_destino text, p_nota text, p_costo_visto numeric, p_token uuid)
+returns jsonb language plpgsql as $f$
 declare v_estado text; v_msg text; v_hint text;
 begin
-  return retail.resolver_falla_del_taller(p_id, p_desenlace, p_destino, p_nota, p_token);
+  return retail.resolver_falla_del_taller(p_id, p_desenlace, p_destino, p_nota, p_costo_visto, p_token);
 exception when others then
   get stacked diagnostics v_estado = returned_sqlstate, v_msg = message_text, v_hint = pg_exception_hint;
   return jsonb_build_object('error', v_estado, 'hint', nullif(v_hint, ''), 'msg', v_msg);
 end $f$;
+grant execute on function pg_temp.resuelve(uuid, text, text, text, numeric, uuid) to authenticated;
+-- Como la pantalla: la baja manda la pérdida que la lista mostró; el arreglo, ninguna.
+create function pg_temp.resuelve(p_id uuid, p_desenlace text, p_destino text, p_nota text, p_token uuid) returns jsonb language sql as $f$
+  select pg_temp.resuelve(p_id, p_desenlace, p_destino, p_nota, case when p_desenlace = 'de_baja' then pg_temp.costo_de(p_id) end, p_token)
+$f$;
 grant execute on function pg_temp.resuelve(uuid, text, text, text, uuid) to authenticated;
 create function pg_temp.fallas() returns jsonb language plpgsql as $f$
 declare v_estado text; v_msg text; v_hint text;
@@ -463,7 +482,7 @@ select pg_temp.estante(:'a', :'taller');
 -- DESPUÉS de tomar la fila. Leída antes, el mismo intento que llega mientras el primero guarda no ve su marca y responde «ya se resolvió».
 select strpos(d, 'where x.id = p_id for update') between 1 and strpos(d, 'from retail.intentos_con_token i') - 1
    and strpos(d, 'where x.id = p_id for update') < strpos(d, 'perform retail.fn_intento_con_huella(')
-  from (select pg_get_functiondef('retail.resolver_falla_del_taller(uuid, text, text, text, uuid)'::regprocedure) as d) x;`);
+  from (select pg_get_functiondef('retail.resolver_falla_del_taller(uuid, text, text, text, numeric, uuid)'::regprocedure) as d) x;`);
   const [repetido, errores, salidas, estante, orden] = lineas(r);
   esperar("5. el mismo intento dos veces responde lo mismo: la segunda, como ya registrada y con el mismo movimiento", r.ok && repetido === "false|true|se_arreglo|t", r);
   esperar(
@@ -670,9 +689,9 @@ select concat_ws(',',
   has_function_privilege('authenticated', 'retail.fn_falla_entra_a_la_cuarentena_del_taller()', 'execute'),
   has_function_privilege('authenticated', 'retail.fn_falla_queda_anotada_en_el_taller()', 'execute'),
   has_function_privilege('authenticated', 'retail.fn_cuarentena_del_taller_solo_fallas()', 'execute'),
-  has_function_privilege('anon', 'retail.resolver_falla_del_taller(uuid,text,text,text,uuid)', 'execute'),
+  has_function_privilege('anon', 'retail.resolver_falla_del_taller(uuid,text,text,text,numeric,uuid)', 'execute'),
   has_function_privilege('anon', 'retail.fn_fallas_del_taller()', 'execute'));
-select concat_ws(',', has_function_privilege('authenticated', 'retail.resolver_falla_del_taller(uuid,text,text,text,uuid)', 'execute'),
+select concat_ws(',', has_function_privilege('authenticated', 'retail.resolver_falla_del_taller(uuid,text,text,text,numeric,uuid)', 'execute'),
                       has_function_privilege('authenticated', 'retail.fn_fallas_del_taller()', 'execute'),
                       (select c.relrowsecurity from pg_class c where c.oid = 'retail.fallas_del_taller'::regclass),
                       (select count(*) from pg_policies p where p.schemaname = 'retail' and p.tablename = 'fallas_del_taller'));
@@ -729,6 +748,72 @@ select count(*) from retail.movimientos m where m.ubicacion_id = :'lima' and m.s
   esperar(
     "10. una caja que Lima recibe en su piso no deja la regla pendiente: en la misma operación se apaga y se enciende el candado de movimientos",
     r.ok && Number(conLugar) > 0,
+    r,
+  );
+}
+
+// 11. La baja se frena si la pérdida cambió desde que la confirmación la mostró (decisión 44). La lista dice 18; cierra en el Taller otra
+//     orden de la misma prenda (4 a S/ 30) y la baja que manda 18 no se anota: dice la cifra nueva y no mueve nada. Sin cifra tampoco pasa.
+//     La baja frenada no gasta la marca: con la cifra nueva (y un decimal de más, como puede llegar del navegador) la misma marca pasa, y la
+//     pérdida es la que se confirmó. Y el mismo pedido que ya se guardó responde lo hecho aunque el costo cambie después (decisión 40).
+//     El diario valoriza por la hora y en un bloque todo tiene la misma: por eso aquí la única baja es la de después del cierre.
+{
+  const r = correr(`${ESCENA}
+${FALLA(1)}
+select pg_temp.er(:'taller', :'lima') as er0, gen_random_uuid() as t1 \\gset
+${COMO_API}select coalesce((select round((y ->> 'costo')::numeric, 2)::text from jsonb_array_elements(pg_temp.fallas()) y where y ->> 'id' = :'f1'),
+                'sin costo') as costo_lista \\gset
+${COMO_POSTGRES}select pg_temp.coser(:'ord_a', :'a', 4, 30) is not null as _cosio \\gset
+select to_char(retail.fn_costo_taller(:'a', :'taller'), 'FM999999990.00') as nuevo \\gset
+${COMO_API}select pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'remate', null, (:'costo_lista')::numeric, :'t1')) as frenada \\gset
+select pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'remate', null, null::numeric, gen_random_uuid())) as sin_cifra \\gset
+${COMO_POSTGRES}select pg_temp.estante(:'a', :'taller') as quieto \\gset
+${COMO_API}select pg_temp.resuelve(:'f1', 'de_baja', 'remate', null, (:'nuevo')::numeric + 0.001, :'t1') as r \\gset
+${COMO_POSTGRES}select pg_temp.estante(:'a', :'taller') as despues \\gset
+select pg_temp.delta_er(:'er0'::jsonb, pg_temp.er(:'taller', :'lima')) as er \\gset
+select pg_temp.coser(:'ord_a', :'a', 4, 40) is not null as _otra \\gset
+${COMO_API}select concat_ws(' / ', pg_temp.e(pg_temp.resuelve(:'f1', 'de_baja', 'remate', null, 18::numeric, :'t1')),
+                 (select (x ->> 'ya_registrada') || '|' || (x ->> 'estado')
+                    from (select pg_temp.resuelve(:'f1', 'de_baja', 'remate', null, (:'nuevo')::numeric + 0.001, :'t1') as x) y)) as repetido \\gset
+${COMO_POSTGRES}select :'costo_lista';
+select :'nuevo';
+select :'frenada';
+select :'sin_cifra';
+select :'quieto';
+select concat_ws('|', pg_temp.e(:'r'::jsonb), :'despues');
+select :'er';
+select :'repetido';
+-- Una carrera de verdad necesita commit (ADR-0734, «Cómo se verifica la 3d»). Aquí se cuida lo que la gana: la baja toma el candado del
+-- costo de la prenda (el que toman el cierre y la compra) y compara DESPUÉS de mirar la marca, para que el pedido repetido reciba lo hecho.
+select strpos(d, 'fn_bloquear_en_orden(e.ubicacion_id, array[e.variante_id], true)') > 0
+   and strpos(d, 'perform retail.fn_intento_con_huella(') < strpos(d, 'if v_costo is distinct from v_visto then')
+  from (select pg_get_functiondef('retail.resolver_falla_del_taller(uuid, text, text, text, numeric, uuid)'::regprocedure) as d) x;`);
+  const [costoLista, nuevo, frenada, sinCifra, quieto, paso, er, repetido, orden] = lineas(r);
+  const dice = `P0001|falla_del_taller_costo_cambio|La pérdida cambió a S/ ${nuevo} mientras mirabas. Revísala y vuelve a confirmar.`;
+  esperar(
+    `11. la lista dice 18 y cierra otra orden de la prenda (4 a S/ 30): el Taller pasa a ${nuevo}`,
+    r.ok && costoLista === "18.00" && nuevo !== "18.00" && /^\d+\.\d\d$/.test(nuevo ?? ""),
+    r,
+  );
+  esperar("   la baja que manda 18 se frena y dice la pérdida nueva (decisión 44)", r.ok && frenada === dice, r);
+  esperar("   sin cifra tampoco pasa: la prenda tiene costo", r.ok && sinCifra === dice, r);
+  esperar("   frenada no mueve nada: la prenda sigue en la cuarentena, por resolver", r.ok && quieto === "20|1|1", r);
+  esperar(
+    "   con la cifra nueva pasa, con la misma marca (la frenada no la gastó) y al céntimo (un decimal de más no la frena)",
+    r.ok && paso === "OK|20|0|0",
+    r,
+  );
+  esperar(`   y la pérdida es la que se confirmó: el Taller pierde ${nuevo}, y CAYLA lo mismo`, r.ok && er === `T:0.00:0.00:${nuevo}|consolidado:0.00:0.00:${nuevo}`, r);
+  esperar(
+    "   la misma marca con otra cifra vista se rechaza; el mismo pedido, repetido después de otro cambio de costo, responde lo hecho (decisión 40)",
+    r.ok &&
+      repetido ===
+        "P0001|token_reusado|Lo que mandas ahora no es lo que se mandó la primera vez. Revisa si el envío anterior se guardó antes de volver a intentar. / true|de_baja",
+    r,
+  );
+  esperar(
+    "   la baja toma el candado del costo de la prenda y compara después de mirar la marca: un cierre a la vez la espera o la frena",
+    r.ok && orden === "t",
     r,
   );
 }

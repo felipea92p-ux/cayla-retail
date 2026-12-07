@@ -10,7 +10,7 @@
   migración `20261205151000_lineas_del_balance.sql` y prueba `pnpm pruebas:lineas-del-balance`, también sin pegar. La actividad 4 (el consolidado
   quita el margen del Taller en las prendas que las tiendas no vendieron, decisiones 31 a 34) está construida y probada en local: migración
   `20261205152000_margen_del_taller_sin_vender.sql` y prueba `pnpm pruebas:margen-sin-vender`, sin pegar. La parte 3d (la cuarentena del Taller,
-  elegida por Felipe el 2026-12-05, decisiones 35 a 43) también: migración `20261207171000_cuarentena_del_taller.sql`, prueba
+  elegida por Felipe el 2026-12-05, decisiones 35 a 44) también: migración `20261207171000_cuarentena_del_taller.sql`, prueba
   `pnpm pruebas:cuarentena-del-taller` y su lista en Producción ▸ Órdenes, sin pegar. La 3c se pega con ella, en la misma ventana.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000`,
   `20261205152000` (la de la actividad 4) y `20261207171000` (la de la 3d) (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
@@ -641,6 +641,30 @@ Producción diga «Se arregló» o la dé de baja (`20261207171000_cuarentena_de
 - SE ROMPE SI un remate o una venta por kilo trae plata: no entra por aquí, igual que en las segundas. La pérdida queda completa y lo cobrado no
   lo anota nadie. Si un día se cobra seguido, es un ingreso del Taller que pide su propia pantalla, no una nota.
 
+**44. «Dar de baja» se frena si la pérdida cambió desde que se mostró (Felipe, 2026-12-07: «Baja con el costo visto»).**
+- DECIDÍ:
+  - La confirmación manda la cifra que mostró (`p_costo_visto`, el `costo` de la lista). La función la compara al céntimo con lo que la prenda
+    le cuesta ahora al Taller. Si cambió (en el medio cerró en el Taller una orden de esa prenda, entró una compra o se deshizo un cierre), no
+    anota nada y dice la nueva: «La pérdida cambió a S/ 26.01 mientras mirabas. Revísala y vuelve a confirmar.». Una confirmación sin cifra
+    cuya prenda ahora tiene costo también se frena.
+  - La compara con la prenda tomada. El candado de la prenda es el de su costo (ADR-0188), el mismo que toman el cierre de una orden, una
+    compra, un traslado que cambia de costo y deshacer un cierre: mientras la baja lo tiene, nadie cambia la cifra que comprobó.
+  - Va después de la marca del intento: el mismo pedido que ya se guardó responde lo hecho aunque el costo cambie después. Una baja frenada no
+    deja marca (se deshace entera), y la cifra entra en la huella: confirmar con la cifra nueva es otro intento.
+  - En la pantalla, la confirmación se queda abierta con el destino y la nota, dice el error y la lista se vuelve a leer: la línea de la
+    pérdida pasa a la cifra nueva y volver a tocar «Dar de baja» la manda. La confirmación siempre dice la prenda como la lista la tiene
+    ahora (`eleccionViva`), así que si la página ya se puso al día sola (los precios en vivo miran cada 10 s si cambió el catálogo, y
+    esperan mientras el cursor está en una caja de texto), la cifra nueva aparece antes de confirmar y no hay freno.
+  - «Se arregló» no manda cifra: no pierde nada.
+- DESCARTÉ:
+  - Anotarla al costo de ahora sin mirar. La persona dijo sí a S/ 23.76 y quedaban anotados S/ 26.01.
+  - Anotarla a la cifra vista. El costo de una prenda en el Taller es uno solo: una baja a otra cifra dejaría el stock valorizado distinto de
+    lo que salió.
+  - Leer la cifra nueva del mensaje para mostrarla. La lista ya la trae, y la confirmación muestra la de la lista: una sola fuente.
+- SE ROMPE SI un cambio de costo empieza antes que la baja y toma el candado de la prenda después (una ventana de milisegundos): el diario
+  valoriza cada salida por la hora en que empezó (`fn_costo_en_al`) y le daría a la baja el costo nuevo. Es de cómo el diario lee la hora,
+  igual para toda salida del Taller.
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -699,6 +723,8 @@ Desde la 3d:
 - Una baja sin destino, un destino en una prenda que no se dio de baja, otro destino que los cuatro, o una donación o una destrucción sin su
   nota (decisión 43): `fallas_del_taller_baja_con_destino`, `fallas_del_taller_destino_valido` y `fallas_del_taller_destino_con_nota`, en la
   tabla.
+- Una baja anotada a otra pérdida que la que se confirmó (decisión 44): `resolver_falla_del_taller` compara la cifra vista con la de ahora, con
+  el candado del costo de la prenda tomado. Es la única que escribe la fila: la tabla no se escribe por fuera.
 
 ## Lo que no hace
 
@@ -727,7 +753,7 @@ Desde la 3d:
 - **No le pone Dañadas al Taller.** La prenda entra a su stock, para arreglarla y volver a mandarla, o darla de baja. En el Taller nada la
   distingue de una buena: en producción el Taller no tiene ningún lugar, ni cuarentena (2026-12-04), así que entra sin lugar, como todo su
   stock, y Dañadas no se puede usar ahí. Si el Taller la vuelve a mandar sin arreglar, la tienda la recibe y le paga su precio otra vez. Felipe
-  eligió una cuarentena del Taller (2026-12-05): la construyó la 3d (decisiones 35 a 43), y con ella la falla entra a esa cuarentena y no al
+  eligió una cuarentena del Taller (2026-12-05): la construyó la 3d (decisiones 35 a 44), y con ella la falla entra a esa cuarentena y no al
   stock. La 3c no se pega sin ella.
 - **No deshace lo que no llegó.** Es merma del traslado en la tienda, como en toda caja.
 - **No devuelve lo que no se vende.** Es la actividad 7.
@@ -764,6 +790,8 @@ Lo de abajo es lo principal; la lista entera, con su porqué, está en el encabe
   está pegada), y moverlo sería justo lo que la regla rechaza.
 - **No le pone Dañadas al Taller** (decisión 35).
 - **No anota lo que se cobra en un remate o por kilo** (decisión 43). La baja es pérdida completa, como en las segundas.
+- **No cierra la carrera de milisegundos del diario** (decisión 44). Un cambio de costo que empezó antes que la baja y toma la prenda después le
+  da a la baja, en el diario, el costo nuevo. Pasa igual con toda salida del Taller.
 
 ## Choque con el PR #2098 (ADR-0735)
 
@@ -976,7 +1004,7 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - `/milimetro auditar`, a 1440 y 375 px, en claro y en oscuro: 0 graves, 0 medias y 0 leves del cambio
   (`docs/milimetro/auditorias/2026-12-07-margen-taller-sin-vender.md`).
 
-**La 3d: `pnpm pruebas:cuarentena-del-taller`, 49 casos en 10 bloques.** Cubren:
+**La 3d: `pnpm pruebas:cuarentena-del-taller`, 57 casos en 11 bloques.** Cubren:
 - El Taller no tenía cuarentena y nace con la primera falla. Las 2 prendas de una caja entran a la cuarentena y no al stock, cada una con su fila
   («1 de 2», «2 de 2»). La lista de Producción las muestra con la prenda, la tienda, el número de la caja, lo que dijo la tienda y lo que le
   costó al Taller (18).
@@ -990,6 +1018,11 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
   guarda si alguien se salta la función.
 - El mismo intento dos veces responde lo mismo, y la marca se mira con la prenda ya tomada (decisión 40). Con otra nota o con otro destino se
   rechaza, y cada error tiene su frase.
+- La baja con la cifra vista (decisión 44). Si en el medio cierra en el Taller una orden de esa prenda (de S/ 18.00 a S/ 20.29), la baja con la
+  cifra vieja y la que no mostró cifra se frenan con «La pérdida cambió a S/ 20.29 mientras mirabas. Revísala y vuelve a confirmar.», sin mover
+  nada y sin dejar marca. Con la cifra nueva pasa, y el Taller pierde 20.29. La cifra se compara al céntimo y entra en la huella del intento;
+  se mira después de la marca, así que el mismo pedido, repetido después de otro cambio de costo, recibe lo hecho. La función toma el candado
+  del costo de la prenda antes de la fila.
 - La fila no cambia ni se borra, no nace de otra entrada ni dos veces, y un movimiento no resuelve dos filas.
 - Lo contado de más entra al stock y no es falla. Lo recibido con diferencia entra a la cuarentena por lo que llegó.
 - Los permisos. Sin Producción, 42501. En otra sede, 42501, y la lista no muestra el Taller. Sin responsable, 42501 con su frase. De turno en el
@@ -1013,6 +1046,14 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - la tabla sin las tres reglas del destino (decisión 43): el caso que se las salta, en el bloque 6, y el estante que deja escrito (47 de 49);
 - el destino fuera de la huella del intento: «el mismo intento con otro destino se rechaza», en el bloque 4 (47 de 49; cae también «se pega dos
   veces», porque la función ya no es la del archivo).
+
+Las cinco de la decisión 44, con 57 casos (en cada una cae también «se pega dos veces»):
+- sin el freno: la baja con la cifra vieja y la que no mostró cifra pasan, y con ellas los casos que siguen en el bloque 11 (50 de 57);
+- la cifra comparada antes de la marca: el mismo pedido, repetido después de otro cambio de costo, recibe «cambió» en vez de lo hecho, y la
+  función ya no guarda ese orden (54 de 57);
+- sin el candado del costo de la prenda: la comprobación de la función, en el bloque 11 (55 de 57);
+- la cifra vista sin redondear al céntimo: la baja a S/ 20.29 que llega con una milésima de más se frena, y los casos que siguen (53 de 57);
+- la cifra fuera de la huella del intento: el mismo intento con otra cifra se toma por repetido (55 de 57).
 
 **La suite completa encontró dos huecos de la 3d** (547 pruebas en cuatro bases locales, 2026-12-07):
 - Con el filtro ancho de la regla (decisión 37) se caían 9 pruebas de otros módulos: bajar-en-mano, las tres de Frescura, club-avisos,
@@ -1050,6 +1091,12 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
   con la nota «  al reciclador del mercado  » dejó en la base la fila con `kilo` y la nota sin espacios, el movimiento «…se dio de baja en el
   Taller, por kilo (al reciclador del mercado)» y la actividad «…por kilo: Blusa Emma»; el foco volvió a la misma fila, donde quedaba la otra
   igual. «Se arregló» sigue sin destino y con «Nota (opcional)». La base volvió a su foto.
+- La baja con la cifra vista (decisión 44), a 375 px. Con «Dar de baja» abierto en S/ 23.76, «Por kilo» elegido y la nota escrita, se cerró en la
+  base otra tanda de esa prenda (S/ 24.45): a los pocos segundos la línea pasó sola a S/ 24.45, porque la página se pone al día cuando cambia el
+  catálogo y la confirmación sigue a la lista. Con el cursor en la nota se cerró otra (S/ 26.01) y se tocó «Dar de baja»: la base la frenó, la
+  hoja siguió abierta con el destino y la nota, dijo «La pérdida cambió a S/ 26.01 mientras mirabas. Revísala y vuelve a confirmar.» y la línea
+  pasó a S/ 26.01. No se movió nada ni quedó marca. Al confirmar otra vez, la baja quedó anotada a S/ 26.01, por kilo y con su nota. La base
+  volvió a su foto. Las pruebas de la web: 1,009 archivos (169,755 casos), los tipos y el estilo, sin errores.
 
 ## SQL para producción
 

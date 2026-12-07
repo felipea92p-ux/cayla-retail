@@ -159,19 +159,35 @@ export function filasDeFallas(fallas: readonly FallaDelTaller[]): FilaDeFallas[]
   return [...filas].map(([clave, prendas]) => ({ clave, prendas }));
 }
 
+/**
+ * La prenda que se está confirmando, como la lista la tiene ahora. Si la base frenó la baja porque cambió la pérdida (decisión 44), la lista
+ * se vuelve a leer y la confirmación tiene que decir la cifra nueva, no la de cuando se tocó el botón; su fila puede cambiar de clave (la
+ * clave lleva el costo) y de cuántas iguales junta. Si ya no está (se resolvió), queda la elegida: la confirmación sale con lo suyo.
+ */
+export function eleccionViva<E extends { falla: FallaDelTaller; fila: string; iguales: number }>(filas: readonly FilaDeFallas[], e: E): E {
+  const fila = filas.find((f) => f.prendas.some((p) => p.id === e.falla.id));
+  const falla = fila?.prendas.find((p) => p.id === e.falla.id);
+  return fila && falla ? { ...e, falla, fila: fila.clave, iguales: fila.prendas.length } : e;
+}
+
 /** «2 iguales» cuando la fila junta más de una; con una sola, nada (lo normal no se escribe). */
 export function cuantasIguales(fila: Pick<FilaDeFallas, "prendas">): string | null {
   return fila.prendas.length > 1 ? `${fila.prendas.length} iguales` : null;
 }
 
 /**
- * Qué hace la pantalla con un error de la base. «Ya se resolvió» (otra persona la resolvió antes) y «ya no está en la lista» no
- * son una falla de quien mira: la lista se vuelve a leer para que deje de ofrecer esa prenda, y por eso la base no pide recargar.
- * El mismo toque que llega dos veces no es un error: la base devuelve lo que ya hizo. Lo demás se avisa y la lista queda como estaba.
+ * Qué hace la pantalla con un error de la base:
+ * - «releer»: «ya se resolvió» (otra persona la resolvió antes) y «ya no está en la lista» no son una falla de quien mira. La confirmación
+ *   se cierra y la lista se vuelve a leer para que deje de ofrecer esa prenda; por eso la base no pide recargar.
+ * - «revisar»: la pérdida cambió desde que se mostró (decisión 44). La confirmación se queda abierta con lo elegido, dice el error y la
+ *   lista se vuelve a leer: la confirmación pasa a mostrar la cifra nueva, y volver a confirmar la manda.
+ * - «avisar»: lo demás se dice en la confirmación y la lista queda como estaba.
+ * El mismo toque que llega dos veces no es un error: la base devuelve lo que ya hizo.
  */
 const SE_RELEE_LA_LISTA = new Set(["falla_del_taller_ya_resuelta", "falla_del_taller_no_existe"]);
 
-export function trasElError(hint: string | null | undefined): "releer" | "avisar" {
+export function trasElError(hint: string | null | undefined): "releer" | "revisar" | "avisar" {
+  if (hint === "falla_del_taller_costo_cambio") return "revisar";
   return hint != null && SE_RELEE_LA_LISTA.has(hint) ? "releer" : "avisar";
 }
 
@@ -252,11 +268,20 @@ function ejemploDeNotaDeBaja(destino: DestinoSegunda | null): string {
 
 /**
  * Lo que se manda a `resolver_falla_del_taller`, sin el token. Es también la huella del intento (`marcaPara`): el mismo envío repetido
- * lleva el mismo token y la base devuelve lo que ya hizo; otro destino u otra nota es otro intento. El arreglo nunca manda destino.
+ * lleva el mismo token y la base devuelve lo que ya hizo; otro destino, otra nota u otra cifra es otro intento. La baja manda la pérdida
+ * que la confirmación mostró (el `costo` de la prenda; nulo si no mostró cifra): si ya no es la de ahora, la base la frena y dice la nueva
+ * (decisión 44). El arreglo no manda destino ni cifra: no pierde nada.
  */
-export function envioDeResolver(id: string, d: Desenlace, b: BorradorDesenlace) {
+export function envioDeResolver(falla: Pick<FallaDelTaller, "id" | "costo">, d: Desenlace, b: BorradorDesenlace) {
   const nota = b.nota.trim();
-  return { p_id: id, p_desenlace: d, p_destino: d === "de_baja" ? b.destino : null, p_nota: nota === "" ? null : nota };
+  const baja = d === "de_baja";
+  return {
+    p_id: falla.id,
+    p_desenlace: d,
+    p_destino: baja ? b.destino : null,
+    p_nota: nota === "" ? null : nota,
+    p_costo_visto: baja ? falla.costo : null,
+  };
 }
 
 /** «1 prenda volvió con falla», «3 prendas volvieron con falla»: el título del aviso. */

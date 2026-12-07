@@ -23,6 +23,7 @@ import {
   camposDeResolver,
   cuantasIguales,
   detalleDeLasFallas,
+  eleccionViva,
   envioDeResolver,
   filasDeFallas,
   filaTrasResolver,
@@ -135,6 +136,9 @@ function HojaFallas({
   const focoAlCerrar = useRef<HTMLElement | null>(null);
   // Dos prendas que se verían idénticas van en una fila que dice «2 iguales»; sus botones resuelven la primera (/formidable, 2026-12-07).
   const filas = filasDeFallas(pendientes);
+  // La confirmación dice la prenda como la lista la tiene ahora: si la base la frena porque cambió la pérdida, la lista se vuelve a leer
+  // y la confirmación pasa a decir la cifra nueva, sin perder lo elegido (decisión 44).
+  const confirmando = eleccion && eleccionViva(filas, eleccion);
 
   function elegir(fila: (typeof filas)[number], desenlace: Desenlace, boton: HTMLElement) {
     focoAlCerrar.current = boton;
@@ -205,15 +209,15 @@ function HojaFallas({
           );
         })}
       </ul>
-      {eleccion && (
+      {confirmando && (
         <ConfirmarDesenlace
-          key={`${eleccion.falla.id}-${eleccion.desenlace}`}
-          falla={eleccion.falla}
-          desenlace={eleccion.desenlace}
-          iguales={eleccion.iguales}
+          key={`${confirmando.falla.id}-${confirmando.desenlace}`}
+          falla={confirmando.falla}
+          desenlace={confirmando.desenlace}
+          iguales={confirmando.iguales}
           responsable={responsable}
           alCerrarEnfocar={focoAlCerrar}
-          onResuelta={() => trasResolver(eleccion.fila, eleccion.falla.id)}
+          onResuelta={() => trasResolver(confirmando.fila, confirmando.falla.id)}
           onClose={() => setEleccion(null)}
         />
       )}
@@ -271,7 +275,7 @@ function ConfirmarDesenlace({
   }
 
   async function guardar(cerrar: () => void) {
-    const envio = envioDeResolver(falla.id, desenlace, borrador);
+    const envio = envioDeResolver(falla, desenlace, borrador);
     marca.current = marcaPara(marca.current, huellaDe(envio), () => crypto.randomUUID());
     setCargando(true);
     setError(null);
@@ -284,7 +288,13 @@ function ConfirmarDesenlace({
     if (fallo) {
       setIncierto(esRespuestaIncierta(fallo));
       if (esRespuestaIncierta(fallo)) return setError(TEXTO_INCIERTO);
-      if (trasElError(fallo.hint) === "avisar") return setError(traducirError(fallo, textos.queSeIntenta));
+      const sigue = trasElError(fallo.hint);
+      if (sigue !== "releer") {
+        setError(traducirError(fallo, textos.queSeIntenta));
+        // La pérdida cambió desde que se mostró: la lista se vuelve a leer y esta confirmación pasa a decir la nueva (decisión 44).
+        if (sigue === "revisar") router.refresh();
+        return;
+      }
       // La resolvió otra persona, o ya no está: la base dice cómo quedó y la lista se vuelve a leer. Un envío propio que se repite (se
       // perdió la respuesta, o llegó dos veces) no cae aquí: la base devuelve lo que ya hizo, como un éxito.
       avisar.aviso(traducirError(fallo, textos.queSeIntenta), { detalle: nombre });

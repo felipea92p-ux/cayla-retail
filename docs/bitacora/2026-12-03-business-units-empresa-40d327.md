@@ -132,3 +132,17 @@ misma vaya a donde vaya, y un motivo nuevo lo tendrían que aprender Pérdidas, 
 Felipe se lleva: 49 casos en Postgres, con dos mutaciones nuevas que se ponen en rojo, y las pruebas de la pantalla. A 375 px, una baja «Por
 kilo» dejó en la base el destino, la nota sin espacios de más, y el movimiento y la actividad que lo dicen; sin destino, el botón no manda nada y
 dice qué falta. Lo que se cobre en un remate o por kilo no entra por aquí, igual que en las segundas.
+
+## 2026-12-07 (Opción A, 3d: la baja se frena si la pérdida cambió desde que se mostró)
+Qué hice: la tercera cosa que Felipe eligió («Baja con el costo visto», ADR-0734, decisión 44). La confirmación de «Dar de baja» manda la cifra
+que mostró, y la base la compara al céntimo con lo que la prenda le cuesta ahora al Taller, con el candado del costo de la prenda tomado. Si
+cambió, no anota nada y dice la nueva: «La pérdida cambió a S/ 26.01 mientras mirabas. Revísala y vuelve a confirmar.». La hoja se queda
+abierta con el destino y la nota, y su línea pasa sola a la cifra nueva.
+Por qué así: la persona dijo sí a una cifra, y anotar otra sin preguntar es decidir por ella. Anotar la cifra vista tampoco sirve, porque el
+costo de una prenda en el Taller es uno solo y el stock quedaría valorizado distinto de lo que salió. Frenar y mostrar la nueva es lo único que
+deja la pérdida anotada igual a la confirmada. El candado es el mismo que toman el cierre de una orden, una compra y un traslado: mientras la baja
+lo tiene, nadie cambia la cifra que comprobó.
+Felipe se lleva: 57 casos en Postgres y cinco mutaciones nuevas que se ponen en rojo. En el navegador, a 375 px, se cerró una tanda de esa prenda
+con la hoja abierta: la base frenó la baja sin mover nada, la hoja dijo S/ 26.01 y al confirmar otra vez quedó anotada a S/ 26.01, por kilo. Si
+la página ya se había puesto al día sola (mira cada 10 s si cambió el catálogo), la cifra nueva aparece antes de confirmar y no hay freno.
+Queda una ventana de milisegundos que no es de esta pantalla: el diario valoriza cada salida del Taller por la hora en que empezó.
