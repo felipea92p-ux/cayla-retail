@@ -26,9 +26,11 @@
  * `retail.fn_hoy_lima() + 3`, o `make_date(extract(year from retail.fn_hoy_lima())::int + 1, 12, 31)` para un cambio de año
  * (como `impuestos.mjs` 14b, `plan_compra.mjs` o `plan_compra_descuento.mjs`). Si lo esperado sale de una regla con calendario
  * (la estación de una prenda), compáralo con lo que esa regla da para hoy (como T4j de `frescura_lectura.mjs`), no con «en el
- * futuro». Si la fecha de verdad no se cruza con el reloj (una fecha imposible, o una
- * tarifa que rige desde un día que ya pasó), súbele el número en LEGADO y di en el PR por qué no caduca. Si quitaste una,
- * baja el número.
+ * futuro». Una escena armada en un mes lejano para que nada más caiga adentro también caduca (el día que el calendario llega a
+ * su mes): su año se cuenta desde hoy con `scripts/pruebas/_escena_futura.mjs` (`anioEscena`, `fecha`, `hora`), como en
+ * `estado_resultados.mjs`, `cuadre_ventas_finanzas.mjs` y `perdidas.mjs`. Si la fecha de verdad no se cruza con el reloj (una
+ * fecha imposible, o una tarifa que rige desde un día que ya pasó), súbele el número en LEGADO y di en el PR por qué no caduca.
+ * Si quitaste una, baja el número.
  *
  * USO
  *   node scripts/ci/fechas-fijas.mjs             → revisa scripts/pruebas
@@ -82,9 +84,7 @@ export const LEGADO = new Map([
   ["configuracion_caja_campanas.mjs", 8],
   ["costo_de_las_tallas.mjs", 9],
   ["costo_variante_al_desempate.mjs", 7],
-  ["cuadre_ventas_finanzas.mjs", 38],
   ["editar_cuentas.mjs", 3],
-  ["estado_resultados.mjs", 122],
   ["factura_mes_cerrado.mjs", 42],
   ["finanzas_alcance_coherente.mjs", 89],
   ["finanzas_apartados_por_pago.mjs", 40],
@@ -102,7 +102,6 @@ export const LEGADO = new Map([
   ["motor_demanda_preparacion.mjs", 7],
   ["no_deducible.mjs", 7],
   ["panel_comercial_aislado.sql", 31],
-  ["perdidas.mjs", 105],
   ["piso_plan_lectura.mjs", 6],
   ["plan_compra.mjs", 43],
   ["plan_compra_calendario.mjs", 16],
@@ -194,7 +193,8 @@ function main() {
   for (const { archivo, mensaje } of malos) console.error(`  - ${archivo}: ${mensaje}`);
   console.error(
     "\nDeja la fecha relativa a hoy dentro de la transacción del caso (`now() - interval '135 days'`, `retail.fn_hoy_lima() + 3`, " +
-      "`make_date(extract(year from retail.fn_hoy_lima())::int + 1, 12, 31)`). Si de verdad no se cruza con el reloj, súbele el número en " +
+      "`make_date(extract(year from retail.fn_hoy_lima())::int + 1, 12, 31)`); una escena «en el futuro», con scripts/pruebas/_escena_futura.mjs. " +
+      "Si de verdad no se cruza con el reloj, súbele el número en " +
       "LEGADO y di en el PR por qué no caduca. Detalle: encabezado de scripts/ci/fechas-fijas.mjs.",
   );
   process.exit(1);

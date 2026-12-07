@@ -26,6 +26,7 @@ import { avisoUmbral, leerPanelImpuestos, nombreMes, proyectarUmbral, tonoAvance
 import { chipPpto, leerFilaPpto, type FilaPpto } from "./presupuesto-reglas";
 import { ventaParaDecir } from "./igv-ventas-reglas";
 import {
+  centenaQueAlcanza,
   extraNecesario,
   leerCampana,
   leerFilaER,
@@ -566,6 +567,8 @@ export function avisosParaDecidir(r: ResumenFinanzas, acceso: Acceso): Aviso[] {
     for (const f of tiendas.filter((x) => x.resultado < 0).sort((a, b) => a.resultado - b.resultado)) {
       const eq = equilibrio(f, diasDelMes(r.mesAnterior));
       // Lo que necesita y lo que vendió, en la misma base: con IGV y lo de CAYLA, nunca lo cobrado con CLAURE. Sin la lectura, sin IGV y lo dice (tarea 19).
+      // Lo que necesita, a la centena de arriba, con la regla de la tarjeta de su sede en Ganancias y pérdidas (`ventaQueCubre`): la misma pregunta,
+      // una sola cifra (Felipe 2026-12-07). Se convierte a la base que se dice antes de redondear, o la centena se correría.
       const venta = ventaParaDecir(f);
       out.push({
         clave: `pierde:${f.ubicacionId}`,
@@ -573,7 +576,7 @@ export function avisosParaDecidir(r: ResumenFinanzas, acceso: Acceso): Aviso[] {
         tono: "ambar",
         titulo: `${nombreCorto(f)} perdió ${soles(-f.resultado)} en ${mes}`,
         detalle: eq
-          ? `Necesita vender ${soles(eq.pe * venta.factor)} al mes y vendió ${soles(venta.vendido)}, ${venta.rotulo}.`
+          ? `Necesita vender ${soles(centenaQueAlcanza(eq.pe * venta.factor))} al mes y vendió ${soles(venta.vendido)}, ${venta.rotulo}.`
           : `Vendió ${soles(venta.vendido)} ${venta.rotulo}; sus gastos fueron ${soles(f.gastos)}.`,
         impacto: `${soles(-f.resultado)} al mes`,
         href: acceso.lider ? "/finanzas/reportes/flujo#y-si" : enlace("reportes_financieros", "/finanzas/reportes"),
