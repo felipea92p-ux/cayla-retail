@@ -8,7 +8,8 @@
 
 import { fechaCorta, solesRedondo, textoMes } from "./gastos-reglas";
 import { sumarDias } from "./fechas-lima";
-import { puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
+import { ventaParaDecir } from "./igv-ventas-reglas";
 
 type Fila = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? 0 : Number(v));
@@ -654,8 +655,11 @@ export type UtilidadUnidad = {
   antes: number;
   despues: number;
   ventasDespues: number;
-  /** Lo que necesita vender para no perder (gastos ÷ margen %, la regla de F5); `null` si su margen no cubre nada. */
-  equilibrio: number | null;
+  /**
+   * Lo que necesita vender para no perder, dicho como la tarjeta de su sede en Ganancias y pérdidas (`ventaQueCubre`): gastos ÷ margen %
+   * (`puntoDeEquilibrio`), en la base de su rótulo (con IGV si la fila trae la lectura) y a la centena de arriba. `null` si su margen no cubre nada.
+   */
+  necesita: { monto: number; rotulo: string } | null;
 };
 
 type Cifras = { ventas: number; costo: number; fletes: number; mermas: number; gastos: number };
@@ -688,6 +692,8 @@ export function utilidadConCambios(
       const d = aplicar(f, p, alquilerBase);
       // Con su `detalleGastos`: sin él, las prendas que aparecieron en el mes de partida bajarían lo que hay que vender.
       const eq = f.unidad === "tienda" ? puntoDeEquilibrio({ ventas: d.ventas, margen: d.ventas - d.costo - d.fletes - d.mermas, gastos: d.gastos, detalleGastos: f.detalleGastos }) : null;
+      // La tasa del IGV es la del mes: las palancas mueven las ventas y su IGV juntos. Se convierte antes de redondear, o la centena se correría.
+      const venta = ventaParaDecir(f);
       return {
         ubicacionId: f.ubicacionId,
         unidad: f.unidad,
@@ -695,7 +701,7 @@ export function utilidadConCambios(
         antes: r2(utilidad(f)),
         despues: r2(utilidad(d)),
         ventasDespues: r2(d.ventas),
-        equilibrio: eq?.ventas ?? null,
+        necesita: eq ? { monto: centenaQueAlcanza(eq.ventas * venta.factor), rotulo: venta.rotulo } : null,
       };
     });
   const suma = (k: "antes" | "despues") => r2(unidades.reduce((a, u) => a + u[k], 0));
@@ -775,7 +781,7 @@ export function conclusiones(args: {
         salida.push([
           `${nombreTienda} ${t.despues >= 0 ? "dejaría" : "perdería"} `,
           { b: soles(Math.abs(t.despues)) },
-          t.equilibrio !== null ? ` al mes; necesitaría vender ${soles(t.equilibrio)} sin IGV para no perder.` : " al mes.",
+          t.necesita ? ` al mes; necesitaría vender ${soles(t.necesita.monto)} ${t.necesita.rotulo} para no perder.` : " al mes.",
         ]);
       }
     }
