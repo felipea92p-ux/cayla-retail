@@ -530,7 +530,7 @@ S/ 19,420.00»: se vendió más de lo que «hacía falta» y aun así se perdió
     «S/ 30,100».
 - **DESCARTÉ** llevar las tres a la centena más cercana: es la cifra que se toma como meta, y quedarse hasta 49 soles corto es perder.
 - **SE ROMPE SI** una pantalla nueva redondea esa cifra a la centena por su cuenta, en vez de llamar a `centenaQueAlcanza`. Hoy no hay otra.
-  El aviso del Resumen también va a la centena (sección «El aviso del Resumen», abajo); «¿Qué pasa si…?» la dice al sol.
+  El aviso del Resumen también va a la centena (sección «El aviso del Resumen», abajo), y «¿Qué pasa si…?» también (sección «¿Qué pasa si…?», abajo).
 - **Cómo se verificó.**
   - Primero, un commit que no cambia ninguna cifra llevó a la regla las dos copias, la de la tarjeta y la del mes entero. Su prueba falló
     antes, porque la regla no existía.
@@ -581,6 +581,70 @@ líder de equipo mira el mismo día. Felipe, el mismo día: «Sí, hazlo aquí»
   resultado restara algo que no está en `gastos`, la prueba de la misma cifra se pondría en rojo.
 - **Lo que queda al sol:** la frase de «¿Qué pasa si…?» («necesitaría vender S/ 24,763 sin IGV para no perder»). Responde a otra pregunta,
   la del escenario que se mueve con las palancas, y habla sin IGV. Es la pantalla adonde lleva el botón «Probar escenario» del aviso.
+  Se igualó el mismo día: sección siguiente.
 - **Cómo se verificó.** Cuatro pruebas fallaron antes del cambio, en `lib/resumen-finanzas-reglas.test.ts`: las tres que fijaban la cifra
   al sol (24,763, y 29,220 dos veces; ahora 24,800 y 29,300) y la nueva, que compara con la tarjeta. Pasan las 231 pruebas de las cinco
   suites de reglas que dicen «cuánto hay que vender».
+
+### «¿Qué pasa si…?», con la misma cifra y con IGV (mismo día)
+
+La frase del simulador decía «necesitaría vender S/ 24,763 sin IGV para no perder» (cifras de las pruebas): al sol y sin IGV. A esa
+pantalla lleva «Probar escenario» desde el aviso del Resumen, que dice S/ 29,300 con IGV. Felipe: «Sí, hazlo aquí» y, cuando supo que
+decirla con IGV abría ADR-0624, «Con IGV».
+
+- **DECIDÍ:** `utilidadConCambios` da `necesita` (la cifra y su rótulo) en lugar de `equilibrio`. Es `puntoDeEquilibrio` con las
+  palancas, convertido con la tasa del IGV de la fila del mes (`ventaParaDecir`) y a la centena de arriba (`centenaQueAlcanza`).
+  - Sin palancas, es la cifra de la tarjeta de su sede (`ventaQueCubre`). Una prueba lo compara sin IGV, con IGV y con lo de CLAURE:
+    «S/ 24,800 sin IGV», «S/ 29,300 con IGV» y «S/ 29,300 con IGV y sin lo de CLAURE».
+  - La página del Flujo le pasa el último mes con el IGV de sus ventas (ADR-0624, actualización del 2026-12-07). Si esa lectura falla,
+    la frase dice «sin IGV».
+  - La cifra exacta sin IGV sale de `UtilidadUnidad`: solo la frase la leía.
+- **DESCARTÉ** armar una `FilaER` con las palancas para llamar a `ventaQueCubre`: el escenario mueve ventas, costos y gastos a la vez, y
+  habría que inventar un `margen` y un `resultado` que cuadren. La prueba que compara las dos da la misma garantía. La tasa del IGV sale
+  del mes y no de las palancas porque vender más mueve el IGV en la misma proporción.
+- **SE ROMPE SI** el escenario sin palancas deja de partir de los gastos de la tarjeta. El escenario arma el margen como ventas − costo −
+  fletes − mermas y toma `gastos`; la tarjeta toma `margen − resultado`. En `fn_estado_resultados` son lo mismo: el margen es ventas −
+  costo − fletes − mermas, y el resultado, margen − gastos. Si eso cambia en la base, la prueba no lo ve, porque arma sus filas a mano.
+- **Lo que se pierde:** la cifra al sol mientras se mueve el alquiler. Con el margen de Lima en las pruebas (50 %), cada paso de S/ 50 del
+  deslizador son S/ 99.90 de venta, así que la cifra cambia una centena por paso: en pantalla, un paso abajo la llevó de S/ 29,300 a
+  S/ 29,200 con IGV. Con un margen más alto, algún paso la deja igual, pero «dejaría» o «perdería», justo antes, cambia en cada paso.
+- **Cómo se verificó.**
+  - Antes del cambio, una prueba falló en `lib/igv-ventas-uso.test.ts` (la página no leía el IGV) y tres en
+    `lib/flujo-caja-reglas.test.ts`: la nueva, que pedía S/ 24,800 y recibió S/ 24,763, y las dos que leían la cifra exacta, ahora
+    `necesita` (22,400 sin IGV y 26,400 con IGV con el alquiler a S/ 5,000; 25,200 con las prendas que aparecieron).
+  - En pantalla, una página temporal que no se sube dibujó el `EscenariosPanel` real con las cifras de las pruebas, en los tres casos. Dice
+    «Tienda LIM perdería S/ 2,484 al mes; necesitaría vender S/ 24,800 sin IGV para no perder.», con IGV «S/ 29,300 con IGV» y, con lo de
+    CLAURE, «S/ 29,300 con IGV y sin lo de CLAURE». A 1440 px la frase más larga ocupa dos líneas en su caja y a 375 px, cuatro; la
+    página no desborda y la consola no da errores.
+
+### «Probar escenario» abre la tienda del aviso (mismo día)
+
+El Resumen da un aviso por cada tienda que perdió el último mes, y todos llevaban al simulador con el mismo enlace, sin tienda. El
+simulador arranca en la que más perdió. Con dos tiendas en pérdida, el aviso de la segunda abría las cifras de la primera: quien leía
+«AQP perdió…» y apretaba «Probar escenario» veía a LIM. Le pasaba también a una cuenta de líder que miraba una sola sede en el
+Resumen, si otra había perdido más. Felipe: «Sí, hazlo aquí».
+
+- **DECIDÍ:** el aviso lleva su sede en la URL, con la misma clave con que Finanzas lleva la sede de una pantalla a otra (`?sede=`,
+  `hrefEscenarios` en `lib/flujo-caja-reglas.ts`). La página del Flujo la lee con `sedeDeLaUrl`, y el simulador arranca en ella si es
+  una de sus tiendas (`tiendaInicial`). Si no lo es («todas», «Empresa», una sede que no es tienda), arranca como antes, en la que más
+  perdió. La cabecera del Flujo no cambia: sus cifras son de CAYLA entera y ya no nombraba la sede.
+  - También arranca ahí quien llega al Flujo con una sede elegida en la barra de Finanzas, y quien abre un enlace guardado a la dirección
+    vieja de Escenarios, que redirige con la sede.
+- **DESCARTÉ:**
+  - un parámetro propio (`?tienda=`), porque sería una segunda forma de decir la sede en Finanzas, y la barra no lo conocería
+    (`lib/finanzas-telar-reglas.ts`: «una sola manera de decir qué sede»);
+  - la tienda dentro del ancla (`#y-si-<id>`), porque el ancla es el lugar que se abre, y el servidor no la ve: la tienda se elegiría
+    después de dibujar.
+- **SE ROMPE SI** la sede se cambia con la barra estando ya en el Flujo: el simulador no vuelve a arrancar y conserva la tienda que tenía
+  hasta «Volver a como está». La sede pesa al abrir la página; después manda «¿Qué tienda?», el selector del propio simulador.
+- **Cómo se verificó.**
+  - Primero, sin cambiar ningún enlace, el que estaba escrito a mano en tres lugares (los dos avisos del Resumen y la caja del Resumen)
+    pasó a salir de `hrefEscenarios`.
+  - Antes del cambio fallaron tres pruebas. En `lib/flujo-caja-reglas.test.ts`, el enlace con una tienda salía sin `?sede=`, y el
+    simulador arrancaba en la que peor le fue aunque la URL pidiera otra. En `lib/resumen-finanzas-reglas.test.ts`, la prueba que hace
+    perder también a AQP vio que su aviso abría el simulador en LIM.
+  - En pantalla, una página temporal que no se sube dibujó el bloque de avisos real (`ResumenDecidir`) con dos tiendas en pérdida y el
+    `EscenariosPanel` real, con las cifras de las pruebas. Los dos «Probar escenario» llevan su sede. Con la de AQP, el simulador arranca
+    en «Tienda AQP» y dice «necesitaría vender S/ 34,200 sin IGV», la cifra de su aviso. Con «Empresa», con una sede que no es tienda o
+    con la de LIM, arranca en LIM. A 375 px arranca igual y la página no desborda. La consola solo da el 503 de `/api/finanzas/te-toca`,
+    porque esa página no tiene base.

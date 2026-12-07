@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./flujo-caja.fixture.json";
 import { leerFilaER, type FilaER } from "./resultados-reglas";
+import { ventaQueCubre } from "./ganamos-reglas";
+import { idDeAncla } from "./ancla-de-la-direccion";
+import { SEDE_EMPRESA, SEDE_TODAS, sedeDeLaUrl } from "./finanzas-telar-reglas";
 import {
   solesCentimos,
   PALANCAS_INICIALES,
@@ -15,6 +18,7 @@ import {
   etiquetaSemana,
   etiquetasEje,
   hayCambios,
+  hrefEscenarios,
   leerFlujoReal,
   leerProyeccion,
   leerSemanas,
@@ -280,7 +284,12 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
     // Margen 9,910 × 1,15 = 11,396.50; gastos 12,394 − 1,200 = 11,194 → deja S/ 202.50.
     expect(lim.despues).toBe(202.5);
     expect(u.cayla.despues - u.cayla.antes).toBe(202.5 - -2_484);
-    expect(lim.equilibrio).toBeCloseTo(11_194 / (11_396.5 / 22_770), 1);
+    // Lo que necesita: 11,194 ÷ (11,396.50 ÷ 22,770) = 22,365.41, a la centena de arriba; sin la lectura del IGV, sin IGV.
+    expect(lim.necesita).toEqual({ monto: 22_400, rotulo: "sin IGV" });
+    // Con la lectura, con IGV: la tasa del mes (18 %) no cambia con las palancas, que mueven las ventas y su IGV juntos. 22,365.41 × 1.18 = 26,391.18.
+    const conIgv = ER.map((f) => (f.ubicacionId === "t2" ? { ...f, igvCobrado: 3_564, claureSinIgv: 0 } : f));
+    const limConIgv = utilidadConCambios(conIgv, con({ tienda: "t2", alquilerTienda: 5_000, ventasTienda: 15 })).unidades.find((x) => x.ubicacionId === "t2")!;
+    expect(limConIgv.necesita).toEqual({ monto: 26_400, rotulo: "con IGV" });
   });
 
   it("las prendas que aparecieron suben la utilidad, pero no bajan lo que hay que vender (Felipe 2026-12-07)", () => {
@@ -289,7 +298,29 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
     const sin = utilidadConCambios([tru], PALANCAS_INICIALES).unidades[0]!;
     const conEllas = utilidadConCambios([conAparecidas], PALANCAS_INICIALES).unidades[0]!;
     expect(conEllas.antes).toBe(sin.antes + 1_000);
-    expect(conEllas.equilibrio).toBe(sin.equilibrio);
+    // 13,507 ÷ (23,670 ÷ 44,100) = 25,165.13: a la centena de arriba, con o sin las prendas que aparecieron.
+    expect(sin.necesita).toEqual({ monto: 25_200, rotulo: "sin IGV" });
+    expect(conEllas.necesita).toEqual(sin.necesita);
+  });
+
+  it("sin palancas, lo que necesitaría vender es la cifra de la tarjeta de su sede en Ganancias y pérdidas, con IGV si se leyó (Felipe 2026-12-07)", () => {
+    const p = con({ tienda: "t2" });
+    const frase = (filas: FilaER[]) =>
+      conclusiones({ utilidad: utilidadConCambios(filas, p), palancas: p, nombreTienda: "Tienda LIM", cajaBase: cajaDiaria(CHICA), cajaNueva: cajaDiaria(CHICA, p), semanas: CHICA.semanas.length, minimo: CHICA.minimoCaja, pagoMovido: null })[1]!
+        .map((x) => (typeof x === "string" ? x : x.b))
+        .join("");
+    const conLectura = (lectura: Pick<FilaER, "igvCobrado" | "claureSinIgv">) => ER.map((f) => (f.ubicacionId === "t2" ? { ...f, ...lectura } : f));
+    // Gastos 12,394 ÷ (margen 9,910 ÷ 19,800) = 24,762.99: a la centena de arriba, 24,800. Con el IGV del mes (3,564, el 18 %): 29,220.33 → 29,300.
+    expect(frase(ER)).toBe("Tienda LIM perdería S/ 2,484 al mes; necesitaría vender S/ 24,800 sin IGV para no perder.");
+    expect(frase(conLectura({ igvCobrado: 3_564, claureSinIgv: 0 }))).toBe("Tienda LIM perdería S/ 2,484 al mes; necesitaría vender S/ 29,300 con IGV para no perder.");
+    // En Lima, la tasa sale de lo vendido con lo de CLAURE (4,284 ÷ 23,800 = 18 %), y lo que necesita vender sigue siendo de CAYLA.
+    expect(frase(conLectura({ igvCobrado: 4_284, claureSinIgv: 4_000 }))).toBe(
+      "Tienda LIM perdería S/ 2,484 al mes; necesitaría vender S/ 29,300 con IGV y sin lo de CLAURE para no perder.",
+    );
+    // La misma cifra que la tarjeta (`ventaQueCubre`): si una de las dos cambia su cuenta, esto falla.
+    for (const filas of [ER, conLectura({ igvCobrado: 3_564, claureSinIgv: 0 }), conLectura({ igvCobrado: 4_284, claureSinIgv: 4_000 })]) {
+      expect(frase(filas)).toContain(`vender ${soles(ventaQueCubre(filas[1]!)!)} `);
+    }
   });
 
   it("cerrar una tienda: sin ventas ni costos, pero su depreciación sigue", () => {
@@ -307,6 +338,27 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
   it("arranca en la tienda a la que peor le fue", () => {
     expect(tiendaInicial(ER, [{ id: "t1" }, { id: "t2" }])).toBe("t2");
     expect(tiendaInicial([], [{ id: "t1" }])).toBe("t1");
+  });
+
+  // El enlace estaba escrito a mano en tres lugares: los dos avisos del Resumen que llevan al simulador y la caja del Resumen.
+  it("el enlace a «¿Y si…?» lleva a la página del Flujo, abierta en el simulador", () => {
+    expect(hrefEscenarios()).toBe("/finanzas/reportes/flujo#y-si");
+    expect(idDeAncla(new URL(hrefEscenarios(), "https://erp.local").hash)).toBe("y-si");
+  });
+
+  // El aviso de una tienda que perdió lleva su sede (Felipe 2026-12-07): con dos que perdieron, el de la segunda abría el simulador en la primera.
+  it("con una tienda, el enlace lleva su sede en `?sede=`, y la página la lee como el resto de Finanzas", () => {
+    const u = new URL(hrefEscenarios("t1"), "https://erp.local");
+    expect(hrefEscenarios("t1")).toBe("/finanzas/reportes/flujo?sede=t1#y-si");
+    expect(sedeDeLaUrl({ sede: u.searchParams.get("sede") })).toBe("t1");
+    expect(idDeAncla(u.hash)).toBe("y-si");
+  });
+
+  it("arranca en la tienda que pide la URL si es una de las suyas; si no, en la que peor le fue", () => {
+    const tiendas = [{ id: "t1" }, { id: "t2" }];
+    expect(tiendaInicial(ER, tiendas, "t1")).toBe("t1");
+    // «Todas», «Empresa» o una sede que no es tienda del simulador (el Taller, una cerrada) no eligen nada.
+    for (const otra of [SEDE_TODAS, SEDE_EMPRESA, "una-sede-sin-tienda", null]) expect(tiendaInicial(ER, tiendas, otra)).toBe("t2");
   });
 
   it("qué pasaría: la utilidad, la tienda, la caja contra el mínimo y el pago movido", () => {
