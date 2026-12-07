@@ -1,4 +1,4 @@
-## 🧾 Resumen y Comparar períodos leen el libro del costo por orden de llegada (2026-12-05) — migración `20261205153000`, POR PEGAR; rama `claude/resumen-desempata-por-orden`
+## 🧾 Resumen y Comparar períodos leen el libro del costo por orden de llegada (2026-12-05) — migración `20261205153000`, PEGADA el 2026-12-07; rama `claude/resumen-desempata-por-orden`
 
 `retail.fn_resumen_variantes` (Resumen de Inventario) y `retail.fn_resumen_comparacion` (Comparar períodos) dicen si el costo de cada talla
 es «oficial» o «alterado» (ADR-0113, ADR-0121). Para eso toman la última fila de `costo_historial` (tiene que coincidir con `variantes.costo`)
@@ -46,10 +46,16 @@ desempataban por `id`, un uuid al azar: una compra con dos líneas de la misma t
   (producción, 2026-12-05): 244 compras (prenda × hora) en 153 prendas, ninguna con dos filas de la misma talla, ninguna reordenada ni
   intercalada entre hora y `orden`. Las dos compras más cercanas de una misma prenda están a 1 min 17 s, y `costo_correcciones` tiene 0
   filas. Lo que mueve dinero (el Balance, el diario, el reparto de la carga inicial) ya lee por `orden`.
-- [ ] **POR PEGAR:** `20261205153000`, una sola parte, en el SQL Editor. Antes (solo lectura) las dos consultas de ANTES DE PEGAR tienen que
-  dar `48840d9e6eaacd968cbfb2d7565c15fa` (variantes) y `d53001005fbaaa62cb867f72ef7b82b9` (comparacion); después, la VERIFICACIÓN da
-  `t, t` y los md5 `17bd0ba9a2e32cd28eafafdf99d0ff8b` y `96a92aa86834c64ff4b8799e2f36415d`. La web no cambia: se pega antes o después de
-  publicar. No cambia tablas ni firmas, así que el diccionario (`docs/datos/generado/`) no se mueve.
+- [x] **PEGADA en producción el 2026-12-07.** La pegó Claude desde la sesión que encargó esta rama, por el conector de Supabase, con la
+  orden de Felipe («Sí, pégala»), en una parte.
+  - Antes: un ensayo en un solo lote que terminó en excepción y no dejó nada; producción siguió con las huellas de antes (`48840d9e…` y
+    `d5300100…`).
+  - Después: md5 `17bd0ba9a2e32cd28eafafdf99d0ff8b` (variantes) y `96a92aa86834c64ff4b8799e2f36415d` (comparacion), y la VERIFICACIÓN da
+    `t, t`. Las dos siguen security definer, con la misma dueña, los mismos permisos (la app solo entra por `authenticated`) y su
+    comentario. Esta rama lo volvió a comprobar el mismo día, solo lectura.
+  - El libro tenía 1,502 filas en 1,120 tallas: ninguna fila cambió de lugar con el orden nuevo y ninguna talla cambió de estado.
+  - La casilla «SQL pegado en producción» está marcada en #2108.
+  - La web no cambia, y el diccionario (`docs/datos/generado/`) no se mueve porque no cambian tablas ni firmas.
 - [ ] **Decisión de Felipe: ¿qué hacemos con «alterado»?** Ninguna pantalla lo muestra: la tarjeta «Capital a costo» (ADR-0121), que se
   escondía si alguna talla con stock tenía el costo alterado, se borró con el rediseño de Análisis (commit 229f38710, ADR-0138, 2026-09-19).
   Desde entonces `estado_costo` se calcula y viaja a la web (`apps/web/lib/resumen-mapeo.ts:135`), pero ningún componente lo lee. Hoy hay
