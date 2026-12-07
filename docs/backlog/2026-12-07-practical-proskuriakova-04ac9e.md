@@ -22,5 +22,5 @@
   `now()`/`fn_hoy_lima()`. En la familia del plan: `plan_compra_pagos` y `plan_compra_calendario` (campañas fijas del 11 al 25-dic).
   Fuera de ella: Finanzas, POS, CLAURE, puentes y banco. Barrerlas con el mismo reloj, sobre todo antes del 22-dic y del 1-ene, diría
   cuál es la próxima en ponerse roja. *Hecho el mismo 7-dic: todas las pruebas de Postgres del CI con el reloj adelantado hasta enero de
-  2029, y las que tienen una fecha fija hasta 2031; caducaban tres en diciembre y tres más entre 2028 y 2031, y se arreglaron; un candado
-  frena las nuevas y quedan anotadas tres escenas de 2030-2031 (`docs/backlog/2026-12-07-wonderful-sinoussi-9fd49f.md`).*
+  2029, y las que tienen una fecha fija hasta 2031; caducaban tres en diciembre, tres más entre 2028 y 2031 y tres escenas de 2030-2031
+  que caían en su mes, y se arreglaron; un candado frena las nuevas (`docs/backlog/2026-12-07-wonderful-sinoussi-9fd49f.md`).*

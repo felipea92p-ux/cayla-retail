@@ -6,6 +6,6 @@
 - [x] **Medir el CI de las tandas** (PR #984): el CI de #979 tardó 4 min 36 s y 4 min 41 s; las tandas, 230–258 s. Duraciones reescritas con `--medir 38277503833`.
 - [ ] **Felipe: proteger `reserva/*`** (Settings ▸ Rules ▸ regla de etiquetas que impida moverlas o borrarlas). Opcional. Sin ella, un `push --force` pisa una reserva.
 - [ ] **Felipe: confirmar Vercel ▸ Git ▸ Deployment Checks** (¿espera el CI de main para publicar?). Si lo espera, no cambia nada: el check se llama igual.
-- [ ] **En una semana (≈2026-10-19): ¿sigue el círculo de «Update branch»?** Contar los PR que se pusieron al día más de una vez. Si sigue, diseñar la cola de fusión casera (workflow + GitHub App, `en-cola`, uno a la vez); si no, cerrar esto.
+- [x] **En una semana (≈2026-10-19): ¿sigue el círculo de «Update branch»?** Contar los PR que se pusieron al día más de una vez. Si sigue, diseñar la cola de fusión casera (workflow + GitHub App, `en-cola`, uno a la vez); si no, cerrar esto. **Medido el 2026-12-07: sigue.** Del 23-nov al 7-dic, 99 de 141 PR trajeron `main` al menos una vez, y 19 tres o más. La cola casera sigue descartada. La de GitHub exige una organización; ver ADR-0627, act. 2026-12-07.
 - [ ] **Pasar «número sin reserva» de aviso a rojo** cuando los PR abiertos antes del 2026-10-12 hayan salido (`revisarReservas` en `scripts/reservar/reservas.mjs`).
 - [ ] **#975 repite dos migraciones de #788** (20261004203000 y 20261004204000) y **#600 trae un ADR-0262 distinto al de main**: lo encontró `pnpm abrir-pr:choques --entre-prs`. Decidir cuál se cierra.
