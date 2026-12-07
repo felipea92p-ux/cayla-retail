@@ -61,12 +61,15 @@ export function bloquesDelInforme(filas: readonly FilaInforme[]): FilaInforme[][
 }
 
 /**
- * «46 %» contra la referencia; sin referencia (o con referencia en cero o negativa), nada. `conSigno`: una pérdida lleva su «−» («−49 %»); el resto de las
- * filas no, porque su nombre ya dice si resta.
+ * «46 %» contra la referencia; sin referencia (o con referencia en cero o negativa), nada. Lo que redondea a cero sin serlo pesa «menos de 1 %»: un «0 %»
+ * junto a una cifra dice que no hubo nada (la misma regla que `parteDeLoGastado` y el riel, `ocupadoEs`). `conSigno`: una pérdida lleva su «−»
+ * («−49 %»), salvo «menos de 1 %», que no es un número; el resto de las filas no, porque su nombre ya dice si resta.
  */
 export function pesoContra(valor: number, referencia: number, { conSigno = false } = {}): string | null {
   if (!(referencia > 0)) return null;
-  return `${conSigno && valor < 0 ? "−" : ""}${Math.round((Math.abs(valor) / referencia) * 100)} %`;
+  const pc = Math.round((Math.abs(valor) / referencia) * 100);
+  if (pc === 0 && valor !== 0) return "menos de 1 %";
+  return `${conSigno && valor < 0 ? "−" : ""}${pc} %`;
 }
 
 /**

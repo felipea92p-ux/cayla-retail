@@ -289,6 +289,10 @@ export function lecturaDeGanancias(
   const vende = fila.ventas > 0;
   if (!vende && r === 0) return { valor: 0, mal: false, frase: `No hubo ventas ni gastos ${p.en}.`, chip: null, nota: null };
   const pc = vende ? Math.round((Math.abs(r) / fila.ventas) * 100) : 0;
+  // Lo que redondea a cero sin serlo se dice «menos de 1», como el peso del informe (`pesoContra`): «faltaron S/ 0» negaba la pérdida que la cifra
+  // muestra en rojo (Felipe 2026-12-07).
+  const casiNada = pc === 0 && r !== 0;
+  const falto = casiNada ? `menos de ${solesEntero(1)}` : solesEntero(pc);
   // La proporción se mide sin IGV (ADR-0624). Si la pantalla habla con IGV, se dice, o quien saque la cuenta contra «Vendiste con IGV» no llega a esa cifra.
   const dichoSinIgv = fila.igvCobrado !== undefined;
   const enCaja = saldo ? "En la caja, " : "";
@@ -298,11 +302,11 @@ export function lecturaDeGanancias(
     : r >= 0
       ? pc > 100
         ? `${enCaja}${verbo("Ganaste")} ${p.en}: te quedó más de lo que vendiste, por ajustes a favor que no son ventas.`
-        : `${enCaja}${verbo("Ganaste")} ${p.en}: te quedó el ${pc} % de lo que vendiste${dichoSinIgv ? ", sin IGV" : ""}.`
+        : `${enCaja}${verbo("Ganaste")} ${p.en}: te quedó ${casiNada ? "menos del 1 %" : `el ${pc} %`} de lo que vendiste${dichoSinIgv ? ", sin IGV" : ""}.`
       : p.enCurso && p.unMes
         ? // Un mes a medias: las ventas van por día y los sueldos se cuentan desde el 29 del mes pasado. Se dice, para no asustar con la foto del día 6 (Felipe 2026-11-06).
-          `${enCaja}${verbo("Vas")} perdiendo ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltan ${solesEntero(pc)}. Las ventas llevan ${p.dias} ${p.dias === 1 ? "día" : "días"} y los sueldos corren desde el 29: el mes recién empieza.`
-        : `${enCaja}${verbo("Perdiste")} ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltaron ${solesEntero(pc)}.`;
+          `${enCaja}${verbo("Vas")} perdiendo ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltan ${falto}. Las ventas llevan ${p.dias} ${p.dias === 1 ? "día" : "días"} y los sueldos corren desde el 29: el mes recién empieza.`
+        : `${enCaja}${verbo("Perdiste")} ${p.en}: por cada ${solesEntero(100)}${dichoSinIgv ? " sin IGV" : ""} que vendiste, faltaron ${falto}.`;
   const anterior = nombreDelAnterior(p);
   const mAntes = antes ? montosDeGanancias(antes) : null;
   const rAntes = !mAntes ? null : !saldo ? mAntes.resultado : p.enCurso ? null : resultadoConSaldo(mAntes.resultado, saldoAntes ?? { usado: 0, queda: 0 });

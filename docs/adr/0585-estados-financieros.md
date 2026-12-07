@@ -537,3 +537,29 @@ S/ 19,420.00»: se vendió más de lo que «hacía falta» y aun así se perdió
   - Después, siete pruebas fallaron antes del cambio: la nota del mes que pierde por poco (decía 19,400.00 y debe decir 19,500), cinco notas
     que pasan de céntimos a soles y la de los decimales, que daba 30,100.
   - La tarjeta y el mes entero dan las mismas cifras que antes, salvo un monto justo en la centena.
+
+### Una proporción chica se dice «menos de 1» (mismo día)
+
+Un mes que pierde menos de medio punto de lo vendido decía «Perdiste en octubre: por cada S/ 100 que vendiste, faltaron S/ 0.», y la última
+fila del informe decía «−0 %». La frase negaba la pérdida que la cifra mostraba en rojo. Pasaba lo mismo con una ganancia chica («te quedó
+el 0 %») y con la tarjeta de «Ver más» («0 % de lo vendido»). Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** lo que redondea a cero sin ser cero se dice «menos de 1».
+  - La frase dice «faltaron menos de S/ 1» («faltan», en el mes en curso) y «te quedó menos del 1 %».
+  - La columna «De lo vendido» y la tarjeta dicen «menos de 1 %». Es la regla que ya usaban el gasto por categoría («menos de 1 % de lo
+    gastado», `parteDeLoGastado`) y el riel del plan de piso (`ocupadoEs`).
+  - Vive en `pesoContra` (`lib/estados-informe.ts`), que también pesa las filas del Balance: allí una fila chica tampoco dice «0 %». La
+    tarjeta de «Ver más» ya no tiene su propia cuenta: le pide el peso a `pesoContra`.
+  - En la fila «Perdiste», «menos de 1 %» va sin «−»: el nombre y el rojo ya dicen que es pérdida, y «−menos de 1 %» no se lee.
+  - Un cero de verdad sigue diciendo «0 %».
+- **DESCARTÉ** un decimal cuando el entero da cero («−0.1 %», «faltaron S/ 0.07»). Así lo escribiría un contador, pero mezcla cifras con y
+  sin decimales en la misma columna, y una pérdida de 0.04 % volvería a decir «0.0 %».
+- **SE ROMPE SI** algo lee la columna de pesos como número, por ejemplo una exportación a Excel que la convierta: «menos de 1 %» no es un
+  número. Hoy nadie la lee así: el informe solo la dibuja (`InformeEstado.tsx`), y la descarga para el contador arma sus propios archivos.
+- **Cómo se verificó.**
+  - Primero, un commit que no cambia nada de lo que se ve llevó a `pesoContra` el «−» de la fila «Perdiste» y la cuenta de la tarjeta. Lo
+    cubren las pruebas que ya había («−49 %», «26 % de lo vendido»).
+  - Después, cinco pruebas fallaron antes del cambio, en `lib/estados-ganancias.test.ts`: la frase de una pérdida chica (mes cerrado y mes
+    en curso), la de una ganancia chica, la fila y la tarjeta de una pérdida chica, y las dos de `pesoContra`, con y sin signo.
+  - En pantalla, con cifras inventadas (19,420 vendidos, 14.50 de pérdida o de ganancia), a 1024, 1440 y 375 px: «menos de 1 %» cabe en su
+    columna sin partirse, y en el celular esa columna se esconde como antes.

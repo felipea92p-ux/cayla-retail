@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { informeDeGanancias, lecturaDeGanancias, montosDeGanancias, partesDeGanancias } from "./estados-ganancias";
-import { anchoEnElInforme } from "./estados-informe";
+import { anchoEnElInforme, pesoContra } from "./estados-informe";
 import { chipContraAnterior, textoDeVerMas } from "./estados-partes";
 import { franjaDelPeriodo, geometriaDeLinea } from "./estados-linea";
 import { periodoDe } from "./estados-periodo";
@@ -88,6 +88,34 @@ describe("los montos siempre suman", () => {
     const f = fila({ ventas: 5000, resultado: -2450 });
     const inf = informeDeGanancias({ fila: f, partes: partesDeGanancias(params(f)), comparadas: [], etiquetaActual: "Oct" });
     expect(inf.filas.at(-1)).toMatchObject({ nombre: "Perdiste", tono: "mal", peso: "−49 %" });
+  });
+
+  // Cifras inventadas: se vendió 19,420 y se perdió 14.50, menos de medio punto. Redondeado, la fila decía «−0 %» junto a una pérdida en rojo
+  // (Felipe 2026-12-07). El nombre y el rojo ya dicen que es pérdida: «menos de 1 %» va sin «−».
+  it("una pérdida chica pesa «menos de 1 %», no «−0 %», en la fila y en su tarjeta", () => {
+    const f = fila({ ventas: 19_420, resultado: -14.5 });
+    const partes = partesDeGanancias(params(f));
+    const inf = informeDeGanancias({ fila: f, partes, comparadas: [], etiquetaActual: "Oct" });
+    expect(inf.filas.at(-1)).toMatchObject({ nombre: "Perdiste", tono: "mal", peso: "menos de 1 %" });
+    expect(partes.find((x) => x.clave === "resultado")).toMatchObject({ nombre: "Perdiste", sub: "menos de 1 % de lo vendido" });
+  });
+});
+
+// El peso de una fila contra lo vendido (Ganancias) o contra lo que tienes (Balance).
+describe("el peso de cada fila", () => {
+  it("lo que redondea a cero sin serlo pesa «menos de 1 %»; un cero de verdad, «0 %»", () => {
+    expect(pesoContra(40, 10_000)).toBe("menos de 1 %");
+    expect(pesoContra(-40, 10_000)).toBe("menos de 1 %");
+    expect(pesoContra(0, 10_000)).toBe("0 %");
+    // Medio punto ya redondea a 1.
+    expect(pesoContra(60, 10_000)).toBe("1 %");
+    expect(pesoContra(40, 0)).toBeNull();
+  });
+
+  it("con signo, una pérdida lleva su «−», salvo «menos de 1 %», que no es un número", () => {
+    expect(pesoContra(-2450, 5000, { conSigno: true })).toBe("−49 %");
+    expect(pesoContra(2450, 5000, { conSigno: true })).toBe("49 %");
+    expect(pesoContra(-40, 10_000, { conSigno: true })).toBe("menos de 1 %");
   });
 });
 
@@ -342,6 +370,17 @@ describe("lo que dice la pantalla", () => {
   it("una pérdida", () => {
     const l = lecturaDeGanancias(fila({ resultado: -500 }), null, OCT);
     expect(l).toMatchObject({ valor: -500, mal: true, frase: `Perdiste en octubre: por cada ${solesEntero(100)} que vendiste, faltaron ${solesEntero(5)}.`, chip: null });
+  });
+
+  // Cifras inventadas: se vendió 19,420 y se perdió 14.50. Al sol, «faltaron S/ 0» negaba la pérdida que la cifra muestra en rojo (Felipe 2026-12-07).
+  it("una pérdida chica dice que faltó menos de S/ 1, no «S/ 0»", () => {
+    const chica = fila({ ventas: 19_420, resultado: -14.5 });
+    expect(lecturaDeGanancias(chica, null, OCT).frase).toBe(`Perdiste en octubre: por cada ${solesEntero(100)} que vendiste, faltaron menos de ${solesEntero(1)}.`);
+    expect(lecturaDeGanancias(chica, null, periodoDe("2026-11-01", HOY, HOY)).frase).toContain(`faltan menos de ${solesEntero(1)}. Las ventas llevan`);
+  });
+
+  it("una ganancia chica dice «menos del 1 %», no «el 0 %»", () => {
+    expect(lecturaDeGanancias(fila({ ventas: 19_420, resultado: 14.5 }), null, OCT).frase).toBe("Ganaste en octubre: te quedó menos del 1 % de lo que vendiste.");
   });
 
   it("una pérdida mayor que lo vendido se sigue diciendo en solesCentimos, sin un porcentaje raro", () => {
