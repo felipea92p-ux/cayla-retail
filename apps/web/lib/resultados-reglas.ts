@@ -169,6 +169,9 @@ const NOMBRE_GASTO: Record<string, string> = {
   "656": "Suministros",
   "634": "Mantenimiento",
   "639": "Comisiones bancarias",
+  // ADR-0552, tarea 14: la comisión de la máquina, estimada el día de la venta, que se ajusta al depositar. El nombre corto lo eligió
+  // Felipe (2026-12-07); el del plan de cuentas sigue largo, para el contador, y lo de «se ajustan» va en «de dónde sale».
+  "6392": "Comisiones de máquinas (estimadas)",
   "6393": "Gastos del CEO",
   "64": "Tributos y licencias",
   "651": "Seguros",
@@ -471,6 +474,8 @@ export const TEXTO_REGLA: Record<string, string> = {
   devolucion_prestamo: "Devoluciones de préstamo al dueño",
   deposito: "Depósitos al banco",
   abono_tarjeta: "Abonos del POS",
+  // ADR-0552, tarea 14: lo estimado el día de la venta y lo que sale al depositar llevan la misma regla.
+  comision_estimada: "Comisión estimada de lo cobrado con la máquina, que sale al depositar",
   pago_tarjeta: "Pagos de la tarjeta de crédito",
   entre_cuentas: "Pasos entre cuentas",
 };
@@ -495,6 +500,11 @@ export function fuentesDe(clave: string): string[] {
   if (clave === "g681") return ["activos_fijos", "costo ÷ vida útil, mes a mes, desde el mes siguiente a la compra"];
   if (clave === "g655") return ["activos_fijos dados de baja", "lo que faltaba depreciar el día de la baja"];
   if (clave === "g6599") return ["cajas: lo contado − lo que decía el sistema al cerrar, y lo contado al abrir − el fondo que quedó", "un sobrante resta"];
+  if (clave === "g6392")
+    return [
+      "venta_pagos cobrados con la máquina: la comisión de cada operación con la tarifa de ese día (pos_tarifas), más su IGV y el cargo fijo, el mismo día de la venta",
+      "se ajusta al depositar: ese día sale lo estimado, y lo que la máquina cobró de verdad entra en Comisiones bancarias (639)",
+    ];
   if (clave === "g6598")
     return ["venta_pagos: lo que no se cobró por redondear el efectivo al múltiplo de S/\u00a00.10, hacia abajo (Ley 29571)", "una venta anulada lo devuelve: queda en cero"];
   return ["gastos vigentes con fecha del mes, sin el IGV de su factura", "menos las notas de crédito de su proveedor"];

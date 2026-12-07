@@ -319,6 +319,8 @@ export type ConsecuenciaCierre = {
   /** Lo que llegó de más: queda por revisar, fuera del stock (ADR-0404); `null` si no sobró nada. */
   deMas: string | null;
   unidadesPerdidas: number;
+  /** Lo contado de más, en prendas: no entra al stock y queda por revisar (ADR-0404). El pase lo usa al sellar. */
+  unidadesDeMas: number;
 };
 
 export function consecuenciaCierre(lineas: LineaRecepcion[], conteos: Conteos, { destino, sede }: { destino: DestinoRecepcion; sede: string }): ConsecuenciaCierre {
@@ -345,6 +347,7 @@ export function consecuenciaCierre(lineas: LineaRecepcion[], conteos: Conteos, {
         ? null
         : `${deMasN === 1 ? "Queda por revisar 1 prenda de más" : `Quedan por revisar ${deMasN} prendas de más`}, sin entrar al stock: ${listaDePrendas(deMas)}.`,
     unidadesPerdidas: perdidasN,
+    unidadesDeMas: deMasN,
   };
 }
 

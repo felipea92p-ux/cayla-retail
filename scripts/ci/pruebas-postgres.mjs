@@ -2211,6 +2211,12 @@ export const PRUEBAS = [
   // o cierre, en orden inverso sí se puede, y el par cierre + reversión no sale en la pestaña «Costo». ROLLBACK.
   "pruebas:produccion-revertir-costo",
 
+  // Deshacer una tanda de «Llevar al stock» devuelve el costo POR EL LIBRO (ADR-0735): una fila `reversion` que apunta a la entrada y nombra la salida,
+  // el costo de antes, la cadena del libro sin roturas y la pestaña «Costo» sin el par; el Balance valúa la salida al costo con que entró (residuo 0);
+  // con otra tanda o una compra encima se rechaza («costo mezclado») y con el costo movido por fuera también («desalineado»), sin dejar nada escrito;
+  // una tanda sin costo no escribe fila y una con dos tallas escribe una por talla; deshacer dos veces no repite. ROLLBACK.
+  "pruebas:costo-deshacer-salida",
+
   // Lo que se le debe a un servicio llega a Por pagar (ADR-0614, actividad 3): devengado menos lo documentado, se suma a la deuda de Producción,
   // solo lo ve el líder, y el nombre se registra con la orden cerrada sin tocar el monto. ROLLBACK.
   "pruebas:produccion-servicios-por-pagar",
