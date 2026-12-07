@@ -40,7 +40,18 @@ Contrato de las dos funciones nuevas (Liskov): está en la cabecera de la migrac
 
 ## El pasado
 
-**Esto no repara lo que ya pasó.** Una tanda que se deshizo antes de este pegado no tiene fila de reversión, y una fila retroactiva caería al final del libro (`orden` es una identidad `GENERATED ALWAYS`: no se puede insertar en medio). No se sabe cuántas hay: producción no se consultó (la auditoría del 2026-12-04 cuenta unas 201 salidas anticipadas). Se miden con dos consultas de solo lectura, que Felipe o quien tenga acceso corre antes de decidir nada:
+**Esto no repara lo que ya pasó.** Una tanda que se deshizo antes de este pegado no tiene fila de reversión, y una fila retroactiva caería al final del libro (`orden` es una identidad `GENERATED ALWAYS`: no se puede insertar en medio).
+
+**Cuánto es** (medido en producción, solo lectura, el 2026-12-04; recontadas las tandas el 2026-12-05, ya con el cambio pegado):
+
+- **14 de 205 tandas** se habían deshecho (del 2026-11-17 al 2026-12-04): 84 líneas (una por talla y tanda), 179 prendas, ninguna con su fila `reversion`. Tras pegar seguían siendo 14: ya no crece.
+- **56 de las 84 líneas dejaron marca en el libro** (48 + 8); en las otras 28 no se ve nada.
+  - **48 eslabones rotos:** la compra siguiente partió del costo restaurado sobre una fila que todavía decía el de la tanda. No mueve dinero y ninguna pantalla lo muestra.
+  - **8 tallas con el costo de hoy distinto del último del libro:** les bloquea «Corregir la última compra» y `fn_costo_variante_al` responde con el costo de una tanda que ya no existe. Cada una tiene una sola fila en el libro (la de la tanda); al medir, 7 no tenían prendas.
+- **S/ 5.75 netos de diferencia en el Balance** (cuenta 201 Mercaderías): 4 de las 84 líneas, la mayor de S/ 2.00.
+- **La regla nueva no habría negado ninguna** de las 14 (no entró otra compra ni otra tanda antes de deshacerlas), y **no hay un quinto camino**: las 8 y los 48 salen de tandas deshechas.
+
+Para volver a contar (solo lectura):
 
 ```sql
 -- 1. Tandas ya deshechas y el costo que se restauró.
@@ -68,7 +79,16 @@ where v.costo is distinct from u.costo_resultante
 order by u.created_at desc;
 ```
 
-Si la 2 devuelve tallas que están en la 1, es este caso; si devuelve otras, hay un quinto camino que la auditoría no vio. **Reparar** sería una fila `reversion` fechada el día de la reparación, solo para las tallas cuya última fila del libro es la de la tanda deshecha (el libro termina ahí y la fila cae al final, donde le toca). Las que ya tuvieron otra compra después tienen la cadena rota en medio y no se arreglan agregando al final: se deciden aparte. Nada de esto se corre sin el OK de Felipe, y no forma parte de este PR.
+Si la 2 devuelve tallas que están en la 1, es este caso; si devuelve otras, hay un quinto camino que la auditoría no vio.
+
+**Trampa para quien repare:** al deshacer, `corregir_salida` borra las filas de la tanda en `despacho_recibidos` y las guarda en `despacho_salidas.recibidos_archivados` (jsonb). De una tanda ya deshecha a su entrada en el libro se llega por ahí; por `despacho_recibidos`, las 84 líneas salen «sin fila».
+
+**Qué se puede reparar** (preparado y ensayado el 2026-12-07; **no se ha corrido**: espera el OK de Felipe, y los archivos quedan fuera del repo porque llevan códigos y costos de prendas). Son las 8 tallas cuyo costo no es el último de su libro, y no todas se arreglan igual:
+
+- **Las 7 sin prendas:** la fila `reversion` que faltó, fechada el día de la reparación (cae al final del libro, donde le toca). No cambia ningún costo, stock ni el Balance de hoy.
+- **La que tiene prendas** (entraron por un ajuste después de deshacer la tanda, y los libros las contaron al costo de la tanda): una reversión dejaría esas prendas sin costo, su valor sin explicar en el Balance y la próxima compra promediada hacia abajo. Se pone su costo en lo que dice su libro, que es el de las demás tallas del modelo. Es una escritura directa de `variantes.costo` (el Catálogo no la permite en una talla con libro), que devuelve el invariante de ADR-0067 en vez de romperlo.
+
+Las que ya tuvieron otra compra después (las 48) tienen la cadena rota en medio y no se arreglan agregando al final. Nada de esto formó parte de #2098.
 
 ## Producción
 
@@ -85,6 +105,7 @@ select to_regprocedure('retail.fn_devolver_costo_de_tanda(uuid,uuid,integer,uuid
 - **Ensayado** en una copia descartable de una base con todas las migraciones anteriores (Postgres 17): pegado en una sola transacción, re-pegado idempotente (la definición de `corregir_salida` queda idéntica), verificación `t | t | t`, y el camino de vuelta completo (abajo) deja la huella de las 2.313 funciones de `retail` idéntica a la de antes de pegar, y se puede volver a pegar después de volver.
 - **Camino de vuelta**, en este orden: (1) el bloque comentado al final de la migración, copiado sin su «-- » inicial, vuelve a poner el `update` de antes en `corregir_salida`; (2) pegar de nuevo `20261105213000_revertir_cierre_restaura_el_costo.sql` devuelve el cuerpo de antes de `fn_revertir_costo_del_cierre`; (3) recién entonces, borrar las dos funciones nuevas (las dos últimas líneas del archivo; antes del paso 2, `fn_revertir_costo_del_cierre` todavía usa la segunda). Las filas de reversión que ya se escribieron se quedan: el libro es append-only y cada una cuadra con su costo.
 - **Es lo que cambia con el pegado:** desde ese momento, deshacer una tanda cuyo costo ya se mezcló se rechaza en vez de dejar el costo sin tocar.
+- **En uso real** (visto el 2026-12-07, solo lectura): 2 tandas se deshicieron después del pegado; sus 9 líneas dejaron su fila `reversion` y cada prenda dice lo mismo que su libro.
 - **Pegado el 2026-12-05, ≈ 10:00 (hora de Lima), por el conector de Supabase, a pedido de Felipe.** Una sola transacción: el contenido ejecutable del archivo (sin su encabezado ni el bloque «Cómo se deshace», que son comentarios) más una guardia de solo lectura al final que revierte todo si las huellas no son las de la prueba hecha en la copia privada. El conector recibe el texto, no el archivo; la guardia es lo que asegura que no difiere ni una letra. Antes, una sonda de solo lectura: el ancla de `corregir_salida` aparecía una sola vez, nada estaba parchado, las dos funciones nuevas no existían y las 24 columnas que usan existen. Después: `t | t | t`, las cuatro huellas de las funciones iguales a las de la copia privada, y las tres funciones internas sin permiso de ejecución para `anon` ni `authenticated`.
 - **Cuidado: no repegar las dos migraciones anteriores que redefinen estas funciones.** `20261104005000_salida_anticipada_de_un_modelo.sql` (define `corregir_salida` entera, con su `update` propio del costo) y `20261105213000_revertir_cierre_restaura_el_costo.sql` (define `fn_revertir_costo_del_cierre` entera) usan `create or replace` con el cuerpo de antes: pegarlas después de esta devuelve la función a la versión vieja, sin ningún error, y el costo vuelve a quedar sin rastro en el libro. Se arregla pegando otra vez `20261204205000` (se puede repetir). La deriva diaria, que compara producción con lo que arma el CI, lo marcaría en rojo, pero recién al día siguiente. Pegar `20261105213000` solo sirve a propósito: es el paso 2 del camino de vuelta.
 
@@ -114,6 +135,6 @@ SE ROMPE SI: alguien escribe el costo con un `update` armado en texto (`format()
 
 - El candado lee texto: no ve un `update` armado con `format()` y `execute`, una función que llama a otra que sí escribe el costo, ni la API de un líder (política `variantes_write_lider`, que solo alcanza a las tallas sin costo oficial). Es una red para que un camino nuevo no entre sin que alguien lo decida, no una demostración; el disparador en la base (descartado arriba) es el siguiente paso si hace falta.
 - Si la última compra se corrigió a mano (ADR-0515, `costo_correcciones`), `variantes.costo` ya no es el del libro y deshacer la tanda se detiene con «desalineado»: conservador, igual que el cierre del Taller.
-- `fn_costo_variante_al` sigue desempatando por `created_at` y sin leer `costo_correcciones`: dos retoques que quedaron anotados en el backlog, sin aprobar.
+- `fn_costo_variante_al` no lee `costo_correcciones`: queda anotado en el backlog, sin aprobar. (El otro retoque que se anotó, desempatar por `orden` y no por `created_at`, lo hizo `20261205143000`, ya en producción.)
 - `anular_compra` y `reabrir_envio` no devuelven costo. Si deberían es otra pregunta, y sigue abierta.
 - La pregunta del contador sobre qué entra al costo (la 3 de ADR-0547) no es de este cambio.
