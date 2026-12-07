@@ -2,7 +2,7 @@
 
 import { useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { Check, MapPin, Package } from "lucide-react";
+import { Check, Layers, MapPin } from "lucide-react";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
@@ -17,8 +17,9 @@ import { MiniaturaPrenda, categoriaDe } from "@/components/ui/PrendaCelda";
 import { esRespuestaIncierta, traducirError } from "@/lib/error-escritura";
 import {
   camposDeResolver,
-  cualDeLaCaja,
+  cuantasIguales,
   detalleDeLasFallas,
+  filasDeFallas,
   filaTrasResolver,
   nombreDeLaFalla,
   textosDelDesenlace,
@@ -120,22 +121,24 @@ function HojaFallas({
 }) {
   // Quién lo anota se elige una vez por visita: vive aquí y no en cada confirmación, para no pedirlo de nuevo en cada prenda.
   const responsable = useResponsable({ ubicacionId: tallerId, etiqueta: tallerNombre });
-  const [eleccion, setEleccion] = useState<{ falla: FallaDelTaller; desenlace: Desenlace } | null>(null);
+  const [eleccion, setEleccion] = useState<{ falla: FallaDelTaller; desenlace: Desenlace; fila: string; iguales: number } | null>(null);
   const lista = useRef<HTMLUListElement>(null);
   // Adónde vuelve el foco al cerrarse la confirmación: al botón que la abrió (Cancelar) o, si la prenda se resolvió, a la que queda en su
   // lugar. Sin esto caía en la página entera, detrás de la hoja, y quien usa el teclado perdía su lugar (/chaos, 2026-12-07).
   const focoAlCerrar = useRef<HTMLElement | null>(null);
+  // Dos prendas que se verían idénticas van en una fila que dice «2 iguales»; sus botones resuelven la primera (/formidable, 2026-12-07).
+  const filas = filasDeFallas(pendientes);
 
-  function elegir(falla: FallaDelTaller, desenlace: Desenlace, boton: HTMLElement) {
+  function elegir(fila: (typeof filas)[number], desenlace: Desenlace, boton: HTMLElement) {
     focoAlCerrar.current = boton;
-    setEleccion({ falla, desenlace });
+    setEleccion({ falla: fila.prendas[0], desenlace, fila: fila.clave, iguales: fila.prendas.length });
   }
 
-  function trasResolver(id: string) {
+  function trasResolver(fila: string, id: string) {
     const ul = lista.current;
-    const siguiente = filaTrasResolver(pendientes.map((f) => f.id), id);
+    const siguiente = filaTrasResolver(filas, fila);
     focoAlCerrar.current =
-      (siguiente ? ul?.querySelector<HTMLElement>(`[data-falla="${siguiente}"] [data-desenlace]`) : null) ??
+      (siguiente ? ul?.querySelector<HTMLElement>(`[data-fila="${CSS.escape(siguiente)}"] [data-desenlace]`) : null) ??
       ul?.closest('[role="dialog"]')?.querySelector<HTMLElement>(".cerrar-hoja") ??
       null;
     onResuelta(id);
@@ -149,57 +152,61 @@ function HojaFallas({
         </Vacio>
       )}
       <ul ref={lista} className="mt-2 divide-y divide-sand" data-guia="prod-ordenes.fallas-lista">
-        {pendientes.map((f) => (
-          <li key={f.id} data-falla={f.id} className="flex flex-col gap-3 py-3">
-            <div className="flex min-w-0 items-start gap-3">
-              <MiniaturaPrenda fotoUrl={f.foto} colorHex={f.colorHex} tamano="md" {...categoriaDe(f)} />
-              <div className="min-w-0 space-y-0.5">
-                <p id={`falla-${f.id}`} className="text-sm font-semibold text-tinta">
-                  {nombreDeLaFalla(f)}
-                </p>
-                {f.queTiene && <p className="text-detalle text-tinta">{f.queTiene}</p>}
-                <LineaDeDatos
-                  datos={[
-                    { icono: MapPin, rotulo: "Volvió de", valor: f.tienda },
-                    { icono: Package, rotulo: "En su caja", valor: cualDeLaCaja(f) },
-                  ]}
-                />
+        {filas.map((fila) => {
+          const f = fila.prendas[0];
+          return (
+            <li key={fila.clave} data-fila={fila.clave} className="flex flex-col gap-3 py-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <MiniaturaPrenda fotoUrl={f.foto} colorHex={f.colorHex} tamano="md" {...categoriaDe(f)} />
+                <div className="min-w-0 space-y-0.5">
+                  <p id={`falla-${f.id}`} className="text-sm font-semibold text-tinta">
+                    {nombreDeLaFalla(f)}
+                  </p>
+                  {f.queTiene && <p className="text-detalle text-tinta">{f.queTiene}</p>}
+                  <LineaDeDatos
+                    datos={[
+                      { icono: MapPin, rotulo: "Volvió de", valor: f.tienda },
+                      { icono: Layers, rotulo: "Cuántas", valor: cuantasIguales(fila) },
+                    ]}
+                  />
+                </div>
               </div>
-            </div>
-            {/* Los botones van bajo el texto, alineados con él (44 px de la miniatura y 12 de separación): en el celular a lo ancho. */}
-            <div className="flex gap-2 sm:pl-14">
-              <Boton
-                type="button"
-                peso="primario"
-                className="flex-1 sm:flex-none"
-                data-desenlace="se_arreglo"
-                aria-describedby={`falla-${f.id}`}
-                onClick={(e) => elegir(f, "se_arreglo", e.currentTarget)}
-              >
-                Se arregló
-              </Boton>
-              <Boton
-                type="button"
-                peso="peligro"
-                className="flex-1 sm:flex-none"
-                data-desenlace="de_baja"
-                aria-describedby={`falla-${f.id}`}
-                onClick={(e) => elegir(f, "de_baja", e.currentTarget)}
-              >
-                Dar de baja
-              </Boton>
-            </div>
-          </li>
-        ))}
+              {/* Los botones van bajo el texto, alineados con él (44 px de la miniatura y 12 de separación): en el celular a lo ancho. */}
+              <div className="flex gap-2 sm:pl-14">
+                <Boton
+                  type="button"
+                  peso="primario"
+                  className="flex-1 sm:flex-none"
+                  data-desenlace="se_arreglo"
+                  aria-describedby={`falla-${f.id}`}
+                  onClick={(e) => elegir(fila, "se_arreglo", e.currentTarget)}
+                >
+                  Se arregló
+                </Boton>
+                <Boton
+                  type="button"
+                  peso="peligro"
+                  className="flex-1 sm:flex-none"
+                  data-desenlace="de_baja"
+                  aria-describedby={`falla-${f.id}`}
+                  onClick={(e) => elegir(fila, "de_baja", e.currentTarget)}
+                >
+                  Dar de baja
+                </Boton>
+              </div>
+            </li>
+          );
+        })}
       </ul>
       {eleccion && (
         <ConfirmarDesenlace
           key={`${eleccion.falla.id}-${eleccion.desenlace}`}
           falla={eleccion.falla}
           desenlace={eleccion.desenlace}
+          iguales={eleccion.iguales}
           responsable={responsable}
           alCerrarEnfocar={focoAlCerrar}
-          onResuelta={() => trasResolver(eleccion.falla.id)}
+          onResuelta={() => trasResolver(eleccion.fila, eleccion.falla.id)}
           onClose={() => setEleccion(null)}
         />
       )}
@@ -210,6 +217,7 @@ function HojaFallas({
 function ConfirmarDesenlace({
   falla,
   desenlace,
+  iguales,
   responsable,
   alCerrarEnfocar,
   onResuelta,
@@ -217,6 +225,8 @@ function ConfirmarDesenlace({
 }: {
   falla: FallaDelTaller;
   desenlace: Desenlace;
+  /** Cuántas iguales hay en su fila: con más de una, el título dice que se resuelve una. */
+  iguales: number;
   responsable: ControlResponsable;
   alCerrarEnfocar: RefObject<HTMLElement | null>;
   onResuelta: () => void;
@@ -235,7 +245,7 @@ function ConfirmarDesenlace({
   const [incierto, setIncierto] = useState(false);
   const guia = useGuiaCampos(camposDeResolver({ responsableListo: responsable.listo }));
   // La baja dice cuánto pierde el Taller (lo que la prenda le cuesta): quien ve esta lista ve los costos de la orden (Felipe 2026-12-07).
-  const textos = textosDelDesenlace(desenlace, falla);
+  const textos = textosDelDesenlace(desenlace, falla, iguales);
   const nombre = nombreDeLaFalla(falla);
   const quieto = cargando || incierto;
 

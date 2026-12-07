@@ -6,9 +6,10 @@
 //
 // CONTRATO. Promete: `leerFallas` convierte la respuesta de `retail.fn_fallas_del_taller()` en filas con nombre, sin caerse por
 // una fila rara (la que no trae id ni prenda se descarta) y en el orden de la base (la más antigua primero; las de una misma
-// caja, por su número). `delTaller` deja las del Taller de la pantalla. Asume: que la base ya filtró por permisos (Producción y
-// operar el Taller) y que quien ve la lista ve los costos de la orden (la misma regla). No hace: decidir quién puede resolver ni
-// calcular cuánto se pierde: lo dice la base (`costo`, lo que la prenda le cuesta al Taller) y lo anota `retail.resolver_falla_del_taller`.
+// caja, por su número). `delTaller` deja las del Taller de la pantalla. `filasDeFallas` junta en una fila las que se verían
+// idénticas («2 iguales»). Asume: que la base ya filtró por permisos (Producción y operar el Taller) y que quien ve la lista ve
+// los costos de la orden (la misma regla). No hace: decidir quién puede resolver ni calcular cuánto se pierde: lo dice la base
+// (`costo`, lo que la prenda le cuesta al Taller) y lo anota `retail.resolver_falla_del_taller`, una prenda por vez.
 
 import { leerTipoDano, partesDeLoQueTiene, type TipoDano } from "./danadas-reglas";
 import type { CampoDeGuia } from "./guia-campos";
@@ -39,9 +40,6 @@ export type FallaDelTaller = {
   /** El número de la caja en que volvió. */
   numero: number | null;
   llegoEn: string;
-  /** Dos prendas iguales de una misma caja se distinguen por su número: 1 de 2, 2 de 2. */
-  unidad: number;
-  de: number;
   /**
    * Lo que la prenda le cuesta hoy al Taller: lo que pierde si la da de baja (ADR-0734, decisión 39). `null` si la base no lo trae o
    * no es más de cero (una prenda sin costo no promete una pérdida de S/ 0.00).
@@ -86,7 +84,6 @@ export function leerFallas(json: unknown): FallaDelTaller[] {
     const referencia = texto(o.referencia);
     if (!id || !tallerId || !varianteId || !referencia) return [];
     const colorCodigo = texto(o.color_codigo);
-    const unidad = entero(o.unidad) ?? 1;
     return [
       {
         id,
@@ -106,8 +103,6 @@ export function leerFallas(json: unknown): FallaDelTaller[] {
         tienda: texto(o.tienda),
         numero: entero(o.numero),
         llegoEn: texto(o.llego_en) ?? "",
-        unidad,
-        de: Math.max(entero(o.de) ?? 1, unidad),
         costo: montoPositivo(o.costo),
       },
     ];
@@ -135,9 +130,35 @@ export function nombreDeLaFalla(f: Pick<FallaDelTaller, "referencia" | "color" |
   return prendaDicha({ nombre: f.referencia, color: f.color, talla: f.talla });
 }
 
-/** «1 de 2» solo cuando la caja trajo más de una igual: con una sola, no dice nada (lo normal no se escribe). */
-export function cualDeLaCaja(f: Pick<FallaDelTaller, "unidad" | "de">): string | null {
-  return f.de > 1 ? `${f.unidad} de ${f.de}` : null;
+/**
+ * Una fila de la lista: una prenda, o varias que se verían idénticas. Dos prendas de la misma talla y color, con la misma falla, de la
+ * misma tienda y al mismo costo no se distinguen en pantalla: salían en dos filas que solo decían «1 de 2» y «2 de 2», y la prueba a
+ * ciegas no supo cuál tocar (/formidable, 2026-12-07; Felipe eligió una fila). Ahora son una fila que dice «2 iguales»: sus botones
+ * resuelven una (la base resuelve una prenda por vez, con su marca) y la otra se queda en la misma fila. La caja no entra en la cuenta:
+ * la fila no la muestra, así que dos iguales de cajas distintas también se verían idénticas. Con fallas distintas, filas separadas.
+ */
+export type FilaDeFallas = {
+  /** Estable mientras quede alguna: resolver una no mueve la fila de lugar ni le quita el foco. */
+  clave: string;
+  /** En el orden de la base (la que llegó antes, primero). Los botones resuelven la primera. */
+  prendas: FallaDelTaller[];
+};
+
+export function filasDeFallas(fallas: readonly FallaDelTaller[]): FilaDeFallas[] {
+  const filas = new Map<string, FallaDelTaller[]>();
+  for (const f of fallas) {
+    const clave = JSON.stringify([f.tallerId, f.varianteId, f.queTiene, f.tienda, f.costo]);
+    const fila = filas.get(clave);
+    if (fila) fila.push(f);
+    else filas.set(clave, [f]);
+  }
+  // Un Map recorre en el orden en que entró cada clave: la fila queda donde estaba su primera prenda.
+  return [...filas].map(([clave, prendas]) => ({ clave, prendas }));
+}
+
+/** «2 iguales» cuando la fila junta más de una; con una sola, nada (lo normal no se escribe). */
+export function cuantasIguales(fila: Pick<FilaDeFallas, "prendas">): string | null {
+  return fila.prendas.length > 1 ? `${fila.prendas.length} iguales` : null;
 }
 
 /**
@@ -176,10 +197,12 @@ export function detalleDeLasFallas(n: number): string {
  * palabras para el mismo lugar harían dudar. `queSeIntenta` es lo que completa un error («No se pudo dar de baja la prenda…»).
  * La baja dice cuánto se pierde, lo que la prenda le cuesta al Taller (Felipe 2026-12-07: «a quien ve costos»), en la misma línea:
  * «Sale del Taller como pérdida de S/ 18.00.». Sin costo, la frase de siempre. El arreglo no cambia el costo, así que no lo dice.
+ * En una fila de iguales, el título dice que se resuelve una: «¿Se arregló una de las 2?».
  */
 export function textosDelDesenlace(
   d: Desenlace,
   prenda: Pick<FallaDelTaller, "costo"> = { costo: null },
+  iguales = 1,
 ): {
   titulo: string;
   consecuencia: string;
@@ -188,9 +211,10 @@ export function textosDelDesenlace(
   exito: string;
   queSeIntenta: string;
 } {
+  const cual = iguales > 1 ? `una de las ${iguales}` : "esta prenda";
   return d === "de_baja"
     ? {
-        titulo: "¿Dar de baja esta prenda?",
+        titulo: `¿Dar de baja ${cual}?`,
         consecuencia: prenda.costo != null ? `Sale del Taller como pérdida de ${soles(prenda.costo)}.` : "Sale del Taller como pérdida.",
         boton: "Dar de baja",
         guardando: "Dando de baja…",
@@ -198,7 +222,7 @@ export function textosDelDesenlace(
         queSeIntenta: "dar de baja la prenda",
       }
     : {
-        titulo: "¿Se arregló esta prenda?",
+        titulo: `¿Se arregló ${cual}?`,
         consecuencia: "Vuelve al almacén del Taller, lista para enviar.",
         boton: "Se arregló",
         guardando: "Guardando…",
@@ -208,13 +232,15 @@ export function textosDelDesenlace(
 }
 
 /**
- * A qué fila pasa el foco cuando una prenda se resolvió (WCAG 2.4.3): a la que queda en su lugar (la siguiente) o, si era la última, a
- * la anterior. Sin ninguna, `null`: el foco va a la × de la hoja, lo único que queda por hacer. Sin esto caía en la página entera y quien
- * usa el teclado perdía su lugar (/chaos, 2026-12-07).
+ * A qué fila pasa el foco cuando una prenda se resolvió (WCAG 2.4.3). Si en su fila quedan iguales, se queda ahí: la fila sigue en su
+ * lugar, con una menos. Si no, a la que queda en su lugar (la siguiente) o, si era la última, a la anterior. Sin ninguna, `null`: el foco
+ * va a la × de la hoja, lo único que queda por hacer. Sin esto caía en la página entera y quien usa el teclado perdía su lugar (/chaos,
+ * 2026-12-07). Recibe las filas de ANTES de resolver.
  */
-export function filaTrasResolver(ids: readonly string[], resuelta: string): string | null {
-  const quedan = ids.filter((id) => id !== resuelta);
+export function filaTrasResolver(filas: readonly Pick<FilaDeFallas, "clave" | "prendas">[], clave: string): string | null {
+  const i = filas.findIndex((f) => f.clave === clave);
+  if (i >= 0 && filas[i].prendas.length > 1) return clave;
+  const quedan = filas.filter((f) => f.clave !== clave);
   if (quedan.length === 0) return null;
-  const i = ids.indexOf(resuelta);
-  return quedan[i < 0 ? 0 : Math.min(i, quedan.length - 1)];
+  return quedan[i < 0 ? 0 : Math.min(i, quedan.length - 1)].clave;
 }

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { sePuedeConfirmar, siguienteDe } from "./guia-campos";
 import {
   camposDeResolver,
-  cualDeLaCaja,
+  cuantasIguales,
   delTaller,
   detalleDeLasFallas,
+  filasDeFallas,
   filaTrasResolver,
   leerFallas,
   loQueTiene,
@@ -44,7 +45,7 @@ const cruda = (extra: Record<string, unknown> = {}) => ({
 describe("leerFallas", () => {
   it("convierte la fila de la base en una prenda con nombre, en el orden en que llega", () => {
     const [a, b] = leerFallas([cruda(), cruda({ id: "f2", unidad: 2 })]);
-    expect(a).toMatchObject({ id: "f1", tallerId: "t1", referencia: "Blusa Emma", color: "Negro", talla: "M", tienda: "Tienda Lima", numero: 41, unidad: 1, de: 2 });
+    expect(a).toMatchObject({ id: "f1", tallerId: "t1", referencia: "Blusa Emma", color: "Negro", talla: "M", tienda: "Tienda Lima", numero: 41 });
     expect(a).toMatchObject({ categoria: "Blusas", categoriaPrefijo: "BL", categoriaFamilia: "ropa", queTiene: "Descosido (costura abierta en la manga)" });
     expect(b.id).toBe("f2");
   });
@@ -66,9 +67,9 @@ describe("leerFallas", () => {
     expect(leerFallas([cruda({ fotos: [null, { orden: 1 }, "x"] })])[0].foto).toBeNull();
   });
 
-  it("lo que falta queda vacío, y una caja nunca dice menos prendas que el número de la prenda", () => {
-    const [f] = leerFallas([cruda({ color: null, talla: "", tienda: null, numero: null, unidad: 3, de: null, que_tiene: "   ", tipo_dano: null })]);
-    expect(f).toMatchObject({ color: null, talla: null, tienda: null, numero: null, queTiene: null, unidad: 3, de: 3 });
+  it("lo que falta queda vacío", () => {
+    const [f] = leerFallas([cruda({ color: null, talla: "", tienda: null, numero: null, que_tiene: "   ", tipo_dano: null })]);
+    expect(f).toMatchObject({ color: null, talla: null, tienda: null, numero: null, queTiene: null });
   });
 
   it("lo que la prenda le cuesta al Taller llega como número, también si la base lo manda como texto", () => {
@@ -126,9 +127,56 @@ describe("cómo se dice cada prenda", () => {
     expect(nombreDeLaFalla({ referencia: "Blusa Emma", color: null, talla: null })).toBe("Blusa Emma");
   });
 
-  it("«1 de 2» solo si la caja trajo más de una igual", () => {
-    expect(cualDeLaCaja({ unidad: 1, de: 2 })).toBe("1 de 2");
-    expect(cualDeLaCaja({ unidad: 1, de: 1 })).toBeNull();
+});
+
+describe("filasDeFallas: lo que se vería idéntico va en una fila (/formidable, 2026-12-07)", () => {
+  // Dos blusas iguales de la misma caja y una igual de otra caja: en pantalla no se distinguen (la fila no muestra la caja).
+  const iguales = leerFallas([
+    cruda({ id: "a", unidad: 1, de: 2 }),
+    cruda({ id: "b", unidad: 2, de: 2 }),
+    cruda({ id: "c", numero: 52, unidad: 1, de: 1 }),
+  ]);
+
+  it("junta las iguales en una fila que dice cuántas, y sus botones resuelven la primera", () => {
+    const filas = filasDeFallas(iguales);
+    expect(filas).toHaveLength(1);
+    expect(filas[0].prendas.map((f) => f.id)).toEqual(["a", "b", "c"]);
+    expect(cuantasIguales(filas[0])).toBe("3 iguales");
+  });
+
+  it("no junta las que se distinguen: otra falla, otra talla o color, otra tienda, otro costo u otro Taller", () => {
+    for (const distinta of [
+      { tipo_dano: "mancha" },
+      { que_tiene: "Costura abierta en el cuello" },
+      { variante_id: "v2" },
+      { tienda: "Tienda Arequipa" },
+      { costo: 18 },
+      { taller_id: "t2" },
+    ]) {
+      const filas = filasDeFallas(leerFallas([cruda({ id: "a" }), cruda({ id: "b", ...distinta })]));
+      expect(filas.map((f) => f.prendas.map((p) => p.id))).toEqual([["a"], ["b"]]);
+      expect(filas.map(cuantasIguales)).toEqual([null, null]);
+    }
+  });
+
+  it("la fila queda donde estaba su primera prenda, y con una sola no dice nada", () => {
+    const filas = filasDeFallas(leerFallas([cruda({ id: "a" }), cruda({ id: "x", variante_id: "v2" }), cruda({ id: "b" })]));
+    expect(filas.map((f) => f.prendas.map((p) => p.id))).toEqual([["a", "b"], ["x"]]);
+    expect(cuantasIguales(filas[1])).toBeNull();
+  });
+
+  it("al resolver una, la fila sigue con la misma clave y una menos; con la última, ya no dice «iguales»", () => {
+    const [antes] = filasDeFallas(iguales);
+    const [despues] = filasDeFallas(iguales.filter((f) => f.id !== "a"));
+    expect(despues.clave).toBe(antes.clave);
+    expect(cuantasIguales(despues)).toBe("2 iguales");
+    expect(cuantasIguales(filasDeFallas(iguales.filter((f) => f.id === "c"))[0])).toBeNull();
+  });
+
+  it("una nota con comillas no rompe la clave (la pantalla la busca con CSS.escape)", () => {
+    const filas = filasDeFallas(leerFallas([cruda({ id: "a", que_tiene: 'Dice "XL"' }), cruda({ id: "b", que_tiene: 'Dice "XL"' })]));
+    expect(filas).toHaveLength(1);
+    expect(JSON.parse(filas[0].clave)).toContain("Descosido (dice \"XL\")");
   });
 });
 
@@ -200,23 +248,39 @@ describe("textosDelDesenlace", () => {
     const [a, b] = desenlaces.map((d) => textosDelDesenlace(d, { costo: 18 }));
     for (const k of Object.keys(a) as (keyof typeof a)[]) expect(a[k]).not.toBe(b[k]);
   });
+
+  it("en una fila de iguales, el título dice que se resuelve una; lo demás no cambia", () => {
+    expect(textosDelDesenlace("se_arreglo", { costo: 18 }, 2).titulo).toBe("¿Se arregló una de las 2?");
+    expect(textosDelDesenlace("de_baja", { costo: 18 }, 3).titulo).toBe("¿Dar de baja una de las 3?");
+    const sinTitulo = (t: ReturnType<typeof textosDelDesenlace>) => ({ ...t, titulo: "" });
+    for (const d of desenlaces) {
+      expect(textosDelDesenlace(d, { costo: 18 }, 1)).toEqual(textosDelDesenlace(d, { costo: 18 }));
+      expect(sinTitulo(textosDelDesenlace(d, { costo: 18 }, 2))).toEqual(sinTitulo(textosDelDesenlace(d, { costo: 18 })));
+    }
+  });
 });
 
 describe("filaTrasResolver", () => {
-  const ids = ["a", "b", "c"];
+  const fila = (clave: string, prendas = 1) => ({ clave, prendas: Array.from({ length: prendas }) as never[] });
+  const filas = [fila("a"), fila("b"), fila("c")];
 
   it("el foco pasa a la que queda en su lugar: la siguiente", () => {
-    expect(filaTrasResolver(ids, "a")).toBe("b");
-    expect(filaTrasResolver(ids, "b")).toBe("c");
+    expect(filaTrasResolver(filas, "a")).toBe("b");
+    expect(filaTrasResolver(filas, "b")).toBe("c");
   });
 
   it("si era la última, a la anterior; si era la única, a ninguna (la × de la hoja)", () => {
-    expect(filaTrasResolver(ids, "c")).toBe("b");
-    expect(filaTrasResolver(["a"], "a")).toBeNull();
+    expect(filaTrasResolver(filas, "c")).toBe("b");
+    expect(filaTrasResolver([fila("a")], "a")).toBeNull();
     expect(filaTrasResolver([], "a")).toBeNull();
   });
 
+  it("si en su fila quedan iguales, el foco se queda en ella", () => {
+    expect(filaTrasResolver([fila("a"), fila("b", 2), fila("c")], "b")).toBe("b");
+    expect(filaTrasResolver([fila("a", 2)], "a")).toBe("a");
+  });
+
   it("una que ya no está en la lista no pierde el foco: va a la primera", () => {
-    expect(filaTrasResolver(ids, "x")).toBe("a");
+    expect(filaTrasResolver(filas, "x")).toBe("a");
   });
 });

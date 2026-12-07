@@ -154,3 +154,4 @@ Lo que no hizo lo que esperaba:
 | Fecha | SHA | Leyes | Oficio | Cambios cerrados |
 |---|---|---|---|---|
 | 2026-12-07 | `d00c24c4b` | 8,1 | 9 | — (el 1 va en su propia sesión; el 2 espera el OK de Felipe) |
+| 2026-12-07 | (este commit) | sin volver a calificar | — | El 2, con el OK de Felipe: las prendas que se verían idénticas van en una fila «2 iguales» y «1 de 2» desaparece (`filasDeFallas`, `lib/fallas-del-taller-reglas.ts`). La caja no entra en la cuenta, porque la fila no la muestra: dos iguales de cajas distintas también se verían idénticas. La confirmación dice «¿Se arregló una de las 2?». Verificado a 375 px en la base local: resolver una deja la otra en su fila, sin «iguales», con el foco en su botón; la base anotó una sola prenda. La ciega, sin repetir. |
