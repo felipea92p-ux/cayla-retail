@@ -13,6 +13,7 @@ import {
   hechasHoy,
   llevaGuia,
   nombreDelPase,
+  paseAlSellar,
   pasesPorPestana,
   paseInicial,
   primeroPorHacer,
@@ -23,6 +24,7 @@ import {
   tonoDelPase,
   vistaDelPase,
   type DatosPase,
+  type DesenlacePase,
 } from "./traslados-pases-reglas";
 import { coincideBusqueda, type ContextoTraslados } from "./traslados-reglas";
 
@@ -288,5 +290,101 @@ describe("el pase con algo de más por revisar (ADR-0404)", () => {
   });
   it("ya revisado, vuelve al historial", () => {
     expect(pestanaDelPase({ ...cerrado, sobrantesPorRevisar: 0 }, ctx)).toBe("terminadas");
+  });
+});
+
+describe("al sellar, el frente dice lo mismo que el sello desde que cae (2026-12-05)", () => {
+  // El 2026-12-04 la caja recibida mostraba RECIBIDA con «Viene hacia ti» y «Si ya llegó, ábrela y cuéntala» hasta que llegaba la
+  // página nueva: el sello salía de lo que respondió la base y el resto del frente, de la página de antes. Ahora los dos salen de lo
+  // mismo. La caja Nº 32 viene del Taller a TRU con 8 prendas; quien mira está en TRU y puede cerrar con diferencia.
+  const codigos = { origen: "Taller", destino: "TRU" };
+  const viene = pase();
+  const conDiferencia = pase({ estado: "recibido_con_diferencia", confirmadoEn: iso(6, "09:12"), lineasContadas: 4, unidadesRecibidas: 7 });
+
+  it("confirmada y todo coincidió: «Recibida completa», «Ver lo que llegó» y RECIBIDA, ya sin camión ni conteo a ciegas", () => {
+    expect(vistaDelPase(viene, ctx, codigos).nombre).toBe("Viene hacia ti");
+    const { frente, sello } = paseAlSellar(viene, { accion: "confirmar", resultado: "cerrada", unidadesContadas: 8 }, ctx, codigos);
+    expect(sello).toEqual({ texto: "RECIBIDA", tono: "cerrado" });
+    expect(frente.tono).toBe("cerrado");
+    expect(frente.nombre).toBe("Recibida completa");
+    expect(frente.boton).toEqual({ texto: "Ver lo que llegó", principal: false });
+    expect(frente.sello).toEqual({ texto: "RECIBIDA", tono: "cerrado", fecha: "6 OCT · 10:40" });
+    expect(frente.campos[1]).toEqual({ etiqueta: "Llegó", valor: "hoy 10:40", detalle: null });
+    expect(frente.campos[2]).toEqual({ etiqueta: "Entraron", valor: "8 prendas", detalle: null });
+    expect(frente.cifra).toEqual({ grande: "+8", chica: "entraron", tarde: false });
+    expect(frente.conCamion).toBe(false);
+    expect(frente.ciego).toBe(false);
+    expect(frente.porHacer).toBe(false);
+    expect(frente.pestana).toBe("terminadas");
+  });
+
+  it("confirmada con diferencia: FALTÓ ALGO con el nombre y el botón de quien la revisa, o de quien espera al líder", () => {
+    const d: DesenlacePase = { accion: "confirmar", resultado: "recibido_con_diferencia", unidadesContadas: 7 };
+    const lider = paseAlSellar(viene, d, ctx, codigos);
+    expect(lider.sello).toEqual({ texto: "FALTÓ ALGO", tono: "revisar" });
+    expect(lider.frente.nombre).toBe("Falta revisar");
+    expect(lider.frente.boton).toEqual({ texto: "Revisar lo que faltó", principal: true });
+    expect(lider.frente.cifra).toEqual({ grande: "−1", chica: "faltó", tarde: false });
+    // Un aviso, no el sello de una terminada: se levanta con la página nueva.
+    expect(lider.frente.sello).toBeNull();
+    const integrante = paseAlSellar(viene, d, { ...ctx, puedeCerrarDiferencia: false }, codigos);
+    expect(integrante.sello).toEqual({ texto: "FALTÓ ALGO", tono: "revisar" });
+    expect(integrante.frente.nombre).toBe("Faltó algo · espera a un líder");
+    expect(integrante.frente.boton).toEqual({ texto: "Ver la diferencia", principal: false });
+  });
+
+  it("cerrada con nota: «Cerrada con nota», «Ver la nota» y CON NOTA", () => {
+    const { frente, sello } = paseAlSellar(conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 7, unidadesPerdidas: 1, unidadesDeMas: 0 }, ctx, codigos);
+    expect(sello).toEqual({ texto: "CON NOTA", tono: "dif" });
+    expect(frente.nombre).toBe("Cerrada con nota");
+    expect(frente.boton).toEqual({ texto: "Ver la nota", principal: false });
+    expect(frente.campos[2]).toEqual({ etiqueta: "Faltó", valor: "1 prenda", detalle: "cerrada con nota" });
+  });
+
+  it("cerrada con nota con prendas de más: sigue por revisar (ADR-0404), y no le cae un CON NOTA que diga que terminó", () => {
+    const { frente, sello } = paseAlSellar(conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 9, unidadesPerdidas: 0, unidadesDeMas: 1 }, ctx, codigos);
+    expect(frente.nombre).toBe("Llegó de más · revísala");
+    expect(frente.boton).toEqual({ texto: "Revisar lo que sobró", principal: true });
+    expect(frente.sello).toBeNull();
+    expect(sello).toEqual({ texto: "LLEGÓ DE MÁS", tono: "revisar" });
+  });
+
+  it("si al revisar el líder corrigió lo contado y ya todo cuadra, cerrarla la deja «Recibida completa», como la leerá el servidor", () => {
+    const { frente, sello } = paseAlSellar(conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 8, unidadesPerdidas: 0, unidadesDeMas: 0 }, ctx, codigos);
+    expect(frente.nombre).toBe("Recibida completa");
+    expect(sello).toEqual({ texto: "RECIBIDA", tono: "cerrado" });
+  });
+
+  it("anulada por quien la envió: «Anulada», «Ver por qué se anuló», ANULADA y ya sin el QR de la guía", () => {
+    const desdeTaller = { ...ctx, miUbicacionId: TALLER };
+    expect(vistaDelPase(viene, desdeTaller, codigos).conGuia).toBe(true);
+    const { frente, sello } = paseAlSellar(viene, { accion: "anular" }, desdeTaller, codigos);
+    expect(sello).toEqual({ texto: "ANULADA", tono: "anulado" });
+    expect(frente.nombre).toBe("Anulada");
+    expect(frente.boton).toEqual({ texto: "Ver por qué se anuló", principal: false });
+    expect(frente.conGuia).toBe(false);
+    expect(frente.conCamion).toBe(false);
+  });
+
+  it("con cualquier desenlace y desde cualquier sede, el sello tiene el tono del frente y, si la caja terminó, es su mismo sello", () => {
+    const casos: [DatosPase, DesenlacePase][] = [
+      [viene, { accion: "confirmar", resultado: "cerrada", unidadesContadas: 8 }],
+      [viene, { accion: "confirmar", resultado: "recibido_con_diferencia", unidadesContadas: 7 }],
+      [viene, { accion: "confirmar", resultado: "recibido_con_diferencia", unidadesContadas: 9 }],
+      [conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 7, unidadesPerdidas: 1, unidadesDeMas: 0 }],
+      [conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 9, unidadesPerdidas: 0, unidadesDeMas: 1 }],
+      [conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 8, unidadesPerdidas: 1, unidadesDeMas: 1 }],
+      [viene, { accion: "anular" }],
+    ];
+    const quienes = [ctx, { ...ctx, puedeCerrarDiferencia: false }, { ...ctx, miUbicacionId: TALLER }, { ...ctx, miUbicacionId: LIM }];
+    for (const [t, d] of casos) {
+      for (const c of quienes) {
+        const { frente, sello } = paseAlSellar(t, d, c, codigos);
+        expect(sello.tono).toBe(frente.tono);
+        if (frente.sello) expect(sello.texto).toBe(frente.sello.texto);
+        expect(frente.conCamion).toBe(false);
+        expect(["Viene hacia ti", "Atrasada", "Contando", "Enviada"]).not.toContain(frente.nombre);
+      }
+    }
   });
 });

@@ -26,7 +26,14 @@ const arg = (nombre, porDefecto) => {
 const CONTENEDOR = arg("--contenedor", "supabase_db_cayla-retail");
 const BASE = arg("--base", "postgres");
 const sinCandadosDePegado = (sql) => sql.replace(/^set lock_timeout.*$/gm, "").replace(/^reset lock_timeout;$/gm, "");
-const MIGRACION = sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", "20261105213000_revertir_cierre_restaura_el_costo.sql"), "utf8"));
+// En el orden en que se pegan en producción. La segunda (ADR-0735) le cambia por dentro `fn_revertir_costo_del_cierre` (la regla pasa a
+// `fn_revertir_costo_de_entrada`): sin cargarla, esta prueba seguiría mirando la función vieja que la primera vuelve a crear.
+const MIGRACION = [
+  "20261105213000_revertir_cierre_restaura_el_costo.sql",
+  "20261204205000_deshacer_una_tanda_devuelve_el_costo.sql",
+]
+  .map((f) => sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")))
+  .join("\n");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
 

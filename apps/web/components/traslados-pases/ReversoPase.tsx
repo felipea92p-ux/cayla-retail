@@ -40,7 +40,6 @@ import {
   faltaQue,
   idCampoPrenda,
   modoDelReverso,
-  selloAlConfirmar,
   consejoAlComparar,
   pieDelConteo,
   resumenCorto,
@@ -48,7 +47,7 @@ import {
   tonoDelReverso,
 } from "@/lib/traslados-reverso-reglas";
 import type { LineaTraslado, TrasladoDetalle } from "@/lib/traslados";
-import type { VistaPase } from "@/lib/traslados-pases-reglas";
+import { paseAlSellar, type DatosPase, type DesenlacePase, type VistaPase } from "@/lib/traslados-pases-reglas";
 import type { FirmaDelPaso } from "@/lib/firma-heredada";
 import { preguntaFirma } from "@/lib/firma-heredada";
 import { useResponsable } from "@/lib/useResponsable";
@@ -81,6 +80,8 @@ const LUGARES: Record<"piso_venta" | "almacen_tienda", { texto: string; icono: R
 
 export function ReversoPase({
   vista,
+  datos,
+  miUbicacionId,
   traslado: trasladoDeLaPagina,
   carga,
   esDestino,
@@ -94,6 +95,10 @@ export function ReversoPase({
   whatsappDestino,
 }: {
   vista: VistaPase;
+  /** Lo que el pase leyó de la caja (con eso el servidor armó `vista`) y la sede de quien mira: al sellar, el frente se arma igual
+   *  con lo que respondió la base (`paseAlSellar`), y el nombre y el botón dicen lo mismo que el sello desde que cae. */
+  datos: DatosPase;
+  miUbicacionId: string;
   traslado: TrasladoDetalle;
   /** Un texto distinto por cada vez que el servidor armó la página: si se repite, lo que se dibuja es una copia guardada por el router. */
   carga: string;
@@ -163,13 +168,23 @@ export function ReversoPase({
     if (await r.terminarDeContar()) setTermino(true);
   }
 
+  /** Vuelve el pase al frente como lo dejó lo que se hizo, con su sello: el frente y el sello salen de la misma respuesta. */
+  function sellar(d: DesenlacePase) {
+    const ctx = { miUbicacionId, puedeCerrarDiferencia, ahoraIso: new Date().toISOString() };
+    const { frente, sello } = paseAlSellar(datos, d, ctx, { origen: vista.codigoOrigen, destino: vista.codigoDestino });
+    pase.sellar(sello.texto, sello.tono, { frente });
+  }
+
   async function alConfirmar() {
-    const sello = selloAlConfirmar(r.lectura);
-    if (await r.confirmar(lugar)) pase.sellar(sello.texto, sello.tono);
+    const resultado = await r.confirmar(lugar);
+    if (resultado) sellar({ accion: "confirmar", resultado, unidadesContadas: r.lectura.unidadesContadas });
   }
 
   async function alCerrar() {
-    if (await r.cerrarConDiferencia(nota.trim())) pase.sellar("CON NOTA", "dif");
+    if (!(await r.cerrarConDiferencia(nota.trim()))) return;
+    // La misma cuenta que el líder leyó antes de cerrar: qué se dio por perdido y qué quedó de más por revisar (ADR-0404).
+    const c = consecuenciaCierre(t.lineas, r.conteos, { destino: lugarRecibido, sede: t.ubicacionDestinoNombre });
+    sellar({ accion: "cerrar-con-nota", unidadesContadas: r.lectura.unidadesContadas, unidadesPerdidas: c.unidadesPerdidas, unidadesDeMas: c.unidadesDeMas });
   }
 
   async function alAnular() {
@@ -195,7 +210,7 @@ export function ReversoPase({
     avisar.exito(`Traslado ${t.numero} anulado`, {
       detalle: n === 1 ? `La prenda volvió al stock de ${t.ubicacionOrigenNombre}.` : `Las ${n} prendas volvieron al stock de ${t.ubicacionOrigenNombre}.`,
     });
-    pase.sellar("ANULADA", "anulado");
+    sellar({ accion: "anular" });
   }
 
   function avisarPorWhatsApp() {

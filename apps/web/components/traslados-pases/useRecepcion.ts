@@ -29,6 +29,7 @@ import {
   type EstadoGuardado,
 } from "@/lib/traslados-recepcion-reglas";
 import type { TrasladoDetalle } from "@/lib/traslados";
+import type { ResultadoConfirmar } from "@/lib/traslados-pases-reglas";
 import { useResponsable } from "@/lib/useResponsable";
 import { firmar, type Firma } from "@/lib/responsable-reglas";
 import { firmaOmitida, type FirmaOmitida } from "@/lib/responsable-omitido";
@@ -320,14 +321,15 @@ export function useRecepcion({
     return true;
   }
 
-  /** Confirma la recepción. Devuelve si salió bien (el reverso pone el sello; el aviso sale aquí). */
-  async function confirmar(destino: DestinoRecepcion): Promise<boolean> {
+  /** Confirma la recepción. Devuelve cómo quedó la caja según la base, o `null` si no salió: con eso el reverso pone el sello y el
+   *  frente; el aviso sale aquí. */
+  async function confirmar(destino: DestinoRecepcion): Promise<ResultadoConfirmar | null> {
     setTrabajando("confirmar");
     setError(null);
     if (!(await guardarPendientes())) {
       setTrabajando(null);
       setError("Hay prendas que no se guardaron. Reintenta antes de confirmar.");
-      return false;
+      return null;
     }
     const { data, error } = await firmar(
       createClient().rpc("confirmar_traslado", { p_transferencia_id: t.id, p_destino: destino ?? undefined }),
@@ -338,12 +340,14 @@ export function useRecepcion({
     if (error) {
       setError(traducirError(error, "confirmar la recepción"));
       router.refresh();
-      return false;
+      return null;
     }
     const fila = data?.[0];
+    // `confirmar_traslado` siempre devuelve su fila: «cerrada» si todo coincidió; si no, la caja espera a un líder.
+    const resultado: ResultadoConfirmar = fila?.resultado === "cerrada" ? "cerrada" : "recibido_con_diferencia";
     const aviso = avisoRecepcion({
       numero: t.numero,
-      resultado: fila?.resultado ?? "",
+      resultado,
       unidadesIngresadas: fila?.unidades_ingresadas ?? 0,
       lineasConDiferencia: fila?.lineas_con_diferencia ?? 0,
       destino,
@@ -351,7 +355,7 @@ export function useRecepcion({
       puedeCerrarDiferencia,
     });
     avisar.exito(aviso.titulo, { detalle: aviso.detalle });
-    return true;
+    return resultado;
   }
 
   /** Cierra con la diferencia (líder de la sede destino). Devuelve si salió bien. */

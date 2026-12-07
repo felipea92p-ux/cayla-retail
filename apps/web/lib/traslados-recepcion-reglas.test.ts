@@ -189,6 +189,7 @@ describe("cerrar con diferencia", () => {
     expect(c.entran).toBe("No entra ninguna prenda más al stock.");
     expect(c.deMas).toBeNull();
     expect(c.unidadesPerdidas).toBe(1);
+    expect(c.unidadesDeMas).toBe(0);
   });
 
   it("varias perdidas y lo de más", () => {
@@ -199,6 +200,7 @@ describe("cerrar con diferencia", () => {
     // ADR-0404: del top entra lo enviado (1); el de más queda por revisar, fuera del stock.
     expect(c.deMas).toBe("Queda por revisar 1 prenda de más, sin entrar al stock: Top Aurora M negro.");
     expect(c.entran).toBe("Entran 2 prendas al piso de venta de Tienda Lima.");
+    expect([c.unidadesPerdidas, c.unidadesDeMas]).toEqual([3, 1]);
   });
 
   it("una prenda que no venía en la caja no entra: queda entera por revisar", () => {
@@ -206,6 +208,7 @@ describe("cerrar con diferencia", () => {
     const c = consecuenciaCierre([{ ...VESTIDO, cantidadRecibida: 2 }, nueva], {}, { destino: "piso_venta", sede: "Tienda Lima" });
     expect(c.entran).toBe("Entran 2 prendas al piso de venta de Tienda Lima.");
     expect(c.deMas).toBe("Quedan por revisar 2 prendas de más, sin entrar al stock: Falda Ariana M rosado (2).");
+    expect(c.unidadesDeMas).toBe(2);
   });
 
   it("la nota y el motivo son obligatorios", () => {
