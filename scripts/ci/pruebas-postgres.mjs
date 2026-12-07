@@ -2228,6 +2228,10 @@ export const PRUEBAS = [
   // una tanda sin costo no escribe fila y una con dos tallas escribe una por talla; deshacer dos veces no repite. ROLLBACK.
   "pruebas:costo-deshacer-salida",
 
+  // Deshecha una tanda por «Precio o costo», el envío no vuelve a ofrecer ese costo y queda el de antes (ADR-0735, act. 2026-12-07); por talla o
+  // color se conserva, un costo escrito después manda y el que dejó otra pantalla por talla y color también se suelta. ROLLBACK.
+  "pruebas:costo-descartado-al-deshacer",
+
   // Lo que se le debe a un servicio llega a Por pagar (ADR-0614, actividad 3): devengado menos lo documentado, se suma a la deuda de Producción,
   // solo lo ve el líder, y el nombre se registra con la orden cerrada sin tocar el monto. ROLLBACK.
   "pruebas:produccion-servicios-por-pagar",
