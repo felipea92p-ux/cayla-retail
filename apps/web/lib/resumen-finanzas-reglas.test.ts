@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./resumen-finanzas.fixture.json";
+import { soles } from "./flujo-caja-reglas";
+import { ventaQueCubre } from "./ganamos-reglas";
 import type { FilaER } from "./resultados-reglas";
 import type { ResumenFinanzas } from "./resumen-finanzas-reglas";
 import {
@@ -138,7 +140,7 @@ describe("Para decidir hoy", () => {
     expect(as[0]!.href).toMatch(/^\/finanzas\/dinero\/por-pagar\?ver=todas&pagar=/);
     expect(as[1]).toMatchObject({ tono: "ambar", titulo: "La semana del 12 – 18 oct quedas bajo tu mínimo de caja", impacto: "faltan S/\u00a0490", href: "/finanzas/reportes/flujo#y-si" });
     expect(as[1]!.detalle).toContain("Distribuidora Norte S/\u00a015,300");
-    expect(as[3]).toMatchObject({ titulo: "LIM perdió S/\u00a02,484 en agosto", detalle: "Necesita vender S/\u00a024,763 al mes y vendió S/\u00a019,800, sin IGV." });
+    expect(as[3]).toMatchObject({ titulo: "LIM perdió S/\u00a02,484 en agosto", detalle: "Necesita vender S/\u00a024,800 al mes y vendió S/\u00a019,800, sin IGV." });
   });
 
   // Tarea 19: el mes pasado también se dice con IGV y es lo de CAYLA.
@@ -149,11 +151,20 @@ describe("Para decidir hoy", () => {
   };
   const pierde = (r: ResumenFinanzas) => avisosParaDecidir(r, LIDER).find((a) => a.clave.startsWith("pierde:"))!;
   it("la tienda que perdió: lo que necesita y lo que vendió, los dos con IGV", () => {
-    expect(pierde(conAnterior({ igvCobrado: 3_564, claureSinIgv: 0 })).detalle).toBe("Necesita vender S/\u00a029,220 al mes y vendió S/\u00a023,364, con IGV.");
+    expect(pierde(conAnterior({ igvCobrado: 3_564, claureSinIgv: 0 })).detalle).toBe("Necesita vender S/\u00a029,300 al mes y vendió S/\u00a023,364, con IGV.");
   });
   it("con CLAURE no se infla: la tasa sale de lo vendido con CLAURE", () => {
     const a = pierde(conAnterior({ igvCobrado: 3_564 + 180, claureSinIgv: 1_000 }));
-    expect(a.detalle).toBe("Necesita vender S/\u00a029,220 al mes y vendió S/\u00a023,364, con IGV y sin lo de CLAURE.");
+    expect(a.detalle).toBe("Necesita vender S/\u00a029,300 al mes y vendió S/\u00a023,364, con IGV y sin lo de CLAURE.");
+  });
+  // La misma pregunta, una sola cifra (Felipe 2026-12-07): el aviso decía 24,763 donde la tarjeta de LIM en Ganancias y pérdidas dice
+  // 24,800. Va a la centena de arriba con la misma regla, sin IGV y con IGV.
+  it("lo que necesita vender es la cifra de la tarjeta de su sede en Ganancias y pérdidas", () => {
+    for (const cambio of [{}, { igvCobrado: 3_564, claureSinIgv: 0 }]) {
+      const r = conAnterior(cambio);
+      const lim = r.resultadosAnterior.datos.find((f) => f.unidad === "tienda" && f.resultado < 0)!;
+      expect(pierde(r).detalle).toContain(`Necesita vender ${soles(ventaQueCubre(lim)!)} al mes`);
+    }
   });
   it("sin equilibrio calculable, lo vendido lleva su rótulo junto a los gastos", () => {
     expect(pierde(conAnterior({ margen: -10, igvCobrado: 3_564, claureSinIgv: 0 })).detalle).toMatch(/^Vendió S\/\u00a023,364 con IGV; sus gastos fueron /);
