@@ -1355,6 +1355,9 @@ export const PRUEBAS = [
   // El reparto entre proveedores (ADR-0521 act. c): en toda la base, lo vendido y el stock de todos los proveedores de una variante suman lo real
   // (por día y por sede); una prenda de dos proveedores no le cuenta a B las ventas de antes de que llegara lo suyo. ROLLBACK siempre.
   "pruebas:proveedor-reparto",
+  // El costo de antes de la primera compra (20261205150000): la carga inicial se valúa con la primera fila del libro que LLEGÓ, también cuando
+  // dos líneas de una compra empatan en la hora o dos compras se cruzan; pegarla dos veces no cambia nada y se niega sin su ancla. ROLLBACK.
+  "pruebas:proveedor-reparto-desempate",
 
   // El reparto de un comprobante entre tiendas (ADR-0139) y su filtro «Destino»: 24 unidades repartidas 12/12, una suma distinta
   // de lo facturado se rechaza (por la RPC y por la base misma), una tienda no recibe más de lo suyo ni se «come» la de otra,
