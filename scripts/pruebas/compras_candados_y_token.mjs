@@ -5,7 +5,7 @@
  *
  * EL PROBLEMA QUE PRUEBA. Recibir y anular la misma factura a la vez terminaban las dos (factura anulada con su mercadería en el stock,
  * INV-14); el mismo token con otro contenido devolvía lo del primer envío en `registrar_compra` y en los tres pagos; y por la API entraban
- * una factura con costo o IGV `NaN`, un IGV de 1000 %, una emisión en 2030, una factura sin serie, un vencimiento antes de la emisión y un
+ * una factura con costo o IGV `NaN`, un IGV de 1000 %, una emisión a tres años de hoy, una factura sin serie, un vencimiento antes de la emisión y un
  * proveedor de 5000 letras. Aquí cada caso se rechaza con su candado o su `hint`, lo válido pasa igual, y hay control: sin las
  * migraciones, todo entraba (y anular no esperaba a una recepción en curso).
  *
@@ -95,7 +95,9 @@ for (const [nombre, sql, candado] of ATAQUES) {
 const REGLAS = [
   ["un IGV de 1000 %", factura({ extra: ", p_igv_porcentaje => 1000" }), "igv_fuera_de_rango"],
   ["un IGV en NaN", factura({ extra: ", p_igv_porcentaje => 'NaN'" }), "igv_fuera_de_rango"],
-  ["una factura emitida en 2030", factura({ extra: ", p_fecha_emision => '2030-01-01'::date, p_fecha_vencimiento => '2030-02-01'::date" }).replace("p_fecha_emision => retail.fn_hoy_lima(), p_fecha_vencimiento => retail.fn_hoy_lima() + 10, ", ""), "emision_futura"],
+  // La emisión «futura» va relativa a hoy, dentro de la transacción del caso: con una fecha fija (era el 1-ene-2030), ese día
+  // la factura dejaba de ser futura y el caso se ponía rojo solo (#2112, .claude/rules/pruebas.md).
+  ["una factura emitida dentro de tres años", factura({ extra: ", p_fecha_emision => (retail.fn_hoy_lima() + interval '3 years')::date, p_fecha_vencimiento => (retail.fn_hoy_lima() + interval '3 years 1 month')::date" }).replace("p_fecha_emision => retail.fn_hoy_lima(), p_fecha_vencimiento => retail.fn_hoy_lima() + 10, ", ""), "emision_futura"],
   ["una factura sin serie", factura({ serie: "'  '" }), "serie_vacia"],
 ];
 for (const [nombre, sql, hint] of REGLAS) {
