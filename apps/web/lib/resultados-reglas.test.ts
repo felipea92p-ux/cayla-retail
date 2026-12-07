@@ -4,6 +4,7 @@ import {
   AVISO_SUELDOS_SIN_LEER,
   primerasLineasDeSueldos,
   avisosER,
+  centenaQueAlcanza,
   clavesCerradas,
   columnasER,
   conceptosER,
@@ -340,6 +341,11 @@ describe("punto de equilibrio (para el Resumen)", () => {
     expect(prendasQueAparecieron([d("6959", -900), d("6959", 120.5), d("635", 800)])).toBe(779.5);
     expect(Object.is(prendasQueAparecieron([d("635", 800)]), 0)).toBe(true);
     expect(Object.is(prendasQueAparecieron([]), 0)).toBe(true);
+  });
+  it("la cifra que se dice va a la centena de arriba: si dijera menos, vender eso no alcanzaría", () => {
+    expect(centenaQueAlcanza(19_449)).toBe(19_500);
+    expect(centenaQueAlcanza(19_400.01)).toBe(19_500);
+    expect(centenaQueAlcanza(19_400)).toBe(19_400);
   });
 });
 

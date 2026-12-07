@@ -578,6 +578,15 @@ export function puntoDeEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos"
   };
 }
 
+/**
+ * La cifra de «cuánto hay que vender» como se dice, a la centena de ARRIBA: si dijera menos, vender esa cifra no alcanzaría. Es una sola
+ * regla para las pantallas que la dicen: la tarjeta de cada sede (`ventaQueCubre`) y el mes entero (`ventaParaElMesEntero`). Si la
+ * pantalla habla con IGV, se convierte antes de redondear, o la centena se correría.
+ */
+export function centenaQueAlcanza(n: number): number {
+  return Math.ceil(n / 100) * 100;
+}
+
 // ---- Descargar (Excel abre el CSV) -----------------------------------------------------------------------------------------
 
 const celdaCsv = (v: string | number) => {
