@@ -409,6 +409,10 @@ quedaba bajo un nombre que no decía qué era.
   si** la base empieza a contar los sobrantes dentro del margen, porque se sumarían dos veces, en el margen y en su línea.
 - Un mes en que se deshacen más sobrantes de los que aparecen, la 6959 sale positiva y la misma línea resta: lleva «−» en el informe y baja
   en la cascada.
+- Bajo el nombre, en la cascada, se lee solo «No entró plata: quedó en el stock.» (`NOTA_SOBRANTES`). De dónde salen y cuánto valen se lee
+  al abrir la fila del informe (`QUE_SOBRANTES`). La primera nota tenía 20 palabras y a 375 px ocupaba 6 renglones. Lo encontró la
+  auditoría al milímetro del mismo día (`docs/milimetro/auditorias/2026-12-07-finanzas-prendas-que-aparecieron.md`), por «Poco texto a la
+  vista».
 
 ### Lo que NO cambia
 
@@ -421,5 +425,6 @@ restaban los sobrantes, y la línea nueva suma lo mismo.
 Primero las pruebas, que fallaron antes del cambio. En `ganamos-reglas.test.ts`, «las prendas que aparecieron van junto al margen», los
 sobrantes caían en «Otros gastos» restando. En `estados-ganancias.test.ts`, «las prendas que aparecieron», el informe no tenía la línea.
 Después, en local, una página de prueba (no se subió) dibujó el informe y la cascada de noviembre. El margen es el del cuadro y el Resumen,
-la línea nueva sale justo después y «Otros gastos» ya no queda en negativo. El resultado y la nota no cambian. No hay migración, así que
-producción no se toca.
+la línea nueva sale justo después y «Otros gastos» ya no queda en negativo. El resultado y la nota no cambian. Con cifras inventadas, la
+misma página pasó por los medidores de `/milimetro` a 1440 px en claro y oscuro y a 375 px: 0 graves, y la nota larga, que se acortó. No
+hay migración, así que producción no se toca.

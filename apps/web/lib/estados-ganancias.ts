@@ -14,10 +14,10 @@ import {
   NOMBRE_VENDISTE_CON_IGV,
   NOTA_CLAURE_VENTAS,
   NOTA_IGV_VENTAS,
-  NOTA_SOBRANTES,
   NOTA_VENDISTE_CON_IGV,
   NOTA_VENTAS,
   porSede,
+  QUE_SOBRANTES,
   type DejaSede,
 } from "./ganamos-reglas";
 import { nombreCortoSede, SEDE_EMPRESA } from "./finanzas-telar-reglas";
@@ -145,7 +145,7 @@ export function partesDeGanancias({
       aviso: fila.sinCosto > 0 ? `Hay ${fila.sinCosto} ${fila.sinCosto === 1 ? "prenda vendida" : "prendas vendidas"} sin costo: esta cifra se queda corta.` : null,
     }),
     // Como un gasto a favor: «+S/», en verde y fuera de la barra. Sin sobrantes, la tarjeta no se dibuja.
-    gasto("sobrantes", { clave: "sobrantes", nombre: NOMBRE_SOBRANTES, color: "var(--color-verde)", que: NOTA_SOBRANTES, filas: [] }),
+    gasto("sobrantes", { clave: "sobrantes", nombre: NOMBRE_SOBRANTES, color: "var(--color-verde)", que: QUE_SOBRANTES, filas: [] }),
     gasto("sueldos", {
       clave: "sueldos",
       nombre: "Sueldos",

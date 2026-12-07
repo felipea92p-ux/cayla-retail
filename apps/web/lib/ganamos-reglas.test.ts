@@ -166,6 +166,13 @@ describe("las prendas que aparecieron van junto al margen, no en «Otros gastos�
     expect(t.find((x) => x.clave === "otros")?.lineas?.map((l) => l.nombre)).toEqual(["Otros gastos de gestión"]);
     expect(t.some((x) => x.clave === "ajustes")).toBe(false);
   });
+  it("su nota a la vista cabe en una línea: 8 palabras o menos, sin repetir el nombre («Poco texto a la vista»)", () => {
+    // A 375 px la nota larga ocupaba 6 renglones y el tramo medía 216 px de alto (auditoría al milímetro del 2026-12-07).
+    const nota = cascadaGanamos(conSobrantes(2400), []).find((x) => x.clave === "sobrantes")?.detalle ?? "";
+    expect(nota.trim().split(/\s+/).length).toBeLessThanOrEqual(8);
+    expect(nota).toMatch(/plata/);
+    expect(nota).not.toMatch(/aparec/i);
+  });
 });
 
 describe("las demás piezas", () => {

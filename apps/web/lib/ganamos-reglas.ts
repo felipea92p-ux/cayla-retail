@@ -60,7 +60,10 @@ const GRUPOS: readonly { clave: string; nombre: string; cuentas: readonly string
  */
 const CUENTA_SOBRANTES = "6959";
 export const NOMBRE_SOBRANTES = "Prendas que aparecieron";
-export const NOTA_SOBRANTES = "No entró plata: es mercadería que apareció en un conteo o un ajuste de stock, al costo de ese día.";
+/** Lo que se lee bajo el nombre, a la vista: una línea de 8 palabras o menos que no repite el nombre («Poco texto a la vista»). */
+const NOTA_SOBRANTES = "No entró plata: quedó en el stock.";
+/** Lo que explica, al abrir la fila del informe: de dónde salen y cuánto valen. */
+export const QUE_SOBRANTES = "Aparecieron al contar o al ajustar el inventario, y cuentan a su costo. No entró plata.";
 
 /** Las cuentas con tramo propio: sueldos, desgaste (la depreciación y las bajas) y las prendas que aparecieron. */
 const PROPIAS = new Set(["62", "681", "655", CUENTA_SOBRANTES]);
