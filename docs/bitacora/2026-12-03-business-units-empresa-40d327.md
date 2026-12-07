@@ -115,3 +115,8 @@ quedaba bien). Felipe pidió arreglarlo y quedó el mismo día: la base mira la 
 manda un solo pedido. También pidió que «Dar de baja» diga cuánto pierde el Taller a quien ve costos: dice «Sale del Taller como pérdida de
 S/ 18.00.», la misma cifra que la baja anota, y la ve quien ya ve los costos de la orden, que es quien ve esta lista (decisión 42). Se pega
 en la misma ventana que la 3c, que no va sin ella.
+Y pasó por `/formidable` (`docs/formidable/produccion-ordenes-fallas.md`): leyes 8,1 y oficio 9. Una prueba ciega en el celular, sin
+el repo, la terminó en 3 toques (el mínimo) y sin errores. Encontró dos cosas. La primera: no vio que se guardó, porque con las
+animaciones apagadas, lo de fábrica, el aviso de éxito se borra antes de verse cuando la base responde rápido y la pantalla se refresca.
+Es de una pieza de todo el ERP y va en su propia sesión. La segunda: dos prendas iguales de la misma caja salen en dos filas idénticas con
+«1 de 2» y «2 de 2», y no supo cuál elegir. Juntarlas en una fila espera el OK de Felipe.
