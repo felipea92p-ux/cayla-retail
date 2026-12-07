@@ -51,15 +51,19 @@ formulario dentro de una hoja no necesita opción alguna.
 devuelven el foco al elemento que lo tenía al abrirse, **solo si el foco se perdió** (quedó en `<body>`); si otra hoja lo tomó o la pantalla enfocó algo a
 propósito, no lo toca, y si quien abrió vivía en una hoja que ya se cerró, sigue con quien abrió esa. **Una pantalla nueva no hace nada:**
 `alCerrarEnfocar` (en `<Modal>` y en `<Cajon>`) queda para un destino DISTINTO de quien abrió (Vender: el escáner; después de guardar:
-la fila siguiente; un cajón que pasa de registro: la fila del registro que se miraba, como Tráfico) y sigue mandando. **Nunca un
+la fila siguiente; un cajón que pasa de registro con ↑ ↓: la fila del registro que se miraba, como Tráfico, Libro de reclamaciones y
+Recomendaciones, que la anotan en su `cerrar` y la vacían en su `abrir`) y sigue mandando. **Nunca un
 temporizador propio** que enfoque algo «si el foco quedó en `<body>`» después de cerrar una hoja: la hoja ya lo devolvió y el
 temporizador no hace nada (le pasó a Tráfico); el destino se pide con `alCerrarEnfocar`. La decisión es pura (`lib/hojas-foco-de-vuelta.ts`, con su prueba); la hoja solo la llama (`components/ui/useFocoDeVuelta.ts`).
 La vuelta no mueve la página, y **una pieza que abre algo al recibir el foco pregunta `esFocoQueVuelve()`** para no abrirse sola (el combo
-no despliega su lista). Una acción de un menú devuelve el foco a su «⋯» antes de abrir su hoja (`MenuAcciones`). **Lo vigila la segunda
-mitad de `lib/hojas-foco-de-vuelta.test.ts`:** toda pieza que arme su propio `Dialog.Content` llama a `useFocoDeVuelta`, con su `enlazar` en
+no despliega su lista). Una acción de un menú devuelve el foco a su «⋯» antes de abrir su hoja (`MenuAcciones`). **Lo vigila
+`lib/hojas-foco-de-vuelta.test.ts`, en tres partes:** (1) toda pieza que arme su propio `Dialog.Content` llama a `useFocoDeVuelta`, con su `enlazar` en
 el ref y su `alCerrar` en el `onCloseAutoFocus` (el gancho devuelve el mismo objeto mientras la hoja vive: va entero en las dependencias
 del ref). Su lista de deuda, `FALTAN`, quedó vacía cuando `<Cajon>` aprendió: una pieza nueva lo hace desde el primer día (un `Popover` de
-Radix no cuenta: ya devuelve el foco a su disparador). Un cajón sin velo no se lleva el foco al abrir: si al cerrarse sigue afuera, no se toca.
+Radix no cuenta: ya devuelve el foco a su disparador). (2) Todo elemento que recibe `navegacion=` u `onNavegar=` (un cajón que pasa de
+registro) recibe también `alCerrarEnfocar=`; las pantallas que todavía no lo piden están en `SIN_VUELTA_A_LA_FILA`, una lista que solo
+baja. (3) Ningún `setTimeout`, `requestAnimationFrame` ni `queueMicrotask` cuya función pregunte por `activeElement` o `<body>` y enfoque
+algo. Un cajón sin velo no se lleva el foco al abrir: si al cerrarse sigue afuera, no se toca.
 
 **Teclas y clics que suben desde un modal (ADR-0128, «Actualización 2026-09-26»):** React hace subir los eventos de un
 portal por sus ancestros de React: un `<Modal>` abierto desde un cajón o una fila le entrega sus teclas y sus clics al

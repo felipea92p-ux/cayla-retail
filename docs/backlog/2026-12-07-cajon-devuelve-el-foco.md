@@ -8,9 +8,10 @@ Sigue a `claude/modal-devuelve-el-foco` (#2120, fusionado, y el candado en #2122
   devolvía el foco a la fila de la última, solo si el foco se había perdido. El cajón ahora llega antes y el temporizador ya no hacía
   nada: medido, caía en la prenda que abrió el cajón (la 1, no la 4). Ahora le pide la fila con `alCerrarEnfocar` y el temporizador se
   borró (`trafico/usePrendaAbierta.tsx`). Medido después con la tabla real: la 4 con teclado y con mouse; sin flechas, la que abrió.
-- [ ] **Libro de reclamaciones y Recomendaciones, después de pasar de registro con ↑ ↓:** al cerrar, el foco vuelve a la fila que abrió el
+- [x] **Libro de reclamaciones y Recomendaciones, después de pasar de registro con ↑ ↓:** al cerrar, el foco vuelve a la fila que abrió el
   cajón, no a la del registro que se miraba (antes caía en `<body>`: no es una regresión). Arreglo, como Tráfico: anotar al cerrar la fila
-  del registro abierto y pasarla como `alCerrarEnfocar` (`LibroPantalla.tsx`, `RecomendacionesPantalla.tsx`).
+  del registro abierto y pasarla como `alCerrarEnfocar` (`LibroPantalla.tsx`, `RecomendacionesPantalla.tsx`). **Hecho en
+  `claude/cajon-vuelve-a-la-fila-mirada`**; ahí siguen las otras cinco pantallas que pasan de registro.
 - [x] **El gancho devuelve el mismo objeto mientras la hoja vive** (`useMemo`, como `useHojaArrastre`): desde #2120 el `ponerHoja` de
   `<Modal>` cambiaba en cada redibujo. No rearmaba el arrastre porque Radix fija el ref de la hoja (`Presence`); ahora no depende de eso.
 - [x] **Medido** con el teclado, antes y después: con velo, sin velo (foco afuera y adentro), una hoja abierta desde el cajón (se cierra

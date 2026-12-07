@@ -87,7 +87,8 @@ hoja terminó de irse.
   `velo={false}`).
 - **Una hoja abierta desde un cajón** recuerda también a quien abrió el cajón (regla 1): si el cajón se va antes o a la vez, el foco sigue
   con quien lo abrió. Antes el cajón no guardaba su cadena y el foco caía en `<body>`.
-- **Un cajón que pasa de registro** (↑ ↓ sin cerrarlo: Tráfico, Libro de reclamaciones, Recomendaciones): quien lo abrió es la fila del
+- **Un cajón que pasa de registro** (↑ ↓ sin cerrarlo; aquí se nombraron tres, Tráfico, Libro de reclamaciones y Recomendaciones, y son
+  ocho: ver «Actualización 2026-12-07 (2)»): quien lo abrió es la fila del
   PRIMER registro. Tráfico ya devolvía el foco a la fila de la última prenda que se miró, con un temporizador propio de 50 ms que solo
   actuaba si el foco se había perdido; el cajón ahora lo devuelve antes (un tick después de irse) y ese temporizador ya no hacía nada.
   Medido con la tabla real de Tráfico: con ↓ ↓ ↓ desde la prenda 1, al cerrar el foco caía en la 1 (en `main`, en la 4). Arreglo:
@@ -119,6 +120,33 @@ quien abrió el cajón (antes, `<body>`). Con mouse y con dedo, sin anillo y sin
 animaciones, el foco llega a los 251 ms (la salida del cajón dura 240 ms). En Tráfico, después de pasar de prenda, a la última que se
 miró (arriba).
 
+## Actualización 2026-12-07 (2) · el cajón vuelve a la fila que se miraba (rama `claude/cajon-vuelve-a-la-fila-mirada`)
+
+- **Son ocho los cajones que pasan de registro, no tres.** Los encontró el vigía (abajo), no una búsqueda a mano: Tráfico, Libro de
+  reclamaciones, Recomendaciones, Movimientos, Gastos, Por pagar, Proveedores y Recepciones. La actualización anterior nombró tres.
+- **Libro de reclamaciones y Recomendaciones piden la fila del registro que se miraba**, como Tráfico: la pantalla anota la fila en su
+  `cerrar` (cuando el registro abierto todavía es el último que se miró; la busca por su id, `data-hoja` y `data-recomendacion`), la
+  vacía en su `abrir` y se la pasa a su cajón, que la pasa a `<Cajon>` como `alCerrarEnfocar`. Medido con el teclado, antes y después:
+  desde la 1, ↓ ↓ ↓ y Escape, el foco iba a la 1 y ahora a la 4; desde la última de la página, ↓ (pasa a la página 2) y Escape, iba a
+  `<body>` (la fila que abrió ya no está) y ahora a la que se miraba, en la página 2. Con mouse, sin anillo; a 375 px con dedo y con
+  «atrás», igual, sin anillo y a la vista. Detalle en `docs/milimetro/auditorias/2026-12-07-cajon-vuelve-a-la-fila-mirada.md`.
+- **El vigía, dos partes nuevas en `lib/hojas-foco-de-vuelta.test.ts`**, que leen el código con el lector de TypeScript (como
+  `lib/sin-punto-medio.test.ts`): (a) todo elemento que recibe `navegacion=` u `onNavegar=` recibe también `alCerrarEnfocar=`; las cinco
+  pantallas que todavía no lo piden están en `SIN_VUELTA_A_LA_FILA` (con su cajón: nueve archivos), una lista que solo baja; (b) ningún
+  `setTimeout`, `requestAnimationFrame` ni `queueMicrotask` cuya función pregunte por `activeElement` y `document.body` y enfoque algo:
+  convierte en prueba el «SE ROMPE SI» de la actualización anterior, con el código viejo de Tráfico como caso que tiene que reconocer.
+  DECIDÍ: que cada pantalla anote su fila y la pida (lo que ya hace Tráfico), y un vigía que lee el código, con su lista de deuda.
+  DESCARTÉ: que `<Cajon>` busque solo la fila marcada (`aria-current`) en la lista de atrás, porque ata el cajón a cómo cada lista marca
+  su fila y, en una que no la marque, falla callado; y que `alCerrarEnfocar` sea obligatorio dentro de `navegacion`, porque obliga a las
+  ocho hoy (o a un `null` que no dice nada) y cambia las props que se fusionaron hoy.
+  SE ROMPE SI: (1) una pantalla le pasa la navegación a su cajón con `{...props}` o con otro nombre: el vigía solo ve los atributos
+  `navegacion` y `onNavegar` escritos en el elemento; (2) la pantalla anota otra fila: el vigía mira que la pida, no cuál pide (se mide
+  con el teclado); (3) un temporizador llama a una función con nombre que hace la vuelta: el vigía solo lee la función escrita en la llamada.
+- **Un matiz medido en Recomendaciones:** su fila tiene adentro un botón con el nombre que también abre. Abierto con ese botón y cerrado
+  sin pasar de registro, el foco ahora queda en la fila (antes, en el botón): el mismo registro, una parada de Tab antes. Que gane quien
+  abrió cuando vive dentro de lo pedido cambiaría el contrato de `alCerrarEnfocar` para todas las hojas que lo usan: queda en el backlog
+  de la rama, para que Felipe lo decida.
+
 ## CAYLA Dynamic
 
 `components/ui/` es de las dos apps (ADR-0516): **queda como tarea allá**. Lo que cambia en cómo funciona `<Modal>`: al cerrarse devuelve el
@@ -128,4 +156,6 @@ de Dynamic que arman su propio `Dialog.Content`). Cambian `MenuAcciones` (foco a
 lista con el foco que vuelve). **Con la actualización** cambian también `<Cajon>` (devuelve el foco con el mismo gancho y suma
 `alCerrarEnfocar`, opcional, como `<Modal>`; si Dynamic tiene su cajón, sale de su `FALTAN`) y `useFocoDeVuelta` (devuelve el mismo
 objeto mientras la hoja vive). Ojo allá: una pantalla que devuelva el foco con su propio temporizador después de cerrar una hoja («si
-el foco quedó en `<body>`…») deja de funcionar, porque la hoja llega antes; se pasa a `alCerrarEnfocar`, como Tráfico aquí.
+el foco quedó en `<body>`…») deja de funcionar, porque la hoja llega antes; se pasa a `alCerrarEnfocar`, como Tráfico aquí. **La
+actualización (2)** no toca `components/ui/`: nada que llevar. Si allá un cajón pasa de registro, las dos partes nuevas del vigía sirven
+igual.

@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { aQuienDevolverElFoco, cadenaAlAbrir, type Candidato } from "./hojas-foco-de-vuelta";
 
@@ -107,13 +108,17 @@ describe("la cadena de quien abrió", () => {
 // «atrás». NO PROMETE: que el foco vuelva de verdad (se mide con el teclado), ni mira `Popover` ni `DropdownMenu`, que lo devuelven solos.
 
 const RAICES = ["components", "app"];
-const HOJAS = RAICES.flatMap((raiz) => {
+const ARCHIVOS = RAICES.flatMap((raiz) => {
   const dir = new URL(`../${raiz}/`, import.meta.url);
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .map((f) => f.replaceAll("\\", "/"))
-    .filter((f) => f.endsWith(".tsx"))
+    .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
     .map((f) => ({ ruta: `${raiz}/${f}`, fuente: readFileSync(new URL(f, dir), "utf8") }));
-}).filter(({ fuente }) => fuente.includes("<Dialog.Content"));
+});
+const HOJAS = ARCHIVOS.filter(({ ruta, fuente }) => ruta.endsWith(".tsx") && fuente.includes("<Dialog.Content"));
+const leer = (ruta: string, fuente: string) =>
+  ts.createSourceFile(ruta, fuente, ts.ScriptTarget.Latest, true, ruta.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+const lineaDe = (archivo: ts.SourceFile, n: ts.Node) => archivo.getLineAndCharacterOfPosition(n.getStart(archivo)).line + 1;
 
 // Las piezas que todavía cierran dejando el foco en `<body>`. Solo baja: la que aprende sale de aquí (la última prueba lo exige).
 // Vacía desde que `<Cajon>` aprendió (2026-12-07): una hoja nueva devuelve el foco desde el primer día.
@@ -147,5 +152,140 @@ describe("toda hoja devuelve el foco a quien la abrió (el candado)", () => {
       expect(hoja, `${ruta} ya no arma un Dialog.Content: sácala de FALTAN`).toBeDefined();
       expect(loQueLeFalta(hoja?.fuente ?? ""), `${ruta} ya devuelve el foco: sácala de FALTAN`).not.toEqual([]);
     }
+  });
+});
+
+// ── Un cajón que pasa de registro dice a dónde vuelve el foco ──
+// Con ↑ ↓ el cajón deja de mostrar el registro que lo abrió, y al cerrarse el foco volvía a la fila del PRIMERO (medido en Tráfico el
+// 2026-12-07; en Libro y Recomendaciones, si las flechas cambiaban de página, a `<body>`). Lo arregla `alCerrarEnfocar`: la pantalla
+// anota al cerrar la fila del registro que se miraba y el cajón la enfoca (ADR-0736).
+//
+// Contrato (3 líneas). PROMETE: que todo elemento de `components/` o `app/` que recibe `navegacion=` u `onNavegar=` (el `<Cajon>`, el
+// cajón de una pantalla y la pantalla que se lo da) recibe también `alCerrarEnfocar=`, salvo los archivos de `SIN_VUELTA_A_LA_FILA`, y que
+// esa lista no guarda uno que ya cumple. NO PROMETE: que la pantalla anote la fila correcta (se mide con el teclado; sin fila, vuelve a quien abrió).
+
+type QuienPasa = { etiqueta: string; linea: number; vuelve: boolean };
+
+/** Los elementos JSX que pasan de registro (reciben `navegacion` u `onNavegar`) y si reciben también `alCerrarEnfocar`. */
+function quienesPasanDeRegistro(ruta: string, fuente: string): QuienPasa[] {
+  if (!ruta.endsWith(".tsx") || (!fuente.includes("navegacion=") && !fuente.includes("onNavegar="))) return [];
+  const archivo = leer(ruta, fuente);
+  const hallados: QuienPasa[] = [];
+  const visitar = (n: ts.Node) => {
+    if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
+      const props = n.attributes.properties.flatMap((p) => (ts.isJsxAttribute(p) ? [p.name.getText(archivo)] : []));
+      if (props.includes("navegacion") || props.includes("onNavegar")) {
+        hallados.push({ etiqueta: n.tagName.getText(archivo), linea: lineaDe(archivo, n), vuelve: props.includes("alCerrarEnfocar") });
+      }
+    }
+    ts.forEachChild(n, visitar);
+  };
+  visitar(archivo);
+  return hallados;
+}
+
+const PASAN_DE_REGISTRO = ARCHIVOS.map((a) => ({ ruta: a.ruta, elementos: quienesPasanDeRegistro(a.ruta, a.fuente) })).filter(
+  (a) => a.elementos.length > 0,
+);
+const sinVuelta = (elementos: QuienPasa[]) => elementos.filter((e) => !e.vuelve).map((e) => `<${e.etiqueta}> (línea ${e.linea})`);
+
+// Las pantallas cuyo cajón pasa de registro y todavía devuelve el foco a la fila que lo abrió. Solo baja: la que aprende sale de aquí
+// (la última prueba lo exige). Cada cajón va con la pantalla que se lo da: los dos tienen que pedir la fila.
+const SIN_VUELTA_A_LA_FILA = [
+  "components/CajonMovimiento.tsx",
+  "components/MovimientosLista.tsx",
+  "components/GastosPanel.tsx",
+  "components/PorPagarVistaRapida.tsx",
+  "components/PorPagarLista.tsx",
+  "components/ProveedorVistaRapida.tsx",
+  "components/ProveedoresPanel.tsx",
+  "components/RecepcionVistaRapida.tsx",
+  "components/RecepcionesCompraLista.tsx",
+];
+
+describe("un cajón que pasa de registro dice a dónde vuelve el foco", () => {
+  it("encuentra los cajones que pasan de registro (no mira una lista vacía)", () => {
+    expect(PASAN_DE_REGISTRO.map((a) => a.ruta)).toEqual(
+      expect.arrayContaining([
+        "components/trafico/CajonPrendaTrafico.tsx",
+        "components/trafico/usePrendaAbierta.tsx",
+        "components/libro-reclamaciones/HojaCajon.tsx",
+        "components/libro-reclamaciones/LibroPantalla.tsx",
+        "components/recomendaciones/RecomendacionHoja.tsx",
+        "components/recomendaciones/RecomendacionesPantalla.tsx",
+      ]),
+    );
+  });
+
+  it.each(PASAN_DE_REGISTRO.filter((a) => !SIN_VUELTA_A_LA_FILA.includes(a.ruta)).map((a) => [a.ruta, a.elementos] as const))(
+    "%s pide la fila del registro que se miraba",
+    (ruta, elementos) => {
+      expect(sinVuelta(elementos), `${ruta}: con navegacion u onNavegar va también alCerrarEnfocar (ADR-0736); no lo recibe`).toEqual([]);
+    },
+  );
+
+  it("SIN_VUELTA_A_LA_FILA solo guarda pantallas que todavía no la piden", () => {
+    for (const ruta of SIN_VUELTA_A_LA_FILA) {
+      const a = PASAN_DE_REGISTRO.find((x) => x.ruta === ruta);
+      expect(a, `${ruta} ya no pasa de registro: sácala de SIN_VUELTA_A_LA_FILA`).toBeDefined();
+      expect(sinVuelta(a?.elementos ?? []), `${ruta} ya pide la fila: sácala de SIN_VUELTA_A_LA_FILA`).not.toEqual([]);
+    }
+  });
+});
+
+// ── Nunca un temporizador propio que devuelva el foco ──
+// La hoja devuelve el foco un tick después de irse. Un temporizador que enfoca algo «si el foco quedó en `<body>`» llega después y no
+// hace nada: así perdió Tráfico su vuelta a la última prenda (2026-12-07, ADR-0736). El destino se le pide a la hoja con `alCerrarEnfocar`.
+//
+// Contrato (3 líneas). PROMETE: que ningún `setTimeout`, `requestAnimationFrame` ni `queueMicrotask` de `components/` o `app/` mira
+// `document.activeElement` y `document.body` para enfocar algo. ASUME: la función va escrita en la llamada. NO PROMETE: mirar un efecto
+// (`useEffect`) que lo haga: el loader (`Espera.tsx`) y la caja que abre (`CajaCerrada.tsx`) devuelven así el foco que ellos se llevaron.
+
+const TEMPORIZADORES = new Set(["setTimeout", "requestAnimationFrame", "queueMicrotask"]);
+
+/** Las líneas donde un temporizador enfoca algo si el foco quedó en `<body>`. */
+function vueltasConTemporizador(ruta: string, fuente: string): number[] {
+  if (!fuente.includes("document.body")) return [];
+  const archivo = leer(ruta, fuente);
+  const lineas: number[] = [];
+  const visitar = (n: ts.Node) => {
+    if (ts.isCallExpression(n)) {
+      const quien = ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : ts.isIdentifier(n.expression) ? n.expression.text : "";
+      const [hacer] = n.arguments;
+      if (TEMPORIZADORES.has(quien) && hacer && (ts.isArrowFunction(hacer) || ts.isFunctionExpression(hacer))) {
+        const cuerpo = hacer.getText(archivo);
+        if (cuerpo.includes("activeElement") && cuerpo.includes("document.body") && cuerpo.includes(".focus(")) lineas.push(lineaDe(archivo, n));
+      }
+    }
+    ts.forEachChild(n, visitar);
+  };
+  visitar(archivo);
+  return lineas;
+}
+
+// Lo que tenía Tráfico hasta el 2026-12-07 (`components/trafico/usePrendaAbierta.tsx`), tal cual.
+const TRAFICO_ANTES = `
+  const cerrar = () => {
+    const id = p?.id;
+    setAbierta(null);
+    setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      contenedor.current?.querySelector<HTMLElement>(\`[data-prenda="\${id}"]\`)?.focus();
+    }, 50);
+  };`;
+
+describe("nunca un temporizador propio que devuelva el foco", () => {
+  it("reconoce la vuelta con temporizador que tenía Tráfico", () => {
+    expect(vueltasConTemporizador("usePrendaAbierta.tsx", TRAFICO_ANTES)).toEqual([5]);
+  });
+
+  it("no confunde un temporizador que enfoca sin mirar dónde quedó el foco", () => {
+    const fuente = "const b = document.body;\nsetTimeout(() => raiz.current?.focus({ preventScroll: true }), 80);";
+    expect(vueltasConTemporizador("PanelTalla.tsx", fuente)).toEqual([]);
+  });
+
+  it("ningún archivo devuelve el foco con su propio temporizador", () => {
+    const halladas = ARCHIVOS.flatMap(({ ruta, fuente }) => vueltasConTemporizador(ruta, fuente).map((l) => `${ruta}:${l}`));
+    expect(halladas, "el destino se le pide a la hoja con alCerrarEnfocar (ADR-0736), no a un temporizador").toEqual([]);
   });
 });
