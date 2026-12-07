@@ -338,7 +338,7 @@ export type Equilibrio = {
  * El punto de equilibrio de F5 (`puntoDeEquilibrio`: gastos ÷ margen %) y el día del mes en que se cubre, vendiendo cada día
  * lo mismo (lo del spike: pe ÷ lo vendido por día). `null` si no hubo ventas o el margen no es positivo.
  */
-export function equilibrio(f: (Pick<FilaER, "ventas" | "margen" | "gastos"> & { detalleGastos?: FilaER["detalleGastos"] }) | undefined, diasMes: number): Equilibrio | null {
+export function equilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos" | "detalleGastos"> | undefined, diasMes: number): Equilibrio | null {
   if (!f || motivoSinEquilibrio(f)) return null;
   const eq = puntoDeEquilibrio(f);
   if (!eq) return null;
@@ -355,12 +355,13 @@ const CUENTA_DIFERENCIAS_CAJA = "6599";
  * menos, con un sobrante de caja) y «cubre» salía 100 % o «desde el día 1»: en local, Trujillo sin alquiler ni sueldos cargados,
  * solo con un sobrante de S/ 139.90, parecía sana (auditoría v3 del Resumen, hallazgo 1). Lo que cuenta es lo registrado SIN las
  * diferencias de caja; si eso es 0, no se sabe si cubre y se dice eso, no un número. Un sobrante sobre gastos reales sigue
- * contando como antes. Las prendas que aparecieron (6959) no cuentan aquí ni en `puntoDeEquilibrio` (Felipe 2026-12-07).
+ * contando como antes. Las prendas que aparecieron (6959) no cuentan aquí ni en `puntoDeEquilibrio` (Felipe 2026-12-07): por eso las dos
+ * piden el `detalleGastos`.
  */
-export function motivoSinEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos"> & { detalleGastos?: FilaER["detalleGastos"] }): "sin_ventas" | "sin_margen" | "sin_gastos" | null {
+export function motivoSinEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos" | "detalleGastos">): "sin_ventas" | "sin_margen" | "sin_gastos" | null {
   if (f.ventas <= 0) return "sin_ventas";
   if (f.margen <= 0) return "sin_margen";
-  const caja = (f.detalleGastos ?? []).filter((g) => g.cuenta === CUENTA_DIFERENCIAS_CAJA).reduce((s, g) => s + g.monto, 0);
+  const caja = f.detalleGastos.filter((g) => g.cuenta === CUENTA_DIFERENCIAS_CAJA).reduce((s, g) => s + g.monto, 0);
   if (f.gastos + prendasQueAparecieron(f.detalleGastos) - caja <= 0) return "sin_gastos";
   return null;
 }

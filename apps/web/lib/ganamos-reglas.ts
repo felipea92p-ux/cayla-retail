@@ -199,7 +199,8 @@ export function filasConMeta(filas: readonly FilaCascada[], m: ReturnType<typeof
 }
 
 /** Lo que dejó cada sede (sin CAYLA, que es la suma): de la que más deja a la que menos. */
-export type DejaSede = { clave: ClaveSede; nombre: string; color: ColorSede; resultado: number; ventas: number; margen: number } & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv" | "detalleGastos">>;
+export type DejaSede = { clave: ClaveSede; nombre: string; color: ColorSede; resultado: number; ventas: number; margen: number } & Pick<FilaER, "detalleGastos"> &
+  Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>;
 export function porSede(filas: readonly FilaER[]): DejaSede[] {
   return filas
     .filter((f) => f.unidad !== "consolidado")
@@ -253,7 +254,7 @@ export function campanasDelMes(campanas: readonly CampanaFila[], mes: string): C
  * Con IGV si la fila lo trae: el margen se calcula sin IGV y se convierte antes de redondear, o la centena se correría (tarea 19).
  * Es `puntoDeEquilibrio`, la regla del Resumen: los gastos son lo que el margen no alcanzó a cubrir, sin las prendas que aparecieron (Felipe 2026-12-07).
  */
-export function ventaQueCubre(f: Pick<FilaER, "ventas" | "margen" | "resultado"> & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv" | "detalleGastos">>): number | null {
+export function ventaQueCubre(f: Pick<FilaER, "ventas" | "margen" | "resultado" | "detalleGastos"> & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>): number | null {
   const eq = puntoDeEquilibrio({ ventas: f.ventas, margen: f.margen, gastos: f.margen - f.resultado, detalleGastos: f.detalleGastos });
   return eq ? Math.ceil((eq.ventas * ventaParaDecir(f).factor) / 100) * 100 : null;
 }

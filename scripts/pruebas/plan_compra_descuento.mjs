@@ -62,7 +62,12 @@ exception when others then
   return v_estado || '|' || v_msg;
 end;
 $f$;
-insert into retail.planes_compra (nombre, desde, hasta) values ('ZZ Plan con descuento', date '2026-12-01', date '2026-12-31') returning id as plan \\gset
+-- Las fechas del caso se cuentan desde hoy, nunca fijas: una oferta no puede empezar antes de hoy (\`guardar_campana_regla\`), y con el
+-- plan, la campaña y la oferta en diciembre de 2026 la prueba se caía sola desde el 16-dic (medido con el reloj de la base adelantado,
+-- 2026-12-07). Se anidan como antes: el plan, de hoy − 10 a hoy + 20; la campaña, de hoy a hoy + 14; la oferta, de mañana a hoy + 7
+-- (una semana entera: cae cualquier día de la semana que se elija).
+select retail.fn_hoy_lima() as hoy \\gset
+insert into retail.planes_compra (nombre, desde, hasta) values ('ZZ Plan con descuento', :'hoy'::date - 10, :'hoy'::date + 20) returning id as plan \\gset
 insert into retail.categorias (nombre, familia) values ('PC Polos descuento', 'indumentaria') returning id as cat \\gset
 -- Guarda con los argumentos de la web nueva (descuento) o de la de antes (sin él).
 create function pg_temp.guarda(p_desc text, p_version text default 'null') returns text language plpgsql as $$
@@ -78,7 +83,7 @@ const DESCUENTO_GUARDADO = `(select descuento_pct from retail.planes_compra_line
 const CAMPANA = `
 reset role;
 insert into retail.etiquetas (nombre, estilo) values ('ZZ Campaña descuento (prueba)', 'campana') returning id as camp \\gset
-select retail.actualizar_campana_etiqueta(:'camp', 20, date '2026-12-11', date '2026-12-25', array[:'cat']::uuid[]);
+select retail.actualizar_campana_etiqueta(:'camp', 20, :'hoy'::date, :'hoy'::date + 14, array[:'cat']::uuid[]);
 update retail.planes_compra set etiqueta_id = :'camp' where id = :'plan';
 ${como(FELIPE)}
 `;
@@ -141,29 +146,30 @@ caso(
 console.log("\n— Lo que sugiere la campaña —");
 caso(
   "S1 la campaña da 20 % a la categoría: se sugiere 20, de la campaña, con sus fechas, sin días ni tiendas",
-  `${CAMPANA}select concat_ws(',', ${SUGERIDO}->>'descuento_pct', ${SUGERIDO}->>'origen', ${SUGERIDO}->>'desde', ${SUGERIDO}->>'hasta', coalesce(${SUGERIDO}->>'dias_semana', 'sin'), coalesce(${SUGERIDO}->>'solo_en', 'sin'));`,
-  "20.00,campana,2026-12-11,2026-12-25,sin,sin",
+  `${CAMPANA}select concat_ws(',', ${SUGERIDO}->>'descuento_pct', ${SUGERIDO}->>'origen', 'hoy+' || ((${SUGERIDO}->>'desde')::date - :'hoy'::date),
+     'hoy+' || ((${SUGERIDO}->>'hasta')::date - :'hoy'::date), coalesce(${SUGERIDO}->>'dias_semana', 'sin'), coalesce(${SUGERIDO}->>'solo_en', 'sin'));`,
+  "20.00,campana,hoy+0,hoy+14,sin,sin",
 );
 caso(
   "S2 una oferta activa de 35 % para esa categoría gana a la de siempre; trae sus días y su nombre",
-  `${CAMPANA}select retail.guardar_campana_regla(null, :'camp', 'ZZ Martes y jueves', 35, date '2026-12-15', date '2026-12-16', array[2,4]::smallint[], array[:'cat']::uuid[], '{}'::uuid[], false, '{}'::uuid[], true);
+  `${CAMPANA}select retail.guardar_campana_regla(null, :'camp', 'ZZ Martes y jueves', 35, :'hoy'::date + 1, :'hoy'::date + 7, array[2,4]::smallint[], array[:'cat']::uuid[], '{}'::uuid[], false, '{}'::uuid[], true);
    select concat_ws(',', ${SUGERIDO}->>'descuento_pct', ${SUGERIDO}->>'origen', ${SUGERIDO}->>'fuente', ${SUGERIDO}->>'dias_semana');`,
   "35.00,oferta,ZZ Martes y jueves,[2, 4]",
 );
 caso(
   "S3 una oferta que dejaría FUERA la categoría no la toca: sigue el 20 % de siempre",
-  `${CAMPANA}select retail.guardar_campana_regla(null, :'camp', 'ZZ Fuera', 50, date '2026-12-15', date '2026-12-16', null, '{}'::uuid[], array[:'cat']::uuid[], false, '{}'::uuid[], true);
+  `${CAMPANA}select retail.guardar_campana_regla(null, :'camp', 'ZZ Fuera', 50, :'hoy'::date + 1, :'hoy'::date + 7, null, '{}'::uuid[], array[:'cat']::uuid[], false, '{}'::uuid[], true);
    select ${SUGERIDO}->>'descuento_pct' || ',' || (${SUGERIDO}->>'origen');`,
   "20.00,campana",
 );
 caso(
   "S4 una oferta fuera de las fechas del plan no cuenta",
   `${CAMPANA}reset role;
-   update retail.planes_compra set desde = date '2026-12-01', hasta = date '2026-12-05' where id = :'plan';
+   update retail.planes_compra set desde = :'hoy'::date - 10, hasta = :'hoy'::date - 6 where id = :'plan';
    insert into retail.campana_reglas (etiqueta_id, nombre, porcentaje, desde, hasta, estado, creada_por, activada_por, activada_en)
-     values (:'camp', 'ZZ Tarde', 60, date '2026-12-20', date '2026-12-22', 'activa', null, null, now()) ;`.replace(
-    "creada_por, activada_por, activada_en)\n     values (:'camp', 'ZZ Tarde', 60, date '2026-12-20', date '2026-12-22', 'activa', null, null, now())",
-    "creada_por, activada_por, activada_en)\n     values (:'camp', 'ZZ Tarde', 60, date '2026-12-20', date '2026-12-22', 'activa', (select id from public.personas limit 1), (select id from public.personas limit 1), now())",
+     values (:'camp', 'ZZ Tarde', 60, :'hoy'::date + 9, :'hoy'::date + 11, 'activa', null, null, now()) ;`.replace(
+    "creada_por, activada_por, activada_en)\n     values (:'camp', 'ZZ Tarde', 60, :'hoy'::date + 9, :'hoy'::date + 11, 'activa', null, null, now())",
+    "creada_por, activada_por, activada_en)\n     values (:'camp', 'ZZ Tarde', 60, :'hoy'::date + 9, :'hoy'::date + 11, 'activa', (select id from public.personas limit 1), (select id from public.personas limit 1), now())",
   ) + `\n   ${como(FELIPE)}select ${SUGERIDO}->>'descuento_pct';`,
   "20.00",
 );

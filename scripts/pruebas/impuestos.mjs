@@ -570,23 +570,29 @@ select u ->> 'aviso_alcanzado', u ->> 'cruzado', u ->> 'ajuste'
 }
 
 // 14b. En enero la cuenta vuelve a cero sola. Se pone el reloj de la base en el 31 de diciembre y luego en el 15 de enero (la función del reloj se reemplaza dentro de la transacción, que siempre se deshace).
+// El cambio de año es el del AÑO QUE VIENE, contado desde hoy, nunca uno fijo: el seed se siembra «hoy» y no puede caer de ningún lado del cambio.
+// Con 2026 → 2027 fijos, desde el 1-ene-2027 la boleta del seed caía en enero y la cuenta daba 5 067.71 en vez de 5 000 (medido con el reloj adelantado, 2026-12-07).
 {
-  const reloj = (d) => `create or replace function retail.fn_hoy_lima() returns date language sql stable as $$ select date '${d}' $$;\n`;
   const r = correr(`${ESCENA_MIN}
-${reloj("2026-12-31")}
-select pg_temp.comp(:'tru', 'boleta', 'B984', 1, 11800, 'aceptado', 'produccion', '2026-12-20') as d1 \\gset
-select pg_temp.comp(:'tru', 'boleta', 'B984', 2, 5900, 'aceptado', 'produccion', '2027-01-10') as e1 \\gset
-select retail.guardar_parametro_tributario('ventas_previas_erp', '2026-01-01', 777777) as _p \\gset
-select u ->> 'anio', (u ->> 'ventas_anio_erp')::numeric, u ->> 'ajuste'
+select extract(year from retail.fn_hoy_lima())::int + 1 as y \\gset
+create function pg_temp.reloj(p_dia date) returns void language plpgsql as $r$
+begin
+  execute format('create or replace function retail.fn_hoy_lima() returns date language sql stable as $f$ select %L::date $f$', p_dia);
+end $r$;
+select pg_temp.reloj(make_date(:y, 12, 31));
+select pg_temp.comp(:'tru', 'boleta', 'B984', 1, 11800, 'aceptado', 'produccion', make_date(:y, 12, 20)) as d1 \\gset
+select pg_temp.comp(:'tru', 'boleta', 'B984', 2, 5900, 'aceptado', 'produccion', make_date(:y + 1, 1, 10)) as e1 \\gset
+select retail.guardar_parametro_tributario('ventas_previas_erp', make_date(:y, 1, 1), 777777) as _p \\gset
+select :y, u ->> 'anio', (u ->> 'ventas_anio_erp')::numeric, u ->> 'ajuste'
   from (select retail.fn_impuestos_panel() -> 'umbral' as u) x;
-${reloj("2027-01-15")}
+select pg_temp.reloj(make_date(:y + 1, 1, 15));
 select u ->> 'anio', (u ->> 'ventas_anio_erp')::numeric, u ->> 'ajuste', (u ->> 'ventas_anio')::numeric, u ->> 'cruzado',
        (u ->> 'avance')::numeric = round((u ->> 'ventas_anio')::numeric / (u ->> 'umbral_soles')::numeric, 4)
   from (select retail.fn_impuestos_panel() -> 'umbral' as u) x;`);
   const [diciembre, enero] = sinIds(r);
-  const [anioDic, erpDic] = (diciembre ?? "").split("|");
-  esperar("el 31 de diciembre el año todavía suma lo de diciembre (10 000 del 20 de diciembre; el ajuste de 2026, 777 777, también)", r.ok && anioDic === "2026" && Number(erpDic) >= 10000 && diciembre.endsWith("|777777.0000"), r);
-  esperar("el 15 de enero el año es 2027: solo cuenta lo de 2027 (5 000), el ajuste de 2026 no se hereda y la tarjeta vuelve a medir desde cero", r.ok && /^2027\|5000\.00\|0\|5000\.00\|false\|t$/.test(enero ?? ""), r);
+  const [anio, anioDic, erpDic, ajusteDic] = (diciembre ?? "").split("|");
+  esperar("el 31 de diciembre el año todavía suma lo de diciembre (10 000 del 20 de diciembre; el ajuste del año, 777 777, también)", r.ok && anioDic === anio && erpDic === "10000.00" && ajusteDic === "777777.0000", r);
+  esperar("el 15 de enero el año es el siguiente: solo cuenta lo suyo (5 000), el ajuste del año anterior no se hereda y la tarjeta vuelve a medir desde cero", r.ok && enero === `${Number(anio) + 1}|5000.00|0|5000.00|false|t`, r);
 }
 
 // 14c. A mitad de año el año suma TODOS los meses desde enero, no solo el mes en curso: con el reloj en el 15 de junio, una boleta de enero y otra de junio cuentan; una de diciembre pasado, no.
