@@ -13,7 +13,7 @@ import { metaConIgv, ventaParaDecir } from "./igv-ventas-reglas";
 import type { FilaCascada } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { TramoCascada } from "./pulso-reglas";
-import type { CampanaFila, FilaER } from "./resultados-reglas";
+import { CUENTA_SOBRANTES, prendasQueAparecieron, puntoDeEquilibrio, type CampanaFila, type FilaER } from "./resultados-reglas";
 
 /** Desde cuánto un desvío contra lo planeado merece decirse: lo que se mira de un presupuesto son los desvíos grandes. */
 export const DESVIO_QUE_IMPORTA = 0.1;
@@ -44,12 +44,27 @@ export const NOMBRE_IGV_VENTAS = "IGV de tus ventas";
 /** Los gastos (que no son sueldos ni desgaste), agrupados como los dice una tienda. Lo que no está aquí cae en «Otros gastos». */
 const GRUPOS: readonly { clave: string; nombre: string; cuentas: readonly string[] }[] = [
   { clave: "local", nombre: "Local y servicios", cuentas: ["635", "636", "634", "651"] },
-  { clave: "publicidad", nombre: "Publicidad, envíos y comisiones", cuentas: ["637", "631", "639"] },
+  // La comisión de la máquina se estima el día de la venta (6392) y la que cobró de verdad entra al depositar (639), cuando lo estimado
+  // vuelve a salir: separadas, cada una cuenta la mitad, y el mes en que se devuelve más de lo que se estima, la 6392 sola resta como si
+  // entrara plata. Juntas son la comisión del mes (ADR-0552, tarea 14; Felipe 2026-12-07, ADR-0585).
+  { clave: "publicidad", nombre: "Publicidad, envíos y comisiones", cuentas: ["637", "631", "639", "6392"] },
   { clave: "administracion", nombre: "Administración", cuentas: ["632", "64", "656", "6393"] },
   // Una diferencia de caja no es un gasto que se decide: va aparte para que se vea (auditoría del Resumen, hallazgo 14).
   { clave: "caja", nombre: "Diferencias de caja", cuentas: ["6599", "6598"] },
 ];
-const PROPIAS = new Set(["62", "681", "655"]);
+
+/**
+ * Las prendas que aparecieron (`CUENTA_SOBRANTES`, la 6959): dentro de «Otros gastos» lo volvían un gasto que suma plata. Van en su tramo, justo después de lo que
+ * costaron las prendas y fuera del margen, que sigue siendo el de la base, el mismo del cuadro y del Resumen (Felipe 2026-12-07, ADR-0585).
+ */
+export const NOMBRE_SOBRANTES = "Prendas que aparecieron";
+/** Lo que se lee bajo el nombre, a la vista: una línea de 8 palabras o menos que no repite el nombre («Poco texto a la vista»). */
+const NOTA_SOBRANTES = "No entró plata: quedó en el stock.";
+/** Lo que explica, al abrir la fila del informe: de dónde salen y cuánto valen. */
+export const QUE_SOBRANTES = "Aparecieron al contar o al ajustar el inventario, y cuentan a su costo. No entró plata.";
+
+/** Las cuentas con tramo propio: sueldos, desgaste (la depreciación y las bajas) y las prendas que aparecieron. */
+const PROPIAS = new Set(["62", "681", "655", CUENTA_SOBRANTES]);
 
 /** Las filas del presupuesto de la sede de la barra: todas → CAYLA, empresa → «De la empresa». */
 export function pptoDeLaSede(ppto: readonly FilaPpto[], sede: ClaveSede): FilaPpto[] {
@@ -71,7 +86,7 @@ export function desvio(real: number, plan: number | null | undefined): number | 
 const llevaFilaConIgv = (f: Pick<FilaER, "igvCobrado">) => Math.abs(f.igvCobrado ?? 0) >= 0.005;
 
 /**
- * La cascada de Ganancias y pérdidas: (cobraste → IGV de tus ventas →) vendiste → lo que costaron esas prendas → sueldos → cada grupo de gastos → desgaste → queda. Cada gasto con su
+ * La cascada de Ganancias y pérdidas: (cobraste → IGV de tus ventas →) vendiste → lo que costaron esas prendas → (las que aparecieron →) sueldos → cada grupo de gastos → desgaste → queda. Cada gasto con su
  * tope lleva `plan` y `desvio` (contra la proyección en el mes en curso) y sus cuentas, para abrirlo.
  */
 export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCascada[] {
@@ -112,6 +127,8 @@ export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCasca
       ].filter((l) => l.real > 0),
     });
   }
+  const sobrantes = prendasQueAparecieron(detalle);
+  if (sobrantes !== 0) tramos.push({ clave: "sobrantes", nombre: NOMBRE_SOBRANTES, monto: Math.abs(sobrantes), tipo: sobrantes > 0 ? "entra" : "sale", detalle: NOTA_SOBRANTES });
   if (f.planilla > 0) tramos.push(conPlan({ clave: "planilla", nombre: "Sueldos", monto: f.planilla, tipo: "sale", detalle: f.planillaNota ?? undefined }, ["62"]));
 
   const enGrupo = new Set(GRUPOS.flatMap((g) => g.cuentas));
@@ -182,7 +199,7 @@ export function filasConMeta(filas: readonly FilaCascada[], m: ReturnType<typeof
 }
 
 /** Lo que dejó cada sede (sin CAYLA, que es la suma): de la que más deja a la que menos. */
-export type DejaSede = { clave: ClaveSede; nombre: string; color: ColorSede; resultado: number; ventas: number; margen: number } & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>;
+export type DejaSede = { clave: ClaveSede; nombre: string; color: ColorSede; resultado: number; ventas: number; margen: number } & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv" | "detalleGastos">>;
 export function porSede(filas: readonly FilaER[]): DejaSede[] {
   return filas
     .filter((f) => f.unidad !== "consolidado")
@@ -195,6 +212,8 @@ export function porSede(filas: readonly FilaER[]): DejaSede[] {
       margen: f.margen,
       igvCobrado: f.igvCobrado,
       claureSinIgv: f.claureSinIgv,
+      // Para que «necesita vender» no cuente las prendas que aparecieron (`ventaQueCubre`).
+      detalleGastos: f.detalleGastos,
     }))
     .filter((s) => s.clave)
     .sort((a, b) => b.resultado - a.resultado);
@@ -232,11 +251,11 @@ export function campanasDelMes(campanas: readonly CampanaFila[], mes: string): C
 /**
  * Cuánto hay que vender para cubrir los gastos de las fechas que se miran, con su margen de hoy: es «al mes» solo en un mes ya terminado. `null` sin margen.
  * Con IGV si la fila lo trae: el margen se calcula sin IGV y se convierte antes de redondear, o la centena se correría (tarea 19).
+ * Es `puntoDeEquilibrio`, la regla del Resumen: los gastos son lo que el margen no alcanzó a cubrir, sin las prendas que aparecieron (Felipe 2026-12-07).
  */
-export function ventaQueCubre(f: Pick<FilaER, "ventas" | "margen" | "resultado"> & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>): number | null {
-  if (f.ventas <= 0 || f.margen <= 0) return null;
-  const gastos = f.margen - f.resultado;
-  return Math.ceil((gastos / (f.margen / f.ventas)) * ventaParaDecir(f).factor / 100) * 100;
+export function ventaQueCubre(f: Pick<FilaER, "ventas" | "margen" | "resultado"> & Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv" | "detalleGastos">>): number | null {
+  const eq = puntoDeEquilibrio({ ventas: f.ventas, margen: f.margen, gastos: f.margen - f.resultado, detalleGastos: f.detalleGastos });
+  return eq ? Math.ceil((eq.ventas * ventaParaDecir(f).factor) / 100) * 100 : null;
 }
 
 export type Recomendacion = {
@@ -284,7 +303,7 @@ export function recomendacionesGanamos({
   const pierden: DejaSede[] = sedes
     ? sedes.filter((s) => s.resultado < 0 && s.ventas > 0)
     : fila && fila.resultado < 0 && fila.ventas > 0
-      ? [{ clave: "", nombre: fila.nombre, color: "otra", resultado: fila.resultado, ventas: fila.ventas, margen: fila.margen, igvCobrado: fila.igvCobrado, claureSinIgv: fila.claureSinIgv }]
+      ? [{ clave: "", nombre: fila.nombre, color: "otra", resultado: fila.resultado, ventas: fila.ventas, margen: fila.margen, igvCobrado: fila.igvCobrado, claureSinIgv: fila.claureSinIgv, detalleGastos: fila.detalleGastos }]
       : [];
   // De la que más pierde a la que menos: `porSede` viene al revés, y el corte dejaba fuera a la peor.
   for (const s of [...pierden].sort((a, b) => a.resultado - b.resultado).slice(0, 2)) {

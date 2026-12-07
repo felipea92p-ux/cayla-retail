@@ -1,12 +1,25 @@
 // Estados financieros ▸ Ganancias y pérdidas (ADR-0611, actividad 4; maqueta `docs/maquetas/finanzas-eeff-vidrio-2026-11/`): una cifra, una frase, cómo viene mes a
 // mes y a dónde se fue lo que se vendió.
 //
-// PROMETE: de las filas de `fn_estado_resultados` salen las palabras y las partes de la pantalla. Las partes siempre suman: lo vendido menos las cuatro partes da la
-// ganancia, porque salen de `cascadaGanamos`, que ya pone en su propio tramo lo que no se nombra.
+// PROMETE: de las filas de `fn_estado_resultados` salen las palabras y las partes de la pantalla. Las partes siempre suman: lo vendido menos los gastos, más las
+// prendas que aparecieron, da la ganancia, porque salen de `cascadaGanamos`, que ya pone en su propio tramo lo que no se nombra.
 // ASUME: toda cifra viene de la base. Aquí no se calcula plata: se agrupa, se compara y se escribe. Sin dato se dice, nunca un cero que no es.
 
 import { solesCentimos, soles as solesEntero } from "./flujo-caja-reglas";
-import { cascadaGanamos, NOMBRE_CLAURE_VENTAS, NOMBRE_IGV_VENTAS, NOMBRE_VENDISTE_CON_IGV, NOTA_CLAURE_VENTAS, NOTA_IGV_VENTAS, NOTA_VENDISTE_CON_IGV, NOTA_VENTAS, porSede, type DejaSede } from "./ganamos-reglas";
+import {
+  cascadaGanamos,
+  NOMBRE_CLAURE_VENTAS,
+  NOMBRE_IGV_VENTAS,
+  NOMBRE_SOBRANTES,
+  NOMBRE_VENDISTE_CON_IGV,
+  NOTA_CLAURE_VENTAS,
+  NOTA_IGV_VENTAS,
+  NOTA_VENDISTE_CON_IGV,
+  NOTA_VENTAS,
+  porSede,
+  QUE_SOBRANTES,
+  type DejaSede,
+} from "./ganamos-reglas";
 import { nombreCortoSede, SEDE_EMPRESA } from "./finanzas-telar-reglas";
 import { ventaParaDecir } from "./igv-ventas-reglas";
 import { resultadoConSaldo, type SaldoQueCubre } from "./saldo-favor-ganancias-reglas";
@@ -22,17 +35,30 @@ const conSigno = (t: TramoCascada) => (t.tipo === "entra" ? -t.monto : t.monto);
 /** Lo que no es mercadería, sueldos ni local va junto en «Otros gastos». Es lo que una tienda reconoce de una mirada; el detalle lo abre. */
 const EN_OTROS = new Set(["publicidad", "administracion", "caja", "otros", "desgaste", "ajustes"]);
 
-/** `igv` y `claure` (lo vendido de CLAURE sin IGV): solo para presentar lo cobrado (ADR-0624); `null` si no se leyó. No entran a ninguna suma: `ventas` ya va sin IGV y sin lo de CLAURE. */
-export type MontosDeGanancias = { ventas: number; igv: number | null; claure: number | null; mercaderia: number; sueldos: number; local: number; otros: number; resultado: number };
+/**
+ * `igv` y `claure` (lo vendido de CLAURE sin IGV): solo para presentar lo cobrado (ADR-0624); `null` si no se leyó. No entran a ninguna suma: `ventas` ya va sin IGV y sin lo de CLAURE.
+ * `sobrantes`: las prendas que aparecieron, con el signo de un gasto, como la 6959: en negativo, porque suman.
+ */
+export type MontosDeGanancias = { ventas: number; igv: number | null; claure: number | null; mercaderia: number; sobrantes: number; sueldos: number; local: number; otros: number; resultado: number };
 
-/** Los cinco montos de la pantalla. Lo vendido menos los cuatro gastos da la ganancia. */
+/** Los montos de la pantalla. Lo vendido menos la mercadería, los sobrantes (en negativo) y los tres gastos da la ganancia. */
 export function montosDeGanancias(f: FilaER, tramos: readonly TramoCascada[] = cascadaGanamos(f, [])): MontosDeGanancias {
   const de = (clave: string) => {
     const t = tramos.find((x) => x.clave === clave);
     return t ? conSigno(t) : 0;
   };
   const otros = tramos.filter((t) => EN_OTROS.has(t.clave)).reduce((a, t) => a + conSigno(t), 0);
-  return { ventas: f.ventas, igv: f.igvCobrado ?? null, claure: f.igvCobrado === undefined ? null : (f.claureSinIgv ?? 0), mercaderia: de("costo"), sueldos: de("planilla"), local: de("local"), otros, resultado: f.resultado };
+  return {
+    ventas: f.ventas,
+    igv: f.igvCobrado ?? null,
+    claure: f.igvCobrado === undefined ? null : (f.claureSinIgv ?? 0),
+    mercaderia: de("costo"),
+    sobrantes: de("sobrantes"),
+    sueldos: de("planilla"),
+    local: de("local"),
+    otros,
+    resultado: f.resultado,
+  };
 }
 
 const porciento = (v: number, ventas: number) => (ventas > 0 ? `${Math.round((Math.abs(v) / ventas) * 100)} % de lo vendido` : undefined);
@@ -63,7 +89,8 @@ function avisoDePlan(tramos: readonly TramoCascada[]): string | null {
 
 /**
  * Las cinco partes: mercadería, sueldos, local y servicios, otros gastos, y lo que quedó o lo que faltó. Cuando faltó, esa parte tiene tarjeta pero no entra a la
- * barra: la barra es lo que se gastó, y sumarle lo que faltó contaría lo mismo dos veces.
+ * barra: la barra es lo que se gastó, y sumarle lo que faltó contaría lo mismo dos veces. Si aparecieron prendas, su tarjeta va junto a la mercadería y tampoco entra
+ * a la barra: suma, no se gastó.
  */
 export function partesDeGanancias({
   fila,
@@ -97,7 +124,7 @@ export function partesDeGanancias({
   const deOtros = tramos.filter((t) => EN_OTROS.has(t.clave));
   const sedes = veCadaSede ? porSede(datos) : [];
   const gano = m.resultado >= 0;
-  const gasto = (clave: "mercaderia" | "sueldos" | "local" | "otros", resto: Pick<ParteEstado, "clave" | "nombre" | "color" | "que" | "filas"> & { aviso?: string | null }): ParteEstado => ({
+  const gasto = (clave: "mercaderia" | "sobrantes" | "sueldos" | "local" | "otros", resto: Pick<ParteEstado, "clave" | "nombre" | "color" | "que" | "filas"> & { aviso?: string | null }): ParteEstado => ({
     ...resto,
     enBarra: Math.max(m[clave], 0),
     // Un gasto que quedó a favor suma: se escribe y se pinta como lo que es.
@@ -117,6 +144,8 @@ export function partesDeGanancias({
       filas: lineas("costo"),
       aviso: fila.sinCosto > 0 ? `Hay ${fila.sinCosto} ${fila.sinCosto === 1 ? "prenda vendida" : "prendas vendidas"} sin costo: esta cifra se queda corta.` : null,
     }),
+    // Como un gasto a favor: «+S/», en verde y fuera de la barra. Sin sobrantes, la tarjeta no se dibuja.
+    gasto("sobrantes", { clave: "sobrantes", nombre: NOMBRE_SOBRANTES, color: "var(--color-verde)", que: QUE_SOBRANTES, filas: [] }),
     gasto("sueldos", {
       clave: "sueldos",
       nombre: "Sueldos",
@@ -215,7 +244,8 @@ function notaDeGanancias(actual: MontosDeGanancias, antes: MontosDeGanancias | n
     if (margen <= 0) return `Lo que costó la mercadería ya pasa lo que vendiste: ${solesCentimos(mercaderia)} contra ${solesCentimos(v)}, sin IGV.`;
     // Mes en curso: los gastos de los días que van no dicen cuánto cuesta el mes (ADR-0621).
     if (ventaDelMes !== undefined) return ventaDelMes === null ? `Llevas ${dicho}, en lo que va del mes.` : `Para cubrir el mes entero hacen falta unos ${solesCentimos(ventaDelMes)} y llevas ${dicho}.`;
-    // Se convierte antes de redondear, o la centena se correría.
+    // Se convierte antes de redondear, o la centena se correría. Sin las prendas que aparecieron: no se repiten cada mes (Felipe 2026-12-07). Es
+    // `puntoDeEquilibrio`, la regla del Resumen y de «¿Qué pasa si…?», con los montos de la cascada; una prueba vigila que digan lo mismo.
     const cubre = Math.round((((sueldos + local + otros) / margen) * venta.factor) / 100) * 100;
     return `Para no perder hacía falta vender unos ${solesCentimos(cubre)} y vendiste ${dicho}.`;
   }
@@ -342,6 +372,18 @@ export function informeDeGanancias({
     { clave: "ventas", nombre: "Lo que vendiste", contable: "Ventas netas", tipo: conIgv ? "subtotal" : "linea", valores: valores((x) => x.ventas), peso: m.ventas > 0 ? "100 %" : null, que: NOTA_VENTAS },
     gasto("mercaderia", "Mercadería", "Costo de ventas"),
     { clave: "bruta", nombre: "Te queda de las prendas", contable: "Utilidad bruta", tipo: "subtotal", valores: valores((x) => x.ventas - x.mercaderia), peso: pesoContra(m.ventas - m.mercaderia, m.ventas) },
+    // Junto al margen, no dentro (Felipe 2026-12-07): «Te queda de las prendas» sigue siendo el margen de la base, el del cuadro y el Resumen. Suma; si alguna vez
+    // restara, lo dice con su «−». `0 - x` y no `-x`: un mes sin sobrantes va en 0, no en −0.
+    {
+      clave: "sobrantes",
+      nombre: NOMBRE_SOBRANTES,
+      contable: "Sobrantes de inventario",
+      tipo: "linea",
+      resta: m.sobrantes > 0,
+      valores: valores((x) => (m.sobrantes > 0 ? x.sobrantes : 0 - x.sobrantes)),
+      peso: pesoContra(m.sobrantes, m.ventas),
+      ...deParte("sobrantes"),
+    },
     gasto("sueldos", "Sueldos", "Gastos de personal"),
     gasto("local", "Local y servicios", "Local y servicios"),
     gasto("otros", "Otros gastos", "Otros gastos"),

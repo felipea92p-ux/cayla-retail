@@ -82,6 +82,17 @@ describe("punto de equilibrio (la regla de F5) y el día en que se cubre", () =>
     expect(equilibrio({ ventas: 1000, margen: 500, gastos: -20, detalleGastos: [{ cuenta: "63", nombre: "Alquiler", monto: 100 }, { cuenta: "6599", nombre: "Diferencias de caja", monto: -120 }] }, 30)?.dia).toBe(1);
   });
 
+  // Felipe 2026-12-07: las prendas que aparecieron (6959) no cuentan, como en Ganancias y pérdidas y en «¿Qué pasa si…?». El sobrante de caja (6599) sí, como arriba.
+  it("las prendas que aparecieron no bajan lo que hay que vender", () => {
+    const aparecieron = (monto: number) => ({ cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto });
+    // 400 de alquiler y 100 que aparecieron: la base dice 300 de gastos, pero con 50 % de margen hay que vender 800, no 600.
+    expect(equilibrio({ ventas: 1000, margen: 500, gastos: 300, detalleGastos: [{ cuenta: "63", nombre: "Alquiler", monto: 400 }, aparecieron(-100)] }, 30)?.pe).toBe(800);
+    // 100 de gastos reales y 500 que aparecieron: la base dice −400, pero hay con qué medir.
+    expect(motivoSinEquilibrio({ ventas: 1000, margen: 500, gastos: -400, detalleGastos: [{ cuenta: "63", nombre: "Alquiler", monto: 100 }, aparecieron(-500)] })).toBeNull();
+    // Solo prendas que aparecieron, sin gastos registrados: no hay con qué medir.
+    expect(motivoSinEquilibrio({ ventas: 1000, margen: 500, gastos: -100, detalleGastos: [aparecieron(-100)] })).toBe("sin_gastos");
+  });
+
   it("los días de cada mes", () => {
     expect(diasDelMes("2026-08")).toBe(31);
     expect(diasDelMes("2026-02")).toBe(28);

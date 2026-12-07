@@ -106,3 +106,39 @@ SE ROMPE SI `confirmar_traslado` deja de devolver `resultado`, o si `vistaDelPas
 
 **Lo que no cambia:** la billetera de la izquierda (la lista, el anillo y las pestañas) llega aparte, en el layout, y se pone al día con
 la página nueva; el pedido que se sella (`PasePedido`) tampoco arma su frente. Los dos quedan en `docs/backlog/2026-12-05-charming-shtern-773999.md`.
+
+## Actualización 2026-12-07 · Al sellar, también la billetera, el pedido y «Ver lo que llegó» (rama `claude/sleepy-hopper-9dea31`)
+
+**El problema.** Desde el 2026-12-05 el frente de la caja dice lo mismo que su sello, pero tres cosas seguían esperando la página nueva
+(0,4 s sin animaciones, 2,3 s con ellas, más la red): la billetera de la izquierda (desde 800 px: el mini pase seguía en «Te llegan» como
+«Viene hacia ti», y el anillo y las pestañas no contaban la caja), el pedido sellado (ENVIADO, NO LA TENGO o CANCELADO con «No la tengo» y
+«Enviar» todavía en su frente) y «Ver lo que llegó», que en ese hueco daba vuelta al reverso de contar.
+
+DECIDÍ: una sola cuenta al sellar, la misma que hará la página nueva. `cajaAlSellar` y `pedidoAlSellar` (`lib/traslados-billetera-reglas.ts`)
+devuelven de una vez cómo quedó el pase (la caja con lo contado, la nota o el motivo, `trasladoTrasDesenlace`; el pedido con sus prendas
+enviadas o canceladas, `pedidoTrasRespuesta`), su frente (`vistaDelPase`, `vistaDelPedido`), su sello y su lugar en la billetera
+(`paseDeCaja`, `paseDePedido`). La billetera lo acomoda con `billeteraAlSellar`: sale de donde estaba y entra donde le toca, ordenado y
+contado con las funciones de `componerBilletera`, que desde el commit anterior de esta rama arma también la del servidor. El reverso se
+queda con la caja sellada: «Ver lo que llegó» abre lo que llegó, con su nota o su motivo. Cada pieza recuerda sobre qué página se calculó
+y vale mientras siga siendo esa: la página nueva trae otra, y desde ahí manda el servidor. Si la escena pasa a la siguiente caja que te
+toca, la pestaña abierta y sus vecinos siguen siendo los de antes (la billetera no salta a Terminadas para volver enseguida).
+ES COMO ESTÁ PORQUE lo que se dibuja antes y después de la página nueva sale de las mismas funciones puras, y las pruebas «al sellar…» de
+`traslados-billetera-reglas.test.ts` exigen que la billetera sellada sea la que el servidor compondría con lo que guardó la base: al
+confirmar (completa y con diferencia), cerrar con nota, anular, enviar un pedido y responder «No la tengo».
+DESCARTÉ refrescar la billetera aparte apenas se sella (otra petición que tarda lo mismo: el hueco no se cierra, solo se corre), esconder
+la billetera o el pase hasta la página nueva (desaparecerían justo cuando la persona los mira) y restar a mano en la billetera («uno menos
+en Te llegan»): sería una segunda regla, y tarde o temprano diría otra cosa que el servidor.
+SE ROMPE SI `componerBilletera` empieza a leer un dato que `cajaAlSellar` o `pedidoAlSellar` no corrigen (un campo nuevo de la caja o del
+pedido, una hora que calcula la base), o si una RPC cambia lo que guarda sin que cambien `trasladoTrasDesenlace` o `pedidoTrasRespuesta`:
+la billetera de esos segundos y la de después volverían a diferir. Si la página nueva no llega nunca (el servidor no responde), la
+pantalla se queda con lo que respondió la base: no muestra nada que no se haya guardado.
+
+**De paso, un 404 de casi dos meses.** El /chaos de Inventario del 2026-10-14 (bd445768d) le pidió a `[id]/page.tsx` que la dirección
+entera fuera un uuid. Un pedido (`pedido-<uuid>`) y «Para enviar» (`enviar-<uuid>`) también son pases, así que desde ese día daban «Esta
+pantalla no existe» al abrirlos desde la billetera, y también al pasar a uno de ellos después de sellar otro pase. `esDireccionDePase` mira
+el uuid que sigue al prefijo; lo que no es de un pase sigue siendo 404 sin preguntar a la base (commit aparte, con su prueba).
+
+**Lo que sigue esperando la página nueva** (anotado en `docs/backlog/2026-12-07-sleepy-hopper-9dea31.md`): el «2 de 5» bajo el pase (a
+propósito, ver arriba), el número del menú lateral, «Lo siguiente» de una caja recién recibida (la frase de dónde quedó y los botones
+«Imprimir etiquetas» o «Bajar estas al piso»: piden saber si ves Existencias y qué prendas tienen aquí otro precio, que hoy solo arma el
+servidor), el nombre de quien cerró o anuló, el número de la caja en que salió un pedido y la fila del sobrante de un cierre con nota.
