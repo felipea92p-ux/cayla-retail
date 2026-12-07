@@ -1,0 +1,200 @@
+// Las prendas con falla que esperan en la cuarentena del Taller (ADR-0734, parte 3d). Lógica pura: se prueba sola, sin base.
+//
+// EL PROBLEMA. Una tienda devuelve al Taller una prenda que salió con falla. El Taller la recibe en su cuarentena y ahí espera:
+// no viaja a ninguna tienda hasta que alguien de Producción diga, prenda por prenda, «Se arregló» (vuelve al almacén del Taller) o
+// «Dar de baja» (sale como pérdida). Esta es la lista que lo pide.
+//
+// CONTRATO. Promete: `leerFallas` convierte la respuesta de `retail.fn_fallas_del_taller()` en filas con nombre, sin caerse por
+// una fila rara (la que no trae id ni prenda se descarta) y en el orden de la base (la más antigua primero; las de una misma
+// caja, por su número). `delTaller` deja las del Taller de la pantalla. Asume: que la base ya filtró por permisos (Producción y
+// operar el Taller). No hace: decidir quién puede resolver ni cuánto se pierde: eso es `retail.resolver_falla_del_taller`.
+
+import { leerTipoDano, partesDeLoQueTiene, type TipoDano } from "./danadas-reglas";
+import type { CampoDeGuia } from "./guia-campos";
+import { prendaDicha } from "./lista-dicha";
+import { fotoDeVariante, type FotoCruda } from "./producto-fotos-reglas";
+
+/** Una prenda con falla, tal como la dibuja la pantalla. Los nombres de categoría son los de `categoriaDe` (ADR-0333). */
+export type FallaDelTaller = {
+  id: string;
+  tallerId: string;
+  taller: string;
+  varianteId: string;
+  referencia: string;
+  color: string | null;
+  colorCodigo: string | null;
+  colorHex: string | null;
+  talla: string | null;
+  categoria: string | null;
+  categoriaPrefijo: string | null;
+  categoriaFamilia: string | null;
+  /** La foto de su color, o la general del modelo; nunca la de otro color (`fotoDeVariante`). */
+  foto: string | null;
+  /** Lo que anotó la tienda al reportarla: su tipo y su nota, «Descosido (costura abierta en la manga)» (`loQueTiene`). */
+  queTiene: string | null;
+  /** De qué tienda volvió. */
+  tienda: string | null;
+  /** El número de la caja en que volvió. */
+  numero: number | null;
+  llegoEn: string;
+  /** Dos prendas iguales de una misma caja se distinguen por su número: 1 de 2, 2 de 2. */
+  unidad: number;
+  de: number;
+};
+
+/** El desenlace de una prenda: los dos que acepta la base. */
+export type Desenlace = "se_arreglo" | "de_baja";
+
+const texto = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
+const entero = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : Number.NaN;
+  return Number.isInteger(n) ? n : null;
+};
+
+function fotosCrudas(v: unknown): FotoCruda[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((f): FotoCruda[] => {
+    if (!f || typeof f !== "object") return [];
+    const o = f as Record<string, unknown>;
+    const url = texto(o.url);
+    if (!url) return [];
+    return [{ url, orden: entero(o.orden) ?? 0, es_principal: o.es_principal === true, color_codigo: texto(o.color_codigo) }];
+  });
+}
+
+/** La respuesta cruda de `fn_fallas_del_taller()` (un arreglo JSON) en filas con nombre. Lo que no es una lista da una lista vacía. */
+export function leerFallas(json: unknown): FallaDelTaller[] {
+  if (!Array.isArray(json)) return [];
+  return json.flatMap((x): FallaDelTaller[] => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Record<string, unknown>;
+    const id = texto(o.id);
+    const tallerId = texto(o.taller_id);
+    const varianteId = texto(o.variante_id);
+    const referencia = texto(o.referencia);
+    if (!id || !tallerId || !varianteId || !referencia) return [];
+    const colorCodigo = texto(o.color_codigo);
+    const unidad = entero(o.unidad) ?? 1;
+    return [
+      {
+        id,
+        tallerId,
+        taller: texto(o.taller) ?? "Taller",
+        varianteId,
+        referencia,
+        color: texto(o.color),
+        colorCodigo,
+        colorHex: texto(o.color_hex),
+        talla: texto(o.talla),
+        categoria: texto(o.categoria),
+        categoriaPrefijo: texto(o.prefijo),
+        categoriaFamilia: texto(o.familia),
+        foto: fotoDeVariante(fotosCrudas(o.fotos), colorCodigo),
+        queTiene: loQueTiene(leerTipoDano(o.tipo_dano), texto(o.que_tiene)),
+        tienda: texto(o.tienda),
+        numero: entero(o.numero),
+        llegoEn: texto(o.llego_en) ?? "",
+        unidad,
+        de: Math.max(entero(o.de) ?? 1, unidad),
+      },
+    ];
+  });
+}
+
+/** Las del Taller de la pantalla: un líder puede leer varios Talleres, la pantalla de órdenes es de uno. */
+export function delTaller(filas: readonly FallaDelTaller[], tallerId: string): FallaDelTaller[] {
+  return filas.filter((f) => f.tallerId === tallerId);
+}
+
+/**
+ * Lo que anotó la tienda, en una línea: «Descosido (costura abierta en la manga)». El tipo va primero porque es el dato que dirá dónde
+ * falla el Taller; la nota lo explica entre paréntesis (ADR-0716, fila 5), en minúscula si empieza con una palabra común (una sigla,
+ * «UV», queda igual). La regla de qué se dice es la de Dañadas (`partesDeLoQueTiene`): sin nota, solo el tipo; con «Otro», la nota.
+ */
+export function loQueTiene(tipo: TipoDano | null, nota: string | null): string | null {
+  const p = partesDeLoQueTiene(tipo, nota);
+  if (p.tipo && p.nota) return `${p.tipo} (${/^\p{Lu}\p{Ll}/u.test(p.nota) ? p.nota.charAt(0).toLocaleLowerCase("es") + p.nota.slice(1) : p.nota})`;
+  return p.tipo ?? p.nota;
+}
+
+/** «Blusa Emma, negro, talla M». */
+export function nombreDeLaFalla(f: Pick<FallaDelTaller, "referencia" | "color" | "talla">): string {
+  return prendaDicha({ nombre: f.referencia, color: f.color, talla: f.talla });
+}
+
+/** «1 de 2» solo cuando la caja trajo más de una igual: con una sola, no dice nada (lo normal no se escribe). */
+export function cualDeLaCaja(f: Pick<FallaDelTaller, "unidad" | "de">): string | null {
+  return f.de > 1 ? `${f.unidad} de ${f.de}` : null;
+}
+
+/**
+ * Qué hace la pantalla con un error de la base. «Ya se resolvió» (otra persona la resolvió antes, o el mismo toque llegó dos
+ * veces) no es una falla de quien mira: la lista se vuelve a leer para que deje de ofrecer esa prenda. Lo demás se avisa y la
+ * lista queda como estaba.
+ */
+export function trasElError(hint: string | null | undefined): "releer" | "avisar" {
+  return hint === "falla_del_taller_ya_resuelta" ? "releer" : "avisar";
+}
+
+/**
+ * La guía de foco de la confirmación (ADR-0284): lo único que pide es quién lo anota. La nota es opcional (decisión 39) y no entra.
+ * Dice lo mismo que la base: `resolver_falla_del_taller` rechaza un desenlace sin responsable (`responsable_requerido`).
+ */
+export function camposDeResolver(e: { responsableListo: boolean }): CampoDeGuia[] {
+  return [{ id: "quien", nombre: "Quién lo anota", requerido: true, hecho: e.responsableListo, pendiente: "Elige quién anota esto." }];
+}
+
+/** «1 prenda volvió con falla», «3 prendas volvieron con falla»: el título del aviso. */
+export function tituloDeLasFallas(n: number): string {
+  return n === 1 ? "1 prenda volvió con falla" : `${n} prendas volvieron con falla`;
+}
+
+/** El detalle del aviso: qué pasa mientras nadie las revisa, en 6 palabras («Poco texto a la vista»). */
+export function detalleDeLasFallas(n: number): string {
+  return n === 1 ? "No sale del Taller hasta revisarla." : "No salen del Taller hasta revisarlas.";
+}
+
+/**
+ * Lo que dice la confirmación de cada desenlace (ficha al milímetro, 2026-12-07): el título pregunta, la bajada dice la consecuencia en
+ * 8 palabras o menos, el botón dice lo que pasa (nunca «Sí») y el aviso final nombra la prenda. El lugar se dice «almacén del Taller»,
+ * como en el resto de Producción («Guardar en el almacén del Taller» cierra una orden): es donde ya quedan las prendas terminadas, y dos
+ * palabras para el mismo lugar harían dudar. `queSeIntenta` es lo que completa un error («No se pudo dar de baja la prenda…»).
+ */
+export function textosDelDesenlace(d: Desenlace): {
+  titulo: string;
+  consecuencia: string;
+  boton: string;
+  guardando: string;
+  exito: string;
+  queSeIntenta: string;
+} {
+  return d === "de_baja"
+    ? {
+        titulo: "¿Dar de baja esta prenda?",
+        consecuencia: "Sale del Taller como pérdida.",
+        boton: "Dar de baja",
+        guardando: "Dando de baja…",
+        exito: "Prenda dada de baja",
+        queSeIntenta: "dar de baja la prenda",
+      }
+    : {
+        titulo: "¿Se arregló esta prenda?",
+        consecuencia: "Vuelve al almacén del Taller, lista para enviar.",
+        boton: "Se arregló",
+        guardando: "Guardando…",
+        exito: "Prenda arreglada",
+        queSeIntenta: "anotar el arreglo",
+      };
+}
+
+/**
+ * A qué fila pasa el foco cuando una prenda se resolvió (WCAG 2.4.3): a la que queda en su lugar (la siguiente) o, si era la última, a
+ * la anterior. Sin ninguna, `null`: el foco va a la × de la hoja, lo único que queda por hacer. Sin esto caía en la página entera y quien
+ * usa el teclado perdía su lugar (/chaos, 2026-12-07).
+ */
+export function filaTrasResolver(ids: readonly string[], resuelta: string): string | null {
+  const quedan = ids.filter((id) => id !== resuelta);
+  if (quedan.length === 0) return null;
+  const i = ids.indexOf(resuelta);
+  return quedan[i < 0 ? 0 : Math.min(i, quedan.length - 1)];
+}

@@ -4,6 +4,7 @@ import "@/app/estilos/ordenes-lista.css";
 import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Factory, FunnelX, Scissors, Shirt } from "lucide-react";
 import { NuevaOrdenProduccionForm } from "@/components/NuevaOrdenProduccionForm";
+import { FallasDelTaller } from "@/components/fallas-del-taller/FallasDelTaller";
 import { FilaDeOrden, PLANTILLA_LISTA } from "@/components/ordenes-lista/FilaDeOrden";
 import { MarcoDePagina } from "@/components/ordenes-lista/MarcoDePagina";
 import { Aviso } from "@/components/ui/Aviso";
@@ -28,6 +29,7 @@ import {
 } from "@/lib/borrador-orden";
 import type { TasaDelTaller } from "@/lib/costo-con-taller-reglas";
 import type { DecisionProduccion } from "@/lib/decision-produccion";
+import type { FallaDelTaller } from "@/lib/fallas-del-taller-reglas";
 import type { InsumoVista } from "@/lib/insumos";
 import type { OpcionesNuevaOrden, ModeloProducible, OrdenProduccion } from "@/lib/produccion";
 import type { VocabularioModeloNuevo } from "@/lib/modelo-nuevo-reglas";
@@ -98,6 +100,7 @@ export function OrdenesLista({
   opcionesNuevaOrden = null,
   historialDeMoldes = null,
   tasaDelTaller = null,
+  fallas = null,
 }: {
   tallerId: string;
   tallerNombre: string;
@@ -128,6 +131,8 @@ export function OrdenesLista({
   historialDeMoldes?: readonly OrdenParaMolde[] | null;
   /** La tasa del Taller por prenda (ADR-0732), para «Con el Taller» en la ficha de Nueva orden. `null` si la cuenta no la ve. */
   tasaDelTaller?: TasaDelTaller | null;
+  /** Las prendas con falla en la cuarentena del Taller (ADR-0734, 3d): un aviso bajo la cabecera, solo si hay alguna por decidir. */
+  fallas?: Tolerado<FallaDelTaller[]> | null;
 }) {
   const [nuevaAbierta, setNuevaAbierta] = useState(nuevaInicial !== null);
   // La sugerencia del Resumen se aplica UNA vez, a la apertura que vino por la URL: la URL no cambia al cerrar ni al guardar, así que sin esto cada «+ Nueva orden» la volvería a escribir.
@@ -370,25 +375,34 @@ export function OrdenesLista({
         acciones={nuevaOrden}
       />
 
-      {/* Lo escrito en «Nueva orden» y no abierto queda guardado en este navegador (ADR-0509): aquí se ofrece seguir o soltarlo. */}
-      {!nuevaAbierta && borradorGuardado && (
-        <Aviso
-          tono="info"
-          titulo="Hay una orden a medias en este computador"
-          guia="prod-ordenes.borrador"
-          accion={
-            <span className="flex flex-wrap gap-2">
-              <Boton type="button" peso="fantasma" onClick={() => empezarDesde({ foto: borradorGuardado.foto, deBorrador: true })}>
-                Retomar
-              </Boton>
-              <Boton type="button" peso="peligro" onClick={descartarElBorrador}>
-                Descartar
-              </Boton>
-            </span>
-          }
-        >
-          {textoDelBorrador(borradorGuardado.foto, borradorGuardado.guardadoEn, nombresDeModelos)}
-        </Aviso>
+      {/* Los avisos van juntos, más cerca entre sí que de lo demás, y se callan mientras se arma una orden: ahí no se decide nada de
+          esto. Sin ninguno, la caja no ocupa lugar (`empty:hidden`). */}
+      {!nuevaAbierta && (
+        <div className="space-y-3 empty:hidden">
+          {/* Lo que volvió de una tienda con falla espera en la cuarentena del Taller hasta que alguien diga qué pasó (ADR-0734, 3d). */}
+          {fallas && <FallasDelTaller fallas={fallas} tallerId={tallerId} tallerNombre={tallerNombre} />}
+
+          {/* Lo escrito en «Nueva orden» y no abierto queda guardado en este navegador (ADR-0509): aquí se ofrece seguir o soltarlo. */}
+          {borradorGuardado && (
+            <Aviso
+              tono="info"
+              titulo="Hay una orden a medias en este computador"
+              guia="prod-ordenes.borrador"
+              accion={
+                <span className="flex flex-wrap gap-2">
+                  <Boton type="button" peso="fantasma" onClick={() => empezarDesde({ foto: borradorGuardado.foto, deBorrador: true })}>
+                    Retomar
+                  </Boton>
+                  <Boton type="button" peso="peligro" onClick={descartarElBorrador}>
+                    Descartar
+                  </Boton>
+                </span>
+              }
+            >
+              {textoDelBorrador(borradorGuardado.foto, borradorGuardado.guardadoEn, nombresDeModelos)}
+            </Aviso>
+          )}
+        </div>
       )}
 
       {/* «Nueva orden» (ADR-0509): se arma aquí, con la lista a la vista debajo. Antes era una hoja de 1080 px que la tapaba. */}

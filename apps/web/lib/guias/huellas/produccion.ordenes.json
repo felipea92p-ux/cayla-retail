@@ -2,7 +2,7 @@
   "guia": "produccion.ordenes",
   "ruta": "/produccion/ordenes",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 122,
+  "total": 129,
   "controles": {
     "components/ModeloNuevoCampos.tsx": [
       "CampoTexto «{guia.etiqueta(\"nombre\", \"Nombre del modelo\")}»",
@@ -76,6 +76,15 @@
     "components/alta-producto/piezas.tsx": [
       "button «→onClick»",
       "button «›»"
+    ],
+    "components/fallas-del-taller/FallasDelTaller.tsx": [
+      "Boton «prod-ordenes.fallas-revisar»",
+      "Boton «Se arregló»",
+      "Boton «Dar de baja»",
+      "CampoTexto «Nota (opcional)»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
     ],
     "components/motor-demanda/MotorEnProduccion.tsx": [
       "button «{curva.total > 0 ? `Usar la del motor · ${curva.total}»"

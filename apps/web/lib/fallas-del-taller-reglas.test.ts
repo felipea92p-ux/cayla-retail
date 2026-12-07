@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+import { sePuedeConfirmar, siguienteDe } from "./guia-campos";
+import {
+  camposDeResolver,
+  cualDeLaCaja,
+  delTaller,
+  detalleDeLasFallas,
+  filaTrasResolver,
+  leerFallas,
+  loQueTiene,
+  nombreDeLaFalla,
+  textosDelDesenlace,
+  tituloDeLasFallas,
+  trasElError,
+  type Desenlace,
+} from "./fallas-del-taller-reglas";
+
+// Las prendas con falla en la cuarentena del Taller (ADR-0734, 3d): la fila cruda de `fn_fallas_del_taller()` tal como la manda la base.
+const cruda = (extra: Record<string, unknown> = {}) => ({
+  id: "f1",
+  taller_id: "t1",
+  taller: "Taller",
+  variante_id: "v1",
+  producto_id: "p1",
+  referencia: "Blusa Emma",
+  color: "Negro",
+  color_codigo: "NEG",
+  color_hex: "#111111",
+  talla: "M",
+  categoria: "Blusas",
+  prefijo: "BL",
+  familia: "ropa",
+  fotos: [],
+  que_tiene: "Costura abierta en la manga",
+  tipo_dano: "descosido",
+  tienda: "Tienda Lima",
+  numero: 41,
+  llego_en: "2026-12-07T15:00:00Z",
+  unidad: 1,
+  de: 2,
+  ...extra,
+});
+
+describe("leerFallas", () => {
+  it("convierte la fila de la base en una prenda con nombre, en el orden en que llega", () => {
+    const [a, b] = leerFallas([cruda(), cruda({ id: "f2", unidad: 2 })]);
+    expect(a).toMatchObject({ id: "f1", tallerId: "t1", referencia: "Blusa Emma", color: "Negro", talla: "M", tienda: "Tienda Lima", numero: 41, unidad: 1, de: 2 });
+    expect(a).toMatchObject({ categoria: "Blusas", categoriaPrefijo: "BL", categoriaFamilia: "ropa", queTiene: "Descosido (costura abierta en la manga)" });
+    expect(b.id).toBe("f2");
+  });
+
+  it("la foto es la de su color o la general del modelo, nunca la de otro color", () => {
+    const fotos = [
+      { url: "blanca.jpg", orden: 0, es_principal: true, color_codigo: "BLA" },
+      { url: "general.jpg", orden: 1, es_principal: false, color_codigo: null },
+    ];
+    expect(leerFallas([cruda({ fotos })])[0].foto).toBe("general.jpg");
+    expect(leerFallas([cruda({ fotos: [...fotos, { url: "negra.jpg", orden: 2, es_principal: false, color_codigo: "NEG" }] })])[0].foto).toBe("negra.jpg");
+    expect(leerFallas([cruda({ fotos: [{ url: "blanca.jpg", orden: 0, es_principal: true, color_codigo: "BLA" }] })])[0].foto).toBeNull();
+  });
+
+  it("no se cae con lo raro: sin lista, sin id, sin prenda o con fotos que no son fotos", () => {
+    expect(leerFallas(null)).toEqual([]);
+    expect(leerFallas({ id: "f1" })).toEqual([]);
+    expect(leerFallas([null, 3, cruda({ id: null }), cruda({ referencia: "  " }), cruda({ variante_id: undefined })])).toEqual([]);
+    expect(leerFallas([cruda({ fotos: [null, { orden: 1 }, "x"] })])[0].foto).toBeNull();
+  });
+
+  it("lo que falta queda vacío, y una caja nunca dice menos prendas que el número de la prenda", () => {
+    const [f] = leerFallas([cruda({ color: null, talla: "", tienda: null, numero: null, unidad: 3, de: null, que_tiene: "   ", tipo_dano: null })]);
+    expect(f).toMatchObject({ color: null, talla: null, tienda: null, numero: null, queTiene: null, unidad: 3, de: 3 });
+  });
+});
+
+describe("loQueTiene", () => {
+  it("el tipo primero y la nota entre paréntesis, que sigue la frase en minúscula", () => {
+    expect(loQueTiene("descosido", "Costura abierta en la manga")).toBe("Descosido (costura abierta en la manga)");
+    expect(loQueTiene("mancha", "cerca del cuello")).toBe("Mancha (cerca del cuello)");
+  });
+
+  it("una sigla al empezar la nota no se toca", () => {
+    expect(loQueTiene("mancha", "UV en la espalda")).toBe("Mancha (UV en la espalda)");
+  });
+
+  it("sin nota, o con la nota que la base escribe cuando no la hay (el nombre del tipo), solo el tipo", () => {
+    expect(loQueTiene("rotura", null)).toBe("Rotura");
+    expect(loQueTiene("mancha", "Mancha")).toBe("Mancha");
+    expect(loQueTiene("boton_cierre", "  ")).toBe("Botón o cierre");
+  });
+
+  it("con «Otro», la nota sola (el tipo no dice nada); sin nota, «Otro»", () => {
+    expect(loQueTiene("otro", "Se le corrió el color")).toBe("Se le corrió el color");
+    expect(loQueTiene("otro", null)).toBe("Otro");
+  });
+
+  it("una fila de antes sin tipo dice la nota tal cual, y sin nada no dice nada", () => {
+    expect(loQueTiene(null, "Costura abierta")).toBe("Costura abierta");
+    expect(loQueTiene(null, null)).toBeNull();
+  });
+
+  it("un tipo que esta web no conoce (una base más nueva) cae a la nota, no se inventa", () => {
+    expect(leerFallas([cruda({ tipo_dano: "quemadura" })])[0].queTiene).toBe("Costura abierta en la manga");
+  });
+});
+
+describe("delTaller", () => {
+  it("deja solo las del Taller de la pantalla", () => {
+    const filas = leerFallas([cruda(), cruda({ id: "f2", taller_id: "t2" })]);
+    expect(delTaller(filas, "t1").map((f) => f.id)).toEqual(["f1"]);
+    expect(delTaller(filas, "otro")).toEqual([]);
+  });
+});
+
+describe("cómo se dice cada prenda", () => {
+  it("su nombre es el de la prenda, con color y talla", () => {
+    expect(nombreDeLaFalla({ referencia: "Blusa Emma", color: "Negro", talla: "M" })).toBe("Blusa Emma, negro, talla M");
+    expect(nombreDeLaFalla({ referencia: "Blusa Emma", color: null, talla: null })).toBe("Blusa Emma");
+  });
+
+  it("«1 de 2» solo si la caja trajo más de una igual", () => {
+    expect(cualDeLaCaja({ unidad: 1, de: 2 })).toBe("1 de 2");
+    expect(cualDeLaCaja({ unidad: 1, de: 1 })).toBeNull();
+  });
+});
+
+describe("después de responder la base", () => {
+  it("«ya se resolvió» vuelve a leer la lista; lo demás se avisa", () => {
+    expect(trasElError("falla_del_taller_ya_resuelta")).toBe("releer");
+    expect(trasElError("responsable_requerido")).toBe("avisar");
+    expect(trasElError(null)).toBe("avisar");
+  });
+});
+
+describe("camposDeResolver", () => {
+  it("la guía deja confirmar lo mismo que la base: solo con quién lo anota", () => {
+    for (const responsableListo of [true, false]) expect(sePuedeConfirmar(camposDeResolver({ responsableListo }))).toBe(responsableListo);
+  });
+
+  it("sin responsable, lo que sigue es elegirlo; la nota nunca se pide", () => {
+    expect(siguienteDe(camposDeResolver({ responsableListo: false }))?.id).toBe("quien");
+    expect(camposDeResolver({ responsableListo: true }).map((c) => c.id)).toEqual(["quien"]);
+  });
+});
+
+describe("tituloDeLasFallas y detalleDeLasFallas", () => {
+  it("dice cuántas, con el verbo de una o de varias", () => {
+    expect(tituloDeLasFallas(1)).toBe("1 prenda volvió con falla");
+    expect(tituloDeLasFallas(3)).toBe("3 prendas volvieron con falla");
+  });
+
+  it("el detalle dice qué pasa mientras nadie las revisa, en singular o en plural", () => {
+    expect(detalleDeLasFallas(1)).toBe("No sale del Taller hasta revisarla.");
+    expect(detalleDeLasFallas(3)).toBe("No salen del Taller hasta revisarlas.");
+  });
+});
+
+describe("textosDelDesenlace", () => {
+  const desenlaces: Desenlace[] = ["se_arreglo", "de_baja"];
+
+  it("cada desenlace dice lo suyo: título que pregunta, consecuencia corta y un botón que dice lo que pasa", () => {
+    for (const d of desenlaces) {
+      const t = textosDelDesenlace(d);
+      expect(t.titulo).toMatch(/^¿.+\?$/);
+      // «Poco texto a la vista»: una línea de 8 palabras o menos.
+      expect(t.consecuencia.split(/\s+/).length).toBeLessThanOrEqual(8);
+      expect(t.boton).not.toMatch(/^sí\b/i);
+      expect(t.guardando).toMatch(/…$/);
+    }
+  });
+
+  it("el lugar se dice como en el resto de Producción: el almacén del Taller, nunca «stock» a secas", () => {
+    for (const d of desenlaces) expect(Object.values(textosDelDesenlace(d)).join(" ")).not.toMatch(/\bstock\b/i);
+    expect(textosDelDesenlace("se_arreglo").consecuencia).toBe("Vuelve al almacén del Taller, lista para enviar.");
+    expect(textosDelDesenlace("de_baja").consecuencia).toBe("Sale del Taller como pérdida.");
+  });
+
+  it("los dos desenlaces no se confunden: ningún texto se repite entre ellos", () => {
+    const [a, b] = desenlaces.map(textosDelDesenlace);
+    for (const k of Object.keys(a) as (keyof typeof a)[]) expect(a[k]).not.toBe(b[k]);
+  });
+});
+
+describe("filaTrasResolver", () => {
+  const ids = ["a", "b", "c"];
+
+  it("el foco pasa a la que queda en su lugar: la siguiente", () => {
+    expect(filaTrasResolver(ids, "a")).toBe("b");
+    expect(filaTrasResolver(ids, "b")).toBe("c");
+  });
+
+  it("si era la última, a la anterior; si era la única, a ninguna (la × de la hoja)", () => {
+    expect(filaTrasResolver(ids, "c")).toBe("b");
+    expect(filaTrasResolver(["a"], "a")).toBeNull();
+    expect(filaTrasResolver([], "a")).toBeNull();
+  });
+
+  it("una que ya no está en la lista no pierde el foco: va a la primera", () => {
+    expect(filaTrasResolver(ids, "x")).toBe("a");
+  });
+});

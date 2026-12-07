@@ -258,9 +258,27 @@ export const GUIA_PROD_ORDENES: Guia = {
       texto: "Cada orden lo dice a la vista, sin abrir nada y con su motivo en una línea: la entrega ya pasó, falta tela o avíos, o lleva días sin que nadie anote nada. Solo por esas tres causas. Una orden abierta que no pide nada dice «Va bien».",
     },
     {
+      id: "fallas",
+      ancla: "prod-ordenes.fallas",
+      opcional: true,
+      titulo: "Prendas que volvieron con falla",
+      texto: "Una tienda te devolvió prendas que salieron con falla. Esperan aquí y no se pueden enviar hasta que digas qué pasó con cada una. Solo aparece si hay alguna. «Revisar» abre la lista.",
+    },
+    {
+      id: "fallas-lista",
+      ancla: "prod-ordenes.fallas-lista",
+      opcional: true,
+      // Solo si hay prendas con falla: sin el aviso, no hay nada que abrir y el toque no espera ni avisa.
+      preparar: [{ tipo: "clic", ancla: "prod-ordenes.fallas-revisar", siEsta: true }],
+      titulo: "Qué pasó con cada una",
+      texto: "Cada prenda dice qué anotó la tienda. «Se arregló» la devuelve al almacén del Taller, lista para enviar; «Dar de baja» la saca como pérdida. Las dos piden confirmar y quién lo anota. En la demo no tocamos ninguna.",
+    },
+    {
       id: "borrador",
       ancla: "prod-ordenes.borrador",
       opcional: true,
+      // Cierra la lista de prendas con falla si el paso anterior la abrió (sin ella, no hay nada que cerrar).
+      preparar: [{ tipo: "escape" }],
       titulo: "Una orden a medias",
       texto: "Si armas una orden y sales sin abrirla, queda guardada en este computador: aquí dice de qué modelo era, cuántas prendas llevaba y hace cuánto. «Retomar» la arma otra vez como la dejaste; «Descartar» la suelta, con «Deshacer» a mano. No se guarda en la base.",
     },
@@ -435,7 +453,8 @@ export const GUIA_PROD_ORDENES: Guia = {
       texto: "Ya sabes leer la lista y armar una orden. Para repasarlo: Mi perfil ▸ Demo ▸ Órdenes de producción.",
     },
   ],
-  alSalir: [{ tipo: "clic", ancla: "prod-orden-nueva.cancelar", siEsta: true }],
+  // La lista de prendas con falla es una hoja (Escape la cierra); el formulario de Nueva orden no (se cierra con «Cancelar»).
+  alSalir: [{ tipo: "escape" }, { tipo: "clic", ancla: "prod-orden-nueva.cancelar", siEsta: true }],
 };
 
 // ---- La orden en su propia página (ADR-0400, actividad 3; vista D de la lámina) ----

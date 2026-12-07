@@ -96,3 +96,19 @@ Felipe se lleva: probado en local (31 casos en Postgres, con mutaciones; las pru
 completa sin rojos nuevos; toda la web en verde). En el navegador, con 20 prendas cosidas a 18, 10 enviadas a Lima a 30 y 4 vendidas a 150,
 «Venta interna» deja −72, el margen de las 6 que Lima no vendió, y CAYLA queda en sus ventas menos el costo real. Auditoría al milímetro sin
 hallazgos del cambio. Se pega con la 3b, en la misma ventana, después de publicar la web.
+
+## 2026-12-07 (Opción A, actividad 3d: la cuarentena del Taller)
+Qué hice: la prenda que una tienda devuelve al Taller por falla ya no entra a su almacén como una buena. Entra a la cuarentena del Taller, un
+lugar de su almacén que nace con la primera falla, con una fila por prenda. Nada la saca de ahí (ni una caja, ni una venta, ni un ajuste) hasta
+que alguien de Producción la marca «Se arregló» (vuelve al almacén del Taller con el mismo costo) o «Dar de baja» (sale como dañada que se botó,
+y la pérdida es del Taller, a lo que le costó). En Producción ▸ Órdenes, un aviso que solo aparece cuando hay algo que decidir abre la hoja
+«Prendas con falla»: la prenda, la tienda, la caja y lo que dijo la tienda. Migración `20261207171000`, ADR-0734 (decisiones 35 a 41).
+Por qué así: desde la 3c la falla vuelve al Taller y le resta la venta, pero entraba a su stock y la próxima caja podía llevarla otra vez a una
+tienda, con precio nuevo, sin que nadie la hubiera arreglado. La cuarentena es un lugar y no una marca en la prenda porque el stock por lugar ya
+existe: lo que está ahí no está en el almacén, y un solo candado en los movimientos frena todo lo que la saque sin pasar por una de las dos
+respuestas, venga de la pantalla que venga.
+Felipe se lleva: probado en local (42 casos en Postgres y 10 mutaciones; dos sesiones a la vez sobre la misma prenda dejan una sola salida; la
+lista completa, 547 pruebas, encontró dos huecos que se cerraron; las pruebas de la lógica de la pantalla). En el navegador, a 1440 y a 375 px:
+auditoría al milímetro sin hallazgos del cambio, la guía interactiva al día y el caos con la semilla 734 (22 ataques resistidos, ningún estado
+imposible). Queda una pregunta suya: si el mismo «Se arregló» llega dos veces a la vez, el segundo dice «ya se resolvió» en vez de lo ya hecho
+(la base queda bien). Se pega en la misma ventana que la 3c, que no va sin ella.

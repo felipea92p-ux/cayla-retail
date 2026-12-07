@@ -6,13 +6,14 @@
   y prueba `pnpm pruebas:venta-interna-taller`. La parte 3c («Devolver al Taller»: una falla vuelve al Taller y deshace su venta) también:
   migración `20261205003000_falla_vuelve_al_taller.sql` y prueba `pnpm pruebas:falla-vuelve-al-taller`. Ninguna está pegada en producción. Van
   con las migraciones de las 9 actividades, al final y en orden, después de integrar el PR #2098 (ver «Choque con el PR #2098»). La 3b no se pega
-  sola: va con la actividad 4, en la misma ventana (ver «Lo que no hace la 3b»). La parte 3d (la cuarentena del Taller, elegida por Felipe el
-  2026-12-05) está sin construir: va después de la actividad 4, y la 3c se pega con ella. Antes de la 4, las líneas del Balance (decisiones 29 y 30):
+  sola: va con la actividad 4, en la misma ventana (ver «Lo que no hace la 3b»). Antes de la 4, las líneas del Balance (decisiones 29 y 30):
   migración `20261205151000_lineas_del_balance.sql` y prueba `pnpm pruebas:lineas-del-balance`, también sin pegar. La actividad 4 (el consolidado
   quita el margen del Taller en las prendas que las tiendas no vendieron, decisiones 31 a 34) está construida y probada en local: migración
-  `20261205152000_margen_del_taller_sin_vender.sql` y prueba `pnpm pruebas:margen-sin-vender`, sin pegar.**
-- **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000` y
-  `20261205152000` (la de la actividad 4) (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
+  `20261205152000_margen_del_taller_sin_vender.sql` y prueba `pnpm pruebas:margen-sin-vender`, sin pegar. La parte 3d (la cuarentena del Taller,
+  elegida por Felipe el 2026-12-05, decisiones 35 a 41) también: migración `20261207171000_cuarentena_del_taller.sql`, prueba
+  `pnpm pruebas:cuarentena-del-taller` y su lista en Producción ▸ Órdenes, sin pegar. La 3c se pega con ella, en la misma ventana.**
+- **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000`,
+  `20261205152000` (la de la actividad 4) y `20261207171000` (la de la 3d) (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
   de ADR-0733: el costo real de lo que sale del Taller pasa a ser el costo del Taller.
 - **Complementa:** ADR-0188 (el orden de los candados), ADR-0298 (el costo atípico), ADR-0515 (corregir el costo de la última compra), ADR-0668 (el
@@ -481,6 +482,124 @@ de cero.
   dice CAYLA.
 - SE ROMPE SI una pantalla nueva arma la lista de sedes con `porSede` y espera que sume lo de CAYLA: le falta «Venta interna».
 
+## Las decisiones de la 3d: la cuarentena del Taller
+
+El problema: desde la 3c una prenda con falla vuelve al Taller y el Taller deja de tener esa venta. Pero al llegar entraba a su stock como
+cualquier prenda terminada: la próxima caja podía llevarla otra vez a una tienda, con precio nuevo, sin que nadie la hubiera arreglado. Y si no
+tenía arreglo, no había dónde decirlo. Felipe eligió el 2026-12-05 una cuarentena del Taller: la prenda no sale de ahí hasta que alguien de
+Producción diga «Se arregló» o la dé de baja (`20261207171000_cuarentena_del_taller.sql`).
+
+**35. Una tabla propia para las fallas del Taller, con una fila por prenda.**
+- DECIDÍ:
+  - `fallas_del_taller` anota cada prenda que entra a la cuarentena del Taller: la entrada de su caja, cuál es dentro de la caja («1 de 2») y,
+    al resolverse, su desenlace, la salida que lo hizo, la nota y quién firmó.
+  - La cuarentena es una sububicación «Cuarentena» del Taller, como la de cada tienda. Nace con la primera falla que llega
+    (`fn_cuarentena_del_taller`).
+- DESCARTÉ:
+  - Reusar Dañadas (`prendas_danadas`). Sus desenlaces son de una tienda (liquidar, donar, devolver al proveedor, sacar a arreglar afuera) y los
+    decide Existencias, no Producción. En el Taller, «Se arregló» y «No estaba dañada» llevan al almacén, que el Taller no tiene. Es el mismo
+    lugar y otro proceso: la tienda decide qué hace con una pérdida, y el Taller rehace o descarta su propio trabajo.
+  - Una fila con cantidad por caja. De tres que vuelven, una se arregla y dos no, y la fila tendría que partirse.
+- SE ROMPE SI:
+  - vuelve un lote entero en una caja: serían cien filas iguales que alguien resuelve de una en una. Hoy una caja de falla lleva una prenda
+    dañada de Dañadas, que casi siempre es una.
+  - el Taller tiene que recibir compras con prendas dañadas. Hoy no puede: la compra se rechaza, como antes de la 3d, cuando no tenía cuarentena.
+
+**36. La falla entra a la cuarentena por un disparador, no en cada puerta que recibe.**
+- DECIDÍ: `movimientos_falla_entra_a_la_cuarentena_del_taller` desvía a la cuarentena la entrada de una caja de falla a un Taller, y
+  `movimientos_falla_queda_anotada_en_el_taller` le crea sus filas. Las tres puertas que reciben (`confirmar_traslado`,
+  `cerrar_traslado_con_diferencia` y `fn_sobrante_viaja`) no cambian. Lo contado de más no es falla: entra al stock (ADR-0404).
+- DESCARTÉ ponerlo en las tres puertas. Una cuarta se lo saltaría, y `confirmar_traslado` ni lee la sububicación de la caja.
+- SE ROMPE SI una puerta nueva anota la recepción antes de insertar su entrada: el disparador la tomaría por lo contado de más, y la regla de la
+  decisión 37 rechazaría la recepción entera.
+
+**37. Una sola regla cuida todo lo que toca esa cuarentena, y se revisa al terminar la operación.**
+- DECIDÍ:
+  - `movimientos_cuarentena_del_taller_solo_fallas`, un disparador diferido: a la cuarentena del Taller solo entra una falla con sus filas, y
+    solo sale el desenlace de una de ellas. Ni una caja, ni un movimiento suelto, ni un ajuste. Que no se vende ni se aparta ya lo dicen las
+    guardas de toda cuarentena.
+  - Se revisa al final porque el desenlace anota su fila después de crear su movimiento.
+  - Su `when` pregunta al insertar si el movimiento toca la cuarentena de un Taller (`fn_es_cuarentena_de_taller`), y solo eso queda pendiente
+    de revisar.
+- DESCARTÉ:
+  - Una guarda por cada salida prohibida, como en las tiendas. Dejaba pasar un movimiento suelto con motivo de cuarentena
+    (`registrar_movimiento` acepta la sububicación y el motivo), y el estante y la lista se separaban sin que nadie lo viera.
+  - Filtrar solo por «tiene sububicación». Cada movimiento de una tienda dejaba la revisión pendiente, y un `alter table retail.movimientos` en
+    la misma operación fallaba («pending trigger events»). Lo hacen dos funciones que producción ya usa,
+    `corregir_proveedor_de_una_marca_y_unir_con_faltante` y `completar_lote_por_confirmar_por_marca`. Lo encontró la suite completa (ver «Cómo
+    se verifica»).
+- SE ROMPE SI:
+  - una función adelanta las restricciones diferidas (`set constraints … immediate`) entre el movimiento de un desenlace y su fila. Hoy ninguna
+    del camino lo hace.
+  - una función que apaga un disparador de `movimientos` también recibe o resuelve una falla del Taller en la misma operación. Hoy solo lo hacen
+    las dos de compras, que no tocan el Taller.
+
+**38. Resuelve quien ve Producción y opera el Taller, y firma quien lo hizo.**
+- DECIDÍ:
+  - `resolver_falla_del_taller` pide lo mismo que toda escritura de Producción (`fn_produccion_exigir_operar`): ver el módulo y operar ese
+    Taller (ser líder, o tenerlo como sede). Firma con `fn_actor_persona_id(true)`: el Taller exige responsable, así que firma quien se eligió en
+    el combo y está de turno.
+  - La lista (`fn_fallas_del_taller`) solo trae los Talleres que la cuenta puede leer, con la prenda, la tienda, el número de la caja y lo que
+    dijo la tienda.
+  - Lo decidí por el precedente de Felipe del 2026-12-04, «Todos los que usan Producción», sin volver a preguntarle.
+- DESCARTÉ Existencias, como en Dañadas. Es de las tiendas, y quien decide si una costura se rehace es el Taller.
+- SE ROMPE SI quien arregla en el Taller no tiene Producción en su rol: tiene que pedirle a otra persona que lo marque, y la firma dice quién
+  marcó, no quién cosió.
+
+**39. «Se arregló» vuelve al stock sin costo nuevo; «Dar de baja» es pérdida del Taller, a su costo.**
+- DECIDÍ:
+  - «Se arregló» mueve la prenda de la cuarentena a donde entra lo que llega al Taller. Su costo no cambia: arreglarla es trabajo del mes del
+    Taller.
+  - «Dar de baja» la saca como prenda dañada que se botó (`cuarentena_se_boto`, la misma salida que «Se botó» en Dañadas), a lo que le cuesta
+    al Taller. Pérdidas la cuenta como dañada, el estado de resultados le resta su costo al Taller y a CAYLA, y el balance lo explica.
+  - La nota es opcional en los dos: lo que tiene la prenda ya lo dijo la tienda.
+- DESCARTÉ:
+  - Cargarle la baja a la tienda. La 3c ya deshizo la venta, y la prenda volvió al costo del Taller.
+  - Sumarle el arreglo al costo de la prenda. No hay un dato de cuánto costó: el hilo y la hora de la costurera ya están en el mes del Taller.
+- SE ROMPE SI la falla resulta ser de la tienda (se manchó en el piso): igual la paga el Taller. Para eso la tienda tiene «Se botó» en Dañadas,
+  en vez de devolverla.
+
+**40. La misma prenda no se resuelve dos veces.**
+- DECIDÍ:
+  - La función toma el stock de la prenda en el Taller en el orden de siempre (`fn_bloquear_en_orden`, ADR-0190) y después el candado de la
+    fila. Quien llega segundo espera y recibe lo que hizo el primero: «Esta prenda ya se resolvió: se dio de baja. Recarga la pantalla.».
+  - Cada intento lleva su marca (`p_token`, `fn_intento_con_huella`): el mismo intento dos veces responde lo mismo, sin moverla otra vez. La
+    misma marca con otra nota se rechaza.
+  - Resuelta, la fila no cambia ni se borra (`fallas_del_taller_inmutable`).
+- DESCARTÉ mirar la marca después de tomar la fila, que respondería lo mismo también al intento repetido en el mismo instante. La 3c la mira
+  antes, y las dos funciones tienen que portarse igual.
+- SE ROMPE SI el mismo intento llega dos veces en el mismo instante (un doble toque que la pantalla no frenó): el segundo recibe «ya se
+  resolvió» en vez de su propia respuesta. No mueve nada dos veces. Es el mismo límite de la 3c, y la pantalla lo resuelve releyendo la lista.
+
+**41. La lista vive en Producción ▸ Órdenes, en un aviso que solo aparece cuando hay algo que decidir.**
+- DECIDÍ:
+  - Arriba de las órdenes va un aviso: «3 prendas volvieron con falla. No salen del Taller hasta revisarlas.», con «Revisar». Abre la
+    hoja «Prendas con falla». Cada prenda trae su miniatura, lo que anotó la tienda, de qué tienda volvió y cuál es dentro de su caja. Debajo
+    van dos botones, «Se arregló» y «Dar de baja» (`components/fallas-del-taller/FallasDelTaller.tsx`).
+  - Cada botón pide confirmar, con una nota opcional y quién lo anota. Quién lo anota se elige una vez por visita, no en cada prenda.
+  - La confirmación pregunta («¿Se arregló esta prenda?», «¿Dar de baja esta prenda?»), dice en una línea qué pasa («Vuelve al almacén del
+    Taller, lista para enviar.», «Sale del Taller como pérdida.») y su botón repite la acción, nunca «Sí». El lugar se dice «almacén del
+    Taller», como el botón que cierra una orden. Un error se dice dentro de ella, sobre los botones; un corte de red dice que reintentar no
+    lo duplica, porque la marca sigue a la nota. Al cerrarla, el foco vuelve a la lista: al botón que la abrió o, si la prenda se resolvió, a
+    la que queda en su lugar (ficha al milímetro, `docs/milimetro/fallas-del-taller.md`).
+  - Solo «Dar de baja» dice «No se puede deshacer». «Se arregló» tampoco se deshace, pero la prenda sigue en el Taller y, si la falla vuelve, la
+    tienda la devuelve otra vez.
+  - Está pensada para el teléfono (la gente del Taller usa el celular y no conoce el sistema). Los dos botones van bajo cada prenda: a 375 px
+    en mitades, y en escritorio alineados con el texto. Al abrir la confirmación, el cursor no salta a la nota, que abriría el teclado para
+    algo opcional.
+  - Cuando se resuelve la última, la hoja no desaparece bajo el dedo: dice «Listo: no queda ninguna por decidir.» y se cierra con su ×.
+  - Si la lista no se puede leer, un aviso lo dice, como las demás lecturas de Producción, y las órdenes se ven igual. Si la base todavía no
+    tiene la función (la web se publicó antes que el SQL), no hay lista y nada más cambia.
+  - Mientras se arma una «Nueva orden», los avisos de arriba se callan: ahí no se decide nada de esto.
+- DESCARTÉ:
+  - Una pantalla o un módulo nuevo. Un módulo es una entrada del menú (ADR-0306), y esto aparece de vez en cuando, dentro del trabajo de
+    Producción. Nadie busca una pantalla que casi siempre está vacía.
+  - Resolver con un toque, sin confirmar. «Dar de baja» saca la prenda como pérdida, y ninguna de las dos se deshace.
+  - Dañadas o Existencias, que son de las tiendas (decisión 38).
+- SE ROMPE SI:
+  - llegan decenas de fallas a la vez: la hoja es una lista sin filtros ni búsqueda. Hoy una caja de falla trae una o dos prendas (decisión 35).
+  - quien arregla no tiene Producción en su rol: no ve el aviso (decisión 38).
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -527,6 +646,16 @@ Desde la actividad 4:
 - Una fila de costo nueva sin su margen: la anota el disparador en la misma transacción, con la prenda bloqueada.
 - Leer o escribir el margen por fuera: RLS sin políticas, y `revoke` de la tabla, de sus funciones y del disparador.
 
+Desde la 3d:
+- Mandar a una tienda, vender, apartar o ajustar una falla sin resolver: de la cuarentena del Taller solo sale un desenlace
+  (`movimientos_cuarentena_del_taller_solo_fallas`).
+- Una prenda en el estante sin su fila en la lista, o al revés. La fila nace con la entrada, una por prenda y nunca más de las que entraron
+  (`fallas_del_taller_valida`). Sale con el movimiento que saca esa prenda de esa cuarentena, con el motivo de su desenlace
+  (`fallas_del_taller_inmutable`). Un movimiento resuelve una sola fila (índice único).
+- Resolver dos veces la misma prenda, o cambiar o borrar lo resuelto: `fallas_del_taller_inmutable`, con el candado de la fila.
+- Anotar como falla del Taller algo que no volvió por falla: la fila pide la entrada de la caja de una falla a la cuarentena de un Taller.
+- Leer o escribir `fallas_del_taller` por fuera: RLS sin políticas, y `revoke` de las funciones de adentro y de los disparadores.
+
 ## Lo que no hace
 
 - No pone precio ni ingreso del Taller: una caja pasa entre los dos costos a su costo, sin precio. Eso es la 3b.
@@ -554,7 +683,8 @@ Desde la actividad 4:
 - **No le pone Dañadas al Taller.** La prenda entra a su stock, para arreglarla y volver a mandarla, o darla de baja. En el Taller nada la
   distingue de una buena: en producción el Taller no tiene ningún lugar, ni cuarentena (2026-12-04), así que entra sin lugar, como todo su
   stock, y Dañadas no se puede usar ahí. Si el Taller la vuelve a mandar sin arreglar, la tienda la recibe y le paga su precio otra vez. Felipe
-  eligió una cuarentena del Taller (2026-12-05): la construye la 3d, y la 3c no se pega sin ella.
+  eligió una cuarentena del Taller (2026-12-05): la construyó la 3d (decisiones 35 a 41), y con ella la falla entra a esa cuarentena y no al
+  stock. La 3c no se pega sin ella.
 - **No deshace lo que no llegó.** Es merma del traslado en la tienda, como en toda caja.
 - **No devuelve lo que no se vende.** Es la actividad 7.
 - **No cambia el costo de tienda de las prendas que se quedan** (decisión 25).
@@ -578,6 +708,17 @@ Lo de abajo es lo principal; la lista entera, con su porqué, está en el encabe
   Taller la recibe a lo que le costó su caja. Si las cajas costaron distinto, CAYLA se mueve esa diferencia (1.40 en la prueba, por dos prendas
   de cajas a 18 y a 20.31) y vuelve al revés cuando la tienda vende las que le quedan. Quitarlo pediría costear por caja (capas).
 - **Redondeo:** el costo de tienda se guarda con 2 decimales y el margen con 6. El consolidado se puede correr un céntimo.
+
+## Lo que no hace la 3d
+
+- **No cobra ni descuenta el arreglo.** El hilo y la hora de la costurera son parte del mes del Taller (decisión 39).
+- **No devuelve la prenda a la tienda.** Arreglada, vuelve al stock del Taller y sale en una caja nueva, con su precio.
+- **«Se arregló» no se deshace.** Si fue un error, la prenda queda en el stock del Taller, y la tienda que la reciba la puede devolver otra vez.
+- **Existencias no dibuja la cuarentena del Taller.** El Taller no separa piso y almacén: su «dañado» queda vacío y su total ya no la cuenta. La
+  lista vive en Producción.
+- **No pasa a la cuarentena lo que un Taller recibió por falla antes de la 3d.** Se queda en su stock. En producción no hay nada así (la 3c no
+  está pegada), y moverlo sería justo lo que la regla rechaza.
+- **No le pone Dañadas al Taller** (decisión 35).
 
 ## Choque con el PR #2098 (ADR-0735)
 
@@ -790,6 +931,59 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - `/milimetro auditar`, a 1440 y 375 px, en claro y en oscuro: 0 graves, 0 medias y 0 leves del cambio
   (`docs/milimetro/auditorias/2026-12-07-margen-taller-sin-vender.md`).
 
+**La 3d: `pnpm pruebas:cuarentena-del-taller`, 42 casos en 10 bloques.** Cubren:
+- El Taller no tenía cuarentena y nace con la primera falla. Las 2 prendas de una caja entran a la cuarentena y no al stock, cada una con su fila
+  («1 de 2», «2 de 2»). La lista de Producción las muestra con la prenda, la tienda, el número de la caja y lo que dijo la tienda.
+- Nada más saca la falla ni mete otra cosa: ni una caja de 17 cuando hay 16 afuera, ni un movimiento suelto, un ajuste, un movimiento interno,
+  una caja directa desde la cuarentena o una venta. Las 16 de afuera sí viajan.
+- «Se arregló»: vuelve al stock, la fila queda firmada, el movimiento es interno, el costo no cambia y la prenda ya puede viajar.
+- «Dar de baja»: sale como dañada que se botó. El Taller pierde 18 (lo que le costó), CAYLA lo mismo, el balance lo explica y queda en la
+  actividad de Producción, sin montos.
+- El mismo intento dos veces responde lo mismo. Con otra nota se rechaza, y cada error tiene su frase.
+- La fila no cambia ni se borra, no nace de otra entrada ni dos veces, y un movimiento no resuelve dos filas.
+- Lo contado de más entra al stock y no es falla. Lo recibido con diferencia entra a la cuarentena por lo que llegó.
+- Los permisos. Sin Producción, 42501. En otra sede, 42501, y la lista no muestra el Taller. Sin responsable, 42501 con su frase. De turno en el
+  Taller y con su nombre en el combo, la resuelve y firma ella.
+- Nadie llama por fuera las funciones de adentro, la tabla tiene RLS sin políticas y la migración se pega dos veces.
+- Una caja que una tienda recibe no deja la regla pendiente: en la misma operación se apaga y se enciende el candado de movimientos.
+
+**Mutaciones de la 3d.** Con cada pieza deshecha, su caso sale en rojo, y la base vuelve a quedar igual (misma huella de funciones):
+- la regla sin revisar: bloque 2;
+- el desenlace sin su motivo: bloque 6;
+- la entrada que no se desvía a la cuarentena: 2 de 41 en verde;
+- una fila por caja en vez de una por prenda: bloques 1 y 6;
+- sin «ya se resolvió»: bloque 5;
+- sin el permiso de Producción: bloque 8;
+- la lista sin filtrar por Taller: bloque 8;
+- lo contado de más como falla: bloque 7;
+- sin la marca del intento: bloque 5;
+- la regla con el filtro ancho («tiene sububicación»): el caso 10, con «pending trigger events» (41 de 42).
+
+**La suite completa encontró dos huecos de la 3d** (547 pruebas en cuatro bases locales, 2026-12-07):
+- Con el filtro ancho de la regla (decisión 37) se caían 9 pruebas de otros módulos: bajar-en-mano, las tres de Frescura, club-avisos,
+  purgar-producto, eliminar-producto-con-historia y las dos de compras, `envio-sin-aviso` y `unir-recepcion-con-compra`. Con el filtro nuevo
+  pasan, y el caso 10 lo cuida.
+- `fallas_del_taller` cita a `movimientos` y no estaba clasificada en `pruebas:eliminar-producto-con-historia`. Frena el borrado, como
+  `vueltas_al_taller`: toda fila nace de una caja de falla, que ya lo frena.
+- Los demás rojos venían de las bases (datos guardados al probar en el navegador) o ya estaban rojos antes de la actividad 4 en este Postgres
+  local. En una base limpia pasan.
+
+**Concurrencia, con dos sesiones de verdad** (`psql`: la primera guarda a los 3 s y la segunda entra al segundo):
+- La misma prenda, «Dar de baja» y «Se arregló»: la segunda espera 2,0 s, recibe «Esta prenda ya se resolvió: se dio de baja. Recarga la
+  pantalla.» y hay una sola salida.
+- El mismo intento a la vez: la segunda recibe «ya se resolvió: se arregló», sin moverla otra vez (decisión 40).
+- Dos prendas distintas del mismo modelo: se esperan en el stock del Taller, y el stock termina igual al libro (17).
+
+**La 3d en la web** (2026-12-07; base local con 3 prendas en la cuarentena, cuenta de líder, sede Taller):
+- En Producción ▸ Órdenes, el aviso «3 prendas volvieron con falla» y su «Revisar» abren la hoja «Prendas con falla». Cada prenda lleva su
+  tienda, su caja, lo que dijo la tienda y sus dos botones. La confirmación pide una nota opcional, y la de «Dar de baja» avisa que no se
+  deshace. Visto a 1440 y a 375 px, y en oscuro.
+- `/milimetro auditar`: 0 graves, 0 medias y 0 leves del cambio (`docs/milimetro/auditorias/2026-12-07-cuarentena-del-taller.md`).
+- `/chaos`, semilla 734: 26 ataques del plan y 2 más. Resistieron 22, sin estados imposibles ni violaciones nuevas de las invariantes. El
+  foco que caía en la página al cancelar se arregló en la misma actividad. Abierto, de Felipe: el mismo intento a la vez (arriba) recibe
+  «ya se resolvió» en vez de lo ya hecho, y la pantalla muestra el aviso de éxito y el de error juntos.
+- La guía interactiva de Órdenes suma dos pasos («fallas» y «fallas-lista»); `guias:recorrer` pasa sus 27 pasos a 1440 y a 375 px.
+
 ## SQL para producción
 
 1. **El orden.**
@@ -827,7 +1021,7 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 1. **El orden.**
    - Va después de la 3b: reescribe enteras `fn_costo_cruza_al_entrar` y `fn_asientos_venta_interna`, que la 3b escribió.
    - Puede ir en la misma ventana que la 3b y la 4, o después. Mientras no esté pegada, nadie puede devolver una falla, y nada más cambia.
-   - No se pega sin la 3d (la cuarentena del Taller, sin construir): sin ella, la falla entra al stock del Taller como una prenda buena.
+   - No se pega sin la 3d (`20261207171000`, en la misma ventana): sin ella, la falla entra al stock del Taller como una prenda buena.
    - La web puede publicarse antes o después. Si se publica antes, Dañadas pregunta `fn_danadas_al_taller` y, sin la función, la lista sale sin el
      botón. Si la migración se pega antes, la web de hoy no conoce el botón y nadie la llama. La marca «Falla» de una caja se lee de su nota y no
      necesita la migración.
@@ -879,3 +1073,22 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 3. **Si después se vuelve a pegar** una migración anterior que reemplaza el estado de resultados, el Balance o el patrimonio, se pega esta otra vez
    al final. La 3b no hace falta: aborta entera sin cambiar nada, porque su ancla ya no está.
 4. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**La 3d (`20261207171000`, decisiones 35 a 41).**
+1. **El orden.**
+   - Va después de la actividad 4 (`20261205152000`) y en la misma ventana que la 3c (`20261205003000`), que no se pega sin ella. Lee la caja de
+     la falla que arma la 3c (`prendas_danadas.vuelta_item_id`).
+   - Se pega antes de publicar la web de este PR, como la 3c. Mientras la web de hoy siga publicada, no llega ninguna falla: el botón «Devolver
+     al Taller» es de esta web. Si la web se publica antes, la lista no aparece (la función no existe, PGRST202) y nada más cambia.
+2. **Una sola parte.**
+   - Una tabla nueva con dos disparadores (RLS encendido y sin políticas: solo la leen funciones `security definer`), funciones nuevas y tres
+     disparadores nuevos en `movimientos`. Los normales, con `create or replace trigger`. El diferido no lo admite, así que se crea solo si no
+     existe.
+   - Sin `alter` de tablas en uso, sin políticas y sin `drop trigger`. Crear los disparadores toma un candado corto sobre `movimientos`: una
+     venta espera ese momento. Lleva `lock_timeout = '3s'`: si dice «lock timeout», se repite.
+   - No reescribe ninguna función que ya exista ni mueve stock. Se puede pegar dos veces.
+   - `pnpm migraciones:partes-sin-deadlock` y `scripts/migraciones/sin-drop-trigger.mjs` pasan.
+3. **Antes de pegar**, preguntar a producción si algún Taller tiene una sububicación. El 2026-12-04 ninguno tenía, ni cuarentena. Si apareció
+   una «Cuarentena» en un Taller con stock adentro, la regla de la decisión 37 frena todo lo que la toque, hasta revisarla.
+4. **Si después se vuelve a pegar la 3c**, esta no hace falta: no reescribe nada de la 3c.
+5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

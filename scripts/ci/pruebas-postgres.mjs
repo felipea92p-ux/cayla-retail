@@ -2529,6 +2529,7 @@ export const PRUEBAS = [
   // (la tienda sale a lo que valía al salir, congelado); lo que no llegó es merma; anular la devuelve a Dañadas; permisos, la red del insert
   // directo y la migración que se pega dos veces. ROLLBACK (la carrera de dos fallas contra la misma caja se mide con commit, aparte).
   "pruebas:falla-vuelve-al-taller",
+  "pruebas:cuarentena-del-taller",
 
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
   // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la

@@ -1235,6 +1235,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `components/orden-produccion/AgregarColor.tsx` suma una; lo que viaja a las RPC no cambia, lo fija `lib/orden-carga-util.test.ts`). **A3:** la hoja mide 1080 px y su `<form>` es una rejilla de dos paneles; a la derecha, la ficha fija `components/orden-produccion/FichaOrden.tsx` (presentacional; textos en `lib/orden-ficha-reglas.ts`) con lo que cierra la orden debajo.** Entra el
   cualquier persona —líder o integrante— parada en una ubicación con `ubicacionTipo === "taller"` (`puedeVerProduccion`, en `lib/menu.ts` y re-exportada por `lib/produccion-menu.ts`;
   un líder que llega desde otra ubicación ve un aviso, ADR-0133 nota 2026-09-20).
+  **Desde ADR-0734 (3d, 2026-12-07) arriba de la lista van las prendas con falla que una tienda devolvió al Taller** (su cuarentena): `produccion/ordenes/page.tsx` →
+  `lib/fallas-del-taller.ts:getFallasDelTaller` (RPC de lectura `fn_fallas_del_taller`; si la base todavía no tiene la función, la lista sale vacía) →
+  `components/fallas-del-taller/FallasDelTaller.tsx` (el aviso, la hoja «Prendas con falla» y la confirmación «Se arregló» / «Dar de baja» de cada prenda; RPC
+  `resolver_falla_del_taller` con `p_token`) + `lib/fallas-del-taller-reglas.ts` (puro: la lectura, el nombre, la caja, la guía y qué hacer tras un error). Tabla
+  `fallas_del_taller` y candado `movimientos_cuarentena_del_taller_solo_fallas` (migración `20261207171000`).
 - `/ordenes-insumos` («Órdenes de insumos», ADR-0362 fase 7) **se retiró el 2026-11-25 (ADR-0702)**: 0 órdenes en producción. Las tablas `ordenes_insumo` y sus
   hijas quedan quietas; la web ya no puede llamar a sus funciones (`20261125231000`). `fn_ordenes_insumo_nos_debe` sigue (el aviso de faltantes de Facturas y Por
   pagar) y pasa a pedir el módulo Producción.

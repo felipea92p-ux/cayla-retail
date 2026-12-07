@@ -291,7 +291,10 @@ select pg_temp.cuadre() = :'cuadre0';
 select round(coalesce(sum(a.debe - a.haber), 0), 2) from retail.fn_asientos(${HOY}, ${HOY}, null) a
  where a.cuenta = '1699' and a.regla in ('venta_interna', 'vuelta_al_taller');
 select concat_ws('|', (select count(*) from retail.prendas_danadas pd where pd.ubicacion_id = :'taller' and pd.variante_id = :'a'),
-                      (select sum(s.cantidad) from retail.stock s where s.variante_id = :'a' and s.ubicacion_id = :'taller'));`);
+                      (select coalesce(sum(s.cantidad), 0) from retail.stock s left join retail.sububicaciones sb on sb.id = s.sububicacion_id
+                        where s.variante_id = :'a' and s.ubicacion_id = :'taller' and sb.tipo is distinct from 'cuarentena'),
+                      (select coalesce(sum(s.cantidad), 0) from retail.stock s join retail.sububicaciones sb on sb.id = s.sububicacion_id
+                        where s.variante_id = :'a' and s.ubicacion_id = :'taller' and sb.tipo = 'cuarentena'));`);
   const [lista, respuesta, caja, salida, deshace, antes, costos, asientos, descuadrados, er, bal, cuadre, cero1699, taller] = lineas(r);
   esperar("1. la prenda dañada que llegó del Taller con precio aparece para volver al Taller, y deja de aparecer cuando vuelve", r.ok && lista === "1|0", r);
   esperar("   «Devolver al Taller» responde la caja, su número y a qué Taller va", r.ok && respuesta === "false|1|t|t", r);
@@ -318,7 +321,11 @@ select concat_ws('|', (select count(*) from retail.prendas_danadas pd where pd.u
   esperar("   la 201 del diario baja 12 (−30 en Lima, +18 en el Taller), lo mismo que el stock valorizado: nada sin explicar", r.ok && bal === "-12.00|-12.00|0.00|0.00", r);
   esperar("   el cuadre de Ventas con Finanzas no ve la vuelta", r.ok && cuadre === "t", r);
   esperar("   la 1699 de CAYLA suma cero: lo que Lima le debía al Taller y lo que ya no le debe", r.ok && cero1699 === "0.00", r);
-  esperar("   el Taller no tiene Dañadas: la prenda entra a su stock (16 + 1)", r.ok && taller === "0|17", r);
+  esperar(
+    "   el Taller no tiene Dañadas: la prenda entra a su cuarentena (3d), no a su stock (16 fuera, 1 dentro), hasta que Producción la resuelve",
+    r.ok && taller === "0|16|1",
+    r,
+  );
 }
 
 // 2. Una falla de 2 que deshace dos cajas: la más nueva primero; vuelve a su promedio y el diario dice lo mismo que la existencia.
