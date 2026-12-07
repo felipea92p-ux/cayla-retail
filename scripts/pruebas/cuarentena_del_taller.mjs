@@ -14,8 +14,9 @@
  *      que no sea una falla; el estante y la lista siguen diciendo lo mismo;
  *   3. «Se arregló»: vuelve a su stock a su mismo costo, firma quien lo hizo, sale de la lista y ya se puede mandar;
  *   4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18); el diario y el balance lo explican; queda en la actividad;
- *   5. el mismo intento dos veces responde lo mismo; el token con otra nota se rechaza; otra vez la misma prenda, «ya se resolvió»; y los
- *      datos que faltan;
+ *   5. el mismo intento dos veces responde lo mismo, y la marca del intento se lee con la prenda ya tomada (el mismo intento que llega
+ *      mientras el primero guarda espera y recibe lo hecho); el token con otra nota se rechaza; otra vez la misma prenda, «ya se resolvió»;
+ *      y los datos que faltan;
  *   6. la fila no se toca: nace solo con la entrada de una falla y sin pasarse de las prendas, no se borra, no cambia, se resuelve una vez y
  *      con el movimiento que la saca;
  *   7. lo contado de más no es falla (entra al stock), y lo recibido con diferencia entra a la cuarentena por lo que llegó;
@@ -418,20 +419,30 @@ ${COMO_POSTGRES}select concat_ws('|', :'r1'::jsonb ->> 'ya_registrada', :'r2'::j
                  (:'r1'::jsonb ->> 'movimiento_id') = (:'r2'::jsonb ->> 'movimiento_id'));
 select :'errores';
 select count(*) from retail.movimientos m where m.sububicacion_id = :'cuar' and m.tipo <> 'entrada';
-select pg_temp.estante(:'a', :'taller');`);
-  const [repetido, errores, salidas, estante] = lineas(r);
+select pg_temp.estante(:'a', :'taller');
+-- La carrera de verdad necesita commit (ADR-0734, «Cómo se verifica la 3d»). Aquí se cuida el orden que la gana: la marca del intento se lee
+-- DESPUÉS de tomar la fila. Leída antes, el mismo intento que llega mientras el primero guarda no ve su marca y responde «ya se resolvió».
+select strpos(d, 'where x.id = p_id for update') between 1 and strpos(d, 'from retail.intentos_con_token i') - 1
+   and strpos(d, 'where x.id = p_id for update') < strpos(d, 'perform retail.fn_intento_con_huella(')
+  from (select pg_get_functiondef('retail.resolver_falla_del_taller(uuid, text, text, uuid)'::regprocedure) as d) x;`);
+  const [repetido, errores, salidas, estante, orden] = lineas(r);
   esperar("5. el mismo intento dos veces responde lo mismo: la segunda, como ya registrada y con el mismo movimiento", r.ok && repetido === "false|true|se_arreglo|t", r);
+  esperar(
+    "   la marca del intento se lee con la prenda ya tomada: el mismo intento que llega mientras el primero guarda espera y recibe lo hecho (decisión 40)",
+    r.ok && orden === "t",
+    r,
+  );
   esperar(
     "   el mismo token con otra nota se rechaza; otra vez la misma prenda, «ya se resolvió»; sin token, otro desenlace, nota larga o una que no existe, cada uno con su frase",
     r.ok &&
       errores ===
         [
           "P0001|token_reusado|Lo que mandas ahora no es lo que se mandó la primera vez. Revisa si el envío anterior se guardó antes de volver a intentar.",
-          "P0001|falla_del_taller_ya_resuelta|Esta prenda ya se resolvió: se arregló. Recarga la pantalla.",
+          "P0001|falla_del_taller_ya_resuelta|Esta prenda ya se resolvió: se arregló.",
           "P0001|falla_del_taller_sin_token|Falta la marca de este intento. Cierra la ventana y vuelve a abrirla.",
           "P0001|falla_del_taller_desenlace|Elige si la prenda se arregló o se da de baja.",
           "P0001|falla_del_taller_nota_larga|La nota va hasta 200 letras.",
-          "P0001|falla_del_taller_no_existe|Esa prenda ya no está en la lista. Recarga la pantalla.",
+          "P0001|falla_del_taller_no_existe|Esa prenda ya no está en la lista.",
         ].join(" / "),
     r,
   );

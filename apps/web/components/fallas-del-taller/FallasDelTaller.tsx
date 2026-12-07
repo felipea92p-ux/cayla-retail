@@ -226,6 +226,8 @@ function ConfirmarDesenlace({
   // El token sigue a lo que se manda (`marcaPara`): el mismo toque repetido tras un corte lleva el mismo token y la base devuelve lo que ya
   // guardó; con otra nota es otro intento. La base resuelve una prenda una sola vez, así que nada se anota dos veces.
   const marca = useRef<Marca | null>(null);
+  // Dos toques en el mismo instante, antes de que el botón alcance a decir «Guardando…», mandan un solo pedido (caos, 2026-12-07).
+  const enviando = useRef(false);
   const [nota, setNota] = useState("");
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -237,6 +239,16 @@ function ConfirmarDesenlace({
   const quieto = cargando || incierto;
 
   async function confirmar(cerrar: () => void) {
+    if (enviando.current) return;
+    enviando.current = true;
+    try {
+      await guardar(cerrar);
+    } finally {
+      enviando.current = false;
+    }
+  }
+
+  async function guardar(cerrar: () => void) {
     const notaLimpia = nota.trim() || null;
     marca.current = marcaPara(marca.current, huellaDe([falla.id, desenlace, notaLimpia]), () => crypto.randomUUID());
     setCargando(true);
@@ -251,7 +263,8 @@ function ConfirmarDesenlace({
       setIncierto(esRespuestaIncierta(fallo));
       if (esRespuestaIncierta(fallo)) return setError(TEXTO_INCIERTO);
       if (trasElError(fallo.hint) === "avisar") return setError(traducirError(fallo, textos.queSeIntenta));
-      // Ya estaba resuelta: por otra persona o por un envío anterior cuya respuesta se perdió. La base dice cómo quedó.
+      // La resolvió otra persona, o ya no está: la base dice cómo quedó y la lista se vuelve a leer. Un envío propio que se repite (se
+      // perdió la respuesta, o llegó dos veces) no cae aquí: la base devuelve lo que ya hizo, como un éxito.
       avisar.aviso(traducirError(fallo, textos.queSeIntenta), { detalle: nombre });
     } else {
       avisar.exito(textos.exito, { detalle: nombre });

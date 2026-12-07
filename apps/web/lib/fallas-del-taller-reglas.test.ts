@@ -124,8 +124,9 @@ describe("cómo se dice cada prenda", () => {
 });
 
 describe("después de responder la base", () => {
-  it("«ya se resolvió» vuelve a leer la lista; lo demás se avisa", () => {
+  it("«ya se resolvió» y «ya no está en la lista» vuelven a leer la lista (la base no pide recargar); lo demás se avisa", () => {
     expect(trasElError("falla_del_taller_ya_resuelta")).toBe("releer");
+    expect(trasElError("falla_del_taller_no_existe")).toBe("releer");
     expect(trasElError("responsable_requerido")).toBe("avisar");
     expect(trasElError(null)).toBe("avisar");
   });

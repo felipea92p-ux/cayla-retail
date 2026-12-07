@@ -357,27 +357,31 @@ begin
   -- La prenda y su Taller, sin candado (no cambian nunca): para saber qué bloquear y quién puede.
   f := (select x from retail.fallas_del_taller x where x.id = p_id);
   if f.id is null then
-    raise exception 'Esa prenda ya no está en la lista. Recarga la pantalla.' using hint = 'falla_del_taller_no_existe';
+    raise exception 'Esa prenda ya no está en la lista.' using hint = 'falla_del_taller_no_existe';
   end if;
   e := (select x from retail.movimientos x where x.id = f.movimiento_entrada_id);
   -- La resuelve quien ve Producción y opera ese Taller, como el precio del Taller (ADR-0534: sin validaciones del líder).
   perform retail.fn_produccion_exigir_operar(e.ubicacion_id);
 
-  -- El token sigue al contenido: el mismo token con otra prenda, otro desenlace u otra nota se rechaza; el mismo pedido repetido (se perdió
-  -- la respuesta) devuelve lo hecho, sin error.
-  v_repetido := exists (select 1 from retail.intentos_con_token i where i.operacion = 'resolver_falla_del_taller' and i.token = p_token);
-  perform retail.fn_intento_con_huella('resolver_falla_del_taller', p_token, md5(jsonb_build_array(p_id, p_desenlace, v_nota)::text));
-
   -- Candados en orden (ADR-0190): el stock de la prenda en el Taller, después la fila. Dos que la resuelven a la vez se esperan, y la segunda
   -- ve lo que hizo la primera.
   perform retail.fn_bloquear_en_orden(e.ubicacion_id, array[e.variante_id]);
   perform 1 from retail.fallas_del_taller x where x.id = p_id for update;
+
+  -- El token sigue al contenido: el mismo token con otra prenda, otro desenlace u otra nota se rechaza; el mismo pedido repetido (se perdió
+  -- la respuesta, o llegó dos veces) devuelve lo hecho, sin error. Su marca se mira con la fila ya tomada (decisión 40): si el mismo pedido
+  -- llega mientras el primero guarda, espera en el candado de arriba y aquí ya la ve. Mirada antes de los candados no la veía, y el segundo
+  -- recibía «ya se resolvió» por algo que él mismo pidió (caos, 2026-12-07).
+  v_repetido := exists (select 1 from retail.intentos_con_token i where i.operacion = 'resolver_falla_del_taller' and i.token = p_token);
+  perform retail.fn_intento_con_huella('resolver_falla_del_taller', p_token, md5(jsonb_build_array(p_id, p_desenlace, v_nota)::text));
+
   f := (select x from retail.fallas_del_taller x where x.id = p_id);
   if f.estado <> 'en_cuarentena' then
     if v_repetido then
       return jsonb_build_object('ya_registrada', true, 'id', f.id, 'estado', f.estado, 'movimiento_id', f.movimiento_salida_id);
     end if;
-    raise exception 'Esta prenda ya se resolvió: %. Recarga la pantalla.',
+    -- La resolvió otra persona: la pantalla cierra la confirmación y vuelve a leer la lista sola, así que no se pide recargar.
+    raise exception 'Esta prenda ya se resolvió: %.',
       case f.estado when 'se_arreglo' then 'se arregló' else 'se dio de baja' end
       using hint = 'falla_del_taller_ya_resuelta';
   end if;

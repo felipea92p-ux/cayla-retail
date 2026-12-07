@@ -128,12 +128,14 @@ export function cualDeLaCaja(f: Pick<FallaDelTaller, "unidad" | "de">): string |
 }
 
 /**
- * Qué hace la pantalla con un error de la base. «Ya se resolvió» (otra persona la resolvió antes, o el mismo toque llegó dos
- * veces) no es una falla de quien mira: la lista se vuelve a leer para que deje de ofrecer esa prenda. Lo demás se avisa y la
- * lista queda como estaba.
+ * Qué hace la pantalla con un error de la base. «Ya se resolvió» (otra persona la resolvió antes) y «ya no está en la lista» no
+ * son una falla de quien mira: la lista se vuelve a leer para que deje de ofrecer esa prenda, y por eso la base no pide recargar.
+ * El mismo toque que llega dos veces no es un error: la base devuelve lo que ya hizo. Lo demás se avisa y la lista queda como estaba.
  */
+const SE_RELEE_LA_LISTA = new Set(["falla_del_taller_ya_resuelta", "falla_del_taller_no_existe"]);
+
 export function trasElError(hint: string | null | undefined): "releer" | "avisar" {
-  return hint === "falla_del_taller_ya_resuelta" ? "releer" : "avisar";
+  return hint != null && SE_RELEE_LA_LISTA.has(hint) ? "releer" : "avisar";
 }
 
 /**

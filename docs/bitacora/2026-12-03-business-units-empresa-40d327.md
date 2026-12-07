@@ -107,8 +107,9 @@ Por qué así: desde la 3c la falla vuelve al Taller y le resta la venta, pero e
 tienda, con precio nuevo, sin que nadie la hubiera arreglado. La cuarentena es un lugar y no una marca en la prenda porque el stock por lugar ya
 existe: lo que está ahí no está en el almacén, y un solo candado en los movimientos frena todo lo que la saque sin pasar por una de las dos
 respuestas, venga de la pantalla que venga.
-Felipe se lleva: probado en local (42 casos en Postgres y 10 mutaciones; dos sesiones a la vez sobre la misma prenda dejan una sola salida; la
+Felipe se lleva: probado en local (43 casos en Postgres y 11 mutaciones; dos sesiones a la vez sobre la misma prenda dejan una sola salida; la
 lista completa, 547 pruebas, encontró dos huecos que se cerraron; las pruebas de la lógica de la pantalla). En el navegador, a 1440 y a 375 px:
 auditoría al milímetro sin hallazgos del cambio, la guía interactiva al día y el caos con la semilla 734 (22 ataques resistidos, ningún estado
-imposible). Queda una pregunta suya: si el mismo «Se arregló» llega dos veces a la vez, el segundo dice «ya se resolvió» en vez de lo ya hecho
-(la base queda bien). Se pega en la misma ventana que la 3c, que no va sin ella.
+imposible). El caos encontró que el mismo «Se arregló», llegado dos veces a la vez, decía «ya se resolvió» en vez de lo ya hecho (la base
+quedaba bien). Felipe pidió arreglarlo y quedó el mismo día: la base mira la marca con la prenda ya tomada, como la 3c, y la confirmación
+manda un solo pedido. Se pega en la misma ventana que la 3c, que no va sin ella.

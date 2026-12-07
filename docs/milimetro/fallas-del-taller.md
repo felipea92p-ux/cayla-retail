@@ -69,7 +69,7 @@ Lo que no está marcado como cambio ya está así en el borrador.
 | Éxito de la baja | **Cambio:** «Prenda dada de baja», con el detalle «Blusa Emma, negro, talla M». Hoy dice «Se dio de baja» | patrón 8: «<cosa> <participio>» |
 | Éxito del arreglo | **Cambio:** «Prenda arreglada», con el detalle «Blusa Emma, negro, talla M». Hoy dice «Volvió al almacén del Taller» | patrón 8; sin «almacén» |
 | Error al guardar | Va en la confirmación (ver Estados). Con corte de red: «Se cortó la conexión mientras se intentaba dar de baja la prenda: no podemos confirmar si llegó a guardarse. Antes de volver a intentarlo, revisa si ya aparece registrado.». En la del arreglo dice «anotar el arreglo». **Cambio:** hoy las dos dicen «anotar qué pasó con la prenda» | `traducirError` (`error-escritura.ts:844`), con un contexto por desenlace |
-| Ya la resolvió otra persona | «Esta prenda ya se resolvió: se dio de baja.» (o «se arregló.») | mensaje de la base (`20261207171000_cuarentena_del_taller.sql:380`), sin «Recarga la pantalla.» (cambio 12) |
+| Ya la resolvió otra persona | «Esta prenda ya se resolvió: se dio de baja.» (o «se arregló.») | mensaje de la base (`20261207171000_cuarentena_del_taller.sql:384`), sin «Recarga la pantalla.» (cambio 12) |
 | Falta quién | Bajo el combo: «Elige quién anota esto.» (`camposDeResolver`) | guía de foco |
 
 ### Espacio (de `/espacio`)
@@ -167,11 +167,12 @@ cabe en 1 línea a 375 (Medido). Ver P2.
 - Al pegar la 3d en producción, se corre `notify pgrst, 'reload schema';` y se mira que el aviso salga.
 
 **Con el doble toque y con la base caída.**
-- El doble toque lo frenan tres cosas: el botón se apaga mientras guarda, el loader tapa la pantalla y la base tiene la marca de intento
-  (decisión 40).
+- El doble toque lo frenan cuatro cosas: la confirmación manda un solo pedido aunque la toquen dos veces en el mismo instante, el botón se
+  apaga mientras guarda, el loader tapa la pantalla y la base mira la marca de intento con la prenda ya tomada (decisión 40).
 - Si la base no responde al leer, sale el aviso de `tolerar` y las órdenes se ven igual.
 - Si no responde al guardar, la hoja lo dice y no promete nada.
-- `/chaos` todavía no lo probó.
+- `/chaos` lo probó el 2026-12-07 (semilla 734). Dos toques en el mismo instante mandaban dos pedidos, y el segundo decía «ya se resolvió»
+  junto al éxito. Ese día se arregló: la confirmación manda uno solo, y el mismo intento que llega dos veces recibe lo hecho.
 
 ### Movimiento (de `/movimiento`)
 
@@ -242,8 +243,9 @@ Cada uno tiene su porqué en la sección de arriba; aquí van en orden y con su 
 10. **El aviso de fallas se esconde con «Nueva orden» abierta** y va a 12 px del aviso del borrador (`OrdenesLista.tsx:379`).
 11. **`confirmarAntesDeRepetir: true` sobra** (`:177`): ya es el comportamiento de siempre (`error-escritura.ts:829`).
 12. **Las frases de la base no piden recargar.** «Recarga la pantalla.» sobra en `falla_del_taller_no_existe` y en
-    `falla_del_taller_ya_resuelta` (`20261207171000_cuarentena_del_taller.sql:360` y `:380`), porque la lista se relee sola. Se cambia antes
+    `falla_del_taller_ya_resuelta` (`20261207171000_cuarentena_del_taller.sql:360` y `:384`), porque la lista se relee sola. Se cambia antes
     de pegar la migración, junto con su prueba (`scripts/pruebas/cuarentena_del_taller.mjs`) y con la decisión 40, que cita la frase.
+    Hecho el 2026-12-07, con el arreglo de la decisión 40.
 
 ### Lo que se queda del borrador
 

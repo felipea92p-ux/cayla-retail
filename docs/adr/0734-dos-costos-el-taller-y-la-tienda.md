@@ -562,14 +562,16 @@ Producción diga «Se arregló» o la dé de baja (`20261207171000_cuarentena_de
 **40. La misma prenda no se resuelve dos veces.**
 - DECIDÍ:
   - La función toma el stock de la prenda en el Taller en el orden de siempre (`fn_bloquear_en_orden`, ADR-0190) y después el candado de la
-    fila. Quien llega segundo espera y recibe lo que hizo el primero: «Esta prenda ya se resolvió: se dio de baja. Recarga la pantalla.».
-  - Cada intento lleva su marca (`p_token`, `fn_intento_con_huella`): el mismo intento dos veces responde lo mismo, sin moverla otra vez. La
-    misma marca con otra nota se rechaza.
+    fila. Quien llega segundo espera. Si es otra persona, recibe «Esta prenda ya se resolvió: se dio de baja.», y la pantalla vuelve a leer
+    la lista sola, así que no se le pide recargar.
+  - Cada intento lleva su marca (`p_token`, `fn_intento_con_huella`), y la marca se mira con la fila ya tomada. Así, el mismo intento dos
+    veces responde lo que ya se hizo, sin moverla otra vez, aunque el segundo llegue mientras el primero guarda. La misma marca con otra nota
+    se rechaza. La 3c ya lo hacía así: toma la prenda y después mira la marca (`devolver_danada_al_taller`).
   - Resuelta, la fila no cambia ni se borra (`fallas_del_taller_inmutable`).
-- DESCARTÉ mirar la marca después de tomar la fila, que respondería lo mismo también al intento repetido en el mismo instante. La 3c la mira
-  antes, y las dos funciones tienen que portarse igual.
-- SE ROMPE SI el mismo intento llega dos veces en el mismo instante (un doble toque que la pantalla no frenó): el segundo recibe «ya se
-  resolvió» en vez de su propia respuesta. No mueve nada dos veces. Es el mismo límite de la 3c, y la pantalla lo resuelve releyendo la lista.
+- DESCARTÉ mirar la marca antes de tomar la fila, como nació la 3d. El mismo intento que llegaba mientras el primero guardaba no la veía
+  todavía, y recibía «ya se resolvió» por algo que él mismo pidió. Lo encontró `/chaos` y Felipe pidió arreglarlo (2026-12-07).
+- SE ROMPE SI alguien limpia `intentos_con_token` sin mirar la fecha de cada marca (hoy nadie la limpia): un reintento de ese momento ya no
+  encuentra la suya y recibe «ya se resolvió» en vez de lo hecho. Tampoco así se mueve nada dos veces: lo frena el estado de la fila.
 
 **41. La lista vive en Producción ▸ Órdenes, en un aviso que solo aparece cuando hay algo que decidir.**
 - DECIDÍ:
@@ -931,7 +933,7 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - `/milimetro auditar`, a 1440 y 375 px, en claro y en oscuro: 0 graves, 0 medias y 0 leves del cambio
   (`docs/milimetro/auditorias/2026-12-07-margen-taller-sin-vender.md`).
 
-**La 3d: `pnpm pruebas:cuarentena-del-taller`, 42 casos en 10 bloques.** Cubren:
+**La 3d: `pnpm pruebas:cuarentena-del-taller`, 43 casos en 10 bloques.** Cubren:
 - El Taller no tenía cuarentena y nace con la primera falla. Las 2 prendas de una caja entran a la cuarentena y no al stock, cada una con su fila
   («1 de 2», «2 de 2»). La lista de Producción las muestra con la prenda, la tienda, el número de la caja y lo que dijo la tienda.
 - Nada más saca la falla ni mete otra cosa: ni una caja de 17 cuando hay 16 afuera, ni un movimiento suelto, un ajuste, un movimiento interno,
@@ -939,7 +941,8 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - «Se arregló»: vuelve al stock, la fila queda firmada, el movimiento es interno, el costo no cambia y la prenda ya puede viajar.
 - «Dar de baja»: sale como dañada que se botó. El Taller pierde 18 (lo que le costó), CAYLA lo mismo, el balance lo explica y queda en la
   actividad de Producción, sin montos.
-- El mismo intento dos veces responde lo mismo. Con otra nota se rechaza, y cada error tiene su frase.
+- El mismo intento dos veces responde lo mismo, y la marca se mira con la prenda ya tomada (decisión 40). Con otra nota se rechaza, y cada
+  error tiene su frase.
 - La fila no cambia ni se borra, no nace de otra entrada ni dos veces, y un movimiento no resuelve dos filas.
 - Lo contado de más entra al stock y no es falla. Lo recibido con diferencia entra a la cuarentena por lo que llegó.
 - Los permisos. Sin Producción, 42501. En otra sede, 42501, y la lista no muestra el Taller. Sin responsable, 42501 con su frase. De turno en el
@@ -957,6 +960,7 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - la lista sin filtrar por Taller: bloque 8;
 - lo contado de más como falla: bloque 7;
 - sin la marca del intento: bloque 5;
+- la marca mirada antes de los candados, como nació: el caso de la decisión 40, en el bloque 5;
 - la regla con el filtro ancho («tiene sububicación»): el caso 10, con «pending trigger events» (41 de 42).
 
 **La suite completa encontró dos huecos de la 3d** (547 pruebas en cuatro bases locales, 2026-12-07):
@@ -969,9 +973,10 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
   local. En una base limpia pasan.
 
 **Concurrencia, con dos sesiones de verdad** (`psql`: la primera guarda a los 3 s y la segunda entra al segundo):
-- La misma prenda, «Dar de baja» y «Se arregló»: la segunda espera 2,0 s, recibe «Esta prenda ya se resolvió: se dio de baja. Recarga la
-  pantalla.» y hay una sola salida.
-- El mismo intento a la vez: la segunda recibe «ya se resolvió: se arregló», sin moverla otra vez (decisión 40).
+- La misma prenda, dos personas a la vez: la segunda espera 2,0 s, recibe «Esta prenda ya se resolvió: se arregló.» y hay un solo movimiento.
+  Antes del arreglo de la decisión 40, con «Dar de baja» y «Se arregló», ya había una sola salida.
+- El mismo intento a la vez: la segunda espera 2,0 s y recibe lo que hizo la primera (`ya_registrada`, el mismo movimiento), sin moverla otra
+  vez. Diez a la vez con la misma marca: una la mueve, nueve reciben lo hecho y hay un solo movimiento (decisión 40).
 - Dos prendas distintas del mismo modelo: se esperan en el stock del Taller, y el stock termina igual al libro (17).
 
 **La 3d en la web** (2026-12-07; base local con 3 prendas en la cuarentena, cuenta de líder, sede Taller):
@@ -980,8 +985,10 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
   deshace. Visto a 1440 y a 375 px, y en oscuro.
 - `/milimetro auditar`: 0 graves, 0 medias y 0 leves del cambio (`docs/milimetro/auditorias/2026-12-07-cuarentena-del-taller.md`).
 - `/chaos`, semilla 734: 26 ataques del plan y 2 más. Resistieron 22, sin estados imposibles ni violaciones nuevas de las invariantes. El
-  foco que caía en la página al cancelar se arregló en la misma actividad. Abierto, de Felipe: el mismo intento a la vez (arriba) recibe
-  «ya se resolvió» en vez de lo ya hecho, y la pantalla muestra el aviso de éxito y el de error juntos.
+  foco que caía en la página al cancelar se arregló en la misma actividad. El mismo intento a la vez recibía «ya se resolvió» en vez de lo
+  ya hecho, y la pantalla mostraba el aviso de éxito y el de error juntos. Felipe pidió arreglarlo ese día: la base mira la marca con la
+  prenda tomada (decisión 40), y la confirmación manda un solo pedido aunque la toquen dos veces en el mismo instante. Repetido el ataque, sale un
+  pedido, ningún error y un movimiento.
 - La guía interactiva de Órdenes suma dos pasos («fallas» y «fallas-lista»); `guias:recorrer` pasa sus 27 pasos a 1440 y a 375 px.
 
 ## SQL para producción
