@@ -1,0 +1,4 @@
+## 2026-12-07 (El costo de una tanda deshecha vuelve a entrar: confirmado, con la prueba en rojo)
+Qué hice: probé en un Postgres desechable que, al deshacer una tanda de «Llevar al stock», el costo escrito queda guardado en el envío y vuelve a entrar: al llevar otra vez sin escribirlo y al cerrar el envío, que lo trae en su caja y se lo pone a todas las unidades. La prueba en rojo está en `scripts/pruebas/costo_descartado_al_deshacer.mjs`. No se tocó la base ni la pantalla.
+Por qué así: la migración espera la decisión de negocio (al deshacer, ¿vuelve el costo de antes o se queda para corregirlo?). En producción, solo leyendo, 13 de las 16 veces que se volvió a llevar se reusó sin escribirlo; no hay señal de que haya quedado un costo equivocado.
+Para decidir: la pantalla nueva de corregir cuenta con ese costo guardado. Si se borra sin pedirlo otra vez, en un envío sin guía la mercadería puede entrar sin costo.
