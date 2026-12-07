@@ -31,6 +31,7 @@ import type { SedeConValor } from "@/lib/valor-inventario-reglas";
 import { FRASE_DE_SIEMPRE, fraseDelResumen } from "@/lib/frase-resumen-reglas";
 import { conElRango, nombreDelAnterior, ventasPorFecha } from "@/lib/estados-periodo";
 import { alinearAvisoDeCaja, type FlujoProximo } from "@/lib/caja-proxima-reglas";
+import { hrefEscenarios } from "@/lib/flujo-caja-reglas";
 import { equilibrioMes, type FaltaDelMes } from "@/lib/equilibrio-mes-reglas";
 import type { Confianza as ConfianzaDatos } from "@/lib/finanzas-confianza";
 import type { Lectura } from "@/lib/resumen-finanzas";
@@ -499,7 +500,7 @@ function BloqueDecidir({ c }: { c: Contexto }) {
   const faltan = noRevisado(todo);
   const verReportes = c.acceso.lider || c.acceso.modulos.includes("reportes_financieros");
   const avisos = ordenarAvisos([
-    ...alinearAvisoDeCaja(avisosParaDecidir(todo, c.acceso), caja, verReportes ? "/finanzas/reportes/flujo#y-si" : null),
+    ...alinearAvisoDeCaja(avisosParaDecidir(todo, c.acceso), caja, verReportes ? hrefEscenarios() : null),
     ...campanas.flatMap((x) => avisoDeInversion(x, c.hoy, c.ajustes.conIgv) ?? []),
   ]);
   return (

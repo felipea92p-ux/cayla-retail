@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fixture from "./flujo-caja.fixture.json";
 import { leerFilaER, type FilaER } from "./resultados-reglas";
 import { ventaQueCubre } from "./ganamos-reglas";
+import { idDeAncla } from "./ancla-de-la-direccion";
 import {
   solesCentimos,
   PALANCAS_INICIALES,
@@ -16,6 +17,7 @@ import {
   etiquetaSemana,
   etiquetasEje,
   hayCambios,
+  hrefEscenarios,
   leerFlujoReal,
   leerProyeccion,
   leerSemanas,
@@ -335,6 +337,12 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
   it("arranca en la tienda a la que peor le fue", () => {
     expect(tiendaInicial(ER, [{ id: "t1" }, { id: "t2" }])).toBe("t2");
     expect(tiendaInicial([], [{ id: "t1" }])).toBe("t1");
+  });
+
+  // El enlace estaba escrito a mano en tres lugares: los dos avisos del Resumen que llevan al simulador y la caja del Resumen.
+  it("el enlace a «¿Y si…?» lleva a la página del Flujo, abierta en el simulador", () => {
+    expect(hrefEscenarios()).toBe("/finanzas/reportes/flujo#y-si");
+    expect(idDeAncla(new URL(hrefEscenarios(), "https://erp.local").hash)).toBe("y-si");
   });
 
   it("qué pasaría: la utilidad, la tienda, la caja contra el mínimo y el pago movido", () => {

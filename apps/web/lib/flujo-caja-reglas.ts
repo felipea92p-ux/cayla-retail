@@ -708,6 +708,11 @@ export function utilidadConCambios(
   return { unidades, cayla: { antes: suma("antes"), despues: suma("despues") } };
 }
 
+/** El enlace a «¿Y si…?»: la página del Flujo, abierta en el pliegue del simulador (`#y-si`; el servidor no ve el ancla, la lee el navegador). */
+export function hrefEscenarios(): string {
+  return "/finanzas/reportes/flujo#y-si";
+}
+
 /** La tienda que arranca elegida en Escenarios: la que peor le fue en el mes (el spike arranca en LIM, la que pierde). */
 export function tiendaInicial(filas: readonly FilaER[], tiendas: readonly { id: string }[]): string | null {
   const conResultado = filas.filter((f) => f.unidad === "tienda" && f.ubicacionId && tiendas.some((t) => t.id === f.ubicacionId));
