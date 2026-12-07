@@ -19,7 +19,8 @@
  * presupuesto, y reescribe el disparador que esta migración crea. Por eso deshacer los dos costos empieza por deshacer la 3b (lo último que
  * se pegó sale primero) y rehacerlos termina volviendo a pegarla: sin ella, el disparador volvería a recibir sin precio
  * (`_deshacer_20261204224000.mjs`). Las líneas del Balance (20261205151000) reemplazan enteros dos cuerpos que la 3a parcha: rehacer los dos
- * costos las deshace antes de volver a pegar la 3a (que si no, no encuentra su texto en `fn_bal_stock`) y las vuelve a pegar al final.
+ * costos las deshace antes de volver a pegar la 3a (que si no, no encuentra su texto en `fn_bal_stock`) y las vuelve a pegar al final. El
+ * margen sin vender (20261205152000, actividad 4) va arriba de todo: lo deshace y lo rehace la capa de la venta interna.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

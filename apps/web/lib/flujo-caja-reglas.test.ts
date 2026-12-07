@@ -311,6 +311,22 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
     expect(unaTienda.unidades.find((x) => x.unidad === "taller")!.despues).toBe(50);
   });
 
+  it("lo que resta «Venta interna» entra a CAYLA: el margen del Taller en prendas que TRU todavía no vende (ADR-0734, act. 4)", () => {
+    // El Taller le entregó 600 que le costaron 450; TRU vendió en 1,000 lo que le costó 540 (el 90 %). Lo que queda en TRU lleva 15 de
+    // margen del Taller: CAYLA cuenta 405 de costo (450 × 0,9), no 390.
+    const conMargen: FilaER[] = [
+      fila("t1", "tienda", "Tienda TRU", 1_000, 540, 0, 0, 200, 0, 0),
+      fila("tal", "taller", "Taller", 600, 450, 0, 0, 100, 0, 0),
+      fila(null, "venta_interna", "Venta interna", -600, -585, 0, 0, 0, 0, 0),
+      fila(null, "consolidado", "CAYLA", 1_000, 405, 0, 0, 300, 0, 0),
+    ];
+    expect(utilidadConCambios(conMargen, PALANCAS_INICIALES).cayla).toEqual({ antes: 295, despues: 295 }); // la fila CAYLA: 1,000 − 405 − 300
+    // Todas venden 10 % más y el Taller les entrega 10 % más: lo que queda sin vender también crece 10 %.
+    expect(utilidadConCambios(conMargen, con({ ventasTodas: 10 })).cayla).toEqual({ antes: 295, despues: 354.5 });
+    // Una sola tienda que vende más no le cambia nada al Taller ni a lo que resta.
+    expect(utilidadConCambios(conMargen, con({ tienda: "t1", ventasTienda: 10 })).cayla.despues).toBe(295 + 100 - 54);
+  });
+
   it("arranca en la tienda a la que peor le fue", () => {
     expect(tiendaInicial(ER, [{ id: "t1" }, { id: "t2" }])).toBe("t2");
     expect(tiendaInicial([], [{ id: "t1" }])).toBe("t1");

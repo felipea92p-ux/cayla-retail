@@ -780,6 +780,18 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `fn_bal_transito_lineas`. `fn_bal_stock` y `fn_bal_transito` solo las valorizan, cada sede a su costo. Las dos son internas (sin `execute`
   para las cuentas); las lee también el margen del Taller sin vender (actividad 4), con la lista de prendas (`p_variantes`), que pregunta el
   dueño de cada movimiento solo para esas prendas: 86 ms en vez de 8.7 s a una fecha de octubre.
+  **El margen del Taller sin vender (ADR-0734, actividad 4, decisiones 31 a 34; migración `20261205152000`, sin pegar):** cada fila de
+  `costo_historial` tiene en `margen_en_costo_tienda` el margen del Taller que hay en ese costo de tienda, promediado como el costo. Lo anota
+  `trg anota_margen` (AFTER INSERT en `costo_historial`: `fn_costo_historial_anota_margen` → `fn_margen_anotar`) en la misma transacción, y
+  `trg margen_inmutable` no deja cambiarlo ni borrarlo. `fn_margen_sin_vender_al(fecha)` suma el margen de lo que está en las tiendas y de lo que
+  viaja desde ellas (con `fn_bal_stock_lineas` y `fn_bal_transito_lineas`). `fn_estado_resultados` lo resta en la columna `venta_interna` (su
+  costo es −precio + el cambio del margen en el período), `fn_balance_general` en la línea `margen_taller` del activo, y `fn_patrimonio_cambios`
+  y `fn_patrimonio_en_fechas` en la ganancia. La tabla y las funciones no tienen `execute` para las cuentas, y el diario no cambia. En la web:
+  `margenSinVenderDe` y el grupo del margen en «De dónde sale» (`lib/resultados-reglas.ts`); la fila «Venta interna» al final de «Lo que dejó
+  cada sede» (`filasDeSedes` con `interna` y `queHizoVentaInterna`, `lib/ganamos-reglas.ts`), que no entra a `porSede` («ninguna sede
+  pierde»); las frases de «Te quedó» (`lib/estados-ganancias.ts`) y de «Ganaste» (`lib/estados-patrimonio.ts`); `MARGEN_TALLER` dentro de
+  «Mercadería y telas» del Balance (`lib/balance-reglas.ts`, `lib/vale-reglas.ts`); y Escenarios, que mueve «Venta interna» con la palanca de
+  ventas, como al Taller (`lib/flujo-caja-reglas.ts`).
 - `/inventario/cuadrar` (**Cuadrar el piso**, ADR-0328 decisión técnica 4 / actividad 3, 2026-10-04; **web y SQL en la rama
   `claude/inventario-cuadrar-el-piso`, sin pegar en producción**: `20261004200000` tablas → `20261004200050` Frescura →
   `20261004200070` Eliminar con historia → `20261004200100` funciones, antes de publicar la web; las funciones van al final y

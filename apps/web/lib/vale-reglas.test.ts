@@ -28,6 +28,13 @@ describe("gruposDelBalance (ADR-0585)", () => {
       ["mercaderia", 500],
     ]);
   });
+  it("el margen del Taller en prendas sin vender resta de la mercadería, también en los meses de venta (ADR-0734)", () => {
+    const x = gruposDelBalance([L("activo", "201", 1200), L("activo", "margen_taller", -120), L("activo", "2411", 300)]);
+    expect(x.map((y) => [y.clave, y.monto])).toEqual([["mercaderia", 1380]]);
+    // Lo que está para vender, a lo que le costó a CAYLA: 1200 − 120 (la tela de la 24 no se vende al costo del mes).
+    expect(medidores(x, 540).mercaderia).toBe(1080);
+    expect(medidores(x, 540).mesesDeMercaderia).toBe(2);
+  });
   it("cada lado en grupos que una tienda reconoce, y los dos lados pesan lo mismo", () => {
     expect(g.map((x) => [x.clave, x.monto])).toEqual([
       ["plata", 27450],

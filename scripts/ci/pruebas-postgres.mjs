@@ -2536,6 +2536,13 @@ export const PRUEBAS = [
   // solo las suyas (con su mutante); la migración se pega dos veces, se deshace y las capas viejas (la 3a, CLAURE) pasan por ella; nadie
   // ejecuta las líneas por fuera. ROLLBACK.
   "pruebas:lineas-del-balance",
+
+  // El margen del Taller en lo que las tiendas no vendieron (ADR-0734, act. 4): la caja del Taller deja en la tienda un margen por prenda
+  // que se promedia como el costo; «Venta interna» resta de CAYLA la venta y solo el costo de lo vendido; el Balance resta el margen de la
+  // mercadería y de las utilidades, el patrimonio de la ganancia; Taller + tiendas + «Venta interna» = ventas − costo real, al céntimo; lo
+  // que viaja entre tiendas lo lleva, el Taller no; deshacer una compra lo devuelve; cinco mutantes; el relleno = el disparador; el margen
+  // no se cambia ni se borra; nadie lo lee por fuera; la migración se pega dos veces, se deshace y las capas viejas pasan por ella. ROLLBACK.
+  "pruebas:margen-sin-vender",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

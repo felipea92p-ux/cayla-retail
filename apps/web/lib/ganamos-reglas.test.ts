@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./resumen-finanzas.fixture.json";
 import { filaDeVer, leerResumen } from "./resumen-finanzas-reglas";
-import { campanasSinFilas, campanasDelMes, cascadaGanamos, desvio, filasConMeta, filasDeSedes, metaDeVentas, metaParaDecir, NOTA_IGV_VENTAS, porSede, pptoDeLaSede, recomendacionesGanamos, ventaQueCubre } from "./ganamos-reglas";
+import { campanasSinFilas, campanasDelMes, cascadaGanamos, desvio, filaVentaInterna, filasConMeta, filasDeSedes, metaDeVentas, metaParaDecir, NOTA_IGV_VENTAS, porSede, pptoDeLaSede, queHizoVentaInterna, recomendacionesGanamos, ventaQueCubre } from "./ganamos-reglas";
 import { filasDeTramos } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { CampanaFila, FilaER } from "./resultados-reglas";
@@ -134,6 +134,12 @@ describe("las demás piezas", () => {
     // «Venta interna» (ADR-0734) no es una sede: no sale en la lista, aunque su fila venga del estado de resultados.
     expect(porSede([fila({ unidad: "venta_interna", nombre: "Venta interna", ubicacionId: null, ventas: -600, resultado: 0 }), fila({ unidad: "taller", ubicacionId: "u-tal", nombre: "Taller", resultado: 50 })]).map((x) => x.clave)).toEqual(["u-tal"]);
   });
+  it("filaVentaInterna: lo que «Venta interna» resta de CAYLA va como su propia fila, y no se dibuja si no resta nada (ADR-0734, act. 4)", () => {
+    // El Taller ganó 150 con su caja, y 25 de ese margen sigue en prendas que TRU no vende: las sedes suman 25 más que CAYLA.
+    expect(filaVentaInterna([fila({ unidad: "taller", ubicacionId: "u-tal", resultado: 150 }), fila({ unidad: "venta_interna", ubicacionId: null, ventas: -600, resultado: -25 })])).toEqual({ nombre: "Venta interna", valor: -25 });
+    expect(filaVentaInterna([fila({ unidad: "venta_interna", ubicacionId: null, ventas: -600, resultado: 0 })])).toBeNull();
+    expect(filaVentaInterna([fila({ unidad: "tienda", ubicacionId: "u-tru", resultado: 900 })])).toBeNull();
+  });
   it("ventaQueCubre: los gastos ÷ el margen por sol vendido", () => {
     expect(ventaQueCubre({ ventas: 12000, margen: 5700, resultado: -1450 })).toBe(15100);
     expect(ventaQueCubre({ ventas: 0, margen: 0, resultado: -100 })).toBeNull();
@@ -219,6 +225,31 @@ describe("la respuesta y lo de cada sede como en la maqueta (ADR-0585)", () => {
       ["Empresa", -900, "var(--color-sede-emp)"],
     ]);
     expect(f[0]).toMatchObject({ tipo: "total", href: "/finanzas/reportes?sede=u-tru" });
+  });
+  it("«Venta interna» cierra la cuenta al final, sin enlace: no es una sede (ADR-0734, act. 4)", () => {
+    const sedes = [
+      { clave: "u-tal", nombre: "Taller", color: "tal" as const, resultado: 120, ventas: 300, margen: 120 },
+      { clave: "u-lim", nombre: "Tienda Lima", color: "lim" as const, resultado: 248, ventas: 640, margen: 458 },
+    ];
+    const f = filasDeSedes(sedes, (c) => `/finanzas/reportes?sede=${c}`, { nombre: "Venta interna", valor: -72 });
+    expect(f.map((x) => [x.nombre, x.valor])).toEqual([
+      ["Lima", 248],
+      ["Taller", 120],
+      ["Venta interna", -72],
+    ]);
+    // Lo que suman las filas es lo que quedó en CAYLA: 248 + 120 − 72.
+    expect(f.reduce((a, x) => a + x.valor, 0)).toBe(296);
+    expect(f.at(-1)).toEqual({ clave: "venta_interna", nombre: "Venta interna", detalle: "Margen del Taller en prendas sin vender", valor: -72, tipo: "total", color: "var(--color-taupe)" });
+    expect(f.at(-1)).not.toHaveProperty("href");
+    // Sin lo que resta, la cascada es la de siempre.
+    expect(filasDeSedes(sedes, (c) => c, null)).toHaveLength(2);
+  });
+  it("queHizoVentaInterna: resta mientras las tiendas se llenan y suma cuando venden lo de antes", () => {
+    expect(queHizoVentaInterna(-72)).toEqual({ corto: "Margen del Taller en prendas sin vender", frase: "«Venta interna» quita el margen del Taller en lo que las tiendas aún no venden." });
+    expect(queHizoVentaInterna(30).corto).toBe("Margen del Taller en prendas ya vendidas");
+    expect(queHizoVentaInterna(30).frase).toContain("suma el margen del Taller");
+    // Una línea a la vista: ocho palabras o menos.
+    for (const v of [-72, 30]) expect(queHizoVentaInterna(v).corto.split(/\s+/).length).toBeLessThanOrEqual(8);
   });
 });
 

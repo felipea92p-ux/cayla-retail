@@ -311,8 +311,8 @@ select concat_ws('|', (select count(*) from retail.prendas_danadas pd where pd.u
   );
   esperar("   cada asiento cuadra solo, en su sede", r.ok && descuadrados === "0", r);
   esperar(
-    "   estado de resultados: el Taller vende 30 menos y le cuesta 18 menos; «Venta interna» resta 30 menos; CAYLA no cambia sus ventas",
-    r.ok && er === "T:-30.00:-18.00:0.00|venta_interna:30.00:30.00:0.00|consolidado:0.00:12.00:0.00",
+    "   estado de resultados: el Taller vende 30 menos y le cuesta 18 menos; «Venta interna» resta 30 y 18 menos (la falla se lleva su margen de 12, actividad 4): CAYLA no cambia",
+    r.ok && er === "T:-30.00:-18.00:0.00|venta_interna:30.00:18.00:0.00",
     r,
   );
   esperar("   la 201 del diario baja 12 (−30 en Lima, +18 en el Taller), lo mismo que el stock valorizado: nada sin explicar", r.ok && bal === "-12.00|-12.00|0.00|0.00", r);
@@ -365,8 +365,9 @@ select pg_temp.delta_bal(:'bal0'::jsonb, pg_temp.bal());`);
   );
   esperar("   cada asiento cuadra solo, en su sede", r.ok && descuadrados === "0", r);
   esperar(
-    "   estado de resultados: el Taller vende 66 menos y le cuesta 38.32 menos; Lima, 3.60 menos de costo; CAYLA no cambia sus ventas",
-    r.ok && er === "T:-66.00:-38.32:0.00|L:0.00:-3.60:0.00|venta_interna:66.00:66.00:0.00|consolidado:0.00:24.08:0.00",
+    "   estado de resultados: el Taller vende 66 menos y le cuesta 38.32 menos; Lima, 3.60 menos de costo; «Venta interna», 66 y 66 − 2 × 12.738 de margen promedio = 40.52; " +
+      "CAYLA no cambia sus ventas y su costo baja 1.40: el Taller las recibe a lo que le costaron (38.32) y salen de Lima a su costo real promedio (2 × 18.46)",
+    r.ok && er === "T:-66.00:-38.32:0.00|L:0.00:-3.60:0.00|venta_interna:66.00:40.52:0.00|consolidado:0.00:-1.40:0.00",
     r,
   );
   esperar("   el balance lo explica: la 201 baja 24.08, el stock 24.21 y los 0.13 son el redondeo del promedio del Taller", r.ok && bal === "-24.08|-24.21|0.13|0.00", r);
@@ -451,8 +452,9 @@ select x.queda from retail.fn_ventas_internas_por_devolver(:'lima', :'a') x;`);
     r,
   );
   esperar(
-    "   la que no llegó es merma del traslado en Lima, a lo que valía en ella (30)",
-    r.ok && er === "T:-30.00:-18.00:0.00|L:0.00:0.00:30.00|venta_interna:30.00:30.00:0.00|consolidado:0.00:12.00:30.00",
+    "   la que no llegó es merma del traslado en Lima, a lo que valía en ella (30); las dos se llevan su margen (2 × 9.60) y CAYLA pierde 22.80: " +
+      "la merma a su costo real promedio (30 − 9.60) y los 2.40 que la que volvió vale en el Taller (18) por debajo de ese promedio",
+    r.ok && er === "T:-30.00:-18.00:0.00|L:0.00:0.00:30.00|venta_interna:30.00:10.80:0.00|consolidado:0.00:-7.20:30.00",
     r,
   );
   esperar("   el balance sigue cuadrando: la 201 y el stock bajan 42 (−60 en Lima, +18 en el Taller)", r.ok && bal === "-42.00|-42.00|0.00|0.00", r);

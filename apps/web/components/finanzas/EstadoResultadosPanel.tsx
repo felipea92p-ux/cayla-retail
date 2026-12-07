@@ -18,6 +18,7 @@ import {
   fuentesDe,
   leerLineaDiario,
   leerVerER,
+  margenSinVenderDe,
   mesNombre,
   NOTA_MES_CERRADO,
   nombreCorto,
@@ -99,6 +100,8 @@ export function EstadoResultadosPanel({
 
   const ver = leerVerER(verParam, filas, veTodo, sedeActual);
   const columnas = useMemo(() => columnasER(filas, ver), [filas, ver]);
+  // Lo que cambió el margen del Taller sin vender (ADR-0734, act. 4): «De dónde sale» lo muestra en el costo de «Venta interna» y de CAYLA.
+  const margenSinVender = useMemo(() => margenSinVenderDe(filas), [filas]);
   const conceptos = useMemo(() => conceptosER(columnas), [columnas]);
   const previas = useMemo(() => new Map((anteriores ?? []).map((f) => [claveUnidad(f), f])), [anteriores]);
   const enCurso = mes === mesDe(hoy);
@@ -171,7 +174,7 @@ export function EstadoResultadosPanel({
                       <tr key={`${k.clave}-pct`} className="fin-eerr-pct">
                         <td />
                         {columnas.map((c) => {
-                          // «Venta interna» no tiene margen propio (siempre cero): un porcentaje sobre una venta que resta no dice nada.
+                          // «Venta interna» no es un lugar: un porcentaje sobre una venta que resta no dice nada.
                           const p = c.unidad === "venta_interna" ? null : porcentaje(k.valor(c), ventasDe(c));
                           return (
                             <td key={claveUnidad(c)} className={c.unidad === "consolidado" ? "fin-eerr-cons" : undefined}>
@@ -227,7 +230,7 @@ export function EstadoResultadosPanel({
       {veTodo ? (
         <div {...entra(2, "fin-dos-col")} data-guia="fin-resultados.notas">
           <div className="nota-cayla">
-            <b>El Taller les vende a las tiendas</b>: cada caja con precio que una tienda recibe es su venta, y ese precio es el costo de la tienda. <b>«Venta interna»</b> resta esa venta: CAYLA no se vende a sí misma.
+            <b>El Taller les vende a las tiendas</b>: cada caja con precio que una tienda recibe es su venta, y ese precio es el costo de la tienda. <b>«Venta interna»</b> resta esa venta y el margen del Taller en lo que las tiendas aún no venden: CAYLA no se vende a sí misma.
           </div>
           <div className="nota-cayla">
             <b>«De la empresa»</b>: lo que no es de ninguna tienda. Incluye a quienes trabajan en la central y en la Oficina Trujillo (con sus practicantes), más contador, publicidad, software y oficina. No se reparten entre tiendas.
@@ -239,7 +242,7 @@ export function EstadoResultadosPanel({
         </div>
       )}
 
-      {origen && <OrigenCifra origen={origen} desde={desde} hasta={hasta} titulo={titulo} onCerrar={() => setOrigen(null)} />}
+      {origen && <OrigenCifra origen={origen} desde={desde} hasta={hasta} titulo={titulo} margenSinVender={margenSinVender} onCerrar={() => setOrigen(null)} />}
     </div>
   );
 }
@@ -268,7 +271,7 @@ function Celda({
   const v = k.valor(c);
   const cons = c.unidad === "consolidado" ? "fin-eerr-cons" : "";
   // Como el spike: una línea en cero, o el margen de quien no vende, es «—» (no «S/ 0»). «Venta interna» solo mueve la venta y el costo: su
-  // margen y su utilidad son siempre cero, y también van con «—».
+  // margen y su utilidad son lo que cambió el margen del Taller sin vender (act. 4), y cuando no cambió también van con «—».
   if ((k.tipo === "linea" || (k.tipo === "sub" && c.ventas === 0) || c.unidad === "venta_interna") && Math.round(v) === 0) {
     return <td className={`${cons} fin-eerr-vacia`}>—</td>;
   }
@@ -303,7 +306,21 @@ function Celda({
 }
 
 /** «De dónde sale»: las líneas del diario detrás de una cifra, agrupadas por la operación que las generó. */
-function OrigenCifra({ origen: { concepto: k, columna: c }, desde, hasta, titulo, onCerrar }: { origen: Origen; desde: string; hasta: string; titulo: string; onCerrar: () => void }) {
+function OrigenCifra({
+  origen: { concepto: k, columna: c },
+  desde,
+  hasta,
+  titulo,
+  margenSinVender,
+  onCerrar,
+}: {
+  origen: Origen;
+  desde: string;
+  hasta: string;
+  titulo: string;
+  margenSinVender: number;
+  onCerrar: () => void;
+}) {
   const [lineas, setLineas] = useState<LineaDiario[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -320,7 +337,7 @@ function OrigenCifra({ origen: { concepto: k, columna: c }, desde, hasta, titulo
     };
   }, [desde, hasta, c.ubicacionId]);
 
-  const o = lineas ? origenDeCifra(lineas, k.cuentas, claveUnidad(c)) : null;
+  const o = lineas ? origenDeCifra(lineas, k.cuentas, claveUnidad(c), { margenSinVender }) : null;
   const fuentes = fuentesDe(k.clave, c.unidad);
   return (
     <Modal conCerrar
@@ -359,7 +376,8 @@ function OrigenCifra({ origen: { concepto: k, columna: c }, desde, hasta, titulo
       {o && o.porRegla.length > 0 && (
         <ListaDatos
           filas={o.porRegla.map((g) => ({
-            dato: `${g.texto} · ${g.n} ${g.n === 1 ? "línea" : "líneas"}`,
+            // El margen del Taller sin vender no tiene líneas (lo calcula la base): solo su nombre. Lo demás, con cuántas líneas suma (ADR-0716: entre paréntesis).
+            dato: g.n > 0 ? `${g.texto} (${g.n} ${g.n === 1 ? "línea" : "líneas"})` : g.texto,
             valor: solesER(g.monto),
           }))}
         />

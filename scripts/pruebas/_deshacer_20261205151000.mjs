@@ -11,9 +11,10 @@
  *   · `REHACER_LINEAS` vuelve a pegar 20261205151000 entera (se puede pegar dos veces).
  * `PEGAR_DE_NUEVO_LINEAS(migracion)` envuelve un pegado viejo con las dos.
  *
- * Es la capa de arriba de las de ADR-0734: deshacer la venta interna (`_deshacer_20261204224000.mjs`) empieza por deshacer esta, rehacerla
- * termina volviendo a pegarla, y rehacer los dos costos (`_deshacer_20261204202000.mjs`) la deshace antes de volver a pegar la 3a. En una rama
- * sin 20261205151000 no hace nada.
+ * Va encima de la 3a, la 3b y la 3c: deshacer la venta interna (`_deshacer_20261204224000.mjs`) empieza por deshacer esta, rehacerla
+ * termina volviendo a pegarla, y rehacer los dos costos (`_deshacer_20261204202000.mjs`) la deshace antes de volver a pegar la 3a. El margen
+ * sin vender (20261205152000, actividad 4) va encima y lee las funciones de líneas, que esta capa no deshace. En una rama sin 20261205151000 no
+ * hace nada.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

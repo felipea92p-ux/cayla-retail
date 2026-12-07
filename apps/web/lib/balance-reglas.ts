@@ -405,6 +405,11 @@ export function nombreLinea(l: Pick<LineaBalance, "cuenta" | "nombre" | "seccion
 /** Las dos líneas calculadas del Balance (ADR-0636): lo que la compradora ya pagó y el libro todavía no ve. No son cuentas del plan. */
 export const MERCADERIA_PAGADA = "mercaderia_pagada";
 export const MERCADERIA_PAGADA_IGV = "mercaderia_pagada_igv";
+/**
+ * La línea calculada del margen del Taller (ADR-0734, act. 4): la 201 de una tienda vale lo que le pagó al Taller, y para CAYLA esa prenda
+ * vale lo que costó hacerla. Resta la diferencia de las prendas que las tiendas todavía no venden. Tampoco es cuenta del plan.
+ */
+export const MARGEN_TALLER = "margen_taller";
 const compras = (k: number) => (k === 1 ? "1 compra" : `${k} compras`);
 /** «Mercadería pagada, en camino (35 compras)»: dice dónde está, porque ese es el paso que falta (cerrar el conteo o completar el papel). */
 function nombreMercaderiaPagada(detalle: Fila | undefined): string {
@@ -422,7 +427,7 @@ export function nombreDeCuenta(cuenta: string, nombre: string): string {
   return NOMBRE_LINEA[cuenta] ?? nombre;
 }
 
-/** El código que se muestra a la izquierda. El resultado del mes y la mercadería pagada (ADR-0636) no son cuentas del plan: van sin código. */
+/** El código que se muestra a la izquierda. El resultado del mes, la mercadería pagada (ADR-0636) y el margen del Taller (ADR-0734) no son cuentas del plan: van sin código. */
 export const cuentaLinea = (l: Pick<LineaBalance, "cuenta">) => (/^\d+$/.test(l.cuenta) ? l.cuenta : "");
 
 

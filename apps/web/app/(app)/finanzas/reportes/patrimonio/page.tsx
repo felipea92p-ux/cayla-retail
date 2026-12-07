@@ -10,6 +10,7 @@ import { textoDeVerMas } from "@/lib/estados-partes";
 import { getParametrosFinanzas } from "@/lib/configuracion";
 import { getEstadoResultados } from "@/lib/resultados";
 import { esLugar } from "@/lib/resultados-reglas";
+import { filaVentaInterna } from "@/lib/ganamos-reglas";
 import { getConciliacion } from "@/lib/balance";
 import { avisoBalanceSinCuadrar } from "@/lib/balance-reglas";
 import { empiezaAntesDelArranque, recomendacionesTuyo, tieneExtremos } from "@/lib/patrimonio-reglas";
@@ -58,9 +59,11 @@ export default async function PatrimonioPage({ searchParams }: { searchParams: P
   // Antes del punto de partida no hay puente que dibujar ni nada que recomendar: «empezaste con 0 y hay tanto sin explicar» sería falso (tarea 20).
   const antesDelArranque = empiezaAntesDelArranque(datos, desde);
   const recomendaciones = antesDelArranque ? [] : recomendacionesTuyo({ datos, href, sueldosEstimados });
+  // Y lo que «Venta interna» resta (ADR-0734, act. 4: el margen del Taller en lo que las tiendas aún no venden), o las sedes sumarían de más.
+  const interna = er.falla ? null : filaVentaInterna(er.datos);
   const porSede = er.falla
     ? []
-    : er.datos.filter(esLugar).map((f) => ({ nombre: f.unidad === "empresa" ? "Empresa" : nombreCortoSede(f.nombre), valor: f.resultado + f.planillaEstimada }));
+    : [...er.datos.filter(esLugar).map((f) => ({ nombre: f.unidad === "empresa" ? "Empresa" : nombreCortoSede(f.nombre), valor: f.resultado + f.planillaEstimada })), ...(interna ? [interna] : [])];
 
   return (
     <div className="space-y-4">
@@ -89,7 +92,7 @@ export default async function PatrimonioPage({ searchParams }: { searchParams: P
         {(() => {
           const comparadasLeidas = comparadas.map((c) => ({ etiqueta: c.etiqueta, datos: c.lectura.falla || empiezaAntesDelArranque(c.lectura.datos, c.desde) ? null : c.lectura.datos }));
           const etiquetaActual = etiquetaDelPeriodo(periodo);
-          const partes = partesDelPatrimonio({ datos, comparadas: comparadasLeidas, etiquetaActual, periodo, porSede });
+          const partes = partesDelPatrimonio({ datos, comparadas: comparadasLeidas, etiquetaActual, periodo, porSede, ventaInterna: interna?.valor ?? null });
           return (
             <EstadoEnInforme
               nombre={`Lo tuyo · ${periodo.titulo}`}

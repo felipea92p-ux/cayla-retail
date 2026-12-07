@@ -8,7 +8,9 @@
   con las migraciones de las 9 actividades, al final y en orden, después de integrar el PR #2098 (ver «Choque con el PR #2098»). La 3b no se pega
   sola: va con la actividad 4, en la misma ventana (ver «Lo que no hace la 3b»). La parte 3d (la cuarentena del Taller, elegida por Felipe el
   2026-12-05) está sin construir: va después de la actividad 4, y la 3c se pega con ella. Antes de la 4, las líneas del Balance (decisiones 29 y 30):
-  migración `20261205151000_lineas_del_balance.sql` y prueba `pnpm pruebas:lineas-del-balance`, también sin pegar.**
+  migración `20261205151000_lineas_del_balance.sql` y prueba `pnpm pruebas:lineas-del-balance`, también sin pegar. La actividad 4 (el consolidado
+  quita el margen del Taller en las prendas que las tiendas no vendieron, decisiones 31 a 34) está construida y probada en local: migración
+  `20261205152000_margen_del_taller_sin_vender.sql` y prueba `pnpm pruebas:margen-sin-vender`, sin pegar.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000` y
   `20261205152000` (la de la actividad 4) (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
@@ -422,6 +424,63 @@ sumada por sede y en soles, no por prenda.
 - Lo que no arregla: el Balance a una fecha pasada sigue pidiendo la cuenta entera, y paga esos 8.7 s hoy, desde antes de esta migración (la
   parte de CLAURE, `20261028212000`). Es otro arreglo, con su propia tarea.
 
+## Las decisiones de la actividad 4: el margen del Taller en prendas sin vender
+
+El problema: desde la 3b una tienda recibe la prenda del Taller a su precio, y el Taller registra esa venta. «Venta interna» le quitaba a CAYLA esa
+venta y el mismo monto del costo, y eso solo vale para lo que la tienda ya vendió. Lo que sigue en el estante vale, en los libros de la tienda, al
+precio del Taller. Lleva adentro una ganancia del Taller que CAYLA todavía no gana, porque nadie de afuera pagó por esa prenda. El estado de
+resultados de CAYLA la contaba como ganancia, y el Balance, como mercadería. Un ejemplo: el Taller cose 20 a S/ 18 y le manda 10 a Lima a S/ 30.
+Antes de que Lima venda una sola, CAYLA mostraba S/ 120 de ganancia. Cuando Lima vende 4, su costo real es 4 × 18 = 72, y CAYLA mostraba un costo
+de cero.
+
+**31. El margen se anota cuando cambia el costo, en una tabla que solo agrega filas (`20261205152000_margen_del_taller_sin_vender.sql`).**
+- DECIDÍ:
+  - `margen_en_costo_tienda` guarda, junto a cada fila del historial de costo de tienda, la parte de ese costo que es margen del Taller. La
+    escribe el disparador `anota_margen` en la misma transacción que la fila de costo, con la prenda bloqueada.
+  - Se promedia igual que el costo. Una caja del Taller con precio suma su cantidad por (precio − lo que le costó al Taller); una compra suma cero.
+    Una reversión de una entrada deja el margen de antes. Una entrada al Taller no lo cambia, salvo si afuera no quedaba nada: entonces es cero,
+    como el costo del Taller.
+  - `fn_margen_sin_vender_al(fecha)` dice cuánto vale ese margen al cierre de un día, en lo que las tiendas tienen y en lo que viaja desde una
+    tienda. Usa las cantidades del Balance (`fn_bal_stock_lineas` y `fn_bal_transito_lineas`, decisión 29). Lo que está en el Taller, o viaja
+    desde él, no lleva margen.
+  - El relleno de la migración anota lo que ya pasó, en orden y con la misma regla.
+- DESCARTÉ calcularlo al leer, recorriendo el historial de costo desde el principio. Cada estado de resultados y cada Balance lo recorrería entero,
+  y «Cambios en el patrimonio» de 24 meses, 25 veces. El historial crece unas 1.3 mil filas al mes.
+- SE ROMPE SI algo cambia el costo de tienda sin dejar una fila en `costo_historial` (un `update variantes set costo` suelto): el margen no se
+  entera. Hoy solo lo hace `fusionar_productos` (ver «Lo que no hace la actividad 4»).
+
+**32. Un solo margen por prenda, promediado como su costo de tienda.**
+- DECIDÍ un margen por talla y color, como el costo de tienda, que es uno para todas las tiendas (3a).
+- DESCARTÉ un margen por sede o por caja (capas). No cuadraría con el costo promediado que usan los libros, y el Balance restaría algo que la 201 no
+  tiene.
+- SE ROMPE SI las tiendas pasan a tener costos distintos de la misma prenda.
+
+**33. Se quita en la columna «Venta interna» y en una línea del Balance, sin asiento.**
+- DECIDÍ:
+  - En el estado de resultados, el costo de «Venta interna» es la venta interna menos lo que creció el margen sin vender en esas fechas. Su
+    resultado es lo que cambió ese margen, y CAYLA sigue siendo la suma de sus columnas. Solo lo ve quien ve todo.
+  - En el Balance, la línea «Margen del Taller en prendas sin vender», negativa y junto a la mercadería, sale solo si hay margen. Lo de los meses
+    anteriores sale de las utilidades acumuladas, y lo del mes, del resultado del mes. El Balance sigue cuadrando.
+  - En «Cambios en el patrimonio», lo tuyo y la ganancia bajan igual que en el Balance y el estado de resultados.
+- DESCARTÉ un asiento de consolidación en el diario. El diario es la suma de los libros de las sedes, y ese asiento no es de ninguna: ensuciaría la
+  201 de alguna.
+- SE ROMPE SI alguien arma CAYLA sumando solo las sedes, sin la columna «Venta interna». El presupuesto ya la suma desde la 3b, y Escenarios desde
+  esta (decisión 34).
+
+**34. En la web, «Venta interna» cierra la cuenta de CAYLA, pero no es una sede.**
+- DECIDÍ:
+  - «Lo que dejó cada sede» la suma al final, sin enlace, con una línea que dice qué hizo (`queHizoVentaInterna`): «Margen del Taller en prendas
+    sin vender» si resta, «Margen del Taller en prendas ya vendidas» si suma. Así las filas suman la cifra de CAYLA.
+  - No entra a la cuenta de las sedes que alimenta las recomendaciones («ninguna sede pierde»).
+  - «Te quedó» (Ganancias) y «Ganaste» (Patrimonio) dicen lo mismo en una frase, según el signo.
+  - «De dónde sale» del costo de «Venta interna» y de CAYLA suma un grupo con lo que cambió el margen (`margenSinVenderDe`: el costo menos la venta
+    de esa columna). Las líneas del diario no lo traen, porque no es un asiento.
+  - El Balance pone la línea dentro de «Mercadería y telas».
+  - Escenarios mueve «Venta interna» con la palanca de ventas, igual que al Taller (es su espejo), y CAYLA suma lo que resta.
+- DESCARTÉ dejar «Venta interna» fuera de la cascada, como hasta la 3b. Con la 4 su resultado deja de ser cero, y las sedes ya no sumarían lo que
+  dice CAYLA.
+- SE ROMPE SI una pantalla nueva arma la lista de sedes con `porSede` y espera que sume lo de CAYLA: le falta «Venta interna».
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -460,6 +519,14 @@ Desde la 3c:
 - La foto de un mes cerrado que no ve una vuelta: `diario_vence` en `vueltas_al_taller`.
 - Leer o escribir `vueltas_al_taller` por fuera de las funciones: RLS sin políticas, y `revoke` de las funciones de adentro.
 
+Desde la actividad 4:
+- CAYLA con ganancia por mandarse prendas a sí misma. El margen de lo que no se vendió afuera sale de su costo y de su patrimonio.
+- Un Balance que no cuadra por la consolidación. La mercadería y el patrimonio bajan en el mismo número, que sale de una sola cuenta (`mg`).
+- El margen de una fila de costo, cambiado o borrado después: `margen_inmutable`. Dos márgenes para una fila: su llave es la fila de costo.
+- Un margen que apunta a una fila de costo que no existe: llave foránea.
+- Una fila de costo nueva sin su margen: la anota el disparador en la misma transacción, con la prenda bloqueada.
+- Leer o escribir el margen por fuera: RLS sin políticas, y `revoke` de la tabla, de sus funciones y del disparador.
+
 ## Lo que no hace
 
 - No pone precio ni ingreso del Taller: una caja pasa entre los dos costos a su costo, sin precio. Eso es la 3b.
@@ -471,8 +538,8 @@ Desde la 3c:
 
 ## Lo que no hace la 3b
 
-- **No quita del consolidado el margen de lo que las tiendas todavía no venden.** Es la actividad 4, que se construye sobre la 3b y se pega con
-  ella. Sin la 4, CAYLA gana de más ese margen. En la base local, una caja de 4 blusas a S/ 32, que al Taller le costaron S/ 21.50, subió la utilidad de diciembre de CAYLA en
+- **No quita del consolidado el margen de lo que las tiendas todavía no venden.** Es la actividad 4 (decisiones 31 a 34), que se construye sobre
+  la 3b y se pega con ella. Sin la 4, CAYLA gana de más ese margen. En la base local, una caja de 4 blusas a S/ 32, que al Taller le costaron S/ 21.50, subió la utilidad de diciembre de CAYLA en
   S/ 42 (128 − 86) sin que ninguna tienda vendiera una. La renta del año (`apps/web/lib/renta-anual.ts`) lee el consolidado: pegada sin la
   actividad 4, contaría ese margen como ganancia.
 - **No revierte la venta cuando una tienda le devuelve prendas al Taller.** La caja de vuelta no lleva precio y cruza al costo de tienda, como en
@@ -494,6 +561,23 @@ Desde la 3c:
 - **No sirve para una prenda que el Taller no le cobró a esa tienda.** Una prenda de antes de la 3b, una comprada o una que ya volvió entera no
   tiene el botón: no hay venta que deshacer. Sigue con los desenlaces de siempre.
 - **No deja devolver una prenda que salió a arreglar** hasta que vuelva («Sacar a arreglar», ADR-0564).
+
+## Lo que no hace la actividad 4
+
+Lo de abajo es lo principal; la lista entera, con su porqué, está en el encabezado de la migración («LÍMITES»).
+- **No cambia los libros de ninguna sede.** La tienda sí pagó ese precio: su 201 y su costo de ventas siguen igual. Tampoco cambia el diario, ni
+  las columnas del Taller y de las tiendas.
+- **No corrige lo que ya pasó:** el relleno lo anota.
+- **La merma no se separa.** Una prenda del Taller que se pierde en una tienda sale de la 201 a su costo de tienda y cuenta toda como merma, y el
+  consolidado resta su margen del costo, no de la merma. El resultado es exacto; lo que se corre, en ese margen, es el reparto entre costo y
+  merma.
+- **Lo que una tienda devuelve al Taller sin precio** (lo que no se vende, actividad 7) entra al Taller a su costo de tienda: su margen pasa al
+  costo del Taller y deja de restarse. La actividad 7 la devolverá a su precio, como la falla.
+- **`fusionar_productos` pierde el margen de la prenda que se fusiona:** fija el costo de la que queda sin una fila de costo.
+- **Una falla que vuelve al Taller (3c) puede mover el resultado de CAYLA ese día.** Sale de la tienda con el margen promedio de la prenda, y el
+  Taller la recibe a lo que le costó su caja. Si las cajas costaron distinto, CAYLA se mueve esa diferencia (1.40 en la prueba, por dos prendas
+  de cajas a 18 y a 20.31) y vuelve al revés cuando la tienda vende las que le quedan. Quitarlo pediría costear por caja (capas).
+- **Redondeo:** el costo de tienda se guarda con 2 decimales y el margen con 6. El consolidado se puede correr un céntimo.
 
 ## Choque con el PR #2098 (ADR-0735)
 
@@ -667,6 +751,45 @@ comprueba.
 **La lista completa de pruebas de Postgres, con las líneas:** 536 de 545 en verde. Las 9 en rojo son las mismas del entorno de la 3a, la 3b y la
 3c. `migraciones:partes-sin-deadlock` y `sin-drop-trigger` pasan con la migración nueva, y las 120 pruebas de `scripts/ci/` también.
 
+**La actividad 4: `pnpm pruebas:margen-sin-vender`, 31 casos en 11 bloques.** El Taller cose 20 a S/ 18 y les pone precio 30, y Lima las vende a 150.
+Cubren:
+- Mientras la caja viaja desde el Taller no hay margen. Lima, vacía, la recibe: el margen es 30 − 18 = 12, y lo que no vendió lleva 10 × 12 = 120.
+- El estado de resultados: «Venta interna» resta 300 de las ventas y 180 del costo, y CAYLA no cambia. El Balance: la 201 sube 120, la línea del
+  margen resta 120, y ni el activo ni el patrimonio cambian. «Cambios en el patrimonio», tampoco. Con el rol de la API se lee lo mismo.
+- Lima vende 4: el costo de CAYLA es el real (4 × 18 = 72), y Taller + Lima + «Venta interna» = lo que Lima vendió − 72, al céntimo.
+- Un rango que empieza mañana no ve venta interna ni margen, y uno desde ayer ve lo mismo que hoy.
+- Con 60 compradas a S/ 64 en Lima, el margen se promedia como el costo: (60 × 0 + 10 × 12) / 70 = 1.714286, y las 70 llevan 120.
+- Lo que viaja de Lima a Trujillo sigue llevando su margen, y lo del Taller no.
+- Deshacer una compra en Lima devuelve el margen al de antes.
+- El relleno anota lo que ya pasó igual que el disparador, y el margen anotado no se cambia ni se borra.
+- Nadie lo lee por fuera. La migración se pega dos veces, se deshace y se rehace, también al volver a pegar la 3b y la 3a.
+
+**Mutaciones**, dentro de la misma prueba. Cada una cambia una cifra de arriba, y la prueba lo comprueba: sin promediar, sin la regla de la
+reversión, contando lo del Taller, sin lo que viaja y sin restar lo de antes del rango.
+
+**Las pruebas de antes que aprendieron la 4.**
+- `venta-interna-taller` y `falla-vuelve-al-taller` esperan ahora el costo real de CAYLA. Antes esperaban el costo bajado por el margen, que era
+  justo lo que faltaba quitar.
+- Las que vuelven a pegar migraciones viejas deshacen primero la capa del margen y la rehacen al final (`_deshacer_20261205152000.mjs`). Son los
+  ayudantes de la 3a, la 3b y las líneas del Balance, y `mercaderia-pagada-balance`, que vuelve a pegar el Balance de ADR-0636.
+
+**La lista completa de pruebas de Postgres, con la 4:** 538 de 546 en verde en la corrida completa. La única roja nueva, `mercaderia-pagada-balance`,
+pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen de esta máquina. `migraciones:partes-sin-deadlock` y
+`sin-drop-trigger` pasan con la migración nueva.
+
+**La web:** 1,008 archivos de pruebas (169,705 casos), los tipos, el estilo y Knip, sin errores. Pruebas nuevas en `resultados-reglas`,
+`ganamos-reglas`, `estados-ganancias`, `estados-patrimonio`, `balance-reglas`, `vale-reglas` y `flujo-caja-reglas`.
+
+**En el navegador, con la base local y la 4 pegada.** El Taller cose 20 a S/ 18, manda 10 a Lima a S/ 30, y Lima vende 4 a S/ 150.
+- Estados financieros de diciembre, mirando todo: «Venta interna» resta 300 de las ventas y 228 del costo, y deja −72, el margen de las 6 que Lima
+  no vendió. «De dónde sale» lo explica: −300 + 72 en «Venta interna», y 344 − 300 + 180 − 98 + 72 = 198 en el costo de CAYLA.
+- «Lo que dejó cada sede» cierra con «Venta interna» −72, y las filas suman lo de CAYLA: 202.93 + 247.76 + 120.00 − 4.07 − 72.00 = 494.62.
+- «Ganaste», en Patrimonio, da lo mismo, con su fila y su frase.
+- El Balance cuadra, y «Mercadería y telas» se abre con la línea «Margen del Taller en prendas sin vender −S/ 72.00».
+- Escenarios no se pudo ver: proyecta desde noviembre, y la base local no tiene datos de ese mes. Lo cubre `flujo-caja-reglas.test.ts`.
+- `/milimetro auditar`, a 1440 y 375 px, en claro y en oscuro: 0 graves, 0 medias y 0 leves del cambio
+  (`docs/milimetro/auditorias/2026-12-07-margen-taller-sin-vender.md`).
+
 ## SQL para producción
 
 1. **El orden.**
@@ -736,4 +859,23 @@ comprueba.
    (la migración los trae, como texto viejo de cada reemplazo), después se pega la vieja y al final esta otra vez. La única que no se frena es
    `20260925170000`, que crea las dos funciones enteras: las devuelve a su primera versión sin avisar, y hay que volver a pegar en orden todo
    lo que vino después (eso ya pasaba antes de esta migración).
+4. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**La actividad 4 (`20261205152000`, decisiones 31 a 34).**
+1. **El orden.**
+   - Va después de las líneas del Balance (`20261205151000`), que lee, y de la 3b, cuyo bloque del estado de resultados reemplaza. Se pega en la
+     misma ventana que la 3b, enseguida: sin la 4, el consolidado y la renta del año cuentan el margen de lo que las tiendas no vendieron.
+   - La web de este PR tiene que estar publicada antes de que llegue la primera caja con precio, como en la 3b. Hasta esa caja el margen es cero y
+     nada cambia a la vista. Con la web de hoy, el Balance mostraría la línea suelta, fuera de «Mercadería y telas», y «Lo que dejó cada sede» no
+     sumaría lo de CAYLA.
+2. **Una sola parte.**
+   - Una tabla nueva (RLS encendido y sin políticas: solo la leen funciones `security definer`), funciones nuevas, un disparador (`create or
+     replace trigger`), el relleno de lo que ya pasó y reemplazos anclados.
+   - Sin `alter` de tablas en uso, sin políticas y sin `drop trigger`.
+   - Crear el disparador y la llave toma un candado corto sobre `costo_historial`: una recepción espera ese momento. Lleva `lock_timeout = '3s'`:
+     si dice «lock timeout», se repite.
+   - Se puede pegar dos veces. Si un reemplazo no encuentra su texto, todo aborta y no queda nada a medias.
+   - `pnpm migraciones:partes-sin-deadlock` y `scripts/migraciones/sin-drop-trigger.mjs` pasan.
+3. **Si después se vuelve a pegar** una migración anterior que reemplaza el estado de resultados, el Balance o el patrimonio, se pega esta otra vez
+   al final. La 3b no hace falta: aborta entera sin cambiar nada, porque su ancla ya no está.
 4. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

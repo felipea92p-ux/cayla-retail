@@ -668,8 +668,8 @@ function aplicar(f: FilaER, p: Palancas, alquilerBase: number | null): Cifras {
   if (esLa) factor *= 1 + p.ventasTienda / 100;
   // El Taller les vende a las tiendas (ADR-0734): si todas venden más, él les entrega más, y su venta y su costo se mueven con ellas (sus mermas
   // y fletes no). Sin esto, la palanca contaba lo que las tiendas le pagan al Taller y perdía su margen. Una sola tienda que vende más no se le
-  // pasa: haría falta saber cuánto le vende a cada una.
-  const loQueVende = f.unidad === "taller" ? 1 + p.ventasTodas / 100 : factor;
+  // pasa: haría falta saber cuánto le vende a cada una. «Venta interna» es el espejo de lo que el Taller les entrega, y se mueve con él.
+  const loQueVende = f.unidad === "taller" || f.unidad === "venta_interna" ? 1 + p.ventasTodas / 100 : factor;
   const alquiler = esLa && p.alquilerTienda !== null ? p.alquilerTienda - (alquilerBase ?? alquilerDe(f)) : 0;
   const nuevo = f.unidad === "empresa" && p.gastoNuevo?.mensual ? p.gastoNuevo.monto : 0;
   return { ventas: f.ventas * loQueVende, costo: f.costo * loQueVende, fletes: f.fletes * factor, mermas: f.mermas * factor, gastos: f.gastos + alquiler + nuevo };
@@ -678,7 +678,8 @@ function aplicar(f: FilaER, p: Palancas, alquilerBase: number | null): Cifras {
 /**
  * La utilidad de un mes con las palancas, unidad por unidad y CAYLA (la suma, no la fila consolidada de la base, para que
  * lo cambiado en una tienda se vea en el total). Ventas ±%: ventas, costo, fletes y mermas se mueven juntos. Cerrar una
- * tienda: sin ventas ni costos, pero su depreciación sigue. Un gasto nuevo cada mes cae en «De la empresa».
+ * tienda: sin ventas ni costos, pero su depreciación sigue. Un gasto nuevo cada mes cae en «De la empresa». Sin palancas,
+ * CAYLA es la fila CAYLA de la base: los lugares y lo que resta «Venta interna».
  */
 export function utilidadConCambios(
   filas: readonly FilaER[],
@@ -686,7 +687,7 @@ export function utilidadConCambios(
   /** El alquiler del que parte el deslizador (`alquilerDePartida`); sin dato, el del estado de resultados de la tienda. */
   alquilerBase: number | null = null,
 ): { unidades: UtilidadUnidad[]; cayla: { antes: number; despues: number } } {
-  // Solo los lugares: «Venta interna» (ADR-0734) suma cero antes y después de cualquier palanca, y no es una fila que mover.
+  // Las filas son los lugares: «Venta interna» (ADR-0734) no es una fila que mover, pero entra a CAYLA (abajo).
   const unidades = filas
     .filter(esLugar)
     .map((f) => {
@@ -702,7 +703,11 @@ export function utilidadConCambios(
         equilibrio: eq?.ventas ?? null,
       };
     });
-  const suma = (k: "antes" | "despues") => r2(unidades.reduce((a, u) => a + u[k], 0));
+  // Lo que resta «Venta interna»: el margen que el Taller les cobró a las tiendas por prendas que todavía no venden (act. 4). Sin
+  // esto, CAYLA contaba como ganado lo que solo se movió de un local de CAYLA a otro.
+  const internas = filas.filter((f) => f.unidad === "venta_interna");
+  const resta = { antes: internas.reduce((a, f) => a + utilidad(f), 0), despues: internas.reduce((a, f) => a + utilidad(aplicar(f, p, alquilerBase)), 0) };
+  const suma = (k: "antes" | "despues") => r2(unidades.reduce((a, u) => a + u[k], 0) + resta[k]);
   return { unidades, cayla: { antes: suma("antes"), despues: suma("despues") } };
 }
 

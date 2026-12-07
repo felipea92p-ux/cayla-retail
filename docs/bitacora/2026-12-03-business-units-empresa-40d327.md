@@ -82,3 +82,17 @@ prendas toma 86 ms.
 Felipe se lleva: probado en local (19 casos y 4 mutaciones: el Balance da lo mismo antes y después a cuatro fechas; 2 casos nuevos con lo de
 CLAURE; cinco pruebas de antes aprendieron la nueva capa; la lista completa sin rojos nuevos). La web no cambia. Se pega con la 3c y la 4, en
 la misma ventana. El Balance a una fecha pasada ya tarda esos 8.7 s hoy, desde antes de este cambio: va como tarea aparte.
+
+## 2026-12-07 (Opción A, actividad 4: el consolidado quita el margen del Taller en prendas sin vender)
+Qué hice: CAYLA ya no cuenta como ganancia el margen que el Taller cobra por prendas que las tiendas todavía no venden. Cuando una caja con
+precio entra a una tienda, la base anota cuánto de su costo es margen del Taller y lo promedia igual que el costo. En Estados financieros,
+«Venta interna» resta ese margen; en el Balance, una línea dentro de «Mercadería y telas» lo quita; en Patrimonio, la ganancia del mes lo
+descuenta. El diario y los libros de cada sede no cambian. Migración `20261205152000`, ADR-0734 (decisiones 31 a 34).
+Por qué así: desde la 3b, una tienda que recibe 10 prendas a S/ 30 que al Taller le costaron 18 las tiene a 30, y el Taller ya ganó 120 sin que
+CAYLA venda nada: sumando las columnas, CAYLA se ganaba plata vendiéndose a sí misma. El margen se anota al recibir, y no se calcula al leer,
+porque el promedio del costo lo mezcla con lo que ya había y después no se puede separar. En la web, «Venta interna» cierra la cuenta de CAYLA
+pero no es una sede: no entra a la frase «ninguna sede pierde».
+Felipe se lleva: probado en local (31 casos en Postgres, con mutaciones; las pruebas de antes que tocaban el consolidado lo aprendieron; la lista
+completa sin rojos nuevos; toda la web en verde). En el navegador, con 20 prendas cosidas a 18, 10 enviadas a Lima a 30 y 4 vendidas a 150,
+«Venta interna» deja −72, el margen de las 6 que Lima no vendió, y CAYLA queda en sus ventas menos el costo real. Auditoría al milímetro sin
+hallazgos del cambio. Se pega con la 3b, en la misma ventana, después de publicar la web.

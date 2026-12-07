@@ -6,7 +6,7 @@
 // ASUME: toda cifra viene de la base. Aquí no se calcula plata: se agrupa, se compara y se escribe. Sin dato se dice, nunca un cero que no es.
 
 import { solesCentimos, soles as solesEntero } from "./flujo-caja-reglas";
-import { cascadaGanamos, NOMBRE_CLAURE_VENTAS, NOMBRE_IGV_VENTAS, NOMBRE_VENDISTE_CON_IGV, NOTA_CLAURE_VENTAS, NOTA_IGV_VENTAS, NOTA_VENDISTE_CON_IGV, NOTA_VENTAS, porSede, type DejaSede } from "./ganamos-reglas";
+import { cascadaGanamos, filaVentaInterna, NOMBRE_CLAURE_VENTAS, NOMBRE_IGV_VENTAS, NOMBRE_VENDISTE_CON_IGV, NOTA_CLAURE_VENTAS, NOTA_IGV_VENTAS, NOTA_VENDISTE_CON_IGV, NOTA_VENTAS, porSede, queHizoVentaInterna, type DejaSede } from "./ganamos-reglas";
 import { nombreCortoSede, SEDE_EMPRESA } from "./finanzas-telar-reglas";
 import { ventaParaDecir } from "./igv-ventas-reglas";
 import { resultadoConSaldo, type SaldoQueCubre } from "./saldo-favor-ganancias-reglas";
@@ -96,6 +96,8 @@ export function partesDeGanancias({
   const lineas = (clave: string): FilaDeParte[] => (tramos.find((t) => t.clave === clave)?.lineas ?? []).filter((l) => l.real !== 0).map((l) => ({ nombre: l.nombre, valor: l.real }));
   const deOtros = tramos.filter((t) => EN_OTROS.has(t.clave));
   const sedes = veCadaSede ? porSede(datos) : [];
+  // Lo que «Venta interna» resta (ADR-0734, act. 4) va después de las sedes: sin esa fila, no sumaban lo que quedó.
+  const interna = veCadaSede ? filaVentaInterna(datos) : null;
   const gano = m.resultado >= 0;
   const gasto = (clave: "mercaderia" | "sueldos" | "local" | "otros", resto: Pick<ParteEstado, "clave" | "nombre" | "color" | "que" | "filas"> & { aviso?: string | null }): ParteEstado => ({
     ...resto,
@@ -157,9 +159,9 @@ export function partesDeGanancias({
       texto: solesCentimos(Math.abs(m.resultado)),
       sub: porciento(m.resultado, m.ventas),
       tono: gano ? "bien" : m.ventas > 0 ? "mal" : undefined,
-      que: m.ventas <= 0 && !gano ? "Lo que costó en estas fechas. Sin ventas: lo cubren las tiendas." : sedes.length > 1 ? "Lo que quedó del período, y cuánto dejó cada sede. El Taller les vende a las tiendas y la Empresa solo gasta." : gano ? "Lo que quedó después de pagar todo lo del período." : "Lo que faltó para cubrir el período.",
+      que: m.ventas <= 0 && !gano ? "Lo que costó en estas fechas. Sin ventas: lo cubren las tiendas." : sedes.length > 1 ? `Lo que quedó del período, y cuánto dejó cada sede. El Taller les vende a las tiendas y la Empresa solo gasta.${interna ? ` ${queHizoVentaInterna(interna.valor).frase}` : ""}` : gano ? "Lo que quedó después de pagar todo lo del período." : "Lo que faltó para cubrir el período.",
       cifra: m.resultado,
-      filas: sedes.length > 1 ? sedes.map((s) => ({ nombre: nombreDeUnidad(s), valor: s.resultado })) : [],
+      filas: sedes.length > 1 ? [...sedes.map((s) => ({ nombre: nombreDeUnidad(s), valor: s.resultado })), ...(interna ? [interna] : [])] : [],
       conSignos: true,
       columnas: columnas("resultado"),
       chip: chip("resultado", true),

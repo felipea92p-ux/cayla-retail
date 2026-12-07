@@ -230,6 +230,10 @@ describe("cifras, fechas y nombres", () => {
     expect(nombreLinea(linea({ cuenta: "mercaderia_pagada_igv", nombre: "x" }))).toContain("IGV de esas compras");
     expect(cuentaLinea(linea({ cuenta: "mercaderia_pagada" }))).toBe("");
   });
+  it("el margen del Taller sin vender lleva el nombre que le da la base y no lleva código de cuenta (ADR-0734)", () => {
+    expect(nombreLinea(linea({ cuenta: "margen_taller", nombre: "Margen del Taller en prendas sin vender" }))).toBe("Margen del Taller en prendas sin vender");
+    expect(cuentaLinea(linea({ cuenta: "margen_taller" }))).toBe("");
+  });
   it("la mercadería dice lo que está por recibir y en camino; el IGV, que todavía no baja", () => {
     expect(nombreDeCuenta("4699", "x")).toContain("CLAURE");
     expect(nombreDeCuenta("479", "x")).toContain("Claudia");

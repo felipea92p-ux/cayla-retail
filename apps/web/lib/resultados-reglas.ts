@@ -7,7 +7,9 @@
 
 /**
  * «venta_interna» (ADR-0734): la columna que resta lo que el Taller les vendió a las tiendas, porque CAYLA no se vende a sí misma. No es un lugar:
- * no tiene ubicación ni gastos, solo ventas y costo en negativo, y con ella CAYLA sigue siendo la suma de las columnas.
+ * no tiene ubicación ni gastos, solo ventas y costo en negativo, y con ella CAYLA sigue siendo la suma de las columnas. Su costo resta esa misma
+ * venta MÁS lo que cambió el margen del Taller en las prendas que las tiendas todavía no venden (actividad 4): por eso su margen y su utilidad
+ * no son cero cuando ese margen se mueve (`margenSinVenderDe`).
  */
 export type UnidadER = "tienda" | "taller" | "empresa" | "venta_interna" | "consolidado";
 export type DetalleGastoER = { cuenta: string; nombre: string; monto: number };
@@ -121,6 +123,18 @@ export const esLugar = (f: Pick<FilaER, "unidad">): boolean => f.unidad !== "con
 export const CUENTA_VENTA_INTERNA = "7019";
 /** El grupo de las líneas que «Venta interna» resta (ADR-0734). No es una regla del diario: la arma `origenDeCifra`. */
 export const REGLA_VENTA_INTERNA_RESTADA = "venta_interna_restada";
+/** El grupo del margen del Taller en prendas sin vender (ADR-0734, act. 4). No es una línea del diario: lo calcula la base (`fn_margen_sin_vender_al`). */
+export const REGLA_MARGEN_SIN_VENDER = "margen_sin_vender";
+
+/**
+ * Lo que cambió en el rango el margen del Taller en las prendas que las tiendas todavía no venden (ADR-0734, act. 4). La base lo suma al costo
+ * de «Venta interna», que además resta su venta: costo menos ventas de esa fila es ese cambio. Sin la fila (no hubo venta interna, o quien mira
+ * no ve todo), cero.
+ */
+export function margenSinVenderDe(filas: readonly Pick<FilaER, "unidad" | "ventas" | "costo">[]): number {
+  const vi = filas.find((f) => f.unidad === "venta_interna");
+  return vi ? Math.round((vi.costo - vi.ventas) * 100) / 100 : 0;
+}
 
 /** La llave de una columna: la ubicación, o «empresa» / «venta_interna» / «consolidado». */
 export const claveUnidad = (f: Pick<FilaER, "ubicacionId" | "unidad">): string => f.ubicacionId ?? f.unidad;
@@ -459,6 +473,8 @@ export const TEXTO_REGLA: Record<string, string> = {
   // ADR-0734 (3c): la falla que una tienda devolvió al Taller, el día en que el Taller la recibe (deshace esa venta, por lo recibido).
   vuelta_al_taller: "Fallas que volvieron al Taller",
   [REGLA_VENTA_INTERNA_RESTADA]: "Venta interna restada: CAYLA no se vende a sí misma",
+  // ADR-0734 (act. 4): lo que cambió el margen del Taller en lo que las tiendas no vendieron (si creció, suma al costo; si bajó, resta).
+  [REGLA_MARGEN_SIN_VENDER]: "Margen del Taller en prendas sin vender",
   // ADR-0560: lo cobrado de prendas de CLAURE no es ingreso de CAYLA: se reclasifica a lo que se le debe a Claudia (cuenta 479). Manda sobre el ADR-0558.
   claure_venta: "Ventas de CLAURE (se le debe a Claudia lo cobrado, con IGV; el IGV lo pone CAYLA)",
   claure_anulacion: "Ventas anuladas de CLAURE",
@@ -504,7 +520,12 @@ export function fuentesDe(clave: string, unidad?: UnidadER): string[] {
       "CAYLA no se vende a sí misma: esa venta se resta",
     ];
   if (unidad === "venta_interna" && clave === "costo")
-    return ["el mismo monto: lo que una tienda le paga al Taller no es un costo para CAYLA", "lo que le costaron esas prendas al Taller está en su columna"];
+    return [
+      // Va tras «Sale de»: empezar con «el» dejaba «Sale de el».
+      "esa misma venta, restada: lo que una tienda le paga al Taller no es un costo para CAYLA",
+      "más lo que creció en estas fechas el margen del Taller en las prendas que las tiendas todavía no venden (si bajó, resta): esa ganancia es de CAYLA cuando las venden",
+      "lo que le costaron esas prendas al Taller está en su columna",
+    ];
   if (unidad === "taller" && clave === "ventas")
     return [
       "las cajas con precio que mandó el Taller, a ese precio, el día en que una tienda las recibió",
@@ -543,9 +564,16 @@ export const montoNatural = (l: LineaDiario, cuentasIngreso = ["7011", "7012", C
  * Las líneas del diario detrás de una cifra: las de esas cuentas y esa columna, agrupadas por la operación que las generó,
  * con las más grandes a la vista. `unidad`: la llave de la columna (una ubicación, «empresa», «venta_interna» o «consolidado»).
  * «Venta interna» no tiene líneas propias (ADR-0734): resta la venta del Taller a las tiendas (sus líneas de la 7019) de las ventas y del costo,
- * así que esas líneas entran con el signo cambiado en su columna y en la de CAYLA, que es la suma. `monto` dice cuánto suma cada una.
+ * así que esas líneas entran con el signo cambiado en su columna y en la de CAYLA, que es la suma. `monto` dice cuánto suma cada una. Su costo
+ * suma además `margenSinVender` (act. 4, `margenSinVenderDe`): no es una línea del diario, así que es un grupo sin líneas (`n` 0) y no entra a
+ * «las más grandes».
  */
-export function origenDeCifra(lineas: readonly LineaDiario[], cuentas: readonly string[], unidad: string, mayores = 6) {
+export function origenDeCifra(
+  lineas: readonly LineaDiario[],
+  cuentas: readonly string[],
+  unidad: string,
+  { mayores = 6, margenSinVender = 0 }: { mayores?: number; margenSinVender?: number } = {},
+) {
   const propias: (LineaDiario & { monto: number })[] = lineas
     .filter(
       (l) =>
@@ -571,8 +599,12 @@ export function origenDeCifra(lineas: readonly LineaDiario[], cuentas: readonly 
     g.n += 1;
     grupos.set(l.regla, g);
   }
+  // El costo de «Venta interna» y el de CAYLA suman lo que cambió el margen del Taller sin vender (act. 4): sin esto, el desglose no da la cifra.
+  const margen = (unidad === "venta_interna" || unidad === "consolidado") && cuentas.includes("691") && Math.abs(margenSinVender) >= 0.005 ? margenSinVender : 0;
+  if (margen !== 0)
+    grupos.set(REGLA_MARGEN_SIN_VENDER, { regla: REGLA_MARGEN_SIN_VENDER, texto: TEXTO_REGLA[REGLA_MARGEN_SIN_VENDER] ?? REGLA_MARGEN_SIN_VENDER, monto: margen, n: 0 });
   return {
-    total: propias.reduce((a, l) => a + l.monto, 0),
+    total: propias.reduce((a, l) => a + l.monto, 0) + margen,
     porRegla: [...grupos.values()].sort((a, b) => Math.abs(b.monto) - Math.abs(a.monto)),
     mayores: [...propias].sort((a, b) => Math.abs(b.monto) - Math.abs(a.monto)).slice(0, mayores),
   };

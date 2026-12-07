@@ -9,6 +9,7 @@ import type { FilaInforme, Informe } from "./estados-informe";
 import { nombreDelAnterior, type Periodo } from "./estados-periodo";
 import { solesCentimos, solesConSignoCentimos } from "./flujo-caja-reglas";
 import { cambioDelMes, tieneExtremos } from "./patrimonio-reglas";
+import { queHizoVentaInterna } from "./ganamos-reglas";
 import type { PatrimonioCambios } from "./estados-financieros-reglas";
 
 /** Montos con céntimos (Felipe 2026-11-06): la pantalla los escribe con dos decimales, así que no se redondean al sol. */
@@ -77,8 +78,25 @@ function deQueEstaHecho(e: NonNullable<PatrimonioCambios["inicio"]>): FilaDePart
 const VERDE = "var(--color-verde)";
 const ROJO = "var(--color-rojo)";
 
-/** Empezaste, lo que lo movió (sin lo que no pasó) y terminaste. Lo ganado se abre por sede si se recibe. */
-export function partesDelPatrimonio({ datos, comparadas, etiquetaActual, periodo, porSede }: { datos: ConExtremos; comparadas: readonly ComparadaPatrimonio[]; etiquetaActual: string; periodo: Periodo; porSede: readonly FilaDeParte[] }): ParteEstado[] {
+/**
+ * Empezaste, lo que lo movió (sin lo que no pasó) y terminaste. Lo ganado se abre por sede si se recibe; `ventaInterna` es lo que esa fila movió
+ * del resultado (ADR-0734, act. 4), para decir por qué está entre las sedes.
+ */
+export function partesDelPatrimonio({
+  datos,
+  comparadas,
+  etiquetaActual,
+  periodo,
+  porSede,
+  ventaInterna = null,
+}: {
+  datos: ConExtremos;
+  comparadas: readonly ComparadaPatrimonio[];
+  etiquetaActual: string;
+  periodo: Periodo;
+  porSede: readonly FilaDeParte[];
+  ventaInterna?: number | null;
+}): ParteEstado[] {
   const anterior = nombreDelAnterior(periodo);
   const pasadas = comparadas.filter((c) => tieneExtremos(c.datos));
   const col = (de: (x: ConExtremos) => number): ColumnaDeParte[] => [...pasadas.map((c) => ({ etiqueta: c.etiqueta, valor: de(c.datos as ConExtremos), actual: false })), { etiqueta: etiquetaActual, valor: de(datos), actual: true }];
@@ -96,7 +114,7 @@ export function partesDelPatrimonio({ datos, comparadas, etiquetaActual, periodo
       enBarra: 0,
       texto: solesConSignoCentimos(datos.ganancia),
       tono: gano ? "bien" : "mal",
-      que: "El resultado de estas fechas, y cuánto dejó cada sede. Sale del diario: los sueldos estimados que Ganancias y pérdidas ya resta entran aquí cuando Dynamic los paga.",
+      que: `El resultado de estas fechas, y cuánto dejó cada sede. Sale del diario: los sueldos estimados que Ganancias y pérdidas ya resta entran aquí cuando Dynamic los paga.${ventaInterna === null ? "" : ` ${queHizoVentaInterna(ventaInterna).frase}`}`,
       cifra: datos.ganancia,
       filas: [...porSede],
       conSignos: true,

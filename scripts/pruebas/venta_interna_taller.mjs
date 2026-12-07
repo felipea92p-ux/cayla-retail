@@ -11,9 +11,9 @@
  *   1. con Lima vacía, la caja de 10 a S/ 30 entra a Lima a 30 (el precio del Taller) y el Taller sigue en 18;
  *   2. el diario lo asienta el día en que Lima recibe: en el Taller, la venta (1699 contra 7019, 300) y la prenda que sale a su costo (691 contra
  *      201, 180); en Lima, la prenda que entra al precio (201 contra 1699, 300); cada asiento cuadra solo, en su sede;
- *   3. el estado de resultados: el Taller vende 300 y le cuesta 180; la columna «Venta interna» resta 300 y 300; CAYLA no cambia sus ventas y su
- *      costo baja 120 (el margen del Taller sobre lo que Lima todavía no vende: lo quita la actividad 4); cuando Lima vende 6, su costo es 6 × 30;
- *      el cuadre de Ventas no ve la venta interna;
+ *   3. el estado de resultados: el Taller vende 300 y le cuesta 180; la columna «Venta interna» resta 300 de ventas y 180 de costo (300 menos
+ *      los 120 de margen que siguen en lo que Lima no vendió, actividad 4): CAYLA no cambia; cuando Lima vende 6, su costo es 6 × 30 y el de
+ *      CAYLA, el real (6 × 18); el cuadre de Ventas no ve la venta interna;
  *   4. con 60 compradas a S/ 64 en Lima, la caja se promedia al precio: (60 × 64 + 10 × 30) / 70 = 59.14; el diario suma el margen (120) y el
  *      balance lo explica: lo que sube la 201 del diario = lo que sube el stock valorizado + el redondeo;
  *   5. recibir 8 de 10: los asientos van por lo recibido (240 y 144); los 2 que faltaron son merma del traslado en el Taller (2 × 18); el
@@ -223,16 +223,16 @@ select round((pg_temp.er(:'taller', :'lima') -> 'L' ->> 1)::numeric - (:'er0'::j
   );
   esperar("   cada asiento cuadra solo, en su sede", r.ok && descuadrados === "0", r);
   esperar(
-    "3. estado de resultados: el Taller vende 300 y le cuesta 180; «Venta interna» resta 300 y 300; CAYLA no vende más y su costo baja 120",
-    r.ok && er === "T:300.00:180.00:0.00|venta_interna:-300.00:-300.00:0.00|consolidado:0.00:-120.00:0.00",
+    "3. estado de resultados: el Taller vende 300 y le cuesta 180; «Venta interna» resta 300 de ventas y 180 de costo (los 120 de margen siguen en Lima): CAYLA no cambia",
+    r.ok && er === "T:300.00:180.00:0.00|venta_interna:-300.00:-180.00:0.00",
     r,
   );
   esperar("   la 201 del diario sube 120 (300 en Lima, −180 en el Taller), lo mismo que el stock valorizado: nada sin explicar", r.ok && bal === "120.00|120.00|0.00|0.00", r);
   esperar("   el cuadre de Ventas con Finanzas no ve la venta interna: ni ventas netas ni diferencias nuevas", r.ok && cuadre === "t", r);
   esperar("   Lima vende 6 a su costo de tienda, el precio del Taller (6 × 30)", r.ok && venta === "6×30.00", r);
   esperar(
-    "   tras vender: el costo de Lima sube 180 y el de CAYLA, 60 (falta quitar el margen de las 4 que quedan: actividad 4); CAYLA vende lo que vendió Lima",
-    r.ok && trasVender === "180.00|60.00|0.00",
+    "   tras vender: el costo de Lima sube 180 y el de CAYLA, 108: el real (6 × 18), porque las 4 que quedan se llevan su margen; CAYLA vende lo que vendió Lima",
+    r.ok && trasVender === "180.00|108.00|0.00",
     r,
   );
 }
@@ -271,7 +271,11 @@ select pg_temp.delta_bal(:'bal0'::jsonb, pg_temp.bal());`);
     r.ok && asientos === "T1699:240.00:0.00,T201:0.00:144.00,T691:144.00:0.00,T7019:0.00:240.00,L1699:0.00:240.00,L201:240.00:0.00",
     r,
   );
-  esperar("   las 2 que faltaron son merma del traslado en el Taller, a su costo (2 × 18 = 36)", r.ok && er === "T:240.00:144.00:36.00|venta_interna:-240.00:-240.00:0.00|consolidado:0.00:-96.00:36.00", r);
+  esperar(
+    "   las 2 que faltaron son merma del traslado en el Taller, a su costo (2 × 18 = 36); «Venta interna» resta 240 y 144 (las 8 sin vender llevan 96): CAYLA solo ve la merma",
+    r.ok && er === "T:240.00:144.00:36.00|venta_interna:-240.00:-144.00:0.00|consolidado:0.00:0.00:36.00",
+    r,
+  );
   esperar("   el balance sigue cuadrando: la 201 y el stock suben 60 (240 − 144 − 36 contra 240 − 180 en camino)", r.ok && bal === "60.00|60.00|0.00|0.00", r);
 }
 

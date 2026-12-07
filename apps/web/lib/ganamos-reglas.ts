@@ -201,12 +201,34 @@ export function porSede(filas: readonly FilaER[]): DejaSede[] {
     .sort((a, b) => b.resultado - a.resultado);
 }
 
+/**
+ * La fila que completa «cuánto dejó cada sede» (ADR-0734, act. 4). «Venta interna» no es una sede, pero resta del resultado de CAYLA el margen
+ * del Taller en lo que las tiendas aún no venden: sin ella, las sedes sumaban más que CAYLA. `null` si no resta nada o no viene (quien no ve todo).
+ */
+export function filaVentaInterna(filas: readonly Pick<FilaER, "unidad" | "resultado">[]): { nombre: string; valor: number } | null {
+  const vi = filas.find((f) => f.unidad === "venta_interna");
+  return vi && Math.abs(vi.resultado) >= 0.005 ? { nombre: "Venta interna", valor: vi.resultado } : null;
+}
+
+/**
+ * Qué hizo «Venta interna» en estas fechas, según su signo. Resta mientras las tiendas reciben más de lo que venden (el margen del Taller
+ * se queda en sus percheros); suma cuando venden lo que recibieron antes (ese margen, que se restó entonces, ya es de CAYLA).
+ */
+export function queHizoVentaInterna(valor: number): { corto: string; frase: string } {
+  return valor < 0
+    ? { corto: "Margen del Taller en prendas sin vender", frase: "«Venta interna» quita el margen del Taller en lo que las tiendas aún no venden." }
+    : { corto: "Margen del Taller en prendas ya vendidas", frase: "«Venta interna» suma el margen del Taller en lo que las tiendas ya vendieron." };
+}
+
 /** El orden del telar (Trujillo, Arequipa, Lima, otras, Taller, Empresa), el mismo de la barra de sedes. */
 const ORDEN_COLOR: Record<ColorSede, number> = { tru: 0, aqp: 1, lim: 2, otra: 3, tal: 4, emp: 5 };
 
-/** «Lo que dejó cada sede» como la cascada de la maqueta: cada sede nace en cero con su color de hilo y lleva a su sede. */
-export function filasDeSedes(sedes: readonly DejaSede[], hrefDe: (clave: ClaveSede) => string): FilaCascada[] {
-  return [...sedes]
+/**
+ * «Lo que dejó cada sede» como la cascada de la maqueta: cada sede nace en cero con su color de hilo y lleva a su sede. Con `interna`, «Venta
+ * interna» va al final (ADR-0734, act. 4): no es una sede y no lleva a ninguna, pero sin ella las sedes no sumaban lo que quedó.
+ */
+export function filasDeSedes(sedes: readonly DejaSede[], hrefDe: (clave: ClaveSede) => string, interna: { nombre: string; valor: number } | null = null): FilaCascada[] {
+  const filas: FilaCascada[] = [...sedes]
     .sort((a, b) => ORDEN_COLOR[a.color] - ORDEN_COLOR[b.color] || a.nombre.localeCompare(b.nombre, "es"))
     .map((s) => ({
       clave: s.clave,
@@ -216,6 +238,8 @@ export function filasDeSedes(sedes: readonly DejaSede[], hrefDe: (clave: ClaveSe
       color: s.color === "otra" ? "var(--color-taupe)" : `var(--color-sede-${s.color})`,
       href: hrefDe(s.clave),
     }));
+  if (!interna) return filas;
+  return [...filas, { clave: "venta_interna", nombre: interna.nombre, detalle: queHizoVentaInterna(interna.valor).corto, valor: interna.valor, tipo: "total", color: "var(--color-taupe)" }];
 }
 
 /** Lo que dice Ganancias sin filas de campañas: «no hubo» solo si de verdad se pudieron leer. */

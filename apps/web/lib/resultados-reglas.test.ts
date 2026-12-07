@@ -18,6 +18,7 @@ import {
   leerPeriodoMes,
   leerVerER,
   margenQueSePierde,
+  margenSinVenderDe,
   mesAnterior,
   mesTitulo,
   NOTA_MES_CERRADO,
@@ -26,6 +27,7 @@ import {
   origenDeCifra,
   porcentaje,
   puntoDeEquilibrio,
+  REGLA_MARGEN_SIN_VENDER,
   separarCampanas,
   solesER,
   veredictoCampana,
@@ -312,6 +314,36 @@ describe("de dónde sale una cifra", () => {
     expect(resta).toMatchObject({ texto: "Venta interna restada: CAYLA no se vende a sí misma", monto: -600, n: 1 });
     // La lista de «las más grandes» lleva el monto de cada línea con su signo: la que se resta, en negativo.
     expect(origenDeCifra(interna, ventas, "consolidado").mayores.map((x) => x.monto)).toEqual([1000, 600, -600]);
+  });
+
+  it("«Venta interna» (act. 4): su costo y el de CAYLA suman lo que cambió el margen del Taller sin vender, y el desglose da la cifra", () => {
+    // TRU vendió solo 5 de las 6 prendas de la caja: la que queda lleva 25 de margen del Taller (600 − 450, sobre 6), que CAYLA todavía no gana.
+    const venta = [
+      l({ ubicacionId: "u-tal", cuenta: "7019", haber: 600, regla: "venta_interna", asiento: "vi1", glosa: "El Taller la entrega a su precio" }),
+      l({ ubicacionId: "u-tal", cuenta: "691", debe: 450, regla: "venta_interna", asiento: "vi1", glosa: "Lo que le costó al Taller" }),
+      l({ ubicacionId: "u-tru", cuenta: "7011", haber: 900, asiento: "v1" }),
+      l({ ubicacionId: "u-tru", cuenta: "691", debe: 500, asiento: "v1" }),
+    ];
+    const filas = [
+      { unidad: "venta_interna" as const, ventas: -600, costo: -575 },
+      { unidad: "consolidado" as const, ventas: 900, costo: 375 },
+    ];
+    const margenSinVender = margenSinVenderDe(filas);
+    expect(margenSinVender).toBe(25);
+    const costo = cuentasDe("costo");
+    // La columna: −600 de la venta restada + 25 del margen = −575, su costo en la base.
+    const vi = origenDeCifra(venta, costo, "venta_interna", { margenSinVender });
+    expect(vi.total).toBe(-575);
+    expect(vi.porRegla.find((g) => g.regla === REGLA_MARGEN_SIN_VENDER)).toMatchObject({ texto: "Margen del Taller en prendas sin vender", monto: 25, n: 0 });
+    // CAYLA: 450 del Taller + 500 de TRU − 600 + 25 = 375, lo que le costaron a CAYLA las 5 prendas vendidas (450 × 5 ÷ 6).
+    expect(origenDeCifra(venta, costo, "consolidado", { margenSinVender }).total).toBe(375);
+    // No es una línea del diario: no entra a «las más grandes».
+    expect(origenDeCifra(venta, costo, "consolidado", { margenSinVender }).mayores.some((x) => x.regla === REGLA_MARGEN_SIN_VENDER)).toBe(false);
+    // Ni en las ventas ni en un lugar.
+    expect(origenDeCifra(venta, cuentasDe("ventas"), "consolidado", { margenSinVender }).total).toBe(900);
+    expect(origenDeCifra(venta, costo, "u-tal", { margenSinVender }).total).toBe(450);
+    // Sin la fila «Venta interna» (quien no ve todo), no hay margen que sumar.
+    expect(margenSinVenderDe([{ unidad: "tienda", ventas: 900, costo: 500 }])).toBe(0);
   });
 
   // ADR-0734 (3c): una de esas prendas (precio 30, le costó 18) salió con una falla y volvió al Taller; en TRU valía 30.
