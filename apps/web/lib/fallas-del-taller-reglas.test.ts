@@ -70,6 +70,15 @@ describe("leerFallas", () => {
     const [f] = leerFallas([cruda({ color: null, talla: "", tienda: null, numero: null, unidad: 3, de: null, que_tiene: "   ", tipo_dano: null })]);
     expect(f).toMatchObject({ color: null, talla: null, tienda: null, numero: null, queTiene: null, unidad: 3, de: 3 });
   });
+
+  it("lo que la prenda le cuesta al Taller llega como número, también si la base lo manda como texto", () => {
+    expect(leerFallas([cruda({ costo: 18 })])[0].costo).toBe(18);
+    expect(leerFallas([cruda({ costo: "18.5" })])[0].costo).toBe(18.5);
+  });
+
+  it("sin costo, o con uno que no es más de cero, no promete una pérdida", () => {
+    for (const costo of [undefined, null, 0, -3, "abc", "", "1e3", Number.NaN]) expect(leerFallas([cruda({ costo })])[0].costo).toBeNull();
+  });
 });
 
 describe("loQueTiene", () => {
@@ -160,12 +169,14 @@ describe("textosDelDesenlace", () => {
 
   it("cada desenlace dice lo suyo: título que pregunta, consecuencia corta y un botón que dice lo que pasa", () => {
     for (const d of desenlaces) {
-      const t = textosDelDesenlace(d);
-      expect(t.titulo).toMatch(/^¿.+\?$/);
-      // «Poco texto a la vista»: una línea de 8 palabras o menos.
-      expect(t.consecuencia.split(/\s+/).length).toBeLessThanOrEqual(8);
-      expect(t.boton).not.toMatch(/^sí\b/i);
-      expect(t.guardando).toMatch(/…$/);
+      for (const costo of [null, 18, 1234.5]) {
+        const t = textosDelDesenlace(d, { costo });
+        expect(t.titulo).toMatch(/^¿.+\?$/);
+        // «Poco texto a la vista»: una línea de 8 palabras o menos, también con la cifra.
+        expect(t.consecuencia.split(/\s+/).length).toBeLessThanOrEqual(8);
+        expect(t.boton).not.toMatch(/^sí\b/i);
+        expect(t.guardando).toMatch(/…$/);
+      }
     }
   });
 
@@ -175,8 +186,18 @@ describe("textosDelDesenlace", () => {
     expect(textosDelDesenlace("de_baja").consecuencia).toBe("Sale del Taller como pérdida.");
   });
 
+  it("dar de baja dice cuánto pierde el Taller: lo que la prenda le cuesta (Felipe 2026-12-07)", () => {
+    expect(textosDelDesenlace("de_baja", { costo: 18 }).consecuencia).toBe("Sale del Taller como pérdida de S/ 18.00.");
+    expect(textosDelDesenlace("de_baja", { costo: 1234.5 }).consecuencia).toBe("Sale del Taller como pérdida de S/ 1,234.50.");
+  });
+
+  it("sin costo no promete una cifra, y el arreglo no la dice (no cambia lo que cuesta)", () => {
+    expect(textosDelDesenlace("de_baja", { costo: null }).consecuencia).toBe("Sale del Taller como pérdida.");
+    expect(textosDelDesenlace("se_arreglo", { costo: 18 })).toEqual(textosDelDesenlace("se_arreglo"));
+  });
+
   it("los dos desenlaces no se confunden: ningún texto se repite entre ellos", () => {
-    const [a, b] = desenlaces.map(textosDelDesenlace);
+    const [a, b] = desenlaces.map((d) => textosDelDesenlace(d, { costo: 18 }));
     for (const k of Object.keys(a) as (keyof typeof a)[]) expect(a[k]).not.toBe(b[k]);
   });
 });

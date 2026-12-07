@@ -580,7 +580,7 @@ Producción diga «Se arregló» o la dé de baja (`20261207171000_cuarentena_de
     van dos botones, «Se arregló» y «Dar de baja» (`components/fallas-del-taller/FallasDelTaller.tsx`).
   - Cada botón pide confirmar, con una nota opcional y quién lo anota. Quién lo anota se elige una vez por visita, no en cada prenda.
   - La confirmación pregunta («¿Se arregló esta prenda?», «¿Dar de baja esta prenda?»), dice en una línea qué pasa («Vuelve al almacén del
-    Taller, lista para enviar.», «Sale del Taller como pérdida.») y su botón repite la acción, nunca «Sí». El lugar se dice «almacén del
+    Taller, lista para enviar.», «Sale del Taller como pérdida de S/ 18.00.», decisión 42) y su botón repite la acción, nunca «Sí». El lugar se dice «almacén del
     Taller», como el botón que cierra una orden. Un error se dice dentro de ella, sobre los botones; un corte de red dice que reintentar no
     lo duplica, porque la marca sigue a la nota. Al cerrarla, el foco vuelve a la lista: al botón que la abrió o, si la prenda se resolvió, a
     la que queda en su lugar (ficha al milímetro, `docs/milimetro/fallas-del-taller.md`).
@@ -601,6 +601,20 @@ Producción diga «Se arregló» o la dé de baja (`20261207171000_cuarentena_de
 - SE ROMPE SI:
   - llegan decenas de fallas a la vez: la hoja es una lista sin filtros ni búsqueda. Hoy una caja de falla trae una o dos prendas (decisión 35).
   - quien arregla no tiene Producción en su rol: no ve el aviso (decisión 38).
+
+**42. «Dar de baja» dice cuánto pierde el Taller, y lo ve quien ve los costos de la orden (Felipe, 2026-12-07: «a quien ve costos»).**
+- DECIDÍ:
+  - La confirmación dice la cifra en su misma línea: «Sale del Taller como pérdida de S/ 18.00.». Es lo que la prenda le cuesta hoy al Taller
+    (`fn_costo_en`), la misma cifra que la baja anota (decisión 39). La lista la trae en cada prenda (`costo` en `fn_fallas_del_taller`).
+  - Va en toda fila sin otra pregunta, porque ya es la misma regla: la lista se filtra con `fn_produccion_puede_leer`, que es el `ve_costos`
+    de `fn_orden_produccion` (líder, o Producción y operar esa sede). Quien ve la prenda ya ve lo que costó su orden.
+  - Sin costo (o en cero), la frase de siempre, sin cifra: no promete una pérdida de S/ 0.00. «Se arregló» no dice cifra: no cambia el costo.
+- DESCARTÉ:
+  - Preguntar aparte si ve costos. Hoy daría siempre que sí, y sería un segundo candado que nadie prueba.
+  - La cifra en la fila de la lista. Se lee cuando se va a decidir la baja, no antes: en la lista sería un número más en cada prenda.
+  - Calcularla en la web. La base es la que anota la baja, así que la base dice cuánto: la prueba exige que la lista y la baja den lo mismo.
+- SE ROMPE SI ver los costos se separa de ver Producción (un integrante del Taller que arregla y no debe ver costos): la lista mostraría la
+  cifra igual. Está escrito junto a la función, para que ese cambio también la tape aquí.
 
 ## Estados imposibles que cierra la base
 
@@ -933,20 +947,21 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - `/milimetro auditar`, a 1440 y 375 px, en claro y en oscuro: 0 graves, 0 medias y 0 leves del cambio
   (`docs/milimetro/auditorias/2026-12-07-margen-taller-sin-vender.md`).
 
-**La 3d: `pnpm pruebas:cuarentena-del-taller`, 43 casos en 10 bloques.** Cubren:
+**La 3d: `pnpm pruebas:cuarentena-del-taller`, 46 casos en 10 bloques.** Cubren:
 - El Taller no tenía cuarentena y nace con la primera falla. Las 2 prendas de una caja entran a la cuarentena y no al stock, cada una con su fila
-  («1 de 2», «2 de 2»). La lista de Producción las muestra con la prenda, la tienda, el número de la caja y lo que dijo la tienda.
+  («1 de 2», «2 de 2»). La lista de Producción las muestra con la prenda, la tienda, el número de la caja, lo que dijo la tienda y lo que le
+  costó al Taller (18).
 - Nada más saca la falla ni mete otra cosa: ni una caja de 17 cuando hay 16 afuera, ni un movimiento suelto, un ajuste, un movimiento interno,
   una caja directa desde la cuarentena o una venta. Las 16 de afuera sí viajan.
 - «Se arregló»: vuelve al stock, la fila queda firmada, el movimiento es interno, el costo no cambia y la prenda ya puede viajar.
 - «Dar de baja»: sale como dañada que se botó. El Taller pierde 18 (lo que le costó), CAYLA lo mismo, el balance lo explica y queda en la
-  actividad de Producción, sin montos.
+  actividad de Producción, sin montos. Lo que la lista decía que perdía es lo que pierde (decisión 42).
 - El mismo intento dos veces responde lo mismo, y la marca se mira con la prenda ya tomada (decisión 40). Con otra nota se rechaza, y cada
   error tiene su frase.
 - La fila no cambia ni se borra, no nace de otra entrada ni dos veces, y un movimiento no resuelve dos filas.
 - Lo contado de más entra al stock y no es falla. Lo recibido con diferencia entra a la cuarentena por lo que llegó.
 - Los permisos. Sin Producción, 42501. En otra sede, 42501, y la lista no muestra el Taller. Sin responsable, 42501 con su frase. De turno en el
-  Taller y con su nombre en el combo, la resuelve y firma ella.
+  Taller y con su nombre en el combo, la resuelve y firma ella, y ve lo que le costó la prenda porque ve los costos de la orden (decisión 42).
 - Nadie llama por fuera las funciones de adentro, la tabla tiene RLS sin políticas y la migración se pega dos veces.
 - Una caja que una tienda recibe no deja la regla pendiente: en la misma operación se apaga y se enciende el candado de movimientos.
 
@@ -961,6 +976,7 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
 - lo contado de más como falla: bloque 7;
 - sin la marca del intento: bloque 5;
 - la marca mirada antes de los candados, como nació: el caso de la decisión 40, en el bloque 5;
+- la lista sin lo que costó la prenda, como nació: los tres casos de la decisión 42, en los bloques 1, 4 y 8;
 - la regla con el filtro ancho («tiene sububicación»): el caso 10, con «pending trigger events» (41 de 42).
 
 **La suite completa encontró dos huecos de la 3d** (547 pruebas en cuatro bases locales, 2026-12-07):
@@ -990,6 +1006,9 @@ pasa con su arreglo (18 de 18). Las otras 7 ya fallaban antes de la 4: dependen 
   prenda tomada (decisión 40), y la confirmación manda un solo pedido aunque la toquen dos veces en el mismo instante. Repetido el ataque, sale un
   pedido, ningún error y un movimiento.
 - La guía interactiva de Órdenes suma dos pasos («fallas» y «fallas-lista»); `guias:recorrer` pasa sus 27 pasos a 1440 y a 375 px.
+- La baja dice su cifra (decisión 42): «Sale del Taller como pérdida de S/ 23.76.», lo que da `fn_costo_en` para esa prenda en la base
+  local, y «de S/ 22.29.» para la otra. Cabe en una línea a 1440 y a 375 px (300 de 325 px; con S/ 1,234.50 serían 319), y la cifra
+  no se parte de su «S/». «Se arregló» dice lo mismo que antes. Nada se guardó: la base quedó igual a su foto.
 
 ## SQL para producción
 

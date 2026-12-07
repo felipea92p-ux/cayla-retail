@@ -7,11 +7,13 @@
 // CONTRATO. Promete: `leerFallas` convierte la respuesta de `retail.fn_fallas_del_taller()` en filas con nombre, sin caerse por
 // una fila rara (la que no trae id ni prenda se descarta) y en el orden de la base (la más antigua primero; las de una misma
 // caja, por su número). `delTaller` deja las del Taller de la pantalla. Asume: que la base ya filtró por permisos (Producción y
-// operar el Taller). No hace: decidir quién puede resolver ni cuánto se pierde: eso es `retail.resolver_falla_del_taller`.
+// operar el Taller) y que quien ve la lista ve los costos de la orden (la misma regla). No hace: decidir quién puede resolver ni
+// calcular cuánto se pierde: lo dice la base (`costo`, lo que la prenda le cuesta al Taller) y lo anota `retail.resolver_falla_del_taller`.
 
 import { leerTipoDano, partesDeLoQueTiene, type TipoDano } from "./danadas-reglas";
 import type { CampoDeGuia } from "./guia-campos";
 import { prendaDicha } from "./lista-dicha";
+import { soles } from "./orden-ficha-reglas";
 import { fotoDeVariante, type FotoCruda } from "./producto-fotos-reglas";
 
 /** Una prenda con falla, tal como la dibuja la pantalla. Los nombres de categoría son los de `categoriaDe` (ADR-0333). */
@@ -40,6 +42,11 @@ export type FallaDelTaller = {
   /** Dos prendas iguales de una misma caja se distinguen por su número: 1 de 2, 2 de 2. */
   unidad: number;
   de: number;
+  /**
+   * Lo que la prenda le cuesta hoy al Taller: lo que pierde si la da de baja (ADR-0734, decisión 39). `null` si la base no lo trae o
+   * no es más de cero (una prenda sin costo no promete una pérdida de S/ 0.00).
+   */
+  costo: number | null;
 };
 
 /** El desenlace de una prenda: los dos que acepta la base. */
@@ -49,6 +56,11 @@ const texto = (v: unknown): string | null => (typeof v === "string" && v.trim() 
 const entero = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : Number.NaN;
   return Number.isInteger(n) ? n : null;
+};
+/** Un monto que la base manda como número (o como texto, si viene de un `numeric` grande): más de cero, o `null`. */
+const montoPositivo = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && /^\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : Number.NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
 };
 
 function fotosCrudas(v: unknown): FotoCruda[] {
@@ -96,6 +108,7 @@ export function leerFallas(json: unknown): FallaDelTaller[] {
         llegoEn: texto(o.llego_en) ?? "",
         unidad,
         de: Math.max(entero(o.de) ?? 1, unidad),
+        costo: montoPositivo(o.costo),
       },
     ];
   });
@@ -161,8 +174,13 @@ export function detalleDeLasFallas(n: number): string {
  * 8 palabras o menos, el botón dice lo que pasa (nunca «Sí») y el aviso final nombra la prenda. El lugar se dice «almacén del Taller»,
  * como en el resto de Producción («Guardar en el almacén del Taller» cierra una orden): es donde ya quedan las prendas terminadas, y dos
  * palabras para el mismo lugar harían dudar. `queSeIntenta` es lo que completa un error («No se pudo dar de baja la prenda…»).
+ * La baja dice cuánto se pierde, lo que la prenda le cuesta al Taller (Felipe 2026-12-07: «a quien ve costos»), en la misma línea:
+ * «Sale del Taller como pérdida de S/ 18.00.». Sin costo, la frase de siempre. El arreglo no cambia el costo, así que no lo dice.
  */
-export function textosDelDesenlace(d: Desenlace): {
+export function textosDelDesenlace(
+  d: Desenlace,
+  prenda: Pick<FallaDelTaller, "costo"> = { costo: null },
+): {
   titulo: string;
   consecuencia: string;
   boton: string;
@@ -173,7 +191,7 @@ export function textosDelDesenlace(d: Desenlace): {
   return d === "de_baja"
     ? {
         titulo: "¿Dar de baja esta prenda?",
-        consecuencia: "Sale del Taller como pérdida.",
+        consecuencia: prenda.costo != null ? `Sale del Taller como pérdida de ${soles(prenda.costo)}.` : "Sale del Taller como pérdida.",
         boton: "Dar de baja",
         guardando: "Dando de baja…",
         exito: "Prenda dada de baja",

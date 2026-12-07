@@ -234,7 +234,8 @@ function ConfirmarDesenlace({
   // Se cortó la conexión y no se sabe si llegó: hasta saberlo, solo se reenvía lo mismo (como toda pantalla con token, ADR-0410).
   const [incierto, setIncierto] = useState(false);
   const guia = useGuiaCampos(camposDeResolver({ responsableListo: responsable.listo }));
-  const textos = textosDelDesenlace(desenlace);
+  // La baja dice cuánto pierde el Taller (lo que la prenda le cuesta): quien ve esta lista ve los costos de la orden (Felipe 2026-12-07).
+  const textos = textosDelDesenlace(desenlace, falla);
   const nombre = nombreDeLaFalla(falla);
   const quieto = cargando || incierto;
 

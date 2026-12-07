@@ -313,7 +313,8 @@ Cada uno tiene su porqué en la sección de arriba; aquí van en orden y con su 
 ### Para Felipe (negocio: no se decide en la ficha)
 
 1. **¿Ve el monto quien ve costos?** El patrón 10 pide la consecuencia con cifras: «Sale del stock como pérdida del Taller: S/ 38». Hoy
-   `fn_fallas_del_taller` no devuelve el costo, y quién ve costos es una decisión de permisos.
+   `fn_fallas_del_taller` no devuelve el costo, y quién ve costos es una decisión de permisos. **Respondida el 2026-12-07: sí, a quien ve
+   costos** (la sección de abajo).
 2. **¿El Taller solo bota lo que da de baja?** La base lo anota como botado (`cuarentena_se_boto`, decisión 39). En Dañadas, la tienda elige
    entre «Se botó» y «Donada». Si el Taller dona una prenda o la vende como segunda, ese destino no queda escrito; y una venta de segunda no
    encontraría la prenda en el stock.
@@ -338,3 +339,23 @@ Se aplicaron los cambios 1 a 11; el 12 espera a Felipe. Tres salieron distintos,
   nota y quién quedan quietos y solo se reenvía lo mismo, como en Ajustar inventario. Aquí es cierto porque la marca sigue a la nota
   (cambio 3).
 
+
+## 2026-12-07 · la baja dice cuánto se pierde (Felipe: «a quien ve costos»)
+
+Felipe respondió la pregunta 1 de «Para Felipe»: la cifra se ve, y la ve quien ve los costos de la orden. Hoy es la misma regla que ver
+esta lista (`fn_produccion_puede_leer` es el `ve_costos` de `fn_orden_produccion`), así que va en toda fila sin otra pregunta (ADR-0734,
+decisión 42).
+
+| Parte | Texto | Regla |
+|---|---|---|
+| Confirmación de la baja, bajada | «Sale del Taller como pérdida de S/ 18.00.» (`textosDelDesenlace`, con `soles`); sin costo, «Sale del Taller como pérdida.» | patrón 10: la consecuencia con su cifra, en la misma línea y en 8 palabras; la cifra es lo que la base anota al darla de baja (`fn_costo_en`) |
+| Confirmación del arreglo, bajada | sin cambio: «Vuelve al almacén del Taller, lista para enviar.» | arreglarla no cambia el costo (decisión 39) |
+
+- **Espacio y letra:** la misma línea de 16 px en `text-secundario`; solo cambia su contenido. A 375 px mide 300 de 325 px y cabe en una
+  línea; con S/ 1,234.50 serían 319. «S/» y la cifra van unidos por un espacio que no se parte (`soles`), así que si un día salta de renglón,
+  salta entera.
+- **Color:** sin cambio de token ni de fondo; la auditoría de hoy ya lo midió (0 fallan, en claro y en oscuro).
+- **Por qué no en la fila de la lista:** la cifra se lee al decidir la baja. En la lista sería un número más en cada prenda («Poco texto»,
+  punto 5).
+- **Lo que vigila:** `lib/fallas-del-taller-reglas.test.ts` (la frase con la cifra, sin cifra cuando no hay costo, y 8 palabras o menos
+  con cualquier cifra) y `scripts/pruebas/cuarentena_del_taller.mjs` (la lista trae 18 y la baja pierde lo mismo que la lista dijo).

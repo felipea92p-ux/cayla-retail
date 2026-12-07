@@ -9,11 +9,12 @@
  *
  * QUÉ CUBRE
  *   1. la falla entra a la cuarentena del Taller (que nace con ella), una fila por prenda, y la regla de la cuarentena la acepta; la lista de
- *      Producción la muestra con su tienda, su caja y lo que dijo la tienda;
+ *      Producción la muestra con su tienda, su caja, lo que dijo la tienda y lo que le costó al Taller;
  *   2. no sale sin su desenlace: ni en una caja, ni con un movimiento suelto, ni con uno interno, ni vendida o ajustada; tampoco entra nada
  *      que no sea una falla; el estante y la lista siguen diciendo lo mismo;
  *   3. «Se arregló»: vuelve a su stock a su mismo costo, firma quien lo hizo, sale de la lista y ya se puede mandar;
- *   4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18); el diario y el balance lo explican; queda en la actividad;
+ *   4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18), la misma cifra que decía la lista; el diario y el balance
+ *      lo explican; queda en la actividad;
  *   5. el mismo intento dos veces responde lo mismo, y la marca del intento se lee con la prenda ya tomada (el mismo intento que llega
  *      mientras el primero guarda espera y recibe lo hecho); el token con otra nota se rechaza; otra vez la misma prenda, «ya se resolvió»;
  *      y los datos que faltan;
@@ -21,6 +22,7 @@
  *      con el movimiento que la saca;
  *   7. lo contado de más no es falla (entra al stock), y lo recibido con diferencia entra a la cuarentena por lo que llegó;
  *   8. permisos: sin Producción, 42501 (también la lista); con Producción pero en Trujillo, 42501 y la lista vacía; sin responsable, 42501;
+ *      quien ve la lista ve lo que le costó al Taller, como ve los costos de la orden;
  *   9. nadie llama por fuera las funciones de adentro; la tabla solo la leen las funciones; la migración se pega dos veces.
  *
  * CÓMO. Como `falla_vuelve_al_taller.mjs`: cada bloque en su transacción con ROLLBACK, con una prenda nueva cosida en el Taller (20 a S/ 18,
@@ -283,8 +285,9 @@ select concat_ws('|', jsonb_array_length(l.lista),
                  l.lista -> 0 -> 'fotos', (l.lista -> 0 ->> 'llego_en') is not null, l.lista -> 0 ->> 'id' = :'f1',
                  (l.lista -> 0 ->> 'unidad') || ' de ' || (l.lista -> 0 ->> 'de'), (l.lista -> 1 ->> 'unidad') || ' de ' || (l.lista -> 1 ->> 'de'))
   from (select jsonb_agg(y order by i) as lista from jsonb_array_elements(:'lista'::jsonb) with ordinality t (y, i)
-         where y ->> 'variante_id' = :'a') l;`);
-  const [cuarentena, estante, entrada, revision, lista] = lineas(r);
+         where y ->> 'variante_id' = :'a') l;
+select coalesce((select round((y ->> 'costo')::numeric, 2)::text from jsonb_array_elements(:'lista'::jsonb) y where y ->> 'id' = :'f1'), 'sin costo');`);
+  const [cuarentena, estante, entrada, revision, lista, costo] = lineas(r);
   esperar("1. el Taller no tenía cuarentena y nace con la primera falla, llamada «Cuarentena»", r.ok && cuarentena === "0|Cuarentena", r);
   esperar("   las 2 prendas con falla entran a la cuarentena y no al stock (16 fuera, 2 dentro), con sus 2 filas por resolver", r.ok && estante === "16|2|2", r);
   esperar("   la entrada de la caja es la de la cuarentena, y lleva una fila por prenda: 1 y 2, en cuarentena", r.ok && entrada === "2|t|1:en_cuarentena,2:en_cuarentena", r);
@@ -294,6 +297,7 @@ select concat_ws('|', jsonb_array_length(l.lista),
     r.ok && lista === "2|t|Tienda Lima|t|Costura abierta en la manga|descosido|t|[]|t|t|1 de 2|2 de 2",
     r,
   );
+  esperar("   y lo que la prenda le costó al Taller: 18, lo que perdería si la da de baja (Felipe 2026-12-07)", r.ok && costo === "18.00", r);
 }
 
 // 2. No sale sin su desenlace, y no entra nada que no sea una falla: ni caja, ni movimiento suelto, ni interno, ni venta, ni ajuste.
@@ -370,12 +374,15 @@ ${COMO_API}select pg_temp.intento(format($q$select retail.iniciar_traslado(%L, %
   esperar("   sale de la lista, y ya puede viajar en una caja de 17", r.ok && enLista === "0" && diecisiete === "SIN_ERROR", r);
 }
 
-// 4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18); el diario y el balance lo explican; queda en la actividad.
+// 4. «Dar de baja»: pérdida de prenda dañada a lo que le cuesta al Taller (18), la misma cifra que decía la lista; el diario y el balance lo
+//    explican; queda en la actividad.
 {
   const r = correr(`${ESCENA}
 ${FALLA(1)}
 select pg_temp.er(:'taller', :'lima') as er0, pg_temp.bal() as bal0 \\gset
-${COMO_API}select pg_temp.resuelve(:'f1', 'de_baja', null, gen_random_uuid()) as r \\gset
+${COMO_API}select coalesce((select round((y ->> 'costo')::numeric, 2)::text from jsonb_array_elements(pg_temp.fallas()) y where y ->> 'id' = :'f1'),
+                'sin costo') as costo_lista \\gset
+select pg_temp.resuelve(:'f1', 'de_baja', null, gen_random_uuid()) as r \\gset
 ${COMO_POSTGRES}select concat_ws('|', pg_temp.e(:'r'::jsonb), :'r'::jsonb ->> 'estado');
 select pg_temp.estante(:'a', :'taller');
 select concat_ws('|', m.tipo, m.motivo, m.sububicacion_id = :'cuar', m.cantidad, m.nota, m.usuario_id = :'felipe_p', retail.fn_perdida_razon(m.tipo, m.motivo, m.cantidad))
@@ -386,8 +393,9 @@ select pg_temp.delta_bal(:'bal0'::jsonb, pg_temp.bal());
 select string_agg(concat_ws(':', a.modulo, a.accion, a.persona_id = :'felipe_p', a.ubicacion_id = :'taller', a.tabla,
                             a.descripcion = 'dio de baja en el Taller una prenda con falla: '
                                             || (select p.referencia from retail.productos p where p.id = :'prod_a')), ',')
-  from retail.actividad a where a.accion = 'falla_dada_de_baja' and a.registro_id = :'f1';`);
-  const [respuesta, estante, mov, revision, er, bal, actividad] = lineas(r);
+  from retail.actividad a where a.accion = 'falla_dada_de_baja' and a.registro_id = :'f1';
+select :'costo_lista';`);
+  const [respuesta, estante, mov, revision, er, bal, actividad, costoLista] = lineas(r);
   esperar("4. «Dar de baja» responde lo hecho", r.ok && respuesta === "OK|de_baja", r);
   esperar("   la prenda sale de la cuarentena y no vuelve al stock: 16 fuera, 0 dentro, 0 por resolver", r.ok && estante === "16|0|0", r);
   esperar(
@@ -397,6 +405,11 @@ select string_agg(concat_ws(':', a.modulo, a.accion, a.persona_id = :'felipe_p',
   );
   esperar("   la regla de la cuarentena lo acepta: es el desenlace de su fila", r.ok && revision === "SIN_ERROR", r);
   esperar("   estado de resultados: el Taller pierde 18, lo que le costó, y CAYLA lo mismo", r.ok && er === "T:0.00:0.00:18.00|consolidado:0.00:0.00:18.00", r);
+  esperar(
+    "   lo que la lista decía que perdía es lo que pierde: la confirmación no promete otra cifra",
+    r.ok && costoLista === er.split("|")[0].split(":")[3],
+    r,
+  );
   esperar("   el balance lo explica: la 201 y el stock bajan 18, nada sin explicar", r.ok && bal === "-18.00|-18.00|0.00|0.00", r);
   esperar("   queda en la actividad de Producción, en el Taller, con quién la dio de baja y qué prenda era, sin montos", r.ok && actividad === "produccion:falla_dada_de_baja:t:t:fallas_del_taller:t", r);
 }
@@ -558,6 +571,9 @@ insert into public.marcajes (persona_id, sede_id, tipo, timestamp_marca, fecha_j
   values (:'micaela_p', :'sede_taller', 'entrada', now() - interval '1 second', (now() at time zone 'America/Lima')::date);
 select set_config('request.headers', json_build_object('x-responsable', :'micaela_p', 'x-ubicacion', :'taller')::text, true) \\g /dev/null
 ${COMO_API}select (select count(*) from jsonb_array_elements(pg_temp.fallas()) y where y ->> 'id' = :'f1') as la_ve \\gset
+select concat_ws('|', coalesce((select round((y ->> 'costo')::numeric, 2)::text from jsonb_array_elements(pg_temp.fallas()) y where y ->> 'id' = :'f1'),
+                               'sin costo'),
+                 retail.fn_orden_produccion(:'ord_a') -> 'permisos' ->> 've_costos') as sus_costos \\gset
 select pg_temp.resuelve(:'f1', 'se_arreglo', 'Recosida', gen_random_uuid()) as r \\gset
 ${COMO_POSTGRES}select :'sin_modulo';
 select :'en_trujillo';
@@ -566,8 +582,9 @@ select :'quieto';
 select concat_ws('|', :'la_ve', pg_temp.e(:'r'::jsonb),
                  (select f.resuelto_por = :'micaela_p' from retail.fallas_del_taller f where f.id = :'f1'),
                  (select m.usuario_id = :'micaela_p' from retail.movimientos m where m.id = (:'r'::jsonb ->> 'movimiento_id')::uuid),
-                 pg_temp.estante(:'a', :'taller'));`);
-  const [sinModulo, enTrujillo, sinResponsable, quieto, firma] = lineas(r);
+                 pg_temp.estante(:'a', :'taller'));
+select :'sus_costos';`);
+  const [sinModulo, enTrujillo, sinResponsable, quieto, firma, susCostos] = lineas(r);
   esperar(
     "8. sin Producción en su rol, 42501: no la resuelve ni ve la lista",
     r.ok && sinModulo === "42501|produccion_sin_modulo / 42501|produccion_sin_modulo|Ver las prendas con falla del Taller necesita el módulo «Producción» en tu rol",
@@ -577,6 +594,11 @@ select concat_ws('|', :'la_ve', pg_temp.e(:'r'::jsonb),
   esperar("   en el Taller pero sin responsable, 42501 con su frase", r.ok && sinResponsable === "42501|responsable_requerido|Elige quién hace esta operación", r);
   esperar("   y nada se movió: 16 fuera, 1 dentro, 1 por resolver", r.ok && quieto === "16|1|1", r);
   esperar("   de turno en el Taller y con su nombre en el combo, la ve, la arregla y firma ella: la fila y el movimiento", r.ok && firma === "1|OK|t|t|17|0|0", r);
+  esperar(
+    "   ve lo que la prenda le costó al Taller (18) porque ve los costos de la orden: es la misma regla (Felipe 2026-12-07, «a quien ve costos»)",
+    r.ok && susCostos === "18.00|true",
+    r,
+  );
 }
 
 // 9. Nadie llama por fuera las funciones de adentro; la tabla solo la leen las funciones; la migración se pega dos veces.

@@ -431,6 +431,9 @@ comment on function retail.resolver_falla_del_taller(uuid, text, text, uuid) is
 -- Las prendas con falla que esperan en la cuarentena de los Talleres que esta cuenta ve, de la más antigua a la más nueva (las de una misma
 -- caja, por su número: 1 de 2, 2 de 2): qué prenda es, de qué tienda volvió, qué dijo la tienda y cuándo llegó. Las fotos van crudas: la web
 -- elige la del color (`fotoDeVariante`, una sola regla).
+-- `costo` es lo que la prenda le cuesta hoy al Taller (`fn_costo_en`): lo que pierde si la da de baja (decisión 39), y la confirmación lo dice.
+-- Lo ve quien ve los costos de la orden (Felipe 2026-12-07), y va en toda fila porque es la misma regla: las filas se filtran con
+-- `fn_produccion_puede_leer`, que es el `ve_costos` de `fn_orden_produccion`. Si un día ver los costos se separa de ver Producción, aquí también.
 create or replace function retail.fn_fallas_del_taller()
 returns jsonb
 language plpgsql
@@ -452,7 +455,7 @@ begin
                                                                     'color_codigo', pf.color_codigo) order by pf.orden, pf.id)
                                   from retail.producto_fotos pf where pf.producto_id = p.id), '[]'::jsonb),
              'que_tiene', pd.motivo_reporte, 'tipo_dano', pd.tipo_dano, 'tienda', o.nombre, 'numero', t.numero, 'llego_en', f.created_at,
-             'unidad', f.unidad, 'de', m.cantidad)
+             'unidad', f.unidad, 'de', m.cantidad, 'costo', retail.fn_costo_en(v.id, m.ubicacion_id))
            order by f.created_at, f.movimiento_entrada_id, f.unidad)
       from retail.fallas_del_taller f
       join retail.movimientos m on m.id = f.movimiento_entrada_id
@@ -473,7 +476,7 @@ begin
 end
 $$;
 comment on function retail.fn_fallas_del_taller() is
-  'ADR-0734 (3d): las prendas con falla que esperan en la cuarentena de los Talleres que esta cuenta puede ver (Producción), de la más antigua a la más nueva, con la prenda, sus fotos, la tienda que la devolvió, lo que dijo la tienda y cuándo llegó.';
+  'ADR-0734 (3d): las prendas con falla que esperan en la cuarentena de los Talleres que esta cuenta puede ver (Producción), de la más antigua a la más nueva, con la prenda, sus fotos, la tienda que la devolvió, lo que dijo la tienda, cuándo llegó y lo que le cuesta al Taller (lo que pierde si la da de baja).';
 
 -- ---------- 9. Los permisos ----------
 -- Las funciones de adentro solo las usan las security definer y los disparadores; las de disparador no se llaman sueltas.

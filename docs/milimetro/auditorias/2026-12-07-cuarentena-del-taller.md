@@ -84,3 +84,17 @@ Ninguna del cambio.
   Con las animaciones encendidas sale.
 - **`/graficos`:** no aplica, porque no hay gráficos.
 - **El celular real:** la emulación no ve el teclado abierto ni Safari de iPhone.
+
+## Después: la baja dice cuánto se pierde (decisión 42, mismo día)
+
+Felipe pidió que la confirmación de «Dar de baja» diga la cifra a quien ve costos. Cambia una sola línea: «Sale del Taller como pérdida de
+S/ 23.76.» (la cifra de esa prenda en la base local). Medido en la confirmación abierta:
+
+| Medidor | 1440 claro | 375 claro |
+|---|---|---|
+| `/textos` | sin fallas: el monto no se parte de su «S/», sin formato raro, 8 palabras | — |
+| `/tipografia` | 16 px, un renglón | 16 px, un renglón: 300 de 325 px (con S/ 1,234.50 serían 319; con S/ 12,345.50, 328, y salta entera) |
+| `/color` | sin cambio: el mismo `text-secundario` sobre la misma hoja, ya medido arriba (0 fallan, en claro y en oscuro) | — |
+
+«Se arregló» sigue diciendo «Vuelve al almacén del Taller, lista para enviar.». Se abrió y se cerró con Cancelar: la base quedó igual a su
+foto (370 tablas). Graves, medias y leves del cambio: ninguna.
