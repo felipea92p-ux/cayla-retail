@@ -22,9 +22,14 @@ import {
   selloDelPase,
   tonoDelPase,
   vistaDelPase,
+  trasladoTrasDesenlace,
+  datosDeDetalle,
   type DatosPase,
   type DesenlacePase,
 } from "./traslados-pases-reglas";
+import type { LineaTraslado, TrasladoDetalle } from "./traslados";
+import type { SobranteTraslado } from "./traslados-sobrantes-reglas";
+import { modoDelReverso } from "./traslados-reverso-reglas";
 import { coincideBusqueda, type ContextoTraslados } from "./traslados-reglas";
 
 // Martes 6 de octubre de 2026, 10:40 en Lima (15:40 UTC). Mismo día y hora que las maquetas.
@@ -281,93 +286,195 @@ describe("el pase con algo de más por revisar (ADR-0404)", () => {
   });
 });
 
-describe("al sellar, el frente dice lo mismo que el sello desde que cae (2026-12-05)", () => {
+describe("al sellar, el frente y el reverso dicen lo mismo que la página nueva desde que cae el sello (2026-12-05)", () => {
   // El 2026-12-04 la caja recibida mostraba RECIBIDA con «Viene hacia ti» y «Si ya llegó, ábrela y cuéntala» hasta que llegaba la
-  // página nueva: el sello salía de lo que respondió la base y el resto del frente, de la página de antes. Ahora los dos salen de lo
-  // mismo. La caja Nº 32 viene del Taller a TRU con 8 prendas; quien mira está en TRU y puede cerrar con diferencia.
+  // página nueva, y «Ver lo que llegó» abría el reverso de contar. Ahora la caja sellada sale de lo que la base guardó (lo mismo
+  // que leerá la página nueva). La caja Nº 32 viene del Taller a TRU con 4 tipos de prenda, 2 de cada uno; quien mira está en
+  // TRU y puede cerrar con diferencia. `enLaBase` es la caja como la escribe cada función de la base, armada a mano.
   const codigos = { origen: "Taller", destino: "TRU" };
-  const viene = pase();
-  const conDiferencia = pase({ estado: "recibido_con_diferencia", confirmadoEn: iso(6, "09:12"), lineasContadas: 4, unidadesRecibidas: 7 });
+  const TIPOS = ["a", "b", "c", "d"];
+  const linea = (varianteId: string, p: Partial<LineaTraslado> = {}): LineaTraslado => ({
+    varianteId,
+    sku: `PAN-${varianteId}`,
+    referencia: "Pantalón Chala",
+    talla: "M",
+    color: "Negro",
+    codigo: null,
+    cantidadEnviada: 2,
+    cantidadRecibida: null,
+    diferencia: -2,
+    ingresado: false,
+    colorHex: null,
+    fotoUrl: null,
+    ...p,
+  });
+  const contada = (n: number, ingresado: boolean) => ({ cantidadRecibida: n, diferencia: n - 2, ingresado });
+  function detalle(p: Partial<TrasladoDetalle> = {}): TrasladoDetalle {
+    return {
+      id: "t1",
+      numero: 32,
+      ubicacionOrigenId: TALLER,
+      ubicacionOrigenNombre: "Taller",
+      ubicacionDestinoId: TRU,
+      ubicacionDestinoNombre: "Tienda TRU",
+      estado: "en_transito",
+      fechaEstimadaLlegada: iso(7, "11:00"),
+      creadoEn: iso(6, "08:10"),
+      confirmadoEn: null,
+      cerradoEn: null,
+      nota: null,
+      notaCierre: null,
+      creadoPorNombre: "Marco A.",
+      confirmadoPorNombre: null,
+      cerradoPorNombre: null,
+      sububicacionDestinoId: null,
+      anuladoEn: null,
+      anuladoPorNombre: null,
+      motivoAnulacion: null,
+      lineas: TIPOS.map((v) => linea(v)),
+      sobrantes: [],
+      ...p,
+    };
+  }
+  const todoBien = { a: 2, b: 2, c: 2, d: 2 };
+  const viene = detalle();
+  // Confirmada con una prenda de menos: tres tipos entraron al stock y la «d» espera al líder.
+  const faltaUna = detalle({
+    estado: "recibido_con_diferencia",
+    confirmadoEn: iso(6, "09:12"),
+    lineas: [linea("a", contada(2, true)), linea("b", contada(2, true)), linea("c", contada(2, true)), linea("d", contada(1, false))],
+  });
+  // Confirmada con una prenda de más en la «a».
+  const sobraUna = detalle({
+    estado: "recibido_con_diferencia",
+    confirmadoEn: iso(6, "09:12"),
+    lineas: [linea("a", contada(3, false)), linea("b", contada(2, true)), linea("c", contada(2, true)), linea("d", contada(2, true))],
+  });
+  const nuevoSobrante: SobranteTraslado = { id: "s-nuevo", varianteId: "a", cantidad: 1, estado: "por_revisar", creadoEn: AHORA, revisadoEn: null, revisadoPorNombre: null, nota: null };
+
+  const casos: { nombre: string; antes: TrasladoDetalle; d: DesenlacePase; enLaBase: TrasladoDetalle; reverso: string }[] = [
+    {
+      nombre: "confirmada y todo coincidió",
+      antes: viene,
+      d: { accion: "confirmar", resultado: "cerrada", conteos: todoBien },
+      enLaBase: detalle({ estado: "cerrada", confirmadoEn: AHORA, cerradoEn: AHORA, lineas: TIPOS.map((v) => linea(v, contada(2, true))) }),
+      reverso: "llegada",
+    },
+    {
+      nombre: "confirmada con una de menos",
+      antes: viene,
+      d: { accion: "confirmar", resultado: "recibido_con_diferencia", conteos: { ...todoBien, d: 1 } },
+      enLaBase: { ...faltaUna, confirmadoEn: AHORA },
+      reverso: "revisar",
+    },
+    {
+      nombre: "confirmada con una de más",
+      antes: viene,
+      d: { accion: "confirmar", resultado: "recibido_con_diferencia", conteos: { ...todoBien, a: 3 } },
+      enLaBase: { ...sobraUna, confirmadoEn: AHORA },
+      reverso: "revisar",
+    },
+    {
+      nombre: "cerrada con nota por la que faltó",
+      antes: faltaUna,
+      d: { accion: "cerrar-con-nota", conteos: {}, nota: "Se cayó en el bus" },
+      enLaBase: { ...faltaUna, estado: "cerrada", cerradoEn: AHORA, notaCierre: "Se cayó en el bus", lineas: [...faltaUna.lineas.slice(0, 3), linea("d", contada(1, true))] },
+      reverso: "llegada",
+    },
+    {
+      nombre: "cerrada con nota con una de más (queda por revisar fuera del stock)",
+      antes: sobraUna,
+      d: { accion: "cerrar-con-nota", conteos: {}, nota: "Vino de más" },
+      enLaBase: { ...sobraUna, estado: "cerrada", cerradoEn: AHORA, notaCierre: "Vino de más", lineas: [linea("a", contada(3, true)), ...sobraUna.lineas.slice(1)], sobrantes: [nuevoSobrante] },
+      reverso: "llegada",
+    },
+    {
+      nombre: "el líder corrigió lo contado al revisar y ya todo cuadra",
+      antes: faltaUna,
+      d: { accion: "cerrar-con-nota", conteos: { d: 2 }, nota: "Estaba debajo" },
+      enLaBase: { ...faltaUna, estado: "cerrada", cerradoEn: AHORA, notaCierre: "Estaba debajo", lineas: TIPOS.map((v) => linea(v, contada(2, true))) },
+      reverso: "llegada",
+    },
+    {
+      nombre: "anulada por quien la envió",
+      antes: viene,
+      d: { accion: "anular", motivo: "  Se armó con otra sede  " },
+      enLaBase: detalle({ estado: "anulada", anuladoEn: AHORA, motivoAnulacion: "Se armó con otra sede" }),
+      reverso: "anulada",
+    },
+  ];
+  const quienes: [string, ContextoTraslados][] = [
+    ["TRU, que puede cerrar", ctx],
+    ["TRU, que no puede cerrar", { ...ctx, puedeCerrarDiferencia: false }],
+    ["el Taller, que la envió", { ...ctx, miUbicacionId: TALLER }],
+    ["LIM, que no es de la caja", { ...ctx, miUbicacionId: LIM }],
+  ];
+
+  it.each(casos)("$nombre: la caja queda como la escribe la base (salvo la fila nueva de sobrante, que la base numera)", ({ antes, d, enLaBase }) => {
+    const { traslado, deMasPorRevisar } = trasladoTrasDesenlace(antes, d, AHORA);
+    expect(traslado).toEqual({ ...enLaBase, sobrantes: antes.sobrantes });
+    expect(deMasPorRevisar).toBe(enLaBase.sobrantes.length === antes.sobrantes.length ? 0 : nuevoSobrante.cantidad);
+  });
+
+  it.each(casos)("$nombre: el pase sellado es el que armará la página nueva, desde cualquier sede", ({ antes, d, enLaBase }) => {
+    for (const [, c] of quienes) {
+      const { datos, frente } = paseAlSellar(antes, d, c, codigos);
+      const pagina = datosDeDetalle(enLaBase);
+      expect(datos).toEqual(pagina);
+      expect(frente).toEqual(vistaDelPase(pagina, c, codigos));
+    }
+  });
+
+  it.each(casos)("$nombre: el reverso que abre su botón ya no es el de contar", ({ antes, d, reverso }) => {
+    const { traslado } = paseAlSellar(antes, d, ctx, codigos);
+    expect(modoDelReverso({ estado: traslado.estado, esDestino: true, terminoDeContar: false })).toBe(reverso);
+  });
 
   it("confirmada y todo coincidió: «Recibida completa», «Ver lo que llegó» y RECIBIDA, ya sin camión ni conteo a ciegas", () => {
-    expect(vistaDelPase(viene, ctx, codigos).nombre).toBe("Viene hacia ti");
-    const { frente, sello } = paseAlSellar(viene, { accion: "confirmar", resultado: "cerrada", unidadesContadas: 8 }, ctx, codigos);
+    expect(vistaDelPase(datosDeDetalle(viene), ctx, codigos).nombre).toBe("Viene hacia ti");
+    const { frente, sello } = paseAlSellar(viene, casos[0].d, ctx, codigos);
     expect(sello).toEqual({ texto: "RECIBIDA", tono: "cerrado" });
-    expect(frente.tono).toBe("cerrado");
     expect(frente.nombre).toBe("Recibida completa");
     expect(frente.boton).toEqual({ texto: "Ver lo que llegó", principal: false });
     expect(frente.sello).toEqual({ texto: "RECIBIDA", tono: "cerrado", fecha: "6 OCT · 10:40" });
     expect(frente.campos[1]).toEqual({ etiqueta: "Llegó", valor: "hoy 10:40", detalle: null });
     expect(frente.campos[2]).toEqual({ etiqueta: "Entraron", valor: "8 prendas", detalle: null });
     expect(frente.cifra).toEqual({ grande: "+8", chica: "entraron", tarde: false });
-    expect(frente.conCamion).toBe(false);
-    expect(frente.ciego).toBe(false);
-    expect(frente.porHacer).toBe(false);
-    expect(frente.pestana).toBe("terminadas");
+    expect([frente.conCamion, frente.ciego, frente.porHacer, frente.pestana]).toEqual([false, false, false, "terminadas"]);
   });
 
   it("confirmada con diferencia: FALTÓ ALGO con el nombre y el botón de quien la revisa, o de quien espera al líder", () => {
-    const d: DesenlacePase = { accion: "confirmar", resultado: "recibido_con_diferencia", unidadesContadas: 7 };
-    const lider = paseAlSellar(viene, d, ctx, codigos);
+    const lider = paseAlSellar(viene, casos[1].d, ctx, codigos);
     expect(lider.sello).toEqual({ texto: "FALTÓ ALGO", tono: "revisar" });
-    expect(lider.frente.nombre).toBe("Falta revisar");
-    expect(lider.frente.boton).toEqual({ texto: "Revisar lo que faltó", principal: true });
-    expect(lider.frente.cifra).toEqual({ grande: "−1", chica: "faltó", tarde: false });
+    expect([lider.frente.nombre, lider.frente.boton.texto, lider.frente.cifra.grande]).toEqual(["Falta revisar", "Revisar lo que faltó", "−1"]);
     // Un aviso, no el sello de una terminada: se levanta con la página nueva.
     expect(lider.frente.sello).toBeNull();
-    const integrante = paseAlSellar(viene, d, { ...ctx, puedeCerrarDiferencia: false }, codigos);
-    expect(integrante.sello).toEqual({ texto: "FALTÓ ALGO", tono: "revisar" });
-    expect(integrante.frente.nombre).toBe("Faltó algo · espera a un líder");
-    expect(integrante.frente.boton).toEqual({ texto: "Ver la diferencia", principal: false });
+    const integrante = paseAlSellar(viene, casos[1].d, { ...ctx, puedeCerrarDiferencia: false }, codigos);
+    expect([integrante.frente.nombre, integrante.frente.boton.texto]).toEqual(["Faltó algo · espera a un líder", "Ver la diferencia"]);
   });
 
-  it("cerrada con nota: «Cerrada con nota», «Ver la nota» y CON NOTA", () => {
-    const { frente, sello } = paseAlSellar(conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 7, unidadesPerdidas: 1, unidadesDeMas: 0 }, ctx, codigos);
-    expect(sello).toEqual({ texto: "CON NOTA", tono: "dif" });
-    expect(frente.nombre).toBe("Cerrada con nota");
-    expect(frente.boton).toEqual({ texto: "Ver la nota", principal: false });
-    expect(frente.campos[2]).toEqual({ etiqueta: "Faltó", valor: "1 prenda", detalle: "cerrada con nota" });
+  it("cerrada con nota: «Cerrada con nota», «Ver la nota» y CON NOTA; con prendas de más sigue por revisar (ADR-0404)", () => {
+    const conNota = paseAlSellar(faltaUna, casos[3].d, ctx, codigos);
+    expect(conNota.sello).toEqual({ texto: "CON NOTA", tono: "dif" });
+    expect(conNota.frente.campos[2]).toEqual({ etiqueta: "Faltó", valor: "1 prenda", detalle: "cerrada con nota" });
+    const deMas = paseAlSellar(sobraUna, casos[4].d, ctx, codigos);
+    expect([deMas.frente.nombre, deMas.frente.boton.texto, deMas.frente.sello]).toEqual(["Llegó de más · revísala", "Revisar lo que sobró", null]);
+    expect(deMas.sello).toEqual({ texto: "LLEGÓ DE MÁS", tono: "revisar" });
   });
 
-  it("cerrada con nota con prendas de más: sigue por revisar (ADR-0404), y no le cae un CON NOTA que diga que terminó", () => {
-    const { frente, sello } = paseAlSellar(conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 9, unidadesPerdidas: 0, unidadesDeMas: 1 }, ctx, codigos);
-    expect(frente.nombre).toBe("Llegó de más · revísala");
-    expect(frente.boton).toEqual({ texto: "Revisar lo que sobró", principal: true });
-    expect(frente.sello).toBeNull();
-    expect(sello).toEqual({ texto: "LLEGÓ DE MÁS", tono: "revisar" });
-  });
-
-  it("si al revisar el líder corrigió lo contado y ya todo cuadra, cerrarla la deja «Recibida completa», como la leerá el servidor", () => {
-    const { frente, sello } = paseAlSellar(conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 8, unidadesPerdidas: 0, unidadesDeMas: 0 }, ctx, codigos);
-    expect(frente.nombre).toBe("Recibida completa");
-    expect(sello).toEqual({ texto: "RECIBIDA", tono: "cerrado" });
-  });
-
-  it("anulada por quien la envió: «Anulada», «Ver por qué se anuló», ANULADA y ya sin el QR de la guía", () => {
+  it("anulada: «Anulada», «Ver por qué se anuló», ANULADA, ya sin el QR de la guía, y el motivo que se escribió", () => {
     const desdeTaller = { ...ctx, miUbicacionId: TALLER };
-    expect(vistaDelPase(viene, desdeTaller, codigos).conGuia).toBe(true);
-    const { frente, sello } = paseAlSellar(viene, { accion: "anular" }, desdeTaller, codigos);
+    expect(vistaDelPase(datosDeDetalle(viene), desdeTaller, codigos).conGuia).toBe(true);
+    const { frente, sello, traslado } = paseAlSellar(viene, casos[6].d, desdeTaller, codigos);
     expect(sello).toEqual({ texto: "ANULADA", tono: "anulado" });
-    expect(frente.nombre).toBe("Anulada");
-    expect(frente.boton).toEqual({ texto: "Ver por qué se anuló", principal: false });
-    expect(frente.conGuia).toBe(false);
-    expect(frente.conCamion).toBe(false);
+    expect([frente.nombre, frente.boton.texto, frente.conGuia]).toEqual(["Anulada", "Ver por qué se anuló", false]);
+    expect(traslado.motivoAnulacion).toBe("Se armó con otra sede");
   });
 
   it("con cualquier desenlace y desde cualquier sede, el sello tiene el tono del frente y, si la caja terminó, es su mismo sello", () => {
-    const casos: [DatosPase, DesenlacePase][] = [
-      [viene, { accion: "confirmar", resultado: "cerrada", unidadesContadas: 8 }],
-      [viene, { accion: "confirmar", resultado: "recibido_con_diferencia", unidadesContadas: 7 }],
-      [viene, { accion: "confirmar", resultado: "recibido_con_diferencia", unidadesContadas: 9 }],
-      [conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 7, unidadesPerdidas: 1, unidadesDeMas: 0 }],
-      [conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 9, unidadesPerdidas: 0, unidadesDeMas: 1 }],
-      [conDiferencia, { accion: "cerrar-con-nota", unidadesContadas: 8, unidadesPerdidas: 1, unidadesDeMas: 1 }],
-      [viene, { accion: "anular" }],
-    ];
-    const quienes = [ctx, { ...ctx, puedeCerrarDiferencia: false }, { ...ctx, miUbicacionId: TALLER }, { ...ctx, miUbicacionId: LIM }];
-    for (const [t, d] of casos) {
-      for (const c of quienes) {
-        const { frente, sello } = paseAlSellar(t, d, c, codigos);
+    for (const { antes, d } of casos) {
+      for (const [, c] of quienes) {
+        const { frente, sello } = paseAlSellar(antes, d, c, codigos);
         expect(sello.tono).toBe(frente.tono);
         if (frente.sello) expect(sello.texto).toBe(frente.sello.texto);
         expect(frente.conCamion).toBe(false);

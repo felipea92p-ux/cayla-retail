@@ -13,6 +13,7 @@
 
 import type { FotoTraslado } from "./producto-fotos-reglas";
 import type { TrasladoDetalle, TrasladoResumen } from "./traslados";
+import { valorContado, type Conteos } from "./traslados-recepcion-reglas";
 import { unidadesPorRevisar } from "./traslados-sobrantes-reglas";
 import {
   debioLlegar,
@@ -490,56 +491,71 @@ export function datosDeDetalle(t: TrasladoDetalle): DatosPase {
 export type ResultadoConfirmar = "cerrada" | "recibido_con_diferencia";
 
 /**
- * Lo que la base respondió a lo que se hizo con la caja. `unidadesContadas` es todo lo contado (también una prenda que no venía);
- * al cerrar con nota, `unidadesPerdidas` y `unidadesDeMas` son las de `consecuenciaCierre`, la misma cuenta que el líder leyó antes
- * de cerrar: lo de más no entra al stock y queda por revisar (ADR-0404).
+ * Lo que se hizo con la caja y lo que la persona dejó dicho: el conteo de la pantalla (`conteos`, por variante: lo que
+ * `guardarPendientes` acaba de guardar antes de confirmar o cerrar), la nota del cierre o el motivo de la anulación.
  */
 export type DesenlacePase =
-  | { accion: "confirmar"; resultado: ResultadoConfirmar; unidadesContadas: number }
-  | { accion: "cerrar-con-nota"; unidadesContadas: number; unidadesPerdidas: number; unidadesDeMas: number }
-  | { accion: "anular" };
+  | { accion: "confirmar"; resultado: ResultadoConfirmar; conteos: Conteos }
+  | { accion: "cerrar-con-nota"; conteos: Conteos; nota: string }
+  | { accion: "anular"; motivo: string };
 
-/** La caja como la deja cada RPC: el estado, la fecha y lo contado que el servidor va a leer en la base. No decide nada de stock. */
-function datosTrasDesenlace(t: DatosPase, d: DesenlacePase, ahoraIso: string): DatosPase {
-  switch (d.accion) {
-    case "confirmar": {
-      const contada = { ...t, confirmadoEn: t.confirmadoEn ?? ahoraIso, unidadesRecibidas: d.unidadesContadas, lineasContadas: t.lineas };
-      return d.resultado === "cerrada"
-        ? { ...contada, estado: "cerrada", cerradoEn: ahoraIso, cerradoConDiferencia: false, sobrantesPorRevisar: 0 }
-        : { ...contada, estado: "recibido_con_diferencia" };
-    }
-    case "cerrar-con-nota":
-      return {
-        ...t,
-        estado: "cerrada",
-        cerradoEn: ahoraIso,
-        unidadesRecibidas: d.unidadesContadas,
-        // Lo mismo que lee el servidor (`datosDeDetalle`): con nota si alguna prenda contada no coincide con lo enviado.
-        cerradoConDiferencia: d.unidadesPerdidas + d.unidadesDeMas > 0,
-        sobrantesPorRevisar: d.unidadesDeMas,
-      };
-    case "anular":
-      return { ...t, estado: "anulada", anuladoEn: ahoraIso };
+/**
+ * La caja como la deja en la base lo que se hizo, sin volver a leerla: lo mismo que guardan `confirmar_traslado`,
+ * `cerrar_traslado_con_diferencia` (20261014180000) y `anular_traslado`. No decide nada de stock: eso ya lo hizo la base.
+ *  - Confirmar: cada prenda queda con lo contado; la que coincidió con lo enviado entra al stock (`ingresado`). «cerrada» cierra
+ *    la caja; si no, espera a un líder.
+ *  - Cerrar con nota: entra lo que vino hasta lo enviado; lo de más queda fuera del stock, por revisar (ADR-0404). La base le da
+ *    a eso una fila de sobrante con su propio id, que aquí no se inventa: `deMasPorRevisar` dice cuántas prendas son.
+ *  - Anular: la caja vuelve entera a su origen, con el motivo escrito.
+ * El nombre de quien lo hizo no se sabe hasta la página nueva (la base lo saca del responsable).
+ */
+export function trasladoTrasDesenlace(t: TrasladoDetalle, d: DesenlacePase, ahoraIso: string): { traslado: TrasladoDetalle; deMasPorRevisar: number } {
+  if (d.accion === "anular") return { traslado: { ...t, estado: "anulada", anuladoEn: ahoraIso, motivoAnulacion: d.motivo.trim() }, deMasPorRevisar: 0 };
+  const contadas = t.lineas.map((l) => {
+    const recibida = valorContado(l, d.conteos);
+    return { ...l, cantidadRecibida: recibida, diferencia: (recibida ?? 0) - (l.cantidadEnviada ?? 0) };
+  });
+  if (d.accion === "confirmar") {
+    const cerrada = d.resultado === "cerrada";
+    const lineas = contadas.map((l) => ({
+      ...l,
+      ingresado: l.ingresado || (l.cantidadEnviada !== null && l.cantidadRecibida === l.cantidadEnviada && l.cantidadRecibida > 0),
+    }));
+    return {
+      traslado: { ...t, lineas, estado: d.resultado, confirmadoEn: t.confirmadoEn ?? ahoraIso, cerradoEn: cerrada ? ahoraIso : t.cerradoEn },
+      deMasPorRevisar: 0,
+    };
   }
+  let deMas = 0;
+  const lineas = contadas.map((l) => {
+    if (l.ingresado || l.cantidadRecibida === null) return l;
+    const entra = Math.min(l.cantidadRecibida, l.cantidadEnviada ?? 0);
+    deMas += l.cantidadRecibida - entra;
+    return { ...l, ingresado: entra > 0 };
+  });
+  return { traslado: { ...t, lineas, estado: "cerrada", cerradoEn: ahoraIso, notaCierre: d.nota }, deMasPorRevisar: deMas };
 }
 
 /**
- * Lo que se ve apenas cae el sello: el frente de la caja como la dejó lo que se hizo, y el sello que le cae. Nombre, botón y sello
- * salen de la MISMA lectura (`vistaDelPase`), así que no pueden contradecirse. Si la caja terminó, el sello es el suyo (RECIBIDA,
- * CON NOTA, ANULADA) y se queda; si todavía espera a alguien, cae un aviso del mismo tono que dice lo que dice su nombre («Faltó
- * algo…», «Llegó de más…») y se levanta con la página nueva. El servidor vuelve a armar el pase con lo guardado y lo reemplaza.
+ * Lo que se ve apenas cae el sello: la caja como la dejó lo que se hizo (`traslado`, para el reverso), su pase (`datos`, `frente`)
+ * y el sello que le cae. Todo sale de la MISMA lectura que usa el servidor (`datosDeDetalle`, `vistaDelPase`), así que el frente
+ * de antes y el de después de la página nueva no se contradicen. Si la caja terminó, el sello es el suyo (RECIBIDA, CON NOTA,
+ * ANULADA) y se queda; si todavía espera a alguien, cae un aviso del mismo tono que dice lo que dice su nombre («Faltó algo…»,
+ * «Llegó de más…») y se levanta con la página nueva.
  */
 export function paseAlSellar(
-  t: DatosPase,
+  t: TrasladoDetalle,
   d: DesenlacePase,
   ctx: ContextoTraslados,
   codigos: { origen: string; destino: string },
-): { frente: VistaPase; sello: { texto: string; tono: TonoPase } } {
-  const quedo = datosTrasDesenlace(t, d, ctx.ahoraIso);
-  const frente = vistaDelPase(quedo, ctx, codigos);
-  if (frente.sello) return { frente, sello: { texto: frente.sello.texto, tono: frente.sello.tono } };
-  const s = situacionDelPase(quedo, ctx);
-  return { frente, sello: { texto: s === "sobrante_por_revisar" || s === "con_sobrante" ? "LLEGÓ DE MÁS" : "FALTÓ ALGO", tono: frente.tono } };
+): { traslado: TrasladoDetalle; datos: DatosPase; frente: VistaPase; sello: { texto: string; tono: TonoPase } } {
+  const { traslado, deMasPorRevisar } = trasladoTrasDesenlace(t, d, ctx.ahoraIso);
+  const leidos = datosDeDetalle(traslado);
+  const datos = { ...leidos, sobrantesPorRevisar: (leidos.sobrantesPorRevisar ?? 0) + deMasPorRevisar };
+  const frente = vistaDelPase(datos, ctx, codigos);
+  if (frente.sello) return { traslado, datos, frente, sello: { texto: frente.sello.texto, tono: frente.sello.tono } };
+  const s = situacionDelPase(datos, ctx);
+  return { traslado, datos, frente, sello: { texto: s === "sobrante_por_revisar" || s === "con_sobrante" ? "LLEGÓ DE MÁS" : "FALTÓ ALGO", tono: frente.tono } };
 }
 
 // --- La billetera ---------------------------------------------------------------

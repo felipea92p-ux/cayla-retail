@@ -6,15 +6,33 @@
 
 import type { GrupoParaEnviar } from "./para-enviar-reglas";
 import type { PedidoEntreSedes } from "./pedidos-entre-sedes-reglas";
+import type { TrasladoDetalle } from "./traslados";
 import {
   buscableDelPedido,
   buscableParaEnviar,
+  idPasePedido,
+  pedidoTrasRespuesta,
   pestanaDelPedido,
+  selloDeLaRespuesta,
   vistaDelPedido,
   vistaParaEnviar,
   type CodigosDePedido,
+  type RespuestaPedido,
 } from "./traslados-pedidos-pases-reglas";
-import { anilloDelDia, buscableDelPase, esHechaHoy, PESTANAS, vistaDelPase, type Anillo, type DatosPase, type PestanaPase, type VistaPase } from "./traslados-pases-reglas";
+import {
+  anilloDelDia,
+  buscableDelPase,
+  esHechaHoy,
+  paseAlSellar,
+  PESTANAS,
+  vistaDelPase,
+  type Anillo,
+  type DatosPase,
+  type DesenlacePase,
+  type PestanaPase,
+  type TonoPase,
+  type VistaPase,
+} from "./traslados-pases-reglas";
 import { claveDeOrden, compararClaves, ordenarTraslados, type ContextoTraslados, type TrasladoBuscable } from "./traslados-reglas";
 
 /** Un pase de la billetera: lo que dibuja, lo que el buscador mira, su lugar en la lista y si cuenta como hecho hoy. */
@@ -131,4 +149,60 @@ export function componerBilletera(e: {
   const paraEnviar = e.paraEnviar.map((g, i) => paseParaEnviar(g, i, ctx, deMiSede({ id: g.destinoId, nombre: g.destino })));
   const pases = enPestanas([...cajas, ...pedidos, ...paraEnviar]);
   return { pases, ...cuentas(pases, e.tePiden), vacios: e.vacios, terminadasAcotadas: e.terminadasAcotadas, ahoraIso: ctx.ahoraIso };
+}
+
+// --- Al sellar un pase ---------------------------------------------------------
+// El 2026-12-05 el pase grande dejó de contradecir a su sello; la billetera seguía diciendo «Viene hacia ti» en Te llegan y el
+// anillo no contaba la caja hasta la página nueva (0,4 s sin animaciones, 2,3 s con ellas, más la red). Ahora el pase sellado
+// entra a la billetera con las mismas reglas con que el servidor la arma, y la página nueva la reemplaza entera.
+
+/** Lo que cambia en la billetera al sellar un pase: el pase de ese id queda así, o sale de la billetera (`null`). */
+export type PaseSellado = { id: string; pase: PaseDeBilletera | null };
+
+type Sello = { texto: string; tono: TonoPase };
+
+/** La caja recién sellada: cómo quedó (`traslado`, para el reverso), su frente, su sello y su lugar en la billetera de quien mira
+ *  (una caja de otras sedes, abierta por su enlace, no está en ella). */
+export function cajaAlSellar(
+  t: TrasladoDetalle,
+  d: DesenlacePase,
+  ctx: ContextoTraslados,
+  codigos: { origen: string; destino: string },
+): { traslado: TrasladoDetalle; frente: VistaPase; sello: Sello; billetera: PaseSellado } {
+  const { traslado, datos, frente, sello } = paseAlSellar(t, d, ctx, codigos);
+  const pase = paseDeCaja(datos, ctx, codigos);
+  return { traslado, frente, sello, billetera: { id: t.id, pase: pase.soyOrigen || pase.soyDestino ? pase : null } };
+}
+
+/** El pedido recién respondido: cómo quedó, su frente, su sello y su lugar en la billetera (lo que te pidieron y ya salió, o lo
+ *  que pediste y se canceló hace más de una semana, sale de ella). */
+export function pedidoAlSellar(
+  p: PedidoEntreSedes,
+  r: RespuestaPedido,
+  ctx: { miUbicacionId: string; ahoraIso: string },
+  codigos: CodigosDePedido,
+): { pedido: PedidoEntreSedes; frente: VistaPase; sello: Sello; billetera: PaseSellado } {
+  const pedido = pedidoTrasRespuesta(p, r);
+  return {
+    pedido,
+    frente: vistaDelPedido(pedido, ctx, codigos),
+    sello: selloDeLaRespuesta(p, r),
+    billetera: { id: idPasePedido(p.grupoId), pase: paseDePedido(pedido, ctx, codigos) },
+  };
+}
+
+const pidePorHacer = (p: PaseDeBilletera | null) => (p?.clase === "pedido" && p.porHacer ? 1 : 0);
+
+/**
+ * La billetera con un pase recién sellado: sale de donde estaba y, si sigue a la vista, entra donde le toca, ordenada y contada
+ * como en `componerBilletera`. Lo que el buscador mira no cambia al sellar (se queda el de la billetera: la lista y el pase abierto
+ * no leen igual los códigos de las prendas). «Te piden» viene de su propia lectura: se le resta el pedido que se respondió.
+ */
+export function billeteraAlSellar(b: Billetera, s: PaseSellado): Billetera {
+  const todos = PESTANAS.flatMap(({ id }) => b.pases[id]);
+  const antes = todos.find((p) => p.id === s.id) ?? null;
+  const nuevo = s.pase && { ...s.pase, buscable: antes?.buscable ?? s.pase.buscable };
+  const pases = enPestanas([...todos.filter((p) => p.id !== s.id), ...(nuevo ? [nuevo] : [])]);
+  const tePiden = Math.max(0, b.anillo.tePiden - pidePorHacer(antes) + pidePorHacer(nuevo));
+  return { ...b, pases, ...cuentas(pases, tePiden) };
 }

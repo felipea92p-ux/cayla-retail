@@ -480,11 +480,16 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   terminadas, fotos con UNA consulta, nombres por `fn_nombres_personas`, vacíos aparte (ADR-0172)—, `getPedidosPorAtender`,
   `getCodigosDeSede` (código TRU/LIM/AQP del nombre, el Taller entero; `getUbicaciones`) y `getEnviosDeLaSede` (`cache()`:
   `getPedidosEntreSedes` = RPC `fn_pedidos_entre_sedes`, `getPedidosConCliente` = RPC `fn_pedidos_con_cliente`, `juntarPedidos`,
-  `getParaEnviar` = RPC `fn_para_enviar`, `agruparPorDestino`)). **Reglas puras:** `lib/traslados-pases-reglas.ts` (qué dice cada pase:
+  `getParaEnviar` = RPC `fn_para_enviar`, `agruparPorDestino`), y la arma con `componerBilletera`). **Reglas puras:**
+  `lib/traslados-billetera-reglas.ts` (la billetera: `componerBilletera` —pases en su pestaña, orden de `ordenarBilletera`, cuentas y
+  anillo— y, al sellar un pase, `cajaAlSellar`/`pedidoAlSellar`/`billeteraAlSellar`: el pase sellado entra a la billetera con esas mismas
+  reglas hasta que llega la página nueva, ADR-0355 act. 2026-12-07), `lib/traslados-pases-reglas.ts` (qué dice cada pase:
   tono, pestaña, nombre, campos a ciegas con `esCiego`, botón, sello, anillo `anilloDelDia`/`hechasHoy`, `paseInicial`, `vecinosEnPestana`;
-  se apoya en `situacionTraslado`/`ordenarTraslados` de `lib/traslados-reglas.ts`), `lib/traslados-pedidos-pases-reglas.ts` (los pedidos y
-  «Para enviar» como pases: `pestanaDelPedido`, `vistaDelPedido`, `vistaParaEnviar`, `pedidoPorHacer` = lo que cuenta `contarTePiden`) y
-  `lib/traslados-reverso-reglas.ts` (`modoDelReverso`, `faltaQue`, `selloAlConfirmar`, la guía de foco del reverso).
+  la caja como la deja lo que se hizo, `trasladoTrasDesenlace`/`paseAlSellar`; se apoya en `situacionTraslado`/`ordenarTraslados` de
+  `lib/traslados-reglas.ts`), `lib/traslados-pedidos-pases-reglas.ts` (los pedidos y «Para enviar» como pases: `pestanaDelPedido`,
+  `vistaDelPedido`, `vistaParaEnviar`, `pedidoPorHacer` = lo que cuenta `contarTePiden`; al responder, `pedidoTrasRespuesta` y
+  `selloDeLaRespuesta`; `esDireccionDePase`, lo que `[id]/page.tsx` deja pasar sin 404) y `lib/traslados-reverso-reglas.ts`
+  (`modoDelReverso`, `faltaQue`, la guía de foco del reverso).
   **Componentes** (`components/traslados-pases/`): `Billetera.tsx` (pestañas, anillo, buscador con `coincideBusqueda`, pila de
   `MiniPase.tsx`, ← →), `PaseTraslado.tsx` (el escenario que gira, `usePase()` = `girar`/`sellar`; «Lo siguiente» en el frente),
   `PaseFrente.tsx` (+ `LetrasQueGiran`, `LineaViaje`, `SelloPase`, `TrasladoMiniaturas`), `ReversoPase.tsx` + `useRecepcion.ts`.

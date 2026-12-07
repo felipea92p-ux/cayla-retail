@@ -103,7 +103,6 @@ export async function EscenarioPase({ id, volverA }: { id: string; volverA?: { h
       reverso={
         <ReversoPase
           vista={vista}
-          datos={datos}
           miUbicacionId={persona.ubicacionId}
           traslado={traslado}
           carga={idDeCarga()}
