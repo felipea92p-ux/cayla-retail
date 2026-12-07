@@ -2078,7 +2078,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       opcional: true,
       requiere: [CONTADOR_A_LA_VISTA],
       titulo: "Tallas y colores, en su tarjeta",
-      texto: "Lo que ya está en tu catálogo pide repartir sus tallas y colores: así entra al stock y se vende. Lo nuevo pide crearlo aquí mismo, para venderlo hoy; si no hay tiempo, «Dejar para después». La tarjeta dice cómo va y su botón abre la hoja."
+      texto: "Lo que ya está en tu catálogo pide repartir sus tallas y colores: así entra al stock y se vende. Lo nuevo pide crearlo aquí mismo, para venderlo hoy; si no hay tiempo, «Dejar para después». La tarjeta dice cómo va y su botón abre la hoja. Tras corregir, enseña el reparto de antes: revísalo."
     },
     {
       // La tabla vive en su hoja (ADR-0645): el piloto la abre con el botón de la tarjeta. Cada casilla se guarda sola, así que la demo la explica sin tocarla.
@@ -2105,6 +2105,15 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       requiere: ["recepcion.llevar-al-stock"],
       titulo: "Sale ya, sin cerrar el envío",
       texto: "Con las tallas repartidas, este botón lleva la prenda al stock sin cerrar el envío: así se vende hoy. También está en la tarjeta del modelo. Puedes llevar una parte y seguir con el resto. En su hoja, «Llevar e imprimir» saca también sus etiquetas; «Solo llevar» las deja para después. En la demo no lo tocamos.",
+    },
+    {
+      // Solo después de mandar algo al stock en esta visita; la demo no manda nada, así que casi siempre se salta.
+      id: "recien-entro",
+      ancla: "recepcion.recien-entro",
+      opcional: true,
+      requiere: ["recepcion.recien-entro"],
+      titulo: "Lo que acaba de entrar",
+      texto: "Arriba queda lo último que mandaste al stock, con sus tallas y colores. Míralo antes de seguir: si algo está mal, «Corregir» lo arregla sin volver a escribirlo todo.",
     },
     {
       id: "separar",
@@ -2174,7 +2183,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       requiere: ["recepcion.ya-en-stock"],
       preparar: [LISTA_DEL_CELULAR],
       titulo: "Lo que ya está en stock",
-      texto: "Lo que ya entró al stock sale en su categoría, marcado «En stock», y no se vuelve a contar. Tócalo para ver sus tallas y colores. «Corregir» deshace lo que salió antes de cerrar, mientras siga en el almacén; si no, «Ajustar stock» te lleva a esa prenda.",
+      texto: "Lo que ya entró al stock sale en su categoría, marcado «En stock», y no se vuelve a contar. Tócalo para ver sus tallas y colores. «Corregir» pregunta qué quedó mal, lo saca del stock y te lleva a arreglarlo con lo demás ya escrito. Sirve mientras siga en el almacén; si no, «Ajustar stock» te lleva a esa prenda.",
     },
     {
       // Felipe 2026-11-12: «Revisa y cierra» rediseñada; las cifras van arriba, antes de lo que se decide.
