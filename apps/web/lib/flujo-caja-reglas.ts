@@ -708,13 +708,22 @@ export function utilidadConCambios(
   return { unidades, cayla: { antes: suma("antes"), despues: suma("despues") } };
 }
 
-/** El enlace a «¿Y si…?»: la página del Flujo, abierta en el pliegue del simulador (`#y-si`; el servidor no ve el ancla, la lee el navegador). */
-export function hrefEscenarios(): string {
-  return "/finanzas/reportes/flujo#y-si";
+/**
+ * El enlace a «¿Y si…?»: la página del Flujo, abierta en el pliegue del simulador (`#y-si`; el servidor no ve el ancla, la lee el navegador).
+ * Con una tienda, lleva su sede en `?sede=`, la clave con que Finanzas lleva la sede de una pantalla a otra, y el simulador arranca en ella
+ * (`tiendaInicial`): el aviso de una tienda que perdió abre sus cifras, no las de la que más perdió (Felipe 2026-12-07).
+ */
+export function hrefEscenarios(tienda: string | null = null): string {
+  return `/finanzas/reportes/flujo${tienda ? `?sede=${encodeURIComponent(tienda)}` : ""}#y-si`;
 }
 
-/** La tienda que arranca elegida en Escenarios: la que peor le fue en el mes (el spike arranca en LIM, la que pierde). */
-export function tiendaInicial(filas: readonly FilaER[], tiendas: readonly { id: string }[]): string | null {
+/**
+ * La tienda que arranca elegida en Escenarios: la que pide la URL (`?sede=`, la del aviso de una tienda que perdió o la de la barra de
+ * Finanzas), si es una de las suyas. Si no («todas», «Empresa», una sede sin tienda en el simulador), la que peor le fue en el mes: el
+ * spike arranca en LIM, la que pierde.
+ */
+export function tiendaInicial(filas: readonly FilaER[], tiendas: readonly { id: string }[], pedida: string | null = null): string | null {
+  if (pedida && tiendas.some((t) => t.id === pedida)) return pedida;
   const conResultado = filas.filter((f) => f.unidad === "tienda" && f.ubicacionId && tiendas.some((t) => t.id === f.ubicacionId));
   if (conResultado.length) return [...conResultado].sort((a, b) => utilidad(a) - utilidad(b))[0]!.ubicacionId;
   return tiendas[0]?.id ?? null;

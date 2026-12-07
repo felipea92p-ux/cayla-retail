@@ -580,7 +580,8 @@ export function avisosParaDecidir(r: ResumenFinanzas, acceso: Acceso): Aviso[] {
           ? `Necesita vender ${soles(centenaQueAlcanza(eq.pe * venta.factor))} al mes y vendió ${soles(venta.vendido)}, ${venta.rotulo}.`
           : `Vendió ${soles(venta.vendido)} ${venta.rotulo}; sus gastos fueron ${soles(f.gastos)}.`,
         impacto: `${soles(-f.resultado)} al mes`,
-        href: acceso.lider ? hrefEscenarios() : enlace("reportes_financieros", "/finanzas/reportes"),
+        // «Probar escenario» abre el simulador en esta tienda: con dos que perdieron, el aviso de la segunda abría la primera (Felipe 2026-12-07).
+        href: acceso.lider ? hrefEscenarios(f.ubicacionId) : enlace("reportes_financieros", "/finanzas/reportes"),
         boton: acceso.lider ? "Probar escenario" : "Ver resultados",
         origen: "Reportes ▸ Estado de resultados",
         peso: -f.resultado,

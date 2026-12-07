@@ -2270,7 +2270,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     - `/finanzas/reportes/flujo` Flujo de efectivo → `lib/estados-flujo.ts`, `CascadaDeColumnas.tsx`; en «Ver más», `components/finanzas/estados/PlataPanel.tsx` (`MasDelFlujo`), `lib/plata-reglas.ts` →
       `lib/flujo-caja.ts` (`fn_flujo_caja_real`, `fn_flujo_caja_proyeccion`); «¿Y si…?» es `EscenariosPanel.tsx` adentro (`escenarios`
       redirige a `flujo#y-si`), con el último mes de `lib/resultados.ts` y, para decir «cuánto hay que vender» con IGV, `lib/igv-ventas.ts` (`fn_igv_de_las_ventas`,
-      `fn_cuadre_ventas_finanzas`; ADR-0624, act. 2026-12-07). Lo que el Flujo no cubre: `arranques` de `fn_flujo_caja_real` y `loQueNoCubre` (ADR-0609).
+      `fn_cuadre_ventas_finanzas`; ADR-0624, act. 2026-12-07). Arranca en la tienda de `?sede=` si es una de las suyas (`tiendaInicial`): el
+      aviso de una tienda que perdió la lleva (`hrefEscenarios`, ADR-0585). Lo que el Flujo no cubre: `arranques` de `fn_flujo_caja_real` y `loQueNoCubre` (ADR-0609).
     - `/finanzas/reportes/balance` Balance general → `lib/estados-balance.ts`, `TubosDelBalance.tsx`, `EcuacionDelBalance.tsx`; `components/finanzas/BalancePanel.tsx` (la vista cuando no cuadra y «Ver más»),
       `lib/vale-reglas.ts` → `lib/balance.ts` (`fn_balance_general`, `fn_conciliacion_contable`, `fn_balance_por_tienda`,
       `fn_saldos_iniciales`; los registra el líder con `registrar_saldo_inicial`). Tabla `saldos_iniciales`.

@@ -616,3 +616,35 @@ decirla con IGV abría ADR-0624, «Con IGV».
     «Tienda LIM perdería S/ 2,484 al mes; necesitaría vender S/ 24,800 sin IGV para no perder.», con IGV «S/ 29,300 con IGV» y, con lo de
     CLAURE, «S/ 29,300 con IGV y sin lo de CLAURE». A 1440 px la frase más larga ocupa dos líneas en su caja y a 375 px, cuatro; la
     página no desborda y la consola no da errores.
+
+### «Probar escenario» abre la tienda del aviso (mismo día)
+
+El Resumen da un aviso por cada tienda que perdió el último mes, y todos llevaban al simulador con el mismo enlace, sin tienda. El
+simulador arranca en la que más perdió. Con dos tiendas en pérdida, el aviso de la segunda abría las cifras de la primera: quien leía
+«AQP perdió…» y apretaba «Probar escenario» veía a LIM. Le pasaba también a una cuenta de líder que miraba una sola sede en el
+Resumen, si otra había perdido más. Felipe: «Sí, hazlo aquí».
+
+- **DECIDÍ:** el aviso lleva su sede en la URL, con la misma clave con que Finanzas lleva la sede de una pantalla a otra (`?sede=`,
+  `hrefEscenarios` en `lib/flujo-caja-reglas.ts`). La página del Flujo la lee con `sedeDeLaUrl`, y el simulador arranca en ella si es
+  una de sus tiendas (`tiendaInicial`). Si no lo es («todas», «Empresa», una sede que no es tienda), arranca como antes, en la que más
+  perdió. La cabecera del Flujo no cambia: sus cifras son de CAYLA entera y ya no nombraba la sede.
+  - También arranca ahí quien llega al Flujo con una sede elegida en la barra de Finanzas, y quien abre un enlace guardado a la dirección
+    vieja de Escenarios, que redirige con la sede.
+- **DESCARTÉ:**
+  - un parámetro propio (`?tienda=`), porque sería una segunda forma de decir la sede en Finanzas, y la barra no lo conocería
+    (`lib/finanzas-telar-reglas.ts`: «una sola manera de decir qué sede»);
+  - la tienda dentro del ancla (`#y-si-<id>`), porque el ancla es el lugar que se abre, y el servidor no la ve: la tienda se elegiría
+    después de dibujar.
+- **SE ROMPE SI** la sede se cambia con la barra estando ya en el Flujo: el simulador no vuelve a arrancar y conserva la tienda que tenía
+  hasta «Volver a como está». La sede pesa al abrir la página; después manda «¿Qué tienda?», el selector del propio simulador.
+- **Cómo se verificó.**
+  - Primero, sin cambiar ningún enlace, el que estaba escrito a mano en tres lugares (los dos avisos del Resumen y la caja del Resumen)
+    pasó a salir de `hrefEscenarios`.
+  - Antes del cambio fallaron tres pruebas. En `lib/flujo-caja-reglas.test.ts`, el enlace con una tienda salía sin `?sede=`, y el
+    simulador arrancaba en la que peor le fue aunque la URL pidiera otra. En `lib/resumen-finanzas-reglas.test.ts`, la prueba que hace
+    perder también a AQP vio que su aviso abría el simulador en LIM.
+  - En pantalla, una página temporal que no se sube dibujó el bloque de avisos real (`ResumenDecidir`) con dos tiendas en pérdida y el
+    `EscenariosPanel` real, con las cifras de las pruebas. Los dos «Probar escenario» llevan su sede. Con la de AQP, el simulador arranca
+    en «Tienda AQP» y dice «necesitaría vender S/ 34,200 sin IGV», la cifra de su aviso. Con «Empresa», con una sede que no es tienda o
+    con la de LIM, arranca en LIM. A 375 px arranca igual y la página no desborda. La consola solo da el 503 de `/api/finanzas/te-toca`,
+    porque esa página no tiene base.

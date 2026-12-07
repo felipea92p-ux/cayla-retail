@@ -3,6 +3,7 @@ import fixture from "./flujo-caja.fixture.json";
 import { leerFilaER, type FilaER } from "./resultados-reglas";
 import { ventaQueCubre } from "./ganamos-reglas";
 import { idDeAncla } from "./ancla-de-la-direccion";
+import { SEDE_EMPRESA, SEDE_TODAS, sedeDeLaUrl } from "./finanzas-telar-reglas";
 import {
   solesCentimos,
   PALANCAS_INICIALES,
@@ -343,6 +344,21 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
   it("el enlace a «¿Y si…?» lleva a la página del Flujo, abierta en el simulador", () => {
     expect(hrefEscenarios()).toBe("/finanzas/reportes/flujo#y-si");
     expect(idDeAncla(new URL(hrefEscenarios(), "https://erp.local").hash)).toBe("y-si");
+  });
+
+  // El aviso de una tienda que perdió lleva su sede (Felipe 2026-12-07): con dos que perdieron, el de la segunda abría el simulador en la primera.
+  it("con una tienda, el enlace lleva su sede en `?sede=`, y la página la lee como el resto de Finanzas", () => {
+    const u = new URL(hrefEscenarios("t1"), "https://erp.local");
+    expect(hrefEscenarios("t1")).toBe("/finanzas/reportes/flujo?sede=t1#y-si");
+    expect(sedeDeLaUrl({ sede: u.searchParams.get("sede") })).toBe("t1");
+    expect(idDeAncla(u.hash)).toBe("y-si");
+  });
+
+  it("arranca en la tienda que pide la URL si es una de las suyas; si no, en la que peor le fue", () => {
+    const tiendas = [{ id: "t1" }, { id: "t2" }];
+    expect(tiendaInicial(ER, tiendas, "t1")).toBe("t1");
+    // «Todas», «Empresa» o una sede que no es tienda del simulador (el Taller, una cerrada) no eligen nada.
+    for (const otra of [SEDE_TODAS, SEDE_EMPRESA, "una-sede-sin-tienda", null]) expect(tiendaInicial(ER, tiendas, otra)).toBe("t2");
   });
 
   it("qué pasaría: la utilidad, la tienda, la caja contra el mínimo y el pago movido", () => {
