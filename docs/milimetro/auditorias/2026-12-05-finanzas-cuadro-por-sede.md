@@ -2,6 +2,7 @@
 
 Medido: 1440×900 claro quieto (con foco por teclado y sin él) · 1440 claro vivo · 1440 oscuro (con foco por teclado) · 375×812 claro con dedo (`pointer: coarse`) · 1024×768 claro.
 Con CAYLA fija (segunda parte, el mismo día): 1024×900 claro y oscuro, con foco por teclado · 1024 claro vivo · 1280, 768, 600 y 375 px deslizando el cuadro. Servidor: local, base privada con el seed, cuenta de líder, «Todas» las sedes.
+Con el nombre corto de la 6392 (tercera parte, 2026-12-07): 1440 con y sin «Comparar», 1280 con «Comparar» y 375 px, en una página de prueba bajo `/login` que dibuja el cuadro real con cifras inventadas; «de dónde sale» abierto en la cifra de CAYLA.
 Resumen: **0 graves · 0 medias · 1 leve del cambio** · 4 decididos a propósito · 7 cosas heredadas, abajo.
 
 Se usaron los medidores de `/milimetro`, `/espacio`, `/tipografia`, `/color`, `/movimiento` y `/textos`, y `medir-oficio.js` de `/formidable`, pasados con
@@ -71,6 +72,25 @@ Felipe: «Sí, deja CAYLA fija en este PR». Medido con los datos de producción
 En el teléfono se probó fijarla, solo en la página y sin guardarlo: con producción a 375 px, CAYLA (141→301) tapaba 11 px del concepto
 (0→152) y ninguna sede se veía nunca, porque todas pasaban por debajo (captura 16). Por eso el umbral de 480 px.
 
+## El nombre corto de la 6392 (tercera parte, 2026-12-07)
+
+Felipe: «Usa «Comisiones de máquinas (estimadas)» para la 6392». La base local de la sesión ya no existía, así que se midió en una página de
+prueba bajo `/login` que dibuja el cuadro real (`EstadoResultadosPanel`) con cifras inventadas con la forma de producción: tres tiendas,
+Taller, «De la empresa» y CAYLA, en una caja del ancho que mide en la pantalla. El antes se midió en la misma página con el nombre largo en
+esa celda: es el mismo cuadro y cambia solo el texto.
+
+| Ancho (caja) | Antes | Ahora |
+|---|---|---|
+| 1440 (1042) | 2 líneas; el concepto mide 410 px y les quita 97 a las cifras | 1 línea; 313 px |
+| 1440 con «Comparar» | 2 líneas; 369 px | 1 línea; 296 px |
+| 1280 (882) con «Comparar» | 3 líneas | 2 líneas |
+| 375 (301; el concepto fijo mide 152 px) | 5 líneas; la fila, 124 px de alto | 3 líneas; 82 px |
+
+En las cuatro, la tabla mide lo mismo que su caja (a 375 se desliza, como antes) y CAYLA se ve entera. «De dónde sale» de la cifra de CAYLA
+(captura 17) dice «Sale de venta_pagos cobrados con la máquina: …; se ajusta al depositar: …», y sus 5 líneas van bajo «Comisión estimada de
+lo cobrado con la máquina, que sale al depositar», ya no bajo `comision_estimada`. Suman S/ 642, lo mismo que la celda. Lo vigilan dos
+pruebas de `lib/resultados-reglas.test.ts`.
+
 ## Graves
 
 Ninguno.
@@ -88,7 +108,7 @@ Ninguna.
 
 ## Decidido a propósito
 
-1. **El concepto se parte en dos o tres líneas a 1440 px con datos de producción.** Es el precio de que CAYLA entre: «Comisiones de máquinas, estimadas (se ajustan al depositar)» ocupa 2 líneas, y 3 con «Comparar» y «Venta interna». Un nombre más corto para ese concepto queda como decisión de Felipe (backlog de la rama).
+1. **El concepto se parte en dos o tres líneas a 1440 px con datos de producción.** Es el precio de que CAYLA entre: «Comisiones de máquinas, estimadas (se ajustan al depositar)» ocupa 2 líneas, y 3 con «Comparar» y «Venta interna». Un nombre más corto para ese concepto queda como decisión de Felipe (backlog de la rama). **El 2026-12-07 Felipe eligió «Comisiones de máquinas (estimadas)»:** a 1440 px ocupa una línea, también con «Comparar» (sección «El nombre corto de la 6392»).
 2. **La nota bajo una cifra se parte en dos líneas** («en parte / provisionado», «+12,345 / vs nov.»), con su propio interlineado (`--text-xs--line-height`): las dos líneas se leen como una sola nota. La fila de Planilla crece; las cifras no se parten nunca.
 3. **Las cifras se alinean con la primera línea del concepto**, no con su centro. Cuando el concepto ocupa dos líneas, la segunda queda colgando debajo de la cifra, como en un estado financiero impreso.
 4. **CAYLA no se fija con la caja bajo 480 px: en el teléfono ni a 768 px con el lateral abierto.** Entre el concepto y CAYLA fijos tiene que
@@ -112,8 +132,9 @@ Ninguna.
 - Producción real: los anchos con producción son de una simulación en la página, con cifras del tamaño de las de producción.
 - Safari: el foco con Tab y el relleno (`scroll-padding`) se midieron solo en Chrome. Safari ni siquiera pone el foco en un botón al tocarlo
   con el mouse.
+- La 6392 con «Venta interna» a la vista: la página de prueba no tiene esa columna. Tampoco se midió en oscuro: el cambio es solo de texto.
 
 Capturas: `docs/milimetro/auditorias/capturas/2026-12-05-finanzas-cuadro-por-sede/` (antes y después a 1440 con producción, después en oscuro,
 con «Comparar» y «Venta interna», con datos locales a 1440 y 1920, a 375 en claro y oscuro, y el foco por teclado). De CAYLA fija: 11, antes
 a 1024 con producción; 12 y 13, después, al inicio y al final del deslizamiento; 14, en oscuro; 15, el foco con Tab en la cifra de Taller,
-que antes quedaba debajo de CAYLA; 16, la prueba en el teléfono, que no se hizo.
+que antes quedaba debajo de CAYLA; 16, la prueba en el teléfono, que no se hizo. De la 6392: 17, «de dónde sale» de la cifra de CAYLA.

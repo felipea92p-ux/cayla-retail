@@ -243,3 +243,29 @@ capturas 11 a 16: `docs/milimetro/auditorias/2026-12-05-finanzas-cuadro-por-sede
   bajo la cifra de CAYLA en un teléfono horizontal (bajo 640 px la tabla mide cada columna en una sola línea), o con una sede de nombre largo
   que no se parte. Con la caja entre 480 y unos 520 px, entre las dos columnas fijas no se vería ninguna sede entera. Y, como antes, si la
   caja mide más de 899 px y la tabla se desliza (la octava columna de arriba), no se queda fija ninguna de las dos.
+
+## Actualización 2026-12-07 — En el cuadro, la 6392 se llama «Comisiones de máquinas (estimadas)»
+
+Felipe eligió el nombre: «Usa «Comisiones de máquinas (estimadas)» para la 6392». El cuadro lo toma de `NOMBRE_GASTO`
+(`apps/web/lib/resultados-reglas.ts`), como el resto de las cuentas de gasto, y `retail.cuentas` sigue diciendo «Comisiones de máquinas,
+estimadas (se ajustan al depositar)», que es lo que lee el contador. Lo de «se ajustan al depositar» pasó a «de dónde sale», que hasta hoy
+explicaba la 6392 como a cualquier gasto (facturas de proveedor y sus notas de crédito) y agrupaba sus líneas bajo la palabra interna
+`comision_estimada`. Ahora dice que sale de lo cobrado con la máquina, con la tarifa de ese día, el mismo día de la venta, y que al depositar
+sale lo estimado y entra lo real en Comisiones bancarias (639).
+
+Medido en una página de prueba con el cuadro real y cifras inventadas con la forma de producción (tres tiendas, Taller, «De la empresa» y
+CAYLA). El antes, en la misma página, con el nombre largo en esa celda:
+
+| Ancho (caja) | Antes | Ahora |
+|---|---|---|
+| 1440 (1042) | 2 líneas; el concepto mide 410 px | 1 línea; 313 px |
+| 1440 con «Comparar» | 2 líneas; 369 px | 1 línea; 296 px |
+| 1280 (882) con «Comparar» | 3 líneas | 2 líneas |
+| 375 (301; el concepto fijo mide 152 px) | 5 líneas; la fila, 124 px de alto | 3 líneas; 82 px |
+
+- **DECIDÍ:** el nombre corto solo en la pantalla, y la explicación en «de dónde sale», donde se lee al tocar la cifra.
+- **DESCARTÉ:** renombrar la cuenta en `retail.cuentas`. Es el plan de cuentas del contador, el cambio es en producción, y el contador
+  perdería justo la nota de que la cuenta se ajusta.
+- **SE ROMPE SI:** `fn_diario` marca la 6392 con una regla que no sea `comision_estimada`: «de dónde sale» volvería a mostrar la palabra
+  interna. Y el resumen de «Ganancias y pérdidas» sigue diciendo el nombre largo en «Otros gastos», porque lee el plan de cuentas y no
+  `NOMBRE_GASTO`: queda en el backlog de la rama.
