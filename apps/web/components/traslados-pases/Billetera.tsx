@@ -9,7 +9,7 @@ import { MiniPase } from "@/components/traslados-pases/MiniPase";
 import { Pestanas } from "@/components/ui/Pestanas";
 import { coincideBusqueda } from "@/lib/traslados-reglas";
 import { PESTANAS, paseInicial, primeroPorHacer, textoDelAnillo, vecinosEnPestana, type PestanaPase } from "@/lib/traslados-pases-reglas";
-import type { Billetera as DatosBilletera, PaseDeBilletera } from "@/lib/traslados-billetera";
+import type { Billetera as DatosBilletera, PaseDeBilletera } from "@/lib/traslados-billetera-reglas";
 import { Anillo } from "@/components/ui/Anillo";
 import { Buscador } from "@/components/ui/Buscador";
 import { Vacio } from "@/components/ui/Vacio";

@@ -10,11 +10,10 @@ import {
   buscableDelPase,
   duracionCorta,
   esCiego,
-  hechasHoy,
+  esHechaHoy,
   llevaGuia,
   nombreDelPase,
   paseAlSellar,
-  pasesPorPestana,
   paseInicial,
   primeroPorHacer,
   vecinosEnPestana,
@@ -185,17 +184,6 @@ describe("el QR de la guía en el frente (ADR-0242 D-3)", () => {
 });
 
 describe("la billetera", () => {
-  it("reparte en pestañas y pone primero lo que más espera", () => {
-    const atrasada = pase({ id: "a", numero: 32, fechaEstimadaLlegada: iso(6, "09:30"), creadoEn: iso(5, "16:00") });
-    const manana = pase({ id: "b", numero: 35 });
-    const enviada = pase({ id: "c", numero: 36, ubicacionOrigenId: TRU, ubicacionDestinoId: LIM });
-    const cerrada = pase({ id: "d", numero: 29, estado: "cerrada", cerradoEn: iso(4, "16:15") });
-    const p = pasesPorPestana([manana, cerrada, enviada, atrasada], ctx);
-    expect(p.llegan.map((t) => t.numero)).toEqual([32, 35]);
-    expect(p.envias.map((t) => t.numero)).toEqual([36]);
-    expect(p.terminadas.map((t) => t.numero)).toEqual([29]);
-  });
-
   it("hechas hoy: lo que la sede confirmó o cerró hoy y lo que anuló hoy", () => {
     const ts = [
       pase({ id: "1", estado: "cerrada", cerradoEn: iso(6, "09:00") }),
@@ -204,7 +192,7 @@ describe("la billetera", () => {
       pase({ id: "4", estado: "anulada", ubicacionOrigenId: TRU, ubicacionDestinoId: LIM, anuladoEn: iso(6, "10:00") }),
       pase({ id: "5", estado: "anulada", anuladoEn: iso(6, "10:00") }),
     ];
-    expect(hechasHoy(ts, ctx)).toBe(2);
+    expect(ts.filter((t) => esHechaHoy(t, ctx)).map((t) => t.id)).toEqual(["1", "4"]);
   });
 
   it("lo que el anillo cuenta como por recibir es lo mismo que cuenta el menú (contarRequierenAccion)", () => {

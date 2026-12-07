@@ -12,6 +12,8 @@
 // ===========================================================================
 
 import type { FotoTraslado } from "./producto-fotos-reglas";
+import type { TrasladoDetalle, TrasladoResumen } from "./traslados";
+import { unidadesPorRevisar } from "./traslados-sobrantes-reglas";
 import {
   debioLlegar,
   diaHora,
@@ -19,7 +21,6 @@ import {
   enTexto,
   esTerminado,
   horaLima,
-  ordenarTraslados,
   requiereAccion,
   situacionTraslado,
   type ContextoTraslados,
@@ -414,6 +415,72 @@ export function vistaDelPase(t: DatosPase, ctx: ContextoTraslados, codigos: { or
   };
 }
 
+// --- De la base al pase -----------------------------------------------------------
+// Puras (sin leer nada): el servidor arma con ellas la billetera y el pase abierto, y el navegador, el pase recién sellado.
+
+/** El pase de una caja de la lista (`TrasladoResumen`). */
+export function datosDeResumen(t: TrasladoResumen): DatosPase {
+  return {
+    id: t.id,
+    numero: t.numero,
+    ubicacionOrigenId: t.ubicacionOrigenId,
+    ubicacionOrigenNombre: t.ubicacionOrigenNombre,
+    ubicacionDestinoId: t.ubicacionDestinoId,
+    ubicacionDestinoNombre: t.ubicacionDestinoNombre,
+    estado: t.estado,
+    fechaEstimadaLlegada: t.fechaEstimadaLlegada,
+    creadoEn: t.creadoEn,
+    confirmadoEn: t.confirmadoEn,
+    cerradoEn: t.cerradoEn,
+    anuladoEn: t.anuladoEn,
+    nota: t.nota,
+    unidadesEnviadas: t.unidadesEnviadas,
+    unidadesRecibidas: t.unidadesRecibidas,
+    lineas: t.lineas,
+    lineasContadas: t.lineasContadas,
+    cerradoConDiferencia: t.cerradoConDiferencia,
+    sobrantesPorRevisar: t.sobrantesPorRevisar,
+    creadoPorNombre: t.creadoPorNombre,
+    fotos: t.fotos,
+    colores: t.colores,
+    referencias: t.referencias,
+    skus: t.skus,
+  };
+}
+
+/** El mismo pase, armado desde el detalle (para abrir uno que no está en la billetera: viejo, o entre otras sedes). */
+export function datosDeDetalle(t: TrasladoDetalle): DatosPase {
+  const enviadas = t.lineas.filter((l) => l.cantidadEnviada !== null);
+  const contadas = t.lineas.filter((l) => l.cantidadRecibida !== null);
+  const fotos = Array.from(new Map(t.lineas.filter((l) => l.fotoUrl).map((l) => [l.fotoUrl!, { url: l.fotoUrl!, referencia: l.referencia }])).values()).slice(0, 3);
+  return {
+    id: t.id,
+    numero: t.numero,
+    ubicacionOrigenId: t.ubicacionOrigenId,
+    ubicacionOrigenNombre: t.ubicacionOrigenNombre,
+    ubicacionDestinoId: t.ubicacionDestinoId,
+    ubicacionDestinoNombre: t.ubicacionDestinoNombre,
+    estado: t.estado,
+    fechaEstimadaLlegada: t.fechaEstimadaLlegada,
+    creadoEn: t.creadoEn,
+    confirmadoEn: t.confirmadoEn,
+    cerradoEn: t.cerradoEn,
+    anuladoEn: t.anuladoEn,
+    nota: t.nota,
+    unidadesEnviadas: enviadas.reduce((a, l) => a + (l.cantidadEnviada ?? 0), 0),
+    unidadesRecibidas: contadas.reduce((a, l) => a + (l.cantidadRecibida ?? 0), 0),
+    lineas: enviadas.length,
+    lineasContadas: contadas.filter((l) => l.cantidadEnviada !== null).length,
+    cerradoConDiferencia: t.estado === "cerrada" && t.lineas.some((l) => l.cantidadRecibida !== null && l.cantidadRecibida !== (l.cantidadEnviada ?? 0)),
+    sobrantesPorRevisar: unidadesPorRevisar(t.sobrantes),
+    creadoPorNombre: t.creadoPorNombre === "—" ? null : t.creadoPorNombre,
+    fotos,
+    colores: Array.from(new Set(t.lineas.map((l) => l.colorHex).filter((c): c is string => !!c))).slice(0, 3),
+    referencias: Array.from(new Set(t.lineas.map((l) => l.referencia))),
+    skus: Array.from(new Set(t.lineas.map((l) => l.sku))),
+  };
+}
+
 // --- Al sellar ------------------------------------------------------------------
 // El 2026-12-04 una caja recién recibida mostraba RECIBIDA con «Viene hacia ti» y «Si ya llegó, ábrela y cuéntala» hasta que llegaba
 // la página nueva (segundos con las animaciones o con la red lenta): el sello salía de lo que respondió la base y el resto del frente,
@@ -477,30 +544,16 @@ export function paseAlSellar(
 
 // --- La billetera ---------------------------------------------------------------
 
-/** Los pases de cada pestaña, en el orden de siempre: primero lo que te toca (lo que espera hace más), después lo que viaja, al
- *  final lo terminado (lo más reciente primero). Es `ordenarTraslados`, la misma regla de la lista anterior. */
-export function pasesPorPestana<T extends DatosPase>(ts: readonly T[], ctx: ContextoTraslados): Record<PestanaPase, T[]> {
-  const ordenados = ordenarTraslados(
-    ts.map((t) => ({ ...t, fechaEstimadaLlegada: t.fechaEstimadaLlegada })),
-    ctx,
-  ) as T[];
-  const out: Record<PestanaPase, T[]> = { llegan: [], envias: [], terminadas: [] };
-  for (const t of ordenados) out[pestanaDelPase(t, ctx)].push(t);
-  return out;
-}
-
-/** «Hechas hoy» del anillo (decisión de Felipe del 2026-10-06): lo que la sede que mira confirmó o cerró hoy (como destino) y lo
- *  que anuló hoy (como origen). Los pedidos respondidos no tienen una fecha de respuesta en la lista: no se cuentan. */
-export function hechasHoy(ts: readonly DatosPase[], ctx: ContextoTraslados): number {
-  return ts.filter((t) => {
-    if (t.ubicacionDestinoId === ctx.miUbicacionId && t.estado !== "anulada") {
-      if (t.estado === "en_transito") return false;
-      // Una diferencia que sigue abierta todavía le pide algo a alguien: no está hecha.
-      if (t.estado === "recibido_con_diferencia") return false;
-      return esHoy(t.cerradoEn, ctx.ahoraIso) || esHoy(t.confirmadoEn, ctx.ahoraIso);
-    }
-    return t.ubicacionOrigenId === ctx.miUbicacionId && t.estado === "anulada" && esHoy(t.anuladoEn, ctx.ahoraIso);
-  }).length;
+/** «Hechas hoy» del anillo (decisión de Felipe del 2026-10-06): ¿la sede que mira terminó hoy esta caja? Confirmada o cerrada
+ *  hoy (como destino) o anulada hoy (como origen). Los pedidos respondidos no tienen fecha de respuesta en la lista: no cuentan. */
+export function esHechaHoy(t: DatosPase, ctx: ContextoTraslados): boolean {
+  if (t.ubicacionDestinoId === ctx.miUbicacionId && t.estado !== "anulada") {
+    if (t.estado === "en_transito") return false;
+    // Una diferencia que sigue abierta todavía le pide algo a alguien: no está hecha.
+    if (t.estado === "recibido_con_diferencia") return false;
+    return esHoy(t.cerradoEn, ctx.ahoraIso) || esHoy(t.confirmadoEn, ctx.ahoraIso);
+  }
+  return t.ubicacionOrigenId === ctx.miUbicacionId && t.estado === "anulada" && esHoy(t.anuladoEn, ctx.ahoraIso);
 }
 
 export type Anillo = { hechas: number; total: number; pendientes: number; fraccion: number; porRecibir: number; tePiden: number };

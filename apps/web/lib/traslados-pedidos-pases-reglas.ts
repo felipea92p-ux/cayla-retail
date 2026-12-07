@@ -44,7 +44,8 @@ export function pestanaDelPedido(p: PedidoEntreSedes, ahoraIso: string): Pestana
 /** «Pedido · te pide»: lo que espera tu respuesta. Es lo mismo que cuenta el número del menú (`contarTePiden`). */
 export const pedidoPorHacer = (p: PedidoEntreSedes) => p.direccion === "me_piden" && p.estado === "pedido";
 
-type Codigos = { mio: string; otra: string; miNombre: string };
+/** Cómo se escribe cada sede en el pase de un pedido: la que mira (`mio`, con su nombre) y la otra. */
+export type CodigosDePedido = { mio: string; otra: string; miNombre: string };
 
 /** El texto del botón del frente de un pedido: lo que toca hacer con él. */
 export function botonDelPedido(p: PedidoEntreSedes, ahoraIso: string, codigoOtra: string): VistaPase["boton"] {
@@ -63,7 +64,7 @@ const SELLO_PEDIDO: Partial<Record<PedidoEntreSedes["estado"], { texto: string; 
   cancelado: { texto: "CANCELADO", tono: "anulado" },
 };
 
-export function vistaDelPedido(p: PedidoEntreSedes, ctx: { miUbicacionId: string; ahoraIso: string }, codigos: Codigos): VistaPase {
+export function vistaDelPedido(p: PedidoEntreSedes, ctx: { miUbicacionId: string; ahoraIso: string }, codigos: CodigosDePedido): VistaPase {
   const mePiden = p.direccion === "me_piden";
   const total = totalPrendas(p);
   const estado = conCliente(p) ? estadoVisibleConCliente(p, ctx.ahoraIso) : estadoVisiblePedido(p);
@@ -111,7 +112,7 @@ export function vistaDelPedido(p: PedidoEntreSedes, ctx: { miUbicacionId: string
 }
 
 /** «Para enviar a LIM»: lo que esta sede subió al almacén para mandarlo, un pase por sede de destino. */
-export function vistaParaEnviar(g: GrupoParaEnviar, ctx: { ahoraIso: string }, codigos: Codigos): VistaPase {
+export function vistaParaEnviar(g: GrupoParaEnviar, ctx: { ahoraIso: string }, codigos: CodigosDePedido): VistaPase {
   const masVieja = g.prendas.reduce((a, p) => (p.creadoEn < a ? p.creadoEn : a), g.prendas[0]?.creadoEn ?? ctx.ahoraIso);
   const espera = esperaParaEnviar(masVieja, ctx.ahoraIso);
   return {
@@ -150,7 +151,7 @@ export function vistaParaEnviar(g: GrupoParaEnviar, ctx: { ahoraIso: string }, c
 }
 
 /** Lo que el buscador mira de un pedido: la otra sede, sus prendas y códigos, y la palabra «pedido». */
-export function buscableDelPedido(p: PedidoEntreSedes, codigos: Codigos): TrasladoBuscable {
+export function buscableDelPedido(p: PedidoEntreSedes, codigos: CodigosDePedido): TrasladoBuscable {
   return {
     numero: p.trasladoNumero ?? 0,
     ubicacionOrigenNombre: `pedido ${p.otraSede} ${codigos.otra}`,
@@ -161,7 +162,7 @@ export function buscableDelPedido(p: PedidoEntreSedes, codigos: Codigos): Trasla
   };
 }
 
-export function buscableParaEnviar(g: GrupoParaEnviar, codigos: Codigos): TrasladoBuscable {
+export function buscableParaEnviar(g: GrupoParaEnviar, codigos: CodigosDePedido): TrasladoBuscable {
   return {
     numero: 0,
     ubicacionOrigenNombre: `para enviar ${codigos.miNombre}`,

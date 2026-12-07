@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { requirePersonaActualV2 } from "@/lib/persona-actual";
-import { codigosParaPedido, getCodigosDeSede, getEnviosDeLaSede } from "@/lib/traslados-billetera";
+import { getCodigosDeSede, getEnviosDeLaSede } from "@/lib/traslados-billetera";
+import { codigosParaPedido } from "@/lib/traslados-billetera-reglas";
 import { claseDelId, vistaDelPedido, vistaParaEnviar } from "@/lib/traslados-pedidos-pases-reglas";
 import { EscenarioPase } from "@/components/traslados-pases/EscenarioPase";
 import { PasePedido, PaseParaEnviar } from "@/components/traslados-pases/PasePedido";
