@@ -223,7 +223,7 @@ describe("equilibrioMes · contra el mes entero (tarea 24)", () => {
 });
 
 describe("ventaParaElMesEntero (ADR-0621)", () => {
-  const tienda = { unidad: "tienda", ubicacionId: "u-tru", ventas: 10_000, margen: 5_000, gastos: 2_000, planillaAlCierre: 4_000, planillaEstimada: 1_000, depreciacion: 0 } as FilaER;
+  const tienda = { unidad: "tienda", ubicacionId: "u-tru", ventas: 10_000, margen: 5_000, gastos: 2_000, planillaAlCierre: 4_000, planillaEstimada: 1_000, depreciacion: 0, detalleGastos: [] } as unknown as FilaER;
   it("suma la planilla y los fijos que faltan: pide el mes, no los días que van", () => {
     expect(ventaParaElMesEntero(tienda, [{ ubicacionId: "u-tru", fijos: 3_000, depreciacion: 0 }, { ubicacionId: "otra", fijos: 9_000, depreciacion: 0 }])).toBe(16_000);
   });
@@ -288,7 +288,7 @@ describe("equilibrioMes · lo que se dice va con IGV", () => {
     expect(x.cierre).toBeCloseTo(y.cierre * 1.18, 1);
   });
   it("«cuánto hay que vender» del mes entero se convierte antes de redondear", () => {
-    const tienda = { unidad: "tienda", ubicacionId: "u-tru", ventas: 10_000, margen: 4_000, gastos: 2_000, planillaAlCierre: 4_000, planillaEstimada: 1_000, depreciacion: 0 } as FilaER;
+    const tienda = { unidad: "tienda", ubicacionId: "u-tru", ventas: 10_000, margen: 4_000, gastos: 2_000, planillaAlCierre: 4_000, planillaEstimada: 1_000, depreciacion: 0, detalleGastos: [] } as unknown as FilaER;
     const falta = [{ ubicacionId: "u-tru", fijos: 3_100, depreciacion: 0 }];
     expect(ventaParaElMesEntero(tienda, falta)).toBe(20_300);
     // 20,250 × 1.18 = 23,895 → 23,900; redondeando antes (20,300 × 1.18) saldrían 23,954.

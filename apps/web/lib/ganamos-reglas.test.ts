@@ -197,8 +197,12 @@ describe("las demás piezas", () => {
     expect(s.at(-1)?.nombre).toBe("De la empresa");
   });
   it("ventaQueCubre: los gastos ÷ el margen por sol vendido", () => {
-    expect(ventaQueCubre({ ventas: 12000, margen: 5700, resultado: -1450 })).toBe(15100);
-    expect(ventaQueCubre({ ventas: 0, margen: 0, resultado: -100 })).toBeNull();
+    expect(ventaQueCubre({ ventas: 12000, margen: 5700, resultado: -1450, detalleGastos: [] })).toBe(15100);
+    expect(ventaQueCubre({ ventas: 0, margen: 0, resultado: -100, detalleGastos: [] })).toBeNull();
+  });
+  it("ventaQueCubre no se puede pedir sin el detalle de gastos", () => {
+    // @ts-expect-error — sin `detalleGastos` no se sabe cuánto apareció, y «necesita vender» bajaría sin avisar.
+    expect(() => ventaQueCubre({ ventas: 12000, margen: 5700, resultado: -1450 })).toThrow();
   });
   it("campanasDelMes: las que corrieron dentro del mes", () => {
     const c = (p: Partial<CampanaFila>) => ({ id: "x", nombre: "C", momento: "pasada", desde: "2026-10-24", hasta: "2026-10-31", ...p }) as CampanaFila;
@@ -282,9 +286,9 @@ describe("la respuesta y lo de cada sede como en la maqueta (ADR-0585)", () => {
   it("cada sede, en el orden del telar, con su color y su enlace", () => {
     const f = filasDeSedes(
       [
-        { clave: "u-lim", nombre: "Tienda Lima", color: "lim", resultado: -1400, ventas: 9000, margen: 4000 },
-        { clave: "empresa", nombre: "De la empresa", color: "emp", resultado: -900, ventas: 0, margen: 0 },
-        { clave: "u-tru", nombre: "Tienda Trujillo", color: "tru", resultado: 4200, ventas: 20000, margen: 9000 },
+        { clave: "u-lim", nombre: "Tienda Lima", color: "lim", resultado: -1400, ventas: 9000, margen: 4000, detalleGastos: [] },
+        { clave: "empresa", nombre: "De la empresa", color: "emp", resultado: -900, ventas: 0, margen: 0, detalleGastos: [] },
+        { clave: "u-tru", nombre: "Tienda Trujillo", color: "tru", resultado: 4200, ventas: 20000, margen: 9000, detalleGastos: [] },
       ],
       (c) => `/finanzas/reportes?sede=${c}`,
     );
