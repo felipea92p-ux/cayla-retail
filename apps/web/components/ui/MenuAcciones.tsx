@@ -229,7 +229,9 @@ export function MenuAcciones({
                 onFocus={() => setActivo(i)}
                 onClick={() => {
                   if (it.motivo) return;
-                  cerrar(false);
+                  // El foco vuelve al botón ANTES de la acción (el «menú de acciones» de WAI-ARIA): la opción desaparece con el menú,
+                  // y la hoja que abra la acción recuerda este botón para devolverle el foco al cerrarse (ADR-0736).
+                  cerrar(true);
                   it.onSelect();
                 }}
                 // Como las filas de la lista de un combo (`Desplegable`): entran en cascada, 30 ms una de otra.
