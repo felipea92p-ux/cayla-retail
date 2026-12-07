@@ -60,7 +60,8 @@ export async function EscenarioPase({ id, volverA }: { id: string; volverA?: { h
   const puedeCerrarDiferencia = puede(persona, "ajustarInventario");
   const firmaRecepcion = firmaDelPaso({ terminal: persona.terminal, firma: firmaVigente });
 
-  const vista = vistaConCodigos(datosDeDetalle(traslado), { miUbicacionId: persona.ubicacionId, puedeCerrarDiferencia, ahoraIso }, codigo);
+  const datos = datosDeDetalle(traslado);
+  const vista = vistaConCodigos(datos, { miUbicacionId: persona.ubicacionId, puedeCerrarDiferencia, ahoraIso }, codigo);
 
   // D-131: se pregunta «¿piso de venta o almacén?» solo si la sede destino tiene piso de venta (el Taller no).
   const tienePiso = encontrarPorTipo(sububicaciones, "piso_venta") !== null;
@@ -100,6 +101,8 @@ export async function EscenarioPase({ id, volverA }: { id: string; volverA?: { h
       reverso={
         <ReversoPase
           vista={vista}
+          datos={datos}
+          miUbicacionId={persona.ubicacionId}
           traslado={traslado}
           carga={idDeCarga()}
           esDestino={esDestino}
