@@ -51,6 +51,7 @@ import {
   agregarPrendaEnCero,
   marcaDeLinea,
   contadasDe,
+  costoDePrendaEnLinea,
 } from "@/lib/recepcion-conteo-reglas";
 import {
   agruparLineas,
@@ -166,8 +167,8 @@ type Hoja =
   | { tipo: "salida-hecha"; resultado: ResultadoDeSalida; nombre: string; imprimir?: boolean }
   // `antes`: cómo estaban las paradas de la prenda al abrir, para saber cuál recibe lo que vuelve y qué tenía repartido.
   | { tipo: "corregir-salida"; salida: SalidaDelEnvio; antes: FotoDeParada[] }
-  // Vuelve de «Corregir» por el precio o el costo: directo a la confirmación, sin pasar por la tabla.
-  | { tipo: "llevar-corregido"; parada: string }
+  // Vuelve de «Corregir» por el precio o el costo: directo a la confirmación, sin pasar por la tabla. `costosAntes`: lo que cada línea proponía antes de deshacer.
+  | { tipo: "llevar-corregido"; parada: string; costosAntes: ReadonlyMap<ClaveLinea, number | null> }
   | { tipo: "crear"; grupo: string; nueva: { cantidad: number; descripcion: string; porDefecto: boolean; nota: string | null }; parada: string }
   // Antes de crear: lo contado como nuevo puede ser una prenda que ya existe.
   | { tipo: "existe"; grupo: string; nueva: { cantidad: number; descripcion: string; porDefecto: boolean; nota: string | null }; parada: string }
@@ -471,7 +472,7 @@ export function ContarEnvio({
   // La última tanda que entró al stock en esta visita: queda arriba del contador, con «Corregir» e «Imprimir etiquetas».
   const [ultimaTanda, setUltimaTanda] = useState<{ resultado: ResultadoDeSalida; nombre: string; productoId: string; variantes: readonly VarianteSeparada[] } | null>(null);
   // Se corrigió una tanda: cuando la relectura traiga lo que volvió, la pantalla queda donde estaba.
-  const [porRestaurar, setPorRestaurar] = useState<{ que: QueQuedoMal; salida: SalidaDelEnvio; antes: FotoDeParada[] } | null>(null);
+  const [porRestaurar, setPorRestaurar] = useState<{ que: QueQuedoMal; salida: SalidaDelEnvio; antes: FotoDeParada[]; costosAntes: ReadonlyMap<ClaveLinea, number | null> } | null>(null);
   // Corregir saca del stock: hasta que vuelva, esa prenda lo sigue diciendo, y si solo era la talla o el color su tabla no ofrece cambiar lo contado, aunque se cierre y se reabra.
   const [salioDelStock, setSalioDelStock] = useState<{ productoId: string; soloMover: boolean } | null>(null);
   const moverSinCambiar = (productoId: string | undefined) => !!salioDelStock?.soloMover && salioDelStock.productoId === productoId;
@@ -943,6 +944,7 @@ export function ContarEnvio({
         sinBoton={donde === "corregido"}
         abrirAlMontar={donde === "corregido"}
         vienDeCorregir={donde === "corregido"}
+        costoAntes={donde === "corregido" && hoja?.tipo === "llevar-corregido" ? hoja.costosAntes.get(paraLlevar.linea.clave) : undefined}
         onCerrar={donde === "corregido" ? () => setHoja(null) : undefined}
         onConteoCambiado={onSalida}
         onHecho={(r, imprimir) => {
@@ -1016,7 +1018,7 @@ export function ContarEnvio({
     void leerSalidasDelEnvio(detalle.id).then(setSalidas);
     void onSalida().then((leido) => setSinLeer(!leido));
   };
-  /** Esa tanda ya no está en el stock: la franja la suelta. (El costo que se escribió lo guarda el envío: la próxima confirmación ya lo trae.) */
+  /** Esa tanda ya no está en el stock: la franja la suelta. El costo escrito lo guarda el envío y la próxima confirmación lo trae, salvo al deshacer por «Precio o costo»: ahí la base lo suelta. */
   const soltarTanda = (salida: SalidaDelEnvio) => {
     if (ultimaTanda?.resultado.salidaId === salida.id) setUltimaTanda(null);
     releerTrasCorregir();
@@ -1024,8 +1026,10 @@ export function ContarEnvio({
   // Sin aviso de esquina: la relectura lo retiraba a medio leer. Lo que se abre (la tabla, la confirmación o «¿Qué prenda es?») dice qué pasó.
   const corregida = (salida: SalidaDelEnvio, antes: FotoDeParada[], que: QueQuedoMal) => {
     setHoja(null);
+    // Antes de releer: lo que cada línea proponía de costo, para decir después cuál soltó la base.
+    const costosAntes = new Map(lineas.map((l) => [l.clave, costoDePrendaEnLinea(l, salida.productoId)]));
     soltarTanda(salida);
-    setPorRestaurar({ que, salida, antes });
+    setPorRestaurar({ que, salida, antes, costosAntes });
     setSalioDelStock({ productoId: salida.productoId, soloMover: soloSeMueve(que) });
   };
   // La relectura ya trae lo que volvió: el modelo queda en el contador y su tabla, como estaba.
@@ -1040,7 +1044,7 @@ export function ContarEnvio({
   useLayoutEffect(() => {
     restaurar.current = () => {
       if (!vuelta) return;
-      const { p, foto, prenda, salida, que } = vuelta;
+      const { p, foto, prenda, salida, que, costosAntes } = vuelta;
       setSinLeer(false);
       setFoco(p.clave);
       setEscribirEn(null);
@@ -1067,7 +1071,7 @@ export function ContarEnvio({
       else setTablas((t) => ({ ...t, [p.clave]: { ...tabla, porRevisar: true } }));
       // Con otra hoja abierta (se fue a hacer otra cosa) no se le abre nada encima.
       if (hoja) return;
-      setHoja(destino === "precio" ? { tipo: "llevar-corregido", parada: p.clave } : { tipo: "repartir", parada: p.clave, correccion: { que, lineas: salida.lineas } });
+      setHoja(destino === "precio" ? { tipo: "llevar-corregido", parada: p.clave, costosAntes } : { tipo: "repartir", parada: p.clave, correccion: { que, lineas: salida.lineas } });
     };
   });
   const claveVuelta = vuelta ? `${vuelta.p.clave}|${vuelta.prenda ? "con" : "sin"}` : null;

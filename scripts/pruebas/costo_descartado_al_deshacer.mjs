@@ -10,6 +10,7 @@
  *   C  lo que no cambia: sin deshacer, deshecha por otro motivo, o con un costo escrito después, el costo guardado se respeta.
  *   F  deshecha por «Precio o costo»: ese costo no vuelve por ningún camino y queda el de antes.
  *   G  deshacer una tanda que entró sin costo no rompe nada.
+ *   P  quien solo recibe (no ve el dinero de Compras) deshace por «Precio o costo» y puede volver a escribir el costo: lo suelto tiene quien lo reponga.
  * El motivo es el texto exacto del botón de la pantalla (`motivoParaLaBase`, apps/web/lib/recepcion-correccion-reglas.ts).
  *
  * USO
@@ -26,6 +27,7 @@ const CONTENEDOR = arg("--contenedor", "supabase_db_cayla-retail");
 const BASE = arg("--base", "postgres");
 
 const LIDER = "22222222-2222-4222-8222-000000000001"; // la cuenta líder del seed: ve el dinero de Compras
+const RECIBE = "22222222-2222-4222-8222-000000000003"; // en el caso P, con un rol que solo ve «Recibir»
 
 const ARGS_PSQL = ["exec", "-i", CONTENEDOR, "psql", "-q", "-U", "postgres", "-d", BASE, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
 function correr(sql) {
@@ -37,11 +39,13 @@ function correr(sql) {
 }
 
 // La cuenta y quién firma (el combo «Responsable» llega por encabezado).
-const SOY_LIDER = `set local request.jwt.claim.sub = '${LIDER}';
-set local request.jwt.claims = '{"sub":"${LIDER}","role":"authenticated"}';
+const soy = (auth, persona) => `set local request.jwt.claim.sub = '${auth}';
+set local request.jwt.claims = '{"sub":"${auth}","role":"authenticated"}';
 set local role authenticated;
-select set_config('request.headers', json_build_object('x-responsable', :'lider_p', 'x-ubicacion', :'tru')::text, true) \\g /dev/null
+select set_config('request.headers', json_build_object('x-responsable', :'${persona}', 'x-ubicacion', :'tru')::text, true) \\g /dev/null
 `;
+const SOY_LIDER = soy(LIDER, "lider_p");
+const SOY_RECIBE = soy(RECIBE, "recibe_p");
 
 // Cada llamada devuelve su respuesta (jsonb) o {error, hint}.
 const atrapa = (nombre, firma, llamada) => `
@@ -103,16 +107,16 @@ select k.extra_posicion as extra from retail.despacho_conteos k where k.despacho
 `;
 
 // Una tanda de 4 (de la talla S salvo que se diga otra): con costo escrito (y confirmado por su monto, ADR-0668) o sin escribir nada.
-const TANDA = (nombre, costo, talla = "v") => `
+const TANDA = (nombre, costo, talla = "v", quien = SOY_LIDER) => `
 reset role;
 select k.version as ver from retail.despacho_conteos k where k.despacho_id = :'d' \\gset
-${SOY_LIDER}
+${quien}
 select pg_temp.lleva(:'d', :extra, :ver, :'prod', jsonb_build_array(jsonb_build_object('variante_id', :'${talla}', 'cantidad', 4, 'danadas', 0,
   'danada_solucion', null::text)), ${costo ?? "null::numeric"}, ${costo !== null}) as ${nombre} \\gset
 reset role;
 `;
-const DESHACE = (como, nombre, motivo = "Precio o costo") => `
-${SOY_LIDER}
+const DESHACE = (como, nombre, motivo = "Precio o costo", quien = SOY_LIDER) => `
+${quien}
 select pg_temp.corrige((:'${nombre}'::jsonb ->> 'salida_id')::uuid, '${motivo}') as ${como} \\gset
 reset role;
 `;
@@ -246,6 +250,34 @@ caso(
    ${DESHACE("c", "t1")}
    select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'c'::jsonb), ${GUARDADO}, ${FICHA});`,
   "OK / OK / - / 25.00",
+);
+
+// El rol de prueba y la entrada del día (sin ella no puede firmar) nacen y mueren con la transacción del caso.
+const SOLO_RECIBE = `
+reset role;
+select p.id as recibe_p from public.personas p where p.auth_user_id = '${RECIBE}' \\gset
+insert into retail.roles (nombre) values ('ZZ Prueba costo ' || substr(md5(random()::text), 1, 8)) returning id as rol \\gset
+insert into retail.rol_modulos (rol_id, modulo) values (:'rol', 'recibir');
+update retail.colaboradores set rol_id = :'rol' where persona_id = :'recibe_p';
+create table if not exists public.marcajes (persona_id uuid, sede_id uuid, tipo text, timestamp_marca timestamptz,
+  fecha_jornada date, anulada_at timestamptz);
+create table if not exists public.jornadas (persona_id uuid, sede_id uuid, fecha date, estado text);
+insert into public.marcajes (persona_id, sede_id, tipo, timestamp_marca, fecha_jornada)
+  select :'recibe_p', u.sede_dynamic_id, 'entrada', now() - interval '1 second', (now() at time zone 'America/Lima')::date
+  from retail.ubicaciones u where u.id = :'tru';
+`;
+
+caso(
+  "P1 quien solo recibe no ve el dinero de Compras, deshace por «Precio o costo» y escribe el costo correcto en la tanda siguiente",
+  `${SOLO_RECIBE}
+   ${TANDA("t1", 33)}
+   ${SOY_RECIBE}
+   select retail.fn_puede_ver_dinero_de_compras()::text as ve_dinero \\gset
+   ${DESHACE("c", "t1", "Precio o costo", SOY_RECIBE)}
+   select ${GUARDADO} as guardado \\gset
+   ${TANDA("t2", 30, "v", SOY_RECIBE)}
+   select concat_ws(' / ', :'ve_dinero', pg_temp.h(:'c'::jsonb), :'guardado', pg_temp.h(:'t2'::jsonb), ${GUARDADO}, ${ENTRADAS_A(30)}, ${FICHA});`,
+  "false / OK / - / OK / 30 / 4 / 30.00",
 );
 
 console.log(`\n${casos - fallas}/${casos} casos bien${fallas ? ` — ${fallas} en rojo` : ""} (contenedor: ${CONTENEDOR}, base: ${BASE})`);

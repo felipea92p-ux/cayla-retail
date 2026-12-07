@@ -3,6 +3,7 @@ import type { VarianteSeparada } from "./recepcion-conteo-reglas";
 import {
   MAXIMO_DETALLE,
   OPCIONES_DE_CORRECCION,
+  costoQueSeSolto,
   destinoDeLaCorreccion,
   escritoAlVolver,
   fraseDeLaTabla,
@@ -222,5 +223,30 @@ describe("tablaQueVuelve", () => {
   it("las tallas de siempre más las que traen cantidad", () => {
     const t = tablaQueVuelve(prenda, ["NEG", "BEI"], categoria, [variante("m-neg", 2)]);
     expect([...t.tallas].sort()).toEqual(["m", "s"]);
+  });
+});
+
+// ADR-0735 (act. 2026-12-07): al deshacer por «Precio o costo» la base suelta el costo con el que habían entrado, y la confirmación lo dice y ofrece usarlo.
+describe("costoQueSeSolto", () => {
+  it("dice con cuánto habían entrado cuando la confirmación ya no lo propone", () => {
+    expect(costoQueSeSolto(33, "", "")).toBe(33);
+  });
+
+  it("también si volvió el costo de antes: se dice cuál se fue", () => {
+    expect(costoQueSeSolto(33, "20.00", "20.00")).toBe(33);
+  });
+
+  it("calla si la confirmación sigue proponiendo el mismo (la base no lo soltó)", () => {
+    expect(costoQueSeSolto(33, "33.00", "33.00")).toBeNull();
+  });
+
+  it("calla si no había costo o no se viene de corregir", () => {
+    expect(costoQueSeSolto(null, "", "")).toBeNull();
+    expect(costoQueSeSolto(undefined, "20.00", "20.00")).toBeNull();
+  });
+
+  it("calla cuando la persona ya escribió en la casilla", () => {
+    expect(costoQueSeSolto(33, "", "3")).toBeNull();
+    expect(costoQueSeSolto(33, "20.00", "")).toBeNull();
   });
 });
