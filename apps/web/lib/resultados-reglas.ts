@@ -9,6 +9,18 @@ export type UnidadER = "tienda" | "taller" | "empresa" | "consolidado";
 export type DetalleGastoER = { cuenta: string; nombre: string; monto: number };
 export type DetalleMermaER = { regla: string; monto: number };
 
+/**
+ * Las prendas que aparecieron en un conteo o un ajuste de stock (6959, «Sobrantes de inventario»). Entran al diario con haber, al costo de
+ * ese día, y la base las resta de los gastos (`gastos_operacion`): en el detalle vienen en negativo.
+ */
+export const CUENTA_SOBRANTES = "6959";
+
+/** Lo que apareció en el período, en positivo: lo contrario de lo que trae el detalle de la 6959. Sin 6959, 0 (nunca −0). */
+export function prendasQueAparecieron(detalle: readonly DetalleGastoER[] = []): number {
+  const r = Math.round(-detalle.filter((d) => d.cuenta === CUENTA_SOBRANTES).reduce((a, d) => a + d.monto, 0) * 100) / 100;
+  return r === 0 ? 0 : r;
+}
+
 export type FilaER = {
   /** `null` en «De la empresa» y en el consolidado (los distingue `unidad`). */
   ubicacionId: string | null;
@@ -548,10 +560,14 @@ export function origenDeCifra(lineas: readonly LineaDiario[], cuentas: readonly 
 /**
  * Cuánto hay que vender en el mes para cubrir los gastos con el margen que se tiene: gastos ÷ margen %. `null` si no hubo
  * ventas o el margen no es positivo (con margen cero o negativo, vender más no cubre nada).
+ *
+ * Los gastos van SIN las prendas que aparecieron (6959): la base las resta de los gastos, pero no se repiten cada mes y, contadas, la
+ * cifra saldría más baja que la de un mes normal (Felipe 2026-12-07, ADR-0585). Es la regla del Resumen, de «¿Qué pasa si…?» y de la
+ * nota de Ganancias y pérdidas: una fila armada a mano trae su `detalleGastos`, o las cuenta sin querer.
  */
-export function puntoDeEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos">): { ventas: number; cubre: number } | null {
+export function puntoDeEquilibrio(f: Pick<FilaER, "ventas" | "margen" | "gastos"> & { detalleGastos?: FilaER["detalleGastos"] }): { ventas: number; cubre: number } | null {
   if (f.ventas <= 0 || f.margen <= 0) return null;
-  const pe = f.gastos / (f.margen / f.ventas);
+  const pe = (f.gastos + prendasQueAparecieron(f.detalleGastos)) / (f.margen / f.ventas);
   return {
     ventas: Math.round(pe * 100) / 100,
     cubre: pe > 0 ? f.ventas / pe : 1,
