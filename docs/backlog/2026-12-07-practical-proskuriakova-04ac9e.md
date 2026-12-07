@@ -14,8 +14,8 @@
   salen en rojo.
 - [x] **Verificado con la hora de hoy** en un Postgres 17 privado con las 1,315 migraciones y el seed: `pruebas:plan-compra` 29/29,
   `pruebas:motores-familias-apagadas` 15/15. Las versiones de `main` dan el rojo exacto del CI (control).
-- [x] **Barrido con reloj adelantado** (una dylib que adelanta `gettimeofday`/`CLOCK_REALTIME` de Postgres; receta en la memoria
-  «Postgres desechable») en 9 fechas: 7, 11, 22 y 31-dic (23:30 de Lima, ya 1-ene en UTC), 1-ene, 10-mar, 1-may y 15-dic de 2027, y
+- [x] **Barrido con reloj adelantado** (una dylib que adelanta `gettimeofday` y `CLOCK_REALTIME` en un Postgres privado, solo en local)
+  en 9 fechas: 7, 11, 22 y 31-dic (23:30 de Lima, ya 1-ene en UTC), 1-ene, 10-mar, 1-may y 15-dic de 2027, y
   29-feb-2028. Las dos nuevas, verdes en las nueve. Las de `main`, rojas del 7-dic al 1-ene y verdes desde marzo, cuando la venta fija ya
   queda a más de 90 días: eso confirma que fallaba la fecha.
 - [ ] **El mismo patrón en otras pruebas (sin revisar):** 24 suites más de `scripts/pruebas/` mezclan una fecha fija de 2026-2027 con
