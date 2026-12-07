@@ -261,6 +261,17 @@ jobs:
           node --test scripts/migraciones/pg-temp-sin-choque.test.mjs
           node scripts/migraciones/pg-temp-sin-choque.mjs
 
+      # Ninguna suite de Postgres suma una fecha fija junto al reloj (`now()`, `fn_hoy_lima()`…) sin que alguien la mire: pasa
+      # hoy y se cae sola el día que el calendario cruza la fecha, y con `main` estricta bloquea los PR de todo el equipo
+      # (2026-12-07, #2112). Lee el texto y no mira el calendario, así que nunca se pone rojo solo. Las que ya mezclaban se
+      # barrieron con el reloj de la base adelantado y quedan en su LEGADO, que no suma fechas. Solo lee archivos; no necesita
+      # node_modules.
+      - name: Pruebas sin fecha que caduca
+        if: ${{ !cancelled() }}
+        run: |
+          node --test scripts/ci/fechas-fijas.test.mjs
+          node scripts/ci/fechas-fijas.mjs
+
       # Las pruebas del check «SQL pegado» (el check en sí corre en `sql-pegado.yml`, también al editar el cuerpo del
       # PR). Aquí porque una de ellas lee la plantilla del formulario, y ese workflow solo baja scripts/migraciones.
       # deriva-diaria.test.mjs simula `deriva-diaria.yml` paso a paso (bash, jq y curl, que el runner trae).

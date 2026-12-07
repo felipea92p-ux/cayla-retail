@@ -2367,12 +2367,17 @@ select retail.cerrar_produccion_con_motivo(:'oc', jsonb_build_array(jsonb_build_
 select retail.revertir_produccion(:'oc') as _c2 \\gset
 ${COMO_POSTGRES}select pg_temp.lectura() as j \\gset
 select (select inicio from retail.temporada_fechas where anio = 2025 and estacion = 'verano') as fin25 \\gset
+-- «La de hoy»: el fin de la aparición de la primavera a la que pertenece una llegada de HOY (la regla, con el calendario,
+-- como CV_FIN de T4). No «un fin en el futuro»: desde que empieza el verano (21-dic 15:50 en el calendario sembrado), la
+-- llegada de hoy es de la primavera que acaba de terminar, y esa prueba se caía sola cada verano (medido con el reloj de la
+-- base adelantado, 2026-12-07).
 create function pg_temp.t4j(j jsonb, p_codigo text, fin25 timestamptz) returns text language sql as $f$
   select format('cayla=%s,fin=%s',
                 coalesce(to_char((x ->> 'ultima_llegada_cayla')::timestamptz at time zone 'America/Lima', 'YYYY-MM-DD'), 'null'),
                 case when x ->> 'fin_estacion' is null then 'null'
                      when (x ->> 'fin_estacion')::timestamptz = fin25 then 'verano2025'
-                     when (x ->> 'fin_estacion')::timestamptz > now() then 'futuro'
+                     when (x ->> 'fin_estacion')::timestamptz
+                          = (select oc.hasta from retail.fn_ocurrencia_temporada('primavera', now()) oc) then 'la-de-hoy'
                      else x ->> 'fin_estacion' end)
     from jsonb_array_elements(j -> 'prendas') x where x ->> 'codigo' = p_codigo
 $f$;
@@ -2388,8 +2393,8 @@ ${["ANULADA", "VUELTA-A-CERRAR", "REVERTIDA"].map((c) => k(c, `pg_temp.t4j(:'j',
     afirmar("cerrar → revertir → anular: la llegada a CAYLA sigue siendo el lote de 2025 y la temporada ya pasó", o.ANULADA === "cayla=2025-10-15,fin=verano2025", `ANULADA=${o.ANULADA}`);
     afirmar("cerrar → revertir (en proceso): igual, la mercadería nunca llegó", o.REVERTIDA === "cayla=2025-10-15,fin=verano2025", `REVERTIDA=${o.REVERTIDA}`);
     afirmar(
-      "cerrar → revertir → volver a cerrar: sí llegó, manda el cierre de hoy y la estación vuelve a empezar",
-      o["VUELTA-A-CERRAR"] === `cayla=${o.HOY},fin=futuro`,
+      "cerrar → revertir → volver a cerrar: sí llegó, manda el cierre de hoy y la estación es la de esa llegada, no la del lote de 2025",
+      o["VUELTA-A-CERRAR"] === `cayla=${o.HOY},fin=la-de-hoy`,
       `VUELTA-A-CERRAR=${o["VUELTA-A-CERRAR"]} HOY=${o.HOY}`,
     );
   },
