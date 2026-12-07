@@ -529,8 +529,8 @@ S/ 19,420.00»: se vendió más de lo que «hacía falta» y aun así se perdió
   - Cuenta en céntimos enteros, para que un monto justo en la centena no suba otra por el error de los decimales: 30,000 no se dice
     «S/ 30,100».
 - **DESCARTÉ** llevar las tres a la centena más cercana: es la cifra que se toma como meta, y quedarse hasta 49 soles corto es perder.
-- **SE ROMPE SI** una pantalla nueva redondea esa cifra a la centena por su cuenta, en vez de llamar a `centenaQueAlcanza`. Hoy no hay otra:
-  el Resumen y «¿Qué pasa si…?» la dicen al sol, sin redondear a la centena.
+- **SE ROMPE SI** una pantalla nueva redondea esa cifra a la centena por su cuenta, en vez de llamar a `centenaQueAlcanza`. Hoy no hay otra.
+  El aviso del Resumen también va a la centena (sección «El aviso del Resumen», abajo); «¿Qué pasa si…?» la dice al sol.
 - **Cómo se verificó.**
   - Primero, un commit que no cambia ninguna cifra llevó a la regla las dos copias, la de la tarjeta y la del mes entero. Su prueba falló
     antes, porque la regla no existía.
@@ -563,3 +563,24 @@ el 0 %») y con la tarjeta de «Ver más» («0 % de lo vendido»). Felipe, el m
     en curso), la de una ganancia chica, la fila y la tarjeta de una pérdida chica, y las dos de `pesoContra`, con y sin signo.
   - En pantalla, con cifras inventadas (19,420 vendidos, 14.50 de pérdida o de ganancia), a 1024, 1440 y 375 px: «menos de 1 %» cabe en su
     columna sin partirse, y en el celular esa columna se esconde como antes.
+
+### El aviso del Resumen, con la misma centena (mismo día)
+
+El aviso del Resumen de una tienda que perdió decía la cifra al sol. Con las cifras de las pruebas: «Necesita vender S/ 24,763 al mes»,
+donde la tarjeta de esa sede en Ganancias y pérdidas dice «S/ 24,800». Eran dos cifras para la misma pregunta, en dos pantallas que un
+líder de equipo mira el mismo día. Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** el aviso llama a `centenaQueAlcanza` después de convertir a la base que dice (con IGV, si hay lectura).
+  - Dice «Necesita vender S/ 24,800 al mes», sin «unos», como la tarjeta: vender esa cifra alcanza.
+  - Una prueba compara el aviso con la tarjeta (`ventaQueCubre`) para la misma fila, sin IGV y con IGV.
+- **DESCARTÉ** que el aviso llame a `ventaQueCubre`. Daría la misma cifra por construcción, pero el aviso ya tiene su `equilibrio`, el que
+  decide si hay cifra y en qué día del mes se cubre; con dos cuentas para la misma fila, una podría dar cifra y la otra no. La prueba que
+  las compara da la misma garantía sin atar el Resumen a las reglas de Ganancias y pérdidas.
+- **SE ROMPE SI** la tarjeta y el aviso dejan de partir de los mismos gastos. La tarjeta toma `margen − resultado` y el aviso, `gastos`.
+  En la base son lo mismo, porque `fn_estado_resultados` arma el resultado como ventas − costo − fletes − mermas − gastos. Si un día el
+  resultado restara algo que no está en `gastos`, la prueba de la misma cifra se pondría en rojo.
+- **Lo que queda al sol:** la frase de «¿Qué pasa si…?» («necesitaría vender S/ 24,763 sin IGV para no perder»). Responde a otra pregunta,
+  la del escenario que se mueve con las palancas, y habla sin IGV. Es la pantalla adonde lleva el botón «Probar escenario» del aviso.
+- **Cómo se verificó.** Cuatro pruebas fallaron antes del cambio, en `lib/resumen-finanzas-reglas.test.ts`: las tres que fijaban la cifra
+  al sol (24,763, y 29,220 dos veces; ahora 24,800 y 29,300) y la nueva, que compara con la tarjeta. Pasan las 231 pruebas de las cinco
+  suites de reglas que dicen «cuánto hay que vender».
