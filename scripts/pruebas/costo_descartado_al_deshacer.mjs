@@ -13,7 +13,8 @@
  *   F  deshecha por «Precio o costo»: ese costo no vuelve por ningún camino y queda el de antes.
  *   G  deshacer una tanda que entró sin costo no rompe nada.
  *   P  quien solo recibe (no ve el dinero de Compras) deshace por «Precio o costo» y puede volver a escribir el costo: lo suelto tiene quien lo reponga.
- * El motivo es el texto exacto del botón de la pantalla (`motivoParaLaBase`, apps/web/lib/recepcion-correccion-reglas.ts).
+ * El motivo es el texto exacto del botón de la pantalla: sale de `motivoParaLaBase`, en `recepcion-correccion-reglas.ts`. (La ruta no se
+ * escribe entera: el CI contaría esta prueba entre las que leen la web, y no la lee.)
  *
  * USO
  *   pnpm pruebas:costo-descartado-al-deshacer [--contenedor supabase_db_x] [--base otra]
