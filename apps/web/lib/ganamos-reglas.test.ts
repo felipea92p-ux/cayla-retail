@@ -140,6 +140,34 @@ describe("la comisión estimada de la máquina va con la real", () => {
   });
 });
 
+// La 6959 «Sobrantes de inventario» entra con haber (lo que apareció en un conteo o un ajuste, al costo de ese día): en el detalle de gastos viene en negativo.
+// Va en su tramo junto al margen, no dentro de «Otros gastos», y el margen de las prendas sigue siendo el de la base (Felipe 2026-12-07).
+describe("las prendas que aparecieron van junto al margen, no en «Otros gastos»", () => {
+  const conSobrantes = (aparecieron: number, mas: FilaER["detalleGastos"] = []) => {
+    const otros = mas.reduce((a, d) => a + d.monto, 0);
+    return fila({
+      detalleGastos: [...fila({}).detalleGastos, ...mas, { cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -aparecieron }],
+      gastos: 20450 + otros - aparecieron,
+      resultado: Math.round((3850 - otros + aparecieron) * 100) / 100,
+    });
+  };
+  it("van en su tramo, justo después de «Lo que costaron esas prendas», y suman; lo que costaron las prendas no cambia", () => {
+    const t = cascadaGanamos(conSobrantes(2400), []);
+    expect(t.map((x) => x.clave)).toEqual(["ventas", "costo", "sobrantes", "planilla", "local", "publicidad", "administracion", "caja", "desgaste", "queda"]);
+    expect(t.find((x) => x.clave === "costo")?.monto).toBe(24300);
+    expect(t.find((x) => x.clave === "sobrantes")).toMatchObject({ nombre: "Prendas que aparecieron", tipo: "entra", monto: 2400 });
+    // En «Ver más», «Te quedó de margen» va después del costo: sigue siendo el margen de la base, y los sobrantes vienen justo después.
+    const filas = filasDeTramos(t, { tras: "costo", clave: "margen", nombre: "Te quedó de margen" });
+    expect(filas.slice(1, 4).map((x) => [x.clave, x.valor])).toEqual([["costo", -24300], ["margen", 24300], ["sobrantes", 2400]]);
+  });
+  it("«Otros gastos» se queda con lo suyo: los sobrantes ya no lo vuelven un gasto que suma plata", () => {
+    const t = cascadaGanamos(conSobrantes(2400, [{ cuenta: "659", nombre: "Otros gastos de gestión", monto: 150 }]), []);
+    expect(t.find((x) => x.clave === "otros")).toMatchObject({ tipo: "sale", monto: 150 });
+    expect(t.find((x) => x.clave === "otros")?.lineas?.map((l) => l.nombre)).toEqual(["Otros gastos de gestión"]);
+    expect(t.some((x) => x.clave === "ajustes")).toBe(false);
+  });
+});
+
 describe("las demás piezas", () => {
   it("desvío: sin tope no hay", () => {
     expect(desvio(110, 100)).toBeCloseTo(0.1);

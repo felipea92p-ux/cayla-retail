@@ -59,8 +59,8 @@ describe("lo que falta del mes en curso (tarea 150)", () => {
 describe("los montos siempre suman", () => {
   it("lo vendido menos los cuatro gastos da la ganancia", () => {
     const m = montosDeGanancias(fila());
-    expect(m).toEqual({ ventas: 10000, igv: null, claure: null, mercaderia: 4150, sueldos: 2000, local: 800, otros: 500, resultado: 2550 });
-    expect(m.ventas - m.mercaderia - m.sueldos - m.local - m.otros).toBe(m.resultado);
+    expect(m).toEqual({ ventas: 10000, igv: null, claure: null, mercaderia: 4150, sobrantes: 0, sueldos: 2000, local: 800, otros: 500, resultado: 2550 });
+    expect(m.ventas - m.mercaderia - m.sobrantes - m.sueldos - m.local - m.otros).toBe(m.resultado);
   });
 
   it("lo que no se nombra cae en otros gastos y sigue sumando", () => {
@@ -282,6 +282,48 @@ describe("las cinco partes", () => {
     const p = partesDeGanancias(params(fila(), [{ etiqueta: "Sep", fila: null }]));
     expect(p[4]!.columnas).toHaveLength(1);
     expect(p[4]!.chip).toBeNull();
+  });
+});
+
+// La 6959 entra con haber: −900 son prendas que aparecieron por S/ 900 al costo de ese día. La base las resta de los gastos y el resultado sube; el margen de las prendas no cambia
+// (Felipe 2026-12-07: «junto al margen», no dentro de él ni de «Otros gastos»).
+describe("las prendas que aparecieron", () => {
+  const SOBRANTE = { cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -900 };
+  const conSobrantes = (o: Partial<FilaER> = {}) => fila({ detalleGastos: [...fila().detalleGastos, SOBRANTE], resultado: 3450, ...o });
+
+  it("los montos siguen sumando: los sobrantes restan en negativo, como la 6959, y no tocan «Otros gastos»", () => {
+    const m = montosDeGanancias(conSobrantes());
+    expect(m).toMatchObject({ mercaderia: 4150, sobrantes: -900, otros: 500, resultado: 3450 });
+    expect(m.ventas - m.mercaderia - m.sobrantes - m.sueldos - m.local - m.otros).toBe(m.resultado);
+  });
+
+  it("en el informe van justo debajo de «Te queda de las prendas», que sigue siendo el margen de la base, y suman", () => {
+    const f = conSobrantes();
+    const inf = informeDeGanancias({ fila: f, partes: partesDeGanancias(params(f, [{ etiqueta: "Sep", fila: fila() }])), comparadas: [{ etiqueta: "Sep", fila: fila() }], etiquetaActual: "Oct" });
+    expect(inf.filas.map((x) => x.clave)).toEqual(["ventas", "mercaderia", "bruta", "sobrantes", "sueldos", "local", "otros", "resultado"]);
+    const fil = (clave: string) => inf.filas.find((x) => x.clave === clave)!;
+    expect(fil("bruta").valores).toEqual([5850, 5850]);
+    expect(fil("sobrantes")).toMatchObject({ nombre: "Prendas que aparecieron", contable: "Sobrantes de inventario", tipo: "linea", peso: "9 %" });
+    expect(fil("sobrantes").resta).toBeFalsy();
+    // El mes sin sobrantes va en cero, no en «−0».
+    expect(fil("sobrantes").valores).toEqual([0, 900]);
+    const ahora = (clave: string) => fil(clave).valores.at(-1)!;
+    expect(ahora("bruta") + ahora("sobrantes") - ahora("sueldos") - ahora("local") - ahora("otros")).toBe(ahora("resultado"));
+  });
+
+  it("tienen su tarjeta junto a la mercadería: suma, se pinta como lo que es y no entra a la barra", () => {
+    const p = partesDeGanancias(params(conSobrantes()));
+    expect(p.map((x) => x.clave)).toEqual(["mercaderia", "sobrantes", "sueldos", "local", "otros", "resultado"]);
+    expect(p.find((x) => x.clave === "sobrantes")).toMatchObject({ nombre: "Prendas que aparecieron", enBarra: 0, texto: `+${solesCentimos(900)}`, tono: "bien", cifra: 900, sub: "9 % de lo vendido" });
+    expect(p.find((x) => x.clave === "otros")).toMatchObject({ nombre: "Otros gastos", cifra: 500 });
+  });
+
+  it("cuánto hacía falta vender para no perder no cambia por llevarlos aparte", () => {
+    const perdida = { ventas: 5000, costo: 4000, fletes: 100, mermas: 50, resultado: -1550 };
+    const aparte = lecturaDeGanancias(conSobrantes(perdida), null, OCT).nota;
+    const enOtros = lecturaDeGanancias(fila({ ...perdida, detalleGastos: [...fila().detalleGastos, { ...SOBRANTE, cuenta: "659" }] }), null, OCT).nota;
+    expect(aparte).toBe(enOtros);
+    expect(aparte).toContain(solesCentimos(14100));
   });
 });
 

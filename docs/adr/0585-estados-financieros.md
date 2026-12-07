@@ -379,3 +379,47 @@ Primero la prueba (`ganamos-reglas.test.ts`, «la comisión estimada de la máqu
 639 y aparecía «Otros gastos»; el mes con la 6392 negativa, «Otros gastos» salía como si entrara plata. Después, en local, una página de
 prueba (no se subió) dibujó el informe de noviembre dos veces, antes y ahora. El total de «Otros gastos» y el resultado no cambian: cambia
 la fila de adentro donde cae lo estimado. La suite web pasa entera. No hay migración: producción no se toca.
+
+## Actualización 2026-12-07 (b) · Las prendas que aparecieron, junto al margen
+
+### El problema primero
+
+Desde el 1 de noviembre, lo que aparece en un conteo o en un ajuste de stock hacia arriba entra al diario contra la 6959, «Sobrantes de
+inventario», al costo de ese día (migración 20261106002000, ADR-0617, ADR-0636). La 6959 es de la sección de gastos de operación y entra
+con haber, así que en el detalle de gastos viene en negativo. Ningún grupo de «Ganancias y pérdidas» la nombraba, y caía en «Otros gastos».
+Un mes con sobrantes grandes dejaba esa fila en negativo, restando como si entrara plata, y una de las cifras que más pesaban en el mes
+quedaba bajo un nombre que no decía qué era.
+
+### Lo que se decidió
+
+- **DECIDÍ:** los sobrantes tienen su propia línea, «Prendas que aparecieron», justo después de «Te queda de las prendas», y suman. La línea
+  sale en el informe (fila `sobrantes` de `informeDeGanancias`, en `lib/estados-ganancias.ts`) y en sus partes, como una tarjeta a favor,
+  en verde y fuera de la barra. También sale en la cascada de «Ver más» (tramo `sobrantes` de `cascadaGanamos`, en
+  `lib/ganamos-reglas.ts`). Salen de «Otros gastos». El margen sigue siendo el de la base (`margen_bruto` de `fn_estado_resultados`), el
+  mismo que muestran el cuadro por sede y el Resumen (Felipe 2026-12-07: «Junto al margen»). El nombre no dice «en un conteo» porque la
+  6959 también recibe los ajustes de stock hechos a mano.
+- **DESCARTÉ:** sumarlos a «Lo que costaron esas prendas», junto a las mermas (6951), como proponía el backlog de esta rama. La base calcula
+  el margen sin los sobrantes, así que el resumen habría dicho un margen y el cuadro y el Resumen otro. Además, lo que costaron las prendas
+  vendidas no cambia porque aparezcan otras: en el primer mes, casi todo lo que apareció era mercadería sin papel de entrada, y solo una
+  parte muy chica eran mermas anteriores que volvían. También descarté cambiar `fn_estado_resultados` para que el margen los cuente: tocaba
+  la base y producción, y movía una cifra que el Resumen y el cuadro ya muestran. Y descarté dejarlos donde estaban, porque eso dejaba
+  «Otros gastos» en negativo.
+- **SE ROMPE SI** el contador pide pasar los sobrantes a la 759, «otros ingresos», como prevé la migración 20261106002000. La línea busca
+  la 6959 (`CUENTA_SOBRANTES`), así que dejaría de encontrarlos: la constante cambia en el mismo PR que esa migración. **También se rompe
+  si** la base empieza a contar los sobrantes dentro del margen, porque se sumarían dos veces, en el margen y en su línea.
+- Un mes en que se deshacen más sobrantes de los que aparecen, la 6959 sale positiva y la misma línea resta: lleva «−» en el informe y baja
+  en la cascada.
+
+### Lo que NO cambia
+
+No cambian el resultado del mes, el margen, el total de gastos de la base ni la nota «Para no perder hacía falta vender…», que cuenta los
+sobrantes igual que cuando estaban en «Otros gastos». Lo que sí cambia es el total de «Otros gastos» del informe: sube lo que antes le
+restaban los sobrantes, y la línea nueva suma lo mismo.
+
+### Cómo se verificó
+
+Primero las pruebas, que fallaron antes del cambio. En `ganamos-reglas.test.ts`, «las prendas que aparecieron van junto al margen», los
+sobrantes caían en «Otros gastos» restando. En `estados-ganancias.test.ts`, «las prendas que aparecieron», el informe no tenía la línea.
+Después, en local, una página de prueba (no se subió) dibujó el informe y la cascada de noviembre. El margen es el del cuadro y el Resumen,
+la línea nueva sale justo después y «Otros gastos» ya no queda en negativo. El resultado y la nota no cambian. No hay migración, así que
+producción no se toca.

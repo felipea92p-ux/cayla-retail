@@ -52,7 +52,18 @@ const GRUPOS: readonly { clave: string; nombre: string; cuentas: readonly string
   // Una diferencia de caja no es un gasto que se decide: va aparte para que se vea (auditoría del Resumen, hallazgo 14).
   { clave: "caja", nombre: "Diferencias de caja", cuentas: ["6599", "6598"] },
 ];
-const PROPIAS = new Set(["62", "681", "655"]);
+
+/**
+ * Las prendas que aparecieron en un conteo o un ajuste de stock (6959, «Sobrantes de inventario»). Entran al diario con haber, al costo de ese día, y la base las
+ * resta de los gastos: dentro de «Otros gastos» lo volvían un gasto que suma plata. Van en su tramo, justo después de lo que costaron las prendas y fuera del margen,
+ * que sigue siendo el de la base, el mismo del cuadro y del Resumen (Felipe 2026-12-07, ADR-0585).
+ */
+const CUENTA_SOBRANTES = "6959";
+export const NOMBRE_SOBRANTES = "Prendas que aparecieron";
+export const NOTA_SOBRANTES = "No entró plata: es mercadería que apareció en un conteo o un ajuste de stock, al costo de ese día.";
+
+/** Las cuentas con tramo propio: sueldos, desgaste (la depreciación y las bajas) y las prendas que aparecieron. */
+const PROPIAS = new Set(["62", "681", "655", CUENTA_SOBRANTES]);
 
 /** Las filas del presupuesto de la sede de la barra: todas → CAYLA, empresa → «De la empresa». */
 export function pptoDeLaSede(ppto: readonly FilaPpto[], sede: ClaveSede): FilaPpto[] {
@@ -74,7 +85,7 @@ export function desvio(real: number, plan: number | null | undefined): number | 
 const llevaFilaConIgv = (f: Pick<FilaER, "igvCobrado">) => Math.abs(f.igvCobrado ?? 0) >= 0.005;
 
 /**
- * La cascada de Ganancias y pérdidas: (cobraste → IGV de tus ventas →) vendiste → lo que costaron esas prendas → sueldos → cada grupo de gastos → desgaste → queda. Cada gasto con su
+ * La cascada de Ganancias y pérdidas: (cobraste → IGV de tus ventas →) vendiste → lo que costaron esas prendas → (las que aparecieron →) sueldos → cada grupo de gastos → desgaste → queda. Cada gasto con su
  * tope lleva `plan` y `desvio` (contra la proyección en el mes en curso) y sus cuentas, para abrirlo.
  */
 export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCascada[] {
@@ -115,6 +126,9 @@ export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCasca
       ].filter((l) => l.real > 0),
     });
   }
+  // En el detalle la 6959 viene en negativo (entra con haber): lo que apareció es lo contrario de su monto.
+  const sobrantes = r2(-detalle.filter((d) => d.cuenta === CUENTA_SOBRANTES).reduce((a, d) => a + d.monto, 0));
+  if (sobrantes !== 0) tramos.push({ clave: "sobrantes", nombre: NOMBRE_SOBRANTES, monto: Math.abs(sobrantes), tipo: sobrantes > 0 ? "entra" : "sale", detalle: NOTA_SOBRANTES });
   if (f.planilla > 0) tramos.push(conPlan({ clave: "planilla", nombre: "Sueldos", monto: f.planilla, tipo: "sale", detalle: f.planillaNota ?? undefined }, ["62"]));
 
   const enGrupo = new Set(GRUPOS.flatMap((g) => g.cuentas));
