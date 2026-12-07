@@ -13,7 +13,7 @@ import { metaConIgv, ventaParaDecir } from "./igv-ventas-reglas";
 import type { FilaCascada } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { TramoCascada } from "./pulso-reglas";
-import type { CampanaFila, FilaER } from "./resultados-reglas";
+import { CUENTA_SOBRANTES, prendasQueAparecieron, type CampanaFila, type FilaER } from "./resultados-reglas";
 
 /** Desde cuánto un desvío contra lo planeado merece decirse: lo que se mira de un presupuesto son los desvíos grandes. */
 export const DESVIO_QUE_IMPORTA = 0.1;
@@ -54,11 +54,9 @@ const GRUPOS: readonly { clave: string; nombre: string; cuentas: readonly string
 ];
 
 /**
- * Las prendas que aparecieron en un conteo o un ajuste de stock (6959, «Sobrantes de inventario»). Entran al diario con haber, al costo de ese día, y la base las
- * resta de los gastos: dentro de «Otros gastos» lo volvían un gasto que suma plata. Van en su tramo, justo después de lo que costaron las prendas y fuera del margen,
- * que sigue siendo el de la base, el mismo del cuadro y del Resumen (Felipe 2026-12-07, ADR-0585).
+ * Las prendas que aparecieron (`CUENTA_SOBRANTES`, la 6959): dentro de «Otros gastos» lo volvían un gasto que suma plata. Van en su tramo, justo después de lo que
+ * costaron las prendas y fuera del margen, que sigue siendo el de la base, el mismo del cuadro y del Resumen (Felipe 2026-12-07, ADR-0585).
  */
-const CUENTA_SOBRANTES = "6959";
 export const NOMBRE_SOBRANTES = "Prendas que aparecieron";
 /** Lo que se lee bajo el nombre, a la vista: una línea de 8 palabras o menos que no repite el nombre («Poco texto a la vista»). */
 const NOTA_SOBRANTES = "No entró plata: quedó en el stock.";
@@ -129,8 +127,7 @@ export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCasca
       ].filter((l) => l.real > 0),
     });
   }
-  // En el detalle la 6959 viene en negativo (entra con haber): lo que apareció es lo contrario de su monto.
-  const sobrantes = r2(-detalle.filter((d) => d.cuenta === CUENTA_SOBRANTES).reduce((a, d) => a + d.monto, 0));
+  const sobrantes = prendasQueAparecieron(detalle);
   if (sobrantes !== 0) tramos.push({ clave: "sobrantes", nombre: NOMBRE_SOBRANTES, monto: Math.abs(sobrantes), tipo: sobrantes > 0 ? "entra" : "sale", detalle: NOTA_SOBRANTES });
   if (f.planilla > 0) tramos.push(conPlan({ clave: "planilla", nombre: "Sueldos", monto: f.planilla, tipo: "sale", detalle: f.planillaNota ?? undefined }, ["62"]));
 

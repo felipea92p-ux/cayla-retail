@@ -9,6 +9,18 @@ export type UnidadER = "tienda" | "taller" | "empresa" | "consolidado";
 export type DetalleGastoER = { cuenta: string; nombre: string; monto: number };
 export type DetalleMermaER = { regla: string; monto: number };
 
+/**
+ * Las prendas que aparecieron en un conteo o un ajuste de stock (6959, «Sobrantes de inventario»). Entran al diario con haber, al costo de
+ * ese día, y la base las resta de los gastos (`gastos_operacion`): en el detalle vienen en negativo.
+ */
+export const CUENTA_SOBRANTES = "6959";
+
+/** Lo que apareció en el período, en positivo: lo contrario de lo que trae el detalle de la 6959. Sin 6959, 0 (nunca −0). */
+export function prendasQueAparecieron(detalle: readonly DetalleGastoER[] = []): number {
+  const r = Math.round(-detalle.filter((d) => d.cuenta === CUENTA_SOBRANTES).reduce((a, d) => a + d.monto, 0) * 100) / 100;
+  return r === 0 ? 0 : r;
+}
+
 export type FilaER = {
   /** `null` en «De la empresa» y en el consolidado (los distingue `unidad`). */
   ubicacionId: string | null;
