@@ -60,10 +60,13 @@ export function bloquesDelInforme(filas: readonly FilaInforme[]): FilaInforme[][
   return bloques;
 }
 
-/** «46 %» contra la referencia; sin referencia (o con referencia en cero o negativa), nada. */
-export function pesoContra(valor: number, referencia: number): string | null {
+/**
+ * «46 %» contra la referencia; sin referencia (o con referencia en cero o negativa), nada. `conSigno`: una pérdida lleva su «−» («−49 %»); el resto de las
+ * filas no, porque su nombre ya dice si resta.
+ */
+export function pesoContra(valor: number, referencia: number, { conSigno = false } = {}): string | null {
   if (!(referencia > 0)) return null;
-  return `${Math.round((Math.abs(valor) / referencia) * 100)} %`;
+  return `${conSigno && valor < 0 ? "−" : ""}${Math.round((Math.abs(valor) / referencia) * 100)} %`;
 }
 
 /**

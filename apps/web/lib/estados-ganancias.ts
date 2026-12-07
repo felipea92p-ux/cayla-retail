@@ -61,7 +61,11 @@ export function montosDeGanancias(f: FilaER, tramos: readonly TramoCascada[] = c
   };
 }
 
-const porciento = (v: number, ventas: number) => (ventas > 0 ? `${Math.round((Math.abs(v) / ventas) * 100)} % de lo vendido` : undefined);
+// La misma cuenta que la columna «De lo vendido» del informe (`pesoContra`): la tarjeta y la fila no pueden decir dos pesos distintos.
+const porciento = (v: number, ventas: number) => {
+  const peso = pesoContra(v, ventas);
+  return peso ? `${peso} de lo vendido` : undefined;
+};
 
 export type ComparadaGanancias = { etiqueta: string; fila: FilaER | null };
 
@@ -394,7 +398,7 @@ export function informeDeGanancias({
       contable: "Resultado del período",
       tipo: "total",
       valores: valores((x) => x.resultado),
-      peso: m.ventas > 0 ? `${gano ? "" : "−"}${pesoContra(m.resultado, m.ventas)}` : null,
+      peso: pesoContra(m.resultado, m.ventas, { conSigno: true }),
       tono: gano ? "bien" : m.ventas > 0 ? "mal" : null,
       ...deParte("resultado"),
     },
