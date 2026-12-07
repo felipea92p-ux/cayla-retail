@@ -53,8 +53,10 @@ propósito, no lo toca, y si quien abrió vivía en una hoja que ya se cerró, s
 `alCerrarEnfocar` queda para un destino DISTINTO de quien abrió (Vender: el escáner; después de guardar: la fila siguiente) y sigue
 mandando. La decisión es pura (`lib/hojas-foco-de-vuelta.ts`, con su prueba); la hoja solo la llama (`components/ui/useFocoDeVuelta.ts`).
 La vuelta no mueve la página, y **una pieza que abre algo al recibir el foco pregunta `esFocoQueVuelve()`** para no abrirse sola (el combo
-no despliega su lista). Una acción de un menú devuelve el foco a su «⋯» antes de abrir su hoja (`MenuAcciones`). `<Cajon>` todavía no la
-hereda: arma su propio `Dialog.Content` (pendiente en el backlog de ADR-0736).
+no despliega su lista). Una acción de un menú devuelve el foco a su «⋯» antes de abrir su hoja (`MenuAcciones`). **Lo vigila la segunda
+mitad de `lib/hojas-foco-de-vuelta.test.ts`:** toda pieza que arme su propio `Dialog.Content` llama a `useFocoDeVuelta`, con su `enlazar` en
+el ref y su `alCerrar` en el `onCloseAutoFocus`; `<Cajon>` todavía no, y espera en su lista `FALTAN`, que solo baja (un `Popover` de Radix
+no cuenta: ya devuelve el foco a su disparador).
 
 **Teclas y clics que suben desde un modal (ADR-0128, «Actualización 2026-09-26»):** React hace subir los eventos de un
 portal por sus ancestros de React: un `<Modal>` abierto desde un cajón o una fila le entrega sus teclas y sus clics al

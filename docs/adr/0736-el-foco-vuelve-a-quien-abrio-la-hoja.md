@@ -57,8 +57,14 @@ Android, volverle el foco a un campo de texto (el combo que crea) puede subir el
 - **`<Modal>`** la llama; su API no cambia. **`MenuAcciones`** devuelve el foco al «⋯» antes de correr la acción (el «menú de acciones» de
   WAI-ARIA): la opción desaparece con el menú, y la hoja que abre la acción recuerda el botón. **`ComboBuscable`** pregunta
   `esFocoQueVuelve()` en su `onFocus`.
-- **Fuera, por ahora:** `<Cajon>` (20 usos en 18 archivos) arma su propio `Dialog.Content` y todavía deja el foco en `<body>`;
-  `CapaDeFiltro` tiene 2 más. Backlog de la rama.
+- **El candado** (la segunda mitad de `lib/hojas-foco-de-vuelta.test.ts`, sumado con el OK de Felipe): toda pieza de `components/` o
+  `app/` que arme su propio `Dialog.Content` llama a `useFocoDeVuelta`, con su `enlazar` en el ref y su `alCerrar` en el
+  `onCloseAutoFocus`; si no, el CI sale rojo y dice qué le falta. La deuda de hoy va en `FALTAN`, que solo baja: cuando una pieza aprende,
+  la prueba exige sacarla. Se comprobó que atrapa una hoja sin el gancho, un `onCloseAutoFocus` que no es el suyo (un conteo simple lo
+  dejaba pasar) y una entrada vieja en `FALTAN`. No ve una hoja que importe el `Dialog` con otro nombre, igual que los candados de Escape y
+  de «atrás».
+- **Fuera, por ahora:** `<Cajon>` (20 usos en 18 archivos) arma su propio `Dialog.Content` y todavía deja el foco en `<body>`: es la única
+  entrada de `FALTAN`. Backlog de la rama. `CapaDeFiltro` no cuenta: es un `Popover` de Radix, que ya devuelve el foco a su disparador.
 
 ## Medido (detalle en `docs/milimetro/auditorias/2026-12-07-modal-devuelve-el-foco.md`)
 
@@ -72,5 +78,6 @@ hoja terminó de irse.
 
 `components/ui/` es de las dos apps (ADR-0516): **queda como tarea allá**. Lo que cambia en cómo funciona `<Modal>`: al cerrarse devuelve el
 foco a quien la abrió si el foco se perdió, sin cambiar sus props; `alCerrarEnfocar` sigue igual. Archivos nuevos:
-`components/ui/useFocoDeVuelta.ts` y `lib/hojas-foco-de-vuelta.ts` (con su prueba). Cambian `MenuAcciones` (foco al «⋯» antes de la
-acción) y `ComboBuscable` (no abre su lista con el foco que vuelve).
+`components/ui/useFocoDeVuelta.ts` y `lib/hojas-foco-de-vuelta.ts` (con su prueba, que trae el candado: allá, `FALTAN` lleva las piezas
+de Dynamic que arman su propio `Dialog.Content`). Cambian `MenuAcciones` (foco al «⋯» antes de la acción) y `ComboBuscable` (no abre su
+lista con el foco que vuelve).
