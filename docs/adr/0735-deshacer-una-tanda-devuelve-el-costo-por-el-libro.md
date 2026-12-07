@@ -48,7 +48,7 @@ Contrato de las dos funciones nuevas (Liskov): está en la cabecera de la migrac
 - **56 de las 84 líneas dejaron marca en el libro** (48 + 8); en las otras 28 no se ve nada.
   - **48 eslabones rotos:** la compra siguiente partió del costo restaurado sobre una fila que todavía decía el de la tanda. No mueve dinero y ninguna pantalla lo muestra.
   - **8 tallas con el costo de hoy distinto del último del libro:** les bloquea «Corregir la última compra» y `fn_costo_variante_al` responde con el costo de una tanda que ya no existe. Cada una tiene una sola fila en el libro (la de la tanda); al medir, 7 no tenían prendas.
-- **S/ 5.75 netos de diferencia en el Balance** (cuenta 201 Mercaderías): 4 de las 84 líneas, la mayor de S/ 2.00.
+- **S/ 5.75 netos de diferencia en el Balance** (cuenta 201 Mercaderías): 4 de las 84 líneas, la mayor de S/ 2.00. Es solo la entrada contra la salida de cada línea deshecha: no cuenta lo que vino después, unos S/ 50 de la única talla con prendas (ver «Qué se puede reparar»).
 - **La regla nueva no habría negado ninguna** de las 14 (no entró otra compra ni otra tanda antes de deshacerlas), y **no hay un quinto camino**: las 8 y los 48 salen de tandas deshechas.
 
 Para volver a contar (solo lectura):
