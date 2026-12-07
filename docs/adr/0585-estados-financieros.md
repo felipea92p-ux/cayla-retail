@@ -462,7 +462,7 @@ quien la tomara como la meta de cada mes se quedaba corto.
 - **SE ROMPE SI:**
   - Una fila armada a mano llega a `puntoDeEquilibrio` sin su `detalleGastos`, como le pasaba a «¿Qué pasa si…?» antes de este cambio:
     vuelve a contarlas sin avisar. Por eso las dos filas que se arman a mano (la de `utilidadConCambios` y la de la sede en
-    `recomendacionesGanamos`) lo pasan, cada una con su prueba.
+    `recomendacionesGanamos`) lo pasan, cada una con su prueba. Desde el candado de abajo, olvidarlo ya no compila.
   - La 6959 pasa a la 759: `CUENTA_SOBRANTES`, que ahora vive en `lib/resultados-reglas.ts`, cambia en el mismo PR.
 - **Las diferencias de caja (6599) siguen como estaban:** un sobrante de caja sobre gastos reales sigue bajando lo que hay que vender
   (auditoría v3 del Resumen). No se preguntó por ellas.
@@ -490,3 +490,26 @@ quien la tomara como la meta de cada mes se quedaba corto.
   | `ganamos-reglas.test.ts` | una recomendación de 15,100 | 17,000 |
 
 - **Producción.** No hay migración, así que no se toca.
+
+### El candado: la regla pide el detalle de gastos (mismo día)
+
+Hasta aquí, que una fila llevara su `detalleGastos` dependía de que nadie lo olvidara. Si alguien lo olvidaba, la cifra bajaba sin que nada
+avisara. Felipe, el mismo día: «Sí, hazlo aquí».
+
+- **DECIDÍ:** `puntoDeEquilibrio`, `equilibrio`, `motivoSinEquilibrio`, `ventaQueCubre` y `prendasQueAparecieron` piden el
+  `detalleGastos`, y `DejaSede` lo lleva siempre.
+  - Olvidarlo ya no compila.
+  - Si alguien lo fuerza con un `as`, recibe un error en vez de una cifra.
+  - Un mes sin prendas que aparecieron lo dice con `[]`.
+- **DESCARTÉ** dejarlo opcional y avisarlo en la documentación. La próxima fila armada a mano, como la del Taller, que también tiene
+  sobrantes, podía olvidarlo sin que nada avisara.
+- **SE ROMPE SI** alguien arma una fila con `as FilaER`, sin el detalle, y la pasa a la regla: la pantalla se cae en vez de mostrar una cifra
+  más baja.
+  - Al hacer el cambio pasó en dos pruebas de `equilibrio-mes-reglas.test.ts`, y se vio al correrlas.
+  - En el código de producción no hay filas armadas con `as`. Las filas reales nacen con su detalle: el lector de la base pone `[]` si no
+    viene nada, y la provisión de sueldos lo copia.
+- **Cómo se verificó.**
+  - Antes del cambio fallaron cuatro directivas `@ts-expect-error`, que `tsc` marcó sin usar.
+  - También fallaron tres pruebas de `vitest`, que esperaban un error y recibían una cifra.
+  - Después, 17 filas de prueba armadas a mano pasaron a decir `detalleGastos: []`, y la prueba de `prendasQueAparecieron` sin nada pasó
+    a darle `[]`. El código de producción no cambió: todas sus llamadas ya lo pasaban.

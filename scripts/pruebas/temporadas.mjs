@@ -87,6 +87,11 @@ insert into retail.temporada_fechas (anio, estacion, inicio, fuente)
   select :y, e.estacion, make_timestamptz(:y, e.mes, 21, 12, 0, 0, 'America/Lima'), 'usno'
     from (values ('otono', 3), ('invierno', 6), ('primavera', 9), ('verano', 12)) e(estacion, mes)
    where not exists (select 1 from retail.temporada_fechas f where f.anio = :y);
+-- Lo sembrado hace de calendario ya guardado: su revisión de orden (diferida) corre aquí y no queda pendiente. Si quedara, volver a
+-- pegar la migración (T8) chocaba con su «alter table» («pending trigger events») desde el 1-ene-2028, cuando el calendario
+-- sembrado (hasta 2028) deja de traer el año siguiente y el preludio lo siembra.
+set constraints retail.temporada_fechas_orden immediate;
+set constraints retail.temporada_fechas_orden deferred;
 `;
 
 const sesion = (auth) => `reset role;
