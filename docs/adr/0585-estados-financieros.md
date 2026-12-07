@@ -96,13 +96,14 @@ En la web, pasan los tipos, las 744 pruebas de vitest, Knip y eslint.
   con propiedades opcionales: el Resumen se ve igual. Los gastos van agrupados como los dice una tienda, no por cuenta:
   - Sueldos;
   - Local y servicios;
-  - Publicidad, envíos y comisiones;
+  - Publicidad, envíos y comisiones (desde el 2026-12-07, también la comisión estimada de la máquina: ver esa actualización, al final);
   - Administración;
   - Diferencias de caja, aparte, porque no son un gasto que se decide;
   - Otros gastos;
   - Desgaste.
 
-  Lo que los grupos no nombran va en «Otros ajustes»: la cascada siempre suma (`lib/ganamos-reglas.ts`, con su prueba).
+  Lo que los grupos no nombran va en «Otros gastos», y lo que la cascada no explica, en «Otros ajustes»: la cascada siempre suma
+  (`lib/ganamos-reglas.ts`, con su prueba).
 - **El presupuesto vive aquí y su pantalla se retiró** (Felipe 2026-10-30). Cada gasto con tope lleva una raya en «lo planeado» y,
   desde un 10 % de desvío, una píldora que lo dice. En el mes en curso se compara la proyección al cierre que ya calcula
   `fn_presupuesto_vs_real`, no lo que lleva gastado: a mitad de mes todo parecería «dentro». Al tocar el gasto se ven sus partes, con
@@ -347,3 +348,34 @@ Es justo lo que hace falta para la única decisión que ayuda a tomar: cuánto r
 
 **Pegadas en producción por Felipe el 2026-10-31**, y verificadas con solo lectura (las cinco funciones nuevas, las lecturas ancladas, el módulo renombrado y los permisos). Se pegaron en orden: primero la 20261030235000 (que además renombra el módulo en Roles y accesos), después la 20261030235100 y al final la 20261031120000. Cada una se pega entera, de una vez: no tiene `alter` de tablas en uso ni políticas (ADR-0195, «Políticas y deadlocks»). Cada reemplazo está
 anclado al texto vivo: si producción no coincide, la migración aborta sin cambiar nada.
+
+## Actualización 2026-12-07 · La comisión estimada de la máquina va con la real
+
+### El problema primero
+
+Desde ADR-0552 (tarea 14), la comisión de la máquina se anota el día de la venta como estimada, en la 6392. El día que el banco deposita,
+lo estimado vuelve a salir y entra lo que la máquina cobró de verdad, en la 639. En «Ganancias y pérdidas» la 639 iba en «Publicidad,
+envíos y comisiones», y la 6392, que ningún grupo nombraba, caía en «Otros gastos». Separadas, cada una contaba la mitad de la comisión del
+mes. Además, el mes en que se devuelve más estimado del que se anota (se deposita lo vendido al final del mes anterior), la 6392 sale
+negativa y, sola en «Otros gastos», restaba como si entrara plata.
+
+### Lo que se decidió
+
+- **DECIDÍ:** la 6392 entra al grupo «Publicidad, envíos y comisiones», con la 637, la 631 y la 639 (`GRUPOS` de `lib/ganamos-reglas.ts`;
+  Felipe 2026-12-07: «Sí, llévala»). Juntas son la comisión del mes: lo estimado de lo que falta depositar, más lo cobrado de verdad.
+- **DESCARTÉ:** un grupo propio, «Comisiones de la máquina», porque partía la comisión real en dos (la 639 también lleva los gastos del
+  banco y el software) y sumaba una fila más dentro de «Otros gastos», que ya tiene cinco; y dejarla donde estaba, porque es lo que hacía
+  que el grupo de comisiones contara la mitad.
+- **SE ROMPE SI** un día se le pone tope a la 6392. Hoy ninguna categoría de gasto apunta a ella, así que no tiene línea de presupuesto. Con
+  tope, lo planeado del grupo sumaría lo estimado y lo real, y la comisión quedaría planeada dos veces. **También se rompe si** la comisión
+  real deja de entrar a la 639 al depositar: el grupo volvería a contar la mitad.
+- El nombre de la 6392 no cambia aquí. En el informe se ve el grupo, y el nombre de su línea, que es el del plan de cuentas, solo sale al
+  abrir el grupo en «Contra lo planeado». Que el cuadro por sede la llame «Comisiones de máquinas (estimadas)» y el plan de cuentas use su
+  nombre largo es otra decisión, todavía abierta (backlog de la rama `pensive-gauss-e25e20`, pendiente 2).
+
+### Cómo se verificó
+
+Primero la prueba (`ganamos-reglas.test.ts`, «la comisión estimada de la máquina va con la real»). Sin el cambio, el grupo sumaba solo la
+639 y aparecía «Otros gastos»; el mes con la 6392 negativa, «Otros gastos» salía como si entrara plata. Después, en local, una página de
+prueba (no se subió) dibujó el informe de noviembre dos veces, antes y ahora. El total de «Otros gastos» y el resultado no cambian: cambia
+la fila de adentro donde cae lo estimado. La suite web pasa entera. No hay migración: producción no se toca.

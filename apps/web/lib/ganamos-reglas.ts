@@ -44,7 +44,10 @@ export const NOMBRE_IGV_VENTAS = "IGV de tus ventas";
 /** Los gastos (que no son sueldos ni desgaste), agrupados como los dice una tienda. Lo que no está aquí cae en «Otros gastos». */
 const GRUPOS: readonly { clave: string; nombre: string; cuentas: readonly string[] }[] = [
   { clave: "local", nombre: "Local y servicios", cuentas: ["635", "636", "634", "651"] },
-  { clave: "publicidad", nombre: "Publicidad, envíos y comisiones", cuentas: ["637", "631", "639"] },
+  // La comisión de la máquina se estima el día de la venta (6392) y la que cobró de verdad entra al depositar (639), cuando lo estimado
+  // vuelve a salir: separadas, cada una cuenta la mitad, y el mes en que se devuelve más de lo que se estima, la 6392 sola resta como si
+  // entrara plata. Juntas son la comisión del mes (ADR-0552, tarea 14; Felipe 2026-12-07, ADR-0585).
+  { clave: "publicidad", nombre: "Publicidad, envíos y comisiones", cuentas: ["637", "631", "639", "6392"] },
   { clave: "administracion", nombre: "Administración", cuentas: ["632", "64", "656", "6393"] },
   // Una diferencia de caja no es un gasto que se decide: va aparte para que se vea (auditoría del Resumen, hallazgo 14).
   { clave: "caja", nombre: "Diferencias de caja", cuentas: ["6599", "6598"] },

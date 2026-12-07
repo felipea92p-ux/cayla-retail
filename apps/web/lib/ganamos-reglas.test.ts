@@ -111,6 +111,35 @@ describe("cascadaGanamos (ADR-0585)", () => {
   });
 });
 
+// ADR-0552, tarea 14: la comisión de la máquina se estima el día de la venta (6392) y la que cobró de verdad entra al depositar (639).
+// Separadas, cada una cuenta la mitad; juntas, son la comisión del mes (Felipe 2026-12-07, ADR-0585).
+describe("la comisión estimada de la máquina va con la real", () => {
+  const ESTIMADA = "Comisiones de máquinas, estimadas (se ajustan al depositar)";
+  const conMaquina = (estimada: number) =>
+    fila({
+      detalleGastos: [...fila({}).detalleGastos, { cuenta: "639", nombre: "Otros servicios de terceros", monto: 180 }, { cuenta: "6392", nombre: ESTIMADA, monto: estimada }],
+      gastos: 20450 + 180 + estimada,
+      resultado: Math.round((3850 - 180 - estimada) * 100) / 100,
+    });
+
+  it("la 6392 suma en «Publicidad, envíos y comisiones», junto a la 639, y no abre «Otros gastos»", () => {
+    const t = cascadaGanamos(conMaquina(335.35), [ppto({ linea: "639", presupuesto: 300, aLaFecha: 180 })]);
+    expect(t.find((x) => x.clave === "publicidad")).toMatchObject({ nombre: "Publicidad, envíos y comisiones", tipo: "sale", monto: 1015.35, plan: 300 });
+    expect(t.find((x) => x.clave === "publicidad")?.lineas).toEqual([
+      { nombre: "Publicidad", real: 500, plan: null },
+      { nombre: "Otros servicios de terceros", real: 180, plan: 300 },
+      { nombre: ESTIMADA, real: 335.35, plan: null },
+    ]);
+    expect(t.some((x) => x.clave === "otros" || x.clave === "ajustes")).toBe(false);
+  });
+
+  it("el mes en que se devuelve más estimado del que se anota, la 6392 resta dentro del grupo: «Otros gastos» no sale sumando plata", () => {
+    const t = cascadaGanamos(conMaquina(-120), []);
+    expect(t.find((x) => x.clave === "publicidad")).toMatchObject({ tipo: "sale", monto: 560 });
+    expect(t.some((x) => x.clave === "otros" || x.clave === "ajustes")).toBe(false);
+  });
+});
+
 describe("las demás piezas", () => {
   it("desvío: sin tope no hay", () => {
     expect(desvio(110, 100)).toBeCloseTo(0.1);
