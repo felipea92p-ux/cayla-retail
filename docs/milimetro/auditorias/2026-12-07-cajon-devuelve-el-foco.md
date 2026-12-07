@@ -1,7 +1,8 @@
 # Auditoría al milímetro — `<Cajon>`: a dónde vuelve el foco al cerrar un cajón (ADR-0736, actualización) · 2026-12-07 · `claude/cajon-devuelve-el-foco` (sobre `e3390f076`)
 
 Medido: 1440×900 claro, quieto y vivo, con teclado y con mouse · 1440 oscuro, con teclado · 375×812 claro con dedo (`pointer: coarse`) ·
-la tabla real de Tráfico (`PrendasTrafico`, seis prendas inventadas), 1440 claro, con teclado y con mouse, sobre `30fe992ea`.
+la tabla real de Tráfico (`PrendasTrafico`, seis prendas inventadas), 1440 claro, con teclado y con mouse, sobre `30fe992ea`, y 375×812
+con dedo y con «atrás», sobre `26dc3c04a`.
 Resumen: **0 graves · 0 medias · 0 leves** · 3 decididos a propósito · 2 hallazgos de paso, corregidos en este PR (el ref de `<Modal>` y la vuelta de Tráfico).
 
 Lo nuevo es un comportamiento, no un dibujo: al cerrarse, `<Cajon>` le devuelve el foco a quien lo abrió, con el mismo gancho que
@@ -30,6 +31,8 @@ una carpeta de la página de prueba.
 | Tráfico: Enter en la prenda 1, ↓ ↓ ↓ hasta la 4, Escape | la 4 (su temporizador propio) | la 4, con anillo (`alCerrarEnfocar`). Con el cajón nuevo y Tráfico sin tocar: **la 1** (ver «Hallazgo de paso») |
 | Tráfico con mouse: clic en la 3, «Prenda siguiente», la × | sin medir | la 4, sin anillo, la página no se movió |
 | Tráfico sin flechas: Enter en la 2, Escape | sin medir | la 2, con anillo |
+| Tráfico a 375 px con dedo: la 1, «Prenda siguiente» dos veces, «Cerrar» | sin medir | la 3, sin anillo |
+| Tráfico a 375 px: la 1, «Prenda siguiente», «atrás» del teléfono | sin medir | el cajón se cierra sin salir de la pantalla y el foco va a la 2, sin anillo |
 
 ## Medido
 
