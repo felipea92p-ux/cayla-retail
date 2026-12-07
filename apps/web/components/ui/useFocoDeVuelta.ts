@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type RefObject } from "react";
+import { useCallback, useMemo, useState, type RefObject } from "react";
 import { aQuienDevolverElFoco, cadenaAlAbrir, type Candidato, type FocoAlCerrar } from "@/lib/hojas-foco-de-vuelta";
 
 /* ====================================================================
@@ -88,5 +88,7 @@ export function useFocoDeVuelta(pedido?: RefObject<HTMLElement | null>) {
     [cadena, pedido]
   );
 
-  return { enlazar, alCerrar };
+  // El mismo objeto mientras la hoja vive, como `useHojaArrastre`: la hoja lo pone en las dependencias de su ref y no debe rehacerlo
+  // en cada redibujo. Hoy no se nota porque Radix envuelve ese ref en uno fijo (`Presence`), pero eso es de Radix y puede cambiar.
+  return useMemo(() => ({ enlazar, alCerrar }), [enlazar, alCerrar]);
 }

@@ -1,6 +1,7 @@
 # ADR-0736 · Al cerrarse, la hoja le devuelve el foco a quien la abrió
 
-- **Fecha:** 2026-12-07 · **Estado:** construido y medido en el navegador local (teclado, mouse y dedo); espera la revisión de Felipe en el PR.
+- **Fecha:** 2026-12-07 · **Estado:** construido y medido en el navegador local (teclado, mouse y dedo); `<Modal>` fusionado en #2120, el
+  candado en #2122. **Actualización del mismo día:** `<Cajon>` también (al final, antes de «CAYLA Dynamic»).
 - **Pedido:** actividad 3d de ADR-0734 (rama `claude/business-units-empresa-40d327`, sin fusionar todavía): «que `<Modal>` devuelva el foco
   a quien lo abrió al cerrarse, sin que cada pantalla lo pida».
 - **Toca:** ADR-0136 (la regla de modales), ADR-0351 (el anillo del foco), ADR-0528 (la pila de «atrás»), ADR-0209/ADR-0211 (el combo).
@@ -63,8 +64,8 @@ Android, volverle el foco a un campo de texto (el combo que crea) puede subir el
   la prueba exige sacarla. Se comprobó que atrapa una hoja sin el gancho, un `onCloseAutoFocus` que no es el suyo (un conteo simple lo
   dejaba pasar) y una entrada vieja en `FALTAN`. No ve una hoja que importe el `Dialog` con otro nombre, igual que los candados de Escape y
   de «atrás».
-- **Fuera, por ahora:** `<Cajon>` (20 usos en 18 archivos) arma su propio `Dialog.Content` y todavía deja el foco en `<body>`: es la única
-  entrada de `FALTAN`. Backlog de la rama. `CapaDeFiltro` no cuenta: es un `Popover` de Radix, que ya devuelve el foco a su disparador.
+- **Fuera:** nada de `components/` ni `app/`. `<Cajon>` era la única entrada de `FALTAN` y aprendió en la actualización de abajo: la lista
+  quedó vacía. `CapaDeFiltro` no cuenta: es un `Popover` de Radix, que ya devuelve el foco a su disparador.
 
 ## Medido (detalle en `docs/milimetro/auditorias/2026-12-07-modal-devuelve-el-foco.md`)
 
@@ -74,10 +75,57 @@ al botón del paso 1; `<ModalRuta>` vuelve a su enlace; Vender sigue con su esc�
 en claro y en oscuro; con mouse y con dedo no hay anillo y la página no se mueve. Con animaciones, el foco llega a los 237 ms, cuando la
 hoja terminó de irse.
 
+## Actualización 2026-12-07 · el cajón también (rama `claude/cajon-devuelve-el-foco`)
+
+- **`<Cajon>`** (15 usos en 15 archivos, contados de nuevo; antes decía 20 en 18) llama al mismo gancho que `<Modal>`:
+  `useFocoDeVuelta(alCerrarEnfocar)` en su primer render, `enlazar` en el ref de su `Dialog.Content` y `alCerrar` en su
+  `onCloseAutoFocus`. Suma `alCerrarEnfocar` (opcional), el mismo de `<Modal>`, para otro destino (abajo, «Un cajón que pasa de
+  registro»). Sale de `FALTAN`, que queda vacía: hoy toda hoja de `components/` y `app/` devuelve el foco.
+- **Sin velo** (`velo={false}`; hoy ningún cajón del repo lo usa): el cajón no se lleva el foco al abrir. Si al cerrarse el foco sigue
+  afuera, no se toca; si estaba adentro, vuelve a quien lo abrió. Lo que no hace: si con el cajón abierto el foco pasa a otra fila y después
+  entra al cajón, al cerrarse vuelve a la fila que lo abrió, no a la última (backlog de la rama; se mira el día que un cajón use
+  `velo={false}`).
+- **Una hoja abierta desde un cajón** recuerda también a quien abrió el cajón (regla 1): si el cajón se va antes o a la vez, el foco sigue
+  con quien lo abrió. Antes el cajón no guardaba su cadena y el foco caía en `<body>`.
+- **Un cajón que pasa de registro** (↑ ↓ sin cerrarlo: Tráfico, Libro de reclamaciones, Recomendaciones): quien lo abrió es la fila del
+  PRIMER registro. Tráfico ya devolvía el foco a la fila de la última prenda que se miró, con un temporizador propio de 50 ms que solo
+  actuaba si el foco se había perdido; el cajón ahora lo devuelve antes (un tick después de irse) y ese temporizador ya no hacía nada.
+  Medido con la tabla real de Tráfico: con ↓ ↓ ↓ desde la prenda 1, al cerrar el foco caía en la 1 (en `main`, en la 4). Arreglo:
+  `<Cajon>` acepta `alCerrarEnfocar` y Tráfico le pide la fila de la última prenda que se miró (la anota al cerrar); su temporizador se
+  borra. Medido después: la 4, con teclado (con anillo) y con mouse (sin anillo); sin flechas, la que abrió. Libro de reclamaciones y
+  Recomendaciones no tenían nada propio: vuelven a la fila que abrió el cajón (antes, a `<body>`), no a la del registro que se miraba
+  (backlog de la rama).
+  DECIDÍ: `alCerrarEnfocar` en `<Cajon>`, con el contrato de `<Modal>`, y que Tráfico lo use.
+  DESCARTÉ: quitarle a Tráfico su guardia («si nadie tomó el foco»), porque quedan dos mecanismos peleando por el foco con 50 ms de
+  diferencia: gana el último, y una hoja que se abra en ese medio lo pierde; y atrasar la vuelta del cajón para que la pantalla llegue
+  primero, porque demora toda vuelta y depende de un tiempo.
+  SE ROMPE SI: una pantalla vuelve a armar su propia vuelta del foco con un temporizador que pregunta si el foco quedó en `<body>`: llega
+  tarde y no hace nada. Hoy ninguna (buscado `activeElement` en `components/` y `app/`: las demás guardan quién abrió y lo pasan como
+  `alCerrarEnfocar`).
+- **El gancho devuelve el mismo objeto mientras la hoja vive.** Al medir se vio que, desde #2120, el `ponerHoja` de `<Modal>` cambiaba en
+  cada redibujo: dependía de un objeto nuevo cada vez. No rearmaba el arrastre porque Radix envuelve el ref de la hoja en uno fijo
+  (`Presence`, `useStableComposedRefs`; medido: 0 oyentes nuevos y 0 llamadas a `enlazar` en 5 redibujos).
+  DECIDÍ: que el gancho devuelva el mismo objeto (`useMemo`, como `useHojaArrastre`), una vez para todas las hojas.
+  DESCARTÉ: que cada hoja saque `enlazar` y `alCerrar` del objeto para sus dependencias, porque cada hoja nueva tendría que saberlo (la
+  misma deuda que este ADR evita); y no hacer nada porque Radix lo tapa, porque es un detalle de Radix que una versión nueva puede cambiar,
+  y el cajón rearma el vidrio que dobla cada vez que su ref corre.
+  SE ROMPE SI: una pantalla pasa como `alCerrarEnfocar` un objeto creado en el render (`{ current: … }`) en vez de un `useRef`: `alCerrar`
+  cambia en cada redibujo y el objeto con él. Hoy ninguna lo hace (los 81 usos pasan un ref con nombre).
+
+Medido con el teclado, antes y después (detalle en `docs/milimetro/auditorias/2026-12-07-cajon-devuelve-el-foco.md`): con velo, Escape
+llevaba el foco a `<body>` y ahora vuelve a quien abrió; sin velo, con el foco afuera, no se toca (antes y después); sin velo con el foco
+adentro, de `<body>` a quien abrió; una hoja abierta desde el cajón vuelve a su botón y, cuando el cajón se cierra después o a la vez, a
+quien abrió el cajón (antes, `<body>`). Con mouse y con dedo, sin anillo y sin mover la página; con «atrás» del teléfono, igual. Con
+animaciones, el foco llega a los 251 ms (la salida del cajón dura 240 ms). En Tráfico, después de pasar de prenda, a la última que se
+miró (arriba).
+
 ## CAYLA Dynamic
 
 `components/ui/` es de las dos apps (ADR-0516): **queda como tarea allá**. Lo que cambia en cómo funciona `<Modal>`: al cerrarse devuelve el
 foco a quien la abrió si el foco se perdió, sin cambiar sus props; `alCerrarEnfocar` sigue igual. Archivos nuevos:
 `components/ui/useFocoDeVuelta.ts` y `lib/hojas-foco-de-vuelta.ts` (con su prueba, que trae el candado: allá, `FALTAN` lleva las piezas
 de Dynamic que arman su propio `Dialog.Content`). Cambian `MenuAcciones` (foco al «⋯» antes de la acción) y `ComboBuscable` (no abre su
-lista con el foco que vuelve).
+lista con el foco que vuelve). **Con la actualización** cambian también `<Cajon>` (devuelve el foco con el mismo gancho y suma
+`alCerrarEnfocar`, opcional, como `<Modal>`; si Dynamic tiene su cajón, sale de su `FALTAN`) y `useFocoDeVuelta` (devuelve el mismo
+objeto mientras la hoja vive). Ojo allá: una pantalla que devuelva el foco con su propio temporizador después de cerrar una hoja («si
+el foco quedó en `<body>`…») deja de funcionar, porque la hoja llega antes; se pasa a `alCerrarEnfocar`, como Tráfico aquí.

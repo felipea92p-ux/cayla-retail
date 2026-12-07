@@ -1,5 +1,6 @@
 "use client";
 
+import type { RefObject } from "react";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { BarraAvance } from "@/components/ui/BarraAvance";
 import { BotonVer } from "@/components/ui/BotonDescargar";
@@ -37,6 +38,7 @@ export function CajonPrendaTrafico({
   antes,
   onCerrar,
   onNavegar,
+  alCerrarEnfocar,
 }: {
   p: PrendaTrafico;
   /** 1 = la más mirada. */
@@ -48,6 +50,8 @@ export function CajonPrendaTrafico({
   antes: string;
   onCerrar: () => void;
   onNavegar: (delta: 1 | -1) => void;
+  /** La fila de la prenda que se estaba mirando al cerrar: ahí vuelve el foco (`Cajon`, ADR-0736). */
+  alCerrarEnfocar?: RefObject<HTMLElement | null>;
 }) {
   const miraron = p.recorrido[0];
   const c = cambioDeLaPrenda(p);
@@ -63,6 +67,7 @@ export function CajonPrendaTrafico({
   return (
     <Cajon
       onCerrar={onCerrar}
+      alCerrarEnfocar={alCerrarEnfocar}
       clave={p.id}
       guia="trafico.cajon"
       marca={<MiniaturaPrenda fotoUrl={p.foto} colorHex={colorDeLaMarca} tamano="md" prefijo={p.prefijo} familia={p.familia} categoria={p.categoria} />}

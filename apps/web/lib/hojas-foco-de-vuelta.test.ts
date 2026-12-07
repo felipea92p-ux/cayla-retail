@@ -116,7 +116,8 @@ const HOJAS = RAICES.flatMap((raiz) => {
 }).filter(({ fuente }) => fuente.includes("<Dialog.Content"));
 
 // Las piezas que todavía cierran dejando el foco en `<body>`. Solo baja: la que aprende sale de aquí (la última prueba lo exige).
-const FALTAN: string[] = ["components/ui/Cajon.tsx"];
+// Vacía desde que `<Cajon>` aprendió (2026-12-07): una hoja nueva devuelve el foco desde el primer día.
+const FALTAN: string[] = [];
 
 const veces = (texto: string, trozo: string) => texto.split(trozo).length - 1;
 
