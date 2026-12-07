@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
@@ -45,12 +45,15 @@ export function HojaCajon({
   hoja,
   hoy,
   navegacion,
+  alCerrarEnfocar,
   onClose,
   onCambio,
 }: {
   hoja: HojaLibro;
   hoy: string;
   navegacion?: Navegacion;
+  /** La fila de la hoja que se miraba al cerrar: con ↑ ↓ puede no ser la que abrió el cajón (ADR-0736). */
+  alCerrarEnfocar?: RefObject<HTMLElement | null>;
   onClose: () => void;
   /** La base guardó algo: la lista se relee. */
   onCambio: () => void;
@@ -100,6 +103,7 @@ export function HojaCajon({
   return (
     <Cajon
       onCerrar={onClose}
+      alCerrarEnfocar={alCerrarEnfocar}
       clave={h.id}
       guia="libro.cajon"
       sobre={h.tipo === "reclamo" ? "Reclamo" : "Queja"}

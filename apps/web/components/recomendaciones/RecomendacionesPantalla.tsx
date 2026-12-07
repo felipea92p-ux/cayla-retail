@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageSquareText, SearchX, Store, Tag, UserX } from "lucide-react";
 import { AvatarPersona } from "@/components/ui/AvatarPersona";
@@ -65,6 +65,10 @@ export function RecomendacionesPantalla({
   const [q, setQ] = useState("");
   const [pagina, setPagina] = useState(1);
   const [abiertaId, setAbiertaId] = useState<string | null>(abiertaInicial);
+  // La fila de la que se miraba al cerrar: con ↑ ↓ o «Siguiente» el cajón pasa de una a otra (y de página), así que puede no ser la
+  // que lo abrió. Se anota al cerrar, cuando se sabe cuál es, y se vacía al abrir; el cajón la enfoca cuando termina de irse (ADR-0736).
+  const pantalla = useRef<HTMLDivElement>(null);
+  const filaAlCerrar = useRef<HTMLElement | null>(null);
   // La recomendación recién marcada, respondida o archivada respira una vez en su fila.
   const [recien, setRecien] = useState<string | null>(null);
   // «Hace 3 h» parte de la hora del servidor (el primer dibujo es idéntico en los dos lados) y avanza cada minuto.
@@ -84,10 +88,12 @@ export function RecomendacionesPantalla({
 
   const conUrl = (id: string | null) => window.history.replaceState(null, "", id ? `${RUTA}?r=${id}` : RUTA);
   const abrir = (id: string) => {
+    filaAlCerrar.current = null;
     setAbiertaId(id);
     conUrl(id);
   };
   const cerrar = () => {
+    filaAlCerrar.current = pantalla.current?.querySelector<HTMLElement>(`[data-recomendacion="${abiertaId}"]`) ?? null;
     setAbiertaId(null);
     conUrl(null);
   };
@@ -129,7 +135,7 @@ export function RecomendacionesPantalla({
     : null;
 
   return (
-    <div className="tw space-y-6">
+    <div ref={pantalla} className="tw space-y-6">
       {abiertaInicial && !lista.recomendaciones.some((r) => r.id === abiertaInicial) && (
         <Aviso tono="atencion" titulo="No se encontró esa recomendación">
           Puede que el enlace esté mal copiado. Elige una de la lista.
@@ -244,6 +250,7 @@ export function RecomendacionesPantalla({
                   role="row"
                   tabIndex={0}
                   aria-current={abierta?.id === r.id ? "true" : undefined}
+                  data-recomendacion={r.id}
                   data-recien={recien === r.id ? "" : undefined}
                   data-guia={i === 0 ? "recomendaciones.fila" : undefined}
                   onClick={(ev) => {
@@ -342,6 +349,7 @@ export function RecomendacionesPantalla({
           navegacion={navegacion}
           siguiente={siguiente}
           onSiguiente={irA}
+          alCerrarEnfocar={filaAlCerrar}
           onClose={cerrar}
           onCambio={(id) => {
             setRecien(id);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Archive, ArrowRight, UserX } from "lucide-react";
 import { Cajon } from "@/components/ui/Cajon";
 import { Boton, Campo } from "@/components/ui/campos";
@@ -78,6 +78,7 @@ export function RecomendacionHoja({
   navegacion,
   siguiente,
   onSiguiente,
+  alCerrarEnfocar,
   onClose,
   onCambio,
 }: {
@@ -89,6 +90,8 @@ export function RecomendacionHoja({
   /** La que sigue esperando respuesta (otra que esta), o null si no queda ninguna. */
   siguiente: { id: string } | null;
   onSiguiente: (id: string) => void;
+  /** La fila de la que se miraba al cerrar: con ↑ ↓ o «Siguiente» puede no ser la que abrió el cajón (ADR-0736). */
+  alCerrarEnfocar?: RefObject<HTMLElement | null>;
   onClose: () => void;
   /** Algo cambió en la base: la lista se relee y la fila respira. */
   onCambio: (id: string) => void;
@@ -296,6 +299,7 @@ export function RecomendacionHoja({
   return (
     <Cajon
       onCerrar={cerrarHoja}
+      alCerrarEnfocar={alCerrarEnfocar}
       ancho="ancho"
       clave={r.id}
       marca={nombre ? <AvatarPersona personaId={null} nombre={nombre} tamano={40} /> : <UserX aria-hidden className="h-10 w-10 p-2 text-taupe" />}
