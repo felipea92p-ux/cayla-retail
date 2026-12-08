@@ -102,6 +102,7 @@
     "pruebas:una-sola-puerta-del-taller": "node scripts/pruebas/una_sola_puerta_del_taller.mjs",
     "pruebas:oferta-del-taller": "node scripts/pruebas/oferta_del_taller.mjs",
     "pruebas:venta-contra-el-pedido": "node scripts/pruebas/venta_contra_el_pedido.mjs",
+    "pruebas:lo-a-prueba-se-cobra": "node scripts/pruebas/lo_a_prueba_se_cobra.mjs",
     "pruebas:lineas-del-balance": "node scripts/pruebas/lineas_del_balance.mjs",
     "pruebas:margen-sin-vender": "node scripts/pruebas/margen_sin_vender.mjs",
     "pruebas:editar-cuentas": "node scripts/pruebas/editar_cuentas.mjs",

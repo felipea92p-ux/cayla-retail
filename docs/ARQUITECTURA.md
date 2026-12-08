@@ -813,6 +813,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `fn_margen_a_prueba_al(fecha)` es el margen de lo que sigue a prueba (la 4697 menos la 2097, al céntimo) y `fn_margen_sin_vender_al` lo
   resta, sin piso en cero. `fn_balance_general` de CAYLA no muestra la 4697 ni la 2097 y suma su diferencia a la línea `margen_taller`. Las dos
   funciones nuevas no tienen `execute` para las cuentas; la web no cambia.
+  **Lo a prueba se cobra al venderse (ADR-0738, 7b-2; migración `20261208195000`, sin pegar):** `fn_a_prueba_cobrado(hasta)` recorre los
+  movimientos de cada talla y color que llegó a prueba a una tienda y devuelve, por salida y por caja, lo que el Taller cobra (lo pagado primero:
+  el mayor faltante de stock contra lo recibido a prueba, que nunca baja). `fn_asientos_venta_interna` lo asienta como `venta_a_prueba` (4697
+  contra 7019 y 691 contra 2097) y `fn_margen_a_prueba_al` lo descuenta. Sin `execute` para las cuentas; la web no cambia.
 - `/inventario/cuadrar` (**Cuadrar el piso**, ADR-0328 decisión técnica 4 / actividad 3, 2026-10-04; **web y SQL en la rama
   `claude/inventario-cuadrar-el-piso`, sin pegar en producción**: `20261004200000` tablas → `20261004200050` Frescura →
   `20261004200070` Eliminar con historia → `20261004200100` funciones, antes de publicar la web; las funciones van al final y

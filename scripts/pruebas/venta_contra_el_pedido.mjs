@@ -37,6 +37,7 @@ import { REHACER_FALLA } from "./_deshacer_20261205003000.mjs";
 import { REHACER_MARGEN } from "./_deshacer_20261205152000.mjs";
 import { REHACER_VENTA_INTERNA } from "./_deshacer_20261204224000.mjs";
 import { DESHACER_A_PRUEBA, REHACER_A_PRUEBA, reemplazosAPrueba } from "./_deshacer_20261208184000.mjs";
+import { DESHACER_COBRADO } from "./_deshacer_20261208195000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -285,7 +286,8 @@ select count(*) from retail.fn_asientos_descuadrados(${HOY}, ${HOY}, null) where
   esperar("   y cuadra", r.ok && descuadrados === "0", r);
 }
 
-// 4. Lima vende 4 de las 10 a prueba: CAYLA ve su costo real aunque el Taller todavía no cobre.
+// 4. Lima vende 4 de las 10 a prueba: CAYLA ve su costo real aunque el Taller todavía no cobre. Prueba esta capa sola: con la 7b-2 encima
+// (20261208195000) esa venta ya se cobra, así que el caso la deshace dentro de su transacción (lo cobrado lo prueba `lo_a_prueba_se_cobra.mjs`).
 {
   const vender = `${COMO_API}select count(*) as _cerradas from (select retail.cerrar_caja(c.id, 0) from retail.cajas c where c.ubicacion_id = :'lima' and c.estado = 'abierta') x \\gset
 select retail.abrir_caja(:'lima', 100.00, 'prueba automatizada') as caja \\gset
@@ -298,6 +300,7 @@ ${COMO_POSTGRES}set constraints all immediate;`;
        || round(coalesce((pg_temp.er(:'taller', :'lima') -> 'venta_interna' ->> 1)::numeric, 0) - coalesce((:'er1'::jsonb -> 'venta_interna' ->> 1)::numeric, 0), 2) || '|'
        || round((pg_temp.er(:'taller', :'lima') -> 'consolidado' ->> 1)::numeric - (:'er1'::jsonb -> 'consolidado' ->> 1)::numeric, 2);`;
   const r = correr(`${ESCENA}
+${DESHACER_COBRADO}
 ${SIN_PEDIDO("tr", 10)}
 ${RECIBIR("tr", 10)}
 ${FOTOS(1)}

@@ -2,9 +2,10 @@
 
 - **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). El corte 7a (el pedido) está construido y probado en local:
   migración `20261208175000_oferta_del_taller_a_las_sedes.sql` y prueba `pnpm pruebas:oferta-del-taller`, sin pegar. La 7b-1 (cobrar contra
-  el pedido) también: `20261208184000_venta_del_taller_contra_el_pedido.sql` y `pnpm pruebas:venta-contra-el-pedido`, sin pegar. La 7b-2 y la
-  7c, sin construir.** Es la actividad 7 de la opción A (ADR-0733).
-- **Números reservados (ADR-0381):** ADR-0738 y las migraciones `20261208175000` y `20261208184000` (`pnpm reservar`, rama
+  el pedido) también: `20261208184000_venta_del_taller_contra_el_pedido.sql` y `pnpm pruebas:venta-contra-el-pedido`, sin pegar. La 7b-2 (cobrar lo a
+  prueba al venderse) también: `20261208195000_lo_a_prueba_se_cobra_al_venderse.sql` y `pnpm pruebas:lo-a-prueba-se-cobra`, sin pegar. La 7c,
+  sin construir.** Es la actividad 7 de la opción A (ADR-0733).
+- **Números reservados (ADR-0381):** ADR-0738 y las migraciones `20261208175000`, `20261208184000` y `20261208195000` (`pnpm reservar`, rama
   `claude/business-units-empresa-40d327`).
 - **Cambia:** la decisión 8 de ADR-0730 («El sistema propone y Felipe aprueba a qué sede va lo del almacén del Taller y cuánto»). Desde aquí el
   reparto lo decide el Taller (Felipe, 2026-12-04, respuesta 2 del informe), y lo que el Taller cobra lo limitan las sedes con su pedido. La
@@ -173,3 +174,41 @@ igual que uno de reposición, pero no tiene caso propio en la prueba.
 `fn_balance_general`, y el disparador de la foto del diario en `separacion_pedidos` (`create or replace trigger`); sin `alter` de tablas en uso,
 sin políticas, sin `drop trigger`. Se puede pegar dos veces. La consulta de verificación de su cabecera devuelve `t | t | t | t`. Después:
 `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+## La 7b-2, como quedó (2026-12-08)
+
+Construida como se diseñó: migración `20261208195000_lo_a_prueba_se_cobra_al_venderse.sql` y prueba `pnpm pruebas:lo-a-prueba-se-cobra` (25
+casos, dos mutantes), sin pegar.
+
+**Lo cobrado.** `fn_a_prueba_cobrado(hasta)` recorre, solo para las tallas y colores que alguna vez llegaron a prueba a una tienda, todos sus
+movimientos en esa tienda (entrada, salida, ajuste y traslado; en el mismo instante, lo que entra antes que lo que sale). Lo cobrado hasta cada
+movimiento es el mayor faltante de stock contra lo recibido a prueba hasta ahí, y nunca baja. Cuando sube, la diferencia se reparte entre las
+cajas a prueba en el orden en que llegaron, con el precio y el costo de cada una, redondeados por tramos: vendida toda una caja, su parte de la
+4697 y de la 2097 queda en cero al céntimo. El asiento (`venta_a_prueba:<salida>`, dentro de `fn_asientos_venta_interna`) va el día de la salida,
+en el Taller: 4697 contra 7019 por el precio y 691 contra 2097 por el costo. `fn_margen_a_prueba_al` deja de contar lo cobrado.
+
+**Cómo se lee en los números.** Con 10 a prueba y 4 vendidas, el Taller vende 120 y le cuesta 72; «Venta interna» quita 120 de las ventas y
+120 del costo; CAYLA ve el costo real, 4 × 18. Con 6 pedidas y 4 a prueba, vender 5 no cobra (salen las pagadas) y vender 3 más cobra 2. Tras
+cobrar, una caja pedida que llega no descobra nada.
+
+- DECIDÍ: calcularlo al leer, desde los movimientos, como lo a prueba y el diario.
+- DESCARTÉ: anotar la conversión al vender. Sacan stock vender, cambiar, ajustar, trasladar, la merma y la falla: cada puerta tendría que
+  acordarse.
+- SE ROMPE SI el stock de una tienda deja de ser la suma de sus movimientos (una escritura directa en `stock`): lo cobrado saldría de un stock
+  que no es el real.
+
+**Números (Jeff Dean).** Al 2026-12-08 producción no tiene ninguna entrada de una caja del Taller por Traslados: lo del Taller entró por Recibir
+como «CAYLA SAC» hasta la actividad 6. Con el ritmo de noviembre (unas 140 prendas de 3 modelos al mes, en cajas por talla y color), serían
+a lo sumo unas 100 entradas al mes. La cuenta recorre todas en cada lectura del diario y del margen. **Medido** en una base local con 300 cajas
+sin pedido de 2 prendas y 300 salidas (unos 3 meses a ese ritmo): lo cobrado tarda 143 ms, el margen a prueba 289 ms (130 ms sin la 7b-2) y el
+Estado de resultados del mes 651 ms (453 ms sin la 7b-2). Crece con las entradas: a ese ritmo, al año sumaría unos 2 segundos al Estado de
+resultados. **Cuando el Estado de resultados de un mes pase de un segundo**, lo a prueba y lo cobrado se guardan por entrada en una tabla
+(escrita por un disparador al recibir y al sacar stock, como la foto del diario), y las dos funciones la leen en vez de recorrer la historia.
+
+**Lo que no hace.** No devuelve (7c): una salida de vuelta al Taller también cobra, como cualquier salida, y la vuelta de una falla lo resta
+(3c), igual que con lo pagado. Mandar de una tienda a otra también cobra: la tienda que la recibe la tiene como prenda de traslado, no a prueba.
+
+**SQL para producción (`20261208195000`).** Va justo después de la 7b-1 (`20261208184000`), en el mismo pegado. Una sola parte: una función
+nueva y reemplazos anclados en `fn_margen_a_prueba_al` y `fn_asientos_venta_interna`; sin `alter` de tablas en uso, sin políticas, sin `drop
+trigger`. Se puede pegar dos veces. La consulta de verificación de su cabecera devuelve `t | t`. Después: `pnpm datos:generar:produccion` y
+`pnpm datos:comparar`.

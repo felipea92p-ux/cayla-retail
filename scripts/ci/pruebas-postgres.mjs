@@ -2581,6 +2581,11 @@ export const PRUEBAS = [
   // tienda ya lo vendió, con su mutante); el Balance de CAYLA no muestra las dos cuentas de gestión (con su mutante); la foto del diario se
   // vence con el pedido; la migración se pega dos veces, se deshace y las capas de abajo pasan por ella. ROLLBACK.
   "pruebas:venta-contra-el-pedido",
+  // Lo a prueba se cobra al venderse (ADR-0738, 7b-2): con lo pagado primero, el Taller cobra lo a prueba el día en que el stock de esa talla
+  // y color en la tienda baja de lo que sigue a prueba (por una venta o cualquier salida), caja por caja en el orden en que llegaron; nunca
+  // baja; CAYLA ve su costo real, también con el costo promedio (con su mutante); la migración se pega dos veces y las capas de abajo pasan
+  // por ella. ROLLBACK.
+  "pruebas:lo-a-prueba-se-cobra",
 
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
   // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la

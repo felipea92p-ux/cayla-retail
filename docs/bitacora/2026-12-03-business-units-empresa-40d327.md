@@ -246,3 +246,13 @@ oferta sin responder ahora frena fusionar su modelo en otro, como una prenda pen
 Por qué así: fusionado, la tienda pediría tallas que ya no se venden.
 Felipe se lleva: 551 de 558 en verde; los otros cinco son de este Postgres de prueba (sin `auth`, `vault` ni `pg_stat_statements`, y otro orden
 alfabético) y no tocan nada de la rama.
+
+### 2026-12-08 — 7b-2: lo que estaba a prueba se cobra cuando se vende
+
+Qué hice: el día en que una tienda vende algo que el Taller le mandó a prueba, el Taller lo cobra. Como la tienda vende primero lo que pagó, lo
+a prueba se cobra recién cuando el stock de esa talla y color baja de lo que sigue a prueba; si hay varias cajas, primero la que llegó antes,
+cada una a su precio.
+Por qué así: Felipe eligió «lo pagado primero». Se calcula leyendo los movimientos, sin que ninguna pantalla tenga que acordarse: vender, cambiar,
+ajustar o trasladar, todas sacan stock igual.
+Felipe se lleva: 25 casos en Postgres con dos mutantes y las 30 suites del Taller y de Finanzas en verde. Producción todavía no tiene ninguna
+caja del Taller recibida por Traslados: esto empieza de cero cuando se pegue. Lo que no hace: la devolución (7c).
