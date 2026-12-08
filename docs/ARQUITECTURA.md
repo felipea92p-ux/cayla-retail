@@ -2367,6 +2367,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
       `fn_saldos_iniciales`; los registra el líder con `registrar_saldo_inicial`). Tabla `saldos_iniciales`. Desde la 8a de ADR-0739
       (`20261208225000`), `fn_balance_por_tienda` trae `telas`, `en_proceso` y `a_prueba` (solo en un Taller) y el Taller tiene su rinde; lo que
       tiene una sede lo suma una sola función (`tieneLaSede`, `lib/balance-reglas.ts`).
+    - «¿Y si…?» (Flujo, `EscenariosPanel.tsx`) lee además `fn_entregas_del_taller` (`getEntregasDelTaller`, `lib/flujo-caja.ts`; migración
+      `20261208232000`, ADR-0739 8c): una sola tienda le pasa al Taller su parte (`factorDelTaller`, `lib/flujo-caja-reglas.ts`).
     - `/finanzas/reportes/patrimonio` Cambios en el patrimonio → `lib/estados-patrimonio.ts`, `LineaDePatrimonio.tsx`, `components/finanzas/estados/PatrimonioPanel.tsx`, `lib/patrimonio-reglas.ts`
       → `getPatrimonioCambios` → `fn_patrimonio_cambios` (migración `20261030235100`) y, con otras fechas, `getPatrimonioEnFechas` → `fn_patrimonio_en_fechas` (migración `20261105230000`, en producción desde el 2026-11-05).
     - Las recomendaciones de cada una (`components/finanzas/estados/Recomendaciones.tsx`) salen de su `*-reglas.ts`, sin RPC propia.

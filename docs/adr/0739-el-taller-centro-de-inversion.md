@@ -2,9 +2,11 @@
 
 - **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). La 8a (cuánto rinde en el Balance) está construida y probada en local:
   migración `20261208225000_lo_que_rinde_el_taller.sql` y prueba `pnpm pruebas:lo-que-rinde-el-taller`, sin pegar. La 8b (su equilibrio y el
-  cambio de sus ventas en el Resumen) también, solo en la web.** Son las actividades 8 y 9 de
+  cambio de sus ventas en el Resumen) también, solo en la web. La 8c (Escenarios con una sola tienda) también: migración
+  `20261208232000_entregas_del_taller_por_tienda.sql` y prueba `pnpm pruebas:entregas-del-taller`, sin pegar.** Son las actividades 8 y 9 de
   la opción A (ADR-0733).
-- **Números reservados (ADR-0381):** ADR-0739 y la migración `20261208225000` (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
+- **Números reservados (ADR-0381):** ADR-0739 y las migraciones `20261208225000` y `20261208232000` (`pnpm reservar`, rama
+  `claude/business-units-empresa-40d327`).
 - **Complementa:** ADR-0733 (el precio del Taller), ADR-0734 (la venta interna; su decisión 20 dejó para aquí ver al Taller como un negocio
   completo) y ADR-0738 (el reparto con tres candados; lo a prueba en la 2097).
 
@@ -86,6 +88,18 @@ Solo web, sin migración.
 - SE ROMPE SI el Taller empieza a venderle a otras tiendas de afuera (respuesta 9 del informe): sus ventas llevarían IGV y la frase «a las tiendas»
   dejaría de ser toda la verdad.
 
+## La 8c, como quedó (2026-12-08)
+
+Migración `20261208232000_entregas_del_taller_por_tienda.sql` y prueba `pnpm pruebas:entregas-del-taller` (6 casos), sin pegar.
+- **La base:** `fn_entregas_del_taller(desde, hasta)` dice, por tienda, lo que el Taller le entregó a su precio menos lo que le devolvió: la 1699
+  del lado de la tienda en el diario (la venta interna la abona, la vuelta la carga). Lo que suman las tiendas es lo que el Taller tiene en la 1699.
+- **La web:** «¿Y si…?» lee esas entregas del mismo mes de partida (`getEntregasDelTaller`) y `factorDelTaller` mueve al Taller con la parte de la
+  tienda elegida: si TRU se llevó el 75 % y vende 10 % más, el Taller vende 7,5 % más; si TRU cierra, pierde ese 75 %. «Venta interna» se mueve
+  con él. Sin la lectura (la base aún no la tiene o no responde), una sola tienda no le llega al Taller, como antes: no se pierde nada.
+- DECIDÍ: la parte de cada tienda en lo **entregado**, no en lo cobrado. DESCARTÉ partir la 7019 por tienda: la vuelta se asienta en el
+  movimiento del Taller y no dice a qué tienda va sin una segunda regla. SE ROMPE SI una tienda recibe mucho a prueba y vende poco: su parte en lo
+  entregado pesa más que en lo cobrado, y la palanca le pasa al Taller algo de más.
+
 ## SQL para producción
 
 En orden, después de la 7c (`20261208205000`), en cualquier ventana: no lo lee nada de lo anterior.
@@ -94,3 +108,6 @@ En orden, después de la 7c (`20261208205000`), en cualquier ventana: no lo lee 
    - Antes, preguntar: `select count(*) from pg_proc where proname = 'fn_balance_por_tienda_de' and pronamespace = 'retail'::regnamespace;` → 1.
    - Después, comprobar: `select pg_get_function_result('retail.fn_balance_por_tienda(date)'::regprocedure) like '%a_prueba numeric%';` → true.
    - Si después se vuelve a pegar `20261114005000`, falla («cannot change return type»): se vuelve a pegar esta después.
+2. **`20261208232000_entregas_del_taller_por_tienda.sql`**, una sola parte, en cualquier momento después de la 7c. Crea una función de lectura.
+   - Después, comprobar: `select count(*) from pg_proc where proname = 'fn_entregas_del_taller' and pronamespace = 'retail'::regnamespace;` → 1.
+   - Mientras no esté, «¿Y si…?» funciona como antes (la web la pide y, si falla, sigue sin ella).

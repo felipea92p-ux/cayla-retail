@@ -310,3 +310,11 @@ si gana, «Te deja» en vez de «Cuesta». Sus ventas se rotulan «sin IGV», qu
 Por qué así: desde la 3b el Taller vende; el Resumen lo seguía tratando como un gasto que «todavía no se calcula».
 Felipe se lleva: en la base de prueba la tarjeta del Taller dice «Vendiste S/ 192, sin IGV» y «lo que les vende a las tiendas no deja margen:
 revisa el precio del Taller», que es cierto ahí (vendió 192 y perdió 19.12).
+
+### 2026-12-08 — 8c: una sola tienda le llega al Taller en «¿Y si…?»
+
+Qué hice: si en el simulador del Flujo una sola tienda vende más o cierra, el Taller se mueve con la parte de esa tienda en lo que él le entregó
+ese mes (una lectura nueva del diario, `fn_entregas_del_taller`). Antes solo «todas las tiendas» le llegaba.
+Por qué así: lo entregado sale del mismo asiento que la venta del Taller; partir lo cobrado por tienda pedía una segunda regla.
+Felipe se lleva: si TRU se llevó el 75 % de lo del Taller y vende 10 % más, el Taller vende 7,5 % más. Sin la lectura en producción, el simulador
+sigue como antes.
