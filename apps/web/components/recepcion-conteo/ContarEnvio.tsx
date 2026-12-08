@@ -1172,6 +1172,22 @@ export function ContarEnvio({
     />
   );
 
+  // Lo que acaba de entrar al stock flota al pie del contador (FranjaDeLaTanda): va dentro del cuerpo que corre, al final, con o sin modelo elegido.
+  const franjaDeLaTanda = ultimaTanda && (
+    <FranjaDeLaTanda
+      nombre={ultimaTanda.nombre}
+      lineas={lineasDeLaTanda}
+      colores={catalogo?.colores ?? []}
+      onCorregir={() =>
+        abrirCorregir(
+          tandaEnSalidas ?? { id: ultimaTanda.resultado.salidaId, productoId: ultimaTanda.productoId, prenda: ultimaTanda.nombre, unidades: ultimaTanda.resultado.unidades, quien: null, creadoEn: "", lineas: lineasDeLaTanda },
+        )
+      }
+      onImprimir={() => setHoja({ tipo: "salida-hecha", resultado: ultimaTanda.resultado, nombre: ultimaTanda.nombre, imprimir: true })}
+      onCerrar={() => setUltimaTanda(null)}
+    />
+  );
+
   return (
     <div className="rc-conteo">
       {reabierto && (
@@ -1200,20 +1216,6 @@ export function ContarEnvio({
         {listaDelEnvio(false)}
 
         <section className="rc-panel rc-placa" aria-label="Cuántas llegaron">
-          {ultimaTanda && (
-            <FranjaDeLaTanda
-              className="mx-4 mt-4 flex-none"
-              nombre={ultimaTanda.nombre}
-              lineas={lineasDeLaTanda}
-              colores={catalogo?.colores ?? []}
-              onCorregir={() =>
-                abrirCorregir(
-                  tandaEnSalidas ?? { id: ultimaTanda.resultado.salidaId, productoId: ultimaTanda.productoId, prenda: ultimaTanda.nombre, unidades: ultimaTanda.resultado.unidades, quien: null, creadoEn: "", lineas: lineasDeLaTanda },
-                )
-              }
-              onImprimir={() => setHoja({ tipo: "salida-hecha", resultado: ultimaTanda.resultado, nombre: ultimaTanda.nombre, imprimir: true })}
-            />
-          )}
           {sinLeer && (
             <Aviso
               tono="error"
@@ -1231,7 +1233,7 @@ export function ContarEnvio({
             <Aviso tono="atencion" chico titulo={sinVolverAlStock(sepDeLaParada.cantidad)} className="mx-4 mt-4 flex-none" />
           )}
           {!grupo || !parada ? (
-            <div className="rc-scroll">
+            <div className="rc-scroll rc-con-flota">
               <Vacio
                 icono={<PackageOpen />}
                 titulo={sinModelos ? `Faltan los modelos de ${sinModelos.categoria?.nombre ?? "esta categoría"}` : "¿Qué llegó?"}
@@ -1243,11 +1245,13 @@ export function ContarEnvio({
               >
                 {sinModelos ? "Agrega cada modelo que llegó y cuéntalo aparte." : "Agrega lo primero que llegó y cuéntalo. Uno a la vez; después agregas lo demás."}
               </Vacio>
+              {franjaDeLaTanda}
             </div>
           ) : (
             <PlacaDelModelo
               key={parada.clave}
               parada={parada}
+              flotante={franjaDeLaTanda}
               sinAviso={sinAviso}
               creadaAqui={!!parada.modelo?.productoId && creadas.creadaAqui(parada.modelo.productoId)}
               foto={fotoDeLaParada}
