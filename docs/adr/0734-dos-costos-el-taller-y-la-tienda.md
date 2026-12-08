@@ -16,7 +16,8 @@
   `pnpm pruebas:cuarentena-del-taller` y su lista en Producción ▸ Órdenes, sin pegar. La 3c se pega con ella, en la misma ventana. La 5a-1 (una
   orden sin tela anotada entra con costo estimado, decisiones 45 a 48) también: migración `20261208001000_orden_con_costo_estimado.sql`, prueba
   `pnpm pruebas:orden-costo-estimado` y la hoja «Guardar en el almacén», sin pegar. La 5a-2 (completar el costo, decisiones 49 a 51) también:
-  migración `20261208140000_completar_el_costo_de_una_orden.sql`, la misma prueba y la hoja «Completar el costo», sin pegar.**
+  migración `20261208140000_completar_el_costo_de_una_orden.sql`, la misma prueba y la hoja «Completar el costo», sin pegar. La 5b (la orden
+  desde el teléfono, decisiones 52 a 54) es solo de pantalla: sin migración.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000`,
   `20261205152000` (la de la actividad 4), `20261207171000` (la de la 3d), `20261207234000` (la integración con ADR-0735), `20261208001000` (la 5a-1) y `20261208140000` (la 5a-2) (`pnpm reservar`,
   rama `claude/business-units-empresa-40d327`).
@@ -765,6 +766,43 @@ la diferencia, al completarlo, vaya al Taller ese mes en una línea propia de su
 - SE ROMPE SI de verdad hay que deshacer una orden completada (se registró con otro modelo): hoy no hay camino en la pantalla, y lo tendría que
   arreglar el líder a mano.
 
+## Las decisiones de la 5b: la orden desde el teléfono (Felipe, 2026-12-08)
+
+La gente del Taller anota desde el celular. Medido en local con una orden de 156 prendas (3 tallas por 5 colores, como la orden 6 de producción) a
+375 px: cada paso pedía abrir su hoja y confirmar lo que ya venía escrito (2 toques por paso, 10 para los 5 pasos); la tabla de tallas medía 347 px
+en una caja de 311, con «Total» fuera y celdas de 48×36; y el botón del paso que toca quedaba a 1,102 px, bajo tres filas de botones de la cabecera.
+Felipe eligió las tres recomendadas: «Un toque con Deshacer», «Sin "Total", celdas de 44» y «Juntarlos en "Más"».
+
+**52. «Terminé las N» anota de un toque todo lo que falta del paso; el aviso trae «Deshacer» y «Por talla» abre la hoja de siempre.**
+- DECIDÍ: el botón del paso anota exactamente lo que la hoja traería sin tocar nada (`termineDeUnToque`, `lib/termine-de-un-toque-reglas.ts`:
+  `cantidadesQueFaltan` por la misma `lineasDeModeloExistente`), con el día de hoy, por la misma `anotar_termine_con_tela` y con su token. El aviso
+  es el mismo de la hoja, ahora en una sola pieza (`avisarElTermine`, `components/orden-pagina/avisoDelTermine.ts`), y su «Deshacer» es el mismo
+  `deshacer_termine`. No hay toque, y el botón abre la hoja como antes, cuando la hoja tendría algo que preguntar o avisar: el corte con una tela
+  sin anotar (pregunta cuánto quedó en el estante) o el de una orden sin tela declarada (avisa que no se descuenta nada); y cuando el
+  responsable no vino puesto (una terminal compartida): la hoja tiene el combo.
+- DESCARTÉ: la hoja de siempre, precargada. Se ve lo que se anota antes de anotarlo, pero son 2 toques por paso y la tabla de tallas en cada
+  uno, para confirmar algo que en el Taller casi siempre es «todo».
+- SE ROMPE SI la persona toca «Terminé las 96» cuando solo terminó 80: queda anotado de más hasta que toque «Deshacer» (7 segundos como mínimo en
+  el aviso) o lo corrija con el lápiz de «Lo anotado aquí». Las prendas siguen en el Taller: no mueve stock de una sede ni dinero. La demo de la
+  guía no lo toca: «termine» entró a los verbos que el piloto nunca toca (`lib/guias/reglas.ts`).
+
+**53. En el teléfono la tabla de tallas pierde «Total», sus celdas suben a 44 de alto y, con 4 tallas o más, cada color es una tarjeta.**
+- DECIDÍ: solo en las hojas de la orden (`MatrizCantidades` con `soloCantidades`). Bajo 640 px la columna «Total» sale (el total ya lo dice el
+  botón, «Terminé 156»); con el dedo la caja mide 44 de alto; con 4 tallas o más (y sin «+ Talla», que vive en el encabezado de Nueva orden),
+  cada color pasa a una tarjeta con sus tallas en columnas de 48 px o más (`matriz-por-color`, al final de `app/estilos/orden-pagina.css`). Es la
+  MISMA tabla dibujada de otra forma: no hay una segunda copia de las cajas.
+- DESCARTÉ: una tarjeta por color siempre. Cabe con cualquier número de tallas, pero con 3 tallas se pierde la vista de todo junto, que es
+  como se revisa un lote.
+- SE ROMPE SI un modelo trae 6 tallas o más: en 375 px caben 5 por fila y la sexta baja a otra (sigue sin deslizar de lado). Y en Nueva orden, con
+  «+ Talla», la tabla de 4 tallas o más se sigue deslizando de lado en el teléfono.
+
+**54. En el teléfono, «Cambiar cantidades», «Datos», el tipo y «Anular orden» van en «Más».**
+- DECIDÍ: las mismas hojas, desde el menú único del ERP (`<MenuAcciones texto="Más">`, «Anular orden» en rojo profundo). En la computadora
+  no cambia nada.
+- DESCARTÉ: dejarlos a la vista. Todo se ve, pero hay que bajar para llegar al paso de hoy cada vez.
+- SE ROMPE SI alguien busca «Anular» en el teléfono: está un toque más adentro. Medido: el botón del paso subió de 1,102 a 958 px, y en 812 px
+  todavía no entra en la primera pantalla; lo que falta lo ocupa la ruta vertical (5 pasos, unos 330 px) y la tarjeta de cifras.
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -1261,6 +1299,14 @@ tela del estante con cuánto hay («hay 440 m»). Con 187.5 m dice «Costo real 
 van al costo del Taller en diciembre.», lo mismo que da la cuenta a mano (40 m a S/ 9 y 147.5 a S/ 12 son S/ 2,130). Completada, el aviso se va, la
 tela de la orden dice 187.5 m usados, el estante queda en 252.5 m, el diario lleva 241 → 231 por S/ 2,130 y 231 → 6919 por S/ 145.68, y en Estados
 financieros «Mercadería» se abre en «La ropa vendida» y «Ajuste del costo estimado S/ 145.68».
+
+**La 5b (solo pantalla).** `lib/termine-de-un-toque-reglas.test.ts` (10 casos: lo mismo que la hoja, segundas y perdidas, nada que terminar, el
+corte contra el plan, la tela por anotar, la orden sin tela o con solo un forro, Ploteo antes del corte) con tres mutaciones que la prueba atrapa;
+`lib/guias/reglas.test.ts` exige que el piloto no toque «Terminé las 156» y sí el «Terminé 156» que abre su hoja. En el navegador, a 375 px, con
+órdenes armadas en la base local: «Terminé las 156» con dos toques seguidos anotó 156 en 15 filas una sola vez; el aviso «Terminaste 156 prendas
+de Planchado» trajo «Deshacer», que dejó 15 filas contrarias (neto 0) y el paso otra vez en «Te toca». La hoja con 3 tallas mide 311 px en su caja
+de 313 (sin deslizar de lado), sin «Total» y con cajas de 54×44; con 5 tallas, tres tarjetas con las 5 tallas en una fila y cajas de 53×44, en claro
+y en oscuro. En 1440 px la tabla, «Total», las cajas de 36 y los cuatro botones de la cabecera siguen como antes.
 
 ## SQL para producción
 

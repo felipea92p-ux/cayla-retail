@@ -7,6 +7,7 @@ import { DestinoDeSegundasModal } from "@/components/orden-pagina/DestinoDeSegun
 import { GuardarEnElAlmacen } from "@/components/orden-pagina/GuardarEnElAlmacen";
 import { RevertirLaOrdenModal } from "@/components/orden-pagina/RevertirLaOrdenModal";
 import { Boton } from "@/components/ui/campos";
+import { MenuAcciones } from "@/components/ui/MenuAcciones";
 import { botonDeSegundas, type SegundasDeOrden } from "@/lib/destino-segundas-reglas";
 import { queSigue, type OrdenPagina } from "@/lib/orden-pagina-reglas";
 import type { DatosEditarTela } from "@/lib/orden-tela-editar-reglas";
@@ -53,18 +54,35 @@ export function AccionesDeLaOrden({
       )}
       {enProceso ? (
         <>
-          <Boton peso="fantasma" aria-haspopup="dialog" data-guia="prod-orden.cambiar-plan" onClick={() => setHoja("plan")}>
-            Cambiar cantidades
-          </Boton>
-          <Boton peso="fantasma" aria-haspopup="dialog" data-guia="prod-orden.cambiar-datos" onClick={() => setHoja("datos")}>
-            Datos
-          </Boton>
-          <Boton peso="fantasma" aria-haspopup="dialog" data-guia="prod-orden.cambiar-tipo" onClick={() => setHoja("tipo")}>
-            {destinoDeTipo(datos.orden.esMuestra).boton}
-          </Boton>
-          <Boton peso="peligro" aria-haspopup="dialog" data-guia="prod-orden.anular-orden" onClick={() => setHoja("anular")}>
-            Anular orden
-          </Boton>
+          {/* En el teléfono, los cuatro van en «Más» (ADR-0734 5b, Felipe 2026-12-08): ocupaban tres filas de la cabecera y empujaban el paso que toca
+              a pantalla y media hacia abajo. Son las mismas hojas; solo cambia dónde se tocan. */}
+          <span className="contents max-sm:hidden">
+            <Boton peso="fantasma" aria-haspopup="dialog" data-guia="prod-orden.cambiar-plan" onClick={() => setHoja("plan")}>
+              Cambiar cantidades
+            </Boton>
+            <Boton peso="fantasma" aria-haspopup="dialog" data-guia="prod-orden.cambiar-datos" onClick={() => setHoja("datos")}>
+              Datos
+            </Boton>
+            <Boton peso="fantasma" aria-haspopup="dialog" data-guia="prod-orden.cambiar-tipo" onClick={() => setHoja("tipo")}>
+              {destinoDeTipo(datos.orden.esMuestra).boton}
+            </Boton>
+            <Boton peso="peligro" aria-haspopup="dialog" data-guia="prod-orden.anular-orden" onClick={() => setHoja("anular")}>
+              Anular orden
+            </Boton>
+          </span>
+          <span className="contents sm:hidden">
+            <MenuAcciones
+              texto="Más"
+              etiqueta="Más acciones de la orden"
+              guia="prod-orden.mas"
+              items={[
+                { clave: "plan", etiqueta: "Cambiar cantidades", onSelect: () => setHoja("plan") },
+                { clave: "datos", etiqueta: "Datos", onSelect: () => setHoja("datos") },
+                { clave: "tipo", etiqueta: destinoDeTipo(datos.orden.esMuestra).boton, onSelect: () => setHoja("tipo") },
+                { clave: "anular", etiqueta: "Anular orden", peligro: true, onSelect: () => setHoja("anular") },
+              ]}
+            />
+          </span>
           {alStock && <GuardarEnElAlmacen datos={datos} edicion={edicion} esLider={esLider} guia="prod-orden.pasar-al-stock" />}
         </>
       ) : (

@@ -1,4 +1,4 @@
-## 🧵 El Taller como unidad de negocio (2026-12-03) — opción A aprobada el 2026-12-04 (ADR-0733); actividades 1, 2, 3a, 3b, 3c y 4 construidas; rama `claude/business-units-empresa-40d327`
+## 🧵 El Taller como unidad de negocio (2026-12-03) — opción A aprobada el 2026-12-04 (ADR-0733); actividades 1 a 5 construidas; rama `claude/business-units-empresa-40d327`
 
 Informe: `docs/investigacion/2026-12-03-taller-unidad-de-negocio/reports/El Taller como unidad de negocio.md` (notas en `research_notes/`).
 Cifras medidas en producción el 2026-12-03, entre 17:41 y 18:40 (Lima), solo lectura. Envejecen.
@@ -58,7 +58,11 @@ Corregido el mismo día: el Taller fija precio, elige qué fabricar, compra sus 
   - `fusionar_productos` le pone a la prenda que queda el costo de la que se fusiona sin dejar una fila en `costo_historial` (`supabase/migrations/20261112210000_fusionar_productos.sql:323`): si esa prenda traía margen del Taller, el consolidado deja de restarlo. Hoy es la única que cambia el costo sin fila (ADR-0734, decisión 31).
   - Las notas en café no llegan a 4.5:1 en oscuro: `.nota-cayla` (`apps/web/app/globals.css:763`, unas 3.7:1 estimadas) y el detalle de la cascada de Estados financieros (`apps/web/app/estilos/estados-financieros.css:52-55`, 4.52:1, en el límite). Es la deuda de ADR-0694, en unas 125 notas de varios módulos; se propuso como tarea aparte.
   - Lo heredado de Estados financieros que vio la auditoría (`docs/milimetro/auditorias/2026-12-07-margen-taller-sin-vender.md`, «Heredado»): dos `:hover` globales fuera de `(hover: hover)`, cinco botones «Te quedó» de 24 a 27 px, la cabecera de «De dónde sale» sin signo y con «·», «Sale de venta_items.costo_unitario» a la vista y el relleno de `.estados-informe-detalle`.
-- [ ] Actividad 5: abrir y cerrar una orden desde el teléfono.
+- [x] Actividad 5: abrir y cerrar una orden desde el teléfono. 5a-1 y 5a-2 (el costo estimado y completarlo) y 5b (2026-12-08: «Terminé» de un toque con Deshacer, la tabla de tallas sin «Total» y con tarjetas por color, y «Más» en la cabecera; ADR-0734, decisiones 52 a 54).
+- [ ] Lo que dejó la 5b, sin bloquear:
+  - El paso que toca todavía no entra en la primera pantalla del celular: con «Más» subió de 1,102 a 958 px, y en 812 px de alto lo empujan la ruta vertical (5 pasos, unos 330 px) y la tarjeta de cifras. Lo que lo resolvería es dibujar el paso abierto pegado al nodo que toca, en la misma ruta, solo en el teléfono: decisión de diseño de Felipe, con maqueta.
+  - En Nueva orden (con «+ Talla» en el encabezado), la tabla de 4 tallas o más se sigue deslizando de lado en el teléfono: la tarjeta por color no dibuja el encabezado donde vive ese botón.
+  - Falta pasarle `/milimetro auditar`, `/formidable` y `/chaos` al botón de un toque y a la tarjeta por color antes del PR; `guias:recorrer` de la orden tampoco se corrió (la base del navegador es la de PostgREST suelto, no la pila local).
 - [ ] Actividad 6: una sola puerta; Recibir deja de aceptar «CAYLA SAC».
 - [ ] Actividad 7: el reparto con tres candados (abajo). Lo que una tienda devuelve al Taller porque no se vende tiene que volver a su precio, como la falla (3c): hoy entra al Taller a su costo de tienda, y su margen pasa al costo del Taller y deja de restarse (ADR-0734, «Lo que no hace la actividad 4»).
 - [ ] Actividad 8: el Taller como centro de inversión (abajo); con ella, una pantalla para corregir el mes normal y el margen del Taller. Lo que la 3b dejó para ella (ADR-0734, decisión 20): el equilibrio del Taller (`apps/web/lib/equilibrio-mes-reglas.ts:130` dice que todavía no se calcula), lo que rinde en el Balance (hoy «sin medir»), el cambio de sus ventas en el Resumen y la palanca de una sola tienda en Escenarios (`apps/web/lib/flujo-caja-reglas.ts:669`).

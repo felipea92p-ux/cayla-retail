@@ -512,12 +512,20 @@ export const GUIA_PROD_ORDEN: Guia = {
       texto: "Si Ploteo se marcó antes de tiempo o por error, un líder le quita la marca desde aquí: pide por qué y queda en la historia, con «Restaurar». Quien no es líder ve a quién pedírselo. En la demo no se quita nada.",
     },
     {
+      id: "terminar-toque",
+      ancla: "prod-orden.terminar-toque",
+      opcional: true,
+      preparar: [{ tipo: "escape" }],
+      titulo: "Terminar todo de un toque",
+      texto: "«Terminé las 96» anota de una vez todo lo que falta de este paso, y el aviso trae «Deshacer» por si fue un error. En la demo no lo tocamos.",
+    },
+    {
       id: "terminar",
       ancla: "prod-orden.terminar",
       opcional: true,
       preparar: [{ tipo: "escape" }],
-      titulo: "Anotar lo que terminaste",
-      texto: "«Terminé» abre una hoja para decir cuántas prendas terminaste, por talla y color. Te la abrimos para mostrártela; no se anota nada.",
+      titulo: "Anotar por talla",
+      texto: "«Por talla» (o «Terminé», en el corte que pregunta la tela) abre una hoja para decir cuántas terminaste de cada talla y color, con falla o de otro día. Te la abrimos para mostrártela; no se anota nada.",
     },
     {
       id: "cantidades",
@@ -1013,6 +1021,14 @@ export const GUIA_PROD_ORDEN: Guia = {
       preparar: [{ tipo: "escape" }],
       titulo: "Guardar o anular",
       texto: "Aquí se cierra la orden: «Guardar en el almacén del Taller» cuando todas las fases terminaron (las prendas quedan en el Taller, no van a una sede), «Anular orden» si se abrió por error y «Revertir el cierre» si ya se guardó y hay que corregir. En la demo no tocamos ninguno.",
+    },
+    {
+      id: "mas",
+      ancla: "prod-orden.mas",
+      opcional: true,
+      preparar: [{ tipo: "escape" }],
+      titulo: "Más, en el celular",
+      texto: "En el celular, «Más» junta lo que se usa poco: cambiar cantidades, los datos, lote o muestra y anular la orden. Son las mismas hojas que en la computadora.",
     },
     {
       id: "cambiar-tipo",

@@ -184,3 +184,14 @@ Por qué así: Felipe eligió una hoja nueva y la diferencia en una línea propi
 Felipe se lleva: 22 casos en Postgres (8 nuevos) con dos mutaciones, la hoja probada a 375 px con una orden de 156 (S/ 12.72 estimado, S/ 13.65
 real, S/ 145.68 al Taller en diciembre) y la línea «Ajuste del costo estimado» en Estados financieros. Lo que no hace: no revaloriza las prendas ya
 vendidas; si la tela se anota meses después, ese mes carga la diferencia entera.
+
+### 2026-12-08 — 5b: la orden desde el teléfono
+
+Qué hice: en el paso que toca, «Terminé las 156» anota de un toque todo lo que falta y el aviso trae «Deshacer»; «Por talla» abre la hoja de
+siempre. En el teléfono, la tabla de tallas de esa hoja pierde «Total», sus cajas suben a 44 de alto y, con 4 tallas o más, cada color es una
+tarjeta; y la cabecera de la orden junta «Cambiar cantidades», «Datos», el tipo y «Anular orden» en «Más».
+Por qué así: Felipe eligió las tres recomendadas. El toque es la misma escritura y el mismo aviso de la hoja (una sola pieza para los dos), así
+que no decide nada nuevo; cuando la hoja tendría algo que preguntar (la tela del corte) o falta quién firma, el botón abre la hoja.
+Felipe se lleva: 5 pasos en 5 toques en vez de 10, probado a 375 px contra la base (dos toques seguidos anotaron una sola vez; «Deshacer» dejó el
+neto en 0), la tabla sin deslizar de lado, y la guía que nunca toca el botón que anota. Lo que no hace: el paso que toca sigue bajo la primera
+pantalla del celular (958 px en 812): lo empuja la ruta vertical.
