@@ -17,6 +17,7 @@ import {
   iconoChequeo,
   motivoNoCuadra,
   situacion,
+  mercaderiaDeLaSede,
   solesBalance,
   textoRinde,
   tituloChequeo,
@@ -402,18 +403,19 @@ function BloqueoDelBalance({ bloqueos, chequeos, onArranque }: { bloqueos: Chequ
 
 function TablaTiendas({ unidades }: { unidades: UnidadBalance[] }) {
   const tiendas = unidades.filter((u) => u.tipo === "tienda");
+  const conTaller = unidades.some((u) => u.tipo === "taller");
   const mes = unidades[0]?.desde ? nombreMes(unidades[0].desde) : "el mes";
   return (
     <Superficie>
       <TituloDeTarjeta
-        titulo="Lo que es de cada tienda"
+        titulo={conTaller ? "Lo que es de cada sede" : "Lo que es de cada tienda"}
         bajada={`Cuánta plata tiene metida cada una y cuánto le rindió en ${mes}: la utilidad del mes ÷ lo invertido.`}
       />
       <div className="fin-tabla-wrap">
         <table className="fin-tabla">
           <thead>
             <tr>
-              <th scope="col">Tienda</th>
+              <th scope="col">{conTaller ? "Sede" : "Tienda"}</th>
               <th scope="col" className="fin-num">
                 Cajón y caja fuerte
               </th>
@@ -440,14 +442,14 @@ function TablaTiendas({ unidades }: { unidades: UnidadBalance[] }) {
           <tbody>
             {unidades.map((u) => (
               <tr key={u.ubicacionId}>
-                <td data-l="Tienda">
+                <td data-l={conTaller ? "Sede" : "Tienda"}>
                   <b>{u.nombre}</b>
                 </td>
                 <td className="fin-num" data-l="Cajón y caja fuerte">
                   {u.caja == null ? <span className="text-taupe">lo ve quien cierra</span> : solesBalance(u.caja)}
                 </td>
                 <td className="fin-num" data-l="Mercadería">
-                  {solesBalance(u.mercaderia)}
+                  {solesBalance(mercaderiaDeLaSede(u))}
                 </td>
                 <td className="fin-num" data-l="Muebles">
                   {solesBalance(u.activosFijos)}
@@ -462,13 +464,7 @@ function TablaTiendas({ unidades }: { unidades: UnidadBalance[] }) {
                   {solesBalance(u.utilidadMes)}
                 </td>
                 <td className="fin-num" data-l="Rinde">
-                  {u.tipo === "taller" ? (
-                    <span className="text-secundario" title="Lo que rinde el Taller todavía no se mide">
-                      sin medir
-                    </span>
-                  ) : (
-                    textoRinde(u.rinde)
-                  )}
+                  {textoRinde(u.rinde)}
                 </td>
               </tr>
             ))}
@@ -478,6 +474,7 @@ function TablaTiendas({ unidades }: { unidades: UnidadBalance[] }) {
       <PieTabla>
         <span>
           {tiendas.length > 1 ? "Compara cuánto rinde cada sol metido en cada tienda. " : ""}
+          {conTaller ? "En el Taller, la mercadería suma su tela, sus órdenes a medio hacer y lo que está a prueba en las tiendas. " : ""}
           El banco, el capital y el IGV son de CAYLA entera: no se reparten.
         </span>
       </PieTabla>
@@ -498,8 +495,8 @@ export function MasDeLaSede({ unidad, hoy, veTodo }: { unidad: UnidadBalance; ho
           {enCurso ? "a la fecha" : "el mes entero"}
           {!unidad.planillaVisible ? " · sin planilla" : unidad.sueldosEstimados > 0 ? " · con sueldos estimados" : ""}
         </TarjetaCifra>
-        <TarjetaCifra etiqueta="Rinde" valor={unidad.tipo === "taller" ? null : textoRinde(unidad.rinde).replace(" al mes", "")} {...entra(2)}>
-          {unidad.tipo === "taller" ? "todavía no se mide en el Taller" : "de lo invertido, al mes"}
+        <TarjetaCifra etiqueta="Rinde" valor={unidad.rinde == null ? null : textoRinde(unidad.rinde).replace(" al mes", "")} {...entra(2)}>
+          {unidad.rinde == null ? "debe más de lo que tiene" : "de lo invertido, al mes"}
         </TarjetaCifra>
         <TarjetaCifra etiqueta={`Ventas de ${mes}`} valor={solesBalance(unidad.ventasMes)} {...entra(3)}>
           sin IGV
@@ -507,7 +504,7 @@ export function MasDeLaSede({ unidad, hoy, veTodo }: { unidad: UnidadBalance; ho
       </section>
       <div {...entra(4, "nota-cayla")} data-guia="fin-balance.tienda-nota">
         No es un Balance completo: el <b>banco</b>, el <b>capital</b> y el <b>IGV</b> son de CAYLA entera y no se reparten entre las tiendas (repartirlos sería inventar un número). Aquí está lo que es de
-        la tienda y cuánto le rinde: la utilidad del mes (Ganancias y pérdidas) ÷ lo invertido.
+        {unidad.tipo === "taller" ? " la sede" : " la tienda"} y cuánto le rinde: la utilidad del mes (Ganancias y pérdidas) ÷ lo invertido.
         {!unidad.planillaVisible && " La utilidad no descuenta la planilla: esa la ve quien tiene acceso en Dynamic."}
         {veTodo && " El Balance de CAYLA entera, eligiendo «Todas» en la barra de sedes."}
       </div>

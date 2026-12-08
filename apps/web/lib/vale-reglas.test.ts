@@ -105,6 +105,20 @@ describe("recomendacionesVale", () => {
     expect(r2[1]).toMatchObject({ titulo: "Tienda Lima no devuelve lo invertido", accion: { href: "/finanzas/reportes/balance?sede=lim" } });
     expect(r2[1]!.texto).toContain("Tienda Trujillo rinde +20,4 %");
   });
+  // ADR-0739: el Taller rinde con la misma cuenta; y una sede que debe más de lo que tiene no «rinde».
+  it("el Taller también puede ser la sede que no devuelve lo invertido", () => {
+    const r = recomendacionesVale({ cuadra: true, medidas: null, unidades: [u({ ubicacionId: "tal", nombre: "Taller", tipo: "taller", rinde: -0.02 }), u({ ubicacionId: "tru", nombre: "Tienda Trujillo", rinde: 0.05 })], sede: null, href });
+    expect(r.map((x) => x.clave)).toEqual(["rinde-tal"]);
+    expect(r[0]!.titulo).toBe("Taller no devuelve lo invertido");
+  });
+  it("mirando una sede que debe más de lo que tiene, lo dice en vez de «lo invertido rinde»", () => {
+    const taller = u({ ubicacionId: "tal", nombre: "Taller", tipo: "taller", invertido: -10424.43, facturasPorPagar: 37453.2, rinde: null });
+    const r = recomendacionesVale({ cuadra: null, medidas: null, unidades: [taller], sede: "tal", href });
+    expect(r.map((x) => x.clave)).toEqual(["sin-invertido-tal"]);
+    expect(r[0]!.titulo).toBe("Taller debe más de lo que tiene");
+    expect(r[0]!.texto).toContain("no hay rinde que medir");
+    expect(r.some((x) => x.clave === "tranquilo")).toBe(false);
+  });
   it("sin nada que decir, lo dice", () => {
     const r = recomendacionesVale({ cuadra: true, medidas: { cobertura: 1.5, plataYCobros: 1, deudas: 1, mesesDeMercaderia: 2, mercaderia: 1 }, unidades: [], sede: null, href });
     expect(r).toEqual([expect.objectContaining({ clave: "tranquilo", titulo: "El Balance cuadra" })]);

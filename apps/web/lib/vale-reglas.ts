@@ -129,9 +129,10 @@ export function recomendacionesVale({
       accion: { texto: "Ver lo que se debe", href: href("/finanzas/dinero/por-pagar") },
     });
   }
-  const tiendas = unidades.filter((u) => u.tipo === "tienda" && u.rinde !== null);
-  const peor = [...tiendas].sort((a, b) => a.rinde! - b.rinde!)[0];
-  const mejor = [...tiendas].sort((a, b) => b.rinde! - a.rinde!)[0];
+  // El Taller rinde con la misma cuenta que una tienda (ADR-0739): también puede ser la sede que no devuelve lo invertido.
+  const sedes = unidades.filter((u) => u.rinde !== null);
+  const peor = [...sedes].sort((a, b) => a.rinde! - b.rinde!)[0];
+  const mejor = [...sedes].sort((a, b) => b.rinde! - a.rinde!)[0];
   const pct = (r: number) => `${r >= 0 ? "+" : "−"}${Math.abs(r * 100).toFixed(1).replace(".", ",")} %`;
   if (peor && peor.rinde! < 0 && (!sede || sede === peor.ubicacionId)) {
     out.push({
@@ -141,6 +142,18 @@ export function recomendacionesVale({
       titulo: `${peor.nombre} no devuelve lo invertido`,
       texto: `Rinde ${pct(peor.rinde!)} al mes sobre ${soles(peor.invertido)}${mejor && mejor !== peor ? `; ${mejor.nombre} rinde ${pct(mejor.rinde!)}` : ""}.`,
       ...(sede ? {} : { accion: { texto: `Ver ${peor.nombre}`, href: href("/finanzas/reportes/balance", peor.ubicacionId) } }),
+    });
+  }
+  // Mirando una sede que debe más de lo que tiene: no hay rinde que medir, y decir «lo invertido rinde» sería falso.
+  const laSede = sede ? unidades.find((u) => u.ubicacionId === sede) : undefined;
+  if (laSede && laSede.invertido <= 0) {
+    out.push({
+      clave: `sin-invertido-${laSede.ubicacionId}`,
+      tono: "atencion",
+      prioridad: 4,
+      titulo: `${laSede.nombre} debe más de lo que tiene`,
+      texto: `Debe ${soles(laSede.facturasPorPagar)} y tiene ${soles(laSede.facturasPorPagar + laSede.invertido)}: no hay rinde que medir hasta que lo que tiene pase lo que debe.`,
+      accion: { texto: "Ver lo que se debe", href: href("/finanzas/dinero/por-pagar", laSede.ubicacionId) },
     });
   }
   if (!out.length && conDiferencias) {

@@ -294,3 +294,11 @@ Por qué así: en una base nueva, la actividad 6 archiva «CAYLA SAC», el alias
 pruebas le compraban o le sumaban marcas a un proveedor archivado. En las bases locales no se vio porque nunca tuvieron la fila del alias.
 Felipe se lleva: la regla de la actividad 6 no se ablandó; lo que cambió es el mundo de prueba, que ahora tiene a quién comprarle. Las
 prendas no van al seed: probé con dos chompas y se cayó la prueba que cuenta las diez de CAYLA («Lima tiene 5 de 10»).
+
+### 2026-12-08 — 8a: cuánto rinde el Taller
+
+Qué hice: el Balance de cada sede cuenta lo que el Taller tiene metido fuera de sus prendas (la tela y los avíos del estante, las órdenes a medio
+hacer y lo que está a prueba en las tiendas) y le calcula su rinde con la misma cuenta que a una tienda. Antes decía «sin medir».
+Por qué así: Felipe eligió «todo lo suyo» (ADR-0739). Si solo contaran las máquinas y las prendas, comprar tela de más no bajaría el rinde.
+Felipe se lleva: en la base de prueba la tabla cuadra al céntimo (27,028.77 de mercadería, −10,424.43 invertido); con lo invertido negativo, la
+pantalla dice «Debe más de lo que tiene: no hay rinde que medir» en vez de «Lo invertido rinde».

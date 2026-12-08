@@ -2601,6 +2601,7 @@ export const PRUEBAS = [
   // venta y lo a prueba se libera; la caja común de una tienda al Taller se frena; si llega con menos, lo a prueba que no llegó se cobra; la red,
   // los permisos y la migración que se pega dos veces y vuelve encima de la 7b-2. ROLLBACK.
   "pruebas:devolucion-al-taller",
+  "pruebas:lo-que-rinde-el-taller",
 
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
   // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la

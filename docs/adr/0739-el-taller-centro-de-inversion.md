@@ -1,0 +1,78 @@
+# ADR-0739 — El Taller como centro de inversión: cuánto rinde, cuánto tiene que entregar y qué ve en su teléfono
+
+- **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). La 8a (cuánto rinde en el Balance) está construida y probada en local:
+  migración `20261208225000_lo_que_rinde_el_taller.sql` y prueba `pnpm pruebas:lo-que-rinde-el-taller`, sin pegar.** Son las actividades 8 y 9 de
+  la opción A (ADR-0733).
+- **Números reservados (ADR-0381):** ADR-0739 y la migración `20261208225000` (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
+- **Complementa:** ADR-0733 (el precio del Taller), ADR-0734 (la venta interna; su decisión 20 dejó para aquí ver al Taller como un negocio
+  completo) y ADR-0738 (el reparto con tres candados; lo a prueba en la 2097).
+
+## El problema
+
+Desde la 3b el Taller vende a las tiendas (ADR-0734), y desde la actividad 7 decide qué les manda, con tres candados (ADR-0738). Felipe decidió el
+2026-12-04 que decide también sus máquinas y su local (respuesta 3 del informe): es un **centro de inversión**, la unidad que responde por su
+utilidad y por el capital que usa. Pero el ERP lo seguía mirando como antes de vender:
+- en el Balance de cada sede, su «rinde» decía «sin medir», y su mercadería no contaba la tela, las órdenes a medio hacer ni lo que está a prueba
+  en las tiendas;
+- en el Resumen, su equilibrio decía «todavía no se calcula» y no se veía cómo cambiaron sus ventas;
+- en Escenarios, que una sola tienda venda más no le llegaba al Taller.
+
+## Lo que decidió Felipe (2026-12-08)
+
+**1. Lo que tiene metido el Taller es «todo lo suyo».**
+- DECIDÍ: sus máquinas (a su valor de hoy, ya restado el desgaste), la tela y los avíos del estante (241), lo gastado en las órdenes a medio hacer
+  (231), sus prendas en el almacén y lo que le costó lo que está a prueba en las tiendas (2097), menos sus facturas por pagar.
+- DESCARTÉ: contarlo como una tienda (solo máquinas y prendas). Comprar tela de más no bajaría su rinde: acumular tela parecería gratis.
+- SE ROMPE SI la tela se compra y se anota fuera del Taller sin pasar por un gasto o un comprobante (un regalo de un proveedor, una tela que vuelve
+  de una tienda): no entra a la 241 y el rinde sale más alto de lo que es.
+
+**2. Lo que ve el Taller en su teléfono: ventas y cobros.** (Actividad 9.)
+- DECIDÍ: este mes, cuánto entregó a cada tienda, cuánto ya cobró, cuánto sigue a prueba, lo devuelto y si le alcanza para su mes; sin sus gastos
+  uno por uno.
+- DESCARTÉ: su resultado completo (mostraría la planilla del Taller a quien tenga el teléfono) y solo la lista de entregas (no sabría cuánto le
+  falta cobrar ni si su mes se paga).
+- SE ROMPE SI alguien del Taller necesita ver un gasto para entender por qué no le alcanza: lo pregunta a quien ve Finanzas.
+
+**3. La actividad 8 se parte en cuatro cortes, y la 9 va al final:** 8a, cuánto rinde en el Balance; 8b, su equilibrio y el cambio de sus ventas en
+el Resumen; 8c, Escenarios con una sola tienda; 8d, corregir el mes normal y el margen del Taller sin abrir el precio de una orden.
+
+## Lo que decidió la arquitectura
+
+**4. La misma cuenta que una tienda.** El rinde del Taller es la utilidad del mes ÷ lo invertido, a 4 decimales, si lo invertido es más que cero.
+- DESCARTÉ: el beneficio residual (la utilidad menos un cargo por el capital a una tasa). Pide una tasa que hoy nadie fijó, y pondría al Taller con
+  otra regla que las tiendas: el Balance dejaría de comparar sedes con la misma vara.
+- SE ROMPE SI el Taller deja de comprar una máquina que conviene porque bajaría su rinde de este mes (el defecto conocido del ROI). Con un solo
+  Taller lo decide Felipe mirando; con varios centros que compiten por capital, convendría el residual.
+
+**5. La tela, las órdenes y lo a prueba se leen del diario.** Su saldo al corte: el de arranque más lo asentado desde el arranque, como el
+Balance general. Una línea de esas cuentas anotada fuera de un Taller (o sin sede), y el saldo de arranque, van al primer Taller (el mismo que usan
+los pagos del Taller, `20261107021000`).
+- DESCARTÉ: armarlas de nuevo con los lotes de tela y las órdenes, como la mercadería sale del stock. La 241 y la 231 no tienen otro registro que el
+  diario, y una segunda cuenta de lo mismo se separaría de la primera sin que nadie lo viera.
+- SE ROMPE SI el Resumen pasa de un segundo: el mes abierto del diario se rearma dos veces (el estado de resultados y esto). Solo se lee si en la
+  lista hay un Taller, y los meses cerrados salen de su foto (`diario_cerrado`).
+
+**6. Una sede que debe más de lo que tiene no «rinde».** Con lo invertido en cero o menos, la pantalla dice «Debe más de lo que tiene: no hay
+rinde que medir», y la recomendación de una sede deja de decir «Lo invertido rinde». La sede que no devuelve lo invertido puede ser el Taller.
+
+## La 8a, como quedó (2026-12-08)
+
+Migración `20261208225000_lo_que_rinde_el_taller.sql` y prueba `pnpm pruebas:lo-que-rinde-el-taller` (18 casos y un control que ve la regresión),
+sin pegar.
+- **La base:** `fn_balance_por_tienda_de` y `fn_balance_por_tienda` suman tres columnas al final: `telas` (241), `en_proceso` (231) y `a_prueba`
+  (2097), con cifra solo en un Taller. Entran a lo invertido y el Taller tiene su rinde. La firma cambia, así que las dos se borran y se crean.
+  `fn_balance_general` con una sede lista esas tres líneas cuando tienen cifra.
+- **La web:** «Lo que tiene una sede» es una sola función (`tieneLaSede`, `lib/balance-reglas.ts`). La usan la página del Balance y Estados
+  financieros. En la tabla de sedes, la mercadería del Taller suma todo lo suyo, con una línea al pie que lo dice. Mirando el Taller solo, sus
+  prendas (en su almacén y a prueba) y su «Tela, avíos y órdenes en curso» van aparte. El archivo para el contador separa las dos columnas.
+- **Medido en local** (base de prueba con un arranque de demo): el Taller tiene 26,342.76 en prendas, 49.08 a prueba, 470.00 de tela y 166.93 en
+  órdenes. Su mercadería suma 27,028.77, y con 37,453.20 de facturas lo invertido da −10,424.43 al céntimo, igual que la base.
+
+## SQL para producción
+
+En orden, después de la 7c (`20261208205000`), en cualquier ventana: no lo lee nada de lo anterior.
+1. **`20261208225000_lo_que_rinde_el_taller.sql`**, una sola parte. Borra y crea dos funciones de lectura y reemplaza por ancla dos líneas de
+   `fn_balance_general`. Sin políticas, sin `alter` de tablas y sin `drop trigger`. Se puede pegar dos veces.
+   - Antes, preguntar: `select count(*) from pg_proc where proname = 'fn_balance_por_tienda_de' and pronamespace = 'retail'::regnamespace;` → 1.
+   - Después, comprobar: `select pg_get_function_result('retail.fn_balance_por_tienda(date)'::regprocedure) like '%a_prueba numeric%';` → true.
+   - Si después se vuelve a pegar `20261114005000`, falla («cannot change return type»): se vuelve a pegar esta después.

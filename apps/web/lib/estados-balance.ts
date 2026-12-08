@@ -5,7 +5,7 @@
 // decisión no vive aquí, se recibe ya tomada. Mirando una sede, lo mismo con lo que es suyo, y se dice que no es un Balance completo.
 // ASUME: toda cifra viene de la base. Aquí no se suma plata nueva: se agrupa y se escribe. Sin un corte anterior que cuadre no se compara: nunca contra un número que no se sabe.
 
-import { textoRinde, type UnidadBalance } from "./balance-reglas";
+import { prendasDeLaSede, telaYOrdenesDeLaSede, textoRinde, tieneLaSede, type UnidadBalance } from "./balance-reglas";
 import { chipContraAnterior, type ColumnaDeParte, type FilaDeParte, type ParteEstado } from "./estados-partes";
 import { finDelMes, sumarMeses } from "./estados-periodo";
 import { pesoContra, type FilaInforme, type Informe } from "./estados-informe";
@@ -120,7 +120,7 @@ export function partesDelBalance({ grupos, comparadas, etiquetaActual, corte }: 
 // ---- Mirando una sede --------------------------------------------------------------------------------------------------------
 
 const mueblesDe = (u: UnidadBalance) => u.activosFijos;
-const tieneLaSede = (u: UnidadBalance) => (u.caja ?? 0) + u.mercaderia + mueblesDe(u);
+const esTaller = (u: UnidadBalance) => u.tipo === "taller";
 
 export type ComparadaSede = { etiqueta: string; unidad: UnidadBalance | null };
 
@@ -133,7 +133,8 @@ export function lecturaDeLaSede(u: UnidadBalance, antes: UnidadBalance | null, c
     mal: u.invertido < 0,
     frase: `Es lo que hay invertido en ${u.nombre}: tiene ${solesCentimos(tieneLaSede(u))} y debe ${solesCentimos(u.facturasPorPagar)}.`,
     chip: d === null ? null : d === 0 ? { texto: `Igual que a ${cierre}`, tono: null } : { texto: `${solesCentimos(Math.abs(d))} ${d > 0 ? "más" : "menos"} que a ${cierre}`, tono: d > 0 ? "bien" : "mal" },
-    nota: u.tipo === "taller" ? "No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Lo que rinde el Taller todavía no se mide." : `No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Rinde ${textoRinde(u.rinde)}.`,
+    // El Taller rinde con la misma cuenta que una tienda (ADR-0739).
+    nota: `No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. ${u.rinde == null ? "Debe más de lo que tiene: no hay rinde que medir." : `Rinde ${textoRinde(u.rinde)}.`}`,
   };
 }
 
@@ -151,9 +152,43 @@ export function partesDeLaSede({ unidad: u, comparadas, etiquetaActual, corte }:
       ? { clave: "caja", nombre: "Cajón y caja fuerte", color: "var(--color-verde)", que: "La caja está abierta: su cifra la ve quien la cierra.", enBarra: 0, texto: "—", cifra: 0, filas: [], columnas: [], chip: null }
       : parte("caja", "Cajón y caja fuerte", "var(--color-verde)", "La plata que está en la tienda.", (x) => x.caja ?? 0, [], null);
   const facturas = parte("facturas", "Facturas por pagar", "var(--color-rojo)", "Las que pidió, enteras, aunque parte de la mercadería vaya a otra tienda.", (x) => x.facturasPorPagar, [], false);
+  // El Taller (ADR-0739): sus prendas son las de su almacén y las que están a prueba en las tiendas; su tela y sus órdenes, aparte.
+  const prendas = esTaller(u)
+    ? parte(
+        "mercaderia",
+        "Prendas",
+        "var(--estados-parte-1)",
+        "Las de su almacén y las que están a prueba en las tiendas, a lo que le costaron.",
+        prendasDeLaSede,
+        u.aPrueba > 0
+          ? [
+              { nombre: "En su almacén", valor: u.mercaderia },
+              { nombre: "A prueba en las tiendas", valor: u.aPrueba },
+            ]
+          : [],
+        null,
+      )
+    : parte("mercaderia", "Mercadería", "var(--estados-parte-1)", "Las prendas que aún no vendes, a lo que te costaron.", (x) => x.mercaderia, [], null);
+  const tela = esTaller(u)
+    ? [
+        parte(
+          "tela",
+          "Tela, avíos y órdenes en curso",
+          "var(--estados-parte-3)",
+          "La tela y los avíos del estante, y lo gastado en las órdenes que todavía no terminan.",
+          telaYOrdenesDeLaSede,
+          [
+            { nombre: "Tela y avíos en el estante", valor: u.telas },
+            { nombre: "Órdenes a medio hacer", valor: u.enProceso },
+          ],
+          null,
+        ),
+      ]
+    : [];
   return [
     caja,
-    parte("mercaderia", "Mercadería", "var(--estados-parte-1)", "Las prendas que aún no vendes, a lo que te costaron.", (x) => x.mercaderia, [], null),
+    prendas,
+    ...tela,
     parte(
       "equipos",
       "Muebles, equipos y mejoras",
@@ -257,7 +292,10 @@ export function informeDeLaSede({ unidad: u, partes, comparadas, etiquetaActual 
     pesoDe: tiene > 0 ? "De lo que tiene" : null,
     filas: [
       { clave: "caja", nombre: "Cajón y caja fuerte", contable: "Efectivo", tipo: "linea", valores: valores((x) => x.caja), peso: u.caja === null ? null : pesoContra(u.caja, tiene), ...deParte("caja") },
-      { clave: "mercaderia", nombre: "Mercadería", contable: "Mercadería", tipo: "linea", valores: valores((x) => x.mercaderia), peso: pesoContra(u.mercaderia, tiene), ...deParte("mercaderia") },
+      { clave: "mercaderia", nombre: esTaller(u) ? "Prendas" : "Mercadería", contable: "Mercadería", tipo: "linea", valores: valores(prendasDeLaSede), peso: pesoContra(prendasDeLaSede(u), tiene), ...deParte("mercaderia") },
+      ...(esTaller(u)
+        ? [{ clave: "tela", nombre: "Tela, avíos y órdenes en curso", contable: "Materias primas y productos en proceso", tipo: "linea" as const, valores: valores(telaYOrdenesDeLaSede), peso: pesoContra(telaYOrdenesDeLaSede(u), tiene), ...deParte("tela") }]
+        : []),
       { clave: "equipos", nombre: "Muebles, equipos y mejoras", contable: "Inmuebles, maquinaria y equipo", tipo: "linea", valores: valores(mueblesDe), peso: pesoContra(mueblesDe(u), tiene), ...deParte("equipos") },
       { clave: "total-tiene", nombre: "Lo que tiene", contable: "Total activo", tipo: "subtotal", valores: valores(tieneLaSede), peso: tiene > 0 ? "100 %" : null },
       { clave: "facturas", nombre: "Facturas por pagar", contable: "Proveedores", tipo: "linea", resta: true, valores: valores((x) => x.facturasPorPagar), peso: pesoContra(u.facturasPorPagar, tiene), ...deParte("facturas") },

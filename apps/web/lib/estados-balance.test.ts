@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { avisoSueldosDelBalance, cortesAnteriores, etiquetaDelCorte, informeDeLaSede, informeDelBalance, lecturaDeLaSede, lecturaDelBalance, nombreDelCierre, partesDeLaSede, partesDelBalance, totalesDelBalance } from "./estados-balance";
 import { solesCentimos } from "./flujo-caja-reglas";
-import { cuadreArranque, leerMontoArranque, nombreLinea, type LineaBalance, type UnidadBalance } from "./balance-reglas";
+import { cuadreArranque, leerMontoArranque, nombreLinea, textoRinde, type LineaBalance, type UnidadBalance } from "./balance-reglas";
 import { gruposDelBalance, type GrupoBalance } from "./vale-reglas";
 
 const g = (clave: string, lado: GrupoBalance["lado"], monto: number, nombre = clave): GrupoBalance => ({ clave, nombre, lado, clase: "", monto, lineas: [{ nombre: `${nombre} 1`, monto, cuenta: lado === "tuyo" ? "50" : clave }] });
@@ -106,13 +106,15 @@ describe("el informe (camino A, 2026-11-06)", () => {
 });
 
 describe("mirando una sede", () => {
-  const u = (o: Partial<UnidadBalance> = {}): UnidadBalance => ({ ubicacionId: "u1", nombre: "Tienda Lima", tipo: "tienda", caja: 2000, mercaderia: 40000, activosFijos: 8000, activosCosto: 10000, activosDepreciacion: 2000, facturasPorPagar: 15000, invertido: 35000, ventasMes: 50000, utilidadMes: 4000, rinde: 0.114, desde: "2026-10-01", hasta: "2026-10-31", planillaVisible: true, sueldosEstimados: 0, ...o });
+  const u = (o: Partial<UnidadBalance> = {}): UnidadBalance => ({ ubicacionId: "u1", nombre: "Tienda Lima", tipo: "tienda", caja: 2000, mercaderia: 40000, activosFijos: 8000, activosCosto: 10000, activosDepreciacion: 2000, facturasPorPagar: 15000, invertido: 35000, ventasMes: 50000, utilidadMes: 4000, rinde: 0.114, desde: "2026-10-01", hasta: "2026-10-31", planillaVisible: true, sueldosEstimados: 0, telas: 0, enProceso: 0, aPrueba: 0, ...o });
   it("dice que no es un Balance completo y cuánto rinde", () => {
     const l = lecturaDeLaSede(u(), u({ invertido: 30000 }), "2026-10-31");
     expect(l.frase).toBe(`Es lo que hay invertido en Tienda Lima: tiene ${solesCentimos(50000)} y debe ${solesCentimos(15000)}.`);
     expect(l.nota).toBe("No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Rinde 11,4 % al mes.");
     expect(l.chip!.texto).toBe(`${solesCentimos(5000)} más que a fin de septiembre`);
-    expect(lecturaDeLaSede(u({ tipo: "taller" }), null, "2026-10-31").nota).toBe("No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Lo que rinde el Taller todavía no se mide.");
+    // El Taller rinde con la misma cuenta (ADR-0739).
+    expect(lecturaDeLaSede(u({ tipo: "taller", rinde: -0.05 }), null, "2026-10-31").nota).toBe(`No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Rinde ${textoRinde(-0.05)}.`);
+    expect(lecturaDeLaSede(u({ tipo: "taller", invertido: -100, rinde: null }), null, "2026-10-31").nota).toBe("No es un Balance completo: el banco, el capital y el IGV son de CAYLA entera. Debe más de lo que tiene: no hay rinde que medir.");
   });
   const p = partesDeLaSede({ unidad: u(), comparadas: [{ etiqueta: "Sep", unidad: u({ mercaderia: 30000 }) }], etiquetaActual: "Oct", corte: "2026-10-31" });
   it("lo suyo, parte por parte", () => {
@@ -138,6 +140,30 @@ describe("mirando una sede", () => {
     const ahora = (clave: string) => inf.filas.find((f) => f.clave === clave)!.valores.at(-1)!;
     expect(ahora("total-tiene")).toBe(50000);
     expect(ahora("facturas") + ahora("invertido")).toBe(50000);
+  });
+  // ADR-0739: el Taller tiene además su tela, sus órdenes a medio hacer y lo que está a prueba en las tiendas.
+  const taller = u({ nombre: "Taller", tipo: "taller", caja: 0, mercaderia: 1200, aPrueba: 300, telas: 400, enProceso: 100, activosFijos: 18000, facturasPorPagar: 1000, invertido: 19000 });
+  const pt = partesDeLaSede({ unidad: taller, comparadas: [], etiquetaActual: "Dic", corte: "2026-12-08" });
+  it("en el Taller, sus prendas suman lo que está a prueba y la tela con sus órdenes va aparte", () => {
+    expect(pt.map((x) => x.clave)).toEqual(["caja", "mercaderia", "tela", "equipos", "facturas", "invertido"]);
+    expect(pt[1]).toMatchObject({ nombre: "Prendas", cifra: 1500 });
+    expect(pt[1]!.filas).toEqual([
+      { nombre: "En su almacén", valor: 1200 },
+      { nombre: "A prueba en las tiendas", valor: 300 },
+    ]);
+    expect(pt[2]).toMatchObject({ nombre: "Tela, avíos y órdenes en curso", cifra: 500 });
+  });
+  it("en el Taller, los dos tubos miden lo mismo y el informe suma", () => {
+    const suma = (claves: string[]) => pt.filter((x) => claves.includes(x.clave)).reduce((a, x) => a + x.enBarra, 0);
+    expect(suma(["caja", "mercaderia", "tela", "equipos"])).toBe(suma(["facturas", "invertido"]));
+    const inf = informeDeLaSede({ unidad: taller, partes: pt, comparadas: [], etiquetaActual: "Dic" });
+    const ahora = (clave: string) => inf.filas.find((f) => f.clave === clave)!.valores.at(-1)!;
+    expect(ahora("caja") + ahora("mercaderia") + ahora("tela") + ahora("equipos")).toBe(ahora("total-tiene"));
+    expect(ahora("total-tiene")).toBe(20000);
+    expect(ahora("facturas") + ahora("invertido")).toBe(20000);
+  });
+  it("una tienda no tiene la parte de la tela", () => {
+    expect(p.some((x) => x.clave === "tela")).toBe(false);
   });
 });
 
