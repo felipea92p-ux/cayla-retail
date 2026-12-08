@@ -216,7 +216,7 @@ main:has(.rc-conteo) { padding-bottom: 16px; }
 .rc-placa-cabeza { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; padding: 16px 16px 12px; border-bottom: 1px solid var(--hilo-cabeza); }
 .rc-placa-textos { display: grid; flex: 1 1 12rem; gap: 4px; min-width: 0; }
 /* Lo de la foto (tomarla, con el celular, quitarle el fondo): su propio renglón, a lo ancho, bajo la foto. */
-.rc-placa-foto-acciones { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.rc-placa-foto-acciones { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .rc-placa-textos .titulo-seccion { flex-wrap: wrap; }
 .rc-placa-textos .titulo-seccion-texto { font-size: 28px; font-weight: 500; line-height: 1.12; letter-spacing: -0.01em; }
 .rc-placa-textos > p { color: var(--color-secundario); font-size: var(--text-detalle); line-height: 1.35; }
@@ -242,7 +242,9 @@ main:has(.rc-conteo) { padding-bottom: 16px; }
 .rc-placa-cifras { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 4px; color: var(--color-secundario); font-size: var(--text-detalle); }
 .rc-placa-cifras > span { display: inline-flex; align-items: center; gap: 6px; }
 .rc-placa-cifras b { color: var(--color-tinta); font-weight: 600; font-variant-numeric: tabular-nums; }
-.rc-placa-derecha { flex: none; margin-inline-start: auto; display: grid; justify-items: end; align-content: space-between; gap: 6px; align-self: stretch; }
+/* «Guardado» y el lápiz del nombre, juntos arriba (/milimetro 2026-12-08): repartidos arriba y abajo, el lápiz quedaba a 56 px de «Guardado» y a 12 del
+   renglón de la foto, y se leía como una acción de la foto. */
+.rc-placa-derecha { flex: none; margin-inline-start: auto; display: grid; justify-items: end; align-content: start; gap: 4px; align-self: stretch; }
 .rc-placa-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 14px; }
 .rc-guardado { min-height: 20px; color: var(--color-secundario); font-size: var(--text-detalle); white-space: nowrap; }
 .rc-placa-observaciones { padding: 0; }
