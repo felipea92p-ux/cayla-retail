@@ -13,6 +13,7 @@ import { Buscador } from "@/components/ui/Buscador";
 import { Boton } from "@/components/ui/campos";
 import { CifraQueCuenta } from "@/components/ui/CifraQueCuenta";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
+import { BotonPrecioSugerido } from "@/components/orden-pagina/PrecioSugeridoTaller";
 import { Pestanas } from "@/components/ui/Pestanas";
 import { Encabezado, TABLA, Tabla, type Columna } from "@/components/ui/Tabla";
 import { Vacio } from "@/components/ui/Vacio";
@@ -372,7 +373,13 @@ export function OrdenesLista({
             tiene.
           </>
         }
-        acciones={nuevaOrden}
+        acciones={
+          <>
+            {/* Las dos cifras con que se calcula el precio que se le propone al Taller (ADR-0739, 8d). */}
+            <BotonPrecioSugerido tallerId={tallerId} tallerNombre={tallerNombre} />
+            {nuevaOrden}
+          </>
+        }
       />
 
       {/* Los avisos van juntos, más cerca entre sí que de lo demás, y se callan mientras se arma una orden: ahí no se decide nada de

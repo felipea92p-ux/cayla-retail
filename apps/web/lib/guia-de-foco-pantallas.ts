@@ -435,6 +435,7 @@ export const MODALES: Record<string, PantallaGuia> = {
   // ADR-0734 (5a-2): la tela que se usó y quién la anota; «falta» sale de `problemasDeCompletar`, lo mismo que rechaza la base.
   "components/orden-pagina/CompletarCostoModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/CompletarCostoModal.tsx"] },
   "components/orden-pagina/PrecioDelTallerModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/PrecioDelTallerModal.tsx"] },
+  "components/orden-pagina/PrecioSugeridoTaller.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/PrecioSugeridoTaller.tsx"] },
   // ADR-0738 (7a): la propuesta se lee tal cual; el único control es quién ofrece.
   "components/orden-pagina/OfrecerALasSedesModal.tsx": { estado: "no-aplica", motivo: "Un solo control (quién ofrece): la propuesta del sistema se lee, no se llena." },
   "components/ofertas-taller/ResponderOfertaModal.tsx": { estado: "aplicada", evidencia: ["components/ofertas-taller/ResponderOfertaModal.tsx"] },

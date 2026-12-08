@@ -2,7 +2,7 @@
   "guia": "produccion.ordenes",
   "ruta": "/produccion/ordenes",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 130,
+  "total": 136,
   "controles": {
     "components/ModeloNuevoCampos.tsx": [
       "CampoTexto «{guia.etiqueta(\"nombre\", \"Nombre del modelo\")}»",
@@ -89,6 +89,14 @@
     ],
     "components/motor-demanda/MotorEnProduccion.tsx": [
       "button «{curva.total > 0 ? `Usar la del motor · ${curva.total}»"
+    ],
+    "components/orden-pagina/PrecioSugeridoTaller.tsx": [
+      "BotonEditar «Precio sugerido»",
+      "CampoTexto «{guia.etiqueta(\"mes\", \"Prendas en un mes normal (opcional)\")}»",
+      "CampoTexto «{guia.etiqueta(\"margen\", \"Margen (%)\")}»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
     ],
     "components/orden-produccion/AgregarColor.tsx": [
       "button «{`Confirmar: quitar ${nombre}»",

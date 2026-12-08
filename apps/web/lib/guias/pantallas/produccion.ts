@@ -283,6 +283,13 @@ export const GUIA_PROD_ORDENES: Guia = {
       texto: "Si armas una orden y sales sin abrirla, queda guardada en este computador: aquí dice de qué modelo era, cuántas prendas llevaba y hace cuánto. «Retomar» la arma otra vez como la dejaste; «Descartar» la suelta, con «Deshacer» a mano. No se guarda en la base.",
     },
     {
+      id: "precio-sugerido",
+      ancla: "prod-ordenes.precio-sugerido",
+      opcional: true,
+      titulo: "El precio que te propone",
+      texto: "Aquí cambias las dos cifras con que se calcula el precio sugerido de cada modelo: cuántas prendas coses en un mes normal (tu gasto fijo se reparte entre ellas) y el margen que se suma. No cambia ningún precio ya puesto: solo lo que se sugiere de aquí en adelante.",
+    },
+    {
       id: "nueva",
       ancla: "prod-ordenes.nueva",
       titulo: "Abrir una orden nueva",

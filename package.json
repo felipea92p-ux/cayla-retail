@@ -106,6 +106,7 @@
     "pruebas:devolucion-al-taller": "node scripts/pruebas/devolucion_al_taller.mjs",
     "pruebas:lo-que-rinde-el-taller": "node scripts/pruebas/lo_que_rinde_el_taller.mjs",
     "pruebas:entregas-del-taller": "node scripts/pruebas/entregas_del_taller.mjs",
+    "pruebas:parametros-del-taller": "node scripts/pruebas/parametros_del_taller.mjs",
     "pruebas:lineas-del-balance": "node scripts/pruebas/lineas_del_balance.mjs",
     "pruebas:margen-sin-vender": "node scripts/pruebas/margen_sin_vender.mjs",
     "pruebas:editar-cuentas": "node scripts/pruebas/editar_cuentas.mjs",

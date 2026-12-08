@@ -2369,6 +2369,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
       tiene una sede lo suma una sola función (`tieneLaSede`, `lib/balance-reglas.ts`).
     - «¿Y si…?» (Flujo, `EscenariosPanel.tsx`) lee además `fn_entregas_del_taller` (`getEntregasDelTaller`, `lib/flujo-caja.ts`; migración
       `20261208232000`, ADR-0739 8c): una sola tienda le pasa al Taller su parte (`factorDelTaller`, `lib/flujo-caja-reglas.ts`).
+    - Producción ▸ Órdenes, «Precio sugerido» (`components/orden-pagina/PrecioSugeridoTaller.tsx`, `lib/parametros-taller-reglas.ts`) →
+      `fn_parametros_taller` y `guardar_parametros_taller` (migración `20261208233000`, ADR-0739 8d).
     - `/finanzas/reportes/patrimonio` Cambios en el patrimonio → `lib/estados-patrimonio.ts`, `LineaDePatrimonio.tsx`, `components/finanzas/estados/PatrimonioPanel.tsx`, `lib/patrimonio-reglas.ts`
       → `getPatrimonioCambios` → `fn_patrimonio_cambios` (migración `20261030235100`) y, con otras fechas, `getPatrimonioEnFechas` → `fn_patrimonio_en_fechas` (migración `20261105230000`, en producción desde el 2026-11-05).
     - Las recomendaciones de cada una (`components/finanzas/estados/Recomendaciones.tsx`) salen de su `*-reglas.ts`, sin RPC propia.

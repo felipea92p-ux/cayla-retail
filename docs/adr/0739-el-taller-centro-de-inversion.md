@@ -3,9 +3,10 @@
 - **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). La 8a (cuánto rinde en el Balance) está construida y probada en local:
   migración `20261208225000_lo_que_rinde_el_taller.sql` y prueba `pnpm pruebas:lo-que-rinde-el-taller`, sin pegar. La 8b (su equilibrio y el
   cambio de sus ventas en el Resumen) también, solo en la web. La 8c (Escenarios con una sola tienda) también: migración
-  `20261208232000_entregas_del_taller_por_tienda.sql` y prueba `pnpm pruebas:entregas-del-taller`, sin pegar.** Son las actividades 8 y 9 de
+  `20261208232000_entregas_del_taller_por_tienda.sql` y prueba `pnpm pruebas:entregas-del-taller`, sin pegar. La 8d (corregir el mes normal y el
+  margen) también: migración `20261208233000_parametros_del_taller.sql` y prueba `pnpm pruebas:parametros-del-taller`, sin pegar.** Son las actividades 8 y 9 de
   la opción A (ADR-0733).
-- **Números reservados (ADR-0381):** ADR-0739 y las migraciones `20261208225000` y `20261208232000` (`pnpm reservar`, rama
+- **Números reservados (ADR-0381):** ADR-0739 y las migraciones `20261208225000`, `20261208232000` y `20261208233000` (`pnpm reservar`, rama
   `claude/business-units-empresa-40d327`).
 - **Complementa:** ADR-0733 (el precio del Taller), ADR-0734 (la venta interna; su decisión 20 dejó para aquí ver al Taller como un negocio
   completo) y ADR-0738 (el reparto con tres candados; lo a prueba en la 2097).
@@ -100,6 +101,22 @@ Migración `20261208232000_entregas_del_taller_por_tienda.sql` y prueba `pnpm pr
   movimiento del Taller y no dice a qué tienda va sin una segunda regla. SE ROMPE SI una tienda recibe mucho a prueba y vende poco: su parte en lo
   entregado pesa más que en lo cobrado, y la palanca le pasa al Taller algo de más.
 
+## La 8d, como quedó (2026-12-08)
+
+Migración `20261208233000_parametros_del_taller.sql` y prueba `pnpm pruebas:parametros-del-taller` (14 casos, con dos personas a la vez), sin pegar.
+Ficha: `docs/milimetro/precio-del-taller.md` (2026-12-08).
+- **El hallazgo:** el margen con que arranca el sugerido (10 %, Felipe 2026-12-04) no se podía cambiar desde ninguna parte: `fijar_precio_taller`
+  guarda el margen de cada precio, nunca el de arranque. Y el mes normal solo se corregía mientras se ponía el precio de una orden.
+- **La base:** `fn_parametros_taller` lee las dos cifras y quién las cambió; `guardar_parametros_taller` las cambia, firma con el responsable y deja
+  cada cambio en `configuracion_historial`. Guardar lo mismo no deja nada; dos personas a la vez se esperan y su historia encadena.
+- **La web:** «Precio sugerido» en la cabecera de Producción ▸ Órdenes abre una hoja con las dos cifras (el mes normal, opcional), quién y
+  Guardar. El error de una cifra sale al dejar el campo. Lo opcional lo dice su etiqueta.
+- DECIDÍ: el mismo permiso que poner el precio (el líder, o quien ve Producción parado en el Taller). DESCARTÉ solo el líder: el Taller decide su
+  precio (centro de inversión) y estas cifras son de cómo lo calcula. SE ROMPE SI alguien del Taller sube el margen para cobrarles más a las
+  tiendas: sube el sugerido, pero el precio lo fija una persona con su motivo, y la tienda devuelve lo que no vende (ADR-0738).
+- **Medido en el navegador** (base de prueba, parado en el Taller): la hoja lee 10 % y el mes vacío; guardar 700 y 12 deja dos filas en la
+  historia; cinco toques seguidos a «Guardar» dejan un solo cambio; la × aparece solo si no pudo leer.
+
 ## SQL para producción
 
 En orden, después de la 7c (`20261208205000`), en cualquier ventana: no lo lee nada de lo anterior.
@@ -111,3 +128,6 @@ En orden, después de la 7c (`20261208205000`), en cualquier ventana: no lo lee 
 2. **`20261208232000_entregas_del_taller_por_tienda.sql`**, una sola parte, en cualquier momento después de la 7c. Crea una función de lectura.
    - Después, comprobar: `select count(*) from pg_proc where proname = 'fn_entregas_del_taller' and pronamespace = 'retail'::regnamespace;` → 1.
    - Mientras no esté, «¿Y si…?» funciona como antes (la web la pide y, si falla, sigue sin ella).
+3. **`20261208233000_parametros_del_taller.sql`**, una sola parte, en cualquier momento después de la 3a. Crea dos funciones.
+   - Después, comprobar: `select count(*) from pg_proc where proname in ('fn_parametros_taller', 'guardar_parametros_taller') and pronamespace = 'retail'::regnamespace;` → 2.
+   - Mientras no esté, la hoja «Precio sugerido» dice que no pudo leer y no guarda nada.

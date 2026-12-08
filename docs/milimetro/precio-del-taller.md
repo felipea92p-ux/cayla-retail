@@ -117,3 +117,57 @@ si su modelo no tiene precio, lo avisa y deja ponerlo ahí mismo. El reverso del
 - **Oscuro:** el aviso, el botón y el dato del pase salen de los tokens.
 - **Un hallazgo, ya arreglado:** al principio el precio iba en otro texto al lado de la cantidad y se leía «de 13 S/ 31 cada una», como si fueran
   otra cifra. Ahora es una sola frase (`textoPrecioDeLinea`).
+
+## 2026-12-08 · diseñar la hoja «Precio sugerido» (ADR-0739, actividad 8d)
+
+**Qué es.** La hoja donde el Taller corrige las dos cifras con que se calcula el precio que le propone el sistema: cuántas prendas cose en un mes
+normal (su gasto fijo se reparte entre ellas) y el margen con que arranca. Antes el mes normal solo se corregía mientras se ponía el precio de una
+orden, y el margen no se podía cambiar. Se abre desde la cabecera de Producción ▸ Órdenes. **Para quién:** la gente del Taller y Felipe, también
+desde el teléfono: 375 px primero.
+
+### Árbol (reglas 1–3): todas las piezas ya existen
+
+| Parte | Pieza del repo | Rama |
+|---|---|---|
+| Lo que la abre | `<BotonEditar onClick>` «Precio sugerido», en `acciones` de `<EncabezadoPagina>` (versalitas, lo pone el lugar) | regla 1 (`accion.editar`, 2026-10-14) |
+| La hoja | `<Modal tamano="angosta">` sin ×: guarda, así que su salida es «Cancelar» | regla 1 (`modal`, ADR-0136) |
+| Prendas en un mes normal | `CampoTexto` con `inputMode="numeric"`, opcional («(opcional)» en su etiqueta), dentro de `<CampoGuiado>` | regla 1 (`campo`) |
+| Margen | `CampoTexto` con `inputMode="decimal"`, obligatorio | regla 1 (`campo`) |
+| Quién lo cambia | `<ComboResponsable compacto>` (`useResponsable`) | regla del repo (ADR-0161, ADR-0280) |
+| Lo que falta y qué sigue | `useGuiaCampos` + `<CampoGuiado>` + `<PieGuia>` | regla del repo (ADR-0284) |
+| Cancelar y Guardar | `pie-hoja-fijo` + `pie-acciones`; `<Boton peso="fantasma">` y `<Boton peso="primario" confirma cargando>`; en el celular, mitades | regla 1 (`accion.cancelar`, `accion.guardar`) |
+| No se pudo leer | `<Aviso tono="error">` en la hoja, sin campos | regla 1 (`aviso`) |
+
+Ningún color, letra, esquina ni movimiento propio: las piezas traen los suyos. `/espacio`, `/tipografia`, `/color` y `/movimiento` no dan valores
+nuevos porque no hay pieza nueva; sus medidas se toman en la auditoría al terminar (375 px, 1440 px, oscuro y quieto).
+
+### Estados
+
+| Estado | Qué se ve | Qué se anuncia | Cómo se mide | Nivel |
+|---|---|---|---|---|
+| default | Los dos campos con lo de hoy («700», «10») | etiqueta de cada campo | `medir.js` · contraste | `[Norma]` 1.4.3 |
+| hover | El de cada pieza, solo con `(hover: hover)` | — | `lib/hover-con-mouse.test.ts` | regla del repo |
+| focus-visible | El halo de la caja que se enciende; en los botones, `--foco-*` | — | `medir.js { foco: true }` | `[Norma]` 2.4.7 |
+| active | El de `Boton` (100 ms) | — | en vivo | `[Práctica]` |
+| selected | No aplica: no hay nada que quede elegido | — | — | — |
+| disabled | «Guardar» no se apaga por lo que falta: al tocarlo, cada campo dice su error y el foco va al primero. Solo se apaga mientras guarda | `disabled` solo con `cargando` | `lib/boton-confirma.test.ts` | regla del repo (ADR-0611) |
+| loading | «Guardando…» con el hilo, sin cambiar de ancho; el loader único se suma | `aria-busy` | `medir.js` · cargando | regla del repo (ADR-0149, ADR-0358) |
+| error | Bajo su campo, al salir de él: «Escribe cuántas prendas, de 1 a 100,000.» y «El margen va de 0 a menos de 100.» | `aria-invalid` + `aria-describedby` (`<Campo tono="error">`) | `medir.js` · errores | `[Norma]` 3.3.1 |
+| read-only | No aplica: todo lo que se ve se puede cambiar | — | — | — |
+| vacío | Un Taller sin fila: margen 10 y el mes normal vacío; su etiqueta dice «(opcional)» (lo opcional lo dice su texto, ADR-0284) | — | `medir.js` · etiquetas | `[Evidencia]` Baymard |
+| quieto | Las piezas responden con color; solo el hilo de «Guardando…» se mueve | — | `data-movimiento="quieto"` | `[Norma]` 2.3.3 |
+
+### Texto (pocas palabras)
+
+- Botón: «Precio sugerido». Título: «Precio sugerido». Bajada: «Cómo se calcula el precio que te propone».
+- «Prendas en un mes normal (opcional)», pie: «Su gasto fijo se reparte entre ellas.»
+- «Margen (%)», pie: «Se suma a lo que cuesta cada prenda.»
+- Botones: «Cancelar» y «Guardar». Mientras guarda: «Guardando…».
+- Al guardar: «Precio sugerido: 700 prendas al mes y 12 % de margen.» Sin cambios: «No cambió nada.»
+- No se pudo leer: «No se pudo leer cómo se sugiere el precio. Vuelve a abrir la hoja en un rato.»
+
+### Si guarda
+
+Doble toque: la base deja lo mismo y no escribe una fila más en la historia (`pnpm pruebas:parametros-del-taller`, caso 1). Dos personas a la vez:
+la segunda espera a la primera y su historia encadena (caso 4). Base caída: el aviso de `traducirError` y la hoja sigue abierta con lo escrito.
+`/chaos` corre al terminar.

@@ -318,3 +318,11 @@ ese mes (una lectura nueva del diario, `fn_entregas_del_taller`). Antes solo «t
 Por qué así: lo entregado sale del mismo asiento que la venta del Taller; partir lo cobrado por tienda pedía una segunda regla.
 Felipe se lleva: si TRU se llevó el 75 % de lo del Taller y vende 10 % más, el Taller vende 7,5 % más. Sin la lectura en producción, el simulador
 sigue como antes.
+
+### 2026-12-08 — 8d: corregir el precio sugerido del Taller
+
+Qué hice: «Precio sugerido», en la cabecera de Producción ▸ Órdenes, abre una hoja para cambiar las prendas de un mes normal y el margen con que
+arranca el precio que el sistema le propone al Taller. Cada cambio queda en la historia de Configuración.
+Por qué así: el margen de arranque (10 %) no se podía cambiar desde ninguna parte, y el mes normal solo al poner el precio de una orden.
+Felipe se lleva: en la base de prueba, guardar 700 y 12 dejó dos filas en la historia y cinco toques seguidos dejaron un solo cambio. Falta
+pasarla por `/chaos` completo y `/formidable`.
