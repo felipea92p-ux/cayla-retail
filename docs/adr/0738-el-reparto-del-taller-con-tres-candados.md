@@ -36,7 +36,9 @@ un pedido, la sede puede devolver con reverso, y se cobra lo menor entre lo pedi
   vende. Así se cobra lo menor entre lo pedido y lo recibido conforme, sin mandar nada de vuelta.
 - DESCARTÉ: que lo de más vuelva al Taller en el mismo traslado. Es más simple, pero cada error de conteo pagaría un pasaje de ida y vuelta.
 - SE ROMPE SI no se lleva, por sede, qué prendas siguen «a prueba»: sin esa cuenta, lo de más se cobraría al recibir y el candado no existiría.
-  Queda por decidir (al construirlo): cuando una sede tiene de la misma talla y color pagadas y a prueba, cuál se vende primero.
+  **Felipe (2026-12-08): lo pagado se vende primero.** Una venta de esa talla y color en esa sede gasta primero las prendas ya pagadas al
+  Taller; lo que está a prueba se le paga al Taller recién cuando ya no quedan pagadas. DESCARTÉ que lo a prueba se venda primero: el Taller
+  cobraría antes por lo que mandó sin que se lo pidieran, que es justo lo que el candado quiere frenar.
 
 **3. Una sede puede devolver lo que no vende hasta 90 días desde que llegó, y se le revierte al precio con que llegó.**
 - DECIDÍ: dentro de 90 días desde que la sede recibió la caja, una devolución al Taller deshace el ingreso de esas prendas, al precio con que
@@ -97,4 +99,27 @@ Inicio es el Observatorio): lo cubre su prueba.
 parte: dos tablas nuevas, sus disparadores (`create or replace trigger`), funciones nuevas y un reemplazo anclado de `pedir_a_otra_sede`; sin
 `alter` de tablas en uso, sin políticas, sin `drop trigger`. Se puede pegar dos veces. La consulta de verificación de su cabecera devuelve
 `t | t | t`. Después: `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+## El corte 7b, diseñado (2026-12-08; sin construir)
+
+Felipe eligió (2026-12-08) **«Entra igual, el cobro espera»**: lo de más entra a la tienda como cualquier prenda del Taller (mismo stock, mismo
+costo de tienda); lo único que espera es el ingreso del Taller, como la NIIF 15 trata una venta con derecho a devolución (B20–B27). Y **lo pagado
+se vende primero**. Se construye en dos cortes:
+
+**7b-1. Cobrar contra el pedido al recibir.** Por cada prenda que una tienda recibe de una caja del Taller, lo que pidió esa tienda en esa caja
+(el pedido de siempre, `separacion_pedidos.transferencia_id`) es venta ese día; lo de más (una caja sin pedido, o la prenda de más de ADR-0404)
+queda a prueba. En el diario del Taller, por la parte a prueba: el precio va a una cuenta nueva de pasivo, **4697** «Lo que el Taller mandó a
+prueba: se cobra al venderse», en vez de la 7019; y su costo, a una de activo, **2097** «Lo que le costó al Taller lo que está a prueba», en
+vez de la 691. La tienda no cambia (201 contra 1699, por todo lo recibido). En CAYLA suma lo mismo: la tienda tiene la prenda a precio del
+Taller, la 2097 a su costo, y la 4697 y el margen que se quita lo dejan en su costo. La actividad 4 quita del consolidado solo el margen que el
+Taller ya ganó: al margen sin vender se le resta el de lo que sigue a prueba. El diario empieza a leer `separacion_pedidos`, así que lleva el
+disparador de su foto (ADR-0633).
+- SE ROMPE SI una caja del Taller se manda sin pedido «porque sí»: toda es a prueba y el Taller no cobra hasta que se venda. Es la regla
+  (candado 1), pero cambia lo que esperan las pruebas de la 3b, la 3c, la 3d, la 4 y las líneas del Balance, que arman sus cajas sin pedido:
+  se pasan a pedir primero, que es el camino real, y conservan lo que prueban.
+
+**7b-2. Cobrar lo a prueba al venderse.** Con lo pagado primero, lo a prueba de una talla y color en una tienda pasa a venta el día en que el
+stock de esa talla y color en esa tienda queda por debajo de lo que sigue a prueba (por una venta o por cualquier salida). Se calcula al leer,
+sin tabla nueva: lo cobrado hasta un día es el mayor faltante de stock contra lo recibido a prueba hasta ese día, y se reparte entre las cajas en
+el orden en que llegaron (precio y costo de cada una). Ese día, en el Taller: 4697 contra 7019 por el precio y 691 contra 2097 por el costo.
 
