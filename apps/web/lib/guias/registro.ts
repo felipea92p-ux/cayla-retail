@@ -33,6 +33,7 @@ import {
   GUIA_EXISTENCIAS,
   GUIA_MOVIMIENTOS,
   GUIA_NUEVO_TRASLADO,
+  GUIA_OFERTAS_DEL_TALLER,
   GUIA_PEDIDOS_NO_ATENDIDOS,
   GUIA_POR_REGULARIZAR,
   GUIA_RECIBIR,
@@ -179,6 +180,7 @@ export const GUIAS: readonly Guia[] = [
   GUIA_TRASLADOS,
   GUIA_TRASLADO,
   GUIA_NUEVO_TRASLADO,
+  GUIA_OFERTAS_DEL_TALLER,
   GUIA_RECIBIR,
   GUIA_RECIBIR_ENVIO,
   GUIA_PRODUCTOS,
@@ -383,6 +385,7 @@ export const PANTALLAS: Record<string, PantallaConGuia> = {
   "/inventario/traslados/(billetera)/[id]": { estado: "aplicada", guia: GUIA_TRASLADO.id },
   "/inventario/traslados/guia/[id]": { estado: "no-aplica", motivo: "Hoja de impresión de la guía de un traslado: se imprime y viaja con la mercadería." },
   "/inventario/traslados/nuevo": { estado: "aplicada", guia: GUIA_NUEVO_TRASLADO.id },
+  "/inventario/traslados/ofertas": { estado: "aplicada", guia: GUIA_OFERTAS_DEL_TALLER.id },
   // ---- movimientos ----
   "/movimientos": { estado: "no-aplica", motivo: "Solo redirige a Inventario ▸ Movimientos (la dirección vieja). La guía es la de esa pantalla." },
   // ---- pedidos-no-atendidos ----

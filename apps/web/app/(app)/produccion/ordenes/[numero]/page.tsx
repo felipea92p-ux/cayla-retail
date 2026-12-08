@@ -21,6 +21,8 @@ import { TelaDeLaOrdenVista } from "@/components/orden-pagina/TelaDeLaOrdenVista
 import { CostoDeLaOrden } from "@/components/orden-pagina/CostoDeLaOrden";
 import { PrecioDelTaller } from "@/components/orden-pagina/PrecioDelTaller";
 import { getPrecioDelTaller } from "@/lib/precio-taller";
+import { RepartoDelTaller } from "@/components/orden-pagina/RepartoDelTaller";
+import { getRepartoDelTaller } from "@/lib/reparto-taller";
 import { LineaDeTiempo } from "@/components/orden-pagina/LineaDeTiempo";
 import { AccionesDeLaOrden } from "@/components/orden-pagina/AccionesDeLaOrden";
 import { CostoPorCompletar } from "@/components/orden-pagina/CostoPorCompletar";
@@ -77,12 +79,15 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
   // responden, la página se ve igual, sin el botón ni la fila.
   // ADR-0734 (5a): si el lote entró con costo estimado, el aviso «Costo por completar» y su hoja (también secundario: sin la lectura, no se ofrece).
   const leeCostoPorCompletar = datos.orden.estado === "terminada" && !datos.orden.esMuestra && datos.permisos.veCostos;
-  const [edicionDeTela, precio, lecturaSegundas, tasa, costoPorCompletar] = await Promise.all([
+  // ADR-0738 (7a): repartir a las tiendas lo que el lote dejó en el almacén. Solo un lote guardado y quien opera el Taller (la base lo vuelve a mirar).
+  const leeReparto = datos.orden.estado === "terminada" && !datos.orden.esMuestra && datos.permisos.puedeOperar;
+  const [edicionDeTela, precio, lecturaSegundas, tasa, costoPorCompletar, reparto] = await Promise.all([
     getEdicionDeTela(datos, opciones?.datos ?? null, hoy),
     conPrecio ? getPrecioDelTaller(datos.orden.id) : Promise.resolve(null),
     hayQueLeerSegundas(datos.fases) ? getSegundasDeOrden(datos.orden.id) : Promise.resolve({ segundas: null, falla: null }),
     datos.permisos.veCostos ? getTasaDelTaller({ tallerId: datos.orden.ubicacionId }) : Promise.resolve(null),
     leeCostoPorCompletar ? getCostoPorCompletar(datos.orden.id) : Promise.resolve(null),
+    leeReparto ? getRepartoDelTaller(datos.orden.ubicacionId, datos.orden.producto.id) : Promise.resolve(null),
   ]);
 
   return (
@@ -116,6 +121,7 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
             <TelaDeLaOrdenVista datos={datos} edicion={edicionDeTela.datos} edicionFalla={edicionDeTela.falla} />
             <CostoDeLaOrden datos={datos} tasa={tasa} />
             {precio && <PrecioDelTaller datos={datos} contexto={precio.contexto} falla={precio.falla} />}
+            {reparto && <RepartoDelTaller datos={datos} reparto={reparto} />}
           </>
         }
         derecha={

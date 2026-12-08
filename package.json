@@ -100,6 +100,7 @@
     "pruebas:cuarentena-del-taller": "node scripts/pruebas/cuarentena_del_taller.mjs",
     "pruebas:orden-costo-estimado": "node scripts/pruebas/orden_costo_estimado.mjs",
     "pruebas:una-sola-puerta-del-taller": "node scripts/pruebas/una_sola_puerta_del_taller.mjs",
+    "pruebas:oferta-del-taller": "node scripts/pruebas/oferta_del_taller.mjs",
     "pruebas:lineas-del-balance": "node scripts/pruebas/lineas_del_balance.mjs",
     "pruebas:margen-sin-vender": "node scripts/pruebas/margen_sin_vender.mjs",
     "pruebas:editar-cuentas": "node scripts/pruebas/editar_cuentas.mjs",

@@ -432,3 +432,20 @@ describe("Te toca: prendas por definir", () => {
     expect(avisosInicio({}).some((x) => x.clave === "porDefinir")).toBe(false);
   });
 });
+
+// ADR-0738 (7a): el Taller ofrece y la tienda pide. Sin respuesta, las prendas se quedan en el Taller: el aviso va al Inicio de la tienda.
+describe("Te toca: lo que ofrece el Taller", () => {
+  it("cuenta las ofertas, dice cuántas prendas son y lleva a responderlas", () => {
+    const [a] = avisosInicio({ ofertasTaller: { ofertas: 2, prendas: 31 } });
+    expect(a).toMatchObject({ clave: "ofertasTaller", grupo: "Inventario", titulo: "Lo que ofrece el Taller", cantidad: 2, nivel: "toca", href: "/inventario/traslados/ofertas", ocultable: true });
+    expect(a!.detalle).toBe("31 prendas para tu tienda: pide lo que quieres.");
+    expect(a!.ahora).toBe("Responde 2 ofertas del Taller");
+    expect(avisosInicio({ ofertasTaller: { ofertas: 1, prendas: 1 } })[0]!.ahora).toBe("Responde 1 oferta del Taller");
+  });
+  it("sin nada, al día; sin leer, lo dice; sin la función o sin Traslados, no existe", () => {
+    expect(avisosInicio({ ofertasTaller: { ofertas: 0, prendas: 0 } })[0]).toMatchObject({ nivel: "aldia", ahora: "" });
+    expect(avisosInicio({ ofertasTaller: null })[0]).toMatchObject({ nivel: "sinleer", cantidad: null });
+    expect(avisosInicio({}).some((x) => x.clave === "ofertasTaller")).toBe(false);
+  });
+});
+

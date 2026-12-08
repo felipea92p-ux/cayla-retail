@@ -1,0 +1,25 @@
+{
+  "guia": "inventario.traslados.ofertas",
+  "ruta": "/inventario/traslados/ofertas",
+  "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
+  "total": 9,
+  "controles": {
+    "app/(app)/inventario/traslados/ofertas/page.tsx": [
+      "Volver «/inventario/traslados»"
+    ],
+    "components/alta-producto/MatrizCantidades.tsx": [
+      "SegmentoDeslizante «Qué escribes en la tabla»",
+      "input «1»",
+      "input «(sin nombre)»",
+      "input «{`${enCostos ? \"Costo\" : \"Precio\"}»"
+    ],
+    "components/ofertas-taller/OfertasDelTaller.tsx": [
+      "Boton «ofertas-taller.revisar»"
+    ],
+    "components/ofertas-taller/ResponderOfertaModal.tsx": [
+      "ComboResponsable «{responsable}»",
+      "Boton «ofertas-taller-pedir.no»",
+      "Boton «{guia.frase ?? undefined}»"
+    ]
+  }
+}

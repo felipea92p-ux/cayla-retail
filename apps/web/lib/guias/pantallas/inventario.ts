@@ -2623,3 +2623,70 @@ export const GUIA_DETALLE_BARRIDO: Guia = {
     },
   ],
 };
+
+// Lo que el Taller le ofrece a la tienda (ADR-0738, 7a): la lista y la hoja donde se pide. La demo abre la hoja y no pide nada.
+export const GUIA_OFERTAS_DEL_TALLER: Guia = {
+  id: "inventario.traslados.ofertas",
+  ruta: "/inventario/traslados/ofertas",
+  titulo: "Lo que ofrece el Taller",
+  resumen: "Pedir al Taller lo que quieres en tu tienda.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "El Taller te ofrece prendas",
+      texto: "Cuando el Taller tiene prendas para tu tienda, te las ofrece. Tú pides lo que quieres: entero, menos o nada. Solo lo que pides te llega. Es una demo: no se pide nada.",
+    },
+    {
+      id: "vacio",
+      ancla: "ofertas-taller.vacio",
+      opcional: true,
+      titulo: "Por ahora, nada",
+      texto: "Cuando el Taller te ofrezca algo, aparece aquí y en tu Inicio.",
+    },
+    {
+      id: "lista",
+      ancla: "ofertas-taller.lista",
+      opcional: true,
+      titulo: "Cada oferta, un modelo",
+      texto: "Qué modelo es, cuántas prendas te ofrece el Taller y desde cuándo.",
+    },
+    {
+      id: "revisar",
+      ancla: "ofertas-taller.revisar",
+      opcional: true,
+      titulo: "Revisar y pedir",
+      texto: "Abre la oferta con sus tallas y colores. Te la abrimos para mostrártela.",
+    },
+    {
+      id: "cantidades",
+      ancla: "ofertas-taller-pedir.cantidades",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "ofertas-taller.revisar" }],
+      titulo: "Cuántas pides",
+      texto: "Ya viene escrito lo que el sistema propone para tu tienda. Baja lo que no quieres; más de lo que ofrece el Taller no se puede.",
+    },
+    {
+      id: "cierre-hoja",
+      ancla: "ofertas-taller-pedir.cierre",
+      opcional: true,
+      titulo: "Quién pide",
+      texto: "Eliges quién pide y tocas «Pedir». Te llega por Traslados cuando el Taller lo mande.",
+    },
+    {
+      id: "no-gracias",
+      ancla: "ofertas-taller-pedir.no",
+      opcional: true,
+      titulo: "No, gracias",
+      texto: "Si no quieres nada, «No, gracias» cierra la oferta. El Taller te la puede volver a ofrecer. En la demo cerramos la hoja sin responder.",
+    },
+    {
+      id: "fin",
+      ancla: null,
+      preparar: [{ tipo: "escape" }],
+      titulo: "¡Listo!",
+      texto: "Lo que pides aparece en Traslados como un pedido al Taller.",
+    },
+  ],
+};
+

@@ -721,6 +721,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   proveedor del Taller (`fn_proveedor_es_del_taller`, que lee `taller_parametros.proveedor_alias_id`), venga de `recibir_lote`, `recibir_envio`,
   `fn_recepcion_entrar`, el alta con llegada o la que se escriba después; el alias («CAYLA SAC») está archivado, así que no sale en estas
   listas, y las tres puertas dicen «Lo del Taller llega por Traslados».
+  **El Taller ofrece y la tienda pide** (ADR-0738, 7a): en la página de la orden, `RepartoDelTaller` lee `fn_reparto_del_taller` (lo libre en el
+  almacén, lo que vende cada tienda de la categoría, la última oferta) y `OfrecerALasSedesModal` manda la propuesta de
+  `lib/reparto-taller-reglas.ts:propuestaDeReparto` a `ofrecer_a_las_sedes` (tablas `ofertas_taller` y `oferta_taller_lineas`). La tienda la ve
+  en `/inventario/traslados/ofertas` (`fn_ofertas_taller_de_la_sede`, también el aviso «Lo que ofrece el Taller» del Inicio) y responde en
+  `ResponderOfertaModal` → `responder_oferta_taller`, que crea el pedido de siempre con `pedir_a_otra_sede` (ahora acepta al Taller como origen).
 - **Recibir y el cambio de sede** (ADR-0330 act. 2026-10-11): `recibir/page.tsx` monta `LlegoMercaderia` y `RecepcionEnvio` con
   `key={claveDeLaRecepcion(<sede>)}` dentro de `components/ui/TrabajoPorSede.tsx` (uno por vista, sin la sede en su key), que
   guarda lo contado en la sede que se deja y se lo devuelve a la pantalla al volver (`useTrabajoPorSede`). Lógica pura:

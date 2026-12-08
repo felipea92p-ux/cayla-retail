@@ -1,8 +1,9 @@
 # ADR-0738 — El reparto lo decide el Taller, con tres candados: el pedido de la sede, lo de más a prueba y la devolución hasta 90 días
 
-- **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08); sin construir.** Es la actividad 7 de la opción A (ADR-0733). Se
-  construye en tres cortes (abajo), cada uno con su ADR o su actualización de este.
-- **Número reservado (ADR-0381):** ADR-0738 (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
+- **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). El corte 7a (el pedido) está construido y probado en local:
+  migración `20261208175000_oferta_del_taller_a_las_sedes.sql` y prueba `pnpm pruebas:oferta-del-taller`, sin pegar. Los cortes 7b y 7c, sin
+  construir.** Es la actividad 7 de la opción A (ADR-0733).
+- **Números reservados (ADR-0381):** ADR-0738 y la migración `20261208175000` (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
 - **Cambia:** la decisión 8 de ADR-0730 («El sistema propone y Felipe aprueba a qué sede va lo del almacén del Taller y cuánto»). Desde aquí el
   reparto lo decide el Taller (Felipe, 2026-12-04, respuesta 2 del informe), y lo que el Taller cobra lo limitan las sedes con su pedido. La
   decisión 16 de ADR-0730 («el espacio en tienda lo pesa Felipe al aprobar el reparto») pasa a pesarlo la sede al confirmar su pedido.
@@ -54,3 +55,46 @@ un pedido, la sede puede devolver con reverso, y se cobra lo menor entre lo pedi
 | 7c | La devolución hasta 90 días revierte el ingreso al precio con que llegó | base (el reverso, como la 3c), web (devolver desde la tienda) |
 
 Cada corte se prueba de punta a punta en local antes del siguiente. Sus migraciones se pegan con las demás de la opción A, al final y en orden.
+
+## El corte 7a, como quedó (2026-12-08)
+
+**El pedido es el de siempre.** Lo que la tienda pide es un pedido de «Pedir a otra sede» (`separacion_pedidos`, ADR-0242 D-7), con el Taller
+como origen: el Taller lo ve en «Te piden» de Traslados y lo envía con `enviar_pedido_a_otra_sede`, un traslado de siempre que desde la actividad
+2 lleva el precio por línea. `pedir_a_otra_sede` aceptaba solo tiendas; ahora una tienda le pide también al Taller (un reemplazo anclado de una
+línea). Lo único nuevo es la oferta: `ofertas_taller` (una por tienda y modelo) y sus líneas.
+- DECIDÍ usar el pedido de siempre y guardar solo la oferta. DESCARTÉ una tabla de pedidos al Taller (dos listas de pedidos y dos formas de
+  enviarlos: lo que ADR-0242 descartó) y calcular la oferta en vivo sin guardarla (el Taller no decidiría cuándo ofrecer, y un «No, gracias» no
+  tendría dónde quedar).
+- SE ROMPE SI una tienda le pide directo al Taller, sin oferta: es un pedido válido (lo que se quiere es que pida la tienda), pero puede comerse
+  la reserva del 30 %. El Taller responde «No la tengo», como a cualquier pedido.
+
+**Lo que hace la base.** `ofrecer_a_las_sedes` nunca ofrece más de lo libre (el stock del Taller menos lo apartado, lo ya pedido y lo ofrecido
+sin respuesta a otras tiendas), bajo un candado por Taller y modelo que también toma la respuesta; ofrecer otra vez a una tienda retira su oferta
+anterior; un modelo sin precio del Taller no se ofrece (no podría salir: actividad 2). `responder_oferta_taller` pide hasta lo ofrecido (y nace
+el pedido) o, con todo en cero, cierra la oferta con «No, gracias». Las dos llevan token y firma.
+
+**La propuesta** (`lib/reparto-taller-reglas.ts`, las reglas 9 a 13 de ADR-0730): alrededor del 30 % se queda en el Taller (hacia abajo); entra la
+tienda que vende al menos el 10 % de la categoría en 30 días; al menos 1 por talla y color; el resto por la parte de cada una. Con menos de 10
+ventas entre todas (la muestra mínima de ADR-0214) o una familia fuera de los motores, todas por igual: en la base local, una sola venta de
+Lima mandaba las 180 prendas a Lima. Un empate se rota de talla en talla (si no, la prenda impar de cada talla iba siempre a la misma tienda:
+94 contra 86). Una orden de reposición va entera a su tienda, sin reserva (decisión 7).
+
+**Las pantallas.** En la página de la orden, «Repartir a las tiendas» (bajo el precio) muestra cómo respondió cada tienda y abre «Ofrecer a las
+tiendas» («32 de la 28, 4 de la 30…», por color). La tienda ve el aviso «Lo que ofrece el Taller» en su Inicio y responde en
+`/inventario/traslados/ofertas`, dentro de Traslados (no en la billetera de pases, que es de diseño propio): «Revisar y pedir» abre la tabla de
+tallas ya escrita (con 4 tallas o más, la tarjeta por color de la 5b), y «Pedir N» o «No, gracias». La demo nunca ofrece ni pide: «ofrecer» entró
+a los verbos que el piloto no toca.
+
+**Cómo se verificó.** `pnpm pruebas:oferta-del-taller`, 16 casos (ofrecer, sus límites, retirar, el reintento, pedir, «No, gracias», pedir de
+más, responder dos veces, permisos, la lectura, los estados imposibles y el pedido directo al Taller), con tres mutaciones que la atrapan (sin
+el tope de lo libre, sin abrirle el pedido al Taller, sin el índice de una oferta viva). La suite vieja de «Pedir a otra sede» cambió un caso:
+al Taller ahora sí. `lib/reparto-taller-reglas.test.ts` (15) e `inicio-avisos.test.ts` (el aviso). En el navegador, a 375 px: el Taller ofreció
+el Pantalón Carla de la orden 17 (90 a Lima y 90 a Trujillo, 72 en el Taller), Trujillo bajó una talla y pidió 69, nació el pedido de 69 con
+el Taller como origen y el Taller lo ve en «Te piden» con la nota «Oferta del Taller». El aviso del Inicio no se vio con la cuenta de Admin (su
+Inicio es el Observatorio): lo cubre su prueba.
+
+**SQL para producción (`20261208175000`).** Va después de la actividad 1 (`20261204154000`: el precio del Taller) y de la actividad 6. Una sola
+parte: dos tablas nuevas, sus disparadores (`create or replace trigger`), funciones nuevas y un reemplazo anclado de `pedir_a_otra_sede`; sin
+`alter` de tablas en uso, sin políticas, sin `drop trigger`. Se puede pegar dos veces. La consulta de verificación de su cabecera devuelve
+`t | t | t`. Después: `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+

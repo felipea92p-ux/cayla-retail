@@ -2572,6 +2572,10 @@ export const PRUEBAS = [
   // o por cualquier otra función; aunque alguien lo reactive; una recepción vieja se edita y su proveedor se corrige; el alias sale de las listas
   // (archivado) y la regla lo lee también desde una cuenta normal. ROLLBACK.
   "pruebas:una-sola-puerta-del-taller",
+  // El Taller ofrece y la sede pide (ADR-0738, 7a): una oferta por tienda, nunca más de lo libre (stock menos lo pedido y lo ofrecido a otras);
+  // ofrecer otra vez retira la anterior; la tienda pide hasta lo ofrecido y nace un pedido de siempre (origen el Taller) o dice que no; permisos
+  // y estados imposibles. ROLLBACK.
+  "pruebas:oferta-del-taller",
 
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
   // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la

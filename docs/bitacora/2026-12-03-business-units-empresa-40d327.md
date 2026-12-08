@@ -206,3 +206,14 @@ la que se escriba mañana; archivarlo usa los filtros que ya existían.
 Felipe se lleva: 10 casos en Postgres con tres mutaciones, la hoja «Sin aviso» probada sin «CAYLA SAC» en la lista, y el hallazgo de que el
 7-dic entraron 14 chompas del Taller por la puerta vieja. Lo que no hace: no corrige las 299 ni las 14, ni el proveedor de los 55 modelos que
 lo llevan.
+
+### 2026-12-08 — 7a: el Taller ofrece y la tienda pide
+
+Qué hice: en la página de una orden guardada, el Taller ofrece a las tiendas lo que el lote dejó en su almacén; el sistema propone cuánto le
+toca a cada una con lo que vende de esa categoría, y guarda alrededor del 30 % en el Taller. Cada tienda lo ve en su Inicio y, desde el
+teléfono, pide entero, menos o nada. Lo que pide es un pedido de los de siempre, con el Taller como origen, que el Taller ve en «Te piden» y
+manda por Traslados.
+Por qué así: Felipe eligió «el sistema propone, la sede confirma». Ya existía la forma de pedir prendas entre sedes y su ADR había descartado una
+segunda lista de pedidos; así que solo la oferta es nueva, y lo pedido usa lo de siempre.
+Felipe se lleva: 16 casos en Postgres con tres mutaciones, 15 de la propuesta, y la prueba en el navegador a 375 px: el Pantalón Carla ofrecido
+90 y 90, Trujillo pidió 69 y el Taller lo ve. Lo que no hace: no cobra nada todavía (7b) ni devuelve (7c).

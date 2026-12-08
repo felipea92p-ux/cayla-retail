@@ -2,7 +2,7 @@
   "guia": "produccion.ordenes.numero",
   "ruta": "/produccion/ordenes/[numero]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 260,
+  "total": 264,
   "controles": {
     "app/(app)/produccion/ordenes/[numero]/page.tsx": [
       "Volver «/produccion/ordenes»",
@@ -235,6 +235,11 @@
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
     ],
+    "components/orden-pagina/OfrecerALasSedesModal.tsx": [
+      "ComboResponsable «{responsable}»",
+      "Boton «Cancelar»",
+      "Boton «prod-orden-ofrecer.confirmar»"
+    ],
     "components/orden-pagina/PasarAlStockModal.tsx": [
       "button «Declarar la tela»",
       "button «Anotar cuánto quedó»",
@@ -265,6 +270,9 @@
       "ComboResponsable «{responsable}»",
       "Boton «Cancelar»",
       "Boton «{responsable.motivo ?? undefined}»"
+    ],
+    "components/orden-pagina/RepartoDelTaller.tsx": [
+      "button «prod-orden.ofrecer»"
     ],
     "components/orden-pagina/RevertirLaOrdenModal.tsx": [
       "ComboResponsable «{responsable}»",
