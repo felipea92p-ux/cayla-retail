@@ -86,9 +86,9 @@ export async function pedirFotoDeCatalogo(fotos: FotosDeCatalogo, prenda?: Datos
 export type PermisoDeFotos = { fotos: boolean; ia: boolean };
 
 /**
- * Pregunta al servidor (`GET /api/fotos/catalogo`) si esta cuenta puede guardar fotos de una prenda y pedir la de IA. Lo usan las pantallas
- * que crean una prenda fuera de Productos («Crear la prenda que llegó», Recibir), que no reciben ese permiso de su página. Sin respuesta: nada,
- * y la prenda se crea sin fotos como antes (principio 9).
+ * Pregunta al servidor (`GET /api/fotos/catalogo`) si esta cuenta puede guardar las fotos de la prenda que recibe y pedir la de IA. Lo usa
+ * Recibir (Contar y «Crear la prenda que llegó»), que no recibe ese permiso de su página. Sin respuesta: nada, y la prenda se crea sin fotos
+ * como antes (principio 9).
  */
 export async function leerPermisoDeFotos(): Promise<PermisoDeFotos> {
   try {

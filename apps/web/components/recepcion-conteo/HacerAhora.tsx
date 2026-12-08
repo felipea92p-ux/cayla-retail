@@ -583,6 +583,7 @@ export function HacerAhora({
           responsable={responsable}
           // ADR-0641 act. 2026-11-11: el costo escrito junto al precio en la hoja llega puesto al campo de costo de esta prenda.
           onCostoEscrito={editaCosto ? (productoId, costoTexto) => cambiarCosto(productoId, costoTexto) : undefined}
+          veCosto={editaCosto}
           onListo={(prenda) => void alExistir(prenda)}
           anterior={anteriorDe?.(categoria.id) ?? null}
           onRecordar={onRecordar}

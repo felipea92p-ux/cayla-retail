@@ -1348,7 +1348,7 @@ rechazando; el alta con llegada (la puerta de las chompas) lo rechaza por inacti
 `insert` directo choca; una recepción vieja se edita y se corrige; la marca ya no lo sugiere; la regla lee el alias desde una cuenta normal; sin
 alias no hay candado. Tres mutaciones (sin el disparador, sin dueño en la regla, sin archivar) dejan 6, 1 y 3 casos en rojo. La suite del precio
 del Taller arma su historia con el disparador apagado. En el navegador, en la hoja «¿Llegó algo sin aviso?», la lista de proveedores ya no trae
-«CAYLA SAC» y el pie dice «Lo que manda el Taller u otra sede de CAYLA no entra por aquí: se recibe en Traslados».
+«CAYLA SAC» y el pie decía «Lo que manda el Taller u otra sede de CAYLA no entra por aquí: se recibe en Traslados». (Al traer `main` el 2026-12-08 ese pie se fue: Felipe pidió texto mínimo el 2026-12-07 y lo de otra sede, el Taller incluido, lo avisa `AvisoTrasladosEnCamino` cuando hay un traslado en camino.)
 
 ## SQL para producción
 

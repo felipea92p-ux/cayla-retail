@@ -1,8 +1,13 @@
 "use client";
 
+import "@/app/estilos/por-pantalla/rotulos.css";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { EtiquetaPrecio } from "@/components/EtiquetaPrecio";
-import type { EtiquetaPrecio as DatosEtiqueta } from "@/lib/etiqueta-precio-reglas";
+import { RotuloAnaquel } from "@/components/RotuloAnaquel";
+import { useMedirNombre } from "@/components/rotulos/useMedirNombre";
+import { rolloConRotulos, type EtiquetaPrecio as DatosEtiqueta } from "@/lib/etiqueta-precio-reglas";
+import type { Rotulo } from "@/lib/rotulos-reglas";
 
 /** El id que `globals.css` conoce (#etiquetas-precio-print): al imprimir desaparece todo lo demás y cada etiqueta va en su página. */
 export const ID_HOJA_ETIQUETAS = "etiquetas-precio-print";
@@ -27,6 +32,35 @@ export function guardarModoDeEtiquetas(modo: ModoDeEtiquetas) {
   } catch {}
 }
 
+const CLAVE_ROTULO = "cayla.etiquetas.rotulo";
+
+/**
+ * «Imprimir rótulo de la prenda» (Felipe 2026-12-07): apagado de fábrica y recordado en ESTA computadora, como la forma A o B. Quien
+ * pega rótulos en el anaquel lo deja prendido; quien solo reimprime precios no tiene que acordarse de apagarlo cada vez.
+ */
+export function useImprimirRotulo(): [boolean, (v: boolean) => void] {
+  const [prendido, setPrendido] = useState(false);
+  useEffect(() => {
+    let guardado = false;
+    try {
+      guardado = localStorage.getItem(CLAVE_ROTULO) === "1";
+    } catch {
+      // relleno-a-proposito: sin almacenamiento (ventana privada) arranca apagado, como de fábrica.
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee una vez del aparato, después de hidratar
+    setPrendido(guardado);
+  }, []);
+  function cambiar(v: boolean) {
+    setPrendido(v);
+    try {
+      localStorage.setItem(CLAVE_ROTULO, v ? "1" : "0");
+    } catch {
+      // relleno-a-proposito: sin almacenamiento la opción vale hasta recargar.
+    }
+  }
+  return [prendido, cambiar];
+}
+
 /**
  * La hoja que va a la impresora (ADR-0180): una etiqueta por unidad, cada una en su hoja del tamaño del corte. Va pegada a <body> con un portal —como
  * la boleta A4— y en pantalla no se ve. La comparten la pantalla de Etiquetas de precio y la hoja de Recibir que imprime la tanda recién llevada al
@@ -34,15 +68,37 @@ export function guardarModoDeEtiquetas(modo: ModoDeEtiquetas) {
  *
  * Necesita `document`: quien la dibuja espera a estar montado (`useImpresionBrother().montado`).
  */
-export function HojaEtiquetasPrecio({ hoja, impreso, modo }: { hoja: readonly DatosEtiqueta[]; impreso: string; modo: ModoDeEtiquetas }) {
+export function HojaEtiquetasPrecio({
+  hoja,
+  impreso,
+  modo,
+  rotulos,
+}: {
+  hoja: readonly DatosEtiqueta[];
+  impreso: string;
+  modo: ModoDeEtiquetas;
+  /** «Imprimir rótulo de la prenda» (Felipe 2026-12-07): el rótulo de cada modelo, por su `productoId`, sale justo antes de sus etiquetas, en
+   *  el mismo papel y la misma impresión. Sin él, solo etiquetas, como siempre. */
+  rotulos?: ReadonlyMap<string, Rotulo>;
+}) {
+  // El nombre del rótulo se mide con la letra de esta computadora, como en la pantalla de Rótulos: lo que se ve es lo que sale.
+  const medir = useMedirNombre();
+  const rollo = rolloConRotulos(hoja, rotulos ? (id) => rotulos.get(id) ?? null : null);
   return createPortal(
     <div id={ID_HOJA_ETIQUETAS} data-modo={modo} aria-hidden>
-      {hoja.map((e, i) => (
-        // Cada etiqueta en su hoja del tamaño del corte: `globals.css` (.etq-hoja) la gira o la deja derecha según el modo.
-        <div key={i} className="etq-hoja">
-          <EtiquetaPrecio etiqueta={e} impreso={impreso} />
-        </div>
-      ))}
+      {rollo.map((p, i) =>
+        p.rotulo ? (
+          // El rótulo ya está acostado (62 × 40,1): `rotulo.css` lo deja derecho en la forma A y lo gira en la B.
+          <div key={i} className="rot-hoja">
+            <RotuloAnaquel rotulo={p.rotulo} medir={medir} />
+          </div>
+        ) : (
+          // Cada etiqueta en su hoja del tamaño del corte: `globals.css` (.etq-hoja) la gira o la deja derecha según el modo.
+          <div key={i} className="etq-hoja">
+            <EtiquetaPrecio etiqueta={p.etiqueta} impreso={impreso} />
+          </div>
+        ),
+      )}
     </div>,
     document.body,
   );

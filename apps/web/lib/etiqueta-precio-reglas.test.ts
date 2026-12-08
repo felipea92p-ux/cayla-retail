@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  modelosDelRotulo,
+  rolloConRotulos,
   agruparPorPrenda,
   armarEtiquetas,
   campanaSaleEnLaFila,
@@ -802,5 +804,56 @@ describe("etiquetas de lo elegido en un envío de Recibir (Felipe 2026-11-07)", 
     const e = encabezadoDeEtiquetas({ tipo: "variantes", entraron: true, desdeEnvio: true }, { unidades: 4, modelos: 1 }, "Tienda Lima");
     expect(e.sobretitulo).toBe("Recibir · Lo que elegiste");
     expect(e.columnaCantidad).toBe("Entraron");
+  });
+});
+
+describe("rótulo de la prenda junto a sus etiquetas (Felipe 2026-12-07)", () => {
+  const v = (id: string, productoId: string, prenda: string, talla: string, marca: string | null = "Mias") => ({
+    id,
+    productoId,
+    prenda,
+    codigo: `C-${id}`,
+    sku: null,
+    precio: 59.9,
+    colorCodigo: "BLA",
+    color: "Blanco",
+    talla,
+    marca,
+  });
+
+  it("un modelo por rótulo, con su marca y TODAS sus tallas activas (de todos los colores), sin las apagadas", () => {
+    const modelos = modelosDelRotulo(
+      [v("a", "p1", "Chaleco Valeria", "M"), v("b", "p1", "Chaleco Valeria", "L"), v("c", "p2", "Blusa Emma", "S", null)],
+      [
+        { productoId: "p1", colorCodigo: "BLA", talla: "M", activo: true },
+        { productoId: "p1", colorCodigo: "NEG", talla: "XL", activo: true },
+        { productoId: "p1", colorCodigo: "BLA", talla: "S", activo: false },
+        { productoId: "p2", colorCodigo: "BLA", talla: "S", activo: true },
+      ],
+    );
+    expect(modelos).toEqual([
+      { productoId: "p1", referencia: "Chaleco Valeria", marca: "Mias", tallas: ["M", "XL"] },
+      { productoId: "p2", referencia: "Blusa Emma", marca: null, tallas: ["S"] },
+    ]);
+  });
+
+  const e = (varianteId: string, productoId?: string) => ({ varianteId, productoId });
+
+  it("sin rótulo (interruptor apagado), las etiquetas tal cual, sin mover ninguna", () => {
+    const hoja = [e("a", "p1"), e("b", "p2"), e("c", "p1")];
+    expect(rolloConRotulos(hoja, null)).toEqual(hoja.map((etiqueta) => ({ etiqueta })));
+  });
+
+  it("el rótulo va justo antes de las etiquetas de su modelo, uno por modelo, y cada modelo junta las suyas", () => {
+    const hoja = [e("a", "p1"), e("a", "p1"), e("b", "p2"), e("c", "p1")];
+    const rollo = rolloConRotulos(hoja, (id) => `R-${id}`);
+    expect(rollo.map((p) => p.rotulo ?? p.etiqueta.varianteId)).toEqual(["R-p1", "a", "a", "c", "R-p2", "b"]);
+  });
+
+  it("un modelo sin rótulo o una etiqueta sin modelo salen igual, sin rótulo; un modelo sin etiquetas no saca rótulo", () => {
+    const hoja = [e("a", "p1"), e("b"), e("c", "p3")];
+    const rollo = rolloConRotulos(hoja, (id) => (id === "p3" ? "R-p3" : null));
+    expect(rollo.map((p) => p.rotulo ?? p.etiqueta.varianteId)).toEqual(["a", "b", "R-p3", "c"]);
+    expect(rolloConRotulos([], (id) => id)).toEqual([]);
   });
 });

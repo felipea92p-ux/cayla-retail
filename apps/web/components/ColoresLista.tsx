@@ -862,7 +862,7 @@ function ColorEditarModal({
               <p className="label-cayla text-xs text-tinta/65">Color</p>
               <div className="mt-1.5 flex items-center gap-3">
                 <Muestra hex={color.hex} tonos={tonosDeMezcla(color, new Map(existentes.map((x) => [x.codigo, x])))} className="h-6 w-10" />
-                <span className="text-sm text-tinta/65">Es una mezcla: su tono y su familia son los de su base. Para otra mezcla, se arma desde «+ acompañante».</span>
+                <span className="text-sm text-tinta/65">Es una mezcla: su tono y su familia son los de su base. Para otra mezcla, se arma desde «+ Mezclar con…».</span>
               </div>
             </div>
           ) : esVarios ? (

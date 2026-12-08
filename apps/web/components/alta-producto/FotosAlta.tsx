@@ -77,12 +77,20 @@ export function BotonFoto({
   etiqueta,
   className = "grid h-16 w-[3.25rem] place-items-center rounded-md border border-dashed border-tinta/25 text-lg text-taupe transition-colors hover:border-tinta/50 hover:text-tinta disabled:opacity-40",
   children = "+",
+  accept = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp",
+  multiple = true,
+  capture,
 }: {
   onArchivos: (f: File[]) => void;
   disabled: boolean;
   etiqueta: string;
   className?: string;
   children?: ReactNode;
+  /** Lo que se puede elegir. Recibir acepta también HEIC y AVIF (`ACEPTA_FOTO_TOMADA`), que se convierten al abrirse. */
+  accept?: string;
+  multiple?: boolean;
+  /** En el celular, abre la cámara directo (como «Tomar foto» de Contar). */
+  capture?: "environment" | "user";
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -90,8 +98,9 @@ export function BotonFoto({
       <input
         ref={input}
         type="file"
-        multiple
-        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        multiple={multiple}
+        capture={capture}
+        accept={accept}
         className="sr-only"
         // El camino es el botón de al lado, que tiene su nombre: el input escondido no se alcanza con Tab ni lo lee el lector de pantalla
         // (lo encontraba como «archivo» sin nombre, WCAG 4.1.2; /milimetro 2026-11-16). Igual que `ElegirDibujoDeInsignia`.

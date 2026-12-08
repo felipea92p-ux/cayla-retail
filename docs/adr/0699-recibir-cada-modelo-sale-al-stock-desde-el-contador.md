@@ -94,6 +94,9 @@ Felipe: «que se vea similar a la maqueta cumpliendo la unificación de diseño�
 - **«¿Esta prenda ya existe?» con la galería primero** (`ElegirPrendaExistente`, `galeriaSiNoHay`): si el nombre que anotó Compras no
   coincide con ninguna, se ven todas las de su categoría y marca («No hay «…». ¿Es alguna de estas?»), con la foto que se tomó arriba
   para comparar y «Ver el catálogo» en otra pestaña (`/productos?cat=…&marca=…`). Antes decía «No hay…» y había que tocar «Ver todas».
+  **Actualización 2026-12-07 (Felipe):** la hoja ya no busca por el nombre anotado al contar: abre siempre vacía, con toda su categoría
+  y marca a la vista, y se busca por nombre solo si la persona lo escribe. El nombre puede ser cualquiera («Chaleco xd») y buscar por él
+  escondía la prenda que ya existía. Se quitó `galeriaSiNoHay` y `busquedaInicial`.
 - **El aviso de Admin**, mientras se cuenta, deja su franja y va detrás del «?» de la chapa «Admin · queda a tu nombre». Antes de abrir el
   envío sigue a la vista.
 - **«Por terminar» sale del camino** (`Trayecto`): cuatro paradas; «Por terminar» se dibuja solo si el envío de verdad quedó ahí.
@@ -133,3 +136,30 @@ cursor queda en su botón principal.
 En la app, los pasos de una prenda nueva son Cuántas → Crear → Tallas → Llevar. La pregunta «¿ya la tenemos?» va al abrir «Crear la prenda»,
 después de contar, y no como paso 1 como en la maqueta: ligar el modelo a una prenda que ya existe con 0 contadas hoy pierde el vínculo (el
 hallazgo 1c del plan, la misma raíz del «No llegó falso»), así que contar primero es lo que no deja datos a medias.
+
+## Actualización 2026-12-07 — Un dato se pide una vez (Felipe, «Llegó sin aviso»)
+
+Felipe, al crear una prenda sin aviso: el costo y el precio «se piden la primera vez y más adelante lo vuelve a pedir: eso es un error». Y el
+costo, además, se perdía: viajaba en memoria al cierre del envío (`onCostoEscrito`) y no a «Llevar al stock ahora», así que la prenda
+entraba con costo 0. Ahora el costo escrito al crear se guarda en el borrador del envío (`lib/recepcion-cierre-borrador.ts`, en este
+navegador) y llega a las dos puertas. **«Llevar al stock» es una ficha (cara 5A de `docs/maquetas/recibir-sin-aviso-2026-12/`)**: la foto
+a la izquierda (se ve entera al tocarla, `FotoQueSeAgranda`), el costo y el precio a la derecha y un «Cambiar» chico que abre los campos ahí
+mismo. Sin costo dice «Sin costo» en ámbar; si el precio no calza (bajo el costo, o pide revisar), los campos se abren solos. La hoja pasa a
+`mediana`. En el mismo recorrido, la fila dice **«Crear o asociar»** (cara 2A) y lo que ya entró al stock tiene **su botón de etiquetas**
+(`urlEtiquetasDeLaTanda`).
+
+**Se rompe si** la prenda se crea en un aparato y se lleva al stock en otro: el costo no está en la base y la ficha dice «Sin costo». Guardarlo
+en la base, antes de que exista la línea del envío, es un cambio de esquema que decide Felipe.
+
+## Actualización 2026-12-07 (b) — «Siguiente» y volver, y la foto que se toma al contar (Felipe, segunda ronda de «Llegó sin aviso»)
+
+**Los pasos esperan.** Felipe contó de una en una con «+» y el primer toque lo pasó a «Crear la prenda»: «no debe ser así. Tiene que haber botones
+para pasar de etapa o regresar». El paso «Cuántas» se daba por hecho apenas había un número y la placa abría el siguiente sola. Ahora la persona dice
+qué paso mira (`elegido`, `lib/recepcion-pasos-reglas.ts`). «¿Cuántas llegaron?» queda abierto mientras se cuenta y solo avanza con «Siguiente»; Enter y
+«Llegaron las N» cuentan como «Siguiente». Crear, Tallas y Llevar siguen avanzando solos al hacerse (Felipe eligió que solo «Cuántas» espere). La flecha
+redonda de volver (`<Volver>`, como todo paso a paso) va en todos los pasos, «con candado»: lo contado nunca baja de lo que ya entró al stock (el
+`minimo` del Dial), y a «Crear» no se vuelve porque la prenda ya existe (cambiarla es «Es otra prenda»). `navegacionDelPaso` decide adónde va la flecha
+y si va «Siguiente».
+
+**La foto que se toma al contar** se ve en grande arriba de «Cómo es» al crear la prenda, se cambia y se le quita el fondo ahí mismo, queda guardada en
+el aparato hasta crearla y sigue a la prenda creada en la lista. El detalle está en ADR-0737, «La foto que se toma al contar, de punta a punta».

@@ -7,6 +7,7 @@ import {
   columnasDeLaTabla,
   coloresIniciales,
   cuadreDeTallas,
+  reparteLas,
   enterSaleDeLaTabla,
   marcasDeLaTabla,
   tablaConLoMarcado,
@@ -160,6 +161,9 @@ describe("Enter en la última casilla (tarea 5 de las 30 de Recibir, 2026-11-14)
 describe("cuándo se guarda", () => {
   it("dice lo que falta contra lo contado", () => {
     expect(cuadreDeTallas(conteo(), COMPLETA, 360)).toEqual({ estado: "vacia", texto: "Reparte las 360" });
+    // Con una sola, en singular: «Reparte las 1» no se dice (/chaos 2026-12-07). La tarjeta usa la misma frase.
+    expect(cuadreDeTallas(conteo(), COMPLETA, 1)).toEqual({ estado: "vacia", texto: "Reparte la que llegó" });
+    expect(reparteLas(1200)).toBe("Reparte las 1,200");
     expect(cuadreDeTallas(conteo({ "s-neg": "360" }), COMPLETA, 360).estado).toBe("cuadra");
     expect(cuadreDeTallas(conteo({ "s-neg": "300" }), COMPLETA, 360)).toEqual({ estado: "faltan", texto: "Faltan 60 por repartir" });
     expect(cuadreDeTallas(conteo({ "s-neg": "1400" }), COMPLETA, 360)).toEqual({ estado: "sobran", texto: "Te pasaste por 1,040" });

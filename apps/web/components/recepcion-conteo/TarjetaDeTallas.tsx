@@ -8,7 +8,7 @@ import type { ColorAlta } from "@/lib/alta-producto";
 import type { VarianteSeparada } from "@/lib/recepcion-conteo-reglas";
 import { pieAlMover } from "@/lib/recepcion-correccion-reglas";
 import { conMiles } from "@/lib/recepcion-modelos-reglas";
-import type { EstadoDeLaTarjeta, ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
+import { reparteLas, type EstadoDeLaTarjeta, type ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
 
 // El paso 2 del contador (ADR-0645, Felipe 2026-11-11): una tarjeta que dice cómo van las tallas y colores de este modelo y tiene UN botón, que abre la hoja donde se reparten.
 // Reemplaza a la pregunta «¿Qué deseas hacer?», que había que contestar en cada modelo: ahora viene contestada por lo que es la prenda (lo del catálogo se reparte ahora; lo nuevo,
@@ -99,25 +99,18 @@ export function TarjetaDeTallas({
   }
   // Una prenda nueva se crea en el contador y sale a la venta hoy (ADR-0699, Felipe 2026-11-24: «no tengan luego que ir a otro apartado»). Hasta ese día
   // quedaba para después sin que nadie lo eligiera (ADR-0645) y se terminaba en «Por terminar». Dejarla para después sigue a un toque, y se ve.
+  // «Crear o asociar» (Felipe 2026-12-07, cara A de `docs/maquetas/recibir-sin-aviso-2026-12/`): el paso es el botón, sin la tarjeta ni su frase. Abre primero
+  // las que se parecen («¿Esta prenda ya existe?»): si es una de ellas, se asocia; si no, desde ahí se crea.
   if (estado === "nueva" && !nuevaParaDespues) {
     return (
-      <div className="rc-tarjeta" data-tono="ahora" data-guia="recepcion.que-hacer">
-        <span className="rc-tarjeta-ic" aria-hidden>
-          <Sparkles className="h-5 w-5" />
-        </span>
-        <div className="rc-tarjeta-textos">
-          <b>Es una prenda nueva: créala</b>
-          <span>Con la prenda creada, repartes sus tallas y la llevas al stock. Así se vende hoy.</span>
-        </div>
-        <div className="rc-tarjeta-acciones">
-          <Boton type="button" peso="primario" onClick={() => onModo("ahora")}>
-            <span className="inline-flex items-center gap-2">
-              Crear la prenda
-              {flecha}
-            </span>
-          </Boton>
-          {dejar}
-        </div>
+      <div className="rc-tarjeta-acciones" data-guia="recepcion.que-hacer">
+        <Boton type="button" peso="primario" onClick={() => onModo("ahora")}>
+          <span className="inline-flex items-center gap-2">
+            Crear o asociar
+            {flecha}
+          </span>
+        </Boton>
+        {dejar}
       </div>
     );
   }
@@ -188,8 +181,9 @@ export function TarjetaDeTallas({
           <Check className="h-5 w-5" />
         </span>
         <div className="rc-tarjeta-textos">
-          <b>Repartidas las {conMiles(contadas)}</b>
-          <span>Entran al stock al cerrar, o antes si tú las llevas.</span>
+          {/* Con una sola, en singular («las 1» no se dice). */}
+          <b>{contadas === 1 ? "Repartida la que llegó" : `Repartidas las ${conMiles(contadas)}`}</b>
+          <span>{contadas === 1 ? "Entra al stock al cerrar, o antes si tú la llevas." : "Entran al stock al cerrar, o antes si tú las llevas."}</span>
           {resumen}
         </div>
         <div className="rc-tarjeta-acciones">
@@ -208,7 +202,7 @@ export function TarjetaDeTallas({
         <Grid3x3 className="h-5 w-5" />
       </span>
       <div className="rc-tarjeta-textos">
-        <b>{estado === "repartir" ? `Reparte las ${conMiles(contadas)}` : estado === "a-medias" ? `Repartidas ${conMiles(repartidas)} de ${conMiles(contadas)} · ${falta === 1 ? "falta 1" : `faltan ${conMiles(falta)}`}` : `Repartiste ${conMiles(repartidas)} y contaste ${conMiles(contadas)}`}</b>
+        <b>{estado === "repartir" ? reparteLas(contadas) : estado === "a-medias" ? `Repartidas ${conMiles(repartidas)} de ${conMiles(contadas)} (${falta === 1 ? "falta 1" : `faltan ${conMiles(falta)}`})` : `Repartiste ${conMiles(repartidas)} y contaste ${conMiles(contadas)}`}</b>
         <span>
           {estado === "repartir"
             ? "Di cuántas llegaron de cada talla y color: con eso entran al stock."

@@ -1308,6 +1308,7 @@ export function NuevoProductoForm({
               guia="nuevo.fotos-colores"
               catalogo={catalogo}
               enCurso={fotosEnCurso}
+              categoria={{ prefijo: categoria?.prefijo, familia: categoria?.familia, categoria: categoria?.nombre }}
             />
           </FilaAlta>
 

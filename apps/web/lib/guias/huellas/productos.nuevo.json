@@ -2,7 +2,7 @@
   "guia": "productos.nuevo",
   "ruta": "/productos/nuevo",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 149,
+  "total": 152,
   "controles": {
     "app/(app)/productos/nuevo/page.tsx": [
       "Volver «{RUTA_ORDENES}»",
@@ -60,7 +60,7 @@
       "Boton «{firma.motivo ?? undefined}»"
     ],
     "components/alta-producto/ElegirColores.tsx": [
-      "button «{`Agregar un color que acompaña al ${c.nombre.toLocaleLowerCase(\"es\")}»",
+      "button «{`Mezclar el ${c.nombre.toLocaleLowerCase(\"es\")}»",
       "button «{`Quitar ${c.nombre}»",
       "ComboBuscable «(sin nombre)»",
       "button «{carta ? \"Ocultar la carta\" : `Ver los ${ofrecibles.length}»",
@@ -101,13 +101,16 @@
       "button «{verMovil ? \"Ocultar\" : \"Ver\"}»",
       "Boton «{datos.siguiente ?? undefined}»"
     ],
+    "components/alta-producto/FotoQueSeAgranda.tsx": [
+      "button «{`Ver ${nombre}»",
+      "button «Cerrar la foto»"
+    ],
     "components/alta-producto/FotosAlta.tsx": [
       "button «{etiqueta}»",
       "input «(sin nombre)»",
       "button «{etiqueta}» #2"
     ],
     "components/alta-producto/FotosYColores.tsx": [
-      "button «Elegir sin foto»",
       "Boton «Es una mezcla»",
       "Boton «{segundaOpcionDelDibujo(carta)}»",
       "Boton «Multicolor»",
@@ -119,7 +122,9 @@
       "button «Cambiar»",
       "button «{suyas[0].ia.usar ? \"Usar mi foto\" : \"Usar la de IA\"}»",
       "button «{porQue === codigo ? \"Ocultar\" : \"¿Por qué?\"}»",
-      "button «Elegir sin foto» #2"
+      "SegmentoDeslizante «Cómo eliges el color»",
+      "Boton «Cancelar»",
+      "button «{etiqueta}»"
     ],
     "components/alta-producto/GrillaMuestras.tsx": [
       "button «{title}»",
@@ -192,7 +197,7 @@
     ],
     "components/alta-producto/PropuestaDePrecio.tsx": [
       "Boton «→() => proponer()»",
-      "Boton «→() => proponer()» #2",
+      "Boton «{reintento ? \"Proponer de nuevo\" : \"Proponer precio\"}»",
       "button «{yaUsada ? \"Precio puesto\" : `Usar ${soles(propuesta.precio)}»",
       "button «Pedir otra»",
       "Boton «{yaUsada ? \"Precio puesto\" : `Usar ${soles(propuesta.precio)}»",

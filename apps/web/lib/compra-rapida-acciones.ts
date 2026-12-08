@@ -2,8 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { firmar, type Firma } from "@/lib/responsable-reglas";
 import type { FirmaOmitida } from "@/lib/responsable-omitido";
 import type { ErrorDeBase } from "@/lib/ordenes-compra-acciones";
-import { fotoPrincipal } from "@/lib/inventario-reglas";
-import { leerPorTandasDeIds, tolerar } from "@/lib/resultado";
+import { leerFotosPrincipales } from "@/lib/fotos-principales";
 import {
   RPC_HABITUALES_PROVEEDOR,
   RPC_REGISTRAR_COMPRA_RAPIDA,
@@ -34,27 +33,8 @@ export async function cargarHabituales(proveedorId: string): Promise<Habitual[] 
   return leerHabituales(data);
 }
 
-/**
- * La foto principal de cada prenda del catálogo entre sus habituales, por `producto_id` (la misma regla que Existencias: `fotoPrincipal`).
- * Es un dato secundario: si no se puede leer, el mapa vuelve vacío y cada tarjeta dibuja su categoría sobre su tono (ADR-0333).
- */
-export async function cargarFotosDeHabituales(productoIds: readonly string[]): Promise<Map<string, string>> {
-  if (productoIds.length === 0) return new Map();
-  const { datos } = tolerar(
-    await leerPorTandasDeIds(productoIds, (tanda) =>
-      createClient().from("producto_fotos").select("producto_id, url, orden, es_principal").in("producto_id", tanda),
-    ),
-    "las fotos de las prendas",
-  );
-  const porProducto = new Map<string, { url: string; orden: number; es_principal: boolean }[]>();
-  for (const f of datos ?? []) porProducto.set(f.producto_id, [...(porProducto.get(f.producto_id) ?? []), f]);
-  const fotos = new Map<string, string>();
-  for (const [id, lista] of porProducto) {
-    const url = fotoPrincipal(lista);
-    if (url) fotos.set(id, url);
-  }
-  return fotos;
-}
+/** La foto principal de cada prenda del catálogo entre sus habituales, por `producto_id`: la lectura de todo el ERP (`leerFotosPrincipales`). */
+export const cargarFotosDeHabituales = leerFotosPrincipales;
 
 export async function registrarCompraRapida(
   args: {

@@ -49,6 +49,8 @@ export const RPC_PENDIENTES_SEDE = "fn_recepcion_pendientes";
 /** Escrituras. `guardar_conteo_envio` se llama con `x-espera: no`: contar una línea no tapa la pantalla. */
 export const RPC_GUARDAR_CONTEO = "guardar_conteo_envio";
 export const RPC_CERRAR_CONTEO = "cerrar_conteo_envio";
+/** El costo que se escribe al crear una prenda queda en el envío, no en el aparato (ADR-0737, `20261207224000`). También con `x-espera: no`. */
+export const RPC_ANOTAR_COSTO = "anotar_costo_al_recibir";
 /** Cambiar el precio de venta de una prenda de este envío, desde la recepción (20261024225000). */
 export const RPC_PRECIO_RECEPCION = "cambiar_precio_en_recepcion";
 /** ¿Se podría guardar este precio?, con el motivo si no: la misma regla que `cambiar_precio_en_recepcion`, sin guardar nada (`20261026180000`). Lectura. */
@@ -841,6 +843,59 @@ export const textoPisaste = (p: { contadas: number; quien: string | null }, ahor
   `${p.quien ? primerNombre(p.quien) : "Otra persona"} había puesto ${p.contadas}: quedó tu ${ahora}`;
 
 export const primerNombre = (n: string | null | undefined): string => (n ?? "").trim().split(/\s+/)[0] ?? "";
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// El costo de una prenda creada al contar (`anotar_costo_al_recibir`, ADR-0737)
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export type ArgsAnotarCosto = {
+  p_despacho_id: string;
+  p_despacho_item_id: string | null;
+  p_extra_posicion: number | null;
+  p_producto_id: string;
+  p_costo: number;
+};
+
+/**
+ * El costo que se escribió al crear una prenda, para guardarlo en el envío. La línea va como la conoce la base: la de la guía por su id, la de fuera
+ * de la guía por su posición. `null` si la línea todavía no llegó a la base o el costo no es un monto: entonces queda anotado en el aparato, como
+ * antes (`anotarCostoParaElCierre`), y el cierre lo trae de ahí.
+ */
+export function argsAnotarCosto(p: {
+  despachoId: string;
+  linea: Pick<LineaParaContar, "linea" | "conteo">;
+  productoId: string;
+  costo: number;
+}): ArgsAnotarCosto | null {
+  const item = p.linea.linea?.id ?? null;
+  const extra = item ? null : (p.linea.conteo?.extraPosicion ?? null);
+  if (item == null && extra == null) return null;
+  if (!p.productoId || !Number.isFinite(p.costo) || p.costo < 0) return null;
+  return { p_despacho_id: p.despachoId, p_despacho_item_id: item, p_extra_posicion: extra, p_producto_id: p.productoId, p_costo: Math.round(p.costo * 100) / 100 };
+}
+
+/** Los costos de una línea tal como quedaron en la base, con la versión de la línea en ese momento (anotar no la sube). */
+export type CostosAnotados = { costosPrendas: Readonly<Record<string, number>>; version: number };
+
+/** Lo que contesta `anotar_costo_al_recibir`. `null` si no se entiende: la pantalla lo toma como no guardado. */
+export function leerCostoAnotado(data: unknown): CostosAnotados | null {
+  const r = objeto(Array.isArray(data) ? data[0] : data);
+  if (!r || typeof r.version !== "number" || !Number.isInteger(r.version) || r.version < 1) return null;
+  return { costosPrendas: leerCostosPrendas(r.costos_prendas), version: r.version };
+}
+
+/**
+ * Lo anotado, encima de lo contado. Vale mientras la línea siga en la versión con que se anotó: anotar no la sube, y cuando la línea se vuelve a
+ * guardar (otro número, «Llevar al stock») o se relee, lo que trae la base ya incluye el costo. Así un costo recién anotado se ve al instante en
+ * «Llevar al stock» y en el cierre, y uno más nuevo de la base nunca queda tapado por uno viejo de la pantalla.
+ */
+export function conCostosAnotados<T extends Pick<LineaParaContar, "clave" | "conteo">>(lineas: readonly T[], anotados: Readonly<Record<string, CostosAnotados>>): T[] {
+  return lineas.map((l) => {
+    const a = anotados[l.clave];
+    if (!a || !l.conteo || l.conteo.version !== a.version) return l;
+    return { ...l, conteo: { ...l.conteo, costosPrendas: { ...l.conteo.costosPrendas, ...a.costosPrendas } } };
+  });
+}
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Cerrar (`cerrar_conteo_envio`)

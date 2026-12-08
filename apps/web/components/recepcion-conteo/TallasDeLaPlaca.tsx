@@ -40,6 +40,7 @@ export function TallasDeLaPlaca({
   onDejarSuma,
   onCrear,
   conDanadas = false,
+  agregando = false,
   soloMover = false,
 }: {
   /** `null` mientras se leen sus tallas y colores. */
@@ -58,6 +59,8 @@ export function TallasDeLaPlaca({
   onCrear: (pedida: { tallaId?: string; colorCodigo?: string }) => void;
   /** Se abrió desde «Llegó dañada»: la parte de las dañadas llega abierta y a la vista. */
   conDanadas?: boolean;
+  /** «Agregar talla o color» ya está abierto debajo de la tabla: su botón no se repite. */
+  agregando?: boolean;
   /** Vuelve de corregir la talla o el color: el total está bien, así que no se ofrece cambiar lo contado. */
   soloMover?: boolean;
 }) {
@@ -88,7 +91,7 @@ export function TallasDeLaPlaca({
       </div>
     );
   }
-  return <Reparto prenda={prenda} coloresCatalogo={coloresCatalogo} contadas={contadas} traerALaVista={traerALaVista} borrador={borrador} onCambiar={onCambiar} onDejarSuma={onDejarSuma} onCrear={onCrear} conDanadas={conDanadas} soloMover={soloMover} />;
+  return <Reparto prenda={prenda} coloresCatalogo={coloresCatalogo} contadas={contadas} traerALaVista={traerALaVista} borrador={borrador} onCambiar={onCambiar} onDejarSuma={onDejarSuma} onCrear={onCrear} conDanadas={conDanadas} agregando={agregando} soloMover={soloMover} />;
 }
 
 function Reparto({
@@ -101,6 +104,7 @@ function Reparto({
   onDejarSuma,
   onCrear,
   conDanadas,
+  agregando,
   soloMover,
 }: {
   prenda: PrendaRecepcion;
@@ -112,6 +116,7 @@ function Reparto({
   onDejarSuma: (n: number) => void;
   onCrear: (pedida: { tallaId?: string; colorCodigo?: string }) => void;
   conDanadas: boolean;
+  agregando: boolean;
   soloMover: boolean;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
@@ -190,7 +195,9 @@ function Reparto({
       {/* Cómo va el reparto, arriba y a la vista mientras se escribe. «Es otra prenda» salió a la placa, junto a lo demás que puede pasar con la prenda. */}
       <div className="rc-reparto-cabeza">
         <p className="rc-matriz-total" data-tono={cuadra ? "verde" : "ambar"} aria-live="polite">
-          <b>{conMiles(s.contado)}</b> de {conMiles(contadas)} · {cuadre.texto}
+          <b>{conMiles(s.contado)}</b>
+          <span>de {conMiles(contadas)}</span>
+          <span className="text-secundario">{cuadre.texto}</span>
           {!cuadra && <EtiquetaAhora />}
         </p>
         {idsALaVista.length > 1 && (
@@ -237,15 +244,17 @@ function Reparto({
         alSalir={salirDeLaTabla}
       />
 
-      <div className="rc-matriz-pie" data-pie-tabla>
-        {/* Un botón, no dos combos: abre la hoja con todas las tallas y todos los colores a la vista. */}
-        <Boton type="button" peso="fantasma" onClick={() => onCrear({})}>
-          <span className="inline-flex items-center gap-2">
-            <Plus aria-hidden className="h-4 w-4 shrink-0" />
-            Agregar talla o color
-          </span>
-        </Boton>
-      </div>
+      {!agregando && (
+        <div className="rc-matriz-pie" data-pie-tabla>
+          {/* Un botón, no dos combos: abre debajo de la tabla todas las tallas y todos los colores a la vista. */}
+          <Boton type="button" peso="fantasma" onClick={() => onCrear({})}>
+            <span className="inline-flex items-center gap-2">
+              <Plus aria-hidden className="h-4 w-4 shrink-0" />
+              Agregar talla o color
+            </span>
+          </Boton>
+        </div>
+      )}
       {s.invalidas > 0 && <p className="text-sm text-ambar">Las cantidades son números enteros, de 0 a 9999.</p>}
       {(cuadre.estado === "faltan" || cuadre.estado === "sobran") &&
         (soloMover ? (

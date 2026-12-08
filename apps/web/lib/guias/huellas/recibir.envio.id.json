@@ -2,7 +2,7 @@
   "guia": "recibir.envio.id",
   "ruta": "/recibir/envio/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 345,
+  "total": 353,
   "controles": {
     "app/(app)/recibir/envio/[id]/page.tsx": [
       "Volver «/recibir»",
@@ -27,7 +27,7 @@
       "Boton «{(bloqueo ?? firma.motivo) ?? undefined}»"
     ],
     "components/alta-producto/ElegirColores.tsx": [
-      "button «{`Agregar un color que acompaña al ${c.nombre.toLocaleLowerCase(\"es\")}»",
+      "button «{`Mezclar el ${c.nombre.toLocaleLowerCase(\"es\")}»",
       "button «{`Quitar ${c.nombre}»",
       "ComboBuscable «(sin nombre)»",
       "button «{carta ? \"Ocultar la carta\" : `Ver los ${ofrecibles.length}»",
@@ -54,13 +54,16 @@
       "button «Cancelar»",
       "Boton «{nuevas.length > 0 ? (firma.motivo ?? undefined) : undefined}»"
     ],
+    "components/alta-producto/FotoQueSeAgranda.tsx": [
+      "button «{`Ver ${nombre}»",
+      "button «Cerrar la foto»"
+    ],
     "components/alta-producto/FotosAlta.tsx": [
       "button «{etiqueta}»",
       "input «(sin nombre)»",
       "button «{etiqueta}» #2"
     ],
     "components/alta-producto/FotosYColores.tsx": [
-      "button «Elegir sin foto»",
       "Boton «Es una mezcla»",
       "Boton «{segundaOpcionDelDibujo(carta)}»",
       "Boton «Multicolor»",
@@ -72,7 +75,9 @@
       "button «Cambiar»",
       "button «{suyas[0].ia.usar ? \"Usar mi foto\" : \"Usar la de IA\"}»",
       "button «{porQue === codigo ? \"Ocultar\" : \"¿Por qué?\"}»",
-      "button «Elegir sin foto» #2"
+      "SegmentoDeslizante «Cómo eliges el color»",
+      "Boton «Cancelar»",
+      "button «{etiqueta}»"
     ],
     "components/alta-producto/GrillaMuestras.tsx": [
       "button «{title}»",
@@ -106,7 +111,7 @@
     ],
     "components/alta-producto/PropuestaDePrecio.tsx": [
       "Boton «→() => proponer()»",
-      "Boton «→() => proponer()» #2",
+      "Boton «{reintento ? \"Proponer de nuevo\" : \"Proponer precio\"}»",
       "button «{yaUsada ? \"Precio puesto\" : `Usar ${soles(propuesta.precio)}»",
       "button «Pedir otra»",
       "Boton «{yaUsada ? \"Precio puesto\" : `Usar ${soles(propuesta.precio)}»",
@@ -151,9 +156,10 @@
       "button «{cat && <MiniaturaPrenda fotoUrl={foto}»",
       "button «recepcion.llegaron»",
       "button «{`Quitar ${m.nombre}»",
-      "button «{cat && <MiniaturaPrenda fotoUrl={null}»",
+      "button «→() => setAbierta((a) => !a)»",
       "button «Corregir»",
       "Link «Ajustar stock»",
+      "BotonImprimir «(sin nombre)»",
       "button «{nombre}»",
       "button «{i === 0 ? \"recepcion.agregar-modelo\" : undefined}»",
       "button «{`Quitar ${nombre}»",
@@ -266,13 +272,13 @@
       "button «{listaAbierta ? undefined : \"recepcion.lista-abrir\"}» #2"
     ],
     "components/recepcion-conteo/LlevarAlStock.tsx": [
-      "Boton «{parcial ? `Llevar ${unidades.toLocaleString(\"es-PE\")}»",
+      "Boton «{`Llevar ${unidades.toLocaleString(\"es-PE\")}»",
+      "button «Cambiar»",
+      "button «Listo»",
       "ComboResponsable «{responsable}»",
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? \"Entra al stock sin imprimir las etiquetas\"}»",
       "Boton «{guia.frase ?? \"Entra al stock y manda sus etiquetas a la impresora\"}»",
-      "BotonEditar «Corregir»",
-      "BotonImprimir «Imprimir etiquetas»",
       "button «Reintentar»",
       "BotonImprimir «→() => setPedida(true)»",
       "BotonEnlace «Bajar al piso»",
@@ -330,6 +336,8 @@
       "ComboResponsable «{responsable}»"
     ],
     "components/recepcion-conteo/PlacaDelModelo.tsx": [
+      "Volver «(sin nombre)»",
+      "button «Siguiente»",
       "button «Llegaron las»",
       "button «+»",
       "button «+» #2",
@@ -338,10 +346,10 @@
       "button «Reintentar»",
       "button «{`Ver lo que anotó Compras de ${nombreDeParada(parada)}»",
       "button «Ver lo que anotó Compras»",
-      "input «Foto de la prenda»",
-      "button «recepcion.foto-celular»",
       "LapizEditar «{`el nombre de ${modelo.nombre}»",
       "LapizEditar «{`la categoría y la marca de ${modelo?.nombre ?? \"este modelo\"}»",
+      "input «Foto de la prenda»",
+      "button «recepcion.foto-celular»",
       "Boton «Decir qué es»",
       "Boton «Llegó dañada»",
       "Boton «Es otra prenda»",
@@ -412,7 +420,7 @@
     ],
     "components/recepcion-conteo/TarjetaDeTallas.tsx": [
       "button «Dejar para después»",
-      "Boton «Crear la prenda»",
+      "Boton «Crear o asociar»",
       "Boton «Crearla ahora»",
       "Boton «recepcion.abrir-tallas»",
       "Boton «recepcion.abrir-tallas» #2",
@@ -423,9 +431,10 @@
       "CampoSelect «Categoría»",
       "CampoSelect «Marca»",
       "ComboResponsable «{responsable}»",
-      "Boton «No, es otra»",
+      "button «No, es otra»",
+      "Boton «Cancelar»",
       "Boton «Sí, es esta»",
-      "Boton «No está, crearla como nueva»"
+      "Boton «Crear como nueva»"
     ],
     "components/recepcion-envio/BloquePrenda.tsx": [
       "Boton «+ talla o color»",
@@ -438,7 +447,7 @@
       "BotonEnlace «{a.texto}»"
     ],
     "components/recepcion-envio/ElegirPrendaExistente.tsx": [
-      "button «Ver ficha»",
+      "button «Ver la ficha de»",
       "a «Ver el catálogo»",
       "button «→() => onElegir(p)»"
     ],
@@ -461,13 +470,16 @@
       "BotonEnlace «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ],
+    "components/recepcion-envio/FotoContada.tsx": [
+      "button «Cambiarla en Fotos y colores»"
+    ],
     "components/recepcion-envio/HojaPrenda.tsx": [
       "ComboResponsable «{responsable}»",
       "Boton «Usar esa prenda»",
       "Boton «Es otra: crearla igual»",
       "CampoTexto «Detalle»",
       "button «Usar ese nombre»",
-      "CampoMonto «Costo»",
+      "CampoMonto «{guia.etiqueta(\"prenda-costo\", \"Costo\")}»",
       "CampoMonto «{guia.etiqueta(\"prenda-precio\", \"Precio de venta\")}»",
       "button «{`Llega a tu objetivo de ${sugerido.margen}»",
       "Volver «→() => irAPaso(paso - 1)»",

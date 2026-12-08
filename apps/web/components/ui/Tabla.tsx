@@ -61,8 +61,8 @@ export const TABLA = {
   encabezado: "encabezado-tabla-cayla gap-x-4 px-5 py-2",
   titulo: "text-xs font-normal text-taupe",
   fila: "fila-cayla gap-x-4 gap-y-1 px-5 py-3",
-  /** El renglón de pie (cuántas se muestran, exportar, paginar). */
-  pie: "px-5 py-2.5 text-xs text-taupe",
+  /** El renglón de pie (cuántas se muestran, exportar, paginar). A 14 px desde el 2026-12-07 (Felipe; ADR-0691: «Mostrando 1–20 de 84» se lee). */
+  pie: "px-5 py-2.5 text-detalle text-secundario",
   // Sin resultados: ya no hay una clase aquí. Un vacío es <Vacio tamano="chico"> (ADR-0358, ronda 5).
 } as const;
 

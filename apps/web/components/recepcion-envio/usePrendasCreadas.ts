@@ -24,6 +24,8 @@ export function usePrendasCreadas(productoIds: readonly string[], desde: string 
   }, [clave, desde]);
   return {
     anteriorDe: (categoriaId: string): PrendaAnterior | null => anteriorDeLaCategoria(creadas, categoriaId),
+    /** ¿Esta prenda nació en este envío? Entonces no es «Reposición» (Formidable 2026-12-07, cambio 2). */
+    creadaAqui: (productoId: string): boolean => creadas.some((c) => c.productoId === productoId),
     recordar: (p: PrendaAnterior) => setCreadas((ya) => [...ya, { ...p, creadaEn: new Date().toISOString() }]),
   };
 }

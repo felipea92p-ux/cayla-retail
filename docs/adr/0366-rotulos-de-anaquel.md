@@ -161,3 +161,10 @@ entra entero, sin tocar la marca, en la tira y en la hoja de impresión, uno por
 
 - Anaqueles como lugar del sistema (código A-01, «está en A-03» en Buscar): decisión de Felipe para después.
 - Un texto libre en el rótulo («Anaquel 3»): sin esa línea, el rótulo dice qué hay, no dónde está.
+
+## Actualización 2026-12-07 — El rótulo sale con las etiquetas de precio
+
+Felipe, al recibir mercadería: en Etiquetas de precio, «Imprimir rótulo de la prenda» (un `<Interruptor>`, sin línea debajo) suma **un
+rótulo por modelo, justo antes de sus etiquetas, en la misma impresión**, para pegar el letrero del anaquel sin ir a Rótulos. Es el mismo
+`RotuloAnaquel` y el mismo papel de 62 × 40,1 mm. Arranca **apagado** y cada aparato recuerda lo último (`useImprimirRotulo`,
+`components/impresion/HojaEtiquetasPrecio.tsx`). Lo hereda la impresión que sale desde Recibir.

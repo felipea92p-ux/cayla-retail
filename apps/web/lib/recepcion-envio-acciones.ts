@@ -17,10 +17,14 @@ import {
   leerParecidasParaRecibir,
   RPC_RECIBIR_DESPACHO,
   RPC_RECIBIR_SIN_ENVIO,
+  RPC_ANOTAR_FOTOS,
+  leerFotosAnotadas,
+  type ArgsAnotarFotos,
   type ArgsPrepararPrenda,
   type DetalleEnvio,
   type ArgsRecibirDespacho,
   leerFichaParaRecibir,
+  fotoDeCadaColor,
   type FichaParaRecibir,
   type PrendaRecepcion,
   type ResultadoApertura,
@@ -62,6 +66,20 @@ export async function prepararPrendaAlRecibir(
   return { prenda: error ? null : leerPrendaPreparada(data, previa), error: error ?? null };
 }
 
+/**
+ * Las fotos de la prenda que se recibe (`anotar_fotos_al_recibir`, ADR-0737): la base las anota en la prenda con quien recibe, aunque no edite
+ * el catálogo. Va pedido por pedido (`pedidosDeFotos`, de a 20) y para en el primero que falla; un reintento no repite las que ya entraron.
+ */
+export async function anotarFotosAlRecibir(pedidos: readonly ArgsAnotarFotos[], firma: Firma | null): Promise<{ anotadas: number; error: ErrorDeBase }> {
+  let anotadas = 0;
+  for (const args of pedidos) {
+    const { data, error } = (await firmar(createClient().rpc(RPC_ANOTAR_FOTOS as never, args as never), firma)) as Respuesta;
+    if (error) return { anotadas, error };
+    anotadas += leerFotosAnotadas(data);
+  }
+  return { anotadas, error: null };
+}
+
 /** Cierra la recepción (`recibir_despacho`): el stock entra, el costo se promedia y el envío queda cerrado. */
 export async function recibirDespacho(args: ArgsRecibirDespacho, firma: Firma | null, dueno: string | null = null): Promise<{ resultado: ResultadoRecepcion | null; error: ErrorDeBase }> {
   // `dueno` (ADR-0542): de quién es lo que entra, donde operan dos empresas (Lima); `x-dueno` lo lee el disparador de movimientos.
@@ -86,6 +104,13 @@ export async function leerFichaDePrenda(productoId: string): Promise<FichaParaRe
     .eq("id", productoId)
     .maybeSingle();
   return error ? null : leerFichaParaRecibir(data);
+}
+
+/** La foto que la prenda ya tiene de cada color (código → dirección), para verla junto a su color al sumarle tallas o colores. Es lectura y
+ *  puede faltar: sin respuesta, cada color se dibuja con su ícono, como una prenda sin foto. */
+export async function leerFotosPorColor(productoId: string): Promise<Map<string, string>> {
+  const { data, error } = await createClient().from("producto_fotos").select("url, color_codigo, orden, es_principal").eq("producto_id", productoId).not("color_codigo", "is", null);
+  return error ? new Map() : fotoDeCadaColor(data);
 }
 
 /** La última vez que llegó cada prenda de la categoría desde esos proveedores (`fn_recibidas_del_proveedor`): la galería pone eso primero.

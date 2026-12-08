@@ -90,7 +90,7 @@ export function FaltanDelPaso<T extends CampoDeGuia>({ faltan, ahora, onIr, rotu
         </button>
       ))}
       {aLaVista.length < faltan.length && <span>y {faltan.length - aLaVista.length} más</span>}
-      {soloSugeridas && <span>· puedes seguir así</span>}
+      {soloSugeridas && <span>(puedes seguir así)</span>}
     </div>
   );
 }

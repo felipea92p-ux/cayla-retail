@@ -15,7 +15,10 @@ import { avisar } from "@/components/ui/Avisos";
 import { EtiquetaPrecio } from "@/components/EtiquetaPrecio";
 import { BotonGuiaImpresion } from "@/components/GuiaImpresion";
 import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/useImpresionBrother";
-import { guardarModoDeEtiquetas, HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado, type ModoDeEtiquetas } from "@/components/impresion/HojaEtiquetasPrecio";
+import { guardarModoDeEtiquetas, HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado, useImprimirRotulo, type ModoDeEtiquetas } from "@/components/impresion/HojaEtiquetasPrecio";
+import { RotuloAnaquel } from "@/components/RotuloAnaquel";
+import { useMedirNombre } from "@/components/rotulos/useMedirNombre";
+import { armarRotulos, type ModeloRotulo, type Rotulo } from "@/lib/rotulos-reglas";
 import { soles } from "@/lib/compras-reglas";
 import { useContar } from "@/lib/useContar";
 import {
@@ -26,6 +29,7 @@ import {
   expandir,
   MAX_POR_PRENDA,
   nombreDeFila,
+  rolloConRotulos,
   sinDescuento,
   type Encabezado as TextosPantalla,
   type EtiquetaPrecio as DatosEtiqueta,
@@ -92,6 +96,7 @@ export function ImprimirEtiquetasPrecio({
   impreso,
   volver,
   sede,
+  modelos = [],
 }: {
   encabezado: TextosPantalla;
   etiquetas: DatosEtiqueta[];
@@ -101,6 +106,8 @@ export function ImprimirEtiquetasPrecio({
   volver: { href: string; a: string };
   /** La sede de la línea de arriba de la cabecera (donde se imprime). */
   sede: string;
+  /** Lo que dice el rótulo de cada modelo (`modelosDelRotulo`), para «Imprimir rótulo de la prenda». */
+  modelos?: ModeloRotulo[];
 }) {
   const [cantidades, setCantidades] = useState<Record<string, string>>(() => Object.fromEntries(delServidor.map((e) => [e.varianteId, String(e.cantidad)])));
   const escrita = useCantidadEscrita(CUANTAS_ETIQUETAS);
@@ -114,6 +121,12 @@ export function ImprimirEtiquetasPrecio({
   const insignias = useMemo(() => insigniasEnLaLista(delServidor), [delServidor]);
   const etiquetas = useMemo(() => (sinElDescuento ? delServidor.map(sinDescuento) : delServidor), [delServidor, sinElDescuento]);
   const columnas = useMemo(() => columnasDe(sinElDescuento), [sinElDescuento]);
+  // «Imprimir rótulo de la prenda» (Felipe 2026-12-07): un rótulo por modelo, justo antes de sus etiquetas y en la misma impresión, para
+  // pegar el letrero del anaquel sin ir a Rótulos. Apagado de fábrica y recordado en esta computadora.
+  const [conRotulo, setConRotulo] = useImprimirRotulo();
+  const rotulos = useMemo(() => new Map<string, Rotulo>(modelos.map((m) => [m.productoId, armarRotulos([m], false)[0]])), [modelos]);
+  const rotuloDe = conRotulo ? (id: string) => rotulos.get(id) ?? null : null;
+  const medir = useMedirNombre();
   // Las filas sacadas con el tacho, en el orden en que salieron (el «Deshacer» del aviso devuelve la suya). `saliendo`: las que
   // están haciendo su animación de salida; durante esos 320 ms siguen en la tabla, pero ya no se imprimen.
   const [quitadas, setQuitadas] = useState<string[]>([]);
@@ -146,6 +159,9 @@ export function ImprimirEtiquetasPrecio({
   const numeros = useMemo(() => Object.fromEntries(etiquetas.map((e) => [e.varianteId, cantidadDeTexto(cantidades[e.varianteId] ?? String(e.cantidad))])), [etiquetas, cantidades]);
   const hoja = useMemo(() => expandir(seImprimen, numeros), [seImprimen, numeros]);
   const total = hoja.length;
+  // Los rótulos que salen: uno por cada modelo que todavía tiene etiquetas por imprimir.
+  const rotulosQueSalen = rolloConRotulos(hoja, rotuloDe).filter((p) => p.rotulo).length;
+  const yRotulos = rotulosQueSalen > 0 ? ` y ${plural(rotulosQueSalen, "rótulo", "rótulos")}` : "";
   const grupos = useMemo(() => agruparPorPrenda(enLista), [enLista]);
   const visibles = enLista.filter((e) => (numeros[e.varianteId] ?? 0) > 0);
   const totalContado = Math.round(useContar(total, 450));
@@ -225,8 +241,12 @@ export function ImprimirEtiquetasPrecio({
           <>
             <span aria-hidden>
               Imprimir <span className="etq-total tabular-nums">{totalContado}</span> {totalContado === 1 ? "etiqueta" : "etiquetas"}
+              {yRotulos}
             </span>
-            <span className="sr-only">Imprimir {plural(total, "etiqueta", "etiquetas")}</span>
+            <span className="sr-only">
+              Imprimir {plural(total, "etiqueta", "etiquetas")}
+              {yRotulos}
+            </span>
           </>
         )}
       </BotonImprimir>
@@ -256,25 +276,34 @@ export function ImprimirEtiquetasPrecio({
       <section aria-label="Vista previa" className="etq-previa space-y-3 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:rounded-xl xl:border xl:border-sand xl:bg-papel xl:p-4">
         <p className="text-sm text-taupe">Así salen, a tamaño real (una de cada prenda):</p>
         <div className="flex flex-wrap gap-4">
-          {visibles.map((e, i) => (
-            <figure
-              key={e.varianteId}
-              className="etq-tarjeta space-y-1.5"
-              data-saliendo={saliendo.has(e.varianteId) || undefined}
-              style={primeraVez ? ({ ["--i" as string]: Math.min(i, 8) } as CSSProperties) : undefined}
-            >
-              <div className="ring-1 ring-sand">
-                <EtiquetaPrecio etiqueta={e} impreso={impreso} />
-              </div>
-              {/* La misma cápsula que la fila de la tabla: así se empareja cada etiqueta con su fila sin leer. */}
-              <figcaption className="flex items-center justify-center gap-1.5 text-xs text-taupe tabular-nums">
-                {e.color && <CapsulaColor fondo={e.colorMuestra ?? null} compacta />}
-                <span>
-                  × <NumeroQueSalta valor={numeros[e.varianteId] ?? 0} />
-                </span>
-              </figcaption>
-            </figure>
-          ))}
+          {/* Con el rótulo prendido, cada modelo empieza con su rótulo, como sale en el rollo. */}
+          {rolloConRotulos(visibles, rotuloDe).map((p, i) => {
+            const estilo = primeraVez ? ({ ["--i" as string]: Math.min(i, 8) } as CSSProperties) : undefined;
+            if (p.rotulo) {
+              return (
+                <figure key={`rotulo:${p.rotulo.clave}`} className="etq-tarjeta" style={estilo}>
+                  <div className="ring-1 ring-sand">
+                    <RotuloAnaquel rotulo={p.rotulo} medir={medir} />
+                  </div>
+                </figure>
+              );
+            }
+            const e = p.etiqueta;
+            return (
+              <figure key={e.varianteId} className="etq-tarjeta space-y-1.5" data-saliendo={saliendo.has(e.varianteId) || undefined} style={estilo}>
+                <div className="ring-1 ring-sand">
+                  <EtiquetaPrecio etiqueta={e} impreso={impreso} />
+                </div>
+                {/* La misma cápsula que la fila de la tabla: así se empareja cada etiqueta con su fila sin leer. */}
+                <figcaption className="flex items-center justify-center gap-1.5 text-xs text-secundario tabular-nums">
+                  {e.color && <CapsulaColor fondo={e.colorMuestra ?? null} compacta />}
+                  <span>
+                    × <NumeroQueSalta valor={numeros[e.varianteId] ?? 0} />
+                  </span>
+                </figcaption>
+              </figure>
+            );
+          })}
         </div>
       </section>
     ) : null;
@@ -297,14 +326,19 @@ export function ImprimirEtiquetasPrecio({
           {sinCodigo.length > 0 && <AvisoSinCodigo prendas={sinCodigo} />}
           {avisoMac && <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />}
 
-          {(campanas.length > 0 || insignias.length > 0) && (
-            <div className="rounded-xl border border-sand bg-papel px-5 py-3.5">
-              <Interruptor
-                activo={sinElDescuento}
-                onActivo={setSinElDescuento}
-                etiqueta={<b className="font-semibold text-tinta">Imprimir sin el descuento</b>}
-                pie={pieDelInterruptor(sinElDescuento, campanas, insignias)}
-              />
+          {/* Cómo sale el papel, en un bloque de vidrio (no en papel sólido, ADR-0596): el rótulo siempre que haya modelos; «sin el
+              descuento», solo con una campaña o su insignia en la lista. */}
+          {(rotulos.size > 0 || campanas.length > 0 || insignias.length > 0) && (
+            <div className="vd-placa space-y-3 rounded-campo px-5 py-3.5">
+              {rotulos.size > 0 && <Interruptor activo={conRotulo} onActivo={setConRotulo} etiqueta={<b className="font-semibold text-tinta">Imprimir rótulo de la prenda</b>} />}
+              {(campanas.length > 0 || insignias.length > 0) && (
+                <Interruptor
+                  activo={sinElDescuento}
+                  onActivo={setSinElDescuento}
+                  etiqueta={<b className="font-semibold text-tinta">Imprimir sin el descuento</b>}
+                  pie={pieDelInterruptor(sinElDescuento, campanas, insignias)}
+                />
+              )}
             </div>
           )}
 
@@ -348,8 +382,12 @@ export function ImprimirEtiquetasPrecio({
             ))}
             <div className={`${TABLA.pie} flex flex-wrap items-center justify-between gap-x-4 gap-y-1`}>
               <span>
-                Se {total === 1 ? "imprime" : "imprimen"}{" "}
-                <b className="font-semibold text-tinta tabular-nums">{plural(totalContado, "etiqueta", "etiquetas")}</b> de 40,1 × 62 mm.
+                Se {total + rotulosQueSalen === 1 ? "imprime" : "imprimen"}{" "}
+                <b className="font-semibold text-tinta tabular-nums">
+                  {plural(totalContado, "etiqueta", "etiquetas")}
+                  {yRotulos}
+                </b>{" "}
+                de 40,1 × 62 mm.
               </span>
               {quitadas.length > 0 && grupos.length > 0 && (
                 <button type="button" className="etq-reponer inline-flex items-center gap-1.5 text-taupe transition-colors hover:text-tinta" onClick={() => devolver(quitadas)}>
@@ -398,7 +436,7 @@ export function ImprimirEtiquetasPrecio({
         {vistaPrevia && <div className="hidden xl:block">{vistaPrevia}</div>}
       </div>
 
-      {montado && <HojaEtiquetasPrecio hoja={hoja} impreso={impreso} modo={modo} />}
+      {montado && <HojaEtiquetasPrecio hoja={hoja} impreso={impreso} modo={modo} rotulos={conRotulo ? rotulos : undefined} />}
     </div>
   );
 }

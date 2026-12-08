@@ -32,7 +32,9 @@
      baja cada botón a su propia fila a todo el ancho, lo mismo que hace a mano `pie-acciones-ancho`. (Un tope de ancho aquí no serviría:
      `min-width` le gana a `max-width`. Una etiqueta más ancha que la hoja entera la desbordaría: esa se acorta en su texto.) */
   .pie-acciones > :is(button, a):not([data-pieza="volver"]) { flex: 1 1 0; min-width: max-content; }
-  .pie-acciones > :is(.pie-acciones-izq, .mr-auto) { order: 1; flex-basis: 100%; margin-right: 0; }
+  /* Lo que borra baja a su fila. La flecha «Volver» de un paso a paso (`<Volver className="mr-auto">`, Crear la prenda de Recibir) no borra:
+     conserva su círculo a la izquierda de la fila, como en escritorio (sin esto se estiraba de borde a borde, debajo de los botones). */
+  .pie-acciones > :is(.pie-acciones-izq, .mr-auto):not([data-pieza="volver"]) { order: 1; flex-basis: 100%; margin-right: 0; }
   /* Un botón de etiqueta larga («Registrar pago de S/ 5,133.60») no cabe en media fila y quedaba de 34 px: `pie-acciones-ancho` lo deja
      en su propia fila a todo el ancho, y «Cancelar» (que va antes) queda arriba, también a todo el ancho. Va después de la regla de las
      mitades y con su misma especificidad para ganarle. Una nota al lado de los botones lleva `max-sm:basis-full`, para tener su fila. */

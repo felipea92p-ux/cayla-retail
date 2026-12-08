@@ -1,6 +1,6 @@
 {
-  "leido_en": "2026-12-04T17:55:10.622924+00:00",
-  "funciones_en_produccion": 2327,
+  "leido_en": "2026-12-08T14:00:06.421655+00:00",
+  "funciones_en_produccion": 2334,
   "tablas": [
     {
       "esquema": "retail",
@@ -56,7 +56,7 @@
       "tabla": "actividad",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 12355,
+      "filas_estimadas": 13030,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -640,7 +640,7 @@
       "tabla": "ajustes_inventario_intentos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1041,
+      "filas_estimadas": 1059,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -1122,7 +1122,7 @@
       "tabla": "asistente_informes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5,
+      "filas_estimadas": 6,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2101,7 +2101,7 @@
       "tabla": "bajada_piso_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5159,
+      "filas_estimadas": 5372,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2197,7 +2197,7 @@
       "tabla": "bajadas_en_mano",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 37,
+      "filas_estimadas": 45,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2260,7 +2260,7 @@
       "tabla": "bajadas_piso",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1682,
+      "filas_estimadas": 1727,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -3692,7 +3692,7 @@
       "tabla": "caja_movimientos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 553,
+      "filas_estimadas": 586,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -3877,7 +3877,7 @@
       "tabla": "caja_traslados",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 104,
+      "filas_estimadas": 111,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -4036,7 +4036,7 @@
       "tabla": "cajas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 169,
+      "filas_estimadas": 178,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -4298,7 +4298,7 @@
       "tabla": "cambio_notas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4,
+      "filas_estimadas": 5,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -4555,7 +4555,7 @@
       "tabla": "cambios",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 35,
+      "filas_estimadas": 38,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -6893,7 +6893,7 @@
       "tabla": "categoria_patrones",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 151,
+      "filas_estimadas": 153,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -7054,7 +7054,7 @@
       "tabla": "categoria_tejidos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 269,
+      "filas_estimadas": 280,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -7536,7 +7536,7 @@
       "tabla": "clientas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 77,
+      "filas_estimadas": 78,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -9028,7 +9028,7 @@
       "tabla": "club_intentos_registro",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 12,
+      "filas_estimadas": 5,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -10095,7 +10095,7 @@
       "tabla": "codigos_barras",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5134,
+      "filas_estimadas": 5396,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -10935,7 +10935,7 @@
       "tabla": "colores",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 205,
+      "filas_estimadas": 261,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -15517,7 +15517,7 @@
       "tabla": "comprobantes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3767,
+      "filas_estimadas": 4018,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -17332,7 +17332,7 @@
       "tabla": "configuracion_historial",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 189,
+      "filas_estimadas": 190,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -18188,7 +18188,7 @@
       "tabla": "costo_historial",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1357,
+      "filas_estimadas": 1666,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -19343,7 +19343,7 @@
       "tabla": "cuentas_web",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 19,
+      "filas_estimadas": 20,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -19777,7 +19777,7 @@
       "tabla": "cuentas_web_pendientes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 2,
+      "filas_estimadas": 1,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -20291,7 +20291,7 @@
       "tabla": "despacho_conteos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 287,
+      "filas_estimadas": 325,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -20420,6 +20420,15 @@
           "por_defecto": "'{}'::jsonb",
           "generada": false,
           "comentario": null
+        },
+        {
+          "nombre": "costos_reemplazados",
+          "orden": 15,
+          "tipo": "jsonb",
+          "acepta_vacio": false,
+          "por_defecto": "'{}'::jsonb",
+          "generada": false,
+          "comentario": null
         }
       ],
       "candados": [
@@ -20447,6 +20456,11 @@
           "nombre": "despacho_conteos_costos_prendas_objeto",
           "clase": "regla",
           "definicion": "CHECK ((jsonb_typeof(costos_prendas) = 'object'::text))"
+        },
+        {
+          "nombre": "despacho_conteos_costos_reemplazados_objeto",
+          "clase": "regla",
+          "definicion": "CHECK ((jsonb_typeof(costos_reemplazados) = 'object'::text))"
         },
         {
           "nombre": "despacho_conteos_cuadra",
@@ -21473,7 +21487,7 @@
       "tabla": "despacho_recibidos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1298,
+      "filas_estimadas": 1574,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -21774,7 +21788,7 @@
       "tabla": "despacho_salidas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 201,
+      "filas_estimadas": 259,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -22170,7 +22184,7 @@
       "tabla": "despachos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 39,
+      "filas_estimadas": 41,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -22496,7 +22510,7 @@
       "tabla": "despachos_sin_aviso",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 22,
+      "filas_estimadas": 24,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -24455,7 +24469,7 @@
       "tabla": "espacio_piso",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1116,
+      "filas_estimadas": 1257,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -24569,7 +24583,7 @@
       "tabla": "esperas_web",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3,
+      "filas_estimadas": 6,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -25581,7 +25595,7 @@
       "tabla": "foto_recortes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 889,
+      "filas_estimadas": 901,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -25732,7 +25746,7 @@
       "tabla": "fotos_por_qr",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5,
+      "filas_estimadas": 6,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -25887,7 +25901,7 @@
       "tabla": "fotos_por_qr_archivos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3,
+      "filas_estimadas": 4,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -27020,7 +27034,7 @@
       "tabla": "gastos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 752,
+      "filas_estimadas": 783,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -28686,7 +28700,7 @@
       "tabla": "guias_vistas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 345,
+      "filas_estimadas": 349,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -28753,7 +28767,7 @@
       "tabla": "historial_producto_cambios",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 12970,
+      "filas_estimadas": 13344,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -29517,7 +29531,7 @@
       "tabla": "impresiones",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 110,
+      "filas_estimadas": 161,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -30475,7 +30489,7 @@
       "tabla": "intentos_con_token",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4957,
+      "filas_estimadas": 5343,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -30852,7 +30866,7 @@
       "tabla": "invariantes_corridas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 770,
+      "filas_estimadas": 890,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -31227,7 +31241,7 @@
       "tabla": "lotes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 214,
+      "filas_estimadas": 256,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -31398,7 +31412,7 @@
       "tabla": "marca_proveedores",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 137,
+      "filas_estimadas": 140,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -31474,7 +31488,7 @@
       "tabla": "marcas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 128,
+      "filas_estimadas": 131,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -32326,7 +32340,7 @@
       "tabla": "movimientos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 17200,
+      "filas_estimadas": 18281,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -32677,7 +32691,7 @@
       "tabla": "movimientos_dinero",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 314,
+      "filas_estimadas": 321,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -33267,7 +33281,7 @@
       "tabla": "movimientos_internos_intentos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 762,
+      "filas_estimadas": 833,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -41253,7 +41267,7 @@
       "tabla": "precio_propuestas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 149,
+      "filas_estimadas": 196,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -41761,7 +41775,7 @@
       "tabla": "precios_sede_prenda",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 106,
+      "filas_estimadas": 112,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -41930,7 +41944,7 @@
       "tabla": "precios_sede_variante",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 120,
+      "filas_estimadas": 133,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -42152,7 +42166,7 @@
       "tabla": "prendas_danadas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 39,
+      "filas_estimadas": 40,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -43009,7 +43023,7 @@
       "tabla": "prendas_por_regularizar",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1625,
+      "filas_estimadas": 1658,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -46609,7 +46623,7 @@
       "tabla": "producto_fotos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1848,
+      "filas_estimadas": 1895,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -46870,7 +46884,7 @@
       "tabla": "producto_origen",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 758,
+      "filas_estimadas": 808,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -47042,7 +47056,7 @@
       "tabla": "producto_rasgos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1,
+      "filas_estimadas": 5,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -47195,7 +47209,7 @@
       "tabla": "productos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 759,
+      "filas_estimadas": 809,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -50093,7 +50107,7 @@
       "tabla": "rendimiento_corridas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 499,
+      "filas_estimadas": 591,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -50192,7 +50206,7 @@
       "tabla": "rendimiento_estado",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1112,
+      "filas_estimadas": 1126,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -50317,7 +50331,7 @@
       "tabla": "rendimiento_fotos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 51429,
+      "filas_estimadas": 60453,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -51482,7 +51496,7 @@
       "tabla": "separacion_abonos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4,
+      "filas_estimadas": 5,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -52656,7 +52670,7 @@
       "tabla": "separacion_pagos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 29,
+      "filas_estimadas": 30,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -54558,7 +54572,7 @@
       "tabla": "stock",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 8039,
+      "filas_estimadas": 8404,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -54680,7 +54694,7 @@
       "tabla": "stock_dueno",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 99,
+      "filas_estimadas": 128,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -55785,7 +55799,7 @@
       "tabla": "tickets_compartidos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4,
+      "filas_estimadas": 5,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -56370,7 +56384,7 @@
       "tabla": "trafico_web",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 8435,
+      "filas_estimadas": 9210,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58301,7 +58315,7 @@
       "tabla": "variante_etiquetas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 2062,
+      "filas_estimadas": 2064,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58377,7 +58391,7 @@
       "tabla": "variantes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5070,
+      "filas_estimadas": 5329,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58592,7 +58606,7 @@
       "tabla": "variantes_nacidas_al_recibir",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 779,
+      "filas_estimadas": 979,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58673,7 +58687,7 @@
       "tabla": "venta_anulacion_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 17,
+      "filas_estimadas": 21,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58790,7 +58804,7 @@
       "tabla": "venta_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 6023,
+      "filas_estimadas": 6452,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -59148,7 +59162,7 @@
       "tabla": "venta_pagos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3869,
+      "filas_estimadas": 4124,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -59435,7 +59449,7 @@
       "tabla": "ventas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 3754,
+      "filas_estimadas": 4003,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -60272,7 +60286,7 @@
       "tabla": "vitrina_productos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 689,
+      "filas_estimadas": 739,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [

@@ -42,7 +42,7 @@
       "Boton «{(bloqueo ?? firma.motivo) ?? undefined}»"
     ],
     "components/alta-producto/ElegirColores.tsx": [
-      "button «{`Agregar un color que acompaña al ${c.nombre.toLocaleLowerCase(\"es\")}»",
+      "button «{`Mezclar el ${c.nombre.toLocaleLowerCase(\"es\")}»",
       "button «{`Quitar ${c.nombre}»",
       "ComboBuscable «(sin nombre)»",
       "button «{carta ? \"Ocultar la carta\" : `Ver los ${ofrecibles.length}»",

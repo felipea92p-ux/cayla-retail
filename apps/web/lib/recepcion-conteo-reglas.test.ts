@@ -16,8 +16,11 @@ import {
   prendasConCosto,
   unidadesSinIdentificar,
   costosPropiosParaCerrar,
+  argsAnotarCosto,
   argsGuardarConteo,
   argsLigarPrenda,
+  conCostosAnotados,
+  leerCostoAnotado,
   ALCANCE_DE_FABRICA,
   avisoDePrecioRechazado,
   cambiosDeVentaDe,
@@ -72,6 +75,7 @@ import {
   textoResuelto,
   totalSeparado,
   variantesDeConteo,
+  type ClaveLinea,
   type DecisionCierre,
   type LineaParaContar,
   type Separado,
@@ -265,6 +269,54 @@ describe("leer lo contado de un envío (fn_envio_conteos)", () => {
     expect(claveDe({ despachoItemId: null, extraPosicion: 3 })).toBe("extra:3");
   });
 
+});
+
+describe("el costo de una prenda creada al contar queda en el envío (ADR-0737)", () => {
+  const delEnvio = (o: Record<string, unknown>) => leerConteosDelEnvio({ despacho_id: "d", conteos: [conteoCrudo(o)] })?.conteos[0] ?? null;
+
+  it("la línea va como la conoce la base: la de la guía por su id, la de fuera de la guía por su posición", () => {
+    expect(argsAnotarCosto({ despachoId: "d1", linea: { linea: linea("i1", 10), conteo: null }, productoId: "pa", costo: 25.5 })).toEqual({
+      p_despacho_id: "d1",
+      p_despacho_item_id: "i1",
+      p_extra_posicion: null,
+      p_producto_id: "pa",
+      p_costo: 25.5,
+    });
+    const fuera = delEnvio({ extra_posicion: 2, version: 3, categoria: CAT, marca: MARCA });
+    expect(argsAnotarCosto({ despachoId: "d1", linea: { linea: null, conteo: fuera }, productoId: "pa", costo: 0 })).toMatchObject({
+      p_despacho_item_id: null,
+      p_extra_posicion: 2,
+      p_costo: 0,
+    });
+  });
+
+  it("sin línea en la base, sin prenda o con un costo que no es un monto no se manda: queda en el aparato", () => {
+    expect(argsAnotarCosto({ despachoId: "d1", linea: { linea: null, conteo: null }, productoId: "pa", costo: 25 })).toBeNull();
+    const fuera = delEnvio({ extra_posicion: 1 });
+    expect(argsAnotarCosto({ despachoId: "d1", linea: { linea: null, conteo: fuera }, productoId: "", costo: 25 })).toBeNull();
+    expect(argsAnotarCosto({ despachoId: "d1", linea: { linea: null, conteo: fuera }, productoId: "pa", costo: -1 })).toBeNull();
+    expect(argsAnotarCosto({ despachoId: "d1", linea: { linea: null, conteo: fuera }, productoId: "pa", costo: Number.NaN })).toBeNull();
+  });
+
+  it("lee lo que contesta la base: los costos de la línea y su versión; sin versión, no se entiende", () => {
+    expect(leerCostoAnotado({ costos_prendas: { pa: 25, pb: 27.9 }, version: 4 })).toEqual({ costosPrendas: { pa: 25, pb: 27.9 }, version: 4 });
+    expect(leerCostoAnotado([{ costos_prendas: {}, version: 1 }])).toEqual({ costosPrendas: {}, version: 1 });
+    expect(leerCostoAnotado({ costos_prendas: { pa: 25 } })).toBeNull();
+    expect(leerCostoAnotado({ costos_prendas: { pa: 25 }, version: 0 })).toBeNull();
+    expect(leerCostoAnotado(null)).toBeNull();
+  });
+
+  it("lo anotado se ve encima de lo contado mientras la línea siga en su versión; si la línea se volvió a guardar, manda la base", () => {
+    const c = delEnvio({ extra_posicion: 1, version: 4, costos_prendas: { pa: 20, pb: 30 } });
+    const lineas: { clave: ClaveLinea; conteo: typeof c }[] = [{ clave: "extra:1", conteo: c }, { clave: "extra:2", conteo: null }];
+    const [a, sinConteo] = conCostosAnotados(lineas, { "extra:1": { costosPrendas: { pa: 25, pc: 12 }, version: 4 }, "extra:2": { costosPrendas: { pa: 9 }, version: 1 } });
+    expect(a.conteo?.costosPrendas).toEqual({ pa: 25, pb: 30, pc: 12 });
+    expect(sinConteo).toBe(lineas[1]);
+    const [vieja] = conCostosAnotados(lineas, { "extra:1": { costosPrendas: { pa: 25 }, version: 3 } });
+    expect(vieja).toBe(lineas[0]);
+    const [sinNada] = conCostosAnotados(lineas, {});
+    expect(sinNada).toBe(lineas[0]);
+  });
 });
 
 describe("guardar una línea", () => {
@@ -1611,7 +1663,7 @@ describe("lo de fuera de la guía que ya entró entero al stock: su costo llega 
 
 describe("lo que no cuadró, una fila por respuesta (maqueta recibir-cierre-recibo-2026-11)", () => {
   const dif = (o: Partial<DiferenciaEnvio>): DiferenciaEnvio => ({ despachoItemId: null, extra: null, tipo: "sobrante", causa: "otro", cantidad: 1, categoria: null, marca: null, nota: null, ...o });
-  const entro = (o: Partial<RecibidoEnvio>): RecibidoEnvio => ({ despachoItemId: null, extra: null, varianteId: "v", prenda: null, talla: null, color: null, cantidad: 1, danadas: 0, costoUnitario: null, categoria: null, marca: null, ...o });
+  const entro = (o: Partial<RecibidoEnvio>): RecibidoEnvio => ({ despachoItemId: null, extra: null, varianteId: "v", productoId: null, prenda: null, talla: null, color: null, cantidad: 1, danadas: 0, costoUnitario: null, categoria: null, marca: null, ...o });
 
   it("ENV-000023: tres extras con «Otro» y la misma nota son UNA fila de 203 con sus tres prendas", () => {
     const c = leerConteosDelEnvio({
