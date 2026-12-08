@@ -210,8 +210,13 @@ main:has(.rc-conteo) { padding-bottom: 16px; }
 
 /* ---------- La placa: lo que se está contando ---------- */
 .rc-placa { container: rc-placa / inline-size; }
-.rc-placa-cabeza { flex: none; display: flex; align-items: flex-start; gap: 16px; padding: 16px 16px 12px; border-bottom: 1px solid var(--hilo-cabeza); }
-.rc-placa-textos { display: grid; flex: 1 1 0; gap: 4px; min-width: 0; }
+/* La cabeza se parte en renglones sola (2026-12-08): el nombre pide al menos 12rem y, si lo de la derecha no le deja eso, lo de la derecha baja de
+   renglón en vez de aplastarlo. Antes se partía solo con la placa bajo 620 px, un número puesto cuando a la derecha había un lápiz; al sumarle las
+   acciones de la foto, el nombre quedaba en ~90 px y «Blusa Mar» se leía palabra por palabra, también al recargar. */
+.rc-placa-cabeza { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; padding: 16px 16px 12px; border-bottom: 1px solid var(--hilo-cabeza); }
+.rc-placa-textos { display: grid; flex: 1 1 12rem; gap: 4px; min-width: 0; }
+/* Lo de la foto (tomarla, con el celular, quitarle el fondo): su propio renglón, a lo ancho, bajo la foto. */
+.rc-placa-foto-acciones { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .rc-placa-textos .titulo-seccion { flex-wrap: wrap; }
 .rc-placa-textos .titulo-seccion-texto { font-size: 28px; font-weight: 500; line-height: 1.12; letter-spacing: -0.01em; }
 .rc-placa-textos > p { color: var(--color-secundario); font-size: var(--text-detalle); line-height: 1.35; }
@@ -237,10 +242,35 @@ main:has(.rc-conteo) { padding-bottom: 16px; }
 .rc-placa-cifras { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 4px; color: var(--color-secundario); font-size: var(--text-detalle); }
 .rc-placa-cifras > span { display: inline-flex; align-items: center; gap: 6px; }
 .rc-placa-cifras b { color: var(--color-tinta); font-weight: 600; font-variant-numeric: tabular-nums; }
-.rc-placa-derecha { flex: none; display: grid; justify-items: end; align-content: space-between; gap: 6px; align-self: stretch; }
+/* «Guardado» y el lápiz del nombre, juntos arriba (/milimetro 2026-12-08): repartidos arriba y abajo, el lápiz quedaba a 56 px de «Guardado» y a 12 del
+   renglón de la foto, y se leía como una acción de la foto. */
+.rc-placa-derecha { flex: none; margin-inline-start: auto; display: grid; justify-items: end; align-content: start; gap: 4px; align-self: stretch; }
 .rc-placa-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 14px; }
 .rc-guardado { min-height: 20px; color: var(--color-secundario); font-size: var(--text-detalle); white-space: nowrap; }
 .rc-placa-observaciones { padding: 0; }
+/* «Acaba de entrar al stock» flota (Felipe 2026-12-08). Va al final del cuerpo que corre y se pega a su pie (`sticky`): queda a la vista mientras lo de
+   atrás pasa por debajo, y al bajar del todo se aparta y no tapa nada. Con poco contenido, `margin-top: auto` la deja igual al pie (el cuerpo es una
+   columna). Donde el cuerpo no tiene su propio scroll (una columna, el celular) no se pega: queda al final, sobre el pie, sin empujar la prenda.
+   Flota sobre lo que corre: el vidrio de lo que flota, nunca el de una placa (regla de vidrio.md). */
+.rc-con-flota { display: flex; flex-direction: column; }
+.rc-con-flota > * { flex-shrink: 0; }
+.rc-tanda-flota { position: sticky; bottom: 12px; z-index: 2; margin: auto 16px 12px; padding-top: 12px; }
+.rc-tanda-flota > .aviso-linea {
+  padding-right: 48px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 7%, transparent), color-mix(in srgb, var(--c) 3%, transparent)),
+    var(--vidrio-flota-fondo);
+  -webkit-backdrop-filter: var(--vidrio-flota-filtro); backdrop-filter: var(--vidrio-flota-filtro);
+  box-shadow: var(--vidrio-flota-sombra);
+}
+.rc-tanda-x {
+  position: absolute; top: 20px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px;
+  color: var(--color-secundario); transition: background-color 160ms var(--ease-cayla), color 160ms var(--ease-cayla);
+}
+@media (hover: hover) {
+  .rc-tanda-x:hover { background: var(--pozo-fondo); color: var(--color-tinta); }
+}
+.rc-tanda-x:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
 .rc-placa-error { padding: 0; }
 
 /* Los bloques del cuerpo: un número, una pregunta y lo que se hace. El número dice cómo va: negro lo que toca, verde lo hecho, claro lo que espera. */

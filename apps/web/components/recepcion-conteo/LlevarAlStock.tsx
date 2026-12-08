@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Maximize2, PackageCheck, Shirt, Tag } from "lucide-react";
+import { Maximize2, PackageCheck, Shirt, Tag, X } from "lucide-react";
 import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
@@ -557,6 +557,10 @@ function ListaDeTallas({ lineas, colores = [] }: { lineas: readonly { cantidad: 
 /**
  * La tanda que acaba de entrar queda a la vista hasta la siguiente: corregirla o imprimir sus etiquetas sin buscarla (de 16 tandas deshechas, 8 se deshicieron
  * en menos de 15 minutos, y había que abrir la categoría y la prenda para encontrar «Corregir»).
+ *
+ * Flota (Felipe 2026-12-08: «debería salir flotante»): va al final del cuerpo del contador y se pega a su pie mientras lo de atrás corre (`.rc-tanda-flota`).
+ * Antes iba arriba de la placa, en el flujo, y empujaba hacia abajo la prenda que se estaba contando con cada color que sumaba. La × la guarda: «Corregir»
+ * sigue en la fila «En stock» de su categoría.
  */
 export function FranjaDeLaTanda({
   nombre,
@@ -564,18 +568,19 @@ export function FranjaDeLaTanda({
   colores = [],
   onCorregir,
   onImprimir,
-  className,
+  onCerrar,
 }: {
   nombre: string;
   lineas: readonly { cantidad: number; talla?: string | null; color?: string | null }[];
   colores?: readonly ColorAlta[];
   onCorregir: () => void;
   onImprimir: () => void;
-  className?: string;
+  onCerrar: () => void;
 }) {
   const porNombre = new Map(colores.map((c) => [c.nombre.toLocaleLowerCase("es"), c]));
   return (
-    <Aviso tono="exito" titulo="Acaba de entrar al stock" className={className}>
+    <div className="rc-tanda-flota">
+    <Aviso tono="exito" titulo="Acaba de entrar al stock">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-guia="recepcion.recien-entro">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <b className="text-tinta">{nombre}</b>
@@ -604,6 +609,10 @@ export function FranjaDeLaTanda({
         </div>
       </div>
     </Aviso>
+    <button type="button" className="rc-tanda-x area-dedo" aria-label={`Cerrar el aviso de ${nombre}`} title="Cerrar" onClick={onCerrar}>
+      <X aria-hidden className="h-4 w-4" />
+    </button>
+    </div>
   );
 }
 

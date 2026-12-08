@@ -77,6 +77,7 @@ export function PlacaDelModelo({
   estadoFoto = null,
   sinFondo,
   onQuitarFoto,
+  flotante,
 }: {
   parada: ParadaDelConteo;
   sinAviso: boolean;
@@ -157,6 +158,8 @@ export function PlacaDelModelo({
   sinFondo?: { activo: boolean; onCambiar: (si: boolean) => void };
   /** Quitar la foto tomada (todavía no se subió nada: no se pregunta). */
   onQuitarFoto?: () => void;
+  /** Lo que flota al pie del cuerpo, sobre lo que corre («Acaba de entrar al stock»): va al final para que nada quede tapado al bajar del todo. */
+  flotante?: ReactNode;
 }) {
   const { grupo, modelo } = parada;
   const p = grupo.principal;
@@ -455,6 +458,15 @@ export function PlacaDelModelo({
             {llevaCuenta}
           </p>
           <div className="rc-placa-acciones">
+            {modelo && !modelo.productoId && !modelo.anotada && <LapizEditar que={`el nombre de ${modelo.nombre}`} onClick={onEditarNombre} />}
+            {/* Lo anotado en la compra: su nombre no se toca aquí, pero sí la categoría y la marca si se anotaron mal (un polo que era blusa). */}
+            {onCorregirLinea && <LapizEditar que={`la categoría y la marca de ${modelo?.nombre ?? "este modelo"}`} onClick={onCorregirLinea} />}
+          </div>
+        </div>
+        {/* Lo de la foto va en su propia fila, a lo ancho (2026-12-08): en la columna de la derecha, que no se encoge, «Cambiar foto», «Con el
+            celular» y «Quitar fondo» medían ~590 px y le dejaban al nombre y sus datos menos de 100: «Blusa Mar» se partía palabra por palabra. */}
+        {(onFoto || onFotoCelular || sinFondo) && (
+          <div className="rc-placa-foto-acciones">
             {onFoto && (
               // La cámara del celular se abre directo (`capture`); en la computadora, el selector de archivos. Mismo archivo que «Fotos y colores».
               <label className="btn-cayla btn-secundario btn-chico mov-boton cursor-pointer" data-guia="recepcion.foto">
@@ -496,14 +508,11 @@ export function PlacaDelModelo({
                 />
               </div>
             )}
-            {modelo && !modelo.productoId && !modelo.anotada && <LapizEditar que={`el nombre de ${modelo.nombre}`} onClick={onEditarNombre} />}
-            {/* Lo anotado en la compra: su nombre no se toca aquí, pero sí la categoría y la marca si se anotaron mal (un polo que era blusa). */}
-            {onCorregirLinea && <LapizEditar que={`la categoría y la marca de ${modelo?.nombre ?? "este modelo"}`} onClick={onCorregirLinea} />}
           </div>
-        </div>
+        )}
       </div>
 
-      <div key={parada.clave} ref={cuerpo} className="rc-scroll scroll-cayla rc-placa-cuerpo">
+      <div key={parada.clave} ref={cuerpo} className="rc-scroll scroll-cayla rc-placa-cuerpo rc-con-flota">
         {identificar}
         {/* ADR-0660: llegó «por definir» desde Mis compras. Antes de contarla se dice qué es (la base no la deja contar sin eso). */}
         {porDefinir && (
@@ -571,6 +580,7 @@ export function PlacaDelModelo({
           {notaDeAlgo && <p className="rc-bloque-nota">{notaDeAlgo}</p>}
           {observaciones}
         </section>
+        {flotante}
       </div>
 
       {/* Sin «Anterior» ni «Siguiente» (Felipe 2026-11-12: «no sirven, ya que todas las colaboradoras usan la lista de categorías para moverse

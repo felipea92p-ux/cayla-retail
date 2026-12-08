@@ -2113,7 +2113,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       opcional: true,
       requiere: ["recepcion.recien-entro"],
       titulo: "Lo que acaba de entrar",
-      texto: "Arriba queda lo último que mandaste al stock, con sus tallas y colores. Míralo antes de seguir: si algo está mal, «Corregir» lo arregla sin volver a escribirlo todo. Si era el precio o el costo, revisa el costo antes de volver a llevarlo.",
+      texto: "Al pie del contador flota lo último que mandaste al stock, con sus tallas y colores; la × lo guarda. Míralo antes de seguir: si algo está mal, «Corregir» lo arregla sin volver a escribirlo todo. Si era el precio o el costo, revisa el costo antes de volver a llevarlo.",
     },
     {
       id: "separar",
