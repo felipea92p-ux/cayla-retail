@@ -132,7 +132,7 @@ export function paradaQueRecibio(antes: readonly FotoDeParada[], ahora: readonly
   return null;
 }
 
-/** La tanda dicha para la franja: por color (en el orden del rollo de etiquetas) y, dentro de cada uno, las tallas de la chica a la grande. */
+/** La tanda dicha por color (en el orden del rollo de etiquetas) y, dentro de cada uno, las tallas de la chica a la grande. */
 export function resumenDeLaTanda(lineas: readonly { cantidad: number; talla?: string | null; color?: string | null }[]): { color: string | null; tallas: { talla: string | null; cantidad: number }[] }[] {
   const porColor = new Map<string | null, Map<string | null, number>>();
   for (const l of lineas) {
@@ -146,4 +146,15 @@ export function resumenDeLaTanda(lineas: readonly { cantidad: number; talla?: st
       color,
       tallas: [...tallas].sort(([a], [b]) => compararTallas(a ?? "", b ?? "")).map(([talla, cantidad]) => ({ talla, cantidad })),
     }));
+}
+
+/**
+ * El aviso de esquina al cerrar la hoja de «ya está en el stock» (Felipe 2026-12-08: «tiene que salir flotante en la parte superior derecha como aviso
+ * nada más y que se quite solo después de unos segundos, ya que es muy invasivo»). Antes era una franja fija sobre el contador, con cada talla y color en
+ * una pastilla: con 9 colores ocupaba un tercio del panel. Ahora es una línea: cuántas, de qué prenda y en cuántos colores. El detalle lo tiene «Corregir».
+ */
+export function avisoDeLaTanda(nombre: string, unidades: number, lineas: readonly { cantidad: number; talla?: string | null; color?: string | null }[]): { texto: string; detalle: string } {
+  const colores = resumenDeLaTanda(lineas.filter((l) => l.cantidad > 0)).filter((g) => g.color != null).length;
+  const cuantas = `${unidades.toLocaleString("es-PE")} de ${nombre}`;
+  return { texto: "Acaba de entrar al stock", detalle: colores > 1 ? `${cuantas}, en ${colores} colores` : cuantas };
 }
