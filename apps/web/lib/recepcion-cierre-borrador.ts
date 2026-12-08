@@ -174,6 +174,24 @@ export function anotarCostoParaElCierre(envioId: string, generacion: number, cla
   return guardarBorradorDelCierre(envioId, generacion, { ...foto, costosPrenda: { ...foto.costosPrenda, [claveLinea]: linea } }, ahora);
 }
 
+/**
+ * El costo que se escribió al crear esta prenda, para «Llevar al stock ahora» (Felipe 2026-12-07: lo creó con S/ 10 y la hoja se lo volvió a
+ * pedir vacío). Se anota una sola vez (`anotarCostoParaElCierre`) y lo leen las dos puertas por donde la prenda entra al stock: el cierre y
+ * esta. Primero el de su línea; si la prenda quedó en otra línea del mismo envío, el de esa. `null` si no hay nada escrito.
+ */
+export function costoAnotadoDePrenda(envioId: string, generacion: number, claveLinea: string, productoId: string, ahora: number = Date.now()): string | null {
+  const foto = leerBorradorDelCierre(envioId, generacion, ahora);
+  if (!foto) return null;
+  const conTexto = (t: string | undefined) => (t != null && t.trim() !== "" ? t : null);
+  const propio = conTexto(foto.costosPrenda[claveLinea]?.[productoId]);
+  if (propio) return propio;
+  for (const costos of Object.values(foto.costosPrenda)) {
+    const otro = conTexto(costos[productoId]);
+    if (otro) return otro;
+  }
+  return null;
+}
+
 /** ¿Esta pestaña estaba en Cerrar? Al recargar se vuelve ahí. Por pestaña (`sessionStorage`): en otra, o mañana, se entra a contar como siempre. */
 export function estabaEnCerrar(envioId: string): boolean {
   try {

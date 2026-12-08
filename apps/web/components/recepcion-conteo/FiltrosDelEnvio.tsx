@@ -32,7 +32,7 @@ const ESTADOS: readonly { clave: EstadoDelResumen; texto: string; soloConAviso?:
   { clave: "llevar", texto: "Por llevar al stock" },
 ];
 const TIPOS: readonly { clave: TipoDeModelo; texto: string; puesto: string }[] = [
-  { clave: "restock", texto: "Re stock", puesto: "Solo re stock" },
+  { clave: "restock", texto: "Reposición", puesto: "Solo reposición" },
   { clave: "nuevo", texto: "Producto nuevo", puesto: "Solo producto nuevo" },
 ];
 

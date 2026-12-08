@@ -332,6 +332,8 @@ export function categoriasDelEnvio(grupos: readonly GrupoDeLineas[]): CategoriaD
 /** Una prenda que ya entró al stock en un cierre anterior o en una tanda, con su categoría y lo que entró de cada talla y color. */
 export type YaEnStock = {
   prenda: string;
+  /** La prenda del catálogo, para dibujar su foto principal (Felipe 2026-12-07: «Sí, en todas»); `null` si un recibido viejo no la trae. */
+  productoId: string | null;
   /** El nombre de su categoría, como lo manda la base; `null` si un recibido viejo no la trae. */
   categoria: string | null;
   cantidad: number;
@@ -339,6 +341,8 @@ export type YaEnStock = {
   tallas: (string | null)[];
   /** Las filas: cada color, en el orden en que llegó, con lo que entró de cada talla (en el orden de `tallas`). `null` = sin color. */
   colores: { color: string | null; porTalla: number[]; total: number }[];
+  /** Lo que entró por variante, para imprimir sus etiquetas y nada más (Felipe 2026-12-07: «5 entraron» → esas 5). Lo que no trae su variante no está. */
+  lineas: { varianteId: string; cantidad: number }[];
 };
 
 /**
@@ -348,11 +352,11 @@ export type YaEnStock = {
  * en una lista suelta al pie, fuera de su categoría.
  */
 export function yaEnStockDelEnvio(
-  recibidos: readonly { prenda: string | null; cantidad: number; talla?: string | null; color?: string | null; categoria?: string | null }[] | null,
+  recibidos: readonly { prenda: string | null; cantidad: number; talla?: string | null; color?: string | null; categoria?: string | null; varianteId?: string | null; productoId?: string | null }[] | null,
   modelos: readonly Pick<ModeloDelConteo, "nombre" | "enStock">[] = [],
 ): YaEnStock[] {
   const yaSeVen = new Set(modelos.filter((m) => m.enStock > 0).map((m) => normaliza(m.nombre)));
-  type Fila = { prenda: string; categoria: string | null; cantidad: number; tallas: Set<string | null>; colores: Map<string | null, Map<string | null, number>> };
+  type Fila = { prenda: string; productoId: string | null; categoria: string | null; cantidad: number; tallas: Set<string | null>; colores: Map<string | null, Map<string | null, number>>; variantes: Map<string, number> };
   const porPrenda = new Map<string, Fila>();
   for (const r of recibidos ?? []) {
     const nombre = r.prenda?.trim();
@@ -360,8 +364,10 @@ export function yaEnStockDelEnvio(
     const categoria = r.categoria?.trim() || null;
     // La misma prenda en dos categorías son dos filas: cada una va a la suya.
     const clave = `${normaliza(categoria ?? "")}|${normaliza(nombre)}`;
-    const fila = porPrenda.get(clave) ?? { prenda: nombre, categoria, cantidad: 0, tallas: new Set(), colores: new Map() };
+    const fila = porPrenda.get(clave) ?? { prenda: nombre, productoId: null, categoria, cantidad: 0, tallas: new Set(), colores: new Map(), variantes: new Map() };
+    fila.productoId ??= r.productoId ?? null;
     fila.cantidad += r.cantidad;
+    if (r.varianteId) fila.variantes.set(r.varianteId, (fila.variantes.get(r.varianteId) ?? 0) + r.cantidad);
     const talla = r.talla?.trim() || null;
     const color = r.color?.trim() || null;
     fila.tallas.add(talla);
@@ -378,7 +384,8 @@ export function yaEnStockDelEnvio(
         const porTalla = tallas.map((t) => n.get(t) ?? 0);
         return { color, porTalla, total: porTalla.reduce((a, x) => a + x, 0) };
       });
-      return { prenda: f.prenda, categoria: f.categoria, cantidad: f.cantidad, tallas, colores };
+      const lineas = [...f.variantes].map(([varianteId, cantidad]) => ({ varianteId, cantidad }));
+      return { prenda: f.prenda, productoId: f.productoId, categoria: f.categoria, cantidad: f.cantidad, tallas, colores, lineas };
     })
     .sort((a, b) => a.prenda.localeCompare(b.prenda, "es"));
 }

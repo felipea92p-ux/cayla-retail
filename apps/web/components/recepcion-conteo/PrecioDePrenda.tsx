@@ -89,6 +89,8 @@ export function PrecioDePrenda({
   onAlcance,
   onCosto,
   sinNombre = false,
+  sinMargen = false,
+  onPideRevisar,
 }: {
   /** `cantidad`: cuántas llegaron (la columna «Llegaron»); sin ella (la hoja de tallas de una sola prenda, donde todavía se está contando) no hay columna. */
   prenda: Pick<PrendaSeparada, "productoId" | "nombre" | "codigo"> & { cantidad?: number };
@@ -108,6 +110,11 @@ export function PrecioDePrenda({
   onCosto?: (valor: string) => void;
   /** La hoja ya dice de qué prenda es (la de «Tallas y colores» de una sola): no se repite su nombre, solo el precio de hoy, y los campos van en una línea. */
   sinNombre?: boolean;
+  /** Sin la línea del margen bajo costo y precio: «Llevar al stock» (Felipe 2026-12-07: «quítala», como en el paso Precio de la prenda nueva). Lo que
+   *  pide revisar el precio sigue avisando con `onPideRevisar`. */
+  sinMargen?: boolean;
+  /** Avisa cuando el precio pide que lo mires (margen bajo o costo que cambió): «Llevar al stock» abre su ficha para que no pase de largo. */
+  onPideRevisar?: (pide: boolean) => void;
 }) {
   // El objetivo de la regla del Admin con lo que tiene ESTA prenda (ADR-0700): con él se decide «Revisa el precio», como el ámbar de la línea de al lado.
   const rasgos = useRasgosDePrendas([prenda.productoId]).get(prenda.productoId);
@@ -140,7 +147,8 @@ export function PrecioDePrenda({
   const lado = sinNombre && conCosto;
   // «Antes S/ …»: solo si lo que dice el campo es un monto válido y distinto de lo que traía al abrir.
   const nuevoCosto = conCosto ? leerCostoCierre(costo.valor.trim() ? costo.valor : costo.deLaLinea) : null;
-  const hayCambio = conCosto && nuevoCosto !== null && nuevoCosto.problema === null && nuevoCosto.valor !== leerCostoCierre(costo.antes).valor;
+  // Sin un costo de antes (una prenda sin aviso, que llega sin costo) no hay nada que decir: «Antes S/ —» era ruido.
+  const hayCambio = conCosto && costo.antes.trim() !== "" && nuevoCosto !== null && nuevoCosto.problema === null && nuevoCosto.valor !== leerCostoCierre(costo.antes).valor;
   const contenido = conCosto
     ? "@min-[1000px]:flex @min-[1000px]:min-h-10 @min-[1000px]:flex-col @min-[1000px]:justify-center"
     : "@min-[820px]:flex @min-[820px]:min-h-10 @min-[820px]:flex-col @min-[820px]:justify-center";
@@ -153,6 +161,12 @@ export function PrecioDePrenda({
   // ADR-0668 (A4): con el costo en duda, nada se sugiere hasta que la persona lo confirme o lo corrija.
   const duda = conCosto && costoQueQueda !== null ? (costo.duda ?? null) : null;
   const revisar = conCosto && !duda ? pideRevisarAlRecibir({ precio: precioQueQueda, costo: costoQueQueda, costoAntes: leerCostoCierre(costo.antes).valor, margenObjetivo }) : null;
+  const pideRevisar = revisar !== null;
+  useEffect(() => {
+    onPideRevisar?.(pideRevisar);
+    // Solo cuando cambia la respuesta; `onPideRevisar` es de la pantalla y cambia en cada dibujo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pideRevisar]);
   return (
     <div
       className={
@@ -213,7 +227,7 @@ export function PrecioDePrenda({
               placeholder={costo.deLaLinea.trim() ? `S/\u00a0${costo.deLaLinea}` : "S/\u00a00.00"}
               onChange={(e) => onCosto(e.target.value)}
               tono={costo.problema ? "error" : undefined}
-              pie={costo.problema ?? (hayCambio ? `Antes S/\u00a0${costo.antes.trim() || "—"}` : undefined)}
+              pie={costo.problema ?? (hayCambio ? `Antes S/\u00a0${costo.antes.trim()}` : undefined)}
               sinPie={!costo.problema && !hayCambio}
               className="text-right font-semibold tabular-nums"
             />
@@ -253,7 +267,7 @@ export function PrecioDePrenda({
             className={lado ? "col-span-2" : "basis-full"}
           />
         )}
-        {conCosto && !duda && <LineaMargen costo={costoQueQueda} precio={precioQueQueda} rasgos={rasgos} className={lado ? "col-span-2 -mt-1" : "basis-full"} />}
+        {conCosto && !duda && !sinMargen && <LineaMargen costo={costoQueQueda} precio={precioQueQueda} rasgos={rasgos} className={lado ? "col-span-2 -mt-1" : "basis-full"} />}
         {conCosto && costo.sinReferencia && <p className={`text-sm text-taupe ${lado ? "col-span-2" : "basis-full"}`}>No pude comparar con lo de antes.</p>}
         <div className={lado ? "col-span-2" : undefined}>
           <span className="campo-etiqueta block">¿Dónde vale?</span>

@@ -946,7 +946,7 @@ export function CerrarEnvio({
                   <p className="truncate font-medium text-tinta" title={nombre}>{nombre}</p>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                     {m?.nueva && <Chip tono="ambar">Por crear</Chip>}
-                    {m && !m.nueva && <Chip tono="pizarra">Re stock</Chip>}
+                    {m && !m.nueva && <Chip tono="pizarra">Reposición</Chip>}
                     {det?.provisional && <Chip tono="ambar">Nombre provisional</Chip>}
                     {!m && <span className="text-sm text-taupe">{todoEnStock ? "Ya está en el stock" : "Sin identificar todavía"}</span>}
                     {cambiaVenta && !abierta && i === 0 && <Chip tono="ambar">Precio de venta cambiado</Chip>}

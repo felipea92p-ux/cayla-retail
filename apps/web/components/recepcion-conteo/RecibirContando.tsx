@@ -7,14 +7,18 @@ import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
-import { anotarCostoParaElCierre, estabaEnCerrar, recordarEnCerrar } from "@/lib/recepcion-cierre-borrador";
+import { anotarCostoParaElCierre, costoAnotadoDePrenda, estabaEnCerrar, recordarEnCerrar } from "@/lib/recepcion-cierre-borrador";
 import { claveResponsableRecepcion } from "@/lib/responsable-conteo";
 import { useResponsable } from "@/lib/useResponsable";
 import type { BorradorTallas, ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
 import { TEXTO_COMPRASTE_Y_LO_RECIBES, TEXTO_LA_RECIBE_OTRA, TEXTO_LO_RECIBIO_QUIEN_COMPRO, type CatalogoParaRecibir, type DetalleEnvio, type PrendaRecepcion, type ResultadoApertura } from "@/lib/recepcion-envio-reglas";
 import {
+  argsAnotarCosto,
   argsGuardarConteo,
   claveDe,
+  conCostosAnotados,
+  leerCostoCierre,
+  type CostosAnotados,
   cifrasDelEnvio,
   contadasParaGuardar,
   insigniaDelEnvio,
@@ -29,7 +33,7 @@ import {
   type Separado,
   mensajeAlGuardar,
 } from "@/lib/recepcion-conteo-reglas";
-import { agregarFotoPapel, guardarConteo, leerConteos } from "@/lib/recepcion-conteo-acciones";
+import { agregarFotoPapel, anotarCosto, guardarConteo, leerConteos } from "@/lib/recepcion-conteo-acciones";
 import { conLoMasNuevo, conteosRecordados, recordarConteos } from "@/lib/recepcion-conteo-memoria";
 import { anotarCarga } from "@/lib/copia-de-pagina";
 import { navegacionSinEspera } from "@/components/ui/Espera";
@@ -41,6 +45,7 @@ import { MenuAcciones } from "@/components/ui/MenuAcciones";
 import { Volver } from "@/components/ui/Volver";
 import { Chip } from "@/components/ui/Chip";
 import { ContarEnvio } from "./ContarEnvio";
+import { useFotosDelConteo } from "./useFotosDelConteo";
 import { CancelarRecepcion } from "./CancelarRecepcion";
 import { CorregirProveedor } from "./CorregirProveedor";
 import { CerrarEnvioBajoDemanda } from "./hojas-bajo-demanda";
@@ -110,6 +115,8 @@ export function RecibirContando({
   const router = useRouter();
   // Se recuerda por envío: en una terminal se vaciaba tras cada guardado, y contar modelo por modelo volvía a pedirlo a cada toque.
   const responsable = useResponsable(undefined, { recordarEn: claveResponsableRecepcion(detalle.id) });
+  // Las fotos tomadas al contar viven aquí y no en el contador, que se desmonta en «Revisar y cerrar» (Felipe 2026-12-07).
+  const fotosDelConteo = useFotosDelConteo(detalle.id);
   const [apertura, setApertura] = useState<ResultadoApertura | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(false);
@@ -120,6 +127,8 @@ export function RecibirContando({
   // Lo que se lee de nuevo de la base (después de cerrar, reabrir o «Hacer ahora»), sin esperar a que la página recargue.
   const [releidos, setReleidos] = useState<ConteosDelEnvio | null>(null);
   const [borradores, setBorradores] = useState<Record<string, Borrador>>({});
+  // El costo escrito al crear una prenda, ya guardado en el envío (ADR-0737), hasta que la línea se vuelva a leer o a guardar.
+  const [costosAnotados, setCostosAnotados] = useState<Readonly<Record<string, CostosAnotados>>>({});
   const [guardados, setGuardados] = useState<Record<string, EstadoGuardado>>({});
   const [errores, setErrores] = useState<Record<string, string>>({});
   // Se recargó la página estando en Cerrar: se vuelve ahí (solo el navegador lo sabe: en el primer dibujo manda lo de siempre).
@@ -173,7 +182,7 @@ export function RecibirContando({
   const sinAviso = base?.origen === "sin_aviso";
 
   const lineas: LineaParaContar[] = useMemo(() => {
-    const ls = lineasParaContar(detalle, conteos);
+    const ls = conCostosAnotados(lineasParaContar(detalle, conteos), costosAnotados);
     // Lo que se está escribiendo se ve al instante (el número y lo separado), antes de llegar a la base.
     return ls.map((l) => {
       const b = borradores[l.clave];
@@ -202,7 +211,7 @@ export function RecibirContando({
         },
       };
     });
-  }, [detalle, conteos, borradores]);
+  }, [detalle, conteos, borradores, costosAnotados]);
   const cifras = cifrasDelEnvio(lineas);
 
   /** Guarda una línea en la base con lo último que se escribió. */
@@ -239,6 +248,30 @@ export function RecibirContando({
       return guardado.conteo;
     },
     [detalle.id, responsable],
+  );
+
+  // El costo escrito al crear una prenda va al envío (ADR-0737): lo leen «Llevar al stock» y el cierre, en este aparato o en otro. Si la línea todavía
+  // no llegó a la base, o la base no responde, queda anotado en este aparato, como antes, y el cierre de aquí lo trae.
+  const anotarCostoDePrenda = useCallback(
+    async (claveLinea: string, productoId: string, costoTexto: string) => {
+      const enElAparato = () => anotarCostoParaElCierre(detalle.id, base?.cierres.length ?? 0, claveLinea, productoId, costoTexto);
+      const linea = lineas.find((l) => l.clave === claveLinea);
+      const valor = leerCostoCierre(costoTexto).valor;
+      const args = linea && valor != null ? argsAnotarCosto({ despachoId: detalle.id, linea, productoId, costo: valor }) : null;
+      if (!args) {
+        enElAparato();
+        return;
+      }
+      const { anotado, error } = await anotarCosto(args, responsable.firma());
+      responsable.despues(error);
+      if (error || !anotado) {
+        enElAparato();
+        avisar.aviso("El costo no llegó al envío: quedó guardado solo en este aparato");
+        return;
+      }
+      setCostosAnotados((a) => ({ ...a, [claveLinea]: anotado }));
+    },
+    [detalle.id, base?.cierres.length, lineas, responsable],
   );
 
   /** Cambia lo escrito en una línea y lo guarda solo, al dejar de tocar. */
@@ -485,7 +518,9 @@ export function RecibirContando({
           proveedoresDirectorio={proveedoresVivos}
           onProveedorNuevo={sumarProveedor}
           onMarcaNueva={sumarMarca}
-          onCostoDePrenda={(claveLinea, productoId, costoTexto) => anotarCostoParaElCierre(detalle.id, base?.cierres.length ?? 0, claveLinea, productoId, costoTexto)}
+          onCostoDePrenda={(claveLinea, productoId, costoTexto) => void anotarCostoDePrenda(claveLinea, productoId, costoTexto)}
+          costoAnotado={(claveLinea, productoId) => costoAnotadoDePrenda(detalle.id, base?.cierres.length ?? 0, claveLinea, productoId)}
+          fotosDelConteo={fotosDelConteo}
           onEscribir={escribir}
           sinGuardar={lineasConError.length}
           onReintentar={() => reintentar.current()}

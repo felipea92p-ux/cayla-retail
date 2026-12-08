@@ -96,7 +96,7 @@ export function ElegirUnColor({
   etiqueta: string;
   id?: string;
   /**
-   * «+ acompañante» (ADR-0643): el color elegido se vuelve una mezcla («Hueso con azul») que se elige en su lugar. Corregir color de la
+   * «+ Mezclar con…» (ADR-0643; antes «+ acompañante»): el color elegido se vuelve una mezcla («Hueso con azul») que se elige en su lugar. Corregir color de la
    * ficha lo ofrece: una prenda que se registró «Hueso» y en verdad es «Hueso con azul». Sin esto, solo se elige un color.
    */
   mezcla?: {
@@ -162,11 +162,11 @@ export function ElegirUnColor({
               setArmando(base);
               setAcompanantes([]);
             }}
-            aria-label={`Agregar un color que acompaña al ${deLaBase}`}
-            title="Si la prenda tiene otro color además de este (hueso con azul), agrégalo aquí"
+            aria-label={`Mezclar el ${deLaBase} con otro color`}
+            title="Si la prenda tiene otro color además de este (hueso con azul), mézclalos aquí"
             className="btn-cayla btn-enlace"
           >
-            + acompañante
+            + Mezclar con…
           </button>
         </p>
       )}

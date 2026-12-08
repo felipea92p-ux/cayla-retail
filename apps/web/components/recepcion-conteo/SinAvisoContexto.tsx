@@ -22,8 +22,10 @@ export const useSinAviso = () => useContext(Contexto);
 export function BotonSinAviso({ abierto, onCambiar }: { abierto?: boolean; onCambiar?: () => void } = {}) {
   const ctx = useSinAviso();
   const estaAbierto = abierto ?? ctx?.abierto ?? false;
+  // El ancla de la guía va en el botón, que se dibuja en tres lugares (junto al título de la tabla, en la fila de herramientas del celular y,
+  // sin lista, sobre el formulario): la guía enciende el que se ve. En la caja del formulario quedaba vacía con lista y el paso se saltaba.
   return (
-    <Boton type="button" peso="fantasma" aria-expanded={estaAbierto} aria-controls="sin-aviso-formulario" onClick={onCambiar ?? (() => ctx?.cambiar((a) => !a))}>
+    <Boton type="button" peso="fantasma" aria-expanded={estaAbierto} aria-controls="sin-aviso-formulario" onClick={onCambiar ?? (() => ctx?.cambiar((a) => !a))} data-guia="recibir.sin-aviso">
       <span className="inline-flex items-center gap-2">
         <PackageOpen aria-hidden className="h-4 w-4" />
         Sin aviso
@@ -37,7 +39,7 @@ export function AccionSinAviso() {
   const ctx = useSinAviso();
   return (
     <div className="flex flex-col items-end gap-2">
-      {!ctx?.abierto && <p className="text-sm text-taupe">¿Llegó algo sin aviso? Ábrelo aquí.</p>}
+      {!ctx?.abierto && <p className="text-sm text-secundario">¿Llegó algo sin aviso? Ábrelo aquí.</p>}
       <BotonSinAviso />
     </div>
   );

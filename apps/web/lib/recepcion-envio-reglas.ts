@@ -48,6 +48,8 @@ export const RPC_PREPARAR_PRENDA = "preparar_prenda_al_recibir";
 /** ADR-0699 (20261124165000): la misma, más la temporada y las etiquetas de la prenda nueva, en la misma transacción. */
 export const RPC_PREPARAR_PRENDA_CON_FICHA = "preparar_prenda_al_recibir_con_ficha";
 export const RPC_RECIBIR_DESPACHO = "recibir_despacho";
+/** ADR-0737 (20261207225000): las fotos de la prenda que se recibe, anotadas por quien recibe aunque no edite el catálogo. */
+export const RPC_ANOTAR_FOTOS = "anotar_fotos_al_recibir";
 
 /** Lo que la base acepta (los topes de `recibir_despacho`). */
 export const TOPES_RECEPCION = { nota: 500 } as const;
@@ -300,6 +302,8 @@ export type RecibidoEnvio = {
   /** Lo que no estaba en la guía: su lugar entre los extras (1, 2…); `null` en una línea del envío. */
   extra: number | null;
   varianteId: string | null;
+  /** La prenda del catálogo: con ella «Ya en stock» dibuja su foto principal (Felipe 2026-12-07). `null` si la base no la manda. */
+  productoId: string | null;
   prenda: string | null;
   talla: string | null;
   color: string | null;
@@ -462,6 +466,7 @@ function leerRecibido(f: unknown): RecibidoEnvio | null {
     despachoItemId: texto(r.despacho_item_id),
     extra: cifra(r.extra),
     varianteId: texto(r.variante_id),
+    productoId: texto(r.producto_id),
     prenda: nombreDePrenda(r),
     talla: (t ? texto(t.valor) ?? texto(t.nombre) : null) ?? texto(r.talla),
     color: (c ? texto(c.nombre) : null) ?? texto(r.color),
@@ -654,6 +659,24 @@ function leerPrenda(f: unknown, nueva: boolean): PrendaRecepcion | null {
 
 /** Lo esencial de una prenda para reconocerla al recibir (Felipe 2026-11-06): lo que no trae la lista de sugerencias. `null` = sin registrar. */
 export type FichaParaRecibir = { descripcion: string | null; material: string | null; patron: string | null; marca: string | null; categoria: string | null };
+
+/**
+ * La foto que la prenda ya tiene de cada color (Felipe 2026-12-07: «ni siquiera se ve la foto que subí antes»): de las filas de
+ * `producto_fotos`, por color, la principal o, si no, la de menor orden. Una fila sin color o sin dirección no cuenta.
+ */
+export function fotoDeCadaColor(filas: unknown): Map<string, string> {
+  const elegidas = new Map<string, { url: string; principal: boolean; orden: number }>();
+  for (const f of lista(filas)) {
+    const r = objeto(f);
+    const color = r ? texto(r.color_codigo) : null;
+    const url = r ? texto(r.url) : null;
+    if (!r || !color || !url) continue;
+    const esta = { url, principal: r.es_principal === true, orden: cifra(r.orden) ?? Number.MAX_SAFE_INTEGER };
+    const antes = elegidas.get(color);
+    if (!antes || (esta.principal && !antes.principal) || (esta.principal === antes.principal && esta.orden < antes.orden)) elegidas.set(color, esta);
+  }
+  return new Map([...elegidas].map(([color, f]) => [color, f.url]));
+}
 
 /** Lee la fila de `productos` con sus nombres: un dato vacío queda en `null`, para decir «Sin registrar» en vez de esconderlo. */
 export function leerFichaParaRecibir(data: unknown): FichaParaRecibir | null {
@@ -1721,8 +1744,16 @@ export function leerPrecioVenta(t: string, obligatorio: boolean): { centimos: nu
  * `tocados.precio` (ADR-0284 act. h): el precio que sugirió quien compró viene puesto, pero importa (es al que se vende). Mientras la persona
  * no lo toca es «sugerido»: la luz pasa por él para que lo revise y no bloquea. Puesto mal (un precio que no sirve), bloquea como siempre.
  * (`tocados.tallas` queda en la firma por compatibilidad: ya no cambia nada.)
+ *
+ * `costo` (solo si la hoja dibuja su caja): el costo es opcional, pero uno mal escrito («-5», «abc») bloquea con el problema que da
+ * `leerCostoCierre`, la lectura de todo Recibir: antes se perdía sin aviso al crear (`/chaos` 2026-12-07).
  */
-export function camposDePrenda(b: BorradorPrenda, ctx: ContextoPrenda, tocados: { tallas?: boolean; precio?: boolean } = {}): CampoDeGuia[] {
+export function camposDePrenda(
+  b: BorradorPrenda,
+  ctx: ContextoPrenda,
+  tocados: { tallas?: boolean; precio?: boolean } = {},
+  costo?: { escrito: boolean; problema: string | null },
+): CampoDeGuia[] {
   const campos: CampoDeGuia[] = [];
   const nueva = ctx.modo === "nueva";
   if (nueva) {
@@ -1745,6 +1776,7 @@ export function camposDePrenda(b: BorradorPrenda, ctx: ContextoPrenda, tocados: 
     campos.push({ id: "prenda-nuevas", nombre: "Qué se suma", requerido: true, hecho: nuevas > 0, pendiente: "Elige una talla o un color que la prenda todavía no tenga." });
   }
   if (nueva) {
+    if (costo) campos.push({ id: "prenda-costo", nombre: "Costo", requerido: costo.problema !== null, hecho: costo.escrito && costo.problema === null, pendiente: costo.problema ?? "" });
     const precio = leerPrecioVenta(b.precio, true);
     const porRevisar = precio.problema === null && !tocados.precio;
     campos.push(
@@ -1760,7 +1792,7 @@ export function camposDePrenda(b: BorradorPrenda, ctx: ContextoPrenda, tocados: 
 export const PASOS_PRENDA = [
   { numero: 1, nombre: "Cómo es", nombreCorto: "Cómo es", titulo: "¿Cómo es?", campos: ["prenda-tejido", "prenda-patron", "prenda-descripcion", "prenda-nombre"] },
   { numero: 2, nombre: "Tallas y colores", nombreCorto: "Tallas", titulo: "¿En qué tallas y colores?", campos: ["prenda-tallas", "prenda-colores"] },
-  { numero: 3, nombre: "Precio", nombreCorto: "Precio", titulo: "¿Cuánto cuesta?", campos: ["prenda-precio"] },
+  { numero: 3, nombre: "Precio", nombreCorto: "Precio", titulo: "¿Cuánto cuesta?", campos: ["prenda-costo", "prenda-precio"] },
 ] as const;
 
 const camposDelNumero = (numero: number): readonly string[] => PASOS_PRENDA.find((p) => p.numero === numero)?.campos ?? [];
@@ -1871,4 +1903,44 @@ export function textoDeLoQueSeCrea(b: BorradorPrenda, ctx: ContextoPrenda, nombr
   const y = (xs: string[]) => listaDicha(xs);
   const n = combinaciones.length;
   return `${n === 1 ? "Se crea 1 combinación" : `Se crean ${n} combinaciones`}: ${y(tallas)}${colores.length === 1 && colores[0] === "Sin color" ? "" : ` en ${y(colores)}`}.`;
+}
+
+// ---- Las fotos de la prenda que se recibe (ADR-0737) -----------------------------------------------------------------------------------
+
+/** Una foto ya subida al almacén de fotos de prendas, con su color (`null` = de todos los colores). */
+export type FotoParaAnotar = { url: string; color_codigo: string | null };
+
+/** Cuántas fotos acepta `anotar_fotos_al_recibir` por vez (su tope). */
+export const MAX_FOTOS_POR_VEZ = 20;
+
+export type ArgsAnotarFotos = { p_despacho_id: string; p_producto_id: string; p_fotos: FotoParaAnotar[] };
+
+/**
+ * Los pedidos a `anotar_fotos_al_recibir`, de a `MAX_FOTOS_POR_VEZ` y en el orden elegido: la base pone cada tanda detrás de lo que la prenda
+ * ya tiene, y la primera foto es la principal solo si la prenda no tenía una. Sin fotos, ningún pedido.
+ */
+export function pedidosDeFotos(despachoId: string, productoId: string, fotos: readonly FotoParaAnotar[]): ArgsAnotarFotos[] {
+  const pedidos: ArgsAnotarFotos[] = [];
+  for (let i = 0; i < fotos.length; i += MAX_FOTOS_POR_VEZ)
+    pedidos.push({
+      p_despacho_id: despachoId,
+      p_producto_id: productoId,
+      p_fotos: fotos.slice(i, i + MAX_FOTOS_POR_VEZ).map(({ url, color_codigo }) => ({ url, color_codigo })),
+    });
+  return pedidos;
+}
+
+/** Cuántas fotos anotó la base en un pedido (las que ya estaban, por un reintento, no cuentan). Lo que no se lee, cero. */
+export function leerFotosAnotadas(data: unknown): number {
+  const n = cifra(objeto(data)?.anotadas);
+  return n != null && n > 0 ? Math.trunc(n) : 0;
+}
+
+/**
+ * El detalle del aviso cuando alguna foto no se guardó: una frase por foto, y dónde se agregan después. Cada motivo ya viene como frase
+ * (`traducirError`, la subida al almacén): se le quita su punto final para no repetirlo.
+ */
+export function detalleDeFotosQueFallaron(fallidas: readonly string[]): string {
+  const frases = fallidas.map((f) => f.trim().replace(/[.\s]+$/u, "")).filter(Boolean);
+  return [...frases, "Se pueden agregar después en Productos"].join(". ") + ".";
 }

@@ -7,6 +7,7 @@ import {
   fechaDeAlcance,
   iconosPorVariante,
   mejorCampanaPorVariante,
+  modelosDelRotulo,
   sumarEntradas,
   type CampanaDeVariante,
   type EmpresaEtiqueta,
@@ -14,6 +15,7 @@ import {
   type EtiquetaPrecio,
 } from "@/lib/etiqueta-precio-reglas";
 import { vigenciaDe, type Vigencia } from "@/lib/etiqueta-vigencia";
+import type { ModeloRotulo } from "@/lib/rotulos-reglas";
 import { fondoDeMuestra } from "@/lib/colores-familias";
 import { getPreciosPorSede } from "@/lib/precios-sede-datos";
 
@@ -41,6 +43,8 @@ export type EtiquetasDePrecio = {
   campana?: { nombre: string; pct: number; vigencia: Vigencia | null } | null;
   /** Con `?producto=`: el nombre del modelo. */
   producto?: string | null;
+  /** Lo que dice el rótulo de cada modelo, por si se imprime con sus etiquetas (Felipe 2026-12-07). Sin etiquetas, no viene. */
+  modelos?: ModeloRotulo[];
 };
 
 /**
@@ -143,30 +147,26 @@ export async function getEtiquetasDePrecio(origen: OrigenEtiquetas, hoy: string)
   // por su categoría, con o sin descuento. La ganadora del precio sigue siendo la de `campanas`, la misma de la caja.
   const { conDescuento: iconos, sinDescuento: iconosSinDescuento } = await iconosDeLasPrendas(supabase, variantes, campanas, hoy);
 
+  const delPapel = variantes.map((v) => ({
+    id: v.id,
+    productoId: v.producto_id,
+    prenda: v.producto?.referencia ?? "",
+    codigo: v.codigo,
+    sku: v.sku,
+    precio: propios[v.id] ?? Number(v.precio),
+    colorCodigo: v.color_codigo,
+    color: v.color?.nombre ?? null,
+    colorMuestra: fondoDeMuestra(v.color?.hex ?? null, v.color?.familia_color, v.color?.tipo) ?? null,
+    talla: v.talla?.valor ?? null,
+    marca: v.producto?.marca?.nombre ?? null,
+    empresa: (v.producto?.empresa_id ? empresas.get(v.producto.empresa_id) : null) ?? null,
+    // Solo para el orden del rollo: como las pilas de la mesa, por categoría (tarea 6 de Recibir).
+    categoria: v.producto?.categoria?.nombre ?? null,
+  }));
+  const tallas = hermanas.map((h) => ({ productoId: h.producto_id, colorCodigo: h.color_codigo, talla: h.talla?.valor ?? null, activo: h.activo }));
   return {
-    ...armarEtiquetas(
-      entradas,
-      variantes.map((v) => ({
-        id: v.id,
-        productoId: v.producto_id,
-        prenda: v.producto?.referencia ?? "",
-        codigo: v.codigo,
-        sku: v.sku,
-        precio: propios[v.id] ?? Number(v.precio),
-        colorCodigo: v.color_codigo,
-        color: v.color?.nombre ?? null,
-        colorMuestra: fondoDeMuestra(v.color?.hex ?? null, v.color?.familia_color, v.color?.tipo) ?? null,
-        talla: v.talla?.valor ?? null,
-        marca: v.producto?.marca?.nombre ?? null,
-        empresa: (v.producto?.empresa_id ? empresas.get(v.producto.empresa_id) : null) ?? null,
-        // Solo para el orden del rollo: como las pilas de la mesa, por categoría (tarea 6 de Recibir).
-        categoria: v.producto?.categoria?.nombre ?? null,
-      })),
-      hermanas.map((h) => ({ productoId: h.producto_id, colorCodigo: h.color_codigo, talla: h.talla?.valor ?? null, activo: h.activo })),
-      campanas,
-      iconos,
-      iconosSinDescuento,
-    ),
+    ...armarEtiquetas(entradas, delPapel, tallas, campanas, iconos, iconosSinDescuento),
+    modelos: modelosDelRotulo(delPapel, tallas),
     ...extra,
   };
 }

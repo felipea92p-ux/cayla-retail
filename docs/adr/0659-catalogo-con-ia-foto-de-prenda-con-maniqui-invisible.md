@@ -282,3 +282,16 @@ pidiendo el acabado que se le diga. Las huellas de la blusa de seda y el chaleco
 **Aquí SÍ se nombran las arrugas** (lo de octubre, «quita arrugas», redibujaba rayas): el lino de esta prueba es liso, sin rayas que redibujar. **Se
 rompe si** un lino rayado sale con las rayas cambiadas; entonces «Usar mi foto». **Si tampoco convence**, lo siguiente es `lino: "sin-planchar"`
 (las fotos de antes, con sus arrugas): una línea.
+
+## Actualización 2026-12-07 — Quien recibe también la pide
+
+Felipe, al recibir sin aviso: la foto que se toma al contar «debe dejarme decidir si quiero que esa imagen se pase por la IA del sistema para que
+se quite el fondo… como se haría normalmente desde editar producto». Y, preguntado, que la use **quien recibe aunque no tenga Productos**.
+`POST /api/fotos/catalogo` y su `GET` aceptan ahora a quien ve Productos **o** Recibir (`MODULOS_CON_FOTO_IA` y `puedePedirFotoIA`, en
+`lib/foto-catalogo-reglas.ts`, con su prueba). Guardar la foto sigue pidiendo `fn_puede_editar_catalogo` (líder, o un rol con Productos o
+Atributos): esto no abre las fotos a nadie, solo la IA a quien ya puede guardarlas. Abrir también el guardado a quien solo recibe es un
+cambio de la base (la política de `producto_fotos`) y queda para que Felipe lo decida.
+
+En la misma revisión, la foto del conteo dejó de perderse: vivía en el contador, que se desmonta al pasar a «Revisar y cerrar», y al volver
+para crear la prenda ya no estaba. Ahora vive en la pantalla del envío (`components/recepcion-conteo/useFotosDelConteo.ts`) y, al cambiarle el
+nombre al modelo, se va con él a su llave nueva.

@@ -83,6 +83,7 @@ export default async function EtiquetasDePrecioPage({ searchParams }: { searchPa
       encabezado={encabezadoDeEtiquetas(texto, cuenta, persona.ubicacionEtiqueta)}
       etiquetas={datos.etiquetas}
       sinCodigo={datos.sinCodigo}
+      modelos={datos.modelos ?? []}
       impreso={fechaEtiqueta(hoy)}
       volver={volverDeEtiquetas(origen, desde, unidades.size > 0 ? (traslado ?? null) : null, origen?.tipo === "lotes" || unidades.size > 0 ? (envio ?? null) : null)}
     />

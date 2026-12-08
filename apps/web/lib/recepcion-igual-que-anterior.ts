@@ -13,6 +13,8 @@ import { compararTallas } from "./tallas";
 /** Lo que se recuerda de la prenda recién creada en el envío. Lleva los textos porque un tejido ofrecido en esa hoja («Ver todos») puede no
  *  estar todavía en la lista de la categoría que trae la hoja siguiente. */
 export type PrendaAnterior = {
+  /** La prenda creada: con ella, Contar sabe que nació en este envío (no es «Reposición»). */
+  productoId?: string;
   categoriaId: string;
   nombre: string;
   tejido: { id: string; texto: string } | null;
@@ -146,6 +148,7 @@ export function leerPrendasCreadas(data: unknown, desde: string | null): PrendaC
       if (t && typeof t.id === "string" && typeof t.valor === "string") tallas.set(t.id, t.valor);
     }
     filas.push({
+      productoId: f.id,
       categoriaId: f.categoria_id,
       nombre: f.nombre,
       tejido: valor(f.tejido),

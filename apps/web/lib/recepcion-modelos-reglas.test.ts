@@ -1364,9 +1364,24 @@ describe("yaEnStockDelEnvio: lo que un cierre anterior ya metió al stock", () =
     // La matriz suma lo mismo que la fila: nada se pierde al repartir.
     expect(y.colores.reduce((a, c) => a + c.total, 0)).toBe(y.cantidad);
   });
+  it("junta lo que entró por variante, para imprimir esas etiquetas y nada más (Felipe 2026-12-07)", () => {
+    const v = (prenda: string, varianteId: string | null, cantidad: number) => ({ prenda, cantidad, varianteId, categoria: "Chalecos" });
+    const [y] = yaEnStockDelEnvio([v("Chaleco Camelia", "v-m", 2), v("chaleco camelia", "v-l", 1), v("Chaleco Camelia", "v-m", 2), v("Chaleco Camelia", null, 1)]);
+    expect(y.cantidad).toBe(6);
+    // La que no trae su variante cuenta en «entraron», pero no tiene etiqueta que imprimir.
+    expect(y.lineas).toEqual([
+      { varianteId: "v-m", cantidad: 4 },
+      { varianteId: "v-l", cantidad: 1 },
+    ]);
+  });
   it("las tallas de número van de menor a mayor", () => {
     const [y] = yaEnStockDelEnvio([30, 28, 32].map((t) => ({ prenda: "Falda Jean", cantidad: 2, talla: String(t), color: "Celeste" })));
     expect(y.tallas).toEqual(["28", "30", "32"]);
+  });
+  it("trae su prenda del catálogo, para dibujar su foto principal (Felipe 2026-12-07); un recibido viejo sin ella no la borra", () => {
+    const [y] = yaEnStockDelEnvio([{ prenda: "Polo", cantidad: 1 }, { prenda: "Polo", cantidad: 2, productoId: "p-polo" }, { prenda: "polo", cantidad: 1, productoId: null }]);
+    expect(y.productoId).toBe("p-polo");
+    expect(yaEnStockDelEnvio([{ prenda: "Blusa", cantidad: 1 }])[0].productoId).toBeNull();
   });
 });
 
@@ -1429,8 +1444,8 @@ describe("crear la prenda de un modelo anotado por nombre: la referencia desapar
 
   it("ya en el stock, la fila lleva el nombre de lo que entró por su línea y no se repite en «ya entraron»", () => {
     const recibidos: RecibidoEnvio[] = [
-      { despachoItemId: "l-sofia", extra: null, varianteId: "v1", prenda: "Vestido Sofía", talla: "M", color: "Negro", cantidad: 5, danadas: 0, costoUnitario: 30, categoria: "Vestidos", marca: "CAYLA" },
-      { despachoItemId: "l-lima", extra: null, varianteId: "v2", prenda: "Vestido Lima Midi", talla: "S", color: "Rojo", cantidad: 7, danadas: 0, costoUnitario: 30, categoria: "Vestidos", marca: "CAYLA" },
+      { despachoItemId: "l-sofia", extra: null, varianteId: "v1", productoId: "p-sofia", prenda: "Vestido Sofía", talla: "M", color: "Negro", cantidad: 5, danadas: 0, costoUnitario: 30, categoria: "Vestidos", marca: "CAYLA" },
+      { despachoItemId: "l-lima", extra: null, varianteId: "v2", productoId: "p-lima", prenda: "Vestido Lima Midi", talla: "S", color: "Rojo", cantidad: 7, danadas: 0, costoUnitario: 30, categoria: "Vestidos", marca: "CAYLA" },
     ];
     const conteos = leerConteosDelEnvio({
       despacho_id: "d1",

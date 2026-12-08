@@ -2001,8 +2001,8 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       opcional: true,
       requiere: ["recepcion.categorias"],
       preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.filtros", para: "abrir" }],
-      titulo: "Re stock o producto nuevo",
-      texto: "Lo dice lo que anotó Compras: no tienes que elegir nada. Re stock ya está en tu inventario; producto nuevo, todavía no. Toca uno para dejar solo esos. En la lista, lo nuevo lleva su marca «Nuevo».",
+      titulo: "Reposición o producto nuevo",
+      texto: "Lo dice lo que anotó Compras: no tienes que elegir nada. Reposición ya está en tu inventario; producto nuevo, todavía no. Toca uno para dejar solo esos. En la lista, lo nuevo lleva su marca «Nuevo».",
     },
     {
       // Solo si hay más de una cosa que ordenar.
@@ -2062,7 +2062,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       // El panel de filtros que abrió la guía se cierra antes de pasar al contador; en el celular, también la hoja de la lista.
       preparar: [{ tipo: "clic", ancla: "recepcion.filtros", para: "cerrar" }, { tipo: "escape" }],
       titulo: "Cuántas llegaron de este modelo",
-      texto: "El aro cuenta el modelo: verde cuando cuadra. Toca la foto para ver lo que anotó Compras. Junto al aro: «Llegaron las N» lo deja listo de un toque, +5 y +10 suman, «Poner en cero» lo vuelve atrás. A la derecha, el paso 2: sus tallas y colores.",
+      texto: "El aro cuenta el modelo: verde cuando cuadra. Toca la foto para ver lo que anotó Compras. «Llegaron las N» lo deja listo de un toque, +5 y +10 suman, «Poner en cero» lo vuelve atrás. «Siguiente» (o Enter) pasa a sus tallas y colores; la flecha vuelve al número.",
     },
     {
       id: "siguiente",
@@ -2078,7 +2078,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       opcional: true,
       requiere: [CONTADOR_A_LA_VISTA],
       titulo: "Tallas y colores, en su tarjeta",
-      texto: "Lo que ya está en tu catálogo pide repartir sus tallas y colores: así entra al stock y se vende. Lo nuevo pide crearlo aquí mismo, para venderlo hoy; si no hay tiempo, «Dejar para después». La tarjeta dice cómo va y su botón abre la hoja. Tras corregir, enseña el reparto de antes: revísalo."
+      texto: "Lo que ya está en tu catálogo pide repartir sus tallas y colores: así entra al stock. Lo nuevo pide «Crear o asociar»: primero ves las que se parecen y, si no es ninguna, la creas aquí mismo; si no hay tiempo, «Dejar para después». Su botón abre la hoja. Tras corregir, enseña el reparto de antes: revísalo."
     },
     {
       // La tabla vive en su hoja (ADR-0645): el piloto la abre con el botón de la tarjeta. Cada casilla se guarda sola, así que la demo la explica sin tocarla.
@@ -2088,7 +2088,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       requiere: [CONTADOR_A_LA_VISTA],
       preparar: [{ tipo: "clic", ancla: "recepcion.abrir-tallas", siEsta: true }],
       titulo: "La hoja de tallas y colores",
-      texto: "Escribe cuántas llegaron de cada talla y color, o súmalas con − y +; con Tab pasas de casilla en casilla. «Llenar todas con» pone el mismo número en todas. Al pie, el total de cada talla. Quita con la × lo que no llegó, y «Agregar talla o color» marca lo que falta. Se guarda sola cuando cuadra con lo contado.",
+      texto: "Escribe cuántas llegaron de cada talla y color, o súmalas con − y +; con Tab pasas de casilla en casilla. «Llenar todas con» pone el mismo número en todas. Quita con la × lo que no llegó; «Agregar talla o color» abre debajo, en la misma hoja, lo que falta marcar. Se guarda sola cuando cuadra con lo contado.",
     },
     {
       id: "danadas-contar",
@@ -2104,7 +2104,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       ancla: "recepcion.llevar-al-stock",
       requiere: ["recepcion.llevar-al-stock"],
       titulo: "Sale ya, sin cerrar el envío",
-      texto: "Con las tallas repartidas, este botón lleva la prenda al stock sin cerrar el envío: así se vende hoy. También está en la tarjeta del modelo. Puedes llevar una parte y seguir con el resto. En su hoja, «Llevar e imprimir» saca también sus etiquetas; «Solo llevar» las deja para después. En la demo no lo tocamos.",
+      texto: "Con las tallas repartidas, este botón lleva la prenda al stock sin cerrar el envío: así se vende hoy. Puedes llevar una parte y seguir con el resto. Su hoja trae el costo y el precio ya puestos; «Cambiar» los corrige. «Llevar e imprimir» saca también sus etiquetas; «Solo llevar», no. En la demo no lo tocamos.",
     },
     {
       // Solo después de mandar algo al stock en esta visita; la demo no manda nada, así que casi siempre se salta.
@@ -2181,9 +2181,19 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       id: "ya-en-stock",
       ancla: "recepcion.ya-en-stock",
       requiere: ["recepcion.ya-en-stock"],
-      preparar: [LISTA_DEL_CELULAR],
+      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.ya-en-stock", para: "cerrar" }],
       titulo: "Lo que ya está en stock",
       texto: "Lo que ya entró al stock sale en su categoría, marcado «En stock», y no se vuelve a contar. Tócalo para ver sus tallas y colores. «Corregir» pregunta qué quedó mal, lo saca del stock y te lleva a arreglarlo con lo demás ya escrito. Sirve mientras siga en el almacén; si no, «Ajustar stock» te lleva a esa prenda.",
+    },
+    {
+      // Felipe 2026-12-07: «5 entraron» → imprime esas 5. Lleva a otra pantalla: la demo lo explica sin tocarlo.
+      id: "etiquetas-de-lo-que-entro",
+      ancla: "recepcion.etiquetas-de-lo-que-entro",
+      opcional: true,
+      requiere: ["recepcion.etiquetas-de-lo-que-entro"],
+      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.ya-en-stock", para: "abrir" }],
+      titulo: "Las etiquetas de lo que entró",
+      texto: "Dentro de una prenda en stock, este botón abre Etiquetas con lo que entró de ella y nada más: si entraron 5, salen esas 5, cada una con su talla y su color. En la demo no se toca.",
     },
     {
       // Felipe 2026-11-12: «Revisa y cierra» rediseñada; las cifras van arriba, antes de lo que se decide.
@@ -2283,7 +2293,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       ancla: "recepcion.ya-la-tengo",
       opcional: true,
       titulo: "Una prenda que ya tienes",
-      texto: "Compara tu foto con las de su categoría y marca; «Ver el catálogo» abre el resto en otra pestaña. Escribe para filtrar por nombre, código o color. Toca la que llegó y confirma; «Ver ficha» la muestra en grande. Si no está, créala como nueva.",
+      texto: "Compara tu foto con las de su categoría y marca; «Ver el catálogo» abre el resto en otra pestaña. Escribe para filtrar por nombre, código o color. Toca la que llegó y confirma; «Ver la ficha» la muestra en grande. Si no está, créala como nueva.",
     },
     {
       id: "matriz",
@@ -2333,7 +2343,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       ancla: "recepcion.fotos-colores",
       opcional: true,
       titulo: "Fotos y colores",
-      texto: "Sube una foto por color y el color sale solo: uno liso, o una mezcla si trae varios. Sirve también para sumar un color a una prenda que ya existe. Si un color no está creado, te pregunta. «Cambiar» lo corrige. Con «Catálogo con IA», la foto sale de catálogo.",
+      texto: "Elige los colores en la carta o, con «Con foto», sube una foto por color y el color sale solo: uno liso, o una mezcla si trae varios. Toca una foto para verla entera. Si un color no está creado, te pregunta; «Cambiar» lo corrige. Con «Catálogo con IA», la foto sale de catálogo.",
     },
     {
       id: "agregar-extra",

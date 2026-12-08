@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { PackageCheck } from "lucide-react";
+import { Maximize2, PackageCheck, Shirt, Tag } from "lucide-react";
 import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
@@ -18,6 +18,11 @@ import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/us
 import { Boton, BotonEnlace, CampoTexto } from "@/components/ui/campos";
 import { Modal } from "@/components/ui/Modal";
 import { Punto } from "@/components/alta-producto/Punto";
+import { FotoQueSeAgranda } from "@/components/alta-producto/FotoQueSeAgranda";
+import { LineaDeDatos } from "@/components/ui/LineaDeDatos";
+import { ParDato, Pares } from "@/components/ui/ParDato";
+import { SinFoto } from "@/components/ui/PrendaCelda";
+import { TituloGrupo } from "@/components/ui/TituloSeccion";
 import type { ColorAlta } from "@/lib/alta-producto";
 import { compararTallas } from "@/lib/tallas";
 import { hayQueElegirDueno } from "@/lib/dueno-reglas";
@@ -51,6 +56,12 @@ import type { ControlResponsable } from "@/lib/useResponsable";
 //
 // «Llevar e imprimir» (tanda#1 de /innovar, Felipe 2026-11-14): el botón principal lleva la prenda y manda sus etiquetas de un solo toque; «Solo llevar»
 // queda al lado para quien las imprime después. La intención viaja con `onHecho`: la hoja «ya están en el stock» se abre imprimiendo y se cierra sola.
+//
+// La ficha (Felipe 2026-12-07, cara A de «Llevar al stock» en `docs/maquetas/recibir-sin-aviso-2026-12/`): la foto a la izquierda y, a la derecha, el costo
+// y el precio que ya se escribieron al crearla, a la vista y sin cajas. «Cambiar» abre las cajas y recién ahí «¿Dónde vale?». Lo que pide atención
+// (falta el costo, un costo dudoso, un precio mal escrito, un margen bajo) la abre sola y la deja abierta: nada se lleva sin verse.
+
+const soles = (n: number) => `S/\u00a0${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function LlevarAlStock({
   despachoId,
@@ -73,6 +84,8 @@ export function LlevarAlStock({
   peso = "fantasma",
   parcial = false,
   conFrase = true,
+  costoAnotado,
+  foto = null,
   sinBoton = false,
   abrirAlMontar = false,
   vienDeCorregir = false,
@@ -108,6 +121,10 @@ export function LlevarAlStock({
   parcial?: boolean;
   /** La frase de al lado («Sale ya; lo demás se sigue contando»). La tarjeta ya lo dice con sus palabras. */
   conFrase?: boolean;
+  /** El costo que se escribió al crear esta prenda (`costoAnotadoDePrenda`), o `null`. Se pregunta al abrir la hoja. */
+  costoAnotado?: () => string | null;
+  /** La foto del modelo (la del catálogo o la que se tomó al contar): a la izquierda de la ficha. Sin ella, su categoría sobre su color. */
+  foto?: string | null;
   /** Solo la hoja, sin su botón: la abre «Corregir» cuando lo que quedó mal es el precio o el costo. */
   sinBoton?: boolean;
   /** La hoja llega abierta. */
@@ -121,6 +138,9 @@ export function LlevarAlStock({
 }) {
   const [abierta, setAbierta] = useState(abrirAlMontar);
   const [token, setToken] = useState(() => crypto.randomUUID());
+  // El costo que la BASE ya conoce: lo que entra con `costo: null`. Contra él se mide si se cambió. El que se escribió al crear la prenda ya está en
+  // el envío (ADR-0737) y llega aquí en `costosPrendas`; si la base no respondió al anotarlo, quedó en el aparato (`costoAnotado`): llega puesto en
+  // la caja y, como difiere de este, viaja (sin aviso, la base no conoce ninguno: entraba en 0).
   const costoInicial = costoDePrendaEnLinea(linea, productoId);
   const textoInicial = costoInicial == null ? "" : costoComoTexto(costoInicial);
   const [costo, setCosto] = useState(textoInicial);
@@ -177,6 +197,24 @@ export function LlevarAlStock({
     ...campos,
     ...(preguntaDueno ? [{ id: "salida-dueno", nombre: "De quién es", requerido: true, hecho: duenoId !== "", pendiente: "Di si lo que entra al stock es de CAYLA o de CLAURE." }] : []),
   ]);
+
+  // La ficha: con las cajas cerradas mientras nada pida atención. Lo que la abre la deja abierta (corregir no la cierra bajo el cursor).
+  // Al volver de «Corregir» por el precio o el costo, los campos llegan abiertos: es lo que se vino a cambiar (y ahí va el cursor).
+  const [cambiando, setCambiando] = useState(vienDeCorregir);
+  const pideAtencion = problemaCosto !== null || problemaPrecio !== null;
+  if (abierta && pideAtencion && !cambiando) setCambiando(true);
+  const precioEscrito = leerPrecioNuevo(venta?.valor ?? "").valor;
+  const precioHoy = hoyDelPrecio({ actual: venta?.actual, actualSede: venta?.actualSede, alcance });
+  const textoPrecio =
+    precioEscrito !== null
+      ? soles(precioEscrito)
+      : venta?.actual === undefined
+        ? "—"
+        : precioHoy
+          ? precioHoy.desde === precioHoy.hasta
+            ? soles(precioHoy.desde)
+            : `${soles(precioHoy.desde)} a ${soles(precioHoy.hasta)}`
+          : null;
 
   async function llevar(confirma: boolean) {
     // Con lo último contado todavía viajando (o sin guardar) la base respondería que el conteo cambió, o movería otro número que el que se ve.
@@ -280,11 +318,17 @@ export function LlevarAlStock({
             peso={peso}
             disabled={esperandoGuardar || noSeGuardo}
             title={noSeGuardo ? "Lo último que contaste no se guardó: toca «Reintentar» y vuelve a intentarlo" : esperandoGuardar ? "Guardando lo último que contaste…" : undefined}
-            onClick={() => setAbierta(true)}
+            onClick={() => {
+              // Lo escrito al crear la prenda llega puesto (Felipe 2026-12-07): primero lo que sabe el envío; lo del aparato, solo si el envío no lo
+              // tiene. Se lee al abrir, porque se anota después de montar el botón.
+              if (editaCosto) setCosto(linea.conteo?.costosPrendas[productoId] != null ? textoInicial : (costoAnotado?.() ?? textoInicial));
+              setCambiando(false);
+              setAbierta(true);
+            }}
           >
             <span className="inline-flex items-center gap-2">
               <PackageCheck aria-hidden className="h-4 w-4 shrink-0" />
-              {parcial ? `Llevar ${unidades.toLocaleString("es-PE")} al stock ya` : `Llevar al stock ahora · ${unidades.toLocaleString("es-PE")}`}
+              {`Llevar ${unidades.toLocaleString("es-PE")} al stock${parcial ? " ya" : ""}`}
             </span>
           </Boton>
           {conFrase && <p className="text-sm text-taupe">Sale ya; lo demás se sigue contando.</p>}
@@ -307,7 +351,7 @@ export function LlevarAlStock({
         </Modal>
       )}
       {abierta && !atipicos && (
-        <Modal titulo={`Llevar ${unidades.toLocaleString("es-PE")} de ${nombre} al stock`} subtitulo={`Entran al almacén de ${sede} ahora. El envío sigue abierto: lo demás se sigue contando.`} tamano="angosta" bloqueado={guardando} onClose={cerrarSinLlevar}>
+        <Modal titulo={`Llevar ${unidades.toLocaleString("es-PE")} al stock`} subtitulo={`Al almacén de ${sede}`} tamano="mediana" bloqueado={guardando} onClose={cerrarSinLlevar}>
           {(cerrar) => (
             <form
               noValidate
@@ -319,10 +363,55 @@ export function LlevarAlStock({
               }}
             >
               {vienDeCorregir && <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS} />}
-              {/* Lo que va a entrar, a la vista antes de confirmar (prueba ciega, 2026-11-03: no se podía revisar la talla). */}
-              <ListaDeTallas lineas={variantes} colores={colores} />
-              {!editaCosto && <p className="nota-cayla">Entra sin costo: llega con la factura.</p>}
               <CampoGuiado id="salida-precio" guia={guia}>
+                <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-3.5 gap-y-4 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-x-5">
+                  {foto ? (
+                    <FotoQueSeAgranda src={foto} nombre={nombre} className="relative block aspect-[4/5] w-full overflow-hidden rounded-campo vd-hundido">
+                      {/* La foto puede ser una vista previa (`blob:`) de la que se tomó al contar: next/image no aplica. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={foto} alt="" className="h-full w-full object-cover" />
+                      <span aria-hidden className="absolute bottom-2 right-2 grid h-8 w-8 place-items-center rounded-full vd-gota">
+                        <Maximize2 className="h-4 w-4" />
+                      </span>
+                    </FotoQueSeAgranda>
+                  ) : (
+                    <span className="block aspect-[4/5] w-full overflow-hidden rounded-campo">
+                      <SinFoto tamano="h-full w-full" colorHex={hexDeLaFicha(variantes, colores)} prefijo={linea.categoria?.prefijo} familia={linea.categoria?.familia} categoria={linea.categoria?.nombre} />
+                    </span>
+                  )}
+                  <div className="grid min-w-0 content-start gap-3">
+                    <div className="grid gap-1">
+                      <p className="font-serif text-xl leading-tight text-tinta">{nombre}</p>
+                      <LineaDeDatos
+                        datos={[
+                          { icono: Shirt, rotulo: "Categoría", valor: linea.categoria?.nombre },
+                          { icono: Tag, rotulo: "Marca", valor: linea.marca?.nombre ?? "Sin marca" },
+                        ]}
+                      />
+                    </div>
+                    {!cambiando && (
+                      <>
+                        <Pares className="gap-x-8">
+                          {/* Quien no pone el costo no lo ve, ni que falta (lo normal no se escribe): llega con la factura. */}
+                          {editaCosto && (
+                            <ParDato rotulo="Costo" grande>
+                              {valorQueQueda !== null && valorQueQueda > 0 ? soles(valorQueQueda) : <Chip tono="ambar">Sin costo</Chip>}
+                            </ParDato>
+                          )}
+                          <ParDato rotulo="Precio" grande>
+                            {textoPrecio ?? <Chip tono="ambar">Sin precio</Chip>}
+                          </ParDato>
+                        </Pares>
+                        <div>
+                          <button type="button" className="btn-cayla btn-enlace" disabled={guardando} onClick={() => setCambiando(true)}>
+                            Cambiar
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  {/* Montado siempre (lee el precio de hoy y avisa si pide revisar), pero con las cajas solo al «Cambiar». */}
+                  <div className={cambiando ? "anim-revelar col-span-2 grid gap-1" : "hidden"}>
                 <PrecioDePrenda
                   prenda={{ productoId, nombre, codigo: null }}
                   sede={sede}
@@ -336,16 +425,35 @@ export function LlevarAlStock({
                   }
                   onCosto={editaCosto ? setCosto : undefined}
                   sinNombre
+                  sinMargen
                   onActual={(general, enSede) => precios.ponerActual(productoId, general, enSede)}
                   onValor={(valor) => precios.cambiarVenta(productoId, { valor })}
                   onAlcance={(a) => precios.cambiarVenta(productoId, { alcance: a })}
+                  onPideRevisar={(pide) => {
+                    if (pide) setCambiando(true);
+                  }}
                 />
                 {editaCosto && !lectura.problema && (
-                  <p className="mt-1.5 text-sm text-taupe">
+                  <p className="text-sm text-secundario">
                     {linea.linea ? "El costo es el de la orden: corrígelo si la factura dice otro." : "Si no sabes el costo, déjalo vacío: llega con la factura."}
                   </p>
                 )}
+                {/* «Listo» vuelve a la ficha (Felipe 2026-12-07: una vez abierta, no se cerraba). Mientras algo pida atención, la ficha sigue abierta. */}
+                {!pideAtencion && (
+                  <div>
+                    <button type="button" className="btn-cayla btn-enlace" disabled={guardando} onClick={() => setCambiando(false)}>
+                      Listo
+                    </button>
+                  </div>
+                )}
+                  </div>
+                </div>
               </CampoGuiado>
+              {/* Lo que va a entrar, a la vista antes de confirmar (prueba ciega, 2026-11-03: no se podía revisar la talla). */}
+              <div>
+                <TituloGrupo cuenta={unidades}>Lo que entra</TituloGrupo>
+                <ListaDeTallas lineas={variantes} colores={colores} />
+              </div>
               {preguntaDueno && empresasDeLaSede && (
                 <CampoGuiado id="salida-dueno" guia={guia}>
                   <DuenoDeLoQueEntra empresas={empresasDeLaSede} duenoId={duenoId} onElegir={setDuenoId} deshabilitado={guardando} />
@@ -366,7 +474,7 @@ export function LlevarAlStock({
                   Cierra y toca «Reintentar».
                 </Aviso>
               )}
-              <PieGuia guia={guia} listo="Todo listo." />
+              <PieGuia guia={guia} listo={null} />
               <div className="pie-acciones pie-hoja-fijo pt-1">
                 <Boton type="button" peso="fantasma" onClick={cerrar} disabled={guardando}>
                   Cancelar
@@ -408,7 +516,19 @@ export function LlevarAlStock({
   );
 }
 
-/** Qué tallas y colores son, una por línea: «● Rojo · M   3», con el círculo de su color (Felipe 2026-11-12: «más visual»). */
+/** Sin foto, la ficha es la prenda sobre su color (ADR-0333), como en la galería de «¿Esta prenda ya existe?»: el primer color de la lista de
+ *  abajo, que va por nombre. Sin un color del catálogo, la baldosa neutra. */
+function hexDeLaFicha(lineas: readonly { color?: string | null }[], colores: readonly ColorAlta[] = []): string | null {
+  const primero = lineas
+    .map((l) => l.color)
+    .filter((c): c is string => !!c)
+    .sort((a, b) => a.localeCompare(b, "es"))[0];
+  if (!primero) return null;
+  return colores.find((c) => c.nombre.toLocaleLowerCase("es") === primero.toLocaleLowerCase("es"))?.hex ?? null;
+}
+
+/** Qué tallas y colores son, una por fila: el círculo de su color, el color, la talla y cuántas (Felipe 2026-11-12: «más visual»; 2026-12-07, cara A
+ *  de «Llevar al stock»: cada dato en su pieza, sin «·»). */
 function ListaDeTallas({ lineas, colores = [] }: { lineas: readonly { cantidad: number; talla?: string | null; color?: string | null }[]; colores?: readonly ColorAlta[] }) {
   // El nombre de un color es único en el catálogo: con él se encuentra su muestra.
   const porNombre = new Map(colores.map((c) => [c.nombre.toLocaleLowerCase("es"), c]));
@@ -416,17 +536,18 @@ function ListaDeTallas({ lineas, colores = [] }: { lineas: readonly { cantidad: 
   // en que sale el rollo de etiquetas (`armarEtiquetas`): la lista y el rollo se leen igual (tarea 6, 2026-11-14). Antes iban en el orden en que se tecleaban.
   const ordenadas = [...lineas].sort((a, b) => (a.color ?? "").localeCompare(b.color ?? "", "es") || compararTallas(a.talla ?? "", b.talla ?? ""));
   return (
-    <ul className="nota-cayla sin-i space-y-1 text-sm" aria-label="Tallas y colores">
+    <ul className="divide-y divide-sand" aria-label="Tallas y colores">
       {ordenadas.map((l, i) => {
         const color = l.color ? porNombre.get(l.color.toLocaleLowerCase("es")) : undefined;
         return (
-        <li key={i} className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2">
+          <li key={i} className="flex items-center gap-3 py-2">
             {color && <Punto hex={color.hex} familia={color.familiaColor} tipo={color.tipo} />}
-            {[l.color ?? "Sin color", l.talla ?? "Talla única"].join(" · ")}
-          </span>
-          <b className="tabular-nums text-tinta">{l.cantidad.toLocaleString("es-PE")}</b>
-        </li>
+            <span className="min-w-0 flex-1 truncate text-detalle">{l.color ?? "Sin color"}</span>
+            <Chip versalitas={false} title="Talla">
+              {l.talla ?? "Talla única"}
+            </Chip>
+            <b className="min-w-7 text-right text-sm tabular-nums text-tinta">{l.cantidad.toLocaleString("es-PE")}</b>
+          </li>
         );
       })}
     </ul>
@@ -566,7 +687,11 @@ export function SalidaHecha({
   const sinCodigo = tanda.datos?.sinCodigo.length ?? 0;
 
   return (
-    <Modal titulo={`${n} de ${nombre} ya están en el stock`} subtitulo="Están en el almacén: se venden cuando las bajes al piso. El envío sigue abierto." tamano="angosta" bloqueado={enviando} onClose={onCerrar} conCerrar>
+    // Con una sola, en singular: «1 de … ya están» no se dice (/chaos 2026-12-07).
+    <Modal
+      titulo={resultado.unidades === 1 ? `1 de ${nombre} ya está en el stock` : `${n} de ${nombre} ya están en el stock`}
+      subtitulo={resultado.unidades === 1 ? "Está en el almacén: se vende cuando la bajes al piso. El envío sigue abierto." : "Están en el almacén: se venden cuando las bajes al piso. El envío sigue abierto."}
+      tamano="angosta" bloqueado={enviando} onClose={onCerrar} conCerrar>
       <div className="grid gap-2">
         {avisoMac && <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />}
         {tanda.estado === "fallo" && (
@@ -731,7 +856,7 @@ export function CorregirSalida({
               {error.texto}
             </Aviso>
           )}
-          <PieGuia guia={guia} listo="Todo listo." />
+          <PieGuia guia={guia} listo={null} />
           <div className="pie-acciones pie-hoja-fijo pt-1">
             <Boton type="button" peso="fantasma" onClick={cerrar} disabled={guardando}>
               Cancelar

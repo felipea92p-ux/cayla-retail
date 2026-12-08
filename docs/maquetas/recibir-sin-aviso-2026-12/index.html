@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recibir sin aviso | maquetas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=EB+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ====================================================================
+   MAQUETA: Recibir sin aviso (2026-12-07). Lo que Felipe dictó recorriendo Recibir mercadería como usuario
+   (docs/backlog/2026-12-07-modulo-recibir-mercaderia-c0e6df.md, puntos 2 a 7). Cinco piezas, cada una con 2 o 3 caras para elegir MIRANDO.
+   Solo tokens (globals.css y tema.css copiados abajo) y las recetas de vidrio/recetas.css. Letra de la escala 13, 14, 16, 18, 21
+   (los títulos serif, como la hoja Serena); esquinas 6, 10, 14, 22 y la hoja 32 (26 en el celular). Nada se separa con un punto medio.
+   Las fotos son dibujos (SVG) con el color de la prenda: el repo es público y no lleva fotos reales.
+   ==================================================================== */
+:root{--rojo:#b8412d;--rojo-prof:#8b2a1f;--crema:#f5f0e8;--tinta:#1a1a18;--sand:#e8e0d0;--papel:#fbf8f2;--hueso:#eae1d2;--taupe:#805c4c;
+--verde:#48603f;--ambar:#74501a;--pizarra:#4c5d6e;--borde:#96786a;--sombra:#1a1a18;--vidrio:#ffffff;--tinta-fija:#1a1a18;--crema-fija:#f5f0e8;
+--ease:cubic-bezier(.32,.72,.24,1);
+--r-sm:6px;--r-md:10px;--r-campo:14px;--r-tarjeta:22px;--r-hoja:32px;
+--t-xs:13px;--t-det:14px;--t-sm:16px;--t-lg:18px;--t-xl:21px}
+:root[data-tema="oscuro"]{color-scheme:dark;--crema:#1c1a17;--papel:#26241f;--hueso:#33302a;--sand:#403b34;--tinta:#f5f0e8;--taupe:#c4a898;--borde:#8d7a6e;
+--rojo:#e8806a;--rojo-prof:#f29a86;--verde:#9ccb8d;--ambar:#e4b968;--pizarra:#a2b8cd;--sombra:#000000;--vidrio:#33302a}
+/* las recetas (vidrio/recetas.css), con los mismos valores */
+:root{
+--sec:color-mix(in oklab,var(--tinta) 80%,transparent);
+--tenue:color-mix(in oklab,var(--tinta) 64%,transparent);
+--hoja-fondo:color-mix(in srgb,var(--vidrio) 70%,transparent);
+--hoja-borde:color-mix(in srgb,var(--vidrio) 55%,transparent);
+--hoja-sombra:inset 0 1px 0 color-mix(in srgb,var(--vidrio) 90%,transparent),0 50px 90px -40px color-mix(in srgb,var(--sombra) 55%,transparent);
+--velo:color-mix(in srgb,var(--sombra) 20%,transparent);
+--placa-fondo:linear-gradient(180deg,color-mix(in srgb,var(--vidrio) 45%,transparent),color-mix(in srgb,var(--vidrio) 20%,transparent));
+--placa-borde:color-mix(in srgb,var(--vidrio) 55%,transparent);
+--gota-fondo:linear-gradient(180deg,color-mix(in srgb,var(--vidrio) 58%,transparent),color-mix(in srgb,var(--vidrio) 22%,transparent));
+--gota-marca:linear-gradient(180deg,color-mix(in srgb,var(--vidrio) 92%,transparent),color-mix(in srgb,var(--vidrio) 60%,transparent));
+--gota-luz:inset 0 1px 0 color-mix(in srgb,var(--vidrio) 95%,transparent),inset 0 -1px 2px color-mix(in srgb,var(--sombra) 6%,transparent),0 6px 14px -8px color-mix(in srgb,var(--sombra) 30%,transparent);
+--pozo-fondo:color-mix(in srgb,var(--tinta) 5%,transparent);
+--pozo-sombra:inset 0 1.5px 3px color-mix(in srgb,var(--sombra) 16%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--vidrio) 75%,transparent);
+--pozo-foco:0 0 0 3px color-mix(in srgb,var(--tinta) 7%,transparent),0 0 18px 3px color-mix(in srgb,var(--tinta) 10%,transparent);
+--ahumado-fondo:linear-gradient(180deg,color-mix(in srgb,var(--tinta) 72%,transparent),color-mix(in srgb,var(--tinta) 93%,transparent));
+--ahumado-hover:linear-gradient(180deg,color-mix(in srgb,var(--rojo-prof) 78%,transparent),color-mix(in srgb,var(--rojo-prof) 94%,transparent));
+--ahumado-borde:color-mix(in srgb,var(--tinta) 55%,transparent);
+--ahumado-luz:inset 0 1px 0 color-mix(in srgb,var(--vidrio) 45%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--vidrio) 8%,transparent),0 8px 18px -10px color-mix(in srgb,var(--sombra) 55%,transparent);
+--lente-fondo:linear-gradient(145deg,color-mix(in srgb,var(--vidrio) 85%,transparent),color-mix(in srgb,var(--vidrio) 25%,transparent));
+--hilo-guia:linear-gradient(180deg,transparent,color-mix(in srgb,var(--tinta) 16%,transparent),color-mix(in srgb,var(--tinta) 84%,transparent),transparent);
+--hilo-fila:color-mix(in srgb,var(--tinta) 9%,transparent)}
+:root[data-tema="oscuro"]{
+--hoja-fondo:color-mix(in srgb,var(--vidrio) 82%,transparent);
+--hoja-borde:color-mix(in srgb,var(--tinta) 14%,transparent);
+--velo:color-mix(in srgb,var(--sombra) 42%,transparent);
+--placa-fondo:linear-gradient(180deg,color-mix(in srgb,var(--tinta) 7%,transparent),color-mix(in srgb,var(--tinta) 3%,transparent));
+--placa-borde:color-mix(in srgb,var(--tinta) 10%,transparent);
+--gota-fondo:linear-gradient(180deg,color-mix(in srgb,var(--tinta) 15%,transparent),color-mix(in srgb,var(--tinta) 5%,transparent));
+--gota-marca:linear-gradient(180deg,color-mix(in srgb,var(--tinta) 18%,transparent),color-mix(in srgb,var(--tinta) 9%,transparent));
+--gota-luz:inset 0 1px 0 color-mix(in srgb,var(--tinta) 22%,transparent),0 6px 14px -8px var(--sombra);
+--pozo-fondo:color-mix(in srgb,var(--sombra) 30%,transparent);
+--pozo-sombra:inset 0 1.5px 3px color-mix(in srgb,var(--sombra) 55%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--tinta) 8%,transparent);
+--ahumado-fondo:linear-gradient(180deg,color-mix(in srgb,var(--tinta) 74%,transparent),color-mix(in srgb,var(--tinta) 92%,transparent));
+--lente-fondo:linear-gradient(145deg,color-mix(in srgb,var(--tinta) 18%,transparent),color-mix(in srgb,var(--tinta) 5%,transparent))}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{background:var(--crema)}
+body{font-family:'DM Sans',system-ui,sans-serif;color:var(--tinta);font-size:var(--t-sm);line-height:1.45;-webkit-font-smoothing:antialiased;
+  background:linear-gradient(180deg,var(--crema),var(--hueso)) fixed;min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:inherit}
+ul,ol{list-style:none}
+i[data-i]{display:inline-flex;font-style:normal}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+
+/* ---------- la barra de la maqueta (no es parte del diseño) ---------- */
+.barra{position:sticky;top:0;z-index:300;background:#171614;color:#f5f0e8;font-size:13px;padding:10px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px} /* tema-fijo: barra de la maqueta */
+.barra .t{font-family:'EB Garamond',serif;font-size:21px;line-height:1.1;margin-right:auto}
+.barra .t span{font-family:'DM Sans',sans-serif;font-size:13px;color:rgba(245,240,232,.7);margin-left:10px} /* tema-fijo: barra de la maqueta */
+.barra nav{display:flex;flex-wrap:wrap;gap:4px}
+.barra nav a{color:rgba(245,240,232,.85);text-decoration:none;padding:5px 9px;border-radius:6px} /* tema-fijo: barra de la maqueta */
+.barra nav a:hover{background:rgba(245,240,232,.12)} /* tema-fijo: barra de la maqueta */
+.barra .grupo{display:inline-flex;align-items:center;gap:8px}
+.barra .tag{font-size:13px;color:rgba(245,240,232,.6)} /* tema-fijo: barra de la maqueta */
+.seg{display:inline-flex;border:1px solid rgba(245,240,232,.25);border-radius:8px;overflow:hidden} /* tema-fijo: barra de la maqueta */
+.seg button{min-height:30px;padding:0 12px;font-size:13px;color:rgba(245,240,232,.8)} /* tema-fijo: barra de la maqueta */
+.seg button.on{background:#f5f0e8;color:#1a1a18;font-weight:600} /* tema-fijo: barra de la maqueta */
+
+/* ---------- la página: una sección por pieza, sus caras lado a lado ---------- */
+.pagina{padding:32px 32px 96px;display:grid;gap:72px}
+.seccion{scroll-margin-top:80px}
+.sec-cab{display:flex;gap:14px;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap}
+.sec-num{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--ahumado-fondo);box-shadow:var(--ahumado-luz);color:var(--crema);font-weight:600;font-size:var(--t-det);flex:none}
+.sec-cab h2{font-family:'EB Garamond',serif;font-weight:500;font-size:32px;line-height:1.1}
+.sec-cab p{color:var(--sec);font-size:var(--t-sm);margin-top:4px;max-width:70ch}
+.sec-cab .der{margin-left:auto;align-self:center}
+.variantes{display:flex;gap:28px;align-items:flex-start}
+.variante{flex:1 1 0;min-width:0;display:grid;gap:12px}
+.var-cab{display:flex;gap:10px;align-items:flex-start;min-height:48px}
+.letra{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;font-size:var(--t-det);background:var(--gota-marca);box-shadow:var(--gota-luz);border:1px solid var(--borde)}
+.var-cab b{font-size:var(--t-lg);font-weight:600;line-height:1.3}
+.var-cab p{font-size:var(--t-det);color:var(--sec)}
+.marco{min-width:0;overflow:hidden;border-radius:var(--r-tarjeta);border:1px solid var(--placa-borde)}
+.escena{position:relative;width:calc(var(--w) + 64px);min-width:100%;padding:32px;background:linear-gradient(180deg,var(--crema),var(--hueso))}
+.escena .hoja,.escena .tarjeta-modelo{position:relative;z-index:1}
+/* lo de atrás de la hoja: la pantalla de Recibir, desenfocada por el velo */
+.detras{position:absolute;inset:0;overflow:hidden;filter:blur(7px)}
+.detras i{position:absolute;border-radius:var(--r-tarjeta);background:var(--placa-fondo);border:1px solid var(--placa-borde)}
+.detras i:nth-child(1){left:6%;top:5%;width:40%;height:9%}
+.detras i:nth-child(2){left:6%;top:18%;width:88%;height:34%}
+.detras i:nth-child(3){left:6%;top:56%;width:56%;height:30%}
+.detras::after{content:'';position:absolute;inset:0;background:var(--velo)}
+body[data-vista="real"] .variantes,body[data-vista="movil"] .variantes{flex-wrap:wrap}
+body[data-vista="real"] .variante{flex:none;width:calc(var(--w) + 66px)}
+body[data-vista="movil"] .variante{flex:none;width:377px}
+body[data-vista="movil"] .escena{width:375px;padding:72px 0 0;min-height:720px;display:flex;flex-direction:column;justify-content:flex-end}
+body[data-vista="movil"] .escena.pantalla{padding:20px 12px;justify-content:flex-start;min-height:0}
+body[data-vista="movil"] .hoja{border-radius:26px 26px 0 0;padding:26px 16px 18px;max-width:none}
+body[data-vista="movil"] .hoja::before{content:'';position:absolute;top:9px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:999px;background:color-mix(in srgb,var(--tinta) 22%,transparent)}
+body[data-vista="movil"] .hoja h3{font-size:25px}
+
+/* ---------- la hoja Serena ---------- */
+.hoja{container-type:inline-size;margin-inline:auto;width:100%;max-width:var(--w);background:var(--hoja-fondo);border:1px solid var(--hoja-borde);box-shadow:var(--hoja-sombra);border-radius:var(--r-hoja);padding:28px}
+.hoja h3{font-family:'EB Garamond',serif;font-weight:500;font-size:27px;line-height:1.15}
+.bajada{font-size:var(--t-sm);color:var(--sec);margin-top:4px}
+.cab-volver{display:flex;align-items:center;gap:12px}
+
+/* los pasos de Crear la prenda */
+.pasos{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.pasos li{display:flex;align-items:center;gap:8px;font-size:var(--t-det);color:var(--sec)}
+.pasos li+li::before{content:'';width:24px;height:1px;background:var(--borde);opacity:.6}
+.pasos .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:var(--t-xs);font-weight:600;border:1px solid var(--borde)}
+.pasos .n svg{width:14px;height:14px}
+.pasos .hecho .n{background:var(--verde);border-color:var(--verde);color:var(--crema)}
+.pasos .ahora{color:var(--tinta);font-weight:600}
+.pasos .ahora .n{background:var(--tinta);border-color:var(--tinta);color:var(--crema);box-shadow:0 0 0 4px color-mix(in srgb,var(--tinta) 12%,transparent)}
+@container (max-width:440px){.pasos li:not(.ahora) .lbl{display:none}}
+.barra-pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 4px}
+.barra-pasos i{height:4px;border-radius:999px;background:color-mix(in srgb,var(--tinta) 12%,transparent)}
+.barra-pasos i.hecho{background:var(--verde)}
+.barra-pasos i.ahora{background:var(--tinta)}
+
+/* el título de un grupo (TituloGrupo) y su globito */
+.tg{display:flex;align-items:center;gap:8px;margin:22px 0 10px;font-size:var(--t-xs);letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--sec)}
+.tg::after{content:'';flex:1;height:1px;background:var(--sand)}
+.globito{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--tinta) 9%,transparent);color:var(--sec);font-size:var(--t-xs);font-weight:600;letter-spacing:0}
+.linea-guia{font-size:var(--t-sm);color:var(--sec)}
+
+/* opciones (tallas, colores ya puestos) */
+.ops{display:flex;flex-wrap:wrap;gap:8px}
+.op{min-height:40px;min-width:52px;padding:0 14px;border-radius:999px;background:var(--gota-fondo);box-shadow:var(--gota-luz);border:1px solid var(--borde);font-size:var(--t-det);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.op .ck{display:none}
+.op.on{background:var(--gota-marca);border-color:var(--tinta);font-weight:600}
+.op.on .ck{display:inline-flex}
+.op.fija{cursor:default}
+.op.color{padding-left:5px}
+.op .mini.xs{width:26px;height:32px;border-radius:999px}
+@media (hover:hover){.op:not(.fija):hover{border-color:var(--tinta)}}
+
+/* la fila de un color: foto chica (se ve en grande al tocarla) o su color con el ícono de la categoría */
+.colores{display:grid;gap:8px}
+.fila-color{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 8px;border-radius:var(--r-campo);background:var(--placa-fondo);border:1px solid var(--placa-borde)}
+.mini{width:48px;height:60px;border-radius:var(--r-sm);overflow:hidden;flex:none;position:relative;display:block}
+.mini > span,.foto > span,.foto-g > span:first-child{display:block;width:100%;height:100%}
+.mini svg,.foto svg,.foto-g svg,.grande svg{width:100%;height:100%;display:block}
+[data-lupa]{cursor:zoom-in}
+.fila-color .nom{flex:1;min-width:0;font-size:var(--t-sm);font-weight:500}
+.fila-color .btn.enlace{font-size:var(--t-det)}
+.ico-btn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--sec);flex:none}
+@media (hover:hover){.ico-btn:hover{background:var(--gota-fondo);box-shadow:var(--gota-luz);color:var(--tinta)}}
+
+/* las dos puertas para sumar un color: con foto y sin foto pesan lo mismo */
+.puertas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.puerta{min-height:56px;border-radius:var(--r-campo);background:var(--gota-fondo);box-shadow:var(--gota-luz);border:1px solid var(--borde);display:flex;align-items:center;justify-content:center;gap:10px;font-size:var(--t-sm);font-weight:500;transition:transform .2s var(--ease)}
+.puerta svg{width:20px;height:20px}
+@media (hover:hover){.puerta:hover{transform:translateY(-2px);border-color:var(--tinta)}}
+.subir{width:100%;min-height:72px;border-radius:var(--r-campo);border:1.5px dashed var(--borde);display:flex;align-items:center;justify-content:center;gap:12px;font-size:var(--t-sm);color:var(--sec)}
+.subir b{color:var(--tinta);font-weight:600}
+.subir svg{width:20px;height:20px}
+
+/* la carta de colores, dentro de la misma hoja */
+.carta{margin-top:10px;padding:16px;border-radius:var(--r-tarjeta);background:var(--placa-fondo);border:1px solid var(--placa-borde);display:grid;gap:10px}
+.carta.suelta{padding:0;background:none;border:0;margin:0}
+.carta-pie{display:flex;justify-content:flex-end}
+.buscador{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-radius:var(--r-campo);background:var(--pozo-fondo);box-shadow:var(--pozo-sombra);border:1px solid var(--borde);color:var(--tenue);min-width:0}
+.buscador input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:var(--t-sm);color:var(--tinta)}
+.buscador input::placeholder{color:var(--tenue)}
+.buscador:focus-within{border-color:var(--tinta);box-shadow:var(--pozo-foco)}
+.familia{font-size:var(--t-xs);letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--tenue);margin-top:4px}
+.muestras{display:flex;flex-wrap:wrap;gap:8px}
+.muestra{min-height:36px;padding:0 12px 0 6px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;background:var(--gota-fondo);box-shadow:var(--gota-luz);border:1px solid var(--borde);font-size:var(--t-det)}
+.muestra .p{width:24px;height:24px;border-radius:50%;flex:none;border:1px solid color-mix(in srgb,var(--tinta) 20%,transparent)}
+.muestra .ck{display:none}
+.muestra.on{background:var(--gota-marca);border-color:var(--tinta);font-weight:600}
+.muestra.on .ck{display:inline-flex}
+@media (hover:hover){.muestra:hover{border-color:var(--tinta)}}
+
+/* el segmento (SegmentoDeslizante forma="modo") */
+.segm{display:inline-flex;padding:4px;border-radius:999px;background:var(--pozo-fondo);box-shadow:var(--pozo-sombra);gap:2px;max-width:100%}
+.segm button{min-height:36px;padding:0 16px;border-radius:999px;font-size:var(--t-det);font-weight:500;color:var(--sec);display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;white-space:nowrap}
+.segm button.on{background:var(--gota-marca);box-shadow:var(--gota-luz);border-color:var(--borde);color:var(--tinta);font-weight:600}
+
+/* botones (btn-cayla) */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 18px;border-radius:999px;font-size:var(--t-det);font-weight:500;white-space:nowrap;border:1px solid transparent;transition:transform .2s var(--ease),background .2s}
+.btn.primario{background:var(--ahumado-fondo);box-shadow:var(--ahumado-luz);border-color:var(--ahumado-borde);color:var(--crema)}
+.btn.secundario{background:var(--gota-fondo);box-shadow:var(--gota-luz);border-color:var(--borde)}
+.btn.sutil{border-color:var(--borde)}
+.btn.chico{min-height:32px;padding:0 12px}
+.btn.alto{min-height:48px}
+.btn.enlace{min-height:0;padding:0;border:0;border-radius:0;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--tinta) 30%,transparent);text-underline-offset:4px}
+@media (hover:hover){
+  .btn.primario:hover{background:var(--ahumado-hover);transform:translateY(-2px)}
+  .btn.secundario:hover,.btn.sutil:hover{transform:translateY(-2px)}
+  .btn.enlace:hover{color:var(--rojo-prof);text-decoration-color:var(--rojo-prof)}}
+.volver{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--gota-fondo);box-shadow:var(--gota-luz);border:1px solid var(--borde)}
+.pie{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:26px}
+.pie .izq{margin-right:auto}
+@container (max-width:440px){
+  .pie{flex-wrap:wrap}
+  .pie .btn:not(.enlace){flex:1 1 0}
+  .pie.tres{display:grid;grid-template-columns:1fr 1fr}
+  .pie.tres .primario{grid-column:1/-1}}
+
+/* campos */
+.campo{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-content:start;min-width:0}
+.campo-et{display:flex;align-items:center;gap:8px;min-height:24px;font-size:var(--t-xs);letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--sec)}
+.campo-et .opc{text-transform:none;letter-spacing:0;font-weight:400;color:var(--tenue);font-size:var(--t-det)}
+.monto{display:flex;align-items:center;gap:8px;height:48px;padding:0 6px 0 14px;border-radius:var(--r-campo);background:var(--pozo-fondo);box-shadow:var(--pozo-sombra);border:1px solid var(--borde)}
+.monto .mon{color:var(--sec);font-size:var(--t-sm)}
+.monto input{flex:1;width:0;min-width:0;background:none;border:0;outline:0;font-size:var(--t-lg);font-weight:500;font-variant-numeric:tabular-nums;color:var(--tinta)}
+.monto input::placeholder{color:var(--tenue);font-weight:400}
+.monto:focus-within{border-color:var(--tinta);box-shadow:var(--pozo-foco);background:var(--gota-marca)}
+.monto .dentro{min-height:34px;padding:0 12px;border-radius:999px;background:var(--gota-fondo);box-shadow:var(--gota-luz);border:1px solid var(--borde);font-size:var(--t-det);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sigue{position:relative}
+.sigue::before{content:'';position:absolute;left:-9px;top:2px;bottom:2px;width:2px;border-radius:2px;background:var(--hilo-guia)}
+.palabra-sigue{margin-left:auto;color:var(--tinta)}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ayudas{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.una-linea{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:14px;align-items:end}
+/* en una sola línea no le cabe la palabra «Sigue»: se calla y queda el hilo (guía de foco: la palabra se calla si no le cabe) */
+.una-linea .palabra-sigue{display:none}
+@container (max-width:440px){.una-linea .palabra-sigue{display:inline}}
+@container (max-width:440px){.dos,.una-linea{grid-template-columns:1fr}}
+.sugerido-caja{display:flex;align-items:center;gap:10px;height:48px;padding:0 6px 0 14px;border-radius:var(--r-campo);background:var(--placa-fondo);border:1px solid var(--placa-borde)}
+.sugerido-caja b{font-size:var(--t-lg);font-weight:500;font-variant-numeric:tabular-nums}
+.btn-ia{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border-radius:999px;background:var(--gota-fondo);box-shadow:var(--gota-luz);border:1px solid var(--borde);font-size:var(--t-xs);font-weight:600;letter-spacing:0;text-transform:none;color:var(--tinta)}
+.btn-ia svg{width:14px;height:14px}
+.propuesta{display:flex;align-items:center;gap:12px;margin-top:10px;padding:8px 8px 8px 14px;border-radius:var(--r-campo);background:var(--placa-fondo);border:1px solid var(--placa-borde);font-size:var(--t-det);color:var(--sec);animation:aparece .3s var(--ease)}
+.propuesta b{font-size:var(--t-lg);font-weight:600;color:var(--tinta);font-variant-numeric:tabular-nums;margin-right:auto}
+.pensando{opacity:.7}
+
+/* datos: LineaDeDatos, ParDato, Chip */
+.linea-datos{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:var(--t-det);color:var(--sec);margin-top:6px}
+.linea-datos span{display:inline-flex;align-items:center;gap:6px}
+.linea-datos svg{width:14px;height:14px;color:var(--tenue)}
+.pares{display:flex;gap:32px;flex-wrap:wrap}
+.par{display:grid;gap:2px;justify-items:start}
+.par small{font-size:var(--t-xs);letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--tenue)}
+.par b{font-size:var(--t-lg);font-weight:600;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:999px;font-size:var(--t-xs);letter-spacing:.06em;text-transform:uppercase;font-weight:600;white-space:nowrap}
+.chip::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.ambar{color:var(--ambar);background:color-mix(in srgb,var(--ambar) 14%,transparent)}
+.seccion[data-costo="sin"] .con-costo,.seccion:not([data-costo="sin"]) .sin-costo{display:none!important}
+
+/* la foto en grande, dentro de la misma hoja (no abre otra encima) */
+.lupa{position:absolute;inset:0;z-index:5;border-radius:inherit;background:color-mix(in srgb,var(--papel) 98%,transparent);display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;padding:56px 24px 22px;gap:12px;cursor:zoom-out;animation:aparece .24s var(--ease)}
+.lupa .grande{height:100%;max-height:560px;aspect-ratio:4/5;border-radius:var(--r-campo);overflow:hidden;min-height:0}
+.lupa .x{position:absolute;top:14px;right:14px;background:var(--gota-fondo);box-shadow:var(--gota-luz);border:1px solid var(--borde);width:36px;height:36px}
+.lupa p{font-size:var(--t-sm);font-weight:500}
+@keyframes aparece{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* 1C: la carta manda */
+.c-dos{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}
+@container (max-width:600px){.c-dos{grid-template-columns:1fr}.c-dos .c-lista{order:-1}}
+
+/* la tabla de tallas y colores */
+.matriz{width:100%;border-collapse:collapse;margin-top:14px}
+.matriz th{font-size:var(--t-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--tenue);font-weight:600;padding:6px;text-align:center}
+.matriz th:first-child{text-align:left}
+.matriz td{padding:8px 6px;border-top:1px solid var(--hilo-fila);text-align:center;font-variant-numeric:tabular-nums;font-size:var(--t-det)}
+.matriz td:first-child{text-align:left}
+.matriz .col-nom{display:flex;align-items:center;gap:10px;min-width:0}
+.matriz .mini{width:32px;height:40px}
+.celda{display:inline-grid;place-items:center;width:44px;height:34px;border-radius:var(--r-md);background:var(--pozo-fondo);box-shadow:var(--pozo-sombra);border:1px solid var(--borde);font-weight:600}
+.celda.vacia{color:var(--tenue);font-weight:400}
+.matriz .total td{font-weight:600}
+.panel-agregar{margin-top:14px;padding:18px;border-radius:var(--r-tarjeta);background:var(--placa-fondo);border:1px solid var(--placa-borde)}
+.panel-agregar .tg:first-of-type{margin-top:14px}
+@container (max-width:440px){.matriz .nom-largo{display:none}}
+
+/* 2: la tarjeta del modelo en Recibir */
+.escena.pantalla{padding:28px}
+.tarjeta-modelo{container-type:inline-size;margin-inline:auto;width:100%;max-width:var(--w);background:var(--placa-fondo);border:1px solid var(--placa-borde);border-radius:var(--r-tarjeta);padding:20px}
+.tm-cab{display:flex;gap:14px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--sand)}
+.tm-cab .mini{width:64px;height:80px;border-radius:var(--r-md)}
+.tm-tit{font-family:'EB Garamond',serif;font-size:var(--t-xl);font-weight:500;line-height:1.15}
+.pasos-v li{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--hilo-fila)}
+.pasos-v li:last-child{border-bottom:0;padding-bottom:0}
+.pasos-v .num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:var(--t-xs);font-weight:600;border:1px solid var(--borde);color:var(--sec);align-self:start}
+.pasos-v .num svg{width:14px;height:14px}
+.pasos-v .hecho .num{background:var(--verde);border-color:var(--verde);color:var(--crema)}
+.pasos-v .ahora .num{background:var(--tinta);border-color:var(--tinta);color:var(--crema);box-shadow:0 0 0 4px color-mix(in srgb,var(--tinta) 12%,transparent)}
+.pv-txt{display:grid;font-size:var(--t-sm)}
+.pv-txt b{font-weight:600}
+.pv-txt span{font-size:var(--t-det);color:var(--sec)}
+.pend .pv-txt b{font-weight:500;color:var(--sec)}
+.pv-bloque{grid-column:2/-1;display:grid;gap:12px}
+.pv-acc{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.pasos-v .ahora .pv-acc:only-child,.pasos-v .ahora > .pv-acc{grid-column:2/-1}
+.parecidas{display:flex;gap:8px;align-items:stretch}
+.parecidas .mini{width:56px;height:70px;border-radius:var(--r-md);border:1px solid var(--placa-borde)}
+.parecidas .mas{width:56px;border-radius:var(--r-md);border:1.5px dashed var(--borde);display:grid;place-items:center;font-size:var(--t-xs);font-weight:600;text-align:center;line-height:1.2;color:var(--sec)}
+@container (max-width:440px){.parecidas .mini:nth-child(4){display:none}}
+@media (hover:hover){.parecidas .mini:hover{transform:translateY(-2px)}.parecidas .mini{transition:transform .2s var(--ease)}}
+
+/* 3: ¿Esta prenda ya existe? */
+.busca-fila{display:flex;gap:14px;align-items:center;margin:16px 0 14px}
+.busca-fila .buscador{flex:1}
+.tu-foto{display:grid;justify-items:center;gap:4px;flex:none}
+.tu-foto small,.rotulo{font-size:var(--t-xs);letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--tenue)}
+.galeria{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.galeria.seis{grid-template-columns:repeat(6,1fr)}
+@container (max-width:440px){.galeria{grid-template-columns:repeat(3,1fr)}.galeria.seis{grid-template-columns:repeat(4,1fr)}}
+.cand{display:grid;gap:6px;padding:6px;border-radius:var(--r-campo);border:1px solid transparent;position:relative;align-content:start}
+.cand .foto{aspect-ratio:4/5;border-radius:calc(var(--r-campo) - 6px);overflow:hidden;display:block}
+.cand .n{font-size:var(--t-det);font-weight:500;line-height:1.25;padding:0 2px}
+.cand.on{background:var(--gota-marca);border-color:var(--tinta);box-shadow:var(--gota-luz)}
+.cand .marca{display:none;position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;background:var(--tinta);color:var(--crema);place-items:center}
+.cand .marca svg{width:14px;height:14px}
+.cand.on .marca{display:grid}
+@media (hover:hover){.cand:not(.on):hover{background:var(--gota-fondo);box-shadow:var(--gota-luz)}}
+.galeria.seis .cand .n{font-size:var(--t-xs)}
+.comparar{display:flex;justify-content:center;gap:16px;margin:18px 0 16px}
+.comparar figure{display:grid;gap:6px;justify-items:center}
+.comparar .foto{width:200px;aspect-ratio:4/5;border-radius:var(--r-campo);overflow:hidden;display:block}
+.comparar .foto.vacia{border:1.5px dashed var(--borde);display:grid;place-items:center;color:var(--tenue);font-size:var(--t-det);text-align:center;padding:16px}
+.comparar figcaption{display:grid;justify-items:center;font-size:var(--t-sm);font-weight:500}
+@container (max-width:440px){.comparar .foto{width:150px}}
+.lista-c{display:grid;gap:6px}
+.fila-c{width:100%;display:flex;gap:12px;align-items:center;padding:8px 12px 8px 8px;border-radius:var(--r-campo);border:1px solid var(--placa-borde);background:var(--placa-fondo)}
+.fila-c .fc{display:grid;gap:4px;min-width:0;flex:1}
+.fila-c .n{font-size:var(--t-sm);font-weight:500}
+.puntos{display:flex;gap:5px}
+.puntos i{width:14px;height:14px;border-radius:50%;border:1px solid color-mix(in srgb,var(--tinta) 22%,transparent)}
+.fila-c .precio{font-variant-numeric:tabular-nums;font-size:var(--t-det);color:var(--sec)}
+.fila-c.on{background:var(--gota-marca);border-color:var(--tinta);box-shadow:var(--gota-luz)}
+.fila-c .marca{display:none;width:24px;height:24px;border-radius:50%;background:var(--tinta);color:var(--crema);place-items:center;flex:none}
+.fila-c .marca svg{width:14px;height:14px}
+.fila-c.on .marca{display:grid}
+.ver-mas{width:100%;min-height:40px;margin-top:6px;font-size:var(--t-det);color:var(--sec);display:flex;align-items:center;justify-content:center;gap:6px}
+
+/* 5: Llevar al stock */
+.ficha{display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:start;margin-top:18px}
+.foto-g{display:block;position:relative;aspect-ratio:4/5;border-radius:var(--r-campo);overflow:hidden}
+.lente-ver{position:absolute;right:8px;bottom:8px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--crema-fija) 86%,transparent);box-shadow:0 2px 8px -2px color-mix(in srgb,var(--tinta-fija) 35%,transparent);color:var(--tinta-fija)}
+/* va sobre la foto, que no cambia con el tema: por eso crema-fija y tinta-fija */
+.lente-ver svg{width:14px;height:14px}
+.ficha h4,.franja h4{font-family:'EB Garamond',serif;font-size:var(--t-xl);font-weight:500;line-height:1.15}
+.ficha-der{display:grid;gap:14px;align-content:start;min-width:0}
+.ficha-der .linea-datos{margin-top:-8px}
+.editar{display:none;gap:14px}
+.editando .editar{display:grid}
+.editando .pares{display:none}
+.editar .dos{gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ficha .editar{grid-column:1/-1}
+@container (max-width:440px){.ficha{grid-template-columns:112px 1fr;gap:14px}.ficha .editar{grid-column:1/-1}}
+.entra li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--hilo-fila)}
+.entra li:last-child{border-bottom:0}
+.entra .mini{width:32px;height:40px}
+.entra .nom{flex:1;min-width:0;font-size:var(--t-det)}
+.talla{display:inline-grid;place-items:center;min-width:34px;height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--borde);font-size:var(--t-det);font-weight:600}
+.cant{min-width:28px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:var(--t-sm)}
+.franja{display:grid;grid-template-columns:72px 1fr auto;gap:14px;align-items:center;margin-top:18px;padding:8px 16px 8px 8px;border-radius:var(--r-campo);background:var(--placa-fondo);border:1px solid var(--placa-borde)}
+.franja .mini{width:72px;height:90px}
+.franja .pares{gap:4px 24px;margin-top:6px}
+.franja .par{display:flex;align-items:baseline;gap:8px}
+.franja .par b{font-size:var(--t-sm)}
+.franja .editar{grid-column:1/-1;padding:4px 0 8px 8px}
+@container (max-width:440px){.franja{grid-template-columns:64px 1fr}.franja .mini{width:64px;height:80px}.franja > .btn.enlace{grid-column:2;justify-self:start}}
+.combo-resp{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px 0 8px;border-radius:var(--r-campo);background:var(--pozo-fondo);box-shadow:var(--pozo-sombra);border:1px solid var(--borde);font-size:var(--t-sm)}
+.combo-resp .ch{margin-left:auto;color:var(--sec)}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--gota-marca);box-shadow:var(--gota-luz);font-family:'EB Garamond',serif;font-size:var(--t-det);font-weight:600}
+.resp{margin-top:18px}
+
+/* el segmento local de una sección (Con costo / Sin costo), parte de la maqueta */
+.seg-local{display:inline-flex;padding:4px;border-radius:999px;background:var(--pozo-fondo);box-shadow:var(--pozo-sombra);gap:2px}
+.seg-local button{min-height:32px;padding:0 14px;border-radius:999px;font-size:var(--t-det);color:var(--sec);border:1px solid transparent}
+.seg-local button.on{background:var(--gota-marca);box-shadow:var(--gota-luz);border-color:var(--borde);color:var(--tinta);font-weight:600}
+</style>
+</head>
+<body data-vista="lado">
+
+<header class="barra">
+  <div class="t">Recibir sin aviso <span>maquetas para elegir mirando, 7 de diciembre de 2026</span></div>
+  <nav aria-label="Secciones">
+    <a href="#s1">1 Fotos y colores</a><a href="#s1b">1b Agregar talla o color</a><a href="#s2">2 Crear o asociar</a><a href="#s3">3 ¿Ya existe?</a><a href="#s4">4 Precio</a><a href="#s5">5 Llevar al stock</a>
+  </nav>
+  <div class="grupo"><span class="tag">Tema</span><div class="seg" data-ctl="tema"><button data-v="claro" class="on">Claro</button><button data-v="oscuro">Oscuro</button></div></div>
+  <div class="grupo"><span class="tag">Vista</span><div class="seg" data-ctl="vista"><button data-v="lado" class="on">Lado a lado</button><button data-v="real">Tamaño real</button><button data-v="movil">375 px</button></div></div>
+</header>
+
+<main class="pagina">
+
+<!-- =================================================================== 1 -->
+<section class="seccion" id="s1">
+  <div class="sec-cab"><span class="sec-num">1</span><div><h2>Fotos y colores</h2><p>Crear la prenda, paso 2. Lo mismo va a Catálogo ▸ Nuevo producto. Sin foto pesa lo mismo que con foto, y elegirlo no abre otra hoja.</p></div></div>
+  <div class="variantes">
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">A</span><div><b>Dos puertas al pie</b><p>La lista hacia abajo; «Subir foto» y «Elegir sin foto» iguales. Sin foto abre la carta ahí mismo.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Crear la prenda que llegó</h3>
+        <ol class="pasos"><li class="hecho"><span class="n"><i data-i="check"></i></span><span class="lbl">Cómo es</span></li><li class="ahora"><span class="n">2</span><span class="lbl">Tallas y colores</span></li><li><span class="n">3</span><span class="lbl">Precio</span></li></ol>
+        <div class="tg"><span>Tallas</span><span class="globito">3</span></div>
+        <div class="ops"><button class="op">XS<i data-i="check" class="ck"></i></button><button class="op on">S<i data-i="check" class="ck"></i></button><button class="op on">M<i data-i="check" class="ck"></i></button><button class="op on">L<i data-i="check" class="ck"></i></button><button class="op">XL<i data-i="check" class="ck"></i></button></div>
+        <div class="tg"><span>Fotos y colores</span><span class="globito">4</span></div>
+        <ul class="colores" data-filas="crear"></ul>
+        <div class="puertas" id="a1-puertas"><button class="puerta"><i data-i="camera"></i>Subir foto</button><button class="puerta" data-alterna="#a1-puertas,#a1-carta"><i data-i="palette"></i>Elegir sin foto</button></div>
+        <div class="carta" id="a1-carta" hidden><div class="carta suelta" data-carta></div><div class="carta-pie"><button class="btn secundario chico" data-alterna="#a1-puertas,#a1-carta">Listo</button></div></div>
+        <div class="pie"><button class="volver izq" aria-label="Volver al paso anterior"><i data-i="arrow-left"></i></button><button class="btn secundario">Cancelar</button><button class="btn primario">Seguir <i data-i="arrow-right"></i></button></div>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">B</span><div><b>Sin foto, abierta</b><p>Bajo la lista, el selector «Sin foto | Con foto». Arranca en sin foto, con la carta ya a la vista.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Crear la prenda que llegó</h3>
+        <ol class="pasos"><li class="hecho"><span class="n"><i data-i="check"></i></span><span class="lbl">Cómo es</span></li><li class="ahora"><span class="n">2</span><span class="lbl">Tallas y colores</span></li><li><span class="n">3</span><span class="lbl">Precio</span></li></ol>
+        <div class="tg"><span>Tallas</span><span class="globito">3</span></div>
+        <div class="ops"><button class="op">XS<i data-i="check" class="ck"></i></button><button class="op on">S<i data-i="check" class="ck"></i></button><button class="op on">M<i data-i="check" class="ck"></i></button><button class="op on">L<i data-i="check" class="ck"></i></button><button class="op">XL<i data-i="check" class="ck"></i></button></div>
+        <div class="tg"><span>Fotos y colores</span><span class="globito">4</span></div>
+        <ul class="colores" data-filas="crear"></ul>
+        <div style="margin-top:14px"><div class="segm" data-grupo="b1"><button data-v="sin" class="on"><i data-i="palette"></i>Sin foto</button><button data-v="con"><i data-i="camera"></i>Con foto</button></div></div>
+        <div data-g="b1" data-p="sin" class="carta" data-carta></div>
+        <div data-g="b1" data-p="con" hidden style="margin-top:10px"><button class="subir"><i data-i="camera"></i><span><b>Subir fotos</b> o arrástralas aquí</span></button></div>
+        <div class="pie"><button class="volver izq" aria-label="Volver al paso anterior"><i data-i="arrow-left"></i></button><button class="btn secundario">Cancelar</button><button class="btn primario">Seguir <i data-i="arrow-right"></i></button></div>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">C</span><div><b>La carta manda</b><p>Se elige el color en la carta, siempre a la vista; la foto se le suma a cada color en su fila.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Crear la prenda que llegó</h3>
+        <ol class="pasos"><li class="hecho"><span class="n"><i data-i="check"></i></span><span class="lbl">Cómo es</span></li><li class="ahora"><span class="n">2</span><span class="lbl">Tallas y colores</span></li><li><span class="n">3</span><span class="lbl">Precio</span></li></ol>
+        <div class="tg"><span>Tallas</span><span class="globito">3</span></div>
+        <div class="ops"><button class="op">XS<i data-i="check" class="ck"></i></button><button class="op on">S<i data-i="check" class="ck"></i></button><button class="op on">M<i data-i="check" class="ck"></i></button><button class="op on">L<i data-i="check" class="ck"></i></button><button class="op">XL<i data-i="check" class="ck"></i></button></div>
+        <div class="tg"><span>Fotos y colores</span><span class="globito">4</span></div>
+        <div class="c-dos">
+          <div class="carta suelta" data-carta></div>
+          <div class="c-lista"><ul class="colores" data-filas="crear-c"></ul></div>
+        </div>
+        <div class="pie"><button class="volver izq" aria-label="Volver al paso anterior"><i data-i="arrow-left"></i></button><button class="btn secundario">Cancelar</button><button class="btn primario">Seguir <i data-i="arrow-right"></i></button></div>
+      </div></div></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- =================================================================== 1b -->
+<section class="seccion" id="s1b">
+  <div class="sec-cab"><span class="sec-num">1b</span><div><h2>Agregar talla o color</h2><p>En la hoja de repartir. Hoy abre otra hoja encima; aquí se queda en la misma. Los colores que la prenda ya tiene se ven con su foto.</p></div></div>
+  <div class="variantes">
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">A</span><div><b>Se abre debajo</b><p>La tabla sigue arriba; lo que se agrega se abre bajo ella, en la misma hoja.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Tallas y colores de Chaleco Camelia</h3>
+        <p class="bajada">5 de 5 repartidas</p>
+        <table class="matriz" data-matriz></table>
+        <div style="margin-top:12px"><button class="btn sutil chico" data-alterna="#pa1"><i data-i="plus"></i>Agregar talla o color</button></div>
+        <div class="panel-agregar" id="pa1">
+          <p class="linea-guia">Elige una talla o color</p>
+          <div class="tg"><span>Tallas</span></div>
+          <div class="ops"><button class="op">XS<i data-i="check" class="ck"></i></button><span class="op on fija">S<i data-i="check" class="ck"></i></span><span class="op on fija">M<i data-i="check" class="ck"></i></span><span class="op on fija">L<i data-i="check" class="ck"></i></span><button class="op">XL<i data-i="check" class="ck"></i></button><button class="op">XXL<i data-i="check" class="ck"></i></button></div>
+          <div class="tg"><span>Colores</span></div>
+          <div class="ops" data-ya-tiene></div>
+          <div class="puertas" id="pa1-puertas"><button class="puerta"><i data-i="camera"></i>Subir foto</button><button class="puerta" data-alterna="#pa1-puertas,#pa1-carta"><i data-i="palette"></i>Elegir sin foto</button></div>
+          <div class="carta" id="pa1-carta" hidden><div class="carta suelta" data-carta></div><div class="carta-pie"><button class="btn secundario chico" data-alterna="#pa1-puertas,#pa1-carta">Listo</button></div></div>
+        </div>
+        <div class="pie"><button class="btn secundario">Cancelar</button><button class="btn primario">Guardar</button></div>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">B</span><div><b>La hoja cambia de vista</b><p>La misma hoja pasa a «Agregar talla o color»; la flecha vuelve a la tabla.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <div data-vh="agregar">
+          <div class="cab-volver"><button class="volver" data-ir="tabla" aria-label="Volver a la tabla"><i data-i="arrow-left"></i></button><h3>Agregar talla o color</h3></div>
+          <p class="bajada">Elige una talla o color</p>
+          <div class="tg"><span>Tallas</span></div>
+          <div class="ops"><button class="op">XS<i data-i="check" class="ck"></i></button><span class="op on fija">S<i data-i="check" class="ck"></i></span><span class="op on fija">M<i data-i="check" class="ck"></i></span><span class="op on fija">L<i data-i="check" class="ck"></i></span><button class="op on">XL<i data-i="check" class="ck"></i></button><button class="op">XXL<i data-i="check" class="ck"></i></button></div>
+          <div class="tg"><span>Colores</span><span class="globito">4</span></div>
+          <ul class="colores" data-filas="ya"></ul>
+          <div class="puertas" id="pb1-puertas"><button class="puerta"><i data-i="camera"></i>Subir foto</button><button class="puerta" data-alterna="#pb1-puertas,#pb1-carta"><i data-i="palette"></i>Elegir sin foto</button></div>
+          <div class="carta" id="pb1-carta" hidden><div class="carta suelta" data-carta></div><div class="carta-pie"><button class="btn secundario chico" data-alterna="#pb1-puertas,#pb1-carta">Listo</button></div></div>
+          <div class="pie"><button class="btn secundario" data-ir="tabla">Cancelar</button><button class="btn primario" data-ir="tabla">Agregar</button></div>
+        </div>
+        <div data-vh="tabla" hidden>
+          <h3>Tallas y colores de Chaleco Camelia</h3>
+          <p class="bajada">5 de 5 repartidas</p>
+          <table class="matriz" data-matriz></table>
+          <div style="margin-top:12px"><button class="btn sutil chico" data-ir="agregar"><i data-i="plus"></i>Agregar talla o color</button></div>
+          <div class="pie"><button class="btn secundario">Cancelar</button><button class="btn primario">Guardar</button></div>
+        </div>
+      </div></div></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- =================================================================== 2 -->
+<section class="seccion" id="s2">
+  <div class="sec-cab"><span class="sec-num">2</span><div><h2>Crear o asociar</h2><p>El paso 2 de la tarjeta del modelo, en Recibir. Reemplaza la tarjeta rosada «Es una prenda nueva: créala» y su frase.</p></div></div>
+  <div class="variantes">
+
+    <article class="variante" style="--w:560px">
+      <header class="var-cab"><span class="letra">A</span><div><b>Un botón en la fila</b><p>El paso es el botón. Abre primero las parecidas; desde ahí se crea.</p></div></header>
+      <div class="marco"><div class="escena pantalla"><div class="tarjeta-modelo">
+        <div class="tm-cab" data-tm-cab></div>
+        <ol class="pasos-v">
+          <li class="hecho"><span class="num"><i data-i="check"></i></span><div class="pv-txt"><b>Cuántas llegaron</b><span>Contaste 5</span></div><button class="btn enlace">Cambiar</button></li>
+          <li class="ahora"><span class="num">2</span><div class="pv-acc"><button class="btn primario">Crear o asociar <i data-i="arrow-right"></i></button><button class="btn enlace">Dejar para después</button></div></li>
+          <li class="pend"><span class="num">3</span><div class="pv-txt"><b>Repartir tallas y colores</b></div></li>
+          <li class="pend"><span class="num">4</span><div class="pv-txt"><b>Llevar al stock</b></div></li>
+        </ol>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:560px">
+      <header class="var-cab"><span class="letra">B</span><div><b>Dos caminos</b><p>«Asociar» abre las parecidas; «Crear nueva» va directo a crearla.</p></div></header>
+      <div class="marco"><div class="escena pantalla"><div class="tarjeta-modelo">
+        <div class="tm-cab" data-tm-cab></div>
+        <ol class="pasos-v">
+          <li class="hecho"><span class="num"><i data-i="check"></i></span><div class="pv-txt"><b>Cuántas llegaron</b><span>Contaste 5</span></div><button class="btn enlace">Cambiar</button></li>
+          <li class="ahora"><span class="num">2</span><div class="pv-bloque"><div class="pv-txt"><b>Crear o asociar</b></div><div class="pv-acc"><button class="btn secundario"><i data-i="link"></i>Asociar a una que existe</button><button class="btn primario"><i data-i="plus"></i>Crear nueva</button></div><div><button class="btn enlace">Dejar para después</button></div></div></li>
+          <li class="pend"><span class="num">3</span><div class="pv-txt"><b>Repartir tallas y colores</b></div></li>
+          <li class="pend"><span class="num">4</span><div class="pv-txt"><b>Llevar al stock</b></div></li>
+        </ol>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:560px">
+      <header class="var-cab"><span class="letra">C</span><div><b>Las parecidas a la vista</b><p>Los primeros chalecos de Mia Rose ya en la fila. Tocar una la asocia; «Ver las 12» abre la hoja.</p></div></header>
+      <div class="marco"><div class="escena pantalla"><div class="tarjeta-modelo">
+        <div class="tm-cab" data-tm-cab></div>
+        <ol class="pasos-v">
+          <li class="hecho"><span class="num"><i data-i="check"></i></span><div class="pv-txt"><b>Cuántas llegaron</b><span>Contaste 5</span></div><button class="btn enlace">Cambiar</button></li>
+          <li class="ahora"><span class="num">2</span><div class="pv-bloque"><div class="pv-txt"><b>Crear o asociar</b><span>¿Es una de estas?</span></div>
+            <div class="parecidas" data-parecidas></div>
+            <div class="pv-acc"><button class="btn secundario"><i data-i="plus"></i>Crear nueva</button><button class="btn enlace">Dejar para después</button></div></div></li>
+          <li class="pend"><span class="num">3</span><div class="pv-txt"><b>Repartir tallas y colores</b></div></li>
+          <li class="pend"><span class="num">4</span><div class="pv-txt"><b>Llevar al stock</b></div></li>
+        </ol>
+      </div></div></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- =================================================================== 3 -->
+<section class="seccion" id="s3">
+  <div class="sec-cab"><span class="sec-num">3</span><div><h2>¿Esta prenda ya existe?</h2><p>Abre con el buscador vacío y los chalecos de Mia Rose, en el orden de siempre. Una sola forma de crearla como nueva. Toca una para elegirla.</p></div></div>
+  <div class="variantes">
+
+    <article class="variante" style="--w:576px">
+      <header class="var-cab"><span class="letra">A</span><div><b>Galería</b><p>Tu foto junto al buscador y las prendas en cuadros de a cuatro.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja" data-elige>
+        <h3>¿Esta prenda ya existe?</h3>
+        <div class="linea-datos"><span><i data-i="shirt"></i>Chalecos</span><span><i data-i="tag"></i>Mia Rose</span></div>
+        <div class="busca-fila"><button class="tu-foto" data-lupa="arena" data-nombre="Tu foto"><span class="mini"><span data-foto="arena"></span></span><small>Tu foto</small></button><label class="buscador"><i data-i="search"></i><input placeholder="Busca entre los 12 chalecos" aria-label="Buscar un chaleco de Mia Rose"></label></div>
+        <div class="galeria" data-galeria></div>
+        <div class="pie"><button class="btn enlace izq" data-no-es hidden>No, es otra</button><button class="btn secundario">Cancelar</button><button class="btn primario" data-principal>Crear como nueva</button></div>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">B</span><div><b>Lado a lado</b><p>Tu foto y la elegida en grande, una al lado de la otra. Abajo, todas en chico.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja" data-elige data-compara>
+        <h3>¿Esta prenda ya existe?</h3>
+        <div class="linea-datos"><span><i data-i="shirt"></i>Chalecos</span><span><i data-i="tag"></i>Mia Rose</span></div>
+        <div class="comparar">
+          <figure><button class="foto" data-lupa="arena" data-nombre="Tu foto"><span data-foto="arena"></span></button><figcaption><span class="rotulo">Tu foto</span></figcaption></figure>
+          <figure data-elegida><span class="foto vacia">Toca una de abajo</span><figcaption><span class="rotulo">Elegida</span><span data-elegida-n>&nbsp;</span></figcaption></figure>
+        </div>
+        <label class="buscador"><i data-i="search"></i><input placeholder="Busca entre los 12 chalecos" aria-label="Buscar un chaleco de Mia Rose"></label>
+        <div class="galeria seis" data-galeria style="margin-top:12px"></div>
+        <div class="pie"><button class="btn enlace izq" data-no-es hidden>No, es otra</button><button class="btn secundario">Cancelar</button><button class="btn primario" data-principal>Crear como nueva</button></div>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:576px">
+      <header class="var-cab"><span class="letra">C</span><div><b>Lista</b><p>Una fila por prenda con sus colores y su precio; se ven seis y el resto con «Ver 6 más».</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja" data-elige>
+        <h3>¿Esta prenda ya existe?</h3>
+        <div class="linea-datos"><span><i data-i="shirt"></i>Chalecos</span><span><i data-i="tag"></i>Mia Rose</span></div>
+        <div class="busca-fila"><button class="tu-foto" data-lupa="arena" data-nombre="Tu foto"><span class="mini"><span data-foto="arena"></span></span><small>Tu foto</small></button><label class="buscador"><i data-i="search"></i><input placeholder="Busca entre los 12 chalecos" aria-label="Buscar un chaleco de Mia Rose"></label></div>
+        <ul class="lista-c" data-lista></ul>
+        <button class="ver-mas" data-ver-mas>Ver 6 más <i data-i="chevron-down"></i></button>
+        <div class="pie"><button class="btn enlace izq" data-no-es hidden>No, es otra</button><button class="btn secundario">Cancelar</button><button class="btn primario" data-principal>Crear como nueva</button></div>
+      </div></div></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- =================================================================== 4 -->
+<section class="seccion" id="s4">
+  <div class="sec-cab"><span class="sec-num">4</span><div><h2>Precio, compacto</h2><p>Crear la prenda, paso 3. Quedan costo, precio de venta, el sugerido y «Proponer precio». Sin la línea de margen ni las notas.</p></div></div>
+  <div class="variantes">
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">A</span><div><b>Dos cajas y sus ayudas</b><p>Costo y precio lado a lado; bajo el precio, el sugerido y «Proponer precio».</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Crear la prenda que llegó</h3>
+        <ol class="pasos"><li class="hecho"><span class="n"><i data-i="check"></i></span><span class="lbl">Cómo es</span></li><li class="hecho"><span class="n"><i data-i="check"></i></span><span class="lbl">Tallas y colores</span></li><li class="ahora"><span class="n">3</span><span class="lbl">Precio</span></li></ol>
+        <div class="dos" style="margin-top:22px">
+          <label class="campo"><span class="campo-et">Costo <span class="opc">opcional</span></span><span class="monto"><span class="mon">S/</span><input value="10.00" inputmode="decimal"></span></label>
+          <div class="campo sigue"><span class="campo-et">Precio de venta <span class="palabra-sigue">Sigue</span></span><label class="monto"><span class="mon">S/</span><input data-precio placeholder="0.00" inputmode="decimal" aria-label="Precio de venta"></label>
+            <div class="ayudas"><button class="btn sutil chico" data-usar="18.90">Sugerido S/ 18.90</button><button class="btn secundario chico" data-proponer><i data-i="sparkles"></i>Proponer precio</button></div>
+            <div class="propuesta" hidden><span>Propuesta</span><b>S/ 29.90</b><button class="btn secundario chico" data-usar="29.90">Usar</button></div>
+          </div>
+        </div>
+        <div class="pie"><button class="volver izq" aria-label="Volver al paso anterior"><i data-i="arrow-left"></i></button><button class="btn secundario">Cancelar</button><button class="btn primario">Crear y contar</button></div>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">B</span><div><b>La ayuda dentro de la caja</b><p>El sugerido vive dentro del campo; «Proponer» junto a su nombre. Los pasos, una barra fina.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Crear la prenda que llegó</h3>
+        <div class="barra-pasos" aria-label="Paso 3 de 3"><i class="hecho"></i><i class="hecho"></i><i class="ahora"></i></div>
+        <p class="bajada" style="font-size:var(--t-det)">Precio</p>
+        <div class="dos" style="margin-top:18px">
+          <label class="campo"><span class="campo-et">Costo <span class="opc">opcional</span></span><span class="monto"><span class="mon">S/</span><input value="10.00" inputmode="decimal"></span></label>
+          <div class="campo sigue"><span class="campo-et">Precio de venta <button class="btn-ia" data-proponer><i data-i="sparkles"></i>Proponer</button><span class="palabra-sigue">Sigue</span></span><span class="monto"><span class="mon">S/</span><input data-precio placeholder="0.00" inputmode="decimal" aria-label="Precio de venta"><button class="dentro" data-usar="18.90">Sugerido 18.90</button></span>
+            <div class="propuesta" hidden><span>Propuesta</span><b>S/ 29.90</b><button class="btn secundario chico" data-usar="29.90">Usar</button></div>
+          </div>
+        </div>
+        <div class="pie"><button class="volver izq" aria-label="Volver al paso anterior"><i data-i="arrow-left"></i></button><button class="btn secundario">Cancelar</button><button class="btn primario">Crear y contar</button></div>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:768px">
+      <header class="var-cab"><span class="letra">C</span><div><b>Todo en una línea</b><p>Costo, precio, sugerido y «Proponer precio» en una fila; en el celular, uno bajo otro.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Crear la prenda que llegó</h3>
+        <ol class="pasos"><li class="hecho"><span class="n"><i data-i="check"></i></span><span class="lbl">Cómo es</span></li><li class="hecho"><span class="n"><i data-i="check"></i></span><span class="lbl">Tallas y colores</span></li><li class="ahora"><span class="n">3</span><span class="lbl">Precio</span></li></ol>
+        <div class="una-linea" style="margin-top:22px">
+          <label class="campo"><span class="campo-et">Costo <span class="opc">opcional</span></span><span class="monto"><span class="mon">S/</span><input value="10.00" inputmode="decimal"></span></label>
+          <div class="campo sigue"><span class="campo-et">Precio de venta <span class="palabra-sigue">Sigue</span></span><label class="monto"><span class="mon">S/</span><input data-precio placeholder="0.00" inputmode="decimal" aria-label="Precio de venta"></label></div>
+          <div class="campo"><span class="campo-et">Sugerido</span><span class="sugerido-caja"><b>S/ 18.90</b><button class="btn secundario chico" data-usar="18.90">Usar</button></span></div>
+          <button class="btn secundario alto" data-proponer><i data-i="sparkles"></i>Proponer precio</button>
+        </div>
+        <div class="propuesta" hidden><span>Propuesta</span><b>S/ 29.90</b><button class="btn secundario chico" data-usar="29.90">Usar</button></div>
+        <div class="pie"><button class="volver izq" aria-label="Volver al paso anterior"><i data-i="arrow-left"></i></button><button class="btn secundario">Cancelar</button><button class="btn primario">Crear y contar</button></div>
+      </div></div></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- =================================================================== 5 -->
+<section class="seccion" id="s5" data-costo="con">
+  <div class="sec-cab"><span class="sec-num">5</span><div><h2>Llevar al stock</h2><p>La ficha con lo que se escribió al crearla. Costo y precio ya puestos; «Cambiar» los abre, y ahí recién aparece «¿Dónde vale?».</p></div>
+    <div class="der"><div class="seg-local" data-ctl="costo"><button data-v="con" class="on">Con costo</button><button data-v="sin">Sin costo</button></div></div></div>
+  <div class="variantes">
+
+    <article class="variante" style="--w:576px">
+      <header class="var-cab"><span class="letra">A</span><div><b>Ficha con foto</b><p>La foto a la izquierda (se ve en grande al tocarla); a la derecha, costo y precio. Debajo, lo que entra.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Llevar 5 al stock</h3>
+        <p class="bajada">Al almacén de Tienda Lima</p>
+        <div class="ficha">
+          <button class="foto-g" data-lupa="arena" data-nombre="Chaleco Camelia" aria-label="Ver la foto en grande"><span data-foto="arena"></span><span class="lente-ver"><i data-i="maximize"></i></span></button>
+          <div class="ficha-der">
+            <h4>Chaleco Camelia</h4>
+            <div class="linea-datos"><span><i data-i="shirt"></i>Chalecos</span><span><i data-i="tag"></i>Mia Rose</span></div>
+            <div class="pares">
+              <div class="par"><small>Costo</small><b class="con-costo">S/ 10.00</b><span class="chip ambar sin-costo">Sin costo</span></div>
+              <div class="par"><small>Precio</small><b>S/ 30.00</b></div>
+            </div>
+            <div><button class="btn enlace" data-cambiar>Cambiar</button></div>
+          </div>
+          <div class="editar">
+            <div class="dos">
+              <label class="campo"><span class="campo-et">Costo</span><span class="monto"><span class="mon">S/</span><input class="con-costo" value="10.00" inputmode="decimal"><input class="sin-costo" placeholder="0.00" inputmode="decimal"></span></label>
+              <label class="campo"><span class="campo-et">Precio</span><span class="monto"><span class="mon">S/</span><input value="30.00" inputmode="decimal"></span></label>
+            </div>
+            <div class="campo"><span class="campo-et">¿Dónde vale?</span><div class="segm" data-grupo="d1"><button data-v="sede" class="on">Solo Tienda Lima</button><button data-v="todas">Todas las sedes</button></div></div>
+          </div>
+        </div>
+        <div class="tg"><span>Lo que entra</span><span class="globito">5</span></div>
+        <ul class="entra" data-entra></ul>
+        <div class="campo resp"><span class="campo-et">Quién lo lleva</span><div class="combo-resp"><span class="avatar">LC</span><span>Lucía C.</span><i data-i="chevron-down" class="ch"></i></div></div>
+        <div class="pie tres"><button class="btn secundario">Cancelar</button><button class="btn secundario">Solo llevar</button><button class="btn primario"><i data-i="printer"></i>Llevar e imprimir</button></div>
+      </div></div></div>
+    </article>
+
+    <article class="variante" style="--w:576px">
+      <header class="var-cab"><span class="letra">B</span><div><b>Franja y tabla</b><p>La ficha en una franja; lo que entra en una tabla de tallas por color.</p></div></header>
+      <div class="marco"><div class="escena con-velo"><div class="hoja">
+        <h3>Llevar 5 al stock</h3>
+        <p class="bajada">Al almacén de Tienda Lima</p>
+        <div class="franja">
+          <button class="mini" data-lupa="arena" data-nombre="Chaleco Camelia" aria-label="Ver la foto en grande"><span data-foto="arena"></span></button>
+          <div><h4>Chaleco Camelia</h4>
+            <div class="pares"><div class="par"><small>Costo</small><b class="con-costo">S/ 10.00</b><span class="chip ambar sin-costo">Sin costo</span></div><div class="par"><small>Precio</small><b>S/ 30.00</b></div></div>
+          </div>
+          <button class="btn enlace" data-cambiar>Cambiar</button>
+          <div class="editar">
+            <div class="dos">
+              <label class="campo"><span class="campo-et">Costo</span><span class="monto"><span class="mon">S/</span><input class="con-costo" value="10.00" inputmode="decimal"><input class="sin-costo" placeholder="0.00" inputmode="decimal"></span></label>
+              <label class="campo"><span class="campo-et">Precio</span><span class="monto"><span class="mon">S/</span><input value="30.00" inputmode="decimal"></span></label>
+            </div>
+            <div class="campo"><span class="campo-et">¿Dónde vale?</span><div class="segm" data-grupo="d2"><button data-v="sede" class="on">Solo Tienda Lima</button><button data-v="todas">Todas las sedes</button></div></div>
+          </div>
+        </div>
+        <div class="tg"><span>Lo que entra</span><span class="globito">5</span></div>
+        <table class="matriz" data-matriz-entra style="margin-top:0"></table>
+        <div class="campo resp"><span class="campo-et">Quién lo lleva</span><div class="combo-resp"><span class="avatar">LC</span><span>Lucía C.</span><i data-i="chevron-down" class="ch"></i></div></div>
+        <div class="pie tres"><button class="btn secundario">Cancelar</button><button class="btn secundario">Solo llevar</button><button class="btn primario"><i data-i="printer"></i>Llevar e imprimir</button></div>
+      </div></div></div>
+    </article>
+
+  </div>
+</section>
+
+</main>
+
+<script>
+/* ---------- íconos (lucide, trazo de fábrica) ---------- */
+const ICONOS={
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  palette:'<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  sparkles:'<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+  printer:'<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  'arrow-left':'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  'arrow-right':'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  tag:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  shirt:'<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  maximize:'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
+  'chevron-down':'<path d="m6 9 6 6 6-6"/>'
+};
+const icono=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</svg>`;
+
+/* ---------- las telas: el color de la prenda es dato (no cambia con el tema) ---------- */
+const TELAS={ // tema-fijo: color de la prenda, es dato (data-color-dato)
+  arena:{mezcla:['#c9a77c','#a39e93','#6b4a35','#2a2622']},
+  plata:{c:'#8f8c86'}, frambuesa:{c:'#a3214d'}, rayas:{rayas:['#efe9dc','#1f5566']},
+  crudo:{c:'#e3dac4'}, vino:{c:'#6e1f2e'}, camel:{c:'#b07f4f'}, musgo:{c:'#5d6b3f'}, negro:{c:'#2b2926'}, lila:{c:'#9c8bb5'},
+  gris:{c:'#7d7f80'}, coral:{c:'#d9725e'}, mostaza:{c:'#c9a23a'}, rosa:{c:'#d9a3a8'}, marino:{c:'#22324a'}, petroleo:{c:'#1f5566'}
+};
+const NOMBRES={arena:'Arena con gris piedra, marrón y negro',plata:'Plata vieja',frambuesa:'Frambuesa',rayas:'Rayas azul petróleo'};
+const CHALECO='M34 14 L42 14 L50 46 L58 14 L66 14 C68 30 74 40 82 45 L82 108 C62 115 38 115 18 108 L18 45 C26 40 32 30 34 14 Z';
+let uid=0;
+function relleno(t,id){
+  if(t.rayas) return {defs:`<pattern id="${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${t.rayas[0]}"/><rect y="5" width="8" height="3" fill="${t.rayas[1]}"/></pattern>`,fill:`url(#${id})`};
+  if(t.mezcla){const [a,b,c,d]=t.mezcla;return {defs:`<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="10" height="10" fill="${a}"/><rect width="3.2" height="10" fill="${b}"/><rect x="5" width="1.4" height="10" fill="${c}"/><rect x="7.6" width=".9" height="10" fill="${d}"/></pattern>`,fill:`url(#${id})`}}
+  return {defs:'',fill:t.c};
+}
+/* la «foto»: un chaleco dibujado sobre el fondo gris cálido de un estudio (es la imagen, no la interfaz: no cambia con el tema) */
+function prenda(k){
+  const t=TELAS[k],id='p'+(++uid),r=relleno(t,id);
+  return `<svg viewBox="0 0 100 125" preserveAspectRatio="xMidYMid slice" data-color-dato aria-hidden="true"><defs>${r.defs}`+
+  `<linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efebe4"/><stop offset="1" stop-color="#d6cfc2"/></linearGradient>`+ /* tema-fijo: fondo de la foto */
+  `<linearGradient id="${id}v" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></linearGradient></defs>`+ /* tema-fijo: luz de la foto */
+  `<rect width="100" height="125" fill="url(#${id}f)"/><ellipse cx="50" cy="114" rx="34" ry="4" fill="#000" opacity=".08"/>`+ /* tema-fijo: sombra de la foto */
+  `<path d="${CHALECO}" fill="${r.fill}"/><path d="${CHALECO}" fill="url(#${id}v)"/>`+
+  `<path d="M50 46 L50 112.5" stroke="#000" stroke-opacity=".28" stroke-width=".8"/>`+ /* tema-fijo: costura de la foto */
+  `<path d="M27 88h11M62 88h11" stroke="#000" stroke-opacity=".25" stroke-width="1"/>`+ /* tema-fijo: bolsillos de la foto */
+  [60,73,86,99].map(y=>`<circle cx="53" cy="${y}" r="1.6" fill="#f1ece2" stroke="#000" stroke-opacity=".3" stroke-width=".4"/>`).join('')+ /* tema-fijo: botones de la foto */
+  `<path d="${CHALECO}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".8"/></svg>`; /* tema-fijo: contorno de la foto */
+}
+/* la prenda sin foto (<SinFoto>): el ícono de su categoría sobre su color */
+function lum(hex){const n=parseInt(hex.slice(1),16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255;return .2126*r+.7152*g+.0722*b}
+function sinFoto(k){
+  const t=TELAS[k],c=t.c||(t.mezcla?t.mezcla[0]:t.rayas[1]),trazo=lum(c)<.5?'var(--crema-fija)':'var(--tinta-fija)';
+  return `<svg viewBox="0 0 48 60" preserveAspectRatio="xMidYMid slice" data-color-dato aria-hidden="true"><rect width="48" height="60" fill="${c}"/>`+
+  `<g transform="translate(12 18)" fill="none" stroke="${trazo}" stroke-width="1.6" stroke-linejoin="round"><path d="M7 1H10L12 9L14 1H17C17.5 5 19.5 7.5 21 8.5V22C15 23.5 9 23.5 3 22V8.5C4.5 7.5 6.5 5 7 1Z"/></g></svg>`;
+}
+
+/* ---------- las filas de colores ---------- */
+function filaColor(k,conFoto,modo){
+  const mini=conFoto?`<button class="mini" data-lupa="${k}" data-nombre="${NOMBRES[k]}" aria-label="Ver la foto de ${NOMBRES[k]} en grande"><span data-foto="${k}"></span></button>`:`<span class="mini" data-sinfoto="${k}"></span>`;
+  let acc=`<button class="btn enlace">Cambiar</button><button class="ico-btn" aria-label="Quitar ${NOMBRES[k]}"><i data-i="x"></i></button>`;
+  if(modo==='crear-c'&&!conFoto) acc=`<button class="btn enlace">Sumar foto</button><button class="ico-btn" aria-label="Quitar ${NOMBRES[k]}"><i data-i="x"></i></button>`;
+  if(modo==='ya') acc='';
+  return `<li class="fila-color">${mini}<span class="nom">${NOMBRES[k]}</span>${acc}</li>`;
+}
+const DEL_MODELO=[['arena',1],['frambuesa',1],['plata',0],['rayas',1]];
+document.querySelectorAll('[data-filas]').forEach(ul=>{ul.innerHTML=DEL_MODELO.map(([k,f])=>filaColor(k,f,ul.dataset.filas)).join('')});
+document.querySelectorAll('[data-ya-tiene]').forEach(el=>{
+  el.innerHTML=DEL_MODELO.map(([k,f])=>`<span class="op color on fija"><span class="mini xs" ${f?`data-foto="${k}"`:`data-sinfoto="${k}"`}></span>${NOMBRES[k]}<i data-i="check" class="ck"></i></span>`).join('');
+});
+
+/* ---------- la carta de colores (ElegirColores), dentro de la misma hoja ---------- */
+const CARTA=[ // tema-fijo: muestras de color de prenda, son dato
+  ['Neutros',[['Negro','#2b2926'],['Blanco','#f4f1ea'],['Crudo','#e3dac4'],['Arena','#c9a77c'],['Gris piedra','#a39e93'],['Plata vieja','#8f8c86']]],
+  ['Rojos y rosas',[['Frambuesa','#a3214d'],['Vino','#6e1f2e'],['Coral','#d9725e'],['Rosa palo','#d9a3a8']]],
+  ['Azules y verdes',[['Azul petróleo','#1f5566'],['Azul marino','#22324a'],['Verde musgo','#5d6b3f']]],
+  ['Mezclas',[['Rayas azul petróleo','repeating-linear-gradient(0deg,#efe9dc 0 3px,#1f5566 3px 5px)'],['Arena con gris piedra, marrón y negro','conic-gradient(#c9a77c 0 40%,#a39e93 0 65%,#6b4a35 0 85%,#2a2622 0)']]]
+];
+const ELEGIDOS=['Plata vieja','Frambuesa','Rayas azul petróleo','Arena con gris piedra, marrón y negro'];
+document.querySelectorAll('[data-carta]').forEach(el=>{
+  el.innerHTML=`<label class="buscador"><i data-i="search"></i><input placeholder="Busca entre los 64 colores" aria-label="Buscar un color"></label>`+
+  CARTA.map(([fam,cs])=>`<div class="familia">${fam}</div><div class="muestras">${cs.map(([n,c])=>{const on=ELEGIDOS.includes(n);return `<button class="muestra${on?' on':''}" aria-pressed="${on}"><span class="p" style="background:${c}" data-color-dato></span>${n}<i data-i="check" class="ck"></i></button>`}).join('')}</div>`).join('');
+});
+
+/* ---------- la tabla de repartir y la de lo que entra ---------- */
+const REPARTO={arena:[0,1,0],frambuesa:[1,1,0],plata:[0,1,0],rayas:[0,1,0]};
+function celdaMini(k,f){return f?`<button class="mini" data-lupa="${k}" data-nombre="${NOMBRES[k]}" aria-label="Ver la foto de ${NOMBRES[k]} en grande"><span data-foto="${k}"></span></button>`:`<span class="mini" data-sinfoto="${k}"></span>`}
+document.querySelectorAll('[data-matriz]').forEach(t=>{
+  t.innerHTML=`<thead><tr><th>Color</th><th>S</th><th>M</th><th>L</th></tr></thead><tbody>`+
+  DEL_MODELO.map(([k,f])=>`<tr><td><span class="col-nom">${celdaMini(k,f)}<span>${NOMBRES[k]}</span></span></td>${REPARTO[k].map(n=>`<td><span class="celda${n?'':' vacia'}">${n}</span></td>`).join('')}</tr>`).join('')+`</tbody>`;
+});
+document.querySelectorAll('[data-matriz-entra]').forEach(t=>{
+  t.innerHTML=`<thead><tr><th>Color</th><th>S</th><th>M</th><th>L</th></tr></thead><tbody>`+
+  DEL_MODELO.map(([k,f])=>`<tr><td><span class="col-nom">${celdaMini(k,f)}<span>${NOMBRES[k]}</span></span></td>${REPARTO[k].map(n=>`<td>${n?`<b>${n}</b>`:'<span style="color:var(--tenue)">—</span>'}</td>`).join('')}</tr>`).join('')+
+  `<tr class="total"><td>Total</td><td>1</td><td>4</td><td><span style="color:var(--tenue)">—</span></td></tr></tbody>`;
+});
+const ENTRA=[['arena','M',1,1],['frambuesa','S',1,1],['frambuesa','M',1,1],['plata','M',1,0],['rayas','M',1,1]];
+document.querySelectorAll('[data-entra]').forEach(ul=>{
+  ul.innerHTML=ENTRA.map(([k,t,n,f])=>`<li>${celdaMini(k,f)}<span class="nom">${NOMBRES[k]}</span><span class="talla" aria-label="Talla ${t}">${t}</span><span class="cant">${n}</span></li>`).join('');
+});
+
+/* ---------- la cabecera de la tarjeta del modelo (2) ---------- */
+document.querySelectorAll('[data-tm-cab]').forEach(el=>{
+  el.innerHTML=`<button class="mini" data-lupa="arena" data-nombre="Tu foto" aria-label="Ver tu foto en grande"><span data-foto="arena"></span></button><div><div class="tm-tit">Modelo 1</div><div class="linea-datos"><span>${icono('shirt')}Chalecos</span><span>${icono('tag')}Mia Rose</span></div></div>`;
+});
+
+/* ---------- las prendas de Chalecos de Mia Rose (nombres INVENTADOS para la maqueta) ---------- */
+const CANDS=[['Chaleco Aurora','crudo',['crudo','negro','camel'],'35.00'],['Chaleco Valeria','vino',['vino','negro'],'39.90'],['Chaleco Bruna','camel',['camel','crudo'],'32.00'],
+  ['Chaleco Olivia','musgo',['musgo','negro','gris'],'35.00'],['Chaleco Inés','negro',['negro'],'29.90'],['Chaleco Malva','lila',['lila','crudo'],'34.00'],
+  ['Chaleco Nube','gris',['gris','crudo','rosa'],'30.00'],['Chaleco Coral','coral',['coral','crudo'],'33.00'],['Chaleco Sienna','mostaza',['mostaza','camel'],'36.00'],
+  ['Chaleco Alba','rosa',['rosa','crudo'],'31.00'],['Chaleco Marina','marino',['marino','crudo'],'35.00'],['Chaleco Tierra','petroleo',['petroleo','negro'],'38.00']];
+document.querySelectorAll('[data-galeria]').forEach(g=>{
+  g.innerHTML=CANDS.map(([n,k])=>`<button class="cand" data-k="${k}" data-n="${n}" aria-pressed="false"><span class="foto"><span data-foto="${k}"></span></span><span class="n">${n}</span><span class="marca">${icono('check')}</span></button>`).join('');
+});
+document.querySelectorAll('[data-lista]').forEach(l=>{
+  l.innerHTML=CANDS.map(([n,k,cs,p],i)=>`<li${i>=6?' class="mas" hidden':''}><button class="fila-c cand-c" data-k="${k}" data-n="${n}" aria-pressed="false"><span class="mini"><span data-foto="${k}"></span></span><span class="fc"><span class="n">${n}</span><span class="puntos">${cs.map(c=>`<i style="background:${TELAS[c].c}" data-color-dato></i>`).join('')}</span></span><span class="precio">S/ ${p}</span><span class="marca">${icono('check')}</span></button></li>`).join('');
+});
+document.querySelectorAll('[data-parecidas]').forEach(el=>{
+  el.innerHTML=CANDS.slice(0,4).map(([n,k])=>`<button class="mini" title="${n}" aria-label="Es ${n}"><span data-foto="${k}"></span></button>`).join('')+`<button class="mas">Ver las 12</button>`;
+});
+
+/* ---------- pintar íconos, fotos y lo de atrás ---------- */
+function pintar(raiz){
+  raiz.querySelectorAll('[data-i]').forEach(el=>{if(!el.firstChild) el.innerHTML=icono(el.dataset.i)});
+  raiz.querySelectorAll('[data-foto]').forEach(el=>{if(!el.firstChild) el.innerHTML=prenda(el.dataset.foto)});
+  raiz.querySelectorAll('[data-sinfoto]').forEach(el=>{if(!el.firstChild) el.innerHTML=sinFoto(el.dataset.sinfoto)});
+}
+document.querySelectorAll('.escena.con-velo').forEach(e=>e.insertAdjacentHTML('afterbegin','<div class="detras" aria-hidden="true"><i></i><i></i><i></i></div>'));
+pintar(document);
+
+/* ---------- lo que se toca ---------- */
+function elegir(hoja,btn){
+  const ya=btn.classList.contains('on');
+  hoja.querySelectorAll('.cand,.cand-c').forEach(c=>{c.classList.remove('on');c.setAttribute('aria-pressed','false')});
+  if(!ya){btn.classList.add('on');btn.setAttribute('aria-pressed','true')}
+  const elegida=!ya;
+  hoja.querySelector('[data-principal]').textContent=elegida?'Sí, es esta':'Crear como nueva';
+  hoja.querySelector('[data-no-es]').hidden=!elegida;
+  const fig=hoja.querySelector('[data-elegida]');
+  if(fig){
+    const foto=fig.querySelector('.foto');
+    if(elegida){foto.outerHTML=`<button class="foto" data-lupa="${btn.dataset.k}" data-nombre="${btn.dataset.n}"><span data-foto="${btn.dataset.k}"></span></button>`;pintar(fig)}
+    else foto.outerHTML='<span class="foto vacia">Toca una de abajo</span>';
+    fig.querySelector('[data-elegida-n]').textContent=elegida?btn.dataset.n:' ';
+  }
+}
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const lupa=t.closest('.lupa'); if(lupa){lupa.remove();return}
+  const ml=t.closest('[data-lupa]');
+  if(ml){const caja=ml.closest('.hoja,.tarjeta-modelo');const d=document.createElement('div');d.className='lupa';
+    d.innerHTML=`<button class="ico-btn x" aria-label="Cerrar la foto">${icono('x')}</button><div class="grande">${prenda(ml.dataset.lupa)}</div><p>${ml.dataset.nombre||''}</p>`;caja.appendChild(d);return}
+  const alt=t.closest('[data-alterna]'); if(alt){alt.dataset.alterna.split(',').forEach(s=>{const el=document.querySelector(s);el.hidden=!el.hidden});return}
+  const sg=t.closest('.segm button'); if(sg){const s=sg.parentElement;s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===sg));
+    if(s.dataset.grupo) document.querySelectorAll(`[data-g="${s.dataset.grupo}"]`).forEach(p=>p.hidden=p.dataset.p!==sg.dataset.v);return}
+  const op=t.closest('.op:not(.fija)'); if(op){op.classList.toggle('on');return}
+  const mu=t.closest('.muestra'); if(mu){mu.classList.toggle('on');mu.setAttribute('aria-pressed',mu.classList.contains('on'));return}
+  const ca=t.closest('.cand,.cand-c'); if(ca){elegir(ca.closest('.hoja'),ca);return}
+  const vm=t.closest('[data-ver-mas]'); if(vm){const h=vm.closest('.hoja');const ab=vm.dataset.abierto==='1';h.querySelectorAll('.lista-c .mas').forEach(li=>li.hidden=ab);vm.dataset.abierto=ab?'0':'1';
+    vm.innerHTML=(ab?'Ver 6 más ':'Ver menos ')+icono('chevron-down');vm.querySelector('svg').style.transform=ab?'':'rotate(180deg)';return}
+  const us=t.closest('[data-usar]'); if(us){const h=us.closest('.hoja');const i=h.querySelector('[data-precio]');i.value=us.dataset.usar;i.focus();return}
+  const pr=t.closest('[data-proponer]'); if(pr){const h=pr.closest('.hoja');const p=h.querySelector('.propuesta');const txt=pr.innerHTML;pr.classList.add('pensando');
+    pr.innerHTML=icono('sparkles')+'Pensando…';setTimeout(()=>{pr.innerHTML=txt;pr.classList.remove('pensando');p.hidden=false},700);return}
+  const cb=t.closest('[data-cambiar]'); if(cb){const f=cb.closest('.ficha,.franja');f.classList.toggle('editando');cb.textContent=f.classList.contains('editando')?'Listo':'Cambiar';return}
+  const ir=t.closest('[data-ir]'); if(ir){const h=ir.closest('.hoja');h.querySelectorAll('[data-vh]').forEach(v=>v.hidden=v.dataset.vh!==ir.dataset.ir);return}
+});
+
+/* ---------- la barra: tema, vista y el ajuste lado a lado ---------- */
+function ajustar(){
+  const lado=document.body.dataset.vista==='lado';
+  document.querySelectorAll('.variante').forEach(v=>{const esc=v.querySelector('.escena');esc.style.zoom='';
+    if(!lado) return;const nat=esc.offsetWidth,disp=v.querySelector('.marco').clientWidth;esc.style.zoom=Math.min(1,disp/nat).toFixed(3)});
+}
+function poner(ctl,v){
+  document.querySelectorAll(`[data-ctl="${ctl}"] button`).forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(ctl==='tema') document.documentElement.dataset.tema=v;
+  else if(ctl==='vista'){document.body.dataset.vista=v;ajustar()}
+  else if(ctl==='costo') document.getElementById('s5').dataset.costo=v;
+}
+document.querySelectorAll('[data-ctl]').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(b) poner(s.dataset.ctl,b.dataset.v)}));
+const q=new URLSearchParams(location.search);
+if(q.get('tema')) poner('tema',q.get('tema'));
+if(q.get('vista')) poner('vista',q.get('vista'));
+if(q.get('costo')) poner('costo',q.get('costo'));
+addEventListener('resize',ajustar);
+ajustar();
+document.fonts&&document.fonts.ready.then(ajustar);
+</script>
+</body>
+</html>

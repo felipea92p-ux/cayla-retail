@@ -111,6 +111,23 @@ export function textoSinPropuesta(motivo: MotivoSinPropuesta): string {
   }
 }
 
+/**
+ * ¿Sirve volver a pedir con los mismos datos? Solo si la IA falló esta vez. Apagada, sin presupuesto del mes o sin costo, respondería lo mismo,
+ * así que no se ofrece «Pedir otra vez» (Felipe 2026-12-07: lo que no ayuda no se dibuja). Con otro costo la pieza vuelve a «Proponer precio».
+ */
+export function reintentarSirve(motivo: MotivoSinPropuesta): boolean {
+  switch (motivo) {
+    case "sin_respuesta":
+    case "rechazo":
+    case "respuesta_invalida":
+      return true;
+    case "sin_clave":
+    case "tope":
+    case "sin_costo":
+      return false;
+  }
+}
+
 export type RevisionAlRecibir = { margen: number; motivo: "margen_bajo" | "costo_cambio" };
 
 /**

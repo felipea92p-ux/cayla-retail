@@ -5225,6 +5225,11 @@
   "tabla": "retail.despacho_conteos"
  },
  {
+  "conname": "despacho_conteos_costos_reemplazados_objeto",
+  "definicion": "CHECK ((jsonb_typeof(costos_reemplazados) = 'object'::text))",
+  "tabla": "retail.despacho_conteos"
+ },
+ {
   "conname": "despacho_conteos_cuadra",
   "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
   "tabla": "retail.despacho_conteos"

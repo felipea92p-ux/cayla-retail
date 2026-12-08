@@ -1855,7 +1855,7 @@ export const GUIA_NUEVO_PRODUCTO: Guia = {
       // Solo está en el paso 3, con una categoría elegida.
       opcional: true,
       titulo: "Fotos y colores",
-      texto: "Sube la foto de cada color y el color sale solo: uno liso, o una mezcla si la prenda trae varios (hueso con azul). La espalda se junta con su color. Si un color no está creado, te pregunta: usas el más parecido o lo creas. «Cambiar» lo corrige.",
+      texto: "Elige los colores en la carta o, con «Con foto», sube la de cada color y el color sale solo: uno liso, o una mezcla si trae varios (hueso con azul). La espalda se junta con su color. Toca una foto para verla entera. Si un color no está creado, te pregunta; «Cambiar» lo corrige.",
     },
     {
       id: "catalogo-ia",
