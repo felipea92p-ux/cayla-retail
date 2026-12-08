@@ -116,12 +116,29 @@ describe("equilibrioMes · lo que NO se calcula", () => {
     expect(m.tipo === "sin_calculo" && m.motivo).toContain("no deja margen");
   });
 
-  it("el Taller y la Empresa no venden: no hay equilibrio, y dice de dónde se pagan", () => {
-    expect(eq(A, dias(10, 4_720), {}, "taller")).toMatchObject({ tipo: "no_vende" });
-    // ADR-0734: el Taller les vende a las tiendas; lo que no se calcula todavía es su equilibrio (actividad 8), y no se afirma que no vende.
-    const taller = eq(A, dias(10, 4_720), {}, "taller");
-    expect(taller.tipo === "no_vende" && taller.motivo).toBe("El Taller solo les vende a las tiendas: su equilibrio todavía no se calcula.");
+  it("la Empresa no vende: no hay equilibrio, y dice de dónde se paga", () => {
     expect(eq(A, dias(10, 4_720), {}, "empresa")).toMatchObject({ tipo: "no_vende" });
+  });
+  // ADR-0739 (8b): el Taller les vende a las tiendas y paga su mes con eso. Su equilibrio se calcula igual y se dice «a las tiendas», sin IGV.
+  // Su fila es la del consolidado puesta a mano en la ubicación «tal» (sus ventas no tienen IGV: igvCobrado 0).
+  const delTaller = (c: Parameters<typeof caso>[0]) => {
+    const { r, filas } = caso(c, "taller");
+    const base = filas.find((f) => f.unidad === "consolidado")!;
+    const fila: FilaER = { ...base, unidad: "taller", ubicacionId: "tal", igvCobrado: 0, claureSinIgv: 0 };
+    return equilibrioMes({ r, filas: [...filas, fila], ventasPorDia: { series: [], incompleta: false }, hoy: HOY, mes: MES, enCurso: true, faltaDelMes: [] });
+  };
+  it("el Taller tiene su equilibrio: cuánto tiene que venderles a las tiendas para pagar su mes", () => {
+    const taller = delTaller(A);
+    expect(taller.tipo).toBe("ok");
+    if (taller.tipo !== "ok") return;
+    expect(taller.titular).toContain("a las tiendas");
+    expect(taller.rotulo).toBe("sin IGV");
+    expect(taller.pe).toBe(24_000);
+    expect(taller.detalle).toContain("les vendes");
+  });
+  it("el Taller sin ventas a las tiendas lo dice con sus palabras", () => {
+    const taller = delTaller({ ventas: 0, margen: 0, gastos: 12_000 });
+    expect(taller).toMatchObject({ tipo: "sin_calculo", motivo: "Todavía no les vende nada a las tiendas este mes, así que no hay con qué calcularlo." });
   });
 });
 

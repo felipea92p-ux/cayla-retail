@@ -180,7 +180,8 @@ export function TarjetaMes({ titulo, te, eq, vendido, vendidoDicho, gastos, camb
           </p>
         </div>
       )}
-      {eq && eq.tipo !== "ok" && !noVende && <p className="mes-a-nota mes-a-eq">{eq.motivo}</p>}
+      {/* Lo que falta para calcularlo se dice también en el Taller (ADR-0739, 8b); la empresa no vende y no tiene equilibrio que explicar. */}
+      {eq && eq.tipo === "sin_calculo" && <p className="mes-a-nota mes-a-eq">{eq.motivo}</p>}
 
     </section>
   );

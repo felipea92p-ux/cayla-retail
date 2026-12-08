@@ -302,3 +302,11 @@ hacer y lo que está a prueba en las tiendas) y le calcula su rinde con la misma
 Por qué así: Felipe eligió «todo lo suyo» (ADR-0739). Si solo contaran las máquinas y las prendas, comprar tela de más no bajaría el rinde.
 Felipe se lleva: en la base de prueba la tabla cuadra al céntimo (27,028.77 de mercadería, −10,424.43 invertido); con lo invertido negativo, la
 pantalla dice «Debe más de lo que tiene: no hay rinde que medir» en vez de «Lo invertido rinde».
+
+### 2026-12-08 — 8b: el equilibrio del Taller en el Resumen
+
+Qué hice: el Resumen del Taller dice cuánto tiene que venderles a las tiendas para pagar su mes, cómo cambiaron sus ventas contra el mes pasado y,
+si gana, «Te deja» en vez de «Cuesta». Sus ventas se rotulan «sin IGV», que es lo que son.
+Por qué así: desde la 3b el Taller vende; el Resumen lo seguía tratando como un gasto que «todavía no se calcula».
+Felipe se lleva: en la base de prueba la tarjeta del Taller dice «Vendiste S/ 192, sin IGV» y «lo que les vende a las tiendas no deja margen:
+revisa el precio del Taller», que es cierto ahí (vendió 192 y perdió 19.12).

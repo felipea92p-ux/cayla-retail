@@ -1,7 +1,8 @@
 # ADR-0739 — El Taller como centro de inversión: cuánto rinde, cuánto tiene que entregar y qué ve en su teléfono
 
 - **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). La 8a (cuánto rinde en el Balance) está construida y probada en local:
-  migración `20261208225000_lo_que_rinde_el_taller.sql` y prueba `pnpm pruebas:lo-que-rinde-el-taller`, sin pegar.** Son las actividades 8 y 9 de
+  migración `20261208225000_lo_que_rinde_el_taller.sql` y prueba `pnpm pruebas:lo-que-rinde-el-taller`, sin pegar. La 8b (su equilibrio y el
+  cambio de sus ventas en el Resumen) también, solo en la web.** Son las actividades 8 y 9 de
   la opción A (ADR-0733).
 - **Números reservados (ADR-0381):** ADR-0739 y la migración `20261208225000` (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
 - **Complementa:** ADR-0733 (el precio del Taller), ADR-0734 (la venta interna; su decisión 20 dejó para aquí ver al Taller como un negocio
@@ -67,6 +68,23 @@ sin pegar.
   prendas (en su almacén y a prueba) y su «Tela, avíos y órdenes en curso» van aparte. El archivo para el contador separa las dos columnas.
 - **Medido en local** (base de prueba con un arranque de demo): el Taller tiene 26,342.76 en prendas, 49.08 a prueba, 470.00 de tela y 166.93 en
   órdenes. Su mercadería suma 27,028.77, y con 37,453.20 de facturas lo invertido da −10,424.43 al céntimo, igual que la base.
+
+## La 8b, como quedó (2026-12-08)
+
+Solo web, sin migración.
+- **Su equilibrio** (`lib/equilibrio-mes-reglas.ts`): el Taller tiene el suyo, con la misma cuenta que una tienda (sus gastos del mes entero ÷ su
+  margen %), dicho «a las tiendas»: «Te faltan S/ X vendidos a las tiendas para pagar todo lo de diciembre», «Desde ahí, cada S/ 100 que les
+  vendes a las tiendas te dejan S/ M». Sin ventas o sin margen, lo dice con sus palabras («Revisa el precio del Taller»). La tarjeta del mes ahora
+  muestra el motivo cuando el equilibrio no se puede calcular también en el Taller.
+- **El cambio de sus ventas** (`ResumenFinanzas.tsx`): la flecha contra el mes pasado sale también en el Taller.
+- **Lo que más se movió** (`lib/resumen-cambios-reglas.ts`): si este mes gana, el titular dice «Te deja», como la pregunta del Resumen; si no,
+  «Cuesta». El veredicto del cambio de ventas habla de él: «El Taller gana más porque les vende más a las tiendas (+14 %)…».
+- **Sin IGV** (`ventaParaDecir`, `lib/igv-ventas-reglas.ts`): con ventas y ni un sol de IGV, la cifra se rotula «sin IGV». Antes el Taller salía
+  «con IGV» sin llevarlo.
+- DECIDÍ: «vendidos a las tiendas», no «cobrados». Desde la 7b lo que el Taller cuenta como venta es lo cobrado (lo pedido y lo a prueba que ya se
+  vendió); lo a prueba sin vender no es venta, así que «vender» es exacto.
+- SE ROMPE SI el Taller empieza a venderle a otras tiendas de afuera (respuesta 9 del informe): sus ventas llevarían IGV y la frase «a las tiendas»
+  dejaría de ser toda la verdad.
 
 ## SQL para producción
 

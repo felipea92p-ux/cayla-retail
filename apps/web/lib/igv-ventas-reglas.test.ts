@@ -80,7 +80,7 @@ describe("ventaParaDecir: lo de CAYLA con IGV", () => {
     expect(ventaParaDecir({ ventas: 100, igvCobrado: 90, claureSinIgv: 0 }).factor).toBe(1.18);
   });
   it("con ventas y sin IGV cobrado no le agrega ninguno", () => {
-    expect(ventaParaDecir({ ventas: 500, igvCobrado: 0, claureSinIgv: 0 }).factor).toBe(1);
+    expect(ventaParaDecir({ ventas: 500, igvCobrado: 0, claureSinIgv: 0 })).toEqual({ factor: 1, vendido: 500, rotulo: "sin IGV" });
   });
 });
 
