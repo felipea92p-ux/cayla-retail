@@ -5,7 +5,7 @@
   el pedido) también: `20261208184000_venta_del_taller_contra_el_pedido.sql` y `pnpm pruebas:venta-contra-el-pedido`, sin pegar. La 7b-2 (cobrar lo a
   prueba al venderse) también: `20261208195000_lo_a_prueba_se_cobra_al_venderse.sql` y `pnpm pruebas:lo-a-prueba-se-cobra`, sin pegar. La 7c-1
   (la devolución en la base) también: `20261208205000_devolucion_al_taller.sql` y `pnpm pruebas:devolucion-al-taller`, sin pegar. La 7c-2 (la
-  pantalla para devolver), sin construir.** Es la actividad 7 de la opción A (ADR-0733).
+  pantalla para devolver) también, en la web.** Es la actividad 7 de la opción A (ADR-0733).
 - **Números reservados (ADR-0381):** ADR-0738 y las migraciones `20261208175000`, `20261208184000`, `20261208195000` y `20261208205000` (`pnpm reservar`, rama
   `claude/business-units-empresa-40d327`).
 - **Cambia:** la decisión 8 de ADR-0730 («El sistema propone y Felipe aprueba a qué sede va lo del almacén del Taller y cuánto»). Desde aquí el
@@ -294,3 +294,26 @@ tienen nombre propio (`fn_a_prueba_cobrado_de`, `fn_vuelta_reparto_desde`).
    - Sin políticas. Se puede pegar dos veces.
 3. **Si después se vuelve a pegar la 3c o la 7b-2**, se vuelve a pegar esta.
 4. **Después:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+## La 7c-2, como quedó (2026-12-08)
+
+La pantalla, en la web; la base es la de la 7c-1.
+- **«Devolver al Taller»** (`/inventario/traslados/devolver`): un botón en la cabecera de Traslados, solo en una tienda, lleva a la lista de lo
+  que se puede devolver, un bloque por modelo («Puedes devolver 7 prendas, hasta el 08/03»). «Devolver» abre la hoja con la matriz de tallas y
+  colores (la de «Lo que ofrece el Taller»): en gris, lo que se puede en cada una; se escribe cuántas vuelven, se elige quién y sale la caja,
+  que se abre en su pase. Lo a prueba primero lo decide la base, no la persona.
+- **Una sola puerta, también en la web:** «Nuevo traslado» de una tienda ya no ofrece el Taller como destino (`destinosDeUnaCaja`).
+- **El estado de resultados** llama al grupo de la vuelta «Lo que las tiendas le devolvieron al Taller» (antes, «Fallas que volvieron al
+  Taller»): desde la 7c también lleva lo que no se vendió.
+- DECIDÍ: una caja por modelo, como el Taller ofrece un modelo por oferta (Brooks: la tienda aprende una sola forma de responderle al Taller).
+- DESCARTÉ: una sola hoja con todos los modelos. Es una tabla larga en una terminal, y un error en una prenda frenaría la caja entera.
+- SE ROMPE SI una tienda quiere devolver muchos modelos a la vez: arma una caja por modelo.
+
+**Cómo se verifica.**
+- `lib/devolucion-taller-reglas.test.ts`, 10 casos: leer la lista, los textos, lo que se manda, un modelo por caja y la puerta en el destino.
+- La web: 1,019 archivos de pruebas, los tipos, el estilo y Knip, sin errores. Las guías nuevas y sus huellas están al día.
+- En el navegador, con la base local: Trujillo recibió 4 Pantalón Carla pedidos (talla 34) y 3 de más (talla 28). La lista dijo 7, hasta el
+  08/03, y la hoja mostró 3 y 4 en gris. Devolvió 3 de la 28 y 1 de la 34: salió la caja Nº 23, con la 28 a prueba y la 34 pagada. Al
+  recibirla, el Taller liberó 144 de la 4697 y 49.08 de la 2097, y restó 48 de la 7019 y 16.36 de la 691. «Nuevo traslado» desde Trujillo
+  ofrece solo Lima.
+

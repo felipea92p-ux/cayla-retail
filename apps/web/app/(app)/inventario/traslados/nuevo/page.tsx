@@ -10,6 +10,7 @@ import { volverDeNuevoTraslado } from "@/lib/traslados-reglas";
 import { Store } from "lucide-react";
 import { Vacio } from "@/components/ui/Vacio";
 import { getPreciosParaEnviar } from "@/lib/precio-taller";
+import { destinosDeUnaCaja } from "@/lib/devolucion-taller-reglas";
 
 // «Nuevo traslado» (Fase UI 1.1, 2026-09-12). Vive dentro de Traslados desde el 2026-10-03 (ADR-0242 D-4): antes colgaba
 // de `/inventario/mover`, el menú marcaba Existencias y la persona creía haber salido de Traslados. `/inventario/mover`
@@ -46,7 +47,8 @@ export default async function MoverMercaderiaPage({
   const esTaller = ubicaciones.find((u) => u.id === origen.id)?.tipo === "taller";
   const [stockOrigen, preciosTaller] = await Promise.all([getStockPorUbicacion(origen.id), esTaller ? getPreciosParaEnviar(origen.id) : Promise.resolve(null)]);
   // Cada destino trae su WhatsApp (o null) para avisarle, tras enviar, que salió una caja (`TrasladoEnviado`).
-  const destinos = ubicaciones.filter((u) => u.id !== origen.id).map((u) => ({ ...u, whatsapp: whatsapps.get(u.id) ?? null }));
+  // Una tienda no le manda una caja común al Taller: le devuelve con «Devolver al Taller» (ADR-0738, 7c). La base la frena igual.
+  const destinos = destinosDeUnaCaja(ubicaciones, { id: origen.id, tipo: esTaller ? "taller" : "tienda" }).map((u) => ({ ...u, whatsapp: whatsapps.get(u.id) ?? null }));
 
   // `transferir()` sale del almacén de tienda, nunca del piso (mandar
   // mercadería a otra sede no debe tocar lo que la clienta ve hoy) —

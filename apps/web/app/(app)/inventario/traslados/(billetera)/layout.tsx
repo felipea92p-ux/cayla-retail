@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { Plus, Undo2 } from "lucide-react";
 import { puede, requirePersonaActualV2 } from "@/lib/persona-actual";
 import { getBilleteraDeLaSede } from "@/lib/traslados-billetera";
 import { RUTA_NUEVO_TRASLADO } from "@/lib/traslados-reglas";
+import { RUTA_DEVOLVER_AL_TALLER } from "@/lib/devolucion-taller-reglas";
 import { sedesParaPedir } from "@/lib/pedidos-entre-sedes-reglas";
 import { getUbicaciones } from "@/lib/ubicaciones";
 import { BotonPedirAOtraSede } from "@/components/BotonPedirAOtraSede";
@@ -29,6 +30,13 @@ export default async function TrasladosBilleteraLayout({ children }: { children:
         acciones={
           <div className="flex flex-wrap items-center gap-3">
             <BotonPedirAOtraSede {...pedir} />
+            {/* Una tienda le devuelve al Taller por aquí, nunca con una caja común (ADR-0738, 7c). En el celular, solo el ícono, como «Nuevo traslado». */}
+            {persona.ubicacionTipo !== "taller" && (
+              <BotonEnlace href={RUTA_DEVOLVER_AL_TALLER} title="Devolver al Taller" className="max-sm:min-w-11 max-sm:!px-3" data-guia="traslados.devolver">
+                <Undo2 aria-hidden className="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4" />
+                <span className="max-sm:sr-only">Devolver al Taller</span>
+              </BotonEnlace>
+            )}
             {/* Secundario: en esta pantalla el botón negro es el del pase, lo que te toca (Formidable, 2026-10-06). */}
             {/* En el celular, solo el «+» (44 px, como «Nuevo producto» y «Ajustar stock»; Felipe 2026-11-17): los dos botones dejan de
                 apilarse y caben en una fila. La palabra queda para el lector de pantalla y al pasar el mouse, y vuelve desde 640 px. */}

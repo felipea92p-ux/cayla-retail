@@ -402,7 +402,7 @@ describe("de dónde sale una cifra", () => {
     const costo = cuentasDe("costo");
     expect(origenDeCifra(vuelta, ventas, "u-tal").total).toBe(570);
     expect(origenDeCifra(vuelta, costo, "u-tal").total).toBe(432);
-    expect(origenDeCifra(vuelta, ventas, "u-tal").porRegla.find((g) => g.regla === "vuelta_al_taller")).toMatchObject({ texto: "Fallas que volvieron al Taller", monto: -30 });
+    expect(origenDeCifra(vuelta, ventas, "u-tal").porRegla.find((g) => g.regla === "vuelta_al_taller")).toMatchObject({ texto: "Lo que las tiendas le devolvieron al Taller", monto: -30 });
     // «Venta interna» resta lo que quedó vendido (570); CAYLA sigue sumando solo lo que vendió a sus clientes.
     expect(origenDeCifra(vuelta, ventas, "venta_interna").total).toBe(-570);
     expect(origenDeCifra(vuelta, ventas, "consolidado").total).toBe(1000);

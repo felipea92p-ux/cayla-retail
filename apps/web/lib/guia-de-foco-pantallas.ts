@@ -175,6 +175,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   "/inventario/traslados/nuevo": { estado: "aplicada", evidencia: ["components/MoverMercaderiaFormV2.tsx"] },
   // ADR-0738 (7a): la lista no tiene campos; lo que se llena está en su hoja (`ResponderOfertaModal`, aplicada).
   "/inventario/traslados/ofertas": { estado: "aplicada", evidencia: ["components/ofertas-taller/ResponderOfertaModal.tsx"] },
+  "/inventario/traslados/devolver": { estado: "aplicada", evidencia: ["components/devolucion-taller/DevolverAlTallerModal.tsx"] },
   // ADR-0355: el pase y su reverso. «Falta» = lo que ya bloquea la base: al contar, cada prenda enviada sin número (lo mismo que
   // apaga «Terminé de contar»; la siguiente se enciende y el pie las nombra); quién recibe (ADR-0328); al cerrar con diferencia, la
   // nota; al anular, el motivo y quién. Piso o almacén no es «falta»: viene marcado (D-131).
@@ -437,6 +438,7 @@ export const MODALES: Record<string, PantallaGuia> = {
   // ADR-0738 (7a): la propuesta se lee tal cual; el único control es quién ofrece.
   "components/orden-pagina/OfrecerALasSedesModal.tsx": { estado: "no-aplica", motivo: "Un solo control (quién ofrece): la propuesta del sistema se lee, no se llena." },
   "components/ofertas-taller/ResponderOfertaModal.tsx": { estado: "aplicada", evidencia: ["components/ofertas-taller/ResponderOfertaModal.tsx"] },
+  "components/devolucion-taller/DevolverAlTallerModal.tsx": { estado: "aplicada", evidencia: ["components/devolucion-taller/DevolverAlTallerModal.tsx"] },
   // ADR-0734, 3d: las prendas con falla en la cuarentena del Taller. La lista no tiene campos; la confirmación de cada prenda pide quién lo anota (la nota es opcional).
   "components/fallas-del-taller/FallasDelTaller.tsx": { estado: "aplicada", evidencia: ["components/fallas-del-taller/FallasDelTaller.tsx"] },
   "components/orden-pagina/CambiarPlanYDatosModal.tsx": { estado: "no-aplica", motivo: "Dos hojas cortas sobre una orden que ya existe: se cambia lo que se quiere, sin un orden que guiar; lo que falta sale sobre el botón." },

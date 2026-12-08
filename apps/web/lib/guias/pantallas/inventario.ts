@@ -1310,6 +1310,13 @@ export const GUIA_TRASLADOS: Guia = {
       texto: "Para mandar prendas de tu sede a otra. Te lleva a un formulario: a dónde, cuándo llega y qué prendas van.",
     },
     {
+      id: "devolver",
+      ancla: "traslados.devolver",
+      opcional: true,
+      titulo: "Devolver al Taller",
+      texto: "Lo que te llegó del Taller y no se vende vuelve por aquí, hasta 90 días desde que llegó. Al Taller no se le manda una caja común.",
+    },
+    {
       id: "dia",
       ancla: "traslados.dia",
       opcional: true,
@@ -2620,6 +2627,65 @@ export const GUIA_DETALLE_BARRIDO: Guia = {
       ancla: null,
       titulo: "¡Listo!",
       texto: "Vuelve al historial con la flecha de arriba.",
+    },
+  ],
+};
+
+// Devolver al Taller (ADR-0738, 7c): la lista por modelo y la hoja donde se escribe cuántas vuelven. La demo abre la hoja y no devuelve nada.
+export const GUIA_DEVOLVER_AL_TALLER: Guia = {
+  id: "inventario.traslados.devolver",
+  ruta: "/inventario/traslados/devolver",
+  titulo: "Devolver al Taller",
+  resumen: "Devolverle al Taller lo que no se vende.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Lo que no se vende vuelve al Taller",
+      texto: "Lo que te llegó del Taller hace 90 días o menos se lo puedes devolver. Después de 90 días ya no. Es una demo: no se devuelve nada.",
+    },
+    {
+      id: "vacio",
+      ancla: "devolver-taller.vacio",
+      opcional: true,
+      titulo: "Por ahora, nada",
+      texto: "Aquí aparece lo que te llegó del Taller en los últimos 90 días y está en tu almacén.",
+    },
+    {
+      id: "lista",
+      ancla: "devolver-taller.lista",
+      opcional: true,
+      titulo: "Cada modelo, su bloque",
+      texto: "Cuántas puedes devolver y hasta qué día. Solo cuenta lo que está en tu almacén: baja del piso lo que quieras devolver.",
+    },
+    {
+      id: "devolver",
+      ancla: "devolver-taller.devolver",
+      opcional: true,
+      titulo: "Devolver",
+      texto: "Abre el modelo con sus tallas y colores. Te lo abrimos para mostrártelo.",
+    },
+    {
+      id: "cantidades",
+      ancla: "devolver-taller-hoja.cantidades",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "devolver-taller.devolver" }],
+      titulo: "Cuántas devuelves",
+      texto: "En cada talla y color, en gris, lo que puedes devolver. Escribe cuántas vuelven; más no se puede.",
+    },
+    {
+      id: "cierre-hoja",
+      ancla: "devolver-taller-hoja.cierre",
+      opcional: true,
+      titulo: "Quién devuelve",
+      texto: "Eliges quién devuelve y tocas «Devolver». Sale una caja al Taller, que la recibe por Traslados. En la demo cerramos la hoja sin devolver.",
+    },
+    {
+      id: "fin",
+      ancla: null,
+      preparar: [{ tipo: "escape" }],
+      titulo: "¡Listo!",
+      texto: "La caja aparece en Traslados. Cuando el Taller la recibe, deja de tener esa venta.",
     },
   ],
 };

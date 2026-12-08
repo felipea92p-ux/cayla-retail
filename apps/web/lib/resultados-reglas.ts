@@ -508,8 +508,9 @@ export const TEXTO_REGLA: Record<string, string> = {
   merma_traslado: "Faltó en un traslado (en la sede que lo envió)",
   // ADR-0734: la caja con precio que una tienda recibe del Taller (su venta y lo que le costó; en la tienda, lo que entra a ese precio).
   venta_interna: "Cajas del Taller que recibió una tienda",
-  // ADR-0734 (3c): la falla que una tienda devolvió al Taller, el día en que el Taller la recibe (deshace esa venta, por lo recibido).
-  vuelta_al_taller: "Fallas que volvieron al Taller",
+  // ADR-0734 (3c) y ADR-0738 (7c): lo que una tienda le devolvió al Taller (una falla o lo que no se vendió), el día en que el Taller lo recibe:
+  // deshace lo pagado y libera lo que estaba a prueba, por lo recibido.
+  vuelta_al_taller: "Lo que las tiendas le devolvieron al Taller",
   [REGLA_VENTA_INTERNA_RESTADA]: "Venta interna restada: CAYLA no se vende a sí misma",
   // ADR-0734 (act. 4): lo que cambió el margen del Taller en lo que las tiendas no vendieron (si creció, suma al costo; si bajó, resta).
   [REGLA_MARGEN_SIN_VENDER]: "Margen del Taller en prendas sin vender",

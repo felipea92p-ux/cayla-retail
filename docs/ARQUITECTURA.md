@@ -788,7 +788,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `trg vuelta_al_taller_valida`, con el candado de la variante). Al recibirla, `trg_costo_cruza_al_entrar` la devuelve al costo del Taller con
   que salió (`fn_vuelta_recibida`) y el diario asienta la regla `vuelta_al_taller`: en el Taller 7019/1699 al precio y 201/691 al costo; en la
   tienda 1699 al precio, 201 a lo que valía en ella (`vueltas_al_taller.costo_tienda`, congelado al salir) y la diferencia en 691. Anular la
-  caja devuelve la prenda a Dañadas (`trg falla_vuelve_a_danadas_si_se_anula`). En la web: el grupo «Fallas que volvieron al Taller»
+  caja devuelve la prenda a Dañadas (`trg falla_vuelve_a_danadas_si_se_anula`). En la web: el grupo «Lo que las tiendas le devolvieron al Taller» (desde la 7c, también lo que no se vendió)
   (`TEXTO_REGLA.vuelta_al_taller`, `lib/resultados-reglas.ts`).
   **Las líneas del Balance (ADR-0734, decisiones 29 y 30; migración `20261205151000`, sin pegar; solo base):** la mercadería de CAYLA al
   corte, por prenda y sede, sale de `fn_bal_stock_lineas(fecha, prendas)`, y lo que viaja, por prenda y sede de origen, de

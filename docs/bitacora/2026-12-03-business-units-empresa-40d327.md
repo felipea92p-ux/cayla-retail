@@ -266,3 +266,12 @@ Por qué así: Felipe decidió hoy los tres puntos: después de 90 días no se d
 falla). Lo a prueba de cada caja de vuelta se anota al armarla, porque la tienda sigue vendiendo mientras viaja.
 Felipe se lleva: 43 casos en Postgres y cuatro mutantes que la prueba ve. Falta la pantalla para devolver (7c-2).
 
+### 2026-12-08 — 7c-2: la pantalla para devolver al Taller
+
+Qué hice: en Traslados, una tienda tiene ahora «Devolver al Taller». Ve por modelo cuánto puede devolver y hasta cuándo, escribe cuántas
+vuelven por talla y color, y sale la caja. «Nuevo traslado» ya no deja elegir el Taller como destino desde una tienda.
+Por qué así: es la misma forma que «Lo que ofrece el Taller», así la tienda aprende una sola manera de tratar con el Taller; y la puerta
+cerrada se ve en la pantalla, no solo como un error de la base.
+Felipe se lleva: probado en el navegador con la base local. Trujillo devolvió 4 Pantalón Carla (3 a prueba y 1 pedida) y el diario del Taller
+liberó las 3 y restó la venta de 1. Falta el ritual de la pantalla (milímetro, formidable, caos) antes del PR.
+
