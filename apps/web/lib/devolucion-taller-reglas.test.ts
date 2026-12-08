@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   destinosDeUnaCaja,
+  intentoDeDevolucion,
   detalleDePrenda,
   leerPorDevolver,
   lineasParaDevolver,
@@ -94,5 +95,19 @@ describe("un modelo por caja", () => {
       ["Blusa Aurora", 6, 3, "2027-03-01", 2],
       ["Abrigo Luna", 1, 1, "2027-03-20", 1],
     ]);
+  });
+});
+
+describe("un intento de devolver lleva su marca y su llegada juntas", () => {
+  it("el mismo intento repite las dos (reintentar tras una respuesta perdida devuelve la misma caja)", () => {
+    const ahora = new Date("2026-12-08T21:00:00Z");
+    const a = intentoDeDevolucion(ahora, () => "t-1");
+    expect(a).toEqual({ token: "t-1", llegada: "2026-12-09T21:00:00.000Z" });
+    // Un reintento usa el MISMO objeto: nada se recalcula aunque pase el tiempo.
+    expect(intentoDeDevolucion(new Date("2026-12-08T21:05:00Z"), () => "t-2")).not.toEqual(a);
+  });
+  it("un intento nuevo cambia las dos a la vez", () => {
+    const b = intentoDeDevolucion(new Date("2026-12-08T21:05:00Z"), () => "t-2");
+    expect(b).toEqual({ token: "t-2", llegada: "2026-12-09T21:05:00.000Z" });
   });
 });

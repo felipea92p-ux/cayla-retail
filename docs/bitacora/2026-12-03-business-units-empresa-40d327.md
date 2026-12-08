@@ -275,3 +275,13 @@ cerrada se ve en la pantalla, no solo como un error de la base.
 Felipe se lleva: probado en el navegador con la base local. Trujillo devolvió 4 Pantalón Carla (3 a prueba y 1 pedida) y el diario del Taller
 liberó las 3 y restó la venta de 1. Falta el ritual de la pantalla (milímetro, formidable, caos) antes del PR.
 
+### 2026-12-08 — 7c-2: las revisiones de la pantalla para devolver
+
+Qué hice: pasé la pantalla por milímetro, formidable, la guía de foco, las sugerencias, la guía interactiva y chaos, y arreglé lo que salió:
+reintentar después de perder la respuesta ya no da un error falso, después de devolver la caja aparece al instante en Traslados, y el número
+gris de la matriz dice que es cuántas puedes devolver.
+Por qué así: Felipe eligió arreglar los tres. El primero podía llevar a una tienda a devolver dos veces la misma prenda: la base estaba bien,
+pero la pantalla le decía que no se había guardado.
+Felipe se lleva: 0 graves en milímetro; formidable 7,9 en leyes y 9 en oficio, con la prueba ciega completada; chaos con 13 ataques que
+resistieron y los 2 hallazgos cerrados. Falta probarla con una persona de una tienda.
+

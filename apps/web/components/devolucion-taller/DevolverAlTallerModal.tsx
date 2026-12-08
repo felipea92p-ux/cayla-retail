@@ -13,6 +13,7 @@ import { Modal, campoEtiqueta } from "@/components/ui/Modal";
 import {
   RPC_DEVOLVER_AL_TALLER,
   detalleDePrenda,
+  intentoDeDevolucion,
   lineasParaDevolver,
   problemaDeCantidades,
   textoDevolver,
@@ -39,7 +40,8 @@ export function DevolverAlTallerModal({ modelo, sedeId, sedeNombre, onClose }: {
   const [cantidades, setCantidades] = useState<Record<string, string>>({});
   const [cargando, setCargando] = useState(false);
   const enVuelo = useRef(false);
-  const token = useRef<string>(crypto.randomUUID());
+  // La marca y la llegada viajan juntas: un reintento repite las dos (`intentoDeDevolucion`).
+  const intento = useRef(intentoDeDevolucion());
   const frenoCantidades = useRef<() => boolean>(null);
 
   const tabla = useMemo(
@@ -65,11 +67,11 @@ export function DevolverAlTallerModal({ modelo, sedeId, sedeNombre, onClose }: {
     enVuelo.current = true;
     setCargando(true);
     // La caja llega mañana, como la que arma «Nuevo traslado» por defecto: el Taller la ve en «Te llega».
-    const llegada = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const { token, llegada } = intento.current;
     let resultado: Respuesta;
     try {
       resultado = (await firmar(
-        createClient().rpc(RPC_DEVOLVER_AL_TALLER as never, { p_tienda: sedeId, p_items: lineas, p_fecha_estimada_llegada: llegada, p_nota: null, p_token: token.current } as never),
+        createClient().rpc(RPC_DEVOLVER_AL_TALLER as never, { p_tienda: sedeId, p_items: lineas, p_fecha_estimada_llegada: llegada, p_nota: null, p_token: token } as never),
         responsable.firma()
       )) as Respuesta;
     } finally {
@@ -77,9 +79,9 @@ export function DevolverAlTallerModal({ modelo, sedeId, sedeNombre, onClose }: {
     }
     const { data, error } = resultado;
     responsable.despues(error);
-    setCargando(false);
     if (error) {
-      if (faseTrasError(error) === "libre") token.current = crypto.randomUUID();
+      setCargando(false);
+      if (faseTrasError(error) === "libre") intento.current = intentoDeDevolucion();
       avisar.error(traducirError(error, "devolver al Taller"));
       return;
     }
@@ -87,9 +89,16 @@ export function DevolverAlTallerModal({ modelo, sedeId, sedeNombre, onClose }: {
     avisar.exito(`Devolviste ${total} ${total === 1 ? "prenda" : "prendas"} al Taller`, {
       detalle: `${modelo.referencia}. Sale en la caja Nº ${caja?.numero ?? "nueva"}: el Taller la recibe por Traslados.`,
     });
-    onClose();
-    if (caja?.traslado_id) router.push(`/inventario/traslados/${caja.traslado_id}`);
-    else router.refresh();
+    // La hoja sigue en «Devolviendo…» hasta que abre el pase: la lista de atrás ya no vale. Y la billetera de Traslados se rehace, o «Envías» no
+    // traería la caja nueva hasta recargar (`/chaos`, BOT-02, y la prueba ciega de `/formidable`, 2026-12-08), como hace `PaseTraslado`.
+    if (caja?.traslado_id) {
+      router.push(`/inventario/traslados/${caja.traslado_id}`);
+      router.refresh();
+    } else {
+      setCargando(false);
+      onClose();
+      router.refresh();
+    }
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -118,7 +127,7 @@ export function DevolverAlTallerModal({ modelo, sedeId, sedeNombre, onClose }: {
       <form onSubmit={onSubmit} onKeyDown={enterNoGuarda} className="mt-3.5 space-y-5">
         <div data-guia="devolver-taller-hoja.cantidades">
           <CampoGuiado id="cantidades" guia={guia} className="space-y-2">
-            <span className={campoEtiqueta}>{guia.etiqueta("cantidades", "Cuántas devuelves, por talla y color")}</span>
+            <span className={campoEtiqueta}>{guia.etiqueta("cantidades", "Cuántas devuelves (en gris, cuántas puedes)")}</span>
             <MatrizCantidades
               freno={frenoCantidades}
               soloCantidades

@@ -115,3 +115,10 @@ export function modelosPorDevolver(lista: readonly PorDevolver[]): ModeloPorDevo
   }
   return [...porModelo.values()].sort((a, b) => a.vence.localeCompare(b.vence) || a.referencia.localeCompare(b.referencia, "es"));
 }
+
+/** Un intento de devolver: su marca (el token que frena el doble pedido) y la llegada de la caja (mañana), creadas JUNTAS. La base compara la
+ *  llegada al reconocer un intento repetido: si un reintento la recalculara, lo tomaría por otro pedido con la misma marca (`token_reusado`),
+ *  aunque la caja ya se haya creado (`/chaos`, RS-03, 2026-12-08). Se renuevan juntas, solo cuando el intento anterior no llegó a la base. */
+export function intentoDeDevolucion(ahora: Date = new Date(), marca: () => string = () => crypto.randomUUID()): { token: string; llegada: string } {
+  return { token: marca(), llegada: new Date(ahora.getTime() + 24 * 60 * 60 * 1000).toISOString() };
+}
