@@ -1489,8 +1489,10 @@ del Taller arma su historia con el disparador apagado. En el navegador, en la ho
 **La 5a-2 (`20261208140000`, decisiones 49 a 51).**
 1. **El orden.** Va después de la 5a-1 (usa su tabla y reemplaza su texto en `revertir_produccion`), en la misma ventana. La web puede ir antes o
    después: sin la migración, la página no ofrece «Completar el costo» y Estados financieros no separa la línea.
-2. **Una sola parte.** Una fila nueva en `cuentas` (la 6919; si ya está, no hace nada), un disparador en la tabla de la 5a-1 (`create or replace
-   trigger`), funciones nuevas y dos reemplazos anclados (`fn_asientos`, `revertir_produccion`). Sin `alter` de tablas en uso, sin políticas y sin
+2. **Una sola parte.** Una fila nueva en `cuentas` (la 6919; si ya está, no hace nada), dos disparadores de la foto del diario (`create or replace
+   trigger`): en la tabla de la 5a-1 y en `producciones`, este solo si cambia el Taller o el número de una orden, lo único que el diario lee de
+   ella (con cada avance, un «Terminé» de una orden de otro mes vencería ese mes sin que su diario cambie); funciones nuevas y dos reemplazos
+   anclados (`fn_asientos`, `revertir_produccion`). Sin `alter` de tablas en uso, sin políticas y sin
    `drop trigger`. Lleva `lock_timeout = '3s'`: si dice «lock timeout», se repite. Se puede pegar dos veces.
 3. **Después de pegar**, la consulta de verificación de su cabecera devuelve `t | t | t`.
 4. **Si después se vuelve a pegar** una migración que recrea entera `fn_asientos` o `revertir_produccion`, se vuelve a pegar esta (y la 5a-1 antes).

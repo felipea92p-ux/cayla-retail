@@ -15,7 +15,8 @@
 --      (`fn_produccion_anotar_tela`: candado del estante, saldo, lotes), recalcula el costo de la orden, frena si la diferencia cambió desde que se
 --      mostró y cierra el estimado con el costo real y la diferencia. Todo o nada.
 --   5. `fn_asientos_costo_estimado`: el día que se completa, la diferencia va del Taller a la 6919 contra la 231 (a la inversa si fue de más). Se
---      suma a `fn_asientos` con un reemplazo anclado, y su tabla avisa al diario guardado (`diario_vence`).
+--      suma a `fn_asientos` con un reemplazo anclado, y su tabla avisa al diario guardado (`diario_vence`); la orden también, solo si cambia su
+--      Taller o su número, lo único que el diario lee de ella.
 --   6. `revertir_produccion` frena una orden cuyo costo ya se completó: la diferencia ya está en el Taller y la tela ya salió del estante.
 --
 -- CONTRATO (Liskov)
@@ -51,6 +52,10 @@ on conflict (codigo) do nothing;
 
 -- Un estimado que se completa mueve el diario de ese día: el guardado se marca vencido, como con el libro del costo.
 create or replace trigger diario_vence after insert or delete or update on retail.produccion_costo_estimado
+  for each row execute function retail.fn_diario_vence();
+-- Y de la orden, el diario solo lee su Taller y su número (la glosa): la foto se vence si cambia uno de esos dos o si la orden se borra, no con
+-- cada avance (un «Terminé» de una orden de otro mes marcaría ese mes como vencido sin que su diario cambie). Lo exige `pnpm pruebas:foto-diario`.
+create or replace trigger diario_vence after update of ubicacion_id, numero or delete on retail.producciones
   for each row execute function retail.fn_diario_vence();
 
 -- ---------- 2. Cuánto vale la tela que se usa, sin escribir ----------

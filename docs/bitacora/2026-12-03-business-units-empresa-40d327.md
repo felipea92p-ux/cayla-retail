@@ -228,3 +228,12 @@ ingreso mandando prendas que nadie pidió.
 Felipe se lleva: 28 casos en Postgres con dos mutantes, y las 25 suites del Taller y de Finanzas en verde. Al probarla corregí dos cosas de mi
 propio diseño: el Balance de CAYLA mostraba esas dos cuentas como una deuda que CAYLA no tiene, y un piso en cero hacía que CAYLA viera el costo
 de la tienda cuando la tienda vende lo que está a prueba. Lo que no hace: no cobra lo a prueba al venderse (7b-2).
+
+### 2026-12-08 — Dos rojos de la 5a-2 que el CI habría visto
+
+Qué hice: cuatro de mis seis bases de prueba no tenían la 5a (`20261208001000` y `20261208140000`), así que dos pruebas pasaban sin verla.
+Con las bases al día salieron dos rojos de la 5a-2: el diario lee de la orden su Taller y su número sin que la foto del diario lo vigile, y
+volver a pegar la migración del conteo deja colgando la línea del costo estimado. Arreglé los dos: la foto se vence si cambia el Taller o el
+número de una orden (no con cada avance), y deshacer la venta interna saca esa línea antes y la vuelve a poner al final.
+Por qué así: con cada «Terminé» de una orden de otro mes, un disparador en toda la orden marcaría ese mes como vencido sin que su diario cambie.
+Felipe se lleva: las seis bases tienen las mismas funciones y columnas (comparadas por huella) y la batería del Taller y de Finanzas, en verde.
