@@ -2568,6 +2568,10 @@ export const PRUEBAS = [
   // costo (5a-2): la tela por sus lotes, el costo real, la diferencia al diario del Taller (6919 contra 231) y su línea en Estados financieros;
   // frena si cambió; una orden completada no se revierte. ROLLBACK.
   "pruebas:orden-costo-estimado",
+  // Una sola puerta (ADR-0734, actividad 6): ningún lote nuevo con el proveedor del Taller («CAYLA SAC»), por Recibir, por el alta con llegada
+  // o por cualquier otra función; aunque alguien lo reactive; una recepción vieja se edita y su proveedor se corrige; el alias sale de las listas
+  // (archivado) y la regla lo lee también desde una cuenta normal. ROLLBACK.
+  "pruebas:una-sola-puerta-del-taller",
 
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
   // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la

@@ -195,3 +195,14 @@ que no decide nada nuevo; cuando la hoja tendría algo que preguntar (la tela de
 Felipe se lleva: 5 pasos en 5 toques en vez de 10, probado a 375 px contra la base (dos toques seguidos anotaron una sola vez; «Deshacer» dejó el
 neto en 0), la tabla sin deslizar de lado, y la guía que nunca toca el botón que anota. Lo que no hace: el paso que toca sigue bajo la primera
 pantalla del celular (958 px en 812): lo empuja la ruta vertical.
+
+### 2026-12-08 — Actividad 6: una sola puerta
+
+Qué hice: Recibir ya no acepta el proveedor del Taller («CAYLA SAC»), por ninguna de sus puertas: «Llegó mercadería», los envíos, «Sin aviso»
+y el alta de Nuevo producto con llegada. El candado está en la base, en la tabla donde entra cada recepción, y lee el alias de los parámetros
+del Taller. «CAYLA SAC» queda archivado, así que sale de las listas, y las tres puertas dicen que lo del Taller llega por Traslados.
+Por qué así: Felipe eligió cerrarlo para todo y sin excepción. Un solo candado en la tabla cubre las seis funciones que crean una recepción y
+la que se escriba mañana; archivarlo usa los filtros que ya existían.
+Felipe se lleva: 10 casos en Postgres con tres mutaciones, la hoja «Sin aviso» probada sin «CAYLA SAC» en la lista, y el hallazgo de que el
+7-dic entraron 14 chompas del Taller por la puerta vieja. Lo que no hace: no corrige las 299 ni las 14, ni el proveedor de los 55 modelos que
+lo llevan.

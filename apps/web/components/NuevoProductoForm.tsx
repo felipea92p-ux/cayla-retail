@@ -1482,7 +1482,7 @@ export function NuevoProductoForm({
                     </button>
                   }
                 >
-                  Lo que llegó entra a nombre de su proveedor: elígelo en «¿Cómo es?».
+                  Lo que llegó entra a nombre de su proveedor: elígelo en «¿Cómo es?». Lo del Taller llega por Traslados.
                 </Aviso>
               )
             ) : !cargaCerrada && stock.total > 0 ? (

@@ -717,6 +717,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   **Solo a quien se le recibe mercadería** (ADR-0452 act. 2026-10-21): `getProveedoresActivos` trae `rubros` y `LlegoMercaderia` y
   `recepcion-conteo/LlegoSinAviso.tsx` filtran con `lib/proveedores-reglas.ts:proveedoresParaPedir` (sin los «solo de gastos»: luz, agua,
   internet); `LlegoSinAviso` suma su «¿No está? + Agregar proveedor» con `components/useAltaDeProveedor.tsx` (el modal fuera del `<form>`).
+  **Lo del Taller no entra por Recibir** (ADR-0734, actividad 6): el disparador `trg_lotes_no_del_taller` rechaza todo lote nuevo con el
+  proveedor del Taller (`fn_proveedor_es_del_taller`, que lee `taller_parametros.proveedor_alias_id`), venga de `recibir_lote`, `recibir_envio`,
+  `fn_recepcion_entrar`, el alta con llegada o la que se escriba después; el alias («CAYLA SAC») está archivado, así que no sale en estas
+  listas, y las tres puertas dicen «Lo del Taller llega por Traslados».
 - **Recibir y el cambio de sede** (ADR-0330 act. 2026-10-11): `recibir/page.tsx` monta `LlegoMercaderia` y `RecepcionEnvio` con
   `key={claveDeLaRecepcion(<sede>)}` dentro de `components/ui/TrabajoPorSede.tsx` (uno por vista, sin la sede en su key), que
   guarda lo contado en la sede que se deja y se lo devuelve a la pantalla al volver (`useTrabajoPorSede`). Lógica pura:

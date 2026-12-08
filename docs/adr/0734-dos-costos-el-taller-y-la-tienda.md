@@ -17,9 +17,11 @@
   orden sin tela anotada entra con costo estimado, decisiones 45 a 48) también: migración `20261208001000_orden_con_costo_estimado.sql`, prueba
   `pnpm pruebas:orden-costo-estimado` y la hoja «Guardar en el almacén», sin pegar. La 5a-2 (completar el costo, decisiones 49 a 51) también:
   migración `20261208140000_completar_el_costo_de_una_orden.sql`, la misma prueba y la hoja «Completar el costo», sin pegar. La 5b (la orden
-  desde el teléfono, decisiones 52 a 54) es solo de pantalla: sin migración.**
+  desde el teléfono, decisiones 52 a 54) es solo de pantalla: sin migración. La actividad 6 (una sola puerta: Recibir deja de aceptar «CAYLA
+  SAC», decisiones 55 y 56) está construida y probada en local: migración `20261208173000_una_sola_puerta_del_taller.sql` y prueba
+  `pnpm pruebas:una-sola-puerta-del-taller`, sin pegar.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000`,
-  `20261205152000` (la de la actividad 4), `20261207171000` (la de la 3d), `20261207234000` (la integración con ADR-0735), `20261208001000` (la 5a-1) y `20261208140000` (la 5a-2) (`pnpm reservar`,
+  `20261205152000` (la de la actividad 4), `20261207171000` (la de la 3d), `20261207234000` (la integración con ADR-0735), `20261208001000` (la 5a-1), `20261208140000` (la 5a-2) y `20261208173000` (la actividad 6) (`pnpm reservar`,
   rama `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
   de ADR-0733: el costo real de lo que sale del Taller pasa a ser el costo del Taller.
@@ -803,8 +805,38 @@ Felipe eligió las tres recomendadas: «Un toque con Deshacer», «Sin "Total", 
 - SE ROMPE SI alguien busca «Anular» en el teléfono: está un toque más adentro. Medido: el botón del paso subió de 1,102 a 958 px, y en 812 px
   todavía no entra en la primera pantalla; lo que falta lo ocupa la ruta vertical (5 pasos, unos 330 px) y la tarjeta de cifras.
 
+## Las decisiones de la actividad 6: una sola puerta (Felipe, 2026-12-08)
+
+Medido en producción (solo lectura, 2026-12-08): «CAYLA SAC» lo llevan 55 modelos y solo 1 tiene una orden del Taller; hay anillos, bolsas y
+14 chompas creadas el 7-dic. Ese día entraron por él 14 prendas en Tienda AQP, en 11 lotes «Llegó con el alta del producto»: Felipe confirmó
+que las hizo el Taller, igual que las 299 de noviembre. Seis funciones crean una recepción (`recibir_lote`, `recibir_envio`, `recibir_compras`,
+`fn_recepcion_entrar`, `poner_proveedor_de_marca`, `corregir_proveedor_de_marca`), y las altas con llegada pasan por ellas. Seis marcas están
+vinculadas a «CAYLA SAC». No había ningún envío a medio contar con él. Felipe eligió «Para todo» y «No: espera el traslado».
+
+**55. Ningún lote nuevo con el proveedor del Taller, por ninguna puerta y sin excepción.**
+- DECIDÍ: un disparador en `retail.lotes` (`trg_lotes_no_del_taller`): un lote nuevo, o uno al que se le cambia el proveedor, no puede llevar el
+  alias del Taller. El alias sale de `taller_parametros.proveedor_alias_id` (actividad 1) por `fn_proveedor_es_del_taller`, que corre como dueña
+  porque esa tabla tiene RLS sin políticas. El mensaje dice qué hacer: «Lo que hace el Taller ya no entra por Recibir: llega por Traslados,
+  desde su almacén.» Una recepción vieja con el alias se sigue editando, y su proveedor se puede corregir a otro.
+- DESCARTÉ: validar en cada una de las seis funciones. Son seis copias de la misma regla, y la séptima que se escriba no tiene que acordarse.
+  DESCARTÉ también la válvula de un líder con motivo: cada vez que se usara, esas prendas contarían su confección dos veces.
+- SE ROMPE SI el Taller manda una caja sin registrarla: la tienda no la puede ingresar hasta que el Taller la mande por Traslados. Y si alguien
+  da de alta otro proveedor para el Taller («Taller CAYLA»): el candado conoce un solo alias. Lo cuidan Proveedores (solo quien lo administra
+  agrega uno) y el aviso de parecidos.
+
+**56. «CAYLA SAC» se archiva y las tres puertas dicen por dónde llega lo del Taller.**
+- DECIDÍ: la migración lo deja `activo = false`. Así sale solo de las listas, porque Recibir y Nuevo producto ya leen solo los activos, la marca
+  ya no lo sugiere (`fn_proveedor_unico_de_marca`) y crear o reactivar un producto con él ya se rechaza (`fn_validar_marca_proveedor`). Editar
+  uno de sus 55 modelos sigue funcionando: Editar producto solo manda el proveedor si cambió. «Llegó mercadería» y el aviso de proveedor de
+  Nuevo producto suman «Lo del Taller llega por Traslados.»; la hoja «¿Llegó algo sin aviso?» ya lo decía de las otras sedes y ahora nombra
+  al Taller.
+- DESCARTÉ: borrar el proveedor. Tiene historia (17 recepciones y 55 modelos), y aquí nada se borra.
+- SE ROMPE SI uno de esos 55 modelos se descontinúa y se quiere reactivar: la base pide un proveedor activo y Editar producto no deja dejarlo
+  vacío. Habría que ponerle su proveedor real; si es del Taller, no hay uno que poner.
+
 ## Estados imposibles que cierra la base
 
+- Una recepción nueva con el proveedor del Taller, por cualquier puerta (`trg_lotes_no_del_taller`, actividad 6).
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
 - Cambiar o borrar una fila del libro del Taller (`costo_taller_inmutable`).
 - Una fila mal formada, cerrada por los checks `apertura_quieta`, `apertura_sin_movimiento`, `entra_algo`, `reversion_coherente` y
@@ -1308,6 +1340,14 @@ de Planchado» trajo «Deshacer», que dejó 15 filas contrarias (neto 0) y el p
 de 313 (sin deslizar de lado), sin «Total» y con cajas de 54×44; con 5 tallas, tres tarjetas con las 5 tallas en una fila y cajas de 53×44, en claro
 y en oscuro. En 1440 px la tabla, «Total», las cajas de 36 y los cuatro botones de la cabecera siguen como antes.
 
+**La actividad 6 (`20261208173000`).** `pnpm pruebas:una-sola-puerta-del-taller`, 10 casos: la migración se pega dos veces y archiva solo el
+alias; «Llegó mercadería» con el alias no deja nada y dice el mensaje, con otro proveedor recibe, y aunque alguien reactive el alias lo sigue
+rechazando; el alta con llegada (la puerta de las chompas) lo rechaza por inactivo y, reactivado, por el candado, sin dejar la prenda; un
+`insert` directo choca; una recepción vieja se edita y se corrige; la marca ya no lo sugiere; la regla lee el alias desde una cuenta normal; sin
+alias no hay candado. Tres mutaciones (sin el disparador, sin dueño en la regla, sin archivar) dejan 6, 1 y 3 casos en rojo. La suite del precio
+del Taller arma su historia con el disparador apagado. En el navegador, en la hoja «¿Llegó algo sin aviso?», la lista de proveedores ya no trae
+«CAYLA SAC» y el pie dice «Lo que manda el Taller u otra sede de CAYLA no entra por aquí: se recibe en Traslados».
+
 ## SQL para producción
 
 1. **El orden.**
@@ -1453,3 +1493,15 @@ y en oscuro. En 1440 px la tabla, «Total», las cajas de 36 y los cuatro botone
 3. **Después de pegar**, la consulta de verificación de su cabecera devuelve `t | t | t`.
 4. **Si después se vuelve a pegar** una migración que recrea entera `fn_asientos` o `revertir_produccion`, se vuelve a pegar esta (y la 5a-1 antes).
 5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**La actividad 6 (`20261208173000`, decisiones 55 y 56).**
+1. **El orden.** Va después de la actividad 1 (`20261204154000`, que crea `taller_parametros` y le pone el alias por su nombre); sin ella, la
+   función no se crea y no se aplica nada. Con la web antes o después da lo mismo: la web solo cambia dos frases.
+2. **Antes de pegar**, avisar a las tiendas: desde ese momento, lo que hace el Taller ya no se recibe ni se da de alta con «CAYLA SAC»: llega
+   por Traslados, desde el almacén del Taller. Y que el Taller lo mande así: con la 5b, un toque por paso y su traslado.
+3. **Una sola parte.** Una función, un disparador nuevo en `lotes` (`create or replace trigger`) y `activo = false` en una fila de `proveedores`.
+   Sin `alter` de tablas en uso, sin políticas y sin `drop trigger`. Lleva `lock_timeout = '3s'`: si dice «lock timeout», se repite. Se puede
+   pegar dos veces.
+4. **Después de pegar**, la consulta de verificación de su cabecera devuelve `t | t | t`.
+5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+

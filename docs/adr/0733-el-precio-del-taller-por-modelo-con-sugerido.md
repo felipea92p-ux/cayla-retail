@@ -173,7 +173,7 @@ Felipe eligió el 2026-12-04, en dos preguntas: sin precio, «Se frena y lo pone
 ## Lo que no hace todavía
 
 El precio ya viaja con la caja (actividad 2), pero nadie registra todavía el ingreso del Taller (actividad 3) y Recibir sigue aceptando «CAYLA
-SAC» (actividad 6). Nada de esto toca `variantes.costo` ni el stock. Una caja que vuelve de una tienda al Taller no lleva precio, y si el Taller
+SAC» (actividad 6, construida en ADR-0734, decisiones 55 y 56: un candado en `lotes` y el alias archivado). Nada de esto toca `variantes.costo` ni el stock. Una caja que vuelve de una tienda al Taller no lleva precio, y si el Taller
 la manda otra vez, la línea nueva guarda su propio precio: la actividad 3 tiene que contar el ingreso por línea recibida, no por prenda, y
 revertirlo con la devolución, para no contarlo dos veces. Los datos «Antes en {categoría}» y «Afuera en
 {categoría}» de la hoja son referencia: lo que el Taller cobró antes (su precio vigente por modelo o, si no tiene, lo último que entró por Recibir

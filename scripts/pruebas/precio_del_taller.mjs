@@ -272,7 +272,15 @@ select l.id as lote_b, ch.costo_unitario_nuevo as costo_b
   join retail.variantes v on v.id = ch.variante_id
  where v.producto_id = :'prod_b' and ch.origen = 'compra' and ch.created_at >= now() - interval '180 days'
  order by ch.created_at desc, ch.id desc limit 1 \\gset
+-- Una recepción de ANTES de la puerta única (ADR-0734, actividad 6: 20261208173000 ya no deja escribir un lote con el alias): se apaga su
+-- disparador solo para armar la historia, como las de noviembre en producción.
+do $d$ begin
+  if exists (select 1 from pg_trigger where tgname = 'trg_lotes_no_del_taller') then execute 'alter table retail.lotes disable trigger trg_lotes_no_del_taller'; end if;
+end $d$;
 update retail.lotes set proveedor_id = :'alias' where id = :'lote_b';
+do $d$ begin
+  if exists (select 1 from pg_trigger where tgname = 'trg_lotes_no_del_taller') then execute 'alter table retail.lotes enable trigger trg_lotes_no_del_taller'; end if;
+end $d$;
 select (a ->> 'modelos')::int, (a ->> 'min')::numeric = :costo_b from (select retail.fn_precio_taller_contexto(:'orden') -> 'antes' a) x;
 select coalesce((retail.fn_precio_taller_contexto(:'orden') -> 'afuera' ->> 'prendas')::numeric, 0) = :afuera_antes - (${afueraSql});
 select retail.fijar_precio_taller(:'orden_b', 30) is not null as _b \\gset

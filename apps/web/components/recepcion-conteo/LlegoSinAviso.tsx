@@ -309,7 +309,7 @@ export function LlegoSinAviso({
           </Boton>
 
           <p className="nota-cayla text-sm">
-            Cuando Compras lo despache, el envío aparecerá arriba con lo que dijeron por categoría y marca, y la pantalla comparará sola. Lo que manda otra sede de CAYLA no entra por aquí: se recibe en <b className="text-tinta">Traslados</b>.
+            Cuando Compras lo despache, el envío aparecerá arriba con lo que dijeron por categoría y marca, y la pantalla comparará sola. Lo que manda el Taller u otra sede de CAYLA no entra por aquí: se recibe en <b className="text-tinta">Traslados</b>.
           </p>
         </form>
         </div>
