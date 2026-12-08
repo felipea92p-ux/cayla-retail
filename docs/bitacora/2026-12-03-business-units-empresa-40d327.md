@@ -217,3 +217,14 @@ Por qué así: Felipe eligió «el sistema propone, la sede confirma». Ya exist
 segunda lista de pedidos; así que solo la oferta es nueva, y lo pedido usa lo de siempre.
 Felipe se lleva: 16 casos en Postgres con tres mutaciones, 15 de la propuesta, y la prueba en el navegador a 375 px: el Pantalón Carla ofrecido
 90 y 90, Trujillo pidió 69 y el Taller lo ve. Lo que no hace: no cobra nada todavía (7b) ni devuelve (7c).
+
+### 2026-12-08 — 7b-1: el Taller cobra lo que la tienda pidió
+
+Qué hice: al recibir una caja del Taller, lo que la tienda pidió en esa caja es venta del Taller ese día, como antes; lo que llegó de más (una
+caja sin pedido, o la prenda de más) entra a la tienda igual, pero el Taller no lo cobra todavía: su precio y su costo esperan en dos cuentas
+propias hasta que la prenda se venda. En los números de CAYLA no cambia nada.
+Por qué así: Felipe eligió «entra igual, el cobro espera» y «lo pagado primero». Si el Taller cobrara todo lo que manda, podría fabricarse
+ingreso mandando prendas que nadie pidió.
+Felipe se lleva: 28 casos en Postgres con dos mutantes, y las 25 suites del Taller y de Finanzas en verde. Al probarla corregí dos cosas de mi
+propio diseño: el Balance de CAYLA mostraba esas dos cuentas como una deuda que CAYLA no tiene, y un piso en cero hacía que CAYLA viera el costo
+de la tienda cuando la tienda vende lo que está a prueba. Lo que no hace: no cobra lo a prueba al venderse (7b-2).

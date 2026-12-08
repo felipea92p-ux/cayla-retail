@@ -807,6 +807,12 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   pierde»); las frases de «Te quedó» (`lib/estados-ganancias.ts`) y de «Ganaste» (`lib/estados-patrimonio.ts`); `MARGEN_TALLER` dentro de
   «Mercadería y telas» del Balance (`lib/balance-reglas.ts`, `lib/vale-reglas.ts`); y Escenarios, que mueve «Venta interna» con la palanca de
   ventas, como al Taller (`lib/flujo-caja-reglas.ts`).
+  **Lo que el Taller cobra contra el pedido (ADR-0738, 7b-1; migración `20261208184000`, sin pegar):** `fn_a_prueba_de(movimiento)` dice cuánto
+  de una entrada de una caja del Taller llegó de más que lo que la tienda pidió en esa caja (`separacion_pedidos.transferencia_id`; la prenda de
+  más, al final). `fn_asientos_venta_interna` parte la venta: lo pedido a la 7019 y la 691; lo de más a la 4697 (pasivo) y la 2097 (activo).
+  `fn_margen_a_prueba_al(fecha)` es el margen de lo que sigue a prueba (la 4697 menos la 2097, al céntimo) y `fn_margen_sin_vender_al` lo
+  resta, sin piso en cero. `fn_balance_general` de CAYLA no muestra la 4697 ni la 2097 y suma su diferencia a la línea `margen_taller`. Las dos
+  funciones nuevas no tienen `execute` para las cuentas; la web no cambia.
 - `/inventario/cuadrar` (**Cuadrar el piso**, ADR-0328 decisión técnica 4 / actividad 3, 2026-10-04; **web y SQL en la rama
   `claude/inventario-cuadrar-el-piso`, sin pegar en producción**: `20261004200000` tablas → `20261004200050` Frescura →
   `20261004200070` Eliminar con historia → `20261004200100` funciones, antes de publicar la web; las funciones van al final y

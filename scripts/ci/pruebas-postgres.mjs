@@ -2576,6 +2576,11 @@ export const PRUEBAS = [
   // ofrecer otra vez retira la anterior; la tienda pide hasta lo ofrecido y nace un pedido de siempre (origen el Taller) o dice que no; permisos
   // y estados imposibles. ROLLBACK.
   "pruebas:oferta-del-taller",
+  // El Taller cobra lo que la tienda pidió y lo de más queda a prueba (ADR-0738, 7b-1): sin pedido, toda la caja a la 4697 y la 2097; con pedido,
+  // lo pedido es venta y lo de más espera, en la misma entrada si hace falta; el margen sin vender deja fuera lo a prueba (y baja de cero si la
+  // tienda ya lo vendió, con su mutante); el Balance de CAYLA no muestra las dos cuentas de gestión (con su mutante); la foto del diario se
+  // vence con el pedido; la migración se pega dos veces, se deshace y las capas de abajo pasan por ella. ROLLBACK.
+  "pruebas:venta-contra-el-pedido",
 
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
   // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la

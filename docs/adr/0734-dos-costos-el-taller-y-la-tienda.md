@@ -277,6 +277,8 @@ pierde. La 3b hace que una tienda le compre al Taller cuando recibe su caja.
   (caso 6 de la prueba: 21 contra 18).
 - SE ROMPE SI: una prenda de más se resuelve sin `resolver_sobrante_traslado`, sin su fila en `traslado_sobrantes`. El asiento toma el costo
   congelado y, si el Taller cosió otra orden en el medio, el balance muestra la diferencia sin causa.
+- **Cambia con ADR-0738 (7b-1, 2026-12-08):** la prenda de más ya no es venta del Taller al recibirse: llegó de más que lo pedido, así que queda
+  a prueba (su precio a la 4697 y su costo, el de su día, a la 2097) y se cobra al venderse (7b-2). El costo del día sigue igual.
 
 **18. La foto del diario se entera de las tres tablas nuevas.**
 - DECIDÍ: el disparador `diario_vence` (ADR-0633) en `precios_taller`, `transferencia_items_taller` y `traslado_sobrantes`, las tres tablas que

@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REHACER_FALLA } from "./_deshacer_20261205003000.mjs";
+import { REHACER_FALLA_SOLA } from "./_deshacer_20261205003000.mjs";
 import { DESHACER_LINEAS, REHACER_LINEAS } from "./_deshacer_20261205151000.mjs";
 import { DESHACER_MARGEN, REHACER_MARGEN } from "./_deshacer_20261205152000.mjs";
 
@@ -53,5 +53,6 @@ export const DESHACER_VENTA_INTERNA = texto
       .join("\n")}\nend $deshacer_venta_interna$;\n`
   : "";
 export const REHACER_VENTA_INTERNA = texto
-  ? `${DESHACER_MARGEN}reset role;\n${texto}\nreset lock_timeout;\n${REHACER_FALLA}${REHACER_LINEAS}${REHACER_MARGEN}`
+  ? // La 3c va sin la capa de lo a prueba (ADR-0738, 7b-1): esa capa necesita la actividad 4, y la vuelve a pegar REHACER_MARGEN al final.
+    `${DESHACER_MARGEN}reset role;\n${texto}\nreset lock_timeout;\n${REHACER_FALLA_SOLA}${REHACER_LINEAS}${REHACER_MARGEN}`
   : "";

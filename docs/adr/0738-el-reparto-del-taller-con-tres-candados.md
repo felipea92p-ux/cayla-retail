@@ -1,9 +1,11 @@
 # ADR-0738 — El reparto lo decide el Taller, con tres candados: el pedido de la sede, lo de más a prueba y la devolución hasta 90 días
 
 - **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). El corte 7a (el pedido) está construido y probado en local:
-  migración `20261208175000_oferta_del_taller_a_las_sedes.sql` y prueba `pnpm pruebas:oferta-del-taller`, sin pegar. Los cortes 7b y 7c, sin
-  construir.** Es la actividad 7 de la opción A (ADR-0733).
-- **Números reservados (ADR-0381):** ADR-0738 y la migración `20261208175000` (`pnpm reservar`, rama `claude/business-units-empresa-40d327`).
+  migración `20261208175000_oferta_del_taller_a_las_sedes.sql` y prueba `pnpm pruebas:oferta-del-taller`, sin pegar. La 7b-1 (cobrar contra
+  el pedido) también: `20261208184000_venta_del_taller_contra_el_pedido.sql` y `pnpm pruebas:venta-contra-el-pedido`, sin pegar. La 7b-2 y la
+  7c, sin construir.** Es la actividad 7 de la opción A (ADR-0733).
+- **Números reservados (ADR-0381):** ADR-0738 y las migraciones `20261208175000` y `20261208184000` (`pnpm reservar`, rama
+  `claude/business-units-empresa-40d327`).
 - **Cambia:** la decisión 8 de ADR-0730 («El sistema propone y Felipe aprueba a qué sede va lo del almacén del Taller y cuánto»). Desde aquí el
   reparto lo decide el Taller (Felipe, 2026-12-04, respuesta 2 del informe), y lo que el Taller cobra lo limitan las sedes con su pedido. La
   decisión 16 de ADR-0730 («el espacio en tienda lo pesa Felipe al aprobar el reparto») pasa a pesarlo la sede al confirmar su pedido.
@@ -123,3 +125,45 @@ stock de esa talla y color en esa tienda queda por debajo de lo que sigue a prue
 sin tabla nueva: lo cobrado hasta un día es el mayor faltante de stock contra lo recibido a prueba hasta ese día, y se reparte entre las cajas en
 el orden en que llegaron (precio y costo de cada una). Ese día, en el Taller: 4697 contra 7019 por el precio y 691 contra 2097 por el costo.
 
+## La 7b-1, como quedó (2026-12-08)
+
+Construida como se diseñó arriba, con dos correcciones que salieron al probarla. Migración `20261208184000_venta_del_taller_contra_el_pedido.sql`
+y prueba `pnpm pruebas:venta-contra-el-pedido` (28 casos, dos mutantes), sin pegar.
+
+**Cuánto llegó de más.** `fn_a_prueba_de(movimiento)`: de una entrada de una caja del Taller a una tienda, lo que pasa de lo que esa tienda
+pidió en esa caja (`separacion_pedidos.transferencia_id`), de esa talla y color, contando primero lo que ya entró de la misma caja. La prenda
+de más de ADR-0404 se cuenta siempre al final: entra en la misma transacción que la caja y es ella la que llegó de más. Sin pedido, toda la
+entrada. El asiento de la venta interna (`fn_asientos_venta_interna`) parte cada entrada: lo pedido a la 7019 y la 691, como en la 3b; lo de
+más, a la 4697 y la 2097. La tienda no cambia. Una entrada puede partirse (4 pedidas en una caja de 10: 7019 120 y 4697 180).
+
+**Corrección 1: el Balance de CAYLA no muestra la 4697 ni la 2097.** El diseño decía «en CAYLA suma lo mismo», y el patrimonio sí, pero el
+Balance general lista toda cuenta con saldo: una caja de 300 sin pedido le sumaba a CAYLA 300 de activo (la 2097 encima de la prenda que ya
+está en la 201 de la tienda) y 300 de pasivo (una deuda con nadie).
+- DECIDÍ: tratarlas como la 1699, cuentas del Taller con sus tiendas. En el Balance de CAYLA no se ven, y lo que la 4697 tiene de más que la
+  2097 (el margen de lo a prueba, sacado de los propios saldos, así que cuadra al céntimo) sale de la mercadería en la línea «Margen del Taller
+  en prendas sin vender», con el resto del margen. Para CAYLA la prenda a prueba es una más del Taller.
+- DESCARTÉ: dejarlas a la vista. El patrimonio da igual, pero el activo y el pasivo crecen con cada caja sin pedido, y quien lee el Balance ve
+  una deuda que CAYLA no tiene.
+- SE ROMPE SI la actividad 4 se vuelve a pegar después de esta: no encuentra su línea del margen (esta la cambió) y agrega otra. Las pruebas lo
+  evitan deshaciendo esta capa antes (`_deshacer_20261205152000.mjs`); en producción la 4 va antes y no se vuelve a pegar.
+
+**Corrección 2: el margen sin vender puede quedar bajo cero.** El diseño restaba el margen a prueba con un piso en cero. Pero la tienda vende
+lo a prueba a su costo (el precio del Taller), y hasta que la 7b-2 lo cobre, ese margen ya salió de su existencia y sigue en la 4697: con el
+piso, CAYLA veía en su costo de ventas 4 × 30 en vez de 4 × 18. Sin piso, la cuenta es exacta también con el costo promedio: si la tienda
+tiene 60 compradas y 10 a prueba y vende 60, el margen que se fue con ellas vuelve al costo de CAYLA. «Te quedó» y «De dónde sale» solo
+muestran cuánto cambió en el período, nunca la cifra bajo cero.
+- DECIDÍ: `fn_margen_sin_vender_al` = el margen de lo que las tiendas tienen − `fn_margen_a_prueba_al`, sin piso; y `fn_margen_a_prueba_al`
+  redondea cada entrada como su asiento, para que sea al céntimo la 4697 menos la 2097.
+- DESCARTÉ: el piso en cero (el mutante del caso 4 lo muestra: CAYLA vería 120 en vez de 72).
+- SE ROMPE SI la 7b-1 se pega sin la 7b-2: el Taller nunca cobra lo a prueba que se vende. CAYLA sigue bien; la columna del Taller, no. Van en el
+  mismo pegado.
+
+**Lo que no hace.** No cobra lo a prueba al venderse (7b-2). La falla que vuelve de una prenda a prueba: hoy la vuelta resta de la 7019 (3c); con
+la 7b-2, la salida de la tienda la cobra primero y la vuelta la resta, así que queda bien sin tocar la 3c. Un pedido para apartar anota la caja
+igual que uno de reposición, pero no tiene caso propio en la prueba.
+
+**SQL para producción (`20261208184000`).** Va después de la 3b, la 3c, la actividad 4 (`20261205152000`) y la 7a, y en el mismo pegado que la
+7b-2. Una sola parte: dos cuentas, dos funciones nuevas, reemplazos anclados en `fn_asientos_venta_interna`, `fn_margen_sin_vender_al` y
+`fn_balance_general`, y el disparador de la foto del diario en `separacion_pedidos` (`create or replace trigger`); sin `alter` de tablas en uso,
+sin políticas, sin `drop trigger`. Se puede pegar dos veces. La consulta de verificación de su cabecera devuelve `t | t | t | t`. Después:
+`pnpm datos:generar:produccion` y `pnpm datos:comparar`.

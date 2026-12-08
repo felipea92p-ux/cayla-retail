@@ -168,7 +168,9 @@ select pg_temp.coser(:'ord_a', :'a', 20, 18) as _oa \\gset
 `;
 /** Manda :n de A del Taller a Lima al precio del Taller (S/ 30) y la deja en :tr, sin recibir. */
 const ENVIAR_A_LIMA = (n) => `${COMO_API}select retail.fijar_precio_taller(:'ord_a', 30) as _p \\gset
-select retail.iniciar_traslado(:'taller', :'lima', jsonb_build_array(jsonb_build_object('variante_id', :'a', 'cantidad', ${n})), now() + interval '1 day') as tr \\gset
+-- ADR-0738 (7b-1, 20261208184000): la caja sale de un pedido de la tienda, el camino real: lo pedido es venta del Taller al recibir (sin
+-- pedido, todo quedaría a prueba).
+select retail.enviar_pedido_a_otra_sede(retail.pedir_a_otra_sede(:'lima', :'taller', jsonb_build_array(jsonb_build_object('variante_id', :'a', 'cantidad', ${n}))), now() + interval '1 day') as tr \\gset
 ${COMO_POSTGRES}`;
 /** Lima cuenta :n de A en :tr y confirma (`destino`: el piso, para venderlas; sin él, donde entra un traslado). */
 const RECIBIR = (tr, v, n, destino = null) => `${COMO_API}select retail.registrar_recepcion_traslado(:'${tr}', :'${v}', ${n}) as _r \\gset
@@ -301,9 +303,11 @@ select pg_temp.asientos(array[(select s.movimiento_entrada_id from retail.trasla
 select pg_temp.delta_bal(:'bal0'::jsonb, pg_temp.bal());`);
   const [costos, asientos, bal] = lineas(r);
   esperar("6. la prenda de más entra a Lima a 30 (sigue en 30) y el Taller queda en 21", r.ok && costos === "21.00|30.00", r);
+  // ADR-0738 (7b-1): Lima pidió 10 y llegaron 11: la de más queda a prueba. Su precio va a la 4697 (no es venta del Taller hasta que se venda)
+  // y su costo, el de ESE día (21), a la 2097. Lima la recibe igual (201 contra 1699).
   esperar(
-    "   se vende a 30 y sale al costo de ESE día (21), no al que la caja congeló al salir (18)",
-    r.ok && asientos === "T1699:30.00:0.00,T201:0.00:21.00,T691:21.00:0.00,T7019:0.00:30.00,L1699:0.00:30.00,L201:30.00:0.00",
+    "   queda a prueba: su precio va a la 4697 y su costo, el de ESE día (21) y no el congelado (18), a la 2097",
+    r.ok && asientos === "T1699:30.00:0.00,T201:0.00:21.00,T2097:21.00:0.00,T4697:0.00:30.00,L1699:0.00:30.00,L201:30.00:0.00",
     r,
   );
   esperar("   el balance cuadra: la 201 y el stock suben 9 (30 en Lima, −21 en el Taller)", r.ok && bal === "9.00|9.00|0.00|0.00", r);

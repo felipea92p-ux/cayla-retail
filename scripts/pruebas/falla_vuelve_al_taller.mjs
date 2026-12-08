@@ -218,8 +218,10 @@ select pg_temp.coser(:'ord_a', :'a', 20, 18) as _oa \\gset
 ${PRECIO("ord_a", 30)}`;
 const ESCENA = escena();
 /** Una caja de :n de A del Taller a :destino, al precio del Taller, que queda en :nombre sin recibir. */
-const ENVIAR = (nombre, destino, n) => `${COMO_API}select retail.iniciar_traslado(:'taller', :'${destino}',
-  jsonb_build_array(jsonb_build_object('variante_id', :'a', 'cantidad', ${n})), now() + interval '1 day') as ${nombre} \\gset
+// ADR-0738 (7b-1, 20261208184000): la caja sale de un pedido de la tienda, el camino real: lo pedido es venta del Taller al recibir (sin pedido,
+// todo quedaría a prueba).
+const ENVIAR = (nombre, destino, n) => `${COMO_API}select retail.enviar_pedido_a_otra_sede(retail.pedir_a_otra_sede(:'${destino}', :'taller',
+  jsonb_build_array(jsonb_build_object('variante_id', :'a', 'cantidad', ${n}))), now() + interval '1 day') as ${nombre} \\gset
 ${COMO_POSTGRES}`;
 /** La sede de destino cuenta :n de A en :tr y confirma (`destino`: el piso, para venderlas o reportarlas; sin él, donde entra un traslado). */
 const RECIBIR = (tr, n, destino = null) => `${COMO_API}select retail.registrar_recepcion_traslado(:'${tr}', :'a', ${n}) as _r \\gset

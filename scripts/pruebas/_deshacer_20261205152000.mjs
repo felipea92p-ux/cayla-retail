@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_A_PRUEBA, REHACER_A_PRUEBA } from "./_deshacer_20261208184000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261205152000_margen_del_taller_sin_vender.sql");
@@ -43,11 +44,14 @@ if (lista.some((r) => r.viejo.includes("$q$") || r.nuevo.includes("$q$"))) {
   throw new Error("Un reemplazo de 20261205152000 lleva «$q$»: cambia el delimitador de este ayudante.");
 }
 
+// La capa de lo a prueba (ADR-0738, 7b-1) parcha encima la línea del margen del Balance que escribe esta: se deshace primero.
 export const DESHACER_MARGEN = texto
-  ? `reset role;\ndo $deshacer_margen$\nbegin\n${[...lista]
+  ? `${DESHACER_A_PRUEBA}reset role;\ndo $deshacer_margen$\nbegin\n${[...lista]
       .reverse()
       .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
       .join("\n")}\nend $deshacer_margen$;\n`
   : "";
-export const REHACER_MARGEN = texto ? `reset role;\n${texto}\nreset lock_timeout;\n` : "";
+// La actividad 4 crea entero el margen sin vender y su línea del Balance la parcha la capa de lo a prueba (ADR-0738, 7b-1): esa capa se deshace
+// antes (si no, volver a pegar la actividad 4 no encuentra su línea y agrega otra) y se vuelve a pegar después.
+export const REHACER_MARGEN = texto ? `${DESHACER_A_PRUEBA}reset role;\n${texto}\nreset lock_timeout;\n${REHACER_A_PRUEBA}` : "";
 export const PEGAR_DE_NUEVO_MARGEN = (migracion) => `${DESHACER_MARGEN}${migracion}\n${REHACER_MARGEN}`;

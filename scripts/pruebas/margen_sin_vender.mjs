@@ -221,7 +221,9 @@ select count(*) as _arranque from (select retail.registrar_saldo_inicial(${HOY},
 `;
 /** Manda :n de A del Taller a Lima al precio del Taller (S/ 30) y la deja en :tr, sin recibir. */
 const ENVIAR_A_LIMA = (n) => `${COMO_API}select retail.fijar_precio_taller(:'ord_a', 30) as _p \\gset
-select retail.iniciar_traslado(:'taller', :'lima', jsonb_build_array(jsonb_build_object('variante_id', :'a', 'cantidad', ${n})), now() + interval '1 day') as tr \\gset
+-- ADR-0738 (7b-1, 20261208184000): la caja sale de un pedido de la tienda, el camino real: lo pedido es venta del Taller al recibir (sin
+-- pedido, todo quedaría a prueba).
+select retail.enviar_pedido_a_otra_sede(retail.pedir_a_otra_sede(:'lima', :'taller', jsonb_build_array(jsonb_build_object('variante_id', :'a', 'cantidad', ${n}))), now() + interval '1 day') as tr \\gset
 ${COMO_POSTGRES}`;
 /** Lima cuenta :n de A en :tr y confirma (`destino`: el piso, para venderlas; sin él, donde entra un traslado). */
 const RECIBIR = (tr, v, n, destino = null) => `${COMO_API}select retail.registrar_recepcion_traslado(:'${tr}', :'${v}', ${n}) as _r \\gset
