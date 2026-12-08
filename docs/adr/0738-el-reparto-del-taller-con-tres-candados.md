@@ -3,9 +3,10 @@
 - **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). El corte 7a (el pedido) está construido y probado en local:
   migración `20261208175000_oferta_del_taller_a_las_sedes.sql` y prueba `pnpm pruebas:oferta-del-taller`, sin pegar. La 7b-1 (cobrar contra
   el pedido) también: `20261208184000_venta_del_taller_contra_el_pedido.sql` y `pnpm pruebas:venta-contra-el-pedido`, sin pegar. La 7b-2 (cobrar lo a
-  prueba al venderse) también: `20261208195000_lo_a_prueba_se_cobra_al_venderse.sql` y `pnpm pruebas:lo-a-prueba-se-cobra`, sin pegar. La 7c,
-  sin construir.** Es la actividad 7 de la opción A (ADR-0733).
-- **Números reservados (ADR-0381):** ADR-0738 y las migraciones `20261208175000`, `20261208184000` y `20261208195000` (`pnpm reservar`, rama
+  prueba al venderse) también: `20261208195000_lo_a_prueba_se_cobra_al_venderse.sql` y `pnpm pruebas:lo-a-prueba-se-cobra`, sin pegar. La 7c-1
+  (la devolución en la base) también: `20261208205000_devolucion_al_taller.sql` y `pnpm pruebas:devolucion-al-taller`, sin pegar. La 7c-2 (la
+  pantalla para devolver), sin construir.** Es la actividad 7 de la opción A (ADR-0733).
+- **Números reservados (ADR-0381):** ADR-0738 y las migraciones `20261208175000`, `20261208184000`, `20261208195000` y `20261208205000` (`pnpm reservar`, rama
   `claude/business-units-empresa-40d327`).
 - **Cambia:** la decisión 8 de ADR-0730 («El sistema propone y Felipe aprueba a qué sede va lo del almacén del Taller y cuánto»). Desde aquí el
   reparto lo decide el Taller (Felipe, 2026-12-04, respuesta 2 del informe), y lo que el Taller cobra lo limitan las sedes con su pedido. La
@@ -49,7 +50,19 @@ un pedido, la sede puede devolver con reverso, y se cobra lo menor entre lo pedi
 - DESCARTÉ: 30 días (con un modelo nuevo casi no se sabe todavía si se vende; la tienda cargaría el riesgo de lo que el Taller eligió fabricar) y
   sin plazo (el ingreso del Taller nunca quedaría firme).
 - SE ROMPE SI una sede devuelve el día 89 lo que llegó en una temporada floja: el resultado de un mes del Taller baja hasta tres meses después.
-  Queda por decidir (al construirlo): qué pasa con una devolución después de los 90 días (hoy, ADR-0734 3a, entra al Taller a su costo de tienda).
+  **Felipe (2026-12-08): después de los 90 días no se devuelve.** El ingreso del Taller queda firme y la prenda se liquida en la tienda
+  (Frescura). Una falla de confección sigue volviendo siempre, por «Devolver al Taller» desde Dañadas (ADR-0734, 3c). DESCARTÉ que vuelva sin
+  reverso (la tienda pierde lo que pagó y la prenda entra al Taller con el margen adentro) y que vuelva al costo del Taller (el Taller se queda
+  con el margen de una prenda que nunca se vendió, y es un tercer precio que explicar).
+  **Felipe (2026-12-08): una sola puerta de vuelta al Taller.** Una tienda ya no le manda al Taller una caja común: todo lo que vuelve pasa por
+  la devolución de la 7c o por la falla de la 3c, y las dos revierten el ingreso. DESCARTÉ dejarla abierta: lo que vuelve por ahí entra al
+  Taller a su costo de tienda, con el margen adentro y sin revertir nada (el hueco que la 3a dejó anotado), y el Taller se vería más
+  rentable de lo que es. Lo que no hizo el Taller se manda a otra tienda.
+  **Felipe (2026-12-08): lo a prueba vuelve primero.** Si una tienda tiene prendas que pidió (pagadas) y prendas a prueba de la misma talla y
+  color, lo que devuelve sale primero de lo a prueba: eso solo se libera (no se cobra ni se resta), y recién lo que pasa de lo a prueba deshace
+  la venta, al precio con que llegó. Es el espejo de «lo pagado se vende primero», y la falla que vuelve (3c) sigue la misma regla. DESCARTÉ
+  tratar toda vuelta como una venta deshecha de la caja más nueva: con 5 pedidas y 10 a prueba, devolver 10 le quitaba al Taller la venta de
+  las 5 pedidas hasta que la tienda vendiera las que se quedan (el total cuadraba al final, pero el mes del Taller salía más bajo).
 
 ## Cómo se construye: tres cortes
 
@@ -212,3 +225,72 @@ resultados. **Cuando el Estado de resultados de un mes pase de un segundo**, lo 
 nueva y reemplazos anclados en `fn_margen_a_prueba_al` y `fn_asientos_venta_interna`; sin `alter` de tablas en uso, sin políticas, sin `drop
 trigger`. Se puede pegar dos veces. La consulta de verificación de su cabecera devuelve `t | t`. Después: `pnpm datos:generar:produccion` y
 `pnpm datos:comparar`.
+
+## La 7c-1, como quedó (2026-12-08)
+
+La devolución en la base, con lo que Felipe decidió al construirla (arriba, en el candado 3): hasta 90 días, después no; una sola puerta; lo a
+prueba vuelve primero. Migración `20261208205000_devolucion_al_taller.sql` y prueba `pnpm pruebas:devolucion-al-taller` (43 casos en 11 bloques),
+sin pegar. La pantalla es la 7c-2.
+
+**Cómo vuelve.** `devolver_al_taller` arma la caja de siempre (`iniciar_traslado`, sale del almacén de la tienda) con la nota «Devolución: …», y
+cada línea dice qué entradas deshace en `vueltas_al_taller`, la tabla de la falla (3c), que ahora guarda su motivo (falla o devolución). El
+reparto (`fn_vuelta_reparto`) toma primero lo a prueba que sigue sin cobrar y después lo pagado, cada uno de la caja más nueva a la más vieja,
+y la devolución solo mira lo que llegó en los últimos 90 días (`fn_devolucion_al_taller_desde`, contados en Lima desde el día en que la tienda
+recibió). La falla usa el mismo reparto, sin plazo. Al recibir, el diario parte la vuelta: lo a prueba solo se libera (en el Taller, 4697
+contra 1699 y 201 contra 2097) y lo pagado deshace la venta (7019 y 691, como la 3c). La tienda, igual que en la 3c.
+
+**Lo que guarda cada fila.** `a_prueba`: cuánto de lo suyo estaba a prueba sin cobrar al crear la vuelta. Lo pone la red
+(`vuelta_al_taller_valida`), bajo el candado de la variante, como `costo_tienda`; quien escribe la fila no lo elige.
+- DECIDÍ: decidirlo al crear la vuelta.
+- DESCARTÉ: decidirlo al recibir. Mientras la caja viaja la tienda sigue vendiendo, y lo cobrado (7b-2) cobraría lo a prueba que va en la caja.
+- SE ROMPE SI una caja de vuelta llega con menos: lo a prueba que no llegó se cobra el día del cierre (es merma de la tienda) a los precios de
+  la cola de lo a prueba, que pueden no ser los de la caja que se perdió. La 4697 queda en cero igual.
+
+**Lo cobrado entiende la vuelta.** En `fn_a_prueba_cobrado` (y su versión por prenda y tienda, sin la línea que se está escribiendo: `fn_a_prueba_cobrado_de`), los
+movimientos en la tienda de una línea de una caja al Taller no cuentan sueltos: cuenta su salida entera, que libera lo a prueba que lleva, y, si
+la caja se cierra con menos, lo a prueba que no llegó vuelve a la fila ese día y se cobra. Una caja anulada no cuenta: salió y volvió.
+
+**Una sola puerta.** `caja_al_taller_con_su_vuelta`, una regla diferida en `transferencia_items`: al terminar la operación, cada línea de una caja
+de una tienda a un Taller tiene que deshacer exactamente lo que lleva. La caja común se frena con su frase.
+- DECIDÍ: cerrarla en la base.
+- DESCARTÉ: solo quitar el Taller del destino en la web, porque `iniciar_traslado` se puede llamar directo.
+- SE ROMPE SI una función nueva arma una caja de una tienda al Taller sin sus filas de vuelta: se frena entera.
+
+**Lo que la tienda puede devolver** (`fn_por_devolver_al_taller`, para la 7c-2): por prenda, lo que hay en el almacén, cuánto se puede devolver,
+cuánto de eso está a prueba y la fecha y la cantidad de las primeras que vencen.
+
+**Cómo se verifica.** `pnpm pruebas:devolucion-al-taller`, 43 casos:
+- lo pagado (la lista, la caja, la puerta, el diario al recibir, el stock del Taller);
+- lo a prueba primero, también cuando la caja a prueba es la más vieja;
+- el plazo (91 días no, 90 sí);
+- la puerta;
+- la caja anulada;
+- la caja que llega con menos;
+- el mismo intento, otra sede y las frases;
+- la red;
+- la falla a prueba;
+- los permisos y la migración pegada dos veces y otra vez encima de la 7b-2.
+
+Cuatro mutantes, cada uno solo, salen en rojo: el reparto sin lo a prueba primero (3 casos), la salida que no libera (3), la red que no pone
+`a_prueba` (15) y lo que no llegó sin cobrar (4).
+
+**La lista completa de pruebas de Postgres:** 554 de 560 en verde. Las 6 en rojo son del entorno:
+- las 5 de antes de la 7c;
+- `campana-reglas`, porque una prueba de carrera dejó guardada en dos bases la sede «ZZ Tickets carrera» y Campañas cuenta 3 tiendas (en una
+  base sin ella, pasa).
+
+Antes de esa corrida, `pruebas:una-sola-firma` encontró dos funciones con dos firmas: las versiones nuevas de lo cobrado y del reparto ahora
+tienen nombre propio (`fn_a_prueba_cobrado_de`, `fn_vuelta_reparto_desde`).
+
+**Lo que no hace.** La pantalla (7c-2). No devuelve lo que no llegó del Taller con precio: va a otra tienda.
+
+**SQL para producción (`20261208205000`).**
+1. **El orden.** Va justo después de la 7b-2 (`20261208195000`), en el mismo pegado.
+2. **Una sola parte.**
+   - Dos columnas en `vueltas_al_taller` (tabla de la 3c, que llega vacía en el mismo pegado).
+   - Funciones nuevas y funciones de la 3c y la 7b-2 reescritas.
+   - Un disparador de restricción diferido en `transferencia_items`. Se crea solo si falta: no admite `or replace`, y nunca va `drop trigger`.
+   - Reemplazos anclados en `fn_asientos_venta_interna` y `fn_margen_a_prueba_al`.
+   - Sin políticas. Se puede pegar dos veces.
+3. **Si después se vuelve a pegar la 3c o la 7b-2**, se vuelve a pegar esta.
+4. **Después:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

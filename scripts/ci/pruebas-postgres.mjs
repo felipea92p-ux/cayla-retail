@@ -2587,6 +2587,11 @@ export const PRUEBAS = [
   // por ella. ROLLBACK.
   "pruebas:lo-a-prueba-se-cobra",
 
+  // La devolución al Taller (ADR-0738, 7c): hasta 90 días desde que llegó, lo a prueba primero (también en una falla), lo pagado deshace la
+  // venta y lo a prueba se libera; la caja común de una tienda al Taller se frena; si llega con menos, lo a prueba que no llegó se cobra; la red,
+  // los permisos y la migración que se pega dos veces y vuelve encima de la 7b-2. ROLLBACK.
+  "pruebas:devolucion-al-taller",
+
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
   // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la
   // comparación mira), lo que viaja sale de su origen, a una fecha pasada vale lo de ese día; con una lista de prendas, las mismas líneas,

@@ -256,3 +256,13 @@ Por qué así: Felipe eligió «lo pagado primero». Se calcula leyendo los movi
 ajustar o trasladar, todas sacan stock igual.
 Felipe se lleva: 25 casos en Postgres con dos mutantes y las 30 suites del Taller y de Finanzas en verde. Producción todavía no tiene ninguna
 caja del Taller recibida por Traslados: esto empieza de cero cuando se pegue. Lo que no hace: la devolución (7c).
+
+### 2026-12-08 — 7c-1: una tienda le devuelve al Taller lo que no vende (la base)
+
+Qué hice: una tienda puede devolverle al Taller, hasta 90 días desde que le llegaron, prendas que le mandó con precio. Vuelve primero lo que
+estaba a prueba (solo se libera, el Taller no lo había cobrado) y después lo pagado (se le resta la venta al precio con que llegó, como la
+falla). La caja común de una tienda al Taller ya no se puede armar: todo lo que vuelve pasa por aquí o por la falla.
+Por qué así: Felipe decidió hoy los tres puntos: después de 90 días no se devuelve, una sola puerta y lo a prueba primero (también en una
+falla). Lo a prueba de cada caja de vuelta se anota al armarla, porque la tienda sigue vendiendo mientras viaja.
+Felipe se lleva: 43 casos en Postgres y cuatro mutantes que la prueba ve. Falta la pantalla para devolver (7c-2).
+

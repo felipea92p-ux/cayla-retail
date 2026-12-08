@@ -7,11 +7,13 @@
  *   · `DESHACER_COBRADO` devuelve cada reemplazo anclado a su texto de antes, leídos de la propia migración y en orden contrario (la función
  *     nueva se queda: con las dos de antes nadie la lee);
  *   · `REHACER_COBRADO` vuelve a pegar 20261208195000 entera (se puede pegar dos veces).
- * Deshacer la 7b-1 empieza por deshacer esta, y rehacerla termina rehaciéndola. En una rama sin 20261208195000 no hace nada.
+ * Deshacer la 7b-1 empieza por deshacer esta, y rehacerla termina rehaciéndola. En una rama sin 20261208195000 no hace nada. La 7c
+ * (20261208205000) va encima: deshacer esta empieza por deshacerla y rehacer esta termina volviendo a pegarla (`_deshacer_20261208205000.mjs`).
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_DEVOLUCION, REHACER_DEVOLUCION } from "./_deshacer_20261208205000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261208195000_lo_a_prueba_se_cobra_al_venderse.sql");
@@ -42,9 +44,9 @@ if (lista.some((r) => r.viejo.includes("$q$") || r.nuevo.includes("$q$"))) {
 }
 
 export const DESHACER_COBRADO = texto
-  ? `reset role;\ndo $deshacer_cobrado$\nbegin\n${[...lista]
+  ? `${DESHACER_DEVOLUCION}reset role;\ndo $deshacer_cobrado$\nbegin\n${[...lista]
       .reverse()
       .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
       .join("\n")}\nend $deshacer_cobrado$;\n`
   : "";
-export const REHACER_COBRADO = texto ? `reset role;\n${texto}\nreset lock_timeout;\n` : "";
+export const REHACER_COBRADO = texto ? `reset role;\n${texto}\nreset lock_timeout;\n${REHACER_DEVOLUCION}` : "";

@@ -817,6 +817,12 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   movimientos de cada talla y color que llegó a prueba a una tienda y devuelve, por salida y por caja, lo que el Taller cobra (lo pagado primero:
   el mayor faltante de stock contra lo recibido a prueba, que nunca baja). `fn_asientos_venta_interna` lo asienta como `venta_a_prueba` (4697
   contra 7019 y 691 contra 2097) y `fn_margen_a_prueba_al` lo descuenta. Sin `execute` para las cuentas; la web no cambia.
+  **La devolución al Taller (ADR-0738, 7c-1; migración `20261208205000`, sin pegar; solo base):** `devolver_al_taller` (RPC, con sesión: Traslados,
+  operar la tienda y quién lo hace) arma con `iniciar_traslado` una caja «Devolución: …» desde el almacén y escribe en `vueltas_al_taller`
+  (ahora con `motivo` y `a_prueba`) qué entradas deshace: `fn_vuelta_reparto` toma primero lo a prueba sin cobrar y después lo pagado, y la
+  devolución solo lo que llegó en los últimos 90 días. `fn_por_devolver_al_taller` (RPC de lectura) dice qué puede devolver la tienda. Al
+  recibir, `fn_asientos_venta_interna` libera lo a prueba (4697 y 2097) y deshace lo pagado (7019 y 691); `fn_a_prueba_cobrado` no cobra lo
+  que sale en una caja de vuelta. `caja_al_taller_con_su_vuelta` (diferida) frena la caja común de una tienda al Taller. La pantalla, en la 7c-2.
 - `/inventario/cuadrar` (**Cuadrar el piso**, ADR-0328 decisión técnica 4 / actividad 3, 2026-10-04; **web y SQL en la rama
   `claude/inventario-cuadrar-el-piso`, sin pegar en producción**: `20261004200000` tablas → `20261004200050` Frescura →
   `20261004200070` Eliminar con historia → `20261004200100` funciones, antes de publicar la web; las funciones van al final y
