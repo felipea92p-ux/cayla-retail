@@ -326,3 +326,11 @@ arranca el precio que el sistema le propone al Taller. Cada cambio queda en la h
 Por qué así: el margen de arranque (10 %) no se podía cambiar desde ninguna parte, y el mes normal solo al poner el precio de una orden.
 Felipe se lleva: en la base de prueba, guardar 700 y 12 dejó dos filas en la historia y cinco toques seguidos dejaron un solo cambio. Falta
 pasarla por `/chaos` completo y `/formidable`.
+
+### 2026-12-08 — 9: el Taller ve sus ventas en el teléfono
+
+Qué hice: Producción ▸ Ventas muestra, mes a mes, lo que el Taller ya cobró a las tiendas, lo que sigue a prueba, si eso alcanza para su mes y,
+por tienda, lo entregado, lo devuelto, lo cobrado y lo que sigue a prueba. Sin sus gastos uno por uno ni la planilla.
+Por qué así: Felipe eligió «ventas y cobros» (ADR-0739). La gente del Taller solo tiene Producción, así que la lectura es propia, con ese permiso.
+Felipe se lleva: en la base de prueba, diciembre dice S/ 192 cobrados y S/ 144 a prueba en Trujillo; a 375 px se lee entera. Falta probarla con
+alguien del Taller.

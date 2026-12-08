@@ -203,6 +203,46 @@ export const GUIA_PROD_RESUMEN: Guia = {
   ],
 };
 
+// ADR-0739 (actividad 9): lo que el Taller les vendió a las tiendas, para su teléfono. Solo se lee: la demo no guarda nada.
+export const GUIA_PROD_VENTAS: Guia = {
+  id: "produccion.ventas",
+  ruta: "/produccion/ventas",
+  titulo: "Ventas del Taller",
+  resumen: "Lo que les vendiste a las tiendas en el mes: lo que ya cobraste, lo que sigue a prueba y si alcanza para tu mes.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Lo que les vendiste a las tiendas",
+      texto: "Aquí ves lo que el Taller les vendió a las tiendas en un mes. Lo que la tienda pidió se cobra cuando lo recibe; lo que mandaste de más queda a prueba y se cobra cuando la tienda lo vende.",
+    },
+    {
+      id: "mes",
+      ancla: "prod-ventas.mes",
+      titulo: "El mes",
+      texto: "Las flechas pasan al mes de al lado; tocando el nombre eliges otro. El mes de hoy va hasta hoy.",
+    },
+    {
+      id: "cifras",
+      ancla: "prod-ventas.cifras",
+      titulo: "Tres cifras",
+      texto: "«Cobrado» es lo que ya les vendiste, sin IGV. «Sigue a prueba» es lo que mandaste de más y todavía no se vende. «Para pagar tu mes» dice cuánto tienes que cobrar para cubrir el gasto del Taller de un mes, y cuánto te falta.",
+    },
+    {
+      id: "tiendas",
+      ancla: "prod-ventas.tiendas",
+      titulo: "Tienda por tienda",
+      texto: "Cuánto le entregaste a cada tienda, cuánto te devolvió, cuánto ya te cobró y cuánto sigue a prueba en ella. Una raya es cero.",
+    },
+    {
+      id: "fin",
+      ancla: null,
+      titulo: "¡Listo!",
+      texto: "Si una tienda tiene mucho a prueba, conviene preguntarle antes de mandarle más. Para repasarlo: Mi perfil ▸ Demo ▸ Ventas del Taller.",
+    },
+  ],
+};
+
 export const GUIA_PROD_ORDENES: Guia = {
   id: "produccion.ordenes",
   ruta: "/produccion/ordenes",

@@ -2371,6 +2371,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
       `20261208232000`, ADR-0739 8c): una sola tienda le pasa al Taller su parte (`factorDelTaller`, `lib/flujo-caja-reglas.ts`).
     - Producción ▸ Órdenes, «Precio sugerido» (`components/orden-pagina/PrecioSugeridoTaller.tsx`, `lib/parametros-taller-reglas.ts`) →
       `fn_parametros_taller` y `guardar_parametros_taller` (migración `20261208233000`, ADR-0739 8d).
+    - `/produccion/ventas` Ventas del Taller → `components/produccion/VentasDelTallerVista.tsx`, `lib/ventas-del-taller-reglas.ts` →
+      `lib/ventas-del-taller.ts` (`fn_ventas_del_taller`, migración `20261208234000`, ADR-0739 actividad 9). Sin `verDinero`: la ve quien trabaja en el Taller.
     - `/finanzas/reportes/patrimonio` Cambios en el patrimonio → `lib/estados-patrimonio.ts`, `LineaDePatrimonio.tsx`, `components/finanzas/estados/PatrimonioPanel.tsx`, `lib/patrimonio-reglas.ts`
       → `getPatrimonioCambios` → `fn_patrimonio_cambios` (migración `20261030235100`) y, con otras fechas, `getPatrimonioEnFechas` → `fn_patrimonio_en_fechas` (migración `20261105230000`, en producción desde el 2026-11-05).
     - Las recomendaciones de cada una (`components/finanzas/estados/Recomendaciones.tsx`) salen de su `*-reglas.ts`, sin RPC propia.

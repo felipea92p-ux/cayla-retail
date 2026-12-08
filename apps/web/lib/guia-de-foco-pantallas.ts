@@ -195,6 +195,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   "/produccion/ordenes/[numero]": { estado: "no-aplica", motivo: "Una orden se lee, no se llena: la ruta de fases, la tela, el costo y la línea de tiempo. Lo que se anota vive en sus hojas «Terminé» y «Cambiar quién», cada una con su guía en el registro de modales." },
   "/produccion/por-pagar": PENDIENTE,
   "/produccion/proveedores": PENDIENTE,
+  "/produccion/ventas": { estado: "no-aplica", motivo: "Lo que el Taller les vendió a las tiendas en un mes (ADR-0739): tres cifras y una tabla por tienda que solo se leen; su único control es el mes." },
   // ---- productos ----
   "/productos": PENDIENTE,
   "/productos/@modal/(.)[id]/historial": { estado: "no-aplica", motivo: "El mismo historial de solo lectura abierto como ventana (ADR-0354); solo hay filtros de tipo y de persona." },

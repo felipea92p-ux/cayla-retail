@@ -111,6 +111,7 @@ import {
   GUIA_PROD_POR_PAGAR,
   GUIA_PROD_PROVEEDORES,
   GUIA_PROD_RESUMEN,
+  GUIA_PROD_VENTAS,
 } from "./pantallas/produccion";
 import {
   GUIA_ACTIVIDAD,
@@ -240,6 +241,7 @@ export const GUIAS: readonly Guia[] = [
   GUIA_FIN_CIERRE,
   GUIA_PROD_RESUMEN,
   GUIA_PROD_ORDENES,
+  GUIA_PROD_VENTAS,
   GUIA_PROD_ORDEN,
   GUIA_PROD_INSUMOS,
   GUIA_PROD_PROVEEDORES,
@@ -402,6 +404,7 @@ export const PANTALLAS: Record<string, PantallaConGuia> = {
   "/produccion/ordenes": { estado: "aplicada", guia: GUIA_PROD_ORDENES.id },
   "/produccion/ordenes/[numero]": { estado: "aplicada", guia: GUIA_PROD_ORDEN.id },
   "/produccion/por-pagar": { estado: "aplicada", guia: GUIA_PROD_POR_PAGAR.id },
+  "/produccion/ventas": { estado: "aplicada", guia: GUIA_PROD_VENTAS.id },
   "/produccion/proveedores": { estado: "aplicada", guia: GUIA_PROD_PROVEEDORES.id },
   // ---- productos ----
   "/productos": { estado: "aplicada", guia: GUIA_PRODUCTOS.id },
