@@ -172,3 +172,15 @@ completo: si contara las estimadas, cada una bajaría a la siguiente.
 Felipe se lleva: 14 casos en Postgres con tres mutaciones que se ponen en rojo, y la hoja probada a 375 y 1440 px: el freno cuando la cifra cambia,
 y una orden de 156 guardada a S/ 12.72 con el diario en S/ 1,984.32. En producción, la 6 saldría a S/ 10.90 y la 7 a S/ 16.70, sin que salte el
 costo atípico. Falta la 5a-2: anotar la tela después y asentar la diferencia en el Taller ese mes.
+
+### 2026-12-08 — 5a-2: completar el costo de una orden que entró estimada
+
+Qué hice: una orden «costo por completar» muestra el aviso con «Completar el costo». La hoja pide la tela y los metros que se usaron, valora la
+tela por sus lotes mientras se escribe y muestra el costo real, a cuánto entraron las prendas y la diferencia. Al confirmar, todo de una vez: la
+tela sale del estante, la orden queda con su costo real y la diferencia va al costo del Taller ese día (cuenta 6919, en su propia línea dentro de
+«Mercadería» en Estados financieros). Una orden completada no se revierte.
+Por qué así: Felipe eligió una hoja nueva y la diferencia en una línea propia del costo del Taller. La tela se anota con la misma función que
+«¿Cuánto quedó en el estante?» y la línea se lee aparte, sin cambiar lo que devuelve el Estado de resultados, que leen cuatro funciones más.
+Felipe se lleva: 22 casos en Postgres (8 nuevos) con dos mutaciones, la hoja probada a 375 px con una orden de 156 (S/ 12.72 estimado, S/ 13.65
+real, S/ 145.68 al Taller en diciembre) y la línea «Ajuste del costo estimado» en Estados financieros. Lo que no hace: no revaloriza las prendas ya
+vendidas; si la tela se anota meses después, ese mes carga la diferencia entera.

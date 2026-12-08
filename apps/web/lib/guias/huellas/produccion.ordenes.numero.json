@@ -2,7 +2,7 @@
   "guia": "produccion.ordenes.numero",
   "ruta": "/produccion/ordenes/[numero]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 250,
+  "total": 258,
   "controles": {
     "app/(app)/produccion/ordenes/[numero]/page.tsx": [
       "Volver «/produccion/ordenes»",
@@ -160,6 +160,15 @@
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
     ],
+    "components/orden-pagina/CompletarCostoModal.tsx": [
+      "ComboBuscable «{l.insumoId}»",
+      "CampoTexto «Metros que se usaron»",
+      "button «Quitar esta tela»",
+      "button «Otra tela»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
+    ],
     "components/orden-pagina/CorregirAnotacionModal.tsx": [
       "CampoFecha «{guia.etiqueta(\"dia\", \"¿Cuándo lo terminaste?\")}»",
       "button «{m}»",
@@ -168,6 +177,9 @@
       "Boton «prod-orden-corregir.eliminar»",
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
+    ],
+    "components/orden-pagina/CostoPorCompletar.tsx": [
+      "button «Completar el costo»"
     ],
     "components/orden-pagina/DestinoDeSegundasModal.tsx": [
       "BotonDeshacer «{`Vuelven ${a.cantidad === 1 ? \"una\" : a.cantidad}»",

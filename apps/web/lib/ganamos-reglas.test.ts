@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./resumen-finanzas.fixture.json";
 import { filaDeVer, leerResumen } from "./resumen-finanzas-reglas";
-import { campanasSinFilas, campanasDelMes, cascadaGanamos, desvio, filaVentaInterna, filasConMeta, filasDeSedes, metaDeVentas, metaParaDecir, NOTA_IGV_VENTAS, porSede, pptoDeLaSede, queHizoVentaInterna, recomendacionesGanamos, ventaQueCubre } from "./ganamos-reglas";
+import { campanasSinFilas, campanasDelMes, cascadaGanamos, desvio, filaVentaInterna, filasConMeta, filasDeSedes, metaDeVentas, metaParaDecir, NOMBRE_AJUSTE_COSTO_ESTIMADO, NOTA_IGV_VENTAS, porSede, pptoDeLaSede, queHizoVentaInterna, recomendacionesGanamos, ventaQueCubre } from "./ganamos-reglas";
 import { filasDeTramos } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { CampanaFila, FilaER } from "./resultados-reglas";
@@ -47,6 +47,26 @@ const ppto = (p: Partial<FilaPpto>): FilaPpto =>
   ({ ubicacionId: null, unidad: "consolidado", nombre: "CAYLA", tipo: "tope", presupuesto: null, aLaFecha: 0, proyeccion: null, momento: "cerrado", linea: "", ...p }) as FilaPpto;
 
 // ADR-0624: la cascada parte de lo vendido con IGV, resta el IGV de tus ventas (es de SUNAT) y llega a lo vendido como subtotal. La suma no cambia.
+describe("cascadaGanamos: el ajuste del costo estimado en su propia línea (ADR-0734, 5a-2)", () => {
+  const lineasDelCosto = (f: FilaER) => cascadaGanamos(f, []).find((t) => t.clave === "costo")?.lineas?.map((l) => [l.nombre, l.real]);
+  it("de más: sale de «La ropa vendida» y va aparte; el tramo suma lo mismo", () => {
+    expect(lineasDelCosto(fila({ ajusteCostoEstimado: 145.68 }))).toEqual([
+      ["La ropa vendida", 23854.32],
+      [NOMBRE_AJUSTE_COSTO_ESTIMADO, 145.68],
+      ["Fletes de la mercadería", 200],
+      ["Prendas perdidas o dañadas", 100],
+    ]);
+    expect(cascadaGanamos(fila({ ajusteCostoEstimado: 145.68 }), []).find((t) => t.clave === "costo")?.monto).toBe(24300);
+  });
+  it("de menos: la línea resta y «La ropa vendida» crece; sin ajuste, nada cambia", () => {
+    expect(lineasDelCosto(fila({ ajusteCostoEstimado: -30 }))?.slice(0, 2)).toEqual([
+      ["La ropa vendida", 24030],
+      [NOMBRE_AJUSTE_COSTO_ESTIMADO, -30],
+    ]);
+    expect(lineasDelCosto(fila({}))?.map(([n]) => n)).toEqual(["La ropa vendida", "Fletes de la mercadería", "Prendas perdidas o dañadas"]);
+  });
+});
+
 describe("cascadaGanamos con lo cobrado", () => {
   const suma = (f: FilaER) => cascadaGanamos(f, []).filter((x) => x.tipo !== "queda" && !x.subtotal).reduce((a, x) => a + (x.tipo === "entra" ? x.monto : -x.monto), 0);
 

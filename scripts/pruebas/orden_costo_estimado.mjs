@@ -16,6 +16,10 @@
  *      el costo atípico sigue preguntando.
  *   R  revertir una orden estimada deja el estimado revertido y la orden vuelve a pedir su tela; se puede estimar otra vez.
  *   I  la fila no se cambia ni se borra.
+ *   C  completar el costo (5a-2, `20261208140000`): la lectura y la vista previa (la tela a costo de sus lotes, PEPS); completar descuenta la tela,
+ *      la declara si faltaba, deja el costo real y la diferencia, y la diferencia va al diario del Taller (6919 contra 231) sin tocar el costo de
+ *      las prendas; frena si la diferencia cambió; no completa dos veces, ni sin estimado, ni con tela que no alcanza, ni quien no opera el Taller;
+ *      una orden completada no se revierte; y desde ahí cuenta para el estimado con su costo real.
  *
  * CÓMO. Cada caso en su transacción con ROLLBACK, con la migración pegada otra vez al empezar (mide esta versión). Las órdenes se abren, avanzan y
  * cierran con las funciones de la pantalla (`abrir_orden_produccion`, `registrar_avance`, `cerrar_produccion_con_motivo`). La base local no trae
@@ -37,9 +41,10 @@ const arg = (nombre, porDefecto) => {
 };
 const CONTENEDOR = arg("--contenedor", "supabase_db_cayla-retail");
 const BASE = arg("--base", "postgres");
-const MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", "20261208001000_orden_con_costo_estimado.sql"), "utf8")
-  .replace(/^set lock_timeout.*$/gm, "")
-  .replace(/^reset lock_timeout;$/gm, "");
+// La 5a-1 (entrar con estimado) y la 5a-2 (completar el costo), en su orden.
+const MIGRACION = ["20261208001000_orden_con_costo_estimado.sql", "20261208140000_completar_el_costo_de_una_orden.sql"]
+  .map((m) => readFileSync(join(RAIZ, "supabase", "migrations", m), "utf8").replace(/^set lock_timeout.*$/gm, "").replace(/^reset lock_timeout;$/gm, ""))
+  .join("\n");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // colaboradora de Trujillo (seed)
@@ -155,6 +160,26 @@ const HISTORIA = (id, prod, v, n, total) => `${ORDEN(id, prod, v, n)}${CIERRA(id
 /** Guardar con el costo estimado; su respuesta (jsonb o {error}) queda en :<como>. */
 const ESTIMA = (como, id, v, n, visto, confirma = false) =>
   `select pg_temp.atrapa(format('select retail.cerrar_produccion_con_costo_estimado(%L, %L::jsonb, %s, ${confirma}, %L)', :'${id}', ${BUENAS(v, n)}, ${visto === null ? "'null'" : `'${visto}'`}, ${confirma ? "'Lo revisé con el Taller'" : "null"})) as ${como} \\gset\n`;
+
+/** Una tela en el estante del Taller con dos lotes: 10 m a S/ 5 (el más viejo) y 100 m a S/ 8. Su id queda en :<id>. */
+const TELA = (id = "lino") => `${COMO_POSTGRES}insert into retail.insumos (codigo, nombre, tipo, unidad_medida) values ('ZZ-LINO-' || substr(md5(random()::text), 1, 6), 'Lino de prueba', 'tela', 'metro')
+  returning id as ${id} \\gset
+insert into retail.insumo_lotes (insumo_id, ubicacion_id, cantidad_ingresada, costo_unitario, fecha_ingreso) values (:'${id}', :'taller', 10, 5.00, retail.fn_hoy_lima() - 20)
+  returning id as ${id}_l1 \\gset
+insert into retail.insumo_lotes (insumo_id, ubicacion_id, cantidad_ingresada, costo_unitario, fecha_ingreso) values (:'${id}', :'taller', 100, 8.00, retail.fn_hoy_lima() - 5)
+  returning id as ${id}_l2 \\gset
+insert into retail.movimientos_insumo (insumo_id, insumo_lote_id, ubicacion_id, tipo, cantidad, costo_unitario)
+  values (:'${id}', :'${id}_l1', :'taller', 'compra', 10, 5.00), (:'${id}', :'${id}_l2', :'taller', 'compra', 100, 8.00);
+${COMO(FELIPE)}`;
+const TELAS = (id, metros) => `jsonb_build_array(jsonb_build_object('insumo_id', :'${id}', 'usado', '${metros}'))`;
+/** Completar el costo; su respuesta (jsonb o {error}) queda en :<como>. */
+const COMPLETA = (como, oid, tela, metros, vista) =>
+  `select pg_temp.atrapa(format('select retail.completar_costo_de_la_orden(%L, %L::jsonb, %s)', :'${oid}', ${TELAS(tela, metros)}, '${vista}')) as ${como} \\gset\n`;
+const SALDO = (tela) => `retail.fn_insumo_saldo_en(:'${tela}', :'taller')`;
+/** Una orden de 20 que ya entró con su estimado de S/ 12 (con la historia de una orden de 10 a S/ 12 en el Taller): :hc, :oa. */
+const ESTIMADA = `${HISTORIA("hc", "prod_c", "vc", 10, 120)}
+   ${ORDEN("oa", "prod_a", "va", 20)}
+   ${ESTIMA("_estimada", "oa", "va", 20, "12.00")}`;
 
 const COSTO_TALLER = (v) => `retail.fn_costo_taller(:'${v}', :'taller')`;
 const EN_TALLER = (v) => `(select coalesce(sum(s.cantidad), 0) from retail.stock s where s.variante_id = :'${v}' and s.ubicacion_id = :'taller')`;
@@ -372,6 +397,124 @@ caso(
      pg_temp.intento(format('insert into retail.produccion_costo_estimado (produccion_id, costo_por_prenda, base, ordenes, prendas, buenas, estimado_por) values (%L, 12, %L, 1, 10, 20, %L)', :'oa', 'taller', :'felipe_p')),
      pg_temp.intento(format('update retail.produccion_costo_estimado set completado_en = now() where produccion_id = %L', :'oa')));`,
   "costo_estimado_inmutable / costo_estimado_inmutable / OK / costo_estimado_inmutable / OK / 23514:new row for relation \"produccion_costo_estimado\" violates check constraint \"costo_estimado_completado_entero\""
+);
+
+// C. COMPLETAR EL COSTO (5a-2) -----------------------------------------------------------------------------------------------
+caso(
+  "C1 la página lee el estimado por completar y las telas del estante; la vista previa valora por lotes (10 a S/ 5 y 20 a S/ 8) y dice lo que no alcanza",
+  `${ESTIMADA}
+   ${TELA()}
+   select retail.fn_costo_por_completar_de_la_orden(:'oa') as lectura \\gset
+   select concat_ws(' / ', :'lectura'::jsonb ->> 'por_completar', :'lectura'::jsonb ->> 'costo_por_prenda', :'lectura'::jsonb ->> 'base', :'lectura'::jsonb ->> 'buenas',
+     (select x ->> 'saldo' from jsonb_array_elements(:'lectura'::jsonb -> 'telas') x where x ->> 'insumo_id' = :'lino'),
+     (select concat_ws(':', y ->> 'tela', y ->> 'costo_real_por_prenda', y ->> 'diferencia', y ->> 'no_alcanza') from (select retail.fn_completar_costo_vista_previa(:'oa', ${TELAS("lino", 30)}) as y) z),
+     (select y ->> 'no_alcanza' from (select retail.fn_completar_costo_vista_previa(:'oa', ${TELAS("lino", 500)}) as y) z),
+     round(retail.fn_insumo_valor_peps(:'lino', :'taller', 30), 2));`,
+  'true / 12.00 / taller / 20 / 110.000 / 210.00:10.50:-30.00:[] / ["Lino de prueba"] / 210.00'
+);
+
+caso(
+  "C2 completar descuenta la tela al mismo valor que mostró, la declara, deja el costo real y la diferencia, y el diario lleva la diferencia sin tocar el costo de las prendas",
+  `${ESTIMADA}
+   ${TELA()}
+   select ${COSTO_TALLER("va")} as costo_antes \\gset
+   ${COMPLETA("r", "oa", "lino", 30, "-30.00")}
+   select concat_ws(' / ', pg_temp.h(:'r'::jsonb), :'r'::jsonb ->> 'costo_real_por_prenda', :'r'::jsonb ->> 'diferencia', ${SALDO("lino")},
+     (select p.costo_tela from retail.producciones p where p.id = :'oa'),
+     (select round(sum(mi.cantidad * mi.costo_unitario), 2) from retail.movimientos_insumo mi where mi.produccion_id = :'oa' and mi.tipo = 'consumo'),
+     (select concat_ws(':', pi.cantidad_plan, pi.consumo_por_prenda, pi.nota) from retail.produccion_insumos pi where pi.produccion_id = :'oa' and pi.insumo_id = :'lino'),
+     (select concat_ws(':', e.costo_real_por_prenda, e.diferencia, e.completado_por = :'felipe_p') from retail.produccion_costo_estimado e where e.produccion_id = :'oa'),
+     (select string_agg(a.cuenta || '=' || a.debe || '/' || a.haber, ',' order by a.cuenta)
+        from retail.fn_asientos_costo_estimado(retail.fn_hoy_lima(), retail.fn_hoy_lima(), true, null) a),
+     (select count(*) from retail.fn_asientos(retail.fn_hoy_lima(), retail.fn_hoy_lima(), null) a where a.regla = 'costo_estimado'),
+     ${COSTO_TALLER("va")} = :costo_antes,
+     (select p.cuenta from (select retail.fn_costo_por_completar_de_la_orden(:'oa') ->> 'por_completar' as cuenta) p));`,
+  "OK / 10.50 / -30.00 / 80.000 / 210.00 / 210.00 / 30.000:1.500:Declarada al completar el costo / 10.50:-30.00:t / 231=30.00/0,6919=0/30.00 / 2 / t / false"
+);
+
+caso(
+  "C3 si la tela costó más que lo estimado, la 6919 recibe la diferencia (100 m: 10 a S/ 5 y 90 a S/ 8 son S/ 770, S/ 530 más)",
+  `${ESTIMADA}
+   ${TELA()}
+   ${COMPLETA("r", "oa", "lino", 100, "530.00")}
+   select concat_ws(' / ', pg_temp.h(:'r'::jsonb), :'r'::jsonb ->> 'costo_real_por_prenda',
+     (select string_agg(a.cuenta || '=' || a.debe || '/' || a.haber, ',' order by a.cuenta)
+        from retail.fn_asientos_costo_estimado(retail.fn_hoy_lima(), retail.fn_hoy_lima(), true, null) a));`,
+  "OK / 38.50 / 231=0/530.00,6919=530.00/0"
+);
+
+caso(
+  "C4 si la diferencia cambió desde que se mostró, no completa ni descuenta nada y dice la nueva",
+  `${ESTIMADA}
+   ${TELA()}
+   ${COMPLETA("r", "oa", "lino", 30, "-20.00")}
+   select concat_ws(' / ', pg_temp.h(:'r'::jsonb), (:'r'::jsonb ->> 'msg') = 'La diferencia cambió a S/' || chr(160) || '-30.00 mientras mirabas. Revísala y vuelve a completar.',
+     ${SALDO("lino")}, (select p.costo_tela from retail.producciones p where p.id = :'oa'),
+     (select e.completado_en is null from retail.produccion_costo_estimado e where e.produccion_id = :'oa'),
+     (select count(*) from retail.produccion_insumos pi where pi.produccion_id = :'oa'));`,
+  "costo_completar_cambio / t / 110.000 / 0.00 / t / 0"
+);
+
+caso(
+  "C5 no completa dos veces, ni una orden sin estimado, ni con tela que no alcanza, ni quien no opera el Taller",
+  `${ESTIMADA}
+   ${TELA()}
+   ${COMPLETA("dos_1", "oa", "lino", 30, "-30.00")}
+   ${COMPLETA("dos_2", "oa", "lino", 30, "-30.00")}
+   ${ORDEN("ob", "prod_b", "vb", 10)}
+   ${COMPLETA("sin_estimado", "ob", "lino", 5, "0")}
+   ${COMPLETA("sin_estimado_cerrada", "hc", "lino", 5, "0")}
+   ${ORDEN("oc", "prod_b", "vb", 10)}
+   -- Ya completada, la orden de prod_a cuenta con su costo real para su categoría: S/ 210 / 20 = S/ 10.50.
+   ${ESTIMA("_est_c", "oc", "vb", 10, "10.50")}
+   ${COMPLETA("no_alcanza", "oc", "lino", 500, "0")}
+   ${COMO_POSTGRES}select p.id as micaela_p from public.personas p where p.auth_user_id = '${MICAELA}' \\gset
+   insert into retail.roles (nombre) values ('ZZ Prueba completar ' || substr(md5(random()::text), 1, 8)) returning id as rol \\gset
+   insert into retail.rol_modulos (rol_id, modulo) values (:'rol', 'produccion');
+   update retail.colaboradores set rol_id = :'rol' where persona_id = :'micaela_p';
+   ${COMO(MICAELA)}
+   ${COMPLETA("ajena", "oc", "lino", 5, "0")}
+   ${COMO_POSTGRES}
+   select concat_ws(' / ', pg_temp.h(:'dos_1'::jsonb), pg_temp.h(:'dos_2'::jsonb), pg_temp.h(:'sin_estimado'::jsonb), pg_temp.h(:'sin_estimado_cerrada'::jsonb),
+     pg_temp.h(:'_est_c'::jsonb), pg_temp.h(:'no_alcanza'::jsonb), pg_temp.h(:'ajena'::jsonb), ${SALDO("lino")});`,
+  "OK / costo_ya_completo / sin_costo_por_completar / sin_costo_por_completar / OK / uso_no_alcanza / produccion_sin_taller / 80.000"
+);
+
+caso(
+  "C6 una orden con su costo completado no se revierte; y desde ahí cuenta para el estimado con su costo real",
+  `${ESTIMADA}
+   ${TELA()}
+   ${COMPLETA("r", "oa", "lino", 30, "-30.00")}
+   select pg_temp.intento(format('select retail.revertir_produccion(%L)', :'oa')) as rev \\gset
+   ${ORDEN("ob", "prod_b", "vb", 10)}
+   select concat_ws(' / ', pg_temp.h(:'r'::jsonb), :'rev', ${ESTADO("oa")}, pg_temp.lee(:'ob'));`,
+  // Antes de completarse, la de prod_a no contaba y un pantalón de su categoría salía del Taller (S/ 12). Completada, cuenta con su costo real:
+  // de su categoría, S/ 210 / 20 = S/ 10.50.
+  "OK / revertir_costo_completado / terminada / true:categoria:10.50:1:20"
+);
+
+caso(
+  "C8 Estados financieros: la 6919 está en el costo de ventas del Taller, y su lectura por sede dice cuánto de ese costo es el ajuste",
+  `${ESTIMADA}
+   ${TELA()}
+   ${COMPLETA("r", "oa", "lino", 30, "-30.00")}
+   select concat_ws(' / ', pg_temp.h(:'r'::jsonb),
+     (select string_agg(a.monto::text, ',') from retail.fn_ajuste_costo_estimado_por_sede(retail.fn_hoy_lima(), retail.fn_hoy_lima()) a where a.ubicacion_id = :'taller'),
+     (select e.costo_ventas from retail.fn_estado_resultados(retail.fn_hoy_lima(), retail.fn_hoy_lima(), null) e where e.ubicacion_id = :'taller'));`,
+  // Sin ventas ese día en el Taller: su costo de ventas es solo el ajuste (−30, la tela costó menos que lo estimado).
+  "OK / -30.00 / -30.00"
+);
+
+caso(
+  "C7 la cuenta llama la lectura, la vista previa y la puerta, nunca el valor por lotes ni los asientos; la cuenta 6919 es costo de ventas",
+  `select concat_ws(',',
+     has_function_privilege('authenticated', 'retail.fn_costo_por_completar_de_la_orden(uuid)', 'execute'),
+     has_function_privilege('authenticated', 'retail.fn_completar_costo_vista_previa(uuid,jsonb)', 'execute'),
+     has_function_privilege('authenticated', 'retail.completar_costo_de_la_orden(uuid,jsonb,numeric)', 'execute'),
+     has_function_privilege('authenticated', 'retail.fn_insumo_valor_peps(uuid,uuid,numeric)', 'execute'),
+     has_function_privilege('authenticated', 'retail.fn_asientos_costo_estimado(date,date,boolean,uuid[])', 'execute'),
+     (select k.tipo || ':' || k.seccion_resultados from retail.cuentas k where k.codigo = '6919'));`,
+  "t,t,t,f,f,gasto:costo_ventas"
 );
 
 console.log(`\n${casos - fallas}/${casos} casos bien${fallas ? ` — ${fallas} en rojo` : ""} (contenedor: ${CONTENEDOR}, base: ${BASE})`);

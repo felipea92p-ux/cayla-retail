@@ -429,6 +429,8 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/insumos-taller/RetirarColorModal.tsx": { estado: "no-aplica", motivo: "Confirmación de UN solo control (quién retira el color): el título dice qué color sale de la lista, la bajada avisa que no se borra nada y el aviso de la hoja dice por qué no se puede si tiene saldo; la base rechaza el resto (orden en proceso, tela por recibir, receta) con su frase." },
   // Actividad 6: pasar la orden al stock (cuántas salieron buenas, precargado con lo terminado, y quién lo anota; «falta» sale de los candados de `cerrar_produccion`), anular la orden y revertir el cierre.
   "components/orden-pagina/PasarAlStockModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/PasarAlStockModal.tsx"] },
+  // ADR-0734 (5a-2): la tela que se usó y quién la anota; «falta» sale de `problemasDeCompletar`, lo mismo que rechaza la base.
+  "components/orden-pagina/CompletarCostoModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/CompletarCostoModal.tsx"] },
   "components/orden-pagina/PrecioDelTallerModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/PrecioDelTallerModal.tsx"] },
   // ADR-0734, 3d: las prendas con falla en la cuarentena del Taller. La lista no tiene campos; la confirmación de cada prenda pide quién lo anota (la nota es opcional).
   "components/fallas-del-taller/FallasDelTaller.tsx": { estado: "aplicada", evidencia: ["components/fallas-del-taller/FallasDelTaller.tsx"] },

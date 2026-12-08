@@ -6,6 +6,7 @@ import {
   avisosER,
   centenaQueAlcanza,
   clavesCerradas,
+  conAjusteCostoEstimado,
   columnasER,
   conceptosER,
   csvEstado,
@@ -118,6 +119,24 @@ const CONS = fila({
   resultado: 8190,
 });
 const TODAS = [TRU, LIM, TAL, EMP, CONS];
+
+describe("conAjusteCostoEstimado (ADR-0734, 5a-2)", () => {
+  const base = { ventas: 0, costo: 0, fletes: 0, mermas: 0, margen: 0, planilla: 0, depreciacion: 0, gastos: 0, resultado: 0, igvVentas: 0, detalleGastos: [], detalleMermas: [] };
+  const filas = [
+    { ...base, ubicacionId: "u-tal", unidad: "taller", nombre: "Taller", orden: 1 },
+    { ...base, ubicacionId: "u-lim", unidad: "tienda", nombre: "Tienda Lima", orden: 2 },
+    { ...base, ubicacionId: null, unidad: "empresa", nombre: "De la empresa", orden: 3 },
+    { ...base, ubicacionId: null, unidad: "consolidado", nombre: "CAYLA", orden: 4 },
+  ] as unknown as FilaER[];
+  it("cada sede lleva el suyo y CAYLA la suma; sin ajuste, la fila no cambia", () => {
+    const r = conAjusteCostoEstimado(filas, [{ ubicacion_id: "u-tal", monto: "145.68" }, { ubicacion_id: "u-tal", monto: -30 }]);
+    expect(r.map((f) => f.ajusteCostoEstimado ?? 0)).toEqual([115.68, 0, 0, 115.68]);
+    expect(r[1]).toBe(filas[1]);
+  });
+  it("sin la lectura, nada cambia", () => {
+    expect(conAjusteCostoEstimado(filas, [])).toEqual(filas);
+  });
+});
 
 describe("leer lo que manda la base", () => {
   it("los numeric llegan como texto y se vuelven números; los detalles, listas", () => {

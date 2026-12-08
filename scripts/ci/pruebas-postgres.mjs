@@ -2564,7 +2564,9 @@ export const PRUEBAS = [
   "pruebas:cuarentena-del-taller",
   // Una orden sin tela anotada entra con costo estimado (ADR-0734, 5a): el estimado sale del modelo, la categoría o el Taller, pesa por prendas y
   // no cuenta muestras, órdenes sin tela ni estimadas; entra al stock, al libro y al diario a esa cifra; frena si cambió desde que se mostró; la
-  // guarda quien opera el Taller; el costo atípico sigue preguntando; revertir la deja pidiendo su tela; la fila no se cambia. ROLLBACK.
+  // guarda quien opera el Taller; el costo atípico sigue preguntando; revertir la deja pidiendo su tela; la fila no se cambia. Y completar el
+  // costo (5a-2): la tela por sus lotes, el costo real, la diferencia al diario del Taller (6919 contra 231) y su línea en Estados financieros;
+  // frena si cambió; una orden completada no se revierte. ROLLBACK.
   "pruebas:orden-costo-estimado",
 
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y

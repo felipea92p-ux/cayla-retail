@@ -69,6 +69,11 @@ export type FilaER = {
    */
   planillaPorSede: PlanillaDeSede[];
   /**
+   * ADR-0734 (5a-2): cuánto de `costo` es el ajuste del costo estimado de las órdenes del Taller (cuenta 6919), de `fn_ajuste_costo_estimado_por_sede`. Ya está
+   * dentro de `costo`: solo sirve para decirlo en su propia línea dentro de «Mercadería». Sin la lectura, 0.
+   */
+  ajusteCostoEstimado?: number;
+  /**
    * El IGV que traen las ventas de esta columna según `fn_igv_de_las_ventas` (ADR-0624, «regla pareja»): es de SUNAT y el resultado no lo cuenta. Solo sirve para PRESENTAR
    * lo cobrado arriba de «Lo que vendiste» (`ventas + igvCobrado`); no cambia ninguna cifra. No es `igvVentas`, que suma también los adelantos. Sin esto (no se pidió o no se
    * pudo leer), la pantalla no dibuja esas filas.
@@ -88,6 +93,21 @@ type Fila = Record<string, unknown>;
 const n = (v: unknown): number => (v == null ? 0 : Number(v));
 const texto = (v: unknown): string | null => (v == null ? null : String(v));
 const UNIDADES: readonly UnidadER[] = ["tienda", "taller", "empresa", "venta_interna", "consolidado"];
+
+/**
+ * ADR-0734 (5a-2): a cada columna le pone cuánto de su costo es el ajuste del costo estimado (cuenta 6919), de `fn_ajuste_costo_estimado_por_sede`.
+ * Una sede, el suyo; CAYLA, la suma de todos. Lo demás (la empresa, la venta interna) no tiene órdenes. No cambia ninguna cifra: solo dice cuánto de
+ * `costo` es ajuste, para su línea propia dentro de «Mercadería».
+ */
+export function conAjusteCostoEstimado(filas: readonly FilaER[], ajustes: readonly { ubicacion_id: string | null; monto: number | string }[]): FilaER[] {
+  const porSede = new Map<string, number>();
+  for (const a of ajustes) if (a.ubicacion_id) porSede.set(a.ubicacion_id, (porSede.get(a.ubicacion_id) ?? 0) + Number(a.monto));
+  const total = Math.round([...porSede.values()].reduce((s, m) => s + m, 0) * 100) / 100;
+  return filas.map((f) => {
+    const ajuste = f.unidad === "consolidado" ? total : f.ubicacionId ? (porSede.get(f.ubicacionId) ?? 0) : 0;
+    return ajuste === 0 ? f : { ...f, ajusteCostoEstimado: ajuste };
+  });
+}
 
 /** Una fila de `fn_estado_resultados` (los `numeric` viajan como texto) → tipos de la pantalla. */
 export function leerFilaER(r: Fila): FilaER {

@@ -41,6 +41,8 @@ export const NOTA_IGV_VENTAS = "Le toca a SUNAT. Mientras tengas saldo a favor n
  * Lo vendido con su IGV: solo se muestra para que se vea de dónde sale lo vendido. No es ingreso de CAYLA. Se llama «Vendiste con IGV» y no «Cobraste»: lo cobrado es la plata
  * que entró (Caja y el Flujo cuentan también los abonos de apartados), y esta cifra son ventas (Felipe, /formidable 2026-11-07).
  */
+/** ADR-0734 (5a-2): la línea propia, dentro de «Mercadería», de lo que cambió el costo al anotar la tela de una orden que entró con costo estimado. */
+export const NOMBRE_AJUSTE_COSTO_ESTIMADO = "Ajuste del costo estimado";
 export const NOMBRE_VENDISTE_CON_IGV = "Vendiste con IGV";
 export const NOTA_VENDISTE_CON_IGV = "Todo lo que se vendió con el IGV que pagaron tus clientes, también las prendas de CLAURE, menos lo devuelto y lo anulado.";
 /** Lo vendido de CLAURE: se cobra en la tienda con el RUC de CAYLA, pero la prenda es suya (Felipe 2026-11-09). */
@@ -122,6 +124,9 @@ export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCasca
       : [{ clave: "ventas", nombre: "Vendiste", monto: f.ventas, tipo: "entra", detalle: NOTA_VENTAS }];
 
   const costo = f.costo + f.fletes + f.mermas;
+  // ADR-0734 (5a-2): el ajuste del costo estimado de las órdenes del Taller ya está en `costo`; va en su propia línea (Felipe: «Línea propia en su
+  // costo»). Puede ser negativo (la tela costó menos que lo estimado): entonces la línea resta.
+  const ajusteDelCosto = f.ajusteCostoEstimado ?? 0;
   if (costo > 0) {
     tramos.push({
       clave: "costo",
@@ -129,10 +134,11 @@ export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCasca
       monto: costo,
       tipo: "sale",
       lineas: [
-        { nombre: "La ropa vendida", real: f.costo, plan: null },
+        { nombre: "La ropa vendida", real: r2(f.costo - ajusteDelCosto), plan: null },
+        { nombre: NOMBRE_AJUSTE_COSTO_ESTIMADO, real: ajusteDelCosto, plan: null },
         { nombre: "Fletes de la mercadería", real: f.fletes, plan: null },
         { nombre: "Prendas perdidas o dañadas", real: f.mermas, plan: null },
-      ].filter((l) => l.real > 0),
+      ].filter((l) => l.real > 0 || (l.nombre === NOMBRE_AJUSTE_COSTO_ESTIMADO && l.real !== 0)),
     });
   }
   const sobrantes = prendasQueAparecieron(detalle);

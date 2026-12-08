@@ -806,6 +806,13 @@ export const GUIA_PROD_ORDEN: Guia = {
       texto: "Eliges quién anota y tocas «Anotar la tela». Queda en el estante como «encontrada». En la demo cerramos la hoja sin anotar nada.",
     },
     {
+      id: "costo-por-completar",
+      ancla: "prod-orden.costo-por-completar",
+      opcional: true,
+      titulo: "Costo por completar",
+      texto: "La orden entró al almacén con un costo estimado porque faltaba la tela. «Completar el costo» anota la tela que se usó: sale del estante y la diferencia va al costo del Taller ese mes.",
+    },
+    {
       id: "costo",
       ancla: "prod-orden.costo",
       opcional: true,

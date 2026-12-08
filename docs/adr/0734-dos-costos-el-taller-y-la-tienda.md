@@ -15,9 +15,10 @@
   elegida por Felipe el 2026-12-05, decisiones 35 a 44) también: migración `20261207171000_cuarentena_del_taller.sql`, prueba
   `pnpm pruebas:cuarentena-del-taller` y su lista en Producción ▸ Órdenes, sin pegar. La 3c se pega con ella, en la misma ventana. La 5a-1 (una
   orden sin tela anotada entra con costo estimado, decisiones 45 a 48) también: migración `20261208001000_orden_con_costo_estimado.sql`, prueba
-  `pnpm pruebas:orden-costo-estimado` y la hoja «Guardar en el almacén», sin pegar.**
+  `pnpm pruebas:orden-costo-estimado` y la hoja «Guardar en el almacén», sin pegar. La 5a-2 (completar el costo, decisiones 49 a 51) también:
+  migración `20261208140000_completar_el_costo_de_una_orden.sql`, la misma prueba y la hoja «Completar el costo», sin pegar.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000`,
-  `20261205152000` (la de la actividad 4), `20261207171000` (la de la 3d), `20261207234000` (la integración con ADR-0735) y `20261208001000` (la 5a-1) (`pnpm reservar`,
+  `20261205152000` (la de la actividad 4), `20261207171000` (la de la 3d), `20261207234000` (la integración con ADR-0735), `20261208001000` (la 5a-1) y `20261208140000` (la 5a-2) (`pnpm reservar`,
   rama `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
   de ADR-0733: el costo real de lo que sale del Taller pasa a ser el costo del Taller.
@@ -733,6 +734,37 @@ la diferencia, al completarlo, vaya al Taller ese mes en una línea propia de su
 - SE ROMPE SI alguien cierra una orden por fuera de esta puerta con la tela sin anotar: el candado de la tela (ADR-0570) lo frena igual, salvo el
   permiso del líder, que sigue existiendo.
 
+**49. «Completar el costo» es una hoja nueva en la orden, y lo hace todo de una vez (Felipe, 2026-12-07: «Una hoja nueva»).**
+- DECIDÍ: la página de una orden «costo por completar» lleva el aviso «Costo por completar» con «Completar el costo». La hoja pide la tela que se usó
+  y los metros (una o varias telas del estante del Taller), muestra el costo real, a cuánto entraron y qué pasa con la diferencia, y quién anota.
+  `completar_costo_de_la_orden` declara la tela si la orden no la tenía, la anota con `fn_produccion_anotar_tela` (la misma de «¿Cuánto quedó en el
+  estante?»: candado del estante, saldo y lotes), deja el costo real en la orden y el estimado completado. Todo o nada. La diferencia que se mostró
+  se comprueba al céntimo, como las decisiones 44 y 45.
+- DESCARTÉ: reabrir «Declarar tela y avíos» y «¿Cuánto quedó?» para la orden guardada. Tres pasos, y entre uno y otro la orden queda con tela
+  anotada y el estimado sin cerrar.
+- SE ROMPE SI la tela de la orden ya salió del estante por otro camino (alguien la anotó en otra orden, o la dio de baja): el estante no alcanza y la
+  hoja lo dice; la orden queda por completar hasta que se corrija el estante.
+
+**50. La diferencia va al Taller el día que se completa, en la cuenta 6919, y no cambia el costo de las prendas.**
+- DECIDÍ:
+  - La 6919 «Ajuste del costo estimado de las órdenes del Taller» está en el costo de ventas. El día que se completa, la diferencia va del Taller a
+    la 6919 contra la 231 (a la inversa si la tela costó menos). Con la tela que entra a la 231 y la prenda que salió al estimado, la 231 de esa
+    orden queda en cero.
+  - En Estados financieros se ve en su propia línea dentro de «Mercadería»: «Ajuste del costo estimado», junto a «La ropa vendida» (Felipe: «Línea
+    propia en su costo»). La lee `fn_ajuste_costo_estimado_por_sede` desde el mismo diario del Estado de resultados, sin cambiar lo que este devuelve.
+  - El libro del Taller, el stock y las ventas ya hechas no cambian.
+- DESCARTÉ: revalorizar las prendas con una fila en el libro del Taller. Parte del lote ya se vendió o salió a una tienda, y reescribir su costo
+  cambiaría márgenes de meses ya mirados.
+- SE ROMPE SI la tela se anota meses después y la diferencia es grande: el mes en que se completa carga el costo de prendas vendidas antes, y su
+  margen se ve peor que lo que fue. Por eso la orden queda a la vista hasta que se complete.
+
+**51. Una orden con su costo completado no se revierte.**
+- DECIDÍ: `revertir_produccion` la frena con su frase (`revertir_costo_completado`): la tela ya salió del estante y la diferencia está en el diario.
+  Una talla que salió mal se corrige con «Ajustar stock».
+- DESCARTÉ: revertirla deshaciendo también la tela y el ajuste. Serían tres reversiones encadenadas sobre algo que ya está en el diario.
+- SE ROMPE SI de verdad hay que deshacer una orden completada (se registró con otro modelo): hoy no hay camino en la pantalla, y lo tendría que
+  arreglar el líder a mano.
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -1213,6 +1245,23 @@ sin el de la reversión, 1 (R1).
   almacén, el libro del Taller a S/ 12.72, el diario con S/ 1,984.32 en la 201, el porqué en la nota y la Actividad anotada. En producción las
   tallas de las órdenes 5, 6 y 7 tienen costo 0 y sin libro: con el estimado no salta el atípico (consultado el 2026-12-07).
 
+**La 5a-2: la misma prueba, 22 casos en total (8 nuevos).** Cubren:
+- La lectura (el estimado por completar y las telas del estante) y la vista previa, que valora por lotes como al descontar (10 m a S/ 5 y 20 a S/ 8
+  son S/ 210) y dice lo que no alcanza.
+- Completar descuenta la tela al mismo valor, la declara en la orden, deja el costo real (S/ 10.50) y la diferencia (−S/ 30), y el diario lleva la
+  6919 contra la 231 sin tocar el libro del Taller. Si costó más (S/ 770), la 6919 recibe los S/ 530.
+- Frena si la diferencia cambió, sin descontar nada. No completa dos veces, ni sin estimado, ni con tela que no alcanza, ni quien no opera el Taller.
+- Una orden completada no se revierte, y desde ahí cuenta para el estimado con su costo real (un pantalón de su categoría sale a S/ 10.50).
+- La 6919 entra al costo de ventas del Taller y su lectura por sede la separa. Los permisos.
+- Mutaciones: sin el reemplazo de `fn_asientos`, el caso del diario sale en rojo; sin el de `revertir_produccion`, el de la reversión.
+- La web: 9 pruebas nuevas en `lib/orden-costo-estimado-reglas.test.ts`, 2 en `ganamos-reglas` y 2 en `resultados-reglas`.
+
+**En el navegador (375 y 1440 px).** La orden de 156 guardada a S/ 12.72 muestra «Costo por completar» con «Completar el costo». La hoja ofrece la
+tela del estante con cuánto hay («hay 440 m»). Con 187.5 m dice «Costo real S/ 13.65 / prenda», «Entraron a S/ 12.72 / prenda» y «S/ 145.68 más:
+van al costo del Taller en diciembre.», lo mismo que da la cuenta a mano (40 m a S/ 9 y 147.5 a S/ 12 son S/ 2,130). Completada, el aviso se va, la
+tela de la orden dice 187.5 m usados, el estante queda en 252.5 m, el diario lleva 241 → 231 por S/ 2,130 y 231 → 6919 por S/ 145.68, y en Estados
+financieros «Mercadería» se abre en «La ropa vendida» y «Ajuste del costo estimado S/ 145.68».
+
 ## SQL para producción
 
 1. **El orden.**
@@ -1347,4 +1396,14 @@ sin el de la reversión, 1 (R1).
 3. **Después de pegar**, la consulta de verificación de su cabecera devuelve `t | t | t | t`.
 4. **Si después se vuelve a pegar** una migración que recrea entera `cerrar_produccion`, `revertir_produccion` o `fn_produccion_exigir_tela`, se
    vuelve a pegar esta.
+5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**La 5a-2 (`20261208140000`, decisiones 49 a 51).**
+1. **El orden.** Va después de la 5a-1 (usa su tabla y reemplaza su texto en `revertir_produccion`), en la misma ventana. La web puede ir antes o
+   después: sin la migración, la página no ofrece «Completar el costo» y Estados financieros no separa la línea.
+2. **Una sola parte.** Una fila nueva en `cuentas` (la 6919; si ya está, no hace nada), un disparador en la tabla de la 5a-1 (`create or replace
+   trigger`), funciones nuevas y dos reemplazos anclados (`fn_asientos`, `revertir_produccion`). Sin `alter` de tablas en uso, sin políticas y sin
+   `drop trigger`. Lleva `lock_timeout = '3s'`: si dice «lock timeout», se repite. Se puede pegar dos veces.
+3. **Después de pegar**, la consulta de verificación de su cabecera devuelve `t | t | t`.
+4. **Si después se vuelve a pegar** una migración que recrea entera `fn_asientos` o `revertir_produccion`, se vuelve a pegar esta (y la 5a-1 antes).
 5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
