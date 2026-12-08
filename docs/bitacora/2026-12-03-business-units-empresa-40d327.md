@@ -237,3 +237,12 @@ volver a pegar la migración del conteo deja colgando la línea del costo estima
 número de una orden (no con cada avance), y deshacer la venta interna saca esa línea antes y la vuelve a poner al final.
 Por qué así: con cada «Terminé» de una orden de otro mes, un disparador en toda la orden marcaría ese mes como vencido sin que su diario cambie.
 Felipe se lleva: las seis bases tienen las mismas funciones y columnas (comparadas por huella) y la batería del Taller y de Finanzas, en verde.
+
+### 2026-12-08 — La batería completa: una oferta sin responder frena fusionar su modelo
+
+Qué hice: corrí las 558 pruebas de Postgres con las bases ya iguales. Dos rojos eran de la 7a: las tablas de la oferta apuntan a un producto y
+a una talla sin decir qué les pasa al borrarlo o fusionarlo. Borrar no cambia (una oferta solo existe con stock del Taller, que ya frena); una
+oferta sin responder ahora frena fusionar su modelo en otro, como una prenda pendiente de recibir.
+Por qué así: fusionado, la tienda pediría tallas que ya no se venden.
+Felipe se lleva: 551 de 558 en verde; los otros cinco son de este Postgres de prueba (sin `auth`, `vault` ni `pg_stat_statements`, y otro orden
+alfabético) y no tocan nada de la rama.

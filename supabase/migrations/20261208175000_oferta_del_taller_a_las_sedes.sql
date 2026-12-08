@@ -33,12 +33,14 @@
 --   · Ofrecer un modelo sin precio del Taller, que no podría salir (la función; el traslado ya lo frena, actividad 2).
 --   · Leer o escribir las tablas por fuera de las funciones (RLS sin políticas y revoke).
 --
--- CÓMO SE PEGA: una sola parte. Dos tablas nuevas, sus disparadores (`create or replace trigger`), funciones nuevas y un reemplazo anclado de
--- `pedir_a_otra_sede`. Sin `alter` de tablas en uso, sin políticas, sin `drop trigger`. Se puede pegar dos veces.
--- VERIFICACIÓN (después de pegar; t | t | t):
+-- CÓMO SE PEGA: una sola parte. Dos tablas nuevas, sus disparadores (`create or replace trigger`), funciones nuevas y dos reemplazos anclados:
+-- `pedir_a_otra_sede` y el plan de la fusión de productos (`fn_fusion_productos_plan`: una oferta sin responder frena fusionar su modelo). Sin
+-- `alter` de tablas en uso, sin políticas, sin `drop trigger`. Se puede pegar dos veces.
+-- VERIFICACIÓN (después de pegar; t | t | t | t):
 --   select to_regclass('retail.ofertas_taller') is not null,
 --          position('''taller''' in pg_get_functiondef('retail.pedir_a_otra_sede(uuid,uuid,jsonb,text,uuid)'::regprocedure)) > 0,
---          has_function_privilege('authenticated', 'retail.responder_oferta_taller(uuid,jsonb,uuid)', 'execute');
+--          has_function_privilege('authenticated', 'retail.responder_oferta_taller(uuid,jsonb,uuid)', 'execute'),
+--          position('oferta_del_taller' in pg_get_functiondef('retail.fn_fusion_productos_plan(uuid,uuid[],jsonb)'::regprocedure)) > 0;
 -- ============================================================================
 
 set search_path = retail, public, extensions;
@@ -153,6 +155,22 @@ select pg_temp.reemplazar_20261208175000(
      or not exists (select 1 from ubicaciones where id = p_origen_id and tipo in ('tienda', 'taller')) then
     raise exception 'Una tienda pide a otra tienda o al Taller';
   end if;$v$
+);
+
+-- ---------- 2b. Una oferta sin responder frena la fusión de su modelo ----------
+-- Si el modelo ofrecido se fusiona en otro, la tienda pediría tallas que ya no están a la venta. Como una prenda pendiente de recibir, frena al
+-- duplicado (el que queda sigue igual); una oferta ya respondida es historia y se queda con él (`fusionar_productos.mjs`, caso 21).
+select pg_temp.reemplazar_20261208175000(
+  'retail.fn_fusion_productos_plan(uuid,uuid[],jsonb)',
+  $v$        'mensaje', '«' || r.referencia || '» tiene una prenda pendiente en un envío por recibir. Resuélvela primero en Recibir.');
+    end if;$v$,
+  $v$        'mensaje', '«' || r.referencia || '» tiene una prenda pendiente en un envío por recibir. Resuélvela primero en Recibir.');
+    end if;
+    -- 20261208175000 (ADR-0738, 7a): una oferta del Taller sin responder.
+    if r.id <> p_queda and exists (select 1 from retail.ofertas_taller ot where ot.producto_id = r.id and ot.estado = 'ofrecida') then
+      v_bloqueos := v_bloqueos || jsonb_build_object('codigo', 'oferta_del_taller', 'producto_id', r.id,
+        'mensaje', '«' || r.referencia || '» tiene una oferta del Taller sin responder. Que la tienda la responda en su Inicio antes de fusionar.');
+    end if;$v$
 );
 
 -- ---------- 3. Lo que el Taller tiene libre para ofrecer, por talla y color ----------

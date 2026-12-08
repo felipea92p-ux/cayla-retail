@@ -98,9 +98,15 @@ el Taller como origen y el Taller lo ve en «Te piden» con la nota «Oferta del
 Inicio es el Observatorio): lo cubre su prueba.
 
 **SQL para producción (`20261208175000`).** Va después de la actividad 1 (`20261204154000`: el precio del Taller) y de la actividad 6. Una sola
-parte: dos tablas nuevas, sus disparadores (`create or replace trigger`), funciones nuevas y un reemplazo anclado de `pedir_a_otra_sede`; sin
-`alter` de tablas en uso, sin políticas, sin `drop trigger`. Se puede pegar dos veces. La consulta de verificación de su cabecera devuelve
-`t | t | t`. Después: `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+parte: dos tablas nuevas, sus disparadores (`create or replace trigger`), funciones nuevas y dos reemplazos anclados, `pedir_a_otra_sede` y
+`fn_fusion_productos_plan` (abajo); sin `alter` de tablas en uso, sin políticas, sin `drop trigger`. Se puede pegar dos veces. La consulta de
+verificación de su cabecera devuelve `t | t | t | t`. Después: `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**Una oferta sin responder frena la fusión de su modelo (2026-12-08).** La batería completa lo pidió: toda tabla que apunta a un producto o
+una talla dice qué le pasa al borrarlo o fusionarlo. Borrar no cambia: una oferta solo se arma con stock del Taller, que ya frena. Fusionar
+el modelo ofrecido en otro dejaba a la tienda pidiendo tallas que ya no se venden: ahora frena, como una prenda pendiente de recibir, con
+«Que la tienda la responda en su Inicio antes de fusionar»; una oferta respondida es historia y se queda con el duplicado. Caso F1 de
+`pnpm pruebas:oferta-del-taller`.
 
 ## El corte 7b, diseñado (2026-12-08; sin construir)
 

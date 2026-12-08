@@ -340,5 +340,22 @@ caso(
   "P0001"
 );
 
+// F. LA FUSIÓN DE PRODUCTOS -----------------------------------------------------------------------------------------------
+caso(
+  "F1 una oferta sin responder frena fusionar su modelo en otro (no al revés); respondida, ya no",
+  `${COMO(FELIPE)}
+   select ${OFRECER(OFERTAS(["tru", [["v1", 2]]]))} \\g /dev/null
+   ${ID_OFERTA("tru")}
+   insert into retail.productos (categoria_id, referencia) values (:'cat', 'ZZ Blusa que queda') returning id as otro \\gset
+   select (retail.fn_fusion_productos_plan(:'otro', array[:'prod']::uuid[], '{}'::jsonb) -> 'bloqueos') @> '[{"codigo": "oferta_del_taller"}]' as frena_duplicado,
+          (retail.fn_fusion_productos_plan(:'prod', array[:'otro']::uuid[], '{}'::jsonb) -> 'bloqueos') @> '[{"codigo": "oferta_del_taller"}]' as frena_queda \\gset
+   ${COMO(MICAELA)}
+   select ${RESPONDER(":'of_tru'", LINEAS(["v1", 0]))} \\g /dev/null
+   ${COMO_POSTGRES}
+   select concat_ws(',', :'frena_duplicado', :'frena_queda',
+     (retail.fn_fusion_productos_plan(:'otro', array[:'prod']::uuid[], '{}'::jsonb) -> 'bloqueos') @> '[{"codigo": "oferta_del_taller"}]');`,
+  "t,f,f"
+);
+
 console.log(`\n${casos - fallas}/${casos} casos bien${fallas ? ` — ${fallas} en rojo` : ""} (contenedor: ${CONTENEDOR}, base: ${BASE})`);
 process.exit(fallas ? 1 : 0);
