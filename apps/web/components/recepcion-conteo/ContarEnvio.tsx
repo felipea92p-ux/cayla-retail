@@ -8,16 +8,15 @@ import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { Ayuda } from "@/components/Ayuda";
 import { Boton } from "@/components/ui/campos";
-import { hojasEnElHistorial } from "@/components/ui/useAtrasCierraLaHoja";
 import { Vacio } from "@/components/ui/Vacio";
 import { useGuiaCampos, type GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import type { DestinoHoja } from "@/components/recepcion-envio/HojaPrenda";
 import { usePrecargarEnReposo } from "@/components/HojaBajoDemanda";
 import { CerrarEnvioBajoDemanda, HojaPrendaBajoDemanda } from "./hojas-bajo-demanda";
-import { CorregirSalida, FranjaDeLaTanda, LlevarAlStock, SalidaHecha } from "./LlevarAlStock";
+import { CorregirSalida, LlevarAlStock, SalidaHecha } from "./LlevarAlStock";
 import { leerSalidasDelEnvio } from "@/lib/recepcion-conteo-acciones";
 import { loQueSale, ultimaSalidaDe, urlEtiquetasDeLaTanda, type LineaDeSalida, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
-import { destinoDeLaCorreccion, escritoAlVolver, fraseDeLaTabla, paradaQueRecibio, seGuardaAlVolver, sinVolverAlStock, soloSeMueve, tablaQueVuelve, type FotoDeParada, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
+import { avisoDeLaTanda, destinoDeLaCorreccion, escritoAlVolver, fraseDeLaTabla, paradaQueRecibio, seGuardaAlVolver, sinVolverAlStock, soloSeMueve, tablaQueVuelve, type FotoDeParada, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { buscarPrendasParaRecibir } from "@/lib/recepcion-envio-acciones";
@@ -376,7 +375,8 @@ export function ContarEnvio({
   // Cómo pregunta «Agregar talla o color» antes de perder sus fotos sin guardar, cuando vive dentro de la hoja de repartir (la × es de esa hoja).
   const guardiaDeAgregar = useRef<((hacer: () => void) => void) | null>(null);
   // La última tanda que entró al stock en esta visita: queda arriba del contador, con «Corregir» e «Imprimir etiquetas».
-  const [ultimaTanda, setUltimaTanda] = useState<{ resultado: ResultadoDeSalida; nombre: string; productoId: string; variantes: readonly VarianteSeparada[] } | null>(null);
+  // La última tanda que entró al stock: el aviso de esquina que sale al cerrar su hoja la usa para «Corregir». No se dibuja.
+  const [tandaReciente, setTandaReciente] = useState<{ resultado: ResultadoDeSalida; nombre: string; productoId: string; variantes: readonly VarianteSeparada[] } | null>(null);
   // Se corrigió una tanda: cuando la relectura traiga lo que volvió, la pantalla queda donde estaba.
   const [porRestaurar, setPorRestaurar] = useState<{ que: QueQuedoMal; salida: SalidaDelEnvio; antes: FotoDeParada[]; costosAntes: ReadonlyMap<ClaveLinea, number | null> } | null>(null);
   // Corregir saca del stock: hasta que vuelva, esa prenda lo sigue diciendo, y si solo era la talla o el color su tabla no ofrece cambiar lo contado, aunque se cierre y se reabra.
@@ -473,18 +473,6 @@ export function ContarEnvio({
       if (placa && placa.getBoundingClientRect().top > window.innerHeight / 2) placa.scrollIntoView({ block: "start", behavior: prefiereQuieto() ? "auto" : "smooth" });
     });
   }
-
-  /**
-   * Al volver de «Seguir contando»: en el teléfono la vista queda donde se tocó «Llevar al stock», más abajo, y la franja «Acaba de entrar» quedaría arriba sin verse.
-   * Se espera a que la hoja retire su entrada de «atrás»: al hacerlo, el navegador devuelve la vista a donde estaba y desharía el desplazamiento.
-   */
-  const mostrarFranja = (intentos = 60) => {
-    requestAnimationFrame(() => {
-      if (hojasEnElHistorial() && intentos > 0) return mostrarFranja(intentos - 1);
-      const placa = mesa.current?.querySelector<HTMLElement>(".rc-placa");
-      if (placa && placa.getBoundingClientRect().top < 0) placa.scrollIntoView({ block: "start", behavior: prefiereQuieto() ? "auto" : "smooth" });
-    });
-  };
 
   /** Los enlaces del pie del contador: «Falta contar: …» y «Faltan tallas: …». */
   function pasarA(p: ParadaDelConteo | null, ahora: number) {
@@ -884,7 +872,7 @@ export function ContarEnvio({
             const { [clave]: _sale, ...resto } = t;
             return resto;
           });
-          setUltimaTanda({ resultado: r, nombre, productoId, variantes: paraLlevar.variantes });
+          setTandaReciente({ resultado: r, nombre, productoId, variantes: paraLlevar.variantes });
           setSalioDelStock((s) => (s?.productoId === productoId ? null : s));
           setHoja({ tipo: "salida-hecha", resultado: r, nombre, imprimir });
           void leerSalidasDelEnvio(detalle.id).then(setSalidas);
@@ -971,9 +959,9 @@ export function ContarEnvio({
     void leerSalidasDelEnvio(detalle.id).then(setSalidas);
     void onSalida().then((leido) => setSinLeer(!leido));
   };
-  /** Esa tanda ya no está en el stock: la franja la suelta. El costo escrito lo guarda el envío y la próxima confirmación lo trae, salvo al deshacer por «Precio o costo»: ahí la base lo suelta. */
+  /** Esa tanda ya no está en el stock: se suelta. El costo escrito lo guarda el envío y la próxima confirmación lo trae, salvo al deshacer por «Precio o costo»: ahí la base lo suelta. */
   const soltarTanda = (salida: SalidaDelEnvio) => {
-    if (ultimaTanda?.resultado.salidaId === salida.id) setUltimaTanda(null);
+    setTandaReciente((t) => (t?.resultado.salidaId === salida.id ? null : t));
     releerTrasCorregir();
   };
   // Sin aviso de esquina: la relectura lo retiraba a medio leer. Lo que se abre (la tabla, la confirmación o «¿Qué prenda es?») dice qué pasó.
@@ -1034,10 +1022,38 @@ export function ContarEnvio({
     return () => window.clearTimeout(t);
   }, [claveVuelta]);
 
-  // Lo que acaba de entrar queda arriba del contador hasta la siguiente tanda o hasta corregirlo. Sus nombres de talla y color: los de la base o, mientras llegan, los de lo repartido.
-  const tandaEnSalidas = ultimaTanda ? salidas.find((s) => s.id === ultimaTanda.resultado.salidaId) : undefined;
-  const lineasDeLaTanda: LineaDeSalida[] =
-    tandaEnSalidas?.lineas ?? (ultimaTanda?.variantes ?? []).flatMap((v) => (v.cantidad > 0 ? [{ varianteId: v.varianteId, cantidad: v.cantidad, talla: v.talla, color: v.color }] : []));
+  // «Acaba de entrar al stock»: un aviso de esquina al cerrar la hoja de la tanda, que se va solo (Felipe 2026-12-08: «muy invasivo» como franja fija).
+  // El «Corregir» del aviso corre segundos después: lee lo último de la pantalla por refs, no lo de cuando se armó el aviso.
+  const salidasAlDia = useRef(salidas);
+  const corregirAlDia = useRef(abrirCorregir);
+  const tandaAlDia = useRef(tandaReciente);
+  useLayoutEffect(() => {
+    salidasAlDia.current = salidas;
+    corregirAlDia.current = abrirCorregir;
+    tandaAlDia.current = tandaReciente;
+  });
+  const avisarTanda = (salidaId: string) => {
+    const t = tandaReciente;
+    if (!t || t.resultado.salidaId !== salidaId) return;
+    // Sus nombres de talla y color: los de la base o, mientras llegan, los de lo repartido.
+    const lineasDe = (): LineaDeSalida[] =>
+      salidasAlDia.current.find((x) => x.id === salidaId)?.lineas ??
+      t.variantes.flatMap((v) => (v.cantidad > 0 ? [{ varianteId: v.varianteId, cantidad: v.cantidad, talla: v.talla, color: v.color }] : []));
+    const { texto, detalle } = avisoDeLaTanda(t.nombre, t.resultado.unidades, lineasDe());
+    avisar.exito(texto, {
+      detalle,
+      accion: {
+        texto: "Corregir",
+        onClick: () => {
+          // Ya se corrigió o entró otra: el aviso viejo no abre nada.
+          if (tandaAlDia.current?.resultado.salidaId !== salidaId) return;
+          corregirAlDia.current(
+            salidasAlDia.current.find((x) => x.id === salidaId) ?? { id: salidaId, productoId: t.productoId, prenda: t.nombre, unidades: t.resultado.unidades, quien: null, creadoEn: "", lineas: lineasDe() },
+          );
+        },
+      },
+    });
+  };
 
   // Lo que ya entró al stock va en su categoría (Felipe 2026-11-07): buscando, una categoría escondida vuelve si lo suyo coincide.
   const yaEnStock = yaEnStockDelEnvio(detalle.recibidos, todas.flatMap((c) => c.grupos.flatMap(modelosDelGrupo)));
@@ -1172,22 +1188,6 @@ export function ContarEnvio({
     />
   );
 
-  // Lo que acaba de entrar al stock flota al pie del contador (FranjaDeLaTanda): va dentro del cuerpo que corre, al final, con o sin modelo elegido.
-  const franjaDeLaTanda = ultimaTanda && (
-    <FranjaDeLaTanda
-      nombre={ultimaTanda.nombre}
-      lineas={lineasDeLaTanda}
-      colores={catalogo?.colores ?? []}
-      onCorregir={() =>
-        abrirCorregir(
-          tandaEnSalidas ?? { id: ultimaTanda.resultado.salidaId, productoId: ultimaTanda.productoId, prenda: ultimaTanda.nombre, unidades: ultimaTanda.resultado.unidades, quien: null, creadoEn: "", lineas: lineasDeLaTanda },
-        )
-      }
-      onImprimir={() => setHoja({ tipo: "salida-hecha", resultado: ultimaTanda.resultado, nombre: ultimaTanda.nombre, imprimir: true })}
-      onCerrar={() => setUltimaTanda(null)}
-    />
-  );
-
   return (
     <div className="rc-conteo">
       {reabierto && (
@@ -1233,7 +1233,7 @@ export function ContarEnvio({
             <Aviso tono="atencion" chico titulo={sinVolverAlStock(sepDeLaParada.cantidad)} className="mx-4 mt-4 flex-none" />
           )}
           {!grupo || !parada ? (
-            <div className="rc-scroll rc-con-flota">
+            <div className="rc-scroll">
               <Vacio
                 icono={<PackageOpen />}
                 titulo={sinModelos ? `Faltan los modelos de ${sinModelos.categoria?.nombre ?? "esta categoría"}` : "¿Qué llegó?"}
@@ -1245,13 +1245,11 @@ export function ContarEnvio({
               >
                 {sinModelos ? "Agrega cada modelo que llegó y cuéntalo aparte." : "Agrega lo primero que llegó y cuéntalo. Uno a la vez; después agregas lo demás."}
               </Vacio>
-              {franjaDeLaTanda}
             </div>
           ) : (
             <PlacaDelModelo
               key={parada.clave}
               parada={parada}
-              flotante={franjaDeLaTanda}
               sinAviso={sinAviso}
               creadaAqui={!!parada.modelo?.productoId && creadas.creadaAqui(parada.modelo.productoId)}
               foto={fotoDeLaParada}
@@ -1557,9 +1555,10 @@ export function ContarEnvio({
           envioId={detalle.id}
           veExistencias={veExistencias}
           imprimirAlAbrir={hoja.imprimir === true}
-          onCerrar={() => {
+          onCerrar={(yaAviso) => {
             setHoja(null);
-            mostrarFranja();
+            // La hoja ya avisó lo de las etiquetas («Imprimir de nuevo»): un segundo aviso encima sobra.
+            if (!yaAviso) avisarTanda(hoja.resultado.salidaId);
           }}
           onReabrir={() => setHoja({ tipo: "salida-hecha", resultado: hoja.resultado, nombre: hoja.nombre })}
         />

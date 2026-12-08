@@ -42,3 +42,10 @@ Ninguna del cambio.
 - La pantalla real con un envío de verdad (no hay base local con datos).
 - `tema:auditar`, que necesita la sesión y la base.
 - `/chaos`: el aviso no guarda nada. Su × solo lo esconde en la pantalla y «Corregir» sigue en la fila «En stock».
+
+## Actualización del mismo día: el aviso flotante ya no existe
+Felipe lo encontró invasivo. «Acaba de entrar al stock» ahora es un aviso de esquina (`avisar.exito`, pieza decidida «Avisos y notas», ADR-0358), que sale al
+cerrar la hoja de la tanda y se va solo. No se dibujó ninguna pieza nueva. Se quitaron `.rc-tanda-flota`, `.rc-tanda-x` y `.rc-con-flota`, la `FranjaDeLaTanda` y el
+paso «recien-entro» de la guía. Lo medido arriba sobre el aviso flotante queda como historia.
+Medido en el andamio a 1024 px: la tarjeta queda arriba a la derecha (x 656, y 16, 352 × 113 px) con «Acaba de entrar al stock», «10 de Crop Manga Corta
+Cuello V, en 7 colores» y «Corregir». «Corregir» responde, y la tarjeta se va sola a los 7,3 s.

@@ -2,7 +2,7 @@
   "guia": "recibir.envio.id",
   "ruta": "/recibir/envio/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 356,
+  "total": 353,
   "controles": {
     "app/(app)/recibir/envio/[id]/page.tsx": [
       "Volver «/recibir»",
@@ -279,9 +279,6 @@
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? \"Entra al stock sin imprimir las etiquetas\"}»",
       "Boton «{guia.frase ?? \"Entra al stock y manda sus etiquetas a la impresora\"}»",
-      "BotonEditar «Corregir»",
-      "BotonImprimir «Imprimir etiquetas»",
-      "button «{`Cerrar el aviso de ${nombre}»",
       "button «Reintentar»",
       "BotonImprimir «→() => setPedida(true)»",
       "BotonEnlace «Bajar al piso»",

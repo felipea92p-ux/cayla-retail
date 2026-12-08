@@ -12,3 +12,14 @@
 
 Verificado en un andamio con la placa real (datos inventados) a 1440, 1280 y 375 px: el nombre mide 481 px y una línea; al bajar del todo, el aviso queda justo
 bajo el último bloque (no tapa nada); la × lo cierra.
+
+## Actualización: «Acaba de entrar al stock» pasa a ser un aviso de esquina (Felipe, mismo día: «muy invasivo»)
+
+- **QUÉ HICE:** la franja fija al pie del contador se quitó. Al cerrar la hoja «N de X ya están en el stock», sale el aviso de siempre, arriba a la derecha:
+  «Acaba de entrar al stock», con «10 de Crop Manga Corta Cuello V, en 7 colores» y su botón «Corregir». Se va solo a los 7 s, que es la regla de un aviso
+  con botón (ADR-0146). Si la hoja ya avisó lo de las etiquetas («Imprimir de nuevo»), no sale otro encima.
+- **POR QUÉ ASÍ:** con cada talla y color en una pastilla, la franja ocupaba un tercio del panel y se quedaba ahí. El aviso de esquina es la pieza decidida
+  para «listo, se guardó» (`avisar.exito`): no se dibuja otra. El texto lo arma `avisoDeLaTanda` (`lib/recepcion-correccion-reglas.ts`), con su prueba.
+  «Corregir» lee lo último de la pantalla por refs, así que no abre una tanda vieja.
+- **QUÉ SE ROMPERÍA SIN ESTO:** cada vez que llevas algo al stock, un tercio del contador queda tapado hasta que lo cierras a mano.
+- **Lo que se pierde:** pasados los 7 s, «Corregir» ya no está a un toque. Sigue en la fila «En stock» de su categoría.

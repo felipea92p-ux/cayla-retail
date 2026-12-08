@@ -2107,15 +2107,6 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       texto: "Con las tallas repartidas, este botón lleva la prenda al stock sin cerrar el envío: así se vende hoy. Puedes llevar una parte y seguir con el resto. Su hoja trae el costo y el precio ya puestos; «Cambiar» los corrige. «Llevar e imprimir» saca también sus etiquetas; «Solo llevar», no. En la demo no lo tocamos.",
     },
     {
-      // Solo después de mandar algo al stock en esta visita; la demo no manda nada, así que casi siempre se salta.
-      id: "recien-entro",
-      ancla: "recepcion.recien-entro",
-      opcional: true,
-      requiere: ["recepcion.recien-entro"],
-      titulo: "Lo que acaba de entrar",
-      texto: "Al pie del contador flota lo último que mandaste al stock, con sus tallas y colores; la × lo guarda. Míralo antes de seguir: si algo está mal, «Corregir» lo arregla sin volver a escribirlo todo. Si era el precio o el costo, revisa el costo antes de volver a llevarlo.",
-    },
-    {
       id: "separar",
       ancla: "recepcion.separar",
       opcional: true,

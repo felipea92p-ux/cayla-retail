@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { VarianteSeparada } from "./recepcion-conteo-reglas";
 import {
   MAXIMO_DETALLE,
+  avisoDeLaTanda,
   OPCIONES_DE_CORRECCION,
   costoQueSeSolto,
   destinoDeLaCorreccion,
@@ -248,5 +249,27 @@ describe("costoQueSeSolto", () => {
   it("calla cuando la persona ya escribió en la casilla", () => {
     expect(costoQueSeSolto(33, "", "3")).toBeNull();
     expect(costoQueSeSolto(33, "20.00", "")).toBeNull();
+  });
+});
+
+describe("avisoDeLaTanda", () => {
+  it("dice cuántas, de qué prenda y en cuántos colores", () => {
+    const lineas = [
+      { cantidad: 2, talla: "Estándar", color: "Blanco" },
+      { cantidad: 1, talla: "Estándar", color: "Celeste" },
+      { cantidad: 2, talla: "Estándar", color: "Chocolate" },
+    ];
+    expect(avisoDeLaTanda("Crop Manga Corta Cuello V", 5, lineas)).toEqual({ texto: "Acaba de entrar al stock", detalle: "5 de Crop Manga Corta Cuello V, en 3 colores" });
+  });
+  it("con un solo color, o sin color, no los cuenta", () => {
+    expect(avisoDeLaTanda("Blusa Mar", 3, [{ cantidad: 3, talla: "M", color: "Negro" }]).detalle).toBe("3 de Blusa Mar");
+    expect(avisoDeLaTanda("Blusa Mar", 3, [{ cantidad: 3 }]).detalle).toBe("3 de Blusa Mar");
+  });
+  it("un color sin prendas no cuenta, y los miles van con su separador", () => {
+    const lineas = [
+      { cantidad: 1200, color: "Negro" },
+      { cantidad: 0, color: "Rojo" },
+    ];
+    expect(avisoDeLaTanda("Polo Base", 1200, lineas).detalle).toBe("1,200 de Polo Base");
   });
 });

@@ -77,7 +77,6 @@ export function PlacaDelModelo({
   estadoFoto = null,
   sinFondo,
   onQuitarFoto,
-  flotante,
 }: {
   parada: ParadaDelConteo;
   sinAviso: boolean;
@@ -158,8 +157,6 @@ export function PlacaDelModelo({
   sinFondo?: { activo: boolean; onCambiar: (si: boolean) => void };
   /** Quitar la foto tomada (todavía no se subió nada: no se pregunta). */
   onQuitarFoto?: () => void;
-  /** Lo que flota al pie del cuerpo, sobre lo que corre («Acaba de entrar al stock»): va al final para que nada quede tapado al bajar del todo. */
-  flotante?: ReactNode;
 }) {
   const { grupo, modelo } = parada;
   const p = grupo.principal;
@@ -512,7 +509,7 @@ export function PlacaDelModelo({
         )}
       </div>
 
-      <div key={parada.clave} ref={cuerpo} className="rc-scroll scroll-cayla rc-placa-cuerpo rc-con-flota">
+      <div key={parada.clave} ref={cuerpo} className="rc-scroll scroll-cayla rc-placa-cuerpo">
         {identificar}
         {/* ADR-0660: llegó «por definir» desde Mis compras. Antes de contarla se dice qué es (la base no la deja contar sin eso). */}
         {porDefinir && (
@@ -580,7 +577,6 @@ export function PlacaDelModelo({
           {notaDeAlgo && <p className="rc-bloque-nota">{notaDeAlgo}</p>}
           {observaciones}
         </section>
-        {flotante}
       </div>
 
       {/* Sin «Anterior» ni «Siguiente» (Felipe 2026-11-12: «no sirven, ya que todas las colaboradoras usan la lista de categorías para moverse

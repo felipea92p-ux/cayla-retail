@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Maximize2, PackageCheck, Shirt, Tag, X } from "lucide-react";
+import { Maximize2, PackageCheck, Shirt, Tag } from "lucide-react";
 import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
@@ -10,7 +10,6 @@ import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
-import { BotonEditar } from "@/components/ui/BotonEditar";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
 import { Chip } from "@/components/ui/Chip";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
@@ -37,7 +36,7 @@ import { cambiarPreciosEnRecepcion, corregirSalida, llevarAlStock } from "@/lib/
 import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, hoyDelPrecio, leerPrecioNuevo, mensajeAlGuardar, costoComoTexto, costoDePrendaEnLinea, leerCostoCierre, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
 import { atipicosPorLinea, leerCostoAtipicoRecepcion, type CostoAtipicoRecepcion } from "@/lib/recepcion-envio-reglas";
 import { argsLlevarAlStock, textoDeImprimirTanda, urlBajarDeLaTanda, urlEtiquetasDeLaTanda, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
-import { AVISO_ETIQUETAS, MAXIMO_DETALLE, costoQueSeSolto, motivoParaLaBase, OPCIONES_DE_CORRECCION, resumenDeLaTanda, subtituloDeCorregir, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
+import { AVISO_ETIQUETAS, MAXIMO_DETALLE, costoQueSeSolto, motivoParaLaBase, OPCIONES_DE_CORRECCION, subtituloDeCorregir, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
 import { expandir } from "@/lib/etiqueta-precio-reglas";
 import { useEtiquetasDeLaTanda } from "@/lib/useEtiquetasDeLaTanda";
 import type { ControlResponsable } from "@/lib/useResponsable";
@@ -555,68 +554,6 @@ function ListaDeTallas({ lineas, colores = [] }: { lineas: readonly { cantidad: 
 }
 
 /**
- * La tanda que acaba de entrar queda a la vista hasta la siguiente: corregirla o imprimir sus etiquetas sin buscarla (de 16 tandas deshechas, 8 se deshicieron
- * en menos de 15 minutos, y había que abrir la categoría y la prenda para encontrar «Corregir»).
- *
- * Flota (Felipe 2026-12-08: «debería salir flotante»): va al final del cuerpo del contador y se pega a su pie mientras lo de atrás corre (`.rc-tanda-flota`).
- * Antes iba arriba de la placa, en el flujo, y empujaba hacia abajo la prenda que se estaba contando con cada color que sumaba. La × la guarda: «Corregir»
- * sigue en la fila «En stock» de su categoría.
- */
-export function FranjaDeLaTanda({
-  nombre,
-  lineas,
-  colores = [],
-  onCorregir,
-  onImprimir,
-  onCerrar,
-}: {
-  nombre: string;
-  lineas: readonly { cantidad: number; talla?: string | null; color?: string | null }[];
-  colores?: readonly ColorAlta[];
-  onCorregir: () => void;
-  onImprimir: () => void;
-  onCerrar: () => void;
-}) {
-  const porNombre = new Map(colores.map((c) => [c.nombre.toLocaleLowerCase("es"), c]));
-  return (
-    <div className="rc-tanda-flota">
-    <Aviso tono="exito" titulo="Acaba de entrar al stock">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-guia="recepcion.recien-entro">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <b className="text-tinta">{nombre}</b>
-          {resumenDeLaTanda(lineas).map((grupo) => {
-            const color = grupo.color ? porNombre.get(grupo.color.toLocaleLowerCase("es")) : undefined;
-            return (
-              <span key={grupo.color ?? ""} className="inline-flex flex-wrap items-center gap-1.5">
-                {color && <Punto hex={color.hex} familia={color.familiaColor} tipo={color.tipo} />}
-                <span>{grupo.color ?? "Sin color"}</span>
-                {grupo.tallas.map((t) => (
-                  <Chip key={t.talla ?? ""} versalitas={false}>
-                    <span className="tabular-nums">{`${t.talla ?? "Única"}: ${t.cantidad.toLocaleString("es-PE")}`}</span>
-                  </Chip>
-                ))}
-              </span>
-            );
-          })}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <BotonEditar chico onClick={onCorregir}>
-            Corregir
-          </BotonEditar>
-          <BotonImprimir chico onClick={onImprimir}>
-            Imprimir etiquetas
-          </BotonImprimir>
-        </div>
-      </div>
-    </Aviso>
-    <button type="button" className="rc-tanda-x area-dedo" aria-label={`Cerrar el aviso de ${nombre}`} title="Cerrar" onClick={onCerrar}>
-      <X aria-hidden className="h-4 w-4" />
-    </button>
-    </div>
-  );
-}
-
-/**
  * Lo que sigue después de salir: las etiquetas de esa tanda, bajarlas al piso o seguir contando.
  *
  * Las etiquetas se imprimen AQUÍ (tarea 6 de Recibir, Felipe 2026-11-14): antes el botón llevaba a la pantalla de Etiquetas y había que volver, y Trujillo
@@ -643,7 +580,8 @@ export function SalidaHecha({
   veExistencias: boolean;
   /** Se llegó con «Llevar e imprimir»: ese clic ya pidió las etiquetas, así que salen apenas estén listas y la hoja se cierra sola. */
   imprimirAlAbrir?: boolean;
-  onCerrar: () => void;
+  /** `yaAviso`: la hoja se cerró después de avisar lo de las etiquetas; la pantalla no suma otro aviso encima. */
+  onCerrar: (yaAviso?: boolean) => void;
   /** Vuelve a abrir esta hoja con la misma tanda: lo ofrece el aviso cuando no se sabe si las etiquetas salieron. */
   onReabrir: () => void;
 }) {
@@ -689,7 +627,7 @@ export function SalidaHecha({
           duracion: 7000,
         });
       }
-      onCerrar();
+      onCerrar(fin === "dialogo");
     });
   }, [pedida, listas, hayQueImprimir, imprimirYSaber, hoja.length, nombre, onCerrar, onReabrir]);
   const imprimiendo = pedida && tanda.estado !== "fallo" && !(tanda.estado === "listo" && !hayQueImprimir);
@@ -700,7 +638,7 @@ export function SalidaHecha({
     <Modal
       titulo={resultado.unidades === 1 ? `1 de ${nombre} ya está en el stock` : `${n} de ${nombre} ya están en el stock`}
       subtitulo={resultado.unidades === 1 ? "Está en el almacén: se vende cuando la bajes al piso. El envío sigue abierto." : "Están en el almacén: se venden cuando las bajes al piso. El envío sigue abierto."}
-      tamano="angosta" bloqueado={enviando} onClose={onCerrar} conCerrar>
+      tamano="angosta" bloqueado={enviando} onClose={() => onCerrar()} conCerrar>
       <div className="grid gap-2">
         {avisoMac && <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />}
         {tanda.estado === "fallo" && (
@@ -741,7 +679,7 @@ export function SalidaHecha({
           </BotonEnlace>
         )}
         {/* Nunca se apaga: si el navegador no avisa que su diálogo de impresión se cerró, la persona igual sigue contando. */}
-        <Boton type="button" peso="fantasma" onClick={onCerrar}>
+        <Boton type="button" peso="fantasma" onClick={() => onCerrar()}>
           Seguir contando
         </Boton>
         {/* Otra cantidad, o sin la campaña en el papel: eso es de la pantalla de Etiquetas, que vuelve a este envío con su flecha. */}
