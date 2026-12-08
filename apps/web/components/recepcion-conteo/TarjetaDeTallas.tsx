@@ -6,6 +6,7 @@ import { Punto } from "@/components/alta-producto/Punto";
 import { Boton } from "@/components/ui/campos";
 import type { ColorAlta } from "@/lib/alta-producto";
 import type { VarianteSeparada } from "@/lib/recepcion-conteo-reglas";
+import { pieAlMover } from "@/lib/recepcion-correccion-reglas";
 import { conMiles } from "@/lib/recepcion-modelos-reglas";
 import { reparteLas, type EstadoDeLaTarjeta, type ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
 
@@ -26,6 +27,7 @@ export function TarjetaDeTallas({
   onModo,
   despues,
   nuevaParaDespues = false,
+  soloMover = false,
 }: {
   estado: EstadoDeLaTarjeta;
   /** Lo que hay que repartir: lo contado menos lo que ya entró al stock. */
@@ -42,6 +44,8 @@ export function TarjetaDeTallas({
   despues?: ReactNode;
   /** Una prenda nueva que quien recibe dejó para después con «Dejar para después» (ADR-0699). Sin eso, crearla es lo que toca. */
   nuevaParaDespues?: boolean;
+  /** Vuelve de corregir la talla o el color: pasarse se arregla quitando, no cambiando lo contado. */
+  soloMover?: boolean;
 }) {
   const flecha = <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />;
   const colorDe = (nombre: string | null) => (nombre ? (colores.find((c) => sinTildes(c.nombre) === sinTildes(nombre)) ?? null) : null);
@@ -146,6 +150,30 @@ export function TarjetaDeTallas({
       </div>
     );
   }
+  // Volvió de corregir y nadie la tocó: se enseña como estaba y se lleva desde la tabla, no desde aquí.
+  if (estado === "por-revisar") {
+    return (
+      <div className="rc-tarjeta" data-tono="atencion" data-guia="recepcion.que-hacer">
+        <span className="rc-tarjeta-ic" aria-hidden>
+          <Grid3x3 className="h-5 w-5" />
+        </span>
+        <div className="rc-tarjeta-textos">
+          <b>El reparto de antes de corregir</b>
+          <span>Revísalo antes de llevar al stock.</span>
+          {resumen}
+        </div>
+        <div className="rc-tarjeta-acciones">
+          <Boton type="button" peso="primario" onClick={onAbrir} data-guia="recepcion.abrir-tallas">
+            <span className="inline-flex items-center gap-2">
+              Revisar el reparto
+              {flecha}
+            </span>
+          </Boton>
+          {dejar}
+        </div>
+      </div>
+    );
+  }
   if (estado === "lista") {
     return (
       <div className="rc-tarjeta" data-tono="lista" data-guia="recepcion.que-hacer">
@@ -182,7 +210,9 @@ export function TarjetaDeTallas({
               ? esperaTabla
                 ? "Se guarda cuando lo repartido cuadre con lo contado."
                 : "Sigue repartiendo las que faltan."
-              : "Baja una cantidad, o corrige lo contado desde la tabla."}
+              : soloMover
+                ? pieAlMover(contadas, repartidas)
+                : "Baja una cantidad, o corrige lo contado desde la tabla."}
         </span>
       </div>
       <div className="rc-tarjeta-acciones">

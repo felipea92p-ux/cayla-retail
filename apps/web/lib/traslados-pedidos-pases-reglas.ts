@@ -12,11 +12,12 @@
 // ===========================================================================
 
 import type { CampoDeGuia } from "./guia-campos";
-import { accionesDe, estadoVisibleConCliente, paraQuien, type ClientePedido } from "./pedidos-con-cliente-reglas";
+import { accionesDe, estadoVisibleConCliente, noLlego, paraQuien, type ClientePedido } from "./pedidos-con-cliente-reglas";
 import { estadoVisiblePedido, etiquetaLinea, textoPrendas, totalPrendas, type PedidoEntreSedes } from "./pedidos-entre-sedes-reglas";
 import { esperaVisible } from "./pedidos-por-atender-reglas";
 import { esperaParaEnviar, etiquetaParaEnviar, type GrupoParaEnviar } from "./para-enviar-reglas";
 import { diaHora, type TrasladoBuscable } from "./traslados-reglas";
+import { esUuid } from "./club-registro-reglas";
 import type { PestanaPase, TonoPase, VistaPase } from "./traslados-pases-reglas";
 
 export const PREFIJO_PEDIDO = "pedido-";
@@ -31,11 +32,29 @@ export function claseDelId(id: string): { clase: VistaPase["clase"]; ref: string
   return { clase: "traslado", ref: id };
 }
 
+/** Una dirección de Traslados que se le pregunta a la base: el id de una caja, o `pedido-`/`enviar-` seguido del uuid del pedido
+ *  o de la sede de destino. Lo demás es 404 sin ir a la base (/chaos 2026-10-14). Del 2026-10-14 al 2026-12-07 la página miraba
+ *  la dirección entera y no lo que sigue al prefijo: un pedido y «Para enviar» daban 404 al abrirlos desde la billetera. */
+export function esDireccionDePase(id: string): boolean {
+  return esUuid(claseDelId(id).ref);
+}
+
 const conCliente = (p: PedidoEntreSedes): p is PedidoEntreSedes & { cliente: ClientePedido } => !!p.cliente;
 
-/** En qué pestaña va un pedido; `null` si no se dibuja (lo que te pidieron y ya salió: es una caja en camino). */
+/** Cuántos días se sigue viendo un pedido cancelado: `fn_pedidos_entre_sedes` y `fn_pedidos_con_cliente` devuelven lo creado en
+ *  los últimos 7 días. El que no llegó y espera que se le avise al cliente no se cae por viejo (decisión del 2026-10-04). */
+const DIAS_CANCELADO_A_LA_VISTA = 7;
+
+function canceladoALaVista(p: PedidoEntreSedes, ahoraIso: string): boolean {
+  if (p.cliente && noLlego(p.cliente) && !p.cliente.avisadoEn) return true;
+  return Date.parse(ahoraIso) - Date.parse(p.creadoEn) < DIAS_CANCELADO_A_LA_VISTA * 86_400_000;
+}
+
+/** En qué pestaña va un pedido; `null` si no se dibuja: lo que te pidieron y ya salió (es una caja en camino) o se canceló, y lo
+ *  que pediste y se canceló hace más de una semana (la base ya no lo devuelve; el mismo corte, para el pedido recién cancelado). */
 export function pestanaDelPedido(p: PedidoEntreSedes, ahoraIso: string): PestanaPase | null {
   if (p.direccion === "me_piden") return p.estado === "pedido" ? "envias" : null;
+  if (p.estado === "cancelado" && !canceladoALaVista(p, ahoraIso)) return null;
   const a = accionesDe(p, ahoraIso);
   if (p.estado === "pedido" || a.avisar || a.sigueEnPie) return "llegan";
   return "terminadas";
@@ -44,7 +63,8 @@ export function pestanaDelPedido(p: PedidoEntreSedes, ahoraIso: string): Pestana
 /** «Pedido · te pide»: lo que espera tu respuesta. Es lo mismo que cuenta el número del menú (`contarTePiden`). */
 export const pedidoPorHacer = (p: PedidoEntreSedes) => p.direccion === "me_piden" && p.estado === "pedido";
 
-type Codigos = { mio: string; otra: string; miNombre: string };
+/** Cómo se escribe cada sede en el pase de un pedido: la que mira (`mio`, con su nombre) y la otra. */
+export type CodigosDePedido = { mio: string; otra: string; miNombre: string };
 
 /** El texto del botón del frente de un pedido: lo que toca hacer con él. */
 export function botonDelPedido(p: PedidoEntreSedes, ahoraIso: string, codigoOtra: string): VistaPase["boton"] {
@@ -57,20 +77,20 @@ export function botonDelPedido(p: PedidoEntreSedes, ahoraIso: string, codigoOtra
   return { texto: "Ver el pedido", principal: false };
 }
 
-const SELLO_PEDIDO: Partial<Record<PedidoEntreSedes["estado"], { texto: string; tono: TonoPase }>> = {
+const SELLO_PEDIDO: Record<Exclude<PedidoEntreSedes["estado"], "pedido">, { texto: string; tono: TonoPase }> = {
   en_camino: { texto: "ENVIADO", tono: "sale" },
   recibido: { texto: "LLEGÓ", tono: "cerrado" },
   cancelado: { texto: "CANCELADO", tono: "anulado" },
 };
 
-export function vistaDelPedido(p: PedidoEntreSedes, ctx: { miUbicacionId: string; ahoraIso: string }, codigos: Codigos): VistaPase {
+export function vistaDelPedido(p: PedidoEntreSedes, ctx: { miUbicacionId: string; ahoraIso: string }, codigos: CodigosDePedido): VistaPase {
   const mePiden = p.direccion === "me_piden";
   const total = totalPrendas(p);
   const estado = conCliente(p) ? estadoVisibleConCliente(p, ctx.ahoraIso) : estadoVisiblePedido(p);
   const espera = p.estado === "pedido" ? esperaVisible(p.creadoEn, ctx.ahoraIso) : null;
   // «para un cliente» del lado que envía; «para Ana Lozano» del que pidió (privacidad: `paraQuien`, decisión del 2026-10-04).
   const paraQue = conCliente(p) ? paraQuien(p) : "para reponer";
-  const sello = SELLO_PEDIDO[p.estado];
+  const sello = p.estado === "pedido" ? null : SELLO_PEDIDO[p.estado];
   return {
     id: idPasePedido(p.grupoId),
     numero: 0,
@@ -110,8 +130,52 @@ export function vistaDelPedido(p: PedidoEntreSedes, ctx: { miUbicacionId: string
   };
 }
 
+// --- Al responder un pedido ------------------------------------------------------
+// Como la caja al sellarse (ADR-0355, 2026-12-07): el pedido respondido se dibuja como lo dejó la base desde que cae el sello, no
+// con el frente de antes («No la tengo», «Enviar») hasta que llega la página nueva.
+
+/** Lo que se respondió desde el pase: enviarlo (sale en la caja `trasladoId`, si la base la devolvió) o cancelarlo con su motivo. */
+export type RespuestaPedido = { accion: "enviar"; trasladoId: string | null } | { accion: "cancelar"; motivo: string };
+
+/** El estado de un pedido es el de sus prendas, en este orden (`fn_pedidos_entre_sedes`). */
+const ESTADO_DEL_GRUPO: readonly PedidoEntreSedes["estado"][] = ["pedido", "en_camino", "recibido", "cancelado"];
+
+/**
+ * El pedido como lo dejan en la base `enviar_pedido_a_otra_sede` / `enviar_pedido_para_apartar` y `cancelar_pedido_a_otra_sede`
+ * / `cancelar_pedido_para_apartar`, sin volver a leerlo: las prendas que esperaban salen en la caja o se cancelan (lo que ya había
+ * salido o terminado no cambia) y el pedido toma el estado de sus prendas. Al cancelar, la base anota de qué lado se cerró
+ * (`fn_lado_del_pedido`): la sede que envía dijo «No la tengo»; la que pidió, que ya no la necesita. El número de la caja nueva
+ * no se sabe hasta la página nueva.
+ */
+export function pedidoTrasRespuesta(p: PedidoEntreSedes, r: RespuestaPedido): PedidoEntreSedes {
+  const nuevo: "en_camino" | "cancelado" = r.accion === "enviar" ? "en_camino" : "cancelado";
+  const lineas = p.lineas.map((l) => (l.estado === "pedido" ? { ...l, estado: nuevo } : l));
+  const trasladoId = p.trasladoId ?? (r.accion === "enviar" ? r.trasladoId : null);
+  return {
+    ...p,
+    estado: ESTADO_DEL_GRUPO.find((e) => lineas.some((l) => l.estado === e)) ?? nuevo,
+    lineas,
+    trasladoId,
+    trasladoNumero: trasladoId === p.trasladoId ? p.trasladoNumero : null,
+    canceladoMotivo: p.canceladoMotivo ?? (r.accion === "cancelar" ? r.motivo.trim().slice(0, 200) : null),
+    cliente: p.cliente && {
+      ...p.cliente,
+      estado: nuevo,
+      // Ya no espera en el origen: la lista no dice dónde quedó apartada.
+      reservaEn: null,
+      canceladoDesde: r.accion === "cancelar" ? (p.direccion === "me_piden" ? "envia" : "pidio") : p.cliente.canceladoDesde,
+    },
+  };
+}
+
+/** El sello que le cae al responder: ENVIADO o CANCELADO; del lado que envía, «NO LA TENGO», como lo dijo su botón. */
+export function selloDeLaRespuesta(p: Pick<PedidoEntreSedes, "direccion">, r: RespuestaPedido): { texto: string; tono: TonoPase } {
+  if (r.accion === "enviar") return SELLO_PEDIDO.en_camino;
+  return p.direccion === "me_piden" ? { texto: "NO LA TENGO", tono: "anulado" } : SELLO_PEDIDO.cancelado;
+}
+
 /** «Para enviar a LIM»: lo que esta sede subió al almacén para mandarlo, un pase por sede de destino. */
-export function vistaParaEnviar(g: GrupoParaEnviar, ctx: { ahoraIso: string }, codigos: Codigos): VistaPase {
+export function vistaParaEnviar(g: GrupoParaEnviar, ctx: { ahoraIso: string }, codigos: CodigosDePedido): VistaPase {
   const masVieja = g.prendas.reduce((a, p) => (p.creadoEn < a ? p.creadoEn : a), g.prendas[0]?.creadoEn ?? ctx.ahoraIso);
   const espera = esperaParaEnviar(masVieja, ctx.ahoraIso);
   return {
@@ -150,7 +214,7 @@ export function vistaParaEnviar(g: GrupoParaEnviar, ctx: { ahoraIso: string }, c
 }
 
 /** Lo que el buscador mira de un pedido: la otra sede, sus prendas y códigos, y la palabra «pedido». */
-export function buscableDelPedido(p: PedidoEntreSedes, codigos: Codigos): TrasladoBuscable {
+export function buscableDelPedido(p: PedidoEntreSedes, codigos: CodigosDePedido): TrasladoBuscable {
   return {
     numero: p.trasladoNumero ?? 0,
     ubicacionOrigenNombre: `pedido ${p.otraSede} ${codigos.otra}`,
@@ -161,7 +225,7 @@ export function buscableDelPedido(p: PedidoEntreSedes, codigos: Codigos): Trasla
   };
 }
 
-export function buscableParaEnviar(g: GrupoParaEnviar, codigos: Codigos): TrasladoBuscable {
+export function buscableParaEnviar(g: GrupoParaEnviar, codigos: CodigosDePedido): TrasladoBuscable {
   return {
     numero: 0,
     ubicacionOrigenNombre: `para enviar ${codigos.miNombre}`,

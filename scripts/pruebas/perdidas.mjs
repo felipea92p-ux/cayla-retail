@@ -37,7 +37,8 @@
  * LOS NÚMEROS ESPERADOS ESTÁN CALCULADOS A MANO (comentario de la escena), no salen de las funciones.
  *
  * CÓMO. Igual que `estado_resultados.mjs`: cada escena en su transacción con ROLLBACK, sesión simulada con
- * `request.jwt.claim.sub`, en MARZO DE 2031 (un mes sin datos de nadie) y en tres sedes creadas por la escena.
+ * `request.jwt.claim.sub`, en MARZO de dentro de cinco años (en 2026, el de 2031; `_escena_futura.mjs`), un mes sin datos de
+ * nadie, y en tres sedes creadas por la escena.
  *
  * USO
  *   pnpm pruebas:perdidas    → con las migraciones ya aplicadas en el local
@@ -45,6 +46,7 @@
 
 import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { anioEscena, fecha, hora } from "./_escena_futura.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
@@ -269,8 +271,9 @@ select 'PU3 nada de lo rechazado quedó escrito, y todo lo que entró está en P
 `;
 
 // ============================================================================================================================
-// R/F/P · LA ESCENA DE MARZO DE 2031 (hora de Lima). Sedes nuevas: T (con piso y almacén), O (otra tienda) y Z (solo para
-// fijar costos). Prendas: v1 cuesta 40, v2 cuesta 25 (vendida con costo sellado 30), v3 sin costo (0).
+// R/F/P · LA ESCENA DE MARZO del año de la escena (hoy + 5: en 2026, 2031; hora de Lima). Sedes nuevas: T (con piso y
+// almacén), O (otra tienda) y Z (solo para fijar costos). Prendas: v1 cuesta 40, v2 cuesta 25 (vendida con costo sellado
+// 30), v3 sin costo (0).
 //
 //   En T, PÉRDIDAS de marzo:
 //     M1  v1 −1 conteo (3-mar, piso)                         1 × 40 =  40   conteo
@@ -285,7 +288,7 @@ select 'PU3 nada de lo rechazado quedó escrito, y todo lo que entró está en P
 //     TO  traslado O→T cerrado el 20-mar: llegó v3 que no venía  0
 //     → 4 prendas, S/ 120, 3 hechos
 //   NO cuentan: M7 liquidada · M8 v1 −4 conteo_arranque · M9 v1 −1 carga_inicial (ajuste) · M10 v1 3 piso→almacén ·
-//     M11 venta · M12 1-abr 00:10 Lima · M13 28-feb 23:50 Lima · venta anulada «vendible» · venta de prueba anulada.
+//     M11 venta · M12 1-abr 00:10 Lima · M13 las 23:50 del último de febrero · venta anulada «vendible» · venta de prueba anulada.
 //   En O: TO envió 3 v1 y llegaron 1 → faltaron 2 × 40 = 80 (traslado, en O). Lo que llegó de más de TT: nada.
 // ============================================================================================================================
 const AYUDANTES = `
@@ -307,6 +310,9 @@ $f$;
 
 const ESCENA = `
 begin;
+-- La escena vive cinco años adelante, contados desde hoy dentro de la transacción (en 2026, 2031). Con 2031 fijo, en marzo de
+-- 2031 lo que el seed siembra «hoy» caía en su mes y cambiaba las cifras (F3).
+${anioEscena(5)}
 ${AYUDANTES}
 ${cambiaA(FELIPE)}
 insert into retail.ubicaciones (nombre, tipo) values ('Tienda Pérdidas T', 'tienda') returning id as t \\gset
@@ -327,59 +333,59 @@ select (array_agg(x.id order by x.id))[1] as v1, (array_agg(x.id order by x.id))
          where v.id <> '22222222-2222-4222-8222-222222222222' and v.talla_id is not null and v.color_codigo is not null and p.categoria_id is not null
          order by p.categoria_id, v.talla_id, v.color_codigo, v.id
          limit 3) x \\gset
--- Costos: un cambio de costo el 1-ene-2031 (su entrada vive en Z, para no tocar el libro de T).
-create function pg_temp.costo(p_var uuid, p_costo numeric, p_z uuid) returns void language sql as $f$
+-- Costos: un cambio de costo el 1-ene del año de la escena (su entrada vive en Z, para no tocar el libro de T).
+create function pg_temp.costo(p_var uuid, p_costo numeric, p_z uuid, p_cuando timestamptz) returns void language sql as $f$
   with m as (
     insert into retail.movimientos (variante_id, ubicacion_id, tipo, cantidad, motivo, created_at)
-    values (p_var, p_z, 'entrada', 1, 'recepcion', '2031-01-01 12:00-05') returning id
+    values (p_var, p_z, 'entrada', 1, 'recepcion', p_cuando) returning id
   )
   insert into retail.costo_historial (variante_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen, movimiento_id, created_at)
-  select p_var, 0, 0, 1, p_costo, p_costo, 'compra', m.id, '2031-01-01 12:00-05' from m
+  select p_var, 0, 0, 1, p_costo, p_costo, 'compra', m.id, p_cuando from m
 $f$;
-select pg_temp.costo(:'v1', 40, :'z'), pg_temp.costo(:'v2', 25, :'z'), pg_temp.costo(:'v3', 0, :'z');
+select pg_temp.costo(:'v1', 40, :'z', ${hora("01-01 12:00")}), pg_temp.costo(:'v2', 25, :'z', ${hora("01-01 12:00")}), pg_temp.costo(:'v3', 0, :'z', ${hora("01-01 12:00")});
 
 -- El libro de T.
 insert into retail.movimientos (id, variante_id, ubicacion_id, sububicacion_id, ubicacion_destino_id, sububicacion_destino_id, tipo, cantidad, motivo, nota, created_at) values
-  (pg_temp.k('M0'),  :'v1', :'t', :'piso', null, null, 'entrada', 10, 'carga_inicial', null, '2031-02-01 10:00-05'),
-  (pg_temp.k('M0b'), :'v2', :'t', :'alm',  null, null, 'entrada',  3, 'carga_inicial', null, '2031-02-01 10:00-05'),
-  (pg_temp.k('M13'), :'v1', :'t', :'piso', null, null, 'ajuste',  -1, 'merma', null,            '2031-02-28 23:50-05'),
-  (pg_temp.k('M8'),  :'v1', :'t', :'piso', null, null, 'ajuste',  -4, 'conteo_arranque', null,  '2031-03-01 09:00-05'),
-  (pg_temp.k('M1'),  :'v1', :'t', :'piso', null, null, 'ajuste',  -1, 'conteo', null,           '2031-03-03 12:00-05'),
-  (pg_temp.k('M2'),  :'v1', :'t', :'piso', null, null, 'ajuste',  -2, 'merma', 'se manchó',     '2031-03-10 12:00-05'),
-  (pg_temp.k('M3'),  :'v2', :'t', :'alm',  null, null, 'ajuste',  -3, 'otro', '   ',            '2031-03-12 12:00-05'),
-  (pg_temp.k('M4'),  :'v1', :'t', :'alm',  null, null, 'ajuste',   1, 'reposicion', null,       '2031-03-14 12:00-05'),
-  (pg_temp.k('M5'),  :'v1', :'t', :'alm',  null, null, 'ajuste',   2, 'hallazgo_conteo', null,  '2031-03-15 12:00-05'),
-  (pg_temp.k('M6'),  :'v3', :'t', :'cua',  null, null, 'salida',   1, 'cuarentena_se_boto', null, '2031-03-16 12:00-05'),
-  (pg_temp.k('M7'),  :'v1', :'t', :'cua',  null, null, 'salida',   1, 'cuarentena_liquidada', null, '2031-03-17 12:00-05'),
-  (pg_temp.k('M9'),  :'v1', :'t', :'piso', null, null, 'ajuste',  -1, 'carga_inicial', null,    '2031-03-17 13:00-05'),
-  (pg_temp.k('M10'), :'v1', :'t', :'piso', :'t', :'alm',  'traslado', 3, 'movimiento_interno', null, '2031-03-18 12:00-05'),
-  (pg_temp.k('M11'), :'v1', :'t', :'piso', null, null, 'salida',   1, 'venta', null,            '2031-03-19 12:00-05'),
-  (pg_temp.k('M12'), :'v1', :'t', :'piso', null, null, 'ajuste',  -1, 'merma', null,            '2031-04-01 00:10-05');
+  (pg_temp.k('M0'),  :'v1', :'t', :'piso', null, null, 'entrada', 10, 'carga_inicial', null, ${hora("02-01 10:00")}),
+  (pg_temp.k('M0b'), :'v2', :'t', :'alm',  null, null, 'entrada',  3, 'carga_inicial', null, ${hora("02-01 10:00")}),
+  (pg_temp.k('M13'), :'v1', :'t', :'piso', null, null, 'ajuste',  -1, 'merma', null,            ${hora("03-01 00:00")} - interval '10 minutes'),
+  (pg_temp.k('M8'),  :'v1', :'t', :'piso', null, null, 'ajuste',  -4, 'conteo_arranque', null,  ${hora("03-01 09:00")}),
+  (pg_temp.k('M1'),  :'v1', :'t', :'piso', null, null, 'ajuste',  -1, 'conteo', null,           ${hora("03-03 12:00")}),
+  (pg_temp.k('M2'),  :'v1', :'t', :'piso', null, null, 'ajuste',  -2, 'merma', 'se manchó',     ${hora("03-10 12:00")}),
+  (pg_temp.k('M3'),  :'v2', :'t', :'alm',  null, null, 'ajuste',  -3, 'otro', '   ',            ${hora("03-12 12:00")}),
+  (pg_temp.k('M4'),  :'v1', :'t', :'alm',  null, null, 'ajuste',   1, 'reposicion', null,       ${hora("03-14 12:00")}),
+  (pg_temp.k('M5'),  :'v1', :'t', :'alm',  null, null, 'ajuste',   2, 'hallazgo_conteo', null,  ${hora("03-15 12:00")}),
+  (pg_temp.k('M6'),  :'v3', :'t', :'cua',  null, null, 'salida',   1, 'cuarentena_se_boto', null, ${hora("03-16 12:00")}),
+  (pg_temp.k('M7'),  :'v1', :'t', :'cua',  null, null, 'salida',   1, 'cuarentena_liquidada', null, ${hora("03-17 12:00")}),
+  (pg_temp.k('M9'),  :'v1', :'t', :'piso', null, null, 'ajuste',  -1, 'carga_inicial', null,    ${hora("03-17 13:00")}),
+  (pg_temp.k('M10'), :'v1', :'t', :'piso', :'t', :'alm',  'traslado', 3, 'movimiento_interno', null, ${hora("03-18 12:00")}),
+  (pg_temp.k('M11'), :'v1', :'t', :'piso', null, null, 'salida',   1, 'venta', null,            ${hora("03-19 12:00")}),
+  (pg_temp.k('M12'), :'v1', :'t', :'piso', null, null, 'ajuste',  -1, 'merma', null,            ${hora("04-01 00:10")});
 
 -- En Trujillo (la sede de la integrante): una merma de v1 en marzo, para que ella tenga algo que ver.
 insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo, created_at)
-values (:'v1', :'tru', :'tru_sub', 'ajuste', -1, 'merma', '2031-03-05 12:00-05');
+values (:'v1', :'tru', :'tru_sub', 'ajuste', -1, 'merma', ${hora("03-05 12:00")});
 
 -- Traslado TT: T → O, enviadas 2 v2, llegó 1. Traslado TO: O → T, enviadas 3 v1, llegó 1 v1 y 1 v3 que no venía.
 insert into retail.transferencias (id, ubicacion_origen_id, ubicacion_destino_id, estado, cerrado_en, nota_cierre, created_at) values
-  (pg_temp.k('TT'), :'t', :'o', 'cerrada', '2031-03-20 18:00-05', 'faltó una en la caja', '2031-03-19 09:00-05'),
-  (pg_temp.k('TO'), :'o', :'t', 'cerrada', '2031-03-20 19:00-05', null,                   '2031-03-19 09:00-05');
+  (pg_temp.k('TT'), :'t', :'o', 'cerrada', ${hora("03-20 18:00")}, 'faltó una en la caja', ${hora("03-19 09:00")}),
+  (pg_temp.k('TO'), :'o', :'t', 'cerrada', ${hora("03-20 19:00")}, null,                   ${hora("03-19 09:00")});
 insert into retail.transferencia_items (id, transferencia_id, variante_id, cantidad) values
   (pg_temp.k('TTi'), pg_temp.k('TT'), :'v2', 2), (pg_temp.k('TOi'), pg_temp.k('TO'), :'v1', 3);
 insert into retail.transferencia_recepciones (id, transferencia_id, variante_id, cantidad_recibida) values
   (pg_temp.k('TTr'), pg_temp.k('TT'), :'v2', 1), (pg_temp.k('TOr1'), pg_temp.k('TO'), :'v1', 1), (pg_temp.k('TOr3'), pg_temp.k('TO'), :'v3', 1);
 insert into retail.movimientos (variante_id, ubicacion_id, tipo, cantidad, motivo, transferencia_item_id, transferencia_recepcion_id, created_at) values
-  (:'v2', :'t', 'salida',  2, 'traslado_salida',  pg_temp.k('TTi'), null,              '2031-03-19 09:00-05'),
-  (:'v2', :'o', 'entrada', 1, 'traslado_entrada', null,              pg_temp.k('TTr'),  '2031-03-20 18:00-05'),
-  (:'v1', :'o', 'salida',  3, 'traslado_salida',  pg_temp.k('TOi'), null,              '2031-03-19 09:00-05'),
-  (:'v1', :'t', 'entrada', 1, 'traslado_entrada', null,              pg_temp.k('TOr1'), '2031-03-20 19:00-05'),
-  (:'v3', :'t', 'entrada', 1, 'traslado_entrada', null,              pg_temp.k('TOr3'), '2031-03-20 19:00-05');
+  (:'v2', :'t', 'salida',  2, 'traslado_salida',  pg_temp.k('TTi'), null,              ${hora("03-19 09:00")}),
+  (:'v2', :'o', 'entrada', 1, 'traslado_entrada', null,              pg_temp.k('TTr'),  ${hora("03-20 18:00")}),
+  (:'v1', :'o', 'salida',  3, 'traslado_salida',  pg_temp.k('TOi'), null,              ${hora("03-19 09:00")}),
+  (:'v1', :'t', 'entrada', 1, 'traslado_entrada', null,              pg_temp.k('TOr1'), ${hora("03-20 19:00")}),
+  (:'v3', :'t', 'entrada', 1, 'traslado_entrada', null,              pg_temp.k('TOr3'), ${hora("03-20 19:00")});
 
 -- Ventas anuladas: AN (prenda no vendible: pérdida al costo SELLADO 30), AV (vendible: vuelve al stock), AP (de prueba).
 insert into retail.ventas (id, ubicacion_id, estado, anulado_en, motivo_anulacion, es_prueba, created_at) values
-  (pg_temp.k('AN'), :'t', 'anulada', '2031-03-22 12:00-05', 'venía rota', false, '2031-03-21 12:00-05'),
-  (pg_temp.k('AV'), :'t', 'anulada', '2031-03-22 13:00-05', 'se arrepintió', false, '2031-03-21 13:00-05'),
-  (pg_temp.k('AP'), :'t', 'anulada', '2031-03-22 14:00-05', 'prueba', true, '2031-03-21 14:00-05');
+  (pg_temp.k('AN'), :'t', 'anulada', ${hora("03-22 12:00")}, 'venía rota', false, ${hora("03-21 12:00")}),
+  (pg_temp.k('AV'), :'t', 'anulada', ${hora("03-22 13:00")}, 'se arrepintió', false, ${hora("03-21 13:00")}),
+  (pg_temp.k('AP'), :'t', 'anulada', ${hora("03-22 14:00")}, 'prueba', true, ${hora("03-21 14:00")});
 insert into retail.venta_items (id, venta_id, variante_id, cantidad, precio_unitario, costo_unitario) values
   (pg_temp.k('ANi'), pg_temp.k('AN'), :'v2', 1, 100, 30),
   (pg_temp.k('AVi'), pg_temp.k('AV'), :'v2', 1, 100, 30),
@@ -391,8 +397,8 @@ insert into retail.venta_anulacion_items (venta_id, venta_item_id, condicion) va
   (pg_temp.k('AV'), pg_temp.k('AVi'), 'vendible'),
   (pg_temp.k('AP'), pg_temp.k('APi'), 'danada_donar');
 
-create temp table r as select retail.fn_perdidas_resumen(:'t', '2031-03-01', '2031-03-31') as j;
-create temp table ro as select retail.fn_perdidas_resumen(:'o', '2031-03-01', '2031-03-31') as j;
+create temp table r as select retail.fn_perdidas_resumen(:'t', ${fecha("03-01")}, ${fecha("03-31")}) as j;
+create temp table ro as select retail.fn_perdidas_resumen(:'o', ${fecha("03-01")}, ${fecha("03-31")}) as j;
 create temp table h as select x.x from r, jsonb_array_elements(r.j -> 'hechos') x (x);
 `;
 
@@ -420,7 +426,7 @@ select 'R3 «más faltan»: primero la categoría · talla · color de v2 (5 pre
           and (j -> 'mas_faltan' -> 1 ->> 'unidades')::int = 3
           and (j -> 'mas_faltan' -> 0 ->> 'talla') = (select t.valor from retail.variantes v join retail.tallas t on t.id = v.talla_id where v.id = :'v2')
      from r);
-select 'R4 el borde del mes es la medianoche de Lima: ni el 28-feb 23:50 ni el 1-abr 00:10',
+select 'R4 el borde del mes es la medianoche de Lima: ni las 23:50 del último de febrero ni el 1-abr 00:10',
   (select count(*) = 0 from h where (x ->> 'id')::uuid in (pg_temp.k('M12'), pg_temp.k('M13'))) and (select count(*) = 9 from h);
 select 'R4 no cuentan: liquidada, conteo de arranque, stock inicial, movimiento interno, venta, anulada vendible, venta de prueba',
   (select count(*) = 0 from h where (x ->> 'id')::uuid in (pg_temp.k('M7'), pg_temp.k('M8'), pg_temp.k('M9'), pg_temp.k('M10'), pg_temp.k('M11'), pg_temp.k('AVi'), pg_temp.k('APi')));
@@ -445,20 +451,20 @@ select 'R7 «quedaron» solo en las restas a mano sin documento',
   (select bool_and(x -> 'quedaron' = 'null'::jsonb) from h where x ->> 'fuente' <> 'movimiento' or x ->> 'lado' <> 'perdida');
 select 'R8 filtro por prenda: solo v1 (2 perdidas, 2 aparecidas)',
   (select (j #>> '{perdido,hechos}')::int = 2 and (j #>> '{aparecio,hechos}')::int = 2
-     from (select retail.fn_perdidas_resumen(:'t', '2031-03-01', '2031-03-31', :'v1') as j) q);
+     from (select retail.fn_perdidas_resumen(:'t', ${fecha("03-01")}, ${fecha("03-31")}, :'v1') as j) q);
 select 'R8 filtro por zona: solo el almacén (la resta «otro» y las dos que aparecieron)',
   (select (j #>> '{perdido,hechos}')::int = 1 and (j #>> '{aparecio,hechos}')::int = 2
-     from (select retail.fn_perdidas_resumen(:'t', '2031-03-01', '2031-03-31', null, :'alm') as j) q);
+     from (select retail.fn_perdidas_resumen(:'t', ${fecha("03-01")}, ${fecha("03-31")}, null, :'alm') as j) q);
 select 'R9 la lista viene de la más reciente a la más vieja, con prenda, talla y color',
   (select bool_and(x ->> 'producto' is not null and x ->> 'talla' is not null) from h)
   and (select (j -> 'hechos' -> 0 ->> 'instante')::timestamptz >= (j -> 'hechos' -> 1 ->> 'instante')::timestamptz from r);
 select 'R9 un rango al revés o de más de un año se rechaza',
-  (select pg_temp.intento(format('select retail.fn_perdidas_resumen(%L, %L, %L)', :'t', '2031-03-31', '2031-03-01')) like '%rango%')
-  and (select pg_temp.intento(format('select retail.fn_perdidas_resumen(%L, %L, %L)', :'t', '2029-01-01', '2031-03-01')) like '%un año%');
+  (select pg_temp.intento(format('select retail.fn_perdidas_resumen(%L, %L, %L)', :'t', ${fecha("03-31")}, ${fecha("03-01")})) like '%rango%')
+  and (select pg_temp.intento(format('select retail.fn_perdidas_resumen(%L, %L, %L)', :'t', make_date(:anio_escena - 2, 1, 1), ${fecha("03-01")})) like '%un año%');
 `;
 
 const CASOS_FINANZAS = `
-create temp table dia as select * from retail.fn_asientos('2031-03-01', '2031-03-31');
+create temp table dia as select * from retail.fn_asientos(${fecha("03-01")}, ${fecha("03-31")});
 select 'F1 UNA respuesta: el 6951 del diario de T es el total de la pestaña (S/ 250)',
   (select coalesce(sum(debe), 0) from dia where ubicacion_id = :'t' and cuenta = '6951') = (select (j #>> '{perdido,soles}')::numeric from r);
 select 'F1 y en O también (S/ 80, el faltante del traslado que envió)',
@@ -469,16 +475,16 @@ select 'F2 el diario asienta lo que faltó en el traslado: 6951 contra 201, en l
      from dia where regla = 'merma_traslado' and origen_id = pg_temp.k('TTi'));
 select 'F2 la resta «otro» es merma a mano (merma_merma), ya no «conteo»',
   (select bool_and(regla = 'merma_merma') and sum(debe) = 75 from dia where origen_id = pg_temp.k('M3') and cuenta = '6951');
-select 'F2 cada asiento cuadra', (select count(*) = 0 from retail.fn_asientos_descuadrados('2031-03-01', '2031-03-31'));
+select 'F2 cada asiento cuadra', (select count(*) = 0 from retail.fn_asientos_descuadrados(${fecha("03-01")}, ${fecha("03-31")}));
 select 'F3 el Balance ya no lista el faltante de traslado como causa (lo explica el diario)',
-  (select count(*) = 0 from retail.fn_bal_causas_mercaderia('2031-03-01', '2031-03-31') where clave = 'faltante_traslado');
+  (select count(*) = 0 from retail.fn_bal_causas_mercaderia(${fecha("03-01")}, ${fecha("03-31")}) where clave = 'faltante_traslado');
 -- «Otras salidas» de marzo: la liquidada (40), el stock inicial corregido (40) y el conteo de arranque (4 × 40 = 160) —no son
 -- pérdida y siguen siendo una causa del Balance—. La resta «otro» (75) ya no está: es merma. Antes eran 315.
 select 'F3 ni la resta «otro» como «otra salida» (quedan la liquidada, el stock inicial y el conteo de arranque: 240)',
-  (select monto = 240 from retail.fn_bal_causas_mercaderia('2031-03-01', '2031-03-31') where clave = 'otras_salidas');
+  (select monto = 240 from retail.fn_bal_causas_mercaderia(${fecha("03-01")}, ${fecha("03-31")}) where clave = 'otras_salidas');
 select 'F4 el Estado de resultados de T dice mermas S/ 250, con su detalle «faltó en traslado»',
   (select mermas = 250 and exists (select 1 from jsonb_array_elements(detalle_mermas) x where x ->> 'regla' = 'merma_traslado' and (x ->> 'monto')::numeric = 25)
-     from retail.fn_estado_resultados('2031-03-01', '2031-03-31', :'t'));
+     from retail.fn_estado_resultados(${fecha("03-01")}, ${fecha("03-31")}, :'t'));
 `;
 
 // K · ADR-0332 (Finanzas cuenta desde `inicio_finanzas`, ya en producción). La merma de traslado (7c) lee `v_ini`/`v_fin`,
@@ -486,47 +492,47 @@ select 'F4 el Estado de resultados de T dice mermas S/ 250, con su detalle «fal
 // inventario (Movimientos), no Finanzas: el corte no la toca y sigue diciendo lo que se perdió. «UNA respuesta» vale desde
 // la fecha de arranque. M12 (v1 −1 merma, 1-abr 00:10 Lima, S/ 40) es lo único de T en abril.
 const CASOS_CORTE = `
-update retail.parametros_finanzas set inicio_finanzas = '2031-04-01' where id;
-create temp table dia_corte as select * from retail.fn_asientos('2031-03-01', '2031-04-30');
+update retail.parametros_finanzas set inicio_finanzas = ${fecha("04-01")} where id;
+create temp table dia_corte as select * from retail.fn_asientos(${fecha("03-01")}, ${fecha("04-30")});
 select 'K1 con Finanzas desde abril, el diario de marzo a abril no asienta el faltante del traslado de marzo (ni en T ni en O)',
   (select count(*) = 0 from dia_corte where regla = 'merma_traslado' and ubicacion_id in (:'t', :'o'));
 select 'K1 y de T solo queda la merma del 1-abr 00:10 Lima (S/ 40): lo de marzo no entra',
   (select coalesce(sum(debe), 0) = 40 from dia_corte where ubicacion_id = :'t' and cuenta = '6951');
 select 'K2 un rango que termina antes del corte no devuelve nada, y el Estado de resultados de marzo de T dice mermas 0',
-  (select count(*) = 0 from retail.fn_asientos('2031-03-01', '2031-03-31') where ubicacion_id in (:'t', :'o'))
-  and (select coalesce(sum(mermas), 0) = 0 from retail.fn_estado_resultados('2031-03-01', '2031-03-31', :'t'));
+  (select count(*) = 0 from retail.fn_asientos(${fecha("03-01")}, ${fecha("03-31")}) where ubicacion_id in (:'t', :'o'))
+  and (select coalesce(sum(mermas), 0) = 0 from retail.fn_estado_resultados(${fecha("03-01")}, ${fecha("03-31")}, :'t'));
 select 'K3 la pestaña Pérdidas es inventario, no Finanzas: marzo de T sigue en S/ 250 (el corte no la toca)',
-  (select (j #>> '{perdido,soles}')::numeric = 250 from (select retail.fn_perdidas_resumen(:'t', '2031-03-01', '2031-03-31') as j) q);
-update retail.parametros_finanzas set inicio_finanzas = '2031-03-01' where id;
+  (select (j #>> '{perdido,soles}')::numeric = 250 from (select retail.fn_perdidas_resumen(:'t', ${fecha("03-01")}, ${fecha("03-31")}) as j) q);
+update retail.parametros_finanzas set inicio_finanzas = ${fecha("03-01")} where id;
 select 'K4 con Finanzas desde marzo, UNA respuesta otra vez: el 6951 de marzo de T es la pestaña (S/ 250), traslado incluido (S/ 25)',
-  (select coalesce(sum(debe), 0) = 250 from retail.fn_asientos('2031-03-01', '2031-03-31') where ubicacion_id = :'t' and cuenta = '6951')
-  and (select coalesce(sum(debe), 0) = 25 from retail.fn_asientos('2031-03-01', '2031-03-31') where ubicacion_id = :'t' and cuenta = '6951' and regla = 'merma_traslado');
+  (select coalesce(sum(debe), 0) = 250 from retail.fn_asientos(${fecha("03-01")}, ${fecha("03-31")}) where ubicacion_id = :'t' and cuenta = '6951')
+  and (select coalesce(sum(debe), 0) = 25 from retail.fn_asientos(${fecha("03-01")}, ${fecha("03-31")}) where ubicacion_id = :'t' and cuenta = '6951' and regla = 'merma_traslado');
 `;
 
 const CASOS_PERMISOS = `
 select 'P1 el líder ve el costo por prenda', (select bool_and((r.j ->> 've_costo')::boolean and x -> 'costo_unitario' <> 'null'::jsonb) from r, jsonb_array_elements(r.j -> 'hechos') x);
 select 'P1 y filtrada a una prenda sigue viendo sus soles (v1 en T: 3 prendas, S/ 120)',
   (select (j #>> '{perdido,unidades}')::int = 3 and (j #>> '{perdido,soles}')::numeric = 120
-     from (select retail.fn_perdidas_resumen(:'t', '2031-03-01', '2031-03-31', :'v1') as j) q);
+     from (select retail.fn_perdidas_resumen(:'t', ${fecha("03-01")}, ${fecha("03-31")}, :'v1') as j) q);
 ${cambiaA(MICAELA)}
 select 'P2 una integrante no ve las pérdidas de otra sede',
-  (select pg_temp.intento(format('select retail.fn_perdidas_resumen(%L, %L, %L)', :'t', '2031-03-01', '2031-03-31')) like '%permiso%');
-create temp table rm as select retail.fn_perdidas_resumen(:'tru', '2031-03-01', '2031-03-31') as j;
+  (select pg_temp.intento(format('select retail.fn_perdidas_resumen(%L, %L, %L)', :'t', ${fecha("03-01")}, ${fecha("03-31")})) like '%permiso%');
+create temp table rm as select retail.fn_perdidas_resumen(:'tru', ${fecha("03-01")}, ${fecha("03-31")}) as j;
 select 'P3 en su sede ve unidades y totales en soles (1 prenda, S/ 40), nunca el costo por prenda',
   (select not (j ->> 've_costo')::boolean and (j #>> '{perdido,unidades}')::int = 1 and (j #>> '{perdido,soles}')::numeric = 40 from rm)
   and (select count(*) = 1 and bool_and(x -> 'costo_unitario' = 'null'::jsonb) from rm, jsonb_array_elements(rm.j -> 'hechos') x);
 -- Filtrada a UNA prenda, «S/ total ÷ prendas» sería su costo: la base no le manda ningún soles (revisión adversarial).
-create temp table rmp as select retail.fn_perdidas_resumen(:'tru', '2031-03-01', '2031-03-31', :'v1') as j;
+create temp table rmp as select retail.fn_perdidas_resumen(:'tru', ${fecha("03-01")}, ${fecha("03-31")}, :'v1') as j;
 select 'P3 filtrada a una prenda, la integrante ve solo unidades: ningún soles (su total sería el costo de la prenda)',
   (select (j #>> '{perdido,unidades}')::int = 1 and j #> '{perdido,soles}' = 'null'::jsonb and j #> '{aparecio,soles}' = 'null'::jsonb from rmp)
   and (select count(*) >= 3 and bool_and(x -> 'soles' = 'null'::jsonb)
          from rmp, jsonb_array_elements((rmp.j -> 'por_razon') || (rmp.j -> 'por_categoria') || (rmp.j -> 'por_talla')) x);
 select 'P3 y filtrada a una zona vuelve a ver los totales en soles (una zona junta prendas distintas)',
   (select (j #>> '{perdido,soles}')::numeric = 40
-     from (select retail.fn_perdidas_resumen(:'tru', '2031-03-01', '2031-03-31', null, :'tru_sub') as j) q);
+     from (select retail.fn_perdidas_resumen(:'tru', ${fecha("03-01")}, ${fecha("03-31")}, null, :'tru_sub') as j) q);
 delete from retail.rol_modulos where modulo = 'movimientos' and rol_id = (select id from retail.roles where clave = 'integrante');
 select 'P4 sin el módulo Movimientos, nada',
-  (select pg_temp.intento(format('select retail.fn_perdidas_resumen(%L, %L, %L)', :'tru', '2031-03-01', '2031-03-31')) like '%Movimientos%');
+  (select pg_temp.intento(format('select retail.fn_perdidas_resumen(%L, %L, %L)', :'tru', ${fecha("03-01")}, ${fecha("03-31")})) like '%Movimientos%');
 reset role;
 select 'P5 anon no ejecuta la lectura; las piezas internas no son de nadie',
   not has_function_privilege('anon', 'retail.fn_perdidas_resumen(uuid, date, date, uuid, uuid)', 'execute')
@@ -567,18 +573,18 @@ create or replace function retail.fn_es_merma(p_tipo text, p_motivo text, p_cant
 $f$;
 create temp table guarda_libre as select pg_temp.intento(${dolar(GUARDA)}) as msg;
 select 'G1 con marzo abierto, la guarda deja pegar', (select msg = 'SIN_ERROR' from guarda_libre);
-insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PER'), '2031-03-01', 'ubicacion', :'t', 'cerrado', pg_temp.k('PC'));
+insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PER'), ${fecha("03-01")}, 'ubicacion', :'t', 'cerrado', pg_temp.k('PC'));
 insert into retail.periodo_cierres (id, periodo_id, mes, alcance, ubicacion_id, version, cerrado_por, huella, lineas, total_debe, total_haber)
-select pg_temp.k('PC'), pg_temp.k('PER'), '2031-03-01', 'ubicacion', :'t', 1, (select id from public.personas where auth_user_id = '${FELIPE}'), repeat('0', 64), 0, 0, 0;
+select pg_temp.k('PC'), pg_temp.k('PER'), ${fecha("03-01")}, 'ubicacion', :'t', 1, (select id from public.personas where auth_user_id = '${FELIPE}'), repeat('0', 64), 0, 0, 0;
 -- Febrero de T también cerrado, pero nada de febrero cambia (su merma ya era merma): no se pide reabrirlo.
-insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PERF'), '2031-02-01', 'ubicacion', :'t', 'cerrado', pg_temp.k('PCF'));
+insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PERF'), ${fecha("02-01")}, 'ubicacion', :'t', 'cerrado', pg_temp.k('PCF'));
 insert into retail.periodo_cierres (id, periodo_id, mes, alcance, ubicacion_id, version, cerrado_por, huella, lineas, total_debe, total_haber)
-select pg_temp.k('PCF'), pg_temp.k('PERF'), '2031-02-01', 'ubicacion', :'t', 1, (select id from public.personas where auth_user_id = '${FELIPE}'), repeat('0', 64), 0, 0, 0;
+select pg_temp.k('PCF'), pg_temp.k('PERF'), ${fecha("02-01")}, 'ubicacion', :'t', 1, (select id from public.personas where auth_user_id = '${FELIPE}'), repeat('0', 64), 0, 0, 0;
 create temp table guarda_cerrada as select pg_temp.intento(${dolar(GUARDA)}) as msg;
 select 'G2 con marzo de T CERRADO y movimientos que cambian de clase, la migración aborta y nombra el mes',
-  (select msg like '%meses ya CERRADOS%' and msg like '%2031-03 Tienda Pérdidas T%' from guarda_cerrada);
+  (select msg like '%meses ya CERRADOS%' and msg like '%' || :'anio_escena' || '-03 Tienda Pérdidas T%' from guarda_cerrada);
 select 'G2 y nombra SOLO los meses que cambian: febrero de T, cerrado y sin cambios, no se pide reabrir',
-  (select msg not like '%2031-02%' from guarda_cerrada);
+  (select msg not like '%' || :'anio_escena' || '-02%' from guarda_cerrada);
 `;
 
 // G3 · La otra mitad de la guarda: un mes cerrado donde NINGÚN movimiento cambia de clase, pero un traslado cerrado ahí tuvo
@@ -589,12 +595,12 @@ create or replace function retail.fn_es_merma(p_tipo text, p_motivo text, p_cant
   select (p_tipo = 'ajuste' and p_cantidad < 0 and p_motivo in ('merma', 'conteo', 'conteo_fisico'))
       or (p_tipo = 'salida' and p_motivo in ('cuarentena_se_boto', 'cuarentena_donada'));
 $f$;
-insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PERO'), '2031-03-01', 'ubicacion', :'o', 'cerrado', pg_temp.k('PCO'));
+insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PERO'), ${fecha("03-01")}, 'ubicacion', :'o', 'cerrado', pg_temp.k('PCO'));
 insert into retail.periodo_cierres (id, periodo_id, mes, alcance, ubicacion_id, version, cerrado_por, huella, lineas, total_debe, total_haber)
-select pg_temp.k('PCO'), pg_temp.k('PERO'), '2031-03-01', 'ubicacion', :'o', 1, (select id from public.personas where auth_user_id = '${FELIPE}'), repeat('0', 64), 0, 0, 0;
+select pg_temp.k('PCO'), pg_temp.k('PERO'), ${fecha("03-01")}, 'ubicacion', :'o', 1, (select id from public.personas where auth_user_id = '${FELIPE}'), repeat('0', 64), 0, 0, 0;
 create temp table guarda_traslado as select pg_temp.intento(${dolar(GUARDA)}) as msg;
 select 'G3 con marzo de O cerrado y SOLO un traslado con faltante (ningún movimiento cambia), la migración aborta y nombra ese mes',
-  (select msg like 'Hay 0 movimientos y 1 líneas de traslado%' and msg like '%2031-03 Tienda Pérdidas O%' and msg not like '%Tienda Pérdidas T%' from guarda_traslado);
+  (select msg like 'Hay 0 movimientos y 1 líneas de traslado%' and msg like '%' || :'anio_escena' || '-03 Tienda Pérdidas O%' and msg not like '%Tienda Pérdidas T%' from guarda_traslado);
 `;
 function dolar(sql) {
   return `$GUARDA$${sql}$GUARDA$`;
@@ -605,7 +611,7 @@ function dolar(sql) {
 //   La prueba lee el ARCHIVO de la migración, no una copia: lo que se pega es lo que se prueba. En el CI la migración ya está
 //   aplicada, así que el «antes» se arma ejecutando su propio bloque «DESHACER (DOWN)» (que así queda probado y no se pudre)
 //   y el «después» volviéndola a pegar. Todo vive en la transacción de la escena, con ROLLBACK.
-//   Datos: las pérdidas de la escena de marzo de 2031 (conteo, resta a mano, dañada botada, traslado con faltante y venta
+//   Datos: las pérdidas de la escena de marzo (conteo, resta a mano, dañada botada, traslado con faltante y venta
 //   anulada no vendible: las cinco reglas) más una diferencia de caja de S/ 5 (6599) y un redondeo de S/ 0.08 (6598), que
 //   empiezan igual que la 659 y NO son mermas.
 // ============================================================================================================================
@@ -627,8 +633,8 @@ const ASIENTOS_6951 = `pg_get_functiondef('retail.fn_asientos(date, date, uuid)'
 const ER_6951 = `pg_get_functiondef('retail.fn_estado_resultados(date, date, uuid)'::regprocedure)`;
 /** Una foto del diario y del Estado de resultados de marzo, y de cómo están escritas las dos funciones. */
 const FOTO_6951 = (n) => `
-create temp table dia_${n} as select * from retail.fn_asientos('2031-03-01', '2031-03-31');
-create temp table er_${n} as select to_jsonb(e) as j from retail.fn_estado_resultados('2031-03-01', '2031-03-31') e;
+create temp table dia_${n} as select * from retail.fn_asientos(${fecha("03-01")}, ${fecha("03-31")});
+create temp table er_${n} as select to_jsonb(e) as j from retail.fn_estado_resultados(${fecha("03-01")}, ${fecha("03-31")}) e;
 -- detalle_mermas va por monto, sin desempate: dos reglas con el mismo monto salen en cualquier orden. Se comparan cifras, no ese orden.
 update er_${n} set j = jsonb_set(j, '{detalle_mermas}', (select coalesce(jsonb_agg(e order by e ->> 'regla'), '[]'::jsonb) from jsonb_array_elements(j -> 'detalle_mermas') e));
 insert into huellas select '${n}', md5(${ASIENTOS_6951}), md5(${ER_6951});
@@ -639,11 +645,11 @@ const DEVUELVE_SESION_6951 = `select set_config('search_path', :'sp', true), set
 const OTRAS_659 = `
 -- Una dañada botada con costo (merma_cuarentena: la de la escena no tiene costo y no asienta), para que estén las cinco reglas.
 insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo, created_at)
-values (:'v1', :'t', :'cua', 'salida', 1, 'cuarentena_se_boto', '2031-03-27 12:00-05');
+values (:'v1', :'t', :'cua', 'salida', 1, 'cuarentena_se_boto', ${hora("03-27 12:00")});
 -- Cuentas que empiezan igual que la 659 y no son mermas: una caja que faltó S/ 5 al cerrar (6599) y una venta con S/ 0.08 de redondeo (6598).
 insert into retail.cajas (id, ubicacion_id, estado, monto_apertura, monto_apertura_esperado, abierta_en, cerrada_en, monto_cierre_sistema, monto_cierre_real, diferencia, monto_fondo)
-values (pg_temp.k('CJ'), :'t', 'cerrada', 100, 100, '2031-03-25 09:00-05', '2031-03-25 20:00-05', 500, 495, -5, 100);
-insert into retail.ventas (id, ubicacion_id, estado, created_at) values (pg_temp.k('RV'), :'t', 'completada', '2031-03-26 12:00-05');
+values (pg_temp.k('CJ'), :'t', 'cerrada', 100, 100, ${hora("03-25 09:00")}, ${hora("03-25 20:00")}, 500, 495, -5, 100);
+insert into retail.ventas (id, ubicacion_id, estado, created_at) values (pg_temp.k('RV'), :'t', 'completada', ${hora("03-26 12:00")});
 insert into retail.venta_items (id, venta_id, variante_id, cantidad, precio_unitario, costo_unitario) values (pg_temp.k('RVi'), pg_temp.k('RV'), :'v1', 1, 100, 40);
 insert into retail.venta_pagos (venta_id, metodo, monto) values (pg_temp.k('RV'), 'efectivo', 99.92), (pg_temp.k('RV'), 'redondeo', 0.08);
 `;
@@ -715,14 +721,15 @@ insert into huellas select 'otra_vez', md5(${ASIENTOS_6951}), md5(${ER_6951});
 ${DEVUELVE_SESION_6951}`;
 
 // MG · el candado de mes cerrado. Un mes cerrado nunca cambia: con uno cerrado, la migración aborta sin tocar nada.
+// `mes` va escrito en SQL: `fecha("03-01")`.
 const cierreDe = (clave, mes, alcance, ubic) => `
-insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PER${clave}'), '${mes}', '${alcance}', ${ubic}, 'cerrado', pg_temp.k('PC${clave}'));
+insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PER${clave}'), ${mes}, '${alcance}', ${ubic}, 'cerrado', pg_temp.k('PC${clave}'));
 insert into retail.periodo_cierres (id, periodo_id, mes, alcance, ubicacion_id, version, cerrado_por, huella, lineas, total_debe, total_haber)
-select pg_temp.k('PC${clave}'), pg_temp.k('PER${clave}'), '${mes}', '${alcance}', ${ubic}, 1, (select id from public.personas where auth_user_id = '${FELIPE}'), repeat('0', 64), 0, 0, 0;
+select pg_temp.k('PC${clave}'), pg_temp.k('PER${clave}'), ${mes}, '${alcance}', ${ubic}, 1, (select id from public.personas where auth_user_id = '${FELIPE}'), repeat('0', 64), 0, 0, 0;
 `;
 const CASOS_6951_GUARDA_A = `
 -- [A] Así llega al CI: la migración YA aplicada. Después se cierra marzo de T (con la 6951 en su foto).
-${cierreDe("6A", "2031-03-01", "ubicacion", ":'t'")}
+${cierreDe("6A", fecha("03-01"), "ubicacion", ":'t'")}
 create temp table g_repegar as select pg_temp.intento(${entre(MIGRACION_6951, "MIGRA")}) as msg;
 create temp table g_deshacer as select pg_temp.intento(${entre(DESHACER_6951, "ABAJO")}) as msg;
 ${DEVUELVE_SESION_6951}
@@ -737,12 +744,12 @@ const CASOS_6951_GUARDA_B = `
 -- [B] Como está HOY en producción: sin la migración (se deshace y se borra la cuenta). Un mes de T y de la empresa, cerrados.
 ${DESHACER_6951}
 delete from retail.cuentas where codigo = '6951';
-${cierreDe("6B", "2031-03-01", "ubicacion", ":'t'")}
-${cierreDe("6C", "2031-02-01", "empresa", "null")}
+${cierreDe("6B", fecha("03-01"), "ubicacion", ":'t'")}
+${cierreDe("6C", fecha("02-01"), "empresa", "null")}
 create temp table g_aborta as select pg_temp.intento(${entre(MIGRACION_6951, "MIGRA")}) as msg;
 ${DEVUELVE_SESION_6951}
 select 'MG3 con meses CERRADOS la migración ABORTA y nombra cada uno (la sede y la empresa)',
-  (select msg like 'Hay meses ya CERRADOS (%' and msg like '%2031-03 Tienda Pérdidas T%' and msg like '%2031-02 de la empresa%' from g_aborta);
+  (select msg like 'Hay meses ya CERRADOS (%' and msg like '%' || :'anio_escena' || '-03 Tienda Pérdidas T%' and msg like '%' || :'anio_escena' || '-02 de la empresa%' from g_aborta);
 select 'MG4 y no deja NADA hecho: la 6951 no entró al plan y fn_asientos y el Estado de resultados siguen en la 659',
   not exists (select 1 from retail.cuentas where codigo = '6951')
   and position($q$'659'$q$ in ${ASIENTOS_6951}) > 0 and position($q$'6951'$q$ in ${ASIENTOS_6951}) = 0
@@ -752,7 +759,7 @@ const CASOS_6951_GUARDA_C = `
 -- [C] Sin la migración y con un mes que se REABRIÓ (ya no está cerrado): no hay nada congelado que proteger; pega.
 ${DESHACER_6951}
 delete from retail.cuentas where codigo = '6951';
-insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PER6D'), '2031-03-01', 'ubicacion', :'t', 'reabierto', null);
+insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PER6D'), ${fecha("03-01")}, 'ubicacion', :'t', 'reabierto', null);
 create temp table g_reabierto as select pg_temp.intento(${entre(MIGRACION_6951, "MIGRA")}) as msg;
 ${DEVUELVE_SESION_6951}
 select 'MG5 con un mes REABIERTO (no cerrado) la migración pega sin problema y deja la 6951 en el plan',
@@ -767,11 +774,11 @@ select 'MG6 si el texto de fn_asientos cambió y ya no trae lo esperado, el reem
 // al revés, o la foto de un cierre viejo se mire): el Estado de resultados la cuenta como merma y el detalle suma el total,
 // porque manda la SECCIÓN «mermas» y no un código escrito a mano.
 const CASOS_6951_LECTURA = `
-${cierreDe("6E", "2031-02-01", "ubicacion", ":'t'")}
+${cierreDe("6E", fecha("02-01"), "ubicacion", ":'t'")}
 insert into retail.diario_cerrado (cierre_id, n, fecha, ubicacion_id, asiento, regla, cuenta, debe, haber, origen_tabla, origen_id, glosa) values
-  (pg_temp.k('PC6E'), 1, '2031-02-10', :'t', 'merma:viejo', 'merma_merma', '659', 12, 0, 'movimientos', gen_random_uuid(), 'Merma al costo de ese día'),
-  (pg_temp.k('PC6E'), 2, '2031-02-10', :'t', 'merma:viejo', 'merma_merma', '201', 0, 12, 'movimientos', gen_random_uuid(), 'Sale la mercadería');
-create temp table er_feb as select * from retail.fn_estado_resultados('2031-02-01', '2031-02-28', :'t');
+  (pg_temp.k('PC6E'), 1, ${fecha("02-10")}, :'t', 'merma:viejo', 'merma_merma', '659', 12, 0, 'movimientos', gen_random_uuid(), 'Merma al costo de ese día'),
+  (pg_temp.k('PC6E'), 2, ${fecha("02-10")}, :'t', 'merma:viejo', 'merma_merma', '201', 0, 12, 'movimientos', gen_random_uuid(), 'Sale la mercadería');
+create temp table er_feb as select * from retail.fn_estado_resultados(${fecha("02-01")}, ${fecha("03-01")} - 1, :'t');
 select 'MG7 un mes cerrado con la 659 congelada se sigue leyendo: sus mermas cuentan (S/ 12) y el detalle por regla las suma',
   (select mermas = 12 and (select coalesce(sum((x ->> 'monto')::numeric), 0) from jsonb_array_elements(detalle_mermas) x) = 12 from er_feb)
   and (select (detalle_mermas -> 0 ->> 'regla') = 'merma_merma' from er_feb);
@@ -786,8 +793,9 @@ select 'MG7 un mes cerrado con la 659 congelada se sigue leyendo: sus mermas cue
 //     tablas, la 2 queda en cola hasta que la 1 termina (≥ 1 s); con el de antes (solo `periodos`) terminaba en milisegundos.
 const CIERRE_A_MEDIAS = `
 begin;
+${anioEscena(5)}
 insert into retail.diario_cerrado (cierre_id, n, fecha, asiento, regla, cuenta, debe, haber)
-values (gen_random_uuid(), 1, '2031-03-05', 'cierre:a_medias', 'venta', (select codigo from retail.cuentas order by codigo limit 1), 1, 0);
+values (gen_random_uuid(), 1, ${fecha("03-05")}, 'cierre:a_medias', 'venta', (select codigo from retail.cuentas order by codigo limit 1), 1, 0);
 do $sostiene$
 declare
   i integer := 0;

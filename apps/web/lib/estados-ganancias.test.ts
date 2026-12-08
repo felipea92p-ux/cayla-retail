@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { informeDeGanancias, lecturaDeGanancias, montosDeGanancias, partesDeGanancias } from "./estados-ganancias";
-import { anchoEnElInforme } from "./estados-informe";
+import { anchoEnElInforme, pesoContra } from "./estados-informe";
 import { chipContraAnterior, textoDeVerMas } from "./estados-partes";
 import { franjaDelPeriodo, geometriaDeLinea } from "./estados-linea";
 import { periodoDe } from "./estados-periodo";
 import { solesCentimos, soles as solesEntero } from "./flujo-caja-reglas";
-import type { FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
 
 const HOY = "2026-11-05";
 const fila = (o: Partial<FilaER> = {}): FilaER => ({
@@ -59,8 +59,8 @@ describe("lo que falta del mes en curso (tarea 150)", () => {
 describe("los montos siempre suman", () => {
   it("lo vendido menos los cuatro gastos da la ganancia", () => {
     const m = montosDeGanancias(fila());
-    expect(m).toEqual({ ventas: 10000, igv: null, claure: null, mercaderia: 4150, sueldos: 2000, local: 800, otros: 500, resultado: 2550 });
-    expect(m.ventas - m.mercaderia - m.sueldos - m.local - m.otros).toBe(m.resultado);
+    expect(m).toEqual({ ventas: 10000, igv: null, claure: null, mercaderia: 4150, sobrantes: 0, sueldos: 2000, local: 800, otros: 500, resultado: 2550 });
+    expect(m.ventas - m.mercaderia - m.sobrantes - m.sueldos - m.local - m.otros).toBe(m.resultado);
   });
 
   it("lo que no se nombra cae en otros gastos y sigue sumando", () => {
@@ -88,6 +88,34 @@ describe("los montos siempre suman", () => {
     const f = fila({ ventas: 5000, resultado: -2450 });
     const inf = informeDeGanancias({ fila: f, partes: partesDeGanancias(params(f)), comparadas: [], etiquetaActual: "Oct" });
     expect(inf.filas.at(-1)).toMatchObject({ nombre: "Perdiste", tono: "mal", peso: "−49 %" });
+  });
+
+  // Cifras inventadas: se vendió 19,420 y se perdió 14.50, menos de medio punto. Redondeado, la fila decía «−0 %» junto a una pérdida en rojo
+  // (Felipe 2026-12-07). El nombre y el rojo ya dicen que es pérdida: «menos de 1 %» va sin «−».
+  it("una pérdida chica pesa «menos de 1 %», no «−0 %», en la fila y en su tarjeta", () => {
+    const f = fila({ ventas: 19_420, resultado: -14.5 });
+    const partes = partesDeGanancias(params(f));
+    const inf = informeDeGanancias({ fila: f, partes, comparadas: [], etiquetaActual: "Oct" });
+    expect(inf.filas.at(-1)).toMatchObject({ nombre: "Perdiste", tono: "mal", peso: "menos de 1 %" });
+    expect(partes.find((x) => x.clave === "resultado")).toMatchObject({ nombre: "Perdiste", sub: "menos de 1 % de lo vendido" });
+  });
+});
+
+// El peso de una fila contra lo vendido (Ganancias) o contra lo que tienes (Balance).
+describe("el peso de cada fila", () => {
+  it("lo que redondea a cero sin serlo pesa «menos de 1 %»; un cero de verdad, «0 %»", () => {
+    expect(pesoContra(40, 10_000)).toBe("menos de 1 %");
+    expect(pesoContra(-40, 10_000)).toBe("menos de 1 %");
+    expect(pesoContra(0, 10_000)).toBe("0 %");
+    // Medio punto ya redondea a 1.
+    expect(pesoContra(60, 10_000)).toBe("1 %");
+    expect(pesoContra(40, 0)).toBeNull();
+  });
+
+  it("con signo, una pérdida lleva su «−», salvo «menos de 1 %», que no es un número", () => {
+    expect(pesoContra(-2450, 5000, { conSigno: true })).toBe("−49 %");
+    expect(pesoContra(2450, 5000, { conSigno: true })).toBe("49 %");
+    expect(pesoContra(-40, 10_000, { conSigno: true })).toBe("menos de 1 %");
   });
 });
 
@@ -285,6 +313,53 @@ describe("las cinco partes", () => {
   });
 });
 
+// La 6959 entra con haber: −900 son prendas que aparecieron por S/ 900 al costo de ese día. La base las resta de los gastos y el resultado sube; el margen de las prendas no cambia
+// (Felipe 2026-12-07: «junto al margen», no dentro de él ni de «Otros gastos»).
+describe("las prendas que aparecieron", () => {
+  const SOBRANTE = { cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -900 };
+  const conSobrantes = (o: Partial<FilaER> = {}) => fila({ detalleGastos: [...fila().detalleGastos, SOBRANTE], resultado: 3450, ...o });
+
+  it("los montos siguen sumando: los sobrantes restan en negativo, como la 6959, y no tocan «Otros gastos»", () => {
+    const m = montosDeGanancias(conSobrantes());
+    expect(m).toMatchObject({ mercaderia: 4150, sobrantes: -900, otros: 500, resultado: 3450 });
+    expect(m.ventas - m.mercaderia - m.sobrantes - m.sueldos - m.local - m.otros).toBe(m.resultado);
+  });
+
+  it("en el informe van justo debajo de «Te queda de las prendas», que sigue siendo el margen de la base, y suman", () => {
+    const f = conSobrantes();
+    const inf = informeDeGanancias({ fila: f, partes: partesDeGanancias(params(f, [{ etiqueta: "Sep", fila: fila() }])), comparadas: [{ etiqueta: "Sep", fila: fila() }], etiquetaActual: "Oct" });
+    expect(inf.filas.map((x) => x.clave)).toEqual(["ventas", "mercaderia", "bruta", "sobrantes", "sueldos", "local", "otros", "resultado"]);
+    const fil = (clave: string) => inf.filas.find((x) => x.clave === clave)!;
+    expect(fil("bruta").valores).toEqual([5850, 5850]);
+    expect(fil("sobrantes")).toMatchObject({ nombre: "Prendas que aparecieron", contable: "Sobrantes de inventario", tipo: "linea", peso: "9 %" });
+    expect(fil("sobrantes").resta).toBeFalsy();
+    // El mes sin sobrantes va en cero, no en «−0».
+    expect(fil("sobrantes").valores).toEqual([0, 900]);
+    const ahora = (clave: string) => fil(clave).valores.at(-1)!;
+    expect(ahora("bruta") + ahora("sobrantes") - ahora("sueldos") - ahora("local") - ahora("otros")).toBe(ahora("resultado"));
+  });
+
+  it("tienen su tarjeta junto a la mercadería: suma, se pinta como lo que es y no entra a la barra", () => {
+    const p = partesDeGanancias(params(conSobrantes()));
+    expect(p.map((x) => x.clave)).toEqual(["mercaderia", "sobrantes", "sueldos", "local", "otros", "resultado"]);
+    expect(p.find((x) => x.clave === "sobrantes")).toMatchObject({ nombre: "Prendas que aparecieron", enBarra: 0, texto: `+${solesCentimos(900)}`, tono: "bien", cifra: 900, sub: "9 % de lo vendido" });
+    expect(p.find((x) => x.clave === "otros")).toMatchObject({ nombre: "Otros gastos", cifra: 500 });
+  });
+
+  // Felipe 2026-12-07: no se repiten cada mes; contadas, la cifra saldría más baja que la de un mes normal.
+  it("cuánto hacía falta vender para no perder no las cuenta: dice lo mismo que el mes sin ellas", () => {
+    // 3,300 de gastos de verdad y 850 de margen. Las 900 que aparecieron dejan la pérdida en 1,550, pero hacía falta vender lo mismo.
+    const perdida = { ventas: 5000, costo: 4000, fletes: 100, mermas: 50, margen: 850 };
+    const conEllas = conSobrantes({ ...perdida, gastos: 2400, resultado: -1550 });
+    const sinEllas = fila({ ...perdida, gastos: 3300, resultado: -2450 });
+    const nota = lecturaDeGanancias(conEllas, null, OCT).nota;
+    expect(nota).toBe(lecturaDeGanancias(sinEllas, null, OCT).nota);
+    expect(nota).toContain(`unos ${solesEntero(19_500)} y`);
+    // Es la misma regla del Resumen y de «¿Qué pasa si…?», dicha a la centena de arriba y sin céntimos.
+    expect(nota).toContain(`unos ${solesEntero(centenaQueAlcanza(puntoDeEquilibrio(conEllas)!.ventas))} y`);
+  });
+});
+
 describe("lo que dice la pantalla", () => {
   it("una ganancia", () => {
     const l = lecturaDeGanancias(fila(), fila({ resultado: 2000 }), OCT);
@@ -295,6 +370,17 @@ describe("lo que dice la pantalla", () => {
   it("una pérdida", () => {
     const l = lecturaDeGanancias(fila({ resultado: -500 }), null, OCT);
     expect(l).toMatchObject({ valor: -500, mal: true, frase: `Perdiste en octubre: por cada ${solesEntero(100)} que vendiste, faltaron ${solesEntero(5)}.`, chip: null });
+  });
+
+  // Cifras inventadas: se vendió 19,420 y se perdió 14.50. Al sol, «faltaron S/ 0» negaba la pérdida que la cifra muestra en rojo (Felipe 2026-12-07).
+  it("una pérdida chica dice que faltó menos de S/ 1, no «S/ 0»", () => {
+    const chica = fila({ ventas: 19_420, resultado: -14.5 });
+    expect(lecturaDeGanancias(chica, null, OCT).frase).toBe(`Perdiste en octubre: por cada ${solesEntero(100)} que vendiste, faltaron menos de ${solesEntero(1)}.`);
+    expect(lecturaDeGanancias(chica, null, periodoDe("2026-11-01", HOY, HOY)).frase).toContain(`faltan menos de ${solesEntero(1)}. Las ventas llevan`);
+  });
+
+  it("una ganancia chica dice «menos del 1 %», no «el 0 %»", () => {
+    expect(lecturaDeGanancias(fila({ ventas: 19_420, resultado: 14.5 }), null, OCT).frase).toBe("Ganaste en octubre: te quedó menos del 1 % de lo que vendiste.");
   });
 
   it("una pérdida mayor que lo vendido se sigue diciendo en solesCentimos, sin un porcentaje raro", () => {
@@ -335,7 +421,12 @@ describe("lo que dice la pantalla", () => {
 describe("la razón de la cifra", () => {
   const nota = (f: FilaER, a: FilaER | null) => lecturaDeGanancias(f, a, OCT).nota;
   it("cuánto hacía falta para no perder", () => {
-    expect(nota(fila({ ventas: 5000, costo: 2500, fletes: 0, mermas: 0, resultado: -300 }), null)).toBe(`Para no perder hacía falta vender unos ${solesCentimos(5600)} y vendiste ${solesCentimos(5000)}, sin IGV.`);
+    expect(nota(fila({ ventas: 5000, costo: 2500, fletes: 0, mermas: 0, resultado: -300 }), null)).toBe(`Para no perder hacía falta vender unos ${solesEntero(5600)} y vendiste ${solesCentimos(5000)}, sin IGV.`);
+  });
+  // Felipe 2026-12-07 («Sí, hazlo aquí»): a la centena de arriba, como la tarjeta de cada sede, y sin céntimos, porque es «unos».
+  it("un mes que pierde por poco no dice que hacía falta vender menos de lo que vendió", () => {
+    // Hacían falta 19,449 y se vendieron 19,420. A la centena más cercana decía «unos S/ 19,400.00»: menos de lo vendido, y se perdió igual.
+    expect(nota(fila({ ventas: 19_420, costo: 9_710, fletes: 0, mermas: 0, resultado: -14.5 }), null)).toBe(`Para no perder hacía falta vender unos ${solesEntero(19_500)} y vendiste ${solesCentimos(19_420)}, sin IGV.`);
   });
   it("cuando la mercadería ya se comió lo vendido", () => {
     expect(nota(fila({ ventas: 1000, costo: 1200, fletes: 0, mermas: 0, resultado: -1800 }), null)).toBe(`Lo que costó la mercadería ya pasa lo que vendiste: ${solesCentimos(1200)} contra ${solesCentimos(1000)}, sin IGV.`);
@@ -354,15 +445,15 @@ describe("la razón de la cifra", () => {
   });
 
   it("Trujillo: unos S/ 105,400 junto a lo vendido con IGV", () => {
-    expect(nota(fila({ ...TRUJILLO, igvCobrado: 13_500, claureSinIgv: 0 }), null)).toBe(`Para no perder hacía falta vender unos ${solesCentimos(105_400)} y vendiste ${solesCentimos(88_500)}, con IGV.`);
+    expect(nota(fila({ ...TRUJILLO, igvCobrado: 13_500, claureSinIgv: 0 }), null)).toBe(`Para no perder hacía falta vender unos ${solesEntero(105_400)} y vendiste ${solesCentimos(88_500)}, con IGV.`);
   });
   it("Tienda LIM: lo de CAYLA con IGV y dice que no incluye a CLAURE", () => {
     const n = nota(fila({ unidad: "tienda", ventas: 1_000, costo: 500, fletes: 0, mermas: 0, planilla: 1_000, depreciacion: 0, gastos: 1_000, detalleGastos: [], resultado: -500, igvCobrado: 270, claureSinIgv: 500 }), null);
-    expect(n).toBe(`Para no perder hacía falta vender unos ${solesCentimos(2_400)} y vendiste ${solesCentimos(1_180)}, con IGV y sin lo de CLAURE.`);
+    expect(n).toBe(`Para no perder hacía falta vender unos ${solesEntero(2_400)} y vendiste ${solesCentimos(1_180)}, con IGV y sin lo de CLAURE.`);
   });
   it("mes en curso: la cifra del mes entero va con lo que lleva, con IGV", () => {
     const f = fila({ ...TRUJILLO, igvCobrado: 13_500, claureSinIgv: 0 });
-    expect(lecturaDeGanancias(f, null, periodoDe("2026-11-01", HOY, HOY), 105_400).nota).toBe(`Para cubrir el mes entero hacen falta unos ${solesCentimos(105_400)} y llevas ${solesCentimos(88_500)}, con IGV.`);
+    expect(lecturaDeGanancias(f, null, periodoDe("2026-11-01", HOY, HOY), 105_400).nota).toBe(`Para cubrir el mes entero hacen falta unos ${solesEntero(105_400)} y llevas ${solesCentimos(88_500)}, con IGV.`);
     expect(lecturaDeGanancias(f, null, periodoDe("2026-11-01", HOY, HOY), null).nota).toBe(`Llevas ${solesCentimos(88_500)}, con IGV, en lo que va del mes.`);
   });
   it("ventas contra mercadería", () => {

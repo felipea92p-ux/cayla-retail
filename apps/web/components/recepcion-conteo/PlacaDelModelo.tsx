@@ -66,7 +66,7 @@ export function PlacaDelModelo({
   crearEsElBoton = false,
   pasos,
   pasoAbierto = null,
-  navegacion = null,
+  navegacionDelPaso: navegacion = null,
   siguienteNegro = false,
   onCambiarPaso,
   onAnterior,
@@ -135,8 +135,8 @@ export function PlacaDelModelo({
   pasos?: readonly PasoDelModelo[] | null;
   /** El paso que se ve abierto: el que toca, o el que la persona eligió mirar (contando, o con la flecha de volver). */
   pasoAbierto?: ClavePaso | null;
-  /** La flecha de volver y «Siguiente» del paso abierto (`navegacionDelPaso`). */
-  navegacion?: NavegacionDelPaso | null;
+  /** La flecha de volver y «Siguiente» del paso abierto (`navegacionDelPaso`). No es la `navegacion` de un cajón que pasa de registro (ADR-0736). */
+  navegacionDelPaso?: NavegacionDelPaso | null;
   /** «Siguiente» es el botón negro de la pantalla (con algo contado, o de vuelta en un paso hecho); si no, va en gris. */
   siguienteNegro?: boolean;
   /** «Cambiar» en un paso hecho (lo contado, las tallas). */

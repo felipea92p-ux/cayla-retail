@@ -480,11 +480,16 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   terminadas, fotos con UNA consulta, nombres por `fn_nombres_personas`, vacíos aparte (ADR-0172)—, `getPedidosPorAtender`,
   `getCodigosDeSede` (código TRU/LIM/AQP del nombre, el Taller entero; `getUbicaciones`) y `getEnviosDeLaSede` (`cache()`:
   `getPedidosEntreSedes` = RPC `fn_pedidos_entre_sedes`, `getPedidosConCliente` = RPC `fn_pedidos_con_cliente`, `juntarPedidos`,
-  `getParaEnviar` = RPC `fn_para_enviar`, `agruparPorDestino`)). **Reglas puras:** `lib/traslados-pases-reglas.ts` (qué dice cada pase:
+  `getParaEnviar` = RPC `fn_para_enviar`, `agruparPorDestino`), y la arma con `componerBilletera`). **Reglas puras:**
+  `lib/traslados-billetera-reglas.ts` (la billetera: `componerBilletera` —pases en su pestaña, orden de `ordenarBilletera`, cuentas y
+  anillo— y, al sellar un pase, `cajaAlSellar`/`pedidoAlSellar`/`billeteraAlSellar`: el pase sellado entra a la billetera con esas mismas
+  reglas hasta que llega la página nueva, ADR-0355 act. 2026-12-07), `lib/traslados-pases-reglas.ts` (qué dice cada pase:
   tono, pestaña, nombre, campos a ciegas con `esCiego`, botón, sello, anillo `anilloDelDia`/`hechasHoy`, `paseInicial`, `vecinosEnPestana`;
-  se apoya en `situacionTraslado`/`ordenarTraslados` de `lib/traslados-reglas.ts`), `lib/traslados-pedidos-pases-reglas.ts` (los pedidos y
-  «Para enviar» como pases: `pestanaDelPedido`, `vistaDelPedido`, `vistaParaEnviar`, `pedidoPorHacer` = lo que cuenta `contarTePiden`) y
-  `lib/traslados-reverso-reglas.ts` (`modoDelReverso`, `faltaQue`, `selloAlConfirmar`, la guía de foco del reverso).
+  la caja como la deja lo que se hizo, `trasladoTrasDesenlace`/`paseAlSellar`; se apoya en `situacionTraslado`/`ordenarTraslados` de
+  `lib/traslados-reglas.ts`), `lib/traslados-pedidos-pases-reglas.ts` (los pedidos y «Para enviar» como pases: `pestanaDelPedido`,
+  `vistaDelPedido`, `vistaParaEnviar`, `pedidoPorHacer` = lo que cuenta `contarTePiden`; al responder, `pedidoTrasRespuesta` y
+  `selloDeLaRespuesta`; `esDireccionDePase`, lo que `[id]/page.tsx` deja pasar sin 404) y `lib/traslados-reverso-reglas.ts`
+  (`modoDelReverso`, `faltaQue`, la guía de foco del reverso).
   **Componentes** (`components/traslados-pases/`): `Billetera.tsx` (pestañas, anillo, buscador con `coincideBusqueda`, pila de
   `MiniPase.tsx`, ← →), `PaseTraslado.tsx` (el escenario que gira, `usePase()` = `girar`/`sellar`; «Lo siguiente» en el frente),
   `PaseFrente.tsx` (+ `LetrasQueGiran`, `LineaViaje`, `SelloPase`, `TrasladoMiniaturas`), `ReversoPase.tsx` + `useRecepcion.ts`.
@@ -2111,7 +2116,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   todo el IGV de las ventas se resta siempre, porque es de SUNAT. `fn_igv_de_las_ventas` → `lib/igv-ventas.ts` (`conIgvDeLasVentasDe`) → `lib/igv-ventas-reglas.ts` (`conIgvDeLasVentas`, `FilaER.igvCobrado`)
   solo PRESENTAN lo cobrado en `/finanzas/reportes`: «Cobraste» → «IGV de tus ventas · es de SUNAT» → «Lo que vendiste» en el informe (`lib/estados-ganancias.ts`) y en la cascada (`lib/ganamos-reglas.ts`,
   tramo `subtotal` de `filasDeTramos`). Sin la lectura no se dibujan esas filas. `decir_igv_del_mes`, `fn_igv_de_gestion` y (vacía) `retail.igv_del_mes` se retiraron; `lib/igv-ventas-uso.test.ts`
-  falla si la renta, el contador, el Balance, Patrimonio o el Flujo leen esta capa.
+  falla si la renta, el contador, el Balance, Patrimonio o las cifras del Flujo leen esta capa; la página del Flujo la lee solo para el último mes de «¿Y si…?», que dice
+  «cuánto hay que vender» con IGV (act. 2026-12-07).
   **El arranque resta el crédito (ADR-0620, 20261107035000, en producción):** dos filas en `saldos_iniciales` (4011 = 41,878.00 a favor, 50 = 201,758.78) y ninguna función cambia; el Balance pone la 4011 a favor en su grupo «Saldo a favor de IGV», fuera de plata y cobros. Pruebas: `pnpm pruebas:igv-ventas`, `pnpm pruebas:arranque-igv`.
 - **Finanzas F3–F10** (2026-09-25, ADR-0195, PR #396; detalle por fase en `docs/finanzas/fases/`). Todas las pantallas se
   arman con `components/finanzas/kit.tsx` + `app/estilos/finanzas.css`; permisos en la base con `fn_es_lider()` o
@@ -2270,7 +2276,9 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
       interna con su vuelta (`CampanasPanel.tsx`). El cuadre con Ventas: `CuadreVentas.tsx`, `lib/cuadre-ventas.ts` (`fn_cuadre_ventas_finanzas`, ADR-0609).
     - `/finanzas/reportes/flujo` Flujo de efectivo → `lib/estados-flujo.ts`, `CascadaDeColumnas.tsx`; en «Ver más», `components/finanzas/estados/PlataPanel.tsx` (`MasDelFlujo`), `lib/plata-reglas.ts` →
       `lib/flujo-caja.ts` (`fn_flujo_caja_real`, `fn_flujo_caja_proyeccion`); «¿Y si…?» es `EscenariosPanel.tsx` adentro (`escenarios`
-      redirige a `flujo#y-si`). Lo que el Flujo no cubre: `arranques` de `fn_flujo_caja_real` y `loQueNoCubre` (ADR-0609).
+      redirige a `flujo#y-si`), con el último mes de `lib/resultados.ts` y, para decir «cuánto hay que vender» con IGV, `lib/igv-ventas.ts` (`fn_igv_de_las_ventas`,
+      `fn_cuadre_ventas_finanzas`; ADR-0624, act. 2026-12-07). Arranca en la tienda de `?sede=` si es una de las suyas (`tiendaInicial`): el
+      aviso de una tienda que perdió la lleva (`hrefEscenarios`, ADR-0585). Lo que el Flujo no cubre: `arranques` de `fn_flujo_caja_real` y `loQueNoCubre` (ADR-0609).
     - `/finanzas/reportes/balance` Balance general → `lib/estados-balance.ts`, `TubosDelBalance.tsx`, `EcuacionDelBalance.tsx`; `components/finanzas/BalancePanel.tsx` (la vista cuando no cuadra y «Ver más»),
       `lib/vale-reglas.ts` → `lib/balance.ts` (`fn_balance_general`, `fn_conciliacion_contable`, `fn_balance_por_tienda`,
       `fn_saldos_iniciales`; los registra el líder con `registrar_saldo_inicial`). Tabla `saldos_iniciales`.

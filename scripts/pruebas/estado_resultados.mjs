@@ -26,8 +26,9 @@
  * LOS NÚMEROS ESPERADOS ESTÁN CALCULADOS A MANO (comentarios de cada escena), no salen de las funciones.
  *
  * CÓMO. Igual que `activos_y_gastos_fijos.mjs`: cada escena en su transacción con ROLLBACK (la base la comparten otras
- * sesiones), sesión simulada con `request.jwt.claim.sub`. El Estado de resultados se prueba en SEPTIEMBRE DE 2030, un mes
- * sin datos de nadie más; la planilla de Dynamic se simula con una vista y una `public.fn_es_admin_o_lider()` de ensayo.
+ * sesiones), sesión simulada con `request.jwt.claim.sub`. El Estado de resultados se prueba en SEPTIEMBRE de dentro de cuatro
+ * años (en 2026, el de 2030; `_escena_futura.mjs`), un mes sin datos de nadie más; la planilla de Dynamic se simula con una vista
+ * y una `public.fn_es_admin_o_lider()` de ensayo.
  *
  * USO
  *   pnpm pruebas:estado-resultados    → con las migraciones ya aplicadas en el local
@@ -35,6 +36,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { anioEscena, fecha, hora } from "./_escena_futura.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
@@ -88,6 +90,9 @@ function verificar(titulo, r, esperados) {
 const casosDe = (sql) => [...sql.matchAll(/^select '([^']+)',/gm)].map((m) => m[1]);
 
 const AYUDANTES = `
+-- La escena vive cuatro años adelante, contados desde hoy dentro de la transacción (en 2026, 2030). Con 2030 fijo, de agosto a
+-- octubre de 2030 lo que el seed siembra «hoy» caía en sus meses y cambiaba las cifras (E6, E1, T1).
+${anioEscena(4)}
 create function pg_temp.intento(p_sql text) returns text language plpgsql as $f$
 declare v_msg text;
 begin
@@ -139,15 +144,16 @@ $f$;
 insert into public.sedes (codigo, nombre, tipo) values ('ZTAL', 'Taller de ensayo F5', 'taller'), ('ZCCO', 'Central de ensayo F5', 'central');
 create view retail.planilla_por_sede as
 select * from (values
-  ('TRU'::text,  'tienda'::text,  'f5f5f5f5-0000-4000-8000-0000000000a1'::uuid, '2030-07-29'::date, '2030-08-28'::date, 12::bigint, 10000.00::numeric, 2000.00::numeric, 12000.00::numeric),
-  ('TRU',        'tienda',        'f5f5f5f5-0000-4000-8000-0000000000a2'::uuid, '2030-08-29'::date, '2030-09-28'::date, 13::bigint, 12642.37, 1914.47, 14556.84),
-  ('ZTAL',       'taller',        'f5f5f5f5-0000-4000-8000-0000000000a2'::uuid, '2030-08-29'::date, '2030-09-28'::date, 5::bigint,  4214.00, 879.69, 5093.69),
-  ('ZCCO',       'central',       'f5f5f5f5-0000-4000-8000-0000000000a2'::uuid, '2030-08-29'::date, '2030-09-28'::date, 5::bigint,  6585.64, 435.42, 7021.06)
+  ('TRU'::text,  'tienda'::text,  'f5f5f5f5-0000-4000-8000-0000000000a1'::uuid, ${fecha("07-29")}, ${fecha("08-28")}, 12::bigint, 10000.00::numeric, 2000.00::numeric, 12000.00::numeric),
+  ('TRU',        'tienda',        'f5f5f5f5-0000-4000-8000-0000000000a2'::uuid, ${fecha("08-29")}, ${fecha("09-28")}, 13::bigint, 12642.37, 1914.47, 14556.84),
+  ('ZTAL',       'taller',        'f5f5f5f5-0000-4000-8000-0000000000a2'::uuid, ${fecha("08-29")}, ${fecha("09-28")}, 5::bigint,  4214.00, 879.69, 5093.69),
+  ('ZCCO',       'central',       'f5f5f5f5-0000-4000-8000-0000000000a2'::uuid, ${fecha("08-29")}, ${fecha("09-28")}, 5::bigint,  6585.64, 435.42, 7021.06)
 ) v (sede_codigo, sede_tipo, periodo_id, fecha_ini, fecha_fin, personas, pagado, provisiones, costo_total);
 `;
 
 // ============================================================================================================================
-// LA ESCENA DE SEPTIEMBRE DE 2030 (hora de Lima, precios CON IGV al 18 %). TRU = Tienda Trujillo, LIM = Tienda Lima.
+// LA ESCENA DE SEPTIEMBRE del año de la escena (hoy + 4: en 2026, 2030; hora de Lima, precios CON IGV al 18 %).
+// TRU = Tienda Trujillo, LIM = Tienda Lima. Los meses y días son los de siempre; solo el año se cuenta desde hoy.
 //   IGV = round(total − total/1.18, 2): 200 → 30.51 (neta 169.49) · 90 → 13.73 (76.27) · 150 → 22.88 (127.12) ·
 //   100 → 15.25 (84.75) · 30 → 4.58 (25.42) · 236 → 36.00 (200.00) · adelanto 118 → 18.00 (100) · 59 → 9.00 (50)
 // Prendas: vA costó 40 hasta el 5-sep y 50 desde entonces · vB sin costo (0) · vN cuesta 60.
@@ -166,7 +172,7 @@ select id as tal from retail.ubicaciones where tipo = 'taller' order by activo d
 select p.id as felipe from public.personas p where p.auth_user_id = '${FELIPE}' \\gset
 select (select id from retail.cajas order by abierta_en desc nulls last limit 1) as caja \\gset
 -- vA no puede tener historia de costo previa (se prueba «el costo que regía antes del primer cambio»); vB y vN, cualquiera:
--- su cambio de 2030 es el último antes de cada hecho.
+-- su cambio en el año de la escena es el último antes de cada hecho.
 -- En una base recién sembrada (el CI) todas las prendas ya tienen historia de costo: se crea una propia, sin talla (no
 -- choca con la llave producto·talla·color) y sin historia, con el color de la prenda: «Sin color» junto a sus colores ya
 -- no entra (variantes_sin_mezcla_de_color, ADR-0263 T5). Queda dentro de la transacción de la escena.
@@ -177,102 +183,102 @@ select (array_agg(x.id order by x.id))[1] as vb, (array_agg(x.id order by x.id))
   from (select v.id from retail.variantes v where v.id not in ('22222222-2222-4222-8222-222222222222', :'va') order by v.id limit 2) x \\gset
 insert into retail.proveedores (nombre, activo) values ('Proveedor de prueba F5', true) returning id as prov \\gset
 
-select pg_temp.historial(:'va', 40, 50, '2030-09-05 12:00-05');
-select pg_temp.historial(:'vb', 0, 0, '2030-08-01 12:00-05');
-select pg_temp.historial(:'vn', 0, 60, '2030-08-01 12:00-05');
+select pg_temp.historial(:'va', 40, 50, ${hora("09-05 12:00")});
+select pg_temp.historial(:'vb', 0, 0, ${hora("08-01 12:00")});
+select pg_temp.historial(:'vn', 0, 60, ${hora("08-01 12:00")});
 
 -- Ventas
-select pg_temp.vender('S1', :'tru', '2030-09-10 12:00-05', :'va', 2, 100, 0, 40, '[{"m":"efectivo","v":200}]');
-select pg_temp.vender('S2', :'tru', '2030-09-11 12:00-05', :'va', 1, 100, 10, 40, '[{"m":"tarjeta","v":50},{"m":"yape","v":40}]');
-select pg_temp.vender('S3', :'lim', '2030-09-12 12:00-05', :'vb', 3, 50, 0, 0, '[{"m":"transferencia","v":150}]');
-select pg_temp.vender('S4', :'tru', '2030-09-30 23:30-05', :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]');   -- 1-oct en UTC: es SEPTIEMBRE
-select pg_temp.vender('S5', :'tru', '2030-10-01 00:10-05', :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]');   -- OCTUBRE
-select pg_temp.vender('S6', :'tru', '2030-08-31 23:50-05', :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]');   -- AGOSTO
-select pg_temp.vender('S7', :'tru', '2030-09-15 12:00-05', :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]', '2030-09-20 12:00-05', 'vendible');
-select pg_temp.vender('S8', :'lim', '2030-09-16 12:00-05', :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]', '2030-09-22 12:00-05', 'danada_donar');
-select pg_temp.vender('S9', :'tru', '2030-08-20 12:00-05', :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]', '2030-09-05 12:00-05', 'vendible');
+select pg_temp.vender('S1', :'tru', ${hora("09-10 12:00")}, :'va', 2, 100, 0, 40, '[{"m":"efectivo","v":200}]');
+select pg_temp.vender('S2', :'tru', ${hora("09-11 12:00")}, :'va', 1, 100, 10, 40, '[{"m":"tarjeta","v":50},{"m":"yape","v":40}]');
+select pg_temp.vender('S3', :'lim', ${hora("09-12 12:00")}, :'vb', 3, 50, 0, 0, '[{"m":"transferencia","v":150}]');
+select pg_temp.vender('S4', :'tru', ${hora("09-30 23:30")}, :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]');   -- 1-oct en UTC: es SEPTIEMBRE
+select pg_temp.vender('S5', :'tru', ${hora("10-01 00:10")}, :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]');   -- OCTUBRE
+select pg_temp.vender('S6', :'tru', ${hora("08-31 23:50")}, :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]');   -- AGOSTO
+select pg_temp.vender('S7', :'tru', ${hora("09-15 12:00")}, :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]', ${hora("09-20 12:00")}, 'vendible');
+select pg_temp.vender('S8', :'lim', ${hora("09-16 12:00")}, :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]', ${hora("09-22 12:00")}, 'danada_donar');
+select pg_temp.vender('S9', :'tru', ${hora("08-20 12:00")}, :'va', 1, 100, 0, 40, '[{"m":"efectivo","v":100}]', ${hora("09-05 12:00")}, 'vendible');
 -- Monto manual (sin costo por definición): no cuenta como «sin costo cargado».
-select pg_temp.vender('S11', :'tru', '2030-09-25 12:00-05', '22222222-2222-4222-8222-222222222222', 1, 11.80, 0, 0, '[{"m":"efectivo","v":11.80}]');
+select pg_temp.vender('S11', :'tru', ${hora("09-25 12:00")}, '22222222-2222-4222-8222-222222222222', 1, 11.80, 0, 0, '[{"m":"efectivo","v":11.80}]');
 
 -- Separación SEP1 (TRU): adelanto 118 por Yape el 2-sep, se entrega el 18-sep: venta S10 de 236 = adelanto + 118 en efectivo.
 insert into retail.separaciones (id, codigo, ubicacion_id, caja_id, clienta_nombres, clienta_apellidos, clienta_celular, comprobante_tipo,
        creado_por, total, adelanto, vence_el, devolucion_medio, devolucion_numero, estado, created_at)
 values (pg_temp.k('SEP1'), 'F5-' || left(pg_temp.k('SEP1')::text, 8), :'tru', :'caja', 'Ana', 'Prueba', '999888777', 'boleta',
-        :'felipe', 236, 118, '2030-09-20', 'yape', '999888777', 'abierta', '2030-09-02 10:00-05');
-insert into retail.separacion_pagos (separacion_id, metodo, monto, created_at) values (pg_temp.k('SEP1'), 'yape', 118, '2030-09-02 10:00-05');
-select pg_temp.vender('S10', :'tru', '2030-09-18 12:00-05', :'va', 1, 236, 0, 40, '[{"m":"anticipo","v":118},{"m":"efectivo","v":118}]');
-update retail.separaciones set estado = 'entregada', venta_id = pg_temp.k('S10'), entregada_en = '2030-09-18 12:00-05' where id = pg_temp.k('SEP1');
+        :'felipe', 236, 118, ${fecha("09-20")}, 'yape', '999888777', 'abierta', ${hora("09-02 10:00")});
+insert into retail.separacion_pagos (separacion_id, metodo, monto, created_at) values (pg_temp.k('SEP1'), 'yape', 118, ${hora("09-02 10:00")});
+select pg_temp.vender('S10', :'tru', ${hora("09-18 12:00")}, :'va', 1, 236, 0, 40, '[{"m":"anticipo","v":118},{"m":"efectivo","v":118}]');
+update retail.separaciones set estado = 'entregada', venta_id = pg_temp.k('S10'), entregada_en = ${hora("09-18 12:00")} where id = pg_temp.k('SEP1');
 -- SEP2 (LIM): adelanto 59 por Plin el 3-sep; vence, se libera el 10 y se devuelve por transferencia el 12.
 insert into retail.separaciones (id, codigo, ubicacion_id, caja_id, clienta_nombres, clienta_apellidos, clienta_celular, comprobante_tipo,
        creado_por, total, adelanto, vence_el, devolucion_medio, devolucion_numero, estado, liberada_en, liberada_motivo, devuelta_en,
        devolucion_medio_real, created_at)
 values (pg_temp.k('SEP2'), 'F5-' || left(pg_temp.k('SEP2')::text, 8), :'lim', :'caja', 'Bea', 'Prueba', '999888776', 'boleta',
-        :'felipe', 100, 59, '2030-09-09', 'yape', '999888776', 'devuelta', '2030-09-10 10:00-05', 'vencio', '2030-09-12 10:00-05',
-        'transferencia', '2030-09-03 10:00-05');
-insert into retail.separacion_pagos (separacion_id, metodo, monto, created_at) values (pg_temp.k('SEP2'), 'plin', 59, '2030-09-03 10:00-05');
+        :'felipe', 100, 59, ${fecha("09-09")}, 'yape', '999888776', 'devuelta', ${hora("09-10 10:00")}, 'vencio', ${hora("09-12 10:00")},
+        'transferencia', ${hora("09-03 10:00")});
+insert into retail.separacion_pagos (separacion_id, metodo, monto, created_at) values (pg_temp.k('SEP2'), 'plin', 59, ${hora("09-03 10:00")});
 
 -- Devoluciones sobre S1 (línea de 100 c/u, costo 40): D1 aprobada el 14-sep (reembolso_monto nulo: vale por la línea);
 -- D2 pendiente y D3 rechazada no asientan.
 insert into retail.devoluciones (id, venta_id, ubicacion_id, motivo, estado, reembolso_monto, reembolso_metodo, aprobado_en) values
-  (pg_temp.k('D1'), pg_temp.k('S1'), :'tru', 'talla', 'aprobada', null, 'efectivo', '2030-09-14 10:00-05'),
+  (pg_temp.k('D1'), pg_temp.k('S1'), :'tru', 'talla', 'aprobada', null, 'efectivo', ${hora("09-14 10:00")}),
   (pg_temp.k('D2'), pg_temp.k('S1'), :'tru', 'talla', 'pendiente', null, null, null),
-  (pg_temp.k('D3'), pg_temp.k('S1'), :'tru', 'talla', 'rechazada', 100, 'efectivo', '2030-09-14 11:00-05');
+  (pg_temp.k('D3'), pg_temp.k('S1'), :'tru', 'talla', 'rechazada', 100, 'efectivo', ${hora("09-14 11:00")});
 insert into retail.devolucion_items (devolucion_id, venta_item_id, cantidad, condicion) values
   (pg_temp.k('D1'), pg_temp.k('S1i'), 1, 'vendible'), (pg_temp.k('D2'), pg_temp.k('S1i'), 1, 'vendible'), (pg_temp.k('D3'), pg_temp.k('S1i'), 1, 'vendible');
 
 -- Cambio sobre S2 (90 cobrados, costo 40) por vN (costo 60): paga +30 en efectivo el 13-sep.
 insert into retail.cambios (id, venta_item_id, ubicacion_id, variante_nueva_id, cantidad, diferencia, metodo_pago_diferencia, motivo, condicion, created_at)
-values (pg_temp.k('C1'), pg_temp.k('S2i'), :'tru', :'vn', 1, 30, 'efectivo', 'talla_chica', 'vendible', '2030-09-13 12:00-05');
+values (pg_temp.k('C1'), pg_temp.k('S2i'), :'tru', :'vn', 1, 30, 'efectivo', 'talla_chica', 'vendible', ${hora("09-13 12:00")});
 
 -- Mermas y movimientos que NO son merma
 insert into retail.movimientos (variante_id, ubicacion_id, tipo, cantidad, motivo, created_at) values
-  (:'va', :'tru', 'ajuste', -2, 'merma',                         '2030-09-03 12:00-05'),  -- ANTES del cambio de costo: 2 × 40 = 80
-  (:'va', :'lim', 'salida',  1, 'cuarentena_se_boto',            '2030-09-08 12:00-05'),  -- LIM, después: 50
-  (:'va', :'tru', 'salida',  1, 'cuarentena_donada',             '2030-09-09 12:00-05'),  -- 50
-  (:'va', :'tru', 'salida',  1, 'cuarentena_devuelta_proveedor', '2030-09-09 13:00-05'),  -- NO es merma
-  (:'va', :'tru', 'ajuste', -1, 'conteo',                        '2030-09-20 12:00-05'),  -- faltante de conteo: 50
-  (:'va', :'tru', 'ajuste',  3, 'conteo',                        '2030-09-22 12:05-05'),  -- sobrante: desde el corte entra a la 6959 (S/ 150), en los gastos. Otro día que el faltante: el mismo día sería una prenda cruzada (ADR-0617, pruebas:conteo-explicado)
-  (:'va', :'tru', 'ajuste', -1, 'conteo_fisico',                 '2030-09-21 12:00-05'),  -- faltante del modal de ajuste: 50
-  (:'vb', :'tru', 'ajuste', -2, 'merma',                         '2030-09-21 12:00-05'),  -- sin costo: 0 y se AVISA (2 u.)
-  (:'va', :'tru', 'ajuste', -1, 'reposicion',                    '2030-09-21 13:00-05');  -- resta a mano: SÍ es merma desde ADR-0328 act. 14 (50)
+  (:'va', :'tru', 'ajuste', -2, 'merma',                         ${hora("09-03 12:00")}),  -- ANTES del cambio de costo: 2 × 40 = 80
+  (:'va', :'lim', 'salida',  1, 'cuarentena_se_boto',            ${hora("09-08 12:00")}),  -- LIM, después: 50
+  (:'va', :'tru', 'salida',  1, 'cuarentena_donada',             ${hora("09-09 12:00")}),  -- 50
+  (:'va', :'tru', 'salida',  1, 'cuarentena_devuelta_proveedor', ${hora("09-09 13:00")}),  -- NO es merma
+  (:'va', :'tru', 'ajuste', -1, 'conteo',                        ${hora("09-20 12:00")}),  -- faltante de conteo: 50
+  (:'va', :'tru', 'ajuste',  3, 'conteo',                        ${hora("09-22 12:05")}),  -- sobrante: desde el corte entra a la 6959 (S/ 150), en los gastos. Otro día que el faltante: el mismo día sería una prenda cruzada (ADR-0617, pruebas:conteo-explicado)
+  (:'va', :'tru', 'ajuste', -1, 'conteo_fisico',                 ${hora("09-21 12:00")}),  -- faltante del modal de ajuste: 50
+  (:'vb', :'tru', 'ajuste', -2, 'merma',                         ${hora("09-21 12:00")}),  -- sin costo: 0 y se AVISA (2 u.)
+  (:'va', :'tru', 'ajuste', -1, 'reposicion',                    ${hora("09-21 13:00")});  -- resta a mano: SÍ es merma desde ADR-0328 act. 14 (50)
 
 -- Gastos. G1 TRU: factura de alquiler de 1,180 (1,000 + IGV 180) a crédito, con nota de crédito de 118 (100 + 18) el 25 y
 -- un pago de 500 por transferencia el 28. G2 «de la empresa» 300 por transferencia. G3 anulado. G4 de octubre.
 -- G5 Taller 400 por transferencia.
 insert into retail.compras (id, proveedor_id, tipo, serie, numero, fecha_emision, condicion, fecha_vencimiento, subtotal, igv, total, naturaleza, ubicacion_gestion_id)
-values (pg_temp.k('CG1'), :'prov', 'factura', 'F5G', '1', '2030-09-10', 'credito', '2030-10-10', 1000, 180, 1180, 'gasto', :'tru');
+values (pg_temp.k('CG1'), :'prov', 'factura', 'F5G', '1', ${fecha("09-10")}, 'credito', ${fecha("10-10")}, 1000, 180, 1180, 'gasto', :'tru');
 insert into retail.gastos (id, ubicacion_id, categoria, descripcion, fecha, monto_total, igv, compra_id) values
-  (pg_temp.k('G1'), :'tru', 'alquileres', 'Alquiler TRU', '2030-09-10', 1180, 180, pg_temp.k('CG1'));
+  (pg_temp.k('G1'), :'tru', 'alquileres', 'Alquiler TRU', ${fecha("09-10")}, 1180, 180, pg_temp.k('CG1'));
 insert into retail.gastos (id, ubicacion_id, categoria, descripcion, fecha, monto_total, igv, medio_pago, estado, motivo_anulacion, anulado_en) values
-  (pg_temp.k('G2'), null,    'servicios_basicos', 'Internet oficina', '2030-09-15', 300, 0, 'transferencia', 'vigente', null, null),
-  (pg_temp.k('G3'), :'tru',  'alquileres', 'Anulado',    '2030-09-16', 999, 0, 'yape', 'anulado', 'registrado por error', '2030-09-17 10:00-05'),
-  (pg_temp.k('G4'), :'tru',  'alquileres', 'De octubre', '2030-10-02', 500, 0, 'yape', 'vigente', null, null),
-  (pg_temp.k('G5'), :'tal',  'alquileres', 'Alquiler del Taller', '2030-09-05', 400, 0, 'transferencia', 'vigente', null, null);
+  (pg_temp.k('G2'), null,    'servicios_basicos', 'Internet oficina', ${fecha("09-15")}, 300, 0, 'transferencia', 'vigente', null, null),
+  (pg_temp.k('G3'), :'tru',  'alquileres', 'Anulado',    ${fecha("09-16")}, 999, 0, 'yape', 'anulado', 'registrado por error', ${hora("09-17 10:00")}),
+  (pg_temp.k('G4'), :'tru',  'alquileres', 'De octubre', ${fecha("10-02")}, 500, 0, 'yape', 'vigente', null, null),
+  (pg_temp.k('G5'), :'tal',  'alquileres', 'Alquiler del Taller', ${fecha("09-05")}, 400, 0, 'transferencia', 'vigente', null, null);
 insert into retail.compra_notas_credito (id, compra_id, serie_numero, fecha, subtotal, igv, monto, motivo, aplicado)
-values (pg_temp.k('NC1'), pg_temp.k('CG1'), 'NC5-1', '2030-09-25', 100, 18, 118, 'descuento', 0);
-insert into retail.compra_pagos (id, compra_id, fecha, monto, metodo, ubicacion_id) values (pg_temp.k('PG1'), pg_temp.k('CG1'), '2030-09-28', 500, 'transferencia', :'tru');
+values (pg_temp.k('NC1'), pg_temp.k('CG1'), 'NC5-1', ${fecha("09-25")}, 100, 18, 118, 'descuento', 0);
+insert into retail.compra_pagos (id, compra_id, fecha, monto, metodo, ubicacion_id) values (pg_temp.k('PG1'), pg_temp.k('CG1'), ${fecha("09-28")}, 500, 'transferencia', :'tru');
 
 -- Factura de MERCADERÍA de TRU: 2,360 (2,000 + 360) el 2-sep; pago de 1,000 en efectivo el 20 y 100 con saldo a favor
 -- (no mueve plata: no asienta); el proveedor devuelve 50 por transferencia el 26.
 insert into retail.compras (id, proveedor_id, tipo, serie, numero, fecha_emision, condicion, fecha_vencimiento, subtotal, igv, total, naturaleza, ubicacion_gestion_id)
-values (pg_temp.k('CM1'), :'prov', 'factura', 'F5M', '1', '2030-09-02', 'credito', '2030-10-02', 2000, 360, 2360, 'mercaderia', :'tru');
+values (pg_temp.k('CM1'), :'prov', 'factura', 'F5M', '1', ${fecha("09-02")}, 'credito', ${fecha("10-02")}, 2000, 360, 2360, 'mercaderia', :'tru');
 insert into retail.compra_pagos (id, compra_id, fecha, monto, metodo, ubicacion_id) values
-  (pg_temp.k('PM1'), pg_temp.k('CM1'), '2030-09-20', 1000, 'efectivo', :'tru'),
-  (pg_temp.k('PM2'), pg_temp.k('CM1'), '2030-09-21', 100, 'saldo_a_favor', :'tru');
-insert into retail.proveedor_creditos (id, proveedor_id, tipo, monto, fecha, compra_id, metodo) values (pg_temp.k('R1'), :'prov', 'reembolso', 50, '2030-09-26', pg_temp.k('CM1'), 'transferencia');
+  (pg_temp.k('PM1'), pg_temp.k('CM1'), ${fecha("09-20")}, 1000, 'efectivo', :'tru'),
+  (pg_temp.k('PM2'), pg_temp.k('CM1'), ${fecha("09-21")}, 100, 'saldo_a_favor', :'tru');
+insert into retail.proveedor_creditos (id, proveedor_id, tipo, monto, fecha, compra_id, metodo) values (pg_temp.k('R1'), :'prov', 'reembolso', 50, ${fecha("09-26")}, pg_temp.k('CM1'), 'transferencia');
 
 -- Activos. A1 TRU: estante con factura de 2,360 el 15-jun (costo 2,000, 10 años): septiembre deprecia 16.67.
 -- A2 Taller: remalladora de 1,200 sin comprobante el 10-mar, 12 meses (100 al mes), dada de baja el 15-sep: septiembre
 -- deprecia 100 y la baja pierde 500 (1,200 − 7 meses, desde su mes de uso). A3 TRU: laptop de 590 por Yape el 20-sep (se deprecia desde ese mes: 12.29).
 insert into retail.compras (id, proveedor_id, tipo, serie, numero, fecha_emision, condicion, subtotal, igv, total, naturaleza, ubicacion_gestion_id)
-values (pg_temp.k('CA1'), :'prov', 'factura', 'F5A', '1', '2030-06-15', 'contado', 2000, 360, 2360, 'activo', :'tru');
+values (pg_temp.k('CA1'), :'prov', 'factura', 'F5A', '1', ${fecha("06-15")}, 'contado', 2000, 360, 2360, 'activo', :'tru');
 insert into retail.activos_fijos (id, ubicacion_id, tipo, nombre, cuenta_codigo, costo, vida_util_meses, tasa_anual, fecha_adquisicion, compra_id, medio_pago, estado, fecha_baja, motivo_baja) values
-  (pg_temp.k('A1'), :'tru', 'muebles',    'Estante F5',     '335', 2000, 120, 0.10, '2030-06-15', pg_temp.k('CA1'), null, 'activo', null, null),
-  (pg_temp.k('A2'), :'tal', 'maquinaria', 'Remalladora F5', '333', 1200, 12,  1.00, '2030-03-10', null, 'transferencia', 'baja', '2030-09-15', 'se malogró'),
-  (pg_temp.k('A3'), :'tru', 'equipos_computo', 'Laptop F5', '336', 590, 48, 0.25, '2030-09-20', null, 'yape', 'activo', null, null);
+  (pg_temp.k('A1'), :'tru', 'muebles',    'Estante F5',     '335', 2000, 120, 0.10, ${fecha("06-15")}, pg_temp.k('CA1'), null, 'activo', null, null),
+  (pg_temp.k('A2'), :'tal', 'maquinaria', 'Remalladora F5', '333', 1200, 12,  1.00, ${fecha("03-10")}, null, 'transferencia', 'baja', ${fecha("09-15")}, 'se malogró'),
+  (pg_temp.k('A3'), :'tru', 'equipos_computo', 'Laptop F5', '336', 590, 48, 0.25, ${fecha("09-20")}, null, 'yape', 'activo', null, null);
 `;
 
-// Verificaciones del Estado de resultados de septiembre de 2030 como líder, con la planilla visible.
+// Verificaciones del Estado de resultados de septiembre (del año de la escena) como líder, con la planilla visible.
 //   TRU ventas 396.43 = S1 169.49 + S2 76.27 + S4 84.75 + S7 84.75 − S7 84.75 − S9 84.75 − D1 84.75 + cambio 25.42 + S10 200
 //       + S11 10 (Monto manual de 11.80)
 //   TRU costo 140 = 80 + 40 + 40 + 40 − 40 − 40 − 40 + 20 (cambio: 60 − 40) + 40 (S10)
@@ -287,8 +293,8 @@ insert into retail.activos_fijos (id, ubicacion_id, tipo, nombre, cuenta_codigo,
 //   CAYLA: ventas 523.55, costo 140, mermas 370, margen 13.55, gastos 28,903.09, resultado −28,889.54 (con el IGV perdido de TRU)
 const CASOS_ER = `
 select set_config('prueba.planilla', 'si', true);
-create temp table er as select * from retail.fn_estado_resultados('2030-09-01', '2030-09-30');
-create temp table dia as select * from retail.fn_asientos('2030-09-01', '2030-09-30');
+create temp table er as select * from retail.fn_estado_resultados(${fecha("09-01")}, ${fecha("09-30")});
+create temp table dia as select * from retail.fn_asientos(${fecha("09-01")}, ${fecha("09-30")});
 select 'E1 TRU ventas sin IGV = 396.43 (medianoche de Lima; anulación en el mes en que se anula; devolución por su línea)', (select ventas_netas = 396.43 from er where ubicacion_id = :'tru');
 select 'E1 TRU costo de lo vendido = 140 (costo sellado; el cambio suma la diferencia de costo)', (select costo_ventas = 140 from er where ubicacion_id = :'tru');
 select 'E1 TRU mermas = 280 (al costo de esa fecha; toda resta sin venta, también la «reposición» que restó; devuelto al proveedor y sobrantes no)', (select mermas = 280 from er where ubicacion_id = :'tru');
@@ -316,12 +322,12 @@ select 'E4 el consolidado es la suma EXACTA de las filas (ventas, costo, mermas,
     where c.unidad = 'consolidado');
 select 'E4 una fila por tienda, el Taller, la empresa y CAYLA; nadie descuadrado', (select count(*) filter (where unidad = 'consolidado') = 1 and count(*) filter (where unidad = 'empresa') = 1 and bool_and(asientos_descuadrados = 0) and bool_and(planilla_visible) from er);
 select 'E5 el sobrante desde el corte: 201 = 150 contra 6959 = 150 (tarea 6)', (select sum(debe) filter (where cuenta = '201') = 150 and sum(haber) filter (where cuenta = '6959') = 150 from dia where regla = 'sobrante');
-select 'E5 cada asiento cuadra (debe = haber) y el diario entero también', (select count(*) = 0 from retail.fn_asientos_descuadrados('2030-09-01', '2030-09-30')) and (select round(sum(debe), 2) = round(sum(haber), 2) from dia);
+select 'E5 cada asiento cuadra (debe = haber) y el diario entero también', (select count(*) = 0 from retail.fn_asientos_descuadrados(${fecha("09-01")}, ${fecha("09-30")})) and (select round(sum(debe), 2) = round(sum(haber), 2) from dia);
 select 'E5 cobros de venta: efectivo 101 = 629.80, tarjeta 105 = 50, Yape y transferencia 104 = 190, adelanto aplicado 122 = 100',
   (select sum(debe) filter (where cuenta = '101') = 629.80 and sum(debe) filter (where cuenta = '105') = 50 and sum(debe) filter (where cuenta = '104') = 190 and sum(debe) filter (where cuenta = '122') = 100 from dia where regla = 'venta');
 select 'E5 lo cobrado en el diario (con el IGV del adelanto) = la suma de venta_pagos del mes (987.80)',
   (select sum(debe) from dia where regla = 'venta' and cuenta in ('101', '104', '105', '122')) + (select sum(debe) from dia where regla = 'venta' and cuenta = '4011')
-  = (select sum(vp.monto) from retail.venta_pagos vp join retail.ventas v on v.id = vp.venta_id where v.created_at >= '2030-09-01 00:00-05' and v.created_at < '2030-10-01 00:00-05');
+  = (select sum(vp.monto) from retail.venta_pagos vp join retail.ventas v on v.id = vp.venta_id where v.created_at >= ${hora("09-01 00:00")} and v.created_at < ${hora("10-01 00:00")});
 select 'E5 las ventas de las 00:10 del 1-oct y de las 23:50 del 31-ago no están en septiembre', (select count(*) = 0 from dia where origen_id in (pg_temp.k('S5'), pg_temp.k('S6')));
 select 'E5 una devolución pendiente o rechazada no asienta', (select count(*) = 0 from dia where origen_id in (pg_temp.k('D2'), pg_temp.k('D3')));
 select 'E5 un gasto anulado o de otro mes no asienta', (select count(*) = 0 from dia where origen_id in (pg_temp.k('G3'), pg_temp.k('G4')));
@@ -334,43 +340,43 @@ select 'E5 el reembolso del proveedor entra al banco y baja el 421', (select sum
 select 'E5 la nota de crédito baja el 421 y el alquiler (635) y el IGV', (select sum(debe) filter (where cuenta = '421') = 118 and sum(haber) filter (where cuenta = '635') = 100 and sum(haber) filter (where cuenta = '4011') = 18 from dia where origen_id = pg_temp.k('NC1'));
 select 'E5 el alta de la laptop: 336 = 590 contra el banco; no es gasto', (select sum(debe) filter (where cuenta = '336') = 590 and sum(haber) filter (where cuenta = '104') = 590 from dia where origen_id = pg_temp.k('A3') and regla = 'activo');
 select 'E5 la baja: 391 = 700 + 655 = 500 contra 333 = 1,200', (select sum(debe) filter (where cuenta = '391') = 700 and sum(debe) filter (where cuenta = '655') = 500 and sum(haber) filter (where cuenta = '333') = 1200 from dia where regla = 'baja_activo');
-select 'E5 la planilla: 62 contra 41, fechada al cierre del período', (select count(*) = 3 and bool_and(fecha = '2030-09-28') from dia where regla = 'planilla' and cuenta = '41');
+select 'E5 la planilla: 62 contra 41, fechada al cierre del período', (select count(*) = 3 and bool_and(fecha = ${fecha("09-28")}) from dia where regla = 'planilla' and cuenta = '41');
 select 'E5 la anulación con prenda no vendible pasa su costo a merma (6951 = 40; antes iba a la 659)', (select sum(debe) filter (where cuenta = '6951') = 40 and sum(haber) filter (where cuenta = '691') = 40 from dia where origen_id = pg_temp.k('S8') and regla = 'anulacion');
-select 'E5 pedir una tienda devuelve solo esa tienda', (select count(*) > 0 and bool_and(ubicacion_id = :'tru') from retail.fn_asientos('2030-09-01', '2030-09-30', :'tru'));
-select 'E6 agosto: la depreciación del estante (16.67), la planilla de agosto y sus ventas (S9, anulada en septiembre, y la de las 23:50 del 31)', (select depreciacion = 16.67 and planilla = 12000 and ventas_netas = 169.50 from retail.fn_estado_resultados('2030-08-01', '2030-08-31') where ubicacion_id = :'tru');
+select 'E5 pedir una tienda devuelve solo esa tienda', (select count(*) > 0 and bool_and(ubicacion_id = :'tru') from retail.fn_asientos(${fecha("09-01")}, ${fecha("09-30")}, :'tru'));
+select 'E6 agosto: la depreciación del estante (16.67), la planilla de agosto y sus ventas (S9, anulada en septiembre, y la de las 23:50 del 31)', (select depreciacion = 16.67 and planilla = 12000 and ventas_netas = 169.50 from retail.fn_estado_resultados(${fecha("08-01")}, ${fecha("08-31")}) where ubicacion_id = :'tru');
 `;
 
 // Descuadre, permisos, planilla y tasa: sobre la misma escena, cada uno en su transacción.
 const CASOS_DESCUADRE = `
 update retail.venta_pagos set monto = 190 where venta_id = pg_temp.k('S1');   -- cobró 190 de una venta de 200
-select 'D1 el Estado de resultados avisa 1 asiento descuadrado en TRU', (select asientos_descuadrados = 1 from retail.fn_estado_resultados('2030-09-01', '2030-09-30') where ubicacion_id = :'tru');
-select 'D1 y dice cuál y por cuánto (−10)', (select count(*) = 1 and bool_and(diferencia = -10 and regla = 'venta') from retail.fn_asientos_descuadrados('2030-09-01', '2030-09-30'));
+select 'D1 el Estado de resultados avisa 1 asiento descuadrado en TRU', (select asientos_descuadrados = 1 from retail.fn_estado_resultados(${fecha("09-01")}, ${fecha("09-30")}) where ubicacion_id = :'tru');
+select 'D1 y dice cuál y por cuánto (−10)', (select count(*) = 1 and bool_and(diferencia = -10 and regla = 'venta') from retail.fn_asientos_descuadrados(${fecha("09-01")}, ${fecha("09-30")}));
 `;
 
 const CASOS_SIN_PLANILLA = `
 select set_config('prueba.planilla', 'no', true);
-create temp table er as select * from retail.fn_estado_resultados('2030-09-01', '2030-09-30');
+create temp table er as select * from retail.fn_estado_resultados(${fecha("09-01")}, ${fecha("09-30")});
 select 'P1 sin permiso en Dynamic no entra la planilla y se dice (planilla_visible = false)', (select bool_and(planilla = 0) and not bool_or(planilla_visible) from er);
 select 'P1 TRU sin planilla: gastos 931.50 y resultado −955.07', (select gastos_operacion = 931.50 and resultado = -955.07 from er where ubicacion_id = :'tru');
 select 'P1 consolidado sin planilla: resultado −2,217.95', (select resultado = -2217.95 from er where unidad = 'consolidado');
-select 'P1 el diario no trae ninguna línea de planilla', (select count(*) = 0 from retail.fn_asientos('2030-09-01', '2030-09-30') where regla = 'planilla');
+select 'P1 el diario no trae ninguna línea de planilla', (select count(*) = 0 from retail.fn_asientos(${fecha("09-01")}, ${fecha("09-30")}) where regla = 'planilla');
 `;
 
 const CASOS_PERMISOS = `
 select set_config('prueba.planilla', 'no', true);
 ${cambiaA(MICAELA)}
-select 'R1 sin el módulo, una colaboradora no ve el estado de resultados', (select pg_temp.intento($$select * from retail.fn_estado_resultados('2030-09-01', '2030-09-30')$$) like '%Reportes financieros%');
-select 'R1 ni el diario', (select pg_temp.intento($$select * from retail.fn_asientos('2030-09-01', '2030-09-30')$$) like '%Reportes financieros%');
+select 'R1 sin el módulo, una colaboradora no ve el estado de resultados', (select pg_temp.intento(format('select * from retail.fn_estado_resultados(%L, %L)', ${fecha("09-01")}, ${fecha("09-30")})) like '%Reportes financieros%');
+select 'R1 ni el diario', (select pg_temp.intento(format('select * from retail.fn_asientos(%L, %L)', ${fecha("09-01")}, ${fecha("09-30")})) like '%Reportes financieros%');
 select 'R1 ni las campañas', (select pg_temp.intento($$select * from retail.fn_campanas_reporte()$$) like '%Reportes financieros%');
 ${conModulo("reportes_financieros")}
-create temp table er as select * from retail.fn_estado_resultados('2030-09-01', '2030-09-30');
+create temp table er as select * from retail.fn_estado_resultados(${fecha("09-01")}, ${fecha("09-30")});
 -- ADR-0585 (Felipe 2026-10-30): con el módulo se ve CAYLA entera, como el líder (antes: solo su tienda).
 select 'R2 con el módulo ve CAYLA entera, como el líder: las tiendas, la empresa y el consolidado', (select bool_or(unidad = 'empresa') and bool_or(unidad = 'consolidado') and bool_or(ubicacion_id = :'lim') from er);
 select 'R2 los números de su tienda son los mismos que ve el líder (sin la planilla, que es de Dynamic)', (select ventas_netas = 396.43 and gastos_operacion = 931.50 from er where ubicacion_id = :'tru');
-select 'R2 su diario trae también lo de las otras tiendas', (select count(distinct ubicacion_id) > 1 from retail.fn_asientos('2030-09-01', '2030-09-30'));
-select 'R2 puede pedir otra tienda', (select pg_temp.intento(format('select * from retail.fn_estado_resultados(%L, %L, %L)', '2030-09-01', '2030-09-30', :'lim')) = 'SIN_ERROR');
-select 'R2 y el diario de otra tienda', (select pg_temp.intento(format('select * from retail.fn_asientos(%L, %L, %L)', '2030-09-01', '2030-09-30', :'lim')) = 'SIN_ERROR');
-select 'R3 un rango al revés se rechaza', (select pg_temp.intento($$select * from retail.fn_asientos('2030-09-30', '2030-09-01')$$) like '%rango%');
+select 'R2 su diario trae también lo de las otras tiendas', (select count(distinct ubicacion_id) > 1 from retail.fn_asientos(${fecha("09-01")}, ${fecha("09-30")}));
+select 'R2 puede pedir otra tienda', (select pg_temp.intento(format('select * from retail.fn_estado_resultados(%L, %L, %L)', ${fecha("09-01")}, ${fecha("09-30")}, :'lim')) = 'SIN_ERROR');
+select 'R2 y el diario de otra tienda', (select pg_temp.intento(format('select * from retail.fn_asientos(%L, %L, %L)', ${fecha("09-01")}, ${fecha("09-30")}, :'lim')) = 'SIN_ERROR');
+select 'R3 un rango al revés se rechaza', (select pg_temp.intento(format('select * from retail.fn_asientos(%L, %L)', ${fecha("09-30")}, ${fecha("09-01")})) like '%rango%');
 `;
 
 // La comisión del POS (F3): un gasto «de la empresa» que ya descontó el abono de tarjeta. Sale de la 105, no del banco.
@@ -378,20 +384,20 @@ const CASOS_COMISION = `
 insert into retail.cuentas_dinero (id, nombre, tipo, cuenta_contable) values
   (pg_temp.k('POS'), 'POS de prueba F5', 'por_abonar', '105'), (pg_temp.k('BCO'), 'Banco de prueba F5', 'banco', '104');
 insert into retail.gastos (id, ubicacion_id, categoria, descripcion, fecha, monto_total, igv, medio_pago)
-values (pg_temp.k('GC'), null, 'gastos_bancarios', 'Comisión del POS', '2030-09-20', 12.50, 0, 'transferencia');
+values (pg_temp.k('GC'), null, 'gastos_bancarios', 'Comisión del POS', ${fecha("09-20")}, 12.50, 0, 'transferencia');
 insert into retail.movimientos_dinero (tipo, fecha, cuenta_origen_id, cuenta_destino_id, monto, comision, gasto_comision_id)
-values ('abono_tarjeta', '2030-09-20', pg_temp.k('POS'), pg_temp.k('BCO'), 487.50, 12.50, pg_temp.k('GC'));
-create temp table dia as select * from retail.fn_asientos('2030-09-01', '2030-09-30');
+values ('abono_tarjeta', ${fecha("09-20")}, pg_temp.k('POS'), pg_temp.k('BCO'), 487.50, 12.50, pg_temp.k('GC'));
+create temp table dia as select * from retail.fn_asientos(${fecha("09-01")}, ${fecha("09-30")});
 select 'M1 la comisión del POS es gasto 639 y sale de la 105 (por abonar), no del banco', (select sum(debe) filter (where cuenta = '639') = 12.50 and sum(haber) filter (where cuenta = '105') = 12.50 and count(*) filter (where cuenta = '104') = 0 from dia where origen_id = pg_temp.k('GC'));
 select 'M1 la tarjeta de crédito de CAYLA es la 451 (la de F3)', (select retail.fn_asiento_cuenta_de_medio('tarjeta', 'sale') = '451' and retail.fn_asiento_cuenta_de_medio('tarjeta', 'entra') = '105');
 `;
 
 const CASOS_TASA = `
 select set_config('prueba.planilla', 'si', true);
-insert into retail.parametros_tributarios (nombre, vigente_desde, valor, nota) values ('igv', '2030-10-01', 0.20, 'prueba F5');
-select 'T1 septiembre NO cambia al cambiar la tasa desde octubre', (select ventas_netas = 396.43 from retail.fn_estado_resultados('2030-09-01', '2030-09-30') where ubicacion_id = :'tru');
+insert into retail.parametros_tributarios (nombre, vigente_desde, valor, nota) values ('igv', ${fecha("10-01")}, 0.20, 'prueba F5');
+select 'T1 septiembre NO cambia al cambiar la tasa desde octubre', (select ventas_netas = 396.43 from retail.fn_estado_resultados(${fecha("09-01")}, ${fecha("09-30")}) where ubicacion_id = :'tru');
 -- S5 (1-oct, 100 al 20 %): IGV = 100 − 100/1.2 = 16.67 → 83.33. Gastos de octubre: G4 500 + estante 16.66 + laptop 12.29 (590 ÷ 48).
-select 'T1 octubre usa el 20 %: la venta de 100 deja 83.33; el gasto de octubre (500) y la depreciación, en octubre', (select ventas_netas = 83.33 and gastos_operacion = 528.95 from retail.fn_estado_resultados('2030-10-01', '2030-10-31') where ubicacion_id = :'tru');
+select 'T1 octubre usa el 20 %: la venta de 100 deja 83.33; el gasto de octubre (500) y la depreciación, en octubre', (select ventas_netas = 83.33 and gastos_operacion = 528.95 from retail.fn_estado_resultados(${fecha("10-01")}, ${fecha("10-31")}) where ubicacion_id = :'tru');
 `;
 
 // ============================================================================================================================
@@ -465,6 +471,11 @@ const VOLUMEN = `
 begin;
 ${AYUDANTES}
 ${cambiaA(FELIPE)}
+-- El año del volumen va relativo a hoy, dentro de la transacción (#2112): cinco años adelante, donde no vive ningún otro dato. Era
+-- 2031 fijo: desde el 1-ene-2031 lo que el seed siembra «hoy» caía dentro del año y la siembra chocaba con sus devoluciones.
+select extract(year from retail.fn_hoy_lima())::int + 5 as yv \\gset
+select make_date(:yv, 1, 1) as d0, make_date(:yv, 12, 31) as d1, make_date(:yv, 6, 1) as m0, make_date(:yv, 6, 30) as m1,
+       make_timestamptz(:yv, 1, 1, 9, 0, 0, 'America/Lima') as t0 \\gset
 select setseed(0.42);
 create temp table ub as select id, row_number() over (order by nombre) as n from retail.ubicaciones where nombre in ('Tienda Trujillo', 'Tienda Lima');
 create temp table vs as select id, row_number() over (order by id) as n from (select id from retail.variantes where id <> '22222222-2222-4222-8222-222222222222' order by id limit 40) x;
@@ -473,39 +484,39 @@ insert into retail.ventas (id, ubicacion_id, estado, anulado_en, motivo_anulacio
   select gen_random_uuid(), (select id from ub where n = 1 + (x.g % 2)),
          case when x.anula then 'anulada' else 'completada' end, case when x.anula then x.ts + interval '2 days' end,
          case when x.anula then 'volumen' end, x.ts
-    from (select g, random() < 0.05 as anula, timestamptz '2031-01-01 09:00-05' + (random() * interval '364 days') as ts
+    from (select g, random() < 0.05 as anula, :'t0'::timestamptz + (random() * interval '364 days') as ts
             from generate_series(1, 20000) g) x;
 insert into retail.venta_items (venta_id, variante_id, cantidad, precio_unitario, descuento_unitario, costo_unitario)
   select x.id, (select vs.id from vs where vs.n = x.k), 1 + floor(random() * 2)::int, round((60 + random() * 140)::numeric, 2), 0,
          case when random() < 0.8 then round((20 + random() * 50)::numeric, 2) else 0 end
     from (select v.id, 1 + floor(random() * :nvs)::int as k, case when random() < 0.45 then 1 when random() < 0.8 then 2 else 3 end as nl
-            from retail.ventas v where v.created_at >= '2031-01-01') x,
+            from retail.ventas v where v.created_at >= :'d0') x,
          lateral generate_series(1, x.nl) l;
 insert into retail.venta_pagos (venta_id, metodo, monto)
   select t.venta_id, (array['efectivo', 'tarjeta', 'yape', 'plin', 'transferencia'])[1 + floor(random() * 5)::int], t.tot
     from (select vi.venta_id, sum(vi.subtotal) as tot from retail.venta_items vi join retail.ventas v on v.id = vi.venta_id
-           where v.created_at >= '2031-01-01' group by vi.venta_id) t;
+           where v.created_at >= :'d0' group by vi.venta_id) t;
 insert into retail.devoluciones (venta_id, ubicacion_id, motivo, estado, reembolso_metodo, aprobado_en)
   select id, ubicacion_id, 'talla', 'aprobada', 'efectivo', created_at + interval '3 days'
-    from retail.ventas where created_at >= '2031-01-01' and estado = 'completada' and random() < 0.03;
+    from retail.ventas where created_at >= :'d0' and estado = 'completada' and random() < 0.03;
 insert into retail.devolucion_items (devolucion_id, venta_item_id, cantidad, condicion)
   select d.id, (select vi.id from retail.venta_items vi where vi.venta_id = d.venta_id limit 1), 1, 'vendible'
-    from retail.devoluciones d where d.aprobado_en >= '2031-01-01';
+    from retail.devoluciones d where d.aprobado_en >= :'d0';
 insert into retail.cambios (venta_item_id, ubicacion_id, variante_nueva_id, cantidad, diferencia, metodo_pago_diferencia, motivo, condicion, created_at)
   select x.id, x.ubicacion_id, (select vs.id from vs where vs.n = 1), 1, 10, 'efectivo', 'talla_chica', 'vendible', x.created_at + interval '1 day'
     from (select vi.id, v.ubicacion_id, v.created_at from retail.venta_items vi join retail.ventas v on v.id = vi.venta_id
-           where v.created_at >= '2031-01-01' and v.estado = 'completada' and random() < 0.01) x;
+           where v.created_at >= :'d0' and v.estado = 'completada' and random() < 0.01) x;
 insert into retail.movimientos (variante_id, ubicacion_id, tipo, cantidad, motivo, created_at)
   select (select vs.id from vs where vs.n = x.k), (select ub.id from ub where ub.n = 1 + (x.g % 2)),
          case when x.r < 0.02 then 'ajuste' when x.r < 0.6 then 'entrada' else 'salida' end,
          case when x.r < 0.02 then -1 else 1 + floor(random() * 3)::int end,
          case when x.r < 0.01 then 'merma' when x.r < 0.02 then 'conteo' when x.r < 0.6 then 'recepcion' else 'venta' end,
-         timestamptz '2031-01-01 09:00-05' + (random() * interval '364 days')
+         :'t0'::timestamptz + (random() * interval '364 days')
     from (select g, random() as r, 1 + floor(random() * :nvs)::int as k from generate_series(1, 30000) g) x;
 insert into retail.gastos (ubicacion_id, categoria, descripcion, fecha, monto_total, igv, medio_pago)
   select case when random() < 0.2 then null else (select id from ub where n = 1 + (g % 2)) end,
          (array['alquileres', 'servicios_basicos', 'transporte', 'suministros'])[1 + (g % 4)], 'gasto simulado',
-         date '2031-01-01' + floor(random() * 364)::int, round((50 + random() * 900)::numeric, 2), 0, 'transferencia'
+         :'d0'::date + floor(random() * 364)::int, round((50 + random() * 900)::numeric, 2), 0, 'transferencia'
     from generate_series(1, 1800) g;
 analyze retail.ventas; analyze retail.venta_items; analyze retail.movimientos;
 create function pg_temp.medir(p_sql text) returns numeric language plpgsql as $f$
@@ -514,19 +525,19 @@ begin
   execute p_sql;
   return round(extract(epoch from clock_timestamp() - t) * 1000);
 end $f$;
-select 'volumen', (select count(*) from retail.ventas where created_at >= '2031-01-01'), (select count(*) from retail.venta_items vi join retail.ventas v on v.id = vi.venta_id where v.created_at >= '2031-01-01'),
-       (select count(*) from retail.movimientos where created_at >= '2031-01-01');
-select 'ms_er_mes', pg_temp.medir($$select count(*) from retail.fn_estado_resultados('2031-06-01', '2031-06-30')$$);
-select 'ms_diario_mes', pg_temp.medir($$select count(*) from retail.fn_asientos('2031-06-01', '2031-06-30')$$);
-select 'ms_diario_anio', pg_temp.medir($$select count(*) from retail.fn_asientos('2031-01-01', '2031-12-31')$$);
-select 'ms_er_anio', pg_temp.medir($$select count(*) from retail.fn_estado_resultados('2031-01-01', '2031-12-31')$$);
-select 'lineas_anio', (select count(*) from retail.fn_asientos('2031-01-01', '2031-12-31'));
-select 'cuadra_anio', (select count(*) = 0 from retail.fn_asientos_descuadrados('2031-01-01', '2031-12-31'));
+select 'volumen', (select count(*) from retail.ventas where created_at >= :'d0'), (select count(*) from retail.venta_items vi join retail.ventas v on v.id = vi.venta_id where v.created_at >= :'d0'),
+       (select count(*) from retail.movimientos where created_at >= :'d0');
+select 'ms_er_mes', pg_temp.medir(format('select count(*) from retail.fn_estado_resultados(%L, %L)', :'m0', :'m1'));
+select 'ms_diario_mes', pg_temp.medir(format('select count(*) from retail.fn_asientos(%L, %L)', :'m0', :'m1'));
+select 'ms_diario_anio', pg_temp.medir(format('select count(*) from retail.fn_asientos(%L, %L)', :'d0', :'d1'));
+select 'ms_er_anio', pg_temp.medir(format('select count(*) from retail.fn_estado_resultados(%L, %L)', :'d0', :'d1'));
+select 'lineas_anio', (select count(*) from retail.fn_asientos(:'d0', :'d1'));
+select 'cuadra_anio', (select count(*) = 0 from retail.fn_asientos_descuadrados(:'d0', :'d1'));
 `;
 
 // ============================================================================================================================
 // N · Las mermas pasan de la 659 a la 6951 (`20261023012000_mermas_a_la_cuenta_6951.sql`): el Estado de
-// resultados de septiembre de 2030 da EXACTAMENTE los mismos números antes y después, y lo mismo el Balance y la conciliación.
+// resultados de septiembre (del año de la escena) da EXACTAMENTE los mismos números antes y después, y lo mismo el Balance y la conciliación.
 //   Como en la prueba de pérdidas (perdidas.mjs, caso M), se usa el ARCHIVO de la migración: el «antes» se arma ejecutando su
 //   bloque «DESHACER (DOWN)» y el «después» volviéndola a pegar, todo en la transacción de la escena (ROLLBACK).
 //   Las cifras de mermas de la escena están calculadas a mano arriba (TRU 280, LIM 90, CAYLA 370) y valen EN LOS DOS estados.
@@ -542,13 +553,13 @@ const GUARDA_SESION_6951 = `select current_setting('search_path') as sp, current
 const DEVUELVE_SESION_6951 = `select set_config('search_path', :'sp', true), set_config('lock_timeout', :'lt', true);\n`;
 /** Una foto de lo que lee la cuenta de mermas: el Estado de resultados y el diario; con `completa`, también el Balance, la conciliación y la huella viva de Cierre de mes. */
 const FOTO_6951 = (n, completa = true) => `
-create temp table er_${n} as select * from retail.fn_estado_resultados('2030-09-01', '2030-09-30');
+create temp table er_${n} as select * from retail.fn_estado_resultados(${fecha("09-01")}, ${fecha("09-30")});
 -- detalle_mermas va por monto, sin desempate: dos reglas con el mismo monto salen en cualquier orden. Se comparan cifras, no ese orden.
 update er_${n} set detalle_mermas = (select coalesce(jsonb_agg(e order by e ->> 'regla'), '[]'::jsonb) from jsonb_array_elements(detalle_mermas) e);
-create temp table dia_${n} as select * from retail.fn_asientos('2030-09-01', '2030-09-30');
-${completa ? `create temp table bal_${n} as select * from retail.fn_balance_general('2030-09-30');
-create temp table con_${n} as select * from retail.fn_conciliacion_contable('2030-09-30');
-create temp table cie_${n} as select alcance, ubicacion_id, huella_viva from retail.fn_cierre_mes_estado('2030-09-01');` : ""}
+create temp table dia_${n} as select * from retail.fn_asientos(${fecha("09-01")}, ${fecha("09-30")});
+${completa ? `create temp table bal_${n} as select * from retail.fn_balance_general(${fecha("09-30")});
+create temp table con_${n} as select * from retail.fn_conciliacion_contable(${fecha("09-30")});
+create temp table cie_${n} as select alcance, ubicacion_id, huella_viva from retail.fn_cierre_mes_estado(${fecha("09-01")});` : ""}
 `;
 const IGUALES_6951 = (tabla, a, b) =>
   `(select count(*) = 0 from (select * from ${tabla}_${a} except select * from ${tabla}_${b}) x) and (select count(*) = 0 from (select * from ${tabla}_${b} except select * from ${tabla}_${a}) x) and (select count(*) = (select count(*) from ${tabla}_${b}) from ${tabla}_${a})`;
@@ -560,10 +571,10 @@ const CIFRAS_6951 = (n) => `
 const CASOS_6951_ER = `
 select set_config('prueba.planilla', 'si', true);
 ${GUARDA_SESION_6951}
--- El Balance necesita un punto de partida: 1,000 en caja contra el capital, el 1-sep-2030 (no toca ninguna cifra del Estado de resultados).
--- Directo en la tabla: registrar_saldo_inicial no acepta un arranque más de un mes en el futuro y esta escena vive en 2030.
+-- El Balance necesita un punto de partida: 1,000 en caja contra el capital, el 1-sep del año de la escena (no toca ninguna cifra del Estado de resultados).
+-- Directo en la tabla: registrar_saldo_inicial no acepta un arranque más de un mes en el futuro y esta escena vive cuatro años adelante.
 insert into retail.saldos_iniciales (fecha, cuenta, debe, haber, origen, nota) values
-  ('2030-09-01', '101', 1000, 0, 'manual', 'prueba mermas 6951'), ('2030-09-01', '50', 0, 1000, 'manual', 'prueba mermas 6951');
+  (${fecha("09-01")}, '101', 1000, 0, 'manual', 'prueba mermas 6951'), (${fecha("09-01")}, '50', 0, 1000, 'manual', 'prueba mermas 6951');
 ${FOTO_6951("hoy")}
 ${DESHACER_6951}
 ${FOTO_6951("antes")}
@@ -609,8 +620,8 @@ const CASOS_6951_ER_PARECIDAS = `
 select set_config('prueba.planilla', 'si', true);
 ${GUARDA_SESION_6951}
 insert into retail.cajas (id, ubicacion_id, estado, monto_apertura, monto_apertura_esperado, abierta_en, cerrada_en, monto_cierre_sistema, monto_cierre_real, diferencia, monto_fondo)
-values (pg_temp.k('CJ'), :'tru', 'cerrada', 100, 100, '2030-09-27 09:00-05', '2030-09-27 20:00-05', 500, 495, -5, 100);
-select pg_temp.vender('RD', :'tru', '2030-09-27 12:00-05', '22222222-2222-4222-8222-222222222222', 1, 10, 0, 0, '[{"m":"efectivo","v":9.92},{"m":"redondeo","v":0.08}]');
+values (pg_temp.k('CJ'), :'tru', 'cerrada', 100, 100, ${hora("09-27 09:00")}, ${hora("09-27 20:00")}, 500, 495, -5, 100);
+select pg_temp.vender('RD', :'tru', ${hora("09-27 12:00")}, '22222222-2222-4222-8222-222222222222', 1, 10, 0, 0, '[{"m":"efectivo","v":9.92},{"m":"redondeo","v":0.08}]');
 ${FOTO_6951("hoy", false)}
 ${DESHACER_6951}
 ${FOTO_6951("antes", false)}

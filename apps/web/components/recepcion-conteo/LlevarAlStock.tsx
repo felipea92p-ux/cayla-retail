@@ -10,14 +10,15 @@ import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
+import { BotonEditar } from "@/components/ui/BotonEditar";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
+import { Chip } from "@/components/ui/Chip";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/useImpresionBrother";
 import { Boton, BotonEnlace, CampoTexto } from "@/components/ui/campos";
 import { Modal } from "@/components/ui/Modal";
 import { Punto } from "@/components/alta-producto/Punto";
 import { FotoQueSeAgranda } from "@/components/alta-producto/FotoQueSeAgranda";
-import { Chip } from "@/components/ui/Chip";
 import { LineaDeDatos } from "@/components/ui/LineaDeDatos";
 import { ParDato, Pares } from "@/components/ui/ParDato";
 import { SinFoto } from "@/components/ui/PrendaCelda";
@@ -33,9 +34,10 @@ import { dudaDeCosto } from "@/lib/referencia-de-costo";
 import { usePreciosDeVenta } from "./usePreciosDeVenta";
 import { esFalloDeRed } from "@/lib/error-escritura";
 import { cambiarPreciosEnRecepcion, corregirSalida, llevarAlStock } from "@/lib/recepcion-conteo-acciones";
-import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, hoyDelPrecio, leerPrecioNuevo, mensajeAlGuardar, costoComoTexto, leerCostoCierre, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
+import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, hoyDelPrecio, leerPrecioNuevo, mensajeAlGuardar, costoComoTexto, costoDePrendaEnLinea, leerCostoCierre, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
 import { atipicosPorLinea, leerCostoAtipicoRecepcion, type CostoAtipicoRecepcion } from "@/lib/recepcion-envio-reglas";
 import { argsLlevarAlStock, textoDeImprimirTanda, urlBajarDeLaTanda, urlEtiquetasDeLaTanda, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
+import { AVISO_ETIQUETAS, MAXIMO_DETALLE, costoQueSeSolto, motivoParaLaBase, OPCIONES_DE_CORRECCION, resumenDeLaTanda, subtituloDeCorregir, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
 import { expandir } from "@/lib/etiqueta-precio-reglas";
 import { useEtiquetasDeLaTanda } from "@/lib/useEtiquetasDeLaTanda";
 import type { ControlResponsable } from "@/lib/useResponsable";
@@ -84,6 +86,11 @@ export function LlevarAlStock({
   conFrase = true,
   costoAnotado,
   foto = null,
+  sinBoton = false,
+  abrirAlMontar = false,
+  vienDeCorregir = false,
+  costoAntes,
+  onCerrar,
 }: {
   despachoId: string;
   unidades: number;
@@ -118,13 +125,23 @@ export function LlevarAlStock({
   costoAnotado?: () => string | null;
   /** La foto del modelo (la del catálogo o la que se tomó al contar): a la izquierda de la ficha. Sin ella, su categoría sobre su color. */
   foto?: string | null;
+  /** Solo la hoja, sin su botón: la abre «Corregir» cuando lo que quedó mal es el precio o el costo. */
+  sinBoton?: boolean;
+  /** La hoja llega abierta. */
+  abrirAlMontar?: boolean;
+  /** Vuelve de corregir: recuerda botar las etiquetas y, con mouse, deja el cursor en el costo. */
+  vienDeCorregir?: boolean;
+  /** Al volver de corregir: lo que esta confirmación proponía de costo antes de deshacer (si la base lo soltó, se dice y se ofrece). */
+  costoAntes?: number | null;
+  /** Se cerró sin llevar. */
+  onCerrar?: () => void;
 }) {
-  const [abierta, setAbierta] = useState(false);
+  const [abierta, setAbierta] = useState(abrirAlMontar);
   const [token, setToken] = useState(() => crypto.randomUUID());
   // El costo que la BASE ya conoce: lo que entra con `costo: null`. Contra él se mide si se cambió. El que se escribió al crear la prenda ya está en
   // el envío (ADR-0737) y llega aquí en `costosPrendas`; si la base no respondió al anotarlo, quedó en el aparato (`costoAnotado`): llega puesto en
   // la caja y, como difiere de este, viaja (sin aviso, la base no conoce ninguno: entraba en 0).
-  const costoInicial = linea.conteo?.costosPrendas[productoId] ?? linea.conteo?.costoUnitario ?? linea.linea?.costoUnitario ?? null;
+  const costoInicial = costoDePrendaEnLinea(linea, productoId);
   const textoInicial = costoInicial == null ? "" : costoComoTexto(costoInicial);
   const [costo, setCosto] = useState(textoInicial);
   const [guardando, setGuardando] = useState(false);
@@ -158,13 +175,17 @@ export function LlevarAlStock({
     : null;
   const dudaSinConfirmar = duda && costoConfirmado !== valorQueQueda ? duda : null;
   const problemaCosto = editaCosto ? (lectura.problema ?? (faltaCosto ? "Escribe el costo." : dudaSinConfirmar ? "Confirma lo que pagaste." : null)) : null;
+  // Al volver de corregir por «Precio o costo» la base soltó el costo tecleado: con la caja vacía la guía lo pide, sin exigirlo (puede llegar con la factura).
+  const soltado = costoQueSeSolto(costoAntes, textoInicial, costo);
+  const pideElCosto = editaCosto && soltado !== null && costo.trim() === "" && problemaPrecio === null;
   const campos = [
     {
       id: "salida-precio",
-      nombre: editaCosto ? "Costo y precio" : "Precio de venta",
+      nombre: pideElCosto ? "El costo" : editaCosto ? "Costo y precio" : "Precio de venta",
       requerido: problemaCosto !== null || problemaPrecio !== null,
+      sugerido: pideElCosto,
       hecho: problemaCosto === null && problemaPrecio === null && (!editaCosto || costo.trim() !== ""),
-      pendiente: problemaCosto ?? problemaPrecio ?? "Revisa el precio de venta.",
+      pendiente: problemaCosto ?? problemaPrecio ?? (pideElCosto ? "Escribe el costo, o déjalo vacío si llega con la factura." : "Revisa el precio de venta."),
     },
     ...(responsable.listo ? [] : [{ id: "salida-responsable", nombre: "Quién lo lleva", requerido: true, hecho: false, pendiente: responsable.motivo ?? "Elige quién lo lleva." }]),
   ];
@@ -178,7 +199,8 @@ export function LlevarAlStock({
   ]);
 
   // La ficha: con las cajas cerradas mientras nada pida atención. Lo que la abre la deja abierta (corregir no la cierra bajo el cursor).
-  const [cambiando, setCambiando] = useState(false);
+  // Al volver de «Corregir» por el precio o el costo, los campos llegan abiertos: es lo que se vino a cambiar (y ahí va el cursor).
+  const [cambiando, setCambiando] = useState(vienDeCorregir);
   const pideAtencion = problemaCosto !== null || problemaPrecio !== null;
   if (abierta && pideAtencion && !cambiando) setCambiando(true);
   const precioEscrito = leerPrecioNuevo(venta?.valor ?? "").valor;
@@ -195,10 +217,12 @@ export function LlevarAlStock({
           : null;
 
   async function llevar(confirma: boolean) {
-    if (guardando || enVuelo.current) return;
+    // Con lo último contado todavía viajando (o sin guardar) la base respondería que el conteo cambió, o movería otro número que el que se ve.
+    if (guardando || enVuelo.current || esperandoGuardar || noSeGuardo) return;
     if (!guia.puedeConfirmar) {
-      const ahora = guia.ahora ?? guia.faltan[0]?.id;
-      if (ahora) guia.ir(ahora);
+      // A lo que de verdad impide llevar, no a lo que solo conviene (el costo que se soltó al corregir).
+      const falta = guia.faltan.find((c) => c.requerido)?.id;
+      if (falta) guia.ir(falta);
       return;
     }
     if (!linea.conteo) return;
@@ -269,29 +293,47 @@ export function LlevarAlStock({
     if (resultado) onHecho(resultado, quiereImprimir.current);
   }
 
+  const cerrarSinLlevar = () => {
+    setAbierta(false);
+    onCerrar?.();
+  };
+
+  // Se corrige por el precio o el costo: con mouse, el cursor ya está en el costo (con el dedo no: el teclado taparía la hoja antes de verla).
+  const irAlCosto = useRef(guia.ir);
+  useEffect(() => {
+    irAlCosto.current = guia.ir;
+  });
+  useEffect(() => {
+    if (!vienDeCorregir || !window.matchMedia("(pointer: fine)").matches) return;
+    const t = window.setTimeout(() => irAlCosto.current("salida-precio"), 60);
+    return () => window.clearTimeout(t);
+  }, [vienDeCorregir]);
+
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-guia="recepcion.llevar-al-stock">
-        <Boton
-          type="button"
-          peso={peso}
-          disabled={esperandoGuardar || noSeGuardo}
-          title={noSeGuardo ? "Lo último que contaste no se guardó: toca «Reintentar» y vuelve a intentarlo" : esperandoGuardar ? "Guardando lo último que contaste…" : undefined}
-          onClick={() => {
-            // Lo escrito al crear la prenda llega puesto (Felipe 2026-12-07): primero lo que sabe el envío; lo del aparato, solo si el envío no lo
-            // tiene. Se lee al abrir, porque se anota después de montar el botón.
-            if (editaCosto) setCosto(linea.conteo?.costosPrendas[productoId] != null ? textoInicial : (costoAnotado?.() ?? textoInicial));
-            setCambiando(false);
-            setAbierta(true);
-          }}
-        >
-          <span className="inline-flex items-center gap-2">
-            <PackageCheck aria-hidden className="h-4 w-4 shrink-0" />
-            {`Llevar ${unidades.toLocaleString("es-PE")} al stock${parcial ? " ya" : ""}`}
-          </span>
-        </Boton>
-        {conFrase && <p className="text-sm text-taupe">Sale ya; lo demás se sigue contando.</p>}
-      </div>
+      {!sinBoton && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-guia="recepcion.llevar-al-stock">
+          <Boton
+            type="button"
+            peso={peso}
+            disabled={esperandoGuardar || noSeGuardo}
+            title={noSeGuardo ? "Lo último que contaste no se guardó: toca «Reintentar» y vuelve a intentarlo" : esperandoGuardar ? "Guardando lo último que contaste…" : undefined}
+            onClick={() => {
+              // Lo escrito al crear la prenda llega puesto (Felipe 2026-12-07): primero lo que sabe el envío; lo del aparato, solo si el envío no lo
+              // tiene. Se lee al abrir, porque se anota después de montar el botón.
+              if (editaCosto) setCosto(linea.conteo?.costosPrendas[productoId] != null ? textoInicial : (costoAnotado?.() ?? textoInicial));
+              setCambiando(false);
+              setAbierta(true);
+            }}
+          >
+            <span className="inline-flex items-center gap-2">
+              <PackageCheck aria-hidden className="h-4 w-4 shrink-0" />
+              {`Llevar ${unidades.toLocaleString("es-PE")} al stock${parcial ? " ya" : ""}`}
+            </span>
+          </Boton>
+          {conFrase && <p className="text-sm text-taupe">Sale ya; lo demás se sigue contando.</p>}
+        </div>
+      )}
       {abierta && atipicos && (
         <Modal titulo="Hay un costo fuera de lo normal" onClose={() => setAtipicos(null)} bloqueado={guardando} tamano="mediana">
           <AvisoCostoAtipico
@@ -309,7 +351,7 @@ export function LlevarAlStock({
         </Modal>
       )}
       {abierta && !atipicos && (
-        <Modal titulo={`Llevar ${unidades.toLocaleString("es-PE")} al stock`} subtitulo={`Al almacén de ${sede}`} tamano="mediana" bloqueado={guardando} onClose={() => setAbierta(false)}>
+        <Modal titulo={`Llevar ${unidades.toLocaleString("es-PE")} al stock`} subtitulo={`Al almacén de ${sede}`} tamano="mediana" bloqueado={guardando} onClose={cerrarSinLlevar}>
           {(cerrar) => (
             <form
               noValidate
@@ -320,6 +362,7 @@ export function LlevarAlStock({
                 void llevar(false);
               }}
             >
+              {vienDeCorregir && <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS} />}
               <CampoGuiado id="salida-precio" guia={guia}>
                 <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-3.5 gap-y-4 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-x-5">
                   {foto ? (
@@ -377,7 +420,7 @@ export function LlevarAlStock({
                   editado={venta}
                   costo={
                     editaCosto
-                      ? { valor: costo, deLaLinea: textoInicial, antes: textoInicial, problema: lectura.problema, duda: dudaSinConfirmar, onConfirmar: setCostoConfirmado, sinReferencia }
+                      ? { valor: costo, deLaLinea: textoInicial, antes: textoInicial, problema: lectura.problema, duda: dudaSinConfirmar, onConfirmar: setCostoConfirmado, sinReferencia, soltado }
                       : undefined
                   }
                   onCosto={editaCosto ? setCosto : undefined}
@@ -426,6 +469,11 @@ export function LlevarAlStock({
                   {error}
                 </Aviso>
               )}
+              {noSeGuardo && (
+                <Aviso tono="error" titulo="Lo último que contaste no se guardó">
+                  Cierra y toca «Reintentar».
+                </Aviso>
+              )}
               <PieGuia guia={guia} listo={null} />
               <div className="pie-acciones pie-hoja-fijo pt-1">
                 <Boton type="button" peso="fantasma" onClick={cerrar} disabled={guardando}>
@@ -435,7 +483,7 @@ export function LlevarAlStock({
                 <Boton
                   type="button"
                   peso="fantasma"
-                  disabled={guardando}
+                  disabled={guardando || esperandoGuardar || noSeGuardo}
                   title={guia.frase ?? "Entra al stock sin imprimir las etiquetas"}
                   onClick={() => {
                     quiereImprimir.current = false;
@@ -448,8 +496,9 @@ export function LlevarAlStock({
                 <Boton
                   type="submit"
                   peso="primario"
-                  cargando={guardando}
-                  textoCargando="Llevando…"
+                  cargando={guardando || esperandoGuardar}
+                  textoCargando={guardando ? "Llevando…" : "Guardando…"}
+                  disabled={noSeGuardo}
                   title={guia.frase ?? "Entra al stock y manda sus etiquetas a la impresora"}
                   className={`pie-acciones-ancho ${guia.claseConfirmar}`}
                   onClick={() => {
@@ -502,6 +551,59 @@ function ListaDeTallas({ lineas, colores = [] }: { lineas: readonly { cantidad: 
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * La tanda que acaba de entrar queda a la vista hasta la siguiente: corregirla o imprimir sus etiquetas sin buscarla (de 16 tandas deshechas, 8 se deshicieron
+ * en menos de 15 minutos, y había que abrir la categoría y la prenda para encontrar «Corregir»).
+ */
+export function FranjaDeLaTanda({
+  nombre,
+  lineas,
+  colores = [],
+  onCorregir,
+  onImprimir,
+  className,
+}: {
+  nombre: string;
+  lineas: readonly { cantidad: number; talla?: string | null; color?: string | null }[];
+  colores?: readonly ColorAlta[];
+  onCorregir: () => void;
+  onImprimir: () => void;
+  className?: string;
+}) {
+  const porNombre = new Map(colores.map((c) => [c.nombre.toLocaleLowerCase("es"), c]));
+  return (
+    <Aviso tono="exito" titulo="Acaba de entrar al stock" className={className}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-guia="recepcion.recien-entro">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <b className="text-tinta">{nombre}</b>
+          {resumenDeLaTanda(lineas).map((grupo) => {
+            const color = grupo.color ? porNombre.get(grupo.color.toLocaleLowerCase("es")) : undefined;
+            return (
+              <span key={grupo.color ?? ""} className="inline-flex flex-wrap items-center gap-1.5">
+                {color && <Punto hex={color.hex} familia={color.familiaColor} tipo={color.tipo} />}
+                <span>{grupo.color ?? "Sin color"}</span>
+                {grupo.tallas.map((t) => (
+                  <Chip key={t.talla ?? ""} versalitas={false}>
+                    <span className="tabular-nums">{`${t.talla ?? "Única"}: ${t.cantidad.toLocaleString("es-PE")}`}</span>
+                  </Chip>
+                ))}
+              </span>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <BotonEditar chico onClick={onCorregir}>
+            Corregir
+          </BotonEditar>
+          <BotonImprimir chico onClick={onImprimir}>
+            Imprimir etiquetas
+          </BotonImprimir>
+        </div>
+      </div>
+    </Aviso>
   );
 }
 
@@ -643,30 +745,47 @@ export function SalidaHecha({
   );
 }
 
-/** Deshacer una tanda (`corregir_salida`): con quién y por qué, y solo mientras siga en el almacén. Si no se puede, lo dice y lleva a Ajustar stock. */
-export function CorregirSalida({ salida, responsable, onHecho, onCerrar }: { salida: SalidaDelEnvio; responsable: ControlResponsable; onHecho: () => void; onCerrar: () => void }) {
-  const [motivo, setMotivo] = useState("");
+/**
+ * Deshacer una tanda (`corregir_salida`), solo mientras siga en el almacén. Se pregunta QUÉ quedó mal, de un toque: con el motivo escrito a mano, 10 de las 16
+ * tandas deshechas decían solo «mal». Al corregir, la pantalla vuelve con la tabla ya escrita (`ContarEnvio`). Si no se puede, lo dice y lleva a Ajustar stock.
+ */
+export function CorregirSalida({
+  salida,
+  colores,
+  responsable,
+  onHecho,
+  onYaCorregida,
+  onCerrar,
+}: {
+  salida: SalidaDelEnvio;
+  /** El catálogo de colores, para la muestra de cada línea. */
+  colores?: readonly ColorAlta[];
+  responsable: ControlResponsable;
+  onHecho: (que: QueQuedoMal) => void;
+  /** Otra persona la corrigió primero: la pantalla vuelve a leer para no seguir ofreciéndolo. */
+  onYaCorregida: () => void;
+  onCerrar: () => void;
+}) {
+  const [que, setQue] = useState<QueQuedoMal | null>(null);
+  const [detalle, setDetalle] = useState("");
   const [token] = useState(() => crypto.randomUUID());
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<{ texto: string; alStock: boolean } | null>(null);
   const enVuelo = useRef(false);
-  const texto = motivo.trim();
+  const motivo = que ? motivoParaLaBase(que, detalle) : null;
   const guia = useGuiaCampos([
-    { id: "corregir-motivo", nombre: "Por qué", requerido: true, hecho: texto.length >= 3, pendiente: "Escribe por qué se corrige." },
+    { id: "corregir-que", nombre: "Qué quedó mal", requerido: true, hecho: que !== null, pendiente: "Elige qué quedó mal." },
+    ...(que === "otra" ? [{ id: "corregir-motivo", nombre: "Qué pasó", requerido: true, hecho: motivo !== null, pendiente: "Escribe qué pasó." }] : []),
     ...(responsable.listo ? [] : [{ id: "corregir-responsable", nombre: "Quién corrige", requerido: true, hecho: false, pendiente: responsable.motivo ?? "Elige quién corrige." }]),
   ]);
 
   async function corregir() {
     if (guardando || enVuelo.current) return;
-    if (!guia.puedeConfirmar) {
-      const ahora = guia.ahora ?? guia.faltan[0]?.id;
-      if (ahora) guia.ir(ahora);
-      return;
-    }
+    if (!guia.revisar() || !que || !motivo) return;
     enVuelo.current = true;
     setGuardando(true);
     setError(null);
-    const { error: falla } = await corregirSalida({ p_salida_id: salida.id, p_motivo: texto, p_token: token }, responsable.firma());
+    const { error: falla } = await corregirSalida({ p_salida_id: salida.id, p_motivo: motivo, p_token: token }, responsable.firma());
     responsable.despues(falla);
     enVuelo.current = false;
     setGuardando(false);
@@ -676,13 +795,14 @@ export function CorregirSalida({ salida, responsable, onHecho, onCerrar }: { sal
         texto: mensajeAlGuardar(falla, "corregir lo que salió"),
         alStock: falla.hint === "salida_ya_bajo" || falla.hint === "salida_no_se_deshace" || falla.hint === "revertir_costo_mezclado",
       });
+      if (falla.hint === "salida_ya_corregida") onYaCorregida();
       return;
     }
-    onHecho();
+    onHecho(que);
   }
 
   return (
-    <Modal titulo={`Corregir ${salida.unidades.toLocaleString("es-PE")} de ${salida.prenda}`} subtitulo={salida.unidades === 1 ? "Sale del almacén y vuelve a lo contado, para repartirla de nuevo." : "Salen del almacén y vuelven a lo contado, para repartirlas de nuevo."} tamano="angosta" bloqueado={guardando} onClose={onCerrar}>
+    <Modal titulo="¿Qué quedó mal?" subtitulo={subtituloDeCorregir(salida.prenda, salida.unidades)} tamano="angosta" bloqueado={guardando} onClose={onCerrar}>
       {(cerrar) => (
         <form
           noValidate
@@ -693,17 +813,29 @@ export function CorregirSalida({ salida, responsable, onHecho, onCerrar }: { sal
             void corregir();
           }}
         >
-          <ListaDeTallas lineas={salida.lineas} />
-          <CampoGuiado id="corregir-motivo" guia={guia}>
-            <CampoTexto
-              etiqueta={guia.etiqueta("corregir-motivo", "¿Por qué se corrige?")}
-              value={motivo}
-              maxLength={300}
-              onChange={(e) => setMotivo(e.target.value)}
-              // sugerir-fijo: el motivo de corregir no depende de nada elegido antes
-              placeholder="Ej. Eran de otra talla"
-            />
+          <ListaDeTallas lineas={salida.lineas} colores={colores} />
+          <CampoGuiado id="corregir-que" guia={guia}>
+            <div role="group" aria-label="Qué quedó mal" className="grid grid-cols-2 gap-2">
+              {OPCIONES_DE_CORRECCION.map((o) => (
+                <button key={o.clave} type="button" className="pildora-cayla min-h-11 justify-center" aria-pressed={que === o.clave} disabled={guardando} onClick={() => setQue(o.clave)}>
+                  {o.etiqueta}
+                </button>
+              ))}
+            </div>
           </CampoGuiado>
+          {que === "otra" && (
+            <CampoGuiado id="corregir-motivo" guia={guia}>
+              <CampoTexto
+                etiqueta={guia.etiqueta("corregir-motivo", "¿Qué pasó?")}
+                value={detalle}
+                maxLength={MAXIMO_DETALLE}
+                autoFocus
+                onChange={(e) => setDetalle(e.target.value)}
+                // sugerir-fijo: lo que pasó no depende de nada elegido antes (las causas comunes ya son las otras opciones)
+                placeholder="Ej. Salió antes de contarla toda"
+              />
+            </CampoGuiado>
+          )}
           {!responsable.listo && (
             <CampoGuiado id="corregir-responsable" guia={guia} titulo="Quién corrige">
               <ComboResponsable control={responsable} deshabilitado={guardando} />
@@ -729,7 +861,7 @@ export function CorregirSalida({ salida, responsable, onHecho, onCerrar }: { sal
             <Boton type="button" peso="fantasma" onClick={cerrar} disabled={guardando}>
               Cancelar
             </Boton>
-            <Boton type="submit" peso="primario" cargando={guardando} textoCargando="Corrigiendo…" title={guia.frase ?? undefined} className={guia.claseConfirmar}>
+            <Boton type="submit" peso="primario" cargando={guardando} textoCargando="Corrigiendo…" confirma={guia} title={guia.frase ?? undefined} className={guia.claseConfirmar}>
               Corregir
             </Boton>
           </div>

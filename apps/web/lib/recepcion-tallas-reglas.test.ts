@@ -244,9 +244,18 @@ describe("la tarjeta «Tallas y colores» del contador (ADR-0645)", () => {
     expect(estadoDeLaTarjeta({ ...base, enStock: 10, modo: "despues" })).toBe("en-stock");
   });
 
-  it("recorre todos los estados: solo repartir, a medias y de más piden el botón principal", () => {
-    const todos = ["espera", "en-stock", "nueva", "despues", "repartir", "a-medias", "de-mas", "lista"] as const;
-    expect(todos.filter(tocaRepartir)).toEqual(["repartir", "a-medias", "de-mas"]);
+  it("la tabla que volvió de corregir y nadie tocó pide revisarla, aunque cuadre: no se da por lista", () => {
+    expect(estadoDeLaTarjeta({ ...base, repartidas: 10, porRevisar: true })).toBe("por-revisar");
+    // Si no cuadra, manda lo de siempre.
+    expect(estadoDeLaTarjeta({ ...base, repartidas: 7, porRevisar: true })).toBe("a-medias");
+    // «Para después» y «todo en el stock» mandan sobre lo que haya escrito.
+    expect(estadoDeLaTarjeta({ ...base, modo: "despues", repartidas: 10, porRevisar: true })).toBe("despues");
+    expect(estadoDeLaTarjeta({ ...base, enStock: 10, repartidas: 10, porRevisar: true })).toBe("en-stock");
+  });
+
+  it("recorre todos los estados: repartir, a medias, de más y por revisar piden el botón principal", () => {
+    const todos = ["espera", "en-stock", "nueva", "despues", "repartir", "a-medias", "de-mas", "por-revisar", "lista"] as const;
+    expect(todos.filter(tocaRepartir)).toEqual(["repartir", "a-medias", "de-mas", "por-revisar"]);
   });
 });
 

@@ -16,6 +16,13 @@
  *   L  LEER: la línea guardada, el stock libre de la red (sin apartados ni Cuarentena), lo vendido por talla en 90 días y lo vendido
  *      dentro de las fechas de la campaña (lo de antes no cuenta).
  *
+ * LAS FECHAS NO DEPENDEN DEL DÍA EN QUE CORRE. Lo que se lee en L cae en tres ventanas: la campaña (sus fechas), los últimos 30 días y
+ * los últimos 90 días (las dos se cuentan desde `now()`). La prueba arma una venta para cada una y espera que ninguna se cuente en
+ * otra. Antes la campaña quedaba en sus fechas sembradas (1 al 31 de diciembre de 2026) y su venta tenía fecha fija, el 5 de diciembre:
+ * desde ese día al mediodía esa venta también caía en los 30 y en los 90 días, y el CI de todo el repo quedó en rojo el 2026-12-07.
+ * Ahora, solo dentro de la transacción de cada caso, la campaña se corre a «hace 150 a 121 días» y su venta queda hace 135 días. Así,
+ * sea el día que sea, las tres ventanas no se cruzan.
+ *
  * USO
  *   pnpm pruebas:plan-compra              → contra la base `postgres` del stack local
  *   pnpm pruebas:plan-compra --base otra  → contra otra base del mismo contenedor
@@ -142,8 +149,13 @@ function caso(nombre, sql, esperado) {
 const curva = (o) => JSON.stringify(o).replace(/'/g, "''");
 
 // Una prenda de «PC Polos» con stock en Trujillo (7 en el piso con 2 apartadas = 5 libres; 5 en Cuarentena, que no cuentan), una venta
-// de hace 10 días (3) y otra el 5 de diciembre (4, dentro de la campaña). Termina con la hoja leída como Felipe en `:'h'`.
+// de hace 10 días (3: curva y 30 días, fuera de la campaña) y otra de hace 135 días (4: dentro de la campaña, fuera de los 90 días).
+// Termina con la hoja leída como Felipe en `:'h'`.
 const FIXTURE_PRENDA = `
+   -- La campaña, a «hace 150 a 121 días» solo en esta transacción (ver «Las fechas no dependen del día» arriba). Si no se corrió ninguna
+   -- fila, el returning no tiene qué guardar y el caso falla en vez de medir con las fechas sembradas.
+   update retail.planes_compra set desde = retail.fn_hoy_lima() - 150, hasta = retail.fn_hoy_lima() - 121 where id = :'plan'
+     returning id as plan_corrido \\gset
    create function pg_temp.prenda(p_cat uuid, p_talla uuid) returns uuid language plpgsql as $f$
    declare p uuid; v uuid;
    begin
@@ -158,10 +170,10 @@ const FIXTURE_PRENDA = `
    insert into retail.stock (variante_id, ubicacion_id, sububicacion_id, cantidad, cantidad_apartada)
      values (:'v', :'tienda', (select id from retail.sububicaciones where ubicacion_id = :'tienda' and tipo = 'piso_venta'), 7, 2),
             (:'v', :'tienda', (select id from retail.sububicaciones where ubicacion_id = :'tienda' and tipo = 'cuarentena'), 5, 0);
-   -- Vendida hace 10 días (curva) y una el 5 de diciembre (campaña).
+   -- Vendida hace 10 días (curva y 30 días) y hace 135 días (campaña).
    with v1 as (insert into retail.ventas (ubicacion_id, estado, created_at) values (:'tienda', 'completada', now() - interval '10 days') returning id)
    insert into retail.venta_items (venta_id, variante_id, cantidad, precio_unitario, costo_unitario) select id, :'v', 3, 80, 30 from v1;
-   with v2 as (insert into retail.ventas (ubicacion_id, estado, created_at) values (:'tienda', 'completada', timestamptz '2026-12-05 12:00-05') returning id)
+   with v2 as (insert into retail.ventas (ubicacion_id, estado, created_at) values (:'tienda', 'completada', now() - interval '135 days') returning id)
    insert into retail.venta_items (venta_id, variante_id, cantidad, precio_unitario, costo_unitario) select id, :'v', 4, 80, 30 from v2;
    ${como(FELIPE)}
    select retail.fn_plan_compra() as h \\gset

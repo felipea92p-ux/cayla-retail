@@ -12,15 +12,12 @@ px el concepto ocupa una línea en vez de dos y en el teléfono, tres en vez de 
 
 **Pendiente:**
 
-1. **La 6392 queda lejos de la 639 en el resumen.** En el resumen de «Ganancias y pérdidas», `GRUPOS` (`apps/web/lib/ganamos-reglas.ts`) pone
-   la 639 en «Publicidad, envíos y comisiones», y la 6392, que no está en ningún grupo, cae en «Otros gastos». Un lote vendido el 30 y
-   depositado el 2 deja la estimación en «Otros gastos» de un mes; al mes siguiente, su reversa (en negativo) queda en «Otros gastos» y la
-   comisión real, en «Publicidad, envíos y comisiones». El total cuadra, pero cada grupo cuenta otra historia y se compara contra su propio
-   presupuesto. Juntarlas es sumar `"6392"` a la lista de la 639; cambia lo que dice el resumen y su presupuesto: decide Felipe.
+1. ~~**La 6392 queda lejos de la 639 en el resumen.**~~ Hecho el 2026-12-07 en la rama `claude/6392-junto-a-la-639` (Felipe: «Sí,
+   llévala»): la 6392 va en «Publicidad, envíos y comisiones», con la 639. Ver `docs/backlog/2026-12-07-6392-junto-a-la-639.md` y ADR-0585.
 2. **Dos nombres para la misma cuenta.** El cuadro nombra los gastos con `NOMBRE_GASTO` (`apps/web/lib/resultados-reglas.ts`); el resumen, con
-   el nombre del plan de cuentas (`d.nombre` en `ganamos-reglas.ts`). La 6392 sale corta en el cuadro y larga en «Otros gastos»; la 639 es
-   «Comisiones bancarias» en uno y «Otros servicios de terceros (bancarios)» en el otro. Una sola fuente de nombres para la pantalla lo
-   resuelve, pero cambia textos del resumen: decide Felipe.
+   el nombre del plan de cuentas (`d.nombre` en `ganamos-reglas.ts`). La 6392 sale corta en el cuadro y larga en el resumen, al abrir
+   «Publicidad, envíos y comisiones» en «Contra lo planeado»; la 639 es «Comisiones bancarias» en uno y «Otros servicios de terceros» en el
+   otro. Una sola fuente de nombres para la pantalla lo resuelve, pero cambia textos del resumen: decide Felipe.
 3. **Una octava columna de cifras vuelve a deslizar el cuadro a 1440 px.** Pasaría con una cuarta tienda y «Venta interna» y «Comparar» a la
    vista: 11rem más 8 × ~115 px suman unos 1100 px. Como la caja mide más de 900 px, ni el concepto ni CAYLA quedarían fijos. Si llega una cuarta
    tienda, se fijan cuando la tabla se desliza, en cualquier ancho: hay que preguntarle a la tabla si se desliza, no solo cuánto mide su caja.

@@ -15,6 +15,7 @@ import { leerCantidad, limpiarCantidad, type ColorAlta } from "@/lib/alta-produc
 import { PasoCantidad } from "@/components/ui/PasoCantidad";
 import { conMiles } from "@/lib/recepcion-modelos-reglas";
 import { matrizDe, nombreDeVariante, SOLUCIONES_DANADA, sumasDe, type Conteo, type MatrizRecepcion, type PrendaRecepcion, type SolucionDanada } from "@/lib/recepcion-envio-reglas";
+import { pieAlMover } from "@/lib/recepcion-correccion-reglas";
 import { claveDeEje, columnasDeLaTabla, cuadreDeTallas, enterSaleDeLaTabla, llenarTodasLasTallas, ordenarTallasVisibles, quitarColor, quitarTalla, type BorradorTallas } from "@/lib/recepcion-tallas-reglas";
 import { celdaVecina, movimientoDeTecla } from "@/lib/tabla-alta-reglas";
 
@@ -40,6 +41,7 @@ export function TallasDeLaPlaca({
   onCrear,
   conDanadas = false,
   agregando = false,
+  soloMover = false,
 }: {
   /** `null` mientras se leen sus tallas y colores. */
   prenda: PrendaRecepcion | null;
@@ -59,6 +61,8 @@ export function TallasDeLaPlaca({
   conDanadas?: boolean;
   /** «Agregar talla o color» ya está abierto debajo de la tabla: su botón no se repite. */
   agregando?: boolean;
+  /** Vuelve de corregir la talla o el color: el total está bien, así que no se ofrece cambiar lo contado. */
+  soloMover?: boolean;
 }) {
   const [fallo, setFallo] = useState(false);
   const [intento, setIntento] = useState(0);
@@ -87,7 +91,7 @@ export function TallasDeLaPlaca({
       </div>
     );
   }
-  return <Reparto prenda={prenda} coloresCatalogo={coloresCatalogo} contadas={contadas} traerALaVista={traerALaVista} borrador={borrador} onCambiar={onCambiar} onDejarSuma={onDejarSuma} onCrear={onCrear} conDanadas={conDanadas} agregando={agregando} />;
+  return <Reparto prenda={prenda} coloresCatalogo={coloresCatalogo} contadas={contadas} traerALaVista={traerALaVista} borrador={borrador} onCambiar={onCambiar} onDejarSuma={onDejarSuma} onCrear={onCrear} conDanadas={conDanadas} agregando={agregando} soloMover={soloMover} />;
 }
 
 function Reparto({
@@ -101,6 +105,7 @@ function Reparto({
   onCrear,
   conDanadas,
   agregando,
+  soloMover,
 }: {
   prenda: PrendaRecepcion;
   coloresCatalogo: readonly ColorAlta[];
@@ -112,6 +117,7 @@ function Reparto({
   onCrear: (pedida: { tallaId?: string; colorCodigo?: string }) => void;
   conDanadas: boolean;
   agregando: boolean;
+  soloMover: boolean;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const matriz = matrizDe(prenda, coloresCatalogo.map((c) => c.codigo));
@@ -250,14 +256,17 @@ function Reparto({
         </div>
       )}
       {s.invalidas > 0 && <p className="text-sm text-ambar">Las cantidades son números enteros, de 0 a 9999.</p>}
-      {(cuadre.estado === "faltan" || cuadre.estado === "sobran") && (
-        <p className="text-sm text-taupe">
-          {cuadre.estado === "faltan" ? "Lleva estas al stock, o sigue repartiendo." : "Se guarda cuando cuadre con lo contado."} Si en total llegaron {conMiles(s.contado)},{" "}
-          <button type="button" className="btn-cayla btn-enlace" onClick={() => onDejarSuma(s.contado)}>
-            corrige lo contado a {conMiles(s.contado)}
-          </button>
-        </p>
-      )}
+      {(cuadre.estado === "faltan" || cuadre.estado === "sobran") &&
+        (soloMover ? (
+          <p className="text-sm text-secundario">{pieAlMover(contadas, s.contado)}</p>
+        ) : (
+          <p className="text-sm text-taupe">
+            {cuadre.estado === "faltan" ? "Lleva estas al stock, o sigue repartiendo." : "Se guarda cuando cuadre con lo contado."} Si en total llegaron {conMiles(s.contado)},{" "}
+            <button type="button" className="btn-cayla btn-enlace" onClick={() => onDejarSuma(s.contado)}>
+              corrige lo contado a {conMiles(s.contado)}
+            </button>
+          </p>
+        ))}
 
       <Danadas prenda={prenda} matriz={matriz} catalogo={coloresCatalogo} tallas={tallas} colores={colores} conteo={conteo} onConteo={(c) => onCambiar({ ...borrador, conteo: { ...conteo, ...c } })} />
     </div>

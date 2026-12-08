@@ -8,7 +8,7 @@ import { PropuestaDePrecio } from "@/components/alta-producto/PropuestaDePrecio"
 import { pideRevisarAlRecibir, textoRevisarAlRecibir } from "@/lib/precio-propuesto-reglas";
 import { LineaMargen } from "@/components/ui/LineaMargen";
 import { ElegirOpcion } from "@/components/recepcion-envio/BloquePrenda";
-import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, hoyDelPrecio, leerCostoCierre, leerPrecioNuevo, type PrecioEditado, type PrendaSeparada, type RangoDePrecio } from "@/lib/recepcion-conteo-reglas";
+import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, costoComoTexto, hoyDelPrecio, leerCostoCierre, leerPrecioNuevo, type PrecioEditado, type PrendaSeparada, type RangoDePrecio } from "@/lib/recepcion-conteo-reglas";
 import { leerPreciosDePrenda } from "@/lib/recepcion-conteo-acciones";
 import type { DudaDeCosto } from "@/lib/referencia-de-costo";
 import { AvisoCostoDudoso } from "@/components/recepcion-conteo/AvisoCostoDudoso";
@@ -73,6 +73,8 @@ export type CostoDePrenda = {
   onConfirmar?: (monto: number) => void;
   /** Sin la lectura de referencia (la base no respondió): la hoja deja guardar y lo dice en una línea. */
   sinReferencia?: boolean;
+  /** Se viene de corregir y la base soltó este costo: se dice con cuánto habían entrado y se ofrece usarlo (ADR-0735 act. 2026-12-07). */
+  soltado?: number | null;
 };
 
 export function PrecioDePrenda({
@@ -246,6 +248,14 @@ export function PrecioDePrenda({
             className="text-right font-semibold tabular-nums"
           />
         </div>
+        {conCosto && costo.soltado != null && (
+          <p className={`text-sm text-secundario ${lado ? "col-span-2" : "basis-full"}`}>
+            Habían entrado a {monto(costo.soltado)}.{" "}
+            <button type="button" className="btn-cayla btn-enlace text-sm" onClick={() => onCosto(costoComoTexto(costo.soltado ?? null))}>
+              Usar ese costo
+            </button>
+          </p>
+        )}
         {/* Tarea 8 de Recibir: el margen a la vista, bajo costo y precio, solo donde se ve el costo. Cambia con cada número que se escribe. */}
         {conCosto && duda && costoQueQueda !== null && costo.onConfirmar && (
           <AvisoCostoDudoso

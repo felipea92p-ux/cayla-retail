@@ -4,6 +4,7 @@ import {
   AVISO_SUELDOS_SIN_LEER,
   primerasLineasDeSueldos,
   avisosER,
+  centenaQueAlcanza,
   clavesCerradas,
   columnasER,
   conceptosER,
@@ -24,6 +25,7 @@ import {
   nombreEje,
   origenDeCifra,
   porcentaje,
+  prendasQueAparecieron,
   puntoDeEquilibrio,
   separarCampanas,
   solesER,
@@ -314,11 +316,40 @@ describe("de dónde sale una cifra", () => {
 
 describe("punto de equilibrio (para el Resumen)", () => {
   it("gastos ÷ margen %: con 50 % de margen y 5,000 de gastos hay que vender 10,000", () => {
-    expect(puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 5000 })).toEqual({ ventas: 10000, cubre: 0.8 });
+    expect(puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 5000, detalleGastos: [] })).toEqual({ ventas: 10000, cubre: 0.8 });
   });
   it("sin ventas o con margen negativo no hay punto de equilibrio", () => {
-    expect(puntoDeEquilibrio({ ventas: 0, margen: 0, gastos: 100 })).toBeNull();
-    expect(puntoDeEquilibrio({ ventas: 100, margen: -5, gastos: 100 })).toBeNull();
+    expect(puntoDeEquilibrio({ ventas: 0, margen: 0, gastos: 100, detalleGastos: [] })).toBeNull();
+    expect(puntoDeEquilibrio({ ventas: 100, margen: -5, gastos: 100, detalleGastos: [] })).toBeNull();
+  });
+  // Felipe 2026-12-07: las prendas que aparecieron no se repiten cada mes; contadas, bajarían lo que hay que vender en un mes normal.
+  it("las prendas que aparecieron no bajan lo que hay que vender: se cuentan los gastos sin ellas", () => {
+    // La base trae 4,100 de gastos porque les restó 900 de prendas que aparecieron: hay que vender lo mismo que con los 5,000 de verdad.
+    const sobrante = { cuenta: "6959", nombre: "Sobrantes de inventario (restan de los gastos)", monto: -900 };
+    expect(puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 4100, detalleGastos: [sobrante] })).toEqual({ ventas: 10000, cubre: 0.8 });
+  });
+  // Felipe 2026-12-07 («Sí, hazlo aquí»): olvidar el detalle no puede dar, sin que nada avise, una cifra más baja.
+  it("no se puede pedir sin el detalle de gastos: TypeScript no deja olvidarlo y, si alguien lo fuerza, falla en vez de dar una cifra", () => {
+    // @ts-expect-error — sin `detalleGastos` no se sabe cuánto apareció, y la cifra bajaría sin avisar.
+    const olvidado = () => puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 4100 });
+    expect(olvidado).toThrow();
+    // Un mes sin prendas que aparecieron lo dice con su detalle vacío.
+    expect(puntoDeEquilibrio({ ventas: 8000, margen: 4000, gastos: 4100, detalleGastos: [] })).toEqual({ ventas: 8200, cubre: 8000 / 8200 });
+  });
+  it("lo que apareció se cuenta en positivo, solo de la 6959, y sin ella es cero (no −0)", () => {
+    const d = (cuenta: string, monto: number) => ({ cuenta, nombre: cuenta, monto });
+    expect(prendasQueAparecieron([d("6959", -900), d("6959", 120.5), d("635", 800)])).toBe(779.5);
+    expect(Object.is(prendasQueAparecieron([d("635", 800)]), 0)).toBe(true);
+    expect(Object.is(prendasQueAparecieron([]), 0)).toBe(true);
+  });
+  it("la cifra que se dice va a la centena de arriba: si dijera menos, vender eso no alcanzaría", () => {
+    expect(centenaQueAlcanza(19_449)).toBe(19_500);
+    expect(centenaQueAlcanza(19_400.01)).toBe(19_500);
+    expect(centenaQueAlcanza(19_400)).toBe(19_400);
+  });
+  it("un monto justo en la centena no sube otra por el error de los decimales: se cuenta en céntimos", () => {
+    // Las cuentas con decimales arrastran un error mínimo: 0.1 + 0.2 da 0.30000000000000004. Sin contar en céntimos, 30,000 justos se decían «S/ 30,100».
+    expect(centenaQueAlcanza((0.1 + 0.2) * 100_000)).toBe(30_000);
   });
 });
 

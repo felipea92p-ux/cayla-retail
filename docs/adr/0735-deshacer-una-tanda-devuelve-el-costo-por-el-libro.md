@@ -40,7 +40,18 @@ Contrato de las dos funciones nuevas (Liskov): está en la cabecera de la migrac
 
 ## El pasado
 
-**Esto no repara lo que ya pasó.** Una tanda que se deshizo antes de este pegado no tiene fila de reversión, y una fila retroactiva caería al final del libro (`orden` es una identidad `GENERATED ALWAYS`: no se puede insertar en medio). No se sabe cuántas hay: producción no se consultó (la auditoría del 2026-12-04 cuenta unas 201 salidas anticipadas). Se miden con dos consultas de solo lectura, que Felipe o quien tenga acceso corre antes de decidir nada:
+**#2098 no reparó lo que ya había pasado** (lo reparable se arregló aparte el 2026-12-07: ver «La reparación»). Una tanda que se deshizo antes de este pegado no tiene fila de reversión, y una fila retroactiva caería al final del libro (`orden` es una identidad `GENERATED ALWAYS`: no se puede insertar en medio).
+
+**Cuánto es** (medido en producción, solo lectura, el 2026-12-04; recontadas las tandas el 2026-12-05, ya con el cambio pegado):
+
+- **14 de 205 tandas** se habían deshecho (del 2026-11-17 al 2026-12-04): 84 líneas (una por talla y tanda), 179 prendas, ninguna con su fila `reversion`. Tras pegar seguían siendo 14: ya no crece.
+- **56 de las 84 líneas dejaron marca en el libro** (48 + 8); en las otras 28 no se ve nada.
+  - **48 eslabones rotos:** la compra siguiente partió del costo restaurado sobre una fila que todavía decía el de la tanda. No mueve dinero y ninguna pantalla lo muestra.
+  - **8 tallas con el costo de hoy distinto del último del libro:** les bloqueaba «Corregir la última compra» y `fn_costo_variante_al` respondía con el costo de una tanda que ya no existe. Cada una tiene una sola fila en el libro (la de la tanda); al medir, 7 no tenían prendas.
+- **S/ 5.75 netos de diferencia en el Balance** (cuenta 201 Mercaderías): 4 de las 84 líneas, la mayor de S/ 2.00. Es solo la entrada contra la salida de cada línea deshecha: no cuenta lo que vino después, unos S/ 50 de la única talla con prendas (ver «La reparación»).
+- **La regla nueva no habría negado ninguna** de las 14 (no entró otra compra ni otra tanda antes de deshacerlas), y **no hay un quinto camino**: las 8 y los 48 salen de tandas deshechas.
+
+Para volver a contar (solo lectura):
 
 ```sql
 -- 1. Tandas ya deshechas y el costo que se restauró.
@@ -68,7 +79,18 @@ where v.costo is distinct from u.costo_resultante
 order by u.created_at desc;
 ```
 
-Si la 2 devuelve tallas que están en la 1, es este caso; si devuelve otras, hay un quinto camino que la auditoría no vio. **Reparar** sería una fila `reversion` fechada el día de la reparación, solo para las tallas cuya última fila del libro es la de la tanda deshecha (el libro termina ahí y la fila cae al final, donde le toca). Las que ya tuvieron otra compra después tienen la cadena rota en medio y no se arreglan agregando al final: se deciden aparte. Nada de esto se corre sin el OK de Felipe, y no forma parte de este PR.
+Si la 2 devuelve tallas que están en la 1, es este caso; si devuelve otras, hay un quinto camino que la auditoría no vio. Desde la reparación no devuelve ninguna.
+
+**Trampa para quien repare:** al deshacer, `corregir_salida` borra las filas de la tanda en `despacho_recibidos` y las guarda en `despacho_salidas.recibidos_archivados` (jsonb). De una tanda ya deshecha a su entrada en el libro se llega por ahí; por `despacho_recibidos`, las 84 líneas salen «sin fila».
+
+**La reparación** (2026-12-07, ≈ 10:53 hora de Lima, con el OK de Felipe; por el conector de Supabase, en dos transacciones que se detienen si la lista no es la que se midió. Los archivos quedan fuera del repo porque llevan códigos y costos de prendas). Alcanzó a las 8 tallas cuyo costo no era el último de su libro, y no todas se arreglan igual:
+
+- **Las 7 sin prendas:** se escribió la fila `reversion` que faltó, con los números que habría puesto `fn_revertir_costo_de_entrada`, fechada el día de la reparación (cae al final del libro, donde le toca).
+- **La que tiene prendas** (entraron por un ajuste después de deshacer la tanda, y los libros las contaron al costo de la tanda): una reversión habría dejado esas prendas sin costo, su valor sin explicar en el Balance y la próxima compra promediada hacia abajo. Se puso su costo en lo que dice su libro, que es el de las demás tallas del modelo. Es una escritura directa de `variantes.costo` (el Catálogo no la permite en una talla con libro) que devuelve el invariante de ADR-0067 en vez de romperlo; queda en el historial de la prenda, sin usuario.
+
+**Verificado después** (solo lectura): ninguna talla del ERP tiene un costo distinto del último de su libro; el libro creció en 7 filas; ninguna otra talla cambió de costo y las 8 conservan su stock y sus movimientos; el cambio de costo marcó el diario para recalcularse, como cualquier compra. La pantalla del Balance no se miró (pide el permiso de «Estados financieros»).
+
+Las que ya tuvieron otra compra después (las 48) tienen la cadena rota en medio y no se arreglan agregando al final; los S/ 5.75 siguen. Nada de esto formó parte de #2098.
 
 ## Producción
 
@@ -85,8 +107,45 @@ select to_regprocedure('retail.fn_devolver_costo_de_tanda(uuid,uuid,integer,uuid
 - **Ensayado** en una copia descartable de una base con todas las migraciones anteriores (Postgres 17): pegado en una sola transacción, re-pegado idempotente (la definición de `corregir_salida` queda idéntica), verificación `t | t | t`, y el camino de vuelta completo (abajo) deja la huella de las 2.313 funciones de `retail` idéntica a la de antes de pegar, y se puede volver a pegar después de volver.
 - **Camino de vuelta**, en este orden: (1) el bloque comentado al final de la migración, copiado sin su «-- » inicial, vuelve a poner el `update` de antes en `corregir_salida`; (2) pegar de nuevo `20261105213000_revertir_cierre_restaura_el_costo.sql` devuelve el cuerpo de antes de `fn_revertir_costo_del_cierre`; (3) recién entonces, borrar las dos funciones nuevas (las dos últimas líneas del archivo; antes del paso 2, `fn_revertir_costo_del_cierre` todavía usa la segunda). Las filas de reversión que ya se escribieron se quedan: el libro es append-only y cada una cuadra con su costo.
 - **Es lo que cambia con el pegado:** desde ese momento, deshacer una tanda cuyo costo ya se mezcló se rechaza en vez de dejar el costo sin tocar.
+- **En uso real** (visto el 2026-12-07, solo lectura): 2 tandas se deshicieron después del pegado; sus 9 líneas dejaron su fila `reversion` y cada prenda dice lo mismo que su libro.
 - **Pegado el 2026-12-05, ≈ 10:00 (hora de Lima), por el conector de Supabase, a pedido de Felipe.** Una sola transacción: el contenido ejecutable del archivo (sin su encabezado ni el bloque «Cómo se deshace», que son comentarios) más una guardia de solo lectura al final que revierte todo si las huellas no son las de la prueba hecha en la copia privada. El conector recibe el texto, no el archivo; la guardia es lo que asegura que no difiere ni una letra. Antes, una sonda de solo lectura: el ancla de `corregir_salida` aparecía una sola vez, nada estaba parchado, las dos funciones nuevas no existían y las 24 columnas que usan existen. Después: `t | t | t`, las cuatro huellas de las funciones iguales a las de la copia privada, y las tres funciones internas sin permiso de ejecución para `anon` ni `authenticated`.
 - **Cuidado: no repegar las dos migraciones anteriores que redefinen estas funciones.** `20261104005000_salida_anticipada_de_un_modelo.sql` (define `corregir_salida` entera, con su `update` propio del costo) y `20261105213000_revertir_cierre_restaura_el_costo.sql` (define `fn_revertir_costo_del_cierre` entera) usan `create or replace` con el cuerpo de antes: pegarlas después de esta devuelve la función a la versión vieja, sin ningún error, y el costo vuelve a quedar sin rastro en el libro. Se arregla pegando otra vez `20261204205000` (se puede repetir). La deriva diaria, que compara producción con lo que arma el CI, lo marcaría en rojo, pero recién al día siguiente. Pegar `20261105213000` solo sirve a propósito: es el paso 2 del camino de vuelta.
+
+## Actualización 2026-12-07 · El costo que el envío tenía guardado
+
+**El hueco que quedaba.** Deshacer devolvía el costo de la ficha, pero no el que «Llevar al stock» guarda en el envío (`despacho_conteos.costos_prendas`). La tanda siguiente en la que nadie escribía costo entraba con el descartado, y la hoja de cerrar el envío lo traía escrito y se lo ponía a todas las unidades. En producción, de 16 veces que se volvió a llevar tras deshacer, 13 lo reusaron sin escribirlo; no se vio ninguno mal puesto.
+
+DECIDÍ (negocio, 2026-12-07): al deshacer **por «Precio o costo»**, el costo con el que entró la tanda deja de estar guardado y vuelve el de antes (o ninguno). Por talla, color o cantidad se conserva.
+DESCARTÉ: (1) soltarlo siempre: cada corrección de talla obligaba a escribir el costo otra vez; (2) dejarlo y avisar en la pantalla: la única defensa era que alguien leyera el aviso.
+SE ROMPE SI: lo que estaba mal era el costo y se elige otro motivo (se queda guardado, como antes), o cambia el texto del botón «Precio o costo» sin cambiar la comparación en `corregir_salida` (la regla deja de activarse, sin error).
+
+**Cómo queda** (`20261207204000`). Para devolver «el de antes» hay que haberlo anotado: `despacho_conteos.costos_reemplazados` guarda qué reemplazó cada costo escrito (`{"<producto_id>|<costo nuevo>": <anterior>}`). `llevar_al_stock_ahora` lo anota; `corregir_salida`, solo con ese motivo, llama a `fn_envio_soltar_costo_de_tanda` (interna), que toma los costos con los que de verdad entró la tanda (sus recibidos), suelta también el guardado por talla y color, respeta un costo escrito después y reencadena para que uno descartado no vuelva. Una columna y no un cálculo sobre las tandas: el «de antes» puede haberlo dejado otra pantalla, que no escribe tandas.
+
+**La pantalla** (va con la migración, sobre la de corregir). Al volver de «Precio o costo», si la base soltó el costo la hoja lo dice bajo la caja, «Habían entrado a S/ X. Usar ese costo», y con la caja vacía la guía lo pide («Sin elegir: El costo»). No lo exige, porque puede llegar con la factura: donde ya era obligatorio (envío con guía, modelo que no venía en ella) sigue siéndolo. Quien corrigió solo el precio de venta lo recupera con un toque. Vale también para quien no ve el dinero de Compras: con «Recibir» alcanza para poner el costo (ADR-0393). Publicada antes de pegar el SQL no cambia nada, porque la línea solo sale si el costo propuesto cambió.
+
+DECIDÍ: ofrecer el costo anterior en la confirmación que vuelve de corregir.
+DESCARTÉ: (1) hacerlo obligatorio: frenaría a quien todavía no tiene la factura; (2) que la lista de lo que salió traiga el costo de cada tanda: pide cambiar la base y mostrar dinero en un lugar más.
+SE ROMPE SI: se cierra esa confirmación sin llevar y se vuelve a abrir desde la tarjeta: la línea ya no sale (la caja sigue sin el costo descartado); y un modelo repartido en varias líneas de la guía puede no mostrarla.
+
+**Límites.** Una tanda llevada antes de pegar la migración no tiene anotado qué reemplazó: al deshacerla por ese motivo el costo se suelta y la caja sale sin él. No toca el precio de venta cambiado en la misma hoja.
+
+**Pruebas.** `pnpm pruebas:costo-descartado-al-deshacer` (12 casos, en la tanda de Postgres del CI); de los 11 primeros, contra la base de antes fallan 7, y quitando a mano cada una de las seis piezas de la migración algún caso se pone rojo. El 12.º comprueba que quien solo tiene «Recibir» deshace y vuelve a poner el costo (se pone rojo si se le quita ese permiso). La regla de la línea, en `recepcion-correccion-reglas.test.ts`; la hoja se probó en la app contra un Postgres desechable. Repegar `20261104005000` borra este parche junto con el de arriba: se arregla pegando otra vez `20261204205000` y `20261207204000`.
+
+**Producción.** Sin pegar (2026-12-07). Se pega antes de fusionar: la pantalla que manda ese motivo (la de «Corregir») ya está en `main`, y lo que este cambio le suma a la hoja solo aparece cuando la base ya soltó el costo; sin esa línea, la hoja publicada muestra el costo de antes, el de la factura o la caja vacía. Es una sola parte, repetible, sin políticas ni disparadores; la web publicada no cambia mientras el motivo no sea exactamente «Precio o costo». Sonda de solo lectura ese día: las dos funciones que parcha son idénticas, letra por letra, a las de la base donde se probó; ensayados el pegado repetido y la vuelta, que deja las dos como estaban.
+
+## Actualización 2026-12-07 (b) · Lo que se escribe al llevar manda sobre el costo de la talla
+
+**El hueco.** Al cerrar un envío se puede poner un costo por talla y color (`costos_prendas = {variante_id: costo}`, 20261028234000). Si el envío se reabre, ese costo sigue guardado y manda sobre el de la prenda, que es el único que escribe «Llevar al stock»: se escribía S/ 25 y la S entraba a S/ 40, sin aviso, y su ficha quedaba así (reproducido en un Postgres desechable). En producción, ese día (solo lectura): ningún envío tenía costo por talla, hubo una sola reapertura y ninguna tanda afectada. No había hecho daño todavía.
+
+DECIDÍ (negocio, 2026-12-07): **lo que se escribe al llevar manda**: las tallas de esa tanda entran a ese costo y pasa a ser el suyo; las que no salen conservan el suyo; sin escribir, todo como antes.
+DESCARTÉ: (1) que mande el de la talla y la hoja lo avise: desde ahí no se podría corregir y pedía cambiar la pantalla; (2) dejarlo: si pasa, no se nota.
+SE ROMPE SI: se deja la caja sin tocar creyendo que su número vale para todas (una talla con costo propio sigue con el suyo y la hoja no lo muestra), o se escribe un solo costo para una tanda de tallas que de verdad cuestan distinto.
+
+**Cómo queda** (`20261207215000`, encima de la de arriba). `llevar_al_stock_ahora`, con un costo escrito, reescribe el guardado de las tallas de la tanda que tenían uno propio (no inventa uno donde no había) y anota lo reemplazado en `costos_reemplazados`, ahora también por `variante_id`; `fn_envio_soltar_costo_de_tanda` trata igual el de la talla y el de la prenda. La web no cambia: la hoja ya manda el costo solo cuando alguien lo escribe.
+
+**Pruebas.** Casos T1–T9 de `pnpm pruebas:costo-descartado-al-deshacer` (21 en total); 7 fallaban sin la migración. Probado también sobre una base armada desde cero, pegando dos veces y con la vuelta (seguida de repegar `20261207204000`, deja las dos funciones como estaban).
+
+**Producción.** Sin pegar. Va después de `20261207204000` (se detiene si falta). Repegar `20261207204000` después de esta devuelve, sin error, la función que suelta a la versión anterior: se arregla repegando `20261207215000`.
 
 ## Pruebas
 
@@ -114,6 +173,6 @@ SE ROMPE SI: alguien escribe el costo con un `update` armado en texto (`format()
 
 - El candado lee texto: no ve un `update` armado con `format()` y `execute`, una función que llama a otra que sí escribe el costo, ni la API de un líder (política `variantes_write_lider`, que solo alcanza a las tallas sin costo oficial). Es una red para que un camino nuevo no entre sin que alguien lo decida, no una demostración; el disparador en la base (descartado arriba) es el siguiente paso si hace falta.
 - Si la última compra se corrigió a mano (ADR-0515, `costo_correcciones`), `variantes.costo` ya no es el del libro y deshacer la tanda se detiene con «desalineado»: conservador, igual que el cierre del Taller.
-- `fn_costo_variante_al` sigue desempatando por `created_at` y sin leer `costo_correcciones`: dos retoques que quedaron anotados en el backlog, sin aprobar.
+- `fn_costo_variante_al` no lee `costo_correcciones`: queda anotado en el backlog, sin aprobar. (El otro retoque que se anotó, desempatar por `orden` y no por `created_at`, lo hizo `20261205143000`, ya en producción.)
 - `anular_compra` y `reabrir_envio` no devuelven costo. Si deberían es otra pregunta, y sigue abierta.
 - La pregunta del contador sobre qué entra al costo (la 3 de ADR-0547) no es de este cambio.

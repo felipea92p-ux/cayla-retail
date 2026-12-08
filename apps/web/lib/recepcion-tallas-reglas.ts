@@ -22,13 +22,13 @@ export type ModoDeTallas = "despues" | "ahora";
 export const modoDeTallas = (elegido: ModoDeTallas | undefined, conTallas: boolean, enCatalogo = false): ModoDeTallas => elegido ?? (conTallas || enCatalogo ? "ahora" : "despues");
 
 /** Lo que dice la tarjeta «Tallas y colores» del contador (ADR-0645). */
-export type EstadoDeLaTarjeta = "espera" | "en-stock" | "nueva" | "despues" | "repartir" | "a-medias" | "de-mas" | "lista";
+export type EstadoDeLaTarjeta = "espera" | "en-stock" | "nueva" | "despues" | "repartir" | "a-medias" | "de-mas" | "por-revisar" | "lista";
 
 /**
  * Qué dice la tarjeta, por lo que se contó, lo que es la prenda, el modo y cuánto va repartido. `porRepartir` es lo contado menos lo que ya entró al stock: lo que ya entró
  * no se vuelve a repartir.
  */
-export function estadoDeLaTarjeta({ contadas, enStock, enCatalogo, modo, repartidas }: { contadas: number; enStock: number; enCatalogo: boolean; modo: ModoDeTallas; repartidas: number }): EstadoDeLaTarjeta {
+export function estadoDeLaTarjeta({ contadas, enStock, enCatalogo, modo, repartidas, porRevisar = false }: { contadas: number; enStock: number; enCatalogo: boolean; modo: ModoDeTallas; repartidas: number; porRevisar?: boolean }): EstadoDeLaTarjeta {
   if (contadas <= 0) return "espera";
   if (enStock > 0 && contadas === enStock) return "en-stock";
   if (!enCatalogo) return "nueva";
@@ -36,11 +36,13 @@ export function estadoDeLaTarjeta({ contadas, enStock, enCatalogo, modo, reparti
   const porRepartir = contadas - enStock;
   if (repartidas <= 0) return "repartir";
   if (repartidas < porRepartir) return "a-medias";
-  return repartidas > porRepartir ? "de-mas" : "lista";
+  if (repartidas > porRepartir) return "de-mas";
+  // Volvió de corregir y nadie la tocó: cuadra, pero es lo que se dijo que estaba mal y no está guardada.
+  return porRevisar ? "por-revisar" : "lista";
 }
 
 /** ¿Lo que toca ahora en el modelo es repartir sus tallas? Mientras tanto «Listo, siguiente» no es el botón principal: lo es el de la tarjeta. */
-export const tocaRepartir = (e: EstadoDeLaTarjeta): boolean => e === "repartir" || e === "a-medias" || e === "de-mas";
+export const tocaRepartir = (e: EstadoDeLaTarjeta): boolean => e === "repartir" || e === "a-medias" || e === "de-mas" || e === "por-revisar";
 
 /**
  * Un solo botón negro a la vez en Contar (ADR-0645, cambio 2 de /formidable; Felipe 2026-11-11). Quién lo lleva:
@@ -107,6 +109,8 @@ export type BorradorTallas = {
   colores: string[];
   /** Hay algo escrito que no se puede guardar todavía: se perdería al salir. */
   sinGuardar?: boolean;
+  /** Volvió escrita al corregir y nadie la ha tocado: no está guardada, a propósito. Se apaga con cualquier cambio. */
+  porRevisar?: boolean;
 };
 
 export function borradorDeTallas(prenda: Pick<PrendaRecepcion, "variantes">, ordenColores: readonly string[], categoria: readonly TallaDeLaCategoria[], variantes: readonly VarianteSeparada[] | null): BorradorTallas {

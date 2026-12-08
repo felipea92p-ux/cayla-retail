@@ -332,7 +332,7 @@ export function RecibirContando({
     return () => window.removeEventListener("online", alVolver);
   }, []);
 
-  /** Vuelve a leer lo contado (después de cerrar, reabrir o «Hacer ahora») y la página. */
+  /** Vuelve a leer lo contado (después de cerrar, reabrir o «Hacer ahora») y la página. Responde `false` si lo contado no se pudo leer. */
   const releer = useCallback(async () => {
     const { conteos: c } = await leerConteos(detalle.id);
     if (c) {
@@ -341,6 +341,7 @@ export function RecibirContando({
       setLocales({});
     }
     router.refresh();
+    return !!c;
   }, [detalle.id, router]);
 
   /** Sube la foto de un papel que llegó sin ella y se la pone a la compra. Devuelve por qué no se pudo, o `null` si quedó. */
@@ -499,7 +500,7 @@ export function RecibirContando({
           soloSede={soloSede}
           veExistencias={veExistencias}
           esperandoGuardar={enVuelo}
-          onSalida={() => void releer()}
+          onSalida={releer}
           detalle={detalle}
           lineas={lineas}
           conteos={conteos}
