@@ -285,3 +285,12 @@ pero la pantalla le decía que no se había guardado.
 Felipe se lleva: 0 graves en milímetro; formidable 7,9 en leyes y 9 en oficio, con la prueba ciega completada; chaos con 13 ataques que
 resistieron y los 2 hallazgos cerrados. Falta probarla con una persona de una tienda.
 
+
+### 2026-12-08 — El CI del PR #2131: el seed se quedó sin a quién comprarle
+
+Qué hice: le di al seed una marca que se compra de verdad («Lana Viva», de Textiles Andina SAC), y las siete pruebas de Compras y de
+Marcas que usaban a «CAYLA SAC» ahora le compran a ella, con prendas que arma cada prueba y deshace al terminar (`_prendas_de_compra.mjs`).
+Por qué así: en una base nueva, la actividad 6 archiva «CAYLA SAC», el alias del Taller, y era el único proveedor del seed con prendas. 31
+pruebas le compraban o le sumaban marcas a un proveedor archivado. En las bases locales no se vio porque nunca tuvieron la fila del alias.
+Felipe se lleva: la regla de la actividad 6 no se ablandó; lo que cambió es el mundo de prueba, que ahora tiene a quién comprarle. Las
+prendas no van al seed: probé con dos chompas y se cayó la prueba que cuenta las diez de CAYLA («Lima tiene 5 de 10»).

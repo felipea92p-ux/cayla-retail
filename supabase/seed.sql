@@ -660,4 +660,23 @@ alter table retail.etiquetas enable trigger etiquetas_estado_biut;
 -- después de crearla.
 update retail.etiquetas set estilo = 'urgencia' where nombre = 'Para liquidar';
 
+-- Desde la actividad 6 de ADR-0733 (ADR-0734, 20261208173000): «CAYLA SAC» es el alias con que el Taller entraba por Recibir, y queda
+-- archivado: ninguna compra ni recepción lo acepta (lo de CAYLA llega del Taller por Traslados). Era el único par marca–proveedor de esta
+-- base, y muchas pruebas toman «el primer par» o «el primer proveedor» para crear prendas y recibirlas. Aquí va uno de compra de verdad, la
+-- marca «Lana Viva» que trae Textiles Andina SAC, y va PRIMERO: por fecha (lo que lee un `order by created_at`) y por lugar en la tabla
+-- (lo que lee un `limit 1` sin orden: reescribir las filas de CAYLA SAC las deja detrás). Es solo demo local.
+insert into retail.marcas (nombre) values ('Lana Viva') on conflict do nothing;
+insert into retail.marca_proveedores (marca_id, proveedor_id, created_at)
+select m.id, p.id, coalesce((select min(x.created_at) from retail.marca_proveedores x), now()) - interval '1 minute'
+  from retail.marcas m join retail.proveedores p on p.nombre = 'Textiles Andina SAC'
+ where m.nombre = 'Lana Viva'
+on conflict do nothing;
+update retail.marcas set created_at = (select min(x.created_at) from retail.marcas x) - interval '1 minute' where nombre = 'Lana Viva';
+update retail.proveedores set created_at = (select min(x.created_at) from retail.proveedores x) - interval '1 minute'
+ where nombre = 'Textiles Andina SAC';
+update retail.marca_proveedores set created_at = created_at
+ where proveedor_id in (select p.id from retail.proveedores p where p.nombre = 'CAYLA SAC');
+update retail.proveedores set created_at = created_at where nombre = 'CAYLA SAC';
+update retail.marcas set created_at = created_at where nombre = 'CAYLA';
+
 commit;

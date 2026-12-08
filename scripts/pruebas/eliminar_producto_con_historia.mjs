@@ -417,7 +417,9 @@ select pg_temp.huella(:'pa') = :'antes';`);
 // 9. Lo que llegó de un proveedor (un lote de Recibir) frena hasta al Admin.
 {
   const r = correr(`${ESCENA}
-insert into retail.lotes (ubicacion_id, proveedor_id) values (:'tienda', :'prov') returning id as lote \\gset
+-- Un proveedor al que se le compra: el del Taller está archivado (ADR-0734) y la base no le recibe lotes.
+insert into retail.lotes (ubicacion_id, proveedor_id)
+select :'tienda', id from retail.proveedores where nombre = 'Textiles Andina SAC' returning id as lote \\gset
 select pg_temp.mov(:'a2', :'tienda', :'almacen', 'entrada', 2, 'recepcion', :'yo', null, null, :'lote') as _m \\gset
 select pg_temp.como(:'pa');
 select pg_temp.intento(format('select retail.eliminar_producto_con_historia(%L)', :'pa'));`);
