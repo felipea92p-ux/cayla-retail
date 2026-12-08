@@ -2562,6 +2562,10 @@ export const PRUEBAS = [
   // directo y la migración que se pega dos veces. ROLLBACK (la carrera de dos fallas contra la misma caja se mide con commit, aparte).
   "pruebas:falla-vuelve-al-taller",
   "pruebas:cuarentena-del-taller",
+  // Una orden sin tela anotada entra con costo estimado (ADR-0734, 5a): el estimado sale del modelo, la categoría o el Taller, pesa por prendas y
+  // no cuenta muestras, órdenes sin tela ni estimadas; entra al stock, al libro y al diario a esa cifra; frena si cambió desde que se mostró; la
+  // guarda quien opera el Taller; el costo atípico sigue preguntando; revertir la deja pidiendo su tela; la fila no se cambia. ROLLBACK.
+  "pruebas:orden-costo-estimado",
 
   // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
   // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la

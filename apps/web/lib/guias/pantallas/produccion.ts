@@ -1043,14 +1043,14 @@ export const GUIA_PROD_ORDEN: Guia = {
       ancla: "prod-orden-stock.resumen",
       opcional: true,
       titulo: "Lo que entra y lo que cuesta",
-      texto: "Cuántas prendas se guardan en el almacén del Taller y, si ves los costos, cuánto sale cada una. Si la orden nunca declaró su tela, más abajo se frena hasta que la declares. Las segundas y faltantes no entran; su costo lo reparten las buenas.",
+      texto: "Cuántas prendas se guardan en el almacén del Taller y, si ves los costos, cuánto sale cada una. Si falta la tela, más abajo dice cuánto saldría con el costo estimado. Las segundas y faltantes no entran; su costo lo reparten las buenas.",
     },
     {
       id: "stock-tela",
       ancla: "prod-orden-stock.tela",
       opcional: true,
-      titulo: "Sin tela no pasa",
-      texto: "Si la orden nunca declaró su tela, o falta anotar cuánta se usó, no se puede guardar: el costo de la prenda saldría sin tela. «Declarar la tela» o «Anotar cuánto quedó» te llevan a hacerlo. Si de verdad pasa sin tela, un líder la deja pasar aquí mismo con su porqué, y queda en la historia.",
+      titulo: "Sin tela, con costo estimado",
+      texto: "Si falta la tela, el costo saldría sin ella. «Declarar la tela» o «Anotar cuánto quedó» te llevan a hacerlo. Si no puedes ahora, «Guardar con costo estimado» la guarda al promedio de lo que el Taller ya cosió, y queda «costo por completar» hasta que se anote.",
     },
     {
       id: "stock-ya-estaba",

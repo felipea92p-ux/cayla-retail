@@ -13,9 +13,11 @@
   quita el margen del Taller en las prendas que las tiendas no vendieron, decisiones 31 a 34) está construida y probada en local: migración
   `20261205152000_margen_del_taller_sin_vender.sql` y prueba `pnpm pruebas:margen-sin-vender`, sin pegar. La parte 3d (la cuarentena del Taller,
   elegida por Felipe el 2026-12-05, decisiones 35 a 44) también: migración `20261207171000_cuarentena_del_taller.sql`, prueba
-  `pnpm pruebas:cuarentena-del-taller` y su lista en Producción ▸ Órdenes, sin pegar. La 3c se pega con ella, en la misma ventana.**
+  `pnpm pruebas:cuarentena-del-taller` y su lista en Producción ▸ Órdenes, sin pegar. La 3c se pega con ella, en la misma ventana. La 5a-1 (una
+  orden sin tela anotada entra con costo estimado, decisiones 45 a 48) también: migración `20261208001000_orden_con_costo_estimado.sql`, prueba
+  `pnpm pruebas:orden-costo-estimado` y la hoja «Guardar en el almacén», sin pegar.**
 - **Números reservados (ADR-0381):** ADR-0734 y las migraciones `20261204202000`, `20261204224000`, `20261205003000`, `20261205151000`,
-  `20261205152000` (la de la actividad 4), `20261207171000` (la de la 3d) y `20261207234000` (la integración con ADR-0735) (`pnpm reservar`,
+  `20261205152000` (la de la actividad 4), `20261207171000` (la de la 3d), `20261207234000` (la integración con ADR-0735) y `20261208001000` (la 5a-1) (`pnpm reservar`,
   rama `claude/business-units-empresa-40d327`).
 - **Cambia:** ADR-0067. El costo de una prenda era uno solo, el promedio ponderado de todas sus sedes; ahora son dos. También cambia la decisión 10
   de ADR-0733: el costo real de lo que sale del Taller pasa a ser el costo del Taller.
@@ -679,6 +681,58 @@ Producción diga «Se arregló» o la dé de baja (`20261207171000_cuarentena_de
   valoriza cada salida por la hora en que empezó (`fn_costo_en_al`) y le daría a la baja el costo nuevo. Es de cómo el diario lee la hora,
   igual para toda salida del Taller.
 
+## Las decisiones de la 5a: el costo estimado (Felipe, 2026-12-07)
+
+**El problema.** El 7-dic la orden 6 del Taller (Pantalón Linen, 156 prendas, cosidas desde el 17-nov) y la 7 (Short Linen, 156) seguían fuera del
+almacén: sin tela anotada, su costo sale sin tela (S/ 0) y la única salida era que un líder la dejara pasar sin tela y firmara «el costo es
+correcto». Las prendas existen, el Taller no puede trasladarlas ni venderlas, y el costo cero entraría al promedio de la prenda en todas las sedes.
+Felipe eligió «El sistema lo estima», que la orden quede «costo por completar» hasta que se anote la tela, que lo haga quien opera Producción, y que
+la diferencia, al completarlo, vaya al Taller ese mes en una línea propia de su costo («Las dos, seguidas» y «Línea propia en su costo»).
+
+**45. Una orden sin tela anotada entra al almacén con un costo estimado, que la base calcula y la pantalla muestra antes.**
+- DECIDÍ:
+  - El estimado es el costo por prenda de lo que el Taller ya cosió: la suma de la tela, los avíos y los servicios de sus órdenes cerradas, entre
+    sus prendas buenas. Del mismo modelo, si el Taller ya lo cosió; si no, de su categoría; si no, de todo ese Taller. Con lo de producción el
+    7-dic: la 6 a S/ 10.90 (todo el Taller, 4 órdenes y 196 prendas) y la 7 a S/ 16.70 (su categoría, la orden 2).
+  - Lo calcula la base al guardar (`cerrar_produccion_con_costo_estimado`) y entra al stock, al libro y al diario como el costo de la orden. La
+    hoja lo pide antes a `fn_costo_estimado_de_la_orden` y manda la cifra que mostró: si cambió en el medio (cerró otra orden), no guarda nada y
+    dice la nueva, como la decisión 44.
+  - Solo cuando de verdad falta la tela: la orden tiene una tela sin anotar o no declaró ninguna, no es una muestra y sus prendas entran al stock.
+    Con la tela anotada, el estimado no se ofrece y la base lo rechaza (`costo_estimado_no_hace_falta`).
+  - La regla del costo atípico sigue igual, con el estimado en vez del costo sin tela.
+- DESCARTÉ:
+  - Dejarla quieta hasta que alguien anote la tela: la 6 lleva tres semanas así.
+  - Entrar sin tela con la firma del líder: el costo casi cero entra al promedio de la prenda en todas las sedes y al margen de cada venta.
+  - Que la pantalla mande el costo: lo pondría quien guarda. La base lo recalcula; la cifra de la pantalla solo sirve para frenar si cambió.
+- SE ROMPE SI el modelo que se estima es de una tela mucho más cara que lo cosido antes (lino contra algodón): el estimado sale bajo, las prendas
+  se venden con un margen que no es, y la diferencia aparece entera el mes en que se anota la tela (decisión 48). Mientras más tarde se anote, más
+  grande el salto.
+
+**46. El promedio solo cuenta órdenes con su costo completo.**
+- DECIDÍ: cuentan las órdenes cerradas del mismo Taller con prendas buenas y costo mayor que cero. Quedan fuera las muestras, las que un líder dejó
+  pasar sin tela y las que entraron con costo estimado y no se completaron: su costo no tiene tela, y meterlas bajaría el promedio con cada orden
+  que se estima.
+- DESCARTÉ: el promedio de todas las órdenes cerradas. Cada orden estimada empujaría hacia abajo a la siguiente.
+- SE ROMPE SI todas las órdenes completas del Taller son de otro tipo de prenda y la nueva es de una categoría sin historia: cae al promedio del
+  Taller entero, que mezcla polos con abrigos. Por eso la hoja dice de dónde sale («de este modelo», «de su categoría», «de todo el Taller»).
+
+**47. Lo guarda quien opera Producción, sin pedir a un líder.**
+- DECIDÍ: cualquiera que pueda guardar la orden en el almacén puede hacerlo con el estimado. Quien opera Producción en ese Taller ya ve sus costos
+  (`fn_ve_costos_del_taller`: el líder, o quien ve Producción y opera la sede), así que ve la cifra y la manda. Si el estimado sale fuera de lo
+  normal, la regla del costo atípico pide a un líder, como siempre.
+- DESCARTÉ: solo el líder. Es lo que dejó quietas las órdenes: Claudia lleva el Taller y no es líder.
+- SE ROMPE SI alguien usa el estimado para saltarse anotar la tela por costumbre: la orden queda «costo por completar» a la vista del líder
+  (5a-2) hasta que se anote.
+
+**48. La orden guarda su estimado en una tabla propia, `produccion_costo_estimado`, que solo agrega y cierra.**
+- DECIDÍ: una fila por cada vez que una orden entró con estimado: la cifra, de dónde salió (modelo, categoría o Taller), cuántas órdenes y
+  prendas lo respaldan, cuántas buenas entraron, quién y cuándo. Una orden tiene a lo más un estimado vivo. La fila no se borra ni se cambia: solo
+  se completa (5a-2) o se marca revertida (si se revierte la orden). Revertir una orden estimada la deja otra vez pidiendo su tela.
+- DESCARTÉ: columnas nuevas en `producciones`. Es una tabla en uso de todo Producción: alterarla en producción la toma un momento, y un estimado
+  que se cambia en el lugar no deja rastro de qué se estimó.
+- SE ROMPE SI alguien cierra una orden por fuera de esta puerta con la tela sin anotar: el candado de la tela (ADR-0570) lo frena igual, salvo el
+  permiso del líder, que sigue existiendo.
+
 ## Estados imposibles que cierra la base
 
 - Un costo del Taller anotado en una tienda (`costo_taller_historial_solo_del_taller`).
@@ -1137,6 +1191,28 @@ Las cinco de la decisión 44, con 57 casos (en cada una cae también «se pega d
 - Los candados del CI sin base (versiones, números, `sin-drop-trigger`, `pg_temp`, fechas fijas, `costo-solo-por-sus-puertas` y los demás): en
   verde.
 
+**La 5a-1: `pnpm pruebas:orden-costo-estimado`, 14 casos.** Cubren:
+- La migración se pega dos veces; la cuenta llama la lectura y la puerta, nunca las piezas internas ni la tabla.
+- El estimado: sin historia no hay; después sale del Taller (S/ 12), de la categoría (S/ 11) y del modelo (S/ 9), en ese orden; pesa por prendas
+  (10 a S/ 12 y 30 a S/ 8 dan S/ 9); no cuentan una muestra, una orden que pasó sin tela ni una estimada sin completar.
+- Guardar: entra al stock, al libro del Taller y al diario (201) a la cifra estimada, y deja su fila con su respaldo. Si la cifra cambió no guarda
+  nada y dice la nueva; sin historia tampoco, con su frase. No se ofrece en una muestra ni en una orden «ya estaban registradas». Dos veces, la
+  segunda la encuentra cerrada. La guarda quien opera el Taller sin ser líder; quien no lo opera, no. El costo atípico sigue preguntando. Una orden
+  que declaró su tela sin anotarla: el cierre de siempre la frena y con el estimado entra.
+- Revertir deja el estimado revertido y la orden pide otra vez su tela; se puede estimar de nuevo. La fila no se cambia ni se borra.
+
+**Mutaciones de la 5a-1.** Sin cada reemplazo anclado, su caso sale en rojo: sin el del candado de la tela, 1 de 14 (G8); sin el del cierre, 7;
+sin el de la reversión, 1 (R1).
+
+**En el navegador (375 y 1440 px), con una orden de 156 pantalones sin tela y el Taller con una orden cerrada.**
+- La hoja dice «Esta orden no declaró su tela: su costo sale en S/ 0.00 por prenda.» con «Declarar la tela» al lado, y debajo «Costo estimado
+  S/ 10.90 / prenda», «Promedio de 1 orden del Taller» y «Queda costo por completar». El pie: «Revisar la orden» y «Guardar con costo estimado».
+- Con la hoja abierta se cerró otra orden en la base: al guardar, no se guardó nada, el aviso dijo «El costo estimado cambió a S/ 12.72 mientras
+  mirabas.» y la cifra pasó sola a S/ 12.72, «Promedio de 2 órdenes del Taller».
+- La base local tiene esa talla a S/ 40, así que la regla del costo atípico preguntó; el líder escribió su porqué y quedó guardada: 156 en el
+  almacén, el libro del Taller a S/ 12.72, el diario con S/ 1,984.32 en la 201, el porqué en la nota y la Actividad anotada. En producción las
+  tallas de las órdenes 5, 6 y 7 tienen costo 0 y sin libro: con el estimado no salta el atípico (consultado el 2026-12-07).
+
 ## SQL para producción
 
 1. **El orden.**
@@ -1258,4 +1334,17 @@ Las cinco de la decisión 44, con 57 casos (en cada una cae también «se pega d
 3. **Antes de pegar**, preguntar a producción si algún Taller tiene una sububicación. El 2026-12-04 ninguno tenía, ni cuarentena. Si apareció
    una «Cuarentena» en un Taller con stock adentro, la regla de la decisión 37 frena todo lo que la toque, hasta revisarla.
 4. **Si después se vuelve a pegar la 3c**, esta no hace falta: no reescribe nada de la 3c.
+5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+
+**La 5a-1 (`20261208001000`, decisiones 45 a 48).**
+1. **El orden.**
+   - Va después de la 3a (reemplaza texto de `cerrar_produccion` que la 3a dejó) y de la 3d. Puede ir en la misma ventana.
+   - La web puede publicarse antes o después: sin la migración, la hoja no encuentra la lectura y queda con el freno de la tela de siempre.
+2. **Una sola parte.** Una tabla nueva (RLS encendido y sin políticas: solo la leen funciones `security definer`) con su disparador (`create or
+   replace trigger`), funciones nuevas y tres reemplazos anclados (`fn_produccion_exigir_tela`, `cerrar_produccion` y `revertir_produccion`). Sin
+   `alter` de tablas en uso, sin políticas y sin `drop trigger`. La llave a `producciones` toma un candado corto sobre esa tabla. Lleva
+   `lock_timeout = '3s'`: si dice «lock timeout», se repite. Se puede pegar dos veces; si un ancla no aparece una sola vez, aborta entera.
+3. **Después de pegar**, la consulta de verificación de su cabecera devuelve `t | t | t | t`.
+4. **Si después se vuelve a pegar** una migración que recrea entera `cerrar_produccion`, `revertir_produccion` o `fn_produccion_exigir_tela`, se
+   vuelve a pegar esta.
 5. **Después de pegar:** `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

@@ -159,3 +159,16 @@ nuevo de `main` la rechaza); en local corría al revés y la puerta quedaba con 
 dos, los dos órdenes dan lo mismo: lo comprobé armando una base en cada orden, 11,405 objetos iguales.
 Felipe se lleva: una migración más para pegar, enseguida de la 3a. Las pruebas del CI en local: 548 de 554, y las seis en rojo son del entorno
 salvo la de Dañadas, ya arreglada. La prueba de deshacer una tanda suma dos casos del Taller, y con la puerta vieja salen en rojo.
+
+### 2026-12-07 — 5a-1: una orden sin tela anotada entra al almacén con costo estimado
+
+Qué hice: la hoja «Guardar en el almacén» de una orden sin tela anotada ya no frena. La base estima el costo por prenda con lo que el Taller ya
+cosió (del mismo modelo; si no, de su categoría; si no, de todo el Taller), la hoja lo muestra con de dónde sale, y «Guardar con costo estimado» la
+guarda a esa cifra: entra al stock, al libro del Taller y al diario. La orden queda «costo por completar» en una tabla propia, que solo se completa
+o se revierte. Si la cifra cambió mientras se miraba, no guarda y dice la nueva.
+Por qué así: la orden 6 (156 pantalones) llevaba tres semanas fuera del almacén y la única salida era que un líder firmara un costo casi cero, que
+habría entrado al promedio de la prenda en todas las sedes. El estimado lo calcula la base, no la pantalla, y solo cuenta órdenes con su costo
+completo: si contara las estimadas, cada una bajaría a la siguiente.
+Felipe se lleva: 14 casos en Postgres con tres mutaciones que se ponen en rojo, y la hoja probada a 375 y 1440 px: el freno cuando la cifra cambia,
+y una orden de 156 guardada a S/ 12.72 con el diario en S/ 1,984.32. En producción, la 6 saldría a S/ 10.90 y la 7 a S/ 16.70, sin que salte el
+costo atípico. Falta la 5a-2: anotar la tela después y asentar la diferencia en el Taller ese mes.
