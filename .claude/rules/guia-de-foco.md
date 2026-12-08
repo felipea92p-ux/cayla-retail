@@ -25,7 +25,7 @@ Lo que se exige (el mínimo; en Nuevo producto y Editar producto está hecho y e
    completarlo pasa al siguiente. Se hace con `useGuiaCampos` + `<CampoGuiado>` alrededor de cada bloque + `<PieGuia>` sobre el botón principal (`components/guia-de-foco/`; lógica en
    `lib/guia-campos.ts`; piloto: `components/NuevaClientaModal.tsx`). Una regla de grupo («basta uno de tres datos») es UN campo virtual que envuelve a los tres. **La guía no cambia qué se puede confirmar.**
    **La guía no invade:** nada se mueve cuando la luz llega (la palabra va fuera de flujo y se calla si no le cabe), la hoja no se desplaza sola (solo al tocar lo que falta o al intentar guardar),
-   el hilo cede mientras se escribe en cualquier caja de texto, y el pie dice «Sigue: Nombre · quedan 2 más»: la lista completa sale al intentar guardar. Lo que la persona no puede llenar
+   el hilo cede mientras se escribe en cualquier caja de texto, y el pie dice «Sigue: Nombre (quedan 2 más)»: la lista completa sale al intentar guardar. Lo que la persona no puede llenar
    (el nombre del padrón) es `noSeEscribe`: sigue impidiendo confirmar, pero no se le pide. Al llevarte a un campo, una luz difuminada, nunca un bloque teñido.
 2. **«Falta: …» tocable** al pie del paso (`FaltanDelPaso`), o «Lo que falta» en el panel derecho de una ficha que se edita (Editar producto):
    cada cosa **lleva al campo** (lo deja a la vista, lo destella una vez y, si es de texto, le pone el cursor). Los campos se

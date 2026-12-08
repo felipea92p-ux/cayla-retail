@@ -117,9 +117,10 @@ describe("leerPrendasCreadas y anteriorDeLaCategoria (la anterior sale de la bas
     variantes: [{ talla: { id: "s", valor: "S" } }, { talla: { id: "s", valor: "S" } }, { talla: { id: "m", valor: "M" } }],
     ...o,
   });
-  it("lee tejido, patrón y las tallas sin repetir", () => {
+  it("lee la prenda, tejido, patrón y las tallas sin repetir", () => {
+    // `productoId`: con él Contar sabe que la prenda nació en este envío y no le pone «Reposición».
     expect(leerPrendasCreadas([fila({})], null)).toEqual([
-      { categoriaId: "blusas", nombre: "Blusa Dalia", tejido: { id: "alg", texto: "Algodón" }, patron: null, tallas: [{ id: "s", valor: "S" }, { id: "m", valor: "M" }], creadaEn: "2026-11-14T15:00:00Z" },
+      { productoId: "p1", categoriaId: "blusas", nombre: "Blusa Dalia", tejido: { id: "alg", texto: "Algodón" }, patron: null, tallas: [{ id: "s", valor: "S" }, { id: "m", valor: "M" }], creadaEn: "2026-11-14T15:00:00Z" },
     ]);
   });
   it("solo las creadas desde que se abrió el envío; lo ilegible se salta", () => {

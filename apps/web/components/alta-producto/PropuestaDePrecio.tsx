@@ -23,6 +23,7 @@ import { Boton } from "@/components/ui/campos";
 import { soles } from "@/lib/compras-reglas";
 import { listaDicha } from "@/lib/lista-dicha";
 import type { Rasgo } from "@/lib/margen-por-rasgos";
+import { reintentarSirve } from "@/lib/precio-propuesto-reglas";
 
 type Estado = { tipo: "nada" } | { tipo: "pidiendo" } | { tipo: "error"; texto: string } | RespuestaEnPantalla;
 type RespuestaEnPantalla = { tipo: "listo"; respuesta: RespuestaProponer };
@@ -105,6 +106,7 @@ export function PropuestaDePrecio({
   productoId,
   rasgos,
   discreta = false,
+  className = "mt-4 space-y-3",
 }: {
   categoriaId: string;
   tejidoId: string;
@@ -126,6 +128,8 @@ export function PropuestaDePrecio({
   rasgos?: readonly Rasgo[];
   /** Una segunda opinión junto a un precio sugerido que ya está a la vista (Nuevo producto): se pide con un enlace y responde en chico. */
   discreta?: boolean;
+  /** Dónde se acomoda. Con `contents` (Recibir, Felipe 2026-12-07), el botón queda en la fila del «Sugerido» y la respuesta baja a su línea. */
+  className?: string;
 }) {
   // Cada estado guarda con qué datos nació, y uno de otros datos se lee como «nada» (o como lo ya respondido con esos datos).
   const datosDePropuesta: DatosPropuesta = { origen, productoId, rasgos, categoriaId, tejidoId, referencia, descripcion, costoBase };
@@ -167,42 +171,51 @@ export function PropuestaDePrecio({
   const precioPuesto = Number(precioBase);
   const hayOtroPrecio = onDejar !== undefined && precioBase.trim() !== "" && Number.isFinite(precioPuesto) && precioPuesto > 0 && !yaUsada;
   const seQuedo = propuesta !== null && dejado === precioBase && !yaUsada;
+  const sinPropuesta = estado.tipo === "listo" && "sinPropuesta" in estado.respuesta ? estado.respuesta.sinPropuesta : null;
+  // Tras una respuesta sin propuesta, el botón vuelve solo si pedir otra vez puede cambiar algo (la IA apagada o sin costo dirían lo mismo).
+  const reintento = estado.tipo === "error" || sinPropuesta !== null;
+  const conBoton = !propuesta && (sinPropuesta === null || reintentarSirve(sinPropuesta.motivo));
 
   return (
-    <div className="mt-4 space-y-3">
-      {!propuesta && discreta && (
+    <div className={className}>
+      {conBoton && discreta && (
         <Boton type="button" peso="discreto" className="btn-chico" onClick={() => proponer()} cargando={estado.tipo === "pidiendo"} textoCargando="Pensando…" disabled={disabled || (!categoriaId && !productoId)}>
           <span className="inline-flex items-center gap-1.5">
             <Sparkles aria-hidden className="h-3.5 w-3.5" />
-            {estado.tipo === "error" || (estado.tipo === "listo" && "sinPropuesta" in estado.respuesta) ? "Pedir otra vez a la IA" : "Pedir otra opinión a la IA"}
+            {reintento ? "Pedir otra vez a la IA" : "Pedir otra opinión a la IA"}
           </span>
         </Boton>
       )}
-      {!propuesta && !discreta && (
+      {conBoton && !discreta && (
         <div className="flex flex-wrap items-center gap-3">
           <Boton type="button" peso="fantasma" onClick={() => proponer()} cargando={estado.tipo === "pidiendo"} textoCargando="Calculando…" disabled={disabled || (!categoriaId && !productoId)}>
             <span className="inline-flex items-center gap-2">
               <Sparkles aria-hidden className="h-4 w-4" />
-              {estado.tipo === "error" || (estado.tipo === "listo" && "sinPropuesta" in estado.respuesta) ? "Proponer de nuevo" : "Proponer precio"}
+              {reintento ? "Proponer de nuevo" : "Proponer precio"}
             </span>
           </Boton>
           <p className="text-sm text-taupe">Nunca baja de tu objetivo.</p>
         </div>
       )}
 
+      {/* `basis-full`: en una fila (`className="contents"`), la respuesta baja a su propia línea. */}
       {estado.tipo === "error" && (
-        <Aviso tono="error" chico>
-          {estado.texto}
-        </Aviso>
+        <div className="basis-full">
+          <Aviso tono="error" chico>
+            {estado.texto}
+          </Aviso>
+        </div>
       )}
-      {estado.tipo === "listo" && "sinPropuesta" in estado.respuesta && (
-        <Aviso tono="atencion" chico>
-          {estado.respuesta.sinPropuesta.texto}
-        </Aviso>
+      {sinPropuesta && (
+        <div className="basis-full">
+          <Aviso tono="atencion" chico>
+            {sinPropuesta.texto}
+          </Aviso>
+        </div>
       )}
 
       {propuesta && discreta && (
-        <div className="nota-cayla sin-i space-y-1.5" data-precio-propuesto>
+        <div className="nota-cayla sin-i basis-full space-y-1.5" data-precio-propuesto>
           <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
             <span className="inline-flex items-center gap-1.5 self-center text-secundario">
               <Sparkles aria-hidden className="h-3.5 w-3.5" />

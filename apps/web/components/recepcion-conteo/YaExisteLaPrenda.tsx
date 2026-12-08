@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
+import { Shirt, Tag } from "lucide-react";
+import { LineaDeDatos } from "@/components/ui/LineaDeDatos";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton, CampoSelect } from "@/components/ui/campos";
@@ -70,7 +71,7 @@ export function YaExisteLaPrenda({
   onUsar: (prenda: PrendaRecepcion, cambioCategoria: boolean) => Promise<void> | void;
   onCrear: (cambioCategoria: boolean) => void;
   onCerrar: () => void;
-  /** La foto que se tomó al contar (ADR-0699): arriba, para compararla con las del catálogo. */
+  /** La foto que se tomó al contar (ADR-0699): junto al buscador, para compararla con las del catálogo. */
   foto?: string | null;
 }) {
   const [categoria, setCategoria] = useState(categoriaAnotada);
@@ -81,6 +82,8 @@ export function YaExisteLaPrenda({
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enOtraMarca, setEnOtraMarca] = useState<PrendaRecepcion[]>([]);
+  // «Crear como nueva» espera a que se vean las que ya existen (o a que la búsqueda falle): crearla a ciegas repite prendas en el catálogo.
+  const [galeriaLista, setGaleriaLista] = useState(false);
   const cambio = categoria.id !== categoriaAnotada.id || (marca.id || null) !== (marcaAnotada.id || null);
 
   useEffect(() => {
@@ -144,21 +147,19 @@ export function YaExisteLaPrenda({
 
   const faltaQuienFirma = cambio && responsable ? !responsable.listo : false;
 
+  // La galería (Felipe 2026-12-07, cara A de `docs/maquetas/recibir-sin-aviso-2026-12/`): la categoría y la marca en una línea, tu foto junto
+  // al buscador, las prendas de a cuatro y una sola forma de crearla como nueva, en el pie. La hoja guarda (asocia o crea): sale con «Cancelar».
   return (
-    <Modal
-      titulo="¿Esta prenda ya existe?"
-      subtitulo={[nombre, marca.nombre, categoria.nombre, prendas, costoEscrito ? `costo ${costoEscrito}` : null].filter(Boolean).join(" · ")}
-      tamano="mediana"
-      conCerrar
-      bloqueado={guardando}
-      onClose={onCerrar}
-    >
+    <Modal titulo="¿Esta prenda ya existe?" tamano="mediana" bloqueado={guardando} onClose={onCerrar}>
+      {(cerrar) => (
       <div className="space-y-4">
-        {foto && (
-          <div className="flex items-center gap-3">
-            <MiniaturaPrenda fotoUrl={foto} tamano="xl" prefijo={categoria.prefijo} familia={categoria.familia} categoria={categoria.nombre} />
-            <p className="texto-detalle">Tu foto. Compárala con las de abajo.</p>
-          </div>
+        {categorias.length === 0 && (
+          <LineaDeDatos
+            datos={[
+              { icono: Shirt, rotulo: "Categoría", valor: categoria.nombre },
+              { icono: Tag, rotulo: "Marca", valor: marca.id ? marca.nombre : "Sin marca" },
+            ]}
+          />
         )}
         {categorias.length > 0 && (
           <div className="space-y-2">
@@ -184,8 +185,8 @@ export function YaExisteLaPrenda({
             </div>
             {cambio && (
               <p className="nota-cayla text-sm">
-                Se anotó en {categoriaAnotada.nombre} · {marcaAnotada.id ? marcaAnotada.nombre : "Sin marca"}. Al confirmar,{" "}
-                {cantidad === 1 ? "esta prenda pasa" : `estas ${prendas} pasan`} a {categoria.nombre} · {marca.id ? marca.nombre : "Sin marca"}.
+                Se anotó en {categoriaAnotada.nombre} de {marcaAnotada.id ? marcaAnotada.nombre : "sin marca"}. Al confirmar,{" "}
+                {cantidad === 1 ? "esta prenda pasa" : `estas ${prendas} pasan`} a {categoria.nombre} de {marca.id ? marca.nombre : "sin marca"}.
               </p>
             )}
             {cambio && responsable && <ComboResponsable control={responsable} deshabilitado={guardando} />}
@@ -204,16 +205,16 @@ export function YaExisteLaPrenda({
           <ElegirPrendaExistente
             categoria={categoria}
             marca={marca}
-            busquedaInicial={nombre ?? ""}
             elegidaId={elegida?.productoId ?? null}
             proveedorIds={proveedorIds}
             referencia={referencia}
             enLaLista={enLaLista}
             onElegir={setElegida}
             onVerFicha={() => setConFicha(true)}
-            onEsNueva={() => void crear()}
-            galeriaSiNoHay
             catalogoHref={`/productos?${new URLSearchParams({ cat: categoria.id, ...(marca.id ? { marca: marca.id } : {}) }).toString()}`}
+            foto={foto}
+            deACuatro
+            onListo={setGaleriaLista}
           />
         )}
 
@@ -225,32 +226,40 @@ export function YaExisteLaPrenda({
           </Aviso>
         )}
 
-        {/* `pie-hoja-fijo`: con la ficha abierta la hoja es larga, y «Sí, es esta» no se va bajo el pliegue. */}
-        {elegida ? (
-          <div className="pie-hoja-fijo pie-acciones pt-1">
-            <Boton
-              type="button"
-              peso="fantasma"
-              disabled={guardando}
-              onClick={() => {
-                setElegida(null);
-                setConFicha(false);
-              }}
-            >
-              No, es otra
-            </Boton>
-            <Boton type="button" peso="primario" cargando={guardando} disabled={faltaQuienFirma} onClick={() => void usar(elegida)}>
+        {/* Un solo pie: sin elegir, «Crear como nueva»; con una elegida, «Sí, es esta» y, a la izquierda, «No, es otra» (corrige una sola cosa:
+            el enlace). `pie-hoja-fijo`: la galería y la ficha son largas, y el botón no se va bajo el pliegue. */}
+        <div className="pie-hoja-fijo pie-acciones pt-1">
+          {/* En su caja de la izquierda: en el celular baja a su propia fila, sin robarle media fila a los botones. */}
+          {elegida && (
+            <div className="pie-acciones-izq">
+              <button
+                type="button"
+                className="btn-cayla btn-enlace"
+                disabled={guardando}
+                onClick={() => {
+                  setElegida(null);
+                  setConFicha(false);
+                }}
+              >
+                No, es otra
+              </button>
+            </div>
+          )}
+          <Boton type="button" peso="fantasma" disabled={guardando} onClick={cerrar}>
+            Cancelar
+          </Boton>
+          {elegida ? (
+            <Boton key="usar" type="button" peso="primario" cargando={guardando} disabled={faltaQuienFirma} onClick={() => void usar(elegida)}>
               Sí, es esta
             </Boton>
-          </div>
-        ) : (
-          <div className="pie-acciones">
-            <Boton type="button" peso="fantasma" cargando={guardando} textoCargando="Pasando…" disabled={faltaQuienFirma} onClick={() => void crear()}>
-              No está, crearla como nueva
+          ) : (
+            <Boton key="crear" type="button" peso="primario" cargando={guardando || !galeriaLista} textoCargando={guardando ? "Pasando…" : "Buscando…"} disabled={faltaQuienFirma} onClick={() => void crear()}>
+              Crear como nueva
             </Boton>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+      )}
     </Modal>
   );
 }

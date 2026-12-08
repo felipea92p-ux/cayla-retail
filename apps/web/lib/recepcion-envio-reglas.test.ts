@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { gruposPorProveedor, leerFichaParaRecibir, tallasYColoresDe } from "./recepcion-envio-reglas";
+import {
+  detalleDeFotosQueFallaron,
+  fotoDeCadaColor,
+  gruposPorProveedor,
+  leerFichaParaRecibir,
+  leerFotosAnotadas,
+  MAX_FOTOS_POR_VEZ,
+  pedidosDeFotos,
+  tallasYColoresDe,
+} from "./recepcion-envio-reglas";
 import {
   argsPrepararPrenda,
   rpcDePrepararPrenda,
@@ -71,6 +80,7 @@ import {
   type ExtraParaBase,
   type PrendaRecepcion,
 } from "./recepcion-envio-reglas";
+import { leerCostoCierre } from "./recepcion-conteo-reglas";
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Datos de prueba (inventados)
@@ -812,9 +822,9 @@ describe("después de recibir", () => {
   it("lo bueno de un envío cerrado sale de «cómo se cerró» si la base manda la variante", () => {
     expect(
       buenasDeRecibidos([
-        { despachoItemId: "di-1", extra: null, varianteId: "v1", prenda: null, talla: null, color: null, cantidad: 5, danadas: 1, costoUnitario: null, categoria: null, marca: null },
-        { despachoItemId: null, extra: 1, varianteId: "v1", prenda: null, talla: null, color: null, cantidad: 2, danadas: 0, costoUnitario: null, categoria: null, marca: null },
-        { despachoItemId: null, extra: 2, varianteId: null, prenda: null, talla: null, color: null, cantidad: 9, danadas: 0, costoUnitario: null, categoria: null, marca: null },
+        { despachoItemId: "di-1", extra: null, varianteId: "v1", productoId: null, prenda: null, talla: null, color: null, cantidad: 5, danadas: 1, costoUnitario: null, categoria: null, marca: null },
+        { despachoItemId: null, extra: 1, varianteId: "v1", productoId: null, prenda: null, talla: null, color: null, cantidad: 2, danadas: 0, costoUnitario: null, categoria: null, marca: null },
+        { despachoItemId: null, extra: 2, varianteId: null, productoId: null, prenda: null, talla: null, color: null, cantidad: 9, danadas: 0, costoUnitario: null, categoria: null, marca: null },
       ]),
     ).toEqual([{ varianteId: "v1", cantidad: 6 }]);
     expect(buenasDeRecibidos(null)).toEqual([]);
@@ -891,6 +901,22 @@ describe("la hoja «Es nueva»", () => {
     expect(camposDelPaso(campos, 3).map((c) => c.id)).toEqual(["prenda-precio"]);
     // Ningún campo se queda fuera de un paso.
     expect(PASOS_PRENDA.flatMap((p) => camposDelPaso(campos, p.numero)).length).toBe(campos.length);
+  });
+
+  it("el costo es opcional, pero uno mal escrito frena en el paso del precio con el error de todo Recibir (/chaos 2026-12-07)", () => {
+    const listo = { ...borradorDePrenda(CTX_NUEVA), nombre: "Chompa", tallaIds: ["t-m"], precio: "59.90" };
+    const conCosto = (t: string) => camposDePrenda(listo, CTX_NUEVA, { precio: true }, { escrito: t.trim() !== "", problema: leerCostoCierre(t).problema });
+    // Vacío: no falta nada y no lleva marca. Bien escrito, con «S/», con coma decimal o con miles, está hecho.
+    expect(conCosto("").find((c) => c.id === "prenda-costo")).toMatchObject({ requerido: false, hecho: false });
+    for (const t of ["25", "S/ 25", "25,50", "1,299.50"]) expect(conCosto(t).find((c) => c.id === "prenda-costo")).toMatchObject({ requerido: false, hecho: true });
+    // Mal escrito: bloquea, en el paso del precio, con el mismo mensaje que «Llevar al stock» y el cierre.
+    const negativo = conCosto("-5");
+    expect(negativo.find((c) => c.id === "prenda-costo")).toMatchObject({ requerido: true, hecho: false, pendiente: "El costo no puede ser negativo" });
+    expect(primerPasoConFalta(negativo)).toBe(3);
+    expect(camposDelPaso(negativo, 3).map((c) => c.id)).toEqual(["prenda-costo", "prenda-precio"]);
+    expect(conCosto("abc").find((c) => c.id === "prenda-costo")?.pendiente).toBe("Escribe el costo solo con números (ej. 25.50)");
+    // Si la hoja no dibuja la caja (sin aviso y sin ver el dinero de Compras), el costo no entra a la guía.
+    expect(camposDePrenda(listo, CTX_NUEVA).some((c) => c.id === "prenda-costo")).toBe(false);
   });
 
   it("cada paso sabe lo que le falta, y solo se abre si los anteriores no tienen nada pendiente", () => {
@@ -1314,5 +1340,56 @@ describe("gruposPorProveedor", () => {
     const g = gruposPorProveedor(entrada);
     expect(g[0].proveedor).toBe("Sin proveedor");
     expect(g.flatMap((x) => x.lineas).length).toBe(entrada.length);
+  });
+});
+
+describe("fotoDeCadaColor (Felipe 2026-12-07: la foto que la prenda ya tiene, junto a su color)", () => {
+  it("por color, la principal; si no hay principal, la de menor orden", () => {
+    const m = fotoDeCadaColor([
+      { url: "a2", color_codigo: "AZU", orden: 2, es_principal: false },
+      { url: "a1", color_codigo: "AZU", orden: 1, es_principal: false },
+      { url: "r9", color_codigo: "ROJ", orden: 9, es_principal: true },
+      { url: "r0", color_codigo: "ROJ", orden: 0, es_principal: false },
+    ]);
+    expect(m.get("AZU")).toBe("a1");
+    expect(m.get("ROJ")).toBe("r9");
+  });
+  it("sin color o sin dirección no cuenta; lo que no es una lista da un mapa vacío", () => {
+    expect(fotoDeCadaColor([{ url: "x", color_codigo: null, orden: 0 }, { url: null, color_codigo: "AZU", orden: 0 }]).size).toBe(0);
+    expect(fotoDeCadaColor(null).size).toBe(0);
+  });
+});
+
+describe("las fotos de la prenda que se recibe (ADR-0737)", () => {
+  const foto = (n: number, color: string | null = null) => ({ url: `https://x/storage/v1/object/public/retail-productos-fotos/f${n}.jpg`, color_codigo: color });
+
+  it("un pedido con las fotos en el orden elegido; sin fotos, ninguno", () => {
+    expect(pedidosDeFotos("d1", "p1", [foto(1, "NEG"), foto(2)])).toEqual([{ p_despacho_id: "d1", p_producto_id: "p1", p_fotos: [foto(1, "NEG"), foto(2)] }]);
+    expect(pedidosDeFotos("d1", "p1", [])).toEqual([]);
+  });
+
+  it("más fotos que el tope de la base van en tandas, sin perder ni repetir ninguna y sin cambiar el orden", () => {
+    const muchas = Array.from({ length: MAX_FOTOS_POR_VEZ * 2 + 3 }, (_, i) => foto(i));
+    const pedidos = pedidosDeFotos("d1", "p1", muchas);
+    expect(pedidos.map((p) => p.p_fotos.length)).toEqual([MAX_FOTOS_POR_VEZ, MAX_FOTOS_POR_VEZ, 3]);
+    expect(pedidos.flatMap((p) => p.p_fotos)).toEqual(muchas);
+  });
+
+  it("solo manda la dirección y el color: lo demás que traiga la foto no viaja", () => {
+    const conMas = { ...foto(1, "AZU"), orden: 4, es_principal: true } as ReturnType<typeof foto>;
+    expect(pedidosDeFotos("d1", "p1", [conMas])[0].p_fotos).toEqual([foto(1, "AZU")]);
+  });
+
+  it("lee cuántas anotó la base; lo que no se entiende cuenta cero", () => {
+    expect(leerFotosAnotadas({ anotadas: 2, ya_estaban: 1 })).toBe(2);
+    expect(leerFotosAnotadas({ anotadas: "3" })).toBe(3);
+    expect(leerFotosAnotadas({ anotadas: -1 })).toBe(0);
+    expect(leerFotosAnotadas(null)).toBe(0);
+  });
+
+  it("el detalle del aviso: una frase por foto, sin puntos repetidos ni el punto medio, y dónde se agregan después", () => {
+    const detalle = detalleDeFotosQueFallaron(["a.jpg: No se pudo subir.", "No se pudo guardar las fotos. "]);
+    expect(detalle).toBe("a.jpg: No se pudo subir. No se pudo guardar las fotos. Se pueden agregar después en Productos.");
+    expect(detalle).not.toMatch(/·|\.\./);
   });
 });

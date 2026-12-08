@@ -920,7 +920,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   Temporadas abre en `?vista=lista` (la grilla) desde el 2026-09-28. ADR-0261.
 - **Colores combinados** («Hueso con azul», ADR-0643): `POST /api/productos/colores` con `{ componentes }` llama a la RPC
   `retail.color_combinado` (busca o crea la mezcla; nombre y código los arma la base). La pantalla la arma con `ArmarMezcla`
-  («+ acompañante» de `ElegirColores`, prop `conMezclas`: Nuevo producto y `recepcion-envio/HojaPrenda`); la lógica pura vive en
+  («+ Mezclar con…» de `ElegirColores`, antes «+ acompañante»; prop `conMezclas`: Nuevo producto y `recepcion-envio/HojaPrenda`); la lógica pura vive en
   `lib/color-combinado.ts` (nombre, componentes, punto partido). La carta y Atributos agrupan las mezclas en «Combinados» con `familiaEnCarta`.
 - `/productos/campanas` (Catálogo ▸ Campañas y ofertas, ADR-0655; lo abren los módulos `campanas` o `etiquetas`) → la misma `SellosPantalla` con `modo="campanas"` y la misma lectura de abajo (`cargarEtiquetasPantalla({ modo: "campanas" })`); desde ADR-0677 (actividad 6) cada campaña es una fila de la lista (`campanas/FilaDeLista`, como un descuento) y, al tocarla, se abre al costado `campanas/PanelDeCampana`: el nombre, tres chips (`chipsDeCampana`), «Editar» y «Más» (repetir, imprimir, web, desactivar), sus ofertas como carteles (`cartelesDeCampana`, reglas en `lib/campana-panel-reglas.ts`) y sus prendas; tocar un cartel abre `OfertasHoja` editando esa oferta (`ofertaInicial`, 7c). El «?» abre `MapaCampanas`.
   Desde ADR-0677 (2026-11-18), arriba de las campañas van los **descuentos** (los cajones de ADR-0669): la lectura suma `campanas_descuentos(sede)`
@@ -1774,6 +1774,13 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `abrir_envio_sin_aviso`. `/recibir` cambia «Llegó mercadería» por `LlegoSinAviso.tsx` y suma `PendientesDeRecibir.tsx`
   (`fn_recepcion_pendientes`, el mismo número que el aviso «Recibido por terminar» del Inicio y el de Catálogo ▸ Productos). Lógica pura
   en `lib/recepcion-conteo-reglas.ts`; reusa la matriz, `HojaPrenda` y `ElegirPrendaExistente` de la fase 4.
+  **ADR-0737 (2026-12-07; migraciones `20261207224000` y `20261207225000`, sin pegar):** el costo escrito al crear la prenda va al envío con
+  `anotar_costo_al_recibir` (`anotarCosto`, `lib/recepcion-conteo-acciones.ts`; lo llama `RecibirContando`), y sus fotos con
+  `anotar_fotos_al_recibir` (`anotarFotosAlRecibir`, `lib/recepcion-envio-acciones.ts`, desde `HojaPrenda`); quién puede guardarlas lo dice
+  `fn_puede_guardar_fotos_al_recibir`. Sin las funciones en la base, la web hace lo de antes (`esFuncionAusente`). La foto que se toma al contar
+  vive en `components/recepcion-conteo/useFotosDelConteo.ts`, guardada en el aparato hasta crear la prenda (`lib/fotos-del-conteo-aparato.ts`,
+  IndexedDB), y en «Crear la prenda» se ve en grande arriba de «Cómo es» (`components/recepcion-envio/FotoContada.tsx`). Las filas de «Ya en
+  stock» traen la foto principal de su prenda (`lib/fotos-principales.ts`, `leerFotosPrincipales`).
 - **«Nos debe»** (ADR-0362, fase 5a, 2026-10-12; migración `20261013015000`, en producción desde el 2026-10-13): la ficha del proveedor
   (`/compras/proveedores/[id]`) suma `components/nos-debe/NosDebeProveedor.tsx` (`lib/nos-debe.ts` → `fn_proveedor_nos_debe`) y la hoja
   `HojaReposicion.tsx` (`lib/nos-debe-acciones.ts` → `resolver_deuda_proveedor`); la orden nueva/editar lee `fn_nos_debe_resumen`
@@ -2538,8 +2545,8 @@ cuando hace falta hablar con algo que no es Postgres, o devolver un archivo.
   `lib/foto-catalogo-cliente.ts`, que achica las fotos a 1.600 px. `/api/fotos/laboratorio` es su banco de pruebas, solo fuera de producción.
 - `/api/fotos/medir-recortes` → `GET` del cron (cada 10 min, `CRON_SECRET`, ADR-0705): la IA mide los recortes del probador sin medida (`recortes_sin_medida_ia` →
   OpenAI → `anotar_medida_ia`, `lib/medida-ia-reglas.ts`); `tienda_probador` entrega esa medida (`ia`) y la tienda dimensiona la prenda de arriba por su pecho.
-  **`GET`** (2026-11-13) responde `{ fotos, ia }`: si la cuenta puede guardar fotos de una prenda (`fn_puede_editar_catalogo`, la regla de
-  `producto_fotos`) y pedir la de IA; lo pregunta Recibir ▸ «Crear la prenda que llegó» (`recepcion-envio/HojaPrenda.tsx`, vía
+  **`GET`** (2026-11-13) responde `{ fotos, ia }`: si la cuenta puede guardar fotos de la prenda que recibe (`fn_puede_guardar_fotos_al_recibir`,
+  ADR-0737; sin esa función en la base, `fn_puede_editar_catalogo`, la regla de `producto_fotos`) y pedir la de IA; lo pregunta Recibir ▸ «Crear la prenda que llegó» (`recepcion-envio/HojaPrenda.tsx`, vía
   `leerPermisoDeFotos`) para mostrar sus fotos por color (`alta-producto/FotosDeColores.tsx`, la misma pieza de la tabla de Nuevo producto).
 - `/api/conteo/prendas` → `GET`, solo lectura: las prendas con stock en la sede de quien pregunta (la sede sale de la
   sesión) para el buscador «Por prenda» de «Abrir un conteo». Una fila por variante con nombre, códigos, foto y *dónde*

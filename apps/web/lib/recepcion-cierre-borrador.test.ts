@@ -4,6 +4,7 @@ import {
   borrarBorradorDelCierre,
   conCostosDecididos,
   conLoDecidido,
+  costoAnotadoDePrenda,
   costosCambiados,
   costosDeCombinacionCambiados,
   decisionCambiada,
@@ -224,5 +225,31 @@ describe("el costo escrito al crear la prenda llega al cierre (ADR-0641 act. 202
     guardarBorradorDelCierre("envio-3", 0, { ...FOTO_VACIA, nota: "vieja" });
     anotarCostoParaElCierre("envio-3", 1, "item:a", "prod-1", "20");
     expect(leerBorradorDelCierre("envio-3", 1)?.nota).toBe("");
+  });
+});
+
+// Felipe 2026-12-07: creó «Chaleco Camelia» con costo S/ 10 y «Llevar al stock» le volvió a pedir el costo, vacío. Lo escrito al crear llega puesto.
+describe("el costo escrito al crear la prenda llega también a «Llevar al stock»", () => {
+  it("lo trae de la línea donde se anotó", () => {
+    anotarCostoParaElCierre("envio-4", 0, "extra:0", "prod-1", "10.00");
+    expect(costoAnotadoDePrenda("envio-4", 0, "extra:0", "prod-1")).toBe("10.00");
+  });
+  it("si la prenda quedó en otra línea del mismo envío, lo encuentra igual", () => {
+    anotarCostoParaElCierre("envio-5", 0, "extra:0", "prod-1", "10.00");
+    expect(costoAnotadoDePrenda("envio-5", 0, "extra:1", "prod-1")).toBe("10.00");
+  });
+  it("prefiere el de su línea al de otra", () => {
+    guardarBorradorDelCierre("envio-6", 0, { ...FOTO_VACIA, costosPrenda: { "extra:0": { "prod-1": "8" }, "extra:1": { "prod-1": "12" } } });
+    expect(costoAnotadoDePrenda("envio-6", 0, "extra:1", "prod-1")).toBe("12");
+  });
+  it("sin nada anotado, de otra prenda u otra vuelta: null", () => {
+    expect(costoAnotadoDePrenda("envio-7", 0, "extra:0", "prod-1")).toBeNull();
+    anotarCostoParaElCierre("envio-8", 0, "extra:0", "prod-2", "10");
+    expect(costoAnotadoDePrenda("envio-8", 0, "extra:0", "prod-1")).toBeNull();
+    expect(costoAnotadoDePrenda("envio-8", 1, "extra:0", "prod-2")).toBeNull();
+  });
+  it("un texto vacío no cuenta como costo anotado", () => {
+    guardarBorradorDelCierre("envio-9", 0, { ...FOTO_VACIA, costosPrenda: { "extra:0": { "prod-1": "  " } } });
+    expect(costoAnotadoDePrenda("envio-9", 0, "extra:0", "prod-1")).toBeNull();
   });
 });

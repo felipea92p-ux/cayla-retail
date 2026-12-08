@@ -8,7 +8,8 @@ import { Chip } from "@/components/ui/Chip";
 import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
 import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Vacio } from "@/components/ui/Vacio";
-import type { SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
+import { BotonImprimir } from "@/components/ui/BotonImprimir";
+import { textoDeImprimirTanda, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import { MarcaCampo } from "@/components/alta-producto/guia";
 import { Punto } from "@/components/alta-producto/Punto";
 import type { ColorAlta } from "@/lib/alta-producto";
@@ -122,7 +123,8 @@ function FilaDeParada({ p, activa, conOrigen, foto, faltanTallas, sinAviso, onEl
         <span className="rc-modelo-textos">
           <span className="rc-modelo-nombre">
             <b title={nombreDeParada(p)}>{nombreDeParada(p)}</b>
-            {tipoDeParada(p) === "nuevo" && (
+            {/* «Nuevo» mientras no es prenda: lo creado en este envío ya no lleva píldora, como en la placa. */}
+            {tipoDeParada(p) === "nuevo" && !p.modelo?.productoId && (
               <Chip tono="pizarra" versalitas={false}>
                 <Sparkles aria-hidden className="h-3 w-3" />
                 Nuevo
@@ -161,7 +163,8 @@ function FilaDeParada({ p, activa, conOrigen, foto, faltanTallas, sinAviso, onEl
 }
 
 /** Lo que ya entró al stock, con lo que dice cómo corregirlo. */
-type YaEnStockDeLaLista = YaEnStock & { salida: SalidaDelEnvio | null };
+/** `etiquetas`: la pantalla de Etiquetas con lo que entró de esta prenda y nada más (Felipe 2026-12-07); `null` si nada trae su variante. */
+type YaEnStockDeLaLista = YaEnStock & { salida: SalidaDelEnvio | null; etiquetas: string | null };
 
 const sinTildes = (t: string): string => t.normalize("NFD").replace(/\p{M}/gu, "").trim().toLocaleLowerCase("es");
 const fecha = (iso: string): string => new Date(iso).toLocaleDateString("es-PE", { day: "numeric", month: "short" });
@@ -170,7 +173,7 @@ const fecha = (iso: string): string => new Date(iso).toLocaleDateString("es-PE",
  * Una prenda que ya entró al stock, dentro de su categoría (Felipe 2026-11-07, maqueta «A · Matriz», docs/maquetas/recibir-ya-en-stock-2026-11): plegada dice
  * cuántas y de cuántas tallas, con un punto por color; abierta, la matriz talla × color de lo que entró y cómo corregirlo. No se cuenta: lleva candado.
  */
-function FilaYaEnStock({ y, cat, colores, onCorregirSalida, guia }: { y: YaEnStockDeLaLista; cat: CategoriaDelEnvio["categoria"]; colores: readonly ColorAlta[]; onCorregirSalida: (s: SalidaDelEnvio) => void; guia?: string }) {
+function FilaYaEnStock({ y, cat, foto, colores, onCorregirSalida, guia }: { y: YaEnStockDeLaLista; cat: CategoriaDelEnvio["categoria"]; foto: string | null; colores: readonly ColorAlta[]; onCorregirSalida: (s: SalidaDelEnvio) => void; guia?: string }) {
   const [abierta, setAbierta] = useState(false);
   const id = useId();
   const colorDe = (nombre: string | null) => (nombre ? (colores.find((c) => sinTildes(c.nombre) === sinTildes(nombre)) ?? null) : null);
@@ -180,14 +183,16 @@ function FilaYaEnStock({ y, cat, colores, onCorregirSalida, guia }: { y: YaEnSto
   return (
     <li className="rc-stock" data-abierta={abierta ? "" : undefined} data-guia={guia}>
       <button type="button" className="rc-modelo" aria-expanded={abierta} aria-controls={id} onClick={() => setAbierta((a) => !a)}>
-        {cat && <MiniaturaPrenda fotoUrl={null} colorHex={primero?.hex ?? null} tamano="md" prefijo={cat.prefijo} familia={cat.familia} categoria={cat.nombre} />}
+        {/* Su foto principal (Felipe 2026-12-07); sin foto, su categoría sobre su color (ADR-0333). */}
+        <MiniaturaPrenda fotoUrl={foto} colorHex={primero?.hex ?? null} tamano="md" prefijo={cat?.prefijo} familia={cat?.familia} categoria={cat?.nombre} />
         <span className="rc-modelo-textos">
           <span className="rc-modelo-nombre">
             <b title={y.prenda}>{y.prenda}</b>
           </span>
           <span className="rc-modelo-cifras">
             {/* Lo que entró con ESTE envío, no el stock de hoy: si después se vendió una, no coincide con Existencias (formidable 2026-11-07). */}
-            <b>{conMiles(y.cantidad)}</b> {y.cantidad === 1 ? "entró" : "entraron"} · {nTallas} {nTallas === 1 ? "talla" : "tallas"}
+            {/* Una frase, no dos datos con «·» (ADR-0716). */}
+            <b>{conMiles(y.cantidad)}</b> {y.cantidad === 1 ? "entró" : "entraron"} en {nTallas} {nTallas === 1 ? "talla" : "tallas"}
             <span className="rc-stock-puntos" aria-hidden>
               {y.colores.map((c) => {
                 const color = colorDe(c.color);
@@ -260,18 +265,23 @@ function FilaYaEnStock({ y, cat, colores, onCorregirSalida, guia }: { y: YaEnSto
           {/* Lo que salió antes de cerrar se corrige aquí mientras siga en el almacén; lo demás, en Existencias. */}
           <div className="rc-stock-pie">
             <span>
-              {y.salida
-                ? `No se cuenta aquí: entró el ${fecha(y.salida.creadoEn)}${y.salida.quien ? ` (${y.salida.quien})` : ""}. Si hubo un error:`
-                : "No se cuenta aquí: ya está en el stock. Para cambiar cuántas hay hoy:"}
+              {/* Que no se cuenta aquí ya lo dice el candado de «En stock» (Felipe 2026-12-07: texto mínimo). */}
+              {y.salida ? `Entró el ${fecha(y.salida.creadoEn)}${y.salida.quien ? ` (${y.salida.quien})` : ""}.` : "Ya está en el stock."}{" "}
+              {y.salida ? (
+                <button type="button" className="btn-cayla btn-enlace text-sm" onClick={() => onCorregirSalida(y.salida as SalidaDelEnvio)}>
+                  Corregir {conMiles(y.salida.unidades)}
+                </button>
+              ) : (
+                <Link className="btn-cayla btn-enlace text-sm" href={`/inventario?q=${encodeURIComponent(y.prenda)}`}>
+                  Ajustar stock
+                </Link>
+              )}
             </span>
-            {y.salida ? (
-              <button type="button" className="btn-cayla btn-enlace text-sm" onClick={() => onCorregirSalida(y.salida as SalidaDelEnvio)}>
-                Corregir {conMiles(y.salida.unidades)}
-              </button>
-            ) : (
-              <Link className="btn-cayla btn-enlace text-sm" href={`/inventario?q=${encodeURIComponent(y.prenda)}`}>
-                Ajustar stock
-              </Link>
+            {/* Las etiquetas de lo que entró de ESTA prenda, ni una más (Felipe 2026-12-07: «5 entraron» → esas 5). */}
+            {y.etiquetas && (
+              <BotonImprimir href={y.etiquetas} chico guia={guia ? "recepcion.etiquetas-de-lo-que-entro" : undefined}>
+                {textoDeImprimirTanda(y.lineas.reduce((a, l) => a + l.cantidad, 0), null)}
+              </BotonImprimir>
             )}
           </div>
         </div>
@@ -411,7 +421,7 @@ function Categoria({
               </li>
             )}
             {yaEnStock.map((y, k) => (
-              <FilaYaEnStock key={`${y.categoria ?? ""}|${y.prenda}`} y={y} cat={c.categoria} colores={colores} onCorregirSalida={onCorregirSalida} guia={guiaYaEnStock && k === 0 ? "recepcion.ya-en-stock" : undefined} />
+              <FilaYaEnStock key={`${y.categoria ?? ""}|${y.prenda}`} y={y} cat={c.categoria} foto={y.productoId ? (fotos.get(y.productoId) ?? null) : null} colores={colores} onCorregirSalida={onCorregirSalida} guia={guiaYaEnStock && k === 0 ? "recepcion.ya-en-stock" : undefined} />
             ))}
           </ul>
         </div>
@@ -560,10 +570,10 @@ export function ListaDelEnvio({
         {/* Lo que ya entró sin una categoría de este envío (un recibido viejo que no la trae): al pie, para que no se pierda. */}
         {sueltos.length > 0 && (
           <section aria-label="Ya en stock, sin categoría" className="rc-ya-en-stock">
-            <TituloGrupo cuenta={sueltos.length}>Ya en stock · sin categoría</TituloGrupo>
+            <TituloGrupo cuenta={sueltos.length}>Ya en stock (sin categoría)</TituloGrupo>
             <ul className="rc-modelos">
               {sueltos.map((y, k) => (
-                <FilaYaEnStock key={`${y.categoria ?? ""}|${y.prenda}`} y={y} cat={null} colores={colores} onCorregirSalida={onCorregirSalida} guia={!primeraConStock && k === 0 ? "recepcion.ya-en-stock" : undefined} />
+                <FilaYaEnStock key={`${y.categoria ?? ""}|${y.prenda}`} y={y} cat={null} foto={y.productoId ? (fotos.get(y.productoId) ?? null) : null} colores={colores} onCorregirSalida={onCorregirSalida} guia={!primeraConStock && k === 0 ? "recepcion.ya-en-stock" : undefined} />
               ))}
             </ul>
           </section>

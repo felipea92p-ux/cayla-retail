@@ -102,11 +102,11 @@ export function CampoGuiado({
   );
 }
 
-/** Sobre el botón principal: «Sigue: Nombre · quedan 2 más», y tocarlo lleva al campo. Al intentar guardar con algo pendiente pasa a «Falta: ● Nombre ○ Motivo», cada cosa
+/** Sobre el botón principal: «Sigue: Nombre (quedan 2 más)», y tocarlo lleva al campo. Al intentar guardar con algo pendiente pasa a «Falta: ● Nombre ○ Motivo», cada cosa
  *  tocable, y con todo listo dice «Todo listo.». Lo que no bloquea nunca dice «Falta».
  *  `conFrase`: además, escribe A LA VISTA qué hacer con el campo que sigue («El precio va con punto, por ejemplo 12.50.»). Sin esto la frase solo vive en el
  *  `title` de cada chip (pasar el mouse), que no se ve con el dedo ni con el teclado (ley 6 de Formidable). Por defecto no cambia nada para los demás modales. */
-export function PieGuia({ guia, listo = "Todo listo.", conFrase = false, tope }: { guia: GuiaCampos; listo?: string; conFrase?: boolean; /** Cuántas cosas que faltan se listan a lo sumo; las demás se cuentan. */ tope?: number }) {
+export function PieGuia({ guia, listo = "Todo listo.", conFrase = false, tope }: { guia: GuiaCampos; /** Lo que dice cuando no falta nada. `null`: no dice nada (el botón ya lo dice; Recibir, Felipe 2026-12-07). */ listo?: string | null; conFrase?: boolean; /** Cuántas cosas que faltan se listan a lo sumo; las demás se cuentan. */ tope?: number }) {
   if (guia.faltan.length > 0) {
     const siguiente = guia.faltan.find((c) => c.id === guia.ahora) ?? guia.faltan[0];
     return (
@@ -134,6 +134,7 @@ export function PieGuia({ guia, listo = "Todo listo.", conFrase = false, tope }:
       </p>
     );
   }
+  if (listo === null) return null;
   return (
     <p role="status" className="pt-1 text-sm text-verde">
       {listo}
@@ -152,7 +153,8 @@ function SigueDelPie({ guia }: { guia: GuiaCampos }) {
       <button type="button" className="btn-enlace font-semibold text-tinta" title={sigue.pendiente} onClick={() => guia.ir(sigue.id)}>
         {sigue.nombre}
       </button>
-      {soloSugeridas ? <span>· puedes seguir así</span> : quedan > 0 && <span>· {quedan === 1 ? "queda 1 más" : `quedan ${quedan} más`}</span>}
+      {/* La nota, entre paréntesis (ADR-0716: un valor con su nota; Felipe 2026-12-07). Antes, «Nombre · quedan 2 más». */}
+      {soloSugeridas ? <span>(puedes seguir así)</span> : quedan > 0 && <span>({quedan === 1 ? "queda 1 más" : `quedan ${quedan} más`})</span>}
     </p>
   );
 }

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { capturarError } from "@/lib/errores";
-import { contarPedido, firmaDeImagen, MAX_BYTES_POR_FOTO_IA } from "@/lib/foto-catalogo-reglas";
+import { esFuncionAusente } from "@/lib/compras-reglas";
+import { contarPedido, firmaDeImagen, MAX_BYTES_POR_FOTO_IA, puedePedirFotoIA } from "@/lib/foto-catalogo-reglas";
 import { fotoCatalogoDisponible, llaveOpenAI, modeloOpenAI } from "@/lib/foto-catalogo";
 import { fichaParaIA } from "@/lib/ficha-foto-ia";
 import {
@@ -23,7 +24,8 @@ import {
 //            misma estructura que el molde (99 % de la silueta, medido). Lo que costó va en `x-costo-usd`. Si vienen `prefijo`, `tipo`, `tejido` y
 //            `patron` (lo ya elegido de la prenda), el pedido suma esa ficha y, para lo que cuelga de la cintura, habla de pretina y basta
 //            (`lib/ficha-foto-ia.ts`, ADR-0659 act. 2026-11-14 b).
-//   ASUME:   sesión válida (el proxy ya responde 401 sin ella) y que la cuenta ve el módulo Productos: es quien sube fotos.
+//   ASUME:   sesión válida (el proxy ya responde 401 sin ella) y que la cuenta ve Productos (quien sube fotos) o Recibir (quien crea la prenda
+//            que llegó sin aviso; Felipe 2026-12-07, `MODULOS_CON_FOTO_IA`).
 //   NO HACE: no guarda nada. Quien llama sube la imagen y la original (`lib/producto-fotos.ts`) y la anota al guardar la ficha.
 //
 // POR QUÉ EN EL SERVIDOR: la llave de OpenAI gasta saldo de CAYLA. En el navegador cualquiera con la consola abierta la copia (el mismo criterio que
@@ -41,9 +43,10 @@ function error(texto: string, status: number) {
 }
 
 /**
- * GET: lo que esta cuenta puede hacer con las fotos de una prenda nueva fuera de Productos (Recibir ▸ «Crear la prenda que llegó»): `fotos`, si
- * puede guardarlas (la misma regla que `producto_fotos`: `fn_puede_editar_catalogo`), e `ia`, si además puede pedir la de catálogo (la llave
- * está puesta y ve Productos, como el POST). No gasta nada. Sin sesión o sin respuesta de la base: las dos en falso.
+ * GET: lo que esta cuenta puede hacer con las fotos de una prenda que se recibe (Recibir ▸ Contar y «Crear la prenda que llegó»): `fotos`, si
+ * puede guardarlas (`fn_puede_guardar_fotos_al_recibir`: quien edita el catálogo o ve Recibir, ADR-0737), e `ia`, si además puede pedir la de
+ * catálogo (la llave está puesta y ve Productos o Recibir, como el POST). No gasta nada. Sin sesión o sin respuesta de la base: las dos en falso.
+ * Sin esa función en la base (la migración sin pegar), la regla de antes: solo quien edita el catálogo (`fn_puede_editar_catalogo`).
  */
 export async function GET() {
   const nada = Response.json({ fotos: false, ia: false });
@@ -52,16 +55,19 @@ export async function GET() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return nada;
-  const [catalogo, productos] = await Promise.all([
+  const [alRecibir, catalogo, productos, recibir] = await Promise.all([
+    supabase.rpc("fn_puede_guardar_fotos_al_recibir" as never),
     supabase.rpc("fn_puede_editar_catalogo" as never),
     supabase.rpc("fn_ve_modulo", { p_clave: "productos" }),
+    supabase.rpc("fn_ve_modulo", { p_clave: "recibir" }),
   ]);
-  if (catalogo.error) {
-    capturarError("fotos/catalogo: no se pudo revisar el permiso de fotos", catalogo.error);
+  const regla = esFuncionAusente(alRecibir.error) ? catalogo : alRecibir;
+  if (regla.error) {
+    capturarError("fotos/catalogo: no se pudo revisar el permiso de fotos", regla.error);
     return nada;
   }
-  const fotos = catalogo.data === true;
-  return Response.json({ fotos, ia: fotos && fotoCatalogoDisponible() && productos.data === true });
+  const fotos = regla.data === true;
+  return Response.json({ fotos, ia: fotos && fotoCatalogoDisponible() && puedePedirFotoIA({ productos: productos.data, recibir: recibir.data }) });
 }
 
 export async function POST(request: Request) {
@@ -73,12 +79,16 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) return error("Tu sesión se cerró. Vuelve a entrar.", 401);
 
-  const { data: veProductos, error: errModulo } = await supabase.rpc("fn_ve_modulo", { p_clave: "productos" });
+  const [productos, recibir] = await Promise.all([
+    supabase.rpc("fn_ve_modulo", { p_clave: "productos" }),
+    supabase.rpc("fn_ve_modulo", { p_clave: "recibir" }),
+  ]);
+  const errModulo = productos.error ?? recibir.error;
   if (errModulo) {
     capturarError("fotos/catalogo: no se pudo revisar el permiso", errModulo);
     return error("No se pudo revisar tu permiso. Prueba de nuevo.", 503);
   }
-  if (!veProductos) return error("No tienes acceso a Productos.", 403);
+  if (!puedePedirFotoIA({ productos: productos.data, recibir: recibir.data })) return error("No tienes acceso a Productos ni a Recibir.", 403);
 
   const cuenta = contarPedido(ventanas.get(user.id), Date.now());
   ventanas.set(user.id, cuenta.ventana);

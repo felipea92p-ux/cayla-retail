@@ -122,7 +122,10 @@
   #rotulos-print {
     display: block;
   }
-  #rotulos-print .rot-hoja {
+  /* El rótulo también sale dentro del rollo de Etiquetas de precio, antes de las etiquetas de su modelo («Imprimir rótulo de la prenda»,
+     Felipe 2026-12-07): el mismo corte de 62 × 40,1 y la misma forma A o B que esa computadora eligió. */
+  #rotulos-print .rot-hoja,
+  #etiquetas-precio-print .rot-hoja {
     position: relative;
     width: 62mm;
     height: 40.1mm;
@@ -134,18 +137,21 @@
   #rotulos-print .rot-hoja:last-child {
     break-after: auto;
   }
-  #rotulos-print .rot-hoja .rotulo-anaquel {
+  #rotulos-print .rot-hoja .rotulo-anaquel,
+  #etiquetas-precio-print .rot-hoja .rotulo-anaquel {
     position: absolute;
     top: 0;
     left: 0;
   }
   /* Forma B: hoja de pie y el rótulo girado +90° desde su esquina, corrido 40,1 mm: ocupa justo los 40,1 × 62 de la hoja. */
-  #rotulos-print[data-modo="derecha"] .rot-hoja {
+  #rotulos-print[data-modo="derecha"] .rot-hoja,
+  #etiquetas-precio-print[data-modo="derecha"] .rot-hoja {
     width: 40.1mm;
     height: 62mm;
     page: rotulo-anaquel-derecha;
   }
-  #rotulos-print[data-modo="derecha"] .rot-hoja .rotulo-anaquel {
+  #rotulos-print[data-modo="derecha"] .rot-hoja .rotulo-anaquel,
+  #etiquetas-precio-print[data-modo="derecha"] .rot-hoja .rotulo-anaquel {
     transform-origin: 0 0;
     transform: translateX(40.1mm) rotate(90deg);
   }

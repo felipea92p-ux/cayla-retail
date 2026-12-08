@@ -10,6 +10,7 @@ import { vigenciaDe, type Vigencia } from "./etiqueta-vigencia";
 import { iconoDeEtiqueta, rotuloDeEtiqueta, type IconoEtiqueta } from "./etiqueta-visual";
 import { normalizarNombre } from "./patron-visual";
 import { descuentoDeCampana } from "./descuento-por-porcentaje";
+import type { ModeloRotulo } from "./rotulos-reglas";
 
 /** De qué empresa es la prenda y cómo se dice en el papel (ADR-0463): su nombre arriba, el colibrí solo si es CAYLA y el link al pie. */
 export type EmpresaEtiqueta = { nombre: string; conLogo: boolean; web: string };
@@ -76,6 +77,9 @@ export type IconoDePapel = { icono: IconoEtiqueta | "generico"; rotulo: string; 
 /** Una etiqueta lista para dibujar, con cuántas unidades entraron de esa prenda. */
 export type EtiquetaPrecio = {
   varianteId: string;
+  /** El modelo: junta sus etiquetas detrás de su rótulo («Imprimir rótulo de la prenda», Felipe 2026-12-07). Opcional: quien arma etiquetas sin
+   *  él (pruebas, la hoja de Recibir) simplemente no imprime rótulo. */
+  productoId?: string;
   /** Lo que codifica el QR y va escrito al pie: lo que la pistola de la caja lee. */
   codigo: string;
   prenda: string;
@@ -321,6 +325,7 @@ export function armarEtiquetas(
     const descuento = c ? descuentoDeCampana(v.precio, c.pct) : 0;
     etiquetas.push({
       varianteId: v.id,
+      productoId: v.productoId,
       codigo,
       prenda: v.prenda,
       color: v.color,
@@ -342,6 +347,46 @@ export function armarEtiquetas(
 /** La hoja que va a la impresora: cada etiqueta repetida según lo pedido (sin tocar = lo que entró). */
 export function expandir(etiquetas: EtiquetaPrecio[], cantidades: Record<string, number>): EtiquetaPrecio[] {
   return etiquetas.flatMap((e) => Array.from({ length: cantidades[e.varianteId] ?? e.cantidad }, () => e));
+}
+
+/**
+ * Lo que dice el rótulo de cada modelo que se etiqueta (Felipe 2026-12-07: «Imprimir rótulo de la prenda»): su nombre, su marca y sus tallas
+ * ACTIVAS en todos sus colores, como el de la pantalla de Rótulos (ADR-0366). Sale de lo que la lectura de etiquetas ya trae (las hermanas
+ * son todas las tallas del modelo): no pide nada más a la base. Uno por modelo, en el orden en que aparece.
+ */
+export function modelosDelRotulo(variantes: readonly VarianteEtiqueta[], hermanas: readonly HermanaEtiqueta[]): ModeloRotulo[] {
+  const modelos = new Map<string, ModeloRotulo>();
+  for (const v of variantes) {
+    if (modelos.has(v.productoId)) continue;
+    const tallas = hermanas.flatMap((h) => (h.activo && h.productoId === v.productoId && h.talla?.trim() ? [h.talla.trim()] : []));
+    modelos.set(v.productoId, { productoId: v.productoId, referencia: v.prenda, marca: v.marca?.trim() || null, tallas });
+  }
+  return [...modelos.values()];
+}
+
+/** Una pieza del rollo: el rótulo de un modelo o una de sus etiquetas. */
+export type PiezaDelRollo<E, R> = { rotulo: R; etiqueta?: never } | { etiqueta: E; rotulo?: never };
+
+/**
+ * El rollo con el rótulo de cada modelo justo antes de sus etiquetas (Felipe 2026-12-07: «uno por modelo»), todo en una sola impresión. Las
+ * etiquetas de un modelo van juntas detrás de su rótulo, en el orden en que aparece el modelo; dentro, el mismo orden de antes. Un modelo sin
+ * rótulo (`rotuloDe` da `null`) o una etiqueta sin `productoId` salen igual, sin rótulo; un modelo sin etiquetas por imprimir no saca rótulo.
+ * Sin `rotuloDe` (el interruptor apagado), las etiquetas tal cual, sin mover ninguna.
+ */
+export function rolloConRotulos<E extends { productoId?: string }, R>(hoja: readonly E[], rotuloDe: ((productoId: string) => R | null) | null): PiezaDelRollo<E, R>[] {
+  if (!rotuloDe) return hoja.map((etiqueta) => ({ etiqueta }));
+  const grupos = new Map<string, E[]>();
+  for (const e of hoja) {
+    const clave = e.productoId ?? "";
+    const g = grupos.get(clave);
+    if (g) g.push(e);
+    else grupos.set(clave, [e]);
+  }
+  return [...grupos].flatMap(([productoId, etiquetas]) => {
+    const r = productoId ? rotuloDe(productoId) : null;
+    const piezas: PiezaDelRollo<E, R>[] = etiquetas.map((etiqueta) => ({ etiqueta }));
+    return r === null ? piezas : [{ rotulo: r }, ...piezas];
+  });
 }
 
 /** Las filas de la pantalla, juntas por prenda y en el orden en que llegaron (Felipe, 2026-10-09: diez filas que repetían

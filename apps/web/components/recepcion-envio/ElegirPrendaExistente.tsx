@@ -7,6 +7,7 @@ import { Vacio } from "@/components/ui/Vacio";
 import { Aviso } from "@/components/ui/Aviso";
 import { FotoDePrenda } from "@/components/ui/FotoDePrenda";
 import { Chip } from "@/components/ui/Chip";
+import { FotoQueSeAgranda } from "@/components/alta-producto/FotoQueSeAgranda";
 import { buscarParecidasEnTodasLasMarcas, buscarPrendasParaRecibir, leerRecibidasDelProveedorEnLaBase } from "@/lib/recepcion-envio-acciones";
 import { MAX_PRENDAS_PARA_RECIBIR, type CategoriaDeLinea, type PrendaRecepcion } from "@/lib/recepcion-envio-reglas";
 import { MAX_COLORES_EN_TARJETA, coloresDeLaPrenda, galeriaDePrendas, porQueArriba, type ReferenciaDelModelo } from "@/lib/recepcion-galeria-reglas";
@@ -25,7 +26,6 @@ import { MAX_COLORES_EN_TARJETA, coloresDeLaPrenda, galeriaDePrendas, porQueArri
 export function ElegirPrendaExistente({
   categoria,
   marca,
-  busquedaInicial = "",
   todasLasMarcas = false,
   marcasDelEnvio = [],
   elegidaId = null,
@@ -35,14 +35,14 @@ export function ElegirPrendaExistente({
   onElegir,
   onVerFicha,
   onEsNueva,
-  galeriaSiNoHay = false,
   catalogoHref,
+  foto = null,
+  deACuatro = false,
+  onListo,
 }: {
   categoria: CategoriaDeLinea;
   /** `id` vacío = sin marca (ADR-0393, 2026-10-14). */
   marca: { id: string | null; nombre: string };
-  /** Lo que ya se sabe de la prenda: se escribe en el buscador al abrir. */
-  busquedaInicial?: string;
   /** Busca en todas las marcas de la categoría (`fn_parecidas_para_recibir`), y cada tarjeta dice la suya. `marca` queda solo como nombre del filtro. */
   todasLasMarcas?: boolean;
   /** Las marcas que ya trae este envío: sus prendas salen primero. */
@@ -58,22 +58,38 @@ export function ElegirPrendaExistente({
   onElegir: (prenda: PrendaRecepcion) => void;
   /** Abre la ficha de la elegida. Sin él, no se ofrece. */
   onVerFicha?: () => void;
-  onEsNueva: () => void;
-  /** Si lo que se escribió al abrir no coincide con nada, se ve la galería entera de la categoría y marca (ADR-0699, Felipe 2026-11-24:
-   *  «galería primero»): el nombre que anotó Compras casi nunca es el del catálogo, y lo que sirve es mirar las fotos. Una sola vez. */
-  galeriaSiNoHay?: boolean;
+  /** Crearla como nueva, desde el vacío. Sin él (la hoja ya lo tiene en su pie), el vacío no lo repite. */
+  onEsNueva?: () => void;
   /** El catálogo con la misma categoría y marca, para abrirlo en otra pestaña. Sin él, no se ofrece. */
   catalogoHref?: string;
+  /** La foto que se tomó al contar: junto al buscador, para compararla con las de la galería (Felipe 2026-12-07, cara A de la maqueta). */
+  foto?: string | null;
+  /** Las tarjetas de a cuatro por fila («¿Esta prenda ya existe?», cara A); sin esto, las que quepan. */
+  deACuatro?: boolean;
+  /** Ya respondió la búsqueda de esta categoría y marca (bien o mal): quien crea «como nueva» espera a que se vean las que ya existen. */
+  onListo?: (listo: boolean) => void;
 }) {
-  const [busqueda, setBusqueda] = useState(busquedaInicial);
-  // Escribió algo: desde ahí manda lo que escribe, y la galería entera ya no reemplaza a su búsqueda.
-  const [tocado, setTocado] = useState(false);
+  // Abre SIEMPRE vacío, con toda la categoría y marca a la vista (Felipe 2026-12-07): el nombre anotado al contar puede ser cualquiera
+  // («Chaleco xd»), y buscar por él escondía la prenda que ya existe. Se busca por nombre solo si la persona lo escribe.
+  const [busqueda, setBusqueda] = useState("");
   const [prendas, setPrendas] = useState<PrendaRecepcion[] | null>(null);
   // Arranca buscando: al abrirse ya pide las prendas de la categoría y marca.
   const [buscando, setBuscando] = useState(true);
   const [fallo, setFallo] = useState(false);
   // La respuesta que llega tarde (de una búsqueda vieja) no pisa a la última.
   const vuelta = useRef(0);
+  // Hasta la primera respuesta de ESTA categoría y marca, la galería guarda el lugar de cuatro tarjetas (Formidable 2026-12-07, cambio 1: al
+  // llegar las prendas, «Crear como nueva» bajaba ~300 px y el clic se perdía o creaba la prenda sin haber visto la que ya existía).
+  const claveGaleria = `${categoria.id}|${marca.id ?? ""}|${todasLasMarcas}`;
+  const [respondio, setRespondio] = useState<string | null>(null);
+  const listo = respondio === claveGaleria;
+  const onListoRef = useRef(onListo);
+  useEffect(() => {
+    onListoRef.current = onListo;
+  });
+  useEffect(() => {
+    onListoRef.current?.(listo);
+  }, [listo]);
   // Lo que ya mandó el proveedor: se pide una vez por categoría. Si no responde, la galería ordena sin ello.
   const [recibidas, setRecibidas] = useState<ReadonlyMap<string, string>>(new Map());
   const claveProveedores = [...proveedorIds].sort().join(",");
@@ -89,7 +105,6 @@ export function ElegirPrendaExistente({
   }, [categoria.id, claveProveedores]);
 
   function escribir(texto: string) {
-    setTocado(true);
     setBusqueda(texto);
     setBuscando(true);
   }
@@ -105,6 +120,7 @@ export function ElegirPrendaExistente({
         setBuscando(false);
         setFallo(Boolean(error));
         setPrendas(error ? [] : halladas);
+        setRespondio(`${categoria.id}|${marca.id ?? ""}|${todasLasMarcas}`);
       },
       busqueda ? 250 : 0,
     );
@@ -115,13 +131,7 @@ export function ElegirPrendaExistente({
     () => (prendas ? galeriaDePrendas(prendas, { busqueda, marcasDelEnvio, recibidas, referencia }) : null),
     [prendas, busqueda, marcasDelEnvio, recibidas, referencia],
   );
-  // Lo escrito al abrir no coincide con ninguna, pero la categoría sí tiene prendas: se ven todas (ADR-0699, «galería primero»).
-  const noEstaba = galeriaSiNoHay && !tocado && !buscando && busqueda.trim() !== "" && filtrada !== null && filtrada.length === 0 && (prendas?.length ?? 0) > 0 ? busqueda.trim() : null;
-  const todas = useMemo(
-    () => (noEstaba && prendas ? galeriaDePrendas(prendas, { busqueda: "", marcasDelEnvio, recibidas, referencia }) : null),
-    [noEstaba, prendas, marcasDelEnvio, recibidas, referencia],
-  );
-  const galeria = todas ?? filtrada;
+  const galeria = filtrada;
   const elegida = elegidaId ? galeria?.find((p) => p.productoId === elegidaId) ?? prendas?.find((p) => p.productoId === elegidaId) ?? null : null;
 
   // `fn_parecidas_para_recibir` trae hasta 200; `fn_prendas_para_recibir`, hasta MAX_PRENDAS_PARA_RECIBIR.
@@ -138,15 +148,27 @@ export function ElegirPrendaExistente({
 
   return (
     <div data-guia="recepcion.ya-la-tengo" className="space-y-2.5">
-      <Buscador
-        valor={busqueda}
-        onCambio={escribir}
-        buscando={buscando}
-        conteo={conteo}
-        placeholder="Nombre, código, marca o color" // sugerir-fijo: dice en qué se busca, no un ejemplo de prenda
-        etiqueta={`Buscar la prenda entre ${todasLasMarcas ? categoria.nombre : `${categoria.nombre} · ${marca.nombre}`}`}
-        autoFocus
-      />
+      <div className="flex items-start gap-3.5">
+        {foto && (
+          <FotoQueSeAgranda src={foto} nombre="Tu foto" className="grid shrink-0 justify-items-center gap-1">
+            {/* eslint-disable-next-line @next/next/no-img-element -- la foto que se tomó al contar puede ser un `blob:` que todavía no se sube */}
+            <img src={foto} alt="" className="h-15 w-12 rounded-md object-cover vd-hundido" />
+            <span className="text-xs font-semibold uppercase tracking-wide text-tenue">Tu foto</span>
+          </FotoQueSeAgranda>
+        )}
+        <div className="min-w-0 flex-1">
+          <Buscador
+            valor={busqueda}
+            onCambio={escribir}
+            buscando={buscando}
+            conteo={conteo}
+            placeholder="Nombre, código, marca o color" // sugerir-fijo: dice en qué se busca, no un ejemplo de prenda
+            // La misma frase del vacío: «entre camisas y blusas sin marca», nunca «de Sin marca».
+            etiqueta={`Buscar la prenda entre ${deQue}`}
+            autoFocus
+          />
+        </div>
+      </div>
       {fallo && (
         <Aviso tono="error" chico titulo="No se pudo buscar">
           Vuelve a escribir en un momento; si sigue, crea la prenda como nueva.
@@ -156,43 +178,52 @@ export function ElegirPrendaExistente({
         <Vacio
           tamano="chico"
           icono={<SearchX />}
-          // Con algo escrito y prendas en la categoría, lo primero es ver todas: el nombre anotado al contar no siempre es el del catálogo.
-          accion={busqueda.trim() && hayEnLaCategoria ? { texto: "Ver todas", onClick: () => escribir("") } : { texto: "Crearla como nueva", onClick: onEsNueva }}
+          // Con algo escrito y prendas en la categoría, volver a verlas todas; sin nada que mostrar, crearla (si el pie de la hoja no lo ofrece ya).
+          accion={
+            busqueda.trim() && hayEnLaCategoria
+              ? { texto: "Ver todas", onClick: () => escribir("") }
+              : onEsNueva
+                ? { texto: "Crearla como nueva", onClick: onEsNueva }
+                : undefined
+          }
         >
           {busqueda.trim() ? `No hay ${deQue} que digan «${busqueda.trim()}».` : `Todavía no hay ${deQue} en el catálogo.`}
         </Vacio>
       )}
       {/* La línea está desde antes de elegir: si apareciera al tocar, empujaría la galería bajo el dedo (ADR-0185). */}
-      {onVerFicha && galeria !== null && galeria.length > 0 && (
-        <p className="flex items-baseline gap-1.5 text-sm text-taupe" aria-live="polite">
+      {onVerFicha && (!listo || (galeria !== null && galeria.length > 0)) && (
+        // Sin «Toca la que llegó» (Felipe 2026-12-07: «texto mínimo»): la galería ya se toca. Con una elegida, su ficha a un toque.
+        <p className="flex min-h-6 items-baseline gap-1.5 text-sm text-secundario" aria-live="polite">
           {elegida ? (
-            <>
-              {/* Un nombre largo se recorta; «Ver ficha» queda siempre a la vista, también a 375 px. */}
-              <span className="min-w-0 truncate">
-                Elegiste <b className="font-semibold text-tinta">{elegida.nombre}</b>
-              </span>
-              <button type="button" className="btn-enlace shrink-0" onClick={onVerFicha}>
-                Ver ficha
-              </button>
-            </>
+            // Un nombre largo se recorta; el enlace queda siempre a la vista, también a 375 px.
+            <button type="button" className="btn-enlace min-w-0 truncate" onClick={onVerFicha}>
+              Ver la ficha de {elegida.nombre}
+            </button>
           ) : (
-            <span className="min-w-0">
-              {noEstaba ? `No hay «${noEstaba}». ¿Es alguna de estas?` : "Toca la que llegó."}
-              {catalogoHref && (
-                <>
-                  {" "}
-                  <a className="btn-enlace inline-flex items-center gap-1" href={catalogoHref} target="_blank" rel="noopener noreferrer">
-                    Ver el catálogo
-                    <ExternalLink aria-hidden className="h-3.5 w-3.5" />
-                  </a>
-                </>
-              )}
-            </span>
+            catalogoHref && (
+              <a className="btn-enlace inline-flex items-center gap-1" href={catalogoHref} target="_blank" rel="noopener noreferrer">
+                Ver el catálogo
+                <ExternalLink aria-hidden className="h-3.5 w-3.5" />
+              </a>
+            )
           )}
         </p>
       )}
-      {galeria !== null && galeria.length > 0 && (
-        <ul data-resultados className="rc-galeria" aria-label={`Prendas de ${categoria.nombre}`}>
+      {!listo && (
+        <ul aria-hidden className={`rc-galeria ${deACuatro ? "rc-galeria-cuatro" : ""}`}>
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i}>
+              <span className="rc-galeria-tarjeta">
+                <span className="block aspect-[3/4] w-full animate-pulse rounded-campo bg-tinta/10" />
+                <span className="block h-4 w-3/4 animate-pulse rounded-sm bg-tinta/10" />
+                <span className="block h-3.5 w-1/2 animate-pulse rounded-sm bg-tinta/10" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {listo && galeria !== null && galeria.length > 0 && (
+        <ul data-resultados className={`rc-galeria ${deACuatro ? "rc-galeria-cuatro" : ""}`} aria-label={`Prendas de ${categoria.nombre}`}>
           {galeria.map((p) => {
             const colores = coloresDeLaPrenda(p);
             const marcaDe = todasLasMarcas ? (p.marca?.nombre ?? "Sin marca") : null;
@@ -217,7 +248,12 @@ export function ElegirPrendaExistente({
                     </span>
                   )}
                   <span className="rc-galeria-nombre">{p.nombre}</span>
-                  {(marcaDe || p.codigo) && <span className="rc-galeria-dato">{[marcaDe, p.codigo].filter(Boolean).join(" · ")}</span>}
+                  {(marcaDe || p.codigo) && (
+                    <span className="rc-galeria-dato">
+                      {marcaDe && <span className="mr-2">{marcaDe}</span>}
+                      {p.codigo}
+                    </span>
+                  )}
                   {porQue && <span className="rc-galeria-porque">{porQue}</span>}
                   {colores.length > 0 && (
                     <span className="rc-galeria-colores" title={colores.map((c) => c.nombre).join(", ")}>

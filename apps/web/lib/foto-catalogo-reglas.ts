@@ -122,3 +122,15 @@ export function firmaDeImagen(b: Uint8Array): "jpeg" | "png" | "webp" | null {
 export function avisoIANoRespondio(deQue: string): string {
   return `La IA no respondió: quedó tu foto ${deQue}.`;
 }
+
+/**
+ * Los módulos con los que una cuenta puede pedir la foto de catálogo con IA: basta UNO. Productos es quien sube fotos; Recibir, quien toma la
+ * foto de una prenda que llega sin aviso y la crea ahí mismo (Felipe 2026-12-07: «que la imagen se pase por la IA… como desde editar producto»,
+ * y que la use quien recibe aunque no tenga Productos). Guardarla al recibir lo decide `fn_puede_guardar_fotos_al_recibir` (ADR-0737), no esta lista.
+ */
+export const MODULOS_CON_FOTO_IA = ["productos", "recibir"] as const;
+
+/** ¿Ve alguno de `MODULOS_CON_FOTO_IA`? Una respuesta que no llegó (`null`) cuenta como no. */
+export function puedePedirFotoIA(ve: Readonly<Record<(typeof MODULOS_CON_FOTO_IA)[number], boolean | null>>): boolean {
+  return MODULOS_CON_FOTO_IA.some((m) => ve[m] === true);
+}

@@ -10,6 +10,7 @@ import {
   avisoIANoRespondio,
   firmaDeImagen,
   moldeAlPreparar,
+  puedePedirFotoIA,
   moldeDeLaPrenda,
   originalDeLaFotoIA,
   rutaDeLaFotoIA,
@@ -176,5 +177,17 @@ describe("la espera del navegador", () => {
   it("va por encima de lo que el servidor puede tardar (120 s de OpenAI, 150 s de la función): no corta una respuesta que viene", () => {
     expect(ESPERA_DEL_NAVEGADOR_MS).toBeGreaterThan(150_000);
     expect(ESPERA_DEL_NAVEGADOR_MS).toBeLessThanOrEqual(180_000);
+  });
+});
+
+describe("quién puede pedir la foto de catálogo con IA (Felipe 2026-12-07)", () => {
+  it("basta Productos o Recibir: quien recibe la usa aunque no tenga Productos", () => {
+    expect(puedePedirFotoIA({ productos: true, recibir: false })).toBe(true);
+    expect(puedePedirFotoIA({ productos: false, recibir: true })).toBe(true);
+    expect(puedePedirFotoIA({ productos: true, recibir: true })).toBe(true);
+  });
+  it("sin ninguno de los dos, o sin respuesta de la base, no", () => {
+    expect(puedePedirFotoIA({ productos: false, recibir: false })).toBe(false);
+    expect(puedePedirFotoIA({ productos: null, recibir: null })).toBe(false);
   });
 });

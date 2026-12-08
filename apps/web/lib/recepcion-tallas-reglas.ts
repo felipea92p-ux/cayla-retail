@@ -156,6 +156,12 @@ export function ordenarTallasVisibles(matriz: Pick<MatrizRecepcion, "tallas">, v
 
 export type CuadreDeTallas = { estado: "cuadra" | "faltan" | "sobran" | "vacia" | "danadas"; texto: string };
 
+/** Lo que pide la tarjeta y la placa antes de repartir: «Reparte las 12»; con una sola, «Reparte la que llegó» («las 1» no se dice; /chaos
+ *  2026-12-07). Una sola frase para las dos piezas. */
+export function reparteLas(contadas: number): string {
+  return contadas === 1 ? "Reparte la que llegó" : `Reparte las ${contadas.toLocaleString("es-PE")}`;
+}
+
 /**
  * Cómo va lo repartido contra lo contado. «Cuadra» solo si de verdad se guarda: con las dañadas a medias tampoco se guarda, y un «Cuadra» en verde mentía.
  * `tallasListas` y esto dicen lo mismo: lo vigila su prueba.
@@ -163,7 +169,7 @@ export type CuadreDeTallas = { estado: "cuadra" | "faltan" | "sobran" | "vacia" 
 export function cuadreDeTallas(conteo: Conteo, prenda: Pick<PrendaRecepcion, "variantes">, contadas: number): CuadreDeTallas {
   const miles = (n: number) => n.toLocaleString("es-PE");
   const s = sumasDe(conteo, prenda);
-  if (s.contado === 0) return { estado: "vacia", texto: `Reparte las ${miles(contadas)}` };
+  if (s.contado === 0) return { estado: "vacia", texto: reparteLas(contadas) };
   if (s.contado < contadas) return { estado: "faltan", texto: `Faltan ${miles(contadas - s.contado)} por repartir` };
   if (s.contado > contadas) return { estado: "sobran", texto: `Te pasaste por ${miles(s.contado - contadas)}` };
   if (conteo.conDanadas && (s.danadasInvalidas > 0 || s.danadasDeMas.length > 0)) return { estado: "danadas", texto: "Revisa las dañadas: aún no se guarda" };

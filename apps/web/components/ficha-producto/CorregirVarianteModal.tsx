@@ -55,7 +55,7 @@ export function CorregirVarianteModal({
   tallas: ValorVocabulario[];
   onConfirmar: (destino: Destino) => void;
   onClose: () => void;
-  /** Una mezcla armada aquí («+ acompañante», ADR-0643): la ficha la suma a su vocabulario, como un color creado en «Agregar color». */
+  /** Una mezcla armada aquí («+ Mezclar con…», ADR-0643): la ficha la suma a su vocabulario, como un color creado en «Agregar color». */
   onColorCreado: (color: ColorAlta) => void;
 }) {
   const n = ctx.nombres;

@@ -2,7 +2,7 @@
   "guia": "recibir",
   "ruta": "/recibir",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 154,
+  "total": 155,
   "controles": {
     "app/(app)/recibir/page.tsx": [
       "Volver «/recibir»",
@@ -156,6 +156,7 @@
       "Link «Sí, viene con la»",
       "CampoTexto «{campos.etiqueta(\"sin-aviso-guia\", \"Número de guía (opcional)\")}»",
       "ComboResponsable «{responsable}» #2",
+      "Boton «Cancelar»",
       "Boton «{campos.frase ?? undefined}»"
     ],
     "components/recepcion-conteo/ProveedorNuevoRecepcion.tsx": [
@@ -174,7 +175,7 @@
       "button «recibir.desplegar»"
     ],
     "components/recepcion-conteo/SinAvisoContexto.tsx": [
-      "Boton «Sin aviso»"
+      "Boton «recibir.sin-aviso»"
     ],
     "components/recepcion-envio/DetalleEnvioPorRecibir.tsx": [
       "Boton «{`Recibir ${envio.numero}»",

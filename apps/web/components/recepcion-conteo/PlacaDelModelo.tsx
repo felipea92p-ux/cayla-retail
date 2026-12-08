@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import { Ban, Banknote, Camera, Check, Package, QrCode, Repeat, RotateCcw, Sparkles, Tag, TriangleAlert } from "lucide-react";
+import { ArrowRight, Ban, Banknote, Camera, Check, FileText, Package, QrCode, Repeat, RotateCcw, Shirt, Sparkles, Tag, TriangleAlert, Truck } from "lucide-react";
+import { LineaDeDatos } from "@/components/ui/LineaDeDatos";
 import { EtiquetaAhora } from "@/components/alta-producto/guia";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { Boton, HiloEnEspera, Interruptor } from "@/components/ui/campos";
 import { BotonQuitarFoto } from "@/components/alta-producto/FotosAlta";
-import { TEXTO_DEL_ESTADO, type EstadoDeLaFoto } from "@/lib/recepcion-foto-reglas";
+import { ACEPTA_FOTO_TOMADA, TEXTO_DEL_ESTADO, type EstadoDeLaFoto } from "@/lib/recepcion-foto-reglas";
 import { LapizEditar } from "@/components/ui/BotonEditar";
 import { Chip } from "@/components/ui/Chip";
 import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
+import { Volver } from "@/components/ui/Volver";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { atajosDelDial } from "@/lib/recepcion-dial-reglas";
 import { marcaDeLinea, textoPrendas } from "@/lib/recepcion-conteo-reglas";
@@ -19,7 +21,7 @@ import { esCategoriaPorDefinir } from "@/lib/recepcion-envio-reglas";
 import { descripcionDelGrupo } from "@/lib/recepcion-grupos-reglas";
 import { conMiles, contadorDeParada, costoDeLaParada, lineasDeLaParada, nombreDeParada, textoDeCosto, tipoDeParada, type ParadaDelConteo } from "@/lib/recepcion-modelos-reglas";
 import { EstadoModelo } from "./CategoriasAcordeon";
-import type { ClavePaso, PasoDelModelo } from "@/lib/recepcion-pasos-reglas";
+import type { ClavePaso, NavegacionDelPaso, PasoDelModelo } from "@/lib/recepcion-pasos-reglas";
 import { LoQueAnotoCompras } from "./LoQueAnotoCompras";
 import { Dial } from "./Dial";
 import type { EstadoGuardado } from "./RecibirContando";
@@ -32,6 +34,7 @@ import type { EstadoGuardado } from "./RecibirContando";
 export function PlacaDelModelo({
   parada,
   sinAviso,
+  creadaAqui = false,
   foto,
   faltanTallas,
   guardado,
@@ -60,9 +63,14 @@ export function PlacaDelModelo({
   onEditarNombre,
   onCorregirLinea,
   tallas,
+  crearEsElBoton = false,
   pasos,
   pasoAbierto = null,
+  navegacion = null,
+  siguienteNegro = false,
   onCambiarPaso,
+  onAnterior,
+  onSiguiente,
   onFoto,
   onFotoCelular,
   fotoTomada = false,
@@ -72,6 +80,8 @@ export function PlacaDelModelo({
 }: {
   parada: ParadaDelConteo;
   sinAviso: boolean;
+  /** La prenda nació en este envío: no es «Reposición» (no lleva píldora). */
+  creadaAqui?: boolean;
   foto: string | null;
   faltanTallas: boolean;
   guardado: EstadoGuardado | null;
@@ -119,12 +129,22 @@ export function PlacaDelModelo({
   onCorregirLinea?: () => void;
   /** La tarjeta de tallas y colores: dice cómo va y abre la hoja donde se reparten. */
   tallas: ReactNode;
+  /** Una nueva por crear: el paso «Crear la prenda» es su botón «Crear o asociar», sin otro título encima. */
+  crearEsElBoton?: boolean;
   /** Los pasos del modelo hasta la venta (ADR-0699, forma A que eligió Felipe 2026-11-24): son el cuerpo de la placa, uno bajo otro. `null`: sin pasos (no llegó). */
   pasos?: readonly PasoDelModelo[] | null;
-  /** El paso que se ve abierto: el que toca, o «cuantas» si se pidió cambiar lo contado. */
+  /** El paso que se ve abierto: el que toca, o el que la persona eligió mirar (contando, o con la flecha de volver). */
   pasoAbierto?: ClavePaso | null;
+  /** La flecha de volver y «Siguiente» del paso abierto (`navegacionDelPaso`). */
+  navegacion?: NavegacionDelPaso | null;
+  /** «Siguiente» es el botón negro de la pantalla (con algo contado, o de vuelta en un paso hecho); si no, va en gris. */
+  siguienteNegro?: boolean;
   /** «Cambiar» en un paso hecho (lo contado, las tallas). */
   onCambiarPaso?: (clave: ClavePaso) => void;
+  /** La flecha de volver: abre el paso de antes que se puede volver a mirar. */
+  onAnterior?: (clave: ClavePaso) => void;
+  /** «Siguiente» (también Enter y las respuestas de un toque, con `respondio`): lo contado queda dicho y se abre lo que toca. */
+  onSiguiente?: (respondio?: boolean) => void;
   /** Tomar la foto de un modelo nuevo que todavía no tiene prenda (ADR-0699): sirve para reconocerlo y entra sola al crearla. Sin ella, no se ofrece. */
   onFoto?: (archivo: File) => void;
   /** «Con el celular»: abre el QR para tomar la foto con el celular, sin sesión (ADR-0699, 2c). */
@@ -193,6 +213,8 @@ export function PlacaDelModelo({
   // (Felipe 2026-11-12, mesa del contador) el dial no queda cortado.
   const llegaronTodas = (n: number) => {
     deUnToque(n);
+    // Es una respuesta, como Enter: cuenta como «Siguiente» (Felipe 2026-12-07).
+    onSiguiente?.(true);
     requestAnimationFrame(() => requestAnimationFrame(bajarALasTallas));
   };
   // Lo que anotó Compras de este modelo (Felipe 2026-11-12): la foto se toca y lo abre en una hoja. Sin línea de compra (un envío sin aviso), no hay nada que mostrar.
@@ -202,10 +224,11 @@ export function PlacaDelModelo({
   const marcaTexto = p.categoria ? marcaDeLinea(p).nombre : null;
   // El paso 2, la columna de la derecha (Felipe 2026-11-12, mesa del contador: «una línea separará al medio el paso 1 y el paso 2; de esta manera los
   // botones de abajo ya no quedan fuera de vista»). El estado del modelo («Faltan tallas») va aquí, sobre la tarjeta: es de las tallas.
-  const bloqueDeTallas = (titulo = "Tallas y colores") =>
+  // `tituloOculto`: el paso «Crear la prenda» de una nueva por crear es su botón, «Crear o asociar» (Felipe 2026-12-07): su nombre queda para el lector.
+  const bloqueDeTallas = (titulo = "Tallas y colores", tituloOculto = false) =>
     modelo ? (
       <section ref={bloqueTallas} className="rc-bloque rc-paso-dos" aria-label={titulo}>
-        <div className="rc-bloque-titulo">
+        <div className={tituloOculto ? "sr-only" : "rc-bloque-titulo"}>
           <span className="rc-paso" data-estado={pasoTallas} aria-hidden>
             {pasoTallas === "hecha" ? <Check className="h-4 w-4" /> : 2}
           </span>
@@ -243,13 +266,29 @@ export function PlacaDelModelo({
     }
     fila.setAttribute("data-llamado", "");
     const t = window.setTimeout(() => fila.removeAttribute("data-llamado"), 1200);
-    if (pasoAbierto !== "cuantas" && window.matchMedia("(pointer: fine)").matches) fila.querySelector<HTMLElement>(".btn-primario")?.focus({ preventScroll: true });
+    // Con mouse, el cursor va a su botón: el negro del paso o, en «Cuántas», su «Siguiente». Si algo de adentro ya lo tiene (el número que abrió «Cambiar»), se queda.
+    if (window.matchMedia("(pointer: fine)").matches && !fila.contains(document.activeElement))
+      fila.querySelector<HTMLElement>(pasoAbierto === "cuantas" ? "[data-paso-siguiente]" : ".btn-primario")?.focus({ preventScroll: true });
     return () => window.clearTimeout(t);
   }, [pasoAbierto]);
   // ADR-0699 (forma A): con pasos, el cuerpo es la lista; sin ellos (no llegó), el contador de siempre.
   const listaDePasos = pasos && pasos.length > 0 ? pasos : null;
-  // Lo que se puede reabrir desde su línea: lo contado (mientras no haya entrado nada al stock) y las tallas (mientras no estén en el stock).
-  const pasoCambiable = (paso: PasoDelModelo) => paso.estado === "hecho" && !yaEntroTodo && (paso.clave === "cuantas" ? enStock === 0 : paso.clave === "tallas");
+  // Lo que se puede reabrir desde su línea: lo contado y las tallas, mientras no esté todo en el stock. Lo contado no baja de lo que ya entró (el mínimo del Dial).
+  const pasoCambiable = (paso: PasoDelModelo) => paso.estado === "hecho" && paso.revisable;
+  // Al pie del paso abierto: la flecha de volver a la izquierda (en el primero no se dibuja, su lugar se guarda) y «Siguiente» a la derecha, como todo paso a paso.
+  const pieDelPaso = navegacion && (navegacion.anterior || navegacion.siguiente) && (
+    <div className="rc-paso-pie">
+      {navegacion.anterior ? <Volver onClick={() => navegacion.anterior && onAnterior?.(navegacion.anterior)} a="Volver al paso anterior" /> : <span aria-hidden />}
+      {navegacion.siguiente && (
+        <button type="button" className={`btn-cayla ${siguienteNegro ? "btn-primario" : "btn-secundario"}`} data-paso-siguiente onClick={() => onSiguiente?.()}>
+          <span className="flex items-center gap-2">
+            Siguiente
+            <ArrowRight aria-hidden className="-my-1 h-4 w-4 shrink-0" />
+          </span>
+        </button>
+      )}
+    </div>
+  );
   const bloqueCuantas = (
         <section className="rc-bloque rc-paso-uno" aria-label="¿Cuántas llegaron?">
           <div className="rc-bloque-titulo">
@@ -297,6 +336,8 @@ export function PlacaDelModelo({
                       disabled={noLlego}
                       onClick={() => {
                         poner(0);
+                        // También es una respuesta: no queda nada que contar de este modelo.
+                        onSiguiente?.(true);
                         avisar.exito("Anotado: no llegó nada de este modelo");
                       }}
                     >
@@ -360,21 +401,29 @@ export function PlacaDelModelo({
         )}
         <div className="rc-placa-textos">
           <TituloSeccion>{nombreDeParada(parada)}</TituloSeccion>
-          {/* De dónde es, en una línea: la categoría, quién la trajo y su marca (antes la marca era una píldora más). */}
-          <p>{[modelo ? p.categoria?.nombre : null, p.proveedor?.nombre, marcaTexto, descripcion].filter(Boolean).join(" · ")}</p>
+          {/* De dónde es, en una línea: la categoría, quién la trajo y su marca, cada dato en su pieza (ADR-0716: antes, «Chompas · Sin marca»). */}
+          <LineaDeDatos
+            datos={[
+              { icono: Shirt, rotulo: "Categoría", valor: modelo ? p.categoria?.nombre : null },
+              { icono: Truck, rotulo: "Proveedor", valor: p.proveedor?.nombre },
+              { icono: Tag, rotulo: "Marca", valor: marcaTexto },
+              { icono: FileText, rotulo: "En la compra", valor: descripcion },
+            ]}
+          />
           {modelo?.nota && <p>{modelo.nota}</p>}
           <div className="rc-chips">
-            {/* La píldora dice solo el estado: nueva o re stock, y si no venía en la guía. Las cifras van aparte, en palabras. */}
-            {tipo === "nuevo" && (
+            {/* La píldora dice solo lo que falta o cambia (Formidable 2026-12-07, cambio 2): «Nuevo» mientras no es prenda, «Reposición» si ya estaba
+                en el catálogo. Lo creado en este envío no lleva nada: «Re stock» ahí no se entendía. Las cifras van aparte, en palabras. */}
+            {tipo === "nuevo" && !modelo?.productoId && !modelo?.enStock && (
               <Chip tono="pizarra" versalitas={false}>
                 <Sparkles aria-hidden className="h-3 w-3" />
-                {modelo?.productoId || modelo?.enStock ? "Nuevo · ya creado" : "Nuevo · por crear"}
+                Nuevo
               </Chip>
             )}
-            {tipo === "restock" && (
+            {tipo === "restock" && !creadaAqui && (
               <Chip tono="neutro" versalitas={false}>
                 <Package aria-hidden className="h-3 w-3" />
-                Re stock
+                Reposición
               </Chip>
             )}
             {!p.linea && !sinAviso && <Chip tono="ambar">No estaba en la guía</Chip>}
@@ -414,7 +463,7 @@ export function PlacaDelModelo({
                 <input
                   type="file"
                   aria-label="Foto de la prenda"
-                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif"
+                  accept={ACEPTA_FOTO_TOMADA}
                   capture="environment"
                   className="sr-only"
                   onChange={(e) => {
@@ -482,7 +531,12 @@ export function PlacaDelModelo({
           <div className="rc-pasos-v" data-guia="recepcion.pasos" aria-label={`Pasos de ${nombreDeParada(parada)}`}>
             {listaDePasos.map((paso) => (
               <FilaDePaso key={paso.clave} paso={paso} abierto={paso.clave === pasoAbierto} onCambiar={pasoCambiable(paso) ? () => onCambiarPaso?.(paso.clave) : undefined}>
-                {paso.clave === pasoAbierto ? (paso.clave === "cuantas" ? bloqueCuantas : bloqueDeTallas(paso.clave === "crear" ? "Crear la prenda" : paso.clave === "llevar" ? "Llevar al stock" : "Tallas y colores")) : null}
+                {paso.clave === pasoAbierto ? (
+                  <>
+                    {paso.clave === "cuantas" ? bloqueCuantas : bloqueDeTallas(paso.clave === "crear" ? "Crear la prenda" : paso.clave === "llevar" ? "Llevar al stock" : "Tallas y colores", paso.clave === "crear" && crearEsElBoton)}
+                    {pieDelPaso}
+                  </>
+                ) : null}
               </FilaDePaso>
             ))}
           </div>

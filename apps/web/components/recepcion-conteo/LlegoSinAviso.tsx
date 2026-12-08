@@ -128,20 +128,14 @@ export function LlegoSinAviso({
 
   return (
     <>
-    <div id="sin-aviso" data-guia="recibir.sin-aviso" className="scroll-mt-6 space-y-4">
-    {/* Con lista arriba, el botón vive a la derecha del título de la tabla; sin ella, aquí. */}
-    {!hayListaArriba && (
-      <div className="flex flex-wrap items-center gap-3">
-        <BotonSinAviso abierto={abierto} onCambiar={() => setAbierto((a) => !a)} />
-        {!abierto && <p className="text-sm text-taupe">¿Llegó algo sin aviso? Ábrelo aquí.</p>}
-      </div>
-    )}
+    <div id="sin-aviso" className="scroll-mt-6 space-y-4">
+    {/* Con lista arriba, el botón vive a la derecha del título de la tabla; sin ella, aquí. Solo el botón: una frase al lado lo repetía
+        (Felipe 2026-12-07: «lo mínimo necesario»). */}
+    {!hayListaArriba && <BotonSinAviso abierto={abierto} onCambiar={() => setAbierto((a) => !a)} />}
     {abierto && (
       <Modal
+        // Sin bajada (Felipe 2026-12-07: «demasiado texto innecesario, información que nadie lee»): el título ya dice qué es.
         titulo={hayListaArriba ? "¿Llegó algo que no está en la lista?" : "¿Llegó algo sin aviso?"}
-        subtitulo={hayListaArriba
-          ? "Lo de arriba lo despachó Compras. Lo que llegó además se cuenta igual, modelo por modelo, solo que sin con qué comparar. De quién es cada cosa lo dice su marca."
-          : "Nadie lo despachó desde el sistema. Se cuenta igual, modelo por modelo, solo que sin con qué comparar. De quién es cada cosa lo dice su marca."}
         tamano="mediana"
         onClose={() => setAbierto(false)}
         bloqueado={abriendo}
@@ -207,7 +201,6 @@ export function LlegoSinAviso({
                 setDeUnoSolo(v);
                 if (!v) setProveedorId("");
               }}
-              pie={deUnoSolo ? undefined : "Casi siempre llega de varios: no hace falta elegir. Cada marca dice de quién es, y lo que no, lo eliges al cerrar."}
             />
           </div>
           {deUnoSolo && (
@@ -299,18 +292,25 @@ export function LlegoSinAviso({
               {error}
             </Aviso>
           )}
-          <PieGuia guia={campos} listo="Todo listo: ábrelo y cuenta." />
-          <Boton type="submit" peso="primario" cargando={abriendo} textoCargando="Abriendo…" confirma={campos} title={campos.frase ?? undefined} className={campos.claseConfirmar}>
-            <span className="inline-flex items-center gap-2">
-              <PackageOpen aria-hidden className="h-4 w-4" />
-              {susFacturas.length > 0 ? "No, recibir sin factura y contar" : "Empezar a contar"}
-              <ArrowRight aria-hidden className="h-4 w-4" />
-            </span>
-          </Boton>
+          {/* Con todo listo no dice nada: el botón de al lado ya lo dice (Felipe 2026-12-07). */}
+          <PieGuia guia={campos} listo={null} />
+          {/* La hoja guarda, así que su salida a la vista es «Cancelar», antes del botón y los dos a la derecha (`unificar.md`, «Cancelar y el
+              pie de una hoja» y «Las hojas»). */}
+          <div className="pie-acciones pie-hoja-fijo pt-1">
+            <Boton type="button" peso="fantasma" onClick={() => setAbierto(false)} disabled={abriendo}>
+              Cancelar
+            </Boton>
+            <Boton type="submit" peso="primario" cargando={abriendo} textoCargando="Abriendo…" confirma={campos} title={campos.frase ?? undefined} className={campos.claseConfirmar}>
+              <span className="inline-flex items-center gap-2">
+                <PackageOpen aria-hidden className="h-4 w-4" />
+                {susFacturas.length > 0 ? "No, recibir sin factura y contar" : "Empezar a contar"}
+                <ArrowRight aria-hidden className="h-4 w-4" />
+              </span>
+            </Boton>
+          </div>
 
-          <p className="nota-cayla text-sm">
-            Cuando Compras lo despache, el envío aparecerá arriba con lo que dijeron por categoría y marca, y la pantalla comparará sola. Lo que manda otra sede de CAYLA no entra por aquí: se recibe en <b className="text-tinta">Traslados</b>.
-          </p>
+          {/* Sin nota al pie (Felipe 2026-12-07: texto mínimo). Lo de otra sede ya lo avisa la pantalla, con su enlace, cuando hay un traslado
+              en camino (`AvisoTrasladosEnCamino`): sin traslado no hay nada que recibir en Traslados. */}
         </form>
         </div>
       </Modal>

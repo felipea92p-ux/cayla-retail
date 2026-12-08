@@ -2214,6 +2214,16 @@ export const PRUEBAS = [
   // una tanda sin costo no escribe fila y una con dos tallas escribe una por talla; deshacer dos veces no repite. ROLLBACK.
   "pruebas:costo-deshacer-salida",
 
+  // El costo que se escribe al crear una prenda en Recibir queda en el envío, no en el navegador (ADR-0737): quien solo recibe lo anota en
+  // `costos_prendas` sin tocar lo contado, su versión, el stock ni la ficha, y deja su fila en la actividad sin el monto; «Llevar al stock» sin
+  // costo entra a ese costo; fuera de rango, la línea o la prenda ajena, el envío anulado, otra sede, sin módulo ni responsable, nada escrito. ROLLBACK.
+  "pruebas:costo-al-crear-la-prenda",
+
+  // Quien solo recibe guarda las fotos de la prenda que llegó (ADR-0737): `anotar_fotos_al_recibir` las suma detrás de las que tiene, la principal
+  // solo si no había, sin duplicar un reintento y sin abrir la tabla; una dirección de afuera, un archivo que no está, la prenda ajena, el envío
+  // anulado, otra sede, sin módulo ni responsable, nada escrito. ROLLBACK.
+  "pruebas:fotos-al-recibir",
+
   // Lo que se le debe a un servicio llega a Por pagar (ADR-0614, actividad 3): devengado menos lo documentado, se suma a la deuda de Producción,
   // solo lo ve el líder, y el nombre se registra con la orden cerrada sin tocar el monto. ROLLBACK.
   "pruebas:produccion-servicios-por-pagar",

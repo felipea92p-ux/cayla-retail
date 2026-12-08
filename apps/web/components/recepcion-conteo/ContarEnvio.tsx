@@ -1,11 +1,12 @@
 "use client";
 
 import { usePrendasCreadas } from "@/components/recepcion-envio/usePrendasCreadas";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type Dispatch, type SetStateAction } from "react";
 import { PackageOpen } from "lucide-react";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
+import { Ayuda } from "@/components/Ayuda";
 import { Boton } from "@/components/ui/campos";
 import { Vacio } from "@/components/ui/Vacio";
 import { useGuiaCampos, type GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
@@ -14,10 +15,11 @@ import { usePrecargarEnReposo } from "@/components/HojaBajoDemanda";
 import { CerrarEnvioBajoDemanda, HojaPrendaBajoDemanda } from "./hojas-bajo-demanda";
 import { CorregirSalida, LlevarAlStock, SalidaHecha } from "./LlevarAlStock";
 import { leerSalidasDelEnvio } from "@/lib/recepcion-conteo-acciones";
-import { loQueSale, ultimaSalidaDe, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
+import { loQueSale, ultimaSalidaDe, urlEtiquetasDeLaTanda, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { buscarPrendasParaRecibir } from "@/lib/recepcion-envio-acciones";
+import { leerFotosPrincipales } from "@/lib/fotos-principales";
 import { leerObservacionesDelEnvio } from "@/lib/recepcion-conteo-acciones";
 import { deLasLineas, type ObservacionDeEnvio } from "@/lib/observaciones-envio-reglas";
 import { sumasDe, type CatalogoParaRecibir, type DetalleEnvio, type PrendaRecepcion } from "@/lib/recepcion-envio-reglas";
@@ -122,18 +124,15 @@ import { PapelesDeLaCompra } from "./PapelesDeLaCompra";
 import { HojaTallas } from "./HojaTallas";
 import { PlacaDelModelo } from "./PlacaDelModelo";
 import { FotoPorQr } from "./FotoPorQr";
-import { abrirFotoElegida } from "@/lib/foto-elegida-cliente";
-import { recogerFoto } from "@/lib/foto-por-qr-acciones";
-import { leerPermisoDeFotos, pedirFotoDeCatalogo } from "@/lib/foto-catalogo-cliente";
-import { avisoIANoRespondio } from "@/lib/foto-catalogo-reglas";
-import { useInterruptorIA } from "@/components/ficha-producto/useCatalogoIA";
-import { estadoDeLaFoto, fotoParaCrear, pideSinFondo, vistaDeLaFoto, type FotoDelModelo } from "@/lib/recepcion-foto-reglas";
-import { pasosDelModelo, type ClavePaso } from "@/lib/recepcion-pasos-reglas";
+import { estadoDeLaFoto, fotoParaCrear, vistaDeLaFoto } from "@/lib/recepcion-foto-reglas";
+import type { FotosDelConteo } from "./useFotosDelConteo";
+import { navegacionDelPaso, pasosDelModelo, type ClavePaso } from "@/lib/recepcion-pasos-reglas";
 import { PrendasDeLaPlaca } from "./PrendasDeLaPlaca";
 import type { Borrador, EstadoGuardado } from "./RecibirContando";
 import { AvanceDelEnvio } from "./AvanceDelEnvio";
 import { BotonCerrarConteo } from "./BotonCerrarConteo";
 import { HojaRepartir } from "./HojaRepartir";
+import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { HojaDeLaLista, IslaDelEnvio } from "./ListaEnElCelular";
 import { PieDeLaLista, sinTurno } from "./PieDeLaLista";
 import { TallasDeLaPlaca } from "./TallasDeLaPlaca";
@@ -220,6 +219,8 @@ export function ContarEnvio({
   onProveedorNuevo,
   onMarcaNueva,
   onCostoDePrenda,
+  costoAnotado,
+  fotosDelConteo,
   onEscribir,
   sinGuardar = 0,
   onReintentar,
@@ -266,6 +267,10 @@ export function ContarEnvio({
   onMarcaNueva?: (r: MarcaRegistrada) => void;
   /** ADR-0641 act. 2026-11-11: el costo escrito al crear una prenda (en su hoja), para que el cierre lo traiga puesto. */
   onCostoDePrenda?: (claveLinea: string, productoId: string, costoTexto: string) => void;
+  /** Lo anotado con `onCostoDePrenda`, para que «Llevar al stock ahora» también lo traiga puesto (Felipe 2026-12-07). */
+  costoAnotado?: (claveLinea: string, productoId: string) => string | null;
+  /** La foto tomada de cada modelo nuevo: vive en la pantalla del envío para no perderse al pasar a «Revisar y cerrar» (`useFotosDelConteo`). */
+  fotosDelConteo: FotosDelConteo;
   onEscribir: (linea: LineaParaContar, cambio: Partial<Borrador>) => void;
   /** Cuántas líneas no se pudieron guardar, en todo el envío. */
   sinGuardar?: number;
@@ -303,121 +308,20 @@ export function ContarEnvio({
   const [escribirEn, setEscribirEn] = useState<{ clave: string; vez: number } | null>(null);
   const pedidosDeAbrir = useRef(0);
   const pedirAbrir = (clave: string) => ({ clave, vez: ++pedidosDeAbrir.current });
+  // El paso que la persona mira en cada modelo (ADR-0699 act. 2026-12-07): `null` (o sin fila) abre lo que toca.
+  const [pasosElegidos, setPasosElegidos] = useState<Readonly<Record<string, ClavePaso>>>({});
+  const elegirPaso = (p: ParadaDelConteo, paso: ClavePaso | null) =>
+    setPasosElegidos((e) => {
+      if ((e[p.clave] ?? null) === paso) return e;
+      const { [p.clave]: _sale, ...resto } = e;
+      return paso ? { ...resto, [p.clave]: paso } : resto;
+    });
   const [fotos, setFotos] = useState<ReadonlyMap<string, string | null>>(() => new Map());
-  // La foto que se toma al contar un modelo nuevo, antes de que tenga prenda (ADR-0699): sirve para reconocerlo en la lista y entra sola a
-  // «Fotos y colores» al crearla. Vive en el navegador mientras la pantalla esté abierta: recargar la pierde (se vuelve a tomar).
-  // Con «Quitar fondo» (Felipe 2026-11-24) también guarda su versión sin fondo, la misma foto de catálogo con IA de Nuevo producto.
-  const [tomadas, setTomadas] = useState<ReadonlyMap<string, FotoDelModelo>>(() => new Map());
-  const tomadasVivas = useRef(tomadas);
-  useEffect(() => {
-    tomadasVivas.current = tomadas;
-  }, [tomadas]);
-  const soltarVistas = (f: FotoDelModelo | undefined) => {
-    if (!f) return;
-    URL.revokeObjectURL(f.vista);
-    if (f.ia) URL.revokeObjectURL(f.ia.vista);
-  };
-  useEffect(() => () => tomadasVivas.current.forEach(soltarVistas), []);
-  // La foto que está en camino (se abre, o se trae del celular): su miniatura dice «Cargando foto…» hasta que se ve.
-  const [cargandoFoto, setCargandoFoto] = useState<ReadonlySet<string>>(() => new Set());
-  const marcarCargando = (clave: string, si: boolean) =>
-    setCargandoFoto((s) => {
-      const n = new Set(s);
-      if (si) n.add(clave);
-      else n.delete(clave);
-      return n;
-    });
-  // «Quitar fondo» solo se ofrece a quien puede pedir la foto de catálogo con IA (la misma regla que «Crear la prenda»). Sin respuesta: no se ofrece.
-  const [puedeIA, setPuedeIA] = useState(false);
-  useEffect(() => {
-    let vivo = true;
-    void leerPermisoDeFotos().then((r) => {
-      if (vivo) setPuedeIA(r.ia);
-    });
-    return () => {
-      vivo = false;
-    };
-  }, []);
-  // Lo que se eligió la última vez, en este aparato: la misma preferencia que «Catálogo con IA» de Nuevo producto y de «Crear la prenda».
-  const [prefiereSinFondo, guardarSinFondo] = useInterruptorIA();
+  // La foto que se toma al contar vive en la pantalla del envío (`useFotosDelConteo`), no aquí: este contador se desmonta al pasar a «Revisar y
+  // cerrar», y la foto se perdía al volver para crear la prenda (Felipe 2026-12-07).
+  const { tomadas, vistasTomadas, cargandoFoto, puedeIA, tomarFoto, recibirDelCelular, cambiarSinFondo, quitarFotoTomada, moverFoto, ponerFoto, iaEnCamino, yaEsDeLaPrenda } = fotosDelConteo;
   // «Con el celular» (ADR-0699, 2c): el modelo cuyo QR está a la vista.
   const [fotoQr, setFotoQr] = useState<{ clave: string; nombre: string; prefijo: string | null } | null>(null);
-  const vistasTomadas = useMemo(() => new Map([...tomadas].flatMap(([clave, t]) => {
-    const v = vistaDeLaFoto(t);
-    return v ? [[clave, v] as const] : [];
-  })), [tomadas]);
-  const cambiarFoto = (clave: string, cambio: (f: FotoDelModelo) => FotoDelModelo | null) =>
-    setTomadas((m) => {
-      const antes = m.get(clave);
-      if (!antes) return m;
-      const n = new Map(m);
-      const despues = cambio(antes);
-      if (despues) n.set(clave, despues);
-      else n.delete(clave);
-      return n;
-    });
-  /** Pide la versión sin fondo de la foto de AHORA. Si mientras tanto se cambió o se quitó la foto, lo que llega no se pone. */
-  async function quitarFondo(clave: string, archivo: File, prefijo: string | null) {
-    cambiarFoto(clave, (f) => (f.archivo === archivo ? { ...f, quitandoFondo: true } : f));
-    const r = await pedirFotoDeCatalogo({ frente: archivo, espalda: null, detalle: null, molde: null }, { prefijo });
-    const actual = tomadasVivas.current.get(clave);
-    if (!actual || actual.archivo !== archivo) return;
-    if ("png" in r) {
-      const vistaIA = URL.createObjectURL(r.png);
-      cambiarFoto(clave, (f) => (f.archivo === archivo ? { ...f, quitandoFondo: false, ia: { png: r.png, vista: vistaIA } } : f));
-    } else {
-      // Sin la IA queda la foto tal cual, y el interruptor vuelve a apagarse: lo que se ve es lo que se guardará.
-      cambiarFoto(clave, (f) => (f.archivo === archivo ? { ...f, quitandoFondo: false, sinFondo: false } : f));
-      avisar.aviso(avisoIANoRespondio("tal cual"), { detalle: r.error });
-    }
-  }
-  async function tomarFoto(clave: string, archivo: File, prefijo: string | null) {
-    marcarCargando(clave, true);
-    const r = await abrirFotoElegida(archivo);
-    marcarCargando(clave, false);
-    if ("falla" in r) {
-      avisar.error("No se pudo abrir la foto", { detalle: r.texto });
-      return;
-    }
-    const nueva: FotoDelModelo = { archivo: r.archivo, vista: URL.createObjectURL(r.archivo), sinFondo: puedeIA && prefiereSinFondo };
-    setTomadas((m) => {
-      const n = new Map(m);
-      soltarVistas(n.get(clave));
-      n.set(clave, nueva);
-      return n;
-    });
-    tomadasVivas.current = new Map(tomadasVivas.current).set(clave, nueva);
-    if (pideSinFondo(nueva, puedeIA)) void quitarFondo(clave, nueva.archivo, prefijo);
-  }
-  /** La foto llegó del celular: se trae mientras la miniatura dice «Cargando foto…». */
-  async function recibirDelCelular(clave: string, archivoId: string, prefijo: string | null) {
-    marcarCargando(clave, true);
-    const archivo = await recogerFoto(archivoId);
-    if (!archivo) {
-      marcarCargando(clave, false);
-      avisar.error("No se pudo traer la foto del celular", { detalle: "Vuelve a tocar «Con el celular» y tómala otra vez." });
-      return;
-    }
-    await tomarFoto(clave, archivo, prefijo);
-    avisar.exito("Llegó la foto del celular");
-  }
-  /** «Quitar fondo»: encender pide la versión sin fondo (una vez por foto); apagar muestra la original sin borrar la otra. */
-  function cambiarSinFondo(clave: string, si: boolean, prefijo: string | null) {
-    guardarSinFondo(si);
-    const f = tomadasVivas.current.get(clave);
-    if (!f) return;
-    const nueva = { ...f, sinFondo: si };
-    cambiarFoto(clave, (x) => ({ ...x, sinFondo: si }));
-    if (pideSinFondo(nueva, puedeIA)) void quitarFondo(clave, f.archivo, prefijo);
-  }
-  function quitarFotoTomada(clave: string) {
-    setTomadas((m) => {
-      const n = new Map(m);
-      soltarVistas(n.get(clave));
-      n.delete(clave);
-      return n;
-    });
-  }
   const filaSeguir = useRef<HTMLDivElement>(null);
   const ultimoPaso = useRef(Number.NEGATIVE_INFINITY);
   const mesa = useAltoDeLaMesa();
@@ -461,6 +365,8 @@ export function ContarEnvio({
     { enModal: false },
   );
   const [hoja, setHoja] = useState<Hoja>(null);
+  // Cómo pregunta «Agregar talla o color» antes de perder sus fotos sin guardar, cuando vive dentro de la hoja de repartir (la × es de esa hoja).
+  const guardiaDeAgregar = useRef<((hacer: () => void) => void) | null>(null);
   // La hoja de la prenda y el paso «Cerrar» bajan cuando la pantalla queda libre (ADR-0674): contar no los espera, y abren al instante.
   usePrecargarEnReposo(HojaPrendaBajoDemanda);
   usePrecargarEnReposo(CerrarEnvioBajoDemanda);
@@ -651,6 +557,8 @@ export function ContarEnvio({
   function elegirModo(p: ParadaDelConteo, modo: ModoDeTallas) {
     const m = p.modelo;
     if (!m) return;
+    // Hacer el paso suelta lo elegido: al cerrar la hoja se abre lo que toca (Crear y Tallas avanzan solas al hacerse, Felipe 2026-12-07).
+    elegirPaso(p, null);
     if (modo === "ahora" && !m.productoId) {
       setHoja({ tipo: "existe", grupo: p.grupo.clave, nueva: { cantidad: m.contadas, descripcion: m.nombre, porDefecto: m.porDefecto, nota: m.nota }, parada: p.clave });
       return;
@@ -798,10 +706,17 @@ export function ContarEnvio({
     onPrendaVista(prenda);
     escribirSeparado(g, prendaCreadaDeNueva(g.separado, descripcion, prenda));
     // Si la anotó Compras, la fila sigue siendo la misma aunque se cree con otro nombre (toma el de la prenda, Felipe 2026-11-11). Si la agregó
-    // quien cuenta y se creó con otro nombre, ahora es otra fila: el contador la sigue.
-    const misma = parada?.modelo?.nombre === prenda.nombre || !!parada?.modelo?.anotada;
+    // quien cuenta, ahora es la fila de la prenda (su llave pasa del nombre a la prenda, aunque se llame igual): el contador la sigue, y la foto
+    // tomada se va con ella (antes quedaba en la llave del nombre y la fila volvía a su ícono; 2026-12-07).
+    const misma = !!parada?.modelo?.anotada;
     const nuevaClave = misma ? claveParada : claveDeParada(g, prenda.productoId);
-    if (!misma) setFoco(nuevaClave);
+    // Su foto ya se subió con la prenda: deja de guardarse en el aparato (antes de moverla, para que no se guarde con la llave nueva).
+    yaEsDeLaPrenda(claveParada);
+    yaEsDeLaPrenda(nuevaClave);
+    if (nuevaClave !== claveParada) {
+      setFoco(nuevaClave);
+      moverFoto(claveParada, nuevaClave);
+    }
     setModos((ms) => ({ ...ms, [nuevaClave]: "ahora" }));
     // Recién creada, se sigue con sus tallas: se abre su hoja.
     setHoja({ tipo: "repartir", parada: nuevaClave });
@@ -854,6 +769,15 @@ export function ContarEnvio({
     grupoDeHoja && hoja && "grupo" in hoja
       ? lineaDeLaPrenda(grupoDeHoja, hoja.tipo === "crear" || hoja.tipo === "existe" ? { descripcion: hoja.nueva.descripcion } : { productoId: hoja.original.productoId })
       : null;
+  // «Agregar talla o color» desde la tabla: se dibuja dentro de la hoja de repartir, no como otra hoja.
+  const agregandoEnTabla = hoja?.tipo === "prenda" && hoja.tabla ? hoja : null;
+  const paradaDeRepartir = hoja?.tipo === "repartir" ? hoja.parada : (agregandoEnTabla?.parada ?? null);
+  // Al terminar de agregar, la hoja vuelve a ser la tabla: es otra vista, no un bloque que se acortó (ADR-0185). Sin soltar la reserva, quedaba aire bajo la tabla.
+  const seAgregaba = useRef(false);
+  useLayoutEffect(() => {
+    if (seAgregaba.current && !agregandoEnTabla) soltarPaginaEstable();
+    seAgregaba.current = !!agregandoEnTabla;
+  }, [agregandoEnTabla]);
   const categoriaDeHoja = grupoDeHoja?.principal.categoria ? (catalogo?.categorias.find((c) => c.id === grupoDeHoja.principal.categoria?.id) ?? null) : null;
 
   // «Revisar y cerrar» pasa a ser el botón principal recién cuando ya no queda nada por contar: hasta ahí lo principal es «Listo, siguiente».
@@ -864,6 +788,10 @@ export function ContarEnvio({
   const faltaFotoDeFactura = papeles.some((p) => !p.fotoRuta);
   const sepDeLaParada = parada ? prendaSeparada(parada) : undefined;
   const prendaDeLaParada = parada?.modelo?.productoId ? (prendas.get(parada.modelo.productoId) ?? null) : null;
+  // La foto del modelo: la del catálogo o, si todavía no la tiene, la que se tomó al contar. La placa y «Llevar al stock» muestran la misma.
+  // Un modelo nuevo que todavía no es prenda: su foto se toma, se cambia y se le quita el fondo aquí. Ya creado, la foto es de la prenda.
+  const porCrear = !!parada?.modelo && !parada.modelo.productoId && parada.modelo.enStock === 0;
+  const fotoDeLaParada = parada ? ((parada.modelo?.productoId ? (fotos.get(parada.modelo.productoId) ?? prendaDeLaParada?.fotoUrl ?? null) : null) ?? vistaDeLaFoto(tomadas.get(parada.clave))) : null;
   // La tabla del modelo que se cuenta: lo escrito en esta visita o, si no, lo guardado. Sin la prenda leída todavía, lo guardado dice cuánto va.
   const tablaDeLaParada = parada && grupo && prendaDeLaParada && sepDeLaParada ? (tablas[parada.clave] ?? borradorDeTallas(prendaDeLaParada, coloresOrden, tallasDeLaCategoria(grupo), sepDeLaParada.variantes)) : null;
   const repartidas = tablaDeLaParada && prendaDeLaParada ? sumasDe(tablaDeLaParada.conteo, prendaDeLaParada).contado : (sepDeLaParada?.variantes ?? []).reduce((a, v) => a + v.cantidad, 0);
@@ -908,6 +836,8 @@ export function ContarEnvio({
         peso={todo ? "primario" : "fantasma"}
         parcial={!todo}
         conFrase={donde === "hoja"}
+        costoAnotado={() => costoAnotado?.(paraLlevar.linea.clave, sepDeLaParada.productoId) ?? null}
+        foto={fotoDeLaParada}
         onConteoCambiado={onSalida}
         onHecho={(r, imprimir) => {
           setTablas((t) => {
@@ -924,32 +854,53 @@ export function ContarEnvio({
   const tarjeta = parada?.modelo ? estadoDeLaTarjeta({ contadas: parada.modelo.contadas, enStock: parada.modelo.enStock, enCatalogo: !!parada.modelo.productoId, modo: modoDe(parada), repartidas }) : null;
   // Un solo botón negro a la vez (cambio 2 de /formidable): el de la tarjeta si al modelo le toca algo, «Revisar y cerrar» con todo contado, o «Listo, siguiente».
   const nuevaParaDespues = !!parada && modos[parada.clave] === "despues";
-  const principal = botonPrincipal({ tarjeta, hayParaLlevar: !!paraLlevar, hayConteo: parada?.modelo ? parada.modelo.contado : true, todoContado, nuevaParaDespues });
-  // Los pasos que le quedan a este modelo para salir a la venta, arriba de la placa (ADR-0699).
+  // Los pasos que le quedan a este modelo para salir a la venta, arriba de la placa (ADR-0699). `pasosElegidos`: el paso que la persona mira en cada
+  // modelo (act. 2026-12-07). Contar lo deja en «Cuántas» hasta «Siguiente» (Felipe: «hago clic una vez y me hace ir al siguiente paso, no debe ser
+  // así»); la flecha de volver lleva al de antes. Vive en la pantalla: elegir otro modelo y volver lo encuentra donde quedó; al recargar, se abre lo que toca.
+  const pasoElegido = parada ? (pasosElegidos[parada.clave] ?? null) : null;
   const pasosDeLaParada =
     parada?.modelo && tarjeta
-      ? pasosDelModelo({
-          hayConteo: parada.modelo.contado,
-          contadas: parada.modelo.contadas,
-          enStock: parada.modelo.enStock,
-          esNuevo: tipoDeParada(parada) === "nuevo",
-          enCatalogo: !!parada.modelo.productoId,
-          tarjeta,
-          repartidas,
-        })
+      ? pasosDelModelo(
+          {
+            hayConteo: parada.modelo.contado,
+            contadas: parada.modelo.contadas,
+            enStock: parada.modelo.enStock,
+            esNuevo: tipoDeParada(parada) === "nuevo",
+            enCatalogo: !!parada.modelo.productoId,
+            tarjeta,
+            repartidas,
+          },
+          pasoElegido,
+        )
       : null;
-  const fotosDeLaParada = (clave: string) => fotoParaCrear(tomadas.get(clave));
-  // «Cambiar» lo contado abre otra vez el número de ESE modelo mientras lo contado siga igual: apenas cambia, vuelve a abrirse lo que toca.
-  const [cuantasReabierto, setCuantasReabierto] = useState<{ clave: string; contadas: number } | null>(null);
-  const pasoAbiertoDe = (p: ParadaDelConteo): ClavePaso | null => {
-    if (p.modelo && cuantasReabierto?.clave === p.clave && cuantasReabierto.contadas === p.modelo.contadas) return "cuantas";
-    return pasosDeLaParada?.find((x) => x.estado === "abierto")?.clave ?? null;
+  const pasoAbierto = pasosDeLaParada?.find((x) => x.estado === "abierto")?.clave ?? null;
+  const navegacion = pasosDeLaParada ? navegacionDelPaso(pasosDeLaParada) : null;
+  // De vuelta en Tallas ya repartidas: la tarjeta no ofrece llevar (eso es el paso de después); su «Siguiente» vuelve a él.
+  const tallasDeVuelta = pasoAbierto === "tallas" && !!navegacion?.siguiente;
+  // Un solo botón negro a la vez (cambio 2 de /formidable). Con «Cuántas» abierto y algo contado, el negro es su «Siguiente»: «Revisar y cerrar» espera.
+  const principal = pasoAbierto === "cuantas" && parada?.modelo?.contado ? "siguiente" : botonPrincipal({ tarjeta, hayParaLlevar: !!paraLlevar, hayConteo: parada?.modelo ? parada.modelo.contado : true, todoContado, nuevaParaDespues });
+  // La foto tomada pasa a «Crear la prenda» con su versión sin fondo, o con el pedido a la IA si todavía viene en camino (no se paga otro).
+  const fotosDeLaParada = (clave: string) => {
+    const f = tomadas.get(clave);
+    return fotoParaCrear(f, f ? iaEnCamino(f.archivo) : null);
   };
+  // «Cambiar» en la fila de un paso hecho: lo contado vuelve a abrir su número; las tallas, su hoja.
   const cambiarPaso = (p: ParadaDelConteo, clave: ClavePaso) => {
     if (clave === "cuantas" && p.modelo) {
-      setCuantasReabierto({ clave: p.clave, contadas: p.modelo.contadas });
+      elegirPaso(p, "cuantas");
       setEscribirEn(pedirAbrir(p.clave));
     } else if (clave === "tallas") elegirModo(p, "ahora");
+  };
+  /**
+   * «Siguiente»: sin nada contado, abre el número para escribirlo (lo que falta); con algo, suelta lo elegido y se abre lo que toca. `respondio`: lo llama
+   * una respuesta de un toque («Llegaron las N», «No llegó nada») en el mismo clic que guarda el número, cuando este dibujo todavía no lo ve contado.
+   */
+  const siguientePaso = (p: ParadaDelConteo, respondio = false) => {
+    if (!respondio && pasoAbierto === "cuantas" && !p.modelo?.contado) {
+      setEscribirEn(pedirAbrir(p.clave));
+      return;
+    }
+    elegirPaso(p, null);
   };
 
   // Lo que salió de este envío, para ofrecer «Corregir». Se relee cuando cambia lo recibido.
@@ -963,10 +914,25 @@ export function ContarEnvio({
     };
   }, [detalle.id, nRecibidos]);
   // Lo que ya entró al stock va en su categoría (Felipe 2026-11-07): buscando, una categoría escondida vuelve si lo suyo coincide.
+  const yaEnStock = yaEnStockDelEnvio(detalle.recibidos, todas.flatMap((c) => c.grupos.flatMap(modelosDelGrupo)));
+  // Cada fila de «Ya en stock» lleva la foto principal de su prenda (Felipe 2026-12-07: «Sí, en todas»). Se pide una vez por prenda; la que no tiene foto,
+  // o si la lectura falla, queda sin foto y dibuja su categoría sobre su color (ADR-0333).
+  const prendasYaEnStock = [...new Set(yaEnStock.flatMap((y) => (y.productoId ? [y.productoId] : [])))].sort().join(",");
+  const fotosPedidas = useRef(new Set<string>());
+  useEffect(() => {
+    const faltan = prendasYaEnStock.split(",").filter((id) => id && !fotosPedidas.current.has(id));
+    if (faltan.length === 0) return;
+    for (const id of faltan) fotosPedidas.current.add(id);
+    void leerFotosPrincipales(faltan).then((leidas) => setFotos((f) => new Map([...f, ...faltan.map((id) => [id, leidas.get(id) ?? f.get(id) ?? null] as const)])));
+  }, [prendasYaEnStock]);
   const yaEntro = categoriasConLoQueYaEntro(
     categoriasDelConteo,
     todas,
-    yaEnStockDelEnvio(detalle.recibidos, todas.flatMap((c) => c.grupos.flatMap(modelosDelGrupo))).map((y) => ({ ...y, salida: ultimaSalidaDe(salidas, y.prenda) })),
+    yaEnStock.map((y) => ({
+      ...y,
+      salida: ultimaSalidaDe(salidas, y.prenda),
+      etiquetas: y.lineas.length > 0 ? urlEtiquetasDeLaTanda(y.lineas, detalle.id) : null,
+    })),
     filtro,
   );
 
@@ -1087,9 +1053,11 @@ export function ContarEnvio({
           Cuenta solo lo nuevo y vuelve a cerrarlo. Lo que ya entró al stock sale en su categoría, marcado «En stock», y desde ahí se corrige.
         </Aviso>
       )}
+      {/* Una línea y lo que explica detrás de su «?» (Formidable 2026-12-07, cambio 2: 24 palabras que nadie leía). */}
       {proveedorPorConfirmar && (
         <p className="nota-cayla text-sm">
-          <b className="text-tinta">Algo no dice de quién es.</b> Cuenta igual: al cerrar eliges el proveedor de esa marca (pregúntale a Compras). Lo demás lo dice su marca.
+          <b className="text-tinta">Algo no dice de quién es: cuenta igual.</b>
+          <Ayuda titulo="De quién es">Al cerrar eliges el proveedor de esa marca: pregúntale a Compras. Lo demás lo dice su marca.</Ayuda>
         </p>
       )}
       {/* Lo primero al entrar: sin un responsable la base rechaza todo guardado (ElegirQuienCuenta). */}
@@ -1125,25 +1093,27 @@ export function ContarEnvio({
               key={parada.clave}
               parada={parada}
               sinAviso={sinAviso}
-              foto={(parada.modelo?.productoId ? (fotos.get(parada.modelo.productoId) ?? prendaDeLaParada?.fotoUrl ?? null) : null) ?? vistaDeLaFoto(tomadas.get(parada.clave))}
+              creadaAqui={!!parada.modelo?.productoId && creadas.creadaAqui(parada.modelo.productoId)}
+              foto={fotoDeLaParada}
               onFoto={
-                parada.modelo && !parada.modelo.productoId && parada.modelo.enStock === 0
+                porCrear
                   ? (archivo) => void tomarFoto(parada.clave, archivo, parada.grupo.principal.categoria?.prefijo ?? null)
                   : undefined
               }
-              fotoTomada={tomadas.has(parada.clave)}
+              // Ya creada, la foto es de la prenda (se subió al crearla): se ve, pero ya no se cambia ni se le quita el fondo desde aquí.
+              fotoTomada={porCrear && tomadas.has(parada.clave)}
               estadoFoto={estadoDeLaFoto(cargandoFoto.has(parada.clave), tomadas.get(parada.clave))}
               sinFondo={
-                puedeIA && tomadas.has(parada.clave)
+                porCrear && puedeIA && tomadas.has(parada.clave)
                   ? {
                       activo: tomadas.get(parada.clave)?.sinFondo ?? false,
                       onCambiar: (si) => cambiarSinFondo(parada.clave, si, parada.grupo.principal.categoria?.prefijo ?? null),
                     }
                   : undefined
               }
-              onQuitarFoto={tomadas.has(parada.clave) ? () => quitarFotoTomada(parada.clave) : undefined}
+              onQuitarFoto={porCrear && tomadas.has(parada.clave) ? () => quitarFotoTomada(parada.clave) : undefined}
               onFotoCelular={
-                parada.modelo && !parada.modelo.productoId && parada.modelo.enStock === 0
+                porCrear
                   ? () => setFotoQr({ clave: parada.clave, nombre: nombreDeParada(parada), prefijo: parada.grupo.principal.categoria?.prefijo ?? null })
                   : undefined
               }
@@ -1155,29 +1125,49 @@ export function ContarEnvio({
                 onReintentar();
               }}
               onQuitarFiltro={() => cambiarFiltro(SIN_FILTRO)}
-              onDeUnToque={(n) => ponerDeUnToque(parada, n)}
+              onDeUnToque={(n) => {
+                ponerDeUnToque(parada, n);
+                elegirPaso(parada, "cuantas");
+              }}
               pasoTallas={!tarjeta || tarjeta === "espera" ? "falta" : tarjeta === "lista" || tarjeta === "en-stock" ? "hecha" : tocaRepartir(tarjeta) || (tarjeta === "nueva" && !nuevaParaDespues) ? "toca" : "falta"}
               abrirNumero={escribirEn?.clave === parada.clave ? escribirEn.vez : 0}
               pasos={pasosDeLaParada}
-              pasoAbierto={pasoAbiertoDe(parada)}
+              pasoAbierto={pasoAbierto}
+              navegacion={navegacion}
+              siguienteNegro={principal === "siguiente" || (navegacion?.siguiente === true && pasoAbierto !== "cuantas")}
               onCambiarPaso={(clave) => cambiarPaso(parada, clave)}
+              onAnterior={(clave) => {
+                elegirPaso(parada, clave);
+                // Volver es para mirar: el número no se abre solo (un pedido viejo de abrirlo lo abriría al volver a dibujarse, y en el celular sale el teclado).
+                setEscribirEn((e) => (e?.clave === parada.clave ? null : e));
+              }}
+              onSiguiente={(respondio) => siguientePaso(parada, respondio)}
               pendiente={faltaContar}
               sinTallasEn={faltanTallasEn}
               onSinTallas={(e) => pasarA(faltanTallasEn, e.timeStamp)}
               hayFiltroPuesto={hayFiltro(filtro)}
               todoContado={todoContado}
               filaSeguir={filaSeguir}
-              onPoner={(n) => escribirEnParada(parada, n)}
+              onPoner={(n) => {
+                escribirEnParada(parada, n);
+                elegirPaso(parada, "cuantas");
+              }}
               onPendiente={(e) => pasarA(faltaContar, e.timeStamp)}
               cierre={botonCerrar}
               onEnter={() => {
-                // Enter pasa al siguiente modelo EN CERO de lo que la lista muestra, con su número listo para escribir: nunca abre uno que ya tiene cantidad (Felipe
-                // 2026-11-14; quien dictaba hacia abajo sin mirar pisaba un conteo hecho). Sin destino el número se cierra y el cursor va a lo que sigue en el pie: su
-                // enlace («Falta contar», «Faltan tallas», «Ver todos») o, si no hay, «Revisar y cerrar». Nunca al número, o el próximo Enter lo volvería a abrir.
+                // Enter es «Siguiente» (Felipe 2026-12-07): lo contado queda dicho. Pasa al siguiente modelo EN CERO de lo que la lista muestra, con su número listo
+                // para escribir: nunca abre uno que ya tiene cantidad (Felipe 2026-11-14; quien dictaba hacia abajo sin mirar pisaba un conteo hecho). Sin destino, el
+                // número se cierra y se abre el paso que le toca a este modelo, con el cursor en su botón; si no le queda ninguno, el cursor va al pie: su enlace
+                // («Falta contar», «Faltan tallas», «Ver todos») o, si no hay, «Revisar y cerrar». Nunca al número, o el próximo Enter lo volvería a abrir.
+                elegirPaso(parada, null);
                 const destino = destinoDelEnter(paradas, parada.clave);
                 if (destino) return elegir(destino, true);
                 requestAnimationFrame(() =>
-                  (filaSeguir.current?.querySelector<HTMLElement>(".rc-pie-sigue button, .rc-pie-sigue a") ?? mesa.current?.querySelector<HTMLElement>('[data-guia="recepcion.pasar-a-cerrar"]'))?.focus(),
+                  (
+                    mesa.current?.querySelector<HTMLElement>('.rc-paso-v[data-estado="abierto"] .btn-primario') ??
+                    filaSeguir.current?.querySelector<HTMLElement>(".rc-pie-sigue button, .rc-pie-sigue a") ??
+                    mesa.current?.querySelector<HTMLElement>('[data-guia="recepcion.pasar-a-cerrar"]')
+                  )?.focus(),
                 );
               }}
               observacion={
@@ -1220,6 +1210,7 @@ export function ContarEnvio({
                         : null
               }
               identificar={<PrendasDeLaPlaca parada={parada} onSeparado={(s) => escribirSeparado(grupo, s)} onQuitarSueltas={() => aplicar(repartirTotal(grupo, minimoDelGrupo(grupo)))} />}
+              crearEsElBoton={tarjeta === "nueva" && !nuevaParaDespues}
               tallas={
                 parada.modelo && tarjeta ? (
                   <TarjetaDeTallas
@@ -1231,7 +1222,7 @@ export function ContarEnvio({
                     esperaTabla={!!tablas[parada.clave]?.sinGuardar}
                     onAbrir={() => elegirModo(parada, "ahora")}
                     onModo={(m) => elegirModo(parada, m)}
-                    despues={botonLlevar("tarjeta")}
+                    despues={tallasDeVuelta ? undefined : botonLlevar("tarjeta")}
                     nuevaParaDespues={nuevaParaDespues}
                   />
                 ) : null
@@ -1271,6 +1262,8 @@ export function ContarEnvio({
             const { grupo: g, modelo: m } = paradaAEditar;
             if (!m) return;
             escribirSeparado(g, renombrarModelo(g.separado, m.nombre, cambio));
+            // La llave de la parada sale del nombre: la foto tomada se va con el modelo a su llave nueva.
+            moverFoto(paradaAEditar.clave, claveDeParada(g, claveDeNombre(cambio.nombre)));
             setFoco(claveDeParada(g, claveDeNombre(cambio.nombre)));
           }}
           onCerrar={() => setHoja(null)}
@@ -1348,12 +1341,13 @@ export function ContarEnvio({
         />
       )}
 
-      {hoja?.tipo === "repartir" && parada?.modelo && grupo && sepDeLaParada && hoja.parada === parada.clave && (
+      {paradaDeRepartir && parada?.modelo && grupo && sepDeLaParada && paradaDeRepartir === parada.clave && (
         <HojaRepartir
           nombre={parada.modelo.nombre}
-          contadas={sepDeLaParada.cantidad}
           onCerrar={() => setHoja(null)}
-          pie={botonLlevar("hoja")}
+          // Mientras se agrega debajo, la × pregunta por las fotos sin guardar, y el pie es el de agregar: «Llevar al stock» vuelve al terminar.
+          antesDeCerrar={agregandoEnTabla ? (cerrar) => (guardiaDeAgregar.current ? guardiaDeAgregar.current(cerrar) : cerrar()) : undefined}
+          pie={agregandoEnTabla ? undefined : botonLlevar("hoja")}
         >
           <TallasDeLaPlaca
             prenda={prendaDeLaParada}
@@ -1361,12 +1355,33 @@ export function ContarEnvio({
             coloresCatalogo={catalogo?.colores ?? []}
             contadas={sepDeLaParada.cantidad}
             traerALaVista
-            conDanadas={!!hoja.danadas}
+            conDanadas={hoja?.tipo === "repartir" && !!hoja.danadas}
             borrador={tablaDeLaParada}
             onCambiar={(t) => prendaDeLaParada && cambiarTabla(parada.clave, prendaDeLaParada, t)}
             onDejarSuma={(n) => escribirEnParada(parada, n + (parada.modelo?.enStock ?? 0))}
             onCrear={(pedidas) => setHoja({ tipo: "prenda", grupo: grupo.clave, original: sepDeLaParada, modo: "agregar", prenda: prendaDeLaParada, parada: parada.clave, tabla: true, pedidas, enTabla: tablaDeLaParada ? marcasDeLaTabla(tablaDeLaParada) : undefined })}
+            agregando={!!agregandoEnTabla}
           />
+          {/* «Agregar talla o color» (Felipe 2026-12-07, cara A de la maqueta): se abre debajo de la tabla, en esta misma hoja. */}
+          {agregandoEnTabla && grupoDeHoja?.principal.categoria && lineaDeHoja && (
+            <HojaPrendaBajoDemanda
+              key={`${agregandoEnTabla.pedidas?.tallaId ?? ""}|${agregandoEnTabla.pedidas?.colorCodigo ?? ""}`}
+              dentroDeOtraHoja
+              onGuardia={(pedir) => {
+                guardiaDeAgregar.current = pedir;
+              }}
+              destino={{ ...destinoDe(detalle, lineaDeHoja, "agregar", agregandoEnTabla.prenda, proveedores.length, sinAviso), pedidas: agregandoEnTabla.pedidas, enTabla: agregandoEnTabla.enTabla }}
+              categoria={categoriaDeHoja}
+              colores={catalogo?.colores ?? []}
+              vocabulario={catalogo?.vocabulario ?? null}
+              responsable={responsable}
+              onCostoEscrito={(productoId, costoTexto) => onCostoDePrenda?.(lineaDeHoja.clave, productoId, costoTexto)}
+              veCosto={!(sinAviso && !lineaDeHoja.linea && !veDinero)}
+              onListo={(prenda, marcas) => volverATabla(agregandoEnTabla.parada, grupoDeHoja, agregandoEnTabla.prenda, prenda, agregandoEnTabla.enTabla, marcas)}
+              onUsarExistente={async () => false}
+              onCerrar={() => setHoja({ tipo: "repartir", parada: agregandoEnTabla.parada })}
+            />
+          )}
         </HojaRepartir>
       )}
 
@@ -1436,9 +1451,11 @@ export function ContarEnvio({
           responsable={responsable}
           onListo={(prenda) => prendaDeLaNueva(grupoDeHoja, hoja.parada, hoja.nueva.descripcion, prenda)}
           fotosIniciales={fotosDeLaParada(hoja.parada)}
+          onFotoContada={(foto, en) => ponerFoto(hoja.parada, foto, en)}
           anterior={creadas.anteriorDe(grupoDeHoja.principal.categoria.id)}
           onRecordar={creadas.recordar}
           onCostoEscrito={(productoId, costoTexto) => onCostoDePrenda?.(lineaDeHoja.clave, productoId, costoTexto)}
+          veCosto={!(sinAviso && !lineaDeHoja.linea && !veDinero)}
           onUsarExistente={async (productoId, nombre) => {
             if (!grupoDeHoja.principal.categoria) return false;
             const { prendas: halladas } = await buscarPrendasParaRecibir(grupoDeHoja.principal.categoria.id, marcaDeLinea(grupoDeHoja.principal).id, nombre);
@@ -1451,15 +1468,17 @@ export function ContarEnvio({
         />
       )}
 
-      {hoja?.tipo === "prenda" && grupoDeHoja?.principal.categoria && lineaDeHoja && (
+      {hoja?.tipo === "prenda" && !hoja.tabla && grupoDeHoja?.principal.categoria && lineaDeHoja && (
         <HojaPrendaBajoDemanda
           destino={{ ...destinoDe(detalle, lineaDeHoja, hoja.modo, hoja.prenda, proveedores.length, sinAviso), pedidas: hoja.pedidas, enTabla: hoja.enTabla }}
           fotosIniciales={hoja.modo === "nueva" ? fotosDeLaParada(hoja.parada) : undefined}
+          onFotoContada={(foto, en) => ponerFoto(hoja.parada, foto, en)}
           categoria={categoriaDeHoja}
           colores={catalogo?.colores ?? []}
           vocabulario={catalogo?.vocabulario ?? null}
           responsable={responsable}
           onCostoEscrito={(productoId, costoTexto) => onCostoDePrenda?.(lineaDeHoja.clave, productoId, costoTexto)}
+          veCosto={!(sinAviso && !lineaDeHoja.linea && !veDinero)}
           onListo={(prenda, marcas) => {
             if (hoja.tabla) return volverATabla(hoja.parada, grupoDeHoja, hoja.prenda, prenda, hoja.enTabla, marcas);
             onPrendaVista(prenda);

@@ -66,7 +66,7 @@ export function ElegirColores({
   sinElegidos?: boolean;
   /** El cursor llega al buscador al abrirse (y vuelve a él tras cada color elegido): para agregar varios seguidos tecleando. De fábrica no se mueve el foco. */
   enfocarBuscador?: boolean;
-  /** Cada color elegido trae «+ acompañante»: lo vuelve una mezcla («Hueso con azul», ADR-0643) que se elige en su lugar. Nuevo producto y Recibir. */
+  /** Cada color elegido trae «+ Mezclar con…»: lo vuelve una mezcla («Hueso con azul», ADR-0643) que se elige en su lugar. Nuevo producto y Recibir. */
   conMezclas?: boolean;
   /** La carta ENTERA, cuando `colores` es solo lo que se puede elegir aquí (Agregar colores de la ficha no ofrece los que la prenda ya
    *  vende): armando una mezcla, sus acompañantes salen de esta, porque «Azul con crudo» se arma aunque la prenda ya venda Crudo. */
@@ -148,7 +148,8 @@ export function ElegirColores({
       {!sinElegidos && (
       <div className="flex min-h-9 flex-wrap items-center gap-1.5">
         {listaElegidos.length === 0 ? (
-          <p className="text-xs text-taupe">Todavía ninguno. Búscalo por su nombre o tócalo en la carta de abajo.</p>
+          // Se lee: nunca por debajo de 14 px (ADR-0691) y en el tono que acompaña, no en café (ADR-0694).
+          <p className="text-detalle text-secundario">Todavía ninguno. Búscalo por su nombre o tócalo en la carta de abajo.</p>
         ) : (
           listaElegidos.map((c) => (
             <span
@@ -164,11 +165,12 @@ export function ElegirColores({
                     const base = porCodigo.get(c.codigo);
                     if (base) abrirMezcla(base);
                   }}
-                  aria-label={`Agregar un color que acompaña al ${c.nombre.toLocaleLowerCase("es")}`}
-                  title="Si la prenda tiene otro color además de este (hueso con azul), agrégalo aquí"
+                  aria-label={`Mezclar el ${c.nombre.toLocaleLowerCase("es")} con otro color`}
+                  title="Si la prenda tiene otro color además de este (hueso con azul), mézclalos aquí"
                   className="btn-cayla btn-enlace ml-0.5 text-xs leading-tight"
                 >
-                  + acompañante
+                  {/* «+ Mezclar con…» (Felipe 2026-12-07): «+ acompañante» no se entendía (Formidable, cambio 2). */}
+                  + Mezclar con…
                 </button>
               )}
               <button
@@ -186,13 +188,15 @@ export function ElegirColores({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
+        {/* El texto de la caja, corto: junto a «Ocultar la carta», «Nuevo color» y «Color combinado» le quedan ~150 px, y «Busca entre los 90
+            colores: petróleo, coral…» se cortaba a media palabra en la hoja (F4, 2026-12-07). */}
         <ComboBuscable
           key={vuelta}
           caja
           className="min-w-[13rem] flex-1"
           etiquetaAccesible={mezclaDe ? `Buscar un color que acompaña al ${mezclaDe.nombre.toLocaleLowerCase("es")}` : eligiendoBase ? "Buscar el color base de la mezcla" : "Buscar un color"}
           autoFocus={enfocarBuscador}
-          marcador={mezclaDe ? `Busca el color que acompaña al ${mezclaDe.nombre.toLocaleLowerCase("es")}` : eligiendoBase ? "Busca el color base" : `Busca entre los ${ofrecibles.length} colores: petróleo, coral…`}
+          marcador={mezclaDe ? `Busca el color que acompaña al ${mezclaDe.nombre.toLocaleLowerCase("es")}` : eligiendoBase ? "Busca el color base" : "Busca un color"}
           valor=""
           varios
           onValor={(cod) => {

@@ -6,10 +6,12 @@ import type { ErrorDeBase } from "@/lib/recepcion-envio-acciones";
 import { leerResultadoDeSalida, leerSalidas, RPC_CORREGIR_SALIDA, RPC_LLEVAR_AL_STOCK, RPC_SALIDAS_DEL_ENVIO, type ArgsLlevarAlStock, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import {
   leerConteosDelEnvio,
+  leerCostoAnotado,
   leerEnvioAbierto,
   leerGuardado,
   leerResuelto,
   leerValidacionDePrecio,
+  RPC_ANOTAR_COSTO,
   RPC_CERRAR_CONTEO,
   RPC_COMBINACIONES_QUITABLES,
   RPC_QUITAR_COMBINACIONES,
@@ -34,7 +36,9 @@ import {
   RPC_RESOLVER_PENDIENTE,
   RPC_SIN_AVISO,
   RPC_VALIDAR_PRECIO,
+  type ArgsAnotarCosto,
   type ArgsGuardarConteo,
+  type CostosAnotados,
   type ArgsLigarPrenda,
   type ArgsResolverPendiente,
   type ConteosDelEnvio,
@@ -68,6 +72,15 @@ type Respuesta = { data: unknown; error: ErrorDeBase };
 export async function guardarConteo(args: ArgsGuardarConteo, firma: Firma | null): Promise<{ guardado: ReturnType<typeof leerGuardado>; error: ErrorDeBase }> {
   const { data, error } = (await firmar(createClient().rpc(RPC_GUARDAR_CONTEO as never, args as never), firma).setHeader("x-espera", "no")) as Respuesta;
   return { guardado: error ? null : leerGuardado(data), error: error ?? null };
+}
+
+/**
+ * Guarda en el envío el costo que se escribió al crear una prenda (ADR-0737): lo leen «Llevar al stock» y el cierre, en este aparato o en otro.
+ * Con `x-espera: no`, como contar: la hoja de la prenda ya se cerró y el conteo sigue. Si falla, la pantalla lo deja anotado en el aparato.
+ */
+export async function anotarCosto(args: ArgsAnotarCosto, firma: Firma | null): Promise<{ anotado: CostosAnotados | null; error: ErrorDeBase }> {
+  const { data, error } = (await firmar(createClient().rpc(RPC_ANOTAR_COSTO as never, args as never), firma).setHeader("x-espera", "no")) as Respuesta;
+  return { anotado: error ? null : leerCostoAnotado(data), error: error ?? null };
 }
 
 /** Vuelve a leer lo contado (después de cerrar, reabrir o «Hacer ahora»). Lectura: no abre el loader. */

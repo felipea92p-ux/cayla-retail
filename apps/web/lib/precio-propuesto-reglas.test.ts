@@ -5,6 +5,7 @@ import {
   MARGEN_MINIMO,
   pideRevisarAlRecibir,
   precioUnicoAlCerrar,
+  reintentarSirve,
   textoRevisarAlRecibir,
   pisoDePrecio,
   redondearA90,
@@ -130,6 +131,15 @@ describe("textoSinPropuesta", () => {
       expect(t.length).toBeGreaterThan(20);
       expect(t.length).toBeLessThanOrEqual(50);
     }
+  });
+});
+
+describe("reintentarSirve", () => {
+  it("ofrece volver a pedir solo cuando la IA falló esta vez", () => {
+    const sirve: MotivoSinPropuesta[] = ["sin_respuesta", "rechazo", "respuesta_invalida"];
+    const noSirve: MotivoSinPropuesta[] = ["sin_clave", "tope", "sin_costo"];
+    for (const m of sirve) expect(reintentarSirve(m)).toBe(true);
+    for (const m of noSirve) expect(reintentarSirve(m)).toBe(false);
   });
 });
 
