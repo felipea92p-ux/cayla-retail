@@ -76,6 +76,10 @@ begin
   return 'SIN_ERROR';
 exception when others then
   get stacked diagnostics v_hint = pg_exception_hint, v_estado = returned_sqlstate;
+  -- Un permiso que niega Postgres mismo trae, desde su versión del CI de 2026-12, la pista «Grant the required privileges…»: lo que cuenta es el código.
+  if v_estado = '42501' and coalesce(v_hint, '') like 'Grant the required privileges%' then
+    return v_estado;
+  end if;
   return coalesce(nullif(v_hint, ''), v_estado);
 end;
 $f$;
