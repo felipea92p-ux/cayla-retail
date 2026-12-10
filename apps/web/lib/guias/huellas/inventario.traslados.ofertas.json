@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.ofertas",
   "ruta": "/inventario/traslados/ofertas",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 9,
+  "total": 10,
   "controles": {
     "app/(app)/inventario/traslados/ofertas/page.tsx": [
       "Volver «/inventario/traslados»"
@@ -19,6 +19,7 @@
     "components/ofertas-taller/ResponderOfertaModal.tsx": [
       "ComboResponsable «{responsable}»",
       "Boton «ofertas-taller-pedir.no»",
+      "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ]
   }

@@ -252,18 +252,18 @@ describe("el detalle de un traslado dice lo que vale la caja al precio del Talle
     const p = leerPreciosDelTraslado({ ve_costo: true, lineas: [], total_precio: 180, total_costo: 80 });
     // El costo de la orden no lleva el sueldo ni el local del Taller: sin decirlo, la diferencia se lee como margen.
     expect(p && textoPrecioDelTraslado(p)).toBe(
-      "Al precio del Taller, la caja vale S/\u00a0180. Al Taller le costó S/\u00a080, sin contar su gente ni su local.",
+      "Vale S/\u00a0180 a precio del Taller. Le costó S/\u00a080 (sin gente ni local).",
     );
   });
 
   it("a quien solo ve el costo de la prenda, solo lo que vale", () => {
     const p = leerPreciosDelTraslado({ ve_costo: false, lineas: [], total_precio: 180.5, total_costo: null });
-    expect(p && textoPrecioDelTraslado(p)).toBe("Al precio del Taller, la caja vale S/\u00a0180.50.");
+    expect(p && textoPrecioDelTraslado(p)).toBe("Vale S/\u00a0180.50 a precio del Taller.");
   });
 
   it("si a alguna prenda le falta el costo de su orden, lo dice en vez de sumar de menos", () => {
     const p = leerPreciosDelTraslado({ ve_costo: true, lineas: [], total_precio: 90, total_costo: null });
-    expect(p && textoPrecioDelTraslado(p)).toContain("A alguna prenda le falta el costo de su orden.");
+    expect(p && textoPrecioDelTraslado(p)).toContain("A una prenda le falta su costo.");
   });
 
   it("sin precio del Taller (otra sede, o no lo ve) no dice nada", () => {

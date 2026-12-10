@@ -472,7 +472,8 @@ function TablaTiendas({ unidades }: { unidades: UnidadBalance[] }) {
         </table>
       </div>
       <PieTabla>
-        <span>
+        {/* Una nota se lee en una medida cómoda (/milimetro 2026-12-10: corría ~155 caracteres por línea). */}
+        <span className="block max-w-prose">
           {tiendas.length > 1 ? "Compara cuánto rinde cada sol metido en cada tienda. " : ""}
           {conTaller ? "En el Taller, la mercadería suma su tela, sus órdenes a medio hacer y lo que está a prueba en las tiendas. " : ""}
           El banco, el capital y el IGV son de CAYLA entera: no se reparten.

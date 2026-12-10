@@ -323,9 +323,8 @@ export function leerPreciosDelTraslado(crudo: unknown): PreciosDelTraslado | nul
  * «vale S/ 128, le costó S/ 86» se lee como un margen que el Taller no tiene.
  */
 export function textoPrecioDelTraslado(p: PreciosDelTraslado): string {
-  const vale = `Al precio del Taller, la caja vale ${solesTaller(p.totalPrecio)}.`;
+  // Corta (/milimetro 2026-12-10: tenía 21 palabras); «sin gente ni local» se queda: sin eso, el costo se lee como un margen que el Taller no tiene.
+  const vale = `Vale ${solesTaller(p.totalPrecio)} a precio del Taller.`;
   if (!p.veCosto) return vale;
-  return p.totalCosto === null
-    ? `${vale} A alguna prenda le falta el costo de su orden.`
-    : `${vale} Al Taller le costó ${solesTaller(p.totalCosto)}, sin contar su gente ni su local.`;
+  return p.totalCosto === null ? `${vale} A una prenda le falta su costo.` : `${vale} Le costó ${solesTaller(p.totalCosto)} (sin gente ni local).`;
 }

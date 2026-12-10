@@ -20,7 +20,7 @@ import { useResponsable } from "@/lib/useResponsable";
 
 // «Revisar y pedir» (ADR-0738, corte 7a): la tienda ve lo que el sistema le propone del Taller, ya escrito, y pide entero, menos o nada. Lo que
 // pide es un pedido de siempre (`pedir_a_otra_sede`, con el Taller como origen) y le llega por Traslados cuando el Taller lo mande. «No, gracias»
-// cierra la oferta sin pedir nada; el Taller puede volver a ofrecerla. Más de lo ofrecido no se puede: la base lo frena igual. Un doble clic no
+// cierra la oferta sin pedir nada (el Taller puede volver a ofrecerla); «Cancelar» solo cierra la hoja. Más de lo ofrecido no se puede: la base lo frena igual. Un doble clic no
 // pide dos veces (token). Firma quien está de turno, con el combo de siempre.
 
 export function ResponderOfertaModal({ oferta, sedeId, sedeNombre, onClose }: { oferta: OfertaDeLaSede; sedeId: string; sedeNombre: string; onClose: () => void }) {
@@ -123,8 +123,14 @@ export function ResponderOfertaModal({ oferta, sedeId, sedeNombre, onClose }: { 
         </div>
         <div className="pie-hoja-fijo">
           <div className="pie-acciones border-t border-sand pt-3">
-            <Boton type="button" onClick={() => void responder([])} cargando={cargando === "no"} textoCargando="Respondiendo…" disabled={cargando === "pedir"} data-guia="ofertas-taller-pedir.no">
-              No, gracias
+            {/* «No, gracias» responde (cierra la oferta): va solo a la izquierda, y «Cancelar» es la salida que no escribe nada (/milimetro 2026-12-10). */}
+            <div className="pie-acciones-izq">
+              <Boton type="button" onClick={() => void responder([])} cargando={cargando === "no"} textoCargando="Respondiendo…" disabled={cargando === "pedir"} data-guia="ofertas-taller-pedir.no">
+                No, gracias
+              </Boton>
+            </div>
+            <Boton type="button" peso="fantasma" onClick={onClose} disabled={cargando !== null}>
+              Cancelar
             </Boton>
             <Boton
               type="submit"

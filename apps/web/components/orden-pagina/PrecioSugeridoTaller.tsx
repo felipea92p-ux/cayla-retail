@@ -17,7 +17,9 @@ import { traducirError } from "@/lib/error-escritura";
 import {
   RPC_GUARDAR_PARAMETROS_TALLER,
   RPC_PARAMETROS_TALLER,
+  antesDeGuardar,
   camposDelSugerido,
+  huboCambio,
   leerParametrosTaller,
   paraGuardar,
   problemaDelMargen,
@@ -56,13 +58,16 @@ export function PrecioSugeridoModal({ tallerId, tallerNombre, onClose }: { talle
   const [margen, setMargen] = useState("");
   const [intentado, setIntentado] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [otroCambio, setOtroCambio] = useState<string | null>(null);
   const enVuelo = useRef(false);
+  // Lo que esta hoja mandó la última vez: si se perdió la respuesta, al reintentar la base ya lo tiene y no es «otra persona».
+  const enviado = useRef<{ prendasMesNormal: number | null; margenPct: number } | null>(null);
 
   // Lo de hoy se lee al abrir (el loader de la app lo cubre: la RPC empieza con `fn_`). Sin respuesta, la hoja lo dice y no muestra campos con cifras inventadas.
   useEffect(() => {
     let viva = true;
     void (async () => {
-      const { data, error } = await (createClient().rpc(RPC_PARAMETROS_TALLER as never, { p_ubicacion_id: tallerId } as never) as unknown as PromiseLike<{ data: unknown; error: { message: string } | null }>);
+      const { data, error } = await leerDeLaBase(tallerId);
       if (!viva) return;
       const p = error ? null : leerParametrosTaller(data);
       if (!p) {
@@ -104,8 +109,22 @@ export function PrecioSugeridoModal({ tallerId, tallerNombre, onClose }: { talle
     }
     enVuelo.current = true;
     setCargando(true);
+    setOtroCambio(null);
     let resultado;
     try {
+      // Antes de guardar se vuelve a leer: si otra persona lo cambió con la hoja abierta, no se pisa (/chaos 2026-12-10). Si la lectura no responde,
+      // se guarda igual: la base comprueba todo lo demás, y su historia guarda lo de antes.
+      const releido = await leerDeLaBase(tallerId);
+      const ahora = releido.error ? null : leerParametrosTaller(releido.data);
+      const decision = ahora ? antesDeGuardar({ leido, ahora, escrito: { mes, margen }, enviado: enviado.current }) : ({ tipo: "guardar" } as const);
+      if (decision.tipo === "otro-cambio" && ahora) {
+        setLeido(ahora);
+        setMes(decision.mes);
+        setMargen(decision.margen);
+        setOtroCambio(decision.aviso);
+        return;
+      }
+      enviado.current = valores;
       // Guardar lo mismo dos veces no deja nada más en la base: un doble toque o un reintento tras un corte no duplica.
       resultado = await firmar(
         createClient().rpc(RPC_GUARDAR_PARAMETROS_TALLER as never, { p_ubicacion_id: tallerId, p_prendas_mes_normal: valores.prendasMesNormal, p_margen_pct: valores.margenPct } as never),
@@ -113,15 +132,16 @@ export function PrecioSugeridoModal({ tallerId, tallerNombre, onClose }: { talle
       );
     } finally {
       enVuelo.current = false;
+      setCargando(false);
     }
-    const { data, error } = resultado as { data: { cambio?: boolean } | null; error: Parameters<typeof traducirError>[0] };
+    const { error } = resultado as { error: Parameters<typeof traducirError>[0] };
     responsable.despues(error);
-    setCargando(false);
     if (error) {
       avisar.error(traducirError(error, "guardar el precio sugerido"));
       return;
     }
-    avisar.exito(textoSugeridoGuardado(valores, data?.cambio !== false));
+    // El aviso compara con lo que la hoja leyó, no con lo que responde la base: tras una respuesta perdida, el reintento encuentra el cambio ya hecho.
+    avisar.exito(textoSugeridoGuardado(valores, huboCambio(leido, valores)));
     const guardiaFuera = avisoSalida.retirarYa();
     onClose();
     void guardiaFuera.then(() => router.refresh());
@@ -129,7 +149,8 @@ export function PrecioSugeridoModal({ tallerId, tallerNombre, onClose }: { talle
 
   return (
     // Mientras lee (o si no pudo) la hoja solo se mira: la × es su salida; con los campos, «Cancelar» (una salida a la vista, ADR-0358).
-    <Modal titulo="Precio sugerido" subtitulo="Cómo se calcula el precio que te propone" onClose={onClose} antesDeCerrar={avisoSalida.pedirAccion} conCerrar={!leido}>
+    // Mientras guarda, la hoja no se cierra (`bloqueado`): antes «Salir sin guardar» decía que se perdía y la base igual lo guardaba (/chaos 2026-12-10).
+    <Modal titulo="Precio sugerido" subtitulo="Cómo se calcula el precio que te propone" onClose={onClose} antesDeCerrar={avisoSalida.pedirAccion} conCerrar={!leido} bloqueado={cargando}>
       {falla && (
         <Aviso tono="error" className="mt-3.5">
           No se pudo leer cómo se sugiere el precio. Vuelve a abrir la hoja en un rato.
@@ -175,10 +196,11 @@ export function PrecioSugeridoModal({ tallerId, tallerNombre, onClose }: { talle
               <ComboResponsable control={responsable} deshabilitado={cargando} compacto />
             </CampoGuiado>
             <PieGuia guia={guia} listo="Todo listo para guardar." conFrase />
+            {otroCambio && <Aviso tono="atencion" chico titulo={otroCambio} />}
           </div>
           <div className="pie-hoja-fijo">
             <div className="pie-acciones border-t border-sand pt-3">
-              <Boton type="button" peso="fantasma" onClick={() => avisoSalida.pedirAccion(onClose)}>
+              <Boton type="button" peso="fantasma" onClick={() => avisoSalida.pedirAccion(onClose)} disabled={cargando}>
                 Cancelar
               </Boton>
               <Boton type="submit" peso="primario" cargando={cargando} textoCargando="Guardando…" confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
@@ -191,4 +213,8 @@ export function PrecioSugeridoModal({ tallerId, tallerNombre, onClose }: { talle
       {avisoSalida.aviso}
     </Modal>
   );
+}
+
+function leerDeLaBase(tallerId: string) {
+  return createClient().rpc(RPC_PARAMETROS_TALLER as never, { p_ubicacion_id: tallerId } as never) as unknown as PromiseLike<{ data: unknown; error: { message: string } | null }>;
 }

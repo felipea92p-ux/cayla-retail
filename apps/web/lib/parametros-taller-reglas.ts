@@ -50,9 +50,10 @@ export const textoDeMargen = (n: number) => String(Math.round(n * 100) / 100);
 export function camposDelSugerido(e: { mes: string; margen: string; responsableListo: boolean }): CampoDeGuia[] {
   const problemaMes = problemaDelMesNormal(e.mes);
   const problemaMargen = problemaDelMargen(e.margen);
+  // Lo mal escrito lo dice el campo, bajo él; la guía dice qué hacer, sin repetir la misma frase en el pie (/milimetro 2026-12-10).
   return [
-    { id: "mes", nombre: "Prendas en un mes normal", requerido: false, hecho: problemaMes === null, pendiente: problemaMes ?? "Escribe cuántas prendas cose el Taller en un mes normal." },
-    { id: "margen", nombre: "Margen", requerido: true, hecho: problemaMargen === null, pendiente: problemaMargen ?? "Escribe el margen." },
+    { id: "mes", nombre: "Prendas en un mes normal", requerido: false, hecho: problemaMes === null, pendiente: problemaMes ? "Corrige las prendas del mes, o déjalo vacío." : "Escribe cuántas prendas cose el Taller en un mes normal." },
+    { id: "margen", nombre: "Margen", requerido: true, hecho: problemaMargen === null, pendiente: e.margen.trim() === "" ? "Escribe el margen." : "Corrige el margen." },
     { id: "quien", nombre: "Quién lo cambia", requerido: true, hecho: e.responsableListo, pendiente: "Elige quién lo cambia." },
   ];
 }
@@ -69,4 +70,37 @@ export function textoSugeridoGuardado(p: { prendasMesNormal: number | null; marg
   if (!cambio) return "No cambió nada.";
   const mes = p.prendasMesNormal === null ? "sin mes normal" : `${p.prendasMesNormal.toLocaleString("en-US")} prendas al mes`;
   return `Precio sugerido: ${mes} y ${textoDeMargen(p.margenPct)} % de margen.`;
+}
+
+type Cifras = { prendasMesNormal: number | null; margenPct: number };
+const iguales = (a: Cifras, b: Cifras) => a.prendasMesNormal === b.prendasMesNormal && Math.round(a.margenPct * 100) === Math.round(b.margenPct * 100);
+
+/**
+ * Si lo que se guarda es distinto de lo que la hoja leyó al abrirse. Decide el aviso: «No cambió nada» solo si de verdad se mandó lo mismo que había.
+ * No sale de la respuesta de la base: tras una respuesta perdida, el reintento encuentra el cambio ya guardado y la base dice «sin cambio» (/chaos 2026-12-10).
+ */
+export const huboCambio = (leido: Cifras, valores: Cifras) => !iguales(leido, valores);
+
+/**
+ * Antes de guardar, la hoja vuelve a leer la base (/chaos 2026-12-10: con la hoja abierta en dos lugares, la segunda pisaba el margen de la primera).
+ * Se guarda si nadie la tocó desde que se abrió la hoja, o si lo que hay es lo que esta misma hoja mandó en un intento cuya respuesta se perdió. Si otra
+ * persona la cambió, no se guarda: lo que no tocaste toma lo de ahora, lo que cambiaste queda como lo escribiste, y la hoja lo dice para que revises.
+ */
+export function antesDeGuardar(e: {
+  leido: ParametrosTaller;
+  ahora: ParametrosTaller;
+  escrito: { mes: string; margen: string };
+  enviado: Cifras | null;
+}): { tipo: "guardar" } | { tipo: "otro-cambio"; mes: string; margen: string; aviso: string } {
+  if (iguales(e.ahora, e.leido) || (e.enviado !== null && iguales(e.ahora, e.enviado))) return { tipo: "guardar" };
+  const tocoMes = e.escrito.mes !== textoDeMesNormal(e.leido.prendasMesNormal);
+  const tocoMargen = e.escrito.margen !== textoDeMargen(e.leido.margenPct);
+  const quien = e.ahora.actualizadoPor ? `${e.ahora.actualizadoPor} lo cambió` : "Alguien lo cambió";
+  const mes = e.ahora.prendasMesNormal === null ? "sin mes normal" : `${e.ahora.prendasMesNormal.toLocaleString("en-US")} prendas al mes`;
+  return {
+    tipo: "otro-cambio",
+    mes: tocoMes ? e.escrito.mes : textoDeMesNormal(e.ahora.prendasMesNormal),
+    margen: tocoMargen ? e.escrito.margen : textoDeMargen(e.ahora.margenPct),
+    aviso: `${quien} mientras tenías la hoja abierta: ahora dice ${mes} y ${textoDeMargen(e.ahora.margenPct)} % de margen. Revisa y vuelve a guardar.`,
+  };
 }

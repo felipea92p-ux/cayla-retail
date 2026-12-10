@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camposDelSugerido, leerMargen, leerParametrosTaller, paraGuardar, problemaDelMargen, textoDeMargen, textoDeMesNormal, textoSugeridoGuardado } from "./parametros-taller-reglas";
+import { antesDeGuardar, camposDelSugerido, huboCambio, leerMargen, leerParametrosTaller, paraGuardar, problemaDelMargen, textoDeMargen, textoDeMesNormal, textoSugeridoGuardado } from "./parametros-taller-reglas";
 
 // «Precio sugerido» del Taller (ADR-0739, 8d): leer, validar como la base, guiar y avisar.
 
@@ -50,7 +50,7 @@ describe("la guía de foco y lo que va a la base", () => {
   });
   it("un mes normal mal escrito se marca, sin volverse obligatorio", () => {
     const [mes] = camposDelSugerido({ mes: "700 800", margen: "10", responsableListo: true });
-    expect(mes).toMatchObject({ requerido: false, hecho: false, pendiente: "Escribe cuántas prendas, de 1 a 100,000." });
+    expect(mes).toMatchObject({ requerido: false, hecho: false, pendiente: "Corrige las prendas del mes, o déjalo vacío." });
   });
   it("vacío deja el mes normal sin dato; mal escrito no llama a la base", () => {
     expect(paraGuardar({ mes: "", margen: "12" })).toEqual({ prendasMesNormal: null, margenPct: 12 });
@@ -68,5 +68,43 @@ describe("la guía de foco y lo que va a la base", () => {
     expect(textoSugeridoGuardado({ prendasMesNormal: 1200, margenPct: 12.5 }, true)).toBe("Precio sugerido: 1,200 prendas al mes y 12.5 % de margen.");
     expect(textoSugeridoGuardado({ prendasMesNormal: null, margenPct: 10 }, true)).toBe("Precio sugerido: sin mes normal y 10 % de margen.");
     expect(textoSugeridoGuardado({ prendasMesNormal: 700, margenPct: 10 }, false)).toBe("No cambió nada.");
+  });
+});
+
+describe("guardar sin pisar a nadie (/chaos 2026-12-10)", () => {
+  const base = { prendasMesNormal: 700, margenPct: 10, actualizadoEn: null, actualizadoPor: null };
+  it("el pie no repite la frase de error del campo", () => {
+    const [mes, margen] = camposDelSugerido({ mes: "0", margen: "100", responsableListo: true });
+    expect(mes.pendiente).toBe("Corrige las prendas del mes, o déjalo vacío.");
+    expect(margen.pendiente).toBe("Corrige el margen.");
+    expect(camposDelSugerido({ mes: "", margen: "", responsableListo: true })[1].pendiente).toBe("Escribe el margen.");
+  });
+  it("«No cambió nada» solo si se mandó lo mismo que la hoja leyó, diga lo que diga la base", () => {
+    expect(huboCambio(base, { prendasMesNormal: 700, margenPct: 10 })).toBe(false);
+    expect(huboCambio(base, { prendasMesNormal: 700, margenPct: 12.5 })).toBe(true);
+    expect(huboCambio(base, { prendasMesNormal: null, margenPct: 10 })).toBe(true);
+  });
+  it("nadie la tocó: se guarda", () => {
+    expect(antesDeGuardar({ leido: base, ahora: { ...base }, escrito: { mes: "700", margen: "15" }, enviado: null })).toEqual({ tipo: "guardar" });
+  });
+  it("lo que hay es lo que esta hoja mandó y se perdió la respuesta: se guarda (el reintento)", () => {
+    const ahora = { ...base, margenPct: 15, actualizadoPor: "Rosa Pérez" };
+    expect(antesDeGuardar({ leido: base, ahora, escrito: { mes: "700", margen: "15" }, enviado: { prendasMesNormal: 700, margenPct: 15 } })).toEqual({ tipo: "guardar" });
+  });
+  it("otra persona cambió el margen y tú el mes: no se guarda; queda tu mes y su margen, y se dice quién", () => {
+    const ahora = { ...base, margenPct: 30, actualizadoPor: "Rosa Pérez" };
+    const r = antesDeGuardar({ leido: base, ahora, escrito: { mes: "800", margen: "10" }, enviado: null });
+    expect(r).toEqual({
+      tipo: "otro-cambio",
+      mes: "800",
+      margen: "30",
+      aviso: "Rosa Pérez lo cambió mientras tenías la hoja abierta: ahora dice 700 prendas al mes y 30 % de margen. Revisa y vuelve a guardar.",
+    });
+  });
+  it("los dos cambiaron el margen: queda el tuyo escrito, para que decidas con el aviso a la vista", () => {
+    const ahora = { ...base, margenPct: 30, actualizadoPor: null };
+    const r = antesDeGuardar({ leido: base, ahora, escrito: { mes: "700", margen: "21" }, enviado: null });
+    expect(r).toMatchObject({ tipo: "otro-cambio", mes: "700", margen: "21" });
+    expect(r.tipo === "otro-cambio" && r.aviso.startsWith("Alguien lo cambió")).toBe(true);
   });
 });
