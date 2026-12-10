@@ -305,6 +305,7 @@ export function PasarAlStockModal({
       variante="hoja"
       tamano="ancha"
       onClose={onClose}
+      bloqueado={cargando}
       antesDeCerrar={avisoSalida.pedirAccion}
     >
       <form
@@ -506,7 +507,7 @@ export function PasarAlStockModal({
         {!atipico && (
           <div className="pie-hoja-fijo">
             <div className="pie-acciones border-t border-sand pt-3">
-              <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)}>
+              <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)} disabled={cargando}>
                 {conEstimado ? "Revisar la orden" : "Cancelar"}
               </Boton>
               <Boton type="submit" peso="primario" cargando={cargando} textoCargando={yaEstabaEfectivo ? "Cerrando…" : "Guardando…"} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>

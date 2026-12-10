@@ -15,6 +15,7 @@ import { ParDato, Pares } from "@/components/ui/ParDato";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { cts } from "@/lib/cuenta-de-precio";
 import { traducirError } from "@/lib/error-escritura";
+import { huellaDe, marcaPara, type Marca } from "@/lib/intento-reglas";
 import { MAX_MOTIVO_CAMBIO } from "@/lib/orden-pagina-reglas";
 import {
   RPC_FIJAR_PRECIO_TALLER,
@@ -68,14 +69,15 @@ export function PrecioDelTallerModal({
   const [intentado, setIntentado] = useState(false);
   const [cargando, setCargando] = useState(false);
   const enVuelo = useRef(false);
-  // Un toque, un precio: si la red se corta y se vuelve a tocar, la base devuelve el que ya quedó.
-  const [token] = useState(() => crypto.randomUUID());
+  // Un toque, un precio: si la red se corta y se vuelve a tocar LO MISMO, la base devuelve el que ya quedó. La marca viaja con lo que se manda: si
+  // cambias el precio antes de reintentar, es otro intento (/chaos 2026-12-10: la base devolvía el de antes y lo escrito se perdía con un «listo»).
+  const marca = useRef<Marca | null>(null);
 
   // Lo que la hoja necesita para sugerir se lee al abrir (el loader de la app lo cubre: la RPC empieza con `fn_`). Sin respuesta, la hoja lo dice y no inventa un precio.
   useEffect(() => {
     let viva = true;
     void (async () => {
-      const { data, error } = await (createClient().rpc(RPC_PRECIO_TALLER_CONTEXTO as never, { p_produccion_id: produccionId } as never) as unknown as PromiseLike<{ data: unknown; error: { message: string } | null }>);
+      const { data, error } = await leerContexto(produccionId);
       if (!viva) return;
       const leido = error ? null : leerContextoPrecioTaller(data);
       if (!leido) {
@@ -121,6 +123,8 @@ export function PrecioDelTallerModal({
     }
     enVuelo.current = true;
     setCargando(true);
+    const motivoQueVa = conMotivo ? motivo.trim() : null;
+    marca.current = marcaPara(marca.current, huellaDe([precioEscrito, motivoQueVa, mesEscrito]), () => crypto.randomUUID());
     let resultado;
     try {
       resultado = await firmar(
@@ -129,14 +133,14 @@ export function PrecioDelTallerModal({
           {
             p_produccion_id: produccionId,
             p_precio: precioEscrito,
-            p_motivo: conMotivo ? motivo.trim() : null,
+            p_motivo: motivoQueVa,
             // Lo que vio quien fijó el precio: queda como referencia, no como regla.
             p_sugerido: sugerido.precio,
             p_costo_material: sugerido.material,
             p_gasto_fijo: sugerido.gastoFijo,
             p_margen_pct: sugerido.margenPct,
             p_prendas_mes_normal: mesEscrito,
-            p_token: token,
+            p_token: marca.current.token,
           } as never
         ),
         responsable.firma()
@@ -148,6 +152,16 @@ export function PrecioDelTallerModal({
     responsable.despues(error);
     setCargando(false);
     if (error) {
+      // Otra persona fijó un precio con la hoja abierta: se vuelve a leer, aparece el campo del motivo con el precio de ahora y lo escrito se queda.
+      if (error.hint === "precio_cambio_sin_motivo") {
+        const releido = await leerContexto(produccionId);
+        const nuevo = releido.error ? null : leerContextoPrecioTaller(releido.data);
+        if (nuevo) {
+          setCtx(nuevo);
+          avisar.aviso(nuevo.vigente ? `Mientras tenías la hoja abierta se fijó ${solesTaller(nuevo.vigente.precio)}. Di por qué cambia y vuelve a guardar.` : traducirError(error, "guardar el precio"));
+          return;
+        }
+      }
       avisar.error(traducirError(error, "guardar el precio", { confirmarAntesDeRepetir: true }));
       return;
     }
@@ -158,7 +172,7 @@ export function PrecioDelTallerModal({
   }
 
   return (
-    <Modal titulo="Precio del Taller" subtitulo={ctx ? `${ctx.referencia}: a cuánto se lo entregas a las tiendas` : "A cuánto se lo entregas a las tiendas"} variante="hoja" onClose={cerrar} antesDeCerrar={avisoSalida.pedirAccion}>
+    <Modal titulo="Precio del Taller" subtitulo={ctx ? `${ctx.referencia}: a cuánto se lo entregas a las tiendas` : "A cuánto se lo entregas a las tiendas"} variante="hoja" onClose={cerrar} antesDeCerrar={avisoSalida.pedirAccion} bloqueado={cargando}>
       {falla && (
         <Aviso tono="error" className="mt-3.5">
           No pude leer lo que costó la orden. Cierra la hoja y vuelve a abrirla desde la orden.
@@ -244,7 +258,8 @@ export function PrecioDelTallerModal({
 
           <div className="pie-hoja-fijo">
             <div className="pie-acciones border-t border-sand pt-3">
-              <Boton type="button" onClick={() => avisoSalida.pedirAccion(cerrar)}>
+              {/* Mientras guarda no se sale: «Salir sin guardar» decía que se perdía y la base igual lo guardaba (/chaos 2026-12-10). */}
+              <Boton type="button" onClick={() => avisoSalida.pedirAccion(cerrar)} disabled={cargando}>
                 Ahora no
               </Boton>
               <Boton type="submit" peso="primario" cargando={cargando} textoCargando="Guardando…" confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
@@ -257,4 +272,8 @@ export function PrecioDelTallerModal({
       {avisoSalida.aviso}
     </Modal>
   );
+}
+
+function leerContexto(produccionId: string) {
+  return createClient().rpc(RPC_PRECIO_TALLER_CONTEXTO as never, { p_produccion_id: produccionId } as never) as unknown as PromiseLike<{ data: unknown; error: { message: string } | null }>;
 }

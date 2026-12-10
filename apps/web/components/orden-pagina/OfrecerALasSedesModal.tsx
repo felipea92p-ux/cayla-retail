@@ -100,7 +100,7 @@ export function OfrecerALasSedesModal({ datos, propuesta, reparto, onClose }: { 
         <ComboResponsable control={responsable} deshabilitado={cargando} compacto />
         <div className="pie-hoja-fijo">
           <div className="pie-acciones border-t border-sand pt-3">
-            <Boton type="button" onClick={onClose}>
+            <Boton type="button" onClick={onClose} disabled={cargando}>
               Cancelar
             </Boton>
             <Boton type="submit" peso="primario" cargando={cargando} textoCargando="Ofreciendo…" title={responsable.motivo ?? undefined} data-guia="prod-orden-ofrecer.confirmar">

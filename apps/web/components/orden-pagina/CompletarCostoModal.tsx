@@ -170,6 +170,7 @@ export function CompletarCostoModal({
       variante="hoja"
       tamano="mediana"
       onClose={onClose}
+      bloqueado={cargando}
       antesDeCerrar={avisoSalida.pedirAccion}
     >
       <form
@@ -254,7 +255,7 @@ export function CompletarCostoModal({
 
         <div className="pie-hoja-fijo">
           <div className="pie-acciones border-t border-sand pt-3">
-            <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)}>
+            <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)} disabled={cargando}>
               Cancelar
             </Boton>
             <Boton type="submit" peso="primario" cargando={cargando} textoCargando="Completando…" confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>

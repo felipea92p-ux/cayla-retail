@@ -575,7 +575,7 @@ export function MoverMercaderiaFormV2({
       </Boton>
     </form>
     {/* Fuera del formulario: el Enter y el «Guardar» de la hoja no suben hasta el envío del traslado. Al guardar, la hoja relee la página. */}
-    {precioDe && <PrecioDelTallerModal produccionId={precioDe} ubicacionId={origenId} ubicacionNombre={origenEtiqueta} onClose={() => setPrecioDe(null)} />}
+    {precioDe && <PrecioDelTallerModal produccionId={precioDe} ubicacionId={origenId} ubicacionNombre={origenEtiqueta} onClose={() => setPrecioDe(null)} refrescarAlCerrar />}
     </>
   );
 }

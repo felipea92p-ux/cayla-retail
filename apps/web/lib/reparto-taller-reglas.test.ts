@@ -7,8 +7,7 @@ import {
   propuestaDeReparto,
   repartirUnaTalla,
   type RepartoDelTaller,
-  type SedeDelReparto,
-} from "./reparto-taller-reglas";
+  type SedeDelReparto, estadoDeLaRespuesta } from "./reparto-taller-reglas";
 
 // Las ventas de noviembre por tienda, como en ADR-0730 (decisión 9): Trujillo 69 %, Arequipa 29 %, Lima 2 %.
 const sede = (sedeId: string, nombre: string, vendidas: number | null, oferta: SedeDelReparto["oferta"] = null): SedeDelReparto => ({ sedeId, nombre, vendidas, oferta });
@@ -118,5 +117,19 @@ describe("estadoDeLaOferta y leerRepartoDelTaller", () => {
     });
     expect(r?.variantes[0].libre).toBe(4);
     expect(r?.sedes[0]).toMatchObject({ vendidas: 12, oferta: { estado: "pedida", propuesta: 3, pedida: 2 } });
+  });
+});
+
+describe("el aviso de responder la oferta dice lo que quedó (/chaos 2026-12-10)", () => {
+  it("lo que pidió esta hoja", () => {
+    expect(estadoDeLaRespuesta("pedida", true)).toBe("como-se-pidio");
+    expect(estadoDeLaRespuesta("declinada", false)).toBe("como-se-pidio");
+  });
+  it("otra persona ya la había respondido distinto", () => {
+    expect(estadoDeLaRespuesta("declinada", true)).toBe("ya-respondida");
+    expect(estadoDeLaRespuesta("pedida", false)).toBe("ya-respondida");
+  });
+  it("sin estado en la respuesta, no inventa otra cosa", () => {
+    expect(estadoDeLaRespuesta(null, true)).toBe("como-se-pidio");
   });
 });

@@ -196,3 +196,9 @@ export function textoPedir(total: number): string {
 export function ofertasParaLaBase(p: Propuesta): { sede_id: string; lineas: { variante_id: string; cantidad: number }[] }[] {
   return p.sedes.map((s) => ({ sede_id: s.sedeId, lineas: s.lineas.map((l) => ({ variante_id: l.varianteId, cantidad: l.cantidad })) }));
 }
+
+/** Lo que la base dice que quedó, frente a lo que esta hoja pidió: «pedida» si se pidió, «declinada» si se dijo que no; lo otro es que ya estaba respondida. */
+export function estadoDeLaRespuesta(estado: string | null, pidio: boolean): "como-se-pidio" | "ya-respondida" {
+  if (estado === null) return "como-se-pidio";
+  return (pidio ? estado === "pedida" : estado === "declinada") ? "como-se-pidio" : "ya-respondida";
+}

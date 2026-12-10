@@ -13,7 +13,7 @@ import { Modal, campoEtiqueta } from "@/components/ui/Modal";
 import { traducirError } from "@/lib/error-escritura";
 import { faseTrasError } from "@/lib/intento-reglas";
 import { lineasDeModeloExistente, tablaDeModeloExistente } from "@/lib/orden-tabla-reglas";
-import { RPC_RESPONDER_OFERTA, textoPedir, type OfertaDeLaSede } from "@/lib/reparto-taller-reglas";
+import { RPC_RESPONDER_OFERTA, estadoDeLaRespuesta, textoPedir, type OfertaDeLaSede } from "@/lib/reparto-taller-reglas";
 import { firmar } from "@/lib/responsable-reglas";
 import { createClient } from "@/lib/supabase/client";
 import { useResponsable } from "@/lib/useResponsable";
@@ -61,7 +61,7 @@ export function ResponderOfertaModal({ oferta, sedeId, sedeNombre, onClose }: { 
     } finally {
       enVuelo.current = false;
     }
-    const { error } = resultado;
+    const { data, error } = resultado as { data: { estado?: string } | null; error: Parameters<typeof traducirError>[0] };
     responsable.despues(error);
     setCargando(null);
     if (error) {
@@ -69,7 +69,11 @@ export function ResponderOfertaModal({ oferta, sedeId, sedeNombre, onClose }: { 
       avisar.error(traducirError(error, paraPedir.length > 0 ? "pedir al Taller" : "responder al Taller"));
       return;
     }
-    if (paraPedir.length > 0) {
+    // El aviso dice lo que quedó en la base, no lo que se mandó: si otra persona ya la había respondido, la base devuelve SU respuesta (/chaos 2026-12-10).
+    const quedo = estadoDeLaRespuesta(data?.estado ?? null, paraPedir.length > 0);
+    if (quedo === "ya-respondida") {
+      avisar.aviso(`${oferta.referencia}: alguien de tu tienda ya la había respondido (${data?.estado === "pedida" ? "la pidió" : "dijo que no"}). No se cambió nada.`);
+    } else if (paraPedir.length > 0) {
       const n = paraPedir.reduce((a, l) => a + l.cantidad, 0);
       avisar.exito(`Pediste ${n} ${n === 1 ? "prenda" : "prendas"} al Taller`, { detalle: `${oferta.referencia}. Te llegan por Traslados cuando el Taller las mande.` });
     } else {
@@ -150,3 +154,4 @@ export function ResponderOfertaModal({ oferta, sedeId, sedeNombre, onClose }: { 
     </Modal>
   );
 }
+
