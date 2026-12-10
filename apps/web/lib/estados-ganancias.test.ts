@@ -280,6 +280,26 @@ describe("las cinco partes", () => {
     ]);
   });
 
+  it("lo que resta «Venta interna» va después de las sedes, para que sumen lo que quedó (ADR-0734, act. 4)", () => {
+    // CAYLA: 3,000 de Lima + 150 del Taller − 450 de la empresa − 25 del margen del Taller que Lima todavía no vende = 2,675.
+    const cayla = fila({ resultado: 2675 });
+    const tienda = fila({ unidad: "tienda", nombre: "Tienda Lima", ubicacionId: "u1", resultado: 3000 });
+    const taller = fila({ unidad: "taller", nombre: "Taller", ubicacionId: "u2", resultado: 150 });
+    const empresa = fila({ unidad: "empresa", nombre: "De la empresa", resultado: -450 });
+    const interna = fila({ unidad: "venta_interna", nombre: "Venta interna", ubicacionId: null, ventas: -600, resultado: -25 });
+    const quedo = partesDeGanancias({ ...params(cayla), datos: [cayla, tienda, taller, empresa, interna], veCadaSede: true }).find((x) => x.clave === "resultado")!;
+    expect(quedo.filas.at(-1)).toEqual({ nombre: "Venta interna", valor: -25 });
+    expect(quedo.filas.reduce((a, x) => a + x.valor, 0)).toBe(quedo.cifra);
+    expect(quedo.que).toContain("«Venta interna» quita el margen del Taller");
+    // Un mes en que Lima vende lo que recibió antes, «Venta interna» suma: la frase no puede decir que quita.
+    const cayla2 = fila({ resultado: 2730 });
+    const suma = fila({ unidad: "venta_interna", nombre: "Venta interna", ubicacionId: null, ventas: -100, resultado: 30 });
+    const quedo2 = partesDeGanancias({ ...params(cayla2), datos: [cayla2, tienda, taller, empresa, suma], veCadaSede: true }).find((x) => x.clave === "resultado")!;
+    expect(quedo2.filas.reduce((a, x) => a + x.valor, 0)).toBe(quedo2.cifra);
+    expect(quedo2.que).toContain("«Venta interna» suma el margen del Taller");
+    expect(quedo2.que).not.toContain("quita");
+  });
+
   it("una sede que estima sueldos separa lo pagado de lo estimado", () => {
     const f = fila({ planillaEstimada: 500, planillaNota: "Incluye lo que corresponde pagar hasta hoy." });
     const p = partesDeGanancias(params(f));
@@ -404,6 +424,14 @@ describe("lo que dice la pantalla", () => {
   it("lo que no vende no sale en rojo: es lo que costó", () => {
     const f = fila({ ventas: 0, costo: 0, fletes: 0, mermas: 0, resultado: -3300, unidad: "empresa" });
     expect(lecturaDeGanancias(f, null, OCT)).toMatchObject({ valor: -3300, mal: false, frase: "La empresa no vende: estos gastos los cubren las tiendas." });
+  });
+
+  it("el Taller les vende a las tiendas (ADR-0734): sin ventas en el período dice lo que costó; con ventas, cuánto le quedó", () => {
+    const sinVender = fila({ unidad: "taller", nombre: "Taller", ubicacionId: "tal", ventas: 0, costo: 0, fletes: 0, mermas: 0, resultado: -900 });
+    expect(lecturaDeGanancias(sinVender, null, OCT)).toMatchObject({ valor: -900, mal: false, frase: "Sin ventas a las tiendas en estas fechas: esto es lo que costó tenerlo abierto." });
+    const vendio = fila({ unidad: "taller", nombre: "Taller", ubicacionId: "tal", ventas: 2000, costo: 1500, fletes: 0, mermas: 0, resultado: 200 });
+    expect(lecturaDeGanancias(vendio, null, OCT).frase).toBe("Ganaste en octubre: te quedó el 10 % de lo que vendiste.");
+    expect(lecturaDeGanancias(vendio, null, OCT).frase).not.toMatch(/no vende/i);
   });
 
   it("el mes de hoy se compara a la misma fecha", () => {

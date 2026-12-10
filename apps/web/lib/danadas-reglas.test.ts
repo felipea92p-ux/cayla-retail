@@ -37,6 +37,7 @@ import {
   RPC_DANADAS_DEVOLVIBLES,
   RPC_DEVOLVER_DANADA,
   RPC_REPORTAR_DANADA,
+  partesDeLoQueTiene,
   tallasReportables,
   textoBotonReportar,
   textoDeLoQueTiene,
@@ -52,6 +53,16 @@ import {
   type TallaReportable,
   type TipoDano,
   VALORES_TIPO_DANO,
+  RPC_DEVOLVER_AL_TALLER,
+  PARAMETROS_RPC_DEVOLVER_AL_TALLER,
+  RPC_DANADAS_AL_TALLER,
+  leerDanadasAlTaller,
+  QUE_PASA_AL_DEVOLVER_AL_TALLER,
+  leerRespuestaVuelta,
+  tituloExitoVuelta,
+  detalleExitoVuelta,
+  TEXTO_VUELTA_YA_ESTABA,
+  vueltaPideReleer,
 } from "./danadas-reglas";
 import { BOTON_CONFIRMAR_DE_NUEVO } from "./bajada-reglas";
 import { sePuedeConfirmar } from "./guia-campos";
@@ -180,6 +191,14 @@ describe("el tipo de daño (ADR-0564)", () => {
     expect(textoDeLoQueTiene(null, null)).toBeNull();
     expect(textoOrigenDanada("reporte", "cerca del cuello", null, "mancha")).toBe("Reportada en la tienda: Mancha · cerca del cuello");
     expect(textoOrigenDanada("reporte", null, null, null)).toBe("Reportada en la tienda");
+  });
+
+  it("la regla es una sola: el tipo y la nota por separado, para que cada lista los una a su modo", () => {
+    expect(partesDeLoQueTiene("mancha", "cerca del cuello")).toEqual({ tipo: "Mancha", nota: "cerca del cuello" });
+    expect(partesDeLoQueTiene("mancha", "Mancha")).toEqual({ tipo: "Mancha", nota: null });
+    expect(partesDeLoQueTiene("otro", "Tela pellizcada")).toEqual({ tipo: null, nota: "Tela pellizcada" });
+    expect(partesDeLoQueTiene("otro", "  ")).toEqual({ tipo: "Otro", nota: null });
+    expect(partesDeLoQueTiene(null, null)).toEqual({ tipo: null, nota: null });
   });
 });
 
@@ -518,5 +537,75 @@ describe("devolver al proveedor lo que llegó dañado", () => {
     expect(quePasaAlDevolver("Textiles Andina")).toContain("queda como deuda de Textiles Andina");
     expect(tituloExitoDevolucion(1, "Textiles Andina")).toBe("Devuelta a Textiles Andina");
     expect(tituloExitoDevolucion(3, "Textiles Andina")).toBe("3 prendas devueltas a Textiles Andina");
+  });
+});
+
+// «Devolver al Taller» (ADR-0734, 3c): una prenda que llegó del Taller con precio y salió con una falla vuelve al Taller, y al recibirla se le
+// resta lo que cobró. Usa los mismos argumentos y la misma guía que «Devolver al proveedor».
+describe("devolver al Taller una falla", () => {
+  const MIGRACION_3C = readFileSync(
+    join(__dirname, "..", "..", "..", "supabase", "migrations", "20261205003000_falla_vuelve_al_taller.sql"),
+    "utf8",
+  ).replace(/--[^\n]*/g, "");
+  const HINTS_LISTA_VIEJA = ["danada_al_taller_no_existe", "danada_al_taller_ya_resuelta", "danada_al_taller_en_arreglo", "danada_al_taller_sin_venta", "danada_al_taller_no_alcanza"];
+
+  it("los nombres, los parámetros y los hints son los de la migración", () => {
+    const m = new RegExp(`create or replace function retail\\.${RPC_DEVOLVER_AL_TALLER}\\(([^)]*)\\)`).exec(MIGRACION_3C);
+    expect(m).not.toBeNull();
+    expect(m![1].split(",").map((p) => p.trim().split(/\s+/)[0])).toEqual([...PARAMETROS_RPC_DEVOLVER_AL_TALLER]);
+    expect(MIGRACION_3C).toContain(`create or replace function retail.${RPC_DANADAS_AL_TALLER}(p_ubicacion_id uuid)`);
+    for (const hint of [...HINTS_LISTA_VIEJA, "danada_al_taller_sin_modulo", "responsable_requerido"]) expect(MIGRACION_3C, hint).toContain(`'${hint}'`);
+    // La nota, hasta 200 letras en la base y en la pantalla (la guía es la de «Devolver al proveedor»).
+    expect(MIGRACION_3C).toContain(`char_length(v_nota) > ${MAX_TEXTO_DANADA}`);
+    // Los argumentos son los de «Devolver al proveedor»: si una de las dos firmas cambia, esto avisa.
+    expect(Object.keys(argumentosDeDevolucion("pd-1", "Costura abierta", "tok")).sort()).toEqual([...PARAMETROS_RPC_DEVOLVER_AL_TALLER].sort());
+    expect([...PARAMETROS_RPC_DEVOLVER_AL_TALLER]).toEqual([...PARAMETROS_RPC_DEVOLVER]);
+  });
+
+  it("lee qué prendas pueden volver y descarta lo raro (sin respuesta, ninguna: sin el botón)", () => {
+    const ids = leerDanadasAlTaller([{ id: "pd-1", taller_id: "tal-1", taller: "Taller" }, { id: "pd-2" }, { taller_id: "tal-1" }, "basura", null]);
+    expect([...ids]).toEqual(["pd-1"]);
+    expect(leerDanadasAlTaller(null).size).toBe(0);
+    expect(leerDanadasAlTaller({ id: "pd-1" }).size).toBe(0);
+  });
+
+  it("«Devuelta al Taller» es un desenlace que la base acepta y se dice en palabras de tienda", () => {
+    const check = /prendas_danadas_estado_check check \(estado = any \(array\[([^\]]*)\]/.exec(MIGRACION_3C);
+    expect(check).not.toBeNull();
+    expect(check![1]).toContain("'devuelta_taller'::text");
+    const r = textoErrorDeResolucion({ code: "P0001", message: "Esta prenda ya se resolvió como devuelta_taller" }, "x");
+    expect(r).toEqual({ mensaje: "Esta prenda ya se resolvió como «Devuelta al Taller». La lista se actualizó.", yaResuelta: true });
+  });
+
+  it("la respuesta: lo de toda RPC de Dañadas más el número de la caja", () => {
+    expect(leerRespuestaVuelta({ ya_registrada: false, id: "pd-1", unidades: 1, traslado_id: "t-1", numero: 57, taller: "Taller" })).toEqual({
+      ya_registrada: false,
+      id: "pd-1",
+      unidades: 1,
+      numero: 57,
+    });
+    expect(leerRespuestaVuelta({ ya_registrada: true, id: "pd-1", unidades: 2 })).toEqual({ ya_registrada: true, id: "pd-1", unidades: 2, numero: null });
+    expect(leerRespuestaVuelta({ ya_registrada: false, id: "pd-1", unidades: 1, numero: "57" })?.numero).toBeNull();
+    expect(leerRespuestaVuelta({ id: "pd-1" })).toBeNull();
+  });
+
+  it("lo que pasa, el aviso de éxito y el de «ya estaba», sin montos", () => {
+    expect(QUE_PASA_AL_DEVOLVER_AL_TALLER).toContain("«Falla»");
+    expect(QUE_PASA_AL_DEVOLVER_AL_TALLER).not.toMatch(/S\/|\d/);
+    expect(tituloExitoVuelta(1)).toBe("Va de vuelta al Taller");
+    expect(tituloExitoVuelta(3)).toBe("3 prendas van de vuelta al Taller");
+    // «Caja Nº 57»: como la muestra Traslados, donde se la busca.
+    expect(detalleExitoVuelta("Blusa Aurora", 57)).toBe("Blusa Aurora: va en la caja Nº 57, marcada «Falla», en Traslados");
+    expect(detalleExitoVuelta("Blusa Aurora", null)).toBe("Blusa Aurora: va en una caja marcada «Falla», en Traslados");
+    expect(TEXTO_VUELTA_YA_ESTABA).toContain("No se repitió");
+    // «Separar sin punto» (ADR-0716): lo nuevo no separa con «·».
+    for (const t of [QUE_PASA_AL_DEVOLVER_AL_TALLER, tituloExitoVuelta(3), detalleExitoVuelta("x", 57), TEXTO_VUELTA_YA_ESTABA]) expect(t).not.toContain("·");
+  });
+
+  it("relee la lista solo cuando el rechazo dice que quedó vieja", () => {
+    for (const hint of HINTS_LISTA_VIEJA) expect(vueltaPideReleer({ code: "P0001", message: "x", hint }), hint).toBe(true);
+    expect(vueltaPideReleer({ code: "42501", message: "Elige quién hace esta operación", hint: "responsable_requerido" })).toBe(false);
+    expect(vueltaPideReleer({ message: "Failed to fetch" })).toBe(false);
+    expect(vueltaPideReleer(null)).toBe(false);
   });
 });

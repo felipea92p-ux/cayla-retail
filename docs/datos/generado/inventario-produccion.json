@@ -1,6 +1,6 @@
 {
-  "leido_en": "2026-12-08T14:00:06.421655+00:00",
-  "funciones_en_produccion": 2334,
+  "leido_en": "2026-12-10T14:57:43.649996+00:00",
+  "funciones_en_produccion": 2415,
   "tablas": [
     {
       "esquema": "retail",
@@ -56,7 +56,7 @@
       "tabla": "actividad",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 13030,
+      "filas_estimadas": 13320,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -640,7 +640,7 @@
       "tabla": "ajustes_inventario_intentos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1059,
+      "filas_estimadas": 1071,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2101,7 +2101,7 @@
       "tabla": "bajada_piso_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5372,
+      "filas_estimadas": 5550,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2197,7 +2197,7 @@
       "tabla": "bajadas_en_mano",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 45,
+      "filas_estimadas": 47,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -2260,7 +2260,7 @@
       "tabla": "bajadas_piso",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1727,
+      "filas_estimadas": 1768,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -3692,7 +3692,7 @@
       "tabla": "caja_movimientos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 586,
+      "filas_estimadas": 605,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -3877,7 +3877,7 @@
       "tabla": "caja_traslados",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 111,
+      "filas_estimadas": 113,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -4036,7 +4036,7 @@
       "tabla": "cajas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 178,
+      "filas_estimadas": 181,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -10095,7 +10095,7 @@
       "tabla": "codigos_barras",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5396,
+      "filas_estimadas": 5478,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -10935,7 +10935,7 @@
       "tabla": "colores",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 261,
+      "filas_estimadas": 263,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -15517,7 +15517,7 @@
       "tabla": "comprobantes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4018,
+      "filas_estimadas": 4134,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -18188,7 +18188,7 @@
       "tabla": "costo_historial",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1666,
+      "filas_estimadas": 1801,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -18349,7 +18349,7 @@
         {
           "nombre": "costo_historial_origen_check",
           "clase": "regla",
-          "definicion": "CHECK ((origen = ANY (ARRAY['compra'::text, 'produccion'::text, 'reversion'::text])))"
+          "definicion": "CHECK ((origen = ANY (ARRAY['compra'::text, 'produccion'::text, 'reversion'::text, 'traslado'::text])))"
         },
         {
           "nombre": "costo_historial_pkey",
@@ -18396,6 +18396,289 @@
           "definicion": "CREATE UNIQUE INDEX costo_historial_revierte_una_vez ON retail.costo_historial USING btree (revierte_movimiento_id) WHERE (revierte_movimiento_id IS NOT NULL)"
         }
       ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "costo_taller_historial",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": "gen_random_uuid()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "orden",
+          "orden": 2,
+          "tipo": "bigint",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "variante_id",
+          "orden": 3,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "ubicacion_id",
+          "orden": 4,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "stock_previo",
+          "orden": 5,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo_anterior",
+          "orden": 6,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "cantidad_nueva",
+          "orden": 7,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo_unitario_nuevo",
+          "orden": 8,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo_resultante",
+          "orden": 9,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "origen",
+          "orden": 10,
+          "tipo": "text",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "movimiento_id",
+          "orden": 11,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "revierte_movimiento_id",
+          "orden": 12,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "usuario_id",
+          "orden": 13,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "created_at",
+          "orden": 14,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "now()",
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "costo_taller_historial_apertura_quieta",
+          "clase": "regla",
+          "definicion": "CHECK (((origen <> 'apertura'::text) OR ((cantidad_nueva = 0) AND (costo_unitario_nuevo = costo_anterior) AND (costo_resultante = costo_anterior))))"
+        },
+        {
+          "nombre": "costo_taller_historial_apertura_sin_movimiento",
+          "clase": "regla",
+          "definicion": "CHECK (((origen = 'apertura'::text) = (movimiento_id IS NULL)))"
+        },
+        {
+          "nombre": "costo_taller_historial_cantidad_nueva_check",
+          "clase": "regla",
+          "definicion": "CHECK ((cantidad_nueva >= 0))"
+        },
+        {
+          "nombre": "costo_taller_historial_costo_anterior_check",
+          "clase": "regla",
+          "definicion": "CHECK ((costo_anterior >= (0)::numeric))"
+        },
+        {
+          "nombre": "costo_taller_historial_costo_resultante_check",
+          "clase": "regla",
+          "definicion": "CHECK ((costo_resultante >= (0)::numeric))"
+        },
+        {
+          "nombre": "costo_taller_historial_costo_unitario_nuevo_check",
+          "clase": "regla",
+          "definicion": "CHECK ((costo_unitario_nuevo >= (0)::numeric))"
+        },
+        {
+          "nombre": "costo_taller_historial_entra_algo",
+          "clase": "regla",
+          "definicion": "CHECK (((origen = 'apertura'::text) OR (cantidad_nueva > 0)))"
+        },
+        {
+          "nombre": "costo_taller_historial_montos_finitos",
+          "clase": "regla",
+          "definicion": "CHECK (((abs(costo_anterior) < 'Infinity'::numeric) AND (abs(costo_unitario_nuevo) < 'Infinity'::numeric) AND (abs(costo_resultante) < 'Infinity'::numeric)))"
+        },
+        {
+          "nombre": "costo_taller_historial_movimiento_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (movimiento_id) REFERENCES retail.movimientos(id)"
+        },
+        {
+          "nombre": "costo_taller_historial_movimiento_id_key",
+          "clase": "único",
+          "definicion": "UNIQUE (movimiento_id)"
+        },
+        {
+          "nombre": "costo_taller_historial_origen_check",
+          "clase": "regla",
+          "definicion": "CHECK ((origen = ANY (ARRAY['apertura'::text, 'compra'::text, 'produccion'::text, 'traslado'::text, 'reversion'::text])))"
+        },
+        {
+          "nombre": "costo_taller_historial_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (id)"
+        },
+        {
+          "nombre": "costo_taller_historial_reversion_coherente",
+          "clase": "regla",
+          "definicion": "CHECK (((origen = 'reversion'::text) = (revierte_movimiento_id IS NOT NULL)))"
+        },
+        {
+          "nombre": "costo_taller_historial_revierte_movimiento_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (revierte_movimiento_id) REFERENCES retail.movimientos(id)"
+        },
+        {
+          "nombre": "costo_taller_historial_stock_previo_check",
+          "clase": "regla",
+          "definicion": "CHECK ((stock_previo >= 0))"
+        },
+        {
+          "nombre": "costo_taller_historial_ubicacion_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)"
+        },
+        {
+          "nombre": "costo_taller_historial_usuario_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (usuario_id) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "costo_taller_historial_variante_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "costo_taller_historial_movimiento_id_key",
+          "definicion": "CREATE UNIQUE INDEX costo_taller_historial_movimiento_id_key ON retail.costo_taller_historial USING btree (movimiento_id)"
+        },
+        {
+          "nombre": "costo_taller_historial_pkey",
+          "definicion": "CREATE UNIQUE INDEX costo_taller_historial_pkey ON retail.costo_taller_historial USING btree (id)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "costo_taller_hoy",
+      "tipo": "vista",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": false,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "variante_id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "ubicacion_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo",
+          "orden": 3,
+          "tipo": "numeric",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [],
+      "indices": [],
       "politicas": [],
       "definicion_vista": null
     },
@@ -18853,7 +19136,7 @@
       "tabla": "cuentas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 56,
+      "filas_estimadas": 61,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -20291,7 +20574,7 @@
       "tabla": "despacho_conteos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 325,
+      "filas_estimadas": 335,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -21487,7 +21770,7 @@
       "tabla": "despacho_recibidos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1574,
+      "filas_estimadas": 1702,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -21788,7 +22071,7 @@
       "tabla": "despacho_salidas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 259,
+      "filas_estimadas": 281,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -22184,7 +22467,7 @@
       "tabla": "despachos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 41,
+      "filas_estimadas": 42,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -22510,7 +22793,7 @@
       "tabla": "despachos_sin_aviso",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 24,
+      "filas_estimadas": 25,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -25084,6 +25367,185 @@
     },
     {
       "esquema": "retail",
+      "tabla": "fallas_del_taller",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": "gen_random_uuid()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "movimiento_entrada_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "unidad",
+          "orden": 3,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "estado",
+          "orden": 4,
+          "tipo": "text",
+          "acepta_vacio": false,
+          "por_defecto": "'en_cuarentena'::text",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "movimiento_salida_id",
+          "orden": 5,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "resuelto_por",
+          "orden": 6,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "resuelto_en",
+          "orden": 7,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "nota",
+          "orden": 8,
+          "tipo": "text",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "destino",
+          "orden": 9,
+          "tipo": "text",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "created_at",
+          "orden": 10,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "now()",
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "fallas_del_taller_baja_con_destino",
+          "clase": "regla",
+          "definicion": "CHECK (((estado = 'de_baja'::text) = (destino IS NOT NULL)))"
+        },
+        {
+          "nombre": "fallas_del_taller_destino_con_nota",
+          "clase": "regla",
+          "definicion": "CHECK (((destino IS NULL) OR (destino = ANY (ARRAY['remate'::text, 'kilo'::text])) OR (NULLIF(btrim(nota), ''::text) IS NOT NULL)))"
+        },
+        {
+          "nombre": "fallas_del_taller_destino_valido",
+          "clase": "regla",
+          "definicion": "CHECK ((destino = ANY (ARRAY['remate'::text, 'kilo'::text, 'donacion'::text, 'destruccion'::text])))"
+        },
+        {
+          "nombre": "fallas_del_taller_estado_check",
+          "clase": "regla",
+          "definicion": "CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'se_arreglo'::text, 'de_baja'::text])))"
+        },
+        {
+          "nombre": "fallas_del_taller_movimiento_entrada_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (movimiento_entrada_id) REFERENCES retail.movimientos(id)"
+        },
+        {
+          "nombre": "fallas_del_taller_movimiento_entrada_id_unidad_key",
+          "clase": "único",
+          "definicion": "UNIQUE (movimiento_entrada_id, unidad)"
+        },
+        {
+          "nombre": "fallas_del_taller_movimiento_salida_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (movimiento_salida_id) REFERENCES retail.movimientos(id)"
+        },
+        {
+          "nombre": "fallas_del_taller_nota_check",
+          "clase": "regla",
+          "definicion": "CHECK ((char_length(nota) <= 200))"
+        },
+        {
+          "nombre": "fallas_del_taller_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (id)"
+        },
+        {
+          "nombre": "fallas_del_taller_resuelta_coherente",
+          "clase": "regla",
+          "definicion": "CHECK ((((estado = 'en_cuarentena'::text) AND (movimiento_salida_id IS NULL) AND (resuelto_por IS NULL) AND (resuelto_en IS NULL) AND (nota IS NULL)) OR ((estado <> 'en_cuarentena'::text) AND (movimiento_salida_id IS NOT NULL) AND (resuelto_por IS NOT NULL) AND (resuelto_en IS NOT NULL))))"
+        },
+        {
+          "nombre": "fallas_del_taller_resuelto_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (resuelto_por) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "fallas_del_taller_unidad_check",
+          "clase": "regla",
+          "definicion": "CHECK ((unidad > 0))"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "fallas_del_taller_movimiento_entrada_id_unidad_key",
+          "definicion": "CREATE UNIQUE INDEX fallas_del_taller_movimiento_entrada_id_unidad_key ON retail.fallas_del_taller USING btree (movimiento_entrada_id, unidad)"
+        },
+        {
+          "nombre": "fallas_del_taller_pkey",
+          "definicion": "CREATE UNIQUE INDEX fallas_del_taller_pkey ON retail.fallas_del_taller USING btree (id)"
+        },
+        {
+          "nombre": "fallas_del_taller_salida_key",
+          "definicion": "CREATE UNIQUE INDEX fallas_del_taller_salida_key ON retail.fallas_del_taller USING btree (movimiento_salida_id) WHERE (movimiento_salida_id IS NOT NULL)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
       "tabla": "familias",
       "tipo": "tabla",
       "comentario": null,
@@ -25595,7 +26057,7 @@
       "tabla": "foto_recortes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 901,
+      "filas_estimadas": 911,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -25746,7 +26208,7 @@
       "tabla": "fotos_por_qr",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 6,
+      "filas_estimadas": 16,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -25901,7 +26363,7 @@
       "tabla": "fotos_por_qr_archivos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4,
+      "filas_estimadas": 7,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -27034,7 +27496,7 @@
       "tabla": "gastos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 783,
+      "filas_estimadas": 801,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -28700,7 +29162,7 @@
       "tabla": "guias_vistas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 349,
+      "filas_estimadas": 353,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -28767,7 +29229,7 @@
       "tabla": "historial_producto_cambios",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 13344,
+      "filas_estimadas": 13482,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -29531,7 +29993,7 @@
       "tabla": "impresiones",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 161,
+      "filas_estimadas": 178,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -30489,7 +30951,7 @@
       "tabla": "intentos_con_token",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5343,
+      "filas_estimadas": 5504,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -30866,7 +31328,7 @@
       "tabla": "invariantes_corridas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 890,
+      "filas_estimadas": 950,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -31241,7 +31703,7 @@
       "tabla": "lotes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 256,
+      "filas_estimadas": 262,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -31579,6 +32041,60 @@
           "condicion_escritura": "( SELECT retail.fn_puede_editar_catalogo() AS fn_puede_editar_catalogo)"
         }
       ],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "margen_en_costo_tienda",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "costo_historial_id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "margen",
+          "orden": 2,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "margen_en_costo_tienda_costo_historial_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (costo_historial_id) REFERENCES retail.costo_historial(id)"
+        },
+        {
+          "nombre": "margen_en_costo_tienda_finito",
+          "clase": "regla",
+          "definicion": "CHECK ((abs(margen) < 'Infinity'::numeric))"
+        },
+        {
+          "nombre": "margen_en_costo_tienda_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (costo_historial_id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "margen_en_costo_tienda_pkey",
+          "definicion": "CREATE UNIQUE INDEX margen_en_costo_tienda_pkey ON retail.margen_en_costo_tienda USING btree (costo_historial_id)"
+        }
+      ],
+      "politicas": [],
       "definicion_vista": null
     },
     {
@@ -32340,7 +32856,7 @@
       "tabla": "movimientos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 18281,
+      "filas_estimadas": 18849,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -32572,6 +33088,11 @@
           "nombre": "movimientos_conteo_item_fkey",
           "clase": "llave foránea",
           "definicion": "FOREIGN KEY (conteo_item_id) REFERENCES retail.conteo_items(id)"
+        },
+        {
+          "nombre": "movimientos_cuarentena_del_taller_solo_fallas",
+          "clase": "otro",
+          "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED"
         },
         {
           "nombre": "movimientos_devolucion_item_fkey",
@@ -33281,7 +33802,7 @@
       "tabla": "movimientos_internos_intentos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 833,
+      "filas_estimadas": 857,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -33352,6 +33873,271 @@
         {
           "nombre": "movimientos_internos_intentos_pkey",
           "definicion": "CREATE UNIQUE INDEX movimientos_internos_intentos_pkey ON retail.movimientos_internos_intentos USING btree (token_cliente)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "oferta_taller_lineas",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "oferta_id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "variante_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "propuesta",
+          "orden": 3,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "pedida",
+          "orden": 4,
+          "tipo": "integer",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "oferta_taller_lineas_hasta_lo_ofrecido",
+          "clase": "regla",
+          "definicion": "CHECK (((pedida IS NULL) OR (pedida <= propuesta)))"
+        },
+        {
+          "nombre": "oferta_taller_lineas_oferta_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (oferta_id) REFERENCES retail.ofertas_taller(id)"
+        },
+        {
+          "nombre": "oferta_taller_lineas_pedida_check",
+          "clase": "regla",
+          "definicion": "CHECK ((pedida >= 0))"
+        },
+        {
+          "nombre": "oferta_taller_lineas_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (oferta_id, variante_id)"
+        },
+        {
+          "nombre": "oferta_taller_lineas_propuesta_check",
+          "clase": "regla",
+          "definicion": "CHECK ((propuesta > 0))"
+        },
+        {
+          "nombre": "oferta_taller_lineas_variante_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "oferta_taller_lineas_pkey",
+          "definicion": "CREATE UNIQUE INDEX oferta_taller_lineas_pkey ON retail.oferta_taller_lineas USING btree (oferta_id, variante_id)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "ofertas_taller",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": "gen_random_uuid()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "taller_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "sede_id",
+          "orden": 3,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "producto_id",
+          "orden": 4,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "estado",
+          "orden": 5,
+          "tipo": "text",
+          "acepta_vacio": false,
+          "por_defecto": "'ofrecida'::text",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "ofrecida_por",
+          "orden": 6,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "ofrecida_en",
+          "orden": 7,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "now()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "cerrada_por",
+          "orden": 8,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "cerrada_en",
+          "orden": 9,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "grupo_id",
+          "orden": 10,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "token_cliente",
+          "orden": 11,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "ofertas_taller_cerrada_con_fecha",
+          "clase": "regla",
+          "definicion": "CHECK (((estado = 'ofrecida'::text) = (cerrada_en IS NULL)))"
+        },
+        {
+          "nombre": "ofertas_taller_cerrada_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (cerrada_por) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "ofertas_taller_estado_check",
+          "clase": "regla",
+          "definicion": "CHECK ((estado = ANY (ARRAY['ofrecida'::text, 'pedida'::text, 'declinada'::text, 'retirada'::text])))"
+        },
+        {
+          "nombre": "ofertas_taller_ofrecida_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (ofrecida_por) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "ofertas_taller_pedida_con_pedido",
+          "clase": "regla",
+          "definicion": "CHECK (((estado = 'pedida'::text) = (grupo_id IS NOT NULL)))"
+        },
+        {
+          "nombre": "ofertas_taller_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (id)"
+        },
+        {
+          "nombre": "ofertas_taller_producto_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (producto_id) REFERENCES retail.productos(id)"
+        },
+        {
+          "nombre": "ofertas_taller_sede_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (sede_id) REFERENCES retail.ubicaciones(id)"
+        },
+        {
+          "nombre": "ofertas_taller_taller_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (taller_id) REFERENCES retail.ubicaciones(id)"
+        },
+        {
+          "nombre": "ofertas_taller_token_cliente_key",
+          "clase": "único",
+          "definicion": "UNIQUE (token_cliente)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "ofertas_taller_pkey",
+          "definicion": "CREATE UNIQUE INDEX ofertas_taller_pkey ON retail.ofertas_taller USING btree (id)"
+        },
+        {
+          "nombre": "ofertas_taller_token_cliente_key",
+          "definicion": "CREATE UNIQUE INDEX ofertas_taller_token_cliente_key ON retail.ofertas_taller USING btree (token_cliente)"
+        },
+        {
+          "nombre": "ofertas_taller_una_sin_responder",
+          "definicion": "CREATE UNIQUE INDEX ofertas_taller_una_sin_responder ON retail.ofertas_taller USING btree (sede_id, producto_id) WHERE (estado = 'ofrecida'::text)"
         }
       ],
       "politicas": [],
@@ -41267,7 +42053,7 @@
       "tabla": "precio_propuestas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 196,
+      "filas_estimadas": 213,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -42100,6 +42886,208 @@
     },
     {
       "esquema": "retail",
+      "tabla": "precios_taller",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": "gen_random_uuid()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "producto_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "ubicacion_id",
+          "orden": 3,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "produccion_id",
+          "orden": 4,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "precio",
+          "orden": 5,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "sugerido",
+          "orden": 6,
+          "tipo": "numeric",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo_material",
+          "orden": 7,
+          "tipo": "numeric",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "gasto_fijo",
+          "orden": 8,
+          "tipo": "numeric",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "margen_pct",
+          "orden": 9,
+          "tipo": "numeric",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "motivo",
+          "orden": 10,
+          "tipo": "text",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "fijado_por",
+          "orden": 11,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "token_cliente",
+          "orden": 12,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "created_at",
+          "orden": 13,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "now()",
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "precios_taller_costo_material_check",
+          "clase": "regla",
+          "definicion": "CHECK (((costo_material IS NULL) OR (costo_material >= (0)::numeric)))"
+        },
+        {
+          "nombre": "precios_taller_fijado_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (fijado_por) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "precios_taller_gasto_fijo_check",
+          "clase": "regla",
+          "definicion": "CHECK (((gasto_fijo IS NULL) OR (gasto_fijo >= (0)::numeric)))"
+        },
+        {
+          "nombre": "precios_taller_margen_pct_check",
+          "clase": "regla",
+          "definicion": "CHECK (((margen_pct IS NULL) OR ((margen_pct >= (0)::numeric) AND (margen_pct < (100)::numeric))))"
+        },
+        {
+          "nombre": "precios_taller_motivo_check",
+          "clase": "regla",
+          "definicion": "CHECK (((motivo IS NULL) OR ((char_length(btrim(motivo)) >= 1) AND (char_length(btrim(motivo)) <= 300))))"
+        },
+        {
+          "nombre": "precios_taller_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (id)"
+        },
+        {
+          "nombre": "precios_taller_precio_check",
+          "clase": "regla",
+          "definicion": "CHECK (((precio > (0)::numeric) AND (precio < (100000)::numeric)))"
+        },
+        {
+          "nombre": "precios_taller_produccion_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (produccion_id) REFERENCES retail.producciones(id)"
+        },
+        {
+          "nombre": "precios_taller_producto_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (producto_id) REFERENCES retail.productos(id)"
+        },
+        {
+          "nombre": "precios_taller_sugerido_check",
+          "clase": "regla",
+          "definicion": "CHECK (((sugerido IS NULL) OR (sugerido > (0)::numeric)))"
+        },
+        {
+          "nombre": "precios_taller_token_cliente_key",
+          "clase": "único",
+          "definicion": "UNIQUE (token_cliente)"
+        },
+        {
+          "nombre": "precios_taller_ubicacion_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "precios_taller_pkey",
+          "definicion": "CREATE UNIQUE INDEX precios_taller_pkey ON retail.precios_taller USING btree (id)"
+        },
+        {
+          "nombre": "precios_taller_token_cliente_key",
+          "definicion": "CREATE UNIQUE INDEX precios_taller_token_cliente_key ON retail.precios_taller USING btree (token_cliente)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
       "tabla": "preferencias_colaborador",
       "tipo": "tabla",
       "comentario": null,
@@ -42421,6 +43409,15 @@
           "por_defecto": null,
           "generada": false,
           "comentario": null
+        },
+        {
+          "nombre": "vuelta_item_id",
+          "orden": 29,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
         }
       ],
       "candados": [
@@ -42497,7 +43494,7 @@
         {
           "nombre": "prendas_danadas_estado_check",
           "clase": "regla",
-          "definicion": "CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'liquidada'::text, 'se_boto'::text, 'donada'::text, 'devuelta_proveedor'::text, 'se_arreglo'::text, 'no_estaba_danada'::text])))"
+          "definicion": "CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'liquidada'::text, 'se_boto'::text, 'donada'::text, 'devuelta_proveedor'::text, 'se_arreglo'::text, 'no_estaba_danada'::text, 'devuelta_taller'::text])))"
         },
         {
           "nombre": "prendas_danadas_motivo_reporte_valido",
@@ -42550,6 +43547,11 @@
           "definicion": "CHECK ((((en_arreglo_desde IS NULL) = (ruta_arreglo IS NULL)) AND ((ruta_arreglo IS NULL) OR (ruta_arreglo = ANY (ARRAY['cerca'::text, 'taller'::text])))))"
         },
         {
+          "nombre": "prendas_danadas_taller_coherente",
+          "clase": "regla",
+          "definicion": "CHECK (((estado = 'devuelta_taller'::text) = (vuelta_item_id IS NOT NULL)))"
+        },
+        {
           "nombre": "prendas_danadas_tipo_dano_valido",
           "clase": "regla",
           "definicion": "CHECK (((tipo_dano IS NULL) OR (tipo_dano = ANY (ARRAY['mancha'::text, 'descosido'::text, 'boton_cierre'::text, 'rotura'::text, 'otro'::text]))))"
@@ -42568,6 +43570,11 @@
           "nombre": "prendas_danadas_variante_id_fkey",
           "clase": "llave foránea",
           "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id)"
+        },
+        {
+          "nombre": "prendas_danadas_vuelta_item_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (vuelta_item_id) REFERENCES retail.transferencia_items(id)"
         }
       ],
       "indices": [
@@ -42586,6 +43593,10 @@
         {
           "nombre": "prendas_danadas_pkey",
           "definicion": "CREATE UNIQUE INDEX prendas_danadas_pkey ON retail.prendas_danadas USING btree (id)"
+        },
+        {
+          "nombre": "prendas_danadas_vuelta_item_key",
+          "definicion": "CREATE UNIQUE INDEX prendas_danadas_vuelta_item_key ON retail.prendas_danadas USING btree (vuelta_item_id) WHERE (vuelta_item_id IS NOT NULL)"
         }
       ],
       "politicas": [
@@ -43023,7 +44034,7 @@
       "tabla": "prendas_por_regularizar",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1658,
+      "filas_estimadas": 1664,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -44182,6 +45193,216 @@
         {
           "nombre": "produccion_cambios_restaura_id_key",
           "definicion": "CREATE UNIQUE INDEX produccion_cambios_restaura_id_key ON retail.produccion_cambios USING btree (restaura_id)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "produccion_costo_estimado",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": "gen_random_uuid()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "produccion_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo_por_prenda",
+          "orden": 3,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "base",
+          "orden": 4,
+          "tipo": "text",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "ordenes",
+          "orden": 5,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "prendas",
+          "orden": 6,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "buenas",
+          "orden": 7,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "estimado_por",
+          "orden": 8,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "estimado_en",
+          "orden": 9,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "clock_timestamp()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "completado_en",
+          "orden": 10,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "completado_por",
+          "orden": 11,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo_real_por_prenda",
+          "orden": 12,
+          "tipo": "numeric",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "diferencia",
+          "orden": 13,
+          "tipo": "numeric",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "revertido_en",
+          "orden": 14,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "revertido_por",
+          "orden": 15,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "costo_estimado_base",
+          "clase": "regla",
+          "definicion": "CHECK ((base = ANY (ARRAY['modelo'::text, 'categoria'::text, 'taller'::text])))"
+        },
+        {
+          "nombre": "costo_estimado_completado_entero",
+          "clase": "regla",
+          "definicion": "CHECK ((((completado_en IS NULL) = (completado_por IS NULL)) AND ((completado_en IS NULL) = (costo_real_por_prenda IS NULL)) AND ((completado_en IS NULL) = (diferencia IS NULL))))"
+        },
+        {
+          "nombre": "costo_estimado_con_respaldo",
+          "clase": "regla",
+          "definicion": "CHECK (((ordenes > 0) AND (prendas > 0) AND (buenas > 0)))"
+        },
+        {
+          "nombre": "costo_estimado_positivo",
+          "clase": "regla",
+          "definicion": "CHECK ((costo_por_prenda > (0)::numeric))"
+        },
+        {
+          "nombre": "costo_estimado_un_solo_final",
+          "clase": "regla",
+          "definicion": "CHECK (((completado_en IS NULL) OR (revertido_en IS NULL)))"
+        },
+        {
+          "nombre": "produccion_costo_estimado_completado_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (completado_por) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "produccion_costo_estimado_estimado_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (estimado_por) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "produccion_costo_estimado_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (id)"
+        },
+        {
+          "nombre": "produccion_costo_estimado_produccion_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (produccion_id) REFERENCES retail.producciones(id)"
+        },
+        {
+          "nombre": "produccion_costo_estimado_revertido_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (revertido_por) REFERENCES personas(id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "produccion_costo_estimado_pkey",
+          "definicion": "CREATE UNIQUE INDEX produccion_costo_estimado_pkey ON retail.produccion_costo_estimado USING btree (id)"
+        },
+        {
+          "nombre": "produccion_costo_estimado_uno_vivo",
+          "definicion": "CREATE UNIQUE INDEX produccion_costo_estimado_uno_vivo ON retail.produccion_costo_estimado USING btree (produccion_id) WHERE (revertido_en IS NULL)"
         }
       ],
       "politicas": [],
@@ -46623,7 +47844,7 @@
       "tabla": "producto_fotos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1895,
+      "filas_estimadas": 1904,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -46884,7 +48105,7 @@
       "tabla": "producto_origen",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 808,
+      "filas_estimadas": 816,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -47209,7 +48430,7 @@
       "tabla": "productos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 809,
+      "filas_estimadas": 817,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -50107,7 +51328,7 @@
       "tabla": "rendimiento_corridas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 591,
+      "filas_estimadas": 640,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -50206,7 +51427,7 @@
       "tabla": "rendimiento_estado",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 1126,
+      "filas_estimadas": 1124,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -50331,7 +51552,7 @@
       "tabla": "rendimiento_fotos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 60453,
+      "filas_estimadas": 65116,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -54572,7 +55793,7 @@
       "tabla": "stock",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 8404,
+      "filas_estimadas": 8584,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -54694,7 +55915,7 @@
       "tabla": "stock_dueno",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 128,
+      "filas_estimadas": 137,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -55109,6 +56330,111 @@
           "condicion_escritura": "( SELECT retail.fn_puede_editar_catalogo() AS fn_puede_editar_catalogo)"
         }
       ],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "taller_parametros",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 1,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "ubicacion_id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "prendas_mes_normal",
+          "orden": 2,
+          "tipo": "integer",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "margen_pct",
+          "orden": 3,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": "10",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "proveedor_alias_id",
+          "orden": 4,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "actualizado_por",
+          "orden": 5,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "actualizado_en",
+          "orden": 6,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "now()",
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "taller_parametros_actualizado_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (actualizado_por) REFERENCES personas(id)"
+        },
+        {
+          "nombre": "taller_parametros_margen_pct_check",
+          "clase": "regla",
+          "definicion": "CHECK (((margen_pct >= (0)::numeric) AND (margen_pct < (100)::numeric)))"
+        },
+        {
+          "nombre": "taller_parametros_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (ubicacion_id)"
+        },
+        {
+          "nombre": "taller_parametros_prendas_mes_normal_check",
+          "clase": "regla",
+          "definicion": "CHECK (((prendas_mes_normal IS NULL) OR ((prendas_mes_normal >= 1) AND (prendas_mes_normal <= 100000))))"
+        },
+        {
+          "nombre": "taller_parametros_proveedor_alias_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (proveedor_alias_id) REFERENCES retail.proveedores(id)"
+        },
+        {
+          "nombre": "taller_parametros_ubicacion_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "taller_parametros_pkey",
+          "definicion": "CREATE UNIQUE INDEX taller_parametros_pkey ON retail.taller_parametros USING btree (ubicacion_id)"
+        }
+      ],
+      "politicas": [],
       "definicion_vista": null
     },
     {
@@ -55799,7 +57125,7 @@
       "tabla": "tickets_compartidos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5,
+      "filas_estimadas": 6,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -56384,7 +57710,7 @@
       "tabla": "trafico_web",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 9210,
+      "filas_estimadas": 9760,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -56607,6 +57933,11 @@
       ],
       "candados": [
         {
+          "nombre": "caja_al_taller_con_su_vuelta",
+          "clase": "otro",
+          "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED"
+        },
+        {
           "nombre": "transferencia_items_cantidad_check",
           "clase": "regla",
           "definicion": "CHECK ((cantidad > 0))"
@@ -56661,6 +57992,83 @@
           "condicion_escritura": null
         }
       ],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "transferencia_items_taller",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "transferencia_item_id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "precio_taller_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo_real",
+          "orden": 3,
+          "tipo": "numeric",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "created_at",
+          "orden": 4,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "now()",
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "transferencia_items_taller_costo_real_check",
+          "clase": "regla",
+          "definicion": "CHECK (((costo_real IS NULL) OR (costo_real >= (0)::numeric)))"
+        },
+        {
+          "nombre": "transferencia_items_taller_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (transferencia_item_id)"
+        },
+        {
+          "nombre": "transferencia_items_taller_precio_taller_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (precio_taller_id) REFERENCES retail.precios_taller(id)"
+        },
+        {
+          "nombre": "transferencia_items_taller_transferencia_item_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (transferencia_item_id) REFERENCES retail.transferencia_items(id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "transferencia_items_taller_pkey",
+          "definicion": "CREATE UNIQUE INDEX transferencia_items_taller_pkey ON retail.transferencia_items_taller USING btree (transferencia_item_id)"
+        }
+      ],
+      "politicas": [],
       "definicion_vista": null
     },
     {
@@ -58391,7 +59799,7 @@
       "tabla": "variantes",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 5329,
+      "filas_estimadas": 5411,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58606,7 +60014,7 @@
       "tabla": "variantes_nacidas_al_recibir",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 979,
+      "filas_estimadas": 1050,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -58804,7 +60212,7 @@
       "tabla": "venta_items",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 6452,
+      "filas_estimadas": 6652,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -59162,7 +60570,7 @@
       "tabla": "venta_pagos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4124,
+      "filas_estimadas": 4242,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -59449,7 +60857,7 @@
       "tabla": "ventas",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 4003,
+      "filas_estimadas": 4119,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -60286,7 +61694,7 @@
       "tabla": "vitrina_productos",
       "tipo": "tabla",
       "comentario": null,
-      "filas_estimadas": 739,
+      "filas_estimadas": 747,
       "rls_activo": true,
       "rls_forzado": false,
       "columnas": [
@@ -60441,6 +61849,148 @@
         {
           "nombre": "vitrina_productos_pkey",
           "definicion": "CREATE UNIQUE INDEX vitrina_productos_pkey ON retail.vitrina_productos USING btree (producto_id)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "vueltas_al_taller",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "transferencia_item_id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "orden",
+          "orden": 2,
+          "tipo": "smallint",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "entrada_id",
+          "orden": 3,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "cantidad",
+          "orden": 4,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "costo_tienda",
+          "orden": 5,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "created_at",
+          "orden": 6,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "now()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "motivo",
+          "orden": 7,
+          "tipo": "text",
+          "acepta_vacio": false,
+          "por_defecto": "'falla'::text",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "a_prueba",
+          "orden": 8,
+          "tipo": "integer",
+          "acepta_vacio": false,
+          "por_defecto": "0",
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "vueltas_al_taller_a_prueba_check",
+          "clase": "regla",
+          "definicion": "CHECK (((a_prueba >= 0) AND (a_prueba <= cantidad)))"
+        },
+        {
+          "nombre": "vueltas_al_taller_cantidad_check",
+          "clase": "regla",
+          "definicion": "CHECK ((cantidad > 0))"
+        },
+        {
+          "nombre": "vueltas_al_taller_costo_tienda_check",
+          "clase": "regla",
+          "definicion": "CHECK ((costo_tienda >= (0)::numeric))"
+        },
+        {
+          "nombre": "vueltas_al_taller_entrada_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (entrada_id) REFERENCES retail.movimientos(id)"
+        },
+        {
+          "nombre": "vueltas_al_taller_motivo_check",
+          "clase": "regla",
+          "definicion": "CHECK ((motivo = ANY (ARRAY['falla'::text, 'devolucion'::text])))"
+        },
+        {
+          "nombre": "vueltas_al_taller_orden_check",
+          "clase": "regla",
+          "definicion": "CHECK ((orden > 0))"
+        },
+        {
+          "nombre": "vueltas_al_taller_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (transferencia_item_id, orden)"
+        },
+        {
+          "nombre": "vueltas_al_taller_transferencia_item_id_entrada_id_key",
+          "clase": "único",
+          "definicion": "UNIQUE (transferencia_item_id, entrada_id)"
+        },
+        {
+          "nombre": "vueltas_al_taller_transferencia_item_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (transferencia_item_id) REFERENCES retail.transferencia_items(id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "vueltas_al_taller_pkey",
+          "definicion": "CREATE UNIQUE INDEX vueltas_al_taller_pkey ON retail.vueltas_al_taller USING btree (transferencia_item_id, orden)"
+        },
+        {
+          "nombre": "vueltas_al_taller_transferencia_item_id_entrada_id_key",
+          "definicion": "CREATE UNIQUE INDEX vueltas_al_taller_transferencia_item_id_entrada_id_key ON retail.vueltas_al_taller USING btree (transferencia_item_id, entrada_id)"
         }
       ],
       "politicas": [],

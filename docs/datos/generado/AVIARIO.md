@@ -4,7 +4,7 @@
 > Para darle pájaro a una tabla se edita `scripts/datos/aviario.mjs`. Para apuntarte a un
 > pájaro, `docs/datos/07-GOBIERNO.md` §1: el pájaro es el puesto, quién lo lleva se dice allá.
 >
-> **Origen:** volcado de producción (`retail_columnas.json`) · **Tablas y vistas:** 374 · **Sin pájaro:** 0
+> **Origen:** volcado de producción (`retail_columnas.json`) · **Tablas y vistas:** 385 · **Sin pájaro:** 0
 
 ## Por pájaro
 
@@ -14,12 +14,12 @@
 | 02 | **Loro** | Catálogo y vocabulario | `campana_disenos` · `campana_regla_categorias` · `campana_regla_cesiones` · `campana_regla_historial` · `campana_regla_insignias` · `campana_regla_productos` · `campana_regla_sedes` · `campana_regla_variantes` · `campana_reglas` · `campana_sedes` · `campana_web_disenos` · `campana_web_previas` · `catalogo_version` · `categoria_patrones` · `categoria_tallas` · `categoria_tejidos` · `categorias` · `codigos_barras` · `codigos_correlativos` · `colores` · `empresa_sedes` · `empresas` · `etiqueta_categorias` · `etiquetas` · `familias` · `foto_recortes` · `historial_producto_cambios` · `marca_proveedores` · `marcas` · `patrones` · `precio_propuestas` · `precios_sede` · `precios_sede_prenda` · `precios_sede_variante` · `producto_color_temporadas` · `producto_fotos` · `producto_fusiones` · `producto_origen` · `producto_rasgos` · `productos` · `rasgos_de_precio` · `rebaja_cajones` · `reglas_de_precio` · `tallas` · `tejidos` · `temporada_fechas` · `temporadas` · `variante_etiquetas` · `variantes` · `vitrina_largos_tipicos` · `vitrina_look_piezas` · `vitrina_looks` · `vitrina_productos` |
 | 03 | **Tucán** | Taxonomía universal | *sin tablas hoy* |
 | 04 | **Golondrina** | Importación de catálogo | *sin tablas hoy* |
-| 05 | **Halcón** | Inventario y movimientos | `ajustes_inventario_intentos` · `bajada_piso_items` · `bajadas_en_mano` · `bajadas_piso` · `barrido_piso_hallazgos` · `barrido_piso_lecturas` · `barrido_piso_resueltos` · `barridos_piso` · `capacidad_piso` · `categoria_grupo_mix` · `costo_correcciones` · `costo_historial` · `cuadre_piso_items` · `cuadres_piso` · `despacho_cierres` · `despacho_conteos` · `despacho_items` · `despacho_observaciones` · `despacho_pendientes` · `despacho_recibidos` · `despacho_salidas` · `despacho_separaciones` · `despachos` · `despachos_sin_aviso` · `envio_extras` · `envio_traslados` · `envios` · `espacio_piso` · `fotos_por_qr` · `fotos_por_qr_archivos` · `frescura_decisiones` · `frescura_vara_cayla` · `grupos_mix` · `lotes` · `movimientos` · `movimientos_internos_intentos` · `parametros_analisis` · `prendas_danadas` · `prendas_danadas_fotos` · `prendas_para_enviar` · `prendas_para_enviar_salidas` · `stock` · `stock_dueno` · `sububicaciones` · `transferencia_items` · `transferencia_recepciones` · `transferencias` · `traslado_sobrantes` · `variantes_nacidas_al_recibir` |
+| 05 | **Halcón** | Inventario y movimientos | `ajustes_inventario_intentos` · `bajada_piso_items` · `bajadas_en_mano` · `bajadas_piso` · `barrido_piso_hallazgos` · `barrido_piso_lecturas` · `barrido_piso_resueltos` · `barridos_piso` · `capacidad_piso` · `categoria_grupo_mix` · `costo_correcciones` · `costo_historial` · `cuadre_piso_items` · `cuadres_piso` · `despacho_cierres` · `despacho_conteos` · `despacho_items` · `despacho_observaciones` · `despacho_pendientes` · `despacho_recibidos` · `despacho_salidas` · `despacho_separaciones` · `despachos` · `despachos_sin_aviso` · `envio_extras` · `envio_traslados` · `envios` · `espacio_piso` · `fotos_por_qr` · `fotos_por_qr_archivos` · `frescura_decisiones` · `frescura_vara_cayla` · `grupos_mix` · `lotes` · `margen_en_costo_tienda` · `movimientos` · `movimientos_internos_intentos` · `parametros_analisis` · `prendas_danadas` · `prendas_danadas_fotos` · `prendas_para_enviar` · `prendas_para_enviar_salidas` · `stock` · `stock_dueno` · `sububicaciones` · `transferencia_items` · `transferencia_items_taller` · `transferencia_recepciones` · `transferencias` · `traslado_sobrantes` · `variantes_nacidas_al_recibir` · `vueltas_al_taller` |
 | 06 | **Lechuza** | Conteo y censo físico | `conteo_items` · `conteos` |
 | 07 | **Colibrí** | Ventas y caja | `apartados` · `apartados_opciones` · `avisos_bandeja` · `avisos_tienda` · `caja_movimientos` · `caja_traslados` · `cajas` · `cambio_notas` · `cambio_salidas` · `cambios` · `campana_efecto_caja` · `canales_venta` · `cierres_cola_arranque` · `clientas` · `clientas_fusiones` · `club_aniversario_escala` · `club_avisos_enviados` · `club_avisos_textos_sede` · `club_canjes` · `club_cupon_intentos` · `club_cupones` · `club_etiquetas` · `club_intentos_registro` · `club_invitaciones` · `club_permisos` · `club_puntos_config` · `club_puntos_movimientos` · `club_puntos_saldos` · `club_textos` · `codigos_descuento` · `cola_arranque_plazo` · `configuracion_historial` · `configuracion_tienda_web` · `cuentas_web` · `cuentas_web_cambios_correo` · `cuentas_web_intentos_clave` · `cuentas_web_pendientes` · `cuentas_web_vinculos_google` · `cuentas_web_visitas` · `devolucion_items` · `devoluciones` · `esperas_web` · `favoritos_web` · `feriados_nacionales` · `hojas_reclamacion` · `hojas_reclamacion_intentos` · `impresiones` · `intentos_con_token` · `look_web_piezas` · `looks_web` · `metas_persona_ajustes` · `padron_lecturas` · `parametros_liquidacion` · `pedido_web_lineas` · `pedido_web_pagos` · `pedido_web_prorrogas` · `pedidos_no_atendidos` · `pedidos_web` · `pedidos_web_push_aparatos` · `pedidos_web_push_envios` · `piezas_liquidacion` · `piezas_liquidacion_etiquetas` · `prendas_por_regularizar` · `prendas_por_regularizar_correcciones` · `recomendaciones_web` · `separacion_abonos` · `separacion_aplazamientos` · `separacion_avisos` · `separacion_correlativos` · `separacion_ediciones` · `separacion_items` · `separacion_items_retirados` · `separacion_ofertas_grupo` · `separacion_pagos` · `separacion_pedidos` · `separaciones` · `tickets_compartidos` · `tienda_push_envios` · `tienda_push_suscripciones` · `trafico_web` · `ubicacion_cierres_web` · `ubicacion_datos_web` · `ubicacion_horario_web` · `ubicacion_metas_dia` · `ubicacion_metas_fecha` · `ubicacion_metas_mes` · `venta_anulacion_items` · `venta_items` · `venta_items_costo_respaldo` · `venta_pagos` · `venta_pagos_correcciones` · `ventas` |
 | 08 | **Cuervo** | Facturación SUNAT | `comprobante_anticipos` · `comprobantes` · `configuracion_empresa` · `proformas` · `respaldo_b001_f001_renumeradas_20261007` · `respaldo_b002_renumeradas_20261002` · `series_comprobantes` · `ubicacion_datos_fiscales` |
 | 09 | **Pelícano** | Compras y proveedores | `compra_adjuntos` · `compra_bolsas` · `compra_cierres` · `compra_cierres_reabiertos` · `compra_correcciones` · `compra_gasto_correcciones` · `compra_gastos` · `compra_item_cierres` · `compra_item_destinos` · `compra_item_recibido_antes` · `compra_item_reparto_resumen` · `compra_items` · `compra_items_resumen` · `compra_notas_credito` · `compra_notas_proveedor` · `compra_notas_proveedor_documentos` · `compra_pagos` · `compra_papel_llegadas` · `compra_papeles` · `compra_parte_por_tienda` · `compra_reasignaciones` · `compra_rondas` · `compradores_de_tienda` · `compras` · `compras_resumen` · `despacho_diferencias` · `despacho_diferencias_vigentes` · `documentos_anulados` · `fondo_plata_anotada` · `orden_compra_items` · `orden_compra_versiones` · `ordenes_compra` · `pedidos_campana` · `pedidos_campana_lineas` · `plan_compra_calendario` · `planes_compra` · `planes_compra_lineas` · `planes_compra_lineas_historial` · `planes_compra_pagos` · `planes_compra_paso_2` · `planes_compra_reparto` · `planes_compra_versiones` · `proveedor_creditos` · `proveedor_deuda_resoluciones` · `proveedores` · `proveedores_cambios_bancarios` · `ventas_historicas` |
-| 10 | **Gallito** | Producción del Taller | `avio_clases` · `comprobantes_produccion` · `comprobantes_produccion_cierres` · `comprobantes_produccion_items` · `comprobantes_produccion_pagos` · `comprobantes_produccion_recepciones` · `cotizaciones_maquila` · `insumo_lote_cambios` · `insumo_lotes` · `insumos` · `materiales` · `movimientos_insumo` · `orden_insumo_cierres` · `orden_insumo_items` · `orden_insumo_recepciones` · `orden_insumo_versiones` · `ordenes_insumo` · `procesos_produccion` · `produccion_avances` · `produccion_cambios` · `produccion_etapas_historial` · `produccion_fallas` · `produccion_fase_marcas` · `produccion_fases` · `produccion_insumos` · `produccion_lineas` · `produccion_salida_lineas` · `produccion_salidas` · `produccion_segundas_destinos` · `produccion_vuelta_cobros` · `produccion_vuelta_lineas` · `produccion_vueltas` · `producciones` · `producto_avios` · `producto_consumo_medido` · `producto_consumos` · `producto_procesos` · `producto_taller` · `proveedor_tarifas` · `proveedores_produccion` · `v_insumo_saldos` |
+| 10 | **Gallito** | Producción del Taller | `avio_clases` · `comprobantes_produccion` · `comprobantes_produccion_cierres` · `comprobantes_produccion_items` · `comprobantes_produccion_pagos` · `comprobantes_produccion_recepciones` · `costo_taller_historial` · `costo_taller_hoy` · `cotizaciones_maquila` · `fallas_del_taller` · `insumo_lote_cambios` · `insumo_lotes` · `insumos` · `materiales` · `movimientos_insumo` · `oferta_taller_lineas` · `ofertas_taller` · `orden_insumo_cierres` · `orden_insumo_items` · `orden_insumo_recepciones` · `orden_insumo_versiones` · `ordenes_insumo` · `precios_taller` · `procesos_produccion` · `produccion_avances` · `produccion_cambios` · `produccion_costo_estimado` · `produccion_etapas_historial` · `produccion_fallas` · `produccion_fase_marcas` · `produccion_fases` · `produccion_insumos` · `produccion_lineas` · `produccion_salida_lineas` · `produccion_salidas` · `produccion_segundas_destinos` · `produccion_vuelta_cobros` · `produccion_vuelta_lineas` · `produccion_vueltas` · `producciones` · `producto_avios` · `producto_consumo_medido` · `producto_consumos` · `producto_procesos` · `producto_taller` · `proveedor_tarifas` · `proveedores_produccion` · `taller_parametros` · `v_insumo_saldos` |
 | 11 | **Garza** | Finanzas operativas | `banco_cargas` · `banco_cortes` · `banco_lineas` · `categorias_gasto` · `cobros_resellados` · `conciliaciones` · `cuentas_asignadas` · `cuentas_dinero` · `dinero_revisados` · `egresos_no_gasto` · `gasto_correcciones` · `gasto_papeles_tardios` · `gasto_reparto_aliadas` · `gasto_reparto_claure` · `gasto_viaje_fotos` · `gastos` · `gastos_fijos` · `gastos_fijos_descartados` · `gastos_fijos_ficha` · `gastos_fijos_ficha_cambios` · `gastos_legado_2026_09` · `gastos_no_emiten` · `gastos_viaje` · `gastos_viaje_ordenes` · `medios_de_cobro` · `movimientos_dinero` · `parametros_finanzas` · `planilla_cuentas` · `planilla_pagos_concepto` · `planilla_por_sede` · `planilla_salidas` · `pos_abonos_estimados` · `pos_abonos_lotes` · `pos_abonos_pagos` · `pos_maquinas` · `pos_maquinas_sedes` · `pos_tarifas` · `presupuestos` · `rendicion_fondo_items` · `rendiciones_fondo` |
 | 12 | **Urraca** | Contabilidad | `activos_fijos` · `cuentas` · `diario_cerrado` · `diario_foto_lineas` · `diario_fotos` · `diario_fuentes_exentas` · `diario_vencido_marcas` · `impuestos_pagos` · `parametros_tributarios` · `periodo_cierres` · `periodo_igv` · `periodos` · `saldos_iniciales` · `sire_lineas` · `sire_propuestas` · `sire_resoluciones` · `tipos_activo` |
 | 13 | **Águila** | Inteligencia y reportes | `actividad` · `asistente_informes` · `asistente_preguntas` · `asistente_sedes` |
@@ -147,6 +147,8 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `conteos` | 06 · Lechuza |
 | `costo_correcciones` | 05 · Halcón |
 | `costo_historial` | 05 · Halcón |
+| `costo_taller_historial` | 10 · Gallito |
+| `costo_taller_hoy` | 10 · Gallito |
 | `cotizaciones_maquila` | 10 · Gallito |
 | `cuadre_piso_items` | 05 · Halcón |
 | `cuadres_piso` | 05 · Halcón |
@@ -190,6 +192,7 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `esperas_web` | 07 · Colibrí |
 | `etiqueta_categorias` | 02 · Loro |
 | `etiquetas` | 02 · Loro |
+| `fallas_del_taller` | 10 · Gallito |
 | `familias` | 02 · Loro |
 | `favoritos_web` | 07 · Colibrí |
 | `feriados_nacionales` | 07 · Colibrí |
@@ -234,6 +237,7 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `lotes` | 05 · Halcón |
 | `marca_proveedores` | 02 · Loro |
 | `marcas` | 02 · Loro |
+| `margen_en_costo_tienda` | 05 · Halcón |
 | `materiales` | 10 · Gallito |
 | `medios_de_cobro` | 11 · Garza |
 | `metas_persona_ajustes` | 07 · Colibrí |
@@ -242,6 +246,8 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `movimientos_dinero` | 11 · Garza |
 | `movimientos_insumo` | 10 · Gallito |
 | `movimientos_internos_intentos` | 05 · Halcón |
+| `oferta_taller_lineas` | 10 · Gallito |
+| `ofertas_taller` | 10 · Gallito |
 | `orden_compra_items` | 09 · Pelícano |
 | `orden_compra_versiones` | 09 · Pelícano |
 | `orden_insumo_cierres` | 10 · Gallito |
@@ -292,6 +298,7 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `precios_sede` | 02 · Loro |
 | `precios_sede_prenda` | 02 · Loro |
 | `precios_sede_variante` | 02 · Loro |
+| `precios_taller` | 10 · Gallito |
 | `preferencias_colaborador` | 01 · Ganso |
 | `prendas_danadas` | 05 · Halcón |
 | `prendas_danadas_fotos` | 05 · Halcón |
@@ -303,6 +310,7 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `procesos_produccion` | 10 · Gallito |
 | `produccion_avances` | 10 · Gallito |
 | `produccion_cambios` | 10 · Gallito |
+| `produccion_costo_estimado` | 10 · Gallito |
 | `produccion_etapas_historial` | 10 · Gallito |
 | `produccion_fallas` | 10 · Gallito |
 | `produccion_fase_marcas` | 10 · Gallito |
@@ -369,6 +377,7 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `stock_dueno` | 05 · Halcón |
 | `sububicaciones` | 05 · Halcón |
 | `tallas` | 02 · Loro |
+| `taller_parametros` | 10 · Gallito |
 | `tejidos` | 02 · Loro |
 | `temporada_fechas` | 02 · Loro |
 | `temporadas` | 02 · Loro |
@@ -379,6 +388,7 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `tipos_activo` | 12 · Urraca |
 | `trafico_web` | 07 · Colibrí |
 | `transferencia_items` | 05 · Halcón |
+| `transferencia_items_taller` | 05 · Halcón |
 | `transferencia_recepciones` | 05 · Halcón |
 | `transferencias` | 05 · Halcón |
 | `traslado_sobrantes` | 05 · Halcón |
@@ -405,3 +415,4 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `vitrina_look_piezas` | 02 · Loro |
 | `vitrina_looks` | 02 · Loro |
 | `vitrina_productos` | 02 · Loro |
+| `vueltas_al_taller` | 05 · Halcón |

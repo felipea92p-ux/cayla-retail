@@ -148,6 +148,16 @@ describe("saldoEnBolsillos — los bordes", () => {
     expect(s).toMatchObject({ tipo: "sede", efectivo: 1_250 });
   });
 
+  // ADR-0734: el Taller les vende a las tiendas, así que «no vende» ya es falso. Lo que sigue siendo cierto es que no les cobra a clientes:
+  // la venta interna no mueve plata y por eso el Taller no tiene caja.
+  it("el Taller no tiene caja porque no les cobra a clientes, no porque no venda", () => {
+    const taller: CajaProxima = { tipo: "sede", nombre: "el Taller", vende: false, hoy: HOY, hasta: HASTA, efectivo: null, entra: 0, sale: 0, mayores: [], titular: "", sinPlanilla: false };
+    const s = saldoEnBolsillos({ caja: taller, proyeccion: null });
+    if (s.tipo !== "sede") throw new Error();
+    expect(s.dicho).toBe("el Taller no les cobra a clientes: su plata vive en los bancos de CAYLA. Míralos con «Todas».");
+    expect(s.dicho).not.toMatch(/no vende/);
+  });
+
   it("sin la proyección o con la caja caída no inventa un número", () => {
     expect(saldoEnBolsillos({ caja: caja(), proyeccion: null }).tipo).toBe("sin_dato");
     expect(saldoEnBolsillos({ caja: { tipo: "falla", mensaje: "x" }, proyeccion: null })).toMatchObject({ tipo: "sin_dato", noSePudoLeer: true });

@@ -28,6 +28,7 @@ import {
   textoSinAlquiler,
   tiendasDeLaProyeccion,
   utilidadConCambios,
+  type EntregasDelTaller,
   type Palancas,
   type Parte,
   type Proyeccion,
@@ -51,6 +52,7 @@ const textoMover = (n: number) => (n < 0 ? `${-n} ${n === -1 ? "semana" : "seman
 export function EscenariosPanel({
   proyeccion,
   resultados,
+  entregas = null,
   mesBase,
   hoy,
   vePlan = false,
@@ -59,6 +61,8 @@ export function EscenariosPanel({
   proyeccion: Proyeccion | null;
   /** El estado de resultados del último mes completo (F5). `null` si no se pudo leer. */
   resultados: FilaER[] | null;
+  /** Lo que el Taller le entregó a cada tienda en el mes de partida (ADR-0739, 8c); sin dato, una sola tienda no le llega al Taller. */
+  entregas?: EntregasDelTaller | null;
   mesBase: string;
   hoy: string;
   /** La cuenta ve el Plan de campaña (módulo `plan_compra`): la línea de la compra planeada lleva su enlace. */
@@ -81,7 +85,7 @@ export function EscenariosPanel({
   // La tabla y la caja restan contra el MISMO alquiler del que parte el deslizador (tarea 11).
   const partida = alquilerDePartida(filaTienda, proyeccion?.salidas, p.tienda);
   const alquilerActual = partida.monto;
-  const utilidad = resultados && resultados.length ? utilidadConCambios(resultados, p, alquilerActual) : null;
+  const utilidad = resultados && resultados.length ? utilidadConCambios(resultados, p, alquilerActual, entregas) : null;
   const base = proyeccion ? proyectar(proyeccion) : [];
   const nuevo = proyeccion ? proyectar(proyeccion, p, alquilerActual) : [];
   const pagos = (proyeccion?.salidas ?? []).filter((s) => s.tipo === "vencimiento").sort((a, b) => b.monto - a.monto);

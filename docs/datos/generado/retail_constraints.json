@@ -4666,7 +4666,7 @@
  },
  {
   "conname": "costo_historial_origen_check",
-  "definicion": "CHECK ((origen = ANY (ARRAY['compra'::text, 'produccion'::text, 'reversion'::text])))",
+  "definicion": "CHECK ((origen = ANY (ARRAY['compra'::text, 'produccion'::text, 'reversion'::text, 'traslado'::text])))",
   "tabla": "retail.costo_historial"
  },
  {
@@ -4698,6 +4698,96 @@
   "conname": "costo_historial_variante_id_fkey",
   "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id)",
   "tabla": "retail.costo_historial"
+ },
+ {
+  "conname": "costo_taller_historial_apertura_quieta",
+  "definicion": "CHECK (((origen <> 'apertura'::text) OR ((cantidad_nueva = 0) AND (costo_unitario_nuevo = costo_anterior) AND (costo_resultante = costo_anterior))))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_apertura_sin_movimiento",
+  "definicion": "CHECK (((origen = 'apertura'::text) = (movimiento_id IS NULL)))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_cantidad_nueva_check",
+  "definicion": "CHECK ((cantidad_nueva >= 0))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_costo_anterior_check",
+  "definicion": "CHECK ((costo_anterior >= (0)::numeric))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_costo_resultante_check",
+  "definicion": "CHECK ((costo_resultante >= (0)::numeric))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_costo_unitario_nuevo_check",
+  "definicion": "CHECK ((costo_unitario_nuevo >= (0)::numeric))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_entra_algo",
+  "definicion": "CHECK (((origen = 'apertura'::text) OR (cantidad_nueva > 0)))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_montos_finitos",
+  "definicion": "CHECK (((abs(costo_anterior) < 'Infinity'::numeric) AND (abs(costo_unitario_nuevo) < 'Infinity'::numeric) AND (abs(costo_resultante) < 'Infinity'::numeric)))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_movimiento_id_fkey",
+  "definicion": "FOREIGN KEY (movimiento_id) REFERENCES retail.movimientos(id)",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_movimiento_id_key",
+  "definicion": "UNIQUE (movimiento_id)",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_origen_check",
+  "definicion": "CHECK ((origen = ANY (ARRAY['apertura'::text, 'compra'::text, 'produccion'::text, 'traslado'::text, 'reversion'::text])))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_reversion_coherente",
+  "definicion": "CHECK (((origen = 'reversion'::text) = (revierte_movimiento_id IS NOT NULL)))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_revierte_movimiento_id_fkey",
+  "definicion": "FOREIGN KEY (revierte_movimiento_id) REFERENCES retail.movimientos(id)",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_stock_previo_check",
+  "definicion": "CHECK ((stock_previo >= 0))",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_ubicacion_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_usuario_id_fkey",
+  "definicion": "FOREIGN KEY (usuario_id) REFERENCES personas(id)",
+  "tabla": "retail.costo_taller_historial"
+ },
+ {
+  "conname": "costo_taller_historial_variante_id_fkey",
+  "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id)",
+  "tabla": "retail.costo_taller_historial"
  },
  {
   "conname": "cotizaciones_maquila_categoria_id_fkey",
@@ -6435,6 +6525,66 @@
   "tabla": "retail.etiquetas"
  },
  {
+  "conname": "fallas_del_taller_baja_con_destino",
+  "definicion": "CHECK (((estado = 'de_baja'::text) = (destino IS NOT NULL)))",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_destino_con_nota",
+  "definicion": "CHECK (((destino IS NULL) OR (destino = ANY (ARRAY['remate'::text, 'kilo'::text])) OR (NULLIF(btrim(nota), ''::text) IS NOT NULL)))",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_destino_valido",
+  "definicion": "CHECK ((destino = ANY (ARRAY['remate'::text, 'kilo'::text, 'donacion'::text, 'destruccion'::text])))",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_estado_check",
+  "definicion": "CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'se_arreglo'::text, 'de_baja'::text])))",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_movimiento_entrada_id_fkey",
+  "definicion": "FOREIGN KEY (movimiento_entrada_id) REFERENCES retail.movimientos(id)",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_movimiento_entrada_id_unidad_key",
+  "definicion": "UNIQUE (movimiento_entrada_id, unidad)",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_movimiento_salida_id_fkey",
+  "definicion": "FOREIGN KEY (movimiento_salida_id) REFERENCES retail.movimientos(id)",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_nota_check",
+  "definicion": "CHECK ((char_length(nota) <= 200))",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_resuelta_coherente",
+  "definicion": "CHECK ((((estado = 'en_cuarentena'::text) AND (movimiento_salida_id IS NULL) AND (resuelto_por IS NULL) AND (resuelto_en IS NULL) AND (nota IS NULL)) OR ((estado <> 'en_cuarentena'::text) AND (movimiento_salida_id IS NOT NULL) AND (resuelto_por IS NOT NULL) AND (resuelto_en IS NOT NULL))))",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_resuelto_por_fkey",
+  "definicion": "FOREIGN KEY (resuelto_por) REFERENCES personas(id)",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
+  "conname": "fallas_del_taller_unidad_check",
+  "definicion": "CHECK ((unidad > 0))",
+  "tabla": "retail.fallas_del_taller"
+ },
+ {
   "conname": "familias_pkey",
   "definicion": "PRIMARY KEY (codigo)",
   "tabla": "retail.familias"
@@ -8065,6 +8215,21 @@
   "tabla": "retail.marcas"
  },
  {
+  "conname": "margen_en_costo_tienda_costo_historial_id_fkey",
+  "definicion": "FOREIGN KEY (costo_historial_id) REFERENCES retail.costo_historial(id)",
+  "tabla": "retail.margen_en_costo_tienda"
+ },
+ {
+  "conname": "margen_en_costo_tienda_finito",
+  "definicion": "CHECK ((abs(margen) < 'Infinity'::numeric))",
+  "tabla": "retail.margen_en_costo_tienda"
+ },
+ {
+  "conname": "margen_en_costo_tienda_pkey",
+  "definicion": "PRIMARY KEY (costo_historial_id)",
+  "tabla": "retail.margen_en_costo_tienda"
+ },
+ {
   "conname": "materiales_avio_con_clase",
   "definicion": "CHECK (((tipo <> 'avio'::text) OR (clase_id IS NOT NULL)))",
   "tabla": "retail.materiales"
@@ -8317,6 +8482,11 @@
  {
   "conname": "movimientos_conteo_item_fkey",
   "definicion": "FOREIGN KEY (conteo_item_id) REFERENCES retail.conteo_items(id)",
+  "tabla": "retail.movimientos"
+ },
+ {
+  "conname": "movimientos_cuarentena_del_taller_solo_fallas",
+  "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
   "tabla": "retail.movimientos"
  },
  {
@@ -8638,6 +8808,86 @@
   "conname": "movimientos_internos_intentos_pkey",
   "definicion": "PRIMARY KEY (token_cliente)",
   "tabla": "retail.movimientos_internos_intentos"
+ },
+ {
+  "conname": "oferta_taller_lineas_hasta_lo_ofrecido",
+  "definicion": "CHECK (((pedida IS NULL) OR (pedida <= propuesta)))",
+  "tabla": "retail.oferta_taller_lineas"
+ },
+ {
+  "conname": "oferta_taller_lineas_oferta_id_fkey",
+  "definicion": "FOREIGN KEY (oferta_id) REFERENCES retail.ofertas_taller(id)",
+  "tabla": "retail.oferta_taller_lineas"
+ },
+ {
+  "conname": "oferta_taller_lineas_pedida_check",
+  "definicion": "CHECK ((pedida >= 0))",
+  "tabla": "retail.oferta_taller_lineas"
+ },
+ {
+  "conname": "oferta_taller_lineas_pkey",
+  "definicion": "PRIMARY KEY (oferta_id, variante_id)",
+  "tabla": "retail.oferta_taller_lineas"
+ },
+ {
+  "conname": "oferta_taller_lineas_propuesta_check",
+  "definicion": "CHECK ((propuesta > 0))",
+  "tabla": "retail.oferta_taller_lineas"
+ },
+ {
+  "conname": "oferta_taller_lineas_variante_id_fkey",
+  "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id)",
+  "tabla": "retail.oferta_taller_lineas"
+ },
+ {
+  "conname": "ofertas_taller_cerrada_con_fecha",
+  "definicion": "CHECK (((estado = 'ofrecida'::text) = (cerrada_en IS NULL)))",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_cerrada_por_fkey",
+  "definicion": "FOREIGN KEY (cerrada_por) REFERENCES personas(id)",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_estado_check",
+  "definicion": "CHECK ((estado = ANY (ARRAY['ofrecida'::text, 'pedida'::text, 'declinada'::text, 'retirada'::text])))",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_ofrecida_por_fkey",
+  "definicion": "FOREIGN KEY (ofrecida_por) REFERENCES personas(id)",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_pedida_con_pedido",
+  "definicion": "CHECK (((estado = 'pedida'::text) = (grupo_id IS NOT NULL)))",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_producto_id_fkey",
+  "definicion": "FOREIGN KEY (producto_id) REFERENCES retail.productos(id)",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_sede_id_fkey",
+  "definicion": "FOREIGN KEY (sede_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_taller_id_fkey",
+  "definicion": "FOREIGN KEY (taller_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_token_cliente_key",
+  "definicion": "UNIQUE (token_cliente)",
+  "tabla": "retail.ofertas_taller"
  },
  {
   "conname": "orden_compra_items_cantidad_check",
@@ -11120,6 +11370,66 @@
   "tabla": "retail.precios_sede_variante"
  },
  {
+  "conname": "precios_taller_costo_material_check",
+  "definicion": "CHECK (((costo_material IS NULL) OR (costo_material >= (0)::numeric)))",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_fijado_por_fkey",
+  "definicion": "FOREIGN KEY (fijado_por) REFERENCES personas(id)",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_gasto_fijo_check",
+  "definicion": "CHECK (((gasto_fijo IS NULL) OR (gasto_fijo >= (0)::numeric)))",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_margen_pct_check",
+  "definicion": "CHECK (((margen_pct IS NULL) OR ((margen_pct >= (0)::numeric) AND (margen_pct < (100)::numeric))))",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_motivo_check",
+  "definicion": "CHECK (((motivo IS NULL) OR ((char_length(btrim(motivo)) >= 1) AND (char_length(btrim(motivo)) <= 300))))",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_precio_check",
+  "definicion": "CHECK (((precio > (0)::numeric) AND (precio < (100000)::numeric)))",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_produccion_id_fkey",
+  "definicion": "FOREIGN KEY (produccion_id) REFERENCES retail.producciones(id)",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_producto_id_fkey",
+  "definicion": "FOREIGN KEY (producto_id) REFERENCES retail.productos(id)",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_sugerido_check",
+  "definicion": "CHECK (((sugerido IS NULL) OR (sugerido > (0)::numeric)))",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_token_cliente_key",
+  "definicion": "UNIQUE (token_cliente)",
+  "tabla": "retail.precios_taller"
+ },
+ {
+  "conname": "precios_taller_ubicacion_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.precios_taller"
+ },
+ {
   "conname": "preferencias_colaborador_mensaje_pedidos_web_check",
   "definicion": "CHECK (((mensaje_pedidos_web IS NULL) OR ((length(mensaje_pedidos_web) >= 1) AND (length(mensaje_pedidos_web) <= 600))))",
   "tabla": "retail.preferencias_colaborador"
@@ -11206,7 +11516,7 @@
  },
  {
   "conname": "prendas_danadas_estado_check",
-  "definicion": "CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'liquidada'::text, 'se_boto'::text, 'donada'::text, 'devuelta_proveedor'::text, 'se_arreglo'::text, 'no_estaba_danada'::text])))",
+  "definicion": "CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'liquidada'::text, 'se_boto'::text, 'donada'::text, 'devuelta_proveedor'::text, 'se_arreglo'::text, 'no_estaba_danada'::text, 'devuelta_taller'::text])))",
   "tabla": "retail.prendas_danadas"
  },
  {
@@ -11260,6 +11570,11 @@
   "tabla": "retail.prendas_danadas"
  },
  {
+  "conname": "prendas_danadas_taller_coherente",
+  "definicion": "CHECK (((estado = 'devuelta_taller'::text) = (vuelta_item_id IS NOT NULL)))",
+  "tabla": "retail.prendas_danadas"
+ },
+ {
   "conname": "prendas_danadas_tipo_dano_valido",
   "definicion": "CHECK (((tipo_dano IS NULL) OR (tipo_dano = ANY (ARRAY['mancha'::text, 'descosido'::text, 'boton_cierre'::text, 'rotura'::text, 'otro'::text]))))",
   "tabla": "retail.prendas_danadas"
@@ -11277,6 +11592,11 @@
  {
   "conname": "prendas_danadas_variante_id_fkey",
   "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id)",
+  "tabla": "retail.prendas_danadas"
+ },
+ {
+  "conname": "prendas_danadas_vuelta_item_id_fkey",
+  "definicion": "FOREIGN KEY (vuelta_item_id) REFERENCES retail.transferencia_items(id)",
   "tabla": "retail.prendas_danadas"
  },
  {
@@ -11708,6 +12028,56 @@
   "conname": "produccion_cambios_texto_check",
   "definicion": "CHECK (((btrim(texto) <> ''::text) AND (length(texto) <= 1000)))",
   "tabla": "retail.produccion_cambios"
+ },
+ {
+  "conname": "costo_estimado_base",
+  "definicion": "CHECK ((base = ANY (ARRAY['modelo'::text, 'categoria'::text, 'taller'::text])))",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "costo_estimado_completado_entero",
+  "definicion": "CHECK ((((completado_en IS NULL) = (completado_por IS NULL)) AND ((completado_en IS NULL) = (costo_real_por_prenda IS NULL)) AND ((completado_en IS NULL) = (diferencia IS NULL))))",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "costo_estimado_con_respaldo",
+  "definicion": "CHECK (((ordenes > 0) AND (prendas > 0) AND (buenas > 0)))",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "costo_estimado_positivo",
+  "definicion": "CHECK ((costo_por_prenda > (0)::numeric))",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "costo_estimado_un_solo_final",
+  "definicion": "CHECK (((completado_en IS NULL) OR (revertido_en IS NULL)))",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "produccion_costo_estimado_completado_por_fkey",
+  "definicion": "FOREIGN KEY (completado_por) REFERENCES personas(id)",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "produccion_costo_estimado_estimado_por_fkey",
+  "definicion": "FOREIGN KEY (estimado_por) REFERENCES personas(id)",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "produccion_costo_estimado_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "produccion_costo_estimado_produccion_id_fkey",
+  "definicion": "FOREIGN KEY (produccion_id) REFERENCES retail.producciones(id)",
+  "tabla": "retail.produccion_costo_estimado"
+ },
+ {
+  "conname": "produccion_costo_estimado_revertido_por_fkey",
+  "definicion": "FOREIGN KEY (revertido_por) REFERENCES personas(id)",
+  "tabla": "retail.produccion_costo_estimado"
  },
  {
   "conname": "produccion_etapas_historial_hecho_por_fkey",
@@ -14525,6 +14895,36 @@
   "tabla": "retail.tallas"
  },
  {
+  "conname": "taller_parametros_actualizado_por_fkey",
+  "definicion": "FOREIGN KEY (actualizado_por) REFERENCES personas(id)",
+  "tabla": "retail.taller_parametros"
+ },
+ {
+  "conname": "taller_parametros_margen_pct_check",
+  "definicion": "CHECK (((margen_pct >= (0)::numeric) AND (margen_pct < (100)::numeric)))",
+  "tabla": "retail.taller_parametros"
+ },
+ {
+  "conname": "taller_parametros_pkey",
+  "definicion": "PRIMARY KEY (ubicacion_id)",
+  "tabla": "retail.taller_parametros"
+ },
+ {
+  "conname": "taller_parametros_prendas_mes_normal_check",
+  "definicion": "CHECK (((prendas_mes_normal IS NULL) OR ((prendas_mes_normal >= 1) AND (prendas_mes_normal <= 100000))))",
+  "tabla": "retail.taller_parametros"
+ },
+ {
+  "conname": "taller_parametros_proveedor_alias_id_fkey",
+  "definicion": "FOREIGN KEY (proveedor_alias_id) REFERENCES retail.proveedores(id)",
+  "tabla": "retail.taller_parametros"
+ },
+ {
+  "conname": "taller_parametros_ubicacion_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.taller_parametros"
+ },
+ {
   "conname": "tejidos_aprobado_por_fkey",
   "definicion": "FOREIGN KEY (aprobado_por) REFERENCES personas(id)",
   "tabla": "retail.tejidos"
@@ -14930,6 +15330,11 @@
   "tabla": "retail.trafico_web"
  },
  {
+  "conname": "caja_al_taller_con_su_vuelta",
+  "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+  "tabla": "retail.transferencia_items"
+ },
+ {
   "conname": "transferencia_items_cantidad_check",
   "definicion": "CHECK ((cantidad > 0))",
   "tabla": "retail.transferencia_items"
@@ -14958,6 +15363,26 @@
   "conname": "transferencia_items_variante_id_fkey",
   "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id)",
   "tabla": "retail.transferencia_items"
+ },
+ {
+  "conname": "transferencia_items_taller_costo_real_check",
+  "definicion": "CHECK (((costo_real IS NULL) OR (costo_real >= (0)::numeric)))",
+  "tabla": "retail.transferencia_items_taller"
+ },
+ {
+  "conname": "transferencia_items_taller_pkey",
+  "definicion": "PRIMARY KEY (transferencia_item_id)",
+  "tabla": "retail.transferencia_items_taller"
+ },
+ {
+  "conname": "transferencia_items_taller_precio_taller_id_fkey",
+  "definicion": "FOREIGN KEY (precio_taller_id) REFERENCES retail.precios_taller(id)",
+  "tabla": "retail.transferencia_items_taller"
+ },
+ {
+  "conname": "transferencia_items_taller_transferencia_item_id_fkey",
+  "definicion": "FOREIGN KEY (transferencia_item_id) REFERENCES retail.transferencia_items(id)",
+  "tabla": "retail.transferencia_items_taller"
  },
  {
   "conname": "transferencia_recepciones_cantidad_recibida_check",
@@ -15948,5 +16373,50 @@
   "conname": "vitrina_productos_version",
   "definicion": "CHECK ((version >= 1))",
   "tabla": "retail.vitrina_productos"
+ },
+ {
+  "conname": "vueltas_al_taller_a_prueba_check",
+  "definicion": "CHECK (((a_prueba >= 0) AND (a_prueba <= cantidad)))",
+  "tabla": "retail.vueltas_al_taller"
+ },
+ {
+  "conname": "vueltas_al_taller_cantidad_check",
+  "definicion": "CHECK ((cantidad > 0))",
+  "tabla": "retail.vueltas_al_taller"
+ },
+ {
+  "conname": "vueltas_al_taller_costo_tienda_check",
+  "definicion": "CHECK ((costo_tienda >= (0)::numeric))",
+  "tabla": "retail.vueltas_al_taller"
+ },
+ {
+  "conname": "vueltas_al_taller_entrada_id_fkey",
+  "definicion": "FOREIGN KEY (entrada_id) REFERENCES retail.movimientos(id)",
+  "tabla": "retail.vueltas_al_taller"
+ },
+ {
+  "conname": "vueltas_al_taller_motivo_check",
+  "definicion": "CHECK ((motivo = ANY (ARRAY['falla'::text, 'devolucion'::text])))",
+  "tabla": "retail.vueltas_al_taller"
+ },
+ {
+  "conname": "vueltas_al_taller_orden_check",
+  "definicion": "CHECK ((orden > 0))",
+  "tabla": "retail.vueltas_al_taller"
+ },
+ {
+  "conname": "vueltas_al_taller_pkey",
+  "definicion": "PRIMARY KEY (transferencia_item_id, orden)",
+  "tabla": "retail.vueltas_al_taller"
+ },
+ {
+  "conname": "vueltas_al_taller_transferencia_item_id_entrada_id_key",
+  "definicion": "UNIQUE (transferencia_item_id, entrada_id)",
+  "tabla": "retail.vueltas_al_taller"
+ },
+ {
+  "conname": "vueltas_al_taller_transferencia_item_id_fkey",
+  "definicion": "FOREIGN KEY (transferencia_item_id) REFERENCES retail.transferencia_items(id)",
+  "tabla": "retail.vueltas_al_taller"
  }
 ]

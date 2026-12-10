@@ -18,7 +18,7 @@ import { textoDeVerMas } from "@/lib/estados-partes";
 import { verDeLaVista } from "@/lib/vista-global";
 import { hrefTelar, mesDelDia, SEDE_EMPRESA, sedeDeLaUrl, SEDE_TODAS, type ClaveSede } from "@/lib/finanzas-telar-reglas";
 import { filaDeLaSede, paramsDe } from "@/lib/estados-financieros-reglas";
-import { campanasDelMes, cascadaGanamos, filasDeSedes, metaDeVentas, porSede, pptoDeLaSede, recomendacionesGanamos } from "@/lib/ganamos-reglas";
+import { campanasDelMes, cascadaGanamos, filasDeSedes, filaVentaInterna, metaDeVentas, porSede, pptoDeLaSede, recomendacionesGanamos } from "@/lib/ganamos-reglas";
 import { conIgvDeLasVentasDe } from "@/lib/igv-ventas";
 import { getIgvDeLosMeses } from "@/lib/impuestos";
 import { saldoDelMes, saldoQueCubre } from "@/lib/saldo-favor-ganancias-reglas";
@@ -107,7 +107,8 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
   const meta = metaDeVentas(pptoSede);
   const deCadaSede = sede === SEDE_TODAS && veTodo ? porSede(actual.datos) : null;
   const delMes = unMes ? campanasDelMes(campanas.datos, mes) : [];
-  const sedesCascada = deCadaSede ? filasDeSedes(deCadaSede, (c) => href("/finanzas/reportes", c)) : null;
+  // «Venta interna» (ADR-0734, act. 4) cierra la cuenta de las sedes: no entra a `porSede`, que alimenta las recomendaciones («ninguna sede pierde»).
+  const sedesCascada = deCadaSede ? filasDeSedes(deCadaSede, (c) => href("/finanzas/reportes", c), filaVentaInterna(actual.datos)) : null;
   const cuadro = cuadroVentas(cuadre.datos, sede, actual.datos);
   const ventaDelMes = (clave: ClaveSede) => {
     const f = clave ? actual.datos.find((x) => (x.unidad === "empresa" ? SEDE_EMPRESA : x.ubicacionId) === clave) : fila;

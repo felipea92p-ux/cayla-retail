@@ -460,6 +460,11 @@
   "src_table": "costo_historial"
  },
  {
+  "conname": "costo_taller_historial_usuario_id_fkey",
+  "ref_table": "public.personas",
+  "src_table": "costo_taller_historial"
+ },
+ {
   "conname": "cotizaciones_maquila_creado_por_fkey",
   "ref_table": "public.personas",
   "src_table": "cotizaciones_maquila"
@@ -608,6 +613,11 @@
   "conname": "etiquetas_propuesto_por_fkey",
   "ref_table": "public.personas",
   "src_table": "etiquetas"
+ },
+ {
+  "conname": "fallas_del_taller_resuelto_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "fallas_del_taller"
  },
  {
   "conname": "fondo_plata_anotada_anotada_por_fkey",
@@ -773,6 +783,16 @@
   "conname": "movimientos_insumo_usuario_id_fkey",
   "ref_table": "public.personas",
   "src_table": "movimientos_insumo"
+ },
+ {
+  "conname": "ofertas_taller_cerrada_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "ofertas_taller"
+ },
+ {
+  "conname": "ofertas_taller_ofrecida_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "ofertas_taller"
  },
  {
   "conname": "orden_compra_versiones_reemplazada_por_fkey",
@@ -1075,6 +1095,11 @@
   "src_table": "precios_sede_variante"
  },
  {
+  "conname": "precios_taller_fijado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "precios_taller"
+ },
+ {
   "conname": "preferencias_colaborador_persona_id_fkey",
   "ref_table": "public.personas",
   "src_table": "preferencias_colaborador"
@@ -1128,6 +1153,21 @@
   "conname": "produccion_cambios_hecho_por_fkey",
   "ref_table": "public.personas",
   "src_table": "produccion_cambios"
+ },
+ {
+  "conname": "produccion_costo_estimado_completado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "produccion_costo_estimado"
+ },
+ {
+  "conname": "produccion_costo_estimado_estimado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "produccion_costo_estimado"
+ },
+ {
+  "conname": "produccion_costo_estimado_revertido_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "produccion_costo_estimado"
  },
  {
   "conname": "produccion_etapas_historial_hecho_por_fkey",
@@ -1423,6 +1463,11 @@
   "conname": "tallas_propuesto_por_fkey",
   "ref_table": "public.personas",
   "src_table": "tallas"
+ },
+ {
+  "conname": "taller_parametros_actualizado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "taller_parametros"
  },
  {
   "conname": "tejidos_aprobado_por_fkey",

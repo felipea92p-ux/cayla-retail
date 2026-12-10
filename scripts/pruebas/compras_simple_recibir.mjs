@@ -22,6 +22,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PRENDAS_DE_COMPRA } from "./_prendas_de_compra.mjs";
 
 
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -83,9 +84,8 @@ ${RONDAS_ABIERTAS}
 set local search_path = retail, public, extensions;
 select id as tru from retail.ubicaciones where nombre = 'Tienda Trujillo' \\gset
 select id as micaela from public.personas where auth_user_id = '${MICAELA}' \\gset
-select p.proveedor_id as prov from retail.productos p where p.proveedor_id is not null and p.estado = 'activo' and not p.es_prueba
- group by p.proveedor_id order by count(*) desc limit 1 \\gset
-select id as p1, categoria_id as cat, marca_id as marca from retail.productos where proveedor_id = :'prov' and estado = 'activo' and not es_prueba order by referencia limit 1 \\gset
+-- Un proveedor al que se le compra y sus dos prendas («_prendas_de_compra.mjs»: el del seed es el Taller, archivado desde ADR-0734).
+${PRENDAS_DE_COMPRA}select id as p1, categoria_id as cat, marca_id as marca from retail.productos where proveedor_id = :'prov' and estado = 'activo' and not es_prueba order by referencia limit 1 \\gset
 select set_config('t.prov', :'prov', true), set_config('t.p1', :'p1', true), set_config('t.tru', :'tru', true), set_config('t.cat', :'cat', true),
        set_config('t.marca', :'marca', true) \\g /dev/null
 -- Micaela solo con Recibir.

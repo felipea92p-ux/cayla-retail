@@ -20,7 +20,7 @@ export type DemandaDeSede = { id: string; nombre: string; tipo: TipoSede; porVar
 
 /**
  * Una entrada por sede, con las variantes que importan (`variantesQueImportan`: las de los modelos que ofrece el Resumen). En el Taller, `stock` es lo terminado que espera
- * traslado y no hay ventas ni ritmo (el Taller no vende), igual que en `demandaDeLaRed`.
+ * traslado y no hay ventas ni ritmo (el Taller no les vende a clientes), igual que en `demandaDeLaRed`.
  */
 export function demandaPorSede(sedes: readonly SedeConFilas[], variantesQueImportan: ReadonlySet<string>): DemandaDeSede[] {
   return sedes.map((s) => {

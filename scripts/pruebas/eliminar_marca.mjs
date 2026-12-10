@@ -67,7 +67,6 @@ ${INTENTO}
 ${AYUDAS}
 ${sesion(FELIPE)}
 select id as cayla from retail.marcas where nombre = 'CAYLA' \\gset
-select id as csac from retail.proveedores where nombre = 'CAYLA SAC' \\gset
 select id as andina from retail.proveedores where nombre = 'Textiles Andina SAC' \\gset
 select id as sur from retail.proveedores where nombre = 'Confecciones del Sur EIRL' \\gset
 select retail.crear_marca('Lirio', :'andina') as lirio \\gset
@@ -123,21 +122,25 @@ select pg_temp.existe(:'cayla');`);
 }
 
 // 4. El caso «Cayla 2»: un producto puesto en una marca por error. Mientras lo tenga, no se elimina; corregido, sí.
+//    El producto es uno de «Lana Viva», que trae Textiles Andina (lo arma el caso: el seed le da la marca sin prendas). El
+//    proveedor de las de CAYLA es el alias del Taller, archivado desde ADR-0734, y una marca nueva no nace con él.
 {
   const r = correr(`${ESCENA}
-select retail.crear_marca('Cayla 2', :'csac') as error_ \\gset
-select id as producto from retail.productos where marca_id = :'cayla' order by created_at limit 1 \\gset
+select id as lana from retail.marcas where nombre = 'Lana Viva' \\gset
+insert into retail.productos (categoria_id, referencia, marca_id, proveedor_id)
+select categoria_id, 'Zz Chompa Lana', :'lana', :'andina' from retail.productos where referencia = 'Blusa Emma' returning id as producto \\gset
+select retail.crear_marca('Cayla 2', :'andina') as error_ \\gset
 update retail.productos set marca_id = :'error_' where id = :'producto';
 select pg_temp.intento(format('select retail.eliminar_marca(%L)', :'error_'));
-update retail.productos set marca_id = :'cayla' where id = :'producto';
+update retail.productos set marca_id = :'lana' where id = :'producto';
 select retail.eliminar_marca(:'error_');
 select pg_temp.existe(:'error_');
-select marca_id = :'cayla' from retail.productos where id = :'producto';`);
-  const [conProducto, eliminada, intacto, productoEnCayla] = lineas(r);
+select marca_id = :'lana' from retail.productos where id = :'producto';`);
+  const [conProducto, eliminada, intacto, productoEnSuMarca] = lineas(r);
   esperar("mientras un producto tiene la marca por error, no se elimina", r.ok && /^No se puede eliminar «Cayla 2»: 1 producto\(s\)/.test(conProducto), r);
   esperar("corregida la marca del producto, se elimina", r.ok && eliminada === "Cayla 2", r);
   esperar("y no queda ni la marca ni su vínculo", r.ok && intacto === "0|0", r);
-  esperar("el producto quedó en la marca correcta", r.ok && productoEnCayla === "t", r);
+  esperar("el producto quedó en la marca correcta", r.ok && productoEnSuMarca === "t", r);
 }
 
 // 5. La base misma lo impide: aunque alguien se salte la función, no queda un producto huérfano (la llave lo frena).

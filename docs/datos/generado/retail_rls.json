@@ -579,6 +579,16 @@
   "relkind": "r",
   "rls": true
  },
+ "costo_taller_historial": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "costo_taller_hoy": {
+  "forzado": false,
+  "relkind": "v",
+  "rls": false
+ },
  "cotizaciones_maquila": {
   "forzado": false,
   "relkind": "r",
@@ -790,6 +800,11 @@
   "rls": true
  },
  "etiquetas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "fallas_del_taller": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -1014,6 +1029,11 @@
   "relkind": "r",
   "rls": true
  },
+ "margen_en_costo_tienda": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "materiales": {
   "forzado": false,
   "relkind": "r",
@@ -1050,6 +1070,16 @@
   "rls": true
  },
  "movimientos_internos_intentos": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "oferta_taller_lineas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "ofertas_taller": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -1304,6 +1334,11 @@
   "relkind": "r",
   "rls": true
  },
+ "precios_taller": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "preferencias_colaborador": {
   "forzado": false,
   "relkind": "r",
@@ -1355,6 +1390,11 @@
   "rls": true
  },
  "produccion_cambios": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "produccion_costo_estimado": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -1689,6 +1729,11 @@
   "relkind": "r",
   "rls": true
  },
+ "taller_parametros": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "tejidos": {
   "forzado": false,
   "relkind": "r",
@@ -1735,6 +1780,11 @@
   "rls": true
  },
  "transferencia_items": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "transferencia_items_taller": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -1865,6 +1915,11 @@
   "rls": true
  },
  "vitrina_productos": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "vueltas_al_taller": {
   "forzado": false,
   "relkind": "r",
   "rls": true

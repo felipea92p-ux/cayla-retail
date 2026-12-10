@@ -2,13 +2,14 @@
 // lo que tiene en su cajón y su caja fuerte.
 //
 // PROMETE: cada fila se lee de corrido (con IGV: vendió − IGV − de CLAURE − costó − gastó = dejó; sin la lectura del IGV: vendió − costó − gastó = dejó) y las filas suman la de CAYLA.
-// El Taller y la Empresa van aparte y no se reparten entre las tiendas (ADR-0485 §11). Los bancos no aparecen por sede: son de CAYLA entera y repartirlos sería inventar un número.
+// El Taller y la Empresa van aparte y no se reparten entre las tiendas (ADR-0485 §11). «Venta interna» (ADR-0734) va sola: resta lo que el Taller les vendió a las tiendas, y sin
+// ella las filas ya no sumarían la de CAYLA. Los bancos no aparecen por sede: son de CAYLA entera y repartirlos sería inventar un número.
 // ASUME: las cifras llegan de la base, y el IGV de las ventas viene en `igvCobrado` (ADR-0624). Aquí no se calcula plata nueva: solo se junta y se ordena.
 
 import type { UnidadBalance } from "./balance-reglas";
 import { IGV_DE_CLAURE } from "./cuenta-claure-reglas";
 import { colorDeSede, nombreCortoSede, SEDE_EMPRESA, type ClaveSede, type ColorSede } from "./finanzas-telar-reglas";
-import type { FilaER } from "./resultados-reglas";
+import { esLugar, type FilaER } from "./resultados-reglas";
 
 /** Bajo la tabla, si alguna sede vendió de CLAURE: qué es la línea «de CLAURE» y quién pone su IGV. */
 export const NOTA_CLAURE_JUNTAS = `La línea «de CLAURE» va sin IGV: se cobró en la tienda, pero es de CLAURE y no llega a «Dejó». Su IGV sale con el RUC de CAYLA y va en la columna IGV. ${IGV_DE_CLAURE}`;
@@ -35,8 +36,10 @@ export type SedeJunta = {
 
 export type SedesJuntas = {
   tiendas: SedeJunta[];
-  /** El Taller y la Empresa: no venden y no se reparten. */
+  /** El Taller y la Empresa: van aparte y no se reparten. */
   aparte: SedeJunta[];
+  /** «Venta interna»: lo que el Taller les vendió a las tiendas, en negativo (CAYLA no se vende a sí misma). Sin caja ni enlace. `null` si no hubo. */
+  interna: SedeJunta | null;
   total: SedeJunta;
   /** Se pudo leer el IGV de las ventas de todas las columnas: «Vendió» va con IGV y hay columna IGV. */
   conIgv: boolean;
@@ -70,14 +73,16 @@ export function sedesJuntas(filas: readonly FilaER[], unidades: readonly UnidadB
   // Todas las columnas o ninguna: una tabla no mezcla ventas con IGV y sin IGV.
   const conIgv = filas.length > 0 && filas.every((f) => f.igvCobrado !== undefined);
   const lugares = filas
-    .filter((f) => f.unidad !== "consolidado")
+    .filter(esLugar)
     .map((f) => deLaFila(f, f.unidad === "empresa" ? null : cajaDe(f.ubicacionId), conIgv, f.unidad === "tienda" && f.ubicacionId ? (pctEstimados?.[f.ubicacionId] ?? null) : null))
     .filter((s) => s.clave)
     .sort((a, b) => ORDEN[a.color] - ORDEN[b.color] || a.nombre.localeCompare(b.nombre, "es"));
   if (lugares.length < 2) return null;
 
+  const vi = filas.find((f) => f.unidad === "venta_interna");
+  const interna: SedeJunta | null = vi ? { ...deLaFila(vi, null, conIgv), clave: "venta_interna", nombre: "Venta interna", color: "tal" } : null;
   const consolidado = filas.find((f) => f.unidad === "consolidado");
-  const sumar = (de: (s: SedeJunta) => number) => r2(lugares.reduce((a, s) => a + de(s), 0));
+  const sumar = (de: (s: SedeJunta) => number) => r2([...lugares, ...(interna ? [interna] : [])].reduce((a, s) => a + de(s), 0));
   // Una caja sin dato deja el total sin dato: un total que le falta una tienda se lee como si estuviera completo. La Empresa no cuenta: no tiene caja.
   const conCaja = lugares.filter((s) => s.color !== "emp");
   const tiene = conCaja.every((s) => s.tiene !== null) ? r2(conCaja.reduce((a, s) => a + (s.tiene ?? 0), 0)) : null;
@@ -87,6 +92,7 @@ export function sedesJuntas(filas: readonly FilaER[], unidades: readonly UnidadB
   return {
     tiendas: lugares.filter((s) => s.color !== "tal" && s.color !== "emp"),
     aparte: lugares.filter((s) => s.color === "tal" || s.color === "emp"),
+    interna,
     total,
     conIgv,
   };

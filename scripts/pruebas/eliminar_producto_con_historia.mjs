@@ -417,7 +417,9 @@ select pg_temp.huella(:'pa') = :'antes';`);
 // 9. Lo que llegó de un proveedor (un lote de Recibir) frena hasta al Admin.
 {
   const r = correr(`${ESCENA}
-insert into retail.lotes (ubicacion_id, proveedor_id) values (:'tienda', :'prov') returning id as lote \\gset
+-- Un proveedor al que se le compra: el del Taller está archivado (ADR-0734) y la base no le recibe lotes.
+insert into retail.lotes (ubicacion_id, proveedor_id)
+select :'tienda', id from retail.proveedores where nombre = 'Textiles Andina SAC' returning id as lote \\gset
 select pg_temp.mov(:'a2', :'tienda', :'almacen', 'entrada', 2, 'recepcion', :'yo', null, null, :'lote') as _m \\gset
 select pg_temp.como(:'pa');
 select pg_temp.intento(format('select retail.eliminar_producto_con_historia(%L)', :'pa'));`);
@@ -498,7 +500,16 @@ select count(*) from respaldo_purgas.filas where purga like 'eliminado %';`);
   // recepción de traslado de la misma prenda, que ya frena el borrado, así que nunca llega a borrarse.
   // costo_correcciones (ADR-0515): la corrección del costo de una compra cita el movimiento de esa compra; cuelga de una fila de
   // costo_historial de la misma prenda, que ya frena el borrado, así que nunca llega a borrarse.
-  const FRENAN = ["devolucion_items", "transferencia_items", "transferencia_recepciones", "prendas_danadas", "envio_extras", "costo_historial", "costo_correcciones", "despacho_recibidos", "traslado_sobrantes"];
+  // costo_taller_historial (ADR-0734): el costo de la prenda en el Taller cita el movimiento que lo movió; toda fila nace con una de
+  // costo_historial de la misma prenda (el recálculo y la reversión las escriben juntas; la apertura solo se abre si ya tiene libro), que ya
+  // frena el borrado, así que nunca llega a borrarse.
+  // vueltas_al_taller (ADR-0734, 3c): lo que deshace una falla que vuelve al Taller cita la entrada de la caja con precio que deshace; cuelga de
+  // una línea de traslado de la misma prenda (la caja de la falla) y de la recepción de esa caja con precio, que ya frenan el borrado, así que
+  // nunca llega a borrarse.
+  // fallas_del_taller (ADR-0734, 3d): cada prenda con falla en la cuarentena del Taller cita la entrada de su caja y, ya resuelta, la salida de
+  // su desenlace; toda fila nace de la recepción de una caja de falla (una línea de traslado de la misma prenda), que ya frena el borrado, así
+  // que nunca llega a borrarse.
+  const FRENAN = ["devolucion_items", "transferencia_items", "transferencia_recepciones", "prendas_danadas", "envio_extras", "costo_historial", "costo_correcciones", "despacho_recibidos", "traslado_sobrantes", "costo_taller_historial", "vueltas_al_taller", "fallas_del_taller"];
   // Se van solas, en cascada, cuando la función borra su movimiento: una marca que solo une filas que ya se borran (la
   // corrección «en la mano» con su bajada, ADR-0328). No se respaldan: restaurar una purga devuelve la corrección y la
   // bajada, sin la marca que las unía.

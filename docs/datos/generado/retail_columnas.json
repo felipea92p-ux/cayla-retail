@@ -10842,6 +10842,163 @@
    "table_schema": "retail"
   }
  ],
+ "costo_taller_historial": [
+  {
+   "column_default": "gen_random_uuid()",
+   "column_name": "id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "orden",
+   "data_type": "bigint",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "variante_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "ubicacion_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "stock_previo",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 5,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo_anterior",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "cantidad_nueva",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 7,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo_unitario_nuevo",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 8,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo_resultante",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 9,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "origen",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 10,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "movimiento_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 11,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "revierte_movimiento_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 12,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "usuario_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 13,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 14,
+   "table_name": "costo_taller_historial",
+   "table_schema": "retail"
+  }
+ ],
+ "costo_taller_hoy": [
+  {
+   "column_default": null,
+   "column_name": "variante_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 1,
+   "table_name": "costo_taller_hoy",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "ubicacion_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 2,
+   "table_name": "costo_taller_hoy",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo",
+   "data_type": "numeric",
+   "is_nullable": "YES",
+   "ordinal_position": 3,
+   "table_name": "costo_taller_hoy",
+   "table_schema": "retail"
+  }
+ ],
  "cotizaciones_maquila": [
   {
    "column_default": "gen_random_uuid()",
@@ -14726,6 +14883,98 @@
    "table_schema": "retail"
   }
  ],
+ "fallas_del_taller": [
+  {
+   "column_default": "gen_random_uuid()",
+   "column_name": "id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "movimiento_entrada_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "unidad",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "'en_cuarentena'::text",
+   "column_name": "estado",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "movimiento_salida_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 5,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "resuelto_por",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 6,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "resuelto_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "YES",
+   "ordinal_position": 7,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "nota",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "ordinal_position": 8,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "destino",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "ordinal_position": 9,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 10,
+   "table_name": "fallas_del_taller",
+   "table_schema": "retail"
+  }
+ ],
  "familias": [
   {
    "column_default": null,
@@ -18522,6 +18771,26 @@
    "table_schema": "retail"
   }
  ],
+ "margen_en_costo_tienda": [
+  {
+   "column_default": null,
+   "column_name": "costo_historial_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "margen_en_costo_tienda",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "margen",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "margen_en_costo_tienda",
+   "table_schema": "retail"
+  }
+ ],
  "materiales": [
   {
    "column_default": "gen_random_uuid()",
@@ -19498,6 +19767,145 @@
    "is_nullable": "NO",
    "ordinal_position": 4,
    "table_name": "movimientos_internos_intentos",
+   "table_schema": "retail"
+  }
+ ],
+ "oferta_taller_lineas": [
+  {
+   "column_default": null,
+   "column_name": "oferta_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "oferta_taller_lineas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "variante_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "oferta_taller_lineas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "propuesta",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "oferta_taller_lineas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "pedida",
+   "data_type": "integer",
+   "is_nullable": "YES",
+   "ordinal_position": 4,
+   "table_name": "oferta_taller_lineas",
+   "table_schema": "retail"
+  }
+ ],
+ "ofertas_taller": [
+  {
+   "column_default": "gen_random_uuid()",
+   "column_name": "id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "taller_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "sede_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "producto_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "'ofrecida'::text",
+   "column_name": "estado",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 5,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "ofrecida_por",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "ofrecida_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 7,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "cerrada_por",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 8,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "cerrada_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "YES",
+   "ordinal_position": 9,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "grupo_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 10,
+   "table_name": "ofertas_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "token_cliente",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 11,
+   "table_name": "ofertas_taller",
    "table_schema": "retail"
   }
  ],
@@ -24596,6 +25004,125 @@
    "table_schema": "retail"
   }
  ],
+ "precios_taller": [
+  {
+   "column_default": "gen_random_uuid()",
+   "column_name": "id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "producto_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "ubicacion_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "produccion_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 4,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "precio",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 5,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "sugerido",
+   "data_type": "numeric",
+   "is_nullable": "YES",
+   "ordinal_position": 6,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo_material",
+   "data_type": "numeric",
+   "is_nullable": "YES",
+   "ordinal_position": 7,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "gasto_fijo",
+   "data_type": "numeric",
+   "is_nullable": "YES",
+   "ordinal_position": 8,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "margen_pct",
+   "data_type": "numeric",
+   "is_nullable": "YES",
+   "ordinal_position": 9,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "motivo",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "ordinal_position": 10,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "fijado_por",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 11,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "token_cliente",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 12,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 13,
+   "table_name": "precios_taller",
+   "table_schema": "retail"
+  }
+ ],
  "preferencias_colaborador": [
   {
    "column_default": null,
@@ -24875,6 +25402,15 @@
    "data_type": "uuid",
    "is_nullable": "YES",
    "ordinal_position": 28,
+   "table_name": "prendas_danadas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "vuelta_item_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 29,
    "table_name": "prendas_danadas",
    "table_schema": "retail"
   }
@@ -25821,6 +26357,143 @@
    "is_nullable": "NO",
    "ordinal_position": 13,
    "table_name": "produccion_cambios",
+   "table_schema": "retail"
+  }
+ ],
+ "produccion_costo_estimado": [
+  {
+   "column_default": "gen_random_uuid()",
+   "column_name": "id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "produccion_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo_por_prenda",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "base",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "ordenes",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 5,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "prendas",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "buenas",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 7,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "estimado_por",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 8,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "clock_timestamp()",
+   "column_name": "estimado_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 9,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "completado_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "YES",
+   "ordinal_position": 10,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "completado_por",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 11,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo_real_por_prenda",
+   "data_type": "numeric",
+   "is_nullable": "YES",
+   "ordinal_position": 12,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "diferencia",
+   "data_type": "numeric",
+   "is_nullable": "YES",
+   "ordinal_position": 13,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "revertido_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "YES",
+   "ordinal_position": 14,
+   "table_name": "produccion_costo_estimado",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "revertido_por",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 15,
+   "table_name": "produccion_costo_estimado",
    "table_schema": "retail"
   }
  ],
@@ -32310,6 +32983,62 @@
    "table_schema": "retail"
   }
  ],
+ "taller_parametros": [
+  {
+   "column_default": null,
+   "column_name": "ubicacion_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "taller_parametros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "prendas_mes_normal",
+   "data_type": "integer",
+   "is_nullable": "YES",
+   "ordinal_position": 2,
+   "table_name": "taller_parametros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "10",
+   "column_name": "margen_pct",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "taller_parametros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "proveedor_alias_id",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 4,
+   "table_name": "taller_parametros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "actualizado_por",
+   "data_type": "uuid",
+   "is_nullable": "YES",
+   "ordinal_position": 5,
+   "table_name": "taller_parametros",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "actualizado_en",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "taller_parametros",
+   "table_schema": "retail"
+  }
+ ],
  "tejidos": [
   {
    "column_default": "gen_random_uuid()",
@@ -33155,6 +33884,44 @@
    "is_nullable": "YES",
    "ordinal_position": 5,
    "table_name": "transferencia_items",
+   "table_schema": "retail"
+  }
+ ],
+ "transferencia_items_taller": [
+  {
+   "column_default": null,
+   "column_name": "transferencia_item_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "transferencia_items_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "precio_taller_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "transferencia_items_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo_real",
+   "data_type": "numeric",
+   "is_nullable": "YES",
+   "ordinal_position": 3,
+   "table_name": "transferencia_items_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "transferencia_items_taller",
    "table_schema": "retail"
   }
  ],
@@ -35286,6 +36053,80 @@
    "is_nullable": "YES",
    "ordinal_position": 11,
    "table_name": "vitrina_productos",
+   "table_schema": "retail"
+  }
+ ],
+ "vueltas_al_taller": [
+  {
+   "column_default": null,
+   "column_name": "transferencia_item_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "vueltas_al_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "orden",
+   "data_type": "smallint",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "vueltas_al_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "entrada_id",
+   "data_type": "uuid",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "vueltas_al_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "cantidad",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "vueltas_al_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": null,
+   "column_name": "costo_tienda",
+   "data_type": "numeric",
+   "is_nullable": "NO",
+   "ordinal_position": 5,
+   "table_name": "vueltas_al_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "now()",
+   "column_name": "created_at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "vueltas_al_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "'falla'::text",
+   "column_name": "motivo",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 7,
+   "table_name": "vueltas_al_taller",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "0",
+   "column_name": "a_prueba",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 8,
+   "table_name": "vueltas_al_taller",
    "table_schema": "retail"
   }
  ]

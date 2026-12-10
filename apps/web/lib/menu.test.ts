@@ -376,10 +376,11 @@ describe("Producción se ve solo parado en un Taller (Felipe, 2026-09-20), líde
   // Comprobantes, Recibir, Por pagar) — por encima del tope de 6 (deuda declarada desde #231). El regrupo bajó las
   // cuatro de dinero/abastecimiento a un subgrupo, «Abastecimiento»: las dos pruebas de abajo reemplazan a la que
   // antes verificaba las siete sueltas.
-  it("en el Taller, el líder ve cuatro hijas de primer nivel: Resumen, Órdenes, Insumos y Abastecimiento; ninguna futura", () => {
+  it("en el Taller, el líder ve cinco hijas de primer nivel: Resumen, Órdenes, Ventas, Insumos y Abastecimiento; ninguna futura", () => {
     expect(hijosDeGrupo({ permisos: LIDER, ubicacionTipo: "taller" }, "produccion")).toEqual([
       "produccion.resumenProduccion",
       "produccion.ordenes",
+      "produccion.ventas",
       "produccion.insumos",
       "produccion.abastecimiento",
     ]);
@@ -394,9 +395,10 @@ describe("Producción se ve solo parado en un Taller (Felipe, 2026-09-20), líde
 
   // Desde D-G, sin `verDinero` no se ve el Resumen ni ninguna pantalla con datos bancarios y montos del Taller. Con las tres hijas de
   // Abastecimiento detrás de ese permiso, quien trabaja en el Taller ya no ve el subgrupo.
-  const OPERATIVAS = ["produccion.ordenes", "produccion.insumos"];
+  const OPERATIVAS = ["produccion.ordenes", "produccion.ventas", "produccion.insumos"];
 
-  it("en el Taller, quien trabaja ahí ve Órdenes e Insumos, pero no el Resumen ni Abastecimiento, que lleva datos bancarios y montos (D-G)", () => {
+  // ADR-0739 (actividad 9): «Ventas» es de quien trabaja en el Taller (Felipe eligió «ventas y cobros» para su teléfono); no lleva la planilla ni los gastos.
+  it("en el Taller, quien trabaja ahí ve Órdenes, Ventas e Insumos, pero no el Resumen ni Abastecimiento, que lleva datos bancarios y montos (D-G)", () => {
     for (const permisos of [INTEGRANTE, ["administrar"] as Permiso[]]) {
       expect(hijosDeGrupo({ permisos, ubicacionTipo: "taller" }, "produccion")).toEqual(OPERATIVAS);
     }
@@ -412,6 +414,7 @@ describe("Producción se ve solo parado en un Taller (Felipe, 2026-09-20), líde
     expect(hijosDeGrupo({ permisos: ["verDinero"], ubicacionTipo: "taller" }, "produccion")).toEqual([
       "produccion.resumenProduccion",
       "produccion.ordenes",
+      "produccion.ventas",
       "produccion.insumos",
       "produccion.abastecimiento",
     ]);

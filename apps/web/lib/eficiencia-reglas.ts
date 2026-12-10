@@ -1,7 +1,8 @@
 // Eficiencia del Taller (ADR-0133, F7; D-31 y D-33 de DECISIONES-2026-09-12). Puro: sin Supabase ni React.
 //
-// D-31 dice que el Taller NO le vende a las tiendas: el costo real de producir se pega a la prenda y viaja con ella, y el Taller se mide por lo que
-// cuesta cada prenda terminada. Esa cuenta se arma con tres fuentes que ya existen, sin duplicar nada:
+// D-31 decía que el Taller NO les vende a las tiendas; desde ADR-0734 les vende sus cajas con precio, y la tienda las recibe a ese precio. La eficiencia
+// no cambia: el Taller se mide por lo que cuesta cada prenda terminada, que sale de sus órdenes y no del precio. Esa cuenta se arma con tres fuentes
+// que ya existen, sin duplicar nada:
 //   · MATERIALES: la tela, los avíos y la maquila que quedaron en las órdenes CERRADAS (costos reales, ya corregidos al cerrar).
 //   · CONVERSIÓN: lo que cuesta transformar el material en prenda —la planilla del Taller (Dynamic, D-33: `retail.planilla_por_sede`, costo total con
 //     provisiones y aportes) y los gastos generales del Taller (alquiler, servicios… en `gastos`, ubicación Taller)— dividido entre las prendas buenas.

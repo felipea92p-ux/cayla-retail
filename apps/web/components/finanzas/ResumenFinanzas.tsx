@@ -427,7 +427,8 @@ function BloqueMes({ c }: { c: Contexto }) {
   const diaDeHoy = Number(hoy.slice(8, 10));
   const diasMes = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
   const noVende = r.ver.todas || r.ver.tipo === "tienda" ? null : resp;
-  const cambio = fila && filaAntes && filaAntes.ventas > 0 && !noVende ? { pct: fila.ventas / filaAntes.ventas - 1, contra: nombreDelAnterior(periodo) } : null;
+  // El Taller les vende a las tiendas: el cambio de sus ventas también se dice (ADR-0739, 8b). La empresa no vende.
+  const cambio = fila && filaAntes && filaAntes.ventas > 0 && (!noVende || r.ver.tipo === "taller") ? { pct: fila.ventas / filaAntes.ventas - 1, contra: nombreDelAnterior(periodo) } : null;
   // Las cifras de la tarjeta que abren su hoja: solo miran el mes.
   const hojas = (["deja", "ventas", "gastos"] as const).filter((h) => hayHoja(h, { fila, filas }));
   return (
@@ -568,7 +569,8 @@ function BloqueHojas({ c, abierta, volverA }: { c: Contexto; abierta: ClaveHoja 
   const resp = respuestaResumen(r, comparacion.antes, provisional, enCurso, comparacion.antesDeSueldos, inicioFinanzas);
   const filaAntes = estadoAntes ? (filaDeVer(estadoAntes, r.ver) ?? null) : null;
   const noVende = r.ver.todas || r.ver.tipo === "tienda" ? null : resp;
-  const cambio = fila && filaAntes && filaAntes.ventas > 0 && !noVende ? { pct: fila.ventas / filaAntes.ventas - 1, contra: nombreDelAnterior(periodo) } : null;
+  // El Taller les vende a las tiendas: el cambio de sus ventas también se dice (ADR-0739, 8b). La empresa no vende.
+  const cambio = fila && filaAntes && filaAntes.ventas > 0 && (!noVende || r.ver.tipo === "taller") ? { pct: fila.ventas / filaAntes.ventas - 1, contra: nombreDelAnterior(periodo) } : null;
   const eq = periodo.unMes ? equilibrioMes({ r, filas, ventasPorDia, hoy, mes, enCurso, faltaDelMes: falta, inicioFinanzas }) : null;
   const datos: DatosHojas = {
     saldo,

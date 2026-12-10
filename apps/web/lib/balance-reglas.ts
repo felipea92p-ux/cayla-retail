@@ -55,7 +55,21 @@ export type UnidadBalance = {
   planillaVisible: boolean;
   /** Lo que `utilidadMes` ya resta de sueldos que Dynamic todavía no paga (tarea 23). */
   sueldosEstimados: number;
+  /** Solo en un Taller (ADR-0739): la tela y los avíos del estante (241), lo gastado en las órdenes a medio hacer (231) y lo que le costó lo que
+   * está a prueba en las tiendas (2097). En una tienda, cero. Ya están dentro de `invertido`. */
+  telas: number;
+  enProceso: number;
+  aPrueba: number;
 };
+
+/** Las prendas de una sede: en una tienda, su mercadería; en el Taller, además lo que está a prueba en las tiendas, que sigue siendo suyo (ADR-0739). */
+export const prendasDeLaSede = (u: UnidadBalance) => u.mercaderia + u.aPrueba;
+/** La tela, los avíos y las órdenes a medio hacer: solo el Taller los tiene (ADR-0739). */
+export const telaYOrdenesDeLaSede = (u: UnidadBalance) => u.telas + u.enProceso;
+/** Todo lo que una sede tiene en mercadería, como lo cuenta lo invertido: sus prendas y, en el Taller, su tela y sus órdenes. */
+export const mercaderiaDeLaSede = (u: UnidadBalance) => prendasDeLaSede(u) + telaYOrdenesDeLaSede(u);
+/** Lo que tiene una sede (lo invertido más lo que debe): su caja, su mercadería y sus muebles. La caja abierta que no se ve cuenta cero. */
+export const tieneLaSede = (u: UnidadBalance) => (u.caja ?? 0) + mercaderiaDeLaSede(u) + u.activosFijos;
 
 export type SaldoInicial = {
   id: string;
@@ -137,12 +151,15 @@ export function leerUnidad(r: Fila): UnidadBalance {
     hasta: String(r.hasta ?? ""),
     planillaVisible: r.planilla_visible === true,
     sueldosEstimados: 0,
+    telas: n(r.telas),
+    enProceso: n(r.en_proceso),
+    aPrueba: n(r.a_prueba),
   };
 }
 
 /**
  * La utilidad de cada tienda con los sueldos que Dynamic todavía no paga, igual que Ganancias y pérdidas (tarea 23). La base da la utilidad del diario; el rinde se vuelve a
- * dividir con la misma regla de `fn_balance_por_tienda` (solo una tienda, con algo invertido, a 4 decimales). Lo de la empresa no es de ninguna tienda: no se le reparte (ADR-0485).
+ * dividir con la misma regla de `fn_balance_por_tienda` (una tienda o el Taller, con algo invertido, a 4 decimales; ADR-0739). Lo de la empresa no es de ninguna tienda: no se le reparte (ADR-0485).
  */
 export function unidadesConSueldos(unidades: readonly UnidadBalance[], provision: readonly { ubicacionId: string | null; devengado: number }[]): UnidadBalance[] {
   return unidades.map((u) => {
@@ -152,7 +169,8 @@ export function unidadesConSueldos(unidades: readonly UnidadBalance[], provision
     return {
       ...u,
       utilidadMes,
-      rinde: u.tipo === "tienda" && u.invertido > 0 ? Math.round((utilidadMes / u.invertido) * 10000) / 10000 : u.rinde,
+      // La misma cuenta de la base, en una tienda y en el Taller (ADR-0739).
+      rinde: u.invertido > 0 ? Math.round((utilidadMes / u.invertido) * 10000) / 10000 : u.rinde,
       sueldosEstimados: Math.round(sueldos * 100) / 100,
     };
   });
@@ -405,6 +423,11 @@ export function nombreLinea(l: Pick<LineaBalance, "cuenta" | "nombre" | "seccion
 /** Las dos líneas calculadas del Balance (ADR-0636): lo que la compradora ya pagó y el libro todavía no ve. No son cuentas del plan. */
 export const MERCADERIA_PAGADA = "mercaderia_pagada";
 export const MERCADERIA_PAGADA_IGV = "mercaderia_pagada_igv";
+/**
+ * La línea calculada del margen del Taller (ADR-0734, act. 4): la 201 de una tienda vale lo que le pagó al Taller, y para CAYLA esa prenda
+ * vale lo que costó hacerla. Resta la diferencia de las prendas que las tiendas todavía no venden. Tampoco es cuenta del plan.
+ */
+export const MARGEN_TALLER = "margen_taller";
 const compras = (k: number) => (k === 1 ? "1 compra" : `${k} compras`);
 /** «Mercadería pagada, en camino (35 compras)»: dice dónde está, porque ese es el paso que falta (cerrar el conteo o completar el papel). */
 function nombreMercaderiaPagada(detalle: Fila | undefined): string {
@@ -422,7 +445,7 @@ export function nombreDeCuenta(cuenta: string, nombre: string): string {
   return NOMBRE_LINEA[cuenta] ?? nombre;
 }
 
-/** El código que se muestra a la izquierda. El resultado del mes y la mercadería pagada (ADR-0636) no son cuentas del plan: van sin código. */
+/** El código que se muestra a la izquierda. El resultado del mes, la mercadería pagada (ADR-0636) y el margen del Taller (ADR-0734) no son cuentas del plan: van sin código. */
 export const cuentaLinea = (l: Pick<LineaBalance, "cuenta">) => (/^\d+$/.test(l.cuenta) ? l.cuenta : "");
 
 
@@ -535,8 +558,9 @@ export function csvBalance(lineas: readonly LineaBalance[], chequeos: readonly C
   filas.push([], ["Comprobación", "Contra", "Diario", "Otro camino", "Diferencia", "Estado"]);
   for (const c of chequeos) filas.push([tituloChequeo(c), c.contra, c.diario ?? "", c.otro ?? "", c.diferencia ?? "", iconoChequeo(c.estado).texto]);
   if (unidades.length) {
-    filas.push([], ["Lo que es de cada tienda", "Cajón y caja fuerte", "Mercadería", "Muebles (neto)", "Facturas por pagar", "Invertido", "Utilidad del mes", "Rinde"]);
-    for (const u of unidades) filas.push([u.nombre, u.caja ?? "", u.mercaderia, u.activosFijos, u.facturasPorPagar, u.invertido, u.utilidadMes, u.rinde == null ? "" : textoRinde(u.rinde)]);
+    filas.push([], ["Lo que es de cada sede", "Cajón y caja fuerte", "Prendas", "Tela y órdenes en curso", "Muebles (neto)", "Facturas por pagar", "Invertido", "Utilidad del mes", "Rinde"]);
+    for (const u of unidades)
+      filas.push([u.nombre, u.caja ?? "", prendasDeLaSede(u), telaYOrdenesDeLaSede(u), u.activosFijos, u.facturasPorPagar, u.invertido, u.utilidadMes, u.rinde == null ? "" : textoRinde(u.rinde)]);
   }
   return `﻿${filas.map((f) => f.map(celda).join(";")).join("\n")}\n`;
 }

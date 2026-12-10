@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { leerFlujoReal, leerProyeccion, type FlujoReal, type Proyeccion } from "@/lib/flujo-caja-reglas";
+import { leerEntregasDelTaller, leerFlujoReal, leerProyeccion, type EntregasDelTaller, type FlujoReal, type Proyeccion } from "@/lib/flujo-caja-reglas";
 
 // Finanzas ▸ Reportes ▸ Flujo de caja y Escenarios (ADR-0195 F6; contrato en 20260925160000_finanzas_flujo_de_caja.sql).
 // Solo LEE: toda la cuenta la hace Postgres y la base pide el líder (el flujo es de CAYLA entera). Si una lectura falla, la
@@ -33,6 +33,18 @@ export async function getFlujoRealDias(dias: readonly string[]): Promise<Map<str
   if (error) return new Map(dias.map((d) => [d, { datos: null, falla: falla("lo que entró y salió", error) }]));
   const porDia = (data ?? {}) as Record<string, unknown>;
   return new Map(dias.map((d) => [d, d in porDia ? { datos: leerFlujoReal(porDia[d]), falla: null } : { datos: null, falla: "La base no mandó ese día." }]));
+}
+
+/**
+ * Lo que el Taller le entregó a cada tienda entre dos días (`fn_entregas_del_taller`, ADR-0739, 8c), para que en «¿Y si…?» una sola tienda le pase
+ * al Taller su parte. Si la base todavía no la tiene o no responde, `datos` es `null` y Escenarios se queda como antes: solo «todas las tiendas»
+ * mueve al Taller. No se pierde nada: es una lectura.
+ */
+export async function getEntregasDelTaller(desde: string, hasta: string): Promise<Lectura<EntregasDelTaller | null>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_entregas_del_taller" as never, { p_desde: desde, p_hasta: hasta } as never);
+  if (error) return { datos: null, falla: falla("lo que el Taller le entregó a cada tienda", error) };
+  return { datos: leerEntregasDelTaller(data), falla: null };
 }
 
 /** Lo que viene: `semanas` bloques de 7 días desde mañana, con sus piezas (para Escenarios). */

@@ -8,7 +8,7 @@
 
 import { fechaCorta, solesRedondo, textoMes } from "./gastos-reglas";
 import { sumarDias } from "./fechas-lima";
-import { centenaQueAlcanza, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
+import { centenaQueAlcanza, esLugar, puntoDeEquilibrio, type FilaER } from "./resultados-reglas";
 import { ventaParaDecir } from "./igv-ventas-reglas";
 
 type Fila = Record<string, unknown>;
@@ -665,31 +665,67 @@ export type UtilidadUnidad = {
 type Cifras = { ventas: number; costo: number; fletes: number; mermas: number; gastos: number };
 const utilidad = (x: Cifras) => x.ventas - x.costo - x.fletes - x.mermas - x.gastos;
 
-function aplicar(f: FilaER, p: Palancas, alquilerBase: number | null): Cifras {
+/** Por tienda, lo que el Taller le entregó en el mes de partida a su precio, menos lo devuelto (`fn_entregas_del_taller`, ADR-0739). */
+export type EntregasDelTaller = Readonly<Record<string, number>>;
+
+/** Las filas de `fn_entregas_del_taller` como «tienda → entregado». Una fila sin tienda o sin número no cuenta. */
+export function leerEntregasDelTaller(data: unknown): EntregasDelTaller {
+  const out: Record<string, number> = {};
+  for (const x of Array.isArray(data) ? data : []) {
+    const f = (x ?? {}) as { tienda_id?: unknown; entregado?: unknown };
+    const n = Number(f.entregado);
+    if (typeof f.tienda_id === "string" && Number.isFinite(n)) out[f.tienda_id] = n;
+  }
+  return out;
+}
+
+/**
+ * Cuánto se mueve lo que vende el Taller con las palancas (ADR-0739, 8c). Si todas las tiendas venden más, les entrega más a todas. Si una sola
+ * vende más (o cierra), le entrega más (o nada) a esa: se mueve la parte de esa tienda en lo que el Taller entregó en el mes de partida. Sin
+ * esa lectura (`null`) se mueve solo con todas, como antes.
+ */
+export function factorDelTaller(p: Palancas, entregas: EntregasDelTaller | null): number {
+  const todas = 1 + p.ventasTodas / 100;
+  if (!p.tienda || !entregas) return todas;
+  const total = Object.values(entregas).reduce((a, x) => a + Math.max(x, 0), 0);
+  const parte = total > 0 ? Math.max(entregas[p.tienda] ?? 0, 0) / total : 0;
+  return p.cerrarTienda ? todas * (1 - parte) : todas * (1 + (p.ventasTienda / 100) * parte);
+}
+
+function aplicar(f: FilaER, p: Palancas, alquilerBase: number | null, delTaller: number): Cifras {
   const esLa = !!p.tienda && f.ubicacionId === p.tienda;
   if (esLa && p.cerrarTienda) return { ventas: 0, costo: 0, fletes: 0, mermas: 0, gastos: f.depreciacion };
   let factor = f.unidad === "tienda" ? 1 + p.ventasTodas / 100 : 1;
   if (esLa) factor *= 1 + p.ventasTienda / 100;
+  // El Taller les vende a las tiendas (ADR-0734): si venden más, él les entrega más, y su venta y su costo se mueven con ellas (sus mermas y
+  // fletes no), con `factorDelTaller`. Sin esto, la palanca contaba lo que las tiendas le pagan al Taller y perdía su margen. «Venta interna» es
+  // el espejo de lo que el Taller les entrega, y se mueve con él.
+  const loQueVende = f.unidad === "taller" || f.unidad === "venta_interna" ? delTaller : factor;
   const alquiler = esLa && p.alquilerTienda !== null ? p.alquilerTienda - (alquilerBase ?? alquilerDe(f)) : 0;
   const nuevo = f.unidad === "empresa" && p.gastoNuevo?.mensual ? p.gastoNuevo.monto : 0;
-  return { ventas: f.ventas * factor, costo: f.costo * factor, fletes: f.fletes * factor, mermas: f.mermas * factor, gastos: f.gastos + alquiler + nuevo };
+  return { ventas: f.ventas * loQueVende, costo: f.costo * loQueVende, fletes: f.fletes * factor, mermas: f.mermas * factor, gastos: f.gastos + alquiler + nuevo };
 }
 
 /**
  * La utilidad de un mes con las palancas, unidad por unidad y CAYLA (la suma, no la fila consolidada de la base, para que
  * lo cambiado en una tienda se vea en el total). Ventas ±%: ventas, costo, fletes y mermas se mueven juntos. Cerrar una
- * tienda: sin ventas ni costos, pero su depreciación sigue. Un gasto nuevo cada mes cae en «De la empresa».
+ * tienda: sin ventas ni costos, pero su depreciación sigue. Un gasto nuevo cada mes cae en «De la empresa». Sin palancas,
+ * CAYLA es la fila CAYLA de la base: los lugares y lo que resta «Venta interna».
  */
 export function utilidadConCambios(
   filas: readonly FilaER[],
   p: Palancas,
   /** El alquiler del que parte el deslizador (`alquilerDePartida`); sin dato, el del estado de resultados de la tienda. */
   alquilerBase: number | null = null,
+  /** Lo que el Taller le entregó a cada tienda en el mes de partida (ADR-0739); sin dato, una sola tienda no le llega al Taller. */
+  entregas: EntregasDelTaller | null = null,
 ): { unidades: UtilidadUnidad[]; cayla: { antes: number; despues: number } } {
+  const delTaller = factorDelTaller(p, entregas);
+  // Las filas son los lugares: «Venta interna» (ADR-0734) no es una fila que mover, pero entra a CAYLA (abajo).
   const unidades = filas
-    .filter((f) => f.unidad !== "consolidado")
+    .filter(esLugar)
     .map((f) => {
-      const d = aplicar(f, p, alquilerBase);
+      const d = aplicar(f, p, alquilerBase, delTaller);
       // Con su `detalleGastos`: sin él, las prendas que aparecieron en el mes de partida bajarían lo que hay que vender.
       const eq = f.unidad === "tienda" ? puntoDeEquilibrio({ ventas: d.ventas, margen: d.ventas - d.costo - d.fletes - d.mermas, gastos: d.gastos, detalleGastos: f.detalleGastos }) : null;
       // La tasa del IGV es la del mes: las palancas mueven las ventas y su IGV juntos. Se convierte antes de redondear, o la centena se correría.
@@ -704,7 +740,11 @@ export function utilidadConCambios(
         necesita: eq ? { monto: centenaQueAlcanza(eq.ventas * venta.factor), rotulo: venta.rotulo } : null,
       };
     });
-  const suma = (k: "antes" | "despues") => r2(unidades.reduce((a, u) => a + u[k], 0));
+  // Lo que resta «Venta interna»: el margen que el Taller les cobró a las tiendas por prendas que todavía no venden (act. 4). Sin
+  // esto, CAYLA contaba como ganado lo que solo se movió de un local de CAYLA a otro.
+  const internas = filas.filter((f) => f.unidad === "venta_interna");
+  const resta = { antes: internas.reduce((a, f) => a + utilidad(f), 0), despues: internas.reduce((a, f) => a + utilidad(aplicar(f, p, alquilerBase, delTaller)), 0) };
+  const suma = (k: "antes" | "despues") => r2(unidades.reduce((a, u) => a + u[k], 0) + resta[k]);
   return { unidades, cayla: { antes: suma("antes"), despues: suma("despues") } };
 }
 

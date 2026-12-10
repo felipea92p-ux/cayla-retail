@@ -11,18 +11,27 @@
  * EL EJEMPLO. 10 prendas a S/ 20 (primera tanda) y 10 a S/ 30 (segunda): el costo queda en S/ 25. Deshacer la segunda lo devuelve a S/ 20,
  * con una fila de reversión; deshacer la primera después lo devuelve a lo que decía la ficha (S/ 25) — porque la primera partió de ese costo.
  *
- * QUÉ PRUEBA (cada caso en su transacción con ROLLBACK; la migración se carga antes de cada caso).
- *   M  la migración se vuelve a cargar sin error y sus permisos: las dos funciones internas no las llama la cuenta; `corregir_salida` sí.
+ * CON LOS DOS COSTOS (ADR-0734). Lo que está en el Taller vale lo que le costaron sus órdenes y lo que está en una tienda, su costo de tienda.
+ * La regla de los dos costos entra a la misma puerta con `20261207234000_dos_costos_al_deshacer_una_entrada.sql`: deshacer una tanda que entró al
+ * Taller devuelve el costo del Taller, y una que entró a una tienda, el de tienda, contando solo lo que hay fuera de los talleres. Por eso esta prueba
+ * carga las DOS migraciones, en el orden en que quedan en producción (primero la de ADR-0735, después la de los dos costos): mide la puerta vigente.
+ *
+ * QUÉ PRUEBA (cada caso en su transacción con ROLLBACK; las migraciones se cargan antes de cada caso).
+ *   M  las migraciones se vuelven a cargar sin error y sus permisos: las dos funciones internas no las llama la cuenta; `corregir_salida` sí. La
+ *      puerta que queda es la de los dos costos.
  *   T  el camino feliz: costo, stock, la fila de reversión entera, la cadena del libro y lo que lee la pestaña «Costo». Quien deshace es quien solo recibe.
  *   B  el Balance: la salida de la corrección se valúa al costo con que entró, y el par entrada + corrección no deja nada sin explicar.
  *   R  los rechazos, sin dejar NADA escrito: otra tanda encima (mezclado), un costo movido por fuera (desalineado), una compra que entró después.
  *   S  lo que no cambia: una tanda sin costo se deshace sin tocar el libro; una con dos tallas escribe una fila por talla.
+ *   D  los dos costos: una tanda que entró al Taller vuelve al costo del Taller sin mover el de tienda; una que entró a la tienda, con prendas en el
+ *      Taller sin costo propio, no mueve lo que vale el Taller y el Balance no ve nada sin explicar.
  *
  * USO
  *   node scripts/pruebas/costo_deshacer_salida.mjs                            → contra el stack local compartido (todo con ROLLBACK)
  *   node scripts/pruebas/costo_deshacer_salida.mjs --contenedor supabase_db_x → contra otro stack
  *   node scripts/pruebas/costo_deshacer_salida.mjs --base otra                → contra otra base del mismo contenedor
- *   node scripts/pruebas/costo_deshacer_salida.mjs --sin-migracion            → sin cargar la migración: tiene que FALLAR (el defecto de antes)
+ *   node scripts/pruebas/costo_deshacer_salida.mjs --sin-migracion            → sin cargar las migraciones: mide lo que la base ya tiene (en una
+ *                                                                               base sin ellas tiene que FALLAR: el defecto de antes)
  */
 
 import { execFileSync } from "node:child_process";
@@ -39,9 +48,11 @@ const CONTENEDOR = arg("--contenedor", "supabase_db_cayla-retail");
 const BASE = arg("--base", "postgres");
 const SIN_MIGRACION = process.argv.includes("--sin-migracion");
 const sinCandadosDePegado = (sql) => sql.replace(/^set lock_timeout.*$/gm, "").replace(/^reset lock_timeout;$/gm, "");
+// En el orden de producción: la puerta de ADR-0735 y, encima, la regla de los dos costos (ADR-0734), que es la que queda.
+const MIGRACIONES = ["20261204205000_deshacer_una_tanda_devuelve_el_costo.sql", "20261207234000_dos_costos_al_deshacer_una_entrada.sql"];
 const MIGRACION = SIN_MIGRACION
   ? ""
-  : sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", "20261204205000_deshacer_una_tanda_devuelve_el_costo.sql"), "utf8"));
+  : MIGRACIONES.map((m) => sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", m), "utf8"))).join("\n");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed): ve el dinero de Compras
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // con un rol de prueba que solo ve «Recibir»: no ve el dinero
@@ -57,8 +68,10 @@ function correr(sql) {
 const como = (auth) =>
   `set local request.jwt.claim.sub = '${auth}';\nset local request.jwt.claims = '{"sub":"${auth}","role":"authenticated"}';\nset local role authenticated;\n`;
 // Quién firma y en qué sede: el combo «Responsable» (ADR-0162) llega por encabezado.
-const encabezados = (persona) => `select set_config('request.headers', json_build_object('x-responsable', :'${persona}', 'x-ubicacion', :'tru')::text, true) \\g /dev/null\n`;
-const SOY_FELIPE = `${como(FELIPE)}${encabezados("felipe_p")}`;
+const encabezados = (persona, sede = "tru") =>
+  `select set_config('request.headers', json_build_object('x-responsable', :'${persona}', 'x-ubicacion', :'${sede}')::text, true) \\g /dev/null\n`;
+const SOY_FELIPE_EN = (sede) => `${como(FELIPE)}${encabezados("felipe_p", sede)}`;
+const SOY_FELIPE = SOY_FELIPE_EN("tru");
 const SOY_MICAELA = `${como(MICAELA)}${encabezados("micaela_p")}`;
 
 // Cada llamada devuelve su respuesta (jsonb) o {error, hint, msg, detail}.
@@ -116,6 +129,7 @@ select codigo as c1 from retail.colores where activo order by orden, codigo limi
 select p.id as felipe_p from public.personas p where p.auth_user_id = '${FELIPE}' \\gset
 select p.id as micaela_p from public.personas p where p.auth_user_id = '${MICAELA}' \\gset
 select id as tru, sede_dynamic_id as sede_tru from retail.ubicaciones where nombre = 'Tienda Trujillo' \\gset
+select id as taller from retail.ubicaciones where tipo = 'taller' order by nombre limit 1 \\gset
 -- Como en producción: el responsable obligatorio encendido; Micaela marcó su entrada en Trujillo.
 insert into retail.configuracion_empresa (id, ruc, razon_social, exige_responsable) values (true, '20000000001', 'Prueba', true)
   on conflict (id) do update set exige_responsable = true;
@@ -151,11 +165,22 @@ select k.extra_posicion as extra from retail.despacho_conteos k where k.despacho
 `;
 
 // Una tanda que lleva Felipe (que ve el dinero): su resultado queda en :<nombre>. El costo se confirma junto con el monto (ADR-0668).
-const TANDA = (nombre, variantes, costo) => `
+// Por defecto, del envío de Trujillo; `TANDA_EN` la lleva de otro envío (el del Taller) en su sede.
+const TANDA_EN = (envio, extra, sede, nombre, variantes, costo) => `
 reset role;
-select k.version as ver from retail.despacho_conteos k where k.despacho_id = :'d' \\gset
-${SOY_FELIPE}
-select pg_temp.lleva(:'d', null, :extra, :ver, :'prod_p', ${A(...variantes)}, ${costo === null ? "null::numeric" : costo}, ${costo !== null}, gen_random_uuid()) as ${nombre} \\gset
+select k.version as ver from retail.despacho_conteos k where k.despacho_id = :'${envio}' \\gset
+${SOY_FELIPE_EN(sede)}
+select pg_temp.lleva(:'${envio}', null, :${extra}, :ver, :'prod_p', ${A(...variantes)}, ${costo === null ? "null::numeric" : costo}, ${costo !== null}, gen_random_uuid()) as ${nombre} \\gset
+`;
+const TANDA = (nombre, variantes, costo) => TANDA_EN("d", "extra", "tru", nombre, variantes, costo);
+// Un envío sin aviso que llega al Taller y se cuenta (Felipe, líder, opera cualquier sede): queda en :dt, con su posición en :extra_t.
+const ENVIO_AL_TALLER = (cantidad) => `
+${SOY_FELIPE_EN("taller")}
+select pg_temp.sinaviso(:'taller', :'prov', 'G-78', null, gen_random_uuid()) as sat \\gset
+select (:'sat'::jsonb ->> 'despacho_id') as dt \\gset
+select pg_temp.h(pg_temp.guarda(:'dt', null, ${cantidad}, ${J({ prendas: A(J({ producto_id: ":'prod_p'", cantidad })), nuevas: A() })}, null::int, null::int, null::uuid, :'cat', :'marca')) as contado_t \\gset
+reset role;
+select k.extra_posicion as extra_t from retail.despacho_conteos k where k.despacho_id = :'dt' \\gset
 `;
 const SALIDA = (nombre) => `(:'${nombre}'::jsonb ->> 'salida_id')::uuid`;
 // Las filas de lo recibido de una tanda, y de ellas la ENTRADA de una talla: el movimiento que mueve el costo en el libro.
@@ -171,6 +196,12 @@ ${SOY_MICAELA}
 select pg_temp.corrige_salida(${SALIDA(nombre)}, 'Era otra talla', ${token}) as ${como_} \\gset
 reset role;
 `;
+// Deshace una tanda del Taller (Micaela es de Trujillo y no opera el Taller: lo hace Felipe).
+const DESHACE_EN_EL_TALLER = (como_, nombre) => `
+${SOY_FELIPE_EN("taller")}
+select pg_temp.corrige_salida(${SALIDA(nombre)}, 'Era otra talla', gen_random_uuid()) as ${como_} \\gset
+reset role;
+`;
 
 const COSTO = (v = "pv_s") => `(select costo from retail.variantes where id = :'${v}')`;
 const EN_ALMACEN = (v = "pv_s") => `(select coalesce(sum(s.cantidad), 0) from retail.stock s where s.variante_id = :'${v}' and s.ubicacion_id = :'tru')`;
@@ -183,6 +214,13 @@ const CADENA_ROTA = (v = "pv_s") => `(select count(*) from (select h.costo_anter
 const COSTO_ES_EL_DEL_LIBRO = (v = "pv_s") =>
   SN(`select ${COSTO(v)} is not distinct from (select h.costo_resultante from retail.costo_historial h where h.variante_id = :'${v}' order by h.orden desc limit 1)`);
 const EN_ESTADO = (v = "pv_s") => `${COSTO(v)} || ':' || ${EN_ALMACEN(v)} || ':' || ${FILAS(v)}`;
+// El Taller (ADR-0734): su costo de hoy, su stock y las reversiones de su libro.
+const COSTO_TALLER = (v = "pv_s") => `(select retail.fn_costo_taller(:'${v}', :'taller'))`;
+const EN_TALLER = (v = "pv_s") => `(select coalesce(sum(s.cantidad), 0) from retail.stock s where s.variante_id = :'${v}' and s.ubicacion_id = :'taller')`;
+const REVERSIONES_TALLER = (v = "pv_s") =>
+  `(select count(*) from retail.costo_taller_historial where variante_id = :'${v}' and ubicacion_id = :'taller' and origen = 'reversion')`;
+// Las causas de hoy de la mercadería en el Balance, sumadas (como B1): el par tanda + corrección tiene que anularse.
+const CAUSAS_DE_HOY = `(select coalesce(sum(monto), 0) from retail.fn_bal_causas_mercaderia(retail.fn_hoy_lima(), retail.fn_hoy_lima()))`;
 
 let fallas = 0;
 let casos = 0;
@@ -200,7 +238,7 @@ function caso(nombre, sql, esperado) {
 
 // M. LA MIGRACIÓN ----------------------------------------------------------------------------------------------------------
 caso(
-  "M1 la migración se vuelve a cargar sin error; las funciones internas no las llama la cuenta y corregir_salida sí, ya con la puerta nueva",
+  "M1 las migraciones se vuelven a cargar sin error; las funciones internas no las llama la cuenta y corregir_salida sí, y la puerta que queda es la de los dos costos",
   `${MIGRACION}
    set local search_path = retail, public, extensions;
    select concat_ws(' / ',
@@ -210,8 +248,9 @@ caso(
      (select p.prosecdef from pg_proc p where p.oid = 'retail.corregir_salida(uuid,text,uuid)'::regprocedure)::text,
      (position('fn_devolver_costo_de_tanda' in pg_get_functiondef('retail.corregir_salida(uuid,text,uuid)'::regprocedure)) > 0)::text,
      (position('set costo' in pg_get_functiondef('retail.corregir_salida(uuid,text,uuid)'::regprocedure)) > 0)::text,
-     (position('for no key update' in pg_get_functiondef('retail.fn_revertir_costo_de_entrada(uuid,integer,uuid,uuid)'::regprocedure)) > 0)::text);`,
-  "false / false / true / true / true / false / true",
+     (position('for no key update' in pg_get_functiondef('retail.fn_revertir_costo_de_entrada(uuid,integer,uuid,uuid)'::regprocedure)) > 0)::text,
+     (position('costo_taller_historial' in pg_get_functiondef('retail.fn_revertir_costo_de_entrada(uuid,integer,uuid,uuid)'::regprocedure)) > 0)::text);`,
+  "false / false / true / true / true / false / true / true",
 );
 
 // T. EL CAMINO FELIZ -------------------------------------------------------------------------------------------------------
@@ -352,6 +391,43 @@ caso(
    ${DESHACE("c3", "t1")}
    select concat_ws(' / ', pg_temp.h(:'c1'::jsonb), :'c2'::jsonb ->> 'repetido', pg_temp.h(:'c3'::jsonb), ${COSTO()}, ${REVERSIONES()}, ${EN_ALMACEN()});`,
   "OK / true / salida_ya_corregida / 25.00 / 1 / 0",
+);
+
+// D. LOS DOS COSTOS (ADR-0734) ---------------------------------------------------------------------------------------------
+caso(
+  "D1 una tanda que entró al Taller se deshace al costo del Taller: vuelve al suyo de antes (S/ 15, no el de tienda) y el de tienda no se mueve",
+  `${TANDA("t1", [V("pv_s", 10)], 20)}
+   ${ENVIO_AL_TALLER(20)}
+   ${TANDA_EN("dt", "extra_t", "taller", "tt1", [V("pv_s", 10)], 15)}
+   reset role;
+   select ${CAUSAS_DE_HOY} as b0 \\gset
+   ${TANDA_EN("dt", "extra_t", "taller", "tt2", [V("pv_s", 10)], 12)}
+   reset role;
+   select ${COSTO_TALLER()} as taller_con_las_dos \\gset
+   ${DESHACE_EN_EL_TALLER("c", "tt2")}
+   select concat_ws(' / ', :'contado_t', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'tt1'::jsonb), pg_temp.h(:'tt2'::jsonb), :'taller_con_las_dos', pg_temp.h(:'c'::jsonb),
+     ${COSTO_TALLER()}, ${COSTO()}, ${EN_TALLER()}, ${EN_ALMACEN()}, ${REVERSIONES_TALLER()}, ${REVERSIONES()},
+     (select concat_ws(':', h.stock_previo, h.costo_anterior, h.cantidad_nueva, h.costo_unitario_nuevo, h.costo_resultante)
+        from retail.costo_taller_historial h where h.variante_id = :'pv_s' and h.origen = 'reversion'),
+     ${CAUSAS_DE_HOY} - :'b0'::numeric, ${CADENA_ROTA()}, ${COSTO_ES_EL_DEL_LIBRO()});`,
+  "OK / OK / OK / OK / 13.50 / OK / 15.00 / 20.00 / 10 / 10 / 1 / 1 / 20:13.50:10:12.00:15.00 / 0.00 / 0 / true",
+);
+
+caso(
+  "D2 con prendas en el Taller sin costo propio, deshacer una tanda de la tienda devuelve solo el de tienda: el Taller sigue en S/ 25, la fila cuenta lo de fuera de los talleres y el Balance no ve nada sin explicar",
+  `${ENVIO_AL_TALLER(5)}
+   ${TANDA_EN("dt", "extra_t", "taller", "tt0", [V("pv_s", 5)], null)}
+   ${TANDA("t1", [V("pv_s", 10)], 20)}
+   reset role;
+   select ${CAUSAS_DE_HOY} as b0 \\gset
+   ${TANDA("t2", [V("pv_s", 10)], 30)}
+   ${DESHACE("c", "t2")}
+   select concat_ws(' / ', :'contado_t', pg_temp.h(:'tt0'::jsonb), pg_temp.h(:'t1'::jsonb), pg_temp.h(:'t2'::jsonb), pg_temp.h(:'c'::jsonb),
+     ${COSTO()}, ${COSTO_TALLER()}, ${EN_TALLER()}, ${EN_ALMACEN()}, ${REVERSIONES_TALLER()},
+     (select concat_ws(':', h.stock_previo, h.costo_anterior, h.cantidad_nueva, h.costo_unitario_nuevo, h.costo_resultante)
+        from retail.costo_historial h where h.variante_id = :'pv_s' and h.origen = 'reversion'),
+     ${CAUSAS_DE_HOY} - :'b0'::numeric, ${CADENA_ROTA()}, ${COSTO_ES_EL_DEL_LIBRO()});`,
+  "OK / OK / OK / OK / OK / 20.00 / 25.00 / 5 / 10 / 0 / 20:25.00:10:30.00:20.00 / 0.00 / 0 / true",
 );
 
 console.log(`\n${casos - fallas}/${casos} casos bien${fallas ? ` — ${fallas} en rojo` : ""} (contenedor: ${CONTENEDOR}, base: ${BASE})`);

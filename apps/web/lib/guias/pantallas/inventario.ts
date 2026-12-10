@@ -1310,6 +1310,13 @@ export const GUIA_TRASLADOS: Guia = {
       texto: "Para mandar prendas de tu sede a otra. Te lleva a un formulario: a dónde, cuándo llega y qué prendas van.",
     },
     {
+      id: "devolver",
+      ancla: "traslados.devolver",
+      opcional: true,
+      titulo: "Devolver al Taller",
+      texto: "Lo que te llegó del Taller y no se vende vuelve por aquí, hasta 90 días desde que llegó. Al Taller no se le manda una caja común.",
+    },
+    {
       id: "dia",
       ancla: "traslados.dia",
       opcional: true,
@@ -1534,6 +1541,13 @@ export const GUIA_NUEVO_TRASLADO: Guia = {
       opcional: true,
       titulo: "Las prendas que van",
       texto: "Elige cada prenda (te dice cuántas tienes) y cuántas mandas. Con «+ Agregar otra prenda» sumas otra línea. Cada prenda va una sola vez por caja.",
+    },
+    {
+      id: "precio-taller",
+      ancla: "nuevo-traslado.precio-taller",
+      opcional: true,
+      titulo: "El precio del Taller",
+      texto: "Desde el Taller, cada modelo que cosió sale con su precio. Si a uno le falta, su línea lo dice y «Poner precio» abre la hoja para ponerlo sin salir de aquí. Sin precio, la caja no sale.",
     },
     {
       id: "responsable",
@@ -2617,3 +2631,129 @@ export const GUIA_DETALLE_BARRIDO: Guia = {
     },
   ],
 };
+
+// Devolver al Taller (ADR-0738, 7c): la lista por modelo y la hoja donde se escribe cuántas vuelven. La demo abre la hoja y no devuelve nada.
+export const GUIA_DEVOLVER_AL_TALLER: Guia = {
+  id: "inventario.traslados.devolver",
+  ruta: "/inventario/traslados/devolver",
+  titulo: "Devolver al Taller",
+  resumen: "Devolverle al Taller lo que no se vende.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Lo que no se vende vuelve al Taller",
+      texto: "Lo que te llegó del Taller hace 90 días o menos se lo puedes devolver. Después de 90 días ya no. Es una demo: no se devuelve nada.",
+    },
+    {
+      id: "vacio",
+      ancla: "devolver-taller.vacio",
+      opcional: true,
+      titulo: "Por ahora, nada",
+      texto: "Aquí aparece lo que te llegó del Taller en los últimos 90 días y está en tu almacén.",
+    },
+    {
+      id: "lista",
+      ancla: "devolver-taller.lista",
+      opcional: true,
+      titulo: "Cada modelo, su bloque",
+      texto: "Cuántas puedes devolver y hasta qué día. Solo cuenta lo que está en tu almacén: baja del piso lo que quieras devolver.",
+    },
+    {
+      id: "devolver",
+      ancla: "devolver-taller.devolver",
+      opcional: true,
+      titulo: "Devolver",
+      texto: "Abre el modelo con sus tallas y colores. Te lo abrimos para mostrártelo.",
+    },
+    {
+      id: "cantidades",
+      ancla: "devolver-taller-hoja.cantidades",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "devolver-taller.devolver" }],
+      titulo: "Cuántas devuelves",
+      texto: "En cada talla y color, en gris, lo que puedes devolver. Escribe cuántas vuelven; más no se puede.",
+    },
+    {
+      id: "cierre-hoja",
+      ancla: "devolver-taller-hoja.cierre",
+      opcional: true,
+      titulo: "Quién devuelve",
+      texto: "Eliges quién devuelve y tocas «Devolver». Sale una caja al Taller, que la recibe por Traslados. En la demo cerramos la hoja sin devolver.",
+    },
+    {
+      id: "fin",
+      ancla: null,
+      preparar: [{ tipo: "escape" }],
+      titulo: "¡Listo!",
+      texto: "La caja aparece en Traslados. Cuando el Taller la recibe, deja de tener esa venta.",
+    },
+  ],
+};
+
+// Lo que el Taller le ofrece a la tienda (ADR-0738, 7a): la lista y la hoja donde se pide. La demo abre la hoja y no pide nada.
+export const GUIA_OFERTAS_DEL_TALLER: Guia = {
+  id: "inventario.traslados.ofertas",
+  ruta: "/inventario/traslados/ofertas",
+  titulo: "Lo que ofrece el Taller",
+  resumen: "Pedir al Taller lo que quieres en tu tienda.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "El Taller te ofrece prendas",
+      texto: "Cuando el Taller tiene prendas para tu tienda, te las ofrece. Tú pides lo que quieres: entero, menos o nada. Solo lo que pides te llega. Es una demo: no se pide nada.",
+    },
+    {
+      id: "vacio",
+      ancla: "ofertas-taller.vacio",
+      opcional: true,
+      titulo: "Por ahora, nada",
+      texto: "Cuando el Taller te ofrezca algo, aparece aquí y en tu Inicio.",
+    },
+    {
+      id: "lista",
+      ancla: "ofertas-taller.lista",
+      opcional: true,
+      titulo: "Cada oferta, un modelo",
+      texto: "Qué modelo es, cuántas prendas te ofrece el Taller y desde cuándo.",
+    },
+    {
+      id: "revisar",
+      ancla: "ofertas-taller.revisar",
+      opcional: true,
+      titulo: "Revisar y pedir",
+      texto: "Abre la oferta con sus tallas y colores. Te la abrimos para mostrártela.",
+    },
+    {
+      id: "cantidades",
+      ancla: "ofertas-taller-pedir.cantidades",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "ofertas-taller.revisar" }],
+      titulo: "Cuántas pides",
+      texto: "Ya viene escrito lo que el sistema propone para tu tienda. Baja lo que no quieres; más de lo que ofrece el Taller no se puede.",
+    },
+    {
+      id: "cierre-hoja",
+      ancla: "ofertas-taller-pedir.cierre",
+      opcional: true,
+      titulo: "Quién pide",
+      texto: "Eliges quién pide y tocas «Pedir». Te llega por Traslados cuando el Taller lo mande.",
+    },
+    {
+      id: "no-gracias",
+      ancla: "ofertas-taller-pedir.no",
+      opcional: true,
+      titulo: "No, gracias",
+      texto: "Si no quieres nada, «No, gracias» cierra la oferta. El Taller te la puede volver a ofrecer. En la demo cerramos la hoja sin responder.",
+    },
+    {
+      id: "fin",
+      ancla: null,
+      preparar: [{ tipo: "escape" }],
+      titulo: "¡Listo!",
+      texto: "Lo que pides aparece en Traslados como un pedido al Taller.",
+    },
+  ],
+};
+

@@ -5,7 +5,7 @@ import { leerSemanas, proyectar } from "@/lib/flujo-caja-reglas";
 import { etiquetaDelPeriodo, leerPeriodo, periodosAnteriores } from "@/lib/estados-periodo";
 import { avisoPorVolver, columnasDeCascada, comparadaDelFlujo, informeDelFlujo, lecturaDelFlujo, partesDelEstadoFlujo } from "@/lib/estados-flujo";
 import { textoDeVerMas } from "@/lib/estados-partes";
-import { getFlujoReal, getProyeccion } from "@/lib/flujo-caja";
+import { getEntregasDelTaller, getFlujoReal, getProyeccion } from "@/lib/flujo-caja";
 import { getEstadoResultados } from "@/lib/resultados";
 import { conIgvDeLasVentasDe } from "@/lib/igv-ventas";
 import { getParametrosFinanzas } from "@/lib/configuracion";
@@ -40,7 +40,7 @@ export default async function FlujoPage({ searchParams }: { searchParams: Promis
   const parametros = await getParametrosFinanzas();
   const anteriores = periodosAnteriores(periodo, hoy, parametros?.inicioFinanzas ?? null);
 
-  const [real, comparadas, proyeccion, er, erBase] = await Promise.all([
+  const [real, comparadas, proyeccion, er, erBase, entregas] = await Promise.all([
     getFlujoReal(desde, hasta),
     Promise.all(anteriores.map(async (c) => ({ etiqueta: c.etiqueta, lectura: await getFlujoReal(c.desde, c.hasta) }))),
     getProyeccion(semanas),
@@ -48,6 +48,8 @@ export default async function FlujoPage({ searchParams }: { searchParams: Promis
     // Solo el último mes completo, el de «¿Y si…?», llega con el IGV de sus ventas: así dice «cuánto hay que vender» con IGV, como la tarjeta de su sede
     // (ADR-0624, act. 2026-12-07). Es presentación: no cambia ninguna cifra. Lo que entró y salió y la ganancia de arriba siguen leyendo el libro, sin él.
     getEstadoResultados(base.desde, base.hasta).then((l) => conIgvDeLasVentasDe(base.desde, base.hasta, l)),
+    // Lo que el Taller le entregó a cada tienda en ese mismo mes: con eso, una sola tienda que vende más le pasa al Taller su parte (ADR-0739, 8c).
+    getEntregasDelTaller(base.desde, base.hasta),
   ]);
   const params = paramsDe(sp);
   // Las cifras del Flujo son de CAYLA entera, mire la sede que mire la barra. La sede solo elige con qué tienda arranca «¿Y si…?»: el aviso
@@ -106,7 +108,7 @@ export default async function FlujoPage({ searchParams }: { searchParams: Promis
       )}
       <Recomendaciones recomendaciones={recomendaciones} />
       <MasDelEstado texto={textoDeVerMas(["lo que viene", "qué pasa si cambias algo", "semana a semana"])!} guia="fin-plata.mas">
-        <MasDelFlujo real={real.datos} proyeccion={proyeccion.datos} falla={proyeccion.falla} semanas={semanas} hoy={hoy} escenarios={{ resultados: erBase.falla ? null : erBase.datos, mesBase, vePlan: veModulo(persona, "plan_compra"), tienda: sede }} />
+        <MasDelFlujo real={real.datos} proyeccion={proyeccion.datos} falla={proyeccion.falla} semanas={semanas} hoy={hoy} escenarios={{ resultados: erBase.falla ? null : erBase.datos, entregas: entregas.datos, mesBase, vePlan: veModulo(persona, "plan_compra"), tienda: sede }} />
       </MasDelEstado>
     </div>
   );

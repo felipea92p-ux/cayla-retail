@@ -5,7 +5,7 @@ import type { Guia, PiezaATocar } from "./tipos";
 const pieza = (p: Partial<PiezaATocar>): PiezaATocar => ({ etiqueta: "button", texto: "", tipo: "button", enFormulario: false, href: null, rol: null, rutaActual: "/vender", ...p });
 
 describe("nunca guardar: el piloto no toca lo que escribe", () => {
-  it.each(["Confirmar cobro", "COBRAR S/120.00", "Guardar", "Abrir caja", "Cerrar caja", "Registrar la bajada", "Quitar", "Agregar al ticket", "Dejar en espera", "Anular", "Enviar por WhatsApp", "Imprimir", "Anotar que no había", "Reintentar ahora", "Dar acceso", "Archivar"])(
+  it.each(["Confirmar cobro", "COBRAR S/120.00", "Guardar", "Abrir caja", "Cerrar caja", "Registrar la bajada", "Quitar", "Agregar al ticket", "Dejar en espera", "Anular", "Enviar por WhatsApp", "Imprimir", "Anotar que no había", "Reintentar ahora", "Dar acceso", "Archivar", "Terminé las 156", "Terminé la última", "Ofrecer 180"])(
     "«%s» no se toca",
     (texto) => expect(motivoParaNoTocar(pieza({ texto }))).not.toBeNull(),
   );
@@ -26,6 +26,11 @@ describe("nunca guardar: el piloto no toca lo que escribe", () => {
     for (const texto of ["Más", "Apartados", "Ver ticket", "Talla M", "Solo con stock", "Blusas", "Buscar por nombre"]) {
       expect(motivoParaNoTocar(pieza({ texto })), texto).toBeNull();
     }
+  });
+
+  it("«Terminé» que abre su hoja se toca; el de un toque, que anota (ADR-0734 5b), no", () => {
+    expect(motivoParaNoTocar(pieza({ texto: "Terminé 156", abreVentana: true }))).toBeNull();
+    expect(motivoParaNoTocar(pieza({ texto: "Terminé las 156" }))).not.toBeNull();
   });
 
   it("ante la duda, no toca: «Prenda sin registrar» solo abre una hoja, pero lleva el verbo y la guía la explica sin tocarla", () => {

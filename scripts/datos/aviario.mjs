@@ -200,6 +200,10 @@ export const AVIARIO = [
       // calculada por el cron y leída como respaldo. Es del piso, como la libreta. Nace con dueño; hasta que se pegue y se refresque
       // el volcado, el aviario la avisa como «no en el volcado».
       "frescura_vara_cayla",
+      // Lo que viaja entre el Taller y las sedes (ADR-0733, ADR-0738; PR #2131, pegado el 2026-12-10): el precio y el costo con que salió
+      // cada línea de una caja del Taller, la caja que vuelve al Taller y el margen del Taller que queda en el costo de la tienda. Cuelgan de
+      // `transferencia_items`, `transferencias` y `costo_historial`, que son de este pájaro.
+      "transferencia_items_taller", "vueltas_al_taller", "margen_en_costo_tienda",
     ] },
   { n: "06", pajaro: "Lechuza", modulo: "Conteo y censo físico",
     tablas: ["conteos", "conteo_items"] },
@@ -422,7 +426,11 @@ export const AVIARIO = [
       // ADR-0732: si se le cobra (o no) a la maquila lo que no volvió y las segundas de cada vuelta, y a dónde van las segundas sin arreglo de una
       // orden. Las escriben `registrar_vuelta_con_cobro` y `anotar_destino_de_segundas` desde la ficha de la orden: Producción del Taller. En
       // producción desde el 2026-12-04 (20261203213000 y 20261203214000); asignadas en el refresco del volcado de ese día.
-      "produccion_vuelta_cobros", "produccion_segundas_destinos"] },
+      "produccion_vuelta_cobros", "produccion_segundas_destinos",
+      // El Taller como unidad de negocio (ADR-0733, ADR-0734, ADR-0738, ADR-0739; PR #2131, pegado el 2026-12-10): su precio, su libro de
+      // costo, el costo estimado de una orden, lo que ofrece a las sedes, las fallas que vuelven a su cuarentena y cómo sugiere su precio.
+      "precios_taller", "taller_parametros", "costo_taller_historial", "costo_taller_hoy", "produccion_costo_estimado",
+      "ofertas_taller", "oferta_taller_lineas", "fallas_del_taller"] },
   // `planilla_por_sede` (vista, ADR-0133 F7 / D-33): la planilla YA PAGADA por sede y período, leída de Dynamic. Es costo
   // operativo de la sede —Producción la usa para costear la mano de obra, pero no es suya—, por eso va con los gastos.
   // Finanzas F1–F10 (ADR-0195, ADR-0198), repartidas con el criterio de GOBIERNO §1 «Repartos que no son obvios»: Garza es la

@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 /**
  * Pruebas de «revertir el cierre devuelve el costo de la prenda» (ADR-0614, actividad 1) — migración
- * `20261105213000_revertir_cierre_restaura_el_costo.sql`. CAYLA V2.
+ * `20261105213000_revertir_cierre_restaura_el_costo.sql`, con los dos costos de `20261204202000` (ADR-0734), que desde
+ * `20261207234000` viven en la puerta de ADR-0735 (`fn_revertir_costo_de_entrada`, la que también usa deshacer una tanda). CAYLA V2.
  *
- * LO QUE VIGILA. Que revertir deje `variantes.costo` exactamente como estaba antes del cierre; que volver a cerrar calcule igual que la primera vez;
- * que un cierre ya mezclado con otra compra u otro cierre se rechace sin dejar nada escrito, y que en orden inverso sí se pueda; que el par cierre +
- * reversión no aparezca en lo que lee la pestaña «Costo»; que una orden «ya estaba» no escriba nada; y que el balance solo vea el redondeo.
+ * LO QUE VIGILA. Que revertir deje el costo de la prenda EN EL TALLER exactamente como estaba antes del cierre (la orden entra a ese costo, no al de
+ * tienda); que volver a cerrar calcule igual que la primera vez; que un cierre ya mezclado con otra compra u otro cierre se rechace sin dejar nada
+ * escrito, y que en orden inverso sí se pueda; que el par cierre + reversión no aparezca en lo que lee la pestaña «Costo»; que una muestra no escriba
+ * nada; y que el balance solo vea el redondeo.
+ *
+ * La migración de ADR-0614 ya no se vuelve a pegar aquí: los dos costos cambiaron el chequeo del origen de `costo_historial` y la función que
+ * revierte, y pegarla de nuevo devolvería la reversión al costo único. Tampoco la de ADR-0735 (`20261204205000`), que `main` pegaba después de
+ * ella: deja la puerta con un solo costo. La prueba mide la función de hoy.
  *
  * USO
  *   node scripts/pruebas/produccion_revertir_costo.mjs                             → contra el stack local compartido (todo con ROLLBACK)
@@ -14,26 +20,13 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const arg = (nombre, porDefecto) => {
   const i = process.argv.indexOf(nombre);
   return i > 0 ? process.argv[i + 1] : porDefecto;
 };
 const CONTENEDOR = arg("--contenedor", "supabase_db_cayla-retail");
 const BASE = arg("--base", "postgres");
-const sinCandadosDePegado = (sql) => sql.replace(/^set lock_timeout.*$/gm, "").replace(/^reset lock_timeout;$/gm, "");
-// En el orden en que se pegan en producción. La segunda (ADR-0735) le cambia por dentro `fn_revertir_costo_del_cierre` (la regla pasa a
-// `fn_revertir_costo_de_entrada`): sin cargarla, esta prueba seguiría mirando la función vieja que la primera vuelve a crear.
-const MIGRACION = [
-  "20261105213000_revertir_cierre_restaura_el_costo.sql",
-  "20261204205000_deshacer_una_tanda_devuelve_el_costo.sql",
-]
-  .map((f) => sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")))
-  .join("\n");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
 
@@ -49,7 +42,7 @@ const como = (auth) => `set local request.jwt.claim.sub = '${auth}';\nset local 
 
 // El lote se mide contra lo que la base ya tiene registrado del modelo: «ya estaba» necesita ese tope, y aquí el lote es grande para no chocar con nada.
 const LOTE = 60;
-// Costo de la orden: 10.00 por prenda (la prenda parte en 8.00, dentro de lo normal, y así se nota si se mueve).
+// Costo de la orden: 10.00 por prenda (la prenda parte en 8.00 en la tienda y en el Taller, dentro de lo normal, y así se nota si se mueve).
 const TELA = LOTE * 2 * 8;
 const AVIOS = LOTE * 2 * 2;
 
@@ -91,8 +84,6 @@ const PRELUDIO = `
 set client_min_messages = warning;
 begin;
 set local search_path = retail, public, extensions;
-${MIGRACION}
-set local search_path = retail, public, extensions;
 ${ENVOLTURAS}
 select id as taller from retail.ubicaciones where tipo = 'taller' and activo order by nombre limit 1 \\gset
 select p.id as prod from retail.productos p
@@ -102,6 +93,10 @@ select p.id as prod from retail.productos p
 select v.id as v1, v.color_codigo as c1 from retail.variantes v where v.producto_id = :'prod' and v.activo and v.color_codigo is not null order by v.color_codigo, v.id limit 1 \\gset
 select v.id as v2 from retail.variantes v where v.producto_id = :'prod' and v.activo and v.color_codigo is not null and v.color_codigo <> :'c1' order by v.color_codigo, v.id limit 1 \\gset
 update retail.variantes set costo = 8.00 where id in (:'v1', :'v2');
+-- ADR-0734: el Taller también parte en 8.00 (la orden entra a su costo, y el costo atípico se pregunta contra él).
+insert into retail.costo_taller_historial (variante_id, ubicacion_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen)
+select v.id, :'taller', (select coalesce(sum(s.cantidad), 0) from retail.stock s where s.variante_id = v.id and s.ubicacion_id = :'taller'), 8.00, 0, 8.00, 8.00, 'apertura'
+  from retail.variantes v where v.id in (:'v1', :'v2');
 ${como(FELIPE)}
 `;
 
@@ -119,7 +114,9 @@ const ORDEN_LISTA = (id = "oid", muestra = false) => `select pg_temp.abre(${APER
    select retail.registrar_avance(f.id, ${BUENAS}, null) as _b from retail.produccion_fases f where f.produccion_id = :'${id}' and f.clave = 'costura' \\gset
    select retail.registrar_avance(f.id, ${BUENAS}, null) as _c from retail.produccion_fases f where f.produccion_id = :'${id}' and f.clave = 'acabado' \\gset`;
 
-const COSTO = `(select costo from retail.variantes where id = :'v1')`;
+// El costo que mueve un cierre: el de la prenda en el Taller de la orden (ADR-0734). El de tienda, aparte.
+const COSTO = `retail.fn_costo_taller(:'v1', :'taller')`;
+const COSTO_TIENDA = `(select costo from retail.variantes where id = :'v1')`;
 const STOCK = `(select coalesce(sum(cantidad), 0) from retail.stock where variante_id = :'v1')`;
 const REVERSIONES = `(select count(*) from retail.costo_historial where variante_id = :'v1' and origen = 'reversion')`;
 
@@ -138,28 +135,29 @@ function caso(nombre, sql, esperado) {
 }
 
 caso(
-  "M1 la migración se vuelve a cargar sin error (idempotente) y la función auxiliar no la llama la cuenta",
-  `${MIGRACION}
-   set local search_path = retail, public, extensions;
-   select concat_ws(',',
+  "M1 una sola revertir_produccion, las auxiliares no las llama la cuenta, y la del cierre le pregunta a la puerta de ADR-0735, que es la de los dos costos (devuelve el costo del Taller)",
+  `select concat_ws(',',
      (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'retail' and p.proname = 'revertir_produccion'),
      has_function_privilege('authenticated', 'retail.fn_revertir_costo_del_cierre(uuid,integer,uuid,uuid)', 'execute'),
-     has_function_privilege('authenticated', 'retail.revertir_produccion(uuid)', 'execute'));`,
-  "1,f,t"
+     has_function_privilege('authenticated', 'retail.fn_revertir_costo_de_entrada(uuid,integer,uuid,uuid)', 'execute'),
+     has_function_privilege('authenticated', 'retail.revertir_produccion(uuid)', 'execute'),
+     pg_get_functiondef('retail.fn_revertir_costo_del_cierre(uuid,integer,uuid,uuid)'::regprocedure) like '%fn_revertir_costo_de_entrada(%',
+     pg_get_functiondef('retail.fn_revertir_costo_de_entrada(uuid,integer,uuid,uuid)'::regprocedure) like '%costo_taller_historial%');`,
+  "1,f,f,t,t,t"
 );
 
 caso(
-  "C1 revertir deja el costo exacto de antes del cierre y devuelve el stock; queda una fila de reversión con la cadena entera",
+  "C1 revertir deja el costo del Taller exacto de antes del cierre (y el de tienda en el suyo) y devuelve el stock; queda una fila de reversión del Taller con la cadena entera",
   `select ${STOCK} as s0 \\gset
    ${ORDEN_LISTA()}
    select pg_temp.cierra(:'oid', ${BUENAS}) as c \\gset
    select ${COSTO} as tras_cerrar \\gset
    select (${COSTO} <> 8.00) as se_movio \\gset
    select pg_temp.revierte(:'oid') as r \\gset
-   select concat_ws(',', :'c', :'se_movio', :'r', ${COSTO}, (${STOCK} = :'s0'::numeric), ${REVERSIONES},
+   select concat_ws(',', :'c', :'se_movio', :'r', ${COSTO}, ${COSTO_TIENDA}, (${STOCK} = :'s0'::numeric), ${REVERSIONES},
      (select (h.costo_anterior = :'tras_cerrar'::numeric and h.costo_resultante = 8.00 and h.cantidad_nueva = ${LOTE})
-        from retail.costo_historial h where h.variante_id = :'v1' and h.origen = 'reversion'));`,
-  "OK,t,OK,8.00,t,1,t"
+        from retail.costo_taller_historial h where h.variante_id = :'v1' and h.ubicacion_id = :'taller' and h.origen = 'reversion'));`,
+  "OK,t,OK,8.00,8.00,t,1,t"
 );
 
 caso(
@@ -215,10 +213,11 @@ caso(
 );
 
 caso(
-  "X4 si algo movió el costo por fuera, se detiene en vez de pisarlo",
+  "X4 si algo movió el costo del Taller por fuera, se detiene en vez de pisarlo",
   `${ORDEN_LISTA()}
    select pg_temp.cierra(:'oid', ${BUENAS}) as c \\gset
-   update retail.variantes set costo = 99.00 where id = :'v1';
+   insert into retail.costo_taller_historial (variante_id, ubicacion_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen)
+     values (:'v1', :'taller', 0, 99.00, 0, 99.00, 99.00, 'apertura');
    select pg_temp.revierte(:'oid') as r \\gset
    select concat_ws(',', :'r', ${COSTO}, ${REVERSIONES});`,
   "revertir_costo_desalineado,99.00,0"
@@ -237,15 +236,17 @@ caso(
 );
 
 caso(
-  "B1 para el balance, el par cierre + reversión solo deja el redondeo del promedio (menos de un sol por prenda)",
+  "B1 para el balance, el par cierre + reversión del Taller solo deja el redondeo del promedio (menos de un sol por prenda)",
   `${ORDEN_LISTA()}
    select pg_temp.cierra(:'oid', ${BUENAS}) as c \\gset
    select pg_temp.revierte(:'oid') as r \\gset
-   select (abs(sum(case when h.origen = 'reversion'
+   select concat_ws(',', count(*), (abs(sum(case when h.origen = 'reversion'
                 then (h.stock_previo - h.cantidad_nueva) * h.costo_resultante - h.stock_previo * h.costo_anterior + h.cantidad_nueva * h.costo_unitario_nuevo
-                else (h.stock_previo + h.cantidad_nueva) * h.costo_resultante - h.stock_previo * h.costo_anterior - h.cantidad_nueva * h.costo_unitario_nuevo end)) < ${LOTE})
-     from retail.costo_historial h where h.variante_id = :'v1' and h.orden >= (select min(x.orden) from retail.costo_historial x join retail.movimientos m on m.id = x.movimiento_id where m.produccion_id = :'oid');`,
-  "t"
+                else (h.stock_previo + h.cantidad_nueva) * h.costo_resultante - h.stock_previo * h.costo_anterior - h.cantidad_nueva * h.costo_unitario_nuevo end)) < ${LOTE}))
+     from retail.costo_taller_historial h
+    where h.variante_id = :'v1' and h.ubicacion_id = :'taller'
+      and h.movimiento_id in (select m.id from retail.movimientos m where m.produccion_id = :'oid');`,
+  "2,t"
 );
 
 caso(

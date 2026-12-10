@@ -6,10 +6,12 @@ import {
   avisosER,
   centenaQueAlcanza,
   clavesCerradas,
+  conAjusteCostoEstimado,
   columnasER,
   conceptosER,
   csvEstado,
   deltaTexto,
+  esLugar,
   extraNecesario,
   fraseCampanasMalas,
   fuentesDe,
@@ -18,6 +20,7 @@ import {
   leerPeriodoMes,
   leerVerER,
   margenQueSePierde,
+  margenSinVenderDe,
   mesAnterior,
   mesTitulo,
   NOTA_MES_CERRADO,
@@ -27,6 +30,7 @@ import {
   porcentaje,
   prendasQueAparecieron,
   puntoDeEquilibrio,
+  REGLA_MARGEN_SIN_VENDER,
   separarCampanas,
   solesER,
   veredictoCampana,
@@ -115,6 +119,24 @@ const CONS = fila({
   resultado: 8190,
 });
 const TODAS = [TRU, LIM, TAL, EMP, CONS];
+
+describe("conAjusteCostoEstimado (ADR-0734, 5a-2)", () => {
+  const base = { ventas: 0, costo: 0, fletes: 0, mermas: 0, margen: 0, planilla: 0, depreciacion: 0, gastos: 0, resultado: 0, igvVentas: 0, detalleGastos: [], detalleMermas: [] };
+  const filas = [
+    { ...base, ubicacionId: "u-tal", unidad: "taller", nombre: "Taller", orden: 1 },
+    { ...base, ubicacionId: "u-lim", unidad: "tienda", nombre: "Tienda Lima", orden: 2 },
+    { ...base, ubicacionId: null, unidad: "empresa", nombre: "De la empresa", orden: 3 },
+    { ...base, ubicacionId: null, unidad: "consolidado", nombre: "CAYLA", orden: 4 },
+  ] as unknown as FilaER[];
+  it("cada sede lleva el suyo y CAYLA la suma; sin ajuste, la fila no cambia", () => {
+    const r = conAjusteCostoEstimado(filas, [{ ubicacion_id: "u-tal", monto: "145.68" }, { ubicacion_id: "u-tal", monto: -30 }]);
+    expect(r.map((f) => f.ajusteCostoEstimado ?? 0)).toEqual([115.68, 0, 0, 115.68]);
+    expect(r[1]).toBe(filas[1]);
+  });
+  it("sin la lectura, nada cambia", () => {
+    expect(conAjusteCostoEstimado(filas, [])).toEqual(filas);
+  });
+});
 
 describe("leer lo que manda la base", () => {
   it("los numeric llegan como texto y se vuelven números; los detalles, listas", () => {
@@ -311,6 +333,89 @@ describe("de dónde sale una cifra", () => {
   it("CAYLA suma todas las unidades; «empresa», solo lo que no tiene tienda", () => {
     expect(Math.round(origenDeCifra(lineas, ["7011"], "consolidado").total * 100) / 100).toBe(296.61);
     expect(origenDeCifra(lineas, ["7011"], "empresa").total).toBe(0);
+  });
+
+  // ADR-0734: el Taller le entrega a TRU una caja de 600 (le costó 450) y TRU la vende a 1,000. La venta del Taller es suya; CAYLA no se vende a sí misma.
+  const interna = [
+    l({ ubicacionId: "u-tal", cuenta: "7019", haber: 600, regla: "venta_interna", asiento: "vi1", glosa: "El Taller la entrega a su precio" }),
+    l({ ubicacionId: "u-tal", cuenta: "691", debe: 450, regla: "venta_interna", asiento: "vi1", glosa: "Lo que le costó al Taller" }),
+    l({ ubicacionId: "u-tru", cuenta: "7011", haber: 1000, asiento: "v1" }),
+    l({ ubicacionId: "u-tru", cuenta: "691", debe: 600, asiento: "v1" }),
+  ];
+  const cuentasDe = (clave: string) => conceptosER([TAL]).find((c) => c.clave === clave)!.cuentas;
+
+  it("«Venta interna»: la venta del Taller es suya; en su columna y en CAYLA se resta, en ventas y en costo", () => {
+    const ventas = cuentasDe("ventas");
+    const costo = cuentasDe("costo");
+    expect(origenDeCifra(interna, ventas, "u-tal").total).toBe(600);
+    expect(origenDeCifra(interna, costo, "u-tal").total).toBe(450);
+    expect(origenDeCifra(interna, ventas, "venta_interna").total).toBe(-600);
+    expect(origenDeCifra(interna, costo, "venta_interna").total).toBe(-600);
+    // CAYLA: vendió 1,000 a un cliente, y esas prendas le costaron 450 (lo del Taller), no 600 (el precio que pagó TRU).
+    expect(origenDeCifra(interna, ventas, "consolidado").total).toBe(1000);
+    expect(origenDeCifra(interna, costo, "consolidado").total).toBe(450);
+    const resta = origenDeCifra(interna, ventas, "consolidado").porRegla.find((g) => g.regla === "venta_interna_restada");
+    expect(resta).toMatchObject({ texto: "Venta interna restada: CAYLA no se vende a sí misma", monto: -600, n: 1 });
+    // La lista de «las más grandes» lleva el monto de cada línea con su signo: la que se resta, en negativo.
+    expect(origenDeCifra(interna, ventas, "consolidado").mayores.map((x) => x.monto)).toEqual([1000, 600, -600]);
+  });
+
+  it("«Venta interna» (act. 4): su costo y el de CAYLA suman lo que cambió el margen del Taller sin vender, y el desglose da la cifra", () => {
+    // TRU vendió solo 5 de las 6 prendas de la caja: la que queda lleva 25 de margen del Taller (600 − 450, sobre 6), que CAYLA todavía no gana.
+    const venta = [
+      l({ ubicacionId: "u-tal", cuenta: "7019", haber: 600, regla: "venta_interna", asiento: "vi1", glosa: "El Taller la entrega a su precio" }),
+      l({ ubicacionId: "u-tal", cuenta: "691", debe: 450, regla: "venta_interna", asiento: "vi1", glosa: "Lo que le costó al Taller" }),
+      l({ ubicacionId: "u-tru", cuenta: "7011", haber: 900, asiento: "v1" }),
+      l({ ubicacionId: "u-tru", cuenta: "691", debe: 500, asiento: "v1" }),
+    ];
+    const filas = [
+      { unidad: "venta_interna" as const, ventas: -600, costo: -575 },
+      { unidad: "consolidado" as const, ventas: 900, costo: 375 },
+    ];
+    const margenSinVender = margenSinVenderDe(filas);
+    expect(margenSinVender).toBe(25);
+    const costo = cuentasDe("costo");
+    // La columna: −600 de la venta restada + 25 del margen = −575, su costo en la base.
+    const vi = origenDeCifra(venta, costo, "venta_interna", { margenSinVender });
+    expect(vi.total).toBe(-575);
+    expect(vi.porRegla.find((g) => g.regla === REGLA_MARGEN_SIN_VENDER)).toMatchObject({ texto: "Margen del Taller en prendas sin vender", monto: 25, n: 0 });
+    // CAYLA: 450 del Taller + 500 de TRU − 600 + 25 = 375, lo que le costaron a CAYLA las 5 prendas vendidas (450 × 5 ÷ 6).
+    expect(origenDeCifra(venta, costo, "consolidado", { margenSinVender }).total).toBe(375);
+    // No es una línea del diario: no entra a «las más grandes».
+    expect(origenDeCifra(venta, costo, "consolidado", { margenSinVender }).mayores.some((x) => x.regla === REGLA_MARGEN_SIN_VENDER)).toBe(false);
+    // Ni en las ventas ni en un lugar.
+    expect(origenDeCifra(venta, cuentasDe("ventas"), "consolidado", { margenSinVender }).total).toBe(900);
+    expect(origenDeCifra(venta, costo, "u-tal", { margenSinVender }).total).toBe(450);
+    // Sin la fila «Venta interna» (quien no ve todo), no hay margen que sumar.
+    expect(margenSinVenderDe([{ unidad: "tienda", ventas: 900, costo: 500 }])).toBe(0);
+  });
+
+  // ADR-0734 (3c): una de esas prendas (precio 30, le costó 18) salió con una falla y volvió al Taller; en TRU valía 30.
+  const vuelta = [
+    ...interna,
+    l({ ubicacionId: "u-tal", cuenta: "7019", debe: 30, regla: "vuelta_al_taller", asiento: "vt1", glosa: "La falla vuelve: se resta lo que cobró" }),
+    l({ ubicacionId: "u-tal", cuenta: "691", haber: 18, regla: "vuelta_al_taller", asiento: "vt1", glosa: "Se le quita lo que le costó" }),
+  ];
+
+  it("una falla que vuelve al Taller le resta esa venta y ese costo, y CAYLA deja de restarla", () => {
+    const ventas = cuentasDe("ventas");
+    const costo = cuentasDe("costo");
+    expect(origenDeCifra(vuelta, ventas, "u-tal").total).toBe(570);
+    expect(origenDeCifra(vuelta, costo, "u-tal").total).toBe(432);
+    expect(origenDeCifra(vuelta, ventas, "u-tal").porRegla.find((g) => g.regla === "vuelta_al_taller")).toMatchObject({ texto: "Lo que las tiendas le devolvieron al Taller", monto: -30 });
+    // «Venta interna» resta lo que quedó vendido (570); CAYLA sigue sumando solo lo que vendió a sus clientes.
+    expect(origenDeCifra(vuelta, ventas, "venta_interna").total).toBe(-570);
+    expect(origenDeCifra(vuelta, ventas, "consolidado").total).toBe(1000);
+    expect(fuentesDe("ventas", "taller").join(" ")).toContain("fallas");
+  });
+
+  it("«Venta interna» no es un lugar, y cada columna dice de dónde salen su venta y su costo", () => {
+    const vi = leerFilaER({ ubicacion_id: null, unidad: "venta_interna", nombre: "Venta interna", orden: 3, ventas_netas: "-600", costo_ventas: "-600" });
+    expect(vi).toMatchObject({ unidad: "venta_interna", ventas: -600, costo: -600 });
+    expect([vi, TAL, EMP, CONS].map(esLugar)).toEqual([false, true, true, false]);
+    expect(fuentesDe("ventas", "venta_interna").join(" ")).toContain("CAYLA no se vende a sí misma");
+    expect(fuentesDe("costo", "taller").join(" ")).toContain("el costo con que salió cada caja");
+    expect(fuentesDe("ventas", "tienda")).toEqual(fuentesDe("ventas"));
   });
 });
 

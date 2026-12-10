@@ -15,6 +15,10 @@ import {
   leerMontoArranque,
   leerPropuesta,
   leerUnidad,
+  mercaderiaDeLaSede,
+  prendasDeLaSede,
+  telaYOrdenesDeLaSede,
+  tieneLaSede,
   lineasParaRegistrar,
   motivoNoCuadra,
   nombreDeCuenta,
@@ -95,6 +99,8 @@ describe("lo que llega de la base", () => {
     const u = leerUnidad({ ubicacion_id: "t", nombre: "Tienda Trujillo", tipo: "tienda", caja: null, mercaderia: "400", rinde: "0.1274", planilla_visible: false });
     expect(u.caja).toBeNull();
     expect(u.rinde).toBeCloseTo(0.1274);
+    // Una tienda no trae lo del Taller: cero (ADR-0739).
+    expect(u).toMatchObject({ telas: 0, enProceso: 0, aPrueba: 0 });
     expect(leerPropuesta({ cuenta: "50", tipo: "patrimonio", monto: "0", origen: "manual", vigente: null }).origen).toBe("manual");
   });
 });
@@ -230,6 +236,10 @@ describe("cifras, fechas y nombres", () => {
     expect(nombreLinea(linea({ cuenta: "mercaderia_pagada_igv", nombre: "x" }))).toContain("IGV de esas compras");
     expect(cuentaLinea(linea({ cuenta: "mercaderia_pagada" }))).toBe("");
   });
+  it("el margen del Taller sin vender lleva el nombre que le da la base y no lleva código de cuenta (ADR-0734)", () => {
+    expect(nombreLinea(linea({ cuenta: "margen_taller", nombre: "Margen del Taller en prendas sin vender" }))).toBe("Margen del Taller en prendas sin vender");
+    expect(cuentaLinea(linea({ cuenta: "margen_taller" }))).toBe("");
+  });
   it("la mercadería dice lo que está por recibir y en camino; el IGV, que todavía no baja", () => {
     expect(nombreDeCuenta("4699", "x")).toContain("CLAURE");
     expect(nombreDeCuenta("479", "x")).toContain("Claudia");
@@ -314,7 +324,7 @@ describe("descargar Excel", () => {
     expect(csv.startsWith("﻿Balance al;2024-03-31")).toBe(true);
     expect(csv).toContain("Activo;101;Caja (cajones, cajas fuertes y lo entregado al líder);125.00");
     expect(csv).toContain("101 Caja;contra lo que dice cada caja;125.00;125.00;0.00;cuadra");
-    expect(csv).toContain("Tienda Trujillo;125.00;0.00;0.00;0.00;895.00;113.99;12,7 % al mes");
+    expect(csv).toContain("Tienda Trujillo;125.00;0.00;0.00;0.00;0.00;895.00;113.99;12,7 % al mes");
   });
 });
 
@@ -332,7 +342,8 @@ describe("la utilidad de cada tienda resta los sueldos que Dynamic no paga (tare
   it("resta lo de la sede, vuelve a dividir el rinde y deja dicho cuánto restó", () => {
     const [t, x] = unidadesConSueldos([tienda, taller], [{ ubicacionId: "t", devengado: 120.5 }, { ubicacionId: "t", devengado: 79.5 }, { ubicacionId: "x", devengado: 50 }]);
     expect(t).toMatchObject({ utilidadMes: 100, rinde: 0.1, sueldosEstimados: 200 });
-    expect(x).toMatchObject({ utilidadMes: -100, rinde: null, sueldosEstimados: 50 });
+    // El Taller también tiene su rinde (ADR-0739): −100 ÷ 500.
+    expect(x).toMatchObject({ utilidadMes: -100, rinde: -0.2, sueldosEstimados: 50 });
   });
   it("lo de la empresa no se le reparte a ninguna tienda, y sin estimado queda igual", () => {
     const [t] = unidadesConSueldos([tienda], [{ ubicacionId: null, devengado: 900 }, { ubicacionId: "t", devengado: 0 }]);
@@ -358,5 +369,23 @@ describe("lo que se dice cuando el Balance no cuadra (tarea 28)", () => {
   });
   it("sin comprobaciones no inventa que faltan los saldos de arranque (tarea 157)", () => {
     expect(avisoBalanceSinCuadrar([])).toBe("No se pudo comprobar si el Balance cuadra: estas cifras pueden cambiar.");
+  });
+});
+
+describe("lo que tiene el Taller fuera de sus prendas (ADR-0739)", () => {
+  const taller = leerUnidad({
+    ubicacion_id: "x", nombre: "Taller", tipo: "taller", caja: null, mercaderia: "1238.93", activos_fijos: "18000", facturas_por_pagar: "200",
+    telas: "130", en_proceso: "85", a_prueba: "40", invertido: "19293.93", utilidad_mes: "-1500", rinde: "-0.0777",
+  });
+  it("lee la tela, las órdenes a medio hacer y lo que está a prueba", () => {
+    expect(taller).toMatchObject({ telas: 130, enProceso: 85, aPrueba: 40 });
+  });
+  it("sus prendas suman lo que está a prueba; la tela y las órdenes van aparte; todo es su mercadería", () => {
+    expect(prendasDeLaSede(taller)).toBeCloseTo(1278.93);
+    expect(telaYOrdenesDeLaSede(taller)).toBe(215);
+    expect(mercaderiaDeLaSede(taller)).toBeCloseTo(1493.93);
+  });
+  it("lo que tiene menos lo que debe es lo invertido que da la base", () => {
+    expect(tieneLaSede(taller) - taller.facturasPorPagar).toBeCloseTo(taller.invertido);
   });
 });

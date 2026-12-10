@@ -126,14 +126,24 @@ export function equilibrioMes(o: {
   inicioFinanzas?: string | null;
 }): EquilibrioMes {
   const { r, filas, ventasPorDia, hoy, mes, enCurso, faltaDelMes, inicioFinanzas = null } = o;
-  if (!(r.ver.todas || r.ver.tipo === "tienda"))
-    return { tipo: "no_vende", motivo: r.ver.tipo === "taller" ? "El Taller no vende: no hay equilibrio que calcular. Se paga con lo que dejan las tiendas." : "La empresa no vende: no hay equilibrio que calcular. Se paga con lo que dejan las tiendas." };
+  // El Taller les vende a las tiendas (ADR-0734) y paga su mes con eso: tiene su equilibrio, dicho con «a las tiendas» (ADR-0739, 8b).
+  const esTaller = r.ver.tipo === "taller";
+  if (!(r.ver.todas || r.ver.tipo === "tienda" || esTaller))
+    return { tipo: "no_vende", motivo: "La empresa no vende: no hay equilibrio que calcular. Se paga con lo que dejan las tiendas." };
+  const aLasTiendas = esTaller ? " a las tiendas" : "";
 
   const f = filaDeVer(filas, r.ver);
   if (!f) return { tipo: "sin_calculo", motivo: inicioFinanzas && mesAntesDelCorte(mes, inicioFinanzas) ? `${empezoAContar(inicioFinanzas)}: este mes no se mide.` : "No hay movimientos de este mes para lo que miras." };
   const motivo = motivoSinEquilibrio(f);
-  if (motivo === "sin_ventas") return { tipo: "sin_calculo", motivo: "Todavía no hay ventas este mes, así que no hay con qué calcularlo." };
-  if (motivo === "sin_margen") return { tipo: "sin_calculo", motivo: "Este mes lo que se vende no deja margen: vender más no paga los gastos. Revisa el costo de las prendas." };
+  if (motivo === "sin_ventas")
+    return { tipo: "sin_calculo", motivo: esTaller ? "Todavía no les vende nada a las tiendas este mes, así que no hay con qué calcularlo." : "Todavía no hay ventas este mes, así que no hay con qué calcularlo." };
+  if (motivo === "sin_margen")
+    return {
+      tipo: "sin_calculo",
+      motivo: esTaller
+        ? "Este mes lo que les vende a las tiendas no deja margen: venderles más no paga sus gastos. Revisa el precio del Taller."
+        : "Este mes lo que se vende no deja margen: vender más no paga los gastos. Revisa el costo de las prendas.",
+    };
   if (motivo === "sin_gastos")
     return { tipo: "sin_calculo", motivo: "Todavía no hay gastos registrados (sueldos, alquileres…): sin ellos no se sabe cuánto hay que vender para pagar el mes. Cárgalos en Gastos." };
   const eq = puntoDeEquilibrio(enCurso ? { ...f, gastos: gastosDelMesEntero(f, r.ver, faltaDelMes) } : f);
@@ -168,21 +178,21 @@ export function equilibrioMes(o: {
   let titular: string;
   let detalle: string;
   if (estado === "sin_confirmar") {
-    titular = `Llevas ${soles(vendidoDicho)}: cubre lo registrado hasta hoy.`;
+    titular = `Llevas ${soles(vendidoDicho)}${esTaller ? " vendidos a las tiendas" : ""}: cubre lo registrado hasta hoy.`;
     detalle = `No se pudo leer lo que falta de ${nombreMes}, así que todavía no se puede decir que está pagado. Vuelve a cargar en un rato.`;
   } else if (estado === "cubierto") {
     titular = diaCubierto
       ? `${enCurso ? "El día" : "Desde el día"} ${diaCubierto} ya ${enCurso ? "habías" : "se había"} pagado todo lo de ${nombreMes}.`
-      : `Ya pagaste todo lo de ${nombreMes}: llevas ${soles(vendidoDicho)} y hacían falta ${soles(peDicho)}.`;
-    detalle = `Desde ahí, cada S/\u00a0100 sin IGV que vendes te dejan S/\u00a0${margenPor100}.`;
+      : `Ya pagaste todo lo de ${nombreMes}: llevas ${soles(vendidoDicho)}${esTaller ? " vendidos a las tiendas" : ""} y hacían falta ${soles(peDicho)}.`;
+    detalle = esTaller ? `Desde ahí, cada S/\u00a0100 que les vendes a las tiendas te dejan S/\u00a0${margenPor100}.` : `Desde ahí, cada S/\u00a0100 sin IGV que vendes te dejan S/\u00a0${margenPor100}.`;
   } else if (estado === "en_camino") {
-    titular = `Te faltan ${soles(peDicho - vendidoDicho)} vendidos para pagar todo lo de ${nombreMes}.`;
-    detalle = `Con lo que vendes al día (${soles(ritmoDicho)}), lo pagas el día ${diaLlegada}.`;
+    titular = `Te faltan ${soles(peDicho - vendidoDicho)} vendidos${aLasTiendas} para pagar todo lo de ${nombreMes}.`;
+    detalle = `Con lo que ${esTaller ? "les vendes" : "vendes"} al día (${soles(ritmoDicho)}), lo pagas el día ${diaLlegada}.`;
   } else {
     titular = enCurso ? `A este ritmo no alcanzas a pagar todo lo de ${nombreMes}.` : `${mayuscula(nombreMes)} no alcanzó a pagar todo lo suyo.`;
     detalle = enCurso
-      ? `Cerrarías con ${soles(cierreDicho)} y hacen falta ${soles(peDicho)}: te faltarían ${soles(peDicho - cierreDicho)}.`
-      : `Se vendió ${soles(vendidoDicho)} y hacían falta ${soles(peDicho)}: faltaron ${soles(peDicho - vendidoDicho)}.`;
+      ? `Cerrarías con ${soles(cierreDicho)}${esTaller ? " vendidos a las tiendas" : ""} y hacen falta ${soles(peDicho)}: te faltarían ${soles(peDicho - cierreDicho)}.`
+      : `Se vendió ${soles(vendidoDicho)}${aLasTiendas} y hacían falta ${soles(peDicho)}: faltaron ${soles(peDicho - vendidoDicho)}.`;
   }
   const tope = Math.max(vendidoDicho, peDicho, metaDicha ?? 0) * 1.08;
   return { tipo: "ok", estado, vendido: vendidoDicho, pe: peDicho, meta: metaDicha, rotulo: venta.rotulo, diaCubierto, diaLlegada, ritmoPorDia: ritmoDicho, cierre: cierreDicho, margenPor100, tope, titular, detalle };

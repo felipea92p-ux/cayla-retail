@@ -579,6 +579,8 @@ const A_PRODUCTOS = {
   "producto_consumos.producto_id": "uno por producto",
   "producto_taller.producto_id": "uno por producto",
   "producto_rasgos.producto_id": "uno por producto: las casillas del que queda mandan (ADR-0700, 20261126211000)",
+  // ADR-0738 (7a, 20261208175000): una oferta del Taller sin responder frena (oferta_del_taller); respondida, es historia del duplicado.
+  "ofertas_taller.producto_id": "sin responder frena; respondida es historia",
   "producto_color_temporadas.producto_id": "uno por producto y color",
   "producto_procesos.producto_id": "uno por producto y proceso",
   "producto_avios.producto_id": "uno por producto, insumo y color",
@@ -588,6 +590,8 @@ const A_PRODUCTOS = {
   "costo_correcciones.producto_id": "inmutable",
   "pedidos_campana_lineas.producto_id": "inmutable",
   "precios_sede_prenda.producto_id": "inmutable",
+  // ADR-0733: el precio del Taller se queda en el duplicado; el que queda hereda sus órdenes y el Taller le fija el suyo al enviar.
+  "precios_taller.producto_id": "inmutable",
   "despacho_pendientes.producto_id": "inmutable; uno pendiente frena",
   // La propia fusión.
   "productos.fusionado_en_id": "la marca de la fusión",
@@ -617,6 +621,8 @@ const A_VARIANTES = {
   ...Object.fromEntries(
     [
       "movimientos.variante_id", "venta_items.variante_id", "cambios.variante_nueva_id", "compra_items.variante_id", "costo_historial.variante_id",
+      // ADR-0734: el costo de la juntada en el Taller, como su costo_historial.
+      "costo_taller_historial.variante_id",
       "transferencia_recepciones.variante_id", "prendas_por_regularizar.variante_id", "bajada_piso_items.variante_id",
       "separacion_items_retirados.variante_id", "separacion_pedidos.variante_id", "prendas_para_enviar.variante_id",
       "cuadre_piso_items.variante_id", "pedidos_no_atendidos.variante_id", "precios_sede.variante_id", "despacho_recibidos.variante_id",
@@ -624,6 +630,8 @@ const A_VARIANTES = {
       "traslado_sobrantes.variante_id", "produccion_fallas.variante_id", "cambio_salidas.variante_id", "trafico_web.variante_id",
       "costo_correcciones.variante_id", "precios_sede_variante.variante_id", "variantes_nacidas_al_recibir.variante_id",
       "prendas_danadas.corregida_de_variante_id",
+      // ADR-0738 (7a): las líneas de una oferta del Taller, con su oferta (sin responder, la fusión frena).
+      "oferta_taller_lineas.variante_id",
       // ADR-0690: lo resuelto de un barrido confirmado (la prenda que era y la no cargada) se queda en la juntada.
       "barrido_piso_resueltos.variante_id", "barrido_piso_resueltos.pendiente_variante_id",
     ].map((k) => [k, "historia"])

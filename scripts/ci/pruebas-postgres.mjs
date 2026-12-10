@@ -2541,6 +2541,84 @@ export const PRUEBAS = [
   // con la familia y el hex de la base; el candado rechaza un color que no existe, repetido o una mezcla dentro de otra, y una
   // mezcla con prendas no cambia de colores. ROLLBACK.
   "pruebas:colores-combinados",
+
+  // El precio del Taller (ADR-0733, act. 1): solo lo ve y lo fija quien usa Producción en el Taller (o el líder), nunca en una muestra ni
+  // en una orden sin terminar; el primero entra sin motivo, otro precio pide motivo, el mismo no agrega fila, el token evita el doble
+  // toque, nada se cambia ni se borra; el mes normal deja su historia; el contexto trae costo, gasto del Taller, «antes» y «afuera». ROLLBACK
+  // (la carrera de dos sesiones, que commitea, corre solo con BASE_DESECHABLE=1).
+  "pruebas:precio-del-taller",
+
+  // Lo que sale del Taller lleva su precio y su costo real (ADR-0733, act. 2): sin precio no sale ninguna línea de la caja; cada línea de un
+  // modelo del Taller guarda el vigente y el costo de las últimas cosidas sin las órdenes revertidas; el precio queda congelado; lo que el
+  // Taller no cosió, entre tiendas y de vuelta al Taller no pide precio; lo enviado no se toca; el detalle muestra el costo solo a quien ve
+  // los del Taller. ROLLBACK (la carrera precio nuevo contra caja que sale, que commitea, corre solo con BASE_DESECHABLE=1).
+  "pruebas:traslado-con-precio-del-taller",
+
+  // El Taller y la tienda con dos costos (ADR-0734, act. 3a): la orden entra al costo del Taller sin mezclarse con lo de la tienda; una
+  // compra de la tienda no lo mueve (la apertura guarda el de antes) y sin libro la ficha corrige los dos; la caja que cruza lleva el costo
+  // de su origen (la del Taller entra a la tienda a su precio, 3b); Existencias y el balance valen cada sede a su costo; revertir y el costo
+  // atípico miran el del Taller; corregir una compra del Taller se niega; el historial solo agrega y la migración se pega dos veces. ROLLBACK.
+  "pruebas:dos-costos",
+
+  // La venta interna del Taller (ADR-0734, act. 3b): la caja del Taller entra a la tienda a su precio; el diario asienta la venta en el
+  // Taller (1699/7019 y 691/201) y la entrada en la tienda (201/1699), por lo recibido, y la prenda de más al costo del día en que salió;
+  // la columna «Venta interna» la quita de CAYLA; el cuadre de Ventas no la ve y el presupuesto no le da topes; el balance cuadra (diario
+  // = stock + redondeo); la caja de vuelta y entre tiendas no venden; la migración se pega dos veces y se deshace. ROLLBACK.
+  "pruebas:venta-interna-taller",
+
+  // La falla vuelve al Taller (ADR-0734, act. 3c): «Devolver al Taller» saca la prenda dañada en su caja y dice qué ventas deshace (la caja
+  // más nueva primero, nunca más de lo que trajo); al recibirla, el Taller la vuelve a su costo y el diario deshace la venta por lo recibido
+  // (la tienda sale a lo que valía al salir, congelado); lo que no llegó es merma; anular la devuelve a Dañadas; permisos, la red del insert
+  // directo y la migración que se pega dos veces. ROLLBACK (la carrera de dos fallas contra la misma caja se mide con commit, aparte).
+  "pruebas:falla-vuelve-al-taller",
+  "pruebas:cuarentena-del-taller",
+  // Una orden sin tela anotada entra con costo estimado (ADR-0734, 5a): el estimado sale del modelo, la categoría o el Taller, pesa por prendas y
+  // no cuenta muestras, órdenes sin tela ni estimadas; entra al stock, al libro y al diario a esa cifra; frena si cambió desde que se mostró; la
+  // guarda quien opera el Taller; el costo atípico sigue preguntando; revertir la deja pidiendo su tela; la fila no se cambia. Y completar el
+  // costo (5a-2): la tela por sus lotes, el costo real, la diferencia al diario del Taller (6919 contra 231) y su línea en Estados financieros;
+  // frena si cambió; una orden completada no se revierte. ROLLBACK.
+  "pruebas:orden-costo-estimado",
+  // Una sola puerta (ADR-0734, actividad 6): ningún lote nuevo con el proveedor del Taller («CAYLA SAC»), por Recibir, por el alta con llegada
+  // o por cualquier otra función; aunque alguien lo reactive; una recepción vieja se edita y su proveedor se corrige; el alias sale de las listas
+  // (archivado) y la regla lo lee también desde una cuenta normal. ROLLBACK.
+  "pruebas:una-sola-puerta-del-taller",
+  // El Taller ofrece y la sede pide (ADR-0738, 7a): una oferta por tienda, nunca más de lo libre (stock menos lo pedido y lo ofrecido a otras);
+  // ofrecer otra vez retira la anterior; la tienda pide hasta lo ofrecido y nace un pedido de siempre (origen el Taller) o dice que no; permisos
+  // y estados imposibles. ROLLBACK.
+  "pruebas:oferta-del-taller",
+  // El Taller cobra lo que la tienda pidió y lo de más queda a prueba (ADR-0738, 7b-1): sin pedido, toda la caja a la 4697 y la 2097; con pedido,
+  // lo pedido es venta y lo de más espera, en la misma entrada si hace falta; el margen sin vender deja fuera lo a prueba (y baja de cero si la
+  // tienda ya lo vendió, con su mutante); el Balance de CAYLA no muestra las dos cuentas de gestión (con su mutante); la foto del diario se
+  // vence con el pedido; la migración se pega dos veces, se deshace y las capas de abajo pasan por ella. ROLLBACK.
+  "pruebas:venta-contra-el-pedido",
+  // Lo a prueba se cobra al venderse (ADR-0738, 7b-2): con lo pagado primero, el Taller cobra lo a prueba el día en que el stock de esa talla
+  // y color en la tienda baja de lo que sigue a prueba (por una venta o cualquier salida), caja por caja en el orden en que llegaron; nunca
+  // baja; CAYLA ve su costo real, también con el costo promedio (con su mutante); la migración se pega dos veces y las capas de abajo pasan
+  // por ella. ROLLBACK.
+  "pruebas:lo-a-prueba-se-cobra",
+
+  // La devolución al Taller (ADR-0738, 7c): hasta 90 días desde que llegó, lo a prueba primero (también en una falla), lo pagado deshace la
+  // venta y lo a prueba se libera; la caja común de una tienda al Taller se frena; si llega con menos, lo a prueba que no llegó se cobra; la red,
+  // los permisos y la migración que se pega dos veces y vuelve encima de la 7b-2. ROLLBACK.
+  "pruebas:devolucion-al-taller",
+  "pruebas:lo-que-rinde-el-taller",
+  "pruebas:entregas-del-taller",
+  "pruebas:parametros-del-taller",
+  "pruebas:ventas-del-taller",
+
+  // Las líneas del Balance (ADR-0734, antes de la act. 4): la cuenta de prendas al corte sale de `fn_bal_stock_lineas` y
+  // `fn_bal_transito_lineas`, y el Balance solo valoriza; da lo mismo que antes a cuatro fechas (con tres mutantes que prueban que la
+  // comparación mira), lo que viaja sale de su origen, a una fecha pasada vale lo de ese día; con una lista de prendas, las mismas líneas,
+  // solo las suyas (con su mutante); la migración se pega dos veces, se deshace y las capas viejas (la 3a, CLAURE) pasan por ella; nadie
+  // ejecuta las líneas por fuera. ROLLBACK.
+  "pruebas:lineas-del-balance",
+
+  // El margen del Taller en lo que las tiendas no vendieron (ADR-0734, act. 4): la caja del Taller deja en la tienda un margen por prenda
+  // que se promedia como el costo; «Venta interna» resta de CAYLA la venta y solo el costo de lo vendido; el Balance resta el margen de la
+  // mercadería y de las utilidades, el patrimonio de la ganancia; Taller + tiendas + «Venta interna» = ventas − costo real, al céntimo; lo
+  // que viaja entre tiendas lo lleva, el Taller no; deshacer una compra lo devuelve; cinco mutantes; el relleno = el disparador; el margen
+  // no se cambia ni se borra; nadie lo lee por fuera; la migración se pega dos veces, se deshace y las capas viejas pasan por ella. ROLLBACK.
+  "pruebas:margen-sin-vender",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

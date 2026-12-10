@@ -64,6 +64,12 @@ describe("las partes", () => {
   it("lo ganado avisa que no trae los sueldos estimados, porque Ganancias y pérdidas sí los resta", () => {
     expect(partesDelPatrimonio({ ...base, datos: dato() }).find((x) => x.clave === "ganancia")!.que).toContain("sueldos estimados");
   });
+  it("si «Venta interna» está entre las sedes, dice qué hizo con lo ganado, según su signo (ADR-0734, act. 4)", () => {
+    const que = (ventaInterna: number | null) => partesDelPatrimonio({ ...base, datos: dato(), ventaInterna }).find((x) => x.clave === "ganancia")!.que;
+    expect(que(null)).not.toContain("Venta interna");
+    expect(que(-72)).toContain("«Venta interna» quita el margen del Taller en lo que las tiendas aún no venden.");
+    expect(que(30)).toContain("«Venta interna» suma el margen del Taller en lo que las tiendas ya vendieron.");
+  });
   it("perdiste en rojo y lo que no se explica aparte", () => {
     const p = partesDelPatrimonio({ ...base, datos: dato({ ganancia: -100, otros: 40 }) });
     expect(p.find((x) => x.clave === "ganancia")).toMatchObject({ nombre: "Perdiste", tono: "mal", color: "var(--color-rojo)" });
