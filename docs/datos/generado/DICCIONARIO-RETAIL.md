@@ -5,9 +5,9 @@
 > «Para qué sirve», que vive en `glosario.json` y este generador respeta.
 >
 > **Origen:** `volcado de producción (retail_*.json)`
-> **Leído el:** 2026-12-08 14:00:06 UTC
-> **Tablas y vistas encontradas:** 374
-> **Funciones en `retail`:** 2334 (las firmas, en `funciones-produccion.txt`)
+> **Leído el:** 2026-12-10 14:57:43 UTC
+> **Tablas y vistas encontradas:** 385
+> **Funciones en `retail`:** 2415 (las firmas, en `funciones-produccion.txt`)
 >
 > El orden sigue los 14 pájaros de `scripts/datos/aviario.mjs`, la única lista de qué
 > pájaro es cada tabla (el índice está en `AVIARIO.md`). Para entender **por qué**
@@ -335,7 +335,7 @@
 
 ### `guias_vistas`
 
-*4 columnas · ~349 filas · permisos por fila **activos***
+*4 columnas · ~353 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -391,7 +391,7 @@
 
 ### `precio_propuestas`
 
-*24 columnas · ~196 filas · permisos por fila **activos***
+*24 columnas · ~213 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -522,7 +522,7 @@
 
 ### `productos`
 
-*25 columnas · ~809 filas · permisos por fila **activos***
+*25 columnas · ~817 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -576,7 +576,7 @@
 
 ### `variantes`
 
-*11 columnas · ~5329 filas · permisos por fila **activos***
+*11 columnas · ~5411 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -700,7 +700,7 @@
 
 ### `producto_fotos`
 
-*7 columnas · ~1895 filas · permisos por fila **activos***
+*7 columnas · ~1904 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -728,7 +728,7 @@
 
 ### `historial_producto_cambios`
 
-*9 columnas · ~13344 filas · permisos por fila **activos***
+*9 columnas · ~13482 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -885,7 +885,7 @@
 
 ### `codigos_barras`
 
-*5 columnas · ~5396 filas · permisos por fila **activos***
+*5 columnas · ~5478 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -933,7 +933,7 @@
 
 ### `colores`
 
-*18 columnas · ~261 filas · permisos por fila **activos***
+*18 columnas · ~263 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1327,7 +1327,7 @@
 
 ### `producto_origen`
 
-*5 columnas · ~808 filas · permisos por fila **activos***
+*5 columnas · ~816 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1344,7 +1344,7 @@
 
 ### `vitrina_productos`
 
-*11 columnas · ~739 filas · permisos por fila **activos***
+*11 columnas · ~747 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1434,7 +1434,7 @@
 
 ### `foto_recortes`
 
-*10 columnas · ~901 filas · permisos por fila **activos***
+*10 columnas · ~911 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1887,7 +1887,7 @@
 
 ### `variantes_nacidas_al_recibir`
 
-*5 columnas · ~979 filas · permisos por fila **activos***
+*5 columnas · ~1050 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1904,7 +1904,7 @@
 
 ### `fotos_por_qr`
 
-*10 columnas · ~6 filas · permisos por fila **activos***
+*10 columnas · ~16 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1935,7 +1935,7 @@
 
 ### `fotos_por_qr_archivos`
 
-*5 columnas · ~4 filas · permisos por fila **activos***
+*5 columnas · ~7 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -1957,7 +1957,7 @@
 
 ### `movimientos`
 
-*23 columnas · ~18281 filas · permisos por fila **activos***
+*23 columnas · ~18849 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2003,7 +2003,7 @@
 
 ### `stock`
 
-*6 columnas · ~8404 filas · permisos por fila **activos***
+*6 columnas · ~8584 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2032,7 +2032,7 @@
 
 ### `lotes`
 
-*11 columnas · ~256 filas · permisos por fila **activos***
+*11 columnas · ~262 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2097,7 +2097,7 @@
 
 ### `costo_historial`
 
-*13 columnas · ~1666 filas · permisos por fila **activos***
+*13 columnas · ~1801 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2123,7 +2123,7 @@
 - `costo_historial_costo_unitario_nuevo_check` — `CHECK ((costo_unitario_nuevo >= (0)::numeric))`
 - `costo_historial_montos_finitos` — `CHECK (((abs(costo_anterior) < 'Infinity'::numeric) AND (abs(costo_unitario_nuevo) < 'Infinity'::numeric) AND (abs(costo_resultante) < 'Infinity'::numeric)))`
 - `costo_historial_movimiento_id_key` — `UNIQUE (movimiento_id)`
-- `costo_historial_origen_check` — `CHECK ((origen = ANY (ARRAY['compra'::text, 'produccion'::text, 'reversion'::text])))`
+- `costo_historial_origen_check` — `CHECK ((origen = ANY (ARRAY['compra'::text, 'produccion'::text, 'reversion'::text, 'traslado'::text])))`
 - `costo_historial_reversion_coherente` — `CHECK (((origen = 'reversion'::text) = (revierte_movimiento_id IS NOT NULL)))`
 - `costo_historial_stock_previo_check` — `CHECK ((stock_previo >= 0))`
 - `costo_historial_revierte_una_vez` *(único parcial)* — `retail.costo_historial (revierte_movimiento_id) WHERE (revierte_movimiento_id IS NOT NULL)`
@@ -2135,7 +2135,7 @@
 
 ### `prendas_danadas`
 
-*28 columnas · ~40 filas · permisos por fila **activos***
+*29 columnas · ~40 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2167,6 +2167,7 @@
 | `corregida_de_variante_id` | uuid | sí | — | — |
 | `corregida_en` | timestamp with time zone | sí | — | — |
 | `corregida_por` | uuid | sí | — | — |
+| `vuelta_item_id` | uuid | sí | — | — |
 
 **Candados** — lo que esta tabla hace imposible:
 
@@ -2179,16 +2180,18 @@
 - `prendas_danadas_cantidad_check` — `CHECK ((cantidad > 0))`
 - `prendas_danadas_correccion_coherente` — `CHECK ((num_nonnulls(corregida_de_variante_id, corregida_en, corregida_por) = ANY (ARRAY[0, 3])))`
 - `prendas_danadas_devolucion_item_id_key` — `UNIQUE (devolucion_item_id)`
-- `prendas_danadas_estado_check` — `CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'liquidada'::text, 'se_boto'::text, 'donada'::text, 'devuelta_proveedor'::text, 'se_arreglo'::text, 'no_estaba_danada'::text])))`
+- `prendas_danadas_estado_check` — `CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'liquidada'::text, 'se_boto'::text, 'donada'::text, 'devuelta_proveedor'::text, 'se_arreglo'::text, 'no_estaba_danada'::text, 'devuelta_taller'::text])))`
 - `prendas_danadas_motivo_reporte_valido` — `CHECK (((motivo_reporte IS NULL) OR ((char_length(btrim(motivo_reporte)) >= 3) AND (char_length(btrim(motivo_reporte)) <= 200))))`
 - `prendas_danadas_nota_arreglo_valida` — `CHECK (((nota_arreglo IS NULL) OR ((char_length(btrim(nota_arreglo)) >= 3) AND (char_length(btrim(nota_arreglo)) <= 200))))`
 - `prendas_danadas_proveedor_coherente` — `CHECK (((estado = 'devuelta_proveedor'::text) = (proveedor_id IS NOT NULL)))`
 - `prendas_danadas_resolucion_coherente` — `CHECK ((((estado = 'en_cuarentena'::text) AND (movimiento_salida_id IS NULL) AND (resuelto_en IS NULL)) OR ((estado <> 'en_cuarentena'::text) AND (movimiento_salida_id IS NOT NULL) AND (resuelto_en IS NOT NULL))))`
 - `prendas_danadas_ruta_arreglo_valida` — `CHECK ((((en_arreglo_desde IS NULL) = (ruta_arreglo IS NULL)) AND ((ruta_arreglo IS NULL) OR (ruta_arreglo = ANY (ARRAY['cerca'::text, 'taller'::text])))))`
+- `prendas_danadas_taller_coherente` — `CHECK (((estado = 'devuelta_taller'::text) = (vuelta_item_id IS NOT NULL)))`
 - `prendas_danadas_tipo_dano_valido` — `CHECK (((tipo_dano IS NULL) OR (tipo_dano = ANY (ARRAY['mancha'::text, 'descosido'::text, 'boton_cierre'::text, 'rotura'::text, 'otro'::text]))))`
 - `prendas_danadas_un_origen` — `CHECK ((num_nonnulls(devolucion_item_id, cambio_id, motivo_reporte) = 1))`
+- `prendas_danadas_vuelta_item_key` *(único parcial)* — `retail.prendas_danadas (vuelta_item_id) WHERE (vuelta_item_id IS NOT NULL)`
 
-**De qué depende:** `(arreglo_gasto_id) REFERENCES retail.gastos(id)` · `(cambio_id) REFERENCES retail.cambios(id)` · `(corregida_de_variante_id) REFERENCES retail.variantes(id)` · `(corregida_por) REFERENCES personas(id)` · `(devolucion_item_id) REFERENCES retail.devolucion_items(id)` · `(movimiento_entrada_id) REFERENCES retail.movimientos(id)` · `(movimiento_salida_id) REFERENCES retail.movimientos(id)` · `(proveedor_id) REFERENCES retail.proveedores(id)` · `(resuelto_por) REFERENCES personas(id)` · `(ubicacion_id) REFERENCES retail.ubicaciones(id)` · `(variante_id) REFERENCES retail.variantes(id)`
+**De qué depende:** `(arreglo_gasto_id) REFERENCES retail.gastos(id)` · `(cambio_id) REFERENCES retail.cambios(id)` · `(corregida_de_variante_id) REFERENCES retail.variantes(id)` · `(corregida_por) REFERENCES personas(id)` · `(devolucion_item_id) REFERENCES retail.devolucion_items(id)` · `(movimiento_entrada_id) REFERENCES retail.movimientos(id)` · `(movimiento_salida_id) REFERENCES retail.movimientos(id)` · `(proveedor_id) REFERENCES retail.proveedores(id)` · `(resuelto_por) REFERENCES personas(id)` · `(ubicacion_id) REFERENCES retail.ubicaciones(id)` · `(variante_id) REFERENCES retail.variantes(id)` · `(vuelta_item_id) REFERENCES retail.transferencia_items(id)`
 
 **Quién puede qué** (políticas de fila):
 
@@ -2227,7 +2230,7 @@
 
 ### `stock_dueno`
 
-*7 columnas · ~128 filas · permisos por fila **activos***
+*7 columnas · ~137 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2516,7 +2519,7 @@
 
 ### `despachos`
 
-*22 columnas · ~41 filas · permisos por fila **activos***
+*22 columnas · ~42 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2595,7 +2598,7 @@
 
 ### `despacho_recibidos`
 
-*18 columnas · ~1574 filas · permisos por fila **activos***
+*18 columnas · ~1702 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2639,7 +2642,7 @@
 
 ### `despacho_salidas`
 
-*17 columnas · ~259 filas · permisos por fila **activos***
+*17 columnas · ~281 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2675,7 +2678,7 @@
 
 ### `despacho_conteos`
 
-*15 columnas · ~325 filas · permisos por fila **activos***
+*15 columnas · ~335 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2816,7 +2819,7 @@
 
 ### `despachos_sin_aviso`
 
-*4 columnas · ~24 filas · permisos por fila **activos***
+*4 columnas · ~25 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2898,7 +2901,7 @@
 
 ### `bajadas_piso`
 
-*6 columnas · ~1727 filas · permisos por fila **activos***
+*6 columnas · ~1768 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2921,7 +2924,7 @@
 
 ### `bajada_piso_items`
 
-*4 columnas · ~5372 filas · permisos por fila **activos***
+*4 columnas · ~5550 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -2962,7 +2965,7 @@
 
 ### `bajadas_en_mano`
 
-*2 columnas · ~45 filas · permisos por fila **activos***
+*2 columnas · ~47 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3257,7 +3260,7 @@
 
 ### `movimientos_internos_intentos`
 
-*4 columnas · ~833 filas · permisos por fila **activos***
+*4 columnas · ~857 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3278,7 +3281,7 @@
 
 ### `ajustes_inventario_intentos`
 
-*5 columnas · ~1059 filas · permisos por fila **activos***
+*5 columnas · ~1071 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3362,6 +3365,73 @@
 - `frescura_vara_cayla_ventana` — `CHECK ((ventana_dias = ANY (ARRAY[30, 60, 90, 120])))`
 
 **De qué depende:** `(categoria_id) REFERENCES retail.categorias(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `transferencia_items_taller`
+
+*4 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `transferencia_item_id` | uuid | **no** | — | — |
+| `precio_taller_id` | uuid | **no** | — | — |
+| `costo_real` | numeric | sí | — | — |
+| `created_at` | timestamp with time zone | **no** | `now()` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `transferencia_items_taller_costo_real_check` — `CHECK (((costo_real IS NULL) OR (costo_real >= (0)::numeric)))`
+
+**De qué depende:** `(precio_taller_id) REFERENCES retail.precios_taller(id)` · `(transferencia_item_id) REFERENCES retail.transferencia_items(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `vueltas_al_taller`
+
+*8 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `transferencia_item_id` | uuid | **no** | — | — |
+| `orden` | smallint | **no** | — | — |
+| `entrada_id` | uuid | **no** | — | — |
+| `cantidad` | integer | **no** | — | — |
+| `costo_tienda` | numeric | **no** | — | — |
+| `created_at` | timestamp with time zone | **no** | `now()` | — |
+| `motivo` | text | **no** | `'falla'::text` | — |
+| `a_prueba` | integer | **no** | `0` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `vueltas_al_taller_a_prueba_check` — `CHECK (((a_prueba >= 0) AND (a_prueba <= cantidad)))`
+- `vueltas_al_taller_cantidad_check` — `CHECK ((cantidad > 0))`
+- `vueltas_al_taller_costo_tienda_check` — `CHECK ((costo_tienda >= (0)::numeric))`
+- `vueltas_al_taller_motivo_check` — `CHECK ((motivo = ANY (ARRAY['falla'::text, 'devolucion'::text])))`
+- `vueltas_al_taller_orden_check` — `CHECK ((orden > 0))`
+- `vueltas_al_taller_transferencia_item_id_entrada_id_key` — `UNIQUE (transferencia_item_id, entrada_id)`
+
+**De qué depende:** `(entrada_id) REFERENCES retail.movimientos(id)` · `(transferencia_item_id) REFERENCES retail.transferencia_items(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `margen_en_costo_tienda`
+
+*2 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `costo_historial_id` | uuid | **no** | — | — |
+| `margen` | numeric | **no** | — | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `margen_en_costo_tienda_finito` — `CHECK ((abs(margen) < 'Infinity'::numeric))`
+
+**De qué depende:** `(costo_historial_id) REFERENCES retail.costo_historial(id)`
 
 **Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
 
@@ -3470,7 +3540,7 @@
 
 ### `ventas`
 
-*24 columnas · ~4003 filas · permisos por fila **activos***
+*24 columnas · ~4119 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3523,7 +3593,7 @@
 
 ### `venta_items`
 
-*17 columnas · ~6452 filas · permisos por fila **activos***
+*17 columnas · ~6652 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3574,7 +3644,7 @@
 
 ### `venta_pagos`
 
-*7 columnas · ~4124 filas · permisos por fila **activos***
+*7 columnas · ~4242 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3636,7 +3706,7 @@
 
 ### `cajas`
 
-*20 columnas · ~178 filas · permisos por fila **activos***
+*20 columnas · ~181 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -3680,7 +3750,7 @@
 
 ### `caja_movimientos`
 
-*12 columnas · ~586 filas · permisos por fila **activos***
+*12 columnas · ~605 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -4349,7 +4419,7 @@
 
 ### `caja_traslados`
 
-*9 columnas · ~111 filas · permisos por fila **activos***
+*9 columnas · ~113 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -4382,7 +4452,7 @@
 
 ### `prendas_por_regularizar`
 
-*20 columnas · ~1658 filas · permisos por fila **activos***
+*20 columnas · ~1664 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -5100,7 +5170,7 @@
 
 ### `intentos_con_token`
 
-*5 columnas · ~5343 filas · permisos por fila **activos***
+*5 columnas · ~5504 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -5724,7 +5794,7 @@
 
 ### `trafico_web`
 
-*9 columnas · ~9210 filas · permisos por fila **activos***
+*9 columnas · ~9760 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -5758,7 +5828,7 @@
 
 ### `tickets_compartidos`
 
-*15 columnas · ~5 filas · permisos por fila **activos***
+*15 columnas · ~6 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -6279,7 +6349,7 @@
 
 ### `impresiones`
 
-*10 columnas · ~161 filas · permisos por fila **activos***
+*10 columnas · ~178 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -6313,7 +6383,7 @@
 
 ### `comprobantes`
 
-*42 columnas · ~4018 filas · permisos por fila **activos***
+*42 columnas · ~4134 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -9483,6 +9553,241 @@
 **Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
 
 
+### `precios_taller`
+
+*13 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `id` | uuid | **no** | `gen_random_uuid()` | — |
+| `producto_id` | uuid | **no** | — | — |
+| `ubicacion_id` | uuid | **no** | — | — |
+| `produccion_id` | uuid | sí | — | — |
+| `precio` | numeric | **no** | — | — |
+| `sugerido` | numeric | sí | — | — |
+| `costo_material` | numeric | sí | — | — |
+| `gasto_fijo` | numeric | sí | — | — |
+| `margen_pct` | numeric | sí | — | — |
+| `motivo` | text | sí | — | — |
+| `fijado_por` | uuid | **no** | — | — |
+| `token_cliente` | uuid | sí | — | — |
+| `created_at` | timestamp with time zone | **no** | `now()` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `precios_taller_costo_material_check` — `CHECK (((costo_material IS NULL) OR (costo_material >= (0)::numeric)))`
+- `precios_taller_gasto_fijo_check` — `CHECK (((gasto_fijo IS NULL) OR (gasto_fijo >= (0)::numeric)))`
+- `precios_taller_margen_pct_check` — `CHECK (((margen_pct IS NULL) OR ((margen_pct >= (0)::numeric) AND (margen_pct < (100)::numeric))))`
+- `precios_taller_motivo_check` — `CHECK (((motivo IS NULL) OR ((char_length(btrim(motivo)) >= 1) AND (char_length(btrim(motivo)) <= 300))))`
+- `precios_taller_precio_check` — `CHECK (((precio > (0)::numeric) AND (precio < (100000)::numeric)))`
+- `precios_taller_sugerido_check` — `CHECK (((sugerido IS NULL) OR (sugerido > (0)::numeric)))`
+- `precios_taller_token_cliente_key` — `UNIQUE (token_cliente)`
+
+**De qué depende:** `(fijado_por) REFERENCES personas(id)` · `(produccion_id) REFERENCES retail.producciones(id)` · `(producto_id) REFERENCES retail.productos(id)` · `(ubicacion_id) REFERENCES retail.ubicaciones(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `taller_parametros`
+
+*6 columnas · ~1 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `ubicacion_id` | uuid | **no** | — | — |
+| `prendas_mes_normal` | integer | sí | — | — |
+| `margen_pct` | numeric | **no** | `10` | — |
+| `proveedor_alias_id` | uuid | sí | — | — |
+| `actualizado_por` | uuid | sí | — | — |
+| `actualizado_en` | timestamp with time zone | **no** | `now()` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `taller_parametros_margen_pct_check` — `CHECK (((margen_pct >= (0)::numeric) AND (margen_pct < (100)::numeric)))`
+- `taller_parametros_prendas_mes_normal_check` — `CHECK (((prendas_mes_normal IS NULL) OR ((prendas_mes_normal >= 1) AND (prendas_mes_normal <= 100000))))`
+
+**De qué depende:** `(actualizado_por) REFERENCES personas(id)` · `(proveedor_alias_id) REFERENCES retail.proveedores(id)` · `(ubicacion_id) REFERENCES retail.ubicaciones(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `costo_taller_historial`
+
+*14 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `id` | uuid | **no** | `gen_random_uuid()` | — |
+| `orden` | bigint | **no** | — | — |
+| `variante_id` | uuid | **no** | — | — |
+| `ubicacion_id` | uuid | **no** | — | — |
+| `stock_previo` | integer | **no** | — | — |
+| `costo_anterior` | numeric | **no** | — | — |
+| `cantidad_nueva` | integer | **no** | — | — |
+| `costo_unitario_nuevo` | numeric | **no** | — | — |
+| `costo_resultante` | numeric | **no** | — | — |
+| `origen` | text | **no** | — | — |
+| `movimiento_id` | uuid | sí | — | — |
+| `revierte_movimiento_id` | uuid | sí | — | — |
+| `usuario_id` | uuid | sí | — | — |
+| `created_at` | timestamp with time zone | **no** | `now()` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `costo_taller_historial_apertura_quieta` — `CHECK (((origen <> 'apertura'::text) OR ((cantidad_nueva = 0) AND (costo_unitario_nuevo = costo_anterior) AND (costo_resultante = costo_anterior))))`
+- `costo_taller_historial_apertura_sin_movimiento` — `CHECK (((origen = 'apertura'::text) = (movimiento_id IS NULL)))`
+- `costo_taller_historial_cantidad_nueva_check` — `CHECK ((cantidad_nueva >= 0))`
+- `costo_taller_historial_costo_anterior_check` — `CHECK ((costo_anterior >= (0)::numeric))`
+- `costo_taller_historial_costo_resultante_check` — `CHECK ((costo_resultante >= (0)::numeric))`
+- `costo_taller_historial_costo_unitario_nuevo_check` — `CHECK ((costo_unitario_nuevo >= (0)::numeric))`
+- `costo_taller_historial_entra_algo` — `CHECK (((origen = 'apertura'::text) OR (cantidad_nueva > 0)))`
+- `costo_taller_historial_montos_finitos` — `CHECK (((abs(costo_anterior) < 'Infinity'::numeric) AND (abs(costo_unitario_nuevo) < 'Infinity'::numeric) AND (abs(costo_resultante) < 'Infinity'::numeric)))`
+- `costo_taller_historial_movimiento_id_key` — `UNIQUE (movimiento_id)`
+- `costo_taller_historial_origen_check` — `CHECK ((origen = ANY (ARRAY['apertura'::text, 'compra'::text, 'produccion'::text, 'traslado'::text, 'reversion'::text])))`
+- `costo_taller_historial_reversion_coherente` — `CHECK (((origen = 'reversion'::text) = (revierte_movimiento_id IS NOT NULL)))`
+- `costo_taller_historial_stock_previo_check` — `CHECK ((stock_previo >= 0))`
+
+**De qué depende:** `(movimiento_id) REFERENCES retail.movimientos(id)` · `(revierte_movimiento_id) REFERENCES retail.movimientos(id)` · `(ubicacion_id) REFERENCES retail.ubicaciones(id)` · `(usuario_id) REFERENCES personas(id)` · `(variante_id) REFERENCES retail.variantes(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `costo_taller_hoy` *(vista)*
+
+*3 columnas*
+
+*El volcado de producción no trae la definición de esta vista.*
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `variante_id` | uuid | sí | — | — |
+| `ubicacion_id` | uuid | sí | — | — |
+| `costo` | numeric | sí | — | — |
+
+
+### `produccion_costo_estimado`
+
+*15 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `id` | uuid | **no** | `gen_random_uuid()` | — |
+| `produccion_id` | uuid | **no** | — | — |
+| `costo_por_prenda` | numeric | **no** | — | — |
+| `base` | text | **no** | — | — |
+| `ordenes` | integer | **no** | — | — |
+| `prendas` | integer | **no** | — | — |
+| `buenas` | integer | **no** | — | — |
+| `estimado_por` | uuid | **no** | — | — |
+| `estimado_en` | timestamp with time zone | **no** | `clock_timestamp()` | — |
+| `completado_en` | timestamp with time zone | sí | — | — |
+| `completado_por` | uuid | sí | — | — |
+| `costo_real_por_prenda` | numeric | sí | — | — |
+| `diferencia` | numeric | sí | — | — |
+| `revertido_en` | timestamp with time zone | sí | — | — |
+| `revertido_por` | uuid | sí | — | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `costo_estimado_base` — `CHECK ((base = ANY (ARRAY['modelo'::text, 'categoria'::text, 'taller'::text])))`
+- `costo_estimado_completado_entero` — `CHECK ((((completado_en IS NULL) = (completado_por IS NULL)) AND ((completado_en IS NULL) = (costo_real_por_prenda IS NULL)) AND ((completado_en IS NULL) = (diferencia IS NULL))))`
+- `costo_estimado_con_respaldo` — `CHECK (((ordenes > 0) AND (prendas > 0) AND (buenas > 0)))`
+- `costo_estimado_positivo` — `CHECK ((costo_por_prenda > (0)::numeric))`
+- `costo_estimado_un_solo_final` — `CHECK (((completado_en IS NULL) OR (revertido_en IS NULL)))`
+- `produccion_costo_estimado_uno_vivo` *(único parcial)* — `retail.produccion_costo_estimado (produccion_id) WHERE (revertido_en IS NULL)`
+
+**De qué depende:** `(completado_por) REFERENCES personas(id)` · `(estimado_por) REFERENCES personas(id)` · `(produccion_id) REFERENCES retail.producciones(id)` · `(revertido_por) REFERENCES personas(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `ofertas_taller`
+
+*11 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `id` | uuid | **no** | `gen_random_uuid()` | — |
+| `taller_id` | uuid | **no** | — | — |
+| `sede_id` | uuid | **no** | — | — |
+| `producto_id` | uuid | **no** | — | — |
+| `estado` | text | **no** | `'ofrecida'::text` | — |
+| `ofrecida_por` | uuid | **no** | — | — |
+| `ofrecida_en` | timestamp with time zone | **no** | `now()` | — |
+| `cerrada_por` | uuid | sí | — | — |
+| `cerrada_en` | timestamp with time zone | sí | — | — |
+| `grupo_id` | uuid | sí | — | — |
+| `token_cliente` | uuid | sí | — | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `ofertas_taller_cerrada_con_fecha` — `CHECK (((estado = 'ofrecida'::text) = (cerrada_en IS NULL)))`
+- `ofertas_taller_estado_check` — `CHECK ((estado = ANY (ARRAY['ofrecida'::text, 'pedida'::text, 'declinada'::text, 'retirada'::text])))`
+- `ofertas_taller_pedida_con_pedido` — `CHECK (((estado = 'pedida'::text) = (grupo_id IS NOT NULL)))`
+- `ofertas_taller_token_cliente_key` — `UNIQUE (token_cliente)`
+- `ofertas_taller_una_sin_responder` *(único parcial)* — `retail.ofertas_taller (sede_id, producto_id) WHERE (estado = 'ofrecida'::text)`
+
+**De qué depende:** `(cerrada_por) REFERENCES personas(id)` · `(ofrecida_por) REFERENCES personas(id)` · `(producto_id) REFERENCES retail.productos(id)` · `(sede_id) REFERENCES retail.ubicaciones(id)` · `(taller_id) REFERENCES retail.ubicaciones(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `oferta_taller_lineas`
+
+*4 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `oferta_id` | uuid | **no** | — | — |
+| `variante_id` | uuid | **no** | — | — |
+| `propuesta` | integer | **no** | — | — |
+| `pedida` | integer | sí | — | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `oferta_taller_lineas_hasta_lo_ofrecido` — `CHECK (((pedida IS NULL) OR (pedida <= propuesta)))`
+- `oferta_taller_lineas_pedida_check` — `CHECK ((pedida >= 0))`
+- `oferta_taller_lineas_propuesta_check` — `CHECK ((propuesta > 0))`
+
+**De qué depende:** `(oferta_id) REFERENCES retail.ofertas_taller(id)` · `(variante_id) REFERENCES retail.variantes(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `fallas_del_taller`
+
+*10 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `id` | uuid | **no** | `gen_random_uuid()` | — |
+| `movimiento_entrada_id` | uuid | **no** | — | — |
+| `unidad` | integer | **no** | — | — |
+| `estado` | text | **no** | `'en_cuarentena'::text` | — |
+| `movimiento_salida_id` | uuid | sí | — | — |
+| `resuelto_por` | uuid | sí | — | — |
+| `resuelto_en` | timestamp with time zone | sí | — | — |
+| `nota` | text | sí | — | — |
+| `destino` | text | sí | — | — |
+| `created_at` | timestamp with time zone | **no** | `now()` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `fallas_del_taller_baja_con_destino` — `CHECK (((estado = 'de_baja'::text) = (destino IS NOT NULL)))`
+- `fallas_del_taller_destino_con_nota` — `CHECK (((destino IS NULL) OR (destino = ANY (ARRAY['remate'::text, 'kilo'::text])) OR (NULLIF(btrim(nota), ''::text) IS NOT NULL)))`
+- `fallas_del_taller_destino_valido` — `CHECK ((destino = ANY (ARRAY['remate'::text, 'kilo'::text, 'donacion'::text, 'destruccion'::text])))`
+- `fallas_del_taller_estado_check` — `CHECK ((estado = ANY (ARRAY['en_cuarentena'::text, 'se_arreglo'::text, 'de_baja'::text])))`
+- `fallas_del_taller_movimiento_entrada_id_unidad_key` — `UNIQUE (movimiento_entrada_id, unidad)`
+- `fallas_del_taller_nota_check` — `CHECK ((char_length(nota) <= 200))`
+- `fallas_del_taller_resuelta_coherente` — `CHECK ((((estado = 'en_cuarentena'::text) AND (movimiento_salida_id IS NULL) AND (resuelto_por IS NULL) AND (resuelto_en IS NULL) AND (nota IS NULL)) OR ((estado <> 'en_cuarentena'::text) AND (movimiento_salida_id IS NOT NULL) AND (resuelto_por IS NOT NULL) AND (resuelto_en IS NOT NULL))))`
+- `fallas_del_taller_unidad_check` — `CHECK ((unidad > 0))`
+- `fallas_del_taller_salida_key` *(único parcial)* — `retail.fallas_del_taller (movimiento_salida_id) WHERE (movimiento_salida_id IS NOT NULL)`
+
+**De qué depende:** `(movimiento_entrada_id) REFERENCES retail.movimientos(id)` · `(movimiento_salida_id) REFERENCES retail.movimientos(id)` · `(resuelto_por) REFERENCES personas(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
 
 ## 11 · Garza — Finanzas operativas
 
@@ -9709,7 +10014,7 @@
 
 ### `gastos`
 
-*19 columnas · ~783 filas · permisos por fila **activos***
+*19 columnas · ~801 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -10880,7 +11185,7 @@
 
 ### `cuentas`
 
-*6 columnas · ~56 filas · permisos por fila **activos***
+*6 columnas · ~61 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11194,7 +11499,7 @@
 
 ### `actividad`
 
-*14 columnas · ~13030 filas · permisos por fila **activos***
+*14 columnas · ~13320 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11416,7 +11721,7 @@
 
 ### `invariantes_corridas`
 
-*9 columnas · ~890 filas · permisos por fila **activos***
+*9 columnas · ~950 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11443,7 +11748,7 @@
 
 ### `rendimiento_corridas`
 
-*7 columnas · ~591 filas · permisos por fila **activos***
+*7 columnas · ~640 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11465,7 +11770,7 @@
 
 ### `rendimiento_fotos`
 
-*13 columnas · ~60453 filas · permisos por fila **activos***
+*13 columnas · ~65116 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
@@ -11504,7 +11809,7 @@
 
 ### `rendimiento_estado`
 
-*11 columnas · ~1126 filas · permisos por fila **activos***
+*11 columnas · ~1124 filas · permisos por fila **activos***
 
 | Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
 |---|---|---|---|---|
