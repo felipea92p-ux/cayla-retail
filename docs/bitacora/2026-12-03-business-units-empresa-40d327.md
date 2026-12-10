@@ -341,3 +341,9 @@ Qué hice: ataqué la hoja «Precio sugerido» (21 ataques, ninguno dejó un est
 Por qué así: lo que se arregla en la migración antes de pegarla cuesta una línea; después cuesta una migración nueva. El ensayo en producción compara cada objeto con lo que dejó el CI, así que lo pegado es lo probado.
 Felipe se lleva: producción tiene las 383 piezas del Taller como unidad de negocio, idénticas a las del CI; desde hoy lo del Taller ya no entra por «CAYLA SAC» (hay que avisar a las tiendas y al Taller) y la primera caja del Taller pedirá su precio.
 
+### 2026-12-10 (tarde) — `/chaos` de las hojas de 1, 2, 5, 6 y 7a, y lo que se subsanó
+
+Qué hice: ataqué las cinco hojas que guardan de esas actividades (78 ataques, ninguno dejó un estado imposible) y arreglé en la pantalla todo lo que se arreglaba ahí: las hojas ya no se cierran mientras guardan, el precio del Taller reintenta con lo escrito, «Precio sugerido» no pisa a otra persona y la oferta dice lo que quedó.
+Por qué así: lo de la base que quedó (errores crudos que solo salen mandando directo a la base) pide una migración nueva y otro pegado; no se guarda nada mal mientras tanto, así que va aparte.
+Felipe se lleva: dos decisiones (un precio bajo el costo de la tela y reactivar «CAYLA SAC») y una migración chica para los errores crudos.
+
