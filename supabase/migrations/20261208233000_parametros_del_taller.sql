@@ -91,7 +91,8 @@ begin
   if p_prendas_mes_normal is not null and (p_prendas_mes_normal < 1 or p_prendas_mes_normal > 100000) then
     raise exception 'Las prendas de un mes normal van de 1 a 100,000.' using errcode = 'P0001', hint = 'mes_normal_invalido';
   end if;
-  if p_margen_pct is null or p_margen_pct < 0 or p_margen_pct >= 100 then
+  -- Se compara ya redondeado a 2 decimales, como se guarda: 99.995 sería 100.00 y chocaría con el candado de la tabla (/chaos 2026-12-10).
+  if p_margen_pct is null or p_margen_pct < 0 or round(p_margen_pct, 2) >= 100 then
     raise exception 'El margen va de 0 a menos de 100 %%.' using errcode = 'P0001', hint = 'margen_invalido';
   end if;
 

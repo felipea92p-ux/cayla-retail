@@ -106,13 +106,14 @@ select coalesce((p ->> 'prendas_mes_normal'), 'null') from retail.fn_parametros_
 select pg_temp.intento($q$select retail.guardar_parametros_taller((select id from retail.ubicaciones where tipo = 'taller' order by created_at limit 1), 0, 10)$q$);
 select pg_temp.intento($q$select retail.guardar_parametros_taller((select id from retail.ubicaciones where tipo = 'taller' order by created_at limit 1), 100001, 10)$q$);
 select pg_temp.intento($q$select retail.guardar_parametros_taller((select id from retail.ubicaciones where tipo = 'taller' order by created_at limit 1), 700, 100)$q$);
+select pg_temp.intento($q$select retail.guardar_parametros_taller((select id from retail.ubicaciones where tipo = 'taller' order by created_at limit 1), 700, 99.995)$q$);
 select pg_temp.intento($q$select retail.guardar_parametros_taller((select id from retail.ubicaciones where tipo = 'taller' order by created_at limit 1), 700, -1)$q$);
 select pg_temp.intento($q$select retail.guardar_parametros_taller((select id from retail.ubicaciones where tipo = 'taller' order by created_at limit 1), 700, null)$q$);
 select pg_temp.intento($q$select retail.guardar_parametros_taller((select id from retail.ubicaciones where nombre = 'Tienda Trujillo'), 700, 10)$q$);
 select count(*) - :h0 from retail.configuracion_historial;`);
-  const [cero, demas, cien, negativo, sinMargen, tienda, historia] = lineas(r);
+  const [cero, demas, cien, casiCien, negativo, sinMargen, tienda, historia] = lineas(r);
   esperar("mes normal 0 o más de 100,000: no", r.ok && cero === "P0001|mes_normal_invalido" && demas === "P0001|mes_normal_invalido", r);
-  esperar("margen de 100 %, negativo o sin dato: no", r.ok && cien === "P0001|margen_invalido" && negativo === "P0001|margen_invalido" && sinMargen === "P0001|margen_invalido", r);
+  esperar("margen de 100 % (también 99.995, que se guardaría como 100.00), negativo o sin dato: no", r.ok && cien === "P0001|margen_invalido" && casiCien === "P0001|margen_invalido" && negativo === "P0001|margen_invalido" && sinMargen === "P0001|margen_invalido", r);
   esperar("solo un Taller", r.ok && tienda === "P0001|solo_del_taller", r);
   esperar("y nada de eso deja historia", r.ok && historia === "0", r);
 }
