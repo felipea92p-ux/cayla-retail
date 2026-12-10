@@ -1,5 +1,6 @@
 # ADR-0739 — El Taller como centro de inversión: cuánto rinde, cuánto tiene que entregar y qué ve en su teléfono
 
+- **Pegado en producción (2026-12-10):** todas las migraciones de este ADR ya están en producción (PR #2131): donde abajo dice «sin pegar», era antes de esa fecha. Se pegaron en orden de versión, cada una en su transacción, después de un ensayo en producción que terminó en excepción a propósito (383 de 383 huellas esperadas); al terminar, las mismas 383 coinciden.
 - **Fecha:** 2026-12-08 · **Estado:** **decidido por Felipe (2026-12-08). La 8a (cuánto rinde en el Balance) está construida y probada en local:
   migración `20261208225000_lo_que_rinde_el_taller.sql` y prueba `pnpm pruebas:lo-que-rinde-el-taller`, sin pegar. La 8b (su equilibrio y el
   cambio de sus ventas en el Resumen) también, solo en la web. La 8c (Escenarios con una sola tienda) también: migración

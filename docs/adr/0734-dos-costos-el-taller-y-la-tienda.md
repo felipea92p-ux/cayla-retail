@@ -1,5 +1,6 @@
 # ADR-0734 — Dos costos: lo que está en el Taller vale lo que le costaron sus órdenes, y lo que está en una tienda, su costo de tienda
 
+- **Pegado en producción (2026-12-10):** todas las migraciones de este ADR ya están en producción (PR #2131): donde abajo dice «sin pegar», era antes de esa fecha. Se pegaron en orden de versión, cada una en su transacción, después de un ensayo en producción que terminó en excepción a propósito (383 de 383 huellas esperadas); al terminar, las mismas 383 coinciden.
 - **Fecha:** 2026-12-04 · **Estado:** **«Dos costos», elegido por Felipe (2026-12-04), para la actividad 3 de la opción A (ADR-0733). La parte 3a
   (los dos costos) está construida y probada en local: migración `20261204202000_dos_costos_taller_y_tienda.sql` y prueba `pnpm pruebas:dos-costos`.
   La parte 3b (la venta interna: el ingreso del Taller cuando una tienda recibe) también: migración `20261204224000_venta_interna_del_taller.sql`

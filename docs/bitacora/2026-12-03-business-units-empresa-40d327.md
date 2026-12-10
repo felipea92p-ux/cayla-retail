@@ -334,3 +334,10 @@ por tienda, lo entregado, lo devuelto, lo cobrado y lo que sigue a prueba. Sin s
 Por qué así: Felipe eligió «ventas y cobros» (ADR-0739). La gente del Taller solo tiene Producción, así que la lectura es propia, con ese permiso.
 Felipe se lleva: en la base de prueba, diciembre dice S/ 192 cobrados y S/ 144 a prueba en Trujillo; a 375 px se lee entera. Falta probarla con
 alguien del Taller.
+
+### 2026-12-10 — `/chaos` de «Precio sugerido» y las 20 migraciones en producción
+
+Qué hice: ataqué la hoja «Precio sugerido» (21 ataques, ninguno dejó un estado imposible), arreglé en la migración el único hallazgo de la base (un margen de 99.995 daba un error crudo) y pegué las 20 migraciones del PR en producción, una por una, después de ensayarlas allá juntas.
+Por qué así: lo que se arregla en la migración antes de pegarla cuesta una línea; después cuesta una migración nueva. El ensayo en producción compara cada objeto con lo que dejó el CI, así que lo pegado es lo probado.
+Felipe se lleva: producción tiene las 383 piezas del Taller como unidad de negocio, idénticas a las del CI; desde hoy lo del Taller ya no entra por «CAYLA SAC» (hay que avisar a las tiendas y al Taller) y la primera caja del Taller pedirá su precio.
+

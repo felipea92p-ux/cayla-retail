@@ -1,5 +1,6 @@
 # ADR-0733 — El Taller como centro de inversión (opción A) y su primer corte: el precio del Taller por modelo, con sugerido
 
+- **Pegado en producción (2026-12-10):** todas las migraciones de este ADR ya están en producción (PR #2131): donde abajo dice «sin pegar», era antes de esa fecha. Se pegaron en orden de versión, cada una en su transacción, después de un ensayo en producción que terminó en excepción a propósito (383 de 383 huellas esperadas); al terminar, las mismas 383 coinciden.
 - **Fecha:** 2026-12-04 · **Estado:** **opción A aprobada por Felipe (2026-12-04), con sus 9 actividades. Las actividades 1 y 2 están construidas y
   probadas en local (migraciones `20261204154000_precio_del_taller.sql` y `20261204175000_traslado_con_precio_del_taller.sql`, pruebas
   `pnpm pruebas:precio-del-taller` y `pnpm pruebas:traslado-con-precio-del-taller`, pantallas vistas a 375 px, a 1440 px y en oscuro). Su SQL no
