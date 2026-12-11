@@ -1654,6 +1654,8 @@ ESCENARIOS.push(
   { id: "produccion.compra-por-kilo-pagada", ruta: "/produccion/insumos", cuentas: ["admin-taller"], abre: `${HOJA} [data-campo="pago"] [role=radio][aria-checked="true"]:has-text("Ya la pagué")`, nombre: "Producción · «Llegó una compra» con una tela por kilo y «Ya la pagué»", preparar: secuencia(clicGuia("prod-insumos.comprar"), async (pagina) => {
     await elegirEnLaHoja(/Qué llegó en esta línea/i, nombreDeUnaTela())(pagina);
     const linea = pagina.locator(`${HOJA} [data-guia="prod-ingreso.lineas"]`);
+    // La hoja abre en «El total» (ADR-0707): este escenario escribe el precio de la línea.
+    await linea.getByRole("radio", { name: /El precio de cada uno/i }).first().click({ timeout: 8000 });
     await linea.getByRole("radio", { name: /por kilo/i }).first().click({ timeout: 8000 });
     await esperar(pagina, 500);
     await linea.locator("input:not([role=combobox])").nth(0).fill("10");
