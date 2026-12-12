@@ -2,7 +2,7 @@
   "guia": "caja",
   "ruta": "/caja",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 115,
+  "total": 122,
   "controles": {
     "components/BarraCierreCaja.tsx": [
       "button «Cerrar caja»",
@@ -12,6 +12,7 @@
       "Boton «caja.gasto»",
       "Boton «caja.ingreso»",
       "Boton «caja.historial»",
+      "button «caja.cobros-por-medio»",
       "button «{texto}»",
       "button «{METODO_RITMO[clave].texto}»"
     ],
@@ -32,6 +33,7 @@
     ],
     "components/CerrarCajaModalV2.tsx": [
       "button «Listo»",
+      "BotonVerMas «Ver todos los cobros»",
       "input «0.00»",
       "input «{`Cantidad de ${d >= 1 ? `billetes o monedas de ${d}»",
       "button «Cancelar»",
@@ -154,6 +156,13 @@
     ],
     "components/caja/ContarCajonHoja.tsx": [
       "Boton «Usar este total»"
+    ],
+    "components/caja/DetalleDeCobros.tsx": [
+      "button «Reintentar»",
+      "button «{titulo}»",
+      "SegmentoDeslizante «{`Qué cobro va arriba en ${titulo}»",
+      "BotonImprimir «Imprimir ticket»",
+      "CampoMonto «{`Total en el papel de ${g.maquina}»"
     ],
     "components/finanzas/CampoCuenta.tsx": [
       "button «Volver a intentar»",

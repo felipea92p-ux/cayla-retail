@@ -2,7 +2,7 @@
   "guia": "vender",
   "ruta": "/vender",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 214,
+  "total": 220,
   "controles": {
     "components/AbrirCajaFormV2.tsx": [
       "input «0.00»",
@@ -19,6 +19,7 @@
     ],
     "components/CerrarCajaModalV2.tsx": [
       "button «Listo»",
+      "BotonVerMas «Ver todos los cobros»",
       "input «0.00»",
       "input «{`Cantidad de ${d >= 1 ? `billetes o monedas de ${d}»",
       "button «Cancelar»",
@@ -150,6 +151,13 @@
     ],
     "components/apartados/piezas.tsx": [
       "button «{accion}»"
+    ],
+    "components/caja/DetalleDeCobros.tsx": [
+      "button «Reintentar»",
+      "button «{titulo}»",
+      "SegmentoDeslizante «{`Qué cobro va arriba en ${titulo}»",
+      "BotonImprimir «Imprimir ticket»",
+      "CampoMonto «{`Total en el papel de ${g.maquina}»"
     ],
     "components/clientas/NombreDelPadron.tsx": [
       "button «Volver a intentar»",

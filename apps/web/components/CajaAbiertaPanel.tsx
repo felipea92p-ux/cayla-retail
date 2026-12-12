@@ -9,7 +9,7 @@ import { MovimientoCajaModal } from "@/components/MovimientoCajaModal";
 import { FilaMovimientoCaja, type EventoCaja } from "@/components/FilaMovimientoCaja";
 import { MovimientosCajaModal } from "@/components/MovimientosCajaModal";
 import { CerrarCajaBajoDemanda } from "@/components/caja/CerrarCajaBajoDemanda";
-import { DetalleVentaBajoDemanda, HistorialCierresBajoDemanda, RegistrarGastoBajoDemanda } from "@/components/caja/hojas-bajo-demanda";
+import { CobrosCajaBajoDemanda, DetalleVentaBajoDemanda, HistorialCierresBajoDemanda, RegistrarGastoBajoDemanda } from "@/components/caja/hojas-bajo-demanda";
 import { usePrecargarEnReposo } from "@/components/HojaBajoDemanda";
 import { DetalleMovimientoCajaModal } from "@/components/DetalleMovimientoCajaModal";
 import { EVENTO_CERRAR_CAJA } from "@/lib/recordatorio-cierre-reglas";
@@ -155,7 +155,7 @@ export function CajaAbiertaPanel({
   /** Se llegó desde «Cerrar caja» del recordatorio de cierre (`/caja?cerrar=1`, ADR-0305): el cierre ya sale abierto. */
   abrirCierre?: boolean;
 }) {
-  const [modal, setModal] = useState<"movimiento" | "ingreso" | "cerrar" | "todos" | "gasto" | "gastoCompleto" | "cierres" | null>(abrirCierre && puedeCerrar ? "cerrar" : null);
+  const [modal, setModal] = useState<"movimiento" | "ingreso" | "cerrar" | "todos" | "gasto" | "gastoCompleto" | "cierres" | "cobros" | null>(abrirCierre && puedeCerrar ? "cerrar" : null);
   // El recordatorio de cierre (ADR-0305) abre el cierre: por URL si viene de otra pantalla, por este evento si ya se está aquí.
   // El `?cerrar=1` se borra de la barra al llegar: recargar la página no debe volver a abrir el cierre.
   useEffect(() => {
@@ -331,6 +331,11 @@ export function CajaAbiertaPanel({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <TituloSeccion nivel={3}>Movimientos del turno</TituloSeccion>
+                {ventasHoy.length > 0 && (
+                  <button type="button" data-guia="caja.cobros-por-medio" className="btn-cayla btn-enlace mt-1" onClick={() => setModal("cobros")}>
+                    Ver por medio de pago
+                  </button>
+                )}
               </div>
               {/* Filtro de un valor (deja menos movimientos): la píldora del sistema, no la pista hueso del spike (ADR-0358). */}
               <div role="group" aria-label="Filtrar movimientos" data-guia="caja.movimientos-filtro" className="flex flex-wrap items-center gap-2">
@@ -576,6 +581,7 @@ export function CajaAbiertaPanel({
           onCerrar={() => setModal(null)}
         />
       )}
+      {modal === "cobros" && <CobrosCajaBajoDemanda cajaId={caja.id} onClose={() => setModal(null)} alFallar={() => setModal(null)} />}
       {modal === "cierres" && (
         <HistorialCierresBajoDemanda
           cierres={cierresUbicacion}

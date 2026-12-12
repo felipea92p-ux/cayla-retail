@@ -33,6 +33,10 @@ import { Aviso } from "@/components/ui/Aviso";
 import { CuentasConClaudia, EfectivoDeClaure, useCierresAliadas } from "@/components/CuentasConClaudia";
 import { conAliada, deAliada } from "@/lib/empresas-aliadas-reglas";
 import { vistaPreviaSeQueda } from "@/lib/cierre-claure-reglas";
+import { ChipCuadre, DetalleDeCobros } from "@/components/caja/DetalleDeCobros";
+import { useCobrosDeCaja } from "@/components/caja/useCobrosDeCaja";
+import { compararConElPapel, cuadresParaGuardar, tituloDelGrupo, type ResultadoCuadre } from "@/lib/cobros-caja-reglas";
+import { BotonVerMas, FilasDeMas } from "@/components/ui/VerMas";
 
 function money(n: number) {
   return (n < 0 ? "-S/\u00a0" : "S/\u00a0") + Math.abs(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -105,6 +109,10 @@ export function CerrarCajaModalV2({
   const bancoId = cuentaEfectiva(bancos.cuentas, "pago", "transferencia", bancoElegido);
   const bancoNombre = bancos.cuentas.find((c) => c.id === bancoId)?.nombre ?? null;
   const [loading, setLoading] = useState(false);
+  // Los cobros de esta caja por medio de pago y el total del papel del POS (ADR-0740): opcional, nunca impide cerrar.
+  const cobros = useCobrosDeCaja(cajaId);
+  const [verCobros, setVerCobros] = useState(false);
+  const [papeles, setPapeles] = useState<Record<string, string>>({});
   // «Vas a dejar menos del fondo»: la confirmación que no bloquea (ADR-0195 L).
   const [pideConfirmar, setPideConfirmar] = useState(false);
   // Quién cierra (ADR-0161): el cierre pide Responsable como cualquier acción que guarda.
@@ -121,6 +129,10 @@ export function CerrarCajaModalV2({
     banco: string | null;
     efectivoEncoladoAlCerrar: number;
     quienCerro: string | null;
+    /** Lo que se comparó con el papel del POS, para leerlo junto al resultado. */
+    pos: { clave: string; titulo: string; resultado: ResultadoCuadre }[];
+    /** El cierre se guardó, pero el total del papel no. */
+    posSinGuardar: boolean;
   } | null>(null);
 
   // El esperado se pide al abrir el modal (el modal solo se monta cuando alguien pulsa «Cerrar caja»).
@@ -213,6 +225,17 @@ export function CerrarCajaModalV2({
       return;
     }
     const dif = Number(data.diferencia);
+    // Va DESPUÉS del cierre y aparte: si esto falla, la caja ya quedó cerrada y bien contada. Con la misma firma del cierre.
+    const cuadres = cuadresParaGuardar(cobros.grupos, papeles);
+    let posSinGuardar = false;
+    if (cuadres.length > 0) {
+      const { error: errorPos } = await firmar(supabase.rpc("anotar_cuadre_pos" as never, { p_caja_id: cajaId, p_cuadres: cuadres } as never), responsable.firma());
+      posSinGuardar = errorPos !== null;
+    }
+    const pos = cobros.grupos.flatMap((g) => {
+      const r = g.maquinaId ? compararConElPapel(papeles[g.clave] ?? "", g.total) : null;
+      return r ? [{ clave: g.clave, titulo: tituloDelGrupo(g), resultado: r }] : [];
+    });
     const quienCerro = responsable.lista.elegibles.find((p) => p.personaId === responsable.elegidoId)?.nombre ?? null;
     responsable.despues(null);
     avisar.exito("Caja cerrada", {
@@ -230,6 +253,8 @@ export function CerrarCajaModalV2({
       banco: destino === "banco" ? bancoNombre : null,
       efectivoEncoladoAlCerrar: efectivoEncolado,
       quienCerro,
+      pos,
+      posSinGuardar,
     });
   }
 
@@ -318,6 +343,14 @@ export function CerrarCajaModalV2({
                   <dd>{resultado.quienCerro}</dd>
                 </div>
               )}
+              {resultado.pos.map((p) => (
+                <div key={p.clave} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <dt className="text-tinta/60">{p.titulo}</dt>
+                  <dd>
+                    <ChipCuadre resultado={p.resultado} />
+                  </dd>
+                </div>
+              ))}
               {resultado.efectivoEncoladoAlCerrar > 0 && (
                 <div className="flex justify-between gap-3 text-ambar-profundo">
                   <dt>Ventas offline sin subir</dt>
@@ -332,6 +365,11 @@ export function CerrarCajaModalV2({
                 De esta diferencia, {money(resultado.efectivoEncoladoAlCerrar)} son ventas que ya cobraste sin conexión —
                 el sistema todavía no las sumó. No es un error tuyo: suben solas apenas vuelva el internet.
               </p>
+            )}
+            {resultado.posSinGuardar && (
+              <Aviso tono="atencion" chico>
+                La caja quedó cerrada, pero el total del papel del POS no se guardó.
+              </Aviso>
             )}
             {cierresAliadas?.map((c) => <CuentasConClaudia key={c.aliadaId ?? "claure"} cierre={c.cierre} quien={c.quien} empresaClave={c.clave} />)}
             <button type="button" autoFocus onClick={cerrar} className={`${botonPrimario} w-full`}>
@@ -394,6 +432,9 @@ export function CerrarCajaModalV2({
                       </div>
                     </dl>
                     {cierresAliadas?.map((c) => <EfectivoDeClaure key={c.aliadaId ?? "claure"} cierre={c.cierre} quien={c.quien} />)}
+                    {cobros.estado !== "sin-funcion" && (
+                      <BotonVerMas forma="enlace" className="mt-2" abierto={verCobros} onCambiar={setVerCobros} texto="Ver todos los cobros" controla="cierre-cobros" />
+                    )}
                   </>
                 ) : falloEsperado ? (
                   <p className="mt-2 text-sm text-tinta/65">
@@ -460,6 +501,12 @@ export function CerrarCajaModalV2({
                 )}
               </section>
             </div>
+            {/* A todo el ancho y no dentro de la tarjeta: una lista de cobros no cabe en media hoja. */}
+            {esperado && cobros.estado !== "sin-funcion" && (
+              <FilasDeMas abierto={verCobros} id="cierre-cobros">
+                <DetalleDeCobros lectura={cobros} escritos={papeles} alEscribir={(clave, texto) => setPapeles((p) => ({ ...p, [clave]: texto }))} />
+              </FilasDeMas>
+            )}
             {diferencia !== null && (
               <p
                 role="status"
@@ -479,7 +526,7 @@ export function CerrarCajaModalV2({
                 )}
               </p>
             )}
-            <div className="pie-acciones pt-1">
+            <div className="pie-acciones pie-hoja-fijo pt-1">
               <button type="button" onClick={cerrar} className="btn-cayla btn-secundario">
                 Cancelar
               </button>

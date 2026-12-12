@@ -16,6 +16,8 @@ import { Vacio } from "@/components/ui/Vacio";
 import { BarraApilada, MuestraTramo } from "@/components/ui/BarraApilada";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { RepartoEmpresas } from "@/components/RepartoEmpresas";
+import { DetalleDeCobros } from "@/components/caja/DetalleDeCobros";
+import { useCobrosDeCaja } from "@/components/caja/useCobrosDeCaja";
 
 function money(n: number) {
   return (n >= 0 ? "S/\u00a0" : "-S/\u00a0") + Math.abs(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -120,6 +122,7 @@ export function DetalleCierreModal({ cierre, detalle, cargando, error, onClose }
  */
 export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { cierre: CierreCaja; detalle: DetalleCierre | null; cargando: boolean; error: boolean }) {
   const [filtro, setFiltro] = useState<FiltroFlujo>("todo");
+  const cobros = useCobrosDeCaja(cierre.id);
   const estado = estadoCierre(cierre.diferencia);
   const ruta = rutaDelEfectivo(cierre);
   const eventos = detalle?.eventos ?? null;
@@ -270,6 +273,12 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
           )}
         </Tarjeta>
       </div>
+
+      {cobros.estado !== "sin-funcion" && (
+        <Tarjeta titulo="Cobros por medio de pago">
+          <DetalleDeCobros lectura={cobros} />
+        </Tarjeta>
+      )}
 
       <Tarjeta titulo="Lo que pasó en el turno" nota={eventos ? `${visibles.length} ${visibles.length === 1 ? "movimiento" : "movimientos"}` : undefined}>
         <div role="group" aria-label="Filtrar el flujo" className="mb-2 flex flex-wrap gap-1.5">

@@ -71,6 +71,7 @@
     "pruebas:frescura-vara-cayla": "node scripts/pruebas/frescura_vara_cayla.mjs",
     "pruebas:concurrencia-linea-venta": "node scripts/pruebas/concurrencia_linea_de_venta.mjs",
     "pruebas:aprobar-devolucion-caja": "node scripts/pruebas/aprobar_devolucion_caja.mjs",
+    "pruebas:caja-cobros-y-cuadre-pos": "node scripts/pruebas/caja_cobros_y_cuadre_pos.mjs",
     "pruebas:caja-cierre-traslado": "node scripts/pruebas/caja_cierre_traslado.mjs",
     "pruebas:caja-fondo-coherente": "node scripts/pruebas/caja_fondo_coherente.mjs",
     "pruebas:candado-dinero-caja-cambios-devoluciones": "node scripts/pruebas/candado_dinero_caja_cambios_devoluciones.mjs",

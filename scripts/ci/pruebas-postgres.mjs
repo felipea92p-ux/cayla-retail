@@ -66,6 +66,10 @@ export const PRUEBAS = [
   // de Lima que no es líder lee lo mismo; el control (sin el movimiento CLAURE saldría otra cifra); pegarla dos veces es inocuo. ROLLBACK.
   "pruebas:reportes-por-empresa",
 
+  // Los cobros de una caja por medio de pago y el total del POS (ADR-0740): cada cobro una vez (ventas, adelantos de apartados, cambios que paga
+  // el cliente), con su máquina; suman lo mismo que el tablero y el cierre; la anulada, marcada; el total del POS no repite ni se edita. ROLLBACK.
+  "pruebas:caja-cobros-y-cuadre-pos",
+
   // Meta del día y fondo de caja unidos a las campañas (ADR-0195 F1): si dos campañas se cruzan gana la mayor, la
   // meta del mes es la suma de los días, solo el líder guarda y el cierre anota el fondo que regía. ROLLBACK.
   "pruebas:configuracion-caja",
