@@ -9,7 +9,7 @@ import { getDetalleCierre, type DetalleCierre, type EventoCaja } from "@/app/act
 import type { CierreCaja } from "@/lib/caja";
 import { etiquetaDestino } from "@/lib/caja-cierre-reglas";
 import type { MetodoCobrado } from "@/lib/caja-tablero-reglas";
-import { cascadaEfectivo, diaDelTurno, duracionTurno, escalaDiferencia, estadoCierre, quienAtendio, rutaDelEfectivo, type MarcaDelDia } from "@/lib/historial-cierres-reglas";
+import { cascadaEfectivo, diaDelTurno, duracionTurno, escalaDiferencia, estadoCierre, pasaFiltroFlujo, quienAtendio, rutaDelEfectivo, type FiltroFlujo, type MarcaDelDia } from "@/lib/historial-cierres-reglas";
 import { Chip, type TonoChip } from "@/components/ui/Chip";
 import { filaDeMovimiento } from "@/lib/caja-movimiento-reglas";
 import { Aviso } from "@/components/ui/Aviso";
@@ -84,14 +84,11 @@ export function useDetalleCierre() {
  */
 export const ANCHO_DETALLE_CIERRE = "max-w-5xl"; // unificar-fijo: hoja de diseño propio, tres tarjetas en fila (Felipe 2026-11-08)
 
-type FiltroFlujo = "todo" | "ventas" | "cajon";
 const FILTROS: { valor: FiltroFlujo; texto: string }[] = [
   { valor: "todo", texto: "Todo" },
   { valor: "ventas", texto: "Ventas" },
   { valor: "cajon", texto: "Mueve el cajón" },
 ];
-// Lo que saca o mete plata del cajón por fuera de una venta; el resto (ventas y cambios) es «Ventas».
-const esDelCajon = (e: EventoCaja) => e.tipo === "movimiento" || e.tipo === "devolucion";
 
 // El color de cada forma de pago es el de siempre (tokens `--color-metodo-*`, los mismos de la dona de Caja y del Historial de ventas).
 const COLOR_MEDIO: Record<MetodoCobrado["clave"], string> = {
@@ -130,7 +127,7 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
   const dia = eventos ? diaDelTurno(cierre, eventos) : null;
   const efectivoVendido = detalle?.cobros.medios.find((m) => m.clave === "efectivo")?.monto ?? 0;
   const cascada = detalle ? cascadaEfectivo(cierre, efectivoVendido) : null;
-  const visibles = eventos?.filter((e) => filtro === "todo" || (filtro === "cajon") === esDelCajon(e)) ?? [];
+  const visibles = eventos?.filter((e) => pasaFiltroFlujo(e, filtro)) ?? [];
   const escala = escalaDiferencia(cierre.diferencia);
   const esperando = !detalle && !error;
 

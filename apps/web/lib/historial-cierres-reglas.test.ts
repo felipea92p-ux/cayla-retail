@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CierreCaja } from "@/lib/caja";
-import { agruparPorDia, bloqueFecha, cascadaEfectivo, cobrosPorMedio, diaDelTurno, diasDelGrafico, duracionTurno, escalaDiferencia, estadoCierre, etiquetaHora, filtrarCierres, franjaHora, limitesDelMes, mesDeLima, mesesDelSelector, nombreDelMes, paginaValida, quienAtendio, rachaDeCierres, resumirCierres, resumirPeriodo, rutaDelEfectivo, textoPeriodo, textoResultado, topeDelGrafico } from "./historial-cierres-reglas";
+import { agruparPorDia, bloqueFecha, cascadaEfectivo, cobrosPorMedio, diaDelTurno, diasDelGrafico, duracionTurno, escalaDiferencia, estadoCierre, etiquetaHora, filtrarCierres, franjaHora, limitesDelMes, mesDeLima, mesesDelSelector, nombreDelMes, paginaValida, pasaFiltroFlujo, quienAtendio, rachaDeCierres, resumirCierres, resumirPeriodo, rutaDelEfectivo, textoPeriodo, textoResultado, topeDelGrafico } from "./historial-cierres-reglas";
 
 function cierre(p: Partial<CierreCaja>): CierreCaja {
   return {
@@ -9,6 +9,27 @@ function cierre(p: Partial<CierreCaja>): CierreCaja {
     esPrueba: false, montoFondo: null, fondoRequerido: null, traslados: [], aperturaEsperada: null, motivoDiferenciaApertura: null, ...p,
   } as CierreCaja;
 }
+
+describe("pasaFiltroFlujo", () => {
+  const efectivo = { tipo: "venta" as const, metodos: ["efectivo"], anulada: false };
+  const mixta = { tipo: "venta" as const, metodos: ["efectivo", "qr"], anulada: false };
+  const qr = { tipo: "venta" as const, metodos: ["qr"], anulada: false };
+  const anulada = { tipo: "venta" as const, metodos: ["efectivo"], anulada: true };
+  const gasto = { tipo: "movimiento" as const };
+  const devolucion = { tipo: "devolucion" as const };
+  const cambioEfectivo = { tipo: "cambio" as const, metodo: "efectivo", diferencia: -10 };
+  const cambioQr = { tipo: "cambio" as const, metodo: "qr", diferencia: 10 };
+  const cambioParejo = { tipo: "cambio" as const, metodo: null, diferencia: 0 };
+  const todos = [efectivo, mixta, qr, anulada, gasto, devolucion, cambioEfectivo, cambioQr, cambioParejo];
+
+  it("«Mueve el cajón» trae lo manual y toda venta o cambio con efectivo, como en Caja", () => {
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "cajon"))).toEqual([efectivo, mixta, gasto, devolucion, cambioEfectivo]);
+  });
+  it("«Ventas» sigue con las ventas y los cambios, y «Todo» no deja nada fuera", () => {
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "ventas"))).toEqual([efectivo, mixta, qr, anulada, cambioEfectivo, cambioQr, cambioParejo]);
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "todo"))).toEqual(todos);
+  });
+});
 
 describe("historial de cierres", () => {
   it("estadoCierre: menos de un céntimo cuadra", () => {

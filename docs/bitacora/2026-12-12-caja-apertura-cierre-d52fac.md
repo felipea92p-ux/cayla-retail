@@ -5,4 +5,4 @@
 - En la base local aislada quedaron `public.marcajes` y `public.jornadas` mínimas, con la entrada del 12-dic, y un turno de prueba cerrado en Trujillo.
 - Act. mismo día (Felipe): «Movimientos del turno» filtra con dos combos (Ver y Pago) en una línea, sin chips; el QR ya tiene nombre y color en «Cómo te pagaron».
 - Act. mismo día (Felipe): «Cerrar caja» usa la hoja ancha y los cobros se abren desde una fila completa con cuántos son y cuánto suman.
-- Act. mismo día (Felipe): el detalle de un cierre también filtra con el combo «Ver». Pendiente de decidir: ahí «Mueve el cajón» deja fuera las ventas en efectivo y en Caja no.
+- Act. mismo día (Felipe): el detalle de un cierre también filtra con el combo «Ver». «Mueve el cajón» ahí también trae las ventas en efectivo, como en Caja.
