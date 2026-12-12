@@ -33,10 +33,10 @@ import { Aviso } from "@/components/ui/Aviso";
 import { CuentasConClaudia, EfectivoDeClaure, useCierresAliadas } from "@/components/CuentasConClaudia";
 import { conAliada, deAliada } from "@/lib/empresas-aliadas-reglas";
 import { vistaPreviaSeQueda } from "@/lib/cierre-claure-reglas";
-import { ChipCuadre, DetalleDeCobros } from "@/components/caja/DetalleDeCobros";
+import { ChipCuadre, DetalleDeCobros, FilaVerCobros } from "@/components/caja/DetalleDeCobros";
 import { useCobrosDeCaja } from "@/components/caja/useCobrosDeCaja";
 import { compararConElPapel, cuadresParaGuardar, tituloDelGrupo, type ResultadoCuadre } from "@/lib/cobros-caja-reglas";
-import { BotonVerMas, FilasDeMas } from "@/components/ui/VerMas";
+import { FilasDeMas } from "@/components/ui/VerMas";
 
 function money(n: number) {
   return (n < 0 ? "-S/\u00a0" : "S/\u00a0") + Math.abs(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -389,7 +389,7 @@ export function CerrarCajaModalV2({
       // El paso de trasladar no lleva frase: su campo y la caja «Queda en el cajón para el próximo turno» ya lo dicen.
       subtitulo={paso === "contar" ? "Cuenta solo el efectivo del cajón." : undefined}
       onClose={onClose}
-      tamano="mediana"
+      tamano="ancha"
     >
       {(cerrar) =>
         paso === "contar" ? (
@@ -432,9 +432,6 @@ export function CerrarCajaModalV2({
                       </div>
                     </dl>
                     {cierresAliadas?.map((c) => <EfectivoDeClaure key={c.aliadaId ?? "claure"} cierre={c.cierre} quien={c.quien} />)}
-                    {cobros.estado !== "sin-funcion" && (
-                      <BotonVerMas forma="enlace" className="mt-2" abierto={verCobros} onCambiar={setVerCobros} texto="Ver todos los cobros" controla="cierre-cobros" />
-                    )}
                   </>
                 ) : falloEsperado ? (
                   <p className="mt-2 text-sm text-tinta/65">
@@ -501,11 +498,16 @@ export function CerrarCajaModalV2({
                 )}
               </section>
             </div>
-            {/* A todo el ancho y no dentro de la tarjeta: una lista de cobros no cabe en media hoja. */}
-            {esperado && cobros.estado !== "sin-funcion" && (
-              <FilasDeMas abierto={verCobros} id="cierre-cobros">
-                <DetalleDeCobros lectura={cobros} escritos={papeles} alEscribir={(clave, texto) => setPapeles((p) => ({ ...p, [clave]: texto }))} />
-              </FilasDeMas>
+            {/* A todo el ancho y con su total: como enlace dentro de «Según el sistema» pasaba desapercibido (Felipe 2026-12-12). */}
+            {cobros.estado !== "sin-funcion" && (
+              <div>
+                <FilaVerCobros grupos={cobros.grupos} abierto={verCobros} alAbrir={() => setVerCobros(!verCobros)} controla="cierre-cobros" />
+                <FilasDeMas abierto={verCobros} id="cierre-cobros" alEncontrar={() => setVerCobros(true)}>
+                  <div className="pt-3">
+                    <DetalleDeCobros lectura={cobros} escritos={papeles} alEscribir={(clave, texto) => setPapeles((p) => ({ ...p, [clave]: texto }))} />
+                  </div>
+                </FilasDeMas>
+              </div>
             )}
             {diferencia !== null && (
               <p
@@ -526,7 +528,7 @@ export function CerrarCajaModalV2({
                 )}
               </p>
             )}
-            <div className="pie-acciones pie-hoja-fijo pt-1">
+            <div className={`pie-acciones pt-1 ${verCobros ? "pie-hoja-fijo" : ""}`}>
               <button type="button" onClick={cerrar} className="btn-cayla btn-secundario">
                 Cancelar
               </button>

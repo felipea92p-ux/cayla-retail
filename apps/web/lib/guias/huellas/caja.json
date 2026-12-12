@@ -33,7 +33,6 @@
     ],
     "components/CerrarCajaModalV2.tsx": [
       "button «Listo»",
-      "BotonVerMas «Ver todos los cobros»",
       "input «0.00»",
       "input «{`Cantidad de ${d >= 1 ? `billetes o monedas de ${d}»",
       "button «Cancelar»",
@@ -159,6 +158,7 @@
     ],
     "components/caja/DetalleDeCobros.tsx": [
       "button «Reintentar»",
+      "button «{abierto ? \"Ocultar los cobros\" : \"Ver todos los cobros\"}»",
       "button «{titulo}»",
       "SegmentoDeslizante «{`Qué cobro va arriba en ${titulo}»",
       "BotonImprimir «Imprimir ticket»",

@@ -128,6 +128,11 @@ export function agruparCobros(datos: Pick<CobrosDeCaja, "cobros" | "maquinas" | 
   return [...grupos.values()].sort((a, b) => ORDEN.indexOf(a.metodo) - ORDEN.indexOf(b.metodo) || (a.maquina ?? "").localeCompare(b.maquina ?? "", "es"));
 }
 
+/** Cuántos cobros hay y cuánto suman, sin las anuladas. */
+export function resumenDeCobros(grupos: readonly GrupoDeCobros[]): { cobros: number; total: number } {
+  return { cobros: grupos.reduce((a, g) => a + g.cobros.length, 0), total: sumar(grupos.map((g) => g.total)) };
+}
+
 /** «QR con Izipay», «Efectivo». */
 export const tituloDelGrupo = (g: Pick<GrupoDeCobros, "nombre" | "maquina">) => (g.maquina ? `${g.nombre} con ${g.maquina}` : g.nombre);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { ChevronDown, Receipt } from "lucide-react";
+import { ChevronDown, Receipt, ReceiptText } from "lucide-react";
 import { imprimirBoleta, useDespertarAyudante } from "@/components/impresion/imprimirBoleta";
 import { TicketCobros } from "@/components/caja/TicketCobros";
 import type { LecturaDeCobros } from "@/components/caja/useCobrosDeCaja";
@@ -18,6 +18,7 @@ import {
   cuandoFue,
   documentoDeCobro,
   enOrden,
+  resumenDeCobros,
   textoCobros,
   textoPrendas,
   tituloDelGrupo,
@@ -109,6 +110,27 @@ export function DetalleDeCobros({
       ))}
       {papel && enPapel && <TicketCobros datos={datos} grupo={enPapel} orden={ordenDe(enPapel.clave)} impresoEn={papel.impresoEn} />}
     </div>
+  );
+}
+
+/** La puerta al detalle en «Cerrar caja»: cuántos cobros hay y cuánto suman, en una fila que se toca entera. */
+export function FilaVerCobros({ grupos, abierto, alAbrir, controla }: { grupos: readonly GrupoDeCobros[]; abierto: boolean; alAbrir: () => void; controla: string }) {
+  const resumen = resumenDeCobros(grupos);
+  return (
+    <button type="button" aria-expanded={abierto} aria-controls={controla} onClick={alAbrir} className="mov-boton vd-gota flex min-h-14 w-full items-center gap-3 rounded-campo border border-borde-control px-4 py-3 text-left">
+      <ReceiptText aria-hidden className="h-5 w-5 shrink-0 text-tinta" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-tinta">{abierto ? "Ocultar los cobros" : "Ver todos los cobros"}</span>
+        <span className="texto-detalle block">Compáralos con el papel del POS</span>
+      </span>
+      {resumen.cobros > 0 && (
+        <span className="shrink-0 text-right">
+          <span className="block whitespace-nowrap text-sm font-semibold tabular-nums text-tinta">{money(resumen.total)}</span>
+          <span className="texto-detalle block whitespace-nowrap">{textoCobros(resumen.cobros)}</span>
+        </span>
+      )}
+      <ChevronDown aria-hidden className={`h-5 w-5 shrink-0 text-tinta transition-transform duration-200 ease-cayla ${abierto ? "rotate-180" : ""}`} />
+    </button>
   );
 }
 

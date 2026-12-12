@@ -4,3 +4,4 @@
 - Migración `20261212163000` solo en local: espera el OK de Felipe. Sin ella la web se ve como antes (la función que falta esconde el detalle).
 - En la base local aislada quedaron `public.marcajes` y `public.jornadas` mínimas, con la entrada del 12-dic, y un turno de prueba cerrado en Trujillo.
 - Act. mismo día (Felipe): «Movimientos del turno» filtra con dos combos (Ver y Pago) en una línea, sin chips; el QR ya tiene nombre y color en «Cómo te pagaron».
+- Act. mismo día (Felipe): «Cerrar caja» usa la hoja ancha y los cobros se abren desde una fila completa con cuántos son y cuánto suman.

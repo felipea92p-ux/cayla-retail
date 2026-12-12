@@ -7,6 +7,7 @@ import {
   documentoDeCobro,
   enOrden,
   leerCobrosDeCaja,
+  resumenDeCobros,
   tituloDelGrupo,
   type CobroDeCaja,
   type MaquinaDeLaTienda,
@@ -58,6 +59,14 @@ describe("agruparCobros", () => {
     const cuadres = [{ maquinaId: IZI, maquina: "Izipay", metodo: "qr", montoPos: 40, montoSistema: 30 }];
     const grupos = agruparCobros({ cobros: [qr({ monto: 30 })], maquinas, cuadres });
     expect(grupos.map((g) => g.cuadre?.montoPos ?? null)).toEqual([40, null]);
+  });
+});
+
+describe("resumenDeCobros", () => {
+  it("cuenta y suma todos los grupos sin las anuladas", () => {
+    const grupos = agruparCobros({ cobros: [cobro({ monto: 0.1 }), qr({ monto: 0.2 }), qr({ monto: 99, anulada: true })], maquinas, cuadres: [] });
+    expect(resumenDeCobros(grupos)).toEqual({ cobros: 2, total: 0.3 });
+    expect(resumenDeCobros([])).toEqual({ cobros: 0, total: 0 });
   });
 });
 
