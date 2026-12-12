@@ -13,8 +13,8 @@
       "Boton «caja.ingreso»",
       "Boton «caja.historial»",
       "button «caja.cobros-por-medio»",
-      "button «{texto}»",
-      "button «{METODO_RITMO[clave].texto}»"
+      "DesplegablePildora «Ver»",
+      "DesplegablePildora «Pago»"
     ],
     "components/CajaTablero.tsx": [
       "Link «{contenido}»",

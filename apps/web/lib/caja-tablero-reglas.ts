@@ -116,9 +116,9 @@ export function elegirVista(vista: FiltroMovimientos): FiltroMov {
   return { vista, metodo: null };
 }
 
-/** Tocar el medio que ya estaba elegido lo suelta (queda «Ventas», sin medio); otro medio lo reemplaza. */
-export function elegirMetodo(actual: FiltroMov, metodo: MetodoRitmo): FiltroMov {
-  return { vista: "ventas", metodo: actual.metodo === metodo ? null : metodo };
+/** El combo «Pago»: un medio lleva a «Ventas»; `null` («Todos») lo suelta y deja la vista como estaba. */
+export function elegirMetodo(actual: FiltroMov, metodo: MetodoRitmo | null): FiltroMov {
+  return { vista: metodo === null ? actual.vista : "ventas", metodo };
 }
 
 /** ¿El evento pasa la vista y el medio? Una venta de pago mixto («efectivo + yape») pasa por cualquiera de sus medios. */

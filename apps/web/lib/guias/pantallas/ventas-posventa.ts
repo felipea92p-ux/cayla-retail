@@ -508,7 +508,7 @@ export const GUIA_CAJA: Guia = {
       ancla: "caja.movimientos-filtro",
       opcional: true,
       titulo: "Filtrar los movimientos",
-      texto: "«Ventas» deja solo las ventas; «Mueve el cajón», lo que entró o salió del efectivo. Abajo puedes quedarte con un medio de pago.",
+      texto: "«Ventas» deja solo las ventas; «Mueve el cajón», lo que entró o salió del efectivo. En «Pago» te quedas con un solo medio de pago.",
     },
     {
       id: "cobros-por-medio",

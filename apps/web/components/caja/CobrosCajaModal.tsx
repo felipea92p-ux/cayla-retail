@@ -4,7 +4,7 @@ import { DetalleDeCobros } from "@/components/caja/DetalleDeCobros";
 import { useCobrosDeCaja } from "@/components/caja/useCobrosDeCaja";
 import { Modal } from "@/components/ui/Modal";
 
-/** Caja ▸ «Ver por medio de pago»: los cobros del turno y su ticket, sin entrar a cerrar (ADR-0740). Solo se lee. */
+/** Caja ▸ «Comparar con el POS»: los cobros del turno y su ticket, sin entrar a cerrar (ADR-0740). Solo se lee. */
 export function CobrosCajaModal({ cajaId, onClose }: { cajaId: string; onClose: () => void }) {
   const lectura = useCobrosDeCaja(cajaId);
   return (
