@@ -1005,6 +1005,36 @@
   "tabla": "retail.barridos_piso"
  },
  {
+  "conname": "caja_cuadres_pos_caja_id_fkey",
+  "definicion": "FOREIGN KEY (caja_id) REFERENCES retail.cajas(id)",
+  "tabla": "retail.caja_cuadres_pos"
+ },
+ {
+  "conname": "caja_cuadres_pos_maquina_id_fkey",
+  "definicion": "FOREIGN KEY (maquina_id) REFERENCES retail.pos_maquinas(id)",
+  "tabla": "retail.caja_cuadres_pos"
+ },
+ {
+  "conname": "caja_cuadres_pos_metodo_check",
+  "definicion": "CHECK ((metodo = ANY (ARRAY['tarjeta'::text, 'qr'::text])))",
+  "tabla": "retail.caja_cuadres_pos"
+ },
+ {
+  "conname": "caja_cuadres_pos_montos",
+  "definicion": "CHECK (((monto_pos >= (0)::numeric) AND (monto_pos < 'Infinity'::numeric) AND (abs(monto_sistema) < 'Infinity'::numeric)))",
+  "tabla": "retail.caja_cuadres_pos"
+ },
+ {
+  "conname": "caja_cuadres_pos_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.caja_cuadres_pos"
+ },
+ {
+  "conname": "caja_cuadres_pos_registrado_por_fkey",
+  "definicion": "FOREIGN KEY (registrado_por) REFERENCES personas(id)",
+  "tabla": "retail.caja_cuadres_pos"
+ },
+ {
   "conname": "caja_movimientos_caja_id_fkey",
   "definicion": "FOREIGN KEY (caja_id) REFERENCES retail.cajas(id)",
   "tabla": "retail.caja_movimientos"

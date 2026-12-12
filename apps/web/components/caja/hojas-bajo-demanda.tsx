@@ -13,6 +13,8 @@ export const HistorialCierresBajoDemanda = hojaBajoDemanda(
   "el historial de cierres",
 );
 
+export const CobrosCajaBajoDemanda = hojaBajoDemanda(() => import("@/components/caja/CobrosCajaModal").then((m) => m.CobrosCajaModal), "los cobros por medio de pago");
+
 export const DetalleVentaBajoDemanda = hojaBajoDemanda(() => import("@/components/DetalleVentaModal").then((m) => m.DetalleVentaModal), "el detalle de la venta");
 
 export const RegistrarGastoBajoDemanda = hojaBajoDemanda(() => import("@/components/RegistrarGastoModal").then((m) => m.RegistrarGastoModal), "«Registrar gasto»");

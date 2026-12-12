@@ -1,7 +1,7 @@
 # Diferencias — lo que la pantalla llama vs. lo que producción acepta
 
 > ⚠️ **ARCHIVO GENERADO.** Se reescribe con `pnpm datos:comparar --md`.
-> Comparadas 1139 llamadas `.rpc` de `apps/web` contra 2334 funciones del schema `retail` en producción: 721 con los parámetros leídos (se comparan uno por uno), 98 directas cuyos parámetros no se pudieron leer (solo se comprueba que la función exista), 320 con el nombre en un ternario o una variable.
+> Comparadas 1141 llamadas `.rpc` de `apps/web` contra 2337 funciones del schema `retail` en producción: 723 con los parámetros leídos (se comparan uno por uno), 98 directas cuyos parámetros no se pudieron leer (solo se comprueba que la función exista), 320 con el nombre en un ternario o una variable.
 > **Foto de producción: 2026-12-08 14:00 UTC.** Todo lo de este archivo es tan fresco como esa foto: una función
 > creada o cambiada DESPUÉS sale como «no existe», con parámetros de más o con un aviso de un parámetro que ya no existe, aunque en
 > producción ya esté bien. Antes de dar una pantalla por rota, confirmarlo en producción; para refrescar la foto,
@@ -9,9 +9,9 @@
 
 > **Palabras de este informe.** *Foto*: la lista de funciones de producción que está en `funciones-produccion.txt`, tomada en la fecha
 > de arriba. *Aviso*: la pantalla no manda un parámetro que la función acepta (normal si tiene valor por defecto). *Sobrecarga*: dos
-> funciones con el mismo nombre y distinta lista de parámetros: una llamada por nombre queda ambigua. Las `fn_*` (1624 en la
+> funciones con el mismo nombre y distinta lista de parámetros: una llamada por nombre queda ambigua. Las `fn_*` (1626 en la
 > foto: en su mayoría disparadores, candados de dinero y ayudantes que llaman otras funciones) se dejan fuera de «sin llamada» a
-> propósito; 477 sí las nombra una pantalla y salen en las secciones de arriba, y a las otras 1147 no las nombra ninguna pantalla y aquí no se listan.
+> propósito; 478 sí las nombra una pantalla y salen en las secciones de arriba, y a las otras 1148 no las nombra ninguna pantalla y aquí no se listan.
 
 ---
 

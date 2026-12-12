@@ -508,7 +508,14 @@ export const GUIA_CAJA: Guia = {
       ancla: "caja.movimientos-filtro",
       opcional: true,
       titulo: "Filtrar los movimientos",
-      texto: "«Ventas» deja solo las ventas; «Mueve el cajón», lo que entró o salió del efectivo. Abajo puedes quedarte con un medio de pago.",
+      texto: "«Ventas» deja solo las ventas; «Mueve el cajón», lo que entró o salió del efectivo. En «Pago» te quedas con un solo medio de pago.",
+    },
+    {
+      id: "cobros-por-medio",
+      ancla: "caja.cobros-por-medio",
+      opcional: true,
+      titulo: "Comparar con el papel del POS",
+      texto: "Abre los cobros del turno separados por medio: QR con Izipay, tarjeta con Vendemás. Cada lista va en el orden del papel (le das la vuelta si hace falta) y se imprime como ticket, para ponerlos lado a lado. También sale al cerrar la caja y en los cierres pasados.",
     },
     {
       id: "gasto",

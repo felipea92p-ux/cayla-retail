@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { traducirError } from "@/lib/error-escritura";
@@ -33,6 +33,10 @@ import { Aviso } from "@/components/ui/Aviso";
 import { CuentasConClaudia, EfectivoDeClaure, useCierresAliadas } from "@/components/CuentasConClaudia";
 import { conAliada, deAliada } from "@/lib/empresas-aliadas-reglas";
 import { vistaPreviaSeQueda } from "@/lib/cierre-claure-reglas";
+import { ChipCuadre, DetalleDeCobros, FilaVerCobros } from "@/components/caja/DetalleDeCobros";
+import { useCobrosDeCaja } from "@/components/caja/useCobrosDeCaja";
+import { compararConElPapel, cuadresParaGuardar, problemaDelPapel, tituloDelGrupo, type ResultadoCuadre } from "@/lib/cobros-caja-reglas";
+import { FilasDeMas } from "@/components/ui/VerMas";
 
 function money(n: number) {
   return (n < 0 ? "-S/\u00a0" : "S/\u00a0") + Math.abs(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -105,6 +109,12 @@ export function CerrarCajaModalV2({
   const bancoId = cuentaEfectiva(bancos.cuentas, "pago", "transferencia", bancoElegido);
   const bancoNombre = bancos.cuentas.find((c) => c.id === bancoId)?.nombre ?? null;
   const [loading, setLoading] = useState(false);
+  // Los cobros de esta caja por medio de pago y el total del papel del POS (ADR-0740): opcional, nunca impide cerrar.
+  const cobros = useCobrosDeCaja(cajaId);
+  const [verCobros, setVerCobros] = useState(false);
+  const [papeles, setPapeles] = useState<Record<string, string>>({});
+  const enCurso = useRef(false);
+  const [reintentando, setReintentando] = useState(false);
   // «Vas a dejar menos del fondo»: la confirmación que no bloquea (ADR-0195 L).
   const [pideConfirmar, setPideConfirmar] = useState(false);
   // Quién cierra (ADR-0161): el cierre pide Responsable como cualquier acción que guarda.
@@ -121,6 +131,10 @@ export function CerrarCajaModalV2({
     banco: string | null;
     efectivoEncoladoAlCerrar: number;
     quienCerro: string | null;
+    /** Lo que se comparó con el papel del POS, para leerlo junto al resultado. */
+    pos: { clave: string; titulo: string; resultado: ResultadoCuadre }[];
+    /** El cierre se guardó, pero el total del papel no: cómo volver a intentarlo (`true` si ya quedó). */
+    posSinGuardar: (() => Promise<boolean>) | null;
   } | null>(null);
 
   // El esperado se pide al abrir el modal (el modal solo se monta cuando alguien pulsa «Cerrar caja»).
@@ -189,8 +203,12 @@ export function CerrarCajaModalV2({
       return;
     }
     if (contado === null || invalido || !responsable.listo) return;
+    // Dos toques en el mismo instante mandaban dos cierres: la base frena el segundo, pero la persona leía «Esta caja ya está cerrada».
+    if (enCurso.current) return;
+    enCurso.current = true;
     setLoading(true);
     const supabase = createClient();
+    const firma = responsable.firma();
     const { data, error } = await firmar(
       conAliada(supabase
         .rpc("cerrar_caja", {
@@ -204,15 +222,28 @@ export function CerrarCajaModalV2({
           p_traslado_cuenta_id: trasladado > 0 && destino === "banco" && bancoId ? bancoId : undefined, // F3b: a qué banco (sin bancos, la base propone)
         } as never)
         .single(), trasladado > 0 ? destinoParaLaBase(destino).aliadaId : null),
-      responsable.firma(),
+      firma,
     );
-    setLoading(false);
     if (error) {
+      enCurso.current = false;
+      setLoading(false);
       responsable.despues(error);
       avisar.error(traducirError(error, "cerrar la caja"));
       return;
     }
     const dif = Number(data.diferencia);
+    // Va DESPUÉS del cierre y aparte: si esto falla, la caja ya quedó cerrada y bien contada. Con la misma firma del cierre.
+    const cuadres = cuadresParaGuardar(cobros.grupos, papeles);
+    const guardarPos = async () => {
+      const { error: errorPos } = await firmar(supabase.rpc("anotar_cuadre_pos" as never, { p_caja_id: cajaId, p_cuadres: cuadres } as never), firma);
+      return errorPos === null;
+    };
+    const posSinGuardar = cuadres.length > 0 && !(await guardarPos()) ? guardarPos : null;
+    setLoading(false);
+    const pos = cobros.grupos.flatMap((g) => {
+      const r = g.maquinaId ? compararConElPapel(papeles[g.clave] ?? "", g.total) : null;
+      return r ? [{ clave: g.clave, titulo: tituloDelGrupo(g), resultado: r }] : [];
+    });
     const quienCerro = responsable.lista.elegibles.find((p) => p.personaId === responsable.elegidoId)?.nombre ?? null;
     responsable.despues(null);
     avisar.exito("Caja cerrada", {
@@ -230,7 +261,22 @@ export function CerrarCajaModalV2({
       banco: destino === "banco" ? bancoNombre : null,
       efectivoEncoladoAlCerrar: efectivoEncolado,
       quienCerro,
+      pos,
+      posSinGuardar,
     });
+  }
+
+  async function reintentarPos() {
+    if (!resultado?.posSinGuardar || reintentando) return;
+    setReintentando(true);
+    const guardo = await resultado.posSinGuardar();
+    setReintentando(false);
+    if (!guardo) {
+      avisar.error("Todavía no se pudo guardar el total del papel");
+      return;
+    }
+    setResultado({ ...resultado, posSinGuardar: null });
+    avisar.exito("Total del papel guardado");
   }
 
   /**
@@ -318,6 +364,14 @@ export function CerrarCajaModalV2({
                   <dd>{resultado.quienCerro}</dd>
                 </div>
               )}
+              {resultado.pos.map((p) => (
+                <div key={p.clave} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <dt className="text-tinta/60">{p.titulo}</dt>
+                  <dd>
+                    <ChipCuadre resultado={p.resultado} />
+                  </dd>
+                </div>
+              ))}
               {resultado.efectivoEncoladoAlCerrar > 0 && (
                 <div className="flex justify-between gap-3 text-ambar-profundo">
                   <dt>Ventas offline sin subir</dt>
@@ -332,6 +386,19 @@ export function CerrarCajaModalV2({
                 De esta diferencia, {money(resultado.efectivoEncoladoAlCerrar)} son ventas que ya cobraste sin conexión —
                 el sistema todavía no las sumó. No es un error tuyo: suben solas apenas vuelva el internet.
               </p>
+            )}
+            {resultado.posSinGuardar && (
+              <Aviso
+                tono="atencion"
+                chico
+                accion={
+                  <Boton type="button" peso="fantasma" className="btn-chico" cargando={reintentando} onClick={reintentarPos}>
+                    Reintentar
+                  </Boton>
+                }
+              >
+                La caja quedó cerrada, pero el total del papel no se guardó.
+              </Aviso>
             )}
             {cierresAliadas?.map((c) => <CuentasConClaudia key={c.aliadaId ?? "claure"} cierre={c.cierre} quien={c.quien} empresaClave={c.clave} />)}
             <button type="button" autoFocus onClick={cerrar} className={`${botonPrimario} w-full`}>
@@ -351,7 +418,7 @@ export function CerrarCajaModalV2({
       // El paso de trasladar no lleva frase: su campo y la caja «Queda en el cajón para el próximo turno» ya lo dicen.
       subtitulo={paso === "contar" ? "Cuenta solo el efectivo del cajón." : undefined}
       onClose={onClose}
-      tamano="mediana"
+      tamano="ancha"
     >
       {(cerrar) =>
         paso === "contar" ? (
@@ -361,6 +428,13 @@ export function CerrarCajaModalV2({
               // Lo tecleado en un billete no valió: antes de seguir con este total, se lee por qué.
               if (escrita.frenar()) return;
               if (contado === null) return;
+              // Un total del papel que no se entiende no se guardaría: se dice ahora y no después de cerrar.
+              const conProblema = cobros.grupos.find((g) => problemaDelPapel(papeles[g.clave] ?? ""));
+              if (conProblema) {
+                setVerCobros(true);
+                avisar.error(`Revisa el total del papel de ${conProblema.maquina}`, { detalle: "Corrígelo o bórralo para seguir." });
+                return;
+              }
               // El traslado viene propuesto para dejar justo el fondo de hoy; quien cierra lo puede cambiar.
               if (fondoPedido && trasladoTexto.trim() === "") {
                 const propuesto = trasladoParaDejarFondo(contado, fondoPedido.monto);
@@ -460,6 +534,17 @@ export function CerrarCajaModalV2({
                 )}
               </section>
             </div>
+            {/* A todo el ancho y con su total: como enlace dentro de «Según el sistema» pasaba desapercibido (Felipe 2026-12-12). */}
+            {cobros.estado !== "sin-funcion" && (
+              <div>
+                <FilaVerCobros grupos={cobros.grupos} abierto={verCobros} alAbrir={() => setVerCobros(!verCobros)} controla="cierre-cobros" />
+                <FilasDeMas abierto={verCobros} id="cierre-cobros" alEncontrar={() => setVerCobros(true)}>
+                  <div className="pt-3">
+                    <DetalleDeCobros lectura={cobros} escritos={papeles} alEscribir={(clave, texto) => setPapeles((p) => ({ ...p, [clave]: texto }))} />
+                  </div>
+                </FilasDeMas>
+              </div>
+            )}
             {diferencia !== null && (
               <p
                 role="status"
@@ -479,7 +564,7 @@ export function CerrarCajaModalV2({
                 )}
               </p>
             )}
-            <div className="pie-acciones pt-1">
+            <div className={`pie-acciones pt-1 ${verCobros ? "pie-hoja-fijo" : ""}`}>
               <button type="button" onClick={cerrar} className="btn-cayla btn-secundario">
                 Cancelar
               </button>
