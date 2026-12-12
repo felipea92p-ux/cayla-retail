@@ -1,6 +1,6 @@
 # ADR-0740 · Los cobros de la caja, al lado del papel del POS
 
-- **Fecha:** 2026-12-12 · **Estado:** construido y probado en local. **La migración `20261212163000` espera el OK de Felipe para producción.**
+- **Fecha:** 2026-12-12 · **Estado:** construido; **la migración `20261212163000` está en producción desde el 2026-12-12**. La web, sin publicar.
 - **Decide:** Felipe, 2026-12-12: «que salgan en el mismo orden para que puedan comparar lado con lado, que salga el precio y el número de prendas».
 - **Toca:** ADR-0186 (cierre con traslado), ADR-0191 (tablero de Caja), ADR-0429 (la máquina que cobra) y ADR-0629 (depósitos pago por pago).
 
@@ -36,6 +36,12 @@ SE ROMPE SI:
 
 El «Reporte Por Tarjetas» de Izipay trae referencia, tarjeta, tipo y monto por línea, **sin la hora de cada cobro** (documentación de Napse/Linx, «VTOL EMVKIT PERU
 IZIPAY 2.0.X», 2023). Falta ver un papel real con cobros por QR y uno de Vendemás.
+
+## Producción (2026-12-12)
+
+Pegada por el conector de Supabase con el OK de Felipe, en una transacción y con su versión registrada. Antes, un ensayo deshecho sobre las últimas 40 cajas
+reales: 1.202 cobros, ninguno repetido, y los totales por medio iguales a los de `venta_pagos` en todas (55 ms las 40). Después: las tres funciones con la misma
+huella que en local, `anon` sin acceso, la tabla cerrada y vacía, y una lectura con su anotación probadas y deshechas. Falta refrescar el diccionario.
 
 ## Cómo se verifica
 
