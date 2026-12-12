@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { BarrasTiempo } from "@/components/ui/BarrasTiempo";
-import { Flag, FunnelX, Receipt } from "lucide-react";
+import { Flag, FunnelX, ListFilter, Receipt } from "lucide-react";
+import { DesplegablePildora } from "@/components/ui/FiltrosPildora";
 import { Modal } from "@/components/ui/Modal";
 import { getDetalleCierre, type DetalleCierre, type EventoCaja } from "@/app/actions/caja";
 import type { CierreCaja } from "@/lib/caja";
@@ -84,10 +85,10 @@ export function useDetalleCierre() {
 export const ANCHO_DETALLE_CIERRE = "max-w-5xl"; // unificar-fijo: hoja de diseño propio, tres tarjetas en fila (Felipe 2026-11-08)
 
 type FiltroFlujo = "todo" | "ventas" | "cajon";
-const FILTROS: [FiltroFlujo, string][] = [
-  ["todo", "Todo"],
-  ["ventas", "Ventas"],
-  ["cajon", "Mueve el cajón"],
+const FILTROS: { valor: FiltroFlujo; texto: string }[] = [
+  { valor: "todo", texto: "Todo" },
+  { valor: "ventas", texto: "Ventas" },
+  { valor: "cajon", texto: "Mueve el cajón" },
 ];
 // Lo que saca o mete plata del cajón por fuera de una venta; el resto (ventas y cambios) es «Ventas».
 const esDelCajon = (e: EventoCaja) => e.tipo === "movimiento" || e.tipo === "devolucion";
@@ -281,12 +282,9 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
       )}
 
       <Tarjeta titulo="Lo que pasó en el turno" nota={eventos ? `${visibles.length} ${visibles.length === 1 ? "movimiento" : "movimientos"}` : undefined}>
-        <div role="group" aria-label="Filtrar el flujo" className="mb-2 flex flex-wrap gap-1.5">
-          {FILTROS.map(([clave, texto]) => (
-            <button key={clave} type="button" aria-pressed={filtro === clave} onClick={() => setFiltro(clave)} className="pildora-cayla">
-              {texto}
-            </button>
-          ))}
+        {/* El mismo combo «Ver» de «Movimientos del turno» (Felipe 2026-12-12). */}
+        <div className="mb-2 flex">
+          <DesplegablePildora icono={ListFilter} etiqueta="Ver" valor={filtro} valorPorDefecto="todo" onValor={(v) => setFiltro(v as FiltroFlujo)} opciones={FILTROS} />
         </div>
         {cargando && <p className="py-6 text-center text-sm text-tinta/60">Cargando el flujo de esta caja…</p>}
         {eventos &&

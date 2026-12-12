@@ -48,7 +48,7 @@
       "Boton «{responsable.motivo ?? invalido ?? undefined}»"
     ],
     "components/CierreCajaDetalle.tsx": [
-      "button «{texto}»"
+      "DesplegablePildora «Ver»"
     ],
     "components/CorregirPagoModal.tsx": [
       "button «{NOMBRE_METODO[m]}»",
