@@ -2,7 +2,7 @@
   "guia": "produccion.insumos",
   "ruta": "/produccion/insumos",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 145,
+  "total": 147,
   "controles": {
     "components/InsumoModales.tsx": [
       "ComboBuscable «{insumoId}»",
@@ -103,7 +103,8 @@
       "CampoSelect «{guia.etiqueta(\"documento\", \"Papel\")}»",
       "CampoTexto «Serie»",
       "CampoTexto «Número»",
-      "CampoFecha «Vence el»"
+      "CampoFecha «Vence el»",
+      "CampoFecha «{guia.etiqueta(\"dia\", \"Día de la compra\")}»"
     ],
     "components/insumos-taller/CorregirIngresoModal.tsx": [
       "CampoTexto «{`Cantidad (${unidad.corta}»",
@@ -138,6 +139,7 @@
       "BotonVerMas «Código de lote»",
       "CampoTexto «Código de lote»",
       "Boton «Agregar otra tela o avío»",
+      "CampoTexto «{guia.etiqueta(\"total\", \"Total de la compra\")}»",
       "BotonVerMas «Agregar una nota»",
       "CampoTexto «Nota»",
       "ComboResponsable «{responsable}»",

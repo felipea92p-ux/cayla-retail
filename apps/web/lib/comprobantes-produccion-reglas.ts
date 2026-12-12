@@ -36,6 +36,9 @@ export function etiquetaMetodo(metodo: string): string {
 }
 
 /** Redondeo a centavos como el de la base (`numeric`: mitad hacia arriba en positivos), sin errores de punto flotante. */
+/** El IGV, en un solo lugar para todo lo que compra el Taller (ADR-0707, actividad 1b): antes cada archivo lo llevaba escrito a mano. */
+export const IGV_PORCENTAJE = 18;
+
 export function redondear2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }

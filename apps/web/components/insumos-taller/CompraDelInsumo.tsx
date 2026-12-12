@@ -7,12 +7,10 @@ import { TituloDePaso } from "@/components/insumos-taller/PiezasDeHoja";
 import { CampoFecha } from "@/components/ui/CampoFecha";
 import { Campo, CampoSelect, CampoTexto, Interruptor, Segmentado } from "@/components/ui/campos";
 import { ComboBuscable } from "@/components/ui/ComboBuscable";
-import { ParDato, Pares } from "@/components/ui/ParDato";
 import { MediosDePago } from "@/components/MediosDePago";
 import type { CuentaElegible } from "@/lib/cuenta-sellada-reglas";
 import type { MedioForm } from "@/lib/medios-pago-reglas";
 import type { TipoPapel } from "@/lib/insumo-compra-reglas";
-import { diaEnPalabras } from "@/lib/insumos-vista";
 
 // La parte de «Llegó una compra» que no depende de las líneas (ADR-0614; P03 del «Análisis del Taller», Felipe 2026-11-02): a quién se le compró, el papel del proveedor (o «todavía no lo tengo») y si ya se pagó o queda por pagar.
 // Es solo la parte de pantalla: el estado vive en `LlegoUnaCompraModal` (que arma lo que se manda con `insumo-compra-reglas`) y la base exige todo otra vez (`registrar_compra_de_insumos`).
@@ -49,6 +47,9 @@ export function CompraDelInsumo({
   vence,
   onVence,
   emision,
+  onEmision,
+  hoy,
+  diaMalo,
   medios,
   onMedios,
   total,
@@ -71,6 +72,11 @@ export function CompraDelInsumo({
   vence: string;
   onVence: (iso: string) => void;
   emision: string;
+  /** El día en que se compró, que casi nunca es el día en que se anota (ADR-0707). */
+  onEmision: (iso: string) => void;
+  hoy: string;
+  /** Por qué ese día no sirve (vacío o futuro); `null` si está bien. */
+  diaMalo: string | null;
   medios: MedioForm[];
   onMedios: (m: MedioForm[]) => void;
   /** Lo que se paga, con IGV: lo que los medios tienen que sumar. */
@@ -136,9 +142,11 @@ export function CompraDelInsumo({
               {!pagada && <CampoFecha etiqueta="Vence el" valor={vence} onValor={onVence} />}
             </div>
             {pagada && <MediosDePago medios={medios} onCambio={onMedios} esperado={total} totalComprobante={total} exacto etiquetaEsperado="Total a pagar" cuentas={cuentas} />}
-            <Pares>
-              <ParDato rotulo="Emisión del papel">{diaEnPalabras(emision, emision)}</ParDato>
-            </Pares>
+          </div>
+        </CampoGuiado>
+        <CampoGuiado id="dia" guia={guia}>
+          <div className="max-w-xs">
+            <CampoFecha etiqueta={guia.etiqueta("dia", "Día de la compra")} valor={emision} onValor={onEmision} max={hoy} motivoMax="No puede ser un día futuro." tono={diaMalo ? "error" : undefined} pie={diaMalo ?? undefined} />
           </div>
         </CampoGuiado>
       </section>

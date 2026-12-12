@@ -1088,14 +1088,14 @@ export const GUIA_PROD_INSUMOS: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "prod-insumos.comprar" }],
       titulo: "Paso 1: qué llegó",
-      texto: "Cada tela o avío que llegó va en su línea, con su cantidad y su precio sin IGV; el subtotal sale solo. Una tela se anota por metro, por kilo o por rollo: la hoja la pasa a metros. «Agregar otra tela o avío» suma una línea del mismo papel.",
+      texto: "Cada tela o avío que llegó va en su línea, con cuánto llegó. Abajo escribes el total de la compra y la hoja saca el precio de cada línea; si cada cosa tuvo su precio, eliges «El precio de cada uno». Una tela se anota por metro, por kilo o por rollo: la hoja la pasa a metros.",
     },
     {
       id: "compra",
       ancla: "prod-ingreso.compra",
       opcional: true,
       titulo: "Pasos 2 y 3: a quién y cómo se paga",
-      texto: "Eliges el proveedor y escribes el papel: factura, boleta o nota de venta, con su serie y su número. Si todavía no lo tienes, lo marcas y la compra queda provisional. Después dices si queda por pagar, con su vencimiento, o si ya la pagaste, con sus medios de pago.",
+      texto: "Eliges el proveedor y escribes el papel: factura, boleta o nota de venta, con su serie y su número. Si todavía no lo tienes, lo marcas y la compra queda provisional. Después dices si queda por pagar, con su vencimiento, o si ya la pagaste, con sus medios de pago. Abajo, el día de la compra, si la anotas después.",
     },
     {
       id: "nuevo",

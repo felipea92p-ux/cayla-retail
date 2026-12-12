@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { ComboResponsable } from "@/components/ComboResponsable";
@@ -9,6 +9,7 @@ import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { CompraDelInsumo, type ProveedorParaCompra } from "@/components/insumos-taller/CompraDelInsumo";
 import { ConUnidad, TituloDePaso } from "@/components/insumos-taller/PiezasDeHoja";
+import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { Boton, CampoTexto, Segmentado } from "@/components/ui/campos";
 import { ComboBuscable } from "@/components/ui/ComboBuscable";
@@ -19,13 +20,13 @@ import { BotonVerMas, FilasDeMas } from "@/components/ui/VerMas";
 import { soles } from "@/lib/compras-reglas";
 import { traducirError } from "@/lib/error-escritura";
 import { hoyLima } from "@/lib/fechas-lima";
-import { argsDeCompra, lineaAlLibro, problemasDeCompra, problemasDeLineas, subtotalDelPapel, totalAPagar, vencimientoPorDefecto, type LineaDelLibro, type LineaEscrita, type TipoPapel } from "@/lib/insumo-compra-reglas";
+import { argsDeCompra, cantidadAlLibro, compraPorTotal, lineaAlLibro, problemasDeCompra, problemasDeLineas, subtotalDelPapel, totalAPagar, vencimientoPorDefecto, type DatoDeInsumo, type LineaDelLibro, type LineaEscrita, type TipoPapel } from "@/lib/insumo-compra-reglas";
 import type { InsumoVista } from "@/lib/insumos";
 import { UNIDADES_INSUMO, cantidadTexto, leerCantidad, metrosPorKilo, type MaterialVista } from "@/lib/insumos-reglas";
-import { nombreDeInsumoParaLeer, precioDe } from "@/lib/insumos-vista";
+import { costoPor, nombreDeInsumoParaLeer, precioDe } from "@/lib/insumos-vista";
 import type { CampoDeGuia } from "@/lib/guia-campos";
 import { medioNuevo, mediosParaRpc, type MedioForm } from "@/lib/medios-pago-reglas";
-import { costoUnitarioTexto, leerCostoUnitario } from "@/lib/monto-plata-reglas";
+import { MONTO_ILEGIBLE, costoUnitarioTexto, leerCostoUnitario, leerMontoPlata } from "@/lib/monto-plata-reglas";
 import { firmar } from "@/lib/responsable-reglas";
 import { createClient } from "@/lib/supabase/client";
 import { useResponsable } from "@/lib/useResponsable";
@@ -36,6 +37,12 @@ import { useResponsable } from "@/lib/useResponsable";
 //
 // «Producción más clara» (Felipe 2026-11-26; maqueta docs/maquetas/produccion-resumen-2026-11/): tres pasos numerados («Qué llegó», «A quién se lo compraste», «Cómo se paga»). Cada línea dice su
 // subtotal a la vista; el código de lote y la nota, que casi nunca se llenan, van plegados; y el total queda grande junto a quien lo anota. No cambia qué se valida ni qué se guarda.
+//
+// «Sé el total» (ADR-0707, actividad 1b): quien compra sabe cuánto llegó de cada color y cuánto costó todo, no el precio por metro sin IGV. La hoja abre preguntando eso
+// y saca el precio de cada línea (`compraPorTotal`); «Sé el precio de cada uno» deja la hoja como era. A la base llega lo mismo de siempre: cantidad y costo por línea.
+
+/** Qué sabe quien anota: lo que costó todo, o el precio de cada cosa. */
+type Modo = "total" | "precio";
 
 const LEER = { cantidad: leerCantidad, precio: leerCostoUnitario };
 
@@ -59,12 +66,18 @@ function comoDeFabrica(m: MaterialVista | null): Pick<LineaEscrita, "como" | "ri
   return { como: "libro", rinde: "" };
 }
 
-function camposDeLaCompra(faltan: readonly string[], lineasListas: boolean, responsableListo: boolean): CampoDeGuia[] {
+/** Lo que falta de «El total», con las palabras del problema real: «Di qué llegó» no le sirve a quien ya lo dijo y está frenado por otra cosa. */
+type FaltaPorTotal = { lineas: string | null; total: string | null };
+
+function camposDeLaCompra(faltan: readonly string[], lineasListas: boolean, porTotal: FaltaPorTotal | null, diaMalo: string | null, responsableListo: boolean): CampoDeGuia[] {
   return [
-    { id: "lineas", nombre: "Qué llegó", requerido: true, hecho: lineasListas, pendiente: "Di qué llegó, cuánto y a qué precio." },
+    { id: "lineas", nombre: "Qué llegó", requerido: true, hecho: lineasListas, pendiente: porTotal ? (porTotal.lineas ?? "Di qué llegó y cuánto.") : "Di qué llegó, cuánto y a qué precio." },
+    // Solo con «El total»: con el precio de cada uno, el total sale de las líneas.
+    ...(porTotal ? [{ id: "total", nombre: "Total de la compra", requerido: true, hecho: porTotal.total === null, pendiente: porTotal.total ?? "" }] : []),
     { id: "proveedor", nombre: "A quién se lo compraste", requerido: true, hecho: !faltan.includes("proveedor"), pendiente: "Elige a quién se lo compraste." },
     { id: "documento", nombre: "El papel del proveedor", requerido: true, hecho: !faltan.includes("documento"), pendiente: "Escribe la serie y el número, o marca que todavía no lo tienes." },
     { id: "pago", nombre: "Cómo se paga", requerido: true, hecho: !faltan.includes("vencimiento") && !faltan.includes("pago"), pendiente: faltan.includes("pago") ? "Los medios de pago tienen que sumar justo el total." : "Escribe cuándo vence." },
+    { id: "dia", nombre: "Día de la compra", requerido: true, hecho: diaMalo === null, pendiente: diaMalo ?? "" },
     { id: "quien", nombre: "Quién la registra", requerido: true, hecho: responsableListo, pendiente: "Elige quién la registra." },
   ];
 }
@@ -102,6 +115,10 @@ export function LlegoUnaCompraModal({
   const [medios, setMedios] = useState<MedioForm[]>([medioNuevo("transferencia", "")]);
   const [nota, setNota] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [modo, setModo] = useState<Modo>("total");
+  const [totalEscrito, setTotalEscrito] = useState("");
+  // El día en que se compró: casi siempre se anota después (ADR-0707). La base no acepta un día futuro.
+  const [dia, setDia] = useState(hoy);
   // Lo opcional va plegado: el código de lote de cada línea (por su clave) y la nota de la compra.
   const [conCodigo, setConCodigo] = useState<readonly string[]>([]);
   const [verNota, setVerNota] = useState(false);
@@ -113,9 +130,35 @@ export function LlegoUnaCompraModal({
   const responsable = useResponsable();
 
   const plazo = proveedores.find((p) => p.id === proveedorId)?.plazoCreditoDias ?? null;
-  const vence = venceEscrito ?? vencimientoPorDefecto(hoy, plazo);
-  const delLibro = lineas.map((l) => lineaAlLibro(l, LEER)).filter((l): l is LineaDelLibro => l !== null);
-  const problemasLineas = problemasDeLineas(lineas, LEER);
+  // El campo deja escribir cualquier día: uno vacío o futuro se dice en su lugar y no deja registrar (la base tampoco lo acepta).
+  const diaMalo = dia === "" ? "Escribe el día de la compra." : dia > hoy ? "El día de la compra no puede ser futuro." : null;
+  const vence = venceEscrito ?? vencimientoPorDefecto(diaMalo ? hoy : dia, plazo);
+  const conIgv = !sinPapel && tipoPapel === "factura";
+  const datoDe = (insumoId: string): DatoDeInsumo | null => {
+    const insumo = insumos.find((i) => i.id === insumoId);
+    if (!insumo) return null;
+    // El último ingreso con costo a la vista (quien no ve costos no recibe el aviso de precio raro).
+    const ultimo = [...insumo.lotes].sort((a, b) => b.ingreso.localeCompare(a.ingreso)).find((l) => l.costoUnitario !== null && l.costoUnitario > 0);
+    return { unidad: insumo.unidad, esTela: insumo.tipo === "tela", ultimoCosto: ultimo?.costoUnitario ?? null };
+  };
+  const totalLeido = leerMontoPlata(totalEscrito);
+  const porTotal = modo === "total" ? compraPorTotal(lineas, totalLeido, conIgv, LEER, datoDe) : null;
+  const delLibro: LineaDelLibro[] = porTotal
+    ? porTotal.ok
+      ? porTotal.lineas.map((l) => ({ insumoId: l.insumoId, cantidad: l.cantidad, costoUnitario: l.costoUnitario, codigoLote: l.codigoLote, nota: l.nota }))
+      : []
+    : lineas.map((l) => lineaAlLibro(l, LEER)).filter((l): l is LineaDelLibro => l !== null);
+  const problemasPorTotal = porTotal && !porTotal.ok ? porTotal.problemas : [];
+  const problemasLineas = porTotal ? problemasPorTotal.map((p) => p.texto) : problemasDeLineas(lineas, LEER);
+  const lineasListas = porTotal ? !problemasPorTotal.some((p) => p.campo === "lineas") : problemasLineas.length === 0;
+  const faltaPorTotal: FaltaPorTotal | null = porTotal
+    ? {
+        lineas: problemasPorTotal.find((p) => p.campo === "lineas")?.texto ?? null,
+        // Un total escrito que no se entiende («4.319») no es un total vacío.
+        total: totalEscrito.trim() !== "" && totalLeido === null ? MONTO_ILEGIBLE : (problemasPorTotal.find((p) => p.campo === "total")?.texto ?? null),
+      }
+    : null;
+  const raros = porTotal?.ok ? porTotal.lineas.filter((l) => l.raro !== null) : [];
   const compra = {
     proveedorId,
     tipo: tipoPapel,
@@ -123,17 +166,19 @@ export function LlegoUnaCompraModal({
     numero,
     sinPapel,
     pagada,
-    emision: hoy,
+    emision: dia,
     vence,
     lineas: delLibro,
-    subtotalDelPapel: subtotalDelPapel(lineas, LEER),
-    medios: mediosParaRpc(medios, undefined, cuentas.cuentas).map((m) => ({ ...m, metodo: m.metodo as MedioForm["metodo"] })),
+    subtotalDelPapel: porTotal ? (porTotal.ok ? porTotal.costo : 0) : subtotalDelPapel(lineas, LEER),
+    totalDelPapel: porTotal?.ok && totalLeido !== null ? totalLeido : undefined,
+    // El pago lleva el día de la compra (Felipe 2026-12-11): quien anota después pagó ese día, no hoy. La base acepta un pago del día de la emisión.
+    medios: mediosParaRpc(medios, diaMalo ? undefined : dia, cuentas.cuentas).map((m) => ({ ...m, metodo: m.metodo as MedioForm["metodo"] })),
   };
   const total = totalAPagar(compra);
   const problemas = problemasDeCompra(compra);
-  const faltan = useMemo(() => problemas.map((p) => p.campo as string), [problemas]);
-  const guia = useGuiaCampos(camposDeLaCompra(faltan, problemasLineas.length === 0, responsable.listo));
-  const listo = problemasLineas.length === 0 && problemas.length === 0 && responsable.listo;
+  const faltan = problemas.map((p) => p.campo as string);
+  const guia = useGuiaCampos(camposDeLaCompra(faltan, lineasListas, faltaPorTotal, diaMalo, responsable.listo));
+  const listo = problemasLineas.length === 0 && problemas.length === 0 && diaMalo === null && responsable.listo;
 
   const proveedorNombre = proveedores.find((p) => p.id === proveedorId)?.nombre ?? null;
 
@@ -160,14 +205,32 @@ export function LlegoUnaCompraModal({
     onClose();
   }
 
-  const conIgv = !sinPapel && tipoPapel === "factura";
   return (
     <Modal titulo="Llegó una compra" tamano="ancha" variante="hoja" onClose={onClose}>
       <form onSubmit={guardar} onKeyDown={enterNoGuarda} className="mt-3.5 space-y-6">
         <section data-guia="prod-ingreso.lineas" className="space-y-3">
-          <TituloDePaso paso={1} cuenta={lineas.length} nombre="Qué llegó" ayuda={<>Cada tela o avío que llegó va en su línea, con su cantidad y su precio sin IGV. Si la misma tela llegó a dos precios, anótala en dos compras.</>}>
+          <TituloDePaso
+            paso={1}
+            cuenta={lineas.length}
+            nombre="Qué llegó"
+            ayuda={
+              <>
+                Cada tela o avío que llegó va en su línea. Si sabes cuánto costó todo, escribe ese total y la hoja saca el precio de cada línea según cuánto llegó. Si cada cosa tuvo su precio, elige «El precio de cada uno» y
+                escríbelo sin IGV.
+              </>
+            }
+          >
             {guia.etiqueta("lineas", "Qué llegó")}
           </TituloDePaso>
+          <Segmentado
+            etiqueta="¿Qué sabes?"
+            valor={modo}
+            onValor={setModo}
+            opciones={[
+              { valor: "total", texto: "El total" },
+              { valor: "precio", texto: "El precio de cada uno" },
+            ]}
+          />
           <CampoGuiado id="lineas" guia={guia}>
             <div className="@container">
               <div className="overflow-hidden rounded-xl border border-sand">
@@ -178,10 +241,13 @@ export function LlegoUnaCompraModal({
                   const unidad = l.como === "kilo" ? "kg" : l.como === "rollo" ? "rollos" : unidadLibro;
                   const precioDeQue = l.como === "kilo" ? precioDe("kilo") : l.como === "rollo" ? precioDe("rollo") : insumo ? precioDe(insumo.unidad) : "";
                   const enLibro = lineaAlLibro(l, LEER);
+                  // Con «El total» no se lee el precio de la línea (puede quedar uno escrito del otro modo): solo cuántos metros entran.
+                  const enMetros = cantidadAlLibro(l, LEER);
                   // El subtotal se dice en cuanto hay cantidad y precio que se entienden: es lo que dice el papel de esa línea, sin IGV.
                   const hayCuenta = LEER.cantidad(l.cantidad) !== null && LEER.precio(l.precio) !== null;
                   const codigoAbierto = conCodigo.includes(l.clave) || l.codigoLote.trim() !== "";
                   const idCodigo = `compra-codigo-${l.clave}`;
+                  const parte = porTotal?.ok ? porTotal.lineas.find((x) => x.clave === l.clave) : undefined;
                   return (
                     <div key={l.clave} className={`${FILA} grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] ${COLUMNAS} ${k > 0 ? "border-t border-sand" : ""}`}>
                       <div className="order-1 col-span-2 min-w-0 @min-[36rem]:col-span-3">
@@ -201,16 +267,24 @@ export function LlegoUnaCompraModal({
                           <CampoTexto caja sinPie etiqueta={unidad ? `Cantidad, en ${unidad}` : "Cantidad"} inputMode="decimal" className="tabular-nums" value={l.cantidad} onChange={(e) => cambiar(l.clave, { cantidad: e.target.value })} />
                         </ConUnidad>
                       </div>
-                      <div className="order-4 min-w-0">
-                        {/* «sin IGV» a la vista: el total de abajo suma el 18 %, y sin esta palabra no se sabe si el precio ya lo trae. */}
-                        <span aria-hidden className="mb-1 block text-xs text-tenue">
-                          Precio, sin IGV
-                        </span>
-                        <CampoTexto caja sinPie antes="S/" etiqueta={precioDeQue ? `Precio ${precioDeQue}, sin IGV` : "Precio, sin IGV"} inputMode="decimal" className="tabular-nums" value={l.precio} onChange={(e) => cambiar(l.clave, { precio: e.target.value })} />
-                      </div>
+                      {modo === "precio" ? (
+                        <div className="order-4 min-w-0">
+                          {/* «sin IGV» a la vista: el total de abajo suma el 18 %, y sin esta palabra no se sabe si el precio ya lo trae. */}
+                          <span aria-hidden className="mb-1 block text-xs text-tenue">
+                            Precio, sin IGV
+                          </span>
+                          <CampoTexto caja sinPie antes="S/" etiqueta={precioDeQue ? `Precio ${precioDeQue}, sin IGV` : "Precio, sin IGV"} inputMode="decimal" className="tabular-nums" value={l.precio} onChange={(e) => cambiar(l.clave, { precio: e.target.value })} />
+                        </div>
+                      ) : (
+                        // Con «El total» el precio no se escribe: sale de la cuenta, y se dice en cuanto hay total.
+                        <p className="order-4 min-w-0 self-end pb-2 text-sm tabular-nums text-tinta">
+                          <span className="block text-xs text-tenue">Sale a</span>
+                          {parte ? `${soles(parte.costoUnitario)} ${insumo ? costoPor(insumo.unidad) : ""}` : <span className="text-tenue">—</span>}
+                        </p>
+                      )}
                       <p className="order-5 col-span-3 flex items-baseline justify-between gap-3 text-sm font-semibold tabular-nums text-tinta @min-[36rem]:col-span-2 @min-[36rem]:block @min-[36rem]:self-end @min-[36rem]:pb-2 @min-[36rem]:text-right">
                         <span className="text-xs font-normal text-tenue @min-[36rem]:block">Subtotal</span>
-                        {hayCuenta ? soles(subtotalDelPapel([l], LEER)) : <span className="font-normal text-tenue">—</span>}
+                        {modo === "total" ? parte ? soles(parte.importe) : <span className="font-normal text-tenue">—</span> : hayCuenta ? soles(subtotalDelPapel([l], LEER)) : <span className="font-normal text-tenue">—</span>}
                       </p>
                       {lineas.length > 1 ? (
                         <button
@@ -238,7 +312,7 @@ export function LlegoUnaCompraModal({
                                 { valor: "kilo", texto: "Por kilo" },
                                 { valor: "rollo", texto: "Por rollo" },
                               ]}
-                              pie={enLibro && l.como !== "libro" ? `Entran ${cantidadTexto(enLibro.cantidad, insumo?.unidad ?? "metro")} a ${costoUnitarioTexto(enLibro.costoUnitario)} el metro.` : undefined}
+                              pie={l.como === "libro" ? undefined : modo === "total" ? (enMetros ? `Entran ${cantidadTexto(enMetros.cantidad, insumo?.unidad ?? "metro")}.` : undefined) : enLibro ? `Entran ${cantidadTexto(enLibro.cantidad, insumo?.unidad ?? "metro")} a ${costoUnitarioTexto(enLibro.costoUnitario)} el metro.` : undefined}
                             />
                             {l.como !== "libro" && (
                               <CampoTexto
@@ -274,6 +348,27 @@ export function LlegoUnaCompraModal({
               </span>
             </Boton>
           </CampoGuiado>
+          {modo === "total" && (
+            <CampoGuiado id="total" guia={guia}>
+              <div className="max-w-xs">
+                <CampoTexto
+                  etiqueta={guia.etiqueta("total", "Total de la compra")}
+                  antes="S/"
+                  inputMode="decimal"
+                  className="tabular-nums"
+                  value={totalEscrito}
+                  onChange={(e) => setTotalEscrito(e.target.value)}
+                  pie={conIgv ? "Como dice la factura, con IGV." : undefined}
+                  sinPie={!conIgv}
+                />
+              </div>
+            </CampoGuiado>
+          )}
+          {raros.length > 0 && (
+            <Aviso tono="atencion" chico titulo={raros.some((l) => l.raro === "muy_bajo") ? "Sale menos de S/\u00a01 el metro" : "Sale muy distinto de la última compra"}>
+              Revisa cuánto llegó y el total antes de registrar.
+            </Aviso>
+          )}
         </section>
 
         <CompraDelInsumo
@@ -296,7 +391,10 @@ export function LlegoUnaCompraModal({
           }}
           vence={vence}
           onVence={setVenceEscrito}
-          emision={hoy}
+          emision={dia}
+          onEmision={setDia}
+          hoy={hoy}
+          diaMalo={diaMalo}
           medios={medios}
           onMedios={setMedios}
           total={total}

@@ -14,6 +14,7 @@
 // decimales: un `cantidad × costo` en coma flotante sumaría centavos que el papel no tiene.
 
 import type { CampoDeGuia } from "./guia-campos";
+import { IGV_PORCENTAJE } from "./comprobantes-produccion-reglas";
 import { aTexto, leerNumero, textoParaBase, TOPES } from "./orden-compra-alta";
 import { METODO_SALDO_A_FAVOR, soles } from "./compras-reglas";
 import { sumarDias } from "./fechas-lima";
@@ -84,7 +85,7 @@ export function tituloDeRegistro(tipo: TipoComprobante | "", documento: string):
   return pidePapel(tipo) ? `${documento} registrado` : `Compra sin comprobante ${documento} registrada`;
 }
 
-export const IGV_PORCENTAJE = 18;
+export { IGV_PORCENTAJE };
 
 /** Si el proveedor no tiene plazo de crédito en su ficha, el vencimiento se sugiere a 30 días (lo mismo que Facturas de proveedor). */
 export const PLAZO_POR_DEFECTO_DIAS = 30;
