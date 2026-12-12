@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { traducirError } from "@/lib/error-escritura";
@@ -35,7 +35,7 @@ import { conAliada, deAliada } from "@/lib/empresas-aliadas-reglas";
 import { vistaPreviaSeQueda } from "@/lib/cierre-claure-reglas";
 import { ChipCuadre, DetalleDeCobros, FilaVerCobros } from "@/components/caja/DetalleDeCobros";
 import { useCobrosDeCaja } from "@/components/caja/useCobrosDeCaja";
-import { compararConElPapel, cuadresParaGuardar, tituloDelGrupo, type ResultadoCuadre } from "@/lib/cobros-caja-reglas";
+import { compararConElPapel, cuadresParaGuardar, problemaDelPapel, tituloDelGrupo, type ResultadoCuadre } from "@/lib/cobros-caja-reglas";
 import { FilasDeMas } from "@/components/ui/VerMas";
 
 function money(n: number) {
@@ -113,6 +113,8 @@ export function CerrarCajaModalV2({
   const cobros = useCobrosDeCaja(cajaId);
   const [verCobros, setVerCobros] = useState(false);
   const [papeles, setPapeles] = useState<Record<string, string>>({});
+  const enCurso = useRef(false);
+  const [reintentando, setReintentando] = useState(false);
   // «Vas a dejar menos del fondo»: la confirmación que no bloquea (ADR-0195 L).
   const [pideConfirmar, setPideConfirmar] = useState(false);
   // Quién cierra (ADR-0161): el cierre pide Responsable como cualquier acción que guarda.
@@ -131,8 +133,8 @@ export function CerrarCajaModalV2({
     quienCerro: string | null;
     /** Lo que se comparó con el papel del POS, para leerlo junto al resultado. */
     pos: { clave: string; titulo: string; resultado: ResultadoCuadre }[];
-    /** El cierre se guardó, pero el total del papel no. */
-    posSinGuardar: boolean;
+    /** El cierre se guardó, pero el total del papel no: cómo volver a intentarlo (`true` si ya quedó). */
+    posSinGuardar: (() => Promise<boolean>) | null;
   } | null>(null);
 
   // El esperado se pide al abrir el modal (el modal solo se monta cuando alguien pulsa «Cerrar caja»).
@@ -201,8 +203,12 @@ export function CerrarCajaModalV2({
       return;
     }
     if (contado === null || invalido || !responsable.listo) return;
+    // Dos toques en el mismo instante mandaban dos cierres: la base frena el segundo, pero la persona leía «Esta caja ya está cerrada».
+    if (enCurso.current) return;
+    enCurso.current = true;
     setLoading(true);
     const supabase = createClient();
+    const firma = responsable.firma();
     const { data, error } = await firmar(
       conAliada(supabase
         .rpc("cerrar_caja", {
@@ -216,10 +222,11 @@ export function CerrarCajaModalV2({
           p_traslado_cuenta_id: trasladado > 0 && destino === "banco" && bancoId ? bancoId : undefined, // F3b: a qué banco (sin bancos, la base propone)
         } as never)
         .single(), trasladado > 0 ? destinoParaLaBase(destino).aliadaId : null),
-      responsable.firma(),
+      firma,
     );
-    setLoading(false);
     if (error) {
+      enCurso.current = false;
+      setLoading(false);
       responsable.despues(error);
       avisar.error(traducirError(error, "cerrar la caja"));
       return;
@@ -227,11 +234,12 @@ export function CerrarCajaModalV2({
     const dif = Number(data.diferencia);
     // Va DESPUÉS del cierre y aparte: si esto falla, la caja ya quedó cerrada y bien contada. Con la misma firma del cierre.
     const cuadres = cuadresParaGuardar(cobros.grupos, papeles);
-    let posSinGuardar = false;
-    if (cuadres.length > 0) {
-      const { error: errorPos } = await firmar(supabase.rpc("anotar_cuadre_pos" as never, { p_caja_id: cajaId, p_cuadres: cuadres } as never), responsable.firma());
-      posSinGuardar = errorPos !== null;
-    }
+    const guardarPos = async () => {
+      const { error: errorPos } = await firmar(supabase.rpc("anotar_cuadre_pos" as never, { p_caja_id: cajaId, p_cuadres: cuadres } as never), firma);
+      return errorPos === null;
+    };
+    const posSinGuardar = cuadres.length > 0 && !(await guardarPos()) ? guardarPos : null;
+    setLoading(false);
     const pos = cobros.grupos.flatMap((g) => {
       const r = g.maquinaId ? compararConElPapel(papeles[g.clave] ?? "", g.total) : null;
       return r ? [{ clave: g.clave, titulo: tituloDelGrupo(g), resultado: r }] : [];
@@ -256,6 +264,19 @@ export function CerrarCajaModalV2({
       pos,
       posSinGuardar,
     });
+  }
+
+  async function reintentarPos() {
+    if (!resultado?.posSinGuardar || reintentando) return;
+    setReintentando(true);
+    const guardo = await resultado.posSinGuardar();
+    setReintentando(false);
+    if (!guardo) {
+      avisar.error("Todavía no se pudo guardar el total del papel");
+      return;
+    }
+    setResultado({ ...resultado, posSinGuardar: null });
+    avisar.exito("Total del papel guardado");
   }
 
   /**
@@ -367,8 +388,16 @@ export function CerrarCajaModalV2({
               </p>
             )}
             {resultado.posSinGuardar && (
-              <Aviso tono="atencion" chico>
-                La caja quedó cerrada, pero el total del papel del POS no se guardó.
+              <Aviso
+                tono="atencion"
+                chico
+                accion={
+                  <Boton type="button" peso="fantasma" className="btn-chico" cargando={reintentando} onClick={reintentarPos}>
+                    Reintentar
+                  </Boton>
+                }
+              >
+                La caja quedó cerrada, pero el total del papel no se guardó.
               </Aviso>
             )}
             {cierresAliadas?.map((c) => <CuentasConClaudia key={c.aliadaId ?? "claure"} cierre={c.cierre} quien={c.quien} empresaClave={c.clave} />)}
@@ -399,6 +428,13 @@ export function CerrarCajaModalV2({
               // Lo tecleado en un billete no valió: antes de seguir con este total, se lee por qué.
               if (escrita.frenar()) return;
               if (contado === null) return;
+              // Un total del papel que no se entiende no se guardaría: se dice ahora y no después de cerrar.
+              const conProblema = cobros.grupos.find((g) => problemaDelPapel(papeles[g.clave] ?? ""));
+              if (conProblema) {
+                setVerCobros(true);
+                avisar.error(`Revisa el total del papel de ${conProblema.maquina}`, { detalle: "Corrígelo o bórralo para seguir." });
+                return;
+              }
               // El traslado viene propuesto para dejar justo el fondo de hoy; quien cierra lo puede cambiar.
               if (fondoPedido && trasladoTexto.trim() === "") {
                 const propuesto = trasladoParaDejarFondo(contado, fondoPedido.monto);

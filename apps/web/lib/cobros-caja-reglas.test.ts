@@ -7,6 +7,7 @@ import {
   documentoDeCobro,
   enOrden,
   leerCobrosDeCaja,
+  problemaDelPapel,
   resumenDeCobros,
   tituloDelGrupo,
   type CobroDeCaja,
@@ -110,6 +111,20 @@ describe("compararConElPapel", () => {
     expect(compararConElPapel("", 10)).toBeNull();
     expect(compararConElPapel("abc", 10)).toBeNull();
     expect(compararConElPapel("0", 10)).toEqual({ estado: "papel_menor", diferencia: 10 });
+  });
+});
+
+describe("problemaDelPapel", () => {
+  it("lo que no se entiende se dice, y ni se compara ni se guarda", () => {
+    const grupos = agruparCobros({ cobros: [qr()], maquinas, cuadres: [] });
+    for (const texto of ["abc", "-5", "1e5", "NaN", "999999999999"]) {
+      expect(problemaDelPapel(texto), texto).not.toBeNull();
+      expect(compararConElPapel(texto, 10), texto).toBeNull();
+      expect(cuadresParaGuardar(grupos, { [`qr:${IZI}`]: texto }), texto).toEqual([]);
+    }
+  });
+  it("vacío o un monto de verdad no molestan", () => {
+    for (const texto of ["", "  ", "0", "369.70", "1,200.50"]) expect(problemaDelPapel(texto), texto).toBeNull();
   });
 });
 

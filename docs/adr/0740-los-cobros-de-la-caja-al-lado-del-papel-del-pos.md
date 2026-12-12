@@ -41,7 +41,7 @@ IZIPAY 2.0.X», 2023). Falta ver un papel real con cobros por QR y uno de Vendem
 
 Pegada por el conector de Supabase con el OK de Felipe, en una transacción y con su versión registrada. Antes, un ensayo deshecho sobre las últimas 40 cajas
 reales: 1.202 cobros, ninguno repetido, y los totales por medio iguales a los de `venta_pagos` en todas (55 ms las 40). Después: las tres funciones con la misma
-huella que en local, `anon` sin acceso, la tabla cerrada y vacía, y una lectura con su anotación probadas y deshechas. Falta refrescar el diccionario.
+huella que en local, `anon` sin acceso, la tabla cerrada y vacía, y una lectura con su anotación probadas y deshechas. El diccionario ya las trae.
 
 ## Cómo se verifica
 

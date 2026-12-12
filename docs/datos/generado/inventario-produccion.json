@@ -1,6 +1,6 @@
 {
   "leido_en": "2026-12-08T14:00:06.421655+00:00",
-  "funciones_en_produccion": 2334,
+  "funciones_en_produccion": 2337,
   "tablas": [
     {
       "esquema": "retail",
@@ -3682,6 +3682,129 @@
         {
           "nombre": "barridos_piso_uno_abierto",
           "definicion": "CREATE UNIQUE INDEX barridos_piso_uno_abierto ON retail.barridos_piso USING btree (ubicacion_id) WHERE (estado = 'abierto'::text)"
+        }
+      ],
+      "politicas": [],
+      "definicion_vista": null
+    },
+    {
+      "esquema": "retail",
+      "tabla": "caja_cuadres_pos",
+      "tipo": "tabla",
+      "comentario": null,
+      "filas_estimadas": 0,
+      "rls_activo": true,
+      "rls_forzado": false,
+      "columnas": [
+        {
+          "nombre": "id",
+          "orden": 1,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": "gen_random_uuid()",
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "caja_id",
+          "orden": 2,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "maquina_id",
+          "orden": 3,
+          "tipo": "uuid",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "metodo",
+          "orden": 4,
+          "tipo": "text",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "monto_pos",
+          "orden": 5,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "monto_sistema",
+          "orden": 6,
+          "tipo": "numeric",
+          "acepta_vacio": false,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "registrado_por",
+          "orden": 7,
+          "tipo": "uuid",
+          "acepta_vacio": true,
+          "por_defecto": null,
+          "generada": false,
+          "comentario": null
+        },
+        {
+          "nombre": "creado_en",
+          "orden": 8,
+          "tipo": "timestamp with time zone",
+          "acepta_vacio": false,
+          "por_defecto": "clock_timestamp()",
+          "generada": false,
+          "comentario": null
+        }
+      ],
+      "candados": [
+        {
+          "nombre": "caja_cuadres_pos_caja_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (caja_id) REFERENCES retail.cajas(id)"
+        },
+        {
+          "nombre": "caja_cuadres_pos_maquina_id_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (maquina_id) REFERENCES retail.pos_maquinas(id)"
+        },
+        {
+          "nombre": "caja_cuadres_pos_metodo_check",
+          "clase": "regla",
+          "definicion": "CHECK ((metodo = ANY (ARRAY['tarjeta'::text, 'qr'::text])))"
+        },
+        {
+          "nombre": "caja_cuadres_pos_montos",
+          "clase": "regla",
+          "definicion": "CHECK (((monto_pos >= (0)::numeric) AND (monto_pos < 'Infinity'::numeric) AND (abs(monto_sistema) < 'Infinity'::numeric)))"
+        },
+        {
+          "nombre": "caja_cuadres_pos_pkey",
+          "clase": "llave primaria",
+          "definicion": "PRIMARY KEY (id)"
+        },
+        {
+          "nombre": "caja_cuadres_pos_registrado_por_fkey",
+          "clase": "llave foránea",
+          "definicion": "FOREIGN KEY (registrado_por) REFERENCES personas(id)"
+        }
+      ],
+      "indices": [
+        {
+          "nombre": "caja_cuadres_pos_pkey",
+          "definicion": "CREATE UNIQUE INDEX caja_cuadres_pos_pkey ON retail.caja_cuadres_pos USING btree (id)"
         }
       ],
       "politicas": [],

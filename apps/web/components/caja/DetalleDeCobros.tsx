@@ -10,6 +10,7 @@ import { BotonImprimir } from "@/components/ui/BotonImprimir";
 import { Chip } from "@/components/ui/Chip";
 import { CampoMonto } from "@/components/ui/campos";
 import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
+import { useValidarAlSalir } from "@/components/ui/useValidarAlSalir";
 import { Vacio } from "@/components/ui/Vacio";
 import { FilasDeMas } from "@/components/ui/VerMas";
 import { guardar, leer } from "@/lib/almacen-local";
@@ -18,6 +19,7 @@ import {
   cuandoFue,
   documentoDeCobro,
   enOrden,
+  problemaDelPapel,
   resumenDeCobros,
   textoCobros,
   textoPrendas,
@@ -168,6 +170,7 @@ function Grupo({
 }) {
   const id = useId();
   const resultado = escrito !== null ? compararConElPapel(escrito, g.total) : g.cuadre ? compararConElPapel(g.cuadre.montoPos, g.total) : null;
+  const aviso = useValidarAlSalir(escrito !== null ? problemaDelPapel(escrito) : null);
   const titulo = tituloDelGrupo(g);
   const todos = [...g.cobros, ...g.anulados];
   return (
@@ -176,10 +179,8 @@ function Grupo({
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-tinta">{titulo}</span>
           <span className="texto-detalle block">{textoCobros(g.cobros.length)}</span>
-          {resultado && (
-            <span className="mt-1 block">
-              <ChipCuadre resultado={resultado} />
-            </span>
+          {(resultado || aviso.motivo) && (
+            <span className="mt-1 block">{resultado ? <ChipCuadre resultado={resultado} /> : <Chip tono="rojo">Revisa el total del papel</Chip>}</span>
           )}
         </span>
         <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-tinta">{money(g.total)}</span>
@@ -242,8 +243,9 @@ function Grupo({
               onKeyDown={(e) => {
                 if (e.key === "Enter") e.preventDefault();
               }}
-              pie={resultado ? fraseDelCuadre(resultado) : undefined}
-              tono={resultado ? (resultado.estado === "cuadra" ? "ok" : "aviso") : undefined}
+              onBlur={aviso.alSalir}
+              pie={aviso.motivo ?? (resultado ? fraseDelCuadre(resultado) : undefined)}
+              tono={aviso.motivo ? "error" : resultado ? (resultado.estado === "cuadra" ? "ok" : "aviso") : undefined}
             />
           )}
           {g.maquina && escrito === null && g.cuadre && (

@@ -167,12 +167,26 @@ export function documentoDeCobro(c: Pick<CobroDeCaja, "origen" | "documento">): 
   return c.documento ?? "Sin boleta";
 }
 
+/** Más que esto no es el total de un turno: es un N.º de operación o un dedo de más. */
+export const TOPE_DEL_PAPEL = 999_999.99;
+
+/** El total del papel tal como se entiende; `null` si está vacío o no es un monto posible. */
+export function leerTotalDelPapel(texto: string): number | null {
+  const monto = leerMontoPlata(texto);
+  return monto !== null && monto >= 0 && monto <= TOPE_DEL_PAPEL ? monto : null;
+}
+
+/** Qué está mal escrito. Sin esto, un total ilegible se ignoraba al cerrar y la persona creía que quedó anotado. */
+export function problemaDelPapel(texto: string): string | null {
+  return texto.trim() !== "" && leerTotalDelPapel(texto) === null ? "No se entiende el monto: escríbelo como 369.70, o bórralo." : null;
+}
+
 export type ResultadoCuadre = { estado: "cuadra" | "papel_mayor" | "papel_menor"; diferencia: number };
 
 /** El total del papel contra lo que suma CAYLA. `null` si no se escribió nada que se entienda. */
 export function compararConElPapel(textoOMonto: string | number, totalSistema: number): ResultadoCuadre | null {
-  const papel = typeof textoOMonto === "number" ? textoOMonto : leerMontoPlata(textoOMonto);
-  if (papel === null || !Number.isFinite(papel) || papel < 0) return null;
+  const papel = typeof textoOMonto === "number" ? textoOMonto : leerTotalDelPapel(textoOMonto);
+  if (papel === null || !Number.isFinite(papel)) return null;
   const diferencia = (Math.round(papel * 100) - Math.round(totalSistema * 100)) / 100;
   return { estado: diferencia === 0 ? "cuadra" : diferencia > 0 ? "papel_mayor" : "papel_menor", diferencia: Math.abs(diferencia) };
 }
@@ -180,7 +194,7 @@ export function compararConElPapel(textoOMonto: string | number, totalSistema: n
 /** Lo que se manda a `anotar_cuadre_pos`: solo los grupos con máquina y un total que se entiende. */
 export function cuadresParaGuardar(grupos: readonly GrupoDeCobros[], escritos: Readonly<Record<string, string>>): { maquina_id: string; metodo: string; monto: number }[] {
   return grupos.flatMap((g) => {
-    const monto = leerMontoPlata(escritos[g.clave] ?? "");
-    return g.maquinaId && monto !== null && monto >= 0 ? [{ maquina_id: g.maquinaId, metodo: g.metodo, monto }] : [];
+    const monto = leerTotalDelPapel(escritos[g.clave] ?? "");
+    return g.maquinaId && monto !== null ? [{ maquina_id: g.maquinaId, metodo: g.metodo, monto }] : [];
   });
 }

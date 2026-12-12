@@ -105,6 +105,11 @@
   "src_table": "barridos_piso"
  },
  {
+  "conname": "caja_cuadres_pos_registrado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "caja_cuadres_pos"
+ },
+ {
   "conname": "caja_movimientos_usuario_id_fkey",
   "ref_table": "public.personas",
   "src_table": "caja_movimientos"

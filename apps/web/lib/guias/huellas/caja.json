@@ -2,7 +2,7 @@
   "guia": "caja",
   "ruta": "/caja",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 122,
+  "total": 123,
   "controles": {
     "components/BarraCierreCaja.tsx": [
       "button «Cerrar caja»",
@@ -32,6 +32,7 @@
       "button «Volver a la predeterminada»"
     ],
     "components/CerrarCajaModalV2.tsx": [
+      "Boton «Reintentar»",
       "button «Listo»",
       "input «0.00»",
       "input «{`Cantidad de ${d >= 1 ? `billetes o monedas de ${d}»",
