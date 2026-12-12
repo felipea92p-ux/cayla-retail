@@ -141,9 +141,10 @@ Reglas que salieron al construirla (`compraPorTotal`, en `lib/insumo-compra-regl
   cuenta se hace con los decimales exactos de la base, no en coma flotante. **Esto deja fuera de «El total» a muchas compras por kilo y
   a los avíos por cientos: lo cierra la actividad 2**, cuando la base reciba el importe de cada línea.
 - **El precio raro avisa, no frena:** menos de S/ 1 el metro, o cinco veces más o menos que el último ingreso de esa tela. Solo en telas.
-- **El día de la compra se puede cambiar** (nunca a futuro ni vacío: se dice en el campo). Es la fecha del papel. **El lote y el pago
-  siguen entrando con la fecha de hoy**: el orden en que se gasta la tela no cambia, y una compra pagada la semana pasada queda con el
-  pago de hoy. Mover la fecha del pago toca el cuadre de las cuentas y los cajones cerrados: es decisión de Felipe (abierta).
+- **El día de la compra se puede cambiar** (nunca a futuro ni vacío: se dice en el campo). Es la fecha del papel y, si la compra ya se
+  pagó, **también la del pago** (Felipe 2026-12-11: «día de la compra»): quien anota una semana después pagó ese día, no hoy. La base
+  lo acepta (un pago no puede ser anterior a la emisión ni futuro); si ese día cae en un mes ya cerrado, la base lo rechaza y lo dice.
+  **El lote sigue entrando con la fecha de hoy**, así que el orden en que se gasta la tela no cambia (decisión abierta «qué lote se consume»).
 - **El 18 % de IGV vive en un solo lugar** (`lib/comprobantes-produccion-reglas.ts`); antes lo llevaban escrito cuatro archivos.
 
 Verificado: 50 pruebas de las dos reglas y una revisión de tres ejes con escéptico (9 defectos confirmados y arreglados); en el navegador a 375 px y en escritorio con un andamio sin base (la hoja real con datos

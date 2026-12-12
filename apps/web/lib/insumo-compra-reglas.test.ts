@@ -211,6 +211,12 @@ describe("compraPorTotal", () => {
     expect(medio.ok).toBe(false);
   });
 
+  it("una compra pagada manda el día del pago que le dieron", () => {
+    const args = argsDeCompra({ ...base, pagada: true, emision: "2026-12-04", medios: [{ metodo: "transferencia", monto: 118, fecha: "2026-12-04" }] }, { tallerId: "t", nota: "", token: "k" });
+    expect(args.p_fecha_emision).toBe("2026-12-04");
+    expect(args.p_pago?.[0]?.fecha).toBe("2026-12-04");
+  });
+
   it("lo que se debe es lo escrito, con o sin factura", () => {
     const r = compraPorTotal(lino, 4319, false, leer, tela());
     if (!r.ok) throw new Error("debía poder");

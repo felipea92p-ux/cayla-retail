@@ -171,7 +171,8 @@ export function LlegoUnaCompraModal({
     lineas: delLibro,
     subtotalDelPapel: porTotal ? (porTotal.ok ? porTotal.costo : 0) : subtotalDelPapel(lineas, LEER),
     totalDelPapel: porTotal?.ok && totalLeido !== null ? totalLeido : undefined,
-    medios: mediosParaRpc(medios, undefined, cuentas.cuentas).map((m) => ({ ...m, metodo: m.metodo as MedioForm["metodo"] })),
+    // El pago lleva el día de la compra (Felipe 2026-12-11): quien anota después pagó ese día, no hoy. La base acepta un pago del día de la emisión.
+    medios: mediosParaRpc(medios, diaMalo ? undefined : dia, cuentas.cuentas).map((m) => ({ ...m, metodo: m.metodo as MedioForm["metodo"] })),
   };
   const total = totalAPagar(compra);
   const problemas = problemasDeCompra(compra);

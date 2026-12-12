@@ -12,7 +12,7 @@ import { precioRaro, repartirLoPagado, separarIgv } from "./compra-pagada-reglas
 export type TipoPapel = "factura" | "boleta" | "nota_venta";
 
 /** Un medio de pago ya con su monto leído (lo arma `mediosParaRpc`). */
-export type MedioDeCompra = { metodo: MetodoPago; monto: number; referencia?: string; cuenta_id?: string };
+export type MedioDeCompra = { metodo: MetodoPago; monto: number; /** El día del pago, `aaaa-mm-dd`: el de la compra. Sin dato, la base pone hoy. */ fecha?: string; referencia?: string; cuenta_id?: string };
 
 export type CompraDeInsumo = {
   proveedorId: string;
