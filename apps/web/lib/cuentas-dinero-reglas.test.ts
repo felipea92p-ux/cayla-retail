@@ -40,6 +40,14 @@ import {
   tipoDeMovimiento,
   tiposParaMedio,
   validarMovimiento,
+  diferenciaPorDejar,
+  ejemploDeResolucion,
+  esPorExplicar,
+  porExplicarDe,
+  puntasDelMovimiento,
+  subtituloDeLaHoja,
+  textoDiferencia,
+  type MovimientoDinero,
   pideQuienSeLaLleva,
   opcionesSeLaLleva,
   notaDelMovimiento,
@@ -367,6 +375,22 @@ describe("el formulario «Registrar movimiento»", () => {
     expect(OPCIONES_QUE_PASO.filter((o) => o.valor === "pago_planilla" || o.valor === "pago_sunat" || o.valor === "pago_claure").every((o) => o.soloLider && o.destino === null)).toBe(true);
   });
 
+  it("una diferencia por explicar (ADR-0742): una sola cuenta, con lo que se vio, y nunca del cajón", () => {
+    const falta = { ...base, que: "faltante_por_explicar" as const, origen: "bcp", destino: "", monto: "38.42", referencia: "No cuadra con el banco" };
+    expect(validarMovimiento(falta, ctx)).toEqual({
+      ok: true,
+      valor: { p_tipo: "faltante_por_explicar", p_monto: 38.42, p_cuenta_origen_id: "bcp", p_cuenta_destino_id: null, p_fecha: hoy, p_referencia: "No cuadra con el banco", p_comision: 0, p_caja_id: null, p_caja_movimiento_id: null },
+    });
+    expect(validarMovimiento({ ...falta, referencia: "  " }, ctx)).toEqual({ ok: false, error: "Escribe qué viste." });
+    expect(validarMovimiento({ ...falta, origen: "cTRU" }, ctx)).toEqual({ ok: false, error: "Esa cuenta no sirve de origen para este movimiento." });
+    expect(validarMovimiento({ ...falta, que: "sobrante_por_explicar", origen: "", destino: "fTRU" }, ctx)).toMatchObject({ ok: true, valor: { p_cuenta_origen_id: null, p_cuenta_destino_id: "fTRU" } });
+    // Lo anterior al saldo de partida ya está dentro de él.
+    const conSaldo = { ...ctx, cuentas: [{ ...bcp, saldoDesde: "2026-09-10" }] };
+    expect(validarMovimiento({ ...falta, fecha: "2026-09-09" }, conSaldo)).toMatchObject({ ok: false, error: expect.stringContaining("anótala desde ese día") });
+    expect(validarMovimiento({ ...falta, fecha: "2026-09-10" }, conSaldo).ok).toBe(true);
+    expect(OPCIONES_QUE_PASO.filter((o) => esPorExplicar(o.valor)).map((o) => [o.valor, o.soloLider])).toEqual([["faltante_por_explicar", true], ["sobrante_por_explicar", true]]);
+  });
+
   it("depósito del cajón con la caja abierta: sale de esa caja (su egreso lo crea la base), sin fecha (es hoy)", () => {
     expect(validarMovimiento(base, ctx)).toEqual({
       ok: true,
@@ -413,7 +437,9 @@ describe("el formulario «Registrar movimiento»", () => {
     expect(notaDelMovimiento("abono_tarjeta", true)).toEqual({ etiqueta: "Número de operación o nota", ejemplo: null });
     for (const o of OPCIONES_QUE_PASO) expect(notaDelMovimiento(o.valor, false).etiqueta).not.toBe("");
     expect(avisoDeLoRegistrado("lider_se_lleva")?.titulo).toBe("Anotado: lo tiene el líder");
-    expect(OPCIONES_QUE_PASO.filter((o) => o.valor !== "lider_se_lleva").every((o) => avisoDeLoRegistrado(o.valor) === null)).toBe(true);
+    expect(OPCIONES_QUE_PASO.filter((o) => o.valor !== "lider_se_lleva" && !esPorExplicar(o.valor)).every((o) => avisoDeLoRegistrado(o.valor) === null)).toBe(true);
+    // ADR-0742: al dejar una diferencia, el aviso dice qué sigue.
+    expect(avisoDeLoRegistrado("faltante_por_explicar")?.titulo).toBe("Quedó por explicar");
     expect(tituloDeLaHoja("lider_se_lleva", "lider_se_lleva", "Depósito de Caja fuerte")).toBe("Se lo llevó el líder");
     expect(tituloDeLaHoja("deposito", "lider_se_lleva", "Depósito de Caja fuerte")).toBe("Registrar movimiento");
     expect(tituloDeLaHoja("lider_se_lleva", "deposito", "Registrar movimiento")).toBe("Se lo llevó el líder");
@@ -573,6 +599,9 @@ describe("conciliación", () => {
     expect(c?.conciliacion?.despues).toBeNull();
     const conCorte = leerConciliacion({ cuenta: {}, desde: "", hasta: "", saldo_sistema: 0, conciliacion: { id: "k2", saldo_banco: 1480.39, saldo_sistema: 1480.39, diferencia: 0, despues: "-280.39" }, lineas: [], historial: [] });
     expect(conCorte?.conciliacion?.despues).toBe(-280.39);
+    // ADR-0742: sin la llave `por_explicar` (base de antes) no hay nada sin explicar.
+    expect(conCorte?.porExplicar).toEqual({ falta: 0, sobra: 0 });
+    expect(leerConciliacion({ cuenta: {}, desde: "", hasta: "", saldo_sistema: 0, por_explicar: { falta: "40.00", sobra: 0 }, lineas: [], historial: [] })?.porExplicar).toEqual({ falta: 40, sobra: 0 });
     const r = resumenConciliacion(c!.lineas);
     expect([r.total, r.revisadas, r.porRevisar.map((l) => l.clave)]).toEqual([2, 1, ["mov:2"]]);
     expect(leerConciliacion(null)).toBeNull();
@@ -787,5 +816,46 @@ describe("revisarComision (tarea 3)", () => {
     const l = (fecha: string) => ({ clave: fecha, fecha } as unknown as Parameters<typeof lotesPorDefecto>[0][number]);
     expect(lotesPorDefecto([l("2026-10-20"), l("2026-10-30")], "2026-10-31", "2026-10-28")).toEqual(["2026-10-30"]);
     expect(lotesPorDefecto([l("2026-10-20")], "2026-10-31")).toEqual(["2026-10-20"]);
+  });
+});
+
+describe("lo que queda por explicar (ADR-0742)", () => {
+  const plano = (t: string) => t.replace(/\s/g, " ");
+  const mov = (m: Partial<MovimientoDinero> & Pick<MovimientoDinero, "id" | "tipo">): MovimientoDinero =>
+    ({ estado: "vigente", fecha: "2026-10-10", monto: 40, referencia: "No cuadra", origenId: null, origenNombre: null, destinoId: null, destinoNombre: null, ...m }) as MovimientoDinero;
+  const falta = mov({ id: "f", tipo: "faltante_por_explicar", origenId: "bcp", origenNombre: "BCP", fecha: "2026-10-12" });
+  const sobra = mov({ id: "s", tipo: "sobrante_por_explicar", destinoId: "fTRU", destinoNombre: "Caja fuerte", monto: 20, fecha: "2026-10-01" });
+
+  it("salen solo las vigentes, la más antigua primero, cada una con su cuenta", () => {
+    const lista = porExplicarDe([falta, mov({ id: "a", tipo: "faltante_por_explicar", origenId: "bcp", estado: "anulado" }), mov({ id: "d", tipo: "deposito", origenId: "bcp" }), sobra]);
+    expect(lista.map((d) => [d.id, d.cuentaId, d.monto])).toEqual([["s", "fTRU", 20], ["f", "bcp", 40]]);
+    expect(lista.map((d) => plano(textoDiferencia(d)))).toEqual(["Sobra S/ 20.00 en Caja fuerte", "Falta S/ 40.00 en BCP"]);
+  });
+  it("en una lista, la punta que nadie sabe dice «Por explicar»; el resto, como siempre", () => {
+    expect(puntasDelMovimiento(falta)).toEqual({ de: "BCP", a: "Por explicar" });
+    expect(puntasDelMovimiento(sobra)).toEqual({ de: "Por explicar", a: "Caja fuerte" });
+    expect(puntasDelMovimiento(mov({ id: "a", tipo: "aporte", destinoNombre: "BCP" }))).toEqual({ de: "El dueño", a: "BCP" });
+    expect(puntasDelMovimiento(mov({ id: "r", tipo: "retiro", origenNombre: "BCP" }))).toEqual({ de: "BCP", a: "Sale del negocio" });
+  });
+  it("el ejemplo de resolver sigue si faltaba o sobraba", () => {
+    expect(ejemploDeResolucion("faltante_por_explicar")).toBe("Ej. era una comisión del banco");
+    expect(ejemploDeResolucion("sobrante_por_explicar")).toBe("Ej. era un depósito sin registrar");
+  });
+
+  it("desde Conciliación se deja lo que falta anotar: banco menos sistema, sin lo anotado después", () => {
+    expect(diferenciaPorDejar({ diferencia: -38.42, despues: null }, "banco")).toEqual({ que: "faltante_por_explicar", monto: 38.42 });
+    expect(diferenciaPorDejar({ diferencia: 15, despues: 0 }, "caja_fuerte")).toEqual({ que: "sobrante_por_explicar", monto: 15 });
+    expect(diferenciaPorDejar({ diferencia: -100, despues: -60 }, "banco")).toEqual({ que: "faltante_por_explicar", monto: 40 });
+    // Ya anotada (o cuadra), sin saldo anotado, o una cuenta que no la admite: nada que ofrecer.
+    expect(diferenciaPorDejar({ diferencia: -38.42, despues: -38.42 }, "banco")).toBeNull();
+    expect(diferenciaPorDejar({ diferencia: 0.001, despues: null }, "banco")).toBeNull();
+    expect(diferenciaPorDejar(null, "banco")).toBeNull();
+    expect(diferenciaPorDejar({ diferencia: -5, despues: null }, "tarjeta_credito")).toBeNull();
+  });
+  it("la hoja se titula por lo que es, y al cambiar de idea vuelve su título", () => {
+    expect(tituloDeLaHoja("faltante_por_explicar", "deposito", "Registrar movimiento")).toBe("Dejar por explicar");
+    expect(tituloDeLaHoja("deposito", "faltante_por_explicar", "Registrar movimiento")).toBe(tituloDelMovimiento(null));
+    expect(subtituloDeLaHoja("sobrante_por_explicar", true)).toContain("queda pendiente");
+    expect(subtituloDeLaHoja("deposito", false)).toContain("Tu rol registra los depósitos");
   });
 });

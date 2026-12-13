@@ -68,6 +68,14 @@ export function respuestaCuadre(actual: Pick<Conciliacion, "cuenta" | "hasta" | 
     : { texto: `Faltan revisar ${faltan} ${faltan === 1 ? "línea" : "líneas"} y anotar el saldo del banco.`, tono: "pizarra" };
 }
 
+/** «Falta S/ 40.00 por explicar» bajo el saldo (ADR-0742): que cuadre con el banco no esconde que hay plata sin explicar. */
+export function textoSinExplicar(p: { falta: number; sobra: number }): string | null {
+  const partes = [cuadra(p.falta) ? null : `falta ${soles(p.falta)}`, cuadra(p.sobra) ? null : `sobra ${soles(p.sobra)}`].filter((x): x is string => x !== null);
+  if (partes.length === 0) return null;
+  const frase = partes.join(" y ");
+  return `${frase.charAt(0).toUpperCase()}${frase.slice(1)} por explicar`;
+}
+
 // ---- El saldo de hoy se corta al anotarlo (ADR-0652) ---------------------------------------------------------------------------
 // Un saldo anotado HOY se compara con lo que el sistema tenía en ese momento: lo que se registra después con fecha de hoy (un retiro,
 // los Yape de la tarde) entra al próximo cuadre. Antes rompía el cuadre: Felipe cuadró BCP Empresa, hizo un retiro y pasó a «No cuadra».

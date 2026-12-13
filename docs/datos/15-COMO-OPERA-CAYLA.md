@@ -202,6 +202,12 @@ Lo que sí son salidas grandes, predecibles y hoy sin reservar:
 > saldo debería ir hacia pagar, no hacia favor. O hay algo que no se está viendo, o hay
 > plata parada ahí. Vale la pena que lo explique.
 
+> **Cuando al cuadrar falta o sobra plata y nadie sabe por qué (2026-12-13, ADR-0742).** Felipe: queda «visible como por
+> explicar, con fecha y monto». No es aporte, retiro, gasto ni depósito. Se anota en `retail.movimientos_dinero` como
+> `faltante_por_explicar` o `sobrante_por_explicar` (solo el líder, con motivo, en un banco, una caja fuerte o lo entregado
+> al líder), el Balance la muestra en la 1689 o la 4698 sin restar una contra otra, y se resuelve anulándola y anotando lo
+> que de verdad pasó.
+
 ---
 
 ## 4 · Cómo vende CAYLA

@@ -6,7 +6,7 @@
 
 import { GRUPO_CAMINO, montoConSigno, type GrupoCuentas } from "./dinero-telar-reglas";
 import { fechaCorta, solesDos } from "./gastos-reglas";
-import { avisosDeMaquinas, diaYNumero, type AlertaPos, type CierreConDiferencia, type CuentaDinero } from "./cuentas-dinero-reglas";
+import { avisosDeMaquinas, diaYNumero, textoDiferencia, type AlertaPos, type CierreConDiferencia, type CuentaDinero, type DiferenciaPorExplicar } from "./cuentas-dinero-reglas";
 import { textoRegistrar, type AvisoPlanilla } from "./planilla-salidas-reglas";
 import type { TonoChip } from "@/components/ui/Chip";
 
@@ -22,8 +22,8 @@ export const TEXTO_ETAPA: Record<EtapaDinero, string> = {
 };
 
 /** Qué es lo que hace que una cuenta pida atención (una sola razón por cuenta, la más grave). */
-export type Pedido = "negativo" | "abonar" | "conciliar" | "depositar";
-const PESO_PEDIDO: Record<Pedido, number> = { negativo: 0, abonar: 1, conciliar: 2, depositar: 3 };
+export type Pedido = "negativo" | "abonar" | "conciliar" | "depositar" | "explicar";
+const PESO_PEDIDO: Record<Pedido, number> = { negativo: 0, abonar: 1, conciliar: 2, depositar: 3, explicar: 4 };
 
 export type EstadoCuenta = { texto: string; tono: TonoChip };
 
@@ -40,6 +40,8 @@ export type FilaEstado = {
   pide: Pedido | null;
   /** ADR-0710: una caja fuerte con plata, vista por el líder: se puede anotar que se la llevó sin depositar. */
   llevar: boolean;
+  /** ADR-0742: la cuenta tiene una diferencia anotada y sin resolver (su saldo la incluye). */
+  porExplicar: boolean;
 };
 
 export function etapaDe(tipo: CuentaDinero["tipo"]): EtapaDinero {
@@ -56,7 +58,7 @@ const TONO_DE_INSIGNIA: Record<"verde" | "ambar" | "pizarra", TonoChip> = { verd
  * atrasado (`AlertaPos.atrasados > 0`); un «N días sin abonar» solo pide atención si la máquina ya se atrasó. Un saldo negativo
  * (que no es la tarjeta de crédito, que no entra a los grupos) pide revisión siempre.
  */
-export function filasDeEstado(grupos: readonly GrupoCuentas[], atrasadas: ReadonlySet<string>, esLider = false): FilaEstado[] {
+export function filasDeEstado(grupos: readonly GrupoCuentas[], atrasadas: ReadonlySet<string>, esLider = false, porExplicar: ReadonlySet<string> = new Set()): FilaEstado[] {
   const filas: FilaEstado[] = [];
   for (const g of grupos) {
     for (const f of g.filas) {
@@ -74,6 +76,11 @@ export function filasDeEstado(grupos: readonly GrupoCuentas[], atrasadas: Readon
       } else if (f.tipo === "caja_fuerte" && ins?.tono === "ambar") {
         pide = "depositar";
       }
+      // Si la cuenta ya pide otra cosa, esa razón se queda (su aviso no se pierde); la diferencia tiene el suyo en «Pide tu atención».
+      if (pide === null && porExplicar.has(f.id)) {
+        estado = { texto: "por explicar", tono: "ambar" };
+        pide = "explicar";
+      }
       filas.push({
         id: f.id,
         nombre: f.nombre,
@@ -85,6 +92,7 @@ export function filasDeEstado(grupos: readonly GrupoCuentas[], atrasadas: Readon
         estado,
         pide,
         llevar: esLider && f.tipo === "caja_fuerte" && f.saldo !== null && Math.round(f.saldo * 100) > 0,
+        porExplicar: porExplicar.has(f.id),
       });
     }
   }
@@ -93,7 +101,7 @@ export function filasDeEstado(grupos: readonly GrupoCuentas[], atrasadas: Readon
 
 // ---- Filtros, orden y páginas --------------------------------------------------------------------------------------------------
 
-export type FiltroEstado = "todas" | "atencion" | "conciliar" | "abonar" | "depositar" | "negativo";
+export type FiltroEstado = "todas" | "atencion" | "conciliar" | "abonar" | "depositar" | "negativo" | "explicar";
 export const FILTROS_ESTADO: readonly { clave: FiltroEstado; texto: string; pasa: (f: FilaEstado) => boolean }[] = [
   { clave: "todas", texto: "Todas", pasa: () => true },
   { clave: "atencion", texto: "Piden atención", pasa: (f) => f.pide !== null },
@@ -101,6 +109,7 @@ export const FILTROS_ESTADO: readonly { clave: FiltroEstado; texto: string; pasa
   { clave: "abonar", texto: "Sin abonar", pasa: (f) => f.pide === "abonar" },
   { clave: "depositar", texto: "Sin depositar", pasa: (f) => f.pide === "depositar" },
   { clave: "negativo", texto: "Saldo negativo", pasa: (f) => f.pide === "negativo" },
+  { clave: "explicar", texto: "Por explicar", pasa: (f) => f.porExplicar },
 ];
 
 /** Todos los filtros, siempre, cada uno con su cuenta (también en cero): quien mira la ventana ve de entrada qué se puede revisar y que hoy no hay nada en ese estado. */
@@ -282,9 +291,10 @@ export type AccionAtencion = { texto: string } & (
   | { tipo: "enlace"; href: string }
   | { tipo: "movimiento"; que: "deposito" | "abono_tarjeta" | "dueno_saca"; cuentaId?: string }
   | { tipo: "campana"; vista: "cierres" | "pendientes" }
+  | { tipo: "resolver"; movimientoId: string }
 );
 /** De qué es el aviso: de ahí sale su ícono. */
-export type TipoAtencion = "negativo" | "dueno" | "maquina" | "conciliar" | "depositar" | "cierres" | "planilla";
+export type TipoAtencion = "negativo" | "dueno" | "maquina" | "conciliar" | "depositar" | "cierres" | "planilla" | "explicar";
 export type ItemAtencion = { clave: string; tipo: TipoAtencion; tono: "error" | "atencion"; titulo: string; detalle: string; accion: AccionAtencion | null };
 
 /**
@@ -299,6 +309,8 @@ export function itemsDeAtencion(
   esLider: boolean,
   /** Lo que CAYLA le debe al dueño (solo el líder y con todas las sedes): `deudaConDueno`. */
   dueno: { deuda: number; prestamos: readonly { fecha: string; monto: number; devuelto: number }[] } | null = null,
+  /** ADR-0742: las diferencias anotadas y sin resolver de lo que se ve (`porExplicarDe`). Una por una: cada una se resuelve aparte. */
+  porExplicar: readonly DiferenciaPorExplicar[] = [],
 ): ItemAtencion[] {
   const items: ItemAtencion[] = [];
   for (const f of filas.filter((x) => x.pide === "negativo")) {
@@ -313,6 +325,16 @@ export function itemsDeAtencion(
       titulo: `CAYLA te debe ${solesDos(dueno.deuda)} (préstamo del dueño)`,
       detalle: p ? `Préstamo del ${fechaCorta(p.fecha)}: devuelto ${solesDos(p.devuelto)} de ${solesDos(p.monto)}.` : "Hay un préstamo del dueño sin devolver.",
       accion: { tipo: "movimiento", que: "dueno_saca", texto: "Devolver" },
+    });
+  }
+  for (const d of porExplicar) {
+    items.push({
+      clave: `explicar-${d.id}`,
+      tipo: "explicar",
+      tono: "atencion",
+      titulo: `${textoDiferencia(d)}, por explicar`,
+      detalle: `Del ${fechaCorta(d.fecha)}. «${d.motivo}»`,
+      accion: esLider ? { tipo: "resolver", movimientoId: d.id, texto: "Resolver" } : null,
     });
   }
   for (const p of pendientes.filter((x) => x.accion?.tipo === "maquina")) {
