@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Candado de migraciones — dos ayudantes `pg_temp.<nombre>` con la misma firma no cambian el nombre de sus parámetros.
+ * Candado de migraciones — dos ayudantes `pg_temp.<nombre>` no chocan cuando todas las migraciones corren en una sesión.
  *
  * EL PROBLEMA QUE RESUELVE. Un ayudante de migración (`pg_temp.reemplazar_una_vez`, `pg_temp.reemplazar`…) vive solo en
  * la sesión que lo crea, y en producción cada pegada es su propia sesión: nunca choca con otra. Pero el CLI de Supabase
@@ -11,18 +11,26 @@
  * `20261023212000_caja_registra_gastos_sin_finanzas.sql` (#1298): su CI pasó porque una migración nueva de un PR se aparta
  * y se aplica aparte, así que el choque solo se vio en los PR siguientes, cuando la 212000 ya estaba en `main` (#1300, #1301).
  *
+ * El segundo choque de la misma familia es entre dos firmas DISTINTAS: más de 50 migraciones definen
+ * `pg_temp.reemplazar_anclado(text, text, text)`; si otra define `…(text, text, text, integer default 1)`, las dos quedan
+ * vivas y toda llamada con 3 argumentos falla con `42725 function … is not unique` (un DEFAULT no desempata). El
+ * 2026-12-13 una migración nueva chocó así y se corrigió dándole otro nombre a su ayudante.
+ *
  * QUÉ PROMETE. Sale con código 1 y nombra los dos archivos si, recorridas las migraciones en orden de versión, un
  * `create [or replace] function pg_temp.<nombre>(…)` repite nombre y tipos de argumento de uno anterior con otro nombre
- * de parámetro (el único cambio que el motor rechaza y que se escribe sin darse cuenta). Un `drop function pg_temp.<nombre>(…)`
- * entre los dos suelta la firma y deja de contar. No toca base de datos ni necesita node_modules.
+ * de parámetro. Sale igual si dos firmas vivas del mismo nombre aceptan una llamada con la misma cantidad de argumentos y los
+ * mismos tipos en esas posiciones (la larga porque sus últimos parámetros traen DEFAULT). Un `drop function pg_temp.<nombre>(…)`
+ * antes del segundo `create` suelta la firma y deja de contar. No toca base de datos ni necesita node_modules.
  *
- * QUÉ NO PUEDE DECIR. Mira nombres de parámetros y tipos, no el tipo de retorno ni los valores por defecto (el motor
- * también rechaza cambiarlos). Es un análisis de texto: una función creada con `execute '…'` no se ve. La prueba real es
- * armar la base desde cero con el CLI, que es lo que hace el CI.
+ * QUÉ NO PUEDE DECIR. No mira el tipo de retorno, ni si un `create or replace` QUITA un DEFAULT (el motor rechaza las dos
+ * cosas), ni la ambigüedad entre tipos distintos que un texto sin tipo no decide (`integer` contra `boolean`). Es un
+ * análisis de texto: una función creada con `execute '…'` no se ve. La prueba real es armar la base desde cero con el CLI,
+ * que es lo que hace el CI.
  *
- * QUÉ HACER SI SALE ROJO. Dale un nombre propio al ayudante de la migración nueva (`reemplazar_una_vez_ancla`), o suelta el
- * viejo antes con `drop function if exists pg_temp.<nombre>(<tipos>);`. Si la que choca ya está en `main`, mira la nota
- * de scripts/migraciones/README.md («Ayudantes pg_temp»): una migración de `main` no se edita sin que Felipe lo decida.
+ * QUÉ HACER SI SALE ROJO. Dale un nombre propio al ayudante de la migración nueva (`reemplazar_una_vez_ancla`). Si cambia un
+ * nombre de parámetro, también vale soltar el viejo antes con `drop function if exists pg_temp.<nombre>(<tipos>);`; si es
+ * una llamada ambigua, también vale quitar el DEFAULT y pasar todos los argumentos. Si la que choca ya está en `main`, mira
+ * la nota de scripts/migraciones/README.md («Ayudantes pg_temp»): una migración de `main` no se edita sin que Felipe lo decida.
  *
  * USO
  *   pnpm migraciones:pg-temp
@@ -90,19 +98,20 @@ function partirPorComas(texto) {
   return partes;
 }
 
-/** `{ nombre, tipo }` de un argumento de entrada; `null` si es de salida (`out`), que no entra en la firma. */
+/** `{ nombre, tipo, porDefecto }` de un argumento de entrada; `null` si es de salida (`out`), que no entra en la firma. */
 function argumento(texto) {
-  let t = texto.trim().replace(/\s+/g, " ");
-  t = t.replace(/\s+default\s.*$/i, "").replace(/\s*=\s.*$/, "");
+  const entero = texto.trim().replace(/\s+/g, " ");
+  let t = entero.replace(/\s+default(?![\w$]).*$/i, "").replace(/\s*=.*$/, "");
+  const porDefecto = t !== entero;
   const modo = /^(in out|inout|in|out|variadic)\s+/i.exec(t);
   if (modo) {
     if (modo[1].toLowerCase() === "out") return null;
     t = t.slice(modo[0].length);
   }
-  if (TIPO_DE_VARIAS_PALABRAS.test(t)) return { nombre: "", tipo: normalizarTipo(t) };
+  if (TIPO_DE_VARIAS_PALABRAS.test(t)) return { nombre: "", tipo: normalizarTipo(t), porDefecto };
   const i = t.indexOf(" ");
-  if (i === -1) return { nombre: "", tipo: normalizarTipo(t) };
-  return { nombre: t.slice(0, i).replace(/^"|"$/g, "").toLowerCase(), tipo: normalizarTipo(t.slice(i + 1)) };
+  if (i === -1) return { nombre: "", tipo: normalizarTipo(t), porDefecto };
+  return { nombre: t.slice(0, i).replace(/^"|"$/g, "").toLowerCase(), tipo: normalizarTipo(t.slice(i + 1)), porDefecto };
 }
 
 /** Texto entre el paréntesis que abre en `desde` y su pareja, sin contar los de dentro de un texto entre comillas. */
@@ -124,8 +133,9 @@ function dentroDelParentesis(sql, desde) {
 
 /**
  * Cada `create [or replace] function pg_temp.<nombre>(…)` y `drop function [if exists] pg_temp.<nombre>[(…)]` de un
- * archivo, en el orden en que aparecen: `{ accion: 'crear'|'soltar', nombre, tipos, nombres, linea }`.
- * `tipos` es null en un `drop` sin paréntesis (suelta todas las firmas de ese nombre).
+ * archivo, en el orden en que aparecen: `{ accion: 'crear'|'soltar', nombre, tipos, nombres, minimo, linea }`.
+ * `minimo` es cuántos argumentos exige una llamada (los que no traen DEFAULT). `tipos` es null en un `drop` sin paréntesis
+ * (suelta todas las firmas de ese nombre).
  */
 export function ayudantesPgTemp(sql) {
   const limpio = sinComentarios(sql);
@@ -143,19 +153,36 @@ export function ayudantesPgTemp(sql) {
     const args = dentroDelParentesis(limpio, abre);
     if (!args) continue;
     const entrada = partirPorComas(args.texto).map(argumento).filter(Boolean);
-    encontrados.push({ accion, nombre, tipos: entrada.map((a) => a.tipo), nombres: entrada.map((a) => a.nombre), linea });
+    const minimo = entrada.filter((a) => !a.porDefecto).length;
+    encontrados.push({ accion, nombre, tipos: entrada.map((a) => a.tipo), nombres: entrada.map((a) => a.nombre), minimo, linea });
   }
   return encontrados;
 }
 
+/** «(text, text, integer default)»: la firma como se lee en el informe, marcando los parámetros que traen DEFAULT. */
+const escribirFirma = ({ tipos, minimo }) => `(${tipos.map((t, i) => (i < minimo ? t : `${t} default`)).join(", ")})`;
+
 /**
- * Recibe `[[nombre, contenido], …]` EN ORDEN DE APLICACIÓN y devuelve los choques:
- * `[{ funcion, antes: { archivo, linea, nombres }, despues: { archivo, linea, nombres } }]`.
- * Hay choque si una firma ya viva se vuelve a crear con otro nombre de parámetro en alguna posición donde tenía uno
- * (a un parámetro sin nombre sí se le puede poner). Un `drop` suelta la firma; la sesión sigue con la del último `create`.
+ * Con cuántos argumentos Postgres no distingue dos firmas del mismo nombre, o `null` si siempre las distingue. Basta mirar
+ * el menor largo que aceptan las dos: si sus tipos coinciden hasta ahí, esa llamada falla con `42725 … is not unique`; si
+ * ya difieren ahí, tampoco coinciden con más argumentos.
+ */
+function seConfundenCon(a, b) {
+  const n = Math.max(a.minimo, b.minimo);
+  if (n > Math.min(a.tipos.length, b.tipos.length)) return null;
+  return a.tipos.slice(0, n).every((t, i) => t === b.tipos[i]) ? n : null;
+}
+
+/**
+ * Recibe `[[nombre, contenido], …]` EN ORDEN DE APLICACIÓN y devuelve los choques, de dos motivos:
+ * `{ motivo: 'nombres', funcion, antes: { archivo, linea, nombres }, despues: { archivo, linea, nombres } }`: una firma viva
+ * se vuelve a crear con otro nombre de parámetro donde tenía uno (a un parámetro sin nombre sí se le puede poner).
+ * `{ motivo: 'ambigua', funcion, argumentos, antes: { archivo, linea, firma }, despues: { archivo, linea, firma } }`: dos
+ * firmas vivas que una llamada con `argumentos` argumentos no distingue. Cada par se dice una vez, al volverse ambiguo.
+ * Un `drop` suelta la firma; la sesión sigue con la del último `create`.
  */
 export function choquesDePgTemp(archivos) {
-  const vivas = new Map(); // «nombre(tipos)» → { archivo, linea, nombres }
+  const vivas = new Map(); // «nombre(tipos)» → { nombre, tipos, minimo, archivo, linea, nombres }
   const choques = [];
   for (const [archivo, contenido] of archivos) {
     for (const f of ayudantesPgTemp(contenido)) {
@@ -169,12 +196,29 @@ export function choquesDePgTemp(archivos) {
       const previa = vivas.get(firma);
       if (previa && previa.nombres.some((n, i) => n !== "" && n !== f.nombres[i])) {
         choques.push({
+          motivo: "nombres",
           funcion: `pg_temp.${f.nombre}(${f.tipos.join(", ")})`,
-          antes: previa,
+          antes: { archivo: previa.archivo, linea: previa.linea, nombres: previa.nombres },
           despues: { archivo, linea: f.linea, nombres: f.nombres },
         });
       }
-      vivas.set(firma, { archivo, linea: f.linea, nombres: f.nombres.map((n, i) => n || previa?.nombres[i] || "") });
+      const nombres = f.nombres.map((n, i) => n || previa?.nombres[i] || "");
+      const nueva = { nombre: f.nombre, tipos: f.tipos, minimo: f.minimo, archivo, linea: f.linea, nombres };
+      vivas.set(firma, nueva);
+      // Repetir una firma tal cual no cambia qué llamadas son ambiguas: solo se mira cuando nace o cambian sus DEFAULT.
+      if (previa?.minimo === f.minimo) continue;
+      for (const [otraFirma, otra] of vivas) {
+        if (otraFirma === firma || otra.nombre !== f.nombre) continue;
+        const argumentos = seConfundenCon(otra, nueva);
+        if (argumentos === null) continue;
+        choques.push({
+          motivo: "ambigua",
+          funcion: `pg_temp.${f.nombre}`,
+          argumentos,
+          antes: { archivo: otra.archivo, linea: otra.linea, firma: escribirFirma(otra) },
+          despues: { archivo, linea: f.linea, firma: escribirFirma(nueva) },
+        });
+      }
     }
   }
   return choques;
@@ -187,17 +231,32 @@ function main() {
   const choques = choquesDePgTemp(nombres.map((n) => [n, readFileSync(join(carpeta, n), "utf8")]));
 
   if (choques.length === 0) {
-    console.log(`✓ ${nombres.length} migraciones en ${carpeta}: ningún ayudante pg_temp cambia el nombre de sus parámetros.`);
+    console.log(`✓ ${nombres.length} migraciones en ${carpeta}: ningún ayudante pg_temp cambia el nombre de sus parámetros ni se confunde con otro al llamarlo.`);
     return;
   }
 
-  console.error("✗ Ayudantes pg_temp que cambian el nombre de un parámetro (el CLI aplica todas las migraciones en UNA sesión: 42P13):");
-  for (const { funcion, antes, despues } of choques) {
-    console.error(`  - ${funcion}`);
-    console.error(`      ${antes.archivo}:${antes.linea} → (${antes.nombres.join(", ")})`);
-    console.error(`      ${despues.archivo}:${despues.linea} → (${despues.nombres.join(", ")})`);
+  const porNombres = choques.filter((c) => c.motivo === "nombres");
+  if (porNombres.length > 0) {
+    console.error("✗ Ayudantes pg_temp que cambian el nombre de un parámetro (el CLI aplica todas las migraciones en UNA sesión: 42P13):");
+    for (const { funcion, antes, despues } of porNombres) {
+      console.error(`  - ${funcion}`);
+      console.error(`      ${antes.archivo}:${antes.linea} → (${antes.nombres.join(", ")})`);
+      console.error(`      ${despues.archivo}:${despues.linea} → (${despues.nombres.join(", ")})`);
+    }
+    console.error("\nDale otro nombre al ayudante de la migración nueva, o suelta el viejo antes con `drop function if exists pg_temp.<nombre>(<tipos>);`.");
   }
-  console.error("\nDale otro nombre al ayudante de la migración nueva, o suelta el viejo antes con `drop function if exists pg_temp.<nombre>(<tipos>);`.");
+
+  const ambiguas = choques.filter((c) => c.motivo === "ambigua");
+  if (ambiguas.length > 0) {
+    console.error("✗ Ayudantes pg_temp que una llamada no puede distinguir (el CLI aplica todas las migraciones en UNA sesión: 42725 «is not unique»):");
+    for (const { funcion, argumentos, antes, despues } of ambiguas) {
+      console.error(`  - ${funcion} llamada con ${argumentos} ${argumentos === 1 ? "argumento" : "argumentos"}`);
+      console.error(`      ${antes.archivo}:${antes.linea} → ${antes.firma}`);
+      console.error(`      ${despues.archivo}:${despues.linea} → ${despues.firma}`);
+    }
+    console.error("\nDale otro nombre al ayudante de la migración nueva, o quítale el DEFAULT y pásale todos los argumentos.");
+  }
+
   console.error("Detalle: encabezado de scripts/migraciones/pg-temp-sin-choque.mjs.");
   process.exit(1);
 }
