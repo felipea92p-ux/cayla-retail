@@ -2,7 +2,7 @@
   "guia": "finanzas.dinero",
   "ruta": "/finanzas/dinero",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 84,
+  "total": 86,
   "controles": {
     "app/(app)/finanzas/dinero/page.tsx": [
       "Link «Ver en»"
@@ -21,6 +21,7 @@
       "button «fin-dinero.decir-cuenta»",
       "button «{inicialesDeBanco(c.nombre)}»",
       "ComboResponsable «{responsable}»",
+      "button «fin-conciliacion.por-explicar»",
       "button «Anular este saldo…»",
       "Boton «{guia.frase ?? undefined}»",
       "Volver «→() => ir(actual.cuenta.id)»",
@@ -41,7 +42,7 @@
       "ComboResponsable «{responsable}» #2",
       "button «Cancelar»",
       "Boton «Registrar»",
-      "button «Anular…»",
+      "button «{esPorExplicar(m.tipo) ? \"Resolver…\" : \"Anular…\"}»",
       "ComboResponsable «{responsable}» #3",
       "button «Volver»",
       "Boton «{accion}»"
@@ -89,6 +90,7 @@
       "button «Registrar el depósito»",
       "button «Registrar el depósito» #2",
       "button «Se lo llevó el líder»",
+      "button «Ver la diferencia»",
       "Link «{i.accion.texto}»",
       "button «{i.accion.texto}»",
       "button «Ver historial completo»"

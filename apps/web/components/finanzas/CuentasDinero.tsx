@@ -68,6 +68,11 @@ import {
   type MovimientoDinero,
   type QuePaso,
   type SinCuenta,
+  diferenciaPorDejar,
+  ejemploDeResolucion,
+  esPorExplicar,
+  puntasDelMovimiento,
+  subtituloDeLaHoja,
 } from "@/lib/cuentas-dinero-reglas";
 import { Boton } from "@/components/ui/campos";
 import { UltimosMovimientos } from "@/components/finanzas/dinero/HistorialDinero";
@@ -100,7 +105,7 @@ import {
 import { Volver } from "@/components/ui/Volver";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
-import { avanceDeLineas, bancosParaCuadrar, cabeceraDeBancos, camposDeAnotarSaldo, estadoDeBanco, estadoPar, filtrarLineas, inicialesDeBanco, respuestaCuadre, textoBancoContraSistema, textoDespuesDeAnotar, textoLadoBanco, textoMarcarRevisadas, textoPeriodo, textoQueSaldoAnotar, textoUltimaVez, type FiltroLineas } from "@/lib/cuadrar-reglas";
+import { avanceDeLineas, bancosParaCuadrar, cabeceraDeBancos, camposDeAnotarSaldo, estadoDeBanco, estadoPar, filtrarLineas, inicialesDeBanco, respuestaCuadre, textoBancoContraSistema, textoDespuesDeAnotar, textoLadoBanco, textoMarcarRevisadas, textoPeriodo, textoQueSaldoAnotar, textoSinExplicar, textoUltimaVez, type FiltroLineas } from "@/lib/cuadrar-reglas";
 import { BarraAvance } from "@/components/ui/BarraAvance";
 import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
@@ -117,7 +122,7 @@ type Consulta = PromiseLike<{ error: unknown }>;
 // ---- La pantalla: cabecera, «Ver» y el modal de registrar, compartidos por las tres pestañas ------------------------------
 
 /** `origenId`: la cuenta de la que sale la plata, si quien abre ya lo sabe (el aviso de una máquina atrasada abre SU depósito). */
-type AbrirMovimiento = (que?: QuePaso, origenId?: string, monto?: string) => void;
+type AbrirMovimiento = (que?: QuePaso, origenId?: string, monto?: string, fecha?: string) => void;
 const ContextoMovimiento = createContext<AbrirMovimiento>(() => {});
 
 /** Abre «Registrar movimiento» desde una pieza de adentro de la pantalla (`monto`: lo que ya viene escrito, p. ej. el saldo con CLAURE). */
@@ -179,7 +184,7 @@ export function PantallaDinero({
 }) {
   const params = useSearchParams();
   const ruta = usePathname();
-  const [modal, setModal] = useState<{ que: QuePaso; origenId?: string; monto?: string; mesSunat?: string; concepto?: ConceptoPlanilla } | null>(null);
+  const [modal, setModal] = useState<{ que: QuePaso; origenId?: string; monto?: string; fecha?: string; mesSunat?: string; concepto?: ConceptoPlanilla } | null>(null);
   // El dock de las otras caras lleva aquí con `?registrar=1`: la hoja abre sola, como si se hubiera tocado el botón, y el parámetro
   // sale de la dirección (recargar no la vuelve a abrir).
   // Desde Impuestos llega con `?registrar=pago_sunat&mes=`: la hoja abre en Pagar a SUNAT, en ese mes. El cajón «Te toca», con `?registrar=liquidacion&mes=&monto=`.
@@ -201,7 +206,7 @@ export function PantallaDinero({
   }, [pideRegistrar, registrar, mesPedido, montoPedido, ruta]);
 
   return (
-    <ContextoMovimiento.Provider value={(que, origenId, monto) => setModal({ que: que ?? "deposito", origenId, monto })}>
+    <ContextoMovimiento.Provider value={(que, origenId, monto, fecha) => setModal({ que: que ?? "deposito", origenId, monto, fecha })}>
       <div className="space-y-6">
         <CabeceraDinero
           pestana={pestana}
@@ -248,6 +253,7 @@ export function PantallaDinero({
           inicial={modal.que}
           origenInicial={modal.origenId}
           montoInicial={modal.monto}
+          fechaInicial={modal.fecha}
           mesSunatInicial={modal.mesSunat}
           conceptoInicial={modal.concepto}
           cuentas={cuentas}
@@ -339,6 +345,7 @@ export function ConciliacionPanel({
   const router = useRouter();
   const ruta = usePathname();
   const responsable = useResponsable();
+  const abrirMovimiento = useAbrirMovimiento();
   const [saldo, setSaldo] = useState("");
   const [fecha, setFecha] = useState(actual?.hasta ?? hoy);
   const [guardando, setGuardando] = useState(false);
@@ -407,6 +414,9 @@ export function ConciliacionPanel({
 
   const periodo = textoPeriodo(actual.desde, actual.hasta, hoy);
   const despuesDeAnotar = textoDespuesDeAnotar(actual.conciliacion?.despues ?? null);
+  // ADR-0742: la diferencia que sigue sin anotar; solo aquí, que es pantalla del líder.
+  const porDejar = k ? diferenciaPorDejar(k, actual.cuenta.tipo) : null;
+  const sinExplicar = textoSinExplicar(actual.porExplicar);
   const av = avanceDeLineas(actual.lineas);
   const visibles = filtrarLineas(actual.lineas, filtro);
   const totalPendientes = cuentas.reduce((a, c) => a + c.pendientes, 0);
@@ -462,6 +472,11 @@ export function ConciliacionPanel({
             <span className="[&>*]:!whitespace-normal">
               <Chip tono={respuesta.tono}>{respuesta.texto}</Chip>
             </span>
+            {sinExplicar && (
+              <span className="[&>*]:!whitespace-normal">
+                <Chip tono="ambar">{sinExplicar}</Chip>
+              </span>
+            )}
           </div>
           {k ? (
             <div className="din-cuad-hero-lado">
@@ -472,7 +487,12 @@ export function ConciliacionPanel({
                 {k.registradoPor ? ` por ${k.registradoPor}` : ""}.
                 {despuesDeAnotar ? ` ${despuesDeAnotar}` : ""}
               </p>
-              <span>
+              <span className="flex flex-wrap items-center gap-2">
+                {porDejar && (
+                  <button type="button" className="btn-cayla btn-secundario btn-chico" aria-haspopup="dialog" data-guia="fin-conciliacion.por-explicar" onClick={() => abrirMovimiento(porDejar.que, actual.cuenta.id, porDejar.monto.toFixed(2), actual.hasta)}>
+                    Dejar {soles(porDejar.monto)} por explicar
+                  </button>
+                )}
                 <button type="button" className="btn-cayla btn-sutil btn-chico" onClick={() => setAnulando(true)}>
                   Anular este saldo…
                 </button>
@@ -658,6 +678,7 @@ function RegistrarMovimientoModal({
   inicial,
   origenInicial,
   montoInicial,
+  fechaInicial,
   mesSunatInicial,
   conceptoInicial,
   cuentas,
@@ -679,6 +700,8 @@ function RegistrarMovimientoModal({
   origenInicial?: string;
   /** El monto con que arranca, si una pantalla ya lo sabe (el saldo con CLAURE); la persona lo puede cambiar. */
   montoInicial?: string;
+  /** La fecha con que arranca, si no es hoy (la del cuadre con el banco); la persona la puede cambiar. */
+  fechaInicial?: string;
   cuentas: CuentaDinero[];
   esLider: boolean;
   ubicacionId: string | null;
@@ -707,7 +730,10 @@ function RegistrarMovimientoModal({
   const [b, setB] = useState<BorradorMovimiento>(() => {
     const base = { ...inicialDe(inicial, cuentas, ubicacionId, deuda, hoy), ...(montoInicial ? { monto: montoInicial } : {}) };
     const origenDelAviso = origenDeArranque(inicial, origenInicial, cuentas);
-    return origenDelAviso ? { ...base, origen: origenDelAviso.id, fuente: fuenteInicial(origenDelAviso) } : base;
+    if (origenDelAviso) return { ...base, ...(fechaInicial ? { fecha: fechaInicial } : {}), origen: origenDelAviso.id, fuente: fuenteInicial(origenDelAviso) };
+    // ADR-0742: un sobrante no tiene origen; la cuenta que llega desde Conciliación es la que recibe.
+    const recibe = inicial === "sobrante_por_explicar" ? cuentas.find((c) => c.id === origenInicial) : undefined;
+    return { ...base, ...(fechaInicial ? { fecha: fechaInicial } : {}), ...(recibe ? { destino: recibe.id } : {}) };
   });
   // Abierto desde el aviso de una máquina atrasada, el título dice de cuál es el depósito; si no, el de siempre.
   const [titulo] = useState(() => tituloDelMovimiento(origenDeArranque(inicial, origenInicial, cuentas)?.nombre));
@@ -818,7 +844,7 @@ function RegistrarMovimientoModal({
   const confirmada = !!cuentaAbono && cuentaAbono.comision !== null && comisionConfirmada === cuentaAbono.comision;
   const netoPropuesto = cuentaAbono && b.monto.trim() === "" ? netoEsperado(cuentaAbono) : null;
   // Solo las cuentas que este movimiento de verdad usa: un pago a SUNAT no tiene destino, y un aporte del dueño no tiene origen.
-  const avisoFecha = avisoFechaAntesDelInicio(b.fecha, [op.origen ? origen : null, op.destino ? cuentas.find((c) => c.id === b.destino) : null]);
+  const avisoFecha = avisoFechaAntesDelInicio(b.fecha, [op.origen ? origen : null, op.destino ? cuentas.find((c) => c.id === b.destino) : null], esPorExplicar(b.que));
 
   function elegirQue(que: QuePaso) {
     setB(inicialDe(que, cuentas, ubicacionId, deuda, hoy, b));
@@ -895,7 +921,7 @@ function RegistrarMovimientoModal({
   const conSaldo = (c: CuentaDinero) => (c.saldo === null ? nombreEnCombo(c) : `${nombreEnCombo(c)} · ${soles(c.saldo)}`);
 
   return (
-    <Modal variante="hoja" titulo={tituloDeLaHoja(b.que, inicial, titulo)} subtitulo={`La plata cambia de lugar: no es venta ni gasto.${esLider ? "" : " Tu rol registra los depósitos de tu tienda al banco."}`} onClose={onCerrar} tamano="mediana">
+    <Modal variante="hoja" titulo={tituloDeLaHoja(b.que, inicial, titulo)} subtitulo={subtituloDeLaHoja(b.que, esLider)} onClose={onCerrar} tamano="mediana">
       <CampoFin etiqueta="Qué pasó" htmlFor="mov-que" guia="fin-dinero.mov-que">
         <SelectFin<QuePaso> id="mov-que" valor={b.que} onValor={elegirQue} opciones={opciones} />
       </CampoFin>
@@ -961,7 +987,7 @@ function RegistrarMovimientoModal({
 
       <div className="fin-dos-campos" data-sin-cascada data-guia="fin-dinero.mov-cuentas">
         {op.origen && (
-          <CampoFin etiqueta="De" htmlFor="mov-de" className={op.destino ? undefined : "col-span-2"} ayuda={ayudaDelOrigen(b.que, origen) ?? undefined}>
+          <CampoFin etiqueta={esPorExplicar(b.que) ? "En qué cuenta" : "De"} htmlFor="mov-de" className={op.destino ? undefined : "col-span-2"} ayuda={ayudaDelOrigen(b.que, origen) ?? undefined}>
             <SelectFin
               id="mov-de"
               valor={b.origen}
@@ -973,7 +999,7 @@ function RegistrarMovimientoModal({
           </CampoFin>
         )}
         {op.destino && (
-          <CampoFin etiqueta="A" htmlFor="mov-a" className={op.origen ? undefined : "col-span-2"}>
+          <CampoFin etiqueta={esPorExplicar(b.que) ? "En qué cuenta" : "A"} htmlFor="mov-a" className={op.origen ? undefined : "col-span-2"}>
             <SelectFin
               id="mov-a"
               valor={b.destino}
@@ -1291,8 +1317,23 @@ function inicialDe(que: QuePaso, cuentas: CuentaDinero[], ubicacionId: string | 
   };
 }
 
-function MovimientoDetalleModal({ movimiento: m, onCerrar }: { movimiento: MovimientoDinero; onCerrar: () => void }) {
+export function MovimientoDetalleModal({ movimiento: m, onCerrar }: { movimiento: MovimientoDinero; onCerrar: () => void }) {
   const [anulando, setAnulando] = useState(false);
+  if (anulando && esPorExplicar(m.tipo)) {
+    // ADR-0742: resolverla es anularla diciendo qué fue; lo que de verdad pasó se anota después, como cualquier movimiento.
+    return (
+      <AnularModal
+        titulo="Resolver la diferencia"
+        subtitulo="Se anula y queda a la vista. Después anota lo que de verdad pasó."
+        accion="Resolver"
+        ejemplo={ejemploDeResolucion(m.tipo)}
+        onCerrar={onCerrar}
+        alConfirmar={(motivo) => createClient().rpc("anular_movimiento_dinero" as never, { p_id: m.id, p_motivo: motivo } as never)}
+        exito="Resuelta: anota ahora lo que pasó"
+        que="resolver la diferencia"
+      />
+    );
+  }
   if (anulando) {
     return (
       <AnularModal
@@ -1317,8 +1358,8 @@ function MovimientoDetalleModal({ movimiento: m, onCerrar }: { movimiento: Movim
       <ListaDatos
         guia="fin-dinero.movimiento-detalle"
         filas={[
-          { dato: "De", valor: m.origenNombre ?? "El dueño" },
-          { dato: "A", valor: m.destinoNombre ?? "Sale del negocio" },
+          { dato: "De", valor: puntasDelMovimiento(m).de },
+          { dato: "A", valor: puntasDelMovimiento(m).a },
           { dato: m.tipo === "abono_tarjeta" ? "Llegó al banco" : "Monto", valor: soles(m.monto) },
           ...(m.comision > 0 ? [{ dato: "Comisión de la máquina (queda como gasto)", valor: soles(m.comision) }] : []),
           { dato: "Estado", valor: m.estimado ? <Chip tono="ambar">Estimado</Chip> : <Chip tono={m.estado === "anulado" ? "apagado" : "verde"}>{m.estado === "anulado" ? "Anulado" : "Vigente"}</Chip> },
@@ -1330,7 +1371,7 @@ function MovimientoDetalleModal({ movimiento: m, onCerrar }: { movimiento: Movim
       <div className="fin-botones">
         {m.puedeAnular && (
           <button type="button" className="btn-cayla btn-sutil" onClick={() => setAnulando(true)}>
-            Anular…
+            {esPorExplicar(m.tipo) ? "Resolver…" : "Anular…"}
           </button>
         )}
       </div>
@@ -1347,10 +1388,12 @@ function AnularModal({
   alConfirmar,
   exito,
   que,
+  ejemplo = "Ej. se registró dos veces",
 }: {
   titulo: string;
   subtitulo: string;
   accion: string;
+  ejemplo?: string;
   onCerrar: () => void;
   /** La consulta SIN ejecutar (se le agrega la firma del responsable antes de mandarla). */
   alConfirmar: (motivo: string) => Consulta;
@@ -1381,7 +1424,7 @@ function AnularModal({
   return (
     <Modal variante="hoja" titulo={titulo} subtitulo={subtitulo} onClose={onCerrar} tamano="mediana">
       <CampoFin etiqueta="Motivo" htmlFor="anular-motivo">
-        <InputFin id="anular-motivo" value={motivo} onChange={(ev) => setMotivo(ev.target.value)} placeholder="Ej. se registró dos veces" />
+        <InputFin id="anular-motivo" value={motivo} onChange={(ev) => setMotivo(ev.target.value)} placeholder={ejemplo} />
       </CampoFin>
       <ComboResponsable control={responsable} deshabilitado={guardando} />
       <AvisoNoSeDeshace className="mt-4" />

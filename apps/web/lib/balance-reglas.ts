@@ -292,6 +292,9 @@ const QUE_ES: Record<string, [string, string]> = {
   "201": ["mercaderías", "el stock × costo de cada prenda"],
   "33": ["activos fijos", "la suma de los activos fijos"],
   "421": ["facturas por pagar", "la suma de las facturas"],
+  // ADR-0742: dos cuentas, para que un faltante nunca tape un sobrante.
+  "1689": ["plata que falta por explicar", "lo anotado en Cuentas y dinero"],
+  "4698": ["plata que sobra por explicar", "lo anotado en Cuentas y dinero"],
   "122": ["adelantos de clientes", "la suma de las separaciones pendientes"],
 };
 
@@ -367,6 +370,8 @@ const NOMBRE_LINEA: Record<string, string> = {
   "105": "Tarjeta por abonar",
   "1413": "Fondos por rendir (la plata de quien compra)",
   "1419": "Faltantes que debe el personal",
+  "1689": "Plata que falta, por explicar",
+  "4698": "Plata que sobra, por explicar",
   "201": "Mercaderías",
   "211": "Productos terminados del Taller",
   "231": "Ropa en proceso en el Taller",

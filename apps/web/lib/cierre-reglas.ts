@@ -16,6 +16,8 @@ export type ClaveChequeo =
   | "planilla"
   | "sin_costo"
   | "cerrada_sin_prenda"
+  // ADR-0742: diferencias de dinero anotadas en el mes y sin resolver. Solo avisa; la base lo manda solo cuando hay.
+  | "dinero_por_explicar"
   // Los cuatro pendientes por sede: avisan hasta el corte de Finanzas (`parametros_finanzas`) y frenan el cierre desde él.
   | "envios_con_diferencia"
   | "conteos_abiertos"
@@ -233,6 +235,7 @@ const TITULOS: Record<ClaveChequeo, string> = {
   planilla: "Planilla del mes leída de Dynamic",
   sin_costo: "Prendas vendidas con su costo",
   cerrada_sin_prenda: "Ventas cerradas sin prenda",
+  dinero_por_explicar: "Sin plata por explicar",
   envios_con_diferencia: "Envíos recibidos sin faltantes por resolver",
   conteos_abiertos: "Conteos de inventario cerrados",
   sobrantes_traslado: "Prendas de más de traslados revisadas",
@@ -261,6 +264,7 @@ const NOMBRE_DE_AVISO: Record<ClaveChequeo, string> = {
   planilla: "planilla del mes sin leer de Dynamic",
   sin_costo: "prendas vendidas sin costo",
   cerrada_sin_prenda: "ventas cerradas sin prenda",
+  dinero_por_explicar: "plata sin explicar",
   envios_con_diferencia: "envíos recibidos con faltantes por resolver",
   conteos_abiertos: "conteos de inventario sin cerrar",
   sobrantes_traslado: "prendas de más de traslados sin revisar",
@@ -409,6 +413,10 @@ export function textoChequeo(c: Chequeo, mes: string, u?: UnidadDeFrase | null):
       if (c.ok) return { titulo, detalle: "CAYLA ya tiene sus saldos de arranque" };
       return { titulo, detalle: "Sin saldos de arranque no hay Balance. Puedes cerrar igual, pero el mes queda sin esa comprobación" };
     }
+    case "dinero_por_explicar": {
+      const n = numero(d.n);
+      return { titulo, detalle: c.ok ? "Nada quedó por explicar" : `${plural(n, "diferencia", "diferencias")} por ${soles(numero(d.monto))} sin explicar${sede}. Para resolverlas con ${m} cerrado habrá que reabrirlo` };
+    }
     case "sobrantes_traslado": {
       if (c.ok) return { titulo, detalle: "Ninguna prenda de más de un traslado espera revisión" };
       const n = numero(d.n);
@@ -486,6 +494,8 @@ export function enlaceChequeo(c: Chequeo, u: Pick<Unidad, "alcance" | "ubicacion
       return `/finanzas/gastos?tab=fijos&mes=${mes}&ver=${ver}`;
     case "conciliacion":
       return "/finanzas/dinero/conciliacion";
+    case "dinero_por_explicar":
+      return "/finanzas/dinero";
     case "sire": {
       // Compras ya se comparó y no hay nada que resolver: lo único que falta es la pestaña de ventas.
       const soloFaltaVentas = c.datos.subida === true && c.datos.ventas_subida === false && numero(c.datos.por_mirar) === 0;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AlertaPos, ConciliacionCuenta, LineaConciliacion, LotePendiente } from "./cuentas-dinero-reglas";
-import { cabeceraDeBancos, coincidenciasConBanco, textoMarcarRevisadas, deudaDeMaquinas, tieneExtracto, avanceDeLineas, bancosParaCuadrar, camposDeAnotarSaldo, estadoDeBanco, estadoPar, filtrarLineas, inicialesDeBanco, textoUltimaVez, hastaDeLaUrl, respuestaCuadre, textoBancoContraSistema, textoDespuesDeAnotar, textoLadoBanco, textoPeriodo, textoQueSaldoAnotar } from "./cuadrar-reglas";
+import { cabeceraDeBancos, coincidenciasConBanco, textoMarcarRevisadas, deudaDeMaquinas, tieneExtracto, avanceDeLineas, bancosParaCuadrar, camposDeAnotarSaldo, estadoDeBanco, estadoPar, filtrarLineas, inicialesDeBanco, textoUltimaVez, hastaDeLaUrl, respuestaCuadre, textoBancoContraSistema, textoDespuesDeAnotar, textoLadoBanco, textoPeriodo, textoQueSaldoAnotar, textoSinExplicar } from "./cuadrar-reglas";
+import { soles } from "./compras-reglas";
 import { sePuedeConfirmar } from "./guia-campos";
 import { leerMontoPlata } from "./monto-plata-reglas";
 
@@ -59,6 +60,15 @@ describe("bancosParaCuadrar", () => {
   const c = (id: string, nombre: string, tipo: ConciliacionCuenta["tipo"], pendientes = 0): ConciliacionCuenta => ({ id, nombre, tipo, saldoHoy: 0, ultimaFecha: null, ultimoSaldoBanco: null, ultimaDiferencia: null, pendientes });
   it("los bancos primero y por nombre", () => {
     expect(bancosParaCuadrar([c("pos", "Por depositar Izipay", "por_abonar", 2), c("ibk", "Interbank", "banco", 4), c("bcp", "BCP", "banco", 1)]).map((x) => x.id)).toEqual(["bcp", "ibk", "pos"]);
+  });
+});
+
+describe("textoSinExplicar (ADR-0742)", () => {
+  it("dice lo que falta, lo que sobra o los dos, y calla si no hay nada", () => {
+    expect(textoSinExplicar({ falta: 0, sobra: 0 })).toBeNull();
+    expect(textoSinExplicar({ falta: 40, sobra: 0 })).toBe(`Falta ${soles(40)} por explicar`);
+    expect(textoSinExplicar({ falta: 0, sobra: 15 })).toBe(`Sobra ${soles(15)} por explicar`);
+    expect(textoSinExplicar({ falta: 40, sobra: 15 })).toBe(`Falta ${soles(40)} y sobra ${soles(15)} por explicar`);
   });
 });
 

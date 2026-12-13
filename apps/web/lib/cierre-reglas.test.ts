@@ -412,7 +412,7 @@ describe("el aviso del modal «Cerrar el mes»: dice lo que FALTA, no el estado 
     cajas: true, egresos: true, regularizar: true, fijos: true, conciliacion: true, planilla: true, sin_costo: true,
     cerrada_sin_prenda: true, envios_con_diferencia: true, conteos_abiertos: true, sobrantes_traslado: true,
     facturas_sin_recibir: true, envios_abiertos: true, comprobantes_sin_aceptar: true, papeles_por_completar: true, gastos_por_revisar: true, arranque: true,
-    diario: true, huella: true, sire: true,
+    diario: true, huella: true, sire: true, dinero_por_explicar: true,
   };
   it("octubre: cuatro pendientes avisan y el modal los nombra por lo que falta", () => {
     const avisos = ["envios_con_diferencia", "conteos_abiertos", "sobrantes_traslado", "facturas_sin_recibir"].map((c) => ch(c, false, {}, false));

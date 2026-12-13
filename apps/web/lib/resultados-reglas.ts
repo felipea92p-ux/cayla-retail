@@ -493,6 +493,8 @@ export const TEXTO_REGLA: Record<string, string> = {
   comision_estimada: "Comisión estimada de lo cobrado con la máquina, que sale al depositar",
   pago_tarjeta: "Pagos de la tarjeta de crédito",
   entre_cuentas: "Pasos entre cuentas",
+  faltante_por_explicar: "Plata que falta, por explicar",
+  sobrante_por_explicar: "Plata que sobra, por explicar",
 };
 
 /** Las tablas de las que sale cada concepto (lo que el spike llama «De dónde sale»). */
