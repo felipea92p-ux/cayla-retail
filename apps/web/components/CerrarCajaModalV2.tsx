@@ -24,6 +24,8 @@ import {
   leerMonto,
   motivoTrasladoInvalido,
   REGLA_BILLETES,
+  leerQueda,
+  trasladoParaDejar,
   type DestinoTraslado,
 } from "@/lib/caja-cierre-reglas";
 import { dejaMenosDelFondo, trasladoParaDejarFondo } from "@/lib/configuracion-reglas";
@@ -96,6 +98,8 @@ export function CerrarCajaModalV2({
   // Lo que se teclea en cada billete: a `billetes` solo le llega una cantidad, porque la suma lee con `parseInt` («2,5» sería 2, y «-5», -5).
   const escrita = useCantidadEscrita(REGLA_BILLETES);
   const [trasladoTexto, setTrasladoTexto] = useState("");
+  // «Queda en el cajón» también se escribe (Felipe 2026-12-12, TRU): lo escrito decide el traslado. `null` = se muestra lo calculado.
+  const [quedaTexto, setQuedaTexto] = useState<string | null>(null);
   // El valor elegido puede llevar a qué aliada va el efectivo (`claudia:<id>`, ADR-0683); `destinoBase` es el de `cerrar_caja`.
   const [destino, setDestino] = useState<string>("caja_fuerte");
   const destinoBase = destinoParaLaBase(destino).destino as DestinoTraslado;
@@ -601,6 +605,7 @@ export function CerrarCajaModalV2({
                 value={trasladoTexto}
                 onChange={(e) => {
                   setTrasladoTexto(e.target.value);
+                  setQuedaTexto(null);
                   setPideConfirmar(false);
                 }}
                 className="font-display self-stretch py-0 text-2xl tabular-nums"
@@ -646,13 +651,40 @@ export function CerrarCajaModalV2({
             </div>
           )}
           <div /* unificar-fijo: la cifra de lo que queda en el cajón, no un aviso */ className="flex items-center justify-between gap-3 rounded-xl border border-ambar/35 bg-ambar/10 px-3.5 py-2.5">
-            <span className="label-cayla text-xs leading-snug text-ambar-profundo">
+            <label /* unificar-fijo: la etiqueta de la cifra ámbar del cajón, que se escribe en el mismo renglón */ htmlFor="queda-monto" className="label-cayla text-xs leading-snug text-ambar-profundo">
               Queda en el cajón
               <br />
               para el próximo turno
-            </span>
-            <span className={`font-display text-2xl tabular-nums ${fondo < 0 ? "text-rojo" : dejaMenos ? "text-ambar-profundo" : "text-tinta"}`}>{money(fondo)}</span>
+            </label>
+            <div /* unificar-fijo: el monto del cajón, a la derecha de su etiqueta dentro de la cifra ámbar, como el de «¿Cuánto vas a trasladar?» */ className="caja-cayla caja-campo w-40 shrink-0">
+              <span aria-hidden className="font-display text-base leading-none text-tinta/55">S/</span>
+              <input /* unificar-fijo: el monto del cajón, igual al de «¿Cuánto vas a trasladar?», dentro de la cifra ámbar */
+                id="queda-monto"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                value={quedaTexto ?? fondo.toFixed(2)}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => {
+                  const texto = e.target.value;
+                  setQuedaTexto(texto);
+                  setPideConfirmar(false);
+                  const traslado = contado === null ? null : trasladoParaDejar(contado, texto);
+                  if (traslado !== null) setTrasladoTexto(traslado > 0 ? traslado.toFixed(2) : "");
+                }}
+                onBlur={() => {
+                  // Lo que no se entiende no se queda escrito: vuelve a verse lo que de verdad queda.
+                  if (quedaTexto !== null && (contado === null || trasladoParaDejar(contado, quedaTexto) === null)) setQuedaTexto(null);
+                }}
+                className={`font-display self-stretch py-0 text-right text-2xl tabular-nums ${fondo < 0 ? "text-rojo" : dejaMenos ? "text-ambar-profundo" : "text-tinta"}`}
+              />
+            </div>
           </div>
+          {quedaTexto !== null && contado !== null && (leerQueda(quedaTexto) ?? 0) > contado + 0.001 && (
+            <Aviso tono="atencion" chico>
+              No puede quedar más de lo que contaste ({money(contado)}).
+            </Aviso>
+          )}
           {pideConfirmar && dejaMenos && fondoPedido && (
             <div data-sin-cascada>
               <Aviso tono="atencion" titulo={<>Vas a dejar {money(fondo)} y hoy se pide {money(fondoPedido.monto)}.</>}>
@@ -663,6 +695,7 @@ export function CerrarCajaModalV2({
                   className={botonCancelar}
                   onClick={() => {
                     setTrasladoTexto(trasladoParaDejarFondo(contado ?? 0, fondoPedido.monto).toFixed(2));
+                    setQuedaTexto(null);
                     setPideConfirmar(false);
                   }}
                 >
