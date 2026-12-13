@@ -141,11 +141,12 @@ export type ClaveSinResponsable = keyof typeof ACCIONES_SIN_RESPONSABLE;
 export const ENCABEZADO_OMITIDO = "x-responsable-omitido";
 
 /** Firma de una acción soltada del combo: no lleva persona ni tienda, solo cuál acción es. */
-export type FirmaOmitida = { omitida: ClaveSinResponsable };
+export type FirmaOmitida = { omitida: ClaveSinResponsable; porCuentaDe?: string };
 
 /** `firmar(consulta, firmaOmitida("conteo_cerrar"))` — la acción sale sin responsable, con su clave. */
-export function firmaOmitida(clave: ClaveSinResponsable): FirmaOmitida {
-  return { omitida: clave };
+export function firmaOmitida(clave: ClaveSinResponsable, porCuentaDe?: string | null): FirmaOmitida {
+  // `porCuentaDe`: un Propietario anotando por otra persona (ADR-0741); solo lo pasan las hojas de Mis compras.
+  return porCuentaDe ? { omitida: clave, porCuentaDe } : { omitida: clave };
 }
 
 /** Lo mismo para un `fetch` a una ruta `/api/*` (que reenvía los encabezados a la base). */

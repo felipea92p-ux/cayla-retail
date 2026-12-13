@@ -112,6 +112,19 @@ describe("leerMiPlata: lo que tiene para comprar es su fondo más lo por confirm
     expect(fila.envio).toEqual({ texto: "Falta mandar a Tienda Trujillo", corto: "Falta mandar a TRU", tono: "ambar" });
   });
 
+  it("ADR-0741: la fila que anotó otra persona lo dice, en la lista y en su hoja", () => {
+    const p = leerMiPlata({
+      persona: true, saldo: 0, por_confirmar: 0, compras_por_completar: 0, gastos_por_completar: 0, compras: [],
+      anotada: [{ id: "a", medio: "efectivo", monto: 50, estado: "confirmada", monto_confirmado: 50, fecha: "2026-10-22", creado_en: "y", con_foto: false }],
+    });
+    const todas = (m: ReturnType<typeof movimientosDeLaCompradora>) => [...m.actuales, ...m.antes][0]!;
+    const sin = todas(movimientosDeLaCompradora(p!));
+    const con = todas(movimientosDeLaCompradora(p!, new Map(), new Map(), new Map([["a", "Felipe Alvarez"]])));
+    expect(sin.partes).toEqual([]);
+    expect(con.partes).toEqual(["Lo anotó Felipe"]);
+    expect(con.detalle).toBe(`${sin.detalle}, lo anotó Felipe`);
+  });
+
   it("un fondo en negativo (pagó de su bolsillo) resta: tiene lo que queda de verdad", () => {
     expect(leerMiPlata({ persona: true, saldo: -40, por_confirmar: 100, anotada: [] })?.tiene).toBe(60);
   });
@@ -161,6 +174,10 @@ describe("«Ya tenía plata» solo la primera vez", () => {
 
   it("si ya no puede, elegirla no cuenta como hecho (la base la rechazaría)", () => {
     expect(camposAnotar({ medio: "ya_tenia", monto: "100" }, false, PERSONA)[0].hecho).toBe(false);
+    // Anotando por otra persona (ADR-0741) el origen es obligatorio; en lo propio no se pide.
+    expect(camposAnotar({ medio: "efectivo", monto: "100", pideOrigen: true }, false, PERSONA).find((c) => c.id === "origen")?.hecho).toBe(false);
+    expect(camposAnotar({ medio: "efectivo", monto: "100", pideOrigen: true, origen: "c1" }, false, PERSONA).find((c) => c.id === "origen")?.hecho).toBe(true);
+    expect(camposAnotar({ medio: "efectivo", monto: "100" }, false, PERSONA).some((c) => c.id === "origen")).toBe(false);
     expect(camposAnotar({ medio: "ya_tenia", monto: "100" }, true, PERSONA)[0].hecho).toBe(true);
     // La plata que te dan llega hasta S/ 1 000 000 (la base); más, se dice en el campo.
     expect(camposAnotar({ medio: "efectivo", monto: "1000000" }, false, PERSONA).find((c) => c.id === "monto")?.hecho).toBe(true);

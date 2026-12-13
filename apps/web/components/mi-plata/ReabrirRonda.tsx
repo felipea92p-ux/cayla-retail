@@ -6,6 +6,7 @@ import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
 import { avisar } from "@/components/ui/Avisos";
 import { firmaOmitida } from "@/lib/responsable-omitido";
+import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { reabrirRonda } from "@/lib/mi-plata-acciones";
 import { puedeReabrirLaRonda, type RondaCerrada } from "@/lib/mi-plata-reglas";
@@ -18,6 +19,7 @@ import { puedeReabrirLaRonda, type RondaCerrada } from "@/lib/mi-plata-reglas";
 // que muestra la ronda que se reabre, así que el botón está junto a ella y no en «¿Sales a comprar?». Sin ronda que se pueda reabrir no dibuja nada.
 export function ReabrirRonda({ ultimaCerrada }: { ultimaCerrada: RondaCerrada | null }) {
   const router = useRouter();
+  const por = usePorOtra();
   const [reabriendo, setReabriendo] = useState(false);
   const [rechazo, setRechazo] = useState<{ titulo: string; texto: string; tono: "error" | "atencion" } | null>(null);
 
@@ -27,7 +29,7 @@ export function ReabrirRonda({ ultimaCerrada }: { ultimaCerrada: RondaCerrada | 
     if (reabriendo) return;
     setRechazo(null);
     setReabriendo(true);
-    const { error } = await reabrirRonda(firmaOmitida("compra_ronda_reabrir"));
+    const { error } = await reabrirRonda(firmaOmitida("compra_ronda_reabrir", por?.personaId));
     setReabriendo(false);
     if (error) {
       return setRechazo(

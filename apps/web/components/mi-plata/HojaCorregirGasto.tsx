@@ -12,6 +12,8 @@ import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { CamposDelGasto } from "./CamposDelGasto";
 import { subirFotoGasto } from "@/lib/mi-plata-acciones";
 import { cargarGastoParaCorregir, corregirGasto } from "@/lib/corregir-gasto-acciones";
+import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
+import { usePorOtra } from "./PorOtra";
 import {
   argumentosParaCorregir,
   borradorDelGasto,
@@ -38,6 +40,7 @@ type Rechazo = { titulo: string; texto: string; tono: "error" | "atencion" };
 export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: string; onClose: () => void; volverA?: RefObject<HTMLElement | null> }) {
   const router = useRouter();
   const [lote] = useState(() => crypto.randomUUID());
+  const por = usePorOtra();
   // `undefined`: leyendo; `null`: no se pudo leer.
   const [gasto, setGasto] = useState<GastoParaCorregir | null | undefined>(undefined);
   const [errorDeLectura, setErrorDeLectura] = useState<string | null>(null);
@@ -51,7 +54,7 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
 
   useEffect(() => {
     let vigente = true;
-    void cargarGastoParaCorregir(gastoId).then(({ gasto: g, error }) => {
+    void cargarGastoParaCorregir(gastoId, por?.personaId).then(({ gasto: g, error }) => {
       if (!vigente) return;
       if (error) setErrorDeLectura(traducirError(error, "leer el gasto", { lectura: true }));
       setGasto(g);
@@ -65,7 +68,7 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
     return () => {
       vigente = false;
     };
-  }, [gastoId]);
+  }, [gastoId, por?.personaId]);
 
   const sePuede = gasto?.sePuede === true;
   const guia = useGuiaCampos(camposGasto({ concepto, nota, monto, conFoto: archivo !== null || gasto?.conFoto === true }));
@@ -105,7 +108,7 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
         ruta = r.ruta;
       }
     }
-    const { error } = await corregirGasto(argumentosParaCorregir(gasto, borrador, lote, ruta));
+    const { error } = await corregirGasto(argumentosParaCorregir(gasto, borrador, lote, ruta), por?.personaId);
     setGuardando(false);
     if (error) {
       return setRechazo(
@@ -123,7 +126,7 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
   return (
     <Modal
       titulo="Corregir este gasto"
-      subtitulo="Cambia solo lo que está mal. Lo demás se queda como lo anotaste."
+      subtitulo={quedaComoDe(por) ?? "Cambia solo lo que está mal. Lo demás se queda como lo anotaste."}
       onClose={onClose}
       variante="hoja"
       // En PC la hoja lleva dos columnas, como «Gasté en otra cosa»: el celular y la tablet, la hoja angosta de siempre.

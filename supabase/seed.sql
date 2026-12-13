@@ -660,4 +660,9 @@ alter table retail.etiquetas enable trigger etiquetas_estado_biut;
 -- después de crearla.
 update retail.etiquetas set estilo = 'urgencia' where nombre = 'Para liquidar';
 
+-- ADR-0741: el primer Propietario de prueba. La migración lo siembra en producción; aquí corre antes de que existan las personas.
+insert into retail.propietarios (persona_id, agregado_por)
+select p.id, p.id from public.personas p where p.auth_user_id = '22222222-2222-4222-8222-000000000001'
+on conflict do nothing;
+
 commit;
