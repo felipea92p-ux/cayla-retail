@@ -660,9 +660,16 @@ alter table retail.etiquetas enable trigger etiquetas_estado_biut;
 -- después de crearla.
 update retail.etiquetas set estilo = 'urgencia' where nombre = 'Para liquidar';
 
--- ADR-0741: el primer Propietario de prueba. La migración lo siembra en producción; aquí corre antes de que existan las personas.
-insert into retail.propietarios (persona_id, agregado_por)
-select p.id, p.id from public.personas p where p.auth_user_id = '22222222-2222-4222-8222-000000000001'
-on conflict do nothing;
+-- ADR-0741: el primer Propietario de prueba. En una base nueva la migración corre antes de que existan las personas, así que se
+-- siembra aquí. El CI de un PR hace lo contrario (aplica las migraciones nuevas DESPUÉS de esta semilla): ahí la tabla todavía no
+-- existe y la siembra la hace la propia migración.
+do $$
+begin
+  if to_regclass('retail.propietarios') is not null then
+    insert into retail.propietarios (persona_id, agregado_por)
+    select p.id, p.id from public.personas p where p.auth_user_id = '22222222-2222-4222-8222-000000000001'
+    on conflict do nothing;
+  end if;
+end $$;
 
 commit;
