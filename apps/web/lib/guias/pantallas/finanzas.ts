@@ -690,7 +690,7 @@ export const GUIA_FIN_CUENTAS: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "fin-dinero.registrar" }],
       titulo: "Qué pasó con la plata",
-      texto: "Eliges qué fue: un depósito al banco, el abono de la tarjeta, el pago de la tarjeta de crédito, un paso entre cuentas o plata que el dueño pone o saca. Si no eres líder, solo ves el depósito. Según lo que elijas, cambian los campos.",
+      texto: "Eliges qué fue: un depósito al banco, el abono de la tarjeta, el pago de la tarjeta de crédito, un paso entre cuentas o plata que el dueño pone o saca. Al final, para cuando falta o sobra plata y no sabes por qué: queda «por explicar». Si no eres líder, solo ves el depósito. Según lo que elijas, cambian los campos.",
     },
     {
       id: "mov-cuentas",
@@ -778,7 +778,7 @@ export const GUIA_FIN_CUENTAS: Guia = {
       id: "atencion",
       ancla: "fin-dinero.atencion",
       titulo: "Pide tu atención",
-      texto: "Lo que conviene revisar hoy, lo más grave primero: un saldo negativo, una máquina que no depositó, un banco sin conciliar, una caja fuerte sin llevar al banco, un cierre donde faltó plata, la planilla por registrar. Cada aviso trae el botón de lo que hay que hacer; el registro abre la hoja de siempre.",
+      texto: "Lo que conviene revisar hoy, lo más grave primero: un saldo negativo, una máquina que no depositó, un banco sin conciliar, una caja fuerte sin llevar al banco, un cierre donde faltó plata, la planilla por registrar, plata por explicar. Cada aviso trae el botón de lo que hay que hacer.",
     },
     {
       id: "dueno",
@@ -1154,6 +1154,13 @@ export const GUIA_FIN_CONCILIACION: Guia = {
       opcional: true,
       titulo: "El saldo del banco",
       texto: "Junto a lo que suma el sistema, escribes el saldo que muestra el banco y la fecha. Con «Anotar» el sistema lo compara con el suyo y dice si coinciden o cuánto es la diferencia. En la demo no anotamos nada.",
+    },
+    {
+      id: "por-explicar",
+      ancla: "fin-conciliacion.por-explicar",
+      opcional: true,
+      titulo: "Si no sabes qué fue",
+      texto: "Cuando ya buscaste la diferencia y no aparece, «Dejar por explicar» la anota con su fecha y lo que viste: el saldo vuelve a cuadrar y queda pendiente, sin pasar por gasto ni por aporte. Cuando sepas qué fue, la anulas y registras lo que pasó. En la demo no se anota nada.",
     },
     {
       id: "historial",

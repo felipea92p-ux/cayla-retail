@@ -87,4 +87,12 @@ describe("cajasSinDepositar", () => {
     // Control: la misma lista declarada entera no inventa días para la caja sin depósitos.
     expect(cajasSinDepositar(CUENTAS, { movimientos: recortada.movimientos, leidoDesde: null }, HOY, null)).toEqual([]);
   });
+  it("cada diferencia por explicar avisa con su motivo y lleva a Dónde está; solo al líder, que es quien la resuelve (ADR-0742)", () => {
+    const porExplicar = [{ id: "m1", tipo: "faltante_por_explicar" as const, cuentaId: "bcp", cuentaNombre: "BCP", monto: 38.42, fecha: "2026-10-12", motivo: "No cuadra" }];
+    const [p] = pendientesDeDinero({ ...BASE, porExplicar }, HOY, "sede=tru");
+    expect(p).toMatchObject({ id: "dinero.por-explicar.m1", estado: "avisa", verbo: "Resolver", href: "/finanzas/dinero?sede=tru" });
+    expect(plano(p!.titulo)).toBe("Falta S/ 38.42 en BCP, por explicar");
+    expect(p!.detalle).toContain("«No cuadra»");
+    expect(pendientesDeDinero({ ...BASE, porExplicar, esLider: false }, HOY, "")).toEqual([]);
+  });
 });

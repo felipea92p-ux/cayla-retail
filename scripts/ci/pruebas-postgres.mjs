@@ -312,6 +312,7 @@ export const PRUEBAS = [
   // hallazgos de /chaos del 2026-10-16): una fecha anterior al inicio de Finanzas se rechaza como un gasto; el líder ve la planilla,
   // SUNAT y lo entre bancos mirando cualquier tienda; la colaboradora, solo lo suyo; pegar dos veces y las anclas vecinas. ROLLBACK.
   "pruebas:movimientos-dinero-inicio-y-empresa",
+  "pruebas:dinero-por-explicar",
 
   "pruebas:registrar-cambio",
   "pruebas:registrar-cambio-varias",
