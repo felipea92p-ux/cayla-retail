@@ -651,14 +651,14 @@ export function CerrarCajaModalV2({
             </div>
           )}
           <div /* unificar-fijo: la cifra de lo que queda en el cajón, no un aviso */ className="flex items-center justify-between gap-3 rounded-xl border border-ambar/35 bg-ambar/10 px-3.5 py-2.5">
-            <label htmlFor="queda-monto" className="label-cayla text-xs leading-snug text-ambar-profundo">
+            <label /* unificar-fijo: la etiqueta de la cifra ámbar del cajón, que se escribe en el mismo renglón */ htmlFor="queda-monto" className="label-cayla text-xs leading-snug text-ambar-profundo">
               Queda en el cajón
               <br />
               para el próximo turno
             </label>
-            <div className="caja-cayla caja-campo w-40 shrink-0">
+            <div /* unificar-fijo: el monto del cajón, a la derecha de su etiqueta dentro de la cifra ámbar, como el de «¿Cuánto vas a trasladar?» */ className="caja-cayla caja-campo w-40 shrink-0">
               <span aria-hidden className="font-display text-base leading-none text-tinta/55">S/</span>
-              <input
+              <input /* unificar-fijo: el monto del cajón, igual al de «¿Cuánto vas a trasladar?», dentro de la cifra ámbar */
                 id="queda-monto"
                 inputMode="decimal"
                 autoComplete="off"

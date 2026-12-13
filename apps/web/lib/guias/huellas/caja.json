@@ -2,7 +2,7 @@
   "guia": "caja",
   "ruta": "/caja",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 123,
+  "total": 124,
   "controles": {
     "components/BarraCierreCaja.tsx": [
       "button «Cerrar caja»",
@@ -42,6 +42,7 @@
       "CampoSelect «¿A dónde va?»",
       "CampoSelect «¿A qué banco?»",
       "CampoTexto «{destinoElegido.referencia}»",
+      "input «0.00» #3",
       "button «Volver y dejar»",
       "button «Cerrar igual»",
       "ComboResponsable «{responsable}»",
