@@ -1649,6 +1649,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   (`components/mi-plata/PorDefinir.tsx`, en `/compras/fondos` y `/compras/mi-plata`) leen `fn_compras_por_definir` (`lib/por-definir.ts`) y guardan con
   `definir_prenda_de_compra` (firma `compra_definir`); reglas puras en `lib/por-definir-reglas.ts`. «Te toca» suma `porDefinir` (`lib/inicio.ts` →
   `lib/inicio-avisos.ts`). En Recibir la línea llega con `CATEGORIA_POR_DEFINIR` (`lib/recepcion-envio-reglas.ts`) y se define con `corregir_linea_al_contar`.
+  **Anotar por otra persona (ADR-0741, migración `20261213182000`, todavía NO en producción):** un Propietario elige a alguien en el encabezado de
+  `/compras/mi-plata` (`components/mi-plata/PorOtra.tsx`; `lib/por-otra-persona.ts` → `fn_por_quien_anotar`, `fn_anotaciones_por_otra_persona`; cookie de 2 h,
+  `lib/por-otra-persona-reglas.ts`) y las cinco pantallas de Mis compras leen y guardan con el encabezado `x-por-cuenta-de` (`firmaOmitida(clave, personaId)`).
+  La base lo honra solo en `retail.funciones_por_otra_persona` (`fn_por_cuenta_de`); la plata entra ya confirmada con `anotar_plata_por_otra_persona`. La lista
+  de Propietarios: `components/colaboradores/Propietarios.tsx` → `lib/propietarios.ts` (`fn_propietarios`, `agregar_propietario`, `quitar_propietario`).
 - ~~**Notas de crédito**~~ (retirada el 2026-10-22, ADR-0480: la pantalla, sus modales y `lib/notas-credito*.ts` se borraron;
   `/compras/notas-credito` redirige a `/compras`; las tablas y RPC de abajo siguen en la base). Lo que era (2026-09-19, ADR-0142): `/compras/notas-credito` (quien tiene Notas de crédito: ADR-0161 y ADR-0387; nació solo del líder) → `lib/notas-credito.ts`
   (lectura) + `lib/notas-credito-reglas.ts` (puro: urgencia a 14 días, FIFO para deducir «Aplicada», las tres

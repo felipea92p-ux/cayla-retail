@@ -34,14 +34,14 @@ export type DatosCompraRapida = {
   falla: string | null;
 };
 
-export async function getDatosCompraRapida(): Promise<DatosCompraRapida> {
+export async function getDatosCompraRapida(porCuentaDe: string | null = null): Promise<DatosCompraRapida> {
   const supabase = await createClient();
   const [p, c, m, tiendas, plata, f, vinculos] = await Promise.all([
     supabase.rpc(RPC_PROVEEDORES_PARA_COMPRAR as never) as unknown as Respuesta,
     supabase.from("categorias").select("id, nombre, prefijo, familia").eq("activo", true).order("nombre"),
     supabase.from("marcas").select("id, nombre").eq("activo", true).order("nombre"),
     getDestinosOrden(),
-    getMiPlata(),
+    getMiPlata(porCuentaDe),
     // Qué familias admiten precio de venta 0 (bolsas, cajas, empaque: fuera de los motores, ADR-0377/0384). Una ayuda: si no carga, ninguna lo admite
     // (lo mismo que la base sin dato) y la pantalla sigue.
     supabase.from("familias").select("codigo, entra_a_motores"),

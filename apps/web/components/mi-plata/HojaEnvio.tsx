@@ -19,6 +19,8 @@ import {
 } from "@/lib/mis-envios-reglas";
 import { sePuedeAnularEnvio } from "@/lib/envio-orden-reglas";
 import { AnularEnvioModal } from "@/components/ordenes-compra/AnularEnvioModal";
+import { useAnotadoPor } from "./PorOtra";
+import { primerNombreDe } from "@/lib/por-otra-persona-reglas";
 import { AccionesDelCodigo, CodigoDeEnvio } from "./CodigoDeEnvio";
 
 // Mis envíos ▸ un envío (maqueta docs/maquetas/mis-compras-envios-2026-10/): el mismo detalle para cualquier ronda. El código grande
@@ -32,6 +34,7 @@ import { AccionesDelCodigo, CodigoDeEnvio } from "./CodigoDeEnvio";
 export function HojaEnvio({ e, hoy, onClose, volverA }: { e: EnvioMio; hoy?: string; onClose: () => void; volverA: RefObject<HTMLElement | null> }) {
   const enCelular = useEnCelular();
   const [anulando, setAnulando] = useState(false);
+  const anotadoPor = useAnotadoPor(e.id);
   // El botón que abrió «Anular»: al cancelar, el foco vuelve a él (`Boton` no pasa su ref).
   const botonAnular = useRef<HTMLElement | null>(null);
   const estado = ESTADO_ENVIO[e.estado];
@@ -40,6 +43,7 @@ export function HojaEnvio({ e, hoy, onClose, volverA }: { e: EnvioMio; hoy?: str
     ["Prendas", String(e.prendas)],
     ["Fardos", String(e.fardos)],
     ["Ronda", textoDeRondaDelEnvio(e)],
+    ...(anotadoPor ? ([["Lo anotó", primerNombreDe(anotadoPor)]] as [string, string][]) : []),
   ];
   const cuerpo = (
       <div className="space-y-4">

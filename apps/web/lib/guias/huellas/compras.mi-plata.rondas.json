@@ -2,7 +2,7 @@
   "guia": "compras.mi-plata.rondas",
   "ruta": "/compras/mi-plata/rondas",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 45,
+  "total": 49,
   "controles": {
     "app/(app)/compras/mi-plata/rondas/page.tsx": [
       "Volver «/compras/mi-plata»"
@@ -63,6 +63,12 @@
       "BotonVerMas «{`Ver ${historial.length}»",
       "BotonVerMas «{`Ver ${guardadas.length}»",
       "BotonVerMas «{`Ver ${masRondas.length}»"
+    ],
+    "components/mi-plata/PorOtra.tsx": [
+      "Boton «Volver a»",
+      "Boton «Seguir con lo mío»",
+      "Boton «Salir»",
+      "ComboBuscable «{elegida?.personaId ?? \"\"}»"
     ],
     "components/mi-plata/TablaDeLaRonda.tsx": [
       "button «{horaDeMovimiento(m) ?? \"—\"}»"

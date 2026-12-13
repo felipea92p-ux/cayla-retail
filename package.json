@@ -103,6 +103,7 @@
     "pruebas:mercaderia-pagada-balance": "node scripts/pruebas/mercaderia_pagada_balance.mjs",
     "pruebas:cierre-papeles-con-monto": "node scripts/pruebas/cierre_papeles_con_monto.mjs",
     "pruebas:compras-pagadas-hacia": "node scripts/pruebas/compras_pagadas_hacia.mjs",
+    "pruebas:propietarios": "node scripts/pruebas/propietarios.mjs",
     "pruebas:unir-recepcion-con-compra": "node scripts/pruebas/unir_recepcion_con_compra.mjs",
     "pruebas:compra-sin-marca-pasa-al-libro": "node scripts/pruebas/compra_sin_marca_pasa_al_libro.mjs",
     "pruebas:compras-por-bolsa-apuntar": "node scripts/pruebas/compras_por_bolsa_apuntar.mjs",

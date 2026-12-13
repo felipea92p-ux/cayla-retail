@@ -2,7 +2,7 @@
   "guia": "compras.mi-plata.envios",
   "ruta": "/compras/mi-plata/envios",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 18,
+  "total": 22,
   "controles": {
     "app/(app)/compras/mi-plata/envios/page.tsx": [
       "Volver «/compras/mi-plata»"
@@ -27,6 +27,12 @@
       "Pestanas «→(c) => setAlcance(c as Alcance)»",
       "button «{f.nombre}»",
       "button «{r.rondaId ? `Ronda ${r.texto}»"
+    ],
+    "components/mi-plata/PorOtra.tsx": [
+      "Boton «Volver a»",
+      "Boton «Seguir con lo mío»",
+      "Boton «Salir»",
+      "ComboBuscable «{elegida?.personaId ?? \"\"}»"
     ],
     "components/mi-plata/TablaEnvios.tsx": [
       "button «{e.numero}»"

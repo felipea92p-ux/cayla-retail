@@ -19,10 +19,10 @@ import {
 export type { ErrorDeBase };
 
 /** La compra con sus prendas, tal como está hoy. `compra: null` y sin error = la base respondió algo que no se entiende. */
-export async function cargarCompraParaCorregir(papelId: string): Promise<{ compra: CompraParaCorregir | null; error: ErrorDeBase }> {
+export async function cargarCompraParaCorregir(papelId: string, porCuentaDe?: string | null): Promise<{ compra: CompraParaCorregir | null; error: ErrorDeBase }> {
   const { data, error } = (await firmar(
     createClient().rpc(RPC_COMPRA_PARA_CORREGIR as never, { p_papel_id: papelId } as never),
-    firmaOmitida("compra_corregir"),
+    firmaOmitida("compra_corregir", porCuentaDe),
   )) as unknown as { data: unknown; error: ErrorDeBase };
   if (error) return { compra: null, error };
   return { compra: leerCompraParaCorregir(data), error: null };
@@ -31,8 +31,9 @@ export async function cargarCompraParaCorregir(papelId: string): Promise<{ compr
 export async function corregirCompra(
   // `p_papel`: el papel y el pago escritos a mano; sin él, la cuenta automática (el papel acompaña a las prendas).
   args: { p_papel_id: string; p_lote: string; p_cambios: Record<string, unknown>[]; p_papel?: { monto: number; pagado: number; medio_pago: string | null } },
+  porCuentaDe?: string | null,
 ): Promise<{ error: ErrorDeBase }> {
-  const { error } = await firmar(createClient().rpc(RPC_CORREGIR_COMPRA as never, args as never), firmaOmitida("compra_corregir"));
+  const { error } = await firmar(createClient().rpc(RPC_CORREGIR_COMPRA as never, args as never), firmaOmitida("compra_corregir", porCuentaDe));
   return { error: error ?? null };
 }
 

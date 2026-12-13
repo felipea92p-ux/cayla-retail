@@ -12,6 +12,8 @@ import { PasoCantidad } from "@/components/ui/PasoCantidad";
 import { Vacio } from "@/components/ui/Vacio";
 import { avisar } from "@/components/ui/Avisos";
 import { firmaOmitida } from "@/lib/responsable-omitido";
+import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
+import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { mandarATienda } from "@/lib/mi-plata-acciones";
 import { resumenDelEnvioSalido, type EnvioSalido } from "@/lib/mis-envios-reglas";
@@ -123,6 +125,7 @@ type Rechazo = { tienda: string; titulo: string; texto: string; tono: "error" | 
 
 function MandarModal({ porMandar: delServidor, onClose, volverA }: { porMandar: PorMandar[]; onClose: () => void; volverA: RefObject<HTMLElement | null> }) {
   const router = useRouter();
+  const por = usePorOtra();
   // Las tiendas que ya salieron desde esta hoja, con cuántas prendas salieron. La lista del servidor sigue vieja hasta que llega el refresco:
   // sin esto, «Mandar a la siguiente tienda» volvía a ofrecer la que acababa de salir y, al tocarla, con su marca ya borrada, la base respondía
   // «No salió» (auditoría 2026-11-12). Se esconde solo mientras el servidor la muestre IGUAL: si después llega otra compra para esa tienda, sus
@@ -142,7 +145,7 @@ function MandarModal({ porMandar: delServidor, onClose, volverA }: { porMandar: 
     setRechazo(null);
     setMandando(t.tiendaId);
     const token = (marcas.current[t.tiendaId] ??= crypto.randomUUID());
-    const { error, envio } = await mandarATienda({ p_destino_id: t.tiendaId, p_bultos: fardos[t.tiendaId] ?? 1, p_token: token }, firmaOmitida("compra_mandar"));
+    const { error, envio } = await mandarATienda({ p_destino_id: t.tiendaId, p_bultos: fardos[t.tiendaId] ?? 1, p_token: token }, firmaOmitida("compra_mandar", por?.personaId));
     setMandando(null);
     if (error) {
       return setRechazo(
@@ -199,7 +202,7 @@ function MandarModal({ porMandar: delServidor, onClose, volverA }: { porMandar: 
   return (
     <Modal
       titulo="Mandar a la tienda"
-      subtitulo="Toca «Mandar» cuando entregues los fardos al transporte. Te damos el código para avisar a la tienda."
+      subtitulo={quedaComoDe(por) ?? "Toca «Mandar» cuando entregues los fardos al transporte. Te damos el código para avisar a la tienda."}
       onClose={onClose}
       variante="hoja"
       alCerrarEnfocar={volverA}

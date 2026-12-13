@@ -20,6 +20,8 @@ import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { createClient } from "@/lib/supabase/client";
 import { firmar } from "@/lib/responsable-reglas";
 import { firmaOmitida } from "@/lib/responsable-omitido";
+import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
+import { usePorOtra } from "./PorOtra";
 import { useResponsable } from "@/lib/useResponsable";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { soles } from "@/lib/compras-reglas";
@@ -148,6 +150,7 @@ export function PorDefinir({
 
 function HojaDefinir({ modelo: m, categorias, onClose }: { modelo: ModeloPorDefinir; categorias: CategoriaParaComprar[]; onClose: () => void }) {
   const router = useRouter();
+  const por = usePorOtra();
   const [b, setB] = useState<BorradorDefinir>({ categoriaId: null, precio: "" });
   const [guardando, setGuardando] = useState(false);
   const [rechazo, setRechazo] = useState<{ titulo: string; texto: string; tono: "error" | "atencion" } | null>(null);
@@ -181,7 +184,7 @@ function HojaDefinir({ modelo: m, categorias, onClose }: { modelo: ModeloPorDefi
     setGuardando(true);
     const { error } = await firmar(
       createClient().rpc(RPC_DEFINIR_PRENDA as never, { ...args, p_token: token } as never),
-      esPersona ? firmaOmitida("compra_definir") : responsable.firma(),
+      esPersona ? firmaOmitida("compra_definir", por?.personaId) : responsable.firma(),
     );
     setGuardando(false);
     if (!esPersona) responsable.despues(error);
@@ -213,6 +216,7 @@ function HojaDefinir({ modelo: m, categorias, onClose }: { modelo: ModeloPorDefi
           }}
         >
           <p className="texto-bajada text-taupe">{detalleDelModelo(m)}</p>
+          {por && <p className="texto-bajada text-secundario">{quedaComoDe(por)}</p>}
           <CampoGuiado id="definir" guia={guia} titulo={m.categoriaPorDefinir && m.precioPorDefinir ? "Lo que ya sepas · basta una" : undefined}>
             <div className="space-y-4">
               {m.categoriaPorDefinir && (

@@ -14,6 +14,8 @@ import { avisar } from "@/components/ui/Avisos";
 import { Boton, CampoMonto, CampoSelect, CampoTexto, Segmentado } from "@/components/ui/campos";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { cargarCompraParaCorregir, corregirCompra } from "@/lib/corregir-compra-acciones";
+import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
+import { usePorOtra } from "./PorOtra";
 import {
   borradorDe,
   cambiosDePrenda,
@@ -63,6 +65,7 @@ const PAPEL = "__papel__";
 export function HojaCorregirCompra({ papelId, onClose, volverA }: { papelId: string; onClose: () => void; volverA?: RefObject<HTMLElement | null> }) {
   const router = useRouter();
   const [lote] = useState(() => crypto.randomUUID());
+  const por = usePorOtra();
   // `undefined`: leyendo; `null`: no se pudo leer.
   const [compra, setCompra] = useState<CompraParaCorregir | null | undefined>(undefined);
   const [errorDeLectura, setErrorDeLectura] = useState<string | null>(null);
@@ -78,7 +81,7 @@ export function HojaCorregirCompra({ papelId, onClose, volverA }: { papelId: str
 
   useEffect(() => {
     let vigente = true;
-    void cargarCompraParaCorregir(papelId).then(({ compra: c, error }) => {
+    void cargarCompraParaCorregir(papelId, por?.personaId).then(({ compra: c, error }) => {
       if (!vigente) return;
       if (error) setErrorDeLectura(traducirError(error, "leer la compra", { lectura: true }));
       setCompra(c);
@@ -87,7 +90,7 @@ export function HojaCorregirCompra({ papelId, onClose, volverA }: { papelId: str
     return () => {
       vigente = false;
     };
-  }, [papelId]);
+  }, [papelId, por?.personaId]);
 
   const cuenta = compra ? cuentaDeLaCorreccion(compra, borradores, papel) : null;
   const automatica = compra ? cuentaDeLaCorreccion(compra, borradores) : null;
@@ -130,7 +133,7 @@ export function HojaCorregirCompra({ papelId, onClose, volverA }: { papelId: str
       p_lote: lote,
       p_cambios: cambiosParaLaBase(compra.prendas, borradores),
       ...(papel ? { p_papel: papelParaLaBase(papel) } : {}),
-    });
+    }, por?.personaId);
     setGuardando(false);
     if (error) {
       return setRechazo(
@@ -150,7 +153,7 @@ export function HojaCorregirCompra({ papelId, onClose, volverA }: { papelId: str
       titulo={revisando ? "Revisa lo que cambias" : prenda ? prenda.nombre : enElPapel ? "Papel y pago" : "Corregir esta compra"}
       subtitulo={
         revisando
-          ? "Esto es lo que va a cambiar. Si algo no es, sigue corrigiendo."
+          ? (quedaComoDe(por) ?? "Esto es lo que va a cambiar. Si algo no es, sigue corrigiendo.")
           : prenda
           ? "Cambia solo lo que está mal. Lo demás se queda como lo anotaste."
           : enElPapel

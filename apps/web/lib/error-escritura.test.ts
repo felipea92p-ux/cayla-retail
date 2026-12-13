@@ -1019,3 +1019,12 @@ describe("«una tela con sus colores» (ADR-0554, revisión del 28-oct): ningún
     expect(traducirError(error, "guardar los cambios de la tela")).toBe("Otra persona cambió esta tela mientras la editabas. Actualiza la pantalla para ver sus cambios.");
   });
 });
+
+describe("«Anotar por otra persona» (ADR-0741): sus frenos salen con la frase de la base, sin «Código:»", () => {
+  it("muestra qué hacer", () => {
+    for (const hint of ["solo_propietario", "por_cuenta_sin_acceso", "por_cuenta_no_permitido", "por_cuenta_requerido"]) {
+      const message = "A esa persona no se le puede anotar: ya no está activa o no compra. Toca «Salir».";
+      expect(traducirError({ message, code: "42501", hint }, "anotar el gasto")).toBe(message);
+    }
+  });
+});
