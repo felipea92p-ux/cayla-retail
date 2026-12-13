@@ -35,9 +35,14 @@ export type FotoDeCompra = {
   teniaFoto: boolean;
 };
 
-/** Una llave por cuenta: en una pestaña que cambia de sesión, nadie ve la compra de otra persona. Una terminal, por su sede. */
-export function claveDeCompraEnCurso(personaId: string | null, ubicacionId: string): string {
-  return `cayla:mis-compras:${personaId ?? `terminal:${ubicacionId}`}:en-curso`;
+/**
+ * Una llave por cuenta: en una pestaña que cambia de sesión, nadie ve la compra de otra persona. Una terminal, por su sede.
+ * `porPersonaId` (ADR-0741): lo que se anota por otra persona tiene su propia llave, o al salir del modo ese borrador se recuperaría
+ * como compra propia.
+ */
+export function claveDeCompraEnCurso(personaId: string | null, ubicacionId: string, porPersonaId?: string | null): string {
+  const dueno = personaId ?? `terminal:${ubicacionId}`;
+  return `cayla:mis-compras:${porPersonaId ? `${dueno}:por:${porPersonaId}` : dueno}:en-curso`;
 }
 
 /**

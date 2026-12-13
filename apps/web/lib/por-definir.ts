@@ -11,8 +11,8 @@ type Respuesta = PromiseLike<{ data: unknown; error: { message: string } | null 
 
 export type PorDefinirLeido = { modelos: ModeloPorDefinir[]; categorias: CategoriaParaComprar[] };
 
-export async function getPorDefinir(): Promise<PorDefinirLeido | null> {
-  const supabase = await createClient();
+export async function getPorDefinir(porCuentaDe: string | null = null): Promise<PorDefinirLeido | null> {
+  const supabase = await createClient({ porCuentaDe });
   const r = (await (supabase.rpc(RPC_COMPRAS_POR_DEFINIR as never) as unknown as Respuesta)) as Awaited<Respuesta>;
   if (r.error) {
     console.error(`por definir: ${r.error.message}`);

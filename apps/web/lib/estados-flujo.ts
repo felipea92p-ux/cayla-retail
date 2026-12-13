@@ -19,7 +19,7 @@ const QUE_ES: Record<Actividad, string> = {
   operacion: "Lo que cobraste a clientes menos lo que pagaste para operar.",
   inversion: "Muebles y máquinas: salió la plata, pero siguen siendo tuyos.",
   financiamiento: "Lo que pusiste, lo que retiraste y las deudas que pagaste.",
-  ajustes: "Faltantes de caja y plata que pasa de una cuenta a otra.",
+  ajustes: "Faltantes de caja, plata por explicar y pasos entre cuentas.",
 };
 
 const totalDe = (real: Pick<FlujoReal, "categorias">, clave: Actividad) => partesDelFlujo(real).find((p) => p.clave === clave)?.total ?? 0;

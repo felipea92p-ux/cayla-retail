@@ -29,11 +29,12 @@ const soles = (n: number) => "S/\u00a0" + Math.round(n).toLocaleString("es-PE");
 const COLOR_METODO: Record<string, string> = {
   efectivo: "var(--color-metodo-efectivo)",
   yape: "var(--color-metodo-yape)",
+  qr: "var(--color-metodo-qr)",
   tarjeta: "var(--color-metodo-tarjeta)",
   plin: "var(--color-metodo-plin)",
   transferencia: "var(--color-metodo-transferencia)",
 };
-const NOMBRE_METODO: Record<string, string> = { efectivo: "Efectivo", yape: "Yape", tarjeta: "Tarjeta", plin: "Plin", transferencia: "Transferencia" };
+const NOMBRE_METODO: Record<string, string> = { efectivo: "Efectivo", yape: "Yape", tarjeta: "Tarjeta", plin: "Plin", transferencia: "Transferencia", qr: "QR" };
 
 type Props = { hoy: readonly PagoDelDia[]; ayer: readonly PagoDelDia[]; ahoraMin: number; horaCierreMin: number | null };
 

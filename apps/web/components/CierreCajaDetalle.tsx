@@ -2,13 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 import { BarrasTiempo } from "@/components/ui/BarrasTiempo";
-import { Flag, FunnelX, Receipt } from "lucide-react";
+import { Flag, FunnelX, ListFilter, Receipt } from "lucide-react";
+import { DesplegablePildora } from "@/components/ui/FiltrosPildora";
 import { Modal } from "@/components/ui/Modal";
 import { getDetalleCierre, type DetalleCierre, type EventoCaja } from "@/app/actions/caja";
 import type { CierreCaja } from "@/lib/caja";
 import { etiquetaDestino } from "@/lib/caja-cierre-reglas";
 import type { MetodoCobrado } from "@/lib/caja-tablero-reglas";
-import { cascadaEfectivo, diaDelTurno, duracionTurno, escalaDiferencia, estadoCierre, quienAtendio, rutaDelEfectivo, type MarcaDelDia } from "@/lib/historial-cierres-reglas";
+import { cascadaEfectivo, diaDelTurno, duracionTurno, escalaDiferencia, estadoCierre, pasaFiltroFlujo, quienAtendio, rutaDelEfectivo, type FiltroFlujo, type MarcaDelDia } from "@/lib/historial-cierres-reglas";
 import { Chip, type TonoChip } from "@/components/ui/Chip";
 import { filaDeMovimiento } from "@/lib/caja-movimiento-reglas";
 import { Aviso } from "@/components/ui/Aviso";
@@ -16,6 +17,8 @@ import { Vacio } from "@/components/ui/Vacio";
 import { BarraApilada, MuestraTramo } from "@/components/ui/BarraApilada";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { RepartoEmpresas } from "@/components/RepartoEmpresas";
+import { DetalleDeCobros } from "@/components/caja/DetalleDeCobros";
+import { useCobrosDeCaja } from "@/components/caja/useCobrosDeCaja";
 
 function money(n: number) {
   return (n >= 0 ? "S/\u00a0" : "-S/\u00a0") + Math.abs(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -81,14 +84,11 @@ export function useDetalleCierre() {
  */
 export const ANCHO_DETALLE_CIERRE = "max-w-5xl"; // unificar-fijo: hoja de diseño propio, tres tarjetas en fila (Felipe 2026-11-08)
 
-type FiltroFlujo = "todo" | "ventas" | "cajon";
-const FILTROS: [FiltroFlujo, string][] = [
-  ["todo", "Todo"],
-  ["ventas", "Ventas"],
-  ["cajon", "Mueve el cajón"],
+const FILTROS: { valor: FiltroFlujo; texto: string }[] = [
+  { valor: "todo", texto: "Todo" },
+  { valor: "ventas", texto: "Ventas" },
+  { valor: "cajon", texto: "Mueve el cajón" },
 ];
-// Lo que saca o mete plata del cajón por fuera de una venta; el resto (ventas y cambios) es «Ventas».
-const esDelCajon = (e: EventoCaja) => e.tipo === "movimiento" || e.tipo === "devolucion";
 
 // El color de cada forma de pago es el de siempre (tokens `--color-metodo-*`, los mismos de la dona de Caja y del Historial de ventas).
 const COLOR_MEDIO: Record<MetodoCobrado["clave"], string> = {
@@ -120,13 +120,14 @@ export function DetalleCierreModal({ cierre, detalle, cargando, error, onClose }
  */
 export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { cierre: CierreCaja; detalle: DetalleCierre | null; cargando: boolean; error: boolean }) {
   const [filtro, setFiltro] = useState<FiltroFlujo>("todo");
+  const cobros = useCobrosDeCaja(cierre.id);
   const estado = estadoCierre(cierre.diferencia);
   const ruta = rutaDelEfectivo(cierre);
   const eventos = detalle?.eventos ?? null;
   const dia = eventos ? diaDelTurno(cierre, eventos) : null;
   const efectivoVendido = detalle?.cobros.medios.find((m) => m.clave === "efectivo")?.monto ?? 0;
   const cascada = detalle ? cascadaEfectivo(cierre, efectivoVendido) : null;
-  const visibles = eventos?.filter((e) => filtro === "todo" || (filtro === "cajon") === esDelCajon(e)) ?? [];
+  const visibles = eventos?.filter((e) => pasaFiltroFlujo(e, filtro)) ?? [];
   const escala = escalaDiferencia(cierre.diferencia);
   const esperando = !detalle && !error;
 
@@ -271,13 +272,16 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
         </Tarjeta>
       </div>
 
+      {cobros.estado !== "sin-funcion" && (
+        <Tarjeta titulo="Cobros por medio de pago">
+          <DetalleDeCobros lectura={cobros} />
+        </Tarjeta>
+      )}
+
       <Tarjeta titulo="Lo que pasó en el turno" nota={eventos ? `${visibles.length} ${visibles.length === 1 ? "movimiento" : "movimientos"}` : undefined}>
-        <div role="group" aria-label="Filtrar el flujo" className="mb-2 flex flex-wrap gap-1.5">
-          {FILTROS.map(([clave, texto]) => (
-            <button key={clave} type="button" aria-pressed={filtro === clave} onClick={() => setFiltro(clave)} className="pildora-cayla">
-              {texto}
-            </button>
-          ))}
+        {/* El mismo combo «Ver» de «Movimientos del turno» (Felipe 2026-12-12). */}
+        <div className="mb-2 flex">
+          <DesplegablePildora icono={ListFilter} etiqueta="Ver" valor={filtro} valorPorDefecto="todo" onValor={(v) => setFiltro(v as FiltroFlujo)} opciones={FILTROS} />
         </div>
         {cargando && <p className="py-6 text-center text-sm text-tinta/60">Cargando el flujo de esta caja…</p>}
         {eventos &&

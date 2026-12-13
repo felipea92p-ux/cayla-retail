@@ -7,7 +7,7 @@ import { AlcanzaDinero } from "@/components/finanzas/dinero/AlcanzaDinero";
 import { alcanzaPulso, tienesPulso } from "@/lib/dinero-pulso-reglas";
 import { getProyeccion } from "@/lib/flujo-caja";
 import { verDeLaVista } from "@/lib/vista-global";
-import { deudaConDueno, explicacionCuenta, type EfectivoFila } from "@/lib/cuentas-dinero-reglas";
+import { deudaConDueno, explicacionCuenta, type EfectivoFila, porExplicarDe } from "@/lib/cuentas-dinero-reglas";
 import { avisoCajaFuerte, avisoCajon, chipsDondeEsta, cuentasDelAlcance, detalleCajon, gruposDelAlcance, movimientosDeLaEmpresa, orilloDeDinero, preguntaDeDinero, gruposDeDinero } from "@/lib/dinero-telar-reglas";
 import { getSedesDelTelar } from "@/lib/finanzas-telar";
 import { sedeDeLaCabecera } from "@/lib/gastos-telar-reglas";
@@ -81,15 +81,17 @@ export default async function CuentasDineroPage({ searchParams }: { searchParams
 
   // La campana «Estado de las cuentas»: los mismos datos de la pantalla, ordenados por lo que pide mirada (lib/dinero-estados-reglas.ts).
   const atrasadas = new Set(alertas.datos.filter((a) => a.atrasados > 0).map((a) => a.cuentaId));
-  const filasEstado = filasDeEstado(grupos, atrasadas, ctx.esLider);
+  const movimientosVisibles = deLaEmpresa ? movimientosDeLaEmpresa(movimientos.datos, ctx.cuentas.datos) : movimientos.datos;
+  // ADR-0742: lo anotado «por explicar» sale de los mismos movimientos que se ven (no hay otra lectura).
+  const porExplicar = porExplicarDe(movimientosVisibles);
+  const filasEstado = filasDeEstado(grupos, atrasadas, ctx.esLider, new Set(porExplicar.map((d) => d.cuentaId)));
   const filasCierres = filasDeCierres(cierres.datos);
   const avisosPlanilla = avisosDePlanilla(planilla.datos, cuentasPlanilla ?? []);
   const pendientes = porRegistrar(alertas.datos, avisosPlanilla);
   // Si no se pudo leer alguno de estos dos avisos, no sale su aviso: la campana no puede decir que todo está en orden.
   const avisosIncompletos = !!alertas.falla || !!planilla.falla;
   const contador = contadorDeCampana(filasEstado, filasCierres, pendientes);
-  const itemsAtencion = itemsDeAtencion(filasEstado, filasCierres, pendientes, ctx.esLider, ctx.esLider && !sedeId ? deudaConDueno(ctx.plata) : null);
-  const movimientosVisibles = deLaEmpresa ? movimientosDeLaEmpresa(movimientos.datos, ctx.cuentas.datos) : movimientos.datos;
+  const itemsAtencion = itemsDeAtencion(filasEstado, filasCierres, pendientes, ctx.esLider, ctx.esLider && !sedeId ? deudaConDueno(ctx.plata) : null, porExplicar);
 
   const sede = sedeDeLaCabecera(ctx.ver, ctx.ubicaciones);
   // «¿Cuánta plata tiene la empresa hoy?», como lo dice Gastos; «tienes» solo cuando se mira todo.

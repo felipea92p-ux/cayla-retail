@@ -2,7 +2,7 @@
   "guia": "compras.mi-plata",
   "ruta": "/compras/mi-plata",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 91,
+  "total": 95,
   "controles": {
     "app/(app)/compras/mi-plata/page.tsx": [
       "BotonVer «(sin nombre)»",
@@ -124,6 +124,12 @@
       "ComboResponsable «{responsable}»",
       "Boton «Cancelar»",
       "Boton «Guardar»"
+    ],
+    "components/mi-plata/PorOtra.tsx": [
+      "Boton «Volver a»",
+      "Boton «Seguir con lo mío»",
+      "Boton «Salir»",
+      "ComboBuscable «{elegida?.personaId ?? \"\"}»"
     ],
     "components/mi-plata/ReabrirRonda.tsx": [
       "Boton «Reabrir»"

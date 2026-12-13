@@ -2,7 +2,7 @@
   "guia": "colaboradores",
   "ruta": "/colaboradores",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 81,
+  "total": 84,
   "controles": {
     "components/ColaboradoresModales.tsx": [
       "ComboResponsable «{responsable}»",
@@ -110,6 +110,11 @@
     ],
     "components/colaboradores/FichaTerminal.tsx": [
       "button «{texto}»"
+    ],
+    "components/colaboradores/Propietarios.tsx": [
+      "Boton «Quitar»",
+      "ComboBuscable «{elegido}»",
+      "Boton «Agregar»"
     ]
   }
 }

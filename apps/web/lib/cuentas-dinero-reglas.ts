@@ -28,7 +28,13 @@ export const TIPOS_QUE_SE_AGREGAN: readonly { tipo: TipoCuenta; texto: string }[
   { tipo: "tarjeta_credito", texto: "Tarjeta de crédito de CAYLA (451)" },
 ];
 
-export type TipoMovimiento = "aporte" | "prestamo" | "retiro" | "devolucion_prestamo" | "deposito" | "abono_tarjeta" | "pago_tarjeta" | "entre_cuentas" | "pago_planilla" | "pago_sunat" | "pago_claure";
+export type TipoMovimiento = "aporte" | "prestamo" | "retiro" | "devolucion_prestamo" | "deposito" | "abono_tarjeta" | "pago_tarjeta" | "entre_cuentas" | "pago_planilla" | "pago_sunat" | "pago_claure" | TipoPorExplicar;
+
+// ADR-0742: una diferencia de plata que nadie sabe explicar. No es venta, gasto ni aporte: queda pendiente hasta saber qué fue.
+export type TipoPorExplicar = "faltante_por_explicar" | "sobrante_por_explicar";
+export function esPorExplicar(tipo: string): tipo is TipoPorExplicar {
+  return tipo === "faltante_por_explicar" || tipo === "sobrante_por_explicar";
+}
 export const TEXTO_MOVIMIENTO: Record<TipoMovimiento, string> = {
   aporte: "Aporte del dueño",
   prestamo: "Préstamo del dueño",
@@ -43,6 +49,8 @@ export const TEXTO_MOVIMIENTO: Record<TipoMovimiento, string> = {
   pago_sunat: "Pago a SUNAT",
   // ADR-0560: sale de un banco y baja lo que se le debe a CLAURE (la empresa de Claudia).
   pago_claure: "Pago a CLAURE",
+  faltante_por_explicar: "Falta plata por explicar",
+  sobrante_por_explicar: "Sobra plata por explicar",
 };
 
 /** En el orden de la tabla de Configuración y de `fn_medios_de_cobro` (ADR-0429: el QR tiene su fila, como la tarjeta). */
@@ -295,7 +303,12 @@ export function leerMovimiento(m: Fila): MovimientoDinero {
  * `saldo_desde`). Mira cada cuenta por separado: en una entrega a fondo con fecha vieja, el fondo sube y el banco no baja. Es solo un aviso: no impide guardar, porque puede ser
  * lo correcto si el saldo de partida ya lo traía.
  */
-export function avisoFechaAntesDelInicio(fecha: string, cuentas: readonly (Pick<CuentaDinero, "id" | "nombre" | "saldoDesde"> | null | undefined)[]): string | null {
+export function avisoFechaAntesDelInicio(
+  fecha: string,
+  cuentas: readonly (Pick<CuentaDinero, "id" | "nombre" | "saldoDesde"> | null | undefined)[],
+  /** ADR-0742: una diferencia por explicar con esa fecha no se guarda, y el aviso lo dice así. */
+  noSeGuarda = false,
+): string | null {
   if (!fecha) return null;
   const vistas = new Set<string>();
   const frases: string[] = [];
@@ -303,7 +316,7 @@ export function avisoFechaAntesDelInicio(fecha: string, cuentas: readonly (Pick<
     if (!c || vistas.has(c.id)) continue;
     vistas.add(c.id);
     const desde = c.saldoDesde?.slice(0, 10);
-    if (desde && fecha < desde) frases.push(`${c.nombre} empieza el ${fechaCorta(desde)}: este movimiento no cambiará su saldo.`);
+    if (desde && fecha < desde) frases.push(`${c.nombre} empieza el ${fechaCorta(desde)}: ${noSeGuarda ? "anótala desde ese día" : "este movimiento no cambiará su saldo"}.`);
   }
   return frases.length ? frases.join(" ") : null;
 }
@@ -436,6 +449,8 @@ export type Conciliacion = {
   saldoSistema: number;
   /** `despues` (ADR-0652): lo que se registró con fecha de ese día DESPUÉS de anotar el saldo; nulo si se anotó un día que ya había pasado. */
   conciliacion: { id: string; saldoBanco: number; saldoSistema: number; diferencia: number; nota: string | null; registradoPor: string | null; despues: number | null } | null;
+  /** ADR-0742: lo que esta cuenta tiene sin explicar hasta `hasta`. */
+  porExplicar: { falta: number; sobra: number };
   lineas: LineaConciliacion[];
   historial: HistorialConciliacion[];
 };
@@ -444,6 +459,7 @@ export function leerConciliacion(data: unknown): Conciliacion | null {
   const d = data as Fila;
   const c = (d.cuenta ?? {}) as Fila;
   const k = d.conciliacion as Fila | null | undefined;
+  const pe = (d.por_explicar ?? {}) as Fila;
   return {
     cuenta: { id: String(c.id), nombre: String(c.nombre), tipo: String(c.tipo) as TipoCuenta, saldoDesde: texto(c.saldo_desde) },
     desde: String(d.desde),
@@ -452,6 +468,7 @@ export function leerConciliacion(data: unknown): Conciliacion | null {
     conciliacion: k
       ? { id: String(k.id), saldoBanco: num(k.saldo_banco), saldoSistema: num(k.saldo_sistema), diferencia: num(k.diferencia), nota: texto(k.nota), registradoPor: texto(k.registrado_por) || null, despues: numONull(k.despues) }
       : null,
+    porExplicar: { falta: num(pe.falta), sobra: num(pe.sobra) },
     lineas: ((d.lineas ?? []) as Fila[]).map((l) => ({
       clave: String(l.clave),
       fecha: String(l.fecha),
@@ -621,7 +638,7 @@ export function deudaConDueno(movs: readonly MovimientoDueno[]): { deuda: number
 // ---- El modal «Registrar movimiento» ----------------------------------------------------------------------------------
 
 /** «Qué pasó» en palabras del negocio. Poner y sacar plata del dueño se abren en dos (aporte o préstamo; devolución o retiro). */
-export type QuePaso = "deposito" | "lider_se_lleva" | "abono_tarjeta" | "pago_tarjeta" | "entre_cuentas" | "pago_planilla" | "pago_sunat" | "pago_claure" | "dueno_pone" | "dueno_saca";
+export type QuePaso = "deposito" | "lider_se_lleva" | "abono_tarjeta" | "pago_tarjeta" | "entre_cuentas" | "pago_planilla" | "pago_sunat" | "pago_claure" | "dueno_pone" | "dueno_saca" | TipoPorExplicar;
 export const OPCIONES_QUE_PASO: readonly { valor: QuePaso; texto: string; soloLider: boolean; origen: readonly TipoCuenta[] | null; destino: readonly TipoCuenta[] | null }[] = [
   { valor: "deposito", texto: "Depósito al banco", soloLider: false, origen: ["cajon", "caja_fuerte", "por_rendir"], destino: ["banco"] },
   // ADR-0710: el líder se lleva efectivo de la caja fuerte sin depositarlo todavía. En la base es un «entre cuentas» de la caja fuerte a lo que tiene el líder.
@@ -634,6 +651,9 @@ export const OPCIONES_QUE_PASO: readonly { valor: QuePaso; texto: string; soloLi
   { valor: "pago_claure", texto: "Pagar a CLAURE", soloLider: true, origen: ["banco"], destino: null },
   { valor: "dueno_pone", texto: "Poner plata del dueño", soloLider: true, origen: null, destino: ["banco", "caja_fuerte", "por_rendir"] },
   { valor: "dueno_saca", texto: "Sacar plata del dueño", soloLider: true, origen: ["banco", "cajon", "caja_fuerte", "por_rendir"], destino: null },
+  // ADR-0742: lo último de la lista, para que nadie lo elija antes de buscar qué fue. El cajón no entra: su diferencia se anota al cerrar la caja.
+  { valor: "faltante_por_explicar", texto: "Falta plata y no sé por qué", soloLider: true, origen: ["banco", "caja_fuerte", "por_rendir"], destino: null },
+  { valor: "sobrante_por_explicar", texto: "Sobra plata y no sé por qué", soloLider: true, origen: null, destino: ["banco", "caja_fuerte", "por_rendir"] },
 ];
 export function opcionQuePaso(v: QuePaso) {
   return OPCIONES_QUE_PASO.find((o) => o.valor === v)!;
@@ -703,6 +723,8 @@ export function tipoDeMovimiento(b: Pick<BorradorMovimiento, "que" | "clase">): 
  */
 export function notaDelMovimiento(que: QuePaso, esDepositoMaquina: boolean, clase?: BorradorMovimiento["clase"]): { etiqueta: string; ejemplo: string | null } {
   if (esDepositoMaquina) return { etiqueta: "Número de operación o nota", ejemplo: null };
+  if (que === "faltante_por_explicar") return { etiqueta: "Qué viste", ejemplo: "Falta y no encuentro a dónde fue" };
+  if (que === "sobrante_por_explicar") return { etiqueta: "Qué viste", ejemplo: "Sobra y no encuentro de dónde vino" };
   if (que === "lider_se_lleva") return { etiqueta: "Nota", ejemplo: "Para depositar el lunes" };
   if (que === "dueno_saca" && clase === "retiro") return { etiqueta: "Para qué", ejemplo: "Gastos personales del mes" };
   if (que === "dueno_saca" && clase === "devolucion_prestamo") return { etiqueta: "Voucher o nota", ejemplo: "Devolución del préstamo" };
@@ -712,11 +734,19 @@ export function notaDelMovimiento(que: QuePaso, esDepositoMaquina: boolean, clas
 /** El título de la hoja: lo que el líder se lleva se llama por su nombre mientras esté elegido; si no, el título con que abrió (que no puede decir «depósito» de algo que no lo es). */
 export function tituloDeLaHoja(que: QuePaso, inicial: QuePaso, deArranque: string): string {
   if (que === "lider_se_lleva") return "Se lo llevó el líder";
-  return inicial === "lider_se_lleva" ? tituloDelMovimiento(null) : deArranque;
+  if (esPorExplicar(que)) return "Dejar por explicar";
+  return inicial === "lider_se_lleva" || esPorExplicar(inicial) ? tituloDelMovimiento(null) : deArranque;
+}
+
+/** La línea bajo el título de la hoja: qué es este movimiento para los reportes. */
+export function subtituloDeLaHoja(que: QuePaso, esLider: boolean): string {
+  if (esPorExplicar(que)) return "No es venta, gasto ni aporte: queda pendiente hasta saber qué fue.";
+  return `La plata cambia de lugar: no es venta ni gasto.${esLider ? "" : " Tu rol registra los depósitos de tu tienda al banco."}`;
 }
 
 /** Lo que dice el aviso al guardar un movimiento que no se explica con el nombre de su tipo; `null`: el aviso de siempre. */
 export function avisoDeLoRegistrado(que: QuePaso): { titulo: string; detalle: string } | null {
+  if (esPorExplicar(que)) return { titulo: "Quedó por explicar", detalle: "Cuando sepas qué fue, resuélvela y anota lo que pasó." };
   return que === "lider_se_lleva" ? { titulo: "Anotado: lo tiene el líder", detalle: "Cuando lo deposite, registra el depósito al banco." } : null;
 }
 
@@ -1091,6 +1121,10 @@ export function validarMovimiento(
   // ADR-0713: lo que sale hacia una persona dice quién se la llevó, y un retiro dice para qué (la base vuelve a exigirlo).
   if (pideQuienSeLaLleva(tipo) && !b.seLaLleva) return { ok: false, error: "Elige quién se lleva la plata." };
   if (tipo === "retiro" && !b.referencia.trim()) return { ok: false, error: "Di para qué es el retiro." };
+  // ADR-0742: sin lo que se vio, nadie puede explicarla después; y lo anterior al saldo de partida ya está dentro de él.
+  if (esPorExplicar(tipo) && !b.referencia.trim()) return { ok: false, error: "Escribe qué viste." };
+  const antesDelSaldo = esPorExplicar(tipo) && fecha ? avisoFechaAntesDelInicio(fecha, [origen ?? destino], true) : null;
+  if (antesDelSaldo) return { ok: false, error: antesDelSaldo };
   return {
     ok: true,
     valor: {
@@ -1117,7 +1151,56 @@ export function cuentasPara(cuentas: readonly CuentaDinero[], tipos: readonly Ti
   return cuentas.filter((c) => !c.archivada && tipos.includes(c.tipo) && (punta === "destino" || !c.soloDestino));
 }
 
+// ---- Lo que sigue por explicar (ADR-0742) ------------------------------------------------------------------------------
+
+/** De dónde a dónde fue la plata, como se lee en una lista. En una diferencia por explicar, la punta que nadie sabe dice «Por explicar». */
+export function puntasDelMovimiento(m: Pick<MovimientoDinero, "tipo" | "origenNombre" | "destinoNombre">): { de: string; a: string } {
+  return {
+    de: m.origenNombre ?? (m.tipo === "sobrante_por_explicar" ? "Por explicar" : "El dueño"),
+    a: m.destinoNombre ?? (m.tipo === "faltante_por_explicar" ? "Por explicar" : "Sale del negocio"),
+  };
+}
+
+export type DiferenciaPorExplicar = { id: string; tipo: TipoPorExplicar; cuentaId: string; cuentaNombre: string; monto: number; fecha: string; motivo: string };
+
+/** Las diferencias vigentes de una lista de movimientos, la más antigua primero (la que más urge explicar). */
+export function porExplicarDe(movimientos: readonly MovimientoDinero[]): DiferenciaPorExplicar[] {
+  const lista: DiferenciaPorExplicar[] = [];
+  for (const m of movimientos) {
+    if (m.estado !== "vigente" || !esPorExplicar(m.tipo)) continue;
+    const falta = m.tipo === "faltante_por_explicar";
+    const cuentaId = falta ? m.origenId : m.destinoId;
+    if (!cuentaId) continue;
+    lista.push({ id: m.id, tipo: m.tipo, cuentaId, cuentaNombre: (falta ? m.origenNombre : m.destinoNombre) ?? "Una cuenta", monto: m.monto, fecha: m.fecha, motivo: m.referencia ?? "" });
+  }
+  return lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/** El ejemplo de «Resolver la diferencia»: lo que suele explicar que falte no es lo que explica que sobre. */
+export function ejemploDeResolucion(tipo: TipoPorExplicar): string {
+  return tipo === "faltante_por_explicar" ? "Ej. era una comisión del banco" : "Ej. era un depósito sin registrar";
+}
+
+/** «Falta S/ 40.00 en Interbank» / «Sobra S/ 20.00 en Caja fuerte». */
+export function textoDiferencia(d: Pick<DiferenciaPorExplicar, "tipo" | "monto" | "cuentaNombre">): string {
+  return `${d.tipo === "faltante_por_explicar" ? "Falta" : "Sobra"} ${soles2(d.monto)} en ${d.cuentaNombre}`;
+}
+
 // ---- Conciliación -----------------------------------------------------------------------------------------------------
+
+/**
+ * La diferencia con el banco que todavía no está anotada (ADR-0742): lo que el banco dijo menos el sistema, sin lo que ya se registró con
+ * fecha de ese día después de anotar el saldo (`despues`). Devuelve qué dejar por explicar, o nulo si no queda nada o la cuenta no lo admite.
+ */
+export function diferenciaPorDejar(
+  k: { diferencia: number; despues: number | null } | null,
+  tipoCuenta: TipoCuenta,
+): { que: TipoPorExplicar; monto: number } | null {
+  if (!k || !(tipoCuenta === "banco" || tipoCuenta === "caja_fuerte" || tipoCuenta === "por_rendir")) return null;
+  const centimos = Math.round((k.diferencia - (k.despues ?? 0)) * 100);
+  if (centimos === 0) return null;
+  return { que: centimos < 0 ? "faltante_por_explicar" : "sobrante_por_explicar", monto: Math.abs(centimos) / 100 };
+}
 
 export function resumenConciliacion(lineas: readonly LineaConciliacion[]): { total: number; revisadas: number; porRevisar: LineaConciliacion[] } {
   const porRevisar = lineas.filter((l) => !l.revisado);

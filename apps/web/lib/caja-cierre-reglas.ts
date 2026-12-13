@@ -47,6 +47,24 @@ export function leerMonto(texto: string): number | null {
   return leerMontoPlata(texto);
 }
 
+/**
+ * Lo que la persona escribe en «Queda en el cajón» (Felipe 2026-12-12, TRU: el cajón salía en S/ 300 y no se podía poner otro
+ * monto a mano). A diferencia de `leerMonto`, el cero vale: dejar el cajón vacío es trasladarlo todo. `null` si no se entiende.
+ */
+export function leerQueda(texto: string): number | null {
+  const t = texto.trim();
+  if (t === "") return null;
+  if (/^0+([.,]0{0,2})?$/.test(t)) return 0;
+  return leerMonto(t);
+}
+
+/** El traslado que deja en el cajón lo escrito: `null` si lo escrito no se entiende o es más de lo contado. */
+export function trasladoParaDejar(contado: number, quedaTexto: string): number | null {
+  const queda = leerQueda(quedaTexto);
+  if (queda === null || queda > contado + 0.001) return null;
+  return Math.round((contado - queda) * 100) / 100;
+}
+
 /** Cuántos billetes o monedas de cada uno: cualquier entero, sin tope. Lo que no lo es no le llega a la suma, que lee con `parseInt` («2,5» sería 2, y «-5», -5): `useCantidadEscrita`. */
 export const REGLA_BILLETES = reglaDeEntero();
 

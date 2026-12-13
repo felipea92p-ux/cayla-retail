@@ -13,6 +13,8 @@ import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { firmaOmitida } from "@/lib/responsable-omitido";
+import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
+import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { leerMontoPlata } from "@/lib/monto-plata-reglas";
 import { soles } from "@/lib/compras-reglas";
@@ -54,6 +56,7 @@ type Rechazo = { titulo: string; texto: string; tono: "error" | "atencion" };
 
 function AnotarGastoModal({ onClose, volverA }: { onClose: () => void; volverA: RefObject<HTMLElement | null> }) {
   const router = useRouter();
+  const por = usePorOtra();
   const [id] = useState(() => crypto.randomUUID());
   const [concepto, setConcepto] = useState<ConceptoGasto | null>(null);
   const [nota, setNota] = useState("");
@@ -113,7 +116,7 @@ function AnotarGastoModal({ onClose, volverA }: { onClose: () => void; volverA: 
         p_foto_ruta: ruta,
         ...(papel !== null ? { p_papel: papel, ...(papel === "factura" && ruc.trim() ? { p_ruc: ruc.trim() } : {}) } : {}),
       },
-      firmaOmitida("gasto_rapido"),
+      firmaOmitida("gasto_rapido", por?.personaId),
     );
     setGuardando(false);
     if (error) {
@@ -134,7 +137,7 @@ function AnotarGastoModal({ onClose, volverA }: { onClose: () => void; volverA: 
   return (
     <Modal
       titulo="Gasté en otra cosa"
-      subtitulo="No es ropa: no se suma al costo de las prendas."
+      subtitulo={quedaComoDe(por) ?? "No es ropa: no se suma al costo de las prendas."}
       onClose={onClose}
       variante="hoja"
       // En PC la hoja se ensancha para llevar dos columnas (Felipe 2026-10-26, «A», docs/maquetas/mis-compras-envios-pc-2026-10/): el celular y la tablet siguen igual.

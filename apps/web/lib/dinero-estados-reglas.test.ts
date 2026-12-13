@@ -122,14 +122,14 @@ describe("filtros", () => {
   it("muestra siempre todos los filtros, cada uno con su cuenta, también los que hoy están en cero", () => {
     const f = filtrosDeEstado(filas);
     const n = (c: string) => f.find((x) => x.clave === c)?.n;
-    expect(f.map((x) => x.clave)).toEqual(["todas", "atencion", "conciliar", "abonar", "depositar", "negativo"]);
+    expect(f.map((x) => x.clave)).toEqual(["todas", "atencion", "conciliar", "abonar", "depositar", "negativo", "explicar"]);
     expect(n("todas")).toBe(8);
     expect(n("atencion")).toBe(4);
     expect(n("conciliar")).toBe(1);
     expect(n("abonar")).toBe(1);
     expect(n("negativo")).toBe(1);
     const sinNada = filtrosDeEstado(filas.filter((x) => x.pide === null));
-    expect(sinNada.map((x) => x.clave)).toEqual(["todas", "atencion", "conciliar", "abonar", "depositar", "negativo"]);
+    expect(sinNada.map((x) => x.clave)).toEqual(["todas", "atencion", "conciliar", "abonar", "depositar", "negativo", "explicar"]);
     expect(sinNada.find((x) => x.clave === "abonar")?.n).toBe(0);
   });
   it("«Piden atención» es la unión de los demás filtros", () => {
@@ -287,4 +287,22 @@ describe("fraseDeEtapas", () => {
     expect(fraseDeEtapas(t(28130, 3450, 0, 0)).replace(/\u00a0/g, " ")).toBe("Ya puedes usar S/ 28,130.00 que están en el banco; S/ 3,450.00 vienen en camino con las máquinas.");
   });
   it("sin plata en ninguna etapa, lo dice", () => expect(fraseDeEtapas(t(0, 0, 0, 0))).toBe("Todavía no hay plata registrada en estas cuentas."));
+});
+
+describe("la plata por explicar en la campana y en «Pide tu atención» (ADR-0742)", () => {
+  const d = { id: "m1", tipo: "faltante_por_explicar" as const, cuentaId: "ibk", cuentaNombre: "Interbank", monto: 40, fecha: "2026-10-12", motivo: "No cuadra" };
+  const de = (id: string, porExplicar: ReadonlySet<string>) => filasDeEstado(grupos, new Set(), true, porExplicar).find((f) => f.id === id)!;
+
+  it("la cuenta lo dice; si ya pedía otra cosa, esa razón se queda", () => {
+    expect(de("ibk", new Set(["ibk"]))).toMatchObject({ pide: "explicar", estado: { texto: "por explicar", tono: "ambar" }, porExplicar: true });
+    expect(de("bcp", new Set(["bcp"]))).toMatchObject({ pide: "conciliar", porExplicar: true });
+    expect(de("ibk", new Set())).toMatchObject({ pide: null, porExplicar: false });
+  });
+  it("cada diferencia es su propio aviso, que abre su movimiento; quien no es líder la ve sin botón", () => {
+    const items = itemsDeAtencion([], [], [], true, null, [d]).filter((i) => i.tipo === "explicar");
+    expect(items).toHaveLength(1);
+    expect(items[0]!.accion).toEqual({ tipo: "resolver", movimientoId: "m1", texto: "Resolver" });
+    expect(items[0]!.titulo.replace(/\s/g, " ")).toBe("Falta S/ 40.00 en Interbank, por explicar");
+    expect(itemsDeAtencion([], [], [], false, null, [d])[0]!.accion).toBeNull();
+  });
 });

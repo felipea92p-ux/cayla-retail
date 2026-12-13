@@ -363,6 +363,7 @@ function DetalleDeCuenta({ f, abrirMovimiento, onCerrar }: { f: FilaEstado; abri
         </button>
       )}
       {f.pide === "negativo" && <span className="text-rojo-profundo">Lo entregado al líder no puede quedar en negativo: revisa sus movimientos.</span>}
+      {f.porExplicar && <span className="text-secundario">Tiene plata por explicar.</span>}
       {f.pide === null && !f.llevar && <span className="text-tinta/55">Sin nada pendiente.</span>}
     </div>
   );

@@ -61,7 +61,7 @@ export function movimientosDe(real: Pick<FlujoReal, "categorias">): { movimiento
         tipo,
         titulo: textoCategoria(c.clave),
         detalle:
-          tipo === "mueve" ? "La plata cambia de lugar: no es gasto" : tipo === "claure" ? "Lo que Claudia vendió en Lima: no es gasto" : tipo === "ajuste" ? "Lo que faltó o sobró al contar la caja" : "",
+          tipo === "mueve" ? "La plata cambia de lugar: no es gasto" : tipo === "claure" ? "Lo que Claudia vendió en Lima: no es gasto" : tipo === "ajuste" ? (c.clave.endsWith("_por_explicar") ? "Todavía no se sabe qué fue" : "Lo que faltó o sobró al contar la caja") : "",
         monto: r2(c.monto),
       });
   }

@@ -10,6 +10,8 @@ import { Chip } from "@/components/ui/Chip";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { avisar } from "@/components/ui/Avisos";
 import { firmaOmitida } from "@/lib/responsable-omitido";
+import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
+import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { soles } from "@/lib/compras-reglas";
 import { terminarDia } from "@/lib/mi-plata-acciones";
@@ -100,6 +102,7 @@ function TerminarModal({
   volverA: RefObject<HTMLElement | null>;
 }) {
   const router = useRouter();
+  const por = usePorOtra();
   const opciones = decisionesCierre(plata.tiene);
   const sinElegir = opciones.length === 1;
   const [decision, setDecision] = useState<DecisionCierre | null>(sinElegir ? opciones[0] : null);
@@ -119,7 +122,7 @@ function TerminarModal({
     if (guardando || !decision || !sePuedeCerrar || faltaCuenta) return;
     setRechazo(null);
     setGuardando(true);
-    const { error } = await terminarDia({ p_decision: decision, p_cuenta_indicada_id: decision === "devuelve" ? cuentaId : null }, firmaOmitida("compra_terminar_dia"));
+    const { error } = await terminarDia({ p_decision: decision, p_cuenta_indicada_id: decision === "devuelve" ? cuentaId : null }, firmaOmitida("compra_terminar_dia", por?.personaId));
     setGuardando(false);
     if (error && rondaYaSeCerro(huboCorte, error)) {
       // El intento que se cortó sí llegó: la ronda ya está cerrada. Se dice así, sin repetir la decisión (pudo cambiar entre los dos toques).
@@ -156,6 +159,7 @@ function TerminarModal({
   return (
     <Modal
       titulo={`Cerrar mi ronda ${texto}`}
+      subtitulo={quedaComoDe(por) ?? undefined}
       onClose={onClose}
       variante="hoja"
       alCerrarEnfocar={volverA}

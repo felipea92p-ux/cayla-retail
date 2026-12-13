@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BarraAvance } from "@/components/ui/BarraAvance";
-import { CircleCheck, FunnelX, Receipt, ShoppingBag, TriangleAlert } from "lucide-react";
+import { CircleCheck, FunnelX, ListFilter, Receipt, ShoppingBag, TriangleAlert, Wallet } from "lucide-react";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { avisar } from "@/components/ui/Avisos";
 import { MovimientoCajaModal } from "@/components/MovimientoCajaModal";
 import { FilaMovimientoCaja, type EventoCaja } from "@/components/FilaMovimientoCaja";
 import { MovimientosCajaModal } from "@/components/MovimientosCajaModal";
 import { CerrarCajaBajoDemanda } from "@/components/caja/CerrarCajaBajoDemanda";
-import { DetalleVentaBajoDemanda, HistorialCierresBajoDemanda, RegistrarGastoBajoDemanda } from "@/components/caja/hojas-bajo-demanda";
+import { CobrosCajaBajoDemanda, DetalleVentaBajoDemanda, HistorialCierresBajoDemanda, RegistrarGastoBajoDemanda } from "@/components/caja/hojas-bajo-demanda";
 import { usePrecargarEnReposo } from "@/components/HojaBajoDemanda";
 import { DetalleMovimientoCajaModal } from "@/components/DetalleMovimientoCajaModal";
 import { EVENTO_CERRAR_CAJA } from "@/lib/recordatorio-cierre-reglas";
@@ -46,6 +46,7 @@ import { diaYHoraLima } from "@/lib/fechas-lima";
 import { DIAS_SEMANA, explicarMeta, minutosDeHora as minutosLima, proyeccionAlCierre, type ParametrosCaja } from "@/lib/configuracion-reglas";
 import { hoyLima } from "@/lib/fechas-lima";
 import { Boton } from "@/components/ui/campos";
+import { DesplegablePildora } from "@/components/ui/FiltrosPildora";
 import { Vacio } from "@/components/ui/Vacio";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { EnlaceVer } from "@/components/ui/EnlaceVer";
@@ -155,7 +156,7 @@ export function CajaAbiertaPanel({
   /** Se llegó desde «Cerrar caja» del recordatorio de cierre (`/caja?cerrar=1`, ADR-0305): el cierre ya sale abierto. */
   abrirCierre?: boolean;
 }) {
-  const [modal, setModal] = useState<"movimiento" | "ingreso" | "cerrar" | "todos" | "gasto" | "gastoCompleto" | "cierres" | null>(abrirCierre && puedeCerrar ? "cerrar" : null);
+  const [modal, setModal] = useState<"movimiento" | "ingreso" | "cerrar" | "todos" | "gasto" | "gastoCompleto" | "cierres" | "cobros" | null>(abrirCierre && puedeCerrar ? "cerrar" : null);
   // El recordatorio de cierre (ADR-0305) abre el cierre: por URL si viene de otra pantalla, por este evento si ya se está aquí.
   // El `?cerrar=1` se borra de la barra al llegar: recargar la página no debe volver a abrir el cierre.
   useEffect(() => {
@@ -331,46 +332,41 @@ export function CajaAbiertaPanel({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <TituloSeccion nivel={3}>Movimientos del turno</TituloSeccion>
-              </div>
-              {/* Filtro de un valor (deja menos movimientos): la píldora del sistema, no la pista hueso del spike (ADR-0358). */}
-              <div role="group" aria-label="Filtrar movimientos" data-guia="caja.movimientos-filtro" className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    ["todo", "Todo"],
-                    ["ventas", "Ventas"],
-                    ["cajon", "Mueve el cajón"],
-                  ] as const
-                ).map(([clave, texto]) => (
-                  <button
-                    key={clave}
-                    type="button"
-                    aria-pressed={filtroMov.vista === clave}
-                    onClick={() => setFiltroMov(elegirVista(clave))}
-                    className="pildora-cayla"
-                  >
-                    {texto}
+                {ventasHoy.length > 0 && (
+                  <button type="button" data-guia="caja.cobros-por-medio" className="btn-cayla btn-enlace mt-1" onClick={() => setModal("cobros")}>
+                    Comparar con el POS
                   </button>
-                ))}
+                )}
+              </div>
+              {/* Dos combos y no dos filas de píldoras (Felipe 2026-12-12): con cinco medios los chips ocupaban tres renglones. */}
+              <div role="group" aria-label="Filtrar movimientos" data-guia="caja.movimientos-filtro" className="flex flex-wrap items-center gap-2">
+                <DesplegablePildora
+                  icono={ListFilter}
+                  etiqueta="Ver"
+                  valor={filtroMov.vista}
+                  valorPorDefecto="todo"
+                  onValor={(v) => setFiltroMov(elegirVista(v as FiltroMov["vista"]))}
+                  opciones={[
+                    { valor: "todo", texto: "Todo" },
+                    { valor: "ventas", texto: "Ventas" },
+                    { valor: "cajon", texto: "Mueve el cajón" },
+                  ]}
+                />
+                {metodosUsados.length > 0 && (
+                  <DesplegablePildora
+                    icono={Wallet}
+                    etiqueta="Pago"
+                    valor={filtroMov.metodo ?? ""}
+                    valorPorDefecto=""
+                    onValor={(v) => setFiltroMov(elegirMetodo(filtroMov, metodosUsados.find((m) => m.clave === v)?.clave ?? null))}
+                    opciones={[
+                      { valor: "", texto: "Todos" },
+                      ...metodosUsados.map(({ clave, ventas }) => ({ valor: clave, texto: `${METODO_RITMO[clave].texto} (${ventas})` })),
+                    ]}
+                  />
+                )}
               </div>
             </div>
-            {metodosUsados.length > 0 && (
-              <div role="group" aria-label="Filtrar ventas por medio de pago" className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="texto-detalle mr-1">Medio de pago</span>
-                {metodosUsados.map(({ clave, ventas }) => (
-                  <button
-                    key={clave}
-                    type="button"
-                    aria-pressed={filtroMov.metodo === clave}
-                    onClick={() => setFiltroMov(elegirMetodo(filtroMov, clave))}
-                    className="pildora-cayla"
-                  >
-                    <span aria-hidden className={`h-2 w-2 rounded-full ${filtroMov.metodo === clave ? ARO_PUNTO_ELEGIDO : ""}`} style={{ background: METODO_RITMO[clave].color }} />
-                    {METODO_RITMO[clave].texto}
-                    <span className="pildora-cayla__n">{ventas}</span>
-                  </button>
-                ))}
-              </div>
-            )}
             {hayMixtas && <p className="texto-detalle mt-1.5">Una venta con dos medios sale en cada uno.</p>}
             {eventos.length === 0 ? (
               todosLosEventos.length === 0 ? (
@@ -576,6 +572,7 @@ export function CajaAbiertaPanel({
           onCerrar={() => setModal(null)}
         />
       )}
+      {modal === "cobros" && <CobrosCajaBajoDemanda cajaId={caja.id} onClose={() => setModal(null)} alFallar={() => setModal(null)} />}
       {modal === "cierres" && (
         <HistorialCierresBajoDemanda
           cierres={cierresUbicacion}
@@ -686,9 +683,6 @@ function EstadoSync({ pendientes }: { pendientes: number }) {
     </span>
   );
 }
-
-// El QR se pinta en tinta, igual que la píldora elegida: sin este aro (del color del texto de la píldora) su punto desaparecería.
-const ARO_PUNTO_ELEGIDO = "ring-1 ring-current";
 
 // Cada método con su etiqueta y su color: los mismos de la dona (`ETIQUETA_METODO`), una sola fuente.
 // "otro" no tiene color de dato propio y cae al taupe neutro, como ya hace `colorDeMetodo`.

@@ -109,6 +109,11 @@
   "relkind": "r",
   "rls": true
  },
+ "caja_cuadres_pos": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "caja_movimientos": {
   "forzado": false,
   "relkind": "r",

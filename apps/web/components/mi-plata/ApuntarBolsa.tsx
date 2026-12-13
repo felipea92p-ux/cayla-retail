@@ -16,6 +16,7 @@ import { ChipsConOtra } from "@/components/mi-plata/ChipsConOtra";
 import { TarjetaFoto } from "@/components/mi-plata/TarjetaFoto";
 import { useResponsable } from "@/lib/useResponsable";
 import { firmaOmitida } from "@/lib/responsable-omitido";
+import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { subirFotoPapel } from "@/lib/compra-rapida-acciones";
 import { apuntarBolsas } from "@/lib/compra-bolsas-acciones";
@@ -66,6 +67,7 @@ function unirConY(nombres: readonly string[]): string {
 
 export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
   const router = useRouter();
+  const por = usePorOtra();
   const sede = useSedeActiva();
   const esPersona = Boolean(sede?.personaSesionId);
   const responsable = useResponsable();
@@ -148,7 +150,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
         ruta = r.ruta;
       }
     }
-    const firma = esPersona ? firmaOmitida("compra_rapida") : responsable.firma();
+    const firma = esPersona ? firmaOmitida("compra_rapida", por?.personaId) : responsable.firma();
     const { bolsas, error } = await apuntarBolsas({ p_id: id, p_foto_ruta: ruta, ...apunteParaBase(apunte) }, firma);
     setGuardando(false);
     if (!esPersona) responsable.despues(error);

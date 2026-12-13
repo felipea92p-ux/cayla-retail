@@ -104,8 +104,10 @@ describe("filtro por medio de pago", () => {
     expect(elegirMetodo({ vista: "cajon", metodo: null }, "tarjeta")).toEqual({ vista: "ventas", metodo: "tarjeta" });
     expect(elegirMetodo(FILTRO_MOV_INICIAL, "yape")).toEqual({ vista: "ventas", metodo: "yape" });
   });
-  it("tocar el medio ya elegido lo suelta y queda en «Ventas»; tocar otro lo reemplaza", () => {
-    expect(elegirMetodo({ vista: "ventas", metodo: "yape" }, "yape")).toEqual({ vista: "ventas", metodo: null });
+  it("«Todos los medios» suelta el medio sin mover la vista; otro medio lo reemplaza y el mismo se queda", () => {
+    expect(elegirMetodo({ vista: "ventas", metodo: "yape" }, null)).toEqual({ vista: "ventas", metodo: null });
+    expect(elegirMetodo({ vista: "cajon", metodo: null }, null)).toEqual({ vista: "cajon", metodo: null });
+    expect(elegirMetodo({ vista: "ventas", metodo: "yape" }, "yape")).toEqual({ vista: "ventas", metodo: "yape" });
     expect(elegirMetodo({ vista: "ventas", metodo: "yape" }, "tarjeta")).toEqual({ vista: "ventas", metodo: "tarjeta" });
   });
   it("elegir cualquier vista suelta el medio", () => {

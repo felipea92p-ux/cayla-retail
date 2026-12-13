@@ -6,6 +6,7 @@ import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
 import { avisar } from "@/components/ui/Avisos";
 import { firmaOmitida } from "@/lib/responsable-omitido";
+import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { abrirRonda } from "@/lib/mi-plata-acciones";
 import { textoCierre, type RondaCerrada } from "@/lib/mi-plata-reglas";
@@ -18,6 +19,7 @@ import { textoCierre, type RondaCerrada } from "@/lib/mi-plata-reglas";
 // Reabrir la última ronda vive en «Tu última ronda» (`ReabrirRonda`), junto a la ronda que se reabre.
 export function AbrirRonda({ ultimaCerrada }: { ultimaCerrada: RondaCerrada | null }) {
   const router = useRouter();
+  const por = usePorOtra();
   const [abriendo, setAbriendo] = useState(false);
   const [rechazo, setRechazo] = useState<{ titulo: string; texto: string; tono: "error" | "atencion" } | null>(null);
 
@@ -25,7 +27,7 @@ export function AbrirRonda({ ultimaCerrada }: { ultimaCerrada: RondaCerrada | nu
     if (abriendo) return;
     setRechazo(null);
     setAbriendo(true);
-    const { error } = await abrirRonda(firmaOmitida("compra_ronda_abrir"));
+    const { error } = await abrirRonda(firmaOmitida("compra_ronda_abrir", por?.personaId));
     setAbriendo(false);
     if (error) {
       return setRechazo(

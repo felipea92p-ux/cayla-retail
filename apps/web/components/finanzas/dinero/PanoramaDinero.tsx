@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowLeftRight, ArrowUp, Banknote, Clock, DollarSign, EqualNot, Landmark, OctagonAlert, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, Banknote, CircleQuestionMark, Clock, DollarSign, EqualNot, Landmark, OctagonAlert, type LucideIcon } from "lucide-react";
 import { Chip, type TonoChip } from "@/components/ui/Chip";
 import { Vacio } from "@/components/ui/Vacio";
 import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Volver } from "@/components/ui/Volver";
 import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
-import { useAbrirMovimiento } from "@/components/finanzas/CuentasDinero";
+import { MovimientoDetalleModal, useAbrirMovimiento } from "@/components/finanzas/CuentasDinero";
 import { HistorialModal } from "@/components/finanzas/dinero/HistorialDinero";
 import { CirculoDinero } from "@/components/finanzas/dinero/CirculoDinero";
 import { colorDeEtapa, repartoPorCuenta } from "@/lib/dinero-reparto-reglas";
 import { montoConSigno } from "@/lib/dinero-telar-reglas";
 import { fechaCorta, solesDos } from "@/lib/gastos-reglas";
-import { TEXTO_MOVIMIENTO, type CuentaDinero, type MovimientoDinero } from "@/lib/cuentas-dinero-reglas";
+import { TEXTO_MOVIMIENTO, esPorExplicar, puntasDelMovimiento, type CuentaDinero, type MovimientoDinero } from "@/lib/cuentas-dinero-reglas";
 import { AYUDA_ETAPA, ETAPAS_EN_ORDEN, TEXTO_ETAPA, estadoDeAtencion, fraseDeEtapas, totalesPorEtapa, type EtapaDinero, type FilaEstado, type ItemAtencion, type TipoAtencion } from "@/lib/dinero-estados-reglas";
 
 // Cuentas y dinero ▸ Dónde está (rediseño «Fusión», Felipe 2026-10-31): la COMPOSICIÓN es la de la maqueta aprobada
@@ -37,6 +37,7 @@ const ICONO_ATENCION: Record<TipoAtencion, LucideIcon> = {
   depositar: ArrowUp,
   cierres: Banknote,
   planilla: Banknote,
+  explicar: CircleQuestionMark,
 };
 
 type Agrupar = "sede" | "etapa";
@@ -85,6 +86,8 @@ export function PanoramaDinero({
   const [agrupar, setAgrupar] = useState<Agrupar>("etapa");
   const [etapa, setEtapa] = useState<EtapaDinero | null>(null);
   const [elegida, setElegida] = useState<string | null>(null);
+  // ADR-0742: «Resolver» abre el detalle de esa diferencia, donde se anula diciendo qué fue.
+  const [resolviendo, setResolviendo] = useState<MovimientoDinero | null>(null);
 
   if (filas.length === 0) {
     return (
@@ -116,6 +119,7 @@ export function PanoramaDinero({
   const ejecutar = (a: NonNullable<ItemAtencion["accion"]>) => {
     if (a.tipo === "movimiento") abrirMovimiento(a.que, a.cuentaId);
     else if (a.tipo === "campana") window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_CAMPANA, { detail: a.vista }));
+    else if (a.tipo === "resolver") setResolviendo(movimientos.find((m) => m.id === a.movimientoId) ?? null);
   };
 
   return (
@@ -277,6 +281,11 @@ export function PanoramaDinero({
                     Se lo llevó el líder
                   </button>
                 )}
+                {sel.porExplicar && (
+                  <button type="button" className="btn-cayla btn-enlace" aria-haspopup="dialog" onClick={() => setResolviendo(movimientos.find((m) => m.estado === "vigente" && esPorExplicar(m.tipo) && (m.origenId === sel.id || m.destinoId === sel.id)) ?? null)}>
+                    Ver la diferencia
+                  </button>
+                )}
               </div>
               <MovimientosDeLaCuenta cuenta={{ id: sel.id, nombre: sel.nombre }} movimientos={movimientos} hoy={hoy} />
             </section>
@@ -324,6 +333,7 @@ export function PanoramaDinero({
           </section>
           {alcanza}
           {ultimos}
+          {resolviendo && <MovimientoDetalleModal movimiento={resolviendo} onCerrar={() => setResolviendo(null)} />}
         </div>
       </div>
     </section>
@@ -381,7 +391,7 @@ function MovimientosDeLaCuenta({ cuenta, movimientos, hoy }: { cuenta: { id: str
                 <span className="min-w-0">
                   <b style={{ display: "block", fontSize: "var(--text-detalle)", fontWeight: 600 }}>{TEXTO_MOVIMIENTO[m.tipo]}</b>
                   <small className="dp-tenue" style={{ fontSize: "var(--text-detalle)" }}>
-                    {m.origenNombre ?? "El dueño"} → {m.destinoNombre ?? "Sale del negocio"}
+                    {puntasDelMovimiento(m).de} → {puntasDelMovimiento(m).a}
                   </small>
                 </span>
                 <b className={`dp-m ${entra ? "dp-ent" : "dp-sal"}`}>

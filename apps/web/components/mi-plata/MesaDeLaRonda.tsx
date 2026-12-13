@@ -73,7 +73,7 @@ export function MesaDeLaRonda({
             detalle="El ticket, la marca y su sticker"
             icono={<ShoppingBag className="h-5 w-5" aria-hidden />}
           />
-          <AnotarPlata puedeYaTenia={plata.puedeYaTenia} bancos={bancos} compacta />
+          <AnotarPlata puedeYaTenia={plata.puedeYaTenia} bancos={bancos} cuentas={cuentasDevolver} compacta />
           <AnotarGasto compacta />
         </section>
         <LoQueSigue plata={plata} envios={enviosRonda} hoy={hoy} cuentasDevolver={cuentasDevolver} />

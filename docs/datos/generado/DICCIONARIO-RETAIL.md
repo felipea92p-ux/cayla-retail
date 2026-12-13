@@ -6,8 +6,8 @@
 >
 > **Origen:** `volcado de producción (retail_*.json)`
 > **Leído el:** 2026-12-08 14:00:06 UTC
-> **Tablas y vistas encontradas:** 374
-> **Funciones en `retail`:** 2334 (las firmas, en `funciones-produccion.txt`)
+> **Tablas y vistas encontradas:** 375
+> **Funciones en `retail`:** 2337 (las firmas, en `funciones-produccion.txt`)
 >
 > El orden sigue los 14 pájaros de `scripts/datos/aviario.mjs`, la única lista de qué
 > pájaro es cada tabla (el índice está en `AVIARIO.md`). Para entender **por qué**
@@ -4444,6 +4444,31 @@
 | `creado_en` | timestamp with time zone | **no** | `now()` | — |
 
 **De qué depende:** `(persona_id) REFERENCES personas(id)` · `(prenda_id) REFERENCES retail.prendas_por_regularizar(id)` · `(terminal_id) REFERENCES retail.terminales(id)`
+
+**Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
+
+
+### `caja_cuadres_pos`
+
+*8 columnas · ~0 filas · permisos por fila **activos***
+
+| Columna | Tipo | Acepta vacío | Por defecto | Para qué sirve |
+|---|---|---|---|---|
+| `id` | uuid | **no** | `gen_random_uuid()` | — |
+| `caja_id` | uuid | **no** | — | — |
+| `maquina_id` | uuid | **no** | — | — |
+| `metodo` | text | **no** | — | — |
+| `monto_pos` | numeric | **no** | — | — |
+| `monto_sistema` | numeric | **no** | — | — |
+| `registrado_por` | uuid | sí | — | — |
+| `creado_en` | timestamp with time zone | **no** | `clock_timestamp()` | — |
+
+**Candados** — lo que esta tabla hace imposible:
+
+- `caja_cuadres_pos_metodo_check` — `CHECK ((metodo = ANY (ARRAY['tarjeta'::text, 'qr'::text])))`
+- `caja_cuadres_pos_montos` — `CHECK (((monto_pos >= (0)::numeric) AND (monto_pos < 'Infinity'::numeric) AND (abs(monto_sistema) < 'Infinity'::numeric)))`
+
+**De qué depende:** `(caja_id) REFERENCES retail.cajas(id)` · `(maquina_id) REFERENCES retail.pos_maquinas(id)` · `(registrado_por) REFERENCES personas(id)`
 
 **Quién puede qué:** ninguna política. Con permisos por fila activos y sin política, **los clientes no pueden leer ni escribir esta tabla**: el único camino es una función `security definer`. Si eso es a propósito, es un candado fuerte; si no, es una tabla inaccesible.
 

@@ -333,6 +333,8 @@ caso(
  *   · fn_fondos, fn_fondos_opciones (ADR-0362 fase 6, 20261013182000): no son una puerta; la llave es el módulo `fondos`
  *     (`fn_ve_modulo`). Leen a las personas del equipo (a quién se le entrega) y la cuenta solo marca cuál es el fondo de quien
  *     mira: una terminal no tiene fondo, así que nada es «suyo».
+ *   · fn_es_propietario, fn_propietarios, fn_por_quien_anotar (ADR-0741): anotar por otra persona es de una PERSONA de la
+ *     lista de Propietarios; la cuenta de una tienda nunca lo es, así que no ve la lista ni a quién se puede anotar.
  * Si aparece otra: o usa `fn_tiene_acceso_retail()` (lo normal), o se agrega aquí con su porqué.
  */
 const PUERTAS_PROPIAS_A_PROPOSITO = [
@@ -340,9 +342,12 @@ const PUERTAS_PROPIAS_A_PROPOSITO = [
   "fn_compras_ubicaciones",
   "fn_es_admin",
   "fn_es_lider",
+  "fn_es_propietario",
   "fn_fondos",
   "fn_fondos_opciones",
   "fn_mi_perfil",
+  "fn_por_quien_anotar",
+  "fn_propietarios",
 ];
 caso(
   `INVENTARIO: las únicas funciones de retail con puerta propia «persona + colaborador» que no conocen la terminal son las ${PUERTAS_PROPIAS_A_PROPOSITO.length} de la lista (ninguna lectura de la red)`,

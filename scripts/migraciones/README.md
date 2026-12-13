@@ -44,9 +44,14 @@ aplica TODAS las migraciones en una sola sesión, y `pg_temp` se arrastra de una
 no lo vio (una migración nueva de un PR se aparta y se aplica en su sesión), así que `main` quedó sin poder armar una base
 desde cero y se cayeron las tandas de Postgres de los PR siguientes.
 
+Hay un segundo choque, entre dos firmas distintas: si ya existe `pg_temp.f(text, text, text)` y otra migración define
+`pg_temp.f(text, text, text, integer default 1)`, las dos quedan vivas y toda llamada con 3 argumentos falla con
+`42725 function … is not unique`. Un DEFAULT no desempata.
+
 `pnpm migraciones:pg-temp` recorre las migraciones en orden de versión y falla nombrando los dos archivos. Qué hacer: dale
-un nombre propio al ayudante de la migración nueva (`reemplazar_una_vez_ancla`) o suelta el viejo antes con
-`drop function if exists pg_temp.<nombre>(<tipos>);`. Corre en el CI (paso «Ayudantes pg_temp sin choque») y no necesita
+un nombre propio al ayudante de la migración nueva (`reemplazar_una_vez_ancla`). Para el nombre de parámetro también vale
+soltar el viejo antes con `drop function if exists pg_temp.<nombre>(<tipos>);`; para la llamada ambigua, quitar el DEFAULT y
+pasar todos los argumentos. Corre en el CI (paso «Ayudantes pg_temp sin choque») y no necesita
 base de datos. Es un análisis de texto: no ve una función creada con `execute '…'` ni mira el tipo de retorno; la prueba
 completa es armar la base desde cero, que es lo que hacen las tandas de Postgres del CI. Si la migración que choca ya está en
 `main`, el check «SQL pegado» no deja editarla (ni cuando el cambio no toca ningún objeto de la base): decide Felipe.
