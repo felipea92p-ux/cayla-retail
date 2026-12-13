@@ -8,6 +8,7 @@ import {
   leerMonto,
   motivoAperturaValido,
   motivoTrasladoInvalido,
+  trasladoParaDejar,
 } from "./caja-cierre-reglas";
 
 describe("leerMonto", () => {
@@ -94,5 +95,25 @@ describe("motivoAperturaValido y etiquetaDestino", () => {
     expect(etiquetaDestino("banco")).toBe("Depósito bancario");
     expect(etiquetaDestino("claudia")).toBe("Se queda con Claudia");
     expect(etiquetaDestino("desconocido")).toBe("desconocido");
+  });
+});
+
+describe("Queda en el cajón, escrito a mano (TRU 2026-12-12)", () => {
+  it("lo que queda decide el traslado", () => {
+    expect(trasladoParaDejar(1673.4, "238")).toBe(1435.4);
+    expect(trasladoParaDejar(1673.4, "300.00")).toBe(1373.4);
+    expect(trasladoParaDejar(1673.4, "238,50")).toBe(1434.9);
+  });
+  it("dejar el cajón vacío traslada todo", () => {
+    expect(trasladoParaDejar(1673.4, "0")).toBe(1673.4);
+    expect(trasladoParaDejar(1673.4, "0.00")).toBe(1673.4);
+  });
+  it("dejarlo todo no traslada nada", () => {
+    expect(trasladoParaDejar(1673.4, "1673.40")).toBe(0);
+  });
+  it("más de lo contado, o algo que no se entiende, no propone traslado", () => {
+    expect(trasladoParaDejar(1673.4, "2000")).toBeNull();
+    expect(trasladoParaDejar(1673.4, "abc")).toBeNull();
+    expect(trasladoParaDejar(1673.4, "")).toBeNull();
   });
 });
