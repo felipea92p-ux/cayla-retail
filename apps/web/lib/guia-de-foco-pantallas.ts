@@ -173,6 +173,9 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   // «falta» = lo que el envío ya rechazaba (hacia, llegada desde hoy, prenda y cantidad en cada línea, Responsable), probado en
   // `lib/traslado-nuevo-guia.test.ts`; la nota es opcional y no entra.
   "/inventario/traslados/nuevo": { estado: "aplicada", evidencia: ["components/MoverMercaderiaFormV2.tsx"] },
+  // ADR-0738 (7a): la lista no tiene campos; lo que se llena está en su hoja (`ResponderOfertaModal`, aplicada).
+  "/inventario/traslados/ofertas": { estado: "aplicada", evidencia: ["components/ofertas-taller/ResponderOfertaModal.tsx"] },
+  "/inventario/traslados/devolver": { estado: "aplicada", evidencia: ["components/devolucion-taller/DevolverAlTallerModal.tsx"] },
   // ADR-0355: el pase y su reverso. «Falta» = lo que ya bloquea la base: al contar, cada prenda enviada sin número (lo mismo que
   // apaga «Terminé de contar»; la siguiente se enciende y el pie las nombra); quién recibe (ADR-0328); al cerrar con diferencia, la
   // nota; al anular, el motivo y quién. Piso o almacén no es «falta»: viene marcado (D-131).
@@ -192,6 +195,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   "/produccion/ordenes/[numero]": { estado: "no-aplica", motivo: "Una orden se lee, no se llena: la ruta de fases, la tela, el costo y la línea de tiempo. Lo que se anota vive en sus hojas «Terminé» y «Cambiar quién», cada una con su guía en el registro de modales." },
   "/produccion/por-pagar": PENDIENTE,
   "/produccion/proveedores": PENDIENTE,
+  "/produccion/ventas": { estado: "no-aplica", motivo: "Lo que el Taller les vendió a las tiendas en un mes (ADR-0739): tres cifras y una tabla por tienda que solo se leen; su único control es el mes." },
   // ---- productos ----
   "/productos": PENDIENTE,
   "/productos/@modal/(.)[id]/historial": { estado: "no-aplica", motivo: "El mismo historial de solo lectura abierto como ventana (ADR-0354); solo hay filtros de tipo y de persona." },
@@ -429,6 +433,16 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/insumos-taller/RetirarColorModal.tsx": { estado: "no-aplica", motivo: "Confirmación de UN solo control (quién retira el color): el título dice qué color sale de la lista, la bajada avisa que no se borra nada y el aviso de la hoja dice por qué no se puede si tiene saldo; la base rechaza el resto (orden en proceso, tela por recibir, receta) con su frase." },
   // Actividad 6: pasar la orden al stock (cuántas salieron buenas, precargado con lo terminado, y quién lo anota; «falta» sale de los candados de `cerrar_produccion`), anular la orden y revertir el cierre.
   "components/orden-pagina/PasarAlStockModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/PasarAlStockModal.tsx"] },
+  // ADR-0734 (5a-2): la tela que se usó y quién la anota; «falta» sale de `problemasDeCompletar`, lo mismo que rechaza la base.
+  "components/orden-pagina/CompletarCostoModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/CompletarCostoModal.tsx"] },
+  "components/orden-pagina/PrecioDelTallerModal.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/PrecioDelTallerModal.tsx"] },
+  "components/orden-pagina/PrecioSugeridoTaller.tsx": { estado: "aplicada", evidencia: ["components/orden-pagina/PrecioSugeridoTaller.tsx"] },
+  // ADR-0738 (7a): la propuesta se lee tal cual; el único control es quién ofrece.
+  "components/orden-pagina/OfrecerALasSedesModal.tsx": { estado: "no-aplica", motivo: "Un solo control (quién ofrece): la propuesta del sistema se lee, no se llena." },
+  "components/ofertas-taller/ResponderOfertaModal.tsx": { estado: "aplicada", evidencia: ["components/ofertas-taller/ResponderOfertaModal.tsx"] },
+  "components/devolucion-taller/DevolverAlTallerModal.tsx": { estado: "aplicada", evidencia: ["components/devolucion-taller/DevolverAlTallerModal.tsx"] },
+  // ADR-0734, 3d: las prendas con falla en la cuarentena del Taller. La lista no tiene campos; la confirmación de cada prenda pide quién lo anota (la nota es opcional).
+  "components/fallas-del-taller/FallasDelTaller.tsx": { estado: "aplicada", evidencia: ["components/fallas-del-taller/FallasDelTaller.tsx"] },
   "components/orden-pagina/CambiarPlanYDatosModal.tsx": { estado: "no-aplica", motivo: "Dos hojas cortas sobre una orden que ya existe: se cambia lo que se quiere, sin un orden que guiar; lo que falta sale sobre el botón." },
   "components/orden-pagina/AnularLaOrdenModal.tsx": { estado: "no-aplica", motivo: "Confirmación con UN dato obligatorio (quién la anula): el título dice qué orden se anula, qué pasa con la tela y los avíos y, si hay prendas afuera, por qué no se puede; el motivo es opcional. No hay camino que indicar." },
   "components/orden-pagina/CambiarTipoModal.tsx": { estado: "no-aplica", motivo: "Confirmación con UN dato obligatorio (quién lo cambia): el título dice a qué tipo pasa, el texto dice qué cambia al cerrar la orden y si falta el precio, y el motivo es opcional. No hay camino que indicar." },

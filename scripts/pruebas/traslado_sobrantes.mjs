@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_DOS_COSTOS, PEGAR_DE_NUEVO_DOS_COSTOS } from "./_deshacer_20261204202000.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -65,11 +66,13 @@ const como = (quien) => `set local request.jwt.claim.sub = '${quien}';\n`;
  * La escena: Lima envía `enviar` de vl; Trujillo cuenta `contarVl` de vl y `contarVm` de vm (que no venía), confirma, y el
  * líder cierra con la diferencia. Deja en psql: tr, y el stock de antes (después de enviar) de cada prenda en cada sede.
  */
+// ADR-0734 (dos costos) cambió después el candado del cierre (el candado de md5 de esta migración ya no lo reconoce) y la prenda de más: se
+// deshace antes de volver a pegarla y se rehace después (`_deshacer_20261204202000.mjs`), así la escena corre con las funciones de hoy.
 function escena({ sinMigracion = false, enviar = 2, contarVl = 3, contarVm = 1, cerrar = true } = {}) {
   return `
 begin;
 ${MIG_TABLA}
-${MIG_FUNCIONES}
+${PEGAR_DE_NUEVO_DOS_COSTOS(MIG_FUNCIONES)}
 ${sinMigracion ? SIN_LA_MIGRACION : ""}
 ${como(FELIPE)}
 select id as lima from retail.ubicaciones where nombre = 'Tienda Lima' \\gset
@@ -219,13 +222,14 @@ ${resolver("vm", "salio_del_origen")};`);
 
 // --- La migración se puede pegar dos veces, y se detiene si el cierre cambió ---
 {
-  const r = correr(`begin;\n${MIG_TABLA}\n${MIG_FUNCIONES}\n${MIG_TABLA}\n${MIG_FUNCIONES}
+  // Sin lo que cambió ADR-0734 después: el md5 que se mide es el que deja esta migración.
+  const r = correr(`begin;\n${DESHACER_DOS_COSTOS}${MIG_TABLA}\n${MIG_FUNCIONES}\n${MIG_TABLA}\n${MIG_FUNCIONES}
 select 'cierre|' || md5(prosrc) from pg_proc where oid = 'retail.cerrar_traslado_con_diferencia(uuid,text)'::regprocedure;
 select 'perdidas|' || (length(d) - length(replace(d, 'ADR-0404', ''))) / length('ADR-0404')
   from (select pg_get_functiondef('retail.fn_perdidas_de_traslados(uuid, timestamp with time zone, timestamp with time zone)'::regprocedure) d) x;`);
   esperar("las dos partes se pueden pegar dos veces: el cierre queda igual y Pérdidas lleva su cambio una sola vez",
     r.ok && valor(r, "cierre") === "111d4c2892e4eb675145cd3fa65b14cb" && valor(r, "perdidas") === "1", ver(r));
-  const cambiado = correr(`begin;\n${MIG_TABLA}
+  const cambiado = correr(`begin;\n${DESHACER_DOS_COSTOS}${MIG_TABLA}
 do $d$ begin execute replace(pg_get_functiondef('retail.cerrar_traslado_con_diferencia(uuid, text)'::regprocedure), 'ADR-0190: stock primero', 'ADR-0190: el stock primero'); end $d$;
 ${MIG_FUNCIONES}`);
   esperar("si alguien cambió el cierre, la migración se detiene sin tocar nada", rechaza(cambiado, "cambió desde que se escribió"), ver(cambiado));

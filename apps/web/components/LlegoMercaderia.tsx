@@ -423,6 +423,8 @@ export function LlegoMercaderia({
                 ) : (
                   <p className="mt-1.5 text-sm text-taupe">¿No está? Pídele a quien administra Proveedores que lo agregue.</p>
                 )}
+                {/* ADR-0734 (actividad 6): «CAYLA SAC» ya no está en la lista; quien lo busque sabe por dónde llega lo del Taller. */}
+                <p className="mt-1 text-sm text-secundario">Lo del Taller llega por Traslados.</p>
               </CampoGuiado>
               </div>
               <label data-guia="recibir.guia" className="block">

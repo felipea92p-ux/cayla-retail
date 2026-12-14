@@ -28,6 +28,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PEGAR_DE_NUEVO_FLUJO } from "./_deshacer_20261114010000.mjs";
+import { PEGAR_DE_NUEVO_MARGEN } from "./_deshacer_20261205152000.mjs";
 
 const CONTENEDOR = process.env.RETAIL_CONTENEDOR_PG || "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
@@ -35,7 +36,11 @@ const MICAELA = "22222222-2222-4222-8222-000000000003"; // la compradora de la p
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const leer = (f) => readFileSync(join(RAIZ, "supabase/migrations", f), "utf8");
 // Con 20261114010000, `fn_flujo_caja_real` es un envoltorio: los pegados viejos van entre su «deshacer» y su «rehacer» (`_deshacer_20261114010000.mjs`).
-const MIGRACIONES = PEGAR_DE_NUEVO_FLUJO(`${leer("20261107165000_fondo_de_compras_sale_al_gastarse.sql")}\n${leer("20261109231000_mercaderia_pagada_en_el_balance.sql")}`);
+// Y con 20261205152000 (ADR-0734, act. 4) el «Resultado del mes» del Balance resta el margen del Taller sin vender: la 20261109231000 no
+// encontraría su línea, así que también van entre el «deshacer» y el «rehacer» de esa (`_deshacer_20261205152000.mjs`).
+const MIGRACIONES = PEGAR_DE_NUEVO_MARGEN(
+  PEGAR_DE_NUEVO_FLUJO(`${leer("20261107165000_fondo_de_compras_sale_al_gastarse.sql")}\n${leer("20261109231000_mercaderia_pagada_en_el_balance.sql")}`),
+);
 
 function psql(sql) {
   return execFileSync(

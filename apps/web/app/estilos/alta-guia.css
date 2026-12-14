@@ -265,9 +265,14 @@
 :is(.hilo-luz, .hilo-fila, .hilo-tarjeta)[data-estado="ahora"]::before {
   transform: scaleY(1);
 }
-/* Un campo que dice su error no lleva además la guía: ahí manda el rojo. */
-.hilo-luz[data-error]::before {
+/* Un campo que dice su error no lleva además la guía: ahí manda el rojo. También el que lo dice él solo al salir de él (`useValidarAlSalir`:
+   su `<Campo tono="error">` dibuja `.pie-error`), aunque la guía todavía no lo haya revisado (/milimetro 2026-12-10, «Precio sugerido»). */
+.hilo-luz[data-error]::before,
+.hilo-luz:has(.campo .pie-error)::before {
   transform: scaleY(0);
+}
+.hilo-luz:has(.campo .pie-error) .hilo-etiqueta {
+  opacity: 0;
 }
 /* La luz cede a quien escribe (Felipe 2026-11-05): con el cursor en una caja de texto ya se sabe dónde se está, y si la persona decidió escribir en
    otro campo, el hilo no se queda señalando a otra parte. Vuelve al salir. Solo cuenta lo que se teclea: un combo o unas opciones esperan a que elijas,

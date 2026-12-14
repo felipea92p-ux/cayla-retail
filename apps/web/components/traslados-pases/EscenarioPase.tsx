@@ -15,6 +15,7 @@ import { PaseTraslado } from "@/components/traslados-pases/PaseTraslado";
 import { getPreciosPorSede } from "@/lib/precios-sede-datos";
 import { avisoEtiquetasDeTraslado, prendasConOtroPrecio } from "@/lib/precio-sede-reglas";
 import { ReversoPase } from "@/components/traslados-pases/ReversoPase";
+import { getPreciosDelTraslado } from "@/lib/precio-taller";
 
 /** Los lugares de la sede destino. Solo sirven para preguntar «¿piso de venta o almacén?» y decir dónde quedó lo recibido: si la
  *  lectura falla, no se pregunta (la base deja lo recibido en su lugar de siempre) y el pase sigue en pie. */
@@ -43,12 +44,14 @@ async function prendasEnElAlmacen(ubicacionId: string): Promise<ReadonlySet<stri
 // escanear, la firma de quien recibe, dónde se puede dejar lo recibido y «Lo siguiente», que va en el frente del pase), dibujado como pase.
 export async function EscenarioPase({ id, volverA }: { id: string; volverA?: { href: string; a: string } | null }) {
   const persona = await requirePersonaActualV2();
-  const [traslado, catalogo, firmaVigente, codigo, whatsapps] = await Promise.all([
+  const [traslado, catalogo, firmaVigente, codigo, whatsapps, preciosTaller] = await Promise.all([
     getTrasladoDetalle(id),
     getCatalogo(),
     persona.terminal ? getFirmaRecepcion(id) : Promise.resolve(null),
     getCodigosDeSede(),
     getWhatsappDeSedes(),
+    // Lo que vale la caja al precio del Taller (ADR-0733, act. 2): la base decide si sale del Taller y si quien mira lo ve.
+    getPreciosDelTraslado(id),
   ]);
   if (!traslado) notFound();
   const [sububicaciones, preciosSede] = await Promise.all([
@@ -114,6 +117,7 @@ export async function EscenarioPase({ id, volverA }: { id: string; volverA?: { h
           lugarRecibido={lugarRecibido}
           firma={firmaRecepcion}
           whatsappDestino={whatsapps.get(traslado.ubicacionDestinoId) ?? null}
+          preciosTaller={preciosTaller}
           catalogo={catalogo
             .filter((v) => v.activo)
             .map((v) => ({ varianteId: v.varianteId, sku: v.sku, referencia: v.referencia, talla: v.talla, color: v.color, codigosBarras: v.codigosBarras }))}

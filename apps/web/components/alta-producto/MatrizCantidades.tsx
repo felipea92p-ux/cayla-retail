@@ -138,6 +138,11 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
   // color, el de la columna. El general queda siempre en uno de los dos.
   const conColumnaTotal = enCantidades && columnas.length > 1;
   const conFilaTotal = enCantidades && filas.length > 1;
+  // La orden en el teléfono (ADR-0734 5b, Felipe 2026-12-08, «Sin "Total", celdas de 44»): la columna «Total» sale (el total ya lo dice el botón, «Terminé 156») y,
+  // con 4 tallas o más, cada color pasa a su tarjeta con sus tallas en fila: así no hay que deslizar de lado. No con «+ Talla» al final (Nueva orden): su botón vive
+  // en el encabezado, que la tarjeta no dibuja. Nuevo producto no cambia (lo fija `lib/matriz-cantidades.test.ts`).
+  const sinTotalEnTelefono = solo ? " max-sm:hidden" : "";
+  const porColor = solo && columnas.length >= 4 && filas.length > 0 && !alFinalDeTallas;
   const base = Number(precioBase) > 0 ? Number(precioBase).toFixed(2) : "0.00";
   const baseCosto = Number(costoBase) > 0 ? Number(costoBase).toFixed(2) : "0.00";
   const enCostos = modo === "costos";
@@ -246,7 +251,7 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
         </div>
       )}
 
-      <div className="max-h-[min(520px,60dvh)] overflow-auto overscroll-x-contain rounded-xl border border-sand bg-papel">
+      <div className={`max-h-[min(520px,60dvh)] overflow-auto overscroll-x-contain rounded-xl border border-sand bg-papel${porColor ? " matriz-por-color" : ""}`}>
         <table className="w-full border-separate border-spacing-0 text-xs">
           <thead>
             <tr>
@@ -264,7 +269,7 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
                 </th>
               )}
               {conColumnaTotal && (
-                <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap border-l border-sand vd-pegado px-2 py-2 text-center text-xs font-semibold text-taupe sm:px-3">
+                <th scope="col" className={`sticky top-0 z-[2] whitespace-nowrap border-l border-sand vd-pegado px-2 py-2 text-center text-xs font-semibold text-taupe sm:px-3${sinTotalEnTelefono}`}>
                   Total
                 </th>
               )}
@@ -314,7 +319,7 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
                             title={solo ? "Este modelo no tiene esta combinación" : "Esta combinación no existe (la quitaste en el paso 3)"}
                             className={`flex h-12 min-w-11 items-center justify-center sm:h-[52px] sm:min-w-[54px] ${RAYADO_FUERA}`}
                           >
-                            —
+                            {porColor && <TallaEnLaTarjeta texto={textoTalla(talla)} />}—
                           </span>
                         </td>
                       );
@@ -357,6 +362,7 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
                             enCantidades ? (solo ? "min-w-[64px] sm:min-w-[72px]" : "min-w-[88px] sm:min-w-[98px]") : "min-w-11 sm:min-w-[54px]"
                           }`}
                         >
+                          {porColor && <TallaEnLaTarjeta texto={textoTalla(talla)} />}
                           {enCantidades && !solo ? (
                             <PasoCantidad
                               tamano="celda"
@@ -396,15 +402,15 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
                             <label
                               className={
                                 invalida
-                                  ? "area-dedo inline-flex items-center gap-0.5 rounded-sm border border-rojo bg-papel pl-0.5 pr-0.5"
-                                  : "area-dedo inline-flex items-center gap-0.5 rounded-sm border border-borde-control vd-hundido pl-0.5 pr-0.5 focus-within:border-taupe focus-within:bg-papel"
+                                  ? "area-dedo inline-flex items-center gap-0.5 rounded-sm border border-rojo bg-papel pl-0.5 pr-0.5 pointer-coarse:h-11"
+                                  : "area-dedo inline-flex items-center gap-0.5 rounded-sm border border-borde-control vd-hundido pl-0.5 pr-0.5 focus-within:border-taupe focus-within:bg-papel pointer-coarse:h-11"
                               }
                             >
                               <input
                                 {...numero}
                                 // El número gris DICE algo (lo que sugiere la red): más legible que el «0» de siempre (3,6:1 en claro y 4,7:1 en oscuro, antes 1,7 y 2,1).
                                 // Con scroll interno, el encabezado, el «Total» y la columna del color van pegados: la celda enfocada no debe quedar debajo de ellos.
-                                className="w-12 border-0 bg-transparent py-1.5 text-center text-sm tabular-nums text-tinta outline-none placeholder:text-tinta/55 sm:w-14 scroll-mt-14 scroll-mb-12 scroll-ml-32"
+                                className="w-12 border-0 bg-transparent py-1.5 text-center text-sm tabular-nums text-tinta outline-none placeholder:text-tinta/55 pointer-coarse:self-stretch sm:w-14 scroll-mt-14 scroll-mb-12 scroll-ml-32"
                               />
                             </label>
                           ) : (
@@ -431,7 +437,9 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
                   })}
                   {alFinalDeTallas && <td className={`border-l border-t border-sand ${fondoFila}`} />}
                   {conColumnaTotal && (
-                    <td className={`border-l border-t border-sand px-2 text-center tabular-nums text-taupe sm:px-3 ${fondoFila}`}>{totalFila || ""}</td>
+                    <td data-total={solo ? "" : undefined} className={`border-l border-t border-sand px-2 text-center tabular-nums text-taupe sm:px-3 ${fondoFila}${sinTotalEnTelefono}`}>
+                      {totalFila || ""}
+                    </td>
                   )}
                 </tr>
               );
@@ -458,7 +466,7 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
                 ))}
                 {alFinalDeTallas && <td className="sticky bottom-0 z-[1] border-l border-t border-sand vd-pegado" />}
                 {conColumnaTotal && (
-                  <td className="sticky bottom-0 z-[1] border-l border-t border-sand vd-pegado px-2 py-2 text-center font-semibold tabular-nums text-tinta sm:px-3">{totales.total}</td>
+                  <td className={`sticky bottom-0 z-[1] border-l border-t border-sand vd-pegado px-2 py-2 text-center font-semibold tabular-nums text-tinta sm:px-3${sinTotalEnTelefono}`}>{totales.total}</td>
                 )}
               </tr>
             </tfoot>
@@ -473,5 +481,15 @@ export function MatrizCantidades(props: ConPrecios | SoloCantidades) {
         </Aviso>
       )}
     </div>
+  );
+}
+
+/** La talla escrita en la celda: solo se ve cuando la fila es una tarjeta (la orden en el teléfono con 4 tallas o más, `matriz-por-color`), donde no hay encabezado que la diga.
+ *  Para el lector no hace falta: la caja ya dice «Cuántas … de Negro talla S». */
+function TallaEnLaTarjeta({ texto }: { texto: string }) {
+  return (
+    <span aria-hidden className="matriz-talla-celda hidden">
+      {texto}
+    </span>
   );
 }

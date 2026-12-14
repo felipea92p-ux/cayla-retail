@@ -185,16 +185,18 @@ select pg_temp.provs(:'lirio');`);
 }
 
 // 8. Dos ediciones con la pantalla vieja: una suma Confecciones del Sur, la otra (que no la veía) solo renombra y suma
-//    CAYLA SAC. Con «sumar/quitar» ninguna borra lo de la otra.
+//    Hilos del Norte. Con «sumar/quitar» ninguna borra lo de la otra. (Antes sumaba CAYLA SAC; desde ADR-0734 es el alias
+//    archivado del Taller y no se suma a una marca.)
 {
   const r = correr(`${ESCENA}
+insert into retail.proveedores (nombre) values ('Hilos del Norte SAC') returning id as norte \\gset
 select retail.editar_marca(:'lirio', 'Lirio', array[:'sur']::uuid[]) as _a \\gset
-select retail.editar_marca(:'lirio', 'Lirio Verde', array[:'csac']::uuid[]) as b \\gset
+select retail.editar_marca(:'lirio', 'Lirio Verde', array[:'norte']::uuid[]) as b \\gset
 select pg_temp.nombre(:'lirio') || '|' || pg_temp.provs(:'lirio');
 select string_agg(x ->> 'nombre', ',') from jsonb_array_elements(:'b'::jsonb -> 'proveedores') x;`);
   const [final, devuelto] = lineas(r);
-  esperar("dos ediciones seguidas de la misma marca no se pisan", r.ok && final === "Lirio Verde|CAYLA SAC,Confecciones del Sur EIRL,Textiles Andina SAC", r);
-  esperar("y la segunda devuelve también lo que sumó la primera (su pantalla no lo tenía)", r.ok && devuelto === "CAYLA SAC,Confecciones del Sur EIRL,Textiles Andina SAC", r);
+  esperar("dos ediciones seguidas de la misma marca no se pisan", r.ok && final === "Lirio Verde|Confecciones del Sur EIRL,Hilos del Norte SAC,Textiles Andina SAC", r);
+  esperar("y la segunda devuelve también lo que sumó la primera (su pantalla no lo tenía)", r.ok && devuelto === "Confecciones del Sur EIRL,Hilos del Norte SAC,Textiles Andina SAC", r);
 }
 
 // 9. Permisos.

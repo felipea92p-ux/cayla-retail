@@ -9,6 +9,8 @@ import { Volver } from "@/components/ui/Volver";
 import { volverDeNuevoTraslado } from "@/lib/traslados-reglas";
 import { Store } from "lucide-react";
 import { Vacio } from "@/components/ui/Vacio";
+import { getPreciosParaEnviar } from "@/lib/precio-taller";
+import { destinosDeUnaCaja } from "@/lib/devolucion-taller-reglas";
 
 // «Nuevo traslado» (Fase UI 1.1, 2026-09-12). Vive dentro de Traslados desde el 2026-10-03 (ADR-0242 D-4): antes colgaba
 // de `/inventario/mover`, el menú marcaba Existencias y la persona creía haber salido de Traslados. `/inventario/mover`
@@ -23,6 +25,9 @@ import { Vacio } from "@/components/ui/Vacio";
 // desde la suya. Todo lo que no calce (destino inexistente, variante sin
 // stock movible en el origen) se ignora en silencio y el formulario arranca
 // como siempre.
+//
+// Desde el Taller (ADR-0733, actividad 2): cada modelo que cosió sale con su precio del Taller. La página le dice al formulario qué modelos
+// del almacén lo tienen y desde qué orden ponerlo; la línea que no lo tiene lo avisa con «Poner precio», y la base frena igual la caja.
 //
 // Prellenado desde Producción (2026-09-22, ADR-0133 F8): `?origen=<Taller>&lineas=<variante>:<cantidad>,…` — «Siguiente paso: llevarlas a las tiendas» de una orden
 // cerrada. Varias líneas en vez de una; mismas reglas (solo se respeta lo que tiene stock movible en el origen, cada cantidad se topa al stock, y el destino
@@ -39,9 +44,11 @@ export default async function MoverMercaderiaPage({
       ? ubicaciones.find((u) => u.id === params.origen)!
       : { id: persona.ubicacionId, nombre: persona.ubicacionEtiqueta };
 
-  const stockOrigen = await getStockPorUbicacion(origen.id);
+  const esTaller = ubicaciones.find((u) => u.id === origen.id)?.tipo === "taller";
+  const [stockOrigen, preciosTaller] = await Promise.all([getStockPorUbicacion(origen.id), esTaller ? getPreciosParaEnviar(origen.id) : Promise.resolve(null)]);
   // Cada destino trae su WhatsApp (o null) para avisarle, tras enviar, que salió una caja (`TrasladoEnviado`).
-  const destinos = ubicaciones.filter((u) => u.id !== origen.id).map((u) => ({ ...u, whatsapp: whatsapps.get(u.id) ?? null }));
+  // Una tienda no le manda una caja común al Taller: le devuelve con «Devolver al Taller» (ADR-0738, 7c). La base la frena igual.
+  const destinos = destinosDeUnaCaja(ubicaciones, { id: origen.id, tipo: esTaller ? "taller" : "tienda" }).map((u) => ({ ...u, whatsapp: whatsapps.get(u.id) ?? null }));
 
   // `transferir()` sale del almacén de tienda, nunca del piso (mandar
   // mercadería a otra sede no debe tocar lo que la clienta ve hoy) —
@@ -105,6 +112,7 @@ export default async function MoverMercaderiaPage({
           destinoInicialId={destinoInicialId}
           lineaInicial={lineaInicial}
           lineasIniciales={lineasIniciales}
+          preciosTaller={preciosTaller}
         />
       )}
     </div>

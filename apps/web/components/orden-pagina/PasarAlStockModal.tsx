@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MatrizCantidades } from "@/components/alta-producto/MatrizCantidades";
 import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
@@ -15,6 +15,17 @@ import { Modal, campoEtiqueta } from "@/components/ui/Modal";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { soles } from "@/lib/compras-reglas";
 import { leerCostoAtipico, type CostoAtipico } from "@/lib/costo-atipico-reglas";
+import {
+  RPC_CERRAR_CON_COSTO_ESTIMADO,
+  RPC_COSTO_ESTIMADO_DE_LA_ORDEN,
+  TEXTO_COSTO_POR_COMPLETAR,
+  deDondeSaleElEstimado,
+  estimadoQueCambio,
+  leerCostoEstimado,
+  textoCostoSinTela,
+  usaElEstimado,
+  type LecturaDelEstimado,
+} from "@/lib/orden-costo-estimado-reglas";
 import { traducirError } from "@/lib/error-escritura";
 import { camposDeCierre } from "@/lib/orden-pagina-guia";
 import {
@@ -36,6 +47,7 @@ import {
   totalDeCierre,
   type OrdenPagina, aviosQueSaldranSolos } from "@/lib/orden-pagina-reglas";
 import { tablaDeModeloExistente } from "@/lib/orden-tabla-reglas";
+import { abrePrecioAlGuardar } from "@/lib/precio-taller-reglas";
 import { MOTIVOS_SIN_TELA, avisoSinTelaDeclarada, avisoTelaSinAnotar, frenoSinTelaDeclarada, permisoSinTela } from "@/lib/orden-tela-sin-anotar-reglas";
 import { urlLlevarATiendas } from "@/lib/produccion-reglas";
 import { firmar } from "@/lib/responsable-reglas";
@@ -60,6 +72,7 @@ export function PasarAlStockModal({
   alAnotarTela,
   alDeclararTela,
   esLider = false,
+  alGuardarLote,
 }: {
   datos: OrdenPagina;
   onClose: () => void;
@@ -69,6 +82,8 @@ export function PasarAlStockModal({
   alDeclararTela?: () => void;
   /** La cuenta es líder: puede dejar pasar sin tela, con su porqué. */
   esLider?: boolean;
+  /** Tras guardar un lote, sigue con «Precio del Taller» (ADR-0733) en vez de cerrar: quien la abre refresca la página al cerrar esa hoja. */
+  alGuardarLote?: () => void;
 }) {
   const router = useRouter();
   const aviosSolos = aviosQueSaldranSolos(datos.insumos);
@@ -103,7 +118,28 @@ export function PasarAlStockModal({
   const sinTelaFrena = frenoSinTelaDeclarada(datos.insumos, orden.esMuestra, yaEstabaEfectivo);
   const bloqueoTela = telaSinAnotar ? { texto: telaSinAnotar.texto, salida: "anotar" as const } : sinTelaFrena ? { texto: sinTelaFrena.texto, salida: "declarar" as const } : null;
   const permiso = permisoSinTela(datos.cambios);
-  const frenaTela = bloqueoTela !== null && permiso === null;
+  // Costo estimado (ADR-0734, 5a): si la tela frena, la base dice cuánto saldría con lo que el Taller ya cosió, y la hoja ofrece guardar a esa cifra
+  // en vez del freno. Sin cifra (sin historia, o la migración sin pegar), la hoja sigue como antes.
+  const [lectura, setLectura] = useState<LecturaDelEstimado | null>(null);
+  const [vueltaEstimado, setVueltaEstimado] = useState(0);
+  const pideEstimado = bloqueoTela !== null && permiso === null && !orden.esMuestra;
+  useEffect(() => {
+    if (!pideEstimado) return;
+    let vigente = true;
+    void createClient()
+      .rpc(RPC_COSTO_ESTIMADO_DE_LA_ORDEN as never, { p_produccion_id: orden.id } as never)
+      .then(({ data, error }) => {
+        // relleno-a-proposito: sin la función (migración sin pegar) o sin red, la hoja se queda con el freno de la tela de siempre.
+        if (!vigente || error) return;
+        setLectura(leerCostoEstimado(data));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [pideEstimado, orden.id, vueltaEstimado]);
+  const estimado = lectura?.estimado ?? null;
+  const conEstimado = usaElEstimado({ frenaLaTela: bloqueoTela !== null, permisoSinTela: permiso !== null, esMuestra: orden.esMuestra, yaEstaba: yaEstabaEfectivo, estimado });
+  const frenaTela = bloqueoTela !== null && permiso === null && !conEstimado;
   const [porqueSinTela, setPorqueSinTela] = useState("");
   const problemaPorque = problemaDeMotivoCambio(porqueSinTela);
   const sinTela = avisoSinTelaDeclarada(datos.insumos, orden.esMuestra);
@@ -182,11 +218,17 @@ export function PasarAlStockModal({
       }
       // Los montos van en `null` a propósito: la base toma la tela y los avíos del libro de insumos y los servicios de lo devengado.
       resultado = await firmar(
-        createClient().rpc(
-          // Confirmar un costo atípico va por la puerta con motivo (P19); lo demás, por la de siempre.
-          (confirmaCostoAtipico ? RPC_CERRAR_PRODUCCION_CON_MOTIVO : RPC_CERRAR_PRODUCCION) as never,
-          { p_produccion_id: orden.id, p_buenas: lineasDeCierre(lineasOrden, cantidades), p_costo_tela: null, p_costo_avios: null, p_costo_maquila: null, ...(confirmaCostoAtipico ? { p_confirma_costo_atipico: true, p_motivo: motivoCosto } : {}) } as never
-        ),
+        estimado !== null && conEstimado
+          ? // Con el costo estimado, la base lo recalcula y lo compara con la cifra que se mostró (`costo_estimado_cambio`).
+            createClient().rpc(
+              RPC_CERRAR_CON_COSTO_ESTIMADO as never,
+              { p_produccion_id: orden.id, p_buenas: lineasDeCierre(lineasOrden, cantidades), p_costo_visto: estimado.costo, ...(confirmaCostoAtipico ? { p_confirma_costo_atipico: true, p_motivo: motivoCosto } : {}) } as never
+            )
+          : createClient().rpc(
+              // Confirmar un costo atípico va por la puerta con motivo (P19); lo demás, por la de siempre.
+              (confirmaCostoAtipico ? RPC_CERRAR_PRODUCCION_CON_MOTIVO : RPC_CERRAR_PRODUCCION) as never,
+              { p_produccion_id: orden.id, p_buenas: lineasDeCierre(lineasOrden, cantidades), p_costo_tela: null, p_costo_avios: null, p_costo_maquila: null, ...(confirmaCostoAtipico ? { p_confirma_costo_atipico: true, p_motivo: motivoCosto } : {}) } as never
+            ),
         responsable.firma()
       );
     } finally {
@@ -196,6 +238,20 @@ export function PasarAlStockModal({
     responsable.despues(error);
     setCargando(false);
     if (error) {
+      // El estimado cambió mientras se miraba (cerró otra orden): la hoja muestra la cifra nueva y se vuelve a leer de dónde sale; nada se guardó.
+      const cambio = estimadoQueCambio(error);
+      if (cambio && estimado) {
+        setLectura({ haceFalta: true, estimado: { ...estimado, ...cambio } });
+        setVueltaEstimado((n) => n + 1);
+        setAtipico(null);
+        avisar.error(error.message);
+        return;
+      }
+      if (error.hint === "costo_estimado_sin_historia") {
+        setLectura({ haceFalta: true, estimado: null });
+        avisar.error(error.message);
+        return;
+      }
       const pregunta = leerCostoAtipico(error);
       if (pregunta) {
         setAtipico(pregunta);
@@ -209,12 +265,38 @@ export function PasarAlStockModal({
     // Guardar no es repartir (ADR-0730): el aviso dice que quedan en el Taller y, si ya sabes la sede, trae el botón directo al traslado con el origen y las líneas ya puestas (solo un lote, no una muestra).
     const llevar = orden.esMuestra || yaEstabaEfectivo ? null : urlLlevarATiendas(orden.ubicacionId, lineasDeCierre(lineasOrden, cantidades).map((l) => ({ varianteId: l.variante_id, cantidadBuenas: l.cantidad })));
     avisar.exito(textoPasasteAlStock(total, orden.producto.referencia, orden.esMuestra, yaEstabaEfectivo), {
-      detalle: resumen.costoPorPrenda !== null && !orden.esMuestra ? `Costo real ${soles(resumen.costoPorPrenda)} por prenda` : yaEstabaEfectivo ? "El stock queda como estaba" : "Quedan en el Taller hasta que decidas a qué sede van",
+      detalle:
+        estimado !== null && conEstimado
+          ? `Costo estimado ${soles(estimado.costo)} por prenda: falta anotar la tela`
+          : resumen.costoPorPrenda !== null && !orden.esMuestra
+            ? `Costo real ${soles(resumen.costoPorPrenda)} por prenda`
+            : yaEstabaEfectivo
+              ? "El stock queda como estaba"
+              : "Quedan en el Taller hasta que decidas a qué sede van",
       duracion: 9000,
       ...(llevar ? { accion: { texto: "Llevarlas a las tiendas", onClick: () => router.push(llevar) } } : {}),
     });
+    // Un lote que entró al almacén sigue con su precio (ADR-0733): la página se refresca al cerrar esa hoja, no ahora (refrescar quitaría este botón y, con él, la hoja que sigue).
+    if (alGuardarLote && abrePrecioAlGuardar({ esMuestra: orden.esMuestra, yaEstaba: yaEstabaEfectivo })) {
+      void avisoSalida.retirarYa().then(alGuardarLote);
+      return;
+    }
     cerrarTrasGuardar();
   }
+
+  // La salida de siempre cuando falta la tela: declararla o anotar cuánto quedó (deja esta hoja y abre esa). La usan el freno y el costo estimado.
+  const accionDeLaTela =
+    bloqueoTela?.salida === "declarar" ? (
+      alDeclararTela ? (
+        <button type="button" className="btn-cayla btn-enlace" aria-haspopup="dialog" disabled={cargando} onClick={() => avisoSalida.pedirAccion(alDeclararTela)}>
+          Declarar la tela
+        </button>
+      ) : undefined
+    ) : alAnotarTela ? (
+      <button type="button" className="btn-cayla btn-enlace" aria-haspopup="dialog" disabled={cargando} onClick={() => avisoSalida.pedirAccion(alAnotarTela)}>
+        Anotar cuánto quedó
+      </button>
+    ) : undefined;
 
   return (
     <Modal
@@ -223,6 +305,7 @@ export function PasarAlStockModal({
       variante="hoja"
       tamano="ancha"
       onClose={onClose}
+      bloqueado={cargando}
       antesDeCerrar={avisoSalida.pedirAccion}
     >
       <form
@@ -269,7 +352,7 @@ export function PasarAlStockModal({
             <span className="text-tinta/75">
               {textoQuePasaConElStock(total, orden.esMuestra, yaEstabaEfectivo)}
             </span>
-            {resumen.costoPorPrenda !== null && !orden.esMuestra && <span className="shrink-0 whitespace-nowrap font-display text-lg tabular-nums text-tinta">{soles(resumen.costoPorPrenda)} / prenda</span>}
+            {resumen.costoPorPrenda !== null && !orden.esMuestra && !conEstimado && <span className="shrink-0 whitespace-nowrap font-display text-lg tabular-nums text-tinta">{soles(resumen.costoPorPrenda)} / prenda</span>}
           </p>
           {(resumen.segundas > 0 || resumen.faltantes > 0) && (
             <p className="text-sm text-tinta/70">
@@ -280,7 +363,7 @@ export function PasarAlStockModal({
               {resumen.costoPorPrenda !== null && !orden.esMuestra ? " El costo del lote se reparte entre las buenas: una segunda o una faltante sube el de las demás." : ""}
             </p>
           )}
-          {resumen.costoTotal !== null && !orden.esMuestra && total > 0 && (
+          {resumen.costoTotal !== null && !orden.esMuestra && total > 0 && !conEstimado && (
             <p className="text-sm text-tinta/65">
               Costo real hasta hoy: {soles(resumen.costoTotal)} (tela, avíos y servicios, tal como están en la orden).
             </p>
@@ -338,25 +421,27 @@ export function PasarAlStockModal({
           </Aviso>
         )}
 
+        {bloqueoTela && conEstimado && estimado && (
+          // Costo estimado (ADR-0734, 5a): en el lugar del freno, cuánto sale sin tela, la cifra estimada y de dónde sale. Anotar la tela sigue a mano.
+          <div data-guia="prod-orden-stock.tela" className="space-y-3">
+            <Aviso tono="atencion" accion={accionDeLaTela}>
+              {textoCostoSinTela(resumen.costoPorPrenda, bloqueoTela.salida)}
+            </Aviso>
+            <div className="space-y-1 rounded-campo vd-placa px-4 py-3">
+              <p className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                <span className="text-sm text-tinta">Costo estimado</span>
+                <span className="shrink-0 whitespace-nowrap font-display text-lg tabular-nums text-tinta">{soles(estimado.costo)} / prenda</span>
+              </p>
+              <p className="text-sm text-secundario">{deDondeSaleElEstimado(estimado)}</p>
+              <p className="text-sm text-tenue">{TEXTO_COSTO_POR_COMPLETAR}</p>
+            </div>
+          </div>
+        )}
+
         {bloqueoTela && frenaTela && (
           <div data-guia="prod-orden-stock.tela" className="space-y-3">
             <CampoGuiado id="tela" guia={guia} className="space-y-3">
-              <Aviso
-                tono="error"
-                accion={
-                  bloqueoTela.salida === "declarar" ? (
-                    alDeclararTela ? (
-                      <button type="button" className="btn-cayla btn-enlace" aria-haspopup="dialog" disabled={cargando} onClick={() => avisoSalida.pedirAccion(alDeclararTela)}>
-                        Declarar la tela
-                      </button>
-                    ) : undefined
-                  ) : alAnotarTela ? (
-                    <button type="button" className="btn-cayla btn-enlace" aria-haspopup="dialog" disabled={cargando} onClick={() => avisoSalida.pedirAccion(alAnotarTela)}>
-                      Anotar cuánto quedó
-                    </button>
-                  ) : undefined
-                }
-              >
+              <Aviso tono="error" accion={accionDeLaTela}>
                 {bloqueoTela.texto}
               </Aviso>
               {esLider ? (
@@ -422,11 +507,11 @@ export function PasarAlStockModal({
         {!atipico && (
           <div className="pie-hoja-fijo">
             <div className="pie-acciones border-t border-sand pt-3">
-              <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)}>
-                Cancelar
+              <Boton type="button" onClick={() => avisoSalida.pedirAccion(onClose)} disabled={cargando}>
+                {conEstimado ? "Revisar la orden" : "Cancelar"}
               </Boton>
               <Boton type="submit" peso="primario" cargando={cargando} textoCargando={yaEstabaEfectivo ? "Cerrando…" : "Guardando…"} confirma={guia} title={guia.frase ?? responsable.motivo ?? undefined} className={guia.claseConfirmar}>
-                {orden.esMuestra ? "Terminar muestra" : yaEstabaEfectivo ? "Cerrar la orden" : total > 0 ? `Guardar ${total} en el almacén` : "Guardar en el almacén"}
+                {orden.esMuestra ? "Terminar muestra" : yaEstabaEfectivo ? "Cerrar la orden" : conEstimado ? "Guardar con costo estimado" : total > 0 ? `Guardar ${total} en el almacén` : "Guardar en el almacén"}
               </Boton>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { exigirModulo, veEstadosFinancierosDeTodoDe } from "@/lib/persona-actual";
 import { hoyLima } from "@/lib/fechas-lima";
-import { seDibuja, situacion, type UnidadBalance } from "@/lib/balance-reglas";
+import { seDibuja, situacion, tieneLaSede, type UnidadBalance } from "@/lib/balance-reglas";
 import { getBalanceGeneral, getBalancePorTienda, getConciliacion, getSaldosIniciales } from "@/lib/balance";
 import { AvisoDiferencias, BalancePanel, MasDeLaSede, MasDelBalance } from "@/components/finanzas/BalancePanel";
 import { hrefTelar, mesDelDia, sedeDeLaUrl } from "@/lib/finanzas-telar-reglas";
@@ -142,14 +142,14 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
         const comparadas = anteriores.map((c) => ({ etiqueta: c.etiqueta, unidad: c.unidades.find((u) => u.ubicacionId === unidad.ubicacionId) ?? null }));
         const partes = partesDeLaSede({ unidad, comparadas, etiquetaActual, corte });
         const de = (...claves: string[]) => partes.filter((p) => claves.includes(p.clave));
-        const tiene = (unidad.caja ?? 0) + unidad.mercaderia + unidad.activosFijos;
+        const tiene = tieneLaSede(unidad);
         return (
           <EstadoEnInforme
             nombre={`${unidad.nombre} · ${periodo.al}`}
             lectura={lecturaDeLaSede(unidad, comparadas.at(-1)?.unidad ?? null, corte)}
             grafico={
               <TubosDelBalance
-                arriba={{ rotulo: "Lo que tiene", cifra: solesCentimos(tiene), partes: de("caja", "mercaderia", "equipos") }}
+                arriba={{ rotulo: "Lo que tiene", cifra: solesCentimos(tiene), partes: de("caja", "mercaderia", "tela", "equipos") }}
                 abajo={{ rotulo: "Lo que debe y lo invertido", cifra: `Debe ${solesCentimos(unidad.facturasPorPagar)} + invertido ${solesCentimos(unidad.invertido)}`, partes: de("facturas", "invertido") }}
                 huecos={["invertido"]}
               />

@@ -91,7 +91,7 @@ export type CajaSede = {
   hasta: string;
   /** Cajón y caja fuerte de esa sede; `null` si la cuenta no los ve. */
   efectivo: number | null;
-  /** Lo que se espera cobrar de la sede en el horizonte (0 si no vende: el Taller, la Empresa). */
+  /** Lo que se espera cobrar de la sede en el horizonte (0 si no les cobra a clientes: el Taller, la Empresa). */
   entra: number;
   sale: number;
   mayores: SalidaGrande[];

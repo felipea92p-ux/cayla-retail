@@ -228,7 +228,8 @@ select 'K|clienta_recibido|' || :'_i';`,
   (d) => {
     afirmar("más de lo disponible: dice cuántas quedan", falloCon(d.mas_de_lo_disponible, /ya no tiene 6 de «zz pedir otra sede 1» \(quedan 5\)/i), d.mas_de_lo_disponible);
     afirmar("a la misma sede no", falloCon(d.misma_sede, /OTRA sede/), d.misma_sede);
-    afirmar("al Taller no (solo entre tiendas)", falloCon(d.taller, /entre tiendas/), d.taller);
+    // ADR-0738 (7a, 20261208175000): una tienda también le pide al Taller. Sin stock en el Taller, el mensaje es el del stock.
+    afirmar("al Taller sí: sin stock, dice cuántas quedan", falloCon(d.taller, /Taller ya no tiene/), d.taller);
     afirmar("sin prendas no", falloCon(d.vacio, /al menos una prenda/), d.vacio);
     afirmar("cantidad 0 no", falloCon(d.cantidad_cero, /cantidad mayor a cero/), d.cantidad_cero);
     afirmar("una línea sin prenda no", falloCon(d.sin_variante, /cantidad mayor a cero/), d.sin_variante);

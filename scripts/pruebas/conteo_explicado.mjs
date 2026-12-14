@@ -28,6 +28,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESCENA, FELIPE, psql } from "./balance.mjs";
+import { PEGAR_DE_NUEVO_DOS_COSTOS } from "./_deshacer_20261204202000.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", "20261107001000_conteo_cruces_y_vendidas_sin_registrar.sql"), "utf8");
@@ -150,10 +151,12 @@ select 'P1 nadie de afuera llama a las funciones internas', (select not has_func
   and not has_function_privilege('authenticated', 'retail.fn_asientos_conteo_explicado(date,date,boolean,uuid[])', 'execute'));
 `;
 
+// ADR-0734 (dos costos) cambió a propósito el costo de las mermas y sobrantes DENTRO del texto que esta migración dejó en el diario: se deshace
+// antes de volver a pegarla y se rehace después (`_deshacer_20261204202000.mjs`), así R1 compara el diario de hoy consigo mismo.
 const CASOS_REPEGAR = `
 create temp table antes as select pg_get_functiondef('retail.fn_asientos(date,date,uuid)'::regprocedure) a,
   pg_get_functiondef('retail.fn_bal_causas_mercaderia(date,date)'::regprocedure) b;
-${MIGRACION}
+${PEGAR_DE_NUEVO_DOS_COSTOS(MIGRACION)}
 select 'R1 pegarla dos veces no cambia el diario ni la comprobación', (select a = pg_get_functiondef('retail.fn_asientos(date,date,uuid)'::regprocedure)
   and b = pg_get_functiondef('retail.fn_bal_causas_mercaderia(date,date)'::regprocedure) from antes);
 `;

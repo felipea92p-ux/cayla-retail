@@ -94,6 +94,8 @@ const MIGRACIONES = SIN_MIGRACION
       "20261124165000_prenda_al_recibir_con_temporada_y_etiquetas.sql",
       // Deshacer una tanda devuelve el costo por el libro, no con un `update` propio (ADR-0735): los casos que la deshacen leen la versión vigente.
       "20261204205000_deshacer_una_tanda_devuelve_el_costo.sql",
+      // Y la regla de los dos costos en esa misma puerta (ADR-0734): sin ella, la anterior la dejaría con un solo costo.
+      "20261207234000_dos_costos_al_deshacer_una_entrada.sql",
     ]
       .map((f) =>
         readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")

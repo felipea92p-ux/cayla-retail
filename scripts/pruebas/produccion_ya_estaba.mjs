@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_DOS_COSTOS, PEGAR_DE_NUEVO_DOS_COSTOS, REHACER_DOS_COSTOS } from "./_deshacer_20261204202000.mjs";
 
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const arg = (nombre, porDefecto) => {
@@ -63,7 +64,8 @@ const BASE_REGISTRADA = Number(
 );
 const LOTE = Math.max(60, BASE_REGISTRADA + 40); // prendas de cada color
 const TOTAL = LOTE * 2;
-// Costo de la orden: 10.00 por prenda (el costo vigente de la prenda se fija en 8.00: dentro de lo normal, y distinto para ver si se mueve).
+// Costo de la orden: 10.00 por prenda (el costo vigente de la prenda se fija en 8.00, en la tienda y en el Taller: dentro de lo normal, y distinto
+// para ver si se mueve).
 const TELA = LOTE * 16;
 const AVIOS = LOTE * 4;
 
@@ -141,7 +143,11 @@ const PRELUDIO = `
 set client_min_messages = warning;
 begin;
 set local search_path = retail, public, extensions;
+-- Los dos costos (20261204202000, ADR-0734) cambian la línea del costo atípico que esta migración ancla: se deshacen antes de volver a pegarla y se
+-- rehacen después, así los casos corren sobre la base de hoy.
+${DESHACER_DOS_COSTOS}
 ${MIGRACION}
+${REHACER_DOS_COSTOS}
 set local search_path = retail, public, extensions;
 ${MIGRACION_LEGIBLE}
 set local search_path = retail, public, extensions;
@@ -157,6 +163,10 @@ select p.id as prod from retail.productos p
 select v.id as v1, v.color_codigo as c1 from retail.variantes v where v.producto_id = :'prod' and v.activo and v.color_codigo is not null order by v.color_codigo, v.id limit 1 \\gset
 select v.id as v2 from retail.variantes v where v.producto_id = :'prod' and v.activo and v.color_codigo is not null and v.color_codigo <> :'c1' order by v.color_codigo, v.id limit 1 \\gset
 update retail.variantes set costo = 8.00 where id in (:'v1', :'v2');
+-- ADR-0734: el Taller también en 8.00 (la orden entra a su costo y el costo atípico se pregunta contra él).
+insert into retail.costo_taller_historial (variante_id, ubicacion_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen)
+select v.id, :'taller', (select coalesce(sum(s.cantidad), 0) from retail.stock s where s.variante_id = v.id and s.ubicacion_id = :'taller'), 8.00, 0, 8.00, 8.00, 'apertura'
+  from retail.variantes v where v.id in (:'v1', :'v2');
 ${como(FELIPE)}
 `;
 
@@ -191,6 +201,7 @@ const ESTADO = `(select estado from retail.producciones where id = :'oid')`;
 const INGRESO = `(select ingreso_al_stock from retail.producciones where id = :'oid')`;
 const STOCK = (v, u) => `(select coalesce(sum(cantidad), 0) from retail.stock where variante_id = :'${v}' and ubicacion_id = :'${u}')`;
 const COSTO_VARIANTE = (v) => `(select costo from retail.variantes where id = :'${v}')`;
+const COSTO_TALLER = (v) => `retail.fn_costo_taller(:'${v}', :'taller')`;
 
 let fallas = 0;
 let casos = 0;
@@ -214,7 +225,7 @@ function caso(nombre, sql, esperado) {
 // M. LA MIGRACIÓN ---------------------------------------------------------------------------------------------------------------
 caso(
   "M1 la migración se vuelve a cargar sin error (idempotente): la columna, su CHECK y las dos funciones nuevas, una cada una; cerrar_produccion sigue siendo una",
-  `${MIGRACION}
+  `${PEGAR_DE_NUEVO_DOS_COSTOS(MIGRACION)}
    set local search_path = retail, public, extensions;
    select concat_ws(',',
      (select count(*) from information_schema.columns where table_schema = 'retail' and table_name = 'producciones' and column_name = 'ingreso_al_stock'),
@@ -343,16 +354,18 @@ caso(
 
 // D. DESMARCAR Y EL CIERRE DE SIEMPRE ------------------------------------------------------------------------------------------
 caso(
-  "D1 desmarcada, la orden cierra como siempre: una entrada por talla y color al Taller, el stock sube y el costo real entra al promedio de la prenda",
+  "D1 desmarcada, la orden cierra como siempre: una entrada por talla y color al Taller, el stock sube y el costo real entra al promedio del Taller (exacto); la tienda, que tiene las suyas, sigue en su costo",
   `${ORDEN_LISTA}
    ${REGISTRADO_EN_TRU(LOTE, LOTE)}
-   select ${STOCK("v1", "taller")} as t_antes, ${COSTO_VARIANTE("v1")} as costo_antes \\gset
+   select ${STOCK("v1", "taller")} as t_antes, ${COSTO_VARIANTE("v1")} as costo_antes, ${COSTO_TALLER("v1")} as taller_antes \\gset
    select pg_temp.marca(:'oid', true) as m1 \\gset
    select pg_temp.marca(:'oid', false) as m2 \\gset
    select pg_temp.cierra(:'oid', ${L(["v1", LOTE], ["v2", LOTE])}, ${TELA}, ${AVIOS}, 0) as c \\gset
    select concat_ws(',', :'c', ${ESTADO}, ${INGRESO}, (select inventariado_at is not null from retail.producciones where id = :'oid'),
-     ${MOV_DE_LA_ORDEN}, ${STOCK("v1", "taller")} - :t_antes, ${COSTO_VARIANTE("v1")} <> :costo_antes);`,
-  `OK,terminada,movimiento,t,2,${LOTE},t`
+     ${MOV_DE_LA_ORDEN}, ${STOCK("v1", "taller")} - :t_antes,
+     ${COSTO_TALLER("v1")} = round((:t_antes * :taller_antes + ${LOTE} * 10.00) / (:t_antes + ${LOTE}), 2),
+     ${COSTO_VARIANTE("v1")} = :costo_antes);`,
+  `OK,terminada,movimiento,t,2,${LOTE},t,t`
 );
 caso(
   "D2 una orden que nunca se marcó cierra igual que antes (sin la casilla): 2 entradas, todas las prendas, y el tope de cordura ni se pregunta",

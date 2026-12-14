@@ -29,8 +29,10 @@ function Fila({ s, conIgv, href, total = false }: { s: SedeJunta; conIgv: boolea
             <i data-color={s.color} aria-hidden />
             {s.nombre}
           </Link>
-        ) : (
+        ) : total ? (
           <b>{s.nombre}</b>
+        ) : (
+          s.nombre
         )}
       </td>
       {cifra(conIgv ? "Vendió con IGV" : "Vendió", s.vendio, false, s.claure >= 0.005 ? `− ${soles(s.claure)} de CLAURE` : undefined)}
@@ -38,7 +40,7 @@ function Fila({ s, conIgv, href, total = false }: { s: SedeJunta; conIgv: boolea
       {cifra("Costó", s.costo, false, s.pctEstimado === null ? undefined : `${s.pctEstimado} % estimado`)}
       {cifra("Gastó", s.gastos)}
       {cifra("Dejó", s.dejo, s.dejo < 0)}
-      <td className="fin-num" data-l="En caja" title={s.tiene === null ? "Sin dato: la Empresa no tiene caja, o una caja sigue abierta" : undefined}>
+      <td className="fin-num" data-l="En caja" title={s.tiene === null ? "Sin dato: no tiene caja, o una caja sigue abierta" : undefined}>
         {s.tiene === null ? "—" : total ? <b>{soles(s.tiene)}</b> : soles(s.tiene)}
       </td>
     </tr>
@@ -86,13 +88,15 @@ export function SedesJuntas({ juntas, mes, hoy, falla }: { juntas: Juntas; /** �
             {juntas.aparte.map((s) => (
               <Fila key={s.clave} s={s} conIgv={conIgv} href={href} />
             ))}
+            {juntas.interna && <Fila s={juntas.interna} conIgv={conIgv} />}
             <Fila s={juntas.total} conIgv={conIgv} total />
           </tbody>
         </table>
       </div>
       {[...juntas.tiendas, juntas.total].some((s) => s.pctEstimado !== null) && <p className="mt-2 text-sm text-taupe">El % bajo «Costó» es cuánto de lo vendido lleva un costo estimado: el margen de esa parte no es exacto.</p>}
       {juntas.total.claure >= 0.005 && <p className="mt-2 text-sm text-taupe">{NOTA_CLAURE_JUNTAS}</p>}
-      {juntas.aparte.length > 0 && <p className="mt-2 text-sm text-taupe">El Taller y la Empresa no venden: se pagan con lo que dejan las tiendas, y no se reparten entre ellas.</p>}
+      {juntas.aparte.length > 0 && <p className="mt-2 text-sm text-taupe">El Taller y la Empresa van aparte: lo que les falta se paga con lo que dejan las tiendas, y no se reparte entre ellas.</p>}
+      {juntas.interna && <p className="mt-2 text-sm text-secundario">«Venta interna» resta lo que el Taller les vendió a las tiendas: CAYLA no se vende a sí misma.</p>}
     </Superficie>
   );
 }

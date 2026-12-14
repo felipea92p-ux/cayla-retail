@@ -8,6 +8,7 @@
 import { solesCentimos, soles as solesEntero } from "./flujo-caja-reglas";
 import {
   cascadaGanamos,
+  filaVentaInterna,
   NOMBRE_CLAURE_VENTAS,
   NOMBRE_IGV_VENTAS,
   NOMBRE_SOBRANTES,
@@ -17,6 +18,7 @@ import {
   NOTA_VENDISTE_CON_IGV,
   NOTA_VENTAS,
   porSede,
+  queHizoVentaInterna,
   QUE_SOBRANTES,
   type DejaSede,
 } from "./ganamos-reglas";
@@ -127,6 +129,8 @@ export function partesDeGanancias({
   const lineas = (clave: string): FilaDeParte[] => (tramos.find((t) => t.clave === clave)?.lineas ?? []).filter((l) => l.real !== 0).map((l) => ({ nombre: l.nombre, valor: l.real }));
   const deOtros = tramos.filter((t) => EN_OTROS.has(t.clave));
   const sedes = veCadaSede ? porSede(datos) : [];
+  // Lo que «Venta interna» resta (ADR-0734, act. 4) va después de las sedes: sin esa fila, no sumaban lo que quedó.
+  const interna = veCadaSede ? filaVentaInterna(datos) : null;
   const gano = m.resultado >= 0;
   const gasto = (clave: "mercaderia" | "sobrantes" | "sueldos" | "local" | "otros", resto: Pick<ParteEstado, "clave" | "nombre" | "color" | "que" | "filas"> & { aviso?: string | null }): ParteEstado => ({
     ...resto,
@@ -190,9 +194,9 @@ export function partesDeGanancias({
       texto: solesCentimos(Math.abs(m.resultado)),
       sub: porciento(m.resultado, m.ventas),
       tono: gano ? "bien" : m.ventas > 0 ? "mal" : undefined,
-      que: m.ventas <= 0 && !gano ? "Lo que costó en estas fechas. No vende: lo cubren las tiendas." : sedes.length > 1 ? "Lo que quedó del período, y cuánto dejó cada sede. El Taller y la Empresa no venden: solo gastan." : gano ? "Lo que quedó después de pagar todo lo del período." : "Lo que faltó para cubrir el período.",
+      que: m.ventas <= 0 && !gano ? "Lo que costó en estas fechas. Sin ventas: lo cubren las tiendas." : sedes.length > 1 ? `Lo que quedó del período, y cuánto dejó cada sede. El Taller les vende a las tiendas y la Empresa solo gasta.${interna ? ` ${queHizoVentaInterna(interna.valor).frase}` : ""}` : gano ? "Lo que quedó después de pagar todo lo del período." : "Lo que faltó para cubrir el período.",
       cifra: m.resultado,
-      filas: sedes.length > 1 ? sedes.map((s) => ({ nombre: nombreDeUnidad(s), valor: s.resultado })) : [],
+      filas: sedes.length > 1 ? [...sedes.map((s) => ({ nombre: nombreDeUnidad(s), valor: s.resultado })), ...(interna ? [interna] : [])] : [],
       conSignos: true,
       columnas: columnas("resultado"),
       chip: chip("resultado", true),
@@ -231,7 +235,8 @@ export type LecturaDeGanancias = {
 };
 
 const QUE_NO_VENDE: Partial<Record<FilaER["unidad"], string>> = {
-  taller: "El Taller no vende: sus prendas pasan a las tiendas a su costo. Esto es lo que costó tenerlo abierto.",
+  // El Taller les vende a las tiendas sus cajas con precio (ADR-0734); esto sale solo en un período en que no les vendió nada.
+  taller: "Sin ventas a las tiendas en estas fechas: esto es lo que costó tenerlo abierto.",
   empresa: "La empresa no vende: estos gastos los cubren las tiendas.",
 };
 

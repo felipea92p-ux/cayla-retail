@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { RPC_OFERTAS_DE_LA_SEDE, leerOfertasDeLaSede } from "@/lib/reparto-taller-reglas";
 import { recibirContandoDisponible } from "@/lib/recepcion-conteo";
 import { getCajaAbierta, getVentasMismaHoraSemanaAnterior } from "@/lib/caja";
 import { getUbicaciones } from "@/lib/ubicaciones";
@@ -147,11 +148,11 @@ export async function contar(que: string, consulta: PromiseLike<{ count: number 
 
 export async function getFuentesAvisos(
   cuenta: { ubicacionId: string; sedePropiaId: string | null; esLider: boolean; esTerminal: boolean; ve: (m: ClaveModulo) => boolean; pagaCompras: boolean },
-  base: Omit<FuentesAvisos, "apartados" | "devoluciones" | "pedidos" | "conteoAbierto" | "porPagar" | "perdidas" | "danadasViejas" | "pedidosSinRespuesta" | "pedidosCliente" | "paraEnviar" | "recibidoPorTerminar" | "prendasSinLlegar" | "planillaSalidas" | "porDefinir">
+  base: Omit<FuentesAvisos, "apartados" | "devoluciones" | "pedidos" | "conteoAbierto" | "porPagar" | "perdidas" | "danadasViejas" | "pedidosSinRespuesta" | "pedidosCliente" | "paraEnviar" | "recibidoPorTerminar" | "prendasSinLlegar" | "planillaSalidas" | "porDefinir" | "ofertasTaller">
 ): Promise<FuentesAvisos> {
   const supabase: Supabase = await createClient();
   const { ubicacionId, ve } = cuenta;
-  const [apartados, devoluciones, pedidos, conteoAbierto, porPagar, perdidas, danadasViejas, pedidosSinRespuestaLeidos, pedidosCliente, paraEnviar, cuentasBancarias, recibidoPorTerminar, igv, planillaLeida, porDefinir] = await Promise.all([
+  const [apartados, devoluciones, pedidos, conteoAbierto, porPagar, perdidas, danadasViejas, pedidosSinRespuestaLeidos, pedidosCliente, paraEnviar, cuentasBancarias, recibidoPorTerminar, igv, planillaLeida, porDefinir, ofertasTaller] = await Promise.all([
     ve("apartados")
       ? tolerarLectura("los apartados", async () => resumirApartados(await getApartadosAbiertos(ubicacionId, { esTerminal: cuenta.esTerminal }), hoyLima()))
       : undefined,
@@ -208,6 +209,9 @@ export async function getFuentesAvisos(
     // ADR-0660: lo que espera su categoría o su precio, para quien lo define en «Revisar compras». Sin la función (la base sin su migración),
     // el aviso no existe; si no responde, «no se pudo leer».
     ve("fondos") ? leerPorDefinirParaElInicio(supabase) : undefined,
+    // ADR-0738 (7a): lo que el Taller le ofrece a esta tienda y espera respuesta, para quien ve Traslados (ahí se responde). Sin la función en la
+    // base, el aviso no existe; si no responde, «no se pudo leer».
+    ve("traslados") ? leerOfertasDelTallerParaElInicio(supabase, ubicacionId) : undefined,
   ]);
   const planillaSalidas = planillaLeida === null ? null : (planillaLeida ?? undefined);
   const prendasSinLlegar =
@@ -216,7 +220,22 @@ export async function getFuentesAvisos(
         : igv.faltantes
           ? { prendas: igv.faltantes.prendas, facturas: igv.faltantes.facturas, igv: igv.faltantes.igv, proveedores: igv.faltantes.proveedores, proveedorId: igv.faltantes.proveedorId }
           : undefined;
-  return { ...base, apartados, devoluciones, pedidos, conteoAbierto, porPagar, perdidas, danadasViejas, pedidosSinRespuesta: pedidosSinRespuestaLeidos, pedidosCliente, paraEnviar, cuentasBancarias, recibidoPorTerminar, prendasSinLlegar, planillaSalidas, porDefinir };
+  return { ...base, apartados, devoluciones, pedidos, conteoAbierto, porPagar, perdidas, danadasViejas, pedidosSinRespuesta: pedidosSinRespuestaLeidos, pedidosCliente, paraEnviar, cuentasBancarias, recibidoPorTerminar, prendasSinLlegar, planillaSalidas, porDefinir, ofertasTaller };
+}
+
+/** ADR-0738 (7a): cuántas ofertas del Taller esperan respuesta en esta tienda y cuántas prendas suman. `undefined` sin la función en la base. */
+async function leerOfertasDelTallerParaElInicio(supabase: Supabase, ubicacionId: string): Promise<{ ofertas: number; prendas: number } | null | undefined> {
+  const { data, error } = (await supabase.rpc(RPC_OFERTAS_DE_LA_SEDE as never, { p_ubicacion_id: ubicacionId } as never)) as unknown as {
+    data: unknown;
+    error: { code?: string; message: string } | null;
+  };
+  if (error) {
+    if (error.code === "PGRST202") return undefined;
+    console.error(`Inicio · no se pudo leer lo que ofrece el Taller: ${error.message}`);
+    return null;
+  }
+  const ofertas = leerOfertasDeLaSede(data);
+  return ofertas === null ? null : { ofertas: ofertas.length, prendas: ofertas.reduce((a, o) => a + o.total, 0) };
 }
 
 /** ADR-0660: `fn_compras_por_definir`, para el aviso. `undefined` si la base todavía no tiene la función; `null` si no respondió. */

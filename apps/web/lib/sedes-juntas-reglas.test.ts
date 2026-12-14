@@ -15,6 +15,33 @@ const FILAS = [
 ];
 const UNIDADES = [unidad("t", "Tienda Trujillo", "tienda", 120), unidad("l", "Tienda Lima", "tienda", 80), unidad("x", "Taller Lima", "taller", 10)];
 
+describe("cada sede, junta, con «Venta interna» (ADR-0734)", () => {
+  // El Taller les vendió 600 a las tiendas (le costó 450) y gastó 100: deja 50. CAYLA no se vende a sí misma: «Venta interna» resta esos 600.
+  const CON_VI = [
+    fila("consolidado", "CAYLA", null, 1500, 950, 450),
+    fila("empresa", "De la empresa", null, 0, 0, -200),
+    fila("taller", "Taller Lima", "x", 600, 150, 50),
+    fila("venta_interna", "Venta interna", null, -600, 0, 0),
+    fila("tienda", "Tienda Lima", "l", 500, 300, 150),
+    fila("tienda", "Tienda Trujillo", "t", 1000, 500, 450),
+  ];
+  const j = sedesJuntas(CON_VI, UNIDADES)!;
+
+  it("resta en su propia fila, que no es un lugar, y las filas siguen sumando la de CAYLA", () => {
+    expect(j.interna).toMatchObject({ nombre: "Venta interna", vendio: -600, costo: -600, gastos: 0, dejo: 0, tiene: null });
+    expect(j.aparte.map((s) => s.nombre)).toEqual(["Taller Lima", "Empresa"]);
+    const todas = [...j.tiendas, ...j.aparte, j.interna!];
+    for (const c of ["vendio", "costo", "gastos", "dejo"] as (keyof SedeJunta)[]) {
+      expect(todas.reduce((a, s) => a + Number(s[c]), 0)).toBeCloseTo(Number(j.total[c]), 2);
+    }
+    expect(j.total.tiene).toBe(210); // «En caja» no cambia: la venta interna no tiene caja
+  });
+
+  it("un mes sin venta interna no tiene esa fila", () => {
+    expect(sedesJuntas(FILAS, UNIDADES)!.interna).toBeNull();
+  });
+});
+
 describe("cada sede, junta (tarea 27)", () => {
   const j = sedesJuntas(FILAS, UNIDADES)!;
 
@@ -100,7 +127,7 @@ describe("cada sede con su costo estimado", () => {
     expect(j.tiendas.map((s) => [s.nombre, s.pctEstimado])).toEqual([["Trujillo", 27], ["Lima", 63.1]]);
     expect(j.total.pctEstimado).toBe(38.6);
   });
-  it("el Taller y la Empresa no venden: no llevan", () => {
+  it("el Taller y la Empresa no les venden a clientes: no llevan", () => {
     const j = sedesJuntas(FILAS, UNIDADES, { l: 63.1, t: 27, x: 10 })!;
     expect(j.aparte.map((s) => s.pctEstimado)).toEqual([null, null]);
   });

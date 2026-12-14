@@ -58,6 +58,12 @@ describe("De Ventas a Finanzas (ADR-0609), sin el IGV de la columna", () => {
     expect(cuadroVentas([A], SEDE_EMPRESA, [])).toBeNull();
     expect(cuadroVentas([sede({})], SEDE_TODAS, [])).toBeNull();
   });
+  it("«Venta interna» (ADR-0734) no es la columna de ninguna sede: no cambia el cuadro", () => {
+    const vi: Arriba = { unidad: "venta_interna", ubicacionId: null, ventas: -600, igvCobrado: 0, claureSinIgv: 0 };
+    const sinEmpresa = sede({ ubicacionId: null, nombre: "Sin sede", vendido: 50, ventasNetas: 50 });
+    const columnas = [arriba(A, 1800.2), arriba(B, 270)];
+    expect(cuadroVentas([A, B, sinEmpresa], SEDE_TODAS, [...columnas, vi])).toEqual(cuadroVentas([A, B, sinEmpresa], SEDE_TODAS, columnas));
+  });
   it("una sede sin su columna deja todo el cuadro sin IGV: nunca la mitad de la cuenta", () => {
     expect(cuadroVentas([A, B], SEDE_TODAS, [arriba(A, 1818.2)])!.conIgv).toBe(false);
   });

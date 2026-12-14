@@ -95,13 +95,21 @@ describe("el veredicto, en lenguaje de tienda", () => {
     expect(ok(cambiosDelMes({ r: verTodas(), ahora: [casiIgual], antes: [SEP], enCurso: true })).veredicto).toBeNull();
   });
 
-  it("el Taller y la Empresa no venden: no hay veredicto de ventas, y se dice «cuesta»", () => {
+  it("el Taller que pierde: se dice «cuesta»", () => {
     const taller = { ...verTodas(), ver: { ...base.ver, todas: false, tipo: "taller" as const, soloEmpresa: false, ubicacionId: "tal" } };
     const a = { ...OCT, unidad: "taller" as const, ubicacionId: "tal", resultado: -800 };
     const b = { ...SEP, unidad: "taller" as const, ubicacionId: "tal", resultado: -500 };
     const c = ok(cambiosDelMes({ r: taller, ahora: [a], antes: [b], enCurso: true }));
     expect(c.veredicto).toBeNull();
     expect(texto(c.titular)).toBe("Cuesta S/ 300 más que en agosto a esta fecha.");
+  });
+
+  // ADR-0739 (8b): el Taller les vende a las tiendas; si este mes gana, se dice cuánto deja, y el cambio de sus ventas se explica con sus palabras.
+  it("el Taller que gana: «te deja», y el veredicto habla de lo que les vende a las tiendas", () => {
+    const taller = { ...verTodas(), ver: { ...base.ver, todas: false, tipo: "taller" as const, soloEmpresa: false, ubicacionId: "tal" } };
+    const c = ok(cambiosDelMes({ r: taller, ahora: [{ ...OCT, unidad: "taller" as const, ubicacionId: "tal" }], antes: [{ ...SEP, unidad: "taller" as const, ubicacionId: "tal" }], enCurso: true }));
+    expect(texto(c.titular)).toBe("Te deja S/ 2,450 más que en agosto a esta fecha.");
+    expect(c.veredicto).toBe("El Taller gana más porque les vende más a las tiendas (+14 %), no porque gane más por prenda: el margen sigue en 52 %.");
   });
 });
 

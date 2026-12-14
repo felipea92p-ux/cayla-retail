@@ -25,7 +25,11 @@ describe("variantes.costo solo se escribe por sus puertas", () => {
   });
 
   it("el legado es exacto y no se pudre: cada archivo existe y tiene las escrituras que dice", () => {
-    const hoy = [...(cuentaPorArchivo(TODAS) as [string, number][])].sort(([a], [b]) => a.localeCompare(b));
+    // Solo los archivos del legado. Una migración nueva que escribe el costo DENTRO de una puerta (otra versión de `fn_recalcular_costo_variante`
+    // o de `fn_revertir_costo_de_entrada`, como las de ADR-0734) no entra al legado: está permitida y la mide la primera prueba.
+    const hoy = [...(cuentaPorArchivo(TODAS) as [string, number][])]
+      .filter(([a]) => (LEGADO as Map<string, number>).has(a))
+      .sort(([a], [b]) => a.localeCompare(b));
     const dicho = [...(LEGADO as Map<string, number>)].sort(([a], [b]) => a.localeCompare(b));
     expect(hoy).toEqual(dicho);
   });
@@ -91,6 +95,14 @@ describe("variantes.costo solo se escribe por sus puertas", () => {
     const roja = malas(enFuncion("corregir_salida", "update retail.variantes set costo = 5;"));
     expect(roja).toHaveLength(1);
     expect(roja[0].escrituras.map((e) => e.funcion)).toEqual(["corregir_salida"]);
+  });
+
+  it("una migración nueva que reescribe una puerta no se pide en el legado ni lo pudre", () => {
+    // Lo que pasó al traer ADR-0734: la 3a reescribe `fn_recalcular_costo_variante` y `20261207234000`, `fn_revertir_costo_de_entrada`.
+    const nueva: [string, string] = ["20271231000000_puerta_nueva.sql", enFuncion("fn_revertir_costo_de_entrada", "update retail.variantes set costo = 5;")];
+    expect(migracionesQueEscribenElCosto([nueva])).toEqual([]);
+    const conLaNueva = (cuentaPorArchivo([...TODAS, nueva]) as [string, number][]).filter(([a]) => (LEGADO as Map<string, number>).has(a));
+    expect(conLaNueva).toHaveLength((LEGADO as Map<string, number>).size);
   });
 
   it("una migración del legado no puede sumar una escritura más de las que tenía", () => {

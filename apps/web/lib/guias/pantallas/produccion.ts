@@ -203,6 +203,46 @@ export const GUIA_PROD_RESUMEN: Guia = {
   ],
 };
 
+// ADR-0739 (actividad 9): lo que el Taller les vendió a las tiendas, para su teléfono. Solo se lee: la demo no guarda nada.
+export const GUIA_PROD_VENTAS: Guia = {
+  id: "produccion.ventas",
+  ruta: "/produccion/ventas",
+  titulo: "Ventas del Taller",
+  resumen: "Lo que les vendiste a las tiendas en el mes: lo que ya cobraste, lo que sigue a prueba y si alcanza para tu mes.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Lo que les vendiste a las tiendas",
+      texto: "Aquí ves lo que el Taller les vendió a las tiendas en un mes. Lo que la tienda pidió se cobra cuando lo recibe; lo que mandaste de más queda a prueba y se cobra cuando la tienda lo vende.",
+    },
+    {
+      id: "mes",
+      ancla: "prod-ventas.mes",
+      titulo: "El mes",
+      texto: "Las flechas pasan al mes de al lado; tocando el nombre eliges otro. El mes de hoy va hasta hoy.",
+    },
+    {
+      id: "cifras",
+      ancla: "prod-ventas.cifras",
+      titulo: "Tres cifras",
+      texto: "«Cobrado» es lo que ya les vendiste, sin IGV. «Sigue a prueba» es lo que mandaste de más y todavía no se vende. «Para pagar tu mes» dice cuánto tienes que cobrar para cubrir el gasto del Taller de un mes, y cuánto te falta.",
+    },
+    {
+      id: "tiendas",
+      ancla: "prod-ventas.tiendas",
+      titulo: "Tienda por tienda",
+      texto: "Cuánto le entregaste a cada tienda, cuánto te devolvió, cuánto ya te cobró y cuánto sigue a prueba en ella. Una raya es cero.",
+    },
+    {
+      id: "fin",
+      ancla: null,
+      titulo: "¡Listo!",
+      texto: "Si una tienda tiene mucho a prueba, conviene preguntarle antes de mandarle más. Para repasarlo: Mi perfil ▸ Demo ▸ Ventas del Taller.",
+    },
+  ],
+};
+
 export const GUIA_PROD_ORDENES: Guia = {
   id: "produccion.ordenes",
   ruta: "/produccion/ordenes",
@@ -258,11 +298,36 @@ export const GUIA_PROD_ORDENES: Guia = {
       texto: "Cada orden lo dice a la vista, sin abrir nada y con su motivo en una línea: la entrega ya pasó, falta tela o avíos, o lleva días sin que nadie anote nada. Solo por esas tres causas. Una orden abierta que no pide nada dice «Va bien».",
     },
     {
+      id: "fallas",
+      ancla: "prod-ordenes.fallas",
+      opcional: true,
+      titulo: "Prendas que volvieron con falla",
+      texto: "Una tienda te devolvió prendas que salieron con falla. Esperan aquí y no se pueden enviar hasta que digas qué pasó con cada una. Solo aparece si hay alguna. «Revisar» abre la lista.",
+    },
+    {
+      id: "fallas-lista",
+      ancla: "prod-ordenes.fallas-lista",
+      opcional: true,
+      // Solo si hay prendas con falla: sin el aviso, no hay nada que abrir y el toque no espera ni avisa.
+      preparar: [{ tipo: "clic", ancla: "prod-ordenes.fallas-revisar", siEsta: true }],
+      titulo: "Qué pasó con cada una",
+      texto: "Cada prenda dice qué anotó la tienda. «Se arregló» la devuelve al almacén del Taller, lista para enviar; «Dar de baja» la saca como pérdida y te pide a dónde va: remate, por kilo, donación o destrucción. Las dos piden confirmar y quién lo anota. En la demo no tocamos ninguna.",
+    },
+    {
       id: "borrador",
       ancla: "prod-ordenes.borrador",
       opcional: true,
+      // Cierra la lista de prendas con falla si el paso anterior la abrió (sin ella, no hay nada que cerrar).
+      preparar: [{ tipo: "escape" }],
       titulo: "Una orden a medias",
       texto: "Si armas una orden y sales sin abrirla, queda guardada en este computador: aquí dice de qué modelo era, cuántas prendas llevaba y hace cuánto. «Retomar» la arma otra vez como la dejaste; «Descartar» la suelta, con «Deshacer» a mano. No se guarda en la base.",
+    },
+    {
+      id: "precio-sugerido",
+      ancla: "prod-ordenes.precio-sugerido",
+      opcional: true,
+      titulo: "El precio que te propone",
+      texto: "Aquí cambias las dos cifras con que se calcula el precio sugerido de cada modelo: cuántas prendas coses en un mes normal (tu gasto fijo se reparte entre ellas) y el margen que se suma. No cambia ningún precio ya puesto: solo lo que se sugiere de aquí en adelante.",
     },
     {
       id: "nueva",
@@ -435,7 +500,8 @@ export const GUIA_PROD_ORDENES: Guia = {
       texto: "Ya sabes leer la lista y armar una orden. Para repasarlo: Mi perfil ▸ Demo ▸ Órdenes de producción.",
     },
   ],
-  alSalir: [{ tipo: "clic", ancla: "prod-orden-nueva.cancelar", siEsta: true }],
+  // La lista de prendas con falla es una hoja (Escape la cierra); el formulario de Nueva orden no (se cierra con «Cancelar»).
+  alSalir: [{ tipo: "escape" }, { tipo: "clic", ancla: "prod-orden-nueva.cancelar", siEsta: true }],
 };
 
 // ---- La orden en su propia página (ADR-0400, actividad 3; vista D de la lámina) ----
@@ -493,12 +559,20 @@ export const GUIA_PROD_ORDEN: Guia = {
       texto: "Si Ploteo se marcó antes de tiempo o por error, un líder le quita la marca desde aquí: pide por qué y queda en la historia, con «Restaurar». Quien no es líder ve a quién pedírselo. En la demo no se quita nada.",
     },
     {
+      id: "terminar-toque",
+      ancla: "prod-orden.terminar-toque",
+      opcional: true,
+      preparar: [{ tipo: "escape" }],
+      titulo: "Terminar todo de un toque",
+      texto: "«Terminé las 96» anota de una vez todo lo que falta de este paso, y el aviso trae «Deshacer» por si fue un error. En la demo no lo tocamos.",
+    },
+    {
       id: "terminar",
       ancla: "prod-orden.terminar",
       opcional: true,
       preparar: [{ tipo: "escape" }],
-      titulo: "Anotar lo que terminaste",
-      texto: "«Terminé» abre una hoja para decir cuántas prendas terminaste, por talla y color. Te la abrimos para mostrártela; no se anota nada.",
+      titulo: "Anotar por talla",
+      texto: "«Por talla» (o «Terminé», en el corte que pregunta la tela) abre una hoja para decir cuántas terminaste de cada talla y color, con falla o de otro día. Te la abrimos para mostrártela; no se anota nada.",
     },
     {
       id: "cantidades",
@@ -787,6 +861,13 @@ export const GUIA_PROD_ORDEN: Guia = {
       texto: "Eliges quién anota y tocas «Anotar la tela». Queda en el estante como «encontrada». En la demo cerramos la hoja sin anotar nada.",
     },
     {
+      id: "costo-por-completar",
+      ancla: "prod-orden.costo-por-completar",
+      opcional: true,
+      titulo: "Costo por completar",
+      texto: "La orden entró al almacén con un costo estimado porque faltaba la tela. «Completar el costo» anota la tela que se usó: sale del estante y la diferencia va al costo del Taller ese mes.",
+    },
+    {
       id: "costo",
       ancla: "prod-orden.costo",
       opcional: true,
@@ -794,8 +875,69 @@ export const GUIA_PROD_ORDEN: Guia = {
       texto: "Lo estimado contra lo real: la tela, los avíos y cada servicio de afuera, el total y lo que sale por prenda. Nadie lo escribe: sale de la tela usada y de lo que cada servicio devolvió. Donde aún no hay real, dice cuándo lo habrá.",
     },
     {
+      id: "precio",
+      ancla: "prod-orden.precio",
+      opcional: true,
+      preparar: [{ tipo: "escape" }],
+      titulo: "El precio del Taller",
+      texto: "A cuánto le entrega el Taller este modelo a las tiendas. Aparece cuando la orden ya está guardada en el almacén; si todavía no tiene, dice «Sin precio».",
+    },
+    {
+      id: "poner-precio",
+      ancla: "prod-orden.poner-precio",
+      opcional: true,
+      titulo: "Poner o cambiar el precio",
+      texto: "Abre la hoja del precio. También se abre sola al guardar un lote en el almacén. Te la abrimos para mostrártela; no se guarda nada.",
+    },
+    {
+      id: "precio-sugerido",
+      ancla: "prod-orden-precio.precio",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "prod-orden.poner-precio" }],
+      titulo: "El precio y su sugerido",
+      texto: "Escribe el precio por prenda o toca «Usar» para tomar el sugerido: lo que costó la orden, más el gasto del Taller por prenda, más 10 %, redondeado al sol. Debajo, lo que el Taller cobró antes por prendas de la misma categoría y lo que cobran los de afuera. La cuenta está en el «?».",
+    },
+    {
+      id: "precio-cierre",
+      ancla: "prod-orden-precio.cierre",
+      opcional: true,
+      titulo: "Quién lo fija",
+      texto: "Eliges quién fija el precio y tocas «Guardar precio». Si el modelo ya tenía otro, la hoja pregunta por qué cambia y queda en la historia. En la demo cerramos la hoja sin guardar nada.",
+    },
+    {
+      id: "reparto",
+      ancla: "prod-orden.reparto",
+      opcional: true,
+      preparar: [{ tipo: "escape" }],
+      titulo: "Repartir a las tiendas",
+      texto: "Lo que el lote dejó en el almacén del Taller se ofrece a las tiendas. Aquí ves cómo respondió cada una: si pidió, cuánto, o si dijo que no.",
+    },
+    {
+      id: "ofrecer",
+      ancla: "prod-orden.ofrecer",
+      opcional: true,
+      titulo: "Ofrecer a las tiendas",
+      texto: "Abre la propuesta del sistema. Te la abrimos para mostrártela; no se ofrece nada.",
+    },
+    {
+      id: "ofrecer-propuesta",
+      ancla: "prod-orden-ofrecer.propuesta",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "prod-orden.ofrecer" }],
+      titulo: "Cuánto le toca a cada tienda",
+      texto: "Sale de lo que vende cada tienda de esta categoría en 30 días, con al menos 1 por talla y color; alrededor del 30 % se queda en el Taller. Cada tienda lo pide entero, menos o nada desde su teléfono.",
+    },
+    {
+      id: "ofrecer-confirmar",
+      ancla: "prod-orden-ofrecer.confirmar",
+      opcional: true,
+      titulo: "Ofrecer",
+      texto: "Con «Ofrecer» cada tienda lo ve en su Inicio. Solo lo que pide se le manda, por Traslados. En la demo cerramos la hoja sin ofrecer nada.",
+    },
+    {
       id: "linea-de-tiempo",
       ancla: "prod-orden.linea-de-tiempo",
+      preparar: [{ tipo: "escape" }],
       titulo: "La historia",
       texto: "Quién anotó qué y cuándo, del más reciente al más viejo y agrupado por día. El punto dice qué fue: verde lo hecho, gris azulado lo que salió a un servicio, rojo una prenda con falla, ámbar lo que se cambió. Lo que se anotó de una vez va junto. Nada se borra: cada cambio queda aquí con su porqué.",
     },
@@ -958,6 +1100,14 @@ export const GUIA_PROD_ORDEN: Guia = {
       texto: "Aquí se cierra la orden: «Guardar en el almacén del Taller» cuando todas las fases terminaron (las prendas quedan en el Taller, no van a una sede), «Anular orden» si se abrió por error y «Revertir el cierre» si ya se guardó y hay que corregir. En la demo no tocamos ninguno.",
     },
     {
+      id: "mas",
+      ancla: "prod-orden.mas",
+      opcional: true,
+      preparar: [{ tipo: "escape" }],
+      titulo: "Más, en el celular",
+      texto: "En el celular, «Más» junta lo que se usa poco: cambiar cantidades, los datos, lote o muestra y anular la orden. Son las mismas hojas que en la computadora.",
+    },
+    {
       id: "cambiar-tipo",
       ancla: "prod-orden.cambiar-tipo",
       opcional: true,
@@ -993,14 +1143,14 @@ export const GUIA_PROD_ORDEN: Guia = {
       ancla: "prod-orden-stock.resumen",
       opcional: true,
       titulo: "Lo que entra y lo que cuesta",
-      texto: "Cuántas prendas se guardan en el almacén del Taller y, si ves los costos, cuánto sale cada una. Si la orden nunca declaró su tela, más abajo se frena hasta que la declares. Las segundas y faltantes no entran; su costo lo reparten las buenas.",
+      texto: "Cuántas prendas se guardan en el almacén del Taller y, si ves los costos, cuánto sale cada una. Si falta la tela, más abajo dice cuánto saldría con el costo estimado. Las segundas y faltantes no entran; su costo lo reparten las buenas.",
     },
     {
       id: "stock-tela",
       ancla: "prod-orden-stock.tela",
       opcional: true,
-      titulo: "Sin tela no pasa",
-      texto: "Si la orden nunca declaró su tela, o falta anotar cuánta se usó, no se puede guardar: el costo de la prenda saldría sin tela. «Declarar la tela» o «Anotar cuánto quedó» te llevan a hacerlo. Si de verdad pasa sin tela, un líder la deja pasar aquí mismo con su porqué, y queda en la historia.",
+      titulo: "Sin tela, con costo estimado",
+      texto: "Si falta la tela, el costo saldría sin ella. «Declarar la tela» o «Anotar cuánto quedó» te llevan a hacerlo. Si no puedes ahora, «Guardar con costo estimado» la guarda al promedio de lo que el Taller ya cosió, y queda «costo por completar» hasta que se anote.",
     },
     {
       id: "stock-ya-estaba",

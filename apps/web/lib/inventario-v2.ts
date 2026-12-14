@@ -14,7 +14,18 @@ import { armarFilasStock, detallesDesdeCatalogo, type DetalleDeFila } from "@/li
 import { precioEnLaSede } from "@/lib/precio-sede-reglas";
 import { leerEnArreglo, type EnArreglo, type NoSePudo } from "@/lib/danadas-arreglo";
 import { BUCKET_FOTOS_DANADAS, leerRutasDeFotos, RPC_FOTOS_DE_DANADAS } from "@/lib/danadas-foto";
-import { leerDevolvibles, leerTipoDano, origenDeDanada, RPC_DANADAS_DEVOLVIBLES, type DesdeDanada, type DevolucionPosible, type OrigenDanada, type TipoDano } from "@/lib/danadas-reglas";
+import {
+  leerDanadasAlTaller,
+  leerDevolvibles,
+  leerTipoDano,
+  origenDeDanada,
+  RPC_DANADAS_AL_TALLER,
+  RPC_DANADAS_DEVOLVIBLES,
+  type DesdeDanada,
+  type DevolucionPosible,
+  type OrigenDanada,
+  type TipoDano,
+} from "@/lib/danadas-reglas";
 import { desdeDeLaEntrada } from "@/lib/danadas-correccion";
 import type { CoberturaPiso, RitmoReciente } from "@/lib/existencias-ritmo";
 import type { PisoDeTalla } from "@/lib/piso-plan";
@@ -507,6 +518,8 @@ export type PrendaDanada = {
   fotos: string[];
   /** Si llegó dañada en una recepción, a qué proveedor se devuelve (ADR-0362, fase 5b, actividad 6a); si no, null (sin el botón). */
   devolucion: DevolucionPosible | null;
+  /** ADR-0734 (3c): si llegó del Taller con precio y puede volver a él por falla («Devolver al Taller»); si no, false (sin el botón). */
+  alTaller: boolean;
   /** ADR-0640: de dónde salió si se reportó en la tienda (el piso o el almacén, leído de su movimiento de entrada). Es a donde vuelve con
    *  «Me equivoqué de prenda» o «No estaba dañada»; null si llegó de una devolución, un cambio o una recepción (esas no se corrigen). */
   desde: DesdeDanada | null;
@@ -579,14 +592,17 @@ export async function getPrendasDanadasPendientes(ubicacionId: string): Promise<
   //     función o sin respuesta, la lista sale sin ese botón);
   //   · cuáles ya salieron a arreglarse (ADR-0564; sin las columnas de `20261029032000` o sin respuesta, ninguna sale marcada);
   //   · las fotos del daño (ADR-0564; sin la función de `20261029034000` o sin respuesta, sin fotos);
-  //   · de dónde salió y si se corrigió (ADR-0640; sin respuesta, ninguna se ofrece para corregir).
+  //   · de dónde salió y si se corrigió (ADR-0640; sin respuesta, ninguna se ofrece para corregir);
+  //   · «Devolver al Taller» (ADR-0734, 3c): cuáles llegaron del Taller con precio y pueden volver por falla (sin la función o sin respuesta,
+  //     la lista sale sin ese botón).
   const hay = filas.length > 0;
-  const [propios, devolvibles, salidas, fotos, correcciones] = await Promise.all([
+  const [propios, devolvibles, salidas, fotos, correcciones, alTaller] = await Promise.all([
     hay ? getPreciosPorSede([ubicacionId]).then((p) => p[ubicacionId] ?? {}) : Promise.resolve({} as Record<string, number>),
     hay ? leerDevolviblesDeSede(supabase, ubicacionId) : Promise.resolve(new Map<string, DevolucionPosible>()),
     hay ? leerEnArregloDeSede(supabase, ubicacionId) : Promise.resolve(new Map<string, SalidaDeArreglo>()),
     hay ? leerFotosDeDanadas(supabase, filas.map((f) => f.id)) : Promise.resolve(new Map<string, string[]>()),
     hay ? leerCorreccionesDeSede(supabase, ubicacionId) : Promise.resolve(new Map<string, CorreccionDeDanada>()),
+    hay ? leerAlTallerDeSede(supabase, ubicacionId) : Promise.resolve(new Set<string>()),
   ]);
   return filas.map((f) => ({
     id: f.id,
@@ -605,6 +621,7 @@ export async function getPrendasDanadasPendientes(ubicacionId: string): Promise<
     noSePudo: salidas.get(f.id)?.noSePudo ?? null,
     fotos: fotos.get(f.id) ?? [],
     devolucion: devolvibles.get(f.id) ?? null,
+    alTaller: alTaller.has(f.id),
     desde: correcciones.get(f.id)?.desde ?? null,
     corregidaDe: correcciones.get(f.id)?.corregidaDe ?? null,
   }));
@@ -697,6 +714,13 @@ async function leerEnArregloDeSede(supabase: Awaited<ReturnType<typeof createCli
     }
   }
   return salidas;
+}
+
+/** ADR-0734 (3c): las dañadas de la sede que pueden volver al Taller por falla. Nunca lanza. */
+async function leerAlTallerDeSede(supabase: Awaited<ReturnType<typeof createClient>>, ubicacionId: string): Promise<Set<string>> {
+  const { data, error } = await supabase.rpc(RPC_DANADAS_AL_TALLER as never, { p_ubicacion_id: ubicacionId } as never);
+  // relleno-a-proposito: sin la función (la web salió antes que la 3c) o sin respuesta, la lista sale sin «Devolver al Taller».
+  return error ? new Set() : leerDanadasAlTaller(data);
 }
 
 async function leerDevolviblesDeSede(supabase: Awaited<ReturnType<typeof createClient>>, ubicacionId: string): Promise<Map<string, DevolucionPosible>> {

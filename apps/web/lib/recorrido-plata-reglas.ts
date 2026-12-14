@@ -1,7 +1,7 @@
 import { soles } from "./flujo-caja-reglas";
 import { NOMBRE_CLAURE_VENTAS, NOMBRE_IGV_VENTAS, NOMBRE_VENDISTE_CON_IGV } from "./ganamos-reglas";
 import { vendidoConIgv } from "./igv-ventas-reglas";
-import type { FilaER } from "./resultados-reglas";
+import { esLugar, type FilaER } from "./resultados-reglas";
 
 // Finanzas ▸ Resumen, «El recorrido de la plata» (El telar de Finanzas, elegido por Felipe el 2026-10-23). Lógica pura: a partir del
 // Estado de resultados del mes (`fn_estado_resultados`, las mismas filas que ya trae `fn_resumen_finanzas`), arma los hilos que entran
@@ -15,9 +15,10 @@ import type { FilaER } from "./resultados-reglas";
 //   - «vende» (CAYLA entera o una tienda): las tiendas entran a «Vendiste con IGV» (todo lo vendido, también lo de CLAURE: Felipe 2026-11-09) y salen al IGV de esas ventas, a las prendas de
 //     CLAURE, a prendas, gastos, diferencias de caja, Taller, Empresa y «Te deja». Lo que entra de más por el IGV y lo de CLAURE sale por su propio hilo, así que «Otros ajustes» y lo que te
 //     deja no cambian. Los porcentajes siguen midiéndose sin IGV (ADR-0624). Sin la lectura del IGV, las tiendas entran sin IGV y el nudo lo dice. Mirando una tienda, su parte del Taller y de
-//     la Empresa no se le carga (no se reparte, D-32).
-//   - «sostiene» (el Taller o la Empresa): entra lo que deja cada tienda y sale lo que se lleva cada lugar que no vende; lo que se mira
-//     va encendido y lo demás tenue.
+//     la Empresa no se le carga (no se reparte, D-32). Mirando CAYLA entera, lo que el Taller les vendió a las tiendas no es venta ni costo
+//     (ADR-0734): las prendas van a lo que le costaron al Taller y el Taller sale con lo que gasta para producir.
+//   - «sostiene» (el Taller o la Empresa): entra lo que deja cada tienda (y el Taller, si lo que les vende paga sus gastos) y sale lo que
+//     se lleva cada lugar al que no le alcanza; lo que se mira va encendido y lo demás tenue.
 
 /** Qué es cada hilo: decide su color en la pieza (la sede la pone `sedeId`; lo demás, un token fijo). */
 export type TipoHilo = "tienda" | "sobrante" | "falta" | "igv" | "claure" | "prendas" | "gastos" | "caja" | "taller" | "empresa" | "pierde" | "ajustes" | "deja";
@@ -88,23 +89,28 @@ export function recorridoPlata(filas: readonly FilaER[], ver: VerRecorrido): Rec
     const igvDe = (f: FilaER) => (conIgv ? Math.max(0, f.igvCobrado ?? 0) : 0);
     const claureDe = (f: FilaER) => (conIgv ? Math.max(0, f.claureSinIgv ?? 0) : 0);
     const cajaNeta = suma(mias.map(caja));
+    // CAYLA no se vende a sí misma (ADR-0734): mirando todo, lo que el Taller les vendió a las tiendas sale de lo que costaron las prendas
+    // («Venta interna») y entra lo que le costó al Taller. Así el hilo dice lo que le costaron a CAYLA, como su columna en el estado de resultados.
+    const internas = ver.todas ? suma(filas.filter((f) => f.unidad === "taller" || f.unidad === "venta_interna").map((f) => f.costo)) : 0;
     const entradas: HiloRecorrido[] = mias.map((f) => ({ clave: `tienda:${idDe(f)}`, nombre: corto(f.nombre), monto: r2(f.ventas + igvDe(f) + claureDe(f)), tipo: "tienda", sedeId: idDe(f) }));
     if (cajaNeta < 0) entradas.push({ clave: "sobrante", nombre: "Sobró en caja", monto: -cajaNeta, tipo: "sobrante", detalle: "Diferencias de caja a favor." });
     const salidas: HiloRecorrido[] = [
       { clave: "igv", nombre: NOMBRE_IGV_VENTAS, monto: suma(mias.map(igvDe)), tipo: "igv", detalle: "Le toca a SUNAT: no entra a lo que te deja." },
       { clave: "claure", nombre: NOMBRE_CLAURE_VENTAS, monto: suma(mias.map(claureDe)), tipo: "claure", detalle: "Sin IGV. Es de CLAURE: no entra a lo que te deja." },
-      { clave: "prendas", nombre: "Lo que costaron las prendas", monto: suma(mias.map(prendas)), tipo: "prendas" },
+      { clave: "prendas", nombre: "Lo que costaron las prendas", monto: r2(suma(mias.map(prendas)) + internas), tipo: "prendas" },
       { clave: "gastos", nombre: ver.todas ? "Gastos de las tiendas" : `Gastos de ${corto(ver.nombre)}`, monto: r2(suma(mias.map((f) => f.gastos)) - cajaNeta), tipo: "gastos", detalle: "Sueldos, alquiler, servicios y desgaste." },
     ];
     if (cajaNeta > 0) salidas.push({ clave: "caja", nombre: "Faltó en caja", monto: cajaNeta, tipo: "caja", detalle: "Diferencias de caja: faltantes de los cierres." });
     let resultado = suma(mias.map((f) => f.resultado));
     if (ver.todas) {
       for (const f of filas.filter((x) => x.unidad === "taller" || x.unidad === "empresa")) {
-        // El Taller y la Empresa no venden: lo que cuestan es su resultado en negativo.
+        // Lo que cuestan el Taller y la Empresa es su resultado en negativo; el del Taller, sin lo que les vendió a las tiendas ni lo que eso le
+        // costó, que ya están en las prendas: queda lo que gasta para producir.
         const tipo: TipoHilo = f.unidad === "taller" ? "taller" : "empresa";
-        salidas.push({ clave: tipo, nombre: tipo === "taller" ? "Taller" : "Empresa", monto: r2(Math.max(0, -f.resultado)), tipo, sedeId: idDe(f) });
+        const cuesta = f.unidad === "taller" ? f.ventas - f.costo - f.resultado : -f.resultado;
+        salidas.push({ clave: tipo, nombre: tipo === "taller" ? "Taller" : "Empresa", monto: r2(Math.max(0, cuesta)), tipo, sedeId: idDe(f) });
       }
-      resultado = r2(filas.find((f) => f.unidad === "consolidado")?.resultado ?? suma(filas.filter((f) => f.unidad !== "consolidado").map((f) => f.resultado)));
+      resultado = r2(filas.find((f) => f.unidad === "consolidado")?.resultado ?? suma(filas.filter(esLugar).map((f) => f.resultado)));
     }
     const c = cerrar(entradas, salidas, resultado, { nombre: "Te deja", falta: "Te faltan" });
     return {
@@ -114,19 +120,20 @@ export function recorridoPlata(filas: readonly FilaER[], ver: VerRecorrido): Rec
       salidas: c.salidas,
       resultado,
       nota: ver.todas
-        ? "El Taller y la Empresa no venden: se pagan con lo que dejan las tiendas."
+        ? "El Taller y la Empresa se pagan con lo que dejan las tiendas. Las prendas cuentan a lo que le costaron a CAYLA, no al precio del Taller."
         : `Solo lo de ${corto(ver.nombre)}. Su parte del Taller y de la Empresa no se le carga.`,
     };
   }
 
   // El Taller o la Empresa: cómo se sostienen con lo que dejan las tiendas. Necesita las filas de TODAS las sedes: mirando el Taller,
   // `fn_resumen_finanzas` trae solo la del Taller, y sin las tiendas no hay de dónde sostenerlo (no se dibuja un recorrido a medias).
-  const lugares = filas.filter((f) => f.unidad !== "consolidado");
+  const lugares = filas.filter(esLugar);
   if (!lugares.some((f) => f.unidad === "tienda")) return null;
   const mirado = ver.soloEmpresa ? "empresa" : "taller";
+  // Lo que deja el Taller (ADR-0734: les vende a las tiendas) entra con su hilo, no como lo que dejan las tiendas.
   const entradas: HiloRecorrido[] = lugares
     .filter((f) => f.resultado > 0)
-    .map((f) => ({ clave: `deja:${idDe(f)}`, nombre: `Deja ${corto(f.nombre)}`, monto: r2(f.resultado), tipo: "tienda", sedeId: idDe(f) }));
+    .map((f) => ({ clave: `deja:${idDe(f)}`, nombre: `Deja ${corto(f.nombre)}`, monto: r2(f.resultado), tipo: f.unidad === "taller" ? "taller" : "tienda", sedeId: idDe(f) }));
   const salidas: HiloRecorrido[] = lugares
     .filter((f) => f.resultado < 0)
     .map((f) => {
@@ -143,14 +150,19 @@ export function recorridoPlata(filas: readonly FilaER[], ver: VerRecorrido): Rec
   const resultado = r2(filas.find((f) => f.unidad === "consolidado")?.resultado ?? suma(lugares.map((f) => f.resultado)));
   const c = cerrar(entradas, salidas, resultado, { nombre: "Te queda", falta: "Te faltan", tenue: true });
   const total = suma(c.entradas.map((h) => h.monto));
-  const quien = mirado === "taller" ? "El Taller" : "La Empresa";
+  const deja = mirado === "taller" && lugares.some((f) => f.unidad === "taller" && f.resultado > 0);
   return {
     modo: "sostiene",
     entradas: c.entradas,
     nudo: { nombre: "Lo que dejan las tiendas", monto: suma(entradas.filter((h) => h.tipo === "tienda").map((h) => h.monto)), total },
     salidas: c.salidas,
     resultado,
-    nota: `${quien} no vende: se sostiene con lo que dejan las tiendas. Aquí ves cuánto se lleva.`,
+    nota:
+      mirado === "empresa"
+        ? "La Empresa no vende: se sostiene con lo que dejan las tiendas. Aquí ves cuánto se lleva."
+        : deja
+          ? "El Taller solo les vende a las tiendas, y este mes eso paga sus gastos: aquí ves cuánto deja."
+          : "El Taller solo les vende a las tiendas: lo que le falta lo ponen ellas. Aquí ves cuánto se lleva.",
   };
 }
 
@@ -179,7 +191,7 @@ export function loQueSalio(r: Recorrido): number {
 
 /**
  * «Vendiste S/ X con IGV y salió S/ Y»: la frase de «¿Cuánto te deja?» y de «A dónde va la plata», que dicen el mismo número. Como lo vendido trae el IGV y lo de CLAURE, lo que salió también
- * los cuenta, para que una menos la otra dé lo que te deja, y la frase lo dice. `null` en el Taller o la Empresa, que no venden.
+ * los cuenta, para que una menos la otra dé lo que te deja, y la frase lo dice. `null` en el Taller o la Empresa, que no les venden a clientes.
  */
 export function vendisteYSalio(r: Recorrido): string | null {
   if (r.modo !== "vende") return null;

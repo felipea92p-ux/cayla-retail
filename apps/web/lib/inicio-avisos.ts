@@ -47,7 +47,8 @@ export type ClaveAviso =
   | "enviosAMedias"
   | "reponer"
   | "fotos"
-  | "completar";
+  | "completar"
+  | "ofertasTaller";
 
 export type Aviso = {
   clave: ClaveAviso;
@@ -112,6 +113,8 @@ export type FuentesAvisos = {
   /** ADR-0660: las prendas de Mis compras que esperan su categoría o su precio (la misma lectura que la sección de «Revisar compras»).
    *  Para quien ve «Revisar compras»; sin la función en la base, el aviso no existe. */
   porDefinir?: readonly Pick<ModeloPorDefinir, "categoriaPorDefinir" | "precioPorDefinir">[] | null;
+  /** ADR-0738 (7a): lo que el Taller le ofrece a esta tienda y espera respuesta. Para quien ve Traslados; sin la función en la base, no viene. */
+  ofertasTaller?: { ofertas: number; prendas: number } | null;
   /** Facturas de mercadería que aún le faltan a esta sede, con la primera («F001-2231 · Confecciones Andina») para el detalle. */
   porRecibir?: { facturas: number; primera: string | null } | null;
   /** ADR-0393 (decisión 4): lo recibido en la sede que todavía no está en el stock (por separar, por poner tallas, por crear). */
@@ -479,6 +482,22 @@ export function avisosInicio(f: FuentesAvisos): Aviso[] {
       ahora: n ? `Define ${n} ${plural(n, "prenda", "prendas")} de Mis compras` : "",
       detalle: p === null ? SIN_LEER : t ? [t.titulo, t.detalle].filter(Boolean).join(" · ") : "Ninguna prenda espera su categoría ni su precio.",
       href: "/compras/fondos#por-definir",
+      ocultable: true,
+    });
+  }
+  // ADR-0738 (7a): el Taller ofrece y la tienda pide. Sin respuesta, las prendas se quedan en el Taller: el aviso va donde la tienda ya mira.
+  if (f.ofertasTaller !== undefined) {
+    const o = f.ofertasTaller;
+    const n = o === null ? null : o.ofertas;
+    avisos.push({
+      clave: "ofertasTaller",
+      grupo: "Inventario",
+      titulo: "Lo que ofrece el Taller",
+      cantidad: n,
+      nivel: nivelDe(n, "toca"),
+      ahora: n ? `Responde ${n} ${plural(n, "oferta del Taller", "ofertas del Taller")}` : "",
+      detalle: o === null ? SIN_LEER : o.ofertas === 0 ? "El Taller no te ofrece nada por ahora." : `${o.prendas} ${plural(o.prendas, "prenda", "prendas")} para tu tienda: pide lo que quieres.`,
+      href: "/inventario/traslados/ofertas",
       ocultable: true,
     });
   }

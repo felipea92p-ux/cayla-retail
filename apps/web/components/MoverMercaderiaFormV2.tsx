@@ -28,6 +28,16 @@ import { avisoDeTraslado, conEnvio, huellaDe, sinEnvio, trasladosGuardados } fro
 import { useEnviosEnCurso } from "@/lib/useEnviosEnCurso";
 import { claveLocal, guardar, leer } from "@/lib/almacen-local";
 import { hoyLima } from "@/lib/fechas-lima";
+import { Aviso } from "@/components/ui/Aviso";
+import { PrecioDelTallerModal } from "@/components/orden-pagina/PrecioDelTallerModal";
+import {
+  PISTA_SIN_PRECIO_TALLER,
+  faltaPrecioDelTaller,
+  modeloDelTaller,
+  textoPrecioDeLinea,
+  textoSinPrecioDelTaller,
+  type PreciosParaEnviar,
+} from "@/lib/precio-taller-reglas";
 
 // Fase UI 1.1 (2026-09-12): sobre la RPC `transferir` de V2
 // (`supabase/migrations/0003_funciones.sql:286`), pedida por Felipe tras ver
@@ -114,6 +124,7 @@ export function MoverMercaderiaFormV2({
   destinoInicialId,
   lineaInicial,
   lineasIniciales,
+  preciosTaller = null,
 }: {
   origenId: string;
   origenEtiqueta: string;
@@ -127,6 +138,9 @@ export function MoverMercaderiaFormV2({
   lineaInicial?: { varianteId: string; cantidad: number };
   /** Varias líneas prellenadas (Producción, ADR-0133 F8): la página ya descartó lo que no tiene stock movible y topó cada cantidad. Si viene con datos, manda sobre `lineaInicial`. */
   lineasIniciales?: { varianteId: string; cantidad: number }[];
+  /** Desde el Taller (ADR-0733, actividad 2): qué modelos del almacén tienen precio del Taller. La línea de uno que no lo tiene lo avisa con
+   *  «Poner precio» y la caja no sale hasta ponerlo. `null` (otra sede, o no se pudo leer): no se avisa nada y la base frena igual. */
+  preciosTaller?: PreciosParaEnviar | null;
 }) {
   const router = useRouter();
   const [destinoId, setDestinoId] = useState(destinoInicialId ?? "");
@@ -143,6 +157,9 @@ export function MoverMercaderiaFormV2({
     ).map((l, clave) => ({ ...l, clave })),
   );
   const siguienteClave = useRef(lineas.length);
+  // La hoja «Precio del Taller» abierta desde una línea (la orden desde la que se fija). Al guardar, la página se vuelve a leer y la línea
+  // deja de avisar sola: el aviso sale de los datos, no de un error guardado.
+  const [precioDe, setPrecioDe] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [revisando, setRevisando] = useState(false);
   // Lo que se ve tras enviar: el traslado ya está guardado, con su número y su lista (`TrasladoEnviado`).
@@ -160,7 +177,7 @@ export function MoverMercaderiaFormV2({
   // La guía de foco (ADR-0284): qué está hecho, qué sigue y qué falta. Sale de lo MISMO que el envío ya rechazaba (`lib/traslado-nuevo-guia.ts`,
   // probado contra esas reglas): no cambia qué se puede enviar. El botón no se apaga por lo que falta: al tocarlo, cada cosa lo dice bajo ella.
   const guia = useGuiaCampos(
-    camposDelTraslado({ destinoId, eta: etaLocal, hoy: hoyLima(), lineas, responsableListo: responsable.listo, responsableMotivo: responsable.motivo }),
+    camposDelTraslado({ destinoId, eta: etaLocal, hoy: hoyLima(), lineas, responsableListo: responsable.listo, responsableMotivo: responsable.motivo, preciosTaller }),
     { enModal: false },
   );
 
@@ -295,6 +312,9 @@ export function MoverMercaderiaFormV2({
     if (r.tipo === "error") {
       setLoading(false);
       avisar.error(traducirError(r.error, "iniciar el traslado"));
+      // La base frenó un modelo del Taller sin precio que esta pantalla no sabía (lo leyó antes, o no lo pudo leer): se vuelve a leer y la
+      // línea muestra «Poner precio».
+      if (r.error?.hint === PISTA_SIN_PRECIO_TALLER) router.refresh();
       return;
     }
     const id = r.tipo === "ok" ? (typeof r.data === "string" ? r.data : null) : typeof r.datos.transferencia_id === "string" ? r.datos.transferencia_id : null;
@@ -376,7 +396,8 @@ export function MoverMercaderiaFormV2({
   }
 
   return (
-    // `noValidate`: los avisos del navegador salen en su propio globo y su idioma; los de este formulario, junto al campo.
+    <>
+    {/* `noValidate`: los avisos del navegador salen en su propio globo y su idioma; los de este formulario, junto al campo. */}
     <form onSubmit={onSubmit} noValidate className="card-cayla space-y-5 p-5">
       {/* Los campos se congelan mientras no se sabe si el traslado salió (`useIntento`): solo se puede reenviar lo mismo o revisar. */}
       <fieldset disabled={intento.incierto} className="campos-congelables min-w-0 space-y-5">
@@ -439,7 +460,15 @@ export function MoverMercaderiaFormV2({
           const idGuia = idCampoLinea(l.clave);
           // Lo mal escrito de la cantidad se dice al salir de la caja; lo que falta, al intentar enviar (la guía, que manda).
           const malEscrita = avisoVisible(l.salio ?? false, problemaDeCantidadDeLinea(l.cantidad));
-          const error = guia.errorDe(idGuia) ?? malEscrita;
+          // Desde el Taller: el precio con que sale (a quien lo ve) o el aviso de que le falta, con «Poner precio» si puede ponerlo.
+          const modelo = modeloDelTaller(preciosTaller, l.varianteId);
+          const sinPrecio = faltaPrecioDelTaller(preciosTaller, l.varianteId);
+          const ponerPrecio = sinPrecio?.produccionId && preciosTaller?.puedeFijar ? sinPrecio.produccionId : null;
+          // Si lo que falta es el precio, lo dice su aviso (con «Poner precio»), en rojo desde que se intenta enviar: no se repite en el
+          // renglón del error. La guía lo cuenta como lo que falta de esta línea (`camposDelTraslado`), igual que una cantidad vacía.
+          const errorGuia = guia.errorDe(idGuia);
+          const faltaSoloPrecio = sinPrecio !== null && preciosTaller !== null && errorGuia === textoSinPrecioDelTaller(preciosTaller.puedeFijar);
+          const error = (faltaSoloPrecio ? null : errorGuia) ?? malEscrita;
           // Una prenda va una sola vez por traslado: la que ya está en otra línea se ve, con su motivo, pero no se elige.
           const yaElegidas = prendasNoDisponibles(lineas, i);
           return (
@@ -478,8 +507,10 @@ export function MoverMercaderiaFormV2({
                 className={`caja-campo-input w-20 text-center ${CLASE_MONTO_ILEGIBLE}`}
               />
               {/* «de N» y «Quitar» guardan su lugar aunque no se vean: elegir la prenda o sumar una línea no corre la fila. */}
+              {/* «1 de 13, a S/ 31 cada una»: una sola frase. Separados, «de 13 S/ 31» se lee como otra cifra. */}
               <span aria-hidden={!l.varianteId || undefined} className={`min-w-[3.5rem] text-sm tabular-nums text-tenue ${l.varianteId ? "" : "invisible"}`}>
                 de {tope}
+                {modelo?.precio != null && `, ${textoPrecioDeLinea(modelo.precio)}`}
               </span>
               <button
                 type="button"
@@ -492,6 +523,22 @@ export function MoverMercaderiaFormV2({
                 Quitar
               </button>
             </div>
+            {sinPrecio && preciosTaller && !error && (
+              <Aviso
+                tono={faltaSoloPrecio ? "error" : "atencion"}
+                chico
+                guia="nuevo-traslado.precio-taller"
+                accion={
+                  ponerPrecio ? (
+                    <Boton type="button" peso="fantasma" onClick={() => setPrecioDe(ponerPrecio)} className="btn-chico">
+                      Poner precio
+                    </Boton>
+                  ) : undefined
+                }
+              >
+                {textoSinPrecioDelTaller(preciosTaller.puedeFijar)}
+              </Aviso>
+            )}
             </Campo>
             </CampoGuiado>
           );
@@ -527,5 +574,8 @@ export function MoverMercaderiaFormV2({
         {intento.incierto ? "Volver a intentar" : destinoId ? `Enviar a ${destinos.find((d) => d.id === destinoId)?.nombre ?? "…"}` : "Enviar traslado"}
       </Boton>
     </form>
+    {/* Fuera del formulario: el Enter y el «Guardar» de la hoja no suben hasta el envío del traslado. Al guardar, la hoja relee la página. */}
+    {precioDe && <PrecioDelTallerModal produccionId={precioDe} ubicacionId={origenId} ubicacionNombre={origenEtiqueta} onClose={() => setPrecioDe(null)} refrescarAlCerrar />}
+    </>
   );
 }

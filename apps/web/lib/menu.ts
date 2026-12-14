@@ -255,6 +255,9 @@ export const ARBOL: readonly Nodo[] = [
       // prefijo más largo, así que en `/produccion/ordenes` sigue marcando Órdenes y no Resumen.
       { id: "produccion.resumenProduccion", modulo: "produccion", etiqueta: "Resumen", estado: "viva", ruta: "/produccion", icono: "resumen", pajaro: "10 Gallito", exige: "verDinero" },
       { id: "produccion.ordenes", modulo: "produccion", etiqueta: "Órdenes", estado: "viva", ruta: "/produccion/ordenes", icono: "ordenes", pajaro: "10 Gallito" },
+      // ADR-0739 (actividad 9): lo que el Taller les vendió a las tiendas, para su teléfono. Sin `exige: "verDinero"`: Felipe decidió (2026-12-08) que la
+      // gente del Taller vea sus ventas y cobros; la lectura no trae sus gastos uno por uno ni la planilla.
+      { id: "produccion.ventas", modulo: "produccion", etiqueta: "Ventas", estado: "viva", ruta: "/produccion/ventas", icono: "reportesVentas", pajaro: "10 Gallito" },
       { id: "produccion.insumos", modulo: "produccion", etiqueta: "Insumos", estado: "viva", ruta: "/produccion/insumos", icono: "insumos", pajaro: "10 Gallito" },
       // Abastecimiento del Taller (F4a a F4d, ADR-0133): proveedores, facturas y deuda de tela, avíos y servicios, APARTE de los de
       // Compras (D-H). SUBGRUPO (D-84), igual que «Compras» agrupa a las suyas — el mismo trazo (`icono: "compras"`) a propósito. `raiz`

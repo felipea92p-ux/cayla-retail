@@ -33,6 +33,8 @@ export function igvDeLaColumna(f: Pick<FilaER, "ubicacionId" | "unidad">, igv: r
 }
 
 function deLaColumna<T extends { ubicacionId: string | null }>(f: Pick<FilaER, "ubicacionId" | "unidad">, filas: readonly T[]): readonly T[] {
+  // «Venta interna» (ADR-0734) no le vende a ningún cliente: no tiene IGV ni CLAURE. Sin esto, su ubicación vacía la confundía con la Empresa.
+  if (f.unidad === "venta_interna") return [];
   return f.unidad === "consolidado" ? filas : filas.filter((x) => x.ubicacionId === (f.unidad === "empresa" ? null : f.ubicacionId));
 }
 
@@ -60,6 +62,8 @@ export function ventaParaDecir(f: Pick<FilaER, "ventas"> & Partial<Pick<FilaER, 
   const base = f.ventas + (f.claureSinIgv ?? 0);
   const medida = base > 0 ? f.igvCobrado / base : TASA_DE_RESPALDO;
   const factor = 1 + (medida >= 0 && medida <= TASA_MAXIMA ? medida : TASA_DE_RESPALDO);
+  // Con ventas y ni un sol de IGV (el Taller, que solo les vende a las tiendas: ADR-0739), la cifra no lleva IGV y así se dice.
+  if (base > 0 && f.igvCobrado === 0) return { factor, vendido: r2(f.ventas * factor), rotulo: "sin IGV" };
   return { factor, vendido: r2(f.ventas * factor), rotulo: Math.abs(f.claureSinIgv ?? 0) >= 0.005 ? "con IGV y sin lo de CLAURE" : "con IGV" };
 }
 

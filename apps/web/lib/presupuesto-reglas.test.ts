@@ -49,6 +49,10 @@ describe("leerFilaPpto", () => {
     expect(lim.presupuesto).toBeNull();
     expect(lim.avance).toBeNull();
   });
+  it("la columna «Venta interna» (ADR-0734) se lee como lo que es, no como una tienda sin sede", () => {
+    const f = leerFilaPpto({ ubicacion_id: null, unidad: "venta_interna", nombre: "Venta interna", linea: "ventas", tipo: "meta", a_la_fecha: "-600" });
+    expect(f).toMatchObject({ unidad: "venta_interna", ubicacionId: null, linea: "ventas", aLaFecha: -600, presupuesto: null });
+  });
   it("un valor desconocido cae en algo seguro", () => {
     const f = leerFilaPpto({ unidad: "rara", estado: "raro", momento: "raro", tipo: "otro" });
     expect(f).toMatchObject({ unidad: "tienda", estado: "dentro", momento: "en_curso", tipo: "tope", presupuesto: null, proyeccion: null });

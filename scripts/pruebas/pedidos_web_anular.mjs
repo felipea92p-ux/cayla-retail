@@ -46,6 +46,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { DESHACER_20261130142000 } from "./_deshacer_20261130142000.mjs";
+import { DESHACER_LINEAS, REHACER_LINEAS } from "./_deshacer_20261205151000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -827,7 +828,7 @@ const MUTANTES = [
     "       or exists (select 1 from retail.comprobantes c\n                   where false and c.venta_id = p.venta_id and c.tipo in ('boleta', 'factura')\n                     and (c.estado in"],
   ["la verificación acepta la venta sin anular", "retail.fn_pedido_web_verificar(uuid)",
     "where v.id = p.venta_id and (v.ubicacion_id <> p.ubicacion_id or v.estado <> 'anulada'))", "where v.id = p.venta_id and (v.ubicacion_id <> p.ubicacion_id))"],
-  ["el Balance no devuelve a la mercadería lo de una venta web anulada", "retail.fn_bal_stock(date)",
+  ["el Balance no devuelve a la mercadería lo de una venta web anulada", "retail.fn_bal_stock_lineas(date, uuid[])",
     "from (select * from al_corte union all select * from anulado_web) a", "from (select * from al_corte) a"],
   ["la hoja no sabe qué le pasará a la boleta", "retail.fn_pedido_web_detalle(uuid)",
     "'anulacion_boleta', (select retail.fn_pedido_web_camino_boleta(w.venta_id)", "'anulacion_boleta', (select null::jsonb"],
@@ -1035,8 +1036,11 @@ async function main() {
   total++;
   // 224000 se deshace antes y se vuelve a pegar al final (ver CUPON_WEB arriba); el anular de abajo corre ya con el cupón puesto. La parte del
   // grupo de 041000 va antes y vuelve después (ver GRUPO_WEB arriba).
-  // 20261130142000 (ADR-0724) es la más nueva: se deshace primero (ver _deshacer_20261130142000.mjs).
+  // Las líneas del Balance (20261205151000, ADR-0734) son las más nuevas: se deshacen primero y se vuelven a pegar al final, porque reemplazan el
+  // cuerpo de `fn_bal_stock` que 115000 y 053000 parchan (ver _deshacer_20261205151000.mjs). Después, 20261130142000 (ADR-0724): se deshace
+  // antes de pegar las viejas (ver _deshacer_20261130142000.mjs).
   const dosVeces = correr(`${PREPARAR_BASE}
+${DESHACER_LINEAS}
 ${DESHACER_20261130142000}
 ${DESHACER_GRUPO_WEB}
 ${DESHACER_CUPON_WEB}
@@ -1045,6 +1049,7 @@ ${textos.join("\n")}
 ${actividad10.join("\n")}
 ${CUPON_WEB}
 ${REHACER_GRUPO_WEB}
+${REHACER_LINEAS}
 set local request.jwt.claim.sub = '${FELIPE}';
 ${pagado("a")}
 select pg_temp.aceptada(:'a'), pg_temp.serie_nota(:'tru');
@@ -1060,8 +1065,8 @@ select concat_ws('|', ${anular("a")} ->> 'estado',
   pg_temp.veces('retail.fn_pedido_web_detalle(uuid)', '''anulacion_boleta'''),
   pg_temp.veces('retail.fn_pedido_web_detalle(uuid)', '''entregado_por'''),
   pg_temp.veces('retail.fn_pedidos_web_de_clienta(uuid, integer, integer)', '''devuelto'''),
-  pg_temp.veces('retail.fn_bal_stock(date)', 'anulado_web as ('),
-  pg_temp.veces('retail.fn_bal_stock(date)', 'vendido_web as ('),
+  pg_temp.veces('retail.fn_bal_stock_lineas(date, uuid[])', 'anulado_web as ('),
+  pg_temp.veces('retail.fn_bal_stock_lineas(date, uuid[])', 'vendido_web as ('),
   -- Y lo de 224000, vuelto a pegar encima: su bloque una vez, la comparación sin la parte del club en los DOS bloques (y ninguna vieja),
   -- y en vender el reparto, el cupón usado y los puntos una vez cada uno.
   pg_temp.veces('retail.fn_pedido_web_verificar(uuid)', 'el total es la suma de sus prendas menos el cupón'),

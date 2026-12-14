@@ -83,6 +83,22 @@ describe("respuestaResumen", () => {
     if (resp.valor !== null) expect(resp.valor).toBeGreaterThanOrEqual(0);
   });
 
+  it("un Taller que gana con lo que les vende a las tiendas (ADR-0734) no «cuesta S/ 0»: se pregunta cuánto deja", () => {
+    const conTaller = (ventas: number, resultado: number) => {
+      const r = leerResumen(fixture.taller);
+      if (r.resultadosMes.estado !== "ok") throw new Error("fixture");
+      const t = r.resultadosMes.datos.find((f) => f.unidad === "taller")!;
+      t.ventas = ventas;
+      t.resultado = resultado;
+      return respuestaResumen(r, null, false);
+    };
+    expect(conTaller(2_000, 350)).toMatchObject({ pregunta: "¿Cuánto te deja el Taller en septiembre?", valor: 350 });
+    expect(conTaller(2_000, 350).chips).toContainEqual({ texto: "Lo que les vende a las tiendas paga sus gastos", tono: "pizarra" });
+    expect(conTaller(2_000, -150)).toMatchObject({ pregunta: "¿Cuánto cuesta el Taller en septiembre?", valor: 150 });
+    expect(conTaller(2_000, -150).chips).toContainEqual({ texto: "Lo que les vende a las tiendas no alcanza: lo ponen ellas", tono: "pizarra" });
+    expect(conTaller(0, -150).chips).toContainEqual({ texto: "Sin ventas a las tiendas: se sostiene con lo que dejan ellas", tono: "pizarra" });
+  });
+
   it("si el mes no se pudo leer, la cifra es null con su motivo (nunca un cero)", () => {
     const r = todas();
     r.resultadosMes = { estado: "falla", mensaje: "No se pudo leer el estado de resultados." };

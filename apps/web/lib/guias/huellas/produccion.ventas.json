@@ -1,0 +1,11 @@
+{
+  "guia": "produccion.ventas",
+  "ruta": "/produccion/ventas",
+  "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
+  "total": 1,
+  "controles": {
+    "components/ProduccionSoloEnTaller.tsx": [
+      "BotonVer «Volver al inicio»"
+    ]
+  }
+}

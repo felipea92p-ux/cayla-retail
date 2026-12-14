@@ -10,7 +10,8 @@ import { solesRedondo } from "./gastos-reglas";
 import { metaConIgv } from "./igv-ventas-reglas";
 import { mesAnterior, mesNombre } from "./resultados-reglas";
 
-export type UnidadPpto = "tienda" | "taller" | "empresa" | "consolidado";
+/** «venta_interna» (ADR-0734): la columna que resta en CAYLA lo que el Taller les vendió a las tiendas. Solo trae la línea de Ventas, sin topes. */
+export type UnidadPpto = "tienda" | "taller" | "empresa" | "venta_interna" | "consolidado";
 export type MomentoPpto = "en_curso" | "cerrado" | "por_venir";
 export type EstadoPpto = "se_pasa" | "al_filo" | "dentro" | "bajo_meta" | "en_camino" | "cumplida" | "sin_tope" | "sin_meta" | "por_empezar";
 
@@ -43,7 +44,7 @@ export type FilaPpto = {
 type Fila = Record<string, unknown>;
 const n = (v: unknown): number => (v == null ? 0 : Number(v));
 const nulo = (v: unknown): number | null => (v == null ? null : Number(v));
-const UNIDADES: readonly UnidadPpto[] = ["tienda", "taller", "empresa", "consolidado"];
+const UNIDADES: readonly UnidadPpto[] = ["tienda", "taller", "empresa", "venta_interna", "consolidado"];
 const ESTADOS: readonly EstadoPpto[] = ["se_pasa", "al_filo", "dentro", "bajo_meta", "en_camino", "cumplida", "sin_tope", "sin_meta", "por_empezar"];
 const MOMENTOS: readonly MomentoPpto[] = ["en_curso", "cerrado", "por_venir"];
 
@@ -109,7 +110,7 @@ export const nombreCortoPpto = (nombre: string) => nombre.replace(/^Tienda\s+/i,
 
 // ---- Configuración ▸ Gastos ----------------------------------------------------------------------------------------
 
-export type UnidadConfigPpto = { id: string | null; nombre: string; unidad: Exclude<UnidadPpto, "consolidado">; metaVentas: number | null };
+export type UnidadConfigPpto = { id: string | null; nombre: string; unidad: Exclude<UnidadPpto, "consolidado" | "venta_interna">; metaVentas: number | null };
 export type LineaConfigPpto = { cuenta: string; nombre: string; ejemplos: string };
 export type ConfigPpto = {
   mes: string;

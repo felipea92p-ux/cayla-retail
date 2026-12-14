@@ -25,7 +25,7 @@ type Props = {
   vendidoDicho: { monto: number; rotulo: string };
   /** Cuánto cambió lo vendido contra el período anterior (0.06 = +6 %) y cómo se nombra ese período; `null` sin comparación. */
   cambio: { pct: number; contra: string } | null;
-  /** Lo que se mira no vende (el Taller, la Empresa): la respuesta de siempre («¿Cuánto cuesta el Taller?»). */
+  /** Lo que se mira no les vende a clientes (el Taller, la Empresa): «¿Cuánto cuesta…?», o «¿Cuánto te deja el Taller?» si lo que les vende a las tiendas paga sus gastos. */
   noVende: RespuestaResumen | null;
   provisional: boolean;
   /** «Día 9 de 30», para la rayita de hoy; `null` fuera del mes en curso. */
@@ -180,7 +180,8 @@ export function TarjetaMes({ titulo, te, eq, vendido, vendidoDicho, gastos, camb
           </p>
         </div>
       )}
-      {eq && eq.tipo !== "ok" && !noVende && <p className="mes-a-nota mes-a-eq">{eq.motivo}</p>}
+      {/* Lo que falta para calcularlo se dice también en el Taller (ADR-0739, 8b); la empresa no vende y no tiene equilibrio que explicar. */}
+      {eq && eq.tipo === "sin_calculo" && <p className="mes-a-nota mes-a-eq">{eq.motivo}</p>}
 
     </section>
   );

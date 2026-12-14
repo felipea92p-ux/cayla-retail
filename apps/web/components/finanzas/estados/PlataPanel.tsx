@@ -27,6 +27,7 @@ import {
   textoSinCuenta,
   tiendasDeLaProyeccion,
   tonoDiasDeCaja,
+  type EntregasDelTaller,
   type FlujoReal,
   type Proyeccion,
 } from "@/lib/flujo-caja-reglas";
@@ -56,7 +57,7 @@ export function MasDelFlujo({
   semanas: number;
   hoy: string;
   /** Lo que «¿Y si…?» necesita: el estado de resultados del último mes completo y la sede de la URL, para arrancar en esa tienda. */
-  escenarios: { resultados: FilaER[] | null; mesBase: string; vePlan?: boolean; tienda?: string | null };
+  escenarios: { resultados: FilaER[] | null; entregas?: EntregasDelTaller | null; mesBase: string; vePlan?: boolean; tienda?: string | null };
 }) {
   const router = useRouter();
   const ruta = usePathname();
@@ -103,7 +104,7 @@ export function MasDelFlujo({
       <section id="y-si" className="scroll-mt-14 space-y-4">
         <BotonVerMas abierto={verYSi} onCambiar={setVerYSi} texto="¿Y si…? Prueba un cambio" forma="enlace" controla="fin-plata-y-si" data-guia="fin-plata.y-si" />
         <FilasDeMas abierto={verYSi} id="fin-plata-y-si">
-          <EscenariosPanel proyeccion={proyeccion} resultados={escenarios.resultados} mesBase={escenarios.mesBase} hoy={hoy} vePlan={escenarios.vePlan} tiendaPedida={escenarios.tienda} />
+          <EscenariosPanel proyeccion={proyeccion} resultados={escenarios.resultados} entregas={escenarios.entregas ?? null} mesBase={escenarios.mesBase} hoy={hoy} vePlan={escenarios.vePlan} tiendaPedida={escenarios.tienda} />
         </FilasDeMas>
       </section>
 

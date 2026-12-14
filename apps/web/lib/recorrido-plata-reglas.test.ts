@@ -37,7 +37,7 @@ describe("recorridoPlata · lo que entra es lo que sale", () => {
     const consolidado = filasDe(r).find((f) => f.unidad === "consolidado")!;
     expect(rec.resultado).toBeCloseTo(consolidado.resultado, 2);
     expect(rec.salidas.map((h) => h.tipo)).toEqual(expect.arrayContaining(["prendas", "gastos", "taller", "empresa"]));
-    expect(rec.nota).toMatch(/Taller y la Empresa no venden/);
+    expect(rec.nota).toMatch(/se pagan con lo que dejan las tiendas/);
   });
 
   it("una tienda: solo lo suyo, sin cargarle el Taller ni la Empresa", () => {
@@ -76,6 +76,50 @@ describe("recorridoPlata · lo que entra es lo que sale", () => {
       ["Empresa", 50, true],
       ["Te queda", 100, true],
     ]);
+  });
+
+  // ADR-0734: el Taller les vende a las tiendas sus cajas con precio. Tienda TRU recibió 600 a precio del Taller (al Taller le costaron 450) y
+  // las vendió todas a 1,000; el Taller gastó 100 en producir. CAYLA ganó 1,000 − 450 − 200 (gastos de TRU) − 100 = 250.
+  const conVentaInterna = [
+    fila({ unidad: "tienda", nombre: "Tienda TRU", ubicacionId: "tru", ventas: 1_000, costo: 600, gastos: 200 }),
+    fila({ unidad: "taller", nombre: "Taller", ubicacionId: "tal", ventas: 600, costo: 450, gastos: 100 }),
+    fila({ unidad: "empresa", nombre: "De la empresa" }),
+    fila({ unidad: "venta_interna", nombre: "Venta interna", ventas: -600, costo: -600 }),
+    fila({ unidad: "consolidado", nombre: "CAYLA", ventas: 1_000, costo: 450, gastos: 300 }),
+  ];
+
+  it("CAYLA no se vende a sí misma: mirando todo, las prendas van a lo que le costaron al Taller y el Taller sale con lo que gasta", () => {
+    const rec = recorridoPlata(conVentaInterna, todasVer)!;
+    cuadra(rec);
+    expect(rec.resultado).toBe(250);
+    expect(rec.nudo.monto).toBe(1_000); // lo que se vendió a los clientes, no lo que el Taller les pasó a las tiendas
+    expect(rec.entradas.map((h) => h.tipo)).toEqual(["tienda"]); // lo que el Taller les vendió no entra como si fuera plata de afuera
+    expect(rec.salidas.map((h) => [h.tipo, h.monto])).toEqual([
+      ["prendas", 450],
+      ["gastos", 200],
+      ["taller", 100],
+      ["deja", 250],
+    ]);
+    expect(rec.salidas.concat(rec.entradas).some((h) => h.tipo === "ajustes")).toBe(false);
+    expect(rec.nudo.monto - loQueSalio(rec)).toBe(rec.resultado);
+    expect(rec.nota).toMatch(/lo que le costaron a CAYLA/);
+  });
+
+  it("mirando el Taller, si lo que les vende paga sus gastos, entra con su hilo y no se cuenta como lo que dejan las tiendas", () => {
+    const rec = recorridoPlata(conVentaInterna, { todas: false, soloEmpresa: false, ubicacionId: "tal", tipo: "taller", nombre: "Taller" })!;
+    cuadra(rec);
+    expect(rec.entradas.map((h) => [h.nombre, h.tipo, h.monto])).toEqual([
+      ["Deja TRU", "tienda", 200],
+      ["Deja Taller", "taller", 50],
+    ]);
+    expect(rec.nudo).toMatchObject({ nombre: "Lo que dejan las tiendas", monto: 200, total: 250 });
+    expect(rec.salidas.map((h) => h.nombre)).not.toContain("Venta interna"); // la columna que resta no es un lugar
+    expect(rec.nota).toMatch(/eso paga sus gastos/);
+    // Un Taller al que no le alcanza sigue saliendo como antes: lo que le falta lo ponen las tiendas.
+    const noAlcanza = conVentaInterna.map((f) => (f.unidad === "taller" ? fila({ ...f, gastos: 300, margen: undefined, resultado: undefined }) : f));
+    const rec2 = recorridoPlata(noAlcanza, { todas: false, soloEmpresa: false, ubicacionId: "tal", tipo: "taller", nombre: "Taller" })!;
+    expect(rec2.salidas.find((h) => h.tipo === "taller")).toMatchObject({ monto: 150, tenue: false });
+    expect(rec2.nota).toMatch(/lo que le falta lo ponen ellas/);
   });
 
   it("un mes con pérdida: el hueco entra como «Te faltan» y la cuenta cierra", () => {

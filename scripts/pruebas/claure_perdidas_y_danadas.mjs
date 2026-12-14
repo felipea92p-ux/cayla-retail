@@ -17,12 +17,16 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sqlDeshacer } from "./_deshacer_claure.mjs";
 import { ELEGIR_A, ELEGIR_B } from "./_claure_prendas.mjs";
+import { DESHACER_DOS_COSTOS, REHACER_DOS_COSTOS } from "./_deshacer_20261204202000.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const leer = (f) => readFileSync(join(RAIZ, "supabase/migrations", f), "utf8");
 const ARCHIVO = "20261029154000_claure_perdidas_y_danadas.sql";
+// Los dos costos (20261204202000, ADR-0734) cambian líneas que estas migraciones y la de CLAURE anclan: se deshacen ANTES de volver
+// a pegarlas, y se rehacen después de la de CLAURE (`CON_DOS_COSTOS`), para medir lo de CLAURE sobre la base de hoy.
 const PREVIAS = [
+  DESHACER_DOS_COSTOS,
   leer("20261029004000_cuenta_con_claure.sql"),
   leer("20261029020000_claure_fuera_de_las_cifras_de_cayla.sql"),
 ].join("\n");
@@ -44,6 +48,7 @@ end $deshacer_posteriores$;
 `;
 const ANTES = POSTERIORES + sqlDeshacer(ARCHIVO, FIRMAS);
 const MIGRACION = leer(ARCHIVO);
+const CON_DOS_COSTOS = `${MIGRACION}\n${REHACER_DOS_COSTOS}`;
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const CAYLA = "'ca71a000-0000-4000-8000-000000000001'";
 const CLAURE = "'c1a07e00-0000-4000-8000-000000000002'";
@@ -107,7 +112,7 @@ const MOVS = `(${["c1", "c2", "c3", "c4", "c5"].map(ID).join(", ")})`;
 
 // `fn_perdidas_hechos` y la del Diario se leen como dueño de la base (la pantalla las llama con el candado de su RPC); la calidad, como líder.
 const medir = (consulta, { sinMigracion = false, conEscena = true } = {}) =>
-  ultima(psql(`begin;\n\\o /dev/null\n${PREVIAS}\n${ANTES}\n${sinMigracion ? "" : MIGRACION}\n${ESCENA_EMPRESAS}\n${conEscena ? ESCENA : ""}\n\\o\n${consulta}\nrollback;`));
+  ultima(psql(`begin;\n\\o /dev/null\n${PREVIAS}\n${ANTES}\n${sinMigracion ? "" : CON_DOS_COSTOS}\n${ESCENA_EMPRESAS}\n${conEscena ? ESCENA : ""}\n\\o\n${consulta}\nrollback;`));
 const igual = (obtenido, esperado) => (obtenido === String(esperado) ? null : `se esperaba\n${esperado}\ny salió\n${obtenido}`);
 const ultima = (s) => s.split("\n").pop();
 
@@ -173,7 +178,7 @@ caso("las mermas sin costo del Estado de resultados de Lima no cuentan las de CL
 
 caso("la migración se puede volver a pegar: mismos hechos", () =>
   igual(
-    ultima(psql(`begin;\n\\o /dev/null\n${PREVIAS}\n${ANTES}\n${MIGRACION}\n${MIGRACION}\n${ESCENA_EMPRESAS}\n${ESCENA}\n\\o\n${HECHOS}\nrollback;`)),
+    ultima(psql(`begin;\n\\o /dev/null\n${PREVIAS}\n${ANTES}\n${MIGRACION}\n${CON_DOS_COSTOS}\n${ESCENA_EMPRESAS}\n${ESCENA}\n\\o\n${HECHOS}\nrollback;`)),
     "anulacion:b2:1 movimiento:c2:3 movimiento:c4:4",
   ),
 );

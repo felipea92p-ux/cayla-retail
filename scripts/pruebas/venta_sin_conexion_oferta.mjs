@@ -110,7 +110,9 @@ const CON_3X2 = [linea("a1", "p1", ":'g1'::numeric"), linea("a2", "p2", ":'g2'::
 const COBRO_3X2 = "(:'p1'::numeric + :'p2'::numeric + :'p3'::numeric - :'g1'::numeric - :'g2'::numeric - :'g3'::numeric)";
 const SIN_3X2 = [linea("a1", "p1", "0"), linea("a2", "p2", "0"), linea("a3", "p3", "0")].join(", ");
 const COBRO_SIN = "(:'p1'::numeric + :'p2'::numeric + :'p3'::numeric)";
-const SIN_RED = `select set_config('request.headers', json_build_object('x-momento', to_char(now() - interval '2 hours', 'YYYY-MM-DD"T"HH24:MI:SSOF'))::text, true) as _h \\gset\n`;
+// Cobrada «hace dos horas», pero siempre HOY: la oferta de la prueba empieza hoy, y entre las 00:00 y las 02:00 de Lima «hace dos
+// horas» es ayer, cuando no regía (la tanda 5 se puso roja sola el 2026-12-14 a las 00:27).
+const SIN_RED = `select set_config('request.headers', json_build_object('x-momento', to_char(greatest(now() - interval '2 hours', ${HOY}::timestamp at time zone 'America/Lima'), 'YYYY-MM-DD"T"HH24:MI:SSOF'))::text, true) as _h \\gset\n`;
 const RETIRAR = "select retail.retirar_campana_regla(:'r');\n";
 const MARCA = (v = "venta") =>
   `select coalesce((select string_agg(x ->> 'motivo', ',' order by (x ->> 'linea')::int) from jsonb_array_elements(oferta_cambiada) x), 'sin marca') from retail.ventas where id = :'${v}';\n`;

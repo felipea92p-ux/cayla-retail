@@ -5,6 +5,7 @@ import { camposDelTraslado, idCampoLinea, problemaDeLinea, problemaDeLlegada, ty
 import { errorDeCampo, sePuedeConfirmar } from "./guia-campos";
 import { enteroEscrito } from "./cantidad-escrita-reglas";
 import { problemaDeCantidadDeLinea } from "./traslado-lineas-reglas";
+import { textoSinPrecioDelTaller, type PreciosParaEnviar } from "./precio-taller-reglas";
 
 const HOY = "2026-12-03";
 
@@ -93,6 +94,47 @@ describe("problemaDeLlegada y problemaDeLinea", () => {
     expect(problemaDeLinea({ varianteId: "v", cantidad: "0" })).toBe("Escribe cuántas envías.");
     expect(problemaDeLinea({ varianteId: "v", cantidad: "abc" })).toBe(problemaDeCantidadDeLinea("abc"));
     expect(problemaDeLinea({ varianteId: "", cantidad: "abc" })).toBe("Elige la prenda, o quita esta línea.");
+  });
+});
+
+describe("desde el Taller, el precio del modelo (ADR-0733, actividad 2)", () => {
+  // «v-taller» es de un modelo que el Taller cosió y no tiene precio; «v-con-precio», de uno que sí; «v-comprada» no es del Taller.
+  const precios = (puedeFijar: boolean): PreciosParaEnviar => ({
+    puedeFijar,
+    modelos: [
+      { productoId: "p1", referencia: "Casaca", tienePrecio: false, precio: null, produccionId: "op-1", variantes: ["v-taller"] },
+      { productoId: "p2", referencia: "Blusa", tienePrecio: true, precio: 32, produccionId: "op-2", variantes: ["v-con-precio"] },
+    ],
+  });
+  const eleccion = (varianteId: string, cantidad: string, puedeFijar = true): EleccionTraslado => ({
+    destinoId: "sede-lima",
+    eta: "2026-12-04T10:00",
+    hoy: HOY,
+    lineas: lineasDe([varianteId, cantidad]),
+    responsableListo: true,
+    responsableMotivo: null,
+    preciosTaller: precios(puedeFijar),
+  });
+
+  it("una prenda que el Taller cosió sin precio no deja enviar, y la línea dice lo mismo que su aviso", () => {
+    const campos = camposDelTraslado(eleccion("v-taller", "2"));
+    expect(sePuedeConfirmar(campos)).toBe(false);
+    expect(errorDeCampo(campos, idCampoLinea(3), true)).toBe(textoSinPrecioDelTaller(true));
+    expect(errorDeCampo(camposDelTraslado(eleccion("v-taller", "2", false)), idCampoLinea(3), true)).toBe(textoSinPrecioDelTaller(false));
+  });
+
+  it("con precio, o con una prenda que no es del Taller, sale como antes", () => {
+    expect(sePuedeConfirmar(camposDelTraslado(eleccion("v-con-precio", "2")))).toBe(true);
+    expect(sePuedeConfirmar(camposDelTraslado(eleccion("v-comprada", "2")))).toBe(true);
+  });
+
+  it("primero se elige y se cuenta: sin cantidad, la línea pide cuántas antes que el precio", () => {
+    expect(problemaDeLinea({ varianteId: "v-taller", cantidad: "" }, precios(true))).toBe("Escribe cuántas envías.");
+    expect(problemaDeLinea({ varianteId: "v-taller", cantidad: "1" }, precios(true))).toBe(textoSinPrecioDelTaller(true));
+  });
+
+  it("sin la lectura de precios (otra sede, o no respondió) no pide precio: la base frena igual", () => {
+    expect(sePuedeConfirmar(camposDelTraslado({ ...eleccion("v-taller", "2"), preciosTaller: null }))).toBe(true);
   });
 });
 

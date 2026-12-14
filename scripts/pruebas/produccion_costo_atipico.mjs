@@ -12,8 +12,8 @@
  *      costo vigente, precio, sku), para cada motivo: sube, baja, sin costo, mayor que el precio.
  *   3. TODO O NADA: tras ese rechazo la orden sigue abierta, sin buenas, sin movimientos, sin fila nueva en el historial
  *      de costos y con el costo de la prenda intacto.
- *   4. Con `p_confirma_costo_atipico` el líder cierra: entra el costo confirmado al promedio ponderado (exacto), y la
- *      orden deja constancia SIN montos.
+ *   4. Con `p_confirma_costo_atipico` el líder cierra: entra el costo confirmado al promedio ponderado del Taller (exacto), el
+ *      costo de tienda no se mueve mientras haya prendas fuera de los talleres (ADR-0734), y la orden deja constancia SIN montos.
  *   5. Un integrante (no ve montos) con costo atípico NO puede cerrar: `costo_atipico_sin_lider`, sin `detail` (sin cifras),
  *      y mandar `true` por la API directa no cambia nada (lo exige el servidor, no la pantalla). Con costo normal, sí cierra.
  *   6. Una talla con cero buenas no cuenta para la regla; una muestra no toca costos y no pregunta nada.
@@ -88,14 +88,21 @@ grant execute on function pg_temp.intento(text) to authenticated;
 select id as taller from retail.ubicaciones where tipo = 'taller' and activo limit 1 \\gset
 select id as v1, producto_id as prod, costo as c0 from retail.variantes where sku = 'BLU-EMMA-NEG-M' \\gset
 select id as v2 from retail.variantes where sku = 'BLU-EMMA-NEG-S' \\gset
-select coalesce(sum(cantidad), 0) as st0 from retail.stock where variante_id = :'v1' \\gset
 select count(*) as h0 from retail.costo_historial where variante_id = :'v1' \\gset
+-- ADR-0734: la orden entra al costo del Taller, que se promedia con lo que ESE Taller ya tenía.
+select coalesce(sum(cantidad), 0) as st0t from retail.stock where variante_id = :'v1' and ubicacion_id = :'taller' \\gset
+select retail.fn_costo_taller(:'v1', :'taller') as c0t \\gset
 select retail.abrir_produccion(:'taller', :'prod',
   ${lineas === "dos_tallas"
     ? `jsonb_build_array(jsonb_build_object('variante_id', :'v1', 'cantidad', 10), jsonb_build_object('variante_id', :'v2', 'cantidad', 5))`
     : `jsonb_build_array(jsonb_build_object('variante_id', :'v1', 'cantidad', 10))`},
   0, 0, 0, ${muestra}) as ord \\gset
-${lineas === "dos_tallas" ? `update retail.variantes set costo = 400 where id = :'v2';` : ""}
+${lineas === "dos_tallas"
+    // La regla compara contra el costo del Taller de la orden (ADR-0734): los dos quedan en 400.
+    ? `update retail.variantes set costo = 400 where id = :'v2';
+insert into retail.costo_taller_historial (variante_id, ubicacion_id, stock_previo, costo_anterior, cantidad_nueva, costo_unitario_nuevo, costo_resultante, origen)
+  values (:'v2', :'taller', (select coalesce(sum(cantidad), 0) from retail.stock where variante_id = :'v2' and ubicacion_id = :'taller'), 400, 0, 400, 400, 'apertura');`
+    : ""}
 update retail.producciones set costo_tela = ${unitario} * 10 where id = :'ord';
 update retail.colaboradores set ubicacion_asignada_id = :'taller' where persona_id = (select id from public.personas where auth_user_id = '${MICAELA}');
 select set_config('prueba.ord', :'ord', true) as _o \\gset
@@ -118,9 +125,13 @@ select jsonb_build_object(
   'movs', (select count(*) from retail.movimientos where produccion_id = :'ord'),
   'historial_nuevo', (select count(*) from retail.costo_historial where variante_id = :'v1') - :h0,
   'historial_costo', (select costo_unitario_nuevo from retail.costo_historial where variante_id = :'v1' order by created_at desc, id limit 1),
-  'costo', (select costo from retail.variantes where id = :'v1'),
-  'costo_previo', :c0,
-  'costo_esperado', round((:st0 * :c0 + 10 * ${unitario}) / (:st0 + 10), 2)
+  'costo', retail.fn_costo_taller(:'v1', :'taller'),
+  'costo_previo', :c0t,
+  'costo_esperado', round((:st0t * :c0t + 10 * ${unitario}) / (:st0t + 10), 2),
+  'costo_tienda', (select costo from retail.variantes where id = :'v1'),
+  'costo_tienda_previo', :c0,
+  'fuera_de_talleres', (select coalesce(sum(s.cantidad), 0) from retail.stock s join retail.ubicaciones u on u.id = s.ubicacion_id
+                         where s.variante_id = :'v1' and u.tipo <> 'taller')
 );
 rollback;`);
   return JSON.parse(salida.split("\n").filter(Boolean).at(-1));
@@ -128,9 +139,10 @@ rollback;`);
 
 /** Comprueba que la orden quedó como si nunca se hubiera intentado cerrar. */
 const intacta = (s) =>
-  s.estado === "en_proceso" && s.buenas === null && s.movs === 0 && s.historial_nuevo === 0 && Number(s.costo) === Number(s.costo_previo)
+  s.estado === "en_proceso" && s.buenas === null && s.movs === 0 && s.historial_nuevo === 0 && Number(s.costo) === Number(s.costo_previo) &&
+  Number(s.costo_tienda) === Number(s.costo_tienda_previo)
     ? null
-    : `no quedó intacta: ${JSON.stringify({ estado: s.estado, buenas: s.buenas, movs: s.movs, historial_nuevo: s.historial_nuevo, costo: s.costo, costo_previo: s.costo_previo })}`;
+    : `no quedó intacta: ${JSON.stringify({ estado: s.estado, buenas: s.buenas, movs: s.movs, historial_nuevo: s.historial_nuevo, costo: s.costo, costo_previo: s.costo_previo, costo_tienda: s.costo_tienda, costo_tienda_previo: s.costo_tienda_previo })}`;
 
 caso("un costo normal (igual al vigente) cierra sin preguntar, con los cinco parámetros de siempre", () => {
   const s = escena({ unitario: 32 });
@@ -157,12 +169,15 @@ for (const [nombre, unitario, motivo] of MOTIVOS) {
   caso(`…y la orden queda intacta (todo o nada) — ${nombre}`, () => intacta(escena({ unitario })));
 }
 
-caso("líder con confirmación: cierra, y el costo confirmado entra al promedio ponderado exacto", () => {
+caso("líder con confirmación: cierra, el costo confirmado entra al promedio ponderado del Taller (exacto) y la tienda sigue con el suyo", () => {
   const s = escena({ unitario: 70, confirma: true });
   if (!s.r.ok) return JSON.stringify(s.r);
   if (s.estado !== "terminada" || s.buenas !== 10) return `estado ${s.estado}, buenas ${s.buenas}`;
   if (Number(s.historial_costo) !== 70 || s.historial_nuevo !== 1) return `historial: ${JSON.stringify(s)}`;
-  if (Number(s.costo) !== Number(s.costo_esperado)) return `costo ${s.costo}, esperado ${s.costo_esperado}`;
+  if (Number(s.costo) !== Number(s.costo_esperado)) return `costo del Taller ${s.costo}, esperado ${s.costo_esperado}`;
+  // Con prendas fuera de los talleres, la tienda no recibe estas: su costo no se mueve. Sin ninguna, sigue al del Taller.
+  const tienda = Number(s.fuera_de_talleres) > 0 ? Number(s.costo_tienda_previo) : Number(s.costo_esperado);
+  if (Number(s.costo_tienda) !== tienda) return `costo de tienda ${s.costo_tienda}, esperado ${tienda} (fuera de los talleres: ${s.fuera_de_talleres})`;
 });
 
 caso("…y deja constancia en la nota de la orden, con quién, cuándo y el motivo, sin montos de costo", () => {

@@ -13,6 +13,7 @@ import { CambioConMotivoModal } from "@/components/orden-pagina/CambioConMotivoM
 import { AnularSalidaOVueltaModal } from "@/components/orden-pagina/AnularSalidaOVueltaModal";
 import { CorregirAnotacionModal } from "@/components/orden-pagina/CorregirAnotacionModal";
 import { GuardarEnElAlmacen } from "@/components/orden-pagina/GuardarEnElAlmacen";
+import { TermineDeUnToque } from "@/components/orden-pagina/TermineDeUnToque";
 import { LapizEditar } from "@/components/ui/BotonEditar";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
@@ -33,7 +34,6 @@ import {
   avisoMinimoDeFase,
   cuandoTerminoLaFase,
   estadoEnRuta,
-  faltaTerminar,
   faseAbiertaDeLaRuta,
   hitoQuedoAtras,
   marcaVivaDeFase,
@@ -370,11 +370,7 @@ function PasoAbierto({
               Quitar la marca
             </button>
           )}
-          {acciones.includes("terminar") && (
-            <Boton type="button" peso={peso} aria-haspopup="dialog" data-guia="prod-orden.terminar" onClick={() => alAbrirHoja("terminar")}>
-              Terminé {faltaTerminar(fase, fases)}
-            </Boton>
-          )}
+          {acciones.includes("terminar") && <TermineDeUnToque datos={datos} fase={fase} peso={peso} alAbrirHoja={() => alAbrirHoja("terminar")} />}
           {acciones.includes("vuelta") && (
             <Boton type="button" peso={peso} aria-haspopup="dialog" data-guia="prod-orden.vuelta" onClick={() => alAbrirHoja("vuelta")}>
               Vuelta

@@ -13,7 +13,15 @@ import { metaConIgv, ventaParaDecir } from "./igv-ventas-reglas";
 import type { FilaCascada } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
 import type { TramoCascada } from "./pulso-reglas";
-import { centenaQueAlcanza, CUENTA_SOBRANTES, prendasQueAparecieron, puntoDeEquilibrio, type CampanaFila, type FilaER } from "./resultados-reglas";
+import {
+  centenaQueAlcanza,
+  CUENTA_SOBRANTES,
+  esLugar,
+  prendasQueAparecieron,
+  puntoDeEquilibrio,
+  type CampanaFila,
+  type FilaER,
+} from "./resultados-reglas";
 
 /** Desde cuánto un desvío contra lo planeado merece decirse: lo que se mira de un presupuesto son los desvíos grandes. */
 export const DESVIO_QUE_IMPORTA = 0.1;
@@ -33,6 +41,8 @@ export const NOTA_IGV_VENTAS = "Le toca a SUNAT. Mientras tengas saldo a favor n
  * Lo vendido con su IGV: solo se muestra para que se vea de dónde sale lo vendido. No es ingreso de CAYLA. Se llama «Vendiste con IGV» y no «Cobraste»: lo cobrado es la plata
  * que entró (Caja y el Flujo cuentan también los abonos de apartados), y esta cifra son ventas (Felipe, /formidable 2026-11-07).
  */
+/** ADR-0734 (5a-2): la línea propia, dentro de «Mercadería», de lo que cambió el costo al anotar la tela de una orden que entró con costo estimado. */
+export const NOMBRE_AJUSTE_COSTO_ESTIMADO = "Ajuste del costo estimado";
 export const NOMBRE_VENDISTE_CON_IGV = "Vendiste con IGV";
 export const NOTA_VENDISTE_CON_IGV = "Todo lo que se vendió con el IGV que pagaron tus clientes, también las prendas de CLAURE, menos lo devuelto y lo anulado.";
 /** Lo vendido de CLAURE: se cobra en la tienda con el RUC de CAYLA, pero la prenda es suya (Felipe 2026-11-09). */
@@ -114,6 +124,9 @@ export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCasca
       : [{ clave: "ventas", nombre: "Vendiste", monto: f.ventas, tipo: "entra", detalle: NOTA_VENTAS }];
 
   const costo = f.costo + f.fletes + f.mermas;
+  // ADR-0734 (5a-2): el ajuste del costo estimado de las órdenes del Taller ya está en `costo`; va en su propia línea (Felipe: «Línea propia en su
+  // costo»). Puede ser negativo (la tela costó menos que lo estimado): entonces la línea resta.
+  const ajusteDelCosto = f.ajusteCostoEstimado ?? 0;
   if (costo > 0) {
     tramos.push({
       clave: "costo",
@@ -121,10 +134,11 @@ export function cascadaGanamos(f: FilaER, ppto: readonly FilaPpto[]): TramoCasca
       monto: costo,
       tipo: "sale",
       lineas: [
-        { nombre: "La ropa vendida", real: f.costo, plan: null },
+        { nombre: "La ropa vendida", real: r2(f.costo - ajusteDelCosto), plan: null },
+        { nombre: NOMBRE_AJUSTE_COSTO_ESTIMADO, real: ajusteDelCosto, plan: null },
         { nombre: "Fletes de la mercadería", real: f.fletes, plan: null },
         { nombre: "Prendas perdidas o dañadas", real: f.mermas, plan: null },
-      ].filter((l) => l.real > 0),
+      ].filter((l) => l.real > 0 || (l.nombre === NOMBRE_AJUSTE_COSTO_ESTIMADO && l.real !== 0)),
     });
   }
   const sobrantes = prendasQueAparecieron(detalle);
@@ -202,8 +216,9 @@ export function filasConMeta(filas: readonly FilaCascada[], m: ReturnType<typeof
 export type DejaSede = { clave: ClaveSede; nombre: string; color: ColorSede; resultado: number; ventas: number; margen: number } & Pick<FilaER, "detalleGastos"> &
   Partial<Pick<FilaER, "igvCobrado" | "claureSinIgv">>;
 export function porSede(filas: readonly FilaER[]): DejaSede[] {
+  // Solo los lugares: CAYLA es la suma, y «Venta interna» (ADR-0734) no es una sede (resta lo que el Taller les vendió a las tiendas).
   return filas
-    .filter((f) => f.unidad !== "consolidado")
+    .filter(esLugar)
     .map((f) => ({
       clave: f.unidad === "empresa" ? SEDE_EMPRESA : (f.ubicacionId ?? ""),
       nombre: f.unidad === "empresa" ? "De la empresa" : f.nombre,
@@ -220,12 +235,34 @@ export function porSede(filas: readonly FilaER[]): DejaSede[] {
     .sort((a, b) => b.resultado - a.resultado);
 }
 
+/**
+ * La fila que completa «cuánto dejó cada sede» (ADR-0734, act. 4). «Venta interna» no es una sede, pero resta del resultado de CAYLA el margen
+ * del Taller en lo que las tiendas aún no venden: sin ella, las sedes sumaban más que CAYLA. `null` si no resta nada o no viene (quien no ve todo).
+ */
+export function filaVentaInterna(filas: readonly Pick<FilaER, "unidad" | "resultado">[]): { nombre: string; valor: number } | null {
+  const vi = filas.find((f) => f.unidad === "venta_interna");
+  return vi && Math.abs(vi.resultado) >= 0.005 ? { nombre: "Venta interna", valor: vi.resultado } : null;
+}
+
+/**
+ * Qué hizo «Venta interna» en estas fechas, según su signo. Resta mientras las tiendas reciben más de lo que venden (el margen del Taller
+ * se queda en sus percheros); suma cuando venden lo que recibieron antes (ese margen, que se restó entonces, ya es de CAYLA).
+ */
+export function queHizoVentaInterna(valor: number): { corto: string; frase: string } {
+  return valor < 0
+    ? { corto: "Margen del Taller en prendas sin vender", frase: "«Venta interna» quita el margen del Taller en lo que las tiendas aún no venden." }
+    : { corto: "Margen del Taller en prendas ya vendidas", frase: "«Venta interna» suma el margen del Taller en lo que las tiendas ya vendieron." };
+}
+
 /** El orden del telar (Trujillo, Arequipa, Lima, otras, Taller, Empresa), el mismo de la barra de sedes. */
 const ORDEN_COLOR: Record<ColorSede, number> = { tru: 0, aqp: 1, lim: 2, otra: 3, tal: 4, emp: 5 };
 
-/** «Lo que dejó cada sede» como la cascada de la maqueta: cada sede nace en cero con su color de hilo y lleva a su sede. */
-export function filasDeSedes(sedes: readonly DejaSede[], hrefDe: (clave: ClaveSede) => string): FilaCascada[] {
-  return [...sedes]
+/**
+ * «Lo que dejó cada sede» como la cascada de la maqueta: cada sede nace en cero con su color de hilo y lleva a su sede. Con `interna`, «Venta
+ * interna» va al final (ADR-0734, act. 4): no es una sede y no lleva a ninguna, pero sin ella las sedes no sumaban lo que quedó.
+ */
+export function filasDeSedes(sedes: readonly DejaSede[], hrefDe: (clave: ClaveSede) => string, interna: { nombre: string; valor: number } | null = null): FilaCascada[] {
+  const filas: FilaCascada[] = [...sedes]
     .sort((a, b) => ORDEN_COLOR[a.color] - ORDEN_COLOR[b.color] || a.nombre.localeCompare(b.nombre, "es"))
     .map((s) => ({
       clave: s.clave,
@@ -235,6 +272,8 @@ export function filasDeSedes(sedes: readonly DejaSede[], hrefDe: (clave: ClaveSe
       color: s.color === "otra" ? "var(--color-taupe)" : `var(--color-sede-${s.color})`,
       href: hrefDe(s.clave),
     }));
+  if (!interna) return filas;
+  return [...filas, { clave: "venta_interna", nombre: interna.nombre, detalle: queHizoVentaInterna(interna.valor).corto, valor: interna.valor, tipo: "total", color: "var(--color-taupe)" }];
 }
 
 /** Lo que dice Ganancias sin filas de campañas: «no hubo» solo si de verdad se pudieron leer. */

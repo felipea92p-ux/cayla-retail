@@ -2,9 +2,10 @@
   "guia": "inventario.traslados.id",
   "ruta": "/inventario/traslados/(billetera)/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 90,
+  "total": 91,
   "controles": {
     "app/(app)/inventario/traslados/(billetera)/layout.tsx": [
+      "BotonEnlace «traslados.devolver»",
       "BotonEnlace «traslados.nuevo»"
     ],
     "components/BotonPedirAOtraSede.tsx": [

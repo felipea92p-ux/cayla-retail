@@ -8,18 +8,16 @@ import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { FilasDeFalla } from "@/components/orden-pagina/FilasDeFalla";
+import { avisarElTermine } from "@/components/orden-pagina/avisoDelTermine";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { CampoFecha } from "@/components/ui/CampoFecha";
 import { Boton, CampoTexto } from "@/components/ui/campos";
 import { Modal, campoEtiqueta } from "@/components/ui/Modal";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
-import { traducirError } from "@/lib/error-escritura";
 import { hoyLima } from "@/lib/fechas-lima";
 import {
   RPC_ANOTAR_TERMINE_CON_TELA,
-  RPC_DESHACER_TERMINE,
-  argsDeshacerTermine,
   buenasConFallas,
   cantidadConUnidad,
   cantidadesQueFaltan,
@@ -29,17 +27,15 @@ import {
   faltaTerminar,
   fechaLimaDe,
   fraseDelEnvioConToken,
-  leerEnvioConTela,
   lineasDeFallas,
   problemaDeDia,
   problemasDeFallas,
-  textoTermine,
   totalFallas,
   type FallaBorrador,
   type FasePagina,
   type OrdenPagina,
 } from "@/lib/orden-pagina-reglas";
-import { aviosQueSalen, detalleDelDeshacer, detalleDelTermine, leerAviosDelEnvio, lineaDeAvios } from "@/lib/avios-al-habilitar-reglas";
+import { aviosQueSalen, lineaDeAvios } from "@/lib/avios-al-habilitar-reglas";
 import { lineasDeUso, problemaDeLoUsado, telasDeLaOrden, textoDeLoUsado, usoDeLaFila, valorDeFabrica } from "@/lib/orden-tela-usada-reglas";
 import { camposDeAvance } from "@/lib/orden-pagina-guia";
 import { avisoCorteSinTela } from "@/lib/orden-tela-sin-anotar-reglas";
@@ -199,29 +195,16 @@ export function AnotarAvanceModal({ datos, fase, onClose }: { datos: OrdenPagina
       avisar.error(fraseDelEnvioConToken(error, `anotar lo que terminaste en ${nombreMinuscula}`, conFalla > 0 ? "Anotar" : "Terminé"));
       return;
     }
-    const envio = leerEnvioConTela(data);
-    if (envio.repetido) {
-      avisar.exito("Ya estaba anotado", { detalle: `${datos.orden.numeroTexto} · se había guardado antes de que se cortara la conexión; no se anotó dos veces` });
-      cerrarTrasGuardar();
-      return;
-    }
-    const anotada = escribioTela ? textoDeLoUsado(telas, telaUsada) : null;
-    const aviosSalidos = leerAviosDelEnvio(data);
-    const vuelta = { tela: anotada !== null, avios: aviosSalidos.some((a) => a.salio > 0) };
-    const deshacer = envio.deshacer;
-    avisar.exito(total > 0 ? textoTermine(total, fase.nombre) : `Anotaste ${conFalla} con falla en ${fase.nombre}`, {
-      detalle: detalleDelTermine({ numeroTexto: datos.orden.numeroTexto, referencia: datos.orden.producto.referencia, conFalla: total > 0 ? conFalla : 0, usaste: anotada, avios: aviosSalidos }),
-      accion: deshacer
-        ? {
-            texto: "Deshacer",
-            onClick: async () => {
-              const { error: e2 } = await firmar(createClient().rpc(RPC_DESHACER_TERMINE as never, argsDeshacerTermine(deshacer) as never), firma);
-              if (e2) avisar.error(traducirError(e2, "deshacer lo que anotaste"));
-              else avisar.exito(`Deshiciste lo que anotaste en ${fase.nombre}`, { detalle: detalleDelDeshacer(datos.orden.numeroTexto, deshacer.consumoIds.length > 0 ? vuelta : { tela: false, avios: false }) });
-              router.refresh();
-            },
-          }
-        : undefined,
+    avisarElTermine({
+      data,
+      numeroTexto: datos.orden.numeroTexto,
+      referencia: datos.orden.producto.referencia,
+      faseNombre: fase.nombre,
+      total,
+      conFalla,
+      usaste: escribioTela ? textoDeLoUsado(telas, telaUsada) : null,
+      firma,
+      alDeshacer: () => router.refresh(),
     });
     cerrarTrasGuardar();
   }

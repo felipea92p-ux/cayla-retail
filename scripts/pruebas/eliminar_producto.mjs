@@ -414,6 +414,14 @@ select pg_temp.huella(:'va');`);
     // disparador lo impide): renglones 27 y 28 de `fn_producto_historia` (20261122194500), y Catálogo ofrece «Desactivar».
     "barrido_piso_lecturas",
     "barrido_piso_resueltos",
+    // ADR-0733 (actividad 1): cada precio al que el Taller entrega un modelo. Solo se agregan filas (un disparador impide borrarlas) y toda
+    // fila nace de una orden terminada del modelo (`fijar_precio_taller` la exige): la orden (`producciones`) ya frena el borrado, y la llave
+    // a `productos` (sin cascada) lo impediría igual.
+    "precios_taller",
+    // ADR-0734: el costo de la prenda en el Taller. Solo se agregan filas (un disparador impide borrarlas) y toda fila nace con una de
+    // `costo_historial` de la misma prenda (el recálculo y la reversión la escriben juntas; la apertura que separa el costo solo se abre si la
+    // prenda ya tiene libro), que ya frena el borrado; su llave a `variantes` (sin cascada) lo impediría igual.
+    "costo_taller_historial",
     "productos",
   ];
   // Las cuenta su tabla madre: una línea de producción cuelga de una orden del MISMO producto; una recepción de traslado, de
@@ -431,7 +439,10 @@ select pg_temp.huella(:'va');`);
     // ADR-0570 (actividad 2): una falla de «Terminé» es de una fase de una orden; la orden ya frena el borrado (`producciones`).
     "produccion_fallas",
     // ADR-0608: una tanda que salió antes de cerrar el envío deja movimientos con lote, que ya frenan el borrado; se corrija o no.
-    "despacho_salidas"];
+    "despacho_salidas",
+    // ADR-0738 (7a): una oferta del Taller y sus líneas solo se arman con lo libre en el almacén del Taller (`fn_taller_libre_para_ofrecer`):
+    // ese stock ya frena el borrado. Sus llaves (sin cascada) lo impedirían igual.
+    "ofertas_taller", "oferta_taller_lineas"];
   const conocidas = [...SUYAS, ...HISTORIA, ...POR_SU_MADRE].map((t) => `'retail.${t}'`).join(", ");
   const r = correr(`select coalesce(string_agg(distinct c.conrelid::regclass::text, ', '), 'NINGUNA')
     from pg_constraint c

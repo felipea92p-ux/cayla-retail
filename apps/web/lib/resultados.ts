@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { clavesCerradas, leerCampana, leerFilaER, leerPeriodoMes, type CampanaFila, type FilaER } from "@/lib/resultados-reglas";
+import { clavesCerradas, conAjusteCostoEstimado, leerCampana, leerFilaER, leerPeriodoMes, type CampanaFila, type FilaER } from "@/lib/resultados-reglas";
 import { hoyLima } from "@/lib/fechas-lima";
 import { aplicarProvision, faltanSueldosPorFalla, hastaDeLaProvision, sueldosAEstaFecha } from "@/lib/planilla-provision-reglas";
 import { getProvisionPlanilla } from "@/lib/planilla-provision";
@@ -37,12 +37,16 @@ export async function getFaltaDelMes(mes: string): Promise<FaltaDelMes[] | null>
 // Un mes, una ganancia (tarea 23): el Resumen, Ganancias y pérdidas, los archivos del contador y la línea de los meses pasan por aquí y piden los mismos sueldos (`hastaDeLaProvision`).
 export const getEstadoResultados = cache(async function getEstadoResultados(desde: string, hasta: string): Promise<LecturaER> {
   const supabase = await createClient();
-  const [{ data, error }, provision] = await Promise.all([
+  const [{ data, error }, provision, ajustes] = await Promise.all([
     supabase.rpc("fn_estado_resultados" as never, { p_desde: desde, p_hasta: hasta } as never),
     getProvisionPlanilla(desde, hastaDeLaProvision(desde, hasta, hoyLima())),
+    supabase.rpc("fn_ajuste_costo_estimado_por_sede" as never, { p_desde: desde, p_hasta: hasta } as never),
   ]);
   if (error) return { datos: [], falla: falla("el estado de resultados", error) };
-  const filas = ((data ?? []) as Record<string, unknown>[]).map(leerFilaER);
+  // ADR-0734 (5a-2): el ajuste del costo estimado de cada sede, para decirlo en su línea dentro de «Mercadería». Ya está sumado en el costo.
+  // relleno-a-proposito: si no se puede leer (o la migración no está pegada), la línea no se separa y el costo sale entero en «La ropa vendida», como antes.
+  const ajustePorSede = ajustes.error ? [] : ((ajustes.data ?? []) as { ubicacion_id: string | null; monto: number | string }[]);
+  const filas = conAjusteCostoEstimado(((data ?? []) as Record<string, unknown>[]).map(leerFilaER), ajustePorSede);
   return {
     datos: aplicarProvision(filas, provision.filas),
     falla: null,

@@ -19,8 +19,14 @@ import { FichaDeLaOrden } from "@/components/orden-pagina/FichaDeLaOrden";
 import { RutaViva } from "@/components/orden-pagina/RutaViva";
 import { TelaDeLaOrdenVista } from "@/components/orden-pagina/TelaDeLaOrdenVista";
 import { CostoDeLaOrden } from "@/components/orden-pagina/CostoDeLaOrden";
+import { PrecioDelTaller } from "@/components/orden-pagina/PrecioDelTaller";
+import { getPrecioDelTaller } from "@/lib/precio-taller";
+import { RepartoDelTaller } from "@/components/orden-pagina/RepartoDelTaller";
+import { getRepartoDelTaller } from "@/lib/reparto-taller";
 import { LineaDeTiempo } from "@/components/orden-pagina/LineaDeTiempo";
 import { AccionesDeLaOrden } from "@/components/orden-pagina/AccionesDeLaOrden";
+import { CostoPorCompletar } from "@/components/orden-pagina/CostoPorCompletar";
+import { getCostoPorCompletar } from "@/lib/orden-costo-por-completar";
 
 // Una orden de producción en su propia página (ADR-0400, actividad 3): `/produccion/ordenes/OP-000012`. Desde el 2026-10-29 es la «Ruta viva» (ADR-0570, actividad 1; versión A de
 // `docs/maquetas/produccion-taller-2026-10/`, elegida por Felipe): la cabecera dice qué orden es, qué prenda y cuántas; bajo ella, la ruta con un color por paso y el paso que toca
@@ -66,13 +72,22 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
   // «Agregar un paso» también la usa (quién lo hace, a quién y a cuánto): se pide si hay un paso que agregar, aunque ninguna fase pueda cambiar de quién (ADR-0586: la orden que ya avanzó entera).
   const hayPasoQueAgregar = pasosAgregables(datos, { esLider: persona.rol === "lider" }).ofrecidos.length > 0;
   const opciones = datos.fases.some((f) => puedeCambiarQuien(f, datos) || puedeRegistrarQuien(f, datos)) || puedeEditarTela || hayPasoQueAgregar ? await getOpcionesNuevaOrden(datos.orden.ubicacionId) : null;
-  const edicionDeTela = await getEdicionDeTela(datos, opciones?.datos ?? null, hoy);
+  // El precio del Taller (ADR-0733): solo de un lote ya guardado en el almacén y para quien ve sus costos (la misma puerta de `fn_precio_taller_contexto`).
+  const conPrecio = datos.orden.estado === "terminada" && !datos.orden.esMuestra && datos.permisos.veCostos;
   // ADR-0732: las segundas y su destino (si la orden ya empezó: un destino puede quedar «de más» con 0 segundas hoy, `hayQueLeerSegundas`) y la tasa del Taller
-  // para «Con el Taller» (solo a quien ve costos; el cargador vuelve a mirar el permiso de Eficiencia). Las dos son secundarias: si no responden, la página se ve
-  // igual, sin el botón ni la fila.
-  const [lecturaSegundas, tasa] = await Promise.all([
+  // para «Con el Taller» (solo a quien ve costos; el cargador vuelve a mirar el permiso de Eficiencia). Las tres lecturas de al lado son secundarias: si no
+  // responden, la página se ve igual, sin el botón ni la fila.
+  // ADR-0734 (5a): si el lote entró con costo estimado, el aviso «Costo por completar» y su hoja (también secundario: sin la lectura, no se ofrece).
+  const leeCostoPorCompletar = datos.orden.estado === "terminada" && !datos.orden.esMuestra && datos.permisos.veCostos;
+  // ADR-0738 (7a): repartir a las tiendas lo que el lote dejó en el almacén. Solo un lote guardado y quien opera el Taller (la base lo vuelve a mirar).
+  const leeReparto = datos.orden.estado === "terminada" && !datos.orden.esMuestra && datos.permisos.puedeOperar;
+  const [edicionDeTela, precio, lecturaSegundas, tasa, costoPorCompletar, reparto] = await Promise.all([
+    getEdicionDeTela(datos, opciones?.datos ?? null, hoy),
+    conPrecio ? getPrecioDelTaller(datos.orden.id) : Promise.resolve(null),
     hayQueLeerSegundas(datos.fases) ? getSegundasDeOrden(datos.orden.id) : Promise.resolve({ segundas: null, falla: null }),
     datos.permisos.veCostos ? getTasaDelTaller({ tallerId: datos.orden.ubicacionId }) : Promise.resolve(null),
+    leeCostoPorCompletar ? getCostoPorCompletar(datos.orden.id) : Promise.resolve(null),
+    leeReparto ? getRepartoDelTaller(datos.orden.ubicacionId, datos.orden.producto.id) : Promise.resolve(null),
   ]);
 
   return (
@@ -96,8 +111,17 @@ export default async function OrdenProduccionPage({ params }: { params: Promise<
         edicion={edicionDeTela.datos}
         izquierda={
           <>
+            <CostoPorCompletar
+              costo={costoPorCompletar}
+              produccionId={datos.orden.id}
+              ubicacionId={datos.orden.ubicacionId}
+              ubicacionNombre={datos.orden.ubicacionNombre}
+              referencia={datos.orden.producto.referencia}
+            />
             <TelaDeLaOrdenVista datos={datos} edicion={edicionDeTela.datos} edicionFalla={edicionDeTela.falla} />
             <CostoDeLaOrden datos={datos} tasa={tasa} />
+            {precio && <PrecioDelTaller datos={datos} contexto={precio.contexto} falla={precio.falla} />}
+            {reparto && <RepartoDelTaller datos={datos} reparto={reparto} />}
           </>
         }
         derecha={

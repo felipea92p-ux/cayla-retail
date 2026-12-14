@@ -33,6 +33,8 @@ import {
   GUIA_EXISTENCIAS,
   GUIA_MOVIMIENTOS,
   GUIA_NUEVO_TRASLADO,
+  GUIA_OFERTAS_DEL_TALLER,
+  GUIA_DEVOLVER_AL_TALLER,
   GUIA_PEDIDOS_NO_ATENDIDOS,
   GUIA_POR_REGULARIZAR,
   GUIA_RECIBIR,
@@ -109,6 +111,7 @@ import {
   GUIA_PROD_POR_PAGAR,
   GUIA_PROD_PROVEEDORES,
   GUIA_PROD_RESUMEN,
+  GUIA_PROD_VENTAS,
 } from "./pantallas/produccion";
 import {
   GUIA_ACTIVIDAD,
@@ -179,6 +182,8 @@ export const GUIAS: readonly Guia[] = [
   GUIA_TRASLADOS,
   GUIA_TRASLADO,
   GUIA_NUEVO_TRASLADO,
+  GUIA_OFERTAS_DEL_TALLER,
+  GUIA_DEVOLVER_AL_TALLER,
   GUIA_RECIBIR,
   GUIA_RECIBIR_ENVIO,
   GUIA_PRODUCTOS,
@@ -236,6 +241,7 @@ export const GUIAS: readonly Guia[] = [
   GUIA_FIN_CIERRE,
   GUIA_PROD_RESUMEN,
   GUIA_PROD_ORDENES,
+  GUIA_PROD_VENTAS,
   GUIA_PROD_ORDEN,
   GUIA_PROD_INSUMOS,
   GUIA_PROD_PROVEEDORES,
@@ -383,6 +389,8 @@ export const PANTALLAS: Record<string, PantallaConGuia> = {
   "/inventario/traslados/(billetera)/[id]": { estado: "aplicada", guia: GUIA_TRASLADO.id },
   "/inventario/traslados/guia/[id]": { estado: "no-aplica", motivo: "Hoja de impresión de la guía de un traslado: se imprime y viaja con la mercadería." },
   "/inventario/traslados/nuevo": { estado: "aplicada", guia: GUIA_NUEVO_TRASLADO.id },
+  "/inventario/traslados/ofertas": { estado: "aplicada", guia: GUIA_OFERTAS_DEL_TALLER.id },
+  "/inventario/traslados/devolver": { estado: "aplicada", guia: GUIA_DEVOLVER_AL_TALLER.id },
   // ---- movimientos ----
   "/movimientos": { estado: "no-aplica", motivo: "Solo redirige a Inventario ▸ Movimientos (la dirección vieja). La guía es la de esa pantalla." },
   // ---- pedidos-no-atendidos ----
@@ -396,6 +404,7 @@ export const PANTALLAS: Record<string, PantallaConGuia> = {
   "/produccion/ordenes": { estado: "aplicada", guia: GUIA_PROD_ORDENES.id },
   "/produccion/ordenes/[numero]": { estado: "aplicada", guia: GUIA_PROD_ORDEN.id },
   "/produccion/por-pagar": { estado: "aplicada", guia: GUIA_PROD_POR_PAGAR.id },
+  "/produccion/ventas": { estado: "aplicada", guia: GUIA_PROD_VENTAS.id },
   "/produccion/proveedores": { estado: "aplicada", guia: GUIA_PROD_PROVEEDORES.id },
   // ---- productos ----
   "/productos": { estado: "aplicada", guia: GUIA_PRODUCTOS.id },

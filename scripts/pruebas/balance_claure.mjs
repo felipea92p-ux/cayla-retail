@@ -28,6 +28,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_LINEAS } from "./_deshacer_20261205151000.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -223,6 +224,23 @@ caso("un corte en el pasado (antes de la escena) devuelve lo mismo antes y despu
   return igual(num(r), 0, "Δ de ayer:");
 });
 
+/** Líneas que difieren, hoy y ayer, entre la cuenta con lista de prendas (C y K, la de CLAURE) y la cuenta entera filtrada después (ADR-0734,
+ *  antes de la actividad 4: con lista, el dueño de cada movimiento se pregunta solo para esas prendas). */
+const CON_LISTA_DIFIERE = `select coalesce(sum(
+    (select count(*) from (select * from retail.fn_bal_stock_lineas(c, array[:'v_c', :'v_k']::uuid[])
+                           except all select * from retail.fn_bal_stock_lineas(c) l where l.variante_id in (:'v_c', :'v_k')) a)
+  + (select count(*) from (select * from retail.fn_bal_stock_lineas(c) l where l.variante_id in (:'v_c', :'v_k')
+                           except all select * from retail.fn_bal_stock_lineas(c, array[:'v_c', :'v_k']::uuid[])) b)), 0)
+  from unnest(array[retail.fn_hoy_lima() - 1, retail.fn_hoy_lima()]) c;`;
+
+caso("con una lista de prendas, las líneas del Balance restan lo ajeno igual que la cuenta entera, hoy y ayer", () => {
+  const r = dentro(`${COMPRADAS}
+    ${COMPRADAS_CLAURE}
+    ${VENDER(1, [["c", "v_c", 1, 26, null], ["k", "v_k", 2, 30, "claure"]])}
+    ${CON_LISTA_DIFIERE}`);
+  return igual(num(r), 0, "líneas que difieren con lista:");
+});
+
 caso("una venta de CAYLA en Trujillo no genera ninguna reclasificación", () => {
   const r = dentro(`${CREAR("t", "Prueba Balance Trujillo", "cayla", "tru", 3, 26)}
     insert into retail.ventas (ubicacion_id) values (:'tru') returning id as vta_t \\gset
@@ -251,10 +269,10 @@ caso("sin el enganche del diario, la venta de CLAURE baja la 201 y el Balance no
   return num(r) === 0 ? "la prueba no ve la diferencia sin el enganche (está ciega)" : null;
 });
 
-caso("sin restar lo ajeno en fn_bal_stock, entrar CLAURE sube la mercadería de CAYLA (Δ ≠ 0)", () => {
+caso("sin restar lo ajeno en las líneas del Balance (fn_bal_stock_lineas), entrar CLAURE sube la mercadería de CAYLA (Δ ≠ 0)", () => {
   const r = dentro(`${COMPRADAS}
     do $$ begin
-      execute replace(pg_get_functiondef('retail.fn_bal_stock(date)'::regprocedure), 'union all select * from de_otros', '');
+      execute replace(pg_get_functiondef('retail.fn_bal_stock_lineas(date, uuid[])'::regprocedure), 'union all select * from de_otros', '');
     end $$;
     select ${MERC()} as s_a \\gset
     ${COMPRADAS_CLAURE}
@@ -265,7 +283,7 @@ caso("sin restar lo ajeno en fn_bal_stock, entrar CLAURE sube la mercadería de 
 caso("sin revertir lo ajeno movido después del corte, un corte pasado se desfasa (Δ ≠ 0)", () => {
   const r = dentro(`${COMPRADAS}
     do $$ begin
-      execute replace(pg_get_functiondef('retail.fn_bal_stock(date)'::regprocedure), 'and m.ubicacion_id in (select u.id', 'and false and m.ubicacion_id in (select u.id');
+      execute replace(pg_get_functiondef('retail.fn_bal_stock_lineas(date, uuid[])'::regprocedure), 'and m.ubicacion_id in (select u.id', 'and false and m.ubicacion_id in (select u.id');
     end $$;
     select ${MERC("retail.fn_hoy_lima() - 1")} as p_a \\gset
     ${COMPRADAS_CLAURE}
@@ -273,15 +291,27 @@ caso("sin revertir lo ajeno movido después del corte, un corte pasado se desfas
   return igual(num(r), -150, "sin revertir, el corte de ayer queda corto en 5 × 30:");
 });
 
+caso("con lista, si lo ajeno de esas prendas no se revierte, la lista se separa de la cuenta entera (Δ ≠ 0)", () => {
+  const r = dentro(`${COMPRADAS}
+    ${COMPRADAS_CLAURE}
+    ${VENDER(1, [["c", "v_c", 1, 26, null], ["k", "v_k", 2, 30, "claure"]])}
+    do $$ begin
+      execute replace(pg_get_functiondef('retail.fn_bal_stock_lineas(date, uuid[])'::regprocedure),
+        'and (p_variantes is null or m.variante_id = any (p_variantes))', 'and (p_variantes is null or not (m.variante_id = any (p_variantes)))');
+    end $$;
+    ${CON_LISTA_DIFIERE}`);
+  return num(r) === 0 ? "la prueba no ve el filtro de lo ajeno con lista (está ciega)" : null;
+});
+
 console.log("— Pegar y permisos —");
 
 caso("pegar la migración dos veces no cambia nada ni falla", () => {
-  const r = psql(`begin;\n${MIGRACIONES}${SEDES}\nselect md5(pg_get_functiondef('retail.fn_bal_stock(date)'::regprocedure) || pg_get_functiondef('retail.fn_asientos(date, date, uuid)'::regprocedure)
+  const r = psql(`begin;\n${MIGRACIONES}${SEDES}\nselect md5(pg_get_functiondef('retail.fn_bal_stock(date)'::regprocedure) || pg_get_functiondef('retail.fn_bal_stock_lineas(date, uuid[])'::regprocedure) || pg_get_functiondef('retail.fn_asientos(date, date, uuid)'::regprocedure)
      || pg_get_functiondef('retail.fn_bal_causas_mercaderia(date, date)'::regprocedure)) as h1 \\gset
     \\o /dev/null
-    ${M_ARREGLO}
+    ${PEGAR_DE_NUEVO_LINEAS(M_ARREGLO)}
     \\o
-    select md5(pg_get_functiondef('retail.fn_bal_stock(date)'::regprocedure) || pg_get_functiondef('retail.fn_asientos(date, date, uuid)'::regprocedure)
+    select md5(pg_get_functiondef('retail.fn_bal_stock(date)'::regprocedure) || pg_get_functiondef('retail.fn_bal_stock_lineas(date, uuid[])'::regprocedure) || pg_get_functiondef('retail.fn_asientos(date, date, uuid)'::regprocedure)
      || pg_get_functiondef('retail.fn_bal_causas_mercaderia(date, date)'::regprocedure)) = :'h1';\nrollback;`);
   return r.split("\n").at(-1) === "t" ? null : `la huella cambió: ${r}`;
 });

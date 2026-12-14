@@ -96,10 +96,13 @@ export function cambiosDelMes(o: {
   }
 
   const vende = r.ver.todas || r.ver.tipo === "tienda";
+  // El Taller les vende a las tiendas (ADR-0734): si este mes gana, se dice cuánto deja, como en la pregunta del Resumen; si no, cuánto cuesta (ADR-0739, 8b).
+  const esTaller = r.ver.tipo === "taller";
+  const deja = vende || (esTaller && fa.resultado > 0);
   const titular =
     Math.abs(dif) < 1
-      ? `${vende ? "Te deja" : "Cuesta"} lo mismo que en ${contra}.`
-      : vende
+      ? `${deja ? "Te deja" : "Cuesta"} lo mismo que en ${contra}.`
+      : deja
         ? `Te deja ${soles(Math.abs(dif))} ${dif > 0 ? "más" : "menos"} que en ${contra}.`
         : `Cuesta ${soles(Math.abs(dif))} ${dif < 0 ? "más" : "menos"} que en ${contra}.`;
 
@@ -113,7 +116,7 @@ export function cambiosDelMes(o: {
     filas,
     tope: Math.max(1, ...filas.map((x) => Math.abs(x.efecto))),
     titular,
-    veredicto: vende ? veredictoDeVentas(fa, fb, dif) : null,
+    veredicto: vende ? veredictoDeVentas(fa, fb, dif, "tienda") : esTaller ? veredictoDeVentas(fa, fb, dif, "taller") : null,
   };
 }
 
@@ -121,16 +124,26 @@ export function cambiosDelMes(o: {
  * Qué explica el cambio, en lenguaje de tienda: si cambió lo que se vende o lo que deja cada prenda. Solo habla cuando el cambio es claro
  * (ventas movidas 5 % o más); si no, calla antes que decir algo que no sabe.
  */
-function veredictoDeVentas(fa: FilaER, fb: FilaER, dif: number): string | null {
+function veredictoDeVentas(fa: FilaER, fb: FilaER, dif: number, quien: "tienda" | "taller"): string | null {
   if (fa.ventas <= 0 || fb.ventas <= 0) return null;
   const ventasPct = Math.round(((fa.ventas - fb.ventas) / fb.ventas) * 100);
   const margenAhora = Math.round((fa.margen / fa.ventas) * 100);
   const margenAntes = Math.round((fb.margen / fb.ventas) * 100);
+  // El Taller les vende a las tiendas, sin IGV (ADR-0739): lo mismo, dicho de él.
+  const t = quien === "taller";
   if (Math.abs(margenAhora - margenAntes) >= 2)
-    return `Cada prenda te deja ${margenAhora > margenAntes ? "más" : "menos"}: de cada S/ 100 vendidos sin IGV, ${num(margenAhora)} son margen (antes, ${num(margenAntes)}).`;
+    return t
+      ? `Cada prenda le deja ${margenAhora > margenAntes ? "más" : "menos"} al Taller: de cada S/ 100 que les vende a las tiendas, ${num(margenAhora)} son margen (antes, ${num(margenAntes)}).`
+      : `Cada prenda te deja ${margenAhora > margenAntes ? "más" : "menos"}: de cada S/ 100 vendidos sin IGV, ${num(margenAhora)} son margen (antes, ${num(margenAntes)}).`;
   if (Math.abs(ventasPct) < 5) return null;
   const sube = ventasPct > 0;
-  if (dif > 0 && sube) return `Ganas más porque vendes más (+${num(ventasPct)} %), no porque ganes más por prenda: el margen sigue en ${num(margenAhora)} %.`;
-  if (dif < 0 && !sube) return `Ganas menos porque vendes menos (−${num(ventasPct)} %), no porque cada prenda deje menos: el margen sigue en ${num(margenAhora)} %.`;
+  if (dif > 0 && sube)
+    return t
+      ? `El Taller gana más porque les vende más a las tiendas (+${num(ventasPct)} %), no porque gane más por prenda: el margen sigue en ${num(margenAhora)} %.`
+      : `Ganas más porque vendes más (+${num(ventasPct)} %), no porque ganes más por prenda: el margen sigue en ${num(margenAhora)} %.`;
+  if (dif < 0 && !sube)
+    return t
+      ? `El Taller gana menos porque les vende menos a las tiendas (−${num(ventasPct)} %), no porque cada prenda le deje menos: el margen sigue en ${num(margenAhora)} %.`
+      : `Ganas menos porque vendes menos (−${num(ventasPct)} %), no porque cada prenda deje menos: el margen sigue en ${num(margenAhora)} %.`;
   return null;
 }

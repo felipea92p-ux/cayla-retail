@@ -6,7 +6,7 @@
 // ASUME: toda cifra viene de la base (`fn_balance_general`, `fn_balance_por_tienda`, `fn_estado_resultados`). Si hay Balance que dibujar lo
 // decide `situacion` (ADR-0619): aquí se recibe ya decidido.
 
-import { MERCADERIA_PAGADA, MERCADERIA_PAGADA_IGV, nombreLinea, type LineaBalance, type UnidadBalance } from "./balance-reglas";
+import { MARGEN_TALLER, MERCADERIA_PAGADA, MERCADERIA_PAGADA_IGV, nombreLinea, type LineaBalance, type UnidadBalance } from "./balance-reglas";
 import { soles } from "./flujo-caja-reglas";
 import type { Recomendacion } from "./ganamos-reglas";
 
@@ -18,7 +18,8 @@ const GRUPOS: readonly { clave: string; nombre: string; lado: GrupoBalance["lado
   { clave: "cobros", nombre: "Lo que te deben o está por llegar", lado: "tiene", clase: "bg-verde/40", de: (c) => c === "105" || c.startsWith("12") || c.startsWith("14") || c.startsWith("16") || c === MERCADERIA_PAGADA_IGV },
   // Va aparte: SUNAT lo descuenta del IGV que viene, no lo paga en plata, así que no entra a «si te cobraran todo hoy» (ADR-0620).
   { clave: "credito", nombre: "Saldo a favor de IGV", lado: "tiene", clase: "bg-verde/25", de: (c) => c === "4011" },
-  { clave: "mercaderia", nombre: "Mercadería y telas", lado: "tiene", clase: "bg-tinta/55", de: (c) => c.startsWith("20") || c.startsWith("21") || c.startsWith("23") || c.startsWith("24") || c.startsWith("28") || c === MERCADERIA_PAGADA },
+  // El margen del Taller (ADR-0734) va con la mercadería: le baja la 201 de las tiendas a lo que a CAYLA le costó hacer esas prendas.
+  { clave: "mercaderia", nombre: "Mercadería y telas", lado: "tiene", clase: "bg-tinta/55", de: (c) => c.startsWith("20") || c.startsWith("21") || c.startsWith("23") || c.startsWith("24") || c.startsWith("28") || c === MERCADERIA_PAGADA || c === MARGEN_TALLER },
   { clave: "equipos", nombre: "Muebles y equipos", lado: "tiene", clase: "bg-tinta/25", de: (c) => c.startsWith("33") || c.startsWith("39") },
   { clave: "proveedores", nombre: "Proveedores", lado: "debe", clase: "bg-ambar", de: (c) => c.startsWith("42") },
   { clave: "impuestos", nombre: "Impuestos", lado: "debe", clase: "bg-taupe", de: (c) => c.startsWith("40") },
@@ -128,9 +129,10 @@ export function recomendacionesVale({
       accion: { texto: "Ver lo que se debe", href: href("/finanzas/dinero/por-pagar") },
     });
   }
-  const tiendas = unidades.filter((u) => u.tipo === "tienda" && u.rinde !== null);
-  const peor = [...tiendas].sort((a, b) => a.rinde! - b.rinde!)[0];
-  const mejor = [...tiendas].sort((a, b) => b.rinde! - a.rinde!)[0];
+  // El Taller rinde con la misma cuenta que una tienda (ADR-0739): también puede ser la sede que no devuelve lo invertido.
+  const sedes = unidades.filter((u) => u.rinde !== null);
+  const peor = [...sedes].sort((a, b) => a.rinde! - b.rinde!)[0];
+  const mejor = [...sedes].sort((a, b) => b.rinde! - a.rinde!)[0];
   const pct = (r: number) => `${r >= 0 ? "+" : "−"}${Math.abs(r * 100).toFixed(1).replace(".", ",")} %`;
   if (peor && peor.rinde! < 0 && (!sede || sede === peor.ubicacionId)) {
     out.push({
@@ -140,6 +142,18 @@ export function recomendacionesVale({
       titulo: `${peor.nombre} no devuelve lo invertido`,
       texto: `Rinde ${pct(peor.rinde!)} al mes sobre ${soles(peor.invertido)}${mejor && mejor !== peor ? `; ${mejor.nombre} rinde ${pct(mejor.rinde!)}` : ""}.`,
       ...(sede ? {} : { accion: { texto: `Ver ${peor.nombre}`, href: href("/finanzas/reportes/balance", peor.ubicacionId) } }),
+    });
+  }
+  // Mirando una sede que debe más de lo que tiene: no hay rinde que medir, y decir «lo invertido rinde» sería falso.
+  const laSede = sede ? unidades.find((u) => u.ubicacionId === sede) : undefined;
+  if (laSede && laSede.invertido <= 0) {
+    out.push({
+      clave: `sin-invertido-${laSede.ubicacionId}`,
+      tono: "atencion",
+      prioridad: 4,
+      titulo: `${laSede.nombre} debe más de lo que tiene`,
+      texto: `Debe ${soles(laSede.facturasPorPagar)} y tiene ${soles(laSede.facturasPorPagar + laSede.invertido)}: no hay rinde que medir hasta que lo que tiene pase lo que debe.`,
+      accion: { texto: "Ver lo que se debe", href: href("/finanzas/dinero/por-pagar", laSede.ubicacionId) },
     });
   }
   if (!out.length && conDiferencias) {

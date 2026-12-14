@@ -9,7 +9,7 @@
 
 import { SEDE_EMPRESA, SEDE_TODAS, type ClaveSede } from "./finanzas-telar-reglas";
 import { NOMBRE_CLAURE_VENTAS, NOMBRE_IGV_VENTAS, NOMBRE_VENDISTE_CON_IGV } from "./ganamos-reglas";
-import type { FilaER } from "./resultados-reglas";
+import { esLugar, type FilaER } from "./resultados-reglas";
 
 export type SedeCuadre = {
   ubicacionId: string | null;
@@ -87,7 +87,8 @@ const hayCentimos = (n: number) => Math.round(n * 100) !== 0;
 type ColumnaArriba = Pick<FilaER, "unidad" | "ubicacionId" | "ventas" | "igvCobrado" | "claureSinIgv">;
 type Montos = Record<Clave, number>;
 
-const columnaDeLaSede = (s: SedeCuadre, arriba: readonly ColumnaArriba[]) => arriba.find((c) => c.unidad !== "consolidado" && (c.unidad === "empresa" ? null : c.ubicacionId) === s.ubicacionId);
+// Solo los lugares: «Venta interna» (ADR-0734) tampoco tiene ubicación, y se confundía con la Empresa.
+const columnaDeLaSede = (s: SedeCuadre, arriba: readonly ColumnaArriba[]) => arriba.find((c) => esLugar(c) && (c.unidad === "empresa" ? null : c.ubicacionId) === s.ubicacionId);
 
 /** Los dos tramos de una sede. `null`: su columna no llegó con el IGV leído. */
 function montosConIgv(s: SedeCuadre, c: ColumnaArriba | undefined): Montos | null {

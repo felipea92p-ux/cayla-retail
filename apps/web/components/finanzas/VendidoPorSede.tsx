@@ -34,7 +34,7 @@ export function VendidoPorSede({
 }) {
   const pathname = usePathname();
   const sp = useSearchParams();
-  // Solo las sedes que vendieron: una en cero no tiene nada que dibujar (el Taller y la Empresa no venden).
+  // Solo las sedes que vendieron: una en cero no tiene nada que dibujar (el Taller y la Empresa no les venden a clientes).
   const { tramos, total, frase, enlace } = vendido;
   if (tramos.length === 0) return null;
   const elegida = sedeDeLaUrl({ sede: sp.get("sede"), ver: sp.get("ver") });

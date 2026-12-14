@@ -19,6 +19,8 @@ import {
   etiquetasEje,
   hayCambios,
   hrefEscenarios,
+  factorDelTaller,
+  leerEntregasDelTaller,
   leerFlujoReal,
   leerProyeccion,
   leerSemanas,
@@ -333,6 +335,68 @@ describe("Escenarios: la utilidad (sobre el estado de resultados de F5)", () => 
     expect(u.unidades.find((x) => x.ubicacionId === "t1")!.despues).toBe(Math.round((10_163 + 0.1 * (44_100 - 19_850 - 420 - 160)) * 100) / 100);
     expect(u.unidades.find((x) => x.unidad === "empresa")!.despues).toBe(-10_650);
     expect(utilidadConCambios(ER, con({ gastoNuevo: { monto: 1_000, mensual: false, semana: 0 } })).cayla.despues).toBe(-1_971);
+  });
+
+  it("el Taller les vende a las tiendas (ADR-0734): si todas venden más, le compran más; una sola tienda no le cambia nada", () => {
+    // TRU vendió 1,000 con prendas que compró al Taller en 600; al Taller le costaron 450 y gastó 100.
+    const conTaller: FilaER[] = [
+      fila("t1", "tienda", "Tienda TRU", 1_000, 600, 0, 0, 200, 0, 0),
+      fila("tal", "taller", "Taller", 600, 450, 0, 0, 100, 0, 0),
+      fila(null, "venta_interna", "Venta interna", -600, -600, 0, 0, 0, 0, 0),
+      fila(null, "consolidado", "CAYLA", 1_000, 450, 0, 0, 300, 0, 0),
+    ];
+    const u = utilidadConCambios(conTaller, con({ ventasTodas: 10 }));
+    expect(u.unidades.map((x) => x.unidad)).toEqual(["tienda", "taller"]); // «Venta interna» no es una fila que mover
+    expect(u.unidades.find((x) => x.unidad === "taller")).toMatchObject({ antes: 50, despues: 65 }); // (600 − 450) × 1,1 − 100: sus gastos no crecen
+    expect(u.cayla).toEqual({ antes: 250, despues: 305 }); // la de la fila CAYLA, y lo que suma CAYLA si todos venden 10 % más
+    const unaTienda = utilidadConCambios(conTaller, con({ tienda: "t1", ventasTienda: 10 }));
+    expect(unaTienda.unidades.find((x) => x.unidad === "taller")!.despues).toBe(50);
+  });
+
+  it("lo que resta «Venta interna» entra a CAYLA: el margen del Taller en prendas que TRU todavía no vende (ADR-0734, act. 4)", () => {
+    // El Taller le entregó 600 que le costaron 450; TRU vendió en 1,000 lo que le costó 540 (el 90 %). Lo que queda en TRU lleva 15 de
+    // margen del Taller: CAYLA cuenta 405 de costo (450 × 0,9), no 390.
+    const conMargen: FilaER[] = [
+      fila("t1", "tienda", "Tienda TRU", 1_000, 540, 0, 0, 200, 0, 0),
+      fila("tal", "taller", "Taller", 600, 450, 0, 0, 100, 0, 0),
+      fila(null, "venta_interna", "Venta interna", -600, -585, 0, 0, 0, 0, 0),
+      fila(null, "consolidado", "CAYLA", 1_000, 405, 0, 0, 300, 0, 0),
+    ];
+    expect(utilidadConCambios(conMargen, PALANCAS_INICIALES).cayla).toEqual({ antes: 295, despues: 295 }); // la fila CAYLA: 1,000 − 405 − 300
+    // Todas venden 10 % más y el Taller les entrega 10 % más: lo que queda sin vender también crece 10 %.
+    expect(utilidadConCambios(conMargen, con({ ventasTodas: 10 })).cayla).toEqual({ antes: 295, despues: 354.5 });
+    // Una sola tienda que vende más no le cambia nada al Taller ni a lo que resta.
+    expect(utilidadConCambios(conMargen, con({ tienda: "t1", ventasTienda: 10 })).cayla.despues).toBe(295 + 100 - 54);
+  });
+
+  // ADR-0739 (8c): con lo que el Taller le entregó a cada tienda, una sola tienda que vende más (o cierra) le pasa al Taller su parte.
+  it("una sola tienda le pasa al Taller su parte de lo que él entrega", () => {
+    const conTaller: FilaER[] = [
+      fila("t1", "tienda", "Tienda TRU", 1_000, 600, 0, 0, 200, 0, 0),
+      fila("tal", "taller", "Taller", 600, 450, 0, 0, 100, 0, 0),
+      fila(null, "venta_interna", "Venta interna", -600, -600, 0, 0, 0, 0, 0),
+      fila(null, "consolidado", "CAYLA", 1_000, 450, 0, 0, 300, 0, 0),
+    ];
+    // Todo lo del Taller fue a TRU: que TRU venda 10 % más es lo mismo, para el Taller y para CAYLA, que todas vendan 10 % más.
+    const sola = utilidadConCambios(conTaller, con({ tienda: "t1", ventasTienda: 10 }), null, { t1: 600 });
+    expect(sola.unidades.find((x) => x.unidad === "taller")!.despues).toBe(65);
+    expect(sola.cayla).toEqual(utilidadConCambios(conTaller, con({ ventasTodas: 10 })).cayla);
+    // TRU se llevó 450 de 600 (el 75 %): el Taller vende 7,5 % más; si TRU cierra, pierde ese 75 %.
+    const entregas = { t1: 450, t2: 150 };
+    expect(utilidadConCambios(conTaller, con({ tienda: "t1", ventasTienda: 10 }), null, entregas).unidades.find((x) => x.unidad === "taller")!.despues).toBe(61.25);
+    expect(utilidadConCambios(conTaller, con({ tienda: "t1", cerrarTienda: true }), null, entregas).unidades.find((x) => x.unidad === "taller")!.despues).toBe(-62.5);
+  });
+  it("cuánto se mueve el Taller: sin la lectura o sin entregas, solo con todas", () => {
+    expect(factorDelTaller(con({ ventasTodas: 10, tienda: "t1", ventasTienda: 20 }), null)).toBeCloseTo(1.1);
+    expect(factorDelTaller(con({ tienda: "t1", ventasTienda: 20 }), {})).toBe(1);
+    expect(factorDelTaller(con({ tienda: "t9", ventasTienda: 20 }), { t1: 100 })).toBe(1);
+    expect(factorDelTaller(con({ ventasTodas: 10, tienda: "t1", ventasTienda: 20 }), { t1: 50, t2: 50 })).toBeCloseTo(1.1 * 1.1);
+    // Lo devuelto de más (una tienda en negativo) no resta a las demás.
+    expect(factorDelTaller(con({ tienda: "t1", ventasTienda: 20 }), { t1: 100, t2: -40 })).toBeCloseTo(1.2);
+  });
+  it("lee lo que entregó el Taller a cada tienda", () => {
+    expect(leerEntregasDelTaller([{ tienda_id: "t1", entregado: "336.00" }, { tienda_id: null, entregado: 5 }, { tienda_id: "t2", entregado: "x" }])).toEqual({ t1: 336 });
+    expect(leerEntregasDelTaller(null)).toEqual({});
   });
 
   it("arranca en la tienda a la que peor le fue", () => {

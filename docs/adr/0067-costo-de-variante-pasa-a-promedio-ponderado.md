@@ -115,3 +115,19 @@ La auditoría de quién escribe `variantes.costo` (felipea92p-ux/cayla-retail#20
    stock», 2026-11-04) devolvía el costo con un `update` propio y sin fila. Desde ADR-0735 lo devuelve por la misma puerta que el cierre
    del Taller (`fn_revertir_costo_de_entrada`): deja una fila `reversion` en el libro y se niega si el costo ya se mezcló con otra
    compra u otra tanda. Las tandas que se deshicieron antes de ese cambio no tienen su fila: se miden aparte (ADR-0735, «El pasado»).
+
+## Actualización 2026-12-07 (ADR-0734)
+
+Desde ADR-0734 una prenda tiene **dos costos**, no uno:
+
+1. **El de tienda** sigue en `variantes.costo`, con el invariante de arriba: es la caché del último `costo_resultante` de `costo_historial`.
+   Promedia solo lo que entra a una tienda, con lo que hay fuera de los talleres.
+2. **El del Taller** vive en su propio libro, `costo_taller_historial`, que solo agrega filas. El de hoy es su última fila en cada Taller
+   (`costo_taller_hoy`, `fn_costo_taller`); sin filas, la prenda vale en el Taller su costo de tienda. Lo que valoriza una sede pregunta
+   `fn_costo_en` (hoy) o `fn_costo_en_al` (a una fecha).
+3. `fn_recalcular_costo_variante` promedia al costo de la sede donde entra la prenda. Una entrada al Taller deja su fila en los dos libros, y el
+   costo de tienda solo la sigue si fuera de los talleres no queda ninguna.
+4. Devolver el costo de una entrada (deshacer un cierre o una tanda) sigue pasando por la puerta de ADR-0735, `fn_revertir_costo_de_entrada`. Desde
+   `20261207234000` devuelve el costo de la sede donde entró.
+5. Una caja que cruza entre el Taller y una tienda se promedia al entrar con lo que costaba al salir (`fn_costo_cruza_al_entrar`, origen
+   `traslado`).
