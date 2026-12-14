@@ -32,6 +32,7 @@
  */
 
 import { ACCIONES_SIN_RESPONSABLE, ENCABEZADO_OMITIDO, type ClaveSinResponsable, type FirmaOmitida } from "./responsable-omitido";
+import { ENCABEZADO_POR_CUENTA } from "./por-otra-persona-reglas";
 
 /** Una fila de `fn_asesoras_de_turno`: la asistencia de hoy según Dynamic. */
 export type FilaDeTurno = {
@@ -178,15 +179,18 @@ export const ENCABEZADO_UBICACION = "x-ubicacion";
 export const ENCABEZADO_MOMENTO = "x-momento";
 
 /** Quién firma, en qué tienda y (solo la venta sin conexión) a qué hora pasó. */
-export type Firma = { responsableId: string; ubicacionId: string; momento?: string | null };
+export type Firma = { responsableId: string; ubicacionId: string; momento?: string | null; porCuentaDe?: string };
 
 /** Los encabezados que lee `fn_actor_persona_id`. `x-momento` solo si hay momento (ISO 8601). */
 export function encabezadosResponsable(f: Firma | FirmaOmitida): Record<string, string> {
+  // ADR-0741: un Propietario anotando por otra persona (solo en Mis compras). La base rechaza el encabezado fuera de ahí.
+  const por: Record<string, string> = f.porCuentaDe ? { [ENCABEZADO_POR_CUENTA]: f.porCuentaDe } : {};
   // Acción soltada del combo (`responsable-omitido.ts`): solo su clave, sin persona ni tienda.
-  if ("omitida" in f) return { [ENCABEZADO_OMITIDO]: f.omitida };
+  if ("omitida" in f) return { [ENCABEZADO_OMITIDO]: f.omitida, ...por };
   const enc: Record<string, string> = {
     [ENCABEZADO_RESPONSABLE]: f.responsableId,
     [ENCABEZADO_UBICACION]: f.ubicacionId,
+    ...por,
   };
   if (f.momento) enc[ENCABEZADO_MOMENTO] = f.momento;
   return enc;

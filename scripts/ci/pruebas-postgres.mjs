@@ -66,6 +66,10 @@ export const PRUEBAS = [
   // de Lima que no es líder lee lo mismo; el control (sin el movimiento CLAURE saldría otra cifra); pegarla dos veces es inocuo. ROLLBACK.
   "pruebas:reportes-por-empresa",
 
+  // Los cobros de una caja por medio de pago y el total del POS (ADR-0740): cada cobro una vez (ventas, adelantos de apartados, cambios que paga
+  // el cliente), con su máquina; suman lo mismo que el tablero y el cierre; la anulada, marcada; el total del POS no repite ni se edita. ROLLBACK.
+  "pruebas:caja-cobros-y-cuadre-pos",
+
   // Meta del día y fondo de caja unidos a las campañas (ADR-0195 F1): si dos campañas se cruzan gana la mayor, la
   // meta del mes es la suma de los días, solo el líder guarda y el cierre anota el fondo que regía. ROLLBACK.
   "pruebas:configuracion-caja",
@@ -161,6 +165,7 @@ export const PRUEBAS = [
   "pruebas:mercaderia-pagada-balance",
   "pruebas:cierre-papeles-con-monto",
   "pruebas:compras-pagadas-hacia",
+  "pruebas:propietarios",
   "pruebas:unir-recepcion-con-compra",
   // Una compra de «Mis compras» con prendas sin marca pasa al libro (20261127152000): la línea sin prenda necesita su categoría, no su
   // marca; y un papel atascado con el candado viejo se destraba con fn_papel_pasa_solo sin sesión. ROLLBACK.
@@ -308,6 +313,7 @@ export const PRUEBAS = [
   // hallazgos de /chaos del 2026-10-16): una fecha anterior al inicio de Finanzas se rechaza como un gasto; el líder ve la planilla,
   // SUNAT y lo entre bancos mirando cualquier tienda; la colaboradora, solo lo suyo; pegar dos veces y las anclas vecinas. ROLLBACK.
   "pruebas:movimientos-dinero-inicio-y-empresa",
+  "pruebas:dinero-por-explicar",
 
   "pruebas:registrar-cambio",
   "pruebas:registrar-cambio-varias",

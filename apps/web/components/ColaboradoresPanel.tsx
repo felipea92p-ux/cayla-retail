@@ -12,6 +12,8 @@ import type {
   Terminal,
 } from "@/lib/colaboradores";
 import { accionesSupabase, type AccionesColaboradores, type ResultadoAccion } from "@/lib/colaboradores-acciones";
+import { Propietarios } from "@/components/colaboradores/Propietarios";
+import type { Propietarios as DatosPropietarios } from "@/lib/propietarios-reglas";
 import { avisoTerminal, vistaDe, type SeccionColaboradores, type VistaColaboradores } from "@/lib/colaboradores-reglas";
 import { armarEquipo, type FiltroEquipo, type PersonaEquipo } from "@/lib/equipo-reglas";
 import type { Ubicacion } from "@/lib/ubicaciones";
@@ -89,6 +91,7 @@ export function ColaboradoresPanel({
   accionesRoles = accionesRolesSupabase,
   accionesTerminales = accionesTerminalesServidor,
   alActualizar,
+  propietarios,
 }: {
   colaboradores: Colaborador[];
   pendientes: ColaboradorPendiente[];
@@ -131,6 +134,8 @@ export function ColaboradoresPanel({
   /** Crear terminal y cambiar su clave. Por defecto, las Server Actions de `app/actions/terminales.ts`. */
   accionesTerminales?: AccionesTerminales;
   alActualizar?: () => void;
+  /** ADR-0741: la lista de Propietarios. Solo trae datos si quien mira es Propietario. */
+  propietarios?: { datos: DatosPropietarios | null; falla: boolean };
 }) {
   const router = useRouter();
   const [seccion, setSeccion] = useState<SeccionColaboradores>(vistaInicial.seccion);
@@ -410,6 +415,11 @@ export function ColaboradoresPanel({
               responsable={responsable}
               responsableArriba={responsableArriba}
             />
+          )}
+          {propietarios && (
+            <div className="mt-4">
+              <Propietarios datos={propietarios.datos} falla={propietarios.falla} ejecutar={ejecutar} ocupadoId={ocupadoId} />
+            </div>
           )}
         </section>
       )}

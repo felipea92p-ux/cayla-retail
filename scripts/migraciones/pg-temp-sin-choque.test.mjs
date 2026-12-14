@@ -90,6 +90,65 @@ test("las líneas reportadas son las del archivo, aunque haya comentarios de blo
   assert.equal(f.linea, 4);
 });
 
+const def = (args, nombre = "reemplazar_anclado") =>
+  `create or replace function pg_temp.${nombre}(${args})\nreturns void language plpgsql as $f$ begin null; end $f$;\n`;
+const TRES = def("p_firma text, p_viejo text, p_nuevo text");
+const CUATRO = def("p_firma text, p_viejo text, p_nuevo text, p_veces integer");
+const CUATRO_DEFAULT = def("p_firma text, p_viejo text, p_nuevo text, p_veces integer default 1");
+
+test("una firma más larga con DEFAULT choca con la corta: la llamada con 3 argumentos sería 42725", () => {
+  const choques = choquesDePgTemp([["a.sql", TRES], ["b.sql", `-- cabecera\n${CUATRO_DEFAULT}`]]);
+  assert.deepEqual(choques, [{
+    motivo: "ambigua",
+    funcion: "pg_temp.reemplazar_anclado",
+    argumentos: 3,
+    antes: { archivo: "a.sql", linea: 1, firma: "(text, text, text)" },
+    despues: { archivo: "b.sql", linea: 2, firma: "(text, text, text, integer default)" },
+  }]);
+  // En el otro orden choca igual, y dentro de un mismo archivo también.
+  assert.equal(choquesDePgTemp([["a.sql", CUATRO_DEFAULT], ["b.sql", TRES]]).length, 1);
+  assert.equal(choquesDePgTemp([["a.sql", TRES + CUATRO_DEFAULT]]).length, 1);
+});
+
+test("sin DEFAULT, 3 y 4 argumentos conviven (es lo que pasa hoy con reemplazar_anclado)", () => {
+  assert.deepEqual(choquesDePgTemp([["a.sql", TRES], ["b.sql", CUATRO], ["c.sql", TRES]]), []);
+});
+
+test("cada par se dice una vez, aunque después se repitan las dos firmas", () => {
+  assert.equal(choquesDePgTemp([["a.sql", TRES], ["b.sql", CUATRO_DEFAULT], ["c.sql", TRES], ["d.sql", CUATRO_DEFAULT]]).length, 1);
+});
+
+test("un create or replace que le AGREGA el DEFAULT a una firma viva la vuelve ambigua", () => {
+  const choques = choquesDePgTemp([["a.sql", TRES], ["b.sql", CUATRO], ["c.sql", CUATRO_DEFAULT]]);
+  assert.equal(choques.length, 1);
+  assert.equal(choques[0].despues.archivo, "c.sql");
+});
+
+test("un drop antes del create suelta la corta; si otra migración la vuelve a crear, choca", () => {
+  const suelta = "drop function if exists pg_temp.reemplazar_anclado(text, text, text);\n";
+  assert.deepEqual(choquesDePgTemp([["a.sql", TRES], ["b.sql", suelta + CUATRO_DEFAULT]]), []);
+  const vuelve = choquesDePgTemp([["a.sql", TRES], ["b.sql", suelta + CUATRO_DEFAULT], ["c.sql", TRES]]);
+  assert.equal(vuelve.length, 1);
+  assert.equal(vuelve[0].antes.archivo, "b.sql");
+  assert.equal(vuelve[0].despues.archivo, "c.sql");
+});
+
+test("si los tipos ya difieren en lo que la llamada pasa, o el nombre es otro, no hay ambigüedad", () => {
+  const arreglos = def("p_firma text, p_viejos text[], p_nuevos text[], p_veces integer default 1");
+  assert.deepEqual(choquesDePgTemp([["a.sql", TRES], ["b.sql", arreglos]]), []);
+  assert.deepEqual(choquesDePgTemp([["a.sql", def("a text, b text")], ["b.sql", def("a text, b integer, c integer default 1")]]), []);
+  assert.deepEqual(choquesDePgTemp([["a.sql", TRES], ["b.sql", CUATRO_DEFAULT.replace("reemplazar_anclado", "reemplazar_anclado_veces")]]), []);
+});
+
+test("el DEFAULT cuenta como sea que se escriba, también en las dos firmas y sin ningún argumento", () => {
+  const unArgumento = (b) => choquesDePgTemp([["a.sql", def("a text")], ["b.sql", def(b)]]).map((c) => c.argumentos);
+  for (const b of ["a text, b integer default 1", "a text, b integer = 1", "a text, b integer=1", "a text, b integer DEFAULT(1)", "a text, variadic b text[] default '{}'"]) {
+    assert.deepEqual(unArgumento(b), [1], b);
+  }
+  assert.equal(choquesDePgTemp([["a.sql", def("a text, b text default 'x'")], ["b.sql", def("a text, b integer default 1")]])[0].argumentos, 1);
+  assert.equal(choquesDePgTemp([["a.sql", def("")], ["b.sql", def("a integer default 1")]])[0].argumentos, 0);
+});
+
 test("las migraciones reales del repo, en orden de versión, no tienen ningún choque", () => {
   const carpeta = join(RAIZ, "supabase", "migrations");
   const archivos = readdirSync(carpeta)
@@ -99,6 +158,7 @@ test("las migraciones reales del repo, en orden de versión, no tienen ningún c
   assert.ok(archivos.length > 800, "no leyó las migraciones: ¿cambió la carpeta?");
   // Control de que el escáner no está ciego: ve los ayudantes que hay hoy.
   assert.ok(archivos.some(([, sql]) => ayudantesPgTemp(sql).length > 0), "el escáner no encontró ni un ayudante pg_temp");
+  assert.ok(archivos.some(([, sql]) => ayudantesPgTemp(sql).some((f) => f.minimo < f.tipos?.length)), "el escáner no vio ni un DEFAULT");
   assert.deepEqual(choquesDePgTemp(archivos), []);
 });
 
@@ -117,4 +177,16 @@ test("el script sale 0 en una carpeta limpia y 1 nombrando los dos archivos en u
   assert.match(r.stderr, /20260101000000_a\.sql:1/);
   assert.match(r.stderr, /20260102000000_b\.sql:1/);
   assert.doesNotMatch(r.stderr, /pegar-en-produccion/);
+});
+
+test("el script sale 1 ante una llamada ambigua y dice con cuántos argumentos y en qué archivos", () => {
+  const mala = mkdtempSync(join(tmpdir(), "pgtemp-"));
+  writeFileSync(join(mala, "20260101000000_a.sql"), TRES);
+  writeFileSync(join(mala, "20260102000000_b.sql"), CUATRO_DEFAULT);
+  const r = spawnSync("node", [SCRIPT, mala], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /reemplazar_anclado llamada con 3 argumentos/);
+  assert.match(r.stderr, /20260101000000_a\.sql:1/);
+  assert.match(r.stderr, /20260102000000_b\.sql:1/);
+  assert.doesNotMatch(r.stderr, /cambian el nombre/);
 });

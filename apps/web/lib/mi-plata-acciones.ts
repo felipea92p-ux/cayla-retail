@@ -5,6 +5,7 @@ import type { ErrorDeBase } from "@/lib/ordenes-compra-acciones";
 import { leerEnvioSalido, type EnvioSalido } from "@/lib/mis-envios-reglas";
 import { leerErrorStorage, objecionArchivo, tipoDeArchivo } from "@/lib/adjuntos-compra";
 import { BUCKET_FOTOS_GASTO_VIAJE } from "@/lib/rendicion-reglas";
+import { RPC_ANOTAR_PLATA_POR_OTRA } from "@/lib/por-otra-persona-reglas";
 import {
   CARPETA_GASTOS,
   CARPETA_VOUCHERS,
@@ -61,6 +62,16 @@ export function anotarPlata(
   senal: AbortSignal,
 ) {
   return firmar(createClient().rpc(RPC_ANOTAR_PLATA as never, { ...args, p_token: token } as never), firma).abortSignal(senal);
+}
+
+/** «Me dieron plata» anotada por un Propietario (ADR-0741): entra y queda confirmada en la misma llamada, así que pide de dónde salió. */
+export function anotarPlataPorOtra(
+  args: { p_medio: MedioPlata; p_monto: number; p_foto_ruta: string | null; p_cuenta_origen_id: string | null; p_fecha?: string },
+  firma: FirmaOmitida,
+  token: string,
+  senal: AbortSignal,
+) {
+  return firmar(createClient().rpc(RPC_ANOTAR_PLATA_POR_OTRA as never, { ...args, p_token: token } as never), firma).abortSignal(senal);
 }
 
 export async function confirmarPlata(

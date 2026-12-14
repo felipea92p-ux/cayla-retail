@@ -198,6 +198,11 @@ const MIRAN_LA_CUENTA = [
   // permiso: la leen `requirePersonaActualV2` (para proponerla en el combo «Responsable») y fn_mi_pantalla_principal. Antes eso era
   // fn_actor_persona_id(false), que a una terminal la rechazaba y llenaba el registro de Postgres.
   "fn_mi_persona_id",
+  // ADR-0741 (20261213182000): «Propietario» y «anotar por otra persona». Es permiso e identidad de la CUENTA, nunca un responsable:
+  // solo la cuenta Propietaria actúa por otro (fn_es_propietario, fn_propietarios, fn_por_cuenta_de, fn_por_quien_anotar), y lo que
+  // guarda «quién lo tecleó de verdad» tiene que ser la cuenta que entró (la constancia, la actividad y las columnas de autoría).
+  "fn_es_propietario", "fn_propietarios", "fn_por_cuenta_de", "fn_por_quien_anotar", "fn_constancia_por_otra_persona",
+  "fn_actividad_por_otra_persona", "fn_firma_quien_anota", "fn_firma_orden_por_otra",
 ].sort();
 // Las de roles por módulo (20260923030000) se clasifican y se vigilan en `roles_por_modulo.mjs`: `fn_mi_rol_id` mira la
 // cuenta (permiso) y sus 6 RPC firman con el actor de no-tienda, una vez cada una. Se excluyen acá para que este conteo

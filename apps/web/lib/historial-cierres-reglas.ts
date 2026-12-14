@@ -63,6 +63,28 @@ export function filtrarCierres(cierres: CierreCaja[], filtro: FiltroCierres): Ci
   return filtro === "todos" ? cierres : cierres.filter((c) => estadoCierre(c.diferencia) === filtro);
 }
 
+/** Lo mínimo de un hecho del turno para filtrarlo (lo cumple `EventoCaja`). */
+type HechoParaFiltrar =
+  | { tipo: "venta"; metodos: readonly string[]; anulada: boolean }
+  | { tipo: "cambio"; metodo: string | null; diferencia: number }
+  | { tipo: "movimiento" }
+  | { tipo: "devolucion" };
+
+export type FiltroFlujo = "todo" | "ventas" | "cajon";
+
+/**
+ * El combo «Ver» del detalle de un cierre. «Mueve el cajón» dice lo mismo que en Caja (`pasaFiltroMovimiento`, Felipe 2026-12-12): lo manual y
+ * también las ventas con algo en efectivo, porque esa plata entró al cajón. Una venta en efectivo sale en «Ventas» y en «Mueve el cajón»; una
+ * anulada no: su efectivo volvió al cliente. Un cambio, si su diferencia se pagó o se devolvió en efectivo.
+ */
+export function pasaFiltroFlujo(e: HechoParaFiltrar, filtro: FiltroFlujo): boolean {
+  if (filtro === "todo") return true;
+  if (filtro === "ventas") return e.tipo === "venta" || e.tipo === "cambio";
+  if (e.tipo === "venta") return !e.anulada && e.metodos.includes("efectivo");
+  if (e.tipo === "cambio") return e.metodo === "efectivo" && e.diferencia !== 0;
+  return true;
+}
+
 function partes(iso: string) {
   const p = new Intl.DateTimeFormat("es-PE", { timeZone: ZONA, year: "numeric", month: "2-digit", day: "numeric", weekday: "short" }).formatToParts(new Date(iso));
   const de = (t: string) => p.find((x) => x.type === t)?.value ?? "";

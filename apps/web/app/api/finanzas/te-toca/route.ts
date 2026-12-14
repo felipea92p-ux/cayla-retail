@@ -11,6 +11,7 @@ import { mesAnteriorDe } from "@/lib/resumen-telar-reglas";
 import { leerUnidadesCerradas } from "@/lib/resultados";
 import { getPorPagarConsolidado, getUnidadesPorPagar } from "@/lib/por-pagar-consolidado";
 import { cajasSinDepositar, pendientesDeDinero } from "@/lib/dinero-te-toca-reglas";
+import { porExplicarDe } from "@/lib/cuentas-dinero-reglas";
 import { getPanelImpuestos } from "@/lib/impuestos";
 import { antesDeDeclarar } from "@/lib/impuestos-antes-reglas";
 
@@ -74,7 +75,7 @@ export async function GET(request: Request) {
             })
           : Promise.resolve([]),
       ]);
-      if (deuda.falla || ctx.cuentas.falla) incompleto = true;
+      if (deuda.falla || ctx.cuentas.falla || movimientos.falla) incompleto = true;
       pendientes.push(
         ...pendientesDeDinero(
           {
@@ -85,6 +86,8 @@ export async function GET(request: Request) {
             esLider,
             planilla,
             liquidaciones,
+            // ADR-0742: salen de los mismos movimientos; no hay otra lectura.
+            porExplicar: porExplicarDe(movimientos.datos),
           },
           hoy,
           consulta,

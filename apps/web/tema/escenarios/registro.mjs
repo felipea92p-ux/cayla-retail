@@ -779,6 +779,7 @@ ESCENARIOS.push(
   { id: "caja.gasto", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Registrar gasto»", preparar: botonCaja(/^Registrar gasto/) },
   { id: "caja.deposito", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Depósito o retiro»", preparar: botonCaja(/Depósito o retiro/) },
   { id: "caja.cerrar", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Cerrar caja» (el conteo del efectivo)", preparar: botonCaja(/^Cerrar caja/) },
+  { id: "caja.cobros-por-medio", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Comparar con el POS» (los cobros al lado del papel del POS)", preparar: botonCaja(/^Comparar con el POS/) },
   {
     id: "caja.venta",
     ruta: "/caja",
@@ -791,7 +792,11 @@ ESCENARIOS.push(
       await esperar(pagina, 1500);
     },
   },
-  { id: "caja.movimientos-cajon", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", nombre: "Caja · filtro «Mueve el cajón»", preparar: botonCaja(/^Mueve el cajón/) },
+  { id: "caja.movimientos-cajon", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", nombre: "Caja · filtro «Mueve el cajón»", async preparar(pagina) {
+    await botonCaja(/^Ver: /)(pagina);
+    await pagina.getByRole("option", { name: "Mueve el cajón" }).click();
+    await esperar(pagina, 600);
+  } },
   {
     id: "caja.historial-cierre",
     ruta: "/caja/historial",
@@ -1654,6 +1659,8 @@ ESCENARIOS.push(
   { id: "produccion.compra-por-kilo-pagada", ruta: "/produccion/insumos", cuentas: ["admin-taller"], abre: `${HOJA} [data-campo="pago"] [role=radio][aria-checked="true"]:has-text("Ya la pagué")`, nombre: "Producción · «Llegó una compra» con una tela por kilo y «Ya la pagué»", preparar: secuencia(clicGuia("prod-insumos.comprar"), async (pagina) => {
     await elegirEnLaHoja(/Qué llegó en esta línea/i, nombreDeUnaTela())(pagina);
     const linea = pagina.locator(`${HOJA} [data-guia="prod-ingreso.lineas"]`);
+    // La hoja abre en «El total» (ADR-0707): este escenario escribe el precio de la línea.
+    await linea.getByRole("radio", { name: /El precio de cada uno/i }).first().click({ timeout: 8000 });
     await linea.getByRole("radio", { name: /por kilo/i }).first().click({ timeout: 8000 });
     await esperar(pagina, 500);
     await linea.locator("input:not([role=combobox])").nth(0).fill("10");

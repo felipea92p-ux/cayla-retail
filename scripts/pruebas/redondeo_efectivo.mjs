@@ -693,6 +693,8 @@ rollback;`);
       "El Balance (ADR-0433 act. 10, 20261017035000): suma lo recibido de cada adelanto (separacion_pagos) hasta el corte, con su IGV por pago; un adelanto no se redondea (ADR-0311 §7). No toca venta_pagos.",
     fn_bal_causas_dinero: "Solo lee separacion_pagos.",
     fn_calcular_esperado_caja: "Suma el monto de la fila de EFECTIVO: ya es lo físico (múltiplo de 0.10). No se toca.",
+    fn_cobros_de_caja_base:
+      "Los cobros de una caja al lado del papel del POS (ADR-0740, 20261212163000): deja fuera 'redondeo' y 'anticipo' por su medio, porque ninguno es plata cobrada en ese turno; el efectivo de la lista es lo físico, igual que fn_calcular_esperado_caja. De separacion_pagos lista los adelantos, que no se redondean.",
     fn_comparativa_caja: "Caja compara hoy contra ayer (ADR-0319): devuelve la fila de redondeo como una más, a propósito, para que el total vendido coincida con el de Vender y el historial (como fn_totales_historial_ventas); la pantalla la deja fuera de «Cómo te pagaron» (`metodosComparados`). No se parchó.",
     fn_detalle_separacion:
       "El historial de un apartado (ADR-0414): lista cada fila de separacion_pagos (adelanto y abonos, que no se redondean, ADR-0311 §7) con su fecha y quién cobró. Solo lee, no suma pagos ni toca venta_pagos.",

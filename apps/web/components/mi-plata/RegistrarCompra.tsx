@@ -35,6 +35,7 @@ import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { useResponsable } from "@/lib/useResponsable";
 import { firmaOmitida } from "@/lib/responsable-omitido";
+import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { leerMontoPlata } from "@/lib/monto-plata-reglas";
 import { borrar, guardar as guardarEnElNavegador, leer } from "@/lib/almacen-local";
@@ -182,6 +183,7 @@ const ANTERIOR: Partial<Record<PasoCompra, PasoCompra>> = {
 /** `guardadas`: los identificadores de las compras que ya tiene anotadas (de «Mis compras»): una foto de la pestaña con uno de ellos no se recupera. */
 export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guardadas?: readonly string[] }) {
   const router = useRouter();
+  const por = usePorOtra();
   const listasDeRasgos = useListasDeRasgos();
   const { casillas } = useReglasDePrecio();
   const [id, setId] = useState(() => crypto.randomUUID());
@@ -333,7 +335,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
 
   // La compra que se está anotando, en ESTA pestaña (ADR-0674, `lib/compra-en-curso.ts`): si Android descarta la pestaña mientras se toma
   // la foto del papel o se paga por Yape, al volver la compra se rearma donde iba. Conserva su identificador: la base no la repite.
-  const claveFoto = claveDeCompraEnCurso(sede?.personaSesionId ?? null, sede?.ubicacionId ?? "");
+  const claveFoto = claveDeCompraEnCurso(sede?.personaSesionId ?? null, sede?.ubicacionId ?? "", por?.personaId);
   const fotoLeida = useRef(false);
 
   // Al abrir, UNA vez. Va antes del efecto que guarda: ese, en su primera pasada, todavía ve la pantalla vacía y borra la foto.
@@ -588,7 +590,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
         ruta = r.ruta;
       }
     }
-    const firma = esPersona ? firmaOmitida("compra_rapida") : responsable.firma();
+    const firma = esPersona ? firmaOmitida("compra_rapida", por?.personaId) : responsable.firma();
     // Las marcas escritas con «+» en «Algo nuevo» se crean ahora, unidas al proveedor: si la compra se cancelaba antes, no quedaba una marca
     // suelta. Si ya existían, la base devuelve esa. Un reintento tras un corte las vuelve a encontrar.
     const creadas = new Map<string, string>();

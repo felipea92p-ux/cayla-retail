@@ -66,6 +66,9 @@ export const TEXTO_CATEGORIA: Record<string, string> = {
   entre_cuentas: "Plata en camino entre cuentas",
   faltantes_caja: "Faltantes y sobrantes al cerrar la caja",
   aperturas_caja: "Diferencias al abrir la caja",
+  // ADR-0742.
+  faltante_por_explicar: "Plata que falta, por explicar",
+  sobrante_por_explicar: "Plata que sobra, por explicar",
 };
 export const textoCategoria = (clave: string) => TEXTO_CATEGORIA[clave] ?? clave;
 

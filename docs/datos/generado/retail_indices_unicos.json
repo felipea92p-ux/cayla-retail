@@ -190,6 +190,11 @@
   "tablename": "barridos_piso"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX caja_cuadres_pos_pkey ON retail.caja_cuadres_pos USING btree (id)",
+  "indexname": "caja_cuadres_pos_pkey",
+  "tablename": "caja_cuadres_pos"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX caja_movimientos_pkey ON retail.caja_movimientos USING btree (id)",
   "indexname": "caja_movimientos_pkey",
   "tablename": "caja_movimientos"

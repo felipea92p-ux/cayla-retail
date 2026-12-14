@@ -11,6 +11,7 @@ import {
   getTerminales,
 } from "@/lib/colaboradores";
 import { getUbicaciones } from "@/lib/ubicaciones";
+import { getPropietarios } from "@/lib/propietarios";
 import { ColaboradoresPanel } from "@/components/ColaboradoresPanel";
 import { vistaDe, type SeccionColaboradores } from "@/lib/colaboradores-reglas";
 import { getCanalesParaRoles, getCuentasConRol, getEscalonAdmin, getRolesTolerado } from "@/lib/roles";
@@ -31,7 +32,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   const nada = <T,>(valor: T) => Promise.resolve(valor);
 
   const soyLider = persona.rol === "lider";
-  const [colaboradores, pendientes, suspendidos, inactivos, actividad, disponibles, ubicaciones, terminales, roles, cuentas, escalon, canalesDeVenta] = await Promise.all([
+  const [colaboradores, pendientes, suspendidos, inactivos, actividad, disponibles, ubicaciones, terminales, roles, cuentas, escalon, canalesDeVenta, propietarios] = await Promise.all([
     veColaboradores ? getColaboradores() : nada([]),
     veColaboradores ? getColaboradoresPendientes() : nada([]),
     veColaboradores ? getColaboradoresSuspendidos() : nada([]),
@@ -49,6 +50,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
     getEscalonAdmin(soyLider),
     // ADR-0607: los canales de venta que existen y los que opera quien mira (para «Canales de venta» de cada rol).
     veRoles ? getCanalesParaRoles(soyLider) : nada({ canales: [], mios: null }),
+    // ADR-0741: solo un Líder puede ser Propietario; a quien no lo es, la base le devuelve vacío.
+    veRoles && soyLider ? getPropietarios() : nada({ datos: null, falla: false }),
   ]);
 
   // El punto verde de Equipo: quién está de turno hoy en cada tienda (tolerado sede por sede, nunca bloquea).
@@ -79,6 +82,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       misModulos={soyLider ? null : persona.modulos.map((m) => m.clave)}
       canales={canalesDeVenta.canales}
       misCanales={canalesDeVenta.mios}
+      propietarios={propietarios}
     />
   );
 }

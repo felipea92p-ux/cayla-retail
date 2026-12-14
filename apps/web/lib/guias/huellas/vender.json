@@ -2,7 +2,7 @@
   "guia": "vender",
   "ruta": "/vender",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 214,
+  "total": 222,
   "controles": {
     "components/AbrirCajaFormV2.tsx": [
       "input «0.00»",
@@ -18,6 +18,7 @@
       "CampoTexto «{<> {etiqueta}»"
     ],
     "components/CerrarCajaModalV2.tsx": [
+      "Boton «Reintentar»",
       "button «Listo»",
       "input «0.00»",
       "input «{`Cantidad de ${d >= 1 ? `billetes o monedas de ${d}»",
@@ -27,6 +28,7 @@
       "CampoSelect «¿A dónde va?»",
       "CampoSelect «¿A qué banco?»",
       "CampoTexto «{destinoElegido.referencia}»",
+      "input «0.00» #3",
       "button «Volver y dejar»",
       "button «Cerrar igual»",
       "ComboResponsable «{responsable}»",
@@ -150,6 +152,14 @@
     ],
     "components/apartados/piezas.tsx": [
       "button «{accion}»"
+    ],
+    "components/caja/DetalleDeCobros.tsx": [
+      "button «Reintentar»",
+      "button «{abierto ? \"Ocultar los cobros\" : \"Ver todos los cobros\"}»",
+      "button «{titulo}»",
+      "SegmentoDeslizante «{`Qué cobro va arriba en ${titulo}»",
+      "BotonImprimir «Imprimir ticket»",
+      "CampoMonto «{`Total en el papel de ${g.maquina}»"
     ],
     "components/clientas/NombreDelPadron.tsx": [
       "button «Volver a intentar»",

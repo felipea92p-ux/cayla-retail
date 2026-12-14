@@ -26,7 +26,9 @@ import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { leerMontoPlata } from "@/lib/monto-plata-reglas";
 import { diaMes, hoyLima } from "@/lib/fechas-lima";
 import { soles } from "@/lib/compras-reglas";
-import { anotarPlata, subirVoucher } from "@/lib/mi-plata-acciones";
+import { anotarPlata, anotarPlataPorOtra, subirVoucher } from "@/lib/mi-plata-acciones";
+import { primerNombreDe, quedaComoDe } from "@/lib/por-otra-persona-reglas";
+import { usePorOtra } from "./PorOtra";
 import { MEDIOS_PLATA, bancoSugerido, camposAnotar, detalleAlAnotarPlata, diaDeLlegadaAMandar, fraseAnotar, limitesDeLlegada, type MedioPlata } from "@/lib/mi-plata-reglas";
 import type { CuentaOpcion } from "@/lib/fondos-reglas";
 import { FichasCuenta } from "@/components/fondos/FichasCuenta";
@@ -54,11 +56,14 @@ const A_FICHA: Partial<Record<MedioPlata, Ficha>> = { transferencia: "transferen
 export function AnotarPlata({
   puedeYaTenia,
   bancos,
+  cuentas,
   ancha = false,
   compacta = false,
 }: {
   puedeYaTenia: boolean;
   bancos: CuentaOpcion[];
+  /** Bancos y cajas fuertes de CAYLA: de dónde salió la plata cuando un Propietario la anota por otra persona (ADR-0741). */
+  cuentas: CuentaOpcion[];
   ancha?: boolean;
   /** La fila de la columna de acciones de «Mis compras» compacta (`AccionDelDia compacta`). */
   compacta?: boolean;
@@ -79,18 +84,33 @@ export function AnotarPlata({
           setAbierta(true);
         }}
       />
-      {abierta && <AnotarPlataModal puedeYaTenia={puedeYaTenia} bancos={bancos} onClose={() => setAbierta(false)} volverA={origen} />}
+      {abierta && <AnotarPlataModal puedeYaTenia={puedeYaTenia} bancos={bancos} cuentas={cuentas} onClose={() => setAbierta(false)} volverA={origen} />}
     </>
   );
 }
 
 type Rechazo = { titulo: string; texto: string; tono: "error" | "atencion" };
 
-function AnotarPlataModal({ puedeYaTenia, bancos, onClose, volverA }: { puedeYaTenia: boolean; bancos: CuentaOpcion[]; onClose: () => void; volverA: RefObject<HTMLElement | null> }) {
+function AnotarPlataModal({
+  puedeYaTenia,
+  bancos,
+  cuentas,
+  onClose,
+  volverA,
+}: {
+  puedeYaTenia: boolean;
+  bancos: CuentaOpcion[];
+  cuentas: CuentaOpcion[];
+  onClose: () => void;
+  volverA: RefObject<HTMLElement | null>;
+}) {
   const router = useRouter();
   const [medio, setMedio] = useState<MedioPlata | null>(null);
   // «¿De qué banco salió?»: solo con una transferencia; llega elegido el BCP (Felipe 2026-10-26) y se cambia de un toque.
   const [banco, setBanco] = useState<string | null>(null);
+  // Anotando por otra persona (ADR-0741): de dónde salió lo que no fue por banco. Sin elegida de fábrica: es plata de la empresa.
+  const por = usePorOtra();
+  const [salioDe, setSalioDe] = useState<string | null>(null);
   const [monto, setMonto] = useState("");
   // «¿Qué día te llegó?» (20261110025000): llega «hoy»; se cambia si la plata ya había salido del banco antes (una compra anterior), para que el
   // saldo de esa cuenta no la reste otra vez hoy. Solo viaja si es otro día.
@@ -109,8 +129,14 @@ function AnotarPlataModal({ puedeYaTenia, bancos, onClose, volverA }: { puedeYaT
   const esPersona = Boolean(useSedeActiva()?.personaSesionId);
   const responsable = useResponsable();
 
+  const porBanco = medio === "transferencia" && bancos.length > 0;
+  const pideOrigen = por !== null && medio !== null && medio !== "ya_tenia" && !porBanco;
   const guia = useGuiaCampos(
-    camposAnotar({ medio, monto, conFoto: archivo !== null, banco, hayBancos: bancos.length > 0 }, puedeYaTenia, { esPersona, listo: responsable.listo, motivo: responsable.motivo }),
+    camposAnotar({ medio, monto, conFoto: archivo !== null, banco, hayBancos: bancos.length > 0, pideOrigen, origen: salioDe }, puedeYaTenia, {
+      esPersona,
+      listo: responsable.listo,
+      motivo: responsable.motivo,
+    }),
   );
   const montoLeido = leerMontoPlata(monto);
   const yaTenia = medio === "ya_tenia";
@@ -147,17 +173,22 @@ function AnotarPlataModal({ puedeYaTenia, bancos, onClose, volverA }: { puedeYaT
         ruta = r.ruta;
       }
     }
-    const firma = esPersona ? firmaOmitida("plata_anotar") : responsable.firma();
-    const conBanco = medio === "transferencia" && bancos.length > 0 && banco !== null;
+    const conBanco = porBanco && banco !== null;
     const diaAMandar = yaTenia ? undefined : diaDeLlegadaAMandar(dia, hoy);
-    const args = {
-      p_medio: medio!,
-      p_monto: montoLeido ?? 0,
-      p_foto_ruta: ruta,
-      ...(conBanco ? { p_cuenta_indicada_id: banco } : {}),
-      ...(diaAMandar ? { p_fecha: diaAMandar } : {}),
-    };
-    const r = await intento.enviar(huellaDe(args), (token, senal) => anotarPlata(args, firma, token, senal));
+    const base = { p_medio: medio!, p_monto: montoLeido ?? 0, p_foto_ruta: ruta, ...(diaAMandar ? { p_fecha: diaAMandar } : {}) };
+    // Por otra persona (ADR-0741): entra ya confirmada con la cuenta de donde salió. En lo propio, como siempre.
+    const r = por
+      ? await (() => {
+          const args = { ...base, p_cuenta_origen_id: yaTenia ? null : porBanco ? banco : salioDe };
+          return intento.enviar(huellaDe({ ...args, por: por.personaId }), (token, senal) =>
+            anotarPlataPorOtra(args, firmaOmitida("plata_anotar", por.personaId), token, senal),
+          );
+        })()
+      : await (() => {
+          const args = { ...base, ...(conBanco ? { p_cuenta_indicada_id: banco } : {}) };
+          const firma = esPersona ? firmaOmitida("plata_anotar") : responsable.firma();
+          return intento.enviar(huellaDe(args), (token, senal) => anotarPlata(args, firma, token, senal));
+        })();
     if (r.tipo === "ocupado") return;
     if (r.tipo === "congelado") return avisarCongelado(avisar);
     if (!esPersona) responsable.despues(r.tipo === "error" || r.tipo === "incierto" ? r.error : null);
@@ -174,7 +205,9 @@ function AnotarPlataModal({ puedeYaTenia, bancos, onClose, volverA }: { puedeYaT
 
   // Lo que se anuncia es lo que se mandó: con la hoja congelada mientras estuvo en duda, es lo mismo que guardó la base.
   function anotada() {
-    avisar.exito(`Anotaste ${soles(montoLeido ?? 0)}`, { detalle: detalleAlAnotarPlata(medio, medio === "transferencia" && bancos.length > 0 && banco !== null) });
+    avisar.exito(`Anotaste ${soles(montoLeido ?? 0)}`, {
+      detalle: por ? `Entró en la plata de ${primerNombreDe(por.nombre)}, ya confirmada.` : detalleAlAnotarPlata(medio, porBanco && banco !== null),
+    });
     // La guardia del «atrás» se retira antes de refrescar: los dos a la vez pueden recargar la página entera (useSalidaSinGuardar).
     void salida.retirarYa().then(() => router.refresh());
     onClose();
@@ -192,7 +225,7 @@ function AnotarPlataModal({ puedeYaTenia, bancos, onClose, volverA }: { puedeYaT
   return (
     <Modal
       titulo="Me dieron plata"
-      subtitulo="La puedes usar de una vez. Compras la confirma después."
+      subtitulo={quedaComoDe(por) ?? "La puedes usar de una vez. Compras la confirma después."}
       onClose={onClose}
       variante="hoja"
       // En PC la hoja se ensancha para llevar dos columnas (Felipe 2026-10-26, «A», docs/maquetas/mis-compras-envios-pc-2026-10/): el celular y la tablet siguen igual.
@@ -250,7 +283,12 @@ function AnotarPlataModal({ puedeYaTenia, bancos, onClose, volverA }: { puedeYaT
             {medio === "transferencia" && bancos.length > 0 && (
               <CampoGuiado id="banco" guia={guia} titulo="¿De qué banco salió?">
                 <FichasCuenta etiqueta="¿De qué banco salió?" cuentas={bancos} valor={banco ?? ""} onValor={limpiar(setBanco)} deshabilitado={guardando} guia="mi-plata.banco" />
-                <p className="mt-1.5 text-sm text-taupe">La cuenta de la empresa de donde salió la plata: así queda en Finanzas. Compras la confirma.</p>
+                <p className="mt-1.5 text-sm text-taupe">La cuenta de la empresa de donde salió la plata: así queda en Finanzas.{por ? "" : " Compras la confirma."}</p>
+              </CampoGuiado>
+            )}
+            {pideOrigen && (
+              <CampoGuiado id="origen" guia={guia} titulo="¿De dónde salió?">
+                <FichasCuenta etiqueta="¿De dónde salió?" cuentas={cuentas} valor={salioDe ?? ""} onValor={limpiar(setSalioDe)} deshabilitado={guardando} />
               </CampoGuiado>
             )}
             </div>
@@ -311,7 +349,7 @@ function AnotarPlataModal({ puedeYaTenia, bancos, onClose, volverA }: { puedeYaT
                 <TarjetaFoto
                   guia="mi-plata.foto"
                   titulo="Foto del voucher"
-                  ayuda="La captura del Yape o de la transferencia ayuda a Compras a confirmarla."
+                  ayuda={por ? "La captura del Yape o de la transferencia queda como respaldo." : "La captura del Yape o de la transferencia ayuda a Compras a confirmarla."}
                   camara={false}
                   archivo={archivo}
                   deshabilitada={guardando}
@@ -353,7 +391,8 @@ function AnotarPlataModal({ puedeYaTenia, bancos, onClose, volverA }: { puedeYaT
               title={guia.frase ?? undefined}
               className={guia.claseConfirmar}
             >
-              {congelada ? "Volver a intentar" : fraseAnotar(montoLeido)}
+              {/* Por otra persona, el botón la nombra: es el último momento para ver que es quien se quería (la plata no se anula). */}
+              {congelada ? "Volver a intentar" : por ? `${fraseAnotar(montoLeido)} a ${primerNombreDe(por.nombre)}` : fraseAnotar(montoLeido)}
             </Boton>
           </div>
           {salida.aviso}

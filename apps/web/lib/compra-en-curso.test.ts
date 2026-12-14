@@ -151,4 +151,11 @@ describe("claveDeCompraEnCurso: de quién es la foto", () => {
     expect(claveDeCompraEnCurso(null, "tru")).toBe("cayla:mis-compras:terminal:tru:en-curso");
     expect(claveDeCompraEnCurso("persona-1", "tru")).not.toBe(claveDeCompraEnCurso("persona-2", "tru"));
   });
+  it("ADR-0741: lo que se anota por otra persona no se mezcla con lo propio ni con lo de una tercera", () => {
+    const propia = claveDeCompraEnCurso("persona-1", "tru");
+    const porElla = claveDeCompraEnCurso("persona-1", "tru", "persona-2");
+    expect(porElla).not.toBe(propia);
+    expect(porElla).not.toBe(claveDeCompraEnCurso("persona-1", "tru", "persona-3"));
+    expect(claveDeCompraEnCurso("persona-1", "tru", null)).toBe(propia);
+  });
 });

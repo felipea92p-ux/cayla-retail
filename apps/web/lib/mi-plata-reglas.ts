@@ -1,5 +1,6 @@
 import { diaLima, diaMes, horaLima, sumarDias } from "./fechas-lima";
 import { listaDicha } from "./lista-dicha";
+import { primerNombreDe } from "./por-otra-persona-reglas";
 import { soles } from "./compras-reglas";
 import { MONTO_MAXIMO_GASTO, MONTO_MAXIMO_PLATA, campoResponsable, problemaDeMonto, type CuentaOpcion } from "./fondos-reglas";
 import type { CampoDeGuia } from "./guia-campos";
@@ -448,7 +449,8 @@ type Responsable = { esPersona: boolean; listo: boolean; motivo: string | null }
 
 /** Los campos de «Me dieron plata», en el orden de la hoja. La foto del voucher es opcional: no cuenta como «falta». */
 export function camposAnotar(
-  v: { medio: MedioPlata | null; monto: string; conFoto?: boolean; banco?: string | null; hayBancos?: boolean },
+  // `pideOrigen`/`origen`: anotando por otra persona (ADR-0741) la plata queda confirmada al momento, así que se dice de dónde salió.
+  v: { medio: MedioPlata | null; monto: string; conFoto?: boolean; banco?: string | null; hayBancos?: boolean; pideOrigen?: boolean; origen?: string | null },
   puedeYaTenia: boolean,
   r: Responsable,
 ): CampoDeGuia[] {
@@ -460,6 +462,7 @@ export function camposAnotar(
     ...(v.medio === "transferencia" && v.hayBancos
       ? [{ id: "banco", nombre: "De qué banco salió", requerido: true, hecho: Boolean(v.banco), pendiente: "Elige de qué banco salió la plata." }]
       : []),
+    ...(v.pideOrigen ? [{ id: "origen", nombre: "De dónde salió", requerido: true, hecho: Boolean(v.origen), pendiente: "Elige de dónde salió la plata." }] : []),
     { id: "monto", nombre: "Cuánto", requerido: true, hecho: monto === null, pendiente: monto ?? "" },
     { id: "foto", nombre: "Foto del voucher", requerido: false, hecho: Boolean(v.conFoto), pendiente: "Si tienes el voucher, súmale su foto." },
     ...campoResponsable({ ...r, quien: "Quién anota" }),
@@ -870,6 +873,8 @@ export function movimientosDeLaCompradora(
   codigos: ReadonlyMap<string, readonly string[]> = new Map(),
   /** Las marcas de cada compra (ADR-0644, `fn_marcas_de_compras`): son su título y el proveedor baja al detalle. Sin ellas, «Compra a …». */
   marcas: MarcasDeCompras = new Map(),
+  /** Filas que anotó otra persona en lugar de su dueña (ADR-0741, `fn_anotaciones_por_otra_persona`): la fila lo dice. */
+  anotadas: ReadonlyMap<string, string> = new Map(),
 ): {
   actuales: MovimientoCompradora[];
   antes: MovimientoCompradora[];
@@ -951,6 +956,12 @@ export function movimientosDeLaCompradora(
       };
     }),
   ];
+  for (const [i, m] of todos.entries()) {
+    const quien = anotadas.get(m.compraId ?? m.gastoId ?? m.clave.replace(/^plata-/, ""));
+    if (!quien) continue;
+    const frase = `lo anotó ${primerNombreDe(quien)}`;
+    todos[i] = { ...m, detalle: `${m.detalle}, ${frase}`, resumen: `${m.resumen}, ${frase}`, partes: [...m.partes, `Lo anotó ${primerNombreDe(quien)}`] };
+  }
   const orden = (m: MovimientoCompradora) => m.creadoEn || m.fecha;
   todos.sort((a, b) => (orden(a) < orden(b) ? 1 : orden(a) > orden(b) ? -1 : 0));
   const abierta = plata.ronda.abierta?.id ?? null;

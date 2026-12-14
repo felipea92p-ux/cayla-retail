@@ -18,10 +18,10 @@ import {
 export type { ErrorDeBase };
 
 /** El gasto tal como está hoy. `gasto: null` y sin error = la base respondió algo que no se entiende. */
-export async function cargarGastoParaCorregir(gastoId: string): Promise<{ gasto: GastoParaCorregir | null; error: ErrorDeBase }> {
+export async function cargarGastoParaCorregir(gastoId: string, porCuentaDe?: string | null): Promise<{ gasto: GastoParaCorregir | null; error: ErrorDeBase }> {
   const { data, error } = (await firmar(
     createClient().rpc(RPC_GASTO_PARA_CORREGIR as never, { p_gasto_id: gastoId } as never),
-    firmaOmitida("gasto_corregir"),
+    firmaOmitida("gasto_corregir", porCuentaDe),
   )) as unknown as { data: unknown; error: ErrorDeBase };
   if (error) return { gasto: null, error };
   return { gasto: leerGastoParaCorregir(data), error: null };
@@ -34,8 +34,8 @@ export async function corregirGasto(args: {
   p_nota: string | null;
   p_monto: number;
   p_foto_ruta: string | null;
-}): Promise<{ error: ErrorDeBase }> {
-  const { error } = await firmar(createClient().rpc(RPC_CORREGIR_GASTO as never, args as never), firmaOmitida("gasto_corregir"));
+}, porCuentaDe?: string | null): Promise<{ error: ErrorDeBase }> {
+  const { error } = await firmar(createClient().rpc(RPC_CORREGIR_GASTO as never, args as never), firmaOmitida("gasto_corregir", porCuentaDe));
   return { error: error ?? null };
 }
 

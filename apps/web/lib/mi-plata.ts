@@ -23,8 +23,8 @@ import type { CuentaOpcion } from "@/lib/fondos-reglas";
 type Respuesta = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 
 /** La plata de quien mira. `null` si no se pudo leer. */
-export async function getMiPlata(): Promise<MiPlata | null> {
-  const supabase = await createClient();
+export async function getMiPlata(porCuentaDe: string | null = null): Promise<MiPlata | null> {
+  const supabase = await createClient({ porCuentaDe });
   const r = (await supabase.rpc(RPC_MI_PLATA as never)) as unknown as Awaited<Respuesta>;
   if (r.error) {
     console.error(`mi plata para compras: ${r.error.message}`);
@@ -97,8 +97,8 @@ export async function getPlataPorConfirmar(): Promise<PlataPorConfirmarConFoto[]
  * Los envíos que mandó quien mira, con su código y su ronda (20261026174000). `null` si no se pudo leer —la web publicada antes que la
  * migración, o la base caída—: la pantalla lo dice, y Mis compras sigue sin «Mis envíos» en vez de caerse (principio 9).
  */
-export async function getMisEnvios(): Promise<EnvioMio[] | null> {
-  const supabase = await createClient();
+export async function getMisEnvios(porCuentaDe: string | null = null): Promise<EnvioMio[] | null> {
+  const supabase = await createClient({ porCuentaDe });
   const r = (await supabase.rpc(RPC_MIS_ENVIOS as never)) as unknown as Awaited<Respuesta>;
   if (r.error) {
     console.error(`mis envíos: ${r.error.message}`);
