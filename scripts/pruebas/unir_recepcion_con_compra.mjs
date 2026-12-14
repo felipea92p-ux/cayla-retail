@@ -8,7 +8,8 @@
  * Desde `20261111181000`, U23: dar por llegadas compras que entraron por otra puerta (solo Admin), sin pasar al libro.
  * Desde `20261111175000`, U21 y U22: corregir el proveedor de una marca en una recepción cerrada, y un Admin une con faltante.
  * Desde `20261111165000`, U20: una compra unida deja de salir «por enviar» en Recibir, en Órdenes de compra y en Análisis.
- * Desde `20261112153000`, U24: una compra de «Mis compras» sin mandar no sale «Sin guía» en Recibir y «Llegó esta orden» la rechaza; mandada, sale como envío.)
+ * Desde `20261112153000`, U24: una compra de «Mis compras» sin mandar no sale «Sin guía» en Recibir y «Llegó esta orden» la rechaza; mandada, sale como envío.
+ * Desde `20261214060000` (ADR-0743), U26 a U33 y L7: en un envío compartido solo frena lo que entró de ESA compra; sus líneas salen del envío con stock.)
  *
  * LO QUE VIGILA. Que una misma mercadería nunca entre dos veces al stock ni se quede sin pasar al libro: tras unir, la compra sale de su
  * envío propio, ya no se puede volver a mandar, y su papel pasa al libro cuando la recepción está cerrada, con lo llegado anotado como
@@ -37,7 +38,7 @@ const SIN_MIGRACION = process.argv.includes("--sin-migracion");
 const VER_TODO = process.argv.includes("--ver");
 const MIGRACION = SIN_MIGRACION
   ? ""
-  : ["20261110011000_unir_recepcion_con_su_compra.sql", "20261110022000_uniones_posibles_recepcion_compra.sql", "20261111152000_unir_descarta_lo_contado_en_el_envio_propio.sql", "20261111165000_ordenes_unidas_no_salen_por_enviar.sql", "20261111175000_corregir_proveedor_de_una_marca_y_unir_con_faltante.sql", "20261111181000_dar_compras_por_llegadas_por_otra_entrada.sql", "20261112153000_mis_compras_no_salen_sin_guia_en_recibir.sql"]
+  : ["20261110011000_unir_recepcion_con_su_compra.sql", "20261110022000_uniones_posibles_recepcion_compra.sql", "20261111152000_unir_descarta_lo_contado_en_el_envio_propio.sql", "20261111165000_ordenes_unidas_no_salen_por_enviar.sql", "20261111175000_corregir_proveedor_de_una_marca_y_unir_con_faltante.sql", "20261111181000_dar_compras_por_llegadas_por_otra_entrada.sql", "20261112153000_mis_compras_no_salen_sin_guia_en_recibir.sql", "20261214060000_unir_sale_del_envio_con_stock.sql"]
       .map((f) =>
         readFileSync(join(RAIZ, "supabase/migrations", f), "utf8")
           .replace(/^set lock_timeout.*$/gm, "")
@@ -734,6 +735,199 @@ caso(
    select concat_ws(' / ', :'u'::jsonb ->> 'paso_al_libro', (select coalesce(sum(a.cantidad), 0) from retail.compra_item_recibido_antes a),
      :'anula', (select c.estado || ':' || c.saldo from retail.compras c where c.id = :'compra'), ${STOCK});`,
   "true / 8 / compra_con_mercaderia / vigente:80.00 / 8",
+);
+
+// ---- ADR-0743: varias compras en un envío; solo frena lo que entró de ESA compra ----
+const VARS = (n) => A(J({ variante_id: ":'var'", cantidad: n, danadas: 0, danada_solucion: "null::text" }));
+const LINEA_DE = (nombre, envio, papel) => `
+   reset role;
+   select di.id as ${nombre} from retail.despacho_items di join retail.orden_compra_items i on i.id = di.orden_compra_item_id
+     join retail.ordenes_compra o on o.id = i.orden_compra_id where di.despacho_id = :'${envio}' and o.papel_id = :'${papel}' \\gset`;
+// Lo contado, ya separado en esa prenda y su combinación (lo que pide «llevar al stock ahora»).
+const SEPARADO = (n) => J({ prendas: A(J({ producto_id: ":'prod'", cantidad: n, variantes: VARS(n) })), nuevas: A() });
+// Micaela cuenta n en la línea de ese envío (abierto).
+const CUENTA = (envio, linea, n) => `
+   ${MICAELA_AQUI}
+   select pg_temp.guarda(:'${envio}', :'${linea}', ${n}, ${SEPARADO(n)}, null::int, null::int, null::uuid, null::uuid, null::uuid) as g_${linea} \\gset`;
+// Micaela cuenta n prendas que no estaban en la guía, de ese proveedor.
+const CUENTA_EXTRA = (envio, n, prov) => `
+   ${MICAELA_AQUI}
+   select pg_temp.guarda(:'${envio}', null, ${n}, ${SEPARADO(n)}, null::int, null::int, :'${prov}', :'cat', :'marca') as g_extra \\gset`;
+const ABRE = (envio) => `
+   reset role;
+   select version as v_${envio} from retail.despachos where id = :'${envio}' \\gset
+   ${MICAELA_AQUI}
+   select pg_temp.abre(:'${envio}', :v_${envio}) as ab_${envio} \\gset`;
+// «Llevar al stock ahora»: la línea (o lo de fuera de la guía) entra con el envío abierto.
+const LLEVA_LINEA = (envio, linea, n) => `
+   reset role;
+   select k.version as kv from retail.despacho_conteos k where k.despacho_id = :'${envio}' and k.despacho_item_id = :'${linea}' \\gset
+   ${MICAELA_AQUI}
+   select pg_temp.lleva(:'${envio}', :'${linea}', null, :'kv', :'prod', ${VARS(n)}, null::numeric, false, gen_random_uuid()) as ll \\gset`;
+const LLEVA_EXTRA = (envio, n) => `
+   reset role;
+   select k.version as kv, k.extra_posicion as ke from retail.despacho_conteos k where k.despacho_id = :'${envio}' and k.despacho_item_id is null \\gset
+   ${MICAELA_AQUI}
+   select pg_temp.lleva(:'${envio}', null, :'ke', :'kv', :'prod', ${VARS(n)}, 10::numeric, false, gen_random_uuid()) as ll \\gset`;
+// Como en la vida real, lo de antes ya se guardó cuando llega la unión: se cierran las revisiones diferidas de las líneas recién creadas.
+const GUARDADO = `
+   set constraints all immediate;
+   set constraints all deferred;`;
+// El envío e1 trae p1 (8) y p2 (5); la tienda lo abrió, contó p1 (8) y 2 de p2, y llevó al stock SOLO p1.
+const COMPARTIDO = `${COMPRA("p1", 8, { token: A1 })}${COMPRA("p2", 5, { token: A2 })}${MANDA("e1", B1)}
+   ${LINEA_DE("di1", "e1", "p1")}${LINEA_DE("di2", "e1", "p2")}
+   ${ABRE("e1")}${CUENTA("e1", "di1", 8)}${CUENTA("e1", "di2", 2)}${LLEVA_LINEA("e1", "di1", 8)}${GUARDADO}`;
+const FOTO = `
+   reset role;
+   select ${STOCK} as stock_antes, ${MOVS} as movs_antes \\gset`;
+const QUIETO = `(${STOCK} = :'stock_antes') and (${MOVS} = :'movs_antes')`;
+const EN_ENVIO = (d) => `(select coalesce(sum(di.cantidad), 0) from retail.despacho_items di where di.despacho_id = :'${d}')`;
+const RECIBIDO = (d) => `(select coalesce(sum(r.cantidad), 0) from retail.despacho_recibidos r where r.despacho_id = :'${d}')`;
+// filas:contadas de lo que se sacó de ese envío
+const SACADO = (d) => `(select count(*) || ':' || coalesce(sum(s.contadas), 0) from retail.despacho_items_sacados s where s.despacho_id = :'${d}')`;
+const CIERRA_LINEA = (envio, linea) => `
+   reset role;
+   select version as v_c from retail.despachos where id = :'${envio}' \\gset
+   select k.version as k_c from retail.despacho_conteos k where k.despacho_id = :'${envio}' and k.despacho_item_id = :'${linea}' \\gset
+   ${MICAELA_AQUI}
+   select pg_temp.cierra(:'${envio}', :v_c, ${A(J({ despacho_item_id: `:'${linea}'`, version: ":k_c", costo_unitario: "null::numeric", confirma_costo: "false", faltante_causa: "null::text", sobrante_causa: "null::text", nota: "null::text" }))}, null::text, null::uuid) as cierre \\gset`;
+
+caso(
+  "U26 envío compartido con recibido de OTRA compra: se une; sus líneas salen del envío (copiadas), lo recibido, el stock y los movimientos no se tocan, y el envío cierra sin faltante",
+  `${COMPARTIDO}
+   ${SIN_AVISO("r1", 5)}${CIERRA("r1")}
+   ${FOTO}
+   ${MICAELA_AQUI}
+   select pg_temp.une(:'r1', :'p2', null) as u \\gset
+   reset role;
+   select concat_ws(' / ', pg_temp.h(:'ll'::jsonb), ${RESP("u")}, jsonb_array_length(:'u'::jsonb -> 'envios_ajustados'), :'u'::jsonb ->> 'conteos_descartados',
+     ${ESTADO("e1")}, ${EN_ENVIO("e1")}, ${RECIBIDO("e1")}, ${SACADO("e1")}, ${QUIETO}, (select estado from retail.compra_papeles where id = :'p2'), ${POR_MANDAR("p2")},
+     (select d.nota like 'Sin la compra de Proveedor Unir Prueba, que ya llegó por la %' from retail.despachos d where d.id = :'e1')) as tras_unir \\gset
+   ${CIERRA_LINEA("e1", "di1")}
+   reset role;
+   select concat_ws(' / ', :'tras_unir', pg_temp.h(:'cierre'::jsonb), ${ESTADO("e1")}, (select count(*) from retail.despacho_diferencias x where x.despacho_id = :'e1'),
+     (select estado from retail.compra_papeles where id = :'p1'), ${QUIETO});`,
+  "OK / true:false:true:0:0: / 1 / 2 / abierto / 8 / 8 / 1:2 / t / completado / 0 / t / OK / cerrado / 0 / completado / t",
+);
+caso(
+  "U27 con recibido PROPIO no se une (union_envio_ya_recibido): el envío queda entero",
+  `${COMPARTIDO}
+   ${SIN_AVISO("r1", 8)}${CIERRA("r1")}
+   ${FOTO}
+   ${MICAELA_AQUI}
+   select pg_temp.une(:'r1', :'p1', null) as u \\gset
+   reset role;
+   select concat_ws(' / ', ${RESP("u")}, ${EN_ENVIO("e1")}, ${RECIBIDO("e1")}, ${SACADO("e1")}, ${QUIETO}, (select count(*) from retail.compra_papel_llegadas),
+     (select estado from retail.compra_papeles where id = :'p1'));`,
+  "0:0:union_envio_ya_recibido / 13 / 8 / 0:0 / t / 0 / por_completar",
+);
+caso(
+  "U28 entraron prendas de MÁS de su mismo proveedor: no se une (union_envio_ya_recibido)",
+  `${COMPRA("p1", 8, { token: A1 })}${MANDA("e1", B1)}
+   ${ABRE("e1")}${CUENTA_EXTRA("e1", 3, "prov")}${LLEVA_EXTRA("e1", 3)}${GUARDADO}
+   ${SIN_AVISO("r1", 8)}${CIERRA("r1")}
+   ${MICAELA_AQUI}
+   select pg_temp.une(:'r1', :'p1', null) as u \\gset
+   reset role;
+   select concat_ws(' / ', pg_temp.h(:'g_extra'::jsonb), pg_temp.h(:'ll'::jsonb), ${RESP("u")}, ${EN_ENVIO("e1")}, ${SACADO("e1")});`,
+  "OK / OK / 0:0:union_envio_ya_recibido / 8 / 0:0",
+);
+caso(
+  "U28b entraron prendas de más de OTRO proveedor: se une; el envío se queda sin líneas, abierto, y cierra solo con lo suyo",
+  `${COMPRA("p1", 8, { token: A1 })}${COMPRA("p3", 4, { token: A2, prov: "'prov2'" })}${MANDA("e1", B1)}
+   ${LINEA_DE("di3", "e1", "p3")}${ABRE("e1")}${CUENTA("e1", "di3", 4)}${LLEVA_LINEA("e1", "di3", 4)}${GUARDADO}
+   ${SIN_AVISO("r1", 8)}${CIERRA("r1")}
+   ${FOTO}
+   ${MICAELA_AQUI}
+   select pg_temp.une(:'r1', :'p1', null) as u \\gset
+   reset role;
+   select concat_ws(' / ', ${RESP("u")}, ${ESTADO("e1")}, ${EN_ENVIO("e1")}, ${RECIBIDO("e1")}, ${SACADO("e1")}, ${QUIETO}, (select estado from retail.compra_papeles where id = :'p1')) as tras_unir \\gset
+   ${CIERRA_LINEA("e1", "di3")}
+   reset role;
+   select concat_ws(' / ', :'tras_unir', pg_temp.h(:'cierre'::jsonb), ${ESTADO("e1")});`,
+  "true:false:true:0:0: / abierto / 4 / 4 / 1:0 / t / completado / OK / cerrado",
+);
+caso(
+  "U29 lo contado de más de su proveedor y sin recibir queda en 0 (copiado), para que no entre dos veces al cerrar",
+  `${COMPARTIDO}
+   ${CUENTA_EXTRA("e1", 3, "prov")}
+   ${SIN_AVISO("r1", 5)}${CIERRA("r1")}
+   ${MICAELA_AQUI}
+   select pg_temp.une(:'r1', :'p2', null) as u \\gset
+   reset role;
+   select concat_ws(' / ', ${RESP("u")}, :'u'::jsonb ->> 'conteos_descartados', ${SACADO("e1")},
+     (select sum(k.contadas) from retail.despacho_conteos k where k.despacho_id = :'e1' and k.despacho_item_id is null),
+     (select s.conteo ->> 'contadas' from retail.despacho_items_sacados s where s.despacho_id = :'e1' and s.extra_posicion is not null));`,
+  "true:false:true:0:0: / 5 / 2:5 / 0 / 3",
+);
+caso(
+  "U30 dar por llegada en un envío compartido: la que ya entró no; la otra sí, sale del envío sin anularlo y sin mover stock",
+  `${COMPARTIDO}
+   ${FOTO}
+   ${SANDRA_ADMIN}
+   select pg_temp.da_llegada(array[:'p1']::uuid[], 'Entró con Nuevo producto el 29-oct') as d1 \\gset
+   select pg_temp.da_llegada(array[:'p2']::uuid[], 'Entró con Nuevo producto el 29-oct') as d2 \\gset
+   reset role;
+   select concat_ws(' / ', pg_temp.h(:'d1'::jsonb), pg_temp.h(:'d2'::jsonb), jsonb_array_length(:'d2'::jsonb -> 'envios_anulados'),
+     jsonb_array_length(:'d2'::jsonb -> 'envios_nuevos'), jsonb_array_length(:'d2'::jsonb -> 'envios_ajustados'), :'d2'::jsonb ->> 'conteos_descartados',
+     ${ESTADO("e1")}, ${EN_ENVIO("e1")}, ${RECIBIDO("e1")}, ${SACADO("e1")}, ${QUIETO}, ${POR_MANDAR("p2")});`,
+  "union_envio_ya_recibido / OK / 0 / 0 / 1 / 2 / abierto / 8 / 8 / 1:2 / t / 0",
+);
+caso(
+  "U31 los candados siguen: nadie borra una línea ni un conteo por fuera (ni con la marca sin copia), y la copia no se cambia",
+  `${COMPARTIDO}
+   ${SIN_AVISO("r1", 5)}${CIERRA("r1")}
+   reset role;
+   ${TOCA}
+   select concat_ws(' / ', pg_temp.toca('delete from retail.despacho_items where id = ${Q("di2")}'),
+     pg_temp.toca('delete from retail.despacho_conteos where despacho_item_id = ${Q("di2")}')) as sin_marca \\gset
+   select set_config('retail.union_sacando', 'si', true) \\g /dev/null
+   select concat_ws(' / ', pg_temp.toca('delete from retail.despacho_items where id = ${Q("di2")}'),
+     pg_temp.toca('delete from retail.despacho_conteos where despacho_item_id = ${Q("di2")}')) as sin_copia \\gset
+   select set_config('retail.union_sacando', '', true) \\g /dev/null
+   ${MICAELA_AQUI}
+   select pg_temp.une(:'r1', :'p2', null) as u \\gset
+   reset role;
+   select concat_ws(' / ', :'sin_marca', :'sin_copia', ${RESP("u")},
+     pg_temp.toca('update retail.despacho_items_sacados set contadas = 0'), pg_temp.toca('delete from retail.despacho_items_sacados'),
+     has_table_privilege('authenticated', 'retail.despacho_items_sacados', 'select'),
+     has_function_privilege('authenticated', 'retail.fn_compra_sacar_de_envio(uuid,uuid,uuid,text)', 'execute'));`,
+  "envio_no_se_borra / conteo_inmutable / envio_no_se_borra / conteo_inmutable / true:false:true:0:0: / sacado_inmutable / sacado_inmutable / f / f",
+);
+caso(
+  "U32 si las líneas de la compra ya tienen anotaciones en un envío con stock, no se sacan solas (union_envio_con_historia)",
+  `${COMPARTIDO}
+   reset role;
+   insert into retail.despacho_observaciones (despacho_id, despacho_item_id, tipo, mensaje, creado_por) values (:'e1', :'di2', 'prenda_rota', 'Llegó rota', :'micaela_p');
+   ${SIN_AVISO("r1", 5)}${CIERRA("r1")}
+   ${MICAELA_AQUI}
+   select pg_temp.une(:'r1', :'p2', null) as u \\gset
+   reset role;
+   select concat_ws(' / ', ${RESP("u")}, ${EN_ENVIO("e1")}, ${SACADO("e1")}, (select count(*) from retail.compra_papel_llegadas));`,
+  "0:0:union_envio_con_historia / 13 / 0:0 / 0",
+);
+caso(
+  "U33 una diferencia anulada (de un cierre reabierto) también cuenta como anotación: la línea no se saca",
+  `${COMPARTIDO}
+   reset role;
+   insert into retail.despacho_diferencias (despacho_id, despacho_item_id, proveedor_id, categoria_id, tipo, causa, cantidad, costo_unitario, creado_por, vigente)
+     values (:'e1', :'di2', :'prov', :'cat', 'faltante', 'no_vino', 5, 10, :'micaela_p', false);
+   ${SIN_AVISO("r1", 5)}${CIERRA("r1")}
+   ${MICAELA_AQUI}
+   select pg_temp.une(:'r1', :'p2', null) as u \\gset
+   reset role;
+   select concat_ws(' / ', ${RESP("u")}, ${EN_ENVIO("e1")}, ${SACADO("e1")});`,
+  "0:0:union_envio_con_historia / 13 / 0:0",
+);
+caso(
+  "L7 la lista de parejas: en el envío compartido la compra sin nada recibido se puede unir y la recibida no",
+  `${COMPARTIDO}
+   ${SIN_AVISO("r1", 13)}${CIERRA("r1")}
+   ${MICAELA_AQUI}${LISTA()}
+   reset role;
+   select concat_ws(' / ', jsonb_array_length(:'lista'::jsonb), ${FILAS("lista", 0)}, (:'lista'::jsonb -> 0 ->> 'papel_id') = :'p2',
+     ${FILAS("lista", 1)}, (:'lista'::jsonb -> 1 ->> 'papel_id') = :'p1');`,
+  "2 / probable:true:-:13:-:null|null / t / probable:false:envio_ya_recibido:13:-:null|null / t",
 );
 
 console.log(`\n${casos - fallas}/${casos} casos en verde.`);
