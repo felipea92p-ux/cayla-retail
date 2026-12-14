@@ -64,7 +64,7 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       opcional: true,
       ...CAJA_ABIERTA,
       titulo: "Lo que encontró",
-      texto: "Mientras escribes aparecen las prendas que coinciden, con su precio y cuántas hay aquí. Con ↑ ↓ eliges y con Enter la agregas al ticket. La × del buscador borra lo escrito.",
+      texto: "Al escribir, las tarjetas se quedan solo con lo que coincide, también lo que aquí no tiene stock. Toca la talla para agregarla. La × del buscador vuelve a mostrar todo.",
     },
     {
       id: "camara",
