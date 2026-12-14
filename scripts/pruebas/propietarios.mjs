@@ -22,6 +22,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PRENDAS_DE_COMPRA } from "./_prendas_de_compra.mjs";
 
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const arg = (nombre, porDefecto) => {
@@ -191,9 +192,8 @@ select pg_temp.ok('y queda una sola vez, de ella, tecleada por él',
 
 -- 8d0. La compra por otra persona (lo que más se va a usar): es de ella y el papel dice quién lo registró.
 select id as tienda from retail.ubicaciones where nombre = 'Tienda Trujillo' \\gset
-select p.proveedor_id as prov from retail.productos p where p.proveedor_id is not null and p.estado = 'activo' and not p.es_prueba
- group by p.proveedor_id order by count(*) desc, p.proveedor_id limit 1 \\gset
-select id as p1 from retail.productos where proveedor_id = :'prov' and estado = 'activo' and not es_prueba order by referencia limit 1 \\gset
+-- Un proveedor al que se le compra y sus dos prendas («_prendas_de_compra.mjs»: el del seed es el Taller, archivado desde ADR-0734).
+${PRENDAS_DE_COMPRA}select id as p1 from retail.productos where proveedor_id = :'prov' and estado = 'activo' and not es_prueba order by referencia limit 1 \\gset
 select gen_random_uuid() as compra \\gset
 select format('select retail.registrar_compra_rapida(%L, %L, ''boleta'', 300, ''papeles/x.jpg'', %L::jsonb)', :'compra', :'prov',
   json_build_array(json_build_object('producto_id', :'p1', 'cantidad', 6, 'costo', 50, 'precio_venta', 129.90, 'destino_id', :'tienda'))) as pedido_compra \\gset

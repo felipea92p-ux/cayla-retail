@@ -347,3 +347,9 @@ Qué hice: ataqué las cinco hojas que guardan de esas actividades (78 ataques, 
 Por qué así: lo de la base que quedó (errores crudos que solo salen mandando directo a la base) pide una migración nueva y otro pegado; no se guarda nada mal mientras tanto, así que va aparte.
 Felipe se lleva: dos decisiones (un precio bajo el costo de la tela y reactivar «CAYLA SAC») y una migración chica para los errores crudos.
 
+
+### 2026-12-13 — La prueba de Propietarios arma sus propias prendas
+
+Qué hice: al traer `main`, `pruebas:propietarios` (llegó con #2136) falló en el CI: elegía al proveedor con más prendas, que en la semilla es «CAYLA SAC», y esta rama lo archiva. Ahora usa `_prendas_de_compra.mjs`, como las otras cuatro pruebas de compras. Verificada con los dos órdenes de armado (semilla antes y después de las migraciones nuevas).
+Por qué así: filtrar por proveedor activo no bastaba, porque ningún proveedor activo de la semilla tiene prendas.
+Felipe se lleva: en producción no cambia nada; es solo una prueba. `seed.sql` no se pega nunca en producción.
