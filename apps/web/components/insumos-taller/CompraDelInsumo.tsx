@@ -112,7 +112,8 @@ export function CompraDelInsumo({
         <CampoGuiado id="documento" guia={guia}>
           <div className="space-y-2.5">
             {!sinPapel && (
-              <div className="grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1.4fr)]">
+              // 10.5rem: con 9 el valor «Nota de venta» salía cortado («Nota de ven…»).
+              <div className="grid gap-3 sm:grid-cols-[10.5rem_minmax(0,1fr)_minmax(0,1.4fr)]">
                 <CampoSelect etiqueta={guia.etiqueta("documento", "Papel")} valor={tipo} onValor={(v) => onTipo(v)} opciones={TIPOS} sinPie />
                 <CampoTexto etiqueta="Serie" mono sinPie value={serie} onChange={(e) => onSerie(e.target.value)} maxLength={20} autoComplete="off" />
                 <CampoTexto etiqueta="Número" mono sinPie value={numero} onChange={(e) => onNumero(e.target.value)} maxLength={20} autoComplete="off" />

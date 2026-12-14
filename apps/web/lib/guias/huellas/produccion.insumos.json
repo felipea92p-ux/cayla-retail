@@ -133,7 +133,7 @@
     "components/insumos-taller/LlegoUnaCompraModal.tsx": [
       "ComboBuscable «{l.insumoId}»",
       "CampoTexto «{unidad ? `Cantidad, en ${unidad}»",
-      "CampoTexto «{precioDeQue ? `Precio ${precioDeQue}»",
+      "CampoTexto «{`Precio${precioDeQue ? ` ${precioDeQue}»",
       "button «Quitar esta línea»",
       "CampoTexto «{l.como === \"kilo\" ? \"Metros por kilo\" : \"Metros por rollo\"}»",
       "BotonVerMas «Código de lote»",

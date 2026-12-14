@@ -15,3 +15,5 @@ Pendiente, en orden:
 - [ ] 9 · «Ponerse al día» en una sola hoja.
 - [ ] El lote entra con la fecha de hoy aunque la compra sea de otro día: decidirlo junto con «qué lote se consume».
 - [ ] Releer ADR-0707 contra el PR #2131 (el Taller como unidad de negocio, ADR-0733, 0734 y 0738) cuando se fusione: se escribió antes.
+- [ ] Al registrar con la hoja vacía, el cursor va a «Cantidad» y no al combo que falta, y su error queda bajo «Agregar otra tela o avío» (auditoría del 13-dic, media 3).
+- [ ] El interruptor apagado mide 1,1:1 contra su fondo (auditoría del 13-dic, media 4): es la pieza `<Interruptor>`, se decide para toda la familia.

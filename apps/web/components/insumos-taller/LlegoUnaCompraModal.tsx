@@ -134,6 +134,9 @@ export function LlegoUnaCompraModal({
   const diaMalo = dia === "" ? "Escribe el día de la compra." : dia > hoy ? "El día de la compra no puede ser futuro." : null;
   const vence = venceEscrito ?? vencimientoPorDefecto(diaMalo ? hoy : dia, plazo);
   const conIgv = !sinPapel && tipoPapel === "factura";
+  // Con factura, lo de cada línea va sin IGV y el total de la compra lo trae: se dice en cada cifra, o «Subtotal S/ 366.27» bajo un total de
+  // S/ 432.20 parece un error. Sin factura no hay IGV que separar y decirlo confunde.
+  const sinIgv = conIgv ? ", sin IGV" : "";
   const datoDe = (insumoId: string): DatoDeInsumo | null => {
     const insumo = insumos.find((i) => i.id === insumoId);
     if (!insumo) return null;
@@ -216,7 +219,7 @@ export function LlegoUnaCompraModal({
             ayuda={
               <>
                 Cada tela o avío que llegó va en su línea. Si sabes cuánto costó todo, escribe ese total y la hoja saca el precio de cada línea según cuánto llegó. Si cada cosa tuvo su precio, elige «El precio de cada uno» y
-                escríbelo sin IGV.
+                escríbelo; con factura, va sin IGV.
               </>
             }
           >
@@ -269,21 +272,22 @@ export function LlegoUnaCompraModal({
                       </div>
                       {modo === "precio" ? (
                         <div className="order-4 min-w-0">
-                          {/* «sin IGV» a la vista: el total de abajo suma el 18 %, y sin esta palabra no se sabe si el precio ya lo trae. */}
+                          {/* «sin IGV» a la vista (con factura): el total de abajo suma el 18 %, y sin esta palabra no se sabe si el precio ya lo trae. */}
                           <span aria-hidden className="mb-1 block text-xs text-tenue">
-                            Precio, sin IGV
+                            Precio{sinIgv}
                           </span>
-                          <CampoTexto caja sinPie antes="S/" etiqueta={precioDeQue ? `Precio ${precioDeQue}, sin IGV` : "Precio, sin IGV"} inputMode="decimal" className="tabular-nums" value={l.precio} onChange={(e) => cambiar(l.clave, { precio: e.target.value })} />
+                          <CampoTexto caja sinPie antes="S/" etiqueta={`Precio${precioDeQue ? ` ${precioDeQue}` : ""}${sinIgv}`} inputMode="decimal" className="tabular-nums" value={l.precio} onChange={(e) => cambiar(l.clave, { precio: e.target.value })} />
                         </div>
                       ) : (
                         // Con «El total» el precio no se escribe: sale de la cuenta, y se dice en cuanto hay total.
-                        <p className="order-4 min-w-0 self-end pb-2 text-sm tabular-nums text-tinta">
-                          <span className="block text-xs text-tenue">Sale a</span>
+                        // Angosta, ocupa también la columna de la «×» (vacía en este renglón): a 375 px «S/ 3.43 el metro» se partía en dos.
+                        <p className="order-4 col-span-2 min-w-0 self-end pb-2 text-sm tabular-nums text-tinta @min-[36rem]:col-span-1">
+                          <span className="block text-xs text-tenue">Sale a{sinIgv}</span>
                           {parte ? `${soles(parte.costoUnitario)} ${insumo ? costoPor(insumo.unidad) : ""}` : <span className="text-tenue">—</span>}
                         </p>
                       )}
                       <p className="order-5 col-span-3 flex items-baseline justify-between gap-3 text-sm font-semibold tabular-nums text-tinta @min-[36rem]:col-span-2 @min-[36rem]:block @min-[36rem]:self-end @min-[36rem]:pb-2 @min-[36rem]:text-right">
-                        <span className="text-xs font-normal text-tenue @min-[36rem]:block">Subtotal</span>
+                        <span className="text-xs font-normal text-tenue @min-[36rem]:block">Subtotal{sinIgv}</span>
                         {modo === "total" ? parte ? soles(parte.importe) : <span className="font-normal text-tenue">—</span> : hayCuenta ? soles(subtotalDelPapel([l], LEER)) : <span className="font-normal text-tenue">—</span>}
                       </p>
                       {lineas.length > 1 ? (
