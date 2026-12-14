@@ -1,5 +1,5 @@
 import type { CampoDeGuia } from "./guia-campos";
-import { redondear2, type MetodoPago } from "./comprobantes-produccion-reglas";
+import { IGV_PORCENTAJE, redondear2, type MetodoPago } from "./comprobantes-produccion-reglas";
 
 // Pagar a un servicio de afuera (ADR-0614, actividad 4). Puro: sin React ni red.
 //
@@ -19,7 +19,6 @@ export const PAPELES_DEL_SERVICIO: readonly { valor: PapelDelServicio; texto: st
   { valor: "sin_comprobante", texto: "Sin papel" },
 ];
 
-const IGV_PORCENTAJE = 18;
 
 /** Lo que se paga de verdad: en una factura, el monto sin IGV más su IGV. */
 export function totalDelPago(monto: number, papel: PapelDelServicio): { igv: number; total: number } {
