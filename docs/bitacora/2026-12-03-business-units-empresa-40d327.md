@@ -353,3 +353,9 @@ Felipe se lleva: dos decisiones (un precio bajo el costo de la tela y reactivar 
 Qué hice: al traer `main`, `pruebas:propietarios` (llegó con #2136) falló en el CI: elegía al proveedor con más prendas, que en la semilla es «CAYLA SAC», y esta rama lo archiva. Ahora usa `_prendas_de_compra.mjs`, como las otras cuatro pruebas de compras. Verificada con los dos órdenes de armado (semilla antes y después de las migraciones nuevas).
 Por qué así: filtrar por proveedor activo no bastaba, porque ningún proveedor activo de la semilla tiene prendas.
 Felipe se lleva: en producción no cambia nada; es solo una prueba. `seed.sql` no se pega nunca en producción.
+
+### 2026-12-14 (00:40) — Una prueba de ventas sin conexión que solo fallaba de madrugada
+
+Qué hice: `pruebas:venta-sin-conexion-oferta` se puso roja en la tanda 5 a las 00:27 de Lima. Simulaba el cobro como «ahora menos 2 horas», que entre las 00:00 y las 02:00 es ayer, cuando la oferta de la prueba no regía. Ahora ese momento nunca pasa de la medianoche de hoy. 10 de 10 dentro de la ventana que fallaba.
+Por qué así: la venta está bien evaluada con la oferta del momento en que se cobró; lo que estaba mal era el momento que armaba la prueba.
+Felipe se lleva: no es del Taller; en `main` habría trabado cualquier PR subido entre las 12 y las 2 de la mañana.
