@@ -59,21 +59,10 @@ export function motivoNoCobrable({ stockAqui, almacenAqui, apartadoAqui }: { sto
   return (apartadoAqui ?? 0) > 0 ? "apartada" : "agotada";
 }
 
-/** Lo que dice la fila de una prenda en el buscador de Vender según por qué se puede o no cobrar: «sin stock aquí»,
- *  «apartada para un cliente», «N en el almacén» o «N aquí». Es una función pura (y no una cadena de ternarios dentro
- *  del componente) para que una prueba la pueda romper: una rama de un ternario que queda inalcanzable no la ve ninguna
- *  regex. */
-export function textoStockDeFila(v: { stockAqui: number; almacenAqui?: number | null; apartadoAqui?: number | null }): string {
-  switch (motivoNoCobrable(v)) {
-    case "agotada":
-      return "sin stock aquí";
-    case "apartada":
-      return "apartada para un cliente";
-    case "en_almacen":
-      return `${v.almacenAqui} en el almacén`;
-    case "cobrable":
-      return `${v.stockAqui} aquí`;
-  }
+/** El pie de una tarjeta de Vender cuando del color no hay nada ni en el piso ni en el almacén: «Apartada» si lo que queda
+ *  es de un cliente, «Sin stock» si no hay. Sin esta distinción, buscar una prenda apartada decía que no había. */
+export function textoPieSinStock(variantes: readonly { stockAqui: number; almacenAqui?: number | null; apartadoAqui?: number | null }[]): string {
+  return variantes.some((v) => motivoNoCobrable(v) === "apartada") ? "Apartada" : "Sin stock";
 }
 
 /** ¿Esta lectura de la cámara dejó la prenda «en el almacén»? (Para el único aviso que sale al cerrarla.) Solo si NO

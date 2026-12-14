@@ -2,7 +2,7 @@
   "guia": "vender",
   "ruta": "/vender",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 222,
+  "total": 220,
   "controles": {
     "components/AbrirCajaFormV2.tsx": [
       "input «0.00»",
@@ -103,7 +103,6 @@
     ],
     "components/PuntoDeVentaCatalogo.tsx": [
       "button «vender.escanear»",
-      "button «→() => onAgregar(v)»",
       "button «{modoCamara ? \"vender.buscar-por-nombre\" : \"vender.camara\"}»",
       "button «vender.sin-registrar»",
       "button «vender.ver-catalogo»",
@@ -149,9 +148,6 @@
     "components/alta-producto/piezas.tsx": [
       "button «→onClick»",
       "button «›»"
-    ],
-    "components/apartados/piezas.tsx": [
-      "button «{accion}»"
     ],
     "components/caja/DetalleDeCobros.tsx": [
       "button «Reintentar»",

@@ -22,7 +22,7 @@ import {
   motivoNoCobrable,
   quedoEnAlmacen,
   stockDeBajada,
-  textoStockDeFila,
+  textoPieSinStock,
   textosHojaBajada,
   tooltipTallaSinPiso,
 } from "./vender-stock-local";
@@ -168,16 +168,11 @@ describe("lo apartado en el piso (apartadoEnPiso, apartadoReleido, conApartadoAj
   });
 });
 
-describe("el texto de la fila del buscador (textoStockDeFila)", () => {
-  it("dice una cosa distinta por motivo: cobrable, en el almacén, apartada y agotada", () => {
-    expect(textoStockDeFila({ stockAqui: 3, almacenAqui: 5 })).toBe("3 aquí");
-    expect(textoStockDeFila({ stockAqui: 0, almacenAqui: 2 })).toBe("2 en el almacén");
-    expect(textoStockDeFila({ stockAqui: 0, almacenAqui: 0, apartadoAqui: 1 })).toBe("apartada para un cliente");
-    expect(textoStockDeFila({ stockAqui: 0, almacenAqui: 0 })).toBe("sin stock aquí");
-  });
-
-  it("con stock libre en el almacén gana «en el almacén» aunque el piso tenga apartadas (el mismo orden que el aviso)", () => {
-    expect(textoStockDeFila({ stockAqui: 0, almacenAqui: 2, apartadoAqui: 1 })).toBe("2 en el almacén");
+describe("el pie de una tarjeta sin stock (textoPieSinStock)", () => {
+  it("con una talla apartada para un cliente, lo dice; si no hay nada, «Sin stock»", () => {
+    expect(textoPieSinStock([{ stockAqui: 0, almacenAqui: 0 }, { stockAqui: 0, almacenAqui: 0, apartadoAqui: 1 }])).toBe("Apartada");
+    expect(textoPieSinStock([{ stockAqui: 0, almacenAqui: 0 }])).toBe("Sin stock");
+    expect(textoPieSinStock([])).toBe("Sin stock");
   });
 });
 

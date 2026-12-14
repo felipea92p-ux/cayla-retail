@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Globito } from "@/components/ui/Globito";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -116,7 +116,7 @@ import { usePreciosEnVivo, type PreciosReleidos } from "@/lib/usePreciosEnVivo";
 import { conPreciosAlDia, firmaDeOfertas, ticketConPreciosAlDia } from "@/lib/precios-en-vivo-reglas";
 import { avisoFaltanDeProforma } from "@/lib/proforma-al-carrito";
 import { avisoFaltanDeRepeticion, type RepeticionDeVenta } from "@/lib/repetir-venta";
-import { accionDelEnter, buscarVendiblePrimero } from "@/lib/vender-buscador-reglas";
+import { accionDelEnter, buscarVendiblePrimero, prendasDeLaBusqueda } from "@/lib/vender-buscador-reglas";
 import { usePistola } from "@/components/ui/usePistola";
 import type { AccesoVenta } from "@/lib/vender-accesos";
 import { hrefApartarDesdeTicket, descuentosDelTicket, dejarDescuentosParaApartar } from "@/lib/apartar-desde-ticket";
@@ -213,6 +213,7 @@ const PrendaSinRegistrarBajoDemanda = hojaBajoDemanda(
 
 /** Sin fichas de color: una sola referencia vacía, para que el `useMemo` de la ficha no se rearme en cada render. */
 const SIN_MAQUINAS: readonly MaquinaDeCobro[] = [];
+const SIN_COLOR_PEDIDO: Readonly<Record<string, string>> = {};
 const SIN_NUMEROS: readonly NumeroDeAliada[] = [];
 const SIN_OFERTAS_DE_GRUPO: Readonly<Record<string, OfertaDeGrupoDeVariante>> = {};
 const SIN_MONTOS: readonly FilaOfertaDeMonto[] = [];
@@ -372,7 +373,6 @@ export type VentaOk = {
   celularEnFicha?: CelularEnFicha | null;
 };
 
-const MAX_RESULTADOS = 6;
 
 /** El apartado «Descuento» arranca así siempre: sin valor, sin líneas elegidas (salvo
  *  que `abrirDescuento` traiga unas), sin motivo. */
@@ -513,8 +513,10 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   const subidaEnCursoRef = useRef<Promise<void> | null>(null);
 
   const [q, setQ] = useState("");
-  const [activo, setActivo] = useState(0);
   const [categoria, setCategoria] = useState("Todo");
+  // Mientras se busca se mira TODO el catálogo (ADR-0744): la categoría que estaba puesta no se toca y vuelve al borrar.
+  // Un chip tocado durante la búsqueda la angosta.
+  const [categoriaBuscando, setCategoriaBuscando] = useState("Todo");
   /** Filtro «Solo con stock» de la grilla. Prendido cada vez que se entra a Vender (Felipe,
    *  2026-09-18): quien vende busca lo que puede cobrar, y una tarjeta atenuada que no se
    *  puede vender confundía. Apagarlo las muestra atenuadas — así se sabe que existen y que
@@ -523,7 +525,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   const [soloConStock, setSoloConStock] = useState(true);
   // La prenda abierta en «Todo de la prenda» (ADR-0323) y el color que se estaba viendo en su tarjeta. Se guarda la
   // clave y no la prenda: se vuelve a buscar en `prendas` en cada render, así nunca muestra un stock viejo.
-  const [tarjetaElegida, setTarjetaElegida] = useState<{ clave: string; color?: string } | null>(null);
+  const [tarjetaElegida, setTarjetaElegida] = useState<{ clave: string; color?: string; desdeBusqueda: boolean } | null>(null);
   // «Pedir y apartar para este cliente» (ADR-0328 act. 17): la prenda, su color y las tallas que se pueden pedir.
   const [pedirApartar, setPedirApartar] = useState<{ referencia: string; color: string | null; candidatos: CandidatoPedir[] } | null>(null);
   const [carrito, setCarrito] = useState<ItemCarrito[]>(() => proforma?.lineas ?? repeticion?.lineas ?? []);
@@ -814,20 +816,39 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   // La grilla es el plan B (cuando la etiqueta no lee): filtra por categoría y agrupa
   // una tarjeta por PRENDA, ordenadas por nombre, con sus colores y tallas adentro (ADR-0323,
   // `lib/catalogo-grupos.ts`). «Solo con stock» esconde los colores sin piso y la prenda que se
-  // queda sin ninguno — una talla agotada de un color con stock sigue a la vista, tachada. `resultados`
-  // (el escáner) NO se filtra: una prenda sin stock escaneada debe decir «sin stock en
-  // esta sede», no «no encontramos».
+  // queda sin ninguno — una talla agotada de un color con stock sigue a la vista, tachada.
   const catalogo = useMemo(
     () => (categoria === "Todo" ? variantesVisibles : variantesVisibles.filter((v) => v.categoria === categoria)),
     [variantesVisibles, categoria]
   );
-  // `prendasGrilla` y no `prendas`: ese nombre ya es la cantidad de unidades del ticket.
-  const { prendasGrilla, ocultasSinStock, ocultasEnAlmacen } = useMemo(() => {
+  const { grillaNormal, ocultasSinStock, ocultasEnAlmacen } = useMemo(() => {
     // De los colores escondidos, los que tienen prendas en el almacén de esta sede no están agotados (D-40): el contador lo dice.
     const { prendas: visibles, ocultos, ocultosEnAlmacen } = filtrarConStock(agruparPorPrenda(catalogo), soloConStock);
-    return { prendasGrilla: visibles, ocultasSinStock: ocultos, ocultasEnAlmacen: ocultosEnAlmacen };
+    return { grillaNormal: visibles, ocultasSinStock: ocultos, ocultasEnAlmacen: ocultosEnAlmacen };
   }, [catalogo, soloConStock]);
-  const prendaElegida = tarjetaElegida ? prendasGrilla.find((p) => p.clave === tarjetaElegida.clave) : undefined;
+  // Escribir en el buscador filtra estas mismas tarjetas (ADR-0744). La búsqueda NO respeta «Solo con stock»: una prenda
+  // sin stock debe salir diciendo que no hay (y dónde sí), no «no encontramos». `useDeferredValue`: la grilla se repinta
+  // detrás de lo tipeado, así el campo nunca se atrasa (la pistola escribe un código entero en un parpadeo).
+  const term = q.trim();
+  const termGrilla = useDeferredValue(term);
+  const buscando = termGrilla !== "";
+  if (!term && categoriaBuscando !== "Todo") setCategoriaBuscando("Todo");
+  const busqueda = useMemo(
+    () => (termGrilla ? prendasDeLaBusqueda(buscarVendiblePrimero(termGrilla, variantesVisibles), variantesVisibles) : null),
+    [variantesVisibles, termGrilla]
+  );
+  // `prendasGrilla` y no `prendas`: ese nombre ya es la cantidad de unidades del ticket.
+  const prendasGrilla = useMemo(() => {
+    if (!busqueda) return grillaNormal;
+    return categoriaBuscando === "Todo" ? busqueda.prendas : busqueda.prendas.filter((p) => p.categoria === categoriaBuscando);
+  }, [busqueda, grillaNormal, categoriaBuscando]);
+  // Lo abierto desde una búsqueda sigue abierto con TODOS sus colores aunque al agregar se borre lo escrito (si no, la
+  // hoja se cerraría sola cuando «Solo con stock» o la categoría puesta no la muestran).
+  const prendaElegida = tarjetaElegida
+    ? tarjetaElegida.desdeBusqueda
+      ? agruparPorPrenda(variantesVisibles.filter((v) => v.referencia === tarjetaElegida.clave))[0]
+      : prendasGrilla.find((p) => p.clave === tarjetaElegida.clave)
+    : undefined;
   // Tarjeta que se tiñe de rojo un momento cuando se pide más de lo que hay. `pulso` sube en
   // cada intento para que el resaltado vuelva a sonar aunque sea la misma tarjeta. Si la
   // prenda no está en la grilla (otra categoría), el aviso de arriba igual sale.
@@ -836,11 +857,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     const p = prendasGrilla.find((x) => x.colores.some((c) => c.tallas.some((t) => t.variante.varianteId === varianteId)));
     if (p) setTopeTarjeta((t) => ({ clave: p.clave, pulso: (t?.pulso ?? 0) + 1 }));
   }
-
-  const term = q.trim();
-  // Lo vendible arriba (spike 2026-09-26, hallazgo 7): aquí → en el almacén → sin stock. El Enter con un código exacto
-  // se resuelve antes (`alTeclado`) y no pasa por este orden.
-  const resultados = useMemo(() => buscarVendiblePrimero(q, variantesVisibles, MAX_RESULTADOS), [variantesVisibles, q]);
 
   // Los modales de caja se montan con la misma condición que los pinta el JSX de abajo —
   // no basta `modalCaja !== null`: «Abrir caja» se desmonta porque `bloqueado` pasa a
@@ -882,7 +898,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     fuera: "atraer",
     alLeer: ({ codigo }) => {
       setQ("");
-      setActivo(0);
       const v = resolverCodigoV2(codigo, variantesVisibles);
       if (!v) {
         setAviso(`No encontramos «${codigo}» en ${ubicacionEtiqueta}.`);
@@ -1159,10 +1174,11 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
    *  repetiría lo mismo tapándole la ✕.
    *  `confirmar`: lo que entra por el campo de escaneo (lector o teclado) dice «Agregada al ticket», como la cámara del
    *  teléfono; una tarjeta o una fila tocadas no lo piden: ahí la prenda se ve entrar donde se tocó. */
-  /** Tras agregar una prenda desde la lista de resultados, la persona vuelve al campo de búsqueda. En celular y tablet la lista flotante
-   *  alargaba la página y, al cerrarse, <PaginaEstable> reservaba ese alto como aire: la vista quedaba sobre un vacío («en el aire»,
-   *  2026-11-02). Es un cambio de vista, no un bloque que se encogió: se suelta la reserva y se sube al inicio ANTES de pintar
-   *  (`useLayoutEffect`, igual que el ticket al pasar a «Cobro»). En escritorio la pantalla es fija y no hay nada que subir. */
+  /** Tras agregar una prenda, la persona vuelve al campo de búsqueda. En celular y tablet la grilla de una búsqueda alargaba
+   *  la página y, al vaciarse el campo, <PaginaEstable> reservaba ese alto como aire: la vista quedaba sobre un vacío («en el
+   *  aire», 2026-11-02). Es un cambio de vista, no un bloque que se encogió: se suelta la reserva y se sube al inicio ANTES de
+   *  pintar (`useLayoutEffect`, igual que el ticket al pasar a «Cobro»). En escritorio la pantalla es fija y no hay nada que
+   *  subir. */
   const [vueltaAlCampo, setVueltaAlCampo] = useState(0);
   useLayoutEffect(() => {
     if (vueltaAlCampo === 0 || !window.matchMedia("(max-width: 1023.98px)").matches) return;
@@ -1189,7 +1205,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
       }
       setAviso(null);
       setQ("");
-      setActivo(0);
       volverAlCampo();
       return "sin_precio";
     }
@@ -1208,7 +1223,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
         setBajadaPorConfirmar([v.varianteId]);
         setAviso(null);
         setQ("");
-        setActivo(0);
         return motivo;
       }
       if (!silencioso) {
@@ -1219,7 +1233,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
       }
       setAviso(null);
       setQ("");
-      setActivo(0);
       volverAlCampo();
       return motivo;
     }
@@ -1276,7 +1289,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     }
     setAviso(null);
     setQ("");
-    setActivo(0);
     if (!hojaDelTope) volverAlCampo();
     return tope ? "tope" : "agregada";
   }
@@ -1835,13 +1847,20 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     if (e.key === "Enter") {
       e.preventDefault();
       // Este Enter es de alguien que tecleó: el de una lectura de la pistola ya lo resolvió `usePistola` y no llega aquí.
-      // Lo tecleado a mano sí elige la fila resaltada.
-      const accion = accionDelEnter(q, variantesVisibles, resultados, activo);
+      // Lo tecleado a mano: el código exacto, o lo único que queda (`accionDelEnter`). Con lo de AHORA, no con la grilla
+      // diferida, y con la categoría que se haya tocado durante la búsqueda.
+      const halladas = buscarVendiblePrimero(q, variantesVisibles).filter((v) => categoriaBuscando === "Todo" || v.categoria === categoriaBuscando);
+      const accion = accionDelEnter(q, variantesVisibles, halladas);
       if (!accion) return;
-      // Cada lectura cierra el campo, la haya encontrado o no: una que fallaba se quedaba escrita y la pistola escribía la
-      // siguiente ENCIMA (ninguna volvía a coincidir). Lo que no se encontró se dice en el aviso, con el código.
+      // Varias coinciden: no se adivina. El campo se queda como está para tocar la talla en la tarjeta (la pistola no se
+      // confunde: de lo que entra a su ritmo, `usePistola` toma solo la ráfaga).
+      if (accion.tipo === "elegir") {
+        setAviso(accion.conStock ? "Toca la talla que vas a vender." : "Ninguna tiene stock en el piso. Toca la prenda para ver dónde hay.");
+        return;
+      }
+      // Lo demás cierra el campo, la haya encontrado o no: una lectura que fallaba se quedaba escrita y la pistola escribía
+      // la siguiente ENCIMA (ninguna volvía a coincidir). Lo que no se encontró se dice en el aviso, con el código.
       setQ("");
-      setActivo(0);
       if (accion.tipo === "no-encontrada") {
         setAviso(`No encontramos «${accion.texto}» en ${ubicacionEtiqueta}.`);
         return;
@@ -1849,20 +1868,9 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
       // Entra al ticket solo si hay en el piso: `agregar` lo decide (`motivoNoCobrable`) y, si no, avisa por qué.
       return agregar(accion.variante, { confirmar: true });
     }
-    if (e.key === "ArrowDown" && resultados.length > 0) {
-      e.preventDefault();
-      setActivo((i) => (i + 1) % resultados.length);
-      return;
-    }
-    if (e.key === "ArrowUp" && resultados.length > 0) {
-      e.preventDefault();
-      setActivo((i) => (i - 1 + resultados.length) % resultados.length);
-      return;
-    }
     if (e.key === "Escape" && q !== "") {
       e.preventDefault();
       setQ("");
-      setActivo(0);
       setAviso(null);
     }
   }
@@ -2862,17 +2870,15 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
           buscadorRef={buscador}
           q={q}
           term={term}
-          resultados={resultados}
-          activo={activo}
+          buscando={buscando}
+          colorPedido={busqueda?.colorPedido ?? SIN_COLOR_PEDIDO}
           aviso={aviso}
           onEscribir={(valor) => {
             setQ(valor);
-            setActivo(0);
             setAviso(null);
           }}
           onLimpiarBusqueda={() => setQ("")}
           onTeclado={alTeclado}
-          onActivo={setActivo}
           onAgregar={agregar}
           onPrendaSinRegistrar={() => setManualAbierto(true)}
           conCamara={esTelefono}
@@ -2883,10 +2889,11 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
           }}
           onBuscarPorTexto={() => setBuscarPorTexto(true)}
           categorias={categorias}
-          categoria={categoria}
+          categoria={term ? categoriaBuscando : categoria}
           // Un chip es un desvío de un toque: elegida la categoría, el foco vuelve al escáner.
           onCategoria={(c) => {
-            setCategoria(c);
+            if (term) setCategoriaBuscando(c);
+            else setCategoria(c);
             buscador.current?.focus();
           }}
           soloConStock={soloConStock}
@@ -2899,7 +2906,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
           topeTarjeta={topeTarjeta}
           // Tocar la prenda abre «Todo de la prenda» en el color que se estaba viendo (ADR-0323). Ya no agrega directo
           // con una sola talla: la tarjeta trae sus propias tallas y «Agregar», y tocar la prenda es mirar todo.
-          onAbrirPrenda={(clave, color) => setTarjetaElegida({ clave, color })}
+          onAbrirPrenda={(clave, color) => setTarjetaElegida({ clave, color, desdeBusqueda: buscando })}
           prendas={prendasGrilla}
           carrito={carrito}
         />
