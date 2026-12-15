@@ -91,6 +91,12 @@ const ESCENA = `
 begin;
 ${MIGRACION_EN_LA_TRANSACCION}
 ${INTENTO}
+-- La base local la comparten varias sesiones y puede traer guías, series, transportistas y datos de sede de otras pruebas (o de producción
+-- copiada): se vacían AQUÍ, dentro de la transacción (ROLLBACK), para que cada caso parta de cero y cuente números desde el 1.
+delete from retail.guias_remision;
+delete from retail.series_guias;
+delete from retail.transportistas;
+delete from retail.ubicacion_datos_fiscales;
 ${cambiaA(FELIPE)}
 select set_config('request.headers', '{}', true) as _h \\gset
 select id as taller from retail.ubicaciones where tipo = 'taller' order by created_at limit 1 \\gset
