@@ -109,6 +109,10 @@ describe("la ruta del servidor del ERP", () => {
 
   it("la dirección de la tienda sale de TIENDA_URL (http o https); sin ella, no se manda nada", () => {
     expect(urlDelEnvio("https://tienda.cayla.pe")).toBe("https://tienda.cayla.pe/api/restablecer-acceso");
+    // El valor de producción desde que la tienda tiene su subdominio (ADR-0408, act. 2026-10-16): con o sin «/» al final, queda igual; y la
+    // dirección de respaldo (`vercel.app`) sigue sirviendo mientras se hace el cambio.
+    expect(urlDelEnvio("https://tienda.cayla.pe/")).toBe("https://tienda.cayla.pe/api/restablecer-acceso");
+    expect(urlDelEnvio("https://cayla-tienda.vercel.app")).toBe("https://cayla-tienda.vercel.app/api/restablecer-acceso");
     expect(urlDelEnvio("http://localhost:3171/")).toBe("http://localhost:3171/api/restablecer-acceso");
     expect(urlDelEnvio(" ")).toBeNull();
     expect(urlDelEnvio(undefined)).toBeNull();

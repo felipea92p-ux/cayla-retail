@@ -92,6 +92,12 @@ al correo anterior, que quien restablece ya no tiene), la plantilla «Change ema
 seguridad «Email address changed» encendido con `correo-cambiado.html`, y `https://<dominio>/cuenta/correo` y
 `https://<dominio>/restablecer-acceso` en las direcciones permitidas. En el ERP, la variable `TIENDA_URL`.
 
+**El dominio de producción es `tienda.cayla.pe`** (ADR-0408, «Actualización 2026-10-16»; antes, `cayla-tienda.vercel.app`, que sigue de
+respaldo): en el proyecto de clientes, «Site URL» `https://tienda.cayla.pe/nueva-contrasena` y «Redirect URLs» `https://tienda.cayla.pe/**`;
+en el ERP, `TIENDA_URL=https://tienda.cayla.pe`. `cayla.pe` y `www.cayla.pe` siguen siendo Shopify. El código no escribe la dirección en
+ningún lado (el enlace del correo sale del dominio por el que entró el cliente). Qué se agrega en GoDaddy, en qué orden y cómo se vuelve
+atrás: `docs/tienda/DOMINIO-DE-LA-TIENDA.md`.
+
 ## Cómo se ordena el código
 
 - `lib/<tema>.ts`: las reglas puras del tema, con su prueba al lado. `lib/<tema>-servidor.ts`: lo que lee o guarda en la base.

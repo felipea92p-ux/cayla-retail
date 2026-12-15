@@ -376,3 +376,33 @@ vez, con un brief común de estilo y reglas. Lo estructural:
   petición ni en cada precarga; lo que muestra datos de una cuenta sigue con `getUser()`. Estimación: 500–1.500 clientes navegando con
   cuenta a la vez (el límite es la base Micro, 60 conexiones, compartida con las cajas y Dynamic); sin cuenta, sin límite práctico.
   Felipe aprobó una prueba de carga en producción de noche, con las tiendas cerradas, después de publicar.
+
+## Actualización 2026-10-16: la tienda toma `tienda.cayla.pe`
+
+Felipe decidió ponerle a la tienda online su propio subdominio, **`tienda.cayla.pe`**. Hasta hoy vivía en `cayla-tienda.vercel.app` («sin dominio
+por ahora», actualización 2026-10-15 e). Es la ruta que ya recomendaba el backlog del 2026-10-14 («el piloto en `tienda.cayla.pe` sin tocar
+Shopify»). `cayla.pe` y `www.cayla.pe` **siguen abriendo la tienda de Shopify**: pasarlos a la tienda nueva queda como una decisión aparte de
+Felipe, para cuando el piloto salga bien. El mismo día se pensó mover `cayla.pe` directo y se descartó por lo que costaba: dejar de ver Shopify
+de un día para otro y perder sus direcciones (51 prendas, 42 colecciones, 25 páginas y el blog en su mapa de sitio) sin `sitemap.xml` ni
+redirecciones desde la tienda nueva.
+
+- **El código no cambia.** La tienda toma su dirección de la propia petición (`origenDeLaPeticion`, `x-forwarded-host`), así que el enlace de
+  «Olvidé mi contraseña» y el del cambio de correo salen con el dominio por el que entró el cliente; no hay `cayla-tienda.vercel.app` escrito
+  en `apps/tienda` ni en `apps/web`. Lo único que depende de la dirección es configuración: la variable **`TIENDA_URL` del ERP** (con la que
+  «Restablecer acceso» le pide a la tienda el código) y el **Site URL y las Redirect URLs** del proyecto de clientes en Supabase.
+- **El valor de `TIENDA_URL` es `https://tienda.cayla.pe`**, sin «/» al final. El ERP le manda un POST a la tienda; no hay redirección de por
+  medio.
+- **En GoDaddy solo se agrega un registro:** un `CNAME` `tienda` al valor que muestre Vercel (`tienda.cayla.pe` no existía el 2026-10-16 y no
+  hay comodín). No se toca el `A` de `@`, el `www`, el correo de Zoho ni los envíos de Resend/SES. Es lo más seguro de las dos rutas: lo que hoy
+  funciona no cambia, y la vuelta atrás es borrar ese registro.
+- **Orden** (principio 9, que nada pierda datos si algo no contesta): primero el dominio en Vercel y las direcciones permitidas en Supabase (no
+  cambian lo que ve la gente), después el `CNAME` y recién cuando `tienda.cayla.pe` contesta la tienda, `TIENDA_URL`. Si `TIENDA_URL` apunta a una
+  dirección que no es la tienda, «Restablecer acceso» responde «la tienda online no respondió» y el pedido queda igual (la ruta del ERP solo
+  cuenta como enviado un 200 con un estado que la tienda conoce, `respuestaDeLaTienda`).
+- **Lo que no cambia:** `cayla-tienda.vercel.app` sigue funcionando como respaldo. La sesión es por dirección: quien entró por `vercel.app`
+  tendrá que entrar de nuevo en el subdominio.
+- **Si un día `cayla.pe` pasa a la tienda** (decisión de Felipe, no de hoy): se cambia el `A` de `@` y el `CNAME` de `www`, `www` redirige al
+  apex, `TIENDA_URL` y Supabase se actualizan, y antes se hacen `robots.txt`, `sitemap.xml` y las redirecciones 301 desde las direcciones de
+  Shopify (`docs/backlog/2026-10-16-tienda-en-subdominio.md`).
+
+Paso a paso con los valores medidos: `docs/tienda/DOMINIO-DE-LA-TIENDA.md`.
