@@ -247,7 +247,7 @@ select split_part(pg_temp.intento($q$update retail.compra_papeles set numero = '
 caso(
   "anon no ejecuta la compra; la firma de ocho parámetros ya no existe (una sola, sin ambigüedad)",
   `reset role;
-select has_function_privilege('anon', 'retail.registrar_compra_rapida(uuid, uuid, text, numeric, text, jsonb, numeric, text, text, text)', 'execute'),
+select has_function_privilege('anon', 'retail.registrar_compra_rapida(uuid, uuid, text, numeric, text, jsonb, numeric, text, text, text, date)', 'execute'),
        to_regprocedure('retail.registrar_compra_rapida(uuid,uuid,text,numeric,text,jsonb,numeric,text)') is null,
        (select count(*) from pg_proc where pronamespace = 'retail'::regnamespace and proname = 'registrar_compra_rapida');`,
   "f|t|1",
