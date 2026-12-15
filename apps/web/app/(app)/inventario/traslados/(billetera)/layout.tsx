@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Plus, Undo2 } from "lucide-react";
 import { puede, requirePersonaActualV2 } from "@/lib/persona-actual";
 import { getBilleteraDeLaSede } from "@/lib/traslados-billetera";
@@ -5,6 +6,11 @@ import { RUTA_NUEVO_TRASLADO } from "@/lib/traslados-reglas";
 import { RUTA_DEVOLVER_AL_TALLER } from "@/lib/devolucion-taller-reglas";
 import { sedesParaPedir } from "@/lib/pedidos-entre-sedes-reglas";
 import { getUbicaciones } from "@/lib/ubicaciones";
+import { createClient } from "@/lib/supabase/server";
+import { leerTrasladosSinGuia } from "@/lib/guias-remision-lecturas";
+import { rutaDeLaGuiaDeRemision } from "@/lib/traslados-guia-reglas";
+import { listaDicha } from "@/lib/lista-dicha";
+import { Aviso } from "@/components/ui/Aviso";
 import { BotonPedirAOtraSede } from "@/components/BotonPedirAOtraSede";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { Billetera } from "@/components/traslados-pases/Billetera";
@@ -18,7 +24,14 @@ import { BotonEnlace } from "@/components/ui/campos";
 export default async function TrasladosBilleteraLayout({ children }: { children: React.ReactNode }) {
   const persona = await requirePersonaActualV2();
   const puedeAjustar = puede(persona, "ajustarInventario");
-  const [billetera, ubicaciones] = await Promise.all([getBilleteraDeLaSede(persona.ubicacionId, puedeAjustar), getUbicaciones()]);
+  const [billetera, ubicaciones, sinGuia] = await Promise.all([
+    getBilleteraDeLaSede(persona.ubicacionId, puedeAjustar),
+    getUbicaciones(),
+    // Los traslados que salieron sin su guía de remisión (ADR-0745). Si la lectura falla (la función todavía no está en la base), no hay aviso
+    // y Traslados sigue como siempre: la guía es un apoyo, nunca una puerta.
+    leerTrasladosSinGuia(await createClient()).catch(() => ({ traslados: [], error: null })), // relleno-a-proposito: sin la lectura de guías pendientes no se dibuja el aviso y Traslados sigue igual
+  ]);
+  const faltan = sinGuia.traslados;
   // A quién se le puede pedir desde aquí (otras tiendas; si quien mira es el Taller, a nadie y el botón no se dibuja).
   const pedir = { ubicacionId: persona.ubicacionId, sedes: sedesParaPedir(ubicaciones, persona.ubicacionId) };
   return (
@@ -47,6 +60,20 @@ export default async function TrasladosBilleteraLayout({ children }: { children:
           </div>
         }
       />
+      {faltan.length > 0 && (
+        <Aviso
+          tono="atencion"
+          guia="traslados.sin-guia"
+          titulo={faltan.length === 1 ? "Falta 1 guía de remisión" : `Faltan ${faltan.length} guías de remisión`}
+          accion={
+            <Link href={rutaDeLaGuiaDeRemision(faltan[0].transferencia_id)} className="btn-cayla btn-enlace">
+              {`Emitir la del traslado ${faltan[0].numero}`}
+            </Link>
+          }
+        >
+          {`Salieron sin su guía: ${faltan.length === 1 ? "el traslado" : "los traslados"} ${listaDicha(faltan.slice(0, 5).map((t) => String(t.numero)))}${faltan.length > 5 ? " y otros" : ""}.`}
+        </Aviso>
+      )}
       {/* `key` por sede: al cambiar de sede, la pestaña y la búsqueda de la sede anterior no se arrastran. */}
       <Billetera key={persona.ubicacionId} billetera={billetera} puedeVerVacios={puedeAjustar}>
         {children}

@@ -7,6 +7,9 @@
  *   · POST /api/v3/documents  → si el número ya existe: 400 «ERROR: La boleta B001-4 fue emitido anteriormente.»;
  *                               si no, lo guarda y responde ACEPTADO con sus direcciones (xml, cdr, pdf).
  *   · POST /api/v3/status     → el estado y la dirección del XML; 400 «no está registrado» si no lo tiene.
+ *   · POST /api/v3/dispatches → una guía de remisión (ADR-0745): valida lo mínimo que Lucode exige (motivo, modalidad, partida y llegada con su
+ *                               código de establecimiento, transportista, prendas) y responde «generado» SIN estado, como la documentación; la
+ *                               primera consulta a /status la da por ACEPTADA (SUNAT contestó). «ya emitido» igual que un comprobante.
  *   · GET  /xml/<doc>/<S-N>   → el XML UBL 2.1 con la forma del que firma Lucode (firma, emisor, cliente, totales, líneas).
  * Y dos puertas de la prueba:
  *   · POST /__sembrar  [{ documento, serie, numero, fecha_de_emision, total, cliente_tipo_de_documento,
@@ -84,8 +87,36 @@ const servidor = createServer(async (req, res) => {
       payload: { estado: "ACEPTADO", hash: "HASHFALSO", ...direcciones(cuerpo.documento, cuerpo.serie, cuerpo.numero) },
     });
   }
+  if (ruta === "/api/v3/dispatches" && req.method === "POST") {
+    const k = clave(cuerpo.documento, cuerpo.serie, cuerpo.numero);
+    if (documentos.has(k)) {
+      return responder(res, 400, { success: false, message: `ERROR: Documento ${String(cuerpo.serie).toUpperCase()}-${cuerpo.numero} fue emitido anteriormente` });
+    }
+    const falta = [];
+    if (cuerpo.documento !== "guia_remision_remitente") falta.push("documento");
+    for (const campo of ["motivo_de_traslado", "modalidad_de_transporte", "fecha_entrega_a_transportista", "destinatario_numero_de_documento"]) {
+      if (!cuerpo[campo]) falta.push(campo);
+    }
+    for (const punto of ["punto_de_partida", "punto_de_llegada"]) {
+      if (!/^\d{6}$/.test(cuerpo[punto]?.ubigeo ?? "")) falta.push(`${punto}.ubigeo`);
+      if (!/^\d{4}$/.test(cuerpo[punto]?.codigo_establecimiento ?? "")) falta.push(`${punto}.codigo_establecimiento`);
+    }
+    if (!/^\d{11}$/.test(cuerpo.transportista?.ruc ?? "")) falta.push("transportista.ruc");
+    if (!Array.isArray(cuerpo.items) || cuerpo.items.length === 0) falta.push("items");
+    if (falta.length > 0) {
+      return responder(res, 400, { success: false, message: "JSON no estructurado correctamente (Validación capa 01)", payload: Object.fromEntries(falta.map((c) => [c, [`El campo ${c} es requerido.`]])) });
+    }
+    documentos.set(k, { datos: { ...cuerpo, lineas: cuerpo.items.length }, estado: "PENDIENTE", guia: true });
+    return responder(res, 200, {
+      success: true,
+      message: `Guía de Remision ${String(cuerpo.serie).toUpperCase()}-${cuerpo.numero} generado correctamente`,
+      payload: { hash: "HASHFALSO", xml: `${base}/xml/${cuerpo.documento}/${String(cuerpo.serie).toUpperCase()}-${Number(cuerpo.numero)}`, cdr: `${base}/cdr/${cuerpo.documento}/${String(cuerpo.serie).toUpperCase()}-${Number(cuerpo.numero)}` },
+    });
+  }
   if (ruta === "/api/v3/status" && req.method === "POST") {
     const d = documentos.get(clave(cuerpo.documento, cuerpo.serie, cuerpo.numero));
+    // Una guía que Lucode recibió queda en trámite hasta que alguien pregunta: ahí SUNAT «contesta» y la acepta.
+    if (d?.guia && d.estado === "PENDIENTE") d.estado = "ACEPTADO";
     if (!d) return responder(res, 400, { success: false, message: `La ${cuerpo.documento} ${cuerpo.serie}-${cuerpo.numero} no está registrada` });
     return responder(res, 200, {
       success: true,

@@ -1,0 +1,7 @@
+## 2026-12-15 (La guía de remisión de un traslado sale desde el ERP, por Lucode)
+Qué hice: investigué que Lucode emite guías de remisión (`POST /api/v3/dispatches`, motivo 04, transporte público) y construí todo: tablas, funciones y prueba de la base (47 casos), el adaptador de
+Lucode, la reserva y transmisión en el servidor, la pantalla `/inventario/traslados/guia-de-remision/[id]` con su hoja «Emitir», el aviso de «Faltan guías» en Traslados y la guía interactiva. Todo
+verificado en local contra un Lucode falso: emitir, preguntar a SUNAT, caída de Lucode (queda pendiente y se reenvía) y 375 px.
+Por qué así: la guía cuelga del traslado y no lo frena (la caja ya salió); el número se reserva antes de hablar con SUNAT y lo que dice se copia al emitirla; la respuesta de SUNAT solo la escribe el servidor.
+Felipe se lleva: puede emitir la guía de un traslado sin entrar a SUNAT. **Todavía no sirve en producción:** falta probar contra el sandbox de Lucode (¿incluye guías tu plan? ¿pide el MTC de Marvisur?), pegar la
+migración y cargar el código de establecimiento, la dirección y el ubigeo de cada sede, la serie y Marvisur. ADR-0745.

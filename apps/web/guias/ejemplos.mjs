@@ -153,6 +153,7 @@ export const EJEMPLOS = {
     sinDatos: "select case when count(*) = 0 then 'no hay un conteo abierto (Revisar solo existe mientras se cuenta)' end from retail.conteos where estado = 'abierto'",
     url: () => `/inventario/conteo/${id("select id from retail.conteos order by created_at desc limit 1")}/revisar` },
   "/inventario/traslados/(billetera)/[id]": { url: () => `/inventario/traslados/${id("select id from retail.transferencias order by created_at desc limit 1")}` },
+  "/inventario/traslados/guia-de-remision/[id]": { url: () => `/inventario/traslados/guia-de-remision/${id("select id from retail.transferencias where anulado_en is null order by created_at desc limit 1")}` },
   "/recibir/envio/[id]": {
     cuenta: QUIEN_RECIBE,
     sinDatos: SIN_RECEPCION_DE_ENVIO,
