@@ -361,3 +361,19 @@ antes de anotarla. **Felipe eligió el primero: es la plata para ese viaje.**
 
 Migración `20261113162000_mis_compras_la_ronda_adopta_la_plata_de_antes.sql` (Felipe la pega; se puede pegar dos veces). Prueba
 `pnpm pruebas:compras-simple-ronda-adopta` (5 casos, 3 de control; sin la migración pasan 2 de 5).
+
+## Actualización 2026-12-14 · el día de la compra se elige al anotarla
+
+`registrar_compra_rapida` no recibía fecha: el papel quedaba con la de hoy, `fn_compra_papel_inmutable` impide cambiarla y de ella salen la fecha de
+emisión de la compra, la tasa de IGV y la fecha del pago. Una compra anotada el mes siguiente quedaba en ese mes para siempre.
+
+- **DECIDÍ:** `p_fecha date DEFAULT NULL` en `registrar_compra_rapida` y en `apuntar_bolsas` (ADR-0721). Sin él, hoy, como siempre. Se rechaza una
+  fecha futura, de hace más de un año, de un mes cerrado (la empresa o la tienda de destino) o, si sale plata del fondo, anterior a la fecha desde
+  la que se cuenta. Las dos pantallas la preguntan en una línea (`DiaDelPapel.tsx`): sale con hoy y solo se abre si fue otro día.
+- **DESCARTÉ:** dejar corregir la fecha después, porque el IGV, el pago y los libros ya salieron de ella y habría que rehacerlos; y reescribir las
+  funciones base para pasarles la fecha, porque llevan parches vivos en producción. La fecha viaja en la transacción (`retail.compra_fecha`), un
+  disparador la pone en el papel y otro en la compra que nace de él.
+- **SE ROMPE SI:** se cierra un mes antes de que Compras complete un papel fechado en él: el pago lleva la fecha del papel, se rechaza y el papel
+  queda por completar. Se completan antes de cerrar.
+
+Migración `20261215000000_mis_compras_fecha_del_papel.sql` (se puede pegar dos veces). Prueba `pnpm pruebas:mis-compras-fecha-del-papel` (9 casos).

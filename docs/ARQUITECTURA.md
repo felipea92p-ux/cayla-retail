@@ -1708,6 +1708,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   (solo por funciones; `fn_bolsas_del_papel`, que `fn_mi_plata_compras` suma a cada compra). «Mandar a la tienda» lleva las bolsas por salir
   (`mandar_compras_a_tienda`: un fardo de solo bolsas nace en `despachos_sin_aviso`), y `fn_mi_plata_compras.por_mandar`, `fn_envio_resultado`,
   `fn_mis_envios` y `fn_envios_por_recibir` (Recibir: `bolsas`, `stickers`, prendas, marcas y proveedores del fardo) las cuentan.
+  **El día de la compra (2026-12-14, migración `20261215000000`):** `registrar_compra_rapida` y `apuntar_bolsas` aceptan `p_fecha date`
+  (sin él, hoy; nunca futura, de más de un año, en un mes cerrado ni antes de la fecha desde la que se cuenta el fondo). De ahí salen la
+  `fecha` del papel, la `fecha_emision` de su compra, el IGV y la fecha del pago; después no se cambia. Lo preguntan las dos pantallas con
+  `components/mi-plata/DiaDelPapel.tsx` + `lib/fecha-del-papel-reglas.ts`, y la lista dice «Del dd/mm» si no es el día en que se anotó.
   ADR-0559 (2026-10-28, sin migración): con la ronda abierta, `/compras/mi-plata` se coloca en `components/mi-plata/MesaDeLaRonda.tsx` (camino · plata y
   acciones · `TablaDeLaRonda`/`ListaDelDia` y `ParaMandar` · `TerminarDia` como franja · `RondasAnteriores` en tarjetas); `lib/mi-plata-reglas.ts` suma
   `usoDeLaPlata` y `totalesDeLaLista`, y `lib/mis-envios-reglas.ts`, `avanceDeEnvios`. La hoja «Mandar a la tienda» se abre con `EVENTO_MANDAR`.

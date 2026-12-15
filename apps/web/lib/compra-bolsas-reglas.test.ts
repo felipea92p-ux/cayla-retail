@@ -94,6 +94,24 @@ describe("lo que va a la base", () => {
   });
 });
 
+describe("el día de la compra", () => {
+  const de = (valor: string | null) => ({ ...COMPLETO, fecha: { valor, hoy: "2026-12-14" } });
+
+  it("sin preguntarlo no entra a la guía; preguntado, va después de las prendas y ya viene hecho con hoy", () => {
+    expect(camposBolsa(COMPLETO, PERSONA).map((c) => c.id)).not.toContain("fecha");
+    const ids = camposBolsa(de(null), PERSONA).map((c) => c.id);
+    expect(ids[ids.indexOf("prendas") + 1]).toBe("fecha");
+    expect(camposBolsa(de(null), PERSONA).find((c) => c.id === "fecha")).toMatchObject({ requerido: true, hecho: true });
+    expect(camposBolsa(de("2026-12-15"), PERSONA).find((c) => c.id === "fecha")?.hecho).toBe(false);
+  });
+
+  it("viaja a la base solo si es otro día que hoy", () => {
+    expect(apunteParaBase(de(null))).not.toHaveProperty("p_fecha");
+    expect(apunteParaBase(de("2026-12-14"))).not.toHaveProperty("p_fecha");
+    expect(apunteParaBase(de("2026-11-28")).p_fecha).toBe("2026-11-28");
+  });
+});
+
 describe("las bolsas que manda la base", () => {
   it("se leen limpias y lo que no se entiende queda fuera", () => {
     expect(

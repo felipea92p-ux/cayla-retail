@@ -14,6 +14,7 @@ import { ComboResponsable } from "@/components/ComboResponsable";
 import { useSedeActiva } from "@/components/SedeActiva";
 import { ChipsConOtra } from "@/components/mi-plata/ChipsConOtra";
 import { TarjetaFoto } from "@/components/mi-plata/TarjetaFoto";
+import { DiaDelPapel } from "@/components/mi-plata/DiaDelPapel";
 import { useResponsable } from "@/lib/useResponsable";
 import { firmaOmitida } from "@/lib/responsable-omitido";
 import { usePorOtra } from "./PorOtra";
@@ -22,6 +23,8 @@ import { subirFotoPapel } from "@/lib/compra-rapida-acciones";
 import { apuntarBolsas } from "@/lib/compra-bolsas-acciones";
 import type { DatosCompraRapida } from "@/lib/compra-rapida";
 import { leerMontoPlata } from "@/lib/monto-plata-reglas";
+import { PISTAS_DE_LA_FECHA, type FechaDelPapel } from "@/lib/fecha-del-papel-reglas";
+import { hoyLima } from "@/lib/fechas-lima";
 import { soles } from "@/lib/compras-reglas";
 import {
   MEDIOS_PAGO_COMPRA,
@@ -50,8 +53,8 @@ import {
 } from "@/lib/compra-bolsas-reglas";
 
 // Compras ▸ Mis compras ▸ Apuntar una bolsa (ADR-0721, maqueta docs/maquetas/compras-por-bolsa-2026-11/): en el puesto del proveedor,
-// lo mínimo de la bolsa que sale de Lima. Una sola hoja, de arriba abajo: la foto del ticket, la marca, el total y cuántas prendas,
-// cuándo se paga (con «Ahora», cuánto y cómo; abajo, lo que queda pendiente con ese proveedor), a qué tienda va, qué papel dieron y el
+// lo mínimo de la bolsa que sale de Lima. Una sola hoja, de arriba abajo: la foto del ticket, la marca, el total y cuántas prendas, el
+// día (hoy, salvo que se cambie), cuándo se paga (con «Ahora», cuánto y cómo; abajo, lo que queda pendiente con ese proveedor), a qué tienda va, qué papel dieron y el
 // número del sticker que se le pegó a la bolsa. Al guardar, la tienda ya la ve en Recibir «por salir» y la bolsa sale con el fardo del día.
 
 const PAGO_INICIAL: PagoCompra = { forma: "ahora", pagado: "", medio: null };
@@ -86,6 +89,8 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
   const [reparto, setReparto] = useState<Reparto>({});
   const [tipo, setTipo] = useState<TipoPapel | null>(null);
   const [sticker, setSticker] = useState("");
+  // `null` = hoy. No se queda para la siguiente bolsa: una de hoy anotada con la fecha de la anterior no se podría corregir.
+  const [fecha, setFecha] = useState<FechaDelPapel>(null);
   const [guardando, setGuardando] = useState(false);
   const [rechazo, setRechazo] = useState<{ titulo: string; texto: string; tono: "error" | "atencion" } | null>(null);
   const [guardada, setGuardada] = useState<{ bolsas: BolsaDelPapel[]; tienda: string } | null>(null);
@@ -106,7 +111,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
   const pagoVigente: PagoCompra = pago.forma === "ahora" && !pagadoPropio ? { ...pago, pagado: total } : pago;
   // Las tiendas en el orden de la pantalla, no en el que se tocaron.
   const elegidas = datos.tiendas.map((t) => t.id).filter((id) => tiendaIds.includes(id));
-  const apunte: ApunteBolsa = { conFoto: archivo !== null, marca, total, prendas, pago: pagoVigente, tiendaIds: elegidas, tipo, sticker, reparto };
+  const apunte: ApunteBolsa = { conFoto: archivo !== null, marca, total, prendas, pago: pagoVigente, tiendaIds: elegidas, tipo, sticker, reparto, fecha: { valor: fecha, hoy: hoyLima() } };
   const varias = elegidas.length > 1;
   const filas = varias ? repartoVigente(elegidas, prendas, total, reparto) : {};
   const problemaDelReparto = varias ? problemaReparto(elegidas, prendas, total, filas) : null;
@@ -156,6 +161,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
     if (!esPersona) responsable.despues(error);
     if (error) {
       if (error.hint === "bolsa_sticker_repetido") guia.marcarError(varias ? "reparto" : "sticker", error.message ?? "Ese sticker ya está en otra bolsa.");
+      if (error.hint && PISTAS_DE_LA_FECHA.has(error.hint) && fecha !== null) guia.marcarError("fecha", error.message ?? "Revisa el día de la compra.");
       if (error.hint === "compra_rapida_otros_datos") {
         // Ya se guardó antes con otros datos (un corte, y después se cambió algo): esta hoja no puede repetirla con el mismo identificador.
         return setRechazo({ titulo: "Esta bolsa ya estaba guardada", texto: "Se guardó antes, con otros datos. Mírala en Mis compras.", tono: "atencion" });
@@ -182,6 +188,7 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
     setPagadoPropio(false);
     setTipo(null);
     setSticker("");
+    setFecha(null);
     setReparto({});
     setRechazo(null);
     setGuardada(null);
@@ -314,6 +321,16 @@ export function ApuntarBolsa({ datos }: { datos: DatosCompraRapida }) {
           />
         </CampoGuiado>
       </div>
+
+      <DiaDelPapel
+        guia={guia}
+        fecha={fecha}
+        onFecha={(f) => {
+          setRechazo(null);
+          setFecha(f);
+        }}
+        disabled={guardando}
+      />
 
       <div className="flex flex-col gap-2" data-guia="bolsa.pago">
         <span className="campo-etiqueta">¿Cuándo se paga?</span>
