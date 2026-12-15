@@ -13,5 +13,7 @@
 - [x] Peso por prenda: la hoja propone 0.3 kg (`PESO_SUGERIDO_POR_PRENDA_KG`, Felipe 2026-12-15). Queda por decidir si se guarda un peso por modelo.
 - [ ] Reintento automático de las guías pendientes (hoy a mano), anular una guía (se emite otra), vehículo propio (conductor y placa) y la guía de los repartos del Taller en lote.
 - [ ] Confirmar con el contador si la guía electrónica ya es obligatoria para todo traslado (fuentes secundarias dicen que desde julio de 2026).
-- [ ] No se corrió el recorredor de guías (`guias:recorrer`) ni `/chaos` ni `/formidable`: el navegador de Playwright no está instalado en esta máquina.
+- [x] **Revisiones de interfaz corridas el 2026-12-15:** `/milimetro` (informe `docs/milimetro/auditorias/2026-12-15-guia-de-remision-de-un-traslado.md`), modo oscuro (`tema:auditar`, 0 fallas solo-oscuro), el recorredor de guías (escritorio, 375 px y oscuro; la demo no escribe), `/focus`, `/sugerir` y `/chaos` (tablero `docs/chaos/README.md`, semilla 20261215: 28 ataques, 4 hallazgos de la app arreglados y repetidos).
+- [ ] `/formidable` de la pantalla y de su hoja (la prueba ciega con un agente y alguien de la tienda).
+- [ ] **De `/chaos`, en la base (es de Felipe: función y migración nueva, la actual ya está en producción):** un hallazgo de seguridad (ver chat), y que `reservar_guia_traslado` frene fechas de entrega de más de 30 días (hoy la app las frena, pero la función aceptada directo deja pasar `9999-12-31` e `infinity`) y diga con una frase lo que hoy dicen sus `check` (peso, bultos y nota por la puerta de atrás).
 - [ ] Decidir si la guía agrupa por modelo y color con las tallas en la descripción, como lo hace el Taller en el portal de SUNAT (hoy: una línea por talla),.

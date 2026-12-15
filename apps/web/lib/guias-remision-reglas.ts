@@ -77,6 +77,15 @@ export function textoEstadoGuia(estado: EstadoGuia): string {
   }
 }
 
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
+
+/** El día como lo dice la gente: «15 dic» de `2026-12-15` (nunca la fecha ISO). Sin fecha o mal escrita, «—». */
+export function diaDicho(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  if (!m) return "—";
+  return `${Number(m[3])} ${MESES[Number(m[2]) - 1] ?? ""}`.trim();
+}
+
 /** Una guía aceptada no se vuelve a enviar (el número ya es de SUNAT). Todo lo demás se puede intentar otra vez. */
 export function puedeReintentarGuia(estado: EstadoGuia): boolean {
   return estado !== "aceptado";
@@ -135,15 +144,72 @@ export type EntradaDeEmision = {
 };
 
 /** Por qué todavía no se puede emitir, o null si se puede. Mismos textos que la base, para que nadie vea dos versiones. */
+/** Cuántos días adelante puede ser la fecha de entrega. Un 2026 tecleado como 2062 (o 2999) no debe salir a SUNAT: la caja se entrega hoy o en estos días. */
+export const DIAS_MAXIMOS_PARA_ENTREGAR = 30;
+
+/** `hoy` (`AAAA-MM-DD`) más `dias`, sin mirar relojes ni zonas: una cuenta de calendario. */
+export function sumarDiasAFecha(hoy: string, dias: number): string {
+  const [a, m, d] = hoy.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
+}
+
+/** La última fecha de entrega que se acepta, dado el día de hoy en Lima. */
+export const fechaMaximaDeEntrega = (hoy: string): string => sumarDiasAFecha(hoy, DIAS_MAXIMOS_PARA_ENTREGAR);
+
+/** Lo más largo que puede ser la nota de la guía (lo mismo que su candado en la base). */
+export const MAX_NOTA_DE_GUIA = 250;
+
+/**
+ * La nota como la lee SUNAT: sin caracteres de control (el NUL tumba a la base y los de control invalidan el XML), sin los invisibles que
+ * invierten o esconden el texto (U+202A a U+202E, U+2066 a U+2069, el ancho cero) y con los saltos de línea y los espacios repetidos
+ * convertidos en uno solo. Vacía no es una nota: `null`.
+ */
+export function limpiarNotaDeGuia(nota: string | null | undefined): string | null {
+  const limpia = (nota ?? "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return limpia === "" ? null : limpia;
+}
+
+/** La nota, ya limpia, cabe en la guía? Cuenta letras como las cuenta la base (un emoji es una). */
+export function errorDeNotaDeGuia(nota: string | null): string | null {
+  return nota !== null && [...nota].length > MAX_NOTA_DE_GUIA ? `La nota no puede pasar de ${MAX_NOTA_DE_GUIA} letras` : null;
+}
+
 export function errorDeEmisionDeGuia(e: EntradaDeEmision): string | null {
   if (!esRucValido(e.rucTransportista)) return "Elige la empresa que transporta la caja";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fechaEntrega)) return "Indica cuándo se entrega la caja al transportista";
   if (e.fechaEntrega < e.hoy) return "La fecha en que se entrega la caja al transportista no puede ser anterior a hoy";
+  if (e.fechaEntrega > fechaMaximaDeEntrega(e.hoy)) return `La fecha de entrega no puede pasar de ${DIAS_MAXIMOS_PARA_ENTREGAR} días desde hoy`;
   if (!Number.isFinite(e.pesoKg) || e.pesoKg <= 0) return "Falta el peso de la caja en kilos";
   if (e.pesoKg >= 100000) return "Ese peso no parece una caja";
   if (!Number.isInteger(e.bultos) || e.bultos < 1) return "Falta cuántos bultos van";
   if (e.bultos >= 10000) return "Esos bultos no parecen una caja";
   return null;
+}
+
+/**
+ * Una guía que ya salió a SUNAT (enviada o aceptada) no se toca: quien la pide otra vez con otros datos recibe «ya salió». Esto dice con qué
+ * datos SALIÓ, para decírselo, cuando lo escrito no es lo mismo (dos personas emitiendo la misma guía a la vez, cada una con su peso).
+ * Una guía pendiente o rechazada se corrige con lo nuevo: ahí no hay diferencia que avisar.
+ */
+export function datosQueNoSalieron(
+  guia: Pick<GuiaRemision, "estado" | "transportista_ruc" | "fecha_entrega_transportista" | "peso_bruto_total" | "numero_bultos">,
+  pedido: { transportistaRuc: string; fechaEntrega: string; pesoKg: number; bultos: number },
+): { pesoKg: number; bultos: number } | null {
+  if (guia.estado !== "enviado" && guia.estado !== "aceptado") return null;
+  const igual =
+    guia.transportista_ruc === pedido.transportistaRuc &&
+    guia.fecha_entrega_transportista === pedido.fechaEntrega &&
+    Math.abs(Number(guia.peso_bruto_total) - pedido.pesoKg) < 0.0005 &&
+    Number(guia.numero_bultos) === pedido.bultos;
+  return igual ? null : { pesoKg: Number(guia.peso_bruto_total), bultos: Number(guia.numero_bultos) };
+}
+
+/** «0.3 kg y 1 bulto», para decir con qué salió una guía. */
+export function fraseDeLoQueSalio(d: { pesoKg: number; bultos: number }): string {
+  return `${Number(d.pesoKg.toFixed(3))} kg y ${d.bultos} ${d.bultos === 1 ? "bulto" : "bultos"}`;
 }
 
 /** `HH:mm` en Lima de un instante. */

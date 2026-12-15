@@ -5,7 +5,10 @@ import { esYaEmitido } from "./ya-emitido-reglas";
 import { leerGuiaDelTraslado, rpcLibre, type Cliente, type ErrorRpc } from "./guias-remision-lecturas";
 import {
   datosDeGuiaParaLucode,
+  datosQueNoSalieron,
   errorDeEmisionDeGuia,
+  errorDeNotaDeGuia,
+  limpiarNotaDeGuia,
   numeroDeGuia,
   type EstadoGuia,
 } from "./guias-remision-reglas";
@@ -52,6 +55,11 @@ export async function emitirGuiaDelTraslado(supabase: Cliente, servidor: Cliente
     rucTransportista: pedido.transportistaRuc,
   });
   if (invalido) return { status: 400, body: { error: invalido } };
+  // La nota se limpia ANTES de la base: un carácter nulo o una nota larga no deben llegar como texto crudo de Postgres, y los de control
+  // invalidarían el XML que sale a SUNAT.
+  const observaciones = limpiarNotaDeGuia(pedido.observaciones);
+  const notaMala = errorDeNotaDeGuia(observaciones);
+  if (notaMala) return { status: 400, body: { error: notaMala } };
 
   const { data, error } = await rpcLibre(supabase)("reservar_guia_traslado", {
     p_transferencia_id: pedido.transferenciaId,
@@ -59,12 +67,17 @@ export async function emitirGuiaDelTraslado(supabase: Cliente, servidor: Cliente
     p_fecha_entrega: pedido.fechaEntrega,
     p_peso_bruto: pedido.pesoKg,
     p_bultos: pedido.bultos,
-    p_observaciones: pedido.observaciones ?? null,
+    p_observaciones: observaciones,
   });
   if (error) return errorDeBase(error);
   if (typeof data !== "string") return { status: 500, body: { error: "La base no devolvió la guía que reservó." } };
 
-  return transmitirGuiaDelTraslado(supabase, servidor, pedido.transferenciaId);
+  // Si la guía YA había salido (otra persona la emitió antes, o en otra pestaña), la base la devolvió tal como estaba: los datos de ESTE
+  // pedido no se aplicaron, y quien lo hizo debe saberlo (si no, cree que declaró un peso que el papel legal no dice).
+  const previa = await leerGuiaDelTraslado(supabase, pedido.transferenciaId);
+  const salioCon = previa.guia ? datosQueNoSalieron(previa.guia, pedido) : null;
+  const r = await transmitirGuiaDelTraslado(supabase, servidor, pedido.transferenciaId);
+  return salioCon && r.status === 200 ? { ...r, body: { ...r.body, salioCon } } : r;
 }
 
 /** Lo de SUNAT al vocabulario de la guía: `PENDIENTE` es «Lucode la recibió y SUNAT aún no contesta». */

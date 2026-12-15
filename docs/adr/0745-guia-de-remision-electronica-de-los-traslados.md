@@ -109,3 +109,17 @@ SE ROMPE SI:
   (sin código de establecimiento); Taller, Tienda AQP y Tienda LIM no tienen fila. Las tablas de esta migración no existían y todo de lo que depende sí.
 - Reintento automático de las guías pendientes (hoy se reenvían a mano, desde el botón de la guía), anular una guía, y vehículo propio: BACKLOG.
 - El diccionario de datos (`docs/datos/generado/`) se actualiza cuando la migración esté en producción y se refresque el volcado.
+
+## Actualización 2026-12-15 (b): lo que encontraron las pruebas de uso
+
+`/chaos` (semilla 20261215, `docs/chaos/README.md`) y `/milimetro` usaron mal la pantalla a propósito. Cuatro decisiones salieron de ahí, todas en la app:
+
+1. **La fecha de entrega no puede pasar de 30 días desde hoy** (`DIAS_MAXIMOS_PARA_ENTREGAR`, `errorDeEmisionDeGuia`, y `max` en el calendario de la hoja). Un año tecleado de más (2062) o una fecha de
+   mentira (2999) pasaban y salían a SUNAT. Los 30 días son una decisión de CAYLA, no una regla de SUNAT: la caja se entrega hoy o en estos días.
+2. **La nota de la guía se limpia antes de guardarla** (`limpiarNotaDeGuia`): sin caracteres de control (invalidan el XML que viaja a SUNAT y el nulo tumba a la base), sin los invisibles que invierten o esconden
+   el texto, con un solo espacio entre palabras; y no pasa de 250 letras, dicho con una frase (`errorDeNotaDeGuia`) y no con el texto del `check` de Postgres.
+3. **Una guía que ya salió no se toca, y quien la pidió con otros datos lo sabe** (`datosQueNoSalieron`): la respuesta trae `salioCon` y la hoja dice «La guía T001-4 ya había salido. Salió con 0.3 kg y 1 bulto,
+   no con lo que escribiste.». Con los mismos datos (doble clic, reintento) no hay aviso: es la misma guía.
+4. **La sede que recibe no lee que «todavía no hay guía»:** no puede saber si existe (ADR-0239), así que lee «La guía de este traslado es de Taller. Viaja con la caja que envía.», que es cierto exista o no.
+
+Lo que `/chaos` también dejó escrito para Felipe, porque es de la base (funciones y permisos, migración nueva): un hallazgo de seguridad (ver chat), el tope de fecha en `reservar_guia_traslado` y las frases de sus `check`.

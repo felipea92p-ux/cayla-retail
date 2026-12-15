@@ -15,7 +15,7 @@ import { useResponsable } from "@/lib/useResponsable";
 import { firmar } from "@/lib/responsable-reglas";
 import { traducirError } from "@/lib/error-escritura";
 import { sePuedeConfirmar } from "@/lib/guia-campos";
-import { errorDeEmisionDeGuia, esRucValido, leerBultosEscritos, leerPesoEscrito, pesoSugeridoKg, problemaDeBultosEscritos, problemaDePesoEscrito } from "@/lib/guias-remision-reglas";
+import { errorDeEmisionDeGuia, esRucValido, fechaMaximaDeEntrega, fraseDeLoQueSalio, leerBultosEscritos, leerPesoEscrito, pesoSugeridoKg, problemaDeBultosEscritos, problemaDePesoEscrito } from "@/lib/guias-remision-reglas";
 import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
 import { sugerenciasDeGuia } from "@/lib/sugerencias-guia-remision";
 import type { TransportistaOpcion } from "@/lib/guias-remision-lecturas";
@@ -107,10 +107,14 @@ export function HojaEmitirGuia({
     if (!agregando || !esRucValido(rucNuevo) || ultimoRuc.current === rucNuevo) return;
     ultimoRuc.current = rucNuevo;
     const control = new AbortController();
+    // Si el RUC cambia (o la hoja se cierra) mientras SUNAT todavía responde, esa consulta se cancela: no deja «buscando» pegado y el mismo RUC,
+    // vuelto a escribir, se consulta otra vez (sin esto, borrar y reponer el último dígito dejaba la caja sin nombre ni consulta).
+    let terminada = false;
     // `x-espera: no`: es una lectura de apoyo dentro de la hoja; el loader global no la tapa.
     fetch(`/api/padron?tipo=ruc&numero=${rucNuevo}`, { signal: control.signal, headers: { "x-espera": "no" } })
       .then((r) => r.json())
       .then((j: { nombre?: string | null; motivo?: string | null }) => {
+        terminada = true;
         setBuscando(false);
         if (j.nombre) {
           setNombreNuevo({ ruc: rucNuevo, nombre: j.nombre });
@@ -122,12 +126,18 @@ export function HojaEmitirGuia({
       })
       .catch((e: unknown) => {
         if ((e as Error).name === "AbortError") return;
+        terminada = true;
         setBuscando(false);
         setNombreNuevo(null);
         setSinNombre("No se pudo consultar a SUNAT ahora. Intenta de nuevo en un momento.");
       });
     setBuscando(true);
-    return () => control.abort();
+    return () => {
+      if (terminada) return;
+      control.abort();
+      ultimoRuc.current = "";
+      setBuscando(false);
+    };
   }, [agregando, rucNuevo]);
 
   const nombreListo = nombreNuevo && nombreNuevo.ruc === rucNuevo ? nombreNuevo.nombre : null;
@@ -188,13 +198,16 @@ export function HojaEmitirGuia({
       setErrorHoja("No hay conexión. La guía no se emitió: intenta de nuevo cuando vuelva.");
       return;
     }
-    const cuerpo = (await r.json().catch(() => ({}))) as { estado?: string; numero?: string; error?: string; motivo?: string; pista?: string | null };
+    const cuerpo = (await r.json().catch(() => ({}))) as { estado?: string; numero?: string; error?: string; motivo?: string; pista?: string | null; salioCon?: { pesoKg: number; bultos: number } };
     setEnviando(false);
     // Un rechazo por el responsable (no está de turno…) relee la lista del combo; lo demás no lo toca.
     responsable.despues(r.status === 403 ? { message: cuerpo.error ?? null, hint: cuerpo.pista ?? null } : null);
-    router.refresh();
+    // La pantalla se rehace solo si la guía cambió: salió (200) o quedó guardada sin salir (502). Un error de datos no la toca.
+    if (r.ok || r.status === 502) router.refresh();
     if (r.ok) {
-      if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
+      // La guía ya había salido con otros datos (otra persona, otra pestaña): lo escrito aquí NO se aplicó y se dice con qué salió.
+      if (cuerpo.salioCon) avisar.aviso(`La guía ${cuerpo.numero} ya había salido`, { detalle: `Salió con ${fraseDeLoQueSalio(cuerpo.salioCon)}, no con lo que escribiste.` });
+      else if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
       else if (cuerpo.estado === "rechazado") avisar.aviso(`SUNAT rechazó la guía ${cuerpo.numero}`, { detalle: "Mira el motivo en la guía y corrígela." });
       else avisar.exito(`Guía ${cuerpo.numero} enviada`, { detalle: "SUNAT todavía no contesta: pregúntale en un momento." });
       cerrar();
@@ -214,7 +227,7 @@ export function HojaEmitirGuia({
   return (
     <Modal
       titulo={corrige ? "Corregir la guía de remisión" : "Emitir guía de remisión"}
-      subtitulo={`Traslado ${numeroTraslado}: ${prendas} ${prendas === 1 ? "prenda" : "prendas"}. De dónde sale, adónde llega y qué lleva ya lo sabe el traslado.`}
+      subtitulo={`Traslado ${numeroTraslado}, ${prendas} ${prendas === 1 ? "prenda" : "prendas"}.`}
       onClose={onClose}
       variante="hoja"
     >
@@ -236,7 +249,7 @@ export function HojaEmitirGuia({
                   {opciones.length === 0 ? "Agregar una empresa de transporte" : "Es otra empresa"}
                 </button>
               ) : (
-                <div className="space-y-3 rounded-xl border border-sand p-3.5">
+                <div className="space-y-3 rounded-campo border border-sand p-3.5">
                   <CampoTexto
                     id={ID_RUC_NUEVO}
                     etiqueta="RUC de la empresa de transporte"
@@ -281,6 +294,8 @@ export function HojaEmitirGuia({
                 onValor={setFecha}
                 min={hoy}
                 motivoMin="No puede ser anterior a hoy."
+                max={fechaMaximaDeEntrega(hoy)}
+                motivoMax="Máximo 30 días desde hoy."
                 estricto
                 disabled={enviando}
               />

@@ -5,3 +5,8 @@ verificado en local contra un Lucode falso: emitir, preguntar a SUNAT, caída de
 Por qué así: la guía cuelga del traslado y no lo frena (la caja ya salió); el número se reserva antes de hablar con SUNAT y lo que dice se copia al emitirla; la respuesta de SUNAT solo la escribe el servidor.
 Felipe se lleva: puede emitir la guía de un traslado sin entrar a SUNAT. **Todavía no sirve en producción:** falta probar contra el sandbox de Lucode (¿incluye guías tu plan? ¿pide el MTC de Marvisur?), pegar la
 migración y cargar el código de establecimiento, la dirección y el ubigeo de cada sede, la serie y Marvisur. ADR-0745.
+
+Vuelta de revisiones (2026-12-15): pasé la pantalla y su hoja por `/milimetro`, el modo oscuro, el recorredor de guías y `/chaos` (28 ataques, semilla 20261215). Salieron y quedaron arreglados en la app: la
+fecha de entrega sin tope (2999 pasaba; ahora 30 días), una segunda pestaña que recibía «aceptada» con sus datos descartados (ahora «ya había salido, con 0.3 kg y 1 bulto»), la nota con texto crudo de la base y con
+caracteres de control o invisibles que viajaban a SUNAT (ahora se limpia y cabe en 250 letras), y la sede que recibe leyendo «todavía no tiene guía» cuando sí existía. Abiertos y de Felipe, en la base:
+un hallazgo de seguridad (ver chat) y la fecha sin tope en la función. `/formidable` queda por hacer.

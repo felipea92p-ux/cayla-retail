@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   datosDeGuiaParaLucode,
+  datosQueNoSalieron,
+  diaDicho,
+  errorDeNotaDeGuia,
+  fechaMaximaDeEntrega,
+  fraseDeLoQueSalio,
+  limpiarNotaDeGuia,
+  sumarDiasAFecha,
   errorDeEmisionDeGuia,
   horaDeLima,
   leerBultosEscritos,
@@ -154,5 +161,90 @@ describe("lo escrito en las cajas de peso y bultos: se lee tal cual, nunca se co
     for (const malo of ["", "0", "-1", "1,5", "1.5", "10000", "dos"]) expect(leerBultosEscritos(malo), malo).toBeNull();
     expect(problemaDeBultosEscritos("1.5")).toBe("Escribe los bultos con un número entero, por ejemplo 2");
     expect(problemaDeBultosEscritos("")).toBeNull();
+  });
+});
+
+describe("diaDicho", () => {
+  it("«15 dic» y no la fecha ISO", () => {
+    expect(diaDicho("2026-12-15")).toBe("15 dic");
+    expect(diaDicho("2027-01-02")).toBe("2 ene");
+    expect(diaDicho("2026-09-30")).toBe("30 set");
+  });
+  it("lo que no es una fecha no se inventa", () => {
+    expect(diaDicho(null)).toBe("—");
+    expect(diaDicho("")).toBe("—");
+    expect(diaDicho("mañana")).toBe("—");
+  });
+});
+
+describe("el tope de la fecha de entrega (chaos ENT-06/ENT-14: 2999 e infinity pasaban)", () => {
+  const base = { hoy: "2026-12-15", pesoKg: 1, bultos: 1, rucTransportista: "20498189637" };
+  it("suma días de calendario sin zonas", () => {
+    expect(sumarDiasAFecha("2026-12-15", 30)).toBe("2027-01-14");
+    expect(sumarDiasAFecha("2026-02-27", 2)).toBe("2026-03-01");
+    expect(fechaMaximaDeEntrega("2026-12-15")).toBe("2027-01-14");
+  });
+  it("hoy y el último día pasan; un día más, no", () => {
+    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2026-12-15" })).toBeNull();
+    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2027-01-14" })).toBeNull();
+    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2027-01-15" })).toMatch(/no puede pasar de 30 días/);
+  });
+  it("el año 2062 por 2026, 2999 y 9999 no salen a SUNAT", () => {
+    for (const f of ["2062-12-15", "2999-12-31", "9999-12-31"]) expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: f })).toMatch(/30 días/);
+  });
+});
+
+describe("la nota de la guía (chaos ENT-03, ENT-05, ENT-11)", () => {
+  it("quita el nulo, los de control y los invisibles que invierten o esconden el texto", () => {
+    expect(limpiarNotaDeGuia("hola\u0000mundo")).toBe("holamundo");
+    expect(limpiarNotaDeGuia("abc\u0001\u0008def")).toBe("abcdef");
+    expect(limpiarNotaDeGuia("\u202Eabc\u202C")).toBe("abc");
+    expect(limpiarNotaDeGuia("a\u200Bb\uFEFFc")).toBe("abc");
+  });
+  it("junta saltos de línea y espacios repetidos, y recorta", () => {
+    expect(limpiarNotaDeGuia("  una\n\n nota\t larga  ")).toBe("una nota larga");
+  });
+  it("vacía o solo invisible no es una nota", () => {
+    expect(limpiarNotaDeGuia("   ")).toBeNull();
+    expect(limpiarNotaDeGuia("\u200B\u202E")).toBeNull();
+    expect(limpiarNotaDeGuia(null)).toBeNull();
+    expect(limpiarNotaDeGuia(undefined)).toBeNull();
+  });
+  it("lo normal pasa intacto: tildes, ñ, comillas, símbolos y emojis", () => {
+    const n = "Caja n.º 2: ñandú, café, \"O'Brien\" 50% 🙂";
+    expect(limpiarNotaDeGuia(n)).toBe(n);
+  });
+  it("250 letras caben; 251, no (un emoji cuenta como una, como en la base)", () => {
+    expect(errorDeNotaDeGuia("x".repeat(250))).toBeNull();
+    expect(errorDeNotaDeGuia("x".repeat(251))).toBe("La nota no puede pasar de 250 letras");
+    expect(errorDeNotaDeGuia("🙂".repeat(250))).toBeNull();
+    expect(errorDeNotaDeGuia(null)).toBeNull();
+  });
+});
+
+describe("datosQueNoSalieron (chaos NAV-05: la segunda pestaña creía haber declarado 9 kg)", () => {
+  const guia = (estado: "pendiente" | "enviado" | "aceptado" | "rechazado") => ({ estado, transportista_ruc: "20498189637", fecha_entrega_transportista: "2026-12-15", peso_bruto_total: 0.3, numero_bultos: 1 });
+  const pedido = { transportistaRuc: "20498189637", fechaEntrega: "2026-12-15", pesoKg: 0.3, bultos: 1 };
+  it("lo mismo que salió: nada que avisar (el doble clic y el reintento)", () => {
+    expect(datosQueNoSalieron(guia("aceptado"), pedido)).toBeNull();
+    expect(datosQueNoSalieron(guia("enviado"), pedido)).toBeNull();
+  });
+  it("otro peso, otros bultos, otra fecha u otra empresa: dice con qué salió", () => {
+    expect(datosQueNoSalieron(guia("aceptado"), { ...pedido, pesoKg: 9 })).toEqual({ pesoKg: 0.3, bultos: 1 });
+    expect(datosQueNoSalieron(guia("enviado"), { ...pedido, bultos: 4 })).toEqual({ pesoKg: 0.3, bultos: 1 });
+    expect(datosQueNoSalieron(guia("aceptado"), { ...pedido, fechaEntrega: "2026-12-16" })).not.toBeNull();
+    expect(datosQueNoSalieron(guia("aceptado"), { ...pedido, transportistaRuc: "20512528458" })).not.toBeNull();
+  });
+  it("una guía que no salió se corrige con lo nuevo: no hay diferencia que avisar", () => {
+    expect(datosQueNoSalieron(guia("pendiente"), { ...pedido, pesoKg: 9 })).toBeNull();
+    expect(datosQueNoSalieron(guia("rechazado"), { ...pedido, pesoKg: 9 })).toBeNull();
+  });
+  it("el peso que llega de la base como texto («0.300») se compara como número", () => {
+    expect(datosQueNoSalieron({ ...guia("aceptado"), peso_bruto_total: "0.300" as unknown as number }, pedido)).toBeNull();
+  });
+  it("lo dice en palabras de tienda", () => {
+    expect(fraseDeLoQueSalio({ pesoKg: 0.3, bultos: 1 })).toBe("0.3 kg y 1 bulto");
+    expect(fraseDeLoQueSalio({ pesoKg: 12.5, bultos: 3 })).toBe("12.5 kg y 3 bultos");
+    expect(fraseDeLoQueSalio({ pesoKg: 4, bultos: 2 })).toBe("4 kg y 2 bultos");
   });
 });

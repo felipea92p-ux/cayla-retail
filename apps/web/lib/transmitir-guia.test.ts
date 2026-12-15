@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emitirGuiaDelTraslado, estadoDeGuiaSegunLucode, transmitirGuiaDelTraslado, type Cliente } from "./transmitir-guia";
+import { fechaDeLima } from "./lucode";
 import type { GuiaRemision } from "./guias-remision-reglas";
 
 // La guía de un traslado, de punta a punta con una base y un Lucode de mentira: qué se reserva, qué se transmite, qué se guarda y qué
@@ -168,7 +169,8 @@ describe("transmitirGuiaDelTraslado", () => {
 });
 
 describe("emitirGuiaDelTraslado", () => {
-  const PEDIDO = { transferenciaId: "t1", transportistaRuc: "20512528458", fechaEntrega: "2099-01-01", pesoKg: 4.5, bultos: 1 };
+  // La fecha va relativa a hoy: la guía no admite más de 30 días adelante, y una fecha fija caduca.
+  const PEDIDO = { transferenciaId: "t1", transportistaRuc: "20512528458", fechaEntrega: fechaDeLima(), pesoKg: 4.5, bultos: 1 };
 
   it("antes de gastar un número, frena lo que la base frenaría", async () => {
     const sesion = baseDe({});
@@ -200,8 +202,59 @@ describe("emitirGuiaDelTraslado", () => {
     const r = await emitirGuiaDelTraslado(sesion.cliente, servidor.cliente, { ...PEDIDO, observaciones: "Caja 1" });
     expect(sesion.llamadas[0]).toEqual({
       fn: "reservar_guia_traslado",
-      args: { p_transferencia_id: "t1", p_transportista_ruc: "20512528458", p_fecha_entrega: "2099-01-01", p_peso_bruto: 4.5, p_bultos: 1, p_observaciones: "Caja 1" },
+      args: { p_transferencia_id: "t1", p_transportista_ruc: "20512528458", p_fecha_entrega: PEDIDO.fechaEntrega, p_peso_bruto: 4.5, p_bultos: 1, p_observaciones: "Caja 1" },
     });
     expect(r.body.estado).toBe("enviado");
+  });
+
+  it("la fecha del año 2999 no sale a SUNAT ni gasta un número (chaos ENT-06)", async () => {
+    const sesion = baseDe({});
+    const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, fechaEntrega: "2999-12-31" });
+    expect(r.status).toBe(400);
+    expect(String(r.body.error)).toMatch(/no puede pasar de 30 días/);
+    expect(sesion.llamadas).toHaveLength(0);
+  });
+
+  it("una nota con carácter nulo o invisibles se limpia ANTES de la base (chaos ENT-05, ENT-11)", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    lucode({ success: true, payload: { estado: "PENDIENTE" } });
+    const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
+    await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "hola\u0000 \u202Emundo\u202C\n  fin" });
+    expect(sesion.llamadas[0].args.p_observaciones).toBe("hola mundo fin");
+  });
+
+  it("una nota de 251 letras se dice con una frase, no con el texto de Postgres (chaos ENT-03)", async () => {
+    const sesion = baseDe({});
+    const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "x".repeat(251) });
+    expect(r).toEqual({ status: 400, body: { error: "La nota no puede pasar de 250 letras" } });
+    expect(sesion.llamadas).toHaveLength(0);
+  });
+
+  it("una nota solo de invisibles no es una nota: se guarda sin nota", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    lucode({ success: true, payload: { estado: "PENDIENTE" } });
+    const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
+    await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "\u200B\u202E  " });
+    expect(sesion.llamadas[0].args.p_observaciones).toBeNull();
+  });
+
+  describe("la guía ya había salido (chaos NAV-05: dos pestañas, dos pesos)", () => {
+    const SALIDA = { ...GUIA, estado: "aceptado" as const, entorno_transmision: "sandbox" as const, fecha_entrega_transportista: PEDIDO.fechaEntrega, peso_bruto_total: 0.3, numero_bultos: 1, transportista_ruc: PEDIDO.transportistaRuc };
+
+    it("con otros datos: responde la guía tal como salió y DICE con qué salió", async () => {
+      const f = vi.spyOn(globalThis, "fetch");
+      const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [SALIDA] } });
+      const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, pesoKg: 9, bultos: 3 });
+      expect(f).not.toHaveBeenCalled();
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ estado: "aceptado", yaAceptada: true, salioCon: { pesoKg: 0.3, bultos: 1 } });
+    });
+
+    it("con los mismos datos (doble clic, reintento): sin aviso de diferencia", async () => {
+      const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [SALIDA] } });
+      const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, pesoKg: 0.3, bultos: 1 });
+      expect(r.status).toBe(200);
+      expect(r.body).not.toHaveProperty("salioCon");
+    });
   });
 });

@@ -32,7 +32,8 @@ export default async function GuiaDeRemisionPage({ params }: { params: Promise<{
     <div className="space-y-6">
       <EncabezadoPagina
         sede={persona.ubicacionEtiqueta}
-        titulo={`Guía de remisión del traslado ${traslado.numero}`}
+        titulo="Guía de remisión"
+        detalle={`Traslado ${traslado.numero}`}
         subtitulo={`De ${traslado.ubicacionOrigenNombre} hacia ${traslado.ubicacionDestinoNombre}: el papel de SUNAT que viaja con la caja.`}
         volver={<Volver href={rutaDelPaseDeTraslado(traslado.id)} a="la caja" />}
       />

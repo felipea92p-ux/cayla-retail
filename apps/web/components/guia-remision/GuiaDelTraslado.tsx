@@ -11,7 +11,7 @@ import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { avisar } from "@/components/ui/Avisos";
 import { ConfirmarTransmision } from "@/components/ConfirmarTransmision";
 import { HojaEmitirGuia } from "@/components/guia-remision/HojaEmitirGuia";
-import { numeroDeGuia, prendasDeLaGuia, puedeConsultarGuia, puedeReintentarGuia, textoEstadoGuia, type EstadoGuia, type GuiaRemision } from "@/lib/guias-remision-reglas";
+import { diaDicho, numeroDeGuia, prendasDeLaGuia, puedeConsultarGuia, puedeReintentarGuia, textoEstadoGuia, type EstadoGuia, type GuiaRemision } from "@/lib/guias-remision-reglas";
 import type { TransportistaOpcion } from "@/lib/guias-remision-lecturas";
 
 // La guía de remisión de UN traslado (ADR-0745), vista desde la sede que envía (o un líder). Sin guía, ofrece emitirla; con guía, dice en qué
@@ -83,13 +83,12 @@ export function GuiaDelTraslado({
     return (
       <section className="card-cayla space-y-4 p-5" data-guia="guia-remision.sin-guia" aria-labelledby="guia-sin">
         <div id="guia-sin">
-          <TituloGrupo>Este traslado todavía no tiene guía de remisión</TituloGrupo>
+          {/* La sede que recibe no sabe si la guía existe (la base no se lo dice, ADR-0239): no se le afirma que falta. */}
+          <TituloGrupo>{puedeEmitir ? "Este traslado todavía no tiene guía de remisión" : `La guía de este traslado es de ${traslado.origen}`}</TituloGrupo>
         </div>
         {puedeEmitir ? (
           <>
-            <p className="text-sm leading-relaxed text-secundario">
-              Es el papel que viaja con la caja. Se emite aquí y llega a SUNAT por Lucode: no hace falta entrar a la página de SUNAT.
-            </p>
+            <p className="text-sm text-secundario">El papel de SUNAT que va con la caja.</p>
             <div>
               <Boton type="button" peso="primario" aria-haspopup="dialog" onClick={() => setHoja("emitir")} data-guia="guia-remision.emitir-boton">
                 Emitir guía de remisión
@@ -97,7 +96,7 @@ export function GuiaDelTraslado({
             </div>
           </>
         ) : (
-          <p className="text-sm leading-relaxed text-secundario">La guía de este traslado la emite {traslado.origen}, que es quien envía la caja, o un líder.</p>
+          <p className="text-sm text-secundario">Viaja con la caja que envía.</p>
         )}
         {hoja && (
           <HojaEmitirGuia
@@ -123,21 +122,18 @@ export function GuiaDelTraslado({
 
         {guia.estado === "rechazado" && (
           <Aviso tono="error" titulo="SUNAT rechazó la guía">
-            {guia.motivo_rechazo ?? "SUNAT no dijo por qué."} Corrígela y vuelve a enviarla: conserva el mismo número.
+            {guia.motivo_rechazo ?? "SUNAT no dijo por qué."}
           </Aviso>
         )}
         {sinSalir && (
-          <Aviso tono="atencion" titulo="La guía quedó guardada, pero todavía no salió a SUNAT">
-            {guia.ultimo_error ? `Lo último que pasó: ${guia.ultimo_error.replace(/[.\s]+$/, "")}.` : "Falta enviarla."} La caja puede viajar mientras tanto, pero hay que enviarla.
+          <Aviso tono="atencion" titulo="Todavía no salió a SUNAT">
+            {guia.ultimo_error ? `${guia.ultimo_error.replace(/[.\s]+$/, "")}.` : "Falta enviarla."}
           </Aviso>
-        )}
-        {guia.estado === "enviado" && (
-          <p className="nota-cayla">SUNAT todavía no contesta. Pregúntale en un momento: cuando la acepte, aquí aparece su PDF.</p>
         )}
 
         <Pares>
           <ParDato rotulo="Transporta">{guia.transportista.denominacion}</ParDato>
-          <ParDato rotulo="Se entrega el">{guia.fecha_entrega_transportista}</ParDato>
+          <ParDato rotulo="Se entrega el">{diaDicho(guia.fecha_entrega_transportista)}</ParDato>
           <ParDato rotulo="Peso">{`${Number(guia.peso_bruto_total)} kg`}</ParDato>
           <ParDato rotulo="Bultos">{guia.numero_bultos}</ParDato>
           {guia.entorno_transmision === "sandbox" && <ParDato rotulo="Ambiente" tono="ambar">De prueba (sin valor legal)</ParDato>}
@@ -167,9 +163,9 @@ export function GuiaDelTraslado({
 
       <div className="card-cayla space-y-2 p-5" data-guia="guia-remision.prendas">
         <TituloGrupo cuenta={prendas}>Lo que declara la guía</TituloGrupo>
-        <ul className="divide-y divide-sand rounded-xl border border-sand">
+        <ul className="divide-y divide-sand rounded-campo border border-sand">
           {guia.items.map((i) => (
-            <li key={i.codigo_interno} className="flex items-baseline justify-between gap-3 px-3.5 py-2.5">
+            <li key={i.codigo_interno} className="flex items-baseline justify-between gap-3 px-4 py-3">
               <span className="min-w-0 break-words text-sm text-tinta">{i.descripcion}</span>
               <span className="shrink-0 text-sm font-semibold tabular-nums text-tinta">× {i.cantidad}</span>
             </li>

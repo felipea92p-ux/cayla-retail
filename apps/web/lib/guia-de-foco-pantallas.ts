@@ -173,7 +173,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   // «falta» = lo que el envío ya rechazaba (hacia, llegada desde hoy, prenda y cantidad en cada línea, Responsable), probado en
   // `lib/traslado-nuevo-guia.test.ts`; la nota es opcional y no entra.
   "/inventario/traslados/nuevo": { estado: "aplicada", evidencia: ["components/MoverMercaderiaFormV2.tsx"] },
-  "/inventario/traslados/guia-de-remision/[id]": { estado: "aplicada", evidencia: ["components/guia-remision/HojaEmitirGuia.tsx"] },
+  "/inventario/traslados/guia-de-remision/[id]": { estado: "no-aplica", motivo: "La página solo muestra el estado de la guía y sus botones; lo que se llena vive en su hoja «Emitir» (`HojaEmitirGuia`, declarada en MODALES con su guía de foco)." },
   // ADR-0738 (7a): la lista no tiene campos; lo que se llena está en su hoja (`ResponderOfertaModal`, aplicada).
   "/inventario/traslados/ofertas": { estado: "aplicada", evidencia: ["components/ofertas-taller/ResponderOfertaModal.tsx"] },
   "/inventario/traslados/devolver": { estado: "aplicada", evidencia: ["components/devolucion-taller/DevolverAlTallerModal.tsx"] },
