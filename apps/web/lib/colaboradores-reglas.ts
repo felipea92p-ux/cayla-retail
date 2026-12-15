@@ -99,12 +99,33 @@ export type FraseEvento = {
 const R = (texto: string, fuerte = false) => ({ texto, fuerte });
 const como = (rol: RolColaborador | null) => (rol ? ETIQUETA_ROL[rol] : "Integrante");
 
-/** La frase de una línea del historial. `por_nombre` nulo solo pasa con las altas sembradas. */
+/** El motivo con que la base anota el alta de quien llega solo de Dynamic al marcar asistencia
+ *  (`retail.fn_sincronizar_personas_de_dynamic`, ADR-0746). Es el MISMO texto que escribe la migración
+ *  `20261215203000`: `colaboradores-reglas.test.ts` los ata, para que uno no cambie sin el otro. */
+export const MOTIVO_ALTA_DE_DYNAMIC = "Llegó de Dynamic al marcar asistencia";
+
+/** Lo que dice la etiqueta de una alta que espera el ok de un líder: quién la pidió o, si nadie (llegó sola de Dynamic), eso.
+ *  Sin autor y pendiente solo pasa con las que trae la sincronización: `agregar_colaborador` siempre deja a quien la pidió. */
+export function origenDeAltaPendiente(propuestoPor: string | null, propuestoEn: string): string {
+  const cuando = fechaLima(propuestoEn);
+  return propuestoPor ? `Lo pidió ${propuestoPor} el ${cuando}` : `${MOTIVO_ALTA_DE_DYNAMIC} el ${cuando}`;
+}
+
+/** La frase de una línea del historial. `por_nombre` nulo pasa con las altas sembradas y con las que trae solas la sincronización con Dynamic. */
 export function fraseEvento(e: Pick<EventoAcceso, "accion" | "persona_nombre" | "por_nombre" | "rol" | "ubicacion_anterior" | "ubicacion_nueva" | "motivo">): FraseEvento {
   const quien = e.por_nombre ?? "Alguien";
   const persona = e.persona_nombre ?? "una persona";
   switch (e.accion) {
     case "alta":
+      // Sin autor y con el motivo exacto de la sincronización: no la dio un líder ni «ya tenía acceso», llegó sola (ADR-0746).
+      if (e.por_nombre === null && e.motivo === MOTIVO_ALTA_DE_DYNAMIC) {
+        return {
+          etiqueta: "Alta",
+          tono: "verde",
+          partes: [R(persona, true), R(" llegó de Dynamic al marcar asistencia.")],
+          detalle: e.ubicacion_nueva ? `Ubicación: ${e.ubicacion_nueva}` : null,
+        };
+      }
       if (e.por_nombre === null) {
         return {
           etiqueta: "Alta",
