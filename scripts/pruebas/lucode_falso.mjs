@@ -11,6 +11,8 @@
  *                               código de establecimiento, transportista, prendas) y responde «generado» SIN estado, como la documentación; la
  *                               primera consulta a /status la da por ACEPTADA (SUNAT contestó). «ya emitido» igual que un comprobante.
  *   · GET  /xml/<doc>/<S-N>   → el XML UBL 2.1 con la forma del que firma Lucode (firma, emisor, cliente, totales, líneas).
+ *   · GET  /cdr/<doc>/<S-N>   → una constancia de recepción mínima, y GET /pdf/<doc>/<S-N> → un PDF de una página que dice que es de prueba
+ *                               (sin ellos, «Ver el PDF» y «Constancia de SUNAT» daban 404 en una prueba de uso: lo notó la prueba ciega de /formidable).
  * Y dos puertas de la prueba:
  *   · POST /__sembrar  [{ documento, serie, numero, fecha_de_emision, total, cliente_tipo_de_documento,
  *                         cliente_numero_de_documento, lineas, estado }]  → documentos que «ya tenía» (el primer envío
@@ -36,6 +38,29 @@ const clave = (documento, serie, numero) => `${documento}:${String(serie).toUppe
 function direcciones(documento, serie, numero) {
   const id = `${String(serie).toUpperCase()}-${Number(numero)}`;
   return { xml: `${base}/xml/${documento}/${id}`, cdr: `${base}/cdr/${documento}/${id}`, pdf: { a4: `${base}/pdf/${documento}/${id}` } };
+}
+
+/** Un PDF válido de una página con una línea de texto: lo justo para que un navegador lo abra. */
+function pdfMinimo(texto) {
+  const limpio = String(texto).replace(/[()\\]/g, " ");
+  const flujo = `BT /F1 12 Tf 56 760 Td (${limpio}) Tj ET`;
+  const objetos = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${flujo.length} >>\nstream\n${flujo}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let salida = "%PDF-1.4\n";
+  const desfases = [];
+  objetos.forEach((o, i) => {
+    desfases.push(salida.length);
+    salida += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const inicioXref = salida.length;
+  salida += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n${desfases.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}`;
+  salida += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${inicioXref}\n%%EOF\n`;
+  return Buffer.from(salida, "latin1");
 }
 
 function xmlDe(d) {
@@ -128,6 +153,20 @@ const servidor = createServer(async (req, res) => {
   if (xml && req.method === "GET") {
     const d = documentos.get(clave(xml[1], xml[2], xml[3]));
     return d ? responder(res, 200, xmlDe(d.datos), "application/xml; charset=utf-8") : responder(res, 404, "Not found", "text/plain");
+  }
+  const cdr = /^\/cdr\/([a-z_]+)\/([A-Z0-9]{4})-(\d+)$/i.exec(ruta);
+  if (cdr && req.method === "GET") {
+    const d = documentos.get(clave(cdr[1], cdr[2], cdr[3]));
+    return d
+      ? responder(res, 200, `<?xml version="1.0" encoding="UTF-8"?><ApplicationResponse><Note>Constancia de recepción de prueba (Lucode falso)</Note><DocumentReference>${cdr[2].toUpperCase()}-${Number(cdr[3])}</DocumentReference></ApplicationResponse>`, "application/xml; charset=utf-8")
+      : responder(res, 404, "Not found", "text/plain");
+  }
+  const pdf = /^\/pdf\/([a-z_]+)\/([A-Z0-9]{4})-(\d+)$/i.exec(ruta);
+  if (pdf && req.method === "GET") {
+    const d = documentos.get(clave(pdf[1], pdf[2], pdf[3]));
+    if (!d) return responder(res, 404, "Not found", "text/plain");
+    res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": "inline" });
+    return res.end(pdfMinimo(`${pdf[2].toUpperCase()}-${Number(pdf[3])}: documento de prueba (Lucode falso), sin valor legal`));
   }
   return responder(res, 404, { success: false, message: "Ruta desconocida en el Lucode falso" });
 });
