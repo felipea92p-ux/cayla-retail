@@ -24,3 +24,8 @@ Felipe se lleva: la migración `212000` cambió (sigue sin pegarse en producció
 Qué hice: por pedido de Felipe pegué en producción las cuatro migraciones de ADR-0747 (la 4 en dos partes). Antes comparé, función por función, que producción estaba como la base sobre la que se probó.
 Por qué así: cada parte llevaba una comprobación al final que la deshacía entera si algo no quedaba idéntico a lo probado, así un error de copia no podía llegar a una función en uso.
 Felipe se lleva: la web de producción sigue igual (no se ha fusionado nada). Antes de fusionar, la nota de crédito con dos prendas en el sandbox de Lucode.
+
+## 2026-12-16 (Cambios: la nota de crédito de dos prendas, probada en el sandbox de Lucode)
+Qué hice: con la clave que puso Felipe y el entorno en `sandbox`, vendí tres prendas en local y cambié dos en una tanda. Salieron aceptadas la boleta, la nota de crédito 07 con dos líneas y la boleta nueva, confirmadas además consultando su estado a Lucode.
+Por qué así: era el único camino que nunca se había transmitido; con la compra de tres prendas la nota sale 07 y no 06. Antes de emitir se comprobó la clave con una consulta de solo lectura y que los números estuvieran libres.
+Felipe se lleva: la base local quedó como antes; el PR ya se puede fusionar.

@@ -140,33 +140,25 @@ SE ROMPE SI:
   cobrar S/ 35.10» (S/ 110.00 y −S/ 74.90), una nota de S/ 144.80 y una boleta de S/ 179.90, la fila de la falda con `variante_nueva_id` nulo, y la
   lista de compras dice «Cambiada sin llevarse otra: su valor sumó a la cuenta»; a 375 px el interruptor y la balanza caben sin desborde.
 
-## La prueba en el sandbox de Lucode (pendiente, antes de fusionar)
+## La prueba en el sandbox de Lucode (2026-12-16, hecha)
 
-Qué falta probar: **una nota de crédito 07 con DOS líneas** y su boleta nueva. Se hace en local, como la de ADR-0671 (la vista previa de Vercel no
-tiene la clave). La compra de prueba tiene **tres** prendas y el cliente trae dos: si trajera todas, saldría una nota 06 y no la 07.
+En local (la vista previa de Vercel no tiene la clave), con el token de CAYLA S.A.C. y `LUCODE_ENTORNO=sandbox`, desde las pantallas: una venta de
+tres prendas en Punto de Venta y, en Cambios, la tanda por turnos (la blusa por una casaca; la falda sin reemplazo; se cobraron S/ 25.10 en efectivo).
+Con series de prueba `B092` y `BC92`, **los tres documentos salieron ACEPTADO** (confirmado además consultando su estado a Lucode):
+- `B092-1`, la boleta de la venta (S/ 254.70);
+- `BC92-1`, **la nota de crédito 07 con DOS líneas** (S/ 79.90 y S/ 74.90, total S/ 154.80): la que nunca se había probado;
+- `B092-2`, la boleta nueva por lo que se llevó (S/ 179.90).
+El vigía (INV-30 e INV-31) quedó en cero para ese cambio. No se probó contra la SUNAT real.
 
-**La clave es la misma del sandbox y de producción** (una por RUC). Lo único que la vuelve prueba es `LUCODE_ENTORNO=sandbox`, que además es el valor
-cuando la variable falta. Con `produccion` los documentos irían a SUNAT de verdad.
-
-1. **Felipe** agrega en `apps/web/.env.local` estas dos líneas (la clave se copia del panel de Lucode; no se pega en el chat):
-   `LUCODE_TOKEN=…` y `LUCODE_ENTORNO=sandbox`.
-2. **Antes de emitir** se comprueba que el entorno sea `sandbox` y se reinicia la web local para que lea las variables.
-3. **Base local:** se archivan las series de Tienda Lima (boleta y nota de crédito) y se crean `B092` y `BC92` (las `B091` y `BC91` ya se usaron en la
-   prueba de ADR-0671). Ensayado en una transacción que se revirtió: sale `B092-1`, `BC92-1` (07, dos líneas, S/ 154.80) y `B092-2` (S/ 179.90).
-4. **Vender** (Tienda Lima, caja abierta): Blusa Emma negra M, Falda Renata negra M y Pantalón Carla negro 30, con boleta y sin documento. Esperar a que
-   la boleta diga **Aceptado**.
-5. **Cambios** con esa boleta: traer la blusa y la falda. Por la blusa se lleva la Casaca Xime negra M; en la falda, «No se lleva otra por esta».
-   Total a cobrar S/ 25.10. Confirmar.
-6. **Listo si** la nota `BC92-1` (motivo 07, dos líneas) y la boleta `B092-2` quedan **Aceptado**, y el vigía (INV-30 e INV-31) sigue en cero.
-   Si SUNAT rechaza algo, no se fusiona: se anota el mensaje y se corrige.
-7. **Al terminar** se devuelven las series de la base local y Felipe quita las dos líneas de `.env.local`.
+Para repetirlo: además de las dos variables de Lucode, la web local necesita `SUPABASE_SERVICE_ROLE_KEY` de la base **local** (`supabase status`) para
+guardar la respuesta; la compra de prueba lleva tres prendas y el cliente trae dos (si trae todas, sale una nota 06); y la próxima vez, series sin
+usar en el sandbox (`B093`, `BC93`).
 
 ## Producción
 
 **Base pegada en producción el 2026-12-16** (Felipe lo pidió). Cada parte llevó al final una comprobación que la deshacía si alguna función no quedaba
 con el mismo cuerpo que la probada; las 12 quedaron idénticas y el vigía (INV-30 e INV-31) en cero sobre los 45 cambios que había. De la parte 3 se
-escribieron solo INV-30 e INV-31: las otras 29 ya estaban iguales. **Sigue pendiente, antes de publicar la web,** lo mismo que se hizo con ADR-0671:
-**la primera nota 07 con DOS prendas** se prueba en el sandbox de Lucode (hasta hoy solo se transmitió una con una prenda). Las partes, en el orden en
+escribieron solo INV-30 e INV-31: las otras 29 ya estaban iguales. La nota 07 con dos prendas ya se probó en el sandbox (arriba). Las partes, en el orden en
 que se pegaron:
 1. `20261215211000_cambio_tanda_parte1_columna.sql`: `cambios.tanda_id` y su índice (un `alter table` de una tabla chica, solo).
 2. `20261215212000_cambio_tanda_parte2_funciones.sql`: la guardia de `fn_documentos_del_cambio`, `fn_documentos_de_la_tanda`, `registrar_cambio_tanda`,
