@@ -35,7 +35,45 @@ export function duracionDe(tono: TonoAviso, opciones?: { accion?: unknown; durac
 export type EnLaPila = { id: number; tono: TonoAviso; visto: boolean };
 
 /**
- * El reloj del aviso empezó a correr A LA VISTA (la tarjeta terminó su entrada): desde ahí cuenta como visto.
+ * Cuánto tiene que estar un aviso a la vista para darlo por visto (2026-12-16). Antes «visto» era «se montó» (con las animaciones
+ * apagadas, lo de fábrica desde el ADR-0625) o los 520 ms del anillo: el `router.refresh()` que sigue a un guardado ocupaba la pantalla
+ * 1 ms después de pintarlo y el aviso, ya «visto», no volvía nunca (en Vitrina, Proveedores y Procesos duraba 1 ms). Un aviso que nadie
+ * alcanzó a leer no está visto: espera a que la pantalla se libere y sale entero.
+ */
+export const MS_PARA_DARLO_POR_VISTO = 1500;
+
+/**
+ * Vigila una tarjeta que está a la vista: avisa UNA vez que ya cuenta como vista, a los `MS_PARA_DARLO_POR_VISTO` o antes si la persona
+ * tocó o tecleó algo que no es un aviso (ya siguió con lo suyo: su «Deshacer» quedó viejo, como en «Traer de vuelta» y luego «Enviar a
+ * maquila»). Devuelve cómo dejar de vigilar: la tarjeta lo llama al desmontarse, y si se desmontó antes de tiempo (la pantalla se ocupó)
+ * no cuenta como vista. `pagina` es el `document`; se pide por parámetro para probarlo sin DOM.
+ */
+export function vigilarSiSeVio(pagina: EventTarget, esDeUnAviso: (objetivo: EventTarget | null) => boolean, alVerse: () => void): () => void {
+  const eventos = ["pointerdown", "keydown"] as const;
+  // Como objeto y no `true`: el `removeEventListener` de Node ignora el booleano y en la prueba los escuchas quedaban puestos.
+  const enCaptura = { capture: true };
+  let listo = false;
+  const dejar = () => {
+    clearTimeout(reloj);
+    eventos.forEach((e) => pagina.removeEventListener(e, alTocar, enCaptura));
+  };
+  const ver = () => {
+    if (listo) return;
+    listo = true;
+    dejar();
+    alVerse();
+  };
+  const alTocar = (e: Event) => {
+    if (!esDeUnAviso(e.target)) ver();
+  };
+  const reloj = setTimeout(ver, MS_PARA_DARLO_POR_VISTO);
+  // En captura: un control que detiene el evento (un combo, una hoja que se queda con el Escape) no esconde que la persona siguió.
+  eventos.forEach((e) => pagina.addEventListener(e, alTocar, enCaptura));
+  return dejar;
+}
+
+/**
+ * El aviso estuvo a la vista lo suficiente, o la persona siguió con otra cosa: desde ahí cuenta como visto (`vigilarSiSeVio`).
  * Devuelve la misma referencia si no cambia nada (`useSyncExternalStore` compara por identidad).
  */
 export function conVisto<T extends EnLaPila>(pila: readonly T[], id: number): readonly T[] {
