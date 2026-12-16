@@ -4,7 +4,7 @@ import "@/app/estilos/vidrio/colaboradores.css";
 import { useMemo, useState } from "react";
 import { Check, LayoutGrid, List, MonitorSmartphone, SearchX, Users, X } from "lucide-react";
 import type { ColaboradorPendiente } from "@/lib/colaboradores";
-import { fechaLima, plural } from "@/lib/colaboradores-reglas";
+import { origenDeAltaPendiente, plural } from "@/lib/colaboradores-reglas";
 import {
   agruparPorSede,
   atajosEquipo,
@@ -205,7 +205,7 @@ function EsperanTuOk({
         {pendientes.map((p) => (
           <li
             key={p.persona_id}
-            title={`Lo pidió ${p.propuesto_por ?? "un líder"} · ${fechaLima(p.propuesto_en)}`}
+            title={origenDeAltaPendiente(p.propuesto_por, p.propuesto_en)}
             className={`colab-ok-alta flex max-w-full items-center justify-between gap-2 py-1 pl-3 pr-1 text-sm text-tinta ${ocupadoId === p.persona_id ? "opacity-50" : ""}`}
           >
             <strong className="truncate font-semibold">{p.nombre}</strong>

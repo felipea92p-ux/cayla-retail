@@ -109,3 +109,8 @@ hace falta; es re-ejecutable). No hay orden estricto con el despliegue de la web
 Después: `pnpm datos:generar:produccion` tras refrescar el volcado
 (`docs/datos/generado/COMO-REFRESCAR.md`) para que la columna `estado` y las dos funciones nuevas
 entren al diccionario.
+
+
+## Actualización (2026-12-15, ADR-0746)
+
+El alta manual de este ADR sigue siendo la única que da **acceso al ERP**. Pero ya no es la única que crea la fila de `retail.colaboradores`: quien marca asistencia en Dynamic y no tiene fila llega solo, como `pendiente_aprobacion` (se puede elegir de responsable; no entra hasta que un líder la apruebe aquí). Ver `docs/adr/0746-personas-de-dynamic-llegan-solas.md`. *El texto de arriba se conserva como quedó el 2026-09-22.*

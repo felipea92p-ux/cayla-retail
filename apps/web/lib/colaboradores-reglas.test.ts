@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { DynamicDisponible } from "./colaboradores";
 import {
@@ -7,6 +8,8 @@ import {
   fechaLima,
   filtrarDisponibles,
   fraseEvento,
+  MOTIVO_ALTA_DE_DYNAMIC,
+  origenDeAltaPendiente,
   vistaDe,
 } from "./colaboradores-reglas";
 
@@ -89,6 +92,21 @@ describe("fraseEvento", () => {
     expect(texto(f)).toBe("Angie ya tenía acceso como Líder cuando se empezó a llevar este historial.");
     expect(f.detalle).toBeNull();
   });
+  it("alta que llegó sola de Dynamic (ADR-0746): lo dice, no inventa un líder ni dice que ya tenía acceso", () => {
+    const f = fraseEvento({ ...base, accion: "alta", por_nombre: null, rol: "integrante", ubicacion_nueva: "Tienda TRU", motivo: MOTIVO_ALTA_DE_DYNAMIC });
+    expect(f.etiqueta).toBe("Alta");
+    expect(texto(f)).toBe("Angie llegó de Dynamic al marcar asistencia.");
+    expect(f.detalle).toBe("Ubicación: Tienda TRU");
+    expect(f.partes.filter((p) => p.fuerte).map((p) => p.texto)).toEqual(["Angie"]);
+  });
+  it("un motivo cualquiera sin autor sigue siendo una alta sembrada (solo el motivo exacto de Dynamic cambia la frase)", () => {
+    const f = fraseEvento({ ...base, accion: "alta", por_nombre: null, rol: "lider", motivo: "Otra cosa" });
+    expect(texto(f)).toBe("Angie ya tenía acceso como Líder cuando se empezó a llevar este historial.");
+  });
+  it("un alta con autor sigue diciendo quién la dio aunque el motivo sea el de Dynamic", () => {
+    const f = fraseEvento({ ...base, accion: "alta", motivo: MOTIVO_ALTA_DE_DYNAMIC });
+    expect(texto(f)).toBe("Felipe dio acceso a Angie como Integrante.");
+  });
   it("suspensión con motivo", () => {
     const f = fraseEvento({ ...base, accion: "suspension", motivo: "Cese de temporada" });
     expect(f.tono).toBe("ambar");
@@ -133,5 +151,16 @@ describe("vistaDe (dos secciones; los enlaces viejos siguen funcionando)", () =>
     expect(vistaDe("suspendidos").estado).toBe("suspendidas");
     expect(vistaDe("inactivas").estado).toBe("inactivas");
     expect(vistaDe("actividad")).toMatchObject({ seccion: "cuentas", actividad: true });
+  });
+});
+
+describe("altas que llegan solas de Dynamic (ADR-0746)", () => {
+  it("Pendientes dice quién pidió el alta y, si nadie la pidió, que llegó de Dynamic", () => {
+    expect(origenDeAltaPendiente("Felipe Alvarez", "2026-12-15T15:00:00Z")).toBe("Lo pidió Felipe Alvarez el 15/12/2026");
+    expect(origenDeAltaPendiente(null, "2026-12-15T15:00:00Z")).toBe("Llegó de Dynamic al marcar asistencia el 15/12/2026");
+  });
+  it("el motivo de la web es EXACTAMENTE el que escribe la migración (si uno cambia, el otro también)", () => {
+    const sql = readFileSync(new URL("../../../supabase/migrations/20261215203000_personas_de_dynamic_llegan_solas.sql", import.meta.url), "utf8");
+    expect(sql).toContain(`'${MOTIVO_ALTA_DE_DYNAMIC}'`);
   });
 });

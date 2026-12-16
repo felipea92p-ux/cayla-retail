@@ -1673,6 +1673,12 @@ export const PRUEBAS = [
   // nunca se aprobó. Cada caso termina en ROLLBACK.
   "pruebas:colaboradores-alta-aprobacion",
 
+  // Quien marca asistencia en Dynamic llega solo a retail (ADR-0746): `fn_sincronizar_personas_de_dynamic` crea su fila como
+  // Integrante `pendiente_aprobacion` (se elige de responsable, no entra al ERP hasta que un líder la apruebe) y nunca recrea
+  // una baja, una suspensión, una cuenta de servicio ni a quien no marcó; `fn_asesoras_de_turno` la trae en la misma lectura
+  // y, si Dynamic falla, sigue como siempre. Cada caso termina en ROLLBACK.
+  "pruebas:personas-de-dynamic-llegan-solas",
+
   // Endurecimiento de colaboradores (ADR-0145): `authenticated`/`anon` ya no escriben `retail.colaboradores`
   // directo (solo las RPC, security definer); el CHECK rechaza un colaborador sin ubicación y deja pasar a un
   // líder sin ella; `agregar_colaborador`/`quitar_colaborador` avisan la segunda vez en vez de callar, y
