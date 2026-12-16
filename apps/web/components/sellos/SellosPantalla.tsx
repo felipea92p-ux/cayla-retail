@@ -178,8 +178,7 @@ export function SellosPantalla({
   const [descuentoAbiertoId, setDescuentoAbiertoId] = useState<string | null>(null);
   // La hoja «Nuevo descuento» o «Cambiar el %» (ADR-0677): `cambiando` es el descuento al que se le cambia el %.
   const [hojaDeDescuento, setHojaDeDescuento] = useState<{ cambiando: DescuentoDeLista | null } | null>(null);
-  // Cuando un descuento se crea, cambia de % o se apaga, la lista se vuelve a leer, y su aviso sale DESPUÉS: si saliera antes, el refresco
-  // ocuparía la pantalla con el aviso ya visto y la pila lo retiraría con su «Deshacer» (lib/avisos-reglas.ts).
+  // Cuando un descuento se crea, cambia de % o se apaga, la lista se vuelve a leer, y su aviso sale DESPUÉS, con lo nuevo ya a la vista.
   const [refrescando, iniciarRefresco] = useTransition();
   const avisoTrasRefresco = useRef<(() => void) | null>(null);
   useEffect(() => {

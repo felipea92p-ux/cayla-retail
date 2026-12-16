@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { emitirDocumentoLucode, fechaDeLima, interpretarEstadoAnulacion, type DatosComprobante } from "./lucode";
+import { consultarGuiaLucode, emitirDocumentoLucode, emitirGuiaLucode, fechaDeLima, interpretarEstadoAnulacion, payloadGuiaDe, type DatosComprobante, type DatosGuia } from "./lucode";
 
 // El vocabulario de anulación de Lucode NO es el de emisión. Estos casos
 // existen porque `traducirEstado` (el de emisión) manda a PENDIENTE todo lo
@@ -137,5 +137,132 @@ describe("fechaDeLima y fecha_de_emision", () => {
   });
   it("sin día explícito sale el de hoy en Lima", async () => {
     expect(await fechaQueSale()).toBe(fechaDeLima());
+  });
+});
+
+// La guía de remisión remitente (ADR-0745). Todo esto sale de la documentación pública de Lucode, que ya se equivocó antes: lo que de
+// verdad acepta lo dice la primera guía de prueba en el sandbox. Aquí se fija lo que CAYLA manda, para que un cambio no pase callado.
+describe("guía de remisión: lo que se manda a /api/v3/dispatches", () => {
+  const GUIA: DatosGuia = {
+    serie: "T001",
+    numero: 7,
+    fechaEmision: "2026-12-15",
+    horaEmision: "17:22",
+    fechaEntregaATransportista: "2026-12-16",
+    destinatario: { tipoDeDocumento: "6", numeroDeDocumento: "20123456789", denominacion: "CAYLA SAC", direccion: "Jr. Pizarro 100, Trujillo" },
+    puntoDePartida: { ubigeo: "150132", direccion: "Av. Lurigancho 626", codigoEstablecimiento: "0001" },
+    puntoDeLlegada: { ubigeo: "130101", direccion: "Jr. Pizarro 100, Trujillo", codigoEstablecimiento: "0002" },
+    pesoBrutoTotal: 4.5,
+    numeroDeBultos: 2,
+    transportista: { ruc: "20512528458", denominacion: "MARVISUR S.A.C." },
+    items: [{ codigoInterno: "BLU-0042-AZM-M", descripcion: "Blusa Aurora Azul talla M", unidadDeMedida: "NIU", cantidad: 3 }],
+  };
+
+  it("es una guía remitente, motivo 04 (misma empresa) y transporte público (01)", () => {
+    const p = payloadGuiaDe(GUIA);
+    expect(p.documento).toBe("guia_remision_remitente");
+    expect(p.motivo_de_traslado).toBe("04");
+    expect(p.modalidad_de_transporte).toBe("01");
+    expect(p.fecha_entrega_a_transportista).toBe("2026-12-16");
+    expect(p.serie).toBe("T001");
+    expect(p.numero).toBe(7);
+  });
+  it("partida y llegada llevan ubigeo, dirección y código de establecimiento", () => {
+    const p = payloadGuiaDe(GUIA) as { punto_de_partida: unknown; punto_de_llegada: unknown };
+    expect(p.punto_de_partida).toEqual({ ubigeo: "150132", direccion: "Av. Lurigancho 626", codigo_establecimiento: "0001" });
+    expect(p.punto_de_llegada).toEqual({ ubigeo: "130101", direccion: "Jr. Pizarro 100, Trujillo", codigo_establecimiento: "0002" });
+  });
+  it("el peso va en kilos con tres decimales, la hora con segundos y las prendas con su unidad", () => {
+    const p = payloadGuiaDe(GUIA) as { peso_bruto_total: string; peso_bruto_unidad_de_medida: string; hora_de_emision: string; items: unknown[] };
+    expect(p.peso_bruto_total).toBe("4.500");
+    expect(p.peso_bruto_unidad_de_medida).toBe("KGM");
+    expect(p.hora_de_emision).toBe("17:22:00");
+    expect(p.items).toEqual([{ codigo_interno: "BLU-0042-AZM-M", descripcion: "Blusa Aurora Azul talla M", unidad_de_medida: "NIU", cantidad: 3 }]);
+  });
+  it("el transportista solo manda los datos de registro que se tienen", () => {
+    const sin = payloadGuiaDe(GUIA) as { transportista: Record<string, unknown> };
+    expect(sin.transportista).toEqual({ ruc: "20512528458", denominacion: "MARVISUR S.A.C." });
+    const con = payloadGuiaDe({ ...GUIA, transportista: { ...GUIA.transportista, numeroRegistroMtc: "MTC-1", numeroAutorizacion: "A-2", codigoEntidadAutorizadora: "E-3" } }) as {
+      transportista: Record<string, unknown>;
+    };
+    expect(con.transportista).toEqual({ ruc: "20512528458", denominacion: "MARVISUR S.A.C.", numero_registro_MTC: "MTC-1", numero_autorizacion: "A-2", codigo_entidad_autorizadora: "E-3" });
+  });
+  it("las observaciones viajan solo si hay", () => {
+    expect("observaciones" in payloadGuiaDe(GUIA)).toBe(false);
+    expect(payloadGuiaDe({ ...GUIA, observaciones: "  Caja 1  " }).observaciones).toBe("Caja 1");
+  });
+});
+
+describe("guía de remisión: cómo se lee lo que responde Lucode", () => {
+  const SIN_TOKEN = () => {
+    vi.stubEnv("LUCODE_TOKEN", "token-de-prueba");
+  };
+  const responder = (cuerpo: unknown, status = 200) =>
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json" } }));
+  const GUIA_MINIMA = {
+    serie: "T001",
+    numero: 1,
+    fechaEmision: "2026-12-15",
+    horaEmision: "10:00",
+    fechaEntregaATransportista: "2026-12-15",
+    destinatario: { tipoDeDocumento: "6", numeroDeDocumento: "20123456789", denominacion: "CAYLA SAC", direccion: "x" },
+    puntoDePartida: { ubigeo: "150132", direccion: "x", codigoEstablecimiento: "0001" },
+    puntoDeLlegada: { ubigeo: "130101", direccion: "y", codigoEstablecimiento: "0002" },
+    pesoBrutoTotal: 1,
+    numeroDeBultos: 1,
+    transportista: { ruc: "20512528458", denominacion: "MARVISUR S.A.C." },
+    items: [{ codigoInterno: "A", descripcion: "A", unidadDeMedida: "NIU", cantidad: 1 }],
+  } satisfies DatosGuia;
+
+  it("«generado correctamente» sin estado queda PENDIENTE: no se da por aceptada una guía que no lo dice", async () => {
+    SIN_TOKEN();
+    responder({ success: true, message: "Guía de Remision T001-1 generado correctamente", payload: { hash: "H", xml: "https://x/xml", cdr: "https://x/cdr" } });
+    const r = await emitirGuiaLucode(GUIA_MINIMA);
+    expect(r).toMatchObject({ ok: true, estado: "PENDIENTE", hash: "H", xmlUrl: "https://x/xml", cdrUrl: "https://x/cdr", pdfUrl: null });
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+  it("si Lucode dice ACEPTADO, se guarda aceptado; el PDF puede venir como un solo enlace", async () => {
+    SIN_TOKEN();
+    responder({ success: true, payload: { estado: "ACEPTADO", pdf: "https://x/guia.pdf" } });
+    const r = await consultarGuiaLucode("T001", 1);
+    expect(r).toMatchObject({ ok: true, estado: "ACEPTADO", pdfUrl: "https://x/guia.pdf" });
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+  it("el PDF como objeto (a4/ticket) se lee igual que en un comprobante", async () => {
+    SIN_TOKEN();
+    responder({ success: true, payload: { estado: "ACEPTADO", pdf: { a4: "https://x/a4.pdf", ticket: "https://x/t.pdf" } } });
+    const r = await consultarGuiaLucode("T001", 1);
+    expect(r).toMatchObject({ ok: true, pdfUrl: "https://x/a4.pdf" });
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+  it("un rechazo de Lucode trae su mensaje y no se lanza", async () => {
+    SIN_TOKEN();
+    responder({ success: false, message: "JSON no estructurado correctamente (Validación capa 01)" }, 400);
+    const r = await emitirGuiaLucode(GUIA_MINIMA);
+    expect(r).toEqual({ ok: false, motivo: "rechazado_por_lucode", detalle: "JSON no estructurado correctamente (Validación capa 01)" });
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+  it("sin token no se llama a nadie", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "");
+    const llamada = vi.spyOn(globalThis, "fetch");
+    const r = await emitirGuiaLucode(GUIA_MINIMA);
+    expect(r).toMatchObject({ ok: false, motivo: "sin_credenciales" });
+    expect(llamada).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+  it("va a /api/v3/dispatches con el token de Bearer", async () => {
+    SIN_TOKEN();
+    const llamada = responder({ success: true, payload: {} });
+    await emitirGuiaLucode(GUIA_MINIMA);
+    const [url, init] = llamada.mock.calls[0] as [string, RequestInit];
+    expect(url.endsWith("/api/v3/dispatches")).toBe(true);
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer token-de-prueba");
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 });

@@ -45,6 +45,10 @@
 //     VERIFICADO contra Lucode todavía: ninguna boleta a un carné o a un
 //     pasaporte se transmitió aún, ni al sandbox. Lo confirma la boleta de
 //     prueba real que pide el ADR antes de cerrar la tanda.
+//   - Guía de remisión remitente, motivo 04 con transporte público (ADR-0745, `emitirGuiaLucode` abajo): armada con el ejemplo de
+//     `POST /api/v3/dispatches` de la documentación pública. NO VERIFICADA contra el sandbox todavía, y esta documentación ya
+//     mintió antes (ver notas y anulación): su tabla de campos dice `motivo_traslado` y `tipo_transporte`, su ejemplo
+//     `motivo_de_traslado` y `modalidad_de_transporte`; aquí va el del ejemplo. Lo confirma la primera guía de prueba.
 //   - El catálogo MOTIVO_NC/MOTIVO_ND de abajo solo cubre los motivos que
 //     CAYLA puede llegar a usar en retail — no es el catálogo 09/10 completo.
 //   - Anulación (paso c): PROBADA contra el sandbox real el 2026-09-09, y la
@@ -341,6 +345,101 @@ export async function consultarEstadoLucode(tipo: TipoDocumentoLucode, serie: st
   const r = await llamar("/api/v3/status", { documento: tipo, serie, numero });
   if (!r.ok) return r;
   return traducirEstado(r.json);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Guía de remisión remitente (ADR-0745): el papel que viaja con una caja entre dos sedes de la MISMA empresa (motivo 04),
+// llevada por una empresa de transporte público (modalidad 01). Vehículo propio (conductor y placa) no está: BACKLOG.
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type PuntoDeGuiaLucode = { ubigeo: string; direccion: string; codigoEstablecimiento: string };
+
+export type DatosGuia = {
+  serie: string;
+  numero: number;
+  /** `AAAA-MM-DD`, el día de Lima en que se reservó. */
+  fechaEmision: string;
+  /** `HH:mm` en hora de Lima. */
+  horaEmision: string;
+  /** `AAAA-MM-DD`: cuándo se entrega la caja al transportista. */
+  fechaEntregaATransportista: string;
+  destinatario: { tipoDeDocumento: string; numeroDeDocumento: string; denominacion: string; direccion: string };
+  puntoDePartida: PuntoDeGuiaLucode;
+  puntoDeLlegada: PuntoDeGuiaLucode;
+  pesoBrutoTotal: number;
+  numeroDeBultos: number;
+  observaciones?: string | null;
+  transportista: {
+    ruc: string;
+    denominacion: string;
+    numeroRegistroMtc?: string | null;
+    numeroAutorizacion?: string | null;
+    codigoEntidadAutorizadora?: string | null;
+  };
+  items: { codigoInterno: string; descripcion: string; unidadDeMedida: string; cantidad: number }[];
+};
+
+/** Lo que Lucode recibe en `POST /api/v3/dispatches`. Los datos opcionales del transportista solo viajan si se tienen. */
+export function payloadGuiaDe(g: DatosGuia): Record<string, unknown> {
+  const t = g.transportista;
+  const transportista: Record<string, unknown> = { ruc: t.ruc, denominacion: t.denominacion };
+  if (t.numeroRegistroMtc) transportista.numero_registro_MTC = t.numeroRegistroMtc;
+  if (t.numeroAutorizacion) transportista.numero_autorizacion = t.numeroAutorizacion;
+  if (t.codigoEntidadAutorizadora) transportista.codigo_entidad_autorizadora = t.codigoEntidadAutorizadora;
+  const punto = (p: PuntoDeGuiaLucode) => ({ ubigeo: p.ubigeo, direccion: p.direccion, codigo_establecimiento: p.codigoEstablecimiento });
+  const cuerpo: Record<string, unknown> = {
+    documento: "guia_remision_remitente",
+    serie: g.serie,
+    numero: g.numero,
+    fecha_de_emision: g.fechaEmision,
+    hora_de_emision: `${g.horaEmision}:00`,
+    motivo_de_traslado: "04", // traslado entre establecimientos de la misma empresa (catálogo 20)
+    modalidad_de_transporte: "01", // transporte público (catálogo 18)
+    fecha_entrega_a_transportista: g.fechaEntregaATransportista,
+    destinatario_tipo_de_documento: g.destinatario.tipoDeDocumento,
+    destinatario_numero_de_documento: g.destinatario.numeroDeDocumento,
+    destinatario_denominacion: g.destinatario.denominacion,
+    destinatario_direccion: g.destinatario.direccion,
+    punto_de_partida: punto(g.puntoDePartida),
+    punto_de_llegada: punto(g.puntoDeLlegada),
+    peso_bruto_total: g.pesoBrutoTotal.toFixed(3),
+    peso_bruto_unidad_de_medida: "KGM",
+    numero_de_bultos: g.numeroDeBultos,
+    transportista,
+    items: g.items.map((i) => ({
+      codigo_interno: i.codigoInterno,
+      descripcion: i.descripcion,
+      unidad_de_medida: i.unidadDeMedida,
+      cantidad: i.cantidad,
+    })),
+  };
+  if (g.observaciones?.trim()) cuerpo.observaciones = g.observaciones.trim();
+  return cuerpo;
+}
+
+/** La respuesta de una guía se lee como la de un comprobante, y además acepta el PDF como un solo enlace. */
+function traducirEstadoGuia(json: Record<string, unknown>): ResultadoLucode {
+  const r = traducirEstado(json);
+  if (r.ok && r.pdfUrl === null) {
+    const pdf = ((json.payload as Record<string, unknown> | undefined) ?? {}).pdf;
+    if (typeof pdf === "string" && pdf !== "") return { ...r, pdfUrl: pdf };
+  }
+  return r;
+}
+
+/** Transmite una guía ya reservada. Lucode puede contestar «generado» sin decir si SUNAT ya la aceptó: eso queda PENDIENTE y se
+ *  confirma después con `consultarGuiaLucode`; nunca se da por aceptada una respuesta que no lo dice. */
+export async function emitirGuiaLucode(g: DatosGuia): Promise<ResultadoLucode> {
+  const r = await llamar("/api/v3/dispatches", payloadGuiaDe(g));
+  if (!r.ok) return r;
+  return traducirEstadoGuia(r.json);
+}
+
+/** Pregunta cómo va una guía que ya está en Lucode. */
+export async function consultarGuiaLucode(serie: string, numero: number): Promise<ResultadoLucode> {
+  const r = await llamar("/api/v3/status", { documento: "guia_remision_remitente", serie, numero });
+  if (!r.ok) return r;
+  return traducirEstadoGuia(r.json);
 }
 
 /** Prueba la llave de Lucode de una empresa aliada (ADR-0683) sin emitir nada: pregunta el estado de una boleta que no existe
