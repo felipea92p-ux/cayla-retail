@@ -1335,6 +1335,48 @@ ESCENARIOS.push(
       }
     },
   },
+  // ---------- Traslados ▸ la guía de remisión de un traslado (ADR-0745, 2026-12-15): con guía, sin guía y la hoja «Emitir» ----------
+  {
+    id: "guia-remision.estado",
+    ruta: "/inventario/traslados/guia-de-remision/[id]",
+    cuentas: ["admin"],
+    abre: '[data-guia="guia-remision.estado"]',
+    nombre: "Guía de remisión · un traslado con su guía",
+    async preparar(pagina) {
+      const id = consultarLocal("select transferencia_id from retail.guias_remision order by created_at desc limit 1");
+      await irA(`/inventario/traslados/guia-de-remision/${id}`)(pagina);
+      await esperar(pagina, 900);
+    },
+  },
+  {
+    id: "guia-remision.sin-guia",
+    ruta: "/inventario/traslados/guia-de-remision/[id]",
+    cuentas: ["admin"],
+    abre: '[data-guia="guia-remision.sin-guia"]',
+    nombre: "Guía de remisión · un traslado todavía sin guía",
+    async preparar(pagina) {
+      const id = consultarLocal(
+        "select t.id from retail.transferencias t where t.anulado_en is null and not exists (select 1 from retail.guias_remision g where g.transferencia_id = t.id) order by t.created_at desc limit 1",
+      );
+      await irA(`/inventario/traslados/guia-de-remision/${id}`)(pagina);
+      await esperar(pagina, 900);
+    },
+  },
+  {
+    id: "guia-remision.hoja",
+    ruta: "/inventario/traslados/guia-de-remision/[id]",
+    cuentas: ["admin"],
+    abre: "[role=dialog]",
+    nombre: "Guía de remisión · la hoja «Emitir guía de remisión»",
+    async preparar(pagina) {
+      const id = consultarLocal(
+        "select t.id from retail.transferencias t where t.anulado_en is null and not exists (select 1 from retail.guias_remision g where g.transferencia_id = t.id) order by t.created_at desc limit 1",
+      );
+      await irA(`/inventario/traslados/guia-de-remision/${id}`)(pagina);
+      await clicRol("button", /Emitir guía de remisión/i)(pagina);
+      await esperar(pagina, 1200);
+    },
+  },
   { id: "traslados.sede", ruta: "/inventario/traslados/nuevo", cuentas: ["admin"], abre: "[role=listbox]", nombre: "Nuevo traslado · la lista «Hacia»", preparar: clicRol("combobox", /Hacia|Elige a qué sede/i) },
   { id: "traslados.prenda", ruta: "/inventario/traslados/nuevo", cuentas: ["admin"], abre: "[role=listbox]", nombre: "Nuevo traslado · la lista de prendas", preparar: clicRol("combobox", /Elige la prenda|Prenda/i) },
   {

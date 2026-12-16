@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.nuevo",
   "ruta": "/inventario/traslados/nuevo",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 23,
+  "total": 24,
   "controles": {
     "app/(app)/inventario/traslados/nuevo/page.tsx": [
       "Volver «(sin nombre)»"
@@ -20,6 +20,7 @@
       "Boton «nuevo-traslado.enviar»"
     ],
     "components/TrasladoEnviado.tsx": [
+      "Link «Emitir guía de remisión»",
       "textarea «{`Mensaje para ${destino}»",
       "a «Abrir WhatsApp»",
       "BotonCopiar «el mensaje»",

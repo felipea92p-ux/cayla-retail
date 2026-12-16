@@ -501,6 +501,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   (térmica 80 mm o A4, `localStorage`) + `HojaGuia.tsx` (el papel, con el QR de `urlDelQrDeLaGuia`); impresión `#guia-traslado-print` en
   `app/estilos/traslados-guia.css`. El frente del pase que sale lleva `QrDeLaGuia.tsx` (`VistaPase.conGuia` = `llevaGuia`) y el reverso,
   «Guía». Sin RPC nueva.
+  **Guía de remisión electrónica (ADR-0745, 2026-12-15):** `/inventario/traslados/guia-de-remision/[id]` (fuera de `(billetera)`) → `getTrasladoDetalle` + `leerGuiaDelTraslado` /
+  `leerTransportistas` (`lib/guias-remision-lecturas.ts`: RPC `fn_guia_del_traslado`, `fn_transportistas_para_guia`) → `components/guia-remision/GuiaDelTraslado.tsx` (estado, imprimir, reenviar; avisa tras releer con `lib/useRefrescarYAvisar.ts`,
+  preguntar) y su hoja `HojaEmitirGuia.tsx`, que llama a `POST /api/lucode/guia` → `lib/transmitir-guia.ts` (RPC `reservar_guia_traslado`, `emitirGuiaLucode` de `lib/lucode.ts`, y
+  `actualizar_transmision_guia` / `registrar_fallo_transmision_guia`, solo con la llave de servicio). Enlaces: `TrasladoEnviado` y `ReversoPase`; el layout de `(billetera)` avisa «Faltan guías»
+  con `fn_traslados_sin_guia`. Es la guía de SUNAT, no la hoja de arriba (esa se pega en la caja para contar).
   **Recibir (ADR-0239, sin cambios de regla):** `getTrasladoDetalle` (líneas por `fn_traslado_lineas`) → `ReversoPase` → `useRecepcion`:
   conteo a ciegas con `leerConteo`; cada casilla se guarda sola en `registrar_recepcion_traslado` con `x-espera: no` (`crearColaEnSerie`; lo guardado lo recuerda la pestaña en `lib/recepcion-traslado-memoria.ts` y, si al volver con «atrás» se dibuja la copia del router, `useTrasladoAlDia` lo pone encima y pide la página de nuevo con `lib/copia-de-pagina.ts`, ADR-0239 act. 2026-11-11);
   escaneo `resolverEscaneo` (pistola o cámara: `EscanerConteo`), prenda de más; «Terminé de contar» compara; `confirmar_traslado(p_destino)`

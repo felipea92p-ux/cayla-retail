@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
 import { Check, Minus, Plus, ScanLine, Store, Warehouse } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { traducirError } from "@/lib/error-escritura";
@@ -20,7 +21,7 @@ import { codigoPrenda } from "@/lib/prenda-reglas";
 import { ejemploNotaCierre } from "@/lib/sugerencias-traslados";
 import { enlaceWhatsAppA } from "@/lib/facturacion-comprobantes-reglas";
 import { etiquetaDePrenda, mensajeParaLaOtraSede } from "@/lib/traslados-reglas";
-import { rutaDeLaGuia } from "@/lib/traslados-guia-reglas";
+import { rutaDeLaGuia, rutaDeLaGuiaDeRemision } from "@/lib/traslados-guia-reglas";
 import { textoPrecioDelTraslado, type PreciosDelTraslado } from "@/lib/precio-taller-reglas";
 import {
   anulacion,
@@ -556,6 +557,10 @@ export function ReversoPase({
                 <>
                   {/* La guía para pegar en la caja, con el QR que abre el conteo (ADR-0242 D-3). Ni ella ni el WhatsApp dicen cuántas van. */}
                   <BotonImprimir href={rutaDeLaGuia(t.id)}>Imprimir la guía</BotonImprimir>
+                  {/* La guía de remisión de SUNAT (ADR-0745): la que la ley pide para mover la caja. Esta de arriba solo sirve para contar. */}
+                  <Link href={rutaDeLaGuiaDeRemision(t.id)} className="btn-cayla btn-secundario">
+                    Guía de remisión
+                  </Link>
                   <button type="button" onClick={avisarPorWhatsApp} className="btn-cayla btn-secundario">
                     Avisar por WhatsApp
                   </button>

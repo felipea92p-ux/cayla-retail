@@ -9,6 +9,7 @@ import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { esperaOcupada, suscribirEspera } from "@/lib/espera-estado";
 import { enlaceWhatsAppA, numeroWhatsApp } from "@/lib/facturacion-comprobantes-reglas";
 import { mensajeParaLaOtraSede, type PrendaEnviada } from "@/lib/traslados-reglas";
+import { rutaDeLaGuiaDeRemision } from "@/lib/traslados-guia-reglas";
 
 // Lo que se ve justo después de enviar un traslado (ADR-0242 D-3). Antes decía «3 prendas» y nada más: sin número, la
 // otra sede no tenía cómo buscarlo; sin lista, quien armaba la caja no tenía con qué revisarla antes de cerrarla.
@@ -134,6 +135,21 @@ export function TrasladoEnviado({
           ))}
         </ul>
       </section>
+
+      {/* La guía de remisión para SUNAT (ADR-0745): lo que sigue después de armar la caja, antes de entregarla al transportista. */}
+      {id && (
+        <section aria-labelledby="guia-sunat" className="space-y-2.5">
+          <div id="guia-sunat">
+            <TituloGrupo>Guía de remisión</TituloGrupo>
+          </div>
+          <p className="text-sm leading-relaxed text-taupe">El papel de SUNAT que va con la caja.</p>
+          <div>
+            <Link href={rutaDeLaGuiaDeRemision(id)} className="btn-cayla btn-primario">
+              Emitir guía de remisión
+            </Link>
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="avisar-sede" className="space-y-2.5">
         <div id="avisar-sede">

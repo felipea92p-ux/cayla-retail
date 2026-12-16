@@ -1,0 +1,39 @@
+{
+  "guia": "inventario.traslados.guia-de-remision",
+  "ruta": "/inventario/traslados/guia-de-remision/[id]",
+  "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
+  "total": 23,
+  "controles": {
+    "app/(app)/inventario/traslados/guia-de-remision/[id]/page.tsx": [
+      "Volver «{rutaDelPaseDeTraslado(traslado.id)}»"
+    ],
+    "components/ConfirmarTransmision.tsx": [
+      "ComboResponsable «{responsable}»",
+      "button «Cancelar»",
+      "button «{responsable.motivo ?? undefined}»"
+    ],
+    "components/guia-remision/GuiaDelTraslado.tsx": [
+      "Boton «guia-remision.emitir-boton»",
+      "BotonImprimir «Imprimir la guía»",
+      "Boton «Enviar a SUNAT»",
+      "Boton «Preguntar a SUNAT cómo va»",
+      "Boton «Corregir y reenviar»",
+      "a «XML»",
+      "a «Constancia de SUNAT»"
+    ],
+    "components/guia-remision/HojaEmitirGuia.tsx": [
+      "CampoSelect «{guia.etiqueta(\"transportista\", \"Quién transporta la caja\")}»",
+      "button «→() => setAgregando(true)»",
+      "CampoTexto «RUC de la empresa de transporte»",
+      "Boton «Guardar empresa»",
+      "Boton «Cancelar»",
+      "CampoFecha «{guia.etiqueta(\"fecha\", \"Cuándo le entregas la caja\")}»",
+      "CampoTexto «{guia.etiqueta(\"peso\", \"Peso en kilos\")}»",
+      "CampoTexto «{guia.etiqueta(\"bultos\", \"Bultos\")}»",
+      "CampoTexto «Nota para la guía (opcional)»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Cancelar» #2",
+      "Boton «{guia.frase ?? undefined}»"
+    ]
+  }
+}

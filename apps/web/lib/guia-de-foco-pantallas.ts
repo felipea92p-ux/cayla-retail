@@ -173,6 +173,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   // «falta» = lo que el envío ya rechazaba (hacia, llegada desde hoy, prenda y cantidad en cada línea, Responsable), probado en
   // `lib/traslado-nuevo-guia.test.ts`; la nota es opcional y no entra.
   "/inventario/traslados/nuevo": { estado: "aplicada", evidencia: ["components/MoverMercaderiaFormV2.tsx"] },
+  "/inventario/traslados/guia-de-remision/[id]": { estado: "no-aplica", motivo: "La página solo muestra el estado de la guía y sus botones; lo que se llena vive en su hoja «Emitir» (`HojaEmitirGuia`, declarada en MODALES con su guía de foco)." },
   // ADR-0738 (7a): la lista no tiene campos; lo que se llena está en su hoja (`ResponderOfertaModal`, aplicada).
   "/inventario/traslados/ofertas": { estado: "aplicada", evidencia: ["components/ofertas-taller/ResponderOfertaModal.tsx"] },
   "/inventario/traslados/devolver": { estado: "aplicada", evidencia: ["components/devolucion-taller/DevolverAlTallerModal.tsx"] },
@@ -362,6 +363,7 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/ReemplazarPapelModal.tsx": { estado: "no-aplica", motivo: "Hoja corta de un papel que ya se tiene en la mano; lo que falta sale sobre el botón." },
   "components/MovimientoCajaModal.tsx": PENDIENTE, // 6 controles
   "components/NuevaClientaModal.tsx": { estado: "aplicada", evidencia: ["components/NuevaClientaModal.tsx"] },
+  "components/guia-remision/HojaEmitirGuia.tsx": { estado: "aplicada", evidencia: ["components/guia-remision/HojaEmitirGuia.tsx"] },
   "components/recepcion-conteo/LlegoSinAviso.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/LlegoSinAviso.tsx"] },
   // Registrar proveedor desde Nueva orden (2026-10-21): el RUC y la razón social (un solo campo: la consulta los pinta juntos), o solo el nombre con
   // «No tiene RUC», y el WhatsApp si se escribió; la pregunta «¿no será uno que ya tienes?» sin contestar también bloquea. Sale de lo que la función
