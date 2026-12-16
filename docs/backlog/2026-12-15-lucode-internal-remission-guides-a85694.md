@@ -8,7 +8,7 @@
 - [ ] **Emitir una guía REAL** (`LUCODE_ENTORNO=produccion`) con un traslado pequeño después de publicar la web, y revisarla en SUNAT: el sandbox no habla con SUNAT.
 - [x] **Migración pegada en producción el 2026-12-15** (`execute_sql`, dos partes; 9 funciones con la misma huella que en local; RLS sin políticas). Sin datos cargados.
 - [x] **Cargado en producción el 2026-12-15:** código de establecimiento, dirección y ubigeo de Taller (0003), Tienda AQP (0002) y Tienda TRU (0001), de la consulta RUC de SUNAT. TRU tenía otra dirección (San Andrés V Etapa, 130111): se reemplazó.
-- [ ] **Falta cargar en producción:** una serie `T…` por sede que envía (se cargan cuando pase la primera guía en el sandbox, para que el aviso «Faltan guías» no moleste antes) (Marvisur ya está cargado, con su registro MTC, desde la guía EG07-12). **Tienda LIM no está declarada como anexo en SUNAT**: declararla y pasarnos su dirección.
+- [x] **Series cargadas en producción el 2026-12-16** (Felipe): Taller `T001`, Tienda TRU `T002`, Tienda AQP `T003`, las tres desde el 1. Marvisur ya estaba. **Tienda LIM no está declarada como anexo en SUNAT**: declararla y pasarnos su dirección antes de darle serie.
 - [ ] Actualizar `docs/datos/generado/` cuando la migración esté en producción (`pnpm datos:generar:produccion`, `pnpm datos:comparar`).
 - [x] Peso por prenda: la hoja propone 0.3 kg (`PESO_SUGERIDO_POR_PRENDA_KG`, Felipe 2026-12-15). Queda por decidir si se guarda un peso por modelo.
 - [ ] Reintento automático de las guías pendientes (hoy a mano), anular una guía (se emite otra), vehículo propio (conductor y placa) y la guía de los repartos del Taller en lote.
