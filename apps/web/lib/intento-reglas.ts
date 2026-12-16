@@ -33,6 +33,7 @@ export const OPERACIONES_CON_MARCA = [
   "registrar_cambio",
   // Cambiar una prenda por varias (ADR-0470; 20261021190000 la guarda y 20261021192000 la hace revisable).
   "registrar_cambio_varias",
+  "registrar_cambio_tanda",
   "separar_pedido_para_apartar",
   "iniciar_traslado",
   "enviar_pedido_a_otra_sede",
@@ -90,6 +91,15 @@ export function marcaPara(actual: Marca | null, huella: string, nuevoToken: () =
 export type InstantaneaIntento = { marca: Marca; incierto: boolean };
 
 export type Fase = "libre" | "enviando" | "incierto";
+
+/**
+ * Con un envío en duda, lo que la pantalla diga AHORA no manda: ese envío pudo guardarse y el stock que se lee en vivo ya lo descontó. El
+ * reintento reenvía exactamente lo que se mandó (misma huella, así que misma marca) y la base responde si ya lo tenía. `armar` revisa la
+ * pantalla y arma un envío nuevo, o devuelve `null` si algo lo frena.
+ */
+export function envioAMandar<E>(incierto: boolean, yaMandado: E | null, armar: () => E | null): E | null {
+  return incierto && yaMandado !== null ? yaMandado : armar();
+}
 
 /** ¿Este error deja el envío en duda? Sí si la respuesta no trae el veredicto de la base (un corte, un error sin código). */
 export function faseTrasError(error: ErrorEscritura): "incierto" | "libre" {

@@ -31,3 +31,20 @@ export function teclaSueltaVaAlEscaner(tecla: TeclaSuelta, activo: ElementoActiv
   if (activo.isContentEditable) return false;
   return true;
 }
+
+/** Tipos de `<input>` que NO reciben texto: con el foco en un radio o una casilla, las teclas de una lectura no se pierden en él. */
+const INPUT_SIN_TEXTO = new Set(["radio", "checkbox", "button", "submit", "reset", "range", "color", "file", "image"]);
+
+/**
+ * ¿Este elemento se queda con las teclas que lleguen? Sí un campo de texto (de cualquier tipo que escriba), un textarea, un select
+ * (escribir en él salta a la opción) y un contenteditable. No un radio, una casilla ni un botón: elegir con el mouse la prenda que trae el
+ * cliente deja el foco en su radio, y el escáner tiene que seguir escuchando (Felipe 2026-12-15).
+ */
+export function esCampoParaEscribir(el: { tagName: string; type?: string; isContentEditable?: boolean } | null): boolean {
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  const etiqueta = el.tagName.toUpperCase();
+  if (etiqueta === "TEXTAREA" || etiqueta === "SELECT") return true;
+  if (etiqueta === "INPUT") return !INPUT_SIN_TEXTO.has((el.type ?? "").toLowerCase());
+  return false;
+}

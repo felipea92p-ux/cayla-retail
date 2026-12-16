@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { FunnelX, ScanLine } from "lucide-react";
 import { BuscadorVentas, useAtajoBusqueda } from "@/components/BuscadorVentas";
@@ -18,7 +18,7 @@ import {
 import type { VarianteCatalogo } from "@/lib/cambio-reemplazo-reglas";
 import type { LineaVentaReciente } from "@/lib/ventas-v2";
 import { estadoPrendaVendida, type TallaQueNoCalza } from "@/lib/cambios-reglas";
-import { abrirDesdeLectura, busquedaDesdeLectura, type SedeConId } from "@/lib/cambios-atajos-reglas";
+import { abrirDesdeLectura, busquedaDesdeLectura, elEscanerEsperaSolo, type SedeConId } from "@/lib/cambios-atajos-reglas";
 import { useTrabajoPorSede } from "@/components/ui/TrabajoPorSede";
 import type { CambioArmado } from "@/lib/cambios-cambio-de-sede";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
@@ -58,6 +58,7 @@ function ventasDelFiltro(lineas: LineaVentaReciente[], filtro: Filtro): Set<stri
  * flujo ya sobre esa prenda (R-37: primero se intenta un cambio).
  */
 export function CambiosPanel({
+  cabecera,
   lineas,
   busqueda,
   todasLasSedes,
@@ -73,6 +74,8 @@ export function CambiosPanel({
   abrirItemId,
   sedes,
 }: {
+  /** El título y las cifras del día: son de la pantalla principal. Durante un cambio no se dibujan (Felipe, 2026-12-16). */
+  cabecera: ReactNode;
   lineas: LineaVentaReciente[];
   busqueda: string;
   todasLasSedes: boolean;
@@ -128,6 +131,14 @@ export function CambiosPanel({
   }, [busqueda]);
 
   useAtajoBusqueda(campoBusqueda, !flujo);
+
+  // El escáner es la ruta principal del mostrador (Felipe 2026-12-15: «debe estar esperando el escaneo en todo momento, como en punto de
+  // venta»), así que el campo queda con el foco sin que nadie lo toque: al abrir, al cerrar el cambio o la cámara, y cuando llega otra
+  // búsqueda (el campo se monta de nuevo con ella). Si el foco está en otro lado, la primera tecla suelta lo trae de vuelta (`usePistola`).
+  useEffect(() => {
+    const tactil = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    if (elEscanerEsperaSolo({ hayFlujo: !!flujo, hayCamara: camara, tactil })) campoBusqueda.current?.focus({ preventScroll: true });
+  }, [flujo, camara, busqueda, todasLasSedes]);
 
   // Una lectura (pistola o cámara) que trae UNA sola compra la abre directo (`abrirDesdeLectura`, Felipe 2026-10-09). La
   // búsqueda va por la URL: se recuerda qué se leyó y, cuando llegan sus resultados, se decide.
@@ -218,7 +229,9 @@ export function CambiosPanel({
   }
 
   return (
-    // `pb-28` en el celular: la barra fija de abajo («Escanear prenda o boleta») no tapa la última compra.
+    <>
+    {cabecera}
+    {/* `pb-28` en el celular: la barra fija de abajo («Escanear prenda o boleta») no tapa la última compra. */}
     <div className="space-y-12 pb-28 sm:pb-0">
       <section aria-labelledby="iniciar-cambio" className="space-y-4">
         <TituloSeccion id="iniciar-cambio">Iniciar un cambio</TituloSeccion>
@@ -330,6 +343,7 @@ export function CambiosPanel({
         />
       )}
     </div>
+    </>
   );
 }
 

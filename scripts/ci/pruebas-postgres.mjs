@@ -318,6 +318,11 @@ export const PRUEBAS = [
   "pruebas:registrar-cambio",
   "pruebas:registrar-cambio-varias",
 
+  // Cambiar varias prendas que trae el cliente en una tanda, con una sola cuenta (ADR-0747): un cambio de los de siempre por cada prenda que trae
+  // (todo o nada), UN comprobante nuevo y UNA nota de crédito colgados del primero, el medio de pago y el cajón por el neto, el mismo token no
+  // duplica, una sola boleta de 2 a 10 prendas, la marca de tanda no se pega, y INV-30 mira el conjunto. ROLLBACK.
+  "pruebas:registrar-cambio-tanda",
+
   // No se cambia por una prenda sin precio (ADR-0385): un cambio por una prenda en S/ 0 (ni la bolsa de obsequio) se rechaza sin
   // escribir nada; con precio, o con precio de tienda sobre un base 0, sigue funcionando; la migración se puede pegar dos veces. ROLLBACK.
   "pruebas:cambio-sin-precio",

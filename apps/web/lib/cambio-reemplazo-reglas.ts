@@ -7,6 +7,7 @@ import type { OpcionCombo } from "@/components/ui/ComboBuscable";
 import type { LineaVentaReciente } from "./ventas-v2";
 import { condicionForzada, unidadesDisponibles, varianteLegible, type CondicionCambio, type MetodoDiferencia, type MotivoCambio, type Validacion } from "./cambios-reglas";
 import { resolverCodigoV2 } from "./buscar-prenda-v2";
+import { guionDeLaPistola } from "./escaner-guion";
 import { compararTallas } from "./tallas";
 import { soles } from "./compras-reglas";
 import { valorPagado } from "./devoluciones-reglas";
@@ -58,6 +59,9 @@ export type Seleccion = {
   /** El cliente del comprobante nuevo si la persona lo cambió (ADR-0671: un regalo; solo boleta o nota de venta). Opcional como `extras`:
    *  sin él sale el cliente de la compra. Viaja con lo armado al cambiar de sede (`TrabajoPorSede`). */
   cliente?: ClienteDelComprobante;
+  /** Una prenda de una TANDA (ADR-0747) que vuelve SIN llevarse otra por ella: «traer dos y llevarse una más cara». Su valor se resta de la cuenta del
+   *  conjunto; otra prenda de la tanda tiene que llevarse algo. Opcional como `extras`: un cambio armado antes de existir esto no lo trae. */
+  sinReemplazo?: boolean;
 };
 
 /** Una prenda MÁS que se lleva la clienta en el mismo cambio: devuelve una y se lleva varias (el body de S/ 45.90 por dos Top Rib).
@@ -120,8 +124,70 @@ export type LecturaReemplazo =
 
 export function seleccionDesdeLectura(codigo: string, catalogo: readonly VarianteCatalogo[]): LecturaReemplazo {
   const v = resolverCodigoV2(codigo, catalogo.slice());
-  if (!v) return { tipo: "no-encontrada", codigo: codigo.trim() };
+  if (!v) return { tipo: "no-encontrada", codigo: guionDeLaPistola(codigo.trim()) };
   return { tipo: "elegida", cambio: { productoId: v.productoId, talla: v.talla, color: v.color }, variante: v };
+}
+
+/** Dónde cayó una lectura en la lista de lo que se lleva: la primera prenda, otra prenda nueva, una unidad más de una que ya estaba, o ninguna
+ *  porque la lista ya está llena. */
+export type DondeCayoLaLectura = "primera" | "otra" | "mas" | "tope";
+
+export type LecturaAplicada =
+  | { tipo: "aplicada"; seleccion: Seleccion; variante: VarianteCatalogo; donde: DondeCayoLaLectura }
+  | { tipo: "no-encontrada"; codigo: string };
+
+/**
+ * Lo que hace una LECTURA en el paso «Reemplazo» una vez que ya hay una prenda elegida (Felipe 2026-12-15: «después de escanear o seleccionar
+ * producto te debería poner el foco en la parte de abajo para que veas las prendas que son parte del proceso»): como el ticket de Vender,
+ * cada lectura SUMA a la lista en vez de reemplazar la anterior. La primera lectura elige la primera prenda; las siguientes son «otra prenda»
+ * (ADR-0470) y, si es una que ya estaba entre las otras, una unidad más; una tarjeta de «otra prenda» abierta y todavía vacía recibe la lectura
+ * antes que nada. La primera no se repite: su cantidad es la de lo que devuelve.
+ *
+ * `hayPrimera`: la primera prenda ya se puede entregar. Si no (nada elegido, o elegida pero sin stock aquí), la lectura la elige o la reemplaza:
+ * las otras prendas ni se dibujan mientras la primera no tiene piso, y sumar a una lista invisible no se vería.
+ */
+export function aplicarLectura(
+  codigo: string,
+  catalogo: readonly VarianteCatalogo[],
+  s: Seleccion,
+  hayPrimera: boolean,
+  nuevoId: () => string,
+): LecturaAplicada {
+  const l = seleccionDesdeLectura(codigo, catalogo);
+  if (l.tipo === "no-encontrada") return l;
+  if (!hayPrimera) return { tipo: "aplicada", seleccion: { ...s, ...l.cambio }, variante: l.variante, donde: "primera" };
+  const extras = extrasDe(s);
+  // Una tarjeta de «otra prenda» que la persona abrió y todavía no llenó (el botón «Se lleva otra prenda más») es donde cae la lectura.
+  const vacia = extras.find((x) => x.productoId === "");
+  if (vacia) {
+    return { tipo: "aplicada", seleccion: { ...s, extras: extras.map((x) => (x === vacia ? { ...x, ...l.cambio } : x)) }, variante: l.variante, donde: "otra" };
+  }
+  const esLaMisma = (x: PrendaExtra) => x.productoId === l.cambio.productoId && x.talla === l.cambio.talla && x.color === l.cambio.color;
+  if (extras.some(esLaMisma)) {
+    return {
+      tipo: "aplicada",
+      seleccion: { ...s, extras: extras.map((x) => (esLaMisma(x) ? { ...x, cantidad: Math.min(99, x.cantidad + 1) } : x)) },
+      variante: l.variante,
+      donde: "mas",
+    };
+  }
+  if (extras.length >= MAX_PRENDAS_EXTRA) return { tipo: "aplicada", seleccion: s, variante: l.variante, donde: "tope" };
+  return { tipo: "aplicada", seleccion: { ...s, extras: [...extras, { ...prendaExtraNueva(nuevoId()), ...l.cambio }] }, variante: l.variante, donde: "otra" };
+}
+
+/** Lo que hace una lectura en el paso «Prenda»: elige la línea de la compra que se escaneó, o dice que no es de esta compra. */
+export type LecturaDevuelta = { tipo: "elegida"; linea: LineaVentaReciente } | { tipo: "no-esta"; codigo: string };
+
+/**
+ * La prenda que el cliente TRAE, leída con la pistola (Felipe 2026-12-15): se busca entre las líneas de la compra abierta. Primero por la
+ * etiqueta que lleva la propia línea (`codigo`, y el `sku` viejo si no tiene), y si no, por el catálogo —donde también viven los códigos de
+ * fábrica—, que dice de qué variante es el código y de ahí a su línea. Mismo reconocimiento que Vender (exacto o nada, el apóstrofo vale por el guion).
+ */
+export function lineaDesdeLectura(codigo: string, venta: readonly LineaVentaReciente[], catalogo: readonly VarianteCatalogo[]): LecturaDevuelta {
+  const deLaCompra = venta.map((l) => ({ varianteId: l.varianteId, sku: l.codigo || l.sku, referencia: l.referencia, talla: l.talla, color: l.color, codigosBarras: [] as string[] }));
+  const variante = resolverCodigoV2(codigo, deLaCompra) ?? resolverCodigoV2(codigo, catalogo.slice());
+  const linea = variante ? venta.find((l) => l.varianteId === variante.varianteId) : undefined;
+  return linea ? { tipo: "elegida", linea } : { tipo: "no-esta", codigo: guionDeLaPistola(codigo.trim()) };
 }
 
 /**
@@ -285,37 +351,68 @@ const aCentimos = (n: number) => Math.round(n * 100) / 100;
  */
 export function totalesDelCambio(linea: LineaVentaReciente, s: Seleccion, r: Reemplazo, extrasR: readonly Reemplazo[]) {
   const extras = extrasDe(s);
+  const { planas, faltan } = salidasPlanasDe(s, r, extrasR);
+  const t = totalesDeSalidas(linea, s.cantidad, planas, r.devuelta);
+  return {
+    salidas: t.salidas,
+    faltan,
+    valorNuevo: t.valorNuevo,
+    esVarias: extras.length > 0,
+    // Sin la primera prenda elegida no hay diferencia que cobrar (y la caja no se mira), como en `derivarReemplazo`.
+    diferencia: r.varianteNueva ? t.diferencia : 0,
+  };
+}
+
+/** Una prenda que se lleva, ya resuelta a una variante, con su cantidad y SIN precio todavía: lo que se reparte entre las que trae. */
+export type SalidaPlana = { variante: VarianteCatalogo; cantidad: number };
+
+/**
+ * Todo lo que se lleva, ya resuelto a variantes y en el orden en que se eligió, como lo recibe `registrar_cambio_varias`: primero la primera
+ * prenda y después cada una de las otras. `faltan`: las prendas extra que todavía no resuelven a una variante.
+ */
+export function salidasPlanasDe(s: Seleccion, r: Reemplazo, extrasR: readonly Reemplazo[]): { planas: SalidaPlana[]; faltan: number } {
+  const extras = extrasDe(s);
+  const planas: SalidaPlana[] = [];
+  if (r.varianteNueva) planas.push({ variante: r.varianteNueva, cantidad: s.cantidad });
+  let faltan = 0;
+  extrasR.forEach((er, i) => {
+    if (er.varianteNueva) planas.push({ variante: er.varianteNueva, cantidad: extras[i]!.cantidad });
+    else faltan++;
+  });
+  return { planas, faltan };
+}
+
+/**
+ * Lo que valen las prendas que se lleva por UNA línea que trae: el valor de lo que se lleva y su diferencia contra lo que el cliente pagó por
+ * esa línea (ADR-0380). Es la cuenta de `registrar_cambio_varias` y la de `totalesDelCambio`, que la usa: hasta las unidades que devuelve, las
+ * del MISMO modelo conservan su descuento (`precioMismoModelo`, ADR-0655); el resto va a su precio de cambio. `devuelta`: la variante que
+ * devuelve, tal como está hoy en el catálogo (o null). La tanda (ADR-0747) la corre una vez por cada prenda que trae.
+ */
+export function totalesDeSalidas(linea: LineaVentaReciente, cantidadDevuelta: number, planas: readonly SalidaPlana[], devuelta: VarianteCatalogo | null) {
   const salidas: SalidaDelCambio[] = [];
   // ADR-0655: hasta las unidades que devuelve, las del MISMO modelo conservan su descuento (`precioMismoModelo`); el resto, a su precio
   // de cambio. En el orden en que se eligen, como `registrar_cambio_varias`.
-  let restante = s.cantidad;
+  let restante = cantidadDevuelta;
   let valor = 0;
-  const sumar = (variante: VarianteCatalogo, cantidad: number) => {
-    const mismo = restante > 0 ? precioMismoModelo(linea, variante, r.devuelta) : null;
+  for (const { variante, cantidad } of planas) {
+    const mismo = restante > 0 ? precioMismoModelo(linea, variante, devuelta) : null;
     const k = mismo === null ? 0 : Math.min(cantidad, restante);
     restante -= k;
     const lista = precioParaCambio(linea, variante);
     valor += (mismo ?? 0) * k + lista * (cantidad - k);
     salidas.push({ variante, cantidad, precio: mismo !== null && k === cantidad ? mismo : lista });
-  };
-  if (r.varianteNueva) sumar(r.varianteNueva, s.cantidad);
-  let faltan = 0;
-  extrasR.forEach((er, i) => {
-    if (er.varianteNueva) sumar(er.varianteNueva, extras[i]!.cantidad);
-    else faltan++;
-  });
+  }
   const valorNuevo = aCentimos(valor);
-  return {
-    salidas,
-    faltan,
-    valorNuevo,
-    esVarias: extras.length > 0,
-    // Sin la primera prenda elegida no hay diferencia que cobrar (y la caja no se mira), como en `derivarReemplazo`.
-    diferencia: r.varianteNueva ? aCentimos(valorNuevo - valorPagado(linea, s.cantidad)) : 0,
-  };
+  return { salidas, valorNuevo, diferencia: aCentimos(valorNuevo - valorPagado(linea, cantidadDevuelta)) };
 }
 
 export type TotalesDelCambio = ReturnType<typeof totalesDelCambio>;
+
+/** La cuenta de una prenda de una tanda que vuelve SIN reemplazo propio (ADR-0747): no se lleva nada, así que su diferencia es lo que pagó por ella,
+ *  en negativo (se resta de la cuenta del conjunto). Es lo mismo que calcula la base (`registrar_cambio_varias` con cero prendas). */
+export function totalesSinReemplazo(linea: LineaVentaReciente, cantidad: number): TotalesDelCambio {
+  return { salidas: [], faltan: 0, valorNuevo: 0, esVarias: false, diferencia: aCentimos(-valorPagado(linea, cantidad)) };
+}
 
 /** Las prendas como las recibe `registrar_cambio_varias`: la misma prenda repetida se suma en una sola (la base hace lo mismo). */
 export function salidasParaBase(salidas: readonly SalidaDelCambio[]): { variante_id: string; cantidad: number }[] {

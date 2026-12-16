@@ -23,9 +23,13 @@ export function claveDeCambios(ubicacionId: string): string {
 export type CambioArmado = {
   venta: LineaVentaReciente[];
   lineaInicialId: string | null;
+  /** La prenda del turno en que se quedó (con `seleccion`, lo de siempre: así lo guardado antes de las tandas se sigue leyendo). */
   lineaId: string | null;
   paso: 2 | 3 | 4;
   seleccion: Seleccion | null;
+  /** Una tanda por turnos (ADR-0747): las prendas que trae el cliente en el orden de sus turnos, lo armado en cada una y el turno en que va.
+   *  Sin ella, un cambio de una sola prenda. */
+  tanda?: { ids: string[]; selecciones: Record<string, Seleccion>; turno: number };
   intento: InstantaneaIntento | null;
 };
 
