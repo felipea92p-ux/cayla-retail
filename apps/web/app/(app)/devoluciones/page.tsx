@@ -38,25 +38,26 @@ export default async function DevolucionesPage({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-7">
-      <EncabezadoPagina sede={persona.ubicacionEtiqueta} titulo="Devoluciones" subtitulo="Registra las devoluciones del cliente y aprueba las que esperan.">
-        {/* «Por aprobar» primero y tocable: es lo único de la fila que pide algo a alguien. Las otras
-            tres son de las devoluciones APROBADAS de ESTA sede. */}
-        <ResumenSede
-          sede={persona.ubicacionEtiqueta}
-          cifras={[
-            { valor: pendientes.length, etiqueta: "Por aprobar", icono: Clock, href: "#por-aprobar", alerta: pendientes.length > 0 },
-            { valor: estadisticas.devolucionesHoy, etiqueta: "Hoy", icono: Undo2 },
-            { valor: estadisticas.devolucionesMes, etiqueta: "Este mes", icono: CalendarDays },
-            { valor: estadisticas.valorMes, formato: "soles", etiqueta: "Valor devuelto", icono: Banknote },
-          ]}
-        />
-      </EncabezadoPagina>
-
       {/* La devolución a medio armar es de su sede (Felipe, 2026-10-11), como en Cambios: el panel lleva la sede en su key y
           `TrabajoPorSede`, que no cambia con la sede, guarda la de la que se deja para retomarla al volver. */}
       <TrabajoPorSede key="devoluciones" ubicacionId={persona.ubicacionId}>
         <DevolucionesPanel
           key={claveDeDevoluciones(persona.ubicacionId)}
+          cabecera={
+            <EncabezadoPagina sede={persona.ubicacionEtiqueta} titulo="Devoluciones" subtitulo="Registra las devoluciones del cliente y aprueba las que esperan.">
+              {/* «Por aprobar» primero y tocable: es lo único de la fila que pide algo a alguien. Las otras
+                  tres son de las devoluciones APROBADAS de ESTA sede. */}
+              <ResumenSede
+                sede={persona.ubicacionEtiqueta}
+                cifras={[
+                  { valor: pendientes.length, etiqueta: "Por aprobar", icono: Clock, href: "#por-aprobar", alerta: pendientes.length > 0 },
+                  { valor: estadisticas.devolucionesHoy, etiqueta: "Hoy", icono: Undo2 },
+                  { valor: estadisticas.devolucionesMes, etiqueta: "Este mes", icono: CalendarDays },
+                  { valor: estadisticas.valorMes, formato: "soles", etiqueta: "Valor devuelto", icono: Banknote },
+                ]}
+              />
+            </EncabezadoPagina>
+          }
           lineas={lineas}
           pendientes={pendientes}
           resueltas={resueltas}

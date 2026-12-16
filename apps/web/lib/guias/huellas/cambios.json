@@ -2,7 +2,7 @@
   "guia": "cambios",
   "ruta": "/cambios",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 57,
+  "total": 64,
   "controles": {
     "components/BuscadorVentas.tsx": [
       "BotonBuscar «(sin nombre)»",
@@ -13,16 +13,17 @@
     "components/CambioReemplazo.tsx": [
       "button «{hay ? `Talla ${t}»",
       "button «{hay ? `Color ${nombre}»",
-      "button «{m.etiqueta}»",
+      "Casilla «No se lleva otra prenda por esta»",
       "ComboBuscable «{`${idBase}»",
       "button «Escanear»",
       "Link «¿Nada de su agrado? Pasar a devolución»",
+      "Desplegable «{`${idBase}»",
       "button «{`Quitar la ${cual}»",
       "ComboBuscable «{`${idBase}» #2",
       "button «→onAgregarExtra»",
+      "button «{m.etiqueta}»",
       "button «{o.titulo}»",
-      "input «{`${idBase}»",
-      "Desplegable «{`${idBase}»"
+      "input «{`${idBase}»"
     ],
     "components/CambioSalidas.tsx": [
       "Link «{cuerpo}»"
@@ -33,10 +34,18 @@
       "Link «Se lleva algo más: seguir vendiendo»",
       "button «Nuevo cambio»"
     ],
+    "components/CambioTurnos.tsx": [
+      "button «La deja fuera de este cambio: el cliente se la queda.»",
+      "button «Cambiar prendas»",
+      "button «{t.linea.referencia}»",
+      "button «Cambiar»",
+      "button «Solo esta»"
+    ],
     "components/CambiosFlujo.tsx": [
-      "input «prenda-a-cambiar»",
+      "Casilla «{`Trae ${l.referencia}»",
       "Volver «→onCerrar»",
       "Volver «→retroceder»",
+      "Desplegable «cambio-tanda-metodo»",
       "ComboResponsable «{responsable}»",
       "Volver «→retroceder» #2"
     ],

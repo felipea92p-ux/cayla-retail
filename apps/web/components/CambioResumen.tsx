@@ -73,6 +73,30 @@ function HiloDelCambio() {
   );
 }
 
+/** Las demás prendas que se lleva («Y también se lleva»): una fila por prenda, con su foto, sus unidades y su precio. */
+function ListaDeMas({ titulo, prendas }: { titulo: string; prendas: readonly (PrendaFicha & { cantidad: number })[] }) {
+  return (
+    <div className="rounded-tarjeta bg-tinta/[0.06] p-[18px]">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-tinta/65">{titulo}</p>
+      <ul className="mt-3 space-y-3">
+        {prendas.map((p, i) => (
+          <li key={`${p.referencia}-${p.talla}-${p.color}-${i}`} className="flex items-center gap-3.5">
+            <MiniaturaPrenda fotoUrl={p.fotoUrl} colorHex={p.colorHex} tamano="lg" />
+            <div className="min-w-0">
+              <p className="font-display truncate text-lg leading-tight text-tinta">
+                {p.referencia}
+                {p.cantidad > 1 ? ` (×${p.cantidad})` : ""}
+              </p>
+              <p className="text-sm text-tinta/75">{varianteLegible(p)}</p>
+              <p className="mt-0.5 text-sm tabular-nums text-tinta">{soles(p.precio * p.cantidad)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** "Sale → entra": la comparación que la colaboradora le puede mostrar a la clienta. */
 export function ComparacionPrendas({
   devuelta,
@@ -80,6 +104,9 @@ export function ComparacionPrendas({
   cantidad,
   diferencia,
   otras = [],
+  compacta = false,
+  credito = false,
+  vacia = "Elige la talla y el color que se lleva.",
 }: {
   devuelta: PrendaFicha;
   nueva: PrendaFicha | null;
@@ -87,43 +114,41 @@ export function ComparacionPrendas({
   diferencia: number;
   /** Las demás prendas que se lleva en el mismo cambio (ADR-0470), cada una con su cantidad y su precio. */
   otras?: readonly (PrendaFicha & { cantidad: number })[];
+  /** La lista de lo que está pasando, junto al escáner del paso «Reemplazo» (Felipe 2026-12-15): en escritorio cada platillo es foto y datos en
+   *  fila, para que quepa a la vista sin empujar lo demás; en el celular es la balanza de siempre, más chica. */
+  compacta?: boolean;
+  /** Una prenda de una tanda que vuelve SIN llevarse otra por ella (ADR-0747): no hay prenda nueva y su diferencia no se cobra sola, se resta de la cuenta. */
+  credito?: boolean;
+  /** Lo que dice el platillo de lo que se lleva mientras no hay prenda. */
+  vacia?: string;
 }) {
-  const textoDiferencia = diferencia > 0 ? "Diferencia a cobrar" : diferencia < 0 ? "Diferencia a devolver" : "Diferencia";
   return (
     <div className="space-y-3">
       {/* La balanza: lo que trae y lo que lleva frente a frente, con la lente al medio (vidrio/posventa.css). */}
-      <div className="posv-balanza grid items-start">
-        <FichaPrenda titulo={cantidad > 1 ? `Devuelve (${cantidad})` : "Prenda que devuelve"} prenda={devuelta} vacia="" lado="trae" />
+      <div className="posv-balanza grid items-start" data-compacta={compacta ? "" : undefined}>
+        <FichaPrenda titulo={cantidad > 1 ? `Devuelve (${cantidad})` : compacta ? "Devuelve" : "Prenda que devuelve"} prenda={devuelta} vacia="" lado="trae" />
         <HiloDelCambio />
-        <FichaPrenda titulo={cantidad > 1 ? `Se lleva (${cantidad})` : "Nueva prenda"} prenda={nueva} vacia="Elige la talla y el color que se lleva." lado="lleva" />
+        <FichaPrenda titulo={cantidad > 1 ? `Se lleva (${cantidad})` : compacta ? "Se lleva" : "Nueva prenda"} prenda={nueva} vacia={vacia} lado="lleva" />
       </div>
-      {nueva && otras.length > 0 && (
-        <div className="rounded-tarjeta bg-tinta/[0.06] p-[18px]">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-tinta/65">Y también se lleva</p>
-          <ul className="mt-3 space-y-3">
-            {otras.map((p, i) => (
-              <li key={`${p.referencia}-${p.talla}-${p.color}-${i}`} className="flex items-center gap-3.5">
-                <MiniaturaPrenda fotoUrl={p.fotoUrl} colorHex={p.colorHex} tamano="lg" />
-                <div className="min-w-0">
-                  <p className="font-display truncate text-lg leading-tight text-tinta">
-                    {p.referencia}
-                    {p.cantidad > 1 ? ` (×${p.cantidad})` : ""}
-                  </p>
-                  <p className="text-sm text-tinta/75">{varianteLegible(p)}</p>
-                  <p className="mt-0.5 text-sm tabular-nums text-tinta">{soles(p.precio * p.cantidad)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {nueva && (
-        // La diferencia es una gota: ahumada si se cobra, clara si se devuelve o no hay nada que mover (vidrio/posventa.css).
-        <div className="posv-diferencia" data-sentido={diferencia > 0 ? "cobra" : diferencia < 0 ? "devuelve" : "igual"} aria-live="polite">
-          <span className="posv-diferencia-texto text-sm">{textoDiferencia}</span>
-          <span className="posv-diferencia-monto font-display leading-none tabular-nums">{soles(Math.abs(diferencia))}</span>
-        </div>
-      )}
+      {nueva && otras.length > 0 && <ListaDeMas titulo="Y también se lleva" prendas={otras} />}
+      {(nueva || credito) && <GotaDeDiferencia diferencia={diferencia} credito={credito} />}
+    </div>
+  );
+}
+
+/** La diferencia es una gota: ahumada si se cobra, clara si se devuelve o no hay nada que mover (vidrio/posventa.css). Con `total`, la de toda una
+ *  tanda de prendas (ADR-0747): la suma de lo de cada una. */
+export function GotaDeDiferencia({ diferencia, total = false, credito = false }: { diferencia: number; total?: boolean; credito?: boolean }) {
+  // `credito`: una prenda que vuelve sin reemplazo (ADR-0747): su valor se resta de la cuenta del conjunto, no se devuelve solo.
+  const texto = credito
+    ? "Se resta de la cuenta"
+    : total
+      ? diferencia > 0 ? "Total a cobrar" : diferencia < 0 ? "Total a devolver" : "Total"
+      : diferencia > 0 ? "Diferencia a cobrar" : diferencia < 0 ? "Diferencia a devolver" : "Diferencia";
+  return (
+    <div className="posv-diferencia" data-sentido={diferencia > 0 ? "cobra" : diferencia < 0 ? "devuelve" : "igual"} aria-live="polite">
+      <span className="posv-diferencia-texto text-sm">{texto}</span>
+      <span className="posv-diferencia-monto font-display leading-none tabular-nums">{soles(Math.abs(diferencia))}</span>
     </div>
   );
 }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   agruparCatalogo,
+  aplicarLectura,
   derivarExtra,
   derivarReemplazo,
   describirSalidas,
+  extrasDe,
+  lineaDesdeLectura,
+  MAX_PRENDAS_EXTRA,
   opcionesDeOtraPrenda,
   opcionesDePrenda,
   pagadoPorUnidad,
@@ -221,6 +225,125 @@ describe("seleccionDesdeLectura — escanear la prenda que se lleva (Felipe 2026
     const pp = agruparCatalogo(sinStock);
     expect(opcionesDePrenda({ ...linea, productoId: "otra" } as LineaVentaReciente, pp).map((o) => o.valor)).toEqual(["otra"]);
     expect(opcionesDePrenda({ ...linea, productoId: "otra" } as LineaVentaReciente, pp, "cinturon").map((o) => o.valor)).toEqual(["otra", "cinturon"]);
+  });
+});
+
+describe("aplicarLectura — escanear varias prendas arma la lista, como el ticket de Vender (Felipe 2026-12-15)", () => {
+  const conCodigos: VarianteCatalogo[] = [
+    variante("l-negro", "polera", { sku: "PLS-0001-NEG-L", talla: "L", color: "Negro", stockAqui: 2 }),
+    variante("m-negro", "polera", { sku: "PLS-0001-NEG-M", talla: "M", color: "Negro", stockAqui: 1 }),
+    variante("cinturon", "cinturon", { sku: "CIN-0001-STD", stockAqui: 1 }),
+  ];
+  let n = 0;
+  const nuevoId = () => `x${++n}`;
+  const aplicada = (r: ReturnType<typeof aplicarLectura>) => {
+    if (r.tipo !== "aplicada") throw new Error("debía aplicarse");
+    return r;
+  };
+
+  it("sin la primera prenda elegida, la lectura la elige, como siempre", () => {
+    const r = aplicada(aplicarLectura("PLS-0001-NEG-L", conCodigos, sel(), false, nuevoId));
+    expect(r.donde).toBe("primera");
+    expect(r.seleccion).toMatchObject({ productoId: "polera", talla: "L", color: "Negro" });
+    expect(extrasDe(r.seleccion)).toEqual([]);
+  });
+
+  it("con la primera ya elegida, otra lectura se suma como otra prenda y la primera no se toca", () => {
+    const r = aplicada(aplicarLectura("CIN-0001-STD", conCodigos, sel({ talla: "L", color: "Negro" }), true, nuevoId));
+    expect(r.donde).toBe("otra");
+    expect(r.seleccion).toMatchObject({ productoId: "polera", talla: "L", color: "Negro" });
+    expect(extrasDe(r.seleccion)).toMatchObject([{ productoId: "cinturon", talla: null, color: null, cantidad: 1 }]);
+  });
+
+  it("leer la misma prenda otra vez suma una unidad en vez de repetir la fila", () => {
+    const una = aplicada(aplicarLectura("CIN-0001-STD", conCodigos, sel({ talla: "L", color: "Negro" }), true, nuevoId));
+    const dos = aplicada(aplicarLectura("CIN-0001-STD", conCodigos, una.seleccion, true, nuevoId));
+    expect(dos.donde).toBe("mas");
+    expect(extrasDe(dos.seleccion)).toHaveLength(1);
+    expect(extrasDe(dos.seleccion)[0]!.cantidad).toBe(2);
+  });
+
+  it("leer la misma prenda que la primera la suma como otra: la primera sigue atada a lo que devuelve", () => {
+    const r = aplicada(aplicarLectura("PLS-0001-NEG-L", conCodigos, sel({ talla: "L", color: "Negro" }), true, nuevoId));
+    expect(r.donde).toBe("otra");
+    expect(extrasDe(r.seleccion)).toMatchObject([{ productoId: "polera", talla: "L", color: "Negro" }]);
+  });
+
+  it("una tarjeta de «otra prenda» todavía vacía recibe la lectura, en vez de dejarla colgada y sumar otra", () => {
+    const conVacia = sel({ talla: "L", color: "Negro", extras: [{ id: "e1", productoId: "", talla: null, color: null, cantidad: 1 }] });
+    const r = aplicada(aplicarLectura("CIN-0001-STD", conCodigos, conVacia, true, nuevoId));
+    expect(r.donde).toBe("otra");
+    expect(extrasDe(r.seleccion)).toHaveLength(1);
+    expect(extrasDe(r.seleccion)[0]).toMatchObject({ id: "e1", productoId: "cinturon", cantidad: 1 });
+  });
+
+  it("con varias vacías llena la primera y respeta lo que ya estaba elegido", () => {
+    const e = (id: string, productoId: string) => ({ id, productoId, talla: null, color: null, cantidad: 1 });
+    const r = aplicada(aplicarLectura("CIN-0001-STD", conCodigos, sel({ talla: "L", color: "Negro", extras: [e("e1", "polera"), e("e2", ""), e("e3", "")] }), true, nuevoId));
+    expect(extrasDe(r.seleccion).map((x) => [x.id, x.productoId])).toEqual([["e1", "polera"], ["e2", "cinturon"], ["e3", ""]]);
+  });
+
+  it("el apóstrofo que escribe la pistola también arma la lista", () => {
+    const r = aplicada(aplicarLectura("cin'0001'std", conCodigos, sel({ talla: "L", color: "Negro" }), true, nuevoId));
+    expect(r.donde).toBe("otra");
+  });
+
+  it("si la primera no se puede entregar aquí, la lectura la reemplaza: las otras prendas ni se ven", () => {
+    const r = aplicada(aplicarLectura("PLS-0001-NEG-M", conCodigos, sel({ talla: "L", color: "Negro" }), false, nuevoId));
+    expect(r.donde).toBe("primera");
+    expect(r.seleccion).toMatchObject({ talla: "M", color: "Negro" });
+  });
+
+  it("con el máximo de prendas no suma más y lo dice", () => {
+    const llena = sel({
+      talla: "L",
+      color: "Negro",
+      extras: Array.from({ length: MAX_PRENDAS_EXTRA }, (_, i) => ({ id: `e${i}`, productoId: "polera", talla: "M", color: "Negro", cantidad: 1 })),
+    });
+    // Una prenda distinta de las 9 que ya están: no cabe.
+    const r = aplicada(aplicarLectura("CIN-0001-STD", conCodigos, llena, true, nuevoId));
+    expect(r.donde).toBe("tope");
+    expect(extrasDe(r.seleccion)).toHaveLength(MAX_PRENDAS_EXTRA);
+  });
+
+  it("un código que no es de ninguna prenda no cambia nada", () => {
+    expect(aplicarLectura("NADA-0001", conCodigos, sel(), true, nuevoId)).toEqual({ tipo: "no-encontrada", codigo: "NADA-0001" });
+  });
+});
+
+describe("lineaDesdeLectura — escanear la prenda que trae el cliente (Felipe 2026-12-15)", () => {
+  const compra = [
+    { ventaItemId: "i1", varianteId: "v-casaca", codigo: "CAS-0001-NEG-M", sku: "", referencia: "Casaca Ximena", talla: "M", color: "Negro" },
+    { ventaItemId: "i2", varianteId: "v-falda", codigo: null, sku: "FAL-0001-NEG-M", referencia: "Falda Renata", talla: "M", color: "Negro" },
+    { ventaItemId: "i3", varianteId: "v-camisa", codigo: "CMS-0001-BEI-M", sku: "", referencia: "Camisa", talla: "M", color: "Beige" },
+  ] as unknown as LineaVentaReciente[];
+  // Su código de fábrica solo lo conoce el catálogo: la línea vendida trae el de la etiqueta.
+  const cat: VarianteCatalogo[] = [variante("v-camisa", "camisa", { sku: "", codigo: "CMS-0001-BEI-M", codigosBarras: ["7750000000024"] })];
+
+  it("la etiqueta de una prenda de la compra elige su línea", () => {
+    expect(lineaDesdeLectura("CAS-0001-NEG-M", compra, cat)).toMatchObject({ tipo: "elegida", linea: { ventaItemId: "i1" } });
+  });
+
+  it("sirve el código viejo (sku) cuando la prenda no tiene código de etiqueta", () => {
+    expect(lineaDesdeLectura("FAL-0001-NEG-M", compra, cat)).toMatchObject({ tipo: "elegida", linea: { ventaItemId: "i2" } });
+  });
+
+  it("el apóstrofo de la pistola vale por el guion", () => {
+    expect(lineaDesdeLectura("cas'0001'neg'm", compra, cat)).toMatchObject({ tipo: "elegida", linea: { ventaItemId: "i1" } });
+  });
+
+  it("el código de fábrica se cruza con el catálogo para llegar a la línea", () => {
+    expect(lineaDesdeLectura("7750000000024", compra, cat)).toMatchObject({ tipo: "elegida", linea: { ventaItemId: "i3" } });
+  });
+
+  it("lo que dice de una prenda que no es de la compra lleva el guion, no el apóstrofo de la pistola", () => {
+    expect(lineaDesdeLectura("ves'0001'neg'm", compra, cat)).toEqual({ tipo: "no-esta", codigo: "ves-0001-neg-m" });
+    expect(seleccionDesdeLectura("xxx'9999", [])).toEqual({ tipo: "no-encontrada", codigo: "xxx-9999" });
+  });
+
+  it("una prenda que no es de esta compra no elige nada", () => {
+    expect(lineaDesdeLectura("VES-0001-NEG-M", compra, cat)).toEqual({ tipo: "no-esta", codigo: "VES-0001-NEG-M" });
+    expect(lineaDesdeLectura("   ", compra, cat)).toMatchObject({ tipo: "no-esta" });
   });
 });
 

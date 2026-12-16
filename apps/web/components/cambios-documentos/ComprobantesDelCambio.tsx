@@ -53,6 +53,9 @@ export type ConsultaPrevia = {
   ventaItemId: string;
   ubicacionId: string;
   cantidad: number;
+  /** Una TANDA (ADR-0747, varias prendas que trae el cliente de una boleta): sus líneas con las unidades de cada una. Con ella se pregunta
+   *  `previsualizar_documentos_tanda` (lo pagado es la suma de todas); sin ella, la de un cambio de una prenda. */
+  lineas?: { venta_item_id: string; cantidad: number }[];
   totalNuevo: number;
   /** El cliente del comprobante nuevo solo si la persona lo cambió (`clienteCambiado`): si no, la base usa el de la compra. */
   cliente: { tipo_doc: string; num_doc: string | null; nombre: string | null } | null;
@@ -83,13 +86,20 @@ export function usePreviaDocumentos(consulta: ConsultaPrevia | null): {
     const temporizador = setTimeout(async () => {
       let previa: PreviaDocumentos | null = null;
       try {
-        const { data, error } = await createClient().rpc("previsualizar_documentos_cambio", {
-          p_venta_item_id: pedida.ventaItemId,
-          p_ubicacion_id: pedida.ubicacionId,
-          p_cantidad: pedida.cantidad,
-          p_total_nuevo: pedida.totalNuevo,
-          ...(pedida.cliente ? { p_cliente: pedida.cliente } : {}),
-        });
+        const { data, error } = pedida.lineas
+          ? await createClient().rpc("previsualizar_documentos_tanda" as never, {
+              p_lineas: pedida.lineas,
+              p_ubicacion_id: pedida.ubicacionId,
+              p_total_nuevo: pedida.totalNuevo,
+              ...(pedida.cliente ? { p_cliente: pedida.cliente } : {}),
+            } as never)
+          : await createClient().rpc("previsualizar_documentos_cambio", {
+              p_venta_item_id: pedida.ventaItemId,
+              p_ubicacion_id: pedida.ubicacionId,
+              p_cantidad: pedida.cantidad,
+              p_total_nuevo: pedida.totalNuevo,
+              ...(pedida.cliente ? { p_cliente: pedida.cliente } : {}),
+            });
         previa = error ? null : leerPrevia(data);
       } catch {
         // Sin red: se sigue con la regla de la pantalla.

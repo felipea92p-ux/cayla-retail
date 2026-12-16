@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, Banknote, FunnelX, PackageSearch, ScanLine, Search } from "lucide-react";
 import { BuscadorVentas, useAtajoBusqueda } from "@/components/BuscadorVentas";
-import { abrirDesdeLectura } from "@/lib/cambios-atajos-reglas";
+import { abrirDesdeLectura, elEscanerEsperaSolo } from "@/lib/cambios-atajos-reglas";
 import { DevolucionesVentas } from "@/components/DevolucionesVentas";
 import { DevolucionesFlujo } from "@/components/DevolucionesFlujo";
 import { DevolucionesPendientes } from "@/components/DevolucionesPendientes";
@@ -64,6 +64,7 @@ function ventasDelFiltro(lineas: LineaVentaReciente[], filtro: Filtro): Set<stri
  * esa prenda ya marcada.
  */
 export function DevolucionesPanel({
+  cabecera,
   lineas,
   pendientes,
   resueltas,
@@ -77,6 +78,8 @@ export function DevolucionesPanel({
   abrirItemId,
   accesos,
 }: {
+  /** El título y las cifras del día: son de la pantalla principal. Durante una devolución no se dibujan (Felipe, 2026-12-16). */
+  cabecera: ReactNode;
   lineas: LineaVentaReciente[];
   pendientes: DevolucionPendiente[];
   resueltas: DevolucionResuelta[];
@@ -137,7 +140,7 @@ export function DevolucionesPanel({
     mostrarActividad(tituloActividad.current);
   }, [flujo]);
 
-  // La cifra «Por aprobar» de la cabecera (server component) es un enlace a `#por-aprobar`: abre esa
+  // La cifra «Por aprobar» de la cabecera (la arma la página, en el servidor) es un enlace a `#por-aprobar`: abre esa
   // pestaña. Se escucha el clic y no `hashchange`, porque un segundo toque con el mismo hash no
   // dispararía nada; y al llegar con el hash ya puesto, se abre al montar.
   useEffect(() => {
@@ -156,6 +159,13 @@ export function DevolucionesPanel({
   }, []);
 
   useAtajoBusqueda(campoBusqueda, !flujo && !anulando);
+
+  // El escáner siempre escucha (Felipe 2026-12-15, igual que Cambios): el campo queda con el foco al abrir y al volver a verse la búsqueda,
+  // sin tocarlo. Con una ventana encima (anular una venta) o con pantalla táctil, no.
+  useEffect(() => {
+    const tactil = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    if (elEscanerEsperaSolo({ hayFlujo: !!flujo, hayCamara: !!anulando, tactil })) campoBusqueda.current?.focus({ preventScroll: true });
+  }, [flujo, anulando, busqueda, todasLasSedes]);
 
   // Una lectura (pistola o cámara) que trae UNA sola compra la abre directo (`abrirDesdeLectura`, Felipe 2026-10-09). La
   // búsqueda va por la URL: se recuerda qué se leyó y, cuando llegan sus resultados, se decide.
@@ -271,7 +281,9 @@ export function DevolucionesPanel({
   ];
 
   return (
-    // En el celular, aire al pie para que la barra fija no tape la última tarjeta.
+    <>
+    {cabecera}
+    {/* En el celular, aire al pie para que la barra fija no tape la última tarjeta. */}
     <div className="space-y-10 pb-24 sm:pb-0">
       <AvisosDevoluciones accesos={accesos} cajaAbierta={cajaAbierta} />
 
@@ -417,6 +429,7 @@ export function DevolucionesPanel({
       )}
       {anulando && <AnularVentaForm linea={anulando} onClose={() => setAnulando(null)} />}
     </div>
+    </>
   );
 }
 

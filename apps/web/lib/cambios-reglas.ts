@@ -373,8 +373,12 @@ export function impactoCambio(e: {
   entregada: string;
   /** Cuántas de la devuelta vuelven (y, en un cambio de una por una, cuántas de la nueva salen). */
   cantidad: number;
-  /** Un cambio por VARIAS prendas (ADR-0470): cada prenda que sale del piso con su cantidad. Sin esto, sale `entregada` × `cantidad`. */
+  /** Un cambio por VARIAS prendas (ADR-0470): cada prenda que sale del piso con su cantidad. Sin esto, sale `entregada` × `cantidad`. Vacío: no sale
+   *  nada (una prenda de una tanda que vuelve sin reemplazo, ADR-0747). */
   entregadas?: readonly { prenda: string; cantidad: number }[];
+  /** Una TANDA (ADR-0747): cada prenda que trae el cliente, con las unidades que devuelve y su estado. Sin esto, vuelve `devuelta` × `cantidad`
+   *  como `condicion`. */
+  devueltas?: readonly { prenda: string; cantidad: number; condicion: CondicionCambio }[];
   condicion: CondicionCambio;
   diferencia: number;
   metodo: MetodoDiferencia;
@@ -382,13 +386,19 @@ export function impactoCambio(e: {
   /** Los comprobantes que emite un cambio con diferencia (ADR-0671, `textoDelImpacto`). Sin él, el cambio no promete ningún papel: así
    *  sigue mientras la base no los emite (la sonda `fn_cambio_emite_comprobantes`). */
   documento?: { titulo: string; detalle: string } | null;
+  /** Lo que pasa en UN turno de una tanda (ADR-0747): la diferencia de esa prenda no se cobra sola, se cobra al final con las demás. */
+  porTurno?: boolean;
 }): ImpactoOperacion {
   // En medio de una frase: "con tarjeta", pero "con Yape" — las marcas no se achican.
   const etiqueta = METODOS_DIFERENCIA.find((m) => m.valor === e.metodo)?.etiqueta ?? e.metodo;
   const metodo = e.metodo === "yape" || e.metodo === "plin" || e.metodo === "qr" ? etiqueta : etiqueta.toLowerCase();
   const enEfectivo = e.metodo === "efectivo";
-  const caja =
-    e.diferencia === 0
+  const caja = e.porTurno
+    ? {
+        titulo: e.diferencia === 0 ? "Sin diferencia de precio" : e.diferencia > 0 ? `+ ${soles(e.diferencia)} de esta prenda` : `− ${soles(-e.diferencia)} a favor del cliente`,
+        detalle: "Se cobra una sola vez, al final, con todas las prendas.",
+      }
+    : e.diferencia === 0
       ? { titulo: "Sin diferencia de precio", detalle: "La caja no se mueve." }
       : e.diferencia > 0
         ? {
@@ -401,13 +411,13 @@ export function impactoCambio(e: {
           };
   return {
     inventario: [
-      {
-        signo: "+",
-        cantidad: e.cantidad,
-        prenda: e.devuelta,
-        donde: e.condicion === "vendible" ? `vuelve al piso de ${e.sede}` : `entra a cuarentena en ${e.sede}`,
-      },
-      ...(e.entregadas && e.entregadas.length > 0 ? e.entregadas : [{ prenda: e.entregada, cantidad: e.cantidad }]).map((x) => ({
+      ...(e.devueltas && e.devueltas.length > 0 ? e.devueltas : [{ prenda: e.devuelta, cantidad: e.cantidad, condicion: e.condicion }]).map((x) => ({
+        signo: "+" as const,
+        cantidad: x.cantidad,
+        prenda: x.prenda,
+        donde: x.condicion === "vendible" ? `vuelve al piso de ${e.sede}` : `entra a cuarentena en ${e.sede}`,
+      })),
+      ...(e.entregadas ? e.entregadas : [{ prenda: e.entregada, cantidad: e.cantidad }]).map((x) => ({
         signo: "−" as const,
         cantidad: x.cantidad,
         prenda: x.prenda,
@@ -449,6 +459,26 @@ export function descripcionEntregadaTodas(
 ): string {
   if (!cambio.salidas || cambio.salidas.length === 0) return descripcionEntregada(cambio, productoVendidoId);
   return cambio.salidas.map((x) => `${descripcionEntregada(x, productoVendidoId)}${x.cantidad > 1 ? ` (×${x.cantidad})` : ""}`).join(" + ");
+}
+
+/** Lo que dice una línea de «ya cambiada»: «Cambiada por X», o, si volvió sin llevarse otra por ella (una prenda de una tanda, ADR-0747), que su valor
+ *  sumó a la cuenta del cambio. */
+export function textoDeCambioHecho(
+  cambio: {
+    cantidad: number;
+    sinReemplazo?: boolean;
+    productoId: string;
+    referencia: string;
+    talla: string | null;
+    color: string | null;
+    salidas?: readonly { productoId: string; referencia: string; talla: string | null; color: string | null; cantidad: number }[];
+  },
+  cantidadDeLaLinea: number,
+  productoVendidoId: string
+): string {
+  const cuantas = cantidadDeLaLinea > 1 ? `${cambio.cantidad} cambiada${cambio.cantidad === 1 ? "" : "s"}` : "Cambiada";
+  if (cambio.sinReemplazo) return `${cuantas} sin llevarse otra: su valor sumó a la cuenta`;
+  return `${cuantas} por ${descripcionEntregadaTodas(cambio, productoVendidoId)}`;
 }
 
 // ============================================================================

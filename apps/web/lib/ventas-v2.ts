@@ -186,6 +186,8 @@ export type CambioHecho = {
   referencia: string;
   talla: string | null;
   color: string | null;
+  /** Una prenda de una tanda que volvió SIN llevarse otra por ella (ADR-0747, `variante_nueva_id` nula): su valor sumó a la cuenta del cambio. */
+  sinReemplazo?: boolean;
   /** Un cambio por VARIAS prendas (ADR-0470): todas las que se llevó, cada una con su cantidad. Ausente en un cambio de una por una. */
   salidas?: { productoId: string; referencia: string; talla: string | null; color: string | null; cantidad: number }[];
 };
@@ -374,6 +376,8 @@ export async function getVentasRecientes(
       referencia: c.variante_nueva?.producto?.referencia ?? "",
       talla: c.variante_nueva?.talla?.valor ?? null,
       color: c.variante_nueva?.color?.nombre ?? null,
+      // Sin prenda nueva ni salidas (ADR-0747): la prenda volvió dentro de una tanda y su valor sumó a la cuenta. Un cambio de antes siempre trae una.
+      ...(!c.variante_nueva && !(c.salidas && c.salidas.length > 0) ? { sinReemplazo: true } : {}),
       ...(c.salidas && c.salidas.length > 0
         ? {
             salidas: c.salidas.map((x) => ({
