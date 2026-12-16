@@ -11,6 +11,7 @@ import {
   retirarLoVisto,
   salidaDelAviso,
   type TonoAviso,
+  vigilarSiSeVio,
 } from "@/lib/avisos-reglas";
 import { esperaOcupada, suscribirEspera } from "@/lib/espera-estado";
 import { velocidad, type Muestra } from "@/lib/hoja-gesto";
@@ -71,11 +72,13 @@ import { useVidrioQueDoblaEn } from "@/components/ui/useVidrioQueDobla";
      vez de volver con el reloj desde cero. La persona ya lo leyó y pasó a lo
      siguiente; y su «Deshacer» ya sería viejo (en Producción, «Traer de
      vuelta» + «Enviar a maquila» dejaban dos Deshacer, y el primero volvía a
-     aplicar una etapa vieja). «Visto» = su reloj empezó a correr a la vista
-     (`onAnimationStart` del anillo, a los 520 ms de la entrada: antes de eso
-     es un parpadeo, no una lectura, y el aviso espera como si no se hubiera
-     mostrado). Un proceso nunca se retira. La regla es pura:
-     lib/avisos-reglas.ts.
+     aplicar una etapa vieja). «Visto» = 1,5 s a la vista, o la persona tocó
+     o tecleó otra cosa mientras lo tenía delante (2026-12-16): montarse no es
+     leerlo, el refresco que sigue a un guardado llega 1 ms después de pintarlo
+     y con «montado = visto» ese aviso no volvía nunca. Antes de eso espera a
+     que la pantalla se libere y sale entero, así que una pantalla llama
+     `avisar.*` y `router.refresh()` en el orden que sea. Un proceso nunca se
+     retira. La regla es pura: lib/avisos-reglas.ts.
    · Un aviso con botón («Deshacer») dura 7 s como mínimo (`duracionDe`), y
      el reloj cuenta desde que se ve: hay que leer y decidir.
    · Un clic en un aviso NO es «clic afuera» de la hoja o el cajón abierto:
@@ -200,7 +203,7 @@ function conProgreso(id: number, fraccion: number, detalle?: string) {
   emitir();
 }
 
-/** La tarjeta terminó su entrada y su reloj empezó a correr a la vista (lo llama `Tarjeta`). */
+/** La tarjeta estuvo a la vista lo suficiente, o la persona siguió con otra cosa (lo llama `Tarjeta`). */
 function marcarVisto(id: number) {
   const nueva = conVisto(avisos, id);
   if (nueva === avisos) return;
@@ -454,13 +457,16 @@ function Tarjeta({ aviso }: { aviso: Aviso }) {
 
   // Con botón («Deshacer») no baja de 7 s: hay que leer y decidir. Quien pide `duracion` decide (lib/avisos-reglas.ts).
   const ms = duracionDe(aviso.tono, { accion: aviso.accion, duracion: aviso.duracion });
-  // Con las animaciones apagadas el anillo no corre (movimiento.css): el tiempo lo cuenta un temporizador con la misma pausa, y el
-  // aviso cuenta como visto apenas aparece (no hay arranque del reloj que lo marque). Ver useCuentaAtrasQuieta.
+  // Con las animaciones apagadas el anillo no corre (movimiento.css): el tiempo lo cuenta un temporizador con la misma pausa
+  // (useCuentaAtrasQuieta).
   const quieto = useQuieto();
   useCuentaAtrasQuieta(ref, quieto ? ms : null, quitar, { clave: aviso.version });
+  // Cuándo cuenta como visto (y si la pantalla se ocupa ya no vuelve), con o sin animaciones: lib/avisos-reglas.ts. Montarse no
+  // basta: el refresco que sigue a un guardado llega 1 ms después de pintarlo. Si se desmonta antes, no se vio y vuelve entero.
   useEffect(() => {
-    if (quieto && aviso.tono !== "proceso") marcarVisto(aviso.id);
-  }, [quieto, aviso.id, aviso.tono, aviso.version]);
+    if (aviso.tono === "proceso") return;
+    return vigilarSiSeVio(document, (t) => t instanceof Element && t.closest("[data-avisos]") !== null, () => marcarVisto(aviso.id));
+  }, [aviso.id, aviso.tono, aviso.version]);
   const estilo = { "--ms": `${ms ?? 0}ms`, ...(aviso.progreso !== undefined ? { "--p": aviso.progreso } : {}) } as React.CSSProperties;
   return (
     <div
@@ -482,16 +488,12 @@ function Tarjeta({ aviso }: { aviso: Aviso }) {
             <circle className="aviso-pista" cx="18" cy="18" r="17" />
             <circle className="aviso-onda" cx="18" cy="18" r="17" />
             {/* El reloj: se vacía y, al llegar a cero, cierra el aviso. Un proceso no tiene reloj:
-                el mismo círculo hace de medidor (--p) o gira. Cuando empieza a correr (a los 520 ms de la
-                entrada, pasado el efecto) el aviso cuenta como VISTO: una sola fuente de tiempo para las dos cosas. */}
+                el mismo círculo hace de medidor (--p) o gira. */}
             <circle
               className="aviso-reloj"
               cx="18"
               cy="18"
               r="17"
-              onAnimationStart={(e) => {
-                if (e.animationName === "cayla-aviso-reloj") marcarVisto(aviso.id);
-              }}
               onAnimationEnd={(e) => {
                 if (e.animationName === "cayla-aviso-reloj" && ms) quitar();
               }}

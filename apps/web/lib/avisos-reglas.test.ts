@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DURACION,
   DURACION_CON_ACCION,
+  MS_PARA_DARLO_POR_VISTO,
   conVisto,
   duracionDe,
   ejeDelAviso,
@@ -9,6 +11,7 @@ import {
   posicionDelAviso,
   retirarLoVisto,
   salidaDelAviso,
+  vigilarSiSeVio,
   type EnLaPila,
 } from "./avisos-reglas";
 
@@ -16,11 +19,13 @@ import {
 // «Enviar a maquila» dejaban DOS «Deshacer» a la vista (el primero re-aplicaba una etapa vieja), y el «Deshacer»
 // de Producción duraba 4 s contados desde que se pidió, no desde que se vio.
 //
-// Contrato (3 líneas). PROMETE: la duración por tono, el mínimo de 7 s con acción y que una pila al ocuparse la
-// pantalla retira solo lo ya visto (nunca un proceso), devolviendo la misma referencia si nada cambia. ASUME: que
-// `Avisos.tsx` marca «visto» cuando el reloj de la tarjeta empieza a correr a la vista y llama `retirarLoVisto` al
-// ocuparse la pantalla. NO PROMETE: nada del DOM (el clic en un aviso que no cierra la hoja lo vigila
-// `hojas-avisos.test.ts` y el navegador).
+// Y del 2026-12-16: con las animaciones apagadas (lo de fábrica, ADR-0625) un aviso contaba como visto al montarse, y el
+// `router.refresh()` que sigue a un guardado lo retiraba 1 ms después: en Vitrina, Proveedores y Procesos no se leía ninguno.
+//
+// Contrato (3 líneas). PROMETE: la duración por tono, el mínimo de 7 s con acción, que «visto» es 1,5 s a la vista o que la
+// persona siguió con otra cosa, y que al ocuparse la pantalla solo se retira lo visto (nunca un proceso). ASUME: que
+// `Avisos.tsx` marca «visto» solo con `vigilarSiSeVio` y llama `retirarLoVisto` al ocuparse la pantalla. NO PROMETE: nada del
+// DOM (el clic en un aviso que no cierra la hoja lo vigila `hojas-avisos.test.ts` y el navegador).
 
 describe("duracionDe", () => {
   it("sin acción, cada tono dura lo suyo: éxito 4 s, advertencia 6 s, error 8 s", () => {
@@ -99,6 +104,75 @@ describe("retirarLoVisto (la pantalla se ocupó)", () => {
     // 4. Responde: se pide el aviso B. Al liberarse, solo B está a la vista.
     p = [...p, { id: 2, tono: "exito", visto: false }];
     expect(retirarLoVisto(p).map((a) => a.id)).toEqual([2]);
+  });
+});
+
+describe("vigilarSiSeVio (cuándo un aviso cuenta como visto)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const fuera = () => false;
+  const tocar = (pagina: EventTarget, evento: "pointerdown" | "keydown") => pagina.dispatchEvent(new Event(evento));
+
+  it("montarse no basta: cuenta al cumplir su tiempo a la vista, y una sola vez", () => {
+    const alVerse = vi.fn();
+    const pagina = new EventTarget();
+    vigilarSiSeVio(pagina, fuera, alVerse);
+    vi.advanceTimersByTime(MS_PARA_DARLO_POR_VISTO - 1);
+    expect(alVerse).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    tocar(pagina, "pointerdown");
+    expect(alVerse).toHaveBeenCalledTimes(1);
+    expect(MS_PARA_DARLO_POR_VISTO, "menos de un segundo no alcanza para leer una frase").toBeGreaterThanOrEqual(1000);
+  });
+
+  it("regresión: el refresco ocupa la pantalla 1 ms después de pintarlo → no se vio, no se retira y vuelve", () => {
+    let p = pila([1, "exito", false]);
+    const dejar = vigilarSiSeVio(new EventTarget(), fuera, () => void (p = [...conVisto(p, 1)]));
+    vi.advanceTimersByTime(1);
+    dejar(); // la tarjeta se desmonta porque la pantalla se ocupó
+    expect(retirarLoVisto(p)).toBe(p);
+    vi.advanceTimersByTime(MS_PARA_DARLO_POR_VISTO * 2);
+    expect(p[0].visto, "lo que dejó de vigilarse no se marca después").toBe(false);
+  });
+
+  it("si la persona toca o teclea otra cosa, cuenta ya: su «Deshacer» quedó viejo", () => {
+    for (const evento of ["pointerdown", "keydown"] as const) {
+      const alVerse = vi.fn();
+      const pagina = new EventTarget();
+      vigilarSiSeVio(pagina, fuera, alVerse);
+      vi.advanceTimersByTime(100);
+      tocar(pagina, evento);
+      expect(alVerse, evento).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("tocar un aviso (para leerlo o apartarlo) no cuenta como haber seguido", () => {
+    const alVerse = vi.fn();
+    const pagina = new EventTarget();
+    vigilarSiSeVio(pagina, () => true, alVerse);
+    tocar(pagina, "pointerdown");
+    tocar(pagina, "keydown");
+    expect(alVerse).not.toHaveBeenCalled();
+  });
+
+  it("al dejar de vigilar no queda ningún escucha", () => {
+    const alVerse = vi.fn();
+    const pagina = new EventTarget();
+    vigilarSiSeVio(pagina, fuera, alVerse)();
+    tocar(pagina, "pointerdown");
+    tocar(pagina, "keydown");
+    vi.advanceTimersByTime(MS_PARA_DARLO_POR_VISTO);
+    expect(alVerse).not.toHaveBeenCalled();
+  });
+});
+
+describe("Avisos.tsx marca «visto» solo con esa regla", () => {
+  const fuente = readFileSync(new URL("../components/ui/Avisos.tsx", import.meta.url), "utf8");
+
+  it("ni al montarse ni al arrancar el anillo: una sola llamada, dentro de vigilarSiSeVio", () => {
+    expect(fuente.match(/(?<!function )marcarVisto\(/g)).toHaveLength(1);
+    expect(fuente).toMatch(/vigilarSiSeVio\(document,.*\(\) => marcarVisto\(aviso\.id\)\)/);
   });
 });
 
