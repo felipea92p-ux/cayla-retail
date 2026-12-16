@@ -143,8 +143,8 @@ tecleó algo que no es un aviso**. Si se desmonta antes (la pantalla se ocupó),
 un segundo guardado hecho enseguida ya no resucita el «Deshacer» del primero (medido: interruptor, 0,5 s, otro interruptor → queda solo
 el segundo aviso, en los dos modos).
 
-**Descartado.** (a) `refrescarYAvisar` / `useRefrescarYAvisar` en cada pantalla (Sellos y la guía de remisión): sirve donde ya está,
-pero son unos 185 archivos y la pantalla nueva tendría que acordarse; dejan de ser necesarios, no estorban. (b) Solo el umbral de
+**Descartado.** (a) `refrescarYAvisar` / `useRefrescarYAvisar` en cada pantalla (ya en Sellos y en la guía de remisión, PR #2142):
+sirve donde está, pero son unos 185 archivos y la pantalla nueva tendría que acordarse; dejan de ser necesarios, no estorban. (b) Solo el umbral de
 tiempo, sin mirar a la persona: el «Deshacer» viejo volvería cuando la segunda acción llega antes de 1,5 s. (c) Contar guardados en
 `espera-estado`: no distingue el refresco de la misma acción de una acción nueva.
 

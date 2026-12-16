@@ -4,4 +4,4 @@
 - [x] Regla única en `lib/avisos-reglas.ts` (`vigilarSiSeVio`), con pruebas que fallan sin el arreglo.
 - [ ] **Sin medir:** el resto de pantallas que juntan aviso y refresco (hasta unos 185 archivos, por cercanía de líneas); comparten el mecanismo.
 - [ ] CAYLA Dynamic: llevar a mano `components/ui/Avisos.tsx` y `lib/avisos-reglas.ts`.
-- [ ] Cuando entre el PR #2142: `lib/useRefrescarYAvisar.ts` y `refrescarYAvisar` de Sellos ya no son necesarios (no estorban); decidir si se retiran.
+- [ ] `lib/useRefrescarYAvisar.ts` (entró con el PR #2142) y `refrescarYAvisar` de Sellos ya no son necesarios para que el aviso se lea; no estorban. Decidir si se retiran.
