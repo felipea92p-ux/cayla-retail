@@ -603,6 +603,7 @@
     "pruebas:danadas-concurrencia": "node scripts/pruebas/danadas_concurrencia.mjs",
     "pruebas:venta-contrato-ampliado": "node scripts/pruebas/venta_contrato_ampliado.mjs",
     "pruebas:colaboradores-alta-aprobacion": "node scripts/pruebas/colaboradores_alta_requiere_aprobacion.mjs",
+    "pruebas:personas-de-dynamic-llegan-solas": "node scripts/pruebas/personas_de_dynamic_llegan_solas.mjs",
     "pruebas:crear-devolucion-motivo": "node scripts/pruebas/crear_devolucion_motivo.mjs",
     "pruebas:crear-devolucion-token": "node scripts/pruebas/crear_devolucion_token.mjs",
     "pruebas:pedidos-no-atendidos": "node scripts/pruebas/pedidos_no_atendidos.mjs",

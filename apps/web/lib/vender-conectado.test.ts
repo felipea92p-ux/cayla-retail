@@ -57,16 +57,18 @@ describe("buscador: lo vendible primero", () => {
   ];
 
   it("aquí → almacén → sin stock, respetando el orden del catálogo dentro de cada grupo", () => {
-    expect(buscarVendiblePrimero("polo", catalogo, 10).map((v) => v.varianteId)).toEqual(["c", "e", "b", "a", "d"]);
+    expect(buscarVendiblePrimero("polo", catalogo).map((v) => v.varianteId)).toEqual(["c", "e", "b", "a", "d"]);
   });
 
-  it("filtra todo antes de cortar: una vendible del fondo del catálogo entra en los primeros", () => {
+  it("sin tope: una vendible del fondo del catálogo sale primera y no se pierde ninguna", () => {
     const muchos = [...Array.from({ length: 8 }, (_, i) => prenda(`x${i}`, "Polo Agotado", 0, 0)), prenda("z", "Polo Vendible", 1)];
-    expect(buscarVendiblePrimero("polo", muchos, 6)[0].varianteId).toBe("z");
+    const r = buscarVendiblePrimero("polo", muchos);
+    expect(r[0].varianteId).toBe("z");
+    expect(r).toHaveLength(9);
   });
 
   it("sin texto no busca", () => {
-    expect(buscarVendiblePrimero("  ", catalogo, 6)).toEqual([]);
+    expect(buscarVendiblePrimero("  ", catalogo)).toEqual([]);
   });
 
   it("clasifica cada prenda en su grupo", () => {

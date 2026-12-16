@@ -80,9 +80,9 @@ const CABLES: { archivo: string; cable: string; patron: RegExp }[] = [
     patron: /if \(quedoEnAlmacen\(estado,\s*v\.almacenAqui\)\)\s*quedaronEnAlmacen\.current\.set\(v\.varianteId,\s*nombre\);\s*else quedaronEnAlmacen\.current\.delete\(v\.varianteId\);/,
   },
   {
-    archivo: "components/PuntoDeVentaCatalogo.tsx",
-    cable: "el texto de la fila del buscador sale de `textoStockDeFila(v)` (probada), no de una cadena de ternarios en el componente",
-    patron: /\{textoStockDeFila\(v\)\}/,
+    archivo: "components/punto-de-venta/TarjetaPrenda.tsx",
+    cable: "la tarjeta sin stock dice si lo que queda está apartado (`textoPieSinStock`, probada)",
+    patron: /textoPieSinStock\(elegido\.tallas\.map\(\(t\) => t\.variante\)\)/,
   },
   {
     archivo: "components/PuntoDeVenta.tsx",

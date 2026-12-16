@@ -10,7 +10,8 @@ import { ImagenDePrenda } from "@/components/ui/ImagenDePrenda";
 import { precargarMiniaturas } from "@/components/ui/precargar-miniaturas";
 import { SIZES_OPCIONES_VENDER, SIZES_TARJETA_VENDER as SIZES_FOTO } from "@/lib/fotos-tamanos";
 import { textoOtrasSedes } from "@/lib/stock-por-sede";
-import { motivoNoCobrable, tooltipTallaSinPiso } from "@/lib/vender-stock-local";
+import { listaDicha } from "@/lib/lista-dicha";
+import { motivoNoCobrable, textoPieSinStock, tooltipTallaSinPiso } from "@/lib/vender-stock-local";
 import { estiloMosaicoColor } from "@/lib/color-prenda-reglas";
 import { fotoQueDistingue, inicialDeEstampado } from "@/lib/color-estampado-reglas";
 import { MuestraEstampado } from "@/components/ui/MuestraEstampado";
@@ -37,6 +38,10 @@ type Props = {
   onAbrir: (clave: string, colorClave: string | undefined) => void;
   /** «Precio de Trujillo» bajo el precio si este color se vende aquí a precio propio (Felipe 2026-10-09). */
   etiquetaPrecioSede: string;
+  /** La tarjeta es un resultado del buscador (ADR-0744): si aquí no queda, dice en qué otra sede hay. */
+  buscando: boolean;
+  /** El color que coincide con lo escrito; sin búsqueda, ninguno. */
+  colorPedido?: string;
 };
 
 /**
@@ -47,12 +52,18 @@ type Props = {
  * El color elegido es estado local de PRESENTACIÓN (como `catalogoAbierto` del panel, ADR-0043): no cambia nada de
  * negocio y vivir en el padre haría redibujar el ticket con cada punto.
  */
-export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, onAgregar, onAbrir, etiquetaPrecioSede }: Props) {
+export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, onAgregar, onAbrir, etiquetaPrecioSede, buscando, colorPedido }: Props) {
   const [fijo, setFijo] = useState<string | null>(null);
   const [vistaPrevia, setVistaPrevia] = useState<string | null>(null);
   const buscar = (clave: string | null) => (clave ? prenda.colores.find((c) => c.clave === clave) : undefined);
+  // Otra búsqueda que pide otro color suelta el que se había tocado. Ajuste en el render, como el fundido de abajo.
+  const [pedidoPrevio, setPedidoPrevio] = useState(colorPedido);
+  if (pedidoPrevio !== colorPedido) {
+    setPedidoPrevio(colorPedido);
+    if (colorPedido) setFijo(null);
+  }
   // Si el color fijado desaparece (se vendió y «Solo con stock» lo escondió), vuelve al inicial sin quedar colgado.
-  const elegido = buscar(fijo) ?? colorInicial(prenda);
+  const elegido = buscar(fijo) ?? buscar(colorPedido ?? null) ?? colorInicial(prenda);
   const mostrado = buscar(vistaPrevia) ?? elegido;
 
   // Fundido entre colores: la capa del color anterior queda debajo hasta que la nueva termina de aparecer. Ajuste EN EL
@@ -67,6 +78,8 @@ export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, o
 
   const sinStock = prenda.stockTotal === 0;
   const soloEnAlmacen = sinStock && prenda.almacenTotal > 0;
+  // Buscando, lo sin stock apaga solo la foto: lo que dice (dónde hay, «Apartada») es justo lo que se buscó y tiene que leerse.
+  const apagaSoloLaFoto = sinStock && (soloEnAlmacen || buscando);
   const enCarrito = prenda.colores.reduce(
     (acc, c) => acc + c.tallas.reduce((a, t) => a + (carrito.find((it) => it.claveLinea === t.variante.varianteId)?.cantidad ?? 0), 0),
     0,
@@ -93,6 +106,8 @@ export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, o
 
   const piso = elegido.stockTotal;
   const almacen = elegido.almacenTotal;
+  // Buscando y sin nada aquí de este color: dónde sí hay, sumado por sede (antes lo decía la lista de resultados).
+  const enOtrasSedes = buscando && piso === 0 && almacen === 0 ? otrasSedesDelColor(elegido) : [];
   const capa = (c: Color, entra: boolean) => {
     const v = c.tallas[0]?.variante;
     // Sin foto: el ícono de su categoría sobre el COLOR de la prenda (`MosaicoPrenda`, el mismo del buscador).
@@ -133,7 +148,7 @@ export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, o
       }}
       // «B · Foto al aire» (vender-vidrio-2026-11): sin tarjeta; la foto es la pieza y lo demás va plano debajo (vidrio/vender.css).
       data-estado={soloEnAlmacen ? "almacen" : sinStock ? "agotada" : undefined}
-      className={`pv-prenda anim-entra group relative flex h-full flex-col gap-2 ${sinStock && !soloEnAlmacen ? "opacity-55" : ""}`}
+      className={`pv-prenda anim-entra group relative flex h-full flex-col gap-2 ${sinStock && !apagaSoloLaFoto ? "opacity-55" : ""}`}
     >
       {/* Toda la tarjeta abre «Todo de la prenda». Botón superpuesto (no `<article onClick>`) para teclado y lectores de
           pantalla; los puntos, las tallas y «Agregar» van por encima (`z-10`). */}
@@ -145,7 +160,7 @@ export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, o
         data-guia="vender.prenda-abrir"
         className="pv-prenda-abrir absolute inset-0 cursor-pointer disabled:cursor-default"
       />
-      <div className={`pv-prenda-foto pointer-events-none relative aspect-square overflow-hidden vd-hundido ${soloEnAlmacen ? "opacity-55" : ""}`}>
+      <div className={`pv-prenda-foto pointer-events-none relative aspect-square overflow-hidden vd-hundido ${apagaSoloLaFoto ? "opacity-55" : ""}`}>
         {saliente && buscar(saliente) && capa(buscar(saliente)!, false)}
         {capa(mostrado, true)}
       </div>
@@ -219,6 +234,7 @@ export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, o
             <CasillaTalla key={t.variante.varianteId} t={t} i={i} nombre={nombreColor} precioBase={elegido.precioMin} bloqueado={bloqueado} onAgregar={onAgregar} />
           ))
         )}
+        {enOtrasSedes.length > 0 && <span className="self-center text-sm text-secundario">{listaDicha(enOtrasSedes)}</span>}
       </div>
 
       {/* `flex-wrap` + `whitespace-nowrap`: a 375 px la tarjeta mide ~140 px; si precio y stock no caben en una fila, el
@@ -234,12 +250,12 @@ export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, o
           )}
         </span>
         {/* En una tienda es solo el PISO del color elegido; en el Taller (sin almacén) es todo lo de la sede. */}
-        <span className={`whitespace-nowrap text-sm tabular-nums ${piso === 0 && almacen > 0 ? "text-ambar-profundo" : piso === 0 ? "text-rojo-profundo" : "text-tinta/60"}`}>
+        <span className={`whitespace-nowrap text-sm tabular-nums ${piso === 0 && almacen > 0 ? "text-ambar-profundo" : piso > 0 ? "text-tinta/60" : textoPieSinStock(elegido.tallas.map((t) => t.variante)) === "Apartada" ? "text-pizarra" : "text-rojo-profundo"}`}>
           {piso > 0
             ? `${piso} ${elegido.separaPiso ? "en piso" : "en sede"}${almacen > 0 ? ` · ${almacen} alm.` : ""}`
             : almacen > 0
               ? `${almacen} en almacén`
-              : "Sin stock"}
+              : textoPieSinStock(elegido.tallas.map((t) => t.variante))}
         </span>
       </div>
 
@@ -260,6 +276,13 @@ export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, o
       <Globito n={enCarrito} esquina late etiqueta="en el ticket" className="absolute top-2 right-2 z-20" />
     </article>
   );
+}
+
+/** «4 en LIM»: lo que hay de un color en cada otra sede, sumando sus tallas. */
+function otrasSedesDelColor(color: Color): string[] {
+  const porSede = new Map<string, number>();
+  for (const t of color.tallas) for (const o of t.variante.stockOtrasSedes ?? []) porSede.set(o.sede, (porSede.get(o.sede) ?? 0) + o.cantidad);
+  return [...porSede].sort((a, b) => b[1] - a[1]).map(([sede, cantidad]) => `${cantidad} en ${sede}`);
 }
 
 /** Prenda de talla única: el último toque es «Agregar» con el color a la vista (se ve lo que va a entrar al ticket). */

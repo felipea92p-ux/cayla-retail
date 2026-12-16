@@ -2,21 +2,12 @@
 
 import { Buscador } from "@/components/ui/Buscador";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { money } from "@/lib/money";
 import type { ItemCarrito, VarianteBusqueda } from "@/components/PuntoDeVenta";
 import type { PrendaCatalogo } from "@/lib/catalogo-grupos";
-import { textoOtrasSedes } from "@/lib/stock-por-sede";
-import { codigoPrenda } from "@/lib/prenda-reglas";
-import { motivoNoCobrable, type MotivoCaja, textoStockDeFila } from "@/lib/vender-stock-local";
-import { FotoPrenda } from "@/components/apartados/piezas";
-import { MosaicoPrenda } from "@/components/MosaicoPrenda";
-import { Chip, type TonoChip } from "@/components/ui/Chip";
-import { estiloMosaicoColor } from "@/lib/color-prenda-reglas";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TarjetaPrenda } from "@/components/punto-de-venta/TarjetaPrenda";
 import { etiquetaPrecioDeSede } from "@/lib/precio-sede-reglas";
 import { Interruptor } from "@/components/ui/campos";
-import { fondoDelPunto } from "@/lib/color-combinado";
 
 /**
  * Cuántas tarjetas se pintan de entrada y cuántas se suman cada vez que el centinela del fondo entra a la
@@ -27,10 +18,6 @@ import { fondoDelPunto } from "@/lib/color-combinado";
  */
 const TANDA_GRILLA = 60;
 
-/** El tono del Chip de stock de cada fila del buscador. Agotada va «apagado» y no rojo: una lista con varias agotadas
- *  pasaría el máximo de rojo por pantalla (la fila ya se atenúa, y el chip dice el estado con letra). */
-const TONO_STOCK: Record<MotivoCaja, TonoChip> = { cobrable: "verde", en_almacen: "ambar", apartada: "pizarra", agotada: "apagado" };
-
 type Props = {
   ubicacionEtiqueta: string;
   bloqueado: boolean;
@@ -40,8 +27,10 @@ type Props = {
   q: string;
   /** `q.trim()`, derivado en el padre. */
   term: string;
-  resultados: VarianteBusqueda[];
-  activo: number;
+  /** Hay texto en el buscador: las tarjetas son las de la búsqueda (ADR-0744), no las del catálogo de siempre. */
+  buscando: boolean;
+  /** Con qué color abre cada tarjeta mientras se busca (clave de la prenda → clave del color). */
+  colorPedido: Readonly<Record<string, string>>;
   aviso: string | null;
   /** Al tipear: el padre resetea el resultado activo y el aviso, además de guardar el texto. La pistola la distingue
    *  `usePistola` escuchando el campo, no esta prop. */
@@ -49,8 +38,6 @@ type Props = {
   /** El botón ×: solo borra el texto (no toca activo ni aviso — así era). */
   onLimpiarBusqueda: () => void;
   onTeclado: (e: React.KeyboardEvent<HTMLInputElement>) => void;
-  /** Hover sobre un resultado. */
-  onActivo: (i: number) => void;
   /** El único "avisa hacia arriba" de este panel: se eligió una prenda. */
   onAgregar: (v: VarianteBusqueda) => void;
   /** Abre el modal de «Prenda sin registrar» (ADR-0179), que vive en el padre. */
@@ -125,13 +112,12 @@ export function PuntoDeVentaCatalogo({
   buscadorRef,
   q,
   term,
-  resultados,
-  activo,
+  buscando,
+  colorPedido,
   aviso,
   onEscribir,
   onLimpiarBusqueda,
   onTeclado,
-  onActivo,
   onAgregar,
   onPrendaSinRegistrar,
   conCamara,
@@ -163,11 +149,17 @@ export function PuntoDeVentaCatalogo({
   // `variantesPrevias` en `PuntoDeVenta.tsx`): React lo detecta y vuelve a renderizar antes de
   // pintar nada en pantalla, sin el repintado de más de un efecto separado.
   const [cuantas, setCuantas] = useState(TANDA_GRILLA);
-  const [filtroPrevio, setFiltroPrevio] = useState({ categoria, soloConStock });
-  if (filtroPrevio.categoria !== categoria || filtroPrevio.soloConStock !== soloConStock) {
-    setFiltroPrevio({ categoria, soloConStock });
+  const lista = buscando ? term : "";
+  const [filtroPrevio, setFiltroPrevio] = useState({ categoria, soloConStock, lista });
+  if (filtroPrevio.categoria !== categoria || filtroPrevio.soloConStock !== soloConStock || filtroPrevio.lista !== lista) {
+    setFiltroPrevio({ categoria, soloConStock, lista });
     setCuantas(TANDA_GRILLA);
   }
+  // Otra búsqueda es otra lista: se ve desde arriba, aunque el catálogo estuviera corrido hasta abajo.
+  const desplazable = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    desplazable.current?.scrollTo({ top: 0 });
+  }, [lista]);
   const prendasVisibles = prendas.slice(0, cuantas);
   const faltanMas = cuantas < prendas.length;
   // Centinela propio (no `useEnVista`, pensado para animación de CSS): acá cruzar el umbral debe
@@ -200,12 +192,8 @@ export function PuntoDeVentaCatalogo({
       <div className="pv-cat-aire anim-sube @container px-4 pt-3 sm:px-6 sm:pt-4">
         {/* Fila de captura: el campo manda (flex-1); «Prenda sin registrar» (ADR-0179) es la
             tercera vía de captura (la prenda aún no está en el sistema), por eso vive al lado
-            del campo y no entre los chips, donde le robaba ancho a las categorías.
-            En el teléfono la fila tiene tres botones y el campo mide ~155 px: la lista de resultados,
-            anclada al campo, cortaba el precio y el stock. Bajo `sm` la lista se ancla a la FILA
-            (el envoltorio del campo pasa a `static` y la fila toma el `relative z-20`) y usa todo el
-            ancho; desde `sm` sigue anclada al campo, como siempre. */}
-        <div className="relative flex items-stretch gap-2 max-sm:z-20">
+            del campo y no entre los chips, donde le robaba ancho a las categorías. */}
+        <div className="relative flex items-stretch gap-2">
           {modoCamara ? (
             // Teléfono: no hay lector que «escriba» el código, así que el lugar del campo lo toma la cámara. Mismo alto
             // (h-14) y mismo lugar: la encargada busca «escanear» donde siempre estuvo.
@@ -237,86 +225,7 @@ export function PuntoDeVentaCatalogo({
               onKeyDown={onTeclado}
               placeholder="Escanea la etiqueta o busca la prenda"
               etiqueta="Escanea la etiqueta o busca la prenda"
-              role="combobox" // unificar-fijo: la búsqueda del mostrador (pistola y fotos), que la pieza no hace
-              aria-expanded={resultados.length > 0}
-              aria-controls="venta-resultados"
-              aria-activedescendant={resultados.length > 0 ? `venta-op-${activo}` : undefined}
-              aria-autocomplete="list"
             />
-            {q && (
-              <ul
-                id="venta-resultados"
-                role="listbox" // unificar-fijo: la lista con fotos y stock de la búsqueda del mostrador
-                data-guia="vender.resultados"
-                aria-label="Prendas encontradas"
-                className="card-cayla anim-globo scroll-cayla absolute top-16 right-0 left-0 max-h-[max(12rem,min(30rem,calc(100dvh-15rem)))] divide-y divide-sand overflow-y-auto overscroll-contain !p-0 shadow-lg"
-              >
-                {resultados.length ? (
-                  resultados.map((v, i) => {
-                    // Con el piso en 0, «sin stock aquí» o, si está guardada en el almacén de esta sede, cuántas hay ahí
-                    // (D-40): la colaboradora no le dice «no hay» a la clienta con la prenda en la trastienda.
-                    const motivo = motivoNoCobrable(v);
-                    const otras = textoOtrasSedes(v.stockOtrasSedes ?? []);
-                    const apagada = motivo === "agotada" || motivo === "apartada";
-                    return (
-                    // Estilo C del spike (`docs/maquetas/buscador-vender-2026-10/`, Felipe 2026-10-03): la prenda como en la
-                    // grilla de abajo —foto, o el ícono de su categoría sobre el COLOR de la prenda—, talla en píldora, punto
-                    // del color y el stock como Chip. Precio a la derecha; por `@container`, bajo 26rem baja bajo el nombre.
-                    <li key={v.varianteId} id={`venta-op-${i}`} role="option" aria-selected={i === activo} className="anim-entra @container relative" style={{ "--i": Math.min(i, 6) } as CSSProperties}>
-                      <button
-                        type="button"
-                        onMouseEnter={() => onActivo(i)}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => onAgregar(v)}
-                        className={`flex w-full items-center gap-3.5 py-2.5 pr-3.5 pl-3 text-left text-sm transition-colors duration-200 ${i === activo ? "vd-marca" : ""}`}
-                      >
-                        {/* La barra roja de la fila activa: un solo rojo a la vez en la pantalla. */}
-                        {i === activo && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-sm bg-rojo" />}
-                        {v.fotoUrl ? (
-                          <FotoPrenda fotoUrl={v.fotoUrl} referencia={v.referencia} colorHex={v.colorHex} categoria={v.categoria} categoriaPrefijo={v.categoriaPrefijo} categoriaFamilia={v.categoriaFamilia} ancho={64} className={`w-16 ${apagada ? "opacity-55" : ""}`} />
-                        ) : (
-                          <MosaicoPrenda colorHex={v.colorHex} prefijo={v.categoriaPrefijo} familia={v.categoriaFamilia ?? null} categoria={v.categoria} forma="fila" className={`w-16 ${apagada ? "opacity-55" : ""}`} />
-                        )}
-                        <span className={`min-w-0 flex-1 ${apagada ? "opacity-80" : ""}`}>
-                          <span className="block truncate font-semibold text-tinta">{v.referencia}</span>
-                          <span className="mt-0.5 flex items-center gap-1.5 text-sm text-tinta/65">
-                            {v.talla && <span className="shrink-0 rounded-md border border-sand bg-crema px-1.5 py-px font-semibold text-tinta">{v.talla}</span>}
-                            {v.color && (
-                              <span className="flex min-w-0 items-center gap-1.5">
-                                <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-tinta/25" style={{ background: fondoDelPunto(estiloMosaicoColor(v.colorHex)?.fondo, v.colorTonos) ?? "transparent" }} />
-                                <span className="truncate">{v.color}</span>
-                              </span>
-                            )}
-                          </span>
-                          <span className="mt-0.5 block truncate font-mono text-sm text-tinta/60">{codigoPrenda(v)}</span>
-                          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <Chip tono={TONO_STOCK[motivo]} tachado={false}>
-                              {textoStockDeFila(v)}
-                            </Chip>
-                            {/* Dónde más hay: la venta que se perdía cuando solo decía «sin stock». */}
-                            {otras && <span className="text-sm text-tinta/55">{otras}</span>}
-                            {/* Lista angosta (celular): el precio sube a esta línea en vez de abrir otra. */}
-                            <span className="ml-auto text-sm font-semibold tabular-nums text-tinta @[26rem]:hidden">
-                              {money(v.precio)}
-                              {v.precioDeSede && <span className="ml-1 text-sm text-ambar-profundo">· {etiquetaPrecioDeSede(ubicacionEtiqueta)}</span>}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="hidden shrink-0 text-right @[26rem]:block">
-                          <span className="block text-sm font-semibold tabular-nums text-tinta">{money(v.precio)}</span>
-                          {v.precioDeSede && <span className="block whitespace-nowrap text-sm font-semibold text-ambar-profundo">{etiquetaPrecioDeSede(ubicacionEtiqueta)}</span>}
-                        </span>
-                      </button>
-                    </li>
-                    );
-                  })
-                ) : (
-                  <p className="px-4 py-5 text-sm text-tinta/65">
-                    No encontramos «{term}» en {ubicacionEtiqueta}.
-                  </p>
-                )}
-              </ul>
-            )}
           </div>
           )}
           {conCamara && (
@@ -368,7 +277,7 @@ export function PuntoDeVentaCatalogo({
           data-guia="vender.ver-catalogo"
           aria-expanded={catalogoAbierto}
           aria-controls="venta-catalogo-filtros venta-catalogo-grilla"
-          className="btn-cayla btn-secundario mt-3 flex h-11 w-full items-center justify-center gap-2 sm:hidden"
+          className={`btn-cayla btn-secundario mt-3 flex h-11 w-full items-center justify-center gap-2 sm:hidden ${buscando ? "max-sm:hidden" : ""}`}
         >
           {catalogoAbierto ? "Ocultar catálogo" : "Ver catálogo"}
           <span aria-hidden className={`inline-block transition-transform duration-300 ease-[var(--ease-cayla)] ${catalogoAbierto ? "rotate-180" : ""}`}>
@@ -391,11 +300,17 @@ export function PuntoDeVentaCatalogo({
               <Interruptor
                 activo={soloConStock}
                 onActivo={onSoloConStock}
-                disabled={bloqueado}
+                // Mientras se busca no manda (la búsqueda muestra también lo sin stock): se ve apagado, no miente.
+                disabled={bloqueado || buscando}
                 etiqueta={<span className="label-cayla text-xs font-semibold text-tinta">Solo con stock</span>}
               />
             </div>
-            {soloConStock && ocultasSinStock > 0 && (
+            {buscando && (
+              <span role="status" className="text-right text-detalle leading-tight text-secundario">
+                {prendas.length === 1 ? "1 prenda" : `${prendas.length} prendas`}, con y sin stock
+              </span>
+            )}
+            {!buscando && soloConStock && ocultasSinStock > 0 && (
               // Un color escondido porque su piso está en 0 no está «agotado» si tiene prendas en el almacén de esta sede
               // (D-40): se dice cuántos, para que se sepa que apagando el filtro aparecen. Cuenta COLORES (los puntos de
               // las tarjetas, ADR-0323), no unidades. `leading-tight`: en dos líneas cabe en el alto del interruptor, y la
@@ -429,18 +344,18 @@ export function PuntoDeVentaCatalogo({
         </div>
       </div>
 
-      <div className="pv-cat-aire pv-cat-scroll scroll-cayla min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6">
+      <div ref={desplazable} className="pv-cat-aire pv-cat-scroll scroll-cayla min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6">
         {/* Solo la grilla se colapsa con el botón de arriba. «Ventas de hoy» ya no vive aquí abajo: es la píldora
             «Hoy» de la cabecera (spike 2026-09-26). `@container`: las columnas dependen del ancho del catálogo, no de
             la pantalla — con el lateral abierto o cerrado, cada tarjeta mide lo mismo. */}
-        <div id="venta-catalogo-grilla" className={`@container ${catalogoAbierto ? "" : "hidden sm:block"}`}>
+        <div id="venta-catalogo-grilla" data-guia="vender.resultados" className={`@container ${catalogoAbierto || buscando ? "" : "hidden sm:block"}`}>
         <TooltipProvider delayDuration={250}>
           {/* Una tarjeta por prenda (ADR-0323), foto cuadrada y de 2 a 5 columnas según el ancho del catálogo, no de la
               ventana: con el lateral abierto o cerrado, en una laptop o a 320 px, cada tarjeta mide parecido. */}
           <div className="pv-grilla grid grid-cols-2 gap-2.5 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5">
             {prendas.length === 0 && (
               <p className="col-span-full py-10 text-center text-sm text-tinta/60">
-                {soloConStock ? `Nada con stock en ${ubicacionEtiqueta}` : "No hay prendas"}
+                {buscando ? `No encontramos «${term}» en ${ubicacionEtiqueta}` : soloConStock ? `Nada con stock en ${ubicacionEtiqueta}` : "No hay prendas"}
                 {categoria === "Todo" ? "." : ` en ${categoria}.`}
               </p>
             )}
@@ -455,6 +370,8 @@ export function PuntoDeVentaCatalogo({
                 onAgregar={onAgregar}
                 onAbrir={onAbrirPrenda}
                 etiquetaPrecioSede={etiquetaPrecioDeSede(ubicacionEtiqueta)}
+                buscando={buscando}
+                colorPedido={colorPedido[p.clave]}
               />
             ))}
           </div>
