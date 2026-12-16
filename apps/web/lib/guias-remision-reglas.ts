@@ -1,4 +1,5 @@
 import type { DatosGuia } from "./lucode";
+import { diaLima } from "./fechas-lima";
 
 // La guía de remisión electrónica de un traslado (ADR-0745): lo que no necesita red ni base, para que la pantalla y el servidor
 // digan lo mismo. La base la reserva (`reservar_guia_traslado`), Lucode la transmite (`lib/lucode.ts`) y esto se queda con las
@@ -144,8 +145,11 @@ export type EntradaDeEmision = {
 };
 
 /** Por qué todavía no se puede emitir, o null si se puede. Mismos textos que la base, para que nadie vea dos versiones. */
-/** Cuántos días adelante puede ser la fecha de entrega. Un 2026 tecleado como 2062 (o 2999) no debe salir a SUNAT: la caja se entrega hoy o en estos días. */
-export const DIAS_MAXIMOS_PARA_ENTREGAR = 30;
+/**
+ * Cuántos días adelante puede ser la fecha de entrega: hoy o mañana (Felipe 2026-12-16: la guía solo vale ese día y el siguiente). SUNAT pide
+ * enviarla antes de que salga la caja, dentro del día de emisión o el siguiente (art. 34 de la RS 097-2012, texto de la RS 000123-2022).
+ */
+export const DIAS_MAXIMOS_PARA_ENTREGAR = 1;
 
 /** `hoy` (`AAAA-MM-DD`) más `dias`, sin mirar relojes ni zonas: una cuenta de calendario. */
 export function sumarDiasAFecha(hoy: string, dias: number): string {
@@ -181,7 +185,7 @@ export function errorDeEmisionDeGuia(e: EntradaDeEmision): string | null {
   if (!esRucValido(e.rucTransportista)) return "Elige la empresa que transporta la caja";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fechaEntrega)) return "Indica cuándo se entrega la caja al transportista";
   if (e.fechaEntrega < e.hoy) return "La fecha en que se entrega la caja al transportista no puede ser anterior a hoy";
-  if (e.fechaEntrega > fechaMaximaDeEntrega(e.hoy)) return `La fecha de entrega no puede pasar de ${DIAS_MAXIMOS_PARA_ENTREGAR} días desde hoy`;
+  if (e.fechaEntrega > fechaMaximaDeEntrega(e.hoy)) return "La caja se entrega hoy o mañana: la guía no vale para después";
   if (!Number.isFinite(e.pesoKg) || e.pesoKg <= 0) return "Falta el peso de la caja en kilos";
   if (e.pesoKg >= 100000) return "Ese peso no parece una caja";
   if (!Number.isInteger(e.bultos) || e.bultos < 1) return "Falta cuántos bultos van";
@@ -218,14 +222,33 @@ export function horaDeLima(instante: Date | string): string {
   return d.toLocaleTimeString("en-GB", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-/** Lo guardado en la guía, en la forma que pide el adaptador de Lucode. No recalcula nada: lo copiado al emitir es lo que se transmite. */
-export function datosDeGuiaParaLucode(g: GuiaRemision): DatosGuia {
+/**
+ * Una guía que todavía no está en SUNAT y se emitió otro día: antes de reenviarla hay que ponerle la fecha de hoy, porque Lucode rechaza
+ * cualquier otra («El campo fecha de emisión debe ser la fecha de hoy», comprobado en su sandbox el 2026-12-16). Sin esto quedaría trabada.
+ */
+export function guiaEsDeOtroDia(g: Pick<GuiaRemision, "estado" | "fecha_emision">, hoy: string): boolean {
+  return (g.estado === "pendiente" || g.estado === "rechazado") && g.fecha_emision !== hoy;
+}
+
+/** Por qué una guía de otro día no se puede reenviar tal cual (hay que corregirle la fecha de entrega), o null si se puede. */
+export function errorDeReenvioDeGuia(g: Pick<GuiaRemision, "fecha_entrega_transportista">, hoy: string): string | null {
+  const corrige = "Toca «Corregir y reenviar» y elige otra.";
+  if (g.fecha_entrega_transportista < hoy) return `La fecha de entrega (${diaDicho(g.fecha_entrega_transportista)}) ya pasó. ${corrige}`;
+  if (g.fecha_entrega_transportista > fechaMaximaDeEntrega(hoy)) return `La caja se entrega hoy o mañana. ${corrige}`;
+  return null;
+}
+
+/**
+ * Lo guardado en la guía, en la forma que pide el adaptador de Lucode. No recalcula nada: lo copiado al emitir es lo que se transmite. La hora
+ * es la de la reserva; si la guía se fechó de nuevo otro día, la de ahora (no puede decir la hora de un día anterior).
+ */
+export function datosDeGuiaParaLucode(g: GuiaRemision, ahora: Date = new Date()): DatosGuia {
   const punto = (p: PuntoDeGuia) => ({ ubigeo: p.ubigeo, direccion: p.direccion, codigoEstablecimiento: p.codigo_establecimiento });
   return {
     serie: g.serie,
     numero: g.numero,
     fechaEmision: g.fecha_emision,
-    horaEmision: horaDeLima(g.created_at),
+    horaEmision: horaDeLima(diaLima(g.created_at) === g.fecha_emision ? g.created_at : ahora),
     fechaEntregaATransportista: g.fecha_entrega_transportista,
     destinatario: {
       tipoDeDocumento: g.destinatario.tipo_de_documento,

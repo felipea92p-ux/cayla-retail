@@ -14,6 +14,10 @@
 - [ ] Reintento automático de las guías pendientes (hoy a mano), anular una guía (se emite otra), vehículo propio (conductor y placa) y la guía de los repartos del Taller en lote.
 - [ ] Confirmar con el contador si la guía electrónica ya es obligatoria para todo traslado (fuentes secundarias dicen que desde julio de 2026).
 - [x] **Revisiones de interfaz corridas el 2026-12-15:** `/milimetro` (informe `docs/milimetro/auditorias/2026-12-15-guia-de-remision-de-un-traslado.md`), modo oscuro (`tema:auditar`, 0 fallas solo-oscuro), el recorredor de guías (escritorio, 375 px y oscuro; la demo no escribe), `/focus`, `/sugerir` y `/chaos` (tablero `docs/chaos/README.md`, semilla 20261215: 28 ataques, 4 hallazgos de la app arreglados y repetidos).
-- [ ] `/formidable` de la pantalla y de su hoja (la prueba ciega con un agente y alguien de la tienda).
-- [ ] **De `/chaos`, en la base (es de Felipe: función y migración nueva, la actual ya está en producción):** un hallazgo de seguridad (ver chat), y que `reservar_guia_traslado` frene fechas de entrega de más de 30 días (hoy la app las frena, pero la función aceptada directo deja pasar `9999-12-31` e `infinity`) y diga con una frase lo que hoy dicen sus `check` (peso, bultos y nota por la puerta de atrás).
+- [x] `/formidable` corrido el 2026-12-15 y sus 3 cambios aplicados el 2026-12-16.
+- [ ] `/formidable`: la pasada con alguien de la tienda (sin ella la ley 1 no pasa de 8).
+- [x] La función frena las entregas después de mañana y dice en frases lo que decían los `check` (`20261216214000`, 2026-12-16).
+- [ ] **Pegar `20261216214000` en producción** (antes de fusionar el PR).
+- [ ] De `/chaos`: queda un cambio de la base por el hallazgo de seguridad (ver chat).
+- [ ] Anular una guía: hace falta antes si una aceptada no llega a salir hoy ni mañana (hoy no se puede emitir otra para ese traslado).
 - [ ] Decidir si la guía agrupa por modelo y color con las tallas en la descripción, como lo hace el Taller en el portal de SUNAT (hoy: una línea por talla),.

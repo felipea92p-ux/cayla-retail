@@ -46,3 +46,7 @@ bajo 4.5:1 en claro y en oscuro, 0 controles bajo 3:1. Celular: ningún blanco b
 - `/movimiento` grabando la apertura de la hoja y el cambio de estado al emitir (solo se midió la foto de lo que se mueve).
 - Las vistas de la guía «pendiente», «enviada» y «rechazada» con los medidores (se vieron en el navegador, no se midieron).
 - En Safari/WebKit.
+
+## Actualización 2026-12-16
+Se re-midió tras cambiar los botones de la guía («Imprimir la guía», «Para el contador», el «?» del título): 50 mediciones con el mismo guion. Ningún hallazgo nuevo: lo único distinto está dentro de una
+pieza decidida (`<BotonImprimir>`). Modo oscuro: 0 fallas solo en oscuro en 4 visitas. A 375 px no desborda.

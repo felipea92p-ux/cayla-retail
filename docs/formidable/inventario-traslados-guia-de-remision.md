@@ -75,3 +75,4 @@ Agente Sonnet, navegador local, datos inventados, **sin leer el repo** (solo las
 | Fecha | SHA | Leyes | Oficio | Cambios cerrados |
 |---|---|---|---|---|
 | 2026-12-15 | `0a75c575c` | 7,1 | 8 | ninguno todavía: los 3 cambios esperan el OK de Felipe |
+| 2026-12-16 | (este PR) | sin volver a calificar | 8 | los 3, con el OK de Felipe: «Imprimir la guía» en otra pestaña solo si está aceptada (negro si es real) y XML y constancia «para el contador»; la hoja de «Preguntar» dice que SUNAT no recibe nada nuevo y el botón dice «Preguntando…»; «?» en «Enviada». Además: el aviso de resultado ya se lee (duraba un instante). Captura antes/después: la de «antes» es la del 2026-12-15 en `docs/milimetro/auditorias/capturas/` |

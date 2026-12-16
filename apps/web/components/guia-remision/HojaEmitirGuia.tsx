@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
 import { Boton, CampoSelect, CampoTexto } from "@/components/ui/campos";
 import { CampoFecha } from "@/components/ui/CampoFecha";
@@ -44,6 +43,7 @@ export function HojaEmitirGuia({
   transportistas,
   inicial,
   corrige,
+  alCambiar,
   onClose,
 }: {
   transferenciaId: string;
@@ -56,9 +56,10 @@ export function HojaEmitirGuia({
   /** Lo de la guía que se corrige; sin él, una guía nueva. */
   inicial?: Inicial;
   corrige: boolean;
+  /** La guía cambió: la pantalla se vuelve a leer y recién ahí sale el aviso (la hoja ya estará cerrada). */
+  alCambiar: (aviso: () => void) => void;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const responsable = useResponsable();
   const sugerencias = useMemo(() => sugerenciasDeGuia({ prendas, hoy, transportistas }), [prendas, hoy, transportistas]);
 
@@ -202,20 +203,21 @@ export function HojaEmitirGuia({
     setEnviando(false);
     // Un rechazo por el responsable (no está de turno…) relee la lista del combo; lo demás no lo toca.
     responsable.despues(r.status === 403 ? { message: cuerpo.error ?? null, hint: cuerpo.pista ?? null } : null);
-    // La pantalla se rehace solo si la guía cambió: salió (200) o quedó guardada sin salir (502). Un error de datos no la toca.
-    if (r.ok || r.status === 502) router.refresh();
+    // La guía cambió si salió (200) o quedó guardada sin salir (502): se cierra para verla en su lugar. Un error de datos no la toca.
     if (r.ok) {
-      // La guía ya había salido con otros datos (otra persona, otra pestaña): lo escrito aquí NO se aplicó y se dice con qué salió.
-      if (cuerpo.salioCon) avisar.aviso(`La guía ${cuerpo.numero} ya había salido`, { detalle: `Salió con ${fraseDeLoQueSalio(cuerpo.salioCon)}, no con lo que escribiste.` });
-      else if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
-      else if (cuerpo.estado === "rechazado") avisar.aviso(`SUNAT rechazó la guía ${cuerpo.numero}`, { detalle: "Mira el motivo en la guía y corrígela." });
-      else avisar.exito(`Guía ${cuerpo.numero} enviada`, { detalle: "SUNAT todavía no contesta: pregúntale en un momento." });
+      const salioCon = cuerpo.salioCon;
+      alCambiar(() => {
+        // La guía ya había salido con otros datos (otra persona, otra pestaña): lo escrito aquí NO se aplicó y se dice con qué salió.
+        if (salioCon) avisar.aviso(`La guía ${cuerpo.numero} ya había salido`, { detalle: `Salió con ${fraseDeLoQueSalio(salioCon)}, no con lo que escribiste.` });
+        else if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
+        else if (cuerpo.estado === "rechazado") avisar.aviso(`SUNAT rechazó la guía ${cuerpo.numero}`, { detalle: "Mira el motivo en la guía y corrígela." });
+        else avisar.exito(`Guía ${cuerpo.numero} enviada`, { detalle: "SUNAT todavía no contesta: pregúntale en un momento." });
+      });
       cerrar();
       return;
     }
-    // La guía YA quedó reservada si el error vino de Lucode (502): se dice y se cierra para que la vea en su lugar.
     if (r.status === 502) {
-      avisar.aviso("La guía quedó guardada, pero no salió a SUNAT", { detalle: `${cuerpo.error ?? "Lucode no respondió."} Puedes volver a enviarla.` });
+      alCambiar(() => avisar.aviso("La guía quedó guardada, pero no salió a SUNAT", { detalle: `${cuerpo.error ?? "Lucode no respondió."} Puedes volver a enviarla.` }));
       cerrar();
       return;
     }
@@ -295,7 +297,7 @@ export function HojaEmitirGuia({
                 min={hoy}
                 motivoMin="No puede ser anterior a hoy."
                 max={fechaMaximaDeEntrega(hoy)}
-                motivoMax="Máximo 30 días desde hoy."
+                motivoMax="Solo hoy o mañana."
                 estricto
                 disabled={enviando}
               />

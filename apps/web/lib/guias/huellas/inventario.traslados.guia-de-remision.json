@@ -14,12 +14,12 @@
     ],
     "components/guia-remision/GuiaDelTraslado.tsx": [
       "Boton «guia-remision.emitir-boton»",
-      "BotonVer «Ver el PDF»",
-      "BotonDescargar «XML»",
-      "BotonDescargar «Constancia de SUNAT»",
+      "BotonImprimir «Imprimir la guía»",
       "Boton «Enviar a SUNAT»",
       "Boton «Preguntar a SUNAT cómo va»",
-      "Boton «Corregir y reenviar»"
+      "Boton «Corregir y reenviar»",
+      "a «XML»",
+      "a «Constancia de SUNAT»"
     ],
     "components/guia-remision/HojaEmitirGuia.tsx": [
       "CampoSelect «{guia.etiqueta(\"transportista\", \"Quién transporta la caja\")}»",

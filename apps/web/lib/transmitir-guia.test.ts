@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emitirGuiaDelTraslado, estadoDeGuiaSegunLucode, transmitirGuiaDelTraslado, type Cliente } from "./transmitir-guia";
 import { fechaDeLima } from "./lucode";
-import type { GuiaRemision } from "./guias-remision-reglas";
+import { sumarDiasAFecha, type GuiaRemision } from "./guias-remision-reglas";
 
 // La guía de un traslado, de punta a punta con una base y un Lucode de mentira: qué se reserva, qué se transmite, qué se guarda y qué
 // NO se vuelve a mandar. Lo que cuida: que una guía ya aceptada no salga otra vez a SUNAT, que una ya enviada se consulte y no se
 // reenvíe, y que un fallo de red deje la guía pendiente con su motivo.
+
+// Las fechas van relativas a hoy: una guía de otro día se trata distinto, y una fecha fija haría que las pruebas cambien con el calendario.
+const HOY = fechaDeLima();
+const AYER = sumarDiasAFecha(HOY, -1);
 
 const GUIA: GuiaRemision = {
   id: "g1",
@@ -13,8 +17,8 @@ const GUIA: GuiaRemision = {
   ubicacion_origen_id: "u1",
   serie: "T001",
   numero: 5,
-  fecha_emision: "2026-12-15",
-  fecha_entrega_transportista: "2026-12-16",
+  fecha_emision: HOY,
+  fecha_entrega_transportista: HOY,
   transportista_ruc: "20512528458",
   transportista: { ruc: "20512528458", denominacion: "MARVISUR S.A.C.", numero_registro_mtc: null, numero_autorizacion: null, codigo_entidad_autorizadora: null },
   destinatario: { tipo_de_documento: "6", numero_de_documento: "20123456789", denominacion: "CAYLA SAC", direccion: "Jr. Pizarro 100" },
@@ -34,7 +38,7 @@ const GUIA: GuiaRemision = {
   intentos_transmision: 0,
   ultimo_intento_en: null,
   ultimo_error: null,
-  created_at: "2026-12-15T15:00:00.000Z",
+  created_at: new Date().toISOString(),
 };
 
 type Llamada = { fn: string; args: Record<string, unknown> };
@@ -169,8 +173,9 @@ describe("transmitirGuiaDelTraslado", () => {
 });
 
 describe("emitirGuiaDelTraslado", () => {
-  // La fecha va relativa a hoy: la guía no admite más de 30 días adelante, y una fecha fija caduca.
-  const PEDIDO = { transferenciaId: "t1", transportistaRuc: "20512528458", fechaEntrega: fechaDeLima(), pesoKg: 4.5, bultos: 1 };
+  // La fecha va relativa a hoy: la guía solo admite hoy o mañana.
+  const PEDIDO = { transferenciaId: "t1", transportistaRuc: "20512528458", fechaEntrega: HOY, pesoKg: 4.5, bultos: 1 };
+  const reservado = (sesion: { llamadas: Llamada[] }) => sesion.llamadas.find((l) => l.fn === "reservar_guia_traslado");
 
   it("antes de gastar un número, frena lo que la base frenaría", async () => {
     const sesion = baseDe({});
@@ -200,7 +205,7 @@ describe("emitirGuiaDelTraslado", () => {
     const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
     const servidor = baseDe({});
     const r = await emitirGuiaDelTraslado(sesion.cliente, servidor.cliente, { ...PEDIDO, observaciones: "Caja 1" });
-    expect(sesion.llamadas[0]).toEqual({
+    expect(reservado(sesion)).toEqual({
       fn: "reservar_guia_traslado",
       args: { p_transferencia_id: "t1", p_transportista_ruc: "20512528458", p_fecha_entrega: PEDIDO.fechaEntrega, p_peso_bruto: 4.5, p_bultos: 1, p_observaciones: "Caja 1" },
     });
@@ -211,7 +216,7 @@ describe("emitirGuiaDelTraslado", () => {
     const sesion = baseDe({});
     const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, fechaEntrega: "2999-12-31" });
     expect(r.status).toBe(400);
-    expect(String(r.body.error)).toMatch(/no puede pasar de 30 días/);
+    expect(String(r.body.error)).toMatch(/hoy o mañana/);
     expect(sesion.llamadas).toHaveLength(0);
   });
 
@@ -220,7 +225,7 @@ describe("emitirGuiaDelTraslado", () => {
     lucode({ success: true, payload: { estado: "PENDIENTE" } });
     const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
     await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "hola\u0000 \u202Emundo\u202C\n  fin" });
-    expect(sesion.llamadas[0].args.p_observaciones).toBe("hola mundo fin");
+    expect(reservado(sesion)?.args.p_observaciones).toBe("hola mundo fin");
   });
 
   it("una nota de 251 letras se dice con una frase, no con el texto de Postgres (chaos ENT-03)", async () => {
@@ -235,7 +240,7 @@ describe("emitirGuiaDelTraslado", () => {
     lucode({ success: true, payload: { estado: "PENDIENTE" } });
     const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
     await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "\u200B\u202E  " });
-    expect(sesion.llamadas[0].args.p_observaciones).toBeNull();
+    expect(reservado(sesion)?.args.p_observaciones).toBeNull();
   });
 
   describe("la guía ya había salido (chaos NAV-05: dos pestañas, dos pesos)", () => {
@@ -256,5 +261,112 @@ describe("emitirGuiaDelTraslado", () => {
       expect(r.status).toBe(200);
       expect(r.body).not.toHaveProperty("salioCon");
     });
+  });
+});
+
+// Lucode solo acepta la fecha de emisión de HOY («El campo fecha de emisión debe ser la fecha de hoy», comprobado en su sandbox): una guía que
+// quedó de otro día se fecha de hoy antes de reenviarla, y si un envío que se creyó perdido sí llegó, no se escribe encima.
+describe("una guía de otro día que no llegó a SUNAT", () => {
+  const VIEJA: GuiaRemision = { ...GUIA, fecha_emision: AYER, created_at: `${AYER}T15:00:00.000Z` };
+  const NO_EXISTE = { success: false, message: "La guia_remision_remitente T001-5 no existe en nuestros registros" };
+  const respuesta = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status });
+
+  /** La primera lectura devuelve la guía vieja; las siguientes, ya fechada de hoy (lo que hace la base al reservarla otra vez). */
+  function sesionQueRefecha(vieja: GuiaRemision) {
+    const llamadas: Llamada[] = [];
+    let lecturas = 0;
+    const cliente = {
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        llamadas.push({ fn, args });
+        if (fn !== "fn_guia_del_traslado") return Promise.resolve({ data: "g1", error: null });
+        lecturas += 1;
+        return Promise.resolve({ data: [lecturas === 1 ? vieja : { ...vieja, fecha_emision: HOY }], error: null });
+      },
+    } as unknown as Cliente;
+    return { cliente, llamadas };
+  }
+
+  it("se fecha de hoy con los datos que ya tenía y recién ahí sale", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    const f = lucode({ success: true, payload: { estado: "ACEPTADO" } });
+    const sesion = sesionQueRefecha(VIEJA);
+    const r = await transmitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, "t1");
+    expect(r.body.estado).toBe("aceptado");
+    expect(sesion.llamadas.map((l) => l.fn)).toEqual(["fn_guia_del_traslado", "reservar_guia_traslado", "fn_guia_del_traslado"]);
+    expect(sesion.llamadas[1].args).toEqual({ p_transferencia_id: "t1", p_transportista_ruc: "20512528458", p_fecha_entrega: HOY, p_peso_bruto: 2, p_bultos: 1, p_observaciones: null });
+    expect(JSON.parse(String((f.mock.calls[0][1] as RequestInit).body)).fecha_de_emision).toBe(HOY);
+  });
+
+  it("rechazada: lo mismo", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    lucode({ success: true, payload: { estado: "ACEPTADO" } });
+    const sesion = sesionQueRefecha({ ...VIEJA, estado: "rechazado", intentos_transmision: 1 });
+    await transmitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, "t1");
+    expect(sesion.llamadas.some((l) => l.fn === "reservar_guia_traslado")).toBe(true);
+  });
+
+  it("si el envío que se creyó perdido sí llegó, se guarda lo que diga SUNAT y no se vuelve a fechar ni a enviar", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    const f = lucode({ success: true, payload: { estado: "ACEPTADO" } });
+    const sesion = sesionQueRefecha({ ...VIEJA, intentos_transmision: 2 });
+    const servidor = baseDe({});
+    const r = await transmitirGuiaDelTraslado(sesion.cliente, servidor.cliente, "t1");
+    expect(r.body.estado).toBe("aceptado");
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0][0]).endsWith("/api/v3/status")).toBe(true);
+    expect(sesion.llamadas.map((l) => l.fn)).toEqual(["fn_guia_del_traslado"]);
+    expect(servidor.llamadas.map((l) => l.fn)).toEqual(["actualizar_transmision_guia"]);
+  });
+
+  it("si Lucode dice que no la tiene, se fecha de hoy y sale", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    const f = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(respuesta(NO_EXISTE, 400))
+      .mockResolvedValueOnce(respuesta({ success: true, payload: { estado: "PENDIENTE" } }));
+    const sesion = sesionQueRefecha({ ...VIEJA, intentos_transmision: 1 });
+    const r = await transmitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, "t1");
+    expect(r.body.estado).toBe("enviado");
+    expect(String(f.mock.calls[1][0]).endsWith("/api/v3/dispatches")).toBe(true);
+  });
+
+  it("si no se puede saber si la tiene, no se toca: queda pendiente con su motivo", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("timeout"));
+    const sesion = sesionQueRefecha({ ...VIEJA, intentos_transmision: 1 });
+    const servidor = baseDe({});
+    const r = await transmitirGuiaDelTraslado(sesion.cliente, servidor.cliente, "t1");
+    expect(r.status).toBe(502);
+    expect(sesion.llamadas.map((l) => l.fn)).toEqual(["fn_guia_del_traslado"]);
+    expect(servidor.llamadas.map((l) => l.fn)).toEqual(["registrar_fallo_transmision_guia"]);
+  });
+
+  it("si la fecha de entrega ya pasó, no sale: pide corregirla", async () => {
+    const f = vi.spyOn(globalThis, "fetch");
+    const sesion = sesionQueRefecha({ ...VIEJA, fecha_entrega_transportista: AYER });
+    const r = await transmitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, "t1");
+    expect(r.status).toBe(409);
+    expect(String(r.body.error)).toMatch(/ya pasó\. Toca «Corregir y reenviar»/);
+    expect(f).not.toHaveBeenCalled();
+    expect(sesion.llamadas.map((l) => l.fn)).toEqual(["fn_guia_del_traslado"]);
+  });
+
+  it("al corregirla, primero se guarda lo que Lucode ya tenga y se dice con qué salió", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    lucode({ success: true, payload: { estado: "ACEPTADO" } });
+    const llamadas: Llamada[] = [];
+    let guardada = false;
+    const cliente = {
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        llamadas.push({ fn, args });
+        if (fn === "actualizar_transmision_guia") guardada = true;
+        if (fn !== "fn_guia_del_traslado") return Promise.resolve({ data: "g1", error: null });
+        const guia = { ...VIEJA, intentos_transmision: 1, ...(guardada ? { estado: "aceptado", entorno_transmision: "sandbox" } : {}) };
+        return Promise.resolve({ data: [guia], error: null });
+      },
+    } as unknown as Cliente;
+    const r = await emitirGuiaDelTraslado(cliente, cliente, { transferenciaId: "t1", transportistaRuc: "20512528458", fechaEntrega: HOY, pesoKg: 9, bultos: 3 });
+    expect(llamadas.map((l) => l.fn).indexOf("actualizar_transmision_guia")).toBeLessThan(llamadas.map((l) => l.fn).indexOf("reservar_guia_traslado"));
+    expect(r.body).toMatchObject({ estado: "aceptado", salioCon: { pesoKg: 2, bultos: 1 } });
   });
 });

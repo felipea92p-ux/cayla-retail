@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   datosDeGuiaParaLucode,
+  errorDeReenvioDeGuia,
+  guiaEsDeOtroDia,
   datosQueNoSalieron,
   diaDicho,
   errorDeNotaDeGuia,
@@ -180,17 +182,37 @@ describe("diaDicho", () => {
 describe("el tope de la fecha de entrega (chaos ENT-06/ENT-14: 2999 e infinity pasaban)", () => {
   const base = { hoy: "2026-12-15", pesoKg: 1, bultos: 1, rucTransportista: "20498189637" };
   it("suma días de calendario sin zonas", () => {
-    expect(sumarDiasAFecha("2026-12-15", 30)).toBe("2027-01-14");
+    expect(sumarDiasAFecha("2026-12-31", 1)).toBe("2027-01-01");
     expect(sumarDiasAFecha("2026-02-27", 2)).toBe("2026-03-01");
-    expect(fechaMaximaDeEntrega("2026-12-15")).toBe("2027-01-14");
+    expect(fechaMaximaDeEntrega("2026-12-15")).toBe("2026-12-16");
   });
-  it("hoy y el último día pasan; un día más, no", () => {
+  it("hoy y mañana pasan; pasado mañana, no", () => {
     expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2026-12-15" })).toBeNull();
-    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2027-01-14" })).toBeNull();
-    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2027-01-15" })).toMatch(/no puede pasar de 30 días/);
+    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2026-12-16" })).toBeNull();
+    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2026-12-17" })).toMatch(/hoy o mañana/);
   });
   it("el año 2062 por 2026, 2999 y 9999 no salen a SUNAT", () => {
-    for (const f of ["2062-12-15", "2999-12-31", "9999-12-31"]) expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: f })).toMatch(/30 días/);
+    for (const f of ["2062-12-15", "2999-12-31", "9999-12-31"]) expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: f })).toMatch(/hoy o mañana/);
+  });
+});
+
+describe("la guía de otro día (Lucode solo acepta la emisión de hoy)", () => {
+  const HOY = "2026-12-17";
+  it("solo cuenta para la que todavía no está en SUNAT", () => {
+    expect(guiaEsDeOtroDia({ estado: "pendiente", fecha_emision: "2026-12-16" }, HOY)).toBe(true);
+    expect(guiaEsDeOtroDia({ estado: "rechazado", fecha_emision: "2026-12-16" }, HOY)).toBe(true);
+    expect(guiaEsDeOtroDia({ estado: "pendiente", fecha_emision: HOY }, HOY)).toBe(false);
+    expect(guiaEsDeOtroDia({ estado: "enviado", fecha_emision: "2026-12-16" }, HOY)).toBe(false);
+    expect(guiaEsDeOtroDia({ estado: "aceptado", fecha_emision: "2026-12-16" }, HOY)).toBe(false);
+  });
+  it("se puede reenviar tal cual si la entrega sigue siendo hoy o mañana", () => {
+    expect(errorDeReenvioDeGuia({ fecha_entrega_transportista: HOY }, HOY)).toBeNull();
+    expect(errorDeReenvioDeGuia({ fecha_entrega_transportista: "2026-12-18" }, HOY)).toBeNull();
+    expect(errorDeReenvioDeGuia({ fecha_entrega_transportista: "2026-12-16" }, HOY)).toBe("La fecha de entrega (16 dic) ya pasó. Toca «Corregir y reenviar» y elige otra.");
+    expect(errorDeReenvioDeGuia({ fecha_entrega_transportista: "2026-12-30" }, HOY)).toBe("La caja se entrega hoy o mañana. Toca «Corregir y reenviar» y elige otra.");
+  });
+  it("fechada de nuevo, la hora es la del envío y no la de cuando se reservó", () => {
+    expect(datosDeGuiaParaLucode({ ...GUIA, fecha_emision: "2026-12-17" }, new Date("2026-12-17T14:05:00.000Z")).horaEmision).toBe("09:05");
   });
 });
 

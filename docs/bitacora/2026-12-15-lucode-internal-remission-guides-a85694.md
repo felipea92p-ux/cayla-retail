@@ -10,3 +10,9 @@ Vuelta de revisiones (2026-12-15): pasé la pantalla y su hoja por `/milimetro`,
 fecha de entrega sin tope (2999 pasaba; ahora 30 días), una segunda pestaña que recibía «aceptada» con sus datos descartados (ahora «ya había salido, con 0.3 kg y 1 bulto»), la nota con texto crudo de la base y con
 caracteres de control o invisibles que viajaban a SUNAT (ahora se limpia y cabe en 250 letras), y la sede que recibe leyendo «todavía no tiene guía» cuando sí existía. Abiertos y de Felipe, en la base:
 un hallazgo de seguridad (ver chat) y la fecha sin tope en la función. `/formidable` queda por hacer.
+
+## 2026-12-16 (La guía vale hoy o mañana, y reenviarla al día siguiente ya no la traba)
+Qué hice: apliqué los 3 cambios de `/formidable` (imprimir la guía solo si está aceptada, la hoja de «Preguntar» dice la verdad, «?» en «Enviada»), puse el tope de entrega en hoy o mañana, arreglé el
+reintento de una guía de otro día y los avisos que duraban un instante, y dejé la migración `20261216214000` lista (sin pegar).
+Por qué así: Lucode solo acepta la emisión de hoy (probado en su sandbox) y SUNAT exige la guía aceptada antes de que salga la caja.
+Felipe se lleva: **no entregar la caja hasta que diga «Aceptada por SUNAT»**; y la migración hay que pegarla antes de fusionar el PR. ADR-0745.

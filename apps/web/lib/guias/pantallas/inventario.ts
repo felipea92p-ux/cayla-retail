@@ -2716,14 +2716,14 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       ancla: "guia-remision.estado",
       opcional: true,
       titulo: "En qué va la guía",
-      texto: "Su número y qué dijo SUNAT: aceptada, rechazada o sin contestar. Si SUNAT no responde, la caja puede viajar y vuelves a preguntar.",
+      texto: "Su número y qué dijo SUNAT. Antes de entregar la caja tiene que decir «Aceptada por SUNAT»; si aún no contesta, pregúntale con su botón.",
     },
     {
       id: "acciones",
       ancla: "guia-remision.acciones",
       opcional: true,
-      titulo: "El PDF y los reenvíos",
-      texto: "Cuando SUNAT la acepta, aparece su PDF para imprimir y pegar en la caja. Si la rechaza, la corriges aquí y conserva su número.",
+      titulo: "Imprimir y reenviar",
+      texto: "Cuando SUNAT la acepta aparece «Imprimir la guía», que la abre en otra pestaña: va con la caja. Si la rechaza, la corriges aquí y conserva su número.",
     },
     {
       id: "prendas",
@@ -2760,7 +2760,7 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       ancla: "guia-remision.fecha",
       opcional: true,
       titulo: "Cuándo se la entregas",
-      texto: "El día en que el transportista recoge la caja. Ya viene puesto el de hoy; no puede ser un día anterior.",
+      texto: "El día en que el transportista recoge la caja: hoy o mañana, porque la guía no vale para después. Ya viene puesto el de hoy.",
     },
     {
       id: "peso",

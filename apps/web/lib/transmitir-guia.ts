@@ -8,9 +8,12 @@ import {
   datosQueNoSalieron,
   errorDeEmisionDeGuia,
   errorDeNotaDeGuia,
+  errorDeReenvioDeGuia,
+  guiaEsDeOtroDia,
   limpiarNotaDeGuia,
   numeroDeGuia,
   type EstadoGuia,
+  type GuiaRemision,
 } from "./guias-remision-reglas";
 
 // Reservar y transmitir la guía de remisión de un traslado (ADR-0745). Solo servidor: llama a Lucode con el token. Lo usa
@@ -20,7 +23,9 @@ import {
 //   PROMETE: la guía se reserva en la base ANTES de llamar a Lucode (el número ya es de ese traslado) y lo que responde SUNAT queda
 //            guardado con su ambiente, por la llave de servicio (ADR-0675). Una guía aceptada no se vuelve a enviar; una ya enviada se
 //            CONSULTA, no se reenvía (reenviar el mismo número es lo que Lucode contesta con «fue emitido anteriormente»). Si Lucode no
-//            responde, la guía queda pendiente con su intento y su motivo anotados, y el traslado no se entera: la caja ya salió.
+//            responde, la guía queda pendiente con su intento y su motivo anotados, y el traslado no se entera: la caja ya salió. Una guía
+//            que no llegó a SUNAT y es de otro día se fecha de hoy antes de reenviarla (Lucode no acepta otra); si Lucode ya la tenía de
+//            un envío que se creyó perdido, se guarda lo que diga SUNAT y no se toca su fecha.
 //   ASUME:   `supabase` trae la sesión de quien pide (la base decide si puede: solo la sede que envía y los líderes); `servidor` es la
 //            llave de servicio, creada por quien llama ANTES de transmitir, para no mandar a SUNAT lo que después no se pueda guardar.
 //   NO HACE: no frena ni cambia el traslado; no anula guías (se emite otra, BACKLOG); no maneja vehículo propio.
@@ -61,7 +66,17 @@ export async function emitirGuiaDelTraslado(supabase: Cliente, servidor: Cliente
   const notaMala = errorDeNotaDeGuia(observaciones);
   if (notaMala) return { status: 400, body: { error: notaMala } };
 
-  const { data, error } = await rpcLibre(supabase)("reservar_guia_traslado", {
+  // Un envío anterior que el ERP dio por perdido pudo llegar: se pregunta ANTES de corregir, para no escribir encima de lo que SUNAT ya tiene.
+  const antes = await leerGuiaDelTraslado(supabase, pedido.transferenciaId);
+  if (antes.guia?.estado === "pendiente" && antes.guia.intentos_transmision > 0) {
+    const enLucode = await consultarGuiaLucode(antes.guia.serie, antes.guia.numero);
+    if (enLucode.ok) {
+      const guardado = await guardarResultado(servidor, antes.guia, enLucode);
+      if (guardado.status !== 200) return guardado;
+    }
+  }
+
+  const { data, error } = await reservar(supabase, {
     p_transferencia_id: pedido.transferenciaId,
     p_transportista_ruc: pedido.transportistaRuc,
     p_fecha_entrega: pedido.fechaEntrega,
@@ -87,15 +102,38 @@ export function estadoDeGuiaSegunLucode(estado: "ACEPTADO" | "PENDIENTE" | "RECH
 
 /** Transmite (o, si ya está en Lucode, consulta) la guía de un traslado. */
 export async function transmitirGuiaDelTraslado(supabase: Cliente, servidor: Cliente, transferenciaId: string): Promise<Respuesta> {
-  const { guia, error } = await leerGuiaDelTraslado(supabase, transferenciaId);
+  let { guia, error } = await leerGuiaDelTraslado(supabase, transferenciaId);
   if (error) return { status: 503, body: { error: "No se pudo leer la guía del traslado. Reintenta." } };
   if (!guia) return { status: 404, body: { error: "Este traslado todavía no tiene guía, o no tienes permiso para verla" } };
+
+  if (guiaEsDeOtroDia(guia, fechaDeLima())) {
+    // Si el envío que se creyó perdido sí llegó, se guarda lo que diga SUNAT: esa guía ya tiene su fecha y no se toca.
+    if (guia.estado === "pendiente" && guia.intentos_transmision > 0) {
+      const enLucode = await consultarGuiaLucode(guia.serie, guia.numero);
+      if (enLucode.ok) return guardarResultado(servidor, guia, enLucode);
+      // «No existe en nuestros registros» es un rechazo de Lucode: entonces sí se fecha de hoy. Cualquier otro tropiezo no dice si la tiene.
+      if (enLucode.motivo !== "rechazado_por_lucode") return anotarFallo(servidor, guia, enLucode);
+    }
+    const vieja = errorDeReenvioDeGuia(guia, fechaDeLima());
+    if (vieja) return { status: 409, body: { error: vieja } };
+    // La misma corrección que hace «Corregir y reenviar», con los datos que ya tiene: la base le pone la fecha de hoy.
+    const refechada = await reservar(supabase, {
+      p_transferencia_id: transferenciaId,
+      p_transportista_ruc: guia.transportista_ruc,
+      p_fecha_entrega: guia.fecha_entrega_transportista,
+      p_peso_bruto: Number(guia.peso_bruto_total),
+      p_bultos: guia.numero_bultos,
+      p_observaciones: guia.observaciones,
+    });
+    if (refechada.error) return errorDeBase(refechada.error);
+    ({ guia, error } = await leerGuiaDelTraslado(supabase, transferenciaId));
+    if (error || !guia) return { status: 503, body: { error: "No se pudo leer la guía del traslado. Reintenta." } };
+  }
 
   if (guia.estado === "aceptado") {
     return { status: 200, body: cuerpoDe(guia.estado, guia.entorno_transmision, guia, true) };
   }
 
-  const numero = numeroDeGuia(guia);
   // Una guía que Lucode ya recibió se pregunta, no se reenvía: el mismo número otra vez es «fue emitido anteriormente».
   let resultado: ResultadoLucode =
     guia.estado === "enviado" ? await consultarGuiaLucode(guia.serie, guia.numero) : await emitirGuiaLucode(datosDeGuiaParaLucode(guia));
@@ -106,15 +144,25 @@ export async function transmitirGuiaDelTraslado(supabase: Cliente, servidor: Cli
     resultado = await consultarGuiaLucode(guia.serie, guia.numero);
   }
 
-  if (!resultado.ok) {
-    // Un problema de red, de credenciales o un «JSON mal armado» de Lucode no es un rechazo de SUNAT: la guía sigue como estaba, con el
-    // intento y el motivo anotados, y se puede volver a intentar.
-    // Se anota el detalle en palabras de tienda (la guía lo muestra tal cual); el motivo técnico viaja en la respuesta.
-    const { error: errFallo } = await rpcLibre(servidor)("registrar_fallo_transmision_guia", { p_guia_id: guia.id, p_error: resultado.detalle });
-    if (errFallo) capturarError("lucode/guia: no se pudo anotar el fallo", new Error(errFallo.message), { guia: numero });
-    return { status: 502, body: { error: resultado.detalle, motivo: resultado.motivo } };
-  }
+  return resultado.ok ? guardarResultado(servidor, guia, resultado) : anotarFallo(servidor, guia, resultado);
+}
 
+function reservar(supabase: Cliente, datos: Record<string, unknown>) {
+  return rpcLibre(supabase)("reservar_guia_traslado", datos);
+}
+
+/** Un problema de red, de credenciales o un «JSON mal armado» de Lucode no es un rechazo de SUNAT: la guía sigue como estaba, con el intento
+ *  y el motivo anotados, y se puede volver a intentar. */
+async function anotarFallo(servidor: Cliente, guia: GuiaRemision, fallo: Extract<ResultadoLucode, { ok: false }>): Promise<Respuesta> {
+  // Se anota el detalle en palabras de tienda (la guía lo muestra tal cual); el motivo técnico viaja en la respuesta.
+  const { error } = await rpcLibre(servidor)("registrar_fallo_transmision_guia", { p_guia_id: guia.id, p_error: fallo.detalle });
+  if (error) capturarError("lucode/guia: no se pudo anotar el fallo", new Error(error.message), { guia: numeroDeGuia(guia) });
+  return { status: 502, body: { error: fallo.detalle, motivo: fallo.motivo } };
+}
+
+/** Guarda lo que SUNAT contestó (por Lucode) y arma la respuesta para la pantalla. */
+async function guardarResultado(servidor: Cliente, guia: GuiaRemision, resultado: Extract<ResultadoLucode, { ok: true }>): Promise<Respuesta> {
+  const numero = numeroDeGuia(guia);
   const nuevoEstado = estadoDeGuiaSegunLucode(resultado.estado);
   // Lo escribe el servidor, no la sesión (ADR-0675): la base solo le acepta este estado a la llave de servicio.
   const { error: errGuardar } = await rpcLibre(servidor)("actualizar_transmision_guia", {

@@ -123,3 +123,26 @@ SE ROMPE SI:
 4. **La sede que recibe no lee que «todavía no hay guía»:** no puede saber si existe (ADR-0239), así que lee «La guía de este traslado es de Taller. Viaja con la caja que envía.», que es cierto exista o no.
 
 Lo que `/chaos` también dejó escrito para Felipe, porque es de la base (funciones y permisos, migración nueva): un hallazgo de seguridad (ver chat), el tope de fecha en `reservar_guia_traslado` y las frases de sus `check`.
+
+## Actualización 2026-12-16: la guía vale hoy o mañana
+
+Felipe: «la guía de remisión una vez efectuada solo tiene validez ese mismo día y el siguiente, puedes validarlo con SUNAT». Lo que se pudo confirmar y lo que no:
+
+- **Confirmado en el texto de SUNAT** (RS 000123-2022, que modifica el art. 34 de la RS 097-2012): la guía se envía a SUNAT antes de que empiece el traslado, dentro del plazo del numeral 12.1 b)
+  del art. 12 (hoy: el día de emisión o el siguiente), y **antes de que salga la caja hay que tener la constancia en estado aceptada**.
+- **Confirmado en el sandbox de Lucode** (2026-12-16): la fecha de emisión tiene que ser **la de hoy** («El campo fecha de emisión debe ser la fecha de hoy», con ayer, hace 2 y hace 5 días). La fecha de
+  entrega a 30 días sí la aceptó.
+- **No confirmado:** un número de días de validez del papel en ruta. La RS dice que SUNAT, al intervenir, «podrá considerar un plazo prudencial» desde la fecha de inicio del traslado. El tope de
+  «hoy o mañana» es la regla de CAYLA que Felipe dio.
+
+Decisiones:
+
+1. **La fecha de entrega es hoy o mañana** (`DIAS_MAXIMOS_PARA_ENTREGAR = 1`, calendario de la hoja, y la base: `20261216214000`). Reemplaza los 30 días de la actualización anterior.
+2. **Una guía que no llegó a SUNAT se fecha de hoy antes de reenviarla.** Antes conservaba su fecha original y al día siguiente quedaba trabada para siempre. «Enviar a SUNAT» la vuelve a reservar con sus
+   mismos datos; si la entrega ya pasó, pide corregirla. Si hubo un envío que el ERP dio por perdido, primero se le pregunta a Lucode si la tiene: si la tiene, se guarda lo que diga SUNAT y no se toca.
+3. **Solo se imprime una guía aceptada** («Imprimir la guía», en otra pestaña; negro solo si es real). El XML y la constancia quedan «para el contador».
+4. **El aviso sale después de releer la pantalla** (`lib/useRefrescarYAvisar.ts`): al revés duraba un instante y nadie lo leía (éxito y error).
+5. Los `check` de la tabla (peso, bultos, nota) se dicen con frases de tienda también al llamar a la función directo.
+
+Queda: la migración `20261216214000` no está en producción (sin ella, reenviar una guía de otro día sigue fallando, como antes). Si una guía aceptada no salió hoy ni mañana, el ERP todavía no permite emitir
+otra para el mismo traslado (anular una guía está en BACKLOG).

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Prueba de ADR-0745 — La guía de remisión electrónica de un traslado (`20261215200000_guia_de_remision_de_traslados.sql`).
+ * Prueba de ADR-0745 — La guía de remisión electrónica de un traslado (`20261215200000_guia_de_remision_de_traslados.sql` y
+ * `20261216214000_guia_de_remision_vale_hoy_o_manana.sql`).
  *
  * EL PROBLEMA. Un traslado Taller → tienda necesita su guía de remisión. La guía tiene que nacer ligada al traslado, con un número que no se
  * repite, con lo que dice copiado al emitirse, y sin que una cuenta de tienda pueda escribir lo que SUNAT respondió.
@@ -16,14 +17,15 @@
  *   8. la respuesta de SUNAT: se guarda, una guía aceptada no retrocede, un rechazo guarda su motivo, un fallo suma un intento;
  *   9. «traslados sin guía»: aparece el que salió después de la serie, no el de antes, y se va al reservar;
  *  10. transportistas: cualquiera da de alta, solo un líder lo deja por defecto, hay uno solo por defecto y se ofrece primero;
- *  11. nadie toca las tablas por la API, y la respuesta de SUNAT solo la escribe el servidor.
+ *  11. nadie toca las tablas por la API, y la respuesta de SUNAT solo la escribe el servidor;
+ *  12. la entrega es hoy o mañana; al corregir una guía pendiente o rechazada se fecha de hoy; y lo imposible se dice en frases de tienda.
  *
  * CÓMO. Cada escenario en su transacción con ROLLBACK (la base local la comparten varias sesiones) y la sesión simulada con
  * `request.jwt.claim.sub`, como las demás pruebas de traslados.
  *
  * USO
  *   pnpm pruebas:guia-de-remision-traslados
- *   pnpm pruebas:guia-de-remision-traslados -- --con-migracion supabase/migrations/20261215200000_guia_de_remision_de_traslados.sql
+ *   pnpm pruebas:guia-de-remision-traslados -- --con-migracion supabase/migrations/20261216214000_guia_de_remision_vale_hoy_o_manana.sql
  */
 
 import { execFileSync } from "node:child_process";
@@ -374,6 +376,46 @@ select (select count(*) from pg_policies where schemaname = 'retail' and tablena
   esperar("la respuesta de SUNAT solo la escribe el servidor (service_role), no una cuenta de tienda", r.ok && servidor === "f|t|f|t", r);
   esperar("reservar la guía es de quien ha iniciado sesión, no del anónimo", r.ok && reserva === "t|f", r);
   esperar("las tablas tienen RLS encendido y ninguna política (solo se leen por funciones)", r.ok && rls === "t" && politicas === "0", r);
+}
+
+// 12. La guía vale hoy o mañana, al corregirla se fecha de hoy, y lo imposible se dice en frases de tienda (20261216214000).
+{
+  const r = correr(`${ESCENA}
+${DATOS}
+select pg_temp.mensaje(format('select ${RESERVAR("%L", "(retail.fn_hoy_lima() + 2)")}', :'tras'));
+select pg_temp.mensaje(format('select ${RESERVAR("%L", "''infinity''::date")}', :'tras'));
+select pg_temp.mensaje(format('select ${RESERVAR("%L", "retail.fn_hoy_lima()", "''NaN''::numeric")}', :'tras'));
+select pg_temp.mensaje(format('select ${RESERVAR("%L", "retail.fn_hoy_lima()", "0.0004")}', :'tras'));
+select pg_temp.mensaje(format('select ${RESERVAR("%L", "retail.fn_hoy_lima()", "1e30")}', :'tras'));
+select pg_temp.mensaje(format('select ${RESERVAR("%L", "retail.fn_hoy_lima()", "4.5", "2147483647")}', :'tras'));
+select pg_temp.mensaje(format('select retail.reservar_guia_traslado(%L, ''20512528458'', retail.fn_hoy_lima(), 1, 1, repeat(''a'', 251))', :'tras'));
+select (select count(*) from retail.guias_remision), (select siguiente_numero from retail.series_guias where ubicacion_id = :'taller');`);
+  const [pasado, infinito, nan, casiCero, enorme, muchos, nota, nada] = lineas(r);
+  const HOY_O_MANANA = "La caja se entrega hoy o mañana: la guía no vale para después";
+  esperar("una entrega pasado mañana se frena", r.ok && pasado === HOY_O_MANANA, r);
+  esperar("y «infinity» también", r.ok && infinito === HOY_O_MANANA, r);
+  esperar("un peso que no es número o que se guardaría como cero se dice", r.ok && nan === "Falta el peso de la caja en kilos" && casiCero === nan, r);
+  esperar("un peso y unos bultos imposibles se dicen", r.ok && enorme === "Ese peso no parece una caja" && muchos === "Esos bultos no parecen una caja", r);
+  esperar("una nota de 251 letras se dice", r.ok && nota === "La nota no puede pasar de 250 letras", r);
+  esperar("nada de eso creó una guía ni gastó un número", r.ok && nada === "0|1", r);
+
+  // La guía de otro día: se simula moviendo su fecha de emisión, sin mirar el reloj de la máquina.
+  const r2 = correr(`${ESCENA}
+${DATOS}
+select ${RESERVAR()} as g1 \\gset
+update retail.guias_remision set fecha_emision = retail.fn_hoy_lima() - 3 where id = :'g1';
+select ${RESERVAR()} as _a \\gset
+select fecha_emision - retail.fn_hoy_lima() from retail.guias_remision where id = :'g1';
+update retail.guias_remision set estado = 'rechazado', fecha_emision = retail.fn_hoy_lima() - 1 where id = :'g1';
+select ${RESERVAR()} as _b \\gset
+select fecha_emision - retail.fn_hoy_lima() from retail.guias_remision where id = :'g1';
+update retail.guias_remision set estado = 'enviado', fecha_emision = retail.fn_hoy_lima() - 1 where id = :'g1';
+select ${RESERVAR()} as _c \\gset
+select fecha_emision - retail.fn_hoy_lima() from retail.guias_remision where id = :'g1';`);
+  const [pendiente, rechazada, enviada] = lineas(r2);
+  esperar("al corregir una guía pendiente de otro día se fecha de hoy", r2.ok && pendiente === "0", r2);
+  esperar("y una rechazada también", r2.ok && rechazada === "0", r2);
+  esperar("una guía que ya está en SUNAT conserva su fecha", r2.ok && enviada === "-1", r2);
 }
 
 console.log(`\n${casos - fallos}/${casos} casos en verde.`);
