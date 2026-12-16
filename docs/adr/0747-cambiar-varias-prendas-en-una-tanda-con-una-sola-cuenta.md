@@ -142,9 +142,11 @@ SE ROMPE SI:
 
 ## Producción
 
-**No pegado.** Antes de pegar, el OK de Felipe, y por ser SUNAT, lo mismo que se hizo con ADR-0671: **la primera nota 07 con DOS prendas** se prueba en el
-sandbox de Lucode antes de publicar (hasta hoy solo se transmitió una con una prenda; la probada con dos es esta). Cuatro partes, en orden, cada una
-idempotente y con `lock_timeout` de 3 s, sin políticas:
+**Base pegada en producción el 2026-12-16** (Felipe lo pidió). Cada parte llevó al final una comprobación que la deshacía si alguna función no quedaba
+con el mismo cuerpo que la probada; las 12 quedaron idénticas y el vigía (INV-30 e INV-31) en cero sobre los 45 cambios que había. De la parte 3 se
+escribieron solo INV-30 e INV-31: las otras 29 ya estaban iguales. **Sigue pendiente, antes de publicar la web,** lo mismo que se hizo con ADR-0671:
+**la primera nota 07 con DOS prendas** se prueba en el sandbox de Lucode (hasta hoy solo se transmitió una con una prenda). Las partes, en el orden en
+que se pegaron:
 1. `20261215211000_cambio_tanda_parte1_columna.sql`: `cambios.tanda_id` y su índice (un `alter table` de una tabla chica, solo).
 2. `20261215212000_cambio_tanda_parte2_funciones.sql`: la guardia de `fn_documentos_del_cambio`, `fn_documentos_de_la_tanda`, `registrar_cambio_tanda`,
    `previsualizar_documentos_tanda` y `registrar_cambio_tanda` en `fn_resolver_intento` (dos reemplazos anclados que se reconocen puestos).
@@ -152,8 +154,8 @@ idempotente y con `lock_timeout` de 3 s, sin políticas:
 4. `20261215214000_cambio_tanda_parte4_sin_reemplazo.sql`: **dos partes.** La 1 quita el `not null` de `cambios.variante_nueva_id` (un `alter table` de una tabla en uso: la
    única que la toma) y crea el disparador diferido; la 2 son funciones (`registrar_cambio_varias` acepta cero prendas con la marca de la tanda, y los cinco
    lectores parchados con reemplazos anclados que se reconocen puestos). Se pega parte por parte. **Es un cambio de esquema de producción: lo autorizó
-   Felipe para construirlo; pegarlo sigue esperando su OK.**
+   Felipe para construirlo y para pegarlo.**
 
 El orden con la web no importa si la base va primero: sin la función, la pantalla de una tanda diría el error de la base. **Si la web llega antes
 que la base, Cambios sigue como antes con una prenda; con dos, «registrar_cambio_tanda» no existe y el cambio no se guarda (error claro, sin
-efectos).** Por eso se pega la base primero. Después: `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+efectos).** La base ya está primero. Falta refrescar el volcado y correr `pnpm datos:generar:produccion` y `pnpm datos:comparar`.

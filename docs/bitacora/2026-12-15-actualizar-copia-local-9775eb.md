@@ -19,3 +19,8 @@ Felipe se lleva: el informe (`.chaos/informes/cambios-2026-12-15.md`, fuera de g
 Qué hice: la tanda ya no se interbloquea (toma sus candados de una vez y en orden antes de la primera fila, ADR-0747), la vista previa de sus documentos rechaza lo mal armado con un mensaje, «Volver a intentar» queda vivo tras perder la respuesta y reenvía exactamente lo mismo, y el interruptor «No se lleva otra por esta» se toca en 44 px. Además, por pedido de Felipe, el título y las cifras de Cambios y de Devoluciones salen solo en la pantalla principal: durante el proceso empieza directo en los pasos.
 Por qué así: cada arreglo nació de una prueba que primero falló; los candados van en el orden que ya usan ventas y devoluciones, no en uno nuevo; y el reintento reenvía lo guardado en vez de volver a revisar la pantalla, porque el stock en vivo ya puede reflejar ese mismo envío.
 Felipe se lleva: la migración `212000` cambió (sigue sin pegarse en producción). Los mismos ataques con la misma semilla ya resisten y la base local quedó idéntica a la foto de origen.
+
+## 2026-12-16 (Cambios: la base de la tanda, pegada en producción)
+Qué hice: por pedido de Felipe pegué en producción las cuatro migraciones de ADR-0747 (la 4 en dos partes). Antes comparé, función por función, que producción estaba como la base sobre la que se probó.
+Por qué así: cada parte llevaba una comprobación al final que la deshacía entera si algo no quedaba idéntico a lo probado, así un error de copia no podía llegar a una función en uso.
+Felipe se lleva: la web de producción sigue igual (no se ha fusionado nada). Antes de fusionar, la nota de crédito con dos prendas en el sandbox de Lucode.
