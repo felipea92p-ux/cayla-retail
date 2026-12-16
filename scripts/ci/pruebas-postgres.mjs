@@ -2566,6 +2566,12 @@ export const PRUEBAS = [
   // los del Taller. ROLLBACK (la carrera precio nuevo contra caja que sale, que commitea, corre solo con BASE_DESECHABLE=1).
   "pruebas:traslado-con-precio-del-taller",
 
+  // La guía de remisión electrónica de un traslado (ADR-0745): la reserva frena sin datos de sede o sin serie y no gasta número; da serie y número y
+  // copia lo que dirá; pedirla dos veces devuelve la misma; solo la sede que envía y el líder la reservan y la leen (la que recibe, no); lo copiado no
+  // cambia con la sede; la respuesta de SUNAT solo la escribe el servidor y una guía aceptada no retrocede; «sin guía» ignora lo anterior a la serie;
+  // un solo transportista por defecto; ninguna tabla se toca por la API. ROLLBACK.
+  "pruebas:guia-de-remision-traslados",
+
   // El Taller y la tienda con dos costos (ADR-0734, act. 3a): la orden entra al costo del Taller sin mezclarse con lo de la tienda; una
   // compra de la tienda no lo mueve (la apertura guarda el de antes) y sin libro la ficha corrige los dos; la caja que cruza lleva el costo
   // de su origen (la del Taller entra a la tienda a su precio, 3b); Existencias y el balance valen cada sede a su costo; revertir y el costo

@@ -1,0 +1,23 @@
+## 🚚 Guía de remisión electrónica de los traslados (2026-12-15, ADR-0745) — con migración sin pegar; rama `claude/lucode-internal-remission-guides-a85694`
+
+- [x] Base: `guias_remision`, `series_guias`, `transportistas`, `codigo_establecimiento` y 10 funciones, en 3 partes sin políticas (`20261215200000`). 47 casos en `pnpm pruebas:guia-de-remision-traslados` (en el CI).
+- [x] Servidor: adaptador de Lucode (`payloadGuiaDe`, `emitirGuiaLucode`, `consultarGuiaLucode`), `transmitir-guia.ts`, ruta `POST /api/lucode/guia`; el Lucode falso entiende `/api/v3/dispatches`. Pruebas con vitest.
+- [x] Pantalla: `/inventario/traslados/guia-de-remision/[id]` y su hoja, aviso «Faltan guías» en Traslados, enlaces desde el traslado enviado y el pase; guía de foco y guía interactiva.
+- [x] Verificado en el navegador en local: emitir, preguntar a SUNAT (queda aceptada con su PDF), Lucode caído (queda pendiente con su motivo y se reenvía con el mismo número) y a 375 px.
+- [x] **Probado contra el sandbox real de Lucode el 2026-12-15** con el token de CAYLA: guía `T001-3` aceptada con XML, constancia y PDF; sin el registro MTC también la acepta; la serie no hizo falta crearla en ningún panel. Ver el ADR-0745.
+- [ ] **Emitir una guía REAL** (`LUCODE_ENTORNO=produccion`) con un traslado pequeño después de publicar la web, y revisarla en SUNAT: el sandbox no habla con SUNAT.
+- [x] **Migración pegada en producción el 2026-12-15** (`execute_sql`, dos partes; 9 funciones con la misma huella que en local; RLS sin políticas). Sin datos cargados.
+- [x] **Cargado en producción el 2026-12-15:** código de establecimiento, dirección y ubigeo de Taller (0003), Tienda AQP (0002) y Tienda TRU (0001), de la consulta RUC de SUNAT. TRU tenía otra dirección (San Andrés V Etapa, 130111): se reemplazó.
+- [x] **Series cargadas en producción el 2026-12-16** (Felipe): Taller `T001`, Tienda TRU `T002`, Tienda AQP `T003`, las tres desde el 1. Marvisur ya estaba. **Tienda LIM no está declarada como anexo en SUNAT**: declararla y pasarnos su dirección antes de darle serie.
+- [ ] Actualizar `docs/datos/generado/` cuando la migración esté en producción (`pnpm datos:generar:produccion`, `pnpm datos:comparar`).
+- [x] Peso por prenda: la hoja propone 0.3 kg (`PESO_SUGERIDO_POR_PRENDA_KG`, Felipe 2026-12-15). Queda por decidir si se guarda un peso por modelo.
+- [ ] Reintento automático de las guías pendientes (hoy a mano), anular una guía (se emite otra), vehículo propio (conductor y placa) y la guía de los repartos del Taller en lote.
+- [ ] Confirmar con el contador si la guía electrónica ya es obligatoria para todo traslado (fuentes secundarias dicen que desde julio de 2026).
+- [x] **Revisiones de interfaz corridas el 2026-12-15:** `/milimetro` (informe `docs/milimetro/auditorias/2026-12-15-guia-de-remision-de-un-traslado.md`), modo oscuro (`tema:auditar`, 0 fallas solo-oscuro), el recorredor de guías (escritorio, 375 px y oscuro; la demo no escribe), `/focus`, `/sugerir` y `/chaos` (tablero `docs/chaos/README.md`, semilla 20261215: 28 ataques, 4 hallazgos de la app arreglados y repetidos).
+- [x] `/formidable` corrido el 2026-12-15 y sus 3 cambios aplicados el 2026-12-16.
+- [ ] `/formidable`: la pasada con alguien de la tienda (sin ella la ley 1 no pasa de 8).
+- [x] La función frena las entregas después de mañana y dice en frases lo que decían los `check` (`20261216214000`, 2026-12-16).
+- [x] **Pegadas en producción el 2026-12-16** `20261216214000` y `20261216215000` (huella de cada función igual a la local).
+- [x] Una empresa de transporte ya guardada solo la cambia un líder (`20261216215000`).
+- [ ] Anular una guía: hace falta antes si una aceptada no llega a salir hoy ni mañana (hoy no se puede emitir otra para ese traslado).
+- [ ] Decidir si la guía agrupa por modelo y color con las tallas en la descripción, como lo hace el Taller en el portal de SUNAT (hoy: una línea por talla),.
