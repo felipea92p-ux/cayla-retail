@@ -17,7 +17,7 @@
 - [x] `/formidable` corrido el 2026-12-15 y sus 3 cambios aplicados el 2026-12-16.
 - [ ] `/formidable`: la pasada con alguien de la tienda (sin ella la ley 1 no pasa de 8).
 - [x] La función frena las entregas después de mañana y dice en frases lo que decían los `check` (`20261216214000`, 2026-12-16).
-- [ ] **Pegar `20261216214000` en producción** (antes de fusionar el PR).
-- [ ] De `/chaos`: queda un cambio de la base por el hallazgo de seguridad (ver chat).
+- [x] **Pegadas en producción el 2026-12-16** `20261216214000` y `20261216215000` (huella de cada función igual a la local).
+- [x] Una empresa de transporte ya guardada solo la cambia un líder (`20261216215000`).
 - [ ] Anular una guía: hace falta antes si una aceptada no llega a salir hoy ni mañana (hoy no se puede emitir otra para ese traslado).
 - [ ] Decidir si la guía agrupa por modelo y color con las tallas en la descripción, como lo hace el Taller en el portal de SUNAT (hoy: una línea por talla),.

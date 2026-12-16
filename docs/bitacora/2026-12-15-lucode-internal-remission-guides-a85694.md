@@ -13,6 +13,6 @@ un hallazgo de seguridad (ver chat) y la fecha sin tope en la función. `/formid
 
 ## 2026-12-16 (La guía vale hoy o mañana, y reenviarla al día siguiente ya no la traba)
 Qué hice: apliqué los 3 cambios de `/formidable` (imprimir la guía solo si está aceptada, la hoja de «Preguntar» dice la verdad, «?» en «Enviada»), puse el tope de entrega en hoy o mañana, arreglé el
-reintento de una guía de otro día y los avisos que duraban un instante, y dejé la migración `20261216214000` lista (sin pegar).
+reintento de una guía de otro día y los avisos que duraban un instante. Pegué en producción `20261216214000` (fechas) y `20261216215000` (una empresa de transporte guardada solo la cambia un líder).
 Por qué así: Lucode solo acepta la emisión de hoy (probado en su sandbox) y SUNAT exige la guía aceptada antes de que salga la caja.
-Felipe se lleva: **no entregar la caja hasta que diga «Aceptada por SUNAT»**; y la migración hay que pegarla antes de fusionar el PR. ADR-0745.
+Felipe se lleva: **no entregar la caja hasta que diga «Aceptada por SUNAT»**; la base de producción ya está lista para fusionar el PR. ADR-0745.

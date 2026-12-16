@@ -144,5 +144,7 @@ Decisiones:
 4. **El aviso sale después de releer la pantalla** (`lib/useRefrescarYAvisar.ts`): al revés duraba un instante y nadie lo leía (éxito y error).
 5. Los `check` de la tabla (peso, bultos, nota) se dicen con frases de tienda también al llamar a la función directo.
 
-Queda: la migración `20261216214000` no está en producción (sin ella, reenviar una guía de otro día sigue fallando, como antes). Si una guía aceptada no salió hoy ni mañana, el ERP todavía no permite emitir
-otra para el mismo traslado (anular una guía está en BACKLOG).
+6. **Una empresa de transporte ya guardada solo la cambia un líder** (`20261216215000`): su nombre se copia al papel legal. Cualquiera sigue dando de alta un RUC nuevo.
+
+Las dos migraciones (`20261216214000` y `20261216215000`) se pegaron en producción el 2026-12-16, con el OK de Felipe, y se verificaron por la huella de cada función contra la base local.
+Queda: si una guía aceptada no salió hoy ni mañana, el ERP todavía no permite emitir otra para el mismo traslado (anular una guía está en BACKLOG).

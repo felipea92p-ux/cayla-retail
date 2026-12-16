@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Prueba de ADR-0745 — La guía de remisión electrónica de un traslado (`20261215200000_guia_de_remision_de_traslados.sql` y
- * `20261216214000_guia_de_remision_vale_hoy_o_manana.sql`).
+ * Prueba de ADR-0745 — La guía de remisión electrónica de un traslado (`20261215200000_guia_de_remision_de_traslados.sql`,
+ * `20261216214000_guia_de_remision_vale_hoy_o_manana.sql` y `20261216215000_transportistas_solo_un_lider_los_cambia.sql`).
  *
  * EL PROBLEMA. Un traslado Taller → tienda necesita su guía de remisión. La guía tiene que nacer ligada al traslado, con un número que no se
  * repite, con lo que dice copiado al emitirse, y sin que una cuenta de tienda pueda escribir lo que SUNAT respondió.
@@ -16,7 +16,8 @@
  *   7. lo copiado no cambia aunque después cambie la dirección de la sede;
  *   8. la respuesta de SUNAT: se guarda, una guía aceptada no retrocede, un rechazo guarda su motivo, un fallo suma un intento;
  *   9. «traslados sin guía»: aparece el que salió después de la serie, no el de antes, y se va al reservar;
- *  10. transportistas: cualquiera da de alta, solo un líder lo deja por defecto, hay uno solo por defecto y se ofrece primero;
+ *  10. transportistas: cualquiera da de alta uno nuevo; solo un líder cambia uno guardado o lo deja por defecto; hay uno solo por defecto y se
+ *      ofrece primero;
  *  11. nadie toca las tablas por la API, y la respuesta de SUNAT solo la escribe el servidor;
  *  12. la entrega es hoy o mañana; al corregir una guía pendiente o rechazada se fecha de hoy; y lo imposible se dice en frases de tienda.
  *
@@ -354,6 +355,29 @@ select numero_registro_mtc from retail.transportistas where ruc = '20100000004';
   esperar("hay un solo transportista por defecto: el último que un líder eligió", r.ok && defecto === "1|20100000004", r);
   esperar("la hoja de la guía ofrece primero el que sale por defecto", r.ok && orden.startsWith("20100000004,"), r);
   esperar("volver a dar de alta uno no le borra su registro MTC", r.ok && conserva === "MTC-77", r);
+}
+
+// 10b. Uno ya guardado solo lo cambia un líder (20261216215000). Cada lectura va en su propia sentencia, para ver lo que quedó.
+{
+  const r = correr(`${ESCENA}
+${DATOS}
+${cambiaA(MICAELA)}
+select retail.registrar_transportista('20512528458', 'OTRO NOMBRE', 'MTC-X');
+select razon_social || '|' || coalesce(numero_registro_mtc, '-') || '|' || predeterminado from retail.transportistas where ruc = '20512528458';
+select retail.registrar_transportista('20100000001', 'Olva Courier S.A.C.') as _o \\gset
+update retail.transportistas set activo = false where ruc = '20100000001';
+select pg_temp.mensaje($$select retail.registrar_transportista('20100000001', 'Olva')$$);
+${cambiaA(FELIPE)}
+select retail.registrar_transportista('20512528458', 'MARVISUR EIRL') as _l \\gset
+select razon_social from retail.transportistas where ruc = '20512528458';
+select retail.registrar_transportista('20100000001', 'Olva Courier S.A.C.') as _a \\gset
+select activo from retail.transportistas where ruc = '20100000001';`);
+  const [devuelto, quedo, desactivada, corregido, activada] = lineas(r);
+  esperar("volver a dar de alta uno guardado devuelve su RUC", r.ok && devuelto === "20512528458", r);
+  esperar("y quien no es líder no le cambia el nombre ni los registros", r.ok && quedo === "MARVISUR S.A.C.|-|true", r);
+  esperar("uno desactivado no lo reactiva quien no es líder: se le dice", r.ok && desactivada === "Esa empresa de transporte está desactivada: pídele a un líder que la active", r);
+  esperar("un líder sí corrige el nombre", r.ok && corregido === "MARVISUR EIRL", r);
+  esperar("y lo vuelve a activar", r.ok && activada === "t", r);
 }
 
 // 11. Nadie toca las tablas por la API, y la respuesta de SUNAT es del servidor.
