@@ -1,7 +1,7 @@
 # ADR-0749 · Una prenda que ya está en una línea de Recibir se queda en ella, aunque le cambien la marca o la categoría
 
-- **Fecha:** 2026-12-16 · **Estado:** migración escrita y probada en local; **falta aplicarla en producción** (pide el OK de Felipe).
-  El envío afectado ya está corregido (ver «El caso»).
+- **Fecha:** 2026-12-16 · **Estado:** **la migración está en producción desde el 2026-12-16** (con el OK de Felipe, aplicada y
+  verificada; ver «Aplicada»). El envío afectado también está corregido (ver «El caso»).
 - **Pedido (Felipe):** «que todo quede cuadrado y nada se saque de la línea de recibir».
 - **Toca:** ADR-0393 (Recibir contando, llevar al stock sin cerrar), ADR-0522 (guardar lo contado).
 
@@ -21,7 +21,8 @@ vestidos contados en vez de 18 y ofreciendo 26 etiquetas. El stock estaba bien (
 ## La decisión
 
 **La línea dice lo que llegó; la ficha se puede corregir después.** «Es de esta línea» = coincide la categoría y la marca, **o** la
-prenda ya está en la línea (separada, llevada al stock, recibida o pendiente). Lo pregunta una sola función,
+prenda ya está en la línea (separada, llevada al stock, recibida o pendiente). Una tanda **corregida** no cuenta: sus unidades
+vuelven a lo separado, y si de ahí se quitan, la prenda salió de la línea. Lo pregunta una sola función,
 `retail.fn_prenda_ya_en_linea`, desde `guardar_conteo_envio`, `fn_recepcion_entrar`, `cerrar_conteo_envio` y
 `resolver_pendiente_envio`. `fn_prendas_para_recibir` sigue mostrando en su línea las prendas de un envío abierto, así que la web no
 cambia.
@@ -44,10 +45,16 @@ hueco lo encontró el caso R8 de `recepcion_de_envio.mjs`.
 
 ## Cómo se verificó
 
-`scripts/pruebas/envio_sin_aviso.mjs`, casos B1 a B4 (sin la migración, B1 y B2 fallan con el mismo mensaje que vio la tienda):
-50 de 50. Con la migración cargada: `conteo_de_envio` 16/16, `pendientes_de_envio` 46/46, `recepcion_de_envio` 28/28,
-`reabrir_envio` 9/9. Las nueve anclas aparecen una sola vez en las funciones vivas de producción (leído el 2026-12-16). No se probó
-haciendo clic en la pantalla: la web no cambia.
+`scripts/pruebas/envio_sin_aviso.mjs`, casos B1 a B5 (sin la migración, B1 y B2 fallan con el mismo mensaje que vio la tienda):
+51 de 51. Antes del ajuste de la tanda corregida, las 24 suites que nombran las funciones tocadas corrieron con la migración puesta
+en la base local: todas en verde salvo `costo_dudoso` L3 y L5, que fallan igual sin ella. El CI del PR las corre con la versión final. No se probó haciendo clic en la pantalla: la web no cambia.
+
+## Aplicada (2026-12-16)
+
+El archivo se corrió entero con `execute_sql` sobre cayla-dynamic (no con `apply_migration`, que anotaría una versión de retail en
+el historial de Dynamic). Antes se comprobó que las nueve anclas aparecen una sola vez en las funciones vivas. Después, en solo
+lectura: las funciones ya preguntan la regla, los dos ayudantes no se pueden llamar desde la web, y en ENV-000049 la Diva es de la
+línea con marca y no de la línea sin marca. Los dos ayudantes se volvieron a crear tras cerrar el borde de la tanda corregida.
 
 ## Queda abierto
 

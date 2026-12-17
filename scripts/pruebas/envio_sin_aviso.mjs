@@ -25,7 +25,7 @@
  *   A  LLEVAR AL STOCK AHORA (Felipe 2026-11-03): un modelo entra sin cerrar el envío; doble clic, otra versión, de más, otra prenda; lo que falta se mide al
  *      cierre final; se corrige mientras siga en el almacén; sin proveedor sale a nombre de «Por confirmar»; lo demás sigue por repartir.
  *   B  LA PRENDA SIGUE EN SU LÍNEA (ADR-0749): le cambian la marca o la categoría con el envío abierto y se sigue guardando, llevando y
- *      cerrando; a una línea donde no estaba no entra.
+ *      cerrando; a una línea donde no estaba (o de la que una corrección la sacó) no entra.
  *   F  LA FORMA: permisos y RLS.
  *
  * USO
@@ -1336,6 +1336,21 @@ caso(
    reset role;
    select concat_ws(' / ', :'primera', :'segunda', :'lee', ${EN_ALMACEN} - :antes, ${CUENTAS_D});`,
   "OK / OK / 1 / 10 / 10:10:0",
+);
+caso(
+  "B5 una tanda corregida y quitada de la línea ya no cuenta: si la prenda cambió de marca, no vuelve a entrar ahí",
+  `${CON_PRENDA}
+   select ${LLEVA(4)} as r \\gset
+   select pg_temp.e(pg_temp.corrige_salida((:'r'::jsonb ->> 'salida_id')::uuid, 'Era otra prenda', gen_random_uuid())) as corrige \\gset
+   ${VERSION_DE_D}
+   select pg_temp.e(pg_temp.guarda(:'d', null, 10, ${VACIO}, :ver, :extra, null::uuid, :'cat', :'marca')) as quita \\gset
+   ${CAMBIA_MARCA}
+   ${VERSION_DE_D}
+   select pg_temp.h(pg_temp.guarda(:'d', null, 10, ${SEP([["prod_p", 4]])}, :ver, :extra, null::uuid, :'cat', :'marca')) as vuelve \\gset
+   select ${LA_LEE} as lee \\gset
+   reset role;
+   select concat_ws(' / ', :'corrige', :'quita', :'vuelve', :'lee');`,
+  "OK / OK / conteo_prenda_ajena / 0",
 );
 caso(
   "B3 a una línea donde no estaba no entra: ni otra prenda de otra marca, ni la cambiada en un envío nuevo",

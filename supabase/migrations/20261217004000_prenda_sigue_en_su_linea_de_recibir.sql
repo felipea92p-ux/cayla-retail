@@ -76,7 +76,9 @@ as $$
             where s.despacho_id = p_despacho_id
               and s.despacho_item_id is not distinct from p_despacho_item_id
               and s.extra_posicion is not distinct from p_extra_posicion
-              and s.producto_id = p_producto_id)
+              and s.producto_id = p_producto_id
+              -- Una tanda corregida ya no está: sus unidades vuelven a lo separado, y si de ahí se quitan, la prenda salió de la línea.
+              and s.corregida_en is null)
       or exists (
            select 1
              from retail.despacho_recibidos r
@@ -122,7 +124,8 @@ as $$
     from lineas l
     join retail.despacho_salidas s on s.despacho_id = l.despacho_id
      and s.despacho_item_id is not distinct from l.despacho_item_id
-     and s.extra_posicion is not distinct from l.extra_posicion;
+     and s.extra_posicion is not distinct from l.extra_posicion
+   where s.corregida_en is null;
 $$;
 revoke all on function retail.fn_prendas_de_lineas_abiertas(uuid, uuid) from public, anon, authenticated;
 comment on function retail.fn_prendas_de_lineas_abiertas(uuid, uuid) is
