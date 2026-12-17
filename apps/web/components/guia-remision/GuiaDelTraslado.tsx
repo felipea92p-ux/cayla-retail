@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Chip, type TonoChip } from "@/components/ui/Chip";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
+import { BotonDescargar } from "@/components/ui/BotonDescargar";
 import { ParDato, Pares } from "@/components/ui/ParDato";
 import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { avisar } from "@/components/ui/Avisos";
@@ -12,11 +13,13 @@ import { ConfirmarTransmision } from "@/components/ConfirmarTransmision";
 import { HojaEmitirGuia, type ContextoDeHoja } from "@/components/guia-remision/HojaEmitirGuia";
 import { useRefrescarYAvisar } from "@/lib/useRefrescarYAvisar";
 import {
+  corrigeConOtroNumero,
   diaDicho,
   fechaDelTraslado,
   fechaMaximaDeEntrega,
   nombreDelConductor,
   numeroDeGuia,
+  numerosRechazados,
   prendasDeLaGuia,
   puedeConsultarGuia,
   puedeReintentarGuia,
@@ -61,8 +64,50 @@ export function GuiaDelTraslado({
 }) {
   const refrescarYAvisar = useRefrescarYAvisar();
   const [hoja, setHoja] = useState<"emitir" | "corregir" | null>(null);
-  const [confirmando, setConfirmando] = useState<"enviar" | "preguntar" | null>(null);
+  const [confirmando, setConfirmando] = useState<"enviar" | null>(null);
   const [trabajando, setTrabajando] = useState(false);
+  const [preguntando, setPreguntando] = useState(false);
+
+  /** Lo que contestó el servidor, dicho en un aviso. */
+  function decirResultado(ok: boolean, cuerpo: { estado?: EstadoGuia; numero?: string; error?: string }) {
+    if (!ok) avisar.error("No se pudo", { detalle: cuerpo.error ?? "Intenta de nuevo en un momento." });
+    else if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
+    else if (cuerpo.estado === "rechazado") avisar.aviso(`SUNAT rechazó la guía ${cuerpo.numero}`, { detalle: "Corrígela: sale con el número siguiente." });
+    else avisar.aviso(`La guía ${cuerpo.numero} sigue en trámite`, { detalle: "SUNAT todavía no contesta. Vuelve a preguntar en un momento." });
+  }
+
+  /** Pregunta a SUNAT cómo va una guía enviada, sin enviar nada (no pide responsable). `sola`: al abrir la pantalla, sin loader y sin avisar
+   *  si nada cambió ni si falló (el barrido de cada 5 minutos lo vuelve a intentar). */
+  async function preguntarASunat(sola: boolean) {
+    if (!guia) return;
+    setPreguntando(true);
+    let respuesta: Response | null = null;
+    try {
+      respuesta = await fetch("/api/lucode/guia/consultar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(sola ? { "x-espera": "no" } : {}) },
+        body: JSON.stringify({ guia_id: guia.id }),
+      });
+    } catch {
+      if (!sola) avisar.error("No hay conexión", { detalle: "No se pudo preguntar a SUNAT. Intenta de nuevo cuando vuelva." });
+    }
+    setPreguntando(false);
+    if (!respuesta) return;
+    const cuerpo = (await respuesta.json().catch(() => ({}))) as { estado?: EstadoGuia; numero?: string; error?: string };
+    if (sola && (!respuesta.ok || cuerpo.estado === "enviado")) return;
+    if (respuesta.ok) refrescarYAvisar(() => decirResultado(true, cuerpo));
+    else decirResultado(false, cuerpo);
+  }
+
+  // Una guía enviada se pregunta sola al abrirse: SUNAT suele contestar en minutos, y la pantalla no debe seguir diciendo «Enviada» de una
+  // guía que ya rechazó (T003-1, 2026-12-17). Una vez por guía.
+  const preguntada = useRef<string | null>(null);
+  useEffect(() => {
+    if (!guia || guia.estado !== "enviado" || !puedeEmitir || preguntada.current === guia.id) return;
+    preguntada.current = guia.id;
+    void preguntarASunat(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una sola vez por guía enviada; la función cambia en cada render
+  }, [guia?.id, guia?.estado, puedeEmitir]);
 
   async function hablarConSunat(encabezados: Record<string, string>) {
     setConfirmando(null);
@@ -81,12 +126,7 @@ export function GuiaDelTraslado({
     if (!respuesta) return;
     const cuerpo = (await respuesta.json().catch(() => ({}))) as { estado?: EstadoGuia; numero?: string; error?: string };
     const { ok, status } = respuesta;
-    const decir = () => {
-      if (!ok) avisar.error("No se pudo", { detalle: cuerpo.error ?? "Intenta de nuevo en un momento." });
-      else if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
-      else if (cuerpo.estado === "rechazado") avisar.aviso(`SUNAT rechazó la guía ${cuerpo.numero}`, { detalle: "Mira el motivo y corrígela." });
-      else avisar.aviso(`La guía ${cuerpo.numero} sigue en trámite`, { detalle: "SUNAT todavía no contesta. Vuelve a preguntar en un momento." });
-    };
+    const decir = () => decirResultado(ok, cuerpo);
     // La pantalla se rehace solo si la guía cambió: contestó (200) o quedó el intento anotado (502).
     if (ok || status === 502) refrescarYAvisar(decir);
     else decir();
@@ -156,19 +196,20 @@ export function GuiaDelTraslado({
   const fechaVigente = fechaGuia >= hoy && fechaGuia <= fechaMaximaDeEntrega(hoy);
   const privado = guia.modalidad_transporte === "02";
   const sinSalir = guia.estado === "pendiente";
+  const rechazadas = numerosRechazados(guia);
   return (
     <section className="space-y-5" aria-label={`Guía de remisión ${numeroDeGuia(guia)}`}>
       <div className="card-cayla space-y-5 p-5" data-guia="guia-remision.estado">
         <TituloSeccion
           dato={<Chip tono={TONO[guia.estado]}>{textoEstadoGuia(guia.estado)}</Chip>}
-          ayuda={guia.estado === "enviado" ? "Lucode ya la recibió y SUNAT aún no contesta. Pregúntale con el botón." : undefined}
+          ayuda={guia.estado === "enviado" ? "Lucode ya la recibió y SUNAT aún no contesta. El ERP le pregunta solo cada 5 minutos." : undefined}
         >
           {`Guía ${numeroDeGuia(guia)}`}
         </TituloSeccion>
 
         {guia.estado === "rechazado" && (
           <Aviso tono="error" titulo="SUNAT rechazó la guía">
-            {guia.motivo_rechazo ?? "SUNAT no dijo por qué."}
+            {`${(guia.motivo_rechazo ?? "SUNAT no dijo por qué.").replace(/[.\s]+$/, "")}. Corrígela: sale con el número siguiente.`}
           </Aviso>
         )}
         {sinSalir && (
@@ -193,6 +234,7 @@ export function GuiaDelTraslado({
           <ParDato rotulo="Peso">{`${Number(guia.peso_bruto_total)} kg`}</ParDato>
           <ParDato rotulo="Bultos">{guia.numero_bultos}</ParDato>
           {guia.entorno_transmision === "sandbox" && <ParDato rotulo="Ambiente" tono="ambar">De prueba (sin valor legal)</ParDato>}
+          {rechazadas.length > 0 && <ParDato rotulo="Reemplaza a">{`${rechazadas.join(", ")} (rechazada por SUNAT)`}</ParDato>}
         </Pares>
 
         <div className="flex flex-wrap gap-2" data-guia="guia-remision.acciones">
@@ -201,19 +243,24 @@ export function GuiaDelTraslado({
               Imprimir la guía
             </BotonImprimir>
           )}
+          {papel && (
+            <BotonDescargar href={`/api/lucode/guia/pdf?id=${guia.id}`} guia="guia-remision.descargar">
+              Descargar PDF
+            </BotonDescargar>
+          )}
           {puedeEmitir && sinSalir && (
             <Boton type="button" peso="primario" cargando={trabajando} textoCargando="Enviando…" onClick={() => setConfirmando("enviar")}>
               Enviar a SUNAT
             </Boton>
           )}
           {puedeEmitir && puedeConsultarGuia(guia.estado) && guia.estado === "enviado" && (
-            <Boton type="button" peso="primario" cargando={trabajando} textoCargando="Preguntando…" onClick={() => setConfirmando("preguntar")}>
+            <Boton type="button" peso="primario" cargando={preguntando} textoCargando="Preguntando…" onClick={() => void preguntarASunat(false)}>
               Preguntar a SUNAT cómo va
             </Boton>
           )}
           {puedeEmitir && contexto && puedeReintentarGuia(guia.estado) && guia.estado !== "enviado" && (
-            <Boton type="button" onClick={() => setHoja("corregir")}>
-              Corregir y reenviar
+            <Boton type="button" peso={guia.estado === "rechazado" ? "primario" : "fantasma"} onClick={() => setHoja("corregir")}>
+              {corrigeConOtroNumero(guia.estado) ? "Corregir y emitir de nuevo" : "Corregir y reenviar"}
             </Boton>
           )}
         </div>
@@ -253,9 +300,9 @@ export function GuiaDelTraslado({
         <ConfirmarTransmision
           onClose={() => setConfirmando(null)}
           onTransmitir={(encabezados) => void hablarConSunat(encabezados)}
-          titulo={confirmando === "enviar" ? "Enviar la guía a SUNAT" : "Preguntar a SUNAT cómo va la guía"}
-          subtitulo={confirmando === "enviar" ? "Elige quién lo hace. Lo que llega a SUNAT no se deshace." : "Elige quién consulta. SUNAT no recibe nada nuevo."}
-          accion={confirmando === "enviar" ? "Enviar" : "Preguntar"}
+          titulo="Enviar la guía a SUNAT"
+          subtitulo="Elige quién lo hace. Lo que llega a SUNAT no se deshace."
+          accion="Enviar"
         />
       )}
       {hoja === "corregir" && contexto && (
@@ -276,6 +323,7 @@ export function GuiaDelTraslado({
             origenId: guia.ubicacion_origen_id,
             destinoId: guia.ubicacion_destino_id,
             lineas: guia.items.filter((i) => i.categoria_id).map((i) => ({ categoriaId: i.categoria_id ?? "", cantidad: i.cantidad })),
+            rechazada: corrigeConOtroNumero(guia.estado),
           }}
         />
       )}
