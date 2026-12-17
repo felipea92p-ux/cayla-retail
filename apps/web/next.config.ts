@@ -75,7 +75,13 @@ const nextConfig: NextConfig = {
   // fuera `false`), Sentry la tomaría por una decisión nuestra y dejaría de generar los mapas que sube en producción.
   ...(MEDIR_PESO ? { productionBrowserSourceMaps: true } : {}),
 
+  // Desde 16.5, `next dev` escribe `AGENTS.md` con instrucciones para asistentes de IA: ensuciaba cada sesión con un archivo sin guardar, y
+  // aquí las reglas viven en CLAUDE.md. `agentUpgrade` es su bloque de «sigue los avisos de actualización» (2026-12-16).
+  agentRules: false,
+
   experimental: {
+    agentUpgrade: false,
+
     // Caché del router del cliente: cuántos segundos puede reusarse una pantalla ya
     // visitada al volver a ella, sin repetir el viaje al servidor.
     //
