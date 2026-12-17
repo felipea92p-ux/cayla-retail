@@ -206,11 +206,13 @@ export function TrasladoEnviado({
                 prendas: unidades,
                 origen: { id: sedeOrigen.ubicacion_id, nombre: origen, ubigeo: sedeOrigen.ubigeo },
                 destino: { id: sedeDestino.ubicacion_id, nombre: destino, ubigeo: sedeDestino.ubigeo },
+                lineas: prendas.map((p) => ({ codigo: null, descripcion: p.etiqueta, cantidad: p.cantidad })),
               }}
               hoy={paraGuia.hoy}
               transportistas={paraGuia.transportistas}
               vehiculos={paraGuia.vehiculos}
               conductores={paraGuia.conductores}
+              papel={{ empresa: paraGuia.empresa, fiscales: paraGuia.fiscales }}
               alCambiar={(aviso) => aviso()}
               alEmitir={setEmitida}
               onClose={() => setHojaGuia(false)}

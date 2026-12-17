@@ -508,7 +508,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   con `fn_traslados_sin_guia`. Es la guía de SUNAT, no la hoja de arriba (esa se pega en la caja para contar).
   **Guía privada y sin traslado (ADR-0748, 2026-12-16):** `/inventario/traslados/guias` (la lista, fuera de `(billetera)`) → `leerGuias` (RPC `fn_guias_remision`) → `ListaDeGuias.tsx`, y
   `EmitirGuiaSinTraslado.tsx` abre la misma hoja sin traslado; `/inventario/traslados/guias/[id]` → `leerGuia` (`fn_guia_remision`) → `GuiaDelTraslado.tsx`. La hoja (`HojaEmitirGuia.tsx`, con
-  `TarjetasOpcion.tsx` y `AsiSaleLaGuia.tsx`) lee `leerDatosParaHoja` (`fn_transportistas_para_guia`, `fn_vehiculos_para_guia`, `fn_conductores_para_guia`, `fn_sedes_para_guia`, las categorías) y da de
+  `TarjetasOpcion.tsx` y, en su último paso, `BorradorDeGuia.tsx` con `lib/guias-remision-borrador.ts`) lee `leerDatosParaHoja` (`fn_transportistas_para_guia`, `fn_vehiculos_para_guia`, `fn_conductores_para_guia`, `fn_sedes_para_guia`, las categorías, y `leerPapelDeGuia` para el borrador) y da de
   alta con `registrar_transportista`, `registrar_vehiculo` y `registrar_conductor`. `POST /api/lucode/guia` reserva con `reservar_guia_remision` (de un traslado o sin traslado, transporte 01 o 02;
   `reservar_guia_traslado` queda como envoltura). Al enviar un traslado, `TrasladoEnviado` abre la hoja sola.
   **La guía rechazada, la consulta sola y el PDF (ADR-0748 act. 2026-12-17):** corregir una rechazada le da el número siguiente (`reservar_guia_remision`, `20261217201000`,

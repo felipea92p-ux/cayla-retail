@@ -10,7 +10,7 @@ import { ParDato, Pares } from "@/components/ui/ParDato";
 import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { avisar } from "@/components/ui/Avisos";
 import { ConfirmarTransmision } from "@/components/ConfirmarTransmision";
-import { HojaEmitirGuia, type ContextoDeHoja } from "@/components/guia-remision/HojaEmitirGuia";
+import { HojaEmitirGuia, type ContextoDeHoja, type LineaConocida } from "@/components/guia-remision/HojaEmitirGuia";
 import { useRefrescarYAvisar } from "@/lib/useRefrescarYAvisar";
 import {
   corrigeConOtroNumero,
@@ -43,6 +43,8 @@ export type TrasladoDeLaGuia = {
   origenId: string;
   destinoId: string;
   prendas: number;
+  /** Las prendas del traslado, para el borrador (una línea por modelo, color y talla). */
+  lineas?: LineaConocida[];
 };
 
 export function GuiaDelTraslado({
@@ -142,6 +144,8 @@ export function GuiaDelTraslado({
         prendas: guia ? prendasDeLaGuia(guia.items) : traslado.prendas,
         origen: { id: traslado.origenId, nombre: traslado.origen, ubigeo: ubigeoDe(traslado.origenId) },
         destino: { id: traslado.destinoId, nombre: traslado.destino, ubigeo: ubigeoDe(traslado.destinoId) },
+        // Lo que ya salió dice lo que declaró; si todavía no tiene guía, las prendas del traslado.
+        lineas: guia ? guia.items.map((i) => ({ codigo: i.codigo_interno, descripcion: i.descripcion, cantidad: i.cantidad })) : traslado.lineas,
       }
     : guia
       ? { tipo: "suelta", sedes: paraHoja.sedes, categorias: paraHoja.categorias }
@@ -151,6 +155,7 @@ export function GuiaDelTraslado({
     transportistas: paraHoja.transportistas,
     vehiculos: paraHoja.vehiculos,
     conductores: paraHoja.conductores,
+    papel: { empresa: paraHoja.empresa, fiscales: paraHoja.fiscales },
     alCambiar: refrescarYAvisar,
     onClose: () => setHoja(null),
   };

@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.nuevo",
   "ruta": "/inventario/traslados/nuevo",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 55,
+  "total": 49,
   "controles": {
     "app/(app)/inventario/traslados/nuevo/page.tsx": [
       "Volver «(sin nombre)»"
@@ -35,18 +35,11 @@
       "CampoSelect «{i === 0 ? \"Categoría\" : `Categoría ${i + 1}»",
       "button «{`Quitar ${nombre}»",
       "button «Agregar otra categoría»",
-      "CampoSelect «Empresa de transporte»",
-      "button «→() => setAgregando(\"empresa\")»",
-      "CampoSelect «Placa»",
-      "button «→() => setAgregando(\"vehiculo\")»",
-      "CampoSelect «Conductor»",
-      "button «→() => setAgregando(\"conductor\")»",
-      "CampoFecha «{privado ? \"Día en que sale la caja\" : \"Día en que le entregas la caja\"}»",
       "CampoTexto «{guia.etiqueta(\"peso\", \"Peso en kilos\")}»",
       "CampoTexto «{guia.etiqueta(\"bultos\", \"Bultos\")}»",
       "CampoTexto «Nota para la guía (opcional)»",
       "ComboResponsable «{responsable}»",
-      "Volver «→() => setFase(1)»",
+      "Volver «→volver»",
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»",
       "Boton «{guia.frase ?? undefined}» #2",
@@ -60,7 +53,8 @@
       "CampoTexto «Apellidos»"
     ],
     "components/guia-remision/TarjetasOpcion.tsx": [
-      "button «→() => onValor(o.valor)»"
+      "button «→() => onValor(o.valor)»",
+      "button «{agregar.titulo}»"
     ],
     "components/orden-pagina/PrecioDelTallerModal.tsx": [
       "CampoMonto «{guia.etiqueta(\"precio\", \"Precio por prenda\")}»",

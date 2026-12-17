@@ -113,17 +113,61 @@ export async function leerCategoriasParaGuia(supabase: Cliente): Promise<{ categ
   return { categorias: (data as CategoriaParaGuia[] | null) ?? [], error: null };
 }
 
-/** Lo que la hoja necesita para emitir o corregir: lo guardado y, para una guía sin traslado, las sedes y las categorías. */
+/** La empresa que emite (y recibe: es la misma, motivo 04), para el borrador de la guía. */
+export type EmpresaParaGuia = { ruc: string; razon_social: string };
+/** Dónde está cada sede ante SUNAT (su anexo), para el borrador de la guía. */
+export type FiscalDeSede = { ubicacion_id: string; direccion: string | null; ubigeo: string | null; codigo_establecimiento: string | null };
+
+type Leer = (t: string) => {
+  select: (c: string) => PromiseLike<{ data: unknown; error: { message: string } | null }> & {
+    maybeSingle: () => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  };
+};
+
+/** El RUC y la razón social de la empresa y la dirección de cada sede ante SUNAT: lo que el borrador muestra antes de emitir (2026-12-17).
+ *  Sin la lectura, el borrador dice «—» en esos datos: nunca los inventa, y la guía igual sale con lo que tiene la base. */
+export async function leerPapelDeGuia(supabase: Cliente): Promise<{ empresa: EmpresaParaGuia | null; fiscales: FiscalDeSede[]; error: string | null }> {
+  // Los tipos generados todavía no conocen `codigo_establecimiento` (20261215200000): se lee sin ellos, como las RPC de arriba.
+  const leer = supabase.from.bind(supabase) as unknown as Leer;
+  const [e, f] = await Promise.all([
+    leer("configuracion_empresa").select("ruc, razon_social").maybeSingle(),
+    leer("ubicacion_datos_fiscales").select("ubicacion_id, direccion, ubigeo, codigo_establecimiento"),
+  ]);
+  return {
+    empresa: (e.data as EmpresaParaGuia | null) ?? null,
+    fiscales: (f.data as FiscalDeSede[] | null) ?? [],
+    error: e.error?.message ?? f.error?.message ?? null,
+  };
+}
+
+/** Lo que la hoja necesita para emitir o corregir: lo guardado y, para una guía sin traslado, las sedes y las categorías; y, para el borrador,
+ *  la empresa y la dirección de cada sede. */
 export type DatosParaHoja = {
   transportistas: TransportistaOpcion[];
   vehiculos: VehiculoOpcion[];
   conductores: ConductorOpcion[];
   sedes: SedeParaGuia[];
   categorias: CategoriaParaGuia[];
+  empresa: EmpresaParaGuia | null;
+  fiscales: FiscalDeSede[];
 };
 
 /** Todo lo de `DatosParaHoja` de una vez. Una lectura que falla deja su lista vacía: la hoja dice «Agrega…» en vez de caerse. */
 export async function leerDatosParaHoja(supabase: Cliente): Promise<DatosParaHoja> {
-  const [t, vc, s, c] = await Promise.all([leerTransportistas(supabase), leerVehiculosYConductores(supabase), leerSedesParaGuia(supabase), leerCategoriasParaGuia(supabase)]);
-  return { transportistas: t.transportistas, vehiculos: vc.vehiculos, conductores: vc.conductores, sedes: s.sedes, categorias: c.categorias };
+  const [t, vc, s, c, p] = await Promise.all([
+    leerTransportistas(supabase),
+    leerVehiculosYConductores(supabase),
+    leerSedesParaGuia(supabase),
+    leerCategoriasParaGuia(supabase),
+    leerPapelDeGuia(supabase),
+  ]);
+  return {
+    transportistas: t.transportistas,
+    vehiculos: vc.vehiculos,
+    conductores: vc.conductores,
+    sedes: s.sedes,
+    categorias: c.categorias,
+    empresa: p.empresa,
+    fiscales: p.fiscales,
+  };
 }

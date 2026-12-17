@@ -117,3 +117,20 @@ serie T003 en 2.
 
 **Falta.** Corregir T003-1 desde el ERP cuando se publique esta rama (saldrá como T003-2). Confirmar que la P1C358 es de verdad M1 (auto) y no N1
 (camioneta de carga): si es N1, se marca como «Vehículo de carga» y la guía lleva placa y conductor.
+
+## Actualización 2026-12-17 (b): la hoja por pasos, con tarjetas y un borrador antes de emitir
+
+Felipe, mirando «Cómo viaja»: «Es otro vehículo» y «Es otra persona» no se notaban y gastaban su propio renglón; pidió todo en la misma línea, sin
+«Así sale la guía» al costado («le damos más espacio al contenido»), con íconos como «Cómo viaja», y **un borrador de la guía antes de emitir,
+como hace SUNAT**. Queda así (`HojaEmitirGuia.tsx`):
+
+- **Pasos:** sin traslado, «Qué va» → «Cómo viaja» → «Revisa la guía»; de un traslado (o al corregir), «Cómo viaja» → «Revisa la guía». La hoja usa
+  todo su ancho.
+- **Tarjetas con ícono** (`TarjetasOpcion`) para la empresa de transporte, el vehículo (auto o moto, o de carga) y quién maneja, con la tarjeta
+  punteada «+ Otro…» en la misma fila, que abre el alta. El día es «Hoy» o «Mañana» (lo único que SUNAT acepta), con el peso y los bultos al lado.
+- **«Revisa la guía»** (`BorradorDeGuia`, lógica pura en `lib/guias-remision-borrador.ts`): el papel con lo que va a SUNAT. Lleva quién la emite
+  y la recibe (la misma empresa), el motivo y las fechas. Lleva también las dos sedes con su anexo, dirección y ubigeo, cómo viaja (en un auto o una
+  moto dice que no van placa ni conductor, igual que `payloadGuiaDe`) y lo que lleva. Ahí se elige quién la emite, sobre «No se puede deshacer», y
+  recién ahí se emite. La empresa y las direcciones las lee `leerPapelDeGuia` (`configuracion_empresa`, `ubicacion_datos_fiscales`): sin ellas, el
+  borrador dice «—» y la guía igual sale con lo que tiene la base.
+- `AsiSaleLaGuia.tsx` se borró.
