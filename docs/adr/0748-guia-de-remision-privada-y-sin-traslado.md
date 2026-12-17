@@ -111,5 +111,9 @@ reenvía), `guias-remision-reglas.test.ts`, y `pnpm pruebas:guia-de-remision-tra
 números). En el navegador, con el Lucode falso que ahora rechaza lo que SUNAT rechaza: T001-7009 en auto o moto salió aceptada y se descargó su PDF; T001-7010, rechazada, se corrigió
 y salió como T001-7011 con «Reemplaza a T001-7010».
 
-**Falta.** Pegar `20261217201000` en producción y, recién entonces, corregir T003-1 desde el ERP (saldrá como T003-2). Confirmar que la P1C358 es de verdad M1 (auto) y no N1
+**Pegada el 2026-12-17** (con el OK de Felipe), en sus dos partes con `execute_sql`: `reservar_guia_remision` con huella `19edf7c481`, igual que en local; la columna
+`rechazos` (`jsonb`, no nula, `'[]'`) y su `check`; `anon` no la ejecuta; `reservar_guia_traslado` sin cambios (`d40d701afe`). T003-1 quedó intacta (rechazada, `rechazos` vacío) y la
+serie T003 en 2.
+
+**Falta.** Corregir T003-1 desde el ERP cuando se publique esta rama (saldrá como T003-2). Confirmar que la P1C358 es de verdad M1 (auto) y no N1
 (camioneta de carga): si es N1, se marca como «Vehículo de carga» y la guía lleva placa y conductor.
