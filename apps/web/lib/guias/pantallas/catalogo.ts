@@ -650,6 +650,14 @@ export const GUIA_EDITAR_PRODUCTO: Guia = {
       texto: "La foto grande del color elegido. Toca un círculo de color para verlo; «+ Agregar foto» sube la que le falta. Los círculos punteados son colores sin foto.",
     },
     {
+      id: "foto-catalogo-ia",
+      ancla: "editar.foto-catalogo-ia",
+      // Sin la llave de la IA en el servidor no se dibuja.
+      opcional: true,
+      titulo: "Catálogo con IA, aquí mismo",
+      texto: "Es la misma opción de «Fotos»: enciéndela antes de elegir la foto y saldrá como foto de catálogo.",
+    },
+    {
       id: "stock-talla",
       ancla: "editar.stock-talla",
       opcional: true,

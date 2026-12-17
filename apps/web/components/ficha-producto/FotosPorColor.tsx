@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ImagenDePrenda } from "@/components/ui/ImagenDePrenda";
-import { Camera, Sparkles } from "lucide-react";
+import { Camera } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { Desplegable, HiloEnEspera, Interruptor, type Opcion } from "@/components/ui/campos";
+import { Desplegable, HiloEnEspera, type Opcion } from "@/components/ui/campos";
+import { InterruptorCatalogoIA } from "@/components/alta-producto/FotosDeColores";
 import { Chip } from "@/components/ui/Chip";
 import { esFotoIA } from "@/lib/foto-catalogo-reglas";
 import type { CatalogoIA } from "./useCatalogoIA";
@@ -121,16 +122,7 @@ export function FotosPorColor({
         accion={
           catalogo.disponible ? (
             <span data-guia="editar.catalogo-ia-interruptor">
-              <Interruptor
-                activo={catalogo.encendido}
-                onActivo={catalogo.cambiarEncendido}
-                etiqueta={
-                  <span className="inline-flex items-center gap-1.5 font-medium text-tinta">
-                    <Sparkles aria-hidden className="h-3.5 w-3.5" />
-                    Catálogo con IA
-                  </span>
-                }
-              />
+              <InterruptorCatalogoIA catalogo={catalogo} />
             </span>
           ) : undefined
         }
