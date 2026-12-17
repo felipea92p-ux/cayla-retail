@@ -17,3 +17,4 @@ el movimiento y el texto los trae la pieza, ya usada en la misma ficha), y la ve
 | Aire | 12 px arriba y 14 a los lados, como los puntos de color; sin colores, 14 abajo (probado quitando los puntos) |
 | Estados | sin hallazgos en la fila (apagados, cargando, errores, etiquetas, selección) |
 | Consola | sin errores |
+| Modo oscuro (`tema:auditar`, cuenta admin, 1440) | 0 hallazgos solo en oscuro; 1 heredado del claro |
