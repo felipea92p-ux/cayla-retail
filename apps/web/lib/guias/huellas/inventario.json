@@ -2,7 +2,7 @@
   "guia": "inventario",
   "ruta": "/inventario",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 211,
+  "total": 212,
   "controles": {
     "app/(app)/inventario/page.tsx": [
       "BotonVer «{avisoBarrido.boton}»"
@@ -199,6 +199,9 @@
       "Boton «{problema || control.faltaDueno ? (guia.frase ?? undefined) : undefined}»",
       "Boton «Más tarde»",
       "BotonImprimir «Imprimir»"
+    ],
+    "components/existencias/AvisoEntroPorEnvio.tsx": [
+      "Link «{e.texto}»"
     ],
     "components/existencias/AvisosExistencias.tsx": [
       "BotonVer «Hacer el barrido»"
