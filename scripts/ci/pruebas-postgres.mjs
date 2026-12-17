@@ -2245,6 +2245,11 @@ export const PRUEBAS = [
   // una tanda sin costo no escribe fila y una con dos tallas escribe una por talla; deshacer dos veces no repite. ROLLBACK.
   "pruebas:costo-deshacer-salida",
 
+  // «Ajustar stock» avisa cuando la prenda entró por una tanda vigente de un envío abierto de la sede (ENV-000049: 31 vestidos en vez de
+  // 18): la corregida, el envío cerrado y la otra sede no salen; `se_deshace` coincide con lo que responde `corregir_salida` (ya bajó,
+  // apartada o dañada: falso); quien no opera la sede no lee nada y sin «Recibir» se avisa sin ofrecer abrirlo. ROLLBACK.
+  "pruebas:envios-abiertos-de-las-prendas",
+
   // El costo que se escribe al crear una prenda en Recibir queda en el envío, no en el navegador (ADR-0737): quien solo recibe lo anota en
   // `costos_prendas` sin tocar lo contado, su versión, el stock ni la ficha, y deja su fila en la actividad sin el monto; «Llevar al stock» sin
   // costo entra a ese costo; fuera de rango, la línea o la prenda ajena, el envío anulado, otra sede, sin módulo ni responsable, nada escrito. ROLLBACK.
