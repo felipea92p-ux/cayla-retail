@@ -1,5 +1,6 @@
 "use client";
 
+import { PackagePlus } from "lucide-react";
 import { useState } from "react";
 import { PedirAOtraSedeModal } from "@/components/PedirAOtraSedeModal";
 import { Boton } from "@/components/ui/campos";
@@ -12,8 +13,12 @@ export function BotonPedirAOtraSede({ ubicacionId, sedes }: { ubicacionId: strin
   if (sedes.length === 0) return null;
   return (
     <>
-      <Boton type="button" data-guia="traslados.pedir" aria-haspopup="dialog" onClick={() => setAbierto(true)}>
-        Pedir a otra sede
+      {/* En el celular, solo el ícono (44 px), como «Nuevo traslado» y «Devolver al Taller»: los botones de la cabecera caben en una fila. */}
+      <Boton type="button" data-guia="traslados.pedir" aria-haspopup="dialog" onClick={() => setAbierto(true)} title="Pedir a otra sede" className="max-sm:min-w-11 max-sm:!px-3">
+        <span className="flex items-center gap-1.5">
+          <PackagePlus aria-hidden className="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4" />
+          <span className="max-sm:sr-only">Pedir a otra sede</span>
+        </span>
       </Boton>
       <PedirAOtraSedeModal ubicacionId={ubicacionId} sedesParaElegir={sedes} abierto={abierto} onCerrar={() => setAbierto(false)} />
     </>

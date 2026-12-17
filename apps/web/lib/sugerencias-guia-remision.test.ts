@@ -19,3 +19,29 @@ describe("sugerenciasDeGuia", () => {
     expect(sugerenciasDeGuia({ ...base, transportistas: [] })).toMatchObject({ fechaEntrega: "2026-12-15", pesoKg: 3, bultos: 1 });
   });
 });
+
+describe("cómo viaja la caja (ADR-0748): sigue a las sedes elegidas", () => {
+  const base = { prendas: 10, hoy: "2026-12-16", transportistas: [{ ruc: "20498189637", predeterminado: true }] };
+  const auto = [{ placa: "ABC123" }];
+  it("misma provincia y un vehículo guardado: vehículo propio", () => {
+    expect(sugerenciasDeGuia({ ...base, vehiculos: auto, ubigeoOrigen: "150115", ubigeoDestino: "150122" }).modalidad).toBe("02");
+  });
+  it("otra provincia: empresa de transporte", () => {
+    expect(sugerenciasDeGuia({ ...base, vehiculos: auto, ubigeoOrigen: "150115", ubigeoDestino: "130101" }).modalidad).toBe("01");
+  });
+  it("sin vehículo guardado: empresa de transporte, aunque sea la misma ciudad", () => {
+    expect(sugerenciasDeGuia({ ...base, ubigeoOrigen: "150115", ubigeoDestino: "150122" }).modalidad).toBe("01");
+  });
+  it("sin sedes elegidas: empresa de transporte; y sigue A → B → A", () => {
+    expect(sugerenciasDeGuia({ ...base, vehiculos: auto }).modalidad).toBe("01");
+    const a = sugerenciasDeGuia({ ...base, vehiculos: auto, ubigeoOrigen: "150115", ubigeoDestino: "150122" }).modalidad;
+    const b = sugerenciasDeGuia({ ...base, vehiculos: auto, ubigeoOrigen: "150115", ubigeoDestino: "040101" }).modalidad;
+    expect([a, b, sugerenciasDeGuia({ ...base, vehiculos: auto, ubigeoOrigen: "150115", ubigeoDestino: "150122" }).modalidad]).toEqual(["02", "01", "02"]);
+  });
+  it("con un solo vehículo y un solo conductor, esos; con varios, no adivina", () => {
+    const uno = sugerenciasDeGuia({ ...base, vehiculos: auto, conductores: [{ numero_documento: "47101979" }] });
+    expect([uno.placa, uno.conductorDocumento]).toEqual(["ABC123", "47101979"]);
+    const varios = sugerenciasDeGuia({ ...base, vehiculos: [...auto, { placa: "XYZ789" }], conductores: [{ numero_documento: "1" }, { numero_documento: "2" }] });
+    expect([varios.placa, varios.conductorDocumento]).toEqual(["", ""]);
+  });
+});

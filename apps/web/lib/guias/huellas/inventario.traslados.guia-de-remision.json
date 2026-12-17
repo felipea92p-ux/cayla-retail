@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.guia-de-remision",
   "ruta": "/inventario/traslados/guia-de-remision/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 23,
+  "total": 38,
   "controles": {
     "app/(app)/inventario/traslados/guia-de-remision/[id]/page.tsx": [
       "Volver «{rutaDelPaseDeTraslado(traslado.id)}»"
@@ -22,18 +22,35 @@
       "a «Constancia de SUNAT»"
     ],
     "components/guia-remision/HojaEmitirGuia.tsx": [
-      "CampoSelect «{guia.etiqueta(\"transportista\", \"Quién transporta la caja\")}»",
-      "button «→() => setAgregando(true)»",
-      "CampoTexto «RUC de la empresa de transporte»",
-      "Boton «Guardar empresa»",
-      "Boton «Cancelar»",
-      "CampoFecha «{guia.etiqueta(\"fecha\", \"Cuándo le entregas la caja\")}»",
+      "CampoSelect «{i === 0 ? \"Categoría\" : `Categoría ${i + 1}»",
+      "button «{`Quitar ${nombre}»",
+      "button «Agregar otra categoría»",
+      "CampoSelect «Empresa de transporte»",
+      "button «→() => setAgregando(\"empresa\")»",
+      "CampoSelect «Placa»",
+      "button «→() => setAgregando(\"vehiculo\")»",
+      "CampoSelect «Conductor»",
+      "button «→() => setAgregando(\"conductor\")»",
+      "CampoFecha «{privado ? \"Día en que sale la caja\" : \"Día en que le entregas la caja\"}»",
       "CampoTexto «{guia.etiqueta(\"peso\", \"Peso en kilos\")}»",
       "CampoTexto «{guia.etiqueta(\"bultos\", \"Bultos\")}»",
       "CampoTexto «Nota para la guía (opcional)»",
       "ComboResponsable «{responsable}»",
+      "Volver «→() => setFase(1)»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? undefined}»",
+      "Boton «{guia.frase ?? undefined}» #2",
+      "Boton «{texto}»",
       "Boton «Cancelar» #2",
-      "Boton «{guia.frase ?? undefined}»"
+      "CampoTexto «RUC de la empresa de transporte»",
+      "CampoTexto «Placa»",
+      "CampoTexto «DNI de quien maneja»",
+      "CampoTexto «Licencia de conducir»",
+      "CampoTexto «Nombres»",
+      "CampoTexto «Apellidos»"
+    ],
+    "components/guia-remision/TarjetasOpcion.tsx": [
+      "button «→() => onValor(o.valor)»"
     ]
   }
 }

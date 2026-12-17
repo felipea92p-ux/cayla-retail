@@ -2,18 +2,20 @@
 import { consultarGuiaLucode, emitirGuiaLucode, fechaDeLima, type ResultadoLucode } from "./lucode";
 import { capturarError } from "./errores";
 import { esYaEmitido } from "./ya-emitido-reglas";
-import { leerGuiaDelTraslado, rpcLibre, type Cliente, type ErrorRpc } from "./guias-remision-lecturas";
+import { leerGuia, leerGuiaDelTraslado, rpcLibre, type Cliente, type ErrorRpc } from "./guias-remision-lecturas";
 import {
   datosDeGuiaParaLucode,
   datosQueNoSalieron,
   errorDeEmisionDeGuia,
   errorDeNotaDeGuia,
   errorDeReenvioDeGuia,
+  fechaDelTraslado,
   guiaEsDeOtroDia,
   limpiarNotaDeGuia,
   numeroDeGuia,
   type EstadoGuia,
   type GuiaRemision,
+  type Modalidad,
 } from "./guias-remision-reglas";
 
 // Reservar y transmitir la guía de remisión de un traslado (ADR-0745). Solo servidor: llama a Lucode con el token. Lo usa
@@ -28,20 +30,32 @@ import {
 //            un envío que se creyó perdido, se guarda lo que diga SUNAT y no se toca su fecha.
 //   ASUME:   `supabase` trae la sesión de quien pide (la base decide si puede: solo la sede que envía y los líderes); `servidor` es la
 //            llave de servicio, creada por quien llama ANTES de transmitir, para no mandar a SUNAT lo que después no se pueda guardar.
-//   NO HACE: no frena ni cambia el traslado; no anula guías (se emite otra, BACKLOG); no maneja vehículo propio.
+//            Desde ADR-0748 también la guía sin traslado (categorías y cantidades, sin tocar el stock) y el transporte privado.
+//   NO HACE: no frena ni cambia el traslado; no anula guías (se emite otra, BACKLOG).
 //
 export type { Cliente } from "./guias-remision-lecturas";
 export type Respuesta = { status: number; body: Record<string, unknown> };
 
-/** Lo que pide la hoja para emitir una guía nueva. */
+/** Lo que pide la hoja para emitir (o corregir) una guía. Con `transferenciaId`, la de un traslado; con `guiaId`, corrige una ya guardada;
+ *  sin ninguno, una guía nueva sin traslado entre `origenId` y `destinoId`, con sus `lineas` por categoría (ADR-0748). */
 export type PedidoDeGuia = {
-  transferenciaId: string;
-  transportistaRuc: string;
-  /** `AAAA-MM-DD`. */
+  transferenciaId?: string | null;
+  guiaId?: string | null;
+  origenId?: string | null;
+  destinoId?: string | null;
+  lineas?: { categoriaId: string; cantidad: number }[] | null;
+  /** Sin dato, público (lo de ADR-0745). */
+  modalidad?: Modalidad;
+  transportistaRuc?: string;
+  placa?: string;
+  conductorDocumento?: string;
+  /** `AAAA-MM-DD`: la entrega al transportista (público) o la salida (privado). */
   fechaEntrega: string;
   pesoKg: number;
   bultos: number;
   observaciones?: string | null;
+  /** La clave con que la hoja pidió una guía sin traslado: la misma clave dos veces es la misma guía (doble clic, reintento). */
+  clave?: string | null;
 };
 
 /** Un error de la base como respuesta: sus textos ya están en palabras de tienda. 42501 es «no puedes»; lo demás, un pedido que no se pudo atender. */
@@ -50,14 +64,18 @@ function errorDeBase(e: NonNullable<ErrorRpc>): Respuesta {
   return { status, body: { error: e.message, pista: e.hint ?? null } };
 }
 
-/** Reserva la guía del traslado (o la corrige, si todavía no salió a SUNAT) y la transmite. */
-export async function emitirGuiaDelTraslado(supabase: Cliente, servidor: Cliente, pedido: PedidoDeGuia): Promise<Respuesta> {
+/** Reserva la guía (o la corrige, si todavía no salió a SUNAT) y la transmite. */
+export async function emitirGuia(supabase: Cliente, servidor: Cliente, pedido: PedidoDeGuia): Promise<Respuesta> {
+  const modalidad: Modalidad = pedido.modalidad ?? "01";
   const invalido = errorDeEmisionDeGuia({
+    modalidad,
     fechaEntrega: pedido.fechaEntrega,
     hoy: fechaDeLima(),
     pesoKg: pedido.pesoKg,
     bultos: pedido.bultos,
     rucTransportista: pedido.transportistaRuc,
+    placa: pedido.placa,
+    conductorDocumento: pedido.conductorDocumento,
   });
   if (invalido) return { status: 400, body: { error: invalido } };
   // La nota se limpia ANTES de la base: un carácter nulo o una nota larga no deben llegar como texto crudo de Postgres, y los de control
@@ -67,7 +85,11 @@ export async function emitirGuiaDelTraslado(supabase: Cliente, servidor: Cliente
   if (notaMala) return { status: 400, body: { error: notaMala } };
 
   // Un envío anterior que el ERP dio por perdido pudo llegar: se pregunta ANTES de corregir, para no escribir encima de lo que SUNAT ya tiene.
-  const antes = await leerGuiaDelTraslado(supabase, pedido.transferenciaId);
+  const antes = pedido.guiaId
+    ? await leerGuia(supabase, pedido.guiaId)
+    : pedido.transferenciaId
+      ? await leerGuiaDelTraslado(supabase, pedido.transferenciaId)
+      : { guia: null, error: null };
   if (antes.guia?.estado === "pendiente" && antes.guia.intentos_transmision > 0) {
     const enLucode = await consultarGuiaLucode(antes.guia.serie, antes.guia.numero);
     if (enLucode.ok) {
@@ -76,22 +98,31 @@ export async function emitirGuiaDelTraslado(supabase: Cliente, servidor: Cliente
     }
   }
 
+  const privado = modalidad === "02";
   const { data, error } = await reservar(supabase, {
-    p_transferencia_id: pedido.transferenciaId,
-    p_transportista_ruc: pedido.transportistaRuc,
-    p_fecha_entrega: pedido.fechaEntrega,
+    p_transferencia_id: pedido.transferenciaId ?? null,
+    p_guia_id: pedido.guiaId ?? null,
+    p_ubicacion_origen_id: pedido.origenId ?? null,
+    p_ubicacion_destino_id: pedido.destinoId ?? null,
+    p_lineas: pedido.lineas ? pedido.lineas.map((l) => ({ categoria_id: l.categoriaId, cantidad: l.cantidad })) : null,
+    p_modalidad: modalidad,
+    p_transportista_ruc: privado ? null : (pedido.transportistaRuc ?? null),
+    p_placa: privado ? (pedido.placa ?? null) : null,
+    p_conductor_documento: privado ? (pedido.conductorDocumento ?? null) : null,
+    p_fecha: pedido.fechaEntrega,
     p_peso_bruto: pedido.pesoKg,
     p_bultos: pedido.bultos,
     p_observaciones: observaciones,
+    p_clave: pedido.clave ?? null,
   });
   if (error) return errorDeBase(error);
   if (typeof data !== "string") return { status: 500, body: { error: "La base no devolvió la guía que reservó." } };
 
   // Si la guía YA había salido (otra persona la emitió antes, o en otra pestaña), la base la devolvió tal como estaba: los datos de ESTE
   // pedido no se aplicaron, y quien lo hizo debe saberlo (si no, cree que declaró un peso que el papel legal no dice).
-  const previa = await leerGuiaDelTraslado(supabase, pedido.transferenciaId);
-  const salioCon = previa.guia ? datosQueNoSalieron(previa.guia, pedido) : null;
-  const r = await transmitirGuiaDelTraslado(supabase, servidor, pedido.transferenciaId);
+  const previa = await leerGuia(supabase, data);
+  const salioCon = previa.guia ? datosQueNoSalieron(previa.guia, { ...pedido, modalidad }) : null;
+  const r = await transmitirGuia(supabase, servidor, data);
   return salioCon && r.status === 200 ? { ...r, body: { ...r.body, salioCon } } : r;
 }
 
@@ -102,9 +133,19 @@ export function estadoDeGuiaSegunLucode(estado: "ACEPTADO" | "PENDIENTE" | "RECH
 
 /** Transmite (o, si ya está en Lucode, consulta) la guía de un traslado. */
 export async function transmitirGuiaDelTraslado(supabase: Cliente, servidor: Cliente, transferenciaId: string): Promise<Respuesta> {
-  let { guia, error } = await leerGuiaDelTraslado(supabase, transferenciaId);
+  const { guia, error } = await leerGuiaDelTraslado(supabase, transferenciaId);
   if (error) return { status: 503, body: { error: "No se pudo leer la guía del traslado. Reintenta." } };
   if (!guia) return { status: 404, body: { error: "Este traslado todavía no tiene guía, o no tienes permiso para verla" } };
+  return transmitirGuia(supabase, servidor, guia.id, guia);
+}
+
+/** Transmite (o, si ya está en Lucode, consulta) una guía por su id, con traslado o sin él. */
+export async function transmitirGuia(supabase: Cliente, servidor: Cliente, guiaId: string, leida?: GuiaRemision): Promise<Respuesta> {
+  let guia: GuiaRemision | null = leida ?? null;
+  let error: string | null = null;
+  if (!guia) ({ guia, error } = await leerGuia(supabase, guiaId));
+  if (error) return { status: 503, body: { error: "No se pudo leer la guía. Reintenta." } };
+  if (!guia) return { status: 404, body: { error: "No encontramos esa guía, o no tienes permiso para verla" } };
 
   if (guiaEsDeOtroDia(guia, fechaDeLima())) {
     // Si el envío que se creyó perdido sí llegó, se guarda lo que diga SUNAT: esa guía ya tiene su fecha y no se toca.
@@ -117,17 +158,21 @@ export async function transmitirGuiaDelTraslado(supabase: Cliente, servidor: Cli
     const vieja = errorDeReenvioDeGuia(guia, fechaDeLima());
     if (vieja) return { status: 409, body: { error: vieja } };
     // La misma corrección que hace «Corregir y reenviar», con los datos que ya tiene: la base le pone la fecha de hoy.
+    // Sin líneas: la base conserva las que tenía (las del traslado, o las categorías de una guía sin traslado).
     const refechada = await reservar(supabase, {
-      p_transferencia_id: transferenciaId,
+      p_guia_id: guia.id,
+      p_modalidad: guia.modalidad_transporte ?? "01",
       p_transportista_ruc: guia.transportista_ruc,
-      p_fecha_entrega: guia.fecha_entrega_transportista,
+      p_placa: guia.vehiculo?.placa ?? null,
+      p_conductor_documento: guia.conductor?.numero_documento ?? null,
+      p_fecha: fechaDelTraslado(guia),
       p_peso_bruto: Number(guia.peso_bruto_total),
       p_bultos: guia.numero_bultos,
       p_observaciones: guia.observaciones,
     });
     if (refechada.error) return errorDeBase(refechada.error);
-    ({ guia, error } = await leerGuiaDelTraslado(supabase, transferenciaId));
-    if (error || !guia) return { status: 503, body: { error: "No se pudo leer la guía del traslado. Reintenta." } };
+    ({ guia, error } = await leerGuia(supabase, guia.id));
+    if (error || !guia) return { status: 503, body: { error: "No se pudo leer la guía. Reintenta." } };
   }
 
   if (guia.estado === "aceptado") {
@@ -148,7 +193,7 @@ export async function transmitirGuiaDelTraslado(supabase: Cliente, servidor: Cli
 }
 
 function reservar(supabase: Cliente, datos: Record<string, unknown>) {
-  return rpcLibre(supabase)("reservar_guia_traslado", datos);
+  return rpcLibre(supabase)("reservar_guia_remision", datos);
 }
 
 /** Un problema de red, de credenciales o un «JSON mal armado» de Lucode no es un rechazo de SUNAT: la guía sigue como estaba, con el intento
@@ -191,6 +236,7 @@ async function guardarResultado(servidor: Cliente, guia: GuiaRemision, resultado
   return {
     status: 200,
     body: cuerpoDe(nuevoEstado, resultado.entorno, {
+      id: guia.id,
       serie: guia.serie,
       numero: guia.numero,
       xml_url: resultado.xmlUrl,
@@ -204,10 +250,11 @@ async function guardarResultado(servidor: Cliente, guia: GuiaRemision, resultado
 function cuerpoDe(
   estado: EstadoGuia,
   entorno: string | null,
-  g: { serie: string; numero: number; xml_url: string | null; cdr_url: string | null; pdf_url: string | null; motivo_rechazo: string | null },
+  g: { id: string; serie: string; numero: number; xml_url: string | null; cdr_url: string | null; pdf_url: string | null; motivo_rechazo: string | null },
   yaAceptada = false,
 ): Record<string, unknown> {
   return {
+    guiaId: g.id,
     estado,
     entorno,
     numero: numeroDeGuia(g),

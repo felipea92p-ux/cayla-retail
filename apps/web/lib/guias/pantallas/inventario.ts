@@ -1317,11 +1317,18 @@ export const GUIA_TRASLADOS: Guia = {
       texto: "Lo que te llegó del Taller y no se vende vuelve por aquí, hasta 90 días desde que llegó. Al Taller no se le manda una caja común.",
     },
     {
+      id: "guia-remision",
+      ancla: "traslados.guia-remision",
+      opcional: true,
+      titulo: "Guías de remisión",
+      texto: "Todas las guías emitidas, con traslado o sin él. Adentro está «Nueva guía de remisión», para lo que sale sin registrarse como traslado.",
+    },
+    {
       id: "sin-guia",
       ancla: "traslados.sin-guia",
       opcional: true,
       titulo: "Cajas sin guía de remisión",
-      texto: "Si una caja salió sin su guía de SUNAT, aquí te lo recuerda con el número de la caja. Tocas «Emitir» y llegas a su guía.",
+      texto: "Si una caja salió sin su guía de SUNAT, aquí te lo recuerda en una línea. Tocas «Emitir» y llegas a su guía.",
     },
     {
       id: "dia",
@@ -2784,6 +2791,34 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       texto: "Queda anotada quien la emite. En una terminal compartida, eliges quién eres.",
     },
     {
+      id: "como",
+      ancla: "guia-remision.como",
+      opcional: true,
+      titulo: "Cómo viaja la caja",
+      texto: "Con una empresa de transporte (Marvisur u otra) o en un vehículo propio. Entre sedes de la misma ciudad se propone el vehículo propio.",
+    },
+    {
+      id: "vehiculo",
+      ancla: "guia-remision.vehiculo",
+      opcional: true,
+      titulo: "En qué vehículo",
+      texto: "Si va en vehículo propio, SUNAT pide su placa y si es un auto o una moto. La primera vez lo agregas; después lo eliges.",
+    },
+    {
+      id: "conductor",
+      ancla: "guia-remision.conductor",
+      opcional: true,
+      titulo: "Quién maneja",
+      texto: "Su DNI y su licencia de conducir. Con el DNI, SUNAT trae el nombre. Queda guardado para la próxima.",
+    },
+    {
+      id: "asi-sale",
+      ancla: "guia-remision.asi-sale",
+      opcional: true,
+      titulo: "Así sale la guía",
+      texto: "El papel tal como va a SUNAT, que se llena mientras escribes. En el celular está arriba, plegado: tócalo para verlo.",
+    },
+    {
       id: "cierre-hoja",
       ancla: "guia-remision.emitir",
       opcional: true,
@@ -2796,6 +2831,73 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       preparar: [{ tipo: "escape", }],
       titulo: "¡Listo!",
       texto: "Imprime el PDF, pégalo en la caja y entrégala al transportista. La sede que recibe la cuenta como siempre.",
+    },
+  ],
+};
+
+// Las guías de remisión (ADR-0748): la lista de las emitidas y la hoja de una guía sin traslado (lo que el Taller manda sin registrar).
+// La demo abre la hoja, muestra qué va y la cierra sin emitir.
+export const GUIA_GUIAS_DE_REMISION: Guia = {
+  id: "inventario.traslados.guias",
+  ruta: "/inventario/traslados/guias",
+  titulo: "Guías de remisión",
+  resumen: "Las guías emitidas y la guía de lo que sale sin traslado.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Las guías de SUNAT",
+      texto: "Aquí están las guías de remisión de tus sedes: las de los traslados y las que se emiten sin traslado. Es una demo: no se emite nada.",
+    },
+    {
+      id: "lista",
+      ancla: "guias.lista",
+      opcional: true,
+      titulo: "Las guías emitidas",
+      texto: "Cada una con su número, de qué sede a cuál y qué dijo SUNAT. Tócala para imprimirla, corregirla o preguntarle a SUNAT cómo va.",
+    },
+    {
+      id: "emitir",
+      ancla: "guias.emitir",
+      titulo: "Nueva guía de remisión",
+      texto: "Para lo que el Taller manda sin registrarlo como traslado. No mueve el stock: solo emite el papel. Te la abrimos.",
+    },
+    {
+      id: "origen",
+      ancla: "guia-remision.origen",
+      opcional: true,
+      requiere: ["guias.emitir"],
+      preparar: [{ tipo: "clic", ancla: "guias.emitir" }],
+      titulo: "De dónde sale",
+      texto: "La sede que envía la caja: su serie le pone el número a la guía.",
+    },
+    {
+      id: "destino",
+      ancla: "guia-remision.destino",
+      opcional: true,
+      titulo: "A dónde llega",
+      texto: "La sede que la recibe. Solo sedes de CAYLA: es un traslado entre establecimientos de la misma empresa.",
+    },
+    {
+      id: "lineas",
+      ancla: "guia-remision.lineas",
+      opcional: true,
+      titulo: "Qué va",
+      texto: "La categoría y cuántas prendas: SUNAT no pide el modelo. Si van varias, agregas otra categoría.",
+    },
+    {
+      id: "siguiente",
+      ancla: "guia-remision.emitir",
+      opcional: true,
+      titulo: "Después, cómo viaja",
+      texto: "Con «Siguiente» eliges cómo viaja la caja, el día, el peso y los bultos, y la emites. En la demo cerramos la hoja sin emitir.",
+    },
+    {
+      id: "fin",
+      ancla: null,
+      preparar: [{ tipo: "escape" }],
+      titulo: "¡Listo!",
+      texto: "Entrega la caja recién cuando su guía diga «Aceptada por SUNAT». Para repasarlo: Mi perfil ▸ Demo ▸ Guías de remisión.",
     },
   ],
 };

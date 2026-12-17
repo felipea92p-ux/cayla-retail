@@ -9,30 +9,51 @@ import { ParDato, Pares } from "@/components/ui/ParDato";
 import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { avisar } from "@/components/ui/Avisos";
 import { ConfirmarTransmision } from "@/components/ConfirmarTransmision";
-import { HojaEmitirGuia } from "@/components/guia-remision/HojaEmitirGuia";
+import { HojaEmitirGuia, type ContextoDeHoja } from "@/components/guia-remision/HojaEmitirGuia";
 import { useRefrescarYAvisar } from "@/lib/useRefrescarYAvisar";
-import { diaDicho, fechaMaximaDeEntrega, numeroDeGuia, prendasDeLaGuia, puedeConsultarGuia, puedeReintentarGuia, textoEstadoGuia, type EstadoGuia, type GuiaRemision } from "@/lib/guias-remision-reglas";
-import type { TransportistaOpcion } from "@/lib/guias-remision-lecturas";
+import {
+  diaDicho,
+  fechaDelTraslado,
+  fechaMaximaDeEntrega,
+  nombreDelConductor,
+  numeroDeGuia,
+  prendasDeLaGuia,
+  puedeConsultarGuia,
+  puedeReintentarGuia,
+  textoEstadoGuia,
+  type EstadoGuia,
+  type GuiaRemision,
+} from "@/lib/guias-remision-reglas";
+import type { DatosParaHoja } from "@/lib/guias-remision-lecturas";
 
-// La guía de remisión de UN traslado (ADR-0745), vista desde la sede que envía (o un líder). Sin guía, ofrece emitirla; con guía, dice en qué
-// va —qué respondió SUNAT, qué falta— y deja reenviarla, corregirla o preguntarle a SUNAT cómo va. Nada de esto frena el traslado: la caja
-// ya salió, la guía es el papel que viaja con ella.
+// UNA guía de remisión (ADR-0745), vista desde la sede que envía (o un líder): la de un traslado o una sin traslado (ADR-0748). Sin guía (un
+// traslado que todavía no la tiene), ofrece emitirla; con guía, dice en qué va —qué respondió SUNAT, qué falta— y deja reenviarla, corregirla
+// o preguntarle a SUNAT cómo va. Nada de esto frena el traslado: la caja ya salió, la guía es el papel que viaja con ella.
 
 const TONO: Record<EstadoGuia, TonoChip> = { pendiente: "ambar", enviado: "pizarra", aceptado: "verde", rechazado: "rojo" };
 
-export type TrasladoDeLaGuia = { id: string; numero: number; origen: string; destino: string; prendas: number };
+export type TrasladoDeLaGuia = {
+  id: string;
+  numero: number;
+  origen: string;
+  destino: string;
+  origenId: string;
+  destinoId: string;
+  prendas: number;
+};
 
 export function GuiaDelTraslado({
   traslado,
   guia,
-  transportistas,
+  paraHoja,
   hoy,
   puedeEmitir,
   errorDeLectura,
 }: {
-  traslado: TrasladoDeLaGuia;
+  /** El traslado del que sale la guía; null en una guía sin traslado. */
+  traslado: TrasladoDeLaGuia | null;
   guia: GuiaRemision | null;
-  transportistas: TransportistaOpcion[];
+  paraHoja: DatosParaHoja;
   hoy: string;
   /** La sede que envía o un líder: quien puede pedirla. La base decide de verdad; esto solo evita ofrecer lo que va a fallar. */
   puedeEmitir: boolean;
@@ -51,7 +72,7 @@ export function GuiaDelTraslado({
       respuesta = await fetch("/api/lucode/guia", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...encabezados },
-        body: JSON.stringify({ transferencia_id: traslado.id }),
+        body: JSON.stringify(guia ? { guia_id: guia.id } : { transferencia_id: traslado?.id }),
       });
     } catch {
       avisar.error("No hay conexión", { detalle: "No se pudo hablar con SUNAT. Intenta de nuevo cuando vuelva." });
@@ -71,6 +92,29 @@ export function GuiaDelTraslado({
     else decir();
   }
 
+  const ubigeoDe = (id: string | undefined) => paraHoja.sedes.find((s) => s.ubicacion_id === id)?.ubigeo ?? null;
+  // La hoja de un traslado sabe de dónde sale y adónde llega; la de una guía sin traslado elige sedes y categorías.
+  const contexto: ContextoDeHoja | null = traslado
+    ? {
+        tipo: "traslado",
+        transferenciaId: traslado.id,
+        numeroTraslado: traslado.numero,
+        prendas: guia ? prendasDeLaGuia(guia.items) : traslado.prendas,
+        origen: { id: traslado.origenId, nombre: traslado.origen, ubigeo: ubigeoDe(traslado.origenId) },
+        destino: { id: traslado.destinoId, nombre: traslado.destino, ubigeo: ubigeoDe(traslado.destinoId) },
+      }
+    : guia
+      ? { tipo: "suelta", sedes: paraHoja.sedes, categorias: paraHoja.categorias }
+      : null;
+  const hojaComun = {
+    hoy,
+    transportistas: paraHoja.transportistas,
+    vehiculos: paraHoja.vehiculos,
+    conductores: paraHoja.conductores,
+    alCambiar: refrescarYAvisar,
+    onClose: () => setHoja(null),
+  };
+
   if (errorDeLectura) {
     return (
       <Aviso tono="error" titulo="No se pudo leer la guía de este traslado">
@@ -80,6 +124,7 @@ export function GuiaDelTraslado({
   }
 
   if (!guia) {
+    if (!traslado || !contexto) return null;
     return (
       <section className="card-cayla space-y-4 p-5" data-guia="guia-remision.sin-guia" aria-labelledby="guia-sin">
         <div id="guia-sin">
@@ -98,18 +143,7 @@ export function GuiaDelTraslado({
         ) : (
           <p className="text-sm text-secundario">Viaja con la caja que envía.</p>
         )}
-        {hoja && (
-          <HojaEmitirGuia
-            transferenciaId={traslado.id}
-            numeroTraslado={traslado.numero}
-            prendas={traslado.prendas}
-            hoy={hoy}
-            transportistas={transportistas}
-            corrige={false}
-            alCambiar={refrescarYAvisar}
-            onClose={() => setHoja(null)}
-          />
-        )}
+        {hoja && <HojaEmitirGuia contexto={contexto} {...hojaComun} />}
       </section>
     );
   }
@@ -118,7 +152,9 @@ export function GuiaDelTraslado({
   // Solo se imprime lo que SUNAT aceptó (art. 34 de la RS 097-2012: antes de salir hace falta la constancia aceptada); en el ambiente de
   // prueba el papel no vale, así que ahí no es la acción principal.
   const papel = guia.estado === "aceptado" ? guia.pdf_url : null;
-  const entregaVigente = guia.fecha_entrega_transportista >= hoy && guia.fecha_entrega_transportista <= fechaMaximaDeEntrega(hoy);
+  const fechaGuia = fechaDelTraslado(guia) ?? "";
+  const fechaVigente = fechaGuia >= hoy && fechaGuia <= fechaMaximaDeEntrega(hoy);
+  const privado = guia.modalidad_transporte === "02";
   const sinSalir = guia.estado === "pendiente";
   return (
     <section className="space-y-5" aria-label={`Guía de remisión ${numeroDeGuia(guia)}`}>
@@ -142,8 +178,18 @@ export function GuiaDelTraslado({
         )}
 
         <Pares>
-          <ParDato rotulo="Transporta">{guia.transportista.denominacion}</ParDato>
-          <ParDato rotulo="Se entrega el">{diaDicho(guia.fecha_entrega_transportista)}</ParDato>
+          {privado ? (
+            <>
+              <ParDato rotulo="Viaja en">{`${guia.vehiculo_m1_l ? "Auto o moto" : "Vehículo"} ${guia.vehiculo?.placa ?? ""}`.trim()}</ParDato>
+              <ParDato rotulo="Maneja">{guia.conductor ? nombreDelConductor(guia.conductor) : "—"}</ParDato>
+              <ParDato rotulo="Sale el">{diaDicho(fechaGuia)}</ParDato>
+            </>
+          ) : (
+            <>
+              <ParDato rotulo="Transporta">{guia.transportista?.denominacion ?? "—"}</ParDato>
+              <ParDato rotulo="Se entrega el">{diaDicho(fechaGuia)}</ParDato>
+            </>
+          )}
           <ParDato rotulo="Peso">{`${Number(guia.peso_bruto_total)} kg`}</ParDato>
           <ParDato rotulo="Bultos">{guia.numero_bultos}</ParDato>
           {guia.entorno_transmision === "sandbox" && <ParDato rotulo="Ambiente" tono="ambar">De prueba (sin valor legal)</ParDato>}
@@ -165,7 +211,7 @@ export function GuiaDelTraslado({
               Preguntar a SUNAT cómo va
             </Boton>
           )}
-          {puedeEmitir && puedeReintentarGuia(guia.estado) && guia.estado !== "enviado" && (
+          {puedeEmitir && contexto && puedeReintentarGuia(guia.estado) && guia.estado !== "enviado" && (
             <Boton type="button" onClick={() => setHoja("corregir")}>
               Corregir y reenviar
             </Boton>
@@ -199,7 +245,7 @@ export function GuiaDelTraslado({
           ))}
         </ul>
         <p className="text-sm text-secundario">
-          De {guia.punto_partida.sede} hacia {guia.punto_llegada.sede}.
+          De {guia.punto_partida.sede} hacia {guia.punto_llegada.sede}.{traslado ? "" : " Sin traslado: no movió el stock."}
         </p>
       </div>
 
@@ -212,23 +258,25 @@ export function GuiaDelTraslado({
           accion={confirmando === "enviar" ? "Enviar" : "Preguntar"}
         />
       )}
-      {hoja === "corregir" && (
+      {hoja === "corregir" && contexto && (
         <HojaEmitirGuia
-          transferenciaId={traslado.id}
-          numeroTraslado={traslado.numero}
-          prendas={prendas}
-          hoy={hoy}
-          transportistas={transportistas}
-          corrige
-          alCambiar={refrescarYAvisar}
+          contexto={contexto}
+          {...hojaComun}
           inicial={{
+            guiaId: guia.id,
+            numero: numeroDeGuia(guia),
+            modalidad: guia.modalidad_transporte ?? "01",
             transportistaRuc: guia.transportista_ruc,
-            fechaEntrega: entregaVigente ? guia.fecha_entrega_transportista : hoy,
+            placa: guia.vehiculo?.placa ?? null,
+            conductorDocumento: guia.conductor?.numero_documento ?? null,
+            fechaEntrega: fechaVigente ? fechaGuia : hoy,
             pesoKg: Number(guia.peso_bruto_total),
             bultos: guia.numero_bultos,
             observaciones: guia.observaciones,
+            origenId: guia.ubicacion_origen_id,
+            destinoId: guia.ubicacion_destino_id,
+            lineas: guia.items.filter((i) => i.categoria_id).map((i) => ({ categoriaId: i.categoria_id ?? "", cantidad: i.cantidad })),
           }}
-          onClose={() => setHoja(null)}
         />
       )}
     </section>
