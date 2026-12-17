@@ -6967,6 +6967,8 @@ export type Database = {
         Returns: { variante_id: string; empresa_id: string; clave: string; cantidad: number; cantidad_apartada: number }[]
       }
       fn_tallas_sin_costo: { Args: { p_ubicacion_id: string }; Returns: Json }
+      // 20261217015000: de qué envíos abiertos entraron las prendas que «Ajustar stock» resta (aviso, no candado).
+      fn_envios_abiertos_de_las_prendas: { Args: { p_ubicacion_id: string; p_variante_ids: string[] }; Returns: Json }
       fn_valor_inventario_existencias: {
         Args: Record<PropertyKey, never>
         Returns: {
