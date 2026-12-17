@@ -5,13 +5,13 @@ import { Chip, type TonoChip } from "@/components/ui/Chip";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
-import { BotonDescargar } from "@/components/ui/BotonDescargar";
 import { ParDato, Pares } from "@/components/ui/ParDato";
 import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { avisar } from "@/components/ui/Avisos";
 import { ConfirmarTransmision } from "@/components/ConfirmarTransmision";
-import { HojaEmitirGuia, type ContextoDeHoja } from "@/components/guia-remision/HojaEmitirGuia";
+import { HojaEmitirGuia, type ContextoDeHoja, type LineaConocida } from "@/components/guia-remision/HojaEmitirGuia";
 import { useRefrescarYAvisar } from "@/lib/useRefrescarYAvisar";
+import { rutaParaImprimirGuia } from "@/lib/traslados-guia-reglas";
 import {
   corrigeConOtroNumero,
   diaDicho,
@@ -43,6 +43,8 @@ export type TrasladoDeLaGuia = {
   origenId: string;
   destinoId: string;
   prendas: number;
+  /** Las prendas del traslado, para el borrador (una línea por modelo, color y talla). */
+  lineas?: LineaConocida[];
 };
 
 export function GuiaDelTraslado({
@@ -142,6 +144,8 @@ export function GuiaDelTraslado({
         prendas: guia ? prendasDeLaGuia(guia.items) : traslado.prendas,
         origen: { id: traslado.origenId, nombre: traslado.origen, ubigeo: ubigeoDe(traslado.origenId) },
         destino: { id: traslado.destinoId, nombre: traslado.destino, ubigeo: ubigeoDe(traslado.destinoId) },
+        // Lo que ya salió dice lo que declaró; si todavía no tiene guía, las prendas del traslado.
+        lineas: guia ? guia.items.map((i) => ({ codigo: i.codigo_interno, descripcion: i.descripcion, cantidad: i.cantidad })) : traslado.lineas,
       }
     : guia
       ? { tipo: "suelta", sedes: paraHoja.sedes, categorias: paraHoja.categorias }
@@ -151,6 +155,7 @@ export function GuiaDelTraslado({
     transportistas: paraHoja.transportistas,
     vehiculos: paraHoja.vehiculos,
     conductores: paraHoja.conductores,
+    papel: { empresa: paraHoja.empresa, fiscales: paraHoja.fiscales },
     alCambiar: refrescarYAvisar,
     onClose: () => setHoja(null),
   };
@@ -191,7 +196,7 @@ export function GuiaDelTraslado({
   const prendas = prendasDeLaGuia(guia.items);
   // Solo se imprime lo que SUNAT aceptó (art. 34 de la RS 097-2012: antes de salir hace falta la constancia aceptada); en el ambiente de
   // prueba el papel no vale, así que ahí no es la acción principal.
-  const papel = guia.estado === "aceptado" ? guia.pdf_url : null;
+  const aceptada = guia.estado === "aceptado";
   const fechaGuia = fechaDelTraslado(guia) ?? "";
   const fechaVigente = fechaGuia >= hoy && fechaGuia <= fechaMaximaDeEntrega(hoy);
   const privado = guia.modalidad_transporte === "02";
@@ -238,15 +243,15 @@ export function GuiaDelTraslado({
         </Pares>
 
         <div className="flex flex-wrap gap-2" data-guia="guia-remision.acciones">
-          {papel && (
-            <BotonImprimir href={papel} nuevaPestana peso={guia.entorno_transmision === "produccion" ? "primario" : "fantasma"}>
+          {aceptada && (
+            <BotonImprimir
+              href={rutaParaImprimirGuia(guia.id)}
+              peso={guia.entorno_transmision === "produccion" ? "primario" : "fantasma"}
+              title="Para imprimirla o guardarla en PDF"
+              guia="guia-remision.imprimir"
+            >
               Imprimir la guía
             </BotonImprimir>
-          )}
-          {papel && (
-            <BotonDescargar href={`/api/lucode/guia/pdf?id=${guia.id}`} guia="guia-remision.descargar">
-              Descargar PDF
-            </BotonDescargar>
           )}
           {puedeEmitir && sinSalir && (
             <Boton type="button" peso="primario" cargando={trabajando} textoCargando="Enviando…" onClick={() => setConfirmando("enviar")}>
@@ -264,7 +269,7 @@ export function GuiaDelTraslado({
             </Boton>
           )}
         </div>
-        {(guia.xml_url || guia.cdr_url) && (
+        {(guia.xml_url || guia.cdr_url || (aceptada && guia.pdf_url)) && (
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-sand pt-3 text-sm text-secundario">
             <span>Para el contador:</span>
             {guia.xml_url && (
@@ -275,6 +280,11 @@ export function GuiaDelTraslado({
             {guia.cdr_url && (
               <a href={guia.cdr_url} target="_blank" rel="noreferrer" className="btn-enlace">
                 Constancia de SUNAT
+              </a>
+            )}
+            {aceptada && guia.pdf_url && (
+              <a href={`/api/lucode/guia/pdf?id=${guia.id}`} download className="btn-enlace">
+                PDF de Lucode
               </a>
             )}
           </p>

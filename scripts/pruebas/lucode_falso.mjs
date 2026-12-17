@@ -13,7 +13,8 @@
  *                               privada no cumple lo de SUNAT con el auto o la moto (ADR-0748). «ya emitido» igual que un comprobante, también
  *                               para un número rechazado.
  *   · GET  /xml/<doc>/<S-N>   → el XML UBL 2.1 con la forma del que firma Lucode (firma, emisor, cliente, totales, líneas).
- *   · GET  /cdr/<doc>/<S-N>   → una constancia de recepción mínima, y GET /pdf/<doc>/<S-N> → un PDF de una página que dice que es de prueba
+ *   · GET  /cdr/<doc>/<S-N>   → una constancia de recepción mínima (la de una guía aceptada, con el texto de su QR como el de SUNAT),
+ *                               y GET /pdf/<doc>/<S-N> → un PDF de una página que dice que es de prueba
  *                               (sin ellos, «Ver el PDF» y «Constancia de SUNAT» daban 404 en una prueba de uso: lo notó la prueba ciega de /formidable).
  * Y dos puertas de la prueba:
  *   · POST /__sembrar  [{ documento, serie, numero, fecha_de_emision, total, cliente_tipo_de_documento,
@@ -75,7 +76,7 @@ function xmlDe(d) {
     (_, i) => `<cac:${linea}><cbc:ID>${i + 1}</cbc:ID><cac:Item><cbc:Description><![CDATA[PRENDA ${i + 1}]]></cbc:Description></cac:Item></cac:${linea}>`,
   ).join("");
   return `<?xml version="1.0" encoding="utf-8"?>
-<${raiz} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${raiz}-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"><ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent><ds:Signature Id="GreenterSign"><ds:SignatureValue>FALSA</ds:SignatureValue></ds:Signature></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions><cbc:UBLVersionID>2.1</cbc:UBLVersionID><cbc:ID>${String(d.serie).toUpperCase()}-${Number(d.numero)}</cbc:ID><cbc:IssueDate>${d.fecha_de_emision}</cbc:IssueDate>${
+<${raiz} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${raiz}-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"><ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent><ds:Signature Id="GreenterSign"><ds:SignatureValue>FALSA</ds:SignatureValue></ds:Signature></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions><cbc:UBLVersionID>2.1</cbc:UBLVersionID><cbc:ID>${String(d.serie).toUpperCase()}-${Number(d.numero)}</cbc:ID><cbc:IssueDate>${d.fecha_de_emision}</cbc:IssueDate>${d.hora_de_emision ? `<cbc:IssueTime>${d.hora_de_emision}</cbc:IssueTime>` : ""}${
     raiz === "Invoice" ? `<cbc:InvoiceTypeCode listID="0101">${d.documento === "factura" ? "01" : "03"}</cbc:InvoiceTypeCode>` : ""
   }<cbc:DocumentCurrencyCode>${moneda}</cbc:DocumentCurrencyCode><cac:Signature><cbc:ID>SIGN20000000001</cbc:ID></cac:Signature><cac:AccountingSupplierParty><cac:Party><cac:PartyIdentification><cbc:ID schemeID="6">20000000001</cbc:ID></cac:PartyIdentification></cac:Party></cac:AccountingSupplierParty><cac:AccountingCustomerParty><cac:Party><cac:PartyIdentification><cbc:ID schemeID="${d.cliente_tipo_de_documento}">${d.cliente_numero_de_documento}</cbc:ID></cac:PartyIdentification></cac:Party></cac:AccountingCustomerParty><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="${moneda}">${total}</cbc:PayableAmount></cac:LegalMonetaryTotal>${lineas}</${raiz}>`;
 }
@@ -184,9 +185,17 @@ const servidor = createServer(async (req, res) => {
   const cdr = /^\/cdr\/([a-z_]+)\/([A-Z0-9]{4})-(\d+)$/i.exec(ruta);
   if (cdr && req.method === "GET") {
     const d = documentos.get(clave(cdr[1], cdr[2], cdr[3]));
-    return d
-      ? responder(res, 200, `<?xml version="1.0" encoding="UTF-8"?><ApplicationResponse><Note>Constancia de recepción de prueba (Lucode falso)</Note><DocumentReference>${cdr[2].toUpperCase()}-${Number(cdr[3])}</DocumentReference></ApplicationResponse>`, "application/xml; charset=utf-8")
-      : responder(res, 404, "Not found", "text/plain");
+    if (!d) return responder(res, 404, "Not found", "text/plain");
+    const id = `${cdr[2].toUpperCase()}-${Number(cdr[3])}`;
+    // La de una guía ACEPTADA trae, como la de SUNAT, el texto del QR en DocumentReference/DocumentDescription (una dirección de
+    // sunat.gob.pe, de prueba: no abre nada). Así la guía impresa del ERP se prueba con su QR de SUNAT (ADR-0748, act. 2026-12-17).
+    const qr = d.guia && d.estado === "ACEPTADO" ? `<cac:DocumentReference><cbc:ID>${id}</cbc:ID><cbc:DocumentDescription>https://e-factura.sunat.gob.pe/v1/contribuyente/gre/comprobantes/descargaqr?hashqr=PRUEBA-${id}</cbc:DocumentDescription></cac:DocumentReference>` : "";
+    return responder(
+      res,
+      200,
+      `<?xml version="1.0" encoding="UTF-8"?><ar:ApplicationResponse xmlns:ar="urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"><cbc:Note>Constancia de recepción de prueba (Lucode falso)</cbc:Note><cac:DocumentResponse><cac:Response><cbc:ReferenceID>${id}</cbc:ReferenceID><cbc:ResponseCode>0</cbc:ResponseCode></cac:Response>${qr}</cac:DocumentResponse></ar:ApplicationResponse>`,
+      "application/xml; charset=utf-8",
+    );
   }
   const pdf = /^\/pdf\/([a-z_]+)\/([A-Z0-9]{4})-(\d+)$/i.exec(ruta);
   if (pdf && req.method === "GET") {

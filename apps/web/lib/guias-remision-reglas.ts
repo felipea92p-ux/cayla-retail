@@ -103,11 +103,12 @@ export function corrigeConOtroNumero(estado: EstadoGuia): boolean {
   return estado === "rechazado";
 }
 
-/** Los únicos lugares de donde el servidor baja el PDF de una guía: Lucode, y el Lucode falso de esta máquina (solo en desarrollo). */
+/** Los únicos lugares de donde el servidor baja algo de una guía (su PDF, su XML, la constancia de SUNAT): Lucode, y el Lucode falso de esta
+ *  máquina (solo en desarrollo). */
 const PDF_DE_LUCODE = new Set(["https://app.apisunat.pe", "https://sandbox.apisunat.pe"]);
 
-/** Si la dirección del PDF que guardó la base es de Lucode. Cualquier otra se rechaza: el servidor no baja nada de otro lado. */
-export function pdfDeLucodePermitido(url: string | null | undefined, lucodeLocal: string | null = null): boolean {
+/** Si una dirección que guardó la base es de Lucode. Cualquier otra se rechaza: el servidor no baja nada de otro lado. */
+export function urlDeLucodePermitida(url: string | null | undefined, lucodeLocal: string | null = null): boolean {
   let u: URL;
   try {
     u = new URL(url ?? "");
@@ -117,13 +118,6 @@ export function pdfDeLucodePermitido(url: string | null | undefined, lucodeLocal
   }
   if (u.username || u.password) return false;
   return PDF_DE_LUCODE.has(u.origin) || (lucodeLocal !== null && u.origin === lucodeLocal);
-}
-
-/** Cómo dice el papel el vehículo propio. En un auto o una moto (M1 o L) la guía no lleva placa ni conductor, porque SUNAT los rechaza
- *  (T003-1, 2026-12-17): «Así sale la guía» no debe prometer lo que el papel no dirá. */
-export function viajaEnDicho(v: { placa: string; categoria_m1_l: boolean }, conductor: Pick<ConductorDeGuia, "nombres" | "apellidos"> | null): string {
-  if (v.categoria_m1_l) return "Auto o moto, sin placa ni conductor";
-  return `Vehículo ${v.placa}${conductor ? `, maneja ${nombreDelConductor(conductor)}` : ""}`;
 }
 
 /** El nombre del archivo que se descarga: «Guia-de-remision-T003-2.pdf». */

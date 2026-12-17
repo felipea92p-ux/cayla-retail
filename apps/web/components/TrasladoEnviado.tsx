@@ -9,10 +9,9 @@ import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { esperaOcupada, suscribirEspera } from "@/lib/espera-estado";
 import { enlaceWhatsAppA, numeroWhatsApp } from "@/lib/facturacion-comprobantes-reglas";
 import { mensajeParaLaOtraSede, type PrendaEnviada } from "@/lib/traslados-reglas";
-import { rutaDeLaGuiaDeRemision, rutaDeUnaGuia } from "@/lib/traslados-guia-reglas";
+import { rutaDeLaGuiaDeRemision, rutaDeUnaGuia, rutaParaImprimirGuia } from "@/lib/traslados-guia-reglas";
 import { Boton } from "@/components/ui/campos";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
-import { BotonDescargar } from "@/components/ui/BotonDescargar";
 import { Chip } from "@/components/ui/Chip";
 import { HojaEmitirGuia, type GuiaEmitida } from "@/components/guia-remision/HojaEmitirGuia";
 import { textoEstadoGuia, type EstadoGuia } from "@/lib/guias-remision-reglas";
@@ -169,13 +168,14 @@ export function TrasladoEnviado({
               <Chip tono={emitida.estado === "aceptado" ? "verde" : emitida.estado === "rechazado" ? "rojo" : emitida.estado === "enviado" ? "pizarra" : "ambar"}>
                 {textoEstadoGuia(emitida.estado as EstadoGuia)}
               </Chip>
-              {emitida.estado === "aceptado" && emitida.pdfUrl && (
-                <BotonImprimir href={emitida.pdfUrl} nuevaPestana peso={emitida.entorno === "produccion" ? "primario" : "fantasma"}>
+              {emitida.estado === "aceptado" && (
+                <BotonImprimir
+                  href={rutaParaImprimirGuia(emitida.guiaId)}
+                  peso={emitida.entorno === "produccion" ? "primario" : "fantasma"}
+                  title="Para imprimirla o guardarla en PDF"
+                >
                   Imprimir la guía
                 </BotonImprimir>
-              )}
-              {emitida.estado === "aceptado" && emitida.pdfUrl && (
-                <BotonDescargar href={`/api/lucode/guia/pdf?id=${emitida.guiaId}`}>Descargar PDF</BotonDescargar>
               )}
               <Link href={rutaDeUnaGuia(emitida.guiaId)} className="btn-cayla btn-enlace">
                 Ver la guía
@@ -206,11 +206,13 @@ export function TrasladoEnviado({
                 prendas: unidades,
                 origen: { id: sedeOrigen.ubicacion_id, nombre: origen, ubigeo: sedeOrigen.ubigeo },
                 destino: { id: sedeDestino.ubicacion_id, nombre: destino, ubigeo: sedeDestino.ubigeo },
+                lineas: prendas.map((p) => ({ codigo: null, descripcion: p.etiqueta, cantidad: p.cantidad })),
               }}
               hoy={paraGuia.hoy}
               transportistas={paraGuia.transportistas}
               vehiculos={paraGuia.vehiculos}
               conductores={paraGuia.conductores}
+              papel={{ empresa: paraGuia.empresa, fiscales: paraGuia.fiscales }}
               alCambiar={(aviso) => aviso()}
               alEmitir={setEmitida}
               onClose={() => setHojaGuia(false)}

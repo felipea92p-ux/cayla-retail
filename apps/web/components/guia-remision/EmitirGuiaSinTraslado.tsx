@@ -29,6 +29,7 @@ export function EmitirGuiaSinTraslado({ paraHoja, hoy }: { paraHoja: DatosParaHo
           transportistas={paraHoja.transportistas}
           vehiculos={paraHoja.vehiculos}
           conductores={paraHoja.conductores}
+          papel={{ empresa: paraHoja.empresa, fiscales: paraHoja.fiscales }}
           alCambiar={(aviso) => aviso()}
           alEmitir={(g) => router.push(rutaDeUnaGuia(g.guiaId))}
           onClose={() => setAbierta(false)}

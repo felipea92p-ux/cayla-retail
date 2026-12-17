@@ -175,6 +175,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   "/inventario/traslados/nuevo": { estado: "aplicada", evidencia: ["components/MoverMercaderiaFormV2.tsx"] },
   "/inventario/traslados/guias": { estado: "no-aplica", motivo: "La lista solo se lee; lo que se llena vive en la hoja «Emitir guía de remisión» (`HojaEmitirGuia`, declarada en MODALES con su guía de foco)." },
   "/inventario/traslados/guias/[id]": { estado: "no-aplica", motivo: "La página solo muestra el estado de la guía y sus botones; lo que se llena vive en su hoja (`HojaEmitirGuia`, declarada en MODALES con su guía de foco)." },
+  "/inventario/traslados/guias/[id]/imprimir": { estado: "no-aplica", motivo: "Hoja de impresión de la guía de remisión (ADR-0748): se ve el papel y se imprime o se guarda en PDF; no hay campos que completar ni pasos." },
   "/inventario/traslados/guia-de-remision/[id]": { estado: "no-aplica", motivo: "La página solo muestra el estado de la guía y sus botones; lo que se llena vive en su hoja «Emitir» (`HojaEmitirGuia`, declarada en MODALES con su guía de foco)." },
   // ADR-0738 (7a): la lista no tiene campos; lo que se llena está en su hoja (`ResponderOfertaModal`, aplicada).
   "/inventario/traslados/ofertas": { estado: "aplicada", evidencia: ["components/ofertas-taller/ResponderOfertaModal.tsx"] },

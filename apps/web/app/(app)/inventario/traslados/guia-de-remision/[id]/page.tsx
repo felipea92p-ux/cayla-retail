@@ -51,6 +51,13 @@ export default async function GuiaDeRemisionPage({ params }: { params: Promise<{
             origenId: traslado.ubicacionOrigenId,
             destinoId: traslado.ubicacionDestinoId,
             prendas,
+            lineas: traslado.lineas
+              .filter((l) => (l.cantidadEnviada ?? 0) > 0)
+              .map((l) => ({
+                codigo: l.codigo,
+                descripcion: [l.referencia, l.color, l.talla ? `talla ${l.talla}` : null].filter(Boolean).join(" "),
+                cantidad: l.cantidadEnviada ?? 0,
+              })),
           }}
           guia={guia}
           paraHoja={paraHoja}
