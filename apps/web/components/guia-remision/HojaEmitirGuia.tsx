@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Building2, CalendarCheck, CalendarClock, Car, Scissors, Store, Truck, UserRound } from "lucide-react";
+import { ArrowRight, Building2, CalendarCheck, CalendarClock, Car, Scissors, Store, Truck, UserRound, Van } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { Boton, CampoSelect, CampoTexto, Interruptor } from "@/components/ui/campos";
+import { Boton, CampoSelect, CampoTexto } from "@/components/ui/campos";
 import { PasoCantidad } from "@/components/ui/PasoCantidad";
 import { PieAcciones } from "@/components/ui/PieAcciones";
 import { TituloGrupo } from "@/components/ui/TituloSeccion";
@@ -31,6 +31,8 @@ import {
   fraseDeLoQueSalio,
   leerBultosEscritos,
   leerPesoEscrito,
+  modalidadDeTransporte,
+  nombreCortoDeEmpresa,
   nombreDelConductor,
   normalizarLicencia,
   normalizarPlaca,
@@ -40,7 +42,9 @@ import {
   problemaDeLicencia,
   problemaDePesoEscrito,
   problemaDePlaca,
+  transporteDeGuia,
   type Modalidad,
+  type Transporte,
 } from "@/lib/guias-remision-reglas";
 import { armarBorrador, type PuntoDelBorrador } from "@/lib/guias-remision-borrador";
 import { sugerenciasDeGuia } from "@/lib/sugerencias-guia-remision";
@@ -59,8 +63,10 @@ import type {
 //   · SIN traslado (lo que el Taller manda sin registrar): «Qué va» (de qué sede a cuál y qué categorías con cuántas prendas) → «Cómo viaja»
 //     → «Revisa la guía». No mueve el stock.
 //   · De un TRASLADO: de dónde sale, adónde llega y qué lleva ya lo sabe el traslado: «Cómo viaja» → «Revisa la guía».
-// «Cómo viaja» elige con tarjetas con ícono (la empresa, el vehículo, quién maneja, el día), y la tarjeta punteada «Otro…» de cada fila da de
-// alta lo que falta. «Revisa la guía» es el borrador: el papel con lo que va a SUNAT, para revisarlo antes de que salga («como hace SUNAT»);
+// «Cómo viaja» elige con tarjetas con ícono: primero si va con una empresa de transporte, en un auto o una moto propios (sin placa ni
+// conductor, que SUNAT no admite en un M1 o L) o en una camioneta o un camión propios (Felipe 2026-12-17: «si es un auto privado no es
+// necesario que salga para seleccionar los datos»); después la empresa, o el vehículo y quien maneja lado a lado, y el día. La tarjeta
+// punteada «Otro…» de cada fila da de alta lo que falta. «Revisa la guía» es el borrador: el papel con lo que va a SUNAT, para revisarlo antes de que salga («como hace SUNAT»);
 // ahí se elige quién la emite y recién ahí se emite.
 // Sirve igual para CORREGIR una guía que todavía no salió (el mismo número) o que SUNAT rechazó (sale con el número siguiente de la serie,
 // 20261217201000), con los datos nuevos. Lo que guarda lo hace el servidor (`POST /api/lucode/guia`): reserva el número y lo transmite por
@@ -82,6 +88,8 @@ export type InicialDeGuia = {
   guiaId: string;
   numero: string;
   modalidad: Modalidad;
+  /** Privada en un auto o una moto (sin placa ni conductor, o con los de antes de 20261217224000). */
+  autoOMoto?: boolean;
   transportistaRuc: string | null;
   placa: string | null;
   conductorDocumento: string | null;
@@ -92,8 +100,10 @@ export type InicialDeGuia = {
   origenId?: string;
   destinoId?: string;
   lineas?: { categoriaId: string; cantidad: number }[];
-  /** SUNAT la rechazó: la corrección sale con el número siguiente de la serie (20261217201000). */
+  /** SUNAT la rechazó, o se dio de baja: la guía nueva sale con el número siguiente de la serie (20261217201000, 20261217224000). */
   rechazada?: boolean;
+  /** Se dio de baja: no se corrige, se reemplaza por otra (cambia el título y el botón). */
+  dadaDeBaja?: boolean;
 };
 
 /** Lo que respondió el servidor al emitir: para que quien abrió la hoja muestre la guía (o lleve a ella). */
@@ -109,9 +119,10 @@ const TITULO_DE_FASE: Record<Fase, string> = { que: "Qué va", como: "Cómo viaj
 /** La cantidad de una línea: un entero de 1 a 99999, o null. */
 const cantidadDe = (texto: string): number | null => (/^\d{1,5}$/.test(texto.trim()) && Number(texto) >= 1 ? Number(texto) : null);
 
-const OPCIONES_MODALIDAD = [
-  { valor: "01", titulo: "Empresa de transporte", linea: "Marvisur u otra", icono: <Truck aria-hidden className="h-5 w-5" /> },
-  { valor: "02", titulo: "Vehículo propio", linea: "Auto, moto o camioneta", icono: <Car aria-hidden className="h-5 w-5" /> },
+const OPCIONES_TRANSPORTE: { valor: Transporte; titulo: string; linea: string; icono: React.ReactNode }[] = [
+  { valor: "publico", titulo: "Empresa de transporte", linea: "Marvisur u otra", icono: <Truck aria-hidden className="h-5 w-5" /> },
+  { valor: "auto", titulo: "Auto o moto propio", linea: "Sin placa ni conductor", icono: <Car aria-hidden className="h-5 w-5" /> },
+  { valor: "carga", titulo: "Camioneta o camión", linea: "Con placa y conductor", icono: <Van aria-hidden className="h-5 w-5" /> },
 ];
 
 /** La tarjeta de una sede: el taller con sus tijeras, una tienda con su tienda. */
@@ -198,9 +209,14 @@ export function HojaEmitirGuia({
     ubigeoDestino: destino?.ubigeo,
   });
   // Lo que la persona elige manda; mientras no elija, sigue a lo que se propone (cambia con las sedes y las prendas).
-  const [modalidadElegida, setModalidad] = useState<Modalidad | null>(inicial?.modalidad ?? null);
-  const modalidad = modalidadElegida ?? sugerencias.modalidad;
+  const [transporteElegido, setTransporte] = useState<Transporte | null>(
+    inicial ? transporteDeGuia({ modalidad: inicial.modalidad, autoOMoto: Boolean(inicial.autoOMoto) }) : null,
+  );
+  const transporte = transporteElegido ?? sugerencias.transporte;
+  const modalidad = modalidadDeTransporte(transporte);
   const privado = modalidad === "02";
+  const autoOMoto = transporte === "auto";
+  const conVehiculo = transporte === "carga";
   const [rucElegido, setRuc] = useState<string | null>(inicial?.transportistaRuc ?? null);
   const ruc = rucElegido ?? sugerencias.transportistaRuc;
   const [placaElegida, setPlaca] = useState<string | null>(inicial?.placa ?? null);
@@ -226,7 +242,7 @@ export function HojaEmitirGuia({
   const bultosNumero = leerBultosEscritos(bultos) ?? Number.NaN;
   const malPeso = problemaDePesoEscrito(peso);
   const malBultos = problemaDeBultosEscritos(bultos);
-  const entrada = { modalidad, fechaEntrega: fecha, hoy, pesoKg: pesoNumero, bultos: bultosNumero, rucTransportista: ruc, placa, conductorDocumento: conductor };
+  const entrada = { modalidad, autoOMoto, fechaEntrega: fecha, hoy, pesoKg: pesoNumero, bultos: bultosNumero, rucTransportista: ruc, placa, conductorDocumento: conductor };
   const problema = errorDeEmisionDeGuia(entrada);
   const sinFecha = errorDeEmisionDeGuia({ ...entrada, pesoKg: 1, bultos: 1, rucTransportista: "20000000000", placa: "ABC123", conductorDocumento: "1" }) !== null;
 
@@ -243,12 +259,14 @@ export function HojaEmitirGuia({
     },
   ];
   const camposComo: CampoDeGuia[] = [
-    ...(privado
+    ...(conVehiculo
       ? [
           { id: "vehiculo", nombre: "En qué vehículo", requerido: true, hecho: Boolean(normalizarPlaca(placa)), pendiente: "Elige el vehículo en que va la caja." },
           { id: "conductor", nombre: "Quién maneja", requerido: true, hecho: Boolean(conductor), pendiente: "Elige quién maneja." },
         ]
-      : [{ id: "transportista", nombre: "Quién la lleva", requerido: true, hecho: esRucValido(ruc), pendiente: "Elige la empresa que lleva la caja." }]),
+      : privado
+        ? []
+        : [{ id: "transportista", nombre: "Quién la lleva", requerido: true, hecho: esRucValido(ruc), pendiente: "Elige la empresa que lleva la caja." }]),
     { id: "fecha", nombre: privado ? "Cuándo sale" : "Cuándo se entrega", requerido: true, hecho: !sinFecha, pendiente: "Elige el día: hoy o mañana." },
     { id: "peso", nombre: "Peso", requerido: true, hecho: Number.isFinite(pesoNumero), pendiente: "Escribe cuánto pesa la caja en kilos." },
     { id: "bultos", nombre: "Bultos", requerido: true, hecho: Number.isFinite(bultosNumero), pendiente: "Escribe cuántos bultos van." },
@@ -319,8 +337,9 @@ export function HojaEmitirGuia({
             : {}),
           modalidad,
           transportista_ruc: privado ? undefined : ruc,
-          placa: privado ? placa : undefined,
-          conductor_documento: privado ? conductor : undefined,
+          auto_o_moto: autoOMoto || undefined,
+          placa: conVehiculo ? placa : undefined,
+          conductor_documento: conVehiculo ? conductor : undefined,
           fecha_entrega: fecha,
           peso_kg: pesoNumero,
           bultos: bultosNumero,
@@ -378,13 +397,17 @@ export function HojaEmitirGuia({
     { valor: hoy, titulo: "Hoy", linea: diaDicho(hoy), icono: <CalendarCheck aria-hidden className="h-5 w-5" /> },
     { valor: manana, titulo: "Mañana", linea: diaDicho(manana), icono: <CalendarClock aria-hidden className="h-5 w-5" /> },
   ];
-  const opcionesEmpresas = listaEmpresas.map((t) => ({ valor: t.ruc, titulo: t.razon_social, linea: `RUC ${t.ruc}`, icono: <Building2 aria-hidden className="h-5 w-5" /> }));
-  const opcionesVehiculos = listaVehiculos.map((v) => ({
-    valor: v.placa,
-    titulo: v.placa,
-    linea: v.categoria_m1_l ? "Auto o moto" : "Vehículo de carga",
-    icono: v.categoria_m1_l ? <Car aria-hidden className="h-5 w-5" /> : <Truck aria-hidden className="h-5 w-5" />,
+  const opcionesEmpresas = listaEmpresas.map((t) => ({
+    valor: t.ruc,
+    titulo: nombreCortoDeEmpresa(t.razon_social),
+    completo: t.razon_social,
+    linea: `RUC ${t.ruc}`,
+    icono: <Building2 aria-hidden className="h-5 w-5" />,
   }));
+  // Solo los de carga: un auto o una moto no se eligen por su placa (la guía no la lleva).
+  const opcionesVehiculos = listaVehiculos
+    .filter((v) => !v.categoria_m1_l)
+    .map((v) => ({ valor: v.placa, titulo: v.placa, linea: v.descripcion ?? undefined, icono: <Van aria-hidden className="h-5 w-5" /> }));
   const opcionesConductores = listaConductores.map((c) => ({
     valor: c.numero_documento,
     titulo: nombreDelConductor(c),
@@ -411,8 +434,9 @@ export function HojaEmitirGuia({
     partida: puntoDe(origen),
     llegada: puntoDe(destino),
     transportista: !privado && empresa ? { ruc: empresa.ruc, razon_social: empresa.razon_social } : null,
-    vehiculo: privado && vehiculo ? { placa: vehiculo.placa, categoria_m1_l: vehiculo.categoria_m1_l } : null,
-    conductor: privado && quienManeja ? quienManeja : null,
+    vehiculo: conVehiculo && vehiculo ? { placa: vehiculo.placa, categoria_m1_l: vehiculo.categoria_m1_l } : null,
+    autoOMoto,
+    conductor: conVehiculo && quienManeja ? quienManeja : null,
     lineas: suelta
       ? lineasListas.map((l) => {
           const c = contexto.categorias.find((x) => x.id === l.categoriaId);
@@ -435,7 +459,7 @@ export function HojaEmitirGuia({
 
   return (
     <Modal
-      titulo={corrige ? `Corregir la guía ${inicial?.numero ?? ""}`.trim() : "Emitir guía de remisión"}
+      titulo={inicial?.dadaDeBaja ? `Reemplazar la guía ${inicial.numero}` : corrige ? `Corregir la guía ${inicial?.numero ?? ""}`.trim() : "Emitir guía de remisión"}
       subtitulo={subtitulo}
       onClose={onClose}
       variante="hoja"
@@ -545,17 +569,18 @@ export function HojaEmitirGuia({
                 <p className="campo-etiqueta">Cómo viaja la caja</p>
                 <TarjetasOpcion
                   etiqueta="Cómo viaja la caja"
-                  valor={modalidad}
-                  onValor={(m) => {
-                    setModalidad(m === "02" ? "02" : "01");
+                  ancho="ancho"
+                  valor={transporte}
+                  onValor={(t) => {
+                    setTransporte(t === "auto" || t === "carga" ? t : "publico");
                     setAgregando(null);
                   }}
-                  opciones={OPCIONES_MODALIDAD}
+                  opciones={OPCIONES_TRANSPORTE}
                   deshabilitado={enviando}
                 />
               </div>
 
-              {!privado ? (
+              {transporte === "publico" && (
                 <CampoGuiado id="transportista" guia={guia} titulo="Quién la lleva">
                   <div className="space-y-3" data-guia="guia-remision.transportista">
                     <TarjetasOpcion
@@ -589,74 +614,80 @@ export function HojaEmitirGuia({
                     )}
                   </div>
                 </CampoGuiado>
-              ) : (
+              )}
+
+              {conVehiculo && (
                 <>
-                  <CampoGuiado id="vehiculo" guia={guia} titulo="En qué vehículo">
-                    <div className="space-y-3" data-guia="guia-remision.vehiculo">
-                      <TarjetasOpcion
-                        etiqueta="En qué vehículo"
-                        ancho="ancho"
-                        valor={normalizarPlaca(placa)}
-                        onValor={(v) => {
-                          setPlaca(v);
-                          setAgregando(null);
-                        }}
-                        opciones={opcionesVehiculos}
-                        deshabilitado={enviando}
-                        agregar={{
-                          titulo: opcionesVehiculos.length === 0 ? "Agregar vehículo" : "Otro vehículo",
-                          linea: "Con su placa",
-                          abierto: agregando === "vehiculo",
-                          onClick: () => alternar("vehiculo"),
-                        }}
-                      />
-                      {agregando === "vehiculo" && (
-                        <AgregarVehiculo
-                          responsable={responsable}
-                          deshabilitado={enviando}
-                          onCancelar={() => setAgregando(null)}
-                          onGuardado={(v) => {
-                            setListaVehiculos((l) => (l.some((x) => x.placa === v.placa) ? l : [...l, v]));
-                            setPlaca(v.placa);
+                  {/* Lado a lado: cada uno tiene una o dos tarjetas, y una sola columna dejaba la mitad derecha vacía (Felipe 2026-12-17). */}
+                  <div className="grid gap-5 md:grid-cols-2 md:gap-4">
+                    <CampoGuiado id="vehiculo" guia={guia} titulo="En qué vehículo">
+                      <div data-guia="guia-remision.vehiculo">
+                        <TarjetasOpcion
+                          etiqueta="En qué vehículo"
+                          ancho="medio"
+                          valor={normalizarPlaca(placa)}
+                          onValor={(v) => {
+                            setPlaca(v);
                             setAgregando(null);
                           }}
-                        />
-                      )}
-                    </div>
-                  </CampoGuiado>
-                  <CampoGuiado id="conductor" guia={guia} titulo="Quién maneja">
-                    <div className="space-y-3" data-guia="guia-remision.conductor">
-                      <TarjetasOpcion
-                        etiqueta="Quién maneja"
-                        ancho="ancho"
-                        valor={conductor}
-                        onValor={(v) => {
-                          setConductor(v);
-                          setAgregando(null);
-                        }}
-                        opciones={opcionesConductores}
-                        deshabilitado={enviando}
-                        agregar={{
-                          titulo: opcionesConductores.length === 0 ? "Agregar quien maneja" : "Otra persona",
-                          linea: "Con su DNI",
-                          abierto: agregando === "conductor",
-                          onClick: () => alternar("conductor"),
-                        }}
-                      />
-                      {agregando === "conductor" && (
-                        <AgregarConductor
-                          responsable={responsable}
+                          opciones={opcionesVehiculos}
                           deshabilitado={enviando}
-                          onCancelar={() => setAgregando(null)}
-                          onGuardado={(c) => {
-                            setListaConductores((l) => (l.some((x) => x.numero_documento === c.numero_documento) ? l : [...l, c]));
-                            setConductor(c.numero_documento);
-                            setAgregando(null);
+                          agregar={{
+                            titulo: opcionesVehiculos.length === 0 ? "Agregar vehículo" : "Otro vehículo",
+                            linea: "Con su placa",
+                            abierto: agregando === "vehiculo",
+                            onClick: () => alternar("vehiculo"),
                           }}
                         />
-                      )}
-                    </div>
-                  </CampoGuiado>
+                      </div>
+                    </CampoGuiado>
+                    <CampoGuiado id="conductor" guia={guia} titulo="Quién maneja">
+                      <div data-guia="guia-remision.conductor">
+                        <TarjetasOpcion
+                          etiqueta="Quién maneja"
+                          ancho="medio"
+                          valor={conductor}
+                          onValor={(v) => {
+                            setConductor(v);
+                            setAgregando(null);
+                          }}
+                          opciones={opcionesConductores}
+                          deshabilitado={enviando}
+                          agregar={{
+                            titulo: opcionesConductores.length === 0 ? "Agregar quien maneja" : "Otra persona",
+                            linea: "Con su DNI",
+                            abierto: agregando === "conductor",
+                            onClick: () => alternar("conductor"),
+                          }}
+                        />
+                      </div>
+                    </CampoGuiado>
+                  </div>
+                  {/* El alta va debajo de las dos columnas, a todo el ancho: en media columna el DNI y la licencia no cabían lado a lado. */}
+                  {agregando === "vehiculo" && (
+                    <AgregarVehiculo
+                      responsable={responsable}
+                      deshabilitado={enviando}
+                      onCancelar={() => setAgregando(null)}
+                      onGuardado={(v) => {
+                        setListaVehiculos((l) => (l.some((x) => x.placa === v.placa) ? l : [...l, v]));
+                        setPlaca(v.placa);
+                        setAgregando(null);
+                      }}
+                    />
+                  )}
+                  {agregando === "conductor" && (
+                    <AgregarConductor
+                      responsable={responsable}
+                      deshabilitado={enviando}
+                      onCancelar={() => setAgregando(null)}
+                      onGuardado={(c) => {
+                        setListaConductores((l) => (l.some((x) => x.numero_documento === c.numero_documento) ? l : [...l, c]));
+                        setConductor(c.numero_documento);
+                        setAgregando(null);
+                      }}
+                    />
+                  )}
                 </>
               )}
 
@@ -665,6 +696,7 @@ export function HojaEmitirGuia({
                   <div data-guia="guia-remision.fecha">
                     <TarjetasOpcion
                       etiqueta={privado ? "Día en que sale la caja" : "Día en que le entregas la caja"}
+                      ancho="medio"
                       valor={fecha}
                       onValor={setFecha}
                       opciones={opcionesFecha}
@@ -729,12 +761,16 @@ export function HojaEmitirGuia({
           {/* Lo que llega a SUNAT no se deshace: se dice sobre los botones, como toda acción que no vuelve (ADR-0358, «Lo peligroso»). */}
           {fase === "revisa" && <AvisoNoSeDeshace />}
 
-          <div className="pie-hoja-fijo pt-2" data-guia="guia-remision.emitir">
-            <PieGuia guia={guia} listo={fase === "que" ? "Listo: sigue «Cómo viaja»." : fase === "como" ? "Listo: sigue revisar la guía." : "Todo listo para emitir."} />
-            <PieAcciones
-              className="mt-3"
-              izquierda={puedeVolver ? <Volver onClick={volver} a={`Volver a «${TITULO_DE_FASE[pasos[paso - 2]]}»`} deshabilitado={enviando} /> : undefined}
-            >
+          {/* Una sola fila (Felipe 2026-12-17: «lo de "Listo" puede ir al lado de la flecha y acortar esa barra»): la flecha y lo que sigue a la
+              izquierda, los botones a la derecha. En el celular, la flecha y lo que sigue arriba, los botones en mitades debajo. */}
+          <div className="pie-hoja-fijo flex flex-wrap items-center gap-x-4 gap-y-2 pt-3" data-guia="guia-remision.emitir">
+            <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:basis-full">
+              {puedeVolver && <Volver onClick={volver} a={`Volver a «${TITULO_DE_FASE[pasos[paso - 2]]}»`} deshabilitado={enviando} />}
+              <div className="min-w-0">
+                <PieGuia guia={guia} listo={fase === "que" ? "Listo: sigue «Cómo viaja»." : fase === "como" ? "Listo: sigue revisar la guía." : "Todo listo para emitir."} />
+              </div>
+            </div>
+            <PieAcciones>
               <Boton type="button" onClick={cerrar} disabled={enviando}>
                 Cancelar
               </Boton>
@@ -747,7 +783,7 @@ export function HojaEmitirGuia({
                 </Boton>
               ) : (
                 <Boton type="submit" peso="primario" cargando={enviando} textoCargando="Enviando a SUNAT…" confirma={guia} title={guia.frase ?? undefined} className={guia.claseConfirmar}>
-                  {corrige ? "Corregir y enviar" : "Emitir y enviar a SUNAT"}
+                  {corrige && !inicial?.dadaDeBaja ? "Corregir y enviar" : "Emitir y enviar a SUNAT"}
                 </Boton>
               )}
             </PieAcciones>
@@ -864,20 +900,19 @@ function AgregarEmpresa({ responsable, deshabilitado, onCancelar, onGuardada }: 
   );
 }
 
-/** Otro vehículo propio: su placa, y si es un auto o una moto (SUNAT lo pregunta, art. 19 num. 10). */
+/** Otra camioneta o camión propios: su placa. Un auto o una moto no se registran: su guía no lleva placa (20261217224000). */
 function AgregarVehiculo({ responsable, deshabilitado, onCancelar, onGuardado }: Comun & { onGuardado: (v: VehiculoOpcion) => void }) {
   const [placa, setPlaca] = useState("");
-  const [autoOMoto, setAutoOMoto] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const mala = problemaDePlaca(placa);
   const lista = placa.trim() !== "" && !mala;
   async function onGuardar() {
     if (!lista) return;
     setGuardando(true);
-    const ok = await guardar("registrar_vehiculo", { p_placa: placa, p_categoria_m1_l: autoOMoto }, responsable, "guardar el vehículo");
+    const ok = await guardar("registrar_vehiculo", { p_placa: placa, p_categoria_m1_l: false }, responsable, "guardar el vehículo");
     setGuardando(false);
     if (!ok) return;
-    const nuevo = { placa: normalizarPlaca(placa), descripcion: null, categoria_m1_l: autoOMoto };
+    const nuevo = { placa: normalizarPlaca(placa), descripcion: null, categoria_m1_l: false };
     onGuardado(nuevo);
     avisar.exito("Vehículo guardado", { detalle: `La placa ${nuevo.placa} ya aparece en la lista.` });
   }
@@ -894,7 +929,6 @@ function AgregarVehiculo({ responsable, deshabilitado, onCancelar, onGuardado }:
         tono={mala ? "error" : "neutro"}
         disabled={deshabilitado}
       />
-      <Interruptor activo={autoOMoto} onActivo={setAutoOMoto} etiqueta="Es un auto o una moto" disabled={deshabilitado} />
       <Botones listo={lista && responsable.listo} guardando={guardando} onGuardar={() => void onGuardar()} onCancelar={onCancelar} texto="Guardar vehículo" />
     </div>
   );

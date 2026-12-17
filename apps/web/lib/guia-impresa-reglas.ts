@@ -73,6 +73,7 @@ export function entradaDelPapel(g: GuiaRemision, hora: string | null): EntradaDe
     llegada: punto(g.punto_llegada),
     transportista: g.transportista ? { ruc: g.transportista.ruc, razon_social: g.transportista.denominacion } : null,
     vehiculo: g.vehiculo ? { placa: g.vehiculo.placa, categoria_m1_l: Boolean(g.vehiculo_m1_l) } : null,
+    autoOMoto: g.modalidad_transporte === "02" && Boolean(g.vehiculo_m1_l),
     conductor: g.conductor,
     lineas: g.items.map((i) => ({ codigo: i.codigo_interno, descripcion: i.descripcion, cantidad: i.cantidad })),
     prendas: g.items.reduce((acc, i) => acc + i.cantidad, 0),

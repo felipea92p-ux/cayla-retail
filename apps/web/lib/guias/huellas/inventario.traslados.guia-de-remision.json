@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.guia-de-remision",
   "ruta": "/inventario/traslados/guia-de-remision/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 33,
+  "total": 39,
   "controles": {
     "app/(app)/inventario/traslados/guia-de-remision/[id]/page.tsx": [
       "Volver «{rutaDelPaseDeTraslado(traslado.id)}»"
@@ -18,9 +18,17 @@
       "Boton «Enviar a SUNAT»",
       "Boton «Preguntar a SUNAT cómo va»",
       "Boton «→() => setHoja(\"corregir\")»",
+      "Boton «guia-remision.dar-de-baja»",
       "a «XML»",
       "a «Constancia de SUNAT»",
       "a «PDF de Lucode»"
+    ],
+    "components/guia-remision/HojaBajaGuia.tsx": [
+      "a «SUNAT Operaciones en Línea»",
+      "Casilla «Ya la di de baja en SUNAT»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? undefined}»"
     ],
     "components/guia-remision/HojaEmitirGuia.tsx": [
       "CampoSelect «{i === 0 ? \"Categoría\" : `Categoría ${i + 1}»",
@@ -44,8 +52,8 @@
       "CampoTexto «Apellidos»"
     ],
     "components/guia-remision/TarjetasOpcion.tsx": [
-      "button «→() => onValor(o.valor)»",
-      "button «{agregar.titulo}»"
+      "button «{o.completo}»",
+      "button «)»"
     ]
   }
 }

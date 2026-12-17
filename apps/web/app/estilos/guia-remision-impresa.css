@@ -2,8 +2,9 @@
    La guía de remisión impresa por el ERP (ADR-0748, act. 2026-12-17 c; `components/guia-remision/GuiaImpresa.tsx`). Felipe: «un PDF más
    elaborado como se hace con las boletas, manteniendo todos los datos relevantes», con el QR de SUNAT.
 
-   Es PAPEL (ADR-0336, regla 3): la hoja lleva `.papel-fijo` y se ve clara también en modo oscuro, como saldrá de la impresora. A4 como la
-   boleta (`BoletaA4`): 186 mm útiles y la página nombrada `a4` de `globals.css` (22 mm arriba, 12 a los lados). Tinta sobre blanco: la
+   Es PAPEL (ADR-0336, regla 3): la hoja lleva `.papel-fijo` y se ve clara también en modo oscuro, como saldrá de la impresora. A4 con su
+   propia página nombrada, `guia-remision`: 20 mm arriba y a los lados y 18 abajo, 170 mm útiles. Con los 12 mm de lado de la boleta salía
+   «sin márgenes casi, tan pegado a los bordes» (Felipe 2026-12-17): las cajas y las franjas llegaban al filo del papel. Tinta sobre blanco: la
    jerarquía sale del tamaño, del peso y de las reglas; las cabeceras llevan un tinte de tinta que se imprime con `print-color-adjust`, y si la
    impresora es en blanco y negro el filete y el texto siguen diciendo todo. La letra va en puntos, como todo papel del ERP.
 
@@ -11,9 +12,15 @@
    `display:none` (no `visibility`: lo oculto seguiría ocupando alto y sacaría hojas en blanco).
    ================================================================== */
 
+/* La página de la guía. La declara su propia hoja de estilos para no tocar la de la boleta (`@page a4`, globals.css). */
+@page guia-remision {
+  size: A4;
+  margin: 20mm 20mm 18mm;
+}
+
 .gri {
   box-sizing: border-box;
-  width: 186mm;
+  width: 170mm;
   padding: 0;
   /* El blanco del papel: `vidrio` vale blanco dentro de `.papel-fijo` en los dos temas. */
   background: var(--color-vidrio);
@@ -196,6 +203,15 @@
   overflow-wrap: anywhere;
 }
 
+/* En pantalla, la vista previa es la hoja A4 entera, con sus márgenes: la pantalla la achica para que quepa de una vez (`HojaAEscala`). */
+.gri-hoja {
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm 20mm 18mm;
+  background: var(--color-vidrio);
+}
+
 /* ---- Impresión ---- */
 #guia-remision-print {
   display: none;
@@ -213,6 +229,12 @@
   }
   #guia-remision-print {
     display: block;
-    page: a4;
+    page: guia-remision;
+  }
+  /* Un navegador sin páginas nombradas usaría el `@page { margin: 0 }` de la térmica (globals.css): el aire lo pone la guía misma. */
+  @supports not (page: auto) {
+    #guia-remision-print {
+      padding: 20mm 20mm 0;
+    }
   }
 }

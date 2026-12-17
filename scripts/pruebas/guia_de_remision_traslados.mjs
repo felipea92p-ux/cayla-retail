@@ -19,7 +19,11 @@
  *  10. transportistas: cualquiera da de alta uno nuevo; solo un líder cambia uno guardado o lo deja por defecto; hay uno solo por defecto y se
  *      ofrece primero;
  *  11. nadie toca las tablas por la API, y la respuesta de SUNAT solo la escribe el servidor;
- *  12. la entrega es hoy o mañana; al corregir una guía pendiente o rechazada se fecha de hoy; y lo imposible se dice en frases de tienda.
+ *  12. la entrega es hoy o mañana; al corregir una guía pendiente o rechazada se fecha de hoy; y lo imposible se dice en frases de tienda;
+ *  13 a 15. transporte privado, la guía sin traslado y los vehículos y conductores guardados (20261216225000);
+ *  16. en auto o moto la guía va sin placa ni conductor, sin tenerlos registrados (20261217224000);
+ *  17. dar de baja: solo una aceptada, de la sede que la envió, con uno de los dos motivos de SUNAT; queda anotada, no retrocede, el traslado
+ *      vuelve a pedir guía y la nueva sale con el número siguiente, con la dada de baja en su historia (20261217224000).
  *
  * CÓMO. Cada escenario en su transacción con ROLLBACK (la base local la comparten varias sesiones) y la sesión simulada con
  * `request.jwt.claim.sub`, como las demás pruebas de traslados.
@@ -569,7 +573,7 @@ select retail.registrar_vehiculo('B1C234', true) as _v3 \\gset
 select categoria_m1_l from retail.vehiculos where placa = 'B1C234';
 select has_table_privilege('authenticated', 'retail.vehiculos', 'select'), has_table_privilege('authenticated', 'retail.conductores', 'select'),
        (select count(*) from pg_policies where schemaname = 'retail' and tablename in ('vehiculos', 'conductores')),
-       has_function_privilege('anon', 'retail.reservar_guia_remision(uuid, uuid, uuid, uuid, jsonb, text, text, text, text, date, numeric, integer, text, uuid)', 'execute');`);
+       has_function_privilege('anon', 'retail.reservar_guia_remision(uuid, uuid, uuid, uuid, jsonb, text, text, text, text, date, numeric, integer, text, uuid, boolean)', 'execute');`);
   const [vehiculoQueda, placaMala, dniMalo, licenciaMala, conductorQueda, sedes, lider, permisos] = lineas(r);
   esperar("quien no es líder da de alta un vehículo pero no cambia uno guardado", r.ok && vehiculoQueda === "false|-", r);
   esperar("una placa corta se dice", r.ok && placaMala === "La placa son 6 letras o números, como ABC123", r);
@@ -579,6 +583,67 @@ select has_table_privilege('authenticated', 'retail.vehiculos', 'select'), has_t
   esperar("las sedes de la guía dicen de cuál puede enviar la cuenta", r.ok && sedes === "1|3", r);
   esperar("un líder sí cambia el vehículo", r.ok && lider === "t", r);
   esperar("vehículos y conductores no se tocan por la API, y la reserva no es del anónimo", r.ok && permisos === "f|f|0|f", r);
+}
+
+// 16. En auto o moto la guía no lleva placa ni conductor, y no hace falta tenerlos registrados (20261217224000, T003-1).
+{
+  const r = correr(`${ESCENA}
+${DATOS}
+select ${RESERVAR2(["p_transferencia_id => :'tras'", "p_modalidad => '02'", "p_transportista_ruc => null", "p_auto_o_moto => true"])} as g1 \\gset
+select modalidad_transporte || '|' || vehiculo_m1_l || '|' || (vehiculo is null) || '|' || (conductor is null) || '|' || (fecha_inicio_traslado = retail.fn_hoy_lima())
+  from retail.guias_remision where id = :'g1';
+select retail.registrar_vehiculo('abc-123', false, 'Camioneta del Taller') as _v \\gset
+select retail.registrar_conductor('47101979', 'Juan Vinicio', 'Gonzales Macedo', 'q4310-1919') as _c \\gset
+select ${RESERVAR2(["p_guia_id => :'g1'", ...PRIVADO])} as g1b \\gset
+select (:'g1' = :'g1b')::text || '|' || vehiculo_m1_l || '|' || (vehiculo ->> 'placa') || '|' || (conductor ->> 'numero_documento')
+  from retail.guias_remision where id = :'g1';
+select pg_temp.intento(format($f$update retail.guias_remision set vehiculo = null, conductor = null where id = %L$f$, :'g1'));`);
+  const [autoMoto, aCamioneta, sinVehiculo] = lineas(r);
+  esperar("en auto o moto la guía privada va sin vehículo ni conductor, y sin tenerlos registrados", r.ok && autoMoto === "02|true|true|true|true", r);
+  esperar("al corregirla a camioneta guarda la placa y el conductor con el mismo número", r.ok && aCamioneta === "true|false|ABC123|47101979", r);
+  esperar("una guía privada que no es de auto o moto no queda sin vehículo ni conductor", r.ok && sinVehiculo === "23514", r);
+}
+
+// 17. Dar de baja: se hace en SUNAT con la clave SOL (RS 255-2015, art. 8) y el ERP lo anota; el traslado vuelve a pedir guía.
+{
+  const r = correr(`${ESCENA}
+${DATOS}
+select ${RESERVAR()} as g1 \\gset
+select pg_temp.enviar(:'taller', :'tienda', :'a1', 2) as tras2 \\gset
+select ${RESERVAR(":'tras2'")} as g2 \\gset
+select retail.actualizar_transmision_guia(:'g1', 'aceptado', 'sandbox', '{"x":1}'::jsonb, 'HASH1', 'http://x/xml', 'http://x/cdr', 'http://x/pdf') as _a \\gset
+select pg_temp.intento(format($f$select retail.registrar_baja_guia_remision(%L, 'no_se_inicio')$f$, :'g2'));
+select pg_temp.mensaje(format($f$select retail.registrar_baja_guia_remision(%L, 'otra cosa')$f$, :'g1'));
+${cambiaA(MICAELA)}
+select pg_temp.intento(format($f$select retail.registrar_baja_guia_remision(%L, 'no_se_inicio')$f$, :'g1'));
+${cambiaA(FELIPE)}
+select count(*) from retail.fn_traslados_sin_guia() where transferencia_id = :'tras';
+select retail.registrar_baja_guia_remision(:'g1', 'cambio_destinatario') = :'g1';
+select estado || '|' || baja_motivo || '|' || (baja_en is not null) || '|' || (baja_por is not null) || '|' || hash from retail.guias_remision where id = :'g1';
+select retail.registrar_baja_guia_remision(:'g1', 'no_se_inicio') = :'g1';
+select retail.actualizar_transmision_guia(:'g1', 'aceptado', 'produccion', null, 'OTRO') as _t \\gset
+select retail.registrar_fallo_transmision_guia(:'g1', 'tarde') as _f \\gset
+select estado || '|' || baja_motivo || '|' || hash || '|' || intentos_transmision || '|' || (ultimo_error is null) from retail.guias_remision where id = :'g1';
+select count(*) from retail.fn_traslados_sin_guia() where transferencia_id = :'tras';
+select pg_temp.intento(format($f$update retail.guias_remision set estado = 'anulado' where id = %L$f$, :'g2'));
+select ${RESERVAR()} as g1c \\gset
+select (:'g1' = :'g1c')::text || '|' || serie || '-' || numero || '|' || estado || '|' || (baja_en is null and baja_motivo is null and hash is null)
+  from retail.guias_remision where id = :'g1';
+select r ->> 'tipo' || '|' || (r ->> 'serie') || '-' || (r ->> 'numero') || '|' || (r ->> 'motivo') || '|' || (r ->> 'hash') || '|' || (r ->> 'cdr_url') || '|' || (r ->> 'baja_por' is not null)
+  from retail.guias_remision g, jsonb_array_elements(g.rechazos) r where g.id = :'g1';`);
+  const [noAceptada, motivoMalo, otraSede, antes, devuelve, anulada, otraVez, tardia, despues, aMano, reemitida, historia] = lineas(r);
+  esperar("solo se da de baja una guía aceptada", r.ok && noAceptada === "guia_no_aceptada", r);
+  esperar("el motivo de la baja es uno de los dos de SUNAT", r.ok && motivoMalo === "Elige por qué se dio de baja: no se inició el traslado, o cambió el destinatario", r);
+  esperar("una cuenta que no opera la sede que envió no la da de baja", r.ok && otraSede === "42501", r);
+  esperar("con la guía aceptada, el traslado no pide guía", r.ok && antes === "0", r);
+  esperar("la baja devuelve la guía", r.ok && devuelve === "t", r);
+  esperar("la guía queda dada de baja con su motivo, cuándo, quién, y su XML", r.ok && anulada === "anulado|Cambió el destinatario|true|true|HASH1", r);
+  esperar("anotarla otra vez no la cambia", r.ok && otraVez === "t", r);
+  esperar("una respuesta tardía de Lucode ni un fallo la devuelven atrás", r.ok && tardia === "anulado|Cambió el destinatario|HASH1|1|true", r);
+  esperar("dada de baja, el traslado vuelve a pedir guía", r.ok && despues === "1", r);
+  esperar("una guía no queda dada de baja sin cuándo ni por qué", r.ok && aMano === "23514", r);
+  esperar("la guía nueva del traslado sale con el número siguiente, pendiente y limpia", r.ok && reemitida === "true|T001-3|pendiente|true", r);
+  esperar("la dada de baja queda en su historia con su motivo, su XML y su constancia", r.ok && historia === "baja|T001-1|Cambió el destinatario|HASH1|http://x/cdr|true", r);
 }
 
 console.log(`\n${casos - fallos}/${casos} casos en verde.`);

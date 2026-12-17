@@ -60,6 +60,11 @@ describe("armarBorrador", () => {
     expect(valor(b.traslado, "Inicio del traslado")).toBe("17/12/2026");
   });
 
+  it("elegido «Auto o moto», sin vehículo guardado, dice lo mismo (20261217224000)", () => {
+    const b = armarBorrador({ ...BASE, vehiculo: null, conductor: null, autoOMoto: true });
+    expect(valor(b.transporte, "Vehículo")).toBe("Auto o moto (categoría M1 o L)");
+    expect(valor(b.transporte, "Placa y conductor")).toBe("No van en un auto o una moto");
+  });
   it("en un auto o una moto NO van placa ni conductor, igual que lo que se manda a SUNAT (T003-1)", () => {
     const b = armarBorrador({ ...BASE, vehiculo: { placa: "P1C358", categoria_m1_l: true } });
     expect(valor(b.transporte, "Vehículo")).toBe("Auto o moto (categoría M1 o L)");

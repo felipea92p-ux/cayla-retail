@@ -2730,7 +2730,14 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       ancla: "guia-remision.acciones",
       opcional: true,
       titulo: "Corregir y reenviar",
-      texto: "Si SUNAT la rechaza, la corriges aquí y sale con el número siguiente. Mientras SUNAT no contesta, el sistema le pregunta solo.",
+      texto: "Si SUNAT la rechaza, la corriges aquí y sale con el número siguiente. Si se dio de baja, aquí emites otra. Mientras SUNAT no contesta, el sistema le pregunta solo.",
+    },
+    {
+      id: "dar-de-baja",
+      ancla: "guia-remision.dar-de-baja",
+      opcional: true,
+      titulo: "Dar de baja",
+      texto: "Si la caja no salió o cambió de destino, la guía se da de baja en SUNAT Operaciones en Línea, con la clave SOL. Después la anotas aquí y el traslado puede sacar otra.",
     },
     {
       id: "imprimir",
@@ -2767,7 +2774,7 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       requiere: ["guia-remision.emitir-boton"],
       preparar: [{ tipo: "clic", ancla: "guia-remision.emitir-boton" }],
       titulo: "Cómo viaja la caja",
-      texto: "Con una empresa de transporte (Marvisur u otra) o en un vehículo propio. Entre sedes de la misma ciudad se propone el vehículo propio.",
+      texto: "Con una empresa de transporte (Marvisur u otra), en un auto o una moto propios (sin placa ni conductor) o en una camioneta o un camión propios. Entre sedes de la misma ciudad se propone el propio.",
     },
     {
       id: "transportista",
@@ -2781,7 +2788,7 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       ancla: "guia-remision.vehiculo",
       opcional: true,
       titulo: "En qué vehículo",
-      texto: "Si va en vehículo propio, tocas su tarjeta. Uno nuevo se agrega con «Otro vehículo»: su placa y si es un auto o una moto.",
+      texto: "Si va en camioneta o camión, tocas su tarjeta. Uno nuevo se agrega con «Otro vehículo», con su placa.",
     },
     {
       id: "conductor",

@@ -13,6 +13,7 @@ import {
   fechaDelTraslado,
   guiaEsDeOtroDia,
   limpiarNotaDeGuia,
+  MOTIVOS_DE_BAJA,
   numeroDeGuia,
   type EstadoGuia,
   type GuiaRemision,
@@ -32,7 +33,8 @@ import {
 //   ASUME:   `supabase` trae la sesión de quien pide (la base decide si puede: solo la sede que envía y los líderes); `servidor` es la
 //            llave de servicio, creada por quien llama ANTES de transmitir, para no mandar a SUNAT lo que después no se pueda guardar.
 //            Desde ADR-0748 también la guía sin traslado (categorías y cantidades, sin tocar el stock) y el transporte privado.
-//   NO HACE: no frena ni cambia el traslado; no anula guías (se emite otra, BACKLOG).
+//   NO HACE: no frena ni cambia el traslado. No da de baja una guía en SUNAT: eso se hace en SUNAT Operaciones en Línea con la clave SOL
+//            (RS 255-2015, art. 8; no hay servicio para hacerlo desde aquí); el ERP solo lo ANOTA (`registrarBajaDeGuia`, 20261217224000).
 //
 export type { Cliente } from "./guias-remision-lecturas";
 export type Respuesta = { status: number; body: Record<string, unknown> };
@@ -48,6 +50,8 @@ export type PedidoDeGuia = {
   /** Sin dato, público (lo de ADR-0745). */
   modalidad?: Modalidad;
   transportistaRuc?: string;
+  /** Privado en un auto o una moto: sin placa ni conductor (20261217224000). */
+  autoOMoto?: boolean;
   placa?: string;
   conductorDocumento?: string;
   /** `AAAA-MM-DD`: la entrega al transportista (público) o la salida (privado). */
@@ -75,6 +79,7 @@ export async function emitirGuia(supabase: Cliente, servidor: Cliente, pedido: P
     pesoKg: pedido.pesoKg,
     bultos: pedido.bultos,
     rucTransportista: pedido.transportistaRuc,
+    autoOMoto: pedido.autoOMoto,
     placa: pedido.placa,
     conductorDocumento: pedido.conductorDocumento,
   });
@@ -100,6 +105,7 @@ export async function emitirGuia(supabase: Cliente, servidor: Cliente, pedido: P
   }
 
   const privado = modalidad === "02";
+  const autoOMoto = privado && Boolean(pedido.autoOMoto);
   const { data, error } = await reservar(supabase, {
     p_transferencia_id: pedido.transferenciaId ?? null,
     p_guia_id: pedido.guiaId ?? null,
@@ -108,8 +114,10 @@ export async function emitirGuia(supabase: Cliente, servidor: Cliente, pedido: P
     p_lineas: pedido.lineas ? pedido.lineas.map((l) => ({ categoria_id: l.categoriaId, cantidad: l.cantidad })) : null,
     p_modalidad: modalidad,
     p_transportista_ruc: privado ? null : (pedido.transportistaRuc ?? null),
-    p_placa: privado ? (pedido.placa ?? null) : null,
-    p_conductor_documento: privado ? (pedido.conductorDocumento ?? null) : null,
+    p_placa: privado && !autoOMoto ? (pedido.placa ?? null) : null,
+    p_conductor_documento: privado && !autoOMoto ? (pedido.conductorDocumento ?? null) : null,
+    // Solo se manda si es verdad: la base publicada antes de 20261217224000 no conoce el argumento y una guía sin él sigue andando.
+    ...(autoOMoto ? { p_auto_o_moto: true } : {}),
     p_fecha: pedido.fechaEntrega,
     p_peso_bruto: pedido.pesoKg,
     p_bultos: pedido.bultos,
@@ -122,7 +130,7 @@ export async function emitirGuia(supabase: Cliente, servidor: Cliente, pedido: P
   // Si la guía YA había salido (otra persona la emitió antes, o en otra pestaña), la base la devolvió tal como estaba: los datos de ESTE
   // pedido no se aplicaron, y quien lo hizo debe saberlo (si no, cree que declaró un peso que el papel legal no dice).
   const previa = await leerGuia(supabase, data);
-  const salioCon = previa.guia ? datosQueNoSalieron(previa.guia, { ...pedido, modalidad }) : null;
+  const salioCon = previa.guia ? datosQueNoSalieron(previa.guia, { ...pedido, modalidad, autoOMoto }) : null;
   const r = await transmitirGuia(supabase, servidor, data);
   return salioCon && r.status === 200 ? { ...r, body: { ...r.body, salioCon } } : r;
 }
@@ -148,6 +156,10 @@ export async function transmitirGuia(supabase: Cliente, servidor: Cliente, guiaI
   if (error) return { status: 503, body: { error: "No se pudo leer la guía. Reintenta." } };
   if (!guia) return { status: 404, body: { error: "No encontramos esa guía, o no tienes permiso para verla" } };
 
+  // Una dada de baja no vuelve a salir con su número: SUNAT ya la tiene de baja. Se emite otra, con el número siguiente (20261217224000).
+  if (guia.estado === "anulado") {
+    return { status: 409, body: { error: `La guía ${numeroDeGuia(guia)} se dio de baja. Emite otra: sale con el número siguiente.` } };
+  }
   // Una rechazada no se reenvía tal cual: Lucode ya tiene ese número, y los mismos datos volverían a ser rechazados. Se corrige (la base le da
   // el número siguiente, 20261217201000) y recién ahí sale.
   if (corrigeConOtroNumero(guia.estado)) {
@@ -172,6 +184,8 @@ export async function transmitirGuia(supabase: Cliente, servidor: Cliente, guiaI
       p_transportista_ruc: guia.transportista_ruc,
       p_placa: guia.vehiculo?.placa ?? null,
       p_conductor_documento: guia.conductor?.numero_documento ?? null,
+      // Una privada sin vehículo es de auto o moto: se vuelve a fechar igual.
+      ...(guia.modalidad_transporte === "02" && !guia.vehiculo ? { p_auto_o_moto: true } : {}),
       p_fecha: fechaDelTraslado(guia),
       p_peso_bruto: Number(guia.peso_bruto_total),
       p_bultos: guia.numero_bultos,
@@ -255,6 +269,21 @@ export async function consultarGuiasEnTramite(
     if (guardado.status === 200 && r.estado !== "PENDIENTE") actualizadas++;
   }
   return { consultadas, actualizadas };
+}
+
+/**
+ * Anota que una guía ACEPTADA se dio de baja en SUNAT Operaciones en Línea (RS 255-2015, art. 8). No manda nada a SUNAT: no hay servicio para
+ * eso, y la baja la hace quien tiene la clave SOL. La base decide si se puede (la sede que la envió o un líder, una guía aceptada) y firma con
+ * el responsable; la misma baja dos veces devuelve la guía sin cambiarla.
+ */
+export async function registrarBajaDeGuia(supabase: Cliente, guiaId: string, motivo: string): Promise<Respuesta> {
+  if (!MOTIVOS_DE_BAJA.some((m) => m.clave === motivo)) {
+    return { status: 400, body: { error: "Elige por qué se dio de baja: no se inició el traslado, o cambió el destinatario" } };
+  }
+  const { data, error } = await rpcLibre(supabase)("registrar_baja_guia_remision", { p_guia_id: guiaId, p_motivo: motivo });
+  if (error) return errorDeBase(error);
+  const { guia } = await leerGuia(supabase, typeof data === "string" ? data : guiaId);
+  return { status: 200, body: { guiaId, estado: guia?.estado ?? "anulado", numero: guia ? numeroDeGuia(guia) : null } };
 }
 
 function reservar(supabase: Cliente, datos: Record<string, unknown>) {
