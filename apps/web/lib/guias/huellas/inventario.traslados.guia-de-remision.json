@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.guia-de-remision",
   "ruta": "/inventario/traslados/guia-de-remision/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 38,
+  "total": 39,
   "controles": {
     "app/(app)/inventario/traslados/guia-de-remision/[id]/page.tsx": [
       "Volver «{rutaDelPaseDeTraslado(traslado.id)}»"
@@ -15,9 +15,10 @@
     "components/guia-remision/GuiaDelTraslado.tsx": [
       "Boton «guia-remision.emitir-boton»",
       "BotonImprimir «Imprimir la guía»",
+      "BotonDescargar «Descargar PDF»",
       "Boton «Enviar a SUNAT»",
       "Boton «Preguntar a SUNAT cómo va»",
-      "Boton «Corregir y reenviar»",
+      "Boton «→() => setHoja(\"corregir\")»",
       "a «XML»",
       "a «Constancia de SUNAT»"
     ],

@@ -268,32 +268,44 @@ describe("guía de remisión: cómo se lee lo que responde Lucode", () => {
 });
 
 describe("payloadGuiaDe en vehículo propio (ADR-0748)", () => {
-  it("modalidad 02 con fecha de inicio, conductor, vehículo e indicador de auto o moto, sin transportista", () => {
-    const p = payloadGuiaDe({
-      serie: "T001",
-      numero: 9,
-      fechaEmision: "2026-12-16",
-      horaEmision: "10:00",
-      modalidad: "02",
-      fechaInicioTraslado: "2026-12-16",
-      destinatario: { tipoDeDocumento: "6", numeroDeDocumento: "20123456789", denominacion: "CAYLA SAC", direccion: "Av. X" },
-      puntoDePartida: { ubigeo: "150115", direccion: "Jr. A", codigoEstablecimiento: "0003" },
-      puntoDeLlegada: { ubigeo: "150122", direccion: "Av. B", codigoEstablecimiento: "0004" },
-      pesoBrutoTotal: 2,
-      numeroDeBultos: 1,
-      vehiculo: { placa: "ABC123" },
-      conductor: { tipoDeDocumento: "1", numeroDeDocumento: "47101979", nombres: "JUAN", apellidos: "GONZALES", licencia: "Q43101919" },
-      vehiculoM1L: true,
-      items: [{ codigoInterno: "CMS", descripcion: "Camisas y Blusas", unidadDeMedida: "NIU", cantidad: 12 }],
-    });
+  const PRIVADA: DatosGuia = {
+    serie: "T001",
+    numero: 9,
+    fechaEmision: "2026-12-16",
+    horaEmision: "10:00",
+    modalidad: "02",
+    fechaInicioTraslado: "2026-12-16",
+    destinatario: { tipoDeDocumento: "6", numeroDeDocumento: "20123456789", denominacion: "CAYLA SAC", direccion: "Av. X" },
+    puntoDePartida: { ubigeo: "150115", direccion: "Jr. A", codigoEstablecimiento: "0003" },
+    puntoDeLlegada: { ubigeo: "150122", direccion: "Av. B", codigoEstablecimiento: "0004" },
+    pesoBrutoTotal: 2,
+    numeroDeBultos: 1,
+    vehiculo: { placa: "ABC123" },
+    conductor: { tipoDeDocumento: "1", numeroDeDocumento: "47101979", nombres: "JUAN", apellidos: "GONZALES", licencia: "Q43101919" },
+    vehiculoM1L: false,
+    items: [{ codigoInterno: "CMS", descripcion: "Camisas y Blusas", unidadDeMedida: "NIU", cantidad: 12 }],
+  };
+
+  it("en un vehículo de carga: modalidad 02 con fecha de inicio, placa y conductor, sin transportista", () => {
+    const p = payloadGuiaDe(PRIVADA);
     expect(p.modalidad_de_transporte).toBe("02");
     expect(p.fecha_inicio_de_traslado).toBe("2026-12-16");
-    expect(p.indicador_vehiculo_m1_l).toBe(true);
+    expect(p.indicador_vehiculo_m1_l).toBe(false);
     expect(p).not.toHaveProperty("transportista");
     expect(p).not.toHaveProperty("fecha_entrega_a_transportista");
     expect(p.vehiculos).toEqual([{ vehiculo: "principal", numero_de_placa: "ABC123" }]);
     expect(p.conductores).toEqual([
       { conductor: "principal", tipo_de_documento: "1", numero_de_documento: "47101979", nombres: "JUAN", apellidos: "GONZALES", numero_licencia_conducir: "Q43101919" },
     ]);
+  });
+
+  // T003-1, la primera guía privada de producción (2026-12-17): marca de auto o moto MÁS placa y conductor, y SUNAT la rechazó. Con la
+  // marca, SUNAT no admite el vehículo principal (error 3354) ni el conductor principal (3455); el sandbox de Lucode lo aceptaba.
+  it("en un auto o una moto (M1 o L): la marca, sin placa ni conductor aunque el ERP los tenga", () => {
+    const p = payloadGuiaDe({ ...PRIVADA, vehiculoM1L: true });
+    expect(p.indicador_vehiculo_m1_l).toBe(true);
+    expect(p.fecha_inicio_de_traslado).toBe("2026-12-16");
+    expect(p).not.toHaveProperty("vehiculos");
+    expect(p).not.toHaveProperty("conductores");
   });
 });

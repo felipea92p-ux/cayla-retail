@@ -4,6 +4,7 @@ import { capturarError } from "./errores";
 import { esYaEmitido } from "./ya-emitido-reglas";
 import { leerGuia, leerGuiaDelTraslado, rpcLibre, type Cliente, type ErrorRpc } from "./guias-remision-lecturas";
 import {
+  corrigeConOtroNumero,
   datosDeGuiaParaLucode,
   datosQueNoSalieron,
   errorDeEmisionDeGuia,
@@ -147,6 +148,12 @@ export async function transmitirGuia(supabase: Cliente, servidor: Cliente, guiaI
   if (error) return { status: 503, body: { error: "No se pudo leer la guía. Reintenta." } };
   if (!guia) return { status: 404, body: { error: "No encontramos esa guía, o no tienes permiso para verla" } };
 
+  // Una rechazada no se reenvía tal cual: Lucode ya tiene ese número, y los mismos datos volverían a ser rechazados. Se corrige (la base le da
+  // el número siguiente, 20261217201000) y recién ahí sale.
+  if (corrigeConOtroNumero(guia.estado)) {
+    return { status: 409, body: { error: `SUNAT rechazó la guía ${numeroDeGuia(guia)}. Corrígela: sale con el número siguiente.` } };
+  }
+
   if (guiaEsDeOtroDia(guia, fechaDeLima())) {
     // Si el envío que se creyó perdido sí llegó, se guarda lo que diga SUNAT: esa guía ya tiene su fecha y no se toca.
     if (guia.estado === "pendiente" && guia.intentos_transmision > 0) {
@@ -192,6 +199,64 @@ export async function transmitirGuia(supabase: Cliente, servidor: Cliente, guiaI
   return resultado.ok ? guardarResultado(servidor, guia, resultado) : anotarFallo(servidor, guia, resultado);
 }
 
+/** Pregunta a Lucode cómo va una guía ENVIADA y guarda lo que diga SUNAT. Nunca envía nada: si la guía no está enviada, devuelve su estado tal
+ *  cual. La pide la pantalla de la guía al abrirse y su botón «Preguntar»; leerla con la sesión de quien pide es lo que decide si puede. */
+export async function consultarGuia(supabase: Cliente, servidor: Cliente, guiaId: string): Promise<Respuesta> {
+  const { guia, error } = await leerGuia(supabase, guiaId);
+  if (error) return { status: 503, body: { error: "No se pudo leer la guía. Reintenta." } };
+  if (!guia) return { status: 404, body: { error: "No encontramos esa guía, o no tienes permiso para verla" } };
+  if (guia.estado !== "enviado") return { status: 200, body: cuerpoDe(guia.estado, guia.entorno_transmision, guia) };
+  const r = await consultarGuiaLucode(guia.serie, guia.numero);
+  // Una consulta que no llegó no cambia nada de la guía (no es un intento de envío): se dice y se vuelve a preguntar después.
+  if (!r.ok) return { status: 502, body: { error: r.detalle, motivo: r.motivo } };
+  return guardarResultado(servidor, guia, r);
+}
+
+/** Cuánto tiempo se sigue preguntando por una guía enviada: SUNAT contesta en minutos; una que no contesta en dos días la mira una persona. */
+const DIAS_PREGUNTANDO = 2;
+
+/** Lo que hace el trabajo programado cada 5 minutos (`GET /api/lucode/reintentar`): pregunta por las guías enviadas que SUNAT todavía no
+ *  contesta, las más olvidadas primero, para que una rechazada no siga diciendo «Enviada» (T003-1, 2026-12-17: rechazada en Lucode y
+ *  «enviada» en el ERP). Solo con la llave de servicio: no hay sesión de persona. `hasta` corta antes de empezar otra (el tope de Vercel). */
+export async function consultarGuiasEnTramite(
+  servidor: Cliente,
+  { limite = 3, hasta = Number.POSITIVE_INFINITY }: { limite?: number; hasta?: number } = {},
+): Promise<{ consultadas: number; actualizadas: number; error?: string }> {
+  const desde = new Date(Date.now() - DIAS_PREGUNTANDO * 24 * 60 * 60 * 1000).toISOString();
+  const tabla = servidor.from.bind(servidor) as unknown as (t: string) => {
+    select: (c: string) => {
+      eq: (c: string, v: string) => {
+        gte: (c: string, v: string) => {
+          order: (c: string, o: { ascending: boolean; nullsFirst: boolean }) => {
+            limit: (n: number) => PromiseLike<{ data: Pick<GuiaRemision, "id" | "serie" | "numero">[] | null; error: { message: string } | null }>;
+          };
+        };
+      };
+    };
+  };
+  const { data, error } = await tabla("guias_remision")
+    .select("id, serie, numero")
+    .eq("estado", "enviado")
+    .gte("created_at", desde)
+    .order("ultimo_intento_en", { ascending: true, nullsFirst: true })
+    .limit(limite);
+  if (error) {
+    capturarError("lucode/guia: no se pudo leer las guías en trámite", new Error(error.message));
+    return { consultadas: 0, actualizadas: 0, error: error.message };
+  }
+  let consultadas = 0;
+  let actualizadas = 0;
+  for (const guia of data ?? []) {
+    if (Date.now() > hasta) break;
+    consultadas++;
+    const r = await consultarGuiaLucode(guia.serie, guia.numero);
+    if (!r.ok) continue;
+    const guardado = await guardarResultado(servidor, guia, r);
+    if (guardado.status === 200 && r.estado !== "PENDIENTE") actualizadas++;
+  }
+  return { consultadas, actualizadas };
+}
+
 function reservar(supabase: Cliente, datos: Record<string, unknown>) {
   return rpcLibre(supabase)("reservar_guia_remision", datos);
 }
@@ -206,7 +271,11 @@ async function anotarFallo(servidor: Cliente, guia: GuiaRemision, fallo: Extract
 }
 
 /** Guarda lo que SUNAT contestó (por Lucode) y arma la respuesta para la pantalla. */
-async function guardarResultado(servidor: Cliente, guia: GuiaRemision, resultado: Extract<ResultadoLucode, { ok: true }>): Promise<Respuesta> {
+async function guardarResultado(
+  servidor: Cliente,
+  guia: Pick<GuiaRemision, "id" | "serie" | "numero">,
+  resultado: Extract<ResultadoLucode, { ok: true }>,
+): Promise<Respuesta> {
   const numero = numeroDeGuia(guia);
   const nuevoEstado = estadoDeGuiaSegunLucode(resultado.estado);
   // Lo escribe el servidor, no la sesión (ADR-0675): la base solo le acepta este estado a la llave de servicio.

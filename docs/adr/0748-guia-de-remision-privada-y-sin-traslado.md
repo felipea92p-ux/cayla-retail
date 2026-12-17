@@ -1,6 +1,6 @@
 # ADR-0748 · La guía de remisión también va en vehículo propio, y sale aunque no haya un traslado registrado
 
-- **Fecha:** 2026-12-16 · **Estado:** construido y probado en LOCAL y contra el **sandbox real de Lucode**. **La migración `20261216225000` está PEGADA en producción**
+- **Fecha:** 2026-12-16 (act. 2026-12-17, abajo) · **Estado:** construido y probado en LOCAL y contra el **sandbox real de Lucode**. **La migración `20261216225000` está PEGADA en producción**
   (2026-12-16, con el OK de Felipe; ver «Cómo se pega»). Rama `claude/guia-remision-privado-y-sin-traslado`; número reservado con `pnpm reservar adr`.
 - **Decide:** Felipe, 2026-12-16: «verifica exactamente qué campos pide la SUNAT y si tenemos todos los mínimos viables; el primero que veo que no está es elegir el transporte
   privado. Al realizar el traslado ahí mismo te debería llevar a generar la guía con esa misma información. Hay veces que en Taller no registran lo que realizan, así que debe
@@ -82,3 +82,34 @@ ejecutable por `anon`, `vehiculos` y `conductores` con RLS y 0 políticas, y los
 - Tienda LIM sigue sin estar declarada como anexo (ADR-0745): no emite ni recibe guías.
 - Que el contador confirme que la categoría alcanza como «descripción detallada» en la guía sin traslado.
 - Lo de ADR-0745 que sigue abierto: reintento automático, anular una guía.
+
+## Actualización 2026-12-17: la primera guía privada real, T003-1, y lo que dejó
+
+**Lo que pasó.** Felipe emitió en producción T003-1 (Tienda AQP a Tienda TRU, una prenda, en su vehículo P1C358 dado de alta como «Auto o moto») y SUNAT la **rechazó**. Lucode
+solo dice «El documento fue rechazado por SUNAT, compruebe sus datos»: ni su API (`/api/v3/status`) ni su panel («Ver JSON» da `undefined`) traen el código, y la constancia no se
+puede bajar. El XML firmado (público) muestra la causa: llevaba la marca `SUNAT_Envio_IndicadorTrasladoVehiculoM1L` **y además** la placa y el conductor. El catálogo de errores de
+SUNAT tiene los dos rechazos exactos —**3354** «No debe ingresar informacion de vehiculo principal» y **3455** «No debe ingresar informacion del conductor principal»— y las librerías
+que emiten guías para SUNAT omiten vehículo y conductor con esa marca (Greenter, `guia-misma-empresa.php`: motivo 04, privado, M1 o L, sin los dos). El anexo de la RS 123-2022 dice
+que con M1 o L «no es obligatorio»; la validación de SUNAT va más allá y los rechaza. El sandbox de Lucode los aceptaba (T001-7001), por eso no se vio antes. El ERP, además,
+siguió diciendo «Enviada» de una guía rechazada: solo preguntaba si alguien apretaba el botón.
+
+**Lo que se decide (Felipe: «arregla todos esos campos… y en el sistema se debe poder descargar la guía como PDF»):**
+
+1. **En un auto o una moto, la guía sale solo con la marca** (`payloadGuiaDe`, `lib/lucode.ts`): sin `vehiculos` ni `conductores`. El ERP igual guarda la placa y quién maneja
+   (son de CAYLA, no del papel), y «Así sale la guía» dice «Auto o moto, sin placa ni conductor» (`viajaEnDicho`). En un vehículo de carga, todo sigue igual.
+2. **Una guía rechazada se corrige con el SIGUIENTE número de su serie** (migración `20261217201000`; cambia la decisión 4 de ADR-0745, «con el mismo número»): Lucode ya tiene el
+   número rechazado y contesta «fue emitido anteriormente» a uno que ya tiene (ADR-0378), así que reenviarlo dejaba la guía trabada. El número rechazado queda anotado en
+   `guias_remision.rechazos` (serie, número, motivo, ambiente, cuándo) y la pantalla dice «Reemplaza a T003-1 (rechazada por SUNAT)». Una rechazada no se reenvía tal cual (`409`).
+3. **El ERP pregunta solo cómo va una guía enviada**: al abrirla (`POST /api/lucode/guia/consultar`, sin loader y sin responsable, porque leer no firma nada) y en el trabajo
+   programado de cada 5 minutos (`GET /api/lucode/reintentar` → `consultarGuiasEnTramite`, las enviadas de los últimos 2 días, 3 por pasada). «Preguntar a SUNAT cómo va» ya no
+   pide elegir quién consulta.
+4. **«Descargar PDF»** junto a «Imprimir la guía», solo de una guía aceptada (`GET /api/lucode/guia/pdf?id=`): el servidor lo baja de Lucode —y solo de Lucode,
+   `pdfDeLucodePermitido`— y lo entrega como `Guia-de-remision-T003-2.pdf`. Un enlace a otro dominio se abre, no se descarga.
+
+**Cómo se verificó.** `lucode.test.ts` (auto o moto sin placa ni conductor; vehículo de carga con los dos), `transmitir-guia.test.ts` (consulta sola, barrido, rechazada que no se
+reenvía), `guias-remision-reglas.test.ts`, y `pnpm pruebas:guia-de-remision-traslados` (90 casos: la rechazada sale con el número siguiente, anota el rechazo, no gasta dos
+números). En el navegador, con el Lucode falso que ahora rechaza lo que SUNAT rechaza: T001-7009 en auto o moto salió aceptada y se descargó su PDF; T001-7010, rechazada, se corrigió
+y salió como T001-7011 con «Reemplaza a T001-7010».
+
+**Falta.** Pegar `20261217201000` en producción y, recién entonces, corregir T003-1 desde el ERP (saldrá como T003-2). Confirmar que la P1C358 es de verdad M1 (auto) y no N1
+(camioneta de carga): si es N1, se marca como «Vehículo de carga» y la guía lleva placa y conductor.

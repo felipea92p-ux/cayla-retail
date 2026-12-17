@@ -2723,14 +2723,21 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       ancla: "guia-remision.estado",
       opcional: true,
       titulo: "En qué va la guía",
-      texto: "Su número y qué dijo SUNAT. Antes de entregar la caja tiene que decir «Aceptada por SUNAT»; si aún no contesta, pregúntale con su botón.",
+      texto: "Su número y qué dijo SUNAT. Antes de entregar la caja tiene que decir «Aceptada por SUNAT»; si aún no contesta, el sistema le pregunta solo.",
     },
     {
       id: "acciones",
       ancla: "guia-remision.acciones",
       opcional: true,
       titulo: "Imprimir y reenviar",
-      texto: "Cuando SUNAT la acepta aparece «Imprimir la guía», que la abre en otra pestaña: va con la caja. Si la rechaza, la corriges aquí y conserva su número.",
+      texto: "Cuando SUNAT la acepta aparece «Imprimir la guía», que la abre en otra pestaña: va con la caja. Si la rechaza, la corriges aquí y sale con el número siguiente.",
+    },
+    {
+      id: "descargar",
+      ancla: "guia-remision.descargar",
+      opcional: true,
+      titulo: "Descargar el PDF",
+      texto: "Guarda la guía aceptada como archivo, con su número en el nombre: para mandarla por WhatsApp a quien lleva la caja.",
     },
     {
       id: "prendas",

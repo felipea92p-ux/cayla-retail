@@ -12,6 +12,7 @@ import { mensajeParaLaOtraSede, type PrendaEnviada } from "@/lib/traslados-regla
 import { rutaDeLaGuiaDeRemision, rutaDeUnaGuia } from "@/lib/traslados-guia-reglas";
 import { Boton } from "@/components/ui/campos";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
+import { BotonDescargar } from "@/components/ui/BotonDescargar";
 import { Chip } from "@/components/ui/Chip";
 import { HojaEmitirGuia, type GuiaEmitida } from "@/components/guia-remision/HojaEmitirGuia";
 import { textoEstadoGuia, type EstadoGuia } from "@/lib/guias-remision-reglas";
@@ -172,6 +173,9 @@ export function TrasladoEnviado({
                 <BotonImprimir href={emitida.pdfUrl} nuevaPestana peso={emitida.entorno === "produccion" ? "primario" : "fantasma"}>
                   Imprimir la guía
                 </BotonImprimir>
+              )}
+              {emitida.estado === "aceptado" && emitida.pdfUrl && (
+                <BotonDescargar href={`/api/lucode/guia/pdf?id=${emitida.guiaId}`}>Descargar PDF</BotonDescargar>
               )}
               <Link href={rutaDeUnaGuia(emitida.guiaId)} className="btn-cayla btn-enlace">
                 Ver la guía

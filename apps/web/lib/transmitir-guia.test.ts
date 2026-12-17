@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emitirGuia, estadoDeGuiaSegunLucode, transmitirGuiaDelTraslado, type Cliente } from "./transmitir-guia";
+import { consultarGuia, consultarGuiasEnTramite, emitirGuia, estadoDeGuiaSegunLucode, transmitirGuiaDelTraslado, type Cliente } from "./transmitir-guia";
 import { fechaDeLima } from "./lucode";
 import { sumarDiasAFecha, type GuiaRemision } from "./guias-remision-reglas";
 
@@ -329,12 +329,15 @@ describe("una guía de otro día que no llegó a SUNAT", () => {
     expect(JSON.parse(String((f.mock.calls[0][1] as RequestInit).body)).fecha_de_emision).toBe(HOY);
   });
 
-  it("rechazada: lo mismo", async () => {
+  it("rechazada: no se reenvía tal cual ni se fecha sola; se corrige y sale con el número siguiente (20261217201000)", async () => {
     vi.stubEnv("LUCODE_TOKEN", "t");
-    lucode({ success: true, payload: { estado: "ACEPTADO" } });
+    const f = lucode({ success: true, payload: { estado: "ACEPTADO" } });
     const sesion = sesionQueRefecha({ ...VIEJA, estado: "rechazado", intentos_transmision: 1 });
-    await transmitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, "t1");
-    expect(sesion.llamadas.some((l) => l.fn === "reservar_guia_remision")).toBe(true);
+    const r = await transmitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, "t1");
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe("SUNAT rechazó la guía T001-5. Corrígela: sale con el número siguiente.");
+    expect(f).not.toHaveBeenCalled();
+    expect(sesion.llamadas.map((l) => l.fn)).toEqual(["fn_guia_del_traslado"]);
   });
 
   it("si el envío que se creyó perdido sí llegó, se guarda lo que diga SUNAT y no se vuelve a fechar ni a enviar", async () => {
@@ -446,5 +449,98 @@ describe("la guía en vehículo propio y la guía sin traslado (ADR-0748)", () =
       p_lineas: [{ categoria_id: "c1", cantidad: 12 }],
     });
     expect(r.body).toMatchObject({ guiaId: "g9", estado: "aceptado" });
+  });
+});
+
+// Saber qué contestó SUNAT sin enviar nada (ADR-0748, act. 2026-12-17): T003-1 quedó «Enviada» en el ERP estando rechazada en Lucode.
+describe("consultarGuia: la pantalla pregunta cómo va", () => {
+  it("una enviada se pregunta a Lucode y se guarda lo que contestó SUNAT, con su motivo", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    const f = lucode({ success: false, message: "El documento fue rechazado por SUNAT, compruebe sus datos.", payload: { estado: "RECHAZADO" } });
+    const sesion = baseDe({ fn_guia_remision: { data: [{ ...GUIA, estado: "enviado" }] } });
+    const servidor = baseDe({});
+    const r = await consultarGuia(sesion.cliente, servidor.cliente, "g1");
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ estado: "rechazado", motivoRechazo: "El documento fue rechazado por SUNAT, compruebe sus datos." });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0][0]).endsWith("/api/v3/status")).toBe(true);
+    expect(servidor.llamadas.map((l) => l.fn)).toEqual(["actualizar_transmision_guia"]);
+  });
+
+  it("una que no está enviada no se pregunta ni se envía: vuelve tal cual", async () => {
+    const f = vi.spyOn(globalThis, "fetch");
+    for (const estado of ["pendiente", "aceptado", "rechazado"] as const) {
+      const servidor = baseDe({});
+      const r = await consultarGuia(baseDe({ fn_guia_remision: { data: [{ ...GUIA, estado }] } }).cliente, servidor.cliente, "g1");
+      expect(r).toMatchObject({ status: 200, body: { estado } });
+      expect(servidor.llamadas).toHaveLength(0);
+    }
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("si Lucode no contesta, la guía no cambia (no es un intento de envío)", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("timeout"));
+    const servidor = baseDe({});
+    const r = await consultarGuia(baseDe({ fn_guia_remision: { data: [{ ...GUIA, estado: "enviado" }] } }).cliente, servidor.cliente, "g1");
+    expect(r.status).toBe(502);
+    expect(servidor.llamadas).toHaveLength(0);
+  });
+
+  it("sin guía, o sin permiso para verla, 404 y no llama a nadie", async () => {
+    const f = vi.spyOn(globalThis, "fetch");
+    const r = await consultarGuia(baseDe({}).cliente, baseDe({}).cliente, "g1");
+    expect(r.status).toBe(404);
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("consultarGuiasEnTramite: el barrido de cada 5 minutos", () => {
+  /** La llave de servicio de mentira: lee de la tabla lo que le digas y guarda cada rpc. */
+  function servidorCon(guias: { id: string; serie: string; numero: number }[] | null, error: { message: string } | null = null) {
+    const base = baseDe({});
+    const filtros: unknown[][] = [];
+    const cadena = {
+      select: (...a: unknown[]) => (filtros.push(["select", ...a]), cadena),
+      eq: (...a: unknown[]) => (filtros.push(["eq", ...a]), cadena),
+      gte: (...a: unknown[]) => (filtros.push(["gte", ...a]), cadena),
+      order: (...a: unknown[]) => (filtros.push(["order", ...a]), cadena),
+      limit: (...a: unknown[]) => (filtros.push(["limit", ...a]), Promise.resolve({ data: guias, error })),
+    };
+    const cliente = Object.assign(base.cliente as object, { from: (t: string) => (filtros.push(["from", t]), cadena) }) as unknown as Cliente;
+    return { cliente, llamadas: base.llamadas, filtros };
+  }
+
+  it("pregunta solo por las enviadas de los dos últimos días, las más olvidadas primero, y guarda lo que contestó SUNAT", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    const f = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, payload: { estado: "RECHAZADO" } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, payload: { estado: "PENDIENTE" } }), { status: 200 }));
+    const s = servidorCon([
+      { id: "g1", serie: "T003", numero: 1 },
+      { id: "g2", serie: "T003", numero: 2 },
+    ]);
+    const r = await consultarGuiasEnTramite(s.cliente);
+    expect(r).toEqual({ consultadas: 2, actualizadas: 1 });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(f.mock.calls.every((c) => String(c[0]).endsWith("/api/v3/status"))).toBe(true);
+    expect(s.llamadas.map((l) => [l.fn, l.args.p_estado])).toEqual([
+      ["actualizar_transmision_guia", "rechazado"],
+      ["actualizar_transmision_guia", "enviado"],
+    ]);
+    expect(s.filtros).toContainEqual(["eq", "estado", "enviado"]);
+    expect(s.filtros).toContainEqual(["order", "ultimo_intento_en", { ascending: true, nullsFirst: true }]);
+    expect(s.filtros).toContainEqual(["limit", 3]);
+    const desde = Date.parse(String(s.filtros.find((x) => x[0] === "gte")?.[2]));
+    expect(Math.round((Date.now() - desde) / 86_400_000)).toBe(2);
+  });
+
+  it("pasado su tiempo no empieza otra, y si no puede leer la tabla no llama a Lucode", async () => {
+    const f = vi.spyOn(globalThis, "fetch");
+    expect(await consultarGuiasEnTramite(servidorCon([{ id: "g1", serie: "T003", numero: 1 }]).cliente, { hasta: Date.now() - 1 })).toEqual({ consultadas: 0, actualizadas: 0 });
+    const r = await consultarGuiasEnTramite(servidorCon(null, { message: "caída" }).cliente);
+    expect(r).toMatchObject({ consultadas: 0, actualizadas: 0, error: "caída" });
+    expect(f).not.toHaveBeenCalled();
   });
 });
