@@ -515,6 +515,9 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   columna `rechazos`); `POST /api/lucode/guia/consultar` → `consultarGuia` (la pantalla, al abrir una enviada, y su botón «Preguntar»); el cron `GET /api/lucode/reintentar` suma
   `consultarGuiasEnTramite`; `GET /api/lucode/guia/pdf?id=` baja de Lucode el PDF de una aceptada («Descargar PDF» en `GuiaDelTraslado` y `TrasladoEnviado`). En un auto o una moto,
   `payloadGuiaDe` manda la marca sin placa ni conductor.
+  **La guía impresa (act. 2026-12-17 c):** `/inventario/traslados/guias/[id]/imprimir` → `leerGuia` + `leerQrYHoraDeGuia` (`lib/guia-impresa.ts`: baja de Lucode la
+  constancia y el XML; `qrDeLaConstancia`, `horaDelXml` en `lib/guia-impresa-reglas.ts`) → `ImprimirGuiaRemision.tsx` con `GuiaImpresa.tsx`
+  (`app/estilos/guia-remision-impresa.css`, raíz `#guia-remision-print`). «Imprimir la guía» lleva ahí (`rutaParaImprimirGuia`).
   **Recibir (ADR-0239, sin cambios de regla):** `getTrasladoDetalle` (líneas por `fn_traslado_lineas`) → `ReversoPase` → `useRecepcion`:
   conteo a ciegas con `leerConteo`; cada casilla se guarda sola en `registrar_recepcion_traslado` con `x-espera: no` (`crearColaEnSerie`; lo guardado lo recuerda la pestaña en `lib/recepcion-traslado-memoria.ts` y, si al volver con «atrás» se dibuja la copia del router, `useTrasladoAlDia` lo pone encima y pide la página de nuevo con `lib/copia-de-pagina.ts`, ADR-0239 act. 2026-11-11);
   escaneo `resolverEscaneo` (pistola o cámara: `EscanerConteo`), prenda de más; «Terminé de contar» compara; `confirmar_traslado(p_destino)`

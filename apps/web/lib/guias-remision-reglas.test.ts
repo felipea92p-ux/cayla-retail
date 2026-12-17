@@ -4,7 +4,7 @@ import {
   datosDeGuiaParaLucode,
   nombreDelPdfDeGuia,
   numerosRechazados,
-  pdfDeLucodePermitido,
+  urlDeLucodePermitida,
   viajaEnDicho,
   esPlacaValida,
   nombreDelConductor,
@@ -341,18 +341,18 @@ describe("una guía rechazada y su PDF (20261217201000)", () => {
     expect(numerosRechazados({})).toEqual([]);
   });
   it("el PDF solo se baja de Lucode", () => {
-    expect(pdfDeLucodePermitido("https://app.apisunat.pe/dispatch/pdf/a4/3848/x/20605964550-09-T003-1")).toBe(true);
-    expect(pdfDeLucodePermitido("https://sandbox.apisunat.pe/pdf/a4/x")).toBe(true);
-    expect(pdfDeLucodePermitido("http://app.apisunat.pe/x")).toBe(false);
-    expect(pdfDeLucodePermitido("https://app.apisunat.pe.otro.com/x")).toBe(false);
-    expect(pdfDeLucodePermitido("https://usuario:clave@app.apisunat.pe/x")).toBe(false);
-    expect(pdfDeLucodePermitido("http://169.254.169.254/latest")).toBe(false);
-    expect(pdfDeLucodePermitido(null)).toBe(false);
-    expect(pdfDeLucodePermitido("no es una dirección")).toBe(false);
+    expect(urlDeLucodePermitida("https://app.apisunat.pe/dispatch/pdf/a4/3848/x/20605964550-09-T003-1")).toBe(true);
+    expect(urlDeLucodePermitida("https://sandbox.apisunat.pe/pdf/a4/x")).toBe(true);
+    expect(urlDeLucodePermitida("http://app.apisunat.pe/x")).toBe(false);
+    expect(urlDeLucodePermitida("https://app.apisunat.pe.otro.com/x")).toBe(false);
+    expect(urlDeLucodePermitida("https://usuario:clave@app.apisunat.pe/x")).toBe(false);
+    expect(urlDeLucodePermitida("http://169.254.169.254/latest")).toBe(false);
+    expect(urlDeLucodePermitida(null)).toBe(false);
+    expect(urlDeLucodePermitida("no es una dirección")).toBe(false);
   });
   it("el Lucode falso solo vale si se lo nombra", () => {
-    expect(pdfDeLucodePermitido("http://127.0.0.1:4790/pdf/guia_remision_remitente/T001-1")).toBe(false);
-    expect(pdfDeLucodePermitido("http://127.0.0.1:4790/pdf/guia_remision_remitente/T001-1", "http://127.0.0.1:4790")).toBe(true);
+    expect(urlDeLucodePermitida("http://127.0.0.1:4790/pdf/guia_remision_remitente/T001-1")).toBe(false);
+    expect(urlDeLucodePermitida("http://127.0.0.1:4790/pdf/guia_remision_remitente/T001-1", "http://127.0.0.1:4790")).toBe(true);
   });
   it("el archivo se llama con el número de la guía", () => {
     expect(nombreDelPdfDeGuia({ serie: "T003", numero: 2 })).toBe("Guia-de-remision-T003-2.pdf");

@@ -134,3 +134,26 @@ como hace SUNAT**. Queda así (`HojaEmitirGuia.tsx`):
   recién ahí se emite. La empresa y las direcciones las lee `leerPapelDeGuia` (`configuracion_empresa`, `ubicacion_datos_fiscales`): sin ellas, el
   borrador dice «—» y la guía igual sale con lo que tiene la base.
 - `AsiSaleLaGuia.tsx` se borró.
+
+## Actualización 2026-12-17 (c): la guía impresa por el ERP, con el QR de SUNAT
+
+Felipe: «¿el sistema puede generar un PDF más elaborado, como se hace con las boletas, manteniendo todos los datos relevantes y sobre todo el QR?».
+Se leyó el QR del PDF de Lucode, el de T003-1 en producción y el de una guía del sandbox: solo abre ese mismo PDF en su web, no es un código
+de SUNAT. La RS 255-2015, art. 6 (texto de la RS 000123-2022), dice que con un PSE se exhibe el QR «generado por el contribuyente a partir de
+la información proporcionada por la SUNAT en el CDR». Esa información es una dirección `https` de `sunat.gob.pe` en
+`DocumentResponse/DocumentReference/DocumentDescription` de la constancia (así la lee también `alonso804/sunat-sdk`, que habla directo con
+SUNAT). Felipe eligió: **«QR de SUNAT»**.
+
+- **El papel** (`GuiaImpresa`, `app/estilos/guia-remision-impresa.css`): A4 como `BoletaA4`, con el logo, la caja del RUC con la guía y su
+  número, quien la emite y la recibe, el motivo, las fechas (con la hora del XML firmado), las dos sedes con su anexo, dirección y ubigeo, el
+  transporte, lo que lleva, las observaciones, el QR y el código de verificación. Lo que dice sale de la guía guardada (`entradaDelPapel` →
+  `armarBorrador`, lo mismo que el borrador de la hoja). En el sandbox dice «De prueba: sin valor legal».
+- **El QR** (`lib/guia-impresa-reglas.ts`, `lib/guia-impresa.ts`): el servidor baja de Lucode la constancia y el XML, y solo de Lucode
+  (`urlDeLucodePermitida`). Si la constancia no trae el QR o Lucode no responde, el papel sale con el enlace de Lucode y la pantalla lo avisa;
+  nunca se inventa un QR.
+- **Dónde:** `/inventario/traslados/guias/[id]/imprimir`, solo con una guía aceptada. «Imprimir la guía» (en la guía y al enviar un traslado)
+  lleva ahí; se imprime o se guarda en PDF desde la ventana de impresión, con el nombre «Guia-de-remision-T003-2». El PDF de Lucode queda en
+  «Para el contador».
+- **Falta:** confirmar con la primera guía ACEPTADA de producción (T003-2) que la constancia que guarda Lucode trae ese texto. T003-1 fue rechazada
+  y la constancia del sandbox es de prueba. Si no lo trae, el papel sale con el enlace de Lucode y lo dice.
+

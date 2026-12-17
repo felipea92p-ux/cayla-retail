@@ -7,6 +7,8 @@
 - [x] **`20261217201000` pegada en producción el 2026-12-17** (dos partes, con el OK de Felipe): `reservar_guia_remision` con huella `19edf7c481`, igual que en local; T003-1 intacta.
 - [x] La hoja por pasos: tarjetas con ícono y «+ Otro…» en la misma fila, sin la vista previa del costado, y «Revisa la guía» (el borrador) antes de emitir.
 - [ ] Correr `guias:recorrer` y `tema:auditar` de la hoja nueva (no se corrieron: lectura de capturas).
+- [x] La guía impresa por el ERP (A4 con la marca, las sedes con su anexo y el QR de SUNAT de la constancia), en `/inventario/traslados/guias/[id]/imprimir`.
+- [ ] Con T003-2 aceptada: confirmar que la constancia de Lucode trae el QR de SUNAT (la pantalla avisa si salió el de Lucode) e imprimirla en la tienda.
 - [ ] Corregir T003-1 desde el ERP en producción (saldrá T003-2) y revisarla en la consulta de SUNAT.
 - [ ] Confirmar en la tarjeta de propiedad que la P1C358 es M1 (auto). Si es N1 (camioneta de carga), marcarla como «Vehículo de carga».
 - [ ] `docs/datos/generado/` con el próximo volcado (la columna `rechazos`).

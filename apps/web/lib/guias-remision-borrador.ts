@@ -11,6 +11,8 @@ export type EntradaDelBorrador = {
   /** «T001-5» si se corrige una pendiente; null si el número sale al emitir. */
   numero: string | null;
   hoy: string;
+  /** «14:35», la hora en que salió (la guía impresa la lee del XML); sin ella, solo la fecha. */
+  hora?: string | null;
   modalidad: Modalidad;
   /** `AAAA-MM-DD`: la entrega al transportista (público) o la salida (privado). */
   fecha: string | null;
@@ -94,7 +96,7 @@ export function armarBorrador(e: EntradaDelBorrador): Borrador {
       { rotulo: "Motivo", valor: "Traslado entre establecimientos de la misma empresa" },
     ],
     traslado: [
-      { rotulo: "Fecha de emisión", valor: fechaDePapel(e.hoy) },
+      { rotulo: "Fecha de emisión", valor: `${fechaDePapel(e.hoy)}${e.hora ? ` ${e.hora}` : ""}` },
       { rotulo: e.modalidad === "02" ? "Inicio del traslado" : "Entrega al transportista", valor: fechaDePapel(e.fecha) },
       ...(e.traslado !== null ? [{ rotulo: "Traslado del ERP", valor: `N.º ${e.traslado}` }] : []),
       { rotulo: "Peso bruto", valor: e.pesoKg !== null && Number.isFinite(e.pesoKg) ? `${Number(e.pesoKg.toFixed(3))} kg` : NADA },

@@ -103,11 +103,12 @@ export function corrigeConOtroNumero(estado: EstadoGuia): boolean {
   return estado === "rechazado";
 }
 
-/** Los únicos lugares de donde el servidor baja el PDF de una guía: Lucode, y el Lucode falso de esta máquina (solo en desarrollo). */
+/** Los únicos lugares de donde el servidor baja algo de una guía (su PDF, su XML, la constancia de SUNAT): Lucode, y el Lucode falso de esta
+ *  máquina (solo en desarrollo). */
 const PDF_DE_LUCODE = new Set(["https://app.apisunat.pe", "https://sandbox.apisunat.pe"]);
 
-/** Si la dirección del PDF que guardó la base es de Lucode. Cualquier otra se rechaza: el servidor no baja nada de otro lado. */
-export function pdfDeLucodePermitido(url: string | null | undefined, lucodeLocal: string | null = null): boolean {
+/** Si una dirección que guardó la base es de Lucode. Cualquier otra se rechaza: el servidor no baja nada de otro lado. */
+export function urlDeLucodePermitida(url: string | null | undefined, lucodeLocal: string | null = null): boolean {
   let u: URL;
   try {
     u = new URL(url ?? "");

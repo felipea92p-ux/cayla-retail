@@ -14,13 +14,13 @@
     ],
     "components/guia-remision/GuiaDelTraslado.tsx": [
       "Boton «guia-remision.emitir-boton»",
-      "BotonImprimir «Imprimir la guía»",
-      "BotonDescargar «Descargar PDF»",
+      "BotonImprimir «Para imprimirla o guardarla en PDF»",
       "Boton «Enviar a SUNAT»",
       "Boton «Preguntar a SUNAT cómo va»",
       "Boton «→() => setHoja(\"corregir\")»",
       "a «XML»",
-      "a «Constancia de SUNAT»"
+      "a «Constancia de SUNAT»",
+      "a «PDF de Lucode»"
     ],
     "components/guia-remision/HojaEmitirGuia.tsx": [
       "CampoSelect «{i === 0 ? \"Categoría\" : `Categoría ${i + 1}»",
