@@ -7,3 +7,4 @@
 - [ ] Corregir T003-1 en producción: sale como T003-2; confirmar el QR de la constancia e imprimirla en la tienda (de la rama anterior).
 - [ ] Refrescar la foto de producción de `docs/datos/` con las tablas de las guías (`pnpm datos:generar:produccion`): hoy no están en el diccionario.
 - [ ] `tema:auditar` de la hoja, de la hoja de baja y de la pantalla de imprimir, en claro y en oscuro.
+- [ ] `/chaos` de la hoja «Dar de baja» (la base ya la hace idempotente y frena otra sede: caso 17 de `guia_de_remision_traslados.mjs`).
