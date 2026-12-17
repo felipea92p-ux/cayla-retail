@@ -10,6 +10,8 @@ import { firmar } from "@/lib/responsable-reglas";
 import { conDueno, faltaElegirDueno, hayQueElegirDueno, type EmpresaElegible } from "@/lib/dueno-reglas";
 import { useEmpresasDeSede } from "@/lib/useEmpresasDeSede";
 import { useCargaInicial } from "@/lib/useCargaInicial";
+import { avisoDeEnvioAbierto, type AvisoEnvioAbierto } from "@/lib/ajuste-envio-abierto";
+import { useEnviosAbiertos } from "@/lib/useEnviosAbiertos";
 import { avisoCargaInicial, cargaAbierta, esRechazoPorCargaCerrada } from "@/lib/carga-inicial-reglas";
 import {
   argumentosDeAjuste,
@@ -109,6 +111,8 @@ export type ControlAjuste = {
   lineas: LineaDelLote[];
   resumen: { tallas: number; entran: number; salen: number };
   problema: ReturnType<typeof problemaDelLote>;
+  /** Lo que se resta entró por un envío de Recibir que sigue abierto: se dice, sin frenar. `null` en los demás casos. */
+  avisoEnvio: AvisoEnvioAbierto | null;
   /** Lo que la carga inicial de la sede tiene que decir (hasta cuándo, o que ya se cerró). */
   avisoCarga: string | null;
   enviando: boolean;
@@ -219,6 +223,8 @@ export function useAjusteDelModelo({
   const lugar = lugarDeAjuste(ubicado, separa);
   const enPisoCerrado = reposicionCerrada(ubicado, separa);
   const base = paraLaBase(motivo, nota);
+  // Las prendas que entraron por un envío abierto: al restar una, la planilla lo dice (no frena). `null` mientras no está abierta.
+  const enviosAbiertos = useEnviosAbiertos(ubicacionId, variantes);
 
   useEffect(() => {
     if (!activo) return;
@@ -475,6 +481,7 @@ export function useAjusteDelModelo({
     lineas,
     resumen,
     problema,
+    avisoEnvio: avisoDeEnvioAbierto(lineas, enviosAbiertos),
     avisoCarga: avisoCargaInicial(carga),
     enviando,
     incierto,

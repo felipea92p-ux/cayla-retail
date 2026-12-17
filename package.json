@@ -428,6 +428,7 @@
     "pruebas:produccion-destino-de-segundas": "node scripts/pruebas/produccion_destino_de_segundas.mjs",
     "pruebas:produccion-revertir-costo": "node scripts/pruebas/produccion_revertir_costo.mjs",
     "pruebas:costo-deshacer-salida": "node scripts/pruebas/costo_deshacer_salida.mjs",
+    "pruebas:envios-abiertos-de-las-prendas": "node scripts/pruebas/envios_abiertos_de_las_prendas.mjs",
     "pruebas:costo-al-crear-la-prenda": "node scripts/pruebas/costo_al_crear_la_prenda.mjs",
     "pruebas:fotos-al-recibir": "node scripts/pruebas/fotos_al_recibir.mjs",
     "pruebas:costo-descartado-al-deshacer": "node scripts/pruebas/costo_descartado_al_deshacer.mjs",

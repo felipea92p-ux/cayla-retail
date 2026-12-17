@@ -298,6 +298,13 @@ export const GUIA_EXISTENCIAS: Guia = {
       texto: "Si la tienda tiene dos empresas (Lima), aquí marcas si el ajuste es de CAYLA o de CLAURE antes de confirmar. Sin elegir, el botón no se enciende. En la demo no se toca.",
     },
     {
+      id: "ajuste-envio-abierto",
+      ancla: "existencias.ajuste-envio-abierto",
+      opcional: true,
+      titulo: "Ojo: entró por un envío abierto",
+      texto: "Si restas una prenda que entró por un envío de Recibir que sigue abierto, el envío no se entera y la sigue contando. El aviso te dice cuál es y te lleva a él: si la prenda sigue en el almacén, corrígelo allí. No te frena.",
+    },
+    {
       id: "cajon-acciones",
       ancla: "existencias.cajon-acciones",
       opcional: true,
