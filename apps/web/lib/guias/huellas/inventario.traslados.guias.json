@@ -1,0 +1,48 @@
+{
+  "guia": "inventario.traslados.guias",
+  "ruta": "/inventario/traslados/guias",
+  "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
+  "total": 30,
+  "controles": {
+    "app/(app)/inventario/traslados/guias/page.tsx": [
+      "Volver «/inventario/traslados»"
+    ],
+    "components/guia-remision/EmitirGuiaSinTraslado.tsx": [
+      "Boton «guias.emitir»"
+    ],
+    "components/guia-remision/HojaEmitirGuia.tsx": [
+      "CampoSelect «{i === 0 ? \"Categoría\" : `Categoría ${i + 1}»",
+      "button «{`Quitar ${nombre}»",
+      "button «Agregar otra categoría»",
+      "CampoSelect «Empresa de transporte»",
+      "button «→() => setAgregando(\"empresa\")»",
+      "CampoSelect «Placa»",
+      "button «→() => setAgregando(\"vehiculo\")»",
+      "CampoSelect «Conductor»",
+      "button «→() => setAgregando(\"conductor\")»",
+      "CampoFecha «{privado ? \"Día en que sale la caja\" : \"Día en que le entregas la caja\"}»",
+      "CampoTexto «{guia.etiqueta(\"peso\", \"Peso en kilos\")}»",
+      "CampoTexto «{guia.etiqueta(\"bultos\", \"Bultos\")}»",
+      "CampoTexto «Nota para la guía (opcional)»",
+      "ComboResponsable «{responsable}»",
+      "Volver «→() => setFase(1)»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? undefined}»",
+      "Boton «{guia.frase ?? undefined}» #2",
+      "Boton «{texto}»",
+      "Boton «Cancelar» #2",
+      "CampoTexto «RUC de la empresa de transporte»",
+      "CampoTexto «Placa»",
+      "CampoTexto «DNI de quien maneja»",
+      "CampoTexto «Licencia de conducir»",
+      "CampoTexto «Nombres»",
+      "CampoTexto «Apellidos»"
+    ],
+    "components/guia-remision/ListaDeGuias.tsx": [
+      "Link «(sin nombre)»"
+    ],
+    "components/guia-remision/TarjetasOpcion.tsx": [
+      "button «→() => onValor(o.valor)»"
+    ]
+  }
+}

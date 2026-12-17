@@ -182,7 +182,7 @@ describe("guía de remisión: lo que se manda a /api/v3/dispatches", () => {
   it("el transportista solo manda los datos de registro que se tienen", () => {
     const sin = payloadGuiaDe(GUIA) as { transportista: Record<string, unknown> };
     expect(sin.transportista).toEqual({ ruc: "20512528458", denominacion: "MARVISUR S.A.C." });
-    const con = payloadGuiaDe({ ...GUIA, transportista: { ...GUIA.transportista, numeroRegistroMtc: "MTC-1", numeroAutorizacion: "A-2", codigoEntidadAutorizadora: "E-3" } }) as {
+    const con = payloadGuiaDe({ ...GUIA, transportista: { ...GUIA.transportista!, numeroRegistroMtc: "MTC-1", numeroAutorizacion: "A-2", codigoEntidadAutorizadora: "E-3" } }) as {
       transportista: Record<string, unknown>;
     };
     expect(con.transportista).toEqual({ ruc: "20512528458", denominacion: "MARVISUR S.A.C.", numero_registro_MTC: "MTC-1", numero_autorizacion: "A-2", codigo_entidad_autorizadora: "E-3" });
@@ -264,5 +264,36 @@ describe("guía de remisión: cómo se lee lo que responde Lucode", () => {
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer token-de-prueba");
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+  });
+});
+
+describe("payloadGuiaDe en vehículo propio (ADR-0748)", () => {
+  it("modalidad 02 con fecha de inicio, conductor, vehículo e indicador de auto o moto, sin transportista", () => {
+    const p = payloadGuiaDe({
+      serie: "T001",
+      numero: 9,
+      fechaEmision: "2026-12-16",
+      horaEmision: "10:00",
+      modalidad: "02",
+      fechaInicioTraslado: "2026-12-16",
+      destinatario: { tipoDeDocumento: "6", numeroDeDocumento: "20123456789", denominacion: "CAYLA SAC", direccion: "Av. X" },
+      puntoDePartida: { ubigeo: "150115", direccion: "Jr. A", codigoEstablecimiento: "0003" },
+      puntoDeLlegada: { ubigeo: "150122", direccion: "Av. B", codigoEstablecimiento: "0004" },
+      pesoBrutoTotal: 2,
+      numeroDeBultos: 1,
+      vehiculo: { placa: "ABC123" },
+      conductor: { tipoDeDocumento: "1", numeroDeDocumento: "47101979", nombres: "JUAN", apellidos: "GONZALES", licencia: "Q43101919" },
+      vehiculoM1L: true,
+      items: [{ codigoInterno: "CMS", descripcion: "Camisas y Blusas", unidadDeMedida: "NIU", cantidad: 12 }],
+    });
+    expect(p.modalidad_de_transporte).toBe("02");
+    expect(p.fecha_inicio_de_traslado).toBe("2026-12-16");
+    expect(p.indicador_vehiculo_m1_l).toBe(true);
+    expect(p).not.toHaveProperty("transportista");
+    expect(p).not.toHaveProperty("fecha_entrega_a_transportista");
+    expect(p.vehiculos).toEqual([{ vehiculo: "principal", numero_de_placa: "ABC123" }]);
+    expect(p.conductores).toEqual([
+      { conductor: "principal", tipo_de_documento: "1", numero_de_documento: "47101979", nombres: "JUAN", apellidos: "GONZALES", numero_licencia_conducir: "Q43101919" },
+    ]);
   });
 });
