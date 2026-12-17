@@ -1,7 +1,7 @@
 # ADR-0748 · La guía de remisión también va en vehículo propio, y sale aunque no haya un traslado registrado
 
-- **Fecha:** 2026-12-16 · **Estado:** construido y probado en LOCAL y contra el **sandbox real de Lucode**. **La migración `20261216225000` NO está pegada en producción**:
-  espera el OK de Felipe (ver «Cómo se pega»). Rama `claude/guia-remision-privado-y-sin-traslado`; número reservado con `pnpm reservar adr`.
+- **Fecha:** 2026-12-16 · **Estado:** construido y probado en LOCAL y contra el **sandbox real de Lucode**. **La migración `20261216225000` está PEGADA en producción**
+  (2026-12-16, con el OK de Felipe; ver «Cómo se pega»). Rama `claude/guia-remision-privado-y-sin-traslado`; número reservado con `pnpm reservar adr`.
 - **Decide:** Felipe, 2026-12-16: «verifica exactamente qué campos pide la SUNAT y si tenemos todos los mínimos viables; el primero que veo que no está es elegir el transporte
   privado. Al realizar el traslado ahí mismo te debería llevar a generar la guía con esa misma información. Hay veces que en Taller no registran lo que realizan, así que debe
   haber un botón de emitir guía de remisión dentro de Traslados que no tenga en cuenta lo que se realiza en el Taller: solo se selecciona la cantidad y todo lo necesario.»
@@ -65,15 +65,20 @@ Con el token de CAYLA S.A.C., entorno sandbox: una guía **privada sin traslado*
 «Vehículo: ABC123», «Conductor: Gonzales Macedo, Juan Vinicio - DNI 47101979 - LICENCIA Q43101919» y «1 CMS Camisas y Blusas NIU 12.00». Dos traslados reales de la base local
 abrieron la hoja solos, sugirieron empresa (Lima a Trujillo) y salieron aceptados (T003-7001 y 7002). Sin `fecha_inicio_de_traslado` el sandbox responde 422.
 
-## Cómo se pega en producción (con Felipe; NO hecho)
+## Cómo se pega en producción (hecho el 2026-12-16)
 
 En el SQL Editor, en DOS PARTES y en orden, cada una con su `lock_timeout` y repetible: la PARTE 1 es el `alter` de `guias_remision` (columnas, el índice de la clave, los `check`); la
 PARTE 2, las tablas nuevas y las funciones, sin políticas (las tablas solo se leen por funciones `security definer`). Después, `pnpm datos:generar:produccion`. Hasta pegarla, la web
 publicada sigue con `reservar_guia_traslado` y la guía pública: esta rama no se publica antes que su migración.
 
+**Pegada el 2026-12-16** con `execute_sql` del conector de Supabase, en sus dos partes (producción tenía 0 guías). Verificado: las 9 funciones con la misma huella que en local
+(`left(md5(pg_get_functiondef(oid)),10)`: `reservar_guia_remision` 191efa5219, `reservar_guia_traslado` d40d701afe, `registrar_vehiculo` 65e566e3ca, `registrar_conductor` 04dd8d5ecb,
+`fn_guias_remision` 9b8698cc09, `fn_guia_remision` a0b546e4f9, `fn_sedes_para_guia` 066e59baf8, `fn_vehiculos_para_guia` 9beb75bf40, `fn_conductores_para_guia` f71115f94b), ninguna
+ejecutable por `anon`, `vehiculos` y `conductores` con RLS y 0 políticas, y los tres `check` nuevos en `guias_remision`. Sin fila en `schema_migrations`, como las anteriores.
+
 ## Falta (dicho sin adornos)
 
-- Pegar la migración y emitir una guía privada real.
+- Emitir una guía privada real (la migración ya está pegada).
 - Tienda LIM sigue sin estar declarada como anexo (ADR-0745): no emite ni recibe guías.
 - Que el contador confirme que la categoría alcanza como «descripción detallada» en la guía sin traslado.
 - Lo de ADR-0745 que sigue abierto: reintento automático, anular una guía.
