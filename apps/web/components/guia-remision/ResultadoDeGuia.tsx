@@ -27,6 +27,10 @@ export function ResultadoDeGuia({ resultado, cerrar }: { resultado: ResultadoDeE
   const aceptada = resultado.estado === "aceptado";
   const rechazada = resultado.estado === "rechazado";
   const dePrueba = resultado.entorno === "sandbox";
+  // Un solo botón negro en el pie: el PDF si Lucode lo dejó; si no, imprimir (solo una guía con valor legal, como en la pantalla de la guía);
+  // y en una de prueba sin PDF, «Listo».
+  const imprimirManda = !resultado.pdfUrl && resultado.entorno === "produccion";
+  const listoManda = !resultado.pdfUrl && !imprimirManda;
   return (
     <div className="space-y-6">
       {aceptada ? (
@@ -47,10 +51,10 @@ export function ResultadoDeGuia({ resultado, cerrar }: { resultado: ResultadoDeE
       <PieAcciones className="pie-hoja-fijo pt-2">
         {aceptada ? (
           <>
-            <Boton type="button" onClick={cerrar}>
+            <Boton type="button" peso={listoManda ? "primario" : "fantasma"} onClick={cerrar}>
               Listo
             </Boton>
-            <BotonImprimir href={rutaParaImprimirGuia(resultado.guiaId)} peso={resultado.pdfUrl ? "fantasma" : "primario"} title="Con el papel de CAYLA">
+            <BotonImprimir href={rutaParaImprimirGuia(resultado.guiaId)} peso={imprimirManda ? "primario" : "fantasma"} title="Con el papel de CAYLA">
               Imprimir la guía
             </BotonImprimir>
             {resultado.pdfUrl && (
