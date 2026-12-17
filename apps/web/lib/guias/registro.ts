@@ -401,6 +401,7 @@ export const PANTALLAS: Record<string, PantallaConGuia> = {
     estado: "no-aplica",
     motivo: "Es la misma pieza que la guía de un traslado (`GuiaDelTraslado`), que ya explica la guía «inventario.traslados.guia-de-remision».",
   },
+  "/inventario/traslados/guias/[id]/imprimir": { estado: "no-aplica", motivo: "Hoja de impresión de la guía de remisión: se imprime o se guarda en PDF, no hay nada que explicar." },
   // ---- movimientos ----
   "/movimientos": { estado: "no-aplica", motivo: "Solo redirige a Inventario ▸ Movimientos (la dirección vieja). La guía es la de esa pantalla." },
   // ---- pedidos-no-atendidos ----

@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Car, Scissors, Store, Truck } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight, Building2, CalendarCheck, CalendarClock, Car, Scissors, Store, Truck, UserRound } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Boton, CampoSelect, CampoTexto, Interruptor } from "@/components/ui/campos";
-import { CampoFecha } from "@/components/ui/CampoFecha";
 import { PasoCantidad } from "@/components/ui/PasoCantidad";
 import { PieAcciones } from "@/components/ui/PieAcciones";
 import { TituloGrupo } from "@/components/ui/TituloSeccion";
 import { Volver } from "@/components/ui/Volver";
-import { Aviso } from "@/components/ui/Aviso";
+import { Aviso, AvisoNoSeDeshace } from "@/components/ui/Aviso";
 import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
@@ -19,11 +18,12 @@ import { createClient } from "@/lib/supabase/client";
 import { firmar } from "@/lib/responsable-reglas";
 import { traducirError } from "@/lib/error-escritura";
 import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
-import { AsiSaleLaGuia } from "@/components/guia-remision/AsiSaleLaGuia";
+import { BorradorDeGuia } from "@/components/guia-remision/BorradorDeGuia";
 import { TarjetasOpcion } from "@/components/guia-remision/TarjetasOpcion";
 import { useResponsable, type ControlResponsable } from "@/lib/useResponsable";
 import { sePuedeConfirmar, siguienteDe, type CampoDeGuia } from "@/lib/guia-campos";
 import {
+  diaDicho,
   errorDeEmisionDeGuia,
   esDniValido,
   esRucValido,
@@ -42,24 +42,41 @@ import {
   problemaDePlaca,
   type Modalidad,
 } from "@/lib/guias-remision-reglas";
+import { armarBorrador, type PuntoDelBorrador } from "@/lib/guias-remision-borrador";
 import { sugerenciasDeGuia } from "@/lib/sugerencias-guia-remision";
-import type { CategoriaParaGuia, ConductorOpcion, SedeParaGuia, TransportistaOpcion, VehiculoOpcion } from "@/lib/guias-remision-lecturas";
+import type {
+  CategoriaParaGuia,
+  ConductorOpcion,
+  EmpresaParaGuia,
+  FiscalDeSede,
+  SedeParaGuia,
+  TransportistaOpcion,
+  VehiculoOpcion,
+} from "@/lib/guias-remision-lecturas";
 
-// «Emitir guía de remisión» (ADR-0745; privada y sin traslado, ADR-0748). Una hoja ancha: a la izquierda lo que el sistema no sabe (cómo
-// viaja la caja, cuándo, cuánto pesa) y a la derecha «Así sale la guía», el papel tal como va a SUNAT, que se llena mientras se escribe (el
-// modelo es «Registrar gasto», Felipe 2026-12-16: «más entendible y no tan angosto»).
-//   · De un TRASLADO: de dónde sale, adónde llega y qué lleva ya lo sabe el traslado; la hoja es una sola fase.
-//   · SIN traslado (lo que el Taller manda sin registrar): primero «Qué va» (de qué sede a cuál y qué categorías con cuántas prendas), después
-//     «Cómo viaja». No mueve el stock.
-// Sirve igual para CORREGIR una guía que SUNAT rechazó o que todavía no salió: el mismo número, con los datos nuevos. Lo que guarda lo hace
-// el servidor (`POST /api/lucode/guia`): reserva el número y lo transmite por Lucode. Si Lucode no responde, la guía queda pendiente y se
-// dice (principio 9).
+// «Emitir guía de remisión» (ADR-0745; privada y sin traslado, ADR-0748). Una hoja ancha por pasos, con todo el ancho para los campos
+// (Felipe 2026-12-17: «quitamos la vista previa de la derecha y le damos más espacio al contenido»):
+//   · SIN traslado (lo que el Taller manda sin registrar): «Qué va» (de qué sede a cuál y qué categorías con cuántas prendas) → «Cómo viaja»
+//     → «Revisa la guía». No mueve el stock.
+//   · De un TRASLADO: de dónde sale, adónde llega y qué lleva ya lo sabe el traslado: «Cómo viaja» → «Revisa la guía».
+// «Cómo viaja» elige con tarjetas con ícono (la empresa, el vehículo, quién maneja, el día), y la tarjeta punteada «Otro…» de cada fila da de
+// alta lo que falta. «Revisa la guía» es el borrador: el papel con lo que va a SUNAT, para revisarlo antes de que salga («como hace SUNAT»);
+// ahí se elige quién la emite y recién ahí se emite.
+// Sirve igual para CORREGIR una guía que todavía no salió (el mismo número) o que SUNAT rechazó (sale con el número siguiente de la serie,
+// 20261217201000), con los datos nuevos. Lo que guarda lo hace el servidor (`POST /api/lucode/guia`): reserva el número y lo transmite por
+// Lucode. Si Lucode no responde, la guía queda pendiente y se dice (principio 9).
 
 export type SedeDeGuia = { id: string; nombre: string; ubigeo: string | null };
 
+/** Una línea que ya se conoce (las prendas de un traslado), para el borrador. */
+export type LineaConocida = { codigo: string | null; descripcion: string; cantidad: number };
+
 export type ContextoDeHoja =
-  | { tipo: "traslado"; transferenciaId: string; numeroTraslado: number; prendas: number; origen: SedeDeGuia; destino: SedeDeGuia }
+  | { tipo: "traslado"; transferenciaId: string; numeroTraslado: number; prendas: number; origen: SedeDeGuia; destino: SedeDeGuia; lineas?: LineaConocida[] }
   | { tipo: "suelta"; sedes: SedeParaGuia[]; categorias: CategoriaParaGuia[] };
+
+/** Lo que el borrador necesita y la hoja no elige: la empresa y la dirección de cada sede ante SUNAT. Sin ellas, el borrador dice «—». */
+export type PapelDeGuia = { empresa: EmpresaParaGuia | null; fiscales: FiscalDeSede[] };
 
 export type InicialDeGuia = {
   guiaId: string;
@@ -75,6 +92,8 @@ export type InicialDeGuia = {
   origenId?: string;
   destinoId?: string;
   lineas?: { categoriaId: string; cantidad: number }[];
+  /** SUNAT la rechazó: la corrección sale con el número siguiente de la serie (20261217201000). */
+  rechazada?: boolean;
 };
 
 /** Lo que respondió el servidor al emitir: para que quien abrió la hoja muestre la guía (o lleve a ella). */
@@ -82,6 +101,10 @@ export type GuiaEmitida = { guiaId: string; numero: string; estado: string; pdfU
 
 /** Una línea de una guía sin traslado. La cantidad, tal como se escribió (lo que no es una cifra no se borra en silencio: se dice). */
 type Linea = { clave: number; categoriaId: string; cantidad: string };
+
+/** Los pasos de la hoja. */
+type Fase = "que" | "como" | "revisa";
+const TITULO_DE_FASE: Record<Fase, string> = { que: "Qué va", como: "Cómo viaja", revisa: "Revisa la guía" };
 
 /** La cantidad de una línea: un entero de 1 a 99999, o null. */
 const cantidadDe = (texto: string): number | null => (/^\d{1,5}$/.test(texto.trim()) && Number(texto) >= 1 ? Number(texto) : null);
@@ -104,6 +127,7 @@ export function HojaEmitirGuia({
   transportistas,
   vehiculos,
   conductores,
+  papel,
   inicial,
   alCambiar,
   alEmitir,
@@ -115,6 +139,8 @@ export function HojaEmitirGuia({
   transportistas: TransportistaOpcion[];
   vehiculos: VehiculoOpcion[];
   conductores: ConductorOpcion[];
+  /** La empresa y la dirección de cada sede, para el borrador. */
+  papel?: PapelDeGuia;
   /** Lo de la guía que se corrige; sin él, una guía nueva. */
   inicial?: InicialDeGuia;
   /** La guía cambió: la pantalla se vuelve a leer y sale el aviso (la hoja ya estará cerrada). */
@@ -153,25 +179,24 @@ export function HojaEmitirGuia({
       ? { id: sedeDestino.ubicacion_id, nombre: sedeDestino.nombre, ubigeo: sedeDestino.ubigeo }
       : null
     : contexto.destino;
-  const [fase, setFase] = useState<1 | 2>(suelta && !inicial ? 1 : 2);
+  // Una guía sin traslado que se corrige no vuelve a «Qué va»: su sede de salida es la de su serie.
+  const pasos: Fase[] = suelta && !corrige ? ["que", "como", "revisa"] : ["como", "revisa"];
+  const [fase, setFase] = useState<Fase>(pasos[0]);
 
   // ---- Cómo viaja ----
   const [listaEmpresas, setListaEmpresas] = useState(transportistas);
   const [listaVehiculos, setListaVehiculos] = useState(vehiculos);
   const [listaConductores, setListaConductores] = useState(conductores);
-  const sugerencias = useMemo(
-    () =>
-      sugerenciasDeGuia({
-        prendas,
-        hoy,
-        transportistas: listaEmpresas,
-        vehiculos: listaVehiculos,
-        conductores: listaConductores,
-        ubigeoOrigen: origen?.ubigeo,
-        ubigeoDestino: destino?.ubigeo,
-      }),
-    [prendas, hoy, listaEmpresas, listaVehiculos, listaConductores, origen?.ubigeo, destino?.ubigeo],
-  );
+  // Puro y barato: el compilador de React ya lo recuerda entre pintadas (un `useMemo` a mano no se podía conservar).
+  const sugerencias = sugerenciasDeGuia({
+    prendas,
+    hoy,
+    transportistas: listaEmpresas,
+    vehiculos: listaVehiculos,
+    conductores: listaConductores,
+    ubigeoOrigen: origen?.ubigeo,
+    ubigeoDestino: destino?.ubigeo,
+  });
   // Lo que la persona elige manda; mientras no elija, sigue a lo que se propone (cambia con las sedes y las prendas).
   const [modalidadElegida, setModalidad] = useState<Modalidad | null>(inicial?.modalidad ?? null);
   const modalidad = modalidadElegida ?? sugerencias.modalidad;
@@ -183,6 +208,7 @@ export function HojaEmitirGuia({
   const [conductorElegido, setConductor] = useState<string | null>(inicial?.conductorDocumento ?? null);
   const conductor = conductorElegido ?? sugerencias.conductorDocumento;
   const [agregando, setAgregando] = useState<"empresa" | "vehiculo" | "conductor" | null>(null);
+  const alternar = (que: "empresa" | "vehiculo" | "conductor") => setAgregando((a) => (a === que ? null : que));
   const [fecha, setFecha] = useState(inicial?.fechaEntrega ?? sugerencias.fechaEntrega);
   const [pesoEscrito, setPeso] = useState<string | null>(inicial ? String(inicial.pesoKg) : null);
   const peso = pesoEscrito ?? String(pesoSugeridoKg(prendas));
@@ -205,7 +231,7 @@ export function HojaEmitirGuia({
   const sinFecha = errorDeEmisionDeGuia({ ...entrada, pesoKg: 1, bultos: 1, rucTransportista: "20000000000", placa: "ABC123", conductorDocumento: "1" }) !== null;
 
   // La guía mira lo MISMO que frena la base: cada campo está hecho cuando su parte de la validación no dice nada.
-  const camposFase1: CampoDeGuia[] = [
+  const camposQue: CampoDeGuia[] = [
     { id: "origen", nombre: "De dónde sale", requerido: true, hecho: Boolean(origen), pendiente: "Elige la sede que envía la caja." },
     { id: "destino", nombre: "A dónde llega", requerido: true, hecho: Boolean(destino), pendiente: "Elige la sede que la recibe." },
     {
@@ -216,50 +242,63 @@ export function HojaEmitirGuia({
       pendiente: "Elige la categoría de cada línea y cuántas prendas van.",
     },
   ];
-  const camposFase2: CampoDeGuia[] = [
+  const camposComo: CampoDeGuia[] = [
     ...(privado
       ? [
           { id: "vehiculo", nombre: "En qué vehículo", requerido: true, hecho: Boolean(normalizarPlaca(placa)), pendiente: "Elige el vehículo en que va la caja." },
           { id: "conductor", nombre: "Quién maneja", requerido: true, hecho: Boolean(conductor), pendiente: "Elige quién maneja." },
         ]
       : [{ id: "transportista", nombre: "Quién la lleva", requerido: true, hecho: esRucValido(ruc), pendiente: "Elige la empresa que lleva la caja." }]),
-    { id: "fecha", nombre: privado ? "Cuándo sale" : "Cuándo se entrega", requerido: true, hecho: !sinFecha, pendiente: "Indica el día: hoy o mañana." },
+    { id: "fecha", nombre: privado ? "Cuándo sale" : "Cuándo se entrega", requerido: true, hecho: !sinFecha, pendiente: "Elige el día: hoy o mañana." },
     { id: "peso", nombre: "Peso", requerido: true, hecho: Number.isFinite(pesoNumero), pendiente: "Escribe cuánto pesa la caja en kilos." },
     { id: "bultos", nombre: "Bultos", requerido: true, hecho: Number.isFinite(bultosNumero), pendiente: "Escribe cuántos bultos van." },
+  ];
+  const camposRevisa: CampoDeGuia[] = [
     { id: "responsable", nombre: "Quién la emite", requerido: true, hecho: responsable.listo, pendiente: responsable.motivo ?? "Elige quién hace esta operación." },
   ];
-  const guia = useGuiaCampos(fase === 1 ? camposFase1 : camposFase2);
+  const guia = useGuiaCampos(fase === "que" ? camposQue : fase === "como" ? camposComo : camposRevisa);
 
-  // Pasar de fase es otra vista, no un bloque que se encogió (ADR-0185).
+  // Pasar de paso es otra vista, no un bloque que se encogió (ADR-0185).
   useLayoutEffect(() => {
     soltarPaginaEstable();
   }, [fase]);
 
-  // Al pasar a «Cómo viaja», la hoja vuelve arriba (en el teléfono se quedaba a media altura, donde terminaba «Qué va») y la luz lleva al
-  // primer dato que falta. Si no falta ninguno, queda arriba y el botón de emitir ya dice que se puede (Felipe 2026-12-16: «que el usuario
-  // sepa qué es lo que le sigue para llenar»).
+  // Al pasar de paso, la hoja vuelve arriba (en el teléfono se quedaba a media altura) y la luz lleva al primer dato que falta. Si no falta
+  // ninguno, queda arriba y el botón ya dice que se puede (Felipe 2026-12-16: «que el usuario sepa qué es lo que le sigue para llenar»).
   const formulario = useRef<HTMLFormElement>(null);
   const recienPasada = useRef(false);
-  const queSigue = fase === 2 ? (siguienteDe(camposFase2)?.id ?? null) : null;
+  const queSigue = fase === "como" ? (siguienteDe(camposComo)?.id ?? null) : fase === "revisa" ? (siguienteDe(camposRevisa)?.id ?? null) : null;
   useEffect(() => {
-    if (fase !== 2 || !recienPasada.current) return;
+    if (fase === "que" || !recienPasada.current) return;
     recienPasada.current = false;
     formulario.current?.scrollIntoView({ block: "start" });
-    if (!queSigue) return;
+    if (!queSigue || fase === "revisa") return;
     const llevar = window.setTimeout(() => guia.ir(queSigue), 160);
     return () => window.clearTimeout(llevar);
   }, [fase, queSigue, guia]);
 
   function siguiente() {
     if (!guia.revisar() || !sePuedeConfirmar(guia.campos)) return;
+    // Al borrador solo se llega con una guía que la base aceptaría (la fecha, el peso, el transporte): lo que falla se dice aquí, junto a
+    // lo que se corrige, no en el último paso.
+    if (fase === "como" && problema) {
+      setErrorHoja(problema);
+      return;
+    }
+    setErrorHoja(null);
     recienPasada.current = true;
-    setFase(2);
+    setFase(fase === "que" ? "como" : "revisa");
+  }
+
+  function volver() {
+    setErrorHoja(null);
+    setFase(fase === "revisa" ? "como" : "que");
   }
 
   async function emitir(e: React.FormEvent, cerrar: () => void) {
     e.preventDefault();
     setErrorHoja(null);
-    if (fase === 1) return siguiente();
+    if (fase !== "revisa") return siguiente();
     // `revisar` dice, bajo cada campo, lo que falta, y lleva al primero (ADR-0611, mejora 1).
     if (!guia.revisar() || !sePuedeConfirmar(guia.campos) || problema) {
       if (problema && sePuedeConfirmar(guia.campos)) setErrorHoja(problema);
@@ -318,7 +357,7 @@ export function HojaEmitirGuia({
         if (salioCon) avisar.aviso(`La guía ${cuerpo.numero} ya había salido`, { detalle: `Salió con ${fraseDeLoQueSalio(salioCon)}, no con lo que escribiste.` });
         else if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
         else if (cuerpo.estado === "rechazado") avisar.aviso(`SUNAT rechazó la guía ${cuerpo.numero}`, { detalle: "Mira el motivo en la guía y corrígela." });
-        else avisar.exito(`Guía ${cuerpo.numero} enviada`, { detalle: "SUNAT todavía no contesta: pregúntale en un momento." });
+        else avisar.exito(`Guía ${cuerpo.numero} enviada`, { detalle: "SUNAT todavía no contesta: el sistema le pregunta solo." });
       });
       if (cuerpo.guiaId && alEmitir) {
         alEmitir({ guiaId: cuerpo.guiaId, numero: cuerpo.numero ?? "", estado: cuerpo.estado ?? "pendiente", pdfUrl: cuerpo.pdfUrl ?? null, entorno: cuerpo.entorno ?? null });
@@ -334,19 +373,65 @@ export function HojaEmitirGuia({
     setErrorHoja(cuerpo.error ?? "No se pudo emitir la guía.");
   }
 
-  const opcionesEmpresas = listaEmpresas.map((t) => ({ valor: t.ruc, texto: t.razon_social, detalle: `RUC ${t.ruc}` }));
-  const opcionesVehiculos = listaVehiculos.map((v) => ({ valor: v.placa, texto: v.placa, detalle: v.categoria_m1_l ? "Auto o moto" : "Vehículo de carga" }));
-  const opcionesConductores = listaConductores.map((c) => ({ valor: c.numero_documento, texto: nombreDelConductor(c), detalle: `DNI ${c.numero_documento}` }));
+  const manana = fechaMaximaDeEntrega(hoy);
+  const opcionesFecha = [
+    { valor: hoy, titulo: "Hoy", linea: diaDicho(hoy), icono: <CalendarCheck aria-hidden className="h-5 w-5" /> },
+    { valor: manana, titulo: "Mañana", linea: diaDicho(manana), icono: <CalendarClock aria-hidden className="h-5 w-5" /> },
+  ];
+  const opcionesEmpresas = listaEmpresas.map((t) => ({ valor: t.ruc, titulo: t.razon_social, linea: `RUC ${t.ruc}`, icono: <Building2 aria-hidden className="h-5 w-5" /> }));
+  const opcionesVehiculos = listaVehiculos.map((v) => ({
+    valor: v.placa,
+    titulo: v.placa,
+    linea: v.categoria_m1_l ? "Auto o moto" : "Vehículo de carga",
+    icono: v.categoria_m1_l ? <Car aria-hidden className="h-5 w-5" /> : <Truck aria-hidden className="h-5 w-5" />,
+  }));
+  const opcionesConductores = listaConductores.map((c) => ({
+    valor: c.numero_documento,
+    titulo: nombreDelConductor(c),
+    linea: `DNI ${c.numero_documento}`,
+    icono: <UserRound aria-hidden className="h-5 w-5" />,
+  }));
   const opcionesCategorias = suelta ? contexto.categorias.map((c) => ({ valor: c.id, texto: c.nombre })) : [];
   const empresa = listaEmpresas.find((t) => t.ruc === ruc);
   const vehiculo = listaVehiculos.find((v) => v.placa === normalizarPlaca(placa));
   const quienManeja = listaConductores.find((c) => c.numero_documento === conductor);
   const cambiarLinea = (clave: number, cambio: Partial<Linea>) => setLineas((ls) => ls.map((x) => (x.clave === clave ? { ...x, ...cambio } : x)));
 
+  // El borrador: lo mismo que se va a mandar, dicho como el papel de SUNAT.
+  const puntoDe = (s: SedeDeGuia | null): PuntoDelBorrador => {
+    const f = papel?.fiscales.find((x) => x.ubicacion_id === s?.id);
+    return { sede: s?.nombre ?? null, direccion: f?.direccion ?? null, ubigeo: f?.ubigeo ?? s?.ubigeo ?? null, codigo: f?.codigo_establecimiento ?? null };
+  };
+  const borrador = armarBorrador({
+    numero: inicial && !inicial.rechazada ? inicial.numero : null,
+    hoy,
+    modalidad,
+    fecha: sinFecha ? null : fecha,
+    empresa: papel?.empresa ?? null,
+    partida: puntoDe(origen),
+    llegada: puntoDe(destino),
+    transportista: !privado && empresa ? { ruc: empresa.ruc, razon_social: empresa.razon_social } : null,
+    vehiculo: privado && vehiculo ? { placa: vehiculo.placa, categoria_m1_l: vehiculo.categoria_m1_l } : null,
+    conductor: privado && quienManeja ? quienManeja : null,
+    lineas: suelta
+      ? lineasListas.map((l) => {
+          const c = contexto.categorias.find((x) => x.id === l.categoriaId);
+          return { codigo: c?.prefijo ?? null, descripcion: c?.nombre ?? "", cantidad: l.cantidad };
+        })
+      : (contexto.lineas ?? null),
+    prendas,
+    traslado: contexto.tipo === "traslado" ? contexto.numeroTraslado : null,
+    pesoKg: Number.isFinite(pesoNumero) ? pesoNumero : null,
+    bultos: Number.isFinite(bultosNumero) ? bultosNumero : null,
+    nota,
+  });
+
   const subtitulo =
     contexto.tipo === "traslado"
       ? `Traslado ${contexto.numeroTraslado}, ${prendas} ${prendas === 1 ? "prenda" : "prendas"}.`
       : "Sin traslado: no mueve el stock.";
+  const paso = pasos.indexOf(fase) + 1;
+  const puedeVolver = paso > 1;
 
   return (
     <Modal
@@ -359,309 +444,304 @@ export function HojaEmitirGuia({
     >
       {(cerrar) => (
         <form ref={formulario} onSubmit={(e) => void emitir(e, cerrar)} onKeyDown={enterNoGuarda} className="scroll-mt-4 space-y-6">
-          <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_15rem] md:gap-6">
-            <div className="min-w-0 space-y-6">
-              {suelta && <TituloGrupo paso={fase}>{fase === 1 ? "Qué va" : "Cómo viaja"}</TituloGrupo>}
+          <TituloGrupo paso={paso}>{TITULO_DE_FASE[fase]}</TituloGrupo>
 
-              {fase === 1 && suelta && (
-                <>
-                  <CampoGuiado id="origen" guia={guia} titulo="De dónde sale">
-                    <div data-guia="guia-remision.origen">
-                      {sedesQueEnvian.length > 0 ? (
-                        <TarjetasOpcion
-                          etiqueta="De dónde sale"
-                          valor={origenId}
-                          onValor={(id) => {
-                            setOrigenId(id);
-                            if (id === destinoId) setDestinoId("");
+          {fase === "que" && suelta && (
+            <>
+              <CampoGuiado id="origen" guia={guia} titulo="De dónde sale">
+                <div data-guia="guia-remision.origen">
+                  {sedesQueEnvian.length > 0 ? (
+                    <TarjetasOpcion
+                      etiqueta="De dónde sale"
+                      valor={origenId}
+                      onValor={(id) => {
+                        setOrigenId(id);
+                        if (id === destinoId) setDestinoId("");
+                      }}
+                      opciones={sedesQueEnvian.map(tarjetaDeSede)}
+                      deshabilitado={enviando}
+                    />
+                  ) : (
+                    <Aviso tono="atencion" chico>
+                      Ninguna sede tuya tiene serie de guías. Pídele a un líder que la cargue.
+                    </Aviso>
+                  )}
+                </div>
+              </CampoGuiado>
+              <CampoGuiado id="destino" guia={guia} titulo="A dónde llega">
+                <div data-guia="guia-remision.destino">
+                  <TarjetasOpcion
+                    etiqueta="A dónde llega"
+                    valor={destino ? destinoId : ""}
+                    onValor={setDestinoId}
+                    opciones={destinos.map(tarjetaDeSede)}
+                    deshabilitado={enviando}
+                  />
+                </div>
+              </CampoGuiado>
+              <CampoGuiado id="lineas" guia={guia} titulo="Qué va">
+                <div className="space-y-3" data-guia="guia-remision.lineas">
+                  {lineas.map((l, i) => {
+                    const nombre = opcionesCategorias.find((o) => o.valor === l.categoriaId)?.texto ?? `la línea ${i + 1}`;
+                    const n = cantidadDe(l.cantidad);
+                    return (
+                      <div key={l.clave} className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                        <div className="col-span-2 sm:col-span-1">
+                          <CampoSelect
+                            etiqueta={i === 0 ? "Categoría" : `Categoría ${i + 1}`}
+                            valor={l.categoriaId}
+                            onValor={(v) => cambiarLinea(l.clave, { categoriaId: v })}
+                            opciones={opcionesCategorias}
+                            marcador="Elegir"
+                            deshabilitado={enviando}
+                            sinPie
+                          />
+                        </div>
+                        <PasoCantidad
+                          menos={{ onClick: () => cambiarLinea(l.clave, { cantidad: String(Math.max(1, (n ?? 2) - 1)) }), deshabilitado: (n ?? 1) <= 1 || enviando }}
+                          mas={{ onClick: () => cambiarLinea(l.clave, { cantidad: String(Math.min(99999, (n ?? 0) + 1)) }), deshabilitado: enviando }}
+                          tono={n === null && l.cantidad.trim() !== "" ? "error" : undefined}
+                          // sugerir-fijo: el formato de una cantidad no depende de la categoría elegida
+                          title={n === null && l.cantidad.trim() !== "" ? "Escribe la cantidad con un número entero, por ejemplo 12" : undefined}
+                          campo={{
+                            value: l.cantidad,
+                            inputMode: "numeric",
+                            maxLength: 5,
+                            "aria-label": `Cuántas prendas de ${nombre}`,
+                            onChange: (e) => cambiarLinea(l.clave, { cantidad: e.target.value }),
                           }}
-                          opciones={sedesQueEnvian.map(tarjetaDeSede)}
-                          deshabilitado={enviando}
                         />
-                      ) : (
-                        <Aviso tono="atencion" chico>
-                          Ninguna sede tuya tiene serie de guías. Pídele a un líder que la cargue.
-                        </Aviso>
+                        {lineas.length > 1 ? (
+                          <button
+                            type="button"
+                            className="btn-cayla btn-enlace mb-2.5 justify-self-start"
+                            onClick={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))}
+                            aria-label={`Quitar ${nombre}`}
+                          >
+                            Quitar
+                          </button>
+                        ) : (
+                          <span aria-hidden />
+                        )}
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="btn-cayla btn-sutil btn-chico"
+                    disabled={enviando || lineas.length >= 50}
+                    onClick={() => setLineas((ls) => [...ls, { clave: Math.max(0, ...ls.map((x) => x.clave)) + 1, categoriaId: "", cantidad: "1" }])}
+                  >
+                    Agregar otra categoría
+                  </button>
+                </div>
+              </CampoGuiado>
+            </>
+          )}
+
+          {fase === "como" && (
+            <>
+              <div className="space-y-2" data-guia="guia-remision.como">
+                <p className="campo-etiqueta">Cómo viaja la caja</p>
+                <TarjetasOpcion
+                  etiqueta="Cómo viaja la caja"
+                  valor={modalidad}
+                  onValor={(m) => {
+                    setModalidad(m === "02" ? "02" : "01");
+                    setAgregando(null);
+                  }}
+                  opciones={OPCIONES_MODALIDAD}
+                  deshabilitado={enviando}
+                />
+              </div>
+
+              {!privado ? (
+                <CampoGuiado id="transportista" guia={guia} titulo="Quién la lleva">
+                  <div className="space-y-3" data-guia="guia-remision.transportista">
+                    <TarjetasOpcion
+                      etiqueta="Empresa de transporte"
+                      ancho="ancho"
+                      valor={esRucValido(ruc) ? ruc : ""}
+                      onValor={(v) => {
+                        setRuc(v);
+                        setAgregando(null);
+                      }}
+                      opciones={opcionesEmpresas}
+                      deshabilitado={enviando}
+                      agregar={{
+                        titulo: opcionesEmpresas.length === 0 ? "Agregar empresa" : "Otra empresa",
+                        linea: "Con su RUC",
+                        abierto: agregando === "empresa",
+                        onClick: () => alternar("empresa"),
+                      }}
+                    />
+                    {agregando === "empresa" && (
+                      <AgregarEmpresa
+                        responsable={responsable}
+                        deshabilitado={enviando}
+                        onCancelar={() => setAgregando(null)}
+                        onGuardada={(t) => {
+                          setListaEmpresas((l) => (l.some((x) => x.ruc === t.ruc) ? l : [...l, t]));
+                          setRuc(t.ruc);
+                          setAgregando(null);
+                        }}
+                      />
+                    )}
+                  </div>
+                </CampoGuiado>
+              ) : (
+                <>
+                  <CampoGuiado id="vehiculo" guia={guia} titulo="En qué vehículo">
+                    <div className="space-y-3" data-guia="guia-remision.vehiculo">
+                      <TarjetasOpcion
+                        etiqueta="En qué vehículo"
+                        ancho="ancho"
+                        valor={normalizarPlaca(placa)}
+                        onValor={(v) => {
+                          setPlaca(v);
+                          setAgregando(null);
+                        }}
+                        opciones={opcionesVehiculos}
+                        deshabilitado={enviando}
+                        agregar={{
+                          titulo: opcionesVehiculos.length === 0 ? "Agregar vehículo" : "Otro vehículo",
+                          linea: "Con su placa",
+                          abierto: agregando === "vehiculo",
+                          onClick: () => alternar("vehiculo"),
+                        }}
+                      />
+                      {agregando === "vehiculo" && (
+                        <AgregarVehiculo
+                          responsable={responsable}
+                          deshabilitado={enviando}
+                          onCancelar={() => setAgregando(null)}
+                          onGuardado={(v) => {
+                            setListaVehiculos((l) => (l.some((x) => x.placa === v.placa) ? l : [...l, v]));
+                            setPlaca(v.placa);
+                            setAgregando(null);
+                          }}
+                        />
                       )}
                     </div>
                   </CampoGuiado>
-                  <CampoGuiado id="destino" guia={guia} titulo="A dónde llega">
-                    <div data-guia="guia-remision.destino">
+                  <CampoGuiado id="conductor" guia={guia} titulo="Quién maneja">
+                    <div className="space-y-3" data-guia="guia-remision.conductor">
                       <TarjetasOpcion
-                        etiqueta="A dónde llega"
-                        valor={destino ? destinoId : ""}
-                        onValor={setDestinoId}
-                        opciones={destinos.map(tarjetaDeSede)}
+                        etiqueta="Quién maneja"
+                        ancho="ancho"
+                        valor={conductor}
+                        onValor={(v) => {
+                          setConductor(v);
+                          setAgregando(null);
+                        }}
+                        opciones={opcionesConductores}
                         deshabilitado={enviando}
+                        agregar={{
+                          titulo: opcionesConductores.length === 0 ? "Agregar quien maneja" : "Otra persona",
+                          linea: "Con su DNI",
+                          abierto: agregando === "conductor",
+                          onClick: () => alternar("conductor"),
+                        }}
                       />
-                    </div>
-                  </CampoGuiado>
-                  <CampoGuiado id="lineas" guia={guia} titulo="Qué va">
-                    <div className="space-y-3" data-guia="guia-remision.lineas">
-                      {lineas.map((l, i) => {
-                        const nombre = opcionesCategorias.find((o) => o.valor === l.categoriaId)?.texto ?? `la línea ${i + 1}`;
-                        const n = cantidadDe(l.cantidad);
-                        return (
-                          <div key={l.clave} className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-                            <div className="col-span-2 sm:col-span-1">
-                            <CampoSelect
-                              etiqueta={i === 0 ? "Categoría" : `Categoría ${i + 1}`}
-                              valor={l.categoriaId}
-                              onValor={(v) => cambiarLinea(l.clave, { categoriaId: v })}
-                              opciones={opcionesCategorias}
-                              marcador="Elegir"
-                              deshabilitado={enviando}
-                              sinPie
-                            />
-                            </div>
-                            <PasoCantidad
-                              menos={{ onClick: () => cambiarLinea(l.clave, { cantidad: String(Math.max(1, (n ?? 2) - 1)) }), deshabilitado: (n ?? 1) <= 1 || enviando }}
-                              mas={{ onClick: () => cambiarLinea(l.clave, { cantidad: String(Math.min(99999, (n ?? 0) + 1)) }), deshabilitado: enviando }}
-                              tono={n === null && l.cantidad.trim() !== "" ? "error" : undefined}
-                              // sugerir-fijo: el formato de una cantidad no depende de la categoría elegida
-                              title={n === null && l.cantidad.trim() !== "" ? "Escribe la cantidad con un número entero, por ejemplo 12" : undefined}
-                              campo={{
-                                value: l.cantidad,
-                                inputMode: "numeric",
-                                maxLength: 5,
-                                "aria-label": `Cuántas prendas de ${nombre}`,
-                                onChange: (e) => cambiarLinea(l.clave, { cantidad: e.target.value }),
-                              }}
-                            />
-                            {lineas.length > 1 ? (
-                              <button
-                                type="button"
-                                className="btn-cayla btn-enlace mb-2.5 justify-self-start"
-                                onClick={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))}
-                                aria-label={`Quitar ${nombre}`}
-                              >
-                                Quitar
-                              </button>
-                            ) : (
-                              <span aria-hidden />
-                            )}
-                          </div>
-                        );
-                      })}
-                      <button
-                        type="button"
-                        className="btn-cayla btn-sutil btn-chico"
-                        disabled={enviando || lineas.length >= 50}
-                        onClick={() => setLineas((ls) => [...ls, { clave: Math.max(0, ...ls.map((x) => x.clave)) + 1, categoriaId: "", cantidad: "1" }])}
-                      >
-                        Agregar otra categoría
-                      </button>
+                      {agregando === "conductor" && (
+                        <AgregarConductor
+                          responsable={responsable}
+                          deshabilitado={enviando}
+                          onCancelar={() => setAgregando(null)}
+                          onGuardado={(c) => {
+                            setListaConductores((l) => (l.some((x) => x.numero_documento === c.numero_documento) ? l : [...l, c]));
+                            setConductor(c.numero_documento);
+                            setAgregando(null);
+                          }}
+                        />
+                      )}
                     </div>
                   </CampoGuiado>
                 </>
               )}
 
-              {fase === 2 && (
-                <>
-                  <div className="space-y-2" data-guia="guia-remision.como">
-                    <p className="campo-etiqueta">Cómo viaja la caja</p>
+              <div className="grid gap-5 md:grid-cols-2 md:gap-4">
+                <CampoGuiado id="fecha" guia={guia} titulo={privado ? "Cuándo sale" : "Cuándo se entrega"}>
+                  <div data-guia="guia-remision.fecha">
                     <TarjetasOpcion
-                      etiqueta="Cómo viaja la caja"
-                      valor={modalidad}
-                      onValor={(m) => {
-                        setModalidad(m === "02" ? "02" : "01");
-                        setAgregando(null);
-                      }}
-                      opciones={OPCIONES_MODALIDAD}
+                      etiqueta={privado ? "Día en que sale la caja" : "Día en que le entregas la caja"}
+                      valor={fecha}
+                      onValor={setFecha}
+                      opciones={opcionesFecha}
                       deshabilitado={enviando}
                     />
                   </div>
-
-                  {!privado ? (
-                    <CampoGuiado id="transportista" guia={guia} titulo="Quién la lleva">
-                      <div className="space-y-3" data-guia="guia-remision.transportista">
-                        <CampoSelect
-                          etiqueta="Empresa de transporte"
-                          valor={ruc}
-                          onValor={setRuc}
-                          opciones={opcionesEmpresas}
-                          marcador={opcionesEmpresas.length === 0 ? "Agrega la empresa de transporte" : "Elegir"}
-                          deshabilitado={enviando}
-                        />
-                        {agregando === "empresa" ? (
-                          <AgregarEmpresa
-                            responsable={responsable}
-                            deshabilitado={enviando}
-                            onCancelar={() => setAgregando(null)}
-                            onGuardada={(t) => {
-                              setListaEmpresas((l) => (l.some((x) => x.ruc === t.ruc) ? l : [...l, t]));
-                              setRuc(t.ruc);
-                              setAgregando(null);
-                            }}
-                          />
-                        ) : (
-                          <button type="button" className="btn-cayla btn-enlace" onClick={() => setAgregando("empresa")} disabled={enviando}>
-                            {opcionesEmpresas.length === 0 ? "Agregar una empresa de transporte" : "Es otra empresa"}
-                          </button>
-                        )}
-                      </div>
-                    </CampoGuiado>
-                  ) : (
-                    <>
-                      <CampoGuiado id="vehiculo" guia={guia} titulo="En qué vehículo">
-                        <div className="space-y-3" data-guia="guia-remision.vehiculo">
-                          <CampoSelect
-                            etiqueta="Placa"
-                            valor={normalizarPlaca(placa)}
-                            onValor={setPlaca}
-                            opciones={opcionesVehiculos}
-                            marcador={opcionesVehiculos.length === 0 ? "Agrega el vehículo" : "Elegir"}
-                            deshabilitado={enviando}
-                          />
-                          {agregando === "vehiculo" ? (
-                            <AgregarVehiculo
-                              responsable={responsable}
-                              deshabilitado={enviando}
-                              onCancelar={() => setAgregando(null)}
-                              onGuardado={(v) => {
-                                setListaVehiculos((l) => (l.some((x) => x.placa === v.placa) ? l : [...l, v]));
-                                setPlaca(v.placa);
-                                setAgregando(null);
-                              }}
-                            />
-                          ) : (
-                            <button type="button" className="btn-cayla btn-enlace" onClick={() => setAgregando("vehiculo")} disabled={enviando}>
-                              {opcionesVehiculos.length === 0 ? "Agregar un vehículo" : "Es otro vehículo"}
-                            </button>
-                          )}
-                        </div>
-                      </CampoGuiado>
-                      <CampoGuiado id="conductor" guia={guia} titulo="Quién maneja">
-                        <div className="space-y-3" data-guia="guia-remision.conductor">
-                          <CampoSelect
-                            etiqueta="Conductor"
-                            valor={conductor}
-                            onValor={setConductor}
-                            opciones={opcionesConductores}
-                            marcador={opcionesConductores.length === 0 ? "Agrega a quien maneja" : "Elegir"}
-                            deshabilitado={enviando}
-                          />
-                          {agregando === "conductor" ? (
-                            <AgregarConductor
-                              responsable={responsable}
-                              deshabilitado={enviando}
-                              onCancelar={() => setAgregando(null)}
-                              onGuardado={(c) => {
-                                setListaConductores((l) => (l.some((x) => x.numero_documento === c.numero_documento) ? l : [...l, c]));
-                                setConductor(c.numero_documento);
-                                setAgregando(null);
-                              }}
-                            />
-                          ) : (
-                            <button type="button" className="btn-cayla btn-enlace" onClick={() => setAgregando("conductor")} disabled={enviando}>
-                              {opcionesConductores.length === 0 ? "Agregar a quien maneja" : "Es otra persona"}
-                            </button>
-                          )}
-                        </div>
-                      </CampoGuiado>
-                    </>
-                  )}
-
-                  <CampoGuiado id="fecha" guia={guia} titulo={privado ? "Cuándo sale" : "Cuándo se entrega"}>
-                    <div data-guia="guia-remision.fecha">
-                      <CampoFecha
-                        etiqueta={privado ? "Día en que sale la caja" : "Día en que le entregas la caja"}
-                        valor={fecha}
-                        onValor={setFecha}
-                        min={hoy}
-                        motivoMin="No puede ser anterior a hoy."
-                        max={fechaMaximaDeEntrega(hoy)}
-                        motivoMax="Solo hoy o mañana."
-                        estricto
+                </CampoGuiado>
+                <div className="grid grid-cols-2 gap-3 md:self-end">
+                  <CampoGuiado id="peso" guia={guia}>
+                    <div data-guia="guia-remision.peso">
+                      <CampoTexto
+                        etiqueta={guia.etiqueta("peso", "Peso en kilos")}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        maxLength={10}
+                        value={peso}
+                        onChange={(e) => setPeso(e.target.value)}
+                        pie={malPeso ?? `Propuesto: ${pesoSugeridoKg(prendas)} kg.`}
+                        tono={malPeso ? "error" : "neutro"}
                         disabled={enviando}
                       />
                     </div>
                   </CampoGuiado>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <CampoGuiado id="peso" guia={guia}>
-                      <div data-guia="guia-remision.peso">
-                        <CampoTexto
-                          etiqueta={guia.etiqueta("peso", "Peso en kilos")}
-                          inputMode="decimal"
-                          autoComplete="off"
-                          maxLength={10}
-                          value={peso}
-                          onChange={(e) => setPeso(e.target.value)}
-                          pie={malPeso ?? `Propuesto: ${pesoSugeridoKg(prendas)} kg. Pésala si puedes.`}
-                          tono={malPeso ? "error" : "neutro"}
-                          disabled={enviando}
-                        />
-                      </div>
-                    </CampoGuiado>
-                    <CampoGuiado id="bultos" guia={guia}>
-                      <div data-guia="guia-remision.bultos">
-                        <CampoTexto
-                          etiqueta={guia.etiqueta("bultos", "Bultos")}
-                          inputMode="numeric"
-                          autoComplete="off"
-                          maxLength={6}
-                          value={bultos}
-                          onChange={(e) => setBultos(e.target.value)}
-                          pie={malBultos ?? "Cajas o bolsas que van."}
-                          tono={malBultos ? "error" : "neutro"}
-                          disabled={enviando}
-                        />
-                      </div>
-                    </CampoGuiado>
-                  </div>
-
-                  <CampoTexto etiqueta="Nota para la guía (opcional)" autoComplete="off" maxLength={250} value={nota} onChange={(e) => setNota(e.target.value)} disabled={enviando} />
-
-                  <CampoGuiado id="responsable" guia={guia}>
-                    <div data-guia="guia-remision.responsable">
-                      <ComboResponsable control={responsable} deshabilitado={enviando} />
+                  <CampoGuiado id="bultos" guia={guia}>
+                    <div data-guia="guia-remision.bultos">
+                      <CampoTexto
+                        etiqueta={guia.etiqueta("bultos", "Bultos")}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={6}
+                        value={bultos}
+                        onChange={(e) => setBultos(e.target.value)}
+                        pie={malBultos ?? "Cajas o bolsas."}
+                        tono={malBultos ? "error" : "neutro"}
+                        disabled={enviando}
+                      />
                     </div>
                   </CampoGuiado>
-                </>
-              )}
-            </div>
+                </div>
+              </div>
 
-            <AsiSaleLaGuia
-              numero={inicial?.numero ?? null}
-              origen={origen?.nombre ?? null}
-              destino={destino?.nombre ?? null}
-              lineas={suelta ? lineasListas.map((l) => ({ texto: opcionesCategorias.find((o) => o.valor === l.categoriaId)?.texto ?? "", cantidad: l.cantidad })) : null}
-              prendas={prendas}
-              transporte={
-                privado
-                  ? vehiculo
-                    ? `${vehiculo.categoria_m1_l ? "Auto o moto" : "Vehículo"} ${vehiculo.placa}${quienManeja ? `, maneja ${nombreDelConductor(quienManeja)}` : ""}`
-                    : null
-                  : (empresa?.razon_social ?? null)
-              }
-              privado={privado}
-              fecha={sinFecha ? null : fecha}
-              hoy={hoy}
-              pesoKg={Number.isFinite(pesoNumero) ? pesoNumero : null}
-              bultos={Number.isFinite(bultosNumero) ? bultosNumero : null}
-            />
-          </div>
+              <CampoTexto etiqueta="Nota para la guía (opcional)" autoComplete="off" maxLength={250} value={nota} onChange={(e) => setNota(e.target.value)} disabled={enviando} />
+            </>
+          )}
+
+          {fase === "revisa" && (
+            <>
+              <BorradorDeGuia borrador={borrador} />
+              <CampoGuiado id="responsable" guia={guia}>
+                <div data-guia="guia-remision.responsable">
+                  <ComboResponsable control={responsable} deshabilitado={enviando} />
+                </div>
+              </CampoGuiado>
+            </>
+          )}
 
           {errorHoja && (
             <Aviso tono="error" enfocable>
               {errorHoja}
             </Aviso>
           )}
+          {/* Lo que llega a SUNAT no se deshace: se dice sobre los botones, como toda acción que no vuelve (ADR-0358, «Lo peligroso»). */}
+          {fase === "revisa" && <AvisoNoSeDeshace />}
 
           <div className="pie-hoja-fijo pt-2" data-guia="guia-remision.emitir">
-            <PieGuia guia={guia} listo={fase === 1 ? "Listo: sigue «Cómo viaja»." : "Todo listo para emitir."} />
+            <PieGuia guia={guia} listo={fase === "que" ? "Listo: sigue «Cómo viaja»." : fase === "como" ? "Listo: sigue revisar la guía." : "Todo listo para emitir."} />
             <PieAcciones
               className="mt-3"
-              izquierda={suelta && fase === 2 && !corrige ? <Volver onClick={() => setFase(1)} a="Volver a «Qué va»" deshabilitado={enviando} /> : undefined}
+              izquierda={puedeVolver ? <Volver onClick={volver} a={`Volver a «${TITULO_DE_FASE[pasos[paso - 2]]}»`} deshabilitado={enviando} /> : undefined}
             >
               <Boton type="button" onClick={cerrar} disabled={enviando}>
                 Cancelar
               </Boton>
-              {fase === 1 ? (
+              {fase !== "revisa" ? (
                 <Boton type="submit" peso="primario" confirma={guia} title={guia.frase ?? undefined} className={guia.claseConfirmar}>
                   <span className="flex items-center gap-2">
-                    Siguiente
+                    {fase === "que" ? "Siguiente" : "Revisar la guía"}
                     <ArrowRight aria-hidden className="-my-1 h-4 w-4" />
                   </span>
                 </Boton>

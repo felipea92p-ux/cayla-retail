@@ -198,7 +198,8 @@ select serie || '-' || numero from retail.guias_remision where id = :'g2';`);
   esperar("el traslado siguiente se lleva el número siguiente", r.ok && segunda === "T001-2", r);
 }
 
-// 4b. Corregir: una guía pendiente o rechazada se corrige con el mismo número; una enviada o aceptada no se toca.
+// 4b. Corregir: una guía pendiente se corrige con el mismo número; una rechazada, con el siguiente de su serie (Lucode ya tiene el rechazado,
+// 20261217201000), y el rechazo queda anotado; una enviada o aceptada no se toca.
 {
   const r = correr(`${ESCENA}
 ${DATOS}
@@ -206,9 +207,15 @@ select ${RESERVAR()} as g1 \\gset
 select pg_temp.reservar(:'tras', retail.fn_hoy_lima() + 1, 9.25, 3) as g1_corregida \\gset
 select (:'g1' = :'g1_corregida')::text || '|' || peso_bruto_total || '|' || numero_bultos || '|' || fecha_entrega_transportista - retail.fn_hoy_lima() || '|' || serie || '-' || numero
   from retail.guias_remision where id = :'g1';
-select retail.actualizar_transmision_guia(:'g1', 'rechazado', 'sandbox', null, null, null, null, null, 'Ubigeo inválido') as _r \\gset
+select retail.actualizar_transmision_guia(:'g1', 'rechazado', 'sandbox', '{"x":1}'::jsonb, 'H', 'http://x/xml', 'http://x/cdr', 'http://x/pdf', 'Ubigeo inválido') as _r \\gset
 select pg_temp.reservar(:'tras', retail.fn_hoy_lima(), 6, 2) as g1_otra_vez \\gset
-select peso_bruto_total || '|' || numero_bultos || '|' || estado || '|' || serie || '-' || numero from retail.guias_remision where id = :'g1';
+select (:'g1' = :'g1_otra_vez')::text || '|' || peso_bruto_total || '|' || numero_bultos || '|' || estado || '|' || serie || '-' || numero || '|' || intentos_transmision
+       || '|' || (hash is null and xml_url is null and cdr_url is null and pdf_url is null and respuesta_lucode is null and motivo_rechazo is null and entorno_transmision is null)
+  from retail.guias_remision where id = :'g1';
+select r ->> 'serie' || '-' || (r ->> 'numero') || '|' || (r ->> 'motivo') || '|' || (r ->> 'entorno') || '|' || (r ->> 'rechazada_en' is not null) || '|' || jsonb_array_length(g.rechazos)
+  from retail.guias_remision g, jsonb_array_elements(g.rechazos) r where g.id = :'g1';
+select pg_temp.reservar(:'tras', retail.fn_hoy_lima(), 7, 2) as g1_pendiente_otra_vez \\gset
+select serie || '-' || numero || '|' || jsonb_array_length(rechazos) from retail.guias_remision where id = :'g1';
 select retail.actualizar_transmision_guia(:'g1', 'enviado', 'sandbox') as _e \\gset
 select pg_temp.reservar(:'tras', retail.fn_hoy_lima(), 1, 1) as g1_enviada \\gset
 select peso_bruto_total || '|' || numero_bultos || '|' || estado from retail.guias_remision where id = :'g1';
@@ -216,12 +223,14 @@ select retail.actualizar_transmision_guia(:'g1', 'aceptado', 'sandbox') as _a \\
 select pg_temp.reservar(:'tras', retail.fn_hoy_lima(), 2, 2) as g1_aceptada \\gset
 select peso_bruto_total || '|' || numero_bultos || '|' || estado from retail.guias_remision where id = :'g1';
 select (select siguiente_numero from retail.series_guias where ubicacion_id = :'taller'), (select count(*) from retail.guias_remision);`);
-  const [pendiente, rechazada, enviada, aceptada, contador] = lineas(r);
+  const [pendiente, rechazada, anotada, otraVez, enviada, aceptada, contador] = lineas(r);
   esperar("una guía pendiente se corrige con los datos nuevos y el mismo número", r.ok && pendiente === "true|9.250|3|1|T001-1", r);
-  esperar("una guía rechazada también se corrige, con el mismo número", r.ok && rechazada === "6.000|2|rechazado|T001-1", r);
-  esperar("una guía enviada a SUNAT no se toca", r.ok && enviada === "6.000|2|enviado", r);
-  esperar("una guía aceptada tampoco", r.ok && aceptada === "6.000|2|aceptado", r);
-  esperar("y ninguna corrección gastó otro número", r.ok && contador === "2|1", r);
+  esperar("una guía rechazada se corrige con el número siguiente, pendiente y sin lo que respondió SUNAT", r.ok && rechazada === "true|6.000|2|pendiente|T001-2|0|true", r);
+  esperar("el número rechazado queda anotado con su motivo, su ambiente y cuándo", r.ok && anotada === "T001-1|Ubigeo inválido|sandbox|true|1", r);
+  esperar("corregirla otra vez antes de enviarla no gasta otro número", r.ok && otraVez === "T001-2|1", r);
+  esperar("una guía enviada a SUNAT no se toca", r.ok && enviada === "7.000|2|enviado", r);
+  esperar("una guía aceptada tampoco", r.ok && aceptada === "7.000|2|aceptado", r);
+  esperar("solo la corrección de la rechazada gastó un número", r.ok && contador === "3|1", r);
 }
 
 // 5. Lo que valida.

@@ -74,11 +74,55 @@ export type GuiaRemision = {
   ultimo_intento_en: string | null;
   ultimo_error: string | null;
   created_at: string;
+  /** Los números con que salió y SUNAT rechazó (20261217201000). Sin dato si la base todavía no tiene la columna. */
+  rechazos?: RechazoDeGuia[] | null;
+};
+
+/** Un número que SUNAT rechazó: la corrección salió con otro (20261217201000). */
+export type RechazoDeGuia = {
+  serie: string;
+  numero: number;
+  fecha_emision: string | null;
+  motivo: string | null;
+  entorno: string | null;
+  rechazada_en: string | null;
 };
 
 /** «T001-12»: como se lee y se dicta una guía. */
 export function numeroDeGuia(g: { serie: string; numero: number }): string {
   return `${g.serie}-${g.numero}`;
+}
+
+/** Los números con que esta guía salió y SUNAT rechazó («T003-1»), del más viejo al más nuevo. */
+export function numerosRechazados(g: Pick<GuiaRemision, "rechazos">): string[] {
+  return (g.rechazos ?? []).map(numeroDeGuia);
+}
+
+/** Una guía rechazada se corrige con el siguiente número de su serie: Lucode ya tiene el rechazado y no recibe otro igual (20261217201000). */
+export function corrigeConOtroNumero(estado: EstadoGuia): boolean {
+  return estado === "rechazado";
+}
+
+/** Los únicos lugares de donde el servidor baja algo de una guía (su PDF, su XML, la constancia de SUNAT): Lucode, y el Lucode falso de esta
+ *  máquina (solo en desarrollo). */
+const PDF_DE_LUCODE = new Set(["https://app.apisunat.pe", "https://sandbox.apisunat.pe"]);
+
+/** Si una dirección que guardó la base es de Lucode. Cualquier otra se rechaza: el servidor no baja nada de otro lado. */
+export function urlDeLucodePermitida(url: string | null | undefined, lucodeLocal: string | null = null): boolean {
+  let u: URL;
+  try {
+    u = new URL(url ?? "");
+  } catch {
+    // relleno-a-proposito: una dirección que no se puede leer no es de Lucode; la descarga dice que no hay PDF
+    return false;
+  }
+  if (u.username || u.password) return false;
+  return PDF_DE_LUCODE.has(u.origin) || (lucodeLocal !== null && u.origin === lucodeLocal);
+}
+
+/** El nombre del archivo que se descarga: «Guia-de-remision-T003-2.pdf». */
+export function nombreDelPdfDeGuia(g: { serie: string; numero: number }): string {
+  return `Guia-de-remision-${numeroDeGuia(g)}.pdf`;
 }
 
 /** El estado en palabras de la colaboradora. «Enviada» es que Lucode la recibió y SUNAT todavía no contesta. */

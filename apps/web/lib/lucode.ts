@@ -349,7 +349,7 @@ export async function consultarEstadoLucode(tipo: TipoDocumentoLucode, serie: st
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Guía de remisión remitente (ADR-0745): el papel que viaja con una caja entre dos sedes de la MISMA empresa (motivo 04),
-// llevada por una empresa de transporte público (modalidad 01). Vehículo propio (conductor y placa) no está: BACKLOG.
+// llevada por una empresa de transporte público (modalidad 01) o en vehículo propio (modalidad 02, ADR-0748).
 // ---------------------------------------------------------------------------------------------------------------------
 
 export type PuntoDeGuiaLucode = { ubigeo: string; direccion: string; codigoEstablecimiento: string };
@@ -417,8 +417,12 @@ export function payloadGuiaDe(g: DatosGuia): Record<string, unknown> {
   };
   if (privado) {
     cuerpo.fecha_inicio_de_traslado = g.fechaInicioTraslado;
-    cuerpo.indicador_vehiculo_m1_l = Boolean(g.vehiculoM1L);
-    const c = g.conductor;
+    const autoOMoto = Boolean(g.vehiculoM1L);
+    cuerpo.indicador_vehiculo_m1_l = autoOMoto;
+    // En un auto o una moto (categoría M1 o L) la guía lleva SOLO la marca: SUNAT rechaza el vehículo principal (error 3354) y el conductor
+    // principal (3455) junto a ella. Le pasó a T003-1, la primera guía privada de producción (2026-12-17); el sandbox de Lucode lo aceptaba.
+    // El ERP igual guarda la placa y quién maneja: son de CAYLA, no del papel.
+    const c = autoOMoto ? null : g.conductor;
     if (c) {
       cuerpo.conductores = [
         {
@@ -431,7 +435,7 @@ export function payloadGuiaDe(g: DatosGuia): Record<string, unknown> {
         },
       ];
     }
-    if (g.vehiculo) cuerpo.vehiculos = [{ vehiculo: "principal", numero_de_placa: g.vehiculo.placa }];
+    if (g.vehiculo && !autoOMoto) cuerpo.vehiculos = [{ vehiculo: "principal", numero_de_placa: g.vehiculo.placa }];
   } else {
     cuerpo.fecha_entrega_a_transportista = g.fechaEntregaATransportista;
     const t = g.transportista;
