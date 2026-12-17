@@ -74,26 +74,27 @@ export default async function CambiosPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-7">
-      <EncabezadoPagina sede={persona.ubicacionEtiqueta} titulo="Cambios" subtitulo="Gestiona cambios de prendas de manera rápida y segura.">
-        {/* Tres cifras chicas, no un tablero: acompañan al título sin competir con él. Son de
-            ESTA sede —lo dice la línea de arriba del título—, cada cifra centrada sobre su
-            etiqueta. */}
-        <ResumenSede
-          sede={persona.ubicacionEtiqueta}
-          cifras={[
-            { valor: estadisticas.cambiosHoy, etiqueta: "Cambios hoy", icono: RefreshCw },
-            { valor: estadisticas.cambiosMes, etiqueta: "Este mes", icono: CalendarDays },
-            { valor: estadisticas.valorMes, formato: "soles", etiqueta: "Valor cambiado", icono: Banknote },
-          ]}
-        />
-      </EncabezadoPagina>
-
       {/* El cambio a medio armar es de su sede (Felipe, 2026-10-11): el selector de la cabecera cambia de sede con `router.refresh()`,
           sin cambiar la ruta. El panel lleva la sede en su key y `TrabajoPorSede`, que no cambia con la sede, guarda el cambio de la que
           se deja para retomarlo al volver. */}
       <TrabajoPorSede key="cambios" ubicacionId={persona.ubicacionId}>
         <CambiosPanel
           key={claveDeCambios(persona.ubicacionId)}
+          cabecera={
+            <EncabezadoPagina sede={persona.ubicacionEtiqueta} titulo="Cambios" subtitulo="Gestiona cambios de prendas de manera rápida y segura.">
+              {/* Tres cifras chicas, no un tablero: acompañan al título sin competir con él. Son de
+                  ESTA sede —lo dice la línea de arriba del título—, cada cifra centrada sobre su
+                  etiqueta. */}
+              <ResumenSede
+                sede={persona.ubicacionEtiqueta}
+                cifras={[
+                  { valor: estadisticas.cambiosHoy, etiqueta: "Cambios hoy", icono: RefreshCw },
+                  { valor: estadisticas.cambiosMes, etiqueta: "Este mes", icono: CalendarDays },
+                  { valor: estadisticas.valorMes, formato: "soles", etiqueta: "Valor cambiado", icono: Banknote },
+                ]}
+              />
+            </EncabezadoPagina>
+          }
           lineas={lineas}
           busqueda={q?.trim() ?? ""}
           todasLasSedes={todasLasSedes}

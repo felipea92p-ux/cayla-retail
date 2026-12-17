@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { abrirDesdeLectura, busquedaDesdeLectura, hrefPedirTraslado, sedesDeOrigen, textoTicketCambio } from "./cambios-atajos-reglas";
+import { abrirDesdeLectura, busquedaDesdeLectura, elEscanerEsperaSolo, hrefPedirTraslado, sedesDeOrigen, textoTicketCambio } from "./cambios-atajos-reglas";
 
 describe("busquedaDesdeLectura", () => {
   it("la etiqueta de una prenda se busca tal cual", () => {
     expect(busquedaDesdeLectura("  CMS-0001-NEG-M \n")).toBe("CMS-0001-NEG-M");
+  });
+
+  // La pistola Zebra de Trujillo escribe el guion como apóstrofo (teclado en español, `guionDeLaPistola`): Vender y el paso «Reemplazo»
+  // ya lo leen como guion, pero esta búsqueda sale al SERVIDOR (`buscarVarianteIdsPorCodigo`, comparación exacta), donde
+  // «CMS'0001'NEG'M» no es el código de ninguna prenda y la lectura caía a «no encontramos la compra».
+  it("el guion que la pistola escribe como apóstrofo vuelve a ser guion", () => {
+    expect(busquedaDesdeLectura("CMS'0001'NEG'M")).toBe("CMS-0001-NEG-M");
+    expect(busquedaDesdeLectura("  cms'0001'neg'm \n")).toBe("cms-0001-neg-m");
+  });
+
+  it("el apóstrofo también se corrige en lo que lee la cámara de una boleta", () => {
+    expect(busquedaDesdeLectura("B004'31")).toBe("B004-31");
   });
 
   it("el QR de SUNAT de una boleta se busca por serie y número", () => {
@@ -17,6 +29,21 @@ describe("busquedaDesdeLectura", () => {
   it("un texto con barras que no es de SUNAT no se toca", () => {
     expect(busquedaDesdeLectura("hola|mundo|B004|1")).toBe("hola|mundo|B004|1");
     expect(busquedaDesdeLectura("20612345678|03|B004|cero")).toBe("20612345678|03|B004|cero");
+  });
+});
+
+describe("elEscanerEsperaSolo", () => {
+  it("espera la pistola mientras se ve la búsqueda con un mouse", () => {
+    expect(elEscanerEsperaSolo({ hayFlujo: false, hayCamara: false, tactil: false })).toBe(true);
+  });
+
+  it("no le roba el foco a un cambio abierto ni a la cámara", () => {
+    expect(elEscanerEsperaSolo({ hayFlujo: true, hayCamara: false, tactil: false })).toBe(false);
+    expect(elEscanerEsperaSolo({ hayFlujo: false, hayCamara: true, tactil: false })).toBe(false);
+  });
+
+  it("con pantalla táctil no abre el teclado del teléfono", () => {
+    expect(elEscanerEsperaSolo({ hayFlujo: false, hayCamara: false, tactil: true })).toBe(false);
   });
 });
 

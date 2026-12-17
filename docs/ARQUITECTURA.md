@@ -1407,6 +1407,15 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   (`PrendaExtra` en `Seleccion.extras`, `lib/cambio-reemplazo-reglas.ts`: `totalesDelCambio`,
   `validarPrendasExtra`, `salidasParaBase`, `describirSalidas`; la diferencia es la de TODO lo que
   se lleva contra lo que la clienta pagó) y con extras `CambiosFlujo` llama a la RPC
+  **Desde el ADR-0747 (2026-12-15) un cliente puede traer VARIAS prendas de la misma boleta y cambiarlas en una tanda con una sola cuenta:**
+  en «Prenda» todas las que se pueden cambiar vienen marcadas por defecto (`Casilla`, `marcadasPorDefecto`, `marcadas` en `CambiosFlujo.tsx`) y en
+  «Reemplazo» cada una es un turno («Prenda 1 de 2»: `CambioTurnos.tsx`, `turnoIds`/`selecciones`/`turno`) con la misma pantalla de un cambio de una
+  prenda (`CambioReemplazo.tsx`, con su motivo propio); `lib/cambio-tanda-reglas.ts` suma la cuenta de las filas (`filasDeLaTanda`,
+  `totalesDeLaTanda`, `paramsDeLaTanda`, `validarTanda`) y `CambiosFlujo` llama a la RPC `registrar_cambio_tanda` (un cambio de los de siempre por cada prenda que trae, llamando a
+  `registrar_cambio_varias`, todos en una transacción, con `cambios.tanda_id` en los que siguen al primero; UN comprobante nuevo y UNA nota de
+  crédito colgados del primero por `fn_documentos_de_la_tanda`; `previsualizar_documentos_tanda` los anuncia; INV-30 mira el conjunto; una prenda puede
+  volver SIN reemplazo —«No se lleva otra por esta», `Seleccion.sinReemplazo`, `variante_nueva_id` nulo, `cambios_sin_prenda_en_tanda`, INV-31— y su valor se
+  resta de la cuenta; migraciones 20261215211000/212000/213000/214000, sin pegar en producción).
   `registrar_cambio_varias` (una entrada, una salida por prenda, todo o nada; renglones en
   `cambio_salidas`, de solo agregar, con su llave diferida al cambio; operación propia
   `registrar_cambio_varias` en `OPERACIONES_CON_MARCA` y en `fn_resolver_intento`). Sin extras, el

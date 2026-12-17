@@ -15,6 +15,7 @@ import {
   etiquetaDia,
   fechaLimiteCambio,
   impactoCambio,
+  textoDeCambioHecho,
   metodosDiferencia,
   primerBloqueo,
   tallasQueNoCalzan,
@@ -464,5 +465,41 @@ describe("descripcionEntregadaTodas — lo que se llevó en un cambio ya hecho (
   it("si una de las prendas es la misma que compró, dice solo su talla y color, como el cambio de siempre", () => {
     const c = { productoId: "top", referencia: "Top Rib", talla: "S", color: "Negro", salidas: [top("S", "Negro"), top("M", "Blanco")] };
     expect(descripcionEntregadaTodas(c, "top")).toBe("Negro · Talla S + Blanco · Talla M");
+  });
+});
+
+describe("textoDeCambioHecho — lo que dice una línea ya cambiada (ADR-0747)", () => {
+  const cambio = { cantidad: 1, productoId: "falda", referencia: "Falda", talla: "L", color: "Negro" };
+
+  it("un cambio de siempre dice por qué se cambió", () => {
+    expect(textoDeCambioHecho(cambio, 1, "falda")).toBe("Cambiada por Negro · Talla L");
+    expect(textoDeCambioHecho({ ...cambio, cantidad: 2 }, 3, "falda")).toBe("2 cambiadas por Negro · Talla L");
+  });
+
+  it("una prenda que volvió sin llevarse otra por ella dice que su valor sumó a la cuenta", () => {
+    expect(textoDeCambioHecho({ ...cambio, sinReemplazo: true, productoId: "", referencia: "", talla: null, color: null }, 1, "falda")).toBe(
+      "Cambiada sin llevarse otra: su valor sumó a la cuenta",
+    );
+  });
+});
+
+describe("impactoCambio — una prenda de una tanda sin reemplazo (ADR-0747)", () => {
+  const base = { devuelta: "Falda · Negro · Talla M", entregada: "", cantidad: 1, condicion: "vendible" as const, metodo: "efectivo" as const, sede: "Lima" };
+
+  it("sin prendas que salen, solo vuelve la que se devolvió", () => {
+    const i = impactoCambio({ ...base, entregadas: [], diferencia: -74.9 });
+    expect(i.inventario).toEqual([{ signo: "+", cantidad: 1, prenda: "Falda · Negro · Talla M", donde: "vuelve al piso de Lima" }]);
+  });
+
+  it("un turno no promete mover el cajón: dice que se cobra una sola vez, al final", () => {
+    expect(impactoCambio({ ...base, entregadas: [], diferencia: -74.9, porTurno: true }).caja).toEqual({
+      titulo: "− S/\u00a074.90 a favor del cliente",
+      detalle: "Se cobra una sola vez, al final, con todas las prendas.",
+    });
+    expect(impactoCambio({ ...base, entregada: "Casaca", diferencia: 90, porTurno: true }).caja.titulo).toBe("+ S/\u00a090.00 de esta prenda");
+  });
+
+  it("sin la opción, la caja dice lo de siempre", () => {
+    expect(impactoCambio({ ...base, entregada: "Casaca", diferencia: 30 }).caja.detalle).toMatch(/entra al cajón/);
   });
 });

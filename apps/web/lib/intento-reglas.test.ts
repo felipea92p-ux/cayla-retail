@@ -6,6 +6,7 @@ import {
   avisoDeTraslado,
   cobrosGuardados,
   conCobro,
+  envioAMandar,
   faseTrasError,
   hayQueRevisar,
   huellaDe,
@@ -121,6 +122,27 @@ describe("el traslado en curso de Nuevo traslado", () => {
     expect(hecho).toMatchObject({ tono: "exito", titulo: "Tu traslado a Tienda Trujillo sí se envió" });
     // La base dice 2 aunque la pantalla anotó 3: manda lo guardado.
     expect(hecho.detalle).toContain("Traslado 246 · 2 prendas");
+  });
+});
+
+describe("envioAMandar: el reintento de un envío en duda (/chaos 2026-12-16)", () => {
+  // El envío que quedó en duda pudo guardarse: el stock que la pantalla lee en vivo ya lo descontó, y revisar de nuevo lo frenaría con
+  // «No queda». Reenviar lo mismo es seguro (misma huella, misma marca) y es lo que promete el aviso: «Reintentar no lo duplica».
+  it("en duda se reenvía lo mismo, aunque la pantalla ahora lo frene", () => {
+    expect(envioAMandar(true, "lo que se mandó", () => null)).toBe("lo que se mandó");
+  });
+  it("sin duda se arma de nuevo: lo anterior no se vuelve a mandar", () => {
+    expect(envioAMandar(false, "lo que se mandó", () => "lo corregido")).toBe("lo corregido");
+    expect(envioAMandar(false, "lo que se mandó", () => null)).toBeNull();
+  });
+  it("en duda sin nada guardado (se volvió de otra sede) se arma como siempre", () => {
+    expect(envioAMandar(true, null, () => "armado")).toBe("armado");
+  });
+  it("Cambios lo usa, y su botón no se apaga por lo que la pantalla lee mientras puede reenviar", () => {
+    const fuente = readFileSync(join(__dirname, "../components/CambiosFlujo.tsx"), "utf8");
+    expect(fuente).toContain("envioAMandar(envio.incierto, mandada, armarEnvio)");
+    expect(fuente).toContain("(!reenvia && esTanda && bloqueoTanda !== null)");
+    expect(fuente).toContain("if (reenvia || guiaDocumentos.revisar()) void confirmar();");
   });
 });
 
