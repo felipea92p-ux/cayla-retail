@@ -511,6 +511,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `TarjetasOpcion.tsx` y `AsiSaleLaGuia.tsx`) lee `leerDatosParaHoja` (`fn_transportistas_para_guia`, `fn_vehiculos_para_guia`, `fn_conductores_para_guia`, `fn_sedes_para_guia`, las categorías) y da de
   alta con `registrar_transportista`, `registrar_vehiculo` y `registrar_conductor`. `POST /api/lucode/guia` reserva con `reservar_guia_remision` (de un traslado o sin traslado, transporte 01 o 02;
   `reservar_guia_traslado` queda como envoltura). Al enviar un traslado, `TrasladoEnviado` abre la hoja sola.
+  **La guía rechazada, la consulta sola y el PDF (ADR-0748 act. 2026-12-17):** corregir una rechazada le da el número siguiente (`reservar_guia_remision`, `20261217201000`,
+  columna `rechazos`); `POST /api/lucode/guia/consultar` → `consultarGuia` (la pantalla, al abrir una enviada, y su botón «Preguntar»); el cron `GET /api/lucode/reintentar` suma
+  `consultarGuiasEnTramite`; `GET /api/lucode/guia/pdf?id=` baja de Lucode el PDF de una aceptada («Descargar PDF» en `GuiaDelTraslado` y `TrasladoEnviado`). En un auto o una moto,
+  `payloadGuiaDe` manda la marca sin placa ni conductor.
   **Recibir (ADR-0239, sin cambios de regla):** `getTrasladoDetalle` (líneas por `fn_traslado_lineas`) → `ReversoPase` → `useRecepcion`:
   conteo a ciegas con `leerConteo`; cada casilla se guarda sola en `registrar_recepcion_traslado` con `x-espera: no` (`crearColaEnSerie`; lo guardado lo recuerda la pestaña en `lib/recepcion-traslado-memoria.ts` y, si al volver con «atrás» se dibuja la copia del router, `useTrasladoAlDia` lo pone encima y pide la página de nuevo con `lib/copia-de-pagina.ts`, ADR-0239 act. 2026-11-11);
   escaneo `resolverEscaneo` (pistola o cámara: `EscanerConteo`), prenda de más; «Terminé de contar» compara; `confirmar_traslado(p_destino)`

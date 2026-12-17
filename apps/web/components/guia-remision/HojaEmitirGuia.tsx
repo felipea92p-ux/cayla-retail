@@ -40,6 +40,7 @@ import {
   problemaDeLicencia,
   problemaDePesoEscrito,
   problemaDePlaca,
+  viajaEnDicho,
   type Modalidad,
 } from "@/lib/guias-remision-reglas";
 import { sugerenciasDeGuia } from "@/lib/sugerencias-guia-remision";
@@ -51,7 +52,8 @@ import type { CategoriaParaGuia, ConductorOpcion, SedeParaGuia, TransportistaOpc
 //   · De un TRASLADO: de dónde sale, adónde llega y qué lleva ya lo sabe el traslado; la hoja es una sola fase.
 //   · SIN traslado (lo que el Taller manda sin registrar): primero «Qué va» (de qué sede a cuál y qué categorías con cuántas prendas), después
 //     «Cómo viaja». No mueve el stock.
-// Sirve igual para CORREGIR una guía que SUNAT rechazó o que todavía no salió: el mismo número, con los datos nuevos. Lo que guarda lo hace
+// Sirve igual para CORREGIR una guía que todavía no salió (el mismo número) o que SUNAT rechazó (sale con el número siguiente de la serie,
+// 20261217201000), con los datos nuevos. Lo que guarda lo hace
 // el servidor (`POST /api/lucode/guia`): reserva el número y lo transmite por Lucode. Si Lucode no responde, la guía queda pendiente y se
 // dice (principio 9).
 
@@ -75,6 +77,8 @@ export type InicialDeGuia = {
   origenId?: string;
   destinoId?: string;
   lineas?: { categoriaId: string; cantidad: number }[];
+  /** SUNAT la rechazó: la corrección sale con el número siguiente de la serie (20261217201000). */
+  rechazada?: boolean;
 };
 
 /** Lo que respondió el servidor al emitir: para que quien abrió la hoja muestre la guía (o lleve a ella). */
@@ -623,7 +627,7 @@ export function HojaEmitirGuia({
             </div>
 
             <AsiSaleLaGuia
-              numero={inicial?.numero ?? null}
+              numero={inicial && !inicial.rechazada ? inicial.numero : null}
               origen={origen?.nombre ?? null}
               destino={destino?.nombre ?? null}
               lineas={suelta ? lineasListas.map((l) => ({ texto: opcionesCategorias.find((o) => o.valor === l.categoriaId)?.texto ?? "", cantidad: l.cantidad })) : null}
@@ -631,7 +635,7 @@ export function HojaEmitirGuia({
               transporte={
                 privado
                   ? vehiculo
-                    ? `${vehiculo.categoria_m1_l ? "Auto o moto" : "Vehículo"} ${vehiculo.placa}${quienManeja ? `, maneja ${nombreDelConductor(quienManeja)}` : ""}`
+                    ? viajaEnDicho(vehiculo, quienManeja ?? null)
                     : null
                   : (empresa?.razon_social ?? null)
               }

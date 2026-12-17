@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.nuevo",
   "ruta": "/inventario/traslados/nuevo",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 54,
+  "total": 55,
   "controles": {
     "app/(app)/inventario/traslados/nuevo/page.tsx": [
       "Volver «(sin nombre)»"
@@ -21,6 +21,7 @@
     ],
     "components/TrasladoEnviado.tsx": [
       "BotonImprimir «Imprimir la guía»",
+      "BotonDescargar «Descargar PDF»",
       "Link «Ver la guía»",
       "Boton «Emitir guía de remisión»",
       "Link «Emitir guía de remisión»",
