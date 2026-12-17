@@ -99,6 +99,8 @@ ${INTENTO}
 delete from retail.guias_remision;
 delete from retail.series_guias;
 delete from retail.transportistas;
+delete from retail.vehiculos;
+delete from retail.conductores;
 delete from retail.ubicacion_datos_fiscales;
 ${cambiaA(FELIPE)}
 select set_config('request.headers', '{}', true) as _h \\gset
@@ -440,6 +442,134 @@ select fecha_emision - retail.fn_hoy_lima() from retail.guias_remision where id 
   esperar("al corregir una guía pendiente de otro día se fecha de hoy", r2.ok && pendiente === "0", r2);
   esperar("y una rechazada también", r2.ok && rechazada === "0", r2);
   esperar("una guía que ya está en SUNAT conserva su fecha", r2.ok && enviada === "-1", r2);
+}
+
+// 13 a 15. Transporte privado, guía sin traslado y los vehículos y conductores guardados (20261216225000, ADR-0748).
+// La llamada a la función nueva con lo de siempre (público, hoy, 1.5 kg, un bulto); `resto` agrega o cambia argumentos con nombre.
+const RESERVAR2 = (args) => {
+  const porNombre = new Map();
+  for (const a of ["p_modalidad => '01'", "p_transportista_ruc => '20512528458'", "p_fecha => retail.fn_hoy_lima()", "p_peso_bruto => 1.5", "p_bultos => 1", ...args]) porNombre.set(a.split(" => ")[0], a);
+  return `retail.reservar_guia_remision(${[...porNombre.values()].join(", ")})`;
+};
+const PRIVADO = ["p_modalidad => '02'", "p_transportista_ruc => null", "p_placa => 'abc-123'", "p_conductor_documento => '47101979'"];
+const CATEGORIA = `select id as cat, nombre as cat_nombre, coalesce(prefijo, '') as cat_prefijo from retail.categorias where activo order by nombre limit 1 \\gset
+select id as cat2 from retail.categorias where activo and id <> :'cat' order by nombre limit 1 \\gset`;
+
+// 13. Transporte privado.
+{
+  const r = correr(`${ESCENA}
+${DATOS}
+select pg_temp.intento(format($f$select ${RESERVAR2(["p_transferencia_id => %L", ...PRIVADO])}$f$, :'tras'));
+select retail.registrar_vehiculo('abc-123', true, 'Auto del Taller') as _v \\gset
+select pg_temp.intento(format($f$select ${RESERVAR2(["p_transferencia_id => %L", ...PRIVADO])}$f$, :'tras'));
+select retail.registrar_conductor('47101979', 'Juan Vinicio', 'Gonzales Macedo', 'q4310-1919') as _c \\gset
+select pg_temp.mensaje(format($f$select ${RESERVAR2(["p_transferencia_id => %L", ...PRIVADO, "p_fecha => retail.fn_hoy_lima() + 2"])}$f$, :'tras'));
+select ${RESERVAR2(["p_transferencia_id => :'tras'", ...PRIVADO])} as g1 \\gset
+select modalidad_transporte || '|' || (fecha_inicio_traslado = retail.fn_hoy_lima()) || '|' || (fecha_entrega_transportista is null) || '|' || (transportista is null)
+       || '|' || (vehiculo ->> 'placa') || '|' || (conductor ->> 'licencia') || '|' || (conductor ->> 'apellidos') || '|' || vehiculo_m1_l
+  from retail.guias_remision where id = :'g1';
+select ${RESERVAR2(["p_transferencia_id => :'tras'"])} as g1b \\gset
+select (:'g1' = :'g1b')::text || '|' || modalidad_transporte || '|' || (vehiculo is null) || '|' || (conductor is null) || '|' || (transportista ->> 'denominacion')
+  from retail.guias_remision where id = :'g1';
+select pg_temp.intento($$select retail.reservar_guia_traslado(null, '20512528458', retail.fn_hoy_lima(), 1, 1)$$);`);
+  const [sinVehiculo, sinConductor, pasado, privada, aPublica] = lineas(r);
+  esperar("privado sin el vehículo registrado se frena con su pista", r.ok && sinVehiculo === "vehiculo_desconocido", r);
+  esperar("ni sin el conductor registrado", r.ok && sinConductor === "conductor_desconocido", r);
+  esperar("privado: la caja sale hoy o mañana", r.ok && pasado === "La caja sale hoy o mañana: la guía no vale para después", r);
+  esperar(
+    "la guía privada guarda la fecha de inicio, la placa y el conductor (sin transportista), y si es auto o moto",
+    r.ok && privada === "02|true|true|true|ABC123|Q43101919|Gonzales Macedo|true",
+    r,
+  );
+  esperar("una guía pendiente pasa de privada a pública con el mismo número", r.ok && aPublica === "true|01|true|true|MARVISUR S.A.C.", r);
+}
+
+// 14. La guía sin traslado: entre dos sedes, por categoría, sin tocar el stock.
+{
+  const r = correr(`${ESCENA}
+${DATOS}
+${CATEGORIA}
+select count(*) as movs_antes from retail.movimientos \\gset
+${cambiaA(MICAELA)}
+select ${RESERVAR2(["p_ubicacion_origen_id => :'tienda'", "p_ubicacion_destino_id => :'taller'", "p_lineas => jsonb_build_array(jsonb_build_object('categoria_id', :'cat', 'cantidad', 3), jsonb_build_object('categoria_id', :'cat', 'cantidad', 2), jsonb_build_object('categoria_id', :'cat2', 'cantidad', 1))"])} as s1 \\gset
+select serie || '-' || numero || '|' || (transferencia_id is null) || '|' || (ubicacion_destino_id = :'taller') || '|' || jsonb_array_length(items)
+  from retail.guias_remision where id = :'s1';
+select (items -> 0 ->> 'descripcion') = :'cat_nombre' and (items -> 0 ->> 'codigo_interno') = coalesce(nullif(:'cat_prefijo', ''), left(:'cat', 8)), items -> 0 ->> 'cantidad'
+  from retail.guias_remision where id = :'s1' and items -> 0 ->> 'descripcion' = :'cat_nombre';
+select (select count(*) from retail.movimientos) = :movs_antes;
+select pg_temp.intento(format($f$select ${RESERVAR2(["p_ubicacion_origen_id => %L", "p_ubicacion_destino_id => %L", "p_lineas => %L::jsonb"])}$f$, :'taller', :'tienda', jsonb_build_array(jsonb_build_object('categoria_id', :'cat', 'cantidad', 1))::text));
+select pg_temp.mensaje(format($f$select ${RESERVAR2(["p_ubicacion_origen_id => %L", "p_ubicacion_destino_id => %L", "p_lineas => %L::jsonb"])}$f$, :'tienda', :'tienda', jsonb_build_array(jsonb_build_object('categoria_id', :'cat', 'cantidad', 1))::text));
+select pg_temp.mensaje(format($f$select ${RESERVAR2(["p_ubicacion_origen_id => %L", "p_ubicacion_destino_id => %L", "p_lineas => '[]'::jsonb"])}$f$, :'tienda', :'taller'));
+select pg_temp.mensaje(format($f$select ${RESERVAR2(["p_ubicacion_origen_id => %L", "p_ubicacion_destino_id => %L", "p_lineas => %L::jsonb"])}$f$, :'tienda', :'taller', jsonb_build_array(jsonb_build_object('categoria_id', :'cat', 'cantidad', 0))::text));
+select pg_temp.mensaje(format($f$select ${RESERVAR2(["p_ubicacion_origen_id => %L", "p_ubicacion_destino_id => %L", "p_lineas => %L::jsonb"])}$f$, :'tienda', :'taller', jsonb_build_array(jsonb_build_object('categoria_id', gen_random_uuid(), 'cantidad', 1))::text));
+select ${RESERVAR2(["p_guia_id => :'s1'", "p_lineas => jsonb_build_array(jsonb_build_object('categoria_id', :'cat2', 'cantidad', 7))", "p_peso_bruto => 3"])} as s1b \\gset
+select (:'s1' = :'s1b')::text || '|' || serie || '-' || numero || '|' || jsonb_array_length(items) || '|' || (items -> 0 ->> 'cantidad') || '|' || peso_bruto_total
+  from retail.guias_remision where id = :'s1';
+select pg_temp.mensaje(format($f$select ${RESERVAR2(["p_guia_id => %L", "p_ubicacion_origen_id => %L", "p_lineas => %L::jsonb"])}$f$, :'s1', :'tienda2', jsonb_build_array(jsonb_build_object('categoria_id', :'cat', 'cantidad', 1))::text));
+select count(*) from retail.fn_guia_remision(:'s1');
+select count(*) filter (where traslado_numero is null and destino = 'Taller' or traslado_numero is null), max(unidades) from retail.fn_guias_remision();
+${cambiaA(FELIPE)}
+select count(*) from retail.fn_guia_remision(:'s1');`);
+  const [cabecera, linea, stock, noEnvia, misma, vacia, cero, inexistente, corregida, cambiaOrigen, leeOrigen, lista, leeLider] = lineas(r);
+  esperar("la guía sin traslado sale con la serie de la sede que envía, sin traslado y con su destino", r.ok && cabecera === "T002-1|true|true|2", r);
+  esperar("declara la categoría con su prefijo y suma la cantidad repetida", r.ok && linea === "t|5", r);
+  esperar("y no toca el stock", r.ok && stock === "t", r);
+  esperar("no se emite desde una sede que esta cuenta no opera", r.ok && noEnvia === "42501", r);
+  esperar("no sale y llega a la misma sede", r.ok && misma === "La sede que envía y la que recibe no pueden ser la misma", r);
+  esperar("sin líneas se dice", r.ok && vacia === "Agrega al menos una categoría con su cantidad", r);
+  esperar("una cantidad en cero se dice", r.ok && cero === "Cada categoría lleva una cantidad de 1 a 99999", r);
+  esperar("una categoría que no existe se dice", r.ok && inexistente === "Una de las categorías ya no existe", r);
+  esperar("corregirla cambia las líneas y el peso con el mismo número", r.ok && corregida === "true|T002-1|1|7|3.000", r);
+  esperar("al corregirla no se cambia la sede que envía", r.ok && cambiaOrigen === "La sede que envía no se cambia: la serie de la guía es suya", r);
+  esperar("la sede que envía la lee", r.ok && leeOrigen === "1", r);
+  esperar("la lista de guías la trae, sin número de traslado, con sus unidades", r.ok && lista === "1|7", r);
+  esperar("y un líder también la lee", r.ok && leeLider === "1", r);
+}
+
+// 14b. La misma clave dos veces (doble clic, reintento) da la misma guía y gasta un solo número (/chaos 2026-12-16).
+{
+  const r = correr(`${ESCENA}
+${DATOS}
+${CATEGORIA}
+select gen_random_uuid() as clave \\gset
+select ${RESERVAR2(["p_ubicacion_origen_id => :'taller'", "p_ubicacion_destino_id => :'tienda'", "p_lineas => jsonb_build_array(jsonb_build_object('categoria_id', :'cat', 'cantidad', 2))", "p_clave => :'clave'"])} as k1 \\gset
+select ${RESERVAR2(["p_ubicacion_origen_id => :'taller'", "p_ubicacion_destino_id => :'tienda'", "p_lineas => jsonb_build_array(jsonb_build_object('categoria_id', :'cat', 'cantidad', 2))", "p_clave => :'clave'"])} as k2 \\gset
+select ${RESERVAR2(["p_ubicacion_origen_id => :'taller'", "p_ubicacion_destino_id => :'tienda'", "p_lineas => jsonb_build_array(jsonb_build_object('categoria_id', :'cat', 'cantidad', 2))", "p_clave => gen_random_uuid()"])} as k3 \\gset
+select (:'k1' = :'k2')::text || '|' || (:'k1' <> :'k3')::text || '|' || (select count(*) from retail.guias_remision) || '|' || (select siguiente_numero from retail.series_guias where ubicacion_id = :'taller');`);
+  const [clave] = lineas(r);
+  esperar("la misma clave da la misma guía; otra clave, otra; y solo se gastan dos números", r.ok && clave === "true|true|2|3", r);
+}
+
+// 15. Vehículos y conductores: uno nuevo lo da de alta cualquiera; uno guardado solo lo cambia un líder.
+{
+  const r = correr(`${ESCENA}
+${DATOS}
+${cambiaA(MICAELA)}
+select retail.registrar_vehiculo('B1C-234', false) as _v \\gset
+select retail.registrar_vehiculo('b1c234', true, 'Otro nombre') as _v2 \\gset
+select categoria_m1_l::text || '|' || coalesce(descripcion, '-') from retail.vehiculos where placa = 'B1C234';
+select pg_temp.mensaje($$select retail.registrar_vehiculo('AB1')$$);
+select pg_temp.mensaje($$select retail.registrar_conductor('1234', 'Ana', 'Ríos', 'Q12345678')$$);
+select pg_temp.mensaje($$select retail.registrar_conductor('12345678', 'Ana', 'Ríos', '#')$$);
+select retail.registrar_conductor('12345678', 'Ana', 'Ríos', 'Q12345678') as _c \\gset
+select retail.registrar_conductor('12345678', 'Otra', 'Persona', 'Q99999999') as _c2 \\gset
+select nombres || '|' || licencia from retail.conductores where numero_documento = '12345678';
+select count(*) filter (where puede_enviar), count(*) from retail.fn_sedes_para_guia();
+${cambiaA(FELIPE)}
+select retail.registrar_vehiculo('B1C234', true) as _v3 \\gset
+select categoria_m1_l from retail.vehiculos where placa = 'B1C234';
+select has_table_privilege('authenticated', 'retail.vehiculos', 'select'), has_table_privilege('authenticated', 'retail.conductores', 'select'),
+       (select count(*) from pg_policies where schemaname = 'retail' and tablename in ('vehiculos', 'conductores')),
+       has_function_privilege('anon', 'retail.reservar_guia_remision(uuid, uuid, uuid, uuid, jsonb, text, text, text, text, date, numeric, integer, text, uuid)', 'execute');`);
+  const [vehiculoQueda, placaMala, dniMalo, licenciaMala, conductorQueda, sedes, lider, permisos] = lineas(r);
+  esperar("quien no es líder da de alta un vehículo pero no cambia uno guardado", r.ok && vehiculoQueda === "false|-", r);
+  esperar("una placa corta se dice", r.ok && placaMala === "La placa son 6 letras o números, como ABC123", r);
+  esperar("un DNI que no son 8 números se dice", r.ok && dniMalo === "El DNI son 8 números", r);
+  esperar("una licencia que no es de letras y números se dice", r.ok && licenciaMala === "La licencia de conducir son letras y números, como Q43101919", r);
+  esperar("ni cambia un conductor guardado", r.ok && conductorQueda === "Ana|Q12345678", r);
+  esperar("las sedes de la guía dicen de cuál puede enviar la cuenta", r.ok && sedes === "1|3", r);
+  esperar("un líder sí cambia el vehículo", r.ok && lider === "t", r);
+  esperar("vehículos y conductores no se tocan por la API, y la reserva no es del anónimo", r.ok && permisos === "f|f|0|f", r);
 }
 
 console.log(`\n${casos - fallos}/${casos} casos en verde.`);

@@ -11,6 +11,9 @@ import { Store } from "lucide-react";
 import { Vacio } from "@/components/ui/Vacio";
 import { getPreciosParaEnviar } from "@/lib/precio-taller";
 import { destinosDeUnaCaja } from "@/lib/devolucion-taller-reglas";
+import { createClient } from "@/lib/supabase/server";
+import { leerDatosParaHoja } from "@/lib/guias-remision-lecturas";
+import { fechaDeLima } from "@/lib/lucode";
 
 // «Nuevo traslado» (Fase UI 1.1, 2026-09-12). Vive dentro de Traslados desde el 2026-10-03 (ADR-0242 D-4): antes colgaba
 // de `/inventario/mover`, el menú marcaba Existencias y la persona creía haber salido de Traslados. `/inventario/mover`
@@ -45,7 +48,15 @@ export default async function MoverMercaderiaPage({
       : { id: persona.ubicacionId, nombre: persona.ubicacionEtiqueta };
 
   const esTaller = ubicaciones.find((u) => u.id === origen.id)?.tipo === "taller";
-  const [stockOrigen, preciosTaller] = await Promise.all([getStockPorUbicacion(origen.id), esTaller ? getPreciosParaEnviar(origen.id) : Promise.resolve(null)]);
+  // Lo que la hoja de la guía de remisión necesita para abrirse al enviar (ADR-0748). Si no se puede leer, el traslado sale igual y la guía
+  // queda a un botón: la guía es un apoyo, nunca una puerta.
+  const [stockOrigen, preciosTaller, paraGuia] = await Promise.all([
+    getStockPorUbicacion(origen.id),
+    esTaller ? getPreciosParaEnviar(origen.id) : Promise.resolve(null),
+    createClient()
+      .then(leerDatosParaHoja)
+      .catch(() => null), // relleno-a-proposito: sin los datos de la guía, el traslado sale igual y la guía queda en su botón
+  ]);
   // Cada destino trae su WhatsApp (o null) para avisarle, tras enviar, que salió una caja (`TrasladoEnviado`).
   // Una tienda no le manda una caja común al Taller: le devuelve con «Devolver al Taller» (ADR-0738, 7c). La base la frena igual.
   const destinos = destinosDeUnaCaja(ubicaciones, { id: origen.id, tipo: esTaller ? "taller" : "tienda" }).map((u) => ({ ...u, whatsapp: whatsapps.get(u.id) ?? null }));
@@ -113,6 +124,7 @@ export default async function MoverMercaderiaPage({
           lineaInicial={lineaInicial}
           lineasIniciales={lineasIniciales}
           preciosTaller={preciosTaller}
+          paraGuia={paraGuia ? { ...paraGuia, hoy: fechaDeLima() } : null}
         />
       )}
     </div>

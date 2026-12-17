@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   datosDeGuiaParaLucode,
+  esPlacaValida,
+  nombreDelConductor,
+  normalizarPlaca,
+  problemaDeDni,
+  problemaDeLicencia,
+  problemaDePlaca,
   errorDeReenvioDeGuia,
   guiaEsDeOtroDia,
   datosQueNoSalieron,
@@ -29,6 +35,12 @@ const GUIA: GuiaRemision = {
   id: "g1",
   transferencia_id: "t1",
   ubicacion_origen_id: "u1",
+  ubicacion_destino_id: "u2",
+  modalidad_transporte: "01",
+  fecha_inicio_traslado: null,
+  vehiculo: null,
+  conductor: null,
+  vehiculo_m1_l: false,
   serie: "T001",
   numero: 12,
   fecha_emision: "2026-12-15",
@@ -268,5 +280,46 @@ describe("datosQueNoSalieron (chaos NAV-05: la segunda pestaña creía haber dec
     expect(fraseDeLoQueSalio({ pesoKg: 0.3, bultos: 1 })).toBe("0.3 kg y 1 bulto");
     expect(fraseDeLoQueSalio({ pesoKg: 12.5, bultos: 3 })).toBe("12.5 kg y 3 bultos");
     expect(fraseDeLoQueSalio({ pesoKg: 4, bultos: 2 })).toBe("4 kg y 2 bultos");
+  });
+});
+
+describe("transporte privado (ADR-0748)", () => {
+  const base = { modalidad: "02" as const, fechaEntrega: "2026-12-16", hoy: "2026-12-16", pesoKg: 1, bultos: 1, placa: "abc-123", conductorDocumento: "47101979" };
+  it("pide el vehículo y quien maneja, no el transportista", () => {
+    expect(errorDeEmisionDeGuia(base)).toBeNull();
+    expect(errorDeEmisionDeGuia({ ...base, placa: "" })).toBe("Elige el vehículo en que va la caja");
+    expect(errorDeEmisionDeGuia({ ...base, conductorDocumento: " " })).toBe("Elige quién maneja");
+  });
+  it("dice «sale» en vez de «se entrega»", () => {
+    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2026-12-15" })).toBe("La fecha en que sale la caja no puede ser anterior a hoy");
+    expect(errorDeEmisionDeGuia({ ...base, fechaEntrega: "2026-12-18" })).toBe("La caja sale hoy o mañana: la guía no vale para después");
+  });
+  it("la placa se guarda en mayúsculas y sin guiones, y se valida como la base", () => {
+    expect(normalizarPlaca(" abc-123 ")).toBe("ABC123");
+    expect(esPlacaValida("1234-ab")).toBe(true);
+    expect(problemaDePlaca("AB1")).toBe("La placa son 6 letras o números, como ABC123");
+    expect(problemaDePlaca("")).toBeNull();
+  });
+  it("el DNI y la licencia se dicen con las frases de la base", () => {
+    expect(problemaDeDni("1234")).toBe("El DNI son 8 números");
+    expect(problemaDeLicencia("#")).toBe("La licencia de conducir son letras y números, como Q43101919");
+    expect(problemaDeLicencia("q4310-1919")).toBeNull();
+  });
+  it("lleva a Lucode la placa, el conductor y si es auto o moto, sin transportista", () => {
+    const d = datosDeGuiaParaLucode({
+      ...GUIA,
+      modalidad_transporte: "02",
+      fecha_entrega_transportista: null,
+      fecha_inicio_traslado: "2026-12-16",
+      transportista_ruc: null,
+      transportista: null,
+      vehiculo: { placa: "ABC123" },
+      conductor: { tipo_documento: "1", numero_documento: "47101979", nombres: "Juan", apellidos: "Gonzales", licencia: "Q43101919" },
+      vehiculo_m1_l: true,
+    });
+    expect([d.modalidad, d.fechaInicioTraslado, d.transportista, d.vehiculo?.placa, d.conductor?.licencia, d.vehiculoM1L]).toEqual(["02", "2026-12-16", null, "ABC123", "Q43101919", true]);
+  });
+  it("«Juan Gonzales»: primer nombre y primer apellido", () => {
+    expect(nombreDelConductor({ nombres: "Juan Vinicio", apellidos: "Gonzales Macedo" })).toBe("Juan Gonzales");
   });
 });

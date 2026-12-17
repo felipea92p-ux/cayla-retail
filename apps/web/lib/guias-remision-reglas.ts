@@ -18,7 +18,8 @@ export type EstadoGuia = "pendiente" | "enviado" | "aceptado" | "rechazado";
 
 export type PuntoDeGuia = { sede: string; ubigeo: string; direccion: string; codigo_establecimiento: string };
 
-export type ItemDeGuia = { codigo_interno: string; descripcion: string; unidad_de_medida: string; cantidad: number };
+/** Una línea de la guía. La de una guía sin traslado trae su categoría (para corregirla). */
+export type ItemDeGuia = { codigo_interno: string; descripcion: string; unidad_de_medida: string; cantidad: number; categoria_id?: string };
 
 export type TransportistaDeGuia = {
   ruc: string;
@@ -29,16 +30,32 @@ export type TransportistaDeGuia = {
 };
 
 /** La fila de `retail.guias_remision` tal como la devuelve `fn_guia_del_traslado` (lo que usa la web). */
+/** 01 transporte público (una empresa de transporte lleva la caja), 02 privado (vehículo propio). Catálogo 18 de SUNAT. */
+export type Modalidad = "01" | "02";
+
+export type VehiculoDeGuia = { placa: string };
+
+export type ConductorDeGuia = { tipo_documento: string; numero_documento: string; nombres: string; apellidos: string; licencia: string };
+
 export type GuiaRemision = {
   id: string;
-  transferencia_id: string;
+  /** El traslado del que sale, o null si es una guía sin traslado (ADR-0748: no mueve stock). */
+  transferencia_id: string | null;
   ubicacion_origen_id: string;
+  ubicacion_destino_id: string;
   serie: string;
   numero: number;
   fecha_emision: string;
-  fecha_entrega_transportista: string;
-  transportista_ruc: string;
-  transportista: TransportistaDeGuia;
+  modalidad_transporte: Modalidad;
+  /** Público: cuándo se entrega la caja al transportista. */
+  fecha_entrega_transportista: string | null;
+  /** Privado: cuándo sale la caja. */
+  fecha_inicio_traslado: string | null;
+  transportista_ruc: string | null;
+  transportista: TransportistaDeGuia | null;
+  vehiculo: VehiculoDeGuia | null;
+  conductor: ConductorDeGuia | null;
+  vehiculo_m1_l: boolean;
   destinatario: { tipo_de_documento: string; numero_de_documento: string; denominacion: string; direccion: string };
   punto_partida: PuntoDeGuia;
   punto_llegada: PuntoDeGuia;
@@ -135,13 +152,17 @@ export function problemaDeBultosEscritos(texto: string): string | null {
   return texto.trim() !== "" && leerBultosEscritos(texto) === null ? "Escribe los bultos con un número entero, por ejemplo 2" : null;
 }
 
-/** Lo que se pide al emitir, ya como valores. `hoy` es el día de Lima (`AAAA-MM-DD`). */
+/** Lo que se pide al emitir, ya como valores. `hoy` es el día de Lima (`AAAA-MM-DD`). `fechaEntrega` es la fecha del traslado: la de
+ *  entrega al transportista (público) o la de salida (privado). Sin `modalidad`, público. */
 export type EntradaDeEmision = {
+  modalidad?: Modalidad;
   fechaEntrega: string;
   hoy: string;
   pesoKg: number;
   bultos: number;
-  rucTransportista: string;
+  rucTransportista?: string;
+  placa?: string;
+  conductorDocumento?: string;
 };
 
 /** Por qué todavía no se puede emitir, o null si se puede. Mismos textos que la base, para que nadie vea dos versiones. */
@@ -182,10 +203,16 @@ export function errorDeNotaDeGuia(nota: string | null): string | null {
 }
 
 export function errorDeEmisionDeGuia(e: EntradaDeEmision): string | null {
-  if (!esRucValido(e.rucTransportista)) return "Elige la empresa que transporta la caja";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fechaEntrega)) return "Indica cuándo se entrega la caja al transportista";
-  if (e.fechaEntrega < e.hoy) return "La fecha en que se entrega la caja al transportista no puede ser anterior a hoy";
-  if (e.fechaEntrega > fechaMaximaDeEntrega(e.hoy)) return "La caja se entrega hoy o mañana: la guía no vale para después";
+  const privado = e.modalidad === "02";
+  if (privado) {
+    if (!esPlacaValida(e.placa)) return "Elige el vehículo en que va la caja";
+    if (!(e.conductorDocumento ?? "").trim()) return "Elige quién maneja";
+  } else if (!esRucValido(e.rucTransportista)) return "Elige la empresa que transporta la caja";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fechaEntrega)) return privado ? "Indica cuándo sale la caja" : "Indica cuándo se entrega la caja al transportista";
+  if (e.fechaEntrega < e.hoy)
+    return privado ? "La fecha en que sale la caja no puede ser anterior a hoy" : "La fecha en que se entrega la caja al transportista no puede ser anterior a hoy";
+  if (e.fechaEntrega > fechaMaximaDeEntrega(e.hoy))
+    return privado ? "La caja sale hoy o mañana: la guía no vale para después" : "La caja se entrega hoy o mañana: la guía no vale para después";
   if (!Number.isFinite(e.pesoKg) || e.pesoKg <= 0) return "Falta el peso de la caja en kilos";
   if (e.pesoKg >= 100000) return "Ese peso no parece una caja";
   if (!Number.isInteger(e.bultos) || e.bultos < 1) return "Falta cuántos bultos van";
@@ -199,13 +226,20 @@ export function errorDeEmisionDeGuia(e: EntradaDeEmision): string | null {
  * Una guía pendiente o rechazada se corrige con lo nuevo: ahí no hay diferencia que avisar.
  */
 export function datosQueNoSalieron(
-  guia: Pick<GuiaRemision, "estado" | "transportista_ruc" | "fecha_entrega_transportista" | "peso_bruto_total" | "numero_bultos">,
-  pedido: { transportistaRuc: string; fechaEntrega: string; pesoKg: number; bultos: number },
+  guia: Pick<GuiaRemision, "estado" | "transportista_ruc" | "fecha_entrega_transportista" | "peso_bruto_total" | "numero_bultos"> &
+    Partial<Pick<GuiaRemision, "modalidad_transporte" | "fecha_inicio_traslado" | "vehiculo" | "conductor">>,
+  pedido: { modalidad?: Modalidad; transportistaRuc?: string; placa?: string; conductorDocumento?: string; fechaEntrega: string; pesoKg: number; bultos: number },
 ): { pesoKg: number; bultos: number } | null {
   if (guia.estado !== "enviado" && guia.estado !== "aceptado") return null;
+  const privado = (pedido.modalidad ?? "01") === "02";
+  const mismoTransporte =
+    (guia.modalidad_transporte ?? "01") === (pedido.modalidad ?? "01") &&
+    (privado
+      ? guia.vehiculo?.placa === normalizarPlaca(pedido.placa) && guia.conductor?.numero_documento === (pedido.conductorDocumento ?? "").trim().toUpperCase()
+      : guia.transportista_ruc === pedido.transportistaRuc);
   const igual =
-    guia.transportista_ruc === pedido.transportistaRuc &&
-    guia.fecha_entrega_transportista === pedido.fechaEntrega &&
+    mismoTransporte &&
+    fechaDelTraslado(guia) === pedido.fechaEntrega &&
     Math.abs(Number(guia.peso_bruto_total) - pedido.pesoKg) < 0.0005 &&
     Number(guia.numero_bultos) === pedido.bultos;
   return igual ? null : { pesoKg: Number(guia.peso_bruto_total), bultos: Number(guia.numero_bultos) };
@@ -230,12 +264,55 @@ export function guiaEsDeOtroDia(g: Pick<GuiaRemision, "estado" | "fecha_emision"
   return (g.estado === "pendiente" || g.estado === "rechazado") && g.fecha_emision !== hoy;
 }
 
-/** Por qué una guía de otro día no se puede reenviar tal cual (hay que corregirle la fecha de entrega), o null si se puede. */
-export function errorDeReenvioDeGuia(g: Pick<GuiaRemision, "fecha_entrega_transportista">, hoy: string): string | null {
+/** Por qué una guía de otro día no se puede reenviar tal cual (hay que corregirle la fecha), o null si se puede. */
+export function errorDeReenvioDeGuia(
+  g: Pick<GuiaRemision, "fecha_entrega_transportista"> & Partial<Pick<GuiaRemision, "modalidad_transporte" | "fecha_inicio_traslado">>,
+  hoy: string,
+): string | null {
   const corrige = "Toca «Corregir y reenviar» y elige otra.";
-  if (g.fecha_entrega_transportista < hoy) return `La fecha de entrega (${diaDicho(g.fecha_entrega_transportista)}) ya pasó. ${corrige}`;
-  if (g.fecha_entrega_transportista > fechaMaximaDeEntrega(hoy)) return `La caja se entrega hoy o mañana. ${corrige}`;
+  const fecha = fechaDelTraslado(g) ?? "";
+  const privado = g.modalidad_transporte === "02";
+  if (fecha < hoy) return `La fecha ${privado ? "de salida" : "de entrega"} (${diaDicho(fecha)}) ya pasó. ${corrige}`;
+  if (fecha > fechaMaximaDeEntrega(hoy)) return `La caja ${privado ? "sale" : "se entrega"} hoy o mañana. ${corrige}`;
   return null;
+}
+
+/** La fecha del traslado de una guía: la de entrega al transportista (público) o la de salida (privado). */
+export function fechaDelTraslado(g: Pick<GuiaRemision, "fecha_entrega_transportista"> & Partial<Pick<GuiaRemision, "fecha_inicio_traslado">>): string | null {
+  return g.fecha_entrega_transportista ?? g.fecha_inicio_traslado ?? null;
+}
+
+/** La placa como la guarda la base: mayúsculas, sin espacios ni guiones («abc-123» → «ABC123»). */
+export function normalizarPlaca(placa: string | null | undefined): string {
+  return (placa ?? "").replace(/[\s-]/g, "").toUpperCase(); // blanco-fijo: una placa no es una cifra (la base la guarda así)
+}
+
+/** Una placa peruana: 6 a 8 letras o números (como la pide la base). */
+export const esPlacaValida = (placa: string | null | undefined): boolean => /^[A-Z0-9]{6,8}$/.test(normalizarPlaca(placa));
+
+/** Lo que se dice de una placa mal escrita (vacía no se regaña). Mismo texto que la base. */
+export function problemaDePlaca(placa: string): string | null {
+  return placa.trim() !== "" && !esPlacaValida(placa) ? "La placa son 6 letras o números, como ABC123" : null;
+}
+
+/** La licencia de conducir como la guarda la base: mayúsculas, sin espacios ni guiones. */
+export const normalizarLicencia = (licencia: string | null | undefined): string => (licencia ?? "").replace(/[\s-]/g, "").toUpperCase(); // blanco-fijo: una licencia no es una cifra
+
+export function problemaDeLicencia(licencia: string): string | null {
+  return licencia.trim() !== "" && !/^[A-Z0-9]{5,12}$/.test(normalizarLicencia(licencia)) ? "La licencia de conducir son letras y números, como Q43101919" : null;
+}
+
+/** Un DNI: 8 números. */
+export const esDniValido = (dni: string | null | undefined): boolean => /^[0-9]{8}$/.test((dni ?? "").trim());
+
+export function problemaDeDni(dni: string): string | null {
+  return dni.trim() !== "" && !esDniValido(dni) ? "El DNI son 8 números" : null;
+}
+
+/** Quien maneja, como se lee: «Juan Gonzales». */
+export function nombreDelConductor(c: Pick<ConductorDeGuia, "nombres" | "apellidos">): string {
+  const primero = (t: string) => t.trim().split(/\s+/)[0] ?? "";
+  return `${primero(c.nombres)} ${primero(c.apellidos)}`.trim();
 }
 
 /**
@@ -249,7 +326,9 @@ export function datosDeGuiaParaLucode(g: GuiaRemision, ahora: Date = new Date())
     numero: g.numero,
     fechaEmision: g.fecha_emision,
     horaEmision: horaDeLima(diaLima(g.created_at) === g.fecha_emision ? g.created_at : ahora),
+    modalidad: g.modalidad_transporte ?? "01",
     fechaEntregaATransportista: g.fecha_entrega_transportista,
+    fechaInicioTraslado: g.fecha_inicio_traslado ?? null,
     destinatario: {
       tipoDeDocumento: g.destinatario.tipo_de_documento,
       numeroDeDocumento: g.destinatario.numero_de_documento,
@@ -261,13 +340,26 @@ export function datosDeGuiaParaLucode(g: GuiaRemision, ahora: Date = new Date())
     pesoBrutoTotal: Number(g.peso_bruto_total),
     numeroDeBultos: g.numero_bultos,
     observaciones: g.observaciones,
-    transportista: {
-      ruc: g.transportista.ruc,
-      denominacion: g.transportista.denominacion,
-      numeroRegistroMtc: g.transportista.numero_registro_mtc,
-      numeroAutorizacion: g.transportista.numero_autorizacion,
-      codigoEntidadAutorizadora: g.transportista.codigo_entidad_autorizadora,
-    },
+    transportista: g.transportista
+      ? {
+          ruc: g.transportista.ruc,
+          denominacion: g.transportista.denominacion,
+          numeroRegistroMtc: g.transportista.numero_registro_mtc,
+          numeroAutorizacion: g.transportista.numero_autorizacion,
+          codigoEntidadAutorizadora: g.transportista.codigo_entidad_autorizadora,
+        }
+      : null,
+    vehiculo: g.vehiculo ? { placa: g.vehiculo.placa } : null,
+    conductor: g.conductor
+      ? {
+          tipoDeDocumento: g.conductor.tipo_documento,
+          numeroDeDocumento: g.conductor.numero_documento,
+          nombres: g.conductor.nombres,
+          apellidos: g.conductor.apellidos,
+          licencia: g.conductor.licencia,
+        }
+      : null,
+    vehiculoM1L: Boolean(g.vehiculo_m1_l),
     items: g.items.map((i) => ({
       codigoInterno: i.codigo_interno,
       descripcion: i.descripcion,

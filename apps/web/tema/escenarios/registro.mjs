@@ -1343,7 +1343,7 @@ ESCENARIOS.push(
     abre: '[data-guia="guia-remision.estado"]',
     nombre: "Guía de remisión · un traslado con su guía",
     async preparar(pagina) {
-      const id = consultarLocal("select transferencia_id from retail.guias_remision order by created_at desc limit 1");
+      const id = consultarLocal("select transferencia_id from retail.guias_remision where transferencia_id is not null order by created_at desc limit 1");
       await irA(`/inventario/traslados/guia-de-remision/${id}`)(pagina);
       await esperar(pagina, 900);
     },
@@ -1374,6 +1374,17 @@ ESCENARIOS.push(
       );
       await irA(`/inventario/traslados/guia-de-remision/${id}`)(pagina);
       await clicRol("button", /Emitir guía de remisión/i)(pagina);
+      await esperar(pagina, 1200);
+    },
+  },
+  {
+    id: "guias-remision.hoja-sin-traslado",
+    ruta: "/inventario/traslados/guias",
+    cuentas: ["admin"],
+    abre: "[role=dialog]",
+    nombre: "Guías de remisión · la hoja «Nueva guía de remisión» (sin traslado)",
+    async preparar(pagina) {
+      await clicRol("button", /Nueva guía/i)(pagina);
       await esperar(pagina, 1200);
     },
   },

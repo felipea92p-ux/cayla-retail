@@ -361,31 +361,35 @@ export type DatosGuia = {
   fechaEmision: string;
   /** `HH:mm` en hora de Lima. */
   horaEmision: string;
-  /** `AAAA-MM-DD`: cuándo se entrega la caja al transportista. */
-  fechaEntregaATransportista: string;
+  /** 01 transporte público (una empresa lleva la caja), 02 privado (vehículo propio). Sin dato, público. */
+  modalidad?: "01" | "02";
+  /** Público: `AAAA-MM-DD`, cuándo se entrega la caja al transportista. */
+  fechaEntregaATransportista?: string | null;
+  /** Privado: `AAAA-MM-DD`, cuándo sale la caja (art. 19, num. 6, de la RS 188-2010). */
+  fechaInicioTraslado?: string | null;
   destinatario: { tipoDeDocumento: string; numeroDeDocumento: string; denominacion: string; direccion: string };
   puntoDePartida: PuntoDeGuiaLucode;
   puntoDeLlegada: PuntoDeGuiaLucode;
   pesoBrutoTotal: number;
   numeroDeBultos: number;
   observaciones?: string | null;
-  transportista: {
+  transportista?: {
     ruc: string;
     denominacion: string;
     numeroRegistroMtc?: string | null;
     numeroAutorizacion?: string | null;
     codigoEntidadAutorizadora?: string | null;
-  };
+  } | null;
+  /** Privado: la placa del vehículo y quien maneja (art. 19, num. 8), y si es auto o moto (num. 10). */
+  vehiculo?: { placa: string } | null;
+  conductor?: { tipoDeDocumento: string; numeroDeDocumento: string; nombres: string; apellidos: string; licencia: string } | null;
+  vehiculoM1L?: boolean;
   items: { codigoInterno: string; descripcion: string; unidadDeMedida: string; cantidad: number }[];
 };
 
 /** Lo que Lucode recibe en `POST /api/v3/dispatches`. Los datos opcionales del transportista solo viajan si se tienen. */
 export function payloadGuiaDe(g: DatosGuia): Record<string, unknown> {
-  const t = g.transportista;
-  const transportista: Record<string, unknown> = { ruc: t.ruc, denominacion: t.denominacion };
-  if (t.numeroRegistroMtc) transportista.numero_registro_MTC = t.numeroRegistroMtc;
-  if (t.numeroAutorizacion) transportista.numero_autorizacion = t.numeroAutorizacion;
-  if (t.codigoEntidadAutorizadora) transportista.codigo_entidad_autorizadora = t.codigoEntidadAutorizadora;
+  const privado = g.modalidad === "02";
   const punto = (p: PuntoDeGuiaLucode) => ({ ubigeo: p.ubigeo, direccion: p.direccion, codigo_establecimiento: p.codigoEstablecimiento });
   const cuerpo: Record<string, unknown> = {
     documento: "guia_remision_remitente",
@@ -394,8 +398,7 @@ export function payloadGuiaDe(g: DatosGuia): Record<string, unknown> {
     fecha_de_emision: g.fechaEmision,
     hora_de_emision: `${g.horaEmision}:00`,
     motivo_de_traslado: "04", // traslado entre establecimientos de la misma empresa (catálogo 20)
-    modalidad_de_transporte: "01", // transporte público (catálogo 18)
-    fecha_entrega_a_transportista: g.fechaEntregaATransportista,
+    modalidad_de_transporte: privado ? "02" : "01", // catálogo 18: 01 público, 02 privado
     destinatario_tipo_de_documento: g.destinatario.tipoDeDocumento,
     destinatario_numero_de_documento: g.destinatario.numeroDeDocumento,
     destinatario_denominacion: g.destinatario.denominacion,
@@ -405,7 +408,6 @@ export function payloadGuiaDe(g: DatosGuia): Record<string, unknown> {
     peso_bruto_total: g.pesoBrutoTotal.toFixed(3),
     peso_bruto_unidad_de_medida: "KGM",
     numero_de_bultos: g.numeroDeBultos,
-    transportista,
     items: g.items.map((i) => ({
       codigo_interno: i.codigoInterno,
       descripcion: i.descripcion,
@@ -413,6 +415,34 @@ export function payloadGuiaDe(g: DatosGuia): Record<string, unknown> {
       cantidad: i.cantidad,
     })),
   };
+  if (privado) {
+    cuerpo.fecha_inicio_de_traslado = g.fechaInicioTraslado;
+    cuerpo.indicador_vehiculo_m1_l = Boolean(g.vehiculoM1L);
+    const c = g.conductor;
+    if (c) {
+      cuerpo.conductores = [
+        {
+          conductor: "principal",
+          tipo_de_documento: c.tipoDeDocumento,
+          numero_de_documento: c.numeroDeDocumento,
+          nombres: c.nombres,
+          apellidos: c.apellidos,
+          numero_licencia_conducir: c.licencia,
+        },
+      ];
+    }
+    if (g.vehiculo) cuerpo.vehiculos = [{ vehiculo: "principal", numero_de_placa: g.vehiculo.placa }];
+  } else {
+    cuerpo.fecha_entrega_a_transportista = g.fechaEntregaATransportista;
+    const t = g.transportista;
+    if (t) {
+      const transportista: Record<string, unknown> = { ruc: t.ruc, denominacion: t.denominacion };
+      if (t.numeroRegistroMtc) transportista.numero_registro_MTC = t.numeroRegistroMtc;
+      if (t.numeroAutorizacion) transportista.numero_autorizacion = t.numeroAutorizacion;
+      if (t.codigoEntidadAutorizadora) transportista.codigo_entidad_autorizadora = t.codigoEntidadAutorizadora;
+      cuerpo.transportista = transportista;
+    }
+  }
   if (g.observaciones?.trim()) cuerpo.observaciones = g.observaciones.trim();
   return cuerpo;
 }
