@@ -120,13 +120,6 @@ export function urlDeLucodePermitida(url: string | null | undefined, lucodeLocal
   return PDF_DE_LUCODE.has(u.origin) || (lucodeLocal !== null && u.origin === lucodeLocal);
 }
 
-/** Cómo dice el papel el vehículo propio. En un auto o una moto (M1 o L) la guía no lleva placa ni conductor, porque SUNAT los rechaza
- *  (T003-1, 2026-12-17): «Así sale la guía» no debe prometer lo que el papel no dirá. */
-export function viajaEnDicho(v: { placa: string; categoria_m1_l: boolean }, conductor: Pick<ConductorDeGuia, "nombres" | "apellidos"> | null): string {
-  if (v.categoria_m1_l) return "Auto o moto, sin placa ni conductor";
-  return `Vehículo ${v.placa}${conductor ? `, maneja ${nombreDelConductor(conductor)}` : ""}`;
-}
-
 /** El nombre del archivo que se descarga: «Guia-de-remision-T003-2.pdf». */
 export function nombreDelPdfDeGuia(g: { serie: string; numero: number }): string {
   return `Guia-de-remision-${numeroDeGuia(g)}.pdf`;

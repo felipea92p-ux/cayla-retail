@@ -5,7 +5,6 @@ import {
   nombreDelPdfDeGuia,
   numerosRechazados,
   urlDeLucodePermitida,
-  viajaEnDicho,
   esPlacaValida,
   nombreDelConductor,
   normalizarPlaca,
@@ -356,16 +355,5 @@ describe("una guía rechazada y su PDF (20261217201000)", () => {
   });
   it("el archivo se llama con el número de la guía", () => {
     expect(nombreDelPdfDeGuia({ serie: "T003", numero: 2 })).toBe("Guia-de-remision-T003-2.pdf");
-  });
-});
-
-describe("viajaEnDicho: lo que dice el papel del vehículo propio", () => {
-  const juan = { nombres: "Juan Vinicio", apellidos: "Gonzales Macedo" };
-  it("un vehículo de carga lleva su placa y quién maneja", () => {
-    expect(viajaEnDicho({ placa: "ABC123", categoria_m1_l: false }, juan)).toBe("Vehículo ABC123, maneja Juan Gonzales");
-    expect(viajaEnDicho({ placa: "ABC123", categoria_m1_l: false }, null)).toBe("Vehículo ABC123");
-  });
-  it("un auto o una moto no promete placa ni conductor (SUNAT los rechaza)", () => {
-    expect(viajaEnDicho({ placa: "P1C358", categoria_m1_l: true }, juan)).toBe("Auto o moto, sin placa ni conductor");
   });
 });
