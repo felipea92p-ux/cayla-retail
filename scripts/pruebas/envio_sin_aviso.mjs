@@ -24,6 +24,8 @@
  *      etiquetas, en la misma llamada, y una temporada fuera de la lista no deja nada creado.
  *   A  LLEVAR AL STOCK AHORA (Felipe 2026-11-03): un modelo entra sin cerrar el envío; doble clic, otra versión, de más, otra prenda; lo que falta se mide al
  *      cierre final; se corrige mientras siga en el almacén; sin proveedor sale a nombre de «Por confirmar»; lo demás sigue por repartir.
+ *   B  LA PRENDA SIGUE EN SU LÍNEA (ADR-0749): le cambian la marca o la categoría con el envío abierto y se sigue guardando, llevando y
+ *      cerrando; a una línea donde no estaba no entra.
  *   F  LA FORMA: permisos y RLS.
  *
  * USO
@@ -96,6 +98,8 @@ const MIGRACIONES = SIN_MIGRACION
       "20261204205000_deshacer_una_tanda_devuelve_el_costo.sql",
       // Y la regla de los dos costos en esa misma puerta (ADR-0734): sin ella, la anterior la dejaría con un solo costo.
       "20261207234000_dos_costos_al_deshacer_una_entrada.sql",
+      // Lo que ya está en una línea se queda en ella aunque le cambien la marca o la categoría (casos B, ADR-0749).
+      "20261217004000_prenda_sigue_en_su_linea_de_recibir.sql",
     ]
       .map((f) =>
         readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")
@@ -1278,6 +1282,77 @@ caso(
         from pg_class c where c.oid = 'retail.despacho_salidas'::regclass));`,
   "true:true:false / true:true / true:false",
 );
+// B. LA PRENDA SIGUE EN SU LÍNEA (ADR-0749) ---------------------------------------------------------------------------------
+// 2026-12-16, ENV-000049: se le puso marca a una prenda ya contada, Recibir la dio por ajena y terminó contada dos veces.
+const CAMBIA_MARCA = `reset role;
+   insert into retail.marcas (nombre) values ('Marca Conteo Nueva') returning id as marca2 \\gset
+   insert into retail.marca_proveedores (marca_id, proveedor_id) values (:'marca2', :'prov2') on conflict do nothing;
+   update retail.productos set marca_id = :'marca2', proveedor_id = :'prov2' where id = :'prod_p';
+   ${como(MICAELA)}${EN_TIENDA}`;
+const VERSION_DE_D = `reset role;
+   select k.version as ver from retail.despacho_conteos k where k.despacho_id = :'d' and k.extra_posicion = :extra \\gset
+   ${como(MICAELA)}${EN_TIENDA}`;
+// Cuántas veces devuelve la prenda el buscador de su línea (categoría y marca de la línea).
+const LA_LEE = `(select count(*) from jsonb_array_elements(retail.fn_prendas_para_recibir(:'cat', :'marca', null)) x where x ->> 'id' = :'prod_p')`;
+caso(
+  "B1 le cambian la marca después de contarla: su línea la sigue leyendo, guardando, llevando al stock y cerrando",
+  `${CON_PRENDA}
+   ${CAMBIA_MARCA}
+   select ${LA_LEE} as lee \\gset
+   select pg_temp.e(pg_temp.guarda(:'d', null, 10, ${SEP([["prod_p", 10, [V("pv_s", 10)]]])}, :ver, :extra, null::uuid, :'cat', :'marca')) as guarda \\gset
+   ${VERSION_DE_D}
+   select pg_temp.e(${LLEVA(4)}) as lleva \\gset
+   ${VERSION_DE_D}
+   select pg_temp.e(pg_temp.guarda(:'d', null, 10, ${SEP([["prod_p", 6, [V("pv_s", 6)]]])}, :ver, :extra, null::uuid, :'cat', :'marca')) as mas \\gset
+   ${VERS("d", [], [1])}
+   select pg_temp.e(${CIERRA("d", [DEC(1)])}) as cierra \\gset
+   reset role;
+   select concat_ws(' / ', :'lee', :'guarda', :'lleva', :'mas', :'cierra', ${EN_ALMACEN} - :antes, (select estado from retail.despachos where id = :'d'));`,
+  "1 / OK / OK / OK / OK / 10 / cerrado",
+);
+caso(
+  "B4 si se cierra sin sus tallas, queda por detallar y después se detalla, aunque la marca ya sea otra",
+  `${CON_PRENDA}
+   ${CAMBIA_MARCA}
+   ${VERS("d", [], [1])}
+   select pg_temp.e(${CIERRA("d", [DEC(1)])}) as cierra \\gset
+   reset role;
+   select id as pend from retail.despacho_pendientes where despacho_id = :'d' and producto_id = :'prod_p' and estado = 'pendiente' \\gset
+   ${como(MICAELA)}${EN_TIENDA}
+   select pg_temp.e(${RESUELVE("d", 1, "pend", SEP([["prod_p", 10, [V("pv_s", 10)]]]))}) as resuelve \\gset
+   reset role;
+   select concat_ws(' / ', :'cierra', :'resuelve', ${EN_ALMACEN} - :antes, (select estado from retail.despacho_pendientes where id = :'pend'));`,
+  "OK / OK / 10 / resuelto",
+);
+caso(
+  "B2 y si le cambian la categoría a mitad de llevarla: lo que falta sigue saliendo de su línea",
+  `${CON_PRENDA}
+   select pg_temp.e(${LLEVA(4)}) as primera \\gset
+   reset role;
+   update retail.productos set categoria_id = :'cat2' where id = :'prod_p';
+   ${VERSION_DE_D}
+   select pg_temp.e(${LLEVA(6)}) as segunda \\gset
+   select ${LA_LEE} as lee \\gset
+   reset role;
+   select concat_ws(' / ', :'primera', :'segunda', :'lee', ${EN_ALMACEN} - :antes, ${CUENTAS_D});`,
+  "OK / OK / 1 / 10 / 10:10:0",
+);
+caso(
+  "B3 a una línea donde no estaba no entra: ni otra prenda de otra marca, ni la cambiada en un envío nuevo",
+  `${CON_PRENDA}
+   ${CAMBIA_MARCA}
+   reset role;
+   insert into retail.productos (categoria_id, referencia, marca_id, proveedor_id) values (:'cat', 'Chompa Ajena A La Linea', :'marca2', :'prov2')
+     returning id as prod_x \\gset
+   ${como(MICAELA)}${EN_TIENDA}
+   select pg_temp.h(pg_temp.guarda(:'d', null, 10, ${SEP([["prod_p", 9], ["prod_x", 1]])}, :ver, :extra, null::uuid, :'cat', :'marca')) as otra \\gset
+   ${SIN_AVISO("d2")}
+   select pg_temp.h(pg_temp.guarda(:'d2', null, 2, ${SEP([["prod_p", 2]])}, null::int, null::int, null::uuid, :'cat', :'marca')) as nueva \\gset
+   reset role;
+   select concat_ws(' / ', :'otra', :'nueva');`,
+  "conteo_prenda_ajena / conteo_prenda_ajena",
+);
+
 caso(
   "F1 abrir_envio_sin_aviso security definer con sus permisos; la tabla con RLS, sin políticas y sin lectura directa",
   `reset role;
