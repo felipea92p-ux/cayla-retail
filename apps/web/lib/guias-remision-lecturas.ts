@@ -47,3 +47,83 @@ export async function leerTrasladosSinGuia(supabase: Cliente): Promise<{ traslad
   if (error) return { traslados: [], error: error.message };
   return { traslados: (data as TrasladoSinGuia[] | null) ?? [], error: null };
 }
+
+/** Una guía por su id (con traslado o sin él), o null si no existe o esa cuenta no puede verla (ADR-0748). */
+export async function leerGuia(supabase: Cliente, guiaId: string): Promise<{ guia: GuiaRemision | null; error: string | null }> {
+  const { data, error } = await rpcLibre(supabase)("fn_guia_remision", { p_guia_id: guiaId });
+  if (error) return { guia: null, error: error.message };
+  const filas = (data as GuiaRemision[] | null) ?? [];
+  return { guia: filas[0] ?? null, error: null };
+}
+
+/** Una fila de la lista de guías. `traslado_numero` es null en una guía sin traslado. */
+export type GuiaEnLista = {
+  id: string;
+  serie: string;
+  numero: number;
+  estado: GuiaRemision["estado"];
+  entorno_transmision: GuiaRemision["entorno_transmision"];
+  fecha_emision: string;
+  modalidad_transporte: GuiaRemision["modalidad_transporte"];
+  transferencia_id: string | null;
+  traslado_numero: number | null;
+  origen: string;
+  destino: string;
+  unidades: number;
+  created_at: string;
+};
+
+export async function leerGuias(supabase: Cliente, limite = 100): Promise<{ guias: GuiaEnLista[]; error: string | null }> {
+  const { data, error } = await rpcLibre(supabase)("fn_guias_remision", { p_limite: limite });
+  if (error) return { guias: [], error: error.message };
+  return { guias: (data as GuiaEnLista[] | null) ?? [], error: null };
+}
+
+/** Un vehículo propio que se ofrece en la hoja (transporte privado). */
+export type VehiculoOpcion = { placa: string; descripcion: string | null; categoria_m1_l: boolean };
+/** Quien maneja el vehículo propio. */
+export type ConductorOpcion = { numero_documento: string; tipo_documento: string; nombres: string; apellidos: string; licencia: string };
+
+export async function leerVehiculosYConductores(
+  supabase: Cliente,
+): Promise<{ vehiculos: VehiculoOpcion[]; conductores: ConductorOpcion[]; error: string | null }> {
+  const [v, c] = await Promise.all([rpcLibre(supabase)("fn_vehiculos_para_guia"), rpcLibre(supabase)("fn_conductores_para_guia")]);
+  return {
+    vehiculos: (v.data as VehiculoOpcion[] | null) ?? [],
+    conductores: (c.data as ConductorOpcion[] | null) ?? [],
+    error: v.error?.message ?? c.error?.message ?? null,
+  };
+}
+
+/** Una sede que puede salir o llegar en una guía (tiene dirección, ubigeo y código de establecimiento). `serie` null: no puede enviar guías. */
+export type SedeParaGuia = { ubicacion_id: string; nombre: string; tipo: string; ubigeo: string; serie: string | null; puede_enviar: boolean };
+
+export async function leerSedesParaGuia(supabase: Cliente): Promise<{ sedes: SedeParaGuia[]; error: string | null }> {
+  const { data, error } = await rpcLibre(supabase)("fn_sedes_para_guia");
+  if (error) return { sedes: [], error: error.message };
+  return { sedes: (data as SedeParaGuia[] | null) ?? [], error: null };
+}
+
+/** Las categorías que se declaran en una guía sin traslado (Felipe 2026-12-16: SUNAT no pide el modelo, basta la categoría). */
+export type CategoriaParaGuia = { id: string; nombre: string; prefijo: string | null };
+
+export async function leerCategoriasParaGuia(supabase: Cliente): Promise<{ categorias: CategoriaParaGuia[]; error: string | null }> {
+  const { data, error } = await supabase.from("categorias").select("id, nombre, prefijo").eq("activo", true).order("nombre");
+  if (error) return { categorias: [], error: error.message };
+  return { categorias: (data as CategoriaParaGuia[] | null) ?? [], error: null };
+}
+
+/** Lo que la hoja necesita para emitir o corregir: lo guardado y, para una guía sin traslado, las sedes y las categorías. */
+export type DatosParaHoja = {
+  transportistas: TransportistaOpcion[];
+  vehiculos: VehiculoOpcion[];
+  conductores: ConductorOpcion[];
+  sedes: SedeParaGuia[];
+  categorias: CategoriaParaGuia[];
+};
+
+/** Todo lo de `DatosParaHoja` de una vez. Una lectura que falla deja su lista vacía: la hoja dice «Agrega…» en vez de caerse. */
+export async function leerDatosParaHoja(supabase: Cliente): Promise<DatosParaHoja> {
+  const [t, vc, s, c] = await Promise.all([leerTransportistas(supabase), leerVehiculosYConductores(supabase), leerSedesParaGuia(supabase), leerCategoriasParaGuia(supabase)]);
+  return { transportistas: t.transportistas, vehiculos: vc.vehiculos, conductores: vc.conductores, sedes: s.sedes, categorias: c.categorias };
+}

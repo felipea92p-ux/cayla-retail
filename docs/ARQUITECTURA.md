@@ -506,6 +506,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   preguntar) y su hoja `HojaEmitirGuia.tsx`, que llama a `POST /api/lucode/guia` → `lib/transmitir-guia.ts` (RPC `reservar_guia_traslado`, `emitirGuiaLucode` de `lib/lucode.ts`, y
   `actualizar_transmision_guia` / `registrar_fallo_transmision_guia`, solo con la llave de servicio). Enlaces: `TrasladoEnviado` y `ReversoPase`; el layout de `(billetera)` avisa «Faltan guías»
   con `fn_traslados_sin_guia`. Es la guía de SUNAT, no la hoja de arriba (esa se pega en la caja para contar).
+  **Guía privada y sin traslado (ADR-0748, 2026-12-16):** `/inventario/traslados/guias` (la lista, fuera de `(billetera)`) → `leerGuias` (RPC `fn_guias_remision`) → `ListaDeGuias.tsx`, y
+  `EmitirGuiaSinTraslado.tsx` abre la misma hoja sin traslado; `/inventario/traslados/guias/[id]` → `leerGuia` (`fn_guia_remision`) → `GuiaDelTraslado.tsx`. La hoja (`HojaEmitirGuia.tsx`, con
+  `TarjetasOpcion.tsx` y `AsiSaleLaGuia.tsx`) lee `leerDatosParaHoja` (`fn_transportistas_para_guia`, `fn_vehiculos_para_guia`, `fn_conductores_para_guia`, `fn_sedes_para_guia`, las categorías) y da de
+  alta con `registrar_transportista`, `registrar_vehiculo` y `registrar_conductor`. `POST /api/lucode/guia` reserva con `reservar_guia_remision` (de un traslado o sin traslado, transporte 01 o 02;
+  `reservar_guia_traslado` queda como envoltura). Al enviar un traslado, `TrasladoEnviado` abre la hoja sola.
   **Recibir (ADR-0239, sin cambios de regla):** `getTrasladoDetalle` (líneas por `fn_traslado_lineas`) → `ReversoPase` → `useRecepcion`:
   conteo a ciegas con `leerConteo`; cada casilla se guarda sola en `registrar_recepcion_traslado` con `x-espera: no` (`crearColaEnSerie`; lo guardado lo recuerda la pestaña en `lib/recepcion-traslado-memoria.ts` y, si al volver con «atrás» se dibuja la copia del router, `useTrasladoAlDia` lo pone encima y pide la página de nuevo con `lib/copia-de-pagina.ts`, ADR-0239 act. 2026-11-11);
   escaneo `resolverEscaneo` (pistola o cámara: `EscanerConteo`), prenda de más; «Terminé de contar» compara; `confirmar_traslado(p_destino)`

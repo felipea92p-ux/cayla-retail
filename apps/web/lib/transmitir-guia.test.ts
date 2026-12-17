@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emitirGuiaDelTraslado, estadoDeGuiaSegunLucode, transmitirGuiaDelTraslado, type Cliente } from "./transmitir-guia";
+import { emitirGuia, estadoDeGuiaSegunLucode, transmitirGuiaDelTraslado, type Cliente } from "./transmitir-guia";
 import { fechaDeLima } from "./lucode";
 import { sumarDiasAFecha, type GuiaRemision } from "./guias-remision-reglas";
 
@@ -15,6 +15,12 @@ const GUIA: GuiaRemision = {
   id: "g1",
   transferencia_id: "t1",
   ubicacion_origen_id: "u1",
+  ubicacion_destino_id: "u2",
+  modalidad_transporte: "01",
+  fecha_inicio_traslado: null,
+  vehiculo: null,
+  conductor: null,
+  vehiculo_m1_l: false,
   serie: "T001",
   numero: 5,
   fecha_emision: HOY,
@@ -49,7 +55,8 @@ function baseDe(respuestas: Record<string, { data?: unknown; error?: { code?: st
   const cliente = {
     rpc: (fn: string, args: Record<string, unknown>) => {
       llamadas.push({ fn, args });
-      const r = respuestas[fn] ?? { data: null, error: null };
+      // Leer por id o por traslado da lo mismo en estas pruebas: la guía es una sola.
+      const r = respuestas[fn] ?? (fn === "fn_guia_remision" ? respuestas.fn_guia_del_traslado : undefined) ?? { data: null, error: null };
       return Promise.resolve({ data: r.data ?? null, error: r.error ?? null });
     },
   } as unknown as Cliente;
@@ -172,49 +179,64 @@ describe("transmitirGuiaDelTraslado", () => {
   });
 });
 
-describe("emitirGuiaDelTraslado", () => {
+describe("emitirGuia: la guía de un traslado", () => {
   // La fecha va relativa a hoy: la guía solo admite hoy o mañana.
   const PEDIDO = { transferenciaId: "t1", transportistaRuc: "20512528458", fechaEntrega: HOY, pesoKg: 4.5, bultos: 1 };
-  const reservado = (sesion: { llamadas: Llamada[] }) => sesion.llamadas.find((l) => l.fn === "reservar_guia_traslado");
+  const reservado = (sesion: { llamadas: Llamada[] }) => sesion.llamadas.find((l) => l.fn === "reservar_guia_remision");
 
   it("antes de gastar un número, frena lo que la base frenaría", async () => {
     const sesion = baseDe({});
-    const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, pesoKg: 0 });
+    const r = await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, pesoKg: 0 });
     expect(r).toEqual({ status: 400, body: { error: "Falta el peso de la caja en kilos" } });
     expect(sesion.llamadas).toHaveLength(0);
   });
 
   it("lo que la base dice de la sede se muestra tal cual, con su pista", async () => {
     const sesion = baseDe({
-      reservar_guia_traslado: { error: { code: "P0001", hint: "sede_sin_datos_de_guia", message: "A la sede Taller le faltan la dirección, el ubigeo o el código de establecimiento para la guía" } },
+      reservar_guia_remision: { error: { code: "P0001", hint: "sede_sin_datos_de_guia", message: "A la sede Taller le faltan la dirección, el ubigeo o el código de establecimiento para la guía" } },
     });
-    const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, PEDIDO);
+    const r = await emitirGuia(sesion.cliente, baseDe({}).cliente, PEDIDO);
     expect(r.status).toBe(400);
     expect(r.body).toEqual({ error: "A la sede Taller le faltan la dirección, el ubigeo o el código de establecimiento para la guía", pista: "sede_sin_datos_de_guia" });
   });
 
   it("la sede que recibe no puede: 403", async () => {
-    const sesion = baseDe({ reservar_guia_traslado: { error: { code: "42501", message: "Solo la sede que envía, o un líder, puede emitir la guía de este traslado" } } });
-    const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, PEDIDO);
+    const sesion = baseDe({ reservar_guia_remision: { error: { code: "42501", message: "Solo la sede que envía, o un líder, puede emitir la guía de este traslado" } } });
+    const r = await emitirGuia(sesion.cliente, baseDe({}).cliente, PEDIDO);
     expect(r.status).toBe(403);
   });
 
   it("reserva con lo que pidió la hoja y luego transmite", async () => {
     vi.stubEnv("LUCODE_TOKEN", "t");
     lucode({ success: true, payload: { estado: "PENDIENTE" } });
-    const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
+    const sesion = baseDe({ reservar_guia_remision: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
     const servidor = baseDe({});
-    const r = await emitirGuiaDelTraslado(sesion.cliente, servidor.cliente, { ...PEDIDO, observaciones: "Caja 1" });
+    const r = await emitirGuia(sesion.cliente, servidor.cliente, { ...PEDIDO, observaciones: "Caja 1" });
     expect(reservado(sesion)).toEqual({
-      fn: "reservar_guia_traslado",
-      args: { p_transferencia_id: "t1", p_transportista_ruc: "20512528458", p_fecha_entrega: PEDIDO.fechaEntrega, p_peso_bruto: 4.5, p_bultos: 1, p_observaciones: "Caja 1" },
+      fn: "reservar_guia_remision",
+      args: {
+        p_transferencia_id: "t1",
+        p_guia_id: null,
+        p_ubicacion_origen_id: null,
+        p_ubicacion_destino_id: null,
+        p_lineas: null,
+        p_modalidad: "01",
+        p_transportista_ruc: "20512528458",
+        p_placa: null,
+        p_conductor_documento: null,
+        p_fecha: PEDIDO.fechaEntrega,
+        p_peso_bruto: 4.5,
+        p_bultos: 1,
+        p_observaciones: "Caja 1",
+        p_clave: null,
+      },
     });
     expect(r.body.estado).toBe("enviado");
   });
 
   it("la fecha del año 2999 no sale a SUNAT ni gasta un número (chaos ENT-06)", async () => {
     const sesion = baseDe({});
-    const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, fechaEntrega: "2999-12-31" });
+    const r = await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, fechaEntrega: "2999-12-31" });
     expect(r.status).toBe(400);
     expect(String(r.body.error)).toMatch(/hoy o mañana/);
     expect(sesion.llamadas).toHaveLength(0);
@@ -223,14 +245,14 @@ describe("emitirGuiaDelTraslado", () => {
   it("una nota con carácter nulo o invisibles se limpia ANTES de la base (chaos ENT-05, ENT-11)", async () => {
     vi.stubEnv("LUCODE_TOKEN", "t");
     lucode({ success: true, payload: { estado: "PENDIENTE" } });
-    const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
-    await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "hola\u0000 \u202Emundo\u202C\n  fin" });
+    const sesion = baseDe({ reservar_guia_remision: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
+    await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "hola\u0000 \u202Emundo\u202C\n  fin" });
     expect(reservado(sesion)?.args.p_observaciones).toBe("hola mundo fin");
   });
 
   it("una nota de 251 letras se dice con una frase, no con el texto de Postgres (chaos ENT-03)", async () => {
     const sesion = baseDe({});
-    const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "x".repeat(251) });
+    const r = await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "x".repeat(251) });
     expect(r).toEqual({ status: 400, body: { error: "La nota no puede pasar de 250 letras" } });
     expect(sesion.llamadas).toHaveLength(0);
   });
@@ -238,8 +260,8 @@ describe("emitirGuiaDelTraslado", () => {
   it("una nota solo de invisibles no es una nota: se guarda sin nota", async () => {
     vi.stubEnv("LUCODE_TOKEN", "t");
     lucode({ success: true, payload: { estado: "PENDIENTE" } });
-    const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
-    await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "\u200B\u202E  " });
+    const sesion = baseDe({ reservar_guia_remision: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
+    await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, observaciones: "\u200B\u202E  " });
     expect(reservado(sesion)?.args.p_observaciones).toBeNull();
   });
 
@@ -248,16 +270,16 @@ describe("emitirGuiaDelTraslado", () => {
 
     it("con otros datos: responde la guía tal como salió y DICE con qué salió", async () => {
       const f = vi.spyOn(globalThis, "fetch");
-      const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [SALIDA] } });
-      const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, pesoKg: 9, bultos: 3 });
+      const sesion = baseDe({ reservar_guia_remision: { data: "g1" }, fn_guia_del_traslado: { data: [SALIDA] } });
+      const r = await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, pesoKg: 9, bultos: 3 });
       expect(f).not.toHaveBeenCalled();
       expect(r.status).toBe(200);
       expect(r.body).toMatchObject({ estado: "aceptado", yaAceptada: true, salioCon: { pesoKg: 0.3, bultos: 1 } });
     });
 
     it("con los mismos datos (doble clic, reintento): sin aviso de diferencia", async () => {
-      const sesion = baseDe({ reservar_guia_traslado: { data: "g1" }, fn_guia_del_traslado: { data: [SALIDA] } });
-      const r = await emitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, pesoKg: 0.3, bultos: 1 });
+      const sesion = baseDe({ reservar_guia_remision: { data: "g1" }, fn_guia_del_traslado: { data: [SALIDA] } });
+      const r = await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PEDIDO, pesoKg: 0.3, bultos: 1 });
       expect(r.status).toBe(200);
       expect(r.body).not.toHaveProperty("salioCon");
     });
@@ -278,7 +300,7 @@ describe("una guía de otro día que no llegó a SUNAT", () => {
     const cliente = {
       rpc: (fn: string, args: Record<string, unknown>) => {
         llamadas.push({ fn, args });
-        if (fn !== "fn_guia_del_traslado") return Promise.resolve({ data: "g1", error: null });
+        if (fn !== "fn_guia_del_traslado" && fn !== "fn_guia_remision") return Promise.resolve({ data: "g1", error: null });
         lecturas += 1;
         return Promise.resolve({ data: [lecturas === 1 ? vieja : { ...vieja, fecha_emision: HOY }], error: null });
       },
@@ -292,8 +314,18 @@ describe("una guía de otro día que no llegó a SUNAT", () => {
     const sesion = sesionQueRefecha(VIEJA);
     const r = await transmitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, "t1");
     expect(r.body.estado).toBe("aceptado");
-    expect(sesion.llamadas.map((l) => l.fn)).toEqual(["fn_guia_del_traslado", "reservar_guia_traslado", "fn_guia_del_traslado"]);
-    expect(sesion.llamadas[1].args).toEqual({ p_transferencia_id: "t1", p_transportista_ruc: "20512528458", p_fecha_entrega: HOY, p_peso_bruto: 2, p_bultos: 1, p_observaciones: null });
+    expect(sesion.llamadas.map((l) => l.fn)).toEqual(["fn_guia_del_traslado", "reservar_guia_remision", "fn_guia_remision"]);
+    expect(sesion.llamadas[1].args).toEqual({
+      p_guia_id: "g1",
+      p_modalidad: "01",
+      p_transportista_ruc: "20512528458",
+      p_placa: null,
+      p_conductor_documento: null,
+      p_fecha: HOY,
+      p_peso_bruto: 2,
+      p_bultos: 1,
+      p_observaciones: null,
+    });
     expect(JSON.parse(String((f.mock.calls[0][1] as RequestInit).body)).fecha_de_emision).toBe(HOY);
   });
 
@@ -302,7 +334,7 @@ describe("una guía de otro día que no llegó a SUNAT", () => {
     lucode({ success: true, payload: { estado: "ACEPTADO" } });
     const sesion = sesionQueRefecha({ ...VIEJA, estado: "rechazado", intentos_transmision: 1 });
     await transmitirGuiaDelTraslado(sesion.cliente, baseDe({}).cliente, "t1");
-    expect(sesion.llamadas.some((l) => l.fn === "reservar_guia_traslado")).toBe(true);
+    expect(sesion.llamadas.some((l) => l.fn === "reservar_guia_remision")).toBe(true);
   });
 
   it("si el envío que se creyó perdido sí llegó, se guarda lo que diga SUNAT y no se vuelve a fechar ni a enviar", async () => {
@@ -360,13 +392,59 @@ describe("una guía de otro día que no llegó a SUNAT", () => {
       rpc: (fn: string, args: Record<string, unknown>) => {
         llamadas.push({ fn, args });
         if (fn === "actualizar_transmision_guia") guardada = true;
-        if (fn !== "fn_guia_del_traslado") return Promise.resolve({ data: "g1", error: null });
+        if (fn !== "fn_guia_del_traslado" && fn !== "fn_guia_remision") return Promise.resolve({ data: "g1", error: null });
         const guia = { ...VIEJA, intentos_transmision: 1, ...(guardada ? { estado: "aceptado", entorno_transmision: "sandbox" } : {}) };
         return Promise.resolve({ data: [guia], error: null });
       },
     } as unknown as Cliente;
-    const r = await emitirGuiaDelTraslado(cliente, cliente, { transferenciaId: "t1", transportistaRuc: "20512528458", fechaEntrega: HOY, pesoKg: 9, bultos: 3 });
-    expect(llamadas.map((l) => l.fn).indexOf("actualizar_transmision_guia")).toBeLessThan(llamadas.map((l) => l.fn).indexOf("reservar_guia_traslado"));
+    const r = await emitirGuia(cliente, cliente, { transferenciaId: "t1", transportistaRuc: "20512528458", fechaEntrega: HOY, pesoKg: 9, bultos: 3 });
+    expect(llamadas.map((l) => l.fn).indexOf("actualizar_transmision_guia")).toBeLessThan(llamadas.map((l) => l.fn).indexOf("reservar_guia_remision"));
     expect(r.body).toMatchObject({ estado: "aceptado", salioCon: { pesoKg: 2, bultos: 1 } });
+  });
+});
+
+describe("la guía en vehículo propio y la guía sin traslado (ADR-0748)", () => {
+  const PRIVADA = { transferenciaId: "t1", modalidad: "02" as const, placa: "abc-123", conductorDocumento: "47101979", fechaEntrega: HOY, pesoKg: 1, bultos: 1 };
+
+  it("privado: sin vehículo o sin conductor no llama a la base", async () => {
+    const sesion = baseDe({});
+    expect((await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PRIVADA, placa: "" })).body).toEqual({ error: "Elige el vehículo en que va la caja" });
+    expect((await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PRIVADA, conductorDocumento: " " })).body).toEqual({ error: "Elige quién maneja" });
+    expect(sesion.llamadas).toHaveLength(0);
+  });
+
+  it("privado: reserva con la placa y el conductor, sin transportista", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    lucode({ success: true, payload: { estado: "PENDIENTE" } });
+    const sesion = baseDe({ reservar_guia_remision: { data: "g1" }, fn_guia_del_traslado: { data: [GUIA] } });
+    await emitirGuia(sesion.cliente, baseDe({}).cliente, { ...PRIVADA, transportistaRuc: "20512528458" });
+    expect(sesion.llamadas.find((l) => l.fn === "reservar_guia_remision")?.args).toMatchObject({
+      p_modalidad: "02",
+      p_transportista_ruc: null,
+      p_placa: "abc-123",
+      p_conductor_documento: "47101979",
+    });
+  });
+
+  it("sin traslado: reserva entre dos sedes con sus categorías y responde el id de la guía", async () => {
+    vi.stubEnv("LUCODE_TOKEN", "t");
+    lucode({ success: true, payload: { estado: "ACEPTADO" } });
+    const sesion = baseDe({ reservar_guia_remision: { data: "g9" }, fn_guia_remision: { data: [{ ...GUIA, id: "g9", transferencia_id: null }] } });
+    const r = await emitirGuia(sesion.cliente, baseDe({}).cliente, {
+      origenId: "u1",
+      destinoId: "u2",
+      lineas: [{ categoriaId: "c1", cantidad: 12 }],
+      transportistaRuc: "20512528458",
+      fechaEntrega: HOY,
+      pesoKg: 3.6,
+      bultos: 1,
+    });
+    expect(sesion.llamadas.find((l) => l.fn === "reservar_guia_remision")?.args).toMatchObject({
+      p_transferencia_id: null,
+      p_ubicacion_origen_id: "u1",
+      p_ubicacion_destino_id: "u2",
+      p_lineas: [{ categoria_id: "c1", cantidad: 12 }],
+    });
+    expect(r.body).toMatchObject({ guiaId: "g9", estado: "aceptado" });
   });
 });
