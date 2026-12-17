@@ -3,7 +3,7 @@
 Medido: la hoja (`HojaEmitirGuia`) en su estado nuevo (`ResultadoDeGuia`), con datos inventados y SUNAT simulado en una página temporal de
 esta rama (sin base: el Docker local no respondía). Aceptada a 1440×900 en claro y en oscuro; rechazada a 602 px (la forma de celular de la
 hoja) en claro y en oscuro; foco con teclado a 512 px. Medidores: `/milimetro` (estados y foco), `/espacio`, `/tipografia`, `/color`, `/textos`.
-Resumen: 0 graves · 0 medias · 1 leve abierta; 1 leve corregida en el camino.
+Resumen: 0 graves · 0 medias · 0 leves abiertas; 2 leves corregidas en el camino.
 
 ## Piezas (el árbol de `/milimetro`)
 Todas decididas, ninguna dibujada a mano: `<Modal variante="hoja">` (la hoja no cambia), `<Aviso tono="exito|error|info">`, `<Chip>`,
@@ -24,12 +24,18 @@ Espacio: 0 blancos bajo 24 px, 0 valores fuera de la escala, 0 radios invertidos
 Textos: sin fallas medibles.
 
 ## Leves
-1. **Abierta.** Al aparecer el resultado, el foco queda en la hoja y no en su botón principal: quien usa teclado necesita un Tab. `[Práctica]`.
-   No rompe 2.4.3 (el foco sigue dentro de la hoja y el aviso se anuncia solo). Va a `/milimetro` si Felipe lo quiere.
+1. **Corregida.** Al aparecer el resultado, el foco quedaba en la hoja y no en su botón principal. Ahora va al botón que manda («Descargar PDF»,
+   «Listo» o «Entendido»), cuando el loader suelta la pantalla (`ResultadoDeGuia.tsx`). Medido en los tres casos, en claro y en oscuro.
 2. **Corregida.** En una guía de prueba (sandbox) sin PDF, «Imprimir la guía» salía en negro; la pantalla de la guía solo lo pone negro con
    valor legal. Ahora manda «Listo» (`ResultadoDeGuia.tsx`).
 
+## A 375 × 812 con el dedo (Chrome emulado, `pointer: coarse`)
+Aceptada con PDF, aceptada de prueba sin PDF y rechazada, en claro y en oscuro: 0 blancos bajo 44 px (los botones miden 44 de alto), nada
+desborda a lo ancho, 0 textos bajo contraste, sin fallas de texto.
+
+![La hoja con la guía aceptada, a 375 px](capturas/2026-12-17-guia-espera-sunat-375.png)
+
 ## Sin medir
-- 375 px exactos y el área de 44 px con el dedo: el panel cambió de ancho y soltó el tamaño emulado; se midió a 512 y 602 px con mouse.
 - `/movimiento`: el estado nuevo no trae animación propia; no se grabó la entrada de la hoja.
-- `tema:auditar` con cuentas reales y `/formidable`: piden la base local.
+- `tema:auditar` con cuentas reales, `guias:recorrer` y `/formidable`: piden Docker, que no contestaba (la base sí respondía por la web).
+- Safari de iPhone real: el celular fue emulado.

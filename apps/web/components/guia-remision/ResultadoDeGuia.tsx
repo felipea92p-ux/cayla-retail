@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Boton } from "@/components/ui/campos";
 import { PieAcciones } from "@/components/ui/PieAcciones";
 import { Aviso } from "@/components/ui/Aviso";
@@ -31,8 +32,25 @@ export function ResultadoDeGuia({ resultado, cerrar }: { resultado: ResultadoDeE
   // y en una de prueba sin PDF, «Listo».
   const imprimirManda = !resultado.pdfUrl && resultado.entorno === "produccion";
   const listoManda = !resultado.pdfUrl && !imprimirManda;
+  // Al salir el resultado, el foco va al botón que manda: con teclado, Enter basta (auditoría al milímetro del 2026-12-17).
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const controles = caja.current?.querySelectorAll<HTMLElement>("a[href], button");
+    if (!controles?.length) return;
+    const principal = aceptada && listoManda ? controles[0] : controles[controles.length - 1];
+    // Mientras el loader está a la vista, lo de atrás es `inert` y no recibe el foco: se le da cuando el loader lo suelta.
+    const tapado = principal.closest("[inert]");
+    if (!tapado) return principal.focus({ preventScroll: true });
+    const alSoltar = new MutationObserver(() => {
+      if (tapado.hasAttribute("inert")) return;
+      alSoltar.disconnect();
+      principal.focus({ preventScroll: true });
+    });
+    alSoltar.observe(tapado, { attributes: true, attributeFilter: ["inert"] });
+    return () => alSoltar.disconnect();
+  }, [aceptada, listoManda]);
   return (
-    <div className="space-y-6">
+    <div ref={caja} className="space-y-6">
       {aceptada ? (
         <Aviso tono="exito" titulo="SUNAT aceptó la guía">
           {dePrueba ? <Chip tono="ambar">De prueba (sin valor legal)</Chip> : null}
