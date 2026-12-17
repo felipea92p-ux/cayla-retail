@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.guias",
   "ruta": "/inventario/traslados/guias",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 24,
+  "total": 28,
   "controles": {
     "app/(app)/inventario/traslados/guias/page.tsx": [
       "Volver «/inventario/traslados»"
@@ -33,6 +33,12 @@
     ],
     "components/guia-remision/ListaDeGuias.tsx": [
       "Link «(sin nombre)»"
+    ],
+    "components/guia-remision/ResultadoDeGuia.tsx": [
+      "Boton «Listo»",
+      "BotonImprimir «Con el papel de CAYLA»",
+      "BotonDescargar «Descargar PDF»",
+      "Boton «Entendido»"
     ],
     "components/guia-remision/TarjetasOpcion.tsx": [
       "button «→() => onValor(o.valor)»",

@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.nuevo",
   "ruta": "/inventario/traslados/nuevo",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 48,
+  "total": 52,
   "controles": {
     "app/(app)/inventario/traslados/nuevo/page.tsx": [
       "Volver «(sin nombre)»"
@@ -50,6 +50,12 @@
       "CampoTexto «Licencia de conducir»",
       "CampoTexto «Nombres»",
       "CampoTexto «Apellidos»"
+    ],
+    "components/guia-remision/ResultadoDeGuia.tsx": [
+      "Boton «Listo»",
+      "BotonImprimir «Con el papel de CAYLA»",
+      "BotonDescargar «Descargar PDF»",
+      "Boton «Entendido»"
     ],
     "components/guia-remision/TarjetasOpcion.tsx": [
       "button «→() => onValor(o.valor)»",
