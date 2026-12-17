@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getTrasladoDetalle } from "@/lib/traslados";
 import { esUuid } from "@/lib/club-registro-reglas";
 import { rutaDelPaseDeTraslado } from "@/lib/traslados-guia-reglas";
-import { leerGuiaDelTraslado, leerTransportistas } from "@/lib/guias-remision-lecturas";
+import { leerDatosParaHoja, leerGuiaDelTraslado } from "@/lib/guias-remision-lecturas";
 import { fechaDeLima } from "@/lib/lucode";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { Volver } from "@/components/ui/Volver";
@@ -21,7 +21,7 @@ export default async function GuiaDeRemisionPage({ params }: { params: Promise<{
   if (!traslado) notFound();
 
   const supabase = await createClient();
-  const [{ guia, error }, { transportistas }] = await Promise.all([leerGuiaDelTraslado(supabase, id), leerTransportistas(supabase)]);
+  const [{ guia, error }, paraHoja] = await Promise.all([leerGuiaDelTraslado(supabase, id), leerDatosParaHoja(supabase)]);
 
   const prendas = traslado.lineas.reduce((acc, l) => acc + (l.cantidadEnviada ?? 0), 0);
   // Quien envía (o un líder) la pide; la base lo vuelve a decidir al reservar. Un traslado anulado no lleva guía.
@@ -43,9 +43,17 @@ export default async function GuiaDeRemisionPage({ params }: { params: Promise<{
         </Aviso>
       ) : (
         <GuiaDelTraslado
-          traslado={{ id: traslado.id, numero: traslado.numero, origen: traslado.ubicacionOrigenNombre, destino: traslado.ubicacionDestinoNombre, prendas }}
+          traslado={{
+            id: traslado.id,
+            numero: traslado.numero,
+            origen: traslado.ubicacionOrigenNombre,
+            destino: traslado.ubicacionDestinoNombre,
+            origenId: traslado.ubicacionOrigenId,
+            destinoId: traslado.ubicacionDestinoId,
+            prendas,
+          }}
           guia={guia}
-          transportistas={transportistas}
+          paraHoja={paraHoja}
           hoy={fechaDeLima()}
           puedeEmitir={puedeEmitir}
           errorDeLectura={error}

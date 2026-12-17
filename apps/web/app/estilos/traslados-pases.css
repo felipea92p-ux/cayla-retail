@@ -159,9 +159,11 @@
 .tp-banda .tp-sello { --tp-sz: 40px; border-radius: 12px; }
 .tp-banda-nombre { flex: 1; min-width: 0; font-size: var(--text-xs); font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
 .tp-banda-num { font-size: var(--text-detalle); font-weight: 700; color: color-mix(in srgb, var(--color-tinta) 66%, transparent); white-space: nowrap; }
-.tp-ruta { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 26px 24px 8px; color: var(--color-tinta); }
+/* La línea del medio tiene su lugar (el camión mide 34 px): nunca se aplasta bajo los nombres. Un nombre largo se achica según el ancho del
+   pase y cuántas letras suman las dos sedes (`--tp-letras`): cada letra ocupa al menos 0,55 em (`.tp-letra`, para que no salten al girar). */
+.tp-ruta { container-type: inline-size; display: grid; grid-template-columns: auto minmax(64px, 1fr) auto; align-items: center; gap: 14px; padding: 26px 24px 8px; color: var(--color-tinta); }
 .tp-ruta .tp-cod { display: block; font-family: var(--font-serif); font-size: 58px; line-height: 0.95; letter-spacing: 0.03em; white-space: nowrap; }
-.tp-ruta .tp-cod[data-largo] { font-size: 46px; letter-spacing: 0; }
+.tp-ruta .tp-cod[data-largo] { font-size: min(46px, calc((100cqi - 100px) / (var(--tp-letras, 8) * 0.6))); letter-spacing: 0; }
 .tp-ruta .tp-sede { display: block; margin-top: 6px; font-size: var(--text-detalle); color: color-mix(in srgb, var(--color-tinta) 66%, transparent); }
 .tp-ruta .tp-der { text-align: right; }
 .tp-letra { display: inline-block; min-width: 0.55em; text-align: center; }
@@ -294,7 +296,7 @@
   .tp-reverso-cuerpo, .tp-reverso-pie { padding-left: 16px; padding-right: 16px; }
   .tp-ruta { padding: 22px 18px 6px; }
   .tp-ruta .tp-cod { font-size: 44px; }
-  .tp-ruta .tp-cod[data-largo] { font-size: 34px; }
+  .tp-ruta .tp-cod[data-largo] { font-size: min(34px, calc((100cqi - 100px) / (var(--tp-letras, 8) * 0.6))); }
   .tp-campos { padding: 16px 18px 6px; gap: 8px; }
   .tp-campos b { font-size: var(--text-lg); }
   .tp-pie { padding: 0 18px 14px; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { TrasladoMiniaturas } from "@/components/TrasladoMiniaturas";
 import { LetrasQueGiran } from "@/components/traslados-pases/LetrasQueGiran";
 import { LineaViaje } from "@/components/traslados-pases/LineaViaje";
@@ -54,7 +54,13 @@ export function PaseFrente({ vista, accion, sello }: { vista: VistaPase; accion:
         )}
         <span className="tp-banda-num">{vista.rotulo}</span>
       </header>
-      <div data-guia="pase.ruta" className="tp-ruta">
+      {/* Cuántas letras suman las dos sedes: con nombres largos («Taller» y «Trujillo») la letra se achica para que la línea y su camión
+          quepan entre los dos y no se monten sobre el texto (Felipe 2026-12-16). */}
+      <div
+        data-guia="pase.ruta"
+        className="tp-ruta"
+        style={{ "--tp-letras": Math.max(6, vista.codigoOrigen.length + vista.codigoDestino.length) } as CSSProperties}
+      >
         <div>
           <b className="tp-cod" data-largo={vista.codigoOrigen.length > 3 ? "" : undefined}>
             <LetrasQueGiran texto={vista.codigoOrigen} />

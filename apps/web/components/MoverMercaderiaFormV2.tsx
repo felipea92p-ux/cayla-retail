@@ -15,6 +15,7 @@ import { ComboResponsable } from "@/components/ComboResponsable";
 import { useResponsable } from "@/lib/useResponsable";
 import { firmar } from "@/lib/responsable-reglas";
 import { TrasladoEnviado } from "@/components/TrasladoEnviado";
+import type { DatosParaHoja } from "@/lib/guias-remision-lecturas";
 import { etiquetaDePrenda, type PrendaEnviada } from "@/lib/traslados-reglas";
 import { limpiarCantidad } from "@/lib/alta-producto";
 import { enteroEscrito } from "@/lib/cantidad-escrita-reglas";
@@ -125,6 +126,7 @@ export function MoverMercaderiaFormV2({
   lineaInicial,
   lineasIniciales,
   preciosTaller = null,
+  paraGuia = null,
 }: {
   origenId: string;
   origenEtiqueta: string;
@@ -141,6 +143,8 @@ export function MoverMercaderiaFormV2({
   /** Desde el Taller (ADR-0733, actividad 2): qué modelos del almacén tienen precio del Taller. La línea de uno que no lo tiene lo avisa con
    *  «Poner precio» y la caja no sale hasta ponerlo. `null` (otra sede, o no se pudo leer): no se avisa nada y la base frena igual. */
   preciosTaller?: PreciosParaEnviar | null;
+  /** Lo que la hoja de la guía de remisión necesita: con él, al enviar se abre sola (ADR-0748). */
+  paraGuia?: (DatosParaHoja & { hoy: string }) | null;
 }) {
   const router = useRouter();
   const [destinoId, setDestinoId] = useState(destinoInicialId ?? "");
@@ -373,6 +377,9 @@ export function MoverMercaderiaFormV2({
         destino={ok.destino}
         whatsappDestino={ok.whatsapp}
         prendas={ok.prendas}
+        origenId={origenId}
+        destinoId={destinoId}
+        paraGuia={paraGuia}
         onOtro={() => {
           // El siguiente envío también empieza vacío: el destino de este no se arrastra al otro.
           setOk(null);
