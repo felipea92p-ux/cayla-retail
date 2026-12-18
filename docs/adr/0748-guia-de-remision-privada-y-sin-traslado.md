@@ -181,3 +181,4 @@ revisar la guía» puede ir junto a la flecha, la guía impresa sale «sin márg
 
 Lo que no cambia: el ERP no manda nada a SUNAT para dar de baja; la baja la hace quien tiene la clave SOL.
 
+**Pegada en producción** el 2026-12-17 con el OK de Felipe, en sus dos partes; verificada por la huella de cada función y cada `check` contra la base local.
