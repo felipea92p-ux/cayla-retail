@@ -2823,7 +2823,7 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       ancla: "guia-remision.emitir",
       opcional: true,
       titulo: "Revisar y emitir",
-      texto: "«Revisar la guía» te muestra el borrador: el papel tal como irá a SUNAT. Ahí eliges quién la emite y la envías; lo que llega a SUNAT no se deshace. En la demo cerramos la hoja sin emitir.",
+      texto: "«Revisar la guía» te muestra el borrador: el papel tal como irá a SUNAT. Ahí eliges quién la emite y la envías; lo que llega a SUNAT no se deshace. La hoja espera la respuesta de SUNAT y, si la acepta, te da el PDF ahí mismo. En la demo cerramos la hoja sin emitir.",
     },
     {
       id: "borrador",
