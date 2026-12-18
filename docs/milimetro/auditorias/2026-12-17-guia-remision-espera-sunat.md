@@ -35,7 +35,15 @@ desborda a lo ancho, 0 textos bajo contraste, sin fallas de texto.
 
 ![La hoja con la guía aceptada, a 375 px](capturas/2026-12-17-guia-espera-sunat-375.png)
 
+## Con el servidor real (banco propio, Lucode falso)
+La hoja emitiendo de verdad contra un banco Supabase aislado con las migraciones de la rama, a 1440 y 375 px, en claro y en oscuro: 6 textos
+medidos por vista, 0 bajo contraste, 0 controles que fallan, nada desborda. El foco cae en «Descargar PDF» cuando el loader suelta la pantalla.
+`guias:recorrer` de las tres guías que cambiaron (`inventario.traslados.nuevo`, `.guia-de-remision`, `.guias`): pasan a 1440 y a 375 px.
+
+![La hoja real en oscuro](capturas/2026-12-17-guia-espera-sunat-oscuro.png)
+
 ## Sin medir
 - `/movimiento`: el estado nuevo no trae animación propia; no se grabó la entrada de la hoja.
-- `tema:auditar` con cuentas reales, `guias:recorrer` y `/formidable`: piden Docker, que no contestaba (la base sí respondía por la web).
-- Safari de iPhone real: el celular fue emulado.
+- `tema:auditar` como tal: el resultado solo existe después de emitir y no tiene escenario en `tema/escenarios/registro.mjs`; se midió con el
+  medidor de `/color` sobre la hoja real.
+- `/formidable` y Safari de iPhone real (el celular fue emulado).
