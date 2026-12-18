@@ -19,6 +19,9 @@ import { firmar } from "@/lib/responsable-reglas";
 import { traducirError } from "@/lib/error-escritura";
 import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
 import { BorradorDeGuia } from "@/components/guia-remision/BorradorDeGuia";
+import { ResultadoDeGuia, type ResultadoDeEmitir } from "@/components/guia-remision/ResultadoDeGuia";
+import { esperar } from "@/components/ui/Espera";
+import { esperarASunat } from "@/lib/guia-espera-sunat";
 import { TarjetasOpcion } from "@/components/guia-remision/TarjetasOpcion";
 import { useResponsable, type ControlResponsable } from "@/lib/useResponsable";
 import { sePuedeConfirmar, siguienteDe, type CampoDeGuia } from "@/lib/guia-campos";
@@ -71,6 +74,8 @@ import type {
 // Sirve igual para CORREGIR una guía que todavía no salió (el mismo número) o que SUNAT rechazó (sale con el número siguiente de la serie,
 // 20261217201000), con los datos nuevos. Lo que guarda lo hace el servidor (`POST /api/lucode/guia`): reserva el número y lo transmite por
 // Lucode. Si Lucode no responde, la guía queda pendiente y se dice (principio 9).
+// Después de enviar, la hoja NO se cierra (Felipe 2026-12-17): espera con el loader a que SUNAT la acepte o la rechace (`esperarASunat`,
+// hasta 45 s) y muestra el resultado ahí mismo, con el PDF a un toque (`ResultadoDeGuia`). La pantalla de atrás se relee al cerrarla.
 
 export type SedeDeGuia = { id: string; nombre: string; ubigeo: string | null };
 
@@ -236,6 +241,9 @@ export function HojaEmitirGuia({
   const enVuelo = useRef(false);
   const [clave] = useState(() => crypto.randomUUID());
   const [errorHoja, setErrorHoja] = useState<string | null>(null);
+  // SUNAT todavía no contesta: la hoja sigue esperando. Y lo que contestó, que la hoja muestra antes de cerrarse.
+  const [esperandoSunat, setEsperandoSunat] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoDeEmitir | null>(null);
 
   // Lo escrito se lee tal cual: lo que no es un número no se «arregla» en silencio (un «-5» no pasa a ser 5), se dice.
   const pesoNumero = leerPesoEscrito(peso) ?? Number.NaN;
@@ -279,7 +287,7 @@ export function HojaEmitirGuia({
   // Pasar de paso es otra vista, no un bloque que se encogió (ADR-0185).
   useLayoutEffect(() => {
     soltarPaginaEstable();
-  }, [fase]);
+  }, [fase, resultado]);
 
   // Al pasar de paso, la hoja vuelve arriba (en el teléfono se quedaba a media altura) y la luz lleva al primer dato que falta. Si no falta
   // ninguno, queda arriba y el botón ya dice que se puede (Felipe 2026-12-16: «que el usuario sepa qué es lo que le sigue para llenar»).
@@ -311,6 +319,44 @@ export function HojaEmitirGuia({
   function volver() {
     setErrorHoja(null);
     setFase(fase === "revisa" ? "como" : "que");
+  }
+
+  /** Pregunta a SUNAT cada pocos segundos, con el loader a la vista, hasta que conteste o llegue el tope (entonces, `null`). */
+  async function preguntarHastaQueConteste(guiaId: string) {
+    setEsperandoSunat(true);
+    const mensaje = { etiqueta: "SUNAT", titulo: "Esperando la respuesta de SUNAT" };
+    // El loader suelta solo a los 30 s: se renueva en cada pregunta, tomando el nuevo antes de soltar el anterior, para que no parpadee.
+    let soltar = esperar(mensaje);
+    try {
+      return await esperarASunat(async () => {
+        const nuevo = esperar(mensaje);
+        soltar();
+        soltar = nuevo;
+        try {
+          const r = await fetch("/api/lucode/guia/consultar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-espera": "no" },
+            body: JSON.stringify({ guia_id: guiaId }),
+          });
+          if (!r.ok) return null;
+          return (await r.json()) as { estado?: string; pdfUrl?: string | null; entorno?: string | null; motivoRechazo?: string | null };
+        } catch {
+          // relleno-a-proposito: sin conexión no es una respuesta de SUNAT; se vuelve a preguntar hasta el tope
+          return null;
+        }
+      });
+    } finally {
+      soltar();
+    }
+  }
+
+  /** La hoja se cerró: si la guía salió, la pantalla de atrás se relee y quien abrió la hoja la muestra o lleva a ella. */
+  function alCerrar() {
+    if (resultado) {
+      alCambiar(() => {});
+      alEmitir?.(resultado);
+    }
+    onClose();
   }
 
   async function emitir(e: React.FormEvent, cerrar: () => void) {
@@ -359,28 +405,39 @@ export function HojaEmitirGuia({
       numero?: string;
       pdfUrl?: string | null;
       entorno?: string | null;
+      motivoRechazo?: string | null;
       error?: string;
       pista?: string | null;
       salioCon?: { pesoKg: number; bultos: number };
     };
-    const cuerpo = (await r.json().catch(() => ({}))) as Cuerpo;
+    let cuerpo = (await r.json().catch(() => ({}))) as Cuerpo;
+    // Lucode la recibió y SUNAT todavía no contesta: la hoja sigue cargando y pregunta sola hasta que la acepte o la rechace. Si el tope
+    // llega antes, queda «enviada» y se dice. Preguntar no envía nada: no hay riesgo de que salga dos veces.
+    if (r.ok && !cuerpo.salioCon && cuerpo.estado === "enviado" && cuerpo.guiaId) {
+      const contesto = await preguntarHastaQueConteste(cuerpo.guiaId);
+      if (contesto) cuerpo = { ...cuerpo, ...contesto };
+    }
     enVuelo.current = false;
     setEnviando(false);
+    setEsperandoSunat(false);
     // Un rechazo por el responsable (no está de turno…) relee la lista del combo; lo demás no lo toca.
     responsable.despues(r.status === 403 ? { message: cuerpo.error ?? null, hint: cuerpo.pista ?? null } : null);
     // La guía cambió si salió (200) o quedó guardada sin salir (502): se cierra para verla en su lugar. Un error de datos no la toca.
     if (r.ok) {
       const salioCon = cuerpo.salioCon;
-      alCambiar(() => {
-        // La guía ya había salido con otros datos (otra persona, otra pestaña): lo escrito aquí NO se aplicó y se dice con qué salió.
-        if (salioCon) avisar.aviso(`La guía ${cuerpo.numero} ya había salido`, { detalle: `Salió con ${fraseDeLoQueSalio(salioCon)}, no con lo que escribiste.` });
-        else if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
-        else if (cuerpo.estado === "rechazado") avisar.aviso(`SUNAT rechazó la guía ${cuerpo.numero}`, { detalle: "Mira el motivo en la guía y corrígela." });
-        else avisar.exito(`Guía ${cuerpo.numero} enviada`, { detalle: "SUNAT todavía no contesta: el sistema le pregunta solo." });
-      });
-      if (cuerpo.guiaId && alEmitir) {
-        alEmitir({ guiaId: cuerpo.guiaId, numero: cuerpo.numero ?? "", estado: cuerpo.estado ?? "pendiente", pdfUrl: cuerpo.pdfUrl ?? null, entorno: cuerpo.entorno ?? null });
+      const emitida = cuerpo.guiaId
+        ? { guiaId: cuerpo.guiaId, numero: cuerpo.numero ?? "", estado: cuerpo.estado ?? "pendiente", pdfUrl: cuerpo.pdfUrl ?? null, entorno: cuerpo.entorno ?? null }
+        : null;
+      // Lo normal: la hoja se queda y muestra lo que contestó SUNAT, con su PDF. La pantalla de atrás se entera al cerrarla (`alCerrar`).
+      if (emitida && !salioCon) {
+        setResultado({ ...emitida, motivoRechazo: cuerpo.motivoRechazo ?? null });
+        return;
       }
+      // La guía ya había salido con otros datos (otra persona, otra pestaña): lo escrito aquí NO se aplicó y se dice con qué salió.
+      alCambiar(() => {
+        if (salioCon) avisar.aviso(`La guía ${cuerpo.numero} ya había salido`, { detalle: `Salió con ${fraseDeLoQueSalio(salioCon)}, no con lo que escribiste.` });
+      });
+      if (emitida && alEmitir) alEmitir(emitida);
       cerrar();
       return;
     }
@@ -459,14 +516,25 @@ export function HojaEmitirGuia({
 
   return (
     <Modal
-      titulo={inicial?.dadaDeBaja ? `Reemplazar la guía ${inicial.numero}` : corrige ? `Corregir la guía ${inicial?.numero ?? ""}`.trim() : "Emitir guía de remisión"}
-      subtitulo={subtitulo}
-      onClose={onClose}
+      titulo={
+        resultado
+          ? `Guía ${resultado.numero}`
+          : inicial?.dadaDeBaja
+            ? `Reemplazar la guía ${inicial.numero}`
+            : corrige
+              ? `Corregir la guía ${inicial?.numero ?? ""}`.trim()
+              : "Emitir guía de remisión"
+      }
+      subtitulo={resultado ? undefined : subtitulo}
+      onClose={alCerrar}
       variante="hoja"
       tamano="ancha"
       bloqueado={enviando}
     >
-      {(cerrar) => (
+      {(cerrar) =>
+        resultado ? (
+          <ResultadoDeGuia resultado={resultado} cerrar={cerrar} />
+        ) : (
         <form ref={formulario} onSubmit={(e) => void emitir(e, cerrar)} onKeyDown={enterNoGuarda} className="scroll-mt-4 space-y-6">
           <TituloGrupo paso={paso}>{TITULO_DE_FASE[fase]}</TituloGrupo>
 
@@ -782,14 +850,15 @@ export function HojaEmitirGuia({
                   </span>
                 </Boton>
               ) : (
-                <Boton type="submit" peso="primario" cargando={enviando} textoCargando="Enviando a SUNAT…" confirma={guia} title={guia.frase ?? undefined} className={guia.claseConfirmar}>
+                <Boton type="submit" peso="primario" cargando={enviando} textoCargando={esperandoSunat ? "Esperando a SUNAT…" : "Enviando a SUNAT…"} confirma={guia} title={guia.frase ?? undefined} className={guia.claseConfirmar}>
                   {corrige && !inicial?.dadaDeBaja ? "Corregir y enviar" : "Emitir y enviar a SUNAT"}
                 </Boton>
               )}
             </PieAcciones>
           </div>
         </form>
-      )}
+        )
+      }
     </Modal>
   );
 }
