@@ -10,7 +10,7 @@ import type { GuiaEnLista } from "@/lib/guias-remision-lecturas";
 // La lista de guías de remisión (ADR-0748): las de las sedes que envía quien mira (o todas, si es líder), las más nuevas primero. Cada fila
 // lleva a su guía, donde se imprime, se corrige o se le pregunta a SUNAT. Solo se lee: emitir vive en el botón de la cabecera.
 
-const TONO: Record<EstadoGuia, TonoChip> = { pendiente: "ambar", enviado: "pizarra", aceptado: "verde", rechazado: "rojo" };
+const TONO: Record<EstadoGuia, TonoChip> = { pendiente: "ambar", enviado: "pizarra", aceptado: "verde", rechazado: "rojo", anulado: "apagado" };
 const PLANTILLA = "sm:grid-cols-[7rem_minmax(0,1.5fr)_minmax(0,1fr)_5rem_15.5rem]";
 const COLUMNAS: Columna[] = [
   { titulo: "Guía" },

@@ -6,8 +6,8 @@ import { capturarError } from "@/lib/errores";
 
 // POST /api/lucode/guia
 //   { guia_id } o { transferencia_id }                                  → «Enviar a SUNAT» o «Preguntar»: transmite la guía que ya existe
-//   { transferencia_id | guia_id | (ubicacion_origen_id, ubicacion_destino_id, lineas), modalidad, transportista_ruc | (placa,
-//     conductor_documento), fecha_entrega, peso_kg, bultos, observaciones? }  → «Emitir» o «Corregir»: reserva (o corrige) y transmite
+//   { transferencia_id | guia_id | (ubicacion_origen_id, ubicacion_destino_id, lineas), modalidad, transportista_ruc | auto_o_moto |
+//     (placa, conductor_documento), fecha_entrega, peso_kg, bultos, observaciones? }  → «Emitir» o «Corregir»: reserva (o corrige) y transmite
 //
 // La guía de remisión electrónica entre sedes (ADR-0745; privada y sin traslado, ADR-0748). La lógica y su contrato viven en
 // `lib/transmitir-guia.ts`; aquí solo se reconoce a quien pide, se frena lo que no tiene sentido y se crea la llave del servidor ANTES de
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
     lineas?: { categoria_id?: string; cantidad?: number }[] | null;
     modalidad?: string;
     transportista_ruc?: string;
+    auto_o_moto?: boolean;
     placa?: string;
     conductor_documento?: string;
     fecha_entrega?: string;
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
         lineas,
         modalidad: body.modalidad === "02" ? "02" : "01",
         transportistaRuc: String(body.transportista_ruc ?? ""),
+        autoOMoto: body.auto_o_moto === true,
         placa: String(body.placa ?? ""),
         conductorDocumento: String(body.conductor_documento ?? ""),
         fechaEntrega: String(body.fecha_entrega ?? ""),

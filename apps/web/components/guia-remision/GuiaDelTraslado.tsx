@@ -10,6 +10,7 @@ import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
 import { avisar } from "@/components/ui/Avisos";
 import { ConfirmarTransmision } from "@/components/ConfirmarTransmision";
 import { HojaEmitirGuia, type ContextoDeHoja, type LineaConocida } from "@/components/guia-remision/HojaEmitirGuia";
+import { HojaBajaGuia } from "@/components/guia-remision/HojaBajaGuia";
 import { useRefrescarYAvisar } from "@/lib/useRefrescarYAvisar";
 import { rutaParaImprimirGuia } from "@/lib/traslados-guia-reglas";
 import {
@@ -22,6 +23,7 @@ import {
   numerosRechazados,
   prendasDeLaGuia,
   puedeConsultarGuia,
+  puedeDarseDeBaja,
   puedeReintentarGuia,
   textoEstadoGuia,
   type EstadoGuia,
@@ -31,9 +33,10 @@ import type { DatosParaHoja } from "@/lib/guias-remision-lecturas";
 
 // UNA guía de remisión (ADR-0745), vista desde la sede que envía (o un líder): la de un traslado o una sin traslado (ADR-0748). Sin guía (un
 // traslado que todavía no la tiene), ofrece emitirla; con guía, dice en qué va —qué respondió SUNAT, qué falta— y deja reenviarla, corregirla
-// o preguntarle a SUNAT cómo va. Nada de esto frena el traslado: la caja ya salió, la guía es el papel que viaja con ella.
+// o preguntarle a SUNAT cómo va. Una aceptada se puede anotar como dada de baja en SUNAT, y una dada de baja se reemplaza por otra con el
+// número siguiente (20261217224000). Nada de esto frena el traslado: la caja ya salió, la guía es el papel que viaja con ella.
 
-const TONO: Record<EstadoGuia, TonoChip> = { pendiente: "ambar", enviado: "pizarra", aceptado: "verde", rechazado: "rojo" };
+const TONO: Record<EstadoGuia, TonoChip> = { pendiente: "ambar", enviado: "pizarra", aceptado: "verde", rechazado: "rojo", anulado: "apagado" };
 
 export type TrasladoDeLaGuia = {
   id: string;
@@ -65,7 +68,7 @@ export function GuiaDelTraslado({
   errorDeLectura: string | null;
 }) {
   const refrescarYAvisar = useRefrescarYAvisar();
-  const [hoja, setHoja] = useState<"emitir" | "corregir" | null>(null);
+  const [hoja, setHoja] = useState<"emitir" | "corregir" | "baja" | null>(null);
   const [confirmando, setConfirmando] = useState<"enviar" | null>(null);
   const [trabajando, setTrabajando] = useState(false);
   const [preguntando, setPreguntando] = useState(false);
@@ -200,7 +203,10 @@ export function GuiaDelTraslado({
   const fechaGuia = fechaDelTraslado(guia) ?? "";
   const fechaVigente = fechaGuia >= hoy && fechaGuia <= fechaMaximaDeEntrega(hoy);
   const privado = guia.modalidad_transporte === "02";
+  // Un auto o una moto: la guía no lleva placa ni conductor (las de antes de 20261217224000 guardaban la placa igual).
+  const autoOMoto = privado && guia.vehiculo_m1_l;
   const sinSalir = guia.estado === "pendiente";
+  const dadaDeBaja = guia.estado === "anulado";
   const rechazadas = numerosRechazados(guia);
   return (
     <section className="space-y-5" aria-label={`Guía de remisión ${numeroDeGuia(guia)}`}>
@@ -217,6 +223,11 @@ export function GuiaDelTraslado({
             {`${(guia.motivo_rechazo ?? "SUNAT no dijo por qué.").replace(/[.\s]+$/, "")}. Corrígela: sale con el número siguiente.`}
           </Aviso>
         )}
+        {dadaDeBaja && (
+          <Aviso tono="info" titulo="Se dio de baja en SUNAT">
+            {`${guia.baja_motivo ?? "Sin motivo anotado"}${guia.baja_en ? `, el ${diaDicho(guia.baja_en)}` : ""}. Emite otra: sale con el número siguiente.`}
+          </Aviso>
+        )}
         {sinSalir && (
           <Aviso tono="atencion" titulo="Todavía no salió a SUNAT">
             {guia.ultimo_error ? `${guia.ultimo_error.replace(/[.\s]+$/, "")}.` : "Falta enviarla."}
@@ -226,8 +237,8 @@ export function GuiaDelTraslado({
         <Pares>
           {privado ? (
             <>
-              <ParDato rotulo="Viaja en">{`${guia.vehiculo_m1_l ? "Auto o moto" : "Vehículo"} ${guia.vehiculo?.placa ?? ""}`.trim()}</ParDato>
-              <ParDato rotulo="Maneja">{guia.conductor ? nombreDelConductor(guia.conductor) : "—"}</ParDato>
+              <ParDato rotulo="Viaja en">{autoOMoto ? "Auto o moto propio" : `Vehículo ${guia.vehiculo?.placa ?? ""}`.trim()}</ParDato>
+              {!autoOMoto && <ParDato rotulo="Maneja">{guia.conductor ? nombreDelConductor(guia.conductor) : "—"}</ParDato>}
               <ParDato rotulo="Sale el">{diaDicho(fechaGuia)}</ParDato>
             </>
           ) : (
@@ -239,7 +250,7 @@ export function GuiaDelTraslado({
           <ParDato rotulo="Peso">{`${Number(guia.peso_bruto_total)} kg`}</ParDato>
           <ParDato rotulo="Bultos">{guia.numero_bultos}</ParDato>
           {guia.entorno_transmision === "sandbox" && <ParDato rotulo="Ambiente" tono="ambar">De prueba (sin valor legal)</ParDato>}
-          {rechazadas.length > 0 && <ParDato rotulo="Reemplaza a">{`${rechazadas.join(", ")} (rechazada por SUNAT)`}</ParDato>}
+          {rechazadas.length > 0 && <ParDato rotulo="Reemplaza a">{rechazadas.join(", ")}</ParDato>}
         </Pares>
 
         <div className="flex flex-wrap gap-2" data-guia="guia-remision.acciones">
@@ -263,9 +274,15 @@ export function GuiaDelTraslado({
               Preguntar a SUNAT cómo va
             </Boton>
           )}
-          {puedeEmitir && contexto && puedeReintentarGuia(guia.estado) && guia.estado !== "enviado" && (
-            <Boton type="button" peso={guia.estado === "rechazado" ? "primario" : "fantasma"} onClick={() => setHoja("corregir")}>
-              {corrigeConOtroNumero(guia.estado) ? "Corregir y emitir de nuevo" : "Corregir y reenviar"}
+          {puedeEmitir && contexto && ((puedeReintentarGuia(guia.estado) && guia.estado !== "enviado") || dadaDeBaja) && (
+            <Boton type="button" peso={guia.estado === "rechazado" || dadaDeBaja ? "primario" : "fantasma"} onClick={() => setHoja("corregir")}>
+              {dadaDeBaja ? "Emitir otra guía" : corrigeConOtroNumero(guia.estado) ? "Corregir y emitir de nuevo" : "Corregir y reenviar"}
+            </Boton>
+          )}
+          {puedeEmitir && puedeDarseDeBaja(guia.estado) && (
+            // Lo que abre una confirmación que no se deshace va en la gota de letra roja (ADR-0358, «Lo peligroso»).
+            <Boton type="button" peso="peligro" aria-haspopup="dialog" onClick={() => setHoja("baja")} data-guia="guia-remision.dar-de-baja">
+              Dar de baja
             </Boton>
           )}
         </div>
@@ -323,6 +340,7 @@ export function GuiaDelTraslado({
             guiaId: guia.id,
             numero: numeroDeGuia(guia),
             modalidad: guia.modalidad_transporte ?? "01",
+            autoOMoto,
             transportistaRuc: guia.transportista_ruc,
             placa: guia.vehiculo?.placa ?? null,
             conductorDocumento: guia.conductor?.numero_documento ?? null,
@@ -334,9 +352,11 @@ export function GuiaDelTraslado({
             destinoId: guia.ubicacion_destino_id,
             lineas: guia.items.filter((i) => i.categoria_id).map((i) => ({ categoriaId: i.categoria_id ?? "", cantidad: i.cantidad })),
             rechazada: corrigeConOtroNumero(guia.estado),
+            dadaDeBaja,
           }}
         />
       )}
+      {hoja === "baja" && <HojaBajaGuia guiaId={guia.id} numero={numeroDeGuia(guia)} alCambiar={refrescarYAvisar} onClose={() => setHoja(null)} />}
     </section>
   );
 }

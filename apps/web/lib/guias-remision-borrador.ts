@@ -21,6 +21,8 @@ export type EntradaDelBorrador = {
   llegada: PuntoDelBorrador;
   transportista: { ruc: string; razon_social: string } | null;
   vehiculo: { placa: string; categoria_m1_l: boolean } | null;
+  /** Privado en un auto o una moto: no lleva vehículo ni conductor (20261217224000). */
+  autoOMoto?: boolean;
   conductor: Pick<ConductorDeGuia, "nombres" | "apellidos" | "numero_documento" | "licencia"> | null;
   /** Las líneas que se declaran. null: las del traslado, que la hoja no tiene a mano (la base las arma, una por prenda). */
   lineas: { codigo: string | null; descripcion: string; cantidad: number }[] | null;
@@ -74,10 +76,10 @@ function transporte(e: EntradaDelBorrador): FilaDelBorrador[] {
     ];
   }
   const filas: FilaDelBorrador[] = [{ rotulo: "Modalidad", valor: "Transporte privado" }];
-  if (!e.vehiculo) return [...filas, { rotulo: "Vehículo", valor: NADA }];
-  if (e.vehiculo.categoria_m1_l) {
+  if (e.autoOMoto || e.vehiculo?.categoria_m1_l) {
     return [...filas, { rotulo: "Vehículo", valor: "Auto o moto (categoría M1 o L)" }, { rotulo: "Placa y conductor", valor: "No van en un auto o una moto" }];
   }
+  if (!e.vehiculo) return [...filas, { rotulo: "Vehículo", valor: NADA }];
   return [
     ...filas,
     { rotulo: "Placa", valor: e.vehiculo.placa },

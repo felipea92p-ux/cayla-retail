@@ -367,6 +367,7 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/MovimientoCajaModal.tsx": PENDIENTE, // 6 controles
   "components/NuevaClientaModal.tsx": { estado: "aplicada", evidencia: ["components/NuevaClientaModal.tsx"] },
   "components/guia-remision/HojaEmitirGuia.tsx": { estado: "aplicada", evidencia: ["components/guia-remision/HojaEmitirGuia.tsx"] },
+  "components/guia-remision/HojaBajaGuia.tsx": { estado: "aplicada", evidencia: ["components/guia-remision/HojaBajaGuia.tsx"] },
   "components/recepcion-conteo/LlegoSinAviso.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/LlegoSinAviso.tsx"] },
   // Registrar proveedor desde Nueva orden (2026-10-21): el RUC y la razón social (un solo campo: la consulta los pinta juntos), o solo el nombre con
   // «No tiene RUC», y el WhatsApp si se escribió; la pregunta «¿no será uno que ya tienes?» sin contestar también bloquea. Sale de lo que la función

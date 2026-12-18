@@ -157,3 +157,28 @@ SUNAT). Felipe eligió: **«QR de SUNAT»**.
 - **Falta:** confirmar con la primera guía ACEPTADA de producción (T003-2) que la constancia que guarda Lucode trae ese texto. T003-1 fue rechazada
   y la constancia del sandbox es de prueba. Si no lo trae, el papel sale con el enlace de Lucode y lo dice.
 
+## Actualización 2026-12-17 (d): dar de baja, el auto o la moto sin datos, y la hoja y el papel sin espacio perdido
+
+Felipe, al usar la hoja nueva: «que se pueda anular la guía», «si es un auto privado no es necesario que salga para seleccionar los datos, está
+de más; debería poder elegirse qué tipo de transporte propio es», las tarjetas de «Quién la lleva» «ocupan demasiado espacio», «Listo: sigue
+revisar la guía» puede ir junto a la flecha, la guía impresa sale «sin márgenes casi» y su pantalla «ocupa demasiado espacio».
+
+- **Dar de baja** (`20261217224000`). La baja de una GRE se hace SOLO en SUNAT Operaciones en Línea, con la clave SOL (RS 255-2015, art. 8, texto
+  de la RS 000123-2022): cuando no se inició el traslado, o cuando cambió el destinatario antes de llegar. Lucode no tiene servicio para darla de
+  baja (su `/api/v3/voided` es de facturas y notas; `docs.apisunat.pe`, leído el 2026-12-17). El ERP la **anota**: «Dar de baja» en una guía
+  aceptada abre una hoja con los dos motivos de SUNAT, «Ya la di de baja en SUNAT» y quién lo anota (`registrar_baja_guia_remision`: la sede que
+  la envió o un líder, una sola vez). La guía queda «Dada de baja» (`estado = 'anulado'`, `baja_motivo`, `baja_en`, `baja_por`), una respuesta
+  tardía de Lucode no la devuelve atrás, su traslado vuelve a pedir guía (`fn_traslados_sin_guia`) y «Emitir otra guía» la reemplaza con el número
+  siguiente de la serie, como a una rechazada. La dada de baja queda en `rechazos` con `tipo: baja` y su hash, XML y constancia: fue un documento
+  válido.
+- **Cómo viaja, en tres**: empresa de transporte, **auto o moto propio** (sin placa ni conductor: no se piden, no se guardan, y la base ya no los
+  exige para un M1 o L; `reservar_guia_remision` recibe `p_auto_o_moto`) o **camioneta o camión** (placa y conductor, lado a lado). Un vehículo
+  nuevo se da de alta solo como de carga.
+- **La hoja**: tarjetas en una fila de 56 px con el ícono en un círculo (`TarjetasOpcion`), el nombre más corto que trae el padrón para una
+  empresa (`nombreCortoDeEmpresa`), y el pie en UNA fila: la flecha y lo que sigue a la izquierda, los botones a la derecha.
+- **El papel**: su propia página, `@page guia-remision`, con 20 mm arriba y a los lados (la de la boleta deja 12). En pantalla, la hoja A4 entera
+  achicada al alto de la pantalla, con «Al imprimir» (papel, márgenes, nombre del PDF) y los enlaces del contador al lado.
+
+Lo que no cambia: el ERP no manda nada a SUNAT para dar de baja; la baja la hace quien tiene la clave SOL.
+
+**Pegada en producción** el 2026-12-17 con el OK de Felipe, en sus dos partes; verificada por la huella de cada función y cada `check` contra la base local.
