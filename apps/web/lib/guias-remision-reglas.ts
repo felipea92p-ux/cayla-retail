@@ -14,7 +14,8 @@ import { diaLima } from "./fechas-lima";
 /** El día de emisión y la hora en Lima salen del momento en que se reservó, no del reloj del que reenvía. */
 const ZONA = "America/Lima";
 
-export type EstadoGuia = "pendiente" | "enviado" | "aceptado" | "rechazado";
+/** «anulado» es una guía aceptada que se dio de baja en SUNAT Operaciones en Línea y el ERP lo anotó (20261217224000). */
+export type EstadoGuia = "pendiente" | "enviado" | "aceptado" | "rechazado" | "anulado";
 
 export type PuntoDeGuia = { sede: string; ubigeo: string; direccion: string; codigo_establecimiento: string };
 
@@ -34,6 +35,34 @@ export type TransportistaDeGuia = {
 export type Modalidad = "01" | "02";
 
 export type VehiculoDeGuia = { placa: string };
+
+/**
+ * Cómo viaja la caja, como lo elige la persona (Felipe 2026-12-17: «debería poder elegirse qué tipo de transporte propio es»): con una empresa
+ * de transporte (01), en un auto o una moto propios (02, sin placa ni conductor: SUNAT los rechaza junto a la marca M1 o L, T003-1) o en una
+ * camioneta o un camión propios (02, con placa y conductor).
+ */
+export type Transporte = "publico" | "auto" | "carga";
+
+export const modalidadDeTransporte = (t: Transporte): Modalidad => (t === "publico" ? "01" : "02");
+
+/** El transporte de una guía guardada: privada y marcada M1 o L, auto o moto (también las de antes, que guardaban la placa). */
+export function transporteDeGuia(g: { modalidad: Modalidad; autoOMoto: boolean }): Transporte {
+  return g.modalidad === "01" ? "publico" : g.autoOMoto ? "auto" : "carga";
+}
+
+/**
+ * El nombre de una empresa en su tarjeta: el padrón la trae como «RAZÓN SOCIAL - NOMBRE COMERCIAL» y en una tarjeta cabe el más corto
+ * («EMPRESA DE TRANSPORTES MARAVILLAS DEL NORTE S.A.C. - MARAVILLAS DEL NORTE S.A.C.» → «MARAVILLAS DEL NORTE S.A.C.»). La guía y el borrador
+ * siguen diciendo la razón social entera.
+ */
+export function nombreCortoDeEmpresa(razonSocial: string): string {
+  const partes = razonSocial
+    .split(" - ")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (partes.length === 0) return razonSocial.trim();
+  return partes.reduce((corto, p) => (p.length < corto.length ? p : corto));
+}
 
 export type ConductorDeGuia = { tipo_documento: string; numero_documento: string; nombres: string; apellidos: string; licencia: string };
 
@@ -74,12 +103,18 @@ export type GuiaRemision = {
   ultimo_intento_en: string | null;
   ultimo_error: string | null;
   created_at: string;
-  /** Los números con que salió y SUNAT rechazó (20261217201000). Sin dato si la base todavía no tiene la columna. */
+  /** Los números con que salió y SUNAT rechazó (20261217201000), o que se dieron de baja (20261217224000). Sin dato si la base todavía no
+   *  tiene la columna. */
   rechazos?: RechazoDeGuia[] | null;
+  /** Dada de baja en SUNAT: por qué, cuándo y quién lo anotó (20261217224000). */
+  baja_motivo?: string | null;
+  baja_en?: string | null;
 };
 
-/** Un número que SUNAT rechazó: la corrección salió con otro (20261217201000). */
+/** Un número que SUNAT rechazó o que se dio de baja: la guía nueva salió con otro (20261217201000, 20261217224000). */
 export type RechazoDeGuia = {
+  /** Sin dato en las de antes de la baja: eran rechazos. */
+  tipo?: "rechazo" | "baja";
   serie: string;
   numero: number;
   fecha_emision: string | null;
@@ -93,15 +128,32 @@ export function numeroDeGuia(g: { serie: string; numero: number }): string {
   return `${g.serie}-${g.numero}`;
 }
 
-/** Los números con que esta guía salió y SUNAT rechazó («T003-1»), del más viejo al más nuevo. */
+/** Los números con que esta guía salió antes, del más viejo al más nuevo: «T003-1 (rechazada)», «T003-2 (dada de baja)». */
 export function numerosRechazados(g: Pick<GuiaRemision, "rechazos">): string[] {
-  return (g.rechazos ?? []).map(numeroDeGuia);
+  return (g.rechazos ?? []).map((r) => `${numeroDeGuia(r)} (${r.tipo === "baja" ? "dada de baja" : "rechazada"})`);
 }
 
-/** Una guía rechazada se corrige con el siguiente número de su serie: Lucode ya tiene el rechazado y no recibe otro igual (20261217201000). */
+/** Una guía rechazada o dada de baja se vuelve a emitir con el siguiente número de su serie: SUNAT ya conoce el anterior y Lucode no recibe
+ *  otro igual (20261217201000, 20261217224000). */
 export function corrigeConOtroNumero(estado: EstadoGuia): boolean {
-  return estado === "rechazado";
+  return estado === "rechazado" || estado === "anulado";
 }
+
+/** Los dos casos en que SUNAT deja dar de baja una guía (RS 255-2015, art. 8, texto de la RS 000123-2022): la clave que guarda la base y cómo se
+ *  dice. */
+export const MOTIVOS_DE_BAJA = [
+  { clave: "no_se_inicio", texto: "No se inició el traslado", linea: "La caja todavía no sale" },
+  { clave: "cambio_destinatario", texto: "Cambió el destinatario", linea: "Ya salió, pero va a otro lado" },
+] as const;
+export type MotivoDeBaja = (typeof MOTIVOS_DE_BAJA)[number]["clave"];
+
+/** Solo una guía que SUNAT aceptó se da de baja: lo demás no es un documento todavía. */
+export function puedeDarseDeBaja(estado: EstadoGuia): boolean {
+  return estado === "aceptado";
+}
+
+/** Donde se da de baja una guía: SUNAT Operaciones en Línea, con la clave SOL (no hay servicio para hacerlo desde el ERP). */
+export const URL_SUNAT_OPERACIONES_EN_LINEA = "https://e-menu.sunat.gob.pe/cl-ti-itmenu/MenuInternet.htm";
 
 /** Los únicos lugares de donde el servidor baja algo de una guía (su PDF, su XML, la constancia de SUNAT): Lucode, y el Lucode falso de esta
  *  máquina (solo en desarrollo). */
@@ -134,6 +186,8 @@ export function textoEstadoGuia(estado: EstadoGuia): string {
       return "Enviada, SUNAT aún no contesta";
     case "rechazado":
       return "Rechazada";
+    case "anulado":
+      return "Dada de baja";
     default:
       return "Falta enviarla a SUNAT";
   }
@@ -148,9 +202,9 @@ export function diaDicho(iso: string | null | undefined): string {
   return `${Number(m[3])} ${MESES[Number(m[2]) - 1] ?? ""}`.trim();
 }
 
-/** Una guía aceptada no se vuelve a enviar (el número ya es de SUNAT). Todo lo demás se puede intentar otra vez. */
+/** Una guía aceptada no se vuelve a enviar (el número ya es de SUNAT), ni una dada de baja. Todo lo demás se puede intentar otra vez. */
 export function puedeReintentarGuia(estado: EstadoGuia): boolean {
-  return estado !== "aceptado";
+  return estado !== "aceptado" && estado !== "anulado";
 }
 
 /** Para confirmar con SUNAT: lo que Lucode ya recibió y aún no dice «aceptada». */
@@ -205,6 +259,8 @@ export type EntradaDeEmision = {
   pesoKg: number;
   bultos: number;
   rucTransportista?: string;
+  /** Privado en un auto o una moto: la guía no lleva placa ni conductor (20261217224000). */
+  autoOMoto?: boolean;
   placa?: string;
   conductorDocumento?: string;
 };
@@ -248,10 +304,10 @@ export function errorDeNotaDeGuia(nota: string | null): string | null {
 
 export function errorDeEmisionDeGuia(e: EntradaDeEmision): string | null {
   const privado = e.modalidad === "02";
-  if (privado) {
+  if (privado && !e.autoOMoto) {
     if (!esPlacaValida(e.placa)) return "Elige el vehículo en que va la caja";
     if (!(e.conductorDocumento ?? "").trim()) return "Elige quién maneja";
-  } else if (!esRucValido(e.rucTransportista)) return "Elige la empresa que transporta la caja";
+  } else if (!privado && !esRucValido(e.rucTransportista)) return "Elige la empresa que transporta la caja";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fechaEntrega)) return privado ? "Indica cuándo sale la caja" : "Indica cuándo se entrega la caja al transportista";
   if (e.fechaEntrega < e.hoy)
     return privado ? "La fecha en que sale la caja no puede ser anterior a hoy" : "La fecha en que se entrega la caja al transportista no puede ser anterior a hoy";
@@ -272,14 +328,25 @@ export function errorDeEmisionDeGuia(e: EntradaDeEmision): string | null {
 export function datosQueNoSalieron(
   guia: Pick<GuiaRemision, "estado" | "transportista_ruc" | "fecha_entrega_transportista" | "peso_bruto_total" | "numero_bultos"> &
     Partial<Pick<GuiaRemision, "modalidad_transporte" | "fecha_inicio_traslado" | "vehiculo" | "conductor">>,
-  pedido: { modalidad?: Modalidad; transportistaRuc?: string; placa?: string; conductorDocumento?: string; fechaEntrega: string; pesoKg: number; bultos: number },
+  pedido: {
+    modalidad?: Modalidad;
+    transportistaRuc?: string;
+    autoOMoto?: boolean;
+    placa?: string;
+    conductorDocumento?: string;
+    fechaEntrega: string;
+    pesoKg: number;
+    bultos: number;
+  },
 ): { pesoKg: number; bultos: number } | null {
   if (guia.estado !== "enviado" && guia.estado !== "aceptado") return null;
   const privado = (pedido.modalidad ?? "01") === "02";
   const mismoTransporte =
     (guia.modalidad_transporte ?? "01") === (pedido.modalidad ?? "01") &&
     (privado
-      ? guia.vehiculo?.placa === normalizarPlaca(pedido.placa) && guia.conductor?.numero_documento === (pedido.conductorDocumento ?? "").trim().toUpperCase()
+      ? pedido.autoOMoto
+        ? !guia.vehiculo && !guia.conductor
+        : guia.vehiculo?.placa === normalizarPlaca(pedido.placa) && guia.conductor?.numero_documento === (pedido.conductorDocumento ?? "").trim().toUpperCase()
       : guia.transportista_ruc === pedido.transportistaRuc);
   const igual =
     mismoTransporte &&

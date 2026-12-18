@@ -58,8 +58,8 @@
       "Boton «Entendido»"
     ],
     "components/guia-remision/TarjetasOpcion.tsx": [
-      "button «→() => onValor(o.valor)»",
-      "button «{agregar.titulo}»"
+      "button «{o.completo}»",
+      "button «)»"
     ],
     "components/orden-pagina/PrecioDelTallerModal.tsx": [
       "CampoMonto «{guia.etiqueta(\"precio\", \"Precio por prenda\")}»",

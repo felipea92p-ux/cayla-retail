@@ -56,6 +56,7 @@ export default async function ImprimirGuiaDeRemisionPage({ params }: { params: P
       titulo={tituloDeImpresionDeGuia(guia)}
       sede={persona.ubicacionEtiqueta}
       volver={volver}
+      enlaces={{ xml: guia.xml_url, constancia: guia.cdr_url, pdfLucode: guia.pdf_url ? `/api/lucode/guia/pdf?id=${guia.id}` : null }}
     />
   );
 }

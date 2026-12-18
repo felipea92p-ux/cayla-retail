@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   corrigeConOtroNumero,
   datosDeGuiaParaLucode,
+  modalidadDeTransporte,
+  MOTIVOS_DE_BAJA,
+  nombreCortoDeEmpresa,
+  puedeDarseDeBaja,
+  transporteDeGuia,
   nombreDelPdfDeGuia,
   numerosRechazados,
   urlDeLucodePermitida,
@@ -329,13 +334,14 @@ describe("transporte privado (ADR-0748)", () => {
 });
 
 describe("una guía rechazada y su PDF (20261217201000)", () => {
-  it("solo la rechazada se corrige con otro número", () => {
+  it("la rechazada y la dada de baja salen con otro número", () => {
     expect(corrigeConOtroNumero("rechazado")).toBe(true);
+    expect(corrigeConOtroNumero("anulado")).toBe(true);
     for (const e of ["pendiente", "enviado", "aceptado"] as const) expect(corrigeConOtroNumero(e)).toBe(false);
   });
-  it("los números rechazados se dicen en orden", () => {
-    const r = (serie: string, numero: number, entorno: string) => ({ serie, numero, entorno, fecha_emision: null, motivo: null, rechazada_en: null });
-    expect(numerosRechazados({ rechazos: [r("T003", 1, "produccion"), r("T003", 3, "produccion")] })).toEqual(["T003-1", "T003-3"]);
+  it("los números de antes se dicen en orden, con lo que les pasó", () => {
+    const r = (serie: string, numero: number, entorno: string, tipo?: "rechazo" | "baja") => ({ tipo, serie, numero, entorno, fecha_emision: null, motivo: null, rechazada_en: null });
+    expect(numerosRechazados({ rechazos: [r("T003", 1, "produccion"), r("T003", 3, "produccion", "baja")] })).toEqual(["T003-1 (rechazada)", "T003-3 (dada de baja)"]);
     expect(numerosRechazados({ rechazos: null })).toEqual([]);
     expect(numerosRechazados({})).toEqual([]);
   });
@@ -355,5 +361,42 @@ describe("una guía rechazada y su PDF (20261217201000)", () => {
   });
   it("el archivo se llama con el número de la guía", () => {
     expect(nombreDelPdfDeGuia({ serie: "T003", numero: 2 })).toBe("Guia-de-remision-T003-2.pdf");
+  });
+});
+
+describe("dar de baja una guía (RS 255-2015, art. 8; 20261217224000)", () => {
+  it("solo se da de baja una aceptada", () => {
+    expect(puedeDarseDeBaja("aceptado")).toBe(true);
+    for (const e of ["pendiente", "enviado", "rechazado", "anulado"] as const) expect(puedeDarseDeBaja(e)).toBe(false);
+  });
+  it("una dada de baja no se reenvía y se dice como tal", () => {
+    expect(puedeReintentarGuia("anulado")).toBe(false);
+    expect(textoEstadoGuia("anulado")).toBe("Dada de baja");
+  });
+  it("los dos motivos son los de SUNAT, con la clave que guarda la base", () => {
+    expect(MOTIVOS_DE_BAJA.map((m) => m.clave)).toEqual(["no_se_inicio", "cambio_destinatario"]);
+  });
+});
+
+describe("cómo viaja la caja: empresa, auto o moto, camioneta (20261217224000)", () => {
+  const base = { fechaEntrega: "2026-12-17", hoy: "2026-12-17", pesoKg: 1, bultos: 1 };
+  it("en auto o moto no se pide vehículo ni conductor", () => {
+    expect(errorDeEmisionDeGuia({ ...base, modalidad: "02", autoOMoto: true })).toBeNull();
+    expect(errorDeEmisionDeGuia({ ...base, modalidad: "02" })).toBe("Elige el vehículo en que va la caja");
+    expect(errorDeEmisionDeGuia({ ...base, modalidad: "02", placa: "ABC123" })).toBe("Elige quién maneja");
+  });
+  it("con empresa de transporte, la marca del auto no la salva de elegir la empresa", () => {
+    expect(errorDeEmisionDeGuia({ ...base, modalidad: "01", autoOMoto: true })).toBe("Elige la empresa que transporta la caja");
+  });
+  it("el transporte va y vuelve de la modalidad", () => {
+    expect(["publico", "auto", "carga"].map((t) => modalidadDeTransporte(t as "publico"))).toEqual(["01", "02", "02"]);
+    expect(transporteDeGuia({ modalidad: "02", autoOMoto: true })).toBe("auto");
+    expect(transporteDeGuia({ modalidad: "02", autoOMoto: false })).toBe("carga");
+    expect(transporteDeGuia({ modalidad: "01", autoOMoto: true })).toBe("publico");
+  });
+  it("la tarjeta de una empresa lleva el nombre más corto que trae el padrón", () => {
+    expect(nombreCortoDeEmpresa("EMPRESA DE TRANSPORTES MARAVILLAS DEL NORTE S.A.C. - MARAVILLAS DEL NORTE S.A.C.")).toBe("MARAVILLAS DEL NORTE S.A.C.");
+    expect(nombreCortoDeEmpresa("AREQUIPA EXPRESO MARVISUR EIRL")).toBe("AREQUIPA EXPRESO MARVISUR EIRL");
+    expect(nombreCortoDeEmpresa("  ")).toBe("");
   });
 });

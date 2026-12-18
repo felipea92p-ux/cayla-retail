@@ -1,7 +1,7 @@
 # Diferencias — lo que la pantalla llama vs. lo que producción acepta
 
 > ⚠️ **ARCHIVO GENERADO.** Se reescribe con `pnpm datos:comparar --md`.
-> Comparadas 1174 llamadas `.rpc` de `apps/web` contra 2418 funciones del schema `retail` en producción: 727 con los parámetros leídos (se comparan uno por uno), 98 directas cuyos parámetros no se pudieron leer (solo se comprueba que la función exista), 349 con el nombre en un ternario o una variable.
+> Comparadas 1177 llamadas `.rpc` de `apps/web` contra 2418 funciones del schema `retail` en producción: 727 con los parámetros leídos (se comparan uno por uno), 100 directas cuyos parámetros no se pudieron leer (solo se comprueba que la función exista), 350 con el nombre en un ternario o una variable.
 > **Foto de producción: 2026-12-10 14:57 UTC.** Todo lo de este archivo es tan fresco como esa foto: una función
 > creada o cambiada DESPUÉS sale como «no existe», con parámetros de más o con un aviso de un parámetro que ya no existe, aunque en
 > producción ya esté bien. Antes de dar una pantalla por rota, confirmarlo en producción; para refrescar la foto,
@@ -15,7 +15,7 @@
 
 ---
 
-## Llamadas sin respaldo en la foto de producción — 1
+## Llamadas sin respaldo en la foto de producción — 3
 
 Cada entrada es una llamada que **la foto no respalda**: la función no aparece, o la app manda un parámetro que la foto no
 tiene. **No es lo mismo que «pantalla rota»**: una función creada o cambiada después de la foto sale aquí aunque en
@@ -33,6 +33,20 @@ migración define la función: se pegó en producción después de la foto, o to
 - **Dónde:** `apps/web/lib/propietarios.ts:10`
 - **Qué pasa:** la función `fn_propietarios` no está en la foto de producción (2026-12-10 14:57 UTC)
 - **Migración que la crea:** `supabase/migrations/20261213182000_propietario_y_anotar_por_otra_persona.sql` (se pegó después de la foto, o todavía no)
+- **Solo si producción sigue así,** esa pantalla fallaría siempre en las tiendas (no es intermitente): confírmalo con la consulta de arriba.
+
+### `registrar_cambio_tanda` — no está en la foto
+
+- **Dónde:** `apps/web/components/CambiosFlujo.tsx:664`
+- **Qué pasa:** la función `registrar_cambio_tanda` no está en la foto de producción (2026-12-10 14:57 UTC); sus parámetros no se pudieron leer
+- **Migración que la crea:** `supabase/migrations/20261215212000_cambio_tanda_parte2_funciones.sql` (se pegó después de la foto, o todavía no)
+- **Solo si producción sigue así,** esa pantalla fallaría siempre en las tiendas (no es intermitente): confírmalo con la consulta de arriba.
+
+### `previsualizar_documentos_tanda` — no está en la foto
+
+- **Dónde:** `apps/web/components/cambios-documentos/ComprobantesDelCambio.tsx:90`
+- **Qué pasa:** la función `previsualizar_documentos_tanda` no está en la foto de producción (2026-12-10 14:57 UTC); sus parámetros no se pudieron leer
+- **Migración que la crea:** `supabase/migrations/20261215212000_cambio_tanda_parte2_funciones.sql` (se pegó después de la foto, o todavía no)
 - **Solo si producción sigue así,** esa pantalla fallaría siempre en las tiendas (no es intermitente): confírmalo con la consulta de arriba.
 
 ## Sobrecargas — 0
@@ -90,9 +104,9 @@ Ninguna. Cada función tiene una sola firma en producción.
 - `buscar_separaciones` · `apps/web/lib/separaciones.ts:52` — no manda `p_texto`, `p_estados`, `p_desde`, `p_hasta` (normal si tienen valor por defecto)
 - `fn_totales_historial_ventas` · `apps/web/lib/ventas-historial.ts:266` — no manda `p_ids` (normal si tienen valor por defecto)
 
-## No analizadas — 810
+## No analizadas — 830
 
-Estas 810 entradas son **entradas, no llamadas** (un ternario da dos; una función mencionada da una aunque no haya llamada):
+Estas 830 entradas son **entradas, no llamadas** (un ternario da dos; una función mencionada da una aunque no haya llamada):
 arman sus parámetros fuera de la propia llamada, o la pantalla nombra la función sin un `.rpc("…")` directo (un ternario, un
 ayudante, una constante), o usan `.rpc` como valor (`.bind`, `const { rpc } = x`). No se pueden revisar leyendo el texto.
 **No están aprobadas: están sin revisar.** Una llamada directa o de un ternario a una función que la foto no tiene también está arriba,
@@ -106,7 +120,8 @@ foto ni ninguna migración del repo conocen.
 - `(alias de rpc)` · `apps/web/app/api/lucode/anular/route.ts:68` — `.rpc` se usa como valor (.rpc.bind(…)): la función que se llama por ahí no se ve
 - `(alias de rpc)` · `apps/web/app/api/lucode/anular/route.ts:138` — `.rpc` se usa como valor (.rpc.bind(…)): la función que se llama por ahí no se ve
 - `(alias de rpc)` · `apps/web/app/api/lucode/emitir/route.ts:41` — `.rpc` se usa como valor (.rpc.bind(…)): la función que se llama por ahí no se ve
-- `(alias de rpc)` · `apps/web/app/api/lucode/reintentar/route.ts:52` — `.rpc` se usa como valor (.rpc.bind(…)): la función que se llama por ahí no se ve
+- `(alias de rpc)` · `apps/web/app/api/lucode/guia/route.ts:54` — `.rpc` se usa como valor (.rpc.bind(…)): la función que se llama por ahí no se ve
+- `(alias de rpc)` · `apps/web/app/api/lucode/reintentar/route.ts:53` — `.rpc` se usa como valor (.rpc.bind(…)): la función que se llama por ahí no se ve
 - `(nombre calculado)` · `apps/web/app/api/productos/campana-reglas/route.ts:24` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `reactivar_categoria` · `apps/web/app/api/productos/categorias/route.ts:149` — el nombre va dentro de una expresión (un ternario…), no como un texto solo: no se leen sus parámetros
 - `desactivar_categoria` · `apps/web/app/api/productos/categorias/route.ts:149` — el nombre va dentro de una expresión (un ternario…), no como un texto solo: no se leen sus parámetros
@@ -117,8 +132,9 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/components/AnularPagoModal.tsx:38` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/BajarAlPisoForm.tsx:801` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/BajarEnManoModal.tsx:116` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `registrar_cambio_varias` · `apps/web/components/CambiosFlujo.tsx:483` — el objeto se arma con «...», no se puede leer entero
-- `registrar_cambio` · `apps/web/components/CambiosFlujo.tsx:484` — el objeto se arma con «...», no se puede leer entero
+- `registrar_cambio_tanda` · `apps/web/components/CambiosFlujo.tsx:664` — el objeto se arma con «...», no se puede leer entero
+- `registrar_cambio_varias` · `apps/web/components/CambiosFlujo.tsx:666` — el objeto se arma con «...», no se puede leer entero
+- `registrar_cambio` · `apps/web/components/CambiosFlujo.tsx:667` — el objeto se arma con «...», no se puede leer entero
 - `cerrar_linea_compra` · `apps/web/components/CerrarFaltanteModal.tsx:67` — el objeto se arma con «...», no se puede leer entero
 - `aprobar_devolucion` · `apps/web/components/DevolucionesFlujo.tsx:335` — el objeto se arma con «...», no se puede leer entero
 - `aprobar_devolucion` · `apps/web/components/DevolucionesPendientes.tsx:214` — el objeto se arma con «...», no se puede leer entero
@@ -147,9 +163,9 @@ foto ni ninguna migración del repo conocen.
 - `guardar_cuentas_proveedor` · `apps/web/components/ProveedorModal.tsx:333` — los parámetros no van escritos ahí mismo
 - `desactivar_proveedor` · `apps/web/components/ProveedoresPanel.tsx:262` — el nombre va dentro de una expresión (un ternario…), no como un texto solo: no se leen sus parámetros
 - `reactivar_proveedor` · `apps/web/components/ProveedoresPanel.tsx:262` — el nombre va dentro de una expresión (un ternario…), no como un texto solo: no se leen sus parámetros
-- `registrar_venta` · `apps/web/components/PuntoDeVenta.tsx:981` — los parámetros no van escritos ahí mismo
-- `(nombre calculado)` · `apps/web/components/PuntoDeVenta.tsx:1360` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `registrar_venta` · `apps/web/components/PuntoDeVenta.tsx:2274` — el objeto se arma con «...», no se puede leer entero
+- `registrar_venta` · `apps/web/components/PuntoDeVenta.tsx:996` — los parámetros no van escritos ahí mismo
+- `(nombre calculado)` · `apps/web/components/PuntoDeVenta.tsx:1372` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
+- `registrar_venta` · `apps/web/components/PuntoDeVenta.tsx:2282` — el objeto se arma con «...», no se puede leer entero
 - `reasignar_reparto_compra` · `apps/web/components/ReasignarReparto.tsx:148` — el objeto se arma con «...», no se puede leer entero
 - `recibir_envio` · `apps/web/components/RecepcionEnvio.tsx:747` — los parámetros no van escritos ahí mismo
 - `(nombre calculado)` · `apps/web/components/ReemplazarPapelModal.tsx:42` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -188,7 +204,8 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/components/barrido-piso/HojaLoEscaneado.tsx:92` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/barrido-piso/HojaResolver.tsx:106` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/barrido-piso/PorResolver.tsx:55` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `previsualizar_documentos_cambio` · `apps/web/components/cambios-documentos/ComprobantesDelCambio.tsx:86` — el objeto se arma con «...», no se puede leer entero
+- `previsualizar_documentos_tanda` · `apps/web/components/cambios-documentos/ComprobantesDelCambio.tsx:90` — el objeto se arma con «...», no se puede leer entero
+- `previsualizar_documentos_cambio` · `apps/web/components/cambios-documentos/ComprobantesDelCambio.tsx:96` — el objeto se arma con «...», no se puede leer entero
 - `programar_campana_diseno` · `apps/web/components/campanas-web/EditorCampana.tsx:228` — el nombre va dentro de una expresión (un ternario…), no como un texto solo: no se leen sus parámetros
 - `desprogramar_campana_diseno` · `apps/web/components/campanas-web/EditorCampana.tsx:228` — el nombre va dentro de una expresión (un ternario…), no como un texto solo: no se leen sus parámetros
 - `(nombre calculado)` · `apps/web/components/colaboradores/Propietarios.tsx:33` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -218,6 +235,7 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/components/finanzas/gastos/HojaCorregirGasto.tsx:67` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/finanzas/gastos/HojaNoEmiteGasto.tsx:45` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `registrar_gasto` · `apps/web/components/finanzas/gastos/HojaRegistrarGasto.tsx:266` — el objeto se arma con «...», no se puede leer entero
+- `(nombre calculado)` · `apps/web/components/guia-remision/HojaEmitirGuia.tsx:846` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/insumos-taller/AjustarLoteModal.tsx:39` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/insumos-taller/CorregirIngresoModal.tsx:94` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/components/insumos-taller/CorregirIngresoModal.tsx:107` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -386,6 +404,7 @@ foto ni ninguna migración del repo conocen.
 - `fn_gastos_igv_perdido` · `apps/web/lib/gastos.ts:104` — los parámetros no van escritos ahí mismo
 - `fn_gastos_no_emiten` · `apps/web/lib/gastos.ts:106` — los parámetros no van escritos ahí mismo
 - `fn_gastos_papeles_tardios` · `apps/web/lib/gastos.ts:108` — los parámetros no van escritos ahí mismo
+- `(alias de rpc)` · `apps/web/lib/guias-remision-lecturas.ts:15` — `.rpc` se usa como valor (.rpc.bind(…)): la función que se llama por ahí no se ve
 - `(nombre calculado)` · `apps/web/lib/igv-en-espera.ts:14` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/inicio.ts:228` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/inicio.ts:243` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -559,7 +578,7 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/lib/useColaOffline.ts:111` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/ventas-del-taller.ts:10` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `fn_productos_por_categoria` · `apps/web/app/(app)/productos/categorias/page.tsx:46` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
-- `fn_tomar_comprobantes_para_consultar` · `apps/web/app/api/lucode/reintentar/route.ts:56` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
+- `fn_tomar_comprobantes_para_consultar` · `apps/web/app/api/lucode/reintentar/route.ts:57` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `guardar_oferta_completa` · `apps/web/app/api/productos/campana-reglas/route.ts:83` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `guardar_oferta_y_ceder` · `apps/web/app/api/productos/campana-reglas/route.ts:115` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `guardar_oferta` · `apps/web/app/api/productos/campana-reglas/route.ts:117` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
@@ -593,6 +612,9 @@ foto ni ninguna migración del repo conocen.
 - `devolver_fondo` · `apps/web/components/fondos/AccionesFondos.tsx:359` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `pagar_deuda_fondo` · `apps/web/components/fondos/AccionesFondos.tsx:678` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `rendir_fondo` · `apps/web/components/fondos/RendirFondo.tsx:124` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
+- `registrar_transportista` · `apps/web/components/guia-remision/HojaEmitirGuia.tsx:878` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261216215000_transportistas_solo_un_lider_los_cambia.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `registrar_vehiculo` · `apps/web/components/guia-remision/HojaEmitirGuia.tsx:912` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261216225000_guia_de_remision_privada_y_sin_traslado.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `registrar_conductor` · `apps/web/components/guia-remision/HojaEmitirGuia.tsx:958` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261216225000_guia_de_remision_privada_y_sin_traslado.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
 - `anotar_plata_compras` · `apps/web/components/mi-plata/AnotarPlata.tsx:125` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `agregar_variantes_a_modelo` · `apps/web/components/orden-produccion/useAgregarVariantes.ts:15` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `registrar_gasto_viaje` · `apps/web/components/ordenes-compra/GastoDelViaje.tsx:118` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
@@ -694,6 +716,14 @@ foto ni ninguna migración del repo conocen.
 - `fn_gastos_viaje_ordenes` · `apps/web/lib/gastos-viaje-reglas.ts:15` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `fn_gastos_lista` · `apps/web/lib/gastos.ts:102` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `transferir` · `apps/web/lib/guias/reglas.ts:23` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20260917100700_movimientos_respetan_restriccion_sede.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `fn_guia_del_traslado` · `apps/web/lib/guias-remision-lecturas.ts:19` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261215200000_guia_de_remision_de_traslados.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `fn_transportistas_para_guia` · `apps/web/lib/guias-remision-lecturas.ts:37` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261215200000_guia_de_remision_de_traslados.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `fn_traslados_sin_guia` · `apps/web/lib/guias-remision-lecturas.ts:46` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261217224000_guia_auto_o_moto_y_baja.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `fn_guia_remision` · `apps/web/lib/guias-remision-lecturas.ts:53` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261216225000_guia_de_remision_privada_y_sin_traslado.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `fn_guias_remision` · `apps/web/lib/guias-remision-lecturas.ts:77` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261216225000_guia_de_remision_privada_y_sin_traslado.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `fn_vehiculos_para_guia` · `apps/web/lib/guias-remision-lecturas.ts:90` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261216225000_guia_de_remision_privada_y_sin_traslado.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `fn_conductores_para_guia` · `apps/web/lib/guias-remision-lecturas.ts:90` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261216225000_guia_de_remision_privada_y_sin_traslado.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `fn_sedes_para_guia` · `apps/web/lib/guias-remision-lecturas.ts:102` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261216225000_guia_de_remision_privada_y_sin_traslado.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
 - `fn_igv_en_espera` · `apps/web/lib/igv-en-espera-reglas.ts:13` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `corregir_ingreso_insumo` · `apps/web/lib/ingreso-insumo-reglas.ts:14` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `eliminar_ingreso_insumo` · `apps/web/lib/ingreso-insumo-reglas.ts:15` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
@@ -906,6 +936,10 @@ foto ni ninguna migración del repo conocen.
 - `guardar_tarifa_servicio` · `apps/web/lib/tarifas-servicios-reglas.ts:17` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `fn_tela_del_taller` · `apps/web/lib/tela-del-taller-reglas.ts:13` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `fn_tela_en_camino` · `apps/web/lib/tela-del-taller-reglas.ts:70` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
+- `registrar_baja_guia_remision` · `apps/web/lib/transmitir-guia.ts:283` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261217224000_guia_auto_o_moto_y_baja.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `reservar_guia_remision` · `apps/web/lib/transmitir-guia.ts:290` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261217224000_guia_auto_o_moto_y_baja.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `registrar_fallo_transmision_guia` · `apps/web/lib/transmitir-guia.ts:297` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261217224000_guia_auto_o_moto_y_baja.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
+- `actualizar_transmision_guia` · `apps/web/lib/transmitir-guia.ts:311` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20261217224000_guia_auto_o_moto_y_baja.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
 - `crear_producto_con_variantes` · `apps/web/lib/useColaProductos.ts:16` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `fn_ventas_del_taller` · `apps/web/lib/ventas-del-taller-reglas.ts:8` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `empresas_de_la_venta` · `apps/web/lib/ventas-historial.ts:124` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
