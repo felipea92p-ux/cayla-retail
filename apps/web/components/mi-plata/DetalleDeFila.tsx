@@ -20,7 +20,11 @@ export function DetalleDeFila({ m, onClose, volverA }: { m: MovimientoCompradora
   if (corrigiendo && m.compraId) return <HojaCorregirCompra papelId={m.compraId} onClose={onClose} volverA={volverA} />;
   if (corrigiendo && m.gastoId) return <HojaCorregirGasto gastoId={m.gastoId} onClose={onClose} volverA={volverA} />;
   const hora = horaDeMovimiento(m);
-  const filas: [string, string][] = [...(hora ? ([["Hora", hora]] as [string, string][]) : []), ["Detalle", m.detalle]];
+  const filas: [string, string][] = [
+    ...(m.delDia ? ([["Día de la compra", m.delDia]] as [string, string][]) : []),
+    ...(hora ? ([["Hora", hora]] as [string, string][]) : []),
+    ["Detalle", m.detalle],
+  ];
   return (
     <Modal titulo={m.titulo} onClose={onClose} variante="hoja" conCerrar alCerrarEnfocar={volverA}>
       <div className="space-y-3.5">

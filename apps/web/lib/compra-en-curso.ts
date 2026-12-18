@@ -16,6 +16,7 @@
 // dice. Tampoco la hoja de una prenda a medio escribir.
 
 import type { LineaCompra, PagoCompra, PasoCompra, TipoPapel } from "@/lib/compra-rapida-reglas";
+import type { FechaDelPapel } from "@/lib/fecha-del-papel-reglas";
 
 export type FotoDeCompra = {
   id: string;
@@ -28,6 +29,8 @@ export type FotoDeCompra = {
   monto: string;
   serie: string;
   numero: string;
+  /** El día de la compra elegido (`null` = hoy). Una foto de antes de preguntarlo no lo trae: es hoy. */
+  fecha?: FechaDelPapel;
   pago: PagoCompra;
   pagadoPropio: boolean;
   pagoParcial: boolean;
@@ -104,6 +107,7 @@ function fotoQueSirve(x: unknown): x is FotoDeCompra {
     texto(f.monto) &&
     texto(f.serie) &&
     texto(f.numero) &&
+    (f.fecha === undefined || f.fecha === null || texto(f.fecha)) &&
     pagoQueSirve(f.pago) &&
     typeof f.pagadoPropio === "boolean" &&
     typeof f.pagoParcial === "boolean" &&

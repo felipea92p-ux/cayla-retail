@@ -103,7 +103,8 @@ function Fila({ m, prefijo = [], conDetalle = false, enLista = false }: { m: Mov
     <Cara
       icono={ICONO_MOVIMIENTO[m.icono]}
       titulo={m.titulo}
-      detalle={enLista ? m.resumen : `${antes}${m.detalle}`}
+      // Las filas con prefijo ya dicen su fecha; la lista compacta de la ronda no, y la necesita si no es el día en que se anotó.
+      detalle={enLista ? `${m.delDia ? `Del ${m.delDia}, ` : ""}${m.resumen}` : `${antes}${m.detalle}`}
       hora={enLista ? horaDeMovimiento(m) : null}
       chips={chips}
       entra={m.entra}

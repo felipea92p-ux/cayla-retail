@@ -36,6 +36,9 @@ const MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", "20261213182
   "",
 );
 
+// El parche de 20261213182000 busca la `apuntar_bolsas` de nueve datos: antes se quita la fecha del papel (20261215000000).
+const REBOBINAR_BOLSAS = readFileSync(join(RAIZ, "scripts/pruebas/rebobinar_apuntar_bolsas.sql"), "utf8");
+
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin: el primer Propietario
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante
 const SANDRA = "22222222-2222-4222-8222-000000000005"; // líder que todavía no es Propietaria
@@ -43,6 +46,7 @@ const SANDRA = "22222222-2222-4222-8222-000000000005"; // líder que todavía no
 const PRELUDIO = `
 begin;
 set local search_path = retail, public, extensions;
+${REBOBINAR_BOLSAS}
 ${MIGRACION}
 ${MIGRACION}
 set local search_path = retail, public, extensions;

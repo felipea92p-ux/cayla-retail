@@ -31,6 +31,7 @@ const foto = (extra: Partial<FotoDeCompra> = {}): FotoDeCompra => ({
   monto: "",
   serie: "",
   numero: "",
+  fecha: null,
   pago: PAGO_DE_FABRICA,
   pagadoPropio: false,
   pagoParcial: false,
@@ -82,6 +83,14 @@ describe("compraRecuperada: al volver a «Compré ropa»", () => {
 
   it("si el proveedor ya no está en la lista, no se recupera", () => {
     expect(compraRecuperada(foto({ proveedorId: "otro" }), hoy)).toBeNull();
+  });
+
+  it("el día de compra elegido vuelve con la compra; una foto de antes de preguntarlo se recupera igual (es hoy)", () => {
+    expect(compraRecuperada(foto({ paso: "papel", fecha: "2026-11-28" }), hoy)?.foto.fecha).toBe("2026-11-28");
+    const vieja: Partial<FotoDeCompra> = foto();
+    delete vieja.fecha;
+    expect(compraRecuperada(vieja, hoy)?.foto.id).toBe("compra-1");
+    expect(compraRecuperada({ ...foto(), fecha: 20261128 }, hoy)).toBeNull();
   });
 
   it("una prenda cuya tienda o categoría ya no existe se saca y se cuenta, y se vuelve a «revisar» aunque estuviera en el papel", () => {

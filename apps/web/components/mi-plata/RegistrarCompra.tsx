@@ -39,6 +39,8 @@ import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { leerMontoPlata } from "@/lib/monto-plata-reglas";
 import { borrar, guardar as guardarEnElNavegador, leer } from "@/lib/almacen-local";
+import { DiaDelPapel } from "@/components/mi-plata/DiaDelPapel";
+import { PISTAS_DE_LA_FECHA, fechaDelPapelParaBase, type FechaDelPapel } from "@/lib/fecha-del-papel-reglas";
 import { claveDeCompraEnCurso, compraRecuperada, detalleDeRecuperada, fotoYaGuardada, queHacerConLaCompra, type FotoDeCompra } from "@/lib/compra-en-curso";
 import { soles } from "@/lib/compras-reglas";
 import type { ProveedorRegistrado } from "@/lib/proveedor-de-orden-reglas";
@@ -223,6 +225,8 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
   // La serie y el número que copia del papel al comprar (ADR-0574): Compras ya no los copia después, pasan solos a los libros.
   const [serie, setSerie] = useState("");
   const [numero, setNumero] = useState("");
+  // El día de la compra (`null` = hoy): con él quedan la compra y su pago.
+  const [fecha, setFecha] = useState<FechaDelPapel>(null);
   const [pago, setPago] = useState<PagoCompra>(PAGO_DE_FABRICA);
   // Lo pagado sigue a lo que dice el papel hasta que la persona lo cambia: así «Pagar ahora» de fábrica es todo.
   const [pagadoPropio, setPagadoPropio] = useState(false);
@@ -316,7 +320,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
   // Con el monto escondido, lo pagado es todo lo del papel: no hay nada que la guía pida ahí.
   const verParte = pagoParcial || pagadoPropio;
   const guia = useGuiaCampos(
-    camposPapel({ tipo, conFoto: archivo !== null, monto, pago: pagoAhora, serie, numero }, { esPersona, listo: responsable.listo, motivo: responsable.motivo }).filter(
+    camposPapel({ tipo, conFoto: archivo !== null, monto, pago: pagoAhora, serie, numero, fecha: { valor: fecha, hoy: hoyLima() } }, { esPersona, listo: responsable.listo, motivo: responsable.motivo }).filter(
       (c) => c.id !== "pagado" || verParte,
     ),
   );
@@ -372,6 +376,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
     setMonto(f.monto);
     setSerie(f.serie);
     setNumero(f.numero);
+    setFecha(f.fecha ?? null);
     setPago(f.pago);
     setPagadoPropio(f.pagadoPropio);
     setPagoParcial(f.pagoParcial);
@@ -411,13 +416,14 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
       monto,
       serie,
       numero,
+      fecha,
       pago,
       pagadoPropio,
       pagoParcial,
       teniaFoto: archivo !== null,
     };
     guardarEnElNavegador(claveFoto, foto, "pestana");
-  }, [claveFoto, yaEstaEnLaBase, id, proveedor, marcaElegida, porMarca, lineas, paso, tipo, monto, serie, numero, pago, pagadoPropio, pagoParcial, archivo]);
+  }, [claveFoto, yaEstaEnLaBase, id, proveedor, marcaElegida, porMarca, lineas, paso, tipo, monto, serie, numero, fecha, pago, pagadoPropio, pagoParcial, archivo]);
 
   async function elegirProveedor(p: ProveedorParaComprar, marca: { id: string; nombre: string } | null = null) {
     proveedorPedido.current = p.id;
@@ -617,6 +623,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
         p_lineas: lineasParaBase(conMarcasCreadas(lineas, creadas)),
         ...pagoParaBase(pagoAhora),
         ...serieYNumeroParaBase(tipo!, serie, numero),
+        ...fechaDelPapelParaBase(fecha, hoyLima()),
       },
       firma,
     );
@@ -635,6 +642,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
           tono: "atencion",
         });
       }
+      if (error.hint && PISTAS_DE_LA_FECHA.has(error.hint) && fecha !== null) guia.marcarError("fecha", error.message ?? "Revisa el día de la compra.");
       return setRechazo(
         esFalloDeRed(error)
           ? { titulo: "Se cortó la conexión", texto: "No sabemos si se guardó. Vuelve a tocar «Guardar»: si ya se guardó, no se repite.", tono: "atencion" }
@@ -660,6 +668,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
     setMonto("");
     setSerie("");
     setNumero("");
+    setFecha(null);
     setPago(PAGO_DE_FABRICA);
     setPagadoPropio(false);
     setPagoParcial(false);
@@ -1050,6 +1059,15 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
               />
             </CampoGuiado>
           )}
+          <DiaDelPapel
+            guia={guia}
+            fecha={fecha}
+            onFecha={(f) => {
+              setRechazo(null);
+              setFecha(f);
+            }}
+            disabled={guardando}
+          />
           {tipo !== null && tipo !== "sin_comprobante" && (
             <CampoGuiado id="foto" guia={guia} titulo="Foto del papel" ayuda="· opcional">
               <TarjetaFoto

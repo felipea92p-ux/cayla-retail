@@ -2,7 +2,7 @@
   "guia": "compras.mi-plata.bolsa",
   "ruta": "/compras/mi-plata/bolsa",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 25,
+  "total": 28,
   "controles": {
     "app/(app)/compras/mi-plata/bolsa/page.tsx": [
       "Volver «/compras/mi-plata»"
@@ -31,6 +31,11 @@
       "Desplegable «{fuera}»",
       "button «{c.nombre}»",
       "Desplegable «{fuera}» #2"
+    ],
+    "components/mi-plata/DiaDelPapel.tsx": [
+      "button «Cambiar el día»",
+      "CampoFecha «¿Qué día compraste?»",
+      "button «Compré hoy»"
     ],
     "components/mi-plata/PorOtra.tsx": [
       "Boton «Volver a»",

@@ -2647,6 +2647,11 @@ export const PRUEBAS = [
   // que viaja entre tiendas lo lleva, el Taller no; deshacer una compra lo devuelve; cinco mutantes; el relleno = el disparador; el margen
   // no se cambia ni se borra; nadie lo lee por fuera; la migración se pega dos veces, se deshace y las capas viejas pasan por ella. ROLLBACK.
   "pruebas:margen-sin-vender",
+
+  // La fecha del papel en «Mis compras» (20261215000000): por las dos puertas, el día en que compró; nunca de mañana, de hace más de un año, de un
+  // mes cerrado ni de antes del saldo inicial de su plata; el reintento con otra fecha dice que ya se guardó; el papel, la orden y el pago en los
+  // libros llevan esa fecha; una sola firma de cada función. La migración se pega dos veces. ROLLBACK.
+  "pruebas:mis-compras-fecha-del-papel",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

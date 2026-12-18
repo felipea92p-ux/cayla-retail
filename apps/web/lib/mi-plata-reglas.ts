@@ -810,6 +810,8 @@ export type MovimientoCompradora = {
   ronda: string | null;
   /** Solo en una compra: el papel (`compra_papeles.id`), para corregirla (ADR-0561). */
   compraId?: string;
+  /** Solo en una compra anotada otro día: el día en que compró, «dd/mm» (20261215000000). */
+  delDia?: string;
   /** Solo en un gasto de «otra cosa»: su identificador (`compra_gastos.id`), para corregirlo (ADR-0572). */
   gastoId?: string;
 };
@@ -885,6 +887,11 @@ export function movimientosDeLaCompradora(
       const d = detalleCompra(c, codigos);
       const porMarca = tituloDeCompra(marcas.get(c.id)) ?? tituloDeCompra([...new Set(c.bolsas.flatMap((b) => (b.marca ? [b.marca] : [])))]);
       const de = porMarca ? `${nombreSinSociedad(c.proveedor)} · ` : "";
+      // El día de la compra, solo si no es el día en que se anotó (20261215000000): la lista la agrupa por cuándo se anotó, y sin esto una
+      // compra de noviembre quedaba bajo «Hoy» sin rastro de su fecha.
+      const dia = c.fecha.slice(0, 10);
+      const anotadaEl = diaLima(c.creadoEn);
+      const deOtroDia = dia && anotadaEl && dia !== anotadaEl ? diaMes(dia) : null;
       return {
         clave: `compra-${c.id}`,
         compraId: c.id,
@@ -893,8 +900,13 @@ export function movimientosDeLaCompradora(
         titulo: porMarca ?? `Compra a ${c.proveedor}`,
         detalle: de + d.detalle,
         resumen: de + d.resumen,
+        ...(deOtroDia ? { delDia: deOtroDia } : {}),
         // El proveedor no se repite si es la misma palabra que la marca («Temu» y «temu»).
-        partes: porMarca && plano(nombreSinSociedad(c.proveedor)) !== plano(porMarca) ? [nombreSinSociedad(c.proveedor), ...d.partes] : d.partes,
+        partes: [
+          ...(porMarca && plano(nombreSinSociedad(c.proveedor)) !== plano(porMarca) ? [nombreSinSociedad(c.proveedor)] : []),
+          ...d.partes,
+          ...(deOtroDia ? [`Del ${deOtroDia}`] : []),
+        ],
         pagaCompras: d.pagaCompras,
         envio: d.envio,
         entra: false,
