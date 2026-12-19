@@ -33,7 +33,7 @@ import { FotoAmpliada } from "@/components/existencias/FotoAmpliada";
 import { accionesDeTalla, insigniaDeTalla, loQueFaltaEnElPiso, marcaDeColor, origenesDeTalla, pieDeTalla, fraseDelEstado, queTocaConLaTalla, resumenDeLugar, separarAcciones, subtituloColgarVarias, type ClaveAccionTalla } from "@/lib/existencias-panel-talla";
 import { ritmoDePrenda, textoDeRitmo, vendidasDeLaTalla } from "@/lib/existencias-colgar-primero";
 import { VENTANA_RITMO_RECIENTE_DIAS } from "@/lib/existencias-ritmo";
-import { estadoTalla, urlEtiquetas, type PrendaAgrupada } from "@/lib/existencias-prendas";
+import { estadoTalla, urlEtiquetas, type ConTallas, type PrendaAgrupada } from "@/lib/existencias-prendas";
 import { celdaTarjeta, tallasSinColgar } from "@/lib/existencias-tarjeta-compacta";
 import { hrefApartarDesdeTicket } from "@/lib/apartar-desde-ticket";
 import { nombreCortoSede } from "@/lib/stock-por-sede";
@@ -158,8 +158,8 @@ export function PanelTalla({
   hrefCatalogo,
   fotoDesde = null,
   onAjustarCompleto,
-  onVerApartadas,
-  onVerDanadas,
+  verApartadasDe,
+  verDanadasDe,
   puedeResolverDanadas = false,
   onArreglarDanada,
   onCerrar,
@@ -207,8 +207,10 @@ export function PanelTalla({
   fotoDesde?: HTMLElement | null;
   /** La ventana completa de Ajustar (una talla que faltó en un conteo se enlaza ahí). */
   onAjustarCompleto: (f: FilaExistencias) => void;
-  onVerApartadas?: () => void;
-  onVerDanadas?: () => void;
+  /** Abre los apartados (o las dañadas) de lo que se mira: el color de ahora o, en «Todas», el modelo. Sin nada que mostrar, `undefined`: la
+   *  casilla no se toca. */
+  verApartadasDe?: (mirando: ConTallas) => (() => void) | undefined;
+  verDanadasDe?: (mirando: ConTallas) => (() => void) | undefined;
   puedeResolverDanadas?: boolean;
   /** ADR-0640: «Volvió arreglada» de una talla con dañadas: abre Dañadas con su «Se arregló» listo. Sin esto, la fila no se ofrece. */
   onArreglarDanada?: (varianteId: string) => void;
@@ -1057,8 +1059,8 @@ export function PanelTalla({
                           <div className={casillasDeLaFila(separa)}>
                             {casilla(separa ? (fila.pisoDisponible ?? 0) : fila.disponible, separa ? "En piso" : "disponibles", IconoPercha, separa && insignia.tono === "ambar" ? "falta" : undefined, separa ? () => irATodas("piso") : undefined, "ver todas las tallas y colores en el piso", antesDeEsta ? (separa ? antesDeEsta.piso : antesDeEsta.disponible) : undefined)}
                             {separa && casilla(fila.almacenDisponible ?? 0, "En almacén", Archive, undefined, () => irATodas("almacen"), "ver todas las tallas y colores en el almacén", antesDeEsta?.almacen)}
-                            {casilla(fila.apartado, fila.apartado === 1 ? "apartada" : "apartadas", ShoppingBag, "apartada", fila.apartado > 0 ? onVerApartadas : undefined)}
-                            {casilla(fila.danado ?? 0, (fila.danado ?? 0) === 1 ? "dañada" : "dañadas", Bandage, "danada", (fila.danado ?? 0) > 0 ? onVerDanadas : undefined, puedeResolverDanadas ? "decidir qué hacer" : "ver cuáles")}
+                            {casilla(fila.apartado, fila.apartado === 1 ? "apartada" : "apartadas", ShoppingBag, "apartada", fila.apartado > 0 ? verApartadasDe?.(prenda) : undefined)}
+                            {casilla(fila.danado ?? 0, (fila.danado ?? 0) === 1 ? "dañada" : "dañadas", Bandage, "danada", (fila.danado ?? 0) > 0 ? verDanadasDe?.(prenda) : undefined, puedeResolverDanadas ? "decidir qué hacer" : "ver cuáles")}
                           </div>
                           {/* En camino y otras sedes: cada dato con su rótulo arriba y su valor abajo; en el celular, en una línea. Los rótulos dicen hacia dónde y de
                               qué talla (/formidable 2026-11-24: «En camino» no decía si llega o sale, ni «Taller 14» si era de esta talla). */}
@@ -1202,7 +1204,7 @@ export function PanelTalla({
                             sumaModelo.danado > 0 ? `${sumaModelo.danado === 1 ? "dañada" : "dañadas"} en ${dondeEstanLasDanadas(colores)}` : "dañadas",
                             Bandage,
                             "danada",
-                            sumaModelo.danado > 0 ? onVerDanadas : undefined,
+                            sumaModelo.danado > 0 ? verDanadasDe?.({ tallas: tallasModelo }) : undefined,
                             puedeResolverDanadas ? "decidir qué hacer" : "ver cuáles"
                           )}
                         </div>

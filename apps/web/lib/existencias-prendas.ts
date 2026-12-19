@@ -277,7 +277,21 @@ export function tallasPorPrenda(filas: readonly Pick<FilaPrenda, "productoId" | 
 
 /** De una lista de la sede (apartados, dañadas en cuarentena…), solo lo que es de ESTA prenda, por sus tallas. Es lo que abre
  *  cada cifra del cajón: tocar «Dañada 1» muestra esa prenda, no la cola entera de la sede. */
-export function deLaPrenda<T extends { varianteId: string }>(items: readonly T[], prenda: { tallas: readonly Pick<FilaPrenda, "varianteId">[] }): T[] {
+export function deLaPrenda<T extends { varianteId: string }>(items: readonly T[], prenda: ConTallas): T[] {
   const ids = new Set(prenda.tallas.map((t) => t.varianteId));
   return items.filter((i) => ids.has(i.varianteId));
+}
+
+/** Lo que se está mirando en el modal de la prenda: un color con sus tallas o, en «Todas», el modelo entero. */
+export type ConTallas = { tallas: readonly Pick<FilaPrenda, "varianteId">[] };
+
+/**
+ * Lo que abre «Volvió arreglada» de una talla (ADR-0640): su dañada más antigua y el color AL QUE PERTENECE esa talla, para mostrar solo lo
+ * suyo. El color sale de la talla tocada y nunca del que abrió el modal: adentro se cambia de color, y con el de antes la lista
+ * quedaba vacía y la ventana se cerraba sola, sin decir nada (Trujillo, 2026-12-19). `null`: esa talla no tiene dañadas.
+ */
+export function arregloDeLaTalla<T extends { varianteId: string }, P extends ConTallas>(danadas: readonly T[], colores: readonly P[], varianteId: string): { danada: T; prenda: P } | null {
+  const danada = danadas.find((d) => d.varianteId === varianteId);
+  const prenda = colores.find((c) => c.tallas.some((t) => t.varianteId === varianteId));
+  return danada && prenda ? { danada, prenda } : null;
 }
