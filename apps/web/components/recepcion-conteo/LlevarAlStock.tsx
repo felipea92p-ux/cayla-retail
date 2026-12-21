@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Maximize2, PackageCheck, Shirt, Tag } from "lucide-react";
 import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
@@ -14,6 +14,8 @@ import { BotonImprimir } from "@/components/ui/BotonImprimir";
 import { Chip } from "@/components/ui/Chip";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/useImpresionBrother";
+import { pedirAlAlmacen, usePedidoAlAlmacen } from "@/components/impresion/colaDelAlmacen";
+import { useSedeActiva } from "@/components/SedeActiva";
 import { Boton, BotonEnlace, CampoTexto } from "@/components/ui/campos";
 import { Modal } from "@/components/ui/Modal";
 import { Punto } from "@/components/alta-producto/Punto";
@@ -39,6 +41,7 @@ import { argsLlevarAlStock, textoDeImprimirTanda, urlBajarDeLaTanda, urlEtiqueta
 import { AVISO_ETIQUETAS, MAXIMO_DETALLE, costoQueSeSolto, motivoParaLaBase, OPCIONES_DE_CORRECCION, subtituloDeCorregir, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
 import { expandir } from "@/lib/etiqueta-precio-reglas";
 import { useEtiquetasDeLaTanda } from "@/lib/useEtiquetasDeLaTanda";
+import { caraDelPedido, imprimirEnElAlmacen, unidadesDeLaHoja } from "@/lib/etiquetas-en-el-almacen";
 import type { ControlResponsable } from "@/lib/useResponsable";
 
 // «Llevar al stock ahora» (ADR-0393, act. 2026-11-03; Felipe: «debe quedar absolutamente perfecto»): un modelo sale a la venta sin cerrar el envío. Sale lo repartido;
@@ -611,8 +614,31 @@ export function SalidaHecha({
   }, []);
   const listas = tanda.estado === "listo" && sabeComoImprimir;
   const hayQueImprimir = hoja.length > 0;
+  // Desde el celular, la tanda va a la Brother del almacén (2026-12-21, `lib/etiquetas-en-el-almacen.ts`): se pide a la cola y la hoja se
+  // cierra cuando la tanda ya está en ella; si no se pudo mandar, se queda con «Reintentar».
+  const enElAlmacen = useSyncExternalStore(imprimirEnElAlmacen.suscribir, imprimirEnElAlmacen.leer, imprimirEnElAlmacen.leerEnServidor) === "si";
+  const sede = useSedeActiva();
+  const [pedidoAlAlmacen, setPedidoAlAlmacen] = useState<string | null>(null);
+  const { estado: enCola, reintentar } = usePedidoAlAlmacen(pedidoAlAlmacen);
   useEffect(() => {
-    if (!pedida || !listas || !hayQueImprimir || enVuelo.current) return;
+    if (!enElAlmacen || !pedida || !listas || !hayQueImprimir || enVuelo.current || !sede?.ubicacionId) return;
+    enVuelo.current = true;
+    setPedidoAlAlmacen(pedirAlAlmacen({ tipo: "etiquetas", ubicacionId: sede.ubicacionId, unidades: unidadesDeLaHoja(hoja), total: hoja.length, sinDescuento: false, conRotulo: false }));
+  }, [enElAlmacen, pedida, listas, hayQueImprimir, hoja, sede?.ubicacionId]);
+  useEffect(() => {
+    if (!enCola || !abierta.current) return;
+    if (enCola.fase === "en-cola") {
+      // Las etiquetas ya están en la cola: lo demás lo dice el aviso «impresas en el almacén» cuando salgan, esté donde esté la persona.
+      avisar.exito(caraDelPedido("en-cola", enCola.total).texto);
+      onCerrar(true);
+    } else if (enCola.fase === "error") {
+      enVuelo.current = false;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- la pedida terminó en error: el botón vuelve a esperar a la persona
+      setPedida(false);
+    }
+  }, [enCola, onCerrar]);
+  useEffect(() => {
+    if (enElAlmacen || !pedida || !listas || !hayQueImprimir || enVuelo.current) return;
     enVuelo.current = true;
     void imprimirYSaber().then((fin) => {
       enVuelo.current = false;
@@ -629,7 +655,7 @@ export function SalidaHecha({
       }
       onCerrar(fin === "dialogo");
     });
-  }, [pedida, listas, hayQueImprimir, imprimirYSaber, hoja.length, nombre, onCerrar, onReabrir]);
+  }, [enElAlmacen, pedida, listas, hayQueImprimir, imprimirYSaber, hoja.length, nombre, onCerrar, onReabrir]);
   const imprimiendo = pedida && tanda.estado !== "fallo" && !(tanda.estado === "listo" && !hayQueImprimir);
   const sinCodigo = tanda.datos?.sinCodigo.length ?? 0;
 
@@ -640,7 +666,8 @@ export function SalidaHecha({
       subtitulo={resultado.unidades === 1 ? "Está en el almacén: se vende cuando la bajes al piso. El envío sigue abierto." : "Están en el almacén: se venden cuando las bajes al piso. El envío sigue abierto."}
       tamano="angosta" bloqueado={enviando} onClose={() => onCerrar()} conCerrar>
       <div className="grid gap-2">
-        {avisoMac && <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />}
+        {avisoMac && !enElAlmacen && <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />}
+        {enCola?.fase === "error" && <Aviso tono="error" chico titulo="No se pudo mandar al almacén" />}
         {tanda.estado === "fallo" && (
           <Aviso
             tono="error"
@@ -669,9 +696,10 @@ export function SalidaHecha({
           peso="primario"
           cargando={imprimiendo}
           disabled={tanda.estado === "fallo" || (tanda.estado === "listo" && !hayQueImprimir)}
-          onClick={() => setPedida(true)}
+          // Si la tanda no llegó al almacén, se reintenta la MISMA (su token): si la primera sí entró a la cola, no sale dos veces.
+          onClick={() => (enElAlmacen && enCola?.fase === "error" ? reintentar() : setPedida(true))}
         >
-          {textoDeImprimirTanda(resultado.unidades, tanda.datos ? hoja.length : null)}
+          {textoDeImprimirTanda(resultado.unidades, tanda.datos ? hoja.length : null, enElAlmacen)}
         </BotonImprimir>
         {veExistencias && (
           <BotonEnlace href={urlBajarDeLaTanda(resultado.lineas, envioId)} peso="fantasma">

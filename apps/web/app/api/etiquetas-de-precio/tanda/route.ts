@@ -14,14 +14,16 @@ import { hoyLima } from "@/lib/fechas-lima";
 // SE DEGRADA: si la base no responde, 500 con un mensaje: la hoja lo dice, ofrece reintentar y deja el enlace a la pantalla de Etiquetas.
 //
 // Es un GET a /api: no abre el loader global (`clasificarPeticion`). Se pide al abrirse la hoja, para que imprimir sea un solo toque.
+// También la pide la estación de etiquetas del almacén (2026-12-21) para imprimir lo que el celular mandó a la cola: por eso trae los
+// `modelos` (el rótulo de cada uno), para la tanda que se pidió «con rótulo».
 export async function GET(request: Request) {
   const persona = await requirePersonaActualV2();
   const unidades = unidadesDeParam(new URL(request.url).searchParams.get("unidades") ?? undefined);
   const hoy = hoyLima();
-  if (unidades.size === 0) return Response.json({ etiquetas: [], sinCodigo: [], impreso: fechaEtiqueta(hoy) });
+  if (unidades.size === 0) return Response.json({ etiquetas: [], sinCodigo: [], modelos: [], impreso: fechaEtiqueta(hoy) });
   try {
-    const { etiquetas, sinCodigo } = await getEtiquetasDePrecio({ tipo: "variantes", ids: [...unidades.keys()], ubicacionId: persona.ubicacionId, unidades }, hoy);
-    return Response.json({ etiquetas, sinCodigo, impreso: fechaEtiqueta(hoy) });
+    const { etiquetas, sinCodigo, modelos } = await getEtiquetasDePrecio({ tipo: "variantes", ids: [...unidades.keys()], ubicacionId: persona.ubicacionId, unidades }, hoy);
+    return Response.json({ etiquetas, sinCodigo, modelos: modelos ?? [], impreso: fechaEtiqueta(hoy) });
   } catch (e) {
     unstable_rethrow(e);
     console.error("No se pudieron leer las etiquetas de la tanda", e);

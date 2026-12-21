@@ -110,6 +110,19 @@ marcado por defecto e imprimir de manera automática»). Lo que alguien apagó a
   vuelve a encender ahí), o la Mac no tiene el ayudante con la ticketera (la estación solo trabaja donde se imprime sin cuadro).
 - Necesita la migración `20261116204000_cola_de_impresion.sql` en producción.
 
+## Etiquetas y rótulos desde el celular: salen en el almacén (ADR-0670, act. 2026-12-21)
+
+El celular no imprime en la Brother (su Bluetooth es solo de las apps de Brother). En el celular, Etiquetas de precio, la hoja «Ya están
+en el stock» de Recibir y Rótulos dicen **«Imprimir N en el almacén»**: la tanda va a la cola de la sede y la computadora del almacén la
+imprime sola. El celular dice «N en la cola del almacén» → «N impresas en el almacén».
+
+- **En la computadora del almacén (Windows):** el Chrome de siempre con `--kiosk-printing` y calibrado con la Brother (arriba). Abrir el
+  ERP **una vez** con `/etiquetas-de-precio?ventana=etiquetas`. Desde ahí, abajo al centro aparece «Imprime las etiquetas del piso» (o
+  cuántas tandas faltan). Esa computadora no se suspende.
+- **En una Mac con la Brother:** el ayudante (ADR-0304); no hay que marcar nada.
+- Si el almacén estuvo apagado, al volver imprime lo pedido en las últimas 24 horas, en orden.
+- Necesita la migración `20261221215000_cola_de_etiquetas.sql` en producción.
+
 ## Cosas a saber
 
 - Sale el cuadro de impresión: esa ventana no se abrió con el acceso «CAYLA …» (había otra ventana de ese perfil

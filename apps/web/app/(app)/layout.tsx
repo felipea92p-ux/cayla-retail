@@ -13,6 +13,7 @@ import { ContextoDeErrores } from "@/components/ContextoDeErrores";
 import { SinConexion } from "@/components/SinConexion";
 import { VersionNueva } from "@/components/VersionNueva";
 import { EstacionDeImpresion } from "@/components/impresion/EstacionDeImpresion";
+import { EstacionDeEtiquetas } from "@/components/impresion/EstacionDeEtiquetas";
 import { CronometroDelClic } from "@/components/CronometroDelClic";
 import { RecordatorioCierreCaja } from "@/components/RecordatorioCierreCaja";
 import { EsperaAlVelo } from "@/components/login/EntradaColibri";
@@ -110,6 +111,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <RefrescoTrasCorte />
         {/* La estación de la caja: en «CAYLA Caja», imprime las boletas que se venden en el piso (migración 20261116204000). */}
         <EstacionDeImpresion />
+        {/* La estación de etiquetas: donde la Brother imprime sin cuadro, saca las tandas que el celular pidió al almacén (migración 20261221215000). */}
+        <EstacionDeEtiquetas />
         {/* «Es hora de cerrar caja» (ADR-0305): desde la hora de cierre de la tienda hasta que la caja se cierra, en toda pantalla. */}
         {recibeRecordatorio && <RecordatorioCierreCaja inicial={recordatorioCierre} />}
       </SedeActivaProveedor>
