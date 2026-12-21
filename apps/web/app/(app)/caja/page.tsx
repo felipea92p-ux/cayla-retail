@@ -1,7 +1,7 @@
 import { puede, requirePersonaActualV2, veModulo, type PersonaActualV2 } from "@/lib/persona-actual";
 import { tickets, vendidoHasta } from "@/lib/caja-comparativa-reglas";
 import { getCajaAbierta, getTableroCaja, getMovimientosCaja, getHistorialCierres, getPagosDelDia, diaAnterior } from "@/lib/caja";
-import { getContextoTableroCaja } from "@/lib/caja-tablero";
+import { getContextoTableroCaja, leerPosventaDeCaja } from "@/lib/caja-tablero";
 import { getCategoriasGasto, getContextoGastos, getGastosDeCaja, getProveedoresParaGasto } from "@/lib/gastos";
 import { DIAS_FRECUENCIA, ordenarPorFrecuencia } from "@/lib/gasto-rapido-reglas";
 import { diaYHoraLima } from "@/lib/fechas-lima";
@@ -100,9 +100,11 @@ async function CajaConDatos({
   // `fn_puede_registrar_gasto`.
   const gastoDesdeCaja = registraGastos || puedeCerrar;
   const hoy = hoyLima();
-  const [{ resumen, series, esperado }, movimientos, ubicaciones, historial, resVentasHoy, parametros, datosGasto, pagosHoy, pagosAyer, empresasAqui, vendidoPorCaja] = await Promise.all([
+  const [{ resumen, series, esperado }, movimientos, posventa, ubicaciones, historial, resVentasHoy, parametros, datosGasto, pagosHoy, pagosAyer, empresasAqui, vendidoPorCaja] = await Promise.all([
     getTableroCaja(caja.id),
     getMovimientosCaja(caja.id),
+    // Cambios y devoluciones de esta caja: van en «Movimientos del turno» (mueven el cajón) y en su tarjeta, con una sola lectura.
+    leerPosventaDeCaja(caja.id),
     getUbicaciones(),
     getHistorialCierres(),
     supabase.rpc("fn_ventas_del_dia", { p_ubicacion_id: caja.ubicacionId }),
@@ -153,6 +155,7 @@ async function CajaConDatos({
     hoy,
     movimientos: movimientos.map((m) => ({ id: m.id, hora: diaYHoraLima(m.creadoEn).hora })),
     comprobantesPorEnviar,
+    posventa,
     permisos: {
       apartados: veModulo(persona, "apartados"),
       gastos: gastoDesdeCaja,
@@ -181,6 +184,7 @@ async function CajaConDatos({
       caja={caja}
       resumen={resumen}
       movimientos={movimientos}
+      posventa={posventa}
       series={series}
       ventasHoy={ventasHoy}
       metaVentaDiaria={metaVentaDiaria}

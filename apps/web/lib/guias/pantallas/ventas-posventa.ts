@@ -501,14 +501,14 @@ export const GUIA_CAJA: Guia = {
       ancla: "caja.movimientos",
       opcional: true,
       titulo: "Movimientos del turno",
-      texto: "Cada venta y cada entrada o salida del cajón, la más reciente arriba, con quién la hizo. Toca cualquier fila para ver su detalle: una venta abre lo que se vendió y cómo se pagó, y un gasto o un retiro, qué fue y quién lo registró.",
+      texto: "Cada venta, cada entrada o salida del cajón y cada cambio o devolución, la más reciente arriba, con quién la hizo. Toca cualquier fila para ver su detalle: una venta abre lo que se vendió y cómo se pagó; un gasto o un retiro, qué fue y quién lo registró; un cambio o una devolución, la venta de la que salió la prenda.",
     },
     {
       id: "movimientos-filtro",
       ancla: "caja.movimientos-filtro",
       opcional: true,
       titulo: "Filtrar los movimientos",
-      texto: "«Ventas» deja solo las ventas; «Mueve el cajón», lo que entró o salió del efectivo. En «Pago» te quedas con un solo medio de pago.",
+      texto: "En «Ver» eliges un solo tipo (ventas, gastos, entradas, salidas, devoluciones o cambios), cada uno con cuántos hubo; «Mueve el cajón» junta todo lo que entró o salió del efectivo, para cuadrar. En «Pago» te quedas con un solo medio de pago.",
     },
     {
       id: "cobros-por-medio",

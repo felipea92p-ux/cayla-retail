@@ -38,8 +38,8 @@ import { claveLocal, leer } from "@/lib/almacen-local";
 import type { VentaEncolada } from "@/lib/ventas-offline";
 import { duracionAbierta, formatoDuracion, metodosDe, minutosDeHora, ritmoDelDia, textoMetodosDeVenta, turnoLargo, type MetodoRitmo } from "@/lib/caja-panel-reglas";
 import { filaDeMovimiento } from "@/lib/caja-movimiento-reglas";
-import { elegirMetodo, elegirVista, FILTRO_MOV_INICIAL, metodosDelTurno, pasaFiltroMov, piezasDelCajon, type FiltroMov, type ModoCierres } from "@/lib/caja-tablero-reglas";
-import type { ContextoTableroCaja } from "@/lib/caja-tablero";
+import { claseDeManual, elegirMetodo, elegirVista, esFiltroMovimientos, FILTRO_MOV_INICIAL, metodosDelTurno, opcionesDeVista, pasaFiltroMov, piezasDelCajon, tituloPosventa, type FiltroMov, type ModoCierres } from "@/lib/caja-tablero-reglas";
+import type { ContextoTableroCaja, PosventaDeCaja } from "@/lib/caja-tablero";
 import type { CategoriaGasto, UbicacionGastos } from "@/lib/gastos-reglas";
 import type { ConceptoOrdenado } from "@/lib/gasto-rapido-reglas";
 import { diaYHoraLima } from "@/lib/fechas-lima";
@@ -48,6 +48,7 @@ import { hoyLima } from "@/lib/fechas-lima";
 import { Boton } from "@/components/ui/campos";
 import { DesplegablePildora } from "@/components/ui/FiltrosPildora";
 import { Vacio } from "@/components/ui/Vacio";
+import { Aviso } from "@/components/ui/Aviso";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { EnlaceVer } from "@/components/ui/EnlaceVer";
 import { RepartoEmpresas } from "@/components/RepartoEmpresas";
@@ -99,6 +100,7 @@ export function CajaAbiertaPanel({
   caja,
   resumen,
   movimientos,
+  posventa = [],
   series,
   ventasHoy,
   metaVentaDiaria,
@@ -122,6 +124,8 @@ export function CajaAbiertaPanel({
   caja: CajaAbierta;
   resumen: ResumenCaja;
   movimientos: MovimientoCaja[];
+  /** Los cambios y devoluciones que pasaron por esta caja (`leerPosventaDeCaja`); `null` si la base no los pudo leer. */
+  posventa?: PosventaDeCaja[] | null;
   series: SeriesVentasCaja;
   ventasHoy: VentaDelDia[];
   metaVentaDiaria: number | null;
@@ -175,8 +179,14 @@ export function CajaAbiertaPanel({
   // «Cerrar caja» es LA acción de esta pantalla: su código baja apenas la pantalla queda libre, no al tocar el botón (ADR-0674).
   usePrecargarEnReposo(CerrarCajaBajoDemanda);
   const [movimientoAbiertoId, setMovimientoAbiertoId] = useState<string | null>(null);
-  // Una sola puerta para toda la lista: la venta abre su detalle, la entrada o la salida del cajón abre el suyo.
-  const abrirFila = useCallback((e: EventoCaja) => (e.icono === "venta" ? setVentaAbiertaId(e.id) : setMovimientoAbiertoId(e.id)), []);
+  // Una sola puerta para toda la lista: la venta abre su detalle, la entrada o la salida del cajón abre el suyo, y un cambio o una
+  // devolución abren la venta de la que salió la prenda (no tienen hoja propia).
+  const abrirFila = useCallback((e: EventoCaja) => {
+    if (e.clase === "venta") setVentaAbiertaId(e.id);
+    else if (e.clase === "cambio" || e.clase === "devolucion") {
+      if (e.ventaId) setVentaAbiertaId(e.ventaId);
+    } else setMovimientoAbiertoId(e.id);
+  }, []);
   // Cola de ventas offline de ESTA sede (ADR-0092): ver nota original en este
   // archivo — no existe `localStorage` en el servidor, se lee tras montar.
   const [cola, setCola] = useState<VentaEncolada[]>([]);
@@ -245,8 +255,9 @@ export function CajaAbiertaPanel({
       id: v.ventaId,
       minutos: minutosDeHora(v.hora),
       horaTexto: v.hora,
-      icono: "venta" as const,
+      clase: "venta" as const,
       metodos: metodosDe(v.metodosPago),
+      efectivo: metodosDe(v.metodosPago).includes("efectivo"),
       titulo: `Venta${v.metodosPago ? ` · ${textoMetodosDeVenta(v.metodosPago)}` : ""}`,
       meta: v.vendedor ?? "—",
       monto: v.total,
@@ -262,12 +273,29 @@ export function CajaAbiertaPanel({
         id: m.id,
         minutos: minutosDeHora(horaLima),
         horaTexto: horaLima,
-        icono: m.tipo,
+        clase: claseDeManual(m.tipo, fila.esGasto),
+        // Todo lo de `caja_movimientos` es plata del cajón.
+        efectivo: true,
         titulo: fila.titulo,
         meta: [fila.detalle, m.registradoPorNombre].filter(Boolean).join(" · ") || "—",
         monto: m.tipo === "egreso" ? -m.monto : m.monto,
         color: m.tipo === "egreso" ? "var(--color-rojo)" : "var(--color-verde)",
-        esGasto: fila.esGasto,
+      };
+    }),
+    // Cambios y devoluciones: mueven el cajón cuando la diferencia o el reembolso fue en efectivo (`fn_calcular_esperado_caja`).
+    ...(posventa ?? []).map((x) => {
+      const horaLima = diaYHoraLima(x.en).hora;
+      return {
+        id: x.id,
+        minutos: minutosDeHora(horaLima),
+        horaTexto: horaLima,
+        clase: x.tipo,
+        efectivo: x.metodo === "efectivo" && x.monto !== 0,
+        titulo: tituloPosventa(x),
+        meta: x.quien ?? "—",
+        monto: x.monto,
+        color: x.monto < 0 ? "var(--color-rojo)" : x.monto > 0 ? "var(--color-verde)" : "var(--color-pizarra)",
+        ventaId: x.ventaId,
       };
     }),
   ].sort((a, b) => b.minutos - a.minutos);
@@ -340,17 +368,14 @@ export function CajaAbiertaPanel({
               </div>
               {/* Dos combos y no dos filas de píldoras (Felipe 2026-12-12): con cinco medios los chips ocupaban tres renglones. */}
               <div role="group" aria-label="Filtrar movimientos" data-guia="caja.movimientos-filtro" className="flex flex-wrap items-center gap-2">
+                {/* Una opción por cada clase que hubo en el turno, con cuántos trae (Felipe 2026-12-21: no había cómo quedarse con los gastos). */}
                 <DesplegablePildora
                   icono={ListFilter}
                   etiqueta="Ver"
                   valor={filtroMov.vista}
                   valorPorDefecto="todo"
-                  onValor={(v) => setFiltroMov(elegirVista(v as FiltroMov["vista"]))}
-                  opciones={[
-                    { valor: "todo", texto: "Todo" },
-                    { valor: "ventas", texto: "Ventas" },
-                    { valor: "cajon", texto: "Mueve el cajón" },
-                  ]}
+                  onValor={(v) => setFiltroMov(elegirVista(esFiltroMovimientos(v) ? v : "todo"))}
+                  opciones={opcionesDeVista(todosLosEventos, filtroMov.vista)}
                 />
                 {metodosUsados.length > 0 && (
                   <DesplegablePildora
@@ -360,14 +385,20 @@ export function CajaAbiertaPanel({
                     valorPorDefecto=""
                     onValor={(v) => setFiltroMov(elegirMetodo(filtroMov, metodosUsados.find((m) => m.clave === v)?.clave ?? null))}
                     opciones={[
-                      { valor: "", texto: "Todos" },
-                      ...metodosUsados.map(({ clave, ventas }) => ({ valor: clave, texto: `${METODO_RITMO[clave].texto} (${ventas})` })),
+                      { valor: "", texto: "Todos", cantidad: todosLosEventos.filter((e) => e.clase === "venta").length },
+                      ...metodosUsados.map(({ clave, ventas }) => ({ valor: clave, texto: METODO_RITMO[clave].texto, cantidad: ventas })),
                     ]}
                   />
                 )}
               </div>
             </div>
             {hayMixtas && <p className="texto-detalle mt-1.5">Una venta con dos medios sale en cada uno.</p>}
+            {/* Sin esta lectura la lista quedaría corta sin decirlo: el cajón sí cuenta esos cambios y devoluciones. */}
+            {posventa === null && (
+              <Aviso tono="atencion" chico className="mt-2">
+                No se pudieron leer los cambios y devoluciones de esta caja.
+              </Aviso>
+            )}
             {eventos.length === 0 ? (
               todosLosEventos.length === 0 ? (
                 <Vacio tamano="chico" icono={<Receipt />}>

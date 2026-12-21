@@ -2211,7 +2211,9 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `components/gasto-fijo/*`, `lib/gasto-fijo-ficha-reglas.ts`, `fn_gasto_fijo_ficha` / `fn_gastos_fijos_fichas`; la cuenta es solo de líder y admin). Caja suma «Al cerrar» con el `esperado` de
   `getTableroCaja` (`lib/caja.ts` → `fn_resumen_caja`, solo a quien puede gestionar la caja; desde ADR-0226 no llama aparte
   a `fn_esperado_caja`). Desde ADR-0226 Caja es pantalla de trabajo: `lib/caja-tablero.ts` (apartados, gastos del turno —`getGastosDeCaja`, que lee
-  también quien maneja la caja sin el módulo Gastos, ADR-0491—, posventa y pendientes, solo lectura) + `components/CajaTablero.tsx` + `lib/caja-tablero-reglas.ts`. Las pantallas de Finanzas se arman con
+  también quien maneja la caja sin el módulo Gastos, ADR-0491—, posventa y pendientes, solo lectura) + `components/CajaTablero.tsx` + `lib/caja-tablero-reglas.ts`.
+  Los cambios y devoluciones de la caja se leen una vez (`leerPosventaDeCaja`, 2026-12-21) para «Movimientos del turno» y para su tarjeta; el
+  combo «Ver» de esa lista (y el del detalle de un cierre) filtra por clase con `opcionesDeVista` / `pasaFiltroMovimiento`. Las pantallas de Finanzas se arman con
   `components/finanzas/kit.tsx` + `app/estilos/finanzas.css`.
 
 - **Finanzas en camino A, «El Pulso», y la Fase 1 de datos** (2026-10-15, ADR-0417): cada pantalla de Finanzas abre con una pregunta y

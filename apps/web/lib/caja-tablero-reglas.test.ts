@@ -1,20 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
+  claseDeManual,
+  CLASES_MOVIMIENTO,
   cierresPorDia,
   cobradoDelTurno,
   notaDeRedondeo,
   cuadreDe,
   elegirMetodo,
   elegirVista,
+  esFiltroMovimientos,
   FILTRO_MOV_INICIAL,
   metodosDelTurno,
   modoCierresPredeterminado,
+  opcionesDeVista,
   pasaFiltroMov,
   pasaFiltroMovimiento,
   piezasDelCajon,
   resumenCuadres,
   sonLasPredeterminadas,
   tarjetasElegidas,
+  tituloPosventa,
+  type ClaseMovimiento,
 } from "./caja-tablero-reglas";
 
 describe("cobradoDelTurno", () => {
@@ -80,53 +86,116 @@ describe("piezasDelCajon", () => {
 });
 
 describe("pasaFiltroMovimiento", () => {
-  const ventaEf = { icono: "venta" as const, titulo: "Venta · efectivo" };
-  const ventaYape = { icono: "venta" as const, titulo: "Venta · yape" };
-  const egreso = { icono: "egreso" as const, titulo: "Depósito bancario" };
-  it("«Mueve el cajón» deja fuera una venta sin efectivo", () => {
-    expect([ventaEf, ventaYape, egreso].filter((e) => pasaFiltroMovimiento(e, "cajon"))).toEqual([ventaEf, egreso]);
+  const ventaEf = { clase: "venta" as const, efectivo: true };
+  const ventaYape = { clase: "venta" as const, efectivo: false };
+  const gasto = { clase: "gasto" as const, efectivo: true };
+  const entrada = { clase: "entrada" as const, efectivo: true };
+  const retiro = { clase: "salida" as const, efectivo: true };
+  const devolucionEf = { clase: "devolucion" as const, efectivo: true };
+  const devolucionYape = { clase: "devolucion" as const, efectivo: false };
+  const cambioParejo = { clase: "cambio" as const, efectivo: false };
+  const todos = [ventaEf, ventaYape, gasto, entrada, retiro, devolucionEf, devolucionYape, cambioParejo];
+
+  it("cada clase deja solo lo suyo: «Gastos» trae los gastos y nada más", () => {
+    expect(todos.filter((e) => pasaFiltroMovimiento(e, "gasto"))).toEqual([gasto]);
+    expect(todos.filter((e) => pasaFiltroMovimiento(e, "venta"))).toEqual([ventaEf, ventaYape]);
+    expect(todos.filter((e) => pasaFiltroMovimiento(e, "salida"))).toEqual([retiro]);
+    expect(todos.filter((e) => pasaFiltroMovimiento(e, "devolucion"))).toEqual([devolucionEf, devolucionYape]);
   });
-  it("«Ventas» deja fuera los movimientos manuales", () => {
-    expect([ventaEf, ventaYape, egreso].filter((e) => pasaFiltroMovimiento(e, "ventas"))).toEqual([ventaEf, ventaYape]);
+  it("las clases suman «Todo» sin repetir ni dejar fuera a nadie", () => {
+    const porClase = CLASES_MOVIMIENTO.flatMap(({ clase }) => todos.filter((e) => pasaFiltroMovimiento(e, clase)));
+    expect(porClase).toHaveLength(todos.length);
+    expect(new Set(porClase)).toEqual(new Set(todos));
+    expect(todos.filter((e) => pasaFiltroMovimiento(e, "todo"))).toEqual(todos);
+  });
+  it("«Mueve el cajón» trae todo lo que tocó el efectivo, de cualquier clase", () => {
+    expect(todos.filter((e) => pasaFiltroMovimiento(e, "cajon"))).toEqual([ventaEf, gasto, entrada, retiro, devolucionEf]);
+  });
+});
+
+describe("claseDeManual", () => {
+  it("una entrada es entrada; una salida es gasto si la registró Gastos, y salida si no", () => {
+    expect(claseDeManual("ingreso", false)).toBe("entrada");
+    expect(claseDeManual("egreso", true)).toBe("gasto");
+    expect(claseDeManual("egreso", false)).toBe("salida");
+  });
+});
+
+describe("opcionesDeVista", () => {
+  const e = (clase: ClaseMovimiento, efectivo = true) => ({ clase, efectivo });
+  const turno = [e("venta"), e("venta", false), e("venta"), e("gasto"), e("gasto"), e("devolucion", false)];
+
+  it("«Todo» con el total, cada clase que hubo con su cantidad y «Mueve el cajón» al final, para cuadrar", () => {
+    expect(opcionesDeVista(turno)).toEqual([
+      { valor: "todo", texto: "Todo", cantidad: 6 },
+      { valor: "venta", texto: "Ventas", cantidad: 3 },
+      { valor: "gasto", texto: "Gastos", cantidad: 2 },
+      { valor: "devolucion", texto: "Devoluciones", cantidad: 1 },
+      { valor: "cajon", texto: "Mueve el cajón", cantidad: 4, apartado: "Para cuadrar" },
+    ]);
+  });
+  it("una clase sin nada no sale, salvo que sea la elegida (la píldora nunca queda sin nombre)", () => {
+    expect(opcionesDeVista(turno).some((o) => o.valor === "entrada")).toBe(false);
+    expect(opcionesDeVista(turno, "entrada").find((o) => o.valor === "entrada")).toEqual({ valor: "entrada", texto: "Entradas", cantidad: 0 });
+  });
+  it("sin movimientos queda solo «Todo», en cero", () => {
+    expect(opcionesDeVista([])).toEqual([{ valor: "todo", texto: "Todo", cantidad: 0 }]);
+  });
+  it("lo que no es una vista conocida no se acepta (el «ventas» de antes tampoco)", () => {
+    expect(esFiltroMovimientos("gasto")).toBe(true);
+    expect(esFiltroMovimientos("cajon")).toBe(true);
+    expect(esFiltroMovimientos("ventas")).toBe(false);
+    expect(esFiltroMovimientos(undefined)).toBe(false);
+  });
+});
+
+describe("tituloPosventa", () => {
+  it("dice qué fue y por dónde pasó la plata, sin punto medio", () => {
+    expect(tituloPosventa({ tipo: "devolucion", monto: -59.9, metodo: "efectivo" })).toBe("Devolución en efectivo");
+    expect(tituloPosventa({ tipo: "devolucion", monto: -20, metodo: "yape" })).toBe("Devolución en Yape");
+    expect(tituloPosventa({ tipo: "devolucion", monto: 0, metodo: null })).toBe("Devolución sin reembolso");
+    expect(tituloPosventa({ tipo: "cambio", monto: 10, metodo: "qr" })).toBe("Cambio con diferencia en QR");
+    expect(tituloPosventa({ tipo: "cambio", monto: 0, metodo: null })).toBe("Cambio sin diferencia");
   });
 });
 
 describe("filtro por medio de pago", () => {
-  const venta = (titulo: string, metodos: ("efectivo" | "tarjeta" | "yape" | "transferencia" | "otro")[]) => ({ icono: "venta" as const, titulo, metodos });
-  const ef = venta("Venta · efectivo", ["efectivo"]);
-  const tar = venta("Venta · tarjeta", ["tarjeta"]);
-  const yape = venta("Venta · yape", ["yape"]);
-  const mixta = venta("Venta · efectivo + yape", ["efectivo", "yape"]);
-  const ingreso = { icono: "ingreso" as const, titulo: "Depósito" };
+  const venta = (metodos: ("efectivo" | "tarjeta" | "yape" | "transferencia" | "otro")[]) => ({ clase: "venta" as const, efectivo: metodos.includes("efectivo"), metodos });
+  const ef = venta(["efectivo"]);
+  const tar = venta(["tarjeta"]);
+  const yape = venta(["yape"]);
+  const mixta = venta(["efectivo", "yape"]);
+  const ingreso = { clase: "entrada" as const, efectivo: true };
   const todos = [ef, tar, yape, mixta, ingreso];
 
-  it("elegir un medio lleva a «Ventas»: nunca queda «Mueve el cajón + Tarjeta»", () => {
-    expect(elegirMetodo({ vista: "cajon", metodo: null }, "tarjeta")).toEqual({ vista: "ventas", metodo: "tarjeta" });
-    expect(elegirMetodo(FILTRO_MOV_INICIAL, "yape")).toEqual({ vista: "ventas", metodo: "yape" });
+  it("elegir un medio lleva a «Ventas»: nunca queda «Gastos + Tarjeta»", () => {
+    expect(elegirMetodo({ vista: "gasto", metodo: null }, "tarjeta")).toEqual({ vista: "venta", metodo: "tarjeta" });
+    expect(elegirMetodo({ vista: "cajon", metodo: null }, "tarjeta")).toEqual({ vista: "venta", metodo: "tarjeta" });
+    expect(elegirMetodo(FILTRO_MOV_INICIAL, "yape")).toEqual({ vista: "venta", metodo: "yape" });
   });
   it("«Todos los medios» suelta el medio sin mover la vista; otro medio lo reemplaza y el mismo se queda", () => {
-    expect(elegirMetodo({ vista: "ventas", metodo: "yape" }, null)).toEqual({ vista: "ventas", metodo: null });
+    expect(elegirMetodo({ vista: "venta", metodo: "yape" }, null)).toEqual({ vista: "venta", metodo: null });
     expect(elegirMetodo({ vista: "cajon", metodo: null }, null)).toEqual({ vista: "cajon", metodo: null });
-    expect(elegirMetodo({ vista: "ventas", metodo: "yape" }, "yape")).toEqual({ vista: "ventas", metodo: "yape" });
-    expect(elegirMetodo({ vista: "ventas", metodo: "yape" }, "tarjeta")).toEqual({ vista: "ventas", metodo: "tarjeta" });
+    expect(elegirMetodo({ vista: "venta", metodo: "yape" }, "yape")).toEqual({ vista: "venta", metodo: "yape" });
+    expect(elegirMetodo({ vista: "venta", metodo: "yape" }, "tarjeta")).toEqual({ vista: "venta", metodo: "tarjeta" });
   });
   it("elegir cualquier vista suelta el medio", () => {
     expect(elegirVista("todo")).toEqual({ vista: "todo", metodo: null });
-    expect(elegirVista("cajon")).toEqual({ vista: "cajon", metodo: null });
+    expect(elegirVista("gasto")).toEqual({ vista: "gasto", metodo: null });
   });
   it("filtra las ventas por medio; la de pago mixto sale en cada uno de sus medios; los movimientos manuales no", () => {
-    const con = (m: "efectivo" | "tarjeta" | "yape") => todos.filter((e) => pasaFiltroMov(e, { vista: "ventas", metodo: m }));
+    const con = (m: "efectivo" | "tarjeta" | "yape") => todos.filter((e) => pasaFiltroMov(e, { vista: "venta", metodo: m }));
     expect(con("yape")).toEqual([yape, mixta]);
     expect(con("efectivo")).toEqual([ef, mixta]);
     expect(con("tarjeta")).toEqual([tar]);
   });
-  it("sin medio elegido se comporta como antes", () => {
+  it("sin medio elegido manda solo la vista", () => {
     expect(todos.filter((e) => pasaFiltroMov(e, FILTRO_MOV_INICIAL))).toEqual(todos);
     expect(todos.filter((e) => pasaFiltroMov(e, { vista: "cajon", metodo: null }))).toEqual([ef, mixta, ingreso]);
   });
   it("una venta sin medio conocido no sale al filtrar por uno, ni cuenta en la lista de medios", () => {
-    const sinDato = { icono: "venta" as const, titulo: "Venta" };
-    expect(pasaFiltroMov(sinDato, { vista: "ventas", metodo: "efectivo" })).toBe(false);
+    const sinDato = { clase: "venta" as const, efectivo: false };
+    expect(pasaFiltroMov(sinDato, { vista: "venta", metodo: "efectivo" })).toBe(false);
     expect(metodosDelTurno([sinDato])).toEqual([]);
   });
   it("lista solo los medios usados en el turno, en el orden de siempre, con cuántas ventas tuvo cada uno", () => {

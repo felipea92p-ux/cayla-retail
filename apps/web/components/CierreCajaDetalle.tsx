@@ -9,7 +9,8 @@ import { getDetalleCierre, type DetalleCierre, type EventoCaja } from "@/app/act
 import type { CierreCaja } from "@/lib/caja";
 import { etiquetaDestino } from "@/lib/caja-cierre-reglas";
 import type { MetodoCobrado } from "@/lib/caja-tablero-reglas";
-import { cascadaEfectivo, diaDelTurno, duracionTurno, escalaDiferencia, estadoCierre, pasaFiltroFlujo, quienAtendio, rutaDelEfectivo, type FiltroFlujo, type MarcaDelDia } from "@/lib/historial-cierres-reglas";
+import { cascadaEfectivo, claseDelHecho, diaDelTurno, duracionTurno, escalaDiferencia, estadoCierre, pasaFiltroFlujo, quienAtendio, rutaDelEfectivo, type MarcaDelDia } from "@/lib/historial-cierres-reglas";
+import { esFiltroMovimientos, opcionesDeVista, type FiltroMovimientos } from "@/lib/caja-tablero-reglas";
 import { Chip, type TonoChip } from "@/components/ui/Chip";
 import { filaDeMovimiento } from "@/lib/caja-movimiento-reglas";
 import { Aviso } from "@/components/ui/Aviso";
@@ -84,12 +85,6 @@ export function useDetalleCierre() {
  */
 export const ANCHO_DETALLE_CIERRE = "max-w-5xl"; // unificar-fijo: hoja de diseño propio, tres tarjetas en fila (Felipe 2026-11-08)
 
-const FILTROS: { valor: FiltroFlujo; texto: string }[] = [
-  { valor: "todo", texto: "Todo" },
-  { valor: "ventas", texto: "Ventas" },
-  { valor: "cajon", texto: "Mueve el cajón" },
-];
-
 // El color de cada forma de pago es el de siempre (tokens `--color-metodo-*`, los mismos de la dona de Caja y del Historial de ventas).
 const COLOR_MEDIO: Record<MetodoCobrado["clave"], string> = {
   efectivo: "var(--color-metodo-efectivo)",
@@ -119,7 +114,7 @@ export function DetalleCierreModal({ cierre, detalle, cargando, error, onClose }
  * puntos. Los cálculos están en `lib/historial-cierres-reglas.ts`; aquí solo se dibuja.
  */
 export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { cierre: CierreCaja; detalle: DetalleCierre | null; cargando: boolean; error: boolean }) {
-  const [filtro, setFiltro] = useState<FiltroFlujo>("todo");
+  const [filtro, setFiltro] = useState<FiltroMovimientos>("todo");
   const cobros = useCobrosDeCaja(cierre.id);
   const estado = estadoCierre(cierre.diferencia);
   const ruta = rutaDelEfectivo(cierre);
@@ -279,9 +274,16 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
       )}
 
       <Tarjeta titulo="Lo que pasó en el turno" nota={eventos ? `${visibles.length} ${visibles.length === 1 ? "movimiento" : "movimientos"}` : undefined}>
-        {/* El mismo combo «Ver» de «Movimientos del turno» (Felipe 2026-12-12). */}
+        {/* El mismo combo «Ver» de «Movimientos del turno» (Felipe 2026-12-12), con una opción por clase y su cantidad (2026-12-21). */}
         <div className="mb-2 flex">
-          <DesplegablePildora icono={ListFilter} etiqueta="Ver" valor={filtro} valorPorDefecto="todo" onValor={(v) => setFiltro(v as FiltroFlujo)} opciones={FILTROS} />
+          <DesplegablePildora
+            icono={ListFilter}
+            etiqueta="Ver"
+            valor={filtro}
+            valorPorDefecto="todo"
+            onValor={(v) => setFiltro(esFiltroMovimientos(v) ? v : "todo")}
+            opciones={opcionesDeVista((eventos ?? []).map(claseDelHecho), filtro)}
+          />
         </div>
         {cargando && <p className="py-6 text-center text-sm text-tinta/60">Cargando el flujo de esta caja…</p>}
         {eventos &&

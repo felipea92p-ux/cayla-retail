@@ -92,21 +92,81 @@ export function piezasDelCajon(apertura: number, r: Pick<ResumenCaja, "ventasEfe
    Movimientos del turno: filtro
    ------------------------------------------------------------------ */
 
-export type FiltroMovimientos = "todo" | "ventas" | "cajon";
+/**
+ * Qué fue cada hecho del turno. EL PROBLEMA (Felipe, 2026-12-21): el combo «Ver» solo traía Todo / Ventas / Mueve el cajón, así que no
+ * había forma de quedarse con los gastos, ni con las entradas, ni con las devoluciones: para saber qué salió del cajón había que leer
+ * la lista entera. Cada clase es una opción del combo, con cuántos hubo, y las clases suman «Todo» sin repetir ninguno.
+ *  - `gasto`: una salida que registró `registrar_gasto` (su nota, `caja-movimiento-reglas.ts`).
+ *  - `entrada` / `salida`: lo demás que se metió o se sacó a mano (sencillo, retiro, depósito bancario).
+ *  - `devolucion` / `cambio`: lo que pasó por la caja desde posventa (`caja_id`, que la base fija al mover la plata).
+ */
+export type ClaseMovimiento = "venta" | "gasto" | "entrada" | "salida" | "devolucion" | "cambio";
 
-type EventoFiltrable = { icono: "venta" | "ingreso" | "egreso"; titulo: string; metodos?: readonly MetodoRitmo[] };
+/** Las clases en el orden en que se leen en el combo, con su nombre en plural. */
+export const CLASES_MOVIMIENTO: readonly { clase: ClaseMovimiento; texto: string }[] = [
+  { clase: "venta", texto: "Ventas" },
+  { clase: "gasto", texto: "Gastos" },
+  { clase: "entrada", texto: "Entradas" },
+  { clase: "salida", texto: "Salidas" },
+  { clase: "devolucion", texto: "Devoluciones" },
+  { clase: "cambio", texto: "Cambios" },
+];
 
-/** ¿El evento pasa el filtro? «Mueve el cajón» = movimientos manuales y ventas con algo en efectivo. */
+/** «Todo», una clase, o «Mueve el cajón»: lo que entró o salió del efectivo, de cualquier clase (para cuadrar con lo contado). */
+export type FiltroMovimientos = "todo" | ClaseMovimiento | "cajon";
+
+/** Lo mínimo de un hecho para filtrarlo. `efectivo`: si movió plata del cajón (lo decide quien arma la fila: ver `claseDeManual`). */
+type EventoFiltrable = { clase: ClaseMovimiento; efectivo: boolean; metodos?: readonly MetodoRitmo[] };
+
+/** La clase de una entrada o salida manual. Todo lo de `caja_movimientos` es efectivo: un gasto pagado con Yape no pasa por aquí. */
+export function claseDeManual(tipo: "ingreso" | "egreso", esGasto: boolean): ClaseMovimiento {
+  if (tipo === "ingreso") return "entrada";
+  return esGasto ? "gasto" : "salida";
+}
+
+/** ¿El hecho pasa la vista? «Mueve el cajón» = todo lo que tocó el efectivo, sea venta, gasto, devolución o cambio. */
 export function pasaFiltroMovimiento(e: EventoFiltrable, filtro: FiltroMovimientos): boolean {
   if (filtro === "todo") return true;
-  if (filtro === "ventas") return e.icono === "venta";
-  return e.icono !== "venta" || e.titulo.toLowerCase().includes("efectivo");
+  if (filtro === "cajon") return e.efectivo;
+  return e.clase === filtro;
+}
+
+export type OpcionVista = { valor: FiltroMovimientos; texto: string; cantidad: number; apartado?: string };
+
+/**
+ * Las opciones del combo «Ver», con cuántos hechos trae cada una: «Todo» siempre; cada clase solo si hubo alguna en el turno (o si es la
+ * elegida, para que la píldora nunca quede sin nombre); «Mueve el cajón» al final, bajo «Para cuadrar», porque cruza las clases.
+ */
+export function opcionesDeVista(eventos: readonly EventoFiltrable[], elegida: FiltroMovimientos = "todo"): OpcionVista[] {
+  const cuenta = new Map<ClaseMovimiento, number>();
+  for (const e of eventos) cuenta.set(e.clase, (cuenta.get(e.clase) ?? 0) + 1);
+  const clases = CLASES_MOVIMIENTO.filter(({ clase }) => cuenta.has(clase) || clase === elegida).map(({ clase, texto }) => ({ valor: clase, texto, cantidad: cuenta.get(clase) ?? 0 }));
+  const enEfectivo = eventos.filter((e) => e.efectivo).length;
+  const cajon: OpcionVista[] = enEfectivo > 0 || elegida === "cajon" ? [{ valor: "cajon", texto: "Mueve el cajón", cantidad: enEfectivo, apartado: "Para cuadrar" }] : [];
+  return [{ valor: "todo", texto: "Todo", cantidad: eventos.length }, ...clases, ...cajon];
+}
+
+export function esFiltroMovimientos(x: unknown): x is FiltroMovimientos {
+  return x === "todo" || x === "cajon" || CLASES_MOVIMIENTO.some((c) => c.clase === x);
+}
+
+/** Cómo se nombra un medio dentro de una frase: las marcas con mayúscula, lo demás en minúscula, como «Venta · efectivo». */
+const MEDIO_EN_FRASE: Record<string, string> = { efectivo: "efectivo", tarjeta: "tarjeta", yape: "Yape", plin: "Plin", transferencia: "transferencia", qr: "QR" };
+
+/**
+ * El título de un cambio o una devolución en la lista del turno: qué fue y por dónde pasó la plata, en una frase («Devolución en
+ * efectivo», «Cambio sin diferencia»). El monto, con su signo, ya dice si entró o salió.
+ */
+export function tituloPosventa(x: { tipo: "cambio" | "devolucion"; monto: number; metodo: string | null }): string {
+  const medio = x.metodo ? (MEDIO_EN_FRASE[x.metodo] ?? x.metodo) : null;
+  if (x.tipo === "devolucion") return x.monto === 0 ? "Devolución sin reembolso" : medio ? `Devolución en ${medio}` : "Devolución";
+  return x.monto === 0 ? "Cambio sin diferencia" : medio ? `Cambio con diferencia en ${medio}` : "Cambio con diferencia";
 }
 
 /**
- * El filtro de «Movimientos del turno» es UNA sola elección: la vista (Todo / Ventas / Mueve el cajón) y, solo dentro de
- * «Ventas», el medio de pago. Un ingreso o un egreso del cajón no se pagó con tarjeta ni con Yape: «Mueve el cajón +
- * Tarjeta» sería siempre una lista vacía. Por eso el estado imposible no se puede armar: elegir un medio lleva a «Ventas»
+ * El filtro de «Movimientos del turno» es UNA sola elección: la vista (Todo, una clase o Mueve el cajón) y, solo dentro de
+ * «Ventas», el medio de pago. Un gasto o una entrada del cajón no se pagó con tarjeta ni con Yape: «Gastos + Tarjeta»
+ * sería siempre una lista vacía. Por eso el estado imposible no se puede armar: elegir un medio lleva a «Ventas»
  * y elegir otra vista suelta el medio (Norman: si la persona se equivoca, es del diseño).
  */
 export type FiltroMov = { vista: FiltroMovimientos; metodo: MetodoRitmo | null };
@@ -118,20 +178,20 @@ export function elegirVista(vista: FiltroMovimientos): FiltroMov {
 
 /** El combo «Pago»: un medio lleva a «Ventas»; `null` («Todos») lo suelta y deja la vista como estaba. */
 export function elegirMetodo(actual: FiltroMov, metodo: MetodoRitmo | null): FiltroMov {
-  return { vista: metodo === null ? actual.vista : "ventas", metodo };
+  return { vista: metodo === null ? actual.vista : "venta", metodo };
 }
 
 /** ¿El evento pasa la vista y el medio? Una venta de pago mixto («efectivo + yape») pasa por cualquiera de sus medios. */
 export function pasaFiltroMov(e: EventoFiltrable, f: FiltroMov): boolean {
   if (!pasaFiltroMovimiento(e, f.vista)) return false;
-  return f.metodo === null || (e.icono === "venta" && (e.metodos ?? []).includes(f.metodo));
+  return f.metodo === null || (e.clase === "venta" && (e.metodos ?? []).includes(f.metodo));
 }
 
 /** Los medios que sí se usaron en el turno, en el orden de siempre, con cuántas ventas pasaron por cada uno. Sin ventas, nada. */
 export function metodosDelTurno(eventos: readonly EventoFiltrable[]): { clave: MetodoRitmo; ventas: number }[] {
   const cuenta = new Map<MetodoRitmo, number>();
   for (const e of eventos) {
-    if (e.icono !== "venta") continue;
+    if (e.clase !== "venta") continue;
     for (const m of e.metodos ?? []) cuenta.set(m, (cuenta.get(m) ?? 0) + 1);
   }
   return ORDEN_METODOS.filter((m) => cuenta.has(m)).map((m) => ({ clave: m, ventas: cuenta.get(m)! }));

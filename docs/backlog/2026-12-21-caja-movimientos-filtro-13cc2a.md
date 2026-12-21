@@ -1,0 +1,9 @@
+## 🧾 Caja: filtrar los movimientos por tipo (2026-12-21) — solo web, sin migración; rama `claude/caja-movimientos-filtro-13cc2a`
+
+- [x] «Ver» de «Movimientos del turno»: Todo, Ventas, Gastos, Entradas, Salidas, Devoluciones y Cambios (solo los que hubo, con su cantidad) y «Mueve el cajón» bajo «Para cuadrar». Regla pura en `lib/caja-tablero-reglas.ts` (`opcionesDeVista`, `pasaFiltroMovimiento`, `claseDeManual`, `tituloPosventa`), con pruebas: las clases suman «Todo» sin repetir.
+- [x] El combo «Pago» muestra su cantidad a la derecha, como «Ver» (antes «Efectivo (12)» dentro del nombre).
+- [x] La lista del turno trae los cambios y las devoluciones de la caja (`leerPosventaDeCaja`, `lib/caja-tablero.ts`); tocarlos abre la venta de la que salió la prenda. La tarjeta «Cambios y devoluciones» usa la misma lectura (antes leía aparte), y la hora de una devolución es la de su aprobación, cuando salió la plata.
+- [x] El detalle de un cierre (`CierreCajaDetalle`) usa las mismas clases: «Ventas» ya no mezcla cambios, y una devolución por Yape ya no cae en «Mueve el cajón».
+- [x] Verificado en local (`/caja` y `/caja/historial`): el combo con 13 movimientos y sus cantidades, «Gastos» con un gasto de prueba de S/ 5 registrado en la base local, «Mueve el cajón» cuadrando con la tarjeta del efectivo y la devolución abriendo su venta. Pruebas de la web completas en verde; Knip y lint limpios.
+- [ ] **Sin probar:** con datos de producción, en claro y en oscuro con `tema:auditar`; `/milimetro auditar`, `/formidable` y `/chaos` no se corrieron (`/milimetro` no está en esta sesión).
+- [ ] **Abierto:** las ventas de la lista salen de `fn_ventas_del_dia` (solo hoy, toda la sede). Una caja abierta antes de la medianoche no lista las ventas de ayer, aunque «Efectivo en el cajón» sí las suma. Arreglo: leer las ventas por `caja_id`, como `getDetalleCierre`.
