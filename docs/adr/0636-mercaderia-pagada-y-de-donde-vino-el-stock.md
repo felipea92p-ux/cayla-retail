@@ -133,3 +133,6 @@ todo quede cuadrado y no malograr otras cosas». Migración `20261111181000` (EN
   son los «6 papeles de antes del arranque» de este ADR. El papel no pasa solo al libro (`fn_papel_pasa_solo` lo salta) y ninguna cifra
   del Balance cambia. Lo que sigue pendiente es la corrección del arranque con el contador.
 Script: `scripts/regularizar/2026-11-11-env-002-nuevo-producto.sql`. Prueba U23.
+
+## Actualización 2026-12-14 — en un envío compartido
+La guarda `union_envio_ya_recibido` miraba el envío entero. Desde **ADR-0743** solo frena lo que entró de esa compra.
