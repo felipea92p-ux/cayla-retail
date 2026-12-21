@@ -1667,6 +1667,23 @@ export const GUIA_RECIBIR: Guia = {
       titulo: "Cuánto se recibió",
       texto: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra. La fecha en ámbar avisa que lleva días sin terminar.",
     },
+    // En el teléfono la tabla va en tarjetas y no tiene cabeceras: los dos pasos de arriba encienden la celda de la primera tarjeta.
+    {
+      id: "envios-estado-celular",
+      ancla: "recibir.envios-estado-celda",
+      opcional: true,
+      solo: "celular",
+      titulo: "En qué va cada uno",
+      texto: "«En camino»: nadie lo abrió. «Contando»: se está recibiendo. «Por terminar»: ya se contó y falta separar por color, poner tallas o crear la prenda.",
+    },
+    {
+      id: "envios-recibido-celular",
+      ancla: "recibir.envios-recibido-celda",
+      opcional: true,
+      solo: "celular",
+      titulo: "Cuánto se recibió",
+      texto: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra.",
+    },
     {
       // «Recibir», «Seguir recibiendo» y «Terminar» abren una hoja que guarda o llevan a otra pantalla: se explican sin tocarlos.
       id: "envios-fila",

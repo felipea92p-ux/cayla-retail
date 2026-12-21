@@ -200,7 +200,8 @@ export function ElegirPrendaExistente({
                 : undefined
           }
         >
-          {busqueda.trim() ? `No hay ${deQue} que digan «${busqueda.trim()}».` : `Todavía no hay ${deQue} en el catálogo.`}
+          {/* Lo buscado se parte donde haga falta: un código o un enlace pegados, sin espacios, desbordaban la hoja (/chaos 2026-12-21). */}
+          <span className="[overflow-wrap:anywhere]">{busqueda.trim() ? `No hay ${deQue} que digan «${busqueda.trim()}».` : `Todavía no hay ${deQue} en el catálogo.`}</span>
         </Vacio>
       )}
       {/* La línea está desde antes de elegir: si apareciera al tocar, empujaría la galería bajo el dedo (ADR-0185). */}
@@ -264,7 +265,7 @@ export function ElegirPrendaExistente({
                   {(marcaDe || p.codigo) && (
                     <span className="rc-galeria-dato">
                       {marcaDe && <span className="mr-2">{marcaDe}</span>}
-                      {p.codigo}
+                      {p.codigo && <span>{p.codigo}</span>}
                     </span>
                   )}
                   {porQue && <span className="rc-galeria-porque">{porQue}</span>}

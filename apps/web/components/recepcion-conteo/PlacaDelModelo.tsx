@@ -19,7 +19,7 @@ import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Volver } from "@/components/ui/Volver";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { atajosDelDial } from "@/lib/recepcion-dial-reglas";
-import { marcaDeLinea, textoPrendas } from "@/lib/recepcion-conteo-reglas";
+import { marcaDeLinea, primerNombre, textoPrendas } from "@/lib/recepcion-conteo-reglas";
 import { esCategoriaPorDefinir } from "@/lib/recepcion-envio-reglas";
 import { descripcionDelGrupo } from "@/lib/recepcion-grupos-reglas";
 import { conMiles, contadorDeParada, costoDeLaParada, lineasDeLaParada, nombreDeParada, textoDeCosto, tipoDeParada, type ParadaDelConteo } from "@/lib/recepcion-modelos-reglas";
@@ -191,7 +191,9 @@ export function PlacaDelModelo({
     .map((l) => l.conteo)
     .filter((c): c is NonNullable<typeof c> => c !== null && !!c.contadoPor?.nombre)
     .sort((a, b) => (b.contadoEn ?? "").localeCompare(a.contadoEn ?? ""))[0]?.contadoPor?.nombre;
-  const llevaCuenta = guardado === "guardando" ? "Guardando…" : guardado === "guardado" ? "Guardado" : contoNombre ? `Contó ${contoNombre}` : null; // unificar-fijo: el estado de lo que se guarda solo, no un botón (como la planilla de Contar)
+  // Con el primer nombre («Contó Felipe»): con el apellido no cabía junto a «Añadir foto» y el lápiz, y se leía «Contó Felipe Al…» (/milimetro
+  // 2026-12-21). El nombre entero va en su globo.
+  const llevaCuenta = guardado === "guardando" ? "Guardando…" : guardado === "guardado" ? "Guardado" : contoNombre ? `Contó ${primerNombre(contoNombre)}` : null; // unificar-fijo: el estado de lo que se guarda solo, no un botón (como la planilla de Contar)
   const nombre = modelo ? modelo.nombre : p.categoria ? p.categoria.nombre.toLowerCase() : "prendas";
   const descripcion = modelo ? null : descripcionDelGrupo(grupo);
 
@@ -496,7 +498,7 @@ export function PlacaDelModelo({
           )}
         </div>
         <div className="rc-placa-derecha">
-          <p className="rc-guardado" aria-live="polite">
+          <p className="rc-guardado" aria-live="polite" title={!guardado && contoNombre ? `Contó ${contoNombre}` : undefined}>
             {llevaCuenta}
           </p>
           <div className="rc-placa-acciones">

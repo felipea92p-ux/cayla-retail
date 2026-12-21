@@ -47,3 +47,21 @@ Felipe se lleva: la función está en la base local y en su prueba, NO en produc
 políticas). Las propuestas de `/formidable` que no apliqué: «¿Qué llegó?» que pregunte primero «¿ya la venden o es nueva?», la prenda más
 arriba en el teléfono y el lápiz junto al nombre. Informes: `docs/milimetro/auditorias/2026-12-21-recibir-envio-telefono.md` y
 `docs/formidable/recibir-envio-telefono.md`; el del caos, solo en local (`.chaos/informes/`).
+
+## 2026-12-21 (Recibir en el teléfono: los detalles que no esperaban a Felipe)
+Qué hice: arreglé lo que las revisiones dejaron y no pedía una decisión. Los blancos chicos con el dedo:
+- el «⋯» redondo responde en 44 px, como «Volver» (`MenuAcciones`);
+- los tachos de la lista: su regla de 44 px estaba escrita ANTES que la de base, que la pisaba (medían 28 y 32);
+- la × de cada talla y «¿Llegó algo dañado?».
+Los textos:
+- «Contó Felipe» con el primer nombre;
+- en la galería de a tres, la marca y el código en su línea;
+- el resumen de la categoría en una sola línea;
+- un texto largo sin espacios en el vacío de «Ya la tenemos» se parte y no desborda.
+Además, el punto «Negro» en oscuro lleva el filo de la galería, y los dos pasos de la guía de `/recibir` que se saltaban a 375 px tienen su
+versión del celular, anclada a la primera tarjeta.
+Por qué así: casi todo era orden de reglas en el CSS, no medidas: tres veces una regla de teléfono quedó antes de su regla de base. Lo
+compruebo midiendo en el navegador, no leyendo el CSS.
+Felipe se lleva: lo medido a 375 px (tachos y × de 44, «⋯» de 44, cabecera en dos líneas, galería, vacío) y a 1440 sin cambios. Quedan para
+él: «No se puede deshacer» + «Deshacer», la hoja de tallas sin «Listo», las tres propuestas de formidable y pegar la función en producción.
+`MenuAcciones` es pieza que mira Dynamic: queda como tarea allá.

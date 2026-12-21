@@ -199,7 +199,13 @@ export function EnviosDeLaSede({
         ancho: "10rem",
         sinNombreEnTarjeta: true,
         guia: "recibir.envios-estado",
-        celda: (f) => <ChipEstado estado={f.estado} />,
+        // En el teléfono la tabla va en tarjetas, sin cabeceras: la guía enciende el estado de la primera (guias:recorrer 2026-12-21). En el
+        // contenido y no en la celda, que en tarjetas no tiene caja (`display: contents`).
+        celda: (f, { indice }) => (
+          <span className="inline-flex" data-guia={indice === 0 ? "recibir.envios-estado-celda" : undefined}>
+            <ChipEstado estado={f.estado} />
+          </span>
+        ),
         dibujarOpcion: (v) => {
           const estado = ESTADOS_DE_ENVIO.find((e) => TEXTO_ESTADO[e] === v);
           return estado ? <ChipEstado estado={estado} /> : v;
@@ -216,8 +222,8 @@ export function EnviosDeLaSede({
         ayuda: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra",
         guia: "recibir.envios-recibido",
         // La barra solo donde se sabe cuántas prendas trae: uno sin aviso que nadie contó, o uno por terminar, lo dice en palabras.
-        celda: (f) => (
-          <span className="mx-auto block w-full max-w-52 whitespace-normal text-center">
+        celda: (f, { indice }) => (
+          <span className="mx-auto block w-full max-w-52 whitespace-normal text-center" data-guia={indice === 0 ? "recibir.envios-recibido-celda" : undefined}>
             {f.unidades ? (
               <BarraApilada
                 alto={8}
