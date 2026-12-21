@@ -135,16 +135,18 @@ export function pasaFiltroMovimiento(e: EventoFiltrable, filtro: FiltroMovimient
 export type OpcionVista = { valor: FiltroMovimientos; texto: string; cantidad: number; apartado?: string };
 
 /**
- * Las opciones del combo «Ver», con cuántos hechos trae cada una: «Todo» siempre; cada clase solo si hubo alguna en el turno (o si es la
- * elegida, para que la píldora nunca quede sin nombre); «Mueve el cajón» al final, bajo «Para cuadrar», porque cruza las clases.
+ * Las opciones del combo «Ver», con cuántos hechos trae cada una: «Todo» siempre; «Mueve el cajón» justo después, bajo «Para cuadrar»,
+ * porque cruza las clases y es la que se busca al contar el efectivo (al final quedaba bajo el pliegue de la lista, que mide 288 px:
+ * auditoría al milímetro del 2026-12-21); y cada clase bajo «Por tipo», solo si hubo alguna en el turno (o si es la elegida, para que
+ * la píldora nunca quede sin nombre).
  */
 export function opcionesDeVista(eventos: readonly EventoFiltrable[], elegida: FiltroMovimientos = "todo"): OpcionVista[] {
   const cuenta = new Map<ClaseMovimiento, number>();
   for (const e of eventos) cuenta.set(e.clase, (cuenta.get(e.clase) ?? 0) + 1);
-  const clases = CLASES_MOVIMIENTO.filter(({ clase }) => cuenta.has(clase) || clase === elegida).map(({ clase, texto }) => ({ valor: clase, texto, cantidad: cuenta.get(clase) ?? 0 }));
+  const clases = CLASES_MOVIMIENTO.filter(({ clase }) => cuenta.has(clase) || clase === elegida).map(({ clase, texto }) => ({ valor: clase, texto, cantidad: cuenta.get(clase) ?? 0, apartado: "Por tipo" }));
   const enEfectivo = eventos.filter((e) => e.efectivo).length;
   const cajon: OpcionVista[] = enEfectivo > 0 || elegida === "cajon" ? [{ valor: "cajon", texto: "Mueve el cajón", cantidad: enEfectivo, apartado: "Para cuadrar" }] : [];
-  return [{ valor: "todo", texto: "Todo", cantidad: eventos.length }, ...clases, ...cajon];
+  return [{ valor: "todo", texto: "Todo", cantidad: eventos.length }, ...cajon, ...clases];
 }
 
 export function esFiltroMovimientos(x: unknown): x is FiltroMovimientos {

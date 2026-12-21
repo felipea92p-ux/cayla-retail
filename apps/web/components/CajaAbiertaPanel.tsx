@@ -373,6 +373,7 @@ export function CajaAbiertaPanel({
                   valorPorDefecto="todo"
                   onValor={(v) => setFiltroMov(elegirVista(esFiltroMovimientos(v) ? v : "todo"))}
                   opciones={opcionesDeVista(todosLosEventos, filtroMov.vista)}
+                  queCuenta={{ uno: "movimiento", varios: "movimientos" }}
                 />
                 {metodosUsados.length > 0 && (
                   <DesplegablePildora
@@ -385,6 +386,7 @@ export function CajaAbiertaPanel({
                       { valor: "", texto: "Todos", cantidad: todosLosEventos.filter((e) => e.clase === "venta").length },
                       ...metodosUsados.map(({ clave, ventas }) => ({ valor: clave, texto: METODO_RITMO[clave].texto, cantidad: ventas })),
                     ]}
+                    queCuenta={{ uno: "venta", varios: "ventas" }}
                   />
                 )}
               </div>

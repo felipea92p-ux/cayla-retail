@@ -283,6 +283,7 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
             valorPorDefecto="todo"
             onValor={(v) => setFiltro(esFiltroMovimientos(v) ? v : "todo")}
             opciones={opcionesDeVista((eventos ?? []).map(claseDelHecho), filtro)}
+            queCuenta={{ uno: "movimiento", varios: "movimientos" }}
           />
         </div>
         {cargando && <p className="py-6 text-center text-sm text-tinta/60">Cargando el flujo de esta caja…</p>}

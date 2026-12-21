@@ -127,18 +127,18 @@ describe("opcionesDeVista", () => {
   const e = (clase: ClaseMovimiento, efectivo = true) => ({ clase, efectivo });
   const turno = [e("venta"), e("venta", false), e("venta"), e("gasto"), e("gasto"), e("devolucion", false)];
 
-  it("«Todo» con el total, cada clase que hubo con su cantidad y «Mueve el cajón» al final, para cuadrar", () => {
+  it("«Todo» con el total, «Mueve el cajón» a la vista bajo «Para cuadrar» y cada clase que hubo con su cantidad", () => {
     expect(opcionesDeVista(turno)).toEqual([
       { valor: "todo", texto: "Todo", cantidad: 6 },
-      { valor: "venta", texto: "Ventas", cantidad: 3 },
-      { valor: "gasto", texto: "Gastos", cantidad: 2 },
-      { valor: "devolucion", texto: "Devoluciones", cantidad: 1 },
       { valor: "cajon", texto: "Mueve el cajón", cantidad: 4, apartado: "Para cuadrar" },
+      { valor: "venta", texto: "Ventas", cantidad: 3, apartado: "Por tipo" },
+      { valor: "gasto", texto: "Gastos", cantidad: 2, apartado: "Por tipo" },
+      { valor: "devolucion", texto: "Devoluciones", cantidad: 1, apartado: "Por tipo" },
     ]);
   });
   it("una clase sin nada no sale, salvo que sea la elegida (la píldora nunca queda sin nombre)", () => {
     expect(opcionesDeVista(turno).some((o) => o.valor === "entrada")).toBe(false);
-    expect(opcionesDeVista(turno, "entrada").find((o) => o.valor === "entrada")).toEqual({ valor: "entrada", texto: "Entradas", cantidad: 0 });
+    expect(opcionesDeVista(turno, "entrada").find((o) => o.valor === "entrada")).toEqual({ valor: "entrada", texto: "Entradas", cantidad: 0, apartado: "Por tipo" });
   });
   it("sin movimientos queda solo «Todo», en cero", () => {
     expect(opcionesDeVista([])).toEqual([{ valor: "todo", texto: "Todo", cantidad: 0 }]);

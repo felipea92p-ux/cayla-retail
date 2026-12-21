@@ -788,10 +788,13 @@ ESCENARIOS.push(
     abre: "[role=dialog]",
     nombre: "Caja · el detalle de una venta del turno",
     async preparar(pagina) {
-      await pagina.getByRole("button", { name: /Ver el detalle de la venta/ }).first().evaluate((el) => el.click());
+      // La fila de una venta del turno se nombra «Ver el detalle de Venta · efectivo, S/…» (FilaMovimientoCaja): «de la venta» no abría nada.
+      await pagina.getByRole("button", { name: /^Ver el detalle de Venta/ }).first().evaluate((el) => el.click());
       await esperar(pagina, 1500);
     },
   },
+  // El combo «Ver» abierto: cada tipo del turno con su cantidad y «Mueve el cajón» bajo «Para cuadrar» (2026-12-21).
+  { id: "caja.movimientos-ver", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=listbox]", nombre: "Caja · el combo «Ver» abierto (cada tipo con su cantidad)", preparar: botonCaja(/^Ver: /) },
   { id: "caja.movimientos-cajon", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", nombre: "Caja · filtro «Mueve el cajón»", async preparar(pagina) {
     await botonCaja(/^Ver: /)(pagina);
     await pagina.getByRole("option", { name: "Mueve el cajón" }).click();
