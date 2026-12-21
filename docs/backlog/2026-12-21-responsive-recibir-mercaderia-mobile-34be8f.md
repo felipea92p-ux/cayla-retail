@@ -11,9 +11,9 @@ Felipe mandó capturas de su teléfono con 7 observaciones (y una octava sobre l
       quedó en `mover_modelo_al_contar`.
 - [x] **En producción desde el 2026-12-21** (OK de Felipe, `apply_migration`, registrada como `20261221233119`): las dos funciones existen,
       `authenticated` la llama y `anon` no, corre como su dueña, y `fn_clave_de_modelo` junta «Polo␣invisible␣␣Mar» en «polo mar».
-- [ ] **El texto de `fn_clave_de_modelo` y `mover_modelo_al_contar` en producción no es idéntico al del repo:** al mandarlo, la herramienta
-      convirtió los `\u200B…` en los caracteres invisibles de verdad. Funcionan igual, pero sus huellas difieren y el check «SQL pegado»
-      lo marcaría. Falta volver a escribir las dos con los códigos tal cual (`create or replace`, se repite sin efecto).
+- [x] **El repo quedó igual a producción:** la herramienta que pegó convirtió los `\u200B…` en los caracteres invisibles de verdad, así que el
+      archivo vuelve a llevarlos tal cual (con sus códigos dichos en comentarios, fuera de las funciones). `md5(prosrc)` de las dos funciones,
+      idéntico en local y en producción; la prueba, 12/12.
 - [ ] Después: `pnpm datos:generar:produccion` y `pnpm datos:comparar` (con el volcado nuevo, `docs/datos/generado/COMO-REFRESCAR.md`).
 - [ ] Propuestas de `/formidable` (esperan a Felipe): «¿Qué llegó?» pregunta primero «¿ya la venden o es nueva?»; la prenda más arriba en el
       teléfono (cabecera, trayecto y «Algo no dice de quién es» se comen media pantalla); el lápiz junto al nombre.

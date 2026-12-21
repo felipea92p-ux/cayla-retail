@@ -32,16 +32,19 @@
 set lock_timeout = '3s';
 
 -- El nombre de un modelo como se compara: sin mayúsculas, sin espacios de más y sin caracteres invisibles (U+200B, U+200C, U+200D, U+2060, U+FEFF).
+-- Los cinco van escritos TAL CUAL dentro de E'…' (no se ven): así quedaron en producción, y la huella del check «SQL pegado» compara
+-- el texto de la función. Escribirlos como \uXXXX la cambia sin cambiar qué hace.
 create or replace function retail.fn_clave_de_modelo(p_nombre text)
 returns text
 language sql
 immutable
 set search_path = retail, public
 as $$
-  select lower(regexp_replace(btrim(translate(coalesce(p_nombre, ''), E'\u200B\u200C\u200D\u2060\uFEFF', '')), '\s+', ' ', 'g'));
+  select lower(regexp_replace(btrim(translate(coalesce(p_nombre, ''), E'​‌‍⁠﻿', '')), '\s+', ' ', 'g'));
 $$;
 revoke all on function retail.fn_clave_de_modelo(text) from public, anon, authenticated;
 
+-- v_nombre quita los mismos cinco invisibles (U+200B, U+200C, U+200D, U+2060, U+FEFF), escritos tal cual como arriba.
 create or replace function retail.mover_modelo_al_contar(
   p_despacho_id uuid,
   p_origen_item_id uuid,
@@ -64,7 +67,7 @@ declare
   v_dest_item uuid;
   v_prov uuid;
   v_clave text := retail.fn_clave_de_modelo(p_nombre);
-  v_nombre text := regexp_replace(btrim(translate(coalesce(p_nombre_nuevo, ''), E'\u200B\u200C\u200D\u2060\uFEFF', '')), '\s+', ' ', 'g');
+  v_nombre text := regexp_replace(btrim(translate(coalesce(p_nombre_nuevo, ''), E'​‌‍⁠﻿', '')), '\s+', ' ', 'g');
   v_clave_nueva text;
   v_nota text := nullif(btrim(coalesce(p_nota, '')), '');
   v_modelo jsonb;
