@@ -13,6 +13,7 @@
  *   · Marcar impresa la cierra; marcar dos veces no hace nada; marcar un fallo la devuelve a la cola.
  *   · Una tomada que no se marcó en 2 minutos vuelve a la cola; tras 5 intentos se deja; lo pedido hace más de 24 horas no se toma.
  *   · DOS ESTACIONES A LA VEZ (dos sesiones de verdad): con una tanda, una sola la toma.
+ *   · Rótulos: una prenda, hasta 4 «todas en uno» o una marca, de 1 a 20 copias; la estación los recibe con su tipo; lo demás se rechaza.
  * CONTROL: sin el índice único del token, el mismo token entra dos veces: la prueba de «un toque, una tanda» muerde.
  *
  * CÓMO. Cada caso carga la migración dentro de una transacción que termina en ROLLBACK (la base local la comparten otras
@@ -54,6 +55,9 @@ select id as trujillo from retail.ubicaciones where nombre = 'Tienda Trujillo' \
 select id as a from retail.variantes order by id limit 1 \\gset
 select id as b from retail.variantes order by id offset 1 limit 1 \\gset
 select id as c from retail.variantes order by id offset 2 limit 1 \\gset
+select id as p1 from retail.productos order by id limit 1 \\gset
+select id as p2 from retail.productos order by id offset 1 limit 1 \\gset
+select id as m1 from retail.marcas order by id limit 1 \\gset
 -- Lo que ya había en la cola de la base local (un ensayo en el navegador) no se cruza con el caso: queda impreso dentro del ROLLBACK.
 update retail.impresiones_etiquetas set estado = 'impresa', impresa_en = now(), tomada_en = coalesce(tomada_en, now()) where estado <> 'impresa';
 `;
@@ -202,6 +206,43 @@ for (const [nombre, sql] of [
 {
   const r = caso(`select * from retail.tomar_etiquetas(:'lima', '  ');`);
   esperar("tomar sin nombre de equipo se rechaza", !r.ok && /equipo_invalido/.test(r.error), r.error ?? r.salida);
+}
+
+// --- Rótulos de anaquel ------------------------------------------------------------------------------------------------------
+{
+  const token = randomUUID();
+  const r = caso(`
+select retail.pedir_rotulos(:'lima', jsonb_build_array(
+  jsonb_build_object('clave', :'p1', 'copias', 2),
+  jsonb_build_object('clave', :'p1' || '+' || :'p2', 'copias', 1),
+  jsonb_build_object('clave', 'marca:' || :'m1', 'copias', 3)), '${token}') as r1 \\gset
+select retail.pedir_rotulos(:'lima', '[]'::jsonb, '${token}') as r2 \\gset
+select impresion_id as t, tipo as tt, rotulos as tr from retail.tomar_etiquetas(:'lima', 'Almacén de prueba') \\gset
+select concat_ws('|', (:'r1' = :'r2'), (select total from retail.impresiones_etiquetas where id = :'r1'), (:'t' = :'r1'), :'tt', jsonb_array_length(:'tr'::jsonb));`);
+  const [mismo, total, tomada, tipo, cuantos] = (lineas(r).at(-1) ?? "").split("|");
+  esperar("pedir rótulos (una prenda, dos juntas y una marca) suma sus copias; el mismo token es la misma tanda", r.ok && mismo === "t" && total === "6", r.error ?? r.salida);
+  esperar("la estación la toma como tanda de rótulos, con sus rótulos", r.ok && tomada === "t" && tipo === "rotulos" && cuantos === "3", r.error ?? r.salida);
+}
+for (const [nombre, rotulos, error] of [
+  ["una lista vacía de rótulos", "'[]'::jsonb", /sin_rotulos/],
+  ["un rótulo sin copias", "jsonb_build_array(jsonb_build_object('clave', :'p1'))", /rotulo_invalido/],
+  ["un rótulo con 21 copias", "jsonb_build_array(jsonb_build_object('clave', :'p1', 'copias', 21))", /copias_fuera_de_rango/],
+  ["un rótulo que no es una prenda ni una marca", "jsonb_build_array(jsonb_build_object('clave', 'blusa', 'copias', 1))", /rotulo_invalido/],
+  ["cinco prendas en un solo rótulo", "jsonb_build_array(jsonb_build_object('clave', :'p1' || '+' || :'p2' || '+' || :'p1' || '+' || :'p2' || '+' || :'p1', 'copias', 1))", /rotulo_invalido/],
+  ["una prenda que no existe", "jsonb_build_array(jsonb_build_object('clave', gen_random_uuid()::text, 'copias', 1))", /producto_no_existe/],
+  ["una marca que no existe", "jsonb_build_array(jsonb_build_object('clave', 'marca:' || gen_random_uuid()::text, 'copias', 1))", /marca_no_existe/],
+  ["más de 100 rótulos", "(select jsonb_agg(jsonb_build_object('clave', :'p1', 'copias', 1)) from generate_series(1, 101))", /demasiados_rotulos/],
+]) {
+  const r = caso(`select retail.pedir_rotulos(:'lima', ${rotulos}, gen_random_uuid());`);
+  esperar(`se rechaza ${nombre}`, !r.ok && error.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`set local request.jwt.claim.sub = '${MICAELA}';\nselect retail.pedir_rotulos(:'lima', jsonb_build_array(jsonb_build_object('clave', :'p1', 'copias', 1)), gen_random_uuid());`);
+  esperar("pedir rótulos en una sede que la cuenta no opera: 42501", !r.ok && /sede_ajena|No operas/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`insert into retail.impresiones_etiquetas (ubicacion_id, token_cliente, tipo, total) values (:'lima', gen_random_uuid(), 'rotulos', 1);`);
+  esperar("una tanda de rótulos sin su lista no entra a la tabla", !r.ok && /impresiones_etiquetas_rotulos_lista/.test(r.error), r.error ?? r.salida);
 }
 
 // --- Control: el índice único es lo que impide la tanda doble -----------------------------------------------------------------

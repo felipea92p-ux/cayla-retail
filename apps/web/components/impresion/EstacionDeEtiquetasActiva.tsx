@@ -6,13 +6,37 @@ import { useSedeActiva } from "@/components/SedeActiva";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { imprimirEtiquetasSinCuadro } from "@/components/impresion/imprimirEtiquetasSinCuadro";
 import { createClient } from "@/lib/supabase/client";
-import { expandir, sinDescuento, type EtiquetaPrecio } from "@/lib/etiqueta-precio-reglas";
-import { armarRotulos, type ModeloRotulo, type Rotulo } from "@/lib/rotulos-reglas";
-import { REVISAR_ETIQUETAS_CADA_MS, textoDeLaEstacion, unidadesComoParametro } from "@/lib/estacion-de-etiquetas";
+import { expandir, fechaEtiqueta, sinDescuento, type EtiquetaPrecio } from "@/lib/etiqueta-precio-reglas";
+import { armarRotulos, type MarcaRotulo, type ModeloRotulo, type Rotulo } from "@/lib/rotulos-reglas";
+import { idsDeLosRotulos, REVISAR_ETIQUETAS_CADA_MS, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "@/lib/estacion-de-etiquetas";
+import { hoyLima } from "@/lib/fechas-lima";
 
-type Fila = { impresion_id: string | null; unidades: unknown; sin_descuento: boolean | null; con_rotulo: boolean | null; pendientes: number };
+type Fila = { impresion_id: string | null; tipo: string | null; unidades: unknown; rotulos: unknown; sin_descuento: boolean | null; con_rotulo: boolean | null; pendientes: number };
 type Tanda = { etiquetas: EtiquetaPrecio[]; modelos?: ModeloRotulo[]; impreso: string };
-type Trabajo = { hoja: EtiquetaPrecio[]; impreso: string; rotulos?: ReadonlyMap<string, Rotulo> };
+type Trabajo = { hoja: EtiquetaPrecio[]; impreso: string; rotulos?: ReadonlyMap<string, Rotulo>; rotulosSueltos?: Rotulo[] };
+
+/** Lo que la estación arma de una fila de la cola: las etiquetas (con su rótulo si se pidió) o los rótulos sueltos. `null`: nada que imprimir. */
+async function armarTrabajo(fila: Fila): Promise<Trabajo | null> {
+  if (fila.tipo === "rotulos") {
+    const pedidos = rotulosDeLaCola(fila.rotulos);
+    const { productos, marcas } = idsDeLosRotulos(pedidos);
+    if (pedidos.length === 0) return null;
+    const r = await fetch(`/api/rotulos/tanda?productos=${productos.join(",")}&marcas=${marcas.join(",")}`, { cache: "no-store", headers: { "x-espera": "no" } });
+    if (!r.ok) return null;
+    const datos = (await r.json()) as { modelos: ModeloRotulo[]; marcas: MarcaRotulo[] };
+    const sueltos = rotulosParaImprimir(pedidos, datos.modelos, datos.marcas);
+    return sueltos.length > 0 ? { hoja: [], impreso: fechaEtiqueta(hoyLima()), rotulosSueltos: sueltos } : null;
+  }
+  const unidades = unidadesComoParametro(fila.unidades);
+  if (!unidades) return null;
+  const r = await fetch(`/api/etiquetas-de-precio/tanda?unidades=${unidades}`, { cache: "no-store", headers: { "x-espera": "no" } });
+  if (!r.ok) return null;
+  const tanda = (await r.json()) as Tanda;
+  const hoja = expandir(fila.sin_descuento ? tanda.etiquetas.map(sinDescuento) : tanda.etiquetas, {});
+  if (hoja.length === 0) return null;
+  const rotulos = fila.con_rotulo ? new Map((tanda.modelos ?? []).map((m) => [m.productoId, armarRotulos([m], false)[0]] as const)) : undefined;
+  return { hoja, impreso: tanda.impreso, rotulos };
+}
 
 /** Deja que React monte la hoja en el `<body>`. Con un reloj y no con `requestAnimationFrame`: con la ventana del almacén minimizada o
  *  detrás de otra, el navegador no pinta cuadros y la estación se quedaba esperando con la tanda tomada (lo mismo que la de la caja). */
@@ -60,16 +84,11 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
 
         let impresa = false;
         try {
-          const unidades = unidadesComoParametro(fila.unidades);
-          const r = unidades ? await fetch(`/api/etiquetas-de-precio/tanda?unidades=${unidades}`, { cache: "no-store", headers: { "x-espera": "no" } }) : null;
-          const tanda = r?.ok ? ((await r.json()) as Tanda) : null;
-          const etiquetas = tanda ? (fila.sin_descuento ? tanda.etiquetas.map(sinDescuento) : tanda.etiquetas) : [];
-          const hoja = expandir(etiquetas, {});
-          // Sin nada que imprimir (la prenda ya no tiene código, o la lectura falló), no se dice «impresa»: vuelve a la cola y, tras 5
+          // Sin nada que imprimir (la prenda ya no tiene código, la lectura falló), no se dice «impresa»: vuelve a la cola y, tras 5
           // intentos, se deja.
-          if (tanda && hoja.length > 0) {
-            const rotulos = fila.con_rotulo ? new Map((tanda.modelos ?? []).map((m) => [m.productoId, armarRotulos([m], false)[0]] as const)) : undefined;
-            setTrabajo({ hoja, impreso: tanda.impreso, rotulos });
+          const trabajo = await armarTrabajo(fila);
+          if (trabajo) {
+            setTrabajo(trabajo);
             await darleUnMomento();
             await imagenesListas();
             const nodo = document.querySelector<HTMLElement>(`#${ID_HOJA_ETIQUETAS}[data-estacion]`);
@@ -112,7 +131,7 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
       >
         <Chip tono={sinCola ? "ambar" : "pizarra"}>{textoDeLaEstacion(pendientes, sinCola)}</Chip>
       </div>
-      {trabajo && <HojaEtiquetasPrecio hoja={trabajo.hoja} impreso={trabajo.impreso} modo={modoDeEtiquetasGuardado()} rotulos={trabajo.rotulos} estacion />}
+      {trabajo && <HojaEtiquetasPrecio hoja={trabajo.hoja} impreso={trabajo.impreso} modo={modoDeEtiquetasGuardado()} rotulos={trabajo.rotulos} rotulosSueltos={trabajo.rotulosSueltos} estacion />}
     </>
   );
 }

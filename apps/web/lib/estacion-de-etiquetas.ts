@@ -8,6 +8,7 @@
  * sigue apagado. La regla es pura; la estación solo la obedece.
  */
 import { preferenciaLocal } from "./preferencia-local";
+import { armarRotulos, MAX_COPIAS, rotuloDeMarca, type MarcaRotulo, type ModeloRotulo, type Rotulo } from "./rotulos-reglas";
 import type { Ventana } from "./ventana-de-impresion";
 
 const VALORES = ["si", "no"] as const;
@@ -42,4 +43,55 @@ export function textoDeLaEstacion(pendientes: number, sinCola: boolean): string 
   if (sinCola) return "Etiquetas: sin conexión con la cola";
   if (pendientes > 0) return pendientes === 1 ? "Etiquetas: 1 tanda por imprimir" : `Etiquetas: ${pendientes} tandas por imprimir`;
   return "Imprime las etiquetas del piso";
+}
+
+/** Un rótulo pedido desde el celular (`pedir_rotulos`): su clave —la de `armarRotulos` o `rotuloDeMarca`— y cuántas copias. */
+export type RotuloPedido = { clave: string; copias: number };
+
+const CLAVE_MARCA = /^marca:([0-9a-f-]{36})$/i;
+const CLAVE_PRENDAS = /^[0-9a-f-]{36}(\+[0-9a-f-]{36}){0,3}$/i;
+
+/** Los rótulos de lo que la cola guardó, revisados otra vez: solo claves de prenda o de marca, con 1 a 20 copias. */
+export function rotulosDeLaCola(rotulos: unknown): RotuloPedido[] {
+  if (!Array.isArray(rotulos)) return [];
+  return rotulos.flatMap((r) => {
+    if (!r || typeof r !== "object") return [];
+    const { clave, copias } = r as { clave?: unknown; copias?: unknown };
+    const valida = typeof clave === "string" && (CLAVE_MARCA.test(clave) || CLAVE_PRENDAS.test(clave));
+    return valida && Number.isInteger(copias) && (copias as number) >= 1 && (copias as number) <= MAX_COPIAS ? [{ clave: clave as string, copias: copias as number }] : [];
+  });
+}
+
+/** Qué leer de la base para armarlos: las prendas y las marcas que nombran sus claves, sin repetir. */
+export function idsDeLosRotulos(pedidos: readonly RotuloPedido[]): { productos: string[]; marcas: string[] } {
+  const productos = new Set<string>();
+  const marcas = new Set<string>();
+  for (const { clave } of pedidos) {
+    const marca = CLAVE_MARCA.exec(clave)?.[1];
+    if (marca) marcas.add(marca);
+    else clave.split("+").forEach((id) => productos.add(id));
+  }
+  return { productos: [...productos], marcas: [...marcas] };
+}
+
+/**
+ * Los rótulos que salen, cada uno tantas veces como sus copias, armados con lo que la base dice HOY (nombre, marca, tallas): los mismos
+ * que dibuja la pantalla de Rótulos (`armarRotulos`, «todas en uno» si la clave junta varias prendas; `rotuloDeMarca`). Un rótulo cuya
+ * prenda o marca ya no está se deja afuera: no se imprime a medias.
+ */
+export function rotulosParaImprimir(pedidos: readonly RotuloPedido[], modelos: readonly ModeloRotulo[], marcas: readonly MarcaRotulo[]): Rotulo[] {
+  const modeloDe = new Map(modelos.map((m) => [m.productoId, m]));
+  const marcaDe = new Map(marcas.map((m) => [m.id, m]));
+  return pedidos.flatMap(({ clave, copias }) => {
+    const idMarca = CLAVE_MARCA.exec(clave)?.[1];
+    let rotulo: Rotulo | null = null;
+    if (idMarca) {
+      const m = marcaDe.get(idMarca);
+      rotulo = m ? rotuloDeMarca(m) : null;
+    } else {
+      const ms = clave.split("+").map((id) => modeloDe.get(id));
+      rotulo = ms.every((m): m is ModeloRotulo => !!m) ? (armarRotulos(ms, ms.length > 1)[0] ?? null) : null;
+    }
+    return rotulo ? Array.from({ length: copias }, () => rotulo) : [];
+  });
 }

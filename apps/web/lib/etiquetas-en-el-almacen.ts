@@ -22,6 +22,8 @@ export const MAX_POR_PRENDA_EN_EL_ALMACEN = 999;
 export const MAX_POR_TANDA_EN_EL_ALMACEN = 2000;
 /** Las prendas distintas de una tanda: la estación las vuelve a leer por la dirección (`?unidades=`), y 250 son unos 10 KB. */
 export const MAX_PRENDAS_EN_EL_ALMACEN = 250;
+/** Los rótulos distintos de una tanda (`pedir_rotulos`). */
+export const MAX_ROTULOS_EN_EL_ALMACEN = 100;
 
 /** Cómo arranca «Imprimir en el almacén» donde nadie lo tocó: encendido sin mouse (celular, tablet), apagado en la computadora. */
 export function enElAlmacenDeFabrica(sinMouse: boolean): SiNo {
@@ -67,16 +69,20 @@ export function frenoDelPedido(unidades: Readonly<Record<string, number>>): stri
 /** Cómo va una tanda pedida desde este equipo. */
 export type FaseDelPedido = "mandando" | "en-cola" | "impresa" | "error";
 
+/** Lo que se manda: etiquetas de precio (con o sin el rótulo de cada prenda) o rótulos de anaquel sueltos. */
+export type PiezaDelAlmacen = "etiqueta" | "rotulo";
+
 /** Lo que dice la pantalla de esa tanda: una frase corta y el tono de su insignia. */
-export function caraDelPedido(fase: FaseDelPedido, total: number): { texto: string; tono: "pizarra" | "verde" | "ambar" } {
-  const cuantas = total === 1 ? "1 etiqueta" : `${total.toLocaleString("es-PE")} etiquetas`;
+export function caraDelPedido(fase: FaseDelPedido, total: number, pieza: PiezaDelAlmacen = "etiqueta"): { texto: string; tono: "pizarra" | "verde" | "ambar" } {
+  const [una, varias, impresa, impresas] = pieza === "rotulo" ? ["rótulo", "rótulos", "impreso", "impresos"] : ["etiqueta", "etiquetas", "impresa", "impresas"];
+  const cuantas = total === 1 ? `1 ${una}` : `${total.toLocaleString("es-PE")} ${varias}`;
   switch (fase) {
     case "mandando":
       return { texto: "Mandando al almacén", tono: "pizarra" };
     case "en-cola":
       return { texto: `${cuantas} en la cola del almacén`, tono: "pizarra" };
     case "impresa":
-      return { texto: total === 1 ? "1 etiqueta impresa en el almacén" : `${cuantas} impresas en el almacén`, tono: "verde" };
+      return { texto: `${cuantas} ${total === 1 ? impresa : impresas} en el almacén`, tono: "verde" };
     case "error":
       return { texto: "No se pudo mandar al almacén", tono: "ambar" };
   }
@@ -85,4 +91,22 @@ export function caraDelPedido(fase: FaseDelPedido, total: number): { texto: stri
 /** Lo que responde la base (`fn_etiquetas_estado`) traducido a la fase de la pantalla. `null` (sin permiso, o borrada) sigue en la cola. */
 export function faseDeLaBase(estado: unknown): FaseDelPedido {
   return estado === "impresa" ? "impresa" : "en-cola";
+}
+
+/**
+ * Los rótulos que pide la pantalla de Rótulos, como viajan a la base (`pedir_rotulos`): cada uno por su clave con sus copias, los que
+ * salen (al menos una copia), en el orden de la tira. Las copias se topan como las topa la pantalla (`MAX_COPIAS`, 20).
+ */
+export function rotulosDelPedido(rotulos: readonly { clave: string }[], copias: Readonly<Record<string, number>>): { clave: string; copias: number }[] {
+  return rotulos.flatMap((r) => {
+    const n = Math.min(20, Math.max(0, Math.trunc(copias[r.clave] ?? 0)));
+    return n > 0 ? [{ clave: r.clave, copias: n }] : [];
+  });
+}
+
+/** Por qué no se puede mandar esta tanda de rótulos, en palabras; `null` si se puede. */
+export function frenoDeLosRotulos(pedidos: readonly { copias: number }[]): string | null {
+  if (pedidos.length === 0) return "No hay rótulos que imprimir.";
+  if (pedidos.length > MAX_ROTULOS_EN_EL_ALMACEN) return `Son ${pedidos.length} rótulos: al almacén van hasta ${MAX_ROTULOS_EN_EL_ALMACEN} por vez.`;
+  return null;
 }

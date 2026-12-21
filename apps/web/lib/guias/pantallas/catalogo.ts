@@ -2196,7 +2196,7 @@ export const GUIA_ROTULOS: Guia = {
       ancla: "rotulos.imprimir",
       opcional: true,
       titulo: "Imprimir",
-      texto: "Arriba, el botón dice cuántos rótulos salen y los manda a la Brother. El de al lado abre la guía de impresión, con fotos, por si sale corto, chico o girado.",
+      texto: "Arriba, el botón dice cuántos rótulos salen y los manda a la Brother; desde el celular, a la del almacén. El de al lado abre la guía de impresión, con fotos, por si sale corto, chico o girado.",
     },
     {
       id: "aviso-mac",

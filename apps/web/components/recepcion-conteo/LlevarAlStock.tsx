@@ -623,7 +623,7 @@ export function SalidaHecha({
   useEffect(() => {
     if (!enElAlmacen || !pedida || !listas || !hayQueImprimir || enVuelo.current || !sede?.ubicacionId) return;
     enVuelo.current = true;
-    setPedidoAlAlmacen(pedirAlAlmacen({ ubicacionId: sede.ubicacionId, unidades: unidadesDeLaHoja(hoja), total: hoja.length, sinDescuento: false, conRotulo: false }));
+    setPedidoAlAlmacen(pedirAlAlmacen({ tipo: "etiquetas", ubicacionId: sede.ubicacionId, unidades: unidadesDeLaHoja(hoja), total: hoja.length, sinDescuento: false, conRotulo: false }));
   }, [enElAlmacen, pedida, listas, hayQueImprimir, hoja, sede?.ubicacionId]);
   useEffect(() => {
     if (!enCola || !abierta.current) return;

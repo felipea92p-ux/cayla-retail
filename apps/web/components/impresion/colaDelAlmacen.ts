@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { avisar } from "@/components/ui/Avisos";
 import { createClient } from "@/lib/supabase/client";
-import { caraDelPedido, faseDeLaBase, type FaseDelPedido } from "@/lib/etiquetas-en-el-almacen";
+import { caraDelPedido, faseDeLaBase, type FaseDelPedido, type PiezaDelAlmacen } from "@/lib/etiquetas-en-el-almacen";
 
 /**
  * Las tandas de etiquetas que ESTE equipo pidió al almacén (`retail.pedir_etiquetas`, migración 20261221215000) y cómo va cada una. Vive
@@ -21,15 +21,14 @@ const LENTO_MS = 20_000;
 const RAPIDO_HASTA_MS = 3 * 60 * 1000;
 const HASTA_MS = 3 * 60 * 60 * 1000;
 
-export type PedidoAlAlmacen = {
-  ubicacionId: string;
-  unidades: Record<string, number>;
-  total: number;
-  sinDescuento: boolean;
-  conRotulo: boolean;
-};
+/** Una tanda de etiquetas de precio (`pedir_etiquetas`) o de rótulos de anaquel sueltos (`pedir_rotulos`). */
+export type PedidoAlAlmacen =
+  | { tipo: "etiquetas"; ubicacionId: string; unidades: Record<string, number>; total: number; sinDescuento: boolean; conRotulo: boolean }
+  | { tipo: "rotulos"; ubicacionId: string; rotulos: { clave: string; copias: number }[]; total: number };
 
-type EstadoDelPedido = { fase: FaseDelPedido; total: number };
+type EstadoDelPedido = { fase: FaseDelPedido; total: number; pieza: PiezaDelAlmacen };
+
+const piezaDe = (p: PedidoAlAlmacen): PiezaDelAlmacen => (p.tipo === "rotulos" ? "rotulo" : "etiqueta");
 
 /** `estado` es el mismo objeto mientras no cambie: `useSyncExternalStore` lo compara por referencia. */
 type Pedido = PedidoAlAlmacen & { estado: EstadoDelPedido; id: string | null; inicio: number; reloj?: number; vuelta: number };
@@ -44,7 +43,7 @@ function avisarCambio() {
 function fijar(token: string, fase: FaseDelPedido, id?: string) {
   const p = pedidos.get(token);
   if (!p) return;
-  p.estado = { fase, total: p.total };
+  p.estado = { fase, total: p.total, pieza: piezaDe(p) };
   if (id) p.id = id;
   avisarCambio();
 }
@@ -55,7 +54,7 @@ function arrancar(token: string) {
   window.clearTimeout(p.reloj);
   p.vuelta += 1;
   p.inicio = Date.now();
-  p.estado = { fase: "mandando", total: p.total };
+  p.estado = { fase: "mandando", total: p.total, pieza: piezaDe(p) };
   avisarCambio();
   const vuelta = p.vuelta;
   // Una respuesta que llega después de un «Reintentar» no pisa la vuelta nueva.
@@ -68,7 +67,7 @@ function arrancar(token: string) {
     if (!vigente()) return;
     if (faseDeLaBase(data) === "impresa") {
       fijar(token, "impresa");
-      avisar.exito(caraDelPedido("impresa", p.total).texto);
+      avisar.exito(caraDelPedido("impresa", p.total, piezaDe(p)).texto);
       return;
     }
     const pasado = Date.now() - p.inicio;
@@ -76,15 +75,16 @@ function arrancar(token: string) {
   };
 
   void (async () => {
-    const { data, error } = await supabase
-      .rpc("pedir_etiquetas" as never, {
-        p_ubicacion_id: p.ubicacionId,
-        p_unidades: p.unidades,
-        p_sin_descuento: p.sinDescuento,
-        p_con_rotulo: p.conRotulo,
-        p_token: token,
-      } as never)
-      .setHeader("x-espera", "no");
+    const { data, error } = await (p.tipo === "rotulos"
+      ? supabase.rpc("pedir_rotulos" as never, { p_ubicacion_id: p.ubicacionId, p_rotulos: p.rotulos, p_token: token } as never)
+      : supabase.rpc("pedir_etiquetas" as never, {
+          p_ubicacion_id: p.ubicacionId,
+          p_unidades: p.unidades,
+          p_sin_descuento: p.sinDescuento,
+          p_con_rotulo: p.conRotulo,
+          p_token: token,
+        } as never)
+    ).setHeader("x-espera", "no");
     if (!vigente()) return;
     if (error || typeof data !== "string") {
       fijar(token, "error");
@@ -99,7 +99,7 @@ function arrancar(token: string) {
 /** Pide una tanda al almacén. Devuelve el token del pedido, con el que se sigue cómo va. */
 export function pedirAlAlmacen(pedido: PedidoAlAlmacen): string {
   const token = crypto.randomUUID();
-  pedidos.set(token, { ...pedido, estado: { fase: "mandando", total: pedido.total }, id: null, inicio: Date.now(), vuelta: 0 });
+  pedidos.set(token, { ...pedido, estado: { fase: "mandando", total: pedido.total, pieza: piezaDe(pedido) }, id: null, inicio: Date.now(), vuelta: 0 });
   arrancar(token);
   return token;
 }

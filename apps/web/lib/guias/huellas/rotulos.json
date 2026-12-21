@@ -2,7 +2,7 @@
   "guia": "rotulos",
   "ruta": "/rotulos",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 21,
+  "total": 22,
   "controles": {
     "components/GuiaImpresion.tsx": [
       "button «Ir al paso»",
@@ -20,6 +20,7 @@
     "components/ImprimirRotulos.tsx": [
       "BotonImprimir «→mandar»",
       "Volver «(sin nombre)»",
+      "button «Reintentar»",
       "SegmentoDeslizante «Qué rótulos imprimes»",
       "button «Quitar todas»",
       "button «{`Quitar ${m.nombre}»",

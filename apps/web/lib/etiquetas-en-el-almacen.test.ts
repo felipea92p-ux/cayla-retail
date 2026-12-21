@@ -10,6 +10,8 @@ import {
   MAX_POR_TANDA_EN_EL_ALMACEN,
   MAX_PRENDAS_EN_EL_ALMACEN,
   muestraElInterruptor,
+  frenoDeLosRotulos,
+  rotulosDelPedido,
   totalDeUnidades,
   unidadesDeLaHoja,
 } from "./etiquetas-en-el-almacen";
@@ -119,8 +121,29 @@ describe("caraDelPedido y faseDeLaBase", () => {
     expect(caraDelPedido("error", 3).tono).toBe("ambar");
   });
 
+  it("con rótulos habla de rótulos", () => {
+    expect(caraDelPedido("en-cola", 1, "rotulo").texto).toBe("1 rótulo en la cola del almacén");
+    expect(caraDelPedido("impresa", 4, "rotulo").texto).toBe("4 rótulos impresos en el almacén");
+  });
+
   it("solo «impresa» la da por impresa; lo demás (pendiente, tomada, sin respuesta) sigue en la cola", () => {
     expect(faseDeLaBase("impresa")).toBe("impresa");
     for (const estado of ["pendiente", "tomada", null, undefined, 3]) expect(faseDeLaBase(estado)).toBe("en-cola");
+  });
+});
+
+describe("rotulosDelPedido y frenoDeLosRotulos: lo que viaja desde la pantalla de Rótulos", () => {
+  it("cada rótulo con sus copias, en el orden de la tira; los que no salen no viajan; tope de 20", () => {
+    const rotulos = [{ clave: "a" }, { clave: "b+c" }, { clave: "marca:m" }, { clave: "d" }];
+    expect(rotulosDelPedido(rotulos, { a: 2, "b+c": 0, "marca:m": 25 })).toEqual([
+      { clave: "a", copias: 2 },
+      { clave: "marca:m", copias: 20 },
+    ]);
+  });
+
+  it("sin rótulos no se manda; hasta 100 sí, uno más no", () => {
+    expect(frenoDeLosRotulos([])).toMatch(/No hay rótulos/);
+    expect(frenoDeLosRotulos(Array.from({ length: 100 }, () => ({ copias: 1 })))).toBeNull();
+    expect(frenoDeLosRotulos(Array.from({ length: 101 }, () => ({ copias: 1 })))).toMatch(/100 por vez/);
   });
 });

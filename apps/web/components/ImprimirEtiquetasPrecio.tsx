@@ -241,7 +241,7 @@ export function ImprimirEtiquetasPrecio({
     const freno = frenoDelPedido(unidades);
     if (freno) return void avisar.aviso(freno);
     if (!sedeActiva?.ubicacionId) return void avisar.aviso("Elige tu sede arriba antes de mandar las etiquetas al almacén.");
-    setPedido(pedirAlAlmacen({ ubicacionId: sedeActiva.ubicacionId, unidades, total, sinDescuento: sinElDescuento, conRotulo: conRotulo && rotulos.size > 0 }));
+    setPedido(pedirAlAlmacen({ tipo: "etiquetas", ubicacionId: sedeActiva.ubicacionId, unidades, total, sinDescuento: sinElDescuento, conRotulo: conRotulo && rotulos.size > 0 }));
   };
   const caraDelAlmacen = enCola ? caraDelPedido(enCola.fase, enCola.total) : null;
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { estacionDeEtiquetas, estacionDeEtiquetasActiva, textoDeLaEstacion, unidadesComoParametro } from "./estacion-de-etiquetas";
+import { estacionDeEtiquetas, estacionDeEtiquetasActiva, idsDeLosRotulos, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "./estacion-de-etiquetas";
+import { armarRotulos, rotuloDeMarca } from "./rotulos-reglas";
 import { VENTANAS } from "./ventana-de-impresion";
 
 describe("estacionDeEtiquetasActiva: solo donde se imprime sin cuadro", () => {
@@ -53,5 +54,52 @@ describe("textoDeLaEstacion", () => {
     expect(textoDeLaEstacion(1, false)).toBe("Etiquetas: 1 tanda por imprimir");
     expect(textoDeLaEstacion(3, false)).toBe("Etiquetas: 3 tandas por imprimir");
     expect(textoDeLaEstacion(3, true)).toBe("Etiquetas: sin conexión con la cola");
+  });
+});
+
+describe("rótulos desde la cola: la estación arma los mismos que la pantalla", () => {
+  const p1 = "11111111-1111-4111-8111-111111111111";
+  const p2 = "22222222-2222-4222-8222-222222222222";
+  const m1 = "33333333-3333-4333-8333-333333333333";
+  const modelos = [
+    { productoId: p1, referencia: "Blusa Mar", marca: "CAYLA", tallas: ["S", "M"] },
+    { productoId: p2, referencia: "Polo Sol", marca: "CAYLA", tallas: ["M"] },
+  ];
+  const marcas = [{ id: m1, nombre: "Acuarela" }];
+
+  it("deja pasar solo claves de prenda (hasta 4 juntas) o de marca, con 1 a 20 copias", () => {
+    const cola = [
+      { clave: p1, copias: 2 },
+      { clave: `${p1}+${p2}`, copias: 1 },
+      { clave: `marca:${m1}`, copias: 3 },
+      { clave: "blusa", copias: 1 },
+      { clave: p2, copias: 0 },
+      { clave: p2, copias: 21 },
+      { clave: `${p1}+${p2}+${p1}+${p2}+${p1}`, copias: 1 },
+      "suelto",
+    ];
+    expect(rotulosDeLaCola(cola)).toEqual([
+      { clave: p1, copias: 2 },
+      { clave: `${p1}+${p2}`, copias: 1 },
+      { clave: `marca:${m1}`, copias: 3 },
+    ]);
+    expect(rotulosDeLaCola(null)).toEqual([]);
+  });
+
+  it("pide a la base las prendas y las marcas que nombran, sin repetir", () => {
+    expect(idsDeLosRotulos([{ clave: p1, copias: 1 }, { clave: `${p1}+${p2}`, copias: 1 }, { clave: `marca:${m1}`, copias: 1 }])).toEqual({ productos: [p1, p2], marcas: [m1] });
+  });
+
+  it("arma cada rótulo con su clave de siempre, tantas veces como sus copias", () => {
+    const salen = rotulosParaImprimir([{ clave: p1, copias: 2 }, { clave: `${p1}+${p2}`, copias: 1 }, { clave: `marca:${m1}`, copias: 1 }], modelos, marcas);
+    expect(salen.map((r) => r.clave)).toEqual([p1, p1, `${p1}+${p2}`, `marca:${m1}`]);
+    expect(salen[0]).toEqual(armarRotulos([modelos[0]], false)[0]);
+    expect(salen[2]).toEqual(armarRotulos(modelos, true)[0]);
+    expect(salen[3]).toEqual(rotuloDeMarca(marcas[0]));
+  });
+
+  it("un rótulo cuya prenda o marca ya no está no sale a medias", () => {
+    const otra = "44444444-4444-4444-8444-444444444444";
+    expect(rotulosParaImprimir([{ clave: `${p1}+${otra}`, copias: 1 }, { clave: `marca:${otra}`, copias: 1 }], modelos, marcas)).toEqual([]);
   });
 });
