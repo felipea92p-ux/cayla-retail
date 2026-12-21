@@ -215,3 +215,55 @@ SE ROMPE SI:
 2. **El celular recarga la página con boletas en la cola:** la tuerca deja de contarlas (la caja las imprime igual).
 3. **El título del aviso va a la izquierda**, no al centro como en la maqueta: `<Modal>` no centra su cabecera y no se le agregó una
    opción para esto.
+
+## Actualización 2026-12-21: las etiquetas y los rótulos del celular salen en la Brother del almacén
+
+Felipe, 2026-12-21: se intentó imprimir etiquetas desde el celular por el Bluetooth de la Brother QL-1110NWB y no se pudo; preguntó si era
+viable mandar la señal a la computadora del almacén y que ella imprima. Lo es, y es la misma forma que la boleta del piso.
+
+**Por qué no el Bluetooth ni el Wi-Fi del celular.** El Bluetooth de la QL-1110NWB solo lo usan las apps de Brother (iPrint&Label): una
+página web no llega a él. Por Wi-Fi (AirPrint en el iPhone, el servicio de impresión en Android) el celular no sabe cortar el rollo DK-22205
+de 62 mm cada 40,1 mm: la medida la pone el driver de Windows calibrado (ADR-0180), y sin él la etiqueta sale larga o girada, lo mismo que
+le pasaba a la Mac antes del ayudante (ADR-0304). Y cada vez se abriría el cuadro.
+
+1. **La cola de etiquetas** (migración `20261221215000_cola_de_etiquetas.sql`, `retail.impresiones_etiquetas`): una tanda de etiquetas
+   (`pedir_etiquetas`: qué prendas y cuántas, «sin el descuento», «con rótulo») o de rótulos de anaquel (`pedir_rotulos`: cada rótulo por
+   su clave con sus copias). **El precio no viaja:** el almacén lo vuelve a leer de la base al imprimir, con su sede
+   (`/api/etiquetas-de-precio/tanda`, la misma lectura de la pantalla). Cada toque lleva su token: el reintento devuelve la misma tanda.
+   La estación toma con `for update skip locked`, lo pedido en las últimas **24 h** (no 12, como la boleta: la prenda sigue ahí y unas
+   etiquetas pedidas en la tarde sirven a la mañana), 5 intentos, la colgada vuelve a los 2 min. Topes: 2000 etiquetas y 250 prendas
+   distintas por tanda (la estación las lee por la dirección), 100 rótulos de 1 a 20 copias. Permiso: operar la sede, sin módulo
+   (Etiquetas de precio y Rótulos no son módulos del menú, ADR-0161).
+2. **El celular** (`lib/etiquetas-en-el-almacen.ts`): «Imprimir en el almacén» es una preferencia del equipo, encendida de fábrica en el
+   aparato sin mouse (`MQ_SIN_IMPRESORA`) y apagada en la computadora, como «Imprimir en la caja». Su interruptor se ve en el celular (o
+   donde alguien lo encendió). Etiquetas de precio, la hoja «Ya están en el stock» de Recibir y Rótulos mandan a la cola
+   (`components/impresion/colaDelAlmacen.ts`) y dicen «N en la cola del almacén» → «N impresas en el almacén».
+3. **La estación del almacén** (`components/impresion/EstacionDeEtiquetas.tsx`, junto a la de la caja en `app/(app)/layout.tsx`;
+   `lib/estacion-de-etiquetas.ts`): solo donde la Brother imprime sin cuadro, la ventana `?ventana=etiquetas` de Windows con
+   `--kiosk-printing` o la Mac cuyo ayudante ve la Brother (de la MISMA pregunta que ya se le hace por las boletas,
+   `lib/ayudante-de-boletas.ts`). Revisa cada 5 s, imprime sin loader ni aviso (`imprimirEtiquetasSinCuadro.ts`) con la forma A o B de esa
+   computadora, y los rótulos sueltos van dentro de la misma hoja de etiquetas. Mientras imprime pone `data-imprime-la-estacion` en el body y
+   `globals.css` deja salir solo su hoja: la pantalla de Etiquetas tiene la suya montada siempre.
+
+DESCARTÉ:
+- **Bluetooth o AirPrint desde el celular:** ver arriba; además, ninguno sabe del ERP (qué se imprimió, si salió).
+- **Mandar el precio desde el celular:** un precio de hace un rato, o escrito a mano, saldría en una etiqueta que la caja no cobra.
+- **Un servidor local en la computadora del almacén al que el celular llame por la red de la tienda:** el ERP va por HTTPS y el navegador
+  frena una llamada a un HTTP de la red local; además, otro programa que instalar y cuidar en cada sede.
+- **Reusar `retail.impresiones`:** exige una venta y está en uso en producción; una tabla nueva se pega en una sola parte, sin tocar nada vivo.
+- **Una hoja de impresión aparte para los rótulos de la estación:** su regla de impresión y la de Etiquetas se esconden una a la otra
+  cuando las dos están montadas, y no saldría nada.
+
+SE ROMPE SI:
+1. **La computadora del almacén está apagada, dormida o con Chrome cerrado:** la tanda espera (hasta 24 h) y sale al volver; el celular
+   sigue en «en la cola del almacén». Pasó con la Mac de la caja (boletas que esperaron 40 a 53 min): a esa computadora se le quita la
+   suspensión.
+2. **El Chrome del almacén no tiene `--kiosk-printing` o no se abrió desde su ícono:** cada tanda abre el cuadro de impresión.
+3. **Nadie abrió el ERP una vez con `?ventana=etiquetas` en el almacén (Windows):** no hay estación y nada sale.
+4. **El almacén tiene elegida otra sede:** toma solo la cola de su sede activa.
+5. **No hay cómo apagar la estación desde la pantalla:** nace encendida y vive en `cayla-estacion-de-etiquetas`; si hiciera falta
+   apagarla en un equipo, se agrega su interruptor (pendiente en el backlog).
+
+**Producción:** pegar `supabase/migrations/20261221215000_cola_de_etiquetas.sql` en una sola parte (crea una tabla y funciones nuevas, no
+toca tablas en uso ni crea políticas, ADR-0195). Se puede pegar antes o después de publicar la web; sin ella, el celular dice «No se pudo
+mandar al almacén» y la estación muestra «sin conexión con la cola». Prueba: `pnpm pruebas:cola-de-etiquetas` (48 verificaciones).
