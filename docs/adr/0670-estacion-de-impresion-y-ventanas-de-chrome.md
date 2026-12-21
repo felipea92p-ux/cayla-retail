@@ -264,6 +264,8 @@ SE ROMPE SI:
 5. **No hay cómo apagar la estación desde la pantalla:** nace encendida y vive en `cayla-estacion-de-etiquetas`; si hiciera falta
    apagarla en un equipo, se agrega su interruptor (pendiente en el backlog).
 
-**Producción:** pegar `supabase/migrations/20261221215000_cola_de_etiquetas.sql` en una sola parte (crea una tabla y funciones nuevas, no
-toca tablas en uso ni crea políticas, ADR-0195). Se puede pegar antes o después de publicar la web; sin ella, el celular dice «No se pudo
-mandar al almacén» y la estación muestra «sin conexión con la cola». Prueba: `pnpm pruebas:cola-de-etiquetas` (48 verificaciones).
+**Producción:** `supabase/migrations/20261221215000_cola_de_etiquetas.sql` está **en producción desde el 2026-12-21** (con el OK de
+Felipe, «Pega la migración en prod»; MCP `apply_migration`, registrada como `20261221224525 cola_de_etiquetas`). Antes se verificó en solo
+lectura que ni la tabla ni las funciones existían; después, la tabla con RLS y sin políticas, sus 11 candados y 3 índices, las cinco funciones
+`security definer` sin permiso para `anon`, y sus huellas (`md5(pg_get_functiondef)`) idénticas a las de la base local. Una sola parte: crea una
+tabla y funciones nuevas, no toca tablas en uso ni crea políticas (ADR-0195). Prueba: `pnpm pruebas:cola-de-etiquetas` (48 verificaciones).
