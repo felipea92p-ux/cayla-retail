@@ -74,6 +74,11 @@ describe("después de salir", () => {
     // Ninguna prenda tiene código que la pistola lea: no hay nada que mandar.
     expect(textoDeImprimirTanda(3, 0)).toBe("Nada que imprimir");
   });
+  it("desde el celular dice que salen en el almacén", () => {
+    expect(textoDeImprimirTanda(12, 10, true)).toBe("Imprimir 10 en el almacén");
+    expect(textoDeImprimirTanda(1, null, true)).toBe("Imprimir la etiqueta en el almacén");
+    expect(textoDeImprimirTanda(3, 0, true)).toBe("Nada que imprimir");
+  });
   it("corrige lo último de esa prenda, sin importar mayúsculas", () => {
     const s = (id: string, prenda: string) => ({ id, productoId: "p", prenda, unidades: 1, quien: null, creadoEn: "", lineas: [] });
     expect(ultimaSalidaDe([s("1", "Polo"), s("2", "polo"), s("3", "Blusa")], "POLO")?.id).toBe("2");
