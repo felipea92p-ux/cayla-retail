@@ -504,6 +504,18 @@ describe("Mi plata rediseñada (maqueta compras-formidable-2026-10)", () => {
     expect([yape.envio, yape.resumen, taxi.envio, taxi.resumen]).toEqual([null, "Yape o Plin · con foto", null, "Sin papel"]);
   });
 
+  it("una compra anotada otro día dice de cuándo es; la del mismo día no lo escribe (también anotada de noche en Lima)", () => {
+    const [primera] = p.compras;
+    const con = (fecha: string, creadoEn: string) => movimientosDeLaCompradora({ ...p, compras: [{ ...primera, fecha, creadoEn }], gastos: [], anotada: [] });
+    const fila = (r: ReturnType<typeof con>) => [...r.actuales, ...r.antes][0];
+    const deAntes = fila(con("2026-10-02", "2026-10-23T11:20:00Z"));
+    expect([deAntes.delDia, deAntes.partes.at(-1)]).toEqual(["02/10", "Del 02/10"]);
+    // 01:00 UTC del 24 son las 20:00 del 23 en Lima: es el mismo día, no se escribe.
+    const deNoche = fila(con("2026-10-23", "2026-10-24T01:00:00Z"));
+    expect(deNoche.delDia).toBeUndefined();
+    expect(deNoche.partes).not.toContain("Del 23/10");
+  });
+
   it("el pie de la lista suma lo que entró y lo que salió de la plata (no el texto de cada fila)", () => {
     expect(totalesDeLaLista([])).toEqual({ entro: 0, salio: 0 });
     expect(

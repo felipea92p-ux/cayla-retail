@@ -2730,6 +2730,7 @@ export const GUIA_APUNTAR_BOLSA: Guia = {
     { id: "marca", ancla: "bolsa.marca", titulo: "La marca", texto: "Toca la marca; el proveedor queda puesto solo. Si la traen dos, te preguntamos quién te la vendió esta vez." },
     { id: "total", ancla: "bolsa.total", titulo: "El total del ticket", texto: "Lo que dice el ticket, aunque todavía no lo hayas pagado todo." },
     { id: "prendas", ancla: "bolsa.prendas", titulo: "Cuántas prendas", texto: "Las que van en la bolsa. La tienda las cuenta al llegar y te avisa si falta alguna." },
+    { id: "fecha", ancla: "compra.fecha", titulo: "El día de la compra", texto: "Sale con hoy. Si compraste otro día, cámbialo aquí: con ese día quedan la compra y su pago, y después ya no se corrige." },
     { id: "pago", ancla: "bolsa.pago", titulo: "Cuándo se paga", texto: "«Ahora» si pagaste algo en el puesto, aunque sea una parte; «Después» si lo paga Compras." },
     { id: "pagado", ancla: "bolsa.pagado", opcional: true, titulo: "Cuánto pagaste", texto: "Viene con el total. Si pagaste solo una parte, cámbialo: abajo te decimos cuánto queda pendiente con ese proveedor." },
     { id: "medio", ancla: "bolsa.medio", opcional: true, titulo: "Cómo pagaste", texto: "Yape, efectivo o transferencia. Lo pagado sale de tu plata para compras." },
@@ -3004,6 +3005,13 @@ export const GUIA_COMPRA_RAPIDA: Guia = {
       opcional: true,
       titulo: "La serie y el número del papel",
       texto: "Cópialos como están arriba del papel (F001, 000123). Con ellos la compra entra sola a los libros cuando la tienda la recibe, sin que Compras tenga que copiarlos.",
+    },
+    {
+      id: "fecha",
+      ancla: "compra.fecha",
+      opcional: true,
+      titulo: "El día de la compra",
+      texto: "Sale con hoy. Si compraste otro día, cámbialo aquí: con ese día quedan la compra y su pago, y después ya no se corrige.",
     },
     {
       id: "foto",

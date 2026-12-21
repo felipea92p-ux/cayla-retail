@@ -3,6 +3,7 @@ import { leerMontoPlata } from "./monto-plata-reglas";
 import { MONTO_MAXIMO_PLATA, problemaDeMonto } from "./fondos-reglas";
 import { problemaPagado, type MedioPagoCompra, type PagoCompra, type TipoPapel } from "./compra-rapida-reglas";
 import { soles } from "./compras-reglas";
+import { campoFechaDelPapel, fechaDelPapelParaBase, type FechaDelPapel } from "./fecha-del-papel-reglas";
 
 // Compras por bolsa (ADR-0721): lo que «Apuntar una bolsa» decide sin la base. La compradora apunta, al pagar, lo mínimo de cada bolsa
 // que sale de Lima: la foto del ticket, la marca, el total, cuántas prendas, si pagó ahora (y cuánto y cómo) o se paga después, a qué
@@ -31,6 +32,8 @@ export type ApunteBolsa = {
   sticker: string;
   /** Lo que la persona escribió de cada bolsa cuando van a varias tiendas; lo que no escribió lo pone `repartoVigente`. */
   reparto: Reparto;
+  /** El día de la compra, si la pantalla lo pregunta (`null` = hoy). Sin él no entra a la guía ni viaja. */
+  fecha?: { valor: FechaDelPapel; hoy: string };
 };
 
 /** Una bolsa del reparto, como se ve en su fila. */
@@ -187,6 +190,7 @@ export function camposBolsa(v: ApunteBolsa, r: Responsable): CampoDeGuia[] {
     { id: "marca", nombre: "La marca", requerido: true, hecho: v.marca !== null, pendiente: "Elige de qué marca es." },
     { id: "total", nombre: "El total del ticket", requerido: true, hecho: total === null, pendiente: total ?? "" },
     { id: "prendas", nombre: "Cuántas prendas", requerido: true, hecho: prendas === null, pendiente: prendas ?? "" },
+    ...(v.fecha ? [campoFechaDelPapel(v.fecha.valor, v.fecha.hoy)] : []),
     ...(v.pago.forma === "ahora"
       ? [
           { id: "pagado", nombre: "Cuánto pagaste", requerido: true, hecho: pagado === null, pendiente: pagado ?? "" },
@@ -210,10 +214,12 @@ export function apunteParaBase(v: ApunteBolsa): {
   p_pagado: number;
   p_medio: MedioPagoCompra | null;
   p_bolsas: { destino_id: string; prendas: number; monto: number; sticker: number }[];
+  p_fecha?: string;
 } {
   const total = leerMontoPlata(v.total) ?? 0;
   const pagado = pagadoDe(v.pago) ?? 0;
   return {
+    ...(v.fecha ? fechaDelPapelParaBase(v.fecha.valor, v.fecha.hoy) : {}),
     p_proveedor_id: v.marca!.proveedorId,
     p_marca_id: v.marca!.id,
     p_tipo: v.tipo!,

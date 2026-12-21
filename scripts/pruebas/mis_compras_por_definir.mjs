@@ -39,9 +39,11 @@ const leerMigracion = (archivo) =>
   readFileSync(join(RAIZ, "supabase", "migrations", archivo), "utf8")
     .replace(/^set lock_timeout.*$/gm, "")
     .replace(/^reset (lock_timeout|search_path);$/gm, "");
+// Estas migraciones recrean funciones de antes de la fecha del papel (20261215000000): se quita antes de pegarlas, o quedarían dos firmas.
+const REBOBINAR = readFileSync(join(RAIZ, "scripts/pruebas/rebobinar_registrar_compra.sql"), "utf8");
 const MIGRACION = process.argv.includes("--sin-migracion")
   ? ""
-  : leerMigracion("20261113211000_mis_compras_por_definir.sql") + "\n" + leerMigracion("20261114205000_marca_opcional_al_decir_que_es.sql");
+  : [REBOBINAR.slice(REBOBINAR.indexOf("do $mig$"), REBOBINAR.indexOf("end $mig$;") + "end $mig$;".length), leerMigracion("20261113211000_mis_compras_por_definir.sql"), leerMigracion("20261114205000_marca_opcional_al_decir_que_es.sql")].join("\n");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder: compra, manda y ve «Revisar compras»
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante de Trujillo: recibe

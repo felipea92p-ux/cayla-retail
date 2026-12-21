@@ -28,6 +28,8 @@ const arg = (nombre, porDefecto) => {
 const CONTENEDOR = arg("--contenedor", process.env.RETAIL_CONTENEDOR_PG || "supabase_db_cayla-retail");
 const VER_TODO = process.argv.includes("--ver");
 const MIGRACION = readFileSync(join(RAIZ, "supabase/migrations/20261128171000_compras_por_bolsa_apuntar.sql"), "utf8").replace(/^set lock_timeout.*$/gm, "");
+// Antes de pegar la versión de nueve datos hay que quitar la de diez (la fecha del papel, 20261215000000), o quedarían dos firmas.
+const REBOBINAR_BOLSAS = readFileSync(join(RAIZ, "scripts/pruebas/rebobinar_apuntar_bolsas.sql"), "utf8");
 
 const SANDRA = "22222222-2222-4222-8222-000000000005"; // líder: compra en Gamarra
 
@@ -60,6 +62,7 @@ grant execute on function pg_temp.apunta(uuid, uuid, uuid, text, numeric, text, 
 const PRELUDIO = `
 set client_min_messages = warning;
 begin;
+${REBOBINAR_BOLSAS}
 ${MIGRACION}
 ${MIGRACION}
 set local search_path = retail, public, extensions;

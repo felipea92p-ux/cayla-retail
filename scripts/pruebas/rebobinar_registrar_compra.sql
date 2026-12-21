@@ -7,6 +7,24 @@
 --
 -- Idempotente: sin la de diez parámetros (una base anterior a la migración) no hace nada. El cuerpo es el de la función de ocho parámetros tal como
 -- la dejó 20261027231000 (H11), al revés de lo que añade 20261029193000.
+-- Antes, se quita la fecha del papel (20261215000000): la de once datos vuelve a ser la de diez, con el cuerpo de antes. Idempotente.
+do $mig$
+declare
+  v_def text;
+begin
+  if to_regprocedure('retail.registrar_compra_rapida(uuid,uuid,text,numeric,text,jsonb,numeric,text,text,text,date)') is null then
+    return;
+  end if;
+  v_def := pg_get_functiondef('retail.registrar_compra_rapida(uuid,uuid,text,numeric,text,jsonb,numeric,text,text,text,date)'::regprocedure);
+  v_def := replace(v_def, ', p_fecha date DEFAULT NULL::date)', ')');
+  v_def := regexp_replace(v_def, '  -- La fecha del papel, el día en que compró \(20261215000000\).*?(  -- La serie y el número del papel:)', '\1');
+  v_def := replace(v_def, E'\n    perform retail.fn_cerrar_fecha_del_papel(p_id, p_fecha);', '');
+  drop function retail.registrar_compra_rapida(uuid, uuid, text, numeric, text, jsonb, numeric, text, text, text, date);
+  execute v_def;
+  revoke all on function retail.registrar_compra_rapida(uuid, uuid, text, numeric, text, jsonb, numeric, text, text, text) from public, anon;
+  grant execute on function retail.registrar_compra_rapida(uuid, uuid, text, numeric, text, jsonb, numeric, text, text, text) to authenticated;
+end $mig$;
+
 do $mig$
 begin
   if to_regprocedure('retail.registrar_compra_rapida(uuid,uuid,text,numeric,text,jsonb,numeric,text,text,text)') is null then

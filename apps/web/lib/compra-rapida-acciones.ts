@@ -50,6 +50,8 @@ export async function registrarCompraRapida(
     // La serie y el número que copió del papel (20261029193000): solo con factura, boleta o una nota de venta con número.
     p_serie?: string;
     p_numero?: string;
+    // El día de la compra (20261215000000): solo si es otro que hoy.
+    p_fecha?: string;
   },
   firma: Firma | FirmaOmitida | null,
 ): Promise<{ error: ErrorDeBase }> {

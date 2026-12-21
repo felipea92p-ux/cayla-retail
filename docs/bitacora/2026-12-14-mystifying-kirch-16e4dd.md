@@ -1,0 +1,4 @@
+## 2026-12-14 (Al anotar una compra ya se puede decir qué día fue)
+Qué hice: en «Mis compras», las dos pantallas que anotan una compra preguntan el día. Sale con hoy en una línea y solo se abre si fue otro; con ese día quedan la compra, su IGV y su pago, y la lista dice «Del dd/mm» cuando no es del día en que se anotó.
+Por qué así: la fecha de un papel no se puede corregir después, así que se elige al anotar. La base rechaza lo que no puede ser (futura, de hace más de un año, de un mes cerrado o anterior a la fecha desde la que se cuenta el fondo) en vez de cambiarla por hoy sin avisar.
+Felipe se lleva: falta pegar el SQL de la migración en producción antes de fusionar. Si se cierra un mes antes de que Compras complete un papel fechado en él, ese papel queda sin completar: primero se completan y después se cierra.

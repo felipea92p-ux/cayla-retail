@@ -5,6 +5,7 @@ import { MONTO_MAXIMO_PLATA, problemaDeMonto } from "./fondos-reglas";
 import type { CampoDeGuia } from "./guia-campos";
 import { nombresParecidos } from "./nombres-parecidos";
 import { diasEntreFechas } from "./fechas-lima";
+import { campoFechaDelPapel, type FechaDelPapel } from "./fecha-del-papel-reglas";
 import { TIPOS_PAPEL, type TipoPapel } from "./papel-de-compra";
 
 // Compras simple (ADR-0480, actividad 3): «Compré ropa» desde el celular. Las reglas puras: leer lo que manda la base (vieja o rota: nunca
@@ -691,7 +692,7 @@ type Responsable = { esPersona: boolean; listo: boolean; motivo: string | null }
  * ella, Compras copia la serie y el número del papel en la mano—, nunca frena el guardado. Sin papel, ni se ofrece.
  */
 export function camposPapel(
-  v: { tipo: TipoPapel | null; conFoto: boolean; monto: string; pago?: PagoCompra; serie?: string; numero?: string },
+  v: { tipo: TipoPapel | null; conFoto: boolean; monto: string; pago?: PagoCompra; serie?: string; numero?: string; fecha?: { valor: FechaDelPapel; hoy: string } },
   r: Responsable,
 ): CampoDeGuia[] {
   const monto = problemaDeMonto(v.monto, undefined, MONTO_MAXIMO_PLATA);
@@ -703,6 +704,8 @@ export function camposPapel(
     { id: "tipo", nombre: "Qué te dieron", requerido: true, hecho: v.tipo !== null, pendiente: "Elige qué papel te dio el proveedor." },
     // La serie y el número van antes que la foto: son lo que la compra necesita para pasar sola a los libros; la foto es de respaldo.
     ...camposSerieNumero(v),
+    // El día de la compra (20261215000000): nace hecho con «hoy»; solo falta si se eligió uno que no sirve.
+    ...(v.fecha ? [campoFechaDelPapel(v.fecha.valor, v.fecha.hoy)] : []),
     ...(conPapel ? [{ id: "foto", nombre: "La foto", requerido: false, sugerido: true, hecho: v.conFoto, pendiente: "Si puedes, tómale una foto al papel." }] : []),
     { id: "monto", nombre: "Cuánto dice el papel", requerido: true, hecho: monto === null, pendiente: monto ?? "" },
     ...(pago?.forma === "ahora"
