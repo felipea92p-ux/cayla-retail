@@ -3,7 +3,8 @@
 
 import type { CierreCaja } from "@/lib/caja";
 import { horaDelDiaLima } from "./panel-serie";
-import { claveDeMetodo, cobradoDelTurno, type MetodoCobrado } from "./caja-tablero-reglas";
+import { claseDeManual, claveDeMetodo, cobradoDelTurno, pasaFiltroMovimiento, type ClaseMovimiento, type FiltroMovimientos, type MetodoCobrado } from "./caja-tablero-reglas";
+import { gastoDeLaNota } from "./caja-movimiento-reglas";
 import { NOMBRES_MES, type Mes } from "./facturacion-reglas";
 
 const ZONA = "America/Lima";
@@ -67,22 +68,24 @@ export function filtrarCierres(cierres: CierreCaja[], filtro: FiltroCierres): Ci
 type HechoParaFiltrar =
   | { tipo: "venta"; metodos: readonly string[]; anulada: boolean }
   | { tipo: "cambio"; metodo: string | null; diferencia: number }
-  | { tipo: "movimiento" }
-  | { tipo: "devolucion" };
-
-export type FiltroFlujo = "todo" | "ventas" | "cajon";
+  | { tipo: "movimiento"; direccion: "ingreso" | "egreso"; nota: string | null }
+  | { tipo: "devolucion"; metodo: string | null; monto: number };
 
 /**
- * El combo «Ver» del detalle de un cierre. «Mueve el cajón» dice lo mismo que en Caja (`pasaFiltroMovimiento`, Felipe 2026-12-12): lo manual y
- * también las ventas con algo en efectivo, porque esa plata entró al cajón. Una venta en efectivo sale en «Ventas» y en «Mueve el cajón»; una
- * anulada no: su efectivo volvió al cliente. Un cambio, si su diferencia se pagó o se devolvió en efectivo.
+ * Qué fue un hecho del cierre y si tocó el efectivo: las mismas clases del combo «Ver» de Caja (`caja-tablero-reglas.ts`, Felipe
+ * 2026-12-21: no había cómo quedarse con los gastos). Una venta anulada sigue siendo una venta, pero no mueve el cajón: su efectivo
+ * volvió al cliente. Un cambio o una devolución, solo si la diferencia o el reembolso fue en efectivo.
  */
-export function pasaFiltroFlujo(e: HechoParaFiltrar, filtro: FiltroFlujo): boolean {
-  if (filtro === "todo") return true;
-  if (filtro === "ventas") return e.tipo === "venta" || e.tipo === "cambio";
-  if (e.tipo === "venta") return !e.anulada && e.metodos.includes("efectivo");
-  if (e.tipo === "cambio") return e.metodo === "efectivo" && e.diferencia !== 0;
-  return true;
+export function claseDelHecho(e: HechoParaFiltrar): { clase: ClaseMovimiento; efectivo: boolean } {
+  if (e.tipo === "venta") return { clase: "venta", efectivo: !e.anulada && e.metodos.includes("efectivo") };
+  if (e.tipo === "movimiento") return { clase: claseDeManual(e.direccion, gastoDeLaNota(e.nota) !== null), efectivo: true };
+  if (e.tipo === "devolucion") return { clase: "devolucion", efectivo: e.metodo === "efectivo" && e.monto > 0 };
+  return { clase: "cambio", efectivo: e.metodo === "efectivo" && e.diferencia !== 0 };
+}
+
+/** El combo «Ver» del detalle de un cierre: dice lo mismo que en Caja (`pasaFiltroMovimiento`), sobre los hechos de la caja cerrada. */
+export function pasaFiltroFlujo(e: HechoParaFiltrar, filtro: FiltroMovimientos): boolean {
+  return pasaFiltroMovimiento(claseDelHecho(e), filtro);
 }
 
 function partes(iso: string) {
