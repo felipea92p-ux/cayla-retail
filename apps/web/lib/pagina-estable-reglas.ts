@@ -48,6 +48,27 @@ export function reservaPublicada(reservaPx: number, enVentana: boolean): string 
 }
 
 /**
+ * La marca que una zona pone en `<html>` mientras está montada para que, en el celular, nada reserve aire al fondo (`<SinReservaEnCelular>`).
+ * Hoy la pone Recibir (Felipe 2026-12-21: «deja mucho espacio sin usar justo debajo, cuando el sistema debería autoajustar el espacio»).
+ */
+export const ZONA_SIN_RESERVA_EN_CELULAR = "data-sin-reserva-en-celular";
+
+/** El ancho bajo el cual una pantalla es de celular: el mismo corte de `CELULAR` (`useEnCelular.ts`) y de las hojas que suben desde el borde. */
+const ANCHO_CELULAR = 640;
+
+/**
+ * ¿Esta interacción no debe reservar aire? Solo si la zona lo pidió y la pantalla es de celular.
+ *
+ * ADR-0185 nació del mouse: con él quieto sobre una fila, lo de abajo subía bajo el puntero y el clic siguiente caía en otra cosa. Con el dedo
+ * no hay puntero que se quede encima, y la hoja del celular va pegada abajo: si su contenido se acorta, lo natural es que la hoja se recoja con
+ * él. El aire reservado se veía como un hueco al fondo de la lista, justo bajo «Agregar lo que llegó» (Recibir, al quitar un modelo). En la
+ * computadora la reserva sigue igual, también en Recibir.
+ */
+export function sinReservaPorZona(zonaMarcada: boolean, anchoVentana: number): boolean {
+  return zonaMarcada && anchoVentana < ANCHO_CELULAR;
+}
+
+/**
  * Al buscar el contenedor que se desliza bajo el clic, ¿se salta este ancestro porque FLOTA sobre otra superficie?
  *
  * Lo `position: fixed` con scroll propio suele ser la lista de un combo: elegir en ella acorta lo de DETRÁS (la hoja o la página), no

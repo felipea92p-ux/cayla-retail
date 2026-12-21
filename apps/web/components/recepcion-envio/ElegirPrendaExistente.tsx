@@ -8,6 +8,8 @@ import { Aviso } from "@/components/ui/Aviso";
 import { FotoDePrenda } from "@/components/ui/FotoDePrenda";
 import { Chip } from "@/components/ui/Chip";
 import { FotoQueSeAgranda } from "@/components/alta-producto/FotoQueSeAgranda";
+import { useEnCelular } from "@/components/ui/useEnCelular";
+import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { buscarParecidasEnTodasLasMarcas, buscarPrendasParaRecibir, leerRecibidasDelProveedorEnLaBase } from "@/lib/recepcion-envio-acciones";
 import { MAX_PRENDAS_PARA_RECIBIR, type CategoriaDeLinea, type PrendaRecepcion } from "@/lib/recepcion-envio-reglas";
 import { MAX_COLORES_EN_TARJETA, coloresDeLaPrenda, galeriaDePrendas, porQueArriba, type ReferenciaDelModelo } from "@/lib/recepcion-galeria-reglas";
@@ -72,6 +74,7 @@ export function ElegirPrendaExistente({
   // Abre SIEMPRE vacío, con toda la categoría y marca a la vista (Felipe 2026-12-07): el nombre anotado al contar puede ser cualquiera
   // («Chaleco xd»), y buscar por él escondía la prenda que ya existe. Se busca por nombre solo si la persona lo escribe.
   const [busqueda, setBusqueda] = useState("");
+  const enCelular = useEnCelular();
   const [prendas, setPrendas] = useState<PrendaRecepcion[] | null>(null);
   // Arranca buscando: al abrirse ya pide las prendas de la categoría y marca.
   const [buscando, setBuscando] = useState(true);
@@ -146,9 +149,18 @@ export function ElegirPrendaExistente({
   const deQue = `${categoria.nombre.toLowerCase()}${todasLasMarcas ? "" : marca.id ? ` de ${marca.nombre}` : " sin marca"}`;
   const hayEnLaCategoria = (prendas?.length ?? 0) > 0;
 
+  // En el teléfono (Felipe 2026-12-21: «el buscador debería subir para dar más espacio a las prendas»): al tocar el buscador, su fila sube al borde
+  // de arriba de la hoja, y la galería queda a la vista sobre el teclado. Espera a que el teclado termine de subir: antes, la hoja todavía no se
+  // apoyó sobre él y la fila quedaría donde ya no se ve.
+  const filaBuscador = useRef<HTMLDivElement>(null);
+  function llevarArriba() {
+    if (!enCelular) return;
+    window.setTimeout(() => filaBuscador.current?.scrollIntoView({ block: "start", behavior: prefiereQuieto() ? "auto" : "smooth" }), 320);
+  }
+
   return (
     <div data-guia="recepcion.ya-la-tengo" className="space-y-2.5">
-      <div className="flex items-start gap-3.5">
+      <div ref={filaBuscador} className="flex scroll-mt-8 items-start gap-3.5" onFocus={llevarArriba}>
         {foto && (
           <FotoQueSeAgranda src={foto} nombre="Tu foto" className="grid shrink-0 justify-items-center gap-1">
             {/* eslint-disable-next-line @next/next/no-img-element -- la foto que se tomó al contar puede ser un `blob:` que todavía no se sube */}
@@ -165,7 +177,8 @@ export function ElegirPrendaExistente({
             placeholder="Nombre, código, marca o color" // sugerir-fijo: dice en qué se busca, no un ejemplo de prenda
             // La misma frase del vacío: «entre camisas y blusas sin marca», nunca «de Sin marca».
             etiqueta={`Buscar la prenda entre ${deQue}`}
-            autoFocus
+            // En el teléfono no abre el teclado solo: la prenda se reconoce por su foto, y el teclado tapaba la mitad de la galería al llegar.
+            autoFocus={!enCelular}
           />
         </div>
       </div>
@@ -187,7 +200,8 @@ export function ElegirPrendaExistente({
                 : undefined
           }
         >
-          {busqueda.trim() ? `No hay ${deQue} que digan «${busqueda.trim()}».` : `Todavía no hay ${deQue} en el catálogo.`}
+          {/* Lo buscado se parte donde haga falta: un código o un enlace pegados, sin espacios, desbordaban la hoja (/chaos 2026-12-21). */}
+          <span className="[overflow-wrap:anywhere]">{busqueda.trim() ? `No hay ${deQue} que digan «${busqueda.trim()}».` : `Todavía no hay ${deQue} en el catálogo.`}</span>
         </Vacio>
       )}
       {/* La línea está desde antes de elegir: si apareciera al tocar, empujaría la galería bajo el dedo (ADR-0185). */}
@@ -251,7 +265,7 @@ export function ElegirPrendaExistente({
                   {(marcaDe || p.codigo) && (
                     <span className="rc-galeria-dato">
                       {marcaDe && <span className="mr-2">{marcaDe}</span>}
-                      {p.codigo}
+                      {p.codigo && <span>{p.codigo}</span>}
                     </span>
                   )}
                   {porQue && <span className="rc-galeria-porque">{porQue}</span>}

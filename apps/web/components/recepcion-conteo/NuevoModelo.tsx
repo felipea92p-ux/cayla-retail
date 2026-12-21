@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { useEnCelular } from "@/components/ui/useEnCelular";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton, Campo, CampoSelect, CampoTexto } from "@/components/ui/campos";
 import { ComboBuscable } from "@/components/ui/ComboBuscable";
@@ -98,6 +99,7 @@ export function NuevoModelo({
   /** «+ Marca nueva»: lo escrito en el combo de la marca, mientras su hoja está abierta (ADR-0635). */
   const [creandoMarca, setCreandoMarca] = useState<string | null>(null);
   const idComboMarca = useId();
+  const enCelular = useEnCelular();
 
   const texto = nombre.trim();
   // Nadie sabe cómo se llama: queda «Blusa 1» y no se cierra el envío hasta cambiarlo (Felipe 2026-11-03).
@@ -262,7 +264,8 @@ export function NuevoModelo({
                   <span className="rc-radio" aria-hidden />
                   <span>
                     <b>{titulo}</b>
-                    <small>{texto}</small>
+                    {/* En el teléfono, solo el nombre (Felipe 2026-12-21): con su frase, cada opción medía cuatro renglones y empujaba el buscador y la galería. */}
+                    <small className="max-sm:sr-only">{texto}</small>
                   </span>
                 </button>
               ))}
@@ -328,7 +331,8 @@ export function NuevoModelo({
                 setTocada(null);
               }}
               placeholder={`Ej. ${sugerirNombre(categoria).texto}`}
-              autoFocus={!!categoriaFija}
+              // En el teléfono no abre el teclado solo (/milimetro 2026-12-21): taparía las opciones y la marca.
+              autoFocus={!!categoriaFija && !enCelular}
               pie={provisional ? `Si no lo sabes, déjalo vacío: quedará como «${provisional}», y su nombre se pone después.` : undefined}
             />
           </CampoGuiado>
@@ -424,7 +428,8 @@ export function NuevoModelo({
           )}
           {!catalogo && <Aviso tono="atencion" titulo="No se pudo leer el catálogo">Recarga la pantalla para elegir la marca.</Aviso>}
           {error && <Aviso tono="error" titulo="No se pudo agregar">{errorDelGuardado ?? error}</Aviso>}
-          <div className="pie-hoja-fijo space-y-3 pt-2">
+          {/* `rc-pie-al-escribir`: en el teléfono, mientras se escribe en el buscador de la galería, el pie se aparta y deja ver las prendas (Felipe 2026-12-21). */}
+          <div className="pie-hoja-fijo rc-pie-al-escribir space-y-2 pt-2 sm:space-y-3">
           <PieGuia guia={guia} listo="Todo listo." />
           <div className="pie-acciones">
             {existe && elegida ? (

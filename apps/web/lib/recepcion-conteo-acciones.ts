@@ -9,6 +9,9 @@ import {
   leerCostoAnotado,
   leerEnvioAbierto,
   leerGuardado,
+  leerMovido,
+  RPC_MOVER_MODELO,
+  type ArgsMoverModelo,
   leerResuelto,
   leerValidacionDePrecio,
   RPC_ANOTAR_COSTO,
@@ -72,6 +75,12 @@ type Respuesta = { data: unknown; error: ErrorDeBase };
 export async function guardarConteo(args: ArgsGuardarConteo, firma: Firma | null): Promise<{ guardado: ReturnType<typeof leerGuardado>; error: ErrorDeBase }> {
   const { data, error } = (await firmar(createClient().rpc(RPC_GUARDAR_CONTEO as never, args as never), firma).setHeader("x-espera", "no")) as Respuesta;
   return { guardado: error ? null : leerGuardado(data), error: error ?? null };
+}
+
+/** Pasa un modelo agregado al contar a otra categoría o marca, en una sola transacción. Con el loader: es lo que guarda la hoja «Editar». */
+export async function moverModeloAlContar(args: ArgsMoverModelo, firma: Firma | null): Promise<{ movido: ReturnType<typeof leerMovido>; error: ErrorDeBase }> {
+  const { data, error } = (await firmar(createClient().rpc(RPC_MOVER_MODELO as never, args as never), firma)) as Respuesta;
+  return { movido: error ? null : leerMovido(data), error: error ?? null };
 }
 
 /**
