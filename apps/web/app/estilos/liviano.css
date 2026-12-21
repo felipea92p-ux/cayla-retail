@@ -16,6 +16,7 @@
     --vidrio-hoja-fondo: var(--color-papel);
     --vidrio-pie-fondo: var(--color-papel);
     --vidrio-flota-fondo: var(--color-papel);
+    --vidrio-flota-letra-fondo: var(--color-papel);
     --globo-tabla-fondo: var(--color-papel);
     --cajon-movil-fondo: var(--color-papel);
     --cajon-movil-velo: color-mix(in srgb, var(--color-sombra) 40%, transparent);

@@ -115,6 +115,7 @@ piezas, en `app/estilos/vidrio/*.css`.
 |---|---|---|
 | El fondo, el menú y la cabecera | `AppShell` (el Lienzo, que sigue bajo el menú; cajón de vidrio en el celular; dos islas) | `--marco-*` |
 | Lo que flota y dobla lo de atrás (ADR-0681) | `useVidrioQueDobla` + `vidrio/dobla.css` | `--vidrio-dobla-*` |
+| Lo que flota sobre cualquier pantalla con letra chica de color (Felipe 2026-12-21, opción A) | `<InsigniaDeEstacion>` (la caja y el almacén que imprimen solos) | el vidrio de lo que flota, más tapado: `--vidrio-flota-letra-fondo` |
 | Una hoja o un cajón | `<Modal>` (vidrio Serena; «Mi perfil», `variante="vidrio"`), `<Cajon>` | `--vidrio-hoja-*`, `--cajon-movil-*` |
 | Lo que espera un dato (campo, combo, buscador, paso de cantidad, casilla) | `CampoTexto`, `CampoMonto`, `Desplegable`, `ComboBuscable`, `<Buscador>`, `<PasoCantidad>`, `<Casilla>` | el pozo `--pozo-*` |
 | Lo que haces (botón secundario, opción elegida, fila activa, «Ver») | `btn-cayla btn-secundario`, `<Boton peso="fantasma">`, `opcion-activa`, `<EnlaceVer>` | la gota `--gota-*`, `--gota-chica-*`, `--gota-clara-*` |

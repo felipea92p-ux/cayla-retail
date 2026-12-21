@@ -6,7 +6,7 @@ import { ReciboTermico } from "@/components/ReciboTermico";
 import { useSedeActiva } from "@/components/SedeActiva";
 import { imprimirBoleta } from "@/components/impresion/imprimirBoleta";
 import { boletasPorAyudante } from "@/lib/ayudante-de-boletas";
-import { Chip } from "@/components/ui/Chip";
+import { InsigniaDeEstacion } from "@/components/impresion/InsigniaDeEstacion";
 import { createClient } from "@/lib/supabase/client";
 import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
 import { leerVentaDetalle } from "@/lib/venta-detalle";
@@ -119,23 +119,10 @@ export function EstacionActiva() {
   if (!activa) return null;
   return (
     <>
-      {/* Lo que flota sobre la pantalla lleva el vidrio de lo que flota (recetas.css). Abajo al centro: a la izquierda tapaba la
-          cuenta del menú lateral y a la derecha queda el «Cobrar» del ticket; los avisos salen arriba. */}
-      <div
-        className="pointer-events-none fixed left-1/2 z-40 -translate-x-1/2 rounded-full px-1 py-1"
-        style={{
-          bottom: "max(12px, env(safe-area-inset-bottom, 0px))",
-          background: "var(--vidrio-flota-fondo)",
-          backdropFilter: "var(--vidrio-flota-filtro)",
-        }}
-        role="status"
-        aria-live="polite"
-      >
-        {/* Es un estado: la insignia con su punto (ADR-0358, `estado`); la impresora es solo de los botones que imprimen. */}
-        <Chip tono={sinCola ? "ambar" : "pizarra"}>
-          {sinCola ? "Caja: sin conexión con la cola" : pendientes > 0 ? `Caja: ${pendientes} por imprimir` : "Caja imprime el piso"}
-        </Chip>
-      </div>
+      <InsigniaDeEstacion
+        sinCola={sinCola}
+        texto={sinCola ? "Caja: sin conexión con la cola" : pendientes > 0 ? `Caja: ${pendientes} por imprimir` : "Caja imprime el piso"}
+      />
       {recibo && createPortal(<ReciboTermico recibo={recibo} />, document.body)}
     </>
   );

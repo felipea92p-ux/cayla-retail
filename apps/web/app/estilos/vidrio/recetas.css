@@ -87,6 +87,10 @@
   --vidrio-flota-fondo: color-mix(in srgb, var(--color-vidrio) 74%, transparent);
   --vidrio-flota-filtro: blur(24px) saturate(1.6);
   --vidrio-flota-sombra: inset 0 1px 0 var(--color-vidrio), 0 26px 54px -24px color-mix(in srgb, var(--color-sombra) 55%, transparent);
+  /* Lo que flota sobre cualquier pantalla con letra chica de color: la insignia de una estación de impresión (`InsigniaDeEstacion`; Felipe
+     2026-12-21, opción A de docs/milimetro/auditorias/2026-12-21-insignia-de-estacion.md). Es el vidrio de lo que flota, más tapado: al 74 %,
+     una tarjeta de tinta pasando por detrás bajaba la letra pizarra de 13 px a 3,2:1. Lo mide lib/vidrio-contraste.test.ts. */
+  --vidrio-flota-letra-fondo: color-mix(in srgb, var(--color-vidrio) 94%, transparent);
 
   /* El globo que brota de una cabecera (TablaViva, Felipe 2026-11-05: «no tiene el efecto glass que tienen los modales»). Sin velo que desenfoque
      detrás, el vidrio lo pone él: más translúcido que una lista de combo, con un brillo en diagonal y el borde de luz de la hoja. */
@@ -417,6 +421,9 @@
     --lente-luz: inset 0 1px 0 color-mix(in srgb, var(--color-tinta) 18%, transparent);
 
     --vidrio-flota-fondo: color-mix(in srgb, var(--color-vidrio) 88%, transparent);
+    /* En oscuro ni el vidrio opaco alcanza (4,1:1 con una tarjeta clara detrás): la lente del chip lo aclara. La base es la crema, el negro
+       cálido de la página, casi opaca. */
+    --vidrio-flota-letra-fondo: color-mix(in srgb, var(--color-crema) 96%, transparent);
     --vidrio-flota-sombra: inset 0 1px 0 color-mix(in srgb, var(--color-tinta) 12%, transparent), 0 26px 54px -24px var(--color-sombra);
     --globo-tabla-fondo: linear-gradient(150deg, color-mix(in srgb, var(--color-vidrio) 80%, transparent), color-mix(in srgb, var(--color-vidrio) 64%, transparent));
     --globo-tabla-sombra: inset 0 1px 0 color-mix(in srgb, var(--color-tinta) 16%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 5%, transparent), 0 30px 60px -24px var(--color-sombra); /* contraste: no aplica — es un fondo, un borde o una luz, no un texto */
@@ -563,6 +570,7 @@
     --vidrio-hoja-fondo: var(--color-papel);
     --vidrio-pie-fondo: var(--color-papel);
     --vidrio-flota-fondo: var(--color-papel);
+    --vidrio-flota-letra-fondo: var(--color-papel);
     --globo-tabla-fondo: var(--color-papel);
     --cajon-movil-fondo: var(--color-papel);
     --cajon-movil-velo: color-mix(in srgb, var(--color-sombra) 40%, transparent);
