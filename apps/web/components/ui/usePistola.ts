@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import { teclaSueltaVaAlEscaner } from "@/lib/escaner-tecla-suelta";
+import { esCampoParaEscribir, teclaSueltaVaAlEscaner } from "@/lib/escaner-tecla-suelta";
 import { LECTOR_VACIO, lecturaSinEnter, teclaDePistola } from "@/lib/existencias-pistola";
 import { conCambio, lecturaDePistola, PAUSA_FIN_LECTURA_MS, TECLAS_MIN_LECTURA, type Rafaga } from "@/lib/lectura-pistola";
 
@@ -36,19 +36,23 @@ export type OpcionesPistola = {
   alLeer: (lectura: Lectura) => void;
   /** Qué hacer con una tecla que llega con el foco fuera de un campo de texto. Por defecto, nada. */
   fuera?: "atraer" | "leer" | "nada";
+  /** Otros campos, además de `campo`, donde lo que entra a ritmo de pistola también es una lectura (Cambios: cada tarjeta de «otra prenda»
+   *  tiene su propio combo y se escanea igual que el primero). Recibe el elemento con el foco. */
+  tambien?: (el: EventTarget | null) => boolean;
 };
 
-const CAMPOS_DE_TEXTO = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+// Un radio o una casilla con el foco no se quedan con las teclas de una lectura: `esCampoParaEscribir` los deja fuera.
 function esCampoDeTexto(el: EventTarget | null): boolean {
-  const h = el as HTMLElement | null;
-  return !!h && (CAMPOS_DE_TEXTO.has(h.tagName) || h.isContentEditable);
+  return esCampoParaEscribir(el as HTMLInputElement | null);
 }
 
-export function usePistola(campo: RefObject<HTMLInputElement | null>, { activa = true, alLeer, fuera = "nada" }: OpcionesPistola) {
+export function usePistola(campo: RefObject<HTMLInputElement | null>, { activa = true, alLeer, fuera = "nada", tambien }: OpcionesPistola) {
   // Lo leído se resuelve con la pantalla de AHORA (el ticket, el stock), no con la del render en que se colgó el oyente.
   const alLeerRef = useRef(alLeer);
+  const tambienRef = useRef(tambien);
   useEffect(() => {
     alLeerRef.current = alLeer;
+    tambienRef.current = tambien;
   });
 
   // 1 y 2 · Dentro del campo. Se escucha en el documento y no en el elemento: un campo que se vuelve a montar (Cambios lo monta
@@ -62,7 +66,7 @@ export function usePistola(campo: RefObject<HTMLInputElement | null>, { activa =
     let horaTecla: number | null = null;
     let rafaga: Rafaga | null = null;
     let espera: number | undefined;
-    const esElCampo = (t: EventTarget | null) => t !== null && t === campo.current;
+    const esElCampo = (t: EventTarget | null) => t !== null && (t === campo.current || (tambienRef.current?.(t) ?? false));
 
     function leer(el: HTMLInputElement): boolean {
       const codigo = lecturaDePistola(el.value, rafaga);

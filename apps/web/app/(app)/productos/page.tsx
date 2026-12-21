@@ -27,7 +27,7 @@ import { FiltrosProductos } from "@/components/FiltrosProductos";
 import { PaginacionPaginas } from "@/components/Paginacion";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { SegmentoEnlaces } from "@/components/ui/SegmentoEnlaces";
-import { EXPLICACION_STOCK_TOTAL, mensajeSinResultados } from "@/lib/productos-stock";
+import { EXPLICACION_STOCK_TOTAL, mensajeSinResultados, muestraDescontinuadas } from "@/lib/productos-stock";
 import { COOKIE_TAMANO_GRILLA, leerTamanoGrilla } from "@/lib/tamano-grilla";
 import { limitesRedondeados } from "@/lib/productos-filtro-precio";
 import { COOKIE_PANEL_FILTROS, leerPanelFiltros } from "@/lib/panel-filtros";
@@ -125,7 +125,7 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   const editaCatalogo = puede(persona, "editarCatalogo");
   // «Eliminar» en la tarjeta y en la tabla (ADR-0252, act. 2026-10-03): quien edita el catálogo, igual que la base
   // (`fn_puede_editar_catalogo`). Antes, solo Líder: la cuenta de almacén creaba productos y no podía deshacer un error.
-  const [resultado, facetas, categorias, colores, resMarcas, resProveedores, resTallas, temporadas, porRevisar, recibidoPorCrear, posiblesDuplicados] = await Promise.all([
+  const [soloActivas, facetasActivas, categorias, colores, resMarcas, resProveedores, resTallas, temporadas, porRevisar, recibidoPorCrear, posiblesDuplicados] = await Promise.all([
     listarProductos(filtros, pagina),
     // Cuántas hay en cada opción, el rango real del precio y sus tramos (ADR-0308). `null` si falla: opciones sin número.
     getFacetasProductos(filtros),
@@ -149,6 +149,14 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   ]);
   // ADR-0467 + ADR-0505: la píldora «Tienda» solo donde conviven dos empresas (Lima, Global); en Trujillo no hay nada que elegir.
   const empresas = opcionesDeEmpresa(empresasAqui);
+
+  // Lo escrito solo existe entre las descontinuadas: se vuelve a pedir la lista sin el filtro de Estado (y sus conteos, o las
+  // píldoras saldrían vacías). Va antes de mirar la página: la 2 de esa lista existe aunque la de activas esté vacía.
+  const soloDescontinuadas = muestraDescontinuadas(filtros, facetasActivas?.facetas.estado);
+  const conTodos = { ...filtros, estado: undefined };
+  const [resultado, facetas] = soloDescontinuadas
+    ? await Promise.all([listarProductos(conTodos, pagina), getFacetasProductos(conTodos)])
+    : [soloActivas, facetasActivas];
 
   // Lo de la sede elegida arriba para cada producto de esta página (ADR-0270): la misma cifra que Existencias. Va después de la
   // lista. «A quién pedirle» se quitó el 2026-10-07 (Felipe): repetía Disponibilidad ▸ «Pedir a proveedor» + Proveedor.
@@ -323,6 +331,7 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
         marcas={exigir(resMarcas, "las marcas")}
         proveedores={exigir(resProveedores, "los proveedores")}
         totalProductos={resultado.totalProductos}
+        soloDescontinuadas={soloDescontinuadas}
         limitesPrecio={limitesRedondeados(facetas?.precio ?? null)}
         facetas={facetas}
         veCosto={puede(persona, "verDineroCompras")}

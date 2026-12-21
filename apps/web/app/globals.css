@@ -58,6 +58,7 @@
 /* Las ofertas de una campaña, «Tres preguntas» (Felipe 2026-10-23): la hoja de Configurar de Insignias ▸ Campañas. */
 @import "./estilos/ofertas.css";
 @import "./estilos/traslados-guia.css";
+@import "./estilos/guia-remision-impresa.css";
 /* La orden de compra en papel (ADR-0362, actividad 6): A4 para imprimir o guardar en PDF. */
 @import "./estilos/orden-compra-papel.css";
 @import "./estilos/marcas.css";

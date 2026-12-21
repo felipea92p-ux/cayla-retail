@@ -24,7 +24,8 @@ import { pathToFileURL } from "node:url";
 
 const VISUAL = [/^apps\/web\/(components|app)\/.+\.tsx$/, /^apps\/web\/app\/.+\.css$/];
 const PRUEBA = /\.test\.tsx$/;
-const PASO = /^\s*[-*]\s*\[[xX]\][^\n]*\/milimetro/m;
+// La frase del formulario, no un `/milimetro` cualquiera: la ruta `docs/milimetro/…` de una captura también lo lleva.
+const PASO = /^\s*[-*]\s*\[[xX]\][^\n]*pas[oó] por[\s*`]*\/milimetro/im;
 const NO_APLICA = /^\s*[-*]\s*\[[xX]\][^\n]*Al mil[ií]metro no aplica/im;
 
 /** ¿El archivo se ve en el ERP? */
@@ -44,7 +45,7 @@ export function revisar(archivos, cuerpo) {
   const motivos = [];
   if (visuales.length > 0 && casilla === null) {
     motivos.push(
-      `Este PR cambia ${visuales.length} archivo(s) que se ven en el ERP y no marcó la casilla «Al milímetro».\n` +
+      `Este PR cambia ${visuales.length} archivo(s) que se ven en el ERP y no marcó ni «pasó por /milimetro» ni «Al milímetro no aplica».\n` +
         "Corre `/milimetro auditar <ruta>` (o `/milimetro diseñar <pieza>` si es nueva) y marca la casilla en el cuerpo del PR;\n" +
         "si el cambio no altera nada de lo que se ve, marca «Al milímetro no aplica» y di por qué. Archivos:\n" +
         visuales.slice(0, 20).map((v) => `  - ${v}`).join("\n") +

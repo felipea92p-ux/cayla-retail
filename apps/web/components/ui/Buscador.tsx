@@ -64,8 +64,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
   guia?: string;
 };
 
-function IconoBarras({ className }: { className?: string }) {
-  // El código de barras de Vender: dice «aquí se escanea» sin una palabra más.
+/** El código de barras de Vender: dice «aquí se escanea» sin una palabra más. También lo usa `ComboBuscable` (`icono="barras"`). */
+export function IconoBarras({ className }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
       <path d="M3 5v14M6.5 5v14M8.5 5v14M12 5v14M15 5v14M17 5v14M21 5v14" />

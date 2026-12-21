@@ -318,6 +318,11 @@ export const PRUEBAS = [
   "pruebas:registrar-cambio",
   "pruebas:registrar-cambio-varias",
 
+  // Cambiar varias prendas que trae el cliente en una tanda, con una sola cuenta (ADR-0747): un cambio de los de siempre por cada prenda que trae
+  // (todo o nada), UN comprobante nuevo y UNA nota de crédito colgados del primero, el medio de pago y el cajón por el neto, el mismo token no
+  // duplica, una sola boleta de 2 a 10 prendas, la marca de tanda no se pega, y INV-30 mira el conjunto. ROLLBACK.
+  "pruebas:registrar-cambio-tanda",
+
   // No se cambia por una prenda sin precio (ADR-0385): un cambio por una prenda en S/ 0 (ni la bolsa de obsequio) se rechaza sin
   // escribir nada; con precio, o con precio de tienda sobre un base 0, sigue funcionando; la migración se puede pegar dos veces. ROLLBACK.
   "pruebas:cambio-sin-precio",
@@ -2240,6 +2245,11 @@ export const PRUEBAS = [
   // una tanda sin costo no escribe fila y una con dos tallas escribe una por talla; deshacer dos veces no repite. ROLLBACK.
   "pruebas:costo-deshacer-salida",
 
+  // «Ajustar stock» avisa cuando la prenda entró por una tanda vigente de un envío abierto de la sede (ENV-000049: 31 vestidos en vez de
+  // 18): la corregida, el envío cerrado y la otra sede no salen; `se_deshace` coincide con lo que responde `corregir_salida` (ya bajó,
+  // apartada o dañada: falso); quien no opera la sede no lee nada y sin «Recibir» se avisa sin ofrecer abrirlo. ROLLBACK.
+  "pruebas:envios-abiertos-de-las-prendas",
+
   // El costo que se escribe al crear una prenda en Recibir queda en el envío, no en el navegador (ADR-0737): quien solo recibe lo anota en
   // `costos_prendas` sin tocar lo contado, su versión, el stock ni la ficha, y deja su fila en la actividad sin el monto; «Llevar al stock» sin
   // costo entra a ese costo; fuera de rango, la línea o la prenda ajena, el envío anulado, otra sede, sin módulo ni responsable, nada escrito. ROLLBACK.
@@ -2565,6 +2575,12 @@ export const PRUEBAS = [
   // Taller no cosió, entre tiendas y de vuelta al Taller no pide precio; lo enviado no se toca; el detalle muestra el costo solo a quien ve
   // los del Taller. ROLLBACK (la carrera precio nuevo contra caja que sale, que commitea, corre solo con BASE_DESECHABLE=1).
   "pruebas:traslado-con-precio-del-taller",
+
+  // La guía de remisión electrónica de un traslado (ADR-0745): la reserva frena sin datos de sede o sin serie y no gasta número; da serie y número y
+  // copia lo que dirá; pedirla dos veces devuelve la misma; solo la sede que envía y el líder la reservan y la leen (la que recibe, no); lo copiado no
+  // cambia con la sede; la respuesta de SUNAT solo la escribe el servidor y una guía aceptada no retrocede; «sin guía» ignora lo anterior a la serie;
+  // un solo transportista por defecto; ninguna tabla se toca por la API. ROLLBACK.
+  "pruebas:guia-de-remision-traslados",
 
   // El Taller y la tienda con dos costos (ADR-0734, act. 3a): la orden entra al costo del Taller sin mezclarse con lo de la tienda; una
   // compra de la tienda no lo mueve (la apertura guarda el de antes) y sin libro la ficha corrige los dos; la caja que cruza lleva el costo

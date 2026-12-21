@@ -137,14 +137,15 @@ const CABLES: { archivo: string; cable: string; patron: RegExp }[] = [
     patron: /apartadoAqui:\s*apartadoAquiPorVariante\.get\(v\.varianteId\)\s*\?\?\s*0/,
   },
   {
-    archivo: "components/CambiosFlujo.tsx",
+    // La revisión de cada prenda que trae vive en `validacionesDeLaFila` (ADR-0747): la usan el cambio de una prenda y cada turno de una tanda.
+    archivo: "lib/cambio-tanda-reglas.ts",
     cable: "la validación recibe el `apartadoAqui` de la prenda elegida (no un 0 fijo)",
-    patron: /apartadoAqui:\s*r\.varianteNueva\.apartadoAqui/,
+    patron: /apartadoAqui:\s*f\.r\.varianteNueva\.apartadoAqui/,
   },
   {
-    archivo: "components/CambiosFlujo.tsx",
+    archivo: "lib/cambio-tanda-reglas.ts",
     cable: "la validación recibe la descripción ya con respaldo (`r.descripcionNueva`, no la armada a mano)",
-    patron: /descripcion:\s*r\.descripcionNueva\b/,
+    patron: /descripcion:\s*f\.r\.descripcionNueva\b/,
   },
   {
     archivo: "components/CambioReemplazo.tsx",

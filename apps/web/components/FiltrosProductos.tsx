@@ -84,6 +84,7 @@ export function FiltrosProductos({
   facetas,
   veCosto = false,
   junto,
+  soloDescontinuadas = false,
 }: {
   categorias: Opcion[];
   colores: OpcionColor[];
@@ -110,6 +111,8 @@ export function FiltrosProductos({
   veCosto?: boolean;
   /** Lo que va a la derecha del conteo, al final de su fila: el tamaño de las tarjetas en la Grilla (2026-10-09). */
   junto?: ReactNode;
+  /** Lo escrito solo calzó con prendas descontinuadas y la lista las está mostrando: el conteo lo dice. */
+  soloDescontinuadas?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -332,6 +335,7 @@ export function FiltrosProductos({
         <span aria-live="polite">
           <strong className="font-semibold text-tinta">{totalProductos.toLocaleString("es-PE")}</strong>{" "}
           {totalProductos === 1 ? "producto" : "productos"}
+          {soloDescontinuadas && (totalProductos === 1 ? " descontinuado, ninguno activo" : " descontinuados, ninguno activo")}
         </span>
         {/* Con el panel abierto los chips no se ven: «Limpiar filtros» queda aquí, a la vista. */}
         {panelAbierto && chips.length > 0 && (

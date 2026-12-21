@@ -31,6 +31,18 @@ export const rutaDelPaseDeTraslado = (id: string) => `/inventario/traslados/${id
 /** La pantalla que imprime la guía. Vive FUERA de la billetera (no es un pase: es una hoja para imprimir). */
 export const rutaDeLaGuia = (id: string) => `/inventario/traslados/guia/${id}`;
 
+/** La guía de remisión electrónica de un traslado (ADR-0745): la que sale por Lucode a SUNAT. NO es la hoja de arriba (esa se pega en la caja para contar). */
+export const rutaDeLaGuiaDeRemision = (id: string) => `/inventario/traslados/guia-de-remision/${id}`;
+
+/** Las guías de remisión emitidas, con traslado o sin él (ADR-0748); adentro se emite una nueva. */
+export const RUTA_GUIAS_DE_REMISION = "/inventario/traslados/guias";
+
+/** Una guía de remisión por su id (la de un traslado o una sin traslado). */
+export const rutaDeUnaGuia = (guiaId: string) => `${RUTA_GUIAS_DE_REMISION}/${guiaId}`;
+
+/** La guía de remisión impresa por el ERP (el papel de CAYLA con el QR de SUNAT), para imprimirla o guardarla en PDF. */
+export const rutaParaImprimirGuia = (guiaId: string) => `${rutaDeUnaGuia(guiaId)}/imprimir`;
+
 /**
  * Lo que codifica el QR: la dirección COMPLETA del pase, para que la cámara del celular la abra sin más. Quien recibe ve ahí
  * «Ábrela y cuéntala»; quien no tiene el módulo de Traslados cae en «Sin acceso», como con cualquier enlace del ERP.

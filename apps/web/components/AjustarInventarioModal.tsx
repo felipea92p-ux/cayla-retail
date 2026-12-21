@@ -70,6 +70,9 @@ import { avisoCargaInicial, cargaAbierta, esRechazoPorCargaCerrada } from "@/lib
 import { sugerirNotaAjuste } from "@/lib/sugerencias-ajuste";
 import { Aviso } from "@/components/ui/Aviso";
 import { BotonDescargar } from "@/components/ui/BotonDescargar";
+import { AvisoEntroPorEnvio } from "@/components/existencias/AvisoEntroPorEnvio";
+import { avisoDeEnvioAbierto } from "@/lib/ajuste-envio-abierto";
+import { useEnviosAbiertos } from "@/lib/useEnviosAbiertos";
 
 // Guarda con `retail.ajustar_inventario` (ADR-0240): UNA llamada, todo o nada y con la marca del intento. Por dentro usa
 // las funciones de siempre (`registrar_movimiento` para cada ajuste, `cargar_stock_inicial` para lo nuevo): no existe una
@@ -262,6 +265,9 @@ export function AjustarInventarioModal({
   const hallazgos = resolverHallazgos(candidatas, elecciones);
   const nombreDe = (v: VarianteAjuste) => [v.talla, v.color].filter(Boolean).join(" / ") || "Única";
   const varianteDe = new Map(variantes.map((v) => [v.varianteId, v]));
+
+  // Restar una prenda que entró por un envío abierto no se lo dice al envío, que la sigue contando: se avisa en el lugar (no frena).
+  const enviosAbiertos = useEnviosAbiertos(ubicacionId, variantes);
 
   // La guía de foco (ADR-0284) sale de lo que ya bloquea el botón. El motivo va primero porque decide qué significa el número de
   // cada talla; no hace falta si lo único que se escribe son prendas nuevas en la tienda (entran como stock inicial, sin motivo).
@@ -547,6 +553,8 @@ export function AjustarInventarioModal({
                   }}
                 />
               </CampoGuiado>
+
+              <AvisoEntroPorEnvio aviso={avisoDeEnvioAbierto(lineas, enviosAbiertos)} />
 
               {/* Solo en el piso de una tienda que separa piso y almacén (ahí «Encontré prendas» está cerrada). La hoja va anclada arriba, así que
                   que aparezca o desaparezca no mueve las pestañas «Almacén / Piso» bajo el mouse (ADR-0185). */}

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   alertaDeStock,
   mensajeSinResultados,
+  muestraDescontinuadas,
   leerExistenciasProductos,
   lineasDeStock,
   hrefEnExistencias,
@@ -263,5 +264,29 @@ describe("stockDeTarjeta — la tarjeta «A · Catálogo de moda» (Felipe 2026-
     expect(stockDeTarjeta(prenda(5), { existencias: null, enSede: 3, sede: "Tienda Trujillo" }).titulo).toContain("3 en Trujillo");
     expect(stockDeTarjeta(prenda(5), { existencias: null, enSede: "error", sede: "" }).titulo).toContain("No se pudo leer lo de tu sede");
     expect(stockDeTarjeta(prenda(5), sinLeer).titulo.split("\n")).toHaveLength(2);
+  });
+});
+
+describe("muestraDescontinuadas — lo buscado que solo existe entre las descontinuadas se muestra (Felipe, 2026-12-17)", () => {
+  const buscando = { estado: "activo", busqueda: "CHA-0011-NEG-L" };
+
+  it("ninguna activa calza con lo escrito y hay descontinuadas: se muestran", () => {
+    expect(muestraDescontinuadas(buscando, { descontinuado: 1 })).toBe(true);
+    expect(muestraDescontinuadas(buscando, { activo: 0, descontinuado: 3 })).toBe(true);
+  });
+
+  it("si alguna activa calza, la lista sigue mostrando solo activas", () => {
+    expect(muestraDescontinuadas(buscando, { activo: 1, descontinuado: 1 })).toBe(false);
+  });
+
+  it("sin nada escrito en el buscador, un filtro vacío no trae descontinuadas", () => {
+    expect(muestraDescontinuadas({ estado: "activo" }, { descontinuado: 2 })).toBe(false);
+  });
+
+  it("si la persona eligió un Estado, o no hay conteos, no se cambia nada", () => {
+    expect(muestraDescontinuadas({ estado: "descontinuado", busqueda: "x" }, { descontinuado: 1 })).toBe(false);
+    expect(muestraDescontinuadas({ busqueda: "x" }, { descontinuado: 1 })).toBe(false);
+    expect(muestraDescontinuadas(buscando, undefined)).toBe(false);
+    expect(muestraDescontinuadas(buscando, {})).toBe(false);
   });
 });

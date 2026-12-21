@@ -75,6 +75,25 @@
   justify-content: center;
   column-gap: 20px;
 }
+/* La balanza compacta (paso «Reemplazo», Felipe 2026-12-15): lo que trae y lo que se lleva, siempre a la vista junto al escáner. En escritorio cada
+   platillo es la foto de 80 px y sus datos al lado, con la lente al medio; en el celular se queda la balanza de siempre (la regla de más abajo). */
+@media (min-width: 640px) {
+  .posv-balanza[data-compacta] {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-content: stretch;
+    column-gap: 16px;
+  }
+  .posv-balanza[data-compacta] .posv-ficha {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+  .posv-balanza[data-compacta] .posv-foto,
+  .posv-balanza[data-compacta] .posv-hueco {
+    width: 80px;
+    flex: none;
+  }
+}
 /* La foto al aire: las esquinas y la sombra de la tarjeta de prenda de Vender. */
 .posv-foto {
   isolation: isolate; /* Safari: que la foto respete las esquinas */

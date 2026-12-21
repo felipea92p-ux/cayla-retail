@@ -36,6 +36,11 @@ const ARCHIVO_DEMANDA = "20261203174000_claure_de_una_pasada_en_demanda_y_motor.
 const MIGRACION_DEMANDA = readFileSync(join(RAIZ, "supabase/migrations", ARCHIVO_DEMANDA), "utf8");
 const FIRMAS_DEMANDA = ["retail.fn_demanda_sede(uuid, integer)", "retail.fn_motor_demanda_preparacion(uuid)"];
 const SIN_EL_CAMBIO_DEMANDA = sqlDeshacer(ARCHIVO_DEMANDA, FIRMAS_DEMANDA);
+// ADR-0747 (parte 4) parchó después el plan del piso y la demanda (una prenda que vuelve sin reemplazo no vende nada nuevo): antes de volver a
+// pegar una migración vieja se deshace ese parche, dentro de la transacción del caso, o su candado de versión la rechaza.
+const ARCHIVO_TANDA = "20261215214000_cambio_tanda_parte4_sin_reemplazo.sql";
+const SIN_LA_TANDA_PISO = sqlDeshacer(ARCHIVO_TANDA, ["retail.fn_piso_plan_lectura(uuid)"]);
+const SIN_LA_TANDA_DEMANDA = sqlDeshacer(ARCHIVO_TANDA, ["retail.fn_demanda_sede(uuid,integer)"]);
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const CAYLA = "'ca71a000-0000-4000-8000-000000000001'";
 const CLAURE = "'c1a07e00-0000-4000-8000-000000000002'";
@@ -207,6 +212,7 @@ caso("(4a) la web no puede llamar al ayudante (anon ni authenticated)", () =>
 caso("(4b) la migración se puede volver a pegar: los dos cuerpos quedan con el mismo md5", () =>
   igual(
     psql(`begin;
+${SIN_LA_TANDA_PISO}
 select string_agg(md5(prosrc), ',' order by proname) as antes from pg_proc where oid in ('retail.fn_piso_plan_lectura(uuid)'::regprocedure, 'retail.fn_plan_compra(uuid)'::regprocedure) \\gset
 \\o /dev/null
 ${MIGRACION}
@@ -235,6 +241,7 @@ caso("(5c) la preparación del motor de demanda (toda la red) sale idéntica con
 caso("(5d) 20261203174000 se puede volver a pegar: la demanda y el motor quedan con el mismo md5, y ninguna pregunta CLAURE línea por línea", () =>
   igual(
     psql(`begin;
+${SIN_LA_TANDA_DEMANDA}
 select string_agg(md5(prosrc), ',' order by proname) as antes from pg_proc where oid in ('retail.fn_demanda_sede(uuid, integer)'::regprocedure, 'retail.fn_motor_demanda_preparacion(uuid)'::regprocedure) \\gset
 \\o /dev/null
 ${MIGRACION_DEMANDA}

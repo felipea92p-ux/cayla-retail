@@ -10,6 +10,7 @@ import { clave } from "@/lib/buscar-prenda-v2";
 import { coincidenciaCombo, filtrarCombo, mismoNombreCombo } from "@/lib/combo-reglas";
 import { Check, ChevronDown, Search, SearchX } from "lucide-react";
 import { Vacio } from "@/components/ui/Vacio";
+import { IconoBarras } from "@/components/ui/Buscador";
 
 /* ====================================================================
    ComboBuscable · elegir una opción entre muchas, tipeando (2026-09-14)
@@ -72,6 +73,7 @@ export function ComboBuscable<T extends string>({
   ampliar,
   campoRef,
   varios = false,
+  icono = "lupa",
 }: {
   valor: T | "";
   onValor: (v: T) => void;
@@ -112,6 +114,9 @@ export function ComboBuscable<T extends string>({
    *  vacío con el cursor adentro y la lista sigue donde estaba, con lo elegido a la vista. Quien lo pide muestra lo ya elegido (`detalle: "elegido"`) y
    *  decide qué hace `onValor` con una opción repetida. El valor del combo no cambia (queda `""`). Sin la prop, todo queda como estaba. */
   varios?: boolean;
+  /** El ícono de la caja: la lupa («aquí se busca») o el código de barras («aquí se escanea», como en Vender). Con una prenda ya elegida el campo
+   *  muestra su nombre y no su ejemplo, así que el ícono es lo que dice que también se lee con la pistola. */
+  icono?: "lupa" | "barras";
 }) {
   const idGenerado = useId();
   const id = idPropio ?? idGenerado;
@@ -307,7 +312,7 @@ export function ComboBuscable<T extends string>({
       {/* La caja que se enciende (ADR-0358, ronda 6), con su lupa —aquí se escribe para buscar— y su flecha. Antes, una raya
           suelta (o la caja sin hilo con `caja`). */}
       <div ref={cajaRef} className="caja-cayla caja-campo">
-      <Search aria-hidden className="combo-lupa" />
+      {icono === "barras" ? <IconoBarras className="combo-lupa" /> : <Search aria-hidden className="combo-lupa" />}
       <input
         ref={(el) => {
           input.current = el;

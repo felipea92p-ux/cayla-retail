@@ -115,3 +115,39 @@ en el centro geométrico del botón → `pointerdown` y `click` cayeron en `butt
 pendiente. (B) «Enviar a maquila», 2,5 s, «Traer de vuelta» → el primer aviso se retiró al ocuparse la pantalla (1,5 s visible) y no
 volvió; un solo «Deshacer» a la vista. (C) El aviso con Deshacer vivió 7,8 s desde que se vio (520 ms de coreografía + 7 s + 260 ms de
 salida); antes, 4,5 s. La orden de prueba quedó como estaba (su historial de etapas termina en `pendiente`).
+
+## Actualización 2026-12-16 — montarse no es leerlo: «visto» es 1,5 s a la vista, o que la persona siguió
+
+**El síntoma.** Al probar la guía de remisión (PR #2142) un aviso duraba 1 ms. No era de esa pantalla: desde que las animaciones
+arrancan apagadas (ADR-0625) y su reloj pasó a un temporizador (`useCuentaAtrasQuieta`, 2026-11-13), «visto» pasó a ser «se montó», justo
+lo que la actualización 2026-10-14 advertía que perdería el aviso. El `router.refresh()` que sigue a un guardado pide la pantalla 1 ms
+después de pintarlo, la pila lo retira por «ya visto» y no vuelve nunca, con su «Deshacer» incluido.
+
+**Medido en local**, con un observador sobre la pila (tiempo a la vista), antes y después:
+
+| Pantalla y acción | Orden en el código | Antes, quietas | Después, quietas |
+|---|---|---|---|
+| Tienda web ▸ Vitrina, interruptor (con «Deshacer») | refresca y avisa | 1 ms | 7,3 s |
+| Compras ▸ Proveedores, «Reactivar» (con «Deshacer») | avisa y refresca | 1 ms | 7,3 s |
+| Producción ▸ Procesos del Taller, «Guardar el proceso» (hoja) | avisa, cierra y refresca | 1 ms | 4,3 s |
+
+Con las animaciones encendidas las tres ya se leían (1 ms y vuelven tras el refresco): el anillo arranca a los 520 ms. El orden de las dos
+llamadas no importa: React pinta el aviso antes de que salga la petición del refresco. Por cercanía de líneas hay unos 390 sitios, en
+unos 185 archivos, que juntan un aviso con `router.refresh`/`push` (es un techo, no un conteo exacto); solo esos tres se midieron, el
+resto comparte el mecanismo.
+
+**Decisión.** La regla vive en la pieza, no en cada pantalla (`lib/avisos-reglas.ts`, `vigilarSiSeVio`; es la única que marca «visto», con o
+sin animaciones): un aviso cuenta como visto **a los 1,5 s a la vista** (`MS_PARA_DARLO_POR_VISTO`) **o antes, si la persona tocó o
+tecleó algo que no es un aviso**. Si se desmonta antes (la pantalla se ocupó), no se vio: espera y sale entero. Reemplaza el
+`animationstart` del anillo y el efecto de montaje. Lo segundo cierra además la ventana que la actualización 2026-10-14 dejaba abierta:
+un segundo guardado hecho enseguida ya no resucita el «Deshacer» del primero (medido: interruptor, 0,5 s, otro interruptor → queda solo
+el segundo aviso, en los dos modos).
+
+**Descartado.** (a) `refrescarYAvisar` / `useRefrescarYAvisar` en cada pantalla (ya en Sellos y en la guía de remisión, PR #2142):
+sirve donde está, pero son unos 185 archivos y la pantalla nueva tendría que acordarse; dejan de ser necesarios, no estorban. (b) Solo el umbral de
+tiempo, sin mirar a la persona: el «Deshacer» viejo volvería cuando la segunda acción llega antes de 1,5 s. (c) Contar guardados en
+`espera-estado`: no distingue el refresco de la misma acción de una acción nueva.
+
+**Se vigila** en `lib/avisos-reglas.test.ts`: la regla con temporizadores falsos (incluida la del refresco a 1 ms) y que `Avisos.tsx`
+marque «visto» en un solo lugar. **Viaja a CAYLA Dynamic:** `components/ui/Avisos.tsx` cambió de cómo funciona; allá es tarea a mano
+(con su `lib/avisos-reglas.ts`).

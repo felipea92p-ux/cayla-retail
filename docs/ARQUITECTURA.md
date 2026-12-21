@@ -263,7 +263,9 @@ flowchart TB
   lo que entró, «Etiquetas de lo que entró» de `ficha-producto/ImprimirLoQueEntro.tsx` lleva a `/etiquetas-de-precio?…&ajuste=1`—, que
   reemplazó al recorrido de 4 pasos por talla; «Ajustar stock» de la cabecera, `existencias/BotonAjustarStock.tsx`, abre
   `existencias/BuscarPrendaParaAjustar.tsx` con `lib/existencias-buscar-ajuste.ts`; la ventana completa `AjustarInventarioModal.tsx` queda
-  para enlazar con un conteo) y `reportar_danada` («Reportar dañada», en «Qué hago» de la talla:
+  para enlazar con un conteo). Las dos hojas de Ajustar avisan cuando lo que se resta entró por una tanda vigente de un envío abierto de la sede
+  (`fn_envios_abiertos_de_las_prendas`, `lib/useEnviosAbiertos.ts`, `lib/ajuste-envio-abierto.ts`, `existencias/AvisoEntroPorEnvio.tsx`; avisa, no
+  frena; 20261217015000), y `reportar_danada` («Reportar dañada», en «Qué hago» de la talla:
   el paso «Reportar dañada» de `FlujoTalla`, con la validación de `lib/danadas-reglas.ts`; ADR-0328 act. 10; la ventana `ReportarDanadaModal.tsx` ya no existe). La lista de Dañadas
   (`ResolverDanadosModal.tsx`, «Para hoy» ▸ Decidir) lee `prendas_danadas` (`getPrendasDanadasPendientes`) y resuelve con
   `arreglar_prenda_danada` («Se arregló»: vuelve al almacén o, con `p_destino = piso`, al piso en dos traslados internos; `p_costo` opcional), `liquidar_prenda_danada` y `resolver_prenda_danada`. **Desde el 2026-10-28 (ADR-0564)** `reportar_danada` lleva `p_tipo` (lista corta: `TIPOS_DANO` en `lib/danadas-reglas.ts`) y la foto opcional (`registrar_foto_danada`, `fotos_de_danadas`, bucket `retail-danadas`, `lib/danadas-foto.ts`); la lista marca dónde las dejan (`definir_lugar_danadas`, `lib/danadas-lugar.ts`), cuáles salieron a arreglar (`sacar_danada_a_arreglar`: cerca o Taller, sin mover stock) y cuáles volvieron sin arreglo (`no_se_pudo_arreglar`; `lib/danadas-arreglo.ts`); «Para hoy» sube a rojo las que llevan 7 días separadas (`contarDanadasViejas`); y `/inventario?danada=1` (el botón «Separé una dañada» de Vender, `punto-de-venta/AccesosVenta.tsx`, y del Inicio de almacén, `inicio-almacen/CabinaAlmacen.tsx`) abre `BuscarPrendaParaAjustar modo="danada"` y de ahí el mismo paso «Reportar dañada». **Desde el 2026-11-10 (ADR-0640)** lo reportado por error se corrige en la misma lista, nunca con «Ajustar stock»: «Me equivoqué de prenda» (`corregir_prenda_danada`: la equivocada vuelve a su lugar y la correcta, del mismo modelo, pasa a la cuarentena en dos traslados internos; la fila anota `corregida_de_variante_id`) y «No estaba dañada» (`devolver_danada_sin_dano`, estado `no_estaba_danada`); reglas en `lib/danadas-correccion.ts`, y `getPrendasDanadasPendientes` lee de dónde salió cada una (`desde`). En «Todas» la dañada se ve en su celda y la casilla dice su talla (`dondeEstanLasDanadas`); «Volvió arreglada» en «Qué hago» abre Dañadas con su «Se arregló» listo (`arregloInicial`). **Desde la 3c de ADR-0734 (2026-12-04, sin pegar)** una prenda que llegó del Taller con precio tiene además «Devolver al Taller» (`devolver_danada_al_taller`, estado `devuelta_taller`, `vuelta_item_id`): `getPrendasDanadasPendientes` lee `fn_danadas_al_taller` (`alTaller`; sin la función, la lista sale sin el botón) y las reglas están en `lib/danadas-reglas.ts` (`RPC_DEVOLVER_AL_TALLER`, `leerRespuestaVuelta`, `vueltaPideReleer`). La regla de cada talla: `lib/existencias-hoy.ts` (`hoyDeTalla`) sobre
@@ -501,6 +503,27 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   (térmica 80 mm o A4, `localStorage`) + `HojaGuia.tsx` (el papel, con el QR de `urlDelQrDeLaGuia`); impresión `#guia-traslado-print` en
   `app/estilos/traslados-guia.css`. El frente del pase que sale lleva `QrDeLaGuia.tsx` (`VistaPase.conGuia` = `llevaGuia`) y el reverso,
   «Guía». Sin RPC nueva.
+  **Guía de remisión electrónica (ADR-0745, 2026-12-15):** `/inventario/traslados/guia-de-remision/[id]` (fuera de `(billetera)`) → `getTrasladoDetalle` + `leerGuiaDelTraslado` /
+  `leerTransportistas` (`lib/guias-remision-lecturas.ts`: RPC `fn_guia_del_traslado`, `fn_transportistas_para_guia`) → `components/guia-remision/GuiaDelTraslado.tsx` (estado, imprimir, reenviar; avisa tras releer con `lib/useRefrescarYAvisar.ts`,
+  preguntar) y su hoja `HojaEmitirGuia.tsx`, que llama a `POST /api/lucode/guia` → `lib/transmitir-guia.ts` (RPC `reservar_guia_traslado`, `emitirGuiaLucode` de `lib/lucode.ts`, y
+  `actualizar_transmision_guia` / `registrar_fallo_transmision_guia`, solo con la llave de servicio). Enlaces: `TrasladoEnviado` y `ReversoPase`; el layout de `(billetera)` avisa «Faltan guías»
+  con `fn_traslados_sin_guia`. Es la guía de SUNAT, no la hoja de arriba (esa se pega en la caja para contar).
+  **Guía privada y sin traslado (ADR-0748, 2026-12-16):** `/inventario/traslados/guias` (la lista, fuera de `(billetera)`) → `leerGuias` (RPC `fn_guias_remision`) → `ListaDeGuias.tsx`, y
+  `EmitirGuiaSinTraslado.tsx` abre la misma hoja sin traslado; `/inventario/traslados/guias/[id]` → `leerGuia` (`fn_guia_remision`) → `GuiaDelTraslado.tsx`. La hoja (`HojaEmitirGuia.tsx`, con
+  `TarjetasOpcion.tsx` y, en su último paso, `BorradorDeGuia.tsx` con `lib/guias-remision-borrador.ts`) lee `leerDatosParaHoja` (`fn_transportistas_para_guia`, `fn_vehiculos_para_guia`, `fn_conductores_para_guia`, `fn_sedes_para_guia`, las categorías, y `leerPapelDeGuia` para el borrador) y da de
+  alta con `registrar_transportista`, `registrar_vehiculo` y `registrar_conductor`. `POST /api/lucode/guia` reserva con `reservar_guia_remision` (de un traslado o sin traslado, transporte 01 o 02;
+  `reservar_guia_traslado` queda como envoltura). Al enviar un traslado, `TrasladoEnviado` abre la hoja sola.
+  **La guía rechazada, la consulta sola y el PDF (ADR-0748 act. 2026-12-17):** corregir una rechazada le da el número siguiente (`reservar_guia_remision`, `20261217201000`,
+  columna `rechazos`); `POST /api/lucode/guia/consultar` → `consultarGuia` (la pantalla, al abrir una enviada, y su botón «Preguntar»); el cron `GET /api/lucode/reintentar` suma
+  `consultarGuiasEnTramite`; `GET /api/lucode/guia/pdf?id=` baja de Lucode el PDF de una aceptada («Descargar PDF» en `GuiaDelTraslado` y `TrasladoEnviado`). En un auto o una moto,
+  `payloadGuiaDe` manda la marca sin placa ni conductor.
+  **La guía impresa (act. 2026-12-17 c):** `/inventario/traslados/guias/[id]/imprimir` → `leerGuia` + `leerQrYHoraDeGuia` (`lib/guia-impresa.ts`: baja de Lucode la
+  constancia y el XML; `qrDeLaConstancia`, `horaDelXml` en `lib/guia-impresa-reglas.ts`) → `ImprimirGuiaRemision.tsx` con `GuiaImpresa.tsx`
+  (`app/estilos/guia-remision-impresa.css`, raíz `#guia-remision-print`). «Imprimir la guía» lleva ahí (`rutaParaImprimirGuia`).
+  **Dar de baja y el auto o la moto (act. 2026-12-17 d, `20261217224000`):** «Dar de baja» en `GuiaDelTraslado` abre `HojaBajaGuia.tsx` →
+  `POST /api/lucode/guia/baja` → `registrarBajaDeGuia` (`lib/transmitir-guia.ts`, RPC `registrar_baja_guia_remision`, con la sesión: no llama a
+  Lucode); «Emitir otra guía» reabre `HojaEmitirGuia` con el número siguiente. En auto o moto la hoja manda `auto_o_moto` y la reserva
+  `p_auto_o_moto`, sin placa ni conductor.
   **Recibir (ADR-0239, sin cambios de regla):** `getTrasladoDetalle` (líneas por `fn_traslado_lineas`) → `ReversoPase` → `useRecepcion`:
   conteo a ciegas con `leerConteo`; cada casilla se guarda sola en `registrar_recepcion_traslado` con `x-espera: no` (`crearColaEnSerie`; lo guardado lo recuerda la pestaña en `lib/recepcion-traslado-memoria.ts` y, si al volver con «atrás» se dibuja la copia del router, `useTrasladoAlDia` lo pone encima y pide la página de nuevo con `lib/copia-de-pagina.ts`, ADR-0239 act. 2026-11-11);
   escaneo `resolverEscaneo` (pistola o cámara: `EscanerConteo`), prenda de más; «Terminé de contar» compara; `confirmar_traslado(p_destino)`
@@ -1397,6 +1420,15 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   (`PrendaExtra` en `Seleccion.extras`, `lib/cambio-reemplazo-reglas.ts`: `totalesDelCambio`,
   `validarPrendasExtra`, `salidasParaBase`, `describirSalidas`; la diferencia es la de TODO lo que
   se lleva contra lo que la clienta pagó) y con extras `CambiosFlujo` llama a la RPC
+  **Desde el ADR-0747 (2026-12-15) un cliente puede traer VARIAS prendas de la misma boleta y cambiarlas en una tanda con una sola cuenta:**
+  en «Prenda» todas las que se pueden cambiar vienen marcadas por defecto (`Casilla`, `marcadasPorDefecto`, `marcadas` en `CambiosFlujo.tsx`) y en
+  «Reemplazo» cada una es un turno («Prenda 1 de 2»: `CambioTurnos.tsx`, `turnoIds`/`selecciones`/`turno`) con la misma pantalla de un cambio de una
+  prenda (`CambioReemplazo.tsx`, con su motivo propio); `lib/cambio-tanda-reglas.ts` suma la cuenta de las filas (`filasDeLaTanda`,
+  `totalesDeLaTanda`, `paramsDeLaTanda`, `validarTanda`) y `CambiosFlujo` llama a la RPC `registrar_cambio_tanda` (un cambio de los de siempre por cada prenda que trae, llamando a
+  `registrar_cambio_varias`, todos en una transacción, con `cambios.tanda_id` en los que siguen al primero; UN comprobante nuevo y UNA nota de
+  crédito colgados del primero por `fn_documentos_de_la_tanda`; `previsualizar_documentos_tanda` los anuncia; INV-30 mira el conjunto; una prenda puede
+  volver SIN reemplazo —«No se lleva otra por esta», `Seleccion.sinReemplazo`, `variante_nueva_id` nulo, `cambios_sin_prenda_en_tanda`, INV-31— y su valor se
+  resta de la cuenta; migraciones 20261215211000/212000/213000/214000, sin pegar en producción).
   `registrar_cambio_varias` (una entrada, una salida por prenda, todo o nada; renglones en
   `cambio_salidas`, de solo agregar, con su llave diferida al cambio; operación propia
   `registrar_cambio_varias` en `OPERACIONES_CON_MARCA` y en `fn_resolver_intento`). Sin extras, el

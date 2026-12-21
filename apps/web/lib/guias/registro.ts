@@ -35,6 +35,8 @@ import {
   GUIA_NUEVO_TRASLADO,
   GUIA_OFERTAS_DEL_TALLER,
   GUIA_DEVOLVER_AL_TALLER,
+  GUIA_GUIA_DE_REMISION,
+  GUIA_GUIAS_DE_REMISION,
   GUIA_PEDIDOS_NO_ATENDIDOS,
   GUIA_POR_REGULARIZAR,
   GUIA_RECIBIR,
@@ -184,6 +186,8 @@ export const GUIAS: readonly Guia[] = [
   GUIA_NUEVO_TRASLADO,
   GUIA_OFERTAS_DEL_TALLER,
   GUIA_DEVOLVER_AL_TALLER,
+  GUIA_GUIA_DE_REMISION,
+  GUIA_GUIAS_DE_REMISION,
   GUIA_RECIBIR,
   GUIA_RECIBIR_ENVIO,
   GUIA_PRODUCTOS,
@@ -391,6 +395,13 @@ export const PANTALLAS: Record<string, PantallaConGuia> = {
   "/inventario/traslados/nuevo": { estado: "aplicada", guia: GUIA_NUEVO_TRASLADO.id },
   "/inventario/traslados/ofertas": { estado: "aplicada", guia: GUIA_OFERTAS_DEL_TALLER.id },
   "/inventario/traslados/devolver": { estado: "aplicada", guia: GUIA_DEVOLVER_AL_TALLER.id },
+  "/inventario/traslados/guia-de-remision/[id]": { estado: "aplicada", guia: GUIA_GUIA_DE_REMISION.id },
+  "/inventario/traslados/guias": { estado: "aplicada", guia: GUIA_GUIAS_DE_REMISION.id },
+  "/inventario/traslados/guias/[id]": {
+    estado: "no-aplica",
+    motivo: "Es la misma pieza que la guía de un traslado (`GuiaDelTraslado`), que ya explica la guía «inventario.traslados.guia-de-remision».",
+  },
+  "/inventario/traslados/guias/[id]/imprimir": { estado: "no-aplica", motivo: "Hoja de impresión de la guía de remisión: se imprime o se guarda en PDF, no hay nada que explicar." },
   // ---- movimientos ----
   "/movimientos": { estado: "no-aplica", motivo: "Solo redirige a Inventario ▸ Movimientos (la dirección vieja). La guía es la de esa pantalla." },
   // ---- pedidos-no-atendidos ----

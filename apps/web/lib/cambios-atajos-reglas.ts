@@ -5,15 +5,20 @@
 //   · el texto del ticket del cambio que se le manda a la clienta por WhatsApp.
 // Nada de esto mueve stock ni dinero: los accesos llevan a la pantalla que sí lo hace, con lo elegido ya puesto.
 
+import { guionDeLaPistola } from "./escaner-guion";
 import { nombreCortoSede, type SedeConStock } from "./stock-por-sede";
 
 /**
- * Lo que se busca en Cambios después de una lectura de la cámara. La etiqueta de la prenda trae su código tal cual
+ * Lo que se busca en Cambios después de una lectura de la pistola o de la cámara. La etiqueta de la prenda trae su código tal cual
  * («CMS-0001-NEG-M»), y la búsqueda de ventas ya lo entiende. El QR de una boleta o factura electrónica es el de SUNAT
  * (`RUC|03|B004|00000031|…`, `textoQrSunat`): de ahí sale «B004-31», que es como se busca una boleta.
+ *
+ * La pistola de Trujillo escribe el guion como apóstrofo (teclado en español, `guionDeLaPistola`): Vender y el paso «Reemplazo» lo
+ * corrigen al comparar en el navegador, pero esta búsqueda sale al servidor y allí la comparación es exacta, así que se corrige
+ * aquí, antes de salir. Solo se llama con LECTURAS (nunca con lo tecleado), y ningún código de CAYLA lleva un apóstrofo de verdad.
  */
 export function busquedaDesdeLectura(crudo: string): string {
-  const texto = crudo.trim();
+  const texto = guionDeLaPistola(crudo.trim());
   const partes = texto.split("|");
   if (partes.length >= 4 && /^\d{11}$/.test(partes[0]!) && /^(01|03)$/.test(partes[1]!)) {
     const serie = partes[2]!.trim().toUpperCase();
@@ -37,6 +42,15 @@ export function abrirDesdeLectura<L extends { ventaId: string; ventaItemId: stri
   if (new Set(lineas.map((l) => l.ventaId)).size !== 1) return null;
   const leida = lineas.find((l) => l.coincideConBusqueda);
   return { venta: [...lineas], lineaId: leida && puede(leida) ? leida.ventaItemId : null };
+}
+
+/**
+ * ¿El campo de búsqueda debe quedar con el foco, esperando la pistola, sin que nadie lo toque? (Felipe 2026-12-15: «debe estar esperando el
+ * escaneo en todo momento, como en punto de venta».) Sí mientras se ve la búsqueda; no con el flujo de un cambio abierto (tiene sus propios
+ * campos) ni con la cámara encima, y no con pantalla táctil: sin pistola, el foco solo abriría el teclado del teléfono.
+ */
+export function elEscanerEsperaSolo(e: { hayFlujo: boolean; hayCamara: boolean; tactil: boolean }): boolean {
+  return !e.hayFlujo && !e.hayCamara && !e.tactil;
 }
 
 export type SedeConId = { id: string; nombre: string };
