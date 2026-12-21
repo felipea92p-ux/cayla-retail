@@ -807,11 +807,13 @@ export function FotosYColores({
         </div>
       ) : (
         <div className={`flex flex-col items-center gap-2 rounded-tarjeta border border-dashed px-5 py-6 text-center transition-colors ${encima ? "border-tinta vd-marca" : "border-borde-control vd-hundido"}`}>
-          <BotonFoto onArchivos={agregar} disabled={disabled} etiqueta="Subir fotos" className="btn-cayla btn-primario">
+          {/* «Añadir fotos» (Felipe 2026-12-21, como «Añadir foto» de Contar): en el celular abre la cámara o la galería. Arrastrar es del mouse:
+              con el dedo no se ofrece. */}
+          <BotonFoto onArchivos={agregar} disabled={disabled} etiqueta="Añadir fotos" className="btn-cayla btn-primario">
             <ImagePlus aria-hidden className="h-4 w-4" />
-            Subir fotos
+            Añadir fotos
           </BotonFoto>
-          <p className="text-sm text-secundario">o arrástralas aquí</p>
+          <p className="text-sm text-secundario [@media(pointer:coarse)]:hidden">o arrástralas aquí</p>
         </div>
       )}
 

@@ -228,7 +228,7 @@ export function YaExisteLaPrenda({
 
         {/* Un solo pie: sin elegir, «Crear como nueva»; con una elegida, «Sí, es esta» y, a la izquierda, «No, es otra» (corrige una sola cosa:
             el enlace). `pie-hoja-fijo`: la galería y la ficha son largas, y el botón no se va bajo el pliegue. */}
-        <div className="pie-hoja-fijo pie-acciones pt-1">
+        <div className="pie-hoja-fijo pie-acciones rc-pie-al-escribir pt-1">
           {/* En su caja de la izquierda: en el celular baja a su propia fila, sin robarle media fila a los botones. */}
           {elegida && (
             <div className="pie-acciones-izq">

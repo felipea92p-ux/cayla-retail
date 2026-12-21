@@ -20,6 +20,7 @@ import {
   ordenarTallasVisibles,
   quitarColor,
   quitarTalla,
+  tablaEnTarjetas,
   tablaParaElNumero,
   tallasIniciales,
   tallasListas,
@@ -459,5 +460,20 @@ describe("columnasDeLaTabla: por dónde pasa el teclado en la tabla de tallas", 
   it("sin tallas o sin colores no hay columnas", () => {
     expect(columnasDeLaTabla([], COLORES, todas)).toEqual([]);
     expect(columnasDeLaTabla(TALLAS, [], todas)).toEqual([]);
+  });
+});
+
+// Felipe 2026-12-21: en el teléfono, con un color de nombre largo, la tabla dejaba ver una talla de seis y había que desplazarla de lado.
+describe("tablaEnTarjetas: la tabla de tallas pasa a una tarjeta por color en una hoja angosta", () => {
+  it("la hoja del teléfono (~330 px útiles) va en tarjetas", () => {
+    expect(tablaEnTarjetas(327)).toBe(true);
+    expect(tablaEnTarjetas(519)).toBe(true);
+  });
+  it("la hoja ancha de la computadora sigue en tabla", () => {
+    expect(tablaEnTarjetas(520)).toBe(false);
+    expect(tablaEnTarjetas(720)).toBe(false);
+  });
+  it("sin medir todavía (0), se queda en la tabla: no cambia de forma por un ancho que no es", () => {
+    expect(tablaEnTarjetas(0)).toBe(false);
   });
 });

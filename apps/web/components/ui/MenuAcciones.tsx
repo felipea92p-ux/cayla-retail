@@ -65,7 +65,8 @@ const CLASE_PUNTOS = "icono-fila grid h-8 w-8 shrink-0 place-items-center disabl
 
 /** El «⋯» con círculo (`redondo`): la misma medida y el mismo gesto que «Volver», con el borde de lo que se toca. */
 const CLASE_REDONDO =
-  "grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-borde-control bg-papel text-tinta transition-colors hover:border-tinta/50 aria-expanded:border-tinta/50 disabled:cursor-not-allowed disabled:opacity-50";
+  // Con el dedo, su zona llega a 44 px como la de «Volver» (34 + 2 × 5 desde adentro del borde): se dibuja igual (/milimetro 2026-12-21: medía 34).
+  "relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-borde-control bg-papel text-tinta transition-colors hover:border-tinta/50 aria-expanded:border-tinta/50 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:inset-0 after:rounded-full after:content-[''] pointer-coarse:after:-inset-[6px]";
 
 /** El mismo «⋯» cuando abre una hoja en vez de una lista (las opciones de un comprobante): `que` va en «Más acciones de <que>». */
 export function BotonPuntos({ que, onClick, className = "", guia }: { que: string; onClick: () => void; className?: string; guia?: string }) {
