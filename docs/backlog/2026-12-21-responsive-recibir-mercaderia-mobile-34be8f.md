@@ -9,9 +9,12 @@ Felipe mandó capturas de su teléfono con 7 observaciones (y una octava sobre l
       con cámara o galería, y la vibración de − y + (el iPhone no vibra: ahí confirma el destello).
 - [x] Corridos en paralelo `/milimetro`, `/formidable`, `/chaos`, `tema:auditar` y `guias:recorrer` (2026-12-21); lo grave del caos
       quedó en `mover_modelo_al_contar`.
-- [ ] **Pegar `20261221224000_mover_modelo_al_contar.sql` en producción (espera el OK de Felipe).** Una parte, sin tablas ni políticas,
-      idempotente. Sin ella, «Editar» con otra categoría o marca responde que no puede (la función no existe). Después:
-      `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+- [x] **En producción desde el 2026-12-21** (OK de Felipe, `apply_migration`, registrada como `20261221233119`): las dos funciones existen,
+      `authenticated` la llama y `anon` no, corre como su dueña, y `fn_clave_de_modelo` junta «Polo␣invisible␣␣Mar» en «polo mar».
+- [ ] **El texto de `fn_clave_de_modelo` y `mover_modelo_al_contar` en producción no es idéntico al del repo:** al mandarlo, la herramienta
+      convirtió los `\u200B…` en los caracteres invisibles de verdad. Funcionan igual, pero sus huellas difieren y el check «SQL pegado»
+      lo marcaría. Falta volver a escribir las dos con los códigos tal cual (`create or replace`, se repite sin efecto).
+- [ ] Después: `pnpm datos:generar:produccion` y `pnpm datos:comparar` (con el volcado nuevo, `docs/datos/generado/COMO-REFRESCAR.md`).
 - [ ] Propuestas de `/formidable` (esperan a Felipe): «¿Qué llegó?» pregunta primero «¿ya la venden o es nueva?»; la prenda más arriba en el
       teléfono (cabecera, trayecto y «Algo no dice de quién es» se comen media pantalla); el lápiz junto al nombre.
 - [x] Arreglados (2026-12-21): los blancos de menos de 44 px con el dedo (el «⋯» redondo responde en 44 como «Volver»; los tachos de la lista
