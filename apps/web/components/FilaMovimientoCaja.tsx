@@ -3,6 +3,7 @@
 import { ArrowLeftRight, CircleMinus, CirclePlus, Receipt, ShoppingBag, Undo2, type LucideIcon } from "lucide-react";
 import type { MetodoRitmo } from "@/lib/caja-panel-reglas";
 import type { ClaseMovimiento } from "@/lib/caja-tablero-reglas";
+import { solesCentimos } from "@/lib/flujo-caja-reglas";
 
 export type EventoCaja = {
   id: string;
@@ -34,7 +35,9 @@ const ICONO: Record<ClaseMovimiento, LucideIcon> = {
   cambio: ArrowLeftRight,
 };
 
-const money = (n: number) => "S/" + n.toFixed(2);
+// «S/ 1,713.20»: con el espacio que no se parte y el separador de miles, como la tarjeta del efectivo con la que se cuadra (antes
+// «S/1713.20»; auditoría al milímetro del 2026-12-21).
+const money = solesCentimos;
 
 /** Una fila de «Movimientos recientes» y de «Ver todo». TODA fila abre su detalle (Felipe, 2026-10-12: un gasto que al
  *  tocarlo no abría nada se lee como una pantalla rota, no como «no hay más que ver»): la venta abre el suyo, la entrada

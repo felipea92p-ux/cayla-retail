@@ -3,7 +3,7 @@
 Medido: 1440×900 claro vivo · 375×812 claro · 1440 oscuro · 1440 quieto · el combo «Ver» abierto en claro y en oscuro. Servidor: `next dev` local
 (`localhost:3012`), base local, cuenta admin (Tienda Lima, caja abierta desde el 19/10 con 20 movimientos). Alcance: la tarjeta
 `[data-guia="caja.movimientos"]` y la lista del combo «Ver», lo que cambió en el PR #2160; el resto de `/caja` no cambió.
-Resumen: 0 graves · 0 medias abiertas de este cambio (2 corregidas) · 1 media heredada · 4 decididos a propósito.
+Resumen: 0 graves · 0 medias abiertas (3 corregidas: 2 de este cambio y 1 heredada, con el OK de Felipe) · 4 decididos a propósito.
 
 Los siete medidores se corrieron enteros, sin cambios, con un script de Playwright que los pega en la página (`page.evaluate`), con
 `window.__milimetro = { raiz }` en el de estados.
@@ -21,10 +21,11 @@ Ninguno. Estados (`milimetro/medir.js`): 0 apagados, 0 ocupados, 0 errores, 0 si
    (hecho para Productos, ADR-0308). Ahora la píldora recibe `queCuenta` (de fábrica, prendas) y Caja pasa «movimiento(s)» en «Ver» y «venta(s)» en
    «Pago» (`components/ui/FiltrosPildora.tsx:467`). Medido después: «20 movimientos», «1 movimiento». [Norma] WCAG 1.3.1 (A). Va a `/textos`.
 
-## Medias (heredadas: espera a Felipe)
-1. **Los montos de la lista sin el espacio tras «S/».** «S/5.00», «S/244.70»: `money` de `components/FilaMovimientoCaja.tsx:37` (desde
-   2026-09-19) escribe `"S/" + n.toFixed(2)`; el resto del ERP escribe «S/ 5.00» con espacio que no se parte (`S/ `), como la tarjeta del
-   efectivo de al lado. No es de este cambio, pero las filas nuevas (cambios y devoluciones) lo heredan. Va a `/textos`.
+## Medias (heredada, corregida con el OK de Felipe)
+1. **Los montos de la lista sin el espacio tras «S/».** «S/5.00», «S/244.70»: `money` de `components/FilaMovimientoCaja.tsx` (desde
+   2026-09-19) escribía `"S/" + n.toFixed(2)`; el resto del ERP escribe «S/ 5.00» con espacio que no se parte, como la tarjeta del efectivo de
+   al lado. Ahora la fila usa `solesCentimos` (`lib/flujo-caja-reglas.ts`): «−S/ 5.00», «+S/ 1,713.20». Medido después con `textos/medir.js`:
+   `montoMal` vacío, y con `tipografia/medir.js`: 0 montos partibles. Va a `/textos`.
 
 ## Leves
 Ninguna en la tarjeta.

@@ -13,3 +13,8 @@ Qué hice: corrí la guía de Caja en el navegador (`guias:recorrer caja`: 19 pa
 Por qué así: lo que un medidor encuentra en algo que existía antes (los montos «S/5.00» sin espacio de la lista, desde el 2026-09-19) se informa y espera a Felipe; lo que mete el propio PR se arregla antes de pedir la fusión. Los seis hallazgos «solo en oscuro» del auditor eran la hora del titular «Hoy contra ayer», que cambia de minuto entre la pasada clara y la oscura (falla igual en claro), y la píldora puesta, que se lee bien en los dos temas pero pinta su relleno donde el auditor no lo busca.
 Felipe se lleva: `queCuenta` es una prop nueva de una pieza de `components/ui/`: en Dynamic queda como tarea hacer lo mismo a mano. El escenario de tema «el detalle de una venta del turno» no abría nada desde el 2026-10-12 (buscaba «de la venta»); ya abre.
 
+## 2026-12-21 (Caja: los montos de la lista con el formato del ERP)
+Qué hice: las filas de «Movimientos del turno» (y de «Ver los N») escriben el monto con `solesCentimos`: «−S/ 5.00», «+S/ 1,713.20», con el espacio que no se parte y el separador de miles, en vez de «S/5.00».
+Por qué así: era el hallazgo heredado de la auditoría al milímetro (desde el 2026-09-19) y Felipe pidió corregirlo en el mismo PR. Se usa la función que ya tenía el repo, no otro formateador; es el mismo formato de la tarjeta del efectivo con la que se cuadra la lista.
+Felipe se lleva: medido de nuevo en local: ningún monto mal escrito ni partible en la pantalla.
+
