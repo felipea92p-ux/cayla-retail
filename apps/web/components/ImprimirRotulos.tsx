@@ -1,7 +1,7 @@
 "use client";
 
 import "@/app/estilos/por-pantalla/rotulos.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Trash2, X } from "lucide-react";
 import { Volver } from "@/components/ui/Volver";
@@ -15,6 +15,12 @@ import { useMedirNombre } from "@/components/rotulos/useMedirNombre";
 import { BotonGuiaImpresion } from "@/components/GuiaImpresion";
 import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/useImpresionBrother";
 import { modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
+import { pedirAlAlmacen, usePedidoAlAlmacen } from "@/components/impresion/colaDelAlmacen";
+import { useSedeActiva } from "@/components/SedeActiva";
+import { Chip } from "@/components/ui/Chip";
+import { Interruptor } from "@/components/ui/campos";
+import { MQ_SIN_IMPRESORA } from "@/lib/imprimir-al-cobrar";
+import { caraDelPedido, frenoDeLosRotulos, imprimirEnElAlmacen, muestraElInterruptor, rotulosDelPedido } from "@/lib/etiquetas-en-el-almacen";
 import {
   armarRotulos,
   copiasDeTexto,
@@ -34,6 +40,12 @@ import { prefiereQuieto } from "@/lib/movimiento-cliente";
 
 const CUANTAS_COPIAS = reglaDeEntero();
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+/** El aparato sin mouse (celular, tablet): ahí no hay Brother, y los rótulos van al almacén (`lib/etiquetas-en-el-almacen.ts`). */
+function suscribirAparato(avisar: () => void) {
+  const m = window.matchMedia(MQ_SIN_IMPRESORA);
+  m.addEventListener("change", avisar);
+  return () => m.removeEventListener("change", avisar);
+}
 /** Un doble clic en una × no se lleva también la ficha que se corre a ocupar su lugar. */
 const ENTRE_QUITAR_MS = 450;
 
@@ -93,6 +105,17 @@ export function ImprimirRotulos({
     prepararCopia: (copia) => copia.setAttribute("data-modo", "girada"),
   });
   const modo = montado ? modoDeEtiquetasGuardado() : "girada";
+
+  // «Imprimir en el almacén» (2026-12-21): desde el celular los rótulos van a la cola de la sede y la computadora del almacén los imprime
+  // sola. Viaja cada rótulo por su clave con sus copias; el almacén vuelve a leer el nombre, la marca y las tallas de la base.
+  const sedeActiva = useSedeActiva();
+  const valorAlmacen = useSyncExternalStore(imprimirEnElAlmacen.suscribir, imprimirEnElAlmacen.leer, imprimirEnElAlmacen.leerEnServidor);
+  const enElAlmacen = valorAlmacen === "si";
+  const sinMouse = useSyncExternalStore(suscribirAparato, () => window.matchMedia(MQ_SIN_IMPRESORA).matches, () => false);
+  const [pedido, setPedido] = useState<string | null>(null);
+  const { estado: enCola, reintentar } = usePedidoAlAlmacen(pedido);
+  const mandando = enCola?.fase === "mandando";
+  const caraDelAlmacen = enCola ? caraDelPedido(enCola.fase, enCola.total, enCola.pieza) : null;
 
   // La lista de prendas: se cambia aquí y la URL la sigue sin navegar (`replaceState` no le pide nada al servidor).
   const actuales = useRef(modelos);
@@ -155,10 +178,19 @@ export function ImprimirRotulos({
     [],
   );
   const mandar = () => {
-    if (total === 0 || enviando || recorriendo) return;
+    if (total === 0 || enviando || recorriendo || (enElAlmacen && mandando)) return;
     // Lo escrito en unas copias no valió. El botón está arriba y la tira puede ser larga: el porqué sale también aquí.
     if (escrita.frenar()) {
       if (escrita.problema) avisar.aviso(escrita.problema);
+      return;
+    }
+    // Al almacén, sin el recorrido del cabezal: aquí no hay Brother que lo haga.
+    if (enElAlmacen) {
+      const pedidos = rotulosDelPedido(rotulos, numeros);
+      const freno = frenoDeLosRotulos(pedidos);
+      if (freno) return void avisar.aviso(freno);
+      if (!sedeActiva?.ubicacionId) return void avisar.aviso("Elige tu sede arriba antes de mandar los rótulos al almacén.");
+      setPedido(pedirAlAlmacen({ tipo: "rotulos", ubicacionId: sedeActiva.ubicacionId, rotulos: pedidos, total }));
       return;
     }
     const salen = rotulos.filter((r) => (numeros[r.clave] ?? 0) > 0).length;
@@ -199,9 +231,10 @@ export function ImprimirRotulos({
   const acciones = vacia ? undefined : (
     // La guía interactiva enciende los dos botones juntos (ADR-0389): el mismo flex que pone la cabecera, para que se vean igual.
     <div data-guia="rotulos.imprimir" className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-      <BotonGuiaImpresion />
-      <BotonImprimir peso="primario" cargando={Boolean(recorriendo || enviando)} disabled={total === 0} onClick={mandar}>
-        {total === 0 ? "Nada que imprimir" : `Imprimir ${plural(total, "rótulo", "rótulos")}`}
+      {/* La guía configura la Brother de ESTA computadora: en el celular que manda al almacén no hay nada que configurar. */}
+      {!enElAlmacen && <BotonGuiaImpresion />}
+      <BotonImprimir peso="primario" cargando={Boolean(recorriendo || enviando || (enElAlmacen && mandando))} disabled={total === 0} onClick={mandar}>
+        {total === 0 ? "Nada que imprimir" : enElAlmacen ? `Imprimir ${total} en el almacén` : `Imprimir ${plural(total, "rótulo", "rótulos")}`}
       </BotonImprimir>
     </div>
   );
@@ -214,6 +247,19 @@ export function ImprimirRotulos({
         subtitulo="Para el canto del anaquel o el frente de las bolsas: dice de lejos qué prenda hay ahí, con su marca y sus tallas, o solo el nombre de una marca."
         volver={<Volver {...volver} />}
         acciones={acciones}
+        // Cómo va la tanda mandada al almacén, bajo la cabecera: es un estado (ADR-0220, `pie`).
+        pie={
+          caraDelAlmacen && enCola ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="status" aria-live="polite">
+              <Chip tono={caraDelAlmacen.tono}>{caraDelAlmacen.texto}</Chip>
+              {enCola.fase === "error" && (
+                <button type="button" className="btn-cayla btn-enlace" onClick={reintentar}>
+                  Reintentar
+                </button>
+              )}
+            </div>
+          ) : undefined
+        }
       />
 
       {/* El rótulo es el protagonista (Formidable, 2026-10-09): desde 1024 px, la Brother a la derecha; en una columna, después de elegir. */}
@@ -362,12 +408,17 @@ export function ImprimirRotulos({
               </div>
             )}
 
+            {/* En el celular nace encendido; en la computadora de siempre no se ve (`muestraElInterruptor`). */}
+            {muestraElInterruptor(sinMouse, valorAlmacen) && (
+              <Interruptor activo={enElAlmacen} onActivo={(si) => imprimirEnElAlmacen.fijar(si ? "si" : "no")} etiqueta={<b className="font-semibold text-tinta">Imprimir en el almacén</b>} />
+            )}
+
             <p className="border-t border-sand pt-3.5 text-sm text-tinta/70">
               También puedes marcarlas en <b className="font-semibold text-tinta">Productos</b> o en <b className="font-semibold text-tinta">Existencias</b> y tocar «Rótulo».
             </p>
           </section>
 
-          {avisoMac && (
+          {avisoMac && !enElAlmacen && (
             <div data-guia="rotulos.aviso-mac">
               <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome con el mismo papel de las etiquetas." />
             </div>

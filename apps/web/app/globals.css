@@ -1241,6 +1241,12 @@ body {
   #etiquetas-precio-print {
     display: block;
   }
+  /* La estación de etiquetas del almacén imprime lo que pidió el celular (2026-12-21): mientras lo hace (`data-imprime-la-estacion` en el
+     body), sale solo su hoja, aunque la pantalla tenga la suya montada (Etiquetas de precio la deja puesta siempre, para Ctrl+P). */
+  body[data-imprime-la-estacion] #etiquetas-precio-print:not([data-estacion]),
+  body:not([data-imprime-la-estacion]) #etiquetas-precio-print[data-estacion] {
+    display: none !important;
+  }
   #etiquetas-precio-print .etq-hoja {
     position: relative;
     width: 62mm;

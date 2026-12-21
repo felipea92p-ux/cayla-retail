@@ -93,9 +93,11 @@ export const urlApiEtiquetasDeLaTanda = (lineas: readonly LineaDeSalida[]): stri
 
 /** Lo que dice el botón que imprime la tanda. `listas`: cuántas etiquetas hay de verdad (una prenda sin código no lleva); mientras se preparan
  *  (`null`), las unidades que entraron. Con cero, lo dice: no hay nada que mandar a la impresora. */
-export function textoDeImprimirTanda(unidades: number, listas: number | null): string {
+export function textoDeImprimirTanda(unidades: number, listas: number | null, enElAlmacen = false): string {
   const n = listas ?? unidades;
   if (n <= 0) return "Nada que imprimir";
+  // Desde el celular van a la Brother del almacén (`lib/etiquetas-en-el-almacen.ts`, 2026-12-21): el botón dice dónde salen.
+  if (enElAlmacen) return n === 1 ? "Imprimir la etiqueta en el almacén" : `Imprimir ${n.toLocaleString("es-PE")} en el almacén`;
   return n === 1 ? "Imprimir la etiqueta" : `Imprimir ${n.toLocaleString("es-PE")} etiquetas`;
 }
 

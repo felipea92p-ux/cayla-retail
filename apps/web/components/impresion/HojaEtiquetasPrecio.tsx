@@ -73,6 +73,8 @@ export function HojaEtiquetasPrecio({
   impreso,
   modo,
   rotulos,
+  estacion = false,
+  rotulosSueltos = [],
 }: {
   hoja: readonly DatosEtiqueta[];
   impreso: string;
@@ -80,12 +82,23 @@ export function HojaEtiquetasPrecio({
   /** «Imprimir rótulo de la prenda» (Felipe 2026-12-07): el rótulo de cada modelo, por su `productoId`, sale justo antes de sus etiquetas, en
    *  el mismo papel y la misma impresión. Sin él, solo etiquetas, como siempre. */
   rotulos?: ReadonlyMap<string, Rotulo>;
+  /** La hoja de la estación de etiquetas del almacén (2026-12-21): mientras la estación imprime, `globals.css` esconde las demás hojas de
+   *  etiquetas montadas (la de la pantalla de Etiquetas, que queda siempre puesta para Ctrl+P) y sale solo esta. */
+  estacion?: boolean;
+  /** Rótulos de anaquel sueltos, sin etiquetas (la estación imprime una tanda de rótulos pedida desde el celular): salen en este mismo
+   *  papel y con la misma forma, porque `#etiquetas-precio-print .rot-hoja` ya los sabe imprimir (`rotulo.css`). */
+  rotulosSueltos?: readonly Rotulo[];
 }) {
   // El nombre del rótulo se mide con la letra de esta computadora, como en la pantalla de Rótulos: lo que se ve es lo que sale.
   const medir = useMedirNombre();
   const rollo = rolloConRotulos(hoja, rotulos ? (id) => rotulos.get(id) ?? null : null);
   return createPortal(
-    <div id={ID_HOJA_ETIQUETAS} data-modo={modo} aria-hidden>
+    <div id={ID_HOJA_ETIQUETAS} data-modo={modo} data-estacion={estacion || undefined} aria-hidden>
+      {rotulosSueltos.map((r, i) => (
+        <div key={`suelto:${i}`} className="rot-hoja">
+          <RotuloAnaquel rotulo={r} medir={medir} />
+        </div>
+      ))}
       {rollo.map((p, i) =>
         p.rotulo ? (
           // El rótulo ya está acostado (62 × 40,1): `rotulo.css` lo deja derecho en la forma A y lo gira en la B.

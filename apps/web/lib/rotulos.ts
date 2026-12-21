@@ -87,3 +87,23 @@ export async function leerModelos(supabase: Awaited<ReturnType<typeof createClie
     return m ? [m] : [];
   });
 }
+
+/**
+ * Lo que la estación de etiquetas del almacén necesita para imprimir una tanda de rótulos que se pidió desde el celular (2026-12-21,
+ * `pedir_rotulos`): los modelos (nombre, marca y tallas activas, los de HOY) y las marcas de esos rótulos. Sin el catálogo entero: la
+ * estación no tiene buscador. Solo lee.
+ */
+export async function getRotulosDeLaTanda(productoIds: readonly string[], marcaIds: readonly string[]): Promise<{ modelos: ModeloRotulo[]; marcas: MarcaRotulo[] }> {
+  const supabase = await createClient();
+  const [modelos, marcas] = await Promise.all([
+    productoIds.length === 0 ? Promise.resolve([]) : leerModelos(supabase, productoIds),
+    marcaIds.length === 0
+      ? Promise.resolve([])
+      : supabase
+          .from("marcas")
+          .select("id, nombre")
+          .in("id", [...marcaIds])
+          .then((r) => exigir(r, "las marcas de los rótulos")),
+  ]);
+  return { modelos, marcas };
+}
