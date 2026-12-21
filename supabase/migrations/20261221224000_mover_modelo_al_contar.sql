@@ -38,7 +38,7 @@ language sql
 immutable
 set search_path = retail, public
 as $$
-  select lower(regexp_replace(btrim(translate(coalesce(p_nombre, ''), E'​‌‍⁠﻿', '')), '\s+', ' ', 'g'));
+  select lower(regexp_replace(btrim(translate(coalesce(p_nombre, ''), E'\u200B\u200C\u200D\u2060\uFEFF', '')), '\s+', ' ', 'g'));
 $$;
 revoke all on function retail.fn_clave_de_modelo(text) from public, anon, authenticated;
 
@@ -64,7 +64,7 @@ declare
   v_dest_item uuid;
   v_prov uuid;
   v_clave text := retail.fn_clave_de_modelo(p_nombre);
-  v_nombre text := regexp_replace(btrim(translate(coalesce(p_nombre_nuevo, ''), E'​‌‍⁠﻿', '')), '\s+', ' ', 'g');
+  v_nombre text := regexp_replace(btrim(translate(coalesce(p_nombre_nuevo, ''), E'\u200B\u200C\u200D\u2060\uFEFF', '')), '\s+', ' ', 'g');
   v_clave_nueva text;
   v_nota text := nullif(btrim(coalesce(p_nota, '')), '');
   v_modelo jsonb;
