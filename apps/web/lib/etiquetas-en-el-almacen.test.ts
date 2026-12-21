@@ -1,0 +1,119 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MQ_SIN_IMPRESORA } from "./imprimir-al-cobrar";
+import {
+  caraDelPedido,
+  enElAlmacenDeFabrica,
+  faseDeLaBase,
+  frenoDelPedido,
+  imprimirEnElAlmacen,
+  MAX_POR_PRENDA_EN_EL_ALMACEN,
+  MAX_POR_TANDA_EN_EL_ALMACEN,
+  muestraElInterruptor,
+  totalDeUnidades,
+  unidadesDeLaHoja,
+} from "./etiquetas-en-el-almacen";
+
+/** Un navegador de mentira: qué guardó el aparato y si se maneja con el dedo y sin mouse. */
+function aparato({ guardado = {}, sinMouse, sinAlmacen = false }: { guardado?: Record<string, string>; sinMouse: boolean; sinAlmacen?: boolean }) {
+  const preguntas: string[] = [];
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: (clave: string) => {
+        if (sinAlmacen) throw new Error("SecurityError");
+        return guardado[clave] ?? null;
+      },
+    },
+    matchMedia: (mq: string) => {
+      preguntas.push(mq);
+      return { matches: sinMouse };
+    },
+  });
+  return preguntas;
+}
+
+describe("imprimirEnElAlmacen: el celular manda, la computadora imprime donde está", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("la regla de fábrica: encendido sin mouse (celular, tablet), apagado con mouse", () => {
+    expect(enElAlmacenDeFabrica(true)).toBe("si");
+    expect(enElAlmacenDeFabrica(false)).toBe("no");
+  });
+
+  it("en un celular donde nadie lo tocó, viene encendido: las etiquetas van al almacén", () => {
+    const preguntas = aparato({ sinMouse: true });
+    expect(imprimirEnElAlmacen.leer()).toBe("si");
+    expect(preguntas).toContain(MQ_SIN_IMPRESORA);
+  });
+
+  it("en la computadora del almacén, viene apagado: imprime ahí mismo, como siempre", () => {
+    aparato({ sinMouse: false });
+    expect(imprimirEnElAlmacen.leer()).toBe("no");
+  });
+
+  it("lo elegido a mano gana sobre el aparato (una tablet que sí imprime, o una computadora sin la Brother)", () => {
+    aparato({ sinMouse: true, guardado: { "cayla-etiquetas-en-el-almacen": "no" } });
+    expect(imprimirEnElAlmacen.leer()).toBe("no");
+    aparato({ sinMouse: false, guardado: { "cayla-etiquetas-en-el-almacen": "si" } });
+    expect(imprimirEnElAlmacen.leer()).toBe("si");
+  });
+
+  it("sin almacenamiento o con algo raro guardado, vale el de fábrica del aparato", () => {
+    aparato({ sinMouse: true, sinAlmacen: true });
+    expect(imprimirEnElAlmacen.leer()).toBe("si");
+    aparato({ sinMouse: false, guardado: { "cayla-etiquetas-en-el-almacen": "quizas" } });
+    expect(imprimirEnElAlmacen.leer()).toBe("no");
+  });
+
+  it("en el servidor, que no sabe qué aparato es, arranca apagado", () => {
+    expect(imprimirEnElAlmacen.leerEnServidor()).toBe("no");
+  });
+
+  it("el interruptor se ve sin mouse, o donde ya está encendido para poder apagarlo; en la computadora de siempre, no", () => {
+    expect(muestraElInterruptor(true, "si")).toBe(true);
+    expect(muestraElInterruptor(true, "no")).toBe(true);
+    expect(muestraElInterruptor(false, "si")).toBe(true);
+    expect(muestraElInterruptor(false, "no")).toBe(false);
+  });
+});
+
+describe("unidadesDeLaHoja: lo que viaja es qué imprimir, nunca el precio", () => {
+  it("cuenta la hoja (una etiqueta por unidad) por prenda", () => {
+    const hoja = [{ varianteId: "a" }, { varianteId: "a" }, { varianteId: "b" }, { varianteId: "a" }];
+    expect(unidadesDeLaHoja(hoja)).toEqual({ a: 3, b: 1 });
+    expect(totalDeUnidades(unidadesDeLaHoja(hoja))).toBe(4);
+  });
+
+  it("una hoja vacía no lleva prendas", () => {
+    expect(unidadesDeLaHoja([])).toEqual({});
+  });
+
+  it("una prenda no pasa del tope que acepta la base", () => {
+    const hoja = Array.from({ length: MAX_POR_PRENDA_EN_EL_ALMACEN + 5 }, () => ({ varianteId: "a" }));
+    expect(unidadesDeLaHoja(hoja)).toEqual({ a: MAX_POR_PRENDA_EN_EL_ALMACEN });
+  });
+});
+
+describe("frenoDelPedido: lo que la base rechazaría, dicho antes del viaje", () => {
+  it("sin etiquetas no se manda", () => {
+    expect(frenoDelPedido({})).toMatch(/No hay etiquetas/);
+  });
+
+  it("hasta el tope de la tanda se manda; un paso más, no", () => {
+    expect(frenoDelPedido({ a: 999, b: 999, c: MAX_POR_TANDA_EN_EL_ALMACEN - 1998 })).toBeNull();
+    expect(frenoDelPedido({ a: 999, b: 999, c: MAX_POR_TANDA_EN_EL_ALMACEN - 1997 })).toMatch(/hasta 2[.,]?000/);
+  });
+});
+
+describe("caraDelPedido y faseDeLaBase", () => {
+  it("dice cuántas y dónde, en singular con una sola", () => {
+    expect(caraDelPedido("en-cola", 12)).toEqual({ texto: "12 etiquetas en la cola del almacén", tono: "pizarra" });
+    expect(caraDelPedido("impresa", 1)).toEqual({ texto: "1 etiqueta impresa en el almacén", tono: "verde" });
+    expect(caraDelPedido("impresa", 3).texto).toBe("3 etiquetas impresas en el almacén");
+    expect(caraDelPedido("error", 3).tono).toBe("ambar");
+  });
+
+  it("solo «impresa» la da por impresa; lo demás (pendiente, tomada, sin respuesta) sigue en la cola", () => {
+    expect(faseDeLaBase("impresa")).toBe("impresa");
+    for (const estado of ["pendiente", "tomada", null, undefined, 3]) expect(faseDeLaBase(estado)).toBe("en-cola");
+  });
+});

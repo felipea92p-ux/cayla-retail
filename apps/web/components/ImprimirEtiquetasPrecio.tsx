@@ -1,13 +1,14 @@
 "use client";
 
 import "@/app/estilos/etiquetas-precio.css";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { RotateCcw, Tags, Trash2 } from "lucide-react";
 import { Volver } from "@/components/ui/Volver";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { Encabezado, Tabla, TABLA, type Columna } from "@/components/ui/Tabla";
 import { CapsulaColor, VARIOS_COLORES } from "@/components/ui/MuestraColor";
 import { Aviso } from "@/components/ui/Aviso";
+import { Chip } from "@/components/ui/Chip";
 import { Interruptor } from "@/components/ui/campos";
 import { PasoCantidad } from "@/components/ui/PasoCantidad";
 import { Vacio } from "@/components/ui/Vacio";
@@ -15,6 +16,8 @@ import { avisar } from "@/components/ui/Avisos";
 import { EtiquetaPrecio } from "@/components/EtiquetaPrecio";
 import { BotonGuiaImpresion } from "@/components/GuiaImpresion";
 import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/useImpresionBrother";
+import { pedirAlAlmacen, usePedidoAlAlmacen } from "@/components/impresion/colaDelAlmacen";
+import { useSedeActiva } from "@/components/SedeActiva";
 import { guardarModoDeEtiquetas, HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado, useImprimirRotulo, type ModoDeEtiquetas } from "@/components/impresion/HojaEtiquetasPrecio";
 import { RotuloAnaquel } from "@/components/RotuloAnaquel";
 import { useMedirNombre } from "@/components/rotulos/useMedirNombre";
@@ -37,6 +40,8 @@ import {
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
 import { useCantidadEscrita, type CantidadEscrita } from "@/components/alta-producto/useCantidadEscrita";
 import { reglaDeEntero, textoEnLaCaja } from "@/lib/cantidad-escrita-reglas";
+import { MQ_SIN_IMPRESORA } from "@/lib/imprimir-al-cobrar";
+import { caraDelPedido, frenoDelPedido, imprimirEnElAlmacen, muestraElInterruptor, unidadesDeLaHoja } from "@/lib/etiquetas-en-el-almacen";
 
 // Una fila por color y talla, juntas bajo el nombre de su prenda (Felipe, 2026-10-09: «que no se haga tan cansado de ver tantas
 // cosas»): el nombre se dice una vez por grupo y cada fila dice solo lo que cambia —el color con su cápsula, la talla, el precio— y
@@ -60,6 +65,12 @@ const CUANTAS_ETIQUETAS = reglaDeEntero();
 const SALIDA_MS = 320;
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+/** El aparato sin mouse (celular, tablet): ahí no hay Brother, y las etiquetas van al almacén (`lib/etiquetas-en-el-almacen.ts`). */
+function suscribirAparato(avisar: () => void) {
+  const m = window.matchMedia(MQ_SIN_IMPRESORA);
+  m.addEventListener("change", avisar);
+  return () => m.removeEventListener("change", avisar);
+}
 /** Lo que dice el interruptor de «sin el descuento»: qué rebaja hoy la caja (si algo) y qué insignia de campaña lleva el papel (rebaje
  *  o no aquí), para que se sepa QUÉ se está quitando. */
 const pieDelInterruptor = (activo: boolean, campanas: { nombre: string; pct: number }[], insignias: string[]) => {
@@ -216,36 +227,60 @@ export function ImprimirEtiquetasPrecio({
   });
   const modo = elegido ?? (montado ? modoDeEtiquetasGuardado() : "girada");
 
+  // «Imprimir en el almacén» (2026-12-21): el celular no llega a la Brother, así que manda la tanda a la cola de su sede y la computadora
+  // del almacén la imprime sola. Viaja qué imprimir, nunca el precio: el almacén lo lee de la base al imprimir.
+  const sedeActiva = useSedeActiva();
+  const valorAlmacen = useSyncExternalStore(imprimirEnElAlmacen.suscribir, imprimirEnElAlmacen.leer, imprimirEnElAlmacen.leerEnServidor);
+  const enElAlmacen = valorAlmacen === "si";
+  const sinMouse = useSyncExternalStore(suscribirAparato, () => window.matchMedia(MQ_SIN_IMPRESORA).matches, () => false);
+  const [pedido, setPedido] = useState<string | null>(null);
+  const { estado: enCola, reintentar } = usePedidoAlAlmacen(pedido);
+  const mandando = enCola?.fase === "mandando";
+  const mandarAlAlmacen = () => {
+    const unidades = unidadesDeLaHoja(hoja);
+    const freno = frenoDelPedido(unidades);
+    if (freno) return void avisar.aviso(freno);
+    if (!sedeActiva?.ubicacionId) return void avisar.aviso("Elige tu sede arriba antes de mandar las etiquetas al almacén.");
+    setPedido(pedirAlAlmacen({ ubicacionId: sedeActiva.ubicacionId, unidades, total, sinDescuento: sinElDescuento, conRotulo: conRotulo && rotulos.size > 0 }));
+  };
+  const caraDelAlmacen = enCola ? caraDelPedido(enCola.fase, enCola.total) : null;
+
   // La guía va al lado del botón que imprime: quien se traba lo hace justo ahí, con el diálogo de impresión recién visto.
   // El número del botón cuenta hasta el nuevo cada vez que se sube, se baja o se quita algo.
   const imprimir = (
     <div className="flex flex-wrap items-center gap-2">
-      <BotonGuiaImpresion />
+      {/* La guía configura la Brother de ESTA computadora: en el celular que manda al almacén no hay nada que configurar. */}
+      {!enElAlmacen && <BotonGuiaImpresion />}
       <BotonImprimir
         peso="primario"
-        disabled={total === 0 || enviando}
+        disabled={total === 0 || enviando || (enElAlmacen && mandando)}
         onClick={() => {
           // Lo escrito en una fila no valió. El botón está arriba y la lista puede ser larga: el porqué sale también aquí.
           if (escrita.frenar()) {
             if (escrita.problema) avisar.aviso(escrita.problema);
             return;
           }
-          mandar();
+          if (enElAlmacen) mandarAlAlmacen();
+          else mandar();
         }}
       >
         {total === 0 ? (
           "Nada que imprimir"
         ) : enviando ? (
           "Imprimiendo…"
+        ) : enElAlmacen && mandando ? (
+          "Mandando…"
         ) : (
           <>
+            {/* En el almacén, corto: a 375 px «Imprimir 6 etiquetas en el almacén» no cabía en la cabecera. Cuántas y qué rótulos los dice el pie de la tabla. */}
             <span aria-hidden>
-              Imprimir <span className="etq-total tabular-nums">{totalContado}</span> {totalContado === 1 ? "etiqueta" : "etiquetas"}
-              {yRotulos}
+              Imprimir <span className="etq-total tabular-nums">{totalContado}</span>
+              {enElAlmacen ? " en el almacén" : <> {totalContado === 1 ? "etiqueta" : "etiquetas"}{yRotulos}</>}
             </span>
             <span className="sr-only">
               Imprimir {plural(total, "etiqueta", "etiquetas")}
               {yRotulos}
+              {enElAlmacen && " en el almacén"}
             </span>
           </>
         )}
@@ -319,17 +354,37 @@ export function ImprimirEtiquetasPrecio({
         titulo={encabezado.titulo}
         subtitulo={encabezado.bajada}
         acciones={imprimir}
+        // Cómo va la tanda mandada al almacén, bajo la cabecera: es un estado (ADR-0220, `pie`).
+        pie={
+          caraDelAlmacen && enCola ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="status" aria-live="polite">
+              <Chip tono={caraDelAlmacen.tono}>{caraDelAlmacen.texto}</Chip>
+              {enCola.fase === "error" && (
+                <button type="button" className="btn-cayla btn-enlace" onClick={reintentar}>
+                  Reintentar
+                </button>
+              )}
+            </div>
+          ) : undefined
+        }
       />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,40%)] xl:gap-8">
         <div className="min-w-0 space-y-5">
           {sinCodigo.length > 0 && <AvisoSinCodigo prendas={sinCodigo} />}
-          {avisoMac && <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />}
+          {avisoMac && !enElAlmacen && <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />}
 
           {/* Cómo sale el papel, en un bloque de vidrio (no en papel sólido, ADR-0596): el rótulo siempre que haya modelos; «sin el
               descuento», solo con una campaña o su insignia en la lista. */}
-          {(rotulos.size > 0 || campanas.length > 0 || insignias.length > 0) && (
+          {(rotulos.size > 0 || campanas.length > 0 || insignias.length > 0 || muestraElInterruptor(sinMouse, valorAlmacen)) && (
             <div className="vd-placa space-y-3 rounded-campo px-5 py-3.5">
+              {muestraElInterruptor(sinMouse, valorAlmacen) && (
+                <Interruptor
+                  activo={enElAlmacen}
+                  onActivo={(si) => imprimirEnElAlmacen.fijar(si ? "si" : "no")}
+                  etiqueta={<b className="font-semibold text-tinta">Imprimir en el almacén</b>}
+                />
+              )}
               {rotulos.size > 0 && <Interruptor activo={conRotulo} onActivo={setConRotulo} etiqueta={<b className="font-semibold text-tinta">Imprimir rótulo de la prenda</b>} />}
               {(campanas.length > 0 || insignias.length > 0) && (
                 <Interruptor
@@ -408,6 +463,7 @@ export function ImprimirEtiquetasPrecio({
 
           {/* Lo de la impresora en UNA nota (antes eran dos notas y una fila suelta de píldoras): cómo se manda —salvo con el
               ayudante de la Mac, que siempre va con la forma A— y la guía para quien se traba. El precio, en una línea aparte. */}
+          {!enElAlmacen && (
           <div className="nota-cayla space-y-2.5">
             <p>
               <b>¿Primera vez en esta computadora, o sale chica, larga o girada?</b> La Brother se configura una vez: la{" "}
@@ -426,6 +482,7 @@ export function ImprimirEtiquetasPrecio({
               </div>
             )}
           </div>
+          )}
           <p className="px-1 text-sm leading-relaxed text-taupe">
             {sinElDescuento
               ? "Salen con el precio normal, sin la campaña: no hace falta reimprimirlas cuando termine."
