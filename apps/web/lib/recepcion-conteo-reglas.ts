@@ -322,20 +322,6 @@ export function devolverModelo(s: Separado, antes: Separado, m: { productoId: st
   return s;
 }
 
-/**
- * «Editar» un modelo agregado al contar, con otra marca o categoría (Felipe 2026-12-21: «más opciones para cambiar lo que se puso en la prenda,
- * tanto como la marca»). Cada línea del envío es una categoría con una marca: cambiarle eso al modelo es pasarlo a otra línea, con lo contado y
- * su nombre. Devuelve las dos líneas como quedan, o `null` si no se puede: el modelo no está en la suya, o en la otra ya hay uno con ese nombre
- * (se juntarían dos conteos en uno). Solo lo nuevo, sin prenda: lo que ya es una prenda del catálogo tiene su marca y su categoría.
- */
-export function moverModeloNuevo(origen: Separado, destino: Separado, nombre: string): { origen: Separado; destino: Separado } | null {
-  const clave = nombre.toLocaleLowerCase("es");
-  const esEste = (n: NuevaSeparada) => n.descripcion?.toLocaleLowerCase("es") === clave;
-  const modelo = origen.nuevas.find(esEste);
-  if (!modelo || destino.nuevas.some(esEste)) return null;
-  return { origen: { ...origen, nuevas: origen.nuevas.filter((n) => !esEste(n)) }, destino: { ...destino, nuevas: [...destino.nuevas, modelo] } };
-}
-
 /** Una prenda del catálogo para contar aparte, en 0. Si ya estaba, queda como está. */
 export function agregarPrendaEnCero(s: Separado, p: { productoId: string; nombre: string | null; codigo: string | null }): Separado {
   if (s.prendas.some((x) => x.productoId === p.productoId)) return s;
@@ -850,6 +836,54 @@ export function leerGuardado(data: unknown): { conteo: ConteoDeLinea; pisaste: {
   if (!r || !conteo) return null;
   const p = objeto(r.pisaste);
   return { conteo, pisaste: p ? { contadas: entero(p.contadas), quien: persona(p.contado_por)?.nombre ?? null } : null };
+}
+
+/**
+ * «Editar» un modelo agregado al contar, con otra categoría o marca (Felipe 2026-12-21): es pasarlo, con lo contado, a otra línea del envío. La base
+ * lo hace en UNA transacción (`mover_modelo_al_contar`, 20261221224000): elige el destino, entra a él y sale del origen, y si se pide dos veces
+ * responde `ya_estaba` sin escribir. Con dos guardados sueltos, /chaos lo perdió con un corte de red y lo contó dos veces al reintentar.
+ */
+export const RPC_MOVER_MODELO = "mover_modelo_al_contar";
+export type ArgsMoverModelo = {
+  p_despacho_id: string;
+  p_origen_item_id: string | null;
+  p_origen_extra: number | null;
+  p_nombre: string;
+  p_nombre_nuevo: string;
+  p_nota: string | null;
+  p_categoria_id: string;
+  p_marca_id: string | null;
+};
+
+/** De qué línea sale (la de la guía por su id; la de fuera de la guía por su posición) y cómo queda el modelo. */
+export function argsMoverModelo(p: {
+  despachoId: string;
+  linea: Pick<LineaParaContar, "linea" | "conteo">;
+  nombre: string;
+  nombreNuevo: string;
+  nota: string | null;
+  categoriaId: string;
+  marcaId: string | null;
+}): ArgsMoverModelo {
+  return {
+    p_despacho_id: p.despachoId,
+    p_origen_item_id: p.linea.linea?.id ?? null,
+    p_origen_extra: p.linea.linea ? null : (p.linea.conteo?.extraPosicion ?? null),
+    p_nombre: p.nombre,
+    p_nombre_nuevo: p.nombreNuevo.trim(),
+    p_nota: p.nota?.trim() || null,
+    p_categoria_id: p.categoriaId,
+    p_marca_id: p.marcaId,
+  };
+}
+
+/** Las dos líneas como quedaron (cada una como la devuelve `guardar_conteo_envio`), y si ya estaba movido. */
+export function leerMovido(data: unknown): { origen: ConteoDeLinea; destino: ConteoDeLinea; yaEstaba: boolean } | null {
+  const r = objeto(Array.isArray(data) ? data[0] : data);
+  const origen = r ? leerGuardado(r.origen)?.conteo : null;
+  const destino = r ? leerGuardado(r.destino)?.conteo : null;
+  if (!r || !origen || !destino) return null;
+  return { origen, destino, yaEstaba: r.ya_estaba === true };
 }
 
 /** «Lucía había puesto 38: quedó tu 40». */

@@ -9,7 +9,7 @@ colores, que ya no dice «arrástralas». «Con el celular» se esconde en el te
 el ancho. «Siguiente» es chico y va en la fila de la pista. **4)** «Crear la prenda» muestra su nombre junto al número, el botón ocupa todo
 el ancho, y la flecha y «Dejar para después» van en una sola fila. Lo hecho («Contaste 1») baja a una segunda línea en vez de cortarse.
 **5)** El lápiz abre «Editar» con el nombre, la descripción, la categoría y la marca (con «+ Marca nueva»). Cambiar la categoría o la marca
-pasa el modelo con lo contado a esa línea (`moverModeloNuevo`). La foto de la placa y la de «Cómo es» se tocan para verse en grande.
+pasa el modelo con lo contado a esa línea. La foto de la placa y la de «Cómo es» se tocan para verse en grande.
 **6)** Bajo 520 px de hoja, la tabla de tallas pasa a una tarjeta por color, con el nombre entero y las tallas en dos columnas, sin
 desplazarse de lado (`tablaEnTarjetas`). Cada − y + vibra y la casilla destella: verde al sumar y tinta al restar. El + y el − del dial y
 «+5/+10» también vibran. **7)** Auditoría: la cabeza de cada categoría de la lista va en dos líneas (antes «Pol… 8 contadas · …»). Las
@@ -17,10 +17,33 @@ píldoras de la portada son una fila que se desliza. El estado repetido sobre la
 sin bajada ganan aire bajo el título, y «¿Pasó algo?» tiene botones a su medida. **8)** Los avisos de los envíos a medias de la portada
 pasaron a botones chicos con el número y la flecha, sin frase.
 Por qué así: casi todo era de diseño, no de datos. El aire lo ponía `PaginaEstable`, pensado para el mouse. La tabla se cortaba porque el
-nombre del color se comía el ancho. Editar la marca o la categoría es pasar el modelo a otra línea del envío. Por eso primero entra a la
-otra y después sale de la suya: un corte en medio lo deja repetido y a la vista, nunca perdido. `onAgregar` guarda la suma de lo separado,
-y para todo lo de antes (modelos en 0) eso sigue siendo 0.
+nombre del color se comía el ancho. Editar la marca o la categoría es pasar el modelo a otra línea del envío: lo hace la base en una
+transacción (`mover_modelo_al_contar`, ver la entrada siguiente).
 Felipe se lleva: probado en local a 375 px y a 1440 px, con el envío sin aviso ENV-001252. No se probó en un teléfono real, así que el
 teclado, la vibración y la cámara o galería quedan por mirar ahí; el iPhone no vibra. Las pruebas de `lib/` pasan, con la huella de las
-guías `recibir` y `recibir.envio.id` aceptada. Quedan sin correr `/milimetro`, `/formidable`, `/chaos`, `tema:auditar` y
-`guias:recorrer`. `components/ui/PaginaEstable.tsx` es pieza compartida: con Dynamic, queda como tarea allá si se quiere lo mismo.
+guías `recibir` y `recibir.envio.id` aceptada. `components/ui/PaginaEstable.tsx` es pieza compartida: con Dynamic, queda como tarea allá si
+se quiere lo mismo.
+
+## 2026-12-21 (Recibir en el teléfono: las 5 revisiones en paralelo y la función que mueve un modelo)
+Qué hice: corrí en paralelo `/milimetro`, `/formidable`, `/chaos`, `tema:auditar` y `guias:recorrer` sobre Recibir a 375 y 1440 px, y
+`focus` y `sugerir` sobre lo cambiado. El caos encontró lo grave: «Editar» pasaba un modelo a otra marca o categoría con dos guardados sueltos.
+Un corte en medio lo perdía (8 → 5 contadas), un reintento lo contaba dos veces (8 → 11), y dos toques creaban dos líneas. Felipe eligió una
+función en la base: `retail.mover_modelo_al_contar` (20261221224000) llama a `guardar_conteo_envio` en el destino y en el origen, en UNA
+transacción. Elige el destino ella misma y, si se pide dos veces, responde `ya_estaba` sin escribir. Respeta lo contado sin modelo del
+destino, y compara nombres sin espacios de más ni caracteres invisibles (`fn_clave_de_modelo`; la pantalla, igual en `normaliza`). Lo
+prueba `pnpm pruebas:mover-modelo-al-contar` (12 casos, entre ellos «si la segunda escritura falla, la primera no queda»). La pantalla
+no mueve mientras algo contado espera su guardado, y «Guardar» frena el doble toque con una ref. También arreglé:
+- el error de hidratación de las filas que se deslizan (`suppressHydrationWarning`);
+- «Editar» y «Es nueva» abrían el teclado solos en el teléfono;
+- las opciones de «Ya la tenemos» medían 43 px;
+- el latido del número usa ahora `--ease-cayla`;
+- «Dejar para después» va en el pie solo en el teléfono;
+- la isla tapaba lo enfocado con teclado (`scroll-padding-bottom`, WCAG 2.4.11);
+- el ancla de la guía `recepcion.tallas` estaba repetida en el texto de carga;
+- el paso «editar» de la guía va ahora después de la foto.
+Por qué así: con dos guardados sueltos, un envío podía quedar con prendas perdidas o contadas dos veces, un estado imposible (principio 2).
+Eso se corrige en la base, no en la pantalla. Llamar a `guardar_conteo_envio` dentro de la función mantiene sus reglas en un solo lugar.
+Felipe se lleva: la función está en la base local y en su prueba, NO en producción: pegarla espera su OK (una parte, sin tablas ni
+políticas). Las propuestas de `/formidable` que no apliqué: «¿Qué llegó?» que pregunte primero «¿ya la venden o es nueva?», la prenda más
+arriba en el teléfono y el lápiz junto al nombre. Informes: `docs/milimetro/auditorias/2026-12-21-recibir-envio-telefono.md` y
+`docs/formidable/recibir-envio-telefono.md`; el del caos, solo en local (`.chaos/informes/`).

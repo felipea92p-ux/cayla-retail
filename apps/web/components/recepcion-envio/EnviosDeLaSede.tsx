@@ -291,7 +291,7 @@ export function EnviosDeLaSede({
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* En el teléfono, una sola fila que se desliza (`pildoras-desliza`, como Cambios y Compras): en dos renglones empujaba la lista hacia abajo. */}
-        <div role="group" aria-label="Qué envíos ver" data-guia="recibir.envios-vista" className="pildoras-desliza gap-2 sm:flex-wrap">
+        <div role="group" aria-label="Qué envíos ver" data-guia="recibir.envios-vista" className="pildoras-desliza gap-2 sm:flex-wrap" suppressHydrationWarning>
           {VISTAS_DE_ENVIOS.map((v) => (
             <button key={v.clave} type="button" className="pildora-cayla" aria-pressed={vista === v.clave} data-guia={v.clave === "terminados" ? "recibir.envios-terminados" : undefined} onClick={() => cambiarVista(v.clave)}>
               {v.texto}

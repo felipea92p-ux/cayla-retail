@@ -2255,6 +2255,11 @@ export const PRUEBAS = [
   // costo entra a ese costo; fuera de rango, la línea o la prenda ajena, el envío anulado, otra sede, sin módulo ni responsable, nada escrito. ROLLBACK.
   "pruebas:costo-al-crear-la-prenda",
 
+  // «Editar» un modelo agregado al contar con otra categoría o marca lo pasa, con lo contado, a otra línea en UNA transacción
+  // (`mover_modelo_al_contar`, Felipe 2026-12-21): a una línea que ya está o a una nueva, pedirlo otra vez no escribe (ya_estaba), lo contado sin
+  // modelo del destino se respeta, el nombre se compara sin espacios de más ni invisibles; si la segunda escritura falla no queda la primera. ROLLBACK.
+  "pruebas:mover-modelo-al-contar",
+
   // Quien solo recibe guarda las fotos de la prenda que llegó (ADR-0737): `anotar_fotos_al_recibir` las suma detrás de las que tiene, la principal
   // solo si no había, sin duplicar un reintento y sin abrir la tabla; una dirección de afuera, un archivo que no está, la prenda ajena, el envío
   // anulado, otra sede, sin módulo ni responsable, nada escrito. ROLLBACK.

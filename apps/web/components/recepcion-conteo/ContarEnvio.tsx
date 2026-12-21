@@ -49,7 +49,6 @@ import {
   totalSeparado,
   quitarModelo,
   renombrarModelo,
-  moverModeloNuevo,
   agregarPrendaEnCero,
   marcaDeLinea,
   contadasDe,
@@ -237,6 +236,7 @@ export function ContarEnvio({
   tablas,
   onTablas: setTablas,
   onAgregar,
+  onMover,
   onCerrar,
   lineaInicial = null,
   focoPrevio = null,
@@ -292,6 +292,8 @@ export function ContarEnvio({
   tablas: Readonly<Record<string, BorradorTallas>>;
   onTablas: Dispatch<SetStateAction<Readonly<Record<string, BorradorTallas>>>>;
   onAgregar: (nuevo: { proveedorId: string | null; categoriaId: string; marcaId: string | null; separado?: Separado }) => Promise<ClaveLinea | null>;
+  /** «Editar» con otra categoría o marca: la base pasa el modelo de línea en una transacción. Devuelve el error, o la línea adonde llegó. */
+  onMover: (m: { linea: LineaParaContar; nombre: string; nombreNuevo: string; nota: string | null; categoriaId: string; marcaId: string | null }) => Promise<{ error: string | null; destino: ClaveLinea | null }>;
   onCerrar: () => void;
   /** Se llega desde Cerrar a contar una línea que faltó. */
   lineaInicial?: ClaveLinea | null;
@@ -699,40 +701,35 @@ export function ContarEnvio({
 
   /**
    * «Editar» un modelo agregado al contar (Felipe 2026-12-21): su nombre y su descripción y, si cambiaron, su categoría y su marca. Con la misma
-   * categoría y marca solo se renombra. Si no, el modelo pasa con lo contado a la línea de esa categoría y esa marca (la que ya está, o una nueva):
-   * primero entra a la otra y recién después sale de la suya, así un corte en medio lo deja repetido y a la vista, nunca perdido.
+   * categoría y marca solo se renombra. Si no, la base lo pasa con lo contado a la línea de esa categoría y esa marca en UNA transacción
+   * (`mover_modelo_al_contar`): con dos guardados sueltos, /chaos lo perdió con un corte de red y lo contó dos veces al reintentar.
    */
   async function guardarEdicion(p: ParadaDelConteo, cambio: CambioDelModelo): Promise<string | null> {
     const { grupo: g, modelo: m } = p;
     if (!m) return null;
-    const renombrado = renombrarModelo(g.separado, m.nombre, { nombre: cambio.nombre, nota: cambio.nota });
     const llave = claveDeNombre(cambio.nombre);
     const mismaLinea = cambio.categoriaId === (g.principal.categoria?.id ?? "") && cambio.marcaId === (g.principal.marca?.id ?? null);
     if (mismaLinea) {
-      escribirSeparado(g, renombrado);
+      escribirSeparado(g, renombrarModelo(g.separado, m.nombre, { nombre: cambio.nombre, nota: cambio.nota }));
       // La llave de la parada sale del nombre: la foto tomada se va con el modelo a su llave nueva.
       moverFoto(p.clave, claveDeParada(g, llave));
       setFoco(claveDeParada(g, llave));
       return null;
     }
+    // La línea donde está anotado (un grupo puede juntar varias).
+    const linea = g.lineas.find((l) => l.conteo?.separado.nuevas.some((n) => claveDeNombre(n.descripcion ?? "") === claveDeNombre(m.nombre)));
+    if (!linea) return "No se encontró la línea de este modelo: recarga la pantalla.";
     const proveedorId = g.principal.proveedor?.id ?? null;
-    const destino = alAgregarALaLista(grupos, { proveedorId, categoriaId: cambio.categoriaId, marcaId: cambio.marcaId });
-    const movido = moverModeloNuevo(renombrado, destino.tipo === "dentro" ? destino.grupo.separado : SEPARADO_VACIO, cambio.nombre);
-    if (!movido) return `Ya hay un modelo «${cambio.nombre}» ahí: cámbiale el nombre antes de pasarlo.`;
-    let claveNueva: string;
-    if (destino.tipo === "dentro") {
-      escribirSeparado(destino.grupo, movido.destino);
-      claveNueva = claveDeParada(destino.grupo, llave);
-    } else {
-      const linea = await onAgregar({ proveedorId, categoriaId: cambio.categoriaId, marcaId: cambio.marcaId, separado: movido.destino });
-      if (!linea) return "No se pudo pasar a esa categoría. Revisa la conexión y vuelve a intentar.";
-      setAgregados((a) => new Set([...a, linea]));
-      claveNueva = `${linea}::${llave}`;
-    }
-    // Ya está en la otra: ahora sale de la suya, sobre lo que esa línea tiene en este momento.
-    const origen = gruposVivos.current.find((x) => x.clave === g.clave) ?? g;
-    escribirSeparado(origen, quitarModelo(origen.separado, { productoId: null, nombre: m.nombre }));
-    if (origen.separado.prendas.length + origen.separado.nuevas.length === 1) setAgregados((a) => new Set([...a].filter((k) => !origen.lineas.some((l) => l.clave === k))));
+    // Adónde llega se mira antes de mover: después, la lista ya lo tiene en su lugar nuevo.
+    const destinoEnLaLista = alAgregarALaLista(grupos, { proveedorId, categoriaId: cambio.categoriaId, marcaId: cambio.marcaId });
+    const { error, destino } = await onMover({ linea, nombre: m.nombre, nombreNuevo: cambio.nombre, nota: cambio.nota, categoriaId: cambio.categoriaId, marcaId: cambio.marcaId });
+    if (error || !destino) return error ?? "No se pudo pasar el modelo. Revisa la conexión y vuelve a intentar.";
+    const claveNueva = destinoEnLaLista.tipo === "dentro" ? claveDeParada(destinoEnLaLista.grupo, llave) : `${destino}::${llave}`;
+    // Lo agregado a mano se ve aunque quede en 0; la línea que se quedó sin nada deja de verse, como al quitar su último modelo.
+    setAgregados((a) => {
+      const sin = g.separado.prendas.length + g.separado.nuevas.length === 1 ? [...a].filter((k) => !g.lineas.some((l) => l.clave === k)) : [...a];
+      return new Set([...sin, destino]);
+    });
     moverFoto(p.clave, claveNueva);
     setFoco(claveNueva);
     return null;

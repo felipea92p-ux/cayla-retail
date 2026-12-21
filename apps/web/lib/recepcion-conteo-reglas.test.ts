@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { costoDelGrupo as costoDelGrupoStock, costoDeLoQueYaEntro, filasDeCostoEnStock, leerConteosDelEnvio as leerConteosStock, textoCostoEnStock, unidadesSinIdentificar as sinIdentificarStock } from "./recepcion-conteo-reglas";
-import { sePuedeCambiarCategoria, costoDeCatalogo, costosConCatalogo, DECISION_VACIA, moverModeloNuevo } from "./recepcion-conteo-reglas";
+import { sePuedeCambiarCategoria, costoDeCatalogo, costosConCatalogo, DECISION_VACIA, argsMoverModelo, leerMovido } from "./recepcion-conteo-reglas";
 import { filasDeLaFirma, lineaDelAviso, matrizDeLoQueEntro, noCuadroAgrupado, pideFirmaAlCerrar } from "./recepcion-conteo-reglas";
 import type { DiferenciaEnvio, RecibidoEnvio } from "./recepcion-envio-reglas";
 import {
@@ -1761,30 +1761,22 @@ describe("lo que entró, en tabla color × talla (maqueta recibir-cierre-recibo-
   });
 });
 
-// «Editar» un modelo agregado al contar con otra marca o categoría (Felipe 2026-12-21): pasa a la otra línea con lo contado, nunca se pierde ni se duplica.
-describe("moverModeloNuevo", () => {
-  const mover = moverModeloNuevo;
-  const origen = { prendas: [], nuevas: [{ cantidad: 5, descripcion: "Body 1", porDefecto: true }, { cantidad: 2, descripcion: "Top Luna" }] };
-  const destino = { prendas: [], nuevas: [{ cantidad: 3, descripcion: "Body Sol" }] };
+// «Editar» con otra categoría o marca (Felipe 2026-12-21): lo que la pantalla le pide a `mover_modelo_al_contar` y cómo lee su respuesta.
+describe("argsMoverModelo y leerMovido", () => {
+  const conteoBase = { despacho_item_id: null, extra_posicion: 2, contadas: 3, separado: { prendas: [], nuevas: [{ cantidad: 3, descripcion: "Pantalón Rayo" }] }, version: 4 };
 
-  it("el modelo sale de su línea con lo contado y entra a la otra igual", () => {
-    const r = mover(origen, destino, "body 1");
-    expect(r).not.toBeNull();
-    expect(r!.origen.nuevas.map((n) => n.descripcion)).toEqual(["Top Luna"]);
-    expect(r!.destino.nuevas).toEqual([{ cantidad: 3, descripcion: "Body Sol" }, { cantidad: 5, descripcion: "Body 1", porDefecto: true }]);
+  it("una línea de fuera de la guía sale por su posición; una de la guía, por su id", () => {
+    const extra = argsMoverModelo({ despachoId: "d", linea: { linea: null, conteo: { extraPosicion: 2 } as never }, nombre: "Pantalón 1", nombreNuevo: "  Pantalón Rayo ", nota: "  ", categoriaId: "c", marcaId: null });
+    expect(extra).toEqual({ p_despacho_id: "d", p_origen_item_id: null, p_origen_extra: 2, p_nombre: "Pantalón 1", p_nombre_nuevo: "Pantalón Rayo", p_nota: null, p_categoria_id: "c", p_marca_id: null });
+    const guia = argsMoverModelo({ despachoId: "d", linea: { linea: { id: "item-1" } as never, conteo: { extraPosicion: null } as never }, nombre: "x", nombreNuevo: "y", nota: "Con capucha", categoriaId: "c", marcaId: "m" });
+    expect([guia.p_origen_item_id, guia.p_origen_extra, guia.p_nota]).toEqual(["item-1", null, "Con capucha"]);
   });
 
-  it("lo contado entre las dos líneas no cambia: lo que sale de una entra en la otra", () => {
-    const total = (s: { nuevas: { cantidad: number }[] }) => s.nuevas.reduce((a, n) => a + n.cantidad, 0);
-    const r = mover(origen, destino, "Top Luna")!;
-    expect(total(r.origen) + total(r.destino)).toBe(total(origen) + total(destino));
-  });
-
-  it("si en la otra línea ya hay uno con ese nombre, no se mueve (se juntarían dos conteos)", () => {
-    expect(mover(origen, { prendas: [], nuevas: [{ cantidad: 1, descripcion: "top luna" }] }, "Top Luna")).toBeNull();
-  });
-
-  it("si el modelo no está en su línea, no se mueve", () => {
-    expect(mover(origen, destino, "Vestido")).toBeNull();
+  it("lee las dos líneas y si ya estaba; sin una de ellas, no hay respuesta", () => {
+    const r = leerMovido({ origen: { ...conteoBase, contadas: 0, separado: { prendas: [], nuevas: [] }, pisaste: null }, destino: { ...conteoBase, extra_posicion: 5 }, ya_estaba: true });
+    expect(r?.yaEstaba).toBe(true);
+    expect([r?.origen.extraPosicion, r?.origen.contadas, r?.destino.extraPosicion, r?.destino.contadas]).toEqual([2, 0, 5, 3]);
+    expect(leerMovido({ origen: conteoBase })).toBeNull();
+    expect(leerMovido(null)).toBeNull();
   });
 });

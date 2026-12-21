@@ -135,8 +135,8 @@ export function PlacaDelModelo({
   tallas: ReactNode;
   /** Una nueva por crear: el paso «Crear la prenda» es su botón «Crear o asociar», sin otro título encima. */
   crearEsElBoton?: boolean;
-  /** «Dejar para después» de una nueva por crear: va en el pie del paso, junto a la flecha de volver (Felipe 2026-12-21: «se nota todo muy
-      desordenado»; eran cuatro renglones: el estado, el botón, el enlace y la flecha). Sin ella, el enlace sigue en la tarjeta. */
+  /** «Dejar para después» de una nueva por crear: en el teléfono va en el pie del paso, junto a la flecha de volver (Felipe 2026-12-21: «se nota
+      todo muy desordenado»; eran cuatro renglones: el estado, el botón, el enlace y la flecha). En la computadora sigue en la tarjeta. */
   onDejarParaDespues?: () => void;
   /** Los pasos del modelo hasta la venta (ADR-0699, forma A que eligió Felipe 2026-11-24): son el cuerpo de la placa, uno bajo otro. `null`: sin pasos (no llegó). */
   pasos?: readonly PasoDelModelo[] | null;
@@ -313,7 +313,8 @@ export function PlacaDelModelo({
           </button>
         ) : (
           dejar && (
-            <button type="button" className="btn-cayla btn-enlace" onClick={dejar}>
+            // Solo en el teléfono (`rc-dejar-en-pie`): en la computadora sigue junto a «Crear o asociar», en la tarjeta.
+            <button type="button" className="btn-cayla btn-enlace rc-dejar-en-pie" onClick={dejar}>
               Dejar para después
             </button>
           )

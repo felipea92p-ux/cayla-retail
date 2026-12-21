@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton, Campo, CampoSelect, CampoTexto } from "@/components/ui/campos";
@@ -20,7 +20,7 @@ import type { ProveedorDeLaLista } from "./ProveedorNuevoRecepcion";
 // Ponerle su nombre a un modelo agregado al contar, o cambiárselo («Blusa 1» no deja cerrar el envío). No toca lo contado (Felipe 2026-11-03, ADR-0604).
 // Desde el 2026-12-21 (Felipe: «más opciones para cambiar lo que se puso en la prenda, tanto como la marca y todo lo que se necesite editar») también su
 // categoría y su marca: es lo que se eligió al agregarlo y se equivoca igual que el nombre. Cambiarlas pasa el modelo, con lo contado, a la línea de esa
-// categoría y esa marca (`moverModeloNuevo`). Solo para lo agregado al contar y sin prenda: lo que anotó Compras se corrige en «Corregir categoría y marca».
+// categoría y esa marca, en una transacción (`mover_modelo_al_contar`). Solo para lo agregado al contar y sin prenda: lo que anotó Compras se corrige en «Corregir categoría y marca».
 
 /** «Sin marca» en el combo: vacío es «sin elegir», así que deshacer una marca elegida necesita su propio valor (como en `NuevoModelo`). */
 const SIN_MARCA = "sin-marca";
@@ -100,18 +100,22 @@ export function EditarModelo({
       : []),
   ]);
 
+  // Dos toques en el mismo instante leen `guardando` antes de que cambie: el freno es una ref (/chaos 2026-12-21). La base igual no mueve dos veces.
+  const enviando = useRef(false);
   async function guardar(cerrar: () => void) {
-    if (!guia.puedeConfirmar || guardando) return;
+    if (!guia.puedeConfirmar || enviando.current) return;
+    enviando.current = true;
     setGuardando(true);
     setError(null);
     const problema = await onGuardar({ nombre: texto, nota: nota.trim() || null, categoriaId, marcaId: marcaId || null });
+    enviando.current = false;
     setGuardando(false);
     if (problema) setError(problema);
     else cerrar();
   }
 
   return (
-    <Modal titulo={modelo.porDefecto ? `¿Cómo se llama ${modelo.nombre}?` : `Editar ${modelo.nombre}`} subtitulo="Lo contado no cambia." bloqueado={guardando} onClose={onCerrar}>
+    <Modal titulo={modelo.porDefecto ? `¿Cómo se llama ${modelo.nombre}?` : `Editar ${modelo.nombre}`} subtitulo="Lo contado no cambia." bloqueado={guardando} onClose={onCerrar} focoEnLaHoja={enCelular}>
       {(cerrar) => (
         <>
           <form
@@ -132,7 +136,8 @@ export function EditarModelo({
                 placeholder={`Ej. ${sugerirNombre(elegida).texto}`}
                 tono={repetido ? "error" : undefined}
                 pie={repetido ? `Ya hay un modelo con ese nombre en ${elegida.nombre.toLowerCase()}.` : undefined}
-                // En el teléfono no abre el teclado solo: taparía la categoría y la marca, que también se cambian aquí.
+                // En el teléfono no abre el teclado solo: taparía la categoría y la marca, que también se cambian aquí. La hoja tampoco
+                // enfoca este campo al abrirse (`focoEnLaHoja`): Radix enfoca el primer control, y aquí es el nombre.
                 autoFocus={!enCelular}
               />
             </CampoGuiado>
@@ -142,7 +147,10 @@ export function EditarModelo({
                   <CampoSelect
                     etiqueta={guia.etiqueta("editar-categoria", "Qué es")}
                     valor={categoriaId}
-                    onValor={setCategoriaId}
+                    onValor={(v) => {
+                      setCategoriaId(v);
+                      setError(null);
+                    }}
                     deshabilitado={guardando}
                     opciones={categorias.map((c) => ({ valor: c.id, texto: c.nombre }))}
                     sinPie
@@ -154,7 +162,10 @@ export function EditarModelo({
                       id={idComboMarca}
                       etiquetaAccesible="La marca: elige una o agrega una nueva"
                       valor={marcaId}
-                      onValor={(v) => setMarcaId(v === SIN_MARCA ? "" : v)}
+                      onValor={(v) => {
+                        setMarcaId(v === SIN_MARCA ? "" : v);
+                        setError(null);
+                      }}
                       // Vacía = sin marca: «Sin marca» solo aparece para deshacer una ya elegida.
                       opciones={[...(marcaId ? [{ valor: SIN_MARCA, texto: "Sin marca" }] : []), ...marcas.map((m) => ({ valor: m.id, texto: m.nombre }))]}
                       marcador="Déjala vacía si no tiene"

@@ -320,7 +320,7 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
               chico por envío, con su número y la flecha que lleva a seguir recibiéndolo. El ícono en ámbar dice que lleva días. Lo que antes se
               leía («6 de 12 ya en stock, desde hace 4 días») lo dice el lector de pantalla y, con el mouse, su globo. En el teléfono, una fila que se desliza. */}
           {aMediasSinFila.length > 0 && (
-            <nav aria-label="Envíos que se siguen recibiendo" className="pildoras-desliza gap-2 sm:flex-wrap">
+            <nav aria-label="Envíos que se siguen recibiendo" className="pildoras-desliza gap-2 sm:flex-wrap" suppressHydrationWarning>
               {aMediasSinFila.map((e) => {
                 const texto = textoDeEnvioAMedias(e, undefined, persona.ubicacionEtiqueta);
                 const lleva = diasAMedias(e.desde) >= DIAS_PARA_RESALTAR;

@@ -493,6 +493,10 @@ main:has(.rc-conteo) { padding-bottom: 16px; }
 }
 .rc-opcion:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
 .rc-opcion:disabled { cursor: not-allowed; opacity: 0.55; }
+/* Con el dedo, 44 px (ADR-0611, mejora 5): en el teléfono la opción va sin su frase y medía 43 (/milimetro 2026-12-21). */
+@media (pointer: coarse) {
+  .rc-opcion { min-height: 44px; align-items: center; }
+}
 @container rc-placa (max-width: 479px) {
   .rc-opciones { grid-template-columns: minmax(0, 1fr); }
 }
@@ -604,6 +608,15 @@ button.rc-celda-falta:focus-visible { outline: 2px solid var(--color-tinta); out
   .rc-mesa > .rc-lista { display: none; }
   /* La isla flota sobre el final de la pantalla: el pie del contador no queda debajo. */
   .rc-conteo { padding-bottom: 6.5rem; }
+  /* Ni lo que recibe el foco con el teclado (WCAG 2.4.11): el navegador lo deja a la vista por encima de la isla (/milimetro 2026-12-21). */
+  html:has(.rc-isla) { scroll-padding-bottom: 6.5rem; }
+}
+/* «Dejar para después» de una prenda nueva: en la computadora, junto a «Crear o asociar»; en el teléfono, en el pie del paso, junto a la flecha
+   (/milimetro 2026-12-21: a 1440 px, en el pie quedaba a 400 px del botón). */
+.rc-dejar-en-pie { display: none; }
+@container rc-placa (max-width: 519px) {
+  .rc-dejar-en-pie { display: inline-flex; }
+  .rc-dejar-en-tarjeta { display: none; }
 }
 /* La isla con todo contado: «Lista» a su medida y «Revisar y cerrar» con lo que queda. */
 .rc-isla { flex-wrap: nowrap; padding-left: 0.625rem; }

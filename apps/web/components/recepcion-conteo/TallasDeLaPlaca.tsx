@@ -87,7 +87,9 @@ export function TallasDeLaPlaca({
 
   if (!prenda || !borrador) {
     return (
-      <div className="rc-reparto-tabla" data-guia="recepcion.tallas">
+      // Sin el ancla `recepcion.tallas`: la guía la encontraba aquí, mientras carga, y se quedaba con su lugar cuando la tabla lo reemplazaba
+      // (guias:recorrer 2026-12-21: «La hoja de tallas y colores» encendía otra cosa).
+      <div className="rc-reparto-tabla">
         {fallo ? (
           <Aviso tono="error" chico accion={<button type="button" className="btn-cayla btn-enlace" onClick={() => { setFallo(false); setIntento((n) => n + 1); }}>Reintentar</button>}>
             No se pudieron leer las tallas y colores de esta prenda.
@@ -352,7 +354,8 @@ function TablaDeTallas({
     celda.setAttribute("data-destello", signo);
     window.clearTimeout(destellos.current.get(id));
     destellos.current.set(id, window.setTimeout(() => celda.removeAttribute("data-destello"), MS_DESTELLO));
-    if (!prefiereQuieto()) numero.animate(LATIDO_DEL_NUMERO, { duration: 240, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+    // La curva del sistema (`--ease-cayla`, ADR-0136), leída de la hoja de estilos: no una escrita a mano.
+    if (!prefiereQuieto()) numero.animate(LATIDO_DEL_NUMERO, { duration: 240, easing: getComputedStyle(numero).getPropertyValue("--ease-cayla").trim() || "ease-out" });
   }
   const numero = (id: string) => leerCantidad(valores[id] ?? "") ?? 0;
   const conQuitar = !!onQuitar;
