@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { hoyDeTalla } from "./existencias-hoy";
 import {
   agruparPorPrenda,
+  arregloDeLaTalla,
+  coloresDelModelo,
   deLaPrenda,
   estadoTalla,
   lineasEnUrl,
@@ -389,5 +393,33 @@ describe("deLaPrenda — lo de la sede que es de ESTA prenda", () => {
   });
   it("sin nada suyo, lista vacía (la cifra no se vuelve un enlace a una ventana vacía)", () => {
     expect(deLaPrenda([{ id: "9", varianteId: "otra" }], prenda)).toEqual([]);
+  });
+});
+
+// Trujillo, 2026-12-19: el modal se abrió en Moka, adentro se eligió Celeste y «Volvió arreglada» cerraba la ventana sin decir nada. La
+// lista se filtraba con el color que ABRIÓ el modal, salía vacía, y una lista vacía se cierra sola.
+describe("arregloDeLaTalla — «Volvió arreglada» abre lo del color que se está mirando", () => {
+  const colores = coloresDelModelo([fila({ varianteId: "moka", color: "Moka" }), fila({ varianteId: "celeste", color: "Celeste", danado: 1 })], "blusa");
+  const danadas = [
+    { id: "vieja", varianteId: "celeste" },
+    { id: "nueva", varianteId: "celeste" },
+  ];
+  it("con el color que abrió el modal la lista sale vacía: ese era el cierre", () => {
+    expect(deLaPrenda(danadas, colores.find((c) => c.color === "Moka")!)).toEqual([]);
+  });
+  it("da la dañada más antigua de la talla y su propio color, y la lista de ese color la trae", () => {
+    const r = arregloDeLaTalla(danadas, colores, "celeste")!;
+    expect(r.danada.id).toBe("vieja");
+    expect(r.prenda.color).toBe("Celeste");
+    expect(deLaPrenda(danadas, r.prenda)).toContain(r.danada);
+  });
+  it("una talla sin dañadas, o que no es del modelo, no abre nada", () => {
+    expect(arregloDeLaTalla(danadas, colores, "moka")).toBeNull();
+    expect(arregloDeLaTalla([{ varianteId: "otra" }], colores, "otra")).toBeNull();
+  });
+  it("la pantalla nunca filtra dañadas ni apartados con el color que abrió el modal", () => {
+    const panel = readFileSync(join(__dirname, "..", "components/InventarioPanel.tsx"), "utf8");
+    expect(panel).not.toMatch(/setSoloPrenda\(prendaAbierta\)/);
+    expect(panel).not.toMatch(/deLaPrenda\([^)]*prendaAbierta\)/);
   });
 });

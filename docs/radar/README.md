@@ -1,6 +1,6 @@
 # Radar de innovación
 
-**Último refresco:** 2026-12-07 · **Próximo:** 2026-12-14 (cada lunes, con la rutina semanal; con más de 14 días, `/innovar` avisa)
+**Último refresco:** 2026-12-21 · **Próximo:** 2026-12-28 (cada lunes, con la rutina semanal; con más de 14 días, `/innovar` avisa)
 
 El radar es la memoria de «lo último» que usa `/innovar` (ADR-0651): lo que salió en el stack del ERP y lo que hacen hoy los mejores, cada cosa
 con su fuente, su fecha y un anillo que dice qué tan lista está **para CAYLA** (3 tiendas + 1 taller), no para el mundo en general. Existe para
@@ -31,6 +31,58 @@ propuesta concreta, con su escenario de negocio, la arma `/innovar` y la decide 
 `.claude/skills/innovar/referencia/radar.md`. Cada refresco agrega su sección al tope del registro de abajo.
 
 ## Registro de cambios
+
+### 2026-12-21
+Refresco semanal (rutina del lunes): dos investigaciones en paralelo limitadas a lo publicado desde el 2026-12-07 (la rutina del 2026-12-14 no dejó
+refresco), más una mirada de solo lectura a Vercel y Supabase. En el repo, **Next pasó de 16.4.6 a 16.5.2** el 2026-12-16 (ERP y tienda); lo demás
+sigue igual.
+
+- **Avisos de seguridad que tocan versiones del repo:**
+  - nuevo: **GHSA-p4f5-76q4-ffq7** (crítico) en **vite 8.0.0–8.1.6**: ejecución de código a distancia, solo si el servidor de desarrollo de Vite
+    queda abierto a la red. El repo resuelve vite 8.1.5 (vía vitest) en desarrollo y pruebas; no corre en producción. Lo arregla vite **8.1.7**
+    (también 8.2.5, 8.3.7 u 8.4.x), con `pnpm update vitest vite`. Confirmado en la base de avisos de npm el 2026-12-21.
+  - nuevo: GHSA-rfgr-cjwv-66j6 (moderado, ReDoS) en `semver` 7.8.5 y 6.3.1, solo en herramientas de build.
+  - `pnpm audit` pasa de 1 · 6 · 14 · 3 a **2 · 6 · 16 · 3** (crítico, altos, moderados, bajos), todo en desarrollo o build. Siguen zod 3.25.76
+    (GHSA-mrhx-c7xc-m3w5), vitest 4.1.10 (arreglo en 4.1.12), cross-spawn (solo Windows), js-yaml, fast-uri, terser, glob y minimatch.
+  - **Next:** el parche del 15 de diciembre trajo **8 avisos (5 altos y 3 moderados)** para 16.0.0–16.5.1, arreglados en **16.5.2**: el repo ya
+    lo tiene desde el 16-dic y no le queda aviso pendiente en Next. Hubo backport a la línea 15 (15.5.31), no a 16.4. 16.5.3 (17-dic) no trae
+    seguridad. Ojo: la base de avisos de npm todavía no los tiene, así que `pnpm audit` esta semana no sirve de alarma para Next (avisos leídos en
+    las páginas públicas de github.com; la API de avisos de GitHub respondió 403).
+- **Stack** (60 entradas: ADOPTAR 16 · PROBAR 21 · EVALUAR 19 · ESPERAR 4):
+  - «Next 16.5 antes del parche de seguridad del 15-dic» pasa a **«Parche de seguridad de diciembre (16.5.2) — adoptado en el repo el 2026-12-16»**
+    (mismo anillo). Se corrige el radar anterior: el parche sí tuvo backport, pero a la 15, no a la 16.4.
+  - nuevo: **Launch Week 16 de Supabase: MCP con acceso acotado, versiones en Storage y Connected Logs** (PROBAR; detalles con fuente secundaria).
+  - salió: **OrioleDB, Multigres y Pipelines** (ESPERAR), por el tope de 60: dos meses sin novedad, no aplica a un proyecto compartido con Dynamic y
+    apunta a un volumen que CAYLA no tiene (principio 5).
+  - Corregidos, mismo anillo: TypeScript 7.1 salió final el 2026-12-17 (falta soporte declarado de typescript-eslint y Knip); el piso de Vite sube a
+    8.1.7; Sentry volvió a parchar la línea 10 (10.78.2); MCP (imágenes de herramientas remotas en beta en la API de Claude, fuente secundaria);
+    las llaves `anon`/`service_role` se retiran «a inicios de 2027», sin día. Versiones al día: supabase-js 2.121.0, CLI de Supabase 3.7.0,
+    turbo 2.11.17, pnpm 12.30.1, knip 6.57, Oxlint 1.98, Biome 2.6.11, AI SDK 7.1.16.
+  - Postgres 18 sigue sin estar en Supabase hospedado (su documentación, consultada 2026-12-21, solo guía hasta Postgres 17).
+- **Referentes** (53 patrones: ADOPTAR 20 · PROBAR 22 · EVALUAR 10 · ESPERAR 1):
+  - nuevo: **55 · Pedir el respaldo del gasto en el momento, con lo demás ya rellenado** (PROBAR, ahora; Brex Assistant, 9-dic): para el gasto rápido
+    de Caja y la lista de gastos «sin respaldo» de Finanzas. El canal por WhatsApp queda como visión.
+  - salió: **34 · Turnos propuestos con pronóstico de ventas** (ESPERAR), el de menor valor: la planilla vive en Dynamic, el horario de pocas personas
+    por sede se arma bien a mano y no tuvo novedad en dos semanas. El número queda reservado.
+  - Corregidos, mismo anillo: **25, lo de más peso:** desde el 1-ene-2027 una nota de crédito modifica **un solo** comprobante y su importe no puede
+    superar el del comprobante (rechazo según los PSE): un cambio o una devolución con prendas de dos boletas sale como dos notas (página de SUNAT
+    leída por el buscador y PSE, fuentes secundarias). También 1, 3, 15 (sorteo de boletas: registro hasta el 2-feb-2027), 18 (Shopify perdona una
+    parte del saldo: en CAYLA sería un descuento con permiso), 19, 22, 23, 41, 45 (Vercel CI como Deployment Check) y 50 (sin prórroga al 21-dic,
+    quedan 11 días) y 53 (sin Edition Winter '27 al 19-dic).
+- **Lo que se vio en producción** (últimos 7 días, solo lectura):
+  - **Tienda (Vercel):** los fallos por leer la hora durante el prerender siguen igual con Next 16.5.2: **unos quince mil quinientos en la semana**
+    (unos trece mil en la ficha de prenda, unos dos mil trescientos en «arma tu look»), más unas decenas de `fetch` y `use cache` rechazados al
+    terminar el prerender, tiempos agotados del probador y unas decenas de fallos por el tope de conexiones del usuario de la tienda. Subir de versión
+    no los arregló: `ensureStatic` sigue en ADOPTAR por eso, y ninguna novedad de la semana los resuelve sola.
+  - **ERP (Vercel):** lo más frecuente sigue siendo el refresco de sesión vencido en el `proxy` (ruido). La tarea diaria de empresas sigue fallando cada
+    día por el permiso de función que le falta; nuevo desde el 11-dic, el vigía de invariantes se pasa del tiempo de la base cada día y Finanzas ▸
+    Resumen tuvo media docena de tiempos agotados; unos pocos tiempos agotados hacia el PSE al emitir. Son arreglos del ERP, no del radar.
+  - **ERP y tienda (Sentry):** no se pudo mirar: el conector pidió volver a iniciar sesión.
+  - **Configuración:** Node 24.x en el ERP; Postgres 17.6 en producción.
+  - Ninguna propuesta del tablero de innovación pasa a `vencida`: ningún anillo subió ni bajó, y ninguna propuesta dependía de las dos entradas que
+    salieron.
+- **Límites:** desde esta sesión no abrieron nextjs.org, supabase.com, sunat.gob.pe, linear.app ni devblogs.microsoft.com, y la API de avisos de
+  GitHub respondió 403; lo de ahí viene del resumen del buscador o de las páginas públicas de github.com, y está marcado en cada entrada.
 
 ### 2026-12-07
 Refresco semanal (rutina del lunes): dos investigaciones en paralelo limitadas a lo publicado desde el 2026-11-23 (la rutina del 2026-11-30 no dejó

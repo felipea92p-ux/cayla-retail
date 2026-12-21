@@ -1,0 +1,240 @@
+/* ==================================================================
+   La guía de remisión impresa por el ERP (ADR-0748, act. 2026-12-17 c; `components/guia-remision/GuiaImpresa.tsx`). Felipe: «un PDF más
+   elaborado como se hace con las boletas, manteniendo todos los datos relevantes», con el QR de SUNAT.
+
+   Es PAPEL (ADR-0336, regla 3): la hoja lleva `.papel-fijo` y se ve clara también en modo oscuro, como saldrá de la impresora. A4 con su
+   propia página nombrada, `guia-remision`: 20 mm arriba y a los lados y 18 abajo, 170 mm útiles. Con los 12 mm de lado de la boleta salía
+   «sin márgenes casi, tan pegado a los bordes» (Felipe 2026-12-17): las cajas y las franjas llegaban al filo del papel. Tinta sobre blanco: la
+   jerarquía sale del tamaño, del peso y de las reglas; las cabeceras llevan un tinte de tinta que se imprime con `print-color-adjust`, y si la
+   impresora es en blanco y negro el filete y el texto siguen diciendo todo. La letra va en puntos, como todo papel del ERP.
+
+   Al imprimir, como la boleta A4 y la guía de la caja: `#guia-remision-print` va pegado a <body> con un portal y se oculta TODO lo demás con
+   `display:none` (no `visibility`: lo oculto seguiría ocupando alto y sacaría hojas en blanco).
+   ================================================================== */
+
+/* La página de la guía. La declara su propia hoja de estilos para no tocar la de la boleta (`@page a4`, globals.css). */
+@page guia-remision {
+  size: A4;
+  margin: 20mm 20mm 18mm;
+}
+
+.gri {
+  box-sizing: border-box;
+  width: 170mm;
+  padding: 0;
+  /* El blanco del papel: `vidrio` vale blanco dentro de `.papel-fijo` en los dos temas. */
+  background: var(--color-vidrio);
+  color: var(--color-tinta-fija);
+  font-family: var(--font-sans);
+  font-size: 9pt;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  --gri-filete: color-mix(in srgb, var(--color-tinta-fija) 45%, transparent);
+  --gri-tinte: color-mix(in srgb, var(--color-tinta-fija) 7%, transparent);
+  --gri-suave: color-mix(in srgb, var(--color-tinta-fija) 72%, transparent); /* contraste: no aplica — papel impreso, fijo en los dos temas */
+}
+/* Sin peso (`:where`): si no, `.gri p` le ganaría a los márgenes propios de cada pieza (`.gri-prueba`, `.gri-numero`…). */
+:where(.gri) :where(p, dl, dd) {
+  margin: 0;
+}
+
+/* ---- Cabecera: la empresa a la izquierda, la caja del RUC y el número a la derecha ---- */
+.gri-cab {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6mm;
+}
+.gri-marca {
+  height: 12mm;
+  width: auto;
+  print-color-adjust: exact;
+}
+.gri-empresa {
+  margin-top: 1.5mm;
+  font-weight: 600;
+}
+.gri-direccion {
+  font-size: 8pt;
+  color: var(--gri-suave);
+}
+.gri-caja {
+  flex-shrink: 0;
+  width: 66mm;
+  border: 1.4pt solid var(--color-tinta-fija);
+  border-radius: 2mm; /* esquina-fija: papel impreso, como la caja del RUC de la boleta */
+  padding: 2.5mm 3mm;
+  text-align: center;
+}
+.gri-ruc {
+  font-size: 9.5pt;
+  font-weight: 600;
+}
+.gri-documento {
+  margin-top: 1mm;
+  font-size: 10pt;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.gri-numero {
+  margin-top: 1.5mm;
+  font-size: 12.5pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* De prueba: un papel del sandbox no vale ante SUNAT y lo dice en grande. */
+.gri-prueba {
+  margin-top: 6mm;
+  border: 1pt dashed var(--color-tinta-fija);
+  border-radius: 1mm; /* esquina-fija: papel impreso */
+  padding: 1.5mm 3mm;
+  text-align: center;
+  font-size: 9pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ---- Bloques: un marco fino con su título en versalitas ---- */
+.gri-bloque {
+  margin-top: 4mm;
+  border: 0.75pt solid var(--gri-filete);
+  border-radius: 2mm; /* esquina-fija: papel impreso, como los bloques de la boleta */
+  padding: 2.5mm 4mm 3mm;
+  break-inside: avoid;
+}
+.gri-titulo {
+  margin-bottom: 1.5mm;
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gri-dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4mm;
+}
+.gri-dos > .gri-bloque {
+  margin-top: 4mm;
+}
+.gri-filas > div {
+  display: grid;
+  grid-template-columns: 42mm minmax(0, 1fr);
+  column-gap: 3mm;
+  padding: 0.4mm 0;
+}
+.gri-filas.gri-angosto > div {
+  grid-template-columns: 17mm minmax(0, 1fr);
+}
+.gri-filas dt,
+.gri-celdas dt {
+  font-weight: 600;
+}
+.gri-filas dd {
+  overflow-wrap: anywhere;
+}
+.gri-celdas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2mm 4mm;
+}
+.gri-celdas dd {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Lo que lleva: la cabecera teñida y una fila por línea, que no se parte entre hojas ---- */
+.gri-bienes {
+  margin-top: 4mm;
+  font-size: 8.5pt;
+}
+.gri-bienes > div {
+  display: grid;
+  grid-template-columns: 10mm 26mm minmax(0, 1fr) 20mm 20mm;
+  column-gap: 2mm;
+  padding: 1.5mm 2mm;
+  border-bottom: 0.5pt solid var(--gri-filete);
+  break-inside: avoid;
+}
+.gri-bienes > .gri-bienes-cab {
+  border-top: 0.75pt solid var(--color-tinta-fija);
+  border-bottom: 0.75pt solid var(--color-tinta-fija);
+  background: var(--gri-tinte);
+  print-color-adjust: exact;
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.gri-centro {
+  text-align: center;
+}
+.gri-derecha {
+  text-align: right;
+}
+
+/* ---- El pie: el QR y lo que dice ---- */
+.gri-pie {
+  margin-top: 6mm;
+  display: grid;
+  grid-template-columns: 30mm minmax(0, 1fr);
+  align-items: center;
+  gap: 5mm;
+  break-inside: avoid;
+}
+.gri-qr {
+  width: 30mm;
+  height: 30mm;
+}
+.gri-leyenda {
+  font-weight: 600;
+}
+.gri-nota {
+  margin-top: 1mm;
+  font-size: 8pt;
+  color: var(--gri-suave);
+}
+.gri-hash {
+  margin-top: 1.5mm;
+  font-size: 7pt;
+  color: var(--gri-suave);
+  overflow-wrap: anywhere;
+}
+
+/* En pantalla, la vista previa es la hoja A4 entera, con sus márgenes: la pantalla la achica para que quepa de una vez (`HojaAEscala`). */
+.gri-hoja {
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm 20mm 18mm;
+  background: var(--color-vidrio);
+}
+
+/* ---- Impresión ---- */
+#guia-remision-print {
+  display: none;
+}
+@media print {
+  body:has(#guia-remision-print) > *:not(#guia-remision-print) {
+    display: none !important;
+  }
+  html:has(#guia-remision-print),
+  body:has(#guia-remision-print) {
+    height: auto !important;
+    overflow: visible !important;
+    background: none !important;
+    margin: 0 !important;
+  }
+  #guia-remision-print {
+    display: block;
+    page: guia-remision;
+  }
+  /* Un navegador sin páginas nombradas usaría el `@page { margin: 0 }` de la térmica (globals.css): el aire lo pone la guía misma. */
+  @supports not (page: auto) {
+    #guia-remision-print {
+      padding: 20mm 20mm 0;
+    }
+  }
+}

@@ -141,10 +141,10 @@ export function BuscadorVentas({
         }}
         buscando={buscando}
         atajo="visible"
-        icono={escaneando ? "barras" : "lupa"}
+        icono="barras"
         onBlur={() => setEscaneando(false)}
         inputMode="search"
-        placeholder={escaneando ? "Escanea la etiqueta…" : "Boleta, DNI o prenda"}
+        placeholder={escaneando ? "Escanea la etiqueta…" : "Escanea o busca la venta"}
         maxLength={MAX_LARGO_BUSQUEDA}
         etiqueta="Buscar la venta: boleta, DNI o RUC, nombre del cliente, nombre o código de la prenda"
         className={escaneando ? "escaneando" : ""}
@@ -156,7 +156,9 @@ export function BuscadorVentas({
       <div className="flex flex-wrap items-center gap-2.5">
         {/* En el celular este chip repite un botón fijo de abajo (la cámara en Cambios, «Escanear prenda» en
             Devoluciones): se esconde ahí. */}
-        <button type="button" data-guia="posventa.escanear" onClick={prepararEscaneo} className={`${CHIP_ACCION} ${onCamara || escanearEnBarraMovil ? "max-sm:hidden" : ""}`}>
+        {/* La pistola escucha siempre (Felipe 2026-12-15): con un mouse este chip sobra y no se dibuja; queda donde no hay pistola
+            (tableta, celular) para abrir la cámara. */}
+        <button type="button" data-guia="posventa.escanear" onClick={prepararEscaneo} className={`${CHIP_ACCION} pointer-fine:hidden ${onCamara || escanearEnBarraMovil ? "max-sm:hidden" : ""}`}>
           <ScanLine className="h-4 w-4" aria-hidden />
           Escanear prenda
         </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BotonCopiar } from "@/components/ui/BotonCopiar";
 import Link from "next/link";
 import { avisar, enfocar } from "@/components/ui/Avisos";
@@ -9,6 +9,13 @@ import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { esperaOcupada, suscribirEspera } from "@/lib/espera-estado";
 import { enlaceWhatsAppA, numeroWhatsApp } from "@/lib/facturacion-comprobantes-reglas";
 import { mensajeParaLaOtraSede, type PrendaEnviada } from "@/lib/traslados-reglas";
+import { rutaDeLaGuiaDeRemision, rutaDeUnaGuia, rutaParaImprimirGuia } from "@/lib/traslados-guia-reglas";
+import { Boton } from "@/components/ui/campos";
+import { BotonImprimir } from "@/components/ui/BotonImprimir";
+import { Chip } from "@/components/ui/Chip";
+import { HojaEmitirGuia, type GuiaEmitida } from "@/components/guia-remision/HojaEmitirGuia";
+import { textoEstadoGuia, type EstadoGuia } from "@/lib/guias-remision-reglas";
+import type { DatosParaHoja } from "@/lib/guias-remision-lecturas";
 
 // Lo que se ve justo después de enviar un traslado (ADR-0242 D-3). Antes decía «3 prendas» y nada más: sin número, la
 // otra sede no tenía cómo buscarlo; sin lista, quien armaba la caja no tenía con qué revisarla antes de cerrarla.
@@ -27,6 +34,9 @@ export function TrasladoEnviado({
   destino,
   whatsappDestino,
   prendas,
+  origenId,
+  destinoId,
+  paraGuia,
   onOtro,
 }: {
   /** Null solo si la base no devolvió el id (no debería pasar): el enlace cae a la lista. */
@@ -38,9 +48,20 @@ export function TrasladoEnviado({
   /** El celular de WhatsApp de la sede destino (solo las tiendas lo tienen), o null. */
   whatsappDestino: string | null;
   prendas: PrendaEnviada[];
+  origenId?: string;
+  destinoId?: string;
+  /** Lo que la hoja de la guía de remisión necesita (ADR-0748). Con él, y si la sede que envía tiene serie, la hoja se abre sola al llegar
+   *  aquí: lo que sigue a armar la caja es su guía (Felipe 2026-12-16). Sin él, queda el botón que lleva a la guía del traslado. */
+  paraGuia?: (DatosParaHoja & { hoy: string }) | null;
   onOtro: () => void;
 }) {
   const titulo = useRef<HTMLHeadingElement>(null);
+  const sedeOrigen = paraGuia?.sedes.find((s) => s.ubicacion_id === origenId);
+  const sedeDestino = paraGuia?.sedes.find((s) => s.ubicacion_id === destinoId);
+  // La hoja se ofrece aquí solo si la guía puede salir: la sede que envía tiene serie y las dos sedes tienen sus datos de SUNAT.
+  const guiaAqui = Boolean(id && paraGuia && sedeOrigen?.serie && sedeOrigen.puede_enviar && sedeDestino);
+  const [hojaGuia, setHojaGuia] = useState(guiaAqui);
+  const [emitida, setEmitida] = useState<GuiaEmitida | null>(null);
   const areaMensaje = useRef<HTMLTextAreaElement>(null);
   const unidades = prendas.reduce((acc, p) => acc + p.cantidad, 0);
   const rutaDelTraslado = id ? `/inventario/traslados/${id}` : "/inventario/traslados";
@@ -134,6 +155,71 @@ export function TrasladoEnviado({
           ))}
         </ul>
       </section>
+
+      {/* La guía de remisión para SUNAT (ADR-0745): lo que sigue después de armar la caja, antes de entregarla al transportista. */}
+      {id && (
+        <section aria-labelledby="guia-sunat" className="space-y-2.5">
+          <div id="guia-sunat">
+            <TituloGrupo>Guía de remisión</TituloGrupo>
+          </div>
+          {emitida ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm text-tinta">{`Guía ${emitida.numero}`}</span>
+              <Chip tono={emitida.estado === "aceptado" ? "verde" : emitida.estado === "rechazado" ? "rojo" : emitida.estado === "enviado" ? "pizarra" : "ambar"}>
+                {textoEstadoGuia(emitida.estado as EstadoGuia)}
+              </Chip>
+              {emitida.estado === "aceptado" && (
+                <BotonImprimir
+                  href={rutaParaImprimirGuia(emitida.guiaId)}
+                  peso={emitida.entorno === "produccion" ? "primario" : "fantasma"}
+                  title="Para imprimirla o guardarla en PDF"
+                >
+                  Imprimir la guía
+                </BotonImprimir>
+              )}
+              <Link href={rutaDeUnaGuia(emitida.guiaId)} className="btn-cayla btn-enlace">
+                Ver la guía
+              </Link>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm leading-relaxed text-taupe">El papel de SUNAT que va con la caja.</p>
+              <div>
+                {guiaAqui ? (
+                  <Boton type="button" peso="primario" aria-haspopup="dialog" onClick={() => setHojaGuia(true)}>
+                    Emitir guía de remisión
+                  </Boton>
+                ) : (
+                  <Link href={rutaDeLaGuiaDeRemision(id)} className="btn-cayla btn-primario">
+                    Emitir guía de remisión
+                  </Link>
+                )}
+              </div>
+            </>
+          )}
+          {hojaGuia && guiaAqui && paraGuia && id && sedeOrigen && sedeDestino && (
+            <HojaEmitirGuia
+              contexto={{
+                tipo: "traslado",
+                transferenciaId: id,
+                numeroTraslado: numero ?? 0,
+                prendas: unidades,
+                origen: { id: sedeOrigen.ubicacion_id, nombre: origen, ubigeo: sedeOrigen.ubigeo },
+                destino: { id: sedeDestino.ubicacion_id, nombre: destino, ubigeo: sedeDestino.ubigeo },
+                lineas: prendas.map((p) => ({ codigo: null, descripcion: p.etiqueta, cantidad: p.cantidad })),
+              }}
+              hoy={paraGuia.hoy}
+              transportistas={paraGuia.transportistas}
+              vehiculos={paraGuia.vehiculos}
+              conductores={paraGuia.conductores}
+              papel={{ empresa: paraGuia.empresa, fiscales: paraGuia.fiscales }}
+              alCambiar={(aviso) => aviso()}
+              alEmitir={setEmitida}
+              onClose={() => setHojaGuia(false)}
+            />
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="avisar-sede" className="space-y-2.5">
         <div id="avisar-sede">

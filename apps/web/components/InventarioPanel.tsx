@@ -49,7 +49,7 @@ import { mejorOrigen } from "@/lib/existencias-flujos";
 import { usePistola } from "@/components/ui/usePistola";
 import { tallasQueFaltan } from "@/lib/reponer-prenda-reglas";
 import { HREF_COLGAR_EN_TANDAS } from "@/lib/inicio-almacen-reglas";
-import { agruparPorPrenda, deLaPrenda, tallasPorPrenda, coloresDelModelo, MAX_VARIANTES_EN_URL, ordenarPorListaDelDia, tallaPorCodigo, urlBajarAlPiso, urlEtiquetas, urlTrasladar, type PrendaAgrupada } from "@/lib/existencias-prendas";
+import { agruparPorPrenda, arregloDeLaTalla, deLaPrenda, tallasPorPrenda, coloresDelModelo, MAX_VARIANTES_EN_URL, ordenarPorListaDelDia, tallaPorCodigo, urlBajarAlPiso, urlEtiquetas, urlTrasladar, type ConTallas, type PrendaAgrupada } from "@/lib/existencias-prendas";
 import { explicarVacio, palabrasBuscables, sinStockQueCoincide, textoSinStock, type ClaveFiltro, type FiltroActivo, type ProductoSinStock } from "@/lib/existencias-vacio";
 import { marcasDeLaSede } from "@/lib/existencias-catalogo-reglas";
 import { resumenRed } from "@/lib/stock-por-sede";
@@ -401,7 +401,7 @@ export function InventarioPanel({
   const [viendoApartados, setViendoApartados] = useState(false);
   // Las cifras «Apartada» y «Dañada» del cajón abren esas mismas ventanas, pero solo con lo de ESA prenda (no la cola entera de
   // la sede). Sin prenda (null) las ventanas muestran todo, como cuando se abren desde «Para hoy» o el aviso de cuarentena.
-  const [soloPrenda, setSoloPrenda] = useState<PrendaAgrupada<FilaExistencias> | null>(null);
+  const [soloPrenda, setSoloPrenda] = useState<ConTallas | null>(null);
   // Una ventana abierta desde el cajón de UNA prenda se cierra sola cuando de esa prenda ya no queda nada (se resolvió o se liberó la
   // última): sin esto la lista filtrada quedaba vacía y la ventana decía «no hay nada en esta ubicación» con la sede llena de otras
   // dañadas o apartados (revisión del 2026-10-04). Abierta desde «Para hoy» (sin prenda) nunca se cierra sola: ahí vacío sí es vacío.
@@ -1581,20 +1581,22 @@ export function InventarioPanel({
             setAbierta(null);
             setAjustando(f);
           }}
-          onVerApartadas={
-            deLaPrenda(apartados, prendaAbierta).length > 0
+          // Lo que se filtra es lo que se MIRA en el modal (el color de ahora o, en «Todas», el modelo), nunca `prendaAbierta`: ese es el color
+          // con el que se abrió, y adentro se cambia de color (2026-12-19: la lista salía vacía y la ventana se cerraba sola).
+          verApartadasDe={(mirando) =>
+            deLaPrenda(apartados, mirando).length > 0
               ? () => {
                   setAbierta(null);
-                  setSoloPrenda(prendaAbierta);
+                  setSoloPrenda(mirando);
                   setViendoApartados(true);
                 }
               : undefined
           }
-          onVerDanadas={
-            deLaPrenda(danadosPendientes, prendaAbierta).length > 0
+          verDanadasDe={(mirando) =>
+            deLaPrenda(danadosPendientes, mirando).length > 0
               ? () => {
                   setAbierta(null);
-                  setSoloPrenda(prendaAbierta);
+                  setSoloPrenda(mirando);
                   setViendoDanados(true);
                 }
               : undefined
@@ -1604,11 +1606,11 @@ export function InventarioPanel({
             enSedeActiva
               ? (varianteId: string) => {
                   // ADR-0640: «Volvió arreglada» abre Dañadas con el «Se arregló» de la más antigua de esa talla ya abierto.
-                  const danada = danadosPendientes.find((d) => d.varianteId === varianteId);
-                  if (!danada) return;
+                  const arreglo = arregloDeLaTalla(danadosPendientes, coloresDelModelo(stockDelModal, prendaAbierta.productoId), varianteId);
+                  if (!arreglo) return;
                   setAbierta(null);
-                  setSoloPrenda(prendaAbierta);
-                  setArregloInicial(danada.id);
+                  setSoloPrenda(arreglo.prenda);
+                  setArregloInicial(arreglo.danada.id);
                   setViendoDanados(true);
                 }
               : undefined

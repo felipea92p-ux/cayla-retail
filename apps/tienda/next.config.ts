@@ -57,6 +57,9 @@ const nextConfig: NextConfig = {
   // «cáscara» de la página y no una copia por prenda a la vista.
   cacheComponents: true,
   partialPrefetching: true,
+  // Desde 16.5, `next dev` agrega a `AGENTS.md` un bloque para asistentes de IA («sigue los avisos de actualización»): cambiaba el archivo
+  // en cada sesión (2026-12-16).
+  experimental: { agentUpgrade: false },
   // Sin «X-Powered-By: Next.js»: no se anuncia con qué está hecha la tienda.
   poweredByHeader: false,
   // Los enlaces viejos de la tienda de Shopify que vivía en cayla.pe (ADR-0595).

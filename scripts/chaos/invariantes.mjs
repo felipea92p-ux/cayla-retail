@@ -743,7 +743,7 @@ insert into retail.diario_foto_lineas (mes, fecha, asiento, regla, cuenta, debe,
     gravedad: 1,
     nivel: "cruzada",
     clave: ["cambio_id", "problema"],
-    dice: "Un cambio con diferencia de precio deja ante SUNAT lo que de verdad pasó (ADR-0671): su comprobante nuevo vivo (uno rechazado tiene un día para corregirse), que menos lo que el cliente pagó por lo devuelto da la diferencia que cobró o devolvió la caja, y su nota de crédito por exactamente lo pagado (emitida, o «por emitir» mientras la original no está aceptada). Y el par no queda roto: uno aceptado y el otro rechazado, anulado o liberado, o una nota que lleva más de un día esperando a una original ya aceptada, o a una que ya no se puede aceptar, o una nota ya emitida sobre una original que quedó anulada, liberada o con la baja en trámite (iría a SUNAT sobre una boleta dada de baja). Si no, el IGV del mes sale de más o de menos sin que nadie lo vea: INV-06 e INV-07 miran por venta, y estos documentos cuelgan del cambio. Solo desde el corte (`fn_cambios_con_documentos_desde`): los cambios de antes no se regularizan. Un mismo cambio puede salir con dos problemas (un comprobante nuevo anulado con su nota aceptada es los dos).",
+    dice: "Un cambio con diferencia de precio deja ante SUNAT lo que de verdad pasó (ADR-0671): su comprobante nuevo vivo (uno rechazado tiene un día para corregirse), que menos lo que el cliente pagó por lo devuelto da la diferencia que cobró o devolvió la caja, y su nota de crédito por exactamente lo pagado (emitida, o «por emitir» mientras la original no está aceptada). Y el par no queda roto: uno aceptado y el otro rechazado, anulado o liberado, o una nota que lleva más de un día esperando a una original ya aceptada, o a una que ya no se puede aceptar, o una nota ya emitida sobre una original que quedó anulada, liberada o con la baja en trámite (iría a SUNAT sobre una boleta dada de baja). Si no, el IGV del mes sale de más o de menos sin que nadie lo vea: INV-06 e INV-07 miran por venta, y estos documentos cuelgan del cambio. Solo desde el corte (`fn_cambios_con_documentos_desde`): los cambios de antes no se regularizan. Un mismo cambio puede salir con dos problemas (un comprobante nuevo anulado con su nota aceptada es los dos). Una TANDA (ADR-0747: varias prendas que trae el cliente de una misma boleta, con una sola cuenta) cuelga sus documentos del primer cambio, así que se mira como un conjunto: la suma de las diferencias de todos sus cambios y lo pagado por todas sus prendas; los demás cambios de la tanda no llevan documentos propios.",
     // La original es la de `fn_original_del_cambio`, la MISMA que eligió la emisión (nunca un anticipo). «Hace más de un día» se cuenta
     // desde lo último entre el cambio y el primer envío de la original: `comprobantes` no guarda cuándo la aceptó SUNAT, y el barrido corre
     // cada pocos minutos, así que una original aceptada justo antes del vigía (tras un rechazo corregido) es lo único que podría gritar de
@@ -752,15 +752,23 @@ insert into retail.diario_foto_lineas (mes, fecha, asiento, regla, cuenta, debe,
     // subconsulta: la función es security definer (no se incrusta) y así corre una sola vez, no una por cambio.
     sql: `
 with cb as (
-  select c.id as cambio_id, c.diferencia,
-         round((vi.precio_unitario - vi.descuento_unitario) * c.cantidad, 2) as pagado,
+  select c.id as cambio_id, g.diferencia, g.pagado,
          o.tipo as original_tipo, o.estado as original_estado
     from retail.cambios c
     join retail.venta_items vi on vi.id = c.venta_item_id
     join retail.ventas v on v.id = vi.venta_id
+    -- ADR-0747: una tanda cuelga sus documentos del primer cambio (el que no tiene tanda_id): se mira el conjunto, la suma de las
+    -- diferencias y de lo pagado por todas sus prendas. Un cambio de una prenda es su propio conjunto.
+    join lateral (
+      select sum(x.diferencia) as diferencia,
+             sum(round((vx.precio_unitario - vx.descuento_unitario) * x.cantidad, 2)) as pagado
+        from retail.cambios x join retail.venta_items vx on vx.id = x.venta_item_id
+       where x.id = c.id or x.tanda_id = c.id
+    ) g on true
     left join lateral retail.fn_original_del_cambio(vi.venta_id) o on true
-   where c.created_at >= (select retail.fn_cambios_con_documentos_desde())
-     and c.diferencia <> 0 and not v.es_prueba
+   where c.tanda_id is null
+     and c.created_at >= (select retail.fn_cambios_con_documentos_desde())
+     and g.diferencia <> 0 and not v.es_prueba
 ),
 d as (
   select cb.*, n.total as nuevo_total, n.estado as nuevo_estado, n.created_at as nuevo_emitido,
@@ -804,6 +812,30 @@ select cambio_id, 'nota_se_quedo_por_emitir', diferencia, espera_original_estado
     // El comprobante nuevo de un cambio cobra S/ 5 más que lo que se llevó el cliente: un arreglo a mano en Facturación.
     corrompe: `update retail.comprobantes set total = total + 5
  where ctid = (select ctid from retail.comprobantes where cambio_id is not null and tipo <> 'nota_credito' limit 1);`,
+  },
+  {
+    id: "INV-31",
+    nombre: "cambio_sin_prenda_nueva_cuadra",
+    gravedad: 1,
+    nivel: "cruzada",
+    clave: ["cambio_id", "problema"],
+    dice: "Una prenda que vuelve SIN llevarse otra por ella (ADR-0747: «traer dos y llevarse una más cara», `cambios.variante_nueva_id` nula) es un cambio de una tanda y nada más: su diferencia es exactamente lo que el cliente pagó por ella, en negativo (su valor se resta de la cuenta del conjunto); no tiene prendas que salen (ni en `cambio_salidas` ni en el stock); su entrada es la cantidad que volvió; y sigue dentro de una tanda cuyo primer cambio sí se lleva algo (si no, es una devolución disfrazada, con su plata sin aprobación). `registrar_cambio_tanda` lo guarda todo junto y un disparador diferido (`cambios_sin_prenda_en_tanda`) lo exige; esto vigila lo que se cuele por otra puerta o un arreglo a mano.",
+    sql: `
+select c.id as cambio_id, p.problema, c.diferencia
+  from retail.cambios c
+  join retail.venta_items vi on vi.id = c.venta_item_id
+ cross join lateral (values
+   ('diferencia_no_es_lo_pagado', c.diferencia <> -round((vi.precio_unitario - vi.descuento_unitario) * c.cantidad, 2)),
+   ('tiene_prendas_que_salen', exists (select 1 from retail.cambio_salidas s where s.cambio_id = c.id)
+                               or exists (select 1 from retail.movimientos m where m.cambio_id = c.id and m.tipo = 'salida')),
+   ('entrada_no_es_lo_devuelto', c.cantidad <> (select coalesce(sum(m.cantidad), 0) from retail.movimientos m where m.cambio_id = c.id and m.tipo = 'entrada')),
+   ('fuera_de_una_tanda_con_prenda_nueva', not exists (select 1 from retail.cambios l where l.id = c.tanda_id and l.variante_nueva_id is not null))
+ ) p(problema, mal)
+ where c.variante_nueva_id is null and p.mal`,
+    // Un arreglo a mano que cambia la diferencia de una prenda sin reemplazo sin tocar lo que pagó. En una base sin tandas así la prueba no
+    // encuentra fila que romper y lo dice (`sin-datos`), que no es un detector ciego.
+    corrompe: `update retail.cambios set diferencia = diferencia + 5
+ where ctid = (select ctid from retail.cambios where variante_nueva_id is null limit 1);`,
   },
 ];
 

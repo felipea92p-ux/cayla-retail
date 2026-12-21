@@ -169,6 +169,16 @@ export function hrefEnExistencias(
 export const MENSAJE_SIN_RESULTADOS = "Ningún producto calza con esos filtros.";
 
 /**
+ * La lista abre solo con las activas (Felipe 2026-10-02), pero quien ESCRIBE algo busca esa prenda, no «lo que se vende»
+ * (Felipe 2026-12-17: «CHA-0011-NEG-L no aparece», descontinuado y con 3 unidades en la tienda). Si ninguna activa calza
+ * con lo escrito y sí hay descontinuadas, la página las muestra y el conteo lo dice. `porEstado` son los conteos de
+ * «Estado» de `fn_productos_facetas`; sin ellos no se cambia nada.
+ */
+export function muestraDescontinuadas(filtros: { estado?: string; busqueda?: string }, porEstado: Partial<Record<string, number>> | undefined): boolean {
+  return filtros.estado === "activo" && !!filtros.busqueda && !porEstado?.activo && (porEstado?.descontinuado ?? 0) > 0;
+}
+
+/**
  * Qué decir cuando no hay tarjetas. Pedir prendas descontinuadas Y una alerta de stock a la vez no puede
  * devolver nada (una descontinuada no es una alerta): se dice por qué, en vez del «no hay» genérico que
  * dejaría a una persona sin contexto pensando que el catálogo está vacío.

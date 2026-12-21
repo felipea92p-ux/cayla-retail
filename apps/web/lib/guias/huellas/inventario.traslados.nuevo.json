@@ -2,7 +2,7 @@
   "guia": "inventario.traslados.nuevo",
   "ruta": "/inventario/traslados/nuevo",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 23,
+  "total": 52,
   "controles": {
     "app/(app)/inventario/traslados/nuevo/page.tsx": [
       "Volver «(sin nombre)»"
@@ -20,11 +20,46 @@
       "Boton «nuevo-traslado.enviar»"
     ],
     "components/TrasladoEnviado.tsx": [
+      "BotonImprimir «Para imprimirla o guardarla en PDF»",
+      "Link «Ver la guía»",
+      "Boton «Emitir guía de remisión»",
+      "Link «Emitir guía de remisión»",
       "textarea «{`Mensaje para ${destino}»",
       "a «Abrir WhatsApp»",
       "BotonCopiar «el mensaje»",
       "Link «{id ? \"Ver el traslado\" : \"Ver traslados en curso\"}»",
       "button «Enviar otro traslado»"
+    ],
+    "components/guia-remision/HojaEmitirGuia.tsx": [
+      "CampoSelect «{i === 0 ? \"Categoría\" : `Categoría ${i + 1}»",
+      "button «{`Quitar ${nombre}»",
+      "button «Agregar otra categoría»",
+      "CampoTexto «{guia.etiqueta(\"peso\", \"Peso en kilos\")}»",
+      "CampoTexto «{guia.etiqueta(\"bultos\", \"Bultos\")}»",
+      "CampoTexto «Nota para la guía (opcional)»",
+      "ComboResponsable «{responsable}»",
+      "Volver «→volver»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? undefined}»",
+      "Boton «{guia.frase ?? undefined}» #2",
+      "Boton «{texto}»",
+      "Boton «Cancelar» #2",
+      "CampoTexto «RUC de la empresa de transporte»",
+      "CampoTexto «Placa»",
+      "CampoTexto «DNI de quien maneja»",
+      "CampoTexto «Licencia de conducir»",
+      "CampoTexto «Nombres»",
+      "CampoTexto «Apellidos»"
+    ],
+    "components/guia-remision/ResultadoDeGuia.tsx": [
+      "Boton «Listo»",
+      "BotonImprimir «Con el papel de CAYLA»",
+      "BotonDescargar «Descargar PDF»",
+      "Boton «Entendido»"
+    ],
+    "components/guia-remision/TarjetasOpcion.tsx": [
+      "button «{o.completo}»",
+      "button «)»"
     ],
     "components/orden-pagina/PrecioDelTallerModal.tsx": [
       "CampoMonto «{guia.etiqueta(\"precio\", \"Precio por prenda\")}»",

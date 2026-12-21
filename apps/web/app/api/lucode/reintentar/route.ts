@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase-admin";
 import { transmitirComprobante, type Cliente, type ClienteServidor } from "@/lib/transmitir-comprobante";
 import { consultarComprobante } from "@/lib/consultar-comprobante";
+import { consultarGuiasEnTramite } from "@/lib/transmitir-guia";
 import { cronNoAutorizado } from "@/lib/transmision-reglas";
 import { capturarError } from "@/lib/errores";
 
@@ -119,7 +120,11 @@ export async function GET(request: Request) {
     capturarError("lucode/reintentar (cron): sin llave de servicio", e);
     return Response.json({ error: (e as Error).message }, { status: 500 });
   }
+  const inicio = Date.now();
   const r = await barrer(supabase, supabase, null);
   if ("error" in r) console.error("Cron de SUNAT: no se pudo tomar la cola:", r.error);
-  return Response.json(r, { status: "error" in r ? 500 : 200 });
+  // Las guías de remisión enviadas que SUNAT todavía no contesta (ADR-0748, act. 2026-12-17): sin esto una rechazada seguía «Enviada» hasta que
+  // alguien apretaba «Preguntar». Después de los comprobantes y dentro del mismo presupuesto, para no pasar de `maxDuration`.
+  const guias = await consultarGuiasEnTramite(supabase, { hasta: inicio + PRESUPUESTO_MS + 5_000 });
+  return Response.json({ ...r, guias }, { status: "error" in r ? 500 : 200 });
 }

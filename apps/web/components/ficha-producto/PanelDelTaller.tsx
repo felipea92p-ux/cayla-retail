@@ -8,6 +8,7 @@ import { Boton, HiloEnEspera } from "@/components/ui/campos";
 import { ImagenDePrenda } from "@/components/ui/ImagenDePrenda";
 import { PasoCantidad } from "@/components/ui/PasoCantidad";
 import { Punto } from "@/components/alta-producto/ElegirColores";
+import { InterruptorCatalogoIA } from "@/components/alta-producto/FotosDeColores";
 import { tonosDeMezcla } from "@/lib/color-combinado";
 import { esFotoIA } from "@/lib/foto-catalogo-reglas";
 import { vistaDeFotos, type FotoLocal } from "@/lib/fotos-por-color-reglas";
@@ -179,6 +180,13 @@ export function PanelDelTaller({
             }}
           />
         </div>
+        {/* La misma opción de «Fotos por color», aquí donde se sube la foto: esa sección entra plegada y quien cambiaba la foto desde el panel
+            no veía que existía (Felipe 2026-12-16). Sin colores es lo último de la tarjeta y cierra con su aire. */}
+        {catalogo.disponible && (
+          <div className="px-3.5 pt-3 last:pb-3.5" data-guia="editar.foto-catalogo-ia">
+            <InterruptorCatalogoIA catalogo={catalogo} disabled={deshabilitado} />
+          </div>
+        )}
         {colores.length > 0 && (
           <div className="taller-swatches">
             {colores.map((c) => {

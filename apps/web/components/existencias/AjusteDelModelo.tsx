@@ -16,6 +16,7 @@ import { PieAcciones } from "@/components/ui/PieAcciones";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { ElegirDueno } from "@/components/existencias/ElegirDueno";
+import { AvisoEntroPorEnvio } from "@/components/existencias/AvisoEntroPorEnvio";
 import { hayQueElegirDueno } from "@/lib/dueno-reglas";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
 import { Punto } from "@/components/alta-producto/Punto";
@@ -571,6 +572,9 @@ export function PlanillaDelAjuste({
           </>
         )}
       </div>
+
+      {/* Debajo de la planilla y no encima: aparece al tocar «−», y arriba empujaría las cantidades bajo el dedo (ADR-0185). */}
+      <AvisoEntroPorEnvio aviso={control.avisoEnvio} />
     </div>
   );
 }
