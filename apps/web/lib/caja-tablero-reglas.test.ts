@@ -10,6 +10,7 @@ import {
   elegirVista,
   esFiltroMovimientos,
   FILTRO_MOV_INICIAL,
+  horaEnElTurno,
   metodosDelTurno,
   modoCierresPredeterminado,
   opcionesDeVista,
@@ -20,6 +21,7 @@ import {
   sonLasPredeterminadas,
   tarjetasElegidas,
   tituloPosventa,
+  ventaDelTurno,
   type ClaseMovimiento,
 } from "./caja-tablero-reglas";
 
@@ -156,6 +158,51 @@ describe("tituloPosventa", () => {
     expect(tituloPosventa({ tipo: "devolucion", monto: 0, metodo: null })).toBe("Devolución sin reembolso");
     expect(tituloPosventa({ tipo: "cambio", monto: 10, metodo: "qr" })).toBe("Cambio con diferencia en QR");
     expect(tituloPosventa({ tipo: "cambio", monto: 0, metodo: null })).toBe("Cambio sin diferencia");
+  });
+});
+
+describe("ventaDelTurno", () => {
+  const nombres = new Map([["asesora", "Keyla Ramos"], ["caja", "Felipe Alvarez"]]);
+  const nombreDe = (id: string) => nombres.get(id) ?? null;
+  const fila = {
+    id: "v1",
+    // 01:13 UTC del 21 = 20:13 del 20 en Lima.
+    created_at: "2026-12-21T01:13:00+00:00",
+    asesora_id: "asesora",
+    usuario_id: "caja",
+    venta_pagos: [{ metodo: "yape" }, { metodo: "efectivo" }, { metodo: "yape" }],
+    venta_items: [{ subtotal: 59.9 }, { subtotal: "29.95" }, { subtotal: 0.05 }],
+  };
+
+  it("se lee como la escribía fn_ventas_del_dia: hora de Lima, medios sin repetir en orden, total de sus ítems", () => {
+    expect(ventaDelTurno(fila, nombreDe)).toEqual({
+      ventaId: "v1",
+      instante: "2026-12-21T01:13:00+00:00",
+      hora: "20:13",
+      vendedor: "Keyla Ramos",
+      metodosPago: "efectivo + yape",
+      total: 89.9,
+    });
+  });
+  it("sin quien atendió, vende quien cobró; sin pagos ni ítems, sin medio y en cero", () => {
+    expect(ventaDelTurno({ ...fila, asesora_id: null }, nombreDe).vendedor).toBe("Felipe Alvarez");
+    expect(ventaDelTurno({ ...fila, asesora_id: null, usuario_id: null }, nombreDe).vendedor).toBeNull();
+    const vacia = ventaDelTurno({ ...fila, venta_pagos: null, venta_items: [] }, nombreDe);
+    expect(vacia.metodosPago).toBeNull();
+    expect(vacia.total).toBe(0);
+  });
+});
+
+describe("horaEnElTurno", () => {
+  it("hoy, la hora sola; ayer, «Ayer» delante; antes, el día", () => {
+    expect(horaEnElTurno("2026-12-21T15:04:00Z", "2026-12-21")).toBe("10:04");
+    expect(horaEnElTurno("2026-12-21T01:14:00+00:00", "2026-12-21")).toBe("Ayer 20:14");
+    expect(horaEnElTurno("2026-10-20T01:14:00+00:00", "2026-12-21")).toBe("19/10 20:14");
+  });
+  it("el corte es la medianoche de Lima, no la de UTC", () => {
+    // 04:59 UTC del 22 todavía son las 23:59 del 21 en Lima.
+    expect(horaEnElTurno("2026-12-22T04:59:00Z", "2026-12-21")).toBe("23:59");
+    expect(horaEnElTurno("2026-12-21T05:00:00Z", "2026-12-21")).toBe("00:00");
   });
 });
 

@@ -2213,7 +2213,9 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   a `fn_esperado_caja`). Desde ADR-0226 Caja es pantalla de trabajo: `lib/caja-tablero.ts` (apartados, gastos del turno —`getGastosDeCaja`, que lee
   también quien maneja la caja sin el módulo Gastos, ADR-0491—, posventa y pendientes, solo lectura) + `components/CajaTablero.tsx` + `lib/caja-tablero-reglas.ts`.
   Los cambios y devoluciones de la caja se leen una vez (`leerPosventaDeCaja`, 2026-12-21) para «Movimientos del turno» y para su tarjeta; el
-  combo «Ver» de esa lista (y el del detalle de un cierre) filtra por clase con `opcionesDeVista` / `pasaFiltroMovimiento`. Las pantallas de Finanzas se arman con
+  combo «Ver» de esa lista (y el del detalle de un cierre) filtra por clase con `opcionesDeVista` / `pasaFiltroMovimiento`.
+  Las ventas de esa lista salen de la caja (`getVentasDeCaja`, por `caja_id`); `fn_ventas_del_dia` queda para lo pendiente con SUNAT
+  y como respaldo si esa lectura falla. Las pantallas de Finanzas se arman con
   `components/finanzas/kit.tsx` + `app/estilos/finanzas.css`.
 
 - **Finanzas en camino A, «El Pulso», y la Fase 1 de datos** (2026-10-15, ADR-0417): cada pantalla de Finanzas abre con una pregunta y

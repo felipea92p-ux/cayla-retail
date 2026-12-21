@@ -36,13 +36,13 @@ import { useIdsNuevos } from "@/lib/useNovedades";
 import type { CajaAbierta, MovimientoCaja, ResumenCaja, SeriesVentasCaja, CierreCaja } from "@/lib/caja";
 import { claveLocal, leer } from "@/lib/almacen-local";
 import type { VentaEncolada } from "@/lib/ventas-offline";
-import { duracionAbierta, formatoDuracion, metodosDe, minutosDeHora, ritmoDelDia, textoMetodosDeVenta, turnoLargo, type MetodoRitmo } from "@/lib/caja-panel-reglas";
+import { duracionAbierta, formatoDuracion, metodosDe, ritmoDelDia, textoMetodosDeVenta, turnoLargo, type MetodoRitmo } from "@/lib/caja-panel-reglas";
 import { filaDeMovimiento } from "@/lib/caja-movimiento-reglas";
-import { claseDeManual, elegirMetodo, elegirVista, esFiltroMovimientos, FILTRO_MOV_INICIAL, metodosDelTurno, opcionesDeVista, pasaFiltroMov, piezasDelCajon, tituloPosventa, type FiltroMov, type ModoCierres } from "@/lib/caja-tablero-reglas";
+import { claseDeManual, elegirMetodo, elegirVista, esFiltroMovimientos, FILTRO_MOV_INICIAL, metodosDelTurno, horaEnElTurno, opcionesDeVista, pasaFiltroMov, piezasDelCajon, tituloPosventa, type FiltroMov, type ModoCierres, type VentaDelTurno } from "@/lib/caja-tablero-reglas";
 import type { ContextoTableroCaja, PosventaDeCaja } from "@/lib/caja-tablero";
 import type { CategoriaGasto, UbicacionGastos } from "@/lib/gastos-reglas";
 import type { ConceptoOrdenado } from "@/lib/gasto-rapido-reglas";
-import { diaYHoraLima } from "@/lib/fechas-lima";
+import { diaLima, diaYHoraLima } from "@/lib/fechas-lima";
 import { DIAS_SEMANA, explicarMeta, minutosDeHora as minutosLima, proyeccionAlCierre, type ParametrosCaja } from "@/lib/configuracion-reglas";
 import { hoyLima } from "@/lib/fechas-lima";
 import { Boton } from "@/components/ui/campos";
@@ -77,16 +77,8 @@ function colorDeMetodo(texto: string | null): string {
   return "var(--color-taupe)";
 }
 
-export type VentaDelDia = {
-  ventaId: string;
-  hora: string;
-  vendedor: string | null;
-  metodosPago: string | null;
-  total: number;
-};
-
 // Funciones de módulo (no flechas dentro del componente): `useIdsNuevos` exige un `idDe` estable.
-const idVenta = (v: VentaDelDia) => v.ventaId;
+const idVenta = (v: VentaDelTurno) => v.ventaId;
 const idMovimiento = (m: MovimientoCaja) => m.id;
 
 /** Cuántos movimientos muestra la tarjeta del tablero; el resto se ve en «Ver todo». */
@@ -102,7 +94,8 @@ export function CajaAbiertaPanel({
   movimientos,
   posventa = [],
   series,
-  ventasHoy,
+  ventasDelTurno,
+  ventasSoloDeHoy = false,
   metaVentaDiaria,
   parametros = null,
   esperadoCajon = null,
@@ -127,7 +120,10 @@ export function CajaAbiertaPanel({
   /** Los cambios y devoluciones que pasaron por esta caja (`leerPosventaDeCaja`); `null` si la base no los pudo leer. */
   posventa?: PosventaDeCaja[] | null;
   series: SeriesVentasCaja;
-  ventasHoy: VentaDelDia[];
+  /** Las ventas completadas de ESTA caja (`getVentasDeCaja`), también las de antes de la medianoche: las que suma el cuadre. */
+  ventasDelTurno: VentaDelTurno[];
+  /** La lectura por caja no respondió y `ventasDelTurno` son las de hoy de la sede (`fn_ventas_del_dia`): la lista lo avisa. */
+  ventasSoloDeHoy?: boolean;
   metaVentaDiaria: number | null;
   /** Lo que rige hoy (ADR-0195 F1): meta con campañas y fondo de caja. `null` = base sin fn_parametros_caja. */
   parametros?: ParametrosCaja | null;
@@ -186,7 +182,7 @@ export function CajaAbiertaPanel({
     else if (e.clase === "cambio" || e.clase === "devolucion") {
       if (e.ventaId) setVentaAbiertaId(e.ventaId);
     } else setMovimientoAbiertoId(e.id);
-  }, []);
+  }, [setVentaAbiertaId, setMovimientoAbiertoId]);
   // Cola de ventas offline de ESTA sede (ADR-0092): ver nota original en este
   // archivo — no existe `localStorage` en el servidor, se lee tras montar.
   const [cola, setCola] = useState<VentaEncolada[]>([]);
@@ -203,13 +199,13 @@ export function CajaAbiertaPanel({
   // El botón «Cerrar caja» cambia de nivel con la hora de cierre de la tienda (ADR-0318); se mira cada minuto.
   const ahoraCierre = useAhora(60_000);
   const estadoCierre = ahoraCierre ? estadoBotonCierre({ ahora: ahoraCierre, abiertaEn: caja.abiertaEn, horaCierre, puedeCerrar }) : null;
-  const ventasNuevas = useIdsNuevos(ventasHoy, idVenta);
+  const ventasNuevas = useIdsNuevos(ventasDelTurno, idVenta);
   const movimientosNuevos = useIdsNuevos(movimientos, idMovimiento);
   const idsNuevos = new Set([...ventasNuevas.ids, ...movimientosNuevos.ids]);
   useEffect(() => {
     const n = ventasNuevas.nuevos;
     if (n.length === 0) return;
-    // `ventasHoy` viene de la más nueva a la más vieja: n[0] es la última en entrar.
+    // `ventasDelTurno` viene de la más nueva a la más vieja: n[0] es la última en entrar.
     const total = n.reduce((a, v) => a + v.total, 0);
     avisar.exito(n.length === 1 ? "Nueva venta" : `${n.length} ventas nuevas`, {
       detalle: n.length === 1 ? `${money(total)} · ${nombresDeMetodos(n[0]!.metodosPago)} · ${n[0]!.hora}` : `${money(total)} en total`,
@@ -250,11 +246,15 @@ export function CajaAbiertaPanel({
         }
       : null;
 
+  // El día de Lima de hoy: una fila de otro día (la caja quedó abierta de ayer) dice su día junto a la hora.
+  const hoy = hoyLima();
+  // «Ritmo del turno» decide su eje con la hora del día (si la caja viene de ayer, arranca a medianoche): sigue con las de hoy.
+  const ventasDeHoy = ventasDelTurno.filter((v) => diaLima(v.instante) === hoy);
   const todosLosEventos: EventoCaja[] = [
-    ...ventasHoy.map((v) => ({
+    ...ventasDelTurno.map((v) => ({
       id: v.ventaId,
-      minutos: minutosDeHora(v.hora),
-      horaTexto: v.hora,
+      instante: Date.parse(v.instante),
+      horaTexto: horaEnElTurno(v.instante, hoy),
       clase: "venta" as const,
       metodos: metodosDe(v.metodosPago),
       efectivo: metodosDe(v.metodosPago).includes("efectivo"),
@@ -264,15 +264,14 @@ export function CajaAbiertaPanel({
       color: colorDeMetodo(v.metodosPago),
     })),
     ...movimientos.map((m) => {
-      // Hora de Lima, no la del navegador: las ventas de la misma lista ya llegan en hora de Lima.
-      const horaLima = diaYHoraLima(m.creadoEn).hora;
       // Un gasto se llama por lo que se pagó, nunca «Otro» (el motivo que le pone la base, que tiene vocabulario
       // cerrado): su categoría va junto a quién lo registró, en la línea de abajo.
       const fila = filaDeMovimiento(m);
       return {
         id: m.id,
-        minutos: minutosDeHora(horaLima),
-        horaTexto: horaLima,
+        instante: Date.parse(m.creadoEn),
+        // Hora de Lima, no la del navegador, con el día si no fue hoy.
+        horaTexto: horaEnElTurno(m.creadoEn, hoy),
         clase: claseDeManual(m.tipo, fila.esGasto),
         // Todo lo de `caja_movimientos` es plata del cajón.
         efectivo: true,
@@ -283,22 +282,20 @@ export function CajaAbiertaPanel({
       };
     }),
     // Cambios y devoluciones: mueven el cajón cuando la diferencia o el reembolso fue en efectivo (`fn_calcular_esperado_caja`).
-    ...(posventa ?? []).map((x) => {
-      const horaLima = diaYHoraLima(x.en).hora;
-      return {
-        id: x.id,
-        minutos: minutosDeHora(horaLima),
-        horaTexto: horaLima,
-        clase: x.tipo,
-        efectivo: x.metodo === "efectivo" && x.monto !== 0,
-        titulo: tituloPosventa(x),
-        meta: x.quien ?? "—",
-        monto: x.monto,
-        color: x.monto < 0 ? "var(--color-rojo)" : x.monto > 0 ? "var(--color-verde)" : "var(--color-pizarra)",
-        ventaId: x.ventaId,
-      };
-    }),
-  ].sort((a, b) => b.minutos - a.minutos);
+    ...(posventa ?? []).map((x) => ({
+      id: x.id,
+      instante: Date.parse(x.en),
+      horaTexto: horaEnElTurno(x.en, hoy),
+      clase: x.tipo,
+      efectivo: x.metodo === "efectivo" && x.monto !== 0,
+      titulo: tituloPosventa(x),
+      meta: x.quien ?? "—",
+      monto: x.monto,
+      color: x.monto < 0 ? "var(--color-rojo)" : x.monto > 0 ? "var(--color-verde)" : "var(--color-pizarra)",
+      ventaId: x.ventaId,
+    })),
+    // Por el instante, no por la hora del día: con una caja abierta de ayer, las 20:14 de ayer van debajo de las 10:00 de hoy.
+  ].sort((a, b) => b.instante - a.instante);
   // La tarjeta muestra las más recientes del filtro elegido; «Ver todo» abre el resto sin alargar el tablero.
   const filtrados = todosLosEventos.filter((e) => pasaFiltroMov(e, filtroMov));
   const metodosUsados = metodosDelTurno(todosLosEventos);
@@ -360,7 +357,7 @@ export function CajaAbiertaPanel({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <TituloSeccion nivel={3}>Movimientos del turno</TituloSeccion>
-                {ventasHoy.length > 0 && (
+                {ventasDelTurno.length > 0 && (
                   <button type="button" data-guia="caja.cobros-por-medio" className="btn-cayla btn-enlace mt-1" onClick={() => setModal("cobros")}>
                     Comparar con el POS
                   </button>
@@ -394,6 +391,11 @@ export function CajaAbiertaPanel({
             </div>
             {hayMixtas && <p className="texto-detalle mt-1.5">Una venta con dos medios sale en cada uno.</p>}
             {/* Sin esta lectura la lista quedaría corta sin decirlo: el cajón sí cuenta esos cambios y devoluciones. */}
+            {ventasSoloDeHoy && (
+              <Aviso tono="atencion" chico className="mt-2">
+                No se pudieron leer las ventas de esta caja: se ven las de hoy de la tienda.
+              </Aviso>
+            )}
             {posventa === null && (
               <Aviso tono="atencion" chico className="mt-2">
                 No se pudieron leer los cambios y devoluciones de esta caja.
@@ -481,7 +483,7 @@ export function CajaAbiertaPanel({
           <div className="card-cayla anim-sube hidden flex-col p-5 sm:flex @[900px]:col-span-2 @[1200px]:col-span-1" style={{ "--i": 3 } as CSSProperties}>
             <TituloSeccion nivel={3}>Ritmo del turno</TituloSeccion>
             <p className="texto-bajada mb-3.5">Cada punto, una venta del turno</p>
-            <RitmoDelDia ventas={ventasHoy} abiertaEn={caja.abiertaEn} idsNuevos={idsNuevos} />
+            <RitmoDelDia ventas={ventasDeHoy} abiertaEn={caja.abiertaEn} idsNuevos={idsNuevos} />
           </div>
         </div>
 
@@ -626,7 +628,7 @@ export function CajaAbiertaPanel({
         <DetalleVentaBajoDemanda
           alFallar={() => setVentaAbiertaId(null)}
           ventaId={ventaAbiertaId}
-          vendedor={ventasHoy.find((v) => v.ventaId === ventaAbiertaId)?.vendedor ?? null}
+          vendedor={ventasDelTurno.find((v) => v.ventaId === ventaAbiertaId)?.vendedor ?? null}
           ubicacionNombre={ubicacionNombre}
           onClose={() => setVentaAbiertaId(null)}
         />
@@ -768,9 +770,9 @@ function Metrica({ etiqueta, valor, asentar = false }: { etiqueta: string; valor
  * "Ritmo del día": cuántas ventas, ticket promedio y cuánto hace de la última, y debajo una línea
  * de tiempo de la apertura a ahora con una venta por punto (tamaño = monto, color = método). Sustituye
  * al gráfico de barras por hora, que con pocas ventas al día era una barra sin cifra ni comparación
- * (decisión del 2026-09-18, ADR-0116). Sale de `ventasHoy`, sin consultas nuevas.
+ * (decisión del 2026-09-18, ADR-0116). Sale de las ventas de hoy de esta caja, sin consultas nuevas.
  */
-function RitmoDelDia({ ventas, abiertaEn, idsNuevos }: { ventas: VentaDelDia[]; abiertaEn: string; idsNuevos: ReadonlySet<string> }) {
+function RitmoDelDia({ ventas, abiertaEn, idsNuevos }: { ventas: VentaDelTurno[]; abiertaEn: string; idsNuevos: ReadonlySet<string> }) {
   const ahora = useAhora(15_000);
   const { ref, enVista } = useEnVista<HTMLDivElement>();
   const r = ahora ? ritmoDelDia(ventas, abiertaEn, ahora.getTime()) : null;

@@ -6,7 +6,9 @@ import type { ClaseMovimiento } from "@/lib/caja-tablero-reglas";
 
 export type EventoCaja = {
   id: string;
-  minutos: number;
+  /** El instante, en milisegundos: ordena la lista (la más reciente arriba), también si la caja viene de ayer. */
+  instante: number;
+  /** «16:04», o «Ayer 20:14» si no fue hoy (`horaEnElTurno`). */
   horaTexto: string;
   /** Qué fue: decide el ícono y en qué opción del combo «Ver» cae (`lib/caja-tablero-reglas.ts`). */
   clase: ClaseMovimiento;

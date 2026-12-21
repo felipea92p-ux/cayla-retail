@@ -12,6 +12,7 @@
 
 import type { CierreCaja, ResumenCaja } from "@/lib/caja";
 import { ORDEN_METODOS, type MetodoRitmo } from "./caja-panel-reglas";
+import { diaLima, diaYHoraLima, sumarDias } from "./fechas-lima";
 
 /* ------------------------------------------------------------------
    Cobrado en el turno
@@ -148,6 +149,66 @@ export function opcionesDeVista(eventos: readonly EventoFiltrable[], elegida: Fi
 
 export function esFiltroMovimientos(x: unknown): x is FiltroMovimientos {
   return x === "todo" || x === "cajon" || CLASES_MOVIMIENTO.some((c) => c.clase === x);
+}
+
+/* ------------------------------------------------------------------
+   Las ventas del turno
+   ------------------------------------------------------------------ */
+
+/**
+ * Una venta de ESTA caja, como la pintan la lista del turno, el ritmo y el aviso de venta nueva. EL PROBLEMA (Felipe, 2026-12-21):
+ * la lista salía de `fn_ventas_del_dia`, que trae las ventas de HOY de toda la sede; una caja abierta antes de la medianoche
+ * perdía de la lista las ventas de ayer, aunque «Efectivo en el cajón» (`fn_calcular_esperado_caja`, por `caja_id`) sí las
+ * suma. Ahora se leen por `caja_id`, como el cuadre.
+ */
+export type VentaDelTurno = {
+  ventaId: string;
+  /** El instante de la venta (timestamptz): ordena la lista y dice de qué día fue. */
+  instante: string;
+  /** «16:04», hora de Lima. */
+  hora: string;
+  vendedor: string | null;
+  /** «efectivo + yape», como lo escribía `fn_ventas_del_dia` (los medios sin repetir, en orden alfabético). */
+  metodosPago: string | null;
+  /** Lo vendido: la suma de sus ítems, como en `fn_ventas_del_dia` (con el redondeo del efectivo dentro, ADR-0311). */
+  total: number;
+};
+
+/** Lo que trae la lectura de una venta de la caja (`getVentasDeCaja`): la venta con sus pagos y sus ítems embebidos. */
+export type FilaVentaDeCaja = {
+  id: string;
+  created_at: string;
+  asesora_id: string | null;
+  usuario_id: string | null;
+  venta_pagos: readonly { metodo: string }[] | null;
+  venta_items: readonly { subtotal: number | string | null }[] | null;
+};
+
+/** Una fila de la base, leída como la lista la pinta. El vendedor es quien atendió (ADR-0161) o, si no se eligió, quien cobró. */
+export function ventaDelTurno(f: FilaVentaDeCaja, nombreDe: (id: string) => string | null): VentaDelTurno {
+  const medios = [...new Set((f.venta_pagos ?? []).map((p) => p.metodo))].sort();
+  const centimos = (f.venta_items ?? []).reduce((a, i) => a + Math.round(Number(i.subtotal ?? 0) * 100), 0);
+  const quien = f.asesora_id ?? f.usuario_id;
+  return {
+    ventaId: f.id,
+    instante: f.created_at,
+    hora: diaYHoraLima(f.created_at).hora,
+    vendedor: quien ? nombreDe(quien) : null,
+    metodosPago: medios.length ? medios.join(" + ") : null,
+    total: centimos / 100,
+  };
+}
+
+/**
+ * Cuándo pasó algo del turno, como se lee en su fila: la hora sola si fue hoy; «Ayer 20:14» o «19/10 20:14» si la caja viene de
+ * antes (sin el día, dos «20:14» de días distintos se leerían como uno solo).
+ */
+export function horaEnElTurno(instante: string, hoy: string): string {
+  const { dia, hora } = diaYHoraLima(instante);
+  const delDia = diaLima(instante);
+  if (delDia === hoy) return hora;
+  if (delDia === sumarDias(hoy, -1)) return `Ayer ${hora}`;
+  return `${dia} ${hora}`;
 }
 
 /** Cómo se nombra un medio dentro de una frase: las marcas con mayúscula, lo demás en minúscula, como «Venta · efectivo». */
