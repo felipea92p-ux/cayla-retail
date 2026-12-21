@@ -20,6 +20,8 @@ export type SiNo = (typeof VALORES)[number];
 export const MAX_POR_PRENDA_EN_EL_ALMACEN = 999;
 /** Lo que la base acepta por tanda: un rollo DK-22205 rinde unas 700, así que 2000 de una vez es un error de dedo. */
 export const MAX_POR_TANDA_EN_EL_ALMACEN = 2000;
+/** Las prendas distintas de una tanda: la estación las vuelve a leer por la dirección (`?unidades=`), y 250 son unos 10 KB. */
+export const MAX_PRENDAS_EN_EL_ALMACEN = 250;
 
 /** Cómo arranca «Imprimir en el almacén» donde nadie lo tocó: encendido sin mouse (celular, tablet), apagado en la computadora. */
 export function enElAlmacenDeFabrica(sinMouse: boolean): SiNo {
@@ -57,6 +59,8 @@ export function frenoDelPedido(unidades: Readonly<Record<string, number>>): stri
   const total = totalDeUnidades(unidades);
   if (total === 0) return "No hay etiquetas que imprimir.";
   if (total > MAX_POR_TANDA_EN_EL_ALMACEN) return `Son ${total.toLocaleString("es-PE")} etiquetas: al almacén van hasta ${MAX_POR_TANDA_EN_EL_ALMACEN.toLocaleString("es-PE")} por vez.`;
+  const prendas = Object.keys(unidades).length;
+  if (prendas > MAX_PRENDAS_EN_EL_ALMACEN) return `Son ${prendas} prendas distintas: al almacén van hasta ${MAX_PRENDAS_EN_EL_ALMACEN} por vez.`;
   return null;
 }
 

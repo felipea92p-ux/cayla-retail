@@ -15,6 +15,8 @@
 --     por cada toque de «Imprimir en el almacén»: pedir dos veces con el mismo token (doble toque, reintento tras un corte)
 --     devuelve la misma tanda, nunca dos.
 --   · `fn_etiquetas_estado(id)`: el celular pregunta si ya salió («En la cola del almacén» → «Impresas en el almacén»).
+--   · `tomar_etiquetas(sede, equipo)` y `marcar_etiquetas(id, impresa)`: la estación del almacén toma la más antigua (dos
+--     estaciones nunca la misma), la imprime sin cuadro y la marca; si no salió, vuelve a la cola.
 --   Permisos: operar esa sede (`fn_puede_operar_ubicacion`). No pide un módulo: Etiquetas de precio no es un módulo del menú
 --   (ADR-0161), es la salida de otras pantallas, y hoy imprimir con el cuadro tampoco pide uno. No firma con el responsable: una
 --   etiqueta impresa no es una operación de stock ni de dinero (la misma decisión que la cola de boletas); queda la cuenta que
@@ -23,8 +25,9 @@
 --
 -- PRODUCCIÓN. Una sola parte: crea una tabla nueva y funciones nuevas; no toca ninguna tabla en uso ni crea políticas
 -- (ADR-0195). Idempotente: se puede pegar dos veces. `lock_timeout` de 3 s. Prueba: `pnpm pruebas:cola-de-etiquetas`.
--- Para deshacer: `drop function retail.pedir_etiquetas(uuid, jsonb, boolean, boolean, uuid), retail.fn_etiquetas_estado(uuid);
--- drop table retail.impresiones_etiquetas;` (el celular vuelve a imprimir con el cuadro, como antes).
+-- Para deshacer: `drop function retail.pedir_etiquetas(uuid, jsonb, boolean, boolean, uuid), retail.fn_etiquetas_estado(uuid),
+-- retail.tomar_etiquetas(uuid, text), retail.marcar_etiquetas(uuid, boolean); drop table retail.impresiones_etiquetas;` (el celular
+-- vuelve a imprimir con el cuadro, como antes).
 
 set search_path = retail, public, extensions;
 set lock_timeout = '3s';
@@ -103,6 +106,11 @@ begin
   if p_unidades is null or jsonb_typeof(p_unidades) <> 'object' then
     raise exception 'Las etiquetas no vienen bien armadas.' using errcode = '22023', hint = 'unidades_invalidas';
   end if;
+  -- Antes de mirar prenda por prenda: la estación las vuelve a leer por la dirección (`?unidades=`, unos 40 caracteres por prenda), y 250
+  -- prendas distintas son unos 10 KB.
+  if (select count(*) from jsonb_object_keys(p_unidades)) > 250 then
+    raise exception 'Son demasiadas prendas distintas para una sola tanda (máximo 250).' using errcode = '22023', hint = 'demasiadas_prendas';
+  end if;
   for v_clave, v_valor in select e.key, e.value from jsonb_each(p_unidades) e loop
     v_prendas := v_prendas + 1;
     begin
@@ -164,7 +172,93 @@ begin
 end
 $$;
 
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- La estación del almacén: la ventana que imprime en la Brother sin cuadro (Windows con `--kiosk-printing` y `?ventana=etiquetas`, o la
+-- Mac cuyo ayudante ve la Brother, ADR-0670 y ADR-0304). Toma la más antigua de su sede con `for update skip locked`: dos estaciones
+-- nunca toman la misma. Una tomada que no se marcó en 2 minutos (se colgó a mitad) vuelve a la cola; tras 5 intentos se deja (algo la
+-- rompe, y reimprimirla en bucle gastaría el rollo). Solo toma lo pedido en las últimas 24 horas: unas etiquetas pedidas en la tarde
+-- salen al prender el almacén a la mañana siguiente (a diferencia de la boleta, la prenda sigue ahí), pero no las de hace días.
+create or replace function retail.tomar_etiquetas(p_ubicacion_id uuid, p_equipo text)
+returns table (impresion_id uuid, unidades jsonb, sin_descuento boolean, con_rotulo boolean, pendientes integer)
+language plpgsql
+security definer
+set search_path = retail, public, extensions
+as $$
+declare
+  v_id uuid;
+  v_unidades jsonb;
+  v_sin_descuento boolean;
+  v_con_rotulo boolean;
+  v_pendientes integer;
+begin
+  if auth.uid() is null or p_ubicacion_id is null or not retail.fn_puede_operar_ubicacion(p_ubicacion_id) then
+    raise exception 'No operas en esa sede.' using errcode = '42501', hint = 'sede_ajena';
+  end if;
+  if p_equipo is null or char_length(btrim(p_equipo)) not between 1 and 80 then
+    raise exception 'Falta el nombre del equipo que imprime.' using errcode = '22023', hint = 'equipo_invalido';
+  end if;
+
+  with siguiente as (
+    select i.id
+      from retail.impresiones_etiquetas i
+     where i.ubicacion_id = p_ubicacion_id
+       and i.pedida_en > now() - interval '24 hours'
+       and i.intentos < 5
+       and (i.estado = 'pendiente' or (i.estado = 'tomada' and i.tomada_en < now() - interval '2 minutes'))
+     order by i.pedida_en, i.id
+     limit 1
+     for update of i skip locked
+  )
+  update retail.impresiones_etiquetas i
+     set estado = 'tomada', tomada_en = now(), tomada_por_equipo = btrim(p_equipo), intentos = i.intentos + 1
+    from siguiente
+   where i.id = siguiente.id
+  returning i.id, i.unidades, i.sin_descuento, i.con_rotulo into v_id, v_unidades, v_sin_descuento, v_con_rotulo;
+
+  select count(*)::integer into v_pendientes
+    from retail.impresiones_etiquetas i
+   where i.ubicacion_id = p_ubicacion_id
+     and i.estado <> 'impresa'
+     and i.pedida_en > now() - interval '24 hours'
+     and i.intentos < 5
+     and i.id is distinct from v_id;
+
+  return query select v_id, v_unidades, v_sin_descuento, v_con_rotulo, v_pendientes;
+end
+$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- Impresa, o de vuelta a la cola si no salió. Solo cambia la que está tomada: marcar dos veces (o tarde, cuando otra estación ya la
+-- retomó y la imprimió) no hace nada.
+create or replace function retail.marcar_etiquetas(p_impresion_id uuid, p_impresa boolean)
+returns void
+language plpgsql
+security definer
+set search_path = retail, public, extensions
+as $$
+declare
+  v_ubicacion uuid;
+begin
+  select i.ubicacion_id into v_ubicacion from retail.impresiones_etiquetas i where i.id = p_impresion_id for update;
+  if v_ubicacion is null then
+    raise exception 'Esa tanda no existe.' using errcode = 'P0002', hint = 'tanda_no_existe';
+  end if;
+  if not retail.fn_puede_operar_ubicacion(v_ubicacion) then
+    raise exception 'No operas en esa sede.' using errcode = '42501', hint = 'sede_ajena';
+  end if;
+  if p_impresa then
+    update retail.impresiones_etiquetas set estado = 'impresa', impresa_en = now() where id = p_impresion_id and estado = 'tomada';
+  else
+    update retail.impresiones_etiquetas set estado = 'pendiente' where id = p_impresion_id and estado = 'tomada';
+  end if;
+end
+$$;
+
 revoke all on function retail.pedir_etiquetas(uuid, jsonb, boolean, boolean, uuid) from public, anon;
 revoke all on function retail.fn_etiquetas_estado(uuid) from public, anon;
+revoke all on function retail.tomar_etiquetas(uuid, text) from public, anon;
+revoke all on function retail.marcar_etiquetas(uuid, boolean) from public, anon;
 grant execute on function retail.pedir_etiquetas(uuid, jsonb, boolean, boolean, uuid) to authenticated;
 grant execute on function retail.fn_etiquetas_estado(uuid) to authenticated;
+grant execute on function retail.tomar_etiquetas(uuid, text) to authenticated;
+grant execute on function retail.marcar_etiquetas(uuid, boolean) to authenticated;

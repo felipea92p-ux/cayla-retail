@@ -7,7 +7,7 @@
  * (`lib/boletas-por-ayudante.test.ts`): las pruebas no resuelven el atajo `@/` de ese archivo.
  */
 import { sistemaDelEquipo } from "./guia-impresion-reglas";
-import { ayudanteImprimeBoletas, URL_AYUDANTE } from "./mac-etiquetas";
+import { ayudanteImprimeBoletas, estadoDelAyudante, URL_AYUDANTE } from "./mac-etiquetas";
 
 /** Cuánto se espera al ayudante al preguntarle si está. En una Mac sin él la respuesta llega al instante (conexión rechazada); lo que
  *  tarda es el aviso de Chrome «acceso a la red local» la primera vez, mientras la persona elige Permitir. */
@@ -19,6 +19,9 @@ const ESPERA_ESTADO_MS = 5000;
 const VIGENCIA_MS = 30_000;
 
 let conocido: boolean | null = null;
+/** De la MISMA respuesta: ¿el ayudante ve la Brother? Esta Mac es entonces la estación de etiquetas del almacén (2026-12-21,
+ *  `lib/estacion-de-etiquetas.ts`). Se lee de la pregunta de siempre: no se le pregunta dos veces al ayudante. */
+let conBrother = false;
 let cuando = 0;
 let enCurso: Promise<boolean> | null = null;
 const oyentes = new Set<() => void>();
@@ -32,11 +35,12 @@ export function comprobarBoletasPorAyudante(fresca = false): Promise<boolean> {
   if (!fresca && conocido !== null && Date.now() - cuando < VIGENCIA_MS) return Promise.resolve(conocido);
   enCurso ??= fetch(`${URL_AYUDANTE}/estado`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_ESTADO_MS) })
     .then((r) => r.json())
-    .then(ayudanteImprimeBoletas)
-    // relleno-a-proposito: sin respuesta del ayudante esta Mac no imprime boletas sin cuadro; el reloj vuelve a preguntar en 30 s
-    .catch(() => false)
-    .then((si) => {
-      const cambio = si !== conocido;
+    .then((j: unknown) => ({ si: ayudanteImprimeBoletas(j), brother: estadoDelAyudante(j) === "listo" }))
+    // relleno-a-proposito: sin respuesta del ayudante esta Mac no imprime boletas ni etiquetas sin cuadro; el reloj vuelve a preguntar en 30 s
+    .catch(() => ({ si: false, brother: false }))
+    .then(({ si, brother }) => {
+      const cambio = si !== conocido || brother !== conBrother;
+      conBrother = brother;
       conocido = si;
       cuando = Date.now();
       enCurso = null;
@@ -89,3 +93,11 @@ export const boletasPorAyudante = {
 export function repreguntarAlAyudante(): void {
   void comprobarBoletasPorAyudante(true);
 }
+
+/** Para `useSyncExternalStore`: esta Mac imprime etiquetas sin cuadro porque su ayudante ve la Brother (la estación de etiquetas del
+ *  almacén). Comparte la pregunta, el reloj y los oyentes con `boletasPorAyudante`. */
+export const etiquetasPorAyudante = {
+  suscribir: boletasPorAyudante.suscribir,
+  leer: () => conBrother,
+  leerEnServidor: () => false,
+};

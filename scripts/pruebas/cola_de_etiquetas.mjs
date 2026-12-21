@@ -9,6 +9,10 @@
  *     una prenda que no existe, una lista vacía y más de 2000 etiquetas.
  *   · Sin operar la sede, la base rechaza con 42501; quien opera la sede ve el estado de la tanda y quien no, nada.
  *   · DOS TOQUES A LA VEZ (dos sesiones de Postgres de verdad, el mismo token): una sola tanda.
+ *   · Tomar devuelve la más antigua de la sede con lo que hay que imprimir y dice cuántas faltan; tomar otra vez no devuelve la misma.
+ *   · Marcar impresa la cierra; marcar dos veces no hace nada; marcar un fallo la devuelve a la cola.
+ *   · Una tomada que no se marcó en 2 minutos vuelve a la cola; tras 5 intentos se deja; lo pedido hace más de 24 horas no se toma.
+ *   · DOS ESTACIONES A LA VEZ (dos sesiones de verdad): con una tanda, una sola la toma.
  * CONTROL: sin el índice único del token, el mismo token entra dos veces: la prueba de «un toque, una tanda» muerde.
  *
  * CÓMO. Cada caso carga la migración dentro de una transacción que termina en ROLLBACK (la base local la comparten otras
@@ -50,6 +54,8 @@ select id as trujillo from retail.ubicaciones where nombre = 'Tienda Trujillo' \
 select id as a from retail.variantes order by id limit 1 \\gset
 select id as b from retail.variantes order by id offset 1 limit 1 \\gset
 select id as c from retail.variantes order by id offset 2 limit 1 \\gset
+-- Lo que ya había en la cola de la base local (un ensayo en el navegador) no se cruza con el caso: queda impreso dentro del ROLLBACK.
+update retail.impresiones_etiquetas set estado = 'impresa', impresa_en = now(), tomada_en = coalesce(tomada_en, now()) where estado <> 'impresa';
 `;
 const caso = (cuerpo) => psql(`${preparar}\n${cuerpo}\nrollback;`);
 const pedir = (unidades, token = randomUUID(), sede = ":'lima'") => `retail.pedir_etiquetas(${sede}, ${unidades}, false, false, '${token}')`;
@@ -104,6 +110,7 @@ for (const [nombre, unidades, error] of [
   ["una prenda que no es un id", "jsonb_build_object('blusa', 1)", /variante_invalida/],
   ["una prenda que no existe", "jsonb_build_object(gen_random_uuid()::text, 1)", /variante_no_existe/],
   ["más de 2000 etiquetas en una tanda", "jsonb_build_object(:'a', 999, :'b', 999, :'c', 999)", /demasiadas_etiquetas/],
+  ["más de 250 prendas distintas en una tanda", "(select jsonb_object_agg(gen_random_uuid()::text, 1) from generate_series(1, 251))", /demasiadas_prendas/],
 ]) {
   const r = caso(`select ${pedir(unidades)};`);
   esperar(`se rechaza ${nombre}`, !r.ok && error.test(r.error), r.error ?? r.salida);
@@ -134,6 +141,67 @@ select concat_ws('|', :'suya', coalesce(retail.fn_etiquetas_estado(:'l'), 'nada'
 {
   const r = caso(`reset request.jwt.claim.sub;\nset local request.jwt.claim.sub = '';\nselect ${pedir("jsonb_build_object(:'a', 1)")};`);
   esperar("sin sesión no se pide", !r.ok, r.error ?? r.salida);
+}
+
+// --- Tomar y marcar (la estación del almacén) -----------------------------------------------------------------------------------
+{
+  const r = caso(`
+select ${pedir("jsonb_build_object(:'a', 2)")} as p1 \\gset
+select retail.pedir_etiquetas(:'lima', jsonb_build_object(:'b', 1), true, true, gen_random_uuid()) as p2 \\gset
+-- Dentro de una transacción now() no avanza: la primera se pidió un minuto antes, como pasaría con dos de verdad.
+update retail.impresiones_etiquetas set pedida_en = now() - interval '1 minute' where id = :'p1';
+select impresion_id as t1, unidades as u1, pendientes as falta1 from retail.tomar_etiquetas(:'lima', 'Almacén de prueba') \\gset
+select impresion_id as t2, sin_descuento as sd2, con_rotulo as cr2 from retail.tomar_etiquetas(:'lima', 'Almacén de prueba') \\gset
+select coalesce(impresion_id::text, 'nada') as t3 from retail.tomar_etiquetas(:'lima', 'Almacén de prueba') \\gset
+select retail.marcar_etiquetas(:'t1', true);
+select retail.marcar_etiquetas(:'t1', true);
+select concat_ws('|', (:'t1' = :'p1'), (:'u1'::jsonb = jsonb_build_object(:'a', 2)), :'falta1', (:'t2' = :'p2'), :'sd2', :'cr2', :'t3',
+  (select estado from retail.impresiones_etiquetas where id = :'t1'),
+  (select tomada_por_equipo from retail.impresiones_etiquetas where id = :'t2'));`);
+  const [orden, unidades, falta, segunda, sd, cr, nada, estado, equipo] = (lineas(r).at(-1) ?? "").split("|");
+  esperar("tomar devuelve la más antigua de la sede, con lo que hay que imprimir, y dice cuántas faltan", r.ok && orden === "t" && unidades === "t" && falta === "1", r.error ?? r.salida);
+  esperar("tomar otra vez devuelve la siguiente con sus opciones; sin más, nada", r.ok && segunda === "t" && sd === "t" && cr === "t" && nada === "nada", r.error ?? r.salida);
+  esperar("marcar impresa la cierra, y marcarla dos veces no hace nada", r.ok && estado === "impresa", r.error ?? r.salida);
+  esperar("la tanda tomada dice qué equipo la tomó", r.ok && equipo === "Almacén de prueba", r.error ?? r.salida);
+}
+{
+  const r = caso(`
+select ${pedir("jsonb_build_object(:'a', 1)")} as p \\gset
+select impresion_id as t from retail.tomar_etiquetas(:'lima', 'Almacén A') \\gset
+select retail.marcar_etiquetas(:'t', false);
+select (select estado from retail.impresiones_etiquetas where id = :'p') as tras_fallo \\gset
+select coalesce(impresion_id::text, 'nada') as otra_vez from retail.tomar_etiquetas(:'lima', 'Almacén A') \\gset
+select coalesce(impresion_id::text, 'nada') as recien from retail.tomar_etiquetas(:'lima', 'Almacén B') \\gset
+update retail.impresiones_etiquetas set tomada_en = now() - interval '3 minutes' where id = :'p';
+select coalesce(impresion_id::text, 'nada') as colgada from retail.tomar_etiquetas(:'lima', 'Almacén B') \\gset
+update retail.impresiones_etiquetas set estado = 'pendiente', intentos = 5 where id = :'p';
+select coalesce(impresion_id::text, 'nada') as cinco from retail.tomar_etiquetas(:'lima', 'Almacén B') \\gset
+update retail.impresiones_etiquetas set intentos = 0, pedida_en = now() - interval '23 hours' where id = :'p';
+select coalesce(impresion_id::text, 'nada') as ayer from retail.tomar_etiquetas(:'lima', 'Almacén B') \\gset
+update retail.impresiones_etiquetas set estado = 'pendiente', intentos = 0, pedida_en = now() - interval '25 hours' where id = :'p';
+select coalesce(impresion_id::text, 'nada') as vieja from retail.tomar_etiquetas(:'lima', 'Almacén B') \\gset
+select coalesce(impresion_id::text, 'nada') as otra_sede from retail.tomar_etiquetas(:'trujillo', 'Almacén TRU') \\gset
+select concat_ws('|', :'tras_fallo', (:'otra_vez' = :'p'), :'recien', (:'colgada' = :'p'), :'cinco', (:'ayer' = :'p'), :'vieja', :'otra_sede');`);
+  const [trasFallo, otraVez, recien, colgada, cinco, ayer, vieja, otraSede] = (lineas(r).at(-1) ?? "").split("|");
+  esperar("un fallo de impresión la devuelve a la cola y se vuelve a tomar", r.ok && trasFallo === "pendiente" && otraVez === "t", r.error ?? r.salida);
+  esperar("una recién tomada no la toma otra estación", r.ok && recien === "nada", r.error ?? r.salida);
+  esperar("una tomada hace 3 minutos sin marcar vuelve a la cola", r.ok && colgada === "t", r.error ?? r.salida);
+  esperar("tras 5 intentos se deja (no gasta el rollo en bucle)", r.ok && cinco === "nada", r.error ?? r.salida);
+  esperar("lo pedido ayer en la tarde sí sale hoy (menos de 24 horas)", r.ok && ayer === "t", r.error ?? r.salida);
+  esperar("lo pedido hace más de 24 horas no se toma", r.ok && vieja === "nada", r.error ?? r.salida);
+  esperar("la estación de otra sede no la ve", r.ok && otraSede === "nada", r.error ?? r.salida);
+}
+for (const [nombre, sql] of [
+  ["tomar", "select * from retail.tomar_etiquetas(:'lima', 'Almacén A');"],
+  ["marcar", `select ${pedir("jsonb_build_object(:'a', 1)")} as p \\gset\nset local request.jwt.claim.sub = '${MICAELA}';\nselect retail.marcar_etiquetas(:'p', true);`],
+]) {
+  const cuerpo = nombre === "tomar" ? `set local request.jwt.claim.sub = '${MICAELA}';\n${sql}` : sql;
+  const r = caso(cuerpo);
+  esperar(`${nombre} en una sede que la cuenta no opera: 42501`, !r.ok && /sede_ajena|No operas/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`select * from retail.tomar_etiquetas(:'lima', '  ');`);
+  esperar("tomar sin nombre de equipo se rechaza", !r.ok && /equipo_invalido/.test(r.error), r.error ?? r.salida);
 }
 
 // --- Control: el índice único es lo que impide la tanda doble -----------------------------------------------------------------
@@ -174,6 +242,37 @@ commit;`);
     const ids = [a, b].map((s) => s.split("\n").find((l) => /^[0-9a-f-]{36}$/.test(l.trim()))?.trim());
     esperar("dos toques a la vez con el mismo token: una sola tanda, y los dos reciben la misma", filas.ok && filas.salida === "1" && ids[0] && ids[0] === ids[1], `A: ${a}\nB: ${b}\nfilas: ${filas.salida ?? filas.error}`);
     psql(`delete from retail.impresiones_etiquetas where token_cliente = '${token}';`);
+  }
+}
+
+// --- Dos estaciones a la vez (dos sesiones de verdad) --------------------------------------------------------------------------
+{
+  const datos = psql(`select (select id from retail.ubicaciones where nombre = 'Tienda Lima') || E'\\t' || (select id from retail.variantes order by id limit 1);`);
+  const [sede, variante] = (datos.ok ? datos.salida : "").split("\t");
+  const aplicada = psql(MIGRACION);
+  if (!aplicada.ok || !variante) {
+    console.log("- dos estaciones a la vez: omitido (no se pudo aplicar la migración o la base no tiene prendas)");
+  } else {
+    // La más antigua que todavía se toma (casi 24 h): una tanda que quedó en la base local de un ensayo en el navegador sale después que esta.
+    const pedida = psql(`insert into retail.impresiones_etiquetas (ubicacion_id, token_cliente, unidades, total, pedida_en) values ('${sede}', gen_random_uuid(), '{"${variante}": 1}', 1, now() - interval '23 hours 55 minutes') returning id;`);
+    const id = pedida.ok ? pedida.salida : null;
+    const sesion = (nombre) =>
+      new Promise((listo) => {
+        const p = spawn("docker", ARGS);
+        let salida = "";
+        p.stdout.on("data", (d) => (salida += d));
+        p.stderr.on("data", (d) => (salida += d));
+        p.on("close", () => listo(salida.trim()));
+        p.stdin.end(`begin;
+set local request.jwt.claim.sub = '${FELIPE}';
+select coalesce(impresion_id::text, 'nada') from retail.tomar_etiquetas('${sede}', '${nombre}');
+select pg_sleep(1.5);
+rollback;`);
+      });
+    const [a, b] = await Promise.all([sesion("Almacén A"), sesion("Almacén B")]);
+    const tomaron = [a, b].filter((s) => s.split("\n").some((l) => l.trim() === id)).length;
+    esperar("dos estaciones a la vez: una sola toma la tanda", tomaron === 1, `Almacén A: ${a}\nAlmacén B: ${b}`);
+    psql(`delete from retail.impresiones_etiquetas where id = '${id}';`);
   }
 }
 

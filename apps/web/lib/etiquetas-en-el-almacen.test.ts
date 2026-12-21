@@ -8,6 +8,7 @@ import {
   imprimirEnElAlmacen,
   MAX_POR_PRENDA_EN_EL_ALMACEN,
   MAX_POR_TANDA_EN_EL_ALMACEN,
+  MAX_PRENDAS_EN_EL_ALMACEN,
   muestraElInterruptor,
   totalDeUnidades,
   unidadesDeLaHoja,
@@ -101,6 +102,12 @@ describe("frenoDelPedido: lo que la base rechazaría, dicho antes del viaje", ()
   it("hasta el tope de la tanda se manda; un paso más, no", () => {
     expect(frenoDelPedido({ a: 999, b: 999, c: MAX_POR_TANDA_EN_EL_ALMACEN - 1998 })).toBeNull();
     expect(frenoDelPedido({ a: 999, b: 999, c: MAX_POR_TANDA_EN_EL_ALMACEN - 1997 })).toMatch(/hasta 2[.,]?000/);
+  });
+
+  it("hasta 250 prendas distintas se manda; una más, no (la estación las lee por la dirección)", () => {
+    const prendas = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, 1]));
+    expect(frenoDelPedido(prendas(MAX_PRENDAS_EN_EL_ALMACEN))).toBeNull();
+    expect(frenoDelPedido(prendas(MAX_PRENDAS_EN_EL_ALMACEN + 1))).toMatch(/250 por vez/);
   });
 });
 
