@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { costoDelGrupo as costoDelGrupoStock, costoDeLoQueYaEntro, filasDeCostoEnStock, leerConteosDelEnvio as leerConteosStock, textoCostoEnStock, unidadesSinIdentificar as sinIdentificarStock } from "./recepcion-conteo-reglas";
-import { sePuedeCambiarCategoria, costoDeCatalogo, costosConCatalogo, DECISION_VACIA } from "./recepcion-conteo-reglas";
+import { sePuedeCambiarCategoria, costoDeCatalogo, costosConCatalogo, DECISION_VACIA, moverModeloNuevo } from "./recepcion-conteo-reglas";
 import { filasDeLaFirma, lineaDelAviso, matrizDeLoQueEntro, noCuadroAgrupado, pideFirmaAlCerrar } from "./recepcion-conteo-reglas";
 import type { DiferenciaEnvio, RecibidoEnvio } from "./recepcion-envio-reglas";
 import {
@@ -1758,5 +1758,33 @@ describe("lo que entró, en tabla color × talla (maqueta recibir-cierre-recibo-
   it("sin talla es «Única» y sin color «Sin color»", () => {
     const m = matrizDeLoQueEntro({ combinaciones: [{ varianteId: "v", talla: null, color: null, cantidad: 3 }] });
     expect(m).toEqual({ tallas: ["Única"], filas: [{ color: "Sin color", celdas: { Única: { varianteId: "v", cantidad: 3 } }, total: 3 }] });
+  });
+});
+
+// «Editar» un modelo agregado al contar con otra marca o categoría (Felipe 2026-12-21): pasa a la otra línea con lo contado, nunca se pierde ni se duplica.
+describe("moverModeloNuevo", () => {
+  const mover = moverModeloNuevo;
+  const origen = { prendas: [], nuevas: [{ cantidad: 5, descripcion: "Body 1", porDefecto: true }, { cantidad: 2, descripcion: "Top Luna" }] };
+  const destino = { prendas: [], nuevas: [{ cantidad: 3, descripcion: "Body Sol" }] };
+
+  it("el modelo sale de su línea con lo contado y entra a la otra igual", () => {
+    const r = mover(origen, destino, "body 1");
+    expect(r).not.toBeNull();
+    expect(r!.origen.nuevas.map((n) => n.descripcion)).toEqual(["Top Luna"]);
+    expect(r!.destino.nuevas).toEqual([{ cantidad: 3, descripcion: "Body Sol" }, { cantidad: 5, descripcion: "Body 1", porDefecto: true }]);
+  });
+
+  it("lo contado entre las dos líneas no cambia: lo que sale de una entra en la otra", () => {
+    const total = (s: { nuevas: { cantidad: number }[] }) => s.nuevas.reduce((a, n) => a + n.cantidad, 0);
+    const r = mover(origen, destino, "Top Luna")!;
+    expect(total(r.origen) + total(r.destino)).toBe(total(origen) + total(destino));
+  });
+
+  it("si en la otra línea ya hay uno con ese nombre, no se mueve (se juntarían dos conteos)", () => {
+    expect(mover(origen, { prendas: [], nuevas: [{ cantidad: 1, descripcion: "top luna" }] }, "Top Luna")).toBeNull();
+  });
+
+  it("si el modelo no está en su línea, no se mueve", () => {
+    expect(mover(origen, destino, "Vestido")).toBeNull();
   });
 });

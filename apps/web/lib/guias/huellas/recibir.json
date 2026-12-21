@@ -6,7 +6,7 @@
   "controles": {
     "app/(app)/recibir/page.tsx": [
       "Volver «/recibir»",
-      "Link «Seguir recibiendo»",
+      "BotonVer «{`${texto}»",
       "BotonEnlace «Limpiar filtros»",
       "Link «recíbela sin factura»",
       "Link «recíbela sin factura» #2"

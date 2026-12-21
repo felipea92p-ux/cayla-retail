@@ -322,6 +322,20 @@ export function devolverModelo(s: Separado, antes: Separado, m: { productoId: st
   return s;
 }
 
+/**
+ * «Editar» un modelo agregado al contar, con otra marca o categoría (Felipe 2026-12-21: «más opciones para cambiar lo que se puso en la prenda,
+ * tanto como la marca»). Cada línea del envío es una categoría con una marca: cambiarle eso al modelo es pasarlo a otra línea, con lo contado y
+ * su nombre. Devuelve las dos líneas como quedan, o `null` si no se puede: el modelo no está en la suya, o en la otra ya hay uno con ese nombre
+ * (se juntarían dos conteos en uno). Solo lo nuevo, sin prenda: lo que ya es una prenda del catálogo tiene su marca y su categoría.
+ */
+export function moverModeloNuevo(origen: Separado, destino: Separado, nombre: string): { origen: Separado; destino: Separado } | null {
+  const clave = nombre.toLocaleLowerCase("es");
+  const esEste = (n: NuevaSeparada) => n.descripcion?.toLocaleLowerCase("es") === clave;
+  const modelo = origen.nuevas.find(esEste);
+  if (!modelo || destino.nuevas.some(esEste)) return null;
+  return { origen: { ...origen, nuevas: origen.nuevas.filter((n) => !esEste(n)) }, destino: { ...destino, nuevas: [...destino.nuevas, modelo] } };
+}
+
 /** Una prenda del catálogo para contar aparte, en 0. Si ya estaba, queda como está. */
 export function agregarPrendaEnCero(s: Separado, p: { productoId: string; nombre: string | null; codigo: string | null }): Separado {
   if (s.prendas.some((x) => x.productoId === p.productoId)) return s;

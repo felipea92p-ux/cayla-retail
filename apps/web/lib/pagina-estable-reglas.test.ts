@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { esCambioDeVista, esChangeInmediatoAlClic, esContinuacionDeTecleo, flotaSobreOtraSuperficie, puedeSoltar, reservaNecesaria } from "./pagina-estable-reglas";
+import { esCambioDeVista, esChangeInmediatoAlClic, esContinuacionDeTecleo, flotaSobreOtraSuperficie, puedeSoltar, reservaNecesaria, sinReservaPorZona } from "./pagina-estable-reglas";
 
 // Página de 2000 px, se ven 800: abajo del todo el scroll vale 1200.
 const alFondo = { arriba: 1200, alto: 2000, visible: 800 };
@@ -164,5 +164,30 @@ describe("flotaSobreOtraSuperficie", () => {
     expect(estable, "`contenedorDe` volvió a saltar todo lo `fixed` sin preguntar").not.toMatch(/position === "fixed"\) continue/);
     expect(leer("components/ui/useAnclaje.ts")).toContain('":scope > [data-capa-flotante]"');
     expect(leer("components/ui/Modal.tsx")).toMatch(/<div data-capa-flotante data-sin-cascada\s*\/>\s*<\/Dialog\.Content>/);
+  });
+});
+
+// Recibir en el celular (Felipe 2026-12-21): al quitar un modelo de la lista, la hoja dejaba un hueco al fondo. Con el dedo no hay puntero que
+// se quede encima de nada (lo que ADR-0185 cuida), y la hoja pegada abajo se recoge con su contenido.
+describe("sinReservaPorZona", () => {
+  it("la zona marcada, en el celular, no reserva", () => {
+    expect(sinReservaPorZona(true, 375)).toBe(true);
+    expect(sinReservaPorZona(true, 639)).toBe(true);
+  });
+
+  it("la zona marcada, desde 640 px, reserva como siempre: con mouse la regla sigue", () => {
+    expect(sinReservaPorZona(true, 640)).toBe(false);
+    expect(sinReservaPorZona(true, 1440)).toBe(false);
+  });
+
+  it("fuera de la zona, nunca se apaga, tampoco en el celular", () => {
+    expect(sinReservaPorZona(false, 375)).toBe(false);
+    expect(sinReservaPorZona(false, 1440)).toBe(false);
+  });
+
+  it("<PaginaEstable> pregunta por la marca de la zona, y Recibir la pone en su layout", () => {
+    const leer = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+    expect(leer("components/ui/PaginaEstable.tsx")).toContain("sinReservaPorZona(document.documentElement.hasAttribute(ZONA_SIN_RESERVA_EN_CELULAR), window.innerWidth)");
+    expect(leer("app/(app)/recibir/layout.tsx")).toContain("<SinReservaEnCelular />");
   });
 });

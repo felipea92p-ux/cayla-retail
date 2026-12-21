@@ -32,6 +32,7 @@ import {
   type LineaParaContar,
   type Separado,
   mensajeAlGuardar,
+  totalSeparado,
 } from "@/lib/recepcion-conteo-reglas";
 import { agregarFotoPapel, anotarCosto, guardarConteo, leerConteos } from "@/lib/recepcion-conteo-acciones";
 import { conLoMasNuevo, conteosRecordados, recordarConteos } from "@/lib/recepcion-conteo-memoria";
@@ -531,7 +532,10 @@ export function RecibirContando({
           onAgregar={async (nuevo) => {
             const linea: LineaParaContar = { clave: "extra:0", linea: null, conteo: null, categoria: null, marca: null, proveedor: null, dijeron: null };
             const { separado, ...donde } = nuevo;
-            const c = await guardar(linea, { contadas: 0, separado: separado ?? { prendas: [], nuevas: [] } }, donde);
+            // Lo contado de la línea nueva es lo que trae: 0 al agregar un modelo, y lo suyo al pasar uno ya contado a otra marca o categoría
+            // («Editar», Felipe 2026-12-21). La base guarda la suma de lo separado; las dos cifras nunca se contradicen.
+            const sep = separado ?? { prendas: [], nuevas: [] };
+            const c = await guardar(linea, { contadas: totalSeparado(sep), separado: sep }, donde);
             return c ? claveDe(c) : null;
           }}
           onCerrar={() => {

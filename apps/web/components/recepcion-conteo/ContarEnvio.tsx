@@ -49,6 +49,7 @@ import {
   totalSeparado,
   quitarModelo,
   renombrarModelo,
+  moverModeloNuevo,
   agregarPrendaEnCero,
   marcaDeLinea,
   contadasDe,
@@ -113,7 +114,7 @@ import {
 } from "@/lib/recepcion-modelos-reglas";
 import { abreAlElegir } from "@/lib/recepcion-dial-reglas";
 import { borradorDeTallas, botonPrincipal, estadoDeLaTarjeta, marcasDeLaTabla, mismasVariantes, modoDeTallas, modosAlCambiar, tablaConLoMarcado, tablaParaElNumero, tallasListas, tocaRepartir, type BorradorTallas, type MarcasDeLaTabla, type ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
-import { EditarModelo } from "./EditarModelo";
+import { EditarModelo, type CambioDelModelo } from "./EditarModelo";
 import { CorregirCategoriaModelo } from "./CorregirCategoriaModelo";
 import { QuitarModelo } from "./QuitarModelo";
 import { YaExisteLaPrenda } from "./YaExisteLaPrenda";
@@ -693,6 +694,47 @@ export function ContarEnvio({
     setErrorHoja(null);
     const marca = m.marcaId ? catalogo?.marcas.find((x) => x.id === m.marcaId) : null;
     if (marca) setMarcaAnterior({ id: marca.id, nombre: marca.nombre });
+    return null;
+  }
+
+  /**
+   * «Editar» un modelo agregado al contar (Felipe 2026-12-21): su nombre y su descripción y, si cambiaron, su categoría y su marca. Con la misma
+   * categoría y marca solo se renombra. Si no, el modelo pasa con lo contado a la línea de esa categoría y esa marca (la que ya está, o una nueva):
+   * primero entra a la otra y recién después sale de la suya, así un corte en medio lo deja repetido y a la vista, nunca perdido.
+   */
+  async function guardarEdicion(p: ParadaDelConteo, cambio: CambioDelModelo): Promise<string | null> {
+    const { grupo: g, modelo: m } = p;
+    if (!m) return null;
+    const renombrado = renombrarModelo(g.separado, m.nombre, { nombre: cambio.nombre, nota: cambio.nota });
+    const llave = claveDeNombre(cambio.nombre);
+    const mismaLinea = cambio.categoriaId === (g.principal.categoria?.id ?? "") && cambio.marcaId === (g.principal.marca?.id ?? null);
+    if (mismaLinea) {
+      escribirSeparado(g, renombrado);
+      // La llave de la parada sale del nombre: la foto tomada se va con el modelo a su llave nueva.
+      moverFoto(p.clave, claveDeParada(g, llave));
+      setFoco(claveDeParada(g, llave));
+      return null;
+    }
+    const proveedorId = g.principal.proveedor?.id ?? null;
+    const destino = alAgregarALaLista(grupos, { proveedorId, categoriaId: cambio.categoriaId, marcaId: cambio.marcaId });
+    const movido = moverModeloNuevo(renombrado, destino.tipo === "dentro" ? destino.grupo.separado : SEPARADO_VACIO, cambio.nombre);
+    if (!movido) return `Ya hay un modelo «${cambio.nombre}» ahí: cámbiale el nombre antes de pasarlo.`;
+    let claveNueva: string;
+    if (destino.tipo === "dentro") {
+      escribirSeparado(destino.grupo, movido.destino);
+      claveNueva = claveDeParada(destino.grupo, llave);
+    } else {
+      const linea = await onAgregar({ proveedorId, categoriaId: cambio.categoriaId, marcaId: cambio.marcaId, separado: movido.destino });
+      if (!linea) return "No se pudo pasar a esa categoría. Revisa la conexión y vuelve a intentar.";
+      setAgregados((a) => new Set([...a, linea]));
+      claveNueva = `${linea}::${llave}`;
+    }
+    // Ya está en la otra: ahora sale de la suya, sobre lo que esa línea tiene en este momento.
+    const origen = gruposVivos.current.find((x) => x.clave === g.clave) ?? g;
+    escribirSeparado(origen, quitarModelo(origen.separado, { productoId: null, nombre: m.nombre }));
+    if (origen.separado.prendas.length + origen.separado.nuevas.length === 1) setAgregados((a) => new Set([...a].filter((k) => !origen.lineas.some((l) => l.clave === k))));
+    moverFoto(p.clave, claveNueva);
+    setFoco(claveNueva);
     return null;
   }
 
@@ -1369,6 +1411,8 @@ export function ContarEnvio({
               }
               identificar={<PrendasDeLaPlaca parada={parada} onSeparado={(s) => escribirSeparado(grupo, s)} onQuitarSueltas={() => aplicar(repartirTotal(grupo, minimoDelGrupo(grupo)))} />}
               crearEsElBoton={tarjeta === "nueva" && !nuevaParaDespues}
+              // Con pasos, «Dejar para después» va en el pie del paso, junto a la flecha de volver (Felipe 2026-12-21).
+              onDejarParaDespues={pasosDeLaParada && tarjeta === "nueva" && !nuevaParaDespues ? () => elegirModo(parada, "despues") : undefined}
               tallas={
                 parada.modelo && tarjeta ? (
                   <TarjetaDeTallas
@@ -1383,6 +1427,7 @@ export function ContarEnvio({
                     // Lo que volvió de corregir y nadie tocó se lleva desde la tabla, mirándolo; nunca de un toque desde la tarjeta.
                     despues={tallasDeVuelta ? undefined : tablaDeLaParada?.porRevisar ? null : botonLlevar("tarjeta")}
                     nuevaParaDespues={nuevaParaDespues}
+                    dejarEnElPie={!!pasosDeLaParada}
                     soloMover={moverSinCambiar(sepDeLaParada?.productoId)}
                   />
                 ) : null
@@ -1417,15 +1462,18 @@ export function ContarEnvio({
         <EditarModelo
           modelo={paradaAEditar.modelo}
           categoria={paradaAEditar.grupo.principal.categoria}
+          marca={marcaDeLinea(paradaAEditar.grupo.principal)}
           enLista={todas.find((c) => c.paradas.some((p) => p.clave === paradaAEditar.clave)) ?? todas[0]}
-          onGuardar={(cambio) => {
-            const { grupo: g, modelo: m } = paradaAEditar;
-            if (!m) return;
-            escribirSeparado(g, renombrarModelo(g.separado, m.nombre, cambio));
-            // La llave de la parada sale del nombre: la foto tomada se va con el modelo a su llave nueva.
-            moverFoto(paradaAEditar.clave, claveDeParada(g, claveDeNombre(cambio.nombre)));
-            setFoco(claveDeParada(g, claveDeNombre(cambio.nombre)));
-          }}
+          todas={todas}
+          // Pasar a otra categoría o marca: solo lo que todavía no entró al stock (lo que entró ya tiene su línea en el almacén).
+          catalogo={paradaAEditar.modelo.enStock === 0 ? catalogo : null}
+          proveedorId={paradaAEditar.grupo.principal.proveedor?.id ?? null}
+          proveedores={sinAviso ? proveedoresDirectorio : proveedores}
+          puedeAgregarProveedor={sinAviso}
+          responsable={responsable}
+          onProveedorNuevo={onProveedorNuevo}
+          onMarcaNueva={onMarcaNueva}
+          onGuardar={(cambio) => guardarEdicion(paradaAEditar, cambio)}
           onCerrar={() => setHoja(null)}
         />
       )}

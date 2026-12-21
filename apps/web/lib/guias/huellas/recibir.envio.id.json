@@ -2,7 +2,7 @@
   "guia": "recibir.envio.id",
   "ruta": "/recibir/envio/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 353,
+  "total": 356,
   "controles": {
     "app/(app)/recibir/envio/[id]/page.tsx": [
       "Volver «/recibir»",
@@ -222,6 +222,8 @@
     ],
     "components/recepcion-conteo/EditarModelo.tsx": [
       "CampoTexto «{guia.etiqueta(\"editar-nombre\", \"El nombre\")}»",
+      "CampoSelect «{guia.etiqueta(\"editar-categoria\", \"Qué es\")}»",
+      "ComboBuscable «{idComboMarca}»",
       "CampoTexto «{guia.etiqueta(\"editar-nota\", \"La descripción (para no confundirlo con otro)\")}»",
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
@@ -338,6 +340,7 @@
     "components/recepcion-conteo/PlacaDelModelo.tsx": [
       "Volver «(sin nombre)»",
       "button «Siguiente»",
+      "button «Dejar para después»",
       "button «Llegaron las»",
       "button «+»",
       "button «+» #2",
@@ -346,7 +349,7 @@
       "button «Reintentar»",
       "button «{`Ver lo que anotó Compras de ${nombreDeParada(parada)}»",
       "button «Ver lo que anotó Compras»",
-      "LapizEditar «{`el nombre de ${modelo.nombre}»",
+      "LapizEditar «{modelo.nombre}»",
       "LapizEditar «{`la categoría y la marca de ${modelo?.nombre ?? \"este modelo\"}»",
       "input «Foto de la prenda»",
       "button «recepcion.foto-celular»",
@@ -413,8 +416,8 @@
       "input «0»",
       "Boton «Agregar talla o color»",
       "button «corrige lo contado a»",
-      "button «{`Quitar la talla ${t.texto}»",
       "button «{`Crear ${c.texto}»",
+      "button «{`Quitar la talla ${t.texto}»",
       "button «{`Quitar ${c.texto}»",
       "button «(sin nombre)»"
     ],

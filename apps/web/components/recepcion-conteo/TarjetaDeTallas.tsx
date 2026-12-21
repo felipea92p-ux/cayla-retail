@@ -27,6 +27,7 @@ export function TarjetaDeTallas({
   onModo,
   despues,
   nuevaParaDespues = false,
+  dejarEnElPie = false,
   soloMover = false,
 }: {
   estado: EstadoDeLaTarjeta;
@@ -44,6 +45,8 @@ export function TarjetaDeTallas({
   despues?: ReactNode;
   /** Una prenda nueva que quien recibe dejó para después con «Dejar para después» (ADR-0699). Sin eso, crearla es lo que toca. */
   nuevaParaDespues?: boolean;
+  /** «Crear o asociar» sin su «Dejar para después»: lo pone la placa en el pie del paso, junto a la flecha de volver (Felipe 2026-12-21). */
+  dejarEnElPie?: boolean;
   /** Vuelve de corregir la talla o el color: pasarse se arregla quitando, no cambiando lo contado. */
   soloMover?: boolean;
 }) {
@@ -110,7 +113,7 @@ export function TarjetaDeTallas({
             {flecha}
           </span>
         </Boton>
-        {dejar}
+        {!dejarEnElPie && dejar}
       </div>
     );
   }

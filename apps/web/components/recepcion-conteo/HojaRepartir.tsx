@@ -31,7 +31,8 @@ export function HojaRepartir({
   // bajada es lo que hay que mover (`vuelve`).
   return (
     <Modal titulo={`Tallas y colores de ${nombre}`} subtitulo={vuelve} tamano="ancha" conCerrar onClose={onCerrar} antesDeCerrar={antesDeCerrar}>
-      <div className="rc-repartir">
+      {/* Sin bajada, el aire que ella deja: la cifra de arriba quedaba pegada al título (2026-12-21). */}
+      <div className={`rc-repartir ${vuelve ? "" : "mt-3"}`}>
         {vuelve && <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS} className="mb-3" />}
         {children}
         {/* `data-pie-repartir`: con Enter en la última casilla de la tabla, el cursor viene a su primer botón (`TallasDeLaPlaca`). */}

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Sparkles } from "lucide-react";
+import { ImagePlus, Sparkles } from "lucide-react";
 import { avisar } from "@/components/ui/Avisos";
 import { HiloEnEspera, Interruptor } from "@/components/ui/campos";
 import { FotoDePrenda } from "@/components/ui/FotoDePrenda";
 import { BotonFoto } from "@/components/alta-producto/FotosAlta";
+import { FotoQueSeAgranda } from "@/components/alta-producto/FotoQueSeAgranda";
 import type { CatalogoIAAlta } from "@/components/alta-producto/useCatalogoIAAlta";
 import { abrirFotoElegida } from "@/lib/foto-elegida-cliente";
 import type { CategoriaDePrenda } from "@/lib/categoria-de-prenda";
@@ -221,7 +222,14 @@ export function FotoContada({
   return (
     <div className="flex items-start gap-4" data-foto-contada>
       <div className="relative w-32 shrink-0 sm:w-52" aria-busy={estado ? true : undefined}>
-        <FotoDePrenda fotoUrl={vista} {...categoria} />
+        {/* Se toca para verla entera (Felipe 2026-12-21: «verificar que está correcta»). */}
+        {vista ? (
+          <FotoQueSeAgranda src={vista} nombre="Foto de la prenda" className="block w-full rounded-campo">
+            <FotoDePrenda fotoUrl={vista} {...categoria} />
+          </FotoQueSeAgranda>
+        ) : (
+          <FotoDePrenda fotoUrl={vista} {...categoria} />
+        )}
         {estado && (
           <span className="rc-placa-foto-estado" role="status">
             {TEXTO_DEL_ESTADO[estado]}
@@ -237,10 +245,10 @@ export function FotoContada({
             etiqueta="Cambiar foto"
             accept={ACEPTA_FOTO_TOMADA}
             multiple={false}
-            capture="environment"
+            // Sin `capture` (Felipe 2026-12-21): en el celular se elige entre la cámara y la galería, como «Añadir foto» de Contar.
             className="btn-cayla btn-secundario btn-chico mov-boton"
           >
-            <Camera aria-hidden className="h-4 w-4" />
+            <ImagePlus aria-hidden className="h-4 w-4" />
             Cambiar foto
           </BotonFoto>
         )}

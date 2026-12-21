@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import { ArrowRight, Ban, Banknote, Camera, Check, FileText, Package, QrCode, Repeat, RotateCcw, Shirt, Sparkles, Tag, TriangleAlert, Truck } from "lucide-react";
+import { ArrowRight, Ban, Banknote, Check, FileText, ImagePlus, Package, QrCode, Repeat, RotateCcw, Shirt, Sparkles, Tag, TriangleAlert, Truck } from "lucide-react";
+import { FotoQueSeAgranda } from "@/components/alta-producto/FotoQueSeAgranda";
+import { useEnCelular } from "@/components/ui/useEnCelular";
+import { vibrarAlTocar } from "@/lib/tacto-cliente";
 import { LineaDeDatos } from "@/components/ui/LineaDeDatos";
 import { EtiquetaAhora } from "@/components/alta-producto/guia";
 import { Aviso } from "@/components/ui/Aviso";
@@ -64,6 +67,7 @@ export function PlacaDelModelo({
   onCorregirLinea,
   tallas,
   crearEsElBoton = false,
+  onDejarParaDespues,
   pasos,
   pasoAbierto = null,
   navegacionDelPaso: navegacion = null,
@@ -131,6 +135,9 @@ export function PlacaDelModelo({
   tallas: ReactNode;
   /** Una nueva por crear: el paso «Crear la prenda» es su botón «Crear o asociar», sin otro título encima. */
   crearEsElBoton?: boolean;
+  /** «Dejar para después» de una nueva por crear: va en el pie del paso, junto a la flecha de volver (Felipe 2026-12-21: «se nota todo muy
+      desordenado»; eran cuatro renglones: el estado, el botón, el enlace y la flecha). Sin ella, el enlace sigue en la tarjeta. */
+  onDejarParaDespues?: () => void;
   /** Los pasos del modelo hasta la venta (ADR-0699, forma A que eligió Felipe 2026-11-24): son el cuerpo de la placa, uno bajo otro. `null`: sin pasos (no llegó). */
   pasos?: readonly PasoDelModelo[] | null;
   /** El paso que se ve abierto: el que toca, o el que la persona eligió mirar (contando, o con la flecha de volver). */
@@ -160,6 +167,7 @@ export function PlacaDelModelo({
 }) {
   const { grupo, modelo } = parada;
   const p = grupo.principal;
+  const enCelular = useEnCelular();
   const porDefinir = !!p.categoria && esCategoriaPorDefinir(p.categoria);
   const hayConteo = modelo ? modelo.contado : true;
   // Sin modelo, lo contado de antes que todavía no es de ninguno: nunca se compara con lo que dijeron. Es el mismo número que mira Enter (`destinoDelEnter`).
@@ -228,7 +236,8 @@ export function PlacaDelModelo({
   const bloqueDeTallas = (titulo = "Tallas y colores", tituloOculto = false) =>
     modelo ? (
       <section ref={bloqueTallas} className="rc-bloque rc-paso-dos" aria-label={titulo}>
-        <div className={tituloOculto ? "sr-only" : "rc-bloque-titulo"}>
+        {/* Oculto, solo en la computadora: en el teléfono el botón toma todo el ancho y el número del paso quedaba sin nombre a su lado (Felipe 2026-12-21). */}
+        <div className={tituloOculto ? "rc-bloque-titulo rc-titulo-celular" : "rc-bloque-titulo"}>
           <span className="rc-paso" data-estado={pasoTallas} aria-hidden>
             {pasoTallas === "hecha" ? <Check className="h-4 w-4" /> : 2}
           </span>
@@ -275,20 +284,43 @@ export function PlacaDelModelo({
   const listaDePasos = pasos && pasos.length > 0 ? pasos : null;
   // Lo que se puede reabrir desde su línea: lo contado y las tallas, mientras no esté todo en el stock. Lo contado no baja de lo que ya entró (el mínimo del Dial).
   const pasoCambiable = (paso: PasoDelModelo) => paso.estado === "hecho" && paso.revisable;
-  // Al pie del paso abierto: la flecha de volver a la izquierda (en el primero no se dibuja, su lugar se guarda) y «Siguiente» a la derecha, como todo paso a paso.
-  const pieDelPaso = navegacion && (navegacion.anterior || navegacion.siguiente) && (
-    <div className="rc-paso-pie">
-      {navegacion.anterior ? <Volver onClick={() => navegacion.anterior && onAnterior?.(navegacion.anterior)} a="Volver al paso anterior" /> : <span aria-hidden />}
-      {navegacion.siguiente && (
-        <button type="button" className={`btn-cayla ${siguienteNegro ? "btn-primario" : "btn-secundario"}`} data-paso-siguiente onClick={() => onSiguiente?.()}>
-          <span className="flex items-center gap-2">
-            Siguiente
-            <ArrowRight aria-hidden className="-my-1 h-4 w-4 shrink-0" />
-          </span>
-        </button>
-      )}
-    </div>
+  // La pista bajo el dial: una sola línea, en su lugar reservado (si apareciera otra, lo de abajo se movería bajo el mouse al primer toque).
+  // Con el número abierto dice cómo dejarlo; cuál se ve lo decide el CSS (`:has(.rc-dial-vivo)`), sin subir el estado del Dial.
+  const pista = (
+    <p className="rc-pista">
+      <span className="rc-pista-reposo">{diferencia != null && diferencia !== 0 && !sinAviso ? "Si no coincide, al cerrar dices por qué." : "Toca el número para escribirlo."}</span>
+      <span className="rc-pista-escribe">Escribe la cantidad y presiona Enter.</span>
+      <span className="rc-pista-escribe-dedo">Escribe la cantidad y toca fuera.</span>
+    </p>
   );
+  // Al pie del paso abierto, en UNA fila (Felipe 2026-12-21: «Siguiente ocupa demasiado espacio, hazlo más minimalista»): la flecha de volver a
+  // la izquierda, en «Cuántas» la pista al medio y «Siguiente», chico, a la derecha. En «Crear la prenda», «Dejar para después» toma el lugar de
+  // «Siguiente». En el primer paso sin pista la flecha no se dibuja y su lugar se guarda.
+  const pieDelPaso = (clave: ClavePaso) => {
+    const conPista = clave === "cuantas";
+    const dejar = clave === "crear" ? onDejarParaDespues : undefined;
+    if (!conPista && !dejar && !(navegacion && (navegacion.anterior || navegacion.siguiente))) return null;
+    return (
+      <div className="rc-paso-pie" data-con-pista={conPista || undefined}>
+        {navegacion?.anterior ? <Volver onClick={() => navegacion.anterior && onAnterior?.(navegacion.anterior)} a="Volver al paso anterior" /> : !conPista && <span aria-hidden />}
+        {conPista && pista}
+        {navegacion?.siguiente ? (
+          <button type="button" className={`btn-cayla btn-chico mov-boton ${siguienteNegro ? "btn-primario" : "btn-secundario"}`} data-paso-siguiente onClick={() => onSiguiente?.()}>
+            <span className="flex items-center gap-1.5">
+              Siguiente
+              <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
+            </span>
+          </button>
+        ) : (
+          dejar && (
+            <button type="button" className="btn-cayla btn-enlace" onClick={dejar}>
+              Dejar para después
+            </button>
+          )
+        )}
+      </div>
+    );
+  };
   const bloqueCuantas = (
         <section className="rc-bloque rc-paso-uno" aria-label="¿Cuántas llegaron?">
           <div className="rc-bloque-titulo">
@@ -312,10 +344,22 @@ export function PlacaDelModelo({
                   </button>
                 )}
                 <div className="rc-suma" role="group" aria-label="Sumar de a varias">
-                  <button type="button" onClick={() => poner(contadas + atajoChico)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      vibrarAlTocar();
+                      poner(contadas + atajoChico);
+                    }}
+                  >
                     +{atajoChico}
                   </button>
-                  <button type="button" onClick={() => poner(contadas + atajoGrande)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      vibrarAlTocar();
+                      poner(contadas + atajoGrande);
+                    }}
+                  >
                     +{atajoGrande}
                   </button>
                 </div>
@@ -349,13 +393,8 @@ export function PlacaDelModelo({
               </div>
             </div>
           </div>
-          {/* La pista bajo el dial: una sola línea, en su lugar reservado (si apareciera otra, lo de abajo se movería bajo el mouse al primer toque).
-              Con el número abierto dice cómo dejarlo; cuál se ve lo decide el CSS (`.rc-paso-uno:has(.rc-dial-vivo)`), sin subir el estado del Dial. */}
-          <p className="rc-pista">
-            <span className="rc-pista-reposo">{diferencia != null && diferencia !== 0 && !sinAviso ? "Si no coincide, al cerrar dices por qué." : "Toca el número para escribirlo."}</span>
-            <span className="rc-pista-escribe">Escribe la cantidad y presiona Enter.</span>
-            <span className="rc-pista-escribe-dedo">Escribe la cantidad y toca fuera.</span>
-          </p>
+          {/* Con pasos, la pista va en el pie del paso, junto a «Siguiente» (`pieDelPaso`). */}
+          {!listaDePasos && pista}
           {enStock > 0 && <p className="rc-pista-stock">Ya entraron {textoPrendas(enStock)} al stock: lo contado no baja de ahí.</p>}
           {error && (
             <div className="rc-placa-error">
@@ -385,6 +424,11 @@ export function PlacaDelModelo({
               <button type="button" className="rc-placa-foto" onClick={() => setVerCompra(true)} aria-label={`Ver lo que anotó Compras de ${nombreDeParada(parada)}`} title="Ver lo que anotó Compras">
                 <MiniaturaPrenda fotoUrl={foto} tamano="2xl" prefijo={p.categoria.prefijo} familia={p.categoria.familia} categoria={p.categoria.nombre} />
               </button>
+            ) : foto ? (
+              // Con foto y sin nada de Compras que mostrar, se toca para verla entera (Felipe 2026-12-21: «verificar que está correcta»).
+              <FotoQueSeAgranda src={foto} nombre={`Foto de ${nombreDeParada(parada)}`} className="rc-placa-foto">
+                <MiniaturaPrenda fotoUrl={foto} tamano="2xl" prefijo={p.categoria.prefijo} familia={p.categoria.familia} categoria={p.categoria.nombre} />
+              </FotoQueSeAgranda>
             ) : (
               <MiniaturaPrenda fotoUrl={foto} tamano="2xl" prefijo={p.categoria.prefijo} familia={p.categoria.familia} categoria={p.categoria.nombre} />
             )}
@@ -455,7 +499,8 @@ export function PlacaDelModelo({
             {llevaCuenta}
           </p>
           <div className="rc-placa-acciones">
-            {modelo && !modelo.productoId && !modelo.anotada && <LapizEditar que={`el nombre de ${modelo.nombre}`} onClick={onEditarNombre} />}
+            {/* «Editar» (Felipe 2026-12-21): el nombre, la descripción, la categoría y la marca de lo agregado al contar. */}
+            {modelo && !modelo.productoId && !modelo.anotada && <LapizEditar que={modelo.nombre} onClick={onEditarNombre} guia="recepcion.editar" />}
             {/* Lo anotado en la compra: su nombre no se toca aquí, pero sí la categoría y la marca si se anotaron mal (un polo que era blusa). */}
             {onCorregirLinea && <LapizEditar que={`la categoría y la marca de ${modelo?.nombre ?? "este modelo"}`} onClick={onCorregirLinea} />}
           </div>
@@ -465,15 +510,15 @@ export function PlacaDelModelo({
         {(onFoto || onFotoCelular || sinFondo) && (
           <div className="rc-placa-foto-acciones">
             {onFoto && (
-              // La cámara del celular se abre directo (`capture`); en la computadora, el selector de archivos. Mismo archivo que «Fotos y colores».
+              // «Añadir foto» (Felipe 2026-12-21): sin `capture`, el celular ofrece la cámara o la galería, y la foto que ya se tomó con la
+              // cámara del teléfono se sube igual. Con `capture` solo dejaba tomar otra. En la computadora, el selector de archivos.
               <label className="btn-cayla btn-secundario btn-chico mov-boton cursor-pointer" data-guia="recepcion.foto">
-                <Camera aria-hidden className="h-4 w-4" />
-                {fotoTomada ? "Cambiar foto" : "Tomar foto"}
+                <ImagePlus aria-hidden className="h-4 w-4" />
+                {fotoTomada ? "Cambiar foto" : "Añadir foto"}
                 <input
                   type="file"
                   aria-label="Foto de la prenda"
                   accept={ACEPTA_FOTO_TOMADA}
-                  capture="environment"
                   className="sr-only"
                   onChange={(e) => {
                     const archivo = e.target.files?.[0];
@@ -483,7 +528,8 @@ export function PlacaDelModelo({
                 />
               </label>
             )}
-            {onFotoCelular && (
+            {/* «Con el celular» es para quien cuenta en la computadora: en el teléfono ya es el celular, y la foto se añade aquí mismo. */}
+            {onFotoCelular && !enCelular && (
               <button type="button" className="btn-cayla btn-secundario btn-chico mov-boton" onClick={onFotoCelular} data-guia="recepcion.foto-celular" title="Tomar la foto con el celular">
                 <QrCode aria-hidden className="h-4 w-4" />
                 Con el celular
@@ -540,7 +586,7 @@ export function PlacaDelModelo({
                 {paso.clave === pasoAbierto ? (
                   <>
                     {paso.clave === "cuantas" ? bloqueCuantas : bloqueDeTallas(paso.clave === "crear" ? "Crear la prenda" : paso.clave === "llevar" ? "Llevar al stock" : "Tallas y colores", paso.clave === "crear" && crearEsElBoton)}
-                    {pieDelPaso}
+                    {pieDelPaso(paso.clave)}
                   </>
                 ) : null}
               </FilaDePaso>

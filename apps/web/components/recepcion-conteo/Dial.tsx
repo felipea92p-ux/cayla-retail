@@ -5,6 +5,7 @@ import { Check, Minus, Plus } from "lucide-react";
 import { leerContadas } from "@/lib/recepcion-conteo-reglas";
 import { cortesDelDial, esPedidoNuevo, estadoDelDial } from "@/lib/recepcion-dial-reglas";
 import { Odometro } from "./Odometro";
+import { vibrarAlTocar } from "@/lib/tacto-cliente";
 
 // El Dial de una categoría (rediseño «B» de Recibir, Felipe 2026-10-29): el aro se llena con lo contado contra lo que dijeron, con un corte
 // por prenda esperada y una perilla que marca hasta dónde se llegó. El aro solo muestra (Felipe pidió quitar el arrastre): el número se toca
@@ -179,6 +180,7 @@ export function Dial({
         type="button"
         onClick={() => {
           setRechazo(null);
+          vibrarAlTocar();
           onPoner(contadas - 1);
         }}
         disabled={contadas <= minimo}
@@ -191,6 +193,7 @@ export function Dial({
         type="button"
         onClick={() => {
           setRechazo(null);
+          vibrarAlTocar();
           onPoner(contadas + 1);
         }}
         aria-label="Una más"

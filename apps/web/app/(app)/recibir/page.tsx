@@ -12,7 +12,6 @@ import { filtrosRecibidasDesdeParams, hayFiltrosRecibidas, resultadoDesdeParam }
 import { getEnviosDeLotes } from "@/lib/envio";
 import { getTrasladosEnCurso, type TrasladoResumen } from "@/lib/traslados";
 import { comprobanteSinMontos, kpisDeLaLista, lineaSinCosto, trasladosHaciaAca } from "@/lib/envio-reglas";
-import { Aviso } from "@/components/ui/Aviso";
 import { AvisoTrasladosEnCamino } from "@/components/AvisoTrasladosEnCamino";
 import { valorPorRecibirDeMiTienda } from "@/lib/reparto-reglas";
 import { RecepcionEnvio } from "@/components/RecepcionEnvio";
@@ -30,7 +29,8 @@ import { LlegoMercaderia } from "@/components/LlegoMercaderia";
 import { TrabajoPorSede } from "@/components/ui/TrabajoPorSede";
 import { claveDeLaRecepcion } from "@/lib/recibir-cambio-de-sede";
 import { RecepcionesRecientes } from "@/components/RecepcionesRecientes";
-import { FunnelX, Receipt } from "lucide-react";
+import { FunnelX, PackageOpen, Receipt, TriangleAlert } from "lucide-react";
+import { BotonVer } from "@/components/ui/BotonDescargar";
 import { Vacio } from "@/components/ui/Vacio";
 import { BotonEnlace } from "@/components/ui/campos";
 import { AccionSinAviso, BotonSinAviso, SinAvisoProvider } from "@/components/recepcion-conteo/SinAvisoContexto";
@@ -315,26 +315,23 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
           {/* Los avisos pasan a la fila (Felipe 2026-11-17, ADR-0676): un envío a medias de ESTA sede ya lo dice en su fila de la tarjeta (cuánto
               entró, y en ámbar si lleva días), y lo que quedó por terminar también es una fila. Aquí queda solo lo que no tiene fila: el envío
               viejo de OTRA sede que `fn_envios_a_medias` le muestra al líder, o los de esta si la lista no se pudo leer. Van juntos (8 px entre
-              ellos) y el grupo es un contenedor: con menos de 640 px de ancho, «Seguir recibiendo» baja debajo del texto (recepcion-conteo.css). */}
+              ellos). */}
+          {/* Sin frase (Felipe 2026-12-21: «se ven horrible y quitan demasiado espacio; algo más simple, que no desvíe la atención»): un botón
+              chico por envío, con su número y la flecha que lleva a seguir recibiéndolo. El ícono en ámbar dice que lleva días. Lo que antes se
+              leía («6 de 12 ya en stock, desde hace 4 días») lo dice el lector de pantalla y, con el mouse, su globo. En el teléfono, una fila que se desliza. */}
           {aMediasSinFila.length > 0 && (
-            <div className="@container/rc-avisos space-y-2">
-              {aMediasSinFila.map((e) => (
-                <Aviso
-                  key={e.id}
-                  tono={diasAMedias(e.desde) >= DIAS_PARA_RESALTAR ? "atencion" : "info"}
-                  chico
-                  // Con la columna angosta, «Seguir recibiendo» baja debajo del texto: a su derecha lo dejaba en cinco renglones.
-                  className="rc-aviso-a-medias"
-                  accion={
-                    <Link href={`/recibir/envio/${e.id}`} className="btn-cayla btn-enlace">
-                      Seguir recibiendo
-                    </Link>
-                  }
-                >
-                  {textoDeEnvioAMedias(e, undefined, persona.ubicacionEtiqueta)}
-                </Aviso>
-              ))}
-            </div>
+            <nav aria-label="Envíos que se siguen recibiendo" className="pildoras-desliza gap-2 sm:flex-wrap">
+              {aMediasSinFila.map((e) => {
+                const texto = textoDeEnvioAMedias(e, undefined, persona.ubicacionEtiqueta);
+                const lleva = diasAMedias(e.desde) >= DIAS_PARA_RESALTAR;
+                return (
+                  <BotonVer key={e.id} href={`/recibir/envio/${e.id}`} chico className="shrink-0" etiqueta={`${texto}. Seguir recibiendo`} title={texto}>
+                    {lleva ? <TriangleAlert aria-hidden className="h-4 w-4 shrink-0 text-ambar-profundo" /> : <PackageOpen aria-hidden className="h-4 w-4 shrink-0" />}
+                    <span className="tabular-nums">{e.numero}</span>
+                  </BotonVer>
+                );
+              })}
+            </nav>
           )}
           <AvisoTrasladosEnCamino traslados={trasladosHaciaAca(trasladosDeLaSede, persona.ubicacionId)} sedeNombre={persona.ubicacionEtiqueta} veTraslados={veModulo(persona, "traslados")} />
           <SinAvisoProvider>

@@ -140,7 +140,8 @@ export function LlegoSinAviso({
         onClose={() => setAbierto(false)}
         bloqueado={abriendo}
       >
-        <div id="sin-aviso-formulario">
+        {/* Sin bajada, el primer control quedaba pegado al título (2026-12-21, en el teléfono): el aire que deja la bajada en otras hojas. */}
+        <div id="sin-aviso-formulario" className="mt-4">
         <form
           noValidate
           onSubmit={(e) => {

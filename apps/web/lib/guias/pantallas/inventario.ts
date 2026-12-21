@@ -2071,7 +2071,15 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       opcional: true,
       requiere: [CONTADOR_A_LA_VISTA],
       titulo: "La foto de una prenda nueva",
-      texto: "«Tomar foto» le pone cara al modelo en la lista, para no confundirlo con otro. Al crear la prenda, la foto ya está puesta y de ella sale su color.",
+      texto: "«Añadir foto» le pone cara al modelo en la lista, para no confundirlo con otro: en el celular se toma o se elige de la galería. Tócala para verla en grande. Al crear la prenda, la foto ya está puesta y de ella sale su color.",
+    },
+    {
+      id: "editar",
+      ancla: "recepcion.editar",
+      opcional: true,
+      requiere: [CONTADOR_A_LA_VISTA],
+      titulo: "Corregir lo que pusiste",
+      texto: "El lápiz cambia el nombre, la descripción, la categoría y la marca de lo que agregaste al contar. Si cambias la categoría o la marca, pasa con lo que ya contaste.",
     },
     {
       id: "foto-celular",
