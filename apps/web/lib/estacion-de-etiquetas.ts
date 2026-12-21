@@ -24,6 +24,18 @@ export function estacionDeEtiquetasActiva(ventana: Ventana, estacion: (typeof VA
   return (ventana === "etiquetas" || brotherPorAyudante) && estacion === "si";
 }
 
+/**
+ * ¿Esta pestaña puede tomar e imprimir una tanda AHORA? Con el ayudante de la Mac, siempre: la hoja viaja por HTTP local y sale aunque la
+ * pestaña esté atrás. En Windows sale con `window.print()`, y Chrome deja en espera la impresión de una pestaña que no se ve (atrás de
+ * otra, o la ventana minimizada) y le congela el JavaScript hasta que alguien la mira: la tanda quedaba «tomada» sin salir, y al volver a
+ * verse salía repetida (Tienda TRU, 2026-12-21, con dos pestañas del ERP abiertas). Ahí solo imprime la pestaña que se ve; lo demás espera
+ * en la cola, y al volver a verse la pestaña revisa en el acto. Sin candado entre pestañas a propósito: una que Chrome congela a mitad de
+ * imprimir lo tendría tomado y frenaría a la que se ve.
+ */
+export function puedeImprimirAhora(porAyudante: boolean, seVe: boolean): boolean {
+  return porAyudante || seVe;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

@@ -121,6 +121,8 @@ imprime sola. El celular dice «N en la cola del almacén» → «N impresas en 
   cuántas tandas faltan). Esa computadora no se suspende.
 - **En una Mac con la Brother:** el ayudante (ADR-0304); no hay que marcar nada.
 - Si el almacén estuvo apagado, al volver imprime lo pedido en las últimas 24 horas, en orden.
+- **En Windows imprime la pestaña del ERP que se ve.** Con la ventana minimizada o el ERP atrás de otra pestaña, lo pedido espera en la cola
+  y sale apenas se vuelve a ver. Mejor una sola pestaña del ERP en esa computadora.
 - Necesita la migración `20261221215000_cola_de_etiquetas.sql` en producción.
 
 ## Cosas a saber

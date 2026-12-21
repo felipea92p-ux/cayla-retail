@@ -263,6 +263,17 @@ SE ROMPE SI:
 4. **El almacén tiene elegida otra sede:** toma solo la cola de su sede activa.
 5. **No hay cómo apagar la estación desde la pantalla:** nace encendida y vive en `cayla-estacion-de-etiquetas`; si hiciera falta
    apagarla en un equipo, se agrega su interruptor (pendiente en el backlog).
+6. **El ERP abierto en dos pestañas del almacén (Windows), una atrás de la otra:** pasó el mismo 2026-12-21 en Tienda TRU. Al abrir el
+   ERP con `?ventana=etiquetas` en una pestaña nueva, la que ya estaba abierta atrás también se encendió como estación (la marca vive en el
+   `localStorage` que comparten). Las dos tomaron una tanda en el mismo segundo: la de adelante la imprimió y la de atrás se quedó con la
+   suya «tomada» sin salir, porque Chrome deja en espera el `window.print()` de una pestaña que no se ve y le congela el JavaScript hasta que
+   alguien la mira (ni su reloj de 30 s corre). **Arreglo:** en Windows solo toma tandas la pestaña que se ve (`puedeImprimirAhora`, en
+   `lib/estacion-de-etiquetas.ts`), y vuelve a preguntarlo justo antes de imprimir. La de atrás no toma nada, y al volver a verse revisa en el
+   acto. Con la ventana minimizada, lo pedido espera en la cola y sale al volver a verla. En la Mac imprime el ayudante por HTTP y no le
+   importa la pestaña. No lleva candado entre pestañas, a propósito: una pestaña congelada a mitad de imprimir lo tendría tomado y frenaría
+   a la que se ve. Verificado en local con dos pestañas, una que simula ser la de atrás con su impresión colgada: con el arreglo, la que se ve
+   imprime todo y la de atrás no toma nada; sin el arreglo (la colgada «a la vista»), una tanda queda tomada sin salir, como en producción.
+   La estación de boletas (`EstacionActiva.tsx`) tiene la misma forma y queda pendiente en el backlog.
 
 **Producción:** `supabase/migrations/20261221215000_cola_de_etiquetas.sql` está **en producción desde el 2026-12-21** (con el OK de
 Felipe, «Pega la migración en prod»; MCP `apply_migration`, registrada como `20261221224525 cola_de_etiquetas`). Antes se verificó en solo
