@@ -973,6 +973,9 @@ export const PRUEBAS = [
   "pruebas:ventas-montos-validos",
   // La cola de impresión (vender en el piso, la boleta sale en la caja): una pedida viva por venta, dos cajas no toman la misma.
   "pruebas:cola-de-impresion",
+  // La cola de etiquetas (el celular pide, la Brother del almacén imprime): un toque es una tanda, aunque lleguen dos a la vez;
+  // lo que no es una lista de prendas con cantidades se rechaza; sin la sede, 42501. Con control. Cada caso: ROLLBACK.
+  "pruebas:cola-de-etiquetas",
 
   // El documento del comprobante (/chaos 2026-10-13, decisión de Felipe): boleta con DNI de 8 dígitos y factura con RUC de 11,
   // en emitir_comprobante y en un disparador de respaldo; una boleta vieja sigue cambiando de estado y emitiendo su nota de

@@ -282,7 +282,7 @@
       "Boton «{guia.frase ?? \"Entra al stock sin imprimir las etiquetas\"}»",
       "Boton «{guia.frase ?? \"Entra al stock y manda sus etiquetas a la impresora\"}»",
       "button «Reintentar»",
-      "BotonImprimir «→() => setPedida(true)»",
+      "BotonImprimir «(sin nombre)»",
       "BotonEnlace «Bajar al piso»",
       "Boton «Seguir contando»",
       "Link «Ajustar antes de imprimir»",
