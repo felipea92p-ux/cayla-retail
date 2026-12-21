@@ -1,7 +1,8 @@
 import { puede, requirePersonaActualV2, veModulo, type PersonaActualV2 } from "@/lib/persona-actual";
 import { tickets, vendidoHasta } from "@/lib/caja-comparativa-reglas";
-import { getCajaAbierta, getTableroCaja, getMovimientosCaja, getHistorialCierres, getPagosDelDia, diaAnterior } from "@/lib/caja";
-import { getContextoTableroCaja } from "@/lib/caja-tablero";
+import { getCajaAbierta, getTableroCaja, getMovimientosCaja, getHistorialCierres, getPagosDelDia, getVentasDeCaja, diaAnterior } from "@/lib/caja";
+import type { VentaDelTurno } from "@/lib/caja-tablero-reglas";
+import { getContextoTableroCaja, leerPosventaDeCaja } from "@/lib/caja-tablero";
 import { getCategoriasGasto, getContextoGastos, getGastosDeCaja, getProveedoresParaGasto } from "@/lib/gastos";
 import { DIAS_FRECUENCIA, ordenarPorFrecuencia } from "@/lib/gasto-rapido-reglas";
 import { diaYHoraLima } from "@/lib/fechas-lima";
@@ -17,7 +18,7 @@ import { tolerar } from "@/lib/resultado";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { BotonHistorialCierres } from "@/components/caja/BotonHistorialCierres";
 import { AbrirCajaPantalla } from "@/components/caja/AbrirCajaPantalla";
-import { CajaAbiertaPanel, type VentaDelDia } from "@/components/CajaAbiertaPanel";
+import { CajaAbiertaPanel } from "@/components/CajaAbiertaPanel";
 
 // Prioridad 1 (2026-09-12): Caja/POS. Sin caja abierta, la única acción
 // posible es abrirla — `registrar_venta` la exige (0008_caja_y_pagos.sql),
@@ -100,12 +101,17 @@ async function CajaConDatos({
   // `fn_puede_registrar_gasto`.
   const gastoDesdeCaja = registraGastos || puedeCerrar;
   const hoy = hoyLima();
-  const [{ resumen, series, esperado }, movimientos, ubicaciones, historial, resVentasHoy, parametros, datosGasto, pagosHoy, pagosAyer, empresasAqui, vendidoPorCaja] = await Promise.all([
+  const [{ resumen, series, esperado }, movimientos, posventa, ubicaciones, historial, resVentasHoy, ventasDeLaCaja, parametros, datosGasto, pagosHoy, pagosAyer, empresasAqui, vendidoPorCaja] = await Promise.all([
     getTableroCaja(caja.id),
     getMovimientosCaja(caja.id),
+    // Cambios y devoluciones de esta caja: van en «Movimientos del turno» (mueven el cajón) y en su tarjeta, con una sola lectura.
+    leerPosventaDeCaja(caja.id),
     getUbicaciones(),
     getHistorialCierres(),
+    // Las de hoy de la sede: de aquí sale lo pendiente con SUNAT, y son el respaldo si la lectura por caja no responde.
     supabase.rpc("fn_ventas_del_dia", { p_ubicacion_id: caja.ubicacionId }),
+    // Las de ESTA caja, también las de antes de la medianoche: las que suma el cuadre (lista, ritmo y aviso de venta nueva).
+    getVentasDeCaja(caja.id),
     // La meta de hoy y el fondo que rigen (ADR-0195 F1): lo normal de la tienda + las campañas. `null` si la base
     // todavía no tiene fn_parametros_caja: se usa la meta de antes y el cierre no pide fondo.
     getParametrosCaja(caja.ubicacionId, hoy),
@@ -137,13 +143,18 @@ async function CajaConDatos({
 
   const { datos: filasVentas, fallo } = tolerar(resVentasHoy, "las ventas de hoy");
   const filas = fallo ? [] : (filasVentas ?? []);
-  const ventasHoy: VentaDelDia[] = filas.map((v) => ({
-    ventaId: v.venta_id,
-    hora: v.hora,
-    vendedor: v.vendedor ?? null,
-    metodosPago: v.metodos_pago ?? null,
-    total: Number(v.total),
-  }));
+  // Si la lectura por caja no respondió, la lista vuelve a lo de antes (las ventas de hoy de la sede) y lo avisa: nunca se cae.
+  const ventasDelTurno: VentaDelTurno[] =
+    ventasDeLaCaja ??
+    filas.map((v) => ({
+      ventaId: v.venta_id,
+      // `fn_ventas_del_dia` solo manda la hora: son de hoy, y Lima va siempre a −05:00.
+      instante: `${hoy}T${v.hora}:00-05:00`,
+      hora: v.hora,
+      vendedor: v.vendedor ?? null,
+      metodosPago: v.metodos_pago ?? null,
+      total: Number(v.total),
+    }));
   // Pendiente antes de cerrar: comprobantes de hoy que todavía no llegaron a SUNAT.
   const comprobantesPorEnviar = filas.filter((v) => ["pendiente", "pendiente_reintento", "rechazado"].includes(String(v.comprobante_estado ?? ""))).length;
 
@@ -153,6 +164,7 @@ async function CajaConDatos({
     hoy,
     movimientos: movimientos.map((m) => ({ id: m.id, hora: diaYHoraLima(m.creadoEn).hora })),
     comprobantesPorEnviar,
+    posventa,
     permisos: {
       apartados: veModulo(persona, "apartados"),
       gastos: gastoDesdeCaja,
@@ -181,8 +193,10 @@ async function CajaConDatos({
       caja={caja}
       resumen={resumen}
       movimientos={movimientos}
+      posventa={posventa}
       series={series}
-      ventasHoy={ventasHoy}
+      ventasDelTurno={ventasDelTurno}
+      ventasSoloDeHoy={ventasDeLaCaja === null}
       metaVentaDiaria={metaVentaDiaria}
       parametros={parametros}
       esperadoCajon={esperado}

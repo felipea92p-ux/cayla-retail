@@ -15,18 +15,29 @@ describe("pasaFiltroFlujo", () => {
   const mixta = { tipo: "venta" as const, metodos: ["efectivo", "qr"], anulada: false };
   const qr = { tipo: "venta" as const, metodos: ["qr"], anulada: false };
   const anulada = { tipo: "venta" as const, metodos: ["efectivo"], anulada: true };
-  const gasto = { tipo: "movimiento" as const };
-  const devolucion = { tipo: "devolucion" as const };
+  const gasto = { tipo: "movimiento" as const, direccion: "egreso" as const, nota: "Gasto · Servicios básicos — Agua" };
+  const retiro = { tipo: "movimiento" as const, direccion: "egreso" as const, nota: "Para el banco" };
+  const sencillo = { tipo: "movimiento" as const, direccion: "ingreso" as const, nota: null };
+  const devolucionEfectivo = { tipo: "devolucion" as const, metodo: "efectivo", monto: 59.9 };
+  const devolucionYape = { tipo: "devolucion" as const, metodo: "yape", monto: 20 };
   const cambioEfectivo = { tipo: "cambio" as const, metodo: "efectivo", diferencia: -10 };
   const cambioQr = { tipo: "cambio" as const, metodo: "qr", diferencia: 10 };
   const cambioParejo = { tipo: "cambio" as const, metodo: null, diferencia: 0 };
-  const todos = [efectivo, mixta, qr, anulada, gasto, devolucion, cambioEfectivo, cambioQr, cambioParejo];
+  const todos = [efectivo, mixta, qr, anulada, gasto, retiro, sencillo, devolucionEfectivo, devolucionYape, cambioEfectivo, cambioQr, cambioParejo];
 
-  it("«Mueve el cajón» trae lo manual y toda venta o cambio con efectivo, como en Caja", () => {
-    expect(todos.filter((e) => pasaFiltroFlujo(e, "cajon"))).toEqual([efectivo, mixta, gasto, devolucion, cambioEfectivo]);
+  it("«Gastos» trae solo los gastos; la salida que no es gasto va en «Salidas», y la entrada en «Entradas»", () => {
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "gasto"))).toEqual([gasto]);
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "salida"))).toEqual([retiro]);
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "entrada"))).toEqual([sencillo]);
   });
-  it("«Ventas» sigue con las ventas y los cambios, y «Todo» no deja nada fuera", () => {
-    expect(todos.filter((e) => pasaFiltroFlujo(e, "ventas"))).toEqual([efectivo, mixta, qr, anulada, cambioEfectivo, cambioQr, cambioParejo]);
+  it("«Ventas» ya no mezcla los cambios: tienen su opción", () => {
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "venta"))).toEqual([efectivo, mixta, qr, anulada]);
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "cambio"))).toEqual([cambioEfectivo, cambioQr, cambioParejo]);
+  });
+  it("«Mueve el cajón» trae lo manual y toda venta, cambio o devolución con efectivo, como en Caja", () => {
+    expect(todos.filter((e) => pasaFiltroFlujo(e, "cajon"))).toEqual([efectivo, mixta, gasto, retiro, sencillo, devolucionEfectivo, cambioEfectivo]);
+  });
+  it("«Todo» no deja nada fuera", () => {
     expect(todos.filter((e) => pasaFiltroFlujo(e, "todo"))).toEqual(todos);
   });
 });

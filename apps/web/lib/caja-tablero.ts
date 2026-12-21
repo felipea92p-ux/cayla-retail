@@ -57,13 +57,15 @@ export async function getContextoTableroCaja(args: {
   movimientos: readonly { id: string; hora: string }[];
   /** Cuántas ventas de hoy tienen el comprobante sin llegar a SUNAT (sale de `fn_ventas_del_dia`, ya leída). */
   comprobantesPorEnviar: number;
+  /** Los cambios y devoluciones de ESTA caja, ya leídos para la lista del turno (`leerPosventaDeCaja`): la tarjeta no los vuelve a pedir. */
+  posventa: readonly PosventaDeCaja[] | null;
   permisos: Permisos;
 }): Promise<ContextoTableroCaja> {
   const { permisos: p } = args;
-  const [apartados, gastos, posventa, devolucionesPorAprobar, traslados] = await Promise.all([
+  const posventa = p.cambios || p.devoluciones ? tarjetaPosventa(args.posventa) : null;
+  const [apartados, gastos, devolucionesPorAprobar, traslados] = await Promise.all([
     p.apartados ? leerApartados(args.ubicacionId, args.hoy) : Promise.resolve(null),
     p.gastos ? leerGastos(args.ubicacionId, args.hoy, args.movimientos) : Promise.resolve(null),
-    p.cambios || p.devoluciones ? leerPosventa(args.cajaId) : Promise.resolve(null),
     p.devoluciones ? getDevolucionesPendientes(args.ubicacionId).then((d) => d.length, () => null) : Promise.resolve(null),
     p.traslados ? getTrasladosPorAtender(args.ubicacionId, p.ajustarInventario) : Promise.resolve(null),
   ]);
@@ -145,44 +147,76 @@ async function leerGastos(ubicacionId: string, hoy: string, movimientos: readonl
   return { lista, total: suma(lista.filter((g) => g.medio === null)), totalApp: suma(lista.filter((g) => g.medio !== null)) };
 }
 
-/** Cambios y devoluciones que pasaron por ESTA caja (`caja_id`, lo fija la base al registrarlos). */
-async function leerPosventa(cajaId: string): Promise<ContextoTableroCaja["posventa"]> {
+/** Un cambio o una devolución que pasó por ESTA caja: lo leen la lista «Movimientos del turno» y la tarjeta de posventa. */
+export type PosventaDeCaja = {
+  id: string;
+  tipo: "cambio" | "devolucion";
+  /** Cuándo se movió la plata: la aprobación de una devolución (ahí la base fija `caja_id`) o el registro del cambio. */
+  en: string;
+  /** La venta de la que salió la prenda: tocar la fila abre esa venta. */
+  ventaId: string | null;
+  /** Lo que le hizo a la caja, con signo: una devolución resta lo reembolsado; un cambio suma o resta su diferencia. */
+  monto: number;
+  /** Con qué se pagó o se devolvió la diferencia; `null` si no hubo plata de por medio. */
+  metodo: string | null;
+  /** Quién aprobó la devolución o registró el cambio. */
+  quien: string | null;
+};
+
+/**
+ * Cambios y devoluciones que pasaron por ESTA caja (`caja_id`, lo fija la base al mover la plata: `aprobar_devolucion`,
+ * `registrar_cambio`). Lo lee quien opera la sede (`cambios_select`, `devoluciones_select`), tenga o no los módulos: la
+ * lista del turno los necesita para no callar lo que salió del cajón. `null` si la base no responde (principio 9: la
+ * Caja no se cae, y la lista avisa que le faltan).
+ */
+export async function leerPosventaDeCaja(cajaId: string): Promise<PosventaDeCaja[] | null> {
   const supabase = await createClient();
   const [cambios, devoluciones] = await Promise.all([
-    supabase.from("cambios").select("id, created_at, diferencia, metodo_pago_diferencia, cantidad").eq("caja_id", cajaId),
-    supabase.from("devoluciones").select("id, created_at, estado, reembolso_monto, reembolso_metodo").eq("caja_id", cajaId).eq("estado", "aprobada"),
+    supabase.from("cambios").select("id, created_at, diferencia, metodo_pago_diferencia, usuario_id, venta_item:venta_items ( venta_id )").eq("caja_id", cajaId),
+    supabase
+      .from("devoluciones")
+      .select("id, created_at, aprobado_en, venta_id, reembolso_monto, reembolso_metodo, aprobado_por")
+      .eq("caja_id", cajaId)
+      .eq("estado", "aprobada"),
   ]);
   if (cambios.error || devoluciones.error) return null;
-  const lista: (PosventaCaja & { en: string })[] = [
+  const filas = [
     ...(cambios.data ?? []).map((c) => {
       const dif = Number(c.diferencia);
-      const efectivo = c.metodo_pago_diferencia === "efectivo" ? dif : 0;
-      return {
-        id: c.id,
-        en: c.created_at,
-        tipo: "cambio" as const,
-        hora: diaYHoraLima(c.created_at).hora,
-        texto: dif === 0 ? "Cambio · sin diferencia de precio" : `Cambio · ${dif > 0 ? "pagó" : "se le devolvió"} S/\u00a0${Math.abs(dif).toFixed(2)}`,
-        efectivo,
-      };
+      return { id: c.id, tipo: "cambio" as const, en: c.created_at, ventaId: c.venta_item?.venta_id ?? null, monto: dif, metodo: dif === 0 ? null : c.metodo_pago_diferencia, idQuien: c.usuario_id };
     }),
     ...(devoluciones.data ?? []).map((d) => {
       const monto = Number(d.reembolso_monto ?? 0);
-      const efectivo = d.reembolso_metodo === "efectivo" ? -monto : 0;
-      return {
-        id: d.id,
-        en: d.created_at,
-        tipo: "devolucion" as const,
-        hora: diaYHoraLima(d.created_at).hora,
-        texto: monto > 0 ? `Devolución · S/\u00a0${monto.toFixed(2)} por ${d.reembolso_metodo ?? "—"}` : "Devolución · sin reembolso",
-        efectivo,
-      };
+      return { id: d.id, tipo: "devolucion" as const, en: d.aprobado_en ?? d.created_at, ventaId: d.venta_id, monto: -monto, metodo: monto === 0 ? null : d.reembolso_metodo, idQuien: d.aprobado_por };
     }),
-  ].sort((a, b) => b.en.localeCompare(a.en));
-  return {
-    lista: lista.map((x) => ({ id: x.id, tipo: x.tipo, hora: x.hora, texto: x.texto, efectivo: x.efectivo })),
-    efectivoDevuelto: Math.round(lista.reduce((s, x) => s + (x.efectivo < 0 ? -x.efectivo : 0), 0) * 100) / 100,
-  };
+  ];
+  const ids = [...new Set(filas.map((f) => f.idQuien).filter((v): v is string => v !== null))];
+  // `personas` vive en Dynamic: PostgREST no la embebe, se resuelve aparte, como en `getMovimientosCaja`. Si los nombres no llegan,
+  // la fila sale igual con «—»: el monto y la hora son lo que importa para cuadrar.
+  const nombres = ids.length ? await supabase.rpc("fn_nombres_personas", { p_ids: ids }) : null;
+  const nombrePorId = new Map((nombres?.data ?? []).map((n) => [n.id, n.nombre]));
+  return filas
+    .map(({ idQuien, ...f }) => ({ ...f, quien: idQuien ? (nombrePorId.get(idQuien) ?? null) : null }))
+    .sort((a, b) => b.en.localeCompare(a.en));
+}
+
+/** La tarjeta «Cambios y devoluciones», armada con lo que ya se leyó para la lista del turno (una sola lectura). */
+function tarjetaPosventa(filas: readonly PosventaDeCaja[] | null): ContextoTableroCaja["posventa"] {
+  if (!filas) return null;
+  const lista = filas.map((x) => {
+    const efectivo = x.metodo === "efectivo" ? x.monto : 0;
+    const soles = `S/ ${Math.abs(x.monto).toFixed(2)}`;
+    const texto =
+      x.tipo === "cambio"
+        ? x.monto === 0
+          ? "Cambio · sin diferencia de precio"
+          : `Cambio · ${x.monto > 0 ? "pagó" : "se le devolvió"} ${soles}`
+        : x.monto !== 0
+          ? `Devolución · ${soles} por ${x.metodo ?? "—"}`
+          : "Devolución · sin reembolso";
+    return { id: x.id, tipo: x.tipo, hora: diaYHoraLima(x.en).hora, texto, efectivo };
+  });
+  return { lista, efectivoDevuelto: Math.round(lista.reduce((s, x) => s + (x.efectivo < 0 ? -x.efectivo : 0), 0) * 100) / 100 };
 }
 
 function plural(n: number, uno: string, varios: string): string {

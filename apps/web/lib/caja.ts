@@ -5,6 +5,7 @@ import { getUbicaciones } from "@/lib/ubicaciones";
 import { inicioDeDiaLima, diaLima, horaDelDiaLima } from "@/lib/panel-serie";
 import { leerPagos, type PagoDelDia } from "@/lib/caja-comparativa-reglas";
 import { limitesDelMes, type FilaResumen } from "@/lib/historial-cierres-reglas";
+import { ventaDelTurno, type VentaDelTurno } from "@/lib/caja-tablero-reglas";
 import type { Mes } from "@/lib/facturacion-reglas";
 
 // Caja/POS V2 (2026-09-12) — ver supabase/migrations/0008_caja_y_pagos.sql.
@@ -519,6 +520,37 @@ export async function getMovimientosCaja(cajaId: string): Promise<MovimientoCaja
   }));
 }
 
+
+/**
+ * Las ventas completadas de ESTA caja, de la más nueva a la más vieja, con sus pagos y sus ítems en una sola consulta (embebidos:
+ * sin `.in("venta_id", [...])` con cada id en la URL). Es el mismo conjunto que suma el cuadre (`fn_calcular_esperado_caja`, por
+ * `caja_id`), así que una caja abierta antes de la medianoche lista también las ventas de ayer, que `fn_ventas_del_dia` no trae.
+ * Lo lee quien opera la sede (`ventas_select`, `venta_pagos_select`, `venta_items_select`: líder, o la sede de la cuenta), lo mismo
+ * que ve `fn_ventas_del_dia`. Usa `ventas_caja_idx`.
+ *
+ * `null` si la base no responde: la pantalla vuelve a las ventas de hoy y lo avisa (principio 9). Si solo fallan los nombres, la
+ * venta sale igual, sin vendedor: el monto y el medio son lo que importa para cuadrar.
+ */
+export async function getVentasDeCaja(cajaId: string): Promise<VentaDelTurno[] | null> {
+  const supabase = await createClient();
+  const { data: filas, error } = await leerTodas(
+    (desde, hasta) =>
+      supabase
+        .from("ventas")
+        .select("id, created_at, asesora_id, usuario_id, venta_pagos ( metodo ), venta_items ( subtotal )")
+        .eq("caja_id", cajaId)
+        .eq("estado", "completada")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(desde, hasta),
+    { enParalelo: 1 },
+  );
+  if (error || !filas) return null;
+  const ids = [...new Set(filas.map((v) => v.asesora_id ?? v.usuario_id).filter((v): v is string => v !== null))];
+  const nombres = ids.length ? await supabase.rpc("fn_nombres_personas", { p_ids: ids }) : null;
+  const nombrePorId = new Map((nombres?.data ?? []).map((n) => [n.id, n.nombre]));
+  return filas.map((f) => ventaDelTurno(f, (id) => nombrePorId.get(id) ?? null));
+}
 
 /**
  * Los pagos de las ventas de una sede en un día de Lima (`fn_comparativa_caja`, ADR-0319), para comparar hoy contra ayer.
