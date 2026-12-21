@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { costoDelGrupo as costoDelGrupoStock, costoDeLoQueYaEntro, filasDeCostoEnStock, leerConteosDelEnvio as leerConteosStock, textoCostoEnStock, unidadesSinIdentificar as sinIdentificarStock } from "./recepcion-conteo-reglas";
-import { sePuedeCambiarCategoria, costoDeCatalogo, costosConCatalogo, DECISION_VACIA } from "./recepcion-conteo-reglas";
+import { sePuedeCambiarCategoria, costoDeCatalogo, costosConCatalogo, DECISION_VACIA, argsMoverModelo, leerMovido } from "./recepcion-conteo-reglas";
 import { filasDeLaFirma, lineaDelAviso, matrizDeLoQueEntro, noCuadroAgrupado, pideFirmaAlCerrar } from "./recepcion-conteo-reglas";
 import type { DiferenciaEnvio, RecibidoEnvio } from "./recepcion-envio-reglas";
 import {
@@ -1758,5 +1758,25 @@ describe("lo que entró, en tabla color × talla (maqueta recibir-cierre-recibo-
   it("sin talla es «Única» y sin color «Sin color»", () => {
     const m = matrizDeLoQueEntro({ combinaciones: [{ varianteId: "v", talla: null, color: null, cantidad: 3 }] });
     expect(m).toEqual({ tallas: ["Única"], filas: [{ color: "Sin color", celdas: { Única: { varianteId: "v", cantidad: 3 } }, total: 3 }] });
+  });
+});
+
+// «Editar» con otra categoría o marca (Felipe 2026-12-21): lo que la pantalla le pide a `mover_modelo_al_contar` y cómo lee su respuesta.
+describe("argsMoverModelo y leerMovido", () => {
+  const conteoBase = { despacho_item_id: null, extra_posicion: 2, contadas: 3, separado: { prendas: [], nuevas: [{ cantidad: 3, descripcion: "Pantalón Rayo" }] }, version: 4 };
+
+  it("una línea de fuera de la guía sale por su posición; una de la guía, por su id", () => {
+    const extra = argsMoverModelo({ despachoId: "d", linea: { linea: null, conteo: { extraPosicion: 2 } as never }, nombre: "Pantalón 1", nombreNuevo: "  Pantalón Rayo ", nota: "  ", categoriaId: "c", marcaId: null });
+    expect(extra).toEqual({ p_despacho_id: "d", p_origen_item_id: null, p_origen_extra: 2, p_nombre: "Pantalón 1", p_nombre_nuevo: "Pantalón Rayo", p_nota: null, p_categoria_id: "c", p_marca_id: null });
+    const guia = argsMoverModelo({ despachoId: "d", linea: { linea: { id: "item-1" } as never, conteo: { extraPosicion: null } as never }, nombre: "x", nombreNuevo: "y", nota: "Con capucha", categoriaId: "c", marcaId: "m" });
+    expect([guia.p_origen_item_id, guia.p_origen_extra, guia.p_nota]).toEqual(["item-1", null, "Con capucha"]);
+  });
+
+  it("lee las dos líneas y si ya estaba; sin una de ellas, no hay respuesta", () => {
+    const r = leerMovido({ origen: { ...conteoBase, contadas: 0, separado: { prendas: [], nuevas: [] }, pisaste: null }, destino: { ...conteoBase, extra_posicion: 5 }, ya_estaba: true });
+    expect(r?.yaEstaba).toBe(true);
+    expect([r?.origen.extraPosicion, r?.origen.contadas, r?.destino.extraPosicion, r?.destino.contadas]).toEqual([2, 0, 5, 3]);
+    expect(leerMovido({ origen: conteoBase })).toBeNull();
+    expect(leerMovido(null)).toBeNull();
   });
 });

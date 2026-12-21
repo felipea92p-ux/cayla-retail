@@ -199,7 +199,13 @@ export function EnviosDeLaSede({
         ancho: "10rem",
         sinNombreEnTarjeta: true,
         guia: "recibir.envios-estado",
-        celda: (f) => <ChipEstado estado={f.estado} />,
+        // En el teléfono la tabla va en tarjetas, sin cabeceras: la guía enciende el estado de la primera (guias:recorrer 2026-12-21). En el
+        // contenido y no en la celda, que en tarjetas no tiene caja (`display: contents`).
+        celda: (f, { indice }) => (
+          <span className="inline-flex" data-guia={indice === 0 ? "recibir.envios-estado-celda" : undefined}>
+            <ChipEstado estado={f.estado} />
+          </span>
+        ),
         dibujarOpcion: (v) => {
           const estado = ESTADOS_DE_ENVIO.find((e) => TEXTO_ESTADO[e] === v);
           return estado ? <ChipEstado estado={estado} /> : v;
@@ -216,8 +222,8 @@ export function EnviosDeLaSede({
         ayuda: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra",
         guia: "recibir.envios-recibido",
         // La barra solo donde se sabe cuántas prendas trae: uno sin aviso que nadie contó, o uno por terminar, lo dice en palabras.
-        celda: (f) => (
-          <span className="mx-auto block w-full max-w-52 whitespace-normal text-center">
+        celda: (f, { indice }) => (
+          <span className="mx-auto block w-full max-w-52 whitespace-normal text-center" data-guia={indice === 0 ? "recibir.envios-recibido-celda" : undefined}>
             {f.unidades ? (
               <BarraApilada
                 alto={8}
@@ -290,7 +296,8 @@ export function EnviosDeLaSede({
         {accionTitulo && <div className={accionCelular ? "@max-[767.98px]:hidden" : undefined}>{accionTitulo}</div>}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label="Qué envíos ver" data-guia="recibir.envios-vista" className="flex flex-wrap gap-2">
+        {/* En el teléfono, una sola fila que se desliza (`pildoras-desliza`, como Cambios y Compras): en dos renglones empujaba la lista hacia abajo. */}
+        <div role="group" aria-label="Qué envíos ver" data-guia="recibir.envios-vista" className="pildoras-desliza gap-2 sm:flex-wrap" suppressHydrationWarning>
           {VISTAS_DE_ENVIOS.map((v) => (
             <button key={v.clave} type="button" className="pildora-cayla" aria-pressed={vista === v.clave} data-guia={v.clave === "terminados" ? "recibir.envios-terminados" : undefined} onClick={() => cambiarVista(v.clave)}>
               {v.texto}

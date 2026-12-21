@@ -273,3 +273,16 @@ export function columnasDeLaTabla(tallas: readonly string[], colores: readonly s
   }
   return listas;
 }
+
+/** Bajo este ancho (en px, el de la hoja y no el de la ventana) la tabla de tallas y colores pasa a una tarjeta por color. */
+const ANCHO_TABLA_EN_TARJETAS = 520;
+
+/**
+ * ¿La tabla de tallas y colores se dibuja en tarjetas? En una hoja angosta (el teléfono: ~330 px de ancho útil) la tabla ponía el nombre del color
+ * en su columna y apenas le quedaba lugar a una talla: con «Negro con blanco combinado» y seis tallas había que desplazarla de lado (Felipe
+ * 2026-12-21). En tarjetas cada color lleva su nombre entero arriba y sus tallas debajo, en dos columnas que se parten solas. `0` (todavía sin
+ * medir) se queda en la tabla.
+ */
+export function tablaEnTarjetas(anchoDeLaHoja: number): boolean {
+  return anchoDeLaHoja > 0 && anchoDeLaHoja < ANCHO_TABLA_EN_TARJETAS;
+}

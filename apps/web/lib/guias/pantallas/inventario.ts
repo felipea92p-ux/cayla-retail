@@ -1667,6 +1667,23 @@ export const GUIA_RECIBIR: Guia = {
       titulo: "Cuánto se recibió",
       texto: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra. La fecha en ámbar avisa que lleva días sin terminar.",
     },
+    // En el teléfono la tabla va en tarjetas y no tiene cabeceras: los dos pasos de arriba encienden la celda de la primera tarjeta.
+    {
+      id: "envios-estado-celular",
+      ancla: "recibir.envios-estado-celda",
+      opcional: true,
+      solo: "celular",
+      titulo: "En qué va cada uno",
+      texto: "«En camino»: nadie lo abrió. «Contando»: se está recibiendo. «Por terminar»: ya se contó y falta separar por color, poner tallas o crear la prenda.",
+    },
+    {
+      id: "envios-recibido-celular",
+      ancla: "recibir.envios-recibido-celda",
+      opcional: true,
+      solo: "celular",
+      titulo: "Cuánto se recibió",
+      texto: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra.",
+    },
     {
       // «Recibir», «Seguir recibiendo» y «Terminar» abren una hoja que guarda o llevan a otra pantalla: se explican sin tocarlos.
       id: "envios-fila",
@@ -2071,7 +2088,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       opcional: true,
       requiere: [CONTADOR_A_LA_VISTA],
       titulo: "La foto de una prenda nueva",
-      texto: "«Tomar foto» le pone cara al modelo en la lista, para no confundirlo con otro. Al crear la prenda, la foto ya está puesta y de ella sale su color.",
+      texto: "«Añadir foto» le pone cara al modelo en la lista, para no confundirlo con otro: en el celular se toma o se elige de la galería. Tócala para verla en grande. Al crear la prenda, la foto ya está puesta y de ella sale su color.",
     },
     {
       id: "foto-celular",
@@ -2088,6 +2105,14 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       requiere: [CONTADOR_A_LA_VISTA],
       titulo: "Quitar el fondo de la foto",
       texto: "Encendido, la IA deja la prenda sin fondo, como en Nuevo producto (tarda unos segundos). Apagado, queda tu foto tal cual. La × de la foto la quita.",
+    },
+    {
+      id: "editar",
+      ancla: "recepcion.editar",
+      opcional: true,
+      requiere: [CONTADOR_A_LA_VISTA],
+      titulo: "Corregir lo que pusiste",
+      texto: "El lápiz cambia el nombre, la descripción, la categoría y la marca de lo que agregaste al contar. Si cambias la categoría o la marca, pasa con lo que ya contaste.",
     },
     {
       id: "numero",
