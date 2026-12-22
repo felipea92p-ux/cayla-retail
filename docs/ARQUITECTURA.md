@@ -305,7 +305,9 @@ flowchart TB
   (`fn_consignantes`, `fn_prendas_consignadas`; si la función no existe, un `Vacio`) → `consignacion/PantallaConsignacion.tsx` (la cabecera con
   el `<Chip>` de la cola en su `pie`; imprime con `HojaEtiquetasPrecio` + `useImpresionBrother`, o con «Imprimir en el almacén» manda las prendas
   a la cola) → `EtiquetarPrendas.tsx` + `CamposPrenda.tsx` (la etiqueta en vivo, `EtiquetaPrecio vistaPrevia`) → `lib/consignacion-acciones.ts`
-  → RPC `etiquetar_prendas_consignadas` (un token por tanda). «En tienda» (`PrendasEnTienda.tsx`): «Reimprimir» y el «⋯» con
+  → RPC `etiquetar_prendas_consignadas` (un token por tanda). Una tanda es de su sede: la pantalla lleva `key={persona.ubicacionId}` y
+  `EtiquetarPrendas` usa `useSalidaSinGuardar` (como Recibir); el precio se lee con `leerMontoPlata` (ADR-0419). El interruptor «Imprimir en el
+  almacén» y el chip de la cola van junto a «Guardar». «En tienda» (`PrendasEnTienda.tsx`): «Reimprimir» y el «⋯» con
   `CorregirPrendaModal.tsx` → `corregir_prenda_consignada` y `AnularPrendaModal.tsx` → `anular_prenda_consignada`. Reglas puras:
   `lib/consignacion-reglas.ts`, `lib/consignacion-guia.ts`, `lib/sugerencias-consignacion.ts`. La cola del almacén (ADR-0670):
   `impresion/colaDelAlmacen.ts` → `pedir_etiquetas_consignacion`; la estación (`impresion/EstacionDeEtiquetasActiva.tsx`) → `tomar_etiquetas`

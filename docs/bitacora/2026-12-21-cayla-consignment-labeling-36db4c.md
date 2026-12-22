@@ -12,5 +12,6 @@ prenda, fuera del catálogo y del stock), la etiqueta con la banda «BHKM» y su
 celular por la cola del almacén, y el cierre (guía, `/focus`, `/sugerir`, `/milimetro`, `/chaos`, `/formidable`, oscuro). 90/90 en la suite.
 Por qué así: lo del dueño no entra al inventario de CAYLA (principio 4) y tiene su propio libro; el correlativo con candado y un token por tanda
 para que dos personas o un reintento nunca repitan un código; la cola manda la lista de prendas y la estación lee el precio al imprimir.
-Pendiente: Felipe pega la migración (parte 1 y parte 2, por separado) y publica; dos hallazgos de `/chaos` esperan su OK; no se cuelga una
-prenda BHKM en el piso hasta el paso 2 (vender).
+Con el OK de Felipe se cerraron los dos hallazgos de `/chaos` (la tanda es de su sede; el precio se lee como todo monto) y los tres cambios
+de `/formidable` (el «listo» y el interruptor junto a «Guardar», la talla que pasa la luz): leyes de 7,5 a 8,0.
+Pendiente: Felipe pega la migración (parte 1 y parte 2, por separado) y publica; no se cuelga una prenda BHKM en el piso hasta el paso 2.

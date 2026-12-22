@@ -70,6 +70,9 @@ SE ROMPE SI:
   banda «BHKM» y el QR con su código; corregir y reimprimir; anular con motivo. Desde una pantalla de 375 px, una tanda de 2 que imprimió una
   estación en otro navegador (la cola quedó «impresa»); el chip ámbar con «Reintentar» con la red cortada.
 - La guía interactiva (11 pasos en escritorio, 12 a 375 px con «Desde el celular»), en claro y en oscuro, ida y vuelta.
-- `/chaos` (semilla 2212): 26 ataques, 24 resistieron, 0 estados imposibles; dos hallazgos de gravedad 2 abiertos (cambiar de sede con una tanda
-  armada y el precio «1,299.50»), en `docs/chaos/README.md`. `/milimetro`: `docs/milimetro/auditorias/2026-12-22-prendas-de-bhkm.md`.
-  `/formidable`: `docs/formidable/recibir-consignacion.md`.
+- `/chaos` (semilla 2212): 26 ataques, 24 resistieron, 0 estados imposibles. Los dos de gravedad 2 se cerraron el mismo día con el OK de Felipe,
+  cada uno con su prueba y repetido con la misma semilla: **una tanda es de su sede** (cambiar de sede con algo armado pregunta «¿Salir sin
+  guardar?» y la pantalla nace vacía en la sede nueva, como Recibir) y **el precio se lee como todo monto del ERP** (`leerMontoPlata`,
+  ADR-0419: «1,299.50» y «1.299,50» son 1299.50). Tablero: `docs/chaos/README.md`. `/milimetro`:
+  `docs/milimetro/auditorias/2026-12-22-prendas-de-bhkm.md`. `/formidable`: `docs/formidable/recibir-consignacion.md` (leyes 8,0 y oficio 8
+  tras sus tres cambios: el «listo» y el interruptor del almacén junto a «Guardar», y la talla que pasa la luz al color).

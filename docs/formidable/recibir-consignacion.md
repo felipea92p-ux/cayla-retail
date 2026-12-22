@@ -28,7 +28,7 @@
 | **Leyes (promedio)** | **7,5** | ley 9 en 6 |
 | **Oficio visual** | **7** | [Medido] a 1440: de 8 comprobaciones, las que fallan son del papel de la etiqueta (letra en mm), del marco y de etiquetas solo para el lector; lo propio: el título «Etiquetar» 3 px corrido del campo · [Observado] la pantalla se mueve al aparecer el interruptor (un clic perdido) · `tacto:medir`: todo en 44 px con el dedo |
 
-## Los 3 cambios de mayor impacto (esperan el OK de Felipe; los tres son de presentación)
+## Los 3 cambios de mayor impacto (los tres de presentación; hechos el mismo día con el OK de Felipe, `1613c955e`)
 
 1. **El «listo» donde se tocó «Guardar».** Antes: con «Imprimir en el almacén», lo único que dice cómo quedó es el chip del pie de la
    cabecera, arriba y fuera de la vista; el aviso «3 etiquetas de BHKM guardadas» dura unos segundos en la esquina. → Después: el mismo
@@ -89,7 +89,24 @@ habría tenido que subir a buscarlo.»
   duplicados, `/chaos` RS-01 y RS-03); sin la cola, el chip ámbar con «Reintentar»; sin el ayudante de la Brother, el diálogo de Chrome con su aviso.
 - **Persona sin contexto:** un agente ciego la terminó a la primera (arriba); con una colaboradora real, sin probar.
 
+## Re-medición tras los cambios (2026-12-22, `1613c955e`)
+Con el OK de Felipe («Arréglalos todos»), los tres cambios y los dos hallazgos de `/chaos` de la lista aparte (1 y 2). La prueba ciega **no se
+repitió**: lo de abajo es [Medido] en el navegador local, a 375 px con «Imprimir en el almacén» prendido de fábrica.
+1. **El «listo» junto a «Guardar»:** al guardar desde el celular, «1 etiqueta en la cola del almacén» sale encima de «Guardar e imprimir», a la
+   vista, con su «Reintentar» si no se pudo mandar; la cabecera conserva el mismo chip, sin el botón. [Medido]
+2. **El interruptor junto al botón que imprime:** ya no aparece arriba; el desplazamiento al cargar (CLS) mide **0** a 375 px, la categoría
+   empieza en y = 316 y el interruptor queda 52 px sobre «Guardar», con su «?» (la pieza `<Ayuda>`: el «?» se dibuja de 14 px y se toca en 44,
+   `tacto:medir`). La guía movió «Desde el celular» junto a «Guardar»: 11 pasos en escritorio y 12 a 375 px en oscuro, ida y vuelta. [Medido]
+3. **La talla pasa la luz al color:** al tocar «S», con el foco todavía en la S, «Sigue» ya está en Color y el pie dice «Sigue: Color». [Medido]
+- De la lista aparte: cambiar de sede con una tanda armada ahora pregunta «¿Salir sin guardar?» y, al confirmar, la pantalla nace vacía en la
+  sede nueva (`5b16bc056`); el precio se lee con `leerMontoPlata`: «1,299.50» y «1.299,50» son S/ 1,299.50, «69.» es 69, «12.500» pide
+  escribirlo de nuevo y «-0.01» dice «mayor que cero» (`7e89a75af`). Los dos con su prueba de regresión y el mismo ataque repetido.
+- Notas nuevas: ley 2 de 8 a 9 (el interruptor ya no compite arriba), ley 6 de 7 a 8 (el «?» del almacén), ley 9 de 6 a 8 (el «listo» a la
+  vista, nada se mueve al cargar, los dos hallazgos de `/chaos` cerrados); oficio de 7 a 8 (CLS 0). La ley 1 sigue en 7 hasta repetir la ciega
+  o probar con una colaboradora real. Capturas antes y después a 375 px, en local: `.chaos/formidable/consignacion-375-*.jpg`.
+
 ## Historial
 | Fecha | SHA | Leyes | Oficio | Cambios cerrados |
 |---|---|---|---|---|
 | 2026-12-22 | `5bb92faca` | 7,5 | 7 | — (primera medición) |
+| 2026-12-22 | `1613c955e` | 8,0 | 8 | los 3 cambios, más los 2 de `/chaos` (ciega sin repetir) |
