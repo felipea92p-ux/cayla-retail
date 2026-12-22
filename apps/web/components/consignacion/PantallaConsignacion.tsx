@@ -7,6 +7,8 @@ import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from 
 import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/useImpresionBrother";
 import { EtiquetarPrendas } from "@/components/consignacion/EtiquetarPrendas";
 import { PrendasEnTienda } from "@/components/consignacion/PrendasEnTienda";
+import { CorregirPrendaModal } from "@/components/consignacion/CorregirPrendaModal";
+import { AnularPrendaModal } from "@/components/consignacion/AnularPrendaModal";
 import { etiquetaDeConsignada, textoDeEnviadas, type Consignante, type PrendaConsignada } from "@/lib/consignacion-reglas";
 import type { EtiquetaPrecio as DatosEtiqueta } from "@/lib/etiqueta-precio-reglas";
 import type { ListasPrendaLibre } from "@/lib/prenda-sin-registrar-reglas";
@@ -24,6 +26,7 @@ export function PantallaConsignacion({
   enTienda,
   hoy,
   impreso,
+  esLider,
 }: {
   ubicacionId: string;
   sede: string;
@@ -33,11 +36,15 @@ export function PantallaConsignacion({
   hoy: string;
   /** La fecha que dice el papel («Impreso 21.12.26»). */
   impreso: string;
+  esLider: boolean;
 }) {
   const [hoja, setHoja] = useState<DatosEtiqueta[]>([]);
   const [pedida, setPedida] = useState(false);
   const [noSalieron, setNoSalieron] = useState(false);
   const enVuelo = useRef(false);
+  // La prenda de la hoja abierta: «Corregir» o «Anular etiqueta», desde el «⋯» de su fila.
+  const [corrigiendo, setCorrigiendo] = useState<PrendaConsignada | null>(null);
+  const [anulando, setAnulando] = useState<PrendaConsignada | null>(null);
   const { montado, sabeComoImprimir, avisoMac, instalar, imprimirYSaber } = useImpresionBrother({
     idHoja: ID_HOJA_ETIQUETAS,
     total: hoja.length,
@@ -104,7 +111,29 @@ export function PantallaConsignacion({
         imprimiendo={pedida}
         onGuardadas={imprimir}
       />
-      <PrendasEnTienda prendas={enTienda} hoy={hoy} sigla={consignante.sigla} imprimiendo={pedida} onReimprimir={(p) => imprimir([p])} />
+      <PrendasEnTienda
+        prendas={enTienda}
+        hoy={hoy}
+        sigla={consignante.sigla}
+        imprimiendo={pedida}
+        esLider={esLider}
+        onReimprimir={(p) => imprimir([p])}
+        onCorregir={setCorrigiendo}
+        onAnular={setAnulando}
+      />
+      {corrigiendo && (
+        <CorregirPrendaModal
+          prenda={corrigiendo}
+          ubicacionId={ubicacionId}
+          sede={sede}
+          listas={listas}
+          enTienda={enTienda}
+          onCerrar={() => setCorrigiendo(null)}
+          // Lo corregido sale en una etiqueta nueva, con el mismo código: la de antes deja de valer.
+          onCorregida={(p) => imprimir([p])}
+        />
+      )}
+      {anulando && <AnularPrendaModal prenda={anulando} ubicacionId={ubicacionId} sede={sede} onCerrar={() => setAnulando(null)} />}
       {montado && <HojaEtiquetasPrecio hoja={hoja} impreso={impreso} modo={modoDeEtiquetasGuardado()} />}
     </div>
   );

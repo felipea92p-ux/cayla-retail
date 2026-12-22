@@ -64,6 +64,7 @@ export default async function ConsignacionPage() {
         enTienda={enTienda}
         hoy={hoy}
         impreso={fechaEtiqueta(hoy)}
+        esLider={persona.rol === "lider"}
       />
     </div>
   );

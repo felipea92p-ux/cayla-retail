@@ -23,6 +23,13 @@
 --     (ADR-0161). Devuelve las prendas de la tanda, con lo que dice su etiqueta.
 --   · `fn_prendas_consignadas(sede, tanda)`: las prendas en tienda de una sede (o las de una tanda), con lo que dice su etiqueta.
 --     `fn_consignantes()`: los dueños activos. Sin permiso devuelven una lista vacía (como `movimientos_select`).
+--   · `corregir_prenda_consignada(prenda, categoría, talla, color, precio)`: arregla lo que se etiquetó mal mientras la prenda está en
+--     tienda (la pantalla reimprime su etiqueta); lo de antes y lo de después quedan en la historia. Sin cambios, no deja nada.
+--   · `anular_prenda_consignada(prenda, motivo)`: una etiqueta hecha por error (una de más, una prenda que no era). El mismo día la anula
+--     quien etiqueta; después, solo el líder (Felipe, 2026-12-21: una etiqueta de más que nadie anula se ve después como una prenda que
+--     falta, y una que falta CAYLA se la paga al dueño). La prenda queda `anulada` con su motivo; su código no se vuelve a usar.
+--   · `fn_validar_prenda_consignada`: lo que una prenda tiene que cumplir (categoría y color activos, una talla de su categoría, el
+--     precio), una sola regla para etiquetar y para corregir.
 --   Permisos: quien opera la sede (`fn_puede_operar_ubicacion`) y ve Recibir mercadería (`fn_ve_modulo('recibir')`), o el líder. Solo en una
 --   tienda (`ubicaciones.tipo = 'tienda'`): el Taller no vende. Las tablas tienen RLS encendido y SIN políticas: solo las tocan estas
 --   funciones `security definer` (ADR-0195).
@@ -31,6 +38,8 @@
 -- las llaves foráneas solo toman un candado corto sobre las tablas a las que apuntan). Idempotente: se puede pegar dos veces. `lock_timeout`
 -- de 3 s. Prueba: `pnpm pruebas:consignacion`. Va antes que la web de `/recibir/consignacion`.
 -- Para deshacer (solo mientras no haya prendas guardadas): `drop function retail.etiquetar_prendas_consignadas(uuid, uuid, jsonb, uuid),
+-- retail.corregir_prenda_consignada(uuid, uuid, uuid, text, numeric), retail.anular_prenda_consignada(uuid, text),
+-- retail.fn_validar_prenda_consignada(uuid, uuid, text, numeric),
 -- retail.fn_prendas_consignadas(uuid, uuid), retail.fn_consignantes(); drop table retail.prendas_consignadas_historia,
 -- retail.prendas_consignadas, retail.consignantes; drop function retail.fn_prendas_consignadas_historia_solo_agregar(),
 -- retail.fn_prendas_consignadas_no_se_borran();`
@@ -243,6 +252,49 @@ revoke all on function retail.fn_prendas_consignadas(uuid, uuid) from public, an
 grant execute on function retail.fn_prendas_consignadas(uuid, uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------------------------------------
+-- Lo que una prenda tiene que cumplir: una sola regla para etiquetar y para corregir
+create or replace function retail.fn_validar_prenda_consignada(p_categoria_id uuid, p_talla_id uuid, p_color_codigo text, p_precio numeric)
+returns void
+language plpgsql
+stable
+set search_path = retail, public, extensions
+as $$
+declare
+  v_talla_valor text;
+begin
+  if p_categoria_id is null or p_talla_id is null or p_color_codigo is null then
+    raise exception 'A una prenda le falta la categoría, la talla o el color.' using errcode = '22023', hint = 'prenda_incompleta';
+  end if;
+  if p_precio is null or p_precio <= 0 or p_precio > 99999.99 or p_precio <> round(p_precio, 2) then
+    raise exception 'El precio va de S/ 0.01 a S/ 99,999.99, con dos decimales como mucho.' using errcode = '22023', hint = 'precio_fuera_de_rango';
+  end if;
+  if not exists (select 1 from retail.categorias cat where cat.id = p_categoria_id and cat.activo) then
+    raise exception 'Una categoría de la tanda no existe o está desactivada.' using errcode = 'P0002', hint = 'categoria_no_existe';
+  end if;
+  select t.valor into v_talla_valor from retail.tallas t where t.id = p_talla_id and t.activo and t.estado = 'aprobado';
+  if v_talla_valor is null then
+    raise exception 'Una talla de la tanda no existe o no está aprobada.' using errcode = 'P0002', hint = 'talla_no_existe';
+  end if;
+  -- La talla es una de las de su categoría (`categoria_tallas`); una categoría sin tallas configuradas solo lleva «Única», la misma regla
+  -- de la prenda sin registrar (ADR-0179, act. 2026-10-01): nunca una talla ajena a la categoría.
+  if exists (select 1 from retail.categoria_tallas ct where ct.categoria_id = p_categoria_id) then
+    if not exists (select 1 from retail.categoria_tallas ct where ct.categoria_id = p_categoria_id and ct.talla_id = p_talla_id) then
+      raise exception 'La talla % no es de esa categoría.', v_talla_valor using errcode = '22023', hint = 'talla_ajena';
+    end if;
+  elsif v_talla_valor <> 'Única' then
+    raise exception 'Esa categoría no tiene tallas: va con talla única.' using errcode = '22023', hint = 'talla_ajena';
+  end if;
+  if not exists (select 1 from retail.colores col where col.codigo = p_color_codigo and col.activo) then
+    raise exception 'Un color de la tanda no existe o está desactivado.' using errcode = 'P0002', hint = 'color_no_existe';
+  end if;
+end
+$$;
+
+comment on function retail.fn_validar_prenda_consignada(uuid, uuid, text, numeric) is
+  'ADR-0751: lo que una prenda en consignación tiene que cumplir (categoría y color activos, una talla de su categoría, precio de S/ 0.01 a S/ 99,999.99). Uso interno: la llaman etiquetar y corregir.';
+revoke all on function retail.fn_validar_prenda_consignada(uuid, uuid, text, numeric) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------------------
 -- Guardar una tanda
 create or replace function retail.etiquetar_prendas_consignadas(
   p_ubicacion_id uuid,
@@ -264,7 +316,6 @@ declare
   v_texto text;
   v_categoria uuid;
   v_talla uuid;
-  v_talla_valor text;
   v_color text;
   v_precio numeric;
   v_cuantas integer;
@@ -330,17 +381,10 @@ begin
       raise exception 'Una prenda de la tanda no viene bien armada.' using errcode = '22023', hint = 'prenda_invalida';
     end;
     v_color := v_item ->> 'color_codigo';
-    if v_categoria is null or v_talla is null or v_color is null then
-      raise exception 'A una prenda le falta la categoría, la talla o el color.' using errcode = '22023', hint = 'prenda_incompleta';
-    end if;
-
     if jsonb_typeof(v_item -> 'precio') <> 'number' then
       raise exception 'El precio de una prenda no es un número.' using errcode = '22023', hint = 'precio_invalido';
     end if;
     v_precio := (v_item ->> 'precio')::numeric;
-    if v_precio <= 0 or v_precio > 99999.99 or v_precio <> round(v_precio, 2) then
-      raise exception 'El precio va de S/ 0.01 a S/ 99,999.99, con dos decimales como mucho.' using errcode = '22023', hint = 'precio_fuera_de_rango';
-    end if;
 
     v_texto := v_item ->> 'cantidad';
     if jsonb_typeof(v_item -> 'cantidad') <> 'number' or v_texto !~ '^[0-9]+$' then
@@ -351,25 +395,7 @@ begin
       raise exception 'Cada prenda lleva de 1 a 200 etiquetas.' using errcode = '22023', hint = 'cantidad_fuera_de_rango';
     end if;
 
-    if not exists (select 1 from retail.categorias cat where cat.id = v_categoria and cat.activo) then
-      raise exception 'Una categoría de la tanda no existe o está desactivada.' using errcode = 'P0002', hint = 'categoria_no_existe';
-    end if;
-    select t.valor into v_talla_valor from retail.tallas t where t.id = v_talla and t.activo and t.estado = 'aprobado';
-    if v_talla_valor is null then
-      raise exception 'Una talla de la tanda no existe o no está aprobada.' using errcode = 'P0002', hint = 'talla_no_existe';
-    end if;
-    -- La talla es una de las de su categoría (`categoria_tallas`); una categoría sin tallas configuradas solo lleva «Única», la misma regla
-    -- de la prenda sin registrar (ADR-0179, act. 2026-10-01): nunca una talla ajena a la categoría.
-    if exists (select 1 from retail.categoria_tallas ct where ct.categoria_id = v_categoria) then
-      if not exists (select 1 from retail.categoria_tallas ct where ct.categoria_id = v_categoria and ct.talla_id = v_talla) then
-        raise exception 'La talla % no es de esa categoría.', v_talla_valor using errcode = '22023', hint = 'talla_ajena';
-      end if;
-    elsif v_talla_valor <> 'Única' then
-      raise exception 'Esa categoría no tiene tallas: va con talla única.' using errcode = '22023', hint = 'talla_ajena';
-    end if;
-    if not exists (select 1 from retail.colores col where col.codigo = v_color and col.activo) then
-      raise exception 'Un color de la tanda no existe o está desactivado.' using errcode = 'P0002', hint = 'color_no_existe';
-    end if;
+    perform retail.fn_validar_prenda_consignada(v_categoria, v_talla, v_color, v_precio);
 
     v_total := v_total + v_cuantas;
   end loop;
@@ -416,5 +442,137 @@ comment on function retail.etiquetar_prendas_consignadas(uuid, uuid, jsonb, uuid
   'ADR-0751: guarda una tanda de prendas en consignación (cada unidad, una fila con su código correlativo del dueño). El mismo token devuelve la misma tanda. Firma con fn_actor_persona_id(true).';
 revoke all on function retail.etiquetar_prendas_consignadas(uuid, uuid, jsonb, uuid) from public, anon;
 grant execute on function retail.etiquetar_prendas_consignadas(uuid, uuid, jsonb, uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- Corregir lo que se etiquetó mal (la prenda sigue en tienda)
+create or replace function retail.corregir_prenda_consignada(
+  p_prenda_id uuid,
+  p_categoria_id uuid,
+  p_talla_id uuid,
+  p_color_codigo text,
+  p_precio numeric
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = retail, public, extensions
+as $$
+declare
+  v_actor uuid;
+  v_sede uuid;
+  v_tanda uuid;
+  v_estado text;
+  v_antes jsonb;
+  v_despues jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'Hace falta una sesión para corregir.' using errcode = '42501', hint = 'sin_sesion';
+  end if;
+  -- La prenda, bloqueada: dos correcciones a la vez se turnan, y una anulación no se cruza con una corrección.
+  select pc.ubicacion_id, pc.tanda_id, pc.estado,
+         jsonb_build_object('categoria_id', pc.categoria_id, 'talla_id', pc.talla_id, 'color_codigo', pc.color_codigo, 'precio', pc.precio)
+    into v_sede, v_tanda, v_estado, v_antes
+    from retail.prendas_consignadas pc
+   where pc.id = p_prenda_id
+     for update;
+  if v_sede is null then
+    raise exception 'Esa prenda no existe.' using errcode = 'P0002', hint = 'prenda_no_existe';
+  end if;
+  if not retail.fn_puede_operar_ubicacion(v_sede) then
+    raise exception 'No operas en la sede de esa prenda.' using errcode = '42501', hint = 'sede_ajena';
+  end if;
+  if not (coalesce(retail.fn_es_lider(), false) or retail.fn_ve_modulo('recibir')) then
+    raise exception 'Corregir prendas en consignación es de quien usa Recibir mercadería.' using errcode = '42501', hint = 'sin_modulo';
+  end if;
+  if v_estado <> 'en_tienda' then
+    raise exception 'Esa prenda ya no está en la tienda: no se corrige.' using errcode = 'P0001', hint = 'no_en_tienda';
+  end if;
+  v_actor := retail.fn_actor_persona_id(true);
+  if v_actor is null then
+    raise exception 'Di quién corrige.' using errcode = 'P0001', hint = 'sin_responsable';
+  end if;
+  perform retail.fn_validar_prenda_consignada(p_categoria_id, p_talla_id, p_color_codigo, p_precio);
+
+  v_despues := jsonb_build_object('categoria_id', p_categoria_id, 'talla_id', p_talla_id, 'color_codigo', p_color_codigo, 'precio', round(p_precio, 2));
+  -- Sin cambios no hay nada que anotar (un «Guardar» de más no llena la historia).
+  if v_despues is distinct from v_antes then
+    update retail.prendas_consignadas pc
+       set categoria_id = p_categoria_id, talla_id = p_talla_id, color_codigo = p_color_codigo, precio = round(p_precio, 2)
+     where pc.id = p_prenda_id;
+    insert into retail.prendas_consignadas_historia (prenda_id, evento, persona_id, detalle)
+    values (p_prenda_id, 'corregida', v_actor, jsonb_build_object('antes', v_antes, 'despues', v_despues));
+  end if;
+
+  return (select to_jsonb(t) from retail.fn_prendas_consignadas(v_sede, v_tanda) t where t.id = p_prenda_id);
+end
+$$;
+
+comment on function retail.corregir_prenda_consignada(uuid, uuid, uuid, text, numeric) is
+  'ADR-0751: corrige categoría, talla, color o precio de una prenda en consignación que sigue en tienda; lo de antes y lo de después van a su historia. Firma con fn_actor_persona_id(true).';
+revoke all on function retail.corregir_prenda_consignada(uuid, uuid, uuid, text, numeric) from public, anon;
+grant execute on function retail.corregir_prenda_consignada(uuid, uuid, uuid, text, numeric) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- Anular una etiqueta hecha por error
+create or replace function retail.anular_prenda_consignada(p_prenda_id uuid, p_motivo text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = retail, public, extensions
+as $$
+declare
+  v_actor uuid;
+  v_motivo text := nullif(btrim(p_motivo), '');
+  v_sede uuid;
+  v_tanda uuid;
+  v_estado text;
+  v_etiquetada timestamptz;
+begin
+  if auth.uid() is null then
+    raise exception 'Hace falta una sesión para anular.' using errcode = '42501', hint = 'sin_sesion';
+  end if;
+  if v_motivo is null then
+    raise exception 'Di por qué se anula la etiqueta.' using errcode = '22023', hint = 'motivo_requerido';
+  end if;
+  if char_length(v_motivo) > 200 then
+    raise exception 'El motivo va en 200 letras como mucho.' using errcode = '22023', hint = 'motivo_largo';
+  end if;
+  select pc.ubicacion_id, pc.tanda_id, pc.estado, pc.etiquetada_en into v_sede, v_tanda, v_estado, v_etiquetada
+    from retail.prendas_consignadas pc
+   where pc.id = p_prenda_id
+     for update;
+  if v_sede is null then
+    raise exception 'Esa prenda no existe.' using errcode = 'P0002', hint = 'prenda_no_existe';
+  end if;
+  if not retail.fn_puede_operar_ubicacion(v_sede) then
+    raise exception 'No operas en la sede de esa prenda.' using errcode = '42501', hint = 'sede_ajena';
+  end if;
+  if not (coalesce(retail.fn_es_lider(), false) or retail.fn_ve_modulo('recibir')) then
+    raise exception 'Anular prendas en consignación es de quien usa Recibir mercadería.' using errcode = '42501', hint = 'sin_modulo';
+  end if;
+  if v_estado <> 'en_tienda' then
+    raise exception 'Esa prenda ya no está en la tienda: no se anula.' using errcode = 'P0001', hint = 'no_en_tienda';
+  end if;
+  -- El mismo día la anula quien etiqueta; después, solo el líder (Felipe, 2026-12-21).
+  if (v_etiquetada at time zone 'America/Lima')::date <> retail.fn_hoy_lima() and not coalesce(retail.fn_es_lider(), false) then
+    raise exception 'Una etiqueta de otro día la anula un líder.' using errcode = '42501', hint = 'anular_solo_lider';
+  end if;
+  v_actor := retail.fn_actor_persona_id(true);
+  if v_actor is null then
+    raise exception 'Di quién anula.' using errcode = 'P0001', hint = 'sin_responsable';
+  end if;
+
+  update retail.prendas_consignadas pc set estado = 'anulada' where pc.id = p_prenda_id;
+  insert into retail.prendas_consignadas_historia (prenda_id, evento, persona_id, detalle)
+  values (p_prenda_id, 'anulada', v_actor, jsonb_build_object('motivo', v_motivo));
+
+  return (select to_jsonb(t) from retail.fn_prendas_consignadas(v_sede, v_tanda) t where t.id = p_prenda_id);
+end
+$$;
+
+comment on function retail.anular_prenda_consignada(uuid, text) is
+  'ADR-0751: anula la etiqueta de una prenda en consignación hecha por error (en tienda, con su motivo). El mismo día, quien etiqueta; después, solo el líder. El código no se vuelve a usar.';
+revoke all on function retail.anular_prenda_consignada(uuid, text) from public, anon;
+grant execute on function retail.anular_prenda_consignada(uuid, text) to authenticated;
 
 reset lock_timeout;

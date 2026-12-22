@@ -5,12 +5,18 @@ import {
   cambiarCantidad,
   claveDeLaTanda,
   desdeCuando,
+  hayCambios,
+  MAX_MOTIVO_ANULAR,
+  motivoDeAnular,
+  motivoParaNoAnular,
+  prendaEnFormaDe,
   etiquetaDeConsignada,
   etiquetaEnVivo,
   textoDeEnviadas,
   etiquetasDeLaTanda,
   fraseDelErrorAlEtiquetar,
   frenoDeLaTanda,
+  fraseDelErrorAlCambiar,
   MAX_ETIQUETAS,
   MAX_LINEAS,
   MAX_POR_LINEA,
@@ -179,4 +185,39 @@ describe("el papel de una prenda en consignación", () => {
     expect(e.precio).toBe(0);
     expect(etiquetaEnVivo({ sigla: "BHKM", categoria: "Polos", talla: "S", color: "Blanco", colorHex: "#fff", precio: 39.9 }).prenda).toBe("Polos");
   });
+});
+
+describe("corregir y anular", () => {
+  const guardada = { categoriaId: "blusas", tallaId: "m", colorCodigo: "NEG", precio: 59.9 };
+  it("Corregir arranca con lo que la prenda tiene, el precio con dos decimales", () =>
+    expect(prendaEnFormaDe(guardada)).toEqual({ categoriaId: "blusas", tallaId: "m", colorCodigo: "NEG", precio: "59.90" }));
+  it("sin tocar nada no hay cambios; con otro precio, otra talla u otro color, sí", () => {
+    expect(hayCambios(guardada, prendaEnFormaDe(guardada))).toBe(false);
+    expect(hayCambios(guardada, { ...prendaEnFormaDe(guardada), precio: "59.9" })).toBe(false);
+    expect(hayCambios(guardada, { ...prendaEnFormaDe(guardada), precio: "79.90" })).toBe(true);
+    expect(hayCambios(guardada, { ...prendaEnFormaDe(guardada), tallaId: "s" })).toBe(true);
+    expect(hayCambios(guardada, { ...prendaEnFormaDe(guardada), colorCodigo: "BLA" })).toBe(true);
+  });
+  it("el motivo es el elegido, o lo escrito con «Otro»", () => {
+    expect(motivoDeAnular("Etiqueta de más", "lo que sea")).toBe("Etiqueta de más");
+    expect(motivoDeAnular("Otro", "  se manchó  ")).toBe("se manchó");
+    expect(motivoDeAnular("Otro", "   ")).toBe("");
+    expect(motivoDeAnular(null, "algo")).toBe("");
+    expect(MAX_MOTIVO_ANULAR).toBe(200);
+  });
+  it("el mismo día (en Lima) anula cualquiera; de otro día, solo el líder", () => {
+    const hoy = "2026-12-21";
+    expect(motivoParaNoAnular("2026-12-22T02:00:00Z", hoy, false)).toBeNull(); // 21:00 del 21 en Lima
+    expect(motivoParaNoAnular("2026-12-20T15:00:00Z", hoy, false)).toMatch(/líder/);
+    expect(motivoParaNoAnular("2026-12-20T15:00:00Z", hoy, true)).toBeNull();
+  });
+});
+
+describe("si corregir o anular no se guardó", () => {
+  it("sin respuesta, pide mirar antes de repetir", () =>
+    expect(fraseDelErrorAlCambiar({ message: "TypeError: Failed to fetch" }, "anular")).toMatch(/Mira en «En tienda» si ya se pudo anular/));
+  it("la negativa de la base, con su frase", () =>
+    expect(fraseDelErrorAlCambiar({ message: "Una etiqueta de otro día la anula un líder.", code: "42501", hint: "anular_solo_lider" }, "anular")).toBe(
+      "Una etiqueta de otro día la anula un líder.",
+    ));
 });

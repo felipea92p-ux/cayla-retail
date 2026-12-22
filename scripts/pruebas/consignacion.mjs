@@ -12,6 +12,10 @@
  *   · Permisos: sin sesión, sin operar la sede, sin Recibir mercadería o en el Taller, no se etiqueta; la lectura sin permiso sale vacía.
  *   · Candados: una prenda no se borra; la historia no se edita ni se borra; la tabla no acepta una vendida sin su línea, un código mal
  *     escrito ni un precio en cero.
+ *   · Corregir: cambia lo que se etiquetó mal y deja antes y después en la historia, firmado; sin cambios no deja nada; con las mismas
+ *     reglas que etiquetar (talla de su categoría, precio en rango); solo en tienda, en la sede propia y con Recibir.
+ *   · Anular: con su motivo, la prenda deja de estar en tienda y su historia lo dice; el mismo día, quien etiqueta; de otro día, solo el
+ *     líder; una anulada no se corrige ni se anula otra vez.
  *   · DOS TANDAS A LA VEZ (dos sesiones de Postgres de verdad): códigos sin repetir y sin huecos. EL MISMO TOQUE A LA VEZ: una sola tanda,
  *     y las dos sesiones reciben los mismos códigos.
  * CONTROL: sin el `for update` del dueño, dos tandas a la vez chocan (una cae por el número repetido): la prueba de «a la vez» muerde.
@@ -277,6 +281,106 @@ for (const [nombre, valores, candado] of [
   const r = caso(`insert into retail.prendas_consignadas (consignante_id, codigo, numero, precio, estado, ubicacion_id, categoria_id, talla_id, color_codigo, tanda_id, etiquetada_por)
 values (:'bhkm', ${valores}, :'lima', :'cat', :'t1', :'color', gen_random_uuid(), :'yo');`);
   esperar(`la tabla no acepta ${nombre}`, !r.ok && candado.test(r.error), r.error ?? r.salida);
+}
+
+// --- Corregir -------------------------------------------------------------------------------------------------------------------
+/** Etiqueta una prenda (59.90, talla t1) y la deja en `:'x'` (su id), dentro del mismo caso. */
+const conUna = (cuerpo, sede = ":'lima'") => caso(`select ((${etiquetar(tanda(linea()), randomUUID(), sede)}) -> 0 ->> 'id') as x \\gset\n${cuerpo}`);
+const corregir = ({ talla = ":'t2'", precio = "79.9", cat = ":'cat'", color = ":'color'" } = {}) =>
+  `retail.corregir_prenda_consignada(:'x', ${cat}, ${talla}, ${color}, ${precio})`;
+{
+  const r = conUna(`select ${corregir()} as y \\gset
+select concat_ws('|',
+  (select precio from retail.prendas_consignadas where id = :'x'),
+  (select talla_id = :'t2' from retail.prendas_consignadas where id = :'x'),
+  (select count(*) from retail.prendas_consignadas_historia where prenda_id = :'x' and evento = 'corregida' and persona_id = :'yo'),
+  (select (detalle -> 'antes' ->> 'precio')::numeric = 59.9 and (detalle -> 'despues' ->> 'precio')::numeric = 79.9
+     from retail.prendas_consignadas_historia where prenda_id = :'x' and evento = 'corregida'),
+  (:'y'::jsonb ->> 'precio')::numeric = 79.9 and (:'y'::jsonb ->> 'codigo') = (select codigo from retail.prendas_consignadas where id = :'x'));`);
+  const [precio, talla, historia, antesDespues, devuelve] = ultima(r).split("|");
+  esperar("corregir cambia la talla y el precio de la prenda", r.ok && precio === "79.90" && talla === "t", r.error ?? r.salida);
+  esperar("la corrección queda en la historia con lo de antes y lo de después, firmada", r.ok && historia === "1" && antesDespues === "t", r.error ?? r.salida);
+  esperar("corregir devuelve la prenda con su código de siempre y el precio nuevo", r.ok && devuelve === "t", r.error ?? r.salida);
+}
+{
+  const r = conUna(`select ${corregir({ talla: ":'t1'", precio: "59.90" })} as y \\gset
+select count(*) from retail.prendas_consignadas_historia where prenda_id = :'x' and evento = 'corregida';`);
+  esperar("corregir sin cambiar nada no deja nada en la historia", r.ok && ultima(r) === "0", r.error ?? r.salida);
+}
+for (const [nombre, cambios, error] of [
+  ["una talla que no es de la categoría", { talla: ":'ajena'" }, /talla_ajena/],
+  ["un precio en cero", { precio: "0" }, /precio_fuera_de_rango/],
+  ["un precio con tres decimales", { precio: "10.555" }, /precio_fuera_de_rango/],
+  ["un color que no existe", { color: "'no-existe'" }, /color_no_existe/],
+]) {
+  const r = conUna(`select ${corregir(cambios)};`);
+  esperar(`corregir rechaza ${nombre}`, !r.ok && error.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`set local request.jwt.claim.sub = '${MICAELA}';\nselect ${corregir()};`);
+  esperar("quien no opera la sede no corrige sus prendas (42501)", !r.ok && /sede_ajena/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`set local request.jwt.claim.sub = '${MICAELA}';
+delete from retail.rol_modulos where rol_id = retail.fn_mi_rol_id() and modulo = 'recibir';
+select ${corregir()};`, ":'trujillo'");
+  esperar("sin Recibir mercadería no se corrige (42501)", !r.ok && /sin_modulo/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`select retail.corregir_prenda_consignada(gen_random_uuid(), :'cat', :'t1', :'color', 59.9);`);
+  esperar("corregir una prenda que no existe", !r.ok && /prenda_no_existe/.test(r.error), r.error ?? r.salida);
+}
+
+// --- Anular ---------------------------------------------------------------------------------------------------------------------
+{
+  const r = conUna(`select retail.anular_prenda_consignada(:'x', '  Etiqueta de más  ') as y \\gset
+select concat_ws('|',
+  (select estado from retail.prendas_consignadas where id = :'x'),
+  (select detalle ->> 'motivo' from retail.prendas_consignadas_historia where prenda_id = :'x' and evento = 'anulada' and persona_id = :'yo'),
+  (select count(*) from retail.fn_prendas_consignadas(:'lima') where id = :'x'),
+  (select count(*) from retail.fn_prendas_consignadas(:'lima', (select tanda_id from retail.prendas_consignadas where id = :'x')) where id = :'x'),
+  :'y'::jsonb ->> 'estado');`);
+  const [estado, motivo, enTienda, enSuTanda, devuelve] = ultima(r).split("|");
+  esperar("anular deja la prenda anulada, con su motivo en la historia (sin los blancos de más)", r.ok && estado === "anulada" && motivo === "Etiqueta de más", r.error ?? r.salida);
+  esperar("una anulada sale de «En tienda» pero sigue en su tanda", r.ok && enTienda === "0" && enSuTanda === "1" && devuelve === "anulada", r.error ?? r.salida);
+}
+{
+  const r = conUna(`select retail.anular_prenda_consignada(:'x', '   ');`);
+  esperar("anular sin motivo se rechaza", !r.ok && /motivo_requerido/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`select retail.anular_prenda_consignada(:'x', repeat('a', 201));`);
+  esperar("un motivo de más de 200 letras se rechaza", !r.ok && /motivo_largo/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`select retail.anular_prenda_consignada(:'x', 'Etiqueta de más') as y \\gset
+select retail.anular_prenda_consignada(:'x', 'Otra vez');`);
+  esperar("una anulada no se anula otra vez", !r.ok && /no_en_tienda/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`select retail.anular_prenda_consignada(:'x', 'Etiqueta de más') as y \\gset
+select ${corregir()};`);
+  esperar("una anulada no se corrige", !r.ok && /no_en_tienda/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`set local request.jwt.claim.sub = '${MICAELA}';
+select retail.anular_prenda_consignada(:'x', 'Etiqueta de más') ->> 'estado';`, ":'trujillo'");
+  esperar("el mismo día, la integrante que etiqueta anula su etiqueta", r.ok && ultima(r) === "anulada", r.error ?? r.salida);
+}
+{
+  const r = conUna(`update retail.prendas_consignadas set etiquetada_en = now() - interval '2 days' where id = :'x';
+set local request.jwt.claim.sub = '${MICAELA}';
+select retail.anular_prenda_consignada(:'x', 'Etiqueta de más');`, ":'trujillo'");
+  esperar("una etiqueta de otro día no la anula una integrante (solo el líder)", !r.ok && /anular_solo_lider/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`update retail.prendas_consignadas set etiquetada_en = now() - interval '2 days' where id = :'x';
+select retail.anular_prenda_consignada(:'x', 'Etiqueta de más') ->> 'estado';`, ":'trujillo'");
+  esperar("una etiqueta de otro día la anula el líder", r.ok && ultima(r) === "anulada", r.error ?? r.salida);
+}
+{
+  const r = conUna(`set local request.jwt.claim.sub = '${MICAELA}';\nselect retail.anular_prenda_consignada(:'x', 'Etiqueta de más');`);
+  esperar("quien no opera la sede no anula sus prendas (42501)", !r.ok && /sede_ajena/.test(r.error), r.error ?? r.salida);
 }
 
 // --- Dos sesiones a la vez ----------------------------------------------------------------------------------------------------

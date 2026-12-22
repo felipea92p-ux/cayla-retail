@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { camposGuiaPrenda, camposGuiaTanda } from "./consignacion-guia";
-import { prendaLista, type PrendaEnForma } from "./consignacion-reglas";
+import { camposGuiaAnular, camposGuiaCorregir, camposGuiaPrenda, camposGuiaTanda } from "./consignacion-guia";
+import { MOTIVOS_ANULAR, motivoDeAnular, prendaLista, type PrendaEnForma } from "./consignacion-reglas";
 import { faltanDe, sePuedeConfirmar, siguienteDe } from "./guia-campos";
 
 // Todas las combinaciones de la prenda de ahora: cada dato puesto o no, y precios que valen y que no.
@@ -44,4 +44,21 @@ describe("la guía de guardar", () => {
   });
   it("con prendas y responsable: se puede guardar", () =>
     expect(sePuedeConfirmar(camposGuiaTanda({ etiquetas: 3, responsableListo: true, responsableMotivo: null }))).toBe(true));
+});
+
+describe("las hojas de corregir y anular", () => {
+  const listo = { listo: true, motivo: null };
+  const sinQuien = { listo: false, motivo: "¿Quién hace esta operación?" };
+  it.each(TODAS.map((p) => [JSON.stringify(p), p] as const))("corregir %s: se guarda con la prenda completa y quien corrige", (_, p) => {
+    expect(sePuedeConfirmar(camposGuiaCorregir(p, listo))).toBe(prendaLista(p) !== null);
+    expect(sePuedeConfirmar(camposGuiaCorregir(p, sinQuien))).toBe(false);
+  });
+  const ESCRITOS = ["", "   ", "se manchó", "a".repeat(201)];
+  it.each(
+    [null, ...MOTIVOS_ANULAR].flatMap((elegido) => ESCRITOS.map((escrito) => [`${elegido} · «${escrito.slice(0, 12)}»`, elegido, escrito] as const)),
+  )("anular %s: falta lo mismo que la base rechazaría", (_, elegido, escrito) => {
+    const motivo = motivoDeAnular(elegido, escrito);
+    const laBaseLoAcepta = motivo !== "" && motivo.length <= 200;
+    expect(sePuedeConfirmar(camposGuiaAnular({ elegido, escrito }, listo))).toBe(laBaseLoAcepta);
+  });
 });

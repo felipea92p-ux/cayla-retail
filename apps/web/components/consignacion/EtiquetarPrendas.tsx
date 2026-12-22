@@ -1,28 +1,25 @@
 "use client";
 
 import "@/app/estilos/etiquetas-precio.css";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Banknote, Palette, Ruler, Tag, Tags, Trash2 } from "lucide-react";
-import { Boton, CampoMonto, type BotonConfirma } from "@/components/ui/campos";
-import { ComboBuscable } from "@/components/ui/ComboBuscable";
+import { Palette, Ruler, Tags, Trash2 } from "lucide-react";
+import { Boton, type BotonConfirma } from "@/components/ui/campos";
 import { Encabezado, Tabla, celda, fila, type Columna } from "@/components/ui/Tabla";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { LineaDeDatos } from "@/components/ui/LineaDeDatos";
 import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
 import { PasoCantidad } from "@/components/ui/PasoCantidad";
-import { CapsulaColor, VARIOS_COLORES } from "@/components/ui/MuestraColor";
 import { Vacio } from "@/components/ui/Vacio";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
-import { IconoCategoria } from "@/components/IconoCategoria";
 import { EtiquetaPrecio } from "@/components/EtiquetaPrecio";
+import { CamposPrenda } from "@/components/consignacion/CamposPrenda";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { useResponsable } from "@/lib/useResponsable";
-import { gruposDeTallas, opcionesDeColor, precioEscribible, tallasDeCategoria, type ListasPrendaLibre, type Talla } from "@/lib/prenda-sin-registrar-reglas";
-import { sinonimosDeCategoria } from "@/lib/sugerir-categoria-sin-registrar";
+import type { ListasPrendaLibre } from "@/lib/prenda-sin-registrar-reglas";
 import {
   agregarALaTanda,
   avisoDeGuardado,
@@ -44,25 +41,10 @@ import {
   type PrendaEnForma,
 } from "@/lib/consignacion-reglas";
 import { camposGuiaPrenda, camposGuiaTanda } from "@/lib/consignacion-guia";
-import { precioEnTexto, preciosSugeridos } from "@/lib/sugerencias-consignacion";
+import { preciosSugeridos } from "@/lib/sugerencias-consignacion";
 import { etiquetarPrendasConsignadas } from "@/lib/consignacion-acciones";
 
-/** El título de un campo con su ícono (14 px, mudo): la marca de la guía la pone `CampoGuiado` a la izquierda. */
-function Titulo({ icono, children }: { icono: ReactNode; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="text-tenue [&>svg]:h-3.5 [&>svg]:w-3.5">
-        {icono}
-      </span>
-      {children}
-    </span>
-  );
-}
-
 const VACIA: PrendaEnForma = { categoriaId: null, tallaId: null, colorCodigo: null, precio: "" };
-
-/** El cursor al precio: por el `data-campo` de su bloque (el ancla de la guía de foco), nunca por una clase de estilo. */
-const enfocarPrecio = () => document.querySelector<HTMLInputElement>('[data-campo="precio"] input')?.focus();
 
 /** La tanda: la prenda (con su talla y color), su precio, cuántas y quitarla. Bajo lo que piden las columnas, pasa sola a su forma de celular. */
 const PLANTILLA = "sm:grid-cols-[minmax(0,1fr)_6rem_8.5rem_2.25rem]";
@@ -111,35 +93,9 @@ export function EtiquetarPrendas({
   // La respuesta no llegó: pudo haberse guardado. Hasta reintentar, la tanda no se toca (solo se puede reenviar la misma).
   const [incierta, setIncierta] = useState(false);
   const idAgregar = useId();
+  const camposRef = useRef<HTMLDivElement>(null);
 
   const categoria = listas.categorias.find((c) => c.id === prenda.categoriaId) ?? null;
-  const tallasDe = (categoriaId: string | null): Talla[] =>
-    tallasDeCategoria(categoriaId ? (listas.tallasPorCategoria?.[categoriaId] ?? undefined) : undefined, listas.tallas, listas.tallasPorCategoria !== null);
-  const tallas = categoria ? tallasDe(categoria.id) : [];
-  const grupos = gruposDeTallas(tallas, categoria ? listas.habitualesPorCategoria[categoria.id] : undefined);
-
-  const opcionesCategoria = useMemo(
-    () =>
-      listas.categorias.map((c) => ({
-        valor: c.id,
-        texto: c.nombre,
-        claves: sinonimosDeCategoria(c.prefijo),
-        icono: <IconoCategoria prefijo={c.prefijo} familia={c.familia} className="h-4 w-4 text-secundario" />,
-      })),
-    [listas.categorias],
-  );
-  const opcionesColor = useMemo(
-    () =>
-      opcionesDeColor(listas.colores, undefined).map((c) => ({
-        valor: c.valor,
-        texto: c.texto,
-        detalle: c.detalle,
-        claves: c.claves,
-        // `inline-block`: la lista del combo la pone en línea, y sin esto la cápsula no tiene ancho.
-        icono: <CapsulaColor fondo={c.hex ?? VARIOS_COLORES} compacta className="inline-block align-middle" />,
-      })),
-    [listas.colores],
-  );
   const colorDe = (codigo: string) => listas.colores.find((c) => c.codigo === codigo) ?? null;
   const categoriaDe = (id: string) => listas.categorias.find((c) => c.id === id) ?? null;
   const tallaDe = (id: string) => listas.tallas.find((t) => t.id === id)?.valor ?? "";
@@ -158,16 +114,6 @@ export function EtiquetarPrendas({
   const guiaPrenda = useGuiaCampos(camposGuiaPrenda(prenda), { enModal: false });
   const guiaTanda = useGuiaCampos(camposGuiaTanda({ etiquetas, responsableListo: responsable.listo, responsableMotivo: responsable.motivo }), { enModal: false });
 
-  function elegirCategoria(id: string) {
-    const suyas = tallasDe(id);
-    setPrenda((p) => ({
-      ...p,
-      categoriaId: id,
-      // Una categoría de una sola talla la pone sola; si la de antes no es de la nueva, se borra (nunca una talla ajena).
-      tallaId: suyas.length === 1 ? suyas[0]!.id : suyas.some((t) => t.id === p.tallaId) ? p.tallaId : null,
-    }));
-  }
-
   function agregar() {
     if (incierta) return;
     const lista = prendaLista(prenda);
@@ -180,7 +126,7 @@ export function EtiquetarPrendas({
     setErrorGuardar(null);
     // Lo que se parece se queda; el precio se vacía y el cursor vuelve a él: cada prenda lleva su precio a conciencia.
     setPrenda((p) => ({ ...p, precio: "" }));
-    requestAnimationFrame(enfocarPrecio);
+    requestAnimationFrame(() => camposRef.current?.querySelector<HTMLInputElement>('[data-campo="precio"] input')?.focus());
   }
 
   async function guardar() {
@@ -231,102 +177,10 @@ export function EtiquetarPrendas({
         <TituloSeccion id="consignacion-etiquetar">Etiquetar</TituloSeccion>
         <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="space-y-4">
-            <CampoGuiado id="categoria" guia={guiaPrenda} titulo={<Titulo icono={<Tag />}>Categoría</Titulo>}>
-              <ComboBuscable
-                valor={prenda.categoriaId ?? ""}
-                onValor={elegirCategoria}
-                opciones={opcionesCategoria}
-                // sugerir-fijo: no es un ejemplo, es la instrucción del combo mientras no hay categoría
-                marcador="Busca la categoría"
-                etiquetaAccesible="Categoría"
-                caja
-              />
-            </CampoGuiado>
-
-            <CampoGuiado id="talla" guia={guiaPrenda} retiene="fila" titulo={<Titulo icono={<Ruler />}>Talla</Titulo>}>
-              {!categoria ? (
-                <p className="text-sm text-secundario">Primero la categoría: las tallas salen de ella.</p>
-              ) : grupos.unica ? (
-                // Una sola talla: ya quedó puesta (`elegirCategoria`), y se ve como lo que es, una talla elegida.
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Talla">
-                  <button type="button" className="pildora-cayla" aria-pressed>
-                    {grupos.unica.valor}
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2.5" role="group" aria-label="Talla">
-                  <div className="flex flex-wrap gap-1.5">
-                    {[...grupos.habituales, ...(grupos.estandar ? [grupos.estandar] : [])].map((t) => (
-                      <button key={t.id} type="button" className="pildora-cayla" aria-pressed={prenda.tallaId === t.id} onClick={() => setPrenda((p) => ({ ...p, tallaId: t.id }))}>
-                        {t.valor}
-                      </button>
-                    ))}
-                  </div>
-                  {grupos.otras.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-detalle text-secundario">Otras de {categoria.nombre.toLowerCase()}</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {grupos.otras.map((t) => (
-                          <button key={t.id} type="button" className="pildora-cayla" aria-pressed={prenda.tallaId === t.id} onClick={() => setPrenda((p) => ({ ...p, tallaId: t.id }))}>
-                            {t.valor}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </CampoGuiado>
-
-            <CampoGuiado id="color" guia={guiaPrenda} titulo={<Titulo icono={<Palette />}>Color</Titulo>}>
-              <ComboBuscable
-                valor={prenda.colorCodigo ?? ""}
-                onValor={(codigo) => setPrenda((p) => ({ ...p, colorCodigo: codigo }))}
-                opciones={opcionesColor}
-                // sugerir-fijo: no es un ejemplo, es la instrucción del combo mientras no hay color
-                marcador="Busca el color"
-                etiquetaAccesible="Color"
-                caja
-              />
-            </CampoGuiado>
-
-            <CampoGuiado id="precio" guia={guiaPrenda} titulo={<Titulo icono={<Banknote />}>Precio</Titulo>}>
-              <CampoMonto
-                etiqueta="Precio"
-                etiquetaOculta
-                value={prenda.precio}
-                onChange={(e) => setPrenda((p) => ({ ...p, precio: precioEscribible(e.target.value) }))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    agregar();
-                  }
-                }}
-                inputMode="decimal"
-                autoComplete="off"
-                // sugerir-fijo: el formato de un monto en soles, no depende de nada elegido antes
-                placeholder="0.00"
-                sinPie
-              />
-              {sugeridos.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Precios ya usados en ${categoria?.nombre.toLowerCase() ?? "esta categoría"}`}>
-                  {sugeridos.map((n) => (
-                    <button
-                      key={precioEnTexto(n)}
-                      type="button"
-                      className="pildora-cayla tabular-nums"
-                      aria-pressed={prenda.precio === precioEnTexto(n)}
-                      onClick={() => {
-                        setPrenda((p) => ({ ...p, precio: precioEnTexto(n) }));
-                        enfocarPrecio();
-                      }}
-                    >
-                      S/&nbsp;{precioEnTexto(n)}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </CampoGuiado>
+            {/* Su propio contenedor: después de «Agregar» el cursor vuelve a SU precio, no al de una hoja abierta encima. */}
+            <div ref={camposRef}>
+              <CamposPrenda prenda={prenda} onCambio={setPrenda} guia={guiaPrenda} listas={listas} sugeridos={sugeridos} onEnter={agregar} />
+            </div>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1" data-guia="consignacion.agregar">
               <PieGuia guia={guiaPrenda} listo="Lista para agregar." />

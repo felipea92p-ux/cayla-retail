@@ -1965,6 +1965,14 @@ export const GUIA_CONSIGNACION: Guia = {
       texto: "«Reimprimir» vuelve a sacar la etiqueta de esa prenda, con el mismo código y el mismo precio.",
     },
     {
+      // Abre un menú con dos hojas que guardan: se explica, no se toca.
+      id: "mas",
+      ancla: "consignacion.mas",
+      opcional: true,
+      titulo: "Si se etiquetó mal",
+      texto: "En «⋯», «Corregir» arregla la categoría, la talla, el color o el precio y saca la etiqueta de nuevo. «Anular etiqueta» es para una hecha por error: ese día la anula quien etiquetó; después, un líder.",
+    },
+    {
       id: "listo",
       ancla: null,
       titulo: "Listo",

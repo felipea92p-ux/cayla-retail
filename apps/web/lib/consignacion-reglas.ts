@@ -240,6 +240,11 @@ const HINTS_CONSIGNACION = new Set([
   "talla_ajena",
   "color_no_existe",
   "demasiadas_etiquetas",
+  "prenda_no_existe",
+  "no_en_tienda",
+  "motivo_requerido",
+  "motivo_largo",
+  "anular_solo_lider",
 ]);
 
 /**
@@ -264,4 +269,49 @@ export function desdeCuando(etiquetadaEn: string, hoy: string): string {
   if (dias === 1) return "Ayer";
   if (dias <= 30) return `Hace ${dias} días`;
   return diaMes(dia);
+}
+
+/** La prenda guardada, como la pantalla la edita (Corregir arranca con lo que tiene). */
+export function prendaEnFormaDe(p: Pick<PrendaConsignada, "categoriaId" | "tallaId" | "colorCodigo" | "precio">): PrendaEnForma {
+  return { categoriaId: p.categoriaId, tallaId: p.tallaId, colorCodigo: p.colorCodigo, precio: p.precio.toFixed(2) };
+}
+
+/** ¿Lo que se va a guardar cambia algo? Si no, «Guardar» no tiene nada que corregir (la base tampoco anotaría nada). */
+export function hayCambios(antes: Pick<PrendaConsignada, "categoriaId" | "tallaId" | "colorCodigo" | "precio">, ahora: PrendaEnForma): boolean {
+  const precio = precioValido(ahora.precio);
+  return (
+    ahora.categoriaId !== antes.categoriaId ||
+    ahora.tallaId !== antes.tallaId ||
+    ahora.colorCodigo !== antes.colorCodigo ||
+    precio === null ||
+    precio.toFixed(2) !== antes.precio.toFixed(2)
+  );
+}
+
+/** Por qué se anula una etiqueta: lo de siempre a un toque, y «Otro» con lo que se escriba. */
+export const MOTIVOS_ANULAR = ["Etiqueta de más", "Me equivoqué de prenda", "Otro"] as const;
+export type MotivoAnular = (typeof MOTIVOS_ANULAR)[number];
+/** Lo que acepta la base (`anular_prenda_consignada`). */
+export const MAX_MOTIVO_ANULAR = 200;
+
+/** El motivo que viaja: el elegido, o lo escrito si es «Otro». Vacío si falta (la base lo rechaza igual). */
+export function motivoDeAnular(elegido: MotivoAnular | null, escrito: string): string {
+  if (elegido === null) return "";
+  return elegido === "Otro" ? escrito.trim() : elegido;
+}
+
+/**
+ * Si esta cuenta no puede anular la etiqueta, por qué (lo mismo que `anular_prenda_consignada`): el mismo día la anula quien etiqueta;
+ * de otro día, solo el líder (Felipe, 2026-12-21). `null` si puede.
+ */
+export function motivoParaNoAnular(etiquetadaEn: string, hoy: string, esLider: boolean): string | null {
+  if (esLider) return null;
+  return diaLima(etiquetadaEn) === hoy ? null : "Es de otro día: la anula un líder.";
+}
+
+/** Lo que dice una hoja de Corregir o de Anular si no se guardó. Sin respuesta de la base pudo haberse hecho: se mira antes de repetir. */
+export function fraseDelErrorAlCambiar(error: ErrorEscritura, accion: "corregir" | "anular"): string {
+  if (quedoIncierta(error)) return `No llegó la respuesta. Mira en «En tienda» si ya se pudo ${accion} antes de volver a intentarlo.`;
+  if (error?.hint && HINTS_CONSIGNACION.has(error.hint) && error.message) return error.message;
+  return traducirError(error, `${accion} la prenda`);
 }
