@@ -23,8 +23,11 @@
  * CONTROL: sin el `for update` del dueño, dos tandas a la vez chocan (una cae por el número repetido): la prueba de «a la vez» muerde.
  *
  * CÓMO. Cada caso carga la migración dentro de una transacción que termina en ROLLBACK (la base local la comparten otras sesiones). Los
- * casos de dos sesiones necesitan ver lo que la otra guardó: aplican la migración (idempotente), usan un dueño de prueba (ZZPRU) y al final
- * lo borran con la cuenta de administración (los disparadores no dejan borrar una prenda ni su historia, y está bien que no dejen).
+ * casos de dos sesiones necesitan ver lo que la otra guardó: usan las funciones que la base ya tiene (si faltan, aplican la migración:
+ * `aplicarSiFalta`), un dueño de prueba (ZZPRU) que al final borran con la cuenta de administración (los disparadores no dejan borrar una
+ * prenda ni su historia, y está bien que no dejen). El CONTROL le quita el `for update` a la función que hay EN LA BASE y la devuelve tal
+ * cual (misma huella): volver a pegar el archivo devolvería a esta versión lo que una migración posterior haya cambiado (lo encontró la
+ * sesión que arregló lo mismo en `cola_de_etiquetas.mjs`, 2026-12-22).
  *
  * USO: pnpm pruebas:consignacion   (necesita el stack local: `npx supabase start`)
  */
@@ -470,6 +473,16 @@ commit;`);
   });
 const codigosDe = (s) => s.split("\n").find((l) => l.startsWith("codigos:"))?.slice("codigos:".length) ?? null;
 
+/** Los casos de dos sesiones necesitan las funciones confirmadas en la base. Si ya están (la base local las tiene; el CI aplicó todas las
+ *  migraciones), no se vuelve a pegar el archivo: devolvería a esta versión lo que una migración posterior haya cambiado. */
+function aplicarSiFalta() {
+  const falta = psql("select to_regclass('retail.prendas_consignadas') is null;");
+  return falta.ok && falta.salida === "t" ? psql(MIGRACION) : falta;
+}
+
+const ETIQUETAR = "retail.etiquetar_prendas_consignadas(uuid, uuid, jsonb, uuid)";
+const huellaDeEtiquetar = () => psql(`select md5(prosrc) from pg_proc where oid = '${ETIQUETAR}'::regprocedure;`);
+
 async function aLaVez(mismoToken) {
   const datos = psql(`select concat_ws(E'\\t',
   (select id from retail.ubicaciones where nombre = 'Tienda Lima'),
@@ -487,7 +500,7 @@ async function aLaVez(mismoToken) {
 }
 
 {
-  const aplicada = psql(MIGRACION);
+  const aplicada = aplicarSiFalta();
   const prep = aplicada.ok ? (limpiarPrueba(), psql(`insert into retail.consignantes (nombre, sigla) values ('Prueba de dos sesiones', '${SIGLA_PRUEBA}');`)) : aplicada;
   if (!prep.ok) {
     console.log(`- dos sesiones a la vez: omitido (${prep.error?.split("\n")[0] ?? "no se pudo preparar"})`);
@@ -510,20 +523,23 @@ async function aLaVez(mismoToken) {
       `A: ${r2.a}\nB: ${r2.b}\ncuenta: ${r2.cuenta}`,
     );
 
-    // CONTROL: la misma función sin el `for update` del dueño. Dos tandas a la vez leen el mismo número y la segunda choca.
-    const sinCandado = MIGRACION.replace(/\n\s+for update;\n(\s+if v_sigla is null)/, ";\n$1");
-    if (sinCandado === MIGRACION) {
-      esperar("CONTROL: la migración tiene el `for update` que la prueba quita", false, "no encontré el texto a reemplazar");
+    // CONTROL: la función que hay en la base, sin el `for update` del dueño. Dos tandas a la vez leen el mismo número y la segunda choca.
+    const actual = psql(`select pg_get_functiondef('${ETIQUETAR}'::regprocedure);`);
+    const antes = huellaDeEtiquetar();
+    const sinCandado = actual.ok ? actual.salida.replace(/\n\s+for update;\n(\s+if v_sigla is null)/, ";\n$1") : "";
+    if (!actual.ok || !antes.ok || sinCandado === actual.salida) {
+      esperar("CONTROL: la función de la base tiene el `for update` que la prueba quita", false, actual.error ?? antes.error ?? "no encontré el texto a reemplazar");
     } else {
       limpiarPrueba();
-      psql(sinCandado);
+      psql(`${sinCandado};`);
       psql(`insert into retail.consignantes (nombre, sigla) values ('Prueba de dos sesiones', '${SIGLA_PRUEBA}');`);
       const r3 = await aLaVez(false);
       const choco = !codigosDe(r3.a) || !codigosDe(r3.b);
       esperar("CONTROL: sin el `for update` del dueño, dos tandas a la vez chocan (la prueba muerde)", choco, `A: ${r3.a}\nB: ${r3.b}\ncuenta: ${r3.cuenta}`);
-      // Vuelve la función de verdad.
-      const devuelta = psql(MIGRACION);
-      esperar("la función de verdad vuelve después del control", devuelta.ok, devuelta.error);
+      // Vuelve la función que había, tal cual (no la del archivo).
+      const devuelta = psql(`${actual.salida};`);
+      const despues = huellaDeEtiquetar();
+      esperar("la función que había vuelve tal cual después del control (misma huella)", devuelta.ok && despues.ok && despues.salida === antes.salida, devuelta.error ?? `antes ${antes.salida}, después ${despues.salida ?? despues.error}`);
     }
     limpiarPrueba();
   }
