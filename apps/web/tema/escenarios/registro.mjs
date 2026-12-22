@@ -878,6 +878,27 @@ ESCENARIOS.push(
     preparar: secuencia(iniciarCambio, elegirPrenda, continuar),
   },
   {
+    // Las fichas del medio (`<MedioDeLaDiferencia>`) solo salen con una prenda de otro precio: elige otra prenda, su primera talla y su primer color con stock.
+    id: "cambios.medio",
+    ruta: "/cambios",
+    cuentas: POSVENTA,
+    abre: "[data-guia='cambios.medio']",
+    nombre: "Cambios · paso 3 con diferencia: con qué la paga (una ficha elegida)",
+    preparar: secuencia(
+      iniciarCambio,
+      opcional(continuar),
+      async (pagina) => {
+        await pagina.getByRole("combobox", { name: /Prenda que se lleva/i }).first().click({ timeout: 8000 });
+        await esperar(pagina, 600);
+        await pagina.getByRole("option").nth(1).click({ timeout: 8000 });
+        await esperar(pagina, 800);
+      },
+      opcional(clicRol("button", /^Talla [^,]+, \d+ en piso/i)),
+      opcional(clicRol("button", /^Color [^,]+$/i)),
+      clicRol("radio", /Yape/i),
+    ),
+  },
+  {
     id: "cambios.confirmacion",
     ruta: "/cambios",
     cuentas: POSVENTA,

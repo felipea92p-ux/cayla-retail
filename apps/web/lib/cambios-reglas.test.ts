@@ -1,3 +1,4 @@
+import { METODOS_PAGO_VENTA } from "@cayla-retail/shared";
 import { describe, it, expect } from "vitest";
 import {
   MAX_LARGO_BUSQUEDA,
@@ -16,7 +17,9 @@ import {
   fechaLimiteCambio,
   impactoCambio,
   textoDeCambioHecho,
+  METODOS_DIFERENCIA,
   metodosDiferencia,
+  preguntaDelMedio,
   primerBloqueo,
   tallasQueNoCalzan,
   totalesVenta,
@@ -400,13 +403,28 @@ describe("impactoCambio", () => {
 });
 
 describe("metodosDiferencia", () => {
-  it("sin que la base acepte el QR, ofrece los cinco de siempre y en el mismo orden", () => {
-    expect(metodosDiferencia(false).map((m) => m.valor)).toEqual(["efectivo", "tarjeta", "yape", "plin", "transferencia"]);
+  it("sin que la base acepte el QR, ofrece los cinco de siempre", () => {
+    expect(metodosDiferencia(false).map((m) => m.clave)).toEqual(["efectivo", "tarjeta", "yape", "plin", "transferencia"]);
   });
 
-  it("con el QR aceptado, lo suma al final y nada más cambia", () => {
-    expect(metodosDiferencia(true).map((m) => m.valor)).toEqual(["efectivo", "tarjeta", "yape", "plin", "transferencia", "qr"]);
-    expect(metodosDiferencia(true).find((m) => m.valor === "qr")?.etiqueta).toBe("QR");
+  it("con el QR aceptado, las seis fichas van en el mismo orden que la hoja de cobro de Vender", () => {
+    expect(metodosDiferencia(true).map((m) => m.clave)).toEqual([...METODOS_PAGO_VENTA]);
+  });
+
+  it("ofrece exactamente los medios que la diferencia acepta, con su nombre", () => {
+    expect(metodosDiferencia(true).map((m) => [m.clave, m.etiqueta]).sort()).toEqual(METODOS_DIFERENCIA.map((m) => [m.valor, m.etiqueta]).sort());
+  });
+
+  it("«Transferencia» trae su nombre corto: en una ficha de celular el largo no cabe", () => {
+    expect(metodosDiferencia(true).find((m) => m.clave === "transferencia")?.corta).toBe("Transf.");
+  });
+});
+
+describe("preguntaDelMedio", () => {
+  it("dice quién pone la plata según el signo de la diferencia", () => {
+    expect(preguntaDelMedio(75)).toBe("¿Cómo paga la diferencia?");
+    expect(preguntaDelMedio(-10.1)).toBe("¿Cómo se le devuelve?");
+    expect(preguntaDelMedio(0)).toBe("¿Con qué medio se mueve la plata?");
   });
 });
 

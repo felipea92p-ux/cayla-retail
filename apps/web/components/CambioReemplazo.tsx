@@ -7,17 +7,17 @@ import { reglaDeEntero } from "@/lib/cantidad-escrita-reglas";
 import Link from "next/link";
 import { Plus, ScanLine, X } from "lucide-react";
 import { ComboBuscable, type OpcionCombo } from "@/components/ui/ComboBuscable";
-import { Desplegable } from "@/components/ui/campos";
 import { PasoCantidad } from "@/components/ui/PasoCantidad";
 import { Aviso, type TonoAvisoLinea } from "@/components/ui/Aviso";
 import { Casilla } from "@/components/ui/Casilla";
 import { ComparacionPrendas } from "@/components/CambioResumen";
+import { MedioDeLaDiferencia } from "@/components/CambioMedio";
 import { CambioSalidas } from "@/components/CambioSalidas";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import type { SedeConId } from "@/lib/cambios-atajos-reglas";
 import { OPCION, OPCION_ACTIVA, OPCION_INACTIVA } from "@/components/FlujoGuiado";
 import type { LineaVentaReciente } from "@/lib/ventas-v2";
-import { unidadesDisponibles, metodosDiferencia, MOTIVOS_CAMBIO } from "@/lib/cambios-reglas";
+import { unidadesDisponibles, MOTIVOS_CAMBIO } from "@/lib/cambios-reglas";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { MAX_PRENDAS_EXTRA, extrasDe, textoPagoConDescuento, type PrendaExtra, type Reemplazo, type Seleccion, type TotalesDelCambio } from "@/lib/cambio-reemplazo-reglas";
 
@@ -139,7 +139,7 @@ export function CambioReemplazo({
   /** Los tres ref, para llevar el foco al campo que falta cuando se aprieta "Continuar". */
   refMotivo: RefObject<HTMLFieldSetElement | null>;
   refPrenda: RefObject<HTMLDivElement | null>;
-  refMetodo: RefObject<HTMLButtonElement | null>;
+  refMetodo: RefObject<HTMLDivElement | null>;
   onCambio: (cambio: Partial<Seleccion>) => void;
   /** Para el botón que sigue: `true` = todavía no, lo escrito en «¿Cuántas cambia?» no valió y hay que leer por qué. */
   frenoCantidad: Ref<() => boolean>;
@@ -152,7 +152,7 @@ export function CambioReemplazo({
   onEscanear: () => void;
   /** Lo que dijo la última lectura («Leímos …» o «No encontramos …»). */
   lectura: { tono: TonoAvisoLinea; texto: string } | null;
-  /** La base ya acepta el QR como medio de la diferencia (`fn_acepta_qr_en_cambios`): sin eso, el combo no lo ofrece. */
+  /** La base ya acepta el QR como medio de la diferencia (`fn_acepta_qr_en_cambios`): sin eso, no se ofrece. */
   aceptaQr: boolean;
   /** Lo que se lleva en total y lo que cuesta (`totalesDelCambio`): la diferencia que se cobra es esta, no la de una sola prenda. */
   totales: TotalesDelCambio;
@@ -278,21 +278,7 @@ export function CambioReemplazo({
           />
 
           {!ocultarMetodo && r.varianteNueva && !r.sinStockAqui && totales.diferencia !== 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-              <label htmlFor={`${idBase}-metodo`} className="text-sm text-tinta/75">
-                {totales.diferencia > 0 ? "¿Cómo paga la diferencia?" : "¿Cómo se le devuelve?"}
-              </label>
-              {/* El combo del sistema en caja (ADR-0209); `ref` es su botón, al que Cambios lleva el foco si falta la caja. */}
-              <Desplegable
-                ref={refMetodo}
-                id={`${idBase}-metodo`}
-                forma="campo"
-                className="w-56 max-w-full"
-                valor={s.metodo}
-                onValor={(metodo) => onCambio({ metodo })}
-                opciones={metodosDiferencia(aceptaQr).map((m) => ({ valor: m.valor, texto: m.etiqueta }))}
-              />
-            </div>
+            <MedioDeLaDiferencia diferencia={totales.diferencia} valor={s.metodo} onValor={(metodo) => onCambio({ metodo })} aceptaQr={aceptaQr} refMedio={refMetodo} />
           )}
         </div>
 

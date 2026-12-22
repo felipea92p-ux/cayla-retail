@@ -1425,7 +1425,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   calzan" solo para líderes) → `CambiosPanel.tsx` (bloques "Iniciar un cambio" y "Actividad
   reciente", filas en `CambiosVentas.tsx`) → `CambiosFlujo.tsx` (Venta → Prenda → Reemplazo →
   Confirmación, sin modal; paso 3 en `CambioReemplazo.tsx`, piezas de lectura en
-  `CambioResumen.tsx`) → RPC `registrar_cambio` (motivo + condición de la prenda que vuelve:
+  `CambioResumen.tsx`, el medio de la diferencia en `CambioMedio.tsx` con las fichas de Vender) → RPC `registrar_cambio` (motivo + condición de la prenda que vuelve:
   vendible al piso, no vendible a cuarentena con fila en `prendas_danadas.cambio_id`; rechaza
   ventas anuladas; migración 20260919000100; y desde el ADR-0385 rechaza una prenda nueva cuyo
   precio de cambio es 0 —`cambio_sin_precio`, 20261012201000—, que la pantalla adelanta en

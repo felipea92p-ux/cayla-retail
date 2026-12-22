@@ -2,10 +2,12 @@
 // patrón que `vender-reglas.ts`: los componentes de Cambios (`CambiosPanel` y sus
 // piezas) son cliente y necesitan esto como VALOR.
 
+import { METODOS_PAGO_VENTA } from "@cayla-retail/shared";
 import { diaLima, inicioDeDiaLima } from "./panel-serie";
 import { parsearComprobante } from "./comprobantes-reglas";
 import { soles } from "./compras-reglas";
 import { sinStockPorApartado, textoSinStock } from "./vender-reglas";
+import { NOMBRE_CORTO, NOMBRE_METODO } from "./recibo-reglas";
 //
 // Identidad de una prenda (2026-09-16): el formulario identificaba "la prenda que se
 // vendió" buscando en el catálogo la primera variante con el mismo `sku`. Las prendas
@@ -56,12 +58,18 @@ export const METODOS_DIFERENCIA = [
 export type MetodoDiferencia = (typeof METODOS_DIFERENCIA)[number]["valor"];
 
 /**
- * Los medios que el paso «Reemplazo» ofrece. El QR solo si la base ya lo acepta (`fn_acepta_qr_en_cambios`, 20261021184000): si la
+ * Las fichas con que Cambios pregunta el medio (`<FichasMedio>`), en el MISMO orden y con los mismos nombres que la hoja de cobro de
+ * Vender: quien atiende las encuentra donde ya las busca. El QR solo si la base ya lo acepta (`fn_acepta_qr_en_cambios`, 20261021184000): si la
  * migración aún no está en producción, la lista sigue con los cinco de siempre y nunca ofrece algo que la base rechazaría — la misma
  * regla que `fn_acepta_pago_qr` en Vender. Sin QR, la clienta que pagó con Izipay terminaba anotada como «transferencia» (2026-10-21).
  */
-export function metodosDiferencia(aceptaQr: boolean) {
-  return METODOS_DIFERENCIA.filter((m) => aceptaQr || m.valor !== "qr");
+export function metodosDiferencia(aceptaQr: boolean): { clave: MetodoDiferencia; etiqueta: string; corta?: string }[] {
+  return METODOS_PAGO_VENTA.filter((m) => aceptaQr || m !== "qr").map((clave) => ({ clave, etiqueta: NOMBRE_METODO[clave], corta: NOMBRE_CORTO[clave] }));
+}
+
+/** Lo que se pregunta sobre las fichas. En cero solo pasa en una tanda donde una prenda sube y otra baja lo mismo: la base pide el medio igual. */
+export function preguntaDelMedio(diferencia: number): string {
+  return diferencia > 0 ? "¿Cómo paga la diferencia?" : diferencia < 0 ? "¿Cómo se le devuelve?" : "¿Con qué medio se mueve la plata?";
 }
 
 // ============================================================================

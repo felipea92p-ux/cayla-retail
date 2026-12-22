@@ -848,7 +848,14 @@ export const GUIA_CAMBIOS: Guia = {
       ancla: "cambios.proceso",
       opcional: true,
       titulo: "Lo que trae y lo que se lleva",
-      texto: "Aquí ves, junto al escáner, la prenda que devuelve, todo lo que se lleva y la diferencia, que se cobra o se devuelve con el medio que elijas debajo.",
+      texto: "Aquí ves, junto al escáner, la prenda que devuelve, todo lo que se lleva y la diferencia que se cobra o se devuelve.",
+    },
+    {
+      id: "medio",
+      ancla: "cambios.medio",
+      opcional: true,
+      titulo: "Con qué paga la diferencia",
+      texto: "Si la prenda nueva cuesta distinto, toca el medio con el que paga o con el que se le devuelve: son las mismas fichas de la hoja de cobro. En efectivo, la caja tiene que estar abierta. Si cambia varias prendas, se elige una sola vez, al final.",
     },
     {
       id: "otras-prendas",

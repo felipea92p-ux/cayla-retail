@@ -14,6 +14,7 @@ import { AvisoIntentoIncierto } from "@/components/ui/AvisoIntentoIncierto";
 import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
 import { ChipEstado, MetaCompra, formatearHora } from "@/components/ComprasAgrupadas";
 import { ImpactoVista, ComparacionPrendas, GotaDeDiferencia, type PrendaFicha } from "@/components/CambioResumen";
+import { fichaConFoco, MedioDeLaDiferencia } from "@/components/CambioMedio";
 import {
   BotonPrincipal,
   BotonSecundario,
@@ -76,7 +77,6 @@ import {
   etiquetaDia,
   etiquetaMotivo,
   impactoCambio,
-  metodosDiferencia,
   primerBloqueo,
   varianteLegible,
   type MetodoDiferencia,
@@ -86,7 +86,6 @@ import { soles } from "@/lib/compras-reglas";
 import { codigoDeEtiqueta, codigoPrenda } from "@/lib/prenda-reglas";
 import { Volver } from "@/components/ui/Volver";
 import { Casilla } from "@/components/ui/Casilla";
-import { Desplegable } from "@/components/ui/campos";
 import { Aviso } from "@/components/ui/Aviso";
 import { useTrabajoPorSede } from "@/components/ui/TrabajoPorSede";
 import { avisosDelCambio, type CambioArmado } from "@/lib/cambios-cambio-de-sede";
@@ -274,7 +273,7 @@ export function CambiosFlujo({
   const errorRef = useRef<HTMLDivElement>(null);
   const refMotivo = useRef<HTMLFieldSetElement>(null);
   const refPrenda = useRef<HTMLDivElement>(null);
-  const refMetodo = useRef<HTMLButtonElement>(null);
+  const refMetodo = useRef<HTMLDivElement>(null);
 
   const porProducto = useMemo(() => agruparCatalogo(catalogo), [catalogo]);
   const elegidoId = seleccion?.productoId;
@@ -617,7 +616,7 @@ export function CambiosFlujo({
         : bloqueo.clave === "stock"
           ? (refPrenda.current?.querySelector<HTMLElement>("fieldset button") ?? refPrenda.current?.querySelector<HTMLElement>("input"))
           : bloqueo.clave === "caja"
-            ? refMetodo.current
+            ? fichaConFoco(refMetodo.current)
             : null;
     destino?.focus();
   }
@@ -972,23 +971,16 @@ export function CambiosFlujo({
               {esTanda && (
                 <div className="posv-placa space-y-4 p-5 sm:p-7">
                   <GotaDeDiferencia diferencia={diferenciaTotal} total />
+                  {/* El medio es de toda la cuenta: se elige una vez, aquí. */}
                   {algunaDiferencia && (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <label htmlFor="cambio-tanda-metodo" className="text-sm text-secundario">
-                        {diferenciaTotal > 0 ? "¿Cómo paga la diferencia?" : diferenciaTotal < 0 ? "¿Cómo se le devuelve?" : "¿Con qué medio se mueve la plata?"}
-                      </label>
-                      {/* El medio es de toda la cuenta: se elige una vez, aquí. `ref` es su botón: si falta la caja, el foco llega a él. */}
-                      <Desplegable
-                        ref={refMetodo}
-                        id="cambio-tanda-metodo"
-                        forma="campo"
-                        className="w-56 max-w-full"
-                        valor={metodoElegido}
-                        onValor={cambiarMetodo}
-                        opciones={metodosDiferencia(aceptaQr).map((m) => ({ valor: m.valor, texto: m.etiqueta }))}
-                        deshabilitado={enviando || envio.incierto}
-                      />
-                    </div>
+                    <MedioDeLaDiferencia
+                      diferencia={diferenciaTotal}
+                      valor={metodoElegido}
+                      onValor={cambiarMetodo}
+                      aceptaQr={aceptaQr}
+                      refMedio={refMetodo}
+                      deshabilitado={enviando || envio.incierto}
+                    />
                   )}
                 </div>
               )}
