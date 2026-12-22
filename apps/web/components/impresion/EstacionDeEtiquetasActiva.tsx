@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Chip } from "@/components/ui/Chip";
+import { InsigniaDeEstacion } from "@/components/impresion/InsigniaDeEstacion";
 import { useSedeActiva } from "@/components/SedeActiva";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { imprimirEtiquetasSinCuadro } from "@/components/impresion/imprimirEtiquetasSinCuadro";
@@ -121,16 +121,7 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
 
   return (
     <>
-      {/* Lo que flota sobre la pantalla lleva el vidrio de lo que flota (recetas.css), abajo al centro como la estación de la caja: una
-          computadora tiene una sola impresora (ADR-0670), así que nunca están las dos. */}
-      <div
-        className="pointer-events-none fixed left-1/2 z-40 -translate-x-1/2 rounded-full px-1 py-1"
-        style={{ bottom: "max(12px, env(safe-area-inset-bottom, 0px))", background: "var(--vidrio-flota-fondo)", backdropFilter: "var(--vidrio-flota-filtro)" }}
-        role="status"
-        aria-live="polite"
-      >
-        <Chip tono={sinCola ? "ambar" : "pizarra"}>{textoDeLaEstacion(pendientes, sinCola)}</Chip>
-      </div>
+      <InsigniaDeEstacion sinCola={sinCola} texto={textoDeLaEstacion(pendientes, sinCola)} />
       {trabajo && <HojaEtiquetasPrecio hoja={trabajo.hoja} impreso={trabajo.impreso} modo={modoDeEtiquetasGuardado()} rotulos={trabajo.rotulos} rotulosSueltos={trabajo.rotulosSueltos} estacion />}
     </>
   );

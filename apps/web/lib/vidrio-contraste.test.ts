@@ -118,9 +118,12 @@ function color(valor: string, vars: Record<string, string>): Rgba {
     const pct = Number(conPct[2]) / 100;
     const ca = color(conPct[1], vars);
     const cb = color(b, vars);
-    // color-mix con transparente: el color no cambia y baja su alfa; con otro color opaco, se mezclan los canales.
-    if (cb[3] === 0) return [ca[0], ca[1], ca[2], ca[3] * pct];
-    return [ca[0] * pct + cb[0] * (1 - pct), ca[1] * pct + cb[1] * (1 - pct), ca[2] * pct + cb[2] * (1 - pct), 1];
+    // color-mix mezcla con el alfa premultiplicado (CSS Color 5): con transparente, el color no cambia y baja su alfa; entre dos opacos, se
+    // mezclan los canales; con uno a medias (la lente del chip: un tono dentro de un vidrio al 75 %), pesa según cuánto se ve cada uno.
+    const alfa = ca[3] * pct + cb[3] * (1 - pct);
+    if (alfa === 0) return [0, 0, 0, 0];
+    const canal = (i: number) => (ca[i] * ca[3] * pct + cb[i] * cb[3] * (1 - pct)) / alfa;
+    return [canal(0), canal(1), canal(2), alfa];
   }
   throw new Error(`no entiendo el color «${v}»`);
 }
@@ -194,6 +197,50 @@ describe("la letra de un botón se lee sobre su vidrio, en el peor tramo del deg
     for (const [selector, estado] of BOTONES) {
       it(`${selector}${estado} en ${nombreTema} pasa 4.5:1`, () => {
         expect(peorLetra(selector, nombreTema, estado)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
+/** La insignia de una estación de impresión (`InsigniaDeEstacion`): letra de 13 px en el tono del chip, sobre la lente del chip, sobre el
+ *  vidrio de lo que flota con letra chica, sobre lo que la pantalla tenga detrás. Puede pasar cualquier cosa por debajo, así que se mide
+ *  contra las dos puntas de la paleta (una tarjeta de tinta y la crema de la página) y el papel. Con el vidrio de siempre daba 3,2:1
+ *  (docs/milimetro/auditorias/2026-12-21-insignia-de-estacion.md). */
+describe("la insignia de estación se lee pase lo que pase por detrás", () => {
+  const leerTsx = (ruta: string) => readFileSync(join(__dirname, "..", ruta), "utf8");
+  const pantalla = leer(`${carpetaVidrio}/pantalla.css`);
+  const LENTE = '.chip-cayla:not([data-tono="apagado"], [data-tono="tinta"])';
+  const lente: Record<NombreTema, string | null> = {
+    claro: propiedad(pantalla, LENTE, "background"),
+    oscuro: propiedad(pantalla, `:root[data-tema="oscuro"] ${LENTE}`, "background"),
+  };
+
+  it("las dos estaciones dibujan la misma pieza, y esa pieza usa el vidrio que se mide aquí", () => {
+    expect(leerTsx("components/impresion/InsigniaDeEstacion.tsx")).toContain("var(--vidrio-flota-letra-fondo)");
+    for (const estacion of ["components/impresion/EstacionActiva.tsx", "components/impresion/EstacionDeEtiquetasActiva.tsx"]) {
+      const texto = leerTsx(estacion);
+      expect(texto, estacion).toContain("<InsigniaDeEstacion");
+      expect(texto, `${estacion} vuelve a dibujar su insignia a mano`).not.toContain("<Chip");
+    }
+  });
+
+  for (const nombreTema of Object.keys(TEMAS) as NombreTema[]) {
+    for (const tono of ["pizarra", "ambar"]) {
+      it(`el chip ${tono} pasa 4.5:1 en ${nombreTema}, con una tarjeta de tinta, la crema o el papel detrás`, () => {
+        const vars = { ...TEMAS[nombreTema], "--tono-chip": `var(--color-${tono})` };
+        const fondoLente = lente[nombreTema];
+        expect(fondoLente, "la lente del chip en vidrio/pantalla.css").not.toBeNull();
+        const vidrio = color("var(--vidrio-flota-letra-fondo)", vars);
+        const letra = color(`var(--color-${tono})`, vars);
+        let peor = Infinity;
+        for (const detras of ["--color-tinta", "--color-crema", "--color-papel"]) {
+          const bajo = sobre(vidrio, color(`var(${detras})`, vars));
+          for (const tramo of tramos(fondoLente!, vars)) {
+            const pintado = sobre(tramo, bajo);
+            peor = Math.min(peor, contraste(sobre(letra, pintado), pintado));
+          }
+        }
+        expect(peor).toBeGreaterThanOrEqual(4.5);
       });
     }
   }
