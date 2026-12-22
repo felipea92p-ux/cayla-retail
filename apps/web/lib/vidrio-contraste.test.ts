@@ -110,14 +110,17 @@ function color(valor: string, vars: Record<string, string>): Rgba {
     if (!vars[unaVar[1]]) throw new Error(`no existe ${unaVar[1]}`);
     return color(vars[unaVar[1]], vars);
   }
-  const mezcla = v.match(/^color-mix\(in srgb,\s*(.*)\)$/);
+  const mezcla = v.match(/^color-mix\(in (srgb|oklab),\s*(.*)\)$/);
   if (mezcla) {
-    const [a, b] = partes(mezcla[1]);
+    const [a, b] = partes(mezcla[2]);
     const conPct = a.match(/^(.*\S)\s+([\d.]+)%$/);
     if (!conPct) throw new Error(`no entiendo la mezcla «${v}»`);
     const pct = Number(conPct[2]) / 100;
     const ca = color(conPct[1], vars);
     const cb = color(b, vars);
+    // En oklab solo se entiende la mezcla con transparente (`--color-secundario`, la letra del chip neutro): ahí da lo mismo que en srgb,
+    // el color no cambia y baja su alfa. Entre dos colores opacos el resultado sería otro, y esta cuenta no lo hace.
+    if (mezcla[1] === "oklab" && cb[3] !== 0) throw new Error(`no sé mezclar en oklab dos colores opacos: «${v}»`);
     // color-mix mezcla con el alfa premultiplicado (CSS Color 5): con transparente, el color no cambia y baja su alfa; entre dos opacos, se
     // mezclan los canales; con uno a medias (la lente del chip: un tono dentro de un vidrio al 75 %), pesa según cuánto se ve cada uno.
     const alfa = ca[3] * pct + cb[3] * (1 - pct);
@@ -244,6 +247,83 @@ describe("la insignia de estación se lee pase lo que pase por detrás", () => {
       });
     }
   }
+});
+
+/** El chip de estado (`<Chip>`, `components/ui/Chip.tsx`) en oscuro, sobre cada vidrio donde se dibuja: la letra de 13 px en el tono del chip,
+ *  sobre cada punta de su lente, sobre la superficie, sobre lo que haya detrás. En oscuro la lente no tenía base propia (el tono al 22 % sobre
+ *  lo que hubiera debajo) y el vidrio es más claro que la página: pizarra daba 4,29 en una tabla, 3,38 en la fila abierta y 2,97 en la tarjeta
+ *  Serena con el mouse encima. Felipe eligió la opción A (2026-12-21): la lente se tiñe sobre la crema de la página
+ *  (docs/milimetro/auditorias/2026-12-21-chip-en-oscuro-sobre-vidrio.md). */
+describe("el chip de estado se lee sobre cualquier vidrio, en oscuro", () => {
+  const pantalla = leer(`${carpetaVidrio}/pantalla.css`);
+  const marco = leer(`${carpetaVidrio}/marco.css`);
+  const vars = TEMAS.oscuro;
+  const LENTE = '.chip-cayla:not([data-tono="apagado"], [data-tono="tinta"])';
+  const lente = propiedad(pantalla, `:root[data-tema="oscuro"] ${LENTE}`, "background");
+  const filaEncima = propiedad(pantalla, ':root[data-tema="oscuro"] .tabla-cayla .fila-cayla:hover', "background-color");
+  const filaAbierta = propiedad(pantalla, ':root[data-tema="oscuro"] .tabla-cayla .fila-cayla:is([aria-current="true"], [aria-current="page"])', "background-color");
+  // El Lienzo (el fondo de la página) va de arriba abajo: en oscuro sube apenas hacia el papel arriba. Se prueban sus dos puntas.
+  const lienzo = declaraciones(cuerpos(marco, ':root[data-tema="oscuro"] .marco-lienzo')[0] ?? "");
+  const pagina = ["--lienzo-alto", "--lienzo-bajo"].map((k) => lienzo[k]);
+  // Lo que flota quieto puede tener cualquier cosa detrás: un botón primario (crema en oscuro), la página o una tarjeta.
+  const cualquiera = ["var(--color-tinta)", "var(--color-crema)", "var(--color-papel)"];
+
+  // La letra y el tono de la lente de cada uno, como los dibuja Chip.tsx (el neutro es `text-taupe`, que tema.css lleva a `secundario`).
+  const TONOS: Record<string, { letra: string; tono: string }> = {
+    pizarra: { letra: "var(--color-pizarra)", tono: "var(--color-pizarra)" },
+    ambar: { letra: "var(--color-ambar)", tono: "var(--color-ambar)" },
+    neutro: { letra: "var(--color-secundario)", tono: "var(--color-taupe)" },
+    verde: { letra: "var(--color-verde)", tono: "var(--color-verde)" },
+    rojo: { letra: "var(--color-rojo-profundo)", tono: "var(--color-rojo)" },
+  };
+  // Cada superficie: sus capas de abajo hacia arriba y lo que puede haber detrás.
+  const SUPERFICIES: Array<[string, Array<string | null>, string[]]> = [
+    ["la página", [], pagina],
+    ["una tabla o tarjeta de vidrio claro", ["var(--vidrio-claro-fondo)"], pagina],
+    ["la fila de una tabla con el mouse encima", ["var(--vidrio-claro-fondo)", filaEncima], pagina],
+    ["la fila abierta de una tabla", ["var(--vidrio-claro-fondo)", filaAbierta], pagina],
+    ["una placa", ["var(--placa-fondo)"], pagina],
+    ["una placa Serena", ["var(--serena-fondo)"], pagina],
+    ["una placa Serena con el mouse encima", ["var(--serena-fondo-encima)"], pagina],
+    ["la lámina de vidrio", ["var(--lamina-vidrio-fondo)"], pagina],
+    ["la placa del ticket", ["var(--ticket-placa-fondo)"], pagina],
+    ["una hoja sobre su velo", ["var(--vidrio-velo)", "var(--vidrio-hoja-fondo)"], pagina],
+    ["una tarjeta dentro de una hoja", ["var(--vidrio-velo)", "var(--vidrio-hoja-fondo)", "var(--placa-fondo)"], pagina],
+    ["vidrio claro dentro de una hoja", ["var(--vidrio-velo)", "var(--vidrio-hoja-fondo)", "var(--vidrio-claro-fondo)"], pagina],
+    ["un cajón sin velo", ["var(--vidrio-hoja-fondo)"], cualquiera],
+    ["una tarjeta dentro de un cajón sin velo", ["var(--vidrio-hoja-fondo)", "var(--placa-fondo)"], cualquiera],
+    ["lo que flota (la lista de un combo, la cabecera, la isla)", ["var(--vidrio-flota-fondo)"], cualquiera],
+    ["el globo de una tabla", ["var(--globo-tabla-fondo)"], cualquiera],
+  ];
+
+  it("la lente oscura, las filas y el Lienzo se leen de su archivo", () => {
+    expect(lente, "la lente oscura del chip en vidrio/pantalla.css").not.toBeNull();
+    expect(filaEncima, "la fila con el mouse encima, en oscuro").not.toBeNull();
+    expect(filaAbierta, "la fila abierta, en oscuro").not.toBeNull();
+    expect(pagina.every(Boolean), "las dos puntas del Lienzo oscuro en vidrio/marco.css").toBe(true);
+  });
+
+  it.each(SUPERFICIES)("pasa 4.5:1 sobre %s", (_nombre, capas, detras) => {
+    const fallan: string[] = [];
+    for (const [nombre, { letra, tono }] of Object.entries(TONOS)) {
+      const v = { ...vars, "--tono-chip": tono };
+      const tinta = color(letra, v);
+      let peor = Infinity;
+      for (const fondo of detras) {
+        // Cada capa puede ser un degradado: se prueba cada una de sus puntas.
+        let bajos = [color(fondo, v)];
+        for (const capa of capas) bajos = bajos.flatMap((b) => tramos(capa!, v).map((t) => sobre(t, b)));
+        for (const bajo of bajos) {
+          for (const punta of tramos(lente!, v)) {
+            const pintado = sobre(punta, bajo);
+            peor = Math.min(peor, contraste(sobre(tinta, pintado), pintado));
+          }
+        }
+      }
+      if (peor < 4.5) fallan.push(`${nombre} ${peor.toFixed(2)}`);
+    }
+    expect(fallan).toEqual([]);
+  });
 });
 
 /** Lo que se escribe o se marca: su borde es lo único que lo identifica como control (ADR-0516). */

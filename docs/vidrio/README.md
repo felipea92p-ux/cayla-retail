@@ -55,7 +55,7 @@ las piezas que ya eligió Felipe y toda pantalla trae (los botones gota, la cabe
 | Pestañas de sección | `ui/Pestanas` (35 archivos) | En código | A · La gota de Mi perfil | `pestanas-vidrio-2026-10/` |
 | Buscador | `ui/Buscador.tsx` | En código | A · Pozo (píldora hundida de 44 px que sube al escribir) | `buscador-filtros-vidrio-2026-10/` |
 | Filtros (píldora, «Filtros», limpiar) | `ui/FiltrosPildora.tsx`, `ui/FiltrosPuestos.tsx` | En código | A · Gotas, la puesta ahumada con su ✓ | `buscador-filtros-vidrio-2026-10/` |
-| Insignias de estado | `ui/Chip.tsx` (288 archivos) | En código | A · Lente de color | `insignias-vidrio-2026-10/` |
+| Insignias de estado | `ui/Chip.tsx` (288 archivos) | En código | A · Lente de color; en oscuro, la lente sobre la página (Felipe 2026-12-21, `docs/milimetro/auditorias/2026-12-21-chip-en-oscuro-sobre-vidrio.md`) | `insignias-vidrio-2026-10/` |
 | Estados vacíos | `ui/Vacio.tsx` (217 archivos) | En código | B · Pozo | `vacio-paginas-vidrio-2026-10/` |
 | Paginación | `ui/Paginas.tsx` (31 archivos con sus usuarios) | En código | A · Gota en su pozo | `vacio-paginas-vidrio-2026-10/` |
 | Globito con número | `ui/Globito.tsx` (15 archivos) | En código | A · Gota | `insignias-vidrio-2026-10/` |
