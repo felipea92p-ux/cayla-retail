@@ -139,3 +139,24 @@ Revierte en Retail: «Lo peligroso, rojo desde el principio» (ADR-0358, 2026-10
 **Lo que se probó.** Sobre el vidrio de siempre solo pasa el contorno de tinta; la neutra, el rojo y el ámbar de «sin conexión» no llegan. En oscuro ni el vidrio opaco alcanza (4,1:1): la lente de color del `<Chip>` lo aclara. Se le mostraron a Felipe tres opciones sobre un mismo vidrio más tapado (A: la insignia de hoy; B: la neutra; C: el contorno de tinta).
 
 **Lo decidido (Felipe, opción A).** Una receta nueva, `--vidrio-flota-letra-fondo`: el vidrio al 94 % en claro y la crema de la página al 96 % en oscuro; en su versión maciza, papel. La insignia no cambia de cara (pizarra si trabaja, ámbar si no llega a su cola) y pasa a ser una sola pieza para las dos estaciones (`components/impresion/InsigniaDeEstacion.tsx`). Peor caso medido: 4,69 en claro y 4,88 en oscuro; «sin conexión», 4,92 y 5,21. Lo vigila `lib/vidrio-contraste.test.ts`, que falla con el vidrio de antes. Como toda receta, viaja sola a Dynamic.
+
+## Actualización 2026-12-21 (b): en oscuro, la lente del chip se tiñe sobre la página
+
+**El problema.** La lente del `<Chip>` (`vidrio/pantalla.css`) en claro se apoya en una base de vidrio blanco al 75 %, así que lo de debajo casi no
+cuenta. En oscuro no tenía base: era el tono al 22 % arriba y al 12 % abajo, transparente. Y en oscuro el vidrio (`#33302a`) es más claro que la
+página (`#1c1a17`), así que sobre cualquier vidrio el fondo de la letra subía. Medido en el ERP local, en oscuro: pizarra pasaba sobre la página (5,10)
+pero no sobre una tabla (4,29), una hoja (4,40), una tarjeta dentro de una hoja (3,71), la fila abierta de una tabla (3,38) ni la tarjeta Serena con el
+mouse encima (2,97). Ámbar, verde y rojo, igual con un poco más de margen. Las cifras y la lámina, en
+`docs/milimetro/auditorias/2026-12-21-chip-en-oscuro-sobre-vidrio.md`.
+
+**Lo que se probó.** Tres arreglos, solo en oscuro y solo con tokens, en una lámina con las piezas reales: A, la lente sobre la página; B, menos tinte y
+la letra del tono mezclada con tinta; C, solo menos tinte. B pasaba en todas las superficies de todos los días, pero no con un botón primario justo
+detrás de lo que flota, y aclaraba los tonos hasta parecerse. C no pasaba en la fila abierta ni en la tarjeta Serena con el mouse encima. Los
+«-profundo» que ya existen no alcanzan: pizarra no tiene, y en oscuro ámbar y verde aclaran poco.
+
+**Lo decidido (Felipe, opción A).** En oscuro, la lente se tiñe sobre la crema de la página al 85 %: el tono al 22 % arriba y al 12 % abajo, como antes,
+pero sobre una base propia, como en claro. El chip se ve igual sobre cualquier vidrio (una ventanita oscura teñida de su tono) y no depende de lo que
+pase por debajo. Peor caso por receta: 4,92 en las superficies de todos los días y 4,55 con un botón primario detrás de lo que flota. El claro no
+cambia. Lo vigila `lib/vidrio-contraste.test.ts` («el chip de estado se lee sobre cualquier vidrio, en oscuro»), que fallaba con la lente de antes.
+`vidrio/pantalla.css` es de lo que Dynamic mira y no viaja solo: queda como tarea allá.
+
