@@ -6,5 +6,5 @@
   Medido otra vez: 0 de 152 lugares bajo 4,5:1 (antes 26 de 159; el peor pasa de 3,38 a 5,04); Vender a 375 px, 5,53 en oscuro y 5,62 en claro.
 - [x] Candado en `lib/vidrio-contraste.test.ts` («el chip de estado se lee sobre cualquier vidrio, en oscuro»): falla con la lente de antes.
 - [ ] **Dynamic:** cambiar su chip igual (`vidrio/pantalla.css` se mira, no viaja solo).
-- [ ] **Aparte, visto de paso:** en Finanzas ▸ Dinero, el globo de la guía (`aside.guia-oferta`) tapa los chips «Sin cuenta» de la tabla de medios al
-  entrar. No es del chip; no se midió más.
+- [x] **Aparte, visto de paso:** en Finanzas ▸ Dinero, el globo de la guía (`aside.guia-oferta`) tapaba los chips «Sin cuenta» de la tabla de medios.
+  Arreglado el 2026-12-22 en la rama `claude/guia-oferta-no-tapa` (`docs/backlog/2026-12-22-guia-oferta-no-tapa.md`).

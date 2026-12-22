@@ -118,6 +118,31 @@ export function esEntradaDelMenu(pathname: string, entradas: readonly string[]):
 export type Caja = { top: number; left: number; width: number; height: number };
 export type Ventana = { ancho: number; alto: number };
 
+/** ¿Esta pieza fija flota contra el borde de abajo? (la barra de Finanzas, la isla del celular, la insignia de una estación). Llega hasta
+ *  48 px del borde y mide un tercio del alto o menos: el Lienzo, un velo o el menú lateral, de borde a borde, no cuentan. */
+export function flotaAbajo(pieza: Caja, ventana: Ventana): boolean {
+  const abajo = pieza.top + pieza.height;
+  return pieza.width > 0 && pieza.height > 0 && abajo >= ventana.alto - 48 && abajo <= ventana.alto + 1 && pieza.height <= ventana.alto / 3;
+}
+
+/** Dónde se apoya la oferta de la guía, en px desde el borde de abajo (2026-12-22): encima de lo que ya flota abajo en su misma columna, con
+ *  aire, para no taparlo (en Finanzas ▸ Dinero tapaba la punta de la barra, «Cuadrar con el banco»). Sin nada debajo, a 16 px, como siempre. */
+export function pisoDeLaOferta(columna: { left: number; right: number }, piezas: readonly Caja[], ventana: Ventana, aire = 16): number {
+  let piso = aire;
+  for (const p of piezas) {
+    if (!flotaAbajo(p, ventana)) continue;
+    if (p.left >= columna.right || p.left + p.width <= columna.left) continue; // en otra columna: no se tocan
+    piso = Math.max(piso, ventana.alto - p.top + aire);
+  }
+  return Math.round(piso);
+}
+
+/** El aire que la pantalla deja al final mientras la oferta está abierta: lo que ocupa la oferta desde el borde, más aire. Así lo último de
+ *  la pantalla (los chips «Sin cuenta» y «Ver todas con filtros» de Finanzas ▸ Dinero) y lo que recibe el foco pueden subir por encima. */
+export function reservaDeLaOferta(piso: number, altoOferta: number, aire = 16): number {
+  return Math.round(piso + altoOferta + aire);
+}
+
 /** El recorte del velo: la pieza con aire alrededor, sin salirse de la ventana. */
 export function recorteDe(pieza: Caja, ventana: Ventana, margen = 8): Caja {
   const top = Math.max(4, pieza.top - margen);
