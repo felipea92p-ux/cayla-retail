@@ -1110,7 +1110,7 @@ describe("Felipe 2026-10-14: sin proveedor y sin marca", () => {
   it("al cerrar, «De quién llegó» se pide solo si se abrió sin saberlo, y la guía coincide con lo que frena la base", () => {
     const base = { lineas: [sinMarca], decisiones: {}, sinAviso: true, responsable: true };
     expect(camposDelCierre(base).some((c) => c.id.startsWith("proveedor"))).toBe(false);
-    const fila = (proveedor: { id: string; nombre: string } | null) => ({ clave: "m1", marca: { id: "m1", nombre: "AELO" }, prendas: 3, proveedor, varios: false });
+    const fila = (proveedor: { id: string; nombre: string } | null) => ({ clave: "m1", marca: { id: "m1", nombre: "AELO" }, prendas: 3, proveedor, varios: false, sugerido: false });
     expect(camposDelCierre({ ...base, deQuien: [fila(null)] }).find((c) => c.id === "proveedor-m1")).toMatchObject({ requerido: true, hecho: false });
     expect(camposDelCierre({ ...base, deQuien: [fila({ id: "p", nombre: "P" })] }).find((c) => c.id === "proveedor-m1")).toMatchObject({ hecho: true });
   });
@@ -1546,6 +1546,20 @@ describe("de quién llegó, marca por marca, en un envío sin aviso (Felipe 2026
     expect(deQuienLlego([linea(1, 3, AELO, P1), linea(2, 2, AELO, null)])[0].proveedor).toBeNull();
     expect(deQuienLlego([linea(1, 2, null, null)], { "": P2 })[0].proveedor).toEqual(P2);
     expect(deQuienLlego([linea(1, 3, AELO, P1), linea(2, 2, AELO, P2)])[0].varios).toBe(true);
+  });
+  it("lo que la base propone sale ya elegido y marcado como propuesta; lo elegido o lo guardado manda (ADR-0752)", () => {
+    const de = (...x: Parameters<typeof deQuienLlego>) => deQuienLlego(...x).map((f) => [f.proveedor?.id ?? null, f.sugerido]);
+    expect(de([linea(1, 3, AELO, null)], {}, { aelo: P1 })).toEqual([["p1", true]]);
+    expect(de([linea(1, 3, AELO, null)], { aelo: P2 }, { aelo: P1 })).toEqual([["p2", false]]);
+    expect(de([linea(1, 3, AELO, P2)], {}, { aelo: P1 })).toEqual([["p2", false]]);
+    // A medias: completa con el mismo que ya tiene; si el que tiene es otro, pregunta en vez de pisarlo.
+    expect(de([linea(1, 3, AELO, P1), linea(2, 1, AELO, null)], {}, { aelo: P1 })).toEqual([["p1", true]]);
+    expect(de([linea(1, 3, AELO, P2), linea(2, 1, AELO, null)], {}, { aelo: P1 })).toEqual([[null, false]]);
+    expect(de([linea(1, 3, null, null)], {}, { aelo: P1 })).toEqual([[null, false]]);
+  });
+  it("lee lo que propone la base, y nada si la base todavía no lo manda", () => {
+    expect(leerConteosDelEnvio({ despacho_id: "d", sugeridos: [{ marca_id: "aelo", proveedor: P1 }, { marca_id: null, proveedor: P2 }, { marca_id: "mir", proveedor: null }] })?.sugeridos).toEqual({ aelo: P1 });
+    expect(leerConteosDelEnvio({ despacho_id: "d" })?.sugeridos).toEqual({});
   });
 });
 

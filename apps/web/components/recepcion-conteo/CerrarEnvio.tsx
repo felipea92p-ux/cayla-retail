@@ -48,7 +48,7 @@ import { dudaDeCosto } from "@/lib/referencia-de-costo";
 import { agruparLineasDelCierre, camposDelCierrePorGrupo, nombreDelGrupoDelCierre, causasDelGrupo, filasDelCierre, lineaDeLaPrenda, lineaDelGrupo, textoDeLasPlegadas, textoDeLoQueFalta, type GrupoDeLineas } from "@/lib/recepcion-grupos-reglas";
 import { pideRevisarAlRecibir, precioUnicoAlCerrar, textoRevisarAlRecibir } from "@/lib/precio-propuesto-reglas";
 import { borrarBorradorDelCierre, conCostosDecididos, conLoDecidido, costosCambiados, costosDeCombinacionCambiados, decisionCambiada, type FotoDelCierre, guardarBorradorDelCierre, leerBorradorDelCierre } from "@/lib/recepcion-cierre-borrador";
-import { type PrendaConCosto, lineasSinModelosEnCero, modelosEnCeroDe, textoModelosEnCero, avisoDePrecioRechazado, type CambioDePrecio, cambioDePrecioDeCompra, camposDelCierre, conCostoDeHoy, contadasDe, costoComoTexto, costoDePrendaTexto, esRegaloFuera, filasDeCostoEnStock, filasDeLaFirma, pideFirmaAlCerrar, textoCostoEnStock, costosDePrendaConProblema, type CostosDePrendas, costoDelGrupo, detalleDelModelo, deQuienLlego, type FilaDeQuien, idCampoProveedor, type DecisionCierre, decisionInicial, detalladas, detalleParaDespues, diferenciaDe, HINT_CONTEO_CAMBIADO, idCampoCierre, leerCostoCierre, type ClaveLinea, type LineaParaContar, lineasParaCerrar, lineaVisible, marcaDeLinea, mensajeAlGuardar, nombreDeLinea, prendasConCosto, resumenDelCierre, textoBotonCerrar, textoResumenDelCierre, TOPES_CONTEO, unidadesSinIdentificar } from "@/lib/recepcion-conteo-reglas";
+import { type PrendaConCosto, lineasSinModelosEnCero, modelosEnCeroDe, textoModelosEnCero, avisoDePrecioRechazado, type CambioDePrecio, cambioDePrecioDeCompra, camposDelCierre, conCostoDeHoy, contadasDe, costoComoTexto, costoDePrendaTexto, esRegaloFuera, filasDeCostoEnStock, filasDeLaFirma, pideFirmaAlCerrar, textoCostoEnStock, costosDePrendaConProblema, type CostosDePrendas, costoDelGrupo, detalleDelModelo, deQuienLlego, type FilaDeQuien, idCampoProveedor, type DecisionCierre, decisionInicial, detalladas, detalleParaDespues, diferenciaDe, HINT_CONTEO_CAMBIADO, idCampoCierre, leerCostoCierre, type ClaveLinea, type ConteosDelEnvio, type LineaParaContar, lineasParaCerrar, lineaVisible, marcaDeLinea, mensajeAlGuardar, nombreDeLinea, prendasConCosto, resumenDelCierre, textoBotonCerrar, textoResumenDelCierre, TOPES_CONTEO, unidadesSinIdentificar } from "@/lib/recepcion-conteo-reglas";
 import { VALOR_OTRO } from "@/lib/recepcion-envio-reglas";
 import { cambiarPreciosEnRecepcion, cerrarConteo, corregirGuiaEnvio, leerCostosDeHoy, leerObservacionesDelEnvio, leerPreciosDeCombinaciones, ponerProveedorDeMarca, validarPreciosEnRecepcion } from "@/lib/recepcion-conteo-acciones";
 import {
@@ -95,6 +95,7 @@ export function CerrarEnvio({
   veDinero,
   soloSede = false,
   proveedores = [],
+  sugeridos,
   onProveedorNuevo,
   esperandoGuardar,
   onVolver,
@@ -117,6 +118,8 @@ export function CerrarEnvio({
   /** Una terminal (Felipe 2026-10-26): el precio de venta vale solo en su sede; la base no le deja cambiar el de todas. */
   soloSede?: boolean;
   proveedores?: readonly ProveedorDeLaLista[];
+  /** De quién sería cada marca sin proveedor (ADR-0752): sale ya elegido y se guarda al cerrar. */
+  sugeridos?: ConteosDelEnvio["sugeridos"];
   /** Se agregó un proveedor desde «De quién llegó» (ADR-0635): la pantalla lo suma a su lista. */
   onProveedorNuevo?: (p: ProveedorDeLaLista) => void;
   /** Algo de lo contado todavía se está guardando: se espera antes de cerrar. */
@@ -255,7 +258,7 @@ export function CerrarEnvio({
   const [puestos, setPuestos] = useState<Record<string, { id: string; nombre: string }>>({});
   const [poniendo, setPoniendo] = useState<string | null>(null);
   const [errorDeQuien, setErrorDeQuien] = useState<{ clave: string; texto: string } | null>(null);
-  const deQuien = sinAviso ? deQuienLlego(visibles, puestos) : [];
+  const deQuien = sinAviso ? deQuienLlego(visibles, puestos, sugeridos) : [];
   // «+ Agregar proveedor» en «De quién llegó» (ADR-0635): la marca a la que se le pone y lo escrito en su combo.
   const [agregandoProveedor, setAgregandoProveedor] = useState<{ fila: FilaDeQuien; tipeado: string } | null>(null);
   /** `recien`: el proveedor que se acaba de registrar, que todavía no está en `proveedores` (la pantalla lo suma en el próximo dibujo). */
@@ -582,6 +585,23 @@ export function CerrarEnvio({
     if (hayCostoDePrendaMalo()) return;
     setGuardando(true);
     setError(null);
+    // Los proveedores propuestos que nadie cambió se guardan aquí (ADR-0752), cada uno en su llamada: dentro del cierre se trabarían con una venta. Lo que
+    // ya quedó puesto deja de ser propuesta, así que un reintento no lo repite.
+    for (const f of deQuien) {
+      if (!f.sugerido || !f.proveedor) continue;
+      const prov = f.proveedor;
+      const { error: ep } = await ponerProveedorDeMarca({ p_despacho_id: detalle.id, p_marca_id: f.marca?.id ?? null, p_proveedor_id: prov.id }, responsable.firma());
+      responsable.despues(ep);
+      if (ep) {
+        const motivo = mensajeAlGuardar(ep, "poner de quién llegó");
+        setGuardando(false);
+        setErrorDeQuien({ clave: f.clave, texto: motivo });
+        setError({ texto: `No se cerró el envío. ${f.marca?.nombre ?? "Lo sin marca"}: ${motivo}`, recargar: false });
+        requestAnimationFrame(() => avisoError.current?.focus());
+        return;
+      }
+      setPuestos((p) => ({ ...p, [f.clave]: prov }));
+    }
     // La guía, si cambió (corregir_guia_envio sube la versión del envío: se cierra con la nueva). Vacía no borra la que había.
     // La versión sube y nunca baja: la más alta entre la que trajo la pantalla y la que devolvió la guía.
     let versionParaCerrar = Math.max(versionTrasGuia ?? 0, version);

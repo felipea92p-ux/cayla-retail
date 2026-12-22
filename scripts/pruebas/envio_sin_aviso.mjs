@@ -26,6 +26,8 @@
  *      cierre final; se corrige mientras siga en el almacén; sin proveedor sale a nombre de «Por confirmar»; lo demás sigue por repartir.
  *   B  LA PRENDA SIGUE EN SU LÍNEA (ADR-0749): le cambian la marca o la categoría con el envío abierto y se sigue guardando, llevando y
  *      cerrando; a una línea donde no estaba (o de la que una corrección la sacó) no entra.
+ *   Y  EL PROVEEDOR SE PONE SOLO (ADR-0752): con dos proveedores, el de la última recepción cerrada; el ya elegido en el envío manda; uno desactivado
+ *      no se propone; lo contado antes sale en `sugeridos` y se completa al cerrar.
  *   F  LA FORMA: permisos y RLS.
  *
  * USO
@@ -100,6 +102,8 @@ const MIGRACIONES = SIN_MIGRACION
       "20261207234000_dos_costos_al_deshacer_una_entrada.sql",
       // Lo que ya está en una línea se queda en ella aunque le cambien la marca o la categoría (casos B, ADR-0749).
       "20261217004000_prenda_sigue_en_su_linea_de_recibir.sql",
+      // Con dos proveedores, el que trajo la marca la última vez (casos Y, ADR-0752).
+      "20261222195000_proveedor_sugerido_y_sin_marca_por_confirmar.sql",
     ]
       .map((f) =>
         readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")
@@ -1366,6 +1370,72 @@ caso(
    reset role;
    select concat_ws(' / ', :'otra', :'nueva');`,
   "conteo_prenda_ajena / conteo_prenda_ajena",
+);
+
+// Y. EL PROVEEDOR SE PONE SOLO (ADR-0752) ----------------------------------------------------------------------------------
+// La marca de la prueba con DOS proveedores activos, y quién es cada uno: uno (:prov), dos (:prov2) o nadie.
+const DOS_PROVEEDORES = `reset role;
+   insert into retail.marca_proveedores (marca_id, proveedor_id) values (:'marca', :'prov2') on conflict do nothing;
+   ${como(MICAELA)}${EN_TIENDA}`;
+const QUIEN = (expr) => `(case ${expr} when :'prov'::uuid then 'uno' when :'prov2'::uuid then 'dos' else 'nadie' end)`;
+const DE_LAS_LINEAS = (d) => `(select string_agg(${QUIEN("k.proveedor_id")}, ',' order by k.extra_posicion) from retail.despacho_conteos k where k.despacho_id = :'${d}')`;
+const SUGERIDO = (d) => `coalesce((select string_agg(${QUIEN("(x -> 'proveedor' ->> 'id')::uuid")}, ',') from jsonb_array_elements(pg_temp.conteos(:'${d}') -> 'sugeridos') x), 'nada')`;
+// Un envío de la marca, contado sin decir de quién, y cerrado a nombre de :prov2.
+const RECIBIDA_DE_DOS = (d) => `${SIN_AVISO(d, { prov: "null::uuid" })}
+   select pg_temp.guarda(:'${d}', null, 2, ${VACIO}, null::int, null::int, :'prov2', :'cat', :'marca') \\g /dev/null
+   ${VERS(d, [], [1])}
+   select pg_temp.e(${CIERRA(d, [DEC(1)])}) as cierra_${d} \\gset`;
+caso(
+  "Y1 con dos proveedores: sin historia no se adivina; después, la línea nace con el que la trajo la última vez; desactivado, con el que queda",
+  `${MICAELA_RECIBE}${DOS_PROVEEDORES}
+   ${SIN_AVISO("a", { prov: "null::uuid" })}
+   select ${EXTRA("a", "cat", 1)} \\g /dev/null
+   ${RECIBIDA_DE_DOS("b")}
+   ${SIN_AVISO("c", { prov: "null::uuid" })}
+   select ${EXTRA("c", "cat", 1)} \\g /dev/null
+   reset role;
+   update retail.proveedores set activo = false where id = :'prov2';
+   ${como(MICAELA)}${EN_TIENDA}
+   ${SIN_AVISO("e", { prov: "null::uuid" })}
+   select ${EXTRA("e", "cat", 1)} \\g /dev/null
+   reset role;
+   select concat_ws(' / ', :'cierra_b', ${DE_LAS_LINEAS("a")}, ${DE_LAS_LINEAS("c")}, ${DE_LAS_LINEAS("e")});`,
+  "OK / nadie / dos / uno",
+);
+caso(
+  "Y2 lo contado antes de saberlo sale en «sugeridos», solo mirar no guarda nada, y poniéndolo se cierra; cerrado ya no sugiere",
+  `${MICAELA_RECIBE}${DOS_PROVEEDORES}
+   ${SIN_AVISO("a", { prov: "null::uuid" })}
+   select ${EXTRA("a", "cat", 3)} \\g /dev/null
+   select ${SUGERIDO("a")} as antes \\gset
+   ${RECIBIDA_DE_DOS("b")}
+   select ${SUGERIDO("a")} as despues \\gset
+   ${VERS("a", [], [1])}
+   select pg_temp.h(${CIERRA("a", [DEC(1)])}) as sin_poner \\gset
+   reset role;
+   select ${DE_LAS_LINEAS("a")} as sigue \\gset
+   ${como(MICAELA)}${EN_TIENDA}
+   select pg_temp.e(pg_temp.pone_marca(:'a', :'marca', :'prov2')) as pone \\gset
+   select pg_temp.e(${CIERRA("a", [DEC(1)])}) as cierra \\gset
+   select ${SUGERIDO("a")} as cerrado \\gset
+   select concat_ws(' / ', :'antes', :'despues', :'sin_poner', :'sigue', :'pone', :'cierra', :'cerrado');`,
+  "nada / dos / envio_sin_proveedor / nadie / OK / OK / nada",
+);
+caso(
+  "Y3 lo que se eligió en este envío para la marca manda sobre la última vez; lo sin marca no se sugiere",
+  `${MICAELA_RECIBE}${DOS_PROVEEDORES}
+   ${RECIBIDA_DE_DOS("b")}
+   ${SIN_AVISO("c", { prov: "null::uuid" })}
+   select ${EXTRA("c", "cat", 1)} \\g /dev/null
+   select pg_temp.e(pg_temp.pone_marca(:'c', :'marca', :'prov')) as cambia \\gset
+   select ${EXTRA("c", "cat2", 1)} \\g /dev/null
+   select pg_temp.guarda(:'c', null, 1, ${VACIO}, null::int, null::int, null::uuid, :'cat2', null::uuid) \\g /dev/null
+   select ${SUGERIDO("c")} as sugiere \\gset
+   reset role;
+   select concat_ws(' / ', :'cambia', ${DE_LAS_LINEAS("c")}, :'sugiere',
+     has_function_privilege('authenticated', 'retail.fn_proveedor_sugerido_de_marca(uuid)', 'execute'),
+     has_function_privilege('authenticated', 'retail.fn_proveedor_sugerido_en_envio(uuid,uuid)', 'execute'));`,
+  "OK / uno,uno,nadie / nada / f / f",
 );
 
 caso(
