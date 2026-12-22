@@ -143,6 +143,7 @@
     "pruebas:reversa-de-cobro": "node scripts/pruebas/reversa_de_cobro_por_su_cuenta.mjs",
     "pruebas:perdidas": "node scripts/pruebas/perdidas.mjs",
     "pruebas:ingresos-por-modelo": "node scripts/pruebas/ingresos_por_modelo.mjs",
+    "pruebas:ingresos-por-envio": "node scripts/pruebas/ingresos_por_envio.mjs",
     "pruebas:resumen-finanzas": "node scripts/pruebas/resumen_finanzas.mjs",
     "pruebas:resumen-por-partes": "node scripts/pruebas/resumen_finanzas_por_partes.mjs",
     "pruebas:flujo-real-dias": "node scripts/pruebas/flujo_real_dias.mjs",

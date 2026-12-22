@@ -36,8 +36,8 @@ import {
   type ParamsPerdidas,
 } from "@/lib/perdidas-reglas";
 import { IngresosVista } from "@/components/ingresos/IngresosVista";
-import { getIngresosPorModelo } from "@/lib/ingresos";
-import { hrefIngresos, rangoIngresos, type ParamsIngresos } from "@/lib/ingresos-reglas";
+import { getIngresosPorEnvio, getIngresosPorModelo } from "@/lib/ingresos";
+import { agrupacionIngresos, hrefIngresos, rangoIngresos, type ParamsIngresos } from "@/lib/ingresos-reglas";
 import { getEmpresasAqui } from "@/lib/empresas-de-sede";
 import { FiltrosMovimientos } from "@/components/FiltrosMovimientos";
 import { TiposMovimiento } from "@/components/movimientos/TiposMovimiento";
@@ -71,7 +71,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
   const persona = await requirePersonaActualV2();
   const params = await searchParams;
   // La pestaña «Ingresos»: qué prendas entraron, por modelo. Como Pérdidas, es una vista de Movimientos, no un módulo.
-  if (params.vista === "ingresos") return <PaginaIngresos ubicacionId={persona.ubicacionId} params={params} />;
+  if (params.vista === "ingresos") return <PaginaIngresos ubicacionId={persona.ubicacionId} puedeRecibir={veModulo(persona, "recibir")} params={params} />;
   // ADR-0328 act. 14: «Pérdidas» es una pestaña de Movimientos, no un módulo (ADR-0306): quien ve Movimientos la ve.
   if (params.vista === "perdidas") {
     // Los respaldos («Conteo 7», «Traslado 24») enlazan solo si la cuenta ve esa pantalla (ADR-0161, como los atajos).
@@ -246,16 +246,21 @@ function PestanasMovimientos({ activa }: { activa: "movimientos" | "ingresos" | 
 
 /** La pestaña «Ingresos»: el rango de la URL (por defecto, 7 días) y la lectura por modelo. Sin filtros de Movimientos: es otra
  *  pregunta («¿qué llegó?»), con su propio período. Si la base no responde, la vista lo dice (`null`), nunca un 0. */
-async function PaginaIngresos({ ubicacionId, params }: { ubicacionId: string; params: ParamsIngresos }) {
+async function PaginaIngresos({ ubicacionId, puedeRecibir, params }: { ubicacionId: string; puedeRecibir: boolean; params: ParamsIngresos }) {
   const hoy = hoyLima();
   const rango = rangoIngresos(params, hoy);
-  const [ubicaciones, ingresos] = await Promise.all([getUbicaciones(), getIngresosPorModelo(ubicacionId, rango.desde, rango.hasta)]);
+  const agrupar = agrupacionIngresos(params);
+  const [ubicaciones, ingresos, porEnvio] = await Promise.all([
+    getUbicaciones(),
+    getIngresosPorModelo(ubicacionId, rango.desde, rango.hasta),
+    agrupar === "envio" ? getIngresosPorEnvio(ubicacionId, rango.desde, rango.hasta) : null,
+  ]);
   const sede = ubicaciones.find((u) => u.id === ubicacionId)?.nombre ?? "esta sede";
   return (
     <div className="space-y-6">
-      <EncabezadoPagina sede={sede} titulo="Movimientos" subtitulo="Ingresos: qué prendas entraron a esta sede, por modelo." />
+      <EncabezadoPagina sede={sede} titulo="Movimientos" subtitulo={agrupar === "modelo" ? "Ingresos: qué prendas entraron a esta sede, por modelo." : "Ingresos: qué prendas entraron a esta sede, por envío."} />
       <PestanasMovimientos activa="ingresos" />
-      <IngresosVista ingresos={ingresos} rango={rango} sede={sede} hoy={hoy} />
+      <IngresosVista ingresos={ingresos} porEnvio={porEnvio} agrupar={agrupar} puedeRecibir={puedeRecibir} rango={rango} sede={sede} hoy={hoy} />
     </div>
   );
 }

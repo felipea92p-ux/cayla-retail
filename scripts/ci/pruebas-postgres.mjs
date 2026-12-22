@@ -248,6 +248,10 @@ export const PRUEBAS = [
   // sede entre dos fechas (hora de Lima); no cuenta traslados anulados, ajustes ni otra sede; cuadra con el libro; permisos. ROLLBACK.
   "pruebas:ingresos-por-modelo",
 
+  // Ingresos por envío (ADR-0752): las mismas entradas repartidas por envío; sin envío, por día y proveedor; la carga inicial, por día. Cuadra con
+  // la lectura por modelo, variante por variante; permisos; sin dinero. ROLLBACK.
+  "pruebas:ingresos-por-envio",
+
   // Resumen de Finanzas (ADR-0195 F10): cada número es el de su fase (F2–F9 y Presupuesto) mirando CAYLA entera, una
   // tienda, el Taller y la empresa; cada aviso aparece cuando corresponde; el gasto fuera de lo normal; permisos. ROLLBACK.
   "pruebas:resumen-finanzas",
