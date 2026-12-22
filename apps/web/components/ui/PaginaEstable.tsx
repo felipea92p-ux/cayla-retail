@@ -12,6 +12,8 @@ import {
   puedeSoltar,
   reservaNecesaria,
   reservaPublicada,
+  sinReservaPorZona,
+  ZONA_SIN_RESERVA_EN_CELULAR,
   type Medida,
 } from "@/lib/pagina-estable-reglas";
 
@@ -115,6 +117,20 @@ function llevarA(c: Element, arriba: number) {
   else c.scrollTop = arriba;
 }
 
+/**
+ * Marca su zona para que, en el celular, `<PaginaEstable>` no reserve aire al fondo: la página y sus hojas se recogen con su contenido
+ * (`sinReservaPorZona`). Va una vez en el layout de la zona (hoy, Recibir); mientras está montada, la marca vive en `<html>`, que es lo que
+ * también alcanza a las hojas, montadas en un portal fuera de la página. En la computadora no cambia nada.
+ */
+export function SinReservaEnCelular() {
+  useEffect(() => {
+    const raiz = document.documentElement;
+    raiz.setAttribute(ZONA_SIN_RESERVA_EN_CELULAR, "");
+    return () => raiz.removeAttribute(ZONA_SIN_RESERVA_EN_CELULAR);
+  }, []);
+  return null;
+}
+
 export function PaginaEstable() {
   const pathname = usePathname();
   const alNavegar = useRef<() => void>(() => {});
@@ -171,6 +187,12 @@ export function PaginaEstable() {
       // Un clic en una casilla dispara después su `change`, cuando React ya repintó: medir ahí tomaría la foto de
       // DESPUÉS del recorte. El `change` solo abre vigilancia propia si no viene pegado a un clic (un select con teclado).
       if (esChangeInmediatoAlClic(e.type, vigilancia ? performance.now() - vigilancia.inicio : null)) return;
+      // Una zona que en el celular se recoge con su contenido (`<SinReservaEnCelular>`, hoy Recibir): ni vigila ni deja aire.
+      if (sinReservaPorZona(document.documentElement.hasAttribute(ZONA_SIN_RESERVA_EN_CELULAR), window.innerWidth)) {
+        terminarVigilancia();
+        soltar();
+        return;
+      }
       // Medir menos (ADR-0623): una letra más en el mismo campo sigue la ráfaga sin volver a buscar su contenedor (recorrer los
       // ancestros con `getComputedStyle` en cada tecla era el costo), y un clic que solo pone el cursor en una caja de texto no
       // puede achicar nada.

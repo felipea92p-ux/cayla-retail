@@ -76,7 +76,7 @@
       "BotonImprimir «Imprimir»"
     ],
     "components/FilaMovimientoCaja.tsx": [
-      "button «{`Ver el detalle de ${e.titulo}»"
+      "button «{`${posventa ? \"Ver la venta de\" : \"Ver el detalle de\"}»"
     ],
     "components/GastoRapidoModal.tsx": [
       "button «{frecuente ? `${nombre}»",

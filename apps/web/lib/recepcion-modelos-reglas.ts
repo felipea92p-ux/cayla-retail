@@ -40,7 +40,9 @@ import {
 import type { CampoDeGuia } from "./guia-campos";
 import { compararTallas } from "./tallas";
 
-const normaliza = (d: string): string => d.trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+// Sin mayúsculas, sin espacios de más y sin caracteres invisibles (un espacio de ancho cero pegado hacía dos «Blusa Caos» iguales a la vista, /chaos
+// 2026-12-21): la misma regla que `retail.fn_clave_de_modelo` en la base.
+const normaliza = (d: string): string => d.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
 
 // ---- Los modelos de un grupo --------------------------------------------------------------------------------------------------------
 

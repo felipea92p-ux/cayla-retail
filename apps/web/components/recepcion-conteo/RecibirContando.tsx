@@ -32,8 +32,9 @@ import {
   type LineaParaContar,
   type Separado,
   mensajeAlGuardar,
+  argsMoverModelo,
 } from "@/lib/recepcion-conteo-reglas";
-import { agregarFotoPapel, anotarCosto, guardarConteo, leerConteos } from "@/lib/recepcion-conteo-acciones";
+import { agregarFotoPapel, anotarCosto, guardarConteo, leerConteos, moverModeloAlContar } from "@/lib/recepcion-conteo-acciones";
 import { conLoMasNuevo, conteosRecordados, recordarConteos } from "@/lib/recepcion-conteo-memoria";
 import { anotarCarga } from "@/lib/copia-de-pagina";
 import { navegacionSinEspera } from "@/components/ui/Espera";
@@ -248,6 +249,29 @@ export function RecibirContando({
       return guardado.conteo;
     },
     [detalle.id, responsable],
+  );
+
+  /**
+   * «Editar» con otra categoría o marca (Felipe 2026-12-21): la base pasa el modelo de línea en una transacción (`mover_modelo_al_contar`). Mientras
+   * algo contado espera su guardado no se mueve nada: la base movería sobre un número viejo y ese guardado, al llegar, devolvería el modelo a su
+   * línea. Devuelve el error en palabras, o la línea adonde llegó.
+   */
+  const moverModelo = useCallback(
+    async (m: { linea: LineaParaContar; nombre: string; nombreNuevo: string; nota: string | null; categoriaId: string; marcaId: string | null }): Promise<{ error: string | null; destino: ClaveLinea | null }> => {
+      if (Object.keys(borradores).length > 0) {
+        return { error: "Lo último que contaste todavía no se guardó: espera un segundo (o toca «Reintentar») y vuelve a guardar.", destino: null };
+      }
+      const { movido, error } = await moverModeloAlContar(argsMoverModelo({ despachoId: detalle.id, ...m }), responsable.firma());
+      responsable.despues(error);
+      if (error || !movido) return { error: mensajeAlGuardar(error, "pasar el modelo").replace("«Responsable»", "«Quién cuenta»"), destino: null };
+      const origen = claveDe(movido.origen);
+      const destino = claveDe(movido.destino);
+      recordarConteos(detalle.id, [movido.origen, movido.destino]);
+      setLocales((l) => ({ ...l, [origen]: movido.origen, [destino]: movido.destino }));
+      setGuardados((g) => ({ ...g, [origen]: "guardado", [destino]: "guardado" }));
+      return { error: null, destino };
+    },
+    [borradores, detalle.id, responsable],
   );
 
   // El costo escrito al crear una prenda va al envío (ADR-0737): lo leen «Llevar al stock» y el cierre, en este aparato o en otro. Si la línea todavía
@@ -528,6 +552,7 @@ export function RecibirContando({
           onModos={setModos}
           tablas={tablas}
           onTablas={setTablas}
+          onMover={moverModelo}
           onAgregar={async (nuevo) => {
             const linea: LineaParaContar = { clave: "extra:0", linea: null, conteo: null, categoria: null, marca: null, proveedor: null, dijeron: null };
             const { separado, ...donde } = nuevo;

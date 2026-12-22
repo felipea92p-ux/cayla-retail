@@ -134,6 +134,9 @@ type VariasOpciones = {
  *  mismo apartado se listan bajo ese título en versalitas («Cuánto lleva», «Otros», «Temporada» en Frescura; ADR-0358, ronda 9). */
 type OpcionPildora = OpcionCombo<string> & { cantidad?: number; grupo?: boolean; hijo?: boolean; estado?: EstadoCasilla; apartado?: string };
 
+/** Lo que cuenta el número de la derecha si nadie dice otra cosa: prendas, como en Productos (ADR-0308). */
+const CUENTA_PRENDAS = { uno: "prenda", varios: "prendas" } as const;
+
 export function DesplegablePildora({
   icono: Icono,
   etiqueta,
@@ -145,6 +148,7 @@ export function DesplegablePildora({
   encoger = false,
   soloIconoEnCelular = false,
   rotuloCantidad,
+  queCuenta = CUENTA_PRENDAS,
 }: (UnaOpcion | VariasOpciones) & {
   icono: LucideIcon;
   /** El nombre del filtro («Categoría», «Proveedor»): se LEE en la píldora, no solo lo oye un lector de pantalla. */
@@ -154,6 +158,9 @@ export function DesplegablePildora({
   /** Qué cuenta el número de la derecha («Prendas · una con varios colores cuenta en cada uno»): una línea fija sobre la lista, solo
    *  si alguna opción trae `cantidad`. Sin ella, el número se lee solo por su `aria-label`. */
   rotuloCantidad?: string;
+  /** Qué es lo que cuenta `cantidad`, para el lector de pantalla («7 movimientos», «2 ventas»). De fábrica, prendas (Productos): el
+   *  número de Caja contaba movimientos y se oía «7 prendas» (2026-12-21). */
+  queCuenta?: { uno: string; varios: string };
   /** Lo que la píldora vale sin que nadie elija nada. Casi siempre `TODOS`; en Historial, la tienda de la cabecera. */
   valorPorDefecto?: string;
   /** Que la píldora pueda achicarse y cortar su valor con «…» (fuera de un panel, en una fila angosta: «Ordenar por» a
@@ -457,7 +464,7 @@ export function DesplegablePildora({
         {parcial && <span className="sr-only">, algunos tonos marcados</span>}
         {o.estado === "cubierta" && <span className="sr-only">, ya incluido en la familia marcada</span>}
         {o.cantidad != null && (
-          <span className="ml-auto pl-4 text-xs tabular-nums text-tinta/45" aria-label={`${o.cantidad} ${o.cantidad === 1 ? "prenda" : "prendas"}`}>
+          <span className="ml-auto pl-4 text-xs tabular-nums text-tinta/45" aria-label={`${o.cantidad} ${o.cantidad === 1 ? queCuenta.uno : queCuenta.varios}`}>
             {o.cantidad}
           </span>
         )}
