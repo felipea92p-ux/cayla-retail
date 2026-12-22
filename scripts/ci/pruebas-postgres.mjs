@@ -1712,6 +1712,11 @@ export const PRUEBAS = [
   // termina en ROLLBACK.
   "pruebas:prendas-por-regularizar",
 
+  // Prendas en consignación (ADR-0751, paso 1): una tanda de BHKM guarda una fila por prenda con su código correlativo, sin huecos ni
+  // repetidos aunque etiqueten dos a la vez; el mismo token es la misma tanda; talla de su categoría; sin sede, sin Recibir o en el Taller,
+  // 42501; una prenda no se borra y su historia solo se agrega. Con control. Cada caso: ROLLBACK (las dos sesiones limpian su dueño de prueba).
+  "pruebas:consignacion",
+
   // Liquidación retirada (ADR-0653, reemplaza a ADR-0379): el módulo no está en el catálogo ni en un rol, la web no puede llamar a
   // sus seis funciones, las tablas siguen ahí, un código LQ mandado a mano se rechaza y una venta normal sigue entrando. Cada caso
   // termina en ROLLBACK.

@@ -1230,6 +1230,15 @@ const abrirPrenda = async (pagina) => {
   await esperar(pagina, 1100);
 };
 const INVENTARIO = ["admin", "integrante", "terminal-administrativa"];
+/** Prendas de BHKM: abre el «⋯» de la primera prenda en tienda. Primero la deja a la vista y espera: el menú se cierra al desplazar la página
+ *  (MenuAcciones), y el clic de Playwright desplaza justo antes de hacer clic. */
+const abrirMasDeUnaPrenda = async (pagina) => {
+  const mas = pagina.getByRole("button", { name: /^Más acciones de BHKM-/ }).first();
+  await mas.scrollIntoViewIfNeeded({ timeout: 8000 });
+  await esperar(pagina, 1200);
+  await mas.click({ timeout: 8000 });
+  await esperar(pagina, 900);
+};
 const verDetalle = (nombre) => async (pagina) => {
   await pagina.getByRole("button", { name: nombre }).first().evaluate((el) => el.click());
   await esperar(pagina, 1500);
@@ -1443,6 +1452,11 @@ ESCENARIOS.push(
   // había ido antes.)
   { id: "recibir.proveedor", ruta: "/recibir", cuentas: INVENTARIO, abre: "[role=dialog] [role=radio]", nombre: "Recibir · «Sin aviso»: la lista de proveedores", preparar: abrirSinAvisoDeUnProveedor },
   // La tarjeta única de envíos (ADR-0676): lo terminado, y el globo de la cabecera de la fecha («Desde»; en lo terminado, «Llegó»).
+  // ---------- Recibir ▸ Prendas de BHKM (ADR-0751, 2026-12-22): el «⋯» de una prenda en tienda y sus dos hojas. Solo abren, no guardan; necesitan
+  // una prenda de BHKM en la tienda de la cuenta (la base local la tiene si se etiquetó una tanda), por eso van solo por id. ----------
+  { id: "consignacion.mas", soloPorId: true, ruta: "/recibir/consignacion", cuentas: ["admin"], abre: "[role=menu]", nombre: "Prendas de BHKM · el «⋯» de una prenda en tienda (necesita una)", preparar: abrirMasDeUnaPrenda },
+  { id: "consignacion.corregir", soloPorId: true, ruta: "/recibir/consignacion", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Prendas de BHKM · Corregir una etiqueta (necesita una prenda)", preparar: secuencia(abrirMasDeUnaPrenda, clicRol("menuitem", /^Corregir$/)) },
+  { id: "consignacion.anular", soloPorId: true, ruta: "/recibir/consignacion", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Prendas de BHKM · Anular una etiqueta, con su motivo (necesita una prenda)", preparar: secuencia(abrirMasDeUnaPrenda, clicRol("menuitem", /^Anular etiqueta$/)) },
   { id: "recibir.envios-terminados", ruta: "/recibir", cuentas: INVENTARIO, abre: '[data-guia="recibir.ver-todo"]', nombre: "Recibir · los envíos terminados de la sede", preparar: clicGuia("recibir.envios-terminados") },
   { id: "recibir.envios-fecha", ruta: "/recibir", cuentas: INVENTARIO, abre: "[role=dialog]", nombre: "Recibir · el globo de la fecha en la tabla de envíos", preparar: clicRol("button", /(Desde|Llegó): ordenar y filtrar/i) },
   {
