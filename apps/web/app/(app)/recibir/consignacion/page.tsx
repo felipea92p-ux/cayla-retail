@@ -48,24 +48,17 @@ export default async function ConsignacionPage() {
     );
   }
 
+  // La cabecera la dibuja la pantalla: su `pie` dice cómo va lo mandado a la cola del almacén.
   return (
-    <div className="space-y-8">
-      <EncabezadoPagina
-        sede={persona.ubicacionEtiqueta}
-        titulo={`Prendas de ${consignante.sigla}`}
-        volver={volver}
-        subtitulo={`Prendas que ${consignante.nombre} deja para vender. Cada una lleva su código ${consignante.sigla}: no entran al catálogo ni al stock de CAYLA.`}
-      />
-      <PantallaConsignacion
-        ubicacionId={persona.ubicacionId}
-        sede={persona.ubicacionEtiqueta}
-        consignante={consignante}
-        listas={armarListasPrendaLibre(listasLeidas, [])}
-        enTienda={enTienda}
-        hoy={hoy}
-        impreso={fechaEtiqueta(hoy)}
-        esLider={persona.rol === "lider"}
-      />
-    </div>
+    <PantallaConsignacion
+      ubicacionId={persona.ubicacionId}
+      sede={persona.ubicacionEtiqueta}
+      consignante={consignante}
+      listas={armarListasPrendaLibre(listasLeidas, [])}
+      enTienda={enTienda}
+      hoy={hoy}
+      impreso={fechaEtiqueta(hoy)}
+      esLider={persona.rol === "lider"}
+    />
   );
 }

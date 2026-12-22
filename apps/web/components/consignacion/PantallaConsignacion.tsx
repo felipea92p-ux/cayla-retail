@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Aviso } from "@/components/ui/Aviso";
+import { Chip } from "@/components/ui/Chip";
+import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
+import { Volver } from "@/components/ui/Volver";
 import { Interruptor } from "@/components/ui/campos";
 import { avisar } from "@/components/ui/Avisos";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
@@ -28,7 +31,8 @@ function suscribirAparato(avisarCambio: () => void) {
  * La pantalla de las prendas en consignación (ADR-0751): etiquetar, la tanda y «En tienda», con UNA hoja de impresión para las dos salidas
  * (lo que se acaba de guardar y lo que se reimprime de la lista). Imprime como la hoja de Recibir que lleva al stock (`LlevarAlStock`): por el
  * ayudante de la Mac o de Windows si está, o por el diálogo de Chrome; y si no salieron, se vuelven a mandar las mismas. Desde el celular
- * (o donde se encendió «Imprimir en el almacén») no imprime: manda la tanda a la cola de la sede y la estación del almacén la saca.
+ * (o donde se encendió «Imprimir en el almacén») no imprime: manda la tanda a la cola de la sede y la estación del almacén la saca; cómo va
+ * lo dice el `pie` de la cabecera, como en Etiquetas de precio y en Rótulos (por eso la cabecera vive aquí y no en la página).
  */
 export function PantallaConsignacion({
   ubicacionId,
@@ -108,14 +112,30 @@ export function PantallaConsignacion({
     });
   }, [pedida, sabeComoImprimir, hoja.length, imprimirYSaber, consignante.sigla]);
 
-  // En la cola: se dice una vez. «Impresas en el almacén» lo avisa la cola cuando salgan, esté donde esté la persona.
-  useEffect(() => {
-    if (enCola?.fase === "en-cola") avisar.exito(caraDelPedido("en-cola", enCola.total).texto);
-  }, [enCola]);
   const mandando = pedida || enCola?.fase === "mandando";
+  const caraDelAlmacen = enCola ? caraDelPedido(enCola.fase, enCola.total) : null;
 
   return (
     <div className="space-y-8">
+      <EncabezadoPagina
+        sede={sede}
+        titulo={`Prendas de ${consignante.sigla}`}
+        volver={<Volver href="/recibir" a="Recibir mercadería" />}
+        subtitulo={`Prendas que ${consignante.nombre} deja para vender. Cada una lleva su código ${consignante.sigla}: no entran al catálogo ni al stock de CAYLA.`}
+        // Cómo va la tanda mandada al almacén, bajo la cabecera: es un estado (ADR-0220, `pie`), igual que en Etiquetas de precio y en Rótulos.
+        pie={
+          caraDelAlmacen && enCola ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="status" aria-live="polite">
+              <Chip tono={caraDelAlmacen.tono}>{caraDelAlmacen.texto}</Chip>
+              {enCola.fase === "error" && (
+                <button type="button" className="btn-cayla btn-enlace" onClick={reintentar}>
+                  Reintentar
+                </button>
+              )}
+            </div>
+          ) : undefined
+        }
+      />
       {muestraElInterruptor(sinMouse, valorAlmacen) && (
         <div className="vd-placa rounded-campo px-5 py-3.5" data-guia="consignacion.almacen">
           <Interruptor
@@ -124,17 +144,6 @@ export function PantallaConsignacion({
             etiqueta={<b className="font-semibold text-tinta">Imprimir en el almacén</b>}
           />
         </div>
-      )}
-      {enCola?.fase === "error" && (
-        <Aviso
-          tono="error"
-          titulo="No se pudo mandar al almacén"
-          accion={
-            <button type="button" className="btn-cayla btn-enlace" onClick={reintentar}>
-              Reintentar
-            </button>
-          }
-        />
       )}
       {avisoMac && !enElAlmacen && (
         <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, se imprime con el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />
