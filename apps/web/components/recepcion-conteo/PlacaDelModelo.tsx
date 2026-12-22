@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { ArrowRight, Ban, Banknote, Check, FileText, ImagePlus, Package, QrCode, Repeat, RotateCcw, Shirt, Sparkles, Tag, TriangleAlert, Truck } from "lucide-react";
 import { FotoQueSeAgranda } from "@/components/alta-producto/FotoQueSeAgranda";
-import { useEnCelular } from "@/components/ui/useEnCelular";
+import { useConDedo } from "@/components/ui/useEnCelular";
 import { vibrarAlTocar } from "@/lib/tacto-cliente";
 import { LineaDeDatos } from "@/components/ui/LineaDeDatos";
 import { EtiquetaAhora } from "@/components/alta-producto/guia";
@@ -167,7 +167,7 @@ export function PlacaDelModelo({
 }) {
   const { grupo, modelo } = parada;
   const p = grupo.principal;
-  const enCelular = useEnCelular();
+  const conDedo = useConDedo();
   const porDefinir = !!p.categoria && esCategoriaPorDefinir(p.categoria);
   const hayConteo = modelo ? modelo.contado : true;
   // Sin modelo, lo contado de antes que todavía no es de ninguno: nunca se compara con lo que dijeron. Es el mismo número que mira Enter (`destinoDelEnter`).
@@ -529,8 +529,9 @@ export function PlacaDelModelo({
                 {fotoTomada ? "Cambiar foto" : "Añadir foto"}
               </BotonFoto>
             )}
-            {/* «Con el celular» es para quien cuenta en la computadora: en el teléfono ya es el celular, y la foto se añade aquí mismo. */}
-            {onFotoCelular && !enCelular && (
+            {/* «Con el celular» es para quien cuenta en la computadora: con el dedo (teléfono o tablet) la cámara ya está en «Añadir foto ▸
+                Tomar foto», y dos caminos a la cámara, uno junto al otro, confunden (/milimetro 2026-12-21). */}
+            {onFotoCelular && !conDedo && (
               <button type="button" className="btn-cayla btn-secundario btn-chico mov-boton" onClick={onFotoCelular} data-guia="recepcion.foto-celular" title="Tomar la foto con el celular">
                 <QrCode aria-hidden className="h-4 w-4" />
                 Con el celular

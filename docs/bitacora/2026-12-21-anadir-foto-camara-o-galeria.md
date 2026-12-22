@@ -13,3 +13,7 @@ Cómo se verificó: a 375 px con el dedo emulado, «Tomar foto» pide el campo c
 lo tiene. Una foto entregada por la cámara llega al modelo y el botón pasa a «Cambiar foto». En la computadora, sin menú y sin campo de
 cámara. `vitest lib`, tipos y lint en verde; huellas de las cinco guías que usan `BotonFoto`, aceptadas (solo cambió su armado interno).
 Falta probarlo en un Android y un iPhone de verdad: el emulador no abre la cámara.
+
+`/milimetro auditar` (informe `docs/milimetro/auditorias/2026-12-21-anadir-foto-camara-o-galeria.md`): 0 graves. Corregí dos leves: la cara del
+menú lleva el «▾» de «Más ▾», y «Con el celular» mira el dedo como el menú (una tablet táctil ya no ve dos caminos a la cámara). Queda para
+Felipe la media: `<MenuAcciones cara>` es una tercera cara del menú y su registro (`docs/unificar/accion.menu.md`) solo tiene dos.

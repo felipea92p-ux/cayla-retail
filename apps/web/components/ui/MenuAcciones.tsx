@@ -199,11 +199,10 @@ export function MenuAcciones({
         }}
         className={cara ? cara.clase : texto ? "btn-cayla btn-secundario inline-flex items-center gap-2" : redondo ? CLASE_REDONDO : CLASE_PUNTOS}
       >
-        {cara ? (
-          cara.contenido
-        ) : texto ? (
+        {cara || texto ? (
+          // La palabra (o la cara de quien lo usa) con su «▾», que da media vuelta al abrirse: dice que abre una lista y que está abierta.
           <>
-            {texto}
+            {cara ? cara.contenido : texto}
             <svg aria-hidden viewBox="0 0 10 6" className={`h-1.5 w-2.5 shrink-0 transition-transform duration-300 ease-cayla motion-reduce:transition-none ${abierto ? "-rotate-180" : ""}`}>
               <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
             </svg>
