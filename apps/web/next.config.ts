@@ -179,6 +179,12 @@ const nextConfig: NextConfig = {
       { source: "/vender/descuentos", destination: "/vender/comprobantes", permanent: false },
     ];
   },
+
+  async headers() {
+    // El ayudante de etiquetas para Windows (ADR-0750) se instala con `irm …/windows-etiquetas/instalar.ps1 | iex`: PowerShell lo
+    // tiene que recibir como texto. Sin esto un `.ps1` sale como `application/octet-stream` (medido en `next dev`, 2026-12-21).
+    return [{ source: "/windows-etiquetas/:archivo*", headers: [{ key: "Content-Type", value: "text/plain; charset=utf-8" }] }];
+  },
 };
 
 // Sentry (ADR-0424): al terminar el armado sube los mapas del código a Sentry (así un aviso dice la línea exacta, no la del código
