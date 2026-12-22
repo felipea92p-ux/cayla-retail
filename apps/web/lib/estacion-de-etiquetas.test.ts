@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estacionDeEtiquetas, estacionDeEtiquetasActiva, idsDeLosRotulos, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "./estacion-de-etiquetas";
+import { estacionDeEtiquetas, estacionDeEtiquetasActiva, idsDeLosRotulos, puedeImprimirAhora, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "./estacion-de-etiquetas";
 import { armarRotulos, rotuloDeMarca } from "./rotulos-reglas";
 import { VENTANAS } from "./ventana-de-impresion";
 
@@ -8,7 +8,7 @@ describe("estacionDeEtiquetasActiva: solo donde se imprime sin cuadro", () => {
     expect(estacionDeEtiquetasActiva("etiquetas", "si")).toBe(true);
   });
 
-  it("la Mac cuyo ayudante ve la Brother es la estación, desde el Chrome de siempre", () => {
+  it("la computadora (Mac, o Windows desde ADR-0750) cuyo ayudante ve la Brother es la estación, desde el Chrome de siempre y sin marcar la ventana", () => {
     expect(estacionDeEtiquetasActiva("normal", "si", true)).toBe(true);
   });
 
@@ -26,6 +26,18 @@ describe("estacionDeEtiquetasActiva: solo donde se imprime sin cuadro", () => {
 
   it("nace encendida (en el servidor y donde nadie la tocó)", () => {
     expect(estacionDeEtiquetas.leerEnServidor()).toBe("si");
+  });
+});
+
+describe("puedeImprimirAhora: en Windows, solo la pestaña que se ve", () => {
+  it("con window.print(), una pestaña de atrás no toma tandas (Chrome le deja la impresión en espera)", () => {
+    expect(puedeImprimirAhora(false, false)).toBe(false);
+    expect(puedeImprimirAhora(false, true)).toBe(true);
+  });
+
+  it("con el ayudante (Mac, o Windows desde ADR-0750) imprime aunque la pestaña esté atrás", () => {
+    expect(puedeImprimirAhora(true, false)).toBe(true);
+    expect(puedeImprimirAhora(true, true)).toBe(true);
   });
 });
 

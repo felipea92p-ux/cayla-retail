@@ -9,7 +9,8 @@
  *
  * Desde ahí, lo que no va a la impresora de esa ventana NO se imprime y se explica (decisión de Felipe): una hoja A4
  * mandada desde «CAYLA Caja» saldría en la térmica. Una ventana sin marca (el Chrome de siempre) imprime todo con el cuadro.
- * En una Mac las etiquetas salen por el ayudante a la Brother desde cualquier ventana: solo se frenan si van por el cuadro.
+ * Con el ayudante (la Mac, ADR-0304, o Windows desde ADR-0750, 2026-12-21) las etiquetas salen a la Brother desde cualquier ventana:
+ * solo se frenan si van por el cuadro.
  */
 import { preferenciaLocal } from "./preferencia-local";
 import type { Sistema } from "./guia-impresion-reglas";
@@ -42,7 +43,8 @@ export function direccionSinMarca(busqueda: string): string {
 
 /**
  * ¿Se puede imprimir esto en esta ventana? `null` si sí; si no, la frase que lo explica y dice dónde abrirlo.
- * `porAyudante`: la etiqueta sale por el ayudante de la Mac (no por el cuadro), así que va a la Brother desde cualquier ventana.
+ * `porAyudante`: la etiqueta sale por el ayudante de la Mac o de Windows (ADR-0750), no por el cuadro, así que va a la Brother desde
+ * cualquier ventana.
  */
 export function frenoDeImpresion(ventana: Ventana, que: QueSeImprime, sistema: Sistema, porAyudante = false): string | null {
   if (ventana === "normal") return null;

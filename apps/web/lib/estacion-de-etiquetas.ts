@@ -3,9 +3,10 @@
  * Brother sin cuadro saca sola las tandas que el celular pidió con «Imprimir en el almacén» (`lib/etiquetas-en-el-almacen.ts`).
  *
  * Solo trabaja donde se imprime sin cuadro, como la estación de la caja (`lib/estacion-de-impresion.ts`): la ventana marcada como de
- * etiquetas (Windows con `--kiosk-printing`, abierta una vez con `?ventana=etiquetas`, ADR-0670) o la Mac cuyo ayudante ve la Brother
- * (ADR-0304). En cualquier otro equipo el cuadro de impresión se abriría solo cada vez. Nace encendida; lo que alguien apagó a mano
- * sigue apagado. La regla es pura; la estación solo la obedece.
+ * etiquetas (Windows con `--kiosk-printing`, abierta una vez con `?ventana=etiquetas`, ADR-0670) o la computadora cuyo ayudante ve la
+ * Brother: la Mac (ADR-0304) o, desde ADR-0750 (2026-12-21), Windows, sin marcar la ventana. En cualquier otro equipo el cuadro de
+ * impresión se abriría solo cada vez. Nace encendida; lo que alguien apagó a mano sigue apagado. La regla es pura; la estación solo la
+ * obedece.
  */
 import { preferenciaLocal } from "./preferencia-local";
 import { armarRotulos, MAX_COPIAS, rotuloDeMarca, type MarcaRotulo, type ModeloRotulo, type Rotulo } from "./rotulos-reglas";
@@ -19,9 +20,22 @@ export const estacionDeEtiquetas = preferenciaLocal<(typeof VALORES)[number]>("c
 /** Cada cuánto la estación mira la cola. No hay tiempo real para esta tabla: una pregunta chica cada 5 s, solo en la computadora del almacén. */
 export const REVISAR_ETIQUETAS_CADA_MS = 5000;
 
-/** La estación imprime sin cuadro: en la ventana de etiquetas (Windows) o en la Mac cuyo ayudante ve la Brother. */
+/** La estación imprime sin cuadro: en la ventana de etiquetas (Windows) o en la computadora (Mac o Windows) cuyo ayudante ve la Brother. */
 export function estacionDeEtiquetasActiva(ventana: Ventana, estacion: (typeof VALORES)[number], brotherPorAyudante = false): boolean {
   return (ventana === "etiquetas" || brotherPorAyudante) && estacion === "si";
+}
+
+/**
+ * ¿Esta pestaña puede tomar e imprimir una tanda AHORA? Con el ayudante —el de la Mac o, desde ADR-0750 (2026-12-21), el de Windows—,
+ * siempre: la hoja viaja por HTTP local y sale aunque la pestaña esté atrás. Sin él (Windows con `--kiosk-printing`) sale con
+ * `window.print()`, y Chrome deja en espera la impresión de una pestaña que no se ve (atrás de otra, o la ventana minimizada) y le congela
+ * el JavaScript hasta que alguien la mira: la tanda quedaba «tomada» sin salir, y al volver a verse salía repetida (Tienda TRU,
+ * 2026-12-21, con dos pestañas del ERP abiertas). Ahí solo imprime la pestaña que se ve; lo demás espera en la cola, y al volver a verse
+ * la pestaña revisa en el acto. Sin candado entre pestañas a propósito: una que Chrome congela a mitad de imprimir lo tendría tomado y
+ * frenaría a la que se ve. Por eso el ayudante de Windows existe: la computadora del almacén imprime sin que nadie mire su pestaña.
+ */
+export function puedeImprimirAhora(porAyudante: boolean, seVe: boolean): boolean {
+  return porAyudante || seVe;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

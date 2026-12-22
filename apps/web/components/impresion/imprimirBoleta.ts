@@ -13,7 +13,8 @@ import { ventanaDelEquipo } from "@/lib/ventana-de-impresion";
  *
  * · En una Mac cuyo ayudante tiene la ticketera (versión 3): la boleta se mide, se manda al ayudante y sale sin cuadro desde el
  *   Chrome de siempre. Así la Mac del piso no necesita un ícono aparte con `--kiosk-printing`.
- * · Si no (Windows, una Mac sin ayudante o con uno viejo): `window.print()` con el freno de la ventana, como antes.
+ * · Si no (Windows, una Mac sin ayudante o con uno viejo): `window.print()` con el freno de la ventana, como antes. El ayudante de
+ *   Windows (ADR-0750, 2026-12-21) imprime solo etiquetas: aquí ni se le pregunta (`comprobarBoletasPorAyudante` es solo de la Mac).
  *
  * Termina cuando la boleta ya se mandó: quien cierra la hoja después (Venta registrada) no la desmonta antes de tiempo.
  */
