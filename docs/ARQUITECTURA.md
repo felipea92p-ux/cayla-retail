@@ -300,6 +300,16 @@ flowchart TB
   **Imprimir la tanda sin salir (2026-11-14, ADR-0180 act.):** la hoja `SalidaHecha` (`recepcion-conteo/LlevarAlStock.tsx`) pide las etiquetas de lo
   que acaba de entrar con `lib/useEtiquetasDeLaTanda.ts` → `GET /api/etiquetas-de-precio/tanda?unidades=` (`getEtiquetasDePrecio`, la lectura de la
   pantalla de Etiquetas) y las imprime ahí con `impresion/HojaEtiquetasPrecio.tsx` + `useImpresionBrother().imprimirYSaber`. Solo lectura.
+- `/recibir/consignacion` (Prendas de BHKM, ADR-0751, 2026-12-22): las prendas que un dueño deja para vender, etiquetadas sin catálogo ni stock.
+  Entrada: el botón «Prendas de <sigla>» en la cabecera de `/recibir` (solo en una tienda; `getConsignantes`). `page.tsx` → `lib/consignacion.ts`
+  (`fn_consignantes`, `fn_prendas_consignadas`; si la función no existe, un `Vacio`) → `consignacion/PantallaConsignacion.tsx` (la cabecera con
+  el `<Chip>` de la cola en su `pie`; imprime con `HojaEtiquetasPrecio` + `useImpresionBrother`, o con «Imprimir en el almacén» manda las prendas
+  a la cola) → `EtiquetarPrendas.tsx` + `CamposPrenda.tsx` (la etiqueta en vivo, `EtiquetaPrecio vistaPrevia`) → `lib/consignacion-acciones.ts`
+  → RPC `etiquetar_prendas_consignadas` (un token por tanda). «En tienda» (`PrendasEnTienda.tsx`): «Reimprimir» y el «⋯» con
+  `CorregirPrendaModal.tsx` → `corregir_prenda_consignada` y `AnularPrendaModal.tsx` → `anular_prenda_consignada`. Reglas puras:
+  `lib/consignacion-reglas.ts`, `lib/consignacion-guia.ts`, `lib/sugerencias-consignacion.ts`. La cola del almacén (ADR-0670):
+  `impresion/colaDelAlmacen.ts` → `pedir_etiquetas_consignacion`; la estación (`impresion/EstacionDeEtiquetasActiva.tsx`) → `tomar_etiquetas`
+  (columna `consignadas`) → `fn_etiquetas_consignadas`. Migración `20261222013000` (dos partes; no está en producción).
 - `/inventario/recibir` → `lib/catalogo.ts` → `RecibirLoteForm.tsx` → RPC
   `recibir_lote` (la función más inestable del sistema, ver §6).
 - `/inventario/compras` → `ComprasManager.tsx` (escribe directo en

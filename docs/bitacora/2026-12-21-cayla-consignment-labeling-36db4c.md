@@ -5,3 +5,12 @@ Por qué así: una fila por prenda física con su código (`BHKM-0042`), vendida
 la plata fuera de CAYLA con el patrón de CLAURE: el Diario se reclasifica en un solo lugar y una regla, `fn_item_no_es_de_cayla`, toma el
 lugar de `fn_item_es_de_claure` en las 31 funciones de filtro que hoy hay en producción (consultado en vivo, solo lectura).
 Felipe se lleva: vender lo de BHKM le cuesta a CAYLA el 15.25 % de IGV de cada venta (confirmado por él), más el POS. No se construyó nada.
+
+## 2026-12-22 (Prendas en consignación, paso 1: etiquetar e imprimir sin catálogo, construido y verificado en local)
+Qué hice: `/recibir/consignacion` («Prendas de BHKM», ADR-0751) en cinco actividades: guardar una tanda con su código BHKM-0001 (una fila por
+prenda, fuera del catálogo y del stock), la etiqueta con la banda «BHKM» y su vista previa, corregir y anular con historia, imprimir desde el
+celular por la cola del almacén, y el cierre (guía, `/focus`, `/sugerir`, `/milimetro`, `/chaos`, `/formidable`, oscuro). 90/90 en la suite.
+Por qué así: lo del dueño no entra al inventario de CAYLA (principio 4) y tiene su propio libro; el correlativo con candado y un token por tanda
+para que dos personas o un reintento nunca repitan un código; la cola manda la lista de prendas y la estación lee el precio al imprimir.
+Pendiente: Felipe pega la migración (parte 1 y parte 2, por separado) y publica; dos hallazgos de `/chaos` esperan su OK; no se cuelga una
+prenda BHKM en el piso hasta el paso 2 (vender).
