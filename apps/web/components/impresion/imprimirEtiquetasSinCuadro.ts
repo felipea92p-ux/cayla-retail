@@ -12,15 +12,16 @@ const ESPERA_IMPRESION_MS = 30_000;
  * Imprime la hoja de etiquetas de la estación del almacén SIN cuadro, sin loader y sin avisos: la estación trabaja sola, con la pantalla del
  * almacén ocupada en otra cosa (2026-12-21). Responde si salió; si no, la estación devuelve la tanda a la cola.
  *
- * - En la Mac con el ayudante que ve la Brother (ADR-0304): la hoja se clona y se le manda por HTTP local, como «Imprimir» en Etiquetas.
- * - En la ventana de etiquetas de Windows (`--kiosk-printing`, ADR-0670): `window.print()` sale directo a la Brother, la última
- *   impresora que usó ese perfil, con su papel. La estación solo trabaja ahí (`estacionDeEtiquetasActiva`): en una ventana sin esa
- *   opción, el cuadro se abriría solo.
+ * - En la computadora cuyo ayudante ve la Brother —la Mac (ADR-0304) o, desde ADR-0750 (2026-12-21), Windows—: la hoja se clona y se
+ *   le manda por HTTP local, como «Imprimir» en Etiquetas. Sale aunque la pestaña no se vea.
+ * - Sin ayudante, en la ventana de etiquetas de Windows (`--kiosk-printing`, ADR-0670): `window.print()` sale directo a la Brother, la
+ *   última impresora que usó ese perfil, con su papel. La estación solo trabaja ahí (`estacionDeEtiquetasActiva`): en una ventana sin
+ *   esa opción, el cuadro se abriría solo.
  */
 export async function imprimirEtiquetasSinCuadro({ hoja, porAyudante }: { hoja: HTMLElement; porAyudante: boolean }): Promise<boolean> {
   if (porAyudante) {
     const copia = hoja.cloneNode(true) as HTMLElement;
-    // En la Mac la página SÍ mide 62 × 40,1 y nadie la vuelve a girar: va con la forma A, como en Etiquetas de precio.
+    // Por el ayudante (Mac o Windows) la página SÍ mide 62 × 40,1 y nadie la vuelve a girar: va con la forma A, como en Etiquetas de precio.
     copia.setAttribute("data-modo", "girada");
     const estilos = Array.from(document.head.querySelectorAll('link[rel="stylesheet"], style, link[rel="preload"][as="font"]'), (n) => n.outerHTML);
     const documento = documentoParaAyudante({
@@ -36,7 +37,7 @@ export async function imprimirEtiquetasSinCuadro({ hoja, porAyudante }: { hoja: 
       if (!ok) repreguntarAlAyudante();
       return ok;
     } catch {
-      // relleno-a-proposito: el ayudante no respondió (se detuvo, la Mac cambió): la tanda vuelve a la cola y la Mac vuelve a preguntar si sigue siendo la estación.
+      // relleno-a-proposito: el ayudante no respondió (se detuvo, la computadora cambió): la tanda vuelve a la cola y la computadora vuelve a preguntar si sigue siendo la estación.
       repreguntarAlAyudante();
       return false;
     }

@@ -2,7 +2,7 @@
   "guia": "productos.campanas",
   "ruta": "/productos/campanas",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 185,
+  "total": 186,
   "controles": {
     "components/ConfirmarConResponsable.tsx": [
       "ComboResponsable «{control}»",
@@ -67,8 +67,9 @@
     ],
     "components/alta-producto/FotosAlta.tsx": [
       "button «{etiqueta}»",
-      "input «(sin nombre)»",
-      "button «{etiqueta}» #2"
+      "input «→alElegir»",
+      "input «→alElegir» #2",
+      "button «{guia}»"
     ],
     "components/atributos/kit.tsx": [
       "BotonFiltros «vocabulario.filtros»",

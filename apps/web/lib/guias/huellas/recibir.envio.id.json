@@ -60,8 +60,9 @@
     ],
     "components/alta-producto/FotosAlta.tsx": [
       "button «{etiqueta}»",
-      "input «(sin nombre)»",
-      "button «{etiqueta}» #2"
+      "input «→alElegir»",
+      "input «→alElegir» #2",
+      "button «{guia}»"
     ],
     "components/alta-producto/FotosYColores.tsx": [
       "Boton «Es una mezcla»",
@@ -351,7 +352,6 @@
       "button «Ver lo que anotó Compras»",
       "LapizEditar «{modelo.nombre}»",
       "LapizEditar «{`la categoría y la marca de ${modelo?.nombre ?? \"este modelo\"}»",
-      "input «Foto de la prenda»",
       "button «recepcion.foto-celular»",
       "Boton «Decir qué es»",
       "Boton «Llegó dañada»",

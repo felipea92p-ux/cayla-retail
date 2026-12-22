@@ -39,6 +39,12 @@ describe("frenoDeImpresion", () => {
     for (const v of VENTANAS) expect(frenoDeImpresion(v, "etiqueta", "mac", true)).toBeNull();
   });
 
+  it("en Windows con el ayudante (ADR-0750) también: no hace falta la ventana marcada; el ticket y la hoja A4 siguen frenados igual", () => {
+    for (const v of VENTANAS) expect(frenoDeImpresion(v, "etiqueta", "windows", true)).toBeNull();
+    expect(frenoDeImpresion("etiquetas", "ticket", "windows", true)).toMatch(/en la caja/);
+    expect(frenoDeImpresion("caja", "hoja", "windows", true)).toMatch(/Microsoft Edge/);
+  });
+
   it("«CAYLA Etiquetas» imprime etiquetas y frena tickets y hojas A4", () => {
     expect(frenoDeImpresion("etiquetas", "etiqueta", "windows")).toBeNull();
     expect(frenoDeImpresion("etiquetas", "ticket", "windows")).toMatch(/en la caja/);

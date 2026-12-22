@@ -32,8 +32,10 @@
   .pildora-filtro-boton {
     min-width: 44px;
   }
-  /* Cada opción de la lista de un combo, de un filtro o de un buscador: medía 36 px y van una pegada a la otra. */
-  .lista-flotante [role="option"] { /* unificar-fijo: solo agranda el toque de la lista de los combos, no dibuja otra */
+  /* Cada opción de la lista de un combo, de un filtro o de un buscador: medía 36 px y van una pegada a la otra. Y cada opción de un menú
+     (`MenuAcciones`): medía 40, también una pegada a la otra («Tomar foto» y «Elegir de la galería», 2026-12-21). */
+  .lista-flotante [role="option"], /* unificar-fijo: solo agranda el toque de la lista de los combos, no dibuja otra */
+  .lista-menu [role="menuitem"] {
     min-height: 44px;
   }
   /* Los números de la paginación: 34 px en el pozo de vidrio. En un teléfono angosto se esconden las páginas lejanas (vidrio/pantalla.css). */
