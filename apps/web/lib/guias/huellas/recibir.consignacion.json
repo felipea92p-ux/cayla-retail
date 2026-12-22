@@ -2,7 +2,7 @@
   "guia": "recibir.consignacion",
   "ruta": "/recibir/consignacion",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 23,
+  "total": 24,
   "controles": {
     "app/(app)/recibir/consignacion/page.tsx": [
       "Volver «/recibir»"
@@ -34,6 +34,7 @@
       "Boton «{responsable.motivo ?? undefined}»"
     ],
     "components/consignacion/PantallaConsignacion.tsx": [
+      "button «Reintentar»",
       "button «Imprimir de nuevo»"
     ],
     "components/consignacion/PrendasEnTienda.tsx": [

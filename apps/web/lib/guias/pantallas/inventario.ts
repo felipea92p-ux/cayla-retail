@@ -1915,6 +1915,14 @@ export const GUIA_CONSIGNACION: Guia = {
       texto: "Aquí etiquetas las prendas que un dueño deja para vender en la tienda (hoy BHKM). No entran al catálogo ni al stock de CAYLA: cada una lleva su propio código. Es una demo: no se guarda nada.",
     },
     {
+      // Solo en el celular y la tablet (o donde se encendió a mano): la computadora no lo muestra.
+      id: "almacen",
+      ancla: "consignacion.almacen",
+      opcional: true,
+      titulo: "Desde el celular",
+      texto: "Prendido, las etiquetas no se imprimen aquí: van a la Brother del almacén, y la computadora de allá las saca sola.",
+    },
+    {
       id: "etiquetar",
       ancla: "consignacion.etiquetar",
       titulo: "Arma cada prenda",

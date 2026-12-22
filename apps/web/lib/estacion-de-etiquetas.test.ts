@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estacionDeEtiquetas, estacionDeEtiquetasActiva, idsDeLosRotulos, puedeImprimirAhora, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "./estacion-de-etiquetas";
+import { consignadasDeLaCola, estacionDeEtiquetas, estacionDeEtiquetasActiva, idsDeLosRotulos, puedeImprimirAhora, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "./estacion-de-etiquetas";
 import { armarRotulos, rotuloDeMarca } from "./rotulos-reglas";
 import { VENTANAS } from "./ventana-de-impresion";
 
@@ -113,5 +113,15 @@ describe("rótulos desde la cola: la estación arma los mismos que la pantalla",
   it("un rótulo cuya prenda o marca ya no está no sale a medias", () => {
     const otra = "44444444-4444-4444-8444-444444444444";
     expect(rotulosParaImprimir([{ clave: `${p1}+${otra}`, copias: 1 }, { clave: `marca:${otra}`, copias: 1 }], modelos, marcas)).toEqual([]);
+  });
+});
+
+describe("consignadasDeLaCola (ADR-0751)", () => {
+  const a = "11111111-1111-4111-8111-111111111111";
+  const b = "22222222-2222-4222-8222-222222222222";
+  it("la lista de prendas, sin lo que no es un id y sin repetidas", () => expect(consignadasDeLaCola([a, "blusa", 3, b, a, null])).toEqual([a, b]));
+  it("lo que no es una lista, nada", () => {
+    expect(consignadasDeLaCola(null)).toEqual([]);
+    expect(consignadasDeLaCola({ [a]: 1 })).toEqual([]);
   });
 });

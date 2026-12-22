@@ -8,15 +8,29 @@ import { imprimirEtiquetasSinCuadro } from "@/components/impresion/imprimirEtiqu
 import { createClient } from "@/lib/supabase/client";
 import { expandir, fechaEtiqueta, sinDescuento, type EtiquetaPrecio } from "@/lib/etiqueta-precio-reglas";
 import { armarRotulos, type MarcaRotulo, type ModeloRotulo, type Rotulo } from "@/lib/rotulos-reglas";
-import { idsDeLosRotulos, puedeImprimirAhora, REVISAR_ETIQUETAS_CADA_MS, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "@/lib/estacion-de-etiquetas";
+import { consignadasDeLaCola, idsDeLosRotulos, puedeImprimirAhora, REVISAR_ETIQUETAS_CADA_MS, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "@/lib/estacion-de-etiquetas";
+import { aPrendaConsignada, etiquetaDeConsignada } from "@/lib/consignacion-reglas";
 import { hoyLima } from "@/lib/fechas-lima";
 
-type Fila = { impresion_id: string | null; tipo: string | null; unidades: unknown; rotulos: unknown; sin_descuento: boolean | null; con_rotulo: boolean | null; pendientes: number };
+type Fila = { impresion_id: string | null; tipo: string | null; unidades: unknown; rotulos: unknown; sin_descuento: boolean | null; con_rotulo: boolean | null; pendientes: number; consignadas?: unknown };
 type Tanda = { etiquetas: EtiquetaPrecio[]; modelos?: ModeloRotulo[]; impreso: string };
 type Trabajo = { hoja: EtiquetaPrecio[]; impreso: string; rotulos?: ReadonlyMap<string, Rotulo>; rotulosSueltos?: Rotulo[] };
 
-/** Lo que la estación arma de una fila de la cola: las etiquetas (con su rótulo si se pidió) o los rótulos sueltos. `null`: nada que imprimir. */
-async function armarTrabajo(fila: Fila): Promise<Trabajo | null> {
+/** Lo que la estación arma de una fila de la cola: las etiquetas (con su rótulo si se pidió), los rótulos sueltos o las etiquetas de prendas
+ *  en consignación. `null`: nada que imprimir. */
+async function armarTrabajo(fila: Fila, ubicacionId: string): Promise<Trabajo | null> {
+  // Prendas en consignación (ADR-0751): sus etiquetas se leen de la base con el permiso de la sede (la cuenta del almacén no necesita
+  // Recibir), con el precio de HOY. Una que ya no está en la tienda (vendida, anulada) no sale.
+  if (fila.tipo === "consignacion") {
+    const ids = consignadasDeLaCola(fila.consignadas);
+    if (ids.length === 0) return null;
+    const { data, error } = await createClient()
+      .rpc("fn_etiquetas_consignadas" as never, { p_ubicacion_id: ubicacionId, p_ids: ids } as never)
+      .setHeader("x-espera", "no");
+    if (error || !Array.isArray(data)) return null;
+    const hoja = (data as Record<string, unknown>[]).map(aPrendaConsignada).map(etiquetaDeConsignada);
+    return hoja.length > 0 ? { hoja, impreso: fechaEtiqueta(hoyLima()) } : null;
+  }
   if (fila.tipo === "rotulos") {
     const pedidos = rotulosDeLaCola(fila.rotulos);
     const { productos, marcas } = idsDeLosRotulos(pedidos);
@@ -90,7 +104,7 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
         try {
           // Sin nada que imprimir (la prenda ya no tiene código, la lectura falló), no se dice «impresa»: vuelve a la cola y, tras 5
           // intentos, se deja. Si la pestaña dejó de verse mientras se armaba la hoja, tampoco: vuelve a la cola y sale al volver.
-          const trabajo = await armarTrabajo(fila);
+          const trabajo = await armarTrabajo(fila, ubicacionId);
           if (trabajo) {
             setTrabajo(trabajo);
             await darleUnMomento();

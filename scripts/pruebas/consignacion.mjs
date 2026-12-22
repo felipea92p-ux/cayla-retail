@@ -16,6 +16,8 @@
  *     reglas que etiquetar (talla de su categoría, precio en rango); solo en tienda, en la sede propia y con Recibir.
  *   · Anular: con su motivo, la prenda deja de estar en tienda y su historia lo dice; el mismo día, quien etiqueta; de otro día, solo el
  *     líder; una anulada no se corrige ni se anula otra vez.
+ *   · La cola del almacén (parte 2): el celular pide las etiquetas de prendas en tienda (un token, una tanda; nada de otra tienda, anulado,
+ *     repetido o de más); la estación la toma con sus prendas y lee sus etiquetas con el permiso de la sede, sin pedir Recibir.
  *   · DOS TANDAS A LA VEZ (dos sesiones de Postgres de verdad): códigos sin repetir y sin huecos. EL MISMO TOQUE A LA VEZ: una sola tanda,
  *     y las dos sesiones reciben los mismos códigos.
  * CONTROL: sin el `for update` del dueño, dos tandas a la vez chocan (una cae por el número repetido): la prueba de «a la vez» muerde.
@@ -381,6 +383,63 @@ select retail.anular_prenda_consignada(:'x', 'Etiqueta de más') ->> 'estado';`,
 {
   const r = conUna(`set local request.jwt.claim.sub = '${MICAELA}';\nselect retail.anular_prenda_consignada(:'x', 'Etiqueta de más');`);
   esperar("quien no opera la sede no anula sus prendas (42501)", !r.ok && /sede_ajena/.test(r.error), r.error ?? r.salida);
+}
+
+// --- La cola del almacén -----------------------------------------------------------------------------------------------------------
+/** Lo que ya estaba en la cola de la base local (un ensayo en el navegador) queda impreso dentro del caso: no se cruza con lo que se prueba. */
+const colaLimpia = `update retail.impresiones_etiquetas set estado = 'impresa', impresa_en = now(), tomada_en = coalesce(tomada_en, now()) where estado <> 'impresa';`;
+{
+  const token = randomUUID();
+  const r = caso(`${colaLimpia}
+select ${etiquetar(tanda(linea({ cantidad: "2" })))} as x \\gset
+select array_agg((e ->> 'id')::uuid order by (e ->> 'numero')::int)::text as ids from jsonb_array_elements(:'x'::jsonb) e \\gset
+select retail.pedir_etiquetas_consignacion(:'lima', :'ids'::uuid[], '${token}') as p1 \\gset
+select retail.pedir_etiquetas_consignacion(:'lima', :'ids'::uuid[], '${token}') as p2 \\gset
+select * from retail.tomar_etiquetas(:'lima', 'Almacén de prueba') \\gset t_
+select concat_ws('|',
+  :'p1' = :'p2',
+  (select count(*) from retail.impresiones_etiquetas where token_cliente = '${token}'),
+  (select total from retail.impresiones_etiquetas where id = :'p1'),
+  :'t_impresion_id' = :'p1', :'t_tipo',
+  jsonb_array_length(:'t_consignadas'::jsonb),
+  (select count(*) from retail.fn_etiquetas_consignadas(:'lima', :'ids'::uuid[])));`);
+  const [mismo, filas, total, tomo, tipo, enLaTanda, etiquetas] = ultima(r).split("|");
+  esperar("pedir dos veces con el mismo token deja una sola tanda de consignación", r.ok && mismo === "t" && filas === "1" && total === "2", r.error ?? r.salida);
+  esperar("la estación la toma con su tipo y sus prendas", r.ok && tomo === "t" && tipo === "consignacion" && enLaTanda === "2", r.error ?? r.salida);
+  esperar("y lee sus dos etiquetas", r.ok && etiquetas === "2", r.error ?? r.salida);
+}
+{
+  const r = caso(`${colaLimpia}
+select retail.pedir_etiquetas(:'lima', jsonb_build_object((select id from retail.variantes order by id limit 1), 1), false, false, gen_random_uuid()) as p \\gset
+select concat_ws('|', t.tipo, t.consignadas is null) from retail.tomar_etiquetas(:'lima', 'Almacén de prueba') t;`);
+  esperar("una tanda de etiquetas de CAYLA sigue saliendo igual (sin prendas en consignación)", r.ok && ultima(r) === "etiquetas|t", r.error ?? r.salida);
+}
+/** Etiqueta una prenda en `sede` y la deja en `:'y'`. */
+const unaEn = (sede = ":'lima'") => `select ((${etiquetar(tanda(linea()), randomUUID(), sede)}) -> 0 ->> 'id') as y \\gset`;
+for (const [nombre, preparar, prendas, error] of [
+  ["una lista vacía", "", "'{}'::uuid[]", /sin_etiquetas/],
+  ["más de 500 etiquetas", "", "(select array_agg(gen_random_uuid()) from generate_series(1, 501))", /demasiadas_etiquetas/],
+  ["una prenda dos veces", unaEn(), "array[:'y', :'y']::uuid[]", /prenda_repetida/],
+  ["una prenda que no existe", "", "array[gen_random_uuid()]", /prenda_no_esta/],
+  ["una prenda de otra tienda", unaEn(":'trujillo'"), "array[:'y']::uuid[]", /prenda_no_esta/],
+  ["una prenda anulada", `${unaEn()}\nselect retail.anular_prenda_consignada(:'y', 'Etiqueta de más') as z \\gset`, "array[:'y']::uuid[]", /prenda_no_esta/],
+]) {
+  const r = caso(`${preparar}\nselect retail.pedir_etiquetas_consignacion(:'lima', ${prendas}, gen_random_uuid());`);
+  esperar(`la cola rechaza ${nombre}`, !r.ok && error.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`set local request.jwt.claim.sub = '${MICAELA}';\nselect retail.pedir_etiquetas_consignacion(:'lima', array[:'x']::uuid[], gen_random_uuid());`);
+  esperar("quien no opera la sede no pide sus etiquetas (42501)", !r.ok && /sede_ajena/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = conUna(`set local request.jwt.claim.sub = '${MICAELA}';
+delete from retail.rol_modulos where rol_id = retail.fn_mi_rol_id() and modulo = 'recibir';
+select concat_ws('|', (select count(*) from retail.fn_etiquetas_consignadas(:'trujillo', array[:'x']::uuid[])), (select count(*) from retail.fn_etiquetas_consignadas(:'lima', array[:'x']::uuid[])));`, ":'trujillo'");
+  esperar("la estación de la sede lee las etiquetas sin pedir Recibir; de otra sede, nada", r.ok && ultima(r) === "1|0", r.error ?? r.salida);
+}
+{
+  const r = caso(`insert into retail.impresiones_etiquetas (ubicacion_id, token_cliente, tipo, total) values (:'lima', gen_random_uuid(), 'consignacion', 1);`);
+  esperar("la cola no acepta una tanda de consignación sin sus prendas", !r.ok && /impresiones_etiquetas_consignadas_lista/.test(r.error), r.error ?? r.salida);
 }
 
 // --- Dos sesiones a la vez ----------------------------------------------------------------------------------------------------

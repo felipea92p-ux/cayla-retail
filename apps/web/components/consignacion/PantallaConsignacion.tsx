@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Aviso } from "@/components/ui/Aviso";
+import { Interruptor } from "@/components/ui/campos";
 import { avisar } from "@/components/ui/Avisos";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/useImpresionBrother";
+import { pedirAlAlmacen, usePedidoAlAlmacen } from "@/components/impresion/colaDelAlmacen";
 import { EtiquetarPrendas } from "@/components/consignacion/EtiquetarPrendas";
 import { PrendasEnTienda } from "@/components/consignacion/PrendasEnTienda";
 import { CorregirPrendaModal } from "@/components/consignacion/CorregirPrendaModal";
@@ -12,11 +14,21 @@ import { AnularPrendaModal } from "@/components/consignacion/AnularPrendaModal";
 import { etiquetaDeConsignada, textoDeEnviadas, type Consignante, type PrendaConsignada } from "@/lib/consignacion-reglas";
 import type { EtiquetaPrecio as DatosEtiqueta } from "@/lib/etiqueta-precio-reglas";
 import type { ListasPrendaLibre } from "@/lib/prenda-sin-registrar-reglas";
+import { caraDelPedido, imprimirEnElAlmacen, muestraElInterruptor } from "@/lib/etiquetas-en-el-almacen";
+import { MQ_SIN_IMPRESORA } from "@/lib/imprimir-al-cobrar";
+
+/** El aparato sin mouse (celular, tablet): ahí no hay Brother, y las etiquetas van al almacén (`lib/etiquetas-en-el-almacen.ts`). */
+function suscribirAparato(avisarCambio: () => void) {
+  const m = window.matchMedia(MQ_SIN_IMPRESORA);
+  m.addEventListener("change", avisarCambio);
+  return () => m.removeEventListener("change", avisarCambio);
+}
 
 /**
  * La pantalla de las prendas en consignación (ADR-0751): etiquetar, la tanda y «En tienda», con UNA hoja de impresión para las dos salidas
  * (lo que se acaba de guardar y lo que se reimprime de la lista). Imprime como la hoja de Recibir que lleva al stock (`LlevarAlStock`): por el
- * ayudante de la Mac o de Windows si está, o por el diálogo de Chrome; y si no salieron, se vuelven a mandar las mismas.
+ * ayudante de la Mac o de Windows si está, o por el diálogo de Chrome; y si no salieron, se vuelven a mandar las mismas. Desde el celular
+ * (o donde se encendió «Imprimir en el almacén») no imprime: manda la tanda a la cola de la sede y la estación del almacén la saca.
  */
 export function PantallaConsignacion({
   ubicacionId,
@@ -42,6 +54,12 @@ export function PantallaConsignacion({
   const [pedida, setPedida] = useState(false);
   const [noSalieron, setNoSalieron] = useState(false);
   const enVuelo = useRef(false);
+  // «Imprimir en el almacén» (ADR-0670): encendido de fábrica en el aparato sin mouse; lo elegido a mano se respeta.
+  const valorAlmacen = useSyncExternalStore(imprimirEnElAlmacen.suscribir, imprimirEnElAlmacen.leer, imprimirEnElAlmacen.leerEnServidor);
+  const enElAlmacen = valorAlmacen === "si";
+  const sinMouse = useSyncExternalStore(suscribirAparato, () => window.matchMedia(MQ_SIN_IMPRESORA).matches, () => false);
+  const [pedidoAlAlmacen, setPedidoAlAlmacen] = useState<string | null>(null);
+  const { estado: enCola, reintentar } = usePedidoAlAlmacen(pedidoAlAlmacen);
   // La prenda de la hoja abierta: «Corregir» o «Anular etiqueta», desde el «⋯» de su fila.
   const [corrigiendo, setCorrigiendo] = useState<PrendaConsignada | null>(null);
   const [anulando, setAnulando] = useState<PrendaConsignada | null>(null);
@@ -56,6 +74,11 @@ export function PantallaConsignacion({
 
   function imprimir(prendas: readonly PrendaConsignada[]) {
     if (prendas.length === 0) return;
+    // Viaja qué imprimir, nunca el precio: la estación lo lee de la base al imprimir.
+    if (enElAlmacen) {
+      setPedidoAlAlmacen(pedirAlAlmacen({ tipo: "consignacion", ubicacionId, prendas: prendas.map((p) => p.id), total: prendas.length }));
+      return;
+    }
     setHoja(prendas.map(etiquetaDeConsignada));
     setNoSalieron(false);
     setPedida(true);
@@ -85,9 +108,35 @@ export function PantallaConsignacion({
     });
   }, [pedida, sabeComoImprimir, hoja.length, imprimirYSaber, consignante.sigla]);
 
+  // En la cola: se dice una vez. «Impresas en el almacén» lo avisa la cola cuando salgan, esté donde esté la persona.
+  useEffect(() => {
+    if (enCola?.fase === "en-cola") avisar.exito(caraDelPedido("en-cola", enCola.total).texto);
+  }, [enCola]);
+  const mandando = pedida || enCola?.fase === "mandando";
+
   return (
     <div className="space-y-8">
-      {avisoMac && (
+      {muestraElInterruptor(sinMouse, valorAlmacen) && (
+        <div className="vd-placa rounded-campo px-5 py-3.5" data-guia="consignacion.almacen">
+          <Interruptor
+            activo={enElAlmacen}
+            onActivo={(si) => imprimirEnElAlmacen.fijar(si ? "si" : "no")}
+            etiqueta={<b className="font-semibold text-tinta">Imprimir en el almacén</b>}
+          />
+        </div>
+      )}
+      {enCola?.fase === "error" && (
+        <Aviso
+          tono="error"
+          titulo="No se pudo mandar al almacén"
+          accion={
+            <button type="button" className="btn-cayla btn-enlace" onClick={reintentar}>
+              Reintentar
+            </button>
+          }
+        />
+      )}
+      {avisoMac && !enElAlmacen && (
         <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, se imprime con el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />
       )}
       {noSalieron && (
@@ -108,14 +157,14 @@ export function PantallaConsignacion({
         listas={listas}
         enTienda={enTienda}
         impreso={impreso}
-        imprimiendo={pedida}
+        imprimiendo={mandando}
         onGuardadas={imprimir}
       />
       <PrendasEnTienda
         prendas={enTienda}
         hoy={hoy}
         sigla={consignante.sigla}
-        imprimiendo={pedida}
+        imprimiendo={mandando}
         esLider={esLider}
         onReimprimir={(p) => imprimir([p])}
         onCorregir={setCorrigiendo}

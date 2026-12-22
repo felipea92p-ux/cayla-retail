@@ -34,9 +34,13 @@
 --   tienda (`ubicaciones.tipo = 'tienda'`): el Taller no vende. Las tablas tienen RLS encendido y SIN políticas: solo las tocan estas
 --   funciones `security definer` (ADR-0195).
 --
--- PRODUCCIÓN. Una sola parte: tablas nuevas, sus disparadores y funciones nuevas; no altera una tabla en uso ni crea políticas (ADR-0195;
--- las llaves foráneas solo toman un candado corto sobre las tablas a las que apuntan). Idempotente: se puede pegar dos veces. `lock_timeout`
--- de 3 s. Prueba: `pnpm pruebas:consignacion`. Va antes que la web de `/recibir/consignacion`.
+-- PRODUCCIÓN. Dos partes, que se pegan por separado y en orden; ninguna crea políticas (ADR-0195). Idempotentes: se pueden pegar dos veces.
+-- `lock_timeout` de 3 s. Prueba: `pnpm pruebas:consignacion`. Van antes que la web de `/recibir/consignacion`.
+--   · PARTE 1: tablas nuevas, sus disparadores y funciones nuevas; no altera una tabla en uso (las llaves foráneas solo toman un candado
+--     corto sobre las tablas a las que apuntan).
+--   · PARTE 2: la cola de etiquetas del almacén (`20261221215000`, ADR-0670) también lleva prendas en consignación: el celular las pide y la
+--     estación las imprime. Altera `impresiones_etiquetas` (una columna y dos candados) y redefine `tomar_etiquetas` (una columna más en lo
+--     que devuelve: la estación vieja la ignora). Si `tomar_etiquetas` ya no es la de la cola, aborta sin cambiar nada.
 -- Para deshacer (solo mientras no haya prendas guardadas): `drop function retail.etiquetar_prendas_consignadas(uuid, uuid, jsonb, uuid),
 -- retail.corregir_prenda_consignada(uuid, uuid, uuid, text, numeric), retail.anular_prenda_consignada(uuid, text),
 -- retail.fn_validar_prenda_consignada(uuid, uuid, text, numeric),
@@ -44,6 +48,7 @@
 -- retail.prendas_consignadas, retail.consignantes; drop function retail.fn_prendas_consignadas_historia_solo_agregar(),
 -- retail.fn_prendas_consignadas_no_se_borran();`
 
+-- ===== PARTE 1 · Las prendas en consignación =====
 set search_path = retail, public, extensions;
 set lock_timeout = '3s';
 
@@ -574,5 +579,209 @@ comment on function retail.anular_prenda_consignada(uuid, text) is
   'ADR-0751: anula la etiqueta de una prenda en consignación hecha por error (en tienda, con su motivo). El mismo día, quien etiqueta; después, solo el líder. El código no se vuelve a usar.';
 revoke all on function retail.anular_prenda_consignada(uuid, text) from public, anon;
 grant execute on function retail.anular_prenda_consignada(uuid, text) to authenticated;
+
+reset lock_timeout;
+
+-- ===== PARTE 2 · La cola de etiquetas del almacén lleva prendas en consignación =====
+-- El celular no llega a la Brother (ADR-0670, `20261221215000`): manda la tanda a la cola de su sede y la computadora del almacén la imprime.
+-- Una tanda de consignación viaja como la lista de sus prendas (`consignadas`), nunca con su precio: la estación lo lee de la base al
+-- imprimir (`fn_etiquetas_consignadas`), igual que las de CAYLA.
+set search_path = retail, public, extensions;
+set lock_timeout = '3s';
+
+-- `tomar_etiquetas` se redefine entera (cambia lo que devuelve): solo si sigue siendo la de la cola, o ya es esta. Si alguien la cambió
+-- después, no se pisa.
+do $$
+declare
+  v_huella text;
+  v_devuelve text;
+begin
+  select md5(p.prosrc), pg_get_function_result(p.oid) into v_huella, v_devuelve
+    from pg_proc p
+   where p.proname = 'tomar_etiquetas' and p.pronamespace = 'retail'::regnamespace;
+  if v_huella is null then
+    raise exception 'Falta la cola de etiquetas (migración 20261221215000): pégala antes que esta parte.';
+  end if;
+  if v_huella <> '967b79616b4623d6a9b70b2f9aceae51' and v_devuelve not like '%consignadas jsonb%' then
+    raise exception 'tomar_etiquetas cambió desde la cola (huella %): no se pisa. Mira qué cambió antes de pegar esta parte.', v_huella;
+  end if;
+end
+$$;
+
+alter table retail.impresiones_etiquetas
+  add column if not exists consignadas jsonb,
+  drop constraint if exists impresiones_etiquetas_tipo_check,
+  add constraint impresiones_etiquetas_tipo_check check (tipo in ('etiquetas', 'rotulos', 'consignacion')),
+  drop constraint if exists impresiones_etiquetas_consignadas_lista,
+  add constraint impresiones_etiquetas_consignadas_lista check ((tipo = 'consignacion') = (consignadas is not null and jsonb_typeof(consignadas) = 'array'));
+
+comment on column retail.impresiones_etiquetas.consignadas is
+  'Tanda de prendas en consignación (ADR-0751): ["<prenda_consignada_id>", …], una etiqueta por prenda. El precio no viaja: lo lee la estación.';
+
+-- ---------------------------------------------------------------------------------------------------------------------------
+create or replace function retail.pedir_etiquetas_consignacion(p_ubicacion_id uuid, p_prendas uuid[], p_token uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = retail, public, extensions
+as $$
+declare
+  v_id uuid;
+  v_n integer := coalesce(cardinality(p_prendas), 0);
+begin
+  if auth.uid() is null then
+    raise exception 'Hace falta una sesión para pedir etiquetas.' using errcode = '42501', hint = 'sin_sesion';
+  end if;
+  if p_ubicacion_id is null or not retail.fn_puede_operar_ubicacion(p_ubicacion_id) then
+    raise exception 'No operas en esa sede.' using errcode = '42501', hint = 'sede_ajena';
+  end if;
+  if p_token is null then
+    raise exception 'Falta el token del pedido.' using errcode = '22023', hint = 'sin_token';
+  end if;
+
+  -- El mismo toque, otra vez: la misma tanda.
+  select i.id into v_id from retail.impresiones_etiquetas i where i.token_cliente = p_token;
+  if v_id is not null then
+    return v_id;
+  end if;
+
+  if v_n = 0 then
+    raise exception 'No hay etiquetas que imprimir.' using errcode = '22023', hint = 'sin_etiquetas';
+  end if;
+  if v_n > 500 then
+    raise exception 'Son demasiadas etiquetas para una sola tanda (máximo 500).' using errcode = '22023', hint = 'demasiadas_etiquetas';
+  end if;
+  if (select count(distinct x) from unnest(p_prendas) x) <> v_n then
+    raise exception 'Una prenda va dos veces en la tanda.' using errcode = '22023', hint = 'prenda_repetida';
+  end if;
+  -- Solo lo que está en esta tienda: una vendida, devuelta o anulada ya no lleva etiqueta.
+  if exists (
+    select 1
+      from unnest(p_prendas) x
+     where not exists (select 1 from retail.prendas_consignadas pc where pc.id = x and pc.ubicacion_id = p_ubicacion_id and pc.estado = 'en_tienda')
+  ) then
+    raise exception 'Una prenda de la tanda no está en esta tienda.' using errcode = 'P0002', hint = 'prenda_no_esta';
+  end if;
+
+  insert into retail.impresiones_etiquetas (ubicacion_id, token_cliente, tipo, consignadas, total, pedida_por)
+  values (p_ubicacion_id, p_token, 'consignacion', to_jsonb(p_prendas), v_n, auth.uid())
+  on conflict (token_cliente) do nothing
+  returning id into v_id;
+  if v_id is null then
+    select i.id into v_id from retail.impresiones_etiquetas i where i.token_cliente = p_token;
+  end if;
+  return v_id;
+end
+$$;
+
+comment on function retail.pedir_etiquetas_consignacion(uuid, uuid[], uuid) is
+  'ADR-0751: pide a la cola del almacén las etiquetas de prendas en consignación que están en la tienda (una por prenda). El mismo token devuelve la misma tanda.';
+revoke all on function retail.pedir_etiquetas_consignacion(uuid, uuid[], uuid) from public, anon;
+grant execute on function retail.pedir_etiquetas_consignacion(uuid, uuid[], uuid) to authenticated;
+
+-- Lo que la estación imprime: las etiquetas de esas prendas, si siguen en la tienda. El mismo permiso que la cola (operar la sede), no
+-- Recibir: la computadora del almacén imprime aunque su cuenta no reciba mercadería.
+create or replace function retail.fn_etiquetas_consignadas(p_ubicacion_id uuid, p_ids uuid[])
+returns table (
+  id uuid,
+  codigo text,
+  numero integer,
+  sigla text,
+  categoria_id uuid,
+  categoria text,
+  categoria_prefijo text,
+  categoria_familia text,
+  talla_id uuid,
+  talla text,
+  color_codigo text,
+  color text,
+  color_hex text,
+  precio numeric,
+  estado text,
+  etiquetada_en timestamptz,
+  tanda_id uuid
+)
+language sql
+stable
+security definer
+set search_path = retail, public, extensions
+as $$
+  select pc.id, pc.codigo, pc.numero, c.sigla,
+         pc.categoria_id, cat.nombre, cat.prefijo, cat.familia,
+         pc.talla_id, t.valor,
+         pc.color_codigo, col.nombre, col.hex,
+         pc.precio, pc.estado, pc.etiquetada_en, pc.tanda_id
+    from retail.prendas_consignadas pc
+    join retail.consignantes c on c.id = pc.consignante_id
+    join retail.categorias cat on cat.id = pc.categoria_id
+    join retail.tallas t on t.id = pc.talla_id
+    join retail.colores col on col.codigo = pc.color_codigo
+   where pc.ubicacion_id = p_ubicacion_id
+     and pc.id = any (p_ids)
+     and pc.estado = 'en_tienda'
+     and retail.fn_puede_operar_ubicacion(p_ubicacion_id)
+   order by pc.numero;
+$$;
+
+comment on function retail.fn_etiquetas_consignadas(uuid, uuid[]) is
+  'ADR-0751: las etiquetas de prendas en consignación que siguen en la tienda, para la estación del almacén. Sin operar la sede, nada.';
+revoke all on function retail.fn_etiquetas_consignadas(uuid, uuid[]) from public, anon;
+grant execute on function retail.fn_etiquetas_consignadas(uuid, uuid[]) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- La de la cola (`20261221215000`), con una columna más al final: `consignadas`. Cambia lo que devuelve, así que se borra antes.
+drop function if exists retail.tomar_etiquetas(uuid, text);
+create or replace function retail.tomar_etiquetas(p_ubicacion_id uuid, p_equipo text)
+returns table (impresion_id uuid, tipo text, unidades jsonb, rotulos jsonb, sin_descuento boolean, con_rotulo boolean, pendientes integer, consignadas jsonb)
+language plpgsql
+security definer
+set search_path = retail, public, extensions
+as $$
+declare
+  v_id uuid;
+  v_tipo text;
+  v_unidades jsonb;
+  v_rotulos jsonb;
+  v_sin_descuento boolean;
+  v_con_rotulo boolean;
+  v_pendientes integer;
+  v_consignadas jsonb;
+begin
+  if auth.uid() is null or p_ubicacion_id is null or not retail.fn_puede_operar_ubicacion(p_ubicacion_id) then
+    raise exception 'No operas en esa sede.' using errcode = '42501', hint = 'sede_ajena';
+  end if;
+  if p_equipo is null or char_length(btrim(p_equipo)) not between 1 and 80 then
+    raise exception 'Falta el nombre del equipo que imprime.' using errcode = '22023', hint = 'equipo_invalido';
+  end if;
+  with siguiente as (
+    select i.id
+      from retail.impresiones_etiquetas i
+     where i.ubicacion_id = p_ubicacion_id
+       and i.pedida_en > now() - interval '24 hours'
+       and i.intentos < 5
+       and (i.estado = 'pendiente' or (i.estado = 'tomada' and i.tomada_en < now() - interval '2 minutes'))
+     order by i.pedida_en, i.id
+     limit 1
+     for update of i skip locked
+  )
+  update retail.impresiones_etiquetas i
+     set estado = 'tomada', tomada_en = now(), tomada_por_equipo = btrim(p_equipo), intentos = i.intentos + 1
+    from siguiente
+   where i.id = siguiente.id
+  returning i.id, i.tipo, i.unidades, i.rotulos, i.sin_descuento, i.con_rotulo, i.consignadas
+    into v_id, v_tipo, v_unidades, v_rotulos, v_sin_descuento, v_con_rotulo, v_consignadas;
+  select count(*)::integer into v_pendientes
+    from retail.impresiones_etiquetas i
+   where i.ubicacion_id = p_ubicacion_id
+     and i.estado <> 'impresa'
+     and i.pedida_en > now() - interval '24 hours'
+     and i.intentos < 5
+     and i.id is distinct from v_id;
+  return query select v_id, v_tipo, v_unidades, v_rotulos, v_sin_descuento, v_con_rotulo, v_pendientes, v_consignadas;
+end
+$$;
+
+revoke all on function retail.tomar_etiquetas(uuid, text) from public, anon;
+grant execute on function retail.tomar_etiquetas(uuid, text) to authenticated;
 
 reset lock_timeout;
