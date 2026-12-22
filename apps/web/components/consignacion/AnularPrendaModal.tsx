@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
 import { Modal } from "@/components/ui/Modal";
 import { Boton, CampoTexto } from "@/components/ui/campos";
 import { Aviso, AvisoNoSeDeshace } from "@/components/ui/Aviso";
@@ -57,6 +58,7 @@ export function AnularPrendaModal({
     <Modal titulo={`Anular ${prenda.codigo}`} subtitulo="Para una etiqueta hecha por error: la prenda deja de estar en la tienda." onClose={onCerrar} bloqueado={anulando}>
       <form
         className="space-y-4"
+        onKeyDown={enterNoGuarda}
         onSubmit={(e) => {
           e.preventDefault();
           void anular();

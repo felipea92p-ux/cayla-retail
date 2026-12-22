@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { enterNoGuarda } from "@/components/ui/enterNoGuarda";
 import { Modal } from "@/components/ui/Modal";
 import { Boton } from "@/components/ui/campos";
 import { Aviso } from "@/components/ui/Aviso";
@@ -77,6 +78,7 @@ export function CorregirPrendaModal({
     <Modal titulo={`Corregir ${prenda.codigo}`} subtitulo="Su etiqueta sale de nuevo con lo corregido." tamano="mediana" onClose={onCerrar} bloqueado={guardando} focoEnLaHoja>
       <form
         className="space-y-4"
+        onKeyDown={enterNoGuarda}
         onSubmit={(e) => {
           e.preventDefault();
           void guardar();
