@@ -189,6 +189,7 @@ ${atrapa("costos_hoy", "p_vars uuid[]", "retail.fn_costos_de_hoy(p_vars)")}
 ${atrapa("parecidas", "p_cat uuid, p_q text", "retail.fn_parecidas_para_recibir(p_cat, p_q)")}
 ${atrapa("corrige", "p_d uuid, p_prov uuid, p_motivo text", "retail.corregir_proveedor_envio(p_d, p_prov, p_motivo)")}
 ${atrapa("corrige_marca", "p_d uuid, p_marca uuid, p_prov uuid, p_motivo text", "retail.corregir_proveedor_de_marca(p_d, p_marca, p_prov, p_motivo)")}
+${atrapa("por_confirmar", "", "retail.fn_llegadas_por_confirmar()")}
 ${atrapa("cambia_cat", "p_d uuid, p_pend uuid, p_cat uuid", "retail.cambiar_categoria_de_pendiente(p_d, p_pend, p_cat)")}
 ${atrapa("cambia_linea", "p_d uuid, p_pend uuid, p_cat uuid, p_marca uuid", "retail.cambiar_linea_de_pendiente(p_d, p_pend, p_cat, p_marca)")}
 ${atrapa("quitables", "p_d uuid", "retail.fn_combinaciones_quitables(p_d)")}
@@ -1437,7 +1438,7 @@ caso(
   "OK / uno,uno,nadie / nada / f / f",
 );
 caso(
-  "Y4 lo sin marca no frena: se cierra, entra «Por confirmar» (también lo que se detalla después) y Compras lo completa sin mover el stock; una marca sin proveedor sí frena",
+  "Y4 lo sin marca no frena: se cierra, entra «Por confirmar» (también lo que se detalla después), Compras lo ve y lo completa sin mover el stock; una marca sin proveedor sí frena",
   `reset role;
    insert into retail.productos (categoria_id, referencia) values (:'cat2', 'Gorro Sin Marca Por Confirmar') returning id as prod_sm \\gset
    insert into retail.variantes (producto_id, talla_id, color_codigo, precio, costo) values (:'prod_sm', :'t_s', :'c1', 29.90, 10)
@@ -1458,19 +1459,22 @@ caso(
    ${como(MICAELA)}${EN_TIENDA}
    select pg_temp.e(${RESUELVE("d", 1, null, SEP([["prod_sm", 1, [V("sm_s", 1)]]]))}) as resuelve \\gset
    select pg_temp.h(pg_temp.corrige_marca(:'d', null, :'prov2', 'Compras lo confirmó')) as micaela \\gset
+   select pg_temp.h(pg_temp.por_confirmar()) as micaela_lee \\gset
    reset role;
    select ${STOCK_TRU("sm_s")} as stock_antes \\gset
    select (select coalesce(sum(m.cantidad), 0) from retail.movimientos m join retail.lotes l on l.id = m.lote_id where l.despacho_id = :'d' and l.proveedor_id = :'pc') as en_pc \\gset
    ${como(SANDRA)}${SIN_ENCABEZADOS}
+   select (select string_agg(concat_ws(':', x ->> 'prendas', x ->> 'marca' is null, x -> 'categorias' ->> 0, x -> 'modelos' ->> 0, x ->> 'sede'), ',') from jsonb_array_elements(pg_temp.por_confirmar()) x where x ->> 'despacho_id' = :'d') as lista \\gset
    select pg_temp.e(pg_temp.corrige_marca(:'d', null, :'prov2', 'Compras lo confirmó')) as compras \\gset
+   select coalesce((select string_agg(concat_ws(':', x ->> 'prendas', x ->> 'marca' is null, x -> 'categorias' ->> 0, x -> 'modelos' ->> 0, x ->> 'sede'), ',') from jsonb_array_elements(pg_temp.por_confirmar()) x where x ->> 'despacho_id' = :'d'), 'nada') as lista_despues \\gset
    select pg_temp.conteos(:'d') ->> 'proveedor_por_confirmar' as ya \\gset
    reset role;
    select concat_ws(' / ', :'guarda', regexp_replace(:'frena', '^.*Falta de quién llegó ([^:]*):.*$', '\\1') = (select nombre from retail.marcas where id = :'marca'),
-     :'pone', :'cierra', :'por_confirmar', :'lineas', :'resuelve', :'micaela', :'stock_antes', :'en_pc', :'compras', :'ya', ${STOCK_TRU("sm_s")},
+     :'pone', :'cierra', :'por_confirmar', :'lineas', :'resuelve', :'micaela', :'micaela_lee', :'lista', :'stock_antes', :'en_pc', :'compras', :'lista_despues', :'ya', ${STOCK_TRU("sm_s")},
      (select coalesce(sum(m.cantidad), 0) from retail.movimientos m join retail.lotes l on l.id = m.lote_id where l.despacho_id = :'d' and l.proveedor_id = :'prov2'),
      (select count(*) from retail.despacho_recibidos r where r.despacho_id = :'d' and r.proveedor_id = :'pc'),
      (select tgenabled from pg_trigger where tgrelid = 'retail.movimientos'::regclass and tgname = 'movimientos_inmutables'));`,
-  "OK / t / OK / OK / true / nadie,uno / OK / sin_dinero_de_compras / 3 / 3 / OK / false / 3 / 3 / 0 / A",
+  "OK / t / OK / OK / true / nadie,uno / OK / sin_dinero_de_compras / sin_dinero_de_compras / 3:t:Gorros Conteo:Gorro sin Marca por Confirmar:Tienda Trujillo / 3 / 3 / OK / nada / false / 3 / 3 / 0 / A",
 );
 
 caso(

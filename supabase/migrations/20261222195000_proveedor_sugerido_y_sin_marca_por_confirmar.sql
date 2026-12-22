@@ -16,6 +16,8 @@
 --   5. `cerrar_conteo_envio` ya no se frena por lo SIN MARCA (Felipe, 2026-12-22): la tienda no puede saber de quién es. Entra al lote «Por confirmar» y su
 --      línea queda sin proveedor, que es lo que Compras completa después con `corregir_proveedor_de_marca`. Una marca sin proveedor sí sigue frenando:
 --      eso se pregunta una vez. `resolver_pendiente_envio` hace lo mismo con lo que se detalla después del cierre.
+--   6. `fn_llegadas_por_confirmar`: lo ya cerrado que sigue sin proveedor, para el aviso de Compras. Se completa con `corregir_proveedor_de_marca`, que ya
+--      existía: cambia el lote y lo recibido, nunca el stock ni el costo.
 --
 -- POR QUÉ EL CIERRE NO LO PONE ÉL MISMO. `poner_proveedor_de_marca` toma `movimientos` en exclusiva para pasar lo del lote «Por confirmar» a su lote real. En
 -- la misma transacción, el cierre toma después variantes y stock: una venta los toma al revés y las dos se trabarían (40P01). En transacciones aparte
@@ -139,6 +141,54 @@ select pg_temp.reemplazar(
   $v$coalesce(o.proveedor_id, k.proveedor_id) as proveedor_id,$v$,
   $v$coalesce(o.proveedor_id, k.proveedor_id, (select p.id from retail.proveedores p where p.por_confirmar)) as proveedor_id,$v$,
   1);
+
+-- ---------- 6. Lo que Compras tiene que completar ----------
+create or replace function retail.fn_llegadas_por_confirmar()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = retail, public, extensions
+as $$
+begin
+  if retail.fn_puede_ver_dinero_de_compras() is not true then
+    raise exception 'Ver de quién falta decir que llegó necesita ver el dinero de Compras' using errcode = '42501', hint = 'sin_dinero_de_compras';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'despacho_id', g.despacho_id,
+             'numero', retail.fn_envio_numero_texto(g.numero),
+             'sede', g.sede,
+             'cerrado_en', g.cerrado_en,
+             'marca', case when g.marca_id is not null then jsonb_build_object('id', g.marca_id, 'nombre', g.marca) end,
+             'prendas', g.prendas,
+             'categorias', g.categorias,
+             -- Cómo se llaman, para reconocerlas: lo que ya entró al stock de esa marca en ese envío.
+             'modelos', coalesce((
+               select jsonb_agg(m.referencia order by m.cuantas desc, m.referencia)
+                 from (select p.referencia, sum(r.cantidad) as cuantas
+                         from retail.despacho_recibidos r
+                         join retail.variantes v on v.id = r.variante_id
+                         join retail.productos p on p.id = v.producto_id
+                        where r.despacho_id = g.despacho_id and r.despacho_item_id is null and r.marca_id is not distinct from g.marca_id
+                        group by p.referencia) m), '[]'::jsonb))
+             order by g.cerrado_en, g.numero, g.marca nulls last)
+      from (select d.id as despacho_id, d.numero, u.nombre as sede, d.cerrado_en, k.marca_id, ma.nombre as marca,
+                   sum(k.contadas)::integer as prendas, jsonb_agg(distinct c.nombre) as categorias
+              from retail.despachos d
+              join retail.despachos_sin_aviso s on s.despacho_id = d.id
+              join retail.despacho_conteos k on k.despacho_id = d.id and k.despacho_item_id is null and k.contadas > 0 and k.proveedor_id is null
+              join retail.ubicaciones u on u.id = d.ubicacion_destino_id
+              join retail.categorias c on c.id = k.categoria_id
+              left join retail.marcas ma on ma.id = k.marca_id
+             where d.estado = 'cerrado'
+             group by d.id, d.numero, u.nombre, d.cerrado_en, k.marca_id, ma.nombre) g), '[]'::jsonb);
+end;
+$$;
+comment on function retail.fn_llegadas_por_confirmar() is
+  'ADR-0752: lo que llegó sin aviso, ya se cerró y sigue sin proveedor, por envío y marca. Lo lee quien ve el dinero de Compras; se completa con corregir_proveedor_de_marca.';
+revoke all on function retail.fn_llegadas_por_confirmar() from public, anon;
+grant execute on function retail.fn_llegadas_por_confirmar() to authenticated;
 
 reset search_path;
 reset lock_timeout;
