@@ -8,7 +8,7 @@ import { imprimirEtiquetasSinCuadro } from "@/components/impresion/imprimirEtiqu
 import { createClient } from "@/lib/supabase/client";
 import { expandir, fechaEtiqueta, sinDescuento, type EtiquetaPrecio } from "@/lib/etiqueta-precio-reglas";
 import { armarRotulos, type MarcaRotulo, type ModeloRotulo, type Rotulo } from "@/lib/rotulos-reglas";
-import { idsDeLosRotulos, REVISAR_ETIQUETAS_CADA_MS, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "@/lib/estacion-de-etiquetas";
+import { idsDeLosRotulos, puedeImprimirAhora, REVISAR_ETIQUETAS_CADA_MS, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "@/lib/estacion-de-etiquetas";
 import { hoyLima } from "@/lib/fechas-lima";
 
 type Fila = { impresion_id: string | null; tipo: string | null; unidades: unknown; rotulos: unknown; sin_descuento: boolean | null; con_rotulo: boolean | null; pendientes: number };
@@ -53,7 +53,9 @@ const imagenesListas = () =>
  * La estación de etiquetas, ya encendida (se carga aparte desde `EstacionDeEtiquetas`, ADR-0674). Toma de la cola de su sede cada tanda
  * que el celular pidió con «Imprimir en el almacén», vuelve a leer las etiquetas de la base con el precio de HOY de esta sede (la misma
  * lectura de la pantalla de Etiquetas: `/api/etiquetas-de-precio/tanda`), las imprime sin cuadro con la forma (A o B) de esta computadora
- * y la marca impresa. Si no salió, vuelve a la cola. Imprime una a la vez y revisa cada 5 s y al volver a la pestaña. Montada una vez en el
+ * y la marca impresa. Si no salió, vuelve a la cola. Imprime una a la vez y revisa cada 5 s y al volver a la pestaña;
+ * sin ayudante (Windows con `--kiosk-printing`), solo la pestaña que se ve (`puedeImprimirAhora`); con el ayudante —Mac o, desde
+ * ADR-0750, Windows— desde cualquier pestaña. Montada una vez en el
  * marco del ERP: imprime en cualquier pantalla del almacén. Todo va con `x-espera: no`: no tapa la pantalla con el loader.
  */
 export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolean }) {
@@ -65,11 +67,13 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
   const ocupada = useRef(false);
 
   const revisar = useCallback(async () => {
-    if (!ubicacionId || ocupada.current) return;
+    // Sin ayudante imprime solo la pestaña que se ve (`puedeImprimirAhora`): la de atrás no toma nada y, al volver a verse, revisa en el acto.
+    const sePuede = () => puedeImprimirAhora(porAyudante, document.visibilityState === "visible");
+    if (!ubicacionId || ocupada.current || !sePuede()) return;
     ocupada.current = true;
     const supabase = createClient();
     try {
-      for (let vuelta = 0; vuelta < 10; vuelta++) {
+      for (let vuelta = 0; vuelta < 10 && sePuede(); vuelta++) {
         const { data, error } = await supabase
           .rpc("tomar_etiquetas" as never, { p_ubicacion_id: ubicacionId, p_equipo: `Almacén de ${sede?.etiqueta ?? "la sede"}` } as never)
           .setHeader("x-espera", "no");
@@ -85,14 +89,14 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
         let impresa = false;
         try {
           // Sin nada que imprimir (la prenda ya no tiene código, la lectura falló), no se dice «impresa»: vuelve a la cola y, tras 5
-          // intentos, se deja.
+          // intentos, se deja. Si la pestaña dejó de verse mientras se armaba la hoja, tampoco: vuelve a la cola y sale al volver.
           const trabajo = await armarTrabajo(fila);
           if (trabajo) {
             setTrabajo(trabajo);
             await darleUnMomento();
             await imagenesListas();
             const nodo = document.querySelector<HTMLElement>(`#${ID_HOJA_ETIQUETAS}[data-estacion]`);
-            if (nodo) impresa = await imprimirEtiquetasSinCuadro({ hoja: nodo, porAyudante });
+            if (nodo && sePuede()) impresa = await imprimirEtiquetasSinCuadro({ hoja: nodo, porAyudante });
           }
         } finally {
           setTrabajo(null);

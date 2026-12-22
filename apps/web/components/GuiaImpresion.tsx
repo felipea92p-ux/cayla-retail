@@ -6,9 +6,11 @@ import { Modal } from "@/components/ui/Modal";
 import { Volver } from "@/components/ui/Volver";
 import { Pestanas } from "@/components/ui/Pestanas";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
+import { BotonCopiar } from "@/components/ui/BotonCopiar";
 import { ConNumero, Control, FotoConMarcas, Renglon, RutaDeClics, Ventana, type Marca } from "@/components/GuiaImpresionVisuales";
 import { MEDIDAS, sistemaDelEquipo, type Sistema } from "@/lib/guia-impresion-reglas";
 import { COMANDO_INSTALAR } from "@/lib/mac-etiquetas";
+import { ACCESO_DIRECTO_WINDOWS, COMANDO_INSTALAR_WINDOWS } from "@/lib/windows-etiquetas";
 
 /* ====================================================================
    Guía de impresión de etiquetas (ADR-0180, «Guía de impresión», 2026-09-26)
@@ -71,9 +73,9 @@ const MARCAS_CHROME: Marca[] = [
 
 /* ---------- Pasos compartidos ---------- */
 
-/** En el ERP: la forma A y el botón. Es la misma pantalla en los dos sistemas. */
+/** En el ERP: la forma A y el botón, camino del diálogo de Chrome. Con el ayudante (Windows, ADR-0750) no hace falta. */
 const pasoEnElErp = (siguiente: string): Paso => ({
-  titulo: "En el ERP, elige la forma A y presiona Imprimir",
+  titulo: "Sin el ayudante: en el ERP, elige la forma A e imprime",
   visual: ({ activa, onActiva }) => (
     <Ventana titulo="Etiquetas de precio · ERP CAYLA" pie="Así está en la pantalla de Etiquetas de precio, debajo de la vista previa y arriba a la derecha.">
       <div className="space-y-3">
@@ -181,8 +183,42 @@ const PASOS_WINDOWS: Paso[] = [
     porQue: <>Sin la Longitud en {largoCorte}, la Brother corta donde ella quiere y la etiqueta sale larga, con papel de sobra.</>,
     ojo: <>{b("Alimentar")} (3.0 mm) y lo demás se deja como está. No toques «Impresión reflejada».</>,
   },
+  // El ayudante de etiquetas (ADR-0750): el espejo del paso 1 de la Mac. Con él no hay diálogo de Chrome, así que los pasos 4 a 6
+  // (cerrar Chrome, la forma A y el diálogo) quedan para una computadora sin él, y lo dicen en su título.
   {
-    titulo: "Cierra Chrome por completo y vuelve a abrirlo",
+    titulo: "Instala el ayudante de etiquetas (una vez por computadora)",
+    visual: ({ activa, onActiva }) => (
+      <Ventana titulo="Windows PowerShell" pie="Así se ve PowerShell con la línea pegada. Al presionar Enter, sale una línea que empieza con «Listo».">
+        <div className="space-y-2 font-mono text-xs text-tinta">
+          <ConNumero n={2} activa={activa} onActiva={onActiva}>
+            <span className={`block min-w-0 break-all rounded-sm px-2 py-1 ${activa === 2 ? "bg-tinta text-crema" : "vd-gota-chica"}`}>{COMANDO_INSTALAR_WINDOWS}</span>
+            <BotonCopiar forma="icono" texto={COMANDO_INSTALAR_WINDOWS} que="la línea" />
+          </ConNumero>
+          {/* Lo que escribe `public/windows-etiquetas/instalar.ps1` (va sin tildes: PowerShell 5.1, ADR-0750); la segunda línea, cortada. */}
+          <ConNumero n={3} activa={activa} onActiva={onActiva}>
+            <span className="block text-secundario">Instalando el ayudante de etiquetas CAYLA...<br />Listo: el ayudante responde y arranca solo…</span>
+          </ConNumero>
+        </div>
+      </Ventana>
+    ),
+    acciones: [
+      { marca: 1, texto: <>Abre {b("PowerShell")}: {b("botón Inicio")}, escribe «PowerShell» y presiona Enter. No hace falta abrirlo como administrador.</> },
+      { marca: 2, texto: <>Copia la línea con el {b("ícono de copiar")}, pégala con {b("Ctrl + V")} y presiona {b("Enter")}.</> },
+      { marca: 3, texto: <>Espera a que diga {b("«Listo»")}, cierra la ventana y recarga esta página del ERP ({b("F5")}).</> },
+      { texto: <>Desde ahí la Brother imprime sola, aunque el ERP esté en otra pestaña. Pasa al paso 7.</> },
+    ],
+    porQue: (
+      <>
+        Sin el ayudante, Chrome imprime solo desde la pestaña del ERP que se ve: minimizada o atrás de otra, la tanda del celular espera. El
+        ayudante manda la etiqueta directo a la Brother, con el papel del paso 2 y sin el diálogo de Chrome: por eso los pasos 4 a 6 son para
+        una computadora sin él. No pide contraseña y arranca solo al entrar a Windows (el acceso «{ACCESO_DIRECTO_WINDOWS}» de la
+        carpeta Inicio). Esta pantalla le pregunta al ayudante al abrirse: por eso, después de instalarlo, se recarga.
+      </>
+    ),
+    ojo: <>Al recargar, Chrome puede preguntar si la página puede {b("acceder a dispositivos de tu red local")}: elige {b("Permitir")}. Si te equivocas, el candado de la barra de direcciones lo deja cambiar.</>,
+  },
+  {
+    titulo: "Sin el ayudante: cierra Chrome por completo y vuelve a abrirlo",
     visual: ({ activa, onActiva }) => (
       <Ventana titulo="Google Chrome">
         <div className="flex justify-end">
@@ -216,9 +252,9 @@ const PASOS_WINDOWS: Paso[] = [
     porQue: <>Chrome lee el papel de la impresora solo al abrirse. Si estaba abierto mientras cambiaste la Longitud, sigue usando la medida vieja aunque ya la hayas guardado.</>,
     ojo: <>Cerrar solo la pestaña o la ventana no basta: si queda otra ventana de Chrome abierta, sigue la medida vieja.</>,
   },
-  pasoEnElErp("sigue con el paso 5."),
+  pasoEnElErp("sigue con el paso 6."),
   {
-    titulo: "Ajusta el diálogo de impresión de Chrome",
+    titulo: "Sin el ayudante: ajusta el diálogo de impresión de Chrome",
     visual: ({ activa, onActiva }) => (
       <FotoConMarcas {...FOTO_CHROME} alt="Diálogo de impresión de Chrome con la Brother QL-1110NWB y la etiqueta girada en la vista previa" marcas={MARCAS_CHROME} activa={activa} onActiva={onActiva} pie="Foto real: así quedó el diálogo cuando la etiqueta salió bien. La vista previa sale girada; es lo correcto." />
     ),
@@ -236,11 +272,12 @@ const PASOS_WINDOWS: Paso[] = [
     ojo: <>Chrome suele recordar estos valores para la próxima vez, pero no siempre la escala: revísalos antes de cada tanda.</>,
   },
   pasoResultado([
-    { sintoma: "Sale chica, con mucho blanco alrededor", arreglo: <>Márgenes «Ninguno» y escala «Personalizado 100» en el diálogo de Chrome.</>, paso: 5 },
+    { sintoma: "Se abre el diálogo aunque instalaste el ayudante", arreglo: <>El ayudante no responde: pega la línea otra vez y recarga la página.</>, paso: 3 },
+    { sintoma: "Sale chica, con mucho blanco alrededor", arreglo: <>Márgenes «Ninguno» y escala «Personalizado 100» en el diálogo de Chrome.</>, paso: 6 },
     { sintoma: "Sale larga o sobra papel después de la etiqueta", arreglo: <>La Longitud de la Brother no es {largoCorte}, o Chrome sigue con la medida vieja: revisa la Brother y cierra Chrome por completo.</>, paso: 2 },
-    { sintoma: "Sale girada o cortada a lo largo", arreglo: <>Cambia a la forma B en el ERP y prueba otra vez; si sigue, vuelve a la A y revisa «Vertical» en la Brother.</>, paso: 4 },
+    { sintoma: "Sale girada o cortada a lo largo", arreglo: <>Cambia a la forma B en el ERP y prueba otra vez; si sigue, vuelve a la A y revisa «Vertical» en la Brother.</>, paso: 5 },
     { sintoma: "No corta entre etiquetas", arreglo: <>Marca «Cortar cada 1 etiquetas» en la Brother.</>, paso: 2 },
-    { sintoma: "El diálogo no ofrece «62mm»", arreglo: <>El destino no es la Brother (quizá «Guardar como PDF»): cámbialo arriba de todo.</>, paso: 5 },
+    { sintoma: "El diálogo no ofrece «62mm»", arreglo: <>El destino no es la Brother (quizá «Guardar como PDF»): cámbialo arriba de todo.</>, paso: 6 },
   ]),
 ];
 

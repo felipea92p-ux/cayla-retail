@@ -5,23 +5,74 @@ import {
   ANCHO_BOLETA_MM,
   avisoDelAyudante,
   ayudanteImprimeBoletas,
+  BORRAR_MARCA_SIN_CONEXION_MS,
   COMANDO_INSTALAR,
   documentoDeBoleta,
   documentoParaAyudante,
+  equipoConAyudante,
   estadoDelAyudante,
   HOLGURA_MM,
   LARGO_MAX_MM,
   LARGO_MIN_MM,
   largoDeLaBoleta,
+  marcaTrasLaPregunta,
   PREFIJO_DOCUMENTO,
   resultadoDeBoleta,
   resultadoDeImpresion,
+  resultadoDeLaFalla,
+  resultadoDeLaRespuesta,
+  seLePreguntaAlAyudante,
   URL_AYUDANTE,
   VERSION_CON_BOLETAS,
 } from "./mac-etiquetas";
 
 const SERVIDOR = readFileSync(join(__dirname, "../public/mac-etiquetas/servidor.sh"), "utf8");
 const INSTALAR = readFileSync(join(__dirname, "../public/mac-etiquetas/instalar.sh"), "utf8");
+
+/** Lo que contesta `GET /estado` el ayudante de Windows (ADR-0750, 2026-12-21): el mismo contrato que el de la Mac, sin ticketera. */
+const ESTADO_WINDOWS = { ok: true, version: 1, sistema: "windows", chrome: true, impresora: true, ticketera: false };
+
+describe("equipoConAyudante: qué equipo le pregunta al ayudante (ADR-0304, ADR-0750)", () => {
+  const CHROME_MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+  const CHROME_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+  const EDGE_WINDOWS = `${CHROME_WINDOWS} Edg/142.0.0.0`;
+  const ANDROID = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36";
+  const TABLET_ANDROID = "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const IPAD = "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+  // Desde iPadOS 13 el iPad pide la versión de escritorio y se presenta como una Mac.
+  const IPAD_ESCRITORIO = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
+  const LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+  const CHROMEBOOK = "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+
+  it("una Mac, como siempre", () => {
+    expect(equipoConAyudante(CHROME_MAC, "MacIntel", 0)).toBe("mac");
+    expect(equipoConAyudante(CHROME_MAC)).toBe("mac");
+  });
+
+  it("una computadora con Windows de escritorio también (el user agent dice «Windows NT»), con Chrome o con Edge", () => {
+    expect(equipoConAyudante(CHROME_WINDOWS, "Win32", 0)).toBe("windows");
+    expect(equipoConAyudante(EDGE_WINDOWS, "Win32")).toBe("windows");
+    // Una laptop táctil con Windows sigue siendo una computadora con su impresora.
+    expect(equipoConAyudante(CHROME_WINDOWS, "Win32", 10)).toBe("windows");
+  });
+
+  it("nunca un celular ni una tablet: ahí no hay ayudante (sistemaDelEquipo los da por «windows»)", () => {
+    expect(equipoConAyudante(ANDROID, "Linux armv8l", 5)).toBeNull();
+    expect(equipoConAyudante(TABLET_ANDROID, "Linux aarch64", 5)).toBeNull();
+    expect(equipoConAyudante(IPHONE, "iPhone", 5)).toBeNull();
+    expect(equipoConAyudante(IPAD, "iPad", 5)).toBeNull();
+    expect(equipoConAyudante(IPAD_ESCRITORIO, "MacIntel", 5)).toBeNull();
+  });
+
+  it("otro sistema, o nada que leer: no pregunta", () => {
+    expect(equipoConAyudante(LINUX, "Linux x86_64")).toBeNull();
+    expect(equipoConAyudante(CHROMEBOOK, "Linux x86_64")).toBeNull();
+    expect(equipoConAyudante("", "")).toBeNull();
+    expect(equipoConAyudante(undefined)).toBeNull();
+    expect(equipoConAyudante(null, null, null)).toBeNull();
+  });
+});
 
 describe("documentoParaAyudante", () => {
   const doc = documentoParaAyudante({
@@ -60,6 +111,71 @@ describe("documentoParaAyudante", () => {
   });
 });
 
+describe("seLePreguntaAlAyudante: en Windows, el marco solo con la marca (ADR-0750)", () => {
+  it("Windows sin la marca: el marco no pregunta (Chrome no le muestra «acceso a la red local» a cada caja)", () => {
+    expect(seLePreguntaAlAyudante("windows", "marco", false)).toBe(false);
+  });
+  it("Windows con la marca: el marco pregunta", () => {
+    expect(seLePreguntaAlAyudante("windows", "marco", true)).toBe(true);
+  });
+  it("la pantalla de Etiquetas (y Rótulos, Recibir) pregunta en Windows aunque no haya marca: es la que lo descubre", () => {
+    expect(seLePreguntaAlAyudante("windows", "pantalla", false)).toBe(true);
+    expect(seLePreguntaAlAyudante("windows", "pantalla", true)).toBe(true);
+  });
+  it("la Mac, igual que antes: el marco y la pantalla preguntan siempre, con marca o sin ella", () => {
+    for (const marca of [false, true]) {
+      expect(seLePreguntaAlAyudante("mac", "marco", marca)).toBe(true);
+      expect(seLePreguntaAlAyudante("mac", "pantalla", marca)).toBe(true);
+    }
+  });
+  it("un celular o una tablet, nunca", () => {
+    for (const desde of ["marco", "pantalla"] as const) for (const marca of [false, true]) expect(seLePreguntaAlAyudante(null, desde, marca)).toBe(false);
+  });
+});
+
+describe("cómo terminó la pregunta: resultadoDeLaRespuesta y resultadoDeLaFalla", () => {
+  it("contestó: listo, instalado sin la Brother o sin Chrome, o algo que no es el ayudante", () => {
+    expect(resultadoDeLaRespuesta(ESTADO_WINDOWS)).toBe("listo");
+    expect(resultadoDeLaRespuesta({ ...ESTADO_WINDOWS, impresora: false })).toBe("instalado");
+    expect(resultadoDeLaRespuesta({ ...ESTADO_WINDOWS, chrome: false })).toBe("instalado");
+    expect(resultadoDeLaRespuesta({ ok: false })).toBe("ajeno");
+    expect(resultadoDeLaRespuesta("hola")).toBe("ajeno");
+  });
+  it("falló: el tope de espera es pasajero; lo que no es JSON no es el ayudante; lo demás, sin conexión", () => {
+    expect(resultadoDeLaFalla(new DOMException("tarde", "TimeoutError"))).toBe("tarde");
+    expect(resultadoDeLaFalla(new DOMException("cortada", "AbortError"))).toBe("tarde");
+    expect(resultadoDeLaFalla(new SyntaxError("Unexpected token <"))).toBe("ajeno");
+    expect(resultadoDeLaFalla(new TypeError("Failed to fetch"))).toBe("sin-conexion");
+    expect(resultadoDeLaFalla(null)).toBe("sin-conexion");
+  });
+});
+
+describe("marcaTrasLaPregunta: la marca de Windows se pone con «listo» y solo se borra cuando el ayudante ya no está", () => {
+  const T = 1_000_000;
+  it("«listo» la pone y olvida las fallas", () => {
+    expect(marcaTrasLaPregunta("listo", T - 60_000, T)).toEqual({ accion: "poner", fallandoDesde: null });
+  });
+  it("un ayudante que contesta sin la Brother (apagada de noche) la deja: la estación vuelve sola al prenderla", () => {
+    expect(marcaTrasLaPregunta("instalado", T - 60_000, T)).toEqual({ accion: "dejar", fallandoDesde: null });
+  });
+  it("algo que no es el ayudante la borra en el acto", () => {
+    expect(marcaTrasLaPregunta("ajeno", null, T).accion).toBe("borrar");
+  });
+  it("un tope de espera no la borra ni reinicia la cuenta", () => {
+    expect(marcaTrasLaPregunta("tarde", null, T)).toEqual({ accion: "dejar", fallandoDesde: null });
+    expect(marcaTrasLaPregunta("tarde", T - 60_000, T)).toEqual({ accion: "dejar", fallandoDesde: T - 60_000 });
+  });
+  it("sin conexión la borra solo tras 5 minutos seguidos (al prender la computadora, Chrome puede abrir antes que el ayudante)", () => {
+    expect(marcaTrasLaPregunta("sin-conexion", null, T)).toEqual({ accion: "dejar", fallandoDesde: T });
+    expect(marcaTrasLaPregunta("sin-conexion", T, T + BORRAR_MARCA_SIN_CONEXION_MS - 1).accion).toBe("dejar");
+    expect(marcaTrasLaPregunta("sin-conexion", T, T + BORRAR_MARCA_SIN_CONEXION_MS).accion).toBe("borrar");
+  });
+  it("una respuesta en medio reinicia la cuenta", () => {
+    const tras = marcaTrasLaPregunta("instalado", T, T + 4 * 60_000);
+    expect(marcaTrasLaPregunta("sin-conexion", tras.fallandoDesde, T + 6 * 60_000).accion).toBe("dejar");
+  });
+});
+
 describe("estadoDelAyudante", () => {
   it("sin respuesta o con basura: no está instalado", () => {
     expect(estadoDelAyudante(null)).toBe("sin-ayudante");
@@ -70,6 +186,11 @@ describe("estadoDelAyudante", () => {
     expect(estadoDelAyudante({ ok: true, chrome: true, impresora: true })).toBe("listo");
     expect(estadoDelAyudante({ ok: true, chrome: false, impresora: true })).toBe("sin-chrome");
     expect(estadoDelAyudante({ ok: true, chrome: true, impresora: false })).toBe("sin-impresora");
+  });
+  it("lee igual al ayudante de Windows (ADR-0750): mismo contrato", () => {
+    expect(estadoDelAyudante(ESTADO_WINDOWS)).toBe("listo");
+    expect(estadoDelAyudante({ ...ESTADO_WINDOWS, impresora: false })).toBe("sin-impresora");
+    expect(estadoDelAyudante({ ...ESTADO_WINDOWS, chrome: false })).toBe("sin-chrome");
   });
   it("solo «listo» y «comprobando» callan; el resto dice qué hacer", () => {
     expect(avisoDelAyudante("listo")).toBeNull();
@@ -96,8 +217,10 @@ describe("resultadoDeImpresion", () => {
     expect(resultadoDeImpresion(200, { ok: true }, 3, "rotulo")).toEqual({ ok: true, texto: "3 rótulos enviados a la Brother" });
     expect(resultadoDeImpresion(500, { ok: false, error: "x" }, 3, "rotulo")).toMatchObject({ texto: "Los rótulos no se imprimieron" });
   });
-  it("sin conexión con el ayudante", () => {
-    expect(resultadoDeImpresion(null, null, 3).ok).toBe(false);
+  it("sin conexión con el ayudante: habla de «esta computadora», que también puede ser Windows (ADR-0750)", () => {
+    const r = resultadoDeImpresion(null, null, 3);
+    expect(r).toMatchObject({ ok: false, texto: "No se pudo hablar con el ayudante de esta computadora" });
+    expect(JSON.stringify(r)).not.toMatch(/Mac/);
   });
   it("repite el motivo del ayudante", () => {
     const r = resultadoDeImpresion(500, { ok: false, error: "la Mac no tiene la Brother agregada" }, 1);
@@ -127,6 +250,11 @@ describe("el ayudante y la web dicen lo mismo", () => {
 });
 
 describe("ayudanteImprimeBoletas", () => {
+  it("el ayudante de Windows nunca imprime boletas (ADR-0750): la caja de Windows sigue con «CAYLA Caja»", () => {
+    expect(ayudanteImprimeBoletas(ESTADO_WINDOWS)).toBe(false);
+    // Ni aunque dijera, por error, que tiene ticketera y una versión alta.
+    expect(ayudanteImprimeBoletas({ ...ESTADO_WINDOWS, version: 9, ticketera: true })).toBe(false);
+  });
   it("solo con la versión 3, Chrome y la ticketera", () => {
     expect(ayudanteImprimeBoletas({ ok: true, version: 3, chrome: true, impresora: false, ticketera: true })).toBe(true);
     expect(ayudanteImprimeBoletas({ ok: true, version: 4, chrome: true, ticketera: true })).toBe(true);
@@ -170,6 +298,7 @@ describe("resultadoDeBoleta", () => {
   it("calla si salió y explica si no", () => {
     expect(resultadoDeBoleta(200, { ok: true })).toBeNull();
     expect(resultadoDeBoleta(null, null)?.detalle).toMatch(/Recarga/);
+    expect(resultadoDeBoleta(null, null)?.detalle).toMatch(/esta computadora/);
     expect(resultadoDeBoleta(500, { ok: false, error: "la Mac no tiene la ticketera agregada" })?.detalle).toBe("El ayudante dijo: la Mac no tiene la ticketera agregada.");
     expect(resultadoDeBoleta(400, {})?.detalle).toBe("El ayudante dijo: respuesta 400.");
   });

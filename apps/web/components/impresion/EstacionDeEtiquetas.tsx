@@ -8,9 +8,10 @@ import { estacionDeEtiquetas, estacionDeEtiquetasActiva } from "@/lib/estacion-d
 import { ventanaDelEquipo } from "@/lib/ventana-de-impresion";
 
 // La estación de etiquetas del almacén (migración 20261221215000), montada una vez en el marco del ERP, junto a la de la caja. Solo
-// trabaja donde se imprime en la Brother sin cuadro: la ventana de etiquetas de Windows o la Mac cuyo ayudante ve la Brother. En todo
-// otro equipo —el celular del piso, la caja— no hace nada: aquí vive solo la pregunta, y la estación de verdad se descarga recién
-// cuando está encendida (ADR-0674), como `EstacionDeImpresion`.
+// trabaja donde se imprime en la Brother sin cuadro: la ventana de etiquetas de Windows (`--kiosk-printing`) o la computadora cuyo
+// ayudante ve la Brother —la Mac (ADR-0304) o, desde ADR-0750 (2026-12-21), Windows, sin marcar la ventana—. En todo otro equipo —el
+// celular del piso, la caja— no hace nada: aquí vive solo la pregunta, y la estación de verdad se descarga recién cuando está encendida
+// (ADR-0674), como `EstacionDeImpresion`.
 const EstacionDeEtiquetasActiva = dynamic(() => import("@/components/impresion/EstacionDeEtiquetasActiva").then((m) => m.EstacionDeEtiquetasActiva), { ssr: false });
 
 export function EstacionDeEtiquetas() {

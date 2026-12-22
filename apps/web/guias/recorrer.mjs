@@ -204,7 +204,18 @@ try {
   // Un contexto por cuenta (Producción se ve parado en el Taller, Global con su vista): se abren a medida que hacen falta.
   const contextos = new Map();
   const contextoDe = async (clave) => {
-    if (!contextos.has(clave)) contextos.set(clave, await abrirContexto(navegador, porClave(clave), { baseUrl, tema, viewport }));
+    if (!contextos.has(clave)) {
+      const ctx = await abrirContexto(navegador, porClave(clave), { baseUrl, tema, viewport });
+      // El navegador del recorrido no es una estación de impresión. En una Mac con el ayudante viendo la Brother (ADR-0304), la
+      // estación de etiquetas se enciende sola en cualquier pantalla y llama a `tomar_etiquetas` cada 5 s: el recorrido lo contaba
+      // como «ESCRIBIÓ EN LA BASE» (2026-12-21), y con una tanda pendiente en la base local la habría impreso en la Brother de verdad.
+      // Se apagan las dos estaciones como lo haría alguien en ese equipo (la preferencia «no» del aparato), antes de que cargue la app.
+      await ctx.addInitScript(() => {
+        localStorage.setItem("cayla-estacion-de-etiquetas", "no");
+        localStorage.setItem("cayla-estacion-de-la-caja", "no");
+      });
+      contextos.set(clave, ctx);
+    }
     return contextos.get(clave);
   };
   for (const g of guias) {

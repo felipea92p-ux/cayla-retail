@@ -9,10 +9,109 @@
  *
  * Aquí: armar el documento que se le manda (mismas hojas de estilo y fuentes que la pantalla, así sale igual que en
  * Windows) y leer lo que contesta, para que la pantalla diga algo que una colaboradora entienda.
+ *
+ * WINDOWS (ADR-0750, 2026-12-21): la computadora del almacén con Windows también tiene su ayudante
+ * (`public/windows-etiquetas/servidor.ps1`), con el MISMO contrato: el mismo puerto, `GET /estado` y `POST /imprimir` con este
+ * documento. Allí Chrome imprime con `window.print()` y `--kiosk-printing`, que se queda en espera si la pestaña no se ve: por
+ * el ayudante, la hoja sale desde cualquier pestaña. Imprime solo etiquetas y rótulos, nunca la boleta (`ticketera: false`).
  */
 
-/** Donde escucha el ayudante (solo esta Mac: `SockNodeName` 127.0.0.1 en su LaunchAgent). */
+/** Donde escucha el ayudante (solo esta computadora: 127.0.0.1; en la Mac, `SockNodeName` de su LaunchAgent). */
 export const URL_AYUDANTE = "http://127.0.0.1:9631";
+
+/** El equipo que tiene ayudante: una Mac (ADR-0304) o una computadora con Windows (ADR-0750). */
+export type EquipoConAyudante = "mac" | "windows";
+
+/**
+ * ¿Este equipo le pregunta al ayudante de etiquetas? Una Mac o una computadora con Windows de escritorio, sí; un celular, una
+ * tablet o cualquier otro sistema, no (`null`): ahí no hay ayudante y la pregunta solo haría esperar. No sirve
+ * `sistemaDelEquipo` (`lib/guia-impresion-reglas.ts`): elige la pestaña de la guía y por eso devuelve «windows» para todo lo que
+ * no es una Mac, también Android y iPhone.
+ *
+ * `toques` es `navigator.maxTouchPoints`: el iPad, desde iPadOS 13, se presenta como una Mac de escritorio («Macintosh»,
+ * `MacIntel`); lo delata la pantalla táctil, que ninguna Mac tiene. En Windows no se mira: una laptop táctil sigue siendo una
+ * computadora con su impresora.
+ */
+export function equipoConAyudante(userAgent: string | undefined | null, plataforma?: string | null, toques?: number | null): EquipoConAyudante | null {
+  const texto = `${plataforma ?? ""} ${userAgent ?? ""}`.toLowerCase();
+  if (/iphone|ipad|ipod|android|mobile|windows phone/.test(texto)) return null;
+  if (/windows nt/.test(texto)) return "windows";
+  if (/mac/.test(texto)) return (toques ?? 0) > 1 ? null : "mac";
+  return null;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * La marca de Windows (ADR-0750, 2026-12-21). Preguntarle a `127.0.0.1` desde el ERP publicado hace que Chrome muestre, la primera vez,
+ * el aviso «acceso a la red local»; si alguien elige Bloquear, revertirlo cuesta. En la Mac se acepta (el marco del ERP pregunta
+ * siempre, ADR-0304); en Windows, no en cada caja y cada oficina. Por eso en Windows descubren al ayudante solo las pantallas que
+ * imprimen etiquetas (Etiquetas, Rótulos, la hoja de Recibir), y el marco —la estación, su reloj de 30 s, el regreso a la pestaña—
+ * pregunta solo si este equipo YA vio alguna vez al ayudante listo: una marca en `localStorage` (`lib/ayudante-de-boletas.ts`).
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+/** ¿Se le pregunta al ayudante? Desde una pantalla que imprime etiquetas, en toda Mac o Windows. Desde el marco del ERP, en la Mac
+ *  siempre (como antes) y en Windows solo con la marca. Un celular o una tablet, nunca. */
+export function seLePreguntaAlAyudante(equipo: EquipoConAyudante | null, desde: "marco" | "pantalla", marcaWindows: boolean): boolean {
+  if (equipo === null) return false;
+  if (equipo === "mac" || desde === "pantalla") return true;
+  return marcaWindows;
+}
+
+/**
+ * Cómo terminó una pregunta a `/estado`, para la marca de Windows:
+ * - `listo`: contestó y ve la Brother.
+ * - `instalado`: contestó (`ok: true`) pero le falta algo AHORA (la Brother apagada de noche, Chrome): el ayudante sigue ahí.
+ * - `ajeno`: contestó algo que no es el ayudante (`ok` no es `true`, o no es JSON): en ese puerto ya no está el ayudante.
+ * - `sin-conexion`: nadie contestó (conexión rechazada, o Chrome lo bloqueó): puede ser que se desinstaló o que todavía no arranca.
+ * - `tarde`: no contestó a tiempo: pasajero.
+ */
+export type ResultadoDeLaPregunta = "listo" | "instalado" | "ajeno" | "sin-conexion" | "tarde";
+
+/** El resultado de una respuesta que llegó y se leyó como JSON. */
+export function resultadoDeLaRespuesta(respuesta: unknown): "listo" | "instalado" | "ajeno" {
+  const estado = estadoDelAyudante(respuesta);
+  return estado === "listo" ? "listo" : estado === "sin-ayudante" ? "ajeno" : "instalado";
+}
+
+/** El resultado de una pregunta que falló: el tope de espera es pasajero; lo que contestó sin ser JSON no es el ayudante; lo demás
+ *  (el `TypeError` de una conexión rechazada o bloqueada) es «sin conexión». */
+export function resultadoDeLaFalla(error: unknown): "ajeno" | "sin-conexion" | "tarde" {
+  const nombre = error && typeof error === "object" && "name" in error ? (error as { name?: unknown }).name : null;
+  if (nombre === "TimeoutError" || nombre === "AbortError") return "tarde";
+  if (nombre === "SyntaxError") return "ajeno";
+  return "sin-conexion";
+}
+
+/** Cuánto tiempo seguido sin conexión borra la marca: más que lo que tarda en arrancar el ayudante al prender la computadora (Chrome
+ *  puede abrir antes), menos que un día entero preguntando a un ayudante que ya no está. */
+export const BORRAR_MARCA_SIN_CONEXION_MS = 5 * 60_000;
+
+/**
+ * Qué hacer con la marca de Windows después de una pregunta del marco. `fallandoDesde`: desde cuándo no hay conexión seguida (`null`
+ * si la última pregunta sí la tuvo). Se pone con «listo»; se borra si contesta algo que no es el ayudante o si lleva 5 min seguidos
+ * sin conexión (se desinstaló, o Chrome lo bloqueó). Un tope de espera no la borra, ni un ayudante que contesta sin la Brother: la
+ * estación se pausa hasta la próxima respuesta (30 s) y vuelve sola, como en la Mac. Borrarla por una falla pasajera dejaría el
+ * almacén sin estación hasta que alguien abra Etiquetas.
+ */
+export function marcaTrasLaPregunta(
+  resultado: ResultadoDeLaPregunta,
+  fallandoDesde: number | null,
+  ahora: number,
+): { accion: "poner" | "borrar" | "dejar"; fallandoDesde: number | null } {
+  switch (resultado) {
+    case "listo":
+      return { accion: "poner", fallandoDesde: null };
+    case "instalado":
+      return { accion: "dejar", fallandoDesde: null };
+    case "ajeno":
+      return { accion: "borrar", fallandoDesde: null };
+    case "tarde":
+      return { accion: "dejar", fallandoDesde };
+    case "sin-conexion": {
+      const desde = fallandoDesde ?? ahora;
+      return { accion: ahora - desde >= BORRAR_MARCA_SIN_CONEXION_MS ? "borrar" : "dejar", fallandoDesde: desde };
+    }
+  }
+}
 
 /** La línea que se pega en Terminal, una vez por Mac. */
 export const COMANDO_INSTALAR = "curl -fsSL https://cayla-retail.vercel.app/mac-etiquetas/instalar.sh | sh";
@@ -108,10 +207,12 @@ export function resultadoDeImpresion(
     return { ok: true, texto: total === 1 ? `${n.Uno} a la Brother` : `${total} ${n.Varios} a la Brother` };
   }
   if (status === null) {
+    // «esta computadora» y no «esta Mac»: desde ADR-0750 (2026-12-21) el ayudante también vive en Windows. La guía ya se abre en la
+    // pestaña del sistema de quien la abre, así que no hace falta nombrarlo.
     return {
       ok: false,
-      texto: "No se pudo hablar con el ayudante de esta Mac",
-      detalle: "Recarga la página. Si sigue igual, vuelve a instalar el ayudante (Guía de impresión ▸ Mac).",
+      texto: "No se pudo hablar con el ayudante de esta computadora",
+      detalle: "Recarga la página. Si sigue igual, vuelve a instalar el ayudante (Guía de impresión).",
     };
   }
   const motivo = typeof r.error === "string" && r.error ? r.error : `respuesta ${status}`;
@@ -127,10 +228,17 @@ export function resultadoDeImpresion(
 /** Desde esta versión el ayudante imprime boletas (`servidor.sh`, `VERSION=3`). Una Mac con uno más viejo sigue con el cuadro. */
 export const VERSION_CON_BOLETAS = 3;
 
-/** ¿El ayudante de esta Mac imprime boletas? Necesita su versión 3, Chrome y la ticketera agregada a la Mac. */
+/**
+ * ¿El ayudante de esta Mac imprime boletas? Necesita su versión 3, Chrome y la ticketera agregada a la Mac.
+ *
+ * El de Windows (ADR-0750, 2026-12-21), nunca: dice `"sistema":"windows"` y `ticketera: false`, y en Windows la boleta sigue por la
+ * ventana «CAYLA Caja» con `--kiosk-printing` (ADR-0670). Se mira `sistema` aunque diga que tiene ticketera: un ayudante de Windows
+ * que lo dijera por error no debe convertir a esa computadora en la caja.
+ */
 export function ayudanteImprimeBoletas(respuesta: unknown): boolean {
   if (!respuesta || typeof respuesta !== "object") return false;
-  const r = respuesta as { ok?: unknown; version?: unknown; chrome?: unknown; ticketera?: unknown };
+  const r = respuesta as { ok?: unknown; version?: unknown; sistema?: unknown; chrome?: unknown; ticketera?: unknown };
+  if (r.sistema === "windows") return false;
   return r.ok === true && typeof r.version === "number" && r.version >= VERSION_CON_BOLETAS && r.chrome !== false && r.ticketera === true;
 }
 
@@ -164,7 +272,7 @@ export function resultadoDeBoleta(status: number | null, cuerpo: unknown): { tex
   const r = (cuerpo && typeof cuerpo === "object" ? cuerpo : {}) as { ok?: unknown; error?: unknown };
   if (status === 200 && r.ok === true) return null;
   if (status === null) {
-    return { texto: "La boleta no salió por el ayudante", detalle: "No se pudo hablar con el ayudante de esta Mac. Recarga la página; si sigue igual, vuelve a instalarlo." };
+    return { texto: "La boleta no salió por el ayudante", detalle: "No se pudo hablar con el ayudante de esta computadora. Recarga la página; si sigue igual, vuelve a instalarlo." };
   }
   const motivo = typeof r.error === "string" && r.error ? r.error : `respuesta ${status}`;
   return { texto: "La boleta no salió por el ayudante", detalle: `El ayudante dijo: ${motivo}.` };

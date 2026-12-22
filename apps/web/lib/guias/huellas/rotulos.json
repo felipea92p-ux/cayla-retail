@@ -2,10 +2,11 @@
   "guia": "rotulos",
   "ruta": "/rotulos",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 22,
+  "total": 23,
   "controles": {
     "components/GuiaImpresion.tsx": [
       "button «Ir al paso»",
+      "BotonCopiar «la línea»",
       "button «{children}»",
       "Pestanas «{[ { clave: \"windows\", etiqueta: \"Windows\"}»",
       "button «{p.titulo}»",
