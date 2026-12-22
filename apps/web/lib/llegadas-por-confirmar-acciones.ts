@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/client";
 import { firmar, type Firma } from "@/lib/responsable-reglas";
 import type { ErrorDeBase } from "@/lib/ordenes-compra-acciones";
-import { MOTIVO_POR_CONFIRMAR, RPC_CORREGIR_PROVEEDOR_DE_MARCA, type LlegadaPorConfirmar } from "@/lib/llegadas-por-confirmar-reglas";
+import { MOTIVO_POR_CONFIRMAR, RPC_CORREGIR_PROVEEDOR_DE_MARCA, yaQuedoAsi, type LlegadaPorConfirmar } from "@/lib/llegadas-por-confirmar-reglas";
 
-/** De quién llegó lo de una marca (o lo sin marca) en un envío ya cerrado. El mismo otra vez lo rechaza la base (`proveedor_igual`). */
+/** De quién llegó lo de una marca (o lo sin marca) en un envío ya cerrado. Repetirlo con el mismo proveedor no es un error (`yaQuedoAsi`). */
 export async function decirDeQuienLlego(l: LlegadaPorConfirmar, proveedorId: string, firma: Firma | null): Promise<{ error: ErrorDeBase }> {
   const { error } = await firmar(
     createClient().rpc(
@@ -12,5 +12,5 @@ export async function decirDeQuienLlego(l: LlegadaPorConfirmar, proveedorId: str
     ),
     firma,
   );
-  return { error: error ?? null };
+  return { error: !error || yaQuedoAsi(error) ? null : error };
 }

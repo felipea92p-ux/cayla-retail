@@ -1,7 +1,7 @@
 # ADR-0752 · Al cerrar un envío sin aviso, el proveedor de cada marca se pone solo; lo sin marca cierra «Por confirmar»; Ingresos agrupa por envío
 
-- **Fecha:** 2026-12-22 · **Estado:** **decidido por Felipe, SIN construir todavía.** La sesión se pausó después del diagnóstico
-  y de las dos decisiones; no se escribió código ni SQL. El plan, paso a paso, está en
+- **Fecha:** 2026-12-22 · **Estado:** **construido y probado en local (2026-12-22); SIN aplicar en producción.** Las dos migraciones se pegan
+  solo con el OK de Felipe. Lo hecho y lo que cambió frente a este plan está en «Cómo quedó»; lo pendiente, en
   `docs/backlog/2026-12-22-shipment-closure-income-org-abe437.md`.
 - **Rama:** `claude/shipment-closure-income-org-abe437`. Números reservados para esta rama: migraciones `20261222195000` (Recibir) y
   `20261222200000` (Ingresos), y este ADR. Hay que seguir en esta rama: en otra, el CI pone en rojo los números que reservó esta.
@@ -64,6 +64,28 @@
   lista de Compras de lo «Por confirmar», y la pestaña Ingresos (`components/ingresos/`, `lib/ingresos*.ts`).
 - **Producción:** ambas migraciones se pegan solo con el OK de Felipe (CLAUDE.md, «Reglas de ejecución»).
 
+## Cómo quedó (2026-12-22)
+
+Donde el plan de arriba y esto no coinciden, manda esto.
+
+- **El proveedor sugerido** (`20261222195000`): `fn_proveedor_sugerido_en_envio` manda primero el que ya se eligió para esa marca en ese envío;
+  si no hay, `fn_proveedor_sugerido_de_marca` (el único activo o el de la última recepción cerrada). La pantalla lo lee dentro de
+  `fn_envio_conteos` (`sugeridos`): no hizo falta otra lectura.
+- **Se guarda al tocar «Cerrar», en una llamada aparte por marca, y no dentro de `cerrar_conteo_envio`.** Ponerlo mueve filas del libro de
+  movimientos, y hacerlo en la misma transacción que sube el stock se traba con una venta en curso. Si se corta a la mitad, lo ya puesto queda
+  puesto y el reintento sigue desde ahí.
+- **Lo sin marca** entra al lote «Por confirmar» del envío, también lo que todavía no estaba en el stock al cerrar.
+- **Compras lo completa** en Todas las compras: un aviso con su cifra («Falta decir de quién llegaron 4 prendas») y una hoja con la lista.
+  La lista es `fn_llegadas_por_confirmar` (quien ve el dinero de Compras). Guardar usa `corregir_proveedor_de_marca`, que ya existía y servía
+  para un envío cerrado: no se escribió una función nueva. Volver a guardar lo que ya quedó no se muestra como error.
+- **Ingresos por envío** (`20261222200000`): `fn_ingresos_por_envio` reparte las MISMAS entradas que `fn_ingresos_por_modelo` y no trae
+  dinero; la pantalla junta las dos (`lib/ingresos-envio-reglas.ts`), así la regla de quién ve el costo vive en un solo lugar. Un envío
+  recibido en varios días es una fila, en el día en que empezó a entrar; si las fechas elegidas lo cortan, dice «120 de 685 prendas». «Por
+  envío» es lo que se abre; «Por modelo» queda a un toque.
+- **Si dos personas de Compras le ponen proveedores distintos a lo mismo a la vez,** se guardan en fila y queda el segundo, con los dos en
+  Actividad. No se frenó: es la misma función de «Corregir el proveedor», y corregir es su trabajo.
+- **Corrección del diagnóstico:** los envíos con alguna línea sin proveedor eran 12 de 14, no 11.
+
 ## Descarté
 
 - **Calcular el proveedor solo en la web:** la regla ya vive en la base (`guardar_conteo_envio`, `cerrar_conteo_envio`) y la pantalla la
@@ -90,5 +112,4 @@
   `docs/datos/correcciones/`, sin borrar nada).
 - Anular el #34 (vacío) y revisar el #4 (contado, nada en stock, desde el 3 de noviembre).
 - Cómo empujar a cerrar (parte 3 del backlog): las propuestas están ahí, ninguna está decidida.
-- Dónde vive la lista de «Por confirmar» de Compras y quién la ve (propuesta: quien ve el dinero de Compras, como «Corregir el
-  proveedor»).
+- ~~Dónde vive la lista de «Por confirmar» de Compras y quién la ve.~~ Construido como se propuso (ver «Cómo quedó»).

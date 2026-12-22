@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camposDeLaHoja, claveDeLlegada, comoSeLlaman, dondeLlego, leerLlegadasPorConfirmar, queLlego, tituloDelAviso } from "./llegadas-por-confirmar-reglas";
+import { camposDeLaHoja, claveDeLlegada, comoSeLlaman, dondeLlego, leerLlegadasPorConfirmar, queLlego, tituloDelAviso, yaQuedoAsi } from "./llegadas-por-confirmar-reglas";
 
 const cruda = {
   despacho_id: "d1",
@@ -36,5 +36,8 @@ describe("lo que llegó y sigue sin proveedor (ADR-0752)", () => {
   it("la hoja pide al menos una y quién lo dice, no todas", () => {
     expect(camposDeLaHoja({ elegidas: 0, responsable: true }).map((c) => c.hecho)).toEqual([false, true]);
     expect(camposDeLaHoja({ elegidas: 1, responsable: true }).every((c) => c.hecho)).toBe(true);
+  });
+  it("volver a guardar lo que ya quedó no es un error; lo demás sí", () => {
+    expect([yaQuedoAsi({ hint: "proveedor_igual" }), yaQuedoAsi({ hint: "proveedor_con_factura" }), yaQuedoAsi(null)]).toEqual([true, false, false]);
   });
 });

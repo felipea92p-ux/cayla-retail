@@ -119,9 +119,11 @@ export function deQuien(g: Pick<GrupoDeIngreso, "tipo" | "proveedores" | "porCon
   return listaDicha([...g.proveedores, g.porConfirmar && "otro por confirmar"]);
 }
 
-/** «Entró del 16 de diciembre al 19 de diciembre», solo si se recibió en más de un día: el día ya lo dice el separador. */
+/** «Entró del 16 al 19 de diciembre», solo si se recibió en más de un día: el día ya lo dice el separador. */
 export function cuandoEntro(g: Pick<GrupoDeIngreso, "primerDia" | "ultimoDia">, hoy: string): string | null {
-  return g.primerDia === g.ultimoDia ? null : `Entró del ${diaLargo(g.primerDia, hoy)} al ${diaLargo(g.ultimoDia, hoy)}`;
+  if (g.primerDia === g.ultimoDia) return null;
+  const mismoMes = g.primerDia.slice(0, 7) === g.ultimoDia.slice(0, 7);
+  return `Entró del ${mismoMes ? Number(g.primerDia.slice(8)) : diaLargo(g.primerDia, hoy)} al ${diaLargo(g.ultimoDia, hoy)}`;
 }
 
 const prendas = (n: number) => `${n.toLocaleString("es-PE")} ${n === 1 ? "prenda" : "prendas"}`;

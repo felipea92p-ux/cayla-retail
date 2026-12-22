@@ -36,7 +36,7 @@ llegó debajo, y las prendas a la derecha con cifras tabulares. Bajo 640 px las 
 | Dónde | Texto |
 |---|---|
 | segmento | «Por envío», «Por modelo» |
-| buscador | «Busca un modelo, un envío o un proveedor» |
+| buscador | «Buscar modelo, envío o proveedor» |
 | envío | «ENV-000049»; con el chip «Abierto» si aún se recibe |
 | sin envío | «Sin envío» |
 | carga inicial | «Stock inicial» |

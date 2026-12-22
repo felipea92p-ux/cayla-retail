@@ -47,7 +47,8 @@ describe("Ingresos por envío (ADR-0752)", () => {
     const [e, c] = grupos();
     expect([tituloDelGrupo(e), tituloDelGrupo(c), tituloDelGrupo({ tipo: "sin_envio", numero: null })]).toEqual(["ENV-000049", "Stock inicial", "Sin envío"]);
     expect([deQuien(e), deQuien(c), deQuien({ ...e, proveedores: [] })]).toEqual(["Tejidos Norte y otro por confirmar", null, "Proveedor por confirmar"]);
-    expect([cuandoEntro(e, "2026-12-22"), cuandoEntro(c, "2026-12-22")]).toEqual(["Entró del 16 de diciembre al 19 de diciembre", null]);
+    expect([cuandoEntro(e, "2026-12-22"), cuandoEntro(c, "2026-12-22")]).toEqual(["Entró del 16 al 19 de diciembre", null]);
+    expect(cuandoEntro({ primerDia: "2026-11-30", ultimoDia: "2026-12-02" }, "2026-12-22")).toBe("Entró del 30 de noviembre al 2 de diciembre");
     expect(cuantasDelGrupo(e)).toEqual({ cifra: "5 de 9 prendas", nota: "El resto entró en otras fechas" });
     expect(cuantasDelGrupo(c)).toEqual({ cifra: "3 prendas", nota: null });
   });

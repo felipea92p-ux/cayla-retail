@@ -10,6 +10,11 @@ export const RPC_LLEGADAS_POR_CONFIRMAR = "fn_llegadas_por_confirmar";
 export const RPC_CORREGIR_PROVEEDOR_DE_MARCA = "corregir_proveedor_de_marca";
 
 /** La base pide un motivo para la Actividad. Aquí siempre es el mismo: se escribe solo. */
+/** Ya era de ese proveedor: es lo que la persona pidió. Pasa si la respuesta se perdió y se vuelve a guardar; no es un error. */
+export function yaQuedoAsi(e: { hint?: string | null } | null): boolean {
+  return e?.hint === "proveedor_igual";
+}
+
 export const MOTIVO_POR_CONFIRMAR = "No se sabía al cerrar el envío: lo completó Compras";
 
 export type LlegadaPorConfirmar = {
