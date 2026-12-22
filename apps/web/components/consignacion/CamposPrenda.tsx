@@ -8,7 +8,8 @@ import { CapsulaColor, VARIOS_COLORES } from "@/components/ui/MuestraColor";
 import { IconoCategoria } from "@/components/IconoCategoria";
 import { CampoGuiado } from "@/components/guia-de-foco/CampoGuiado";
 import type { GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
-import { gruposDeTallas, opcionesDeColor, precioEscribible, tallasDeCategoria, type ListasPrendaLibre, type Talla } from "@/lib/prenda-sin-registrar-reglas";
+import { gruposDeTallas, opcionesDeColor, tallasDeCategoria, type ListasPrendaLibre, type Talla } from "@/lib/prenda-sin-registrar-reglas";
+import { leerMontoPlata } from "@/lib/monto-plata-reglas";
 import { sinonimosDeCategoria } from "@/lib/sugerir-categoria-sin-registrar";
 import { precioEnTexto } from "@/lib/sugerencias-consignacion";
 import type { PrendaEnForma } from "@/lib/consignacion-reglas";
@@ -148,7 +149,9 @@ export function CamposPrenda({
           etiqueta="Precio"
           etiquetaOculta
           value={prenda.precio}
-          onChange={(e) => onCambio((p) => ({ ...p, precio: precioEscribible(e.target.value) }))}
+          // Lo tecleado se guarda tal cual y se lee como todo monto del ERP: sin foco, la caja lo muestra ordenado (/chaos ENT-07).
+          onChange={(e) => onCambio((p) => ({ ...p, precio: e.target.value }))}
+          leer={leerMontoPlata}
           onKeyDown={(e) => {
             if (e.key === "Enter" && onEnter) {
               e.preventDefault();

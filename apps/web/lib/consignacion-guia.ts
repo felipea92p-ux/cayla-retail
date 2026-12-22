@@ -5,7 +5,7 @@
 // exige que coincidan. Mientras la tanda está vacía, la guía de guardar se calla (`noSeEscribe`): la luz es de lo que sigue de verdad,
 // la prenda de arriba, y nunca hay dos «Sigue» por esa razón.
 import type { CampoDeGuia } from "./guia-campos";
-import { MAX_MOTIVO_ANULAR, precioValido, type MotivoAnular, type PrendaEnForma } from "./consignacion-reglas";
+import { MAX_MOTIVO_ANULAR, motivoDelPrecio, precioValido, type MotivoAnular, type PrendaEnForma } from "./consignacion-reglas";
 
 /** Los campos de la prenda de ahora, en el orden de la pantalla. Sus ids son los `data-campo` de la pantalla. */
 export function camposGuiaPrenda(p: PrendaEnForma): CampoDeGuia[] {
@@ -18,7 +18,7 @@ export function camposGuiaPrenda(p: PrendaEnForma): CampoDeGuia[] {
       nombre: "Precio",
       requerido: true,
       hecho: precioValido(p.precio) !== null,
-      pendiente: p.precio.trim() === "" ? "Escribe el precio." : "El precio va de S/\u00a00.01 a S/\u00a099,999.99, con dos decimales como mucho.",
+      pendiente: motivoDelPrecio(p.precio) ?? "Escribe el precio.",
     },
   ];
 }

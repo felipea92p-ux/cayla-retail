@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  motivoDelPrecio,
   agregarALaTanda,
   avisoDeGuardado,
   cambiarCantidad,
@@ -42,7 +44,8 @@ describe("precioValido: lo mismo que acepta la base (S/ 0.01 a S/ 99,999.99, dos
     ["99999.99", 99999.99],
     [" 120 ", 120],
   ])("«%s» vale %d", (texto, n) => expect(precioValido(texto)).toBe(n));
-  it.each(["", "0", "0.00", "-1", "10.555", "abc", "100000", "1e3", "59,90", "12 8"])("«%s» no vale", (texto) => expect(precioValido(texto)).toBeNull());
+  // «59,90» ya no está aquí: con la regla de montos del ERP es 59.90 (ADR-0419; /chaos ENT-07, abajo).
+  it.each(["", "0", "0.00", "-1", "10.555", "abc", "100000", "1e3", "12 8"])("«%s» no vale", (texto) => expect(precioValido(texto)).toBeNull());
 });
 
 describe("prendaLista", () => {
@@ -220,4 +223,38 @@ describe("si corregir o anular no se guardó", () => {
     expect(fraseDelErrorAlCambiar({ message: "Una etiqueta de otro día la anula un líder.", code: "42501", hint: "anular_solo_lider" }, "anular")).toBe(
       "Una etiqueta de otro día la anula un líder.",
     ));
+});
+
+// /chaos 2026-12-22 (ENT-07, semilla 2212): el precio se escribía con `precioEscribible` (el de «Precio cobrado» de Vender), que deforma lo
+// tecleado: «1,299.50» y «1.299,50» quedaban en S/ 1.29 sin aviso, «-0.01» en 0.01, y «69.» se rechazaba con un rango que no decía qué
+// estaba mal. Ahora se lee como todo monto escrito del ERP (`leerMontoPlata`, ADR-0419).
+describe("precioValido lee el precio como el resto del ERP (/chaos ENT-07)", () => {
+  it("con separador de miles, a la gringa o a la peruana", () => {
+    expect(precioValido("1,299.50")).toBe(1299.5);
+    expect(precioValido("1.299,50")).toBe(1299.5);
+  });
+  it("con coma decimal, con el separador al final y con el «S/» adelante", () => {
+    expect(precioValido("69,90")).toBe(69.9);
+    expect(precioValido("69.")).toBe(69);
+    expect(precioValido("S/ 59")).toBe(59);
+  });
+  it("lo que no se entiende, lo que no es positivo y lo de más, no", () => {
+    for (const t of ["-0.01", "12.500", "0.001", "abc", "1.2.3", "0", "100000"]) expect(precioValido(t), t).toBeNull();
+  });
+  it("cada precio que no vale dice por qué", () => {
+    expect(motivoDelPrecio("")).toBe("Escribe el precio.");
+    expect(motivoDelPrecio("12.500")).toMatch(/No se entiende el monto/);
+    expect(motivoDelPrecio("-0.01")).toBe("El precio tiene que ser mayor que cero.");
+    expect(motivoDelPrecio("0")).toBe("El precio tiene que ser mayor que cero.");
+    expect(motivoDelPrecio("100000")).toBe("El precio va hasta S/ 99,999.99.");
+    expect(motivoDelPrecio("1,299.50")).toBeNull();
+  });
+});
+
+describe("la caja del precio no deforma lo que se escribe (/chaos ENT-07)", () => {
+  it("guarda lo tecleado tal cual y lo lee con leerMontoPlata", () => {
+    const campos = readFileSync(new URL("../components/consignacion/CamposPrenda.tsx", import.meta.url), "utf8");
+    expect(campos).not.toContain("precioEscribible");
+    expect(campos).toContain("leer={leerMontoPlata}");
+  });
 });

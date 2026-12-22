@@ -11,6 +11,7 @@
 import { esRespuestaIncierta, traducirError, type ErrorEscritura } from "./error-escritura";
 import { diaLima, diaMes, diasEntreFechas } from "./fechas-lima";
 import { WEB_DE_LA_ETIQUETA, type EtiquetaPrecio as DatosEtiqueta } from "./etiqueta-precio-reglas";
+import { leerMontoPlata, MONTO_ILEGIBLE } from "./monto-plata-reglas";
 
 /** Los límites de la base (`etiquetar_prendas_consignadas`): la pantalla los dice antes de gastar el viaje. */
 export const MAX_POR_LINEA = 200;
@@ -74,12 +75,21 @@ export type PrendaEnForma = { categoriaId: string | null; tallaId: string | null
 /** Una línea de la tanda: una prenda y cuántas iguales lleva (cada una, una etiqueta). */
 export type LineaTanda = { clave: string; categoriaId: string; tallaId: string; colorCodigo: string; precio: number; cantidad: number };
 
-/** El precio escrito, si vale: más de cero, hasta S/ 99,999.99 y con dos decimales como mucho. Si no vale, `null`. */
+/** El precio escrito, si vale: más de cero y hasta S/ 99,999.99. Se lee como todo monto escrito del ERP (`leerMontoPlata`, ADR-0419):
+ *  «1,299.50» y «1.299,50» son 1299.50, «69,90» y «69.» se entienden, y lo ambiguo («12.500») no se adivina (/chaos ENT-07). */
 export function precioValido(texto: string): number | null {
-  const limpio = texto.trim();
-  if (!/^[0-9]+(\.[0-9]{1,2})?$/.test(limpio)) return null;
-  const n = Number(limpio);
-  return Number.isFinite(n) && n > 0 && n <= PRECIO_MAXIMO ? n : null;
+  const n = leerMontoPlata(texto);
+  return n !== null && Number.isFinite(n) && n > 0 && n <= PRECIO_MAXIMO ? n : null;
+}
+
+/** Por qué no vale el precio escrito, dicho para su campo; `null` si vale. */
+export function motivoDelPrecio(texto: string): string | null {
+  if (texto.trim() === "") return "Escribe el precio.";
+  const n = leerMontoPlata(texto);
+  if (n === null) return MONTO_ILEGIBLE;
+  if (!(n > 0)) return "El precio tiene que ser mayor que cero.";
+  if (n > PRECIO_MAXIMO) return "El precio va hasta S/\u00a099,999.99.";
+  return null;
 }
 
 /** Dos prendas con la misma categoría, talla, color y precio son la misma línea. */

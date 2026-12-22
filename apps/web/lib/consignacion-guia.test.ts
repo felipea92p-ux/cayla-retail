@@ -25,7 +25,8 @@ describe("la guía de la prenda no agrega reglas: dice lo mismo que «Agregar»"
   });
   it("un precio que no vale dice por qué, no solo «escribe el precio»", () => {
     const [precio] = faltanDe(camposGuiaPrenda({ categoriaId: "blusas", tallaId: "m", colorCodigo: "NEG", precio: "10.555" }));
-    expect(precio?.pendiente).toMatch(/dos decimales/);
+    // «10.555»: ¿diez mil quinientos cincuenta y cinco o diez con cincuenta y algo? No se adivina (`leerMontoPlata`, ADR-0419).
+    expect(precio?.pendiente).toMatch(/No se entiende el monto/);
   });
 });
 
