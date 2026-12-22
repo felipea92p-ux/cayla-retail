@@ -48,9 +48,11 @@ export default async function ConsignacionPage() {
     );
   }
 
-  // La cabecera la dibuja la pantalla: su `pie` dice cómo va lo mandado a la cola del almacén.
+  // La cabecera la dibuja la pantalla: su `pie` dice cómo va lo mandado a la cola del almacén. La sede va en la `key`: al cambiarla arriba,
+  // la pantalla nace de nuevo y una tanda armada en otra sede no se guarda en esta (/chaos NAV-09; antes, `useSalidaSinGuardar` pregunta).
   return (
     <PantallaConsignacion
+      key={persona.ubicacionId}
       ubicacionId={persona.ubicacionId}
       sede={persona.ubicacionEtiqueta}
       consignante={consignante}

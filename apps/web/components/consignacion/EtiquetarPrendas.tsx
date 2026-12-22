@@ -18,6 +18,7 @@ import { CamposPrenda } from "@/components/consignacion/CamposPrenda";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
+import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { useResponsable } from "@/lib/useResponsable";
 import type { ListasPrendaLibre } from "@/lib/prenda-sin-registrar-reglas";
 import {
@@ -85,6 +86,8 @@ export function EtiquetarPrendas({
   const responsable = useResponsable({ ubicacionId, etiqueta: sede });
   const [prenda, setPrenda] = useState<PrendaEnForma>(VACIA);
   const [tanda, setTanda] = useState<LineaTanda[]>([]);
+  // Con una tanda armada, salir o cambiar la sede de arriba pregunta antes: lo armado es de ESTA sede (/chaos NAV-09).
+  const salida = useSalidaSinGuardar(tanda.length > 0, "Hay una tanda de etiquetas sin guardar. Si sales ahora, se pierde.");
   const [recien, setRecien] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
@@ -154,7 +157,8 @@ export function EtiquetarPrendas({
     setRecien(null);
     avisar.exito(avisoDeGuardado(prendas.map((p) => p.codigo), consignante.sigla));
     onGuardadas(prendas);
-    router.refresh();
+    // La guardia se suelta antes de rehacer la pantalla, como en Recibir: lo de la tanda ya está guardado.
+    void salida.retirarYa().then(() => router.refresh());
   }
 
   // «Guardar» no se apaga por lo que falta (ADR-0611): con la tanda vacía lleva a lo que sigue arriba (la prenda, o «Agregar» si ya está
@@ -295,6 +299,7 @@ export function EtiquetarPrendas({
           </Boton>
         </div>
       </section>
+      {salida.aviso}
     </div>
   );
 }
