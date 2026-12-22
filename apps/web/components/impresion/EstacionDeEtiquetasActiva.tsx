@@ -54,7 +54,8 @@ const imagenesListas = () =>
  * que el celular pidió con «Imprimir en el almacén», vuelve a leer las etiquetas de la base con el precio de HOY de esta sede (la misma
  * lectura de la pantalla de Etiquetas: `/api/etiquetas-de-precio/tanda`), las imprime sin cuadro con la forma (A o B) de esta computadora
  * y la marca impresa. Si no salió, vuelve a la cola. Imprime una a la vez y revisa cada 5 s y al volver a la pestaña;
- * en Windows, solo la pestaña que se ve (`puedeImprimirAhora`). Montada una vez en el
+ * sin ayudante (Windows con `--kiosk-printing`), solo la pestaña que se ve (`puedeImprimirAhora`); con el ayudante —Mac o, desde
+ * ADR-0750, Windows— desde cualquier pestaña. Montada una vez en el
  * marco del ERP: imprime en cualquier pantalla del almacén. Todo va con `x-espera: no`: no tapa la pantalla con el loader.
  */
 export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolean }) {
@@ -66,7 +67,7 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
   const ocupada = useRef(false);
 
   const revisar = useCallback(async () => {
-    // En Windows imprime solo la pestaña que se ve (`puedeImprimirAhora`): la de atrás no toma nada y, al volver a verse, revisa en el acto.
+    // Sin ayudante imprime solo la pestaña que se ve (`puedeImprimirAhora`): la de atrás no toma nada y, al volver a verse, revisa en el acto.
     const sePuede = () => puedeImprimirAhora(porAyudante, document.visibilityState === "visible");
     if (!ubicacionId || ocupada.current || !sePuede()) return;
     ocupada.current = true;

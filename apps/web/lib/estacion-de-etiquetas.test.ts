@@ -8,7 +8,7 @@ describe("estacionDeEtiquetasActiva: solo donde se imprime sin cuadro", () => {
     expect(estacionDeEtiquetasActiva("etiquetas", "si")).toBe(true);
   });
 
-  it("la Mac cuyo ayudante ve la Brother es la estación, desde el Chrome de siempre", () => {
+  it("la computadora (Mac, o Windows desde ADR-0750) cuyo ayudante ve la Brother es la estación, desde el Chrome de siempre y sin marcar la ventana", () => {
     expect(estacionDeEtiquetasActiva("normal", "si", true)).toBe(true);
   });
 
@@ -35,7 +35,7 @@ describe("puedeImprimirAhora: en Windows, solo la pestaña que se ve", () => {
     expect(puedeImprimirAhora(false, true)).toBe(true);
   });
 
-  it("con el ayudante de la Mac imprime aunque la pestaña esté atrás", () => {
+  it("con el ayudante (Mac, o Windows desde ADR-0750) imprime aunque la pestaña esté atrás", () => {
     expect(puedeImprimirAhora(true, false)).toBe(true);
     expect(puedeImprimirAhora(true, true)).toBe(true);
   });
