@@ -1,7 +1,7 @@
 "use client";
 
 import { MoreHorizontal } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDestinoFlotante } from "@/components/ui/useAnclaje";
 
@@ -85,6 +85,7 @@ export function MenuAcciones({
   texto,
   guia,
   redondo = false,
+  cara,
 }: {
   etiqueta: string;
   items: ItemMenu[];
@@ -96,6 +97,9 @@ export function MenuAcciones({
   /** El «⋯» con su círculo a la vista, como la flecha de «Volver» (34 px, borde y papel): para el que está solo en una cabecera, donde
    *  el de 32 px sin borde de las filas se pierde junto al resto (Recibir ▸ Contar, Felipe 2026-11-03). */
   redondo?: boolean;
+  /** El botón con la cara de quien lo usa (su clase y su contenido) en vez de «Más ▾» o «⋯»: «Añadir foto», que con el dedo
+   *  pregunta «Tomar foto» o «Elegir de la galería» (`BotonFoto`, Felipe 2026-12-21). */
+  cara?: { clase: string; contenido: ReactNode };
 }) {
   const [abierto, setAbierto] = useState(false);
   const [pos, setPos] = useState<Posicion | null>(null);
@@ -188,16 +192,17 @@ export function MenuAcciones({
         aria-expanded={abierto}
         disabled={deshabilitado}
         data-guia={guia}
-        title={texto ? undefined : etiqueta}
+        title={texto || cara ? undefined : etiqueta}
         onClick={(e) => {
           conTeclado.current = e.detail === 0;
           setAbierto((a) => !a);
         }}
-        className={texto ? "btn-cayla btn-secundario inline-flex items-center gap-2" : redondo ? CLASE_REDONDO : CLASE_PUNTOS}
+        className={cara ? cara.clase : texto ? "btn-cayla btn-secundario inline-flex items-center gap-2" : redondo ? CLASE_REDONDO : CLASE_PUNTOS}
       >
-        {texto ? (
+        {cara || texto ? (
+          // La palabra (o la cara de quien lo usa) con su «▾», que da media vuelta al abrirse: dice que abre una lista y que está abierta.
           <>
-            {texto}
+            {cara ? cara.contenido : texto}
             <svg aria-hidden viewBox="0 0 10 6" className={`h-1.5 w-2.5 shrink-0 transition-transform duration-300 ease-cayla motion-reduce:transition-none ${abierto ? "-rotate-180" : ""}`}>
               <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
             </svg>
