@@ -69,8 +69,12 @@ cp supabase/0000_local_stub_dynamic.sql.example supabase/migrations/0000_local_s
 Y ahora sí, el entorno completo:
 
 ```bash
-npx supabase start
+npx -y supabase@2.118.0 start
 ```
+
+**La versión va escrita a propósito: es la misma del CI.** Sin ella, `npx` baja la última (3.x), que rechaza
+`supabase/config.toml` («inbucket … is no longer supported») y no levanta nada. Aplica a todo `npx supabase …` que
+veas en los mensajes de los scripts.
 
 Eso levanta Postgres, la API, Auth y Studio; aplica todas las migraciones de
 `supabase/migrations/` (con el stub de arriba ya adentro); y corre `supabase/seed.sql`,
@@ -83,6 +87,7 @@ Copia las claves que imprime a `apps/web/.env.local` (plantilla en
 
 ```bash
 cp apps/web/.env.example apps/web/.env.local   # y pega API_URL y PUBLISHABLE_KEY
+npx -y supabase@2.118.0 status -o env            # las vuelve a imprimir
 ```
 
 ```bash
@@ -95,7 +100,7 @@ Entra en http://localhost:3000 con **felipe@cayla.local** / **cayla-local** (lí
 Para volver la base a cero (rehace migraciones + seed):
 
 ```bash
-npx supabase db reset
+npx -y supabase@2.118.0 db reset
 ```
 
 **Qué NO funciona en local:** subir fotos de producto — el servicio de Storage
