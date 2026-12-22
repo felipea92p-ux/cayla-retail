@@ -17,8 +17,8 @@
  * CONTROL: sin el índice único del token, el mismo token entra dos veces: la prueba de «un toque, una tanda» muerde.
  *
  * CÓMO. Cada caso carga la migración dentro de una transacción que termina en ROLLBACK (la base local la comparten otras
- * sesiones). El caso de dos toques necesita dos sesiones que vean la misma fila, así que aplica la migración (idempotente) y, al
- * final, borra la tanda que dejó.
+ * sesiones). Los casos «a la vez» necesitan dos sesiones que vean la misma fila: usan la cola que la base ya tiene (la aplican
+ * solo si falta, ver `aplicarSiFalta`) y, al final, borran la tanda que dejaron.
  *
  * USO: pnpm pruebas:cola-de-etiquetas   (necesita el stack local: `npx supabase start`)
  */
@@ -43,6 +43,18 @@ function psql(sql) {
   } catch (e) {
     return { ok: false, error: String(e.stderr ?? e.message) };
   }
+}
+
+/**
+ * La cola guardada de verdad, para los casos «a la vez»: se aplica fuera de una transacción solo si la base no tiene la tabla.
+ * Aplicarla encima no es inocuo: su `drop function … tomar_etiquetas` y sus `create or replace` devuelven cada función a esta
+ * versión y borran lo que les cambió una migración posterior. Le pasó a `20261222013000` (ADR-0751): `tomar_etiquetas` perdía
+ * la columna `consignadas` y la estación dejaba de imprimir las prendas de BHKM, sin ningún aviso. Con la tabla ya creada, esos
+ * casos prueban las funciones que la base tiene; si alguna falta, el caso falla a la vista en vez de reponerla en silencio.
+ */
+function aplicarSiFalta() {
+  const falta = psql("select to_regclass('retail.impresiones_etiquetas') is null;");
+  return falta.ok && falta.salida === "t" ? psql(MIGRACION) : falta;
 }
 
 /** Abre la transacción con la migración, las dos sedes, tres prendas cualquiera y Felipe como usuario. */
@@ -258,7 +270,7 @@ select count(*) from retail.impresiones_etiquetas where token_cliente = '${token
 
 // --- Dos toques a la vez (dos sesiones de verdad, el mismo token) -----------------------------------------------------------
 {
-  const aplicada = psql(MIGRACION);
+  const aplicada = aplicarSiFalta();
   const datos = psql(`select (select id from retail.ubicaciones where nombre = 'Tienda Lima') || E'\\t' || (select id from retail.variantes order by id limit 1);`);
   const [sede, variante] = (datos.ok ? datos.salida : "").split("\t");
   if (!aplicada.ok || !variante) {
@@ -290,7 +302,7 @@ commit;`);
 {
   const datos = psql(`select (select id from retail.ubicaciones where nombre = 'Tienda Lima') || E'\\t' || (select id from retail.variantes order by id limit 1);`);
   const [sede, variante] = (datos.ok ? datos.salida : "").split("\t");
-  const aplicada = psql(MIGRACION);
+  const aplicada = aplicarSiFalta();
   if (!aplicada.ok || !variante) {
     console.log("- dos estaciones a la vez: omitido (no se pudo aplicar la migración o la base no tiene prendas)");
   } else {
