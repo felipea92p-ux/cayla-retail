@@ -62,6 +62,10 @@ Antes y después en tres de estos lugares, a la izquierda la lente de antes y a 
 Vender a 375 px (PL-105), en el cobro: `capturas/2026-12-21-chip-oscuro-vender-375-oscuro.jpg` y `-vender-375-claro.jpg`; el chip
 «Admin · queda a tu nombre» da 5,53 real en oscuro y 5,62 en claro.
 
+**`color/medir.js`, tal cual**, en oscuro y con la A: Compras ▸ Plan, Conciliación, la hoja «Apariencia» y la ficha del cliente, 0 textos que fallan
+(74, 83, 9 y 47 medidos). Ese medidor lee la lente por sus puntas pero solo reprueba si ni la mejor llega, y no ve el desenfoque: por eso la
+tabla de arriba se armó con los píxeles de la captura y con cada punta compuesta sobre la superficie real.
+
 **Con el mouse encima** (medido en vivo, `page.mouse` sobre la fila): Compras ▸ Plan de compra, «N.º 1», pizarra, pasa de 4,32 a **3,80**
 (`components/plan-compra/FilaCategoria.tsx`), y Compras ▸ Proveedores, «Frena compras», ámbar, pasa de 4,68 a **4,10**. Con la A, las mismas
 filas con el mouse encima dan 5,13 y 5,48.
