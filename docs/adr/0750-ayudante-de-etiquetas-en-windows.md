@@ -115,3 +115,33 @@ SE ROMPE SI:
   toma el driver de la Brother y el corte por etiqueta (`servidor.ps1 -Prueba` y la línea `papel …` de `ayudante.log`), que arranque solo
   al iniciar sesión, y una tanda desde el celular con el ERP minimizado. Y después de publicar, que Vercel sirva los `.ps1` como
   `text/plain` (`curl -sI https://cayla-retail.vercel.app/windows-etiquetas/instalar.ps1`).
+
+## Actualización 2026-12-21 (b): la primera prueba en Trujillo, la cola, el papel y la hoja escondida
+
+Felipe instaló el ayudante en la PC del almacén y la Brother rechazó lo que le llegó. Su `ayudante.log` y la lista de papeles del driver
+dijeron por qué, y eran dos cosas:
+
+1. **La cola equivocada.** Windows tenía dos colas de la misma Brother: «Brother QL-1110NWB», la calibrada, con papel por defecto «62mm»
+   de 62 × 40,1, y «Brother QL-1110NWB (Copiar 1)», con papel por defecto de 103 × 164 mm. El ayudante tomaba la primera cuyo nombre
+   decía «Brother QL», que era la copia, y le mandaba una hoja de 103 × 164 a un rollo de 62 mm.
+   **Ahora** elige, entre las Brother, la que ya tiene por defecto un papel de la medida de la etiqueta (62 × 40,1, en cualquier sentido,
+   con 2 mm de holgura). Si ninguna lo tiene, la que al menos conoce ese papel; y si empatan, la de nombre más corto, que es la original.
+   Además el papel ya no se hereda: se usa el de por defecto si calza y, si no, el papel de la cola que mide lo de la etiqueta. Si la cola
+   no conoce ninguno, no imprime y lo dice. `impresora.txt` sigue mandando sobre todo esto.
+2. **La hoja escondida.** La hoja de la estación lleva `data-estacion`, y `globals.css` la esconde cuando el `<body>` no trae
+   `data-imprime-la-estacion`. Al copiarla para el ayudante, la marca viajaba y el atributo del `<body>` no, así que Chrome sacaba una página
+   carta en blanco (215,9 × 279,4 mm, 1 KB). Pasaba igual con el ayudante de la Mac. **Ahora** `imprimirEtiquetasSinCuadro` le quita la
+   marca a la copia: en el documento del ayudante es la única hoja.
+
+**Freno nuevo:** el ayudante mide cada página del PDF (su `MediaBox`) antes de imprimir. Si una no mide 62 × 40,1, en cualquier sentido,
+no manda nada y responde 500 diciendo la medida que llegó. Una hoja carta ya no gasta rollo ni trabaja a la Brother.
+
+**Verificado:**
+- `servidor.prueba.mjs`: 20 comprobaciones. La nueva manda una hoja sin `@page`, recibe 500 con «la hoja llego de 215.9 x 279.4 mm y no de
+  62 x 40,1» y nada llega a la impresora.
+- Con la hoja real del ERP (Etiquetas de precio con rótulo y los dos CSS del ERP), pasada por este ayudante con la impresora falsa: con
+  la marca de la estación, 500 por la carta en blanco; sin la marca, un PDF de 2 páginas de 62,1 × 40,2 mm.
+- La elección de cola y de papel usa `System.Drawing` y solo se prueba en Windows. La lista de papeles del driver de Trujillo, la de
+  Felipe, tiene «62mm» de 62 × 40,1 y «Tamaño definido por el usuario» de 62 × 40,1: los dos calzan.
+- **Falta:** volver a instalar en la PC del almacén (la misma línea) y repetir la etiqueta de prueba y una tanda desde el celular. La
+  línea `papel …` del log tiene que decir «Brother QL-1110NWB» (sin «Copiar») y «62mm».

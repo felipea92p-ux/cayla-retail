@@ -23,6 +23,10 @@ export async function imprimirEtiquetasSinCuadro({ hoja, porAyudante }: { hoja: 
     const copia = hoja.cloneNode(true) as HTMLElement;
     // Por el ayudante (Mac o Windows) la página SÍ mide 62 × 40,1 y nadie la vuelve a girar: va con la forma A, como en Etiquetas de precio.
     copia.setAttribute("data-modo", "girada");
+    // Sin la marca de la estación: en el documento del ayudante es la única hoja, y `globals.css` esconde una hoja de estación
+    // cuando el `<body>` no lleva `data-imprime-la-estacion` (que no viaja). Con la marca, Chrome sacaba una página carta en blanco
+    // (Tienda TRU, 2026-12-21).
+    copia.removeAttribute("data-estacion");
     const estilos = Array.from(document.head.querySelectorAll('link[rel="stylesheet"], style, link[rel="preload"][as="font"]'), (n) => n.outerHTML);
     const documento = documentoParaAyudante({
       estilos,
