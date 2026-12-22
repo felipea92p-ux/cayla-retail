@@ -530,8 +530,8 @@ export function RecibirContando({
           lineas={lineas}
           conteos={conteos}
           sinAviso={sinAviso}
-          // ADR-0752: lo que la base ya sabe de quién es no se avisa, aunque todavía no esté guardado.
-          proveedorPorConfirmar={sinAviso && deQuienLlego(lineas, {}, base?.sugeridos).some((f) => !f.proveedor)}
+          // ADR-0752: solo lo que habrá que elegir al cerrar. Lo que la base ya sabe de quién es, y lo sin marca (lo completa Compras), no se avisa.
+          proveedorPorConfirmar={sinAviso && deQuienLlego(lineas, {}, base?.sugeridos).some((f) => f.marca && !f.proveedor)}
           reabierto={reabierto}
           catalogo={catalogoVivo}
           responsable={responsable}

@@ -13,6 +13,9 @@
 --   3. `guardar_conteo_envio` usa la 2 al guardar una línea.
 --   4. `fn_envio_conteos` trae `sugeridos`: las marcas de un envío abierto a las que les falta proveedor y cuál sería. «Revisa y cierra» lo muestra ya
 --      elegido, con «Cambiar», y lo guarda al tocar «Cerrar» con `poner_proveedor_de_marca` (que ya sabía hacerlo).
+--   5. `cerrar_conteo_envio` ya no se frena por lo SIN MARCA (Felipe, 2026-12-22): la tienda no puede saber de quién es. Entra al lote «Por confirmar» y su
+--      línea queda sin proveedor, que es lo que Compras completa después con `corregir_proveedor_de_marca`. Una marca sin proveedor sí sigue frenando:
+--      eso se pregunta una vez. `resolver_pendiente_envio` hace lo mismo con lo que se detalla después del cierre.
 --
 -- POR QUÉ EL CIERRE NO LO PONE ÉL MISMO. `poner_proveedor_de_marca` toma `movimientos` en exclusiva para pasar lo del lote «Por confirmar» a su lote real. En
 -- la misma transacción, el cierre toma después variantes y stock: una venta los toma al revés y las dos se trabarían (40P01). En transacciones aparte
@@ -116,6 +119,25 @@ $v$,
         join retail.proveedores pr on pr.id = q.proveedor_id), '[]'::jsonb) else '[]'::jsonb end,
     -- Los proveedores del envío: los de sus órdenes, o el de un envío sin aviso (para lo que no estaba en la guía).
 $v$,
+  1);
+
+-- ---------- 4. cerrar_conteo_envio: lo sin marca no frena, entra «Por confirmar» ----------
+select pg_temp.reemplazar(
+  'retail.cerrar_conteo_envio(uuid,integer,jsonb,text,uuid)',
+  $v$k.despacho_item_id is null and k.contadas > 0 and k.proveedor_id is null)$v$,
+  $v$k.despacho_item_id is null and k.contadas > 0 and k.proveedor_id is null and k.marca_id is not null)$v$,
+  2);
+select pg_temp.reemplazar(
+  'retail.cerrar_conteo_envio(uuid,integer,jsonb,text,uuid)',
+  $v$coalesce(o.proveedor_id, k.proveedor_id) as proveedor_id,$v$,
+  $v$coalesce(o.proveedor_id, k.proveedor_id, (select p.id from retail.proveedores p where p.por_confirmar)) as proveedor_id,$v$,
+  1);
+
+-- ---------- 5. resolver_pendiente_envio: lo que se detalla después del cierre, igual ----------
+select pg_temp.reemplazar(
+  'retail.resolver_pendiente_envio(uuid,uuid,integer,uuid,jsonb,boolean,uuid)',
+  $v$coalesce(o.proveedor_id, k.proveedor_id) as proveedor_id,$v$,
+  $v$coalesce(o.proveedor_id, k.proveedor_id, (select p.id from retail.proveedores p where p.por_confirmar)) as proveedor_id,$v$,
   1);
 
 reset search_path;

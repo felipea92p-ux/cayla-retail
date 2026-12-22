@@ -1113,6 +1113,8 @@ describe("Felipe 2026-10-14: sin proveedor y sin marca", () => {
     const fila = (proveedor: { id: string; nombre: string } | null) => ({ clave: "m1", marca: { id: "m1", nombre: "AELO" }, prendas: 3, proveedor, varios: false, sugerido: false });
     expect(camposDelCierre({ ...base, deQuien: [fila(null)] }).find((c) => c.id === "proveedor-m1")).toMatchObject({ requerido: true, hecho: false });
     expect(camposDelCierre({ ...base, deQuien: [fila({ id: "p", nombre: "P" })] }).find((c) => c.id === "proveedor-m1")).toMatchObject({ hecho: true });
+    // Lo sin marca no frena (ADR-0752): se ofrece, y si no se sabe lo completa Compras.
+    expect(camposDelCierre({ ...base, deQuien: [{ ...fila(null), clave: "", marca: null }] }).find((c) => c.nombre === "De quién llegó · Sin marca")).toMatchObject({ requerido: false, hecho: false });
   });
 });
 

@@ -1228,7 +1228,8 @@ export function faltaParaCerrar(p: {
 /** Los campos de la guía de foco del cierre (ADR-0284): los mismos que `faltaParaCerrar`, también los ya hechos (llevan su ✓). */
 export function camposDelCierre(
   p: Parameters<typeof faltaParaCerrar>[0] & {
-    /** Sin aviso (Felipe 2026-11-07): las marcas cuyo proveedor falta; `cerrar_conteo_envio` no cierra sin él (`envio_sin_proveedor`). Ver `deQuienLlego`. */
+    /** Sin aviso (Felipe 2026-11-07): las marcas cuyo proveedor falta; `cerrar_conteo_envio` no cierra sin él (`envio_sin_proveedor`). Lo sin marca es opcional: entra
+     *  «Por confirmar» y lo completa Compras (ADR-0752). Ver `deQuienLlego`. */
     deQuien?: readonly FilaDeQuien[];
     /** Lo escrito en «Número de guía» (Felipe 2026-10-14): opcional, se corrige si el papel dice otra cosa. */
     guia?: string;
@@ -1273,9 +1274,9 @@ export function camposDelCierre(
     campos.push({
       id: idCampoProveedor(f.clave),
       nombre: `De quién llegó · ${f.marca?.nombre ?? "Sin marca"}`,
-      requerido: true,
+      requerido: f.marca !== null,
       hecho: f.proveedor !== null,
-      pendiente: `Elige de quién llegó ${f.marca?.nombre ?? "lo sin marca"}: pregúntale a Compras.`,
+      pendiente: f.marca ? `Elige de quién llegó ${f.marca.nombre}: pregúntale a Compras.` : PIE_SIN_MARCA,
     });
   }
   campos.push({ id: "responsable", nombre: "Quién cierra", requerido: true, hecho: p.responsable, pendiente: "Elige quién cierra." });
@@ -1330,6 +1331,9 @@ export function deQuienLlego(
 
 /** El id del campo de proveedor de una marca en la guía y en el DOM. */
 export const idCampoProveedor = (claveMarca: string): string => `proveedor-${claveMarca || "sin-marca"}`;
+
+/** Lo sin marca no frena el cierre (ADR-0752): la tienda no puede saber de quién es. */
+export const PIE_SIN_MARCA = "Si no lo sabes, déjalo así: lo completa Compras.";
 
 /** Pone el proveedor de todo lo de una marca en un envío sin aviso abierto (`null` = sin marca). */
 export const RPC_PONER_PROVEEDOR_DE_MARCA = "poner_proveedor_de_marca";
