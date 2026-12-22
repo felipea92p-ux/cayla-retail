@@ -6,6 +6,7 @@ import { Chip } from "@/components/ui/Chip";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { Volver } from "@/components/ui/Volver";
 import { Interruptor } from "@/components/ui/campos";
+import { Ayuda } from "@/components/Ayuda";
 import { avisar } from "@/components/ui/Avisos";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { AvisoAyudanteMac, useImpresionBrother } from "@/components/impresion/useImpresionBrother";
@@ -31,8 +32,10 @@ function suscribirAparato(avisarCambio: () => void) {
  * La pantalla de las prendas en consignación (ADR-0751): etiquetar, la tanda y «En tienda», con UNA hoja de impresión para las dos salidas
  * (lo que se acaba de guardar y lo que se reimprime de la lista). Imprime como la hoja de Recibir que lleva al stock (`LlevarAlStock`): por el
  * ayudante de la Mac o de Windows si está, o por el diálogo de Chrome; y si no salieron, se vuelven a mandar las mismas. Desde el celular
- * (o donde se encendió «Imprimir en el almacén») no imprime: manda la tanda a la cola de la sede y la estación del almacén la saca; cómo va
- * lo dice el `pie` de la cabecera, como en Etiquetas de precio y en Rótulos (por eso la cabecera vive aquí y no en la página).
+ * (o donde se encendió «Imprimir en el almacén») no imprime: manda la tanda a la cola de la sede y la estación del almacén la saca. Cómo va
+ * lo dice el mismo `<Chip>` que en Etiquetas de precio y Rótulos: en el `pie` de la cabecera (por eso la cabecera vive aquí) y, con su
+ * «Reintentar», junto a «Guardar», donde la persona está mirando; el interruptor también va ahí, al lado del botón que imprime, y no arriba,
+ * donde aparecía después de cargar y empujaba la pantalla (Formidable 2026-12-22).
  */
 export function PantallaConsignacion({
   ubicacionId,
@@ -114,6 +117,28 @@ export function PantallaConsignacion({
 
   const mandando = pedida || enCola?.fase === "mandando";
   const caraDelAlmacen = enCola ? caraDelPedido(enCola.fase, enCola.total) : null;
+  // Junto a «Guardar»: el chip que anuncia al lector y, si no se pudo mandar, «Reintentar». En la cabecera, el mismo chip, sin repetir ni lo uno ni lo otro.
+  const estadoJuntoAGuardar =
+    caraDelAlmacen && enCola ? (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="status" aria-live="polite">
+        <Chip tono={caraDelAlmacen.tono}>{caraDelAlmacen.texto}</Chip>
+        {enCola.fase === "error" && (
+          <button type="button" className="btn-cayla btn-enlace" onClick={reintentar}>
+            Reintentar
+          </button>
+        )}
+      </div>
+    ) : undefined;
+  const interruptor = muestraElInterruptor(sinMouse, valorAlmacen) ? (
+    <div className="flex items-center gap-1" data-guia="consignacion.almacen">
+      <Interruptor
+        activo={enElAlmacen}
+        onActivo={(si) => imprimirEnElAlmacen.fijar(si ? "si" : "no")}
+        etiqueta={<b className="font-semibold text-tinta">Imprimir en el almacén</b>}
+      />
+      <Ayuda titulo="Imprimir en el almacén">Las etiquetas no salen en este aparato: van a la cola de tu tienda, y la computadora de la Brother las imprime sola.</Ayuda>
+    </div>
+  ) : undefined;
 
   return (
     <div className="space-y-8">
@@ -123,28 +148,9 @@ export function PantallaConsignacion({
         volver={<Volver href="/recibir" a="Recibir mercadería" />}
         subtitulo={`Prendas que ${consignante.nombre} deja para vender. Cada una lleva su código ${consignante.sigla}: no entran al catálogo ni al stock de CAYLA.`}
         // Cómo va la tanda mandada al almacén, bajo la cabecera: es un estado (ADR-0220, `pie`), igual que en Etiquetas de precio y en Rótulos.
-        pie={
-          caraDelAlmacen && enCola ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="status" aria-live="polite">
-              <Chip tono={caraDelAlmacen.tono}>{caraDelAlmacen.texto}</Chip>
-              {enCola.fase === "error" && (
-                <button type="button" className="btn-cayla btn-enlace" onClick={reintentar}>
-                  Reintentar
-                </button>
-              )}
-            </div>
-          ) : undefined
-        }
+        // Para quien vuelve a la pantalla: el que anuncia y ofrece «Reintentar» es el de junto a «Guardar».
+        pie={caraDelAlmacen ? <Chip tono={caraDelAlmacen.tono}>{caraDelAlmacen.texto}</Chip> : undefined}
       />
-      {muestraElInterruptor(sinMouse, valorAlmacen) && (
-        <div className="vd-placa rounded-campo px-5 py-3.5" data-guia="consignacion.almacen">
-          <Interruptor
-            activo={enElAlmacen}
-            onActivo={(si) => imprimirEnElAlmacen.fijar(si ? "si" : "no")}
-            etiqueta={<b className="font-semibold text-tinta">Imprimir en el almacén</b>}
-          />
-        </div>
-      )}
       {avisoMac && !enElAlmacen && (
         <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, se imprime con el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />
       )}
@@ -168,6 +174,8 @@ export function PantallaConsignacion({
         impreso={impreso}
         imprimiendo={mandando}
         onGuardadas={imprimir}
+        interruptor={interruptor}
+        estadoDelAlmacen={estadoJuntoAGuardar}
       />
       <PrendasEnTienda
         prendas={enTienda}

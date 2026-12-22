@@ -1,7 +1,7 @@
 "use client";
 
 import "@/app/estilos/etiquetas-precio.css";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Palette, Ruler, Tags, Trash2 } from "lucide-react";
 import { Boton, type BotonConfirma } from "@/components/ui/campos";
@@ -68,6 +68,8 @@ export function EtiquetarPrendas({
   impreso,
   imprimiendo,
   onGuardadas,
+  interruptor,
+  estadoDelAlmacen,
 }: {
   ubicacionId: string;
   sede: string;
@@ -81,6 +83,10 @@ export function EtiquetarPrendas({
   imprimiendo: boolean;
   /** Lo que se guardó, para imprimirlo (`PantallaConsignacion`). */
   onGuardadas: (prendas: readonly PrendaConsignada[]) => void;
+  /** «Imprimir en el almacén», junto al botón que imprime: es una preferencia del aparato, la arma la pantalla (Formidable 2026-12-22). */
+  interruptor?: ReactNode;
+  /** Cómo va lo mandado a la cola del almacén, junto a «Guardar»: donde la persona está mirando (Formidable 2026-12-22). */
+  estadoDelAlmacen?: ReactNode;
 }) {
   const router = useRouter();
   const responsable = useResponsable({ ubicacionId, etiqueta: sede });
@@ -282,8 +288,11 @@ export function EtiquetarPrendas({
           </Aviso>
         )}
 
+        {interruptor}
+
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-guia="consignacion.guardar">
           <PieGuia guia={guiaTanda} listo="Todo listo para guardar." />
+          {estadoDelAlmacen}
           <Boton
             type="button"
             peso="primario"

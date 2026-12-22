@@ -109,7 +109,9 @@ export function CamposPrenda({
         />
       </CampoGuiado>
 
-      <CampoGuiado id="talla" guia={guia} retiene="fila" titulo={<Titulo icono={<Ruler />}>Talla</Titulo>}>
+      {/* Sin `retiene`: una talla se elige de un toque y la luz pasa al color en el acto (Formidable 2026-12-22: con «fila», «Sigue» se quedaba
+          en Talla hasta salir de la fila y la persona dudaba si la talla había quedado). */}
+      <CampoGuiado id="talla" guia={guia} titulo={<Titulo icono={<Ruler />}>Talla</Titulo>}>
         {!categoria ? (
           <p className="text-sm text-secundario">Primero la categoría: las tallas salen de ella.</p>
         ) : grupos.unica ? (

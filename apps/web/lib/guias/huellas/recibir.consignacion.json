@@ -34,8 +34,8 @@
       "Boton «{responsable.motivo ?? undefined}»"
     ],
     "components/consignacion/PantallaConsignacion.tsx": [
-      "Volver «/recibir»",
       "button «Reintentar»",
+      "Volver «/recibir»",
       "button «Imprimir de nuevo»"
     ],
     "components/consignacion/PrendasEnTienda.tsx": [
