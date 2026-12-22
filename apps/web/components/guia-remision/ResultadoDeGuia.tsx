@@ -9,7 +9,7 @@ import { BotonDescargar } from "@/components/ui/BotonDescargar";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
 import { rutaParaImprimirGuia } from "@/lib/traslados-guia-reglas";
 
-/** Lo que contestó SUNAT a la guía recién emitida (o que todavía no contesta). */
+/** En qué quedó la guía recién emitida. */
 export type ResultadoDeEmitir = {
   guiaId: string;
   numero: string;
@@ -20,9 +20,9 @@ export type ResultadoDeEmitir = {
 };
 
 /**
- * Lo que la hoja de emitir muestra cuando SUNAT ya contestó (Felipe 2026-12-17: «que aparezca el éxito y el botón para descargar el PDF»):
- * aceptada, con su PDF a un toque; rechazada, con el motivo; o todavía en trámite si el tope de espera llegó antes que la respuesta. La hoja
- * no se cierra sola: la cierra «Listo», y recién ahí la pantalla de atrás se vuelve a leer.
+ * Lo que la hoja de emitir muestra al enviarse la guía. Lo normal es «enviada»: SUNAT contesta en minutos y `<AvisoDeGuias />` lo dice, con
+ * el PDF, en la pantalla en la que la persona esté (Felipe 2026-12-22). Si contesta en el mismo envío: aceptada, con su PDF a un toque
+ * (Felipe 2026-12-17), o rechazada, con el motivo. La hoja no se cierra sola: la cierra su botón, y recién ahí se relee la pantalla de atrás.
  */
 export function ResultadoDeGuia({ resultado, cerrar }: { resultado: ResultadoDeEmitir; cerrar: () => void }) {
   const aceptada = resultado.estado === "aceptado";
@@ -50,7 +50,7 @@ export function ResultadoDeGuia({ resultado, cerrar }: { resultado: ResultadoDeE
     return () => alSoltar.disconnect();
   }, [aceptada, listoManda]);
   return (
-    <div ref={caja} className="space-y-6">
+    <div ref={caja} className="space-y-6 pt-4">
       {aceptada ? (
         <Aviso tono="exito" titulo="SUNAT aceptó la guía">
           {dePrueba ? <Chip tono="ambar">De prueba (sin valor legal)</Chip> : null}
@@ -61,8 +61,8 @@ export function ResultadoDeGuia({ resultado, cerrar }: { resultado: ResultadoDeE
           Corrígela: sale con el número siguiente.
         </Aviso>
       ) : (
-        <Aviso tono="info" titulo="SUNAT todavía no contesta">
-          El sistema le sigue preguntando solo.
+        <Aviso tono="exito" titulo="Enviada a SUNAT">
+          Contesta en unos 5 minutos y te avisamos con el PDF. Entrega la caja recién cuando la acepte.
         </Aviso>
       )}
 
@@ -83,7 +83,7 @@ export function ResultadoDeGuia({ resultado, cerrar }: { resultado: ResultadoDeE
           </>
         ) : (
           <Boton type="button" peso="primario" onClick={cerrar}>
-            Entendido
+            {rechazada ? "Entendido" : "Listo"}
           </Boton>
         )}
       </PieAcciones>
