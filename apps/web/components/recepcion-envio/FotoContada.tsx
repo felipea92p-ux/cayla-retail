@@ -245,7 +245,8 @@ export function FotoContada({
             etiqueta="Cambiar foto"
             accept={ACEPTA_FOTO_TOMADA}
             multiple={false}
-            // Sin `capture` (Felipe 2026-12-21): en el celular se elige entre la cámara y la galería, como «Añadir foto» de Contar.
+            // Con el dedo pregunta «Tomar foto» o «Elegir de la galería» (Felipe 2026-12-21), como «Añadir foto» de Contar.
+            camaraOGaleria
             className="btn-cayla btn-secundario btn-chico mov-boton"
           >
             <ImagePlus aria-hidden className="h-4 w-4" />

@@ -10,7 +10,7 @@ import { EtiquetaAhora } from "@/components/alta-producto/guia";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { Boton, HiloEnEspera, Interruptor } from "@/components/ui/campos";
-import { BotonQuitarFoto } from "@/components/alta-producto/FotosAlta";
+import { BotonFoto, BotonQuitarFoto } from "@/components/alta-producto/FotosAlta";
 import { ACEPTA_FOTO_TOMADA, TEXTO_DEL_ESTADO, type EstadoDeLaFoto } from "@/lib/recepcion-foto-reglas";
 import { LapizEditar } from "@/components/ui/BotonEditar";
 import { Chip } from "@/components/ui/Chip";
@@ -513,23 +513,21 @@ export function PlacaDelModelo({
         {(onFoto || onFotoCelular || sinFondo) && (
           <div className="rc-placa-foto-acciones">
             {onFoto && (
-              // «Añadir foto» (Felipe 2026-12-21): sin `capture`, el celular ofrece la cámara o la galería, y la foto que ya se tomó con la
-              // cámara del teléfono se sube igual. Con `capture` solo dejaba tomar otra. En la computadora, el selector de archivos.
-              <label className="btn-cayla btn-secundario btn-chico mov-boton cursor-pointer" data-guia="recepcion.foto">
+              // «Añadir foto» (Felipe 2026-12-21): con el dedo pregunta «Tomar foto» (la cámara, directo) o «Elegir de la galería» (la foto que
+              // ya se tomó). Sin preguntar, Android abría solo la galería. En la computadora, el selector de archivos.
+              <BotonFoto
+                onArchivos={(archivos) => archivos[0] && onFoto(archivos[0])}
+                disabled={false}
+                etiqueta={fotoTomada ? "Cambiar foto" : "Añadir foto"}
+                accept={ACEPTA_FOTO_TOMADA}
+                multiple={false}
+                camaraOGaleria
+                guia="recepcion.foto"
+                className="btn-cayla btn-secundario btn-chico mov-boton"
+              >
                 <ImagePlus aria-hidden className="h-4 w-4" />
                 {fotoTomada ? "Cambiar foto" : "Añadir foto"}
-                <input
-                  type="file"
-                  aria-label="Foto de la prenda"
-                  accept={ACEPTA_FOTO_TOMADA}
-                  className="sr-only"
-                  onChange={(e) => {
-                    const archivo = e.target.files?.[0];
-                    e.target.value = "";
-                    if (archivo) onFoto(archivo);
-                  }}
-                />
-              </label>
+              </BotonFoto>
             )}
             {/* «Con el celular» es para quien cuenta en la computadora: en el teléfono ya es el celular, y la foto se añade aquí mismo. */}
             {onFotoCelular && !enCelular && (

@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, type ChangeEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { MenuAcciones } from "@/components/ui/MenuAcciones";
+import { useConDedo } from "@/components/ui/useEnCelular";
 import type { ColorAlta } from "@/lib/alta-producto";
 import type { Lectura } from "@/lib/colores-de-la-foto";
 
@@ -80,6 +82,8 @@ export function BotonFoto({
   accept = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp",
   multiple = true,
   capture,
+  camaraOGaleria = false,
+  guia,
 }: {
   onArchivos: (f: File[]) => void;
   disabled: boolean;
@@ -91,8 +95,20 @@ export function BotonFoto({
   multiple?: boolean;
   /** En el celular, abre la cámara directo (como «Tomar foto» de Contar). */
   capture?: "environment" | "user";
+  /** Con el dedo, el botón pregunta «Tomar foto» o «Elegir de la galería» (Felipe 2026-12-21). Hace falta: en Android, Chrome abre
+   *  el selector de fotos del sistema cuando solo se aceptan imágenes, y ese selector no trae la cámara. Con el mouse, el selector de siempre. */
+  camaraOGaleria?: boolean;
+  /** El `data-guia` del botón, si la guía interactiva de la pantalla lo enciende. */
+  guia?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const camara = useRef<HTMLInputElement>(null);
+  const conDedo = useConDedo();
+  const preguntar = camaraOGaleria && conDedo && !capture;
+  const alElegir = (e: ChangeEvent<HTMLInputElement>) => {
+    onArchivos(Array.from(e.target.files ?? []));
+    e.target.value = "";
+  };
   return (
     <>
       <input
@@ -107,21 +123,37 @@ export function BotonFoto({
         tabIndex={-1}
         aria-hidden
         disabled={disabled}
-        onChange={(e) => {
-          onArchivos(Array.from(e.target.files ?? []));
-          e.target.value = "";
-        }}
+        onChange={alElegir}
       />
-      <button
-        type="button"
-        onClick={() => input.current?.click()}
-        disabled={disabled}
-        aria-label={etiqueta}
-        title={etiqueta}
-        className={className}
-      >
-        {children}
-      </button>
+      {preguntar && (
+        // La cámara, aparte: con `capture` el teléfono la abre directo (en Android y en iPhone), una foto a la vez.
+        <input ref={camara} type="file" capture="environment" accept={accept} className="sr-only" tabIndex={-1} aria-hidden disabled={disabled} onChange={alElegir} />
+      )}
+      {preguntar ? (
+        <MenuAcciones
+          etiqueta={etiqueta}
+          deshabilitado={disabled}
+          guia={guia}
+          cara={{ clase: className, contenido: children }}
+          items={[
+            // El clic de la opción todavía es el toque de la persona: el navegador deja abrir el selector desde él.
+            { clave: "camara", etiqueta: "Tomar foto", onSelect: () => camara.current?.click() },
+            { clave: "galeria", etiqueta: "Elegir de la galería", onSelect: () => input.current?.click() },
+          ]}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          disabled={disabled}
+          aria-label={etiqueta}
+          title={etiqueta}
+          data-guia={guia}
+          className={className}
+        >
+          {children}
+        </button>
+      )}
     </>
   );
 }
