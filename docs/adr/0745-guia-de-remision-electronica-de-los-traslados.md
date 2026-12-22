@@ -148,3 +148,15 @@ Decisiones:
 
 Las dos migraciones (`20261216214000` y `20261216215000`) se pegaron en producción el 2026-12-16, con el OK de Felipe, y se verificaron por la huella de cada función contra la base local.
 Queda: si una guía aceptada no salió hoy ni mañana, el ERP todavía no permite emitir otra para el mismo traslado (anular una guía está en BACKLOG).
+
+## Actualización 2026-12-22: la hoja no espera a SUNAT, SUNAT te busca
+
+Reemplaza la espera de 45 s de la hoja (2026-12-17). Felipe: «la funcionalidad de tener que esperar […] está por las puras, porque demora unos 5 minutos». Medido en producción con las guías del
+2026-12-17: T002-2 recibió unas 14 preguntas en 45 s sin respuesta y salió aceptada a los 5 min 22 s; T002-1, a los 5 min 56 s como mucho. El Lucode falso contestaba al instante y por eso no se vio.
+
+1. **La hoja termina apenas Lucode recibe la guía** («Enviada a SUNAT», «Listo»). Si SUNAT contesta en ese mismo envío, muestra la aceptada con su PDF o el rechazo, como antes.
+2. **`<AvisoDeGuias />`** (una vez, en `app/(app)/layout.tsx`) avisa en cualquier pantalla: aceptada con «Descargar PDF», rechazada con «Corregir», un minuto a la vista. Pregunta cada 30 s los
+   primeros 15 min y después cada 5 min, hasta 2 días, sin loader y solo con la pestaña a la vista. Con dos ventanas abiertas avisa una sola (`navigator.locks`).
+3. **La lista de guías en espera vive en el aparato** (`lib/guias-esperando-sunat.ts`): avisa a quien la emitió ahí. Sin ella no se pierde nada: el barrido guarda la respuesta y la pantalla la muestra.
+
+Descartado: alargar la espera (deja a la persona mirando un loader por minutos) y un aviso guardado en la base para todos (una tabla más, para algo que la lista de guías ya dice).
