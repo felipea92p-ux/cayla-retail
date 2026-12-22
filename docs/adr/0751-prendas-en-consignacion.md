@@ -1,9 +1,9 @@
 # ADR-0751 — Prendas en consignación: una fila por prenda física, fuera del catálogo y del stock de CAYLA
 
 - **Fecha:** 2026-12-21 y 2026-12-22 · **Decidió:** Felipe (diez decisiones de negocio en tres rondas de preguntas, «Sí, el paso 1» y «Sí,
-  empieza» con la lista de cinco actividades) · **Estado:** paso 1 construido y verificado en local. **La migración
-  `20261222013000_prendas_en_consignacion.sql` no está en producción:** dos partes que pega Felipe por separado y en orden (la 1, tablas y
-  funciones nuevas; la 2, la cola del almacén), sin políticas, y después se publica la web. Los pasos 2 a 5 están en el análisis.
+  empieza» con la lista de cinco actividades) · **Estado:** paso 1 construido y verificado. **La migración
+  `20261222013000_prendas_en_consignacion.sql` está en producción desde el 2026-12-22** (la pegó Claude a pedido de Felipe, en sus dos
+  partes y por separado; los 9 md5 iguales a los del repo); la web se publica al fusionar el PR #2170. Los pasos 2 a 5 están en el análisis.
 - **Análisis y decisiones:** `docs/investigacion/2026-12-21-prendas-en-consignacion-bhkm.md`. **Ficha:** `docs/milimetro/etiquetar-prendas-bhkm.md`.
 - **Relacionados:** ADR-0179 (prenda sin registrar: vender sin catálogo con una centinela), ADR-0180 y ADR-0463 (la etiqueta de precio y su
   encabezado por empresa), ADR-0558, ADR-0560 y ADR-0638 (CLAURE: consignación y fuera de las cifras de CAYLA), ADR-0670 (la cola de etiquetas

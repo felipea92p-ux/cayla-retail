@@ -14,4 +14,5 @@ Por qué así: lo del dueño no entra al inventario de CAYLA (principio 4) y tie
 para que dos personas o un reintento nunca repitan un código; la cola manda la lista de prendas y la estación lee el precio al imprimir.
 Con el OK de Felipe se cerraron los dos hallazgos de `/chaos` (la tanda es de su sede; el precio se lee como todo monto) y los tres cambios
 de `/formidable` (el «listo» y el interruptor junto a «Guardar», la talla que pasa la luz): leyes de 7,5 a 8,0.
-Pendiente: Felipe pega la migración (parte 1 y parte 2, por separado) y publica; no se cuelga una prenda BHKM en el piso hasta el paso 2.
+La migración quedó en producción el mismo día (la pegó Claude a pedido de Felipe, parte 1 y parte 2; los 9 md5 iguales al repo) y el PR
+#2170 está abierto. Pendiente: fusionar y publicar; no se cuelga una prenda BHKM en el piso hasta el paso 2.
