@@ -361,3 +361,19 @@ ahí se cortaba (Productos, Configuración, Devoluciones, Producción ▸ Provee
   Compras abre y cierra los filtros con `para`; Devoluciones elige «Compras»; Colaboradores, «Equipo»; Producción ▸ Proveedores,
   «Proveedores».
 - **Descarté** que cada guía pida en su `preparar` lo que abrió un `demostrar` (arriba), y contar los Escape del texto de la guía (arriba).
+
+## Actualización 2026-12-22 — la oferta de la primera vez no tapa
+
+**El problema.** La oferta («Primera vez aquí: ¿Te mostramos …?») flota abajo a la derecha hasta que la persona responde. En Finanzas ▸ Dinero,
+a 1440 × 900, tapaba la punta de la barra de abajo («Cuadrar con el banco») y, con la página al fondo, los chips «Sin cuenta» y «Ver todas con
+filtros» quedaban debajo sin forma de sacarlos: la página no dejaba aire al final. A 375 px pasaba lo mismo y además pisaba la insignia de la
+estación de impresión. Lo encontró la auditoría del chip en oscuro (`docs/milimetro/auditorias/2026-12-21-chip-en-oscuro-sobre-vidrio.md`).
+
+**Lo decidido.** La oferta no cambia de cara ni de lugar, y no se cierra sola (se ofrece una sola vez: cerrarla por su cuenta la perdería).
+Hace dos cosas: se apoya encima de lo que ya flota abajo en su columna (la barra de Finanzas, la isla del celular, la insignia de una
+estación), y mientras está abierta la pantalla deja al final el alto que ella ocupa, con la reserva del foco para el teclado (WCAG 2.4.11),
+como ya hacía la barra de Finanzas. Las cuentas son puras (`flotaAbajo`, `pisoDeLaOferta`, `reservaDeLaOferta`, `lib/guias/reglas.ts`, con su
+prueba); las mide `components/guias/useOfertaSinTapar.ts` y las lee `estilos/guias.css`. Al responder, el aire se va sin que la página salte
+(`<PaginaEstable>`). Medido en Finanzas ▸ Dinero: con la página al fondo, de 6 cosas tapadas a ninguna en 1440 y de 8 a ninguna en 375.
+Detalle: `docs/milimetro/auditorias/2026-12-22-guia-oferta-no-tapa.md`.
+
