@@ -35,7 +35,8 @@ Capturas con la página al fondo: `capturas/2026-12-22-guia-oferta-1440-oscuro-a
 ## Medido
 - **Al responder con la página al fondo** («Ahora no»), a 1440 en oscuro y a 375 en claro: el aire y la reserva se van, el alto de la página no
   cambia (lo sostiene `<PaginaEstable>`, ADR-0185) y «Ver todas con filtros» no se mueve un píxel (y = 376 y y = 387, antes y después).
-- **Vender y Rendimiento**, a 1440 y 375 en claro: con la página al fondo, 0 tapados y nada fijo pisado.
+- **Vender y Rendimiento**, a 1440 y 375 en claro: con la página al fondo, 0 tapados y nada fijo pisado. Vender a 375 px al entrar, con la oferta
+  sobre la insignia de la estación y sin tapar nada: `capturas/2026-12-22-guia-oferta-vender-375-claro.jpg` (PL-105).
 - **Pruebas:** `lib/guias/reglas.test.ts` (7 casos nuevos), `lib/guias.test.ts`, `arquitectura-cliente-servidor`, `antes-de-declarar`,
   `relleno-silencioso`, `hover-con-mouse`, `tema-colores`, `tema-tokens`, `esquina-suelta`, `letra-suelta`, `beige-plano`, `flujo-guiado-vista` y
   `movimiento-reglas`: 588 de 588. `tsc` y `eslint` sin errores.
