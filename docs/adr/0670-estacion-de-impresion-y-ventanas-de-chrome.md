@@ -280,3 +280,6 @@ Felipe, «Pega la migración en prod»; MCP `apply_migration`, registrada como `
 lectura que ni la tabla ni las funciones existían; después, la tabla con RLS y sin políticas, sus 11 candados y 3 índices, las cinco funciones
 `security definer` sin permiso para `anon`, y sus huellas (`md5(pg_get_functiondef)`) idénticas a las de la base local. Una sola parte: crea una
 tabla y funciones nuevas, no toca tablas en uso ni crea políticas (ADR-0195). Prueba: `pnpm pruebas:cola-de-etiquetas` (48 verificaciones).
+
+**Ayudante en Windows (2026-12-21):** con el ayudante de ADR-0750, la computadora del almacén imprime etiquetas y rótulos sin
+`?ventana=etiquetas` ni `--kiosk-printing`, desde cualquier pestaña; las boletas siguen como están. Ver ADR-0750.

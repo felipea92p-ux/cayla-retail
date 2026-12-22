@@ -92,3 +92,5 @@ SE ROMPE SI:
   que la web y los scripts digan el mismo prefijo, puerto, dominio y medida.
 - **Falta, porque sale con el deploy:** imprimir desde la pantalla de producción en la Mac, con la tanda real, y instalar el ayudante en
   las otras 2 Macs.
+
+**Windows (2026-12-21):** el mismo ayudante, con el mismo contrato y puerto, llegó a la computadora del almacén: ver ADR-0750.

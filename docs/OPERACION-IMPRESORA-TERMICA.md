@@ -2,7 +2,7 @@
 
 Para qué sirve: que lo que el ERP manda a imprimir salga **directo a su impresora, sin el cuadro de impresión
 del navegador**. Es un ajuste **de cada computadora**, no del sistema: se hace una vez por equipo.
-Contexto: ADR-0114 (comprobante térmico), ADR-0180 y ADR-0366 (Brother), ADR-0304 (ayudante de la Mac).
+Contexto: ADR-0114 (comprobante térmico), ADR-0180 y ADR-0366 (Brother), ADR-0304 (ayudante de la Mac), ADR-0750 (ayudante de Windows).
 La guía visual paso a paso para la tienda es el artefacto «Imprimir sin diálogo» (se le pasó a Felipe el 2026-11-16).
 
 ## La regla que manda (verificada el 2026-11-16)
@@ -22,7 +22,7 @@ ya hay un Chrome abierto con ese perfil, abrirlo de nuevo con `--kiosk-printing`
 | Qué se imprime | Impresora | Sin diálogo con |
 |---|---|---|
 | Boleta o ticket al vender, reimprimir el ticket, ticket de cambio, de apartado | Térmica de 80 mm (Epson TM-T20III) | Mac: el **ayudante** (v3), desde el Chrome de siempre · Windows: Chrome con `--kiosk-printing` |
-| Etiquetas de precio, rótulos de anaquel, etiquetas al recibir mercadería | Brother QL-1110NWB | Mac: el **ayudante** (ADR-0304), desde el Chrome de siempre · Windows: Chrome con `--kiosk-printing` |
+| Etiquetas de precio, rótulos de anaquel, etiquetas al recibir mercadería | Brother QL-1110NWB | Mac: el **ayudante** (ADR-0304), desde el Chrome de siempre · Windows: el **ayudante** (ADR-0750), desde el Chrome de siempre; sin él, Chrome con `--kiosk-printing` |
 | Hojas A4: boleta o factura A4, proforma, guía de traslado, cartel del club, ingresos, plan de compra | La de oficina o PDF | **Chrome normal, con diálogo** (a propósito) |
 
 Una hoja A4 mandada desde un Chrome sin cuadro saldría en su impresora: en esa computadora las hojas A4 van por Microsoft Edge.
@@ -33,6 +33,29 @@ el ayudante imprime etiquetas y boletas sin cuadro, desde el Chrome de siempre. 
 Trujillo». Los íconos «CAYLA Caja» / «CAYLA Etiquetas» de abajo quedan solo para una computadora Windows con dos impresoras.
 
 ## Windows con una sola impresora (lo de Trujillo)
+
+**Etiquetas y rótulos: el ayudante (ADR-0750). Es lo recomendado en la computadora del almacén.** Una vez por computadora:
+
+1. La Brother con su papel en el driver: 62 mm, Longitud **40.1**, corte cada 1 (guía de impresión del ERP, pestaña Windows, pasos 1 y 2).
+2. Inicio → escribir «PowerShell» → abrir (no hace falta como administrador). Pegar y presionar Enter:
+   ```
+   irm https://cayla-retail.vercel.app/windows-etiquetas/instalar.ps1 | iex
+   ```
+   Queda en `%LOCALAPPDATA%\CAYLA\ayudante\`, con el acceso «CAYLA ayudante de etiquetas» en la carpeta Inicio: arranca solo al iniciar
+   sesión. Pegar la línea otra vez lo actualiza.
+3. Etiqueta de prueba, sin el ERP, en la misma ventana de PowerShell:
+   ```
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\CAYLA\ayudante\servidor.ps1" -Prueba
+   ```
+   Si sale larga o no sale, lo dice `ayudante.log`, en esa carpeta.
+4. En el ERP de esa computadora, abrir (o recargar) **Etiquetas de precio** una vez: es la pantalla que descubre al ayudante, y desde
+   ahí todo el ERP de ese Chrome le pregunta. Chrome pide el **acceso a la red local**: elegir **Permitir**.
+
+Con el ayudante ya no hace falta `?ventana=etiquetas` ni `--kiosk-printing` para las etiquetas: imprime sin cuadro desde cualquier
+pestaña del ERP, aunque no se vea o esté minimizada. Las boletas siguen como abajo. Para quitarlo, en PowerShell:
+`& ([scriptblock]::Create((irm https://cayla-retail.vercel.app/windows-etiquetas/instalar.ps1))) quitar`.
+
+**Boletas (y etiquetas en una computadora sin el ayudante): Chrome con `--kiosk-printing`.**
 
 1. Calibrar con el cuadro, una vez: en el Chrome de siempre, abrir la pantalla de esa impresora con su marca
    (`/etiquetas-de-precio?ventana=etiquetas` o `/vender?ventana=caja`), imprimir una vez eligiendo la impresora, su papel,
@@ -116,13 +139,15 @@ El celular no imprime en la Brother (su Bluetooth es solo de las apps de Brother
 en el stock» de Recibir y Rótulos dicen **«Imprimir N en el almacén»**: la tanda va a la cola de la sede y la computadora del almacén la
 imprime sola. El celular dice «N en la cola del almacén» → «N impresas en el almacén».
 
-- **En la computadora del almacén (Windows):** el Chrome de siempre con `--kiosk-printing` y calibrado con la Brother (arriba). Abrir el
-  ERP **una vez** con `/etiquetas-de-precio?ventana=etiquetas`. Desde ahí, abajo al centro aparece «Imprime las etiquetas del piso» (o
-  cuántas tandas faltan). Esa computadora no se suspende.
+- **En la computadora del almacén (Windows): el ayudante** (arriba, ADR-0750). Después de instalarlo, se abre Etiquetas de precio una
+  vez (paso 4 de arriba) y no hay que marcar nada más: con el ERP abierto en cualquier pestaña, aunque no se vea o esté minimizada, la
+  estación se enciende sola y abajo al centro aparece «Imprime las etiquetas del piso» (o cuántas tandas faltan). En una pestaña de
+  atrás, Chrome revisa más lento: la tanda puede tardar hasta 1 min. Esa computadora no se suspende.
 - **En una Mac con la Brother:** el ayudante (ADR-0304); no hay que marcar nada.
 - Si el almacén estuvo apagado, al volver imprime lo pedido en las últimas 24 horas, en orden.
-- **En Windows imprime la pestaña del ERP que se ve.** Con la ventana minimizada o el ERP atrás de otra pestaña, lo pedido espera en la cola
-  y sale apenas se vuelve a ver. Mejor una sola pestaña del ERP en esa computadora.
+- **Windows sin el ayudante:** el Chrome de siempre con `--kiosk-printing` y calibrado con la Brother (arriba), y el ERP abierto **una
+  vez** con `/etiquetas-de-precio?ventana=etiquetas`. Así imprime solo la pestaña del ERP que se ve: con la ventana minimizada o el ERP
+  atrás de otra pestaña, lo pedido espera en la cola y sale apenas se vuelve a ver.
 - Necesita la migración `20261221215000_cola_de_etiquetas.sql` en producción.
 
 ## Cosas a saber
