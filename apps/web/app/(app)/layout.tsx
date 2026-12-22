@@ -8,6 +8,7 @@ import { AppShell } from "@/components/AppShell";
 import { SedeActivaProveedor } from "@/components/SedeActiva";
 import { ColasSinConexion } from "@/components/ColasSinConexion";
 import { PreciosEnVivo } from "@/components/PreciosEnVivo";
+import { AvisoDeGuias } from "@/components/guia-remision/AvisoDeGuias";
 import { RefrescoTrasCorte } from "@/components/RefrescoTrasCorte";
 import { ContextoDeErrores } from "@/components/ContextoDeErrores";
 import { SinConexion } from "@/components/SinConexion";
@@ -107,6 +108,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ColasSinConexion />
         {/* Precio o campaña cambiados desde otra pestaña o caja: la pantalla abierta se pone al día sola (2026-10-08). */}
         <PreciosEnVivo ubicacionId={persona.ubicacionId} />
+        {/* «SUNAT aceptó la guía T002-3», con su PDF, en la pantalla en la que estés: SUNAT contesta minutos después de emitirla. */}
+        <AvisoDeGuias />
         {/* Un guardado que se quedó sin respuesta (ADR-0410): la pantalla se vuelve a leer sola cuando la base responda (ADR-0411). */}
         <RefrescoTrasCorte />
         {/* La estación de la caja: en «CAYLA Caja», imprime las boletas que se venden en el piso (migración 20261116204000). */}

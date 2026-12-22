@@ -31,6 +31,9 @@
 import { createServer } from "node:http";
 
 const puerto = Number(process.argv[process.argv.indexOf("--puerto") + 1]) || 4790;
+// `--sunat-tarda <segundos>`: cuánto demora SUNAT en contestar una GUÍA desde que Lucode la recibe. El de verdad tarda minutos (T002-2,
+// 2026-12-17: más de 45 s y hasta 5 min 22 s); sin el argumento contesta a la primera pregunta, para las pruebas que no miran la espera.
+const sunatTardaMs = process.argv.includes("--sunat-tarda") ? Number(process.argv[process.argv.indexOf("--sunat-tarda") + 1]) * 1000 || 0 : 0;
 const base = `http://127.0.0.1:${puerto}`;
 
 /** clave `boleta:B001-4` → { datos como los manda el ERP, estado } */
@@ -153,7 +156,7 @@ const servidor = createServer(async (req, res) => {
             : !autoOMoto && !conConductor
               ? "3357 - Debe consignar informacion del conductor principal"
               : null;
-    documentos.set(k, { datos: { ...cuerpo, lineas: cuerpo.items.length }, estado: "PENDIENTE", guia: true, rechazoSunat });
+    documentos.set(k, { datos: { ...cuerpo, lineas: cuerpo.items.length }, estado: "PENDIENTE", guia: true, rechazoSunat, recibida: Date.now() });
     return responder(res, 200, {
       success: true,
       message: `Guía de Remision ${String(cuerpo.serie).toUpperCase()}-${cuerpo.numero} generado correctamente`,
@@ -163,7 +166,7 @@ const servidor = createServer(async (req, res) => {
   if (ruta === "/api/v3/status" && req.method === "POST") {
     const d = documentos.get(clave(cuerpo.documento, cuerpo.serie, cuerpo.numero));
     // Una guía que Lucode recibió queda en trámite hasta que alguien pregunta: ahí SUNAT «contesta» y la acepta (o la rechaza, si no cumple).
-    if (d?.guia && d.estado === "PENDIENTE") d.estado = d.rechazoSunat ? "RECHAZADO" : "ACEPTADO";
+    if (d?.guia && d.estado === "PENDIENTE" && Date.now() - d.recibida >= sunatTardaMs) d.estado = d.rechazoSunat ? "RECHAZADO" : "ACEPTADO";
     if (!d) return responder(res, 400, { success: false, message: `La ${cuerpo.documento} ${cuerpo.serie}-${cuerpo.numero} no está registrada` });
     // Como el Lucode de verdad: un rechazo de SUNAT llega con `success: false` y un mensaje genérico, sin el código (visto con T003-1).
     return responder(res, 200, {

@@ -15,6 +15,7 @@ import { BotonImprimir } from "@/components/ui/BotonImprimir";
 import { Chip } from "@/components/ui/Chip";
 import { HojaEmitirGuia, type GuiaEmitida } from "@/components/guia-remision/HojaEmitirGuia";
 import { textoEstadoGuia, type EstadoGuia } from "@/lib/guias-remision-reglas";
+import { EVENTO_GUIA_CONTESTADA, type GuiaContestada } from "@/lib/guias-esperando-sunat";
 import type { DatosParaHoja } from "@/lib/guias-remision-lecturas";
 
 // Lo que se ve justo después de enviar un traslado (ADR-0242 D-3). Antes decía «3 prendas» y nada más: sin número, la
@@ -62,6 +63,15 @@ export function TrasladoEnviado({
   const guiaAqui = Boolean(id && paraGuia && sedeOrigen?.serie && sedeOrigen.puede_enviar && sedeDestino);
   const [hojaGuia, setHojaGuia] = useState(guiaAqui);
   const [emitida, setEmitida] = useState<GuiaEmitida | null>(null);
+  // SUNAT contesta minutos después: el estado de aquí se pone al día con el aviso.
+  useEffect(() => {
+    const alContestar = (e: Event) => {
+      const { guiaId, ...respuesta } = (e as CustomEvent<GuiaContestada>).detail;
+      setEmitida((g) => (g?.guiaId === guiaId ? { ...g, ...respuesta } : g));
+    };
+    window.addEventListener(EVENTO_GUIA_CONTESTADA, alContestar);
+    return () => window.removeEventListener(EVENTO_GUIA_CONTESTADA, alContestar);
+  }, []);
   const areaMensaje = useRef<HTMLTextAreaElement>(null);
   const unidades = prendas.reduce((acc, p) => acc + p.cantidad, 0);
   const rutaDelTraslado = id ? `/inventario/traslados/${id}` : "/inventario/traslados";
