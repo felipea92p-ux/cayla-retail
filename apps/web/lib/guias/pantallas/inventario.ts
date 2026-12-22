@@ -1921,6 +1921,12 @@ export const GUIA_CONSIGNACION: Guia = {
       texto: "Elige la categoría, la talla y el color, y escribe el precio. Las tallas salen de la categoría. Debajo del precio tienes los que ya usaste en esa categoría, a un toque.",
     },
     {
+      id: "vista-previa",
+      ancla: "consignacion.vista-previa",
+      titulo: "Así va a salir",
+      texto: "La etiqueta se arma con lo que eliges. Arriba lleva la sigla del dueño en negro, para que se vea a un metro que la prenda no es de CAYLA. El código y su QR los pone el sistema al guardar.",
+    },
+    {
       id: "agregar",
       ancla: "consignacion.agregar",
       titulo: "Súmala a la tanda",
@@ -1941,14 +1947,22 @@ export const GUIA_CONSIGNACION: Guia = {
     {
       id: "guardar",
       ancla: "consignacion.guardar",
-      titulo: "Guardar",
-      texto: "Guarda la tanda de una vez: cada prenda recibe su código (BHKM-0001, BHKM-0002…). Si se corta la conexión, vuelve a tocarlo: no se guarda dos veces.",
+      titulo: "Guardar e imprimir",
+      texto: "Guarda la tanda de una vez y manda sus etiquetas a la Brother: cada prenda recibe su código (BHKM-0001, BHKM-0002…). Si se corta la conexión, vuelve a tocarlo: no se guarda dos veces.",
     },
     {
       id: "en-tienda",
       ancla: "consignacion.en-tienda",
       titulo: "Lo que está en la tienda",
       texto: "Las prendas del dueño que están en esta tienda, la más nueva primero: su código, qué es, su precio y desde cuándo está.",
+    },
+    {
+      // Manda a la impresora: se explica, no se toca.
+      id: "reimprimir",
+      ancla: "consignacion.reimprimir",
+      opcional: true,
+      titulo: "Si una etiqueta se pierde",
+      texto: "«Reimprimir» vuelve a sacar la etiqueta de esa prenda, con el mismo código y el mismo precio.",
     },
     {
       id: "listo",

@@ -19,7 +19,16 @@ const LADO_QR_MM = 19;
  * «−20 %» en negro. Para la colaboradora: el código escrito (si la pistola falla se teclea), la fecha de impresión (si conviven
  * dos etiquetas de la misma prenda, la más nueva manda) y el QR que lee la caja.
  */
-export function EtiquetaPrecio({ etiqueta: e, impreso }: { etiqueta: DatosEtiqueta; impreso: string }) {
+export function EtiquetaPrecio({
+  etiqueta: e,
+  impreso,
+  vistaPrevia = false,
+}: {
+  etiqueta: DatosEtiqueta;
+  impreso: string;
+  /** La etiqueta mientras se arma (Prendas en consignación): su código todavía no existe, así que en lugar del QR va un recuadro. */
+  vistaPrevia?: boolean;
+}) {
   const unica = e.tallasDelModelo.length === 1 && esTallaUnica(e.tallasDelModelo[0]);
   const cobra = precioEtiqueta(e.campana ? e.precio - e.campana.descuento : e.precio);
   // «1,136.90» (8 caracteres) con su % no entra a tamaño completo en 34 mm: un punto menos de letra.
@@ -28,11 +37,14 @@ export function EtiquetaPrecio({ etiqueta: e, impreso }: { etiqueta: DatosEtique
   const campanaEnFila = campanaSaleEnLaFila(e);
   return (
     <article data-papel className={e.campana ? "etiqueta-precio etq-con-campana" : "etiqueta-precio"} aria-label={`Etiqueta de precio de ${e.prenda}`}>
-      <header className="etq-cab">
+      <header className={e.consignacion ? "etq-cab etq-cab-sigla" : "etq-cab"}>
         {/* El logo oficial (ADR-0446), en vector y negro: el mismo dibujo del lateral, nunca «CAYLA» escrito con una letra del sistema
             (Felipe, 2026-10-26). En vector la Brother lo dibuja nítido a su resolución (el PNG salía serruchado, 2026-09-25).
-            Es la marca de CAYLA: el papel de otra empresa (CLAURE) lleva solo su nombre (Felipe, 2026-10-20, ADR-0463). */}
-        {e.empresa.conLogo ? (
+            Es la marca de CAYLA: el papel de otra empresa (CLAURE) lleva solo su nombre (Felipe, 2026-10-20, ADR-0463), y el de una
+            prenda en consignación, la sigla de su dueño en una banda negra (Felipe, 2026-12-21, ADR-0751). */}
+        {e.consignacion ? (
+          <b>{e.consignacion.sigla}</b>
+        ) : e.empresa.conLogo ? (
           <>
             <LogoCayla tinta="negro" className="etq-logo" />
             <span className="sr-only">{e.empresa.nombre}</span>
@@ -44,9 +56,10 @@ export function EtiquetaPrecio({ etiqueta: e, impreso }: { etiqueta: DatosEtique
 
       {e.tallasDelModelo.length > 0 && (
         <>
-          <p className="etq-rot">{unica ? "Talla" : e.tallasDelModelo.length === 1 ? "Talla del modelo" : "Tallas del modelo"}</p>
-          {/* Desde 8 tallas (XXS…XXXL, 24…38) la fila baja un punto de letra para caber en 53 mm sin pegarse. */}
-          <div className={unica ? "etq-tallas etq-unica" : e.tallasDelModelo.length >= 8 ? "etq-tallas etq-muchas" : "etq-tallas"}>
+          <p className="etq-rot">{unica || e.consignacion ? "Talla" : e.tallasDelModelo.length === 1 ? "Talla del modelo" : "Tallas del modelo"}</p>
+          {/* Desde 8 tallas (XXS…XXXL, 24…38) la fila baja un punto de letra para caber en 53 mm sin pegarse. Una prenda en consignación
+              tiene una sola talla (no hay modelo): va chica, como la única, y no compite con la banda de la sigla (ADR-0751). */}
+          <div className={unica || e.consignacion ? "etq-tallas etq-unica" : e.tallasDelModelo.length >= 8 ? "etq-tallas etq-muchas" : "etq-tallas"}>
             {unica ? (
               <span className="etq-si">Talla única</span>
             ) : (
@@ -117,7 +130,7 @@ export function EtiquetaPrecio({ etiqueta: e, impreso }: { etiqueta: DatosEtique
           <small className="etq-web">{e.empresa.web}</small>
         </div>
         <div className="etq-qr">
-          <CodigoQR texto={e.codigo} ladoMm={LADO_QR_MM} />
+          {vistaPrevia ? <span className="etq-qr-previo" aria-hidden /> : <CodigoQR texto={e.codigo} ladoMm={LADO_QR_MM} />}
         </div>
       </footer>
     </article>

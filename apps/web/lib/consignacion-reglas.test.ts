@@ -5,6 +5,9 @@ import {
   cambiarCantidad,
   claveDeLaTanda,
   desdeCuando,
+  etiquetaDeConsignada,
+  etiquetaEnVivo,
+  textoDeEnviadas,
   etiquetasDeLaTanda,
   fraseDelErrorAlEtiquetar,
   frenoDeLaTanda,
@@ -95,10 +98,14 @@ describe("frenoDeLaTanda: los límites de la base, antes del viaje", () => {
 });
 
 describe("textos", () => {
-  it("el botón dice cuántas guarda", () => {
-    expect(textoGuardar(0)).toBe("Guardar las etiquetas");
-    expect(textoGuardar(1)).toBe("Guardar 1 etiqueta");
-    expect(textoGuardar(7)).toBe("Guardar 7 etiquetas");
+  it("el botón dice cuántas guarda e imprime", () => {
+    expect(textoGuardar(0)).toBe("Guardar e imprimir");
+    expect(textoGuardar(1)).toBe("Guardar e imprimir 1 etiqueta");
+    expect(textoGuardar(7)).toBe("Guardar e imprimir 7 etiquetas");
+  });
+  it("lo que fue a la impresora, en singular y en plural", () => {
+    expect(textoDeEnviadas(1, "BHKM")).toBe("La etiqueta de BHKM fue a la impresora.");
+    expect(textoDeEnviadas(7, "BHKM")).toBe("7 etiquetas de BHKM fueron a la impresora.");
   });
   it("el aviso dice el rango de códigos, ordenados por su número", () => {
     expect(avisoDeGuardado(["BHKM-0003", "BHKM-0001", "BHKM-0002"], "BHKM")).toBe("3 etiquetas de BHKM guardadas: BHKM-0001 a BHKM-0003.");
@@ -130,4 +137,46 @@ describe("desdeCuando: desde cuándo está en tienda, en hora de Lima", () => {
   it("hace unos días", () => expect(desdeCuando("2026-12-16T15:00:00Z", hoy)).toBe("Hace 5 días"));
   it("pasado un mes, su fecha", () => expect(desdeCuando("2026-11-12T15:00:00Z", hoy)).toBe("12/11"));
   it("sin fecha que se lea, una raya", () => expect(desdeCuando("", hoy)).toBe("—"));
+});
+
+describe("el papel de una prenda en consignación", () => {
+  const prenda = {
+    id: "p1",
+    codigo: "BHKM-0042",
+    numero: 42,
+    sigla: "BHKM",
+    categoriaId: "c",
+    categoria: "Camisas y Blusas",
+    categoriaPrefijo: "CMS",
+    categoriaFamilia: "ropa",
+    tallaId: "t",
+    talla: "M",
+    colorCodigo: "NEG",
+    color: "Negro",
+    colorHex: "#2D2C2F",
+    precio: 59.9,
+    estado: "en_tienda",
+    etiquetadaEn: "2026-12-21T15:00:00Z",
+    tandaId: "x",
+  };
+  it("lleva la sigla del dueño arriba, su código en el QR, su talla sola y su precio, sin campaña ni insignias", () => {
+    const e = etiquetaDeConsignada(prenda);
+    expect(e.consignacion).toEqual({ sigla: "BHKM" });
+    expect(e.empresa.conLogo).toBe(false);
+    expect(e.codigo).toBe("BHKM-0042");
+    expect(e.prenda).toBe("Camisas y Blusas");
+    expect(e.tallasDelModelo).toEqual(["M"]);
+    expect(e.precio).toBe(59.9);
+    expect(e.campana).toBeNull();
+    expect(e.iconos).toEqual([]);
+    expect(e.cantidad).toBe(1);
+  });
+  it("la vista previa dice lo elegido y deja el código para cuando se guarde", () => {
+    const e = etiquetaEnVivo({ sigla: "BHKM", categoria: null, talla: null, color: null, colorHex: null, precio: null });
+    expect(e.codigo).toBe("Al guardar");
+    expect(e.prenda).toBe("Categoría");
+    expect(e.tallasDelModelo).toEqual([]);
+    expect(e.precio).toBe(0);
+    expect(etiquetaEnVivo({ sigla: "BHKM", categoria: "Polos", talla: "S", color: "Blanco", colorHex: "#fff", precio: 39.9 }).prenda).toBe("Polos");
+  });
 });

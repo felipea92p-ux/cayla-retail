@@ -107,3 +107,9 @@ Ninguna: la pantalla no choca con una regla del repo.
   que nadie escribió.
 - **El precio lleva el título del bloque** (`CampoGuiado`), como los demás campos; la etiqueta del `<CampoMonto>` queda solo para el lector.
 - **La cápsula del color en la lista del combo** necesita `inline-block`: en línea no tenía ancho y no se veía (medido en el navegador).
+- **La talla sola va chica** (`etq-tallas etq-unica`, como «Talla única»): a todo el ancho era una segunda banda negra que competía con la
+  de la sigla (medido en la vista previa, 2026-12-22).
+- **La vista previa no inventa un código:** el pie dice «Al guardar» y el lugar del QR es un recuadro punteado (`etq-qr-previo`, con el
+  color del papel: sin negro escrito a mano). El código lo pone la base.
+- **«En tienda» sin la columna de la fecha:** «Hoy», «Ayer» o «Hace 5 días» va con la talla y el color (`<LineaDeDatos>`, ícono del reloj).
+  Con su columna, a 1024 px el nombre de la prenda se cortaba en «Camis…».

@@ -940,6 +940,28 @@ body {
     font-weight: 500;
     letter-spacing: 0.42em;
   }
+  /* Prendas en consignación (ADR-0751): la sigla del dueño en una banda negra de borde a borde, para que la colaboradora vea a un metro
+     que la prenda no es de CAYLA (el colibrí) ni de CLAURE (su nombre en tinta). Negro pleno: la térmica no tiene gris. */
+  .etq-cab-sigla {
+    justify-content: center;
+    margin: -3mm -3mm 0;
+    padding: 1.2mm 0;
+    background: #000; /* tema-fijo: papel térmico, solo negro y blanco (ADR-0180) */
+    color: #fff; /* tema-fijo: papel térmico, solo negro y blanco (ADR-0180) */
+  }
+  .etq-cab-sigla b {
+    font-size: 4.4mm;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    margin-right: -0.3em; /* el espacio de la última letra, para que la sigla quede al centro */
+  }
+  /* La vista previa mientras se arma (Prendas en consignación): el código todavía no existe, así que el lugar del QR es un recuadro. */
+  .etq-qr-previo {
+    display: block;
+    width: 19mm;
+    height: 19mm;
+    border: 0.25mm dashed currentColor;
+  }
   .etq-rot {
     margin: 1.5mm 0 0.5mm;
     font-size: 1.9mm;

@@ -10,6 +10,7 @@
 //   NO HACE: no habla con la base ni dibuja; los textos de la guía de foco viven en `consignacion-guia.ts`.
 import { esRespuestaIncierta, traducirError, type ErrorEscritura } from "./error-escritura";
 import { diaLima, diaMes, diasEntreFechas } from "./fechas-lima";
+import { WEB_DE_LA_ETIQUETA, type EtiquetaPrecio as DatosEtiqueta } from "./etiqueta-precio-reglas";
 
 /** Los límites de la base (`etiquetar_prendas_consignadas`): la pantalla los dice antes de gastar el viaje. */
 export const MAX_POR_LINEA = 200;
@@ -136,10 +137,73 @@ export function claveDeLaTanda(tanda: readonly LineaTanda[]): string {
   return tanda.map((l) => `${l.clave}×${l.cantidad}`).join(";");
 }
 
-/** «Guardar 7 etiquetas»: el botón dice lo que va a pasar. */
+/** «Guardar e imprimir 7 etiquetas»: el botón dice lo que va a pasar. */
 export function textoGuardar(etiquetas: number): string {
-  if (etiquetas <= 0) return "Guardar las etiquetas";
-  return etiquetas === 1 ? "Guardar 1 etiqueta" : `Guardar ${etiquetas} etiquetas`;
+  if (etiquetas <= 0) return "Guardar e imprimir";
+  return etiquetas === 1 ? "Guardar e imprimir 1 etiqueta" : `Guardar e imprimir ${etiquetas} etiquetas`;
+}
+
+/** Lo que dice el aviso cuando las etiquetas salieron por el diálogo de Chrome (no se sabe si se imprimieron). */
+export function textoDeEnviadas(cuantas: number, sigla: string): string {
+  return cuantas === 1 ? `La etiqueta de ${sigla} fue a la impresora.` : `${cuantas} etiquetas de ${sigla} fueron a la impresora.`;
+}
+
+/** El papel de una prenda guardada: la misma hoja que las de CAYLA (ADR-0180), con la sigla del dueño arriba y su talla sola. */
+export function etiquetaDeConsignada(p: PrendaConsignada): DatosEtiqueta {
+  return {
+    varianteId: p.id,
+    codigo: p.codigo,
+    prenda: p.categoria,
+    color: p.color || null,
+    colorMuestra: p.colorHex,
+    talla: p.talla || null,
+    marca: null,
+    empresa: { nombre: p.sigla, conLogo: false, web: WEB_DE_LA_ETIQUETA },
+    consignacion: { sigla: p.sigla },
+    tallasDelModelo: p.talla ? [p.talla] : [],
+    precio: p.precio,
+    campana: null,
+    iconos: [],
+    iconosSinDescuento: [],
+    cantidad: 1,
+  };
+}
+
+/** Lo que el papel diría de la prenda que se está armando (la vista previa). El código lo pone la base al guardar. */
+export function etiquetaEnVivo({
+  sigla,
+  categoria,
+  talla,
+  color,
+  colorHex,
+  precio,
+}: {
+  sigla: string;
+  categoria: string | null;
+  talla: string | null;
+  color: string | null;
+  colorHex: string | null;
+  precio: number | null;
+}): DatosEtiqueta {
+  return etiquetaDeConsignada({
+    id: "en-vivo",
+    codigo: "Al guardar",
+    numero: 0,
+    sigla,
+    categoriaId: "",
+    categoria: categoria ?? "Categoría",
+    categoriaPrefijo: null,
+    categoriaFamilia: null,
+    tallaId: "",
+    talla: talla ?? "",
+    colorCodigo: "",
+    color: color ?? "",
+    colorHex,
+    precio: precio ?? 0,
+    estado: "en_tienda",
+    etiquetadaEn: "",
+    tandaId: "",
+  });
 }
 
 /** Ordena los códigos por su número (BHKM-0009 antes que BHKM-0010). */

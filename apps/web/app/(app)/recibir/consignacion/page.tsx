@@ -3,11 +3,11 @@ import { requirePersonaActualV2 } from "@/lib/persona-actual";
 import { getConsignantes, getPrendasConsignadas } from "@/lib/consignacion";
 import { armarListasPrendaLibre, leerListasPrendaLibre } from "@/lib/prenda-sin-registrar-listas";
 import { hoyLima } from "@/lib/fechas-lima";
+import { fechaEtiqueta } from "@/lib/etiqueta-precio-reglas";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { Volver } from "@/components/ui/Volver";
 import { Vacio } from "@/components/ui/Vacio";
-import { EtiquetarPrendas } from "@/components/consignacion/EtiquetarPrendas";
-import { PrendasEnTienda } from "@/components/consignacion/PrendasEnTienda";
+import { PantallaConsignacion } from "@/components/consignacion/PantallaConsignacion";
 
 // Prendas en consignación (ADR-0751, paso 1): las prendas que un dueño (hoy BHKM) deja para vender, etiquetadas sin pasar por el catálogo.
 // Vive dentro de Recibir mercadería y hereda su puerta (`recibir/layout.tsx`, `exigirModulo("recibir")`): no es un módulo del menú
@@ -31,6 +31,7 @@ export default async function ConsignacionPage() {
     );
   }
 
+  const hoy = hoyLima();
   const [consignantes, listasLeidas, enTienda] = await Promise.all([getConsignantes(), leerListasPrendaLibre(), getPrendasConsignadas(persona.ubicacionId)]);
   const consignante = consignantes?.[0] ?? null;
 
@@ -55,14 +56,15 @@ export default async function ConsignacionPage() {
         volver={volver}
         subtitulo={`Prendas que ${consignante.nombre} deja para vender. Cada una lleva su código ${consignante.sigla}: no entran al catálogo ni al stock de CAYLA.`}
       />
-      <EtiquetarPrendas
+      <PantallaConsignacion
         ubicacionId={persona.ubicacionId}
         sede={persona.ubicacionEtiqueta}
         consignante={consignante}
         listas={armarListasPrendaLibre(listasLeidas, [])}
         enTienda={enTienda}
+        hoy={hoy}
+        impreso={fechaEtiqueta(hoy)}
       />
-      <PrendasEnTienda prendas={enTienda} hoy={hoyLima()} sigla={consignante.sigla} />
     </div>
   );
 }
