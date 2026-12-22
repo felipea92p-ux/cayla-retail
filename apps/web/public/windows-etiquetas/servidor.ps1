@@ -39,6 +39,12 @@ $PREFIJO = '<!doctype html><html><head>'
 $CSP = '<meta http-equiv="Content-Security-Policy" content="script-src ''none''; object-src ''none''">'
 $MAX_BYTES = 2097152
 $PPP = 300
+# La etiqueta de precio: el ancho del rollo DK-22205 por el largo de cada corte, en mm (ADR-0180). Lo que no mide esto
+# (en cualquiera de los dos sentidos, con 2 mm de holgura) no se manda a la Brother: saldria en otro papel y la Brother lo
+# rechaza, o gastaria rollo en blanco.
+$ETIQUETA_ANCHO_MM = 62.0
+$ETIQUETA_ALTO_MM = 40.1
+$HOLGURA_MM = 2.0
 $ESPERA_PDF_S = 40
 $LOG_MAX = 1048576
 $ORIGENES = @('https://cayla-retail.vercel.app', 'https://retail.cayla.pe', 'http://localhost:3000', 'http://localhost:3010', 'http://127.0.0.1:3000')
@@ -190,10 +196,62 @@ function Buscar-ColaAhora {
         }
         return $null
     }
+    # Puede haber mas de una cola de la misma Brother (Windows crea "Brother QL-1110NWB (Copiar 1)" al reinstalarla), cada
+    # una con su papel por defecto. Gana la que ya tiene el papel de la etiqueta (la calibrada); despues, la que al menos
+    # lo conoce; despues, la de nombre mas corto (la original, sin "(Copiar 1)"). En Tienda TRU (2026-12-21) se tomo la
+    # copia, con papel de 103 x 164 mm, y la Brother rechazo el trabajo.
+    $mejor = $null
+    $mejorPuntos = -1
     foreach ($n in $instaladas) {
-        if ($n -like '*Brother QL*') { return $n }
+        if ($n -notlike '*Brother QL*') { continue }
+        $puntos = Puntos-DeLaCola $n
+        if ($puntos -gt $mejorPuntos -or ($puntos -eq $mejorPuntos -and $n.Length -lt $mejor.Length)) {
+            $mejor = $n
+            $mejorPuntos = $puntos
+        }
     }
-    return $null
+    return $mejor
+}
+
+# Este papel mide lo de la etiqueta, en cualquiera de los dos sentidos? Ancho y alto en mm.
+function Calza-ConLaEtiqueta([double]$anchoMm, [double]$altoMm) {
+    $derecho = ([Math]::Abs($anchoMm - $ETIQUETA_ANCHO_MM) -le $HOLGURA_MM) -and ([Math]::Abs($altoMm - $ETIQUETA_ALTO_MM) -le $HOLGURA_MM)
+    $girado = ([Math]::Abs($anchoMm - $ETIQUETA_ALTO_MM) -le $HOLGURA_MM) -and ([Math]::Abs($altoMm - $ETIQUETA_ANCHO_MM) -le $HOLGURA_MM)
+    return ($derecho -or $girado)
+}
+
+function Calza-ElPapel($papel) {
+    return (Calza-ConLaEtiqueta ($papel.Width * 0.254) ($papel.Height * 0.254))
+}
+
+# 2: su papel por defecto es el de la etiqueta. 1: conoce un papel de esa medida. 0: ninguno de los dos.
+function Puntos-DeLaCola([string]$cola) {
+    try {
+        Add-Type -AssemblyName System.Drawing
+        $ajustes = New-Object System.Drawing.Printing.PrinterSettings
+        $ajustes.PrinterName = $cola
+        if (-not $ajustes.IsValid) { return 0 }
+        if (Calza-ElPapel $ajustes.DefaultPageSettings.PaperSize) { return 2 }
+        foreach ($papel in $ajustes.PaperSizes) {
+            if (Calza-ElPapel $papel) { return 1 }
+        }
+    } catch {
+        Escribir-Log ('no pude leer el papel de ' + $cola + ': ' + (Mensaje-De $_))
+    }
+    return 0
+}
+
+# El papel de la cola para la etiqueta: el de por defecto si ya calza (es el calibrado); si no, el primero que calce, con
+# el mismo sentido primero. $null si la cola no conoce ninguno.
+function Papel-ParaLaEtiqueta($ajustesDeLaCola, $papelPorDefecto) {
+    if (Calza-ElPapel $papelPorDefecto) { return $papelPorDefecto }
+    $otroSentido = $null
+    foreach ($papel in $ajustesDeLaCola.PaperSizes) {
+        if (-not (Calza-ElPapel $papel)) { continue }
+        if ($papel.Width -gt $papel.Height) { return $papel }
+        if (-not $otroSentido) { $otroSentido = $papel }
+    }
+    return $otroSentido
 }
 
 function Impresora-Lista {
@@ -433,7 +491,8 @@ $script:alDibujarPagina = {
     $e.HasMorePages = ($t.Indice -lt $t.Paginas.Count)
 }
 
-# UN trabajo de N paginas en la cola, con el papel por defecto de la cola (el calibrado). Devuelve el papel que uso.
+# UN trabajo de N paginas en la cola, con el papel de la cola que mide lo de la etiqueta (el calibrado, si es el de por
+# defecto). Devuelve el papel que uso.
 function Mandar-ALaCola([string]$cola, $paginas) {
     Add-Type -AssemblyName System.Drawing
     $documento = New-Object System.Drawing.Printing.PrintDocument
@@ -444,7 +503,12 @@ function Mandar-ALaCola([string]$cola, $paginas) {
         $documento.PrintController = New-Object System.Drawing.Printing.StandardPrintController
         $documento.OriginAtMargins = $false
         $ajustes = $documento.DefaultPageSettings
-        $papel = $ajustes.PaperSize
+        $porDefecto = $ajustes.PaperSize
+        $papel = Papel-ParaLaEtiqueta $documento.PrinterSettings $porDefecto
+        if (-not $papel) {
+            throw ('la cola ' + $cola + ' no tiene el papel de 62 x 40,1 mm (su papel es "' + $porDefecto.PaperName + '"): elige ese papel en sus Preferencias de impresion')
+        }
+        $ajustes.PaperSize = $papel
         # La hoja del PDF manda la orientacion: si la etiqueta es apaisada (62 x 40,1) y el driver describe su papel al
         # reves (40,1 x 62), se pide horizontal y Windows la gira; asi siempre llena el papel.
         $primera = $paginas[0]
@@ -452,6 +516,7 @@ function Mandar-ALaCola([string]$cola, $paginas) {
         $papelApaisado = ($papel.Width -gt $papel.Height)
         $ajustes.Landscape = ($etiquetaApaisada -ne $papelApaisado)
         $descripcion = 'papel "' + $papel.PaperName + '" ' + (Mm $papel.Width) + ' x ' + (Mm $papel.Height) + ' mm' +
+            ' (por defecto "' + $porDefecto.PaperName + '")' +
             ', horizontal=' + $ajustes.Landscape + ', etiqueta ' + ('{0:0.0}' -f $primera.AnchoMm).Replace(',', '.') + ' x ' +
             ('{0:0.0}' -f $primera.AltoMm).Replace(',', '.') + ' mm'
         $script:trabajo = @{ Paginas = $paginas; Indice = 0; Detalle = '' }
@@ -507,6 +572,23 @@ function Limpiar-Temporales {
     }
 }
 
+# Cada pagina del PDF tiene que medir lo de la etiqueta. Una hoja de otro tamano (una pagina carta en blanco porque la hoja
+# llego escondida, como el 2026-12-21 en Tienda TRU) no se imprime: se dice. Lee el MediaBox de cada pagina (puntos de 1/72 in).
+function Exigir-TamanoDeEtiqueta([string]$pdf) {
+    $texto = $LATIN1.GetString([System.IO.File]::ReadAllBytes($pdf))
+    $cajas = [regex]::Matches($texto, '/MediaBox\s*\[\s*([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)\s*\]')
+    if ($cajas.Count -eq 0) { throw 'Chrome no pudo preparar las etiquetas' }
+    foreach ($caja in $cajas) {
+        $c = [System.Globalization.CultureInfo]::InvariantCulture
+        $anchoMm = ([double]::Parse($caja.Groups[3].Value, $c) - [double]::Parse($caja.Groups[1].Value, $c)) / 72.0 * 25.4
+        $altoMm = ([double]::Parse($caja.Groups[4].Value, $c) - [double]::Parse($caja.Groups[2].Value, $c)) / 72.0 * 25.4
+        if (-not (Calza-ConLaEtiqueta $anchoMm $altoMm)) {
+            throw ('la hoja llego de ' + ('{0:0.0}' -f $anchoMm).Replace(',', '.') + ' x ' + ('{0:0.0}' -f $altoMm).Replace(',', '.') +
+                ' mm y no de 62 x 40,1: no se imprimio nada')
+        }
+    }
+}
+
 # Devuelve lo que paso, en una linea para el log; si falla, lanza el motivo que vera la pantalla.
 function Imprimir-Documento([byte[]]$cuerpo, [string]$chrome, [string]$cola) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('cayla-etq-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
@@ -518,6 +600,7 @@ function Imprimir-Documento([byte[]]$cuerpo, [string]$chrome, [string]$cola) {
         $reloj = [System.Diagnostics.Stopwatch]::StartNew()
         Pasar-APdf $chrome $html $pdf (Join-Path $tmp 'perfil')
         $resumen = 'PDF de ' + (New-Object System.IO.FileInfo $pdf).Length + ' bytes en ' + $reloj.ElapsedMilliseconds + ' ms'
+        Exigir-TamanoDeEtiqueta $pdf
 
         if ($SALIDA) {
             # La impresora falsa: el PDF (y en Windows cada pagina dibujada) a la carpeta de salida.

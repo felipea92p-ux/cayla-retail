@@ -285,6 +285,19 @@ try {
   await rechazo("/imprimir?medida=62x100mm", html(1), 400, "la pantalla pidio algo que el ayudante no conoce");
   ok("una boleta (?tipo=ticket) u otra consulta: 400, este ayudante no imprime boletas");
 
+  // Una hoja que no mide lo de la etiqueta no se imprime (2026-12-21, Tienda TRU: la hoja de la estación llegó escondida y Chrome
+  // sacó una página carta en blanco, que la Brother rechazó). Sin `@page`, Chrome usa carta: 500 y nada en la impresora.
+  const antes = pdfs().length;
+  const sinPagina = html(1).replace(/@page[^{]*\{[^}]*\}/, "");
+  assert.notEqual(sinPagina, html(1), "la hoja de prueba ya no trae @page: arregla esta comprobación");
+  r = await fetch(url("/imprimir"), { method: "POST", headers: { Origin: ERP, "Content-Type": "text/html" }, body: sinPagina });
+  const rechazada = await r.json();
+  assert.equal(r.status, 500, JSON.stringify(rechazada));
+  assert.equal(rechazada.ok, false);
+  assert.match(rechazada.error, /no de 62 x 40,1: no se imprimio nada/);
+  assert.equal(pdfs().length, antes, "una hoja de otro tamaño llegó a la impresora");
+  ok(`una hoja de otro tamaño (carta) no se imprime: 500, «${rechazada.error}»`);
+
   await rechazo("/imprimir", "", 413, "las etiquetas no llegaron completas");
   const gigante = PREFIJO + "<style></style></head><body>" + "x".repeat(2 * 1024 * 1024) + "</body></html>";
   await rechazo("/imprimir", gigante, 413, "las etiquetas no llegaron completas");
