@@ -855,7 +855,7 @@ export const GUIA_CAMBIOS: Guia = {
       ancla: "cambios.medio",
       opcional: true,
       titulo: "Con qué paga la diferencia",
-      texto: "Si la prenda nueva cuesta distinto, toca el medio con el que paga o con el que se le devuelve: son las mismas fichas de la hoja de cobro. En efectivo, la caja tiene que estar abierta. Si cambia varias prendas, se elige una sola vez, al final.",
+      texto: "Si la prenda nueva cuesta distinto, toca con qué paga o con qué se le devuelve, como en la hoja de cobro. ¿Con dos medios? Toca los dos y escribe cuánto va con uno: el otro se queda con el resto. En efectivo, la caja tiene que estar abierta. Si cambia varias prendas, se elige al final.",
     },
     {
       id: "otras-prendas",

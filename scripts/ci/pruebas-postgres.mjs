@@ -323,6 +323,11 @@ export const PRUEBAS = [
   // duplica, una sola boleta de 2 a 10 prendas, la marca de tanda no se pega, y INV-30 mira el conjunto. ROLLBACK.
   "pruebas:registrar-cambio-tanda",
 
+  // La diferencia de un cambio pagada con varios medios (ADR-0753): 'mixto' con sus pagos en `cambio_pagos`, que suman exacto; 40 tandas al azar
+  // cuadran por fila y por medio; el cajón, los cobros, el Diario y el POS ven cada medio; un cambio de un solo medio sale idéntico en la vista; y
+  // ninguna función nueva suma plata de `cambios` por su medio sin pasar por `cambios_por_medio`. ROLLBACK.
+  "pruebas:cambio-varios-medios",
+
   // No se cambia por una prenda sin precio (ADR-0385): un cambio por una prenda en S/ 0 (ni la bolsa de obsequio) se rechaza sin
   // escribir nada; con precio, o con precio de tienda sobre un base 0, sigue funcionando; la migración se puede pegar dos veces. ROLLBACK.
   "pruebas:cambio-sin-precio",

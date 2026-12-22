@@ -202,7 +202,7 @@ export function seLeDebeDeFila(f: FilaClaure): number {
   return redondear(f.monto - (f.comision ?? 0));
 }
 
-const TEXTO_MEDIO: Record<string, string> = { yape: "Yape", plin: "Plin", tarjeta: "Tarjeta", transferencia: "Transferencia", qr: "QR", cambio: "Sin diferencia" };
+const TEXTO_MEDIO: Record<string, string> = { yape: "Yape", plin: "Plin", tarjeta: "Tarjeta", transferencia: "Transferencia", qr: "QR", cambio: "Sin diferencia", mixto: "Varios medios" };
 export function textoMedioClaure(medio: string): string {
   return TEXTO_MEDIO[medio] ?? medio;
 }

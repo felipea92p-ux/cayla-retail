@@ -2,13 +2,16 @@
   "guia": "cambios",
   "ruta": "/cambios",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 62,
+  "total": 63,
   "controles": {
     "components/BuscadorVentas.tsx": [
       "BotonBuscar «(sin nombre)»",
       "button «posventa.escanear»",
       "button «posventa.sin-comprobante»",
       "Desplegable «{todas ? \"todas\" : \"aqui\"}»"
+    ],
+    "components/CambioMedio.tsx": [
+      "EntradaMonto «{`Monto en ${NOMBRE_METODO[p.metodo]}»"
     ],
     "components/CambioReemplazo.tsx": [
       "button «{hay ? `Talla ${t}»",

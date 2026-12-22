@@ -8,6 +8,7 @@ import { parsearComprobante } from "./comprobantes-reglas";
 import { soles } from "./compras-reglas";
 import { sinStockPorApartado, textoSinStock } from "./vender-reglas";
 import { NOMBRE_CORTO, NOMBRE_METODO } from "./recibo-reglas";
+import { mediosDichos, problemaDePagos, textoDeLaCaja, usaEfectivo, type PagoDiferencia } from "./cambio-pagos-reglas";
 //
 // Identidad de una prenda (2026-09-16): el formulario identificaba "la prenda que se
 // vendió" buscando en el catálogo la primera variante con el mismo `sku`. Las prendas
@@ -271,7 +272,8 @@ export function validarCambio(e: {
   nueva: { descripcion: string; stockAqui: number; apartadoAqui: number; otrasSedes: string | null; precio: number } | null;
   sede: string;
   diferencia: number;
-  metodo: MetodoDiferencia;
+  /** Con qué se paga la diferencia, ya puestos para ella (`pagosAlDia`). Vacío: todavía no se eligió. */
+  pagos: readonly PagoDiferencia[];
   cajaAbierta: boolean;
 }): Validacion[] {
   const lista: Validacion[] = [];
@@ -344,12 +346,19 @@ export function validarCambio(e: {
     });
   } else lista.push({ clave: "stock", estado: "ok", titulo: "Stock disponible", detalle: `${e.nueva.stockAqui} en el piso de ${e.sede}.` });
 
+  // Con qué se paga: nada viene marcado, como en Vender (ADR-0753). Se pide recién cuando hay una prenda que se puede entregar: sin ella la
+  // diferencia todavía no es la de verdad.
+  if (e.diferencia !== 0 && e.nueva && e.nueva.stockAqui > 0) {
+    const falta = problemaDePagos(e.pagos, e.diferencia);
+    lista.push(falta ? { clave: "medio", estado: "pendiente", titulo: falta } : { clave: "medio", estado: "ok", titulo: `${e.diferencia > 0 ? "Paga con" : "Se le devuelve por"} ${mediosDichos(e.pagos)}` });
+  }
+
   // `registrar_cambio` rechaza el efectivo sin caja abierta (20260916180000): mejor
   // decirlo acá que dejar que la base lo diga con la clienta esperando.
-  if (e.diferencia !== 0 && e.metodo === "efectivo") {
+  if (e.diferencia !== 0 && usaEfectivo(e.pagos)) {
     lista.push(
       e.cajaAbierta
-        ? { clave: "caja", estado: "ok", titulo: "Caja abierta", detalle: e.diferencia > 0 ? "La diferencia entra al cajón." : "La diferencia sale del cajón." }
+        ? { clave: "caja", estado: "ok", titulo: "Caja abierta", detalle: `${e.pagos.length > 1 ? "La parte en efectivo" : "La diferencia"} ${e.diferencia > 0 ? "entra al" : "sale del"} cajón.` }
         : { clave: "caja", estado: "alerta", titulo: "La caja está cerrada", detalle: "Ábrela en Caja, o cobra la diferencia con otro método." }
     );
   }
@@ -389,7 +398,7 @@ export function impactoCambio(e: {
   devueltas?: readonly { prenda: string; cantidad: number; condicion: CondicionCambio }[];
   condicion: CondicionCambio;
   diferencia: number;
-  metodo: MetodoDiferencia;
+  pagos: readonly PagoDiferencia[];
   sede: string;
   /** Los comprobantes que emite un cambio con diferencia (ADR-0671, `textoDelImpacto`). Sin él, el cambio no promete ningún papel: así
    *  sigue mientras la base no los emite (la sonda `fn_cambio_emite_comprobantes`). */
@@ -397,10 +406,6 @@ export function impactoCambio(e: {
   /** Lo que pasa en UN turno de una tanda (ADR-0747): la diferencia de esa prenda no se cobra sola, se cobra al final con las demás. */
   porTurno?: boolean;
 }): ImpactoOperacion {
-  // En medio de una frase: "con tarjeta", pero "con Yape" — las marcas no se achican.
-  const etiqueta = METODOS_DIFERENCIA.find((m) => m.valor === e.metodo)?.etiqueta ?? e.metodo;
-  const metodo = e.metodo === "yape" || e.metodo === "plin" || e.metodo === "qr" ? etiqueta : etiqueta.toLowerCase();
-  const enEfectivo = e.metodo === "efectivo";
   const caja = e.porTurno
     ? {
         titulo: e.diferencia === 0 ? "Sin diferencia de precio" : e.diferencia > 0 ? `+ ${soles(e.diferencia)} de esta prenda` : `− ${soles(-e.diferencia)} a favor del cliente`,
@@ -409,14 +414,8 @@ export function impactoCambio(e: {
     : e.diferencia === 0
       ? { titulo: "Sin diferencia de precio", detalle: "La caja no se mueve." }
       : e.diferencia > 0
-        ? {
-            titulo: `+ ${soles(e.diferencia)} por cobrar`,
-            detalle: enEfectivo ? "En efectivo: entra al cajón y se suma al cierre de caja." : `Con ${metodo}: no pasa por el cajón.`,
-          }
-        : {
-            titulo: `− ${soles(-e.diferencia)} a devolver`,
-            detalle: enEfectivo ? "En efectivo: sale del cajón y se resta al cierre de caja." : `Por ${metodo}: no pasa por el cajón.`,
-          };
+        ? { titulo: `+ ${soles(e.diferencia)} por cobrar`, detalle: textoDeLaCaja(e.pagos, e.diferencia) }
+        : { titulo: `− ${soles(-e.diferencia)} a devolver`, detalle: textoDeLaCaja(e.pagos, e.diferencia) };
   return {
     inventario: [
       ...(e.devueltas && e.devueltas.length > 0 ? e.devueltas : [{ prenda: e.devuelta, cantidad: e.cantidad, condicion: e.condicion }]).map((x) => ({

@@ -565,5 +565,5 @@ function FilaEvento({ evento: e }: { evento: EventoCaja }) {
   if (e.tipo === "devolucion") {
     return <Fila hora={e.hora ? hora(e.hora) : "—"} tono="menos" texto="Devolución" sub={`reembolso ${e.metodo ?? "—"}`} monto={`-${money(e.monto)}`} />;
   }
-  return <Fila hora={hora(e.hora)} tono="neutro" texto="Cambio" sub={`diferencia ${e.metodo ?? "—"}`} monto={`${e.diferencia >= 0 ? "+" : ""}${money(e.diferencia)}`} />;
+  return <Fila hora={hora(e.hora)} tono="neutro" texto="Cambio" sub={e.metodo ? `diferencia ${e.metodo}` : "sin diferencia"} monto={`${e.diferencia >= 0 ? "+" : ""}${money(e.diferencia)}`} />;
 }

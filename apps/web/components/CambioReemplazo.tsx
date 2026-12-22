@@ -122,6 +122,7 @@ export function CambioReemplazo({
   onEscanear,
   lectura,
   aceptaQr,
+  aceptaVarios,
   totales,
   extrasR,
   opcionesOtraPrenda,
@@ -154,6 +155,8 @@ export function CambioReemplazo({
   lectura: { tono: TonoAvisoLinea; texto: string } | null;
   /** La base ya acepta el QR como medio de la diferencia (`fn_acepta_qr_en_cambios`): sin eso, no se ofrece. */
   aceptaQr: boolean;
+  /** La base ya guarda varios medios en un cambio (`fn_cambio_acepta_varios_medios`, ADR-0753). */
+  aceptaVarios: boolean;
   /** Lo que se lleva en total y lo que cuesta (`totalesDelCambio`): la diferencia que se cobra es esta, no la de una sola prenda. */
   totales: TotalesDelCambio;
   /** Lo derivado de cada prenda EXTRA, en el mismo orden que `seleccion.extras`. */
@@ -278,7 +281,7 @@ export function CambioReemplazo({
           />
 
           {!ocultarMetodo && r.varianteNueva && !r.sinStockAqui && totales.diferencia !== 0 && (
-            <MedioDeLaDiferencia diferencia={totales.diferencia} valor={s.metodo} onValor={(metodo) => onCambio({ metodo })} aceptaQr={aceptaQr} refMedio={refMetodo} />
+            <MedioDeLaDiferencia diferencia={totales.diferencia} pagos={s.pagos} onPagos={(pagos) => onCambio({ pagos })} aceptaQr={aceptaQr} aceptaVarios={aceptaVarios} refMedio={refMetodo} />
           )}
         </div>
 

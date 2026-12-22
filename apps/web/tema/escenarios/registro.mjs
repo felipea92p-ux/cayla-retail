@@ -883,7 +883,7 @@ ESCENARIOS.push(
     ruta: "/cambios",
     cuentas: POSVENTA,
     abre: "[data-guia='cambios.medio']",
-    nombre: "Cambios · paso 3 con diferencia: con qué la paga (una ficha elegida)",
+    nombre: "Cambios · paso 3 con diferencia: con qué la paga, partida entre dos medios (ADR-0753)",
     preparar: secuencia(
       iniciarCambio,
       opcional(continuar),
@@ -895,7 +895,8 @@ ESCENARIOS.push(
       },
       opcional(clicRol("button", /^Talla [^,]+, \d+ en piso/i)),
       opcional(clicRol("button", /^Color [^,]+$/i)),
-      clicRol("radio", /Yape/i),
+      clicRol("button", /^Efectivo$/i),
+      clicRol("button", /Yape/i),
     ),
   },
   {

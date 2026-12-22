@@ -278,7 +278,7 @@ describe("validarCambio / primerBloqueo", () => {
     nueva: { descripcion: "L / Negro", stockAqui: 3, apartadoAqui: 0, otrasSedes: null, precio: 79.9 },
     sede: "Tienda Lima",
     diferencia: 0,
-    metodo: "efectivo" as const,
+    pagos: [{ metodo: "efectivo" as const, monto: 0 }],
     cajaAbierta: false,
   };
 
@@ -349,7 +349,24 @@ describe("validarCambio / primerBloqueo", () => {
     expect(primerBloqueo(validarCambio(conDiferencia))).toMatchObject({ clave: "caja", estado: "alerta" });
     expect(primerBloqueo(validarCambio({ ...conDiferencia, cajaAbierta: true }))).toBeNull();
     // Por Yape no pasa por el cajón: la caja ni se menciona.
-    expect(validarCambio({ ...conDiferencia, metodo: "yape" }).some((v) => v.clave === "caja")).toBe(false);
+    expect(validarCambio({ ...conDiferencia, pagos: [{ metodo: "yape", monto: conDiferencia.diferencia }] }).some((v) => v.clave === "caja")).toBe(false);
+  });
+
+  it("con diferencia pide con qué se paga: nada viene marcado, y se pide recién con una prenda que se puede entregar (ADR-0753)", () => {
+    const conDiferencia = { ...listo, diferencia: 40, cajaAbierta: true };
+    expect(primerBloqueo(validarCambio({ ...conDiferencia, pagos: [] }))).toMatchObject({ clave: "medio", titulo: "Falta elegir con qué paga" });
+    expect(primerBloqueo(validarCambio({ ...conDiferencia, diferencia: -40, pagos: [] }))).toMatchObject({ clave: "medio", titulo: "Falta elegir cómo se le devuelve" });
+    expect(primerBloqueo(validarCambio({ ...conDiferencia, pagos: [{ metodo: "efectivo", monto: 30 }, { metodo: "yape", monto: 5 }] }))?.titulo).toBe("Faltan S/ 5.00 por repartir".replace("S/ ", "S/\u00a0"));
+    const listos = validarCambio({ ...conDiferencia, pagos: [{ metodo: "efectivo", monto: 30 }, { metodo: "yape", monto: 10 }] });
+    expect(primerBloqueo(listos)).toBeNull();
+    expect(listos.find((v) => v.clave === "medio")?.titulo).toBe("Paga con efectivo y Yape");
+    // Sin stock no se pide el medio: la diferencia todavía no es la de verdad.
+    expect(validarCambio({ ...conDiferencia, pagos: [], nueva: { ...listo.nueva, stockAqui: 0 } }).some((v) => v.clave === "medio")).toBe(false);
+  });
+
+  it("partida con efectivo y la caja cerrada también frena", () => {
+    const partida = { ...listo, diferencia: 40, pagos: [{ metodo: "yape" as const, monto: 30 }, { metodo: "efectivo" as const, monto: 10 }] };
+    expect(primerBloqueo(validarCambio(partida))).toMatchObject({ clave: "caja", estado: "alerta" });
   });
 });
 
@@ -360,7 +377,7 @@ describe("impactoCambio", () => {
     cantidad: 1,
     condicion: "vendible" as const,
     diferencia: 0,
-    metodo: "efectivo" as const,
+    pagos: [{ metodo: "efectivo" as const, monto: 0 }],
     sede: "Tienda Lima",
   };
 
@@ -388,14 +405,14 @@ describe("impactoCambio", () => {
       titulo: "+ S/\u00a040.00 por cobrar",
       detalle: "En efectivo: entra al cajón y se suma al cierre de caja.",
     });
-    expect(impactoCambio({ ...base, diferencia: -20, metodo: "yape" }).caja).toEqual({
+    expect(impactoCambio({ ...base, diferencia: -20, pagos: [{ metodo: "yape", monto: 20 }] }).caja).toEqual({
       titulo: "− S/\u00a020.00 a devolver",
       detalle: "Por Yape: no pasa por el cajón.",
     });
   });
 
   it("caja: la diferencia cobrada con QR no pasa por el cajón y el QR no se escribe en minúsculas", () => {
-    expect(impactoCambio({ ...base, diferencia: 25.9, metodo: "qr" }).caja).toEqual({
+    expect(impactoCambio({ ...base, diferencia: 25.9, pagos: [{ metodo: "qr", monto: 25.9 }] }).caja).toEqual({
       titulo: "+ S/ 25.90 por cobrar",
       detalle: "Con QR: no pasa por el cajón.",
     });
@@ -502,7 +519,7 @@ describe("textoDeCambioHecho — lo que dice una línea ya cambiada (ADR-0747)",
 });
 
 describe("impactoCambio — una prenda de una tanda sin reemplazo (ADR-0747)", () => {
-  const base = { devuelta: "Falda · Negro · Talla M", entregada: "", cantidad: 1, condicion: "vendible" as const, metodo: "efectivo" as const, sede: "Lima" };
+  const base = { devuelta: "Falda · Negro · Talla M", entregada: "", cantidad: 1, condicion: "vendible" as const, pagos: [{ metodo: "efectivo" as const, monto: 10 }], sede: "Lima" };
 
   it("sin prendas que salen, solo vuelve la que se devolvió", () => {
     const i = impactoCambio({ ...base, entregadas: [], diferencia: -74.9 });
