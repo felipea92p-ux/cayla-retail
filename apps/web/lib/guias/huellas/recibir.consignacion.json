@@ -1,0 +1,24 @@
+{
+  "guia": "recibir.consignacion",
+  "ruta": "/recibir/consignacion",
+  "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
+  "total": 12,
+  "controles": {
+    "app/(app)/recibir/consignacion/page.tsx": [
+      "Volver «/recibir»"
+    ],
+    "components/consignacion/EtiquetarPrendas.tsx": [
+      "ComboBuscable «{prenda.categoriaId ?? \"\"}»",
+      "button «{grupos.unica.valor}»",
+      "button «{t.valor}»",
+      "button «{t.valor}» #2",
+      "ComboBuscable «{prenda.colorCodigo ?? \"\"}»",
+      "CampoMonto «Precio»",
+      "button «S/&nbsp;»",
+      "Boton «+ Agregar»",
+      "button «{`Quitar ${nombre}»",
+      "ComboResponsable «{responsable}»",
+      "Boton «{responsable.motivo ?? undefined}»"
+    ]
+  }
+}

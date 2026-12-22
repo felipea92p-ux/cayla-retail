@@ -228,6 +228,9 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   // toda línea de la guía, la causa de lo que no cuadró, el costo de lo de fuera de la guía salvo sin aviso, quién cierra). Separar y
   // detallar no son «falta»: son pendientes (decisión 1).
   "/recibir/envio/[id]": { estado: "aplicada", evidencia: ["components/recepcion-envio/FormularioRecepcion.tsx", "components/recepcion-envio/EmpezarARecibir.tsx", "components/recepcion-conteo/ContarEnvio.tsx", "components/recepcion-conteo/CerrarEnvio.tsx"] },
+  // ADR-0751: etiquetar prendas en consignación. Dos guías: «Agregar» pide categoría, talla, color y precio (lo mismo que `prendaLista`);
+  // «Guardar», la tanda y quién etiqueta (lo mismo que la base). Con la tanda vacía, la de guardar se calla y la luz es de la prenda.
+  "/recibir/consignacion": { estado: "aplicada", evidencia: ["components/consignacion/EtiquetarPrendas.tsx"] },
   // ---- rendimiento ----
   "/rendimiento": { estado: "aplicada", evidencia: ["components/rendimiento/FilaAbierta.tsx"] },
   // ---- sin-acceso ----

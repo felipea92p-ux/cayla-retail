@@ -1613,6 +1613,14 @@ export const GUIA_RECIBIR: Guia = {
       texto: "Si la caja es de otra tienda de CAYLA, no se recibe aquí: se cuenta en Traslados. Este aviso te lleva a ella.",
     },
     {
+      // ADR-0751: el botón sale solo en una tienda y si hay un dueño en consignación. Lleva a otra pantalla: se explica, no se toca.
+      id: "consignacion",
+      ancla: "recibir.consignacion",
+      opcional: true,
+      titulo: "Prendas de otro dueño",
+      texto: "Lo que un dueño deja para vender en consignación (hoy BHKM) no se recibe aquí: se etiqueta en su propio botón, sin pasar por el catálogo ni el stock de CAYLA.",
+    },
+    {
       // ADR-0362, fase 4: «Recibir» y «Seguir recibiendo» llevan a otra pantalla y «Llegó esta orden» arma un envío: se explican sin tocarlos.
       id: "envios-oc",
       ancla: "recibir.envios-oc",
@@ -1891,6 +1899,65 @@ export const GUIA_RECIBIR: Guia = {
 const LISTA_DEL_CELULAR: AccionGuia = { tipo: "clic", ancla: "recepcion.lista-abrir", siEsta: true };
 /** El pie del contador: está a la vista mientras se cuenta, en escritorio y en el celular (la lista, en el celular, no). */
 const CONTADOR_A_LA_VISTA = "recepcion.siguiente";
+
+// Prendas en consignación (ADR-0751): las prendas que un dueño deja para vender, etiquetadas sin catálogo. La demo nunca guarda: «Agregar»
+// solo arma la tanda en la pantalla, pero tampoco se toca (no deja una tanda armada a medias); «Guardar» se explica.
+export const GUIA_CONSIGNACION: Guia = {
+  id: "recibir.consignacion",
+  ruta: "/recibir/consignacion",
+  titulo: "Prendas en consignación",
+  resumen: "Etiquetar las prendas que un dueño deja para vender, sin pasar por el catálogo.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Prendas de otro dueño",
+      texto: "Aquí etiquetas las prendas que un dueño deja para vender en la tienda (hoy BHKM). No entran al catálogo ni al stock de CAYLA: cada una lleva su propio código. Es una demo: no se guarda nada.",
+    },
+    {
+      id: "etiquetar",
+      ancla: "consignacion.etiquetar",
+      titulo: "Arma cada prenda",
+      texto: "Elige la categoría, la talla y el color, y escribe el precio. Las tallas salen de la categoría. Debajo del precio tienes los que ya usaste en esa categoría, a un toque.",
+    },
+    {
+      id: "agregar",
+      ancla: "consignacion.agregar",
+      titulo: "Súmala a la tanda",
+      texto: "«Agregar» (o Enter en el precio) la pone en la tanda. La categoría, la talla y el color se quedan para la siguiente; el precio se vacía, para que cada prenda lleve el suyo.",
+    },
+    {
+      id: "tanda",
+      ancla: "consignacion.tanda",
+      titulo: "La tanda",
+      texto: "Cada línea es una prenda y cuántas iguales llevas. Con + y − cambias cuántas; el tacho la quita. Nada se guarda hasta que tocas «Guardar».",
+    },
+    {
+      id: "responsable",
+      ancla: "consignacion.responsable",
+      titulo: "Quién etiqueta",
+      texto: "Elige quién está etiquetando: la tanda queda a su nombre.",
+    },
+    {
+      id: "guardar",
+      ancla: "consignacion.guardar",
+      titulo: "Guardar",
+      texto: "Guarda la tanda de una vez: cada prenda recibe su código (BHKM-0001, BHKM-0002…). Si se corta la conexión, vuelve a tocarlo: no se guarda dos veces.",
+    },
+    {
+      id: "en-tienda",
+      ancla: "consignacion.en-tienda",
+      titulo: "Lo que está en la tienda",
+      texto: "Las prendas del dueño que están en esta tienda, la más nueva primero: su código, qué es, su precio y desde cuándo está.",
+    },
+    {
+      id: "listo",
+      ancla: null,
+      titulo: "Listo",
+      texto: "Para repasarlo: Mi perfil ▸ Demo ▸ Prendas en consignación.",
+    },
+  ],
+};
 
 export const GUIA_RECIBIR_ENVIO: Guia = {
   id: "recibir.envio.id",

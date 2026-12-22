@@ -1,0 +1,370 @@
+#!/usr/bin/env node
+/**
+ * Prendas en consignación, paso 1 (migración `20261222013000_prendas_en_consignacion.sql`, ADR-0751): etiquetar una tanda de prendas de
+ * BHKM sin pasar por el catálogo.
+ *
+ * PROMETE
+ *   · Una tanda guarda una fila por unidad, con el código correlativo del dueño (BHKM-0001…), en tienda, en su sede, firmada por quien
+ *     etiqueta, con su historia; el correlativo del dueño avanza lo que se etiquetó y lo que se guardó es lo que devuelve.
+ *   · El mismo token devuelve la misma tanda (doble toque, reintento) sin mover el correlativo; otro token es otra tanda y sigue la cuenta.
+ *   · Se rechaza lo que no es una tanda (vacía, mal armada, cantidades y precios fuera de rango, más de 500 etiquetas o 100 líneas) y lo que
+ *     no existe (categoría, talla, color, dueño); una talla ajena a su categoría, y en una categoría sin tallas, toda talla que no sea «Única».
+ *   · Permisos: sin sesión, sin operar la sede, sin Recibir mercadería o en el Taller, no se etiqueta; la lectura sin permiso sale vacía.
+ *   · Candados: una prenda no se borra; la historia no se edita ni se borra; la tabla no acepta una vendida sin su línea, un código mal
+ *     escrito ni un precio en cero.
+ *   · DOS TANDAS A LA VEZ (dos sesiones de Postgres de verdad): códigos sin repetir y sin huecos. EL MISMO TOQUE A LA VEZ: una sola tanda,
+ *     y las dos sesiones reciben los mismos códigos.
+ * CONTROL: sin el `for update` del dueño, dos tandas a la vez chocan (una cae por el número repetido): la prueba de «a la vez» muerde.
+ *
+ * CÓMO. Cada caso carga la migración dentro de una transacción que termina en ROLLBACK (la base local la comparten otras sesiones). Los
+ * casos de dos sesiones necesitan ver lo que la otra guardó: aplican la migración (idempotente), usan un dueño de prueba (ZZPRU) y al final
+ * lo borran con la cuenta de administración (los disparadores no dejan borrar una prenda ni su historia, y está bien que no dejen).
+ *
+ * USO: pnpm pruebas:consignacion   (necesita el stack local: `npx supabase start`)
+ */
+
+import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
+const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
+const MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", "20261222013000_prendas_en_consignacion.sql"), "utf8");
+const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
+const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante, fija a Tienda Trujillo, con Recibir
+const SIGLA_PRUEBA = "ZZPRU";
+
+const argumentos = (usuario) => ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", usuario, "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "\t", "-f", "-"];
+const ARGS = argumentos("postgres");
+
+function correr(sql, usuario = "postgres") {
+  try {
+    return { ok: true, salida: execFileSync("docker", argumentos(usuario), { input: sql, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim() };
+  } catch (e) {
+    return { ok: false, error: String(e.stderr ?? e.message) };
+  }
+}
+const psql = (sql) => correr(sql);
+
+/** Abre la transacción con la migración, las sedes, el dueño BHKM, una categoría con dos de sus tallas, una talla ajena y un color. */
+const preparar = `
+begin;
+${MIGRACION}
+set local request.jwt.claim.sub = '${FELIPE}';
+select id as lima from retail.ubicaciones where nombre = 'Tienda Lima' \\gset
+select id as trujillo from retail.ubicaciones where nombre = 'Tienda Trujillo' \\gset
+select id as taller from retail.ubicaciones where tipo = 'taller' order by nombre limit 1 \\gset
+select id as bhkm from retail.consignantes where sigla = 'BHKM' \\gset
+select siguiente_numero as n0 from retail.consignantes where sigla = 'BHKM' \\gset
+select ct.categoria_id as cat, ct.talla_id as t1
+  from retail.categoria_tallas ct
+  join retail.categorias c on c.id = ct.categoria_id and c.activo
+  join retail.tallas t on t.id = ct.talla_id and t.activo and t.estado = 'aprobado'
+ where (select count(*) from retail.categoria_tallas o where o.categoria_id = ct.categoria_id) >= 2
+ order by c.nombre, t.valor limit 1 \\gset
+select ct.talla_id as t2 from retail.categoria_tallas ct join retail.tallas t on t.id = ct.talla_id and t.activo and t.estado = 'aprobado'
+ where ct.categoria_id = :'cat' and ct.talla_id <> :'t1' order by t.valor limit 1 \\gset
+select t.id as ajena from retail.tallas t where t.activo and t.estado = 'aprobado'
+   and not exists (select 1 from retail.categoria_tallas ct where ct.categoria_id = :'cat' and ct.talla_id = t.id) order by t.valor limit 1 \\gset
+select id as unica from retail.tallas where valor = 'Única' \\gset
+select codigo as color from retail.colores where activo order by orden, codigo limit 1 \\gset
+select id as yo from public.personas where auth_user_id = '${FELIPE}' \\gset
+`;
+const caso = (cuerpo) => psql(`${preparar}\n${cuerpo}\nrollback;`);
+
+/** Una línea de la tanda (los valores son expresiones de psql: `:'cat'`, `59.9`…). */
+const linea = ({ cat = ":'cat'", talla = ":'t1'", color = ":'color'", precio = "59.9", cantidad = "1" } = {}) =>
+  `jsonb_build_object('categoria_id', ${cat}, 'talla_id', ${talla}, 'color_codigo', ${color}, 'precio', ${precio}, 'cantidad', ${cantidad})`;
+const tanda = (...lineas) => `jsonb_build_array(${lineas.join(", ")})`;
+const etiquetar = (prendas, token = randomUUID(), sede = ":'lima'", dueno = ":'bhkm'") =>
+  `retail.etiquetar_prendas_consignadas(${sede}, ${dueno}, ${prendas}, '${token}')`;
+/** El código que le toca al número `n0 + k` (como lo arma la base: la sigla y 4 cifras como mínimo). */
+const codigoEsperado = (k) => `'BHKM-' || lpad((:n0 + ${k})::text, greatest(4, length((:n0 + ${k})::text)), '0')`;
+
+let fallas = 0;
+let total = 0;
+function esperar(nombre, ok, detalle) {
+  total++;
+  if (ok) console.log(`✓ ${nombre}`);
+  else {
+    fallas++;
+    console.log(`✗ ${nombre}\n    ${String(detalle ?? "").split("\n").filter(Boolean).slice(0, 8).join("\n    ")}`);
+  }
+}
+const ultima = (r) => (r.ok ? (r.salida.split("\n").filter(Boolean).at(-1) ?? "") : "");
+
+// --- Una tanda ------------------------------------------------------------------------------------------------------------------
+{
+  const token = randomUUID();
+  const r = caso(`
+select ${etiquetar(tanda(linea({ cantidad: "3" }), linea({ talla: ":'t2'", precio: "120", cantidad: "1" })), token)} as dev \\gset
+select concat_ws('|',
+  (select count(*) from retail.prendas_consignadas where tanda_id = '${token}'),
+  (select string_agg(codigo, ',' order by numero) from retail.prendas_consignadas where tanda_id = '${token}')
+    = concat_ws(',', ${codigoEsperado(0)}, ${codigoEsperado(1)}, ${codigoEsperado(2)}, ${codigoEsperado(3)}),
+  (select bool_and(estado = 'en_tienda' and ubicacion_id = :'lima' and etiquetada_por = :'yo') from retail.prendas_consignadas where tanda_id = '${token}'),
+  (select count(*) from retail.prendas_consignadas where tanda_id = '${token}' and talla_id = :'t1' and precio = 59.90),
+  (select count(*) from retail.prendas_consignadas_historia h join retail.prendas_consignadas p on p.id = h.prenda_id
+    where p.tanda_id = '${token}' and h.evento = 'etiquetada' and h.persona_id = :'yo' and (h.detalle ->> 'precio')::numeric = p.precio),
+  (select siguiente_numero from retail.consignantes where id = :'bhkm') = :n0 + 4,
+  jsonb_array_length(:'dev'::jsonb),
+  (select string_agg(e ->> 'codigo', ',' order by (e ->> 'numero')::int) from jsonb_array_elements(:'dev'::jsonb) e)
+    = (select string_agg(codigo, ',' order by numero) from retail.prendas_consignadas where tanda_id = '${token}'),
+  (select bool_and(e ->> 'sigla' = 'BHKM' and e ->> 'categoria' is not null and e ->> 'talla' is not null and e ->> 'color' is not null)
+     from jsonb_array_elements(:'dev'::jsonb) e));`);
+  const [filas, codigos, enTienda, iguales, historia, avanzo, devueltas, mismos, conEtiqueta] = ultima(r).split("|");
+  esperar("una tanda de 3 + 1 guarda 4 prendas, una fila por unidad", r.ok && filas === "4", r.error ?? r.salida);
+  esperar("los códigos siguen el correlativo del dueño, sin huecos (BHKM-n…)", r.ok && codigos === "t", r.error ?? r.salida);
+  esperar("nacen en tienda, en su sede y firmadas por quien etiqueta", r.ok && enTienda === "t", r.error ?? r.salida);
+  esperar("las 3 iguales llevan su talla y su precio (59.90)", r.ok && iguales === "3", r.error ?? r.salida);
+  esperar("cada una deja su «etiquetada» en la historia, con el precio y quién", r.ok && historia === "4", r.error ?? r.salida);
+  esperar("el correlativo del dueño avanza lo que se etiquetó", r.ok && avanzo === "t", r.error ?? r.salida);
+  esperar("devuelve las 4 que guardó, con lo que dice su etiqueta", r.ok && devueltas === "4" && mismos === "t" && conEtiqueta === "t", r.error ?? r.salida);
+}
+
+// --- El mismo toque, otra vez ---------------------------------------------------------------------------------------------------
+{
+  const token = randomUUID();
+  const r = caso(`
+select ${etiquetar(tanda(linea({ cantidad: "2" })), token)} as a \\gset
+select ${etiquetar(tanda(linea({ cantidad: "2" })), token)} as b \\gset
+select ${etiquetar(tanda(linea({ cantidad: "5" }), linea({ precio: "1", cantidad: "1" })), token)} as c \\gset
+select ${etiquetar(tanda(linea({ cantidad: "1" })))} as d \\gset
+select concat_ws('|',
+  (select count(*) from retail.prendas_consignadas where tanda_id = '${token}'),
+  :'a'::jsonb = :'b'::jsonb, :'a'::jsonb = :'c'::jsonb,
+  (select (e ->> 'numero')::int from jsonb_array_elements(:'d'::jsonb) e) = :n0 + 2,
+  (select siguiente_numero from retail.consignantes where id = :'bhkm') = :n0 + 3);`);
+  const [filas, mismaB, mismaC, sigue, avanzo] = ultima(r).split("|");
+  esperar("el mismo token dos veces deja UNA tanda y devuelve lo mismo", r.ok && filas === "2" && mismaB === "t", r.error ?? r.salida);
+  esperar("el reintento devuelve la tanda de antes aunque traiga otra lista", r.ok && mismaC === "t", r.error ?? r.salida);
+  esperar("otro token es otra tanda y sigue la cuenta donde quedó", r.ok && sigue === "t" && avanzo === "t", r.error ?? r.salida);
+}
+
+// --- Lo que no es una tanda ---------------------------------------------------------------------------------------------------
+for (const [nombre, prendas, error] of [
+  ["una tanda vacía", "'[]'::jsonb", /sin_prendas/],
+  ["una tanda que no es una lista", "'{}'::jsonb", /sin_prendas/],
+  ["una línea que no es un objeto", "'[1]'::jsonb", /prenda_invalida/],
+  ["una categoría que no es un id", tanda(linea({ cat: "'blusa'" })), /prenda_invalida/],
+  ["una línea sin color", tanda(`(${linea()}) - 'color_codigo'`), /prenda_incompleta/],
+  ["un precio en cero", tanda(linea({ precio: "0" })), /precio_fuera_de_rango/],
+  ["un precio negativo", tanda(linea({ precio: "-10" })), /precio_fuera_de_rango/],
+  ["un precio con tres decimales", tanda(linea({ precio: "10.555" })), /precio_fuera_de_rango/],
+  ["un precio sobre S/ 99,999.99", tanda(linea({ precio: "100000" })), /precio_fuera_de_rango/],
+  ["un precio escrito como texto", tanda(linea({ precio: "'59.90'" })), /precio_invalido/],
+  ["una cantidad en cero", tanda(linea({ cantidad: "0" })), /cantidad_fuera_de_rango/],
+  ["más de 200 de una prenda", tanda(linea({ cantidad: "201" })), /cantidad_fuera_de_rango/],
+  ["una cantidad con decimales", tanda(linea({ cantidad: "2.5" })), /cantidad_invalida/],
+  ["una cantidad escrita como texto", tanda(linea({ cantidad: "'3'" })), /cantidad_invalida/],
+  ["una categoría que no existe", tanda(linea({ cat: "gen_random_uuid()" })), /categoria_no_existe/],
+  ["una talla que no existe", tanda(linea({ talla: "gen_random_uuid()" })), /talla_no_existe/],
+  ["una talla que no es de la categoría", tanda(linea({ talla: ":'ajena'" })), /talla_ajena/],
+  ["un color que no existe", tanda(linea({ color: "'no-existe'" })), /color_no_existe/],
+  ["más de 500 etiquetas en una tanda", tanda(linea({ cantidad: "200" }), linea({ cantidad: "200" }), linea({ cantidad: "101" })), /demasiadas_etiquetas/],
+  ["más de 100 prendas distintas en una tanda", `(select jsonb_agg(${linea()}) from generate_series(1, 101))`, /demasiadas_lineas/],
+]) {
+  const r = caso(`select ${etiquetar(prendas)};`);
+  esperar(`se rechaza ${nombre}`, !r.ok && error.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`update retail.categorias set activo = false where id = :'cat';\nselect ${etiquetar(tanda(linea()))};`);
+  esperar("se rechaza una categoría desactivada", !r.ok && /categoria_no_existe/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`update retail.colores set activo = false where codigo = :'color';\nselect ${etiquetar(tanda(linea()))};`);
+  esperar("se rechaza un color desactivado", !r.ok && /color_no_existe/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`select ${etiquetar(tanda(linea()), randomUUID(), ":'lima'", "gen_random_uuid()")};`);
+  esperar("se rechaza un dueño que no existe", !r.ok && /dueno_no_existe/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`update retail.consignantes set activo = false where id = :'bhkm';\nselect ${etiquetar(tanda(linea()))};`);
+  esperar("se rechaza un dueño que ya no deja prendas", !r.ok && /dueno_no_existe/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`select retail.etiquetar_prendas_consignadas(:'lima', :'bhkm', ${tanda(linea())}, null);`);
+  esperar("se rechaza una tanda sin su token", !r.ok && /sin_token/.test(r.error), r.error ?? r.salida);
+}
+
+// --- Una categoría sin tallas configuradas: solo «Única» ------------------------------------------------------------------------
+{
+  const r = caso(`
+insert into retail.categorias (nombre, activo) values ('Prueba sin tallas ${randomUUID().slice(0, 8)}', true) returning id as sin \\gset
+select jsonb_array_length(${etiquetar(tanda(linea({ cat: ":'sin'", talla: ":'unica'" })))});`);
+  esperar("una categoría sin tallas configuradas acepta la talla «Única»", r.ok && ultima(r) === "1", r.error ?? r.salida);
+}
+{
+  const r = caso(`
+insert into retail.categorias (nombre, activo) values ('Prueba sin tallas ${randomUUID().slice(0, 8)}', true) returning id as sin \\gset
+select ${etiquetar(tanda(linea({ cat: ":'sin'", talla: ":'t1'" })))};`);
+  esperar("una categoría sin tallas configuradas rechaza otra talla", !r.ok && /talla_ajena/.test(r.error), r.error ?? r.salida);
+}
+
+// --- Permisos -----------------------------------------------------------------------------------------------------------------
+{
+  const r = caso(`set local request.jwt.claim.sub = '';\nselect ${etiquetar(tanda(linea()))};`);
+  esperar("sin sesión no se etiqueta (42501)", !r.ok && /sin_sesion/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`set local request.jwt.claim.sub = '${MICAELA}';\nselect ${etiquetar(tanda(linea()))};`);
+  esperar("quien no opera la sede no etiqueta en ella (Micaela en Lima: 42501)", !r.ok && /sede_ajena/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`set local request.jwt.claim.sub = '${MICAELA}';\nselect jsonb_array_length(${etiquetar(tanda(linea()), randomUUID(), ":'trujillo'")});`);
+  esperar("una integrante con Recibir etiqueta en su tienda", r.ok && ultima(r) === "1", r.error ?? r.salida);
+}
+{
+  const r = caso(`set local request.jwt.claim.sub = '${MICAELA}';
+delete from retail.rol_modulos where rol_id = retail.fn_mi_rol_id() and modulo = 'recibir';
+select ${etiquetar(tanda(linea()), randomUUID(), ":'trujillo'")};`);
+  esperar("sin Recibir mercadería no se etiqueta (42501)", !r.ok && /sin_modulo/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`select ${etiquetar(tanda(linea()), randomUUID(), ":'taller'")};`);
+  esperar("en el Taller no se etiqueta: no es una tienda", !r.ok && /no_es_tienda/.test(r.error), r.error ?? r.salida);
+}
+
+// --- Leer -------------------------------------------------------------------------------------------------------------------
+{
+  const token = randomUUID();
+  const r = caso(`
+select ${etiquetar(tanda(linea({ cantidad: "2" })), token)} as x \\gset
+select concat_ws('|',
+  (select count(*) from retail.fn_prendas_consignadas(:'lima') where tanda_id = '${token}'),
+  (select count(*) from retail.fn_prendas_consignadas(:'lima', '${token}')),
+  (select count(*) from retail.fn_consignantes() where sigla = 'BHKM'));
+set local request.jwt.claim.sub = '${MICAELA}';
+select concat_ws('|',
+  (select count(*) from retail.fn_prendas_consignadas(:'lima')),
+  (select count(*) from retail.fn_consignantes() where sigla = 'BHKM'));
+delete from retail.rol_modulos where rol_id = retail.fn_mi_rol_id() and modulo = 'recibir';
+select concat_ws('|', (select count(*) from retail.fn_prendas_consignadas(:'trujillo')), (select count(*) from retail.fn_consignantes()));`);
+  const filas = r.ok ? r.salida.split("\n").filter(Boolean) : [];
+  const [enTienda, deLaTanda, dueno] = (filas.at(-3) ?? "").split("|");
+  const [ajenaLima, duenoMicaela] = (filas.at(-2) ?? "").split("|");
+  const [sinModulo, sinModuloDuenos] = (filas.at(-1) ?? "").split("|");
+  esperar("«En tienda» de la sede y las de una tanda traen lo guardado", r.ok && enTienda === "2" && deLaTanda === "2" && dueno === "1", r.error ?? r.salida);
+  esperar("quien no opera la sede no ve sus prendas (lista vacía); con Recibir ve a los dueños", r.ok && ajenaLima === "0" && duenoMicaela === "1", r.error ?? r.salida);
+  esperar("sin Recibir mercadería no se ve nada", r.ok && sinModulo === "0" && sinModuloDuenos === "0", r.error ?? r.salida);
+}
+
+// --- Candados de las tablas ---------------------------------------------------------------------------------------------------
+{
+  const r = caso(`select ${etiquetar(tanda(linea()))} as x \\gset
+delete from retail.prendas_consignadas where id = ((:'x'::jsonb) -> 0 ->> 'id')::uuid;`);
+  esperar("una prenda no se borra", !r.ok && /consignada_no_se_borra/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`select ${etiquetar(tanda(linea()))} as x \\gset
+update retail.prendas_consignadas_historia set evento = 'corregida' where prenda_id = ((:'x'::jsonb) -> 0 ->> 'id')::uuid;`);
+  esperar("la historia no se edita", !r.ok && /historia_solo_agregar/.test(r.error), r.error ?? r.salida);
+}
+{
+  const r = caso(`select ${etiquetar(tanda(linea()))} as x \\gset
+delete from retail.prendas_consignadas_historia where prenda_id = ((:'x'::jsonb) -> 0 ->> 'id')::uuid;`);
+  esperar("la historia no se borra", !r.ok && /historia_solo_agregar/.test(r.error), r.error ?? r.salida);
+}
+for (const [nombre, valores, candado] of [
+  ["una vendida sin su línea de venta", "'BHKM-999001', 999001, 59.9, 'vendida'", /prendas_consignadas_vendida_con_linea/],
+  ["un código mal escrito", "'bhkm 1', 999002, 59.9, 'en_tienda'", /prendas_consignadas_codigo_valido/],
+  ["un precio en cero", "'BHKM-999003', 999003, 0, 'en_tienda'", /prendas_consignadas_precio_valido/],
+  ["una perdida sin lo que se le reconoce al dueño", "'BHKM-999004', 999004, 59.9, 'perdida'", /prendas_consignadas_perdida_con_monto/],
+]) {
+  const r = caso(`insert into retail.prendas_consignadas (consignante_id, codigo, numero, precio, estado, ubicacion_id, categoria_id, talla_id, color_codigo, tanda_id, etiquetada_por)
+values (:'bhkm', ${valores}, :'lima', :'cat', :'t1', :'color', gen_random_uuid(), :'yo');`);
+  esperar(`la tabla no acepta ${nombre}`, !r.ok && candado.test(r.error), r.error ?? r.salida);
+}
+
+// --- Dos sesiones a la vez ----------------------------------------------------------------------------------------------------
+/** Borra el dueño de prueba y lo suyo. Con la cuenta de administración y sin disparadores: es la limpieza de esta prueba, nada más. */
+const limpiarPrueba = () =>
+  correr(
+    `set session_replication_role = replica;
+delete from retail.prendas_consignadas_historia where prenda_id in (select p.id from retail.prendas_consignadas p join retail.consignantes c on c.id = p.consignante_id where c.sigla = '${SIGLA_PRUEBA}');
+delete from retail.prendas_consignadas where consignante_id in (select id from retail.consignantes where sigla = '${SIGLA_PRUEBA}');
+delete from retail.consignantes where sigla = '${SIGLA_PRUEBA}';`,
+    "supabase_admin",
+  );
+
+/** Una sesión de verdad que etiqueta y se queda con el dueño tomado 1 s antes de confirmar. Devuelve los códigos que recibió. */
+const sesion = (sede, dueno, prendas, token) =>
+  new Promise((listo) => {
+    const p = spawn("docker", ARGS);
+    let salida = "";
+    p.stdout.on("data", (d) => (salida += d));
+    p.stderr.on("data", (d) => (salida += d));
+    p.on("close", () => listo(salida.trim()));
+    p.stdin.end(`begin;
+set local request.jwt.claim.sub = '${FELIPE}';
+select 'codigos:' || string_agg(e ->> 'codigo', ',' order by (e ->> 'numero')::int)
+  from jsonb_array_elements(retail.etiquetar_prendas_consignadas('${sede}', '${dueno}', '${prendas}'::jsonb, '${token}')) e;
+select pg_sleep(1);
+commit;`);
+  });
+const codigosDe = (s) => s.split("\n").find((l) => l.startsWith("codigos:"))?.slice("codigos:".length) ?? null;
+
+async function aLaVez(mismoToken) {
+  const datos = psql(`select concat_ws(E'\\t',
+  (select id from retail.ubicaciones where nombre = 'Tienda Lima'),
+  (select id from retail.consignantes where sigla = '${SIGLA_PRUEBA}'),
+  (select ct.categoria_id || ',' || ct.talla_id from retail.categoria_tallas ct join retail.categorias c on c.id = ct.categoria_id and c.activo
+     join retail.tallas t on t.id = ct.talla_id and t.activo and t.estado = 'aprobado' order by c.nombre, t.valor limit 1),
+  (select codigo from retail.colores where activo order by orden, codigo limit 1));`);
+  const [sede, dueno, catTalla, color] = (datos.ok ? datos.salida : "").split("\t");
+  const [cat, talla] = (catTalla ?? "").split(",");
+  const prendas = JSON.stringify([{ categoria_id: cat, talla_id: talla, color_codigo: color, precio: 49.9, cantidad: 5 }]);
+  const token = randomUUID();
+  const [a, b] = await Promise.all([sesion(sede, dueno, prendas, token), sesion(sede, dueno, prendas, mismoToken ? token : randomUUID())]);
+  const cuenta = psql(`select concat_ws('|', count(*), count(distinct numero), min(numero), max(numero)) from retail.prendas_consignadas where consignante_id = '${dueno}';`);
+  return { a, b, cuenta: cuenta.ok ? cuenta.salida : cuenta.error };
+}
+
+{
+  const aplicada = psql(MIGRACION);
+  const prep = aplicada.ok ? (limpiarPrueba(), psql(`insert into retail.consignantes (nombre, sigla) values ('Prueba de dos sesiones', '${SIGLA_PRUEBA}');`)) : aplicada;
+  if (!prep.ok) {
+    console.log(`- dos sesiones a la vez: omitido (${prep.error?.split("\n")[0] ?? "no se pudo preparar"})`);
+  } else {
+    const r1 = await aLaVez(false);
+    const ca = codigosDe(r1.a);
+    const cb = codigosDe(r1.b);
+    esperar(
+      "dos tandas a la vez (dos sesiones): 10 prendas, números del 1 al 10 sin repetir ni saltar",
+      r1.cuenta === "10|10|1|10" && ca && cb && new Set([...ca.split(","), ...cb.split(",")]).size === 10,
+      `A: ${r1.a}\nB: ${r1.b}\ncuenta: ${r1.cuenta}`,
+    );
+
+    limpiarPrueba();
+    psql(`insert into retail.consignantes (nombre, sigla) values ('Prueba de dos sesiones', '${SIGLA_PRUEBA}');`);
+    const r2 = await aLaVez(true);
+    esperar(
+      "el mismo toque a la vez (dos sesiones, el mismo token): una sola tanda, y las dos reciben los mismos códigos",
+      r2.cuenta === "5|5|1|5" && codigosDe(r2.a) && codigosDe(r2.a) === codigosDe(r2.b),
+      `A: ${r2.a}\nB: ${r2.b}\ncuenta: ${r2.cuenta}`,
+    );
+
+    // CONTROL: la misma función sin el `for update` del dueño. Dos tandas a la vez leen el mismo número y la segunda choca.
+    const sinCandado = MIGRACION.replace(/\n\s+for update;\n(\s+if v_sigla is null)/, ";\n$1");
+    if (sinCandado === MIGRACION) {
+      esperar("CONTROL: la migración tiene el `for update` que la prueba quita", false, "no encontré el texto a reemplazar");
+    } else {
+      limpiarPrueba();
+      psql(sinCandado);
+      psql(`insert into retail.consignantes (nombre, sigla) values ('Prueba de dos sesiones', '${SIGLA_PRUEBA}');`);
+      const r3 = await aLaVez(false);
+      const choco = !codigosDe(r3.a) || !codigosDe(r3.b);
+      esperar("CONTROL: sin el `for update` del dueño, dos tandas a la vez chocan (la prueba muerde)", choco, `A: ${r3.a}\nB: ${r3.b}\ncuenta: ${r3.cuenta}`);
+      // Vuelve la función de verdad.
+      const devuelta = psql(MIGRACION);
+      esperar("la función de verdad vuelve después del control", devuelta.ok, devuelta.error);
+    }
+    limpiarPrueba();
+  }
+}
+
+console.log(`\n${total - fallas}/${total} casos en verde`);
+process.exit(fallas ? 1 : 0);

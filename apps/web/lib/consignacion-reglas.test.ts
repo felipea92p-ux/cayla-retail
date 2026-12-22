@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import {
+  agregarALaTanda,
+  avisoDeGuardado,
+  cambiarCantidad,
+  claveDeLaTanda,
+  desdeCuando,
+  etiquetasDeLaTanda,
+  fraseDelErrorAlEtiquetar,
+  frenoDeLaTanda,
+  MAX_ETIQUETAS,
+  MAX_LINEAS,
+  MAX_POR_LINEA,
+  ordenarCodigos,
+  paraLaBase,
+  precioValido,
+  prendaLista,
+  quedoIncierta,
+  quitarDeLaTanda,
+  textoGuardar,
+  type LineaTanda,
+} from "./consignacion-reglas";
+
+const blusaM = prendaLista({ categoriaId: "blusas", tallaId: "m", colorCodigo: "NEG", precio: "59.90" })!;
+const blusaS = prendaLista({ categoriaId: "blusas", tallaId: "s", colorCodigo: "NEG", precio: "59.90" })!;
+const blusaMCara = prendaLista({ categoriaId: "blusas", tallaId: "m", colorCodigo: "NEG", precio: "79" })!;
+
+describe("precioValido: lo mismo que acepta la base (S/ 0.01 a S/ 99,999.99, dos decimales)", () => {
+  it.each([
+    ["59.9", 59.9],
+    ["59.90", 59.9],
+    ["0.01", 0.01],
+    ["99999.99", 99999.99],
+    [" 120 ", 120],
+  ])("«%s» vale %d", (texto, n) => expect(precioValido(texto)).toBe(n));
+  it.each(["", "0", "0.00", "-1", "10.555", "abc", "100000", "1e3", "59,90", "12 8"])("«%s» no vale", (texto) => expect(precioValido(texto)).toBeNull());
+});
+
+describe("prendaLista", () => {
+  it("con los cuatro datos, la prenda y su clave", () => expect(blusaM).toEqual({ categoriaId: "blusas", tallaId: "m", colorCodigo: "NEG", precio: 59.9, clave: "blusas|m|NEG|59.90" }));
+  it.each([
+    { categoriaId: null, tallaId: "m", colorCodigo: "NEG", precio: "59.90" },
+    { categoriaId: "blusas", tallaId: null, colorCodigo: "NEG", precio: "59.90" },
+    { categoriaId: "blusas", tallaId: "m", colorCodigo: null, precio: "59.90" },
+    { categoriaId: "blusas", tallaId: "m", colorCodigo: "NEG", precio: "" },
+    { categoriaId: "blusas", tallaId: "m", colorCodigo: "NEG", precio: "0" },
+  ])("sin uno de los cuatro, null (%#)", (p) => expect(prendaLista(p)).toBeNull());
+});
+
+describe("la tanda", () => {
+  it("dos prendas iguales son una línea con su cantidad, nunca dos filas", () => {
+    const t = agregarALaTanda(agregarALaTanda([], blusaM), blusaM);
+    expect(t).toHaveLength(1);
+    expect(t[0]!.cantidad).toBe(2);
+  });
+  it("otra talla u otro precio es otra línea, al final", () => {
+    const t = agregarALaTanda(agregarALaTanda(agregarALaTanda([], blusaM), blusaS), blusaMCara);
+    expect(t.map((l) => l.clave)).toEqual([blusaM.clave, blusaS.clave, blusaMCara.clave]);
+  });
+  it(`una línea no pasa de ${MAX_POR_LINEA}`, () => {
+    const t = agregarALaTanda(agregarALaTanda([], blusaM, MAX_POR_LINEA), blusaM);
+    expect(t[0]!.cantidad).toBe(MAX_POR_LINEA);
+  });
+  it("cambiar la cantidad la deja entre 1 y 200; un número que no es número no cambia nada", () => {
+    const t = agregarALaTanda([], blusaM, 3);
+    expect(cambiarCantidad(t, blusaM.clave, 0)[0]!.cantidad).toBe(1);
+    expect(cambiarCantidad(t, blusaM.clave, 999)[0]!.cantidad).toBe(MAX_POR_LINEA);
+    expect(cambiarCantidad(t, blusaM.clave, 7.8)[0]!.cantidad).toBe(7);
+    expect(cambiarCantidad(t, blusaM.clave, Number.NaN)[0]!.cantidad).toBe(3);
+  });
+  it("quitar saca solo esa línea", () => {
+    const t = agregarALaTanda(agregarALaTanda([], blusaM), blusaS);
+    expect(quitarDeLaTanda(t, blusaM.clave).map((l) => l.clave)).toEqual([blusaS.clave]);
+  });
+  it("cuenta una etiqueta por unidad", () => expect(etiquetasDeLaTanda(agregarALaTanda(agregarALaTanda([], blusaM, 3), blusaS))).toBe(4));
+  it("lo que viaja a la base es una línea por prenda con su cantidad", () =>
+    expect(paraLaBase(agregarALaTanda([], blusaM, 3))).toEqual([{ categoria_id: "blusas", talla_id: "m", color_codigo: "NEG", precio: 59.9, cantidad: 3 }]));
+  it("la huella cambia si cambia una cantidad (otro token) y no cambia si no", () => {
+    const t = agregarALaTanda([], blusaM, 3);
+    expect(claveDeLaTanda(t)).toBe(claveDeLaTanda([...t]));
+    expect(claveDeLaTanda(cambiarCantidad(t, blusaM.clave, 4))).not.toBe(claveDeLaTanda(t));
+  });
+});
+
+describe("frenoDeLaTanda: los límites de la base, antes del viaje", () => {
+  const lineas = (n: number, cantidad = 1): LineaTanda[] =>
+    Array.from({ length: n }, (_, i) => ({ ...blusaM, clave: `c${i}`, cantidad }));
+  it("vacía o dentro de los límites: nada", () => {
+    expect(frenoDeLaTanda([])).toBeNull();
+    expect(frenoDeLaTanda(lineas(MAX_LINEAS))).toBeNull();
+    expect(frenoDeLaTanda(lineas(2, 200).concat(lineas(1, 100)))).toBeNull();
+  });
+  it(`más de ${MAX_LINEAS} prendas distintas`, () => expect(frenoDeLaTanda(lineas(MAX_LINEAS + 1))).toMatch(/máximo 100/));
+  it(`más de ${MAX_ETIQUETAS} etiquetas`, () => expect(frenoDeLaTanda(lineas(3, 200))).toMatch(/Son 600 etiquetas/));
+});
+
+describe("textos", () => {
+  it("el botón dice cuántas guarda", () => {
+    expect(textoGuardar(0)).toBe("Guardar las etiquetas");
+    expect(textoGuardar(1)).toBe("Guardar 1 etiqueta");
+    expect(textoGuardar(7)).toBe("Guardar 7 etiquetas");
+  });
+  it("el aviso dice el rango de códigos, ordenados por su número", () => {
+    expect(avisoDeGuardado(["BHKM-0003", "BHKM-0001", "BHKM-0002"], "BHKM")).toBe("3 etiquetas de BHKM guardadas: BHKM-0001 a BHKM-0003.");
+    expect(avisoDeGuardado(["BHKM-0008"], "BHKM")).toBe("1 etiqueta de BHKM guardada: BHKM-0008.");
+    expect(avisoDeGuardado([], "BHKM")).toBe("No se guardó ninguna etiqueta.");
+  });
+  it("10000 va después de 9999 (no por orden de letras)", () => expect(ordenarCodigos(["BHKM-10000", "BHKM-9999"])).toEqual(["BHKM-9999", "BHKM-10000"]));
+});
+
+describe("si no se guardó", () => {
+  it("sin respuesta de la base (corte, sin código): pide reintentar con la misma tanda", () => {
+    const corte = { message: "TypeError: Failed to fetch" };
+    expect(quedoIncierta(corte)).toBe(true);
+    expect(fraseDelErrorAlEtiquetar(corte)).toMatch(/sin cambiar la tanda/);
+  });
+  it("una negativa de la base con su frase: la frase tal cual", () => {
+    const error = { message: "La talla 38 no es de esa categoría.", code: "22023", hint: "talla_ajena" };
+    expect(quedoIncierta(error)).toBe(false);
+    expect(fraseDelErrorAlEtiquetar(error)).toBe("La talla 38 no es de esa categoría.");
+  });
+  it("otra cosa: la frase de siempre del ERP", () =>
+    expect(fraseDelErrorAlEtiquetar({ message: "boom", code: "XX000", hint: "otra_cosa" })).toMatch(/guardar las etiquetas/));
+});
+
+describe("desdeCuando: desde cuándo está en tienda, en hora de Lima", () => {
+  const hoy = "2026-12-21";
+  it("hoy, aunque en UTC ya sea mañana (21:30 de Lima)", () => expect(desdeCuando("2026-12-22T02:30:00Z", hoy)).toBe("Hoy"));
+  it("ayer", () => expect(desdeCuando("2026-12-20T15:00:00Z", hoy)).toBe("Ayer"));
+  it("hace unos días", () => expect(desdeCuando("2026-12-16T15:00:00Z", hoy)).toBe("Hace 5 días"));
+  it("pasado un mes, su fecha", () => expect(desdeCuando("2026-11-12T15:00:00Z", hoy)).toBe("12/11"));
+  it("sin fecha que se lea, una raya", () => expect(desdeCuando("", hoy)).toBe("—"));
+});

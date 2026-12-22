@@ -2,9 +2,10 @@
   "guia": "recibir",
   "ruta": "/recibir",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 155,
+  "total": 156,
   "controles": {
     "app/(app)/recibir/page.tsx": [
+      "BotonEnlace «(sin nombre)»",
       "Volver «/recibir»",
       "BotonVer «{`${texto}»",
       "BotonEnlace «Limpiar filtros»",
