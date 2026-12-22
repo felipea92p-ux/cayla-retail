@@ -94,6 +94,9 @@ export type EtiquetaPrecio = {
   marca?: string | null;
   /** Qué dice el papel de la empresa: nombre arriba, colibrí solo de CAYLA y el link al pie. Siempre trae uno (CAYLA si no se sabe). */
   empresa: EmpresaEtiqueta;
+  /** Una prenda en consignación (ADR-0751): arriba va la sigla del dueño en una banda negra, en vez del logo o del nombre de la empresa,
+   *  para que se vea a un metro que la prenda no es de CAYLA; y dice «Talla» con la suya sola (no hay un modelo con tallas hermanas). */
+  consignacion?: { sigla: string };
   /** Las tallas en que se hace el modelo EN ESTE COLOR —no el stock del día: la etiqueta impresa no cambia sola—,
    *  ordenadas como se leen en tienda. Siempre incluye la propia. */
   tallasDelModelo: string[];

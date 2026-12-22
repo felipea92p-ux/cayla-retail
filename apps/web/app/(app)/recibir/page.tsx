@@ -29,7 +29,7 @@ import { LlegoMercaderia } from "@/components/LlegoMercaderia";
 import { TrabajoPorSede } from "@/components/ui/TrabajoPorSede";
 import { claveDeLaRecepcion } from "@/lib/recibir-cambio-de-sede";
 import { RecepcionesRecientes } from "@/components/RecepcionesRecientes";
-import { FunnelX, PackageOpen, Receipt, TriangleAlert } from "lucide-react";
+import { FunnelX, PackageOpen, Receipt, Tag, TriangleAlert } from "lucide-react";
 import { BotonVer } from "@/components/ui/BotonDescargar";
 import { Vacio } from "@/components/ui/Vacio";
 import { BotonEnlace } from "@/components/ui/campos";
@@ -45,6 +45,7 @@ import { RecibidoEnLaSede } from "@/components/recepcion-conteo/RecibidoEnLaSede
 import { TERMINADOS_MAXIMO } from "@/lib/por-terminar-reglas";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
+import { getConsignantes } from "@/lib/consignacion";
 
 // Recibir mercadería (ADR-0330, 2026-10-04): la LLEGADA manda y la factura se une después. `/recibir` abre en «Llegó
 // mercadería» (`LlegoMercaderia`, motor `recibir_lote`): ¿de quién? y ¿qué llegó?, en la sede de la cabecera. Recibir contra una
@@ -99,10 +100,24 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
   // «Recibiendo en» (`?ubicacion=`): dos reglas para lo mismo, y la recepción sin factura ya usaba la sede de la cuenta.
   const ubicacionMirada = persona.ubicacionId;
   const nombreMirada = persona.ubicacionEtiqueta;
+  // ADR-0751: las prendas de un dueño en consignación (hoy BHKM) se etiquetan en `/recibir/consignacion`, solo en una tienda. Se lee ya, a
+  // la par del resto; es secundario.
+  // relleno-a-proposito: si la base no responde (o todavía no tiene la consignación), Recibir sigue igual, sin el botón «Prendas de BHKM».
+  const consignantesP = persona.ubicacionTipo === "tienda" ? getConsignantes().catch(() => null) : Promise.resolve(null);
 
   // Sin pestañas (ADR-0330): la puerta es UNA. Recibir contra una factura y el historial se abren desde ella y vuelven a ella.
   // La cabecera de todo el ERP menos Finanzas (ADR-0358, Felipe 2026-10-14): la sede donde se recibe en la línea de arriba.
   // `fraseLlegada` reemplaza la frase de «Llegó mercadería» cuando se recibe contando (ADR-0393).
+  const consignantes = await consignantesP;
+  const entradaConsignacion =
+    vista === "llegada" && consignantes && consignantes.length > 0 ? (
+      <span data-guia="recibir.consignacion" className="inline-flex">
+        <BotonEnlace href="/recibir/consignacion">
+          <Tag aria-hidden className="h-4 w-4" />
+          {consignantes.length === 1 ? `Prendas de ${consignantes[0]!.sigla}` : "Prendas en consignación"}
+        </BotonEnlace>
+      </span>
+    ) : null;
   const conEncabezado = (fraseLlegada?: string) => (
     <EncabezadoPagina
       sede={nombreMirada}
@@ -114,6 +129,7 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
         )
       }
       titulo="Recibir mercadería"
+      acciones={entradaConsignacion}
       subtitulo={
         vista === "llegada"
           ? (fraseLlegada ?? `Escanea lo que llegó y recíbelo: entra al almacén de ${nombreMirada}. Si no tiene factura todavía, igual se recibe.`)

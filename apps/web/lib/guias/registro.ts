@@ -40,6 +40,7 @@ import {
   GUIA_PEDIDOS_NO_ATENDIDOS,
   GUIA_POR_REGULARIZAR,
   GUIA_RECIBIR,
+  GUIA_CONSIGNACION,
   GUIA_RECIBIR_ENVIO,
   GUIA_TRASLADO,
   GUIA_TRASLADOS,
@@ -190,6 +191,7 @@ export const GUIAS: readonly Guia[] = [
   GUIA_GUIAS_DE_REMISION,
   GUIA_RECIBIR,
   GUIA_RECIBIR_ENVIO,
+  GUIA_CONSIGNACION,
   GUIA_PRODUCTOS,
   GUIA_EDITAR_PRODUCTO,
   GUIA_HISTORIAL_PRENDA,
@@ -435,6 +437,7 @@ export const PANTALLAS: Record<string, PantallaConGuia> = {
   // ---- recibir ----
   "/recibir": { estado: "aplicada", guia: GUIA_RECIBIR.id },
   "/recibir/envio/[id]": { estado: "aplicada", guia: GUIA_RECIBIR_ENVIO.id },
+  "/recibir/consignacion": { estado: "aplicada", guia: GUIA_CONSIGNACION.id },
   // ---- rendimiento ----
   "/rendimiento": { estado: "aplicada", guia: GUIA_RENDIMIENTO.id },
   // ---- rotulos ----
