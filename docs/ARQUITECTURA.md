@@ -300,6 +300,18 @@ flowchart TB
   **Imprimir la tanda sin salir (2026-11-14, ADR-0180 act.):** la hoja `SalidaHecha` (`recepcion-conteo/LlevarAlStock.tsx`) pide las etiquetas de lo
   que acaba de entrar con `lib/useEtiquetasDeLaTanda.ts` → `GET /api/etiquetas-de-precio/tanda?unidades=` (`getEtiquetasDePrecio`, la lectura de la
   pantalla de Etiquetas) y las imprime ahí con `impresion/HojaEtiquetasPrecio.tsx` + `useImpresionBrother().imprimirYSaber`. Solo lectura.
+- `/recibir/consignacion` (Prendas de BHKM, ADR-0751, 2026-12-22): las prendas que un dueño deja para vender, etiquetadas sin catálogo ni stock.
+  Entrada: el botón «Prendas de <sigla>» en la cabecera de `/recibir` (solo en una tienda; `getConsignantes`). `page.tsx` → `lib/consignacion.ts`
+  (`fn_consignantes`, `fn_prendas_consignadas`; si la función no existe, un `Vacio`) → `consignacion/PantallaConsignacion.tsx` (la cabecera con
+  el `<Chip>` de la cola en su `pie`; imprime con `HojaEtiquetasPrecio` + `useImpresionBrother`, o con «Imprimir en el almacén» manda las prendas
+  a la cola) → `EtiquetarPrendas.tsx` + `CamposPrenda.tsx` (la etiqueta en vivo, `EtiquetaPrecio vistaPrevia`) → `lib/consignacion-acciones.ts`
+  → RPC `etiquetar_prendas_consignadas` (un token por tanda). Una tanda es de su sede: la pantalla lleva `key={persona.ubicacionId}` y
+  `EtiquetarPrendas` usa `useSalidaSinGuardar` (como Recibir); el precio se lee con `leerMontoPlata` (ADR-0419). El interruptor «Imprimir en el
+  almacén» y el chip de la cola van junto a «Guardar». «En tienda» (`PrendasEnTienda.tsx`): «Reimprimir» y el «⋯» con
+  `CorregirPrendaModal.tsx` → `corregir_prenda_consignada` y `AnularPrendaModal.tsx` → `anular_prenda_consignada`. Reglas puras:
+  `lib/consignacion-reglas.ts`, `lib/consignacion-guia.ts`, `lib/sugerencias-consignacion.ts`. La cola del almacén (ADR-0670):
+  `impresion/colaDelAlmacen.ts` → `pedir_etiquetas_consignacion`; la estación (`impresion/EstacionDeEtiquetasActiva.tsx`) → `tomar_etiquetas`
+  (columna `consignadas`) → `fn_etiquetas_consignadas`. Migración `20261222013000` (dos partes; no está en producción).
 - `/inventario/recibir` → `lib/catalogo.ts` → `RecibirLoteForm.tsx` → RPC
   `recibir_lote` (la función más inestable del sistema, ver §6).
 - `/inventario/compras` → `ComprasManager.tsx` (escribe directo en
@@ -515,7 +527,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `reservar_guia_traslado` queda como envoltura). Al enviar un traslado, `TrasladoEnviado` abre la hoja sola.
   **La guía rechazada, la consulta sola y el PDF (ADR-0748 act. 2026-12-17):** corregir una rechazada le da el número siguiente (`reservar_guia_remision`, `20261217201000`,
   columna `rechazos`); `POST /api/lucode/guia/consultar` → `consultarGuia` (la pantalla, al abrir una enviada, y su botón «Preguntar»); el cron `GET /api/lucode/reintentar` suma
-  `consultarGuiasEnTramite`; `GET /api/lucode/guia/pdf?id=` baja de Lucode el PDF de una aceptada («Descargar PDF» en `GuiaDelTraslado` y `TrasladoEnviado`). En un auto o una moto,
+  `consultarGuiasEnTramite`; `AvisoDeGuias` (montado en `app/(app)/layout.tsx`, lista en `lib/guias-esperando-sunat.ts`) pregunta lo mismo y avisa en cualquier pantalla; `GET /api/lucode/guia/pdf?id=` baja de Lucode el PDF de una aceptada («Descargar PDF» en `GuiaDelTraslado` y `TrasladoEnviado`). En un auto o una moto,
   `payloadGuiaDe` manda la marca sin placa ni conductor.
   **La guía impresa (act. 2026-12-17 c):** `/inventario/traslados/guias/[id]/imprimir` → `leerGuia` + `leerQrYHoraDeGuia` (`lib/guia-impresa.ts`: baja de Lucode la
   constancia y el XML; `qrDeLaConstancia`, `horaDelXml` en `lib/guia-impresa-reglas.ts`) → `ImprimirGuiaRemision.tsx` con `GuiaImpresa.tsx`

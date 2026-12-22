@@ -102,7 +102,8 @@
 .guia-oferta {
   position: fixed;
   right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  /* Encima de lo que ya flota abajo en su columna (la barra de Finanzas, la isla del celular): lo mide `useOfertaSinTapar`. */
+  bottom: max(calc(16px + env(safe-area-inset-bottom)), var(--guia-oferta-piso, 0px));
   z-index: 45;
   width: min(340px, calc(100vw - 32px));
   border: 1px solid var(--color-sand);
@@ -115,6 +116,20 @@
 }
 @keyframes guia-oferta-entra {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
+}
+/* Mientras la oferta está abierta, la pantalla deja al final el alto que ella ocupa desde el borde (2026-12-22): sin este aire, en Finanzas ▸
+   Dinero los chips «Sin cuenta» y «Ver todas con filtros» quedaban debajo de la tarjeta sin forma de sacarlos. Es lo mismo que hace la barra
+   de Finanzas (`telar.css`), sumado a lo suyo: un espacio al final del <main>, y la reserva para que el control al que llega el Tab no quede
+   tapado (WCAG 2.4.11). `--guia-oferta-reserva` la mide `useOfertaSinTapar` y se va con la oferta. */
+@media screen {
+  :root:has(.guia-oferta) main::after {
+    content: "";
+    display: block;
+    height: var(--guia-oferta-reserva, 0px);
+  }
+  :root:has(.guia-oferta) {
+    scroll-padding-bottom: var(--guia-oferta-reserva, 0px);
+  }
 }
 
 /* ---- Movimiento rico (Felipe, 2026-10-07: «lo más sofisticado e interactivo posible, con muchas animaciones»; ADR-0136 act.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accionesDelPaso, cierresAlVolver, debeOfrecer, destinoDeNavegacion, fuenteAlVolver, limpiezasEntre, piezasParaRepetir, toqueQueAbre, esEntradaDelMenu, esperaPorAncla, guiaDeRuta, motivoParaNoTocar, pasoAplica, posicionTarjeta, recorteDe, rutaCoincide, toqueDelPliegue, totalEstimado } from "./reglas";
+import { accionesDelPaso, cierresAlVolver, debeOfrecer, destinoDeNavegacion, flotaAbajo, fuenteAlVolver, limpiezasEntre, piezasParaRepetir, pisoDeLaOferta, reservaDeLaOferta, toqueQueAbre, esEntradaDelMenu, esperaPorAncla, guiaDeRuta, motivoParaNoTocar, pasoAplica, posicionTarjeta, recorteDe, rutaCoincide, toqueDelPliegue, totalEstimado } from "./reglas";
 import type { Guia, PiezaATocar } from "./tipos";
 
 const pieza = (p: Partial<PiezaATocar>): PiezaATocar => ({ etiqueta: "button", texto: "", tipo: "button", enFormulario: false, href: null, rol: null, rutaActual: "/vender", ...p });
@@ -354,6 +354,42 @@ describe("geometría del recorte y la tarjeta", () => {
   });
   it("sin pieza, al centro", () => {
     expect(posicionTarjeta(null, ventana, { ancho: 360, alto: 200 }).lado).toBe("centro");
+  });
+});
+
+// La oferta de la primera vez (2026-12-22): en Finanzas ▸ Dinero, a 1440 × 900, tapaba la punta de la barra de abajo («Cuadrar con el banco»)
+// y, con la página al fondo, los chips «Sin cuenta» y «Ver todas con filtros» quedaban debajo sin forma de sacarlos. Medidas de esa pantalla.
+describe("la oferta de la guía no tapa lo que flota abajo ni lo último de la pantalla", () => {
+  const ventana = { ancho: 1440, alto: 900 };
+  const oferta = { left: 1084, right: 1424 };
+  const barraFinanzas = { top: 806, left: 473, width: 766, height: 70 };
+
+  it("sin nada abajo, a 16 px del borde, como siempre", () => {
+    expect(pisoDeLaOferta(oferta, [], ventana)).toBe(16);
+  });
+  it("con la barra de Finanzas en su columna, se apoya encima, con aire", () => {
+    expect(pisoDeLaOferta(oferta, [barraFinanzas], ventana)).toBe(900 - 806 + 16);
+  });
+  it("lo que flota abajo en otra columna no la mueve (la insignia de la estación, al centro)", () => {
+    expect(pisoDeLaOferta(oferta, [{ top: 853, left: 613, width: 213, height: 35 }], ventana)).toBe(16);
+  });
+  it("el Lienzo, un velo y el menú lateral van de borde a borde: no son algo que flota abajo", () => {
+    for (const pieza of [{ top: 0, left: 0, width: 1440, height: 900 }, { top: 0, left: 0, width: 272, height: 900 }]) {
+      expect(flotaAbajo(pieza, ventana)).toBe(false);
+      expect(pisoDeLaOferta(oferta, [pieza], ventana)).toBe(16);
+    }
+  });
+  it("una pieza fija que no llega al borde de abajo no cuenta (un aviso arriba, una lista abierta a media pantalla)", () => {
+    expect(flotaAbajo({ top: 300, left: 1100, width: 300, height: 60 }, ventana)).toBe(false);
+  });
+  it("en el celular, encima de la isla", () => {
+    const celular = { ancho: 375, alto: 812 };
+    const isla = { top: 812 - 12 - 64, left: 12, width: 351, height: 64 };
+    expect(pisoDeLaOferta({ left: 17, right: 357 }, [isla], celular)).toBe(12 + 64 + 16);
+  });
+  it("la pantalla deja al final lo que ocupa la oferta desde el borde, con aire", () => {
+    expect(reservaDeLaOferta(16, 264)).toBe(296);
+    expect(reservaDeLaOferta(110, 264)).toBe(390);
   });
 });
 

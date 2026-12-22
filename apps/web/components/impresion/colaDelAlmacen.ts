@@ -21,10 +21,12 @@ const LENTO_MS = 20_000;
 const RAPIDO_HASTA_MS = 3 * 60 * 1000;
 const HASTA_MS = 3 * 60 * 60 * 1000;
 
-/** Una tanda de etiquetas de precio (`pedir_etiquetas`) o de rótulos de anaquel sueltos (`pedir_rotulos`). */
+/** Una tanda de etiquetas de precio (`pedir_etiquetas`), de rótulos de anaquel sueltos (`pedir_rotulos`) o de prendas en consignación
+ *  (`pedir_etiquetas_consignacion`, ADR-0751: una etiqueta por prenda). */
 export type PedidoAlAlmacen =
   | { tipo: "etiquetas"; ubicacionId: string; unidades: Record<string, number>; total: number; sinDescuento: boolean; conRotulo: boolean }
-  | { tipo: "rotulos"; ubicacionId: string; rotulos: { clave: string; copias: number }[]; total: number };
+  | { tipo: "rotulos"; ubicacionId: string; rotulos: { clave: string; copias: number }[]; total: number }
+  | { tipo: "consignacion"; ubicacionId: string; prendas: string[]; total: number };
 
 type EstadoDelPedido = { fase: FaseDelPedido; total: number; pieza: PiezaDelAlmacen };
 
@@ -77,7 +79,9 @@ function arrancar(token: string) {
   void (async () => {
     const { data, error } = await (p.tipo === "rotulos"
       ? supabase.rpc("pedir_rotulos" as never, { p_ubicacion_id: p.ubicacionId, p_rotulos: p.rotulos, p_token: token } as never)
-      : supabase.rpc("pedir_etiquetas" as never, {
+      : p.tipo === "consignacion"
+        ? supabase.rpc("pedir_etiquetas_consignacion" as never, { p_ubicacion_id: p.ubicacionId, p_prendas: p.prendas, p_token: token } as never)
+        : supabase.rpc("pedir_etiquetas" as never, {
           p_ubicacion_id: p.ubicacionId,
           p_unidades: p.unidades,
           p_sin_descuento: p.sinDescuento,

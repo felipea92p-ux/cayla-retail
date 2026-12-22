@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import type { FinDeGuia } from "./GuiaInteractiva";
 import { esperarAncla } from "./piloto";
 import { guardarRelleno, marcaDeVez, olvidarRecorrido, tomarRelleno, tomarSiguiente } from "./recorrido";
+import { useOfertaSinTapar } from "./useOfertaSinTapar";
 import { leerVistas, marcarVista } from "./vistas";
 
 // El que decide CUÁNDO corre una guía (ADR-0389). Montado una vez en `AppShell`; una pantalla no tiene que hacer nada.
@@ -67,6 +68,9 @@ export function MotorGuias({
   // ¿Lo que corre es un tramo del asistente? Al terminar no cuenta como demo vista entera, y puede seguir en otra pantalla.
   const [enRecorrido, setEnRecorrido] = useState(false);
   const [ofrecida, setOfrecida] = useState<GuiaEnIndice | null>(null);
+  // La tarjeta de la oferta, para que no tape lo que flota abajo ni lo último de la pantalla (useOfertaSinTapar).
+  const [tarjetaOferta, setTarjetaOferta] = useState<HTMLElement | null>(null);
+  useOfertaSinTapar(tarjetaOferta);
 
   // Qué se le ofreció ya (una sola lectura por persona; si la base no responde, lo del navegador).
   useEffect(() => {
@@ -211,7 +215,7 @@ export function MotorGuias({
   return (
     <>
       {ofrecida && !corriendo && (
-        <aside className="guia-oferta" aria-labelledby="guia-oferta-titulo" role="complementary">
+        <aside ref={setTarjetaOferta} className="guia-oferta" aria-labelledby="guia-oferta-titulo" role="complementary">
           <p className="label-cayla text-xs text-taupe-profundo">Primera vez aquí</p>
           <h2 id="guia-oferta-titulo" className="mt-1 font-display text-xl leading-tight text-tinta">
             ¿Te mostramos {ofrecida.titulo}?
