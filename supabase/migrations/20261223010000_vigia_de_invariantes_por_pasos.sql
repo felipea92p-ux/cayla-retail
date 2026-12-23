@@ -61,7 +61,10 @@
 -- Idempotente: se puede pegar dos veces. Lleva candado md5 (ADR-0622): si `fn_correr_invariantes`, `fn_invariantes_estado` o
 -- `fn_stock_dueno_descuadres` no tienen en la base el cuerpo de main ni el de este archivo, aborta sin cambiar nada y dice cuál.
 -- Se pega ANTES de publicar la web nueva; la web publicada hoy sigue funcionando (llama a `fn_correr_invariantes`, que sigue ahí).
--- Para deshacerla: `drop table retail.invariantes_rondas cascade` (se lleva la llave foránea de `invariantes_corridas`), volver a pegar
+-- Para volver atrás rápido, sin borrar nada (ensayado el 2026-12-23): `alter table retail.invariantes_corridas drop constraint
+-- invariantes_corridas_ronda_fkey` y volver a pegar `20261109152000` y `20261027222000` (sus tres funciones). Sin soltar la llave, la
+-- función de antes falla al anotar su ronda. Después se puede pegar este archivo otra vez: copia las rondas que falten.
+-- Para quitarla del todo: `drop table retail.invariantes_rondas cascade` (se lleva la llave foránea de `invariantes_corridas`), volver a pegar
 -- `20261109152000` y `20261027222000` (sus tres funciones) y `drop function` de las siete nuevas (`fn_invariantes_tope`,
 -- `fn_invariante_mirar`, `fn_invariante_anotar`, `fn_invariantes_abrir_ronda`, `fn_correr_invariante`, `fn_invariantes_cerrar_ronda` y
 -- `fn_foto_del_diario_distinta`). Las columnas nuevas pueden quedarse: nada más las lee.

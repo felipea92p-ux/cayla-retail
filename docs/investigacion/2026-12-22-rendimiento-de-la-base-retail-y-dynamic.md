@@ -695,6 +695,32 @@ no coincidan, vale lo de aquí.
 Una lección que sirve para lo que venga: una función PL/pgSQL con fechas o filtros opcionales puede volverse mucho más lenta **desde la
 sexta llamada en la misma conexión**, y PostgREST reutiliza conexiones. Medirla una vez no alcanza: hay que llamarla ocho veces seguidas.
 
+### El ensayo del pegado, con un año de datos (2026-12-23)
+
+Antes de tocar producción, las migraciones que no corren en una venta se pegaron en una copia local con un año de datos inventados, y se
+compararon 29 lecturas de Análisis y de Finanzas antes y después, como líder. Todas responden lo mismo. En una sola, las curvas del plan de
+campaña, las mismas filas salen en otro orden: ninguna de las dos versiones pide un orden y la pantalla las guarda por categoría y talla.
+Cada parte tardó menos de medio segundo en pegarse.
+
+| Lectura | Antes | Después |
+|---|---|---|
+| Frescura de una tienda | 28 a 30 s | 1,2 s |
+| Análisis de una tienda | 1,3 a 1,6 s | 0,6 a 0,8 s |
+| Demanda de una tienda | 1,6 a 1,7 s | 1,2 a 1,3 s |
+| Plan de campaña | 0,41 s | 0,24 s |
+| Estado de resultados, todas las tiendas | 1,1 s | 0,4 s |
+| Presupuesto contra lo real | 1,0 s | 0,3 s |
+| Balance de hoy | 1,4 s | 0,7 s |
+| Balance del mes pasado | 3,3 s | 0,8 s |
+| Resumen de Finanzas | 3,5 s | 2,2 s |
+
+Se midió con varias lecturas corriendo a la vez en la misma máquina: los segundos sirven para comparar una columna con la otra, no para
+prometer lo que tardará producción.
+
+También se ensayó volver atrás. Las 17 funciones regresan idénticas a las de `main` (texto, ajustes, dueño y permisos) y se pueden pegar
+otra vez. El ensayo encontró una trampa: si se vuelve atrás la `20261223010000` restaurando solo sus funciones, el vigía de antes choca con
+la llave foránea nueva. Hay que soltar también esa llave; está escrito en el encabezado de la migración.
+
 ## 9. Fuentes estudiadas
 
 - PostgreSQL, documentación oficial: *Using EXPLAIN*, *Statistics Used by the Planner*, *Indexes* (capítulo 11), *Row Security
