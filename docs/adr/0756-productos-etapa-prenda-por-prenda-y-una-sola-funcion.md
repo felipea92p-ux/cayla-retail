@@ -81,9 +81,21 @@ También compara la puerta `fn_productos_aun_no_en_tienda` con la función de an
 rojo. Con una versión que da la misma respuesta armando la lista entera puesta como función viva, los md5 pasan y falla solo «rápida»:
 leyó 142.292 filas con un tope de 481.
 
-**Rápida, sin depender de la máquina.** La prueba cuenta las filas de `stock` y de `movimientos` que lee la función
-(`pg_stat_xact_user_tables`) y exige que no pasen de las que tienen las prendas con orden. Se cuenta con el planificador buscando por
-índice: en una base de semilla las tablas caben en un par de páginas y a Postgres le da igual recorrerlas enteras.
+**Rápida, sin depender de la máquina ni de la base.** La prueba cuenta las filas de `stock` y de `movimientos` que lee la función
+(`pg_stat_xact_user_tables`) y exige que no pasen de las que tienen las prendas con orden, la primera vez y con el plan ya guardado (la
+octava llamada). Antes de contar arma, dentro de su transacción, 300 prendas SIN orden con tanto stock y tantos movimientos como tiene
+producción (10.800 y 21.600 filas; allá, 10.275 y 23.401) y deja que Postgres elija su plan, sin forzarle ningún ajuste. Así repite el problema de verdad en
+cualquier base (2026-12-23, base recién sembrada, como la del CI):
+
+| Lo que Postgres sabe de las órdenes | La función de antes | La nueva |
+|---|---|---|
+| Nada (así está producción) | 89.064 filas, 202.322 bloques, 37,7 ms | 45 filas, 437 bloques, 0,1 ms |
+| Todo medido | 69 filas, 863 bloques, 1,0 ms | 40 filas, 450 bloques, 0,2 ms |
+| Todo medido, con los ajustes de producción | 69 filas, 849 bloques, 1,0 ms | 36 filas, 434 bloques, 0,1 ms |
+
+El tope en los tres casos es 235 filas. La causa, que arriba era una deducción, quedó confirmada el 2026-12-23 leyendo el catálogo de
+producción: Postgres nunca midió `producciones` (`reltuples = -1`). La función de antes solo es lenta en ese caso, y la nueva lee lo mismo
+lo sepa o no.
 
 **Medido** (bloques de `explain (analyze, buffers)`; los milisegundos son de una máquina cargada):
 
@@ -97,8 +109,8 @@ leyó 142.292 filas con un tope de 481.
 Y el plan que producción elegía, escrito a propósito en la copia con volumen (la escena de la prueba, 19 prendas con orden): la versión
 que arma la lista entera lee **41.341 bloques en 443 ms**; la función, **668 bloques en 1,5 ms**, con las mismas filas.
 
-**La lentitud de la función de antes no se reproduce en la copia con volumen, y hay que decirlo.** Con tablas 15 veces más grandes que
-las de producción, armar las listas le sale más caro a Postgres que 200 búsquedas, y la función de antes ya buscaba prenda por prenda: lee
+**La lentitud de la función de antes no se reproduce en la copia con un año de volumen, y hay que decirlo** (sí con el tamaño de
+producción: la tabla de arriba). Con tablas 15 veces más grandes que las de producción, armar las listas le sale más caro a Postgres que 200 búsquedas, y la función de antes ya buscaba prenda por prenda: lee
 lo mismo que la nueva. Lo de producción era de sus tamaños de hoy más la falta de estadísticas. La consulta nueva deja de depender de esa
 cuenta: su plan, visto con `auto_explain` en el régimen de las 300 anuladas, son tres búsquedas con `limit 1` que parten del índice de
 `variantes` por prenda; en los tres regímenes lee unos 35 bloques por prenda con orden. La meta era menos de 5 ms y de 2.000 bloques con
@@ -108,8 +120,6 @@ la escena y el volumen: se cumple.
 
 - **El número de producción con `p_ids`.** La medición de producción se hizo con la consulta sin ese filtro. El filtro solo recorta
   `con_orden`, antes de las búsquedas.
-- **La prueba contra una base sin volumen** (la del CI). Se corrió solo contra la copia con volumen. Lo que depende del tamaño está fijado
-  en la prueba (cuenta filas, con el planificador por índice), pero no se vio correr allí.
 - Al pegarla, la tienda web rearma su catálogo una vez: su huella (`tienda_catalogo_version`) mira esta función.
 
 ## Parte 2 · Productos pide una función: `fn_productos_pagina`

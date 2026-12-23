@@ -548,10 +548,15 @@ ${COMPARAR("g_sin_sembrar")}
 -- la función existe para lo que se cuele por un camino que los salte.
 set local session_replication_role = replica;
 alter table retail.stock_dueno drop constraint stock_dueno_apartada_valida, drop constraint stock_dueno_cantidad_no_negativa;
+-- Qué empresas operan en cada tienda también lo arma la escena: el seed del CI no lo trae, y una base local puede traer cualquier reparto.
 create temp table sedes on commit drop as
-  select (select u.id from retail.ubicaciones u where u.tipo = 'tienda' and u.activo and retail.fn_sede_con_dos_empresas(u.id) order by u.id limit 1) as dos,
-         (select u.id from retail.ubicaciones u where u.tipo = 'tienda' and u.activo and not retail.fn_sede_con_dos_empresas(u.id) order by u.id limit 1) as una,
+  select (select u.id from retail.ubicaciones u where u.tipo = 'tienda' and u.activo order by u.id limit 1) as dos,
+         (select u.id from retail.ubicaciones u where u.tipo = 'tienda' and u.activo order by u.id offset 1 limit 1) as una,
          (select id from retail.empresas where clave = 'claure') as claure;
+insert into retail.empresa_sedes (empresa_id, ubicacion_id)
+select retail.fn_empresa_casa_id(), dos from sedes union all select retail.fn_empresa_casa_id(), una from sedes union all select claure, dos from sedes
+on conflict do nothing;
+delete from retail.empresa_sedes es using sedes s where es.ubicacion_id = s.una and es.empresa_id = s.claure;
 -- Diez prendas por sede con una fila de stock propia de la prueba (10 unidades, 2 apartadas), con y sin sububicación.
 create temp table f on commit drop as
   select v.id as variante_id, s.sede, s.nombre, (v.n % 2 = 0) as sin_sub, v.n
@@ -580,7 +585,7 @@ select f.variante_id, f.sede,
        end,
        case f.n when 1 then 2 when 5 then 3 when 7 then 2 else 0 end
   from f;
-select 'g_sedes|' || (dos is not null) || '|' || (una is not null) || '|' ||
+select 'g_sedes|' || retail.fn_sede_con_dos_empresas(dos) || '|' || (not retail.fn_sede_con_dos_empresas(una)) || '|' ||
        (select count(*) from retail.stock_dueno d join f on f.variante_id = d.variante_id and f.sede = d.ubicacion_id) from sedes;
 ${COMPARAR("g_sembrado")}
 select 'g_motivos|' || coalesce(string_agg(x.sede || ':' || x.motivo || ':' || x.n, ';' order by x.sede, x.motivo), '')
@@ -605,7 +610,7 @@ ${COMPARAR("g_control")}
     return nueva === antes && nueva.length > 32;
   };
   esperar("G · INV-23 en una pasada da las mismas filas que la de antes, con la base como está", r.ok && iguales(L.g_sin_sembrar), r.ok ? L.g_sin_sembrar : r.error);
-  esperar("G · la base de prueba tiene una tienda con dos empresas y otra con una, y los 20 repartos se sembraron", L.g_sedes === "true|true|20", L.g_sedes);
+  esperar("G · la escena tiene una tienda con dos empresas y otra con una, y los 20 repartos se sembraron", L.g_sedes === "true|true|20", L.g_sedes);
   esperar("G · …y las mismas filas con cada tipo de descuadre sembrado (con y sin sububicación, con y sin fila de stock)", iguales(L.g_sembrado), L.g_sembrado);
   // Con dos empresas: 3, 4, 5, 6, 7 y 9 pasan del stock. Con una: esas mismas pasan, y 1 y 2 (repartos que cuadran) no deberían existir ahí.
   esperar("G · …que son los que tienen que ser: 6 que pasan del stock en cada sede, y 2 repartos de más donde opera una sola empresa",

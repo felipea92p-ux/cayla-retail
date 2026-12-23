@@ -297,6 +297,9 @@ export const PRUEBAS = [
   "pruebas:finanzas-bajo-el-tope",
   // ADR-0761: `fn_diario_entero` es `fn_diario` en una lectura (filas, orden, permisos y errores), y la foto del diario sigue siendo el diario. ROLLBACK.
   "pruebas:diario-en-una-lectura",
+  // ADR-0762: las siete lecturas de análisis (historial, frescura, Rendimiento, Análisis, plan de campaña y demanda) dan lo mismo que las de antes, con
+  // cuatro sesiones y 22 reglas rotas a propósito que se tienen que notar. ROLLBACK.
+  "pruebas:analisis-bajo-el-tope",
   // La comisión estimada de las máquinas en una sola pasada (20261109162000): cada asiento y cada reversa igual a fn_pos_comision_lote. ROLLBACK.
   "pruebas:comision-lotes",
 

@@ -15,11 +15,12 @@
  *   3. CONTROL DE LA RESPUESTA. Con una regla cambiada a propósito (no mirar el destino de un traslado), el md5 es otro.
  *   4. LA PUERTA. `fn_productos_aun_no_en_tienda` (lo que leen Vender, Apartados, Cambios, Buscar y Existencias) da lo mismo con la función
  *      de antes y con la de ahora, como líder y como integrante.
- *   5. RÁPIDA. Lee solo filas de `stock` y de `movimientos` de las prendas con orden: nunca más que las que esas prendas tienen. Se cuenta
- *      con el planificador buscando por índice, que es lo que elige con las tablas de producción y con un año de volumen (en una base de
- *      semilla las tablas caben en un par de páginas y le da lo mismo recorrerlas enteras).
+ *   5. RÁPIDA. Lee solo filas de `stock` y de `movimientos` de las prendas con orden: nunca más que las que esas prendas tienen, ni la
+ *      primera vez ni con el plan ya guardado (la octava llamada). Se cuenta con el plan que Postgres elige solo, con 300 prendas SIN orden al
+ *      lado que suman tanto stock y tantos movimientos como tenía producción el 2026-12-23 (10.800 y 21.600 filas). En una base de semilla
+ *      las tablas caben en un par de páginas y le da lo mismo recorrerlas enteras: ahí la cuenta no dice nada, y así salió roja en el CI.
  *      CONTROL: una versión que arma la lista entera de lo que pasó por una tienda da la MISMA respuesta (mismo md5) y lee, además, todas
- *      las filas de una prenda sin orden. El md5 solo no cuida la velocidad; esta cuenta sí.
+ *      las filas de las prendas sin orden. El md5 solo no cuida la velocidad; esta cuenta sí. Se imprime también cuánto lee la de antes.
  *   6. SIGUE SIENDO UNA REGLA. PL/pgSQL (en SQL la tienda web tardaba 3 s más: `20261106014000`), `security definer`, su `search_path`, y
  *      nadie de afuera la ejecuta.
  *   7. EL CANDADO. Desde el cuerpo de main, la migración deja el suyo; pegada dos veces, el mismo; sobre un cuerpo que no es ninguno de
@@ -28,7 +29,8 @@
  * CÓMO. Cada caso corre en UNA transacción que termina en ROLLBACK: la base no cambia. La escena crea sus prendas adentro; toma además
  * hasta dos prendas que ya existen con stock en una tienda (en una copia con volumen, con un año de movimientos) y les abre una orden.
  * Si la base todavía tiene el cuerpo de main (aún no se pegó la migración), se pega adentro de la transacción: la base del CI ya la trae.
- * Sin `analyze` (deja su cuenta de filas aunque la transacción se deshaga) y sin fechas fijas.
+ * La única huella que queda es la del caso 5: sus filas deshechas ocupan sitio y su `analyze` deja la cuenta de filas aunque la transacción
+ * se deshaga. Por eso ese caso termina con un `vacuum analyze` de las cuatro tablas que infló. Sin fechas fijas.
  *
  * USO
  *   pnpm pruebas:productos-por-etapa-rapida                  → contra la base `postgres` del stack local
@@ -244,7 +246,7 @@ select pg_temp.stock('s_dos_ordenes_terminadas_en_taller', 1, :'taller', 1);
 insert into escena
   select 'v_ya_en_tienda_' || row_number() over (order by p.id), p.id, 'en_tienda'
     from retail.productos p
-   where p.referencia not like 'Escena etapas %'
+   where p.id not in (select e.producto_id from escena e)
      and exists (select 1 from retail.variantes v
                    join retail.stock s on s.variante_id = v.id and s.cantidad > 0
                    join retail.ubicaciones u on u.id = s.ubicacion_id and u.tipo = 'tienda'
@@ -421,40 +423,61 @@ begin
   return (coalesce((v_plan -> 0 -> 'Plan' ->> 'Shared Hit Blocks')::bigint, 0) + coalesce((v_plan -> 0 -> 'Plan' ->> 'Shared Read Blocks')::bigint, 0))
          || ' bloques, ' || round((v_plan -> 0 ->> 'Execution Time')::numeric, 1) || ' ms';
 end $f$;`;
-  // El tope: las filas de stock (dos preguntas las miran) y de movimientos de las prendas con una orden viva. Y el ruido: una prenda SIN
-  // orden con más movimientos en una tienda que ese tope: quien arme la lista entera los lee todos.
+  // El tope: las filas de stock (dos preguntas las miran) y de movimientos de las prendas con una orden viva. Y el volumen: 300 prendas SIN
+  // orden, sin disparadores (son filas de relleno) y con sus estadísticas al día, para que Postgres elija como en producción.
+  const LLAMAR = (n) => `do $llamar$ begin for i in 1..${n} loop perform count(*) from ${VIVA}(); end loop; end $llamar$;`;
   const r = correr(`${PRELUDIO}${HUELLA}${LISTA_ENTERA}${MEDIDOR}
 select (select 2 * count(*) from retail.stock s join retail.variantes v on v.id = s.variante_id
          where v.producto_id in (select o.producto_id from retail.producciones o where o.estado <> 'anulada'))
      + (select count(*) from retail.movimientos m join retail.variantes v on v.id = m.variante_id
          where v.producto_id in (select o.producto_id from retail.producciones o where o.estado <> 'anulada')) as tope \\gset
-\\o /dev/null
-select pg_temp.modelo('z_ruido_sin_orden', 3, null);
-select pg_temp.stock('z_ruido_sin_orden', n, :'tienda', 5) from generate_series(1, 3) n;
+set local session_replication_role = replica;
+create temp table ruido on commit drop as select gen_random_uuid() as id, n from generate_series(1, 300) n;
+insert into retail.productos (id, referencia, categoria_id)
+  select r.id, 'Ruido de la prueba ' || r.n, (select c.id from retail.categorias c order by c.nombre limit 1) from ruido r;
+insert into retail.variantes (producto_id, precio, color_codigo, talla_id)
+  select r.id, 50, c.codigo, t.id
+    from ruido r
+    cross join (select codigo from retail.colores order by codigo limit 3) c
+    cross join (select id from retail.tallas order by id limit 4) t;
+insert into retail.stock (variante_id, ubicacion_id, cantidad)
+  select v.id, u.id, 3 from retail.variantes v join ruido r on r.id = v.producto_id
+   cross join (values (:'tienda'::uuid), (:'tienda2'::uuid), (:'taller'::uuid)) u(id);
 insert into retail.movimientos (variante_id, ubicacion_id, tipo, cantidad, motivo)
-  select pg_temp.variante('z_ruido_sin_orden', 1 + g % 3), :'tienda', 'salida', 1, 'ruido de la prueba' from generate_series(1, :tope + 1) g;
-\\o
--- De fábrica (informativo: depende del tamaño de la base y de la máquina).
-select pg_temp.bloques('select count(*) from ${VIVA}()');
--- Con el planificador buscando por índice y sin guardar el plan de una llamada para la otra.
-set local plan_cache_mode = force_custom_plan;
-set local enable_seqscan = off;
-set local enable_hashjoin = off;
-set local enable_mergejoin = off;
+  select v.id, case when n.n % 2 = 0 then :'tienda'::uuid else :'tienda2'::uuid end, 'salida', 1, 'ruido de la prueba'
+    from retail.variantes v join ruido r on r.id = v.producto_id cross join generate_series(1, 6) n(n);
+set local session_replication_role = origin;
+analyze retail.productos;
+analyze retail.variantes;
+analyze retail.stock;
+analyze retail.movimientos;
 select :tope;
+select pg_temp.filas_leidas('select count(*) from ${VIVA}()');
+${LLAMAR(6)}
 select pg_temp.filas_leidas('select count(*) from ${VIVA}()');
 select pg_temp.filas_leidas('select count(*) from pg_temp.etapa_lista_entera()');
 select pg_temp.huella('pg_temp.etapa_lista_entera', null) || '~' || pg_temp.huella('${VIVA}', null);
+-- Informativo: dependen de la máquina y de lo que Postgres crea sobre las órdenes.
+select pg_temp.bloques('select count(*) from ${VIVA}()');
+select pg_temp.filas_leidas('select count(*) from pg_temp.etapa_de_antes()') || ' filas, ' || pg_temp.bloques('select count(*) from pg_temp.etapa_de_antes()');
 rollback;`);
+  // Las filas deshechas ocupan sitio hasta que alguien limpia: se devuelve la base a su tamaño y a sus estadísticas.
+  const limpio = correr("vacuum analyze retail.productos, retail.variantes, retail.stock, retail.movimientos;");
+  if (!limpio.ok) console.log(`  (no se pudo limpiar el volumen de la prueba: ${elError(limpio.mensaje)})`);
   if (!r.ok) {
     esperar("se puede contar lo que lee la función", false, elError(r.mensaje));
   } else {
-    const [informativo, tope, viva, entera, huellas] = r.salida.split("\n");
+    const [tope, viva, octava, entera, huellas, informativo, antes] = r.salida.split("\n");
     const [md5Entera, md5Viva] = (huellas ?? "").split("~");
     esperar(
-      `rápida: lee ${viva} filas de stock y movimientos, y las prendas con orden tienen ${tope} (de fábrica en esta base: ${informativo})`,
+      `rápida: con 300 prendas sin orden al lado lee ${viva} filas de stock y movimientos, y las prendas con orden tienen ${tope} (${informativo}; la de antes, ${antes})`,
       Number(tope) > 0 && Number(viva) <= Number(tope),
       `leyó ${viva} filas y el tope son ${tope}: está leyendo filas de prendas sin orden`,
+    );
+    esperar(
+      `y con el plan ya guardado (la octava llamada seguida), ${octava}`,
+      Number(octava) > 0 && Number(octava) <= Number(tope),
+      `leyó ${octava} filas y el tope son ${tope}: el plan guardado lee filas de prendas sin orden`,
     );
     esperar(
       `control: la versión que arma la lista entera da la misma respuesta y lee ${entera} filas, más que el tope`,
