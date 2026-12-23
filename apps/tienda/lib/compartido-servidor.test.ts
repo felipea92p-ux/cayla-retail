@@ -8,6 +8,7 @@ vi.mock("server-only", () => ({}));
 
 // La caché de datos de Next, en memoria y con el reloj de la prueba. Next sirve la copia vencida y la rehace por detrás; aquí se rehace en el
 // momento, para contar sin carreras cuántas veces se pidió cada cosa (lo que se decide es lo mismo). `revalidate: false` no vence nunca.
+// Cuánto tarda en verse un cambio y qué se sirve cuando la base falla, con la copia vencida de verdad: `compartido-frescura.test.ts`.
 const guardado = new Map<string, { valor: unknown; en: number }>();
 vi.mock("next/cache", () => ({
   unstable_cache:
@@ -52,6 +53,8 @@ const E3 = "c".repeat(32);
 const S1 = "1".repeat(32);
 const S2 = "2".repeat(32);
 const S3 = "3".repeat(32);
+/** Lo que contesta la base mientras la migración no está pegada: el error del driver lleva su SQLSTATE (así se sabe que contestó). */
+const NO_EXISTE = Object.assign(new Error("function retail.tienda_huella_estable() does not exist"), { code: "42883" });
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -161,7 +164,7 @@ describe("lecturaPorHuella", () => {
 
   it("sin huellas (las funciones todavía no están en la base), arma como antes: cada medio minuto, sin pedir la huella dentro, y lo anota una vez", async () => {
     huellasDeLaBase = async () => {
-      throw new Error("function retail.tienda_huella_estable() does not exist");
+      throw NO_EXISTE;
     };
     expect(await lector(null)).toBe("catálogo 1");
     expect(await visitaTras(31)).toBe("catálogo 1");
@@ -266,7 +269,7 @@ describe("lecturaConNiveles: la lectura pesada se guarda con la huella estable y
 
   it("sin huellas no se mezcla nada: la lectura pesada tal como la arma la base (con SU stock), cada medio minuto, y los niveles ni se piden", async () => {
     huellasDeLaBase = async () => {
-      throw new Error("function retail.tienda_huella_estable() does not exist");
+      throw NO_EXISTE;
     };
     expect(await catalogo(null)).toBe("catálogo 1");
     base = { ...base, dato: "catálogo 2" };
