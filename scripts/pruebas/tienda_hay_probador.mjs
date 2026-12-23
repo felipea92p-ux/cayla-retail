@@ -379,7 +379,8 @@ console.log("6. La conexión sin la consulta de tipos (fetch_types: false)");
     esperar("leer en la base las funciones que la tienda llama", false, r.mensaje);
   } else {
     const d = JSON.parse(r.salida.split("\n").at(-1));
-    esperar(`el código de la tienda nombra ${nombres.size} funciones retail.tienda_* y la base tiene ${d.encontradas} (si no encuentra casi todas, no prueba nada)`, nombres.size > 60 && d.encontradas >= nombres.size - 3);
+    // «Casi todas»: una base a la que le falta una migración posterior de la tienda (la prueba solo mete la suya) no tiene las últimas.
+    esperar(`el código de la tienda nombra ${nombres.size} funciones retail.tienda_* y la base tiene ${d.encontradas} (si no encuentra casi todas, no prueba nada)`, nombres.size > 60 && d.encontradas >= nombres.size * 0.9);
     esperar(
       "ninguna devuelve un arreglo, un tipo compuesto ni filas: todas responden jsonb, texto, número, sí/no o nada, que el driver lee sin la consulta de tipos",
       d.devuelven_arreglo_o_filas.length === 0,

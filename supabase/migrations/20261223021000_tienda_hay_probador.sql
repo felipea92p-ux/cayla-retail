@@ -37,7 +37,7 @@
 -- QUÉ NO CAMBIA. `tienda_probador` no se toca: la página del probador y «Pruébatelo» la siguen pidiendo. La web que hoy está en producción
 -- no llama a ninguna de las dos funciones nuevas: sigue igual con esta migración pegada.
 --
--- CÓMO SE PEGA (producción: Felipe, ninguna sesión). UNA sola parte, re-ejecutable: dos `create or replace function`, sus `comment`,
+-- CÓMO SE PEGA (en producción, solo con el OK de Felipe). UNA sola parte, re-ejecutable: dos `create or replace function`, sus `comment`,
 -- `revoke` y `grant`. Sin `alter` ni políticas (no toma las tablas de auth ni de storage). Va ANTES de publicar la tienda: la tienda nueva,
 -- sin esta función, no muestra «Arma el tuyo» en la cabecera (el probador sigue abriendo por su dirección).
 -- VERIFICACIÓN: `select jsonb_object_length(retail.tienda_hay_probador() -> 'prendas'), jsonb_array_length(retail.tienda_probador(null) -> 'prendas');`

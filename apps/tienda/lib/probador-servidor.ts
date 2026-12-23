@@ -1,19 +1,26 @@
 import "server-only";
 import { cache } from "react";
 import { SEGUNDOS_DEL_CATALOGO } from "./catalogo-servidor";
-import { db, lecturaCompartida, lecturaPorHuella } from "./compartido-servidor";
+import { db, lecturaCompartida, lecturaConNiveles } from "./compartido-servidor";
+import { probadorConNiveles } from "./niveles";
 import type { Prenda } from "./catalogo";
 import { hayParaProbar, interpretarListasParaProbar, interpretarProbador, type LecturaProbador, type ListasParaProbar } from "./probador";
 
 // Lo del probador (ADR-0434, actividad 4) es igual para todos los que miran la misma tienda: el largo, los recortes y el precio y el
 // stock de cada color. Se revisa el mismo medio minuto que el catálogo, con el que se junta en la página: cien clientes armando su look a
-// la vez son una consulta a la base, no cien; y como el catálogo, se vuelve a pedir solo si cambió la huella (`lecturaPorHuella`, 2026-11-13).
-const probadorCompartido = lecturaPorHuella("tienda-probador-v2", SEGUNDOS_DEL_CATALOGO, async (conHuella, sedeId: string | null) => {
-  const [fila] = conHuella
-    ? await db()`select retail.tienda_probador(${sedeId}::uuid) as dato, retail.tienda_catalogo_version() as huella`
-    : await db()`select retail.tienda_probador(${sedeId}::uuid) as dato`;
-  return { dato: fila?.dato ?? null, huella: typeof fila?.huella === "string" ? fila.huella : null };
-});
+// la vez son una consulta a la base, no cien. Como el catálogo (ADR-0760), una venta no lo rearma: `retail.tienda_probador` se guarda bajo
+// la huella ESTABLE y el stock de cada color lo pone `probadorConNiveles` desde `retail.tienda_niveles` (`lecturaConNiveles`).
+const probadorCompartido = lecturaConNiveles(
+  "tienda-probador-v3",
+  SEGUNDOS_DEL_CATALOGO,
+  async (conHuella, sedeId: string | null) => {
+    const [fila] = conHuella
+      ? await db()`select retail.tienda_probador(${sedeId}::uuid) as dato, retail.tienda_huella_estable() as estable`
+      : await db()`select retail.tienda_probador(${sedeId}::uuid) as dato`;
+    return { dato: fila?.dato ?? null, estable: fila?.estable };
+  },
+  probadorConNiveles,
+);
 
 // La cabecera de TODA página del catálogo pregunta «¿hay algo para probar?» para mostrar «Arma el tuyo» (2026-11-07). Con la lectura de medio
 // minuto, cada página con la copia vencida relanzaba el probador entero (1,25 s de CPU en una base de 2 núcleos) solo para un sí o un no: fue

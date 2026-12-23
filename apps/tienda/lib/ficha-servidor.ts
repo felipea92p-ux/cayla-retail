@@ -2,15 +2,18 @@ import "server-only";
 import { cache } from "react";
 import { leerConRespaldo } from "./base";
 import { SEGUNDOS_DEL_CATALOGO } from "./catalogo-servidor";
-import { db, lecturaCompartida } from "./compartido-servidor";
+import { db, lecturaPorHuella } from "./compartido-servidor";
 import { interpretarFicha, interpretarSeparadas, type Ficha } from "./ficha";
 
-// La ficha es la misma para todos los que miran esa prenda en esa tienda (no lleva nada de quién mira): se comparte entre visitas el
-// mismo tiempo que el catálogo. Era la lectura más pedida de la tienda en producción (735 de las primeras lecturas, 2026-10-16).
-// «Separar» vuelve a mirar precio y stock en la base, así que nunca se separa con un dato viejo.
-const fichaCompartida = lecturaCompartida("tienda-ficha-v1", SEGUNDOS_DEL_CATALOGO, async (productoId: string, sedeId: string | null) => {
-  const [fila] = await db()`select retail.tienda_ficha(${productoId}::uuid, ${sedeId}::uuid) as ficha`;
-  return fila?.ficha ?? null;
+// La ficha es la misma para todos los que miran esa prenda en esa tienda (no lleva nada de quién mira): se comparte entre visitas.
+// Era la lectura más pedida de la tienda en producción (735 de las primeras lecturas, 2026-10-16). Desde el ADR-0760 va por huella, con la
+// completa (trae el nivel de cada talla en cada tienda): se vuelve a pedir solo cuando cambia algo que la tienda muestra, no cada medio
+// minuto. «Separar» vuelve a mirar precio y stock en la base, así que nunca se separa con un dato viejo.
+const fichaCompartida = lecturaPorHuella("tienda-ficha-v2", SEGUNDOS_DEL_CATALOGO, "completa", async (conHuella, productoId: string, sedeId: string | null) => {
+  const [fila] = conHuella
+    ? await db()`select retail.tienda_ficha(${productoId}::uuid, ${sedeId}::uuid) as dato, retail.tienda_huella_estable() as estable, retail.tienda_huella_stock() as stock`
+    : await db()`select retail.tienda_ficha(${productoId}::uuid, ${sedeId}::uuid) as dato`;
+  return { dato: fila?.dato ?? null, estable: fila?.estable, stock: fila?.stock };
 });
 
 /** La ficha de una prenda publicada, al precio de la tienda `sedeId` (o, sin ella, al mayor entre las tiendas de la web), con su nivel
