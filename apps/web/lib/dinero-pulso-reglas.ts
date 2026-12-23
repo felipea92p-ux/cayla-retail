@@ -5,6 +5,7 @@
 
 import { cuentasVisibles, type CuentaDinero } from "./cuentas-dinero-reglas";
 import { cajaDiaria, conLoRegistrado, etiquetaSemana, fechaEnPalabras, fraseBajoMinimo, puntoMasBajo, queFaltaEnLaProyeccion, soles, type FaltaProy, type Proyeccion, type SemanaProy } from "./flujo-caja-reglas";
+import { listaDicha } from "./lista-dicha";
 import { diasHasta, type FilaPorPagar } from "./por-pagar-consolidado-reglas";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -12,13 +13,17 @@ const suma = (cs: readonly CuentaDinero[]) => r2(cs.reduce((a, c) => a + (c.sald
 
 // ---- 1. ¿Dónde está mi plata? -------------------------------------------------------------------------------------------
 
-export type ParteTienes = { clave: "bancos" | "camino" | "efectivo" | "compras" | "debes_compras"; titulo: string; monto: number };
+export type ParteTienes = { clave: "bancos" | "camino" | "efectivo"; titulo: string; monto: number };
 export type Tienes = {
-  /** Bancos + en camino + efectivo; sin la tarjeta de crédito, que es deuda. */
+  /** Bancos + en camino + efectivo; sin la tarjeta de crédito, que es deuda, ni lo que las compradoras tienen para comprar (ADR-0754). */
   total: number;
   partes: ParteTienes[];
   /** Lo que se debe en tarjetas de crédito de CAYLA (en positivo). */
   tarjeta: number;
+  /** ADR-0754: lo entregado a las compradoras que todavía no gastan. Va aparte: no suma en `total`. */
+  compradoras: number;
+  /** Lo que las compradoras gastaron de más y CAYLA les debe (en positivo). También aparte, como la tarjeta. */
+  debesCompradoras: number;
   /** Algún saldo no se ve (el cajón abierto lo ve quien cierra la caja). */
   ocultas: boolean;
   /** Lo que está guardado y no en el banco: cajas fuertes y lo que lleva el líder. Es lo que se puede depositar. */
@@ -31,11 +36,11 @@ export function tienesPulso(cuentas: readonly CuentaDinero[], ubicacionId: strin
   const bancos = suma(vis.filter((c) => c.tipo === "banco"));
   const camino = suma(vis.filter((c) => c.tipo === "por_abonar"));
   const efectivo = suma(vis.filter((c) => c.tipo === "cajon" || c.tipo === "caja_fuerte" || c.tipo === "por_rendir"));
-  // ADR-0621: el fondo de compras ya viene sin lo gastado (aunque el papel siga por completar): es lo que las compradoras tienen para comprar.
-  // Lo que queda (nunca negativo, como `fn_flujo_por_volver`); lo que una compradora gastó de más es lo que CAYLA le debe, y va aparte.
+  // ADR-0754: lo entregado para comprar ya salió de tus cuentas, así que no suma en «tienes»; se dice aparte. ADR-0621: el fondo ya viene
+  // sin lo gastado (aunque el papel siga por completar). Lo que una compradora gastó de más es lo que CAYLA le debe (nunca se netea con el resto).
   const fondos = vis.filter((c) => c.tipo === "fondo");
-  const compras = r2(fondos.reduce((a, c) => a + Math.max(c.saldo ?? 0, 0), 0));
-  const debesCompras = r2(fondos.reduce((a, c) => a + Math.min(c.saldo ?? 0, 0), 0));
+  const compradoras = r2(fondos.reduce((a, c) => a + Math.max(c.saldo ?? 0, 0), 0));
+  const debesCompradoras = r2(fondos.reduce((a, c) => a - Math.min(c.saldo ?? 0, 0), 0));
   const guardado = suma(vis.filter((c) => c.tipo === "caja_fuerte" || c.tipo === "por_rendir"));
   const tarjeta = Math.abs(suma(vis.filter((c) => c.tipo === "tarjeta_credito")));
   const ocultas = vis.some((c) => c.saldo === null && c.tipo !== "tarjeta_credito");
@@ -43,14 +48,16 @@ export function tienesPulso(cuentas: readonly CuentaDinero[], ubicacionId: strin
   if (vis.some((c) => c.tipo === "banco")) partes.push({ clave: "bancos", titulo: "En los bancos", monto: bancos });
   if (vis.some((c) => c.tipo === "por_abonar")) partes.push({ clave: "camino", titulo: "En camino (tarjeta por abonar)", monto: camino });
   if (vis.some((c) => c.tipo === "cajon" || c.tipo === "caja_fuerte" || c.tipo === "por_rendir")) partes.push({ clave: "efectivo", titulo: "En efectivo", monto: efectivo });
-  if (compras > 0) partes.push({ clave: "compras", titulo: "Por volver de compras", monto: compras });
-  if (debesCompras < 0) partes.push({ clave: "debes_compras", titulo: "Le debes a las compradoras", monto: debesCompras });
-  const total = r2(bancos + camino + efectivo + compras + debesCompras);
-  const frase =
-    partes.length === 0
-      ? "Todavía no hay cuentas con saldo."
-      : `${partes.map((p) => `${p.titulo.toLowerCase()} ${soles(p.monto)}`).join(" · ")}${tarjeta > 0 ? `. Aparte, debes ${soles(tarjeta)} en la tarjeta de crédito` : ""}${ocultas ? ". El cajón abierto lo ve quien cierra la caja" : ""}.`;
-  return { total, partes, tarjeta, ocultas, guardado, frase: frase.charAt(0).toUpperCase() + frase.slice(1) };
+  const total = r2(bancos + camino + efectivo);
+  const aparte = [
+    compradoras > 0 ? `Aparte, las compradoras tienen ${soles(compradoras)} para comprar` : null,
+    debesCompradoras > 0 ? `Les debes ${soles(debesCompradoras)} a las compradoras` : null,
+    tarjeta > 0 ? `Aparte, debes ${soles(tarjeta)} en la tarjeta de crédito` : null,
+    ocultas ? "El cajón abierto lo ve quien cierra la caja" : null,
+  ].filter((t): t is string => t !== null);
+  const dicho = [listaDicha(partes.map((p) => `${p.titulo.toLowerCase()} ${soles(p.monto)}`)), ...aparte].filter((t) => t !== "");
+  const frase = partes.length === 0 ? "Todavía no hay cuentas con saldo." : `${dicho.join(". ")}.`;
+  return { total, partes, tarjeta, compradoras, debesCompradoras, ocultas, guardado, frase: frase.charAt(0).toUpperCase() + frase.slice(1) };
 }
 
 // ---- 2. ¿Me alcanza? --------------------------------------------------------------------------------------------------

@@ -71,6 +71,8 @@ describe("etapaDe", () => {
     expect(etapaDe("caja_fuerte")).toBe("deposito");
     expect(etapaDe("por_rendir")).toBe("deposito");
     expect(etapaDe("cajon")).toBe("caja");
+    // ADR-0754: lo entregado a las compradoras no es una etapa de tu plata.
+    expect(etapaDe("fondo")).toBe("compras");
   });
 });
 
@@ -227,6 +229,7 @@ describe("totalesPorEtapa", () => {
     expect(t[2].total).toBe(4756);
     expect(t[3].total).toBe(302);
     expect(totalesPorEtapa([{ etapa: "caja", saldo: null }])[3]).toMatchObject({ total: 0, cuentas: 1 });
+    expect(totalesPorEtapa([{ etapa: "compras", saldo: 285 }]).map((x) => [x.total, x.cuentas])).toEqual([[0, 0], [0, 0], [0, 0], [0, 0]]);
   });
 });
 

@@ -153,7 +153,7 @@ export const GUIA_FIN_RESUMEN: Guia = {
       id: "libre",
       ancla: "fin-resumen.libre",
       titulo: "Lo que puedes usar",
-      texto: "La cifra grande es lo que puedes gastar sin dejar de pagar nada. Es lo que hay en bancos y cajas menos lo que ya tiene dueño: lo de CLAURE, el fondo de compras, lo que pagas en 14 días y el IGV que vas juntando. Cada bolsillo te lleva a donde se paga. Mirando una sede, ves su efectivo.",
+      texto: "La cifra grande es lo que puedes gastar sin dejar de pagar nada: bancos y cajas menos lo que ya tiene dueño (CLAURE, lo que pagas en 14 días y el IGV). Lo de las compradoras va aparte, no entra. Cada bolsillo te lleva a donde se paga. Mirando una sede, ves su efectivo.",
     },
     {
       id: "como-se-calcula",
@@ -760,7 +760,7 @@ export const GUIA_FIN_CUENTAS: Guia = {
       id: "total",
       ancla: "fin-dinero.total",
       titulo: "Cuánta plata tienes",
-      texto: "La cifra grande es lo que tiene la sede que elegiste arriba (o toda CAYLA con «Todas»). El círculo la parte por cuenta, con el color de su etapa: pasa el mouse por una porción y el centro te dice cuál es. Si debes en la tarjeta de crédito, lo dice aparte: es deuda, no plata.",
+      texto: "Lo que tiene la sede elegida (o toda CAYLA con «Todas»). El círculo la parte por cuenta, con el color de su etapa: pasa el mouse por una porción y el centro dice cuál es. Aparte, sin sumar: la deuda de la tarjeta de crédito y lo que las compradoras tienen para comprar.",
     },
     {
       id: "etapas",

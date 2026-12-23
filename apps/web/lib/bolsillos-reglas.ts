@@ -1,20 +1,22 @@
 import { fechaEnPalabras, loQueHayEnCuentas, type CajaProxima } from "./caja-proxima-reglas";
 import { soles, type Proyeccion, type SalidaProy } from "./flujo-caja-reglas";
 import type { CuentaDinero } from "./cuentas-dinero-reglas";
+import { listaDicha } from "./lista-dicha";
 
 // Finanzas ▸ Resumen, camino «A · Bolsillos» (Felipe 2026-11-09; maqueta docs/maquetas/finanzas-resumen-de-punta-a-punta-2026-11/): lo que hay en bancos y
 // cajas, partido en bolsillos con dueño, y lo que queda «Libre para usar».
 //
 // LA REGLA (decidida por Felipe el 2026-11-09, «Todo lo que tiene dueño»): Libre para usar = lo que hay en bancos y cajas
+//   (sin lo que las compradoras tienen del fondo de compras: ya salió de tus cuentas, ADR-0754)
 //   − lo que es de CLAURE (lo que Claudia vendió en Lima)
-//   − lo que las compradoras tienen del fondo de compras (ADR-0621)
+//   − lo que les debes a las compradoras que gastaron de más
 //   − lo que se paga en los próximos 14 días (el equipo, SUNAT, proveedores, alquiler y recibos, lo demás)
 //   − el IGV que se va juntando este mes y se paga el mes que viene
 //   − la planilla que Dynamic ya pagó y aquí todavía no bajó del banco (ya salió: sigue sumando en las cuentas solo porque falta registrarlo).
 // Es la lectura prudente: NO cuenta lo que se va a vender. Si da negativo, es lo que falta para cubrir lo que ya tiene dueño.
 //
 // UNA SOLA VERDAD. Todo sale de la misma proyección de caja que dibuja «Próximos» (`fn_flujo_caja_proyeccion`, vía `cajaProxima`): el saldo de hoy ya
-// viene sin CLAURE ni el fondo de compras (`loQueHayEnCuentas` los vuelve a sumar para «lo que tienes»), los pagos son sus `salidas` hasta el último día
+// viene sin CLAURE ni el fondo de compras (para «lo que tienes» vuelve a sumarse lo de CLAURE; el fondo se dice aparte), los pagos son sus `salidas` hasta el último día
 // de la caja (`caja.hasta`, hoy + 14) y el IGV que se junta es su fila `igv:<mes>` que cae después de esa ventana. Ninguna cifra se calcula aparte.
 //
 // CONTRATO. Promete: los bolsillos suman exactamente `tienes − libre`. Nunca promete: el reparto por sede (los bancos son de CAYLA entera, D-32);
@@ -42,8 +44,10 @@ export type SaldoBolsillos =
       /** Lo que hay en bancos y cajas hoy (lo mismo que «¿Cuánto tienes?»). */
       tienes: number;
       libre: number;
-      /** De qué está hecho lo que tienes, en palabras de tienda («A mano S/ 42,897 · por llegar S/ 56,146»): decidido el 2026-10-29 para «¿Cuánto tienes?». */
+      /** De qué está hecho lo que tienes, en palabras de tienda («A mano S/ 42,897 y por llegar S/ 56,146»): decidido el 2026-10-29 para «¿Cuánto tienes?». */
       tienesDetalle: string;
+      /** ADR-0754: lo que las compradoras tienen para comprar. Aparte: no está en `tienes`. */
+      compradoras: number;
       /** El último día que cuentan los pagos (hoy + 14). */
       hasta: string;
       bolsillos: Bolsillo[];
@@ -76,7 +80,7 @@ const NOMBRE: Record<ClaveBolsillo, string> = {
   proveedores: "Para proveedores",
   fijos: "Alquiler y recibos",
   otros: "Otros pagos",
-  compras: "Fondo de compras",
+  compras: "Les debes a las compradoras",
   claure: "De CLAURE",
   planilla: "Planilla ya pagada",
 };
@@ -136,8 +140,9 @@ export type DesgloseTienes = { enMano: number; porAbonar: number; otros: number;
  * fuertes y bancos»: el 27-oct-2026 el 56 % del titular (S/ 56,146 de S/ 99,570) era tarjeta y QR que las máquinas todavía no depositaban, más un
  * fondo y plata por rendir. Aquí se reparte esa suma por tipo con los saldos que la base ya calculó, y solo se devuelve si las partes suman la cifra
  * de arriba (S/ 0.50 de tolerancia): si una cuenta no se ve (saldo nulo) o las lecturas se desfasaron, `null` y la tarjeta queda como estaba.
+ * ADR-0754: el fondo de compras no es parte de «tienes»; se cuenta aparte (`porVolver`, y `debesCompras` si gastaron de más).
  */
-export function desgloseDeTienes(cuentas: readonly CuentaDinero[] | null, saldoHoy: number): DesgloseTienes | null {
+export function desgloseDeTienes(cuentas: readonly CuentaDinero[] | null, tienes: number): DesgloseTienes | null {
   if (!cuentas) return null;
   const suman = cuentas.filter((c) => c.tipo !== "tarjeta_credito");
   if (suman.some((c) => c.saldo === null)) return null;
@@ -150,26 +155,30 @@ export function desgloseDeTienes(cuentas: readonly CuentaDinero[] | null, saldoH
     const saldo = c.saldo ?? 0;
     if (c.tipo === "banco" || c.tipo === "caja_fuerte" || c.tipo === "cajon") enMano += saldo;
     else if (c.tipo === "por_abonar") porAbonar += saldo;
-    // ADR-0621: el fondo de compras ya viene sin lo gastado; lo que queda es lo que está por volver. Si gastó de más, CAYLA le debe: va aparte.
+    // ADR-0621: el fondo de compras ya viene sin lo gastado; lo que queda está en manos de las compradoras. Si gastó de más, CAYLA le debe.
     else if (c.tipo === "fondo" && !c.archivada && saldo > 0) porVolver += saldo;
-    else if (c.tipo === "fondo") debesCompras += saldo;
+    else if (c.tipo === "fondo" && !c.archivada) debesCompras += saldo;
     else otros += saldo;
   }
   const d = { enMano: r2(enMano), porAbonar: r2(porAbonar), otros: r2(otros), porVolver: r2(porVolver), debesCompras: r2(debesCompras) };
-  return Math.abs(d.enMano + d.porAbonar + d.otros + d.porVolver + d.debesCompras - saldoHoy) < 0.5 ? d : null;
+  return Math.abs(d.enMano + d.porAbonar + d.otros - tienes) < 0.5 ? d : null;
 }
 
-/** La línea de la tarjeta: lo que está a mano y, aparte, lo que no lo está todavía. Sin nada aparte, el texto de siempre, que ya era exacto. */
+/** La línea de la tarjeta: lo que está a mano y lo que no lo está todavía; aparte, lo de las compradoras (no suma). Sin nada de eso, el texto de siempre. */
 export function detalleDeTienes(d: DesgloseTienes | null | undefined): string {
   const siempre = "Bancos, cajas y cajones.";
   if (!d) return siempre;
-  const aparte: string[] = [];
-  if (Math.abs(d.porAbonar) > 0.005) aparte.push(`por llegar ${soles(d.porAbonar)}`);
-  if (Math.abs(d.otros) > 0.005) aparte.push(`con el líder ${soles(d.otros)}`);
-  if (Math.abs(d.porVolver) > 0.005) aparte.push(`por volver de compras ${soles(d.porVolver)}`);
-  if (d.debesCompras < -0.005) aparte.push(`menos ${soles(-d.debesCompras)} que le debes a las compradoras`);
-  if (!aparte.length) return siempre;
-  return `A mano ${soles(d.enMano)} · ${aparte.join(" · ")}`;
+  const todaviaNo = [
+    Math.abs(d.porAbonar) > 0.005 ? `por llegar ${soles(d.porAbonar)}` : null,
+    Math.abs(d.otros) > 0.005 ? `con el líder ${soles(d.otros)}` : null,
+  ];
+  const tuyo = todaviaNo.some(Boolean) ? `${listaDicha([`A mano ${soles(d.enMano)}`, ...todaviaNo])}.` : siempre;
+  return d.porVolver > 0.005 ? `${tuyo} Aparte, las compradoras tienen ${soles(d.porVolver)}.` : tuyo;
+}
+
+/** Lo que las compradoras gastaron de más de su fondo (en positivo): CAYLA se lo debe. Sin las cuentas no se sabe y va en 0. */
+function deudaConCompradoras(cuentas: readonly CuentaDinero[] | null): number {
+  return r2((cuentas ?? []).filter((c) => c.tipo === "fondo" && !c.archivada).reduce((a, c) => a - Math.min(c.saldo ?? 0, 0), 0));
 }
 
 const ORDEN: readonly ClaveBolsillo[] = ["equipo", "sunat", "proveedores", "fijos", "otros", "compras", "claure", "planilla"];
@@ -203,7 +212,10 @@ export function saldoEnBolsillos({
   }
   if (!proyeccion) return { tipo: "sin_dato", motivo: "No se pudo leer lo que viene. Vuelve a cargar la página en un rato.", noSePudoLeer: true };
 
-  const tienes = loQueHayEnCuentas(caja);
+  // ADR-0754: lo entregado a las compradoras no es parte de lo que tienes. Si alguna gastó de más, se lo debes: va en su bolsillo.
+  const compradoras = caja.porVolver;
+  const debes = deudaConCompradoras(cuentas);
+  const tienes = r2(loQueHayEnCuentas(caja) - compradoras + debes);
   const aPago = (s: SalidaProy): PagoDelBolsillo => ({ fecha: s.fecha, titulo: s.tipo === "planilla" ? "Planilla" : s.titulo || s.detalle || "Pago", detalle: s.detalle, monto: r2(s.monto), atrasada: s.atrasada });
   const enVentana = proyeccion.salidas.filter((s) => s.monto > 0 && s.fecha <= caja.hasta);
   // El IGV del mes que corre cae el mes que viene, fuera de la ventana: se separa igual (Felipe 2026-11-09). Si ya cae dentro, va con los pagos.
@@ -221,10 +233,10 @@ export function saldoEnBolsillos({
   const bolsillos: Bolsillo[] = [];
   for (const clave of ORDEN) {
     if (clave === "compras" || clave === "claure" || clave === "planilla") {
-      const monto = r2(clave === "compras" ? caja.porVolver : clave === "claure" ? caja.deClaudia : Math.max(0, planillaSinSalida ?? 0));
+      const monto = r2(clave === "compras" ? debes : clave === "claure" ? caja.deClaudia : Math.max(0, planillaSinSalida ?? 0));
       const detalle =
         clave === "compras"
-          ? "Lo que las compradoras tienen para comprar mercadería"
+          ? "Gastaron de más de su fondo"
           : clave === "claure"
             ? "Lo que Claudia vendió en Lima: no es de CAYLA"
             : "Dynamic ya la pagó; falta registrar de qué banco salió";
@@ -242,7 +254,7 @@ export function saldoEnBolsillos({
       ? `de ${soles(tienes)} que tienes. Lo demás ya tiene dueño.`
       : `Tienes ${soles(tienes)} y lo que ya tiene dueño suma ${soles(tienes - libre)}: faltan ${soles(-libre)} para cubrirlo sin lo que vendas.`;
   const tienesDetalle = detalleDeTienes(desgloseDeTienes(cuentas, tienes));
-  return { tipo: "cayla", tienes, libre, tienesDetalle, hasta: caja.hasta, bolsillos, provisional: caja.provisional, sinPlanilla: caja.sinPlanilla, dicho };
+  return { tipo: "cayla", tienes, libre, tienesDetalle, compradoras, hasta: caja.hasta, bolsillos, provisional: caja.provisional, sinPlanilla: caja.sinPlanilla, dicho };
 }
 
 /** La cuenta de «Libre para usar», renglón por renglón, para la hoja «¿Cómo se calcula?». La última línea es el resultado. */

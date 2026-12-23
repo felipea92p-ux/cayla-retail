@@ -26,7 +26,7 @@ import { AYUDA_ETAPA, ETAPAS_EN_ORDEN, TEXTO_ETAPA, estadoDeAtencion, fraseDeEta
 // hoja de siempre. Sin la curva de 14 días de la maqueta: no hay una serie de saldos en la base.
 
 /** El color de cada etapa (un token, nunca un hex): el filete de su celda, sus porciones del círculo y la insignia de sus cuentas. */
-const COLOR_ETAPA = Object.fromEntries(ETAPAS_EN_ORDEN.map((e) => [e, colorDeEtapa(e)])) as Record<EtapaDinero, string>;
+const COLOR_ETAPA = Object.fromEntries([...ETAPAS_EN_ORDEN, "compras" as const].map((e) => [e, colorDeEtapa(e)])) as Record<EtapaDinero, string>;
 
 /** El ícono de cada aviso, en su círculo (los de la maqueta eran signos: «$», «↑», «≠», «S/»). */
 const ICONO_ATENCION: Record<TipoAtencion, LucideIcon> = {
@@ -99,7 +99,10 @@ export function PanoramaDinero({
 
   const totales = totalesPorEtapa(filas);
   const atencion = estadoDeAtencion(items.length, incompleto);
-  const visibles = etapa ? filas.filter((f) => f.etapa === etapa) : filas;
+  // ADR-0754: lo de las compradoras se ve en la lista, aparte y sin sumar; no es una etapa de tu plata.
+  const tuPlata = filas.filter((f) => f.etapa !== "compras");
+  const visibles = etapa ? tuPlata.filter((f) => f.etapa === etapa) : tuPlata;
+  const deCompradoras = etapa ? [] : filas.filter((f) => f.etapa === "compras");
   const sel = filas.find((f) => f.id === elegida) ?? null;
   const cuentaSel = cuentas.find((c) => c.id === elegida) ?? null;
 
@@ -115,6 +118,7 @@ export function PanoramaDinero({
       grupos.push({ clave: sede, titulo: sede, total: suma(f), filas: f });
     }
   }
+  if (deCompradoras.length) grupos.push({ clave: "compradoras", titulo: "Compradoras (aparte)", total: suma(deCompradoras), filas: deCompradoras });
 
   const ejecutar = (a: NonNullable<ItemAtencion["accion"]>) => {
     if (a.tipo === "movimiento") abrirMovimiento(a.que, a.cuentaId);
@@ -166,7 +170,7 @@ export function PanoramaDinero({
         <section className="card-cayla dp-lista" aria-label="Mis cuentas" data-guia="fin-dinero.cuentas">
           <div className="dp-lista-in">
           <div className="dp-lista-cab">
-            <TituloSeccion cuenta={visibles.length}>{etapa ? TEXTO_ETAPA[etapa] : "Mis cuentas"}</TituloSeccion>
+            <TituloSeccion cuenta={visibles.length + deCompradoras.length}>{etapa ? TEXTO_ETAPA[etapa] : "Mis cuentas"}</TituloSeccion>
           </div>
           <div className="dp-lista-modo">
             <SegmentoDeslizante
@@ -215,7 +219,7 @@ export function PanoramaDinero({
             <div className="dp-leyenda-etapas" aria-label="Qué es cada etapa">
               <span className="dp-versalita">Las etapas</span>
               <ul role="list">
-                {ETAPAS_EN_ORDEN.map((e) => (
+                {[...ETAPAS_EN_ORDEN, ...(filas.some((f) => f.etapa === "compras") ? (["compras"] as const) : [])].map((e) => (
                   <li key={e} style={{ ["--c" as string]: COLOR_ETAPA[e] } as CSSProperties}>
                     <i aria-hidden />
                     <span>
@@ -228,7 +232,7 @@ export function PanoramaDinero({
             </div>
           </div>
           <div className="dp-lista-pie">
-            <span>Suma de lo que ves</span>
+            <span>{deCompradoras.length ? "Suma de lo que tienes" : "Suma de lo que ves"}</span>
             <b className="dp-num">{montoConSigno(suma(visibles))}</b>
           </div>
           </div>

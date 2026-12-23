@@ -10,6 +10,12 @@ describe("repartoPorCuenta", () => {
     expect(r.porciones.map((p) => p.id)).toEqual(["bcp", "bcp-chico", "izipay", "fuerte", "caja"]);
   });
 
+  it("lo de las compradoras no entra al círculo ni a lo negativo (ADR-0754)", () => {
+    const r = repartoPorCuenta([fila("bcp", "banco", 100), fila("fondo", "compras", 12_500), fila("deuda", "compras", -40)]);
+    expect(r.porciones.map((p) => p.id)).toEqual(["bcp"]);
+    expect(r.negativo).toBe(0);
+  });
+
   it("cada porción dice su sede, salvo lo que viene en camino, que todavía no tiene", () => {
     const r = repartoPorCuenta([fila("caja", "caja", 280), fila("izipay", "camino", 150)]);
     expect(r.porciones.map((p) => [p.id, p.lugar])).toEqual([
