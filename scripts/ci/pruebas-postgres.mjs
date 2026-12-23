@@ -2683,6 +2683,12 @@ export const PRUEBAS = [
   // mes cerrado ni de antes del saldo inicial de su plata; el reintento con otra fecha dice que ya se guardó; el papel, la orden y el pago en los
   // libros llevan esa fecha; una sola firma de cada función. La migración se pega dos veces. ROLLBACK.
   "pruebas:mis-compras-fecha-del-papel",
+
+  // Toda función `security definer` que una cuenta puede llamar pregunta si es del equipo y obedece la respuesta, o está declarada pública con
+  // su motivo (ADR-0770): las llama de verdad, todas, como el líder y como cuatro cuentas sin acceso (solo Dynamic, alta pendiente, cesada,
+  // sin persona), en una base propia que copia de la local y borra al final. Una función nueva que no pregunta sale roja con qué hacer. Trae su
+  // control: cinco funciones hechas a propósito. No toca la base compartida.
+  "pruebas:puerta-de-cada-funcion",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

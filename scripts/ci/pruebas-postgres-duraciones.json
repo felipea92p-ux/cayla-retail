@@ -320,6 +320,7 @@
   "pruebas:proveedores-produccion": 1,
   "pruebas:proveedores-rubros": 1,
   "pruebas:proveedores-ventas-diarias": 1,
+  "pruebas:puerta-de-cada-funcion": 45,
   "pruebas:purgar-producto": 25,
   "pruebas:quien-pendientes": 1,
   "pruebas:reabrir-envio": 8,

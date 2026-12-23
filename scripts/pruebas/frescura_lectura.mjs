@@ -192,6 +192,9 @@ const DESHACER_CUADRE = deshacer(MIGRACION_CUADRE);
  *  ninguna guarda anterior reconoce. Cada parche posterior se suma aquí, el más nuevo primero. */
 const MIGRACION_VARA = leerMigracion("20261008120000_frescura_vara_cayla.sql");
 const DESHACER_VARA = deshacer(MIGRACION_VARA);
+/** La puerta del equipo (ADR-0770, 20261223220000): fn_temporada_efectiva pregunta si la cuenta es del equipo. Se deshace donde se mide la
+ *  cadena (T0, T12, T12b); va aparte de los parches de fn_frescura_sede, así que su orden con ellos no importa. */
+const DESHACER_PUERTA = deshacer(leerMigracion("20261223220000_cada_funcion_pregunta_si_eres_del_equipo.sql"));
 /** Bolsas de despacho (2026-10-10, 20261010233000): fn_frescura_sede deja fuera las familias apagadas. Es el parche más nuevo: se deshace
  *  ANTES que la vara, y antes de medir «la base de hoy» de la cadena (T12, T12b), que es la de la vara. */
 const MIGRACION_FAMILIAS_APAGADAS = leerMigracion("20261010233000_analisis_y_frescura_ignoran_familias_apagadas.sql");
@@ -492,6 +495,7 @@ ${k("LIBRO_CON_LISTA", `(select d ~ 'fn_ledger_puntos\\(p_ubicacion_id, v_desde,
 ${k("COLUMNAS_CONF", `(select array_to_string(p.proargnames, ',') from pg_proc p where p.oid = '${FIRMA_CONF}'::regprocedure)`)}
 -- La guarda nombra el cuerpo de la migración que MANDA cada función: se mide sin los parches posteriores (las familias apagadas, 20261010233000).
 ${DESHACER_FAMILIAS_APAGADAS}
+${DESHACER_PUERTA}
 ${k("MD5", `(select string_agg(proname || '=' || md5(prosrc), ',' order by proname) from pg_proc where pronamespace = 'retail'::regnamespace and proname in (${EN_FUNCIONES}))`)}`,
   (o) => {
     afirmar(
@@ -2441,6 +2445,7 @@ correr(
   "T12 · la guarda de la que manda fn_frescura_sede y fn_confianza_registro (20260929100000, paso 4): pegada otra vez deja lo mismo; con una de las dos parchada en vivo aborta y no la pisa; las que no toca siguen con su parche; la de revisión 9 después aborta",
   `-- Como quedó el paso 4, antes del cuadre del piso (el cuadre se prueba en cuadrar_piso.mjs, C12).
 ${DESHACER_FAMILIAS_APAGADAS}
+${DESHACER_PUERTA}
 ${DESHACER_VARA}
 ${DESHACER_CUADRE}
 select ${MD5S} as antes \\gset
@@ -2495,6 +2500,7 @@ correr(
   `-- La base de hoy (con el cuadre del piso y la vara de CAYLA encima), la del cuadre (sin la vara) y la del paso 4 (sin él):
 -- la cadena llega a la tercera; el cuadre, a la segunda; la vara, a la primera.
 ${DESHACER_FAMILIAS_APAGADAS}
+${DESHACER_PUERTA}
 select ${MD5S} as hoy \\gset
 ${DESHACER_VARA}
 select ${MD5S} as tras_cuadre \\gset
