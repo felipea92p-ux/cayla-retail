@@ -7,8 +7,10 @@ import {
   armarDias,
   desdeDePagos,
   eleccionPorDefecto,
+  enQueVa,
   esPorPagos,
   estadoDia,
+  lecturaDelDeposito,
   llavePago,
   pagosQueCalzan,
   resumenDeposito,
@@ -279,5 +281,38 @@ describe("el botón de los pagos de un día", () => {
     expect(textoCuantosPagos(d9, { dias: [QR9], pagos: [] })).toBe("2 pagos");
     expect(textoCuantosPagos(d9, { dias: [], pagos: ["venta_pago:a"] })).toBe("1 de 2 pagos");
     expect(desdeDePagos("2026-11-10")).toBe("2026-09-09");
+  });
+});
+
+describe("la hoja espera los cobros antes de registrar", () => {
+  it("solo registra con los días y los pagos leídos", () => {
+    expect(lecturaDelDeposito("lista", "lista")).toBe("lista");
+    expect(lecturaDelDeposito("lista", "leyendo")).toBe("leyendo");
+    expect(lecturaDelDeposito("leyendo", "lista")).toBe("leyendo");
+    expect(lecturaDelDeposito("leyendo", "leyendo")).toBe("leyendo");
+  });
+  it("una lectura que falla se dice de una vez, aunque la otra siga", () => {
+    expect(lecturaDelDeposito("lista", "falla")).toBe("falla");
+    expect(lecturaDelDeposito("leyendo", "falla")).toBe("falla");
+    expect(lecturaDelDeposito("falla", "leyendo")).toBe("falla");
+    expect(lecturaDelDeposito("falla", "lista")).toBe("falla");
+  });
+  // Por qué importa: con los días leídos y los pagos todavía no, lo marcado se registraría por días, sin decir qué pagos cubrió, y esos
+  // días ya no se podrían cuadrar pago por pago.
+  it("sin los pagos, lo marcado iría por días", () => {
+    const sinPagos = armarDias([lote(QR9, 121, 0)], null);
+    expect(esPorPagos(sinPagos, { dias: [sinPagos[0]!.lote.clave], pagos: [] })).toBe(false);
+  });
+  // Lo mismo pasa si los días son de una lectura y los pagos de otra: entró un cobro entre las dos y el día ya no calza.
+  it("con los días de antes y los pagos de ahora, también iría por días", () => {
+    const antes = armarDias([lote(QR9, 100, 0)], [pago("a", QR9, "2026-11-09T15:10:00Z", 100, 100), pago("b", QR9, "2026-11-09T19:45:00Z", 21, 21)]);
+    expect(esPorPagos(antes, { dias: [antes[0]!.lote.clave], pagos: [] })).toBe(false);
+  });
+  it("por eso, al volver a leer, lo de la lectura anterior ya no cuenta", () => {
+    expect(enQueVa({ lectura: "izi|hoy|0", falla: false }, "izi|hoy|0")).toBe("lista");
+    expect(enQueVa({ lectura: "izi|hoy|0", falla: false }, "izi|hoy|1")).toBe("leyendo");
+    expect(enQueVa({ lectura: "izi|hoy|0", falla: true }, "izi|hoy|0")).toBe("falla");
+    expect(enQueVa({ lectura: "izi|hoy|0", falla: true }, "izi|hoy|1")).toBe("leyendo");
+    expect(enQueVa(null, "izi|hoy|0")).toBe("leyendo");
   });
 });
