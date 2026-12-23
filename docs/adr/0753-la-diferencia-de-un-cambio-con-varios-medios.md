@@ -1,6 +1,6 @@
 # ADR-0753 — La diferencia de un cambio se paga con uno o varios medios, como en Vender
 
-- **Fecha:** 2026-12-22 · **Estado:** construido y probado en local, **sin pegar en producción** (espera el OK de Felipe) · rama `claude/wonderful-goodall-o5nzvc`.
+- **Fecha:** 2026-12-22 · **Estado:** construido, y **su SQL en producción desde el 2026-12-22** (con el OK de Felipe); la web, al fusionar el PR #2173 · rama `claude/wonderful-goodall-o5nzvc`.
 - **Pedido (Felipe, 2026-12-22):** «en Cambios, al pagar si hay diferencia, que se puedan poner varios métodos de pago, más intuitivo, como en punto de venta; ahí es un
   simple combo y no se ve muy bien la opción». Con la pantalla ya cambiada a las fichas, confirmó partir el pago: «Sí, partir el pago».
 - **Sigue a:** ADR-0053 (la diferencia cuadra la caja), ADR-0470 (una prenda por varias), ADR-0671 (los comprobantes de un cambio), ADR-0747 (la tanda).
@@ -59,3 +59,9 @@ cuenta. Para verlo: `supabase/migrations/20261222231000_cambio_varios_medios_par
 ## Producción
 
 Tres archivos, en orden. El primero va en **dos** pegados (la política, sola). La web se puede publicar antes o después.
+
+**Pegado el 2026-12-22, entre las 19:01 y las 19:26** (Claude, con `execute_sql` y el OK de Felipe), cada parte en su transacción:
+- **Antes, en solo lectura:** 15 de las 17 funciones de las que depende eran iguales, letra por letra, a las probadas. Las otras dos (`fn_calcular_esperado_caja` y
+  `fn_cuenta_sellada`) solo diferían en comentarios; la parte 2 se ensayó en local sobre el texto exacto de producción. Ninguna función de allá leía el medio sin estar en la lista.
+- **Después:** las 17 funciones con la huella esperada, anónimo sin permiso y nadie escribe en `cambio_pagos` directo. El esperado de las 210 cajas cerradas y los 54 cambios, idénticos, y se siguió vendiendo.
+- **De la parte 3 se pegó solo la fila de INV-32:** las otras 31 reglas ya eran idénticas a la siembra. INV-32 da cero hallazgos.

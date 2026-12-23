@@ -1446,7 +1446,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   **Desde el ADR-0753 (2026-12-22) la diferencia se paga con uno o VARIOS medios, como en Vender:** `CambioMedio.tsx` (fichas `<FichasMedioVarias>` y un monto por medio; reglas
   en `lib/cambio-pagos-reglas.ts`), nada viene marcado, y con dos o más `CambiosFlujo` llama a la RPC `registrar_cambio_con_pagos` (compone las de siempre con el medio 'mixto' y anota
   `cambio_pagos`). La web lo ofrece solo si responde `fn_cambio_acepta_varios_medios`. Quien suma plata de cambios por medio lee la vista `cambios_por_medio`; Caja los lee con
-  `lib/cambio-pagos.ts` (migraciones 20261222231000/232000/233000, sin pegar en producción).
+  `lib/cambio-pagos.ts` (migraciones 20261222231000/232000/233000, en producción desde el 2026-12-22).
   `registrar_cambio_varias` (una entrada, una salida por prenda, todo o nada; renglones en
   `cambio_salidas`, de solo agregar, con su llave diferida al cambio; operación propia
   `registrar_cambio_varias` en `OPERACIONES_CON_MARCA` y en `fn_resolver_intento`). Sin extras, el
