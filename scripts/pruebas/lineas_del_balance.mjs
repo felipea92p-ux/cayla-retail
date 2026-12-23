@@ -29,6 +29,7 @@
  *
  * USO
  *   pnpm pruebas:lineas-del-balance
+ *   pnpm pruebas:lineas-del-balance --base cayla_x   → contra otra base del mismo contenedor (una copia)
  */
 
 import { execFileSync } from "node:child_process";
@@ -41,7 +42,9 @@ import { DESHACER_LINEAS, PEGAR_DE_NUEVO_LINEAS, REHACER_LINEAS } from "./_desha
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder: opera y ve todas las sedes
-const ARGS = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
+const ARG_BASE = process.argv.indexOf("--base");
+const BASE = ARG_BASE > 0 ? process.argv[ARG_BASE + 1] : "postgres";
+const ARGS = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const M_CLAURE = readFileSync(join(RAIZ, "supabase", "migrations", "20261028212000_balance_mercaderia_de_claure_en_consignacion.sql"), "utf8");
 
@@ -195,7 +198,7 @@ ${REHACER_LINEAS}
 -- Que la comparación no está ciega: tres mutantes, cada uno solo.
 ${MUTANTE("destino", "retail.fn_bal_transito_lineas(date)", "t.ubicacion_origen_id", "t.ubicacion_destino_id")}
 ${MUTANTE("sin_despues", "retail.fn_bal_stock_lineas(date, uuid[])", "select * from actual union all select * from despues union all", "select * from actual union all")}
-${MUTANTE("costo_de_hoy", "retail.fn_bal_stock(date)", "retail.fn_costo_en_al(a.variante_id, a.ubicacion_id, fin.t)", "v.costo")}
+${MUTANTE("costo_de_hoy", "retail.fn_bal_stock(date)", "else coalesce(dt.costo, hc.costo, dc.costo, v.costo, 0) end", "else v.costo end")}
 ${MUTANTE("sin_lista", "retail.fn_bal_stock_lineas(date, uuid[])", "where p_variantes is null or a.variante_id = any (p_variantes)", "where true",
           `select ${CON_LISTA_DIFIERE} > 0;`)}`);
   const [hoyA, pasadoA, limaAyer, viajaA, viaja, suman, conLista, lineasDeA, diferencias, fechas, mDestino, mSinDespues, mCostoDeHoy, mSinLista] =
