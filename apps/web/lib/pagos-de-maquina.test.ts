@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LotePendiente } from "./cuentas-dinero-reglas";
 import { armarDias } from "./deposito-pago-por-pago";
 import { leerPagoMaquina } from "./emparejar-maquinas";
-import { leerPagosPorDepositar } from "./pagos-de-maquina";
+import { leerDepositosDeMaquina, leerPagosPorDepositar } from "./pagos-de-maquina";
 
 type Fila = { hora: string; origen_id: string };
 
@@ -85,5 +85,53 @@ describe("leerPagosPorDepositar", () => {
     const recortadas = todas.filter((f) => !f.depositado && !f.dia_sin_detalle);
     expect(armarDias(lotes, recortadas.map(leerPagoMaquina))).toEqual(armarDias(lotes, todas.map(leerPagoMaquina)));
     expect(armarDias(lotes, recortadas.map(leerPagoMaquina)).map((d) => d.conDetalle)).toEqual([true, true, false, false]);
+  });
+});
+
+type Movimiento = { id: string; tipo: string; estado: string; cuenta_origen_id: string; fecha: string; monto: number };
+
+/** El libro de dinero en un PostgREST de mentira: filtra en la base y, como el de verdad, entrega 1.000 filas y no avisa. */
+function libroConTope(movimientos: Movimiento[], falla: { message: string } | null = null) {
+  const cliente = {
+    rpc() {
+      let quedan = [...movimientos];
+      const consulta = {
+        eq(columna: keyof Movimiento, valor: string) {
+          quedan = quedan.filter((m) => m[columna] === valor);
+          return consulta;
+        },
+        order: () => consulta,
+        range: (desde: number, hasta: number) =>
+          Promise.resolve(falla ? { data: null, error: falla } : { data: quedan.slice(desde, Math.min(hasta + 1, desde + 1000)), error: null }),
+      };
+      return consulta;
+    },
+  };
+  return cliente;
+}
+
+const movimiento = (i: number, extra: Partial<Movimiento> = {}): Movimiento => ({
+  id: `m${i}`, tipo: "gasto", estado: "vigente", cuenta_origen_id: "caja", fecha: "2026-01-05", monto: 10, ...extra,
+});
+const deposito = (i: number, extra: Partial<Movimiento> = {}) => movimiento(i, { tipo: "abono_tarjeta", cuenta_origen_id: "maquina", monto: 45.9, ...extra });
+
+describe("leerDepositosDeMaquina", () => {
+  it("encuentra el depósito aunque el libro de dinero pase de mil filas", async () => {
+    const libro = [...Array.from({ length: 1500 }, (_, i) => movimiento(i)), deposito(1500)];
+    expect(await leerDepositosDeMaquina(libroConTope(libro), "maquina")).toEqual([{ fecha: "2026-01-05", centimos: 4590 }]);
+  });
+
+  it("trae todos los depósitos de la máquina aunque sean más de mil", async () => {
+    const libro = Array.from({ length: 2300 }, (_, i) => deposito(i));
+    expect(await leerDepositosDeMaquina(libroConTope(libro), "maquina")).toHaveLength(2300);
+  });
+
+  it("no cuenta los anulados, los de otra máquina ni los otros movimientos", async () => {
+    const libro = [deposito(1, { estado: "anulado" }), deposito(2, { cuenta_origen_id: "otra" }), movimiento(3, { cuenta_origen_id: "maquina" })];
+    expect(await leerDepositosDeMaquina(libroConTope(libro), "maquina")).toEqual([]);
+  });
+
+  it("si no se pudo leer devuelve null, no una lista vacía", async () => {
+    expect(await leerDepositosDeMaquina(libroConTope([deposito(1)], { message: "sin red" }), "maquina")).toBeNull();
   });
 });

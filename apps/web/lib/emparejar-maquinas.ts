@@ -6,7 +6,7 @@
 // el día del lote anterior hasta D−1. El sábado y el domingo caen juntos en el lote del lunes. Un feriado sin lote alarga el siguiente:
 // por eso, si el extracto trae el lote anterior, la ventana empieza en su día.
 
-import { revisarComision, type LotePendiente } from "./cuentas-dinero-reglas";
+import { DESVIO_COMISION_PUNTOS, revisarComision, type LotePendiente } from "./cuentas-dinero-reglas";
 import { fechaCorta } from "./gastos-reglas";
 import { solesDeCentimos, type LineaExtracto } from "./extracto-interbank";
 
@@ -23,6 +23,8 @@ export type PropuestaLote = {
   brutoCentimos: number;
   comisionCentimos: number;
   estado: EstadoPropuesta;
+  /** Si se ofrece registrarlo de un toque. No lo es si la «comisión» sería dinero que falta. */
+  registrable: boolean;
   /** Qué mirar antes de registrarlo; nulo si cuadra. */
   motivo: string | null;
 };
@@ -41,10 +43,14 @@ export function loteAnteriorDe(fecha: string): string {
   return diaAntes(fecha, new Date(`${fecha}T12:00:00Z`).getUTCDay() === 1 ? 2 : 1);
 }
 
+/** Sin tarifa no hay con qué medir la comisión: por encima de este porcentaje, la diferencia no se da por comisión. */
+export const TOPE_COMISION_SIN_TARIFA_PCT = 5;
+
 /**
  * Por cada lote de Vendemás del extracto, del más viejo al más nuevo, los días pendientes que cubre y si la comisión que resulta es la
  * normal. Un día se asigna a un solo lote. La regla de «comisión normal» es la del formulario del depósito (`revisarComision`): la misma
- * en los dos lugares.
+ * en los dos lugares. Aquí, además, si lo que falta para llegar a lo cobrado es más que la comisión normal, no se ofrece registrarlo:
+ * sería anotar como comisión un cobro que no llegó.
  */
 export function emparejarVendemas(lineas: readonly LineaExtracto[], pendientes: readonly LotePendiente[], registrados: readonly DepositoRegistrado[] = []): PropuestaLote[] {
   const lotes = lineas.filter((l) => l.tipo === "lote_vendemas" && l.centimos > 0).sort((a, b) => a.orden - b.orden);
@@ -52,7 +58,7 @@ export function emparejarVendemas(lineas: readonly LineaExtracto[], pendientes: 
   const usados = new Set<string>();
   return lotes.map((linea, i) => {
     // Antes que nada: si esta línea ya tiene su depósito en el ERP (mismo día y mismo monto), no se propone otra vez.
-    if (yaEstan.has(linea.orden)) return { linea, dias: [], brutoCentimos: 0, comisionCentimos: 0, estado: "ya_registrado" as const, motivo: null };
+    if (yaEstan.has(linea.orden)) return { linea, dias: [], brutoCentimos: 0, comisionCentimos: 0, estado: "ya_registrado" as const, registrable: false, motivo: null };
     const desde = i > 0 ? lotes[i - 1].fecha : loteAnteriorDe(linea.fecha);
     const hasta = diaAntes(linea.fecha);
     const dias = pendientes
@@ -68,15 +74,23 @@ export function emparejarVendemas(lineas: readonly LineaExtracto[], pendientes: 
         brutoCentimos,
         comisionCentimos,
         estado: "sin_ventas",
+        registrable: false,
         motivo: `No hay ventas de Vendemás por depositar del ${fechaCorta(desde)} al ${fechaCorta(hasta)}: o este depósito ya está registrado, o esas ventas se anotaron con otra máquina.`,
       };
     }
     if (comisionCentimos < 0) {
-      return { linea, dias, brutoCentimos, comisionCentimos, estado: "revisar", motivo: "Llegó más de lo que se cobró esos días: falta anotar una venta, o una venta con tarjeta quedó en otra máquina." };
+      return { linea, dias, brutoCentimos, comisionCentimos, estado: "revisar", registrable: false, motivo: "Llegó más de lo que se cobró esos días: falta anotar una venta, o una venta con tarjeta quedó en otra máquina." };
     }
     const esperado = dias.every((d) => d.esperado !== null) ? dias.reduce((s, d) => s + aCentimos(d.esperado ?? 0), 0) / 100 : null;
     const aviso = revisarComision({ bruto: brutoCentimos / 100, comision: comisionCentimos / 100, esperado });
-    return { linea, dias, brutoCentimos, comisionCentimos, estado: aviso ? "revisar" : "cuadra", motivo: aviso };
+    const real = (comisionCentimos / brutoCentimos) * 100;
+    const normal = esperado === null ? TOPE_COMISION_SIN_TARIFA_PCT : (aCentimos(esperado) / brutoCentimos) * 100 + DESVIO_COMISION_PUNTOS;
+    if (real > normal) {
+      const sale = aviso ?? `La comisión sale ${real.toFixed(1)} % y esta máquina no tiene tarifa con que compararla.`;
+      const motivo = `${sale} No lo registres como comisión: puede que un cobro no haya llegado o sea de otra máquina.`;
+      return { linea, dias, brutoCentimos, comisionCentimos, estado: "revisar", registrable: false, motivo };
+    }
+    return { linea, dias, brutoCentimos, comisionCentimos, estado: aviso ? "revisar" : "cuadra", registrable: true, motivo: aviso };
   });
 }
 
@@ -167,7 +181,11 @@ export type CuadreIzipay = {
   sinLlegar: PagoMaquina[];
   /** Líneas de días que ya tienen su depósito registrado: no se proponen otra vez. */
   yaRegistradas: LineaExtracto[];
+  /** Depósitos anotados que no calzan línea por línea: lo de su día y los tres anteriores no se propone. */
+  enDuda: DepositoEnDuda[];
 };
+
+export type DepositoEnDuda = { fecha: string; centimos: number; lineas: number };
 
 /** El día del lote anterior de Izipay cuando el extracto no lo trae: el viernes para un lote del lunes; el día anterior para los demás. */
 export function loteAnteriorIzipay(fecha: string): string {
@@ -176,6 +194,86 @@ export function loteAnteriorIzipay(fecha: string): string {
 
 const suma = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
 const porHora = (a: PagoMaquina, b: PagoMaquina) => a.hora.localeCompare(b.hora) || a.origenId.localeCompare(b.origenId);
+const idDe = (p: PagoMaquina) => `${p.origen}:${p.origenId}`;
+const esDeIzipay = (l: LineaExtracto) => (l.tipo === "qr_izipay" || l.tipo === "lote_izipay") && l.centimos > 0;
+/** Un depósito puede juntar lo de varios días: el lunes trae viernes, sábado y domingo. */
+const DIAS_QUE_JUNTA_UN_DEPOSITO = 3;
+
+/** Un grupo de `xs` que sume exactamente `meta`, o nulo. Entre varios, el que tiene más de los preferidos. Todos los valores son positivos. */
+function queSumen<T>(xs: readonly T[], valor: (x: T) => number, preferido: (x: T) => boolean, meta: number): T[] | null {
+  const alcanza = new Map<number, { puntos: number; usa: T[] }>([[0, { puntos: 0, usa: [] }]]);
+  for (const x of xs) {
+    const punto = preferido(x) ? 1 : 0;
+    for (const [s, sol] of [...alcanza]) {
+      const t = s + valor(x);
+      if (t > meta) continue;
+      const antes = alcanza.get(t);
+      if (!antes || sol.puntos + punto > antes.puntos) alcanza.set(t, { puntos: sol.puntos + punto, usa: [...sol.usa, x] });
+    }
+  }
+  return alcanza.get(meta)?.usa ?? null;
+}
+
+/**
+ * Qué líneas de Izipay ya están dentro de un depósito anotado. El depósito no guarda sus líneas, así que se deducen del dinero:
+ * primero, por su día, una línea del mismo monto o un grupo que sume exacto; si no, las de los QR que ya figuran depositados. Lo que
+ * aun así no se explica deja en duda su día y los anteriores: esas líneas no se proponen (se anotaría dos veces el mismo dinero).
+ */
+function lineasYaDepositadas(lineas: readonly LineaExtracto[], pagos: readonly PagoMaquina[], registrados: readonly DepositoRegistrado[]) {
+  const izi = lineas.filter(esDeIzipay).sort((a, b) => a.orden - b.orden);
+  const usadas = new Set<number>();
+  const enDuda = new Set<number>();
+  const dudas: DepositoEnDuda[] = [];
+  // Cada QR ya depositado explica UNA línea: primero los que dicen qué depósito los cubrió, después los de días sin detalle.
+  const depositados = pagos.filter((p) => p.medio === "qr" && (p.depositado || p.diaSinDetalle)).sort((a, b) => Number(b.depositado) - Number(a.depositado) || porHora(a, b));
+  const explicados = new Set<string>();
+  const explica = (l: LineaExtracto) =>
+    depositados.find((p) => !explicados.has(idDe(p)) && p.netoCentimos === l.centimos && p.fecha === l.fecha) ??
+    depositados.find((p) => !explicados.has(idDe(p)) && p.netoCentimos === l.centimos && p.fecha === diaAntes(l.fecha));
+  const usar = (l: LineaExtracto) => {
+    usadas.add(l.orden);
+    const p = l.tipo === "qr_izipay" ? explica(l) : undefined;
+    if (p) explicados.add(idDe(p));
+  };
+  const libresDe = (fecha: string) => izi.filter((l) => l.fecha === fecha && !usadas.has(l.orden));
+
+  if (izi.length === 0) return { usadas, enDuda, dudas, explicados };
+  const primero = diaAntes(izi.reduce((m, l) => (l.fecha < m ? l.fecha : m), izi[0].fecha), DIAS_QUE_JUNTA_UN_DEPOSITO);
+  const propios = registrados.filter((r) => r.fecha >= primero).sort((a, b) => a.fecha.localeCompare(b.fecha) || b.centimos - a.centimos);
+  const deVarias = propios.filter((r) => {
+    const una = libresDe(r.fecha).find((l) => l.centimos === r.centimos);
+    if (una) usar(una);
+    return !una;
+  });
+  const sinLineas = deVarias.filter((r) => {
+    const varias = queSumen(libresDe(r.fecha), (l) => l.centimos, (l) => l.tipo === "qr_izipay" && explica(l) !== undefined, r.centimos);
+    varias?.forEach(usar);
+    return !varias;
+  });
+  for (const r of sinLineas) {
+    let falta = r.centimos;
+    for (const p of depositados) {
+      if (explicados.has(idDe(p))) continue;
+      const l = izi.find((x) => x.tipo === "qr_izipay" && !usadas.has(x.orden) && x.centimos === p.netoCentimos && x.centimos <= falta && x.fecha <= r.fecha && (x.fecha === p.fecha || diaAntes(x.fecha) === p.fecha));
+      if (!l) continue;
+      usadas.add(l.orden);
+      explicados.add(idDe(p));
+      falta -= l.centimos;
+    }
+    if (falta === 0) continue;
+    const desde = diaAntes(r.fecha, DIAS_QUE_JUNTA_UN_DEPOSITO);
+    const tocadas = izi.filter((l) => !usadas.has(l.orden) && !enDuda.has(l.orden) && l.fecha >= desde && l.fecha <= r.fecha);
+    tocadas.forEach((l) => enDuda.add(l.orden));
+    if (tocadas.length > 0) dudas.push({ fecha: r.fecha, centimos: r.centimos, lineas: tocadas.length });
+  }
+  return { usadas, enDuda, dudas, explicados };
+}
+
+/** La marca de un envío (`p_token`): la misma si se reintenta lo mismo, distinta si cambia lo que se manda. */
+export function llaveDeEnvio(p: PropuestaIzipay | PropuestaLote): string {
+  const [fecha, centimos, partes] = "pagos" in p ? [p.fecha, p.netoCentimos, p.pagos.map(idDe)] : [p.linea.fecha, p.linea.centimos, p.dias.map((d) => d.clave)];
+  return [fecha, centimos, ...partes.sort()].join("|");
+}
 
 /**
  * Empareja el extracto con los pagos de Izipay. Los QR sueltos primero, por día y monto exactos, en el orden en que se cobraron (dos del
@@ -183,10 +281,10 @@ const porHora = (a: PagoMaquina, b: PagoMaquina) => a.hora.localeCompare(b.hora)
  * lo que queda de UNA tienda en su ventana: la tarjeta sola o con los QR que no llegaron sueltos (un QR pagado con tarjeta), al céntimo.
  * Un lote que no calza no se propone: dice qué revisar.
  */
-export function emparejarIzipay(lineas: readonly LineaExtracto[], pagos: readonly PagoMaquina[]): CuadreIzipay {
+export function emparejarIzipay(lineas: readonly LineaExtracto[], pagos: readonly PagoMaquina[], registrados: readonly DepositoRegistrado[] = []): CuadreIzipay {
   const libres = pagos.filter((p) => !p.depositado && !p.diaSinDetalle).sort(porHora);
   const usados = new Set<string>();
-  const id = (p: PagoMaquina) => `${p.origen}:${p.origenId}`;
+  const anotado = lineasYaDepositadas(lineas, pagos, registrados);
   const propuestas: PropuestaIzipay[] = [];
   const sinVenta: LineaExtracto[] = [];
   const yaRegistradas: LineaExtracto[] = [];
@@ -199,16 +297,22 @@ export function emparejarIzipay(lineas: readonly LineaExtracto[], pagos: readonl
     const llegaron: LineaExtracto[] = [];
     const explican: PagoMaquina[] = [];
     for (const l of delDia) {
-      const buscar = (dia: string) => libres.find((p) => p.medio === "qr" && p.fecha === dia && !usados.has(id(p)) && p.netoCentimos === l.centimos);
+      if (anotado.usadas.has(l.orden)) {
+        yaRegistradas.push(l);
+        continue;
+      }
+      if (anotado.enDuda.has(l.orden)) continue;
+      const buscar = (dia: string) => libres.find((p) => p.medio === "qr" && p.fecha === dia && !usados.has(idDe(p)) && p.netoCentimos === l.centimos);
       const p = buscar(fecha) ?? buscar(diaAntes(fecha));
       if (p) {
-        usados.add(id(p));
+        usados.add(idDe(p));
         llegaron.push(l);
         explican.push(p);
         continue;
       }
       // Sin venta libre que la explique: o su día ya está depositado (no se vuelve a ofrecer), o llegó sin venta.
-      const cubierta = pagos.some((x) => x.medio === "qr" && (x.depositado || x.diaSinDetalle) && (x.fecha === fecha || x.fecha === diaAntes(fecha)) && x.netoCentimos === l.centimos);
+      const cubierta = pagos.find((x) => x.medio === "qr" && (x.depositado || x.diaSinDetalle) && !anotado.explicados.has(idDe(x)) && (x.fecha === fecha || x.fecha === diaAntes(fecha)) && x.netoCentimos === l.centimos);
+      if (cubierta) anotado.explicados.add(idDe(cubierta));
       (cubierta ? yaRegistradas : sinVenta).push(l);
     }
     if (explican.length > 0) {
@@ -227,7 +331,12 @@ export function emparejarIzipay(lineas: readonly LineaExtracto[], pagos: readonl
     const desde = anterior.get(codigo) ?? loteAnteriorIzipay(l.fecha);
     anterior.set(codigo, l.fecha);
     const hasta = diaAntes(l.fecha);
-    const enVentana = libres.filter((p) => !usados.has(id(p)) && p.fecha >= desde && p.fecha <= hasta && p.netoTarjetaCentimos !== null);
+    if (anotado.usadas.has(l.orden)) {
+      propuestas.push({ clave: `lote:${l.orden}`, fecha: l.fecha, tipo: "lote", lineas: [l], pagos: [], netoCentimos: l.centimos, brutoCentimos: 0, estado: "ya_registrado", motivo: null });
+      continue;
+    }
+    if (anotado.enDuda.has(l.orden)) continue;
+    const enVentana = libres.filter((p) => !usados.has(idDe(p)) && p.fecha >= desde && p.fecha <= hasta && p.netoTarjetaCentimos !== null);
     const tiendas = [...new Set(enVentana.map((p) => p.ubicacionId))].sort((a, b) => Number(b === tiendaDe.get(codigo)) - Number(a === tiendaDe.get(codigo)));
     let calzo: PagoMaquina[] | null = null;
     for (const t of tiendas) {
@@ -242,7 +351,7 @@ export function emparejarIzipay(lineas: readonly LineaExtracto[], pagos: readonl
       if (calzo) break;
     }
     if (calzo) {
-      calzo.forEach((p) => usados.add(id(p)));
+      calzo.forEach((p) => usados.add(idDe(p)));
       tiendaDe.set(codigo, calzo[0].ubicacionId);
       propuestas.push({
         clave: `lote:${l.orden}`,
@@ -266,19 +375,20 @@ export function emparejarIzipay(lineas: readonly LineaExtracto[], pagos: readonl
       pagos: [],
       netoCentimos: l.centimos,
       brutoCentimos: 0,
-      estado: cubierto ? "ya_registrado" : "sin_ventas",
-      motivo: cubierto
-        ? null
-        : `Ninguna tienda suma ${solesDeCentimos(l.centimos)} con lo cobrado con tarjeta del ${fechaCorta(desde)} al ${fechaCorta(hasta)}: falta anotar una venta, o una tarjeta quedó en otra máquina.`,
+      estado: "sin_ventas",
+      motivo: `Ninguna tienda suma ${solesDeCentimos(l.centimos)} con lo cobrado con tarjeta del ${fechaCorta(desde)} al ${fechaCorta(hasta)}: falta anotar una venta, o una tarjeta quedó en otra máquina.${cubierto ? " También puede que ya esté en un depósito anotado con otra fecha." : ""}`,
     });
   }
 
   // 3. Lo que se cobró con QR en los días del extracto y no llegó por ningún lado.
   const desde = lineas.length ? lineas.reduce((m, l) => (l.fecha < m ? l.fecha : m), lineas[0].fecha) : "";
   const hasta = lineas.length ? lineas.reduce((m, l) => (l.fecha > m ? l.fecha : m), lineas[0].fecha) : "";
-  const sinLlegar = libres.filter((p) => p.medio === "qr" && !usados.has(id(p)) && p.fecha >= desde && p.fecha <= hasta);
+  // Un QR cuya línea está en duda no se dice «no llegó»: puede ser justo esa.
+  const dudosas = lineas.filter((l) => anotado.enDuda.has(l.orden));
+  const enDudaSuLinea = (p: PagoMaquina) => dudosas.some((l) => l.centimos === p.netoCentimos && (l.fecha === p.fecha || diaAntes(l.fecha) === p.fecha));
+  const sinLlegar = libres.filter((p) => p.medio === "qr" && !usados.has(idDe(p)) && p.fecha >= desde && p.fecha <= hasta && !enDudaSuLinea(p));
 
   propuestas.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.tipo.localeCompare(b.tipo));
   const porOrden = (a: LineaExtracto, b: LineaExtracto) => a.orden - b.orden;
-  return { propuestas, sinVenta: sinVenta.sort(porOrden), sinLlegar, yaRegistradas: yaRegistradas.sort(porOrden) };
+  return { propuestas, sinVenta: sinVenta.sort(porOrden), sinLlegar, yaRegistradas: yaRegistradas.sort(porOrden), enDuda: anotado.dudas };
 }
