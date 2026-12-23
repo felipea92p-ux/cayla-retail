@@ -150,10 +150,11 @@ Traslados casi no repetía lecturas: tenía esperas.
 
 - **El antes y el después, con la misma vara.** Las cargas del commit `7d4567194` se copiaron sin su dibujo y se midieron con la
   base de mentira; después, las nuevas con los mismos datos. De ahí salen las dos tablas.
-- **28 pruebas** en `lib/caja-carga.test.ts`, `lib/recibir-carga.test.ts` y `lib/traslados-carga.test.ts`: el presupuesto ronda
+- **32 pruebas** en `lib/caja-carga.test.ts`, `lib/recibir-carga.test.ts` y `lib/traslados-carga.test.ts`: el presupuesto ronda
   por ronda; que cada lista sale con sus nombres, cada cierre con su fondo y sus traslados y cada lote con su envío; que lo que
-  tumbaba la pantalla la sigue tumbando y lo que no, no; que una cuenta sin un módulo no pide lo de ese módulo; y los caminos
-  de respaldo.
+  tumbaba la pantalla la sigue tumbando y lo que no, no; que una cuenta sin un módulo no pide lo de ese módulo; los caminos de
+  respaldo; y los mismos lectores donde los usa otra pantalla (el historial de cierres, el modal por mes, el detalle de un
+  traslado en las pantallas de la guía).
 - **El control.** Con la lectura de los gastos de hoy puesta otra vez aparte, la prueba de Caja sale en rojo y nombra la
   consulta de más.
 - **La base, con casos reales** dentro de `begin … rollback` (`scripts/pruebas/caja_lecturas_compartidas.mjs`, 24 casos): como
