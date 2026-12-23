@@ -1,6 +1,7 @@
 # ADR-0758 · Los sondeos del navegador: un reloj por pestaña, una firma de campañas barata y un pulso
 
-- **Fecha:** 2026-12-22 · **Estado:** paso 1 construido (solo web, sin migración). Los pasos 2 y 3 se suman a este mismo ADR con su commit.
+- **Fecha:** 2026-12-22 · **Estado:** pasos 1 y 2 construidos. El paso 1 es solo web. El paso 2 es la migración
+  `20261223013000_campanas_firma_barata.sql`, **sin pegar en producción**: la pega Felipe. El paso 3 se suma a este mismo ADR con su commit.
 - **Pidió:** Felipe, al aprobar las correcciones del informe de rendimiento (`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`,
   hallazgo H3).
 - **Sigue a:** ADR-0363 (precios en vivo en todo el ERP), ADR-0603 (el aviso por WebSocket de `stock` y `ventas`), ADR-0701 (tickets del piso a la
@@ -105,6 +106,66 @@ SE ROMPE SI:
 - **`campanas_firma` deja de cambiar cuando cambia la lista de campañas:** la caja se quedaría con la lista vieja. Lo cuida la prueba de la base
   de esa función (`pnpm pruebas:campanas-por-sede`, caso 12).
 
+## Paso 2 · La firma de campañas, barata (`20261223013000_campanas_firma_barata.sql`)
+
+**El problema.** `campanas_firma(tienda)` era el md5 de `campanas_vigentes(tienda)`: para responder «¿cambió?» resolvía todas las variantes de
+la tienda contra todas las campañas y ofertas. 43 ms por llamada en producción (7.872 al día, el 5,6 % del tiempo de la base). Con un año de
+datos y un Aniversario, **segundos y 152 mil bloques** por llamada.
+
+**El concepto.** Para saber si algo cambió no hace falta volver a calcularlo: alcanza con anotar cada vez que alguien lo toca. Un contador que
+sube con cada escritura dice «cambió» en una lectura de una fila. Lo que un contador no ve es el paso del tiempo (una campaña que empieza mañana
+no escribe nada): por eso la llave lleva también el día. **Analogía CAYLA:** en vez de revisar prenda por prenda todo el piso para saber si
+cambió una etiqueta de descuento, se mira el número de la última hoja del cuaderno donde se anota cada cambio de etiquetas, y la fecha de hoy.
+**Mal hecho** se vería así: un contador en `stock` o en `ventas`, donde cada venta tendría que esperar a la anterior para subirlo.
+
+DECIDÍ:
+
+1. **Un contador de campañas** (`retail.campanas_version`, una fila) que sube por un disparador **por sentencia** en las 12 tablas de campañas,
+   ofertas y etiquetas de prenda (`etiquetas`, `variante_etiquetas`, `etiqueta_categorias`, `campana_sedes`, `campana_reglas` y sus seis tablas
+   hijas, y `empresas`). Es el patrón de `catalogo_version` (20260923184300). Ninguna de esas tablas la escribe una venta.
+2. **La llave** (`retail.fn_campanas_llave()`): `v<versión del catálogo>.c<versión de campañas>.d<día de Lima>.f<firma de las funciones>`.
+   - La versión del catálogo cubre `variantes`, `productos` y `categorias`, que ya la suben: no reciben otro disparador.
+   - `familias` pasa a subir la versión del catálogo: su «entra a los motores» decide qué prenda admite precio 0 y qué alcanza un monto de toda
+     la compra, y no lo cubría ningún contador.
+   - El día alcanza porque todas las vigencias son por día (`date` y días de la semana) y todo el árbol toma el tiempo de `fn_hoy_lima()`.
+   - La firma de las funciones (`pg_proc.xmin`, como en la huella de la tienda web): una migración que cambia la regla de qué campaña rige
+     cambia la lista sin escribir en ninguna tabla.
+3. **`campanas_firma(tienda)` devuelve esa llave.** Conserva su nombre, sus argumentos y sus permisos. La web publicada solo compara el texto
+   con el anterior, así que sigue funcionando sin tocarla.
+4. **La llave cubre más que la firma de antes:** también las ofertas de grupo, los montos y los precios propios de la tienda. Es lo que deja
+   que, en el paso 3, la caja no baje ninguna de sus cuatro listas mientras la llave no cambie.
+
+DESCARTÉ (con su porqué en la migración): un disparador en `stock`, `ventas` o `movimientos`; una suma de hashes de las tablas en cada sondeo;
+guardar el md5 y recalcularlo solo al subir el contador (la función tendría que escribir); ordenar los candados de los dos contadores tomando
+la fila del catálogo desde el disparador de campañas (una corrección de datos sobre `etiquetas` dejaría esperando a Recibir mercadería); y
+repetir en la llave la regla de «qué campaña rige ahora», que sería una segunda copia de `fn_campanas_en_sede`.
+
+**Cambia una decisión de ADR-0363.** Aquel ADR descartó «una versión de precios en la base (migración con disparadores en etiquetas)» por dos
+razones: era un cambio de esquema para ahorrar una lectura, y no vería las campañas que empiezan o terminan por fecha. La segunda ya no aplica
+(el día va en la llave), y la primera cambió de tamaño: esa lectura es hoy el 5,6 % del tiempo de la base.
+
+**Lo que cambia para quien la sondea:** la llave cambia SIEMPRE que cambiaría la firma de antes, y además cuando alguien pone una insignia que
+no es campaña, renombra una campaña o toca una campaña de otra tienda. Eso cuesta una relectura (en el marco, un `router.refresh()`), no un
+dato viejo. Las tablas de campañas se escriben 119 filas al día; el número de sentencias, que es lo que cuenta, es menor.
+
+SE ROMPE SI:
+
+- **Una función del árbol empieza a leer una tabla nueva y nadie le pone el disparador.** La prueba recorre el árbol en la base y falla con el
+  nombre de la tabla.
+- **Una campaña u oferta gana vigencia por hora.** La prueba falla si una tabla de campañas gana una columna de hora o si el árbol mira el reloj
+  por otro lado que `fn_hoy_lima()`.
+- **Una función escribe primero en campañas y después en el catálogo** mientras otra lo hace al revés: la base aborta una por interbloqueo.
+  Hoy las tres que escriben en los dos lados lo hacen en el mismo orden; la prueba lo vigila.
+- **Alguien carga datos con los disparadores apagados:** al terminar hay que subir el contador a mano.
+
+**Medido** (`node scripts/pruebas/campanas_firma_barata.mjs --base <copia con volumen> --medir`; 24.060 variantes, 4.286 en campaña en la
+tienda, mediana de 3 corridas dentro de un ROLLBACK). Los milisegundos dependen de la carga de la máquina; los bloques, no.
+
+| | Antes (md5 de la lista) | Después (la llave) |
+|---|---|---|
+| Con un Aniversario y cinco ofertas | 2,3 a 15 s · **152.465 bloques** | 0,3 a 0,6 ms · **45 bloques** |
+| Sin ninguna campaña vigente | 5,6 ms · 64 bloques | 0,3 a 0,6 ms · 45 bloques |
+
 ## Lo que se midió y no se construyó: saltar el refresco en las pantallas sin catálogo
 
 El pedido era saltar el `router.refresh()` automático solo donde es comprobable que no se ve nada del catálogo ni de precios. Se comprobó con
@@ -137,7 +198,13 @@ una pieza que corre en todas las pantallas. La palanca de verdad es otra y la de
 
 ## Verificado
 
-- `pnpm --filter web exec vitest run lib/turno-compartido.test.ts lib/precios-en-vivo-reglas.test.ts lib/precios-en-vivo-firma.test.ts`: en
+- **Paso 2.** `node scripts/pruebas/campanas_firma_barata.mjs --base <copia con un año de datos>`: 72 de 72. En 45 escenarios (cada tabla del
+  árbol, las sedes de una campaña, prendas que entran y salen, cuatro cruces de día y el reemplazo de una función) la llave cambia siempre; en
+  36 de ellos cambió la firma de antes, y en los otros 9 cambió algo que la firma de antes no veía. Sin cambios no cambia. Cinco controles
+  (una llave sin el contador, sin el día, sin la versión del catálogo, sin la firma de funciones, y un disparador apagado) salen en rojo, cada
+  uno en su escenario. La migración se pegó dos veces en una transacción, y el candado md5 rechaza una `campanas_firma` ajena.
+  `node scripts/pruebas/campanas_por_sede.mjs --base <la misma>`: 21 de 21, con su caso 12 puesto al día (ya no exige que sea el md5 de la lista).
+- **Paso 1.** `pnpm --filter web exec vitest run lib/turno-compartido.test.ts lib/precios-en-vivo-reglas.test.ts lib/precios-en-vivo-firma.test.ts`: en
   verde. La prueba del reloj compartido arma tres combos de la misma sede y exige una sola pregunta por vuelta, que el último en irse apague
   el reloj, que sin sesión o con la pestaña oculta no se pregunte, y que una lectura vieja no pise a una más nueva.
 - Los vigías que miran estos archivos: `relleno-silencioso`, `antes-de-declarar`, `arquitectura-cliente-servidor`, `stock-en-vivo-olvidar`,
