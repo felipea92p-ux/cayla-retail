@@ -812,7 +812,7 @@ function RegistrarMovimientoModal({
         setLeido({ maquinaId, lotes: lista, eleccion: eleccionPorDefecto(armarDias(lista, null), b.fecha, desdeDeLaMaquina), falla: !!error });
       });
     // Hasta dos meses atrás (lo que la base acepta en una lectura y en el registro por pagos); lo más viejo se deposita por día.
-    void leerPagosPorDepositar(createClient(), maquinaId, desdeDePagos(hoy), hoy).then(({ data, error }) => {
+    void leerPagosPorDepositar(createClient(), maquinaId, desdeDePagos(hoy), hoy, { soloPorDepositar: true }).then(({ data, error }) => {
       if (vivo) setPagosLeidos({ maquinaId, pagos: error ? null : (data ?? []).map(leerPagoMaquina) });
     });
     // El banco al que deposita esta máquina viene puesto; sin banco guardado, se elige (ya no se propone el primero de la lista).
