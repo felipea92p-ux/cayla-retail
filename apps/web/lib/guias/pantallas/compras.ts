@@ -2997,14 +2997,14 @@ export const GUIA_COMPRA_RAPIDA: Guia = {
       ancla: "compra.tipo",
       opcional: true,
       titulo: "Qué papel te dieron",
-      texto: "Factura, boleta, nota de venta, o nada. Con factura o boleta te pide la serie y el número: los copias tú y así la compra pasa sola a los libros.",
+      texto: "Factura, boleta, nota de venta, o nada. Con factura o boleta, copia la serie y el número si se leen: así la compra pasa sola a los libros.",
     },
     {
       id: "serie",
       ancla: "compra.serie",
       opcional: true,
       titulo: "La serie y el número del papel",
-      texto: "Cópialos como están arriba del papel (F001, 000123). Con ellos la compra entra sola a los libros cuando la tienda la recibe, sin que Compras tenga que copiarlos.",
+      texto: "Son opcionales. Cópialos como están arriba del papel (F001, 000123): con ellos la compra entra sola a los libros cuando la tienda la recibe. Si no se leen, Compras los completa después.",
     },
     {
       id: "fecha",
@@ -3060,7 +3060,7 @@ export const GUIA_COMPRA_RAPIDA: Guia = {
       ancla: "compra.guardar",
       opcional: true,
       titulo: "Guardar",
-      texto: "Guarda la compra: baja de tu plata y pasa sola a los libros cuando la tienda termine de contar. En la demo no la guardamos.",
+      texto: "Guarda la compra: baja de tu plata y pasa sola a los libros cuando la tienda termine de contar. Una factura o boleta sin número espera a Compras. En la demo no la guardamos.",
     },
     {
       id: "listo",
