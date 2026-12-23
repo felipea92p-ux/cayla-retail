@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { guardar, leer as leerLocal } from "@/lib/almacen-local";
+import { relojDelPulso, suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
+import { textoDelPulso } from "@/lib/pulso-de-pestana-reglas";
 import { claveTurnoGuardado, type FilaDeTurno, type TurnoGuardado } from "@/lib/responsable-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
 import { crearTurnoCompartido, FOTO_SIN_TURNO, type FotoDeTurno } from "@/lib/turno-compartido";
@@ -24,31 +26,18 @@ const turno = crearTurnoCompartido({
     const { data, error } = await createClient().rpc("fn_asesoras_de_turno", { p_ubicacion_id: ubicacionId });
     return error ? null : ((data ?? []) as FilaDeTurno[]);
   },
-  puedeSondear: async () => document.visibilityState === "visible" && (await haySesion()),
+  visible: () => document.visibilityState === "visible",
+  haySesion,
   memoria: {
     leer: (ubicacionId) => leerLocal<TurnoGuardado | null>(claveTurnoGuardado(ubicacionId), null),
     guardar: (ubicacionId, guardado) => void guardar(claveTurnoGuardado(ubicacionId), guardado),
   },
   ahora: () => new Date(),
-  cadaCuanto: (fn, ms) => {
-    const id = window.setInterval(fn, ms);
-    return () => window.clearInterval(id);
-  },
-  alVolver: (fn) => {
-    const alVolver = () => {
-      if (document.visibilityState === "visible") fn();
-    };
-    document.addEventListener("visibilitychange", alVolver);
-    // Volver a la ventana (la caja suele quedar visible detrás del kiosco de asistencia): se relee al toque.
-    window.addEventListener("focus", alVolver);
-    // Volvió la red: se relee al toque, sin esperar el próximo latido (la lista de memoria se reemplaza por la real).
-    window.addEventListener("online", fn);
-    return () => {
-      document.removeEventListener("visibilitychange", alVolver);
-      window.removeEventListener("focus", alVolver);
-      window.removeEventListener("online", fn);
-    };
-  },
+  ms: relojDelPulso,
+  // El reloj es el pulso de la pestaña (ADR-0758): late al llegar, cada `cadaMs` con la pestaña a la vista, y al volver a la pestaña,
+  // a la ventana (la caja suele quedar visible detrás del kiosco de asistencia) o a la red, con la huella de turno de ese instante.
+  reloj: (ubicacionId, cadaMs, alLatir) =>
+    suscribirAlPulso({ ubicacionId, senales: ["turno"], cadaMs, segundoViaje: true }, (latido, pedidoEn) => alLatir(textoDelPulso(latido, "turno"), pedidoEn)),
 });
 
 const sinNadie = () => {};
@@ -65,7 +54,8 @@ const fotoDelServidor = () => FOTO_SIN_TURNO;
  * falla se conserva la última lista buena: una venta sin conexión sigue pudiendo elegir a quien estaba presente. `fn_` está
  * en la lista de lectura de `espera-reglas.ts`, así que el sondeo no enciende el loader general.
  *
- * Un solo reloj por pestaña y sede (ADR-0758): todos los combos montados leen la misma lista, no cada uno la suya.
+ * Un solo reloj por pestaña y sede (ADR-0758): todos los combos montados leen la misma lista, no cada uno la suya. Y ese reloj es el
+ * pulso de la pestaña: en cada vuelta llega una huella de turno, y la lista se baja solo si la huella cambió.
  *
  * Memoria (ADR-0210): cada lectura buena se guarda en este navegador, por sede. Una pantalla que se ABRE sin red
  * (servida por el service worker) arranca con esa lista si tiene menos de 12 h (`turnoGuardadoVigente`), y el combo

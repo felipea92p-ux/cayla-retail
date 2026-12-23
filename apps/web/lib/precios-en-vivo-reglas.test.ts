@@ -5,6 +5,7 @@ import {
   firmaParaRecordar,
   hayQueReleerCampanas,
   mismosPrecios,
+  queReleerConElPulso,
   ticketConPreciosAlDia,
   type PreciosReleidos,
 } from "./precios-en-vivo-reglas";
@@ -148,5 +149,23 @@ describe("la caja pregunta la firma antes de bajar la lista de campañas (ADR-07
     expect(firmaParaRecordar(A, B)).toBeNull();
     expect(firmaParaRecordar(A, null)).toBeNull();
     expect(firmaParaRecordar(null, null)).toBeNull();
+  });
+});
+
+describe("la caja con el pulso: con la misma versión y la misma llave no se baja nada (ADR-0758)", () => {
+  const base = { version: 283, versionRecordada: 283, hayPrecios: true, llave: "v283.c17.d2026-12-22.f1-20", llaveRecordada: "v283.c17.d2026-12-22.f1-20" };
+  it("nada cambió: ni precios ni listas", () => {
+    expect(queReleerConElPulso(base)).toEqual({ precios: false, listas: false });
+  });
+  it("subió la versión del catálogo: se releen los precios (y las listas, porque la llave la lleva dentro)", () => {
+    expect(queReleerConElPulso({ ...base, version: 284, llave: "v284.c17.d2026-12-22.f1-20" })).toEqual({ precios: true, listas: true });
+  });
+  it("cambió una campaña, una oferta o el día: se releen las listas y no los precios", () => {
+    expect(queReleerConElPulso({ ...base, llave: "v283.c18.d2026-12-22.f1-20" })).toEqual({ precios: false, listas: true });
+    expect(queReleerConElPulso({ ...base, llave: "v283.c17.d2026-12-23.f1-20" })).toEqual({ precios: false, listas: true });
+  });
+  it("la primera vuelta, o después de una lectura que falló, lee todo", () => {
+    expect(queReleerConElPulso({ ...base, hayPrecios: false, versionRecordada: null, llaveRecordada: null })).toEqual({ precios: true, listas: true });
+    expect(queReleerConElPulso({ ...base, llaveRecordada: null })).toEqual({ precios: false, listas: true });
   });
 });

@@ -8,12 +8,26 @@
  * AQUÍ vive la lista, no en cada hook: el primero que escucha una sede arranca el reloj y el último lo apaga. Lo que la persona nota
  * no cambia: cada combo que se monta pregunta al llegar, se vuelve a preguntar cada 20 s con la pestaña a la vista, al volver a la
  * pestaña, a la ventana o a la red, y «Actualizar lista» o abrir el combo preguntan ya. Una lectura que falla conserva la última
- * lista buena. Sin sesión no se sondea (`puedeSondear`); lo que la persona pide con un toque se intenta igual, para que el combo le
- * diga que no se pudo leer.
+ * lista buena. Sin sesión el sondeo no sale (la base lo rechazaría) y el combo lo dice igual que cuando lo rechazaba: «no se pudo leer».
+ * Lo que la persona pide con un toque se intenta igual.
+ *
+ * EL RELOJ ES EL PULSO DE LA PESTAÑA (`fn_pulso`, ADR-0758). En cada latido llega una HUELLA de quién está de turno: un texto corto que
+ * cambia cuando cambia algo de lo que la lista lee (una marca, una jornada, una persona). Con la misma huella de la última lista
+ * confirmada no se le pregunta nada a la base; con otra, se baja la lista. Sin huella (no hay pulso, no la pudo dar, o hay alguien que
+ * marcó asistencia y todavía no llega de Dynamic, que solo la lista trae) se baja la lista en cada vuelta, como antes.
+ *
+ * La huella se recuerda solo si la lista quedó entre dos huellas iguales: se pide otra justo después de bajarla. Si en medio algo
+ * cambió, las dos no coinciden y la próxima vuelta baja la lista otra vez: la pantalla no se queda con una lista intermedia (la misma
+ * regla de la huella del stock). Esa confirmación se intenta UNA vez por vuelta: una huella que no se queda quieta cuesta, como mucho,
+ * lo de antes (la lista en cada vuelta), nunca una ráfaga de preguntas.
+ *
+ * LA MIRADA DE RESPALDO. La huella es una copia de lo que la lista lee, y parte de eso vive en Dynamic, que cambia sin avisar aquí. Por
+ * si un día la huella dejara de ver algo, la lista se baja igual una vez por minuto aunque la huella no haya cambiado (antes, tres).
  *
  * Sin React ni red: el entorno (la lectura, el reloj, la memoria del navegador) llega de afuera y por eso se prueba solo. El hook
  * `useDeTurno` lo arma con lo real.
  */
+import { tocaMiradaDeRespaldo } from "./pulso-de-pestana-reglas";
 import { turnoGuardadoVigente, type FilaDeTurno, type TurnoGuardado } from "./responsable-reglas";
 
 export type FotoDeTurno = {
@@ -33,17 +47,28 @@ export const FOTO_SIN_TURNO: FotoDeTurno = { filas: [], cargo: false, fallo: fal
 export type EntornoDeTurno = {
   /** Le pregunta a la base quién está de turno en la sede. `null` si no se pudo. */
   leer: (ubicacionId: string) => Promise<FilaDeTurno[] | null>;
-  /** ¿Toca sondear ahora? La pestaña a la vista y con sesión. */
-  puedeSondear: () => Promise<boolean>;
+  /** ¿La pestaña está a la vista? Oculta no se sondea. */
+  visible: () => boolean;
+  /** ¿Este navegador tiene sesión? */
+  haySesion: () => Promise<boolean>;
   memoria: {
     leer: (ubicacionId: string) => TurnoGuardado | null;
     guardar: (ubicacionId: string, turno: TurnoGuardado) => void;
   };
+  /** La hora del equipo: para anotar cuándo se leyó la lista y saber si la que recuerda el navegador todavía sirve. */
   ahora: () => Date;
-  /** Un reloj que llama a `fn` cada `ms`; devuelve cómo apagarlo. */
-  cadaCuanto: (fn: () => void, ms: number) => () => void;
-  /** Avisa cuando vuelve la pestaña, la ventana o la red; devuelve cómo dejar de escuchar. */
-  alVolver: (fn: () => void) => () => void;
+  /** El reloj del pulso, en ms (solo avanza): con él se comparan la lista y las huellas. Nunca la hora del equipo, que se corrige. */
+  ms: () => number;
+  /**
+   * El reloj de una sede: llama a `alLatir` al arrancar, cada `cadaMs` con la pestaña a la vista y al volver la pestaña, la ventana o la
+   * red, con la huella de turno de ese instante (o `null` si no hay) y cuándo se pidió (con el reloj de `ms`). Devuelve cómo
+   * apagarlo y cómo pedir un latido ya.
+   */
+  reloj: (
+    ubicacionId: string,
+    cadaMs: number,
+    alLatir: (huella: string | null, pedidoEn: number) => void,
+  ) => { soltar: () => void; latirYa: () => void };
 };
 
 type Sede = {
@@ -53,10 +78,17 @@ type Sede = {
   pedidas: number;
   ultimaAplicada: number;
   /** El sondeo en curso: los que llegan mientras tanto esperan ese, no piden otro. */
-  sondeo: Promise<void> | null;
+  sondeo: Promise<boolean> | null;
   cadaMs: number | null;
-  apagarReloj: (() => void) | null;
-  dejarDeEscuchar: () => void;
+  reloj: { soltar: () => void; latirYa: () => void } | null;
+  /** La huella de la última lista confirmada: con la misma, no se baja de nuevo. */
+  huellaVista: string | null;
+  /** La huella con la que se bajó la última lista, a la espera de que la siguiente diga lo mismo. */
+  huellaPorConfirmar: string | null;
+  /** Cuándo llegó la última lista buena (ms): con la misma huella, pasado un minuto se baja igual. */
+  leidaMs: number | null;
+  /** Se está bajando la lista porque la huella cambió: los latidos que lleguen mientras tanto no piden otra. */
+  bajando: boolean;
 };
 
 const mismasFilas = (a: readonly FilaDeTurno[], b: readonly FilaDeTurno[]) =>
@@ -77,7 +109,8 @@ export function crearTurnoCompartido(entorno: EntornoDeTurno) {
     for (const oyente of [...sede.oyentes.keys()]) oyente();
   }
 
-  async function preguntar(ubicacionId: string, sede: Sede) {
+  /** Le pregunta la lista a la base. Dice si llegó una lectura buena y se aplicó. */
+  async function preguntar(ubicacionId: string, sede: Sede): Promise<boolean> {
     const pedida = ++sede.pedidas;
     let filas: FilaDeTurno[] | null;
     try {
@@ -87,26 +120,36 @@ export function crearTurnoCompartido(entorno: EntornoDeTurno) {
       filas = null;
     }
     // Ya nadie escucha esta sede (o es otra tanda de oyentes): esta respuesta no es de ninguna pantalla.
-    if (sedes.get(ubicacionId) !== sede) return;
+    if (sedes.get(ubicacionId) !== sede) return false;
     // Una lectura vieja que llega después de otra más nueva no la pisa (al abrir el combo se relee aunque haya otra en curso).
-    if (pedida < sede.ultimaAplicada) return;
+    if (pedida < sede.ultimaAplicada) return false;
     if (filas === null) {
       cambiar(sede, { ...sede.foto, fallo: true });
-      return;
+      return false;
     }
     sede.ultimaAplicada = pedida;
+    sede.leidaMs = entorno.ms();
     cambiar(sede, { filas, cargo: true, fallo: false, deMemoria: null });
     entorno.memoria.guardar(ubicacionId, { filas, leidoEn: entorno.ahora().toISOString() });
+    return true;
   }
 
-  /** El sondeo de siempre (el reloj, llegar a la pantalla, volver a la pestaña): con la pestaña a la vista, con sesión, y uno a la vez. */
-  function sondear(ubicacionId: string): Promise<void> {
+  /** ¿Sale el sondeo? Con la pestaña a la vista y con sesión. Sin sesión no sale, y el combo lo dice como una lectura que falló. */
+  async function saleElSondeo(ubicacionId: string, sede: Sede): Promise<boolean> {
+    if (!entorno.visible()) return false;
+    const conSesion = await entorno.haySesion();
+    if (sedes.get(ubicacionId) !== sede) return false;
+    if (!conSesion) cambiar(sede, { ...sede.foto, fallo: true });
+    return conSesion;
+  }
+
+  /** Baja la lista como siempre (con la pestaña a la vista, con sesión, y una a la vez). Dice si llegó una lectura buena. */
+  function sondear(ubicacionId: string): Promise<boolean> {
     const sede = sedes.get(ubicacionId);
-    if (!sede) return Promise.resolve();
+    if (!sede) return Promise.resolve(false);
     if (!sede.sondeo) {
       sede.sondeo = (async () => {
-        if (!(await entorno.puedeSondear()) || sedes.get(ubicacionId) !== sede) return;
-        await preguntar(ubicacionId, sede);
+        return (await saleElSondeo(ubicacionId, sede)) && (await preguntar(ubicacionId, sede));
       })().finally(() => {
         sede.sondeo = null;
       });
@@ -114,12 +157,58 @@ export function crearTurnoCompartido(entorno: EntornoDeTurno) {
     return sede.sondeo;
   }
 
+  /**
+   * Un latido del reloj de la sede: la huella de turno de ese instante (`null`: no hay huella, se baja la lista como antes) y cuándo se
+   * pidió.
+   */
+  function alLatir(ubicacionId: string, sede: Sede, huella: string | null, pedidoEn: number) {
+    if (sedes.get(ubicacionId) !== sede) return;
+    if (huella === null) {
+      sede.huellaVista = null;
+      sede.huellaPorConfirmar = null;
+      void sondear(ubicacionId);
+      return;
+    }
+    // Ya se está bajando la lista por una huella nueva: este latido no agrega nada.
+    if (sede.bajando) return;
+    const porConfirmar = sede.huellaPorConfirmar;
+    if (porConfirmar !== null) {
+      // Solo confirma una huella pedida DESPUÉS de que llegó la lista; una de antes no dice nada de ella.
+      if (sede.leidaMs !== null && pedidoEn < sede.leidaMs) return;
+      sede.huellaPorConfirmar = null;
+      // Dice lo mismo: la lista quedó entre dos huellas iguales. Si ya es otra, algo cambió mientras se bajaba: no se persigue, la
+      // próxima vuelta del reloj la baja de nuevo.
+      sede.huellaVista = huella === porConfirmar ? huella : null;
+      return;
+    }
+    if (huella === sede.huellaVista) {
+      // Nada cambió. La lista se baja igual si la última lectura falló (lo que alguien pidió con un toque y no llegó: se reintenta en
+      // cada vuelta, como antes) o si pasó un minuto desde la última buena (la mirada de respaldo).
+      if (sede.foto.fallo || tocaMiradaDeRespaldo(sede.leidaMs, entorno.ms())) void sondear(ubicacionId);
+      return;
+    }
+    sede.huellaVista = null;
+    sede.bajando = true;
+    // Una lectura NUEVA, pedida después de esta huella (no la que ya estuviera en camino, que puede ser de antes del cambio).
+    void (async () => {
+      let llego = false;
+      try {
+        llego = (await saleElSondeo(ubicacionId, sede)) && (await preguntar(ubicacionId, sede));
+      } finally {
+        sede.bajando = false;
+      }
+      if (!llego || sedes.get(ubicacionId) !== sede) return;
+      sede.huellaPorConfirmar = huella;
+      sede.reloj?.latirYa();
+    })();
+  }
+
   function ajustarReloj(ubicacionId: string, sede: Sede) {
     const cadaMs = sede.oyentes.size > 0 ? Math.min(...sede.oyentes.values()) : null;
     if (cadaMs === sede.cadaMs) return;
-    sede.apagarReloj?.();
+    sede.reloj?.soltar();
     sede.cadaMs = cadaMs;
-    sede.apagarReloj = cadaMs === null ? null : entorno.cadaCuanto(() => void sondear(ubicacionId), cadaMs);
+    sede.reloj = cadaMs === null ? null : entorno.reloj(ubicacionId, cadaMs, (huella, pedidoEn) => alLatir(ubicacionId, sede, huella, pedidoEn));
   }
 
   return {
@@ -138,24 +227,28 @@ export function crearTurnoCompartido(entorno: EntornoDeTurno) {
           ultimaAplicada: 0,
           sondeo: null,
           cadaMs: null,
-          apagarReloj: null,
-          dejarDeEscuchar: entorno.alVolver(() => void sondear(ubicacionId)),
+          reloj: null,
+          huellaVista: null,
+          huellaPorConfirmar: null,
+          leidaMs: null,
+          bajando: false,
         };
         sedes.set(ubicacionId, nueva);
         sede = nueva;
       }
       const esta = sede;
+      const yaLatia = esta.reloj !== null;
       esta.oyentes.set(oyente, cadaMs);
       ajustarReloj(ubicacionId, esta);
-      void sondear(ubicacionId);
+      // Cada combo que se monta pregunta al llegar, como siempre: el reloj recién arrancado ya late solo; uno que ya latía, se le pide.
+      if (yaLatia && esta.reloj) esta.reloj.latirYa();
       return () => {
         esta.oyentes.delete(oyente);
         if (esta.oyentes.size > 0) return ajustarReloj(ubicacionId, esta);
         // El último que se va apaga el reloj y suelta la sede: quien vuelva a escuchar arranca de la memoria del navegador.
-        esta.apagarReloj?.();
-        esta.apagarReloj = null;
+        esta.reloj?.soltar();
+        esta.reloj = null;
         esta.cadaMs = null;
-        esta.dejarDeEscuchar();
         if (sedes.get(ubicacionId) === esta) sedes.delete(ubicacionId);
       };
     },
@@ -164,9 +257,9 @@ export function crearTurnoCompartido(entorno: EntornoDeTurno) {
       return sedes.get(ubicacionId)?.foto ?? FOTO_SIN_TURNO;
     },
     /** Relee ya, lo pidió la persona («Actualizar lista», abrir el combo, un rechazo de la base): también con la pestaña atrás. */
-    recargar(ubicacionId: string): Promise<void> {
+    async recargar(ubicacionId: string): Promise<void> {
       const sede = sedes.get(ubicacionId);
-      return sede ? preguntar(ubicacionId, sede) : Promise.resolve();
+      if (sede) await preguntar(ubicacionId, sede);
     },
   };
 }

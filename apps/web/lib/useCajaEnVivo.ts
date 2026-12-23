@@ -4,15 +4,19 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { selloDeCaja, hayNovedad } from "@/lib/caja-en-vivo";
+import { relojDelPulso, suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
+import { textoDelPulso } from "@/lib/pulso-de-pestana-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
 import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
 
 /**
- * Mantiene el tablero de Caja al día sin que nadie recargue. Cada `cadaMs` le pide a la base el sello de la
- * caja (`fn_sello_caja`, ADR-0191: cuántas ventas, anuladas, movimientos, devoluciones y cambios tiene) —una
- * sola consulta, sin traer filas, con la misma regla de lectura que la RLS— y, solo si el sello cambió, le pide
- * a Next que vuelva a leer la pantalla (`router.refresh()`). Lo demás (los conteos, las gráficas, el aviso de "nueva venta") lo hacen los
- * componentes al recibir los datos nuevos.
+ * Mantiene el tablero de Caja al día sin que nadie recargue. Cada `cadaMs` mira el sello de la caja (`fn_sello_caja`,
+ * ADR-0191: cuántas ventas, anuladas, movimientos, devoluciones y cambios tiene) —sin traer filas, con la misma regla de
+ * lectura que la RLS— y, solo si el sello cambió, le pide a Next que vuelva a leer la pantalla (`router.refresh()`). Lo demás
+ * (los conteos, las gráficas, el aviso de "nueva venta") lo hacen los componentes al recibir los datos nuevos.
+ *
+ * El sello llega en el pulso de la pestaña (`fn_pulso`, ADR-0758), en la petición que comparten las demás piezas que sondean;
+ * sin pulso se lo pide por su cuenta a `fn_sello_caja`, como antes.
  *
  * Sondeo + WebSocket (ADR-0603): `ventas` está en la publicación de Realtime desde `20261102212000`, así que una venta
  * nueva de la sede adelanta el sondeo al instante. Las demás tablas del sello (movimientos de caja, devoluciones,
@@ -36,6 +40,19 @@ export function useCajaEnVivo(cajaId: string, ubicacionId: string, cadaMs = 5000
     // 12 turnos (un minuto a 5 s), en vez de golpear cada 5 s algo que no responde. Un éxito lo reinicia.
     let fallos = 0;
     let saltar = 0;
+    // Cuándo se pidió el último sello que se aplicó: uno pedido antes (un latido que llega después de la pregunta que adelantó una
+    // venta) no lo pisa. Sin esto, un sello viejo que llega tarde haría rehacer la pantalla dos veces por la misma venta.
+    let aplicadoEn = 0;
+
+    /** Aplica un sello bueno: si cambió respecto del anterior, la pantalla se vuelve a leer. */
+    function aplicar(sello: string, pedidoEn: number) {
+      if (pedidoEn < aplicadoEn) return;
+      aplicadoEn = pedidoEn;
+      fallos = 0;
+      saltar = 0;
+      if (hayNovedad(previa, sello)) router.refresh();
+      previa = sello;
+    }
 
     async function sondear() {
       // Sin mirar `navigator.onLine`: puede decir «sin red» con internet (caja de TRU, 2026-10-10). Sin red de verdad,
@@ -48,6 +65,7 @@ export function useCajaEnVivo(cajaId: string, ubicacionId: string, cadaMs = 5000
       enCurso = true;
       try {
         if (!(await haySesion()) || !vivo) return;
+        const pedidoEn = relojDelPulso();
         const res = await supabase.rpc("fn_sello_caja", { p_caja_id: cajaId });
         if (!vivo) return;
         const actual = selloDeCaja(res);
@@ -55,9 +73,7 @@ export function useCajaEnVivo(cajaId: string, ubicacionId: string, cadaMs = 5000
           fallos++;
           saltar = Math.min(2 ** fallos, 12) - 1;
         } else {
-          fallos = 0;
-          if (hayNovedad(previa, actual)) router.refresh();
-          previa = actual;
+          aplicar(actual, pedidoEn);
         }
       } catch {
         fallos++;
@@ -68,17 +84,17 @@ export function useCajaEnVivo(cajaId: string, ubicacionId: string, cadaMs = 5000
     }
 
     sondearRef.current = sondear;
-    void sondear();
-    const id = window.setInterval(sondear, cadaMs);
-    const alVolver = () => {
-      if (document.visibilityState === "visible") void sondear();
-    };
-    document.addEventListener("visibilitychange", alVolver);
+    // El pulso late cada `cadaMs` con la pestaña a la vista, al llegar y al volver a ella. Sin pulso (o si no trae el sello), el
+    // sondeo de siempre, con su retroceso.
+    const pulso = suscribirAlPulso({ ubicacionId, senales: ["caja"], cadaMs, cajaId }, (latido, pedidoEn) => {
+      const sello = textoDelPulso(latido, "caja");
+      if (sello === null) return void sondear();
+      if (vivo) aplicar(sello, pedidoEn);
+    });
     return () => {
       vivo = false;
       sondearRef.current = null;
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", alVolver);
+      pulso.soltar();
     };
-  }, [cajaId, cadaMs, router]);
+  }, [cajaId, cadaMs, router, ubicacionId]);
 }

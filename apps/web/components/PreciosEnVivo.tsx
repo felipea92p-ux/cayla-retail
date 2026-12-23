@@ -7,6 +7,8 @@ import { leerCampanasVigentes } from "@/lib/campanas-vigentes";
 import { navegacionSinEspera } from "@/components/ui/Espera";
 import { cambioLaFirma, escribiendoEn, firmaConCampanasDeLaBase, firmaDePrecios, type FilaCampana } from "@/lib/precios-en-vivo-firma";
 import { hayPreciosPropios } from "@/lib/precios-en-vivo-registro";
+import { suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
+import { textoDelPulso, versionDelPulso, type Latido } from "@/lib/pulso-de-pestana-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
 
 const CADA_MS = 10_000;
@@ -22,9 +24,10 @@ async function campanasDeLaLista(supabase: ReturnType<typeof createClient>, ubic
  * Todo lo que muestra un precio se pone al día solo (Felipe, 2026-10-08: «quiero que todo lo que muestre precios se
  * actualice en tiempo real»). Montado UNA vez en `app/(app)/layout.tsx`: una pantalla nueva no tiene que hacer nada.
  *
- * Cada 10 s, al volver a la pestaña y al volver la red, mira la firma de los precios (la versión del catálogo y la firma de
- * las campañas de hoy que da la base, `campanas_firma`; dos lecturas de una fila, sin loader). Hasta el 2026-10-30 bajaba la
- * lista ENTERA de campañas para compararla (`campanas_vigentes`, la función más llamada de retail: en el Aniversario, 3 páginas
+ * Cada 10 s, al volver a la pestaña y al volver la red, mira la firma de los precios: la versión del catálogo y la llave de las
+ * campañas de hoy. Las dos llegan en el pulso de la pestaña (`fn_pulso`, ADR-0758), en la misma petición que comparten las demás
+ * piezas que sondean; sin pulso las pregunta por su cuenta (`fn_catalogo_version` y `campanas_firma`, dos lecturas de una fila, sin
+ * loader). Hasta el 2026-10-30 bajaba la lista ENTERA de campañas para compararla (`campanas_vigentes`: en el Aniversario, 3 páginas
  * y ~420 KB por vuelta y pantalla); esa lista queda solo de respaldo, si la base aún no tiene la firma. Si cambió, rehace la pantalla abierta con
  * `router.refresh()`: los Server Components vuelven a leer y lo que la persona tiene en el navegador (lo tipeado, un
  * modal abierto, un ticket) se conserva. Ese refresco NO enciende el loader (`navegacionSinEspera`): no lo pidió nadie.
@@ -51,12 +54,19 @@ export function PreciosEnVivo({ ubicacionId }: { ubicacionId: string }) {
       router.refresh();
     };
 
-    const mirar = async () => {
-      if (pendiente) return refrescar();
-      if (hayPreciosPropios()) {
-        firma = null; // al salir de esa pantalla se parte de cero: lo que ya aplicó ella no se refresca otra vez
-        return;
+    /** Con la firma de ahora en la mano: la primera es la referencia (la pantalla acaba de cargar con esos precios); si cambió, se rehace. */
+    const comparar = (nueva: string | null) => {
+      if (cancelado || nueva === null) return;
+      const anterior = firma;
+      firma = nueva;
+      if (anterior !== null && cambioLaFirma(anterior, nueva)) {
+        pendiente = true;
+        refrescar();
       }
+    };
+
+    /** Pregunta por su cuenta, como antes del pulso: la versión del catálogo y la firma de campañas. */
+    const mirar = async () => {
       // Sin mirar `navigator.onLine` (puede decir «sin red» con internet, 2026-10-10): sin red de verdad, falla y ya.
       if (enCurso || document.visibilityState !== "visible") return;
       enCurso = true;
@@ -70,42 +80,39 @@ export function PreciosEnVivo({ ubicacionId }: { ubicacionId: string }) {
         ]);
         if (cancelado) return;
         const version = resVersion.error || resVersion.data === null ? null : Number(resVersion.data);
-        const nueva =
+        comparar(
           resFirma.error?.code === "PGRST202"
             ? firmaDePrecios(version, await campanasDeLaLista(supabase, ubicacionId))
-            : firmaConCampanasDeLaBase(version, resFirma.error || typeof resFirma.data !== "string" ? null : resFirma.data);
-        if (cancelado || nueva === null) return;
-        const anterior = firma;
-        firma = nueva;
-        // La primera lectura es la referencia: la pantalla acaba de cargar con esos precios.
-        if (anterior !== null && cambioLaFirma(anterior, nueva)) {
-          pendiente = true;
-          refrescar();
-        }
+            : firmaConCampanasDeLaBase(version, resFirma.error || typeof resFirma.data !== "string" ? null : resFirma.data),
+        );
       } finally {
         enCurso = false;
       }
     };
 
-    void mirar();
-    const id = window.setInterval(mirar, CADA_MS);
-    const alVolver = () => {
-      if (document.visibilityState === "visible") void mirar();
+    /** Un latido del pulso: trae la versión y la llave en una petición que comparte con las demás piezas. Sin pulso, pregunta sola. */
+    const alLatir = (latido: Latido | null) => {
+      if (pendiente) return refrescar();
+      if (hayPreciosPropios()) {
+        firma = null; // al salir de esa pantalla se parte de cero: lo que ya aplicó ella no se refresca otra vez
+        return;
+      }
+      const version = versionDelPulso(latido);
+      const campanas = textoDelPulso(latido, "campanas");
+      if (version === null || campanas === null) return void mirar();
+      comparar(firmaConCampanasDeLaBase(version, campanas));
     };
+
+    // El pulso late cada 10 s con la pestaña a la vista, al llegar, y al volver a la pestaña, a la ventana o a la red.
+    const pulso = suscribirAlPulso({ ubicacionId, senales: ["catalogo", "campanas"], cadaMs: CADA_MS }, alLatir);
     // Al salir de un campo de texto, si quedó un refresco pendiente, se hace ya (después de que el foco se asentó).
     const alSalirDeCampo = () => {
       if (pendiente) window.setTimeout(() => !cancelado && pendiente && refrescar(), 0);
     };
-    document.addEventListener("visibilitychange", alVolver);
-    window.addEventListener("focus", alVolver);
-    window.addEventListener("online", alVolver);
     document.addEventListener("focusout", alSalirDeCampo);
     return () => {
       cancelado = true;
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", alVolver);
-      window.removeEventListener("focus", alVolver);
-      window.removeEventListener("online", alVolver);
+      pulso.soltar();
       document.removeEventListener("focusout", alSalirDeCampo);
     };
   }, [router, ubicacionId]);
