@@ -189,10 +189,11 @@ ocupa una conexión y un turno de núcleo (18 a 25 ms de piso por petición, med
 - `lib/vocabularios.test.ts` (18 casos, con la copia de verdad y la caché de mentira): la segunda petición no consulta; la sede nueva
   se ve; sin acceso no se recibe ni se llena la copia; la lista vacía no se guarda; fuera de una pantalla se lee en vivo. Con su
   control: sin el disparador, la sede nueva no se vería.
-- `lib/vocabularios-reglas.test.ts`, `lib/prenda-sin-registrar-listas.test.ts`, `lib/persona-actual-sede-elegida.test.ts` y
-  `lib/inicio-rondas.test.ts`: las listas de cada pantalla, la sede elegida y las rondas del Inicio.
+- `lib/vocabularios-reglas.test.ts`, `lib/prenda-sin-registrar-listas.test.ts`, `lib/ubicaciones.test.ts`,
+  `lib/persona-actual-sede-elegida.test.ts` y `lib/inicio-rondas.test.ts`: las listas de cada pantalla, la lista de sedes, la sede
+  elegida y las rondas del Inicio.
 - Chequeo de tipos de toda la web (`tsc --noEmit`) y lint de los 21 archivos tocados, en verde.
-- De la suite de la web se corrieron las 6 pruebas nuevas o tocadas y 25 vigías que miran estos archivos (31 archivos, 773 casos).
+- De la suite de la web se corrieron las 7 pruebas nuevas o tocadas y 25 vigías que miran estos archivos (32 archivos, 779 casos).
   **La suite completa no se corrió en esta rama** (la máquina estaba sin memoria): la corre la integración.
 
 ## Queda abierto
