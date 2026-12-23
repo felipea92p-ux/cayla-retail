@@ -97,6 +97,8 @@ DECIDÍ:
 
 1. **`fn_historial_prenda` va de la prenda hacia el ledger.** Lee por el índice (entidad, entidad_id) las filas del modelo y las de cada una de sus
    tallas, y el permiso se pregunta una vez (un CTE que las dos ramas leen, y solo si hay filas de costo). Se reescribe entera, con candado.
+   De paso pide la misma puerta que la ficha de la prenda (`fn_tiene_acceso_retail()`, la de `productos_select`; Felipe, 2026-12-23): quien no
+   ve el producto no recibe ninguna fila de su historia. Se pregunta una vez y no se nota en el tiempo.
 2. **`fn_frescura_sede` lee la historia de la tienda una vez.** Un CTE `historia` (lo que entró, lo apartado y lo liberado en la tienda) alimenta la
    primera exhibición y la última llegada; las llegadas a CAYLA se leen en una pasada por `movimientos` y el stock de la tienda en otra. Lo que
    entra al piso y lo que se aparta en un mismo instante se **apila y se agrupa** por prenda y hora: no se cruza (ver DESCARTÉ). Las reglas son
@@ -113,10 +115,10 @@ DECIDÍ:
    `fn_frescura_sede`). No toca el cuerpo ni la respuesta; cuesta planificar su consulta en cada llamada.
 7. **Los grupos de la demanda se apilan y se agrupan por la llave.** `group by` trata dos vacíos como iguales, como el `is not distinct from` de antes,
    pero con una tabla de hash.
-8. **Nunca cambia una respuesta, y queda una prueba que lo exige.** `scripts/pruebas/analisis_bajo_el_tope.mjs` arma «la de antes» dentro de la
-   transacción (los reemplazos de la migración al revés; el historial, de su migración original), comprueba que su md5 es el de main, y compara las
-   dos salidas en una escena con cada regla tocada, con cuatro sesiones. Cada regla lleva su CONTROL: rota a propósito, la comparación tiene que
-   salir distinta.
+8. **A quien tiene acceso a Retail no le cambia ninguna respuesta, y queda una prueba que lo exige.** `scripts/pruebas/analisis_bajo_el_tope.mjs`
+   arma «la de antes» dentro de la transacción (los reemplazos de la migración al revés; el historial, de su migración original), comprueba que
+   su md5 es el de main, y compara las dos salidas en una escena con cada regla tocada, con cuatro sesiones. Cada regla lleva su CONTROL: rota a
+   propósito, la comparación tiene que salir distinta.
 9. **Candado md5 en las siete** (ADR-0622): cada migración aborta si el cuerpo vivo no es el de main o el suyo. `fn_historial_prenda` acepta además
    el md5 de producción, que tiene el mismo cuerpo sin comentarios. Seis van por reemplazos anclados, para no pisar la cadena de parches que cada
    una trae; el historial, entero.
@@ -214,14 +216,15 @@ filas, 36 mil de costo), porque el volumen no lo trae.
 
 ## Cómo se comprobó
 
-- **`node scripts/pruebas/analisis_bajo_el_tope.mjs`** (nueva): 93 verificaciones. Para cada función, la de antes contra la de ahora con cuatro
-  sesiones (líder, integrante con los módulos de esas pantallas, la misma sin ellos, y sin sesión), con los argumentos que manda cada pantalla y
+- **`node scripts/pruebas/analisis_bajo_el_tope.mjs`** (nueva): 99 verificaciones. Para cada función, la de antes contra la de ahora con cuatro
+  sesiones (líder, integrante con los módulos de esas pantallas, la misma sin ellos, y sin sesión; en el historial, la cuarta es una terminal,
+  y sin acceso a Retail se exige que no salga ninguna fila), con los argumentos que manda cada pantalla y
   sus bordes, sobre una escena armada dentro de la transacción y sobre las tiendas que la base ya trae: 305 comparaciones en la base del seed. La
   escena trae CLAURE antes y después de su arranque (y el borde del día), dueño por la salida del libro en las dos direcciones, una familia
   apagada, una prenda sin categoría, un producto y una venta de prueba, una venta online, anotadas, lo pedido que no había, un cambio, una
   devolución, una línea de cuarentena liquidada, grupos sin talla ni color, tres campañas (dentro de los 90 días, más vieja y futura), carga
   inicial con su bajada en el mismo instante, lote, producción inventariada y sin inventariar, el pedido que sube al piso y se aparta al instante,
-  dos entradas a la vez con una apartada, la liberación con entrega y sin ella, y temporadas por modelo, color y categoría. **23 controles:** con
+  dos entradas a la vez con una apartada, la liberación con entrega y sin ella, y temporadas por modelo, color y categoría. **24 controles:** con
   cada regla rota a propósito, la comparación sale distinta.
 - **Con un año de volumen, y lo que le faltaba.** El volumen sintético no trae apartados, liberaciones, lotes, producción, traslados al piso,
   devoluciones, familias apagadas ni pedidos perdidos: se sumaron en una copia desechable. Sobre ella, las seis tiendas y el Taller, con el líder,
@@ -229,6 +232,8 @@ filas, 36 mil de costo), porque el volumen no lo trae.
   rotas a propósito, una por una: las 21 cambian la salida (la de dos entradas a la vez solo la ejercita la escena).
 - **Quién ve el costo.** En 300 modelos: el líder ve 9.579 filas, 3.601 de costo; la integrante sin el dinero de compras, 5.978 y ninguna de costo;
   la misma con Facturas de compra, 9.579 y 3.601. Igual que antes.
+- **La puerta del historial, con un año de cambios** (300 prendas; 96 mil a 130 mil filas de ledger): con ella y sin ella, el líder, la integrante y
+  la terminal reciben exactamente las mismas filas (10.456, 5.378 y 5.378), y la llamada tarda lo mismo: 3,0 ms. Sin acceso no se lee el ledger.
 - **Las suites que ya existían,** con las dos migraciones pegadas en copias del seed: 35 en verde (unas 1.300 verificaciones), entre ellas
   `frescura_lectura` (261, con valores escritos a mano), `frescura_bajadas` (184), `frescura_decisiones` (157), `metas_persona` (70),
   `piso_plan_lectura` (62), `cuadrar_piso` (44), `motores_familias_apagadas` (15) y las once de `plan_compra*`. Antes se corrieron las originales sobre
@@ -251,7 +256,8 @@ la tienda. No dependen una de la otra ni de la web (la web no cambia). Cada una 
 candado dice «tiene otro cuerpo en esta base», producción tiene otra versión de esa función: no se pega y se regenera desde la definición real.
 
 **Para volver atrás:** `node scripts/pruebas/analisis_bajo_el_tope.mjs --volver-atras` imprime el SQL que deja las siete como estaban (sale de
-las mismas migraciones y no toca ninguna base). Se pega de una vez y comprueba sus md5.
+las mismas migraciones y no toca ninguna base). Se pega de una vez y comprueba sus md5. El historial vuelve a su consulta de antes, pero con su
+puerta.
 
 **Antes de pegar (solo lectura, opcional).** Tiene que devolver las siete filas con `true`:
 

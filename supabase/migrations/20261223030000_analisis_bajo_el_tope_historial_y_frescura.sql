@@ -30,8 +30,11 @@
 --    (decisiones de Felipe del 2026-09-27) y lo libre de hoy (R7-1). No se toca ni la puerta, ni la lista de prendas (`v_ids`, que
 --    sigue preguntando la familia apagada de ADR-0377), ni lo apartado, ni las bajadas, ni el libro.
 --
--- LO QUE NO CAMBIA. Ni una fila ni una columna de las dos respuestas, ni quién ve el costo, ni las firmas, ni los permisos, ni los
--- ajustes (`plan_cache_mode = force_custom_plan` sigue en la frescura). La web no cambia.
+-- LO QUE NO CAMBIA. Para quien tiene acceso a Retail, ni una fila ni una columna de las dos respuestas, ni quién ve el costo; tampoco las
+-- firmas, los permisos ni los ajustes (`plan_cache_mode = force_custom_plan` sigue en la frescura). La web no cambia.
+--
+-- LO QUE SÍ CAMBIA, A PROPÓSITO (Felipe, 2026-12-23): `fn_historial_prenda` pide la misma puerta que la ficha de la prenda
+-- (`productos_select`: `fn_tiene_acceso_retail()`). Quien no ve el producto tampoco ve su historia: no recibe ninguna fila.
 --
 -- MEDIDO el 2026-12-23 (main de ese día con la identidad de ADR-0755 ya puesta y el año sintético de `scripts/carga/01_volumen.sql`:
 -- 6 tiendas, 24 mil tallas por tienda, 407 mil movimientos; al historial, que el volumen no ejercita, se le sumó dentro de la
@@ -39,6 +42,7 @@
 -- ocho llamadas seguidas en una conexión. Los bloques no dependen de la carga de la máquina; los milisegundos sí:
 --   fn_historial_prenda, líder                 1.420 ms y 110 mil bloques → 3 ms y 234 bloques
 --   fn_historial_prenda, integrante            7.020 ms y 438 mil bloques → 2 ms y 266 bloques
+--   …con la puerta, medida aparte con 96 mil filas de ledger: 3,0 ms con ella y sin ella
 --   fn_frescura_sede(tienda, 120 días)        38.560 ms y 6,0 millones de bloques → 950 ms y 141 mil bloques
 --   …en una tienda con lo que el volumen no trae (4 mil apartados y 4,8 mil subidas al piso)
 --                                             24.420 ms y 4,3 millones de bloques → 1.310 ms y 219 mil bloques
@@ -46,20 +50,23 @@
 -- como integrante (medido el 2026-12-22): cada pregunta del permiso volvía a planificarse. ADR-0755 abarata la pregunta; esta la hace una vez.
 --
 -- IDÉNTICO. `node scripts/pruebas/analisis_bajo_el_tope.mjs` compara, dentro de una transacción, las funciones de antes con las
--- de ahora (md5 de la salida ordenada), como líder, como integrante con los módulos y sin ellos, y sin sesión, con una escena que
--- ejercita cada regla y con su control: con la regla rota a propósito, la salida CAMBIA. Y en una copia con volumen enriquecida con lo
+-- de ahora (md5 de la salida ordenada), como líder, como integrante con los módulos y sin ellos, y sin sesión (el historial, desde una
+-- terminal, y sin acceso a Retail exige cero filas), con una escena que ejercita cada regla y con su control: con la regla rota a
+-- propósito, la salida CAMBIA. Y en una copia con volumen enriquecida con lo
 -- que el volumen no trae (apartados, bajadas, lotes, producción, traslados al piso), las seis tiendas dan el mismo md5 (ADR-0762).
 --
 -- CANDADO. Corre primero: el md5 del cuerpo vivo de cada función tiene que ser el de main o el de este archivo; si no, aborta
 -- diciendo cuál. `fn_historial_prenda` está en producción con el mismo cuerpo SIN comentarios (comprobado el 2026-12-22): su
--- candado acepta también ese md5. Los dos reemplazos de la frescura son anclados: si su texto no está exactamente una vez, aborta.
+-- candado acepta también ese md5, el de la primera versión de este archivo (sin la puerta; solo llegó a bases locales) y el que deja la
+-- vuelta atrás. Los dos reemplazos de la frescura son anclados: si su texto no está exactamente una vez, aborta.
 --
 -- CÓMO SE PEGA EN PRODUCCIÓN — UNA SOLA EJECUCIÓN. Dos `create or replace` (uno directo y otro por los reemplazos): sin tablas, sin
 -- políticas, sin disparadores; no toma ninguna tabla de la tienda. El archivo entero, con sus comentarios: los reemplazos y el candado
 -- miran el texto exacto. Idempotente: se puede pegar dos veces. Termina con «QUEDÓ BIEN». Se pega ANTES o DESPUÉS de publicar la web:
 -- la web no cambia. No depende de 20261223031000 ni de 20261223002000.
 -- PARA VOLVER ATRÁS: `node scripts/pruebas/analisis_bajo_el_tope.mjs --volver-atras` imprime el SQL que deja las siete funciones de las dos
--- migraciones como estaban (no toca ninguna base); se pega de una vez y comprueba sus md5.
+-- migraciones como estaban (no toca ninguna base); se pega de una vez y comprueba sus md5. El historial vuelve a su consulta de antes,
+-- pero CON la puerta: se vuelve atrás por lentitud, no para reabrirla.
 -- SE ROMPE SI:
 --   · el ledger suma una tercera entidad (hoy solo 'producto' y 'variante', por su `check`): `filas` no la leería;
 --   · alguien cambia una de las tres reglas de la primera exhibición en `primera_de` y no en `exhibida`, que es donde viven ahora;
@@ -76,7 +83,7 @@ declare r record; v_md5 text;
 begin
   for r in select * from (values
     -- main · este archivo · (solo el historial) producción, que tiene el mismo cuerpo sin comentarios
-    ('retail.fn_historial_prenda(uuid)', array['ee412bbc9f1e764a703007d2dee9b25c', '811e72324c65edebb19e5555ce8cd17f', 'ed0a08734712cfd3ce74f2d6e74b154f']),
+    ('retail.fn_historial_prenda(uuid)', array['ee412bbc9f1e764a703007d2dee9b25c', 'a42d89fab91dedd87084a1e099de02bd', 'ed0a08734712cfd3ce74f2d6e74b154f', '811e72324c65edebb19e5555ce8cd17f', 'c78c95dce512151baea59435d9e21cc2']),
     ('retail.fn_frescura_sede(uuid, integer)', array['b458fa7a542c2de03e11365795a703e8', 'cec78d3f66007ca94783cb2292db8d15'])
   ) as t(firma, validos) loop
     v_md5 := (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure(r.firma));
@@ -123,7 +130,12 @@ language sql stable security definer set search_path = retail, public, extension
   -- fila de costo de todo el ledger, y cada pregunta volvía a planificar `fn_es_lider()`.
   -- DESCARTÉ pasarla a PL/pgSQL para guardar el plan: con esta forma una llamada entera cuesta ~15 ms; no paga el cambio de lenguaje.
   -- SE ROMPE SI el ledger suma una tercera entidad (hoy 'producto' y 'variante', por su `check`): `filas` no la leería.
-  with permiso as materialized (
+  with entra as materialized (
+    -- LA PUERTA (Felipe, 2026-12-23): la misma de la ficha (`productos_select`). Quien no tiene acceso a Retail no recibe ninguna fila,
+    -- ni del ledger ni del nacimiento. Se pregunta una vez, y sin ella no se lee nada.
+    select retail.fn_tiene_acceso_retail() as si
+  ),
+  permiso as materialized (
     -- El costo, solo a quien ve el dinero de compras (20260923193700). Una fila, calculada una vez y solo si hay filas de costo.
     select retail.fn_puede_ver_dinero_de_compras() as ve_dinero
   ),
@@ -134,6 +146,7 @@ language sql stable security definer set search_path = retail, public, extension
      where h.entidad = 'producto' and h.entidad_id = p_producto_id
        and h.campo <> 'eliminado'
        and (h.campo not in ('costo', 'costo_declarado') or (select p.ve_dinero from permiso p))
+       and (select e.si from entra e)
     union all
     -- …y lo que cambió en cada una de sus tallas (con su color y su talla, para decir cuál).
     select h.*, v.id as v_id, v.color_codigo as v_color, v.talla_id as v_talla
@@ -142,6 +155,7 @@ language sql stable security definer set search_path = retail, public, extension
      where v.producto_id = p_producto_id
        and h.campo <> 'eliminado'
        and (h.campo not in ('costo', 'costo_declarado') or (select p.ve_dinero from permiso p))
+       and (select e.si from entra e)
   ),
   quien as (
     select per.id,
@@ -158,6 +172,7 @@ language sql stable security definer set search_path = retail, public, extension
       from retail.productos p
       left join retail.producto_origen o on o.producto_id = p.id
      where p.id = p_producto_id
+       and (select e.si from entra e)
   )
   select f.id, f.created_at, f.entidad, f.campo, f.valor_anterior, f.valor_nuevo,
          retail.fn_historial_nombre(f.campo, f.valor_anterior), retail.fn_historial_nombre(f.campo, f.valor_nuevo),
@@ -500,7 +515,7 @@ do $comprobar$
 declare r record; v_md5 text; v_def text;
 begin
   for r in select * from (values
-    ('retail.fn_historial_prenda(uuid)', '811e72324c65edebb19e5555ce8cd17f'),
+    ('retail.fn_historial_prenda(uuid)', 'a42d89fab91dedd87084a1e099de02bd'),
     ('retail.fn_frescura_sede(uuid, integer)', 'cec78d3f66007ca94783cb2292db8d15')
   ) as t(firma, md5_nuevo) loop
     v_md5 := (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure(r.firma));
@@ -513,8 +528,9 @@ begin
      or has_function_privilege('anon', 'retail.fn_historial_prenda(uuid)', 'execute') then
     raise exception '20261223030000: fn_historial_prenda no quedó con sus permisos (authenticated sí, anon no).';
   end if;
-  if position('fn_puede_ver_dinero_de_compras()' in pg_get_functiondef('retail.fn_historial_prenda(uuid)'::regprocedure)) = 0 then
-    raise exception '20261223030000: fn_historial_prenda dejó de preguntar quién ve el dinero de compras.';
+  if position('fn_puede_ver_dinero_de_compras()' in pg_get_functiondef('retail.fn_historial_prenda(uuid)'::regprocedure)) = 0
+     or position('fn_tiene_acceso_retail()' in pg_get_functiondef('retail.fn_historial_prenda(uuid)'::regprocedure)) = 0 then
+    raise exception '20261223030000: fn_historial_prenda dejó de preguntar quién tiene acceso a Retail o quién ve el dinero de compras.';
   end if;
   -- La frescura sigue llamando UNA vez al libro y UNA al núcleo de las bajadas, y preguntando la familia apagada en UN lugar
   -- (lo que vigilan `pruebas:frescura-lectura` y `pruebas:motores-familias-apagadas`).

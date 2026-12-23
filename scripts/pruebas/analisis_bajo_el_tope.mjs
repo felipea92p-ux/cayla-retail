@@ -9,8 +9,9 @@
  *       permisos (security definer, volatilidad, quién la ejecuta), y el plan de campaña planifica siempre a la medida.
  *   H   `fn_historial_prenda`: las mismas filas que la de antes (el cuerpo de 20261006180000) para una prenda con cambios en el modelo
  *       y en sus tallas, una fila «eliminado», filas de costo, una excepción de temporada por color y el ledger de OTRA prenda en
- *       medio; como líder, como integrante sin el dinero de compras (no ve el costo) y con él (lo ve); y para una prenda sin historia
- *       y una que no existe.
+ *       medio; como líder, como integrante sin el dinero de compras (no ve el costo) y con él (lo ve), y desde una terminal; y para
+ *       una prenda sin historia y una que no existe. LA PUERTA, que sí cambia a propósito: sin sesión y con cuatro cuentas sin acceso a
+ *       Retail (persona solo de Dynamic, alta pendiente, cesada, sin persona) no sale ninguna fila.
  *   R   `fn_rendimiento_serie` y `fn_rendimiento_persona_dias`: en la sede donde opera CLAURE y en una sin ella, con las ventanas que
  *       manda la pantalla (el mes y los dos meses), el día de hoy solo, y los bordes del arranque de la cuenta de CLAURE.
  *   A   `fn_analisis_sede`: las dos sedes, con una familia apagada, una prenda sin categoría, un cambio, una devolución, una línea de
@@ -53,6 +54,7 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,6 +124,23 @@ const HISTORIAL_DE_ANTES = (() => {
 })();
 
 /**
+ * El historial para `--volver-atras`: la consulta de antes CON la puerta de 20261223030000. Se vuelve atrás por lentitud, no para
+ * devolverle el historial a quien no tiene acceso a Retail. Su md5 está en el candado, para poder pegar la migración otra vez.
+ */
+const HISTORIAL_PARA_VOLVER = (() => {
+  const puerta = "       and (select retail.fn_tiene_acceso_retail())\n";
+  const sql = HISTORIAL_DE_ANTES.replace("create function retail.fn_historial_prenda_vieja(", "create or replace function retail.fn_historial_prenda(")
+    .replace("       and h.campo <> 'eliminado'\n", (linea) => linea + puerta)
+    .replace("     where p.id = p_producto_id\n", (linea) => linea + puerta);
+  if (sql.split(puerta).length !== 3) throw new Error("La puerta no entró en las dos lecturas del historial de antes (ledger y nacimiento).");
+  return sql;
+})();
+const md5DelCuerpo = (sql) => {
+  const inicio = sql.indexOf("$$") + 2;
+  return createHash("md5").update(sql.slice(inicio, sql.indexOf("$$", inicio)), "utf8").digest("hex");
+};
+
+/**
  * El SQL que crea `<función>_vieja` para las siete, dentro de la transacción del caso: los reemplazos de la migración aplicados al
  * revés (el último primero) sobre la definición viva. Como dueño (`reset role`), y `authenticated` las puede ejecutar.
  */
@@ -147,14 +166,14 @@ ${FUNCIONES.map((f) => `grant execute on function ${f.nombre}_vieja${f.args} to 
 
 /**
  * `--volver-atras`: imprime el SQL que deja las siete como estaban antes de ADR-0762 y termina, sin tocar ninguna base. Sale de las mismas
- * migraciones (los reemplazos al revés y el historial original), se pega de una vez y aborta si algo no quedó con el md5 de main.
+ * migraciones (los reemplazos al revés y el historial original con su puerta), se pega de una vez y aborta si algo no quedó con su md5.
  */
 if (process.argv.includes("--volver-atras")) {
   const parchadas = FUNCIONES.filter((f) => f.clave !== "historial");
   console.log(`-- Vuelta atrás de ADR-0762 (20261223030000 y 20261223031000): las siete lecturas, con el cuerpo de antes. Una sola ejecución.
 set search_path = retail, public, extensions;
 set lock_timeout = '3s';
-${HISTORIAL_DE_ANTES.replace("create function retail.fn_historial_prenda_vieja(", "create or replace function retail.fn_historial_prenda(")}
+${HISTORIAL_PARA_VOLVER}
 do $volver$
 declare v text;
 begin
@@ -174,14 +193,14 @@ alter function retail.fn_plan_compra(uuid) reset plan_cache_mode;
 do $comprobar$
 begin
 ${FUNCIONES.map(
-  (f) => `  if (select md5(p.prosrc) from pg_proc p where p.oid = '${f.firma}'::regprocedure) <> '${md5DelCandado(f.firma).main}' then
+  (f) => `  if (select md5(p.prosrc) from pg_proc p where p.oid = '${f.firma}'::regprocedure) <> '${f.clave === "historial" ? md5DelCuerpo(HISTORIAL_PARA_VOLVER) : md5DelCandado(f.firma).main}' then
     raise exception '${f.nombre} no volvió al cuerpo de antes de ADR-0762: no se cambió nada.';
   end if;`,
 ).join("\n")}
 end
 $comprobar$;
 reset lock_timeout;
-select 'ADR-0762 · VUELTA ATRÁS HECHA: las siete lecturas quedaron como estaban' as resultado;`);
+select 'ADR-0762 · VUELTA ATRÁS HECHA: las siete lecturas quedaron como estaban (el historial, con su puerta)' as resultado;`);
   process.exit(0);
 }
 
@@ -657,6 +676,38 @@ insert into retail.historial_producto_cambios (entidad, entidad_id, campo, valor
   ('variante', gen_random_uuid(), 'precio', '1.00', '2.00', :'felipe_p', :'s', now() - interval '12 days');
 set local session_replication_role = origin;
 `;
+/** Cuentas que entran a la base pero no tienen acceso a Retail: ninguna puede ver el historial (la misma puerta que la ficha). */
+const SIN_ACCESO = {
+  solo_dynamic: "77777777-0762-4762-8762-000000000001", // persona de Dynamic que no es colaboradora de Retail
+  pendiente: "77777777-0762-4762-8762-000000000002", // con el alta de Retail sin aprobar
+  cesada: "77777777-0762-4762-8762-000000000003", // cesada en Dynamic, con su fila de Retail todavía activa
+  sin_persona: "77777777-0762-4762-8762-000000000004", // una cuenta suelta
+};
+/** La terminal de la tienda A: no tiene persona, pero sí acceso (ADR-0162). */
+const TERMINAL = "77777777-0762-4762-8762-000000000005";
+const CUENTAS_DE_LA_PUERTA = `
+reset role;
+set local session_replication_role = replica;
+${[...Object.entries(SIN_ACCESO), ["terminal", TERMINAL]]
+  .map(([quien, uid]) => `insert into auth.users (id, aud, role, email) values ('${uid}', 'authenticated', 'authenticated', 'zz-tope-${quien}@prueba.local');`)
+  .join("\n")}
+${["solo_dynamic", "pendiente", "cesada"]
+  .map(
+    (quien) => `insert into public.personas (id, auth_user_id, nombres, apellidos, rol, estado, sede_base_id)
+  values ('${SIN_ACCESO[quien]}', '${SIN_ACCESO[quien]}', 'ZZ Tope', '${quien}', 'integrante', '${quien === "cesada" ? "cesado" : "activo"}',
+          (select m.sede_base_id from public.personas m where m.id = :'mica_p'));`,
+  )
+  .join("\n")}
+insert into retail.colaboradores (persona_id, rol, estado, ubicacion_asignada_id, rol_id) values
+  ('${SIN_ACCESO.pendiente}', 'colaborador', 'pendiente_aprobacion', :'s', (select id from retail.roles where clave = 'integrante')),
+  ('${SIN_ACCESO.cesada}', 'colaborador', 'activo', :'s', (select id from retail.roles where clave = 'integrante'));
+insert into retail.terminales (ubicacion_id, nombre, rol_id, auth_user_id, activo)
+  values (:'s', 'ZZ Tope terminal', (select id from retail.roles where clave = 'integrante'), '${TERMINAL}', true);
+set local session_replication_role = origin;
+`;
+/** `<filas que daba la de antes>:<filas que da la de ahora>` para PA, con la sesión puesta. */
+const PUERTA_DE = (quien) =>
+  k(`HP_${quien}`, `select (select count(*) from retail.fn_historial_prenda_vieja(:'pa')) || ':' || (select count(*) from retail.fn_historial_prenda(:'pa'))`);
 const HISTORIAL_DE = (quien) => `
 ${comparar(`H_${quien}_pa`, "historial", ID("pa"))}
 ${comparar(`H_${quien}_pb`, "historial", ID("pb"))}
@@ -666,9 +717,10 @@ ${comparar(`H_${quien}_nulo`, "historial", "null::uuid")}`;
 const CUENTA_HISTORIAL = `select count(*) || ':' || count(*) filter (where campo in ('costo', 'costo_declarado')) || ':' || count(*) filter (where campo = 'alta') || ':' || count(*) filter (where campo = 'eliminado') from retail.fn_historial_prenda(:'pa')`;
 {
   const o = caso(
-    "H · fn_historial_prenda: las mismas filas como líder, como integrante sin el dinero de compras y con él",
+    "H · fn_historial_prenda: las mismas filas a quien tiene acceso a Retail, y ninguna a quien no lo tiene",
     `\\o /dev/null
 ${LEDGER}
+${CUENTAS_DE_LA_PUERTA}
 \\o
 ${como(FELIPE)}
 ${HISTORIAL_DE("lider")}
@@ -680,8 +732,19 @@ ${MICAELA_EN_A(true)}
 ${como(MICAELA)}
 ${HISTORIAL_DE("con_dinero")}
 ${k("HN_CON_DINERO", CUENTA_HISTORIAL)}
+${como(TERMINAL)}
+${HISTORIAL_DE("terminal")}
+-- LA PUERTA: sin sesión y con cada cuenta sin acceso.
 ${sinSesion}
-${HISTORIAL_DE("sin_sesion")}
+${PUERTA_DE("sin_sesion")}
+${Object.entries(SIN_ACCESO)
+  .map(([quien, uid]) => `${como(uid)}\n${PUERTA_DE(quien)}`)
+  .join("\n")}
+-- CONTROL 0: la puerta abierta a propósito. La persona de Dynamic sin Retail vuelve a ver todas las filas.
+${ROMPER("retail.fn_historial_prenda(uuid)", "select retail.fn_tiene_acceso_retail() as si", "select true as si")}
+${como(SIN_ACCESO.solo_dynamic)}
+${k("HC_puerta", "select count(*) from retail.fn_historial_prenda(:'pa')")}
+${RESTAURAR}
 -- CONTROL 1: el permiso roto a propósito (el costo se deja ver siempre). La integrante sin el dinero de compras lo tiene que notar.
 ${ROMPER("retail.fn_historial_prenda(uuid)", "select retail.fn_puede_ver_dinero_de_compras() as ve_dinero", "select true as ve_dinero")}
 ${MICAELA_EN_A(false)}
@@ -694,12 +757,15 @@ ${como(FELIPE)}
 ${comparar("HC_tallas", "historial", ID("pa"))}`,
   );
   if (o) {
-    exigirIguales(o, "H_", "antes y ahora devuelven las mismas filas, con las cuatro sesiones");
-    exigirRespuestas(o, ["lider", "integrante", "con_dinero"].flatMap((q) => ["pa", "pb", "pk"].map((x) => `H_${q}_${x}`)), "…y son filas de verdad, no un empate de errores");
+    exigirIguales(o, "H_", "antes y ahora devuelven las mismas filas a quien tiene acceso: líder, integrante con y sin el dinero de compras, y la terminal");
+    exigirRespuestas(o, ["lider", "integrante", "con_dinero", "terminal"].flatMap((q) => ["pa", "pb", "pk"].map((x) => `H_${q}_${x}`)), "…y son filas de verdad, no un empate de errores");
     // Del ledger de PA y sus tallas: 14 filas − 2 «eliminado» = 12, más el nacimiento = 13; 3 son de costo.
     afirmar("el líder ve las 13 filas de PA: 3 de costo, 1 nacimiento y ninguna «eliminado»", o.HN_LIDER === "13:3:1:0", o.HN_LIDER);
     afirmar("la integrante sin el dinero de compras no ve las 3 de costo", o.HN_INTEGRANTE === "10:0:1:0", o.HN_INTEGRANTE);
     afirmar("la integrante con Facturas de compra en su rol sí las ve", o.HN_CON_DINERO === "13:3:1:0", o.HN_CON_DINERO);
+    for (const quien of ["sin_sesion", ...Object.keys(SIN_ACCESO)])
+      afirmar(`${quien}: la de antes le daba las 10 filas sin costo y la de ahora, ninguna`, o[`HP_${quien}`] === "10:0", o[`HP_${quien}`]);
+    afirmar("CONTROL: con la puerta abierta a propósito, la persona de Dynamic sin Retail vuelve a ver las 10", o.HC_puerta === "10", o.HC_puerta);
     exigirControl(o, "HC_costo", "CONTROL: con el permiso roto a propósito, la comparación sale distinta");
     exigirControl(o, "HC_tallas", "CONTROL: sin las filas de las tallas, la comparación sale distinta");
   }
