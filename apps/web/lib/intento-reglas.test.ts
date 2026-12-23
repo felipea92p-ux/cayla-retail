@@ -141,7 +141,9 @@ describe("envioAMandar: el reintento de un envío en duda (/chaos 2026-12-16)", 
   it("Cambios lo usa, y su botón no se apaga por lo que la pantalla lee mientras puede reenviar", () => {
     const fuente = readFileSync(join(__dirname, "../components/CambiosFlujo.tsx"), "utf8");
     expect(fuente).toContain("envioAMandar(envio.incierto, mandada, armarEnvio)");
-    expect(fuente).toContain("(!reenvia && esTanda && bloqueoTanda !== null)");
+    // Lo que frena a una tanda (con qué se paga se elige en ese paso) se dice al tocar el botón, y nunca frena un reenvío (ADR-0753).
+    expect(fuente).toContain("if (!reenvia && esTanda && bloqueoTanda) {");
+    expect(fuente).toContain("disabled={revisando || !responsable.listo}");
     expect(fuente).toContain("if (reenvia || guiaDocumentos.revisar()) void confirmar();");
   });
 });

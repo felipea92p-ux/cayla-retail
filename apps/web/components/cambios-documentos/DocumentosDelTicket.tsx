@@ -11,7 +11,7 @@ import { soles } from "@/lib/compras-reglas";
 import type { TipoComprobante } from "@/lib/comprobantes-reglas";
 import { esTipoDocComprobante } from "@/lib/documento-comprobante-reglas";
 import { armarReciboDeCambio, type ReciboVenta } from "@/lib/recibo-reglas";
-import type { MetodoDiferencia } from "@/lib/cambios-reglas";
+import type { PagoDiferencia } from "@/lib/cambio-pagos-reglas";
 import {
   comprobanteNuevo,
   textoCreditoDelRecibo,
@@ -117,7 +117,7 @@ export function reciboDelCambio(
   e: {
     esperado: DocumentosDelCambio;
     diferencia: number;
-    metodo: MetodoDiferencia;
+    pagos: readonly PagoDiferencia[];
     prendas: PrendasDelCambio;
     sede: string;
     atendio: string | null;
@@ -134,7 +134,7 @@ export function reciboDelCambio(
     lineas: lineasDelPapel(nuevo.items, e.prendas),
     credito: textoCreditoDelRecibo(emitidos, e.esperado),
     diferencia: e.diferencia,
-    metodo: e.metodo,
+    pagos: e.pagos,
     atendio: e.atendio,
     compra: e.compra,
   });

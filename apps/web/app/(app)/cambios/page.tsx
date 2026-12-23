@@ -33,7 +33,7 @@ export default async function CambiosPage({ searchParams }: { searchParams: Prom
   // decide qué se puede entregar (`registrar_cambio` rechaza lo que no está), y
   // `fn_stock_por_sede` dice dónde más hay cuando aquí no queda la talla.
   const supabase = await createClient();
-  const [lineas, catalogo, stock, resStockSedes, ubicaciones, estadisticas, tallasQueNoCalzan, caja, preciosSede, resAceptaQr, resEmiteComprobantes] = await Promise.all([
+  const [lineas, catalogo, stock, resStockSedes, ubicaciones, estadisticas, tallasQueNoCalzan, caja, preciosSede, resAceptaQr, resEmiteComprobantes, resVariosMedios] = await Promise.all([
     getVentasRecientes(persona.ubicacionId, { busqueda: q, todasLasSedes, ventaItemId: item }),
     // Lo que se ofrece AQUÍ (ADR-0505): sin las prendas de CLAURE fuera de Lima.
     getCatalogoParaOfrecer(persona.ubicacionId),
@@ -52,9 +52,12 @@ export default async function CambiosPage({ searchParams }: { searchParams: Prom
     // ¿La base ya emite los comprobantes de un cambio con diferencia? (ADR-0671, 20261116213000). Sin la función, la pantalla sigue como
     // antes: no manda el cliente del comprobante nuevo (la base vieja rechazaría el cambio entero) ni promete ningún documento.
     supabase.rpc("fn_cambio_emite_comprobantes"),
+    // ¿La base ya guarda la diferencia partida entre varios medios? (ADR-0753, 20261222232000). Sin la función, se elige uno solo, como antes.
+    supabase.rpc("fn_cambio_acepta_varios_medios"),
   ]);
   const aceptaQr = resAceptaQr.data === true;
   const emiteComprobantes = resEmiteComprobantes.data === true;
+  const aceptaVariosMedios = resVariosMedios.data === true;
   // Una venta de una tienda que ya cerró puede conservar su precio propio y la base lo usa (`fn_precio_para_cambio`): se leen también
   // los de las tiendas de las ventas listadas que no están entre las abiertas.
   const sinLeer = [...new Set(lineas.map((l) => l.ubicacionVentaId).filter((id): id is string => !!id && !(id in preciosSede.porSede)))];
@@ -104,6 +107,7 @@ export default async function CambiosPage({ searchParams }: { searchParams: Prom
           colaboradora={persona.nombre}
           cajaAbierta={caja !== null}
           aceptaQr={aceptaQr}
+          aceptaVariosMedios={aceptaVariosMedios}
           emiteComprobantes={emiteComprobantes}
           tallasQueNoCalzan={tallasQueNoCalzan}
           abrirItemId={item}

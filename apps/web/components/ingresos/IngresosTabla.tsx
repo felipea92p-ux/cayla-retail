@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Buscador } from "@/components/ui/Buscador";
 import { BotonDescargar } from "@/components/ui/BotonDescargar";
@@ -68,6 +68,7 @@ export function IngresosTabla({
   desde,
   hasta,
   hoy,
+  dentroDe,
 }: {
   modelos: ModeloIngresado[];
   apariencia: Record<string, Apariencia>;
@@ -79,8 +80,12 @@ export function IngresosTabla({
   hasta: string;
   /** El día de Lima: con él, «cuándo entró» dice «hace 3 días». */
   hoy: string;
+  /** Los modelos de UN envío abierto (Por envío, ADR-0752): sin su buscador (ya está arriba, para todos los envíos) y con sus botones para bajar o
+   *  imprimir solo ese envío. `clave` separa los ids, porque un mismo modelo puede estar en dos envíos abiertos; `accion` va en la misma línea que sus botones. */
+  dentroDe?: { clave: string; nombre: string; accion?: ReactNode };
 }) {
   const [busqueda, setBusqueda] = useState("");
+  const prefijoId = dentroDe ? `ingreso-${dentroDe.clave}-` : "ingreso-";
   // Los modelos abiertos (por si compras quiere comparar el detalle de dos): se abren y se cierran con un toque.
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
   function alternar(productoId: string) {
@@ -119,7 +124,7 @@ export function IngresosTabla({
                 <button
                   type="button"
                   aria-expanded={abierto}
-                  aria-controls={`ingreso-${m.productoId}`}
+                  aria-controls={`${prefijoId}${m.productoId}`}
                   data-guia={indice === 0 ? "movimientos.ingresos-nombre" : undefined}
                   className="block max-w-full truncate text-left font-medium text-tinta"
                 >
@@ -209,7 +214,7 @@ export function IngresosTabla({
           ]
         : []),
     ],
-    [apariencia, abiertos, hayDeLasDos, hoy, veCosto],
+    [apariencia, abiertos, hayDeLasDos, hoy, veCosto, prefijoId],
   );
   const ordenar = useMemo(() => ordenarIngresos(columnas), [columnas]);
   const tabla = useTablaViva({ filas: encontrados, columnas, ordenInicial: { clave: ORDEN_INICIAL_INGRESOS.campo, dir: ORDEN_INICIAL_INGRESOS.dir }, ordenar });
@@ -252,7 +257,7 @@ export function IngresosTabla({
 
   // Baja LO QUE SE VE (con la búsqueda, los filtros y el orden de la tabla): armado acá, con lo que el rango ya trajo.
   function bajar(conDetalle: boolean) {
-    const nombre = nombreArchivoIngresos({ sede, desde, hasta, detalle: conDetalle });
+    const nombre = nombreArchivoIngresos({ sede: dentroDe ? `${sede} ${dentroDe.nombre}` : sede, desde, hasta, detalle: conDetalle });
     if (conDetalle) descargarCsv(nombre, ENCABEZADOS_DETALLE, filasPorColorYTalla(visibles));
     else descargarCsv(nombre, encabezadosPorModelo(veCosto), filasPorModelo(visibles, veCosto));
   }
@@ -260,41 +265,48 @@ export function IngresosTabla({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <Buscador
-          valor={busqueda}
-          onCambio={setBusqueda}
-          placeholder="Buscar un modelo"
-          etiqueta="Buscar un modelo por su nombre, su código o su categoría"
-          atajo
-          guia="movimientos.ingresos-buscador"
-          className="w-full sm:max-w-xs"
-        />
+        {dentroDe ? (
+          <span>{dentroDe.accion}</span>
+        ) : (
+          <Buscador
+            valor={busqueda}
+            onCambio={setBusqueda}
+            placeholder="Buscar un modelo"
+            etiqueta="Buscar un modelo por su nombre, su código o su categoría"
+            atajo
+            guia="movimientos.ingresos-buscador"
+            className="w-full sm:max-w-xs"
+          />
+        )}
         {visibles.length > 0 && (
           <>
             {/* Desde sm: los tres botones sueltos, a la altura de las píldoras de al lado (32 px con el mouse, 44 con el dedo: `btn-chico`
                 mide 44 siempre y la fila quedaba con tres alturas). En el celular se juntan en «Más»: sueltos empujaban la tabla casi una
                 pantalla hacia abajo. */}
-            <div data-guia="movimientos.ingresos-descargar" className="hidden flex-wrap items-center gap-2 sm:flex">
-              <BotonDescargar chico className={ALTO_COMPACTO} onClick={() => bajar(false)} title="Baja lo que estás viendo, con tu búsqueda, tus filtros y tu orden: una línea por modelo">
-                Descargar Excel
-              </BotonDescargar>
-              <BotonDescargar chico className={ALTO_COMPACTO} onClick={() => bajar(true)} title="Lo mismo, con una línea por cada color y talla de cada modelo">
-                Descargar Excel con tallas
-              </BotonDescargar>
-              <BotonImprimir
-                chico
-                className={ALTO_COMPACTO}
-                onClick={imprimir}
-                cargando={preparando}
-                guia="movimientos.ingresos-imprimir"
-                title="Imprime lo que estás viendo, con la foto de cada modelo. En el cuadro de impresión también puedes guardarlo como PDF"
-              >
-                Imprimir la lista
-              </BotonImprimir>
-            </div>
-            <div data-guia="movimientos.ingresos-mas" className="sm:hidden">
+            {!dentroDe && (
+              <div data-guia="movimientos.ingresos-descargar" className="hidden flex-wrap items-center gap-2 sm:flex">
+                <BotonDescargar chico className={ALTO_COMPACTO} onClick={() => bajar(false)} title="Baja lo que estás viendo, con tu búsqueda, tus filtros y tu orden: una línea por modelo">
+                  Descargar Excel
+                </BotonDescargar>
+                <BotonDescargar chico className={ALTO_COMPACTO} onClick={() => bajar(true)} title="Lo mismo, con una línea por cada color y talla de cada modelo">
+                  Descargar Excel con tallas
+                </BotonDescargar>
+                <BotonImprimir
+                  chico
+                  className={ALTO_COMPACTO}
+                  onClick={imprimir}
+                  cargando={preparando}
+                  guia="movimientos.ingresos-imprimir"
+                  title="Imprime lo que estás viendo, con la foto de cada modelo. En el cuadro de impresión también puedes guardarlo como PDF"
+                >
+                  Imprimir la lista
+                </BotonImprimir>
+              </div>
+            )}
+            {/* Dentro de un envío, siempre juntos en «Más»: lo primero que se ve son sus prendas. */}
+            <div data-guia="movimientos.ingresos-mas" className={dentroDe ? "" : "sm:hidden"}>
               <MenuAcciones
-                etiqueta="Más acciones de Ingresos"
+                etiqueta={dentroDe ? `Más acciones de ${dentroDe.nombre}` : "Más acciones de Ingresos"}
                 texto="Más"
                 items={[
                   { clave: "excel", etiqueta: "Descargar Excel", onSelect: () => bajar(false) },
@@ -313,14 +325,15 @@ export function IngresosTabla({
         sustantivo={MODELO}
         hoy={hoy}
         total={modelos.length}
-        cola={`que entraron ${conPreposicion(rangoTexto)}`}
+        cola={dentroDe ? "de los que llegaron juntos" : `que entraron ${conPreposicion(rangoTexto)}`}
+        dentro={Boolean(dentroDe)}
         suma={(v) => prendasTexto(sumaDe(v, (m) => m.unidades))}
         deAfuera={deAfuera}
         onAbrir={(m) => alternar(m.productoId)}
         abierta={(m) => abiertos.has(m.productoId)}
         debajoDeFila={(m, i) =>
           abiertos.has(m.productoId) ? (
-            <DetalleIngreso modelo={m} id={`ingreso-${m.productoId}`} guia={i === 0 ? "movimientos.ingresos-detalle" : undefined} />
+            <DetalleIngreso modelo={m} id={`${prefijoId}${m.productoId}`} guia={i === 0 ? "movimientos.ingresos-detalle" : undefined} />
           ) : null
         }
         guia="movimientos.ingresos-tabla"
