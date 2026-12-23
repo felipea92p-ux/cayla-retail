@@ -57,6 +57,9 @@ const deshacer = (texto) =>
 const DESHACER_FAMILIAS_APAGADAS = deshacer(
   readFileSync(join(RAIZ, "supabase", "migrations", "20261010233000_analisis_y_frescura_ignoran_familias_apagadas.sql"), "utf8"),
 );
+// La lista de prendas leída en una pasada (ADR-0762, 20261223030000): dos reemplazos anclados en fn_frescura_sede que no cambian su respuesta. Es el
+// parche más nuevo: se deshace ANTES que las familias apagadas.
+const DESHACER_BAJO_EL_TOPE = deshacer(readFileSync(join(RAIZ, "supabase", "migrations", "20261223030000_analisis_bajo_el_tope_historial_y_frescura.sql"), "utf8"));
 
 // Seed local: Felipe (líder).
 const FELIPE = "22222222-2222-4222-8222-000000000001";
@@ -88,6 +91,7 @@ function correr(sql) {
 /** Todo lo que un caso necesita, dentro de su transacción. */
 const PRELUDIO = `
 begin;
+${DESHACER_BAJO_EL_TOPE}
 ${DESHACER_FAMILIAS_APAGADAS}
 ${EN_SECO ? `${MIGRACION}\n${MIGRACION_ANALISIS}` : ""}
 set local search_path = retail, public, extensions;

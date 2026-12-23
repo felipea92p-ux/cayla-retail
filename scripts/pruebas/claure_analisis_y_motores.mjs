@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PRODUCTO_SIN_HISTORIA } from "./_claure_prendas.mjs";
 import { DESHACER_0622, REHACER_0622, PEGAR_DE_NUEVO } from "./_deshacer_0622.mjs";
+import { ANALISIS_0762, DEMANDA_0762, PLAN_0762, deshacer0762, rehacer0762 } from "./_deshacer_0762.mjs";
 import { sqlDeshacer } from "./_deshacer_claure.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
@@ -45,6 +46,13 @@ const DESHACER_UNA_PASADA_DEMANDA = sqlDeshacer("20261203174000_claure_de_una_pa
   "retail.fn_demanda_sede(uuid, integer)",
   "retail.fn_motor_demanda_preparacion(uuid)",
 ]);
+// ADR-0762 (20261223031000, rendimiento) cambió después, en Análisis, el plan de campaña y la demanda, la línea de CLAURE y la pregunta por la familia
+// apagada (lo mismo, preguntado una vez): es el parche más nuevo y se deshace ANTES que todos. Que las dos versiones digan lo mismo lo prueba
+// `analisis_bajo_el_tope.mjs`. Análisis además se REHACE después de volver a pegar la migración: su caso mide la versión de hoy, como siempre la midió
+// (el plan de campaña y la demanda ya se medían aquí sin sus parches posteriores).
+const DESHACER_BAJO_EL_TOPE = deshacer0762([ANALISIS_0762, PLAN_0762, DEMANDA_0762]);
+const DESHACER_ANALISIS_0762 = deshacer0762([ANALISIS_0762]);
+const REHACER_ANALISIS_0762 = rehacer0762([ANALISIS_0762]);
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const CAYLA = "'ca71a000-0000-4000-8000-000000000001'";
 const CLAURE = "'c1a07e00-0000-4000-8000-000000000002'";
@@ -75,6 +83,7 @@ const ID = (n) => `'00000000-0000-4000-8000-0000000000${n}'`;
 //   S4 (solo en el caso de «antes del arranque»): A 59 hace 12 días.
 const PRELUDIO = `
 begin;
+${DESHACER_BAJO_EL_TOPE}
 ${DESHACER_UNA_PASADA_DEMANDA}
 ${DESHACER_UNA_PASADA}
 ${DESHACER_CANAL}
@@ -83,6 +92,7 @@ ${DESHACER_0622}
 ${PREVIAS}
 ${MIGRACION}
 ${REHACER_0622}
+${REHACER_ANALISIS_0762}
 \\o
 insert into retail.empresa_sedes (empresa_id, ubicacion_id) select ${CAYLA}, u.id from retail.ubicaciones u on conflict do nothing;
 insert into retail.empresa_sedes (empresa_id, ubicacion_id) values (${CLAURE}, '${LIMA}') on conflict do nothing;
@@ -228,7 +238,9 @@ caso("las migraciones se pueden volver a pegar: mismas cifras y sin error", () =
     ultima(
       psql(`${PRELUDIO}
 \\o /dev/null
+${DESHACER_ANALISIS_0762}
 ${PEGAR_DE_NUEVO(MIGRACION)}
+${REHACER_ANALISIS_0762}
 \\o
 ${FOTO(0)}
 ${VENTAS()}
