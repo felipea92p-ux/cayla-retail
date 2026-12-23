@@ -4,6 +4,5 @@
   en 1.000, como PostgREST).
 - [ ] Probarlo en producción al publicarse: abrir el depósito de la máquina y ver que los días recientes muestran sus pagos.
 - [ ] «Subir extracto» puede volver a proponer un depósito ya anotado desde la otra hoja: no usarlo para meses ya cuadrados hasta arreglarlo.
-- [ ] La hoja deja registrar antes de que lleguen los pagos, y si no llegan no lo avisa: esos días quedan anotados enteros. Esperar y decirlo.
-- [ ] La lectura de los pagos está cerca del límite de 8 s de la base y crece con las ventas: acelerar `fn_pos_pagos_por_depositar` (migración),
-  que también usa el registro del depósito.
+- [x] La hoja espera los cobros antes de registrar, y si no llegan lo avisa (rama `claude/deposito-sin-medias`, 2026-12-23).
+- [x] La lectura de los pagos lee la tarifa una vez por comisión (rama `claude/deposito-sin-medias`; la migración se pega aparte).
