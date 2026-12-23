@@ -13,6 +13,7 @@
 //    esperando; entonces responde todas las pendientes a la vez. Lo que sale después es otra ronda: dependía de una respuesta.
 //  · `cache()` de React se reemplaza por una memoria que dura una petición (`peticion`), como en el servidor de verdad:
 //    dos lectores que comparten una lectura con `cache()` la piden una vez.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,8 +48,9 @@ export type Respuestas = {
   /** Por nombre de función. Lo que no esté responde `[]`. */
   funciones?: Record<string, Respuesta>;
   /**
-   * La copia del catálogo guardada entre visitas (`conCopiaPorVersion`). Sin esto está «caliente», que es lo normal: solo se pregunta
-   * la versión y cada parte guardada sale vacía, sin ir a la base. Con `true` está «fría» y se lee entera con el cliente de mentira.
+   * Lo guardado entre visitas (`unstable_cache`: el catálogo de `conCopiaPorVersion`). Sin esto está «caliente», que es lo normal:
+   * cada parte guardada devuelve lo que la prueba puso en `tablas` y `funciones`, pero no cuenta como consulta ni espera una ronda
+   * (no va a la base; solo se pregunta la versión). Con `true` está «fría»: se lee de verdad y cada página cuenta.
    */
   copiaFria?: boolean;
 };
@@ -67,6 +69,9 @@ const esFalla = (v: unknown): v is Falla => typeof v === "object" && v !== null 
 type Pendiente = { clave: string; responder: () => void };
 type Nodo = { tiene: boolean; valor: unknown; hijos: Map<unknown, Nodo> };
 const nodoVacio = (): Nodo => ({ tiene: false, valor: undefined, hijos: new Map() });
+
+/** Marca lo que corre dentro de una copia guardada «caliente»: sus consultas responden al instante y no se anotan. */
+const dentroDeUnaCopiaCaliente = new AsyncLocalStorage<true>();
 
 /** La petición en curso: su memoria de `cache()` y lo que espera respuesta. Una sola a la vez (las pruebas de un archivo van en fila). */
 let enCurso: { memoria: Map<unknown, Nodo>; pendientes: Pendiente[]; respuestas: Respuestas } | null = null;
@@ -125,6 +130,10 @@ function constructor(tipo: "tabla" | "rpc", nombre: string, args?: Record<string
     if (promesa) return promesa;
     const peticion = enCurso;
     if (!peticion) throw new Error(`La base de mentira recibió «${nombre}» fuera de una petición: corre el cargador dentro de peticion(…).`);
+    if (dentroDeUnaCopiaCaliente.getStore()) {
+      promesa = Promise.resolve(responder(tipo, nombre, args, pasos, peticion.respuestas));
+      return promesa;
+    }
     promesa = new Promise((resolver) => {
       peticion.pendientes.push({ clave: tipo === "rpc" ? `rpc:${nombre}` : nombre, responder: () => resolver(responder(tipo, nombre, args, pasos, peticion.respuestas)) });
     });
@@ -261,8 +270,10 @@ export async function prepararCargador<M>(entrada: string): Promise<M> {
     },
     unstable_rethrow: () => {},
   }));
-  // La copia guardada entre visitas (`conCopiaPorVersion`): «caliente» devuelve cada parte vacía sin leer; «fría» lee en vivo (`copiaFria`).
-  vi.doMock("next/cache", () => ({ unstable_cache: (leer: () => unknown) => () => (enCurso?.respuestas.copiaFria ? leer() : Promise.resolve([])) }));
+  // Lo guardado entre visitas (`unstable_cache`): «caliente» responde sin contar ni esperar; «fría» lee de verdad (`copiaFria`).
+  vi.doMock("next/cache", () => ({
+    unstable_cache: (leer: () => unknown) => () => (enCurso?.respuestas.copiaFria ? leer() : dentroDeUnaCopiaCaliente.run(true, leer)),
+  }));
   vi.doMock("@supabase/supabase-js", async (original) => ({ ...(await original<Record<string, unknown>>()), createClient: clienteDeMentira }));
   for (const [especificador, destino] of aliasAlcanzables(archivo)) {
     if (especificador === "@/lib/supabase/server") continue;

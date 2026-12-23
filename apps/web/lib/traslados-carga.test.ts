@@ -158,8 +158,10 @@ describe("Traslados: cuánto le pide a la base un líder (antes: 23 consultas en
       ["rpc:fn_nombres_personas", "rpc:fn_precios_en_sede", "rpc:fn_precios_en_sede", "rpc:fn_sobrantes_de_traslado", "rpc:fn_traslado_lineas", "sububicaciones"],
     ]);
     expect(m.consultas).toHaveLength(22);
-    // El pase ya no va a `variantes` por el color y la foto de sus prendas: salen del catálogo, que ya tiene en la mano.
+    // El pase ya no va a `variantes` por el color y la foto de sus prendas: salen del catálogo, que ya tiene en la mano (aquí, de su
+    // copia guardada: por eso no hay ni una consulta a `variantes`, y el color y la foto están).
     expect(m.consultas).not.toContain("variantes");
+    expect(m.resultado.pase!.traslado.lineas[0]).toMatchObject({ varianteId: V1, colorHex: "#ff0000", fotoUrl: "https://fotos.test/1.jpg" });
   });
 
   it("el color y la foto de cada prenda salen del catálogo, con la misma regla de siempre", async () => {
