@@ -3,7 +3,7 @@
 --
 -- EL PROBLEMA (medido en producción el 2026-12-22, informe de rendimiento, hallazgo H5). Cada pantalla del ERP le hace entre 26 y 42
 -- consultas a una base de 2 núcleos, y varias son siempre las mismas listas: las sedes (26 lugares del código las leen), las familias
--- (16), los proveedores (14), los tejidos (9), los patrones (8), las sububicaciones y las tallas de cada categoría. No pesan (`categorias`,
+-- (16), los proveedores (11), los tejidos (9), los patrones (8), las sububicaciones y las tallas de cada categoría. No pesan (`categorias`,
 -- 52 filas, tarda 0,6 ms sola), pero cada una ocupa una conexión y un turno de núcleo: en producción su media es de 34 ms, casi todo espera.
 -- En 40 días se escribieron: `ubicaciones` 0 veces, `familias` 0, `sububicaciones` 0, `patrones` 0, `tejidos` 4 y `proveedores` 32.
 --
