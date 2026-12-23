@@ -85,11 +85,15 @@ línea la muestran como «categoría · marca · descripción» o la saltan, sin
 
 ## La pantalla (actividades 4 a 8)
 
+**El IGV (corregido el 2026-12-23).** El precio de la orden ya trae el IGV (`docs/pantallas/compras-ordenes-precio-y-stock.md`,
+decisión 9) y la función pide los costos SIN IGV. La pantalla los separa: 10 × S/ 50.00 viajan como 10 × 42.37 con `p_suma_igv` y
+`p_total` 500.00. Hasta ese día los mandaba tal cual y la base les sumaba el 18 %: la deuda quedaba en S/ 590.
+
 - **Botón «Registrar comprobante»** en la orden abierta (`components/ordenes-compra/AccionesOrden.tsx`), con la orden `generada` y con
   «Llega a». Con `papel = completa` sigue (lo de más se acepta) y la hoja lo avisa. En una orden «Por repartir» no aparece.
 - **Página `/compras/ordenes/comprobante/[id]`** (hermana de `editar/[id]`): tipo (Boleta | Nota de venta | Factura), serie (el ejemplo
-  sigue al tipo, ADR-0290), número, emisión, condición (Crédito | Contado), vencimiento (emisión + plazo del proveedor), «Sumar IGV
-  (18 %)» marcado por defecto en factura; las líneas pedidas precargadas con lo pendiente y el costo neto de la orden (precio menos su
+  sigue al tipo, ADR-0290), número, emisión, condición (Crédito | Contado), vencimiento (emisión + plazo del proveedor), cómo viene el IGV en una
+  factura (Incluido, por defecto | Aparte | No lleva; desde el 2026-12-23, antes «Sumar IGV» marcado); las líneas pedidas precargadas con lo pendiente y el costo neto de la orden (precio menos su
   descuento por unidad), editables; precio de venta sugerido opcional; «+ Algo que no estaba en la orden» (categoría y marca);
   totales; al contado, los medios y «Sale de» (`LineasPago`); el responsable como en `AccionesOrden`; guía de foco (ADR-0284). Al
   guardar vuelve a la orden con el aviso «B001-123 registrado · queda en Por pagar S/ X» y los avisos de «de más».

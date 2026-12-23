@@ -1669,7 +1669,7 @@ export const GUIA_COMPROBANTE_ORDEN: Guia = {
       id: "papel",
       ancla: "comprobante.papel",
       titulo: "Qué papel es y cómo se paga",
-      texto: "Elige qué papel te dieron (boleta, nota de venta o factura) y copia su serie, su número y su fecha; si no te dieron ninguno, elige «Sin comprobante». Después, si va a crédito (queda en Por pagar, con su vencimiento) o al contado. El interruptor suma el IGV de 18 %, solo en una factura.",
+      texto: "Elige qué papel te dieron (boleta, nota de venta o factura) y copia su serie, su número y su fecha; si no te dieron ninguno, elige «Sin comprobante». Después, si va a crédito (queda en Por pagar, con su vencimiento) o al contado. En una factura, di si el IGV va incluido (así viene la orden) o aparte.",
     },
     {
       id: "sin-papel",
@@ -1689,7 +1689,7 @@ export const GUIA_COMPROBANTE_ORDEN: Guia = {
       ancla: "comprobante.renglon",
       opcional: true,
       titulo: "Cada renglón",
-      texto: "La prenda (categoría y marca), cuántas, el costo por unidad —sin IGV si el papel lo discrimina—, el precio de venta si lo sabes y el subtotal. Si los centavos no cuadran, un renglón se parte en dos para que sumen exacto.",
+      texto: "La prenda (categoría y marca), cuántas, el costo por unidad (en una factura dice si es con o sin IGV), el precio de venta si lo sabes y el subtotal. Si los centavos no cuadran, un renglón se parte en dos para que sumen exacto.",
     },
     {
       id: "sin-poner",
@@ -1708,7 +1708,7 @@ export const GUIA_COMPROBANTE_ORDEN: Guia = {
       id: "totales",
       ancla: "comprobante.totales",
       titulo: "Subtotal, IGV y total",
-      texto: "Se calculan solos con los renglones: compáralos con el papel antes de registrar. En una factura con IGV, si el papel dice otro total por unos centavos, escríbelo abajo: ese total manda y el IGV se ajusta. En los demás, el IGV dice «No lleva».",
+      texto: "Se calculan solos con los renglones: compáralos con el papel antes de registrar. Si en una factura el IGV viene incluido, se separa: el total sigue siendo el de la orden. Si el papel dice otro total por unos centavos, escríbelo abajo: ese total manda y el IGV se ajusta. En los demás, el IGV dice «No lleva».",
     },
     {
       id: "pago",

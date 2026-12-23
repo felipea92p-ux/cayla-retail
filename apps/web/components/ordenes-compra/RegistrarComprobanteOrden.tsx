@@ -7,7 +7,7 @@ import { ReceiptText, X } from "lucide-react";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { Volver } from "@/components/ui/Volver";
 import { ComboBuscable, type OpcionCombo } from "@/components/ui/ComboBuscable";
-import { Boton, BotonEnlace, CampoSelect, CampoTexto, Interruptor } from "@/components/ui/campos";
+import { Boton, BotonEnlace, CampoSelect, CampoTexto } from "@/components/ui/campos";
 import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
 import { CampoFecha } from "@/components/ui/CampoFecha";
 import { Aviso } from "@/components/ui/Aviso";
@@ -41,7 +41,10 @@ import {
   camposDelComprobante,
   deMasPorLinea,
   detalleDeRegistro,
+  costosSegunIgv,
   discriminaIgv,
+  igvQueCorre,
+  OPCIONES_IGV,
   palabrasDelTipo,
   pidePapel,
   esEnvioConOtrosDatos,
@@ -64,6 +67,7 @@ import {
   type ContextoComprobante,
   type DatosDelComprobante,
   type DeMasDeLinea,
+  type IgvDelPapel,
   type LineaComprobante,
   type TipoComprobante,
 } from "@/lib/comprobante-orden-reglas";
@@ -87,7 +91,11 @@ import { registrarComprobanteOrden } from "@/lib/ordenes-compra-acciones";
 // La guía de foco (CLAUDE.md «Guía de foco»): cada bloque se enciende cuando es lo que sigue y «Falta: …» sobre el botón lleva a cada cosa.
 // Sale de `camposDelComprobante`. El tipo de papel, cómo se paga y el medio del pago al contado arrancan VACÍOS y se eligen siempre
 // (Felipe 2026-10-13, /formidable): un valor de fábrica que cambia el IGV o de dónde sale la plata no se adivina, y la prueba ciega
-// guardaba sin darse cuenta factura, crédito, IGV y transferencia que no eran su caso. Sin tipo, el total es el de la orden, sin IGV.
+// guardaba sin darse cuenta factura, crédito, IGV y transferencia que no eran su caso. Sin tipo, el total es el de la orden; en una
+// factura también, porque el precio de la orden ya trae el IGV: se separa, no se suma.
+
+/** Cómo se dice el costo de un renglón en una factura con IGV. */
+const textoDelCosto = (igv: IgvDelPapel): string => (igv === "aparte" ? "sin IGV" : "con IGV");
 
 const TITULO = "mb-1 text-sm font-semibold text-tinta";
 // El título de un campo de la cabecera: una sola línea de alto fijo, así las cajas de al lado quedan alineadas en cualquier estado de la guía.
@@ -122,7 +130,8 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
   const [emision, setEmision] = useState(hoy);
   // El vencimiento se SUGIERE con el plazo del proveedor mientras la persona no lo escriba; si cambia la emisión y no se tocó, se recalcula.
   const [vencimientoEditado, setVencimientoEditado] = useState<string | null>(null);
-  const [sumaIgv, setSumaIgv] = useState(true);
+  // El precio de la orden ya trae el IGV: en una factura se arranca separándolo, nunca sumándolo otra vez (2026-12-23).
+  const [igv, setIgv] = useState<IgvDelPapel>("incluido");
   const [totalDelPapel, setTotalDelPapel] = useState("");
   // El medio tampoco viene puesto: la persona dice con qué pagó (el «Sale de» se propone recién cuando lo elige).
   const [pagos, setPagos] = useState<LineaPago[]>(() => [{ ...lineaPagoVacia(), metodo: "" }]);
@@ -146,7 +155,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
   const plazoDias = datos.proveedor?.plazoCreditoDias ?? null;
   const sugerido = vencimientoSugerido(emision, plazoDias);
   const vencimiento = vencimientoEditado ?? sugerido;
-  const borrador: BorradorComprobante = { tipo, serie, numero, emision, condicion, vencimiento, sumaIgv, totalDelPapel, lineas, pagos, nota };
+  const borrador: BorradorComprobante = { tipo, serie, numero, emision, condicion, vencimiento, igv, totalDelPapel, lineas, pagos, nota };
 
   const ctx: ContextoComprobante = useMemo(
     () => ({
@@ -157,7 +166,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
     }),
     [hoy, datos.categorias, datos.marcas, orden.lineas],
   );
-  const totales = totalesComprobante(lineas, { tipo, sumaIgv, totalDelPapel });
+  const totales = totalesComprobante(lineas, { tipo, igv, totalDelPapel });
   const totalSoles = totales.totalCentimos / 100;
   const campos = camposDelComprobante(borrador, ctx, { tipo: tipo !== "", condicion: condicion !== "" }, { pide: !esPersona, listo: responsable.listo, motivo: responsable.motivo });
   const guia = useGuiaCampos(campos, { enModal: false });
@@ -181,7 +190,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
   }
 
   // «¿Salir sin guardar?»: cuenta lo que la persona llenó o cambió (el papel viene precargado de la orden).
-  const fotoActual = JSON.stringify({ tipo, serie, numero, emision, condicion, vencimientoEditado, sumaIgv, totalDelPapel, lineas, pagos, nota });
+  const fotoActual = JSON.stringify({ tipo, serie, numero, emision, condicion, vencimientoEditado, igv, totalDelPapel, lineas, pagos, nota });
   const [fotoAlAbrir] = useState(fotoActual);
   const avisoSalida = useSalidaSinGuardar(
     fotoActual !== fotoAlAbrir,
@@ -221,7 +230,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
   }
   // Una línea de la orden que no estaba en el papel (se quitó, o ya había llegado toda) vuelve a ponerse con su costo neto.
   function ponerPedida(l: LineaDetalle) {
-    const nuevas = lineasDePedida(l, nuevaClave);
+    const nuevas = costosSegunIgv(lineasDePedida(l, nuevaClave), "incluido", igvQueCorre(tipo, igv));
     setLineas((ls) => [...ls, ...nuevas]);
     const primera = nuevas[0];
     if (primera) requestAnimationFrame(() => guia.ir(`linea-${primera.clave}`));
@@ -302,11 +311,18 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
 
   const problemaEmision = emision ? problemaDeEmision(emision, hoy) : null;
   const cuantas = unidadesDelPapel(lineas);
-  const conIgv = discriminaIgv(tipo) && sumaIgv;
+  const corre = igvQueCorre(tipo, igv);
+  const conIgv = corre !== "no_lleva";
   const palabras = palabrasDelTipo(tipo);
 
+  // El tipo y el IGV deciden cómo se escribe el costo de la orden (50.00 con IGV, 42.37 sin él): al cambiar uno, los costos lo siguen.
   function elegirTipo(t: TipoComprobante) {
     setTipo(t);
+    setLineas((ls) => costosSegunIgv(ls, corre, igvQueCorre(t, igv)));
+  }
+  function elegirIgv(i: IgvDelPapel) {
+    setIgv(i);
+    setLineas((ls) => costosSegunIgv(ls, corre, igvQueCorre(tipo, i)));
   }
 
   return (
@@ -480,13 +496,16 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
               </p>
             </CampoGuiado>
             <div className="@min-[28rem]:col-span-2">
-              <Interruptor
-                activo={conIgv}
-                onActivo={setSumaIgv}
-                disabled={!discriminaIgv(tipo)}
-                etiqueta="Sumar IGV (18 %)"
-                pie={palabras.sinIgv ?? "Los costos de abajo son sin IGV: se suma el 18 % al total."}
-              />
+              <p className={TITULO_FIJO}>IGV (18 %)</p>
+              <fieldset disabled={!discriminaIgv(tipo)} className={`m-0 min-w-0 border-0 p-0 transition-opacity duration-300 ${discriminaIgv(tipo) ? "" : "opacity-45"}`}>
+                <SegmentoDeslizante
+                  etiqueta="IGV de la factura"
+                  valor={discriminaIgv(tipo) ? igv : ""}
+                  onCambio={(i) => elegirIgv(i as IgvDelPapel)}
+                  opciones={OPCIONES_IGV.map((o) => ({ clave: o.valor, etiqueta: o.texto }))}
+                />
+              </fieldset>
+              <p className="mt-1.5 text-sm text-secundario">{palabras.sinIgv ?? OPCIONES_IGV.find((o) => o.valor === igv)?.explica}</p>
             </div>
           </div>
         </section>
@@ -517,7 +536,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
               <span>Cantidad</span>
               <span>
                 Costo u.
-                {discriminaIgv(tipo) && <span className="block text-sm font-normal text-taupe">sin IGV</span>}
+                {conIgv && <span className="block text-sm font-normal text-taupe">{textoDelCosto(corre)}</span>}
               </span>
               <span>
                 Precio venta
@@ -539,7 +558,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
                 pedida={pedida}
                 sigueLaDeArriba={hermanasAntes > 0}
                 deMas={l.ordenItemId && hermanasAntes === 0 ? (deMasPor.get(l.ordenItemId) ?? null) : null}
-                conIgv={discriminaIgv(tipo)}
+                igv={corre}
                 guia={guia}
                 etiqueta={etiqueta}
                 estado={estadoVisible}
@@ -583,7 +602,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
 
           <div data-guia="comprobante.totales" className="ml-auto w-full max-w-sm space-y-1.5 text-sm">
             <div className="flex items-baseline justify-between gap-4">
-              <span className="text-taupe">Subtotal</span>
+              <span className="text-taupe">{conIgv ? "Subtotal sin IGV" : "Subtotal"}</span>
               <span className="tabular-nums text-tinta">{soles(totales.subtotalCentimos / 100)}</span>
             </div>
             <div className="flex items-baseline justify-between gap-4">
@@ -685,7 +704,7 @@ function RenglonDelPapel({
   pedida,
   sigueLaDeArriba,
   deMas,
-  conIgv,
+  igv,
   guia,
   etiqueta,
   estado,
@@ -702,8 +721,8 @@ function RenglonDelPapel({
   /** Es el segundo (o tercero) renglón de una misma línea de la orden: la cuenta se partió para que los centavos cuadren. */
   sigueLaDeArriba: boolean;
   deMas: DeMasDeLinea | null;
-  /** El tipo de papel discrimina IGV: el costo se dice «sin IGV». */
-  conIgv: boolean;
+  /** Cómo viene el IGV: el costo se dice «con IGV» o «sin IGV»; si no lleva, no se dice nada. */
+  igv: IgvDelPapel;
   guia: ReturnType<typeof useGuiaCampos>;
   etiqueta: (id: string, texto: ReactNode) => ReactNode;
   estado: (id: string) => EstadoCampo | null;
@@ -772,7 +791,7 @@ function RenglonDelPapel({
           <CampoTexto caja sinPie etiqueta={`Cantidad del renglón ${numero}`} inputMode="numeric" placeholder="0" value={l.cantidad} onChange={(e) => onCambio({ cantidad: e.target.value })} />
         </div>
         <div>
-          <p className={`${TITULO} @min-[56rem]:hidden`}>Costo por unidad{conIgv ? " (sin IGV)" : ""}</p>
+          <p className={`${TITULO} @min-[56rem]:hidden`}>Costo por unidad{igv === "no_lleva" ? "" : ` (${textoDelCosto(igv)})`}</p>
           <CampoTexto caja sinPie etiqueta={`Costo por unidad del renglón ${numero}, en soles`} inputMode="decimal" placeholder="0.00" value={l.costo} onChange={(e) => onCambio({ costo: e.target.value })} />
         </div>
         <div>
