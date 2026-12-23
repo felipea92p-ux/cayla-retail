@@ -7,5 +7,6 @@ El aviso con «Volver a intentar» (y no dejar registrar a medias) ya entró con
       Vendemás 0.27–0.36 s → 0.09–0.11 s, mismas filas (2,204 y 474; `except all` 0 y 0).
 - [x] `pnpm pruebas:pagos-por-depositar`: compara fila por fila con la versión de hoy, con su control `--mutante`; `pos_pagos.mjs` pega
       también esta migración.
-- [ ] **No está en producción:** pegar `20261223210000` en el SQL Editor (una sola parte, sin tablas ni políticas) con el OK de Felipe,
-      y refrescar el diccionario de datos en el siguiente volcado.
+- [x] `20261223210000` **pegada en producción el 23/12** con el OK de Felipe y comprobada: las dos funciones quedaron como se probaron,
+      con los mismos permisos; Izipay 1.65 s → 0.37–0.40 s (2,208 filas) y Vendemás 0.25 s → 0.09–0.10 s (474), sin una fila distinta.
+- [ ] Refrescar el diccionario de datos en el siguiente volcado.
