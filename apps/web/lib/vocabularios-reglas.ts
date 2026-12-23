@@ -56,8 +56,8 @@ function definir<T extends TablaDeVocabulario, const C extends keyof Tablas[T]["
   return { tabla, que, columnas, orden };
 }
 
-// Las definiciones. Una por línea y con esta forma exacta: la prueba de la base las lee de aquí para pedir las mismas columnas con
-// una cuenta de líder, una integrante y una terminal, y comprobar que las tres reciben lo mismo.
+// Las definiciones. La prueba de la base (`scripts/pruebas/vocabularios_version.mjs`) las importa de aquí para pedir las mismas
+// columnas con una cuenta de líder, una integrante y una terminal, y comprobar que las tres reciben lo mismo.
 export const CATEGORIAS = definir("categorias", "las categorías", ["id", "nombre", "prefijo", "familia", "activo", "categoria_padre_id", "temporada", "notas"], ["nombre", "id"]);
 export const UBICACIONES = definir("ubicaciones", "las ubicaciones", ["id", "nombre", "tipo", "activo", "meta_venta_diaria", "hora_cierre", "whatsapp_numero", "created_at"], ["nombre", "id"]);
 export const COLORES = definir("colores", "los colores", ["codigo", "nombre", "hex", "familia_color", "tipo", "componentes", "activo", "orden", "sinonimos", "pantone_tcx", "descripcion", "estado", "notas"], ["nombre", "codigo"]);
