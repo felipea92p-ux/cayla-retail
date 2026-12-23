@@ -156,3 +156,21 @@ de dos días y la diferencia con el saldo de la puente son exactamente los dos a
   pero deja la puente corrida en ese monto hasta que se decida.
 - **El QR que «no llegó»:** ese día hay una venta QR del mismo monto anulada minutos antes de la que quedó completada; puede que la plata
   nunca faltara. Mirarlo en el extracto antes de decidir.
+
+## Actualización 2026-12-23: «Subir extracto» no vuelve a contar lo ya depositado
+
+Un depósito no guarda qué líneas del banco usó, así que la hoja las deducía mal: descartaba los cobros ya depositados pero dejaba libres sus
+abonos, que se ofrecían a otro cobro del mismo monto. Desde hoy (solo web, sin migración):
+
+- **Las líneas usadas se deducen de los depósitos anotados de la máquina, a cualquier banco:** la línea del mismo monto y fecha, luego la suma de
+  varias de esa fecha, y por último los abonos QR de cobros ya depositados.
+- **Lo que un depósito no explica queda en duda:** no se propone nada de su fecha ni de los 3 días anteriores, y la hoja lo dice. Es preferible
+  anotarlo a mano en «Depósito de la máquina» que contarlo dos veces.
+- **Vendemás:** si lo que falta para lo cobrado pasa de la comisión normal (la tarifa más el desvío aceptado; sin tarifa, 5 %), no hay botón para
+  registrarlo como comisión: puede ser un cobro que no llegó o de otra máquina.
+- **La marca de un envío (`p_token`) es de lo que se manda** (fecha, monto y cobros o días), no del día: un segundo depósito de la misma fecha se
+  guarda, y un reintento del mismo no.
+- Los depósitos anotados se leen filtrados en la base y por páginas: el libro de dinero entero no cabe en las 1.000 filas de una respuesta.
+
+**Límite:** un depósito anotado a mano con una fecha alejada de sus abonos puede quedar reconocido a medias. La salida definitiva sería guardar en
+cada depósito qué líneas del extracto usó (con `retail.banco_lineas`, ADR-0637); no se hizo aquí.
