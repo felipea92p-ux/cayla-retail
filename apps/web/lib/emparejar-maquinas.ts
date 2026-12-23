@@ -116,8 +116,9 @@ export function lineasYaRegistradas(lineas: readonly LineaExtracto[], registrado
 
 // ---- Izipay, pago por pago (ADR-0629, Fase B, actividad 4) -------------------------------------------------------------------
 // El QR de Izipay llega suelto a Interbank, un «Abono QR IBK» por pago, con las tiendas mezcladas y en el orden en que se cobró. Lo que se
-// paga con tarjeta (en la máquina o escaneando el QR con la app del banco) llega en un lote por código de comercio («PAGO IZIPAY 0058…»):
-// un código es una tienda, y el lote del lunes junta viernes, sábado y domingo (Izipay no abona el fin de semana).
+// paga con tarjeta (en la máquina o escaneando el QR con la app del banco) llega en lotes «PAGO IZIPAY <código de comercio>», y el del
+// lunes junta viernes, sábado y domingo (Izipay no abona el fin de semana). Un código NO es siempre una tienda (ADR-0629, act. 2026-12-23):
+// el abono grande del día junta la tarjeta de TODAS las tiendas bajo un solo código; los chicos pueden ser de una sola.
 
 /** Un pago de una máquina como lo devuelve `fn_pos_pagos_por_depositar`, con sus montos en céntimos. */
 export type PagoMaquina = {
@@ -275,11 +276,35 @@ export function llaveDeEnvio(p: PropuestaIzipay | PropuestaLote): string {
   return [fecha, centimos, ...partes.sort()].join("|");
 }
 
+type AbonoDeTarjeta = { lineas: LineaExtracto[]; fecha: string; desde: string; hasta: string; centimos: number };
+
+/** Si lo que llegó es lo que esos pagos dejan con la comisión normal (la de la tarifa, ± `DESVIO_COMISION_PUNTOS`), si sobra o si falta. */
+function comisionNormal(pagos: readonly PagoMaquina[], llego: number): "normal" | "sobra" | "falta" {
+  const bruto = suma(pagos.map((p) => p.montoCentimos));
+  const desvio = ((suma(pagos.map((p) => p.netoTarjetaCentimos ?? 0)) - llego) / bruto) * 100;
+  if (llego > bruto || desvio < -DESVIO_COMISION_PUNTOS) return "sobra";
+  return desvio > DESVIO_COMISION_PUNTOS ? "falta" : "normal";
+}
+
+function loteQueCuadra(lineas: LineaExtracto[], pagos: PagoMaquina[]): PropuestaIzipay {
+  return {
+    clave: `lote:${lineas[0].orden}`,
+    fecha: lineas[0].fecha,
+    tipo: "lote",
+    lineas,
+    pagos,
+    netoCentimos: suma(lineas.map((l) => l.centimos)),
+    brutoCentimos: suma(pagos.map((p) => p.montoCentimos)),
+    estado: "cuadra",
+    motivo: null,
+  };
+}
+
 /**
  * Empareja el extracto con los pagos de Izipay. Los QR sueltos primero, por día y monto exactos, en el orden en que se cobraron (dos del
- * mismo monto se emparejan en orden de hora; uno cobrado a medianoche puede llegar al día siguiente). Después, cada lote de tarjeta con
- * lo que queda de UNA tienda en su ventana: la tarjeta sola o con los QR que no llegaron sueltos (un QR pagado con tarjeta), al céntimo.
- * Un lote que no calza no se propone: dice qué revisar.
+ * mismo monto se emparejan en orden de hora; uno cobrado a medianoche puede llegar al día siguiente). Después, los lotes de tarjeta: el
+ * que es de UNA tienda al céntimo y, con lo que queda, el grande de cada día contra la tarjeta de todas, si la comisión que resulta es
+ * la normal. Un lote que no calza no se propone: dice cuánto sobra o falta.
  */
 export function emparejarIzipay(lineas: readonly LineaExtracto[], pagos: readonly PagoMaquina[], registrados: readonly DepositoRegistrado[] = []): CuadreIzipay {
   const libres = pagos.filter((p) => !p.depositado && !p.diaSinDetalle).sort(porHora);
@@ -322,62 +347,78 @@ export function emparejarIzipay(lineas: readonly LineaExtracto[], pagos: readonl
     }
   }
 
-  // 2. Los lotes de tarjeta, cada uno con UNA tienda. Un código que ya calzó con una tienda en este extracto la sigue usando.
+  // 2. Los lotes de tarjeta. Primero los que son de UNA tienda al céntimo; con lo que sobra, el abono grande de cada día, que junta la
+  // tarjeta de todas. Los días que cubre salen del abono anterior del mismo código (o del día hábil anterior).
   const lotes = lineas.filter((l) => l.tipo === "lote_izipay" && l.centimos > 0).sort((a, b) => a.orden - b.orden);
   const tiendaDe = new Map<string, string>();
-  const anterior = new Map<string, string>();
+  const ultimo = new Map<string, { fecha: string; desde: string }>();
+  const resto = new Map<string, AbonoDeTarjeta>();
+  const tarjetaLibre = (a: { desde: string; hasta: string }) => libres.filter((p) => !usados.has(idDe(p)) && p.fecha >= a.desde && p.fecha <= a.hasta && p.netoTarjetaCentimos !== null);
+  const yaDepositadoEn = (a: { desde: string; hasta: string }) => pagos.some((p) => (p.depositado || p.diaSinDetalle) && p.fecha >= a.desde && p.fecha <= a.hasta);
   for (const l of lotes) {
     const codigo = l.codigoComercio ?? "";
-    const desde = anterior.get(codigo) ?? loteAnteriorIzipay(l.fecha);
-    anterior.set(codigo, l.fecha);
+    const antes = ultimo.get(codigo);
+    const desde = antes?.fecha === l.fecha ? antes.desde : (antes?.fecha ?? loteAnteriorIzipay(l.fecha));
+    ultimo.set(codigo, { fecha: l.fecha, desde });
     const hasta = diaAntes(l.fecha);
     if (anotado.usadas.has(l.orden)) {
       propuestas.push({ clave: `lote:${l.orden}`, fecha: l.fecha, tipo: "lote", lineas: [l], pagos: [], netoCentimos: l.centimos, brutoCentimos: 0, estado: "ya_registrado", motivo: null });
       continue;
     }
     if (anotado.enDuda.has(l.orden)) continue;
-    const enVentana = libres.filter((p) => !usados.has(idDe(p)) && p.fecha >= desde && p.fecha <= hasta && p.netoTarjetaCentimos !== null);
+    const enVentana = tarjetaLibre({ desde, hasta });
     const tiendas = [...new Set(enVentana.map((p) => p.ubicacionId))].sort((a, b) => Number(b === tiendaDe.get(codigo)) - Number(a === tiendaDe.get(codigo)));
     let calzo: PagoMaquina[] | null = null;
     for (const t of tiendas) {
       const deLaTienda = enVentana.filter((p) => p.ubicacionId === t);
       const soloTarjeta = deLaTienda.filter((p) => p.medio === "tarjeta");
-      for (const grupo of [soloTarjeta, deLaTienda]) {
-        if (grupo.length > 0 && suma(grupo.map((p) => p.netoTarjetaCentimos ?? 0)) === l.centimos) {
-          calzo = grupo;
-          break;
-        }
-      }
+      const soloQr = deLaTienda.filter((p) => p.medio === "qr");
+      calzo = [soloTarjeta, soloQr, deLaTienda].find((g) => g.length > 0 && suma(g.map((p) => p.netoTarjetaCentimos ?? 0)) === l.centimos) ?? null;
       if (calzo) break;
     }
     if (calzo) {
       calzo.forEach((p) => usados.add(idDe(p)));
       tiendaDe.set(codigo, calzo[0].ubicacionId);
-      propuestas.push({
-        clave: `lote:${l.orden}`,
-        fecha: l.fecha,
-        tipo: "lote",
-        lineas: [l],
-        pagos: calzo,
-        netoCentimos: l.centimos,
-        brutoCentimos: suma(calzo.map((p) => p.montoCentimos)),
-        estado: "cuadra",
-        motivo: null,
-      });
+      propuestas.push(loteQueCuadra([l], calzo));
       continue;
     }
-    const cubierto = pagos.some((p) => (p.depositado || p.diaSinDetalle) && p.fecha >= desde && p.fecha <= hasta);
-    propuestas.push({
-      clave: `lote:${l.orden}`,
-      fecha: l.fecha,
-      tipo: "lote",
-      lineas: [l],
-      pagos: [],
-      netoCentimos: l.centimos,
-      brutoCentimos: 0,
-      estado: "sin_ventas",
-      motivo: `Ninguna tienda suma ${solesDeCentimos(l.centimos)} con lo cobrado con tarjeta del ${fechaCorta(desde)} al ${fechaCorta(hasta)}: falta anotar una venta, o una tarjeta quedó en otra máquina.${cubierto ? " También puede que ya esté en un depósito anotado con otra fecha." : ""}`,
-    });
+    const k = `${l.fecha}|${codigo}`;
+    const abono = resto.get(k) ?? { lineas: [], fecha: l.fecha, desde, hasta, centimos: 0 };
+    abono.lineas.push(l);
+    abono.centimos += l.centimos;
+    resto.set(k, abono);
+  }
+
+  // Lo que no es de una sola tienda: por día, el abono más grande se compara con la tarjeta de todas las tiendas (con la comisión normal,
+  // que no siempre es la de la tarifa al céntimo). Los demás no se proponen.
+  const comparados = new Set<string>();
+  for (const abono of [...resto.values()].sort((a, b) => a.fecha.localeCompare(b.fecha) || b.centimos - a.centimos)) {
+    const enVentana = tarjetaLibre(abono);
+    const tarjeta = enVentana.filter((p) => p.medio === "tarjeta");
+    const dias = abono.desde === abono.hasta ? `El ${fechaCorta(abono.hasta)}` : `Del ${fechaCorta(abono.desde)} al ${fechaCorta(abono.hasta)}`;
+    const otraFecha = yaDepositadoEn(abono) ? " También puede que ya esté en un depósito anotado con otra fecha." : "";
+    const sinProponer = (estado: EstadoPropuesta, motivo: string) =>
+      propuestas.push({ clave: `lote:${abono.lineas[0].orden}`, fecha: abono.fecha, tipo: "lote", lineas: abono.lineas, pagos: [], netoCentimos: abono.centimos, brutoCentimos: 0, estado, motivo: motivo + otraFecha });
+    if (comparados.has(abono.fecha) || tarjeta.length === 0) {
+      sinProponer("sin_ventas", `${dias} ninguna tienda suma ${solesDeCentimos(abono.centimos)} con lo cobrado con tarjeta: falta anotar una venta, o una tarjeta quedó en otra máquina.`);
+      continue;
+    }
+    comparados.add(abono.fecha);
+    // La tarjeta sola; si no alcanza, con los QR que no llegaron sueltos (un QR pagado con tarjeta).
+    const grupo = [tarjeta, enVentana].find((g) => comisionNormal(g, abono.centimos) === "normal");
+    if (grupo) {
+      grupo.forEach((p) => usados.add(idDe(p)));
+      propuestas.push(loteQueCuadra(abono.lineas, grupo));
+      continue;
+    }
+    const bruto = suma(tarjeta.map((p) => p.montoCentimos));
+    const base = `${dias} hay ${solesDeCentimos(bruto)} anotados con tarjeta en todas las tiendas y llegaron ${solesDeCentimos(abono.centimos)}`;
+    if (comisionNormal(tarjeta, abono.centimos) === "sobra") {
+      sinProponer("revisar", `${base}: falta anotar una venta con tarjeta, o se anotó con otro medio.`);
+    } else {
+      const faltan = suma(tarjeta.map((p) => p.netoTarjetaCentimos ?? 0)) - abono.centimos;
+      sinProponer("revisar", `${base}: faltan ${solesDeCentimos(faltan)}. No lo registres como comisión: puede que un cobro no haya llegado o sea de otra máquina.`);
+    }
   }
 
   // 3. Lo que se cobró con QR en los días del extracto y no llegó por ningún lado.

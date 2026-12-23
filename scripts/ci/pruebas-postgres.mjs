@@ -147,6 +147,9 @@ export const PRUEBAS = [
   // sellan en la máquina de su tienda (Vendemás donde opera, Izipay donde no); la hoja puede elegir solo una máquina de esa
   // tienda; el QR asienta en 105; los candados de máquinas y de «A qué cuenta entra cada cobro». ROLLBACK.
   "pruebas:pos-maquinas",
+  // «Depósito de la máquina» sin cortarse (20261223210000): la consulta rápida da las mismas filas que la de antes y la comisión igual
+  // pago por pago (con su control `--mutante`). ROLLBACK.
+  "pruebas:pagos-por-depositar",
 
   // Registrar ingreso con su origen (ADR-0375): caja fuerte, líder y préstamo de otra sede bajan su cuenta en la misma
   // operación; el flujo y el balance los leen entre cuentas o como aporte; los motivos de sistema no se tipean. ROLLBACK.
@@ -298,6 +301,12 @@ export const PRUEBAS = [
   // El depósito de la máquina pago por pago (ADR-0629, Fase B): de tres QR llegan dos, se depositan esos dos y queda el tercero; un pago
   // no entra a dos depósitos (con su control `--mutante`), ni de otra máquina, ni de un día con un depósito sin detalle. ROLLBACK.
   "pruebas:pos-pagos",
+  // Guardar en «Depósito de la máquina»: por días no guarda si lo cobrado ya no es lo que la hoja mostraba, y el mismo envío con otro
+  // contenido no se toma por el anterior (depósito, SUNAT, planilla y retiro). El doble clic sigue devolviendo lo mismo. ROLLBACK.
+  "pruebas:deposito-guardado",
+  // «Cuadrar depósitos» (ADR-0552): el mismo envío con otro contenido no se toma por el anterior (ni uno deshecho), al cuadrar y al
+  // cambiar lo estimado por lo real; el doble clic devuelve lo mismo. ROLLBACK.
+  "pruebas:cuadrar-mismo-envio",
   // El banco manda (ADR-0637, actividad 1): el extracto se guarda línea por línea sin duplicar (resubir, archivo viejo, dos pagos iguales),
   // la provisional se retira al confirmarse, nada se borra, se edita ni se vacía, el archivo de otra cuenta no entra, la tabla pegada cortada
   // tampoco, y «el banco dice / el ERP dice» al céntimo y en el orden del banco. Cada freno, por su motivo. Con su `--control`. ROLLBACK.

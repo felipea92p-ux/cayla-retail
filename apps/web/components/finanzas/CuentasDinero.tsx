@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { traducirError } from "@/lib/error-escritura";
+import { traducirError, type ErrorEscritura } from "@/lib/error-escritura";
 import { avisar } from "@/components/ui/Avisos";
 import { Modal } from "@/components/ui/Modal";
 import { Chip } from "@/components/ui/Chip";
@@ -27,6 +27,7 @@ import {
   cuadra,
   cuentasPara,
   ejemploMontoDeposito,
+  conCobradoVisto,
   conQuienSeLaLleva,
   ejemploReferenciaDeposito,
   opcionesSeLaLleva,
@@ -73,6 +74,7 @@ import {
   esPorExplicar,
   puntasDelMovimiento,
   subtituloDeLaHoja,
+  trasNoGuardar,
 } from "@/lib/cuentas-dinero-reglas";
 import { Boton } from "@/components/ui/campos";
 import { UltimosMovimientos } from "@/components/finanzas/dinero/HistorialDinero";
@@ -875,6 +877,15 @@ function RegistrarMovimientoModal({
     setB(que === "abono_tarjeta" ? { ...nuevo, destino: bancoDe(nuevo.origen) } : nuevo);
   }
 
+  // Lo que la hoja hace cuando la base dice que no. Si es porque esto ya no es lo que se vio o se mandó, además se pone al día lo de atrás.
+  function noSeGuardo(error: NonNullable<ErrorEscritura>, contexto: string) {
+    const tras = trasNoGuardar(error.hint);
+    avisar.error(tras?.mensaje ?? traducirError(error, contexto));
+    if (!tras) return;
+    if (tras.releer) reintentar();
+    router.refresh();
+  }
+
   async function guardar() {
     if (!responsable.listo) {
       if (responsable.motivo) avisar.error(responsable.motivo);
@@ -886,10 +897,11 @@ function RegistrarMovimientoModal({
       if (!v.ok) return avisar.error(v.error);
       setGuardando(true);
       // Con los pagos a la vista, por pagos (la base guarda qué pagos cubrió); si no, por días como siempre.
-      const { error } = await firmar(createClient().rpc(v.valor.rpc as never, { ...v.valor.valor, p_token: token } as never), responsable.firma());
+      const deposito = createClient().rpc(v.valor.rpc as never, { ...v.valor.valor, p_token: token } as never);
+      const { error } = await firmar(v.valor.rpc === "registrar_abono_pos" ? conCobradoVisto(deposito, v.valor.visto) : deposito, responsable.firma());
       setGuardando(false);
       responsable.despues(error);
-      if (error) return avisar.error(traducirError(error, "registrar el depósito de la máquina"));
+      if (error) return noSeGuardo(error, "registrar el depósito de la máquina");
       const r = resumenDeposito(diasDeposito, eleccion, b.monto);
       avisar.exito("Depósito de la máquina registrado", {
         detalle: r.comision && r.comision > 0 ? `La comisión real, ${soles(r.comision)}, quedó como gasto bancario de la empresa.` : "Llegó completo: sin comisión.",
@@ -905,7 +917,7 @@ function RegistrarMovimientoModal({
       const { error } = await firmar(createClient().rpc("registrar_pago_sunat" as never, { ...p.valor, p_token: token } as never), responsable.firma());
       setGuardando(false);
       responsable.despues(error);
-      if (error) return avisar.error(traducirError(error, "registrar el pago a SUNAT"));
+      if (error) return noSeGuardo(error, "registrar el pago a SUNAT");
       avisar.exito("Pago a SUNAT registrado", { detalle: p.valor.p_referencia });
       onCerrar();
       router.refresh();
@@ -918,7 +930,7 @@ function RegistrarMovimientoModal({
       const { error } = await firmar(createClient().rpc("registrar_pago_de_planilla" as never, { ...p.valor, p_token: token } as never), responsable.firma());
       setGuardando(false);
       responsable.despues(error);
-      if (error) return avisar.error(traducirError(error, "registrar el pago"));
+      if (error) return noSeGuardo(error, "registrar el pago");
       avisar.exito("Pago registrado", { detalle: p.valor.p_referencia });
       onCerrar();
       router.refresh();
@@ -933,7 +945,7 @@ function RegistrarMovimientoModal({
     const { error } = await firmar(v.valor.p_tipo === "pago_claure" ? conAliada(consulta, aliada?.id) : consulta, responsable.firma());
     setGuardando(false);
     responsable.despues(error);
-    if (error) return avisar.error(traducirError(error, "registrar el movimiento"));
+    if (error) return noSeGuardo(error, "registrar el movimiento");
     const propio = avisoDeLoRegistrado(b.que);
     avisar.exito(propio?.titulo ?? `${TEXTO_MOVIMIENTO[v.valor.p_tipo]} registrado`, {
       detalle: propio ? propio.detalle : v.valor.p_caja_id ? "Su salida quedó en la caja, con el mismo monto." : v.valor.p_comision > 0 ? "La comisión quedó como gasto bancario de la empresa." : undefined,

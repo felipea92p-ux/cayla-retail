@@ -397,7 +397,7 @@ const TEXTO_ORIGEN: Record<PagoMaquina["origen"], string> = { venta_pago: "venta
 const horaDe = (iso: string) => new Date(iso).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
 
 /**
- * Izipay en el extracto: los QR sueltos de cada día con las ventas que los explican, los lotes de tarjeta con su tienda, y lo que no calza
+ * Izipay en el extracto: los QR sueltos de cada día con las ventas que los explican, los lotes de tarjeta con sus tiendas, y lo que no calza
  * dicho con nombre (lo que llegó sin venta y lo que se cobró y no llegó). Cada propuesta se registra con `registrar_abono_pos_pagos`.
  */
 function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extracto: ExtractoLeido; bancoId: string; maquina: MaquinaDelBanco; responsable: ControlResponsable }) {
@@ -494,7 +494,9 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
           <li key={p.clave} className="din-maq-it">
             <div className="din-maq-cab">
               <b className="text-sm font-semibold text-tinta">
-                {p.tipo === "qr" ? `${p.lineas.length} ${p.lineas.length === 1 ? "QR llegó" : "QR llegaron"} el ${fechaCorta(p.fecha)}` : `Lote de tarjeta del ${fechaCorta(p.fecha)}`}
+                {p.tipo === "qr"
+                  ? `${p.lineas.length} ${p.lineas.length === 1 ? "QR llegó" : "QR llegaron"} el ${fechaCorta(p.fecha)}`
+                  : `Lote de tarjeta del ${fechaCorta(p.fecha)}${p.lineas.length > 1 ? `, en ${p.lineas.length} abonos` : ""}`}
               </b>
               <span className="din-cuad-it-der">
                 <b className="din-cuad-num">{solesDeCentimos(p.netoCentimos)}</b>
@@ -505,7 +507,7 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
             </div>
             {p.pagos.length > 0 && (
               <p className="din-cuad-tenue">
-                {[...new Set(p.pagos.map((x) => x.ubicacionNombre))].join(", ")}: se cobraron {solesDeCentimos(p.brutoCentimos)}
+                {listaDicha([...new Set(p.pagos.map((x) => x.ubicacionNombre))])}: se cobraron {solesDeCentimos(p.brutoCentimos)}
                 {p.brutoCentimos > p.netoCentimos ? ` y la comisión es ${solesDeCentimos(p.brutoCentimos - p.netoCentimos)}` : ", sin comisión"}.
               </p>
             )}
