@@ -12,6 +12,7 @@
 
 import {
   lotesPorDefecto,
+  resumenAbono,
   revisarComision,
   validarAbonoPos,
   type BorradorMovimiento,
@@ -282,7 +283,8 @@ export type PayloadAbonoPagos = {
   p_pagos: { origen: PagoMaquina["origen"]; origen_id: string }[];
   p_referencia: string | null;
 };
-export type GuardadoDeposito = { rpc: "registrar_abono_pos"; valor: PayloadAbonoPos } | { rpc: "registrar_abono_pos_pagos"; valor: PayloadAbonoPagos };
+/** Por días la base suma al guardar, así que viaja también `visto`: cuánto sumaban los días marcados en la hoja (`conCobradoVisto`). */
+export type GuardadoDeposito = { rpc: "registrar_abono_pos"; valor: PayloadAbonoPos; visto: number } | { rpc: "registrar_abono_pos_pagos"; valor: PayloadAbonoPagos };
 
 /**
  * Lo que exige la base antes de mandar. Por días (`esPorPagos` falso): lo de siempre (`validarAbonoPos` → `registrar_abono_pos`). Por pagos:
@@ -300,13 +302,9 @@ export function validarDeposito(
   },
 ): Resultado<GuardadoDeposito> {
   if (!esPorPagos(dias, e)) {
-    const v = validarAbonoPos(
-      b,
-      dias.map((d) => d.lote),
-      e.dias,
-      ctx,
-    );
-    return v.ok ? { ok: true, valor: { rpc: "registrar_abono_pos", valor: v.valor } } : v;
+    const lotes = dias.map((d) => d.lote);
+    const v = validarAbonoPos(b, lotes, e.dias, ctx);
+    return v.ok ? { ok: true, valor: { rpc: "registrar_abono_pos", valor: v.valor, visto: resumenAbono(lotes, e.dias, "").bruto } } : v;
   }
   const maquina = ctx.cuentas.find((c) => c.id === b.origen);
   const banco = ctx.cuentas.find((c) => c.id === b.destino);

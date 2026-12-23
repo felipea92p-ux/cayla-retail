@@ -204,6 +204,8 @@ describe("el depósito de la máquina pago por pago (ADR-0629, Fase B)", () => {
       valor: {
         rpc: "registrar_abono_pos",
         valor: { p_claves: [QR9, TJ9], p_neto: 252.11 },
+        // Lo que la hoja mostraba como cobrado en esos días: la base no guarda si ya suman otra cosa (`x-cobrado-visto`).
+        visto: 256,
       },
     });
   });
