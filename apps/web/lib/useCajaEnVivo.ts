@@ -18,9 +18,9 @@ import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
  * El sello llega en el pulso de la pestaña (`fn_pulso`, ADR-0758), en la petición que comparten las demás piezas que sondean;
  * sin pulso se lo pide por su cuenta a `fn_sello_caja`, como antes.
  *
- * Sondeo + WebSocket (ADR-0603): `ventas` está en la publicación de Realtime desde `20261102212000`, así que una venta
- * nueva de la sede adelanta el sondeo al instante. Las demás tablas del sello (movimientos de caja, devoluciones,
- * cambios) no emiten, por eso el sondeo cada `cadaMs` se queda: es el respaldo de siempre (ADR-0018).
+ * Sondeo + WebSocket (ADR-0603): un disparador de `ventas` avisa por Broadcast al canal de la sede (ADR-0759), así que una
+ * venta nueva adelanta el sondeo al instante. Las demás tablas del sello (movimientos de caja, devoluciones, cambios) no
+ * avisan, por eso el sondeo cada `cadaMs` se queda: es el respaldo de siempre (ADR-0018).
  *
  * No sondea con la pestaña oculta, sin red ni sin sesión (al volver a verla sondea de inmediato). Un sondeo que
  * falla no rompe el tablero: el siguiente reintenta.
