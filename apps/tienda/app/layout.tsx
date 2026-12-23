@@ -7,10 +7,12 @@ import { Medicion } from "@/components/Medicion";
 import { Visita } from "@/components/Visita";
 import { RevelaAlBajar } from "@/components/RevelaAlBajar";
 import { VigiaDelCamino } from "@/components/EnCamino";
+import { VigiaDeFiestas } from "@/components/VigiaDeFiestas";
 import { RecordarPrendaTocada } from "@/components/PrendaTocada";
 import { SCRIPT_DEL_AVISO } from "@/lib/instalar";
 import { OPEN_GRAPH_BASE, ORIGEN_PUBLICO } from "@/lib/seo";
 import { SCRIPT_DEL_TEMA } from "@/lib/tema";
+import { SCRIPT_DE_FIESTAS } from "@/lib/fiestas";
 import "./globals.css";
 // Las páginas de la cuenta (crear, entrar, recuperar, «Mi cuenta», privacidad y términos) y el aviso «Listo: …», que también
 // sale en la portada al salir de la cuenta.
@@ -25,6 +27,8 @@ import "./estilos/instalar.css";
 import "./estilos/vistas.css";
 // La identidad rosa y rojo CAYLA (ADR-0615): actúa con `<html data-diseno="nuevo">`. Va al final: pisa lo de arriba.
 import "./estilos/diseno-nuevo.css";
+// Los adornos de fin de año: se prenden y se apagan solos por la fecha (lib/fiestas.ts).
+import "./estilos/fiestas.css";
 
 // Las letras de la tienda: Public Sans para todo el texto y Playfair Display para los títulos (ADR-0615; antes DM Serif, ADR-0612).
 // La palabra CAYLA no va con ninguna letra: es el dibujo del logo (`components/Marca.tsx`).
@@ -62,6 +66,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_DEL_TEMA }} />
         {/* Guarda el aviso de instalar de Chrome si llega antes de que la página se arme (ADR-0431): llega una sola vez. */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_DEL_AVISO }} />
+        {/* Los adornos de fin de año, por la fecha de Lima, antes de pintar (lib/fiestas.ts). Fuera de temporada no hace nada. */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_DE_FIESTAS }} />
       </head>
       <body>
         <ProveedorInstalar>{children}</ProveedorInstalar>
@@ -78,6 +84,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* «Entró», una vez por visita, para Tienda web ▸ Tráfico (ADR-0495). No dibuja nada; lee la ruta: va en su Suspense. */}
         <Suspense fallback={null}>
           <Visita />
+        </Suspense>
+        {/* El adorno de cada página al navegar, y el cambio de temporada a la medianoche. No dibuja nada. */}
+        <Suspense fallback={null}>
+          <VigiaDeFiestas />
         </Suspense>
         {/* Lo que sube y se aclara al bajar la página, una sola vez (components/RevelaAlBajar.tsx). No dibuja nada. */}
         <RevelaAlBajar />

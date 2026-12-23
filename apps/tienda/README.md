@@ -160,6 +160,12 @@ instante, lo que falta se espera con la señal de la tienda y la animación term
 `animation: none`. **Un `backdrop-filter` se escribe SIN su versión `-webkit-`:** si están las dos, el empaquetador de CSS deja solo la prefijada y Chrome
 no desenfoca (ADR-0466).
 
+## Las fiestas de fin de año
+
+Una capa que se prende y se apaga sola por la fecha de Lima: `lib/fiestas.ts` tiene el `CALENDARIO`, qué adorno lleva cada página (`REGLAS`) y los
+textos de temporada; `app/estilos/fiestas.css`, cómo se ve. Una página nueva se suma a `REGLAS` (la prueba lo pide). Para otra temporada se cambian las
+fechas; para apagarla antes, se vacía `CALENDARIO`.
+
 ## Levantarla en local
 
 1. La base local del repo arriba (`npx supabase start`) con las migraciones de la tienda (`20261014220000…`, `20261014223000…`,

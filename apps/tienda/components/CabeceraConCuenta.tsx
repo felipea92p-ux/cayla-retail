@@ -1,5 +1,6 @@
 "use client";
 
+import { Adorno } from "@/components/Fiestas";
 import { Suspense, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -255,6 +256,7 @@ export function CabeceraConCuenta({
             favoritos={cuantosFavoritos}
           />
         </div>
+        <Adorno en="cabecera" />
       </header>
 
       {hoja && <div className="t-velo" aria-hidden="true" onClick={cerrar} />}

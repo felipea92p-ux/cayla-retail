@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { estadoDeFrase, fraseSiguiente, MILISEGUNDOS_POR_FRASE } from "@/lib/anuncio";
 import { variablesDelDiseno, type DisenoDeLaTienda } from "@/lib/diseno-campana";
 import type { FraseAnuncio } from "@/lib/portada";
+import { TextoDeFiesta } from "./Fiestas";
 import { Icono } from "./Icono";
 import "@/app/estilos/anuncio.css";
 import "@/app/estilos/campana.css";
@@ -95,7 +96,9 @@ export function Anuncio({ frases: propias, diseno = null }: { frases: FraseAnunc
           const contenido = (
             <>
               <Icono nombre={frase.icono} />
-              <span>{frase.texto}</span>
+              <span>
+                <TextoDeFiesta texto={frase.texto} />
+              </span>
             </>
           );
           return (

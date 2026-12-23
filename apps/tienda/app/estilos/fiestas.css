@@ -1,0 +1,114 @@
+/* LAS FIESTAS DE FIN DE AÑO (Felipe 2026-12-23; maqueta en docs/maquetas/tienda-navidad-2026-12). Una capa que se prende y se apaga sola por la
+   fecha: todo depende de los atributos que `lib/fiestas.ts` pone en `<html>`. Sin ellos, esta hoja no cambia nada. Ningún adorno recibe toques ni
+   tapa una prenda o un texto, y con «reducir movimiento» quedan quietos. */
+.fi-cabecera, .fi-pie, .fi-escena, .fi-navidad, .fi-anio, .fi-regalo { display: none; }
+[data-temporada] .fi-hoy { display: none; }
+[data-temporada="navidad"] .fi-navidad, [data-temporada="anio"] .fi-anio { display: inline; }
+
+[data-temporada] {
+  --fi-oro: #c79a4b; --fi-oro-claro: #ecd08f; --fi-luz: #ffd98a;
+  --fi-cinta-1: #c2271f; --fi-cinta-2: #8f1712; --fi-cinta-3: #e0554b;
+  --fi-e1: url(/fiestas/esfera-roja.webp); --fi-e2: url(/fiestas/esfera-oro.webp); --fi-e3: url(/fiestas/esfera-marfil.webp);
+  --fi-mono: url(/fiestas/mono.webp); --fi-estrella: url(/fiestas/estrella.webp);
+  --fi-satin: linear-gradient(180deg, var(--fi-cinta-3), var(--fi-cinta-1) 34%, var(--fi-cinta-1) 60%, var(--fi-cinta-2));
+  --fi-sombra: drop-shadow(0 6px 6px rgba(74, 36, 24, .24));
+}
+/* Año Nuevo: los mismos adornos en dorado y marfil. */
+[data-temporada="anio"] {
+  --fi-e1: url(/fiestas/esfera-oro.webp); --fi-e2: url(/fiestas/esfera-marfil.webp); --fi-e3: url(/fiestas/esfera-oro.webp); --fi-mono: url(/fiestas/mono-oro.webp);
+  --fi-cinta-1: #cda252; --fi-cinta-2: #a47a30; --fi-cinta-3: #efd596;
+}
+
+[data-temporada] :is(.fi-cabecera, .fi-pie, .fi-escena) { display: block; position: absolute; pointer-events: none; }
+:is(.fi-cabecera, .fi-pie, .fi-escena) i { position: absolute; display: none; background: center / contain no-repeat; }
+[data-temporada] .t-cab { z-index: 16; --fi-x: 40px; }
+[data-temporada] .fi-cabecera { left: 0; right: 0; top: 100%; height: 0; z-index: 1; }
+[data-temporada] .t-pie { position: relative; }
+[data-temporada] .fi-pie { left: 0; right: 0; top: 0; height: 0; z-index: 2; }
+[data-temporada] .tienda { overflow-x: clip; }
+
+/* Al lado del título de la página, del alto de la letra. */
+[data-adorno-titulo] main h1::after { content: ""; display: inline-block; width: .62em; height: .62em; margin-left: .22em; vertical-align: -.02em; background: var(--fi-al-lado) center / contain no-repeat; }
+[data-fiesta="hilo"] { --fi-al-lado: var(--fi-estrella); }
+[data-fiesta="cinta"] { --fi-al-lado: var(--fi-mono); }
+[data-fiesta="luces"] main h1::after { width: .3em; height: .3em; border-radius: 50%; vertical-align: .5em; background: radial-gradient(circle, #fff6dc 0 26%, var(--fi-luz) 60%, #f0b448); box-shadow: 0 0 .28em .12em color-mix(in srgb, var(--fi-luz) 75%, transparent); }
+
+/* La línea del regalo en la ficha. */
+[data-temporada] .fi-regalo { display: flex; align-items: center; gap: 14px; margin: 16px 0 4px; padding: 12px 16px; border-radius: 14px; background: var(--hueso); font-size: 14px; line-height: 1.45; }
+.fi-regalo i { flex: none; width: 34px; height: 34px; background: var(--fi-estrella) center / contain no-repeat; }
+.fi-regalo b { display: block; font-weight: 600; }
+
+/* ===== Hilo dorado ===== */
+[data-fiesta="hilo"] {
+  & .t-cab { border-bottom-color: var(--fi-oro); }
+  & .t-lista-cab { border-color: var(--fi-oro); }
+  & .fi-cabecera i { display: block; top: -1px; width: var(--w); height: calc(var(--l) + var(--w) * 1.176); right: var(--r); transform-origin: 50% 0; filter: var(--fi-sombra);
+    background: var(--img) 50% 100% / var(--w) auto no-repeat, linear-gradient(var(--fi-oro), var(--fi-oro)) 50% 0 / 1px calc(var(--l) + 3px) no-repeat; }
+  & .fi-cabecera i:nth-child(1) { --img: var(--fi-e1); --w: 34px; --l: 34px; --r: var(--fi-x); }
+  & .fi-cabecera i:nth-child(2) { --img: var(--fi-e2); --w: 24px; --l: 14px; --r: calc(var(--fi-x) + 46px); }
+  & .fi-cabecera i:nth-child(3) { --img: var(--fi-e3); --w: 19px; --l: 58px; --r: calc(var(--fi-x) - 32px); }
+  &[data-fiesta-llega] .fi-cabecera i { animation: fi-mece 3.2s cubic-bezier(.3, 0, .4, 1) both; }
+  & .fi-pie i:nth-child(1) { display: block; width: 34px; height: 34px; top: -18px; left: calc(50% - 17px); background-image: var(--fi-estrella); }
+  & .t-pie { border-top-color: var(--fi-oro); }
+  /* La portada: la estrella sobre el arco, su filo dorado y unos destellos que pasan tres veces. */
+  & .fi-escena { inset: 0; z-index: 1; }
+  & .dn-arco::after { content: ""; position: absolute; inset: 14px 14px 0; border: 1px solid var(--fi-oro); border-bottom: 0; border-radius: inherit; }
+  & .fi-escena i:nth-child(n + 2) { display: block; aspect-ratio: 1; background: var(--fi-oro); opacity: 0; clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); animation: fi-brilla 2.6s ease-in-out 3 both; }
+  & .fi-escena i:nth-child(2) { left: 11%; top: 6%; width: 10px; animation-delay: 0.00s; }
+  & .fi-escena i:nth-child(3) { left: 48%; top: 29%; width: 17px; animation-delay: 0.43s; }
+  & .fi-escena i:nth-child(4) { left: 85%; top: 52%; width: 11px; animation-delay: 0.86s; }
+  & .fi-escena i:nth-child(5) { left: 28%; top: 13%; width: 18px; animation-delay: 1.29s; }
+  & .fi-escena i:nth-child(6) { left: 65%; top: 36%; width: 12px; animation-delay: 1.72s; }
+  & .fi-escena i:nth-child(7) { left: 8%; top: 59%; width: 19px; animation-delay: 2.15s; }
+  & .fi-escena i:nth-child(8) { left: 45%; top: 20%; width: 13px; animation-delay: 2.58s; }
+  & .fi-escena i:nth-child(9) { left: 82%; top: 43%; width: 20px; animation-delay: 0.01s; }
+  & .fi-escena i:nth-child(10) { left: 25%; top: 4%; width: 14px; animation-delay: 0.44s; }
+  & .fi-escena i:nth-child(11) { left: 62%; top: 27%; width: 21px; animation-delay: 0.87s; }
+  & .fi-escena i:nth-child(12) { left: 5%; top: 50%; width: 15px; animation-delay: 1.30s; }
+  & .fi-escena i:nth-child(13) { left: 42%; top: 11%; width: 22px; animation-delay: 1.73s; }
+  & .t-club-in { position: relative; }
+  & .t-club-in::before { content: ""; position: absolute; inset: 12px; border: 1px solid color-mix(in srgb, var(--fi-oro-claro) 55%, transparent); border-radius: 12px; pointer-events: none; }
+  & .t-club-in::after { content: ""; position: absolute; width: 46px; height: 46px; top: -23px; right: 11%; background: var(--fi-estrella) center / contain no-repeat; pointer-events: none; }
+  /* Una esfera chica en cada categoría, más corta o más larga. */
+  & .pl-cat::after { content: ""; position: absolute; z-index: 2; top: 0; right: 10px; width: 17px; height: 40px; pointer-events: none; background: var(--fi-e2) 50% 100% / 17px auto no-repeat, linear-gradient(var(--fi-oro), var(--fi-oro)) 50% 0 / 1px 22px no-repeat; }
+  & .pl-cat:nth-child(even)::after { height: 31px; background: var(--fi-e1) 50% 100% / 17px auto no-repeat, linear-gradient(var(--fi-oro), var(--fi-oro)) 50% 0 / 1px 13px no-repeat; }
+}
+
+/* ===== Cinta de regalo ===== */
+[data-fiesta="cinta"] {
+  & :is(.fi-cabecera, .fi-pie) i:nth-child(1) { display: block; left: 0; right: 0; top: 0; height: 9px; background: var(--fi-satin); box-shadow: 0 2px 5px rgba(74, 20, 14, .22); }
+  & .fi-cabecera i:nth-child(2) { display: block; width: 78px; height: 72px; right: calc(var(--fi-x) - 27px); top: -8px; background-image: var(--fi-mono); filter: var(--fi-sombra); }
+  & .fi-pie i:nth-child(2) { display: block; width: 104px; height: 96px; top: -22px; right: var(--dn-lado, 16px); background-image: var(--fi-mono); filter: var(--fi-sombra); }
+  & main { padding-top: 10px; }
+  & .t-separado .t-separado-cab { position: relative; padding-top: 78px; }
+  & .t-separado-cab::after { content: ""; position: absolute; width: 116px; height: 107px; top: -38px; left: calc(50% - 58px); background: var(--fi-mono) center / contain no-repeat; filter: var(--fi-sombra); pointer-events: none; }
+}
+
+/* ===== Noche de luces: respira cuatro veces y queda prendida ===== */
+[data-fiesta="luces"] {
+  & :is(.fi-cabecera, .fi-pie) i { display: block; left: 0; right: 0; top: -13px; height: 72px; background: url(/fiestas/brillo-a.svg) 50% 0 / 280px 72px repeat-x; animation: fi-respira 5s 1.4s ease-in-out 4; }
+  & :is(.fi-cabecera, .fi-pie) i:nth-child(1) { top: -1px; height: 46px; background: url(/fiestas/luces.svg) 50% 0 / 280px 46px repeat-x; animation: none; }
+  & :is(.fi-cabecera, .fi-pie) i:nth-child(3) { background-image: url(/fiestas/brillo-b.svg); animation-delay: 3.9s; }
+}
+:is([data-fiesta="luces"], [data-fiesta="cinta"]) .t-pie { padding-top: calc(clamp(40px, 5cqi, 72px) + 28px); }
+
+/* Dónde cuelga lo de la cabecera. «Nunca» quita lo que cuelga, no la cinta ni la serie de luces. */
+[data-fiesta="hilo"][data-cuelga="nunca"] .fi-cabecera, [data-fiesta="cinta"][data-cuelga="nunca"] .fi-cabecera i:nth-child(2) { display: none; }
+@container tienda (min-width: 960px) {
+  [data-temporada] .t-cab { --fi-x: calc(clamp(16px, 4cqi, 64px) + 40px); }
+  [data-cuelga="portada"] .t-cab { --fi-x: 63.5%; }
+  [data-cuelga="centro"] .t-cab { --fi-x: 30%; }
+  [data-cuelga="medio"] .t-cab { --fi-x: 41%; }
+  [data-fiesta="hilo"] .fi-escena i:nth-child(1) { display: block; width: 11%; aspect-ratio: 1; left: 44.5%; top: 2.5%; background-image: var(--fi-estrella); filter: var(--fi-sombra); }
+}
+@container tienda (max-width: 959px) {
+  [data-fiesta="hilo"] .fi-cabecera { scale: .8; transform-origin: 100% 0; }
+  [data-fiesta="hilo"][data-cuelga="portada"] .fi-cabecera { scale: .62; }
+  [data-fiesta="cinta"] .fi-cabecera i:nth-child(2) { width: 54px; height: 50px; right: 6px; top: -13px; }
+  [data-fiesta="hilo"][data-cuelga-celular="no"] .fi-cabecera, [data-fiesta="cinta"][data-cuelga-celular="no"] .fi-cabecera i:nth-child(2) { display: none; }
+  [data-fiesta="luces"] .cu-form { padding-top: 34px; }
+}
+@keyframes fi-mece { 0% { transform: rotate(-5deg); } 30% { transform: rotate(3.4deg); } 58% { transform: rotate(-1.8deg); } 80% { transform: rotate(.8deg); } 100% { transform: none; } }
+@keyframes fi-respira { 50% { opacity: .5; } }
+@keyframes fi-brilla { 0%, 100% { opacity: 0; transform: scale(.2); } 45% { opacity: .9; transform: scale(1) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) { :is(.fi-cabecera, .fi-pie, .fi-escena) i { animation: none !important; } }
