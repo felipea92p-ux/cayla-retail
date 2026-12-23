@@ -276,7 +276,7 @@ export async function prepararCargador<M>(entrada: string): Promise<M> {
   }));
   vi.doMock("@supabase/supabase-js", async (original) => ({ ...(await original<Record<string, unknown>>()), createClient: clienteDeMentira }));
   for (const [especificador, destino] of aliasAlcanzables(archivo)) {
-    if (especificador === "@/lib/supabase/server") continue;
+    if (especificador === "@/lib/supabase/server" || especificador === "@/lib/persona-actual") continue;
     vi.doMock(especificador, () => import(/* @vite-ignore */ destino));
   }
   // Por el alias y por su archivo: algunos lectores lo importan con ruta relativa (`./supabase/server`) y ese camino no pasa por el alias.
@@ -285,5 +285,12 @@ export async function prepararCargador<M>(entrada: string): Promise<M> {
   const clienteDelServidor = () => ({ createClient: async () => clienteDeMentira(), fetchDeLaPeticion: async () => undefined });
   vi.doMock("@/lib/supabase/server", clienteDelServidor);
   vi.doMock(path.join(RAIZ_WEB, "lib/supabase/server.ts"), clienteDelServidor);
+  // La puerta (`requirePersonaActualV2`) ya la pasó la página antes de llamar a su cargador, y va con `cache()`: dentro del cargador no
+  // le cuesta ninguna consulta. Los vocabularios guardados (ADR-0765) la esperan antes de tocar su copia: aquí responde sin preguntar,
+  // como en la pantalla de verdad. Lo demás de ese archivo queda como es.
+  const personaActual = path.join(RAIZ_WEB, "lib/persona-actual.ts");
+  vi.doMock(personaActual, async (original) => ({ ...(await original<Record<string, unknown>>()), requirePersonaActualV2: async () => ({}) }));
+  // Por el alias llega al mismo archivo, ya con la puerta pasada (vitest no conoce `@/`: no puede buscar el original por ese nombre).
+  vi.doMock("@/lib/persona-actual", () => import(/* @vite-ignore */ personaActual));
   return (await import(/* @vite-ignore */ archivo)) as M;
 }

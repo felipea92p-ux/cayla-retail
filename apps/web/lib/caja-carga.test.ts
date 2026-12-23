@@ -125,7 +125,8 @@ describe("Caja abierta: cuánto le pide a la base un líder (antes: 37 consultas
     expect(m.rondas.map((r) => [...r].sort())).toEqual([
       // 1. La fila de la caja: con su id se pide todo lo demás.
       ["cajas"],
-      // 2. Todo lo que solo depende de la caja y de la sede.
+      // 2. Todo lo que solo depende de la caja y de la sede. Las sedes salen de su copia guardada (ADR-0765): en vez de leer
+      //    `ubicaciones` se pregunta la versión del catálogo, una vez para toda la petición (en la pantalla ya la preguntó el marco).
       [
         "caja_movimientos",
         "cajas",
@@ -134,6 +135,7 @@ describe("Caja abierta: cuánto le pide a la base un líder (antes: 37 consultas
         "devoluciones",
         "proveedores",
         "rpc:buscar_separaciones",
+        "rpc:fn_catalogo_version",
         "rpc:fn_categorias_gasto",
         "rpc:fn_comparativa_caja",
         "rpc:fn_comparativa_caja",
@@ -148,7 +150,6 @@ describe("Caja abierta: cuánto le pide a la base un líder (antes: 37 consultas
         "rpc:fn_vendido_por_empresa_de_cajas",
         "rpc:fn_ventas_del_dia",
         "transferencias",
-        "ubicaciones",
         "ventas",
       ],
       // 3. Lo que depende de una respuesta: los nombres de quienes salieron en esas filas, y las sedes y cajas del formulario de gastos.
@@ -267,7 +268,7 @@ describe("Caja cerrada (antes: 10 consultas en 4 rondas)", () => {
     const m = await abrirCaja({ abierta: false });
     expect(m.rondas.map((r) => [...r].sort())).toEqual([
       ["cajas"],
-      ["cajas", "rpc:fn_comparativa_caja", "rpc:fn_horas_de_cierre", "rpc:fn_parametros_caja", "ubicaciones"],
+      ["cajas", "rpc:fn_catalogo_version", "rpc:fn_comparativa_caja", "rpc:fn_horas_de_cierre", "rpc:fn_parametros_caja"],
       ["rpc:fn_nombres_personas"],
     ]);
     expect(m.resultado.cerrada).toMatchObject({ meta: 1000, horaCierre: "21:00", ayer: { ventas: 1 } });
@@ -280,7 +281,7 @@ describe("Caja cerrada (antes: 10 consultas en 4 rondas)", () => {
 describe("Los cierres fuera de Caja: el historial y el modal por mes (antes: 5 consultas cada uno, más las sedes)", () => {
   it("una página del historial trae los cierres con lo suyo y el total, en una consulta más los nombres", async () => {
     const m = await peticion(base(), () => caja.getCierresPagina({ ubicacionId: SEDE, soloConDiferencia: true }, 1, 20));
-    expect(conteo(m.consultas)).toEqual({ cajas: 1, "rpc:fn_nombres_personas": 1, ubicaciones: 1, "rpc:fn_horas_de_cierre": 1 });
+    expect(conteo(m.consultas)).toEqual({ cajas: 1, "rpc:fn_nombres_personas": 1, "rpc:fn_catalogo_version": 1, "rpc:fn_horas_de_cierre": 1 });
     expect(m.resultado.total).toBe(2);
     expect(m.resultado.cierres.map((c) => [c.id, c.fondoRequerido, c.cerradaPorNombre, c.traslados.length])).toEqual([
       ["cerrada-1", 150, "Beto B.", 1],
@@ -290,7 +291,7 @@ describe("Los cierres fuera de Caja: el historial y el modal por mes (antes: 5 c
 
   it("los cierres de un mes, igual", async () => {
     const m = await peticion(base(), () => caja.getCierresDelMes(SEDE, { anio: 2026, mes: 12 }));
-    expect(conteo(m.consultas)).toEqual({ cajas: 1, "rpc:fn_nombres_personas": 1, ubicaciones: 1, "rpc:fn_horas_de_cierre": 1 });
+    expect(conteo(m.consultas)).toEqual({ cajas: 1, "rpc:fn_nombres_personas": 1, "rpc:fn_catalogo_version": 1, "rpc:fn_horas_de_cierre": 1 });
     expect(m.resultado.map((c) => [c.id, c.montoFondo, c.aperturaEsperada, c.abiertaPorNombre])).toEqual([
       ["cerrada-1", 100, 100, "Ana A."],
       ["cerrada-2", 100, 100, "Ana A."],

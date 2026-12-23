@@ -79,7 +79,8 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: (_url: string, _llave: string, opciones: { global: { headers: { Authorization: string } } }) => cliente(opciones.global.headers.Authorization.replace("Bearer ", "")),
 }));
 vi.mock("./supabase/server", () => ({ createClient: async () => cliente(estado.sesion.token) }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => cliente(estado.sesion.token) }));
+// `fetchDeLaPeticion` (ADR-0767) es el contador de consultas que la copia por versión le pasa a su cliente: aquí no hay petición que contar.
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => cliente(estado.sesion.token), fetchDeLaPeticion: async () => undefined }));
 vi.mock("./persona-actual", () => ({
   // La puerta: quien no tiene acceso a Retail es redirigido (Next lanza para cortar el dibujo).
   requirePersonaActualV2: async () => {

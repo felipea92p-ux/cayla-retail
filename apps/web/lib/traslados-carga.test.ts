@@ -78,8 +78,9 @@ const base = (o: Opciones = {}): Respuestas => ({
     variantes: [varianteDelCatalogo(V1, "#ff0000", "https://fotos.test/1.jpg"), varianteDelCatalogo(V2, null, null)],
     productos: [{ id: "p1", marca_id: "m1", marca: { nombre: "CAYLA" } }],
     sububicaciones: [
-      { id: "s1", nombre: "Piso", tipo: "piso_venta" },
-      { id: "s2", nombre: "Almacén", tipo: "almacen_tienda" },
+      // Con su sede: desde ADR-0765 salen de la copia de TODAS las sububicaciones y la pantalla se queda con las de la suya.
+      { id: "s1", ubicacion_id: SEDE, nombre: "Piso", tipo: "piso_venta", lugar: null },
+      { id: "s2", ubicacion_id: SEDE, nombre: "Almacén", tipo: "almacen_tienda", lugar: null },
     ],
   },
   funciones: {
@@ -134,11 +135,13 @@ const abrirTraslados = (o: Opciones = {}, respuestas: Respuestas = base(o)) =>
   });
 
 describe("Traslados: cuánto le pide a la base un líder (antes: 23 consultas en 6 rondas)", () => {
-  it("22 consultas en 4 rondas", async () => {
+  it("20 consultas en 4 rondas", async () => {
     const m = await abrirTraslados();
     expect(m.rondas.map((r) => [...r].sort())).toEqual([
-      // 1. La billetera: las cajas, los pedidos entre sedes y lo que salió sin guía.
+      // 1. La billetera: las cajas, los pedidos entre sedes y lo que salió sin guía. Las sedes salen de su copia guardada (ADR-0765):
+      //    en vez de leer `ubicaciones` se pregunta la versión del catálogo, una vez para toda la petición.
       [
+        "rpc:fn_catalogo_version",
         "rpc:fn_horas_de_cierre",
         "rpc:fn_para_enviar",
         "rpc:fn_pedidos_con_cliente",
@@ -148,16 +151,16 @@ describe("Traslados: cuánto le pide a la base un líder (antes: 23 consultas en
         "rpc:fn_traslados_sin_guia",
         "transferencias",
         "transferencias",
-        "ubicaciones",
       ],
       // 2. Las fotos y los nombres de las cajas de la billetera.
       ["producto_fotos", "rpc:fn_nombres_personas"],
       // 3. El pase de la primera caja: su fila y lo que no depende de ella.
-      ["rpc:fn_catalogo_version", "rpc:fn_traslado_precios_taller", "transferencias", "ubicaciones"],
-      // 4. Lo que depende de la fila: sus prendas y nombres, y los lugares y precios de sus dos sedes, todo junto.
-      ["rpc:fn_nombres_personas", "rpc:fn_precios_en_sede", "rpc:fn_precios_en_sede", "rpc:fn_sobrantes_de_traslado", "rpc:fn_traslado_lineas", "sububicaciones"],
+      ["rpc:fn_traslado_precios_taller", "transferencias", "ubicaciones"],
+      // 4. Lo que depende de la fila: sus prendas y nombres, y los precios de sus dos sedes, todo junto. Los lugares de la sede
+      //    destino ya no son una consulta: salen de la copia de las sububicaciones (ADR-0765).
+      ["rpc:fn_nombres_personas", "rpc:fn_precios_en_sede", "rpc:fn_precios_en_sede", "rpc:fn_sobrantes_de_traslado", "rpc:fn_traslado_lineas"],
     ]);
-    expect(m.consultas).toHaveLength(22);
+    expect(m.consultas).toHaveLength(20);
     // El pase ya no va a `variantes` por el color y la foto de sus prendas: salen del catálogo, que ya tiene en la mano (aquí, de su
     // copia guardada: por eso no hay ni una consulta a `variantes`, y el color y la foto están).
     expect(m.consultas).not.toContain("variantes");

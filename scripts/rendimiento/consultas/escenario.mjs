@@ -79,6 +79,9 @@ export function armarEscenario({ modulos }) {
       // Funciones que devuelven un jsonb: la forma que tienen con la tienda vacía.
       fn_stock_por_sede_json: [],
       fn_resumen_caja: { ventas_efectivo: 0, ventas_otros: 0, redondeo: 0, ingresos: 0, egresos: 0, reembolsos_efectivo: 0, cambios_efectivo: 0, esperado: 200, por_metodo: {}, por_hora: [] },
+      // Catálogo ▸ Productos en un viaje (ADR-0756): la página y sus conteos en un sobre. Sin esta forma la pantalla lo toma por una
+      // base que todavía no tiene la función y pide las dos de antes (una consulta de más que en producción no ocurre).
+      fn_productos_pagina: { listado: [], facetas: { total: 0, facetas: {}, precio: { min: null, max: null }, tramos: [] } },
     },
   };
 }
