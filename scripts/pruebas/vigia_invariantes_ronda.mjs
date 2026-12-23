@@ -47,7 +47,7 @@ const i = process.argv.indexOf("--base");
 const BASE = i > 0 ? process.argv[i + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // colaboradora — Tienda Trujillo (seed)
-/** Horas sin una ronda completa a partir de las cuales la web avisa (`HORAS_SIN_CORRER` de `apps/web/lib/vigia-invariantes-reglas.ts`). */
+/** Horas sin una ronda completa a partir de las cuales la pantalla avisa (`HORAS_SIN_CORRER` de `lib/vigia-invariantes-reglas.ts`). */
 const HORAS_SIN_CORRER = 26;
 
 // Cada sesión de la prueba lleva su tope: una consulta que se queda no sigue viva cuando el comando se corta. 120 s sobran en una base
