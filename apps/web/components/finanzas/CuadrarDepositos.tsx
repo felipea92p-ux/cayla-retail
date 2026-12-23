@@ -17,7 +17,7 @@ import { firmar } from "@/lib/responsable-reglas";
 import { useResponsable } from "@/lib/useResponsable";
 import { soles } from "@/lib/compras-reglas";
 import { fechaCorta, montoDentroDelTope, parsearMonto } from "@/lib/gastos-reglas";
-import { leerFilaCuadre, sePuedeCuadrar, TEXTO_FALTA_CUADRE, textoResiduoCuadre, type FilaCuadre } from "@/lib/cuentas-dinero-reglas";
+import { leerFilaCuadre, sePuedeCuadrar, TEXTO_FALTA_CUADRE, textoResiduoCuadre, trasNoGuardar, type FilaCuadre } from "@/lib/cuentas-dinero-reglas";
 
 // Cuentas y dinero ▸ «Cuadrar depósitos» (tarea 14, ADR-0552): la vista previa de lo que ya venció en cada máquina y cuánto debería haber llegado. Confirmar lo registra como depósito
 // ESTIMADO; cuando se ve el banco, `ReemplazarEstimado` lo cambia por lo que llegó. Nada se guarda sin este clic, y la base vuelve a comparar lo que se vio con lo que hay.
@@ -63,11 +63,13 @@ export function CuadrarDepositosHoja({ onCerrar }: { onCerrar: () => void }) {
       responsable.despues(error);
       if (error) {
         setGuardando(false);
-        avisar.error(traducirError(error, `cuadrar ${f.maquina}`));
+        avisar.error(trasNoGuardar(error.hint)?.mensaje ?? traducirError(error, `cuadrar ${f.maquina}`));
         void leer();
         router.refresh();
         return;
       }
+      // Este envío ya tuvo respuesta: si la máquina vuelve a tener algo vencido, el siguiente es otro.
+      tokens.delete(f.cuentaId);
       hechas += 1;
     }
     setGuardando(false);
@@ -140,7 +142,13 @@ export function ReemplazarEstimado({ movimientoId, onHecho }: { movimientoId: st
     );
     setGuardando(false);
     responsable.despues(error);
-    if (error) return avisar.error(traducirError(error, "cambiar el depósito"));
+    if (error) {
+      const tras = trasNoGuardar(error.hint);
+      avisar.error(tras?.mensaje ?? traducirError(error, "cambiar el depósito"));
+      // Lo de atrás ya no es lo que se veía: se pone al día.
+      if (tras) router.refresh();
+      return;
+    }
     avisar.exito("Depósito real registrado", { detalle: "Reemplazó al estimado, con los mismos días." });
     onHecho();
     router.refresh();

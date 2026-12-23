@@ -704,6 +704,8 @@ export function conCobradoVisto<C extends { setHeader(nombre: string, valor: str
 export function trasNoGuardar(hint: string | null | undefined): { mensaje: string | null; releer: boolean } | null {
   if (hint === "cobrado_cambio") return { mensaje: null, releer: true };
   if (hint === "deposito_deshecho") return { mensaje: null, releer: false };
+  // «Cambiar por lo real»: el estimado ya se cambió por otra cosa (otra hoja u otra persona). La base dice por cuánto.
+  if (hint === "ya_reemplazado") return { mensaje: null, releer: false };
   // La hoja manda el mismo envío hasta que se cierra: si la base lo conoce con otro contenido, el primero sí se guardó.
   if (hint === "token_reusado") {
     return { mensaje: "Tu envío anterior sí se guardó y esto es distinto. Cierra la hoja y revísalo en los movimientos antes de registrar otro.", releer: false };
