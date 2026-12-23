@@ -8,6 +8,7 @@ import { imprimirBoleta } from "@/components/impresion/imprimirBoleta";
 import { boletasPorAyudante } from "@/lib/ayudante-de-boletas";
 import { InsigniaDeEstacion } from "@/components/impresion/InsigniaDeEstacion";
 import { createClient } from "@/lib/supabase/client";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
 import { leerVentaDetalle } from "@/lib/venta-detalle";
 import { ventanaDelEquipo } from "@/lib/ventana-de-impresion";
@@ -53,6 +54,8 @@ export function EstacionActiva() {
     ocupada.current = true;
     const supabase = createClient();
     try {
+      // Sin sesión no se le pregunta a la cola (ADR-0758): la base respondería «permission denied» cada 10 s.
+      if (!(await haySesion())) return;
       for (let vuelta = 0; vuelta < 20; vuelta++) {
         const { data, error } = await supabase
           .rpc("tomar_impresion" as never, { p_ubicacion_id: ubicacionId, p_equipo: `CAYLA Caja · ${sede?.etiqueta ?? "sede"}` } as never)

@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { avisar } from "@/components/ui/Avisos";
 import { createClient } from "@/lib/supabase/client";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { caraDelPedido, faseDeLaBase, type FaseDelPedido, type PiezaDelAlmacen } from "@/lib/etiquetas-en-el-almacen";
 
 /**
@@ -65,7 +66,10 @@ function arrancar(token: string) {
 
   const preguntar = async (id: string) => {
     if (!vigente()) return;
-    const { data } = await supabase.rpc("fn_etiquetas_estado" as never, { p_impresion_id: id } as never).setHeader("x-espera", "no");
+    // Sin sesión no se le pregunta a la base (ADR-0758); se vuelve a mirar en la próxima vuelta.
+    const { data } = (await haySesion())
+      ? await supabase.rpc("fn_etiquetas_estado" as never, { p_impresion_id: id } as never).setHeader("x-espera", "no")
+      : { data: null };
     if (!vigente()) return;
     if (faseDeLaBase(data) === "impresa") {
       fijar(token, "impresa");

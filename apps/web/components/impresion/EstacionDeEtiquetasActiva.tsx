@@ -6,6 +6,7 @@ import { useSedeActiva } from "@/components/SedeActiva";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { imprimirEtiquetasSinCuadro } from "@/components/impresion/imprimirEtiquetasSinCuadro";
 import { createClient } from "@/lib/supabase/client";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { expandir, fechaEtiqueta, sinDescuento, type EtiquetaPrecio } from "@/lib/etiqueta-precio-reglas";
 import { armarRotulos, type MarcaRotulo, type ModeloRotulo, type Rotulo } from "@/lib/rotulos-reglas";
 import { consignadasDeLaCola, idsDeLosRotulos, puedeImprimirAhora, REVISAR_ETIQUETAS_CADA_MS, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "@/lib/estacion-de-etiquetas";
@@ -87,6 +88,8 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
     ocupada.current = true;
     const supabase = createClient();
     try {
+      // Sin sesión no se le pregunta a la cola (ADR-0758): la base respondería «permission denied» cada 5 s.
+      if (!(await haySesion())) return;
       for (let vuelta = 0; vuelta < 10 && sePuede(); vuelta++) {
         const { data, error } = await supabase
           .rpc("tomar_etiquetas" as never, { p_ubicacion_id: ubicacionId, p_equipo: `Almacén de ${sede?.etiqueta ?? "la sede"}` } as never)

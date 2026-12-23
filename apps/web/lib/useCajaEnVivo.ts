@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { selloDeCaja, hayNovedad } from "@/lib/caja-en-vivo";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
 
 /**
@@ -17,7 +18,7 @@ import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
  * nueva de la sede adelanta el sondeo al instante. Las demás tablas del sello (movimientos de caja, devoluciones,
  * cambios) no emiten, por eso el sondeo cada `cadaMs` se queda: es el respaldo de siempre (ADR-0018).
  *
- * No sondea con la pestaña oculta ni sin red (al volver a verla sondea de inmediato). Un sondeo que
+ * No sondea con la pestaña oculta, sin red ni sin sesión (al volver a verla sondea de inmediato). Un sondeo que
  * falla no rompe el tablero: el siguiente reintenta.
  */
 export function useCajaEnVivo(cajaId: string, ubicacionId: string, cadaMs = 5000) {
@@ -46,6 +47,7 @@ export function useCajaEnVivo(cajaId: string, ubicacionId: string, cadaMs = 5000
       }
       enCurso = true;
       try {
+        if (!(await haySesion()) || !vivo) return;
         const res = await supabase.rpc("fn_sello_caja", { p_caja_id: cajaId });
         if (!vivo) return;
         const actual = selloDeCaja(res);

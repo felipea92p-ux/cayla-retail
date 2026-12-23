@@ -7,6 +7,7 @@ import { leerCampanasVigentes } from "@/lib/campanas-vigentes";
 import { navegacionSinEspera } from "@/components/ui/Espera";
 import { cambioLaFirma, escribiendoEn, firmaConCampanasDeLaBase, firmaDePrecios, type FilaCampana } from "@/lib/precios-en-vivo-firma";
 import { hayPreciosPropios } from "@/lib/precios-en-vivo-registro";
+import { haySesion } from "@/lib/sesion-del-navegador";
 
 const CADA_MS = 10_000;
 
@@ -29,7 +30,7 @@ async function campanasDeLaLista(supabase: ReturnType<typeof createClient>, ubic
  * modal abierto, un ticket) se conserva. Ese refresco NO enciende el loader (`navegacionSinEspera`): no lo pidió nadie.
  *
  * · Con el foco en un campo de texto espera a que salga de él: no se rehace la pantalla bajo quien escribe.
- * · Pestaña oculta o sin red: no hace nada; al volver, mira enseguida.
+ * · Pestaña oculta, sin red o sin sesión: no hace nada; al volver, mira enseguida.
  * · Vender con caja abierta relee precios por su cuenta y corrige su ticket (`usePreciosEnVivo`): mientras esté, no
  *   sondea (`hayPreciosPropios`).
  * Sondeo y no Supabase Realtime por la razón de ADR-0018 (la publicación vive en el proyecto compartido con Dynamic).
@@ -60,6 +61,8 @@ export function PreciosEnVivo({ ubicacionId }: { ubicacionId: string }) {
       if (enCurso || document.visibilityState !== "visible") return;
       enCurso = true;
       try {
+        // Sin sesión no se le pregunta a la base (ADR-0758): respondería «permission denied» cada 10 s hasta que la pestaña se vaya al login.
+        if (!(await haySesion()) || cancelado) return;
         const supabase = createClient();
         const [resVersion, resFirma] = await Promise.all([
           supabase.rpc("fn_catalogo_version"),

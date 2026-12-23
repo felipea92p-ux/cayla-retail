@@ -44,6 +44,29 @@ export function firmaDeOfertas(grupo: Readonly<Record<string, OfertaDeGrupoDeVar
   return JSON.stringify([g, m]);
 }
 
+/**
+ * ¿Hay que bajar otra vez la lista de campañas de la tienda? (ADR-0758). La caja la bajaba entera cada 10 s (en el Aniversario,
+ * 2.518 filas y ~420 KB por vuelta) aunque nadie hubiera tocado una campaña. Ahora pregunta primero su firma (`campanas_firma`) y
+ * solo se salta la lista si es la MISMA de la última lectura buena. Sin firma (la base todavía no la tiene, o la pregunta falló),
+ * sin firma recordada o sin lista todavía, se baja siempre: más lento, nunca viejo.
+ *
+ * Solo las campañas: esa firma no dice nada de los 3x2, de los montos ni de los precios propios, que se siguen leyendo en cada
+ * vuelta mientras la caja pregunta por su cuenta.
+ */
+export function hayQueReleerCampanas(firmaRecordada: string | null, firma: string | null, hayLista: boolean): boolean {
+  return !hayLista || firma === null || firmaRecordada === null || firma !== firmaRecordada;
+}
+
+/**
+ * Qué firma recordar después de bajar la lista. La firma se pide ANTES de la lista; si algo cambió en medio y después volvió
+ * exacto (poner y quitar la misma etiqueta), la firma siguiente coincidiría con la recordada y la caja se quedaría con la lista
+ * intermedia. Por eso se pide otra DESPUÉS de la lista y solo se recuerda si las dos coinciden (la misma regla que
+ * `huellaParaRecordar` del stock): si no, `null`, y la próxima vuelta la baja de nuevo.
+ */
+export function firmaParaRecordar(antes: string | null, despues: string | null): string | null {
+  return antes !== null && antes === despues ? antes : null;
+}
+
 function mismaCampana(a: CampanaLinea | null | undefined, b: CampanaLinea | null | undefined): boolean {
   if (!a || !b) return !a && !b;
   return a.etiquetaId === b.etiquetaId && a.pct === b.pct && a.nombre === b.nombre;

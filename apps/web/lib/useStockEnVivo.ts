@@ -7,6 +7,7 @@ import { sumarCantidades } from "@/lib/inventario-reglas";
 import { vueltasPorLectura } from "@/lib/cambios-en-vivo-reglas";
 import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
 import { leerTodas } from "@/lib/resultado";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { claveDeConocidos, hayQueReleer, huellaParaRecordar, mismoStock, type StockReleido, type UltimaHuella } from "@/lib/stock-en-vivo-reglas";
 
 export type { StockReleido } from "@/lib/stock-en-vivo-reglas";
@@ -135,6 +136,8 @@ export function useStockEnVivo(
     const sondear = async () => {
       // Sin mirar `navigator.onLine` (puede decir «sin red» con internet, 2026-10-10): sin red de verdad, falla y ya.
       if (document.visibilityState !== "visible") return;
+      // Sin sesión no se le pregunta a la base (ADR-0758): respondería «permission denied» en cada vuelta.
+      if (!(await haySesion()) || cancelado) return;
       const conocidos = conocidosRef.current;
       const clave = claveDeConocidos(conocidos);
       const huella = await leerHuellaDeSede(ubicacionId);

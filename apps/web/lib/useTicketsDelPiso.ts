@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { listarTicketsCompartidos } from "@/lib/tickets-compartidos";
 import type { TicketCompartido } from "@/lib/tickets-compartidos-reglas";
 
@@ -10,8 +11,8 @@ import type { TicketCompartido } from "@/lib/tickets-compartidos-reglas";
 const CADA_CUANTO_PISO_MS = 5_000;
 
 /**
- * Los tickets que el piso mandó a la caja de esta sede (ADR-0701), al día. Pregunta cada 5 s mientras la pestaña está a la vista, y
- * enseguida al volver a ella. Si una pregunta falla (sin red, la base lenta), se queda con la última lista buena en vez de vaciarla: una
+ * Los tickets que el piso mandó a la caja de esta sede (ADR-0701), al día. Pregunta cada 5 s mientras la pestaña está a la vista y hay
+ * sesión, y enseguida al volver a ella. Si una pregunta falla (sin red, la base lenta), se queda con la última lista buena en vez de vaciarla: una
  * lista que parpadea vacía haría creer que el ticket se perdió. `quitar` saca uno al abrirlo, sin esperar a la próxima pregunta.
  */
 export function useTicketsDelPiso(ubicacionId: string, activo: boolean) {
@@ -22,6 +23,7 @@ export function useTicketsDelPiso(ubicacionId: string, activo: boolean) {
 
   const refrescar = useCallback(async () => {
     if (!activo || (typeof document !== "undefined" && document.visibilityState !== "visible")) return;
+    if (!(await haySesion())) return;
     enCurso.current?.abort();
     const control = new AbortController();
     enCurso.current = control;
