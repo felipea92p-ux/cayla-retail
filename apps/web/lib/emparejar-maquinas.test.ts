@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LotePendiente } from "./cuentas-dinero-reglas";
-import type { LineaExtracto } from "./extracto-interbank";
+import { solesDeCentimos, type LineaExtracto } from "./extracto-interbank";
 import { emparejarVendemas, lineasYaRegistradas, loteAnteriorDe } from "./emparejar-maquinas";
 
 // Montos inventados (el repo es público). Vendemás: 2,30 % + IGV ≈ 2,71 %.
@@ -242,11 +242,26 @@ describe("emparejarIzipay — lotes de tarjeta", () => {
     expect(r.sinLlegar).toEqual([]);
   });
 
-  it("un lote que no calza al céntimo no se propone: dice qué revisar", () => {
+  it("un lote que no calza no se propone: dice cuánto hay anotado y cuánto falta", () => {
     const r = emparejarIzipay([lq(0, "2026-11-06", 12345, "lote_izipay", "005800001")], [pq("t", "2026-11-05", "12:00", 200, { medio: "tarjeta" })]);
-    expect(r.propuestas[0].estado).toBe("sin_ventas");
+    expect(r.propuestas[0].estado).toBe("revisar");
     expect(r.propuestas[0].pagos).toEqual([]);
-    expect(r.propuestas[0].motivo).toContain("Ninguna tienda suma");
+    expect(r.propuestas[0].motivo).toContain(`faltan ${solesDeCentimos(7093)}`);
+  });
+
+  it("el grande del día puede traer un QR pagado con tarjeta de una tienda, además de las tarjetas de todas", () => {
+    const pagos = [pq("t", "2026-11-04", "11:00", 100, { medio: "tarjeta" }), pq("a", "2026-11-04", "12:00", 200, { medio: "tarjeta", ubicacionId: "aqp" }), pq("q", "2026-11-04", "13:00", 80)];
+    const neto = pagos.reduce((s, p) => s + (p.netoTarjetaCentimos ?? 0), 0);
+    const r = emparejarIzipay([lq(0, "2026-11-05", neto - 50, "lote_izipay", "005800001")], pagos);
+    expect(r.propuestas[0].estado).toBe("cuadra");
+    expect(r.propuestas[0].pagos.map((p) => p.origenId).sort()).toEqual(["a", "q", "t"]);
+    expect(r.sinLlegar).toEqual([]);
+  });
+
+  it("un depósito ya anotado por el abono de todas las tiendas no se vuelve a ofrecer", () => {
+    const pagos = [pq("t", "2026-11-04", "11:00", 100, { medio: "tarjeta", depositado: true }), pq("a", "2026-11-04", "12:00", 200, { medio: "tarjeta", ubicacionId: "aqp", depositado: true })];
+    const r = emparejarIzipay([lq(0, "2026-11-05", 20000, "lote_izipay", "005800001"), lq(1, "2026-11-05", 9157, "lote_izipay", "005800001")], pagos, [{ fecha: "2026-11-05", centimos: 29157 }]);
+    expect(r.propuestas.map((p) => p.estado)).toEqual(["ya_registrado", "ya_registrado"]);
   });
 
   it("un QR que llegó suelto no se cuenta otra vez dentro de un lote", () => {
@@ -256,6 +271,71 @@ describe("emparejarIzipay — lotes de tarjeta", () => {
     );
     expect(r.propuestas.find((p) => p.tipo === "qr")?.pagos.map((p) => p.origenId)).toEqual(["qr"]);
     expect(r.propuestas.find((p) => p.tipo === "lote")?.estado).toBe("sin_ventas");
+  });
+});
+
+// El abono grande de tarjeta llega con el código de comercio de UNA tienda y junta lo de todas (ADR-0629, act. 2026-12-23).
+describe("emparejarIzipay — el lote de tarjeta que junta todas las tiendas", () => {
+  const tienda = (id: string) => ({ medio: "tarjeta" as const, ubicacionId: id, ubicacionNombre: `Tienda ${id.toUpperCase()}` });
+  const delDia = [pq("t", "2026-11-04", "11:00", 100, tienda("tru")), pq("a", "2026-11-04", "12:00", 200, tienda("aqp")), pq("l", "2026-11-04", "13:00", 300, tienda("lim"))];
+  const esperado = delDia.reduce((s, p) => s + (p.netoTarjetaCentimos ?? 0), 0); // 58,315 de 60,000
+  const lote = (orden: number, centimos: number, codigo = "005800001", fecha = "2026-11-05") => lq(orden, fecha, centimos, "lote_izipay", codigo);
+
+  it("junta lo cobrado el día hábil anterior en todas las tiendas, aunque una tarjeta pague un poco más de comisión", () => {
+    const r = emparejarIzipay([lote(0, esperado - 150)], delDia);
+    expect(r.propuestas).toHaveLength(1);
+    const [p] = r.propuestas;
+    expect(p.estado).toBe("cuadra");
+    expect(p.pagos.map((x) => x.origenId)).toEqual(["t", "a", "l"]);
+    expect(p.brutoCentimos).toBe(60000);
+    expect(p.netoCentimos).toBe(esperado - 150);
+    expect(p.motivo).toBeNull();
+  });
+
+  it("varias líneas del mismo código el mismo día son un solo depósito", () => {
+    const r = emparejarIzipay([lote(0, 20000), lote(1, esperado - 20000)], delDia);
+    expect(r.propuestas).toHaveLength(1);
+    expect(r.propuestas[0].lineas.map((l) => l.orden)).toEqual([0, 1]);
+    expect(r.propuestas[0].netoCentimos).toBe(esperado);
+    expect(r.propuestas[0].pagos).toHaveLength(3);
+  });
+
+  it("el del lunes junta viernes, sábado y domingo de todas las tiendas", () => {
+    const finDeSemana = [pq("vie", "2026-11-06", "12:00", 100, tienda("tru")), pq("sab", "2026-11-07", "12:00", 200, tienda("aqp")), pq("dom", "2026-11-08", "12:00", 300, tienda("lim"))];
+    const neto = finDeSemana.reduce((s, p) => s + (p.netoTarjetaCentimos ?? 0), 0);
+    const [p] = emparejarIzipay([lote(0, neto - 100, "005800001", "2026-11-09")], finDeSemana).propuestas;
+    expect(p.estado).toBe("cuadra");
+    expect(p.pagos).toHaveLength(3);
+  });
+
+  it("un abono chico con el código de otra tienda sale de esa tienda y el grande se lleva el resto", () => {
+    const chico = pq("q", "2026-11-04", "18:00", 45, { ubicacionId: "lim", ubicacionNombre: "Tienda LIM" });
+    const r = emparejarIzipay([lote(0, chico.netoTarjetaCentimos ?? 0, "005800004"), lote(1, esperado)], [...delDia, chico]);
+    expect(r.propuestas.map((p) => [p.netoCentimos, p.pagos.map((x) => x.origenId)])).toEqual([
+      [chico.netoTarjetaCentimos, ["q"]],
+      [esperado, ["t", "a", "l"]],
+    ]);
+  });
+
+  it("si llegó más de lo anotado con tarjeta, no se ofrece registrarlo: faltan ventas por anotar", () => {
+    const [p] = emparejarIzipay([lote(0, 75000)], delDia).propuestas;
+    expect(p.estado).toBe("revisar");
+    expect(p.pagos).toEqual([]);
+    expect(p.motivo).toContain(solesDeCentimos(60000));
+    expect(p.motivo).toContain("todas las tiendas");
+  });
+
+  it("si falta dinero, no se vuelve comisión", () => {
+    const [p] = emparejarIzipay([lote(0, 54000)], delDia).propuestas;
+    expect(p.estado).toBe("revisar");
+    expect(p.pagos).toEqual([]);
+    expect(p.motivo).toContain("No lo registres como comisión");
+  });
+
+  it("si la comisión saldría mucho menor que la tarifa, tampoco se ofrece", () => {
+    const [p] = emparejarIzipay([lote(0, 59900)], delDia).propuestas;
+    expect(p.estado).toBe("revisar");
+    expect(p.pagos).toEqual([]);
   });
 });
 
@@ -333,8 +413,9 @@ describe("emparejarIzipay — una línea del banco que ya usó un depósito no s
       [pq("q", "2026-11-05", "12:00", 35, { depositado: true }), pq("t", "2026-11-05", "12:00", 200, { medio: "tarjeta" })],
       [],
     );
-    expect(r.propuestas[0].estado).toBe("sin_ventas");
-    expect(r.propuestas[0].motivo).toContain("Ninguna tienda suma");
+    expect(r.propuestas[0].estado).toBe("revisar");
+    expect(r.propuestas[0].pagos).toEqual([]);
+    expect(r.propuestas[0].motivo).toContain("anotado con otra fecha");
   });
 });
 
