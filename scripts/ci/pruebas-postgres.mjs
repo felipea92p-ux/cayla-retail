@@ -147,6 +147,9 @@ export const PRUEBAS = [
   // sellan en la máquina de su tienda (Vendemás donde opera, Izipay donde no); la hoja puede elegir solo una máquina de esa
   // tienda; el QR asienta en 105; los candados de máquinas y de «A qué cuenta entra cada cobro». ROLLBACK.
   "pruebas:pos-maquinas",
+  // «Depósito de la máquina» sin cortarse (20261223210000): la consulta rápida da las mismas filas que la de antes y la comisión igual
+  // pago por pago (con su control `--mutante`). ROLLBACK.
+  "pruebas:pagos-por-depositar",
 
   // Registrar ingreso con su origen (ADR-0375): caja fuerte, líder y préstamo de otra sede bajan su cuenta en la misma
   // operación; el flujo y el balance los leen entre cuentas o como aporte; los motivos de sistema no se tipean. ROLLBACK.
