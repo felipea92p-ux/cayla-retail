@@ -65,7 +65,7 @@ es el libro hasta el viernes sin los renglones de martes a viernes.** Basta arma
 
 ## Resultado
 
-Copia local con un año de datos, como líder, ocho llamadas seguidas en una misma conexión (`pnpm pruebas:libro-una-vez --base <copia> --ocho`). Los
+Copia local con un año de ventas (6.570 renglones del libro son cobros), como líder, ocho llamadas seguidas en una misma conexión (`pnpm pruebas:libro-una-vez --base <copia> --ocho`). Los
 bloques son los de la octava llamada; el tiempo, la mediana de las ocho.
 
 | Lectura | Bloques, antes | Bloques, ahora | Tiempo, antes | Tiempo, ahora |
@@ -89,7 +89,8 @@ bloques son los de la octava llamada; el tiempo, la mediana de las ocho.
 - **La respuesta es la misma, por md5 de la salida ordenada** (`pnpm pruebas:libro-una-vez`). La prueba arma 75 días de plata por todas las fuentes
   del libro y compara la versión nueva con la de antes, que rearma deshaciendo la propia migración. Pregunta como la API, con siete cuentas: el líder,
   una integrante con cuatro juegos de módulos, una terminal y una cuenta que no existe; todas las sedes; fechas a los dos lados de cada borde.
-  En una base recién sembrada, como la del CI: 43 de 43, con 649 comparaciones. En la copia con un año de datos: 773 comparaciones, todas iguales.
+  En una base recién sembrada, como la del CI: 43 de 43, con 649 comparaciones. En la copia con un año de ventas, y la misma escena encima: 773
+  comparaciones, todas iguales.
 - **El libro largo, cortado, es el corto:** renglón por renglón, en cada una de 81 fechas, en las dos bases.
 - **La prueba puede fallar.** Con una regla rota a propósito sale distinta las once veces (la puerta sin cortar, un día corrido, la tarjeta de crédito
   sumada como plata, un fondo archivado contado…). Con cada una de las nueve fuentes del libro sin su corte por fecha, también se nota.
@@ -109,6 +110,18 @@ bloques son los de la octava llamada; el tiempo, la mediana de las ocho.
 
 - **Producción.** Nada se midió ni se pegó allá. Si se mantiene la proporción de la copia, «Movimientos» pasaría de 4,2 s a menos de 1 s: es una
   proyección, se confirma midiendo después de pegar.
+- **El corte por fecha con los datos reales.** Se comprobó leyendo las nueve fuentes y con datos de prueba. Esta consulta solo lee y lo comprueba en
+  producción antes de pegar: tiene que dar 6 miradas y **0 distintas**. Aquí da 0, y se nota con cada una de las nueve fuentes rota a propósito.
+
+  ```sql
+  with hoy as materialized (select * from retail.fn_dinero_libro(retail.fn_hoy_lima())),
+       fechas as (select retail.fn_hoy_lima() - n as d from unnest(array[1, 2, 7, 15, 30, 60]) n)
+  select count(*) as fechas_miradas, count(*) filter (where cortado.h is distinct from armado.h) as distintas
+    from fechas f
+   cross join lateral (select md5(string_agg(t::text, chr(10) order by t::text)) as h from hoy t where t.fecha <= f.d) cortado
+   cross join lateral (select md5(string_agg(t::text, chr(10) order by t::text)) as h from retail.fn_dinero_libro(f.d) t) armado;
+  ```
+
 - **Lo rápido del Resumen sigue leyendo mucho.** Baja un tercio en tiempo y 13 % en bloques: se ahorra cuatro libros, pero lo más pesado de esa lectura
   es la parte de la proyección que busca de quién es cada línea vendida (ADR-0761, «Lo que no se pudo bajar», 3). Es otro trabajo.
 - **La conciliación contable** (`fn_conciliacion_contable`) también arma el libro más de una vez. No estaba en este encargo.
