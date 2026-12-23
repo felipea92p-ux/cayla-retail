@@ -615,6 +615,31 @@ export async function getRecepcionesCompra(compraId: string): Promise<RecepcionC
   return [...porLote.values()].sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 
+/** Lo que se pide de cada lote recibido. `despacho_id` se suma aparte (ver `getRecepcionesRecientes`). */
+const CAMPOS_LOTE_RECIBIDO = "id, fecha_recepcion, numero_guia, nota, recibido_por, proveedor_id, ubicacion:ubicaciones ( nombre ), proveedor:proveedores ( nombre )";
+
+type FilaLoteRecibido = {
+  id: string;
+  fecha_recepcion: string;
+  numero_guia: string | null;
+  nota: string | null;
+  recibido_por: string | null;
+  proveedor_id: string;
+  ubicacion: { nombre: string } | null;
+  proveedor: { nombre: string } | null;
+  /** Ausente si esa base todavía no tiene la columna. */
+  despacho_id?: string | null;
+};
+
+/** El trozo del constructor de supabase-js que usa la lectura de lotes: `despacho_id` no está en los tipos generados y el `select` no se puede tipar solo. */
+type ConsultaDeLotes = {
+  select(columnas: string): ConsultaDeLotes;
+  eq(columna: string, valor: string): ConsultaDeLotes;
+  gte(columna: string, valor: string): ConsultaDeLotes;
+  order(columna: string, opciones: { ascending: boolean }): ConsultaDeLotes;
+  limit(cuantos: number): PromiseLike<{ data: FilaLoteRecibido[] | null; error: { message: string; code?: string } | null }>;
+};
+
 /**
  * Últimos lotes recibidos, con o sin factura (`retail.lotes`, ver
  * `RecepcionReciente`). A diferencia de `getRecepcionesCompra` (una
@@ -644,12 +669,23 @@ export async function getRecepcionesRecientes(
 ): Promise<RecepcionReciente[]> {
   const limite = opciones.limite ?? 15;
   const supabase = await createClient();
-  let consulta = supabase
-    .from("lotes")
-    .select("id, fecha_recepcion, numero_guia, nota, recibido_por, proveedor_id, ubicacion:ubicaciones ( nombre ), proveedor:proveedores ( nombre )");
-  if (opciones.ubicacionId) consulta = consulta.eq("ubicacion_id", opciones.ubicacionId);
-  if (opciones.desde) consulta = consulta.gte("fecha_recepcion", opciones.desde);
-  const lotes = exigir(await consulta.order("fecha_recepcion", { ascending: false }).limit(Math.max(limite * 2, 30)), "las recepciones recientes");
+  // De qué envío salió cada lote (`lotes.despacho_id`): un envío con dos proveedores deja dos lotes y la lista de «Terminados» los
+  // junta. Va en la misma consulta que el lote (ADR-0764; antes, una segunda ida a `lotes` con cada id en la URL). La columna aún no
+  // está en los tipos generados, de ahí el molde. Si esa consulta falla (lo esperable: una base que todavía no tiene la columna,
+  // 42703), se pide el lote sin ella, que es la consulta de siempre, y cada uno queda como llegada sin envío, igual que antes: saber
+  // el envío era secundario y no puede ser la razón de que la lista no salga. Si la base de verdad no responde, esa también falla y se exige.
+  const pedirLotes = (conEnvio: boolean) => {
+    let consulta = (supabase.from("lotes") as unknown as ConsultaDeLotes).select(conEnvio ? `${CAMPOS_LOTE_RECIBIDO}, despacho_id` : CAMPOS_LOTE_RECIBIDO);
+    if (opciones.ubicacionId) consulta = consulta.eq("ubicacion_id", opciones.ubicacionId);
+    if (opciones.desde) consulta = consulta.gte("fecha_recepcion", opciones.desde);
+    return consulta.order("fecha_recepcion", { ascending: false }).limit(Math.max(limite * 2, 30));
+  };
+  let resLotes = await pedirLotes(true);
+  if (resLotes.error) {
+    if (resLotes.error.code !== "42703") console.error("El envío de cada lote recibido:", resLotes.error.message);
+    resLotes = await pedirLotes(false);
+  }
+  const lotes = exigir(resLotes, "las recepciones recientes");
   if (lotes.length === 0) return [];
   const loteIds = lotes.map((l) => l.id);
 
@@ -657,14 +693,13 @@ export async function getRecepcionesRecientes(
   // embebe entre schemas, así que se resuelve en lote con
   // `fn_nombres_personas` (0009_integracion_dynamic.sql), mismo patrón que
   // ya usan `caja.ts`/`conteos.ts`/`traslados.ts`/`devoluciones.ts`.
-  // «Llegó el …»: cuando la sede abrió el envío para recibirlo (`despachos.abierto_en`), no cuando salió ni cuando se terminó de contar.
   // «Llegó el …»: cuándo la sede abrió el envío (`despachos.abierto_en`), no cuando salió ni cuando se terminó de contar. `despachos` no se lee
   // directo: lo da `fn_llegada_de_lotes`. La función aún no está en los tipos generados, de ahí el molde; si falla, la fila sale sin esa fecha.
   const llamar = supabase.rpc as unknown as (f: string, a: object) => PromiseLike<{ data: { lote_id: string; abierto_en: string }[] | null }>;
-  const llegadas = new Map<string, string>();
-  for (const x of (await llamar.call(supabase, "fn_llegada_de_lotes", { p_lote_ids: loteIds })).data ?? []) llegadas.set(x.lote_id, x.abierto_en);
   const personaIds = [...new Set(lotes.map((l) => l.recibido_por).filter((id): id is string => !!id))];
-  const [movimientosRes, nombresRes] = await Promise.all([
+  // Las tres dependen solo de los lotes ya leídos: salen JUNTAS (ADR-0764; antes, la llegada primero y las otras dos después).
+  const [llegadasRes, movimientosRes, nombresRes] = await Promise.all([
+    llamar.call(supabase, "fn_llegada_de_lotes", { p_lote_ids: loteIds }),
     // 30 lotes de 60–100 líneas pasan las 1.000 filas y PostgREST corta sin error (el lote más viejo salía con menos
     // unidades de las que recibió): por páginas con orden único (`leerTodas`, ADR-0192).
     leerTodas((desde, hasta) =>
@@ -680,18 +715,11 @@ export async function getRecepcionesRecientes(
     ),
     personaIds.length > 0 ? supabase.rpc("fn_nombres_personas", { p_ids: personaIds }) : Promise.resolve({ data: [], error: null }),
   ]);
-  // De qué envío salió cada lote (`lotes.despacho_id`, aún fuera de los tipos generados): un envío con dos proveedores deja dos lotes y la lista
-  // de «Terminados» los junta. Secundario: si la base no lo tiene, cada lote queda como llegada sin envío.
+  const llegadas = new Map<string, string>();
+  for (const x of llegadasRes.data ?? []) llegadas.set(x.lote_id, x.abierto_en);
   const envioDeLote = new Map<string, string>();
-  try {
-    const { data } = (await supabase.from("lotes" as never).select("id, despacho_id").in("id", loteIds)) as unknown as {
-      data: { id: string; despacho_id: string | null }[] | null;
-    };
-    for (const f of data ?? []) {
-      if (f.despacho_id) envioDeLote.set(f.id, f.despacho_id);
-    }
-  } catch (e) {
-    console.error("El envío de cada lote recibido:", e);
+  for (const l of lotes) {
+    if (l.despacho_id) envioDeLote.set(l.id, l.despacho_id);
   }
   const movimientos = exigir(movimientosRes, "las líneas de las recepciones recientes");
   const personas = new Map(exigir(nombresRes, "quién recibió cada lote").map((p) => [p.id, p.nombre]));
