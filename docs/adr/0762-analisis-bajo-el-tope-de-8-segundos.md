@@ -277,6 +277,9 @@ select p.proname, md5(p.prosrc) = any (e.validos) as el_candado_pasa
   deshacer; los bloques y los tiempos de las tablas, en copias con un año de datos.
 - **No verificado:** nada en producción. No se leyó su plan ni se midió allá: las causas se dedujeron de sus cifras (pocos bloques y mucho
   tiempo) y se reprodujeron en la copia. En particular, que la subconsulta de la hora exacta sea lo que pesa en la frescura de producción depende
-  de cuántas filas compartan una misma hora allá; la reescritura no depende de eso. Tampoco se vio ninguna pantalla en el navegador.
+  de cuántas filas compartan una misma hora allá; la reescritura no depende de eso.
+- **Visto en el navegador** (local, líder, con las dos migraciones puestas): Frescura del piso, el historial de una prenda, Rendimiento, el
+  plan de campaña, Análisis, Insignias, el Resumen de Finanzas y el del Taller cargan sin errores. La cifra por persona de Rendimiento se
+  comparó con la función de antes: la misma salida. Como integrante sin dinero de compras, solo por las pruebas.
 - **Riesgo:** las seis funciones parchadas por ancla quedan con su regla escrita igual que antes, pero en otro lugar del texto; una migración vieja
   pegada de nuevo sobre ellas aborta («cambió desde que se escribió esta migración») en vez de aplicarse, que es lo que se quiere.
