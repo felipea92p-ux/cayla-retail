@@ -1,6 +1,7 @@
 # Rendimiento de la base de CAYLA: Retail, tienda web y Dynamic (2026-12-22)
 
-Informe para Felipe. Rama `claude/cayla-postgresql-optimization-c4aeb0`. **Solo análisis: no se cambió nada en la base ni en el código.**
+Informe para Felipe. Rama `claude/cayla-postgresql-optimization-c4aeb0`. **Este documento es el análisis: al escribirlo no se cambió nada en
+la base ni en el código.** Lo que se construyó después está en los ADR-0755 a 0767, y lo que hubo que corregir de aquí, en la sección 8 bis.
 Todo se midió en producción con consultas de lectura (catálogos y estadísticas, nunca datos de personas ni de clientes) y leyendo el
 código de `apps/web`, `apps/tienda` y del repo de Dynamic.
 
@@ -666,6 +667,27 @@ Toda migración de esta lista se pega en producción solo con el OK de Felipe.
 - H4 cambia cómo se entera una caja de un cambio. Si el aviso falla, el sondeo de respaldo sigue ahí (principio 9).
 - El pool en 12 (H5) puede dar errores 504 si varias consultas de 5 s coinciden. Se nota en los registros de la API en minutos y se
   revierte en el panel.
+
+## 8 bis. Lo que corrigió construirlo (2026-12-23)
+
+El informe de arriba queda como se escribió el 22 de diciembre. Al construir las correcciones aparecieron estas diferencias; donde
+no coincidan, vale lo de aquí.
+
+| Dónde | Decía | Lo que se encontró al construir |
+|---|---|---|
+| H1 | 177 políticas de 111 tablas | 172 políticas de 104 tablas, con 237 llamadas de identidad sin envolver; y 5 que preguntan por el turno de la terminal |
+| H2, Productos | Una función en vez de dos baja la espera | Baja el trabajo de la base (−14 % al entrar, −37 % con búsqueda) y una conexión; la espera de una carga suelta queda casi igual, porque las dos de antes corrían a la vez |
+| H5 | Vender ~35 consultas, `proveedores` en 14 lugares | Vender 30 en una tienda y 36 en la más grande (el stock va por páginas); `proveedores` en 11 |
+| H5, repetidas | `cache()` en las lecturas repetidas | Next ya junta las lecturas de tabla idénticas dentro de una pantalla; solo se repiten de verdad las funciones |
+| H6 | De 4 a 7 ms menos en casi cada petición | Cierto para el marco y para las funciones que piden un módulo. Una lectura simple baja 0,1 a 0,5 ms, y la primera llamada de una conexión nueva cuesta 0,3 a 0,6 ms más (medido en local) |
+| H9, `fn_diario` | Se calcula tres veces por lectura | Se calculaba entero una vez por cada página de 1.000 líneas, y un mes de producción pasa de 10 mil |
+| H13, `trafico_web` | Le falta el índice | Le faltaba, pero la causa grande era otra: desde la sexta llamada de una conexión, Postgres pasaba a un plan que no conoce las fechas (172 recorridos en vez de 21). El índice solo, sin corregir eso, la empeoraba |
+| H13, índices sin uso | Quitarlos | No se quitan: 8 a 16 kB cada uno, en tablas de pocas filas. Se quitó uno repetido en `retail` y tres en Dynamic |
+| H13, autovacuum por tabla | Ajustarlo | No hacía falta: 0 filas muertas en las que se midieron |
+| H13, `to authenticated` y clave de `stock` | Declararlos | No se hizo: no cambia ningún tiempo medido |
+
+Una lección que sirve para lo que venga: una función PL/pgSQL con fechas o filtros opcionales puede volverse mucho más lenta **desde la
+sexta llamada en la misma conexión**, y PostgREST reutiliza conexiones. Medirla una vez no alcanza: hay que llamarla ocho veces seguidas.
 
 ## 9. Fuentes estudiadas
 
