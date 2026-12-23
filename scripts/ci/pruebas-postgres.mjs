@@ -266,7 +266,7 @@ export const PRUEBAS = [
   "pruebas:flujo-real-dias",
 
   // El libro del dinero se arma una vez por lectura (ADR-0769): saldos, Movimientos, Flujo, proyección, sin cuenta y Resumen responden lo mismo que
-  // antes (md5, 649 casos, siete cuentas); el libro largo cortado en cada uno de 80 días es el corto; con una regla rota, o una de las nueve fuentes
+  // antes (md5, 649 casos, siete cuentas); el libro largo cortado en cada una de 81 fechas es el corto; con una regla rota, o una de las nueve fuentes
   // del libro sin su corte por fecha, sale distinto; si `fn_dinero_libro` cambia, pide revisarlo. ROLLBACK.
   "pruebas:libro-una-vez",
 
