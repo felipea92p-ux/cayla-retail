@@ -1,8 +1,8 @@
 # ADR-0756 · Productos: la etapa de una prenda se busca prenda por prenda, y la pantalla pide una sola función
 
 - **Fecha:** 2026-12-22 · **Estado:** construido, **sin pegar en producción** (espera el OK de Felipe). Dos migraciones, una por parte:
-  `20261223004000_etapa_de_prenda_desde_las_ordenes.sql` (parte 1) y `20261223005000` (parte 2: la pantalla pide una sola función; llega
-  en el commit siguiente, con su sección en este mismo ADR).
+  `20261223004000_etapa_de_prenda_desde_las_ordenes.sql` (parte 1) y `20261223005000_productos_pagina_en_un_viaje.sql` (parte 2, más
+  cambios de la web en `apps/web/lib/catalogo-v2.ts`, `lib/productos-pagina*.ts` y `app/(app)/productos/page.tsx`).
 - **Pidió:** Felipe, al aprobar las correcciones del informe `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`
   (hallazgo H2 y su parte de H5).
 - **Sigue a:** ADR-0614 (las tres etapas de una prenda), ADR-0622 (una función se reescribe sin cambiar su respuesta, con candado md5),
@@ -111,3 +111,132 @@ la escena y el volumen: se cumple.
 - **La prueba contra una base sin volumen** (la del CI). Se corrió solo contra la copia con volumen. Lo que depende del tamaño está fijado
   en la prueba (cuenta filas, con el planificador por índice), pero no se vio correr allí.
 - Al pegarla, la tienda web rearma su catálogo una vez: su huella (`tienda_catalogo_version`) mira esta función.
+
+## Parte 2 · Productos pide una función: `fn_productos_pagina`
+
+### El problema
+
+Catálogo ▸ Productos se abre unas 566 veces al día y cada vez pide dos funciones con los mismos filtros (`app/(app)/productos/page.tsx`):
+`fn_productos_listado` (la página; 768 ms de media en producción) y `fn_productos_facetas` (cuántas prendas hay en cada opción del
+filtro; 1.067 ms). Son las dos consultas del ERP que más tiempo le cuestan a la base: 17 % entre las dos. Cada una calcula por dentro
+`fn_productos_filtro`, que recorre todas las variantes del catálogo con su precio en la sede, corre el buscador y pregunta la etapa de
+las prendas del Taller. Lo mismo, dos veces, en dos peticiones que compiten por los 2 núcleos de la base (H5 del informe). Y cuando lo
+buscado solo existe entre las descontinuadas, la pantalla pide el par una segunda vez.
+
+**Analogía CAYLA.** Para armar la vitrina y para contar cuántas prendas hay de cada categoría, dos personas sacaban del almacén todas
+las prendas, cada una por su lado, y las revisaban una por una. Ahora las saca una sola, una vez, y de esa misma mesa sale la vitrina
+y sale el conteo.
+
+### Decisión
+
+**DECIDÍ:**
+
+1. **Una puerta nueva, `retail.fn_productos_pagina(…)`**, con los argumentos de `fn_productos_listado`. Devuelve un sobre:
+   `{ listado: [las filas de fn_productos_listado, en su orden y con sus nombres], facetas: {lo que devuelve fn_productos_facetas} }`.
+   Calcula el filtro una vez (`filas as materialized`) y con esas filas arma las dos respuestas.
+2. **Cada respuesta se arma con la cadena de su función, copiada tal cual** (los mismos CTE, en el mismo orden, con sus comentarios),
+   cada una en su propio `with`, sin compartir nada más que el filtro. Lo único propio de la función nueva es el filtro compartido, el
+   orden de las filas (viaja en `n_fila`, un `row_number()` con las claves del `order by` de la lista) y el sobre.
+3. **El filtro compartido va con el stock de la sede cuando hay sede**, como lo piden los conteos. La lista lo pide con stock solo
+   con «hay en la sede» y «sin stock en la sede»; en los demás casos no lee esas columnas, así que su respuesta es la misma.
+4. **Las dos de antes no se tocan.** La web publicada las sigue llamando, la web nueva vuelve a ellas si la función no está o falla,
+   y son el oráculo de la prueba.
+5. **`plan_cache_mode = force_custom_plan`**, por la razón de sus vecinas (ADR-0194): es PL/pgSQL con filtros opcionales, y desde la
+   sexta llamada en una conexión Postgres pasaría a un plan genérico que no sabe qué filtros vienen vacíos (70 ms → 800 ms medidos en
+   `fn_productos`). PostgREST reutiliza las conexiones.
+6. **La web pide el par en un viaje** (`leerListaYConteos` → `leerFilasYFacetas`). Si la función nueva no entrega una respuesta bien
+   formada (no existe todavía, se le quitó el permiso, falló), pide las dos de antes, a la vez, como hoy: la pantalla se porta igual
+   que antes también cuando algo falla. Para volver atrás sin publicar: `revoke execute … from authenticated`.
+7. **Lo que el listado no trae** (descripción, tejido, patrón, empresa, rasgos, foto general: tres lecturas de hasta 20 filas) se pide
+   en la última ronda, junto a las existencias, los precios de las tiendas y las campañas, y solo para la lista que se va a dibujar.
+   Antes se pedía apenas llegaba la lista (mientras los conteos seguían calculándose) y, si después se mostraban las descontinuadas,
+   se había pedido para una lista que se descartaba.
+
+**DESCARTÉ:**
+
+- **Componer**: que la función nueva llame adentro a las dos de antes, como `fn_mi_sesion` hace con las suyas (ADR-0657). Ahorra una
+  petición, pero no el filtro repetido, que es el costo. Aquí se decide al revés que en ADR-0657 y por eso se dice: allá lo que se
+  repetía era barato de componer; aquí lo que se repite está dentro de las dos funciones.
+- **Pasar las filas del filtro como parámetro** (un arreglo) a las dos de antes: habría que reescribirlas, y un arreglo de 24 mil
+  filas pesa más que el CTE.
+- **Que la red de la página salga de la de los conteos** (una llamada menos a `fn_existencias_base`). Medido con un año de volumen:
+  2.417 bloques menos de 124 mil y unos 150 ms de 1.984. A cambio, la copia de la lista dejaría de ser el texto de
+  `fn_productos_listado` y dependería de un CTE de los conteos. La causa de fondo está en otro lado: `fn_existencias_base` con una lista
+  corta de prendas recorre todo `stock` (2.397 bloques y unos 40 ms para las 20 de una página). Arreglar eso le sirve a todos los que
+  la llaman; queda anotado como pendiente.
+- **Los vocabularios por `conCopiaPorVersion`** (categorías, colores, marcas, proveedores, tallas, temporadas): salió de esta actividad;
+  lo hace un módulo común para todas las pantallas.
+
+**SE ROMPE SI:**
+
+- Alguien cambia `fn_productos_listado` o `fn_productos_facetas` y no `fn_productos_pagina`: la pantalla mostraría una cosa u otra
+  según el camino. Lo frena `pruebas:productos-pagina`, que compara las respuestas y exige que el texto de cada cadena esté idéntico
+  dentro de la función nueva (dice qué tramo ya no coincide). El mismo reemplazo anclado que se aplique a una se aplica a la otra: el
+  texto es el mismo, solo cambia la sangría.
+- `fn_productos_filtro` cambia lo que significa `p_con_stock`: la lista dejaría de poder compartir el filtro de los conteos.
+- Una página trae más de 1.000 variantes: por la lista, PostgREST las cortaba en 1.000 sin avisar; por el sobre llegan todas. Hoy no
+  pasa (20 prendas por página, unas 7 variantes por prenda), pero ahí las dos respuestas dejarían de ser iguales, a favor de la nueva.
+
+### Cómo se verificó
+
+**Cada parte, idéntica.** `scripts/pruebas/productos_pagina.mjs` compara (igualdad de jsonb, en una transacción `repeatable read` para
+que las tres funciones vean la misma foto) la función nueva con las dos de antes: 51 combinaciones de argumentos como líder y 8 como
+integrante. Sin filtros y sin sede; activas con sede, páginas 1 y 2; por categoría; solo descontinuadas; una búsqueda página por página
+(cuatro páginas y una que ya no existe); activas, descontinuadas y todas; dos palabras; sin resultados; por empresa (CAYLA y CLAURE); las
+cinco disponibilidades (las de la red, también su página 2); los seis órdenes; uno y dos colores, una familia, una talla, precio,
+temporada y «sin temporada»; una marca, «sin marca» y «sin proveedor»; las cinco faltas; y los bordes del paginado. La escena tiene 12
+prendas propias: con poco stock y ventas recientes, solo en otra tienda, descontinuada, con todas sus tallas apagadas, de la otra
+empresa, de prueba, y una en cada etapa del Taller (las dos que aún no llegan a una tienda no salen por ningún camino).
+**87 de 87** en la copia con un año de volumen (7 min 34 s allí: cada comparación corre las tres funciones sobre 24 mil variantes).
+
+**Controles.** Una copia con el orden por precio cambiado da otra página; una sin el stock de la sede en el filtro da otra página con
+«hay en la sede» y otros conteos al entrar; y si se cambia `fn_productos_facetas` sin tocar la copia, los conteos salen distintos.
+Además se puso como función viva una copia con el total de los conteos cambiado: la prueba dio 63 casos en rojo de 87 (todas las
+comparaciones, «la copia lleva tal cual la cadena de fn_productos_facetas» y el candado de la migración).
+
+**El filtro, una vez.** Con `track_functions`, por la función nueva `fn_productos_filtro`, el buscador y `fn_productos_por_etapa` corren
+una vez; por las dos de antes, dos.
+
+**La web.** `lib/productos-pagina.test.ts` le pasa a `leerFilasYFacetas` un cliente de mentira: por el viaje único hace una llamada y
+devuelve lo mismo que por las dos de antes (cuando la función no existe, perdió el permiso, se pasó de tiempo o devolvió otra cosa).
+`lib/productos-pagina-reglas.test.ts` fija, campo por campo, la página que se arma con las filas.
+
+**Medido** (copia con un año de volumen; como líder, activas, con la sede elegida, página 1; bloques de `explain (analyze, buffers)`,
+la menor de dos corridas):
+
+| | Las dos de antes (lista + conteos) | Una función | Diferencia |
+|---|---|---|---|
+| Al entrar, sin búsqueda | 6.765 + 118.847 = 125.612 bloques, 2.072 ms | 124.416 bloques, 1.908 ms | −1 % de bloques, −8 % de tiempo |
+| Con una búsqueda de texto | 45.498 + 140.370 = 185.868 bloques, 3.003 ms | 145.200 bloques, 1.998 ms | −22 % y −33 % |
+
+Al entrar se gana poco en bloques porque el filtro gasta en calcular el precio de cada variante, no en leer. Con búsqueda se ahorra un
+buscador entero (`fn_productos_buscar_palabras`), que es lo más caro de esa lista.
+
+**Lo que espera la pantalla** (reloj de pared: el par pedido a la vez por dos conexiones, como lo pide la pantalla, contra la función
+por una; cuenta de `authenticated`, segunda llamada de cada conexión; mediana de 5 a 7 vueltas con la máquina cargada):
+
+| | Hasta tener las dos de antes | Una función | Trabajo sumado |
+|---|---|---|---|
+| Al entrar, serie 1 | 1.295 ms | 1.283 ms | 1.499 → 1.283 ms (−14 %) |
+| Al entrar, serie 2 | 1.679 ms | 1.746 ms | 2.030 → 1.746 ms (−14 %) |
+| Con búsqueda | 1.518 ms | 1.666 ms (+10 %) | 2.638 → 1.666 ms (−37 %) |
+
+- **Se gana** trabajo de la base (−14 % al entrar, −37 % con búsqueda) y peticiones: 2 → 1 por entrada, 4 → 2 cuando lo buscado solo
+  existe entre las descontinuadas.
+- **Se paga** que las dos cosas ya no corren a la vez. Con núcleos libres, la pantalla puede esperar algo más: al entrar salió igual
+  dentro del ruido, y con búsqueda, 10 % más. Con la base ocupada pide menos trabajo y una conexión en vez de dos: es el caso que el
+  informe midió en producción (2 núcleos, ~26 consultas por pantalla; medias de 1.067 y 768 ms para dos funciones que corren en 692 y
+  312).
+
+**Peticiones de la pantalla** (leyendo el código; líder con sede, sin filtros, sin contar el marco): 24 antes, 23 después. Cuando lo
+buscado solo existe entre las descontinuadas: 29 antes, 24 después.
+
+### Qué queda sin verificar
+
+- **Producción.** No se midió la función nueva allá. Con los tiempos de la traza del 2026-12-22 y la parte 1 ya puesta, el filtro
+  repetido serían unos 65 ms de 590 (estimado).
+- **Lo que espera la persona**, con la base ocupada de verdad. La copia local no tiene el tráfico de producción: lo que se gana por
+  pedir menos a 2 núcleos es una deducción del informe, no una medida de esta rama. Si después de pegarla la media de Productos no
+  baja, se vuelve atrás con el `revoke` y no se pierde nada.
+- **En pantalla.** No se abrió la pantalla en el navegador (esta actividad corrió sin navegador).
+- **La prueba contra una base sin volumen** (la del CI): corrió solo contra la copia con volumen.
