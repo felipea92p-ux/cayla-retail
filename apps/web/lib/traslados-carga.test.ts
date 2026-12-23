@@ -209,3 +209,21 @@ describe("Traslados: lo que el marco de toda pantalla ya leyó no se vuelve a pe
     expect(conteo(m.consultas)).toMatchObject({ "rpc:fn_sobrantes_por_revisar": 1, "rpc:fn_pedidos_por_atender": 1 });
   });
 });
+
+// `getTrasladoDetalle` también lo leen las pantallas de la guía de remisión, que no tienen el catálogo en la mano.
+describe("El detalle de un traslado fuera del pase (las pantallas de la guía)", () => {
+  it("sin catálogo, el color y la foto siguen saliendo de la base; y quién revisó un sobrante se pregunta a la par (antes, después)", async () => {
+    const m = await peticion(base({ sobranteRevisado: true }), () => traslados.getTrasladoDetalle(T1));
+    expect(m.rondas.map((r) => [...r].sort())).toEqual([
+      ["transferencias"],
+      ["rpc:fn_nombres_personas", "rpc:fn_sobrantes_de_traslado", "rpc:fn_traslado_lineas"],
+      ["rpc:fn_nombres_personas", "variantes"],
+    ]);
+    expect(m.resultado!.lineas.map((l) => [l.varianteId, l.colorHex, l.fotoUrl])).toEqual([
+      [V1, "#ff0000", "https://fotos.test/1.jpg"],
+      [V2, null, null],
+      ["no-esta-en-el-catalogo", undefined, null],
+    ]);
+    expect(m.resultado!.sobrantes[0]).toMatchObject({ id: "x1", revisadoPorNombre: "Beto B." });
+  });
+});

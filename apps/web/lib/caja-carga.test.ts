@@ -274,3 +274,33 @@ describe("Caja cerrada (antes: 10 consultas en 4 rondas)", () => {
     expect(m.resultado.cerrada!.ultimoCierre).toMatchObject({ id: "cerrada-1", fondoRequerido: 150, cerradaPorNombre: "Beto B." });
   });
 });
+
+// Los mismos lectores de cierres los usan el historial (`/caja/historial`), el modal por mes y Vender cuando no hay caja: ya no van
+// cuatro veces a la base por cada lista.
+describe("Los cierres fuera de Caja: el historial y el modal por mes (antes: 5 consultas cada uno, más las sedes)", () => {
+  it("una página del historial trae los cierres con lo suyo y el total, en una consulta más los nombres", async () => {
+    const m = await peticion(base(), () => caja.getCierresPagina({ ubicacionId: SEDE, soloConDiferencia: true }, 1, 20));
+    expect(conteo(m.consultas)).toEqual({ cajas: 1, "rpc:fn_nombres_personas": 1, ubicaciones: 1, "rpc:fn_horas_de_cierre": 1 });
+    expect(m.resultado.total).toBe(2);
+    expect(m.resultado.cierres.map((c) => [c.id, c.fondoRequerido, c.cerradaPorNombre, c.traslados.length])).toEqual([
+      ["cerrada-1", 150, "Beto B.", 1],
+      ["cerrada-2", 150, "Beto B.", 0],
+    ]);
+  });
+
+  it("los cierres de un mes, igual", async () => {
+    const m = await peticion(base(), () => caja.getCierresDelMes(SEDE, { anio: 2026, mes: 12 }));
+    expect(conteo(m.consultas)).toEqual({ cajas: 1, "rpc:fn_nombres_personas": 1, ubicaciones: 1, "rpc:fn_horas_de_cierre": 1 });
+    expect(m.resultado.map((c) => [c.id, c.montoFondo, c.aperturaEsperada, c.abiertaPorNombre])).toEqual([
+      ["cerrada-1", 100, 100, "Ana A."],
+      ["cerrada-2", 100, 100, "Ana A."],
+    ]);
+  });
+
+  it("y con una base sin esas columnas, el camino de antes: las cinco consultas y el mismo historial", async () => {
+    const m = await peticion(base({ sinTodoJunto: true }), () => caja.getCierresPagina({}, 1, 20));
+    // La consulta junta que falla, el cierre solo, lo de ADR-0186 dos veces, los traslados y los nombres.
+    expect(conteo(m.consultas)).toMatchObject({ cajas: 4, caja_traslados: 1, "rpc:fn_nombres_personas": 1 });
+    expect(m.resultado.cierres[0]).toMatchObject({ id: "cerrada-1", montoFondo: 100, fondoRequerido: null, traslados: [{ destino: "banco", monto: 398.5, referencia: "op 123" }] });
+  });
+});
