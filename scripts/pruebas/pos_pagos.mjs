@@ -35,7 +35,9 @@ const ORIGINAL = readFileSync(join(RAIZ, "supabase", "migrations", "202611080230
 const FRENO = "  if exists (select 1 from pg_temp.pagos_del_abono where depositado) then";
 if (!ORIGINAL.includes(FRENO)) throw new Error("La prueba no encuentra el freno que muta: actualiza FRENO.");
 // Encima de la original van los cambios posteriores a sus funciones: sin esto la suite probaría la versión vieja de la comisión.
-const POSTERIORES = readFileSync(join(RAIZ, "supabase", "migrations", "20261223194000_comision_de_un_pago_pide_la_tarifa_una_vez.sql"), "utf8");
+const POSTERIORES = ["20261223194000_comision_de_un_pago_pide_la_tarifa_una_vez.sql", "20261223210000_pagos_por_depositar_rapido.sql"]
+  .map((archivo) => readFileSync(join(RAIZ, "supabase", "migrations", archivo), "utf8"))
+  .join("\n");
 const MIGRACION = `${MUTANTE ? ORIGINAL.replace(FRENO, "  if false then") : ORIGINAL}\n${POSTERIORES}`;
 
 function correr(sql) {
