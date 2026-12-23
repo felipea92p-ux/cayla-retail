@@ -151,6 +151,8 @@
     "pruebas:flujo-real-dias": "node scripts/pruebas/flujo_real_dias.mjs",
     "pruebas:foto-diario": "node scripts/pruebas/foto_diario.mjs",
     "pruebas:foto-diario-diferencia": "node scripts/pruebas/foto_diario_diferencia.mjs",
+    "pruebas:finanzas-bajo-el-tope": "node scripts/pruebas/finanzas_bajo_el_tope.mjs",
+    "pruebas:diario-en-una-lectura": "node scripts/pruebas/diario_en_una_lectura.mjs",
     "pruebas:finanzas-alcance": "node scripts/pruebas/finanzas_alcance_coherente.mjs",
     "pruebas:finanzas-apartados-por-pago": "node scripts/pruebas/finanzas_apartados_por_pago.mjs",
     "pruebas:finanzas-arranque": "node scripts/pruebas/finanzas_arranque.mjs",

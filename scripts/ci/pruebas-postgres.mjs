@@ -292,6 +292,11 @@ export const PRUEBAS = [
   // La foto del diario escribe solo lo que cambió (ADR-0757): queda idéntica (md5) a la del algoritmo de antes tras una venta, una
   // anulación, un gasto, una devolución, un mes vacío y el cambio de mes; sin cambios no escribe nada. ROLLBACK.
   "pruebas:foto-diario-diferencia",
+  // ADR-0761: el estado de resultados, el presupuesto, el balance y el Resumen dan lo mismo que las funciones de antes, y cada regla rota a propósito
+  // se nota. ROLLBACK.
+  "pruebas:finanzas-bajo-el-tope",
+  // ADR-0761: `fn_diario_entero` es `fn_diario` en una lectura (filas, orden, permisos y errores), y la foto del diario sigue siendo el diario. ROLLBACK.
+  "pruebas:diario-en-una-lectura",
   // La comisión estimada de las máquinas en una sola pasada (20261109162000): cada asiento y cada reversa igual a fn_pos_comision_lote. ROLLBACK.
   "pruebas:comision-lotes",
 

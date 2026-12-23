@@ -149,10 +149,16 @@ Como líder, CAYLA entera, con un año de datos y la foto encendida. Ocho llamad
 | `fn_flujo_caja_real_dias`, seis días | 143 / 143 | 143 / 143 | 2,8 | igual |
 
 «Antes» son las tres funciones de `main` y ninguno de los cuatro índices. **En ninguna de las ocho llamadas la versión nueva lee más que la
-de antes, y ninguna tarda más desde la sexta que en las primeras.** Lo que sigue por encima de 2 s es el balance (el de hoy, el del mes
-anterior y el que lleva el Resumen) y el estado de resultados de un año; con el volumen de producción, unas diez veces menor, deberían quedar
-por debajo. Las tres últimas filas casi no cambian: leen el diario de todos los meses o el libro del dinero, que siguen igual (abajo, «Lo
-que no se pudo bajar»).
+de antes, y ninguna tarda más desde la sexta que en las primeras.** Lo que en la copia sigue por encima de 2 s es el balance (el de hoy, el del
+mes anterior y el que lleva el Resumen) y el estado de resultados de un año. Las tres últimas filas casi no cambian: leen el diario de todos
+los meses o el libro del dinero, que siguen igual (abajo, «Lo que no se pudo bajar»).
+
+Pidiendo una sola sede, y como terminal (que ve solo la suya y no usa la foto del diario), pasa lo mismo: en la octava llamada, el estado de
+resultados del mes baja de 169 a 85 mil bloques, el presupuesto de 170 a 86, el balance de su sede a hoy de 183 a 99 y a fin del mes anterior
+de 1.185 a 160. Las ocho leen menos que antes y no tardan más desde la sexta.
+
+Si en producción se mantienen esas proporciones, la media del balance pasaría de 3,1 a menos de 2 s y la del presupuesto, de 3,2 a cerca de
+1,3 s. Es una proyección: se confirma midiendo después de pegar.
 
 Lo que le queda al balance es leer el diario desde el punto de partida para las tres cuentas del Taller, para quedarse con unas decenas de
 líneas: `fn_diario` entrega las 601 mil del año, ordenadas.
@@ -217,7 +223,8 @@ Todo se corrió el 2026-12-23, sobre los cuerpos de `main` de ese día.
   balance, 13 del valor del stock y 48 del Resumen, todas iguales.
 - **Dos bases de verdad.** Dos copias iguales del año de datos, con la escena guardada, una sin las migraciones y otra con ellas: 242
   lecturas de Finanzas como líder, integrante y terminal (219 con filas) y ninguna distinta.
-- **Ocho llamadas seguidas en la misma conexión** (`--ocho`), que es lo que hace la API: la tabla de arriba, con la misma respuesta las ocho.
+- **Ocho llamadas seguidas en la misma conexión** (`--ocho`), que es lo que hace la API: la tabla de arriba, con la misma respuesta las ocho;
+  y aparte, de una sola sede y como terminal.
 - **Las otras pantallas que leen esas tablas.** 25 lecturas de Inventario, Movimientos, Taller, Club, Pérdidas y aliadas, ocho llamadas sin
   los cuatro índices y con ellos: la misma respuesta y el mismo costo (la que más sube, 1,3 %). Cuatro ganan sin haberlas tocado: el cierre
   de mes (de 270 a 192 mil bloques), las ventas del Taller (de 17 a 2 mil), lo que falta devolver al Taller (de 5,6 a 1,6 mil) y la cuenta
@@ -241,8 +248,8 @@ Todo se corrió el 2026-12-23, sobre los cuerpos de `main` de ese día.
   pegar (el candado lo hace solo).
 - **El tiempo que gana la persona.** Los bloques bajan lo que dice la tabla; cuántos segundos son en la máquina de producción
   (2 núcleos compartidos) solo se sabe midiendo después de pegar (`pg_stat_statements` de las cinco funciones).
-- **La pantalla.** «De dónde sale» y el libro diario del contador no se abrieron en un navegador, ni se pidió `fn_diario_entero` a través
-  de la API: se probó en la base y con un cliente de mentira.
+- **La pantalla, solo a medias.** Al integrar se abrieron en el navegador el Resumen, Ganancias y pérdidas, el Balance y el libro diario de
+  octubre, que salió completo por `fn_diario_entero` a través de la API (una llamada). «De dónde sale» una cifra no se tocó a mano.
 - **Las suites que solo corren contra la base compartida** (`balance`, `estado_resultados`, `presupuesto`, `flujo_caja` y otras traen el
   nombre de la base escrito): las corre el CI.
 - **Dos lecturas que ya tardan de más con un año de datos**, con esto y sin esto: la conciliación contable (`fn_conciliacion_contable`) no

@@ -2449,7 +2449,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     viven en la URL (`?mes=`, `?desde=&hasta=`; `lib/estados-periodo.ts`). Quién ve CAYLA entera: `veEstadosFinancierosDeTodoDe` / `veDiarioDeTodoDe` (`lib/persona-actual.ts`) ↔ `fn_ve_estados_financieros_de_todo`,
     `fn_ve_diario_de_todo` y `fn_exigir_estados_financieros_de_todo` (migración `20261030235000`).
     - `/finanzas/reportes` Ganancias y pérdidas → `lib/estados-ganancias.ts`, `lib/ganamos-reglas.ts` → `lib/resultados.ts` (`fn_estado_resultados`, `fn_campanas_reporte`, `fn_periodos_mes`), `lib/presupuesto.ts` (`fn_presupuesto_vs_real`); la línea de 13 meses,
-      `LineaDeGanancias.tsx` + `lib/estados-serie.ts` (`getResultadoPorMes`); en «Ver más» (`MasDeGanancias.tsx`), `EstadoResultadosPanel.tsx` con «De dónde sale» (`fn_diario`, por páginas). `presupuesto` redirige aquí; `campanas` es una página
+      `LineaDeGanancias.tsx` + `lib/estados-serie.ts` (`getResultadoPorMes`); en «Ver más» (`MasDeGanancias.tsx`), `EstadoResultadosPanel.tsx` con «De dónde sale» (`fn_diario_entero`, en una lectura: `lib/diario-entero.ts`; si la base no la tiene, `fn_diario` por páginas; ADR-0761). `presupuesto` redirige aquí; `campanas` es una página
       interna con su vuelta (`CampanasPanel.tsx`). El cuadre con Ventas: `CuadreVentas.tsx`, `lib/cuadre-ventas.ts` (`fn_cuadre_ventas_finanzas`, ADR-0609).
     - `/finanzas/reportes/flujo` Flujo de efectivo → `lib/estados-flujo.ts`, `CascadaDeColumnas.tsx`; en «Ver más», `components/finanzas/estados/PlataPanel.tsx` (`MasDelFlujo`), `lib/plata-reglas.ts` →
       `lib/flujo-caja.ts` (`fn_flujo_caja_real`, `fn_flujo_caja_proyeccion`); «¿Y si…?» es `EscenariosPanel.tsx` adentro (`escenarios`
@@ -2470,13 +2470,13 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     - `/finanzas/reportes/patrimonio` Cambios en el patrimonio → `lib/estados-patrimonio.ts`, `LineaDePatrimonio.tsx`, `components/finanzas/estados/PatrimonioPanel.tsx`, `lib/patrimonio-reglas.ts`
       → `getPatrimonioCambios` → `fn_patrimonio_cambios` (migración `20261030235100`) y, con otras fechas, `getPatrimonioEnFechas` → `fn_patrimonio_en_fechas` (migración `20261105230000`, en producción desde el 2026-11-05).
     - Las recomendaciones de cada una (`components/finanzas/estados/Recomendaciones.tsx`) salen de su `*-reglas.ts`, sin RPC propia.
-    - `/finanzas/reportes/cuentas` (`?cuadro=saldos` → `SaldosPanel`, `fn_saldos_por_cuenta`; `?cuadro=diario` → `DiarioPanel`, `fn_diario` por páginas; los dos por
+    - `/finanzas/reportes/cuentas` (`?cuadro=saldos` → `SaldosPanel`, `fn_saldos_por_cuenta`; `?cuadro=diario` → `DiarioPanel`, `fn_diario_entero`; los dos por
       `saldosDelMes` y `diarioDelMes` de `lib/contador.ts`): los dos cuadros que no son un estado. Se llega desde «Para el contador» (`opcionesDelContador`, `lib/contador-reglas.ts`), que también descarga cada archivo.
     - `GET /finanzas/reportes/periodo?sede=&mes=` (route handler, ADR-0611): lo que el calendario pide al abrirse. Sin `mes`, cuánto se ganó cada mes (`getResultadoPorMes`, para sus barritas); con `mes`, lo vendido por día (`getVentasDelMes` →
       `fn_rendimiento_serie`, para sus puntos). Repite el candado del módulo porque una ruta no hereda el del layout. Es de apoyo: si falla, el calendario funciona igual.
     - `GET /finanzas/reportes/descargar?archivo=&mes=` (route handler) → `lib/contador.ts` + `lib/contador-reglas.ts`: un CSV por
       archivo (los cuatro estados con sus cuentas, los saldos por cuenta y el libro diario), con las mismas lecturas de cada pantalla
-      más `fn_saldos_por_cuenta` (migración `20261031120000`) y `fn_diario`. Lo pide el «Descargar Excel» de cada cuadro
+      más `fn_saldos_por_cuenta` (migración `20261031120000`) y `fn_diario_entero`. Lo pide el «Descargar Excel» de cada cuadro
       (`DescargarCuadro`, `components/finanzas/estados/DescargarContador.tsx`).
   - Deshacer (tarea 21 de «Las 36», 2026-11-09): `anular_pago_compra` desde `components/AnularPagoModal.tsx` (factura de Compras, `ComprobantePagos`), `quitar_comprobante_de_gasto` desde la hoja del gasto (`GastosPanel`), `fn_anulados_de_compra` → lo anulado de la factura (`getAnuladosCompra`). Lo anulado vive en `documentos_anulados`. La factura tardía (tarea 20): `fn_fecha_contable` → `components/finanzas/gastos/useFechaContable.ts`; `fn_gastos_papeles_tardios` → `lib/gastos.ts`. El IGV cambiado desde el cierre (tarea 19): `fn_igv_cambios_desde_cierre` → `getIgvCambiado` (`lib/impuestos.ts`) → `AvisoIgvCambiado` en Impuestos y Cierre.
   - `/finanzas/impuestos` → `lib/impuestos.ts` → lecturas de IGV y registros (`parametros_tributarios` con vigencia y
