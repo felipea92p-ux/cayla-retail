@@ -63,8 +63,9 @@ describe("saldoEnBolsillos — Libre para usar (Felipe 2026-11-09: todo lo que t
   const s = saldoEnBolsillos({ caja: caja(), proyeccion: proyeccion(SALIDAS) });
   if (s.tipo !== "cayla") throw new Error("se esperaba la caja de CAYLA");
 
-  it("«tienes» es lo que hay en las cuentas: el saldo más lo de CLAURE y el fondo de compras", () => {
-    expect(s.tienes).toBe(65_000);
+  it("«tienes» es lo que hay en las cuentas (con lo de CLAURE); lo que tienen las compradoras va aparte (ADR-0754)", () => {
+    expect(s.tienes).toBe(64_000);
+    expect(s.compradoras).toBe(1_000);
   });
 
   it("los bolsillos suman exactamente lo que no es libre", () => {
@@ -72,8 +73,8 @@ describe("saldoEnBolsillos — Libre para usar (Felipe 2026-11-09: todo lo que t
     expect(Math.round((s.tienes - s.libre) * 100) / 100).toBe(Math.round(enBolsillos * 100) / 100);
   });
 
-  it("resta los pagos de 14 días, CLAURE, el fondo de compras y el IGV que se va juntando; no lo que cae después", () => {
-    // 65,000 − 4,000 − 1,000 − (12,000 + 1,500 + 3,000 + 500 + 2,000 + 3,000 + 400 + 100) − 2,800 = 34,700
+  it("resta los pagos de 14 días, CLAURE y el IGV que se va juntando; no lo que cae después", () => {
+    // 64,000 − 4,000 − (12,000 + 1,500 + 3,000 + 500 + 2,000 + 3,000 + 400 + 100) − 2,800 = 34,700
     expect(s.libre).toBe(34_700);
     expect(s.bolsillos.flatMap((b) => b.pagos).some((p) => p.titulo === "Alquiler")).toBe(false);
   });
@@ -85,7 +86,8 @@ describe("saldoEnBolsillos — Libre para usar (Felipe 2026-11-09: todo lo que t
     expect(de("proveedores")).toBe(5_000);
     expect(de("fijos")).toBe(400);
     expect(de("otros")).toBe(100);
-    expect(de("compras")).toBe(1_000);
+    // Sin deuda con ninguna compradora no hay bolsillo suyo: lo que tienen ya no es parte de «tienes».
+    expect(de("compras")).toBeUndefined();
     expect(de("claure")).toBe(4_000);
   });
 
@@ -104,7 +106,7 @@ describe("saldoEnBolsillos — Libre para usar (Felipe 2026-11-09: todo lo que t
 
   it("la cuenta de la hoja empieza en lo que tienes y termina en lo libre", () => {
     const filas = cuentaDeLibre(s);
-    expect(filas[0]!.monto).toBe(65_000);
+    expect(filas[0]!.monto).toBe(64_000);
     expect(filas.at(-1)).toMatchObject({ total: true, monto: 34_700 });
     expect(Math.round(filas.slice(0, -1).reduce((a, f) => a + f.monto, 0))).toBe(34_700);
   });
@@ -122,7 +124,7 @@ describe("saldoEnBolsillos — los bordes", () => {
     const s = saldoEnBolsillos({ caja: caja(), proyeccion: proyeccion([]), planillaSinSalida: 9_000 });
     if (s.tipo !== "cayla") throw new Error();
     expect(s.bolsillos.find((b) => b.clave === "planilla")?.monto).toBe(9_000);
-    expect(s.libre).toBe(65_000 - 4_000 - 1_000 - 9_000);
+    expect(s.libre).toBe(64_000 - 4_000 - 9_000);
   });
 
   it("un bolsillo vacío no se dibuja", () => {
@@ -181,8 +183,9 @@ const HOY_27 = [cuenta("banco", 37648.5), cuenta("caja_fuerte", 3640.64), cuenta
 
 describe("de qué está hecho lo que tienes", () => {
   it("separa lo que está a mano de lo que las máquinas todavía no depositan, de lo del líder y de lo por volver de compras", () => {
-    expect(desgloseDeTienes(HOY_27, 99569.56)).toEqual({ enMano: 42897.04, porAbonar: 56146.12, otros: 26.4, porVolver: 500, debesCompras: 0 });
-    expect(texto(detalleDeTienes(desgloseDeTienes(HOY_27, 99569.56)))).toBe("A mano S/ 42,897 · por llegar S/ 56,146 · con el líder S/ 26 · por volver de compras S/ 500");
+    // ADR-0754: «tienes» ya no suma los S/ 500 de la compradora (99,569.56 − 500).
+    expect(desgloseDeTienes(HOY_27, 99069.56)).toEqual({ enMano: 42897.04, porAbonar: 56146.12, otros: 26.4, porVolver: 500, debesCompras: 0 });
+    expect(texto(detalleDeTienes(desgloseDeTienes(HOY_27, 99069.56)))).toBe("A mano S/ 42,897, por llegar S/ 56,146 y con el líder S/ 26. Aparte, las compradoras tienen S/ 500.");
   });
   it("si las partes no suman lo que tienes, o falta una cuenta, no inventa un desglose", () => {
     expect(desgloseDeTienes(HOY_27, 90000)).toBeNull();
@@ -194,13 +197,23 @@ describe("de qué está hecho lo que tienes", () => {
     const cuentas = [cuenta("banco", 1000), cuenta("tarjeta_credito", -300), cuenta("banco", 50, { archivada: true }), cuenta("por_abonar", 200)];
     expect(desgloseDeTienes(cuentas, 1250)).toEqual({ enMano: 1050, porAbonar: 200, otros: 0, porVolver: 0, debesCompras: 0 });
   });
-  it("si una compradora gastó de más, se dice aparte (ADR-0621)", () => {
-    const d = desgloseDeTienes([cuenta("banco", 1000), cuenta(FONDO, 100), cuenta(FONDO, -30)], 1070);
-    expect(texto(detalleDeTienes(d))).toBe("A mano S/ 1,000 · por volver de compras S/ 100 · menos S/ 30 que le debes a las compradoras");
+  it("lo de las compradoras se dice aparte; lo que se les debe no entra aquí: sale en su bolsillo (ADR-0754)", () => {
+    const d = desgloseDeTienes([cuenta("banco", 1000), cuenta(FONDO, 100), cuenta(FONDO, -30)], 1000);
+    expect(d).toMatchObject({ porVolver: 100, debesCompras: -30 });
+    expect(texto(detalleDeTienes(d))).toBe("Bancos, cajas y cajones. Aparte, las compradoras tienen S/ 100.");
+  });
+  it("si una compradora gastó de más, se lo debes: tiene su bolsillo y lo libre no cambia", () => {
+    const cuentas = [cuenta("banco", 64_000), cuenta(FONDO, 1_000), cuenta(FONDO, -300)];
+    // La base trae la deuda dentro de `saldoHoy` (60,000 − 300) y aparta solo lo que las compradoras tienen (`porVolver`).
+    const s = saldoEnBolsillos({ caja: caja({ saldoHoy: 59_700 }), proyeccion: proyeccion([]), cuentas });
+    if (s.tipo !== "cayla") throw new Error();
+    expect([s.tienes, s.compradoras]).toEqual([64_000, 1_000]);
+    expect(s.bolsillos.find((b) => b.clave === "compras")).toMatchObject({ nombre: "Les debes a las compradoras", monto: 300 });
+    expect(s.libre).toBe(64_000 - 4_000 - 300);
   });
   it("la cuenta de «Libre» empieza diciendo de qué está hecho lo que tienes", () => {
-    const s = saldoEnBolsillos({ caja: caja({ saldoHoy: 1000, deClaudia: 0, porVolver: 200 }), proyeccion: proyeccion([]), cuentas: [cuenta("banco", 1000), cuenta("por_abonar", 200)] });
+    const s = saldoEnBolsillos({ caja: caja({ saldoHoy: 1200, deClaudia: 0, porVolver: 200 }), proyeccion: proyeccion([]), cuentas: [cuenta("banco", 1000), cuenta("por_abonar", 200), cuenta(FONDO, 200)] });
     if (s.tipo !== "cayla") throw new Error();
-    expect(texto(cuentaDeLibre(s)[0]!.detalle)).toBe("A mano S/ 1,000 · por llegar S/ 200");
+    expect(texto(cuentaDeLibre(s)[0]!.detalle)).toBe("A mano S/ 1,000 y por llegar S/ 200. Aparte, las compradoras tienen S/ 200.");
   });
 });

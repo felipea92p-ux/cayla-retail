@@ -12,13 +12,15 @@ import type { TonoChip } from "@/components/ui/Chip";
 
 // ---- Las cuentas: una fila por cuenta, con su etapa, su sede y su estado -------------------------------------------------------
 
-/** Por dónde va la plata: del cajón al banco. De ahí sale la columna «Etapa» y el orden de lo que se puede usar hoy. */
-export type EtapaDinero = "banco" | "camino" | "deposito" | "caja";
+/** Por dónde va la plata: del cajón al banco. De ahí sale la columna «Etapa» y el orden de lo que se puede usar hoy.
+ *  `compras` es lo entregado a las compradoras: se ve en la lista, pero no es una etapa de tu plata y no suma (ADR-0754). */
+export type EtapaDinero = "banco" | "camino" | "deposito" | "caja" | "compras";
 export const TEXTO_ETAPA: Record<EtapaDinero, string> = {
   banco: "Ya en el banco",
   camino: "En camino al banco",
   deposito: "Por depositar",
   caja: "En las cajas de venta",
+  compras: "Con las compradoras",
 };
 
 /** Qué es lo que hace que una cuenta pida atención (una sola razón por cuenta, la más grave). */
@@ -48,6 +50,7 @@ export function etapaDe(tipo: CuentaDinero["tipo"]): EtapaDinero {
   if (tipo === "banco") return "banco";
   if (tipo === "por_abonar") return "camino";
   if (tipo === "caja_fuerte" || tipo === "por_rendir") return "deposito";
+  if (tipo === "fondo") return "compras";
   return "caja";
 }
 
@@ -122,7 +125,7 @@ export type OrdenEstado = { campo: CampoOrdenEstado; dir: "asc" | "desc" };
 /** De entrada, lo que pide atención primero (lo más grave arriba) y, entre iguales, la cuenta con más plata. */
 export const ORDEN_ESTADO_INICIAL: OrdenEstado = { campo: "estado", dir: "asc" };
 
-const ORDEN_ETAPA: Record<EtapaDinero, number> = { banco: 0, camino: 1, deposito: 2, caja: 3 };
+const ORDEN_ETAPA: Record<EtapaDinero, number> = { banco: 0, camino: 1, deposito: 2, caja: 3, compras: 4 };
 
 export function ordenarEstados(filas: readonly FilaEstado[], orden: OrdenEstado): FilaEstado[] {
   const signo = orden.dir === "asc" ? 1 : -1;
@@ -254,15 +257,27 @@ export function estadoDeAtencion(n: number, incompleto: boolean): { chip: string
 
 // ---- «Cuánto hay en cada etapa» y «Pide tu atención» (el panorama de Dónde está) ------------------------------------------------
 
+/** Las etapas de TU plata, del banco a la caja: las del círculo, las tarjetas y el total. «compras» no está: ya no es plata tuya (ADR-0754). */
 export const ETAPAS_EN_ORDEN: readonly EtapaDinero[] = ["banco", "camino", "deposito", "caja"];
 export const AYUDA_ETAPA: Record<EtapaDinero, string> = {
   banco: "Disponible para pagar hoy",
   camino: "Cobrado con tarjeta o QR: la máquina lo deposita en 1 o 2 días",
   deposito: "En las cajas fuertes y lo entregado al líder, por llevar al banco",
   caja: "El efectivo de las cajas de venta",
+  compras: "Entregado para comprar mercadería: no cuenta en lo que tienes",
 };
 
-/** Lo que suma cada etapa de lo que se ve (un saldo oculto no suma). Siempre las cuatro, en el orden del recorrido. */
+/**
+ * Lo que suma el pie de la tabla de la campana: tu plata, sin lo que tienen las compradoras (ADR-0754). Si el filtro solo deja a las
+ * compradoras (un «Saldo negativo»), se suman las que se ven: dejarlas fuera diría S/ 0.00 de algo que está ahí.
+ */
+export function sumaDelPie(filas: readonly Pick<FilaEstado, "etapa" | "saldo">[]): { total: number; sinCompradoras: boolean } {
+  const propias = filas.filter((f) => f.etapa !== "compras");
+  const suman = propias.length ? propias : filas;
+  return { total: Math.round(suman.reduce((a, f) => a + (f.saldo ?? 0), 0) * 100) / 100, sinCompradoras: propias.length > 0 && propias.length < filas.length };
+}
+
+/** Lo que suma cada etapa de lo que se ve (un saldo oculto no suma). Siempre las cuatro, en el orden del recorrido; lo de las compradoras no entra. */
 export function totalesPorEtapa(filas: readonly Pick<FilaEstado, "etapa" | "saldo">[]): { etapa: EtapaDinero; total: number; cuentas: number }[] {
   return ETAPAS_EN_ORDEN.map((etapa) => {
     const suyas = filas.filter((f) => f.etapa === etapa);
