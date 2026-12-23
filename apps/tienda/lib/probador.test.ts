@@ -22,6 +22,7 @@ import {
   fotoDelColor,
   hrefDelProbador,
   indizar,
+  interpretarListasParaProbar,
   interpretarProbador,
   LOOK_VACIO,
   lookDeLaUrl,
@@ -245,12 +246,65 @@ describe("armarProbador: el catálogo y lo del probador, juntos", () => {
     expect(enLima[2].colores[0].hay).toBe(true);
   });
 
+  // Lo que la cabecera recibe de la base (`retail.tienda_hay_probador()`, ADR-0760): de la lectura entera, solo qué prendas trae y con qué colores.
+  const listasDe = (l: LecturaProbador) => new Map([...l.prendas].map(([prendaId, p]) => [prendaId, new Set(p.colores.keys())] as const));
+  const listas = listasDe(lectura);
+
   it("¿hay algo que probar? (la cabecera muestra «Arma el tuyo» solo entonces): la misma regla que arma el probador", () => {
-    expect(hayParaProbar(catalogo, lectura)).toBe(true);
+    expect(hayParaProbar(catalogo, listas)).toBe(true);
     // Sin recortes listos (la base no trae la prenda), en una zona que el probador no dibuja o sin un color con foto: nada que probar.
-    expect(hayParaProbar([delCatalogo(5, "TOP", ["NEG"]), delCatalogo(3, "ZAP", ["NEG"])], lectura)).toBe(false);
-    expect(hayParaProbar([delCatalogo(1, "CMS", ["VER"])], lectura)).toBe(false);
-    expect(hayParaProbar([], lectura)).toBe(false);
+    expect(hayParaProbar([delCatalogo(5, "TOP", ["NEG"]), delCatalogo(3, "ZAP", ["NEG"])], listas)).toBe(false);
+    expect(hayParaProbar([delCatalogo(1, "CMS", ["VER"])], listas)).toBe(false);
+    expect(hayParaProbar([], listas)).toBe(false);
+    expect(hayParaProbar(catalogo, new Map())).toBe(false);
+  });
+
+  it("con las listas de la cabecera dice SIEMPRE lo mismo que armar el probador entero (cada prenda sola, de a dos y todas; con cada tienda)", () => {
+    // Todas las prendas de la prueba, más las que el probador trae pero el catálogo ofrece en otro color, sin colores o en otra categoría.
+    const prendasDePrueba = [
+      ...catalogo,
+      delCatalogo(1, "CMS", ["VER"]),
+      delCatalogo(1, "CMS", []),
+      delCatalogo(1, "VES", ["NEG"]),
+      delCatalogo(2, "CAP", ["AZU"]),
+      delCatalogo(3, "CAR", ["NEG", "AZU"]),
+      delCatalogo(4, "BOD", ["NEG"]),
+      delCatalogo(9, "PAN", ["AZU"]),
+      delCatalogo(2, "KIM", ["AZU"], { categoria: null }),
+    ];
+    const grupos = [
+      [],
+      prendasDePrueba,
+      ...prendasDePrueba.map((p) => [p]),
+      ...prendasDePrueba.flatMap((p, i) => prendasDePrueba.slice(i + 1).map((q) => [p, q])),
+    ];
+    const lecturas = [lectura, { ...lectura, prendas: new Map([...lectura.prendas].slice(0, 1)) }, { ...lectura, prendas: new Map() }];
+    let casos = 0;
+    for (const l of lecturas) {
+      for (const grupo of grupos) {
+        for (const elegida of [null, TRU, LIM]) {
+          const armado = armarProbador(grupo, l, { elegida, tiendas: [TRU, LIM], optimizable: () => false }).length > 0;
+          expect(hayParaProbar(grupo, listasDe(l))).toBe(armado);
+          casos++;
+        }
+      }
+    }
+    expect(casos).toBeGreaterThan(500);
+  });
+
+  it("las listas de la cabecera: lee `{prendas: {id: [colores]}}`, salta lo mal formado y una respuesta sin forma es null", () => {
+    const leidas = interpretarListasParaProbar({
+      prendas: { [id(1)]: ["NEG", "BEI", "NEG", "", 7], [id(2)]: [], [id(3)]: "NEG", "no-es-uuid": ["NEG"], [id(4)]: ["ROJ"] },
+    });
+    expect(leidas).not.toBeNull();
+    expect([...leidas!.keys()]).toEqual([id(1), id(4)]);
+    expect([...leidas!.get(id(1))!]).toEqual(["NEG", "BEI"]);
+    expect(interpretarListasParaProbar({ prendas: {} })).toEqual(new Map());
+    expect(interpretarListasParaProbar(null)).toBeNull();
+    expect(interpretarListasParaProbar({ prendas: ["x"] })).toBeNull();
+    expect(interpretarListasParaProbar({})).toBeNull();
+    // Lo mismo que la lectura entera: lo que `interpretarProbador` acepta de una respuesta es lo que la lista trae de esa respuesta.
+    expect(hayParaProbar(catalogo, interpretarListasParaProbar({ prendas: Object.fromEntries([...listas].map(([k, v]) => [k, [...v]])) })!)).toBe(true);
   });
 });
 

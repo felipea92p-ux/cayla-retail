@@ -8,12 +8,21 @@ import postgres from "postgres";
 //
 // Cada tema lee la base desde su propio `lib/<tema>-servidor.ts` (portada, cuentas, catálogo…), siempre con `base()` o
 // `leerConRespaldo()` de aquí. Lo vigila lib/candados.test.ts.
+//
+// `fetch_types: false` (ADR-0760, 2026-12-22). De fábrica, `postgres.js` abre CADA conexión preguntándole al catálogo de Postgres por todos
+// los tipos de arreglo (888 filas en producción), para saber leer y escribir arreglos. La tienda abre unas 5.450 conexiones al día (cada
+// instancia de Vercel las suyas, y se cierran a los 20 s sin uso) y no lee ninguno: todas sus funciones devuelven jsonb, texto, número, sí/no
+// o nada. Sin esa pregunta, la primera consulta de cada conexión sale un viaje antes y la base no arma 888 filas que nadie mira.
+// LO QUE SE PIERDE, a propósito: el driver ya no sabe mandar un arreglo de JavaScript como parámetro (lo escribiría `a,b` y Postgres lo
+// rechaza) ni leer una columna de arreglo (llegaría como el texto `{a,b}`). Una lista se manda como texto JSON y la base la convierte
+// (las claves de los avisos, en lib/avisos-tienda-servidor.ts). Lo vigilan lib/candados.test.ts (ninguna consulta manda `::tipo[]`) y
+// scripts/pruebas/tienda_hay_probador.mjs (ninguna función que la tienda llama devuelve un arreglo).
 let conexion: postgres.Sql | null = null;
 
 export function base() {
   const url = process.env.TIENDA_DB_URL;
   if (!url) throw new Error("Falta TIENDA_DB_URL: la conexión de la tienda a la base (usuario del rol tienda_web).");
-  conexion ??= postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 5, connection: { application_name: "cayla-tienda" } });
+  conexion ??= postgres(url, { prepare: false, fetch_types: false, max: 3, idle_timeout: 20, connect_timeout: 5, connection: { application_name: "cayla-tienda" } });
   return conexion;
 }
 
