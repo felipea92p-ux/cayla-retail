@@ -55,7 +55,7 @@
       "Boton «Listo»",
       "BotonImprimir «Con el papel de CAYLA»",
       "BotonDescargar «Descargar PDF»",
-      "Boton «Entendido»"
+      "Boton «{rechazada ? \"Entendido\" : \"Listo\"}»"
     ],
     "components/guia-remision/TarjetasOpcion.tsx": [
       "button «{o.completo}»",

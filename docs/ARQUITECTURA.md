@@ -527,7 +527,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `reservar_guia_traslado` queda como envoltura). Al enviar un traslado, `TrasladoEnviado` abre la hoja sola.
   **La guía rechazada, la consulta sola y el PDF (ADR-0748 act. 2026-12-17):** corregir una rechazada le da el número siguiente (`reservar_guia_remision`, `20261217201000`,
   columna `rechazos`); `POST /api/lucode/guia/consultar` → `consultarGuia` (la pantalla, al abrir una enviada, y su botón «Preguntar»); el cron `GET /api/lucode/reintentar` suma
-  `consultarGuiasEnTramite`; `GET /api/lucode/guia/pdf?id=` baja de Lucode el PDF de una aceptada («Descargar PDF» en `GuiaDelTraslado` y `TrasladoEnviado`). En un auto o una moto,
+  `consultarGuiasEnTramite`; `AvisoDeGuias` (montado en `app/(app)/layout.tsx`, lista en `lib/guias-esperando-sunat.ts`) pregunta lo mismo y avisa en cualquier pantalla; `GET /api/lucode/guia/pdf?id=` baja de Lucode el PDF de una aceptada («Descargar PDF» en `GuiaDelTraslado` y `TrasladoEnviado`). En un auto o una moto,
   `payloadGuiaDe` manda la marca sin placa ni conductor.
   **La guía impresa (act. 2026-12-17 c):** `/inventario/traslados/guias/[id]/imprimir` → `leerGuia` + `leerQrYHoraDeGuia` (`lib/guia-impresa.ts`: baja de Lucode la
   constancia y el XML; `qrDeLaConstancia`, `horaDelXml` en `lib/guia-impresa-reglas.ts`) → `ImprimirGuiaRemision.tsx` con `GuiaImpresa.tsx`
