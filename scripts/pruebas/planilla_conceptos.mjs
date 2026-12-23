@@ -18,13 +18,15 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_SIN_LIBRO } from "./_deshacer_20261223214000.mjs";
 
 const i = process.argv.indexOf("--contenedor");
 const CONTENEDOR = i > 0 ? process.argv[i + 1] : "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001";
 const MICAELA = "22222222-2222-4222-8222-000000000003";
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", "20261106011000_planilla_aportes_cts_grati_y_liquidaciones.sql"), "utf8");
+// Parcha `fn_flujo_caja_proyeccion`, cuyo cuerpo 20261223214000 (ADR-0769) mudó a su `_de`: va entre su deshacer y su rehacer.
+const MIGRACION = PEGAR_DE_NUEVO_SIN_LIBRO(readFileSync(join(RAIZ, "supabase", "migrations", "20261106011000_planilla_aportes_cts_grati_y_liquidaciones.sql"), "utf8"));
 
 function correr(sql) {
   try {
@@ -187,9 +189,9 @@ select 'sin_nombres|' || count(*) from information_schema.routines r, lateral (s
 // ---------- Pegar dos veces ----------
 verificar("pegar dos veces", correr(`
 ${MIGRACION}
-create temp table antes as select md5(pg_get_functiondef(p.oid)) h from pg_proc p where p.proname in ('fn_flujo_caja_proyeccion', 'fn_planilla_salidas_sueltas', 'fn_planilla_provision_calc') and p.pronamespace = 'retail'::regnamespace;
+create temp table antes as select md5(pg_get_functiondef(p.oid)) h from pg_proc p where p.proname in ('fn_flujo_caja_proyeccion', 'fn_flujo_caja_proyeccion_de', 'fn_planilla_salidas_sueltas', 'fn_planilla_provision_calc') and p.pronamespace = 'retail'::regnamespace;
 ${MIGRACION}
-select 'misma_huella|' || (select count(*) from (select md5(pg_get_functiondef(p.oid)) h from pg_proc p where p.proname in ('fn_flujo_caja_proyeccion', 'fn_planilla_salidas_sueltas', 'fn_planilla_provision_calc') and p.pronamespace = 'retail'::regnamespace except select h from antes) d);
+select 'misma_huella|' || (select count(*) from (select md5(pg_get_functiondef(p.oid)) h from pg_proc p where p.proname in ('fn_flujo_caja_proyeccion', 'fn_flujo_caja_proyeccion_de', 'fn_planilla_salidas_sueltas', 'fn_planilla_provision_calc') and p.pronamespace = 'retail'::regnamespace except select h from antes) d);
 `), { misma_huella: "0" });
 
 console.log(`\n${casos - fallos} de ${casos} · contenedor: ${CONTENEDOR}`);

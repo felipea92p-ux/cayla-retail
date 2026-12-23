@@ -23,6 +23,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ELEGIR_A, ELEGIR_B_CON_PRODUCTO } from "./_claure_prendas.mjs";
 import { sqlDeshacer } from "./_deshacer_claure.mjs";
+import { PEGAR_DE_NUEVO_SIN_LIBRO } from "./_deshacer_20261223214000.mjs";
 import { haceHoras } from "./_reloj_lima.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
@@ -565,16 +566,17 @@ caso("lo que no es un cobro nunca apunta a una cuenta ajena, y cada sello declar
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 console.log("— Se puede volver a pegar —");
 
+// M1 parcha `fn_cuentas_dinero_saldos`, cuyo cuerpo 20261223214000 (ADR-0769) mudó a su `_de`: va entre su deshacer y su rehacer.
 caso("las tres partes pegadas dos veces no cambian nada", () =>
   igual(
     psql(`begin;
 \\o /dev/null
 ${REBOBINAR_ANOTAR}
-${leer(M1)}
+${PEGAR_DE_NUEVO_SIN_LIBRO(leer(M1))}
 ${leer(M2)}
 ${leer(M3)}
 create temp table h1 on commit drop as select p.proname, md5(p.prosrc) m from pg_proc p where p.pronamespace = 'retail'::regnamespace;
-${leer(M1)}
+${PEGAR_DE_NUEVO_SIN_LIBRO(leer(M1))}
 ${leer(M2)}
 ${leer(M3)}
 \\o

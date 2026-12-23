@@ -714,10 +714,11 @@ rollback;`);
     fn_claure_filas:
       "Lo cobrado por CLAURE en cuentas de CAYLA (ADR-0560): filtra venta_pagos por medios explícitos (yape, plin, tarjeta, transferencia, qr); el efectivo no genera deuda (lo tiene Claudia) y la fila de redondeo va con el efectivo: queda fuera y no suma dinero.",
     fn_dinero_libro: "Filtra por medios explícitos (yape, plin, tarjeta, transferencia, qr): el redondeo queda fuera.",
-    fn_flujo_caja_proyeccion: "Filtra por medios explícitos: el redondeo queda fuera.",
+    // Desde 20261223214000 (ADR-0769) el cuerpo de la proyección y el de las líneas del flujo viven en su `_de`; la de siempre es un envoltorio.
+    fn_flujo_caja_proyeccion_de: "Filtra por medios explícitos: el redondeo queda fuera.",
     fn_igv_de_la_separacion:
       "El IGV de los pagos de un adelanto (ADR-0433 act. 10, 20261017035000): suma el de cada fila de separacion_pagos (el adelanto y sus abonos no se redondean, ADR-0311 §7), para que lo que reversa la devolución o la entrega sea lo mismo que entró. No suma dinero ni toca venta_pagos.",
-    fn_flujo_lineas: "Efectivo = metodo 'efectivo' (lo físico), igual que fn_calcular_esperado_caja. No se toca.",
+    fn_flujo_lineas_de: "Efectivo = metodo 'efectivo' (lo físico), igual que fn_calcular_esperado_caja. No se toca.",
     fn_pedido_web_vender:
       "La venta de un pedido web (ADR-0408 act. 10, 20261015051000) se cobra con UNA fila «anticipo» por lo pagado: el efectivo entró antes, con cada pago del pedido (pedido_web_pagos), así que la venta no tiene efectivo ni fila de redondeo.",
     fn_pedido_web_verificar:
