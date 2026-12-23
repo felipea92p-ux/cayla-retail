@@ -365,8 +365,9 @@ function LotesDeVendemas({ extracto, bancoId, maquina, responsable }: { extracto
               </div>
               {p.dias.length > 0 && (
                 <p className="din-cuad-tenue">
-                  Cubre {p.dias.map((d) => `${fechaCorta(d.fecha)} · ${d.ubicacionNombre}`).join(", ")}: se cobraron {solesDeCentimos(p.brutoCentimos)}
-                  {p.comisionCentimos >= 0 ? ` y la comisión es ${solesDeCentimos(p.comisionCentimos)}` : ""}.
+                  Cubre {listaDicha(p.dias.map((d) => `${fechaCorta(d.fecha)} en ${d.ubicacionNombre}`))}: se cobraron {solesDeCentimos(p.brutoCentimos)}
+                  {/* Lo que no se puede registrar no se llama comisión: es plata que falta. */}
+                  {p.comisionCentimos >= 0 ? (p.registrable ? ` y la comisión es ${solesDeCentimos(p.comisionCentimos)}` : ` y faltan ${solesDeCentimos(p.comisionCentimos)}`) : ""}.
                 </p>
               )}
               {p.motivo && <p className="text-sm text-tinta">{p.motivo}</p>}
