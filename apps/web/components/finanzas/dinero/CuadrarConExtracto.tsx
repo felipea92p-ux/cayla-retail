@@ -25,6 +25,7 @@ import { leerLotePendiente, type LotePendiente } from "@/lib/cuentas-dinero-regl
 import { leerExtracto, resumenExtracto, solesDeCentimos, type ExtractoLeido } from "@/lib/extracto-interbank";
 import { cuentaDelArchivo, fraseDeCarga, fuenteDe, huellaDeArchivo, leerResultadoCarga, paraCargar, type ResultadoCarga } from "@/lib/banco-lineas";
 import { emparejarIzipay, emparejarVendemas, leerPagoMaquina, type DepositoRegistrado, type PagoMaquina, type PropuestaIzipay, type PropuestaLote } from "@/lib/emparejar-maquinas";
+import { leerPagosPorDepositar } from "@/lib/pagos-de-maquina";
 
 /** Una máquina que deposita en este banco: su puente («Por depositar …») y su nombre. */
 export type MaquinaDelBanco = { cuentaId: string; nombre: string };
@@ -409,13 +410,13 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
   const desde = extracto.desde ? new Date(Date.parse(`${extracto.desde}T12:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10) : null;
   const cargar = useCallback(async () => {
     if (!desde || !extracto.hasta) return;
-    const { data, error } = await createClient().rpc("fn_pos_pagos_por_depositar" as never, { p_cuenta_id: maquina.cuentaId, p_desde: desde, p_hasta: extracto.hasta } as never);
+    const { data, error } = await leerPagosPorDepositar(createClient(), maquina.cuentaId, desde, extracto.hasta);
     if (error) {
       setFalla(traducirError(error, "leer los pagos de la máquina"));
       return;
     }
     setFalla(null);
-    setPagos(((data ?? []) as Record<string, unknown>[]).map(leerPagoMaquina));
+    setPagos((data ?? []).map(leerPagoMaquina));
   }, [maquina.cuentaId, desde, extracto.hasta]);
 
   useEffect(() => {

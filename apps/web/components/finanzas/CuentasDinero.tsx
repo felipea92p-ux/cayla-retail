@@ -83,6 +83,7 @@ import { Vacio } from "@/components/ui/Vacio";
 import { ArrowLeftRight, Landmark } from "lucide-react";
 import { BotonVerMas, FilasDeMas } from "@/components/ui/VerMas";
 import { leerPagoMaquina, type PagoMaquina } from "@/lib/emparejar-maquinas";
+import { leerPagosPorDepositar } from "@/lib/pagos-de-maquina";
 import { solesDeCentimos } from "@/lib/extracto-interbank";
 import {
   alternarDia,
@@ -811,11 +812,9 @@ function RegistrarMovimientoModal({
         setLeido({ maquinaId, lotes: lista, eleccion: eleccionPorDefecto(armarDias(lista, null), b.fecha, desdeDeLaMaquina), falla: !!error });
       });
     // Hasta dos meses atrás (lo que la base acepta en una lectura y en el registro por pagos); lo más viejo se deposita por día.
-    void createClient()
-      .rpc("fn_pos_pagos_por_depositar" as never, { p_cuenta_id: maquinaId, p_desde: desdeDePagos(hoy), p_hasta: hoy } as never)
-      .then(({ data, error }) => {
-        if (vivo) setPagosLeidos({ maquinaId, pagos: error ? null : ((data ?? []) as Record<string, unknown>[]).map(leerPagoMaquina) });
-      });
+    void leerPagosPorDepositar(createClient(), maquinaId, desdeDePagos(hoy), hoy, { soloPorDepositar: true }).then(({ data, error }) => {
+      if (vivo) setPagosLeidos({ maquinaId, pagos: error ? null : (data ?? []).map(leerPagoMaquina) });
+    });
     // El banco al que deposita esta máquina viene puesto; sin banco guardado, se elige (ya no se propone el primero de la lista).
     void createClient()
       .rpc("fn_pos_bancos_de_maquinas" as never)

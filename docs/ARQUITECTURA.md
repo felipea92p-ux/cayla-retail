@@ -2287,7 +2287,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     `components/finanzas/dinero/DeudaDeMaquinas.tsx`). En el banco al que depositan las máquinas, «Subir extracto»
     (`components/finanzas/dinero/CuadrarConExtracto.tsx`) lee el .txt (`lib/extracto-interbank.ts`), empareja
     (`lib/emparejar-maquinas.ts`: Vendemás por lote con `registrar_abono_pos`; Izipay pago por pago con `fn_pos_pagos_por_depositar` y
-    `registrar_abono_pos_pagos`, tabla `pos_abonos_pagos`, migración `20261108023000`).
+    `registrar_abono_pos_pagos`, tabla `pos_abonos_pagos`, migración `20261108023000`). Esa lista de pagos se lee COMPLETA, por páginas
+    (`lib/pagos-de-maquina.ts`), aquí y en la hoja «Registrar movimiento»: PostgREST corta en 1.000 filas sin avisar.
   - **«El banco manda», actividad 1 (ADR-0637, 2026-11-09; migración `20261109232000`, todavía no en producción):** el extracto de ese banco se
     GUARDA, línea por línea y tal como lo dijo el banco. En la hoja de «Subir extracto», «Guardar este extracto»
     (`CuadrarConExtracto.tsx` → `lib/banco-lineas.ts`: `paraCargar`, `fuenteDe`, `huellaDeArchivo`, `cuentaDelArchivo`) llama a
