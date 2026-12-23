@@ -688,6 +688,29 @@ export const ENCABEZADO_SE_LA_LLEVA = "x-se-la-lleva";
 export function conQuienSeLaLleva<C extends { setHeader(nombre: string, valor: string): C }>(consulta: C, personaId: string | null | undefined): C {
   return personaId ? consulta.setHeader(ENCABEZADO_SE_LA_LLEVA, personaId) : consulta;
 }
+/**
+ * Lo cobrado que la persona vio al registrar un depósito por días. La base suma al guardar: si ya es otra cosa, no guarda (hint
+ * `cobrado_cambio`), en vez de subir la comisión sin que nadie la vea.
+ */
+export const ENCABEZADO_COBRADO_VISTO = "x-cobrado-visto";
+export function conCobradoVisto<C extends { setHeader(nombre: string, valor: string): C }>(consulta: C, visto: number): C {
+  return consulta.setHeader(ENCABEZADO_COBRADO_VISTO, visto.toFixed(2));
+}
+
+/**
+ * La base no guardó porque esto ya no es lo que la persona vio o mandó. `mensaje` nulo: vale el de la base. `releer`: hay que volver a
+ * leer los cobros de la máquina. Sin nada de esto (`null`), es un error como cualquier otro.
+ */
+export function trasNoGuardar(hint: string | null | undefined): { mensaje: string | null; releer: boolean } | null {
+  if (hint === "cobrado_cambio") return { mensaje: null, releer: true };
+  if (hint === "deposito_deshecho") return { mensaje: null, releer: false };
+  // La hoja manda el mismo envío hasta que se cierra: si la base lo conoce con otro contenido, el primero sí se guardó.
+  if (hint === "token_reusado") {
+    return { mensaje: "Tu envío anterior sí se guardó y esto es distinto. Cierra la hoja y revísalo en los movimientos antes de registrar otro.", releer: false };
+  }
+  return null;
+}
+
 /** Quienes pueden llevarse la plata, con los líderes primero y por nombre (lo que devuelve `fn_colaboradores`). */
 export function opcionesSeLaLleva(filas: readonly { persona_id?: unknown; nombre?: unknown; rol?: unknown }[]): { valor: string; texto: string }[] {
   const vistas = new Set<string>();
