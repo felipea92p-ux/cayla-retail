@@ -26,6 +26,8 @@
  *      cierre final; se corrige mientras siga en el almacén; sin proveedor sale a nombre de «Por confirmar»; lo demás sigue por repartir.
  *   B  LA PRENDA SIGUE EN SU LÍNEA (ADR-0749): le cambian la marca o la categoría con el envío abierto y se sigue guardando, llevando y
  *      cerrando; a una línea donde no estaba (o de la que una corrección la sacó) no entra.
+ *   Y  EL PROVEEDOR SE PONE SOLO (ADR-0752): con dos proveedores, el de la última recepción cerrada; el ya elegido en el envío manda; uno desactivado
+ *      no se propone; lo contado antes sale en `sugeridos` y se completa al cerrar.
  *   F  LA FORMA: permisos y RLS.
  *
  * USO
@@ -100,6 +102,8 @@ const MIGRACIONES = SIN_MIGRACION
       "20261207234000_dos_costos_al_deshacer_una_entrada.sql",
       // Lo que ya está en una línea se queda en ella aunque le cambien la marca o la categoría (casos B, ADR-0749).
       "20261217004000_prenda_sigue_en_su_linea_de_recibir.sql",
+      // Con dos proveedores, el que trajo la marca la última vez (casos Y, ADR-0752).
+      "20261222195000_proveedor_sugerido_y_sin_marca_por_confirmar.sql",
     ]
       .map((f) =>
         readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")
@@ -184,6 +188,8 @@ ${atrapa("abre", "p_id uuid, p_version integer", "retail.abrir_despacho(p_id, p_
 ${atrapa("costos_hoy", "p_vars uuid[]", "retail.fn_costos_de_hoy(p_vars)")}
 ${atrapa("parecidas", "p_cat uuid, p_q text", "retail.fn_parecidas_para_recibir(p_cat, p_q)")}
 ${atrapa("corrige", "p_d uuid, p_prov uuid, p_motivo text", "retail.corregir_proveedor_envio(p_d, p_prov, p_motivo)")}
+${atrapa("corrige_marca", "p_d uuid, p_marca uuid, p_prov uuid, p_motivo text", "retail.corregir_proveedor_de_marca(p_d, p_marca, p_prov, p_motivo)")}
+${atrapa("por_confirmar", "", "retail.fn_llegadas_por_confirmar()")}
 ${atrapa("cambia_cat", "p_d uuid, p_pend uuid, p_cat uuid", "retail.cambiar_categoria_de_pendiente(p_d, p_pend, p_cat)")}
 ${atrapa("cambia_linea", "p_d uuid, p_pend uuid, p_cat uuid, p_marca uuid", "retail.cambiar_linea_de_pendiente(p_d, p_pend, p_cat, p_marca)")}
 ${atrapa("quitables", "p_d uuid", "retail.fn_combinaciones_quitables(p_d)")}
@@ -779,18 +785,16 @@ caso(
     "abrió ENV: llegó sin aviso (cada marca con su proveedor)",
 );
 caso(
-  "S5 un envío sin aviso de dos proveedores: la marca dice de quién es, otro se puede elegir, lo sin marca se pone antes de cerrar y cada uno entra con su lote",
+  "S5 un envío sin aviso de dos proveedores: la marca dice de quién es, otro se puede elegir, lo sin marca se puede poner antes de cerrar y cada uno entra con su lote",
   `${MICAELA_RECIBE}
    ${SIN_AVISO("d", { prov: "null::uuid" })}
    -- Miramhe-like: la marca de la prueba tiene un solo proveedor (:prov), así que lo suyo es de él sin decirlo.
    select pg_temp.e(pg_temp.guarda(:'d', null, 3, ${SEP([["prod_p", 3, [V("pv_s", 3)]]])}, null::int, null::int, null::uuid, :'cat', :'marca')) as por_marca \\gset
    -- Otro modelo de la misma marca, que llegó de otro proveedor: se puede elegir.
    select pg_temp.e(pg_temp.guarda(:'d', null, 1, ${VACIO}, null::int, null::int, :'prov2', :'cat2', :'marca')) as elegido \\gset
-   -- Lo sin marca no se puede saber.
+   -- Lo sin marca no se puede saber (y no frena el cierre: Y4); si alguien lo sabe, se pone aquí.
    select pg_temp.e(pg_temp.guarda(:'d', null, 2, ${VACIO}, null::int, null::int, null::uuid, :'cat2', null::uuid)) as sin_marca \\gset
    select pg_temp.conteos(:'d') as c \\gset
-   ${VERS("d", [], [1, 2, 3])}
-   select pg_temp.e(${CIERRA("d", [DEC(1), DEC(2), DEC(3)])}) as falta \\gset
    select pg_temp.h(pg_temp.pone_marca(:'d', null, gen_random_uuid())) as inactivo \\gset
    select pg_temp.e(pg_temp.pone_marca(:'d', null, :'prov2')) as pone \\gset
    ${VERS("d", [], [1, 2, 3])}
@@ -799,13 +803,13 @@ caso(
    reset role;
    select concat_ws(' / ', :'por_marca', :'elegido', :'sin_marca',
      concat_ws(':', :'c'::jsonb ->> 'proveedor_por_confirmar', jsonb_array_length(:'c'::jsonb -> 'proveedores')),
-     regexp_replace(:'falta', '^.*Falta de quién llegó ([^:]*):.*$', '\\1'), :'inactivo', :'pone', :'cierra', :'cerrado',
+     :'inactivo', :'pone', :'cierra', :'cerrado',
      (select string_agg(case k.proveedor_id when :'prov'::uuid then 'uno' when :'prov2'::uuid then 'dos' else 'nadie' end, ',' order by k.extra_posicion)
         from retail.despacho_conteos k where k.despacho_id = :'d'),
      (select count(*) from retail.lotes l where l.despacho_id = :'d' and l.proveedor_id = :'prov'),
      (select s.proveedor_id is null from retail.despachos_sin_aviso s where s.despacho_id = :'d'),
      (select count(*) from retail.actividad a where a.registro_id = :'d'::text and a.accion = 'despacho_sin_aviso_proveedor_de_marca'));`,
-  "OK / OK / OK / true:2 / lo sin marca / recepcion_proveedor / OK / OK / envio_no_abierto / uno,dos,dos / 1 / t / 1",
+  "OK / OK / OK / true:2 / recepcion_proveedor / OK / OK / envio_no_abierto / uno,dos,dos / 1 / t / 1",
 );
 caso(
   "P2 poner el proveedor: no a un envío de Compras, sin responsable, uno inactivo ni sin Recibir; nada queda puesto",
@@ -1366,6 +1370,111 @@ caso(
    reset role;
    select concat_ws(' / ', :'otra', :'nueva');`,
   "conteo_prenda_ajena / conteo_prenda_ajena",
+);
+
+// Y. EL PROVEEDOR SE PONE SOLO (ADR-0752) ----------------------------------------------------------------------------------
+// La marca de la prueba con DOS proveedores activos, y quién es cada uno: uno (:prov), dos (:prov2) o nadie.
+const DOS_PROVEEDORES = `reset role;
+   insert into retail.marca_proveedores (marca_id, proveedor_id) values (:'marca', :'prov2') on conflict do nothing;
+   ${como(MICAELA)}${EN_TIENDA}`;
+const QUIEN = (expr) => `(case ${expr} when :'prov'::uuid then 'uno' when :'prov2'::uuid then 'dos' else 'nadie' end)`;
+const DE_LAS_LINEAS = (d) => `(select string_agg(${QUIEN("k.proveedor_id")}, ',' order by k.extra_posicion) from retail.despacho_conteos k where k.despacho_id = :'${d}')`;
+const SUGERIDO = (d) => `coalesce((select string_agg(${QUIEN("(x -> 'proveedor' ->> 'id')::uuid")}, ',') from jsonb_array_elements(pg_temp.conteos(:'${d}') -> 'sugeridos') x), 'nada')`;
+// Un envío de la marca, contado sin decir de quién, y cerrado a nombre de :prov2.
+const RECIBIDA_DE_DOS = (d) => `${SIN_AVISO(d, { prov: "null::uuid" })}
+   select pg_temp.guarda(:'${d}', null, 2, ${VACIO}, null::int, null::int, :'prov2', :'cat', :'marca') \\g /dev/null
+   ${VERS(d, [], [1])}
+   select pg_temp.e(${CIERRA(d, [DEC(1)])}) as cierra_${d} \\gset`;
+caso(
+  "Y1 con dos proveedores: sin historia no se adivina; después, la línea nace con el que la trajo la última vez; desactivado, con el que queda",
+  `${MICAELA_RECIBE}${DOS_PROVEEDORES}
+   ${SIN_AVISO("a", { prov: "null::uuid" })}
+   select ${EXTRA("a", "cat", 1)} \\g /dev/null
+   ${RECIBIDA_DE_DOS("b")}
+   ${SIN_AVISO("c", { prov: "null::uuid" })}
+   select ${EXTRA("c", "cat", 1)} \\g /dev/null
+   reset role;
+   update retail.proveedores set activo = false where id = :'prov2';
+   ${como(MICAELA)}${EN_TIENDA}
+   ${SIN_AVISO("e", { prov: "null::uuid" })}
+   select ${EXTRA("e", "cat", 1)} \\g /dev/null
+   reset role;
+   select concat_ws(' / ', :'cierra_b', ${DE_LAS_LINEAS("a")}, ${DE_LAS_LINEAS("c")}, ${DE_LAS_LINEAS("e")});`,
+  "OK / nadie / dos / uno",
+);
+caso(
+  "Y2 lo contado antes de saberlo sale en «sugeridos», solo mirar no guarda nada, y poniéndolo se cierra; cerrado ya no sugiere",
+  `${MICAELA_RECIBE}${DOS_PROVEEDORES}
+   ${SIN_AVISO("a", { prov: "null::uuid" })}
+   select ${EXTRA("a", "cat", 3)} \\g /dev/null
+   select ${SUGERIDO("a")} as antes \\gset
+   ${RECIBIDA_DE_DOS("b")}
+   select ${SUGERIDO("a")} as despues \\gset
+   ${VERS("a", [], [1])}
+   select pg_temp.h(${CIERRA("a", [DEC(1)])}) as sin_poner \\gset
+   reset role;
+   select ${DE_LAS_LINEAS("a")} as sigue \\gset
+   ${como(MICAELA)}${EN_TIENDA}
+   select pg_temp.e(pg_temp.pone_marca(:'a', :'marca', :'prov2')) as pone \\gset
+   select pg_temp.e(${CIERRA("a", [DEC(1)])}) as cierra \\gset
+   select ${SUGERIDO("a")} as cerrado \\gset
+   select concat_ws(' / ', :'antes', :'despues', :'sin_poner', :'sigue', :'pone', :'cierra', :'cerrado');`,
+  "nada / dos / envio_sin_proveedor / nadie / OK / OK / nada",
+);
+caso(
+  "Y3 lo que se eligió en este envío para la marca manda sobre la última vez; lo sin marca no se sugiere",
+  `${MICAELA_RECIBE}${DOS_PROVEEDORES}
+   ${RECIBIDA_DE_DOS("b")}
+   ${SIN_AVISO("c", { prov: "null::uuid" })}
+   select ${EXTRA("c", "cat", 1)} \\g /dev/null
+   select pg_temp.e(pg_temp.pone_marca(:'c', :'marca', :'prov')) as cambia \\gset
+   select ${EXTRA("c", "cat2", 1)} \\g /dev/null
+   select pg_temp.guarda(:'c', null, 1, ${VACIO}, null::int, null::int, null::uuid, :'cat2', null::uuid) \\g /dev/null
+   select ${SUGERIDO("c")} as sugiere \\gset
+   reset role;
+   select concat_ws(' / ', :'cambia', ${DE_LAS_LINEAS("c")}, :'sugiere',
+     has_function_privilege('authenticated', 'retail.fn_proveedor_sugerido_de_marca(uuid)', 'execute'),
+     has_function_privilege('authenticated', 'retail.fn_proveedor_sugerido_en_envio(uuid,uuid)', 'execute'));`,
+  "OK / uno,uno,nadie / nada / f / f",
+);
+caso(
+  "Y4 lo sin marca no frena: se cierra, entra «Por confirmar» (también lo que se detalla después), Compras lo ve y lo completa sin mover el stock; una marca sin proveedor sí frena",
+  `reset role;
+   insert into retail.productos (categoria_id, referencia) values (:'cat2', 'Gorro Sin Marca Por Confirmar') returning id as prod_sm \\gset
+   insert into retail.variantes (producto_id, talla_id, color_codigo, precio, costo) values (:'prod_sm', :'t_s', :'c1', 29.90, 10)
+     returning id as sm_s \\gset
+   select id as pc from retail.proveedores where por_confirmar \\gset
+   ${MICAELA_RECIBE}${DOS_PROVEEDORES}
+   ${SIN_AVISO("d", { prov: "null::uuid" })}
+   -- 3 sin marca, una sin repartir: esa se detalla después del cierre.
+   select pg_temp.e(pg_temp.guarda(:'d', null, 3, ${SEP([["prod_sm", 2, [V("sm_s", 2)]]])}, null::int, null::int, null::uuid, :'cat2', null::uuid)) as guarda \\gset
+   select ${EXTRA("d", "cat", 1)} \\g /dev/null
+   ${VERS("d", [], [1, 2])}
+   select pg_temp.e(${CIERRA("d", [DEC(1), DEC(2)])}) as frena \\gset
+   select pg_temp.e(pg_temp.pone_marca(:'d', :'marca', :'prov')) as pone \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1), DEC(2)])}) as cierra \\gset
+   select pg_temp.conteos(:'d') ->> 'proveedor_por_confirmar' as por_confirmar \\gset
+   reset role;
+   select ${DE_LAS_LINEAS("d")} as lineas \\gset
+   ${como(MICAELA)}${EN_TIENDA}
+   select pg_temp.e(${RESUELVE("d", 1, null, SEP([["prod_sm", 1, [V("sm_s", 1)]]]))}) as resuelve \\gset
+   select pg_temp.h(pg_temp.corrige_marca(:'d', null, :'prov2', 'Compras lo confirmó')) as micaela \\gset
+   select pg_temp.h(pg_temp.por_confirmar()) as micaela_lee \\gset
+   reset role;
+   select ${STOCK_TRU("sm_s")} as stock_antes \\gset
+   select (select coalesce(sum(m.cantidad), 0) from retail.movimientos m join retail.lotes l on l.id = m.lote_id where l.despacho_id = :'d' and l.proveedor_id = :'pc') as en_pc \\gset
+   ${como(SANDRA)}${SIN_ENCABEZADOS}
+   select (select string_agg(concat_ws(':', x ->> 'prendas', x ->> 'marca' is null, x -> 'categorias' ->> 0, x -> 'modelos' ->> 0, x ->> 'sede'), ',') from jsonb_array_elements(pg_temp.por_confirmar()) x where x ->> 'despacho_id' = :'d') as lista \\gset
+   select pg_temp.e(pg_temp.corrige_marca(:'d', null, :'prov2', 'Compras lo confirmó')) as compras \\gset
+   select coalesce((select string_agg(concat_ws(':', x ->> 'prendas', x ->> 'marca' is null, x -> 'categorias' ->> 0, x -> 'modelos' ->> 0, x ->> 'sede'), ',') from jsonb_array_elements(pg_temp.por_confirmar()) x where x ->> 'despacho_id' = :'d'), 'nada') as lista_despues \\gset
+   select pg_temp.conteos(:'d') ->> 'proveedor_por_confirmar' as ya \\gset
+   reset role;
+   select concat_ws(' / ', :'guarda', regexp_replace(:'frena', '^.*Falta de quién llegó ([^:]*):.*$', '\\1') = (select nombre from retail.marcas where id = :'marca'),
+     :'pone', :'cierra', :'por_confirmar', :'lineas', :'resuelve', :'micaela', :'micaela_lee', :'lista', :'stock_antes', :'en_pc', :'compras', :'lista_despues', :'ya', ${STOCK_TRU("sm_s")},
+     (select coalesce(sum(m.cantidad), 0) from retail.movimientos m join retail.lotes l on l.id = m.lote_id where l.despacho_id = :'d' and l.proveedor_id = :'prov2'),
+     (select count(*) from retail.despacho_recibidos r where r.despacho_id = :'d' and r.proveedor_id = :'pc'),
+     (select tgenabled from pg_trigger where tgrelid = 'retail.movimientos'::regclass and tgname = 'movimientos_inmutables'));`,
+  "OK / t / OK / OK / true / nadie,uno / OK / sin_dinero_de_compras / sin_dinero_de_compras / 3:t:Gorros Conteo:Gorro sin Marca por Confirmar:Tienda Trujillo / 3 / 3 / OK / nada / false / 3 / 3 / 0 / A",
 );
 
 caso(

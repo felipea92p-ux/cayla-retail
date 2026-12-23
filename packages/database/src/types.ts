@@ -388,6 +388,48 @@ export type Database = {
           },
         ]
       }
+      cambio_pagos: {
+        Row: {
+          cambio_id: string
+          created_at: string
+          cuenta_dinero_id: string | null
+          id: string
+          metodo: string
+          monto: number
+        }
+        Insert: {
+          cambio_id: string
+          created_at?: string
+          cuenta_dinero_id?: string | null
+          id?: string
+          metodo: string
+          monto: number
+        }
+        Update: {
+          cambio_id?: string
+          created_at?: string
+          cuenta_dinero_id?: string | null
+          id?: string
+          metodo?: string
+          monto?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cambio_pagos_cambio_id_fkey"
+            columns: ["cambio_id"]
+            isOneToOne: false
+            referencedRelation: "cambios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cambio_pagos_cuenta_dinero_id_fkey"
+            columns: ["cuenta_dinero_id"]
+            isOneToOne: false
+            referencedRelation: "cuentas_dinero"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cambio_salidas: {
         Row: {
           cambio_id: string
@@ -9267,7 +9309,19 @@ export type Database = {
         Returns: Json
       }
       fn_emitir_notas_de_cambios_pendientes: { Args: never; Returns: number }
+      fn_cambio_acepta_varios_medios: { Args: never; Returns: boolean }
       fn_cambio_emite_comprobantes: { Args: never; Returns: boolean }
+      registrar_cambio_con_pagos: {
+        Args: {
+          p_cambios: Json
+          p_cliente?: Json
+          p_motivo?: string
+          p_pagos: Json
+          p_token?: string
+          p_ubicacion_id: string
+        }
+        Returns: string
+      }
       registrar_cambio: {
         Args: {
           p_cantidad?: number

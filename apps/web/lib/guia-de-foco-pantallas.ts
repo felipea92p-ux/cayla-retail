@@ -594,6 +594,8 @@ export const MODALES: Record<string, PantallaGuia> = {
   // ADR-0362 (actividad 5): «Anular orden». Falta lo que la base rechazaría: el motivo y, desde una terminal, quién la anula.
   // «Cerrar su ronda» (ADR-0704): sin campos con la cuenta de una persona; desde una terminal, quién la cierra, con su guía.
   "components/compras/CerrarRonda.tsx": { estado: "aplicada", evidencia: ["components/compras/CerrarRonda.tsx"] },
+  // ADR-0752: decir de quién llegó lo que se cerró sin saberlo. Pide al menos una y quién lo dice.
+  "components/compras/LlegadasPorConfirmar.tsx": { estado: "aplicada", evidencia: ["components/compras/LlegadasPorConfirmar.tsx"] },
   "components/fondos/AccionesFondos.tsx": { estado: "aplicada", evidencia: ["components/fondos/AccionesFondos.tsx"] },
   // Compras simple (ADR-0480, actividad 2): «Me dieron plata» (cómo le llegó, cuánto; la foto del voucher, opcional) y «Confirmar la plata»
   // (cuánto llegó y, salvo «ya tenía», de qué cuenta salió; desde una terminal, quién confirma).

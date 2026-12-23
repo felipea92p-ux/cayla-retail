@@ -64,26 +64,76 @@ export function FichasMedio<M extends MetodoPagoVenta>({
             onKeyDown={(e) => alTeclado(e, i)}
             className={`metodo-${o.clave} hoja-cobro-medio es-acostada ${elegida ? "es-elegido" : ""}`}
           >
-            {elegida && (
-              <span className="hoja-cobro-marca">
-                <Check /* unificar-fijo: la marca sobre un punto lleno lleva trazo 3, como la casilla (ronda 15) */ className="h-3 w-3" strokeWidth={3} aria-hidden />
-              </span>
-            )}
-            <span className="hoja-cobro-acostada">
-              <span className="hoja-cobro-icono">{iconoMetodo(o.clave, "h-full w-full")}</span>
-              <span className="hoja-cobro-nombre label-cayla font-bold leading-none">
-                {o.corta ? (
-                  // El corto sale en el celular y también en una ficha angosta en cualquier pantalla (la ficha es su propio contenedor, como
-                  // en la hoja de cobro): mirando solo el ancho de la pantalla, una ficha angosta en un computador recortaba «TRANSFERENCIA».
-                  <>
-                    <span className="hoja-cobro-nombre-largo max-sm:hidden">{o.etiqueta}</span>
-                    <span className="hoja-cobro-nombre-corto max-sm:inline">{o.corta}</span>
-                  </>
-                ) : (
-                  o.etiqueta
-                )}
-              </span>
-            </span>
+            <DentroDeLaFicha ficha={o} elegida={elegida} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Lo que lleva cada ficha: la marca si está elegida, el ícono del medio y su nombre (el corto donde el largo no cabe). */
+function DentroDeLaFicha<M extends MetodoPagoVenta>({ ficha: o, elegida }: { ficha: { clave: M; etiqueta: string; corta?: string }; elegida: boolean }) {
+  return (
+    <>
+      {elegida && (
+        <span className="hoja-cobro-marca">
+          <Check /* unificar-fijo: la marca sobre un punto lleno lleva trazo 3, como la casilla (ronda 15) */ className="h-3 w-3" strokeWidth={3} aria-hidden />
+        </span>
+      )}
+      <span className="hoja-cobro-acostada">
+        <span className="hoja-cobro-icono">{iconoMetodo(o.clave, "h-full w-full")}</span>
+        <span className="hoja-cobro-nombre label-cayla font-bold leading-none">
+          {o.corta ? (
+            // El corto sale en el celular y también en una ficha angosta en cualquier pantalla (la ficha es su propio contenedor, como
+            // en la hoja de cobro): mirando solo el ancho de la pantalla, una ficha angosta en un computador recortaba «TRANSFERENCIA».
+            <>
+              <span className="hoja-cobro-nombre-largo max-sm:hidden">{o.etiqueta}</span>
+              <span className="hoja-cobro-nombre-corto max-sm:inline">{o.corta}</span>
+            </>
+          ) : (
+            o.etiqueta
+          )}
+        </span>
+      </span>
+    </>
+  );
+}
+
+/**
+ * Las mismas fichas cuando se puede elegir MÁS de una: la cuenta se parte entre dos medios, como en la hoja de cobro de Vender (Cambios, ADR-0753).
+ * Tocar una la suma; tocarla otra vez la quita. Cada ficha es un botón que dice si está puesta (`aria-pressed`) y todas entran con Tab: aquí las
+ * flechas no eligen, porque elegir una no suelta la otra.
+ */
+export function FichasMedioVarias<M extends MetodoPagoVenta>({
+  opciones,
+  elegidas,
+  onTocar,
+  etiqueta,
+  className = "grid grid-cols-3 gap-2",
+  deshabilitado = false,
+}: {
+  opciones: readonly { clave: M; etiqueta: string; corta?: string }[];
+  elegidas: readonly M[];
+  onTocar: (m: M) => void;
+  etiqueta: string;
+  className?: string;
+  deshabilitado?: boolean;
+}) {
+  return (
+    <div role="group" aria-label={etiqueta} className={className}>
+      {opciones.map((o) => {
+        const elegida = elegidas.includes(o.clave);
+        return (
+          <button
+            key={o.clave}
+            type="button"
+            aria-pressed={elegida}
+            disabled={deshabilitado}
+            onClick={() => onTocar(o.clave)}
+            className={`metodo-${o.clave} hoja-cobro-medio es-acostada ${elegida ? "es-elegido" : ""}`}
+          >
+            <DentroDeLaFicha ficha={o} elegida={elegida} />
           </button>
         );
       })}
