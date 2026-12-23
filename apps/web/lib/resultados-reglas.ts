@@ -454,8 +454,9 @@ export type LineaDiario = {
   glosa: string;
 };
 
-/** El orden con que se pagina `fn_diario` (`rpc-por-paginas.ts`): un mes de ventas pasa de 5.000 líneas y PostgREST corta en 1.000. Entran todas las
- *  columnas que distinguen una línea de otra: sin un orden único, dos páginas pueden repetir una línea o saltarse otra y la suma sale distinta. */
+/** El orden de las líneas del libro diario: el de `fn_diario_entero` (ADR-0761), que lo trae entero en una lectura, y el de sus páginas mientras la base
+ *  no tenga esa puerta (`diario-entero.ts`). Entran todas las columnas que distinguen una línea de otra: sin un orden único, dos páginas pueden repetir
+ *  una línea o saltarse otra y la suma sale distinta. Si cambia aquí, cambia en la función. */
 export const ORDEN_DIARIO = ["fecha", "asiento", "cuenta", "debe", "haber", "origen_id", "regla", "ubicacion_id", "glosa"] as const;
 
 export function leerLineaDiario(r: Fila): LineaDiario {
