@@ -224,8 +224,9 @@ select 'validados|' || count(*) filter (where convalidated) || '/' || count(*) f
 select 'disparadores|' || count(*) from pg_trigger where tgname like '%_efectivo_en_cuenta';
 select 'fecha|' || (length(d) - length(replace(d, 'gasto_antes_del_inicio', ''))) / length('gasto_antes_del_inicio')
   from (select pg_get_functiondef('retail.registrar_gasto(uuid, text, text, date, numeric, jsonb, text, uuid, uuid, text, uuid, uuid, uuid)'::regprocedure) d) x;
-select 'huellas|' || sum((length(d) - length(replace(d, 'fn_intento_con_huella(', ''))) / length('fn_intento_con_huella('))
-  from (select pg_get_functiondef(oid) d from pg_proc where pronamespace = 'retail'::regnamespace
+-- La huella de CADA función, por su nombre: otra con operación propia (la de las cabeceras, 20261223213000) no es una repetida.
+select 'huellas|' || sum((length(d) - length(replace(d, marca, ''))) / length(marca))
+  from (select pg_get_functiondef(oid) d, 'fn_intento_con_huella(''' || proname || ''',' as marca from pg_proc where pronamespace = 'retail'::regnamespace
          and proname in ('registrar_movimiento_dinero', 'registrar_activo', 'cargar_activo_inicial')) x;`);
   esperar("las dos partes se pueden pegar dos veces: 16 candados validados, 7 disparadores, el chequeo de la fecha y las tres huellas una sola vez",
     r.ok && r.salida.includes("validados|16/16") && r.salida.includes("disparadores|7") && r.salida.includes("fecha|2") && r.salida.includes("huellas|3"), r.salida || r.error);
