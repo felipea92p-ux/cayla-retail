@@ -191,13 +191,13 @@ export function gruposDeDinero(
 
 /**
  * Lo que pone cada sede en «Dónde está», para el orillo de la barra común (`{ [ubicacionId | "empresa"]: monto }`, contrato de
- * `telar-barra-comun.md`). Lo en camino se cuenta en «empresa» hasta que tenga sede (D1).
+ * `telar-barra-comun.md`). Lo en camino se cuenta en «empresa» hasta que tenga sede (D1). Lo de las compradoras no suma (ADR-0754).
  */
 export function orilloDeDinero(cuentas: readonly CuentaDinero[]): Record<string, number> {
   const porSede: Record<string, number> = {};
   for (const c of cuentasVisibles(cuentas, null)) {
     const clave = grupoDe(c);
-    if (clave === null) continue;
+    if (clave === null || c.tipo === "fondo") continue;
     const k = clave === GRUPO_CAMINO ? GRUPO_EMPRESA : clave;
     porSede[k] = r2((porSede[k] ?? 0) + (c.saldo ?? 0));
   }
@@ -302,9 +302,18 @@ export function preguntaDeDinero(cara: CaraDinero, sede: string | null): string 
   return sede ? `¿Cuánta plata tiene ${sede} hoy?` : "¿Cuánta plata tienes hoy?";
 }
 
-/** Bajo «¿Cuánta plata tienes?»: dónde está (bancos, en camino, efectivo) y, aparte, lo que se debe en la tarjeta. */
-export function chipsDondeEsta(t: Pick<Tienes, "partes" | "tarjeta" | "ocultas">): ChipRespuesta[] {
+/** ADR-0754: lo que tienen las compradoras no suma en «tienes»; se dice aparte, y si gastaron de más, la deuda también. */
+export function chipsDeCompradoras(t: Pick<Tienes, "compradoras" | "debesCompradoras">): ChipRespuesta[] {
+  const chips: ChipRespuesta[] = [];
+  if (t.compradoras > 0) chips.push({ texto: `Aparte: ${soles(t.compradoras)} con las compradoras`, tono: "neutro" });
+  if (t.debesCompradoras > 0) chips.push({ texto: `Les debes ${soles(t.debesCompradoras)} a las compradoras`, tono: "ambar" });
+  return chips;
+}
+
+/** Bajo «¿Cuánta plata tienes?»: dónde está (bancos, en camino, efectivo) y, aparte, las compradoras y lo que se debe en la tarjeta. */
+export function chipsDondeEsta(t: Pick<Tienes, "partes" | "tarjeta" | "compradoras" | "debesCompradoras" | "ocultas">): ChipRespuesta[] {
   const chips: ChipRespuesta[] = t.partes.map((p) => ({ texto: `${p.titulo.replace(/ \(.*\)$/, "")} ${soles(p.monto)}`, tono: "pizarra" }));
+  chips.push(...chipsDeCompradoras(t));
   if (t.tarjeta > 0) chips.push({ texto: `Debes ${soles(t.tarjeta)} en la tarjeta`, tono: "ambar" });
   if (t.ocultas) chips.push({ texto: "El cajón abierto lo ve quien cierra la caja", tono: "apagado" });
   return chips;

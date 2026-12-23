@@ -73,8 +73,13 @@ export function SaldoLibre({ saldo, onAbrir, otroMes }: Props) {
         <CifraAnimada valor={Math.round(saldo.libre)} formato="soles-redondo" />
       </p>
       <p className="bolsillos-dicho">{saldo.dicho}</p>
-      {(saldo.provisional || saldo.sinPlanilla || otroMes) && (
+      {(saldo.provisional || saldo.sinPlanilla || saldo.compradoras > 0 || otroMes) && (
         <div className="bolsillos-chips">
+          {saldo.compradoras > 0 && (
+            <Chip tono="neutro" versalitas={false} title="Lo que tienen para comprar mercadería. No es parte de lo que tienes: ya salió de tus cuentas.">
+              Aparte: {soles(saldo.compradoras)} con las compradoras
+            </Chip>
+          )}
           {saldo.provisional && (
             <Chip tono="ambar" versalitas={false} title="A la proyección le falta algo (el saldo de arranque, las facturas de proveedor…): Reportes ▸ Flujo dice qué.">
               Provisional

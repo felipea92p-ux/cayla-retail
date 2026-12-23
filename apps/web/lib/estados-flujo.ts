@@ -61,7 +61,10 @@ function notaDelFlujo(real: FlujoReal, ganancia: number | null): string | null {
 export function avisoPorVolver(real: Pick<FlujoReal, "porVolverCompras">, p: Pick<Periodo, "enCurso">): string | null {
   const v = aCentimos(real.porVolverCompras ?? 0);
   if (!(v > 0)) return null;
-  return `${p.enCurso ? "De lo que tienes hoy" : "De lo que tenías al terminar"}, ${solesCentimos(v)} ${p.enCurso ? "lo tienen" : "lo tenían"} las compradoras para comprar: es tuyo, pero va a mercadería, no a pagar cuentas. Lo que ya gastaron salió el día de su papel, aunque Compras todavía no lo complete.`;
+  const dicho = p.enCurso
+    ? `De la plata de hoy, ${solesCentimos(v)} están con las compradoras para comprar: es tuya, pero va a mercadería (en «Tienes en total» va aparte).`
+    : `De la plata con la que terminaste, ${solesCentimos(v)} estaban con las compradoras para comprar: era tuya, pero iba a mercadería.`;
+  return `${dicho} Lo que ya gastaron salió el día de su papel, aunque Compras todavía no lo complete.`;
 }
 
 /** Lo que dice la pantalla arriba: con cuánto terminaste y si es más o menos que al empezar. */
@@ -81,7 +84,7 @@ export function lecturaDelFlujo(real: FlujoReal, ganancia: number | null, p: Per
   }
   const d = final - inicial;
   const cuanto = d === 0 ? "lo mismo" : `${solesCentimos(Math.abs(d))} ${d > 0 ? "más" : "menos"}`;
-  const frase = p.enCurso ? `Hoy tienes ${cuanto} que al empezar ${queSeMira}.` : `Terminaste ${queSeMira} con ${cuanto} que al empezar.`;
+  const frase = p.enCurso ? `Hoy hay ${cuanto} que al empezar ${queSeMira}.` : `Terminaste ${queSeMira} con ${cuanto} que al empezar.`;
   return { valor: final, mal: final < 0, frase, chip: { texto: `Empezaste con ${solesCentimos(inicial)}`, tono: null }, nota: notaDelFlujo(real, ganancia) };
 }
 
@@ -158,7 +161,7 @@ export function partesDelEstadoFlujo({ real, comparadas, etiquetaActual, periodo
       enBarra: 0,
       soloEnElGrafico: true,
       texto: solesCentimos(real.saldoFinal),
-      que: periodo.enCurso ? "La plata que tienes hoy." : `La plata con la que terminaste ${queSeMira}.`,
+      que: periodo.enCurso ? "La plata de CAYLA hoy." : `La plata con la que terminaste ${queSeMira}.`,
       cifra: real.saldoFinal,
       filas: [
         { nombre: "Entró", valor: real.entro },

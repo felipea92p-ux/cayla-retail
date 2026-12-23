@@ -184,27 +184,28 @@ describe("debesPulso", () => {
   });
 });
 
-// ADR-0621: el fondo de compras ya viene sin lo gastado; lo que queda es tuyo, pero no paga cuentas.
-describe("lo por volver de compras", () => {
+// ADR-0754 (antes ADR-0621): lo entregado para comprar ya salió de tus cuentas, así que no suma en «tienes»; se dice aparte.
+describe("lo que tienen las compradoras", () => {
   const FONDO = cuenta({ id: "fondo", nombre: "Fondo · Micaela", tipo: "fondo", cuentaContable: "1413", saldo: 285 });
-  it("«Tienes» lo cuenta, aparte, como «Por volver de compras»", () => {
+  it("no suma en «tienes» ni en sus partes: va aparte, como la tarjeta", () => {
     const sin = tienesPulso(CUENTAS, null);
     const con = tienesPulso([...CUENTAS, FONDO], null);
-    expect(con.total).toBe(sin.total + 285);
-    expect(con.partes.at(-1)).toEqual({ clave: "compras", titulo: "Por volver de compras", monto: 285 });
-    expect(con.frase).toContain("por volver de compras S/");
+    expect(con.total).toBe(sin.total);
+    expect(con.partes).toEqual(sin.partes);
+    expect([con.compradoras, con.debesCompradoras]).toEqual([285, 0]);
+    expect(con.frase).toContain(`Aparte, las compradoras tienen ${soles(285)} para comprar`);
   });
-  it("si una compradora gastó de más, «por volver» no baja de 0 y lo que se le debe va aparte, dentro del total", () => {
+  it("si una compradora gastó de más, se le debe: aparte, sin netear con lo que las otras tienen", () => {
     const debe = cuenta({ id: "fondo2", nombre: "Fondo · Sandra", tipo: "fondo", cuentaContable: "1413", saldo: -40 });
     const t = tienesPulso([...CUENTAS, FONDO, debe], null);
-    expect(t.total).toBe(tienesPulso(CUENTAS, null).total + 285 - 40);
-    expect(t.partes.slice(-2)).toEqual([
-      { clave: "compras", titulo: "Por volver de compras", monto: 285 },
-      { clave: "debes_compras", titulo: "Le debes a las compradoras", monto: -40 },
-    ]);
+    expect(t.total).toBe(tienesPulso(CUENTAS, null).total);
+    expect([t.compradoras, t.debesCompradoras]).toEqual([285, 40]);
+    expect(t.frase).toContain(`Les debes ${soles(40)} a las compradoras`);
   });
-  it("sin fondo no aparece la parte", () => {
-    expect(tienesPulso(CUENTAS, null).partes.some((p) => p.clave === "compras")).toBe(false);
+  it("sin fondo no dice nada de las compradoras", () => {
+    const t = tienesPulso(CUENTAS, null);
+    expect([t.compradoras, t.debesCompradoras]).toEqual([0, 0]);
+    expect(t.frase).not.toContain("compradoras");
   });
   it("«¿Me alcanza?» dice que la proyección ya no lo cuenta, solo si hay algo", () => {
     const a = alcanzaPulso({ ...PROY, porVolverCompras: 285 }, 0);

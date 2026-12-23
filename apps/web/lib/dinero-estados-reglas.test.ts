@@ -13,6 +13,7 @@ import {
   fraseDeEtapas,
   itemsDeAtencion,
   totalesPorEtapa,
+  sumaDelPie,
   FILTROS_ESTADO,
   ordenarEstados,
   paginar,
@@ -71,6 +72,8 @@ describe("etapaDe", () => {
     expect(etapaDe("caja_fuerte")).toBe("deposito");
     expect(etapaDe("por_rendir")).toBe("deposito");
     expect(etapaDe("cajon")).toBe("caja");
+    // ADR-0754: lo entregado a las compradoras no es una etapa de tu plata.
+    expect(etapaDe("fondo")).toBe("compras");
   });
 });
 
@@ -227,6 +230,26 @@ describe("totalesPorEtapa", () => {
     expect(t[2].total).toBe(4756);
     expect(t[3].total).toBe(302);
     expect(totalesPorEtapa([{ etapa: "caja", saldo: null }])[3]).toMatchObject({ total: 0, cuentas: 1 });
+    expect(totalesPorEtapa([{ etapa: "compras", saldo: 285 }]).map((x) => [x.total, x.cuentas])).toEqual([[0, 0], [0, 0], [0, 0], [0, 0]]);
+  });
+});
+
+// ADR-0754: la tabla de la campana mezcla tu plata con la de las compradoras; el pie solo suma la tuya.
+describe("sumaDelPie", () => {
+  it("suma lo tuyo, sin las compradoras, y lo dice", () => {
+    const filas = [
+      { etapa: "banco" as const, saldo: 4009 },
+      { etapa: "caja" as const, saldo: null },
+      { etapa: "compras" as const, saldo: 6650 },
+      { etapa: "compras" as const, saldo: -150 },
+    ];
+    expect(sumaDelPie(filas)).toEqual({ total: 4009, sinCompradoras: true });
+  });
+  it("sin compradoras entre lo que se ve, no dice nada de ellas", () => {
+    expect(sumaDelPie([{ etapa: "banco", saldo: 0.1 }, { etapa: "camino", saldo: 0.2 }])).toEqual({ total: 0.3, sinCompradoras: false });
+  });
+  it("si el filtro solo deja a las compradoras, suma lo que se ve", () => {
+    expect(sumaDelPie([{ etapa: "compras", saldo: -150 }])).toEqual({ total: -150, sinCompradoras: false });
   });
 });
 
