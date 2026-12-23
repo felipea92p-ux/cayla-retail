@@ -1,3 +1,4 @@
+import { Adorno } from "@/components/Fiestas";
 import Link from "next/link";
 import { hrefLista } from "@/lib/catalogo";
 import { hrefLooks } from "@/lib/looks";
@@ -88,6 +89,7 @@ export function Pie({ anio, conCuenta = false, sede = null }: { anio: number; co
     <>
       <div className="t-pie-aire" aria-hidden="true" />
       <footer className="t-pie ay-pie">
+        <Adorno en="pie" />
         <div className="t-ancho">
           <div className="ay-pie-ayuda">
             <h2 className="t-pie-tit">Ayuda</h2>
