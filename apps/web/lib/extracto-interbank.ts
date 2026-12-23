@@ -21,7 +21,7 @@ export type LineaExtracto = {
   /** El saldo después de la línea, en céntimos; nulo si la forma de traerlo no lo dice. */
   saldoCentimos: number | null;
   tipo: TipoLinea;
-  /** Solo en un lote de Izipay: el código de comercio («PAGO IZIPAY 005839943»), que es de una tienda. */
+  /** Solo en un lote de Izipay: el código de comercio («PAGO IZIPAY 0058…»). No siempre es de una sola tienda (ADR-0629). */
   codigoComercio: string | null;
   // Lo que el banco da para reconocer la MISMA línea en otra descarga. Solo lo trae el .txt; en la tabla pegada de la web va todo vacío.
   /** Día en que el banco la procesó, `AAAA-MM-DD`: un sábado se procesa el lunes. Nulo si no viene. */
@@ -346,7 +346,7 @@ export type ResumenExtracto = { tipo: TipoLinea; titulo: string; cuantas: number
 
 const TITULO: Record<TipoLinea, string> = {
   qr_izipay: "QR de Izipay (uno por pago)",
-  lote_izipay: "Tarjeta de Izipay (un lote por tienda y día)",
+  lote_izipay: "Tarjeta de Izipay (abonos en lote)",
   lote_vendemas: "Vendemás (un lote por día)",
   otro: "Lo demás (no viene de una máquina)",
 };
