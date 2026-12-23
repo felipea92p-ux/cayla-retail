@@ -166,6 +166,11 @@ Segundos de base al día, llevado a las visitas de producción (**estimado**; lo
 | Preguntar las huellas | 18 | ~47 |
 | **Total** | **1.084** | **~145** |
 
+**Corrección con lo de producción (2026-12-23, solo lectura).** La cuenta supone 7 cambios del catálogo al día. En los últimos 29 días, los
+tramos de 30 segundos en que alguien tocó el catálogo fueron 21 en el día típico, 61 en uno de cada diez y 80 el que más (el contador sube
+~300 veces al día, pero en ráfagas: guardar una prenda lo sube varias). Con eso, «Después» queda en **~190 segundos en un día típico y ~320 en
+uno de mucha edición**, no en 145. Sigue siendo de 3 a 6 veces menos que hoy.
+
 La ficha no está en la tabla: cada lectura trae además las dos huellas (unos 25 ms más), se pide menos veces y falta saber cuántas son hoy.
 Lo que gana ahí no es la base, es el cliente: deja de ver el stock de la última visita.
 
@@ -207,11 +212,12 @@ La primera versión pasaba sus 88 pruebas de base y las de la tienda. La revisi�
   **Control:** con el código de la primera versión salen 7 de sus 8 casos en rojo. Toda la tienda, en verde: 91 archivos de prueba.
 - **La mezcla de TypeScript contra la base:** `scripts/rendimiento/tienda-niveles-contra-la-base.mjs`, igual valor por valor.
 - **`tienda_catalogo_version` y 17 suites más de la tienda,** en verde contra la base integrada.
+- **Compilada y encendida (al integrar, 2026-12-23):** `next build` contra la copia con volumen; `/sitemap.xml` sale armado por adelantado con
+  sus 753 prendas y 10 looks. Y la frescura, de verdad: al agotarse una prenda en la base, dejó de verse en `/catalogo?sede=trujillo` a los
+  32 segundos, y al volver, en 1; en las dos, `tienda_catalogo` no corrió ni una vez y `tienda_niveles`, una.
 
 ## Qué queda sin verificar
 
-- **En producción, nada.** Falta medir cuánto cuestan las dos huellas con el stock de verdad y cuántas veces al día sube el contador del
-  catálogo (`retail.catalogo_version`), que es lo que más va a mover la huella estable: sube con cualquier edición, también de algo sin
-  publicar. Si son muchas, el siguiente paso es una huella solo de lo publicado.
-- **La compilación y la pantalla:** no se corrió `next build` ni se abrió la tienda. Al integrar, abrir `/sitemap.xml` y ver que trae los looks.
+- **Cuánto cuestan las dos huellas con el stock de verdad:** se mide al pegar la migración. Si el catálogo se edita mucho más que hoy, el
+  siguiente paso es una huella solo de lo publicado (el contador sube también con lo que no se publica).
 - **El ahorro de la consulta de tipos por visita:** solo se comprobó que deja de correr.
