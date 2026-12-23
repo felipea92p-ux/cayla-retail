@@ -14,6 +14,11 @@
    QUÉ NO CAMBIA. La consulta sale igual: mismo `fetch`, mismos argumentos, la misma promesa de vuelta. No se espera nada nuevo ni se
    lee el cuerpo de ninguna respuesta. Si contar falla, la consulta sigue.
 
+   EL TOPE (apagado de fábrica). Una petición que lanza 40 consultas juntas ocupa para ella todas las conexiones de una base de 2
+   núcleos. Con `aLaVez: 8`, de esa petición viajan como mucho 8 a la vez y las demás esperan su turno en fila, en el orden en que se
+   pidieron. Sin tope (`0`, lo de fábrica) no hay fila ni nada distinto de lo de arriba. No está medido que gane: se enciende con una
+   variable de entorno para medirlo (ADR-0767, «El experimento»).
+
    Lógica pura: no importa Next. Lo de Next (a qué petición pertenece cada consulta y cuándo se escribe la línea) vive en
    `consultas-por-peticion-servidor.ts`.
    ==================================================================== */
@@ -64,8 +69,13 @@ export type FotoDeConsultas = {
   identicas: number;
   /** El máximo de consultas en vuelo en el mismo instante. */
   aLaVez: number;
-  /** Milisegundos desde que salió la primera hasta que volvió la última. `null` sin consultas o con alguna todavía en vuelo. */
+  /** Milisegundos desde que se pidió la primera hasta que volvió la última. `null` sin consultas o con alguna todavía pendiente. */
   ms: number | null;
+  /** El tope de consultas a la vez con que corrió esta petición. `0`: sin tope. */
+  tope: number;
+  /** Con tope: cuántas consultas tuvieron que esperar su turno, y cuántos milisegundos esperaron entre todas. */
+  esperaron: number;
+  msEnEspera: number;
 };
 
 export type OpcionesDeMedicion = {
@@ -78,6 +88,8 @@ export type OpcionesDeMedicion = {
   juntaIdenticas?: () => boolean;
   /** Se llama después de anotar cada consulta que viaja, con el total hasta ahí. Lo usa el servidor para programar la línea. */
   alContar?: (total: number) => void;
+  /** Cuántas consultas de esta petición pueden viajar a la vez. `0`, nada o algo que no es un entero positivo: sin tope. */
+  aLaVez?: number;
 };
 
 export type Medicion = {
@@ -97,23 +109,38 @@ function metodoDe(entrada: RequestInfo | URL, init: RequestInit | undefined): st
   return (init?.method ?? deLaEntrada ?? "GET").toUpperCase();
 }
 
+/** Lo que se sabe de una consulta anotada mientras está pendiente. */
+type Anotada = {
+  /** Sale hacia la base (ahora mismo o cuando le toca su turno). */
+  salir(): void;
+  /** Terminó: volvió con respuesta o con error, o se canceló antes de salir. */
+  terminar(): void;
+};
+
 /** Una medición nueva: una por petición del servidor. */
 export function crearMedicion(opciones: OpcionesDeMedicion = {}): Medicion {
   const reloj = opciones.reloj ?? (() => performance.now());
+  const tope = typeof opciones.aLaVez === "number" && Number.isInteger(opciones.aLaVez) && opciones.aLaVez > 0 ? opciones.aLaVez : 0;
   const porNombre = new Map<string, number>();
   const leidas = new Set<string>();
   let total = 0;
   let identicas = 0;
+  let pendientes = 0;
   let enVuelo = 0;
   let aLaVez = 0;
-  let salioLaPrimera: number | null = null;
+  let sePidioLaPrimera: number | null = null;
   let volvioLaUltima = 0;
+  // El tope: los turnos tomados y la fila de las que esperan uno, en el orden en que se pidieron.
+  let turnosTomados = 0;
+  const fila: (() => void)[] = [];
+  let esperaron = 0;
+  let msEnEspera = 0;
 
   /**
-   * Anota una consulta que está por salir. Devuelve qué hacer cuando vuelva, o `null` si no hay nada que anotar: la dirección no es de
-   * la base, o es una lectura idéntica a otra que Next va a responder sin viajar.
+   * Anota una consulta que se acaba de pedir. Devuelve `null` si no hay nada que anotar: la dirección no es de la base, o es una
+   * lectura idéntica a otra que Next va a responder sin viajar.
    */
-  function anotar(entrada: RequestInfo | URL, init: RequestInit | undefined): (() => void) | null {
+  function anotar(entrada: RequestInfo | URL, init: RequestInit | undefined): Anotada | null {
     const url = direccionDe(entrada);
     const metodo = metodoDe(entrada, init);
     const nombre = nombreDeLaConsulta(url, metodo);
@@ -134,36 +161,103 @@ export function crearMedicion(opciones: OpcionesDeMedicion = {}): Medicion {
 
     total += 1;
     porNombre.set(nombre, (porNombre.get(nombre) ?? 0) + 1);
-    enVuelo += 1;
-    if (enVuelo > aLaVez) aLaVez = enVuelo;
-    if (salioLaPrimera === null) salioLaPrimera = reloj();
-    let volvio = false;
-    return () => {
-      if (volvio) return;
-      volvio = true;
-      enVuelo -= 1;
-      volvioLaUltima = reloj();
+    pendientes += 1;
+    if (sePidioLaPrimera === null) sePidioLaPrimera = reloj();
+    let salio = false;
+    let termino = false;
+    return {
+      salir() {
+        salio = true;
+        enVuelo += 1;
+        if (enVuelo > aLaVez) aLaVez = enVuelo;
+      },
+      terminar() {
+        if (termino) return;
+        termino = true;
+        if (salio) enVuelo -= 1;
+        pendientes -= 1;
+        volvioLaUltima = reloj();
+      },
     };
   }
 
-  const fetchContado: typeof fetch = (entrada, init) => {
-    let alVolver: (() => void) | null = null;
+  /** Una consulta dejó su turno: pasa DIRECTO a la primera de la fila (así nadie que llegue después se le adelanta), o queda libre. */
+  function soltarTurno(): void {
+    const siguiente = fila.shift();
+    if (siguiente) siguiente();
+    else turnosTomados -= 1;
+  }
+
+  /** Espera un turno. Si quien pidió la consulta la cancela mientras espera, sale de la fila sin ocupar turno, con el motivo de la señal. */
+  function esperarTurno(senal: AbortSignal | null | undefined): Promise<void> {
+    return new Promise((resolver, rechazar) => {
+      const desde = reloj();
+      const mePusieron = () => {
+        senal?.removeEventListener("abort", meCancelaron);
+        msEnEspera += reloj() - desde;
+        resolver();
+      };
+      const meCancelaron = () => {
+        const puesto = fila.indexOf(mePusieron);
+        if (puesto !== -1) fila.splice(puesto, 1);
+        msEnEspera += reloj() - desde;
+        rechazar(senal?.reason);
+      };
+      esperaron += 1;
+      fila.push(mePusieron);
+      senal?.addEventListener("abort", meCancelaron, { once: true });
+    });
+  }
+
+  /** Lanza la consulta y, cuando vuelve (con respuesta o con error), la da por terminada y deja su turno. Devuelve la promesa del fetch. */
+  function lanzar(anotada: Anotada, pedir: () => Promise<Response>): Promise<Response> {
+    const alVolver = () => {
+      anotada.terminar();
+      if (tope > 0) soltarTurno();
+    };
+    anotada.salir();
+    let respuesta: Promise<Response>;
     try {
-      alVolver = anotar(entrada, init);
-      if (alVolver) opciones.alContar?.(total);
+      respuesta = pedir();
+    } catch (error) {
+      alVolver();
+      throw error;
+    }
+    // El `then` solo mira cuándo llegó (con respuesta o con error): no lee el cuerpo ni cambia la promesa que se devuelve.
+    Promise.resolve(respuesta).then(alVolver, alVolver);
+    return respuesta;
+  }
+
+  const fetchContado: typeof fetch = (entrada, init) => {
+    const pedir = () => (opciones.fetch ?? globalThis.fetch)(entrada, init);
+    let anotada: Anotada | null = null;
+    try {
+      anotada = anotar(entrada, init);
+      if (anotada) opciones.alContar?.(total);
     } catch {
       // Contar nunca rompe una consulta: si algo falla al anotarla, sale igual y solo se pierde de la cuenta.
     }
-    let respuesta: Promise<Response>;
-    try {
-      respuesta = (opciones.fetch ?? globalThis.fetch)(entrada, init);
-    } catch (error) {
-      alVolver?.();
-      throw error;
+    // Lo que no se anota (no es de la base, o Next la responde con otra) no hace fila ni ocupa turno.
+    if (!anotada) return pedir();
+    // Sin tope, o con un turno libre: sale en el acto y se devuelve la misma promesa del fetch.
+    if (tope === 0) return lanzar(anotada, pedir);
+    if (turnosTomados < tope) {
+      turnosTomados += 1;
+      return lanzar(anotada, pedir);
     }
-    // La misma promesa de vuelta. El `then` solo mira cuándo llegó (con respuesta o con error): no lee el cuerpo ni la cambia.
-    if (alVolver) Promise.resolve(respuesta).then(alVolver, alVolver);
-    return respuesta;
+    // Sin turno libre. Si ya venía cancelada no llega a hacer fila: falla como fallaría el fetch, con el motivo de su señal.
+    const sinFila = anotada;
+    if (init?.signal?.aborted) {
+      sinFila.terminar();
+      return Promise.reject(init.signal.reason);
+    }
+    return esperarTurno(init?.signal).then(
+      () => lanzar(sinFila, pedir),
+      (motivo) => {
+        sinFila.terminar();
+        throw motivo;
+      },
+    );
   };
 
   return {
@@ -176,7 +270,10 @@ export function crearMedicion(opciones: OpcionesDeMedicion = {}): Medicion {
         porNombre: Object.fromEntries(ordenado),
         identicas,
         aLaVez,
-        ms: salioLaPrimera === null || enVuelo > 0 ? null : Math.round(volvioLaUltima - salioLaPrimera),
+        ms: sePidioLaPrimera === null || pendientes > 0 ? null : Math.round(volvioLaUltima - sePidioLaPrimera),
+        tope,
+        esperaron,
+        msEnEspera: Math.round(msEnEspera),
       };
     },
   };
@@ -211,6 +308,7 @@ export function lineaDeDesarrollo(ruta: string | null | undefined, foto: FotoDeC
   const partes = [`consultas ${rutaSinDatos(ruta)}: ${foto.total} a la base (${detalle})`];
   if (repetidas.length > 0) partes.push(`repetidas: ${repetidas.join(", ")}`);
   if (foto.identicas > 0) partes.push(`idénticas que no viajaron: ${foto.identicas}`);
+  if (foto.tope > 0) partes.push(`con tope de ${foto.tope} a la vez, ${foto.esperaron} esperaron su turno (${foto.msEnEspera} ms entre todas)`);
   return partes.join("; ");
 }
 
@@ -222,6 +320,11 @@ export type LineaDeConsultas = {
   identicas: number;
   a_la_vez: number;
   ms: number | null;
+  /** Solo con el tope encendido: con cuál corrió, cuántas esperaron su turno y cuánto esperaron entre todas. Así una línea dice sola si
+   *  es de antes o de después de encenderlo. */
+  tope?: number;
+  esperaron?: number;
+  ms_en_espera?: number;
   consultas: Record<string, number>;
 };
 
@@ -233,6 +336,7 @@ export function lineaDeRegistro(ruta: string | null | undefined, foto: FotoDeCon
     identicas: foto.identicas,
     a_la_vez: foto.aLaVez,
     ms: foto.ms,
+    ...(foto.tope > 0 ? { tope: foto.tope, esperaron: foto.esperaron, ms_en_espera: foto.msEnEspera } : {}),
     consultas: { ...foto.porNombre },
   };
 }
@@ -241,8 +345,10 @@ export function lineaDeRegistro(ruta: string | null | undefined, foto: FotoDeCon
 export type EntornoDeConsultas = {
   /** `process.env.NODE_ENV`. */
   entorno?: string;
-  /** `CONSULTAS_AVISO_DESDE`: desde cuántas consultas una petición deja su línea. `0` apaga la cuenta. */
+  /** `CONSULTAS_AVISO_DESDE`: desde cuántas consultas una petición deja su línea. `0`: no deja ninguna. */
   avisoDesde?: string;
+  /** `CONSULTAS_A_LA_VEZ`: cuántas consultas de una petición pueden viajar a la vez. Sin ella o en `0`, sin tope. */
+  aLaVez?: string;
 };
 
 function enteroNoNegativo(texto: string | undefined): number | null {
@@ -253,12 +359,15 @@ function enteroNoNegativo(texto: string | undefined): number | null {
 /**
  * Cómo se cuenta en este entorno. En desarrollo, una línea por petición que consulte algo, escrita para leerse; en producción, una
  * línea de registro solo desde `AVISO_DESDE_EN_PRODUCCION` consultas. `CONSULTAS_AVISO_DESDE` cambia el umbral en los dos (un valor
- * que no es un entero se ignora); en `0` no se cuenta nada y el cliente de Supabase queda como si esto no existiera.
+ * que no es un entero se ignora); en `0` no se escribe ninguna línea.
+ *
+ * `CONSULTAS_A_LA_VEZ` enciende el tope de consultas a la vez por petición. Sin la variable, en `0` o con algo que no es un entero,
+ * no hay tope: es lo de fábrica. Con la línea apagada y sin tope no queda nada que hacer, y el cliente de Supabase se crea como si
+ * esto no existiera (`hayAlgoQueHacer`).
  */
-export function opcionesDelEntorno(e: EntornoDeConsultas): { avisoDesde: number; formato: "desarrollo" | "registro" } {
+export function opcionesDelEntorno(e: EntornoDeConsultas): { avisoDesde: number; formato: "desarrollo" | "registro"; aLaVez: number; hayAlgoQueHacer: boolean } {
   const desarrollo = e.entorno === "development";
-  return {
-    avisoDesde: enteroNoNegativo(e.avisoDesde) ?? (desarrollo ? 1 : AVISO_DESDE_EN_PRODUCCION),
-    formato: desarrollo ? "desarrollo" : "registro",
-  };
+  const avisoDesde = enteroNoNegativo(e.avisoDesde) ?? (desarrollo ? 1 : AVISO_DESDE_EN_PRODUCCION);
+  const aLaVez = enteroNoNegativo(e.aLaVez) ?? 0;
+  return { avisoDesde, formato: desarrollo ? "desarrollo" : "registro", aLaVez, hayAlgoQueHacer: avisoDesde > 0 || aLaVez > 0 };
 }

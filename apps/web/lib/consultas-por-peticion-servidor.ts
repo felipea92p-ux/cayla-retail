@@ -14,6 +14,9 @@
 // LA LÍNEA. Se escribe con `after()` de Next, cuando la respuesta ya salió (como `existencias_tramos`): no le suma nada a la espera de
 // nadie. Se programa recién cuando la cuenta llega al umbral, así que en producción una petición liviana no llama a `after` ni escribe
 // nada. Es una línea del registro del servidor (`console.info`), no un aviso: aquí no se llama a Sentry ni a `capturarError`.
+//
+// EL TOPE. Con `CONSULTAS_A_LA_VEZ` (apagada de fábrica), las consultas de UNA petición viajan de a tantas y las demás esperan en fila.
+// Como la medición es una por petición, la fila también: una petición nunca espera por las consultas de otra.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { headers } from "next/headers";
@@ -21,8 +24,8 @@ import { after } from "next/server";
 import { cache } from "react";
 import { crearMedicion, lineaDeDesarrollo, lineaDeRegistro, opcionesDelEntorno } from "./consultas-por-peticion";
 
-/** El `fetch` que cuenta de cada petición, por su almacén de cookies. `null`: esa petición no se cuenta (apagado). El `WeakMap` lo
- *  suelta solo cuando la petición termina. */
+/** El `fetch` que cuenta de cada petición, por su almacén de cookies. `null`: en esa petición no hay nada que hacer (la línea apagada
+ *  y sin tope). El `WeakMap` lo suelta solo cuando la petición termina. */
 const fetchDeCadaPeticion = new WeakMap<object, typeof fetch | null>();
 
 // Mientras se arma una pantalla, `cache()` devuelve lo mismo cada vez; fuera de eso, algo nuevo. Next junta las lecturas idénticas con
@@ -32,8 +35,9 @@ const sonda = typeof cache === "function" ? cache(() => ({})) : () => ({});
 const nextJuntaIdenticas = () => sonda() === sonda();
 
 /**
- * El `fetch` que cuenta las consultas de la petición dueña de `alcance` (el almacén de cookies que devolvió `await cookies()`): el
- * mismo para todos los clientes de Supabase de esa petición. `undefined` si no hay nada que contar: el cliente se crea como siempre.
+ * El `fetch` que cuenta las consultas de la petición dueña de `alcance` (el almacén de cookies que devolvió `await cookies()`) y, con
+ * el tope encendido, las hace viajar de a tantas: el mismo para todos los clientes de Supabase de esa petición. `undefined` si no hay
+ * nada que hacer: el cliente se crea como siempre.
  */
 export function fetchQueCuenta(alcance: object): typeof fetch | undefined {
   try {
@@ -49,17 +53,23 @@ export function fetchQueCuenta(alcance: object): typeof fetch | undefined {
 }
 
 function crearFetchDeLaPeticion(): typeof fetch | undefined {
-  const { avisoDesde, formato } = opcionesDelEntorno({ entorno: process.env.NODE_ENV, avisoDesde: process.env.CONSULTAS_AVISO_DESDE });
-  if (avisoDesde === 0) return undefined;
+  const { avisoDesde, formato, aLaVez, hayAlgoQueHacer } = opcionesDelEntorno({
+    entorno: process.env.NODE_ENV,
+    avisoDesde: process.env.CONSULTAS_AVISO_DESDE,
+    aLaVez: process.env.CONSULTAS_A_LA_VEZ,
+  });
+  if (!hayAlgoQueHacer) return undefined;
 
   // El contexto de ESTA petición, para volver a él cuando toque programar la línea: la consulta que cruza el umbral puede salir desde
   // dentro de una copia guardada (`unstable_cache`), y ahí Next no deja leer los encabezados.
   const enLaPeticion = AsyncLocalStorage.snapshot();
   let programada = false;
   const medicion = crearMedicion({
+    aLaVez,
     juntaIdenticas: nextJuntaIdenticas,
     alContar(total) {
-      if (programada || total < avisoDesde) return;
+      // Con la línea apagada (`CONSULTAS_AVISO_DESDE=0`) y el tope encendido, se hace fila y no se escribe nada.
+      if (programada || avisoDesde === 0 || total < avisoDesde) return;
       // Un solo intento: si `after` lanza (no hay petición, o el entorno no sabe esperar), esta medición se queda sin línea y nada más.
       programada = true;
       enLaPeticion(() => {

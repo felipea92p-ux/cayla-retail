@@ -70,6 +70,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchDeLaBase);
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("CONSULTAS_AVISO_DESDE", undefined as unknown as string);
+  vi.stubEnv("CONSULTAS_A_LA_VEZ", undefined as unknown as string);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -221,6 +222,78 @@ describe("lecturas idénticas", () => {
     await dosIguales(fetchQueCuenta({}));
     await cerrarLaRespuesta();
     expect(lineas[0]).toMatch(/^consultas \/caja: 2 a la base \(1 a la vez, \d+ ms\); repetidas: colores ×2$/);
+  });
+});
+
+describe("el tope de consultas a la vez: CONSULTAS_A_LA_VEZ", () => {
+  /** Una base que no responde hasta que se le dice: así se ve cuántas consultas le llegaron a la vez. */
+  function baseQueEspera() {
+    const enVuelo: { url: string; responder: () => void }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((entrada: RequestInfo | URL) => new Promise<Response>((ok) => void enVuelo.push({ url: String(entrada), responder: () => ok(new Response("[]", { status: 200 })) }))),
+    );
+    return enVuelo;
+  }
+  const unRato = () => new Promise<void>((r) => setTimeout(r, 0));
+
+  it("sin la variable no hay tope: las cinco consultas de una petición le llegan juntas a la base (lo de siempre)", async () => {
+    const enVuelo = baseQueEspera();
+    const { fetchQueCuenta } = await cargar();
+    const f = fetchQueCuenta({})!;
+    for (let i = 0; i < 5; i++) void f(`${BASE}/tabla_${i}`);
+    expect(enVuelo).toHaveLength(5);
+  });
+
+  it("con CONSULTAS_A_LA_VEZ=2 le llegan de a dos, en orden, y la línea lo dice", async () => {
+    vi.stubEnv("CONSULTAS_A_LA_VEZ", "2");
+    const enVuelo = baseQueEspera();
+    const { fetchQueCuenta } = await cargar();
+    const f = fetchQueCuenta({})!;
+    const pedidas = Array.from({ length: 5 }, (_, i) => f(`${BASE}/tabla_${i}`));
+    expect(enVuelo.map((c) => c.url)).toEqual([`${BASE}/tabla_0`, `${BASE}/tabla_1`]);
+    for (let respondidas = 0; respondidas < 5; respondidas++) {
+      expect(enVuelo.length - respondidas).toBeLessThanOrEqual(2);
+      enVuelo[respondidas].responder();
+      await unRato();
+    }
+    await Promise.all(pedidas);
+    expect(enVuelo.map((c) => c.url)).toEqual(Array.from({ length: 5 }, (_, i) => `${BASE}/tabla_${i}`));
+    await cerrarLaRespuesta();
+    expect(lineas[0]).toMatch(/^consultas \/caja: 5 a la base \(2 a la vez, \d+ ms\); con tope de 2 a la vez, 3 esperaron su turno \(\d+ ms entre todas\)$/);
+  });
+
+  it("la fila es de cada petición: una petición no espera por las consultas de otra", async () => {
+    vi.stubEnv("CONSULTAS_A_LA_VEZ", "1");
+    const enVuelo = baseQueEspera();
+    const { fetchQueCuenta } = await cargar();
+    const deUna = fetchQueCuenta({})!;
+    const deOtra = fetchQueCuenta({})!;
+    void deUna(`${BASE}/cajas`);
+    void deUna(`${BASE}/ubicaciones`); // espera a la de arriba
+    void deOtra(`${BASE}/colores`); // otra petición: sale ya
+    expect(enVuelo.map((c) => c.url)).toEqual([`${BASE}/cajas`, `${BASE}/colores`]);
+  });
+
+  it("con la línea apagada y el tope encendido se hace fila y no se escribe nada", async () => {
+    vi.stubEnv("CONSULTAS_AVISO_DESDE", "0");
+    vi.stubEnv("CONSULTAS_A_LA_VEZ", "1");
+    const enVuelo = baseQueEspera();
+    const { fetchQueCuenta } = await cargar();
+    const f = fetchQueCuenta({});
+    expect(f).toBeTypeOf("function");
+    void f!(`${BASE}/cajas`);
+    void f!(`${BASE}/ubicaciones`);
+    expect(enVuelo).toHaveLength(1);
+    expect(next.vecesAfter).toBe(0);
+  });
+
+  it("con las dos apagadas (línea en 0 y sin tope, o tope en 0) no hay fetch propio: el cliente de siempre", async () => {
+    vi.stubEnv("CONSULTAS_AVISO_DESDE", "0");
+    const { fetchQueCuenta } = await cargar();
+    expect(fetchQueCuenta({})).toBeUndefined();
+    vi.stubEnv("CONSULTAS_A_LA_VEZ", "0");
+    expect(fetchQueCuenta({})).toBeUndefined();
   });
 });
 

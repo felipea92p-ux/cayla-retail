@@ -65,6 +65,7 @@ beforeEach(() => {
   );
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("CONSULTAS_AVISO_DESDE", undefined as unknown as string);
+  vi.stubEnv("CONSULTAS_A_LA_VEZ", undefined as unknown as string);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -162,6 +163,34 @@ describe("el contador dentro de una petición de Next de verdad", () => {
     expect(lineas).toHaveLength(1);
     expect(lineas[0]).toMatch(/^consultas \/api\/vender\/buscar: 2 a la base \(1 a la vez, \d+ ms\); repetidas: colores ×2$/);
     expect(lineas[0]).not.toContain("juana");
+  });
+
+  it("con el tope encendido, las consultas de la pantalla viajan de a tantas y cada una corre dentro de SU petición", async () => {
+    vi.stubEnv("CONSULTAS_A_LA_VEZ", "2");
+    let enVuelo = 0;
+    let maximo = 0;
+    const rutasVistas: (string | null)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        enVuelo += 1;
+        maximo = Math.max(maximo, enVuelo);
+        // Lo que Next (y su fetch) verían al salir la consulta: tiene que ser la petición que la pidió, también la que esperó en la fila.
+        rutasVistas.push((await headers()).get("x-cayla-ruta"));
+        await new Promise((r) => setTimeout(r, 2));
+        enVuelo -= 1;
+        return new Response("[]", { status: 200 });
+      }),
+    );
+    const pantalla = peticionDeNext({ ruta: "/vender" });
+    await pantalla.correr(async () => {
+      const f = fetchQueCuenta(await cookies())!;
+      await Promise.all(["colores", "tallas", "variantes", "stock", "productos"].map((tabla) => f(`${BASE}/${tabla}`)));
+    });
+    await pantalla.cerrar();
+    expect(maximo).toBe(2);
+    expect(rutasVistas).toEqual(["/vender", "/vender", "/vender", "/vender", "/vender"]);
+    expect(lineas[0]).toMatch(/^consultas \/vender: 5 a la base \(2 a la vez, \d+ ms\); con tope de 2 a la vez, 3 esperaron su turno \(\d+ ms entre todas\)$/);
   });
 
   it("en producción: bajo el umbral no se programa nada; al pasarlo, una línea de registro", async () => {
