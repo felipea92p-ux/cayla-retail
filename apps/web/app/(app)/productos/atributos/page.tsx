@@ -1,6 +1,6 @@
 import { exigirModulo, puede, veModulo } from "@/lib/persona-actual";
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerTodas } from "@/lib/resultado";
+import { exigir, leerTodas, LECTURA_POR_CRECER } from "@/lib/resultado";
 import { AtributosHub } from "@/components/AtributosHub";
 import type { EventoCalendario, Temporada, TemporadaEfectiva } from "@/lib/temporada-reglas";
 import {
@@ -43,7 +43,8 @@ async function leerTemporadas(supabase: Supabase): Promise<{ datos: DatosPestana
     // Todas (no solo las activas): el nombre de la categoría de una prenda de «Sin temporada» puede ser de una desactivada.
     supabase.from("categorias").select("id, nombre, temporada, categoria_padre_id, activo").order("nombre"),
     leerTodas((desde, hasta) =>
-      supabase.from("productos").select("id, referencia, codigo, categoria_id, marca_id, proveedor_id").eq("estado", "activo").order("id").range(desde, hasta)
+      supabase.from("productos").select("id, referencia, codigo, categoria_id, marca_id, proveedor_id").eq("estado", "activo").order("id").range(desde, hasta),
+      LECTURA_POR_CRECER,
     ),
     // Los nombres de color de la lista «Sin temporada» (con los desactivados: una prenda vieja puede tener uno).
     supabase.from("colores").select("codigo, nombre"),
@@ -130,7 +131,7 @@ export default async function AtributosPage({ searchParams }: { searchParams: Pr
     supabase.from("tejidos").select("id, nombre, activo, notas, estado, imagen_muestra_url, descripcion_dibujo").order("nombre"),
     supabase.from("patrones").select("id, nombre, activo, notas, estado, imagen_muestra_url, descripcion_dibujo").order("nombre"),
     tipo === "tejidos" || tipo === "patrones"
-      ? leerTodas((desde, hasta) => supabase.from("productos").select("id, tejido_id, patron_id").order("id").range(desde, hasta))
+      ? leerTodas((desde, hasta) => supabase.from("productos").select("id, tejido_id, patron_id").order("id").range(desde, hasta), LECTURA_POR_CRECER)
       : Promise.resolve({ data: [], error: null }),
   ]);
 

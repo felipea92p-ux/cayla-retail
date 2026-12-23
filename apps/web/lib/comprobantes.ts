@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerPorTandasDeIds, leerTodas, tolerar } from "@/lib/resultado";
+import { exigir, leerPorTandasDeIds, leerTodas, tolerar, LECTURA_GRANDE } from "@/lib/resultado";
 import { resumenPorEnviar, type ResumenPorEnviar } from "@/lib/facturacion-reglas";
 import { HORAS_REINTENTO_AUTOMATICO } from "@/lib/transmision-reglas";
 import type { Comprobante, EstadoComprobante, SerieComprobante } from "@/lib/comprobantes-reglas";
@@ -34,7 +34,8 @@ export async function getComprobantesMes(desde: string, hasta: string): Promise<
         .lt("created_at", hasta)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
-        .range(d, h)
+        .range(d, h),
+      LECTURA_GRANDE,
     ),
     // ADR-0671: de qué cambio sale cada documento, aparte y TOLERANTE: si la web sale antes que la migración, la columna no existe
     // (42703) y Facturación se ve como antes. Trae solo las filas que salen de un cambio (pocas). Si falla por otra causa, la fila

@@ -70,6 +70,10 @@ export const FILAS_POR_PAGINA = 1000;
 // ponytail: tanda fija de 3 (= 3.000 filas en una vuelta); si una lectura pasa de ~10.000 filas, pedir el total
 // con `count` y lanzar exactamente las páginas que faltan.
 const PAGINAS_EN_PARALELO = 3;
+/** Para la lectura que YA se sabe que pasa de 1.000 filas (el catálogo de variantes, el stock de una sede): de a 3 desde el inicio. */
+export const LECTURA_GRANDE = { enParalelo: PAGINAS_EN_PARALELO } as const;
+/** Para la lectura que hoy cabe en una página pero está por pasar de 1.000 (los 916 productos, dic-2026): hasta 2.000 en una vuelta. */
+export const LECTURA_POR_CRECER = { enParalelo: 2 } as const;
 
 /**
  * Lee TODAS las filas de una consulta que puede pasar de `FILAS_POR_PAGINA`.
@@ -84,21 +88,28 @@ const PAGINAS_EN_PARALELO = 3;
  * así el que llama sigue eligiendo `exigir()` o `tolerar()`. Una página con error corta la lectura:
  * media lista nunca se entrega como lista entera.
  *
- * Las páginas se piden de a `PAGINAS_EN_PARALELO` a la vez: en serie, el stock de la red (2.927 filas)
- * tardaba 1,3 s; en paralelo, lo de una sola consulta. Las páginas que vienen vacías cuestan poco.
+ * CUÁNTAS PÁGINAS A LA VEZ (ADR-0766). Hasta el 2026-12-22 pedía siempre 3 a la vez. Para una lectura que cabe en una
+ * página —casi todas— eran dos peticiones de más contra una base de 2 núcleos; y cuando lo que se pagina es una RPC,
+ * la función entera calculada TRES veces para traer lo mismo (`fn_diario` desde Finanzas, `fn_campanas_en_sede` desde
+ * Etiquetas). Una página vacía NO es gratis: es otra petición con su sesión, sus políticas y su plan. Ahora:
+ *   · sin opción: la primera página SOLA y, solo si vino llena, sigue de a 3. Una petición cuando cabe.
+ *   · `LECTURA_GRANDE` (`enParalelo: 3`): de a 3 DESDE EL INICIO, como antes. Para la lectura que ya se sabe que pasa de
+ *     1.000 filas: en serie, el stock de la red (2.927 filas) tardaba 1,3 s; así no paga una vuelta por averiguarlo.
+ *   · `enParalelo: 1`: una por una, para una RPC que puede pasar de 1.000 (cada página la recalcula entera, ADR-0192).
  */
 export async function leerTodas<T, E extends { message: string }>(
   pagina: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: E | null }>,
-  /** `enParalelo: 1` para una RPC que casi siempre cabe en una página (ADR-0192): cada página RECALCULA la función
-   *  entera, así que pedir 3 a la vez triplica el costo en la base para traer lo mismo. En serie, la 2.ª página solo se
-   *  pide si la 1.ª vino llena: mismo costo que hoy, y correcta el día que pase de 1.000. */
+  /** Sin `enParalelo`: primera página sola, después de a 3. Con él: de a tantas desde el inicio (ver arriba). */
   opciones: { enParalelo?: number } = {},
 ): Promise<{ data: T[] | null; error: E | null }> {
-  const enParalelo = Math.max(1, opciones.enParalelo ?? PAGINAS_EN_PARALELO);
+  const fijo = opciones.enParalelo == null ? null : Math.max(1, opciones.enParalelo);
   const filas: T[] = [];
-  for (let tanda = 0; ; tanda += enParalelo) {
+  for (let primera = 0, vuelta = 0; ; vuelta++) {
+    const cuantas = fijo ?? (vuelta === 0 ? 1 : PAGINAS_EN_PARALELO);
+    const tanda = primera;
+    primera += cuantas;
     const respuestas = await Promise.all(
-      Array.from({ length: enParalelo }, (_, i) => {
+      Array.from({ length: cuantas }, (_, i) => {
         const desde = (tanda + i) * FILAS_POR_PAGINA;
         return pagina(desde, desde + FILAS_POR_PAGINA - 1);
       }),

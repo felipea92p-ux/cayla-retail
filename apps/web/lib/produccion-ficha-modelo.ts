@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerTodas } from "@/lib/resultado";
+import { exigir, leerTodas, LECTURA_POR_CRECER } from "@/lib/resultado";
 import type { FichaDeModelo } from "@/lib/produccion-hoja-modelo";
 
 // La ficha de cada modelo del Resumen de Producción: lo que Catálogo ▸ Productos dice en la suya (código, marca, proveedor, material, patrón, descripción, temporada).
@@ -21,6 +21,7 @@ export async function getFichasDeModelos(productoIds: readonly string[]): Promis
         .select("id, codigo, descripcion, temporada, marca:marcas ( nombre ), proveedor:proveedores ( nombre ), tejido:tejidos ( nombre ), patron:patrones ( nombre )")
         .order("id")
         .range(desde, hasta),
+      LECTURA_POR_CRECER,
     ),
     "la ficha de los modelos",
   );

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerPorTandasDeIds, leerTodas } from "@/lib/resultado";
+import { exigir, leerPorTandasDeIds, leerTodas, LECTURA_GRANDE } from "@/lib/resultado";
 import { ID_CARGO_ESPECIAL } from "@/lib/cargo-especial";
 import { sumarCantidades, type Cantidades, type FilaCantidadCruda } from "@/lib/inventario-reglas";
 import { fotoDeLaFila } from "@/lib/color-estampado-reglas";
@@ -179,7 +179,7 @@ async function getStockPorUbicacionCompleto(ubicacionId: string): Promise<FilaSt
       // ~1.600 unidades fantasma).
       .eq("activo", true)
       .order("id")
-      .range(desde, hasta));
+      .range(desde, hasta), LECTURA_GRANDE);
 
   const conColumna = await leerPrendas(true);
   const prendas = (
@@ -270,7 +270,8 @@ async function leerCantidadesDeSede(supabase: Awaited<ReturnType<typeof createCl
         .eq("variante.activo", true)
         .order("variante_id")
         .order("sububicacion_id")
-        .range(desde, hasta)
+        .range(desde, hasta),
+      LECTURA_GRANDE,
     ),
     "el stock de esta ubicación"
   );

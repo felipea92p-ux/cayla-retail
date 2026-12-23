@@ -35,6 +35,7 @@ import { fallaLegible } from "@/lib/gastos-telar-reglas";
 import { CalendarX } from "lucide-react";
 import { Vacio } from "@/components/ui/Vacio";
 import { notaResultadosClaure, type VentasClaure } from "@/lib/cuenta-claure-reglas";
+import { LECTURA_GRANDE } from "@/lib/resultado";
 
 // Estados financieros ▸ Ganancias y pérdidas ▸ el formato formal (ADR-0195 F5; desde ADR-0585 va plegado al pie de Ganancias y pérdidas): UNA tarjeta con
 // «Comparar» y el cuadro (conceptos en filas, unidades en columnas, CAYLA al final) → dos notas. Cada cifra se puede tocar: abre las
@@ -332,7 +333,7 @@ function OrigenCifra({
   useEffect(() => {
     let vivo = true;
     // Por páginas: un mes de ventas da unas 5.400 líneas de diario y PostgREST corta en 1.000 sin error; «De dónde sale» sumaba solo los primeros días.
-    leerRpcPorPaginas(createClient(), "fn_diario", { p_desde: desde, p_hasta: hasta, p_ubicacion_id: c.ubicacionId }, ORDEN_DIARIO).then(({ data, error: e }) => {
+    leerRpcPorPaginas(createClient(), "fn_diario", { p_desde: desde, p_hasta: hasta, p_ubicacion_id: c.ubicacionId }, ORDEN_DIARIO, LECTURA_GRANDE).then(({ data, error: e }) => {
       if (!vivo) return;
       if (e) setError(e.message);
       else setLineas((data ?? []).map(leerLineaDiario));

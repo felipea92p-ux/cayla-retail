@@ -4,7 +4,7 @@ import { filtroDeMarcaOProveedor } from "@/lib/marcas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@cayla-retail/database";
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerTodas } from "@/lib/resultado";
+import { exigir, leerTodas, LECTURA_POR_CRECER } from "@/lib/resultado";
 import { FORMA_COPIA_CATALOGO, leerPorCursor, VARIANTES_POR_PARTE } from "@/lib/catalogo-copia-reglas";
 import { conCopiaPorVersion, type Guardar } from "@/lib/copia-por-version";
 import { fotoPrincipal } from "@/lib/inventario-reglas";
@@ -209,7 +209,7 @@ async function leerCatalogo(supabase: SupabaseClient<Database, "retail">, guarda
     // sigue vendiendo: solo deja de encontrar por «adidas» hasta que el SQL entre. Si falla, lanza DENTRO de `guardar` (no se guarda
     // una lista vacía como si fuera la buena) y aquí se sigue sin marcas.
     guardar(["marcas"], async () => {
-      const { data, error } = await leerTodas((desde, hasta) => supabase.from("productos").select("id, marca_id, marca:marcas ( nombre )").order("id").range(desde, hasta));
+      const { data, error } = await leerTodas((desde, hasta) => supabase.from("productos").select("id, marca_id, marca:marcas ( nombre )").order("id").range(desde, hasta), LECTURA_POR_CRECER);
       if (error || !data) throw new Error(`No se pudieron leer las marcas: ${error?.message ?? "sin datos"}`);
       return data.map((p) => [p.id, p.marca_id ?? null, p.marca?.nombre ?? null] as const);
     }).catch(() => null), // relleno-a-proposito: sin marcas la caja sigue vendiendo (lo dice arriba)

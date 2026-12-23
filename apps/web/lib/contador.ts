@@ -8,6 +8,7 @@ import { leerRpcPorPaginas } from "@/lib/rpc-por-paginas";
 import { rangoDelMes } from "@/lib/flujo-caja-reglas";
 import { avisoBalanceSinCuadrar, csvBalance } from "@/lib/balance-reglas";
 import { columnasER, conceptosER, csvDe, csvEstado, leerLineaDiario, mesTitulo, ORDEN_DIARIO, primerasLineasDeSueldos, type LineaDiario } from "@/lib/resultados-reglas";
+import { LECTURA_GRANDE } from "@/lib/resultado";
 import {
   conPrimerasLineas,
   csvDiarioContador,
@@ -92,7 +93,7 @@ export async function diarioDelMes(mes: string, hoy: string): Promise<{ lineas: 
   const { desde, hasta } = rangoDelMes(mes, hoy);
   const supabase = await createClient();
   const [diario, saldos, er] = await Promise.all([
-    leerRpcPorPaginas(supabase, "fn_diario", { p_desde: desde, p_hasta: hasta, p_ubicacion_id: null }, ORDEN_DIARIO),
+    leerRpcPorPaginas(supabase, "fn_diario", { p_desde: desde, p_hasta: hasta, p_ubicacion_id: null }, ORDEN_DIARIO, LECTURA_GRANDE),
     saldosDelMes(mes),
     getEstadoResultados(desde, hasta),
   ]);
