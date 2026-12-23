@@ -153,7 +153,7 @@ export const GUIA_FIN_RESUMEN: Guia = {
       id: "libre",
       ancla: "fin-resumen.libre",
       titulo: "Lo que puedes usar",
-      texto: "La cifra grande es lo que puedes gastar sin dejar de pagar nada: bancos y cajas menos lo que ya tiene dueño (CLAURE, lo que pagas en 14 días y el IGV). Lo de las compradoras va aparte, no entra. Cada bolsillo te lleva a donde se paga. Mirando una sede, ves su efectivo.",
+      texto: "La cifra grande es lo que puedes gastar sin dejar de pagar: bancos y cajas menos lo que ya tiene dueño (CLAURE, lo que pagas en 14 días, el IGV y lo que les debas a las compradoras). Lo que tienen para comprar va aparte. Cada bolsillo te lleva a donde se paga. Mirando una sede, ves su efectivo.",
     },
     {
       id: "como-se-calcula",

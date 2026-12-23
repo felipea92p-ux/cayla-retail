@@ -20,11 +20,15 @@ DECIDÍ:
 3. **Si una compradora gastó de más, es una deuda:** chip ámbar «Les debes…» en Cuentas y dinero y bolsillo «Les debes a las compradoras»
    en el Resumen. No se netea con lo que tienen las otras.
 4. **«Libre para usar» no cambia:** antes el fondo sumaba y se restaba en un bolsillo; ahora ni suma ni se resta.
+5. **Donde la tabla mezcla las dos, se suma solo lo tuyo:** el pie de «Estado de las cuentas» (la campana) lo dice «(sin las
+   compradoras)»; el grupo «Compradoras (aparte)» suma solo lo positivo (una deuda no se le resta a lo que tienen las demás).
 
 ## Qué no cambia
 
 - La base: `fn_cuentas_dinero_saldos`, `fn_flujo_por_volver`, la proyección de caja y el libro. No hay migración.
-- Estados financieros: el fondo sigue siendo un activo (cuenta 1413) y el Flujo de efectivo lo sigue diciendo aparte.
+- Estados financieros: el fondo sigue siendo un activo (cuenta 1413). En el Flujo de efectivo sigue dentro de la plata, y sus frases lo
+  dicen («en «Tienes en total» va aparte») en vez de llamarlo «lo que tienes». En Resumen ▸ Movimientos, la nota avisa que lo de las
+  compradoras sale ahí recién cuando compran.
 - «¿Me alcanza?», los días de caja y el mínimo ya lo excluían (ADR-0621).
 
 Reemplaza la parte de ADR-0621 en la que el fondo quedaba dentro de «Tienes» en Cuentas y dinero y en el Resumen.
@@ -41,4 +45,4 @@ El círculo o las cuatro tarjetas vuelven a sumar un fondo, o el total de Cuenta
 ## Verificación
 
 Pruebas de las reglas (`dinero-*-reglas`, `bolsillos-reglas`), tipos y lint. Pantalla mirada con datos inventados a 1440 y 375 px, en claro
-y en oscuro. No se probó con la base real.
+y en oscuro; la campana y los grupos, otra vez tras la revisión. No se probó con la base real.

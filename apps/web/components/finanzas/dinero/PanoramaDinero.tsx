@@ -118,7 +118,8 @@ export function PanoramaDinero({
       grupos.push({ clave: sede, titulo: sede, total: suma(f), filas: f });
     }
   }
-  if (deCompradoras.length) grupos.push({ clave: "compradoras", titulo: "Compradoras (aparte)", total: suma(deCompradoras), filas: deCompradoras });
+  // Lo que tienen para comprar: solo lo positivo. Lo que les debes es otra cosa y no se le resta a lo que tienen las demás (ADR-0754).
+  if (deCompradoras.length) grupos.push({ clave: "compradoras", titulo: "Compradoras (aparte)", total: suma(deCompradoras.filter((f) => (f.saldo ?? 0) > 0)), filas: deCompradoras });
 
   const ejecutar = (a: NonNullable<ItemAtencion["accion"]>) => {
     if (a.tipo === "movimiento") abrirMovimiento(a.que, a.cuentaId);

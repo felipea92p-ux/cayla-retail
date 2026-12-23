@@ -267,6 +267,16 @@ export const AYUDA_ETAPA: Record<EtapaDinero, string> = {
   compras: "Entregado para comprar mercadería: no cuenta en lo que tienes",
 };
 
+/**
+ * Lo que suma el pie de la tabla de la campana: tu plata, sin lo que tienen las compradoras (ADR-0754). Si el filtro solo deja a las
+ * compradoras (un «Saldo negativo»), se suman las que se ven: dejarlas fuera diría S/ 0.00 de algo que está ahí.
+ */
+export function sumaDelPie(filas: readonly Pick<FilaEstado, "etapa" | "saldo">[]): { total: number; sinCompradoras: boolean } {
+  const propias = filas.filter((f) => f.etapa !== "compras");
+  const suman = propias.length ? propias : filas;
+  return { total: Math.round(suman.reduce((a, f) => a + (f.saldo ?? 0), 0) * 100) / 100, sinCompradoras: propias.length > 0 && propias.length < filas.length };
+}
+
 /** Lo que suma cada etapa de lo que se ve (un saldo oculto no suma). Siempre las cuatro, en el orden del recorrido; lo de las compradoras no entra. */
 export function totalesPorEtapa(filas: readonly Pick<FilaEstado, "etapa" | "saldo">[]): { etapa: EtapaDinero; total: number; cuentas: number }[] {
   return ETAPAS_EN_ORDEN.map((etapa) => {

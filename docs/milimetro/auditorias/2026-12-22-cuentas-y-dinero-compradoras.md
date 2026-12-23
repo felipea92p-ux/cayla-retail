@@ -30,6 +30,12 @@ Resumen: 0 graves y 0 medias nuevas por este cambio; 1 leve del cambio; 4 cosas 
 - «·» en los subtítulos y títulos de grupo de «Mis cuentas» (Finanzas aún no está en la lista de «Separar sin punto»).
 - A 375, las filas de «Pide tu atención» aprietan el texto al lado del botón.
 
+## Segunda ronda (tras la revisión del cambio)
+- La campana («Estado de las cuentas»): el pie dice «…suman S/ X (sin las compradoras)», a 1440 en una línea y a 375 en dos, sin
+  desplazamiento horizontal. Con el filtro «Saldo negativo» y solo un fondo, suma ese fondo (con signo), sin la aclaración.
+- El grupo «Compradoras (aparte)» suma solo lo positivo.
+- Las frases de Flujo de efectivo, la nota de Movimientos y la guía de Resumen cambiaron de palabras (no se volvieron a medir).
+
 ## No medido
 - El anillo de foco (`foco: true`): no hay controles nuevos.
 - `tacto:medir` y `tema:auditar`: la ruta real pide sesión; el oscuro se midió con `/color`.

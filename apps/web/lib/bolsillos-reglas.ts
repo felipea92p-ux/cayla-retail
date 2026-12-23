@@ -17,7 +17,8 @@ import { listaDicha } from "./lista-dicha";
 //
 // UNA SOLA VERDAD. Todo sale de la misma proyección de caja que dibuja «Próximos» (`fn_flujo_caja_proyeccion`, vía `cajaProxima`): el saldo de hoy ya
 // viene sin CLAURE ni el fondo de compras (para «lo que tienes» vuelve a sumarse lo de CLAURE; el fondo se dice aparte), los pagos son sus `salidas` hasta el último día
-// de la caja (`caja.hasta`, hoy + 14) y el IGV que se junta es su fila `igv:<mes>` que cae después de esa ventana. Ninguna cifra se calcula aparte.
+// de la caja (`caja.hasta`, hoy + 14) y el IGV que se junta es su fila `igv:<mes>` que cae después de esa ventana. Lo único que sale de otro lado es
+// lo que se les debe a las compradoras que gastaron de más: los saldos de sus fondos (ADR-0754).
 //
 // CONTRATO. Promete: los bolsillos suman exactamente `tienes − libre`. Nunca promete: el reparto por sede (los bancos son de CAYLA entera, D-32);
 // mirando una sede solo se dice el efectivo que tiene. Si la cuenta no ve la planilla, el bolsillo del equipo no existe y se dice.
@@ -136,7 +137,7 @@ function detalleDe(clave: ClaveBolsillo, pagos: PagoDelBolsillo[], igvJuntando: 
 export type DesgloseTienes = { enMano: number; porAbonar: number; otros: number; porVolver: number; debesCompras: number };
 
 /**
- * «¿Cuánto tienes?» es la suma de TODAS las cuentas menos la tarjeta de crédito (`fn_flujo_disponible`), pero su texto decía «en cajones, cajas
+ * «Lo que tienes» suma las cuentas menos la tarjeta de crédito y, desde ADR-0754, sin lo de las compradoras. Su texto decía «en cajones, cajas
  * fuertes y bancos»: el 27-oct-2026 el 56 % del titular (S/ 56,146 de S/ 99,570) era tarjeta y QR que las máquinas todavía no depositaban, más un
  * fondo y plata por rendir. Aquí se reparte esa suma por tipo con los saldos que la base ya calculó, y solo se devuelve si las partes suman la cifra
  * de arriba (S/ 0.50 de tolerancia): si una cuenta no se ve (saldo nulo) o las lecturas se desfasaron, `null` y la tarjeta queda como estaba.
