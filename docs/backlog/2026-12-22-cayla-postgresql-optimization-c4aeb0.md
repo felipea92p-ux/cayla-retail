@@ -27,6 +27,9 @@ construir, en su «8 bis»). **Hecho en el código no es pegado en producción:*
 - [ ] El Balance arma dos veces el diario del mes en curso (ADR-0761). Guardar cada noche el saldo de las cuentas del Taller lo evitaría; primero, medir en producción cuánto quedó.
 - [ ] `fn_conciliacion_contable` no termina en 110 s con un año de datos (medido en local; hoy producción tiene tres meses).
 - [ ] «De dónde sale» baja el diario entero del período (3,9 MB un mes) para mostrar una cifra: si pesa, pedir solo las cuentas de esa cifra (ADR-0761).
+- [ ] **Análisis en la sede donde opera la aliada** le pregunta el dueño a cada línea de toda su historia, y crece con ella (ADR-0762, «Lo que queda»). Decisión de Felipe: escribir esa regla también dentro del ayudante, o que Análisis mire solo una parte de la historia.
+- [ ] `fn_demanda_sede` sigue cerca de 1,3 s con un año de datos (2,2 s con la máquina cargada): es la que menos bajó (ADR-0762).
+- [ ] Una semana después de pegar, volver a leer `pg_stat_statements` de lo corregido y comparar con las tablas del informe.
 - [ ] Una glosa del diario dice «La clienta pagó la diferencia»; en pantalla se dice «cliente» (ADR-0288).
 - [ ] Dynamic: la Bandeja del equipo y «Mi bandeja» en una sola petición cada una (borradores en el PR 793).
 
