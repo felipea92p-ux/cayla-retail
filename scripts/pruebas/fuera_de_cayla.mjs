@@ -504,6 +504,7 @@ const COLUMNAS = {
   "retail.separacion_pagos.cuenta_dinero_id": COBRO,
   "retail.separaciones.devolucion_cuenta_id": COBRO,
   "retail.cambios.cuenta_dinero_id": COBRO,
+  "retail.cambio_pagos.cuenta_dinero_id": COBRO, // la diferencia partida entre varios medios (ADR-0753); fn_claure_fuera la lee por cambios_por_medio
   "retail.devoluciones.reembolso_cuenta_id": COBRO,
   "retail.pedido_web_pagos.cuenta_dinero_id": "registrar_pago_pedido_web no recibe cuenta: se sella sin elegida, y medios_de_cobro no acepta una ajena",
   "retail.gastos.cuenta_dinero_id": "fn_gastos_sellar → fn_cuenta_sellada('pago')",
@@ -534,13 +535,13 @@ const COLUMNAS = {
   "retail.banco_lineas.cuenta_id": "guarda lo que dijo el banco (ADR-0637): no mueve plata, no entra al Diario ni a las cifras, y solo cargar_lineas_banco/fn_banco_cuadre del líder lo tocan",
 };
 
-caso("cada columna con llave a cuentas_dinero está clasificada (una tabla nueva obliga a decidir), y son 28 tablas", () => {
+caso("cada columna con llave a cuentas_dinero está clasificada (una tabla nueva obliga a decidir), y son 29 tablas", () => {
   const vivas = psql(`select conrelid::regclass::text || '.' || a.attname from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
                        where c.contype = 'f' and c.confrelid = 'retail.cuentas_dinero'::regclass order by 1;`).split("\n");
   const sinDecidir = vivas.filter((c) => !(c in COLUMNAS));
   const sobran = Object.keys(COLUMNAS).filter((c) => !vivas.includes(c));
   const tablas = new Set(vivas.map((c) => c.split(".").slice(0, 2).join(".")));
-  if (sinDecidir.length || sobran.length || tablas.size !== 28)
+  if (sinDecidir.length || sobran.length || tablas.size !== 29)
     return `Sin decidir: ${sinDecidir.join(", ") || "-"} · ya no existen: ${sobran.join(", ") || "-"} · tablas: ${tablas.size}`;
   return null;
 });

@@ -30,6 +30,7 @@ export function TodasLasComprasVista({
   buscador,
   selectorMes,
   descargar,
+  porConfirmar,
   hrefPersona,
 }: {
   /** `null`: no se pudo leer. */
@@ -41,6 +42,8 @@ export function TodasLasComprasVista({
   buscador: ReactNode;
   selectorMes: ReactNode;
   descargar?: ReactNode;
+  /** El aviso de lo que llegó y todavía no se sabe de quién es (ADR-0752). */
+  porConfirmar?: ReactNode;
   /** La URL con esa persona elegida (`null` = todas), conservando el mes y la búsqueda. */
   hrefPersona: (id: string | null) => string;
 }) {
@@ -54,6 +57,8 @@ export function TodasLasComprasVista({
         ayuda="Una compra de «Mis compras» aparece aquí cuando sale en un envío a la tienda: desde ahí ya no se edita. Antes, la ves en Compradores, en la tarjeta de quien la hizo."
         acciones={descargar}
       />
+
+      {porConfirmar}
 
       <div className="card-cayla space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-3">

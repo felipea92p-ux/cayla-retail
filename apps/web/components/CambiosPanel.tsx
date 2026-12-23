@@ -69,6 +69,7 @@ export function CambiosPanel({
   cajaAbierta,
   catalogo,
   aceptaQr,
+  aceptaVariosMedios = false,
   emiteComprobantes = false,
   tallasQueNoCalzan,
   abrirItemId,
@@ -87,6 +88,8 @@ export function CambiosPanel({
   catalogo: VarianteCatalogo[];
   /** `fn_acepta_qr_en_cambios` (20261021184000): si la base ya acepta el QR como medio de la diferencia. */
   aceptaQr: boolean;
+  /** `fn_cambio_acepta_varios_medios` (ADR-0753): la base ya guarda la diferencia partida entre varios medios. */
+  aceptaVariosMedios?: boolean;
   /** `fn_cambio_emite_comprobantes` (ADR-0671): la base ya emite la nota de crédito y el comprobante nuevo de un cambio con diferencia. */
   emiteComprobantes?: boolean;
   tallasQueNoCalzan: TallaQueNoCalza[];
@@ -206,6 +209,7 @@ export function CambiosPanel({
         sedes={sedes}
         catalogo={catalogo}
         aceptaQr={aceptaQr}
+        aceptaVariosMedios={aceptaVariosMedios}
         emiteComprobantes={emiteComprobantes}
         ahora={ahora}
         onCerrar={cerrarFlujo}

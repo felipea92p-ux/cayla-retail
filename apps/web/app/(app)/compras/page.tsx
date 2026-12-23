@@ -1,11 +1,14 @@
 import { redirect } from "next/navigation";
 import { exigirModulo, veModulo } from "@/lib/persona-actual";
 import { getTodasLasCompras } from "@/lib/compradores";
+import { getLlegadasPorConfirmar } from "@/lib/llegadas-por-confirmar";
+import { getProveedoresActivos } from "@/lib/compras";
 import { mesDeParametro } from "@/lib/facturacion-reglas";
 import { hoyLima } from "@/lib/fechas-lima";
 import { BotonDescargar } from "@/components/ui/BotonDescargar";
 import { SelectorMesEnUrl } from "@/components/ui/SelectorMes";
 import { BuscadorCompras } from "@/components/compras/BuscadorCompras";
+import { LlegadasPorConfirmar } from "@/components/compras/LlegadasPorConfirmar";
 import { TodasLasComprasVista, type PersonaDelFiltro } from "@/components/compras/TodasLasComprasVista";
 
 // Compras ▸ Todas las compras (ADR-0704, Felipe 2026-11-26; antes «Historial de compras», ADR-0035/0111/0504): un solo libro. Lo de «Mis
@@ -28,7 +31,9 @@ export default async function TodasLasComprasPage({ searchParams }: { searchPara
   const personaId = params.persona ?? null;
 
   // Una lectura del mes (con la búsqueda): de ella salen el filtro de personas y, filtrada, la lista.
-  const delMes = await getTodasLasCompras({ desde, hasta, busqueda: busqueda || null });
+  // Lo que llegó sin aviso y se cerró sin proveedor (ADR-0752) no depende del mes ni de la búsqueda; los proveedores se leen solo si falta alguno.
+  const [delMes, porConfirmar] = await Promise.all([getTodasLasCompras({ desde, hasta, busqueda: busqueda || null }), getLlegadasPorConfirmar()]);
+  const proveedores = porConfirmar?.length ? await getProveedoresActivos() : [];
   const personas: PersonaDelFiltro[] = [];
   for (const c of delMes ?? []) if (c.personaId && !personas.some((p) => p.id === c.personaId)) personas.push({ id: c.personaId, nombre: c.persona ?? "" });
   personas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
@@ -57,6 +62,7 @@ export default async function TodasLasComprasPage({ searchParams }: { searchPara
           Descargar el mes
         </BotonDescargar>
       }
+      porConfirmar={<LlegadasPorConfirmar llegadas={porConfirmar ?? []} proveedores={proveedores.map((p) => ({ id: p.id, nombre: p.nombre }))} />}
       hrefPersona={hrefPersona}
     />
   );

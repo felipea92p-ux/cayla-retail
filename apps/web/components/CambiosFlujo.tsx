@@ -14,6 +14,8 @@ import { AvisoIntentoIncierto } from "@/components/ui/AvisoIntentoIncierto";
 import { MiniaturaPrenda } from "@/components/ui/PrendaCelda";
 import { ChipEstado, MetaCompra, formatearHora } from "@/components/ComprasAgrupadas";
 import { ImpactoVista, ComparacionPrendas, GotaDeDiferencia, type PrendaFicha } from "@/components/CambioResumen";
+import { destinoDelMedio, MedioDeLaDiferencia } from "@/components/CambioMedio";
+import { pagosAlDia, pagosParaBase, type PagoDiferencia } from "@/lib/cambio-pagos-reglas";
 import {
   BotonPrincipal,
   BotonSecundario,
@@ -76,17 +78,14 @@ import {
   etiquetaDia,
   etiquetaMotivo,
   impactoCambio,
-  metodosDiferencia,
   primerBloqueo,
   varianteLegible,
-  type MetodoDiferencia,
   type Validacion,
 } from "@/lib/cambios-reglas";
 import { soles } from "@/lib/compras-reglas";
 import { codigoDeEtiqueta, codigoPrenda } from "@/lib/prenda-reglas";
 import { Volver } from "@/components/ui/Volver";
 import { Casilla } from "@/components/ui/Casilla";
-import { Desplegable } from "@/components/ui/campos";
 import { Aviso } from "@/components/ui/Aviso";
 import { useTrabajoPorSede } from "@/components/ui/TrabajoPorSede";
 import { avisosDelCambio, type CambioArmado } from "@/lib/cambios-cambio-de-sede";
@@ -142,6 +141,7 @@ export function CambiosFlujo({
   sedes,
   catalogo: catalogoProp,
   aceptaQr,
+  aceptaVariosMedios = false,
   emiteComprobantes = false,
   ahora,
   onCerrar,
@@ -161,6 +161,8 @@ export function CambiosFlujo({
   catalogo: VarianteCatalogo[];
   /** `fn_acepta_qr_en_cambios`: ofrece el QR entre los medios de la diferencia. */
   aceptaQr: boolean;
+  /** `fn_cambio_acepta_varios_medios` (ADR-0753): deja partir la diferencia entre dos o más medios. Sin ella, uno solo, como antes. */
+  aceptaVariosMedios?: boolean;
   /** `fn_cambio_emite_comprobantes` (ADR-0671): la base emite la nota de crédito y el comprobante nuevo de un cambio con diferencia. Sin
    *  ella, el cambio se ve y se guarda como antes: no promete documentos ni manda el cliente del comprobante nuevo. */
   emiteComprobantes?: boolean;
@@ -231,12 +233,31 @@ export function CambiosFlujo({
       return nueva ? { ...antes, [lineaId]: nueva } : antes;
     });
   }
+  const porProducto = useMemo(() => agruparCatalogo(catalogo), [catalogo]);
+  const elegidoId = seleccion?.productoId;
+  const opcionesPrenda = useMemo(() => (linea ? opcionesDePrenda(linea, porProducto, elegidoId) : []), [linea, porProducto, elegidoId]);
+  // La cuenta de cada prenda que trae (la de siempre: `totalesDelCambio`, con lo que se lleva por ella, también varias) y la de toda la tanda, que es su suma.
+  const filas = filasDeLaTanda(turnoIds, venta, selecciones, porProducto);
+  const filaActual = filas.find((f) => f.linea.ventaItemId === lineaId) ?? null;
+  const r = filaActual?.r ?? null;
+  const extrasR = filaActual?.extrasR ?? [];
+  const totales = filaActual?.totales ?? null;
+  const cuenta = totalesDeLaTanda(filas);
+  // Lo que es de TODA la cuenta, no de un turno, vive en la primera prenda: con qué se paga la diferencia y el cliente del comprobante nuevo.
+  const base = turnoIds[0] ? (selecciones[turnoIds[0]] ?? null) : null;
+  // El medio de pago hace falta si ALGUNA fila mueve plata, aunque el neto de la tanda sea cero (la base lo exige por fila).
+  const algunaDiferencia = filas.some((f) => f.totales.diferencia !== 0);
+  // La cuenta que se cobra o se devuelve es la de toda la tanda (con una sola prenda, la de siempre).
+  const diferenciaTotal = esTanda ? cuenta.diferencia : (totales?.diferencia ?? 0);
+  // Con qué se paga (ADR-0753), con los montos puestos para la diferencia de ahora: vacío hasta que se elige, y más de uno si se parte.
+  const pagos = pagosAlDia(base?.pagos ?? [], diferenciaTotal);
+  const partida = algunaDiferencia && pagos.length > 1;
   // La marca del envío sigue a lo que se manda (/chaos 2026-10-13): la prenda que vuelve, la que se lleva, la cantidad, el motivo y
   // el pago de la diferencia. Si la respuesta se pierde, el paso se congela (ni volver ni cambiar nada) hasta saber si el cambio
   // quedó; con otra prenda y la marca vieja, la base devolvía el cambio anterior. La marca viaja con lo guardado al cambiar de sede.
   // Una prenda por VARIAS (ADR-0470) tiene su propia operación: la base anota y revisa cada envío por (operación, token). Con el envío en duda
   // la pantalla está congelada, así que la operación no puede cambiar a mitad de un envío.
-  const envio = useIntento(esTanda ? "registrar_cambio_tanda" : extrasDe(seleccion ?? {}).length > 0 ? "registrar_cambio_varias" : "registrar_cambio", guardado?.intento ?? null);
+  const envio = useIntento(partida ? "registrar_cambio_con_pagos" : esTanda ? "registrar_cambio_tanda" : extrasDe(seleccion ?? {}).length > 0 ? "registrar_cambio_varias" : "registrar_cambio", guardado?.intento ?? null);
   const enviando = envio.enviando;
   // Lo último que se mandó, tal cual. Si quedó en duda, «Volver a intentar» reenvía ESO: la pantalla ya puede leer el stock que gastó.
   const [mandada, setMandada] = useState<{ huella: string; llamar: (token: string, senal: AbortSignal) => PromiseLike<RespuestaRpc<unknown>> } | null>(null);
@@ -274,36 +295,19 @@ export function CambiosFlujo({
   const errorRef = useRef<HTMLDivElement>(null);
   const refMotivo = useRef<HTMLFieldSetElement>(null);
   const refPrenda = useRef<HTMLDivElement>(null);
-  const refMetodo = useRef<HTMLButtonElement>(null);
+  const refMetodo = useRef<HTMLDivElement>(null);
 
-  const porProducto = useMemo(() => agruparCatalogo(catalogo), [catalogo]);
-  const elegidoId = seleccion?.productoId;
-  const opcionesPrenda = useMemo(() => (linea ? opcionesDePrenda(linea, porProducto, elegidoId) : []), [linea, porProducto, elegidoId]);
-  // La cuenta de cada prenda que trae (la de siempre: `totalesDelCambio`, con lo que se lleva por ella, también varias) y la de toda la tanda, que es su suma.
-  const filas = filasDeLaTanda(turnoIds, venta, selecciones, porProducto);
-  const filaActual = filas.find((f) => f.linea.ventaItemId === lineaId) ?? null;
-  const r = filaActual?.r ?? null;
-  const extrasR = filaActual?.extrasR ?? [];
-  const totales = filaActual?.totales ?? null;
-  const cuenta = totalesDeLaTanda(filas);
-  // Lo que es de TODA la cuenta, no de un turno, vive en la primera prenda: el medio de la diferencia y el cliente del comprobante nuevo.
-  const base = turnoIds[0] ? (selecciones[turnoIds[0]] ?? null) : null;
-  const metodoElegido = base?.metodo ?? "efectivo";
-  // El medio de pago hace falta si ALGUNA fila mueve plata, aunque el neto de la tanda sea cero (la base lo exige por fila).
-  const algunaDiferencia = filas.some((f) => f.totales.diferencia !== 0);
   const contexto: ContextoDeRevision = { compra: { comprobante: compra.comprobante, creadoEn: compra.creadoEn, anulada: compra.anulada }, ahora, sede, cajaAbierta };
   // Lo que frena en ESTE turno: lo de siempre. En una tanda la diferencia y la caja son de la cuenta entera: se revisan al final (`validarTanda`).
-  const validaciones: Validacion[] = filaActual ? validacionesDeLaFila(filaActual, { ...contexto, diferencia: esTanda ? 0 : filaActual.totales.diferencia, metodo: metodoElegido }) : [];
+  const validaciones: Validacion[] = filaActual ? validacionesDeLaFila(filaActual, { ...contexto, diferencia: esTanda ? 0 : filaActual.totales.diferencia, pagos }) : [];
   const bloqueo = primerBloqueo(validaciones);
-  const validacionesTanda = esTanda ? validarTanda(filas, { ...contexto, diferencia: cuenta.diferencia, metodo: metodoElegido }) : [];
+  const validacionesTanda = esTanda ? validarTanda(filas, { ...contexto, diferencia: cuenta.diferencia, pagos }) : [];
   const bloqueoTanda = primerBloqueo(validacionesTanda);
 
   // Los comprobantes del cambio (ADR-0671): con diferencia, la nota de crédito sobre la compra y el comprobante nuevo por todo lo que se
   // lleva. Lo dice la regla de la pantalla al instante y, en el paso «Revisa y confirma», la base (`previsualizar_documentos_cambio`), que
   // tiene la última palabra. Las cifras son las de la diferencia: nuevo = lo pagado de lo devuelto + la diferencia.
   const original = linea?.documentoOriginal ?? compra.documentoOriginal ?? null;
-  // La cuenta que se cobra o se devuelve es la de toda la tanda (con una sola prenda, la de siempre).
-  const diferenciaTotal = esTanda ? cuenta.diferencia : (totales?.diferencia ?? 0);
   const pagadoDevuelto = esTanda ? cuenta.pagado : linea && seleccion ? valorPagado(linea, seleccion.cantidad) : 0;
   const conDocumentos = emiteComprobantes && filaActual !== null && diferenciaTotal !== 0;
   const totalNuevo = filaActual ? Math.round((pagadoDevuelto + diferenciaTotal) * 100) / 100 : 0;
@@ -362,11 +366,12 @@ export function CambiosFlujo({
       return actual ? { ...antes, [idBase]: { ...actual, cliente: conCambioDelCliente(tipoDelNuevo, actual.cliente ?? clienteInicial(original), parche, original) } } : antes;
     });
   }
-  /** El medio de la diferencia es de toda la cuenta, no de un turno: vive en la primera prenda. */
-  function cambiarMetodo(metodo: MetodoDiferencia) {
+  /** Con qué se paga la diferencia es de toda la cuenta, no de un turno: vive en la primera prenda. */
+  function cambiarPagos(nuevos: PagoDiferencia[]) {
     const idBase = turnoIds[0];
     if (!idBase) return;
-    setSelecciones((antes) => (antes[idBase] ? { ...antes, [idBase]: { ...antes[idBase], metodo } } : antes));
+    setAvisoContinuar(null);
+    setSelecciones((antes) => (antes[idBase] ? { ...antes, [idBase]: { ...antes[idBase], pagos: nuevos } } : antes));
   }
 
   const nombreDe = (l: LineaVentaReciente) => `${l.referencia} · ${varianteLegible(l)}`;
@@ -388,7 +393,7 @@ export function CambiosFlujo({
       entregadas: varias || primera.totales.esVarias || primera.sinReemplazo ? salidas.map((x) => ({ prenda: `${x.variante.referencia} · ${varianteLegible(x.variante)}`, cantidad: x.cantidad })) : undefined,
       condicion: primera.r.condicion,
       diferencia,
-      metodo: metodoElegido,
+      pagos,
       sede,
       documento,
       porTurno,
@@ -597,8 +602,8 @@ export function CambiosFlujo({
         setAvisoContinuar(`Falta terminar ${filas[sinTerminar]!.linea.referencia}.`);
         return;
       }
-      // La caja cerrada con una diferencia en efectivo se dice al confirmar, junto al medio de pago; lo demás (el mismo stock pedido dos veces) frena aquí.
-      const frena = validacionesTanda.find((v) => v.clave !== "caja" && (v.estado === "alerta" || v.estado === "pendiente"));
+      // Con qué se paga y la caja cerrada con efectivo se dicen al confirmar, donde se elige el medio; lo demás (el mismo stock pedido dos veces) frena aquí.
+      const frena = validacionesTanda.find((v) => v.clave !== "caja" && v.clave !== "medio" && (v.estado === "alerta" || v.estado === "pendiente"));
       if (frena) {
         setAvisoContinuar(frena.detalle ? `${frena.titulo}. ${frena.detalle}` : `${frena.titulo}.`);
         return;
@@ -616,8 +621,8 @@ export function CambiosFlujo({
         ? refMotivo.current?.querySelector<HTMLElement>("button")
         : bloqueo.clave === "stock"
           ? (refPrenda.current?.querySelector<HTMLElement>("fieldset button") ?? refPrenda.current?.querySelector<HTMLElement>("input"))
-          : bloqueo.clave === "caja"
-            ? refMetodo.current
+          : bloqueo.clave === "caja" || bloqueo.clave === "medio"
+            ? destinoDelMedio(refMetodo.current, bloqueo.clave)
             : null;
     destino?.focus();
   }
@@ -640,10 +645,12 @@ export function CambiosFlujo({
     // ADR-0671: el cliente del comprobante nuevo, solo si la base lo acepta (la sonda) y la persona lo cambió. Va en `params`: entra a la
     // huella del envío, así un reintento con otro cliente no devuelve el cambio anterior.
     const cliente = mandaCliente && editableCliente ? { p_cliente: clienteParaBase(documentos.emite ? documentos.nuevo.tipo : tipoLocal, clienteElegido) } : {};
-    const metodo = algunaDiferencia ? metodoElegido : undefined;
+    const metodo = algunaDiferencia ? pagos[0]?.metodo : undefined;
     // Una tanda (ADR-0747): `registrar_cambio_tanda`, un cambio de los de siempre por cada prenda que trae (cada una con su motivo, su estado y lo que se
     // lleva por ella), todos juntos, y los comprobantes una vez. Con una sola prenda, el cambio de siempre (`registrar_cambio`, sin tocar). Con varias que
-    // se lleva (ADR-0470), `registrar_cambio_varias`: todas las prendas, la diferencia total y el stock en un solo guardado.
+    // se lleva (ADR-0470), `registrar_cambio_varias`: todas las prendas, la diferencia total y el stock en un solo guardado. Y si la diferencia se parte
+    // entre varios medios (ADR-0753), `registrar_cambio_con_pagos`: las mismas prendas, una o varias, más cuánto va con cada medio.
+    const paramsPartida = partida ? { p_ubicacion_id: ubicacionId, p_cambios: paramsDeLaTanda(filas), p_pagos: pagosParaBase(pagos), p_motivo: primera.seleccion.motivo, ...cliente } : null;
     const paramsTanda = esTanda ? { p_ubicacion_id: ubicacionId, p_cambios: paramsDeLaTanda(filas), p_metodo_pago_diferencia: metodo, p_motivo: primera.seleccion.motivo, ...cliente } : null;
     const comun = {
       p_venta_item_id: primera.linea.ventaItemId,
@@ -654,13 +661,15 @@ export function CambiosFlujo({
       p_condicion: primera.r.condicion,
       ...cliente,
     };
-    const params = paramsTanda ?? (primera.totales.esVarias ? { ...comun, p_salidas: salidasParaBase(primera.totales.salidas) } : { ...comun, p_variante_nueva_id: conPrenda.r.varianteNueva!.varianteId });
+    const params = paramsPartida ?? paramsTanda ?? (primera.totales.esVarias ? { ...comun, p_salidas: salidasParaBase(primera.totales.salidas) } : { ...comun, p_variante_nueva_id: conPrenda.r.varianteNueva!.varianteId });
     const esVarias = primera.totales.esVarias;
     return {
       huella: huellaDe(params),
       llamar: (token: string, senal: AbortSignal) =>
         firmar(
-          paramsTanda
+          paramsPartida
+            ? createClient().rpc("registrar_cambio_con_pagos", { ...paramsPartida, p_token: token })
+            : paramsTanda
             ? createClient().rpc("registrar_cambio_tanda" as never, { ...paramsTanda, p_token: token } as never)
             : esVarias
               ? createClient().rpc("registrar_cambio_varias", { ...(params as typeof comun & { p_salidas: ReturnType<typeof salidasParaBase> }), p_token: token })
@@ -725,7 +734,7 @@ export function CambiosFlujo({
       documentos: documentos.emite
         ? {
             esperado: documentos,
-            metodo: metodoElegido,
+            pagos,
             prendas: Object.fromEntries(
               salidas.map((x) => [x.variante.varianteId, { referencia: x.variante.referencia, codigo: codigoDeEtiqueta(x.variante) || null, detalle: varianteLegible(x.variante) }]),
             ),
@@ -754,7 +763,7 @@ export function CambiosFlujo({
   const textoMotivo = motivosDeLaCuenta.length === 1 && motivosDeLaCuenta[0] ? etiquetaMotivo(motivosDeLaCuenta[0]) : motivosDeLaCuenta.length > 1 ? "Uno por prenda" : "—";
   const validacionesDeLaCuenta: Validacion[] = esTanda
     ? [
-        ...(primeraFila ? validacionesDeLaFila(primeraFila, { ...contexto, diferencia: 0, metodo: metodoElegido }).filter((v) => v.clave === "compra" || v.clave === "plazo") : []),
+        ...(primeraFila ? validacionesDeLaFila(primeraFila, { ...contexto, diferencia: 0, pagos: [] }).filter((v) => v.clave === "compra" || v.clave === "plazo") : []),
         ...(validacionesTanda.length === 0 ? [{ clave: "prenda", estado: "ok" as const, titulo: `Las ${turnoIds.length} prendas están listas` }] : validacionesTanda),
       ]
     : validaciones;
@@ -869,6 +878,7 @@ export function CambiosFlujo({
                 onEscanear={escanearPrenda}
                 lectura={lectura}
                 aceptaQr={aceptaQr}
+                aceptaVarios={aceptaVariosMedios}
                 totales={totales}
                 extrasR={extrasR}
                 opcionesOtraPrenda={(elegidoId) => opcionesDeOtraPrenda(porProducto, elegidoId)}
@@ -972,23 +982,17 @@ export function CambiosFlujo({
               {esTanda && (
                 <div className="posv-placa space-y-4 p-5 sm:p-7">
                   <GotaDeDiferencia diferencia={diferenciaTotal} total />
+                  {/* El medio es de toda la cuenta: se elige una vez, aquí. */}
                   {algunaDiferencia && (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <label htmlFor="cambio-tanda-metodo" className="text-sm text-secundario">
-                        {diferenciaTotal > 0 ? "¿Cómo paga la diferencia?" : diferenciaTotal < 0 ? "¿Cómo se le devuelve?" : "¿Con qué medio se mueve la plata?"}
-                      </label>
-                      {/* El medio es de toda la cuenta: se elige una vez, aquí. `ref` es su botón: si falta la caja, el foco llega a él. */}
-                      <Desplegable
-                        ref={refMetodo}
-                        id="cambio-tanda-metodo"
-                        forma="campo"
-                        className="w-56 max-w-full"
-                        valor={metodoElegido}
-                        onValor={cambiarMetodo}
-                        opciones={metodosDiferencia(aceptaQr).map((m) => ({ valor: m.valor, texto: m.etiqueta }))}
-                        deshabilitado={enviando || envio.incierto}
-                      />
-                    </div>
+                    <MedioDeLaDiferencia
+                      diferencia={diferenciaTotal}
+                      pagos={pagos}
+                      onPagos={cambiarPagos}
+                      aceptaQr={aceptaQr}
+                      aceptaVarios={aceptaVariosMedios}
+                      refMedio={refMetodo}
+                      deshabilitado={enviando || envio.incierto}
+                    />
                   )}
                 </div>
               )}
@@ -1028,7 +1032,7 @@ export function CambiosFlujo({
             </Aviso>
           )}
 
-          <PieDelPaso aviso={null}>
+          <PieDelPaso aviso={avisoContinuar}>
             <Volver onClick={retroceder} deshabilitado={enviando || envio.incierto} a="Volver al paso anterior" />
             <div className="flex flex-wrap items-center gap-2">
               <BotonSecundario onClick={onCerrar} disabled={enviando || envio.incierto}>
@@ -1039,11 +1043,17 @@ export function CambiosFlujo({
               {/* El botón no se apaga por lo que falta de los comprobantes (ADR-0611, mejora 4): al tocarlo, la guía dice qué y lleva hasta allá. */}
               <BotonPrincipal
                 onClick={() => {
+                  // En una tanda, con qué se paga se elige en este paso: si falta, se dice y el foco va hasta allá.
+                  if (!reenvia && esTanda && bloqueoTanda) {
+                    setAvisoContinuar(bloqueoTanda.detalle ? `${bloqueoTanda.titulo}. ${bloqueoTanda.detalle}` : `${bloqueoTanda.titulo}.`);
+                    destinoDelMedio(refMetodo.current, bloqueoTanda.clave)?.focus();
+                    return;
+                  }
                   if (reenvia || guiaDocumentos.revisar()) void confirmar();
                 }}
                 cargando={enviando}
                 textoCargando="Registrando…"
-                disabled={revisando || !responsable.listo || (!reenvia && esTanda && bloqueoTanda !== null)}
+                disabled={revisando || !responsable.listo}
                 monto={diferenciaTotal !== 0 ? soles(Math.abs(diferenciaTotal)) : undefined}
               >
                 <Check className="h-4 w-4" aria-hidden />

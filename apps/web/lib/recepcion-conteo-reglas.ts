@@ -586,6 +586,8 @@ export type ConteosDelEnvio = {
   origen: "compra" | "sin_aviso";
   /** Un envío sin aviso que se abrió sin saber de quién es (Felipe 2026-10-14): se cuenta igual y el proveedor se pone antes de cerrar. */
   proveedorPorConfirmar: boolean;
+  /** ADR-0752: de quién sería cada marca que todavía no tiene proveedor, por id de marca. Es una propuesta: se guarda al cerrar. */
+  sugeridos: Readonly<Record<string, { id: string; nombre: string }>>;
   proveedores: { id: string; nombre: string }[];
   conteos: ConteoDeLinea[];
   cierres: CierreDelEnvio[];
@@ -696,6 +698,15 @@ export function leerConteosDelEnvio(data: unknown): ConteosDelEnvio | null {
     estado: texto(r.estado),
     origen: texto(r.origen) === "sin_aviso" ? "sin_aviso" : "compra",
     proveedorPorConfirmar: booleano(r.proveedor_por_confirmar) ?? false,
+    // Una base sin ADR-0752 no lo manda: sin sugerencias, la pantalla pregunta como siempre.
+    sugeridos: Object.fromEntries(
+      lista(r.sugeridos).flatMap((x) => {
+        const o = objeto(x);
+        const marcaId = o ? texto(o.marca_id) : null;
+        const prov = o ? idNombre(o.proveedor) : null;
+        return marcaId && prov ? [[marcaId, prov] as const] : [];
+      }),
+    ),
     proveedores: lista(r.proveedores).map(idNombre).filter((p): p is { id: string; nombre: string } => p !== null),
     conteos: lista(r.conteos).map(leerConteoDeLinea).filter((c): c is ConteoDeLinea => c !== null),
     cierres: lista(r.cierres)
@@ -1217,7 +1228,8 @@ export function faltaParaCerrar(p: {
 /** Los campos de la guía de foco del cierre (ADR-0284): los mismos que `faltaParaCerrar`, también los ya hechos (llevan su ✓). */
 export function camposDelCierre(
   p: Parameters<typeof faltaParaCerrar>[0] & {
-    /** Sin aviso (Felipe 2026-11-07): las marcas cuyo proveedor falta; `cerrar_conteo_envio` no cierra sin él (`envio_sin_proveedor`). Ver `deQuienLlego`. */
+    /** Sin aviso (Felipe 2026-11-07): las marcas cuyo proveedor falta; `cerrar_conteo_envio` no cierra sin él (`envio_sin_proveedor`). Lo sin marca es opcional: entra
+     *  «Por confirmar» y lo completa Compras (ADR-0752). Ver `deQuienLlego`. */
     deQuien?: readonly FilaDeQuien[];
     /** Lo escrito en «Número de guía» (Felipe 2026-10-14): opcional, se corrige si el papel dice otra cosa. */
     guia?: string;
@@ -1262,9 +1274,9 @@ export function camposDelCierre(
     campos.push({
       id: idCampoProveedor(f.clave),
       nombre: `De quién llegó · ${f.marca?.nombre ?? "Sin marca"}`,
-      requerido: true,
+      requerido: f.marca !== null,
       hecho: f.proveedor !== null,
-      pendiente: `Elige de quién llegó ${f.marca?.nombre ?? "lo sin marca"}: pregúntale a Compras.`,
+      pendiente: f.marca ? `Elige de quién llegó ${f.marca.nombre}: pregúntale a Compras.` : PIE_SIN_MARCA,
     });
   }
   campos.push({ id: "responsable", nombre: "Quién cierra", requerido: true, hecho: p.responsable, pendiente: "Elige quién cierra." });
@@ -1276,9 +1288,25 @@ export function camposDelCierre(
  * ya lo puso solo cuando la marca tiene un único proveedor; si no se puede saber (dos proveedores, o «Sin marca»), la fila lo pide. `puestos` es lo que la
  * persona eligió en esta pantalla y la base ya guardó (`poner_proveedor_de_marca`): manda sobre lo que trajo la lectura. Si las líneas de una marca tienen
  * proveedores distintos, la fila muestra el primero y `varios` lo dice. De la marca con más prendas a la de menos.
+ *
+ * `sugeridos` (ADR-0752): el que la base propone para una marca sin proveedor (el único que tiene, o el que la trajo la última vez). La fila lo muestra ya
+ * elegido y lo marca `sugerido`: falta guardarlo, y eso se hace al tocar «Cerrar». Si las líneas ya dicen otra cosa, no se propone: guardarlo pisaría lo
+ * que alguien eligió.
  */
-export type FilaDeQuien = { clave: string; marca: { id: string; nombre: string } | null; prendas: number; proveedor: { id: string; nombre: string } | null; varios: boolean };
-export function deQuienLlego(lineas: readonly LineaParaContar[], puestos: Readonly<Record<string, { id: string; nombre: string }>> = {}): FilaDeQuien[] {
+export type FilaDeQuien = {
+  clave: string;
+  marca: { id: string; nombre: string } | null;
+  prendas: number;
+  proveedor: { id: string; nombre: string } | null;
+  /** El proveedor todavía no está guardado en la base: es la propuesta. */
+  sugerido: boolean;
+  varios: boolean;
+};
+export function deQuienLlego(
+  lineas: readonly LineaParaContar[],
+  puestos: Readonly<Record<string, { id: string; nombre: string }>> = {},
+  sugeridos: ConteosDelEnvio["sugeridos"] = {},
+): FilaDeQuien[] {
   const filas = new Map<string, { marca: FilaDeQuien["marca"]; prendas: number; proveedores: (FilaDeQuien["proveedor"])[] }>();
   for (const l of lineas) {
     if (l.linea || contadasDe(l) <= 0) continue;
@@ -1293,14 +1321,19 @@ export function deQuienLlego(lineas: readonly LineaParaContar[], puestos: Readon
       const puesto = puestos[clave];
       const conocidos = f.proveedores.filter((x): x is { id: string; nombre: string } => x !== null);
       // Basta una línea sin proveedor para que la marca lo pida: la base no cierra sin él.
-      const proveedor = puesto ?? (conocidos.length === f.proveedores.length ? (conocidos[0] ?? null) : null);
-      return { clave, marca: f.marca, prendas: f.prendas, proveedor, varios: !puesto && new Set(conocidos.map((x) => x.id)).size > 1 };
+      const guardado = puesto ?? (conocidos.length === f.proveedores.length ? (conocidos[0] ?? null) : null);
+      const propuesta = guardado ? null : (sugeridos[clave] ?? null);
+      const sugerido = propuesta !== null && conocidos.every((x) => x.id === propuesta.id);
+      return { clave, marca: f.marca, prendas: f.prendas, proveedor: guardado ?? (sugerido ? propuesta : null), sugerido, varios: !puesto && new Set(conocidos.map((x) => x.id)).size > 1 };
     })
     .sort((a, b) => b.prendas - a.prendas || (a.marca?.nombre ?? "~").localeCompare(b.marca?.nombre ?? "~", "es"));
 }
 
 /** El id del campo de proveedor de una marca en la guía y en el DOM. */
 export const idCampoProveedor = (claveMarca: string): string => `proveedor-${claveMarca || "sin-marca"}`;
+
+/** Lo sin marca no frena el cierre (ADR-0752): la tienda no puede saber de quién es. */
+export const PIE_SIN_MARCA = "Si no lo sabes, déjalo así: lo completa Compras.";
 
 /** Pone el proveedor de todo lo de una marca en un envío sin aviso abierto (`null` = sin marca). */
 export const RPC_PONER_PROVEEDOR_DE_MARCA = "poner_proveedor_de_marca";

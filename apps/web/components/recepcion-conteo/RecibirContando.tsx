@@ -16,6 +16,7 @@ import {
   argsAnotarCosto,
   argsGuardarConteo,
   claveDe,
+  deQuienLlego,
   conCostosAnotados,
   leerCostoCierre,
   type CostosAnotados,
@@ -529,7 +530,8 @@ export function RecibirContando({
           lineas={lineas}
           conteos={conteos}
           sinAviso={sinAviso}
-          proveedorPorConfirmar={base?.proveedorPorConfirmar ?? false}
+          // ADR-0752: solo lo que habrá que elegir al cerrar. Lo que la base ya sabe de quién es, y lo sin marca (lo completa Compras), no se avisa.
+          proveedorPorConfirmar={sinAviso && deQuienLlego(lineas, {}, base?.sugeridos).some((f) => f.marca && !f.proveedor)}
           reabierto={reabierto}
           catalogo={catalogoVivo}
           responsable={responsable}
@@ -576,6 +578,7 @@ export function RecibirContando({
             recordarEnCerrar(detalle.id, false);
             setPaso(2);
           }}
+          sugeridos={base?.sugeridos}
           detalle={detalle}
           version={version}
           lineas={lineas}

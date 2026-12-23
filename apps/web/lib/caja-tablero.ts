@@ -6,6 +6,8 @@ import { getDevolucionesPendientes } from "@/lib/devoluciones";
 import { getTrasladosPorAtender } from "@/lib/traslados";
 import { diaYHoraLima } from "@/lib/fechas-lima";
 import type { TarjetaCaja } from "@/lib/caja-tablero-reglas";
+import { leerPagosDeCambios } from "@/lib/cambio-pagos";
+import { plataDelCambio } from "@/lib/cambio-pagos-reglas";
 
 // Lo que el tablero de Caja muestra de las pantallas vecinas (spike docs/maquetas/caja-tablero-spike-2026-09/):
 // Apartados, Gastos del turno, Cambios y devoluciones, y los Pendientes antes de cerrar. SOLO LECTURA: todo sale de
@@ -157,8 +159,10 @@ export type PosventaDeCaja = {
   ventaId: string | null;
   /** Lo que le hizo a la caja, con signo: una devolución resta lo reembolsado; un cambio suma o resta su diferencia. */
   monto: number;
-  /** Con qué se pagó o se devolvió la diferencia; `null` si no hubo plata de por medio. */
+  /** Con qué se pagó o se devolvió; `null` si no hubo plata de por medio. Un cambio partido: «efectivo + yape» (ADR-0753). */
   metodo: string | null;
+  /** Cuánto de eso movió el cajón, con su signo: en un cambio partido, solo la parte en efectivo. */
+  efectivo: number;
   /** Quién aprobó la devolución o registró el cambio. */
   quien: string | null;
 };
@@ -180,14 +184,15 @@ export async function leerPosventaDeCaja(cajaId: string): Promise<PosventaDeCaja
       .eq("estado", "aprobada"),
   ]);
   if (cambios.error || devoluciones.error) return null;
+  const pagos = await leerPagosDeCambios(supabase, cambios.data ?? []);
+  if (pagos.error) return null;
   const filas = [
     ...(cambios.data ?? []).map((c) => {
-      const dif = Number(c.diferencia);
-      return { id: c.id, tipo: "cambio" as const, en: c.created_at, ventaId: c.venta_item?.venta_id ?? null, monto: dif, metodo: dif === 0 ? null : c.metodo_pago_diferencia, idQuien: c.usuario_id };
+      return { id: c.id, tipo: "cambio" as const, en: c.created_at, ventaId: c.venta_item?.venta_id ?? null, monto: Number(c.diferencia), ...plataDelCambio(c, pagos.data), idQuien: c.usuario_id };
     }),
     ...(devoluciones.data ?? []).map((d) => {
       const monto = Number(d.reembolso_monto ?? 0);
-      return { id: d.id, tipo: "devolucion" as const, en: d.aprobado_en ?? d.created_at, ventaId: d.venta_id, monto: -monto, metodo: monto === 0 ? null : d.reembolso_metodo, idQuien: d.aprobado_por };
+      return { id: d.id, tipo: "devolucion" as const, en: d.aprobado_en ?? d.created_at, ventaId: d.venta_id, monto: -monto, metodo: monto === 0 ? null : d.reembolso_metodo, efectivo: d.reembolso_metodo === "efectivo" ? -monto : 0, idQuien: d.aprobado_por };
     }),
   ];
   const ids = [...new Set(filas.map((f) => f.idQuien).filter((v): v is string => v !== null))];
@@ -204,7 +209,6 @@ export async function leerPosventaDeCaja(cajaId: string): Promise<PosventaDeCaja
 function tarjetaPosventa(filas: readonly PosventaDeCaja[] | null): ContextoTableroCaja["posventa"] {
   if (!filas) return null;
   const lista = filas.map((x) => {
-    const efectivo = x.metodo === "efectivo" ? x.monto : 0;
     const soles = `S/ ${Math.abs(x.monto).toFixed(2)}`;
     const texto =
       x.tipo === "cambio"
@@ -214,7 +218,7 @@ function tarjetaPosventa(filas: readonly PosventaDeCaja[] | null): ContextoTable
         : x.monto !== 0
           ? `Devolución · ${soles} por ${x.metodo ?? "—"}`
           : "Devolución · sin reembolso";
-    return { id: x.id, tipo: x.tipo, hora: diaYHoraLima(x.en).hora, texto, efectivo };
+    return { id: x.id, tipo: x.tipo, hora: diaYHoraLima(x.en).hora, texto, efectivo: x.efectivo };
   });
   return { lista, efectivoDevuelto: Math.round(lista.reduce((s, x) => s + (x.efectivo < 0 ? -x.efectivo : 0), 0) * 100) / 100 };
 }

@@ -215,7 +215,7 @@ begin
   foreach a in array array[
     $$'anulacion', retail.fn_asiento_cuenta_de_medio(c.metodo, 'entra')$$,
     $$'devolucion', retail.fn_asiento_cuenta_de_medio(dd.metodo, 'entra')$$,
-    $$'cambio', retail.fn_asiento_cuenta_de_medio(cb.metodo, 'entra'), 0, -cb.diferencia$$,
+    $$'cambio', retail.fn_asiento_cuenta_de_medio(pm.metodo_pago_diferencia, 'entra'), 0, -pm.diferencia$$,
     $$'anticipo_devuelto', retail.fn_asiento_cuenta_de_medio(sd.medio, 'entra')$$
   ] loop
     n := (length(v) - length(replace(v, a, ''))) / length(a);
