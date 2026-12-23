@@ -42,7 +42,7 @@ construir, en su «8 bis»). **Hecho en el código no es pegado en producción:*
 | `20261223010000` | Vigía de invariantes por pasos | 1 | con las tiendas cerradas | no |
 | `20261223011000` | La foto del diario escribe solo lo que cambió | 1 | con las tiendas cerradas | no |
 | `20261223012000` | Vigía de rendimiento con su poda | 2 | con las tiendas cerradas | no |
-| `20261223024000` | Finanzas bajo el tope | 2 | con las tiendas cerradas | no |
+| `20261223024000` | Finanzas bajo el tope | 4 | con las tiendas cerradas | no |
 | `20261223025000` | El libro diario en una lectura | 1 | con las tiendas cerradas | no |
 | `20261223030000` | Historial de una prenda y frescura | 1 | con las tiendas cerradas | no |
 | `20261223031000` | Rendimiento, Análisis, plan de compra y demanda | 1 | con las tiendas cerradas | no |

@@ -17,7 +17,7 @@
 --      los días 1..corte dos veces: 2.544 llamadas a `fn_parametros_caja` por lectura. Ahora, una por tienda y por día: 186.
 --   3. `fn_bal_stock` (la mercadería de cada sede en el balance) a una fecha PASADA llamaba a `fn_costo_en_al` una vez por cada línea de stock:
 --      144 mil llamadas y 907 mil bloques con un año de datos. Ahora cruza una vez con la historia de costos: 43 mil.
---   4. Cuatro índices parciales (PARTE 2). El diario vivo de un mes leía `movimientos` ENTERA siete veces que estos índices quitan (seis por los
+--   4. Cuatro índices parciales (PARTES 2, 3 y 4). El diario vivo de un mes leía `movimientos` ENTERA siete veces que estos índices quitan (seis por los
 --      cambios de prenda de una empresa aliada y una por lo que está a prueba) y `ventas` entera dos veces por las anuladas. Con ellos, el
 --      diario del mes en curso baja de 158.900 a 83.200 bloques. (Queda una lectura completa de `movimientos`, la de los conteos explicados:
 --      ADR-0761, «lo que no se pudo».) El cuarto es de las líneas vendidas sin costo: `fn_estado_resultados` leía `venta_items` entera para
@@ -42,13 +42,15 @@
 -- como terminal de una sola sede y sin cuenta; por cada sede; el mes en curso, el anterior, un año, un rango vacío y uno al revés.
 -- Todas las comparaciones iguales (ADR-0761 las cuenta).
 --
--- CÓMO SE PEGA. Dos partes, en orden, cada una en su ejecución. PARTE 1: solo `create or replace function` (reemplazos anclados y un candado de
--- md5 que frena si alguna de las tres funciones no es la de `main` ni la nueva). PARTE 2: cuatro `create index` parciales sobre `movimientos`,
--- `ventas` y `venta_items`; cada uno bloquea la escritura de su tabla mientras se construye (de 14 a 38 ms con un año de datos) y, si la tabla
--- está ocupada, corta a los 3 s sin aplicar nada: se repite. Sin políticas, sin `alter` de tablas, sin `drop trigger`. Las dos se pueden pegar dos veces.
--- La web no depende de esto: se puede pegar antes o después de publicar.
+-- CÓMO SE PEGA. Cuatro partes, en orden, cada una en su ejecución. PARTE 1: solo `create or replace function` (reemplazos anclados y un candado de
+-- md5 que frena si alguna de las tres funciones no es la de `main` ni la nueva). PARTES 2, 3 y 4: cuatro `create index` parciales, UNA TABLA POR
+-- PARTE (`movimientos`, `ventas`, `venta_items`); cada uno bloquea la escritura de su tabla mientras se construye (de 14 a 38 ms con un año de
+-- datos) y, si la tabla está ocupada, corta al segundo sin aplicar nada: se repite. NO JUNTARLAS: en una sola transacción toman `movimientos` y
+-- después piden `ventas`, al revés que `registrar_venta`, y se traban con una venta en curso (probado con cuatro cajas vendiendo a la vez:
+-- juntas, `deadlock detected`; separadas, 280 ventas sin un error y la más lenta en 0,21 s). Sin políticas, sin `alter` de tablas, sin
+-- `drop trigger`. Las cuatro se pueden pegar dos veces. La web no depende de esto: se puede pegar antes o después de publicar.
 --
--- VOLVER ATRÁS. PARTE 1: cada reemplazo al revés (`scripts/pruebas/_deshacer_20261223024000.mjs` lo arma leyendo este archivo). PARTE 2:
+-- VOLVER ATRÁS. PARTE 1: cada reemplazo al revés (`scripts/pruebas/_deshacer_20261223024000.mjs` lo arma leyendo este archivo). PARTES 2 a 4:
 -- `drop index retail.movimientos_cambio_idx, retail.movimientos_transferencia_recepcion_idx, retail.ventas_anulado_en_idx, retail.venta_items_sin_costo_idx;`.
 -- ============================================================================
 
@@ -257,14 +259,14 @@ $comprobar$;
 reset lock_timeout;
 select '20261223024000 · PARTE 1 · QUEDÓ BIEN: el estado de resultados, las metas del presupuesto y el valor del stock se calculan una vez' as resultado;
 
--- ===== PARTE 2 · Los cuatro índices =====
+-- ===== PARTE 2 · Los dos índices de movimientos =====
 -- Parciales: solo guardan las filas que tienen el dato, así que una venta o un movimiento de todos los días no los toca (`cambio_id`,
 -- `transferencia_recepcion_id` y `anulado_en` nacen vacíos; una prenda se vende con su costo). DECIDÍ índices y no reescribir las funciones que
 -- hacían la lectura completa (`fn_aliada_cambios`, `fn_a_prueba_cobrado_de`, `fn_asientos`, `fn_aliada_ventas`): el índice les sirve sin tocar su
 -- texto, que muchas pruebas vuelven a pegar por ancla. DESCARTÉ `create index concurrently`: el SQL Editor pega todo en una transacción. SE
--- ROMPE SI `movimientos`, `ventas` o `venta_items` están ocupadas más de 3 s al pegar: esta parte corta sin aplicar nada y se repite.
+-- ROMPE SI la tabla está ocupada más de un segundo al pegar: esa parte corta sin aplicar nada y se repite.
 set search_path = retail, public, extensions;
-set lock_timeout = '3s';
+set lock_timeout = '1s';
 
 -- Los cambios de prenda de una empresa aliada: `fn_aliada_cambios` busca las salidas de cada cambio (`m.cambio_id = …`) y, sin índice, leía
 -- `movimientos` entera; el diario la llama seis veces por lectura.
@@ -278,11 +280,25 @@ create index if not exists movimientos_transferencia_recepcion_idx on retail.mov
 comment on index retail.movimientos_transferencia_recepcion_idx is
   'ADR-0761: el movimiento de cada recepción de un traslado. Sin él, lo que está a prueba se buscaba leyendo todos los movimientos (fn_a_prueba_cobrado_de).';
 
+reset lock_timeout;
+select '20261223024000 · PARTE 2 · QUEDÓ BIEN: los dos índices de movimientos están' as resultado;
+
+-- ===== PARTE 3 · El índice de ventas =====
+set search_path = retail, public, extensions;
+set lock_timeout = '1s';
+
 -- Las ventas anuladas en un rango: el diario (`fn_asientos`) y lo de las aliadas (`fn_aliada_ventas`) las buscan por la fecha en que se
 -- anularon y leían `ventas` entera cada vez.
 create index if not exists ventas_anulado_en_idx on retail.ventas (anulado_en) where anulado_en is not null;
 comment on index retail.ventas_anulado_en_idx is
   'ADR-0761: las ventas anuladas por la fecha en que se anularon. Sin él, el diario leía ventas entera dos veces por lectura.';
+
+reset lock_timeout;
+select '20261223024000 · PARTE 3 · QUEDÓ BIEN: el índice de ventas está' as resultado;
+
+-- ===== PARTE 4 · El índice de venta_items =====
+set search_path = retail, public, extensions;
+set lock_timeout = '1s';
 
 -- Las líneas vendidas sin costo cargado: `fn_estado_resultados` las cuenta aparte (el margen sale inflado) y leía `venta_items` entera o, desde
 -- la sexta llamada en una misma conexión, la buscaba venta por venta. Son pocas: con el índice, los dos planes leen solo esas.
@@ -300,4 +316,4 @@ end
 $comprobar_indices$;
 
 reset lock_timeout;
-select '20261223024000 · PARTE 2 · QUEDÓ BIEN: los cuatro índices están' as resultado;
+select '20261223024000 · PARTE 4 · QUEDÓ BIEN: los cuatro índices están' as resultado;

@@ -88,7 +88,7 @@ if (FUNCIONES.size === 0) {
   process.exit(1);
 }
 const MIGRACION = readFileSync(new URL("../../supabase/migrations/20261223024000_finanzas_bajo_el_tope.sql", import.meta.url), "utf8");
-// Los índices de la PARTE 2 (se leen de ella): con `--ocho`, la versión de antes se mide sin ellos.
+// Los índices de las PARTES 2 a 4 (se leen de ahí): con `--ocho`, la versión de antes se mide sin ellos.
 const INDICES = [...MIGRACION.matchAll(/^create index if not exists (\w+) on/gm)].map((m) => m[1]);
 
 // ---- --ocho: ocho llamadas seguidas en una misma conexión, como las que hace la API ---------------------------------------------------------
@@ -544,7 +544,7 @@ esperar("y otro de una prenda de la empresa aliada, que su cuenta ve (sin aliada
 esperar("la escena tiene un mes con la foto del diario al día y otro con la foto vencida por un gasto que llegó tarde", escena.get("fotos tomadas") === "true" && escena.get("un mes con la foto al día y otro vencido") === "true", JSON.stringify([...escena]));
 esperar("y los dos caminos se recorren: el mes al día se lee de su foto y el vencido se arma en vivo", escena.get("el mes al día se lee de su foto y el vencido, en vivo") === "true", JSON.stringify([...escena]));
 esperar("la migración 20261223024000 está aplicada en esta base (cada función con su cuerpo nuevo)", estructura.get("aplicada") === "true", "Aplícala antes: sin ella se compararía cada función consigo misma.");
-esperar(`los ${INDICES.length} índices de la PARTE 2 están`, INDICES.length > 0 && estructura.get("indices") === "true");
+esperar(`los ${INDICES.length} índices de las PARTES 2 a 4 están`, INDICES.length > 0 && estructura.get("indices") === "true");
 esperar("los permisos no cambiaron: las dos de uso interno siguen cerradas y el estado de resultados lo llama solo quien tiene sesión", estructura.get("permisos") === "true");
 esperar("la versión de antes se pudo armar (los reemplazos de la migración, al revés)", estructura.get("deshecha") === "true", "El ayudante _deshacer_20261223024000.mjs no devolvió las funciones a su cuerpo de main.");
 esperar("y al rehacerlos, y después de los controles, las funciones quedan al byte como las dejó la migración", estructura.get("rehecha") === "true" && estructura.get("tras los controles") === "true");
