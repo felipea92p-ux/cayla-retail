@@ -1428,7 +1428,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   calzan" solo para líderes) → `CambiosPanel.tsx` (bloques "Iniciar un cambio" y "Actividad
   reciente", filas en `CambiosVentas.tsx`) → `CambiosFlujo.tsx` (Venta → Prenda → Reemplazo →
   Confirmación, sin modal; paso 3 en `CambioReemplazo.tsx`, piezas de lectura en
-  `CambioResumen.tsx`) → RPC `registrar_cambio` (motivo + condición de la prenda que vuelve:
+  `CambioResumen.tsx`, el medio de la diferencia en `CambioMedio.tsx` con las fichas de Vender) → RPC `registrar_cambio` (motivo + condición de la prenda que vuelve:
   vendible al piso, no vendible a cuarentena con fila en `prendas_danadas.cambio_id`; rechaza
   ventas anuladas; migración 20260919000100; y desde el ADR-0385 rechaza una prenda nueva cuyo
   precio de cambio es 0 —`cambio_sin_precio`, 20261012201000—, que la pantalla adelanta en
@@ -1446,6 +1446,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   crédito colgados del primero por `fn_documentos_de_la_tanda`; `previsualizar_documentos_tanda` los anuncia; INV-30 mira el conjunto; una prenda puede
   volver SIN reemplazo —«No se lleva otra por esta», `Seleccion.sinReemplazo`, `variante_nueva_id` nulo, `cambios_sin_prenda_en_tanda`, INV-31— y su valor se
   resta de la cuenta; migraciones 20261215211000/212000/213000/214000, sin pegar en producción).
+  **Desde el ADR-0753 (2026-12-22) la diferencia se paga con uno o VARIOS medios, como en Vender:** `CambioMedio.tsx` (fichas `<FichasMedioVarias>` y un monto por medio; reglas
+  en `lib/cambio-pagos-reglas.ts`), nada viene marcado, y con dos o más `CambiosFlujo` llama a la RPC `registrar_cambio_con_pagos` (compone las de siempre con el medio 'mixto' y anota
+  `cambio_pagos`). La web lo ofrece solo si responde `fn_cambio_acepta_varios_medios`. Quien suma plata de cambios por medio lee la vista `cambios_por_medio`; Caja los lee con
+  `lib/cambio-pagos.ts` (migraciones 20261222231000/232000/233000, en producción desde el 2026-12-22).
   `registrar_cambio_varias` (una entrada, una salida por prenda, todo o nada; renglones en
   `cambio_salidas`, de solo agregar, con su llave diferida al cambio; operación propia
   `registrar_cambio_varias` en `OPERACIONES_CON_MARCA` y en `fn_resolver_intento`). Sin extras, el

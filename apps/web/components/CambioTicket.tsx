@@ -14,7 +14,7 @@ import { useTituloDeImpresion } from "@/lib/useTituloDeImpresion";
 import { soles } from "@/lib/compras-reglas";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
 import { ReciboTermico } from "@/components/ReciboTermico";
-import type { MetodoDiferencia } from "@/lib/cambios-reglas";
+import type { PagoDiferencia } from "@/lib/cambio-pagos-reglas";
 import {
   comprobanteNuevo,
   documentosParaMensaje,
@@ -57,9 +57,9 @@ export type TicketCambio = {
   registradoEn: string;
   /** El id completo del cambio (`operacion` son sus 8 primeros caracteres): con él se leen sus comprobantes. */
   cambioId?: string;
-  /** Un cambio con diferencia cuando la base ya emite sus comprobantes (ADR-0671): lo que se esperaba que saliera, el medio de la
+  /** Un cambio con diferencia cuando la base ya emite sus comprobantes (ADR-0671): lo que se esperaba que saliera, con qué se pagó la
    *  diferencia y cómo se llama cada prenda que se lleva (el ítem del comprobante solo trae su `variante_id`). Sin esto, el ticket de siempre. */
-  documentos?: { esperado: DocumentosDelCambio; metodo: MetodoDiferencia; prendas: PrendasDelCambio };
+  documentos?: { esperado: DocumentosDelCambio; pagos: readonly PagoDiferencia[]; prendas: PrendasDelCambio };
 };
 
 function Linea({ titulo, children }: { titulo: string; children: React.ReactNode }) {

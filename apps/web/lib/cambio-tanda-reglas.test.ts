@@ -157,7 +157,7 @@ describe("filaCompleta y validarTanda — lo que frena a la tanda", () => {
 
   it("dice qué prenda falta terminar y por qué", () => {
     const filas = filasDeLaTanda(["i1", "i2"], venta, { i1: eleccion("pantalon"), i2: eleccion("casaca", { motivo: null }) }, porProducto);
-    const r = validarTanda(filas, { ...contexto, diferencia: 115, metodo: "tarjeta" });
+    const r = validarTanda(filas, { ...contexto, diferencia: 115, pagos: [{ metodo: "tarjeta", monto: 115 }] });
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ clave: "prenda", estado: "pendiente", titulo: "Falta terminar falda" });
     expect(r[0]!.detalle).toMatch(/por qué la cambia/i);
@@ -166,30 +166,34 @@ describe("filaCompleta y validarTanda — lo que frena a la tanda", () => {
   it("la misma prenda en dos turnos sin piso para las dos se frena (la base lo rechazaría al mover el stock)", () => {
     // La casaca tiene 1 en el piso y las dos filas piden una.
     const filas = filasDeLaTanda(["i1", "i2"], venta, { i1: eleccion("casaca"), i2: eleccion("casaca") }, porProducto);
-    const r = validarTanda(filas, { ...contexto, diferencia: 175, metodo: "tarjeta" });
+    const r = validarTanda(filas, { ...contexto, diferencia: 175, pagos: [{ metodo: "tarjeta", monto: 175 }] });
     expect(r.some((x) => x.clave === "stock" && x.estado === "alerta" && /Pides 2 de casaca/.test(x.titulo))).toBe(true);
   });
 
   it("con la caja cerrada, una diferencia en efectivo frena; con otro medio, no", () => {
     const filas = filasDeLaTanda(["i1", "i2"], venta, { i1: eleccion("pantalon"), i2: eleccion("gorro") }, porProducto);
     const cerrada = { ...contexto, cajaAbierta: false };
-    expect(validarTanda(filas, { ...cerrada, diferencia: -24.9, metodo: "efectivo" }).some((x) => x.clave === "caja")).toBe(true);
-    expect(validarTanda(filas, { ...cerrada, diferencia: -24.9, metodo: "yape" })).toEqual([]);
+    expect(validarTanda(filas, { ...cerrada, diferencia: -24.9, pagos: [{ metodo: "efectivo", monto: 24.9 }] }).some((x) => x.clave === "caja")).toBe(true);
+    expect(validarTanda(filas, { ...cerrada, diferencia: -24.9, pagos: [{ metodo: "yape", monto: 24.9 }] })).toEqual([]);
     // Con el neto en cero pero filas que suben y bajan, cada fila igual mueve el cajón: la base pide la caja abierta por fila.
-    expect(validarTanda(filas, { ...cerrada, diferencia: 0, metodo: "efectivo" }).some((x) => x.clave === "caja")).toBe(true);
+    expect(validarTanda(filas, { ...cerrada, diferencia: 0, pagos: [{ metodo: "efectivo", monto: 0 }] }).some((x) => x.clave === "caja")).toBe(true);
     // Sin ninguna diferencia en ninguna fila (el mismo modelo en otra talla, sin diferencia) la caja cerrada no importa.
     const sinDiferencia = filasDeLaTanda(["i1"], venta, { i1: eleccion("blusa", { talla: "L" }) }, porProducto);
-    expect(validarTanda(sinDiferencia, { ...cerrada, diferencia: 0, metodo: "efectivo" })).toEqual([]);
+    expect(validarTanda(sinDiferencia, { ...cerrada, diferencia: 0, pagos: [{ metodo: "efectivo", monto: 0 }] })).toEqual([]);
+    // Sin elegir el medio lo pide, también con el neto en cero si alguna fila mueve plata; sin nada que mover, no (ADR-0753).
+    expect(validarTanda(filas, { ...cerrada, diferencia: -24.9, pagos: [] })).toEqual([{ clave: "medio", estado: "pendiente", titulo: "Falta elegir cómo se le devuelve" }]);
+    expect(validarTanda(filas, { ...cerrada, diferencia: 0, pagos: [] })[0]?.titulo).toBe("Falta elegir con qué medio se mueve la plata");
+    expect(validarTanda(sinDiferencia, { ...cerrada, diferencia: 0, pagos: [] })).toEqual([]);
   });
 
   it("una tanda sana no tiene nada que decir", () => {
     const filas = filasDeLaTanda(["i1", "i2"], venta, { i1: eleccion("pantalon"), i2: eleccion("gorro") }, porProducto);
-    expect(validarTanda(filas, { ...contexto, diferencia: -24.9, metodo: "tarjeta" })).toEqual([]);
+    expect(validarTanda(filas, { ...contexto, diferencia: -24.9, pagos: [{ metodo: "tarjeta", monto: 24.9 }] })).toEqual([]);
   });
 
   it("las revisiones de una fila traen las de siempre (plazo, motivo, stock)", () => {
     const f = filasDeLaTanda(["i1"], venta, { i1: eleccion("pantalon") }, porProducto)[0]!;
-    const claves = validacionesDeLaFila(f, { ...contexto, diferencia: 30, metodo: "tarjeta" }).map((x) => x.clave);
+    const claves = validacionesDeLaFila(f, { ...contexto, diferencia: 30, pagos: [{ metodo: "tarjeta", monto: 30 }] }).map((x) => x.clave);
     expect(claves).toEqual(expect.arrayContaining(["compra", "plazo", "prenda", "motivo", "stock"]));
   });
 });
@@ -267,7 +271,7 @@ describe("una prenda que vuelve SIN reemplazo: traer dos y llevarse una más car
 
   it("su revisión no pide talla ni color: dice que su valor se resta, y sigue pidiendo el motivo", () => {
     const [, fila] = filasDeLaTanda(["i1", "i2"], venta, { i1: eleccion("casaca"), i2: sin() }, porProducto);
-    const r = validacionesDeLaFila(fila!, { ...contexto, diferencia: 0, metodo: "efectivo" });
+    const r = validacionesDeLaFila(fila!, { ...contexto, diferencia: 0, pagos: [{ metodo: "efectivo", monto: 0 }] });
     expect(r.find((v) => v.clave === "stock")).toMatchObject({ estado: "ok", titulo: "Su valor se resta de la cuenta" });
     expect(filaCompleta(fila!, contexto)).toBe(true);
     const [, sinMotivo] = filasDeLaTanda(["i1", "i2"], venta, { i1: eleccion("casaca"), i2: sin({ motivo: null }) }, porProducto);
@@ -276,13 +280,13 @@ describe("una prenda que vuelve SIN reemplazo: traer dos y llevarse una más car
 
   it("si nadie se lleva nada, la tanda no es un cambio: se frena y dice por qué", () => {
     const filas = filasDeLaTanda(["i1", "i2"], venta, { i1: sin({ productoId: "blusa" }), i2: sin() }, porProducto);
-    const r = validarTanda(filas, { ...contexto, diferencia: -144.8, metodo: "tarjeta" });
+    const r = validarTanda(filas, { ...contexto, diferencia: -144.8, pagos: [{ metodo: "tarjeta", monto: 144.8 }] });
     expect(r[0]).toMatchObject({ clave: "prenda", estado: "alerta", titulo: "Alguna prenda tiene que llevarse algo" });
   });
 
   it("una tanda sana con una prenda sin reemplazo no tiene nada que decir", () => {
     const filas = filasDeLaTanda(["i1", "i2"], venta, { i1: eleccion("casaca"), i2: sin() }, porProducto);
-    expect(validarTanda(filas, { ...contexto, diferencia: 15.1, metodo: "tarjeta" })).toEqual([]);
+    expect(validarTanda(filas, { ...contexto, diferencia: 15.1, pagos: [{ metodo: "tarjeta", monto: 15.1 }] })).toEqual([]);
   });
 
   it("solo se puede marcar si otra prenda se lleva algo; quitar la marca siempre se puede", () => {

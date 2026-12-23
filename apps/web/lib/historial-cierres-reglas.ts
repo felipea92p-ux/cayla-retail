@@ -5,6 +5,7 @@ import type { CierreCaja } from "@/lib/caja";
 import { horaDelDiaLima } from "./panel-serie";
 import { claseDeManual, claveDeMetodo, cobradoDelTurno, pasaFiltroMovimiento, type ClaseMovimiento, type FiltroMovimientos, type MetodoCobrado } from "./caja-tablero-reglas";
 import { gastoDeLaNota } from "./caja-movimiento-reglas";
+import { mediosDelTexto } from "./cambio-pagos-reglas";
 import { NOMBRES_MES, type Mes } from "./facturacion-reglas";
 
 const ZONA = "America/Lima";
@@ -80,7 +81,7 @@ export function claseDelHecho(e: HechoParaFiltrar): { clase: ClaseMovimiento; ef
   if (e.tipo === "venta") return { clase: "venta", efectivo: !e.anulada && e.metodos.includes("efectivo") };
   if (e.tipo === "movimiento") return { clase: claseDeManual(e.direccion, gastoDeLaNota(e.nota) !== null), efectivo: true };
   if (e.tipo === "devolucion") return { clase: "devolucion", efectivo: e.metodo === "efectivo" && e.monto > 0 };
-  return { clase: "cambio", efectivo: e.metodo === "efectivo" && e.diferencia !== 0 };
+  return { clase: "cambio", efectivo: mediosDelTexto(e.metodo).includes("efectivo") && e.diferencia !== 0 };
 }
 
 /** El combo «Ver» del detalle de un cierre: dice lo mismo que en Caja (`pasaFiltroMovimiento`), sobre los hechos de la caja cerrada. */

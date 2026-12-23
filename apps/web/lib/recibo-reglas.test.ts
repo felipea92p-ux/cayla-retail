@@ -266,21 +266,27 @@ describe("armarReciboDeCambio — el comprobante nuevo de un cambio (ADR-0671)",
     cliente: { tipoDoc: "sin_documento" as const, numDoc: null, nombre: null },
     lineas: [{ cantidad: 1, referencia: "Blusa Emma", codigo: "BLU-0001-NEG-M", precioUnitario: 100, descuentoUnitario: 0, detalle: "Negro · Talla M" }],
     credito: "Nota de crédito BC05-000012",
-    metodo: "efectivo" as const,
+    pagos: [{ metodo: "efectivo" as const, monto: 20 }],
   };
 
   it("cobró la diferencia: lo devuelto más lo cobrado es el total, y las cifras son las del comprobante", () => {
     const r = armarReciboDeCambio({ ...base, diferencia: 20 });
     expect([r.subtotal, r.igv, r.total]).toEqual([84.75, 15.25, 100]);
     expect(r.pagos).toEqual([]);
-    expect(r.cambio).toMatchObject({ credito: { texto: "Nota de crédito BC05-000012", monto: 80 }, cobrado: { metodo: "efectivo", monto: 20 }, devuelto: null });
-    expect(r.cambio!.credito.monto + (r.cambio!.cobrado?.monto ?? 0) - (r.cambio!.devuelto?.monto ?? 0)).toBe(r.total);
+    expect(r.cambio).toMatchObject({ credito: { texto: "Nota de crédito BC05-000012", monto: 80 }, cobrado: [{ metodo: "efectivo", monto: 20 }], devuelto: [] });
+    expect(r.cambio!.credito.monto + r.cambio!.cobrado[0]!.monto).toBe(r.total);
+  });
+
+  it("la diferencia pagada con dos medios: un renglón por medio, y la cuenta sigue cerrando (ADR-0753)", () => {
+    const r = armarReciboDeCambio({ ...base, diferencia: 20, pagos: [{ metodo: "efectivo", monto: 12.5 }, { metodo: "yape", monto: 7.5 }] });
+    expect(r.cambio!.cobrado).toEqual([{ metodo: "efectivo", monto: 12.5 }, { metodo: "yape", monto: 7.5 }]);
+    expect(r.cambio!.credito.monto + r.cambio!.cobrado.reduce((suma, p) => suma + p.monto, 0)).toBe(r.total);
   });
 
   it("devolvió plata: el papel lo dice, y la cuenta sigue cerrando", () => {
-    const r = armarReciboDeCambio({ ...base, comprobante: { ...base.comprobante, subtotal: 59.32, igv: 10.68, total: 70 }, diferencia: -10, metodo: "yape" });
-    expect(r.cambio).toMatchObject({ credito: { texto: "Nota de crédito BC05-000012", monto: 80 }, cobrado: null, devuelto: { metodo: "yape", monto: 10 } });
-    expect(r.cambio!.credito.monto - r.cambio!.devuelto!.monto).toBe(r.total);
+    const r = armarReciboDeCambio({ ...base, comprobante: { ...base.comprobante, subtotal: 59.32, igv: 10.68, total: 70 }, diferencia: -10, pagos: [{ metodo: "yape", monto: 10 }] });
+    expect(r.cambio).toMatchObject({ credito: { texto: "Nota de crédito BC05-000012", monto: 80 }, cobrado: [], devuelto: [{ metodo: "yape", monto: 10 }] });
+    expect(r.cambio!.credito.monto - r.cambio!.devuelto[0]!.monto).toBe(r.total);
   });
 
   it("una nota de venta no desglosa IGV", () => {

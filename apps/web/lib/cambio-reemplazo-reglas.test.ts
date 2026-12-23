@@ -72,7 +72,7 @@ const sel = (extra: Partial<Seleccion> = {}): Seleccion => ({
   color: null,
   condicionElegida: "vendible",
   cantidad: 1,
-  metodo: "efectivo",
+  pagos: [],
   ...extra,
 });
 const derivar = (extra: Partial<Seleccion> = {}, cat = porProducto) => derivarReemplazo(linea, cat, sel(extra));
@@ -174,7 +174,7 @@ describe("descripcionNueva — una prenda sin talla ni color se nombra por su re
       nueva,
       sede: "Tienda Lima",
       diferencia: 0,
-      metodo: "efectivo",
+      pagos: [],
       cajaAbierta: false,
     }).find((v) => v.clave === "stock");
     expect(stock?.titulo).toBe("Cinturón Cuero está apartada para un cliente en Tienda Lima");
@@ -677,7 +677,7 @@ describe("el cambio nuevo arranca sin prendas extra y sin nada elegido a ciegas"
 });
 
 describe("impactoCambio — cada prenda que sale del piso se dice por separado (ADR-0470)", () => {
-  const base = { devuelta: "Body · Negro · M", entregada: "Top Rib · Negro · S", cantidad: 1, condicion: "vendible" as const, diferencia: 25.9, metodo: "qr" as const, sede: "Tienda Lima" };
+  const base = { devuelta: "Body · Negro · M", entregada: "Top Rib · Negro · S", cantidad: 1, condicion: "vendible" as const, diferencia: 25.9, pagos: [{ metodo: "qr" as const, monto: 25.9 }], sede: "Tienda Lima" };
 
   it("con varias prendas: una entrada y una salida por prenda, con su cantidad", () => {
     const i = impactoCambio({ ...base, entregadas: [{ prenda: "Top Rib · Negro · S", cantidad: 1 }, { prenda: "Top Rib · Blanco · M", cantidad: 2 }] });

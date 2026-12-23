@@ -3102,7 +3102,7 @@ input[role="combobox"]::-webkit-contacts-auto-fill-button {
   @media (hover: hover) {
     .hoja-cobro-medio:hover { border-color: var(--c); transform: translateY(-3px); }
   }
-  .hoja-cobro-medio:focus-visible { outline: 2px solid var(--color-rojo); outline-offset: 2px; }
+  .hoja-cobro-medio:focus-visible { outline: var(--foco-ancho) solid var(--foco-color); outline-offset: var(--foco-separacion); }
   /* El cuadrado es su propio contenedor: el nombre cabe entero aunque la hoja sea angosta (menú lateral abierto). */
   .hoja-cobro-medio { container-type: inline-size; }
   /* El nombre va en el piso de la escala (13 px, ADR-0691) y ya no se achica con la ficha: antes bajaba hasta 9 px. Lo que cede es el

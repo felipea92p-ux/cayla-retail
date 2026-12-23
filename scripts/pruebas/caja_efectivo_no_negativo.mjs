@@ -250,7 +250,7 @@ select pg_sleep(${dormir});`;
 {
   const r = correr(`begin;\n${PARTE1}\n${PARTE2}\n${PARTE1}\n${PARTE2}
 select 'disparadores|' || count(*) from pg_trigger where tgname like '%efectivo_no_negativo';`);
-  esperar("las dos partes se pueden pegar dos veces: quedan cinco disparadores", r.ok && r.salida.includes("disparadores|5"), r.salida || r.error);
+  esperar("las dos partes se pueden pegar dos veces: quedan seis disparadores (el sexto es el de los pagos partidos de un cambio, ADR-0753)", r.ok && r.salida.includes("disparadores|6"), r.salida || r.error);
 }
 
 console.log(fallas ? `\n${fallas} de ${total} en rojo.` : `\n${total}/${total} pruebas en verde.`);

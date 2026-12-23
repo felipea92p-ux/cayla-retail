@@ -65,14 +65,14 @@ export type ReciboVenta = {
   cambio?: PagoDelCambio | null;
 };
 
-/** Cómo se pagó el comprobante nuevo de un cambio: `credito.monto + cobrado − devuelto = total`, al céntimo (`armarReciboDeCambio`). */
+/** Cómo se pagó el comprobante nuevo de un cambio: `credito.monto + Σ cobrado − Σ devuelto = total`, al céntimo (`armarReciboDeCambio`). */
 export type PagoDelCambio = {
   /** «Nota de crédito BC05-000012» (o la compra, si la nota todavía espera a SUNAT) y lo que vale lo devuelto. */
   credito: { texto: string; monto: number };
-  /** La diferencia que se cobró, con su medio. */
-  cobrado: { metodo: MetodoPagoVenta; monto: number } | null;
-  /** Lo que se le devolvió al cliente porque lo nuevo vale menos, con su medio. */
-  devuelto: { metodo: MetodoPagoVenta; monto: number } | null;
+  /** La diferencia que se cobró, un renglón por medio (ADR-0753). Vacía si no se cobró nada. */
+  cobrado: { metodo: MetodoPagoVenta; monto: number }[];
+  /** Lo que se le devolvió al cliente porque lo nuevo vale menos, un renglón por medio. */
+  devuelto: { metodo: MetodoPagoVenta; monto: number }[];
   /** El pie del papel: «Cambio de Boleta B001-000002 · Nota de crédito BC01-000001». */
   referencia: string;
 };
@@ -93,6 +93,10 @@ export const NOMBRE_METODO: Record<MetodoPagoVenta, string> = {
  *  los dos nombres y su CSS (`.hoja-cobro-nombre-corto`) muestra el corto bajo 6 rem de ficha (una tablet a 1024 px); la grilla de cinco
  *  medios de Apartados (unos 50 px por ficha) lleva solo el corto. */
 export const NOMBRE_CORTO: Partial<Record<MetodoPagoVenta, string>> = { transferencia: "Transf." };
+
+/** Cómo se nombra un medio dentro de una frase: las marcas con mayúscula, lo demás en minúscula («Venta · efectivo», «Con Yape»). */
+const MEDIO_EN_FRASE: Record<string, string> = { efectivo: "efectivo", tarjeta: "tarjeta", yape: "Yape", plin: "Plin", transferencia: "transferencia", qr: "QR" };
+export const medioEnFrase = (metodo: string): string => MEDIO_EN_FRASE[metodo] ?? metodo;
 
 /** Cómo se dice el redondeo del efectivo en el papel y en las pantallas de la venta (ADR-0311). */
 export const TEXTO_REDONDEO = "Redondeo de efectivo";
@@ -164,7 +168,7 @@ export function armarRecibo(entrada: {
 /**
  * El papel del comprobante nuevo de un cambio con diferencia (ADR-0671). Las cifras son las del comprobante que emitió la base (subtotal,
  * IGV y total: no se recalculan), y las líneas, sus ítems. La forma de pago se arma para que sume el total: lo devuelto vale
- * `total − diferencia` (lo que pagó por la prenda que trajo), y la diferencia se cobró (o se devolvió) con su medio.
+ * `total − diferencia` (lo que pagó por la prenda que trajo), y la diferencia se cobró (o se devolvió) con sus medios.
  */
 export function armarReciboDeCambio(entrada: {
   comprobante: { tipo: TipoReciboFiscal; serie: string; numero: number; created_at: string; subtotal: number; igv: number; total: number };
@@ -175,7 +179,8 @@ export function armarReciboDeCambio(entrada: {
   credito: string;
   /** Lo que se cobró (positiva) o se devolvió (negativa) por la diferencia. */
   diferencia: number;
-  metodo: MetodoPagoVenta;
+  /** Con qué medios se movió esa diferencia, en positivo: suman su valor. */
+  pagos: readonly { metodo: MetodoPagoVenta; monto: number }[];
   atendio?: string | null;
   /** El documento de la compra que se cambió («Boleta B001-000002»), para el pie del papel. */
   compra?: string | null;
@@ -210,8 +215,8 @@ export function armarReciboDeCambio(entrada: {
     cupon: null,
     cambio: {
       credito: { texto: entrada.credito, monto: redondear2(total - diferencia) },
-      cobrado: diferencia > 0 ? { metodo: entrada.metodo, monto: diferencia } : null,
-      devuelto: diferencia < 0 ? { metodo: entrada.metodo, monto: -diferencia } : null,
+      cobrado: diferencia > 0 ? entrada.pagos.map(({ metodo, monto }) => ({ metodo, monto })) : [],
+      devuelto: diferencia < 0 ? entrada.pagos.map(({ metodo, monto }) => ({ metodo, monto })) : [],
       referencia: [entrada.compra ? `Cambio de ${entrada.compra}` : "Cambio", entrada.credito].filter(Boolean).join(" · "),
     },
   };
