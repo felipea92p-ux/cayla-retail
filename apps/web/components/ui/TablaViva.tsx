@@ -203,6 +203,9 @@ const LETRA = preferenciaDelAparato("cayla-letra-tabla", "grande", "normal");
 /** Más filas a la vista, para quien revisa muchas seguidas (ADR-0611, mejora 9). Con el dedo la fila sigue en 44 px. */
 const DENSIDAD = preferenciaDelAparato("cayla-densidad-tabla", "compacta", "comoda");
 
+/** Dentro de una fila abierta, con más filas que estas ya ayuda ordenar y filtrar en la tarjeta; con menos, se ven todas de una vez. */
+const FILAS_PARA_ORDENAR = 6;
+
 type Globo = { tipo: "columna"; clave: string } | { tipo: "orden" };
 
 export function TablaViva<F>({
@@ -224,6 +227,7 @@ export function TablaViva<F>({
   guiaFila,
   guiaPie,
   cifrasCentradas = false,
+  dentro = false,
 }: {
   tabla: TablaVivaEstado<F>;
   /** La clave de React de cada fila. */
@@ -255,6 +259,9 @@ export function TablaViva<F>({
   /** Cada cifra centrada bajo su cabecera, en vez de en la caja del monto más largo con las cifras a la derecha. Para columnas con
    *  rangos («S/ 27 – 28.25») junto a montos cortos («S/ 40»): ahí la caja corría lo corto a la derecha (Ingresos, Felipe 2026-11-11). */
   cifrasCentradas?: boolean;
+  /** La tabla vive dentro de una fila que se abrió (un envío de Ingresos), que ya dice qué es y cuánto suma: la frase sale solo al filtrar, y en la
+   *  tarjeta los globos solo si hay filas que ordenar. Así lo primero que se ve son las filas. */
+  dentro?: boolean;
 }) {
   const { columnas, filas, visibles, filtros, orden } = tabla;
   const letraGrande = useSyncExternalStore(LETRA.suscribir, LETRA.leer, () => false);
@@ -408,71 +415,75 @@ export function TablaViva<F>({
 
   return (
     <div className="tv-zona">
-      <div className="tv-barra">
-        <p className="tv-frase" aria-live="polite" data-guia={guiaFrase}>
-          {frase.map((p, k) => (p.fuerte ? <b key={k}>{p.texto}</b> : <Fragment key={k}>{p.texto}</Fragment>))}
-        </p>
-        <div className="tv-letra">
-          <Interruptor activo={compacta} onActivo={DENSIDAD.poner} etiqueta="Compacta" />
-          <Interruptor activo={letraGrande} onActivo={LETRA.poner} etiqueta="Letra grande" />
-        </div>
-        {pildoras.length > 0 && (
-          <div className="tv-puestos">
-            {pildoras.map((p) => (
-              <FiltroPuesto key={p.clave} onQuitar={p.quitar} etiqueta={`Quitar ${p.texto}`}>
-                {p.texto}
-              </FiltroPuesto>
-            ))}
-            {pildoras.length > 1 && <BotonLimpiar onClick={limpiarTodo}>{textoLimpiar}</BotonLimpiar>}
+      {(!dentro || pildoras.length > 0) && (
+        <div className="tv-barra">
+          <p className="tv-frase" aria-live="polite" data-guia={guiaFrase}>
+            {frase.map((p, k) => (p.fuerte ? <b key={k}>{p.texto}</b> : <Fragment key={k}>{p.texto}</Fragment>))}
+          </p>
+          <div className="tv-letra">
+            <Interruptor activo={compacta} onActivo={DENSIDAD.poner} etiqueta="Compacta" />
+            <Interruptor activo={letraGrande} onActivo={LETRA.poner} etiqueta="Letra grande" />
           </div>
-        )}
-      </div>
+          {pildoras.length > 0 && (
+            <div className="tv-puestos">
+              {pildoras.map((p) => (
+                <FiltroPuesto key={p.clave} onQuitar={p.quitar} etiqueta={`Quitar ${p.texto}`}>
+                  {p.texto}
+                </FiltroPuesto>
+              ))}
+              {pildoras.length > 1 && <BotonLimpiar onClick={limpiarTodo}>{textoLimpiar}</BotonLimpiar>}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* En la tarjeta (bajo 660 px de tabla) la cabecera no cabe: sus globos se abren desde estas píldoras. */}
-      <div className="tv-filtros-m">
-        {conOrden.length > 0 && (
-          <button
-            type="button"
-            className="pildora-cayla tv-pildora-m"
-            aria-haspopup="dialog"
-            aria-expanded={globo?.tipo === "orden"}
-            aria-label={columnaOrdenada && orden ? `Ordenar. Ahora: ${columnaOrdenada.titulo}, ${(columnaOrdenada.textosOrden ?? textosDeOrden(columnaOrdenada.tipo))[orden.dir]}` : "Ordenar"}
-            onClick={(e) => abrirGlobo({ tipo: "orden" }, e.currentTarget)}
-          >
-            {columnaOrdenada && orden ? (
-              <>
-                {columnaOrdenada.titulo}
-                <ArrowDown aria-hidden className="tv-flecha-puesta h-3.5 w-3.5" data-dir={orden.dir} />
-              </>
-            ) : (
-              <>
-                <ArrowDownUp aria-hidden className="h-3.5 w-3.5" />
-                Ordenar
-              </>
-            )}
-          </button>
-        )}
-        {columnas
-          .filter((c) => c.filtra)
-          .map((c) => {
-            const puestas = filtros[c.clave] ?? [];
-            return (
-              <button
-                key={c.clave}
-                type="button"
-                className="pildora-cayla tv-pildora-m"
-                aria-pressed={puestas.length > 0}
-                aria-haspopup="dialog"
-                aria-expanded={globo?.tipo === "columna" && globo.clave === c.clave}
-                onClick={(e) => abrirGlobo({ tipo: "columna", clave: c.clave }, e.currentTarget)}
-              >
-                {c.titulo}
-                {puestas.length === 1 ? `: ${puestas[0]}` : puestas.length > 1 ? `: ${puestas.length}` : ""}
-                <ChevronDown aria-hidden className="h-3.5 w-3.5" />
-              </button>
-            );
-          })}
-      </div>
+      {(!dentro || pildoras.length > 0 || filas.length > FILAS_PARA_ORDENAR) && (
+        <div className="tv-filtros-m">
+          {conOrden.length > 0 && (
+            <button
+              type="button"
+              className="pildora-cayla tv-pildora-m"
+              aria-haspopup="dialog"
+              aria-expanded={globo?.tipo === "orden"}
+              aria-label={columnaOrdenada && orden ? `Ordenar. Ahora: ${columnaOrdenada.titulo}, ${(columnaOrdenada.textosOrden ?? textosDeOrden(columnaOrdenada.tipo))[orden.dir]}` : "Ordenar"}
+              onClick={(e) => abrirGlobo({ tipo: "orden" }, e.currentTarget)}
+            >
+              {columnaOrdenada && orden ? (
+                <>
+                  {columnaOrdenada.titulo}
+                  <ArrowDown aria-hidden className="tv-flecha-puesta h-3.5 w-3.5" data-dir={orden.dir} />
+                </>
+              ) : (
+                <>
+                  <ArrowDownUp aria-hidden className="h-3.5 w-3.5" />
+                  Ordenar
+                </>
+              )}
+            </button>
+          )}
+          {columnas
+            .filter((c) => c.filtra)
+            .map((c) => {
+              const puestas = filtros[c.clave] ?? [];
+              return (
+                <button
+                  key={c.clave}
+                  type="button"
+                  className="pildora-cayla tv-pildora-m"
+                  aria-pressed={puestas.length > 0}
+                  aria-haspopup="dialog"
+                  aria-expanded={globo?.tipo === "columna" && globo.clave === c.clave}
+                  onClick={(e) => abrirGlobo({ tipo: "columna", clave: c.clave }, e.currentTarget)}
+                >
+                  {c.titulo}
+                  {puestas.length === 1 ? `: ${puestas[0]}` : puestas.length > 1 ? `: ${puestas.length}` : ""}
+                  <ChevronDown aria-hidden className="h-3.5 w-3.5" />
+                </button>
+              );
+            })}
+        </div>
+      )}
 
       <div ref={tablaRef} className="tv-tabla" role="table" aria-label={etiqueta} data-guia={guia} data-letra={letraGrande ? "grande" : undefined} data-densidad={compacta ? "compacta" : undefined} style={estiloTabla}>
         <div className="tv-fondo" aria-hidden />

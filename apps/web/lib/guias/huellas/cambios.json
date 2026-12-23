@@ -2,13 +2,16 @@
   "guia": "cambios",
   "ruta": "/cambios",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 64,
+  "total": 63,
   "controles": {
     "components/BuscadorVentas.tsx": [
       "BotonBuscar «(sin nombre)»",
       "button «posventa.escanear»",
       "button «posventa.sin-comprobante»",
       "Desplegable «{todas ? \"todas\" : \"aqui\"}»"
+    ],
+    "components/CambioMedio.tsx": [
+      "EntradaMonto «{`Monto en ${NOMBRE_METODO[p.metodo]}»"
     ],
     "components/CambioReemplazo.tsx": [
       "button «{hay ? `Talla ${t}»",
@@ -17,7 +20,6 @@
       "ComboBuscable «{`${idBase}»",
       "button «Escanear»",
       "Link «¿Nada de su agrado? Pasar a devolución»",
-      "Desplegable «{`${idBase}»",
       "button «{`Quitar la ${cual}»",
       "ComboBuscable «{`${idBase}» #2",
       "button «→onAgregarExtra»",
@@ -45,7 +47,6 @@
       "Casilla «{`Trae ${l.referencia}»",
       "Volver «→onCerrar»",
       "Volver «→retroceder»",
-      "Desplegable «cambio-tanda-metodo»",
       "ComboResponsable «{responsable}»",
       "Volver «→retroceder» #2"
     ],

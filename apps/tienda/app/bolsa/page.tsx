@@ -1,3 +1,4 @@
+import { TextoDeFiesta } from "@/components/Fiestas";
 import { BotonDeFormulario } from "@/components/BotonDeFormulario";
 import { TituloConLetras } from "@/components/TituloConLetras";
 import type { Metadata } from "next";
@@ -101,7 +102,9 @@ export default async function Bolsa({ searchParams }: { searchParams: Promise<Re
           <div className="t-vacio">
             <Icono nombre="bolsa" />
             <h3>Tu bolsa está vacía</h3>
-            <p>Elige una prenda y su talla, o agrega un outfit completo.</p>
+            <p>
+              <TextoDeFiesta texto="Elige una prenda y su talla, o agrega un outfit completo." />
+            </p>
             <div className="cp-vacio-acciones">
               <Link className="t-btn" href="/catalogo">
                 Ver toda la tienda

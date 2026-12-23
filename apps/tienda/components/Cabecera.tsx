@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Adorno } from "./Fiestas";
 import { Logo } from "./Marca";
 
 /**
@@ -16,6 +17,7 @@ export function Cabecera() {
         </Link>
         <span className="t-esp" />
       </div>
+      <Adorno en="cabecera" />
     </header>
   );
 }

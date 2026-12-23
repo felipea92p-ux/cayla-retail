@@ -26,6 +26,7 @@ import { leerLotePendiente, type LotePendiente } from "@/lib/cuentas-dinero-regl
 import { leerExtracto, resumenExtracto, solesDeCentimos, type ExtractoLeido } from "@/lib/extracto-interbank";
 import { cuentaDelArchivo, fraseDeCarga, fuenteDe, huellaDeArchivo, leerResultadoCarga, paraCargar, type ResultadoCarga } from "@/lib/banco-lineas";
 import { emparejarIzipay, emparejarVendemas, leerPagoMaquina, llaveDeEnvio, type DepositoRegistrado, type PagoMaquina, type PropuestaIzipay, type PropuestaLote } from "@/lib/emparejar-maquinas";
+import { leerDepositosDeMaquina, leerPagosPorDepositar } from "@/lib/pagos-de-maquina";
 
 /** Una máquina que deposita en este banco: su puente («Por depositar …») y su nombre. */
 export type MaquinaDelBanco = { cuentaId: string; nombre: string };
@@ -273,18 +274,6 @@ function GuardarExtracto({ leido, banco, bancoId, responsable }: { leido: Leido;
   );
 }
 
-/**
- * Lo que la máquina ya tiene anotado como depositado (a cualquier banco: un depósito mal puesto también es plata que ya se contó).
- * Sin esta lectura no se propone nada: se anotaría dos veces el mismo dinero.
- */
-async function leerDepositosDe(cuentaId: string): Promise<DepositoRegistrado[] | null> {
-  const { data, error } = await createClient().rpc("fn_movimientos_dinero" as never, { p_ubicacion_id: null, p_limite: 3000 } as never);
-  if (error) return null;
-  return ((data ?? []) as Record<string, unknown>[])
-    .filter((m) => m.tipo === "abono_tarjeta" && m.estado === "vigente" && m.cuenta_origen_id === cuentaId)
-    .map((m) => ({ fecha: String(m.fecha), centimos: Math.round(Number(m.monto) * 100) }));
-}
-
 const TONO: Record<PropuestaLote["estado"], "verde" | "ambar" | "pizarra"> = { cuadra: "verde", revisar: "ambar", sin_ventas: "pizarra", ya_registrado: "pizarra" };
 const TEXTO_ESTADO: Record<PropuestaLote["estado"], string> = { cuadra: "Cuadra", revisar: "Revisar", sin_ventas: "Sin ventas por depositar", ya_registrado: "Ya registrado" };
 
@@ -298,7 +287,7 @@ function LotesDeVendemas({ extracto, bancoId, maquina, responsable }: { extracto
   const tokens = useRef(new Map<string, string>());
 
   const cargar = useCallback(async () => {
-    const [pend, registrados] = await Promise.all([createClient().rpc("fn_pos_pendientes" as never, { p_cuenta_id: maquina.cuentaId } as never), leerDepositosDe(maquina.cuentaId)]);
+    const [pend, registrados] = await Promise.all([createClient().rpc("fn_pos_pendientes" as never, { p_cuenta_id: maquina.cuentaId } as never), leerDepositosDeMaquina(createClient(), maquina.cuentaId)]);
     if (pend.error || !registrados) {
       setFalla(true);
       return;
@@ -422,8 +411,8 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
   const cargar = useCallback(async () => {
     if (!desde || !extracto.hasta) return;
     const [{ data, error }, registrados] = await Promise.all([
-      createClient().rpc("fn_pos_pagos_por_depositar" as never, { p_cuenta_id: maquina.cuentaId, p_desde: desde, p_hasta: extracto.hasta } as never),
-      leerDepositosDe(maquina.cuentaId),
+      leerPagosPorDepositar(createClient(), maquina.cuentaId, desde, extracto.hasta),
+      leerDepositosDeMaquina(createClient(), maquina.cuentaId),
     ]);
     if (error) {
       setFalla(traducirError(error, "leer los pagos de la máquina"));
@@ -434,7 +423,7 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
       return;
     }
     setFalla(null);
-    setDatos({ pagos: ((data ?? []) as Record<string, unknown>[]).map(leerPagoMaquina), registrados });
+    setDatos({ pagos: (data ?? []).map(leerPagoMaquina), registrados });
   }, [maquina.cuentaId, maquina.nombre, desde, extracto.hasta]);
   const r = useMemo(() => (datos ? emparejarIzipay(extracto.lineas, datos.pagos, datos.registrados) : null), [extracto.lineas, datos]);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Adorno, TextoDeFiesta } from "@/components/Fiestas";
 import Link from "next/link";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { Icono } from "@/components/Icono";
@@ -58,8 +59,12 @@ export function EscenaPortada({ grupos, hrefNuevo }: { grupos: GrupoDePortada[];
     <section className="dn-heroe" aria-labelledby="dn-lo-nuevo">
       <div className="dn-heroe-rejilla">
         <div className="dn-heroe-texto">
-          <h1 id="dn-lo-nuevo">Lo nuevo</h1>
-          <p className="dn-heroe-bajada">Prendas que inspiran tu estilo.</p>
+          <h1 id="dn-lo-nuevo">
+            <TextoDeFiesta texto="Lo nuevo" />
+          </h1>
+          <p className="dn-heroe-bajada">
+            <TextoDeFiesta texto="Prendas que inspiran tu estilo." />
+          </p>
           <Link className="t-btn" href={hrefNuevo}>
             Descubrir novedades <Icono nombre="flecha" />
           </Link>
@@ -73,6 +78,7 @@ export function EscenaPortada({ grupos, hrefNuevo }: { grupos: GrupoDePortada[];
         </div>
         <div className="dn-escena" data-cambiando={cambiando ? "" : undefined} onMouseEnter={() => (pausa.current = true)} onMouseLeave={() => (pausa.current = false)}>
           <div className="dn-arco" />
+          <Adorno en="escena" />
           <div className="dn-podios">
             {/* El pedestal es del lugar, no de la prenda: su clave es la posición, así sigue puesto al rotar y solo cambia la foto de encima. */}
             {ordenDeLaEscena(actual.prendas).map((p, i) => (
@@ -109,8 +115,12 @@ export function EscenaEnEspera() {
     <div className="dn-heroe">
       <div className="dn-heroe-rejilla">
         <div className="dn-heroe-texto">
-          <div className="dn-titulo-espera">Lo nuevo</div>
-          <p className="dn-heroe-bajada">Prendas que inspiran tu estilo.</p>
+          <div className="dn-titulo-espera">
+            <TextoDeFiesta texto="Lo nuevo" />
+          </div>
+          <p className="dn-heroe-bajada">
+            <TextoDeFiesta texto="Prendas que inspiran tu estilo." />
+          </p>
           <span className="t-btn">
             Descubrir novedades <Icono nombre="flecha" />
           </span>

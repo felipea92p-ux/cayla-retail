@@ -383,6 +383,9 @@ flowchart TB
   `20261029022000`; **en producción desde el 2026-10-29** como `20261029135109`); reglas puras en `lib/ingresos-reglas.ts` (rango, Nuevo/Reingreso, precio y costo, matriz de color y talla, orden y búsqueda) y
   `lib/ingresos-exportar.ts` (los dos CSV); piezas en `components/ingresos/` (`IngresosVista`, `IngresosTabla`, `SelectorRangoIngresos`, `MatrizIngreso`, `HojaIngresos`) y
   `app/estilos/ingresos-impresion.css` (la hoja A4). El costo solo para quien pasa `fn_puede_ver_dinero_de_compras()`.
+  **2026-12-22 (ADR-0752, Ingresos por envío; migración `20261222200000`, en producción):** la pestaña abre «Por envío»; «Por modelo» es `?agrupar=modelo`.
+  `getIngresosPorEnvio` → RPC `fn_ingresos_por_envio` (las mismas entradas repartidas por envío, ingreso sin envío o carga inicial; sin dinero), que `lib/ingresos-envio-reglas.ts`
+  junta con la lectura por modelo → `IngresosPorEnvio.tsx`, con `IngresosTabla` adentro de cada envío. Si la función falta, avisa y muestra la lista por modelo.
   **2026-10-05 (ADR-0353, los tipos que se ven):** cada fila se dibuja con su **tipo** (`lib/movimientos-tipos.ts`: `tipoVisual`, `TIPOS_VISUALES`,
   `GRUPOS_TIPO`, `rotuloDeMovimiento`, `kindDeLugar`) con su sello (`components/movimientos/SelloTipo.tsx`) y su trayecto (`TrayectoMovimiento.tsx`); estilos en
   `app/estilos/movimientos-sellos.css` (`mv-*`). **Los siete botones de tipo en una columna a la derecha** (`TiposMovimiento.tsx`) son el filtro Y la cifra: reemplazan
@@ -1425,7 +1428,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   calzan" solo para líderes) → `CambiosPanel.tsx` (bloques "Iniciar un cambio" y "Actividad
   reciente", filas en `CambiosVentas.tsx`) → `CambiosFlujo.tsx` (Venta → Prenda → Reemplazo →
   Confirmación, sin modal; paso 3 en `CambioReemplazo.tsx`, piezas de lectura en
-  `CambioResumen.tsx`) → RPC `registrar_cambio` (motivo + condición de la prenda que vuelve:
+  `CambioResumen.tsx`, el medio de la diferencia en `CambioMedio.tsx` con las fichas de Vender) → RPC `registrar_cambio` (motivo + condición de la prenda que vuelve:
   vendible al piso, no vendible a cuarentena con fila en `prendas_danadas.cambio_id`; rechaza
   ventas anuladas; migración 20260919000100; y desde el ADR-0385 rechaza una prenda nueva cuyo
   precio de cambio es 0 —`cambio_sin_precio`, 20261012201000—, que la pantalla adelanta en
@@ -1443,6 +1446,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   crédito colgados del primero por `fn_documentos_de_la_tanda`; `previsualizar_documentos_tanda` los anuncia; INV-30 mira el conjunto; una prenda puede
   volver SIN reemplazo —«No se lleva otra por esta», `Seleccion.sinReemplazo`, `variante_nueva_id` nulo, `cambios_sin_prenda_en_tanda`, INV-31— y su valor se
   resta de la cuenta; migraciones 20261215211000/212000/213000/214000, sin pegar en producción).
+  **Desde el ADR-0753 (2026-12-22) la diferencia se paga con uno o VARIOS medios, como en Vender:** `CambioMedio.tsx` (fichas `<FichasMedioVarias>` y un monto por medio; reglas
+  en `lib/cambio-pagos-reglas.ts`), nada viene marcado, y con dos o más `CambiosFlujo` llama a la RPC `registrar_cambio_con_pagos` (compone las de siempre con el medio 'mixto' y anota
+  `cambio_pagos`). La web lo ofrece solo si responde `fn_cambio_acepta_varios_medios`. Quien suma plata de cambios por medio lee la vista `cambios_por_medio`; Caja los lee con
+  `lib/cambio-pagos.ts` (migraciones 20261222231000/232000/233000, en producción desde el 2026-12-22).
   `registrar_cambio_varias` (una entrada, una salida por prenda, todo o nada; renglones en
   `cambio_salidas`, de solo agregar, con su llave diferida al cambio; operación propia
   `registrar_cambio_varias` en `OPERACIONES_CON_MARCA` y en `fn_resolver_intento`). Sin extras, el
@@ -1727,6 +1734,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   y `getDatosFondos` filtrados a la persona, más el período de la URL (`tramoDeUrl`) → `DetalleComprador.tsx` con `EstadoDeCuenta.tsx` (el control de fechas de Rendimiento), `BandejaRevisar` y `CerrarRonda.tsx`
   (`lib/compradores-acciones.ts` → `cerrar_ronda_sin_movimiento`). `/compras` («Todas las compras», módulo `facturas_compra`) →
   `getTodasLasCompras` → RPC `fn_todas_las_compras(desde, hasta, persona, busqueda, limite)` → `TodasLasComprasVista.tsx` + `BuscadorCompras.tsx`.
+  Arriba, si falta (ADR-0752, 2026-12-22): lo recibido sin saberse de quién → `lib/llegadas-por-confirmar.ts` → RPC `fn_llegadas_por_confirmar` →
+  `LlegadasPorConfirmar.tsx` (aviso y hoja), que guarda con `corregir_proveedor_de_marca`.
   `/compras/fondos` redirige a Compradores; `/compras/por-pagar` sigue, fuera del menú, con su vuelta a Todas las compras.
 - **Compras simple (ADR-0480, 2026-10-22, en construcción):** el menú de Compras queda en cuatro entradas (ADR-0504; eran seis): Plan de campaña,
   `/compras/mi-plata` («Mis compras», antes «Mi plata para compras»; módulo `ordenes_compra` reusado: sus ~40 funciones de permiso no cambian), Proveedores e Historial
@@ -1917,6 +1926,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `abrir_envio_sin_aviso`. `/recibir` cambia «Llegó mercadería» por `LlegoSinAviso.tsx` y suma `PendientesDeRecibir.tsx`
   (`fn_recepcion_pendientes`, el mismo número que el aviso «Recibido por terminar» del Inicio y el de Catálogo ▸ Productos). Lógica pura
   en `lib/recepcion-conteo-reglas.ts`; reusa la matriz, `HojaPrenda` y `ElegirPrendaExistente` de la fase 4.
+  **2026-12-22 (ADR-0752, migración `20261222195000`, en producción):** `fn_envio_conteos` trae `sugeridos` (`fn_proveedor_sugerido_en_envio`): al cerrar un envío sin aviso, el
+  proveedor de cada marca viene puesto y `CerrarEnvio.tsx` lo guarda al tocar «Cerrar»; lo sin marca cierra «Por confirmar».
   **ADR-0737 (2026-12-07; migraciones `20261207224000` y `20261207225000`, sin pegar):** el costo escrito al crear la prenda va al envío con
   `anotar_costo_al_recibir` (`anotarCosto`, `lib/recepcion-conteo-acciones.ts`; lo llama `RecibirContando`), y sus fotos con
   `anotar_fotos_al_recibir` (`anotarFotosAlRecibir`, `lib/recepcion-envio-acciones.ts`, desde `HojaPrenda`); quién puede guardarlas lo dice
@@ -2276,7 +2287,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     `components/finanzas/dinero/DeudaDeMaquinas.tsx`). En el banco al que depositan las máquinas, «Subir extracto»
     (`components/finanzas/dinero/CuadrarConExtracto.tsx`) lee el .txt (`lib/extracto-interbank.ts`), empareja
     (`lib/emparejar-maquinas.ts`: Vendemás por lote con `registrar_abono_pos`; Izipay pago por pago con `fn_pos_pagos_por_depositar` y
-    `registrar_abono_pos_pagos`, tabla `pos_abonos_pagos`, migración `20261108023000`).
+    `registrar_abono_pos_pagos`, tabla `pos_abonos_pagos`, migración `20261108023000`). Esa lista de pagos se lee COMPLETA, por páginas
+    (`lib/pagos-de-maquina.ts`), aquí y en la hoja «Registrar movimiento»: PostgREST corta en 1.000 filas sin avisar.
   - **«El banco manda», actividad 1 (ADR-0637, 2026-11-09; migración `20261109232000`, todavía no en producción):** el extracto de ese banco se
     GUARDA, línea por línea y tal como lo dijo el banco. En la hoja de «Subir extracto», «Guardar este extracto»
     (`CuadrarConExtracto.tsx` → `lib/banco-lineas.ts`: `paraCargar`, `fuenteDe`, `huellaDeArchivo`, `cuentaDelArchivo`) llama a
