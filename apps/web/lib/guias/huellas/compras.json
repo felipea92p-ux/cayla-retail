@@ -2,10 +2,18 @@
   "guia": "compras",
   "ruta": "/compras",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 4,
+  "total": 10,
   "controles": {
     "app/(app)/compras/page.tsx": [
       "BotonDescargar «Descargar el mes»"
+    ],
+    "components/compras/LlegadasPorConfirmar.tsx": [
+      "Boton «Completar»",
+      "ComboBuscable «{id}»",
+      "Link «Agrégalo en Proveedores»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? undefined}»"
     ],
     "components/compras/TodasLasComprasVista.tsx": [
       "Link «Todas las personas»",

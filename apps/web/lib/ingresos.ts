@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { fotoPrincipal } from "@/lib/inventario-reglas";
 import { leerResumenIngresos, type ResumenIngresos } from "@/lib/ingresos-reglas";
+import { leerIngresosPorEnvio, type GrupoCrudo } from "@/lib/ingresos-envio-reglas";
 import type { CategoriaDePrenda } from "@/lib/categoria-de-prenda";
 
 // Ingresos (pestaña de Movimientos): la lectura del servidor sobre `retail.fn_ingresos_por_modelo`.
@@ -33,6 +34,18 @@ export async function getIngresosPorModelo(ubicacionId: string, desde: string, h
   const resumen = leerResumenIngresos(data);
   if (!resumen) return null;
   return { resumen, apariencia: await aparienciaDeModelos(resumen.modelos.map((m) => m.productoId)) };
+}
+
+/** Las mismas entradas repartidas por envío (ADR-0752). `null` si la base no respondió o todavía no tiene la función: la pantalla lo dice y deja a la
+ *  vista la lista por modelo, que se lee aparte. */
+export async function getIngresosPorEnvio(ubicacionId: string, desde: string, hasta: string): Promise<GrupoCrudo[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_ingresos_por_envio" as never, { p_ubicacion_id: ubicacionId, p_desde: desde, p_hasta: hasta } as never);
+  if (error) {
+    console.error("Ingresos por envío:", error.message);
+    return null;
+  }
+  return leerIngresosPorEnvio(data);
 }
 
 /** La foto y la categoría de cada modelo, en lotes. Un lote que falla deja a sus modelos sin foto, no sin lista. */
