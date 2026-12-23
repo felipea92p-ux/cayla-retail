@@ -1,7 +1,7 @@
 // El libro diario de un rango, leído en UNA petición (ADR-0761; `fn_diario_entero`, migración 20261223025000).
 //
 // POR QUÉ. `fn_diario` devuelve una fila por línea de asiento y PostgREST corta en 1.000 sin avisar, así que se leía por páginas
-// (`leerRpcPorPaginas`). Cada página vuelve a calcular la función ENTERA: un mes de unas 5.400 líneas eran seis cálculos del diario, de a
+// (`leerRpcPorPaginas`). Cada página vuelve a calcular la función ENTERA: un mes de unas 12.000 líneas eran trece cálculos del diario, de a
 // tres a la vez. `fn_diario_entero` lo calcula una vez y lo devuelve en un solo valor `json`, que PostgREST no corta.
 //
 // CONTRATO

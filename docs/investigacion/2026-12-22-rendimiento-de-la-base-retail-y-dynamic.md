@@ -677,9 +677,13 @@ no coincidan, vale lo de aquí.
 |---|---|---|
 | H1 | 177 políticas de 111 tablas | 172 políticas de 104 tablas, con 237 llamadas de identidad sin envolver; y 5 que preguntan por el turno de la terminal |
 | H2, Productos | Una función en vez de dos baja la espera | Baja el trabajo de la base (−14 % al entrar, −37 % con búsqueda) y una conexión; la espera de una carga suelta queda casi igual, porque las dos de antes corrían a la vez |
+| H3 | De ~112 mil a 35–45 mil peticiones al día | El techo queda en unas 72 mil: Vender baja de 51 a 19 peticiones por minuto y una pantalla cualquiera de 12 a 6, pero las estaciones de impresión no bajan. Lo que más ahorra es no bajar la lista de precios entera cada 10 segundos |
+| H4 | El aviso en la base cuesta poco | Cierto: 0,2 a 0,3 ms por aviso y 12 bloques más por venta (1 a 3,5 %), contra una consulta de 1.640 bloques que corre más de una vez por segundo |
 | H5 | Vender ~35 consultas, `proveedores` en 14 lugares | Vender 30 en una tienda y 36 en la más grande (el stock va por páginas); `proveedores` en 11 |
 | H5, repetidas | `cache()` en las lecturas repetidas | Next ya junta las lecturas de tabla idénticas dentro de una pantalla; solo se repiten de verdad las funciones |
 | H6 | De 4 a 7 ms menos en casi cada petición | Cierto para el marco y para las funciones que piden un módulo. Una lectura simple baja 0,1 a 0,5 ms, y la primera llamada de una conexión nueva cuesta 0,3 a 0,6 ms más (medido en local) |
+| H7 | Rearmar el catálogo solo cuando cambia algo que no es stock | Cierto, pero el catálogo se edita más de lo supuesto: 21 tramos de 30 segundos en un día típico y hasta 80. La tienda queda en ~190 segundos de base al día (~320 si se edita mucho), contra 1.084 de hoy |
+| H9, Finanzas | Bajar las cinco lecturas lentas | Bajan cuatro. `fn_flujo_caja_real_dias` queda igual: para seis días arma el libro del dinero trece veces, y juntarlo pide cambiar tres funciones con más de veinte migraciones encima |
 | H9, `fn_diario` | Se calcula tres veces por lectura | Se calculaba entero una vez por cada página de 1.000 líneas, y un mes de producción pasa de 10 mil |
 | H13, `trafico_web` | Le falta el índice | Le faltaba, pero la causa grande era otra: desde la sexta llamada de una conexión, Postgres pasaba a un plan que no conoce las fechas (172 recorridos en vez de 21). El índice solo, sin corregir eso, la empeoraba |
 | H13, índices sin uso | Quitarlos | No se quitan: 8 a 16 kB cada uno, en tablas de pocas filas. Se quitó uno repetido en `retail` y tres en Dynamic |

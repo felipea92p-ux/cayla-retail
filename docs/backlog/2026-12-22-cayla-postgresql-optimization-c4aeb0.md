@@ -1,21 +1,53 @@
-## 🔬 Rendimiento de la base: Retail, tienda web y Dynamic (2026-12-22) — solo análisis, sin migración ni cambios de web; rama `claude/cayla-postgresql-optimization-c4aeb0`
+## 🔬 Rendimiento de la base: Retail, tienda web y Dynamic (2026-12-22 y 23) — construido; rama `claude/cayla-postgresql-optimization-c4aeb0`
 
-Informe: `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md` (los H de abajo son sus secciones).
+Informe: `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md` (los H de abajo son sus secciones; lo que cambió al
+construir, en su «8 bis»). **Hecho en el código no es pegado en producción:** qué migración está pegada lo dice la tabla del final.
 
-- [x] Estudio previo (PostgreSQL, Supabase, PostgREST, Next.js y Vercel; libros de Rogov y de Winand) y medición de producción en solo lectura.
-- [x] Las dos correcciones principales, probadas en producción en modo lectura: `jornadas` 528 ms → 5,6 ms; `fn_productos_por_etapa` 223 ms → 2,5 ms.
-- [ ] **H9 · `fn_correr_invariantes` se corta por tiempo** (terminó 31 de 40 días; la del 22-dic se cortó): darle su propio tope o correr cada invariante aparte, y que el vigía avise si la corrida no termina. Migración; la pega Felipe.
-- [ ] **H1 · Dynamic: 177 políticas de 111 tablas llaman funciones por fila.** Migración en el repo de Dynamic con `alter policy` y `(select fn())`, incluidas las 4 de `marcajes` (corregidas en producción el 2026-10-30 desde este repo y nunca versionadas allá), más un vigía de `pg_policy` en su CI.
-- [ ] **H2 · `fn_productos_por_etapa`** reescrita desde las prendas con orden hacia afuera, con candado md5 y comparación de salida (ADR-0622). Después, una sola función para la página de Productos (lista y facetas calculan el mismo filtro dos veces).
-- [ ] **H5 · `leerTodas` de a una página de fábrica** (`lib/resultado.ts`): unos 27 lugares piden 3 páginas a la vez, y con una función cada página la recalcula entera (`fn_diario`, `fn_campanas_en_sede`).
-- [ ] **H3 · Sondeos del navegador (112 mil peticiones al día):** Vender mira la firma antes de bajar las cuatro listas; un solo reloj de `fn_asesoras_de_turno` por pestaña; los sondeos se detienen sin sesión (113 errores diarios de «permission denied»). Solo web.
-- [ ] **H3 · Un pulso por pestaña** (`fn_pulso(sede)`) y una firma de campañas barata (contador por trigger más el día de Lima en la llave; responde a lo que descartó ADR-0363).
-- [ ] **H4 · Tiempo real por Broadcast en vez de «Postgres Changes»** (13 % del trabajo de la base para ~7 pestañas). Cambia el transporte de ADR-0603: lo decide Felipe. Mientras tanto, sumar al vigía de rendimiento el rol interno de Realtime.
-- [ ] **H6 · Puertas de identidad en PL/pgSQL** (`fn_mi_sesion`, `fn_ve_modulo`, `fn_exigir_modulo`, `fn_puede_operar_ubicacion`, `fn_tiene_acceso_retail`) con una sola consulta: PostgreSQL 17 vuelve a planificar cada función SQL en cada llamada.
-- [ ] **H5 · Menos consultas por pantalla** (26 a 42 hoy, en 4 a 8 rondas): vocabularios por `conCopiaPorVersion`, `cache()` en las repetidas de Caja, Recibir, Existencias y Vender, juntar rondas, tope de simultáneas. Experimento reversible: pool de PostgREST en ~12.
-- [ ] **H7 · Tienda web:** `tienda_hay_probador` para la cabecera, separar lo estable del stock, «Más vendidos» por día (quita el tope de 10 minutos), looks y ficha por huella, `fetch_types: false`. Cruzar con los registros de Vercel los cortes en fase `PARSE`.
-- [ ] **H11 · Dynamic:** ante un aviso, releer solo lo que depende del tema; conteos para el menú; una función «bandeja»; juntar las rondas de Equipo, Planilla y la terminal.
-- [ ] **H10 · Trabajos de fondo:** la foto del diario y el vigía de rendimiento escriben el 60 % de todo lo que escribe la base; `rendimiento_fotos` crece sin tope.
-- [ ] **H13 · Higiene:** índice de `trafico_web`, índices redundantes y sin uso, autovacuum por tabla, clave primaria de `stock`.
-- [ ] **H12 · Medir la red desde las tres sedes** antes de pensar en mover la región: desde Lima, São Paulo y Virginia quedan igual de lejos, y Vercel entra por Washington.
-- [ ] **Sin medir:** el tiempo real por pantalla y por sede (el cronómetro del clic no tiene datos en la base), la cola de PostgREST y las funciones de Finanzas por dentro.
+- [x] Estudio previo y medición de producción en solo lectura.
+- [x] **H1 y H11 · Dynamic:** 172 políticas preguntan quién eres una vez por consulta, y la Bandeja relee solo lo que cambió (PR 793 de Dynamic, fusionado el 2026-12-23; sus migraciones 0645 y 0646, pegadas y verificadas ese día).
+- [x] **H2 · `fn_productos_por_etapa`** desde las prendas con orden hacia afuera, y Productos en un solo viaje (`fn_productos_pagina`, ADR-0756).
+- [x] **H3 · Sondeos:** un pulso por pestaña (`fn_pulso`), la firma de campañas por contadores y un solo reloj de turno (ADR-0758).
+- [x] **H4 · Tiempo real por Broadcast** (ADR-0759). Falta sacar `stock` y `ventas` de la publicación, cuando nadie use la web anterior.
+- [x] **H5 · Menos consultas por pantalla:** vocabularios guardados por versión, lecturas compartidas, `leerTodas` de a una página y un presupuesto por pantalla en el CI (ADR-0764, 0765, 0766 y 0767).
+- [x] **H6 · Puertas de identidad en PL/pgSQL** (ADR-0755).
+- [x] **H7 · Tienda web:** lo estable aparte de los niveles de stock (ADR-0760).
+- [x] **H9 · Vigía de invariantes por pasos** (ADR-0757) y las lecturas de Finanzas y de análisis que rozaban el tope de 8 segundos (ADR-0761 y 0762).
+- [x] **H10 · Trabajos de fondo** que escriben solo lo que cambió, y el vigía de rendimiento con su poda (ADR-0757).
+- [x] **H13 · Higiene** (ADR-0763).
+
+**Falta:**
+- [ ] **Pegar en producción las migraciones de Retail** (tabla de abajo) y, después, publicar la web y la tienda. La tienda necesita la `022000` antes de publicarse, y la web la `035000`.
+- [ ] **H4, parte 2 · pegar `20261223020000`** (saca `stock` y `ventas` de la publicación): solo cuando la web nueva lleve un día publicada y `select count(*) from realtime.subscription` dé 0.
+- [ ] **El tope de consultas a la vez por pantalla** (ADR-0767) queda construido y apagado: se enciende con una variable cuando haya una semana de medidas con lo demás puesto.
+- [ ] **H12 · Medir la red desde las tres sedes** antes de pensar en mover la región.
+- [ ] **H8 · Precios y campañas** se siguen resolviendo dentro de cada función: con las tablas de hoy no se nota; mirar cuando haya más campañas vivas a la vez.
+- [ ] Los demás lectores de vocabularios (tejidos y patrones de la ficha, los del Taller) siguen con su consulta.
+- [ ] `tienda_catalogo_version()` se puede borrar cuando la tienda nueva lleve unos días.
+- [ ] **El libro del dinero, una sola vez por lectura** (ADR-0761): `fn_flujo_caja_real_dias` lo arma trece veces para seis días (4,2 s de media en producción). Pide su propia sesión: toca `fn_dinero_libro`, `fn_flujo_lineas` y `fn_cuentas_dinero_saldos`, y unas treinta pruebas.
+- [ ] El Balance arma dos veces el diario del mes en curso (ADR-0761). Guardar cada noche el saldo de las cuentas del Taller lo evitaría; primero, medir en producción cuánto quedó.
+- [ ] `fn_conciliacion_contable` no termina en 110 s con un año de datos (medido en local; hoy producción tiene tres meses).
+- [ ] «De dónde sale» baja el diario entero del período (3,9 MB un mes) para mostrar una cifra: si pesa, pedir solo las cuentas de esa cifra (ADR-0761).
+- [ ] Una glosa del diario dice «La clienta pagó la diferencia»; en pantalla se dice «cliente» (ADR-0288).
+- [ ] Dynamic: la Bandeja del equipo y «Mi bandeja» en una sola petición cada una (borradores en el PR 793).
+
+**Migraciones de Retail, en el orden en que se pegan** (partes = trozos que se pegan por separado; «pegada» se marca al hacerlo):
+
+| Migración | Qué es | Partes | Cuándo | Pegada |
+|---|---|---|---|---|
+| `20261223032000` | Higiene: índice de `trafico_web` y dos repetidos | 1 | con las tiendas cerradas | no |
+| `20261223004000` | `fn_productos_por_etapa` | 1 | con las tiendas cerradas | no |
+| `20261223010000` | Vigía de invariantes por pasos | 1 | con las tiendas cerradas | no |
+| `20261223011000` | La foto del diario escribe solo lo que cambió | 1 | con las tiendas cerradas | no |
+| `20261223012000` | Vigía de rendimiento con su poda | 2 | con las tiendas cerradas | no |
+| `20261223024000` | Finanzas bajo el tope | 2 | con las tiendas cerradas | no |
+| `20261223025000` | El libro diario en una lectura | 1 | con las tiendas cerradas | no |
+| `20261223030000` | Historial de una prenda y frescura | 1 | con las tiendas cerradas | no |
+| `20261223031000` | Rendimiento, Análisis, plan de compra y demanda | 1 | con las tiendas cerradas | no |
+| `20261223035000` | Los vocabularios suben la versión del catálogo | 1 | corre al guardar una ficha: **antes de publicar la web** | no |
+| `20261223005000` | Productos en un solo viaje | 1 | antes o después de la web | no |
+| `20261223002000` | Identidad con el plan guardado | 1 | corre en cada petición: con la huella de las cuentas antes y después | no |
+| `20261223015000` | Tiempo real por Broadcast | 3 | corre en cada venta | no |
+| `20261223013000` | La firma de campañas por contadores | 1 | corre al editar una campaña | no |
+| `20261223014000` | El pulso | 1 | después de la `013000` | no |
+| `20261223022000` | Las huellas y los niveles de la tienda | 1 | **antes de publicar la tienda** | no |
+| `20261223020000` | Saca `stock` y `ventas` de la publicación | 1 | con la web publicada y nadie en la de antes | no |

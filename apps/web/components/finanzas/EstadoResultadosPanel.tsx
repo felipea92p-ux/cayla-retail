@@ -330,7 +330,7 @@ function OrigenCifra({
 
   useEffect(() => {
     let vivo = true;
-    // Entero y en UNA lectura (ADR-0761): un mes de ventas da unas 5.400 líneas de diario y PostgREST corta en 1.000 sin error. Por páginas, cada
+    // Entero y en UNA lectura (ADR-0761): un mes da unas 12.000 líneas de diario y PostgREST corta en 1.000 sin error. Por páginas, cada
     // página volvía a calcular el diario entero; `leerDiario` lo pide una vez (y, si la base aún no tiene esa puerta, por páginas como antes).
     leerDiario(createClient(), { p_desde: desde, p_hasta: hasta, p_ubicacion_id: c.ubicacionId }).then(({ data, error: e }) => {
       if (!vivo) return;

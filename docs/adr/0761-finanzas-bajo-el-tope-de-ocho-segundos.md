@@ -30,7 +30,7 @@ En una copia local de `main` con un año de operación sintética (131 mil venta
 del Balance puesto hace un año y Finanzas contando desde ahí. Esto importa: sin punto de partida, `fn_balance_por_tienda` ni siquiera
 lee las cuentas del Taller, y sin foto todo se arma en vivo. Los planes de las consultas de adentro, con `auto_explain`.
 
-La copia tiene **unas diez veces** el volumen mensual de producción (54 mil líneas de diario en un mes entero contra unas 5.400) y casi nada
+La copia tiene **más de cuatro veces** el volumen mensual de producción (54 mil líneas de diario en un mes entero contra 12.334 en noviembre) y casi nada
 de gastos, compras ni presupuestos: lo que la prueba necesita de eso lo arma dentro de su transacción. Los milisegundos son de una Mac
 que compartían otras sesiones y sirven para comparar antes y después en la misma corrida; **los bloques no dependen de la carga** y son
 la cifra que vale.
@@ -71,7 +71,7 @@ Ninguna de las cinco es lenta por tamaño. Repiten trabajo:
    diario de un mes); `fn_a_prueba_cobrado_de` lee todos los movimientos anteriores al corte para encontrar unas decenas de
    recepciones (12 mil); y las ventas anuladas se buscan por `anulado_en`, sin índice, en `fn_asientos` y en `fn_aliada_ventas`.
 5. **La web pedía el libro diario por páginas y cada página lo calculaba entero** (hallazgo de la sesión principal). PostgREST corta
-   en 1.000 filas; un mes de producción (5.400 líneas) eran seis cálculos del diario, tres a la vez.
+   en 1.000 filas; un mes de producción (12.334 líneas en noviembre) eran trece cálculos del diario, de a tres a la vez.
 6. **Desde la sexta llamada en una misma conexión, el estado de resultados buscaba las líneas sin costo venta por venta.** Las primeras
    cinco veces Postgres planifica con las fechas y lee `venta_items` de una pasada (4 mil bloques); después puede usar un plan que no
    las conoce (el «plan genérico») y hace una búsqueda por cada venta del rango (54 mil). La API reutiliza sus conexiones, así que en
@@ -165,12 +165,12 @@ líneas: `fn_diario` entrega las 601 mil del año, ordenadas.
 
 ### Cuánto pesa el libro diario
 
-Cada línea son 314 bytes. Un mes de producción (unas 5.400 líneas), 1,7 MB; el mes en curso de la copia (39.651), 12,5 MB, que comprimidos
+Cada línea son 314 bytes. Un mes de producción (12.334 líneas en noviembre), 3,9 MB; el mes en curso de la copia (39.651), 12,5 MB, que comprimidos
 viajan en medio mega. Son los mismos bytes que ya bajaban repartidos en páginas: lo que cambia es que la base arma el diario una vez y no una
 por página (en la copia, cada página cuesta lo mismo que el diario entero, y son 40).
 
 El libro del contador pide un mes. «De dónde sale» pide el período que se mira, que puede llegar hasta el día en que Finanzas empezó a
-contar: un año de hoy serían unas 65 mil líneas, 20 MB. **Un tope no conviene:** convertiría una lectura lenta en un error antes de tiempo, y
+contar: hoy son tres meses, unas 35 mil líneas (11 MB); un año entero serían unas 150 mil (46 MB). **Un tope no conviene:** convertiría una lectura lenta en un error antes de tiempo, y
 el corte de 8 s ya hace de freno. Si un período largo empieza a pesar, lo que toca es pedirle a la base solo las cuentas de la cifra (y la
 7019, que «Venta interna» resta), con un argumento más.
 
