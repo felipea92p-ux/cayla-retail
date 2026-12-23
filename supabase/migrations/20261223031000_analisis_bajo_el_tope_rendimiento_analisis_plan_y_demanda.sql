@@ -24,9 +24,9 @@
 --      fila: con 1.946 grupos, 3,8 millones de comparaciones.
 --   D. El plan genérico desde la sexta llamada (solo el plan de campaña). PL/pgSQL planifica a la medida las cinco primeras
 --      llamadas de una conexión y desde la sexta puede pasar a un plan genérico, que no conoce las fechas de las ventanas: cree que
---      cada ventana trae un puñado de ventas y cruza fila por fila. Ocho llamadas seguidas en una sesión: 244 mil bloques en las
---      cinco primeras y 1,04 millones desde la sexta. PostgREST reutiliza las conexiones: en producción casi todas las llamadas
---      caían ahí (sus 34 mil bloques por llamada, con tablas de pocos miles de filas, son ese cruce fila por fila).
+--      cada ventana trae un puñado de ventas y cruza fila por fila. Ocho llamadas seguidas en una sesión: 243 mil bloques en las
+--      cinco primeras y 1,03 millones desde la sexta. PostgREST abre en promedio una conexión cada 7 peticiones (el informe): no toda
+--      llamada llega a ser la sexta, pero en las conexiones que viven más, sí. Cuántas son en producción no se midió.
 --
 -- LO QUE HACE (reemplazos anclados; nada más cambia: ni la puerta, ni lo que se devuelve, ni los ajustes de las funciones):
 --   1. `fn_rendimiento_serie` y `fn_rendimiento_persona_dias`: `and not fn_item_es_de_claure(…)` pasa a
@@ -42,15 +42,16 @@
 -- LA REGLA DE ADR-0377 SE CONSERVA. Las cuatro siguen preguntando `retail.fn_categoria_entra_a_motores(categoria_id)`, la única
 -- regla: ahora una vez por categoría. Una prenda sin categoría sigue entrando (la regla responde «sí» sin dato).
 --
--- MEDIDO (copia de main con el año sintético de `scripts/carga/01_volumen.sql`: 6 tiendas, 24 mil tallas por tienda, 131 mil ventas,
--- 407 mil movimientos; en la tienda donde opera la aliada, como líder, con RLS; antes → después; mediana de ocho llamadas seguidas en
--- una sesión, o de tres pares intercalados. Los bloques no dependen de la carga de la máquina; los milisegundos sí):
---   fn_rendimiento_serie(tienda, el mes)               612 ms y 133 mil bloques → 47 ms y 42 mil bloques
---   fn_rendimiento_persona_dias(tienda, dos meses)   1.230 ms y 305 mil bloques → 91 ms y 89 mil bloques
---   fn_analisis_sede(tienda)                         3.027 ms y 559 mil bloques → 1.198 ms y 144 mil bloques
---   fn_plan_compra(), llamadas 1 a 5                   569 ms y 244 mil bloques → 232 ms y 124 mil bloques
---   fn_plan_compra(), desde la sexta llamada         1.399 ms y 1,04 millones de bloques → 248 ms y 124 mil bloques
---   fn_demanda_sede(tienda, 28 días)                 3.114 ms y 215 mil bloques → 2.233 ms y 95 mil bloques
+-- MEDIDO el 2026-12-23 (main de ese día con la identidad de ADR-0755 ya puesta y el año sintético de `scripts/carga/01_volumen.sql`:
+-- 6 tiendas, 24 mil tallas por tienda, 131 mil ventas, 407 mil movimientos; en la tienda donde opera la aliada, con la sesión de un
+-- líder; antes → después, medianas de tres rondas intercaladas de ocho llamadas seguidas en una conexión. Los bloques, de la segunda
+-- llamada en adelante, no dependen de la carga de la máquina; los milisegundos sí):
+--   fn_rendimiento_serie(tienda, el mes)               349 ms y 133 mil bloques → 45 ms y 42 mil bloques
+--   fn_rendimiento_persona_dias(tienda, dos meses)   1.059 ms y 305 mil bloques → 104 ms y 89 mil bloques
+--   fn_analisis_sede(tienda)                         2.842 ms y 559 mil bloques → 938 ms y 144 mil bloques
+--   fn_plan_compra(), llamadas 1 a 5                   519 ms y 243 mil bloques → 333 ms y 124 mil bloques
+--   fn_plan_compra(), desde la sexta llamada         1.481 ms y 1,03 millones de bloques → 377 ms y 124 mil bloques
+--   fn_demanda_sede(tienda, 28 días)                 1.516 ms y 215 mil bloques → 1.319 ms y 95 mil bloques
 --
 -- IDÉNTICO. `node scripts/pruebas/analisis_bajo_el_tope.mjs` deshace estos reemplazos dentro de una transacción y compara la
 -- salida de antes con la de ahora (md5 de la salida ordenada) en una escena con todos los bordes —CLAURE antes y después de su
@@ -241,8 +242,8 @@ $n$(p.categoria_id is null or p.categoria_id <> all(v_fuera_de_motores))$n$,
 3);
 
 -- 3b. El plan de campaña planifica SIEMPRE a la medida (causa D). Medido en la copia con un año de datos, ocho llamadas seguidas en
--- una misma sesión, ya con los reemplazos de arriba: 124 mil bloques en las cinco primeras y 979 mil desde la sexta (0,4–0,5 s y
--- 0,8–1,0 s); con este ajuste, las ocho leen 124 mil (0,23–0,32 s). No toca el cuerpo ni la respuesta.
+-- una misma sesión, ya con los reemplazos de arriba: 124 mil bloques en las cinco primeras y 972 mil desde la sexta (0,30 s y 0,45 s);
+-- con este ajuste, las ocho leen 124 mil. No toca el cuerpo ni la respuesta.
 alter function retail.fn_plan_compra(uuid) set plan_cache_mode = 'force_custom_plan';
 
 -- ============================== 4. La demanda por sede (causas B y C) ==============================

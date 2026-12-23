@@ -25,6 +25,7 @@
 --      · y el catálogo entero de temporadas, dos veces (el planificador duplicaba la subconsulta).
 --    AHORA la historia de la tienda se lee UNA vez (`historia`) y de ahí salen lo apartado al instante, la primera exhibición y la
 --    última llegada; las llegadas a CAYLA se leen en una pasada (`llegada_cayla_talla`) y el stock de la tienda en otra (`stock_de`).
+--    Lo que entra al piso y lo que se aparta en un mismo instante se apila y se agrupa por prenda y hora: no se cruza (ver `exhibida`).
 --    Las reglas son las mismas, escritas una vez: las tres de la primera exhibición (ADR-0208, revisión 9), la llegada a CAYLA
 --    (decisiones de Felipe del 2026-09-27) y lo libre de hoy (R7-1). No se toca ni la puerta, ni la lista de prendas (`v_ids`, que
 --    sigue preguntando la familia apagada de ADR-0377), ni lo apartado, ni las bajadas, ni el libro.
@@ -34,11 +35,13 @@
 --
 -- MEDIDO el 2026-12-23 (main de ese día con la identidad de ADR-0755 ya puesta y el año sintético de `scripts/carga/01_volumen.sql`:
 -- 6 tiendas, 24 mil tallas por tienda, 407 mil movimientos; al historial, que el volumen no ejercita, se le sumó dentro de la
--- transacción un año de ledger: 93 mil filas, 36 mil de costo). Antes → después, mediana de ocho llamadas seguidas en una conexión (la
--- frescura de antes, una sola llamada). Los bloques no dependen de la carga de la máquina; los milisegundos sí:
---   fn_historial_prenda, líder                 1.314 ms y 110 mil bloques → 2 ms y 234 bloques
---   fn_historial_prenda, integrante            7.012 ms y 439 mil bloques → 2 ms y 266 bloques
---   fn_frescura_sede(tienda, 120 días)        55.335 ms y 6,0 millones de bloques → 798 ms y 70 mil bloques
+-- transacción un año de ledger: 93 mil filas, 36 mil de costo). Antes → después, medianas de dos rondas intercaladas; las de después, de
+-- ocho llamadas seguidas en una conexión. Los bloques no dependen de la carga de la máquina; los milisegundos sí:
+--   fn_historial_prenda, líder                 1.420 ms y 110 mil bloques → 3 ms y 234 bloques
+--   fn_historial_prenda, integrante            7.020 ms y 438 mil bloques → 2 ms y 266 bloques
+--   fn_frescura_sede(tienda, 120 días)        38.560 ms y 6,0 millones de bloques → 950 ms y 141 mil bloques
+--   …en una tienda con lo que el volumen no trae (4 mil apartados y 4,8 mil subidas al piso)
+--                                             24.420 ms y 4,3 millones de bloques → 1.310 ms y 219 mil bloques
 -- Sin ADR-0755 (como está producción mientras no se pegue 20261223002000) el historial de antes costaba 8.324 ms como líder y 45.151 ms
 -- como integrante (medido el 2026-12-22): cada pregunta del permiso volvía a planificarse. ADR-0755 abarata la pregunta; esta la hace una vez.
 --
@@ -60,6 +63,8 @@
 -- SE ROMPE SI:
 --   · el ledger suma una tercera entidad (hoy solo 'producto' y 'variante', por su `check`): `filas` no la leería;
 --   · alguien cambia una de las tres reglas de la primera exhibición en `primera_de` y no en `exhibida`, que es donde viven ahora;
+--   · alguien vuelve a CRUZAR lo que entra al piso con lo que se aparta: ninguna de las dos lecturas tiene índice, y si Postgres cree que
+--     una trae tres filas las compara todas contra todas (con 17 mil subidas y 12 mil apartados, 5,3 s; apiladas, 1,2 s);
 --   · una migración POSTERIOR reescribe `fn_frescura_sede` copiando un archivo anterior: vuelve la búsqueda por prenda.
 -- ============================================================================
 set search_path = retail, public, extensions;
