@@ -532,6 +532,11 @@ export const PRUEBAS = [
   // en su tienda y no lo acepta en otra (`registrar_venta`), el apartado nace con él solo ahí, la tienda web lo muestra desde su tienda y
   // sin sede nunca aparece una campaña limitada; el guardián falla si una de las cinco funciones deja de preguntar por la sede. ROLLBACK.
   "pruebas:campanas-por-sede",
+  // ADR-0758: `campanas_firma` es una llave de contadores: cambia siempre que cambiaría la lista, y toda tabla del árbol sube uno. ROLLBACK.
+  "pruebas:campanas-firma-barata",
+  // ADR-0758: el pulso dice lo mismo que las siete preguntas que reemplaza, con sus permisos, y su migración aborta si falta un disparador.
+  // ROLLBACK; toma la cola de etiquetas 3 s desde otra sesión, dos veces.
+  "pruebas:pulso",
   "pruebas:campana-reglas",
   // Una insignia nunca baja el precio (ADR-0655, actividad 5): las que lo bajaban pasan a campañas con todo igual y el candado
   // `etiquetas_descuento_solo_campana` rechaza un descuento en una insignia por cualquier camino. ROLLBACK.
@@ -603,6 +608,8 @@ export const PRUEBAS = [
   // reemplaza; no con una caja ni un cliente; recorre las funciones de las tres lecturas y falla si leen una tabla que la huella no mira; con 2
   // mutantes. ROLLBACK.
   "pruebas:tienda-catalogo-version",
+  // Las dos huellas de la tienda y los niveles aparte (ADR-0760): una venta que no cambia un nivel no mueve ninguna; con 6 mutantes. ROLLBACK.
+  "pruebas:tienda-huellas",
   // Los vocabularios guardados por versión (ADR-0765, 20261223035000): escribir en cualquiera de las 11 tablas sube la versión del catálogo
   // (también una sentencia sin filas); una sede, una categoría o un color nuevo lo ve otra cuenta en la petición siguiente; abrir caja, bajar
   // al piso, vender y cerrar NO la suben; las 7 tablas que suma la migración solo las escriben funciones de configuración o de catálogo; un
