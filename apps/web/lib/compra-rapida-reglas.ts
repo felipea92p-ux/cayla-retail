@@ -719,17 +719,21 @@ export function camposPapel(
 }
 
 /**
- * La serie y el número que la compradora copia del papel (ADR-0574). Lo mismo que rechaza la base: factura y boleta piden los dos; una nota de
- * venta, solo el número y si lo tiene (no cuenta como «falta»). Una pantalla que no los pregunta (`serie` sin definir) no los trae.
+ * La serie y el número que la compradora copia del papel (ADR-0574). Ninguno es obligatorio (ADR-0768): hay papeles cuya foto no deja leer el
+ * número, y la base acepta la compra sin los dos. Lo mismo que rechaza la base: en factura y boleta, los dos o ninguno (el que se escribe se
+ * valida, y si se escribe uno se pide el otro); en una nota de venta, solo el número y si lo tiene (no cuenta como «falta»). Una pantalla que no
+ * los pregunta (`serie` sin definir) no los trae.
  */
 function camposSerieNumero(v: { tipo: TipoPapel | null; serie?: string; numero?: string }): CampoDeGuia[] {
   if (v.tipo === null || v.serie === undefined || v.numero === undefined) return [];
   if (pideSerie(v.tipo)) {
-    const s = problemaSerie(v.serie);
-    const n = problemaNumero(v.numero, v.tipo);
+    // Con los dos vacíos, la guía los recomienda y no frena: sin ellos el papel no pasa solo a los libros y Compras lo completa.
+    const ninguno = faltaSerieYNumero(v.tipo, v.serie, v.numero);
+    const s = ninguno ? "Si se lee en el papel, cópiala." : problemaSerie(v.serie);
+    const n = ninguno ? "Si se lee en el papel, cópialo." : problemaNumero(v.numero, v.tipo);
     return [
-      { id: "serie", nombre: "La serie del papel", requerido: true, hecho: s === null, pendiente: s ?? "" },
-      { id: "numero", nombre: "El número del papel", requerido: true, hecho: n === null, pendiente: n ?? "" },
+      { id: "serie", nombre: "La serie del papel", requerido: !ninguno, sugerido: ninguno, hecho: !ninguno && s === null, pendiente: s ?? "" },
+      { id: "numero", nombre: "El número del papel", requerido: !ninguno, sugerido: ninguno, hecho: !ninguno && n === null, pendiente: n ?? "" },
     ];
   }
   if (v.tipo === "nota_venta") {
@@ -1078,24 +1082,30 @@ export function conMarcasCreadas<T extends Pick<LineaCompra, "marcaId">>(lineas:
 }
 
 /**
- * La serie y el número tal como los pide la base al registrar la compra: factura y boleta, los dos (la serie en mayúsculas); nota de venta, solo
- * su número si lo escribió; sin papel, ninguno. Lo que no se manda no viaja: una base de antes no los conoce (y se registra sin ellos).
+ * La serie y el número tal como los pide la base al registrar la compra: factura y boleta, los dos (la serie en mayúsculas) o ninguno; nota de
+ * venta, solo su número si lo escribió; sin papel, ninguno. Lo que no se manda no viaja: una base de antes no los conoce (y se registra sin ellos).
  */
 export function serieYNumeroParaBase(tipo: TipoPapel, serie: string, numero: string): { p_serie?: string; p_numero?: string } {
   const s = serie.trim().toUpperCase();
   const n = numero.trim();
+  if (faltaSerieYNumero(tipo, s, n)) return {};
   if (pideSerie(tipo)) return { p_serie: s, p_numero: n };
   if (tipo === "nota_venta" && n) return { p_numero: n };
   return {};
 }
 
 // ---------- La serie y el número del papel (ADR-0574; antes vivían en `revisar-compras-reglas`) ----------
-// La compradora los escribe al comprar y, si algo no cuadra, Compras los corrige al completar. Son las mismas reglas que exige la base
-// (`registrar_compra_rapida` y `completar_papel_compra`).
+// La compradora los escribe al comprar, si se leen, y Compras los corrige (o los copia, si faltan) al completar. Son las mismas reglas que exige la
+// base (`registrar_compra_rapida` y `completar_papel_compra`); solo al completar son obligatorios.
 
-/** ¿Este papel pide serie y número? Factura y boleta, sí; nota de venta, solo el número y si lo tiene; sin papel, nada. */
+/** ¿Este papel tiene serie y número? Factura y boleta, sí; nota de venta, solo el número y si lo tiene; sin papel, nada. */
 export function pideSerie(tipo: TipoPapel): boolean {
   return tipo === "factura" || tipo === "boleta";
+}
+
+/** Una factura o boleta que se guarda sin serie ni número (ADR-0768): no pasa sola a los libros, la completa Compras. */
+export function faltaSerieYNumero(tipo: TipoPapel, serie: string, numero: string): boolean {
+  return pideSerie(tipo) && !serie.trim() && !numero.trim();
 }
 
 export function problemaSerie(serie: string): string | null {

@@ -287,7 +287,7 @@ export function CajaAbiertaPanel({
       instante: Date.parse(x.en),
       horaTexto: horaEnElTurno(x.en, hoy),
       clase: x.tipo,
-      efectivo: x.metodo === "efectivo" && x.monto !== 0,
+      efectivo: x.efectivo !== 0,
       titulo: tituloPosventa(x),
       meta: x.quien ?? "—",
       monto: x.monto,

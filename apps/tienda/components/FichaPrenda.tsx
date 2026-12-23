@@ -100,6 +100,7 @@ export function FichaPrenda({
   /** Lo que va debajo de la ficha: la barra del celular queda pegada abajo mientras se ve. */
   children?: React.ReactNode;
 }) {
+  const cambio = promesas.find((p) => p.icono === "traslado");
   // Tráfico (ADR-0495): «vio una prenda», al abrir su ficha (una vez por pestaña; sale con el próximo envío).
   useEffect(() => anotarPaso({ paso: 1, producto: ficha.id }), [ficha.id]);
   // La llegada de la ficha (foto que se descubre, panel que sube) corre solo al cargar la página: pasado el rato se apaga la marca, y cambiar
@@ -350,6 +351,16 @@ export function FichaPrenda({
           {botones("t-cta-linea t-pdp-cta")}
           {/* En el celular esta línea solo lleva a la bolsa: lo que pasó al agregar se dice en la barra de abajo. */}
           {lineaDeLaBolsa("t-pdp-bolsa t-pdp-bolsa-info", true)}
+
+          {/* En las fiestas, el cambio dicho para quien regala (lib/fiestas.ts): la misma promesa de abajo, con su plazo. Fuera de temporada no se ve. */}
+          {cambio && (
+            <p className="fi-regalo">
+              <i aria-hidden="true" />
+              <span>
+                <b>¿Es para regalo?</b> Se cambia en cualquier tienda CAYLA. {cambio.texto}
+              </span>
+            </p>
+          )}
 
           {/* «Arma un look con esta prenda» (actividad 10; lienzo v1, «Entrada desde la ficha»): el probador con ella, en este color. */}
           {probador && (

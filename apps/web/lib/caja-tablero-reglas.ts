@@ -13,6 +13,9 @@
 import type { CierreCaja, ResumenCaja } from "@/lib/caja";
 import { ORDEN_METODOS, type MetodoRitmo } from "./caja-panel-reglas";
 import { diaLima, diaYHoraLima, sumarDias } from "./fechas-lima";
+import { mediosDelTexto } from "./cambio-pagos-reglas";
+import { listaDicha } from "./lista-dicha";
+import { medioEnFrase } from "./recibo-reglas";
 
 /* ------------------------------------------------------------------
    Cobrado en el turno
@@ -213,15 +216,12 @@ export function horaEnElTurno(instante: string, hoy: string): string {
   return `${dia} ${hora}`;
 }
 
-/** Cómo se nombra un medio dentro de una frase: las marcas con mayúscula, lo demás en minúscula, como «Venta · efectivo». */
-const MEDIO_EN_FRASE: Record<string, string> = { efectivo: "efectivo", tarjeta: "tarjeta", yape: "Yape", plin: "Plin", transferencia: "transferencia", qr: "QR" };
-
 /**
  * El título de un cambio o una devolución en la lista del turno: qué fue y por dónde pasó la plata, en una frase («Devolución en
  * efectivo», «Cambio sin diferencia»). El monto, con su signo, ya dice si entró o salió.
  */
 export function tituloPosventa(x: { tipo: "cambio" | "devolucion"; monto: number; metodo: string | null }): string {
-  const medio = x.metodo ? (MEDIO_EN_FRASE[x.metodo] ?? x.metodo) : null;
+  const medio = x.metodo ? listaDicha(mediosDelTexto(x.metodo).map(medioEnFrase)) : null; // un cambio partido: «efectivo y Yape» (ADR-0753)
   if (x.tipo === "devolucion") return x.monto === 0 ? "Devolución sin reembolso" : medio ? `Devolución en ${medio}` : "Devolución";
   return x.monto === 0 ? "Cambio sin diferencia" : medio ? `Cambio con diferencia en ${medio}` : "Cambio con diferencia";
 }

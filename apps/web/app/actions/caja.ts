@@ -3,6 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { exigir } from "@/lib/resultado";
 import { getCierresDelMes, getMovimientosCaja, type CierreCaja } from "@/lib/caja";
+import { leerPagosDeCambios } from "@/lib/cambio-pagos";
+import { plataDelCambio } from "@/lib/cambio-pagos-reglas";
 import { cobrosPorMedio, type CobroMedio } from "@/lib/historial-cierres-reglas";
 import { getEmpresasAqui } from "@/lib/empresas-de-sede";
 import { getVendidoPorEmpresaDeCajas } from "@/lib/vendido-por-empresa";
@@ -129,13 +131,14 @@ export async function getDetalleCierre(cajaId: string): Promise<DetalleCierre> {
   }
 
   const filasCambios = exigir(cambiosRes, "los cambios de esta caja");
+  const pagosCambios = exigir(await leerPagosDeCambios(supabase, filasCambios), "con qué se pagaron los cambios de esta caja");
   for (const c of filasCambios) {
     eventos.push({
       tipo: "cambio",
       id: c.id,
       hora: c.created_at,
       diferencia: Number(c.diferencia),
-      metodo: c.metodo_pago_diferencia,
+      metodo: plataDelCambio(c, pagosCambios).metodo,
     });
   }
 

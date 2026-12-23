@@ -56,6 +56,7 @@ const MODULOS: readonly Modulo[] = [
       "lib/movimientos-atajos.ts",
       "lib/ingresos.ts",
       "lib/ingresos-reglas.ts",
+      "lib/ingresos-envio-reglas.ts",
       "lib/perdidas.ts",
       "lib/perdidas-reglas.ts",
       // La cabecera de TODAS las pantallas (la sede y el día): compartida, y su cambio vale igual en todas.

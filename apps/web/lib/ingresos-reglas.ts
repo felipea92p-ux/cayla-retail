@@ -128,7 +128,11 @@ export const PERIODOS_INGRESOS: readonly { valor: Exclude<PeriodoIngresos, "fech
 /** La base rechaza más de un año (400 días): la web nunca lo pide. */
 export const MAXIMO_DIAS_INGRESOS = 400;
 
-export type ParamsIngresos = { vista?: string; p?: string; desde?: string; hasta?: string };
+export type ParamsIngresos = { vista?: string; p?: string; desde?: string; hasta?: string; agrupar?: string };
+
+/** Cómo se reparte lo que entró: por el envío en el que llegó (de fábrica, ADR-0752) o sumado por modelo. */
+export type AgrupacionIngresos = "envio" | "modelo";
+export const agrupacionIngresos = (params: Pick<ParamsIngresos, "agrupar">): AgrupacionIngresos => (params.agrupar === "modelo" ? "modelo" : "envio");
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
@@ -168,8 +172,8 @@ export function rangoIngresos(params: Pick<ParamsIngresos, "p" | "desde" | "hast
 
 // ── La URL de la pestaña ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** La pestaña con un período (`7` es el de fábrica y no va en la URL) o un rango a medida. */
-export function hrefIngresos(o: { periodo?: Exclude<PeriodoIngresos, "fechas">; desde?: string; hasta?: string } = {}): string {
+/** La pestaña con un período (`7` es el de fábrica y no va en la URL) o un rango a medida, y cómo se agrupa (por envío, de fábrica). */
+export function hrefIngresos(o: { periodo?: Exclude<PeriodoIngresos, "fechas">; desde?: string; hasta?: string; agrupar?: AgrupacionIngresos } = {}): string {
   const q = new URLSearchParams({ vista: "ingresos" });
   if (esFechaIso(o.desde)) {
     q.set("desde", o.desde);
@@ -177,6 +181,7 @@ export function hrefIngresos(o: { periodo?: Exclude<PeriodoIngresos, "fechas">; 
   } else if (o.periodo && o.periodo !== "7") {
     q.set("p", o.periodo);
   }
+  if (o.agrupar === "modelo") q.set("agrupar", "modelo");
   return `/inventario/movimientos?${q.toString()}`;
 }
 

@@ -3,7 +3,7 @@ import { FRASE_DE_SIEMPRE, fraseDelResumen } from "./frase-resumen-reglas";
 import type { SaldoBolsillos } from "./bolsillos-reglas";
 
 const texto = (p: { texto: string }[]) => p.map((x) => x.texto).join("").replace(/ /g, " ");
-const cayla = (tienes: number, libre: number): SaldoBolsillos => ({ tipo: "cayla", tienes, libre, tienesDetalle: "", hasta: "2026-11-23", bolsillos: [], provisional: false, sinPlanilla: false, dicho: "" });
+const cayla = (tienes: number, libre: number): SaldoBolsillos => ({ tipo: "cayla", tienes, libre, tienesDetalle: "", compradoras: 0, hasta: "2026-11-23", bolsillos: [], provisional: false, sinPlanilla: false, dicho: "" });
 const ESTIMADO = { tipo: "estimado" as const, estimado: 12_323, rango: [4_162, 20_484] as [number, number], hastaHoy: 1_225, faltaVender: 0, faltaGastar: 0, dias: { van: 9, total: 30 } };
 
 describe("fraseDelResumen — la cabecera responde lo que importa", () => {

@@ -5,7 +5,8 @@
 
 import type { OpcionCombo } from "@/components/ui/ComboBuscable";
 import type { LineaVentaReciente } from "./ventas-v2";
-import { condicionForzada, unidadesDisponibles, varianteLegible, type CondicionCambio, type MetodoDiferencia, type MotivoCambio, type Validacion } from "./cambios-reglas";
+import { condicionForzada, unidadesDisponibles, varianteLegible, type CondicionCambio, type MotivoCambio, type Validacion } from "./cambios-reglas";
+import type { PagoDiferencia } from "./cambio-pagos-reglas";
 import { resolverCodigoV2 } from "./buscar-prenda-v2";
 import { guionDeLaPistola } from "./escaner-guion";
 import { compararTallas } from "./tallas";
@@ -43,8 +44,8 @@ export type VarianteCatalogo = {
 
 /** Lo que la colaboradora va eligiendo en el paso "Reemplazo". Nada viene elegido a
  *  ciegas (ADR-0044): solo la PRENDA arranca en la que compró — la mayoría de cambios
- *  son "la misma, otra talla o color". El método arranca en efectivo como siempre: si
- *  debe arrancar vacío es parte de la decisión de dinero pendiente (no se tocó). */
+ *  son "la misma, otra talla o color". Con qué se paga la diferencia arranca vacío,
+ *  como en Vender (Felipe 2026-09-14; en Cambios, ADR-0753): antes venía «efectivo» y un olvido quedaba en el cajón. */
 export type Seleccion = {
   motivo: MotivoCambio | null;
   productoId: string;
@@ -52,7 +53,9 @@ export type Seleccion = {
   color: string | null;
   condicionElegida: CondicionCambio;
   cantidad: number;
-  metodo: MetodoDiferencia;
+  /** Con qué se paga la diferencia (ADR-0753): vacío hasta que se elige, y más de uno si se parte. Los montos se leen con `pagosAlDia`: la
+   *  diferencia cambia con cada prenda. */
+  pagos: PagoDiferencia[];
   /** Las OTRAS prendas que se lleva en el mismo cambio (ADR-0470). Opcional: un cambio armado antes de existir esto, y guardado por
    *  `TrabajoPorSede`, no lo trae; se lee con `extrasDe`. */
   extras?: PrendaExtra[];
@@ -88,7 +91,7 @@ export function seleccionInicial(linea: LineaVentaReciente): Seleccion {
     color: null,
     condicionElegida: "vendible",
     cantidad: Math.min(1, unidadesDisponibles(linea)),
-    metodo: "efectivo",
+    pagos: [],
     extras: [],
   };
 }

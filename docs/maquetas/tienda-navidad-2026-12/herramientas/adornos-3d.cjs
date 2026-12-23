@@ -1,0 +1,5 @@
+const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),pa=require('path');
+const sv=http.createServer((q,r)=>{const f=pa.join(__dirname,decodeURI(q.url.split('?')[0]));if(!fs.existsSync(f)){r.statusCode=404;return r.end()}r.setHeader('content-type',f.endsWith('.js')?'text/javascript':'text/html');fs.createReadStream(f).pipe(r)}).listen(8123,'127.0.0.1');
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const g=await b.newPage();g.on('console',m=>/error/i.test(m.type())&&console.log(m.text()));g.on('pageerror',e=>console.log(String(e)));
+await g.goto('http://127.0.0.1:8123/escena.html');await g.waitForFunction('window.listo',null,{timeout:30000});fs.mkdirSync('png',{recursive:true});
+const pide=process.argv.slice(2);for(const n of pide.length?pide:await g.evaluate('nombres')){const d=await g.evaluate(x=>hacer(x),n);fs.writeFileSync(`png/${n}.png`,Buffer.from(d.split(',')[1],'base64'))}await b.close();sv.close()})()

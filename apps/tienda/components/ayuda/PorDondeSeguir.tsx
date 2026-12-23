@@ -1,3 +1,4 @@
+import { Adorno } from "@/components/Fiestas";
 import Link from "next/link";
 import { Icono } from "../Icono";
 import { Isotipo } from "../Isotipo";
@@ -28,6 +29,7 @@ export function CabeceraNeutra({ recargar = false }: { recargar?: boolean }) {
           </Link>
         )}
       </div>
+      <Adorno en="cabecera" />
     </header>
   );
 }

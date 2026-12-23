@@ -10,7 +10,8 @@
 // («traer dos y llevarse una más cara»): su valor se resta de la cuenta del conjunto (`sinReemplazo`). La que se queda con el cliente se saca de la tanda.
 
 import type { LineaVentaReciente } from "./ventas-v2";
-import { primerBloqueo, unidadesDisponibles, validarCambio, type MetodoDiferencia, type Validacion } from "./cambios-reglas";
+import { primerBloqueo, unidadesDisponibles, validarCambio, type Validacion } from "./cambios-reglas";
+import { problemaDePagos, usaEfectivo, type PagoDiferencia } from "./cambio-pagos-reglas";
 import {
   derivarExtra,
   derivarReemplazo,
@@ -97,11 +98,11 @@ export type ContextoDeRevision = {
 };
 
 /**
- * Las revisiones de UNA prenda que trae, con la diferencia y el medio de pago que se le pasen (`diferencia`, `metodo`): las mismas de un cambio de
+ * Las revisiones de UNA prenda que trae, con la diferencia y los pagos que se le pasen (`diferencia`, `pagos`): las mismas de un cambio de
  * una prenda, más las de las otras prendas que se lleva por ella. En una tanda cada fila se revisa con diferencia 0 (la caja es de la cuenta del
  * conjunto, `validarTanda`).
  */
-export function validacionesDeLaFila(f: FilaDeTanda, c: ContextoDeRevision & { diferencia: number; metodo: MetodoDiferencia }): Validacion[] {
+export function validacionesDeLaFila(f: FilaDeTanda, c: ContextoDeRevision & { diferencia: number; pagos: readonly PagoDiferencia[] }): Validacion[] {
   // Una prenda que vuelve sin reemplazo no tiene prenda nueva que revisar: lo demás (compra, plazo, motivo) es lo de siempre.
   if (f.sinReemplazo) {
     return validarCambio({
@@ -114,7 +115,7 @@ export function validacionesDeLaFila(f: FilaDeTanda, c: ContextoDeRevision & { d
       nueva: { descripcion: "", stockAqui: 1, apartadoAqui: 0, otrasSedes: null, precio: 1 },
       sede: c.sede,
       diferencia: c.diferencia,
-      metodo: c.metodo,
+      pagos: c.pagos,
       cajaAbierta: c.cajaAbierta,
     }).map((v) => (v.clave === "stock" ? { clave: "stock", estado: "ok" as const, titulo: "Su valor se resta de la cuenta" } : v));
   }
@@ -136,28 +137,28 @@ export function validacionesDeLaFila(f: FilaDeTanda, c: ContextoDeRevision & { d
       : null,
     sede: c.sede,
     diferencia: c.diferencia,
-    metodo: c.metodo,
+    pagos: c.pagos,
     cajaAbierta: c.cajaAbierta,
   }).concat(validarPrendasExtra({ extras: extrasDe(f.seleccion), extrasR: f.extrasR, salidas: f.totales.salidas, sede: c.sede }));
 }
 
 /** ¿Esta prenda ya tiene todo lo que hace falta para guardarse? (nada que la frene). */
 export function filaCompleta(f: FilaDeTanda, c: ContextoDeRevision): boolean {
-  return primerBloqueo(validacionesDeLaFila(f, { ...c, diferencia: 0, metodo: "efectivo" })) === null;
+  return primerBloqueo(validacionesDeLaFila(f, { ...c, diferencia: 0, pagos: [] })) === null;
 }
 
 /**
  * Lo que frena a la tanda ENTERA, además de lo de cada prenda: una prenda que todavía no está lista (se dice cuál y por qué), la misma prenda pedida
- * en dos turnos sin piso para las dos (la base lo rechazaría al mover el stock) y la caja cerrada con una diferencia en efectivo.
+ * en dos turnos sin piso para las dos (la base lo rechazaría al mover el stock) el medio de pago sin elegir o sin repartir, y la caja cerrada con una diferencia en efectivo. Los dos últimos se resuelven en la confirmación.
  */
-export function validarTanda(filas: readonly FilaDeTanda[], c: ContextoDeRevision & { diferencia: number; metodo: MetodoDiferencia }): Validacion[] {
+export function validarTanda(filas: readonly FilaDeTanda[], c: ContextoDeRevision & { diferencia: number; pagos: readonly PagoDiferencia[] }): Validacion[] {
   const lista: Validacion[] = [];
   // Si nadie se lleva nada, no es un cambio: es una devolución (la base lo rechaza con `tanda_sin_prenda_nueva`).
   if (filas.length > 0 && filas.every((f) => f.sinReemplazo)) {
     lista.push({ clave: "prenda", estado: "alerta", titulo: "Alguna prenda tiene que llevarse algo", detalle: "Si el cliente no se lleva nada, es una devolución." });
   }
   for (const f of filas) {
-    const frena = primerBloqueo(validacionesDeLaFila(f, { ...c, diferencia: 0, metodo: "efectivo" }));
+    const frena = primerBloqueo(validacionesDeLaFila(f, { ...c, diferencia: 0, pagos: [] }));
     if (frena) {
       lista.push({
         clave: "prenda",
@@ -184,7 +185,10 @@ export function validarTanda(filas: readonly FilaDeTanda[], c: ContextoDeRevisio
     }
   }
   // Con el neto en cero pero filas que suben y bajan en efectivo, cada fila igual pide la caja abierta (la base lo revisa por fila).
-  if ((c.diferencia !== 0 || filas.some((f) => f.totales.diferencia !== 0)) && c.metodo === "efectivo" && !c.cajaAbierta) {
+  const mueve = c.diferencia !== 0 || filas.some((f) => f.totales.diferencia !== 0);
+  const falta = problemaDePagos(c.pagos, c.diferencia, mueve);
+  if (falta) lista.push({ clave: "medio", estado: "pendiente", titulo: falta });
+  if (mueve && usaEfectivo(c.pagos) && !c.cajaAbierta) {
     lista.push({ clave: "caja", estado: "alerta", titulo: "La caja está cerrada", detalle: "Ábrela en Caja, o cobra la diferencia con otro método." });
   }
   return lista;
