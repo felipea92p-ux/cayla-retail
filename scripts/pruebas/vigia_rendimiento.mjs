@@ -29,8 +29,13 @@
  * dentro de la transacción: nadie más las puede llamar, así que los conteos son exactos aunque la base local la usen otras sesiones.
  * pg_stat_statements no es transaccional: lo que cuenta queda contado aunque la transacción se deshaga (y nunca se reinicia).
  *
+ * DESDE ADR-0757 (20261223012000) se pega también esa migración, la última: `fn_foto_rendimiento` pone al día su memoria en el lugar,
+ * mide el tiempo real y compacta lo viejo. Sin ella, cada caso devolvía la función a su versión anterior y probaba un cuerpo que ya no
+ * es el de la base. Lo nuevo (la memoria en el lugar, la retención, el tiempo real) lo prueba `pnpm pruebas:vigia-rendimiento-retencion`.
+ *
  * USO
  *   pnpm pruebas:vigia-rendimiento
+ *   pnpm pruebas:vigia-rendimiento --base cayla_x                       (otra base del mismo contenedor)
  *   RETAIL_CONTENEDOR_PG=<otra pila> pnpm pruebas:vigia-rendimiento   (si la base compartida va atrás de main)
  */
 
@@ -40,14 +45,21 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
-// Las dos, en su orden: la segunda deja la función sin DELETE a secas (safeupdate, caso H).
+// Las tres, en su orden: la segunda deja la función sin DELETE a secas (safeupdate, caso H) y la tercera es la de hoy (ADR-0757: la
+// memoria en el lugar, la retención y el tiempo real). Su candado md5 acepta el cuerpo que acaba de dejar la segunda.
 const MIGRACION_ORIGINAL = readFileSync(join(RAIZ, "supabase", "migrations", "20261113194000_vigia_de_rendimiento.sql"), "utf8");
-const MIGRACION = [MIGRACION_ORIGINAL, readFileSync(join(RAIZ, "supabase", "migrations", "20261113233000_vigia_rendimiento_sin_delete_a_secas.sql"), "utf8")].join("\n");
+const MIGRACION = [
+  MIGRACION_ORIGINAL,
+  readFileSync(join(RAIZ, "supabase", "migrations", "20261113233000_vigia_rendimiento_sin_delete_a_secas.sql"), "utf8"),
+  readFileSync(join(RAIZ, "supabase", "migrations", "20261223012000_vigia_de_rendimiento_sin_reescribirse.sql"), "utf8"),
+].join("\n");
 const CONTENEDOR_LOCAL = process.env.RETAIL_CONTENEDOR_PG ?? "supabase_db_cayla-retail";
+const b = process.argv.indexOf("--base");
+const BASE = b > 0 ? process.argv[b + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // colaboradora — Tienda Trujillo (seed)
 
-const argsPsql = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
+const argsPsql = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
 
 function psql(sql) {
   return execFileSync("docker", argsPsql, { input: sql, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] });
