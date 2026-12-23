@@ -85,6 +85,31 @@ describe("emparejarVendemas", () => {
     expect(rara.motivo).toContain("la tarifa espera");
   });
 
+  it("lo que falta no se registra como comisión: con la comisión muy por encima de la tarifa no hay botón", () => {
+    // 100 cobrados y llegan 70: un cobro de ese día no llegó (o es de otra máquina). Registrarlo daría 30 de «comisión».
+    const [p] = emparejarVendemas([linea(0, "2026-11-04", 7000)], [dia("mar", "2026-11-03", 100)]);
+    expect(p.estado).toBe("revisar");
+    expect(p.registrable).toBe(false);
+    expect(p.motivo).toContain("No lo registres");
+  });
+
+  it("si la comisión sale por debajo de la tarifa, se puede registrar después de mirarlo; si cuadra, también", () => {
+    const [promo] = emparejarVendemas([linea(0, "2026-11-04", 9950)], [dia("mar", "2026-11-03", 100)]);
+    expect(promo.estado).toBe("revisar");
+    expect(promo.registrable).toBe(true);
+    const [normal] = emparejarVendemas([linea(0, "2026-11-04", 97286)], [dia("mar", "2026-11-03", 1000)]);
+    expect(normal.registrable).toBe(true);
+  });
+
+  it("sin tarifa, una diferencia grande tampoco se registra como comisión", () => {
+    const [p] = emparejarVendemas([linea(0, "2026-11-04", 7000)], [dia("mar", "2026-11-03", 100, "Tienda TRU", null)]);
+    expect(p.estado).toBe("revisar");
+    expect(p.registrable).toBe(false);
+    const [chica] = emparejarVendemas([linea(0, "2026-11-04", 9700)], [dia("mar", "2026-11-03", 100, "Tienda TRU", null)]);
+    expect(chica.estado).toBe("cuadra");
+    expect(chica.registrable).toBe(true);
+  });
+
   it("solo mira los lotes de Vendemás que entran", () => {
     expect(emparejarVendemas([linea(0, "2026-11-04", 9729, "qr_izipay"), linea(1, "2026-11-04", -9729)], [dia("mar", "2026-11-03", 100)])).toEqual([]);
   });
@@ -107,7 +132,7 @@ describe("lo que ya está registrado no se propone otra vez", () => {
 });
 
 // ---- Izipay ----------------------------------------------------------------------------------------------------------------------
-import { emparejarIzipay, loteAnteriorIzipay, type PagoMaquina } from "./emparejar-maquinas";
+import { emparejarIzipay, llaveDeEnvio, loteAnteriorIzipay, type PagoMaquina } from "./emparejar-maquinas";
 
 const lq = (orden: number, fecha: string, centimos: number, tipo: LineaExtracto["tipo"] = "qr_izipay", codigo: string | null = null): LineaExtracto => ({
   orden,
@@ -231,5 +256,99 @@ describe("emparejarIzipay — lotes de tarjeta", () => {
     );
     expect(r.propuestas.find((p) => p.tipo === "qr")?.pagos.map((p) => p.origenId)).toEqual(["qr"]);
     expect(r.propuestas.find((p) => p.tipo === "lote")?.estado).toBe("sin_ventas");
+  });
+});
+
+describe("emparejarIzipay — una línea del banco que ya usó un depósito no se vuelve a ofrecer", () => {
+  const hecho = (fecha: string, centimos: number) => ({ fecha, centimos });
+
+  it("dos cobros del mismo monto y una sola línea ya depositada: el segundo cobro queda como «no llegó»", () => {
+    const r = emparejarIzipay(
+      [lq(0, "2026-11-05", 3500)],
+      [pq("a", "2026-11-05", "10:00", 35, { depositado: true }), pq("b", "2026-11-05", "12:00", 35)],
+      [hecho("2026-11-05", 3500)],
+    );
+    expect(r.propuestas).toEqual([]);
+    expect(r.yaRegistradas.map((l) => l.orden)).toEqual([0]);
+    expect(r.sinLlegar.map((p) => p.origenId)).toEqual(["b"]);
+  });
+
+  it("un depósito por días (sin detalle) de dos abonos: ninguno de los dos se ofrece a otro cobro del mismo monto", () => {
+    const r = emparejarIzipay(
+      [lq(0, "2026-11-05", 3500), lq(1, "2026-11-05", 4200)],
+      [pq("a", "2026-11-05", "10:00", 35, { diaSinDetalle: true }), pq("b", "2026-11-05", "11:00", 42, { diaSinDetalle: true }), pq("c", "2026-11-05", "18:00", 35, { ubicacionId: "aqp", ubicacionNombre: "Tienda AQP" })],
+      [hecho("2026-11-05", 7700)],
+    );
+    expect(r.propuestas).toEqual([]);
+    expect(r.yaRegistradas.map((l) => l.orden)).toEqual([0, 1]);
+    expect(r.sinLlegar.map((p) => p.origenId)).toEqual(["c"]);
+  });
+
+  it("de dos líneas iguales y un depósito, solo una queda usada: la otra se sigue proponiendo", () => {
+    const r = emparejarIzipay(
+      [lq(0, "2026-11-05", 3500), lq(1, "2026-11-05", 3500)],
+      [pq("a", "2026-11-05", "10:00", 35, { depositado: true }), pq("b", "2026-11-05", "12:00", 35)],
+      [hecho("2026-11-05", 3500)],
+    );
+    expect(r.yaRegistradas).toHaveLength(1);
+    expect(r.propuestas).toHaveLength(1);
+    expect(r.propuestas[0].pagos.map((p) => p.origenId)).toEqual(["b"]);
+  });
+
+  it("un depósito anotado otro día (hoy, por ejemplo) igual deja usadas las líneas de sus cobros", () => {
+    const r = emparejarIzipay(
+      [lq(0, "2026-11-05", 3500)],
+      [pq("a", "2026-11-05", "10:00", 35, { depositado: true }), pq("b", "2026-11-05", "12:00", 35)],
+      [hecho("2026-11-07", 3500)],
+    );
+    expect(r.propuestas).toEqual([]);
+    expect(r.yaRegistradas.map((l) => l.orden)).toEqual([0]);
+  });
+
+  it("un depósito que no calza línea por línea deja ese día en duda: no se propone nada de él", () => {
+    const r = emparejarIzipay(
+      [lq(0, "2026-11-05", 3500), lq(1, "2026-11-05", 4200)],
+      [pq("a", "2026-11-05", "10:00", 35), pq("b", "2026-11-05", "11:00", 42)],
+      [hecho("2026-11-05", 5000)],
+    );
+    expect(r.propuestas).toEqual([]);
+    expect(r.sinVenta).toEqual([]);
+    expect(r.enDuda).toEqual([{ fecha: "2026-11-05", centimos: 5000, lineas: 2 }]);
+  });
+
+  it("un lote que ya está en un depósito sale «ya registrado» aunque las tarjetas sin depositar sumen lo mismo", () => {
+    const neto = 20000 - comision(20000);
+    const r = emparejarIzipay(
+      [lq(0, "2026-11-06", neto, "lote_izipay", "005800001")],
+      [pq("t", "2026-11-05", "12:00", 200, { medio: "tarjeta" })],
+      [hecho("2026-11-06", neto)],
+    );
+    expect(r.propuestas.map((p) => p.estado)).toEqual(["ya_registrado"]);
+    expect(r.propuestas[0].pagos).toEqual([]);
+  });
+
+  it("un lote sin depósito no sale «ya registrado» solo porque algo de su ventana sí lo está", () => {
+    const r = emparejarIzipay(
+      [lq(0, "2026-11-06", 12345, "lote_izipay", "005800001")],
+      [pq("q", "2026-11-05", "12:00", 35, { depositado: true }), pq("t", "2026-11-05", "12:00", 200, { medio: "tarjeta" })],
+      [],
+    );
+    expect(r.propuestas[0].estado).toBe("sin_ventas");
+    expect(r.propuestas[0].motivo).toContain("Ninguna tienda suma");
+  });
+});
+
+describe("la marca de un envío es de lo que se manda, no del día", () => {
+  it("el QR que queda del mismo día tras registrar otro lleva una marca distinta", () => {
+    const antes = emparejarIzipay([lq(0, "2026-11-05", 3500)], [pq("a", "2026-11-05", "10:00", 35), pq("b", "2026-11-05", "12:00", 42)]);
+    const despues = emparejarIzipay(
+      [lq(0, "2026-11-05", 3500), lq(1, "2026-11-05", 4200)],
+      [pq("a", "2026-11-05", "10:00", 35, { depositado: true }), pq("b", "2026-11-05", "12:00", 42)],
+      [{ fecha: "2026-11-05", centimos: 3500 }],
+    );
+    expect(antes.propuestas[0].clave).toBe(despues.propuestas[0].clave);
+    expect(llaveDeEnvio(antes.propuestas[0])).not.toBe(llaveDeEnvio(despues.propuestas[0]));
+    // El mismo envío, otra vez (un reintento), es la misma marca.
+    expect(llaveDeEnvio(despues.propuestas[0])).toBe(llaveDeEnvio(structuredClone(despues.propuestas[0])));
   });
 });
