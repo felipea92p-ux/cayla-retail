@@ -10,6 +10,8 @@ import { cache } from "react";
 import { createClient } from "./supabase/server";
 import { leerPreciosEnSede } from "./precio-sede-reglas";
 import { leerPreciosPropiosDeSede } from "./precios-propios-de-sede";
+import { leerSedes } from "./vocabularios";
+import { activas } from "./vocabularios-reglas";
 import { unstable_rethrow } from "next/navigation";
 
 /**
@@ -39,10 +41,9 @@ export async function getPreciosPorSede(ubicacionIds: readonly string[]): Promis
 /** Las tiendas abiertas y sus precios propios, para las pantallas que miran todas las sedes (Catálogo ▸ Productos). */
 export async function getPreciosDeLasTiendas(): Promise<{ nombres: Map<string, string>; porSede: Record<string, Record<string, number>> }> {
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase.from("ubicaciones").select("id, nombre").eq("tipo", "tienda").eq("activo", true);
-    if (error || !data) return { nombres: new Map(), porSede: {} };
-    return { nombres: new Map(data.map((u) => [u.id, u.nombre])), porSede: await getPreciosPorSede(data.map((u) => u.id)) };
+    // Las tiendas, de la copia guardada de las sedes (ADR-0765).
+    const tiendas = activas(await leerSedes()).filter((u) => u.tipo === "tienda");
+    return { nombres: new Map(tiendas.map((u) => [u.id, u.nombre])), porSede: await getPreciosPorSede(tiendas.map((u) => u.id)) };
   } catch (e) {
     unstable_rethrow(e);
     return { nombres: new Map(), porSede: {} };

@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { leerSedes } from "@/lib/vocabularios";
 import { exigir, exigirOpcional, tolerar } from "@/lib/resultado";
 import { fotosDelTraslado, type FotoCruda, type FotoTraslado } from "@/lib/producto-fotos-reglas";
 import { conteoDelTraslado, contarRequierenAccion, etiquetaDePrenda, separarVacios } from "@/lib/traslados-reglas";
@@ -359,13 +360,8 @@ export async function getEtiquetasDeVariantes(ids: readonly string[]): Promise<M
  */
 export async function getWhatsappDeSedes(): Promise<Map<string, string>> {
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase.from("ubicaciones").select("id, whatsapp_numero").not("whatsapp_numero", "is", null);
-    if (error || !data) {
-      console.error("WhatsApp de las sedes:", error?.message);
-      return new Map();
-    }
-    return new Map(data.flatMap((u) => (u.whatsapp_numero ? [[u.id, u.whatsapp_numero] as const] : [])));
+    // De la copia guardada de las sedes (ADR-0765): si el número cambia, sube la versión y se ve en la petición siguiente.
+    return new Map((await leerSedes()).flatMap((u) => (u.whatsapp_numero ? [[u.id, u.whatsapp_numero] as const] : [])));
   } catch (e) {
     unstable_rethrow(e);
     console.error("WhatsApp de las sedes:", e);

@@ -34,7 +34,11 @@ const lote = (n: number, despachoId: string | null) => ({
 type Opciones = { sinContarPrimero?: boolean; sinColumnaDeEnvio?: boolean | "error raro"; fallaCatalogo?: boolean };
 const base = (o: Opciones = {}): Respuestas => ({
   tablas: {
-    proveedores: [{ id: "pr1", nombre: "Proveedor", ruc: null, rubros: ["telas"] }],
+    // Con `activo`: desde ADR-0765 salen de la copia guardada de TODOS los proveedores y la pantalla se queda con los activos.
+    proveedores: [
+      { id: "pr1", nombre: "Proveedor", ruc: null, rubros: ["telas"], activo: true },
+      { id: "pr2", nombre: "Proveedor que ya no", ruc: null, rubros: ["avíos"], activo: false },
+    ],
     marcas: [{ id: "m1", nombre: "CAYLA", activo: true }],
     marca_proveedores: [{ marca_id: "m1", proveedor_id: "pr1" }],
     transferencias: [],
@@ -86,15 +90,14 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("Recibir ▸ «Llegó mercadería», la vista que abre (antes: 26 consultas en 8 rondas)", () => {
-  it("17 consultas en 2 rondas", async () => {
+  it("16 consultas en 2 rondas", async () => {
     const m = await peticion(base(), () => carga.cargarLlegada({ ...LIDER, puedeAgregarProveedor: true }));
     expect(m.rondas.map((r) => [...r].sort())).toEqual([
       // 1. Todo lo que solo depende de la sede.
       [
         "lotes",
         "marca_proveedores",
-        "marcas",
-        "proveedores",
+        "rpc:fn_catalogo_version",
         "rpc:fn_consignantes",
         "rpc:fn_envios_por_recibir",
         "rpc:fn_ordenes_directas_por_recibir",
@@ -106,15 +109,21 @@ describe("Recibir ▸ «Llegó mercadería», la vista que abre (antes: 26 consu
       // 2. Lo que depende de una respuesta: lo de cada lote recibido, lo de la puerta que cuenta primero y lo contado del envío sin aviso.
       ["movimientos", "rpc:fn_compras_pagadas_hacia", "rpc:fn_envio_conteos", "rpc:fn_envios_a_medias", "rpc:fn_llegada_de_lotes", "rpc:fn_nombres_personas"],
     ]);
-    expect(m.consultas).toHaveLength(17);
+    expect(m.consultas).toHaveLength(16);
   });
 
   it("la puerta de hoy no pide lo que no dibuja: ni el catálogo, ni «Llegó esta semana», ni los rubros", async () => {
     const m = await peticion(base(), () => carga.cargarLlegada({ ...LIDER, puedeAgregarProveedor: true }));
-    expect(m.consultas).not.toContain("rpc:fn_catalogo_version");
     expect(m.consultas).not.toContain("rpc:fn_empresas_de_sede");
     // Antes: `lotes` cuatro veces (dos listas, cada una con su segunda ida por el envío) y `proveedores` dos (el directorio y los rubros).
-    expect(conteo(m.consultas)).toMatchObject({ lotes: 1, proveedores: 1, movimientos: 1, "rpc:fn_llegada_de_lotes": 1, "rpc:fn_nombres_personas": 1 });
+    expect(conteo(m.consultas)).toMatchObject({ lotes: 1, movimientos: 1, "rpc:fn_llegada_de_lotes": 1, "rpc:fn_nombres_personas": 1 });
+    // Los proveedores y las marcas salen de su copia guardada (ADR-0765): se pregunta la versión, una vez, y ninguna de las dos listas.
+    expect(conteo(m.consultas)).toMatchObject({ "rpc:fn_catalogo_version": 1 });
+    for (const lista of ["proveedores", "marcas"]) expect(m.consultas).not.toContain(lista);
+    // Con la copia fría todo lo guardado se lee de verdad: ahí se ve que esas dos listas sí se piden y que el catálogo (`variantes`), no.
+    const fria = await peticion({ ...base(), copiaFria: true }, () => carga.cargarLlegada({ ...LIDER, puedeAgregarProveedor: true }));
+    expect(conteo(fria.consultas)).toMatchObject({ proveedores: 1, marcas: 1 });
+    expect(fria.consultas).not.toContain("variantes");
     expect(m.resultado.deLaPuertaDeAntes).toBeNull();
     expect(m.resultado.contando.disponible).toBe(true);
   });
@@ -190,7 +199,7 @@ describe("Recibir ▸ las otras dos vistas", () => {
   it("«Recibidas» (antes: 16 consultas en 6 rondas): 13 en 3, sin preguntar por la consignación", async () => {
     const m = await peticion(base(), () => carga.cargarRecibidas({ ...LIDER, filtros: {}, limite: 30 }));
     expect(m.rondas.map((r) => [...r].sort())).toEqual([
-      ["lotes", "lotes", "proveedores", "rpc:listar_recepciones_compras", "rpc:recepciones_sin_comprobante", "rpc:resumen_recepciones"],
+      ["lotes", "lotes", "rpc:fn_catalogo_version", "rpc:listar_recepciones_compras", "rpc:recepciones_sin_comprobante", "rpc:resumen_recepciones"],
       ["movimientos", "movimientos", "rpc:fn_llegada_de_lotes", "rpc:fn_llegada_de_lotes", "rpc:fn_nombres_personas", "rpc:fn_nombres_personas"],
       // A qué envío pertenece cada guía de la lista contra factura (`getEnviosDeLotes`): depende de esa lista.
       ["lotes"],
@@ -200,9 +209,9 @@ describe("Recibir ▸ las otras dos vistas", () => {
     expect(m.resultado.sinFactura.map((r) => r.loteId)).toEqual(["lote-1"]);
   });
 
-  it("«Contra una factura» (antes: 12 consultas en 6 rondas): 11 en 5, sin preguntar por la consignación", async () => {
+  it("«Contra una factura» (antes: 12 consultas en 6 rondas): 10 en 5, sin preguntar por la consignación", async () => {
     const m = await peticion(base(), () => carga.cargarContraFactura({ ...LIDER, filtros: {}, cursor: null, puedeReclamar: true }));
-    expect(m.consultas).toHaveLength(11);
+    expect(m.consultas).toHaveLength(10);
     expect(m.rondas).toHaveLength(5);
     expect(m.consultas).not.toContain("rpc:fn_consignantes");
     expect(m.resultado.lineasCompletas.map((l) => [l.referencia, l.costoUnitario])).toEqual([["Blusa", 10]]);

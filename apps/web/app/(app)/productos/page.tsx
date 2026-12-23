@@ -7,7 +7,6 @@ import { redirect } from "next/navigation";
 import { BadgePercent, ClipboardCheck, LayoutGrid, PackagePlus, Plus, Rows3, SignpostBig } from "lucide-react";
 import { exigirModulo, puede, veCostoDePrendaDe, veModulo } from "@/lib/persona-actual";
 import { createClient } from "@/lib/supabase/server";
-import { exigir } from "@/lib/resultado";
 import {
   filtrosProductosDesdeParams,
   conSede,
@@ -18,6 +17,8 @@ import {
   getTemporadasCatalogo,
   type ParamsProductosListado,
 } from "@/lib/catalogo-v2";
+import { leerCategorias, leerColores, leerMarcas, leerProveedores, leerTallas } from "@/lib/vocabularios";
+import { activas as vigentes } from "@/lib/vocabularios-reglas";
 import { getEmpresasAqui } from "@/lib/empresas-de-sede";
 import { empresaDelListado, insigniaDeEmpresa, opcionesDeEmpresa } from "@/lib/empresas-de-sede-reglas";
 import { ProductosTabla } from "@/components/ProductosTabla";
@@ -125,18 +126,20 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   const editaCatalogo = puede(persona, "editarCatalogo");
   // «Eliminar» en la tarjeta y en la tabla (ADR-0252, act. 2026-10-03): quien edita el catálogo, igual que la base
   // (`fn_puede_editar_catalogo`). Antes, solo Líder: la cuenta de almacén creaba productos y no podía deshacer un error.
-  const [activas, categorias, colores, resMarcas, resProveedores, resTallas, temporadas, porRevisar, recibidoPorCrear, posiblesDuplicados] = await Promise.all([
+  const [activas, todasLasCategorias, coloresLeidos, todasLasMarcas, todosLosProveedores, todasLasTallas, temporadas, porRevisar, recibidoPorCrear, posiblesDuplicados] = await Promise.all([
     // La lista y, con sus mismos filtros, cuántas hay en cada opción, el rango real del precio y sus tramos (ADR-0308), en UN viaje a la
     // base (ADR-0756: antes eran dos, y cada uno calculaba el mismo filtro). Sin conteos (`null`, si fallan): opciones sin número.
     leerListaYConteos(filtros, pagina),
-    supabase.from("categorias").select("id, nombre, prefijo, familia").eq("activo", true).order("nombre"),
+    // Las listas de los filtros salen de los vocabularios guardados (ADR-0765): con la copia al día, ninguna consulta. Vienen enteras (también
+    // lo desactivado) y por nombre; abajo cada una se queda con lo suyo y con las columnas que usa.
+    leerCategorias(),
     // La carta entera, también la desactivada: un color apagado sigue siendo el acompañante de una mezcla y su punto se parte con él
     // (ADR-0643). El filtro de colores ofrece solo los activos.
-    supabase.from("colores").select("codigo, nombre, hex, familia_color, tipo, componentes, activo").order("nombre"),
-    // Marcas y proveedores activos, para los filtros (ADR-0109).
-    supabase.from("marcas").select("id, nombre").eq("activo", true).order("nombre"),
-    supabase.from("proveedores").select("id, nombre").eq("activo", true).order("nombre"),
-    supabase.from("tallas").select("id, valor").eq("activo", true),
+    leerColores(),
+    // Marcas y proveedores, para los filtros (ADR-0109).
+    leerMarcas(),
+    leerProveedores(),
+    leerTallas(),
     // relleno-a-proposito: La lista cerrada de temporadas, para su filtro. `null` si no se pudo: la píldora no aparece, el resto sigue.
     getTemporadasCatalogo().catch(() => null),
     // ADR-0371: cuántas prendas propuestas esperan que alguien las apruebe. Solo a quien puede revisarlas; `null` si no se pudo saber
@@ -200,12 +203,11 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   );
   const preciosAqui = enSede ? preciosTiendas.porSede[persona.ubicacionId] : undefined;
 
-  const categoriasLeidas = exigir(categorias, "las categorías");
+  const categoriasLeidas = vigentes(todasLasCategorias);
   const categoriasOpciones = categoriasLeidas.map((c) => ({ id: c.id, nombre: c.nombre }));
   // Cada producto lleva el prefijo y la familia de su categoría (de la misma lectura de arriba, sin otra consulta): de ahí sale el
   // ícono de su miniatura cuando no tiene foto (ADR-0333). Una categoría desactivada no está en la lectura: esa prenda dibuja la percha.
   const categoriaPorId = new Map(categoriasLeidas.map((c) => [c.id, c] as const));
-  const coloresLeidos = exigir(colores, "los colores");
   const tonosPorNombre = tonosDeLasMezclas(coloresLeidos, "nombre");
   // Y la insignia de su empresa donde conviven dos (ADR-0505): «CLAURE» en Lima y en Global; nada en Trujillo ni para CAYLA.
   const productos = resultado.productos.map((p) => {
@@ -217,7 +219,7 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   });
   const coloresOpciones = coloresLeidos.filter((c) => c.activo).map((c) => ({ id: c.codigo, nombre: c.nombre, hex: c.hex, familia: c.familia_color, tipo: c.tipo, tonos: tonosPorNombre[c.nombre] ?? null }));
   // En su orden de curva (S · M · L, 28 · 30 · 32), no alfabético (L, M, S).
-  const tallasOpciones = exigir(resTallas, "las tallas")
+  const tallasOpciones = vigentes(todasLasTallas)
     .map((t) => ({ id: t.id, nombre: t.valor }))
     .sort((a, b) => compararTallas(a.nombre, b.nombre));
 
@@ -329,8 +331,8 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
         categorias={categoriasOpciones}
         colores={coloresOpciones}
         tallas={tallasOpciones}
-        marcas={exigir(resMarcas, "las marcas")}
-        proveedores={exigir(resProveedores, "los proveedores")}
+        marcas={vigentes(todasLasMarcas).map(({ id, nombre }) => ({ id, nombre }))}
+        proveedores={vigentes(todosLosProveedores).map(({ id, nombre }) => ({ id, nombre }))}
         totalProductos={resultado.totalProductos}
         soloDescontinuadas={soloDescontinuadas}
         limitesPrecio={limitesRedondeados(facetas?.precio ?? null)}

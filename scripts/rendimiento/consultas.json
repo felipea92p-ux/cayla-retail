@@ -3,10 +3,11 @@
   "pantallas": {
     "marco": {
       "total": 11,
-      "con_la_copia_vacia": 11,
+      "con_la_copia_vacia": 12,
       "consultas": {
         "cajas": 1,
         "fn_asistente_encendido": 1,
+        "fn_catalogo_version": 1,
         "fn_horas_de_cierre": 1,
         "fn_mi_sesion": 1,
         "fn_nombres_personas": 1,
@@ -14,14 +15,15 @@
         "fn_pedidos_web_por_confirmar": 1,
         "fn_reglas_de_precio": 1,
         "fn_sobrantes_por_revisar": 1,
-        "transferencias": 1,
-        "ubicaciones": 1
+        "transferencias": 1
       },
-      "al_llenar_la_copia": {}
+      "al_llenar_la_copia": {
+        "ubicaciones": 1
+      }
     },
     "/": {
       "total": 48,
-      "con_la_copia_vacia": 48,
+      "con_la_copia_vacia": 49,
       "consultas": {
         "HEAD comprobantes": 1,
         "HEAD conteos": 1,
@@ -36,6 +38,7 @@
         "fn_aliadas_con_cuenta": 1,
         "fn_asesoras_de_turno": 1,
         "fn_capacidad_piso": 1,
+        "fn_catalogo_version": 1,
         "fn_categorias_grupo_mix": 1,
         "fn_claure_de_hoy": 1,
         "fn_compras_por_definir": 1,
@@ -67,25 +70,27 @@
         "listar_apartados": 1,
         "prendas_por_regularizar": 1,
         "transferencias": 1,
-        "ubicaciones": 1,
         "ventas": 1
       },
-      "al_llenar_la_copia": {}
+      "al_llenar_la_copia": {
+        "ubicaciones": 1
+      }
     },
     "/caja": {
-      "total": 30,
-      "con_la_copia_vacia": 30,
+      "total": 25,
+      "con_la_copia_vacia": 27,
       "consultas": {
+        "HEAD devoluciones": 1,
         "buscar_separaciones": 1,
         "caja_movimientos": 1,
-        "caja_traslados": 1,
-        "cajas": 4,
+        "cajas": 2,
         "cambios": 1,
-        "devoluciones": 2,
+        "devoluciones": 1,
+        "fn_catalogo_version": 1,
         "fn_categorias_gasto": 1,
         "fn_comparativa_caja": 2,
         "fn_empresas_de_sede": 1,
-        "fn_gastos_de_caja": 2,
+        "fn_gastos_de_caja": 1,
         "fn_gastos_ubicaciones": 1,
         "fn_horas_de_cierre": 1,
         "fn_mi_sesion": 1,
@@ -95,32 +100,26 @@
         "fn_sobrantes_por_revisar": 1,
         "fn_vendido_por_empresa_de_cajas": 1,
         "fn_ventas_del_dia": 1,
-        "proveedores": 1,
         "transferencias": 1,
-        "ubicaciones": 1,
         "ventas": 1
       },
-      "al_llenar_la_copia": {}
+      "al_llenar_la_copia": {
+        "proveedores": 1,
+        "ubicaciones": 1
+      }
     },
     "/vender": {
-      "total": 35,
-      "con_la_copia_vacia": 38,
+      "total": 24,
+      "con_la_copia_vacia": 33,
       "consultas": {
         "cajas": 1,
         "campanas_vigentes": 1,
-        "categoria_patrones": 1,
-        "categoria_tallas": 1,
-        "categoria_tejidos": 1,
-        "categorias": 1,
-        "colores": 2,
-        "familias": 1,
         "fn_acepta_pago_qr": 1,
         "fn_acepta_redondeo_efectivo": 1,
         "fn_catalogo_version": 1,
         "fn_club_textos_vigentes": 1,
         "fn_cuentas_de_aliadas_en_sede": 1,
         "fn_empresas_de_sede": 1,
-        "fn_horas_de_cierre": 1,
         "fn_mi_sesion": 1,
         "fn_nombres_personas": 1,
         "fn_opciones_apartados": 1,
@@ -134,25 +133,27 @@
         "ofertas_de_grupo_vigentes": 1,
         "ofertas_de_monto_vigentes": 1,
         "series_comprobantes": 1,
-        "stock": 3,
-        "tallas": 1,
-        "ubicaciones": 2
+        "stock": 3
       },
       "al_llenar_la_copia": {
+        "categoria_tallas": 1,
+        "categorias": 1,
+        "colores": 1,
+        "familias": 1,
         "productos": 2,
+        "tallas": 1,
+        "ubicaciones": 1,
         "variantes": 1
       }
     },
     "/inventario": {
-      "total": 24,
-      "con_la_copia_vacia": 27,
+      "total": 19,
+      "con_la_copia_vacia": 25,
       "consultas": {
         "HEAD prendas_por_regularizar": 1,
-        "colores": 1,
         "fn_capacidad_piso": 1,
         "fn_catalogo_version": 1,
         "fn_empresas_de_sede": 1,
-        "fn_horas_de_cierre": 1,
         "fn_mi_sesion": 1,
         "fn_piso_plan_lectura": 1,
         "fn_precios_en_sede": 1,
@@ -163,70 +164,69 @@
         "prendas_danadas": 1,
         "productos": 2,
         "stock": 3,
-        "sububicaciones": 2,
         "transferencia_items": 1,
-        "transferencias": 1,
-        "ubicaciones": 1
+        "transferencias": 1
       },
       "al_llenar_la_copia": {
+        "colores": 1,
         "productos": 2,
+        "sububicaciones": 1,
+        "ubicaciones": 1,
         "variantes": 1
       }
     },
     "/recibir": {
-      "total": 18,
-      "con_la_copia_vacia": 21,
+      "total": 13,
+      "con_la_copia_vacia": 15,
       "consultas": {
         "fn_catalogo_version": 1,
         "fn_compras_pagadas_hacia": 1,
         "fn_consignantes": 1,
-        "fn_empresas_de_sede": 1,
         "fn_envios_a_medias": 1,
         "fn_envios_por_recibir": 1,
         "fn_mi_sesion": 1,
         "fn_ordenes_directas_por_recibir": 1,
         "fn_recepcion_pendientes": 1,
         "listar_compras_operativo": 1,
-        "lotes": 2,
+        "lotes": 1,
         "marca_proveedores": 1,
-        "marcas": 1,
-        "proveedores": 2,
         "recepciones_sin_comprobante": 1,
         "transferencias": 1
       },
       "al_llenar_la_copia": {
-        "productos": 2,
-        "variantes": 1
+        "marcas": 1,
+        "proveedores": 1
       }
     },
     "/productos": {
-      "total": 17,
-      "con_la_copia_vacia": 18,
+      "total": 10,
+      "con_la_copia_vacia": 17,
       "consultas": {
-        "categorias": 2,
-        "colores": 1,
+        "categorias": 1,
         "fn_catalogo_version": 1,
         "fn_empresas_de_sede": 1,
         "fn_mi_sesion": 1,
         "fn_precios_en_sede": 2,
-        "fn_productos_facetas": 1,
-        "fn_productos_listado": 1,
+        "fn_productos_pagina": 1,
         "fn_productos_por_revisar": 1,
         "fn_recepcion_pendientes": 1,
-        "fn_temporadas": 1,
+        "fn_temporadas": 1
+      },
+      "al_llenar_la_copia": {
+        "categorias": 1,
+        "colores": 1,
+        "fn_productos_posibles_duplicados": 1,
         "marcas": 1,
         "proveedores": 1,
         "tallas": 1,
         "ubicaciones": 1
-      },
-      "al_llenar_la_copia": {
-        "fn_productos_posibles_duplicados": 1
       }
     },
     "/inventario/traslados": {
       "total": 11,
-      "con_la_copia_vacia": 11,
+      "con_la_copia_vacia": 12,
       "consultas": {
+        "fn_catalogo_version": 1,
         "fn_horas_de_cierre": 1,
         "fn_mi_sesion": 1,
         "fn_para_enviar": 1,
@@ -235,10 +235,11 @@
         "fn_pedidos_por_atender": 1,
         "fn_sobrantes_por_revisar": 1,
         "fn_traslados_sin_guia": 1,
-        "transferencias": 2,
-        "ubicaciones": 1
+        "transferencias": 2
       },
-      "al_llenar_la_copia": {}
+      "al_llenar_la_copia": {
+        "ubicaciones": 1
+      }
     }
   }
 }

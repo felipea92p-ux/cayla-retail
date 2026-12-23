@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PROVEEDORES } from "./vocabularios-reglas";
 
 // Los proveedores que existen solo para pagar un servicio (luz, agua, internet: rubro «Gastos», ADR-0452) no se ofrecen donde se elige a
 // quién se le COMPRA o se le RECIBE mercadería (actualización 2026-10-21, Felipe). Esta prueba vigila que ninguna de esas pantallas
@@ -38,7 +39,9 @@ describe("los proveedores solo de gastos no se ofrecen para comprar ni recibir m
   });
 
   it("las listas que alimentan esas pantallas traen los rubros (sin ellos el filtro no ve a nadie)", () => {
-    expect(leer("lib/compras.ts")).toMatch(/from\("proveedores"\)\.select\("id, nombre, ruc, rubros"\)/);
+    // La de Compras y Recibir sale de la copia guardada de los proveedores (ADR-0765): la copia los trae y la lista los pasa.
+    expect(leer("lib/compras.ts")).toMatch(/activas\(await leerProveedores\(\)\)\.map\(\(p\) => \(\{[^}]*rubros: p\.rubros/);
+    expect(PROVEEDORES.columnas).toContain("rubros");
     expect(leer("lib/ordenes-compra.ts")).toMatch(/from\("proveedores"\)\.select\("id, nombre, ruc, rubros[,"]/);
     expect(leer("lib/marcas-datos.ts")).toMatch(/from\("proveedores"\)\.select\("id, nombre, ruc, rubros"\)/);
     expect(leer("app/(app)/productos/marcas/page.tsx")).toMatch(/from\("proveedores"\)\.select\("id, nombre, rubros"\)/);

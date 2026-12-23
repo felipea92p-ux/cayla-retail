@@ -1,4 +1,7 @@
+import { unstable_rethrow } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { leerMarcas, leerProveedores } from "@/lib/vocabularios";
+import { activas } from "@/lib/vocabularios-reglas";
 import { exigir, exigirOpcional } from "@/lib/resultado";
 import { hoyLima } from "@/lib/fechas-lima";
 import { marcasPorProveedor, rubrosConConteo, serie12Meses, esDeServicios, type MarcasDeProveedor, type TipoProveedor } from "@/lib/proveedores-reglas";
@@ -131,34 +134,45 @@ export async function getProveedoresSerie(): Promise<Record<string, number[]> | 
 // pinta igual, sin marcas ni búsqueda por marca — principio 9: una lectura secundaria nunca tumba la pantalla.
 // El tope por defecto de PostgREST (`max_rows` en supabase/config.toml).
 const TOPE_FILAS = 1000;
+const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Los rubros que ya usan los proveedores activos: los botones de «Registrar proveedor» (así «Tela», «tela» y «Telas» no
 // terminan siendo tres rubros). Para quien registra desde fuera de Proveedores (Recibir mercadería). Secundaria: si la
 // lectura falla devuelve `[]` y el formulario se abre igual, con el rubro escrito a mano.
 export async function getRubrosEnUso(): Promise<string[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("proveedores").select("rubros").eq("activo", true);
-  if (error) {
-    console.error("[proveedores] no se pudieron leer los rubros en uso; el formulario se abre sin sugerencias:", error.message);
+  try {
+    // De la copia guardada de los proveedores (ADR-0765): la misma lista que ya pide quien los elige.
+    return rubrosConConteo(activas(await leerProveedores())).map((r) => r.etiqueta);
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error("[proveedores] no se pudieron leer los rubros en uso; el formulario se abre sin sugerencias:", mensajeDe(e));
     return [];
   }
-  return rubrosConConteo(data ?? []).map((r) => r.etiqueta);
 }
 
 export async function getMarcasPorProveedor(): Promise<MarcasDeProveedor | null> {
   const supabase = await createClient();
-  const [resMarcas, resVinculos] = await Promise.all([supabase.from("marcas").select("id, nombre, activo"), supabase.from("marca_proveedores").select("marca_id, proveedor_id")]);
-  if (resMarcas.error || resVinculos.error) {
-    console.error("[proveedores] no se pudieron leer las marcas; la lista se muestra sin ellas:", (resMarcas.error ?? resVinculos.error)?.message);
+  const [marcas, resVinculos] = await Promise.all([
+    // De la copia guardada de las marcas (ADR-0765). Se lee por páginas: a ella el tope de abajo no la recorta.
+    leerMarcas().catch((e: unknown) => {
+      unstable_rethrow(e);
+      console.error("[proveedores] no se pudieron leer las marcas; la lista se muestra sin ellas:", mensajeDe(e));
+      return null;
+    }),
+    supabase.from("marca_proveedores").select("marca_id, proveedor_id"),
+  ]);
+  if (!marcas) return null;
+  if (resVinculos.error) {
+    console.error("[proveedores] no se pudieron leer las marcas; la lista se muestra sin ellas:", resVinculos.error.message);
     return null;
   }
   // PostgREST corta en silencio a TOPE_FILAS (200 OK, sin error): un mapa recortado se vería igual que uno completo y
   // algunos proveedores aparecerían «sin marcas». Es preferible degradar a `null` (que se nota) que mostrar a medias.
-  if ((resMarcas.data?.length ?? 0) >= TOPE_FILAS || (resVinculos.data?.length ?? 0) >= TOPE_FILAS) {
+  if ((resVinculos.data?.length ?? 0) >= TOPE_FILAS) {
     console.error(`[proveedores] las marcas llegaron al tope de ${TOPE_FILAS} filas; se muestra la lista sin ellas hasta paginar la lectura.`);
     return null;
   }
-  return marcasPorProveedor(resMarcas.data ?? [], resVinculos.data ?? []);
+  return marcasPorProveedor(marcas, resVinculos.data ?? []);
 }
 
 // Las cifras de la cabecera de la lista (ADR-0111): activos, deuda total con proveedores,

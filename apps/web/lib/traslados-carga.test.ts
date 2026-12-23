@@ -135,7 +135,7 @@ const abrirTraslados = (o: Opciones = {}, respuestas: Respuestas = base(o)) =>
   });
 
 describe("Traslados: cuánto le pide a la base un líder (antes: 23 consultas en 6 rondas)", () => {
-  it("20 consultas en 4 rondas", async () => {
+  it("19 consultas en 4 rondas", async () => {
     const m = await abrirTraslados();
     expect(m.rondas.map((r) => [...r].sort())).toEqual([
       // 1. La billetera: las cajas, los pedidos entre sedes y lo que salió sin guía. Las sedes salen de su copia guardada (ADR-0765):
@@ -155,12 +155,12 @@ describe("Traslados: cuánto le pide a la base un líder (antes: 23 consultas en
       // 2. Las fotos y los nombres de las cajas de la billetera.
       ["producto_fotos", "rpc:fn_nombres_personas"],
       // 3. El pase de la primera caja: su fila y lo que no depende de ella.
-      ["rpc:fn_traslado_precios_taller", "transferencias", "ubicaciones"],
+      ["rpc:fn_traslado_precios_taller", "transferencias"],
       // 4. Lo que depende de la fila: sus prendas y nombres, y los precios de sus dos sedes, todo junto. Los lugares de la sede
       //    destino ya no son una consulta: salen de la copia de las sububicaciones (ADR-0765).
       ["rpc:fn_nombres_personas", "rpc:fn_precios_en_sede", "rpc:fn_precios_en_sede", "rpc:fn_sobrantes_de_traslado", "rpc:fn_traslado_lineas"],
     ]);
-    expect(m.consultas).toHaveLength(20);
+    expect(m.consultas).toHaveLength(19);
     // El pase ya no va a `variantes` por el color y la foto de sus prendas: salen del catálogo, que ya tiene en la mano (aquí, de su
     // copia guardada: por eso no hay ni una consulta a `variantes`, y el color y la foto están).
     expect(m.consultas).not.toContain("variantes");

@@ -196,10 +196,34 @@ ocupa una conexión y un turno de núcleo (18 a 25 ms de piso por petición, med
 - De la suite de la web se corrieron las 7 pruebas nuevas o tocadas y 25 vigías que miran estos archivos (32 archivos, 779 casos).
   **La suite completa no se corrió en esta rama** (la máquina estaba sin memoria): la corre la integración.
 
+## Actualización 2026-12-23 · Productos, Caja, Recibir y Traslados
+
+Al integrar las ramas del informe, siete lecturas más pasaron a la copia: las cinco listas de los filtros de Productos, las tiendas de
+`getPreciosDeLasTiendas`, las sedes y los proveedores del gasto rápido (`lib/gastos.ts`), el directorio de proveedores de Compras y
+Recibir (`getProveedoresActivos`), los rubros en uso, las marcas por proveedor y el WhatsApp de las sedes. Cada una conserva su
+tolerancia: la que tumbaba la pantalla la sigue tumbando y la que salía vacía sigue saliendo vacía (y un corte de navegación de Next
+nunca se toma por una lista vacía).
+
+Consultas por visita del presupuesto (`scripts/rendimiento/consultas.json`, con la copia al día, contra lo que había antes del informe):
+
+| Pantalla | Antes | Ahora |
+|---|---|---|
+| Productos | 17 | 10 |
+| Vender | 35 | 24 |
+| Existencias | 24 | 19 |
+| Caja | 30 | 25 |
+| Recibir | 18 | 13 |
+
+En esa cuenta entran también los otros cambios del mismo día (ADR-0756, 0764 y 0766). El escenario del presupuesto ganó una fila en cada
+vocabulario: con las listas vacías se leían en cada visita, porque una lista vacía no se guarda, y en una base de verdad nunca lo están.
+
+Se vio en el navegador (local, como líder): Productos con y sin búsqueda, Caja, Recibir, Existencias, Traslados, Vender a 375 px y la
+hoja «Prenda sin registrar» con sus categorías y tallas.
+
 ## Queda abierto
 
-- **No se midió en el navegador** (se trabajó sin servidor): las cuentas de arriba son del código y de las pruebas.
-- **Los demás lugares** que leen estos vocabularios (unos 100) siguen con su consulta. Tres avisos para convertirlos: los que ordenan
+- **Los tiempos en producción** no se midieron: las cuentas de arriba son del código, de las pruebas y de local.
+- **Los demás lugares** que leen estos vocabularios (unos 90) siguen con su consulta. Tres avisos para convertirlos: los que ordenan
   solo por `orden` verían los empates por nombre (hoy salen como estén en el disco); los que embeben otra tabla se arman con dos
   lectores; y no se convierten los componentes del navegador, la página pública del club ni las rutas con llave de servicio.
 - **La versión del catálogo sigue siendo una consulta por pantalla.** Si viajara dentro de `fn_mi_sesion`, toda copia saldría gratis.

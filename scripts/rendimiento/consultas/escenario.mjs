@@ -47,13 +47,30 @@ export const COOKIES = [{ name: `sb-${new URL(URL_DE_LA_BASE).hostname.split("."
 /** Las columnas de `cajas` que leen las pantallas, con lo que tiene una caja recién abierta. */
 const CAJA_VACIA = { ubicacion_id: TIENDA, es_prueba: false, monto_apertura: 200, abierta_por: PERSONA, cerrada_en: null, cerrada_por: null, monto_cierre_sistema: null, monto_cierre_real: null, diferencia: null, nota: null };
 
-const sede = (id, nombre, tipo) => ({ id, nombre, tipo, activo: true, meta_venta_diaria: tipo === "tienda" ? 1500 : null, hora_cierre: tipo === "tienda" ? "21:00:00" : null });
+/**
+ * Una fila de cada vocabulario guardado (ADR-0765), con todas sus columnas (`lib/vocabularios-reglas.ts`). Una lista vacía no se guarda
+ * nunca (puede ser la de una sesión sin acceso), así que con el escenario vacío estas listas se leerían en cada visita: algo que en una
+ * base de verdad, que siempre tiene tallas y proveedores, no pasa.
+ */
+const VOCABULARIOS = {
+  categorias: [{ id: "00000000-0000-4000-8000-0000000000d1", nombre: "Categoría de prueba", prefijo: "PRU", familia: "prueba", activo: true, categoria_padre_id: null, temporada: null, notas: null }],
+  colores: [{ codigo: "PRU", nombre: "Color de prueba", hex: "#777777", familia_color: "Gris", tipo: "solido", componentes: null, activo: true, orden: 1, sinonimos: [], pantone_tcx: null, descripcion: null, estado: "aprobado", notas: null }],
+  familias: [{ codigo: "prueba", nombre: "Familia de prueba", activo: true, orden: 1, exige_tejido_patron: false, entra_a_motores: true }],
+  marcas: [{ id: "00000000-0000-4000-8000-0000000000d2", nombre: "Marca de prueba", activo: true }],
+  proveedores: [{ id: "00000000-0000-4000-8000-0000000000d3", nombre: "Proveedor de prueba", ruc: null, rubros: ["prendas"], tipo: "prendas", activo: true, contacto: null, telefono: null, forma_pago_preferida: null, plazo_credito_dias: null }],
+  tallas: [{ id: "00000000-0000-4000-8000-0000000000d4", valor: "M", activo: true, estado: "aprobado", notas: null }],
+  sububicaciones: [{ id: "00000000-0000-4000-8000-0000000000d5", ubicacion_id: TIENDA, nombre: "Piso", tipo: "piso_venta", lugar: null }],
+  categoria_tallas: [{ categoria_id: "00000000-0000-4000-8000-0000000000d1", talla_id: "00000000-0000-4000-8000-0000000000d4", habitual: true }],
+};
+
+const sede = (id, nombre, tipo) => ({ id, nombre, tipo, activo: true, meta_venta_diaria: tipo === "tienda" ? 1500 : null, hora_cierre: tipo === "tienda" ? "21:00:00" : null, whatsapp_numero: null, created_at: "2026-01-01T00:00:00Z" });
 
 /** Arma el escenario. `modulos`: las claves de `lib/modulos.ts` (la líder los ve todos). */
 export function armarEscenario({ modulos }) {
   return {
     cuenta,
     tablas: {
+      ...VOCABULARIOS,
       ubicaciones: [sede(TIENDA, "Tienda de prueba", "tienda"), sede(OTRA_TIENDA, "Otra tienda", "tienda"), sede(ALMACEN, "Almacén de prueba", "almacen"), sede(TALLER, "Taller de prueba", "taller")],
       cajas: [
         // La caja de hoy, abierta a las 8:30 de Lima.

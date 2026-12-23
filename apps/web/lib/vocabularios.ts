@@ -57,19 +57,19 @@ export const leerColores = cache(() => leer(COLORES));
 /** Las familias, por nombre. En su orden: `enSuOrden`. */
 export const leerFamilias = cache(() => leer(FAMILIAS));
 
-/** @public Sin uso hasta que la integración de ADR-0765 convierta los 14 lugares que leen `marcas` (lista en el ADR). */
+/** Las marcas, por nombre. */
 export const leerMarcas = cache(() => leer(MARCAS));
 
-/** @public Sin uso hasta que la integración de ADR-0765 convierta los lugares que leen `proveedores` (lista en el ADR). Sin los datos bancarios. */
+/** Los proveedores, por nombre. Sin los datos bancarios: esos se piden aparte (`fn_proveedor_datos_bancarios`). */
 export const leerProveedores = cache(() => leer(PROVEEDORES));
 
 /** Las tallas, por valor (alfabético de la base). En el orden de la tienda: `ordenTalla`. */
 export const leerTallas = cache(() => leer(TALLAS));
 
-/** @public Sin uso hasta que la integración de ADR-0765 convierta los 9 lugares que leen `tejidos` (lista en el ADR). */
+/** @public Sin uso todavía: lo usarán los lugares que leen `tejidos` cuando se conviertan (lista en el ADR-0765). */
 export const leerTejidos = cache(() => leer(TEJIDOS));
 
-/** @public Sin uso hasta que la integración de ADR-0765 convierta los 8 lugares que leen `patrones` (lista en el ADR). */
+/** @public Sin uso todavía: lo usarán los lugares que leen `patrones` cuando se conviertan (lista en el ADR-0765). */
 export const leerPatrones = cache(() => leer(PATRONES));
 
 /** Las sububicaciones de TODAS las sedes (piso, almacén, cuarentena, racks), por nombre. Las de una: `sububicacionesDe`. */

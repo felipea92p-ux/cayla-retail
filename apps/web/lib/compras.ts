@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { fondoDeMuestra } from "@/lib/colores-familias";
 import { esFechaQueExiste } from "@/lib/fechas-lima";
 import { exigir, exigirOpcional, leerTodas } from "@/lib/resultado";
+import { leerProveedores } from "@/lib/vocabularios";
+import { activas } from "@/lib/vocabularios-reglas";
 import {
   ADJUNTOS_BUCKET,
   codigoDeLinea,
@@ -777,10 +779,6 @@ export async function getRecepcionesRecientes(
 }
 
 export async function getProveedoresActivos(): Promise<ProveedorResumen[]> {
-  const supabase = await createClient();
-  const filas = exigir(
-    await supabase.from("proveedores").select("id, nombre, ruc, rubros").eq("activo", true).order("nombre"),
-    "el directorio de proveedores"
-  );
-  return filas.map((p) => ({ id: p.id, nombre: p.nombre, ruc: p.ruc, rubros: p.rubros ?? [] }));
+  // De la copia guardada (ADR-0765). Si no se puede leer, lanza: sin el directorio no se registra una compra.
+  return activas(await leerProveedores()).map((p) => ({ id: p.id, nombre: p.nombre, ruc: p.ruc, rubros: p.rubros ?? [] }));
 }

@@ -120,7 +120,7 @@ const abrirCaja = (o: Opciones = {}, permisos = LIDER) =>
   });
 
 describe("Caja abierta: cuánto le pide a la base un líder (antes: 37 consultas en 7 rondas)", () => {
-  it("27 consultas en 3 rondas, y ninguna repetida que se pueda compartir", async () => {
+  it("25 consultas en 3 rondas, y ninguna repetida que se pueda compartir", async () => {
     const m = await abrirCaja();
     expect(m.rondas.map((r) => [...r].sort())).toEqual([
       // 1. La fila de la caja: con su id se pide todo lo demás.
@@ -133,7 +133,6 @@ describe("Caja abierta: cuánto le pide a la base un líder (antes: 37 consultas
         "cambios",
         "devoluciones",
         "devoluciones",
-        "proveedores",
         "rpc:buscar_separaciones",
         "rpc:fn_catalogo_version",
         "rpc:fn_categorias_gasto",
@@ -152,10 +151,11 @@ describe("Caja abierta: cuánto le pide a la base un líder (antes: 37 consultas
         "transferencias",
         "ventas",
       ],
-      // 3. Lo que depende de una respuesta: los nombres de quienes salieron en esas filas, y las sedes y cajas del formulario de gastos.
-      ["cajas", "rpc:fn_nombres_personas", "ubicaciones"],
+      // 3. Lo que depende de una respuesta: los nombres de quienes salieron en esas filas, y las cajas abiertas del formulario de gastos
+      //    (sus sedes y sus proveedores ya no son consultas: salen de la misma copia guardada).
+      ["cajas", "rpc:fn_nombres_personas"],
     ]);
-    expect(m.consultas).toHaveLength(27);
+    expect(m.consultas).toHaveLength(25);
     expect(conteo(m.consultas)).toMatchObject({
       // Antes 5: la abierta, los cierres, dos veces lo de ADR-0186 y las abiertas del formulario de gastos.
       cajas: 3,
