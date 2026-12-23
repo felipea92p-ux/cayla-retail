@@ -280,7 +280,9 @@ export async function prepararCargador<M>(entrada: string): Promise<M> {
     vi.doMock(especificador, () => import(/* @vite-ignore */ destino));
   }
   // Por el alias y por su archivo: algunos lectores lo importan con ruta relativa (`./supabase/server`) y ese camino no pasa por el alias.
-  const clienteDelServidor = () => ({ createClient: async () => clienteDeMentira() });
+  // `fetchDeLaPeticion` (ADR-0767) es el contador de consultas de la petición, que la copia por versión le pasa a su cliente: aquí no
+  // hay petición que contar, así que no hay ninguno, como cuando el contador está apagado.
+  const clienteDelServidor = () => ({ createClient: async () => clienteDeMentira(), fetchDeLaPeticion: async () => undefined });
   vi.doMock("@/lib/supabase/server", clienteDelServidor);
   vi.doMock(path.join(RAIZ_WEB, "lib/supabase/server.ts"), clienteDelServidor);
   return (await import(/* @vite-ignore */ archivo)) as M;
