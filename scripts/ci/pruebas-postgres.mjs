@@ -301,6 +301,9 @@ export const PRUEBAS = [
   // Guardar en «Depósito de la máquina»: por días no guarda si lo cobrado ya no es lo que la hoja mostraba, y el mismo envío con otro
   // contenido no se toma por el anterior (depósito, SUNAT, planilla y retiro). El doble clic sigue devolviendo lo mismo. ROLLBACK.
   "pruebas:deposito-guardado",
+  // «Cuadrar depósitos» (ADR-0552): el mismo envío con otro contenido no se toma por el anterior (ni uno deshecho), al cuadrar y al
+  // cambiar lo estimado por lo real; el doble clic devuelve lo mismo. ROLLBACK.
+  "pruebas:cuadrar-mismo-envio",
   // El banco manda (ADR-0637, actividad 1): el extracto se guarda línea por línea sin duplicar (resubir, archivo viejo, dos pagos iguales),
   // la provisional se retira al confirmarse, nada se borra, se edita ni se vacía, el archivo de otra cuenta no entra, la tabla pegada cortada
   // tampoco, y «el banco dice / el ERP dice» al céntimo y en el orden del banco. Cada freno, por su motivo. Con su `--control`. ROLLBACK.
