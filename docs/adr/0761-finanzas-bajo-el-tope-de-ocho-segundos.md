@@ -248,8 +248,9 @@ Todo se corrió el 2026-12-23, sobre los cuerpos de `main` de ese día.
   pegar (el candado lo hace solo).
 - **El tiempo que gana la persona.** Los bloques bajan lo que dice la tabla; cuántos segundos son en la máquina de producción
   (2 núcleos compartidos) solo se sabe midiendo después de pegar (`pg_stat_statements` de las cinco funciones).
-- **La pantalla, solo a medias.** Al integrar se abrieron en el navegador el Resumen, Ganancias y pérdidas, el Balance y el libro diario de
-  octubre, que salió completo por `fn_diario_entero` a través de la API (una llamada). «De dónde sale» una cifra no se tocó a mano.
+- **La pantalla, con los datos de la base local.** Al integrar se abrieron en el navegador el Resumen, Ganancias y pérdidas, el Balance y el
+  libro diario de octubre, que salió completo por `fn_diario_entero` a través de la API (una llamada), y «De dónde sale» las ventas de CAYLA
+  de octubre: sus líneas suman la cifra de la pantalla (S/ 457 menos S/ 199, S/ 258). Falta mirarlas con los datos de producción.
 - **Las suites que solo corren contra la base compartida** (`balance`, `estado_resultados`, `presupuesto`, `flujo_caja` y otras traen el
   nombre de la base escrito): las corre el CI.
 - **Dos lecturas que ya tardan de más con un año de datos**, con esto y sin esto: la conciliación contable (`fn_conciliacion_contable`) no
