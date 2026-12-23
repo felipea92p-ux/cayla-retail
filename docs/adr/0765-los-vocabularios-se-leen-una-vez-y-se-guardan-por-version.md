@@ -71,7 +71,7 @@ sentencia, `create or replace trigger`). Cada una cumple dos condiciones:
 | `categoria_tallas` | `actualizar_categoria_ejes` |
 
 Importa porque el disparador es por sentencia: sube la versión aunque la sentencia no toque ninguna fila, y cada subida refresca las
-pantallas abiertas (`<PreciosEnVivo />`). Hoy la versión sube unas 297 veces al día; estas siete tablas suman menos de una.
+pantallas abiertas (`<PreciosEnVivo />`). Hoy la versión sube unas 294 veces al día (el mismo análisis); estas siete tablas suman menos de una.
 
 ### 3. La puerta va antes que la copia
 
@@ -127,7 +127,7 @@ tienda más grande, donde el stock de la sede son 9 páginas en vez de 3):
   consultas a la par; antes eran entre nueve y once en cada apertura, tres de ellas en fila.
 
 Lo que cuesta EN LA BASE cada consulta que ya no se hace (una integrante, RLS real, conexión caliente, `explain (analyze, buffers)`
-en la copia local; los vocabularios pesan lo mismo que en producción):
+en la copia local, que tiene 44 categorías, 93 colores, 25 tallas y 3 sedes; las cifras de producción no se midieron para este ADR):
 
 | Consulta que Vender dejó de hacer | Bloques | Ejecución |
 |---|---|---|
@@ -146,7 +146,7 @@ ocupa una conexión y un turno de núcleo (18 a 25 ms de piso por petición, med
 
 ## Descarté
 
-- **Un contador aparte para los vocabularios.** Acertaría más veces (la versión del catálogo sube 297 veces al día y cada subida
+- **Un contador aparte para los vocabularios.** Acertaría más veces (la versión del catálogo sube 294 veces al día y cada subida
   vacía también estas copias), pero es otra pregunta a la base en cada pantalla. La versión del catálogo ya se pregunta.
 - **Guardar por tiempo** (5 minutos, una hora). Una sede o un color nuevo tardaría ese tiempo en verse, y nadie sabría por qué.
 - **Ordenar los nombres en la web.** No hay garantía de que JavaScript ordene «Ñandú» donde lo ordena la base.
