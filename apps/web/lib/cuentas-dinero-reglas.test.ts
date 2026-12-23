@@ -6,6 +6,8 @@ import {
   avisosDeMaquinas,
   salidasDelCajon,
   cuadra,
+  conCobradoVisto,
+  trasNoGuardar,
   cuentaParaConciliar,
   cuentasPara,
   cuentasVisibles,
@@ -857,5 +859,31 @@ describe("lo que queda por explicar (ADR-0742)", () => {
     expect(tituloDeLaHoja("deposito", "faltante_por_explicar", "Registrar movimiento")).toBe(tituloDelMovimiento(null));
     expect(subtituloDeLaHoja("sobrante_por_explicar", true)).toContain("queda pendiente");
     expect(subtituloDeLaHoja("deposito", false)).toContain("Tu rol registra los depósitos");
+  });
+});
+
+describe("guardar no toma otro envío por el mismo ni suma lo que no se vio", () => {
+  it("el depósito por días lleva en la cabecera lo cobrado que se vio, con céntimos", () => {
+    const cabeceras: Record<string, string> = {};
+    const consulta = {
+      setHeader(nombre: string, valor: string) {
+        cabeceras[nombre] = valor;
+        return this;
+      },
+    };
+    conCobradoVisto(consulta, 256);
+    expect(cabeceras).toEqual({ "x-cobrado-visto": "256.00" });
+  });
+  it("si lo cobrado cambió, vale el mensaje de la base y se vuelve a leer", () => {
+    expect(trasNoGuardar("cobrado_cambio")).toEqual({ mensaje: null, releer: true });
+    expect(trasNoGuardar("deposito_deshecho")).toEqual({ mensaje: null, releer: false });
+  });
+  it("si el envío anterior sí se guardó y esto es distinto, lo dice", () => {
+    expect(trasNoGuardar("token_reusado")?.mensaje).toContain("Tu envío anterior sí se guardó");
+  });
+  it("cualquier otro error sigue su camino de siempre", () => {
+    expect(trasNoGuardar("intento_descartado")).toBeNull();
+    expect(trasNoGuardar(null)).toBeNull();
+    expect(trasNoGuardar(undefined)).toBeNull();
   });
 });

@@ -110,7 +110,8 @@ venta emparejada y la comisión es lo cobrado menos lo que llegó.
    `registrar_abono_pos`. Una línea con un depósito vigente del mismo día y monto sale «Ya registrado».
 4. **Izipay pago por pago** (`20261108023000`): cada «Abono QR IBK» se junta con un QR por día y neto exacto (empate por hora; uno de
    medianoche puede llegar al día siguiente) y cada «PAGO IZIPAY <código>» con la tarjeta (y los QR pagados con tarjeta) de UNA tienda en
-   su ventana (Izipay no abona el fin de semana: el lunes trae viernes a domingo), al céntimo. Se registra con `registrar_abono_pos_pagos`:
+   su ventana (Izipay no abona el fin de semana: el lunes trae viernes a domingo), al céntimo (**la tarjeta de UNA tienda por lote no es
+   la regla: ver «Actualización 2026-12-23 (b)»**). Se registra con `registrar_abono_pos_pagos`:
    un depósito por día del banco, con bruto parcial por día y la lista de pagos en `pos_abonos_pagos`. Lo que se cobró y no llegó, y lo que
    llegó sin venta (casi siempre un QR anotado como Yape), se dicen con nombre.
 
@@ -174,3 +175,23 @@ abonos, que se ofrecían a otro cobro del mismo monto. Desde hoy (solo web, sin 
 
 **Límite:** un depósito anotado a mano con una fecha alejada de sus abonos puede quedar reconocido a medias. La salida definitiva sería guardar en
 cada depósito qué líneas del extracto usó (con `retail.banco_lineas`, ADR-0637); no se hizo aquí.
+
+## Actualización 2026-12-23 (b): un lote «PAGO IZIPAY» no es siempre de una tienda
+
+La regla «un código de comercio es una tienda» era falsa. Comparando el panel de Izipay (ventas con tarjeta de un día, por comercio) con el
+abono del día siguiente: **un solo código recibe la tarjeta de las cuatro tiendas juntas**; los otros códigos traen abonos chicos de una sola.
+Felipe aprobó corregirlo. Desde hoy (solo web, sin migración):
+
+- Primero, cada lote que sea de UNA tienda al céntimo (su tarjeta, sus QR o las dos), como antes.
+- Con lo que sobra, por día, el abono más grande (sumando las líneas del mismo código) se compara con **la tarjeta de todas las tiendas** de
+  los días que cubre; si no alcanza, sumando los QR que no llegaron sueltos.
+- Calza si la comisión que resulta es la de la tarifa ± `DESVIO_COMISION_PUNTOS` (la misma tolerancia del depósito a mano y de Vendemás). No
+  puede ser al céntimo: una parte de las tarjetas paga más comisión que la configurada.
+- Si no calza, no hay botón: dice cuánto hay anotado, cuánto llegó, y si sobra (falta anotar una venta o se anotó con otro medio) o falta.
+
+DECIDÍ: la comisión dentro de la tolerancia, sin hardcodear el código común (se toma el abono más grande del día).
+DESCARTÉ: exigir el céntimo (dejaba fuera casi todos los días); ofrecer registrar cuando llega más de lo que deja la tarifa (escondería como
+«comisión baja» dinero de una venta sin anotar); fijar el código común en el repo (es un dato del comercio y puede cambiar).
+SE ROMPE SI: una venta con tarjeta se anota como efectivo u otro medio (ese día no calza, y lo dice); un feriado reparte la tarjeta de un día
+entre dos abonos (tampoco calza); o Izipay pasa a repartir el abono grande entre dos códigos (ninguno de los dos calza solo).
+
