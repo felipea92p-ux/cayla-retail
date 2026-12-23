@@ -1,10 +1,10 @@
 ## 2026-12-22 (Cerrar un envío sin aviso ya no se traba, e Ingresos se ve por envío: construido en local)
 Qué hice: el proveedor de cada marca se pone solo al cerrar (el único, o el que la trajo la última vez, con «Cambiar»); lo sin marca ya no
 frena el cierre y Compras lo completa desde un aviso en Todas las compras; y la pestaña Ingresos muestra lo que entró por día y por envío, con
-su número, de quién y cuántas prendas, y se busca por modelo, envío, proveedor o guía. Un commit por parte, con su prueba. Nada en producción.
+su número, de quién y cuántas prendas, y se busca por modelo, envío, proveedor o guía. Un commit por parte, con su prueba. Las dos migraciones, en producción ese mismo día.
 Por qué así: los proveedores se guardan en llamadas aparte y no dentro del cierre, porque ahí se trababan con una venta en curso. Ingresos por
 envío no trae dinero: lo toma de la lectura por modelo, así la regla del costo vive en un solo lugar y las dos vistas siempre suman lo mismo.
-Felipe se lleva: falta su OK para pegar las migraciones 20261222195000 y 20261222200000; y decidir el #35, el #34, el #4 y cómo empujar a cerrar.
+Felipe se lleva: con su OK se pegaron 20261222195000 y 20261222200000; falta fusionar el PR #2174 y decidir el #35, el #34, el #4 y cómo empujar a cerrar.
 
 ## 2026-12-22 (Por qué los envíos sin aviso no se cierran: diagnóstico y decisiones, sin construir todavía)
 Qué hice: miré producción (solo lectura). Hay 14 envíos sin aviso abiertos, 12 ya enteros en el stock y 11 trabados por el proveedor.

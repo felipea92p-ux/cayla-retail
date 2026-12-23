@@ -383,7 +383,7 @@ flowchart TB
   `20261029022000`; **en producción desde el 2026-10-29** como `20261029135109`); reglas puras en `lib/ingresos-reglas.ts` (rango, Nuevo/Reingreso, precio y costo, matriz de color y talla, orden y búsqueda) y
   `lib/ingresos-exportar.ts` (los dos CSV); piezas en `components/ingresos/` (`IngresosVista`, `IngresosTabla`, `SelectorRangoIngresos`, `MatrizIngreso`, `HojaIngresos`) y
   `app/estilos/ingresos-impresion.css` (la hoja A4). El costo solo para quien pasa `fn_puede_ver_dinero_de_compras()`.
-  **2026-12-22 (ADR-0752, Ingresos por envío; migración `20261222200000`, sin aplicar en producción):** la pestaña abre «Por envío»; «Por modelo» es `?agrupar=modelo`.
+  **2026-12-22 (ADR-0752, Ingresos por envío; migración `20261222200000`, en producción):** la pestaña abre «Por envío»; «Por modelo» es `?agrupar=modelo`.
   `getIngresosPorEnvio` → RPC `fn_ingresos_por_envio` (las mismas entradas repartidas por envío, ingreso sin envío o carga inicial; sin dinero), que `lib/ingresos-envio-reglas.ts`
   junta con la lectura por modelo → `IngresosPorEnvio.tsx`, con `IngresosTabla` adentro de cada envío. Si la función falta, avisa y muestra la lista por modelo.
   **2026-10-05 (ADR-0353, los tipos que se ven):** cada fila se dibuja con su **tipo** (`lib/movimientos-tipos.ts`: `tipoVisual`, `TIPOS_VISUALES`,
@@ -1730,7 +1730,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   y `getDatosFondos` filtrados a la persona, más el período de la URL (`tramoDeUrl`) → `DetalleComprador.tsx` con `EstadoDeCuenta.tsx` (el control de fechas de Rendimiento), `BandejaRevisar` y `CerrarRonda.tsx`
   (`lib/compradores-acciones.ts` → `cerrar_ronda_sin_movimiento`). `/compras` («Todas las compras», módulo `facturas_compra`) →
   `getTodasLasCompras` → RPC `fn_todas_las_compras(desde, hasta, persona, busqueda, limite)` → `TodasLasComprasVista.tsx` + `BuscadorCompras.tsx`.
-  Arriba, si falta (ADR-0752, 2026-12-22, sin aplicar en producción): lo recibido sin saberse de quién → `lib/llegadas-por-confirmar.ts` → RPC `fn_llegadas_por_confirmar` →
+  Arriba, si falta (ADR-0752, 2026-12-22): lo recibido sin saberse de quién → `lib/llegadas-por-confirmar.ts` → RPC `fn_llegadas_por_confirmar` →
   `LlegadasPorConfirmar.tsx` (aviso y hoja), que guarda con `corregir_proveedor_de_marca`.
   `/compras/fondos` redirige a Compradores; `/compras/por-pagar` sigue, fuera del menú, con su vuelta a Todas las compras.
 - **Compras simple (ADR-0480, 2026-10-22, en construcción):** el menú de Compras queda en cuatro entradas (ADR-0504; eran seis): Plan de campaña,
@@ -1922,7 +1922,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `abrir_envio_sin_aviso`. `/recibir` cambia «Llegó mercadería» por `LlegoSinAviso.tsx` y suma `PendientesDeRecibir.tsx`
   (`fn_recepcion_pendientes`, el mismo número que el aviso «Recibido por terminar» del Inicio y el de Catálogo ▸ Productos). Lógica pura
   en `lib/recepcion-conteo-reglas.ts`; reusa la matriz, `HojaPrenda` y `ElegirPrendaExistente` de la fase 4.
-  **2026-12-22 (ADR-0752, migración `20261222195000`, sin aplicar en producción):** `fn_envio_conteos` trae `sugeridos` (`fn_proveedor_sugerido_en_envio`): al cerrar un envío sin aviso, el
+  **2026-12-22 (ADR-0752, migración `20261222195000`, en producción):** `fn_envio_conteos` trae `sugeridos` (`fn_proveedor_sugerido_en_envio`): al cerrar un envío sin aviso, el
   proveedor de cada marca viene puesto y `CerrarEnvio.tsx` lo guarda al tocar «Cerrar»; lo sin marca cierra «Por confirmar».
   **ADR-0737 (2026-12-07; migraciones `20261207224000` y `20261207225000`, sin pegar):** el costo escrito al crear la prenda va al envío con
   `anotar_costo_al_recibir` (`anotarCosto`, `lib/recepcion-conteo-acciones.ts`; lo llama `RecibirContando`), y sus fotos con

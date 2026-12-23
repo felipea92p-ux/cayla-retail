@@ -1,15 +1,16 @@
-## 📦 Cerrar envíos sin aviso sin fricción e Ingresos por envío (2026-12-22, ADR-0752) — construido y probado en local; falta producción; rama `claude/shipment-closure-income-org-abe437`
+## 📦 Cerrar envíos sin aviso sin fricción e Ingresos por envío (2026-12-22, ADR-0752) — construido; SQL en producción; falta fusionar; rama `claude/shipment-closure-income-org-abe437`
 
-**Estado (2026-12-22):** las partes 1, 2 y 4 están construidas y probadas en local, un commit cada una. **Nada está en producción.** La
-parte 3 sigue sin decidir. Cómo quedó y en qué cambió frente al plan de abajo: `docs/adr/0752-…md`, «Cómo quedó» (manda sobre el plan).
+**Estado (2026-12-22):** las partes 1, 2 y 4 están construidas y probadas en local, un commit cada una. **Las dos migraciones están en
+producción desde el 2026-12-22;** la web sale al fusionar. La parte 3 sigue sin decidir. Cómo quedó y en qué cambió frente al plan de abajo: `docs/adr/0752-…md`, «Cómo quedó» (manda sobre el plan).
 
 ### Falta
 
-- [ ] **PR** con `/abrir-pr`.
-- [ ] **Pegar en producción, con el OK de Felipe:** primero `20261222195000`, después `20261222200000`. La web aguanta sin ellas: sin la primera,
-  cierra como hoy y Compras no muestra el aviso; sin la segunda, Ingresos avisa y muestra la lista por modelo. Después, `pnpm datos:generar:produccion` y `pnpm
-  datos:comparar`.
-- [ ] Tras pegarlas, mirar los envíos sin aviso abiertos: 12 de los 14 estaban trabados por el proveedor.
+- [x] PR #2174, abierto con `/abrir-pr`.
+- [x] Pegadas en producción el 2026-12-22 con el OK de Felipe: `20261222195000` y después `20261222200000`. Cada función nueva tiene la huella del
+  archivo, y las cuatro que se cambiaron solo tienen el cambio.
+- [ ] Refrescar el diccionario (`pnpm datos:refrescar`, `pnpm datos:generar:produccion`, `pnpm datos:comparar`): necesita Docker, que ese día no respondía.
+- [ ] Medir el contraste de Ingresos en oscuro: `tema:auditar` con los escenarios `movimientos.ingresos`, `.envio` y `.detalle`.
+- [ ] Al fusionar, mirar los envíos sin aviso abiertos: 12 de los 14 estaban trabados por el proveedor.
 - [ ] La parte 3 (que cerrar no se quede para después) y las preguntas del final.
 
 ### Cómo retomar (otra máquina u otra cuenta)

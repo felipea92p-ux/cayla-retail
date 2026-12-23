@@ -1,8 +1,8 @@
 # ADR-0752 · Al cerrar un envío sin aviso, el proveedor de cada marca se pone solo; lo sin marca cierra «Por confirmar»; Ingresos agrupa por envío
 
-- **Fecha:** 2026-12-22 · **Estado:** **construido y probado en local (2026-12-22); SIN aplicar en producción.** Las dos migraciones se pegan
-  solo con el OK de Felipe. Lo hecho y lo que cambió frente a este plan está en «Cómo quedó»; lo pendiente, en
-  `docs/backlog/2026-12-22-shipment-closure-income-org-abe437.md`.
+- **Fecha:** 2026-12-22 · **Estado:** **construido, y las dos migraciones aplicadas en producción el 2026-12-22 con el OK de Felipe** (comprobadas
+  por la huella de cada función). La web sale al fusionar el PR #2174. Lo hecho y lo que cambió frente a este plan está en «Cómo quedó»; lo
+  pendiente, en `docs/backlog/2026-12-22-shipment-closure-income-org-abe437.md`.
 - **Rama:** `claude/shipment-closure-income-org-abe437`. Números reservados para esta rama: migraciones `20261222195000` (Recibir) y
   `20261222200000` (Ingresos), y este ADR. Hay que seguir en esta rama: en otra, el CI pone en rojo los números que reservó esta.
 - **Pedido (Felipe, 2026-12-22):** «Estoy intentando cerrar varios envíos en Recibir mercadería que ya pasaron, pero me pide los
