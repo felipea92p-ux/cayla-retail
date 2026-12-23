@@ -92,6 +92,20 @@ bloques son los de la octava llamada; el tiempo, la mediana de las ocho.
   En una base recién sembrada, como la del CI: 43 de 43, con 649 comparaciones. En la copia con un año de ventas, y la misma escena encima: 773
   comparaciones, todas iguales.
 - **El libro largo, cortado, es el corto:** renglón por renglón, en cada una de 81 fechas, en las dos bases.
+- **El corte por fecha, con los datos reales** (producción, solo lectura, 2026-12-23): el libro de hoy, cortado en 8 fechas, contra el que se arma hasta
+  cada una: **0 distintas**. Seis son las de esta consulta; las otras dos, las que faltaban para cortar cada fuente el día anterior a su último renglón.
+  Ocho de las nueve fuentes tienen renglones allá; la novena, lo que devuelve un proveedor, hoy no tiene ninguno y queda cubierta solo por la
+  prueba local. En local la consulta también da 0, y se nota con cada una de las nueve rota a propósito.
+
+  ```sql
+  with hoy as materialized (select * from retail.fn_dinero_libro(retail.fn_hoy_lima())),
+       fechas as (select retail.fn_hoy_lima() - n as d from unnest(array[1, 2, 7, 15, 30, 60]) n)
+  select count(*) as fechas_miradas, count(*) filter (where cortado.h is distinct from armado.h) as distintas
+    from fechas f
+   cross join lateral (select md5(string_agg(t::text, chr(10) order by t::text)) as h from hoy t where t.fecha <= f.d) cortado
+   cross join lateral (select md5(string_agg(t::text, chr(10) order by t::text)) as h from retail.fn_dinero_libro(f.d) t) armado;
+  ```
+
 - **La prueba puede fallar.** Con una regla rota a propósito sale distinta las once veces (la puerta sin cortar, un día corrido, la tarjeta de crédito
   sumada como plata, un fondo archivado contado…). Con cada una de las nueve fuentes del libro sin su corte por fecha, también se nota.
 - **Si otra migración cambia el libro:** en una copia con `fn_dinero_libro` tocado, seis de las pruebas que vuelven a pegar migraciones viejas siguen en
@@ -110,18 +124,6 @@ bloques son los de la octava llamada; el tiempo, la mediana de las ocho.
 
 - **Producción.** Nada se midió ni se pegó allá. Si se mantiene la proporción de la copia, «Movimientos» pasaría de 4,2 s a menos de 1 s: es una
   proyección, se confirma midiendo después de pegar.
-- **El corte por fecha con los datos reales.** Se comprobó leyendo las nueve fuentes y con datos de prueba. Esta consulta solo lee y lo comprueba en
-  producción antes de pegar: tiene que dar 6 miradas y **0 distintas**. Aquí da 0, y se nota con cada una de las nueve fuentes rota a propósito.
-
-  ```sql
-  with hoy as materialized (select * from retail.fn_dinero_libro(retail.fn_hoy_lima())),
-       fechas as (select retail.fn_hoy_lima() - n as d from unnest(array[1, 2, 7, 15, 30, 60]) n)
-  select count(*) as fechas_miradas, count(*) filter (where cortado.h is distinct from armado.h) as distintas
-    from fechas f
-   cross join lateral (select md5(string_agg(t::text, chr(10) order by t::text)) as h from hoy t where t.fecha <= f.d) cortado
-   cross join lateral (select md5(string_agg(t::text, chr(10) order by t::text)) as h from retail.fn_dinero_libro(f.d) t) armado;
-  ```
-
 - **Lo rápido del Resumen sigue leyendo mucho.** Baja un tercio en tiempo y 13 % en bloques: se ahorra cuatro libros, pero lo más pesado de esa lectura
   es la parte de la proyección que busca de quién es cada línea vendida (ADR-0761, «Lo que no se pudo bajar», 3). Es otro trabajo.
 - **La conciliación contable** (`fn_conciliacion_contable`) también arma el libro más de una vez. No estaba en este encargo.
