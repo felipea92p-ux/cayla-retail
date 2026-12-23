@@ -837,6 +837,34 @@ select c.id as cambio_id, p.problema, c.diferencia
     corrompe: `update retail.cambios set diferencia = diferencia + 5
  where ctid = (select ctid from retail.cambios where variante_nueva_id is null limit 1);`,
   },
+  {
+    id: "INV-32",
+    nombre: "cambio_partido_cuadra_con_sus_pagos",
+    gravedad: 1,
+    nivel: "cruzada",
+    clave: ["cambio_id", "problema"],
+    dice: "La diferencia de un cambio que se pagó con varios medios (ADR-0753, `cambios.metodo_pago_diferencia` = 'mixto') es exactamente la suma de sus pagos (`cambio_pagos`), todos en su mismo sentido (o el cliente paga, o se le devuelve) y, si alguno fue en efectivo, con su caja; y un cambio de un solo medio no tiene pagos partidos. Si no, el cajón, el libro de las cuentas o lo que se espera de una máquina cuentan una plata que no se movió. `registrar_cambio_con_pagos` lo guarda junto y un disparador diferido (`cambio_pagos_cuadran`) lo exige; esto vigila lo que se cuele por otra puerta o un arreglo a mano.",
+    sql: `
+select c.id as cambio_id, q.problema, c.diferencia, p.suma as pagado
+  from retail.cambios c
+ cross join lateral (
+   select count(*) as n, coalesce(sum(x.monto), 0) as suma,
+          coalesce(bool_or(sign(x.monto) <> sign(c.diferencia)), false) as al_reves,
+          coalesce(bool_or(x.metodo = 'efectivo'), false) as efectivo
+     from retail.cambio_pagos x where x.cambio_id = c.id
+ ) p
+ cross join lateral (values
+   ('pagos_no_suman_la_diferencia', c.metodo_pago_diferencia = 'mixto' and p.suma <> c.diferencia),
+   ('pagos_en_sentido_contrario', c.metodo_pago_diferencia = 'mixto' and p.al_reves),
+   ('efectivo_sin_caja', p.efectivo and c.caja_id is null),
+   ('un_medio_con_pagos_partidos', c.metodo_pago_diferencia is distinct from 'mixto' and p.n > 0)
+ ) q(problema, mal)
+ where (c.metodo_pago_diferencia = 'mixto' or p.n > 0) and q.mal`,
+    // Un arreglo a mano que cambia la diferencia de un cambio partido sin tocar sus pagos. En una base sin cambios partidos la prueba no encuentra
+    // fila que romper y lo dice (`sin-datos`), que no es un detector ciego.
+    corrompe: `update retail.cambios set diferencia = diferencia + 5
+ where ctid = (select ctid from retail.cambios where metodo_pago_diferencia = 'mixto' limit 1);`,
+  },
 ];
 
 // ── Instrumento (Docker + psql) ─────────────────────────────────────────────────────────────────────────────────────────────

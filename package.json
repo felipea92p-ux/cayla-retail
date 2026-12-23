@@ -33,6 +33,7 @@
     "pruebas:registrar-cambio": "node scripts/pruebas/registrar_cambio.mjs",
     "pruebas:registrar-cambio-varias": "node scripts/pruebas/registrar_cambio_varias.mjs",
     "pruebas:registrar-cambio-tanda": "node scripts/pruebas/registrar_cambio_tanda.mjs",
+    "pruebas:cambio-varios-medios": "node scripts/pruebas/cambio_varios_medios.mjs",
     "pruebas:cambio-sin-precio": "node scripts/pruebas/cambio_sin_precio.mjs",
     "pruebas:actividad": "node scripts/pruebas/actividad.mjs",
     "pruebas:sesion-no-es-equipo": "node scripts/pruebas/sesion_no_es_equipo.mjs",
