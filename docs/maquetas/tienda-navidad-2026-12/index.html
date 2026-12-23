@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es-PE"><head><meta charset="utf-8"><title>CAYLA web navideña</title>
+<meta name="claude:search" content="Tablero interactivo para elegir el diseño navideño de la tienda online CAYLA: 31 páginas navegables, cinco direcciones de adorno (hilo dorado, flor, luces, cinta y tejido andino), dos intensidades y versión de Año Nuevo. Se compara, se marca la favorita por página y se copia la elección.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--f:light-dark(#fff,#1d1311);--g:light-dark(#efe4dc,#120b0a);--t:light-dark(#35201e,#f6ebe4);--s:light-dark(#6f5a55,#bda9a2);--l:light-dark(#dccbc1,#42302c);--r:light-dark(#d13730,#d13730);--rt:light-dark(#a8281f,#f39a91)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/292px minmax(0,1fr);background:var(--g);color:var(--t);font:15px/1.45 "Public Sans",system-ui,sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer}button:focus-visible,select:focus-visible{outline:2px solid var(--rt);outline-offset:2px}
+aside{grid-row:1/3;background:var(--f);border-right:1px solid var(--l);padding:20px 18px;overflow:auto;display:flex;flex-direction:column;gap:20px}
+h1{font:400 26px/1.1 "Playfair Display",serif;margin:0}h2{font-size:14px;font-weight:600;margin:0 0 8px}p{margin:0}
+.dirs{display:grid;gap:6px}.dir{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;text-align:left;min-height:56px;padding:6px 10px 6px 6px;border:1px solid var(--l);border-radius:12px;background:none}
+.dir img{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#f2e4e0;padding:5px}.dir b{display:block;font-weight:600}.dir small{font-size:13px;color:var(--s);display:block;line-height:1.3}
+.dir[aria-pressed=true]{border-color:var(--rt);box-shadow:inset 0 0 0 1px var(--rt)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--l);border-radius:10px;overflow:hidden}.seg button{border:0;background:none;min-height:44px;padding:0 10px;font-size:14px}.seg button+button{border-left:1px solid var(--l)}.seg [aria-pressed=true]{background:var(--t);color:var(--f)}
+.barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;background:var(--f);border-bottom:1px solid var(--l)}.barra .hueco{flex:1}
+select{min-height:44px;border:1px solid var(--l);border-radius:10px;background:var(--f);padding:0 10px;font-size:16px;max-width:230px}
+.b{min-height:44px;padding:0 16px;border:1px solid var(--l);border-radius:99px;background:none;font-weight:500}.b.p{background:var(--r);border-color:var(--r);color:#fff}.b[aria-pressed=true]{background:var(--t);color:var(--f);border-color:var(--t)}
+.vista{position:relative;overflow:hidden;display:flex;justify-content:center;padding:14px}
+.marco{position:relative;background:#faf7f3;box-shadow:0 8px 30px rgba(60,30,20,.18);overflow:hidden;border-radius:10px;width:100%;height:100%}.marco iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
+.lam{position:absolute;inset:0;overflow:auto;padding:16px;display:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:18px;align-content:start}.lam.si{display:grid}
+.mini{display:grid;gap:8px}.mini .marco{height:auto;aspect-ratio:1.6}.mini iframe{pointer-events:none}.mini div:last-child{display:flex;align-items:center;gap:10px}.mini b{flex:1}
+.eleg{font-size:14px;color:var(--s)}.eleg ul{margin:6px 0 10px;padding:0;list-style:none;display:grid;gap:2px}.eleg li{display:flex;justify-content:space-between;gap:8px}.eleg li button{border:0;background:none;text-align:left;padding:5px 0;text-decoration:underline;text-underline-offset:3px;color:var(--t)}
+textarea{width:100%;height:110px;font:13px/1.4 inherit;border:1px solid var(--l);border-radius:8px;background:none;color:inherit;margin-top:8px}
+@media(max-width:820px){body{height:auto;min-height:100dvh;grid-template:auto auto 78dvh/minmax(0,1fr)}aside{grid-row:auto;border:0;padding:14px;gap:12px}.dirs{grid-auto-flow:column;grid-auto-columns:190px;overflow-x:auto}.vista{padding:8px}.barra .hueco{display:none}}
+</style></head><body>
+<aside>
+ <h1>CAYLA web navideña</h1>
+ <div><h2>Diseño</h2><div class="dirs" id="dirs"></div></div>
+ <div><h2>Cuánto adorno</h2><div class="seg" id="nivel"><button data-v="sutil">Sutil</button><button data-v="festiva">Más festiva</button></div></div>
+ <div><h2>Fecha</h2><div class="seg" id="momento"><button data-v="navidad">Navidad</button><button data-v="anio">Año Nuevo</button></div></div>
+ <div class="eleg"><h2 style="color:var(--t)">Tu mezcla</h2><div id="lista"></div></div>
+</aside>
+<div class="barra">
+ <select id="pagina" aria-label="Página"></select>
+ <div class="seg" id="ancho"><button data-v="1280">Computadora</button><button data-v="390">Celular</button></div>
+ <button class="b" id="tema">Oscuro</button><button class="b" id="lado">Ver las 5 juntas</button><span class="hueco"></span>
+ <button class="b" id="todas">Usar en todas</button><button class="b p" id="elegir">Me quedo con este</button>
+</div>
+<div class="vista"><div class="marco" id="marco"><iframe id="cuadro" title="Página de la tienda"></iframe></div><div class="lam" id="lam"></div></div>
+<script>{
+const $=i=>document.getElementById(i);
+const DIRS=[["hilo","Hilo dorado","El más discreto: hilo, estrella y tres esferas","estrella.webp"],["flor","Flor de Nochebuena","La flor de tu portada, en su versión de diciembre","flor.webp"],["luces","Noche de luces","Una serie de luces que se prende al llegar","luces.svg"],["cinta","Cinta de regalo","La tienda envuelta con cinta de satén","mono.webp"],["andino","Tejido andino","Una faja tejida, la Navidad de acá","banda-v.svg"],["hoy","Como está hoy","Sin adornos, para comparar","chaska.svg"]];
+const G={"Portada y catálogo":{inicio:"Inicio",catalogo:"Toda la tienda",nuevo:"Lo nuevo",ofertas:"Ofertas",vendidos:"Más vendidos",ficha:"Ficha de prenda"},"Outfits":{looks:"Outfits listos",look:"Un outfit",arma:"Arma tu outfit"},"Bolsa":{bolsa:"Bolsa con prendas","bolsa-vacia":"Bolsa vacía",separado:"¡Lo separaste!"},"Cuenta":{entrar:"Entrar","crear-cuenta":"Crear cuenta",olvide:"Olvidé mi contraseña",cuenta:"Mi perfil",pedidos:"Mis pedidos",pedido:"Un pedido",notificaciones:"Notificaciones",recomendaciones:"Recomendaciones"},"CAYLA y ayuda":{club:"Club",tiendas:"Tiendas",historia:"Nuestra historia",trabaja:"Trabaja con nosotros","como-separar":"Cómo separar",cambios:"Cambios",preguntas:"Preguntas","no-existe":"Página no encontrada"},"Legales":{libro:"Libro de Reclamaciones",privacidad:"Privacidad",terminos:"Términos del Club"}};
+const P=Object.assign({},...Object.values(G)),nom=d=>DIRS.find(x=>x[0]===d)[1];
+const KEY="cayla-navidad-1";let e={pagina:"inicio",nv:"hilo",nivel:"sutil",momento:"navidad",tema:"light",ancho:innerWidth<820?390:1280,mezcla:{}};try{e={...e,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch{}
+if(!P[e.pagina])e.pagina="inicio";
+let juntas=false,copia="";
+$("dirs").innerHTML=DIRS.map(([k,n,t,i])=>`<button class="dir" data-v="${k}"><img src="adornos/${i}" alt=""><span><b>${n}</b><small>${t}</small></span></button>`).join("");
+document.querySelector('[data-v=luces] img').style.cssText="object-fit:cover;object-position:12% 0;padding:0";document.querySelector('[data-v=hoy] img').style.visibility="hidden";
+$("pagina").innerHTML=Object.entries(G).map(([g,o])=>`<optgroup label="${g}">${Object.entries(o).map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</optgroup>`).join("");
+const vest=(nv=e.nv)=>({nv,nivel:e.nivel,momento:e.momento,tema:e.tema});
+const manda=f=>f.contentWindow?.postMessage({vestir:vest(f.dataset.nv||e.nv)},"*");
+function encaja(f){const m=f.parentElement,W=e.ancho,r=m.getBoundingClientRect();if(!r.width)return;const s=Math.min(1,r.width/W);f.style.width=W+"px";f.style.height=r.height/s+"px";f.style.transform=`scale(${s})`}
+function abre(p){e.pagina=p;const m=e.mezcla[p];if(m){e.nv=m.nv;e.nivel=m.nivel}$("cuadro").src=`paginas/${p}.html`;pinta(true)}
+function pinta(rehacer){
+ try{localStorage.setItem(KEY,JSON.stringify(e))}catch{}
+ for(const[id,v]of[["dirs",e.nv],["nivel",e.nivel],["momento",e.momento],["ancho",String(e.ancho)]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.v===v);
+ $("pagina").value=e.pagina;$("tema").setAttribute("aria-pressed",e.tema==="dark");$("lado").setAttribute("aria-pressed",juntas);
+ $("marco").style.maxWidth=e.ancho===390?"390px":"";$("marco").style.display=juntas?"none":"";$("lam").classList.toggle("si",juntas);
+ if(juntas&&rehacer){$("lam").innerHTML=DIRS.map(([k,n])=>`<div class="mini"><div class="marco" style="${e.ancho===390?"aspect-ratio:.62;max-width:300px":""}"><iframe data-nv="${k}" title="${n}" src="paginas/${e.pagina}.html"></iframe></div><div><b>${n}</b><button class="b" data-abre="${k}">Verlo grande</button></div></div>`).join("")}
+ document.querySelectorAll("iframe").forEach(f=>{encaja(f);manda(f)});
+ const m=e.mezcla[e.pagina],es=m&&m.nv===e.nv&&m.nivel===e.nivel;$("elegir").textContent=es?"Elegido para esta página":"Me quedo con este";
+ const L=Object.entries(e.mezcla).filter(([p])=>P[p]);
+ $("lista").innerHTML=L.length?`<p>${L.length} de ${Object.keys(P).length} páginas elegidas.</p><ul>${L.map(([p,m])=>`<li><button data-ir="${p}">${P[p]}</button><span style="padding-top:5px">${nom(m.nv)}${m.nivel==="festiva"?", festiva":""}</span></li>`).join("")}</ul><button class="b p" id="copiar">Copiar mi elección</button> <button class="b" id="vaciar">Empezar de nuevo</button>${copia}`:`<p>Elige página por página. Puedes mezclar diseños. Al final copias tu elección y me la pegas en el chat.</p>`;
+}
+for(const id of["dirs","nivel","momento","ancho"])$(id).onclick=v=>{const b=v.target.closest("button");if(!b)return;const k=id==="dirs"?"nv":id;e[k]=k==="ancho"?+b.dataset.v:b.dataset.v;if(k==="nv")juntas=false;pinta(k==="ancho")};
+$("pagina").onchange=v=>abre(v.target.value);
+$("tema").onclick=()=>{e.tema=e.tema==="dark"?"light":"dark";pinta()};
+$("lado").onclick=()=>{juntas=!juntas;pinta(true)};
+$("elegir").onclick=()=>{e.mezcla[e.pagina]={nv:e.nv,nivel:e.nivel};copia="";pinta()};
+$("todas").onclick=()=>{for(const p in P)e.mezcla[p]={nv:e.nv,nivel:e.nivel};copia="";pinta()};
+$("lam").onclick=v=>{const b=v.target.closest("[data-abre]");if(b){e.nv=b.dataset.abre;juntas=false;pinta()}};
+$("lista").onclick=v=>{const t=v.target;if(t.dataset.ir)return juntas=false,abre(t.dataset.ir);if(t.id==="vaciar"){e.mezcla={};copia="";pinta()}
+ if(t.id==="copiar"){const x="Mi elección para la web navideña de CAYLA:\n"+Object.entries(e.mezcla).map(([p,m])=>`- ${P[p]}: ${nom(m.nv)} (${m.nivel==="festiva"?"más festiva":"sutil"})`).join("\n");const a=()=>{copia=`<textarea readonly>${x}</textarea>`;pinta();$("lista").querySelector("textarea").select()};navigator.clipboard?navigator.clipboard.writeText(x).then(()=>{t.textContent="Copiado"},a):a()}};
+addEventListener("message",v=>{const f=[...document.querySelectorAll("iframe")].find(x=>x.contentWindow===v.source),m=v.data;if(!f||!m?.cayla)return;if(m.listo){encaja(f);manda(f)}if(m.ir&&P[m.ir])abre(m.ir);if(m.tema)$("tema").click()});
+new ResizeObserver(()=>document.querySelectorAll("iframe").forEach(encaja)).observe(document.querySelector(".vista"));
+abre(e.pagina);
+}</script></body></html>
