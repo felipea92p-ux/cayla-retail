@@ -15,7 +15,7 @@
 -- NO ESCRIBE NADA: todo va en una transacción que termina en ROLLBACK. Escribe directo en `stock` y `movimientos` con los disparadores
 -- apagados, como el volumen: es una simulación de qué mueve la huella, no una prueba de las funciones de vender.
 --
--- DÓNDE CORRE. Solo en una copia propia con el volumen, la tienda de prueba y las migraciones 20261223021000 y 20261223022000. Se niega en
+-- DÓNDE CORRE. Solo en una copia propia con el volumen, la tienda de prueba y la migración 20261223022000. Se niega en
 -- cualquier otra base.
 --
 -- USO: docker exec -i supabase_db_cayla-retail psql -U postgres -d <mi copia> -v ON_ERROR_STOP=1 -q -At -F ' | ' -f - < scripts/rendimiento/tienda-dia-simulado.sql
@@ -29,7 +29,7 @@ begin
     raise exception 'El día simulado solo corre en una copia propia del volumen (estás en %).', current_database();
   end if;
   if to_regprocedure('retail.tienda_huella_estable()') is null or to_regprocedure('retail.tienda_huella_stock()') is null then
-    raise exception 'Faltan las huellas de la tienda: pega antes 20261223021000 y 20261223022000.';
+    raise exception 'Faltan las huellas de la tienda: pega antes 20261223022000.';
   end if;
   if cardinality(retail.fn_tienda_sedes_web()) < 2 or (select count(*) from retail.vitrina_productos where publicado) < 100 then
     raise exception 'Falta la tienda de prueba: corre antes scripts/rendimiento/tienda-web-sobre-volumen.sql.';

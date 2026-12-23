@@ -29,7 +29,7 @@ const arg = (nombre) => {
 const CONTENEDOR_LOCAL = arg("--contenedor") ?? "supabase_db_cayla-retail";
 const BASE = arg("--base");
 if (!BASE) {
-  console.error("Falta --base <nombre>: la base del contenedor local donde están las migraciones 20261223021000 y 20261223022000.");
+  console.error("Falta --base <nombre>: la base del contenedor local donde están la migración 20261223022000.");
   process.exit(2);
 }
 

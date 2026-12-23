@@ -2,7 +2,6 @@ import type { Prenda } from "@/lib/catalogo";
 import { cuantosFavoritos, nombreDeLaCuenta } from "@/lib/cabecera-servidor";
 import { datosDeCabecera } from "@/lib/inicio";
 import { anioActual } from "@/lib/hoy-servidor";
-import { hayAlgoParaProbar } from "@/lib/probador-servidor";
 import { leerSesion } from "@/lib/sesion-servidor";
 import { cuantasEnLaBolsa } from "@/lib/bolsa-servidor";
 import { BotonBolsa } from "./bolsa/BotonBolsa";
@@ -37,17 +36,10 @@ export async function MarcoCatalogo({
   actual?: SeccionActual;
   children: React.ReactNode;
 }) {
-  // «Arma el tuyo» sale solo si hay algo que probar en esta tienda (la lectura guardada del probador, como el catálogo).
-  const [favoritos, nombre, conProbador, sesion, enLaBolsa] = await Promise.all([
-    cuantosFavoritos(),
-    nombreDeLaCuenta(),
-    hayAlgoParaProbar(prendas),
-    leerSesion(),
-    cuantasEnLaBolsa(),
-  ]);
+  const [favoritos, nombre, sesion, enLaBolsa] = await Promise.all([cuantosFavoritos(), nombreDeLaCuenta(), leerSesion(), cuantasEnLaBolsa()]);
   // Sin sesión (o con una cookie ya vencida) la tienda se ve igual; solo cambia el menú de la persona y el pie.
   const conSesion = sesion.estado !== "sin_sesion";
-  const datos = datosDeCabecera(prendas, sede, process.env.TIENDA_FOTOS_ORIGEN, conProbador);
+  const datos = datosDeCabecera(prendas, sede, process.env.TIENDA_FOTOS_ORIGEN);
   return (
     <>
       {/* Otra página, otra lista u otro menú: la pantalla se funde a la nueva. Primera, antes de todo elemento (components/Vistas.tsx). */}

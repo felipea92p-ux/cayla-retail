@@ -11,7 +11,8 @@
  *      devuelven `tienda_catalogo` y `tienda_probador`: con la base como está y con stock armado (Cuarentena, apartado, almacén, el
  *      Taller, una talla retirada, cada umbral, sin tiendas en la web), con «Todas», con cada tienda de la web y con una que no lo está.
  *      Las dos funciones de siempre son el oráculo: no se tocan.
- *   3. Las filas que mira la huella del stock (`fn_tienda_libres_web`) son las de la regla (`fn_tienda_disponible`), con tope en 4.
+ *   3. Las filas que mira la huella del stock (`fn_tienda_libres_web`) son las de la regla (`fn_tienda_disponible`), con tope en 4; y las
+ *      tallas que suman en los niveles (`fn_tienda_ofrecidas`), las que ofrece la regla del precio (`fn_tienda_precios`).
  *   4. LO QUE PIDIÓ FELIPE:
  *        · una VENTA que no cambia ningún nivel (de 9 a 8, o de 5 a 4) NO mueve ninguna huella, y lo que se ve no cambia. CONTROL: la
  *          huella de antes (`tienda_catalogo_version`, que cuenta movimientos) sí cambia con esa misma venta;
@@ -24,13 +25,17 @@
  *      con el día de Lima). La prueba lo deja escrito para que nadie lo tome por un descuido.
  *   7. COBERTURA (el candado contra el olvido): recorre en la base todas las funciones que llaman las lecturas guardadas por huella y falla si
  *      alguna lee una tabla que la huella estable no mira (ni por su suma de hashes ni por el contador del catálogo), si una función que lee
- *      `stock` o `movimientos` no está en la lista de «cómo la cubre la huella», o si falta una función en la lista de la huella.
- *   8. MUTANTES: la estable sin la Vitrina, la estable que vuelve a contar todos los movimientos, la del stock con el tope en 2 y la del
- *      stock que no resta lo apartado hacen fallar su caso.
+ *      `stock` o `movimientos` no está en la lista de «cómo la cubre la huella», si falta una función en la lista de la huella, o si una
+ *      mira el reloj: hasta el 2026-12-22 una copia vivía 10 minutos como mucho; ahora, lo que cambie con la hora no se vería hasta mañana.
+ *   8. MUTANTES: la estable sin la Vitrina, la que vuelve a contar todos los movimientos, la que no mira lo que se subió tarde, las tallas
+ *      que ofrecen lo que está en S/ 0, la del stock con el tope en 2 y la que no resta lo apartado hacen fallar su caso.
  *   9. La migración se puede pegar dos veces.
+ *  10. La conexión sin la consulta de tipos (`fetch_types: false` en apps/tienda/lib/base.ts): ninguna función que la tienda llama devuelve
+ *      un arreglo ni filas (el driver ya no sabría leerlos), y las únicas que reciben un arreglo son las dos de los avisos, que la tienda
+ *      manda como texto JSON (lo vigila apps/tienda/lib/candados.test.ts).
  *
- * CÓMO. Cada escenario corre en su transacción con ROLLBACK, como Felipe (líder): nunca se commitea nada. Si la base todavía no tiene las
- * migraciones (esta y 20261223021000, de la que usa `fn_tienda_ofrecidas`), las mete dentro de cada transacción.
+ * CÓMO. Cada escenario corre en su transacción con ROLLBACK, como Felipe (líder): nunca se commitea nada. Si la base todavía no tiene la
+ * migración, la mete dentro de cada transacción.
  *
  * DA POR SENTADO: el seed (Felipe líder; «Blusa Emma» CMS en BEI y NEG, tallas S/M/L; «Pantalón Carla»; Tienda Trujillo y Tienda Lima con
  * piso, almacén y Cuarentena; el Taller) y la tienda online con su huella (20261113202000 y las que la siguieron).
@@ -38,11 +43,12 @@
  * USO
  *   node scripts/pruebas/tienda_huellas.mjs                  → contra la base `postgres` del stack local
  *   node scripts/pruebas/tienda_huellas.mjs --base cayla_x   → contra otra base del mismo contenedor
- *   … --romper vitrina | movimientos | tope | apartado       → con un mutante metido en cada transacción: tiene que salir en ROJO
+ *   … --romper <mutante> (vitrina, movimientos, tarde, precio, tope, apartado) → metido en cada transacción: tiene que salir en ROJO
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 const arg = (nombre) => {
   const i = process.argv.indexOf(nombre);
@@ -51,7 +57,6 @@ const arg = (nombre) => {
 const CONTENEDOR_LOCAL = arg("--contenedor") ?? "supabase_db_cayla-retail";
 const BASE = arg("--base") ?? "postgres";
 const MIGRACION = "supabase/migrations/20261223022000_tienda_huellas_y_niveles.sql";
-const MIGRACION_ANTES = "supabase/migrations/20261223021000_tienda_hay_probador.sql";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (y Admin): publica en la Vitrina
 
 function psql(sql) {
@@ -97,8 +102,6 @@ if (correr("select to_regprocedure('retail.tienda_catalogo_version()') is not nu
 }
 
 const TEXTO_MIGRACION = readFileSync(MIGRACION, "utf8");
-const FALTA_LA_DE_ANTES = correr("select to_regprocedure('retail.fn_tienda_ofrecidas(uuid[], uuid)') is null;").salida === "t";
-const ANTES = FALTA_LA_DE_ANTES ? `${readFileSync(MIGRACION_ANTES, "utf8")}\n` : "";
 const YA_ESTA = correr("select to_regprocedure('retail.tienda_huella_estable()') is not null;").salida === "t";
 
 /** La migración con UN texto cambiado (un mutante). Falla si el texto no aparece exactamente `veces`. */
@@ -116,6 +119,11 @@ const MUTANTES = {
       "    -- 4. Las tablas chicas que la tienda lee y el contador no cubre: suma de un hash de 64 bits por fila (exacta en numeric).\n",
       "    (select count(*) from retail.movimientos m where m.created_at >= ((retail.fn_hoy_lima() - 1)::timestamp at time zone 'America/Lima'))::text,\n",
     ),
+  // La estable que solo mira las llegadas por su hora: no ve la que se contó sin conexión hace días y se subió recién.
+  tarde: () => mutante("where l.subida_en >= ", "where false and l.subida_en >= "),
+  // Las tallas que se ofrecen, también las que están en S/ 0.
+  precio: () =>
+    mutante("from tallas t where t.precio > 0", "from tallas t where t.precio >= 0").replace("from tallas t where not t.precio > 0", "from tallas t where not t.precio >= 0"),
   // La del stock con el tope en 2: no ve una talla que pasa de 4 a 3.
   tope: () => mutante("- sum(s.cantidad_apartada), 4)::integer", "- sum(s.cantidad_apartada), 2)::integer"),
   // La del stock que no resta lo apartado: no ve un apartado.
@@ -128,7 +136,7 @@ if (ROMPER && !MUTANTES[ROMPER]) {
   console.error(`--romper acepta: ${Object.keys(MUTANTES).join(", ")}`);
   process.exit(2);
 }
-const APLICAR = `${ANTES}${ROMPER ? MUTANTES[ROMPER]() : YA_ESTA ? "" : TEXTO_MIGRACION}`;
+const APLICAR = ROMPER ? MUTANTES[ROMPER]() : YA_ESTA ? "" : TEXTO_MIGRACION;
 
 // Lo que hace la tienda con una copia guardada, escrito en SQL para comparar con la base: borra el stock que traía y pone el de los niveles.
 const MEZCLA = `
@@ -291,13 +299,15 @@ for (const [firma, nombre] of [
     "t|t|f|f|f|t",
   );
 }
-esperarValor(
-  "fn_tienda_libres_web: regla interna (sin security definer; ni public, ni anon, ni authenticated, ni tienda_web la ejecutan)",
-  correr(`begin;\n${APLICAR}\nselect concat_ws('|', p.prosecdef, has_function_privilege('public', p.oid, 'EXECUTE'), has_function_privilege('anon', p.oid, 'EXECUTE'),
-      has_function_privilege('authenticated', p.oid, 'EXECUTE'), has_function_privilege('tienda_web', p.oid, 'EXECUTE'))
-    from pg_proc p where p.oid = 'retail.fn_tienda_libres_web()'::regprocedure;\n${FIN}`),
-  "f|f|f|f|f",
-);
+for (const firma of ["retail.fn_tienda_libres_web()", "retail.fn_tienda_ofrecidas(uuid[], uuid)"]) {
+  esperarValor(
+    `${firma.replace(/^retail\.|\(.*$/g, "")}: regla interna (sin security definer; ni public, ni anon, ni authenticated, ni tienda_web la ejecutan)`,
+    correr(`begin;\n${APLICAR}\nselect concat_ws('|', p.prosecdef, has_function_privilege('public', p.oid, 'EXECUTE'), has_function_privilege('anon', p.oid, 'EXECUTE'),
+        has_function_privilege('authenticated', p.oid, 'EXECUTE'), has_function_privilege('tienda_web', p.oid, 'EXECUTE'))
+      from pg_proc p where p.oid = '${firma}'::regprocedure;\n${FIN}`),
+    "f|f|f|f|f",
+  );
+}
 esperarValor(
   "como tienda_web: cada huella son 32 letras, dos veces seguidas la misma y la misma que junto a la lectura (la misma foto de la base); los niveles traen las tiendas de la web",
   correr(`${preparar()}${COMO_TIENDA}
@@ -384,6 +394,51 @@ esperarValor(
   correr(`${preparar()}${STOCK_VARIADO}update retail.productos set es_prueba = true where id = :'emma';
     select concat_ws('|', pg_temp.filas_de_mas_o_de_menos(), (select count(*) from retail.fn_tienda_libres_web()));\n${FIN}`),
   "0|0",
+);
+
+// Las tallas que suman en los niveles (`fn_tienda_ofrecidas`) son las que ofrece la regla del precio (`fn_tienda_precios`), sin resolver campañas.
+/** Cuántas tallas de diferencia hay entre las dos para esas prendas en esa tienda (0 = las mismas). */
+const DIFERENCIAS = (ids, sede) => `(select count(*) from (
+    (select o.variante_id, o.producto_id, o.color_codigo from retail.fn_tienda_ofrecidas(${ids}, ${sede}) o
+     except all select pv.variante_id, pv.producto_id, pv.color_codigo from retail.fn_tienda_precios(${ids}, ${sede}) pv)
+    union all
+    (select pv.variante_id, pv.producto_id, pv.color_codigo from retail.fn_tienda_precios(${ids}, ${sede}) pv
+     except all select o.variante_id, o.producto_id, o.color_codigo from retail.fn_tienda_ofrecidas(${ids}, ${sede}) o)) d)`;
+const PUBLICADAS = "array(select vp.producto_id from retail.vitrina_productos vp where vp.publicado)";
+const LAS_DOS = "array[:'emma', :'carla']::uuid[]";
+/** Las tallas negras de Emma en S/ 0 en su ficha, y Lima con precio propio para toda la prenda. */
+const NEGRO_EN_CERO = `update retail.variantes set precio = 0 where producto_id = :'emma' and color_codigo = 'NEG';
+    select retail.poner_precio_sede(:'emma', :'lim', 85.00, 'prueba de las huellas') as _p \\gset
+`;
+/** «diferencias con «Todas»|en Trujillo|en Lima|en el Taller|tallas activas que NO se ofrecen con «Todas»|en Trujillo|en Lima». */
+const OFRECIDAS_EN_TODAS = (ids) => {
+  const activas = `(select count(*) from retail.variantes v where v.producto_id = any (${ids}) and v.activo)`;
+  const noOfrece = (sede) => `${activas} - (select count(*) from retail.fn_tienda_ofrecidas(${ids}, ${sede}))`;
+  return `select concat_ws('|', ${["null", ":'tru'", ":'lim'", ":'taller'"].map((sede) => DIFERENCIAS(ids, sede)).join(", ")}, ${["null", ":'tru'", ":'lim'"].map(noOfrece).join(", ")});\n`;
+};
+console.log("3b. fn_tienda_ofrecidas da las mismas tallas que fn_tienda_precios");
+esperarValor(
+  "con la base como está: todo lo publicado, con «Todas», con cada tienda de la web y con el Taller (que no está en la web)",
+  correr(`begin;\n${APLICAR}\nselect ${DIFERENCIAS(PUBLICADAS, "null")}
+      + (select coalesce(sum(${DIFERENCIAS(PUBLICADAS, "s.id")}), 0) from unnest(retail.fn_tienda_sedes_web()) as s (id))
+      + ${DIFERENCIAS(PUBLICADAS, "(select u.id from retail.ubicaciones u where u.tipo = 'taller' order by u.nombre limit 1)")};\n${FIN}`),
+  "0",
+);
+esperarValor(
+  "el negro de Emma en S/ 0 y Lima con precio propio: se ofrece en Lima y con «Todas», no en Trujillo (faltan sus 3 tallas)",
+  correr(`${preparar()}${NEGRO_EN_CERO}${OFRECIDAS_EN_TODAS(LAS_DOS)}${FIN}`),
+  "0|0|0|0|0|3|0",
+);
+esperarValor(
+  "un obsequio (S/ 0 en una familia que admite el 0) no se ofrece ni con precio de tienda; una talla retirada, tampoco; sin prendas, nada",
+  correr(`${preparar()}${NEGRO_EN_CERO}
+    update retail.familias set entra_a_motores = false where codigo = (select c.familia from retail.categorias c where c.id = :'emma_cat');
+    update retail.variantes set activo = false where id = :'carla_1';
+    select concat_ws('|', ${DIFERENCIAS(LAS_DOS, "null")}, ${DIFERENCIAS(LAS_DOS, ":'lim'")},
+      (select count(*) from retail.fn_tienda_ofrecidas(array[:'emma']::uuid[], :'lim') o join retail.variantes v on v.id = o.variante_id where v.color_codigo = 'NEG'),
+      exists (select 1 from retail.fn_tienda_ofrecidas(array[:'carla']::uuid[], null) o where o.variante_id = :'carla_1'),
+      (select count(*) from retail.fn_tienda_ofrecidas('{}'::uuid[], null)), (select count(*) from retail.fn_tienda_ofrecidas(null, :'lim')));\n${FIN}`),
+  "0|0|0|f|0|0",
 );
 
 // ---------------------------------------------------------------- 4. Lo que pidió Felipe
@@ -529,6 +584,28 @@ esperarValor(
     select concat_ws('|', retail.tienda_catalogo_version() <> :'v0', retail.tienda_huella_estable() <> :'e0', ${SE_VE.catalogo} <> :'catalogo_0');\n${FIN}`),
   "t|f|f",
 );
+/** La primera llegada de la prenda nueva, contada sin conexión hace 3 días y subida recién (ADR-0725), con la función de «Llegó mercadería». */
+const LLEGA_TARDE = `select id as prov from retail.proveedores where activo and tipo = 'mercaderia' order by nombre limit 1 \\gset
+    select set_config('request.headers', json_build_object('x-momento', (now() - interval '3 days')::text)::text, true) as _h \\gset
+    select retail.recibir_lote(:'tru', :'prov', jsonb_build_array(jsonb_build_object('variante_id', :'nueva_1', 'cantidad', 1)), 'ZZ-HUELLAS', 'prueba de las huellas') as _l \\gset
+`;
+const NUEVO_DE_LA_NUEVA = `coalesce((select x -> 'nuevo' ->> 'dias' from jsonb_array_elements(retail.tienda_catalogo(null) -> 'prendas') x where x ->> 'id' = :'nueva'), 'no es nuevo')`;
+esperarValor(
+  "«Lo nuevo»: la primera llegada CONTADA SIN CONEXIÓN hace 3 días y subida recién (recibir_lote): cambia la estable, sin que suba el contador del catálogo, y pasa a «nuevo» (3 días)",
+  correr(`${preparar()}${PRENDA_NUEVA}select ${NUEVO_DE_LA_NUEVA} as antes, retail.fn_catalogo_version() as c0 \\gset
+    ${FOTO}${LLEGA_TARDE}
+    select concat_ws('|', :'antes', retail.fn_catalogo_version() = :c0, retail.tienda_huella_estable() <> :'e0', ${NUEVO_DE_LA_NUEVA});\n${FIN}`),
+  "no es nuevo|t|t|3",
+);
+esperarValor(
+  "y si esa prenda ya había llegado (hace 40 días), lo que se sube tarde no mueve la estable ni «Lo nuevo»",
+  correr(`${preparar()}${PRENDA_NUEVA}
+    insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo, created_at)
+    values (:'nueva_1', :'lim', :'lim_piso', 'entrada', 1, 'carga_inicial', now() - interval '40 days');
+    ${FOTO}${LLEGA_TARDE}
+    select concat_ws('|', retail.tienda_huella_estable() <> :'e0', ${SE_VE.catalogo} <> :'catalogo_0', ${NUEVO_DE_LA_NUEVA});\n${FIN}`),
+  "f|t|no es nuevo",
+);
 esperarValor(
   "una entrada de producción al Taller de una prenda con orden que YA se vende en tienda (Emma) no mueve la estable: su etapa sigue siendo «en tienda»",
   correr(`${preparar()}insert into retail.producciones (ubicacion_id, producto_id, estado, cantidad_plan) values (:'taller', :'emma', 'en_proceso', 12);
@@ -593,7 +670,7 @@ console.log("7. Cobertura");
 {
   // En una transacción con lo que a la base le falte (y se deshace): la cobertura mira la base como la deja el repo.
   const r = correr(
-    `begin;\n${ANTES}${YA_ESTA ? "" : TEXTO_MIGRACION}\n` +
+    `begin;\n${YA_ESTA ? "" : TEXTO_MIGRACION}\n` +
       "select json_agg(json_build_object('n', p.proname, 's', p.prosrc)) from pg_proc p where p.pronamespace = 'retail'::regnamespace;" +
       "\nselect json_agg(c.relname) from pg_class c where c.relnamespace = 'retail'::regnamespace and c.relkind in ('r', 'v', 'm', 'p');" +
       "\nselect json_agg(distinct c.relname) from pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgfoid = 'retail.fn_catalogo_cambio()'::regprocedure;" +
@@ -612,7 +689,7 @@ console.log("7. Cobertura");
     const vistas = new Set();
     const leidas = new Map(); // tabla → funciones que la leen
     // Todo lo que la tienda guarda por huella, y lo que se guarda con ellas.
-    const pendientes = ["tienda_catalogo", "tienda_filtros", "tienda_probador", "tienda_looks", "tienda_look", "tienda_ficha", "tienda_niveles", "tienda_hay_probador"];
+    const pendientes = ["tienda_catalogo", "tienda_filtros", "tienda_probador", "tienda_looks", "tienda_look", "tienda_ficha", "tienda_niveles"];
     while (pendientes.length) {
       const f = pendientes.pop();
       if (vistas.has(f)) continue;
@@ -660,6 +737,24 @@ console.log("7. Cobertura");
       vistas.size > 30 && faltan.length === 0,
       `faltan en la lista: ${faltan.join(", ")}`,
     );
+    // La huella lleva el DÍA de Lima, no la hora: una regla que cambie a media tarde (una campaña de 3 a 6, «quedó hace una hora») no la movería.
+    const MIRAN_EL_RELOJ = new Map([
+      ["fn_hoy_lima", "el día de Lima: es lo primero que lleva la huella estable"],
+      ["fn_tienda_mas_vendidos", "las ventas de 30 días: a propósito fuera de la huella (sección 6)"],
+      ["tienda_sedes", "los cierres por venir, en el JSON de las sedes; estas lecturas solo usan su id y su nombre"],
+    ]);
+    const miraElReloj = (cuerpo) => /\b(now|clock_timestamp|statement_timestamp|transaction_timestamp|timeofday)\s*\(|\b(current_(date|time|timestamp)|localtime(stamp)?)\b/i.test(limpia(cuerpo));
+    const conReloj = [...vistas].filter((f) => miraElReloj(fuentes.get(f) ?? ""));
+    const sinDecirlo = conReloj.filter((f) => !MIRAN_EL_RELOJ.has(f));
+    esperar(
+      `cobertura: las ${MIRAN_EL_RELOJ.size} funciones que miran el reloj dicen por qué no hace falta que la huella lo siga (una nueva tiene que decidirlo)`,
+      sinDecirlo.length === 0 && conReloj.length === MIRAN_EL_RELOJ.size,
+      `miran el reloj y no están en la lista: ${sinDecirlo.join(", ") || "—"} · encontradas: ${conReloj.join(", ")}`,
+    );
+    esperar(
+      "control: esa búsqueda ve un `now()` y un `current_date`, y no uno nombrado en un comentario o entre comillas",
+      miraElReloj("select now() - interval '1 hour'") && miraElReloj("select current_date") && !miraElReloj("-- now()\nselect 'now()', v_nowhere"),
+    );
     const ociosas = [...FUERA_A_PROPOSITO.keys()].filter((t) => !leidas.has(t));
     esperar("cobertura: lo que se deja fuera a propósito todavía se lee (si no, sobra en la lista)", ociosas.length === 0, `ya no se leen: ${ociosas.join(", ")}`);
   }
@@ -669,23 +764,34 @@ console.log("7. Cobertura");
 console.log("8. Control: lo que se rompe a propósito sale en rojo");
 esperarValor(
   "MUTANTE sin la Vitrina en la estable: quitar a Emma cambia lo que se ve pero NO la estable (la prueba lo ve)",
-  correr(`${preparar(`${ANTES}${MUTANTES.vitrina()}`)}${poner("neg_m", "lim", "lim_piso", 0)}${FOTO}select retail.vitrina_mostrar(array[:'emma']::uuid[], false) as _v \\gset\n${CAMBIO("catalogo")}`),
+  correr(`${preparar(MUTANTES.vitrina())}${poner("neg_m", "lim", "lim_piso", 0)}${FOTO}select retail.vitrina_mostrar(array[:'emma']::uuid[], false) as _v \\gset\n${CAMBIO("catalogo")}`),
   "f|f|t",
 );
 esperarValor(
   "MUTANTE que vuelve a contar todos los movimientos en la estable: la venta de 9 a 8 SÍ la mueve (rearmaría el catálogo con cada venta: la prueba lo ve)",
-  correr(`${preparar(`${ANTES}${MUTANTES.movimientos()}`)}${poner("neg_m", "lim", "lim_piso", 9)}${FOTO}${VENDER_EN_LIMA("neg_m")}${CAMBIO("catalogo_lim")}`),
+  correr(`${preparar(MUTANTES.movimientos())}${poner("neg_m", "lim", "lim_piso", 9)}${FOTO}${VENDER_EN_LIMA("neg_m")}${CAMBIO("catalogo_lim")}`),
   "t|f|f",
 );
 esperarValor(
+  "MUTANTE que no mira lo subido tarde: la prenda pasa a «nuevo» y la estable NO cambia (la prueba lo ve)",
+  correr(`${preparar(MUTANTES.tarde())}${PRENDA_NUEVA}${FOTO}${LLEGA_TARDE}
+    select concat_ws('|', retail.tienda_huella_estable() <> :'e0', ${NUEVO_DE_LA_NUEVA});\n${FIN}`),
+  "f|3",
+);
+esperarValor(
+  "MUTANTE que ofrece también lo que está en S/ 0: ya no son las tallas de la regla del precio (la prueba lo ve)",
+  correr(`${preparar(MUTANTES.precio())}${NEGRO_EN_CERO}select ${DIFERENCIAS(LAS_DOS, ":'tru'")};\n${FIN}`),
+  "3",
+);
+esperarValor(
   "MUTANTE con el tope en 2: la venta de 4 a 3 cambia lo que se ve pero NO la del stock, y sus filas ya no son las de la regla (la prueba lo ve)",
-  correr(`${preparar(`${ANTES}${MUTANTES.tope()}`)}${poner("neg_m", "lim", "lim_piso", 4)}${FOTO}${VENDER_EN_LIMA("neg_m")}
+  correr(`${preparar(MUTANTES.tope())}${poner("neg_m", "lim", "lim_piso", 4)}${FOTO}${VENDER_EN_LIMA("neg_m")}
     select concat_ws('|', retail.tienda_huella_stock() <> :'s0', ${SE_VE.ficha_lim} <> :'ficha_lim_0', pg_temp.filas_de_mas_o_de_menos() > 0);\n${FIN}`),
   "f|t|t",
 );
 esperarValor(
   "MUTANTE que no resta lo apartado: un apartado cambia la ficha pero NO la del stock (la prueba lo ve)",
-  correr(`${preparar(`${ANTES}${MUTANTES.apartado()}`)}${FOTO}${poner("neg_m", "lim", "lim_piso", 2, 1)}${CAMBIO("ficha_lim")}`),
+  correr(`${preparar(MUTANTES.apartado())}${FOTO}${poner("neg_m", "lim", "lim_piso", 2, 1)}${CAMBIO("ficha_lim")}`),
   "f|f|t",
 );
 
@@ -693,10 +799,50 @@ esperarValor(
 console.log("9. La migración se puede pegar dos veces");
 esperarValor(
   "pegada dos veces seguidas, las huellas responden y lo rearmado sigue siendo lo de la base",
-  correr(`${preparar(`${ANTES}${TEXTO_MIGRACION}\n${TEXTO_MIGRACION}`)}${CON_PROBADOR}${STOCK_VARIADO}
+  correr(`${preparar(`${TEXTO_MIGRACION}\n${TEXTO_MIGRACION}`)}${CON_PROBADOR}${STOCK_VARIADO}
     select concat_ws('|', length(retail.tienda_huella_estable()), length(retail.tienda_huella_stock()), ${IGUALES_EN_TODAS});\n${FIN}`),
   "32|32|t",
 );
+
+// ---------------------------------------------------------------- 10. La conexión sin la consulta de tipos
+console.log("10. La conexión sin la consulta de tipos (fetch_types: false)");
+{
+  // Las funciones que la tienda nombra en su código (sin las pruebas): `retail.tienda_x(`.
+  const archivos = (dir) =>
+    readdirSync(dir).flatMap((nombre) => {
+      const ruta = join(dir, nombre);
+      if (statSync(ruta).isDirectory()) return nombre === "node_modules" ? [] : archivos(ruta);
+      return /\.(ts|tsx)$/.test(nombre) && !/\.test\.tsx?$/.test(nombre) ? [ruta] : [];
+    });
+  const nombres = new Set(
+    ["app", "components", "lib"].flatMap((c) => archivos(join("apps/tienda", c))).flatMap((ruta) => [...readFileSync(ruta, "utf8").matchAll(/\bretail\.(tienda_[a-z0-9_]+)\s*\(/g)].map((m) => m[1])),
+  );
+  const lista = [...nombres].map((n) => `'${n}'`).join(", ");
+  const r = correr(`begin;\n${APLICAR}\nselect json_build_object(
+      'encontradas', (select count(distinct p.proname) from pg_proc p where p.pronamespace = 'retail'::regnamespace and p.proname in (${lista})),
+      'devuelven_arreglo_o_filas', (select coalesce(json_agg(p.proname order by p.proname), '[]'::json) from pg_proc p join pg_type t on t.oid = p.prorettype
+                                     where p.pronamespace = 'retail'::regnamespace and p.proname in (${lista}) and (p.proretset or t.typcategory in ('A', 'C'))),
+      'reciben_arreglo', (select coalesce(json_agg(distinct p.proname order by p.proname), '[]'::json) from pg_proc p
+                           where p.pronamespace = 'retail'::regnamespace and p.proname in (${lista})
+                             and exists (select 1 from unnest(p.proargtypes::oid[]) a join pg_type t on t.oid = a where t.typcategory = 'A')));\n${FIN}`);
+  if (!r.ok) {
+    esperar("leer en la base las funciones que la tienda llama", false, r.mensaje);
+  } else {
+    const d = JSON.parse(r.salida.split("\n").at(-1));
+    // «Casi todas»: una base a la que le falta una migración posterior de la tienda (la prueba solo mete la suya) no tiene las últimas.
+    esperar(`el código de la tienda nombra ${nombres.size} funciones retail.tienda_* y la base tiene ${d.encontradas} (si no encuentra casi todas, no prueba nada)`, nombres.size > 60 && d.encontradas >= nombres.size * 0.9);
+    esperar(
+      "ninguna devuelve un arreglo, un tipo compuesto ni filas: todas responden jsonb, texto, número, sí/no o nada, que el driver lee sin la consulta de tipos",
+      d.devuelven_arreglo_o_filas.length === 0,
+      `devuelven algo que el driver ya no sabe leer: ${d.devuelven_arreglo_o_filas.join(", ")}`,
+    );
+    esperar(
+      "solo las dos de los avisos reciben un arreglo (la tienda se lo manda como texto JSON: lib/candados.test.ts)",
+      JSON.stringify(d.reciben_arreglo) === JSON.stringify(["tienda_avisos_borrar", "tienda_avisos_quitar_de_bandeja"]),
+      `reciben un arreglo: ${d.reciben_arreglo.join(", ")}. Una nueva tiene que mandarse como texto JSON y sumarse aquí y en lib/candados.test.ts.`,
+    );
+  }
+}
 
 console.log(
   `\n${total - fallos}/${total} pasaron${ROMPER ? ` (con el mutante «${ROMPER}» metido en cada transacción: tiene que haber rojos)` : YA_ESTA ? "" : " (con la migración metida en cada transacción: la base no la tiene)"}.`,

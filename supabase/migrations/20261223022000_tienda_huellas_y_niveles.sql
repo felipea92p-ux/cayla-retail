@@ -14,17 +14,19 @@
 -- fotos y sus precios. Lo sensato: el catálogo impreso se queda como está mientras nadie cambie una prenda o un precio, y al lado va una
 -- hojita chica con «cuánto queda de cada cosa en cada tienda», que es la única que se reescribe cuando se vende.
 --
--- QUÉ HACE. Cuatro funciones nuevas. Ninguna de las que ya existen se toca.
+-- QUÉ HACE. Cinco funciones nuevas. Ninguna de las que ya existen se toca.
 --   1. `retail.tienda_huella_estable()`: la huella de todo lo que la tienda muestra y NO es un nivel de stock. Es la de hoy sin la cuenta
 --      de movimientos. En su lugar lleva las dos únicas cosas, además de los niveles, que la tienda saca de los movimientos:
 --        a. si una prenda publicada con orden del Taller ya llegó a una tienda o sigue en el Taller (la esconde `fn_productos_por_etapa`);
---        b. qué prendas llegaron POR PRIMERA VEZ a una tienda desde ayer («Lo nuevo» cuenta los días desde esa primera llegada).
+--        b. de qué prendas se anotó desde ayer su PRIMERA llegada a una tienda («Lo nuevo» cuenta los días desde ella), también la que se
+--           contó sin conexión y se subió días después.
 --      Y suma lo que leen los looks y la ficha, que hasta hoy no iban por huella (`vitrina_looks`, `vitrina_look_piezas` y sus funciones).
 --   2. `retail.tienda_huella_stock()`: la huella de los niveles. Un hash de lo libre de cada talla activa de cada prenda publicada en cada
 --      tienda de la web, con tope en 4 (la tienda nunca muestra una cifra mayor que 3: de 4 para arriba es «hay»). Cambia cuando una
 --      talla pasa de 3 a 2, de 1 a 0 o de 0 a 1 en una tienda de la web; NO cambia si pasa de 9 a 8, si la venta fue de una prenda sin
 --      publicar, si el movimiento fue en el Taller o si solo se movió del almacén al piso.
 --   3. `retail.fn_tienda_libres_web()` (regla interna): las filas que esa huella mira.
+--      `retail.fn_tienda_ofrecidas(productos[], sede)` (regla interna): qué tallas se ofrecen, sin resolver campañas.
 --   4. `retail.tienda_niveles(sede)`: la hojita. El nivel de cada prenda publicada y de cada uno de sus colores, en cada tienda de la web y
 --      en todas, con las mismas reglas del catálogo y del probador (`fn_tienda_disponible`, `fn_tienda_nivel`, las tallas que se ofrecen).
 --      Con ella la tienda pone al día el stock de la copia guardada del catálogo y del probador sin volver a armarlos.
@@ -33,14 +35,14 @@
 --   · El catálogo y el probador se guardan bajo la huella ESTABLE: una venta no los rearma. Su stock sale de `tienda_niveles`, guardada
 --     bajo las dos huellas: se vuelve a pedir cuando cambia un nivel (la hojita, no el catálogo).
 --   · Los filtros, los looks, cada look y cada ficha se guardan bajo las dos huellas (dependen del stock por dentro).
---   Lo que se ve es lo mismo de hoy, igual de fresco: un precio, una prenda nueva, una campaña o un nivel se ven en medio minuto.
+--   Lo que se ve es lo mismo de hoy y a más tardar igual de tarde: un precio, una prenda nueva, una campaña o un nivel, en medio minuto.
 --
--- MEDIDO (2026-12-22, copia con el volumen de ADR-0194 y la tienda de prueba de scripts/rendimiento/tienda-web-sobre-volumen.sql: 755
+-- MEDIDO (2026-12-23, copia con el volumen de ADR-0194 y la tienda de prueba de scripts/rendimiento/tienda-web-sobre-volumen.sql: 755
 -- prendas publicadas, catálogo de 830 KB, 144 mil filas de stock). Un día de boutique simulado, de 105 transacciones (63 ventas, 8
 -- devoluciones, 4 apartados, 2 traslados, 1 recepción, 6 ediciones del catálogo…): la huella de antes cambia 105 veces; la estable, 7; la
--- del stock, 81. `tienda_catalogo`: 1.966 ms y 54.765 bloques; `tienda_niveles`: 190 ms y 10.582 bloques. La pregunta de las dos huellas
--- cuesta más que la de antes (86 ms y 13.733 bloques contra 11 ms y 3.768) porque la del stock recorre el stock de las tiendas de la web:
--- crece con esas filas (producción tiene 14 veces menos). El detalle y lo que se gana por día, en ADR-0760.
+-- del stock, 81. `tienda_catalogo` lee 54.876 bloques; `tienda_niveles`, 10.608, en una décima parte del tiempo. La pregunta de las dos
+-- huellas cuesta más que la de antes (76 ms y 11.307 bloques contra 10 ms y 3.797) porque la del stock recorre el stock de las tiendas de
+-- la web: crece con esas filas (producción tiene 14 veces menos). El detalle y lo que se gana por día, en ADR-0760.
 --
 -- DECIDÍ: (b) partir lo estable de los niveles, con dos huellas, y no (a) una sola huella con el hash de los niveles adentro. Con (a), en
 --   una boutique casi toda venta cambia un nivel (se va la última M de una tienda) y el catálogo entero se seguiría rearmando con casi
@@ -65,43 +67,100 @@
 --   quitar el tope de 10 minutos). (e) Cambiar `tienda_catalogo_version()`: la usa la tienda que hoy está publicada; se queda como está.
 --
 -- SE ROMPE SI: una lectura de la tienda empieza a mostrar algo que sale de `stock` o de `movimientos` y no es un nivel (la huella estable no
---   lo vería hasta el cambio de día); o si cambia la cuenta de «libre» de `fn_existencias_base` y no la de `fn_tienda_libres_web`. Lo vigila
---   `node scripts/pruebas/tienda_huellas.mjs`: recorre las funciones que arman las lecturas y falla si una lee `stock` o `movimientos` y no
---   está en su lista de «cómo la cubre la huella», o si lee una tabla que la huella no mira; compara las filas de la huella con las de la
---   regla; y exige que cada cambio que se ve mueva la huella que toca, y que una venta que no cambia ningún nivel no mueva ninguna.
+--   lo vería hasta el cambio de día); si cambia la cuenta de «libre» de `fn_existencias_base` y no la de `fn_tienda_libres_web`; o si cambia
+--   qué talla se ofrece (`fn_tienda_precio_talla`) y no `fn_tienda_ofrecidas`. Lo vigila `node scripts/pruebas/tienda_huellas.mjs`:
+--   recorre las funciones que arman las lecturas y falla si una lee `stock` o `movimientos` y no está en su lista de «cómo la cubre la
+--   huella», si lee una tabla que la huella no mira o si mira el reloj (lo que cambia con la hora y no con el día no movería la huella);
+--   compara las filas de la huella y las tallas ofrecidas con las de sus reglas; y exige que cada cambio que se ve mueva la huella que
+--   toca, y que una venta que no cambia ningún nivel no mueva ninguna.
 --
 -- QUÉ NO CAMBIA. `tienda_catalogo`, `tienda_probador`, `tienda_filtros`, `tienda_looks`, `tienda_look`, `tienda_ficha` y
 -- `tienda_catalogo_version` no se tocan. La tienda que hoy está en producción sigue igual con esta migración pegada.
 --
--- CÓMO SE PEGA (en producción, solo con el OK de Felipe). UNA sola parte, re-ejecutable: cuatro `create or replace function`, sus `comment`,
--- `revoke` y `grant`. Sin `alter` ni políticas. Va DESPUÉS de 20261223021000 (usa `fn_tienda_ofrecidas`) y ANTES de publicar la tienda:
--- la tienda nueva, sin estas funciones, arma cada lectura cada medio minuto como antes de las huellas.
--- VERIFICACIÓN: `select length(retail.tienda_huella_estable()), length(retail.tienda_huella_stock()), jsonb_object_length(retail.tienda_niveles(null) -> 'prendas');`
---   devuelve 32, 32 y un número cercano al de prendas publicadas con stock.
--- CAMINO DE VUELTA: `drop function retail.tienda_niveles(uuid), retail.tienda_huella_stock(), retail.tienda_huella_estable(), retail.fn_tienda_libres_web();`
---   (la tienda nueva vuelve sola a armar cada medio minuto).
+-- CÓMO SE PEGA (en producción, solo con el OK de Felipe). UNA sola parte, re-ejecutable: cinco `create or replace function`, sus `comment`,
+-- `revoke` y `grant`. Sin `alter` ni políticas. Va ANTES de publicar la tienda: la tienda nueva, sin estas funciones, muestra lo mismo pero
+-- arma cada lectura cada medio minuto, como antes de las huellas.
+-- VERIFICACIÓN: `select length(retail.tienda_huella_estable()), length(retail.tienda_huella_stock()),
+--   (select count(*) from jsonb_object_keys(retail.tienda_niveles(null) -> 'prendas'));` devuelve 32, 32 y las prendas publicadas con algo libre.
+-- CAMINO DE VUELTA: `drop function retail.tienda_niveles(uuid), retail.tienda_huella_stock(), retail.tienda_huella_estable(),
+--   retail.fn_tienda_libres_web(), retail.fn_tienda_ofrecidas(uuid[], uuid);` (la tienda nueva vuelve sola a armar cada medio minuto).
 -- ============================================================================
 set lock_timeout = '3s';
 
 do $$
 begin
-  if to_regprocedure('retail.fn_tienda_ofrecidas(uuid[], uuid)') is null then
-    raise exception 'Falta retail.fn_tienda_ofrecidas: pega antes 20261223021000_tienda_hay_probador.sql.';
-  end if;
   if to_regprocedure('retail.tienda_catalogo_version()') is null
+     or to_regprocedure('retail.fn_tienda_sedes_web()') is null
+     or to_regprocedure('retail.fn_tienda_sede_elegida(uuid, uuid[])') is null
+     or to_regprocedure('retail.fn_precios_en_sedes(uuid[], uuid[])') is null
      or to_regprocedure('retail.fn_catalogo_version()') is null
      or to_regprocedure('retail.fn_tienda_disponible(uuid[], uuid[])') is null
      or to_regprocedure('retail.fn_tienda_nivel(integer, integer)') is null
      or to_regprocedure('retail.fn_es_llegada(text, text, uuid, uuid, uuid)') is null
      or to_regclass('retail.vitrina_looks') is null
-     or to_regclass('retail.campana_regla_variantes') is null then
-    raise exception 'Faltan piezas de la tienda (la huella de 20261113202000 y las que la siguieron, los looks…): pega antes las migraciones de la tienda de main.';
+     or to_regclass('retail.campana_regla_variantes') is null
+     or not exists (select 1 from information_schema.columns c where c.table_schema = 'retail' and c.table_name = 'lotes' and c.column_name = 'subida_en') then
+    raise exception 'Faltan piezas de la tienda (la huella de 20261113202000 y las que la siguieron, los looks, lotes.subida_en…): pega antes las migraciones de main.';
   end if;
 end
 $$;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 1. Lo que la huella de los niveles mira: lo libre de cada talla, como la tienda lo muestra
+-- 1. Las tallas que la tienda ofrece, sin resolver campañas
+-- ---------------------------------------------------------------------------------------------------------------
+-- Es la primera mitad de `fn_tienda_precio_talla` (el precio de lista por tienda) sin la segunda, que resuelve las campañas: qué talla se
+-- ofrece no depende de la campaña, y resolverlas es lo caro (en la copia con volumen, 1,8 s de 2,8 s). `tienda_niveles` la necesita para
+-- sumar solo lo que se ofrece, como hacen el catálogo y el probador.
+create or replace function retail.fn_tienda_ofrecidas(p_producto_ids uuid[], p_sede uuid)
+returns table (variante_id uuid, producto_id uuid, color_codigo text)
+language sql
+stable
+set search_path = retail, public
+as $$
+  with tallas as materialized (
+    select v.id, v.producto_id, v.color_codigo, v.precio
+      from retail.variantes v
+     where v.producto_id = any (coalesce(p_producto_ids, '{}'::uuid[]))
+       and v.activo
+  ),
+  -- Lo barato primero: una talla con precio en su ficha se ofrece en TODA tienda, sin preguntar más. El precio propio de una tienda (de la
+  -- prenda o de la combinación) siempre es mayor que cero (`precios_sede_prenda_precio_positivo`, `precios_sede_variante_precio_con_tope`),
+  -- y el obsequio en S/ 0 solo alcanza a la talla que ya está en S/ 0. Es el mismo atajo de `fn_vitrina_por_que_no`.
+  con_precio as (
+    select t.id, t.producto_id, t.color_codigo from tallas t where t.precio > 0
+  ),
+  -- Las tallas en S/ 0 en su ficha sí se le preguntan a la regla: la misma cuenta del precio de lista que `fn_tienda_precio_talla` (sus
+  -- CTE `web`, `precio_de`, `precio_en_tiendas` y `base`) y su misma condición de «se ofrece». Las tiendas cuyo precio cuenta son la
+  -- elegida o, con «Todas», todas las de la web (el mayor entre ellas); sin tiendas en la web, el precio de la grilla.
+  en_cero as materialized (
+    select t.id, t.producto_id, t.color_codigo, t.precio from tallas t where not t.precio > 0
+  ),
+  precio_de as materialized (
+    select case when retail.fn_tienda_sede_elegida(p_sede, w.sedes) is not null then array[p_sede] else w.sedes end as sedes
+      from (select retail.fn_tienda_sedes_web() as sedes where exists (select 1 from en_cero)) w
+  ),
+  precio_en_tiendas as materialized (
+    select x.variante_id, max(x.precio) as precio
+      from precio_de d
+      cross join lateral retail.fn_precios_en_sedes(array(select c.id from en_cero c), d.sedes) as x
+     group by x.variante_id
+  )
+  select c.id, c.producto_id, c.color_codigo from con_precio c
+  union all
+  select c.id, c.producto_id, c.color_codigo
+    from en_cero c
+    cross join precio_de d
+    left join precio_en_tiendas pt on pt.variante_id = c.id
+   where coalesce(case when coalesce(cardinality(d.sedes), 0) = 0 then c.precio else pt.precio end, 0) > 0
+$$;
+
+comment on function retail.fn_tienda_ofrecidas(uuid[], uuid) is
+  'Tienda online (ADR-0760, 20261223022000): las tallas que la tienda ofrece de esas prendas en esa tienda (activas y con precio de lista > 0; con «Todas», en alguna tienda de la web), sin resolver campañas. Es la primera mitad de fn_tienda_precio_talla: da las mismas tallas que fn_tienda_precios. Regla interna: solo la llaman funciones security definer.';
+
+revoke all on function retail.fn_tienda_ofrecidas(uuid[], uuid) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2. Lo que la huella de los niveles mira: lo libre de cada talla, como la tienda lo muestra
 -- ---------------------------------------------------------------------------------------------------------------
 create or replace function retail.fn_tienda_libres_web()
 returns table (variante_id uuid, ubicacion_id uuid, libre integer)
@@ -134,7 +193,7 @@ comment on function retail.fn_tienda_libres_web() is
 revoke all on function retail.fn_tienda_libres_web() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 2. La huella de los niveles
+-- 3. La huella de los niveles
 -- ---------------------------------------------------------------------------------------------------------------
 create or replace function retail.tienda_huella_stock()
 returns text
@@ -157,7 +216,7 @@ revoke all on function retail.tienda_huella_stock() from public, anon, authentic
 grant execute on function retail.tienda_huella_stock() to tienda_web;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 3. La huella de lo estable: todo lo que la tienda muestra y no es un nivel de stock
+-- 4. La huella de lo estable: todo lo que la tienda muestra y no es un nivel de stock
 -- ---------------------------------------------------------------------------------------------------------------
 create or replace function retail.tienda_huella_estable()
 returns text
@@ -198,25 +257,32 @@ as $$
                                     join retail.movimientos m on m.variante_id = v.id
                                     join retail.ubicaciones u on u.id in (m.ubicacion_id, m.ubicacion_destino_id) and u.tipo = 'tienda'
                                    where v.producto_id = c.producto_id) as llego_a_tienda) t) e)::text,
-    --    b. Las prendas cuya PRIMERA llegada a una tienda fue desde ayer (Lima). «Lo nuevo» cuenta los días desde la primera llegada de
-    --       la prenda (`fn_tienda_lo_nuevo`, con su misma condición de llegada y de tienda). Un movimiento nuevo lleva el now() de su
-    --       transacción, así que una primera llegada siempre cae en «desde ayer»; la que llega y ya había llegado antes no cambia nada
-    --       (por eso una recepción o un traslado de algo que ya estaba en la web no mueve la huella).
-    (select coalesce(sum(hash_record_extended(row(q.producto_id, q.dia), 0)), 0)
-       from (select v.producto_id, min((m.created_at at time zone 'America/Lima')::date) as dia
-               from retail.movimientos m
-               join retail.ubicaciones u on u.id = m.ubicacion_id and u.tipo = 'tienda'
-               join retail.variantes v on v.id = m.variante_id
-              where m.created_at >= ((retail.fn_hoy_lima() - 1)::timestamp at time zone 'America/Lima')
-                and retail.fn_es_llegada(m.tipo, m.motivo, m.lote_id, m.produccion_id, m.transferencia_recepcion_id)
-              group by v.producto_id
-             having not exists (select 1
-                                  from retail.variantes v2
-                                  join retail.movimientos m2 on m2.variante_id = v2.id
-                                  join retail.ubicaciones u2 on u2.id = m2.ubicacion_id and u2.tipo = 'tienda'
-                                 where v2.producto_id = v.producto_id
-                                   and m2.created_at < ((retail.fn_hoy_lima() - 1)::timestamp at time zone 'America/Lima')
-                                   and retail.fn_es_llegada(m2.tipo, m2.motivo, m2.lote_id, m2.produccion_id, m2.transferencia_recepcion_id))) q)::text,
+    --    b. Las prendas cuya PRIMERA llegada a una tienda se ANOTÓ desde ayer (Lima). «Lo nuevo» cuenta los días desde la primera llegada
+    --       de la prenda (`fn_tienda_lo_nuevo`, con su misma condición de llegada y de tienda). Se anotó, y no «fue»: lo que se contó sin
+    --       conexión entra con la hora en que se contó, hasta 7 días atrás (ADR-0725), y su lote dice cuándo se subió (`subida_en`). La
+    --       que llega y ya había llegado antes no cambia nada: por eso una recepción o un traslado de algo que ya estaba en la web no
+    --       mueve la huella.
+    (select coalesce(sum(hash_record_extended(row(q.producto_id, (q.primera at time zone 'America/Lima')::date), 0)), 0)
+       from (select v.producto_id, min(a.created_at) as primera
+               from (select m.variante_id, m.ubicacion_id, m.created_at, m.tipo, m.motivo, m.lote_id, m.produccion_id, m.transferencia_recepcion_id
+                       from retail.movimientos m
+                      where m.created_at >= ((retail.fn_hoy_lima() - 1)::timestamp at time zone 'America/Lima')
+                     union all
+                     select m.variante_id, m.ubicacion_id, m.created_at, m.tipo, m.motivo, m.lote_id, m.produccion_id, m.transferencia_recepcion_id
+                       from retail.lotes l
+                       join retail.movimientos m on m.lote_id = l.id
+                      where l.subida_en >= ((retail.fn_hoy_lima() - 1)::timestamp at time zone 'America/Lima')
+                        and m.created_at < ((retail.fn_hoy_lima() - 1)::timestamp at time zone 'America/Lima')) a
+               join retail.ubicaciones u on u.id = a.ubicacion_id and u.tipo = 'tienda'
+               join retail.variantes v on v.id = a.variante_id
+              where retail.fn_es_llegada(a.tipo, a.motivo, a.lote_id, a.produccion_id, a.transferencia_recepcion_id)
+              group by v.producto_id) q
+      where not exists (select 1
+                          from retail.variantes v2
+                          join retail.movimientos m2 on m2.variante_id = v2.id and m2.created_at < q.primera
+                          join retail.ubicaciones u2 on u2.id = m2.ubicacion_id and u2.tipo = 'tienda'
+                         where v2.producto_id = q.producto_id
+                           and retail.fn_es_llegada(m2.tipo, m2.motivo, m2.lote_id, m2.produccion_id, m2.transferencia_recepcion_id)))::text,
     -- 4. Las tablas chicas que la tienda lee y el contador no cubre: suma de un hash de 64 bits por fila (exacta en numeric).
     (select coalesce(sum(hash_record_extended(t, 0)), 0) from retail.vitrina_productos t)::text,
     (select coalesce(sum(hash_record_extended(t, 0)), 0) from retail.vitrina_largos_tipicos t)::text,
@@ -250,7 +316,7 @@ as $$
       where p.pronamespace = 'retail'::regnamespace
         and p.proname = any (array[
           'tienda_catalogo', 'tienda_filtros', 'tienda_probador', 'tienda_looks', 'tienda_look', 'tienda_ficha', 'tienda_sedes',
-          'tienda_hay_probador', 'tienda_niveles', 'tienda_huella_estable', 'tienda_huella_stock',
+          'tienda_niveles', 'tienda_huella_estable', 'tienda_huella_stock',
           'fn_tienda_sedes_web', 'fn_tienda_umbral', 'fn_tienda_sede_elegida', 'fn_tienda_nivel', 'fn_tienda_disponible',
           'fn_tienda_precios', 'fn_tienda_precio_talla', 'fn_tienda_lo_nuevo', 'fn_tienda_mas_vendidos', 'fn_tienda_insignias_de',
           'fn_tienda_insignias', 'fn_tienda_empresa_se_ve', 'fn_tienda_looks_json', 'fn_vitrina_look_se_ve', 'fn_actividad_peso_talla',
@@ -273,7 +339,7 @@ revoke all on function retail.tienda_huella_estable() from public, anon, authent
 grant execute on function retail.tienda_huella_estable() to tienda_web;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 4. La hojita: los niveles de cada prenda y de cada color, para poner al día el catálogo y el probador guardados
+-- 5. La hojita: los niveles de cada prenda y de cada color, para poner al día el catálogo y el probador guardados
 -- ---------------------------------------------------------------------------------------------------------------
 create or replace function retail.tienda_niveles(p_sede uuid default null)
 returns jsonb

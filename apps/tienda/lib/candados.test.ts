@@ -79,10 +79,11 @@ describe("candados de la tienda", () => {
     expect(avisos.match(/array\(select jsonb_array_elements_text\(\$\{JSON\.stringify\(lista\)\}::text::jsonb\)\)/g)).toHaveLength(2);
   });
 
-  // ADR-0760: la cabecera de toda página pedía el probador entero (520 KB) para saber un sí o un no.
-  it("la cabecera no baja el probador entero: nadie pide `tienda_probador` con «Todas» fijo; pide `tienda_hay_probador`", () => {
-    expect(FUENTES.filter(({ texto }) => /tienda_probador\(\$\{null\}/.test(texto)).map((f) => f.ruta)).toEqual([]);
-    expect(FUENTES.find((f) => f.ruta === "lib/probador-servidor.ts")?.texto).toContain("select retail.tienda_hay_probador() as listas");
+  // ADR-0760: la cabecera de toda página pedía el probador entero (520 KB, 187 veces al día) para un enlace que ya no dibuja (ADR-0455).
+  it("los marcos (la cabecera de toda página) no leen el probador: es de la página que lo muestra", () => {
+    const marcos = FUENTES.filter((f) => /^components\/(.*\/)?(Marco|Cabecera)[^/]*\.tsx$/.test(f.ruta));
+    expect(marcos.map((f) => f.ruta)).toContain("components/MarcoCatalogo.tsx");
+    expect(marcos.filter(({ texto }) => /probador-servidor|tienda_probador/.test(texto)).map((f) => f.ruta)).toEqual([]);
   });
 
   it("ningún componente del navegador importa la conexión a la base", () => {

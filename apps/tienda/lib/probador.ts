@@ -267,41 +267,6 @@ export function armarProbador(
   });
 }
 
-/**
- * Lo que la cabecera necesita del probador (ADR-0760): de cada prenda que el probador trae (con al menos un recorte listo), los códigos
- * de los colores que ofrece. Es todo lo que decide si una prenda del catálogo entra (`armarProbador`): el precio, el stock y los recortes
- * de cada color no cambian el sí o el no.
- */
-export type ListasParaProbar = ReadonlyMap<string, ReadonlySet<string>>;
-
-/**
- * Lo que devuelve `retail.tienda_hay_probador()`: `{prendas: {"<id>": ["<color>", …]}}`. Una prenda o un color con un dato raro se
- * descarta solo; si la respuesta entera no tiene la forma esperada, `null` (la cabecera no muestra la entrada: principio 9).
- */
-export function interpretarListasParaProbar(dato: unknown): ListasParaProbar | null {
-  const r = z.object({ prendas: z.record(z.string(), z.unknown()) }).safeParse(dato);
-  if (!r.success) return null;
-  const listas = new Map<string, ReadonlySet<string>>();
-  for (const [prendaId, crudos] of Object.entries(r.data.prendas)) {
-    if (!z.string().uuid().safeParse(prendaId).success || !Array.isArray(crudos)) continue;
-    const colores = new Set(crudos.filter((c): c is string => typeof c === "string" && c.length > 0));
-    if (colores.size > 0) listas.set(prendaId, colores);
-  }
-  return listas;
-}
-
-/**
- * ¿El probador tiene algo que probar entre estas prendas (las que se ven en la tienda elegida)? Lo pregunta la cabecera para mostrar
- * «Arma el tuyo» (ADR-0434, actividad 10; Felipe 2026-10-17): mientras no haya recortes listos, la entrada no sale y nadie llega a un
- * probador vacío. Es la misma regla que lo arma (`armarProbador`: la prenda está en el probador, cae en una zona y tiene al menos un
- * color del catálogo que el probador también trae), así que la entrada y el probador nunca dicen cosas distintas; lo cuida su prueba.
- */
-export const hayParaProbar = (catalogo: readonly Prenda[], listas: ListasParaProbar): boolean =>
-  catalogo.some((p) => {
-    const colores = listas.get(p.id);
-    return colores !== undefined && zonaDe(p.categoria) !== null && p.colores.some((c) => colores.has(c.codigo));
-  });
-
 /* =============================================== 4. El look =============================================== */
 
 /** Una prenda puesta, en un color. */

@@ -16,7 +16,7 @@ import postgres from "postgres";
 // LO QUE SE PIERDE, a propósito: el driver ya no sabe mandar un arreglo de JavaScript como parámetro (lo escribiría `a,b` y Postgres lo
 // rechaza) ni leer una columna de arreglo (llegaría como el texto `{a,b}`). Una lista se manda como texto JSON y la base la convierte
 // (las claves de los avisos, en lib/avisos-tienda-servidor.ts). Lo vigilan lib/candados.test.ts (ninguna consulta manda `::tipo[]`) y
-// scripts/pruebas/tienda_hay_probador.mjs (ninguna función que la tienda llama devuelve un arreglo).
+// scripts/pruebas/tienda_huellas.mjs (ninguna función que la tienda llama devuelve un arreglo).
 let conexion: postgres.Sql | null = null;
 
 export function base() {

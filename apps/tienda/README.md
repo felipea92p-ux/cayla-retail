@@ -105,8 +105,8 @@ seguridad «Email address changed» encendido con `correo-cambiado.html`, y `htt
 ## Rápida para cualquiera (2026-10-16, ADR-0408 act. h)
 
 - **Lo que es igual para todos se comparte entre visitas** con `lecturaCompartida` (`lib/compartido-servidor.ts`): la campaña y las
-  tiendas 60 s; los plazos y los beneficios del Club 300 s; «¿hay probador?» de la cabecera, 10 min. Lo de una persona (su cuenta, sus
-  favoritos, su bolsa, sus pedidos) nunca: se lee en cada visita. Una lectura nueva de la base decide primero de cuál de los dos es.
+  tiendas 60 s; los plazos y los beneficios del Club 300 s. Lo de una persona (su cuenta, sus favoritos, su bolsa, sus pedidos) nunca: se
+  lee en cada visita. Una lectura nueva de la base decide primero de cuál de los dos es.
 - **El catálogo, el probador, los filtros, los looks y la ficha se rearman solo si algo cambió** (`lecturaPorHuella` y
   `lecturaConNiveles`; cambiar-de-modulo#11, 2026-11-13, y ADR-0760, 2026-12-22). Cada 30 s la tienda pregunta DOS huellas en un viaje
   (migración `20261223022000`): `retail.tienda_huella_estable()`, todo lo que no es stock, y `retail.tienda_huella_stock()`, los niveles
@@ -114,6 +114,8 @@ seguridad «Email address changed» encendido con `correo-cambiado.html`, y `htt
   - El catálogo y el probador se guardan con la estable: **una venta no los rearma**. Su stock lo pone `lib/niveles.ts` desde
     `retail.tienda_niveles(sede)`, una lectura chica que se vuelve a pedir cuando cambia un nivel.
   - Los niveles, los filtros, los looks y la ficha se guardan con las dos.
+  - Ninguna lectura usa huellas de más de 30 s, haya gente o no: si su copia venció, la visita espera la pregunta. Si la base no contesta,
+    se sigue viendo lo último que dijo; si contesta que no las da, cada lectura se le pide directo (`lib/compartido-frescura.test.ts`).
   - Ya no hay tope de 10 minutos: «Más vendidos», lo único que la huella no sigue a propósito, se rehace con el día de Lima.
   - **Si una de esas funciones empieza a leer una tabla nueva, súmala a la huella estable;** si lo nuevo sale de `stock` o de
     `movimientos`, decide cómo lo cubre. `node scripts/pruebas/tienda_huellas.mjs` recorre lo que leen y falla si algo queda fuera.
