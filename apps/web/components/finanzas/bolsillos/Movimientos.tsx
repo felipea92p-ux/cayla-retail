@@ -51,7 +51,8 @@ function Renglon({ m }: { m: MovimientoFeed }) {
   );
 }
 
-const NOTA = "Lo que pasa de una caja al banco y lo que le pagas a CLAURE no es gasto: la plata solo cambia de lugar, o vuelve a su dueña.";
+const NOTA =
+  "Lo que pasa de una caja al banco y lo que le pagas a CLAURE no es gasto: la plata solo cambia de lugar, o vuelve a su dueña. Lo de las compradoras sale aquí recién cuando compran; arriba va aparte.";
 
 export async function Movimientos({ periodo, hoy, hrefFlujo }: { periodo: Periodo; hoy: string; hrefFlujo: string | null }) {
   const dias = diasDelFeed(periodo);

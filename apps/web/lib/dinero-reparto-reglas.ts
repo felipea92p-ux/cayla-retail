@@ -22,6 +22,7 @@ const TONOS_ETAPA: Record<EtapaDinero, readonly string[]> = {
   camino: ["pizarra", "reparto-pizarra-claro"],
   deposito: ["rojo-profundo", "reparto-terracota", "reparto-arcilla"],
   caja: ["taupe", "reparto-ocre"],
+  compras: ["taupe-profundo"],
 };
 
 /** El color firme de una etapa: el de su celda en la franja y el de la insignia de sus cuentas en «Mis cuentas». */
