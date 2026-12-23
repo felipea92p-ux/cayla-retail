@@ -30,6 +30,7 @@ textarea{width:100%;height:110px;font:13px/1.4 inherit;border:1px solid var(--l)
  <div><h2>Diseño</h2><div class="dirs" id="dirs"></div></div>
  <div><h2>Cuánto adorno</h2><div class="seg" id="nivel"><button data-v="sutil">Sutil</button><button data-v="festiva">Más festiva</button></div></div>
  <div><h2>Fecha</h2><div class="seg" id="momento"><button data-v="navidad">Navidad</button><button data-v="anio">Año Nuevo</button></div></div>
+ <div><h2>Nieve al cargar</h2><div class="seg" id="nieve"><button data-v="si">Con nieve</button><button data-v="no">Sin nieve</button></div><button class="b" id="repetir" style="margin-top:8px;width:100%">Ver la nevada otra vez</button></div>
  <div class="eleg"><h2 style="color:var(--t)">Tu mezcla</h2><div id="lista"></div></div>
 </aside>
 <div class="barra">
@@ -44,19 +45,19 @@ const $=i=>document.getElementById(i);
 const DIRS=[["hilo","Hilo dorado","El más discreto: hilo, estrella y tres esferas","estrella.webp"],["flor","Flor de Nochebuena","La flor de tu portada, en su versión de diciembre","flor.webp"],["luces","Noche de luces","Una serie de luces que se prende al llegar","luces.svg"],["cinta","Cinta de regalo","La tienda envuelta con cinta de satén","mono.webp"],["andino","Tejido andino","Una faja tejida, la Navidad de acá","banda-v.svg"],["hoy","Como está hoy","Sin adornos, para comparar","chaska.svg"]];
 const G={"Portada y catálogo":{inicio:"Inicio",catalogo:"Toda la tienda",nuevo:"Lo nuevo",ofertas:"Ofertas",vendidos:"Más vendidos",ficha:"Ficha de prenda"},"Outfits":{looks:"Outfits listos",look:"Un outfit",arma:"Arma tu outfit"},"Bolsa":{bolsa:"Bolsa con prendas","bolsa-vacia":"Bolsa vacía",separado:"¡Lo separaste!"},"Cuenta":{entrar:"Entrar","crear-cuenta":"Crear cuenta",olvide:"Olvidé mi contraseña",cuenta:"Mi perfil",pedidos:"Mis pedidos",pedido:"Un pedido",notificaciones:"Notificaciones",recomendaciones:"Recomendaciones"},"CAYLA y ayuda":{club:"Club",tiendas:"Tiendas",historia:"Nuestra historia",trabaja:"Trabaja con nosotros","como-separar":"Cómo separar",cambios:"Cambios",preguntas:"Preguntas","no-existe":"Página no encontrada"},"Legales":{libro:"Libro de Reclamaciones",privacidad:"Privacidad",terminos:"Términos del Club"}};
 const P=Object.assign({},...Object.values(G)),nom=d=>DIRS.find(x=>x[0]===d)[1];
-const KEY="cayla-navidad-1";let e={pagina:"inicio",nv:"hilo",nivel:"sutil",momento:"navidad",tema:"light",ancho:innerWidth<820?390:1280,mezcla:{}};try{e={...e,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch{}
+const KEY="cayla-navidad-2",ELEGIDO=Object.fromEntries(Object.keys(P).map(p=>[p,{nv:["arma", "separado", "tiendas", "no-existe"].includes(p)?"cinta":["entrar", "crear-cuenta", "olvide"].includes(p)?"luces":"hilo",nivel:"festiva"}]));let e={pagina:"inicio",nv:"hilo",nivel:"festiva",nieve:"si",momento:"navidad",tema:"light",ancho:innerWidth<820?390:1280,mezcla:ELEGIDO};try{e={...e,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch{}
 if(!P[e.pagina])e.pagina="inicio";
 let juntas=false,copia="";
 $("dirs").innerHTML=DIRS.map(([k,n,t,i])=>`<button class="dir" data-v="${k}"><img src="adornos/${i}" alt=""><span><b>${n}</b><small>${t}</small></span></button>`).join("");
 document.querySelector('[data-v=luces] img').style.cssText="object-fit:cover;object-position:12% 0;padding:0";document.querySelector('[data-v=hoy] img').style.visibility="hidden";
 $("pagina").innerHTML=Object.entries(G).map(([g,o])=>`<optgroup label="${g}">${Object.entries(o).map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</optgroup>`).join("");
-const vest=(nv=e.nv)=>({nv,nivel:e.nivel,momento:e.momento,tema:e.tema});
+const vest=(nv=e.nv)=>({nv,nivel:e.nivel,momento:e.momento,tema:e.tema,nieve:e.nieve==="si"&&!juntas});
 const manda=f=>f.contentWindow?.postMessage({vestir:vest(f.dataset.nv||e.nv)},"*");
 function encaja(f){const m=f.parentElement,W=e.ancho,r=m.getBoundingClientRect();if(!r.width)return;const s=Math.min(1,r.width/W);f.style.width=W+"px";f.style.height=r.height/s+"px";f.style.transform=`scale(${s})`}
 function abre(p){e.pagina=p;const m=e.mezcla[p];if(m){e.nv=m.nv;e.nivel=m.nivel}$("cuadro").src=`paginas/${p}.html`;pinta(true)}
 function pinta(rehacer){
  try{localStorage.setItem(KEY,JSON.stringify(e))}catch{}
- for(const[id,v]of[["dirs",e.nv],["nivel",e.nivel],["momento",e.momento],["ancho",String(e.ancho)]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.v===v);
+ for(const[id,v]of[["dirs",e.nv],["nivel",e.nivel],["momento",e.momento],["nieve",e.nieve],["ancho",String(e.ancho)]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.v===v);
  $("pagina").value=e.pagina;$("tema").setAttribute("aria-pressed",e.tema==="dark");$("lado").setAttribute("aria-pressed",juntas);
  $("marco").style.maxWidth=e.ancho===390?"390px":"";$("marco").style.display=juntas?"none":"";$("lam").classList.toggle("si",juntas);
  if(juntas&&rehacer){$("lam").innerHTML=DIRS.map(([k,n])=>`<div class="mini"><div class="marco" style="${e.ancho===390?"aspect-ratio:.62;max-width:300px":""}"><iframe data-nv="${k}" title="${n}" src="paginas/${e.pagina}.html"></iframe></div><div><b>${n}</b><button class="b" data-abre="${k}">Verlo grande</button></div></div>`).join("")}
@@ -65,11 +66,12 @@ function pinta(rehacer){
  const L=Object.entries(e.mezcla).filter(([p])=>P[p]);
  $("lista").innerHTML=L.length?`<p>${L.length} de ${Object.keys(P).length} páginas elegidas.</p><ul>${L.map(([p,m])=>`<li><button data-ir="${p}">${P[p]}</button><span style="padding-top:5px">${nom(m.nv)}${m.nivel==="festiva"?", festiva":""}</span></li>`).join("")}</ul><button class="b p" id="copiar">Copiar mi elección</button> <button class="b" id="vaciar">Empezar de nuevo</button>${copia}`:`<p>Elige página por página. Puedes mezclar diseños. Al final copias tu elección y me la pegas en el chat.</p>`;
 }
-for(const id of["dirs","nivel","momento","ancho"])$(id).onclick=v=>{const b=v.target.closest("button");if(!b)return;const k=id==="dirs"?"nv":id;e[k]=k==="ancho"?+b.dataset.v:b.dataset.v;if(k==="nv")juntas=false;pinta(k==="ancho")};
+for(const id of["dirs","nivel","momento","nieve","ancho"])$(id).onclick=v=>{const b=v.target.closest("button");if(!b)return;const k=id==="dirs"?"nv":id;e[k]=k==="ancho"?+b.dataset.v:b.dataset.v;if(k==="nv")juntas=false;pinta(k==="ancho")};
 $("pagina").onchange=v=>abre(v.target.value);
 $("tema").onclick=()=>{e.tema=e.tema==="dark"?"light":"dark";pinta()};
 $("lado").onclick=()=>{juntas=!juntas;pinta(true)};
 $("elegir").onclick=()=>{e.mezcla[e.pagina]={nv:e.nv,nivel:e.nivel};copia="";pinta()};
+$("repetir").onclick=()=>{juntas=false;pinta();$("cuadro").contentWindow.postMessage({nevar:1},"*")};
 $("todas").onclick=()=>{for(const p in P)e.mezcla[p]={nv:e.nv,nivel:e.nivel};copia="";pinta()};
 $("lam").onclick=v=>{const b=v.target.closest("[data-abre]");if(b){e.nv=b.dataset.abre;juntas=false;pinta()}};
 $("lista").onclick=v=>{const t=v.target;if(t.dataset.ir)return juntas=false,abre(t.dataset.ir);if(t.id==="vaciar"){e.mezcla={};copia="";pinta()}

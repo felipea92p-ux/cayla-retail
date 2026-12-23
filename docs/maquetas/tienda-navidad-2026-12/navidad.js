@@ -37,9 +37,20 @@
     raiz.dataset.nivel = v.nivel || "sutil"; raiz.dataset.momento = v.momento || "navidad"; raiz.dataset.theme = v.tema || "light";
     for (const { e, t, hoy } of textos) { const l = t[raiz.dataset.momento]; e.textContent = (raiz.dataset.nv && ((raiz.dataset.nivel === "festiva" && l[1]) || l[0])) || hoy; }
   }
+  // La nieve: del borde de la cabecera al final del título de la página, una vez por carga.
+  function nevar() {
+    q(".nv-nieve")?.remove();
+    const cab = q(".t-cab"), tit = q("main h1") || q("main h3"); if (!cab || !tit) return;
+    const caja = q(".tienda"), t0 = caja.getBoundingClientRect().top, arriba = cab.getBoundingClientRect().bottom - t0, alto = Math.max(110, tit.getBoundingClientRect().bottom - t0 - arriba);
+    const n = innerWidth < 700 ? 20 : 42, nieve = d.createElement("div"); nieve.className = "nv-nieve"; nieve.ariaHidden = "true"; nieve.style.cssText = `top:${arriba}px;height:${alto}px;--h:${alto + 14}px`;
+    const azar = (k, m) => { const x = Math.sin(k * 127.1 + m * 311.7) * 43758.5453; return x - Math.floor(x); };
+    nieve.innerHTML = "<b>" + Array.from({ length: n }, (_, k) => { const copo = k % 4 === 0, s = copo ? 10 + azar(k, 1) * 6 : 3 + azar(k, 1) * 4; return `<i class="${copo ? "c" : ""}" style="--x:${((k + azar(k, 2)) / n * 100).toFixed(1)}%;--s:${s.toFixed(1)}px;--t:${(3.4 + azar(k, 3) * 2.4 + alto / 260).toFixed(2)}s;--d:${(azar(k, 4) * 3).toFixed(2)}s;--v:${(azar(k, 5) * 36 - 18).toFixed(0)}px"></i>`; }).join("") + "</b>";
+    caja.style.position = "relative"; caja.append(nieve); setTimeout(() => nieve.remove(), 11000);
+  }
+  let nevo = false;
   const arriba = window.parent !== window, avisar = (m) => window.parent.postMessage({ cayla: 1, ...m }, "*");
   vestir({ nv: "hilo" });
-  addEventListener("message", (e) => { if (e.data?.vestir) vestir(e.data.vestir); if (e.data?.baja) q(".t-pie")?.scrollIntoView(); });
+  addEventListener("message", (e) => { if (e.data?.vestir) { vestir(e.data.vestir); if (e.data.vestir.nieve && !nevo) { nevo = true; d.fonts.ready.then(() => requestAnimationFrame(nevar)); } } if (e.data?.nevar) nevar(); if (e.data?.baja) q(".t-pie")?.scrollIntoView(); });
   if (arriba) avisar({ listo: pag });
 
   // Navegar: cada dirección de la tienda lleva a la página capturada que le toca.

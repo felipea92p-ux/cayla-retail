@@ -1,3 +1,4 @@
+import { TextoDeFiesta } from "@/components/Fiestas";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -54,6 +55,9 @@ export default async function Separado({ params }: { params: Promise<{ numero: s
               ¡Listo, <em>lo separaste!</em>
             </h1>
             <p className="w-texto-sec">Ahora mándalo por WhatsApp a {tienda} para que te confirmen la separación.</p>
+            <p className="w-texto-sec">
+              <TextoDeFiesta texto="" />
+            </p>
           </div>
           {p.venceEn && (
             <div className="w-reloj">
