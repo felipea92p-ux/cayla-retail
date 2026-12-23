@@ -1,11 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { apartadoDeFila, estadoVisible, ORDEN_ESTADO, type ClaveEstado } from "@/lib/separaciones-reglas";
-import { getGastosDeCaja } from "@/lib/gastos";
+import type { GastoDeCaja } from "@/lib/gastos";
 import { tieneComprobante } from "@/lib/gastos-reglas";
-import { getDevolucionesPendientes } from "@/lib/devoluciones";
+import { contarDevolucionesPendientes } from "@/lib/devoluciones";
 import { getTrasladosPorAtender } from "@/lib/traslados";
 import { diaYHoraLima } from "@/lib/fechas-lima";
 import type { TarjetaCaja } from "@/lib/caja-tablero-reglas";
+import type { ConNombres } from "@/lib/nombres-de-personas";
 
 // Lo que el tablero de Caja muestra de las pantallas vecinas (spike docs/maquetas/caja-tablero-spike-2026-09/):
 // Apartados, Gastos del turno, Cambios y devoluciones, y los Pendientes antes de cerrar. SOLO LECTURA: todo sale de
@@ -16,6 +17,9 @@ import type { TarjetaCaja } from "@/lib/caja-tablero-reglas";
 //  - Ninguna lectura tumba la Caja (principio 9): si una falla, esa tarjeta llega con `null` y dice que no pudo leer.
 //  - Apartados se leen con `buscar_separaciones` a secas, SIN `fn_vencer_separaciones` (que libera lo vencido y
 //    escribe): la Caja se relee cada vez que entra una venta, y eso lo hace la pantalla de Apartados al abrirse.
+//  - Leer y armar van aparte (ADR-0764). Lo que se LEE de las vecinas (`leerVecinasDelTablero`) no depende de nada más que de la
+//    sede, así que sale a la par del resto de la carga de Caja; lo que se ARMA (`armarContextoTableroCaja`, sin ir a la base) sí
+//    necesita los movimientos y las ventas ya leídos. Antes todo esto esperaba a que terminara la primera tanda: dos rondas más.
 
 export type ApartadoCaja = { id: string; clienta: string; prendas: string; saldo: number; estado: ClaveEstado; estadoTexto: string };
 /** `medio`: nulo si salió del cajón; «yape» o «plin» si se pagó con el de la tienda (no toca el cajón). */
@@ -49,10 +53,42 @@ type Permisos = {
   ajustarInventario: boolean;
 };
 
-export async function getContextoTableroCaja(args: {
-  cajaId: string;
+/** Lo que el tablero lee de las pantallas vecinas, tal como llegó: cada parte es `null` si la cuenta no la ve o si no se pudo leer. */
+export type VecinasDelTablero = {
+  apartados: ContextoTableroCaja["apartados"];
+  /** Los gastos de HOY de la tienda (los que ve esta cuenta). */
+  gastosDeHoy: GastoDeCaja[] | null;
+  devolucionesPorAprobar: number | null;
+  traslados: number | null;
+};
+
+/**
+ * Lee lo de las pantallas vecinas. Ninguna lectura lanza (principio 9): la que falla llega `null`.
+ *
+ * `gastosRecientes` son los gastos de la tienda de los últimos 90 días, que Caja ya pide para ordenar el mosaico del gasto rápido
+ * (`fn_gastos_de_caja` desde hace 90 días): los de hoy salen de ahí. Antes la tarjeta volvía a llamar a la misma función con
+ * `p_desde = hoy`, que devuelve justo las filas de esa lista con fecha de hoy, en el mismo orden (`fecha desc, created_at desc, id`).
+ */
+export async function leerVecinasDelTablero(args: {
   ubicacionId: string;
   hoy: string;
+  permisos: Permisos;
+  gastosRecientes: Promise<GastoDeCaja[] | null> | null;
+}): Promise<VecinasDelTablero> {
+  const { permisos: p } = args;
+  const [apartados, gastosDeHoy, devolucionesPorAprobar, traslados] = await Promise.all([
+    p.apartados ? leerApartados(args.ubicacionId, args.hoy) : Promise.resolve(null),
+    // relleno-a-proposito: si los gastos no se pudieron leer, la tarjeta «Gastos del turno» dice que no pudo leerlos (llega `null`).
+    p.gastos && args.gastosRecientes ? args.gastosRecientes.then((gastos) => (gastos ? gastos.filter((g) => g.fecha >= args.hoy) : null)).catch(() => null) : Promise.resolve(null),
+    p.devoluciones ? contarDevolucionesPendientes(args.ubicacionId).then((n) => n, () => null) : Promise.resolve(null),
+    p.traslados ? getTrasladosPorAtender(args.ubicacionId, p.ajustarInventario) : Promise.resolve(null),
+  ]);
+  return { apartados, gastosDeHoy, devolucionesPorAprobar, traslados };
+}
+
+/** Arma las tarjetas y los pendientes con lo ya leído. No va a la base. */
+export function armarContextoTableroCaja(args: {
+  vecinas: VecinasDelTablero;
   /** Los movimientos manuales de ESTA caja (id y hora de Lima): un gasto del turno es uno que salió de ellos. */
   movimientos: readonly { id: string; hora: string }[];
   /** Cuántas ventas de hoy tienen el comprobante sin llegar a SUNAT (sale de `fn_ventas_del_dia`, ya leída). */
@@ -60,15 +96,11 @@ export async function getContextoTableroCaja(args: {
   /** Los cambios y devoluciones de ESTA caja, ya leídos para la lista del turno (`leerPosventaDeCaja`): la tarjeta no los vuelve a pedir. */
   posventa: readonly PosventaDeCaja[] | null;
   permisos: Permisos;
-}): Promise<ContextoTableroCaja> {
-  const { permisos: p } = args;
+}): ContextoTableroCaja {
+  const { permisos: p, vecinas } = args;
+  const { apartados, devolucionesPorAprobar, traslados } = vecinas;
   const posventa = p.cambios || p.devoluciones ? tarjetaPosventa(args.posventa) : null;
-  const [apartados, gastos, devolucionesPorAprobar, traslados] = await Promise.all([
-    p.apartados ? leerApartados(args.ubicacionId, args.hoy) : Promise.resolve(null),
-    p.gastos ? leerGastos(args.ubicacionId, args.hoy, args.movimientos) : Promise.resolve(null),
-    p.devoluciones ? getDevolucionesPendientes(args.ubicacionId).then((d) => d.length, () => null) : Promise.resolve(null),
-    p.traslados ? getTrasladosPorAtender(args.ubicacionId, p.ajustarInventario) : Promise.resolve(null),
-  ]);
+  const gastos = p.gastos ? tarjetaGastos(vecinas.gastosDeHoy, args.movimientos) : null;
 
   const pendientes: PendienteCaja[] = [];
   if (p.facturar && args.comprobantesPorEnviar > 0)
@@ -122,10 +154,9 @@ async function leerApartados(ubicacionId: string, hoy: string): Promise<Contexto
 /**
  * Los gastos de hoy de la tienda que salieron de ESTE cajón (su egreso es un movimiento de esta caja) y los que se pagaron hoy con el Yape
  * o el Plin de la tienda (2026-10-12: se registran desde la misma hoja; si no se vieran aquí, quien lo registró creería que no se guardó).
- * Un gasto con factura dice su medio por su pago (`fn_gastos_lista` ya lo trae así).
+ * Un gasto con factura dice su medio por su pago (`fn_gastos_lista` ya lo trae así). `null` si los gastos de hoy no se pudieron leer.
  */
-async function leerGastos(ubicacionId: string, hoy: string, movimientos: readonly { id: string; hora: string }[]): Promise<ContextoTableroCaja["gastos"]> {
-  const todos = await getGastosDeCaja(ubicacionId, hoy).catch(() => null);
+function tarjetaGastos(todos: readonly GastoDeCaja[] | null, movimientos: readonly { id: string; hora: string }[]): ContextoTableroCaja["gastos"] {
   if (!todos) return null;
   // La hora es la del egreso del cajón: el gasto solo guarda la fecha.
   const horaDe = new Map(movimientos.map((m) => [m.id, m.hora]));
@@ -168,8 +199,10 @@ export type PosventaDeCaja = {
  * `registrar_cambio`). Lo lee quien opera la sede (`cambios_select`, `devoluciones_select`), tenga o no los módulos: la
  * lista del turno los necesita para no callar lo que salió del cajón. `null` si la base no responde (principio 9: la
  * Caja no se cae, y la lista avisa que le faltan).
+ *
+ * Llega a falta de los nombres de quien aprobó o registró (ADR-0764): Caja los pregunta junto con los demás (`conLosMismosNombres`).
  */
-export async function leerPosventaDeCaja(cajaId: string): Promise<PosventaDeCaja[] | null> {
+export async function leerPosventaDeCaja(cajaId: string): Promise<ConNombres<PosventaDeCaja[] | null>> {
   const supabase = await createClient();
   const [cambios, devoluciones] = await Promise.all([
     supabase.from("cambios").select("id, created_at, diferencia, metodo_pago_diferencia, usuario_id, venta_item:venta_items ( venta_id )").eq("caja_id", cajaId),
@@ -179,7 +212,7 @@ export async function leerPosventaDeCaja(cajaId: string): Promise<PosventaDeCaja
       .eq("caja_id", cajaId)
       .eq("estado", "aprobada"),
   ]);
-  if (cambios.error || devoluciones.error) return null;
+  if (cambios.error || devoluciones.error) return { ids: [], armar: () => null };
   const filas = [
     ...(cambios.data ?? []).map((c) => {
       const dif = Number(c.diferencia);
@@ -191,13 +224,17 @@ export async function leerPosventaDeCaja(cajaId: string): Promise<PosventaDeCaja
     }),
   ];
   const ids = [...new Set(filas.map((f) => f.idQuien).filter((v): v is string => v !== null))];
-  // `personas` vive en Dynamic: PostgREST no la embebe, se resuelve aparte, como en `getMovimientosCaja`. Si los nombres no llegan,
-  // la fila sale igual con «—»: el monto y la hora son lo que importa para cuadrar.
-  const nombres = ids.length ? await supabase.rpc("fn_nombres_personas", { p_ids: ids }) : null;
-  const nombrePorId = new Map((nombres?.data ?? []).map((n) => [n.id, n.nombre]));
-  return filas
-    .map(({ idQuien, ...f }) => ({ ...f, quien: idQuien ? (nombrePorId.get(idQuien) ?? null) : null }))
-    .sort((a, b) => b.en.localeCompare(a.en));
+  return {
+    ids,
+    // `personas` vive en Dynamic: PostgREST no la embebe, se resuelve aparte, como en `leerMovimientosCaja`. Si los nombres no llegan,
+    // la fila sale igual con «—»: el monto y la hora son lo que importa para cuadrar.
+    armar: (nombres) => {
+      const nombrePorId = new Map((nombres.data ?? []).map((n) => [n.id, n.nombre]));
+      return filas
+        .map(({ idQuien, ...f }) => ({ ...f, quien: idQuien ? (nombrePorId.get(idQuien) ?? null) : null }))
+        .sort((a, b) => b.en.localeCompare(a.en));
+    },
+  };
 }
 
 /** La tarjeta «Cambios y devoluciones», armada con lo que ya se leyó para la lista del turno (una sola lectura). */

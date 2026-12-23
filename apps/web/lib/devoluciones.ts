@@ -144,6 +144,20 @@ export async function getDevolucionesPendientes(ubicacionId: string): Promise<De
   });
 }
 
+/**
+ * Cuántas devoluciones esperan aprobación en ESTA sede. Solo cuenta, en una consulta y sin traer filas (ADR-0764): para el aviso
+ * «devoluciones por aprobar» de Caja, que antes pedía la lista entera con sus prendas, sus comprobantes y sus nombres (cuatro
+ * consultas) para mirar cuántas eran. Mismas filas que la primera consulta de `getDevolucionesPendientes` (misma tabla, mismo filtro,
+ * misma política `devoluciones_select`). Lanza si la base no responde: quien la usa decide si lo tolera.
+ */
+export async function contarDevolucionesPendientes(ubicacionId: string): Promise<number> {
+  const supabase = await createClient();
+  const { count, error } = await supabase.from("devoluciones").select("id", { count: "exact", head: true }).eq("ubicacion_id", ubicacionId).eq("estado", "pendiente");
+  if (error) throw new Error(`No se pudo leer las devoluciones pendientes: ${error.message}`);
+  if (count === null) throw new Error("No se pudo leer las devoluciones pendientes: la base no dijo cuántas son.");
+  return count;
+}
+
 export type EstadisticasDevoluciones = {
   devolucionesHoy: number;
   devolucionesMes: number;

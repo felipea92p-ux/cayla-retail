@@ -70,7 +70,6 @@ export const RELLENOS_PENDIENTES: Readonly<Record<string, number>> = {
   "lib/bajada-reglas.ts": 2,
   "lib/barrido-piso-reglas.ts": 1,
   "lib/borrador-orden.ts": 4,
-  "lib/caja-tablero.ts": 1,
   "lib/campanas-web-editor.ts": 1,
   "lib/candidatas-alta-lector.ts": 3,
   "lib/catalogo-v2.ts": 1,
