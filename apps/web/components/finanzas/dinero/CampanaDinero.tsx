@@ -28,6 +28,7 @@ import {
   ORDEN_ESTADO_INICIAL,
   paginar,
   pasaCierre,
+  sumaDelPie,
   TEXTO_ETAPA,
   type CampoOrdenEstado,
   type FilaCierre,
@@ -97,6 +98,7 @@ export function CampanaDinero({
   const pasa = FILTROS_ESTADO.find((f) => f.clave === filtro)?.pasa ?? (() => true);
   const visibles = ordenarEstados(filas.filter(pasa), orden);
   const pag = paginar(visibles, pagina, tamano);
+  const pie = sumaDelPie(visibles);
 
   const cierresVis = cierres.filter((c) => pasaCierre(c, filtroCierre));
   const pagCierres = paginar(cierresVis, pagina, tamano);
@@ -209,7 +211,7 @@ export function CampanaDinero({
                   )}
                 </div>
                 <PieDePaginas
-                  texto={`${pag.desde}–${pag.hasta} de ${pag.total} cuentas · suman ${soles(visibles.reduce((a, f) => a + (f.saldo ?? 0), 0))}`}
+                  texto={`${pag.desde}–${pag.hasta} de ${pag.total} cuentas, suman ${montoConSigno(pie.total)}${pie.sinCompradoras ? " (sin las compradoras)" : ""}`}
                   tamano={tamano}
                   onTamano={(t) => {
                     setTamano(t);

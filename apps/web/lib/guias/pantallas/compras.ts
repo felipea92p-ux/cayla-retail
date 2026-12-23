@@ -27,6 +27,13 @@ export const GUIA_FACTURAS: Guia = {
       texto: "Un solo libro: lo que compró cada persona desde «Mis compras», apenas sale a la tienda, y lo que registró la oficina. Solo se mira: lo que falta revisar se revisa en Compradores.",
     },
     {
+      id: "por-confirmar",
+      ancla: "todas.por-confirmar",
+      opcional: true,
+      titulo: "Falta decir de quién llegó",
+      texto: "Prendas que una tienda recibió sin aviso y sin saber de quién eran. Ya están en el stock. «Completar» abre la lista para elegir su proveedor.",
+    },
+    {
       id: "buscar",
       ancla: "todas.buscar",
       titulo: "Buscar una compra",
