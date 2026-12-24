@@ -510,13 +510,14 @@ const HORAS_DE_AUDITORIA = new Set(["created_at", "creada_en", "activada_en", "a
     const vistas = new Set();
     const leidas = new Set();
     const pendientes = [...RAICES];
+    // La puerta del equipo (ADR-0770) dice QUIÉN recibe, no qué campaña rige: no se sigue por ahí.
     while (pendientes.length) {
       const f = pendientes.pop();
       if (vistas.has(f)) continue;
       vistas.add(f);
       for (const id of new Set(limpia(fuentes.get(f) ?? "").match(/\b[a-z_][a-z0-9_]*\b/g) ?? [])) {
         if (tablas.has(id)) leidas.add(id);
-        else if (fuentes.has(id) && id !== f) pendientes.push(id);
+        else if (fuentes.has(id) && id !== f && id !== "fn_tiene_acceso_retail") pendientes.push(id);
       }
     }
     const conContador = (funcion) => new Set(disparadores.filter((d) => d.funcion === funcion).map((d) => d.tabla));

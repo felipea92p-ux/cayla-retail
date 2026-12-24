@@ -1,8 +1,8 @@
 # ADR-0760 — La tienda web: el catálogo no se rearma con cada venta, la cabecera sin el probador y la conexión sin la consulta de tipos
 
 - **Fecha:** 2026-12-22, revisado el 2026-12-23 · **Pidió:** Felipe («Apruebo», sobre los 13 hallazgos del informe de rendimiento) ·
-  **Estado:** construido y verificado en local. **Una migración, sin pegar todavía:** `20261223022000_tienda_huellas_y_niveles.sql`. Va
-  antes de publicar la tienda (ver «En los dos sentidos»).
+  **Estado:** construido y verificado en local. **Una migración, pegada en producción el 2026-12-23:** `20261223022000_tienda_huellas_y_niveles.sql`.
+  Iba antes de publicar la tienda (ver «En los dos sentidos»).
 - **Informe:** `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`, hallazgo H7.
 - **Sigue a:** ADR-0408 (la tienda entra por el pooler en modo sesión: no cambia), ADR-0455 (la cabecera sin «Arma el tuyo»), ADR-0622
   (medir con un año de datos y no cambiar ninguna respuesta), ADR-0756 (`fn_productos_por_etapa`) y la huella del catálogo

@@ -1,6 +1,6 @@
 # ADR-0757 — Los trabajos de fondo terminan siempre, avisan si no, y escriben solo lo que cambió
 
-- **Fecha:** 2026-12-22 · **Estado:** construido en una rama local; **nada pegado en producción todavía**. Tres migraciones
+- **Fecha:** 2026-12-22 · **Estado:** construido, y **pegado en producción el 2026-12-23 por la noche**. Tres migraciones
   (`20261223010000`, `20261223011000`, `20261223012000`) y un cambio de la web (las rutas `/api/salud/invariantes` y `/api/salud/rendimiento`).
 - **Nace de:** los hallazgos **H9** (el control de invariantes se corta) y **H10** (los trabajos de fondo reescriben tablas enteras) de
   `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`. Felipe aprobó corregir los 13 hallazgos del informe.

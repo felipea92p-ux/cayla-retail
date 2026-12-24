@@ -1,4 +1,4 @@
-## 🔬 Rendimiento de la base: Retail, tienda web y Dynamic (2026-12-22 y 23) — construido; rama `claude/cayla-postgresql-optimization-c4aeb0`
+## 🔬 Rendimiento de la base: Retail, tienda web y Dynamic (2026-12-22 y 23) — en producción salvo dos migraciones; rama `claude/cayla-postgresql-optimization-c4aeb0`
 
 Informe: `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md` (los H de abajo son sus secciones; lo que cambió al
 construir, en su «8 bis»). **Hecho en el código no es pegado en producción:** qué migración está pegada lo dice la tabla del final.
@@ -16,14 +16,15 @@ construir, en su «8 bis»). **Hecho en el código no es pegado en producción:*
 - [x] **H13 · Higiene** (ADR-0763).
 
 **Falta:**
-- [ ] **Pegar en producción las migraciones de Retail** (tabla de abajo) y, después, publicar la web y la tienda. La tienda necesita la `022000` antes de publicarse, y la web la `035000`.
-- [ ] **H4, parte 2 · pegar `20261223020000`** (saca `stock` y `ventas` de la publicación): solo cuando la web nueva lleve un día publicada y `select count(*) from realtime.subscription` dé 0.
+- [x] Quince de las diecisiete migraciones de Retail, pegadas en producción el 2026-12-23 por la noche (tabla de abajo), con sus controles antes y después. Ya están la `022000`, que pide la tienda, y la `035000`, que pide la web.
+- [ ] **POR PEGAR `20261223032000`** (higiene de índices; anotado el 2026-12-23): no depende de la web ni la web de ella. Mientras falte, Tienda web ▸ Tráfico tarda lo mismo que hoy.
+- [ ] **H4, parte 2 · POR PEGAR `20261223020000`** (anotado el 2026-12-23) (saca `stock` y `ventas` de la publicación): solo cuando la web nueva lleve un día publicada y `select count(*) from realtime.subscription` dé 0.
 - [ ] **El tope de consultas a la vez por pantalla** (ADR-0767) queda construido y apagado: se enciende con una variable cuando haya una semana de medidas con lo demás puesto.
 - [ ] **H12 · Medir la red desde las tres sedes** antes de pensar en mover la región.
 - [ ] **H8 · Precios y campañas** se siguen resolviendo dentro de cada función: con las tablas de hoy no se nota; mirar cuando haya más campañas vivas a la vez.
 - [ ] Los demás lectores de vocabularios (tejidos y patrones de la ficha, los del Taller) siguen con su consulta.
 - [ ] `tienda_catalogo_version()` se puede borrar cuando la tienda nueva lleve unos días.
-- [ ] **El libro del dinero, una sola vez por lectura** (ADR-0761): `fn_flujo_caja_real_dias` lo arma trece veces para seis días (4,2 s de media en producción). Pide su propia sesión: toca `fn_dinero_libro`, `fn_flujo_lineas` y `fn_cuentas_dinero_saldos`, y unas treinta pruebas.
+- [x] **El libro del dinero, una sola vez por lectura:** hecho aparte, en el ADR-0769 (PR 2186), y en producción desde el 2026-12-23.
 - [ ] El Balance arma dos veces el diario del mes en curso (ADR-0761). Guardar cada noche el saldo de las cuentas del Taller lo evitaría; primero, medir en producción cuánto quedó.
 - [ ] `fn_conciliacion_contable` no termina en 110 s con un año de datos (medido en local; hoy producción tiene tres meses).
 - [ ] «De dónde sale» baja el diario entero del período (3,9 MB un mes) para mostrar una cifra: si pesa, pedir solo las cuentas de esa cifra (ADR-0761).
@@ -38,19 +39,19 @@ construir, en su «8 bis»). **Hecho en el código no es pegado en producción:*
 | Migración | Qué es | Partes | Cuándo | Pegada |
 |---|---|---|---|---|
 | `20261223032000` | Higiene: índice de `trafico_web` y dos repetidos | 1 | con las tiendas cerradas | no |
-| `20261223004000` | `fn_productos_por_etapa` | 1 | con las tiendas cerradas | no |
-| `20261223010000` | Vigía de invariantes por pasos | 1 | con las tiendas cerradas | no |
-| `20261223011000` | La foto del diario escribe solo lo que cambió | 1 | con las tiendas cerradas | no |
-| `20261223012000` | Vigía de rendimiento con su poda | 2 | con las tiendas cerradas | no |
-| `20261223024000` | Finanzas bajo el tope | 4 | con las tiendas cerradas | no |
-| `20261223025000` | El libro diario en una lectura | 1 | con las tiendas cerradas | no |
-| `20261223030000` | Historial de una prenda y frescura | 1 | con las tiendas cerradas | no |
-| `20261223031000` | Rendimiento, Análisis, plan de compra y demanda | 1 | con las tiendas cerradas | no |
-| `20261223035000` | Los vocabularios suben la versión del catálogo | 1 | corre al guardar una ficha: **antes de publicar la web** | no |
-| `20261223005000` | Productos en un solo viaje | 1 | antes o después de la web | no |
-| `20261223002000` | Identidad con el plan guardado | 1 | corre en cada petición: con la huella de las cuentas antes y después | no |
-| `20261223015000` | Tiempo real por Broadcast | 3 | corre en cada venta | no |
-| `20261223013000` | La firma de campañas por contadores | 1 | corre al editar una campaña | no |
-| `20261223014000` | El pulso | 1 | después de la `013000` | no |
-| `20261223022000` | Las huellas y los niveles de la tienda | 1 | **antes de publicar la tienda** | no |
+| `20261223004000` | `fn_productos_por_etapa` | 1 | con las tiendas cerradas | sí, 2026-12-23 |
+| `20261223010000` | Vigía de invariantes por pasos | 1 | con las tiendas cerradas | sí, 2026-12-23 |
+| `20261223011000` | La foto del diario escribe solo lo que cambió | 1 | con las tiendas cerradas | sí, 2026-12-23 |
+| `20261223012000` | Vigía de rendimiento con su poda | 2 | con las tiendas cerradas | sí, 2026-12-23 |
+| `20261223024000` | Finanzas bajo el tope | 4 | con las tiendas cerradas | sí, 2026-12-23 |
+| `20261223025000` | El libro diario en una lectura | 1 | con las tiendas cerradas | sí, 2026-12-23 |
+| `20261223030000` | Historial de una prenda y frescura | 1 | con las tiendas cerradas | sí, 2026-12-23 |
+| `20261223031000` | Rendimiento, Análisis, plan de compra y demanda | 1 | con las tiendas cerradas | sí, 2026-12-23 |
+| `20261223035000` | Los vocabularios suben la versión del catálogo | 1 | corre al guardar una ficha: **antes de publicar la web** | sí, 2026-12-23 |
+| `20261223005000` | Productos en un solo viaje | 1 | antes o después de la web | sí, 2026-12-23 |
+| `20261223002000` | Identidad con el plan guardado | 1 | corre en cada petición: con la huella de las cuentas antes y después | sí, 2026-12-23 |
+| `20261223015000` | Tiempo real por Broadcast | 3 | corre en cada venta | sí, 2026-12-23 |
+| `20261223013000` | La firma de campañas por contadores | 1 | corre al editar una campaña | sí, 2026-12-23 |
+| `20261223014000` | El pulso | 1 | después de la `013000` | sí, 2026-12-23 |
+| `20261223022000` | Las huellas y los niveles de la tienda | 1 | **antes de publicar la tienda** | sí, 2026-12-23 |
 | `20261223020000` | Saca `stock` y `ventas` de la publicación | 1 | con la web publicada y nadie en la de antes | no |

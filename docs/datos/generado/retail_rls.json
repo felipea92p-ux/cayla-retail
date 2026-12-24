@@ -19,6 +19,11 @@
   "relkind": "r",
   "rls": true
  },
+ "anotaciones_por_otra_persona": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "apartados": {
   "forzado": false,
   "relkind": "r",
@@ -134,6 +139,11 @@
   "relkind": "r",
   "rls": true
  },
+ "cambio_pagos": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "cambio_salidas": {
   "forzado": false,
   "relkind": "r",
@@ -143,6 +153,11 @@
   "forzado": false,
   "relkind": "r",
   "rls": true
+ },
+ "cambios_por_medio": {
+  "forzado": false,
+  "relkind": "v",
+  "rls": false
  },
  "campana_disenos": {
   "forzado": false,
@@ -205,6 +220,11 @@
   "rls": true
  },
  "campana_web_previas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "campanas_version": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -549,6 +569,11 @@
   "relkind": "r",
   "rls": true
  },
+ "conductores": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "configuracion_empresa": {
   "forzado": false,
   "relkind": "r",
@@ -560,6 +585,11 @@
   "rls": true
  },
  "configuracion_tienda_web": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "consignantes": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -675,6 +705,11 @@
   "rls": false
  },
  "despacho_items": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "despacho_items_sacados": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -859,6 +894,11 @@
   "relkind": "r",
   "rls": true
  },
+ "funciones_por_otra_persona": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "gasto_correcciones": {
   "forzado": false,
   "relkind": "r",
@@ -934,6 +974,11 @@
   "relkind": "r",
   "rls": true
  },
+ "guias_remision": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "guias_vistas": {
   "forzado": false,
   "relkind": "r",
@@ -960,6 +1005,11 @@
   "rls": true
  },
  "impresiones": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "impresiones_etiquetas": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -1000,6 +1050,11 @@
   "rls": true
  },
  "invariantes_corridas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "invariantes_rondas": {
   "forzado": false,
   "relkind": "r",
   "rls": true
@@ -1349,6 +1404,16 @@
   "relkind": "r",
   "rls": true
  },
+ "prendas_consignadas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "prendas_consignadas_historia": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "prendas_danadas": {
   "forzado": false,
   "relkind": "r",
@@ -1529,6 +1594,11 @@
   "relkind": "r",
   "rls": true
  },
+ "propietarios": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "proveedor_creditos": {
   "forzado": false,
   "relkind": "r",
@@ -1699,6 +1769,11 @@
   "relkind": "r",
   "rls": true
  },
+ "series_guias": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "sire_lineas": {
   "forzado": false,
   "relkind": "r",
@@ -1804,6 +1879,11 @@
   "relkind": "r",
   "rls": true
  },
+ "transportistas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "traslado_sobrantes": {
   "forzado": false,
   "relkind": "r",
@@ -1865,6 +1945,11 @@
   "rls": true
  },
  "variantes_nacidas_al_recibir": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
+ "vehiculos": {
   "forzado": false,
   "relkind": "r",
   "rls": true

@@ -1,7 +1,7 @@
 # ADR-0762 — Las lecturas de análisis, bajo el tope de 8 segundos: la misma pregunta, una vez y no una vez por fila
 
-- **Fecha:** 2026-12-22; revisado y medido de nuevo el 2026-12-23 · **Estado:** construido en una rama de trabajo; **las dos migraciones
-  (`20261223030000` y `20261223031000`) NO están en producción** (cada una se pega en una sola ejecución; no dependen de la web ni entre sí).
+- **Fecha:** 2026-12-22; revisado y medido de nuevo el 2026-12-23 · **Estado:** construido, y sus dos migraciones (`20261223030000`
+  y `20261223031000`) **pegadas en producción el 2026-12-23 por la noche**. No dependen de la web ni entre sí.
 - **Pidió:** Felipe, al aprobar los 13 hallazgos del informe `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`.
   Este ADR es el hallazgo **H9**, la parte de análisis (la de Finanzas y el control de invariantes van en otros ADR).
 - **Sigue a:** ADR-0622 (rendimiento medido con un año de datos; el candado md5), ADR-0658 (CLAURE de una pasada), ADR-0377 (familias

@@ -690,13 +690,14 @@ console.log("7. Cobertura");
     const leidas = new Map(); // tabla → funciones que la leen
     // Todo lo que la tienda guarda por huella, y lo que se guarda con ellas.
     const pendientes = ["tienda_catalogo", "tienda_filtros", "tienda_probador", "tienda_looks", "tienda_look", "tienda_ficha", "tienda_niveles"];
+    // La puerta del equipo (ADR-0770) dice QUIÉN recibe, no qué se muestra, y la tienda entra sin sesión: no se sigue por ahí.
     while (pendientes.length) {
       const f = pendientes.pop();
       if (vistas.has(f)) continue;
       vistas.add(f);
       for (const id of new Set(limpia(fuentes.get(f) ?? "").match(/\b[a-z_][a-z0-9_]*\b/g) ?? [])) {
         if (tablas.has(id)) leidas.set(id, (leidas.get(id) ?? new Set()).add(f));
-        else if (fuentes.has(id) && id !== f) pendientes.push(id);
+        else if (fuentes.has(id) && id !== f && id !== "fn_tiene_acceso_retail") pendientes.push(id);
       }
     }
     const estable = TEXTO_MIGRACION.slice(TEXTO_MIGRACION.indexOf("create or replace function retail.tienda_huella_estable()"), TEXTO_MIGRACION.indexOf("comment on function retail.tienda_huella_estable()"));

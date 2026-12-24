@@ -155,6 +155,31 @@
   "tabla": "retail.ajustes_inventario_intentos"
  },
  {
+  "conname": "anotaciones_no_a_si_mismo",
+  "definicion": "CHECK ((titular_id <> anotado_por))",
+  "tabla": "retail.anotaciones_por_otra_persona"
+ },
+ {
+  "conname": "anotaciones_por_otra_persona_accion_check",
+  "definicion": "CHECK ((accion = ANY (ARRAY['creo'::text, 'cambio'::text])))",
+  "tabla": "retail.anotaciones_por_otra_persona"
+ },
+ {
+  "conname": "anotaciones_por_otra_persona_anotado_por_fkey",
+  "definicion": "FOREIGN KEY (anotado_por) REFERENCES personas(id)",
+  "tabla": "retail.anotaciones_por_otra_persona"
+ },
+ {
+  "conname": "anotaciones_por_otra_persona_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.anotaciones_por_otra_persona"
+ },
+ {
+  "conname": "anotaciones_por_otra_persona_titular_id_fkey",
+  "definicion": "FOREIGN KEY (titular_id) REFERENCES personas(id)",
+  "tabla": "retail.anotaciones_por_otra_persona"
+ },
+ {
   "conname": "apartados_adelanto_monto_check",
   "definicion": "CHECK (((adelanto_monto IS NULL) OR (adelanto_monto > (0)::numeric)))",
   "tabla": "retail.apartados"
@@ -1210,6 +1235,46 @@
   "tabla": "retail.cambio_notas"
  },
  {
+  "conname": "cambio_pagos_cambio_id_fkey",
+  "definicion": "FOREIGN KEY (cambio_id) REFERENCES retail.cambios(id)",
+  "tabla": "retail.cambio_pagos"
+ },
+ {
+  "conname": "cambio_pagos_cuadran",
+  "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+  "tabla": "retail.cambio_pagos"
+ },
+ {
+  "conname": "cambio_pagos_cuenta_dinero_id_fkey",
+  "definicion": "FOREIGN KEY (cuenta_dinero_id) REFERENCES retail.cuentas_dinero(id)",
+  "tabla": "retail.cambio_pagos"
+ },
+ {
+  "conname": "cambio_pagos_efectivo_no_negativo",
+  "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+  "tabla": "retail.cambio_pagos"
+ },
+ {
+  "conname": "cambio_pagos_metodo_check",
+  "definicion": "CHECK ((metodo = ANY (ARRAY['efectivo'::text, 'tarjeta'::text, 'yape'::text, 'plin'::text, 'transferencia'::text, 'qr'::text])))",
+  "tabla": "retail.cambio_pagos"
+ },
+ {
+  "conname": "cambio_pagos_monto_check",
+  "definicion": "CHECK (((monto <> (0)::numeric) AND (abs(monto) < 'Infinity'::numeric)))",
+  "tabla": "retail.cambio_pagos"
+ },
+ {
+  "conname": "cambio_pagos_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.cambio_pagos"
+ },
+ {
+  "conname": "cambio_pagos_un_medio_por_cambio",
+  "definicion": "UNIQUE (cambio_id, metodo)",
+  "tabla": "retail.cambio_pagos"
+ },
+ {
   "conname": "cambio_salidas_cambio_id_fkey",
   "definicion": "FOREIGN KEY (cambio_id) REFERENCES retail.cambios(id) DEFERRABLE INITIALLY DEFERRED",
   "tabla": "retail.cambio_salidas"
@@ -1276,7 +1341,12 @@
  },
  {
   "conname": "cambios_metodo_pago_diferencia_check",
-  "definicion": "CHECK ((metodo_pago_diferencia = ANY (ARRAY['efectivo'::text, 'tarjeta'::text, 'yape'::text, 'plin'::text, 'transferencia'::text, 'qr'::text])))",
+  "definicion": "CHECK ((metodo_pago_diferencia = ANY (ARRAY['efectivo'::text, 'tarjeta'::text, 'yape'::text, 'plin'::text, 'transferencia'::text, 'qr'::text, 'mixto'::text])))",
+  "tabla": "retail.cambios"
+ },
+ {
+  "conname": "cambios_mixto_cuadra",
+  "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
   "tabla": "retail.cambios"
  },
  {
@@ -1292,6 +1362,16 @@
  {
   "conname": "cambios_pkey",
   "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.cambios"
+ },
+ {
+  "conname": "cambios_sin_prenda_en_tanda",
+  "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+  "tabla": "retail.cambios"
+ },
+ {
+  "conname": "cambios_tanda_id_fkey",
+  "definicion": "FOREIGN KEY (tanda_id) REFERENCES retail.cambios(id)",
   "tabla": "retail.cambios"
  },
  {
@@ -1768,6 +1848,16 @@
   "conname": "campana_web_previas_pkey",
   "definicion": "PRIMARY KEY (id)",
   "tabla": "retail.campana_web_previas"
+ },
+ {
+  "conname": "campanas_version_id_check",
+  "definicion": "CHECK ((id = 1))",
+  "tabla": "retail.campanas_version"
+ },
+ {
+  "conname": "campanas_version_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.campanas_version"
  },
  {
   "conname": "canales_venta_clave_check",
@@ -4420,6 +4510,36 @@
   "tabla": "retail.conciliaciones"
  },
  {
+  "conname": "conductores_apellidos_check",
+  "definicion": "CHECK (((btrim(apellidos) <> ''::text) AND (length(apellidos) <= 100)))",
+  "tabla": "retail.conductores"
+ },
+ {
+  "conname": "conductores_documento_valido",
+  "definicion": "CHECK ((((tipo_documento = '1'::text) AND (numero_documento ~ '^[0-9]{8}$'::text)) OR ((tipo_documento = '4'::text) AND (numero_documento ~ '^[A-Z0-9]{8,12}$'::text))))",
+  "tabla": "retail.conductores"
+ },
+ {
+  "conname": "conductores_licencia_check",
+  "definicion": "CHECK ((licencia ~ '^[A-Z0-9]{5,12}$'::text))",
+  "tabla": "retail.conductores"
+ },
+ {
+  "conname": "conductores_nombres_check",
+  "definicion": "CHECK (((btrim(nombres) <> ''::text) AND (length(nombres) <= 100)))",
+  "tabla": "retail.conductores"
+ },
+ {
+  "conname": "conductores_pkey",
+  "definicion": "PRIMARY KEY (numero_documento)",
+  "tabla": "retail.conductores"
+ },
+ {
+  "conname": "conductores_tipo_documento_check",
+  "definicion": "CHECK ((tipo_documento = ANY (ARRAY['1'::text, '4'::text])))",
+  "tabla": "retail.conductores"
+ },
+ {
   "conname": "configuracion_empresa_club_aniversario_valido",
   "definicion": "CHECK ((((club_aniversario_compras >= 1) AND (club_aniversario_compras <= 100)) AND (club_aniversario_monto > (0)::numeric) AND (club_aniversario_monto <= (100000)::numeric) AND ((club_aniversario_dias >= 1) AND (club_aniversario_dias <= 180))))",
   "tabla": "retail.configuracion_empresa"
@@ -4478,6 +4598,31 @@
   "conname": "configuracion_tienda_web_una_fila",
   "definicion": "CHECK (id)",
   "tabla": "retail.configuracion_tienda_web"
+ },
+ {
+  "conname": "consignantes_celular_valido",
+  "definicion": "CHECK (((celular IS NULL) OR (celular ~ '^[0-9+ ]{6,20}$'::text)))",
+  "tabla": "retail.consignantes"
+ },
+ {
+  "conname": "consignantes_nombre_valido",
+  "definicion": "CHECK (((char_length(btrim(nombre)) >= 1) AND (char_length(btrim(nombre)) <= 80)))",
+  "tabla": "retail.consignantes"
+ },
+ {
+  "conname": "consignantes_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.consignantes"
+ },
+ {
+  "conname": "consignantes_sigla_valida",
+  "definicion": "CHECK ((sigla ~ '^[A-Z]{2,6}$'::text))",
+  "tabla": "retail.consignantes"
+ },
+ {
+  "conname": "consignantes_siguiente_valido",
+  "definicion": "CHECK (((siguiente_numero >= 1) AND (siguiente_numero <= 999999)))",
+  "tabla": "retail.consignantes"
  },
  {
   "conname": "conteo_items_atajo_coherente",
@@ -5568,6 +5713,36 @@
   "conname": "despacho_items_tope",
   "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
   "tabla": "retail.despacho_items"
+ },
+ {
+  "conname": "despacho_items_sacados_contadas_check",
+  "definicion": "CHECK ((contadas >= 0))",
+  "tabla": "retail.despacho_items_sacados"
+ },
+ {
+  "conname": "despacho_items_sacados_despacho_id_fkey",
+  "definicion": "FOREIGN KEY (despacho_id) REFERENCES retail.despachos(id)",
+  "tabla": "retail.despacho_items_sacados"
+ },
+ {
+  "conname": "despacho_items_sacados_linea_o_extra",
+  "definicion": "CHECK ((((despacho_item_id IS NOT NULL) AND (linea IS NOT NULL) AND (extra_posicion IS NULL)) OR ((despacho_item_id IS NULL) AND (linea IS NULL) AND (extra_posicion IS NOT NULL) AND (conteo IS NOT NULL))))",
+  "tabla": "retail.despacho_items_sacados"
+ },
+ {
+  "conname": "despacho_items_sacados_papel_id_fkey",
+  "definicion": "FOREIGN KEY (papel_id) REFERENCES retail.compra_papeles(id)",
+  "tabla": "retail.despacho_items_sacados"
+ },
+ {
+  "conname": "despacho_items_sacados_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.despacho_items_sacados"
+ },
+ {
+  "conname": "despacho_items_sacados_sacada_por_fkey",
+  "definicion": "FOREIGN KEY (sacada_por) REFERENCES personas(id)",
+  "tabla": "retail.despacho_items_sacados"
  },
  {
   "conname": "despacho_observaciones_creado_por_fkey",
@@ -6965,6 +7140,11 @@
   "tabla": "retail.frescura_vara_cayla"
  },
  {
+  "conname": "funciones_por_otra_persona_pkey",
+  "definicion": "PRIMARY KEY (funcion)",
+  "tabla": "retail.funciones_por_otra_persona"
+ },
+ {
   "conname": "gasto_correcciones_cambia",
   "definicion": "CHECK ((antes IS DISTINCT FROM despues))",
   "tabla": "retail.gasto_correcciones"
@@ -7595,6 +7775,111 @@
   "tabla": "retail.grupos_mix"
  },
  {
+  "conname": "guias_remision_baja_completa",
+  "definicion": "CHECK ((((estado = 'anulado'::text) = (baja_en IS NOT NULL)) AND ((baja_en IS NULL) = (baja_motivo IS NULL))))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_entorno_transmision_check",
+  "definicion": "CHECK ((entorno_transmision = ANY (ARRAY['sandbox'::text, 'produccion'::text])))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_estado_check",
+  "definicion": "CHECK ((estado = ANY (ARRAY['pendiente'::text, 'enviado'::text, 'aceptado'::text, 'rechazado'::text, 'anulado'::text])))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_intentos_transmision_check",
+  "definicion": "CHECK ((intentos_transmision >= 0))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_items_check",
+  "definicion": "CHECK (((jsonb_typeof(items) = 'array'::text) AND (jsonb_array_length(items) > 0)))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_modalidad_valida",
+  "definicion": "CHECK ((modalidad_transporte = ANY (ARRAY['01'::text, '02'::text])))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_motivo_traslado_check",
+  "definicion": "CHECK ((motivo_traslado = '04'::text))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_numero_bultos_check",
+  "definicion": "CHECK (((numero_bultos > 0) AND (numero_bultos < 10000)))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_numero_check",
+  "definicion": "CHECK ((numero > 0))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_observaciones_check",
+  "definicion": "CHECK (((observaciones IS NULL) OR (length(observaciones) <= 250)))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_peso_bruto_total_check",
+  "definicion": "CHECK (((peso_bruto_total > (0)::numeric) AND (peso_bruto_total < (100000)::numeric)))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_rechazos_lista",
+  "definicion": "CHECK ((jsonb_typeof(rechazos) = 'array'::text))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_sedes_distintas",
+  "definicion": "CHECK ((ubicacion_destino_id <> ubicacion_origen_id))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_segun_modalidad",
+  "definicion": "CHECK ((((modalidad_transporte = '01'::text) AND (transportista_ruc IS NOT NULL) AND (transportista IS NOT NULL) AND (fecha_entrega_transportista IS NOT NULL)) OR ((modalidad_transporte = '02'::text) AND (fecha_inicio_traslado IS NOT NULL) AND (vehiculo_m1_l OR ((vehiculo IS NOT NULL) AND (conductor IS NOT NULL))))))",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_serie_numero_unico",
+  "definicion": "UNIQUE (serie, numero)",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_transferencia_id_fkey",
+  "definicion": "FOREIGN KEY (transferencia_id) REFERENCES retail.transferencias(id)",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_transferencia_id_key",
+  "definicion": "UNIQUE (transferencia_id)",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_transportista_ruc_fkey",
+  "definicion": "FOREIGN KEY (transportista_ruc) REFERENCES retail.transportistas(ruc)",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_ubicacion_destino_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_destino_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.guias_remision"
+ },
+ {
+  "conname": "guias_remision_ubicacion_origen_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_origen_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.guias_remision"
+ },
+ {
   "conname": "guias_vistas_guia_check",
   "definicion": "CHECK ((guia ~ '^[a-z0-9][a-z0-9._-]{0,79}$'::text))",
   "tabla": "retail.guias_vistas"
@@ -7793,6 +8078,66 @@
   "conname": "impresiones_venta_id_fkey",
   "definicion": "FOREIGN KEY (venta_id) REFERENCES retail.ventas(id)",
   "tabla": "retail.impresiones"
+ },
+ {
+  "conname": "impresiones_etiquetas_consignadas_lista",
+  "definicion": "CHECK (((tipo = 'consignacion'::text) = ((consignadas IS NOT NULL) AND (jsonb_typeof(consignadas) = 'array'::text))))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_estado_check",
+  "definicion": "CHECK ((estado = ANY (ARRAY['pendiente'::text, 'tomada'::text, 'impresa'::text])))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_impresa_con_fecha",
+  "definicion": "CHECK (((estado = 'impresa'::text) = (impresa_en IS NOT NULL)))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_intentos_check",
+  "definicion": "CHECK ((intentos >= 0))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_rotulos_lista",
+  "definicion": "CHECK (((tipo = 'rotulos'::text) = ((rotulos IS NOT NULL) AND (jsonb_typeof(rotulos) = 'array'::text))))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_tipo_check",
+  "definicion": "CHECK ((tipo = ANY (ARRAY['etiquetas'::text, 'rotulos'::text, 'consignacion'::text])))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_tomada_con_fecha",
+  "definicion": "CHECK (((estado = 'pendiente'::text) OR (tomada_en IS NOT NULL)))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_tomada_por_equipo_check",
+  "definicion": "CHECK (((tomada_por_equipo IS NULL) OR ((char_length(tomada_por_equipo) >= 1) AND (char_length(tomada_por_equipo) <= 80))))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_total_check",
+  "definicion": "CHECK (((total >= 1) AND (total <= 2000)))",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_ubicacion_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.impresiones_etiquetas"
+ },
+ {
+  "conname": "impresiones_etiquetas_unidades_objeto",
+  "definicion": "CHECK ((jsonb_typeof(unidades) = 'object'::text))",
+  "tabla": "retail.impresiones_etiquetas"
  },
  {
   "conname": "impuestos_pagos_concepto_check",
@@ -8045,6 +8390,11 @@
   "tabla": "retail.invariantes"
  },
  {
+  "conname": "invariantes_partes_las_dos",
+  "definicion": "CHECK ((((partes_sql IS NULL) = (parte_sql IS NULL)) AND ((parte_sql IS NULL) OR (POSITION(('$2'::text) IN (parte_sql)) > 0))))",
+  "tabla": "retail.invariantes"
+ },
+ {
   "conname": "invariantes_pkey",
   "definicion": "PRIMARY KEY (id)",
   "tabla": "retail.invariantes"
@@ -8115,9 +8465,49 @@
   "tabla": "retail.invariantes_corridas"
  },
  {
+  "conname": "invariantes_corridas_ms_no_negativo",
+  "definicion": "CHECK (((ms IS NULL) OR (ms >= 0)))",
+  "tabla": "retail.invariantes_corridas"
+ },
+ {
   "conname": "invariantes_corridas_pkey",
   "definicion": "PRIMARY KEY (id)",
   "tabla": "retail.invariantes_corridas"
+ },
+ {
+  "conname": "invariantes_corridas_ronda_fkey",
+  "definicion": "FOREIGN KEY (corrida_id) REFERENCES retail.invariantes_rondas(id)",
+  "tabla": "retail.invariantes_corridas"
+ },
+ {
+  "conname": "invariantes_rondas_avance_check",
+  "definicion": "CHECK ((jsonb_typeof(avance) = 'object'::text))",
+  "tabla": "retail.invariantes_rondas"
+ },
+ {
+  "conname": "invariantes_rondas_modo_check",
+  "definicion": "CHECK ((modo = ANY (ARRAY['de_una'::text, 'por_pasos'::text])))",
+  "tabla": "retail.invariantes_rondas"
+ },
+ {
+  "conname": "invariantes_rondas_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.invariantes_rondas"
+ },
+ {
+  "conname": "invariantes_rondas_plan_check",
+  "definicion": "CHECK ((jsonb_typeof(plan) = 'array'::text))",
+  "tabla": "retail.invariantes_rondas"
+ },
+ {
+  "conname": "invariantes_rondas_sin_mirar_al_cerrar",
+  "definicion": "CHECK (((termino_en IS NOT NULL) OR (cardinality(sin_mirar) = 0)))",
+  "tabla": "retail.invariantes_rondas"
+ },
+ {
+  "conname": "invariantes_rondas_termina_despues",
+  "definicion": "CHECK (((termino_en IS NULL) OR (termino_en >= empezo_en)))",
+  "tabla": "retail.invariantes_rondas"
  },
  {
   "conname": "lider_modulos_ocultos_modulo_fkey",
@@ -8700,8 +9090,13 @@
   "tabla": "retail.movimientos_dinero"
  },
  {
+  "conname": "movimientos_dinero_por_explicar",
+  "definicion": "CHECK (((tipo <> ALL (ARRAY['faltante_por_explicar'::text, 'sobrante_por_explicar'::text])) OR ((referencia IS NOT NULL) AND (btrim(referencia) <> ''::text) AND (caja_movimiento_id IS NULL) AND (caja_ingreso_id IS NULL))))",
+  "tabla": "retail.movimientos_dinero"
+ },
+ {
   "conname": "movimientos_dinero_puntas",
-  "definicion": "CHECK (\nCASE\n    WHEN (tipo = ANY (ARRAY['aporte'::text, 'prestamo'::text, 'pago_deuda_fondo'::text])) THEN ((cuenta_origen_id IS NULL) AND (cuenta_destino_id IS NOT NULL))\n    WHEN (tipo = ANY (ARRAY['retiro'::text, 'devolucion_prestamo'::text, 'faltante_fondo_asumido'::text, 'faltante_fondo_deuda'::text, 'pago_planilla'::text, 'pago_sunat'::text, 'pago_claure'::text])) THEN ((cuenta_origen_id IS NOT NULL) AND (cuenta_destino_id IS NULL))\n    ELSE ((cuenta_origen_id IS NOT NULL) AND (cuenta_destino_id IS NOT NULL) AND (cuenta_origen_id <> cuenta_destino_id))\nEND)",
+  "definicion": "CHECK (\nCASE\n    WHEN (tipo = ANY (ARRAY['aporte'::text, 'prestamo'::text, 'pago_deuda_fondo'::text, 'sobrante_por_explicar'::text])) THEN ((cuenta_origen_id IS NULL) AND (cuenta_destino_id IS NOT NULL))\n    WHEN (tipo = ANY (ARRAY['retiro'::text, 'devolucion_prestamo'::text, 'faltante_fondo_asumido'::text, 'faltante_fondo_deuda'::text, 'pago_planilla'::text, 'pago_sunat'::text, 'pago_claure'::text, 'faltante_por_explicar'::text])) THEN ((cuenta_origen_id IS NOT NULL) AND (cuenta_destino_id IS NULL))\n    ELSE ((cuenta_origen_id IS NOT NULL) AND (cuenta_destino_id IS NOT NULL) AND (cuenta_origen_id <> cuenta_destino_id))\nEND)",
   "tabla": "retail.movimientos_dinero"
  },
  {
@@ -8731,7 +9126,7 @@
  },
  {
   "conname": "movimientos_dinero_tipo_check",
-  "definicion": "CHECK ((tipo = ANY (ARRAY['aporte'::text, 'prestamo'::text, 'retiro'::text, 'devolucion_prestamo'::text, 'deposito'::text, 'abono_tarjeta'::text, 'pago_tarjeta'::text, 'entre_cuentas'::text, 'entrega_fondo'::text, 'devolucion_fondo'::text, 'faltante_fondo_asumido'::text, 'faltante_fondo_deuda'::text, 'pago_deuda_fondo'::text, 'pago_planilla'::text, 'pago_sunat'::text, 'pago_claure'::text])))",
+  "definicion": "CHECK ((tipo = ANY (ARRAY['aporte'::text, 'prestamo'::text, 'retiro'::text, 'devolucion_prestamo'::text, 'deposito'::text, 'abono_tarjeta'::text, 'pago_tarjeta'::text, 'entre_cuentas'::text, 'entrega_fondo'::text, 'devolucion_fondo'::text, 'faltante_fondo_asumido'::text, 'faltante_fondo_deuda'::text, 'pago_deuda_fondo'::text, 'pago_planilla'::text, 'pago_sunat'::text, 'pago_claure'::text, 'faltante_por_explicar'::text, 'sobrante_por_explicar'::text])))",
   "tabla": "retail.movimientos_dinero"
  },
  {
@@ -11475,6 +11870,106 @@
   "tabla": "retail.preferencias_colaborador"
  },
  {
+  "conname": "prendas_consignadas_categoria_id_fkey",
+  "definicion": "FOREIGN KEY (categoria_id) REFERENCES retail.categorias(id)",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_codigo_valido",
+  "definicion": "CHECK ((codigo ~ '^[A-Z]{2,6}-[0-9]{4,}$'::text))",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_color_codigo_fkey",
+  "definicion": "FOREIGN KEY (color_codigo) REFERENCES retail.colores(codigo)",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_consignante_id_fkey",
+  "definicion": "FOREIGN KEY (consignante_id) REFERENCES retail.consignantes(id)",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_estado_valido",
+  "definicion": "CHECK ((estado = ANY (ARRAY['en_tienda'::text, 'vendida'::text, 'devuelta_al_dueno'::text, 'perdida'::text, 'anulada'::text])))",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_etiquetada_por_fkey",
+  "definicion": "FOREIGN KEY (etiquetada_por) REFERENCES personas(id)",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_monto_perdida_valido",
+  "definicion": "CHECK (((monto_perdida IS NULL) OR (monto_perdida >= (0)::numeric)))",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_numero_valido",
+  "definicion": "CHECK ((numero >= 1))",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_perdida_con_monto",
+  "definicion": "CHECK (((estado = 'perdida'::text) = (monto_perdida IS NOT NULL)))",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_precio_valido",
+  "definicion": "CHECK (((precio > (0)::numeric) AND (precio <= 99999.99)))",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_talla_id_fkey",
+  "definicion": "FOREIGN KEY (talla_id) REFERENCES retail.tallas(id)",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_ubicacion_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_vendida_con_linea",
+  "definicion": "CHECK (((estado = 'vendida'::text) = (venta_item_id IS NOT NULL)))",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_venta_item_id_fkey",
+  "definicion": "FOREIGN KEY (venta_item_id) REFERENCES retail.venta_items(id)",
+  "tabla": "retail.prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_historia_detalle_objeto",
+  "definicion": "CHECK ((jsonb_typeof(detalle) = 'object'::text))",
+  "tabla": "retail.prendas_consignadas_historia"
+ },
+ {
+  "conname": "prendas_consignadas_historia_evento_valido",
+  "definicion": "CHECK ((evento = ANY (ARRAY['etiquetada'::text, 'corregida'::text, 'anulada'::text, 'vendida'::text, 'devuelta_por_cliente'::text, 'venta_anulada'::text, 'devuelta_al_dueno'::text, 'perdida'::text])))",
+  "tabla": "retail.prendas_consignadas_historia"
+ },
+ {
+  "conname": "prendas_consignadas_historia_persona_id_fkey",
+  "definicion": "FOREIGN KEY (persona_id) REFERENCES personas(id)",
+  "tabla": "retail.prendas_consignadas_historia"
+ },
+ {
+  "conname": "prendas_consignadas_historia_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.prendas_consignadas_historia"
+ },
+ {
+  "conname": "prendas_consignadas_historia_prenda_id_fkey",
+  "definicion": "FOREIGN KEY (prenda_id) REFERENCES retail.prendas_consignadas(id)",
+  "tabla": "retail.prendas_consignadas_historia"
+ },
+ {
   "conname": "prendas_danadas_arreglo_con_nota",
   "definicion": "CHECK (((estado <> 'se_arreglo'::text) OR (char_length(btrim(COALESCE(nota, ''::text))) >= 3)))",
   "tabla": "retail.prendas_danadas"
@@ -13055,6 +13550,31 @@
   "tabla": "retail.proformas"
  },
  {
+  "conname": "propietarios_agregado_por_fkey",
+  "definicion": "FOREIGN KEY (agregado_por) REFERENCES personas(id)",
+  "tabla": "retail.propietarios"
+ },
+ {
+  "conname": "propietarios_persona_id_fkey",
+  "definicion": "FOREIGN KEY (persona_id) REFERENCES personas(id)",
+  "tabla": "retail.propietarios"
+ },
+ {
+  "conname": "propietarios_pkey",
+  "definicion": "PRIMARY KEY (id)",
+  "tabla": "retail.propietarios"
+ },
+ {
+  "conname": "propietarios_quitado_completo",
+  "definicion": "CHECK (((quitado_at IS NULL) = (quitado_por IS NULL)))",
+  "tabla": "retail.propietarios"
+ },
+ {
+  "conname": "propietarios_quitado_por_fkey",
+  "definicion": "FOREIGN KEY (quitado_por) REFERENCES personas(id)",
+  "tabla": "retail.propietarios"
+ },
+ {
   "conname": "proveedor_creditos_caja_movimiento_id_fkey",
   "definicion": "FOREIGN KEY (caja_movimiento_id) REFERENCES retail.caja_movimientos(id)",
   "tabla": "retail.proveedor_creditos"
@@ -13746,7 +14266,7 @@
  },
  {
   "conname": "rendimiento_fotos_rol_check",
-  "definicion": "CHECK (((rol <> 'postgres'::text) AND (rol !~ '^supabase_'::text)))",
+  "definicion": "CHECK (((nombre ~~ 'realtime\\_%'::text) OR ((rol <> 'postgres'::text) AND (rol !~ '^supabase_'::text))))",
   "tabla": "retail.rendimiento_fotos"
  },
  {
@@ -14643,6 +15163,31 @@
   "conname": "series_comprobantes_ubicacion_id_fkey",
   "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
   "tabla": "retail.series_comprobantes"
+ },
+ {
+  "conname": "series_guias_pkey",
+  "definicion": "PRIMARY KEY (ubicacion_id)",
+  "tabla": "retail.series_guias"
+ },
+ {
+  "conname": "series_guias_serie_check",
+  "definicion": "CHECK ((serie ~ '^T[A-Z0-9]{3}$'::text))",
+  "tabla": "retail.series_guias"
+ },
+ {
+  "conname": "series_guias_serie_unica",
+  "definicion": "UNIQUE (serie)",
+  "tabla": "retail.series_guias"
+ },
+ {
+  "conname": "series_guias_siguiente_numero_check",
+  "definicion": "CHECK ((siguiente_numero > 0))",
+  "tabla": "retail.series_guias"
+ },
+ {
+  "conname": "series_guias_ubicacion_id_fkey",
+  "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
+  "tabla": "retail.series_guias"
  },
  {
   "conname": "sire_lineas_car_check",
@@ -15545,6 +16090,41 @@
   "tabla": "retail.transferencias"
  },
  {
+  "conname": "transportistas_codigo_entidad_autorizadora_check",
+  "definicion": "CHECK (((codigo_entidad_autorizadora IS NULL) OR (btrim(codigo_entidad_autorizadora) <> ''::text)))",
+  "tabla": "retail.transportistas"
+ },
+ {
+  "conname": "transportistas_numero_autorizacion_check",
+  "definicion": "CHECK (((numero_autorizacion IS NULL) OR (btrim(numero_autorizacion) <> ''::text)))",
+  "tabla": "retail.transportistas"
+ },
+ {
+  "conname": "transportistas_numero_registro_mtc_check",
+  "definicion": "CHECK (((numero_registro_mtc IS NULL) OR (btrim(numero_registro_mtc) <> ''::text)))",
+  "tabla": "retail.transportistas"
+ },
+ {
+  "conname": "transportistas_pkey",
+  "definicion": "PRIMARY KEY (ruc)",
+  "tabla": "retail.transportistas"
+ },
+ {
+  "conname": "transportistas_predeterminado_activo",
+  "definicion": "CHECK (((NOT predeterminado) OR activo))",
+  "tabla": "retail.transportistas"
+ },
+ {
+  "conname": "transportistas_razon_social_check",
+  "definicion": "CHECK ((btrim(razon_social) <> ''::text))",
+  "tabla": "retail.transportistas"
+ },
+ {
+  "conname": "transportistas_ruc_check",
+  "definicion": "CHECK ((ruc ~ '^[0-9]{11}$'::text))",
+  "tabla": "retail.transportistas"
+ },
+ {
   "conname": "traslado_sobrantes_cantidad_check",
   "definicion": "CHECK ((cantidad > 0))",
   "tabla": "retail.traslado_sobrantes"
@@ -15628,6 +16208,11 @@
   "conname": "ubicacion_cierres_web_ubicacion_id_fkey",
   "definicion": "FOREIGN KEY (ubicacion_id) REFERENCES retail.ubicaciones(id)",
   "tabla": "retail.ubicacion_cierres_web"
+ },
+ {
+  "conname": "ubicacion_datos_fiscales_codigo_establecimiento_check",
+  "definicion": "CHECK (((codigo_establecimiento IS NULL) OR (codigo_establecimiento ~ '^[0-9]{4}$'::text)))",
+  "tabla": "retail.ubicacion_datos_fiscales"
  },
  {
   "conname": "ubicacion_datos_fiscales_pkey",
@@ -15908,6 +16493,21 @@
   "conname": "variantes_nacidas_al_recibir_variante_id_fkey",
   "definicion": "FOREIGN KEY (variante_id) REFERENCES retail.variantes(id) ON DELETE CASCADE",
   "tabla": "retail.variantes_nacidas_al_recibir"
+ },
+ {
+  "conname": "vehiculos_descripcion_check",
+  "definicion": "CHECK (((descripcion IS NULL) OR ((btrim(descripcion) <> ''::text) AND (length(descripcion) <= 60))))",
+  "tabla": "retail.vehiculos"
+ },
+ {
+  "conname": "vehiculos_pkey",
+  "definicion": "PRIMARY KEY (placa)",
+  "tabla": "retail.vehiculos"
+ },
+ {
+  "conname": "vehiculos_placa_check",
+  "definicion": "CHECK ((placa ~ '^[A-Z0-9]{6,8}$'::text))",
+  "tabla": "retail.vehiculos"
  },
  {
   "conname": "venta_anulacion_items_condicion_check",

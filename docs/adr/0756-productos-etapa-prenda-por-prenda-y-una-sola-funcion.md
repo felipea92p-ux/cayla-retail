@@ -1,6 +1,6 @@
 # ADR-0756 · Productos: la etapa de una prenda se busca prenda por prenda, y la pantalla pide una sola función
 
-- **Fecha:** 2026-12-22 · **Estado:** construido, **sin pegar en producción** (espera el OK de Felipe). Dos migraciones, una por parte:
+- **Fecha:** 2026-12-22 · **Estado:** construido, y sus dos migraciones **pegadas en producción el 2026-12-23**, una por parte:
   `20261223004000_etapa_de_prenda_desde_las_ordenes.sql` (parte 1) y `20261223005000_productos_pagina_en_un_viaje.sql` (parte 2, más
   cambios de la web en `apps/web/lib/catalogo-v2.ts`, `lib/productos-pagina*.ts` y `app/(app)/productos/page.tsx`).
 - **Pidió:** Felipe, al aprobar las correcciones del informe `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`

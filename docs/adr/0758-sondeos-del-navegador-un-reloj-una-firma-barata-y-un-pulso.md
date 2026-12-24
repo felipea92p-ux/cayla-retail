@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-22, terminado el 2026-12-23 · **Estado:** los tres pasos construidos. El paso 1 es solo web. El paso 2 es la migración
   `20261223013000_campanas_firma_barata.sql` y el paso 3 la migración `20261223014000_pulso.sql` más la web que la usa. Las dos migraciones
-  están **sin pegar en producción**. Orden: primero la 013000, después la 014000, y recién entonces la web. Respecto de `20261223035000`
+  están **pegadas en producción desde el 2026-12-23**, en su orden: primero la 013000, después la 014000, y recién entonces la web. Respecto de `20261223035000`
   (los vocabularios, ADR-0765), en cualquier orden.
 - **Pidió:** Felipe, al aprobar las correcciones del informe de rendimiento (`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`,
   hallazgo H3).

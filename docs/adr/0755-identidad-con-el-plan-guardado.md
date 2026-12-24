@@ -1,7 +1,7 @@
 # ADR-0755 — «Quién eres» y «qué puedes» con el plan guardado: dos fichas de identidad y las puertas en PL/pgSQL
 
-- **Fecha:** 2026-12-22 · **Estado:** construido y verificado en una copia local. **La migración
-  `20261223002000_identidad_con_el_plan_guardado.sql` NO está en producción**: la pega Felipe (ver «En producción»).
+- **Fecha:** 2026-12-22 · **Estado:** construido, verificado en una copia local y **pegado en producción el 2026-12-23
+  por la noche** (`20261223002000_identidad_con_el_plan_guardado.sql`): las 44 cuentas respondieron lo mismo antes y después.
 - **Pidió:** Felipe, al aprobar los 13 hallazgos del informe de rendimiento
   (`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`). Este es el H6.
 - **Sigue a:** ADR-0657 (la identidad en un viaje, la convención «puerta y regla por fila», y `fn_ve_modulo` pendiente «con su
@@ -248,8 +248,8 @@ cifra absoluta. Cada celda es el rango de las tres cuentas; la tabla cuenta por 
 
 ## Qué queda sin verificar
 
-- **Producción.** No se leyó ni se tocó. Falta comprobar allá el md5, los ajustes, el dueño y los permisos de las quince (la
-  consulta está en «En producción»); la migración aborta sola si algo no coincide.
+- **Producción, por pantalla.** El 2026-12-23 se pegó, las quince quedaron como se probaron y las 44 cuentas respondieron lo mismo antes y después.
+  Cuánto baja cada pantalla allá no se midió.
 - **Cuánto baja en producción.** Los milisegundos son de una copia local con el seed (3 personas, 3 sedes) y la máquina cargada.
   Allá `public.personas` tiene 39 columnas, más índices y RLS de Dynamic: la primera llamada de una conexión carga más catálogo que
   aquí, y eso no baja. Se mide con `pg_stat_statements` a las 24 h.

@@ -1,7 +1,7 @@
 # ADR-0761 · Finanzas bajo el tope de 8 segundos: lo que se calculaba de más, y lo que todavía no se pudo quitar
 
-- **Fecha:** 2026-12-22, terminado el 2026-12-23 · **Estado:** construido en una rama local, **sin pegar en producción** (las dos migraciones las pega Felipe:
-  `20261223024000` y `20261223025000`). La web cambia en dos lecturas y funciona con o sin la segunda migración.
+- **Fecha:** 2026-12-22, terminado el 2026-12-23 · **Estado:** construido, y sus dos migraciones **pegadas en producción el 2026-12-23 por la noche**
+  (`20261223024000`, en cuatro partes, y `20261223025000`). La web cambia en dos lecturas y funciona con o sin la segunda migración.
 - **Pidió:** Felipe aprobó corregir los hallazgos del informe de rendimiento del 2026-12-22
   (`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`); este ADR es su hallazgo H9, la parte de Finanzas.
 - **Sigue a:** ADR-0583 (lecturas que escalan), ADR-0622 (medir con un año de datos, candado md5), ADR-0633 (la foto del diario),
@@ -92,6 +92,9 @@ Ninguna de las cinco es lenta por tamaño. Repiten trabajo:
 - **Cuatro índices parciales** (`movimientos.cambio_id`, `movimientos.transferencia_recepcion_id`, `ventas.anulado_en` y
   `venta_items.venta_id` de las líneas con costo 0): solo guardan las filas que tienen el dato, así que una venta o un movimiento de todos
   los días no los toca. El último es el que quita el salto de la sexta llamada (punto 6): son pocas líneas y los dos planes leen solo esas.
+  **Se pegan una tabla por parte** porque crear un índice frena la escritura de su tabla hasta que termina la ejecución: todos en una sola,
+  una venta esperaría por las tres tablas a la vez y dos transacciones podrían cruzarse. Por partes, cada espera es la de su tabla (de 14 a
+  38 ms por índice con un año de datos), y así se pudo pegar con tiendas vendiendo.
 - **Una puerta nueva para el libro diario, `fn_diario_entero`:** llama una vez a `fn_diario` y devuelve todas sus líneas en un solo
   valor `json`, en el orden con que la web las paginaba. La web la usa en sus dos lecturas del diario (`lib/diario-entero.ts`) y, si la
   base todavía no la tiene, lee por páginas como antes. `json` y no `jsonb`: aquí solo se arma y se manda (0,83 a 0,90 s contra 1,01 a
@@ -183,6 +186,7 @@ el corte de 8 s ya hace de freno. Si un período largo empieza a pesar, lo que t
    fecha es el de la fecha mayor cortado por fecha, así que bastaría armarlo una vez; pero para pasárselo a esas dos funciones hay
    que cambiarlas a ellas y a `fn_dinero_libro`, que entre las tres llevan más de veinte migraciones ancladas y unas treinta pruebas
    que las vuelven a pegar. Va en su propia sesión, con sus ayudantes `_deshacer`.
+   **Hecho después, en el ADR-0769** (`20261223214000`): el libro se arma una vez por lectura.
 2. **El mes en curso se arma dos veces dentro del balance** (arriba, «Descarté»). Con las correcciones de aquí cada una de las dos
    cuesta la mitad, pero siguen siendo dos.
 3. **Lo fijo del diario.** Aunque se pida un solo día, el diario vivo lee cosas que no dependen del rango:
@@ -202,7 +206,7 @@ el corte de 8 s ya hace de freno. Si un período largo empieza a pesar, lo que t
 
 | Decisión | Ganas | Pagas |
 |---|---|---|
-| **Una sesión para el libro del dinero** (`fn_dinero_libro` una vez por lectura en el flujo y en el Resumen) | `fn_flujo_caja_real_dias` baja a una fracción (13 libros → 1) y «lo rápido» del Resumen, de 5 libros a 1 | Tocar tres funciones con mucha historia y adaptar unas treinta pruebas |
+| **Una sesión para el libro del dinero. Hecho: ADR-0769** (`fn_dinero_libro` una vez por lectura en el flujo y en el Resumen) | `fn_flujo_caja_real_dias` baja a una fracción (13 libros → 1) y «lo rápido» del Resumen, de 5 libros a 1 | Tocar tres funciones con mucha historia y adaptar unas treinta pruebas |
 | **Guardar al cierre del día el saldo de las cuentas del Taller** (o la foto del mes en curso hasta ayer) | El balance deja de armar el diario del mes dos veces | Un dato derivado más que mantener; un trabajo programado |
 
 ## Cómo se verificó

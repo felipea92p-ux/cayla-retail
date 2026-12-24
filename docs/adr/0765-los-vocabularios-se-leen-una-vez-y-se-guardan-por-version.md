@@ -1,7 +1,7 @@
 # ADR-0765 · Los vocabularios se leen una vez y se guardan por versión
 
-- **Fecha:** 2026-12-22 · **Estado:** construido y probado en local (base `cayla_p_pantallas_b`). **Una migración, sin pegar todavía:**
-  `20261223035000_vocabularios_suben_la_version_del_catalogo.sql`. **Va antes que la web** (ver «Orden»).
+- **Fecha:** 2026-12-22 · **Estado:** construido y probado en local (base `cayla_p_pantallas_b`). **Una migración, pegada en producción el
+  2026-12-23:** `20261223035000_vocabularios_suben_la_version_del_catalogo.sql`. **Iba antes que la web** (ver «Orden»).
 - **Pedido (Felipe):** corregir lo que encontró el análisis de rendimiento de la base
   (`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`, hallazgo H5, puntos 2 a 4).
 - **Toca:** la copia por versión del catálogo (`lib/copia-por-version.ts`, 2026-09-23 y 2026-11-13), ADR-0622 (lecturas a la par),

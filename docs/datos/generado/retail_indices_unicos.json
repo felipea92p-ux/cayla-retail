@@ -35,6 +35,11 @@
   "tablename": "ajustes_inventario_intentos"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX anotaciones_por_otra_persona_pkey ON retail.anotaciones_por_otra_persona USING btree (id)",
+  "indexname": "anotaciones_por_otra_persona_pkey",
+  "tablename": "anotaciones_por_otra_persona"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX apartados_pkey ON retail.apartados USING btree (id)",
   "indexname": "apartados_pkey",
   "tablename": "apartados"
@@ -225,6 +230,16 @@
   "tablename": "cambio_notas"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX cambio_pagos_pkey ON retail.cambio_pagos USING btree (id)",
+  "indexname": "cambio_pagos_pkey",
+  "tablename": "cambio_pagos"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX cambio_pagos_un_medio_por_cambio ON retail.cambio_pagos USING btree (cambio_id, metodo)",
+  "indexname": "cambio_pagos_un_medio_por_cambio",
+  "tablename": "cambio_pagos"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX cambio_salidas_cambio_id_variante_id_key ON retail.cambio_salidas USING btree (cambio_id, variante_id)",
   "indexname": "cambio_salidas_cambio_id_variante_id_key",
   "tablename": "cambio_salidas"
@@ -328,6 +343,11 @@
   "indexdef": "CREATE UNIQUE INDEX campana_web_previas_pkey ON retail.campana_web_previas USING btree (id)",
   "indexname": "campana_web_previas_pkey",
   "tablename": "campana_web_previas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX campanas_version_pkey ON retail.campanas_version USING btree (id)",
+  "indexname": "campanas_version_pkey",
+  "tablename": "campanas_version"
  },
  {
   "indexdef": "CREATE UNIQUE INDEX canales_venta_pkey ON retail.canales_venta USING btree (clave)",
@@ -900,6 +920,11 @@
   "tablename": "conciliaciones"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX conductores_pkey ON retail.conductores USING btree (numero_documento)",
+  "indexname": "conductores_pkey",
+  "tablename": "conductores"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX configuracion_empresa_pkey ON retail.configuracion_empresa USING btree (id)",
   "indexname": "configuracion_empresa_pkey",
   "tablename": "configuracion_empresa"
@@ -913,6 +938,16 @@
   "indexdef": "CREATE UNIQUE INDEX configuracion_tienda_web_pkey ON retail.configuracion_tienda_web USING btree (id)",
   "indexname": "configuracion_tienda_web_pkey",
   "tablename": "configuracion_tienda_web"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX consignantes_pkey ON retail.consignantes USING btree (id)",
+  "indexname": "consignantes_pkey",
+  "tablename": "consignantes"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX consignantes_sigla_unica ON retail.consignantes USING btree (sigla)",
+  "indexname": "consignantes_sigla_unica",
+  "tablename": "consignantes"
  },
  {
   "indexdef": "CREATE UNIQUE INDEX conteo_items_conteo_id_variante_id_key ON retail.conteo_items USING btree (conteo_id, variante_id)",
@@ -1153,6 +1188,16 @@
   "indexdef": "CREATE UNIQUE INDEX despacho_items_pkey ON retail.despacho_items USING btree (id)",
   "indexname": "despacho_items_pkey",
   "tablename": "despacho_items"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX despacho_items_sacados_linea ON retail.despacho_items_sacados USING btree (despacho_item_id) WHERE (despacho_item_id IS NOT NULL)",
+  "indexname": "despacho_items_sacados_linea",
+  "tablename": "despacho_items_sacados"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX despacho_items_sacados_pkey ON retail.despacho_items_sacados USING btree (id)",
+  "indexname": "despacho_items_sacados_pkey",
+  "tablename": "despacho_items_sacados"
  },
  {
   "indexdef": "CREATE UNIQUE INDEX despacho_observaciones_pkey ON retail.despacho_observaciones USING btree (id)",
@@ -1485,6 +1530,11 @@
   "tablename": "frescura_vara_cayla"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX funciones_por_otra_persona_pkey ON retail.funciones_por_otra_persona USING btree (funcion)",
+  "indexname": "funciones_por_otra_persona_pkey",
+  "tablename": "funciones_por_otra_persona"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX gasto_correcciones_lote_dato ON retail.gasto_correcciones USING btree (lote, gasto_id, campo)",
   "indexname": "gasto_correcciones_lote_dato",
   "tablename": "gasto_correcciones"
@@ -1615,6 +1665,26 @@
   "tablename": "grupos_mix"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX guias_remision_clave_emision_unica ON retail.guias_remision USING btree (clave_emision) WHERE (clave_emision IS NOT NULL)",
+  "indexname": "guias_remision_clave_emision_unica",
+  "tablename": "guias_remision"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX guias_remision_pkey ON retail.guias_remision USING btree (id)",
+  "indexname": "guias_remision_pkey",
+  "tablename": "guias_remision"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX guias_remision_serie_numero_unico ON retail.guias_remision USING btree (serie, numero)",
+  "indexname": "guias_remision_serie_numero_unico",
+  "tablename": "guias_remision"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX guias_remision_transferencia_id_key ON retail.guias_remision USING btree (transferencia_id)",
+  "indexname": "guias_remision_transferencia_id_key",
+  "tablename": "guias_remision"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX guias_vistas_pkey ON retail.guias_vistas USING btree (quien, guia)",
   "indexname": "guias_vistas_pkey",
   "tablename": "guias_vistas"
@@ -1658,6 +1728,16 @@
   "indexdef": "CREATE UNIQUE INDEX impresiones_una_viva_por_venta ON retail.impresiones USING btree (venta_id) WHERE (estado <> 'impresa'::text)",
   "indexname": "impresiones_una_viva_por_venta",
   "tablename": "impresiones"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX impresiones_etiquetas_pkey ON retail.impresiones_etiquetas USING btree (id)",
+  "indexname": "impresiones_etiquetas_pkey",
+  "tablename": "impresiones_etiquetas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX impresiones_etiquetas_token ON retail.impresiones_etiquetas USING btree (token_cliente)",
+  "indexname": "impresiones_etiquetas_token",
+  "tablename": "impresiones_etiquetas"
  },
  {
   "indexdef": "CREATE UNIQUE INDEX impuestos_pagos_movimiento_id_mes_concepto_key ON retail.impuestos_pagos USING btree (movimiento_id, mes, concepto)",
@@ -1743,6 +1823,11 @@
   "indexdef": "CREATE UNIQUE INDEX invariantes_corridas_pkey ON retail.invariantes_corridas USING btree (id)",
   "indexname": "invariantes_corridas_pkey",
   "tablename": "invariantes_corridas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX invariantes_rondas_pkey ON retail.invariantes_rondas USING btree (id)",
+  "indexname": "invariantes_rondas_pkey",
+  "tablename": "invariantes_rondas"
  },
  {
   "indexdef": "CREATE UNIQUE INDEX lider_modulos_ocultos_pkey ON retail.lider_modulos_ocultos USING btree (modulo)",
@@ -2415,6 +2500,31 @@
   "tablename": "preferencias_colaborador"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX prendas_consignadas_codigo_unico ON retail.prendas_consignadas USING btree (codigo)",
+  "indexname": "prendas_consignadas_codigo_unico",
+  "tablename": "prendas_consignadas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX prendas_consignadas_numero_unico ON retail.prendas_consignadas USING btree (consignante_id, numero)",
+  "indexname": "prendas_consignadas_numero_unico",
+  "tablename": "prendas_consignadas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX prendas_consignadas_pkey ON retail.prendas_consignadas USING btree (id)",
+  "indexname": "prendas_consignadas_pkey",
+  "tablename": "prendas_consignadas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX prendas_consignadas_venta_item_unico ON retail.prendas_consignadas USING btree (venta_item_id) WHERE (venta_item_id IS NOT NULL)",
+  "indexname": "prendas_consignadas_venta_item_unico",
+  "tablename": "prendas_consignadas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX prendas_consignadas_historia_pkey ON retail.prendas_consignadas_historia USING btree (id)",
+  "indexname": "prendas_consignadas_historia_pkey",
+  "tablename": "prendas_consignadas_historia"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX prendas_danadas_cambio_id_key ON retail.prendas_danadas USING btree (cambio_id)",
   "indexname": "prendas_danadas_cambio_id_key",
   "tablename": "prendas_danadas"
@@ -2770,6 +2880,16 @@
   "tablename": "proformas"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX propietarios_activo_uno ON retail.propietarios USING btree (persona_id) WHERE (quitado_at IS NULL)",
+  "indexname": "propietarios_activo_uno",
+  "tablename": "propietarios"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX propietarios_pkey ON retail.propietarios USING btree (id)",
+  "indexname": "propietarios_pkey",
+  "tablename": "propietarios"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX proveedor_creditos_pkey ON retail.proveedor_creditos USING btree (id)",
   "indexname": "proveedor_creditos_pkey",
   "tablename": "proveedor_creditos"
@@ -3060,6 +3180,16 @@
   "tablename": "series_comprobantes"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX series_guias_pkey ON retail.series_guias USING btree (ubicacion_id)",
+  "indexname": "series_guias_pkey",
+  "tablename": "series_guias"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX series_guias_serie_unica ON retail.series_guias USING btree (serie)",
+  "indexname": "series_guias_serie_unica",
+  "tablename": "series_guias"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX sire_lineas_pkey ON retail.sire_lineas USING btree (id)",
   "indexname": "sire_lineas_pkey",
   "tablename": "sire_lineas"
@@ -3255,6 +3385,16 @@
   "tablename": "transferencias"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX transportistas_pkey ON retail.transportistas USING btree (ruc)",
+  "indexname": "transportistas_pkey",
+  "tablename": "transportistas"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX transportistas_un_predeterminado ON retail.transportistas USING btree ((true)) WHERE predeterminado",
+  "indexname": "transportistas_un_predeterminado",
+  "tablename": "transportistas"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX traslado_sobrantes_pkey ON retail.traslado_sobrantes USING btree (id)",
   "indexname": "traslado_sobrantes_pkey",
   "tablename": "traslado_sobrantes"
@@ -3343,6 +3483,11 @@
   "indexdef": "CREATE UNIQUE INDEX variantes_nacidas_al_recibir_pkey ON retail.variantes_nacidas_al_recibir USING btree (variante_id)",
   "indexname": "variantes_nacidas_al_recibir_pkey",
   "tablename": "variantes_nacidas_al_recibir"
+ },
+ {
+  "indexdef": "CREATE UNIQUE INDEX vehiculos_pkey ON retail.vehiculos USING btree (placa)",
+  "indexname": "vehiculos_pkey",
+  "tablename": "vehiculos"
  },
  {
   "indexdef": "CREATE UNIQUE INDEX venta_anulacion_items_pkey ON retail.venta_anulacion_items USING btree (id)",
