@@ -1,7 +1,7 @@
 # ADR-0763 — Higiene de índices: Tráfico lee por un B-tree de fecha y planifica con sus fechas; `produccion_fases` pierde su índice repetido
 
-- **Fecha:** 2026-12-22 · **Estado:** construido y probado en local. Al escribir esto, la migración
-  `20261223032000_higiene_de_indices.sql` **no está en producción**: se pega con el OK de Felipe.
+- **Fecha:** 2026-12-22 · **Estado:** construido, y su migración (`20261223032000_higiene_de_indices.sql`) **pegada en
+  producción el 2026-12-24 al mediodía**, con el OK de Felipe. Ese día la tabla tenía 12.074 filas y nadie quedó esperando.
 - **Pidió:** Felipe aprobó corregir los 13 hallazgos de `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`. Este
   es el H13, «Higiene».
 - **Sigue a:** ADR-0622 (medir con volumen, contar bloques y no cambiar ninguna respuesta) y ADR-0400 (las fases de una orden).
