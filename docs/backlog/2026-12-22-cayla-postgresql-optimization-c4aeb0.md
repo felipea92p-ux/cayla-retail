@@ -1,4 +1,4 @@
-## 🔬 Rendimiento de la base: Retail, tienda web y Dynamic (2026-12-22 y 23) — en producción salvo dos migraciones; rama `claude/cayla-postgresql-optimization-c4aeb0`
+## 🔬 Rendimiento de la base: Retail, tienda web y Dynamic (2026-12-22 y 23) — en producción salvo una migración; rama `claude/cayla-postgresql-optimization-c4aeb0`
 
 Informe: `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md` (los H de abajo son sus secciones; lo que cambió al
 construir, en su «8 bis»). **Hecho en el código no es pegado en producción:** qué migración está pegada lo dice la tabla del final.
@@ -17,7 +17,7 @@ construir, en su «8 bis»). **Hecho en el código no es pegado en producción:*
 
 **Falta:**
 - [x] Quince de las diecisiete migraciones de Retail, pegadas en producción el 2026-12-23 por la noche (tabla de abajo), con sus controles antes y después. Ya están la `022000`, que pide la tienda, y la `035000`, que pide la web.
-- [ ] **POR PEGAR `20261223032000`** (higiene de índices; anotado el 2026-12-23): no depende de la web ni la web de ella. Mientras falte, Tienda web ▸ Tráfico tarda lo mismo que hoy.
+- [x] **`20261223032000`** (higiene de índices), pegada en producción el 2026-12-24 al mediodía: los dos índices viejos ya no están, el nuevo quedó válido y una lectura de un día de `retail.trafico_web` entra por él.
 - [ ] **H4, parte 2 · POR PEGAR `20261223020000`** (anotado el 2026-12-23) (saca `stock` y `ventas` de la publicación): solo cuando la web nueva lleve un día publicada y `select count(*) from realtime.subscription` dé 0.
 - [ ] **El tope de consultas a la vez por pantalla** (ADR-0767) queda construido y apagado: se enciende con una variable cuando haya una semana de medidas con lo demás puesto.
 - [ ] **H12 · Medir la red desde las tres sedes** antes de pensar en mover la región.
@@ -38,7 +38,7 @@ construir, en su «8 bis»). **Hecho en el código no es pegado en producción:*
 
 | Migración | Qué es | Partes | Cuándo | Pegada |
 |---|---|---|---|---|
-| `20261223032000` | Higiene: índice de `trafico_web` y dos repetidos | 1 | con las tiendas cerradas | no |
+| `20261223032000` | Higiene: índice de `trafico_web` y dos repetidos | 1 | con las tiendas cerradas | sí, 2026-12-24 (de día, con el OK de Felipe) |
 | `20261223004000` | `fn_productos_por_etapa` | 1 | con las tiendas cerradas | sí, 2026-12-23 |
 | `20261223010000` | Vigía de invariantes por pasos | 1 | con las tiendas cerradas | sí, 2026-12-23 |
 | `20261223011000` | La foto del diario escribe solo lo que cambió | 1 | con las tiendas cerradas | sí, 2026-12-23 |
