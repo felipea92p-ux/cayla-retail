@@ -893,9 +893,10 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   // El escáner es la ruta principal de la caja, así que el foco vuelve a él solo.
   // `autoFocus` del campo solo actúa al montar — y si la pantalla cargó con la caja
   // cerrada, el campo se montó `disabled`. Al abrir caja, `router.refresh()` trae el
-  // `cajaId`, el campo se habilita y esto lo enfoca.
+  // `cajaId`, el campo se habilita y esto lo enfoca. Sin mover la lista (`preventScroll`): corre al terminar de cargar, y si
+  // subía el catálogo mientras alguien tocaba una talla de más abajo, ese primer toque caía en otra prenda y se perdía.
   useEffect(() => {
-    if (!bloqueado && !hayModal) buscador.current?.focus();
+    if (!bloqueado && !hayModal) buscador.current?.focus({ preventScroll: true });
   }, [bloqueado, hayModal]);
 
   // Las campañas de hoy no cargaron: se avisa AL ABRIR, no al rechazar un cobro con la
@@ -3027,12 +3028,11 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
       </div>
       )}
 
-      {/* El mostrador del celular (ADR-0773). La `key` lo vuelve a montar al despertar: así la lista y el freno de las cantidades quedan
-          enganchados a esta cara y no a la que se va. */}
+      {/* El mostrador del celular (ADR-0773). Al despertar es el MISMO, sin volver a montarse: si se rehacía, el primer toque de quien no
+          espera se perdía. La lista y el freno de las cantidades los toma recién en el celular; antes son de la otra cara. */}
       {(enCelular || !despierta) && (
         <div className="sm:hidden">
           <MostradorCelular
-            key={despierta ? "despierto" : "primer-pintado"}
             bloqueado={bloqueado}
             carrito={carritoConPiso}
             grupos={grupos.porLinea}
@@ -3040,8 +3040,8 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
             tambienEn={prendasEnOtrosTickets}
             duenosPorVariante={duenosPorVariante}
             duenoElegido={duenoVigente}
-            listaRef={listaTicket}
-            frenoCantidades={frenoCantidades}
+            listaRef={enCelular ? listaTicket : listaDeLaHoja}
+            frenoCantidades={enCelular ? frenoCantidades : frenoDeLaHoja}
             total={total}
             prendas={prendas}
             vale={valeDelTicket}

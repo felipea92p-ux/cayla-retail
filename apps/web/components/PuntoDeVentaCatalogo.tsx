@@ -160,8 +160,12 @@ export function PuntoDeVentaCatalogo({
     setCuantas(TANDA_GRILLA);
   }
   // Otra búsqueda es otra lista: se ve desde arriba, aunque el catálogo estuviera corrido hasta abajo.
+  // Solo si la búsqueda cambió: al cargar no cambió nada, y subir ahí movía la prenda bajo el dedo de quien ya la estaba tocando.
   const desplazable = useRef<HTMLDivElement>(null);
+  const listaVista = useRef(lista);
   useEffect(() => {
+    if (listaVista.current === lista) return;
+    listaVista.current = lista;
     desplazable.current?.scrollTo({ top: 0 });
   }, [lista]);
   const prendasVisibles = prendas.slice(0, cuantas);
