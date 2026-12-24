@@ -1,4 +1,4 @@
-## 🔬 Rendimiento de la base: Retail, tienda web y Dynamic (2026-12-22 y 23) — en producción salvo una migración; rama `claude/cayla-postgresql-optimization-c4aeb0`
+## 🔬 Rendimiento de la base: Retail, tienda web y Dynamic (2026-12-22 y 23) — en producción; rama `claude/cayla-postgresql-optimization-c4aeb0`
 
 Informe: `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md` (los H de abajo son sus secciones; lo que cambió al
 construir, en su «8 bis»). **Hecho en el código no es pegado en producción:** qué migración está pegada lo dice la tabla del final.
@@ -18,7 +18,8 @@ construir, en su «8 bis»). **Hecho en el código no es pegado en producción:*
 **Falta:**
 - [x] Quince de las diecisiete migraciones de Retail, pegadas en producción el 2026-12-23 por la noche (tabla de abajo), con sus controles antes y después. Ya están la `022000`, que pide la tienda, y la `035000`, que pide la web.
 - [x] **`20261223032000`** (higiene de índices), pegada en producción el 2026-12-24 al mediodía: los dos índices viejos ya no están, el nuevo quedó válido y una lectura de un día de `retail.trafico_web` entra por él.
-- [ ] **H4, parte 2 · POR PEGAR `20261223020000`** (anotado el 2026-12-23) (saca `stock` y `ventas` de la publicación): solo cuando la web nueva lleve un día publicada y `select count(*) from realtime.subscription` dé 0.
+- [x] **H4, parte 2 · `20261223020000`, pegada el 2026-12-24** (saca `stock` y `ventas` de la publicación): con el OK de Felipe y la llave del ADR-0759, porque la caja de Arequipa y un celular seguían en la web de antes.
+- [ ] **Confirmar que `realtime.list_changes` sigue apagado** (anotado el 2026-12-24): se detuvo a los 18 segundos de pegarla, pero una pestaña con la web de antes lo vuelve a encender al abrir una pantalla. Con esos dos equipos recargados, sus llamadas (4.349.085 a las 12:51) ya no deben crecer de un día a otro.
 - [ ] **El tope de consultas a la vez por pantalla** (ADR-0767) queda construido y apagado: se enciende con una variable cuando haya una semana de medidas con lo demás puesto.
 - [ ] **H12 · Medir la red desde las tres sedes** antes de pensar en mover la región.
 - [ ] **H8 · Precios y campañas** se siguen resolviendo dentro de cada función: con las tablas de hoy no se nota; mirar cuando haya más campañas vivas a la vez.
@@ -54,4 +55,4 @@ construir, en su «8 bis»). **Hecho en el código no es pegado en producción:*
 | `20261223013000` | La firma de campañas por contadores | 1 | corre al editar una campaña | sí, 2026-12-23 |
 | `20261223014000` | El pulso | 1 | después de la `013000` | sí, 2026-12-23 |
 | `20261223022000` | Las huellas y los niveles de la tienda | 1 | **antes de publicar la tienda** | sí, 2026-12-23 |
-| `20261223020000` | Saca `stock` y `ventas` de la publicación | 1 | con la web publicada y nadie en la de antes | no |
+| `20261223020000` | Saca `stock` y `ventas` de la publicación | 1 | con la web publicada y nadie en la de antes | sí, 2026-12-24 (con dos equipos en la de antes y el OK de Felipe) |

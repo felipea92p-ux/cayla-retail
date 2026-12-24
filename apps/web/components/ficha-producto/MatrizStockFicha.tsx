@@ -18,6 +18,7 @@ import type { Rasgo } from "@/lib/margen-por-rasgos";
 import { fondoDeColor } from "@/components/ui/MuestraColor";
 import { limpiarPrecio } from "@/lib/tabla-alta-reglas";
 import { costoEfectivo, textosCostoFijo, type CampoBloque, type FilaFicha } from "@/lib/variantes-ficha-reglas";
+import type { AlcancePrecio } from "@/lib/precio-aqui-reglas";
 import { anchoDeTallaPx, armarMatriz, etiquetaCambiada, rangoEnDosLineas, totalesMatriz, type Hueco } from "@/lib/matriz-ficha-reglas";
 import { cuentaDeLaTalla, fraseCostoPrenda } from "@/lib/costo-tallas-reglas";
 import { Ayuda } from "@/components/Ayuda";
@@ -55,17 +56,28 @@ export type BotonesDeColor = {
 
 export type VistaMatriz = "unidades" | CampoBloque | "etiquetas";
 
-/** En una terminal, la pestaña «Precios» escribe el precio de SU tienda (Felipe 2026-10-27: «que sea más simple, como en costos»).
- *  Es uno para toda la prenda, así que todas las tallas guardadas muestran el mismo número y escribir en una lo cambia en todas. */
+/** En una terminal, la pestaña «Precios» escribe el precio de SU tienda (Felipe 2026-10-27: «que sea más simple, como en costos»). A qué
+ *  alcanza lo escrito lo dice el selector: toda la prenda, un color o una talla (Felipe 2026-12-24). Las reglas: `lib/precio-aqui-reglas.ts`. */
 export type PrecioAquiMatriz = {
   sede: string;
+  alcance: AlcancePrecio;
+  /** Las opciones que distinguen algo en esta prenda; vacío = no hay selector. */
+  alcances: { clave: AlcancePrecio; etiqueta: string }[];
+  onAlcance: (a: AlcancePrecio) => void;
   /** Lo que se ve en la celda de una talla guardada: lo escrito o, sin tocar, el precio al que vende hoy la tienda. */
   valor: (f: FilaFicha) => string;
-  /** Lo escrito cambia el precio de la tienda (se pinta en ámbar, como un costo cambiado). */
-  cambiado: boolean;
-  /** El precio al que vende hoy la tienda, para el «Antes» de la celda; null si cambia según la talla. */
-  antes: number | null;
-  onCambio: (escrito: string) => void;
+  /** El precio de hoy si lo escrito lo cambia (la celda va en ámbar, como un costo cambiado); null si no cambia. */
+  antes: (f: FilaFicha) => number | null;
+  /** La talla de obsequio (S/ 0) no tiene precio por color ni por talla: se ve, no se escribe. */
+  seEscribe: (f: FilaFicha) => boolean;
+  onCambio: (f: FilaFicha, escrito: string) => void;
+};
+
+/** Qué cambia al escribir en una casilla, según el selector: en la bajada de la tabla y, corto, para el lector de pantalla. */
+const QUE_CAMBIA: Record<AlcancePrecio, { bajada: string; corto: string }> = {
+  toda: { bajada: "Escríbelo en cualquier casilla: cambia toda la prenda.", corto: "cambia toda la prenda" },
+  color: { bajada: "Escríbelo en una casilla: cambian todas las tallas de ese color.", corto: "cambia todo el color" },
+  talla: { bajada: "Escríbelo en una casilla: cambia esa talla en todos los colores.", corto: "cambia la talla en todos los colores" },
 };
 
 /** La columna de la derecha (Total, Precio, Costo, Llevan). */
@@ -226,7 +238,7 @@ export function MatrizStockFicha({
   const activas = filas.filter((f) => f.activo);
   const costosTodosFijos = activas.length > 0 && activas.every((f) => f.costoFijo);
   // Una terminal no cambia el precio de la prenda (vale en todas las tiendas): en sus tallas guardadas escribe el de SU tienda
-  // (`precioAqui`), y «Cambiar en bloque» no sale (escribir en una talla ya las cambia todas).
+  // (`precioAqui`), y «Cambiar en bloque» no sale: en su lugar va el selector de alcance.
   const precioFijo = ctx.precioFijoEn != null;
 
   /** Lo que dice la columna de la derecha en la fila de un color, según la pestaña. Precio y costo, sin «S/» y en dos líneas si
@@ -281,7 +293,7 @@ export function MatrizStockFicha({
         <p className={`col-start-1 row-start-1 ${vista === "precio" ? "" : "invisible"}`} aria-hidden={vista !== "precio"}>
           {precioFijo
             ? precioAqui
-              ? `El precio al que se vende en ${precioAqui.sede}. Escríbelo en cualquier talla: vale para todas. Se guarda con «Revisar y guardar».`
+              ? `El precio al que se vende en ${precioAqui.sede}.${precioAqui.alcances.length > 0 ? ` ${QUE_CAMBIA[precioAqui.alcance].bajada}` : ""}`
               : "El precio de la prenda vale en todas las tiendas: desde esta terminal se ve, no se cambia."
             : "Escribe el precio de cada talla, o cambia varias de una vez aquí abajo. Lo que cambió se ve en ámbar hasta guardarlo."}
         </p>
@@ -328,6 +340,22 @@ export function MatrizStockFicha({
 
       {/* Oculto en «Unidades de hoy», pero montado: un monto escrito y no aplicado no se pierde al cambiar de pestaña. */}
       {bloque && <div hidden={enUnidades || enEtiquetas || (vista === "costo" && costosTodosFijos) || (vista === "precio" && precioFijo)}>{bloque}</div>}
+
+      {/* A qué alcanza el precio que se escribe (Felipe 2026-12-24): donde el líder tiene «Cambiar en bloque». El mismo segmento de las
+          pestañas de arriba, con su frase delante para que no se lea como otra fila de pestañas. */}
+      {vista === "precio" && precioFijo && precioAqui && precioAqui.alcances.length > 0 && (
+        <div data-guia="editar.alcance-precio" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-1">
+          <span className="text-sm text-secundario">Cambiar el precio de</span>
+          <SegmentoDeslizante
+            forma="modo"
+            etiqueta="A qué cambia el precio que escribes"
+            valor={precioAqui.alcance}
+            onCambio={(a) => precioAqui.onAlcance(a as AlcancePrecio)}
+            opciones={precioAqui.alcances}
+            className="w-full @lg:w-auto [&>button]:min-w-0 [&>button]:flex-auto [&>button]:justify-center [&>button]:px-0.5 @max-[299px]:[&>button]:tracking-[0.06em] @lg:[&>button]:flex-none @lg:[&>button]:px-3"
+          />
+        </div>
+      )}
 
       <div className="max-h-[min(520px,60dvh)] overflow-auto overscroll-x-contain rounded-xl border border-sand bg-papel">
         {/* Columnas de ancho FIJO (table-fixed + colgroup): agregar un color de nombre largo («Gris perla · nueva») o cambiar de
@@ -724,26 +752,22 @@ export function MatrizStockFicha({
     const valor = campo === "precio" ? f.precio : f.costo;
     const antes = f.guardada ? (campo === "precio" ? f.guardada.precio : f.guardada.costo) : null;
     const cambiado = antes !== null && Number(antes) !== Number(valor);
-    if (campo === "precio" && precioFijo && f.guardada && precioAqui) {
-      const antesAqui = precioAqui.antes ?? Number(f.precio);
+    if (campo === "precio" && precioFijo && f.guardada && precioAqui?.seEscribe(f)) {
+      const antesAqui = precioAqui.antes(f);
       return (
         <input
           type="text"
           inputMode="decimal"
           autoComplete="off"
           id={`producto-variante-${f.clave}-precio`}
-          aria-label={`Precio de ${etiqueta} en ${precioAqui.sede} (vale para todas las tallas)`}
+          aria-label={`Precio de ${etiqueta}, en ${precioAqui.sede}${precioAqui.alcances.length > 0 ? ` (${QUE_CAMBIA[precioAqui.alcance].corto})` : ""}`}
           value={precioAqui.valor(f)}
           disabled={deshabilitado}
-          title={
-            precioAqui.cambiado
-              ? `Antes S/\u00a0${texto(String(antesAqui))} · vale para todas las tallas · se guarda con «Revisar y guardar»`
-              : `En ${precioAqui.sede} todas las tallas se venden a un mismo precio`
-          }
-          onChange={(e) => precioAqui.onCambio(limpiarPrecio(e.target.value))}
+          title={antesAqui !== null ? `Antes S/\u00a0${texto(String(antesAqui))}. Se guarda con «Revisar y guardar».` : undefined}
+          onChange={(e) => precioAqui.onCambio(f, limpiarPrecio(e.target.value))}
           onFocus={(e) => e.currentTarget.select()}
           className={`w-[58px] rounded-sm border border-borde-control vd-hundido px-0.5 py-1.5 text-center text-xs tabular-nums outline-none focus:border-taupe focus:bg-papel @lg:w-[66px] ${
-            precioAqui.cambiado ? "font-semibold text-ambar-profundo" : "text-tinta"
+            antesAqui !== null ? "font-semibold text-ambar-profundo" : "text-tinta"
           }`}
         />
       );

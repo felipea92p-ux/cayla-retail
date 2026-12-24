@@ -80,3 +80,7 @@ alcanzan. Y tener sesión en este proyecto no es ser del equipo: las cuentas son
 
 La vigila `pnpm pruebas:puerta-de-cada-funcion`: llama de verdad a cada función como el líder y como cuatro cuentas sin acceso, en una base
 propia. Una función nueva que no pregunta sale roja con su nombre y con qué hacer.
+
+**«Una función que llama un cron» (regla, 2026-12-24):** en `retail` una función nueva no nace con permiso para la llave de servicio; la migración
+que crea la que llama una ruta de `apps/web/lib/rutas-cron.ts` lo escribe (`grant execute on function … to service_role;`), y su ruta va en
+`LLAMADAS` de `scripts/pruebas/permisos_de_los_cron.mjs`. La vigila `pnpm pruebas:permisos-de-los-cron`, que nombra la ruta y la función.

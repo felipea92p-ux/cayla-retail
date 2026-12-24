@@ -2750,6 +2750,11 @@ export const PRUEBAS = [
   // sin persona), en una base propia que copia de la local y borra al final. Una función nueva que no pregunta sale roja con qué hacer. Trae su
   // control: cinco funciones hechas a propósito. No toca la base compartida.
   "pruebas:puerta-de-cada-funcion",
+
+  // Toda función que llama una ruta de cron (`RUTAS_DE_CRON`) la puede ejecutar `service_role`: una función nueva de `retail` no nace con ese
+  // permiso, y `/api/empresas/bajas` falló cada madrugada por eso (20261224170000). Lee del código qué llama el GET de cada ruta y lo compara
+  // con su lista: un cron nuevo sin declarar sale rojo. Trae su control (quita el permiso y exige que nombre la ruta y la función). ROLLBACK.
+  "pruebas:permisos-de-los-cron",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */
