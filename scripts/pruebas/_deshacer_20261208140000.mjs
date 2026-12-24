@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_DIARIO_UNA_VEZ, REHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261208140000_completar_el_costo_de_una_orden.sql");
@@ -36,9 +37,10 @@ if (reemplazo && (reemplazo.viejo.includes("$q$") || reemplazo.nuevo.includes("$
   throw new Error("El reemplazo del diario de 20261208140000 lleva «$q$»: cambia el delimitador de este ayudante.");
 }
 
+// 20261224171000 (ADR-0774) cambió después esta misma función: se deshace antes y se vuelve a pegar al final (solo si las demás capas ya están puestas).
 export const DESHACER_COSTO_ESTIMADO = reemplazo
-  ? `reset role;\ndo $deshacer_costo_estimado$\nbegin\n  execute replace(pg_get_functiondef('${FIRMA}'::regprocedure), $q$${reemplazo.nuevo}$q$, $q$${reemplazo.viejo}$q$);\nend $deshacer_costo_estimado$;\n`
+  ? `${DESHACER_DIARIO_UNA_VEZ}reset role;\ndo $deshacer_costo_estimado$\nbegin\n  execute replace(pg_get_functiondef('${FIRMA}'::regprocedure), $q$${reemplazo.nuevo}$q$, $q$${reemplazo.viejo}$q$);\nend $deshacer_costo_estimado$;\n`
   : "";
 export const REHACER_COSTO_ESTIMADO = reemplazo
-  ? `reset role;\ndo $rehacer_costo_estimado$\ndeclare v_def text := pg_get_functiondef('${FIRMA}'::regprocedure);\nbegin\n  if position($q$${reemplazo.nuevo}$q$ in v_def) = 0 then\n    execute replace(v_def, $q$${reemplazo.viejo}$q$, $q$${reemplazo.nuevo}$q$);\n  end if;\nend $rehacer_costo_estimado$;\n`
+  ? `${DESHACER_DIARIO_UNA_VEZ}reset role;\ndo $rehacer_costo_estimado$\ndeclare v_def text := pg_get_functiondef('${FIRMA}'::regprocedure);\nbegin\n  if position($q$${reemplazo.nuevo}$q$ in v_def) = 0 then\n    execute replace(v_def, $q$${reemplazo.viejo}$q$, $q$${reemplazo.nuevo}$q$);\n  end if;\nend $rehacer_costo_estimado$;\n${REHACER_DIARIO_UNA_VEZ}`
   : "";

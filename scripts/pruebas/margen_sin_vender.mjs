@@ -275,7 +275,7 @@ select (select count(*) from retail.fn_estado_resultados(${HOY} + 1, ${HOY} + 1,
        || ((pg_temp.er(:'taller', :'lima', ${HOY} - 1, ${HOY}) -> 'venta_interna') = (pg_temp.er(:'taller', :'lima') -> 'venta_interna'));
 ${MUTANTE(
   "sin restar lo de antes del rango",
-  "retail.fn_estado_resultados(date,date,uuid)",
+  "retail.fn_estado_resultados_de(date,date,uuid,retail.diario_armado)",
   " - retail.fn_margen_sin_vender_al(p_desde - 1) as delta",
   " as delta",
   `(select count(*) from retail.fn_estado_resultados(${HOY} + 1, ${HOY} + 1, null) e where e.unidad = 'venta_interna') > 0`,

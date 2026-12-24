@@ -19,11 +19,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_SIN_DIARIO } from "./_deshacer_20261224171000.mjs";
 
 const a = process.argv.indexOf("--contenedor");
 const CONTENEDOR = a > 0 ? process.argv[a + 1] : "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001";
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+// 20261224171000 (ADR-0774) cambió después la misma función: el pegado va entre su «deshacer» y su «rehacer», y la prueba mide la de hoy.
 const MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", "20261109162000_comision_de_lotes_en_una_pasada.sql"), "utf8");
 
 function correr(sql) {
@@ -71,7 +73,7 @@ update retail.ventas set created_at = (date '${dia}' + time '12:00') at time zon
 const ESCENA = `
 begin;
 set local request.jwt.claim.sub = '${FELIPE}';
-${MIGRACION}
+${PEGAR_DE_NUEVO_SIN_DIARIO(MIGRACION)}
 update retail.parametros_finanzas set inicio_finanzas = '2019-01-01';
 select id as tru from retail.ubicaciones where nombre = 'Tienda Trujillo' \\gset
 insert into retail.sububicaciones (ubicacion_id, nombre, tipo)
@@ -151,9 +153,9 @@ select 'reversa_del_20|' || coalesce((select sum(debe) from (${NUEVO_REV}) n whe
 });
 
 verificar("pegar dos veces", correr(`begin;
-${MIGRACION}
+${PEGAR_DE_NUEVO_SIN_DIARIO(MIGRACION)}
 create temp table antes as select md5(pg_get_functiondef('retail.fn_asientos_dinero_y_caja(date,date,boolean,uuid[])'::regprocedure)) h;
-${MIGRACION}
+${PEGAR_DE_NUEVO_SIN_DIARIO(MIGRACION)}
 select 'igual|' || (a.h = md5(pg_get_functiondef('retail.fn_asientos_dinero_y_caja(date,date,boolean,uuid[])'::regprocedure))) from antes a;
 `), { igual: "true" });
 

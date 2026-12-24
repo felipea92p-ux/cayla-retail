@@ -50,6 +50,16 @@ export const PARTE_BALANCE = "balance";
 export type GrupoDelResumen = keyof typeof GRUPOS_DEL_RESUMEN;
 
 /**
+ * ¿Se cayó el grupo que ya se le pidió a la base? Su falla, para mostrarla; `null` si llegó o si no se pidió (ADR-0774). La página saca del grupo del
+ * mes el estado de resultados y el balance de cada sede, y cuando no venían los pedía aparte. Eso vale si el grupo LLEGÓ sin ellos (la base resolvió
+ * otra sede, o no conoce la parte `balance`); si se cayó por el tope de 8 s, pedir aparte es lanzarle a la base ahogada lo mismo, dos veces más.
+ */
+export function fallaDelGrupo(l: { datos: ResumenFinanzas | null; falla: string | null } | null): string | null {
+  if (!l || l.datos) return null;
+  return l.falla ?? "No se pudo leer el resumen. Vuelve a cargar la página; si sigue igual, avisa a Felipe.";
+}
+
+/**
  * Las tres respuestas, ya leídas con `leerResumen`, → el `ResumenFinanzas` de la lectura entera. Lo de arriba (hoy, el mes, quién mira, qué se
  * mira, las sedes, el corte de Finanzas) viene igual en las tres: se toma de la rápida. Cada parte, del grupo que la pidió; el `ms`, de las tres.
  */

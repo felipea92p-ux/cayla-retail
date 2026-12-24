@@ -2518,6 +2518,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     Flujo, en la proyección y en lo rápido del Resumen. Lo arma `fn_dinero_libro_armar` y se lee solo por `fn_dinero_libro_al`; el cuerpo de los
     saldos, las líneas, lo de antes del arranque, lo que no tiene cuenta y la proyección vive en su `…_de`, interna, que lo recibe ya armado. Una
     migración que parche una de ellas ancla en la `…_de`. La web no cambia.
+    **Desde 2026-12-24 (ADR-0774, `20261224171000`, aún no está en producción):** el diario del mes en curso se arma UNA vez en Balance y en la
+    lectura del mes del Resumen. Lo arma `fn_diario_armar`; el cuerpo de `fn_estado_resultados` vive en `fn_estado_resultados_de` y, como
+    `fn_balance_por_tienda_de`, lo recibe ya armado (`retail.diario_armado`: las líneas y las fechas que cubren). Si la lectura del mes falla, la
+    página ya no pide aparte el balance ni el estado de resultados (`fallaDelGrupo`, `lib/resumen-finanzas-partes.ts`). En la misma migración,
+    `fn_cuadre_ventas_finanzas` y `fn_costo_estimado_resumen` hacen menos trabajo por venta, con las mismas cifras.
   - `/finanzas/resumen` → **desde 2026-11-09, camino «A · Bolsillos» (ADR-0493, actualización 2026-11-09)**: las fechas con `SelectorPeriodo`
     (`leerPeriodo`/`periodoAnterior`, `lib/estados-periodo.ts`); «Libre para usar» y sus bolsillos (`lib/bolsillos-reglas.ts` →
     `components/finanzas/bolsillos/SaldoLibre.tsx`); «Noviembre va así» (`lib/te-deja-mes-reglas.ts` + `equilibrioMes` → `TarjetaMes.tsx`);

@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261109162000_comision_de_lotes_en_una_pasada.sql");
@@ -29,7 +30,8 @@ function deshacer() {
   if (reemplazos.length !== 3) {
     throw new Error(`_deshacer_20261109162000: esperaba 3 reemplazos del diario en 20261109162000 y hay ${reemplazos.length}; actualiza este archivo.`);
   }
-  return reemplazos
+  // 20261224171000 (ADR-0774) cambió después la misma función: se deshace primero.
+  const deshechos = reemplazos
     .reverse()
     .map(
       ([, viejo, nuevo], i) => `
@@ -44,6 +46,7 @@ $deshacer162000_${i}$;
 `,
     )
     .join("");
+  return `${DESHACER_DIARIO_UNA_VEZ}${deshechos}`;
 }
 
 export const DESHACER_20261109162000 = deshacer();

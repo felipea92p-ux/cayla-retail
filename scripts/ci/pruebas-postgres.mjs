@@ -273,6 +273,10 @@ export const PRUEBAS = [
   // del libro sin su corte por fecha, sale distinto; si `fn_dinero_libro` cambia, pide revisarlo. ROLLBACK.
   "pruebas:libro-una-vez",
 
+  // El diario del mes se arma una vez por lectura (ADR-0774): Balance, estado de resultados, Resumen y el diario responden lo mismo que antes (md5,
+  // cuatro cuentas, cinco maneras de partir el rango); se arma una vez y no dos; doce piezas rotas a propósito se notan. ROLLBACK.
+  "pruebas:diario-del-mes-una-vez",
+
   // Finanzas cuenta desde una fecha (ADR-0332): sin corte nada cambia; con corte el diario y el Estado de resultados no
   // miran lo anterior, el Flujo deja de listar esa planilla y la PROYECCIÓN de caja la sigue contando; las reglas de
   // guardar_inicio_finanzas (día 1, no futuro, sin meses cerrados, permiso) y pegar la migración dos veces. ROLLBACK.

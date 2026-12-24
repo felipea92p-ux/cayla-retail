@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import fixture from "./resumen-finanzas.fixture.json";
-import { GRUPOS_DEL_RESUMEN, juntarResumen, PARTE_BALANCE, PARTES_DEL_RESUMEN, type GrupoDelResumen } from "./resumen-finanzas-partes";
+import { fallaDelGrupo, GRUPOS_DEL_RESUMEN, juntarResumen, PARTE_BALANCE, PARTES_DEL_RESUMEN, type GrupoDelResumen } from "./resumen-finanzas-partes";
 import { leerResumen } from "./resumen-finanzas-reglas";
 
 // Resumen por bloques (ADR-0661): las tres lecturas juntas tienen que ser la entera. Aquí, del lado de la web (lo que hace `leerResumen` con cada
@@ -76,5 +76,37 @@ describe("juntarResumen", () => {
       leerResumen(respuestaDelGrupo(entera, "avisos")),
     );
     expect(sinMs(sinPresupuesto)).not.toEqual(sinMs(leerResumen(entera)));
+  });
+});
+
+describe("cuando la lectura del mes se cae (ADR-0774)", () => {
+  // Pasa el tope de 8 s de la base. Antes la página pedía ahí mismo, aparte, el estado de resultados y el balance de cada sede: lo mismo que acababa de
+  // ahogar a la base, dos veces más. Ahora la falla se dice y no se vuelve a pedir.
+  it("una lectura que falló dice su falla: la página la muestra y no pide lo mismo aparte", () => {
+    expect(fallaDelGrupo({ datos: null, falla: "No se pudo leer el resumen." })).toBe("No se pudo leer el resumen.");
+  });
+
+  it("sin mensaje también es una falla: nunca un cero ni otra pregunta a la base", () => {
+    expect(fallaDelGrupo({ datos: null, falla: null })).toMatch(/^No se pudo leer/);
+  });
+
+  it("una lectura que llegó no es una falla, aunque la página tenga que pedir algo aparte (otra sede, una base sin el balance)", () => {
+    expect(fallaDelGrupo({ datos: leerResumen(fixture.todas), falla: null })).toBeNull();
+    expect(fallaDelGrupo({ datos: leerResumen(fixture.tru), falla: null })).toBeNull();
+  });
+
+  it("lo que no se le pidió al grupo (otro mes, una sede) tampoco: la página lo pide aparte, como siempre", () => {
+    expect(fallaDelGrupo(null)).toBeNull();
+  });
+
+  it("la página pregunta por la falla antes de pedir aparte el estado de resultados y el balance", () => {
+    const pagina = readFileSync(join(__dirname, "../app/(app)/finanzas/resumen/page.tsx"), "utf8");
+    for (const bloque of ["const erMesP =", "const cajasPorSedeP ="]) {
+      const desde = pagina.indexOf(bloque);
+      expect(desde, bloque).toBeGreaterThan(-1);
+      const texto = pagina.slice(desde, pagina.indexOf(";\n", pagina.indexOf("pesada(", desde)));
+      expect(texto.indexOf("fallaDelGrupo("), bloque).toBeGreaterThan(-1);
+      expect(texto.indexOf("fallaDelGrupo("), bloque).toBeLessThan(texto.indexOf("pesada("));
+    }
   });
 });

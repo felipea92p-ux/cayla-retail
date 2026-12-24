@@ -151,6 +151,7 @@
     "pruebas:resumen-por-partes": "node scripts/pruebas/resumen_finanzas_por_partes.mjs",
     "pruebas:flujo-real-dias": "node scripts/pruebas/flujo_real_dias.mjs",
     "pruebas:libro-una-vez": "node scripts/pruebas/libro_del_dinero_una_vez.mjs",
+    "pruebas:diario-del-mes-una-vez": "node scripts/pruebas/diario_del_mes_una_vez.mjs",
     "pruebas:foto-diario": "node scripts/pruebas/foto_diario.mjs",
     "pruebas:foto-diario-diferencia": "node scripts/pruebas/foto_diario_diferencia.mjs",
     "pruebas:finanzas-bajo-el-tope": "node scripts/pruebas/finanzas_bajo_el_tope.mjs",

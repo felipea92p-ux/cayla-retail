@@ -37,6 +37,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { anioEscena, fecha, hora } from "./_escena_futura.mjs";
+import { DESHACER_DIARIO_UNA_VEZ, REHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
@@ -540,6 +541,7 @@ select 'cuadra_anio', (select count(*) = 0 from retail.fn_asientos_descuadrados(
 // resultados de septiembre (del año de la escena) da EXACTAMENTE los mismos números antes y después, y lo mismo el Balance y la conciliación.
 //   Como en la prueba de pérdidas (perdidas.mjs, caso M), se usa el ARCHIVO de la migración: el «antes» se arma ejecutando su
 //   bloque «DESHACER (DOWN)» y el «después» volviéndola a pegar, todo en la transacción de la escena (ROLLBACK).
+//   20261224171000 (ADR-0774) cambió después las mismas funciones: se deshace antes del «deshacer» y se vuelve a pegar después de pegar esta.
 //   Las cifras de mermas de la escena están calculadas a mano arriba (TRU 280, LIM 90, CAYLA 370) y valen EN LOS DOS estados.
 // ============================================================================================================================
 const MIGRACION_6951 = readFileSync(new URL("../../supabase/migrations/20261023012000_mermas_a_la_cuenta_6951.sql", import.meta.url), "utf8");
@@ -576,10 +578,10 @@ ${GUARDA_SESION_6951}
 insert into retail.saldos_iniciales (fecha, cuenta, debe, haber, origen, nota) values
   (${fecha("09-01")}, '101', 1000, 0, 'manual', 'prueba mermas 6951'), (${fecha("09-01")}, '50', 0, 1000, 'manual', 'prueba mermas 6951');
 ${FOTO_6951("hoy")}
-${DESHACER_6951}
+${DESHACER_DIARIO_UNA_VEZ}${DESHACER_6951}
 ${FOTO_6951("antes")}
 ${MIGRACION_6951}
-${FOTO_6951("despues")}
+${REHACER_DIARIO_UNA_VEZ}${FOTO_6951("despues")}
 ${DEVUELVE_SESION_6951}
 select 'N1 las mermas de la escena valen lo calculado a mano con la migración aplicada: TRU 280, LIM 90, CAYLA 370 (margen 13.55, resultado −28,889.54)',
   ${CIFRAS_6951("hoy")};
@@ -623,10 +625,10 @@ insert into retail.cajas (id, ubicacion_id, estado, monto_apertura, monto_apertu
 values (pg_temp.k('CJ'), :'tru', 'cerrada', 100, 100, ${hora("09-27 09:00")}, ${hora("09-27 20:00")}, 500, 495, -5, 100);
 select pg_temp.vender('RD', :'tru', ${hora("09-27 12:00")}, '22222222-2222-4222-8222-222222222222', 1, 10, 0, 0, '[{"m":"efectivo","v":9.92},{"m":"redondeo","v":0.08}]');
 ${FOTO_6951("hoy", false)}
-${DESHACER_6951}
+${DESHACER_DIARIO_UNA_VEZ}${DESHACER_6951}
 ${FOTO_6951("antes", false)}
 ${MIGRACION_6951}
-${FOTO_6951("despues", false)}
+${REHACER_DIARIO_UNA_VEZ}${FOTO_6951("despues", false)}
 ${DEVUELVE_SESION_6951}
 select 'N7 la diferencia de caja (6599 = 5) y el redondeo (6598 = 0.08) se asientan en las mismas cuentas antes y después, y nunca como merma',
   (select sum(debe) = 5 from dia_antes where cuenta = '6599') and (select sum(debe) = 5 from dia_hoy where cuenta = '6599') and (select sum(debe) = 5 from dia_despues where cuenta = '6599')
