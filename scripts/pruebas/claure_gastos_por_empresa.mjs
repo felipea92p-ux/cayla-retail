@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_SIN_LIBRO } from "./_deshacer_20261223214000.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -25,7 +26,8 @@ const PREVIAS = [
   leer("20261029004000_cuenta_con_claure.sql"),
   leer("20261029011000_pagar_a_claure.sql"),
   leer("20261029013000_cierre_de_caja_con_claudia.sql"),
-  leer("20261029020000_claure_fuera_de_las_cifras_de_cayla.sql"),
+  // Parcha `fn_flujo_lineas`, cuyo cuerpo 20261223214000 (ADR-0769) mudó a su `_de`: va entre su deshacer y su rehacer.
+  PEGAR_DE_NUEVO_SIN_LIBRO(leer("20261029020000_claure_fuera_de_las_cifras_de_cayla.sql")),
 ].join("\n");
 const MIGRACION = leer("20261029044000_claure_gastos_por_empresa.sql");
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)

@@ -46,6 +46,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { DESHACER_LINEAS, REHACER_LINEAS } from "./_deshacer_20261205151000.mjs";
+import { DESHACER_LIBRO_UNA_VEZ, REHACER_LIBRO_UNA_VEZ } from "./_deshacer_20261223214000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -715,9 +716,9 @@ const MUTANTES = [
     "  if (p.estado in ('pagado', 'entregado')) <> (p.venta_id is not null) then", "  if false then"],
   ["la venta de otras prendas pasa la verificación", "retail.fn_pedido_web_verificar(uuid)",
     "    if v_mal > 0 then\n      raise exception 'En el pedido web %, la venta no es la de sus prendas", "    if false then\n      raise exception 'En el pedido web %, la venta no es la de sus prendas"],
-  ["el flujo pone el efectivo del pedido en «otros ingresos»", "retail.fn_flujo_lineas(date, date)",
+  ["el flujo pone el efectivo del pedido en «otros ingresos»", "retail.fn_flujo_lineas_de(date, date, retail.dinero_libro_armado)",
     "or exists (select 1 from retail.pedido_web_pagos pw where pw.caja_movimiento_id = m.id)", "or false"],
-  ["el flujo deja la devolución del pedido «por clasificar»", "retail.fn_flujo_lineas(date, date)",
+  ["el flujo deja la devolución del pedido «por clasificar»", "retail.fn_flujo_lineas_de(date, date, retail.dinero_libro_armado)",
     "when exists (select 1 from retail.pedido_web_pagos pw where pw.anulado_caja_movimiento_id = m.id) then 'efectivo'", "when false then 'efectivo'"],
   ["el libro cuenta lo anotado por error", "retail.fn_dinero_libro(date)",
     "(pw.estado = 'aprobado' or (pw.estado = 'anulado' and pw.anulado_motivo = 'devuelto_al_cliente'))", "(pw.estado in ('aprobado', 'anulado'))"],
@@ -897,11 +898,14 @@ async function main() {
   total++;
   // Las líneas del Balance (20261205151000, ADR-0734) van encima y reemplazan el cuerpo de `fn_bal_stock` que 053000 parcha: se deshacen antes
   // y se vuelven a pegar después (`_deshacer_20261205151000.mjs`). Lo vendido por la web vive ahora en `fn_bal_stock_lineas`.
+  // Y 20261223214000 (ADR-0769), la más nueva de todas: 053000 parcha `fn_flujo_lineas`, cuyo cuerpo ella mudó a su `_de`.
   const dosVeces = correr(`${PREPARAR_BASE}
+${DESHACER_LIBRO_UNA_VEZ}
 ${DESHACER_LINEAS}
 ${textos.join("\n")}
 ${textos.join("\n")}
 ${REHACER_LINEAS}
+${REHACER_LIBRO_UNA_VEZ}
 set local request.jwt.claim.sub = '${FELIPE}';
 ${pagadoListo("a")}
 create function pg_temp.veces(p_firma text, p_texto text) returns integer language sql as $f$
@@ -915,7 +919,7 @@ select concat_ws('|', (select count(*) from pg_proc where pronamespace = 'retail
   pg_temp.veces('retail.fn_bal_anticipos(date)', 'retail.pedido_web_pagos'),
   pg_temp.veces('retail.fn_bal_stock_lineas(date, uuid[])', 'select * from vendido_web'),
   pg_temp.veces('retail.fn_bal_causas_dinero(date, date)', 'retail.pedido_web_pagos pw'),
-  pg_temp.veces('retail.fn_flujo_lineas(date, date)', 'retail.pedido_web_pagos pw'));
+  pg_temp.veces('retail.fn_flujo_lineas_de(date, date, retail.dinero_libro_armado)', 'retail.pedido_web_pagos pw'));
 rollback;
 `);
   const okDos = dosVeces.ok && dosVeces.salida.split("\n").pop() === "4|t|entregado|1|2|1|1|1|2|2";

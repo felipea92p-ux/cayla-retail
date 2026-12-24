@@ -149,6 +149,7 @@
     "pruebas:resumen-finanzas": "node scripts/pruebas/resumen_finanzas.mjs",
     "pruebas:resumen-por-partes": "node scripts/pruebas/resumen_finanzas_por_partes.mjs",
     "pruebas:flujo-real-dias": "node scripts/pruebas/flujo_real_dias.mjs",
+    "pruebas:libro-una-vez": "node scripts/pruebas/libro_del_dinero_una_vez.mjs",
     "pruebas:foto-diario": "node scripts/pruebas/foto_diario.mjs",
     "pruebas:finanzas-alcance": "node scripts/pruebas/finanzas_alcance_coherente.mjs",
     "pruebas:finanzas-apartados-por-pago": "node scripts/pruebas/finanzas_apartados_por_pago.mjs",

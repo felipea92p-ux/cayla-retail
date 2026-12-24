@@ -268,6 +268,11 @@ export const PRUEBAS = [
   // días, sueltos y repetidos), con control; lo que no se puede es error; mismos permisos; la «…_de» no la llama nadie de afuera. ROLLBACK.
   "pruebas:flujo-real-dias",
 
+  // El libro del dinero se arma una vez por lectura (ADR-0769): saldos, Movimientos, Flujo, proyección, sin cuenta y Resumen responden lo mismo que
+  // antes (md5, 649 casos, siete cuentas); el libro largo cortado en cada una de 81 fechas es el corto; con una regla rota, o una de las nueve fuentes
+  // del libro sin su corte por fecha, sale distinto; si `fn_dinero_libro` cambia, pide revisarlo. ROLLBACK.
+  "pruebas:libro-una-vez",
+
   // Finanzas cuenta desde una fecha (ADR-0332): sin corte nada cambia; con corte el diario y el Estado de resultados no
   // miran lo anterior, el Flujo deja de listar esa planilla y la PROYECCIÓN de caja la sigue contando; las reglas de
   // guardar_inicio_finanzas (día 1, no futuro, sin meses cerrados, permiso) y pegar la migración dos veces. ROLLBACK.
