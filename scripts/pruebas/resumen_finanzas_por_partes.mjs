@@ -187,8 +187,8 @@ select (junto -> 'presupuesto') = (entera -> 'presupuesto'),
   const r = correr(`select
   not has_function_privilege('authenticated', 'retail.fn_presupuesto_vs_real_de(date,uuid,date,retail.fila_estado_resultados[],date,date,uuid)', 'execute')
   and not has_function_privilege('anon', 'retail.fn_presupuesto_vs_real_de(date,uuid,date,retail.fila_estado_resultados[],date,date,uuid)', 'execute')
-  and not has_function_privilege('authenticated', 'retail.fn_balance_por_tienda_de(date,retail.fila_estado_resultados[],date,date,uuid)', 'execute')
-  and not has_function_privilege('anon', 'retail.fn_balance_por_tienda_de(date,retail.fila_estado_resultados[],date,date,uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'retail.fn_balance_por_tienda_de(date,retail.fila_estado_resultados[],date,date,uuid,retail.diario_armado)', 'execute')
+  and not has_function_privilege('anon', 'retail.fn_balance_por_tienda_de(date,retail.fila_estado_resultados[],date,date,uuid,retail.diario_armado)', 'execute')
   and has_function_privilege('authenticated', 'retail.fn_presupuesto_vs_real(date,uuid,date)', 'execute')
   and has_function_privilege('authenticated', 'retail.fn_balance_por_tienda(date)', 'execute');`);
   esperar("F · las «…_de» no las llama nadie de afuera (no se le puede pasar un estado de resultados inventado); las de siempre, sí", r.ok && r.salida === "t", r.ok ? r.salida : r.mensaje);

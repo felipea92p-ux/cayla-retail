@@ -21,6 +21,7 @@ import { PRODUCTO_SIN_HISTORIA } from "./_claure_prendas.mjs";
 import { DESHACER_0622, REHACER_0622, PEGAR_DE_NUEVO } from "./_deshacer_0622.mjs";
 import { ANALISIS_0762, DEMANDA_0762, PLAN_0762, deshacer0762, rehacer0762 } from "./_deshacer_0762.mjs";
 import { sqlDeshacer } from "./_deshacer_claure.mjs";
+import { DESHACER_DIARIO_UNA_VEZ, REHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -83,6 +84,7 @@ const ID = (n) => `'00000000-0000-4000-8000-0000000000${n}'`;
 //   S4 (solo en el caso de «antes del arranque»): A 59 hace 12 días.
 const PRELUDIO = `
 begin;
+${DESHACER_DIARIO_UNA_VEZ}
 ${DESHACER_BAJO_EL_TOPE}
 ${DESHACER_UNA_PASADA_DEMANDA}
 ${DESHACER_UNA_PASADA}
@@ -93,6 +95,7 @@ ${PREVIAS}
 ${MIGRACION}
 ${REHACER_0622}
 ${REHACER_ANALISIS_0762}
+${REHACER_DIARIO_UNA_VEZ}
 \\o
 insert into retail.empresa_sedes (empresa_id, ubicacion_id) select ${CAYLA}, u.id from retail.ubicaciones u on conflict do nothing;
 insert into retail.empresa_sedes (empresa_id, ubicacion_id) values (${CLAURE}, '${LIMA}') on conflict do nothing;
@@ -238,9 +241,11 @@ caso("las migraciones se pueden volver a pegar: mismas cifras y sin error", () =
     ultima(
       psql(`${PRELUDIO}
 \\o /dev/null
+${DESHACER_DIARIO_UNA_VEZ}
 ${DESHACER_ANALISIS_0762}
 ${PEGAR_DE_NUEVO(MIGRACION)}
 ${REHACER_ANALISIS_0762}
+${REHACER_DIARIO_UNA_VEZ}
 \\o
 ${FOTO(0)}
 ${VENTAS()}

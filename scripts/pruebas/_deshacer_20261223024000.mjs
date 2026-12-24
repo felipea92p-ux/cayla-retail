@@ -12,11 +12,13 @@
  *     nuevo no lo encontrarían. Por eso ese ayudante devuelve antes `fn_bal_stock` al cuerpo de `main` y, al terminar, vuelve a dejar el nuevo.
  *
  * Los reemplazos son `replace` de texto: si la función no tiene el texto que se busca (porque otra capa ya la cambió, o porque la base no
- * tiene esta migración), no cambian nada. Se ejecutan como dueño (`reset role`). En una rama sin 20261223024000 todo queda vacío.
+ * tiene esta migración), no cambian nada. Desde 20261224171000 (ADR-0774) el cuerpo de `fn_estado_resultados` vive en `fn_estado_resultados_de`:
+ * deshacer el tope deshace antes esa migración, y rehacerlo la vuelve a poner al final (la de `fn_bal_stock` no lo necesita: no la toca). Se ejecutan como dueño (`reset role`). En una rama sin 20261223024000 todo queda vacío.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_DIARIO_UNA_VEZ, REHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261223024000_finanzas_bajo_el_tope.sql");
@@ -57,7 +59,7 @@ const alReves = (rs) => [...rs].reverse().map((r) => [r.firma, r.nuevo, r.viejo]
 const haciaAdelante = (rs) => rs.map((r) => [r.firma, r.viejo, r.nuevo]);
 const delStock = lista.filter((r) => r.firma === FIRMA_VALOR_DEL_STOCK);
 
-export const DESHACER_BAJO_EL_TOPE = bloque("deshacer_bajo_el_tope", alReves(lista));
-export const REHACER_BAJO_EL_TOPE = bloque("rehacer_bajo_el_tope", haciaAdelante(lista));
+export const DESHACER_BAJO_EL_TOPE = lista.length ? `${DESHACER_DIARIO_UNA_VEZ}${bloque("deshacer_bajo_el_tope", alReves(lista))}` : "";
+export const REHACER_BAJO_EL_TOPE = lista.length ? `${bloque("rehacer_bajo_el_tope", haciaAdelante(lista))}${REHACER_DIARIO_UNA_VEZ}` : "";
 export const DESHACER_VALOR_DEL_STOCK = bloque("deshacer_valor_del_stock", alReves(delStock));
 export const REHACER_VALOR_DEL_STOCK = bloque("rehacer_valor_del_stock", haciaAdelante(delStock));

@@ -275,14 +275,15 @@ select 'cerrado: con un mes cerrado el corte no se mueve', (pg_temp.intento($$se
 // ---- 7. La migración: pegarla dos veces no cambia nada -------------------------------------------------------------------------
 {
   const huella = `select md5(string_agg(pg_get_functiondef(p.oid), '|' order by p.proname)) from pg_proc p where p.pronamespace = 'retail'::regnamespace
-                   and p.proname in ('fn_asientos', 'fn_estado_resultados', 'fn_flujo_caja_real', 'fn_parametros_finanzas', 'fn_finanzas_desde', 'guardar_inicio_finanzas')`;
+                   and p.proname in ('fn_asientos', 'fn_estado_resultados', 'fn_estado_resultados_de', 'fn_flujo_caja_real', 'fn_parametros_finanzas', 'fn_finanzas_desde', 'guardar_inicio_finanzas')`;
   const r = correr(`begin;
 ${APLICAR}
 select (${huella}) as h1 \\gset
 ${PEGAR_DE_NUEVO_FLUJO(MIGRACION)}
 select 'migracion: pegarla dos veces deja las funciones igual', ((${huella}) = :'h1')::text;
 select 'migracion: el corte está en las dos funciones del estado', ((select count(*) from pg_proc p where p.pronamespace = 'retail'::regnamespace
-        and p.proname in ('fn_asientos', 'fn_estado_resultados') and pg_get_functiondef(p.oid) like '%fn_finanzas_desde()%') = 2)::text;
+        -- El cuerpo del estado de resultados vive en su «_de» desde 20261224171000 (ADR-0774).
+        and p.proname in ('fn_asientos', 'fn_estado_resultados_de') and pg_get_functiondef(p.oid) like '%fn_finanzas_desde()%') = 2)::text;
 select 'migracion: no deja funciones temporales', (not exists (select 1 from pg_proc p where p.proname = 'reemplazar_arranque'))::text;`);
   verificar("7 · migración", r, {
     "migracion: pegarla dos veces deja las funciones igual": "true",

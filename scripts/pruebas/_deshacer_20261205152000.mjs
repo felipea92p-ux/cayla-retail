@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_DIARIO_UNA_VEZ, REHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
 import { DESHACER_A_PRUEBA, REHACER_A_PRUEBA } from "./_deshacer_20261208184000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -45,13 +46,14 @@ if (lista.some((r) => r.viejo.includes("$q$") || r.nuevo.includes("$q$"))) {
 }
 
 // La capa de lo a prueba (ADR-0738, 7b-1) parcha encima la línea del margen del Balance que escribe esta: se deshace primero.
+// 20261224171000 (ADR-0774) cambió después esta misma función: se deshace antes y se vuelve a pegar al final (solo si las demás capas ya están puestas).
 export const DESHACER_MARGEN = texto
-  ? `${DESHACER_A_PRUEBA}reset role;\ndo $deshacer_margen$\nbegin\n${[...lista]
+  ? `${DESHACER_DIARIO_UNA_VEZ}${DESHACER_A_PRUEBA}reset role;\ndo $deshacer_margen$\nbegin\n${[...lista]
       .reverse()
       .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
       .join("\n")}\nend $deshacer_margen$;\n`
   : "";
 // La actividad 4 crea entero el margen sin vender y su línea del Balance la parcha la capa de lo a prueba (ADR-0738, 7b-1): esa capa se deshace
 // antes (si no, volver a pegar la actividad 4 no encuentra su línea y agrega otra) y se vuelve a pegar después.
-export const REHACER_MARGEN = texto ? `${DESHACER_A_PRUEBA}reset role;\n${texto}\nreset lock_timeout;\n${REHACER_A_PRUEBA}` : "";
+export const REHACER_MARGEN = texto ? `${DESHACER_DIARIO_UNA_VEZ}${DESHACER_A_PRUEBA}reset role;\n${texto}\nreset lock_timeout;\n${REHACER_A_PRUEBA}${REHACER_DIARIO_UNA_VEZ}` : "";
 export const PEGAR_DE_NUEVO_MARGEN = (migracion) => `${DESHACER_MARGEN}${migracion}\n${REHACER_MARGEN}`;
