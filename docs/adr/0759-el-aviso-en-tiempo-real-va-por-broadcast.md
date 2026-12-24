@@ -1,7 +1,7 @@
 # ADR-0759 · El aviso en tiempo real va por Broadcast, no por «Postgres Changes»
 
-- **Fecha:** 2026-12-22 · **Estado:** construido. De sus dos migraciones, `20261223015000` está **pegada en producción desde el
-  2026-12-23** y ya avisa; `20261223020000` **falta a propósito**: va con la web nueva publicada y nadie en la de antes. Suma el hook `useCambiosEnVivo` y sus reglas.
+- **Fecha:** 2026-12-22 · **Estado:** construido y **en producción**: `20261223015000` desde el 2026-12-23 y `20261223020000` desde el
+  2026-12-24, pegada con la llave de abajo y el OK de Felipe porque dos equipos seguían en la web de antes. Suma el hook `useCambiosEnVivo` y sus reglas.
 - **Pedido:** Felipe aprobó corregir los hallazgos del informe de rendimiento del 2026-12-22
   (`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`, H4).
 - **Cambia:** el transporte que eligió ADR-0603. **No cambia su alcance** (solo Vender, Existencias y Caja), ni «el socket solo
