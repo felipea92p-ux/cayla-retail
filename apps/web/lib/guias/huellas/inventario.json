@@ -2,7 +2,7 @@
   "guia": "inventario",
   "ruta": "/inventario",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 212,
+  "total": 211,
   "controles": {
     "app/(app)/inventario/page.tsx": [
       "BotonVer «{avisoBarrido.boton}»"
@@ -218,9 +218,6 @@
     "components/existencias/BuscarPrendaParaAjustar.tsx": [
       "button «Escanear etiqueta con la cámara»"
     ],
-    "components/existencias/FiltrosEnCabecera.tsx": [
-      "BotonFiltros «→pedirFiltros»"
-    ],
     "components/existencias/FiltrosRapidos.tsx": [
       "button «{rotulo}»"
     ],
@@ -270,9 +267,6 @@
       "button «existencias.mas»",
       "button «{o.clave === \"ficha\" ? \"existencias.ver-ficha\" : undefined}»"
     ],
-    "components/existencias/ResumenExistencias.tsx": [
-      "Boton «existencias.resumen»"
-    ],
     "components/existencias/ValorInventarioExistencias.tsx": [
       "button «Ver el valor a costo»",
       "button «Ocultar»",
@@ -281,6 +275,9 @@
       "button «→() => setPorQue((v) => !v)»",
       "Link «Ver cuánto es hoy en el Balance»",
       "Link «Poner costo»"
+    ],
+    "components/existencias/VariasEnCelular.tsx": [
+      "button «{`${c.color ?? \"Sin color\"}»"
     ],
     "components/ficha-producto/ImprimirLoQueEntro.tsx": [
       "button «Más tarde»",

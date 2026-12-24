@@ -10,7 +10,7 @@ import { BotonEnlace } from "@/components/ui/campos";
    Felipe pidió que la ruta sea notoria: el botón queda siempre en la cabecera, junto a «Ajustar stock» y «Barrido del piso».
    · Con pendientes, es la pieza de lo pendiente (`PendienteDeCabecera`): su número en ámbar en la esquina.
    · Sin pendientes, o si el número no se pudo leer, el mismo botón sin número (nunca un «0» que pide, ni un 0 que no se sabe).
-   En el celular es solo el ícono, como sus vecinos. La página decide si se dibuja: solo en una tienda (estas ventas nacen en Vender).
+   En el celular es una opción con su nombre y su número del menú de la cabecera (`OpcionesExistencias`, 2026-12-23). La página decide si se dibuja: solo en una tienda (estas ventas nacen en Vender).
    ==================================================================== */
 
 const PALABRA = "Por regularizar";
@@ -33,9 +33,9 @@ export function BotonPorRegularizar({ ubicacionId, pendientes }: { ubicacionId: 
     );
   }
   return (
-    <BotonEnlace href={href} data-guia="existencias.por-regularizar" title="Ventas sin registrar" className="max-sm:min-w-11 max-sm:!px-3">
+    <BotonEnlace href={href} data-guia="existencias.por-regularizar" title="Ventas sin registrar">
       {icono}
-      <span className="max-sm:sr-only">{PALABRA}</span>
+      {PALABRA}
     </BotonEnlace>
   );
 }
