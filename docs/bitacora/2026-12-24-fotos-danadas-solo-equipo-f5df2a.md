@@ -6,5 +6,5 @@ política, sola). La prueba de ADR-0770 mira ahora también las subidas de los d
 Por qué así: el archivo se guarda en dos pasos, y si los dos no piden lo mismo queda un archivo suelto que nadie ve. La política usa solo
 funciones: una tabla ahí ataría las subidas de los demás buckets a su permiso (ADR-0775).
 
-Felipe se lleva: quien hoy reporta con foto sigue igual, probado con el código de la pantalla y con cada tipo de cuenta. Si mañana alguien crea una
-subida sin preguntar por el permiso, el CI se pone rojo y dice cuál es.
+Felipe se lleva: quien hoy reporta con foto sigue igual, probado con el código de la pantalla y con cada tipo de cuenta. Ya está en producción
+desde hoy. Si mañana alguien crea una subida sin preguntar por el permiso, el CI se pone rojo y dice cuál es.

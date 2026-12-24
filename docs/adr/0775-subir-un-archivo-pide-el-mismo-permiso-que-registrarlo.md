@@ -1,6 +1,6 @@
 # ADR-0775 · Subir un archivo pide el mismo permiso que registrarlo, y una prueba lo vigila en todos los buckets de Retail
 
-- **Fecha:** 2026-12-24 · **Estado:** construido y probado en local. Su única migración, `20261224192000`, está lista para pegar en producción.
+- **Fecha:** 2026-12-24 · **Estado:** construido, y su única migración, `20261224192000`, **en producción desde el 2026-12-24**.
 - **Pidió:** Felipe, al cierre de ADR-0770: arreglar lo que esa revisión dejó anotado.
 - **Sigue a:** ADR-0770 (la puerta de cada función), ADR-0564 (la foto del daño), ADR-0195 (las políticas, solas) y `20261015222000` (las
   subidas preguntan si la cuenta es del equipo).
@@ -41,6 +41,8 @@ un archivo suelto que ninguna pantalla ve y nadie limpia. Y nada avisaba si una 
   nombre, una que vale para todos los buckets, un bucket nuevo y una política en el bucket del servidor. Trae su control: tres buckets hechos
   para eso.
 - **Si no consigue el candado,** falla a los 3 s y la política queda como estaba.
+- **En producción, después de pegarla:** la condición quedó igual que en local y las otras 77 políticas de esa tabla, sin cambios. Evaluada con 48
+  cuentas (solo lectura), sube quien puede registrar y nadie más.
 
 ## Se rompe si
 

@@ -4,7 +4,8 @@
       sede, terminal, integrante de otra sede, cuenta de Dynamic y sin sesión; y en la base, con once rutas que no son de ninguna dañada.
 - [x] `pnpm pruebas:puerta-de-cada-funcion` vigila las subidas de los diez buckets de Retail. Sale roja si se quita la pregunta a propósito.
 - [x] `EN_CAMINO` de esa prueba, vacía: `campanas_firma` es pública con su motivo y `fn_historial_prenda` ya tiene su puerta.
-- [ ] **Pegar `20261224192000` en producción:** sola, con las tiendas cerradas. Su verificación y su vuelta atrás están en el archivo.
+- [x] `20261224192000` pegada en producción el 2026-12-24 (allá, `20261224195114`), con el OK de Felipe. Nada más cambió, y con 48 cuentas sube quien
+      puede registrar y nadie más.
 - [ ] La «Deriva diaria» (ADR-0251) solo compara el schema `retail`: sumarle las políticas de archivos de Retail. Trabajo aparte, propuesto.
 - [ ] Menor: las otras cuatro subidas de `20261015222000` piden «es del equipo». Si se quiere que pidan el módulo y la sede de su pantalla, es este
       mismo patrón.
