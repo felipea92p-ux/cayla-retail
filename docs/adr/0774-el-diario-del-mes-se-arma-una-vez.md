@@ -1,7 +1,7 @@
 # ADR-0774 · El diario del mes se arma una vez por lectura, y armarlo cuesta menos
 
-- **Fecha:** 2026-12-24 · **Estado:** construido y probado en local. **No está en producción:** `20261224171000_el_diario_del_mes_una_vez.sql`
-  se pega en tres partes, con las tiendas cerradas y con el OK de Felipe. La web cambia en una lectura y funciona antes y después.
+- **Fecha:** 2026-12-24 · **Estado:** en producción la base: `20261224171000_el_diario_del_mes_una_vez.sql` se pegó el 2026-12-24 a las 13:52, en sus tres
+  partes, con el OK de Felipe. La web cambia en una lectura y funciona antes y después.
 - **Pidió:** Felipe, después de ver que Balance y Resumen seguían pasando el corte de 8 segundos con las migraciones del 23 ya pegadas. Aprobó la
   propuesta («Sí, avanza»): abaratar el diario, que Balance reutilice el que ya se leyó y que la web no repita la consulta que se cayó.
 - **Sigue a:** ADR-0761 (Finanzas bajo el tope), ADR-0769 (el libro del dinero, una vez), ADR-0633 (la foto del diario), ADR-0661 (el Resumen por
@@ -96,5 +96,16 @@ poner después, solo si las demás capas ya están como en `main`.
 1. Con las tiendas cerradas, las PARTES 1, 2 y 3, cada una por separado. La 1 no toma ninguna tabla; la 2 y la 3 crean un índice cada una.
 2. La PARTE 1 se niega si alguna función ya no es la de `main`, y al final comprueba el md5 de las que deja.
 3. Comparar Balance y Resumen antes y después, y mirar los cortes del día siguiente al abrir Finanzas.
+
+**Hecho el 2026-12-24 a las 13:52.** Felipe pidió pegarla en ese momento, con cajas abiertas: la PARTE 1 no toma tablas y las otras dos crean un índice
+cada una sobre tablas chicas (5 MB y 176 kB). Ningún error en los registros. Leídas por la cuenta del líder con corte al 23 de diciembre, las cuatro
+lecturas dieron lo mismo byte por byte, y una sola a la vez tardan:
+
+| Lectura | Antes | Después |
+|---|---|---|
+| Balance de cada sede | 2,3 s | 1,0 s |
+| Cuadre con Ventas | 2,0 s | 0,5 s |
+| Estado de resultados | 1,0 s | 0,5 s |
+| Costo estimado | 0,5 s | 0,1 s |
 
 **Volver atrás:** `node scripts/pruebas/_deshacer_20261224171000.mjs --imprimir` escribe el SQL que devuelve las diez funciones a su texto de antes.
