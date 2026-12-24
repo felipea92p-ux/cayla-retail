@@ -39,6 +39,7 @@ export default async function DetalleBarridoPage({ params }: { params: Promise<{
         sede={b.sede || persona.ubicacionEtiqueta}
         titulo={`Barrido del ${fechaDelBarrido(b.abiertoEn, ahora)}`}
         detalle={b.cerradoPor ? `${confirmado ? "Lo confirmó" : "Lo descartó"} ${b.cerradoPor}` : undefined}
+        detalleEnCelular
         volver={<Volver href="/inventario/barrido/historial" a="Historial de barridos" />}
         pie={<Chip tono={estado.tono}>{estado.texto}</Chip>}
         acciones={<VerLecturasDelBarrido barridoId={b.id} prendas={prendas} />}

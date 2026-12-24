@@ -43,7 +43,7 @@ describe("lo que dice la pantalla", () => {
     expect(lecturaDelFlujo(real(), null, periodoDe("2026-10-05", "2026-10-20", HOY)).frase).toBe(`Terminaste el período con ${solesCentimos(3000)} más que al empezar.`);
   });
   it("el período que sigue corriendo", () => {
-    expect(lecturaDelFlujo(real(), null, periodoDe("2026-11-01", HOY, HOY)).frase).toBe(`Hoy tienes ${solesCentimos(3000)} más que al empezar noviembre.`);
+    expect(lecturaDelFlujo(real(), null, periodoDe("2026-11-01", HOY, HOY)).frase).toBe(`Hoy hay ${solesCentimos(3000)} más que al empezar noviembre.`);
   });
   it("plata en negativo, en rojo", () => {
     expect(lecturaDelFlujo(real({ saldoFinal: -500 }), null, OCT).mal).toBe(true);
@@ -194,8 +194,8 @@ describe("lo que el flujo no debe afirmar (ADR-0621)", () => {
 // ADR-0621: cuánto de lo que tienes lo tienen las compradoras para comprar.
 describe("lo por volver de compras", () => {
   it("se dice solo si hay algo, en presente si el período sigue y en pasado si ya terminó", () => {
-    expect(avisoPorVolver(real({ porVolverCompras: 285 }), periodoDe("2026-11-01", HOY, HOY))).toMatch(/^De lo que tienes hoy, S\/\s285\.00 lo tienen las compradoras/);
-    expect(avisoPorVolver(real({ porVolverCompras: 285 }), OCT)).toMatch(/^De lo que tenías al terminar, S\/\s285\.00 lo tenían/);
+    expect(avisoPorVolver(real({ porVolverCompras: 285 }), periodoDe("2026-11-01", HOY, HOY))).toMatch(/^De la plata de hoy, S\/\s285\.00 están con las compradoras/);
+    expect(avisoPorVolver(real({ porVolverCompras: 285 }), OCT)).toMatch(/^De la plata con la que terminaste, S\/\s285\.00 estaban/);
     for (const v of [0, null, undefined]) expect(avisoPorVolver(real({ porVolverCompras: v }), OCT)).toBeNull();
   });
 });

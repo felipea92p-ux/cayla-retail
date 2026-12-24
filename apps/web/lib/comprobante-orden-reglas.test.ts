@@ -8,9 +8,11 @@ import {
   cuadrarCentavos,
   deMasPorLinea,
   detalleDeRegistro,
+  costosSegunIgv,
   discriminaIgv,
   esEnvioConOtrosDatos,
   igvDeCentimos,
+  igvQueCorre,
   leerResultadoComprobante,
   lineasDePedida,
   lineasParaBase,
@@ -105,7 +107,7 @@ function borrador(over: Partial<BorradorComprobante> = {}): BorradorComprobante 
     emision: "2026-10-12",
     condicion: "credito",
     vencimiento: "2026-11-11",
-    sumaIgv: true,
+    igv: "aparte",
     totalDelPapel: "",
     lineas: [renglon()],
     pagos: [],
@@ -145,7 +147,7 @@ describe("«Sin comprobante», el cuarto tipo (decisión 50, Felipe 2026-10-12)"
     expect(pidePapel("sin_comprobante")).toBe(false);
     expect((["boleta", "nota_venta", "factura", ""] as const).every(pidePapel)).toBe(true);
     expect(discriminaIgv("sin_comprobante")).toBe(false);
-    expect(totalesComprobante([renglon({ cantidad: "3", costo: "10" })], { tipo: "sin_comprobante", sumaIgv: true }).totalCentimos).toBe(3000);
+    expect(totalesComprobante([renglon({ cantidad: "3", costo: "10" })], { tipo: "sin_comprobante", igv: "aparte" }).totalCentimos).toBe(3000);
   });
   it("la guía no pide serie ni número, y la fecha es la de la compra", () => {
     const campos = camposDelComprobante(SIN, CTX, ELEGIDO, SIN_TERMINAL);
@@ -166,7 +168,7 @@ describe("«Sin comprobante», el cuarto tipo (decisión 50, Felipe 2026-10-12)"
     });
     expect(palabrasDelTipo("boleta")).toMatchObject({ total: "Total del papel", seccion: "Lo que dice el papel", boton: "Registrar la compra" });
     // Sin papel elegido todavía (la pantalla arranca así): no habla de «una comprobante», dice que elija.
-    expect(palabrasDelTipo("").sinIgv).toBe("Solo una factura suma el IGV aparte: elige qué papel te dieron.");
+    expect(palabrasDelTipo("").sinIgv).toBe("Solo una factura separa el IGV: elige qué papel te dieron.");
     expect(palabrasDelTipo("boleta").sinIgv).toBe("Una boleta no lleva IGV aparte: el costo del papel es el costo.");
     expect(palabrasDelTipo("factura").sinIgv).toBeNull();
   });
@@ -285,10 +287,10 @@ describe("cantidades y costos: se leen como se tipean", () => {
   });
 });
 
-describe("totales: subtotal, IGV 18 % solo en factura con «Sumar IGV», y total", () => {
+describe("totales: subtotal, IGV 18 % solo en factura, y total", () => {
   const dos = [renglon({ cantidad: "10", costo: "100.00" }), renglon({ clave: "l2", cantidad: "2", costo: "130.00" })];
-  it("factura con IGV: el 18 % del subtotal se suma al total", () => {
-    expect(totalesComprobante(dos, { tipo: "factura", sumaIgv: true })).toEqual({
+  it("factura con el IGV aparte: el 18 % del subtotal se suma al total", () => {
+    expect(totalesComprobante(dos, { tipo: "factura", igv: "aparte" })).toEqual({
       subtotalCentimos: 126000,
       igvCentimos: 22680,
       totalCentimos: 148680,
@@ -296,10 +298,10 @@ describe("totales: subtotal, IGV 18 % solo en factura con «Sumar IGV», y total
       problemaTotalDelPapel: null,
     });
   });
-  it("factura sin «Sumar IGV», boleta y nota de venta: el total es exactamente el subtotal", () => {
-    expect(totalesComprobante(dos, { tipo: "factura", sumaIgv: false })).toMatchObject({ igvCentimos: 0, totalCentimos: 126000 });
-    expect(totalesComprobante(dos, { tipo: "boleta", sumaIgv: true })).toMatchObject({ igvCentimos: 0, totalCentimos: 126000 });
-    expect(totalesComprobante(dos, { tipo: "nota_venta", sumaIgv: true })).toMatchObject({ igvCentimos: 0, totalCentimos: 126000 });
+  it("factura que no lleva IGV, boleta y nota de venta: el total es exactamente el subtotal", () => {
+    expect(totalesComprobante(dos, { tipo: "factura", igv: "no_lleva" })).toMatchObject({ igvCentimos: 0, totalCentimos: 126000 });
+    expect(totalesComprobante(dos, { tipo: "boleta", igv: "aparte" })).toMatchObject({ igvCentimos: 0, totalCentimos: 126000 });
+    expect(totalesComprobante(dos, { tipo: "nota_venta", igv: "aparte" })).toMatchObject({ igvCentimos: 0, totalCentimos: 126000 });
   });
   it("el IGV redondea la mitad hacia arriba, como el round de la base", () => {
     expect(igvDeCentimos(100)).toBe(18);
@@ -311,47 +313,131 @@ describe("totales: subtotal, IGV 18 % solo en factura con «Sumar IGV», y total
   it("el total del papel manda dentro de la tolerancia de la base y el IGV absorbe la diferencia", () => {
     const uno = [renglon({ cantidad: "1", costo: "25.42" })];
     // Subtotal 25.42 + IGV 4.58 = 30.00. El papel dice 30.01: dentro de la tolerancia.
-    const t = totalesComprobante(uno, { tipo: "factura", sumaIgv: true, totalDelPapel: "30.01" });
+    const t = totalesComprobante(uno, { tipo: "factura", igv: "aparte", totalDelPapel: "30.01" });
     expect(t).toMatchObject({ subtotalCentimos: 2542, igvCentimos: 459, totalCentimos: 3001, usaTotalDelPapel: true, problemaTotalDelPapel: null });
     // El mismo total que el calculado no cambia nada.
-    expect(totalesComprobante(uno, { tipo: "factura", sumaIgv: true, totalDelPapel: "30.00" })).toMatchObject({ usaTotalDelPapel: false, totalCentimos: 3000 });
+    expect(totalesComprobante(uno, { tipo: "factura", igv: "aparte", totalDelPapel: "30.00" })).toMatchObject({ usaTotalDelPapel: false, totalCentimos: 3000 });
   });
   it("la tolerancia es la de registrar_comprobante_orden: 0.01 por renglón más uno, más 0.006 por unidad (ni más ni menos)", () => {
     // Un renglón de 1 unidad: 0.01 × 2 + 0.006 × 1 = 0.026 → hasta 2 centavos de diferencia, no 3.
     expect(toleranciaDelTotalDecimas(1, 1)).toBe(26);
     const uno = [renglon({ cantidad: "1", costo: "25.42" })];
-    const con = (total: string) => totalesComprobante(uno, { tipo: "factura", sumaIgv: true, totalDelPapel: total });
+    const con = (total: string) => totalesComprobante(uno, { tipo: "factura", igv: "aparte", totalDelPapel: total });
     expect(con("30.02").problemaTotalDelPapel).toBeNull();
     expect(con("29.98").problemaTotalDelPapel).toBeNull();
     expect(con("30.03").problemaTotalDelPapel).toMatch(/no cuadra/);
     expect(con("29.97").problemaTotalDelPapel).toMatch(/no cuadra/);
     // Con muchas unidades la tolerancia crece (el redondeo de cada costo se agranda con el IGV): 100 unidades × 0.006 = 0.60.
     const muchas = [renglon({ cantidad: "100", costo: "0.10" })];
-    expect(totalesComprobante(muchas, { tipo: "factura", sumaIgv: true, totalDelPapel: "11.80" })).toMatchObject({ problemaTotalDelPapel: null });
-    expect(totalesComprobante(muchas, { tipo: "factura", sumaIgv: true, totalDelPapel: "12.40" }).problemaTotalDelPapel).toBeNull();
-    expect(totalesComprobante(muchas, { tipo: "factura", sumaIgv: true, totalDelPapel: "12.50" }).problemaTotalDelPapel).toMatch(/no cuadra/);
+    expect(totalesComprobante(muchas, { tipo: "factura", igv: "aparte", totalDelPapel: "11.80" })).toMatchObject({ problemaTotalDelPapel: null });
+    expect(totalesComprobante(muchas, { tipo: "factura", igv: "aparte", totalDelPapel: "12.40" }).problemaTotalDelPapel).toBeNull();
+    expect(totalesComprobante(muchas, { tipo: "factura", igv: "aparte", totalDelPapel: "12.50" }).problemaTotalDelPapel).toMatch(/no cuadra/);
   });
   it("un total del papel por debajo del subtotal no sirve, aunque esté dentro de la tolerancia", () => {
     // 100 unidades × 0.01 = subtotal 1.00; con IGV 1.18. Tolerancia: 0.02 + 0.60 = 0.62; el papel dice 0.90 (< subtotal, a 0.28 del calculado).
     const baratas = [renglon({ cantidad: "100", costo: "0.01" })];
-    expect(totalesComprobante(baratas, { tipo: "factura", sumaIgv: true, totalDelPapel: "0.90" }).problemaTotalDelPapel).toMatch(/no cuadra/);
-    expect(totalesComprobante(baratas, { tipo: "factura", sumaIgv: true, totalDelPapel: "1.00" }).problemaTotalDelPapel).toBeNull();
+    expect(totalesComprobante(baratas, { tipo: "factura", igv: "aparte", totalDelPapel: "0.90" }).problemaTotalDelPapel).toMatch(/no cuadra/);
+    expect(totalesComprobante(baratas, { tipo: "factura", igv: "aparte", totalDelPapel: "1.00" }).problemaTotalDelPapel).toBeNull();
   });
   it("un total del papel que se aleja más de la tolerancia, o que no es un monto, no sirve y se dice por qué", () => {
     const uno = [renglon({ cantidad: "1", costo: "25.42" })];
-    const lejos = totalesComprobante(uno, { tipo: "factura", sumaIgv: true, totalDelPapel: "31.00" });
+    const lejos = totalesComprobante(uno, { tipo: "factura", igv: "aparte", totalDelPapel: "31.00" });
     expect(lejos.problemaTotalDelPapel).toMatch(/no cuadra con las líneas/);
     expect(lejos.totalCentimos).toBe(3000);
     expect(lejos.usaTotalDelPapel).toBe(false);
-    expect(totalesComprobante(uno, { tipo: "factura", sumaIgv: true, totalDelPapel: "treinta" }).problemaTotalDelPapel).toMatch(/hasta dos decimales/);
+    expect(totalesComprobante(uno, { tipo: "factura", igv: "aparte", totalDelPapel: "treinta" }).problemaTotalDelPapel).toMatch(/hasta dos decimales/);
   });
   it("sin IGV el total del papel que se haya escrito no cuenta", () => {
     const uno = [renglon({ cantidad: "1", costo: "25.42" })];
-    expect(totalesComprobante(uno, { tipo: "boleta", sumaIgv: true, totalDelPapel: "99" })).toMatchObject({ totalCentimos: 2542, problemaTotalDelPapel: null });
-    expect(totalesComprobante(uno, { tipo: "factura", sumaIgv: false, totalDelPapel: "99" })).toMatchObject({ totalCentimos: 2542, problemaTotalDelPapel: null });
+    expect(totalesComprobante(uno, { tipo: "boleta", igv: "aparte", totalDelPapel: "99" })).toMatchObject({ totalCentimos: 2542, problemaTotalDelPapel: null });
+    expect(totalesComprobante(uno, { tipo: "factura", igv: "no_lleva", totalDelPapel: "99" })).toMatchObject({ totalCentimos: 2542, problemaTotalDelPapel: null });
   });
   it("un renglón a medio llenar no suma", () => {
-    expect(totalesComprobante([renglon({ cantidad: "", costo: "9.00" })], { tipo: "boleta", sumaIgv: false }).totalCentimos).toBe(0);
+    expect(totalesComprobante([renglon({ cantidad: "", costo: "9.00" })], { tipo: "boleta", igv: "no_lleva" }).totalCentimos).toBe(0);
+  });
+});
+
+// El precio de la orden YA trae el IGV (docs/pantallas/compras-ordenes-precio-y-stock.md, decisión 9; ADR-0362, decisión 6). Hasta el
+// 2026-12-23 la factura se lo sumaba otra vez: una orden de S/ 500 quedaba debiendo S/ 590.
+describe("factura con el IGV incluido: el total es el de la orden, y a la base viaja el costo sin IGV", () => {
+  const p = { ordenId: ORDEN, token: TOKEN, pago: null };
+  const orden = { lineas: [pedida({ cantidad: 10, precioUnitario: 50, subtotal: 500, pendiente: 10 })] };
+
+  it("la orden de 10 × S/ 50 se factura en S/ 500, no en S/ 590", () => {
+    const lineas = precargarLineas(orden, claves());
+    expect(totalesComprobante(lineas, { tipo: "factura", igv: "incluido" })).toEqual({
+      subtotalCentimos: 42370,
+      igvCentimos: 7630,
+      totalCentimos: 50000,
+      usaTotalDelPapel: false,
+      problemaTotalDelPapel: null,
+    });
+    const args = argsRegistrarComprobante(borrador({ igv: "incluido", lineas }), p);
+    expect(args.p_lineas.map((l) => [l.cantidad, l.costo_unitario])).toEqual([[10, 42.37]]);
+    expect(args.p_suma_igv).toBe(true);
+    expect(args.p_total).toBe(500);
+  });
+
+  it("al contado el pago es el total de la orden", () => {
+    const lineas = precargarLineas(orden, claves());
+    const con = (monto: string) =>
+      primerProblema(borrador({ igv: "incluido", lineas, condicion: "contado", pagos: [{ monto, metodo: "yape", referencia: "" }] }), CTX);
+    expect(con("500")).toBeNull();
+    expect(con("590")).toMatch(/Al contado el pago es el total/);
+  });
+
+  it("una boleta con lo mismo sigue costando lo de la orden, sin separar nada", () => {
+    const args = argsRegistrarComprobante(borrador({ tipo: "boleta", igv: "incluido", lineas: precargarLineas(orden, claves()) }), p);
+    expect(args.p_lineas[0]!.costo_unitario).toBe(50);
+    expect(args.p_suma_igv).toBe(false);
+    expect("p_total" in args).toBe(false);
+  });
+
+  it("la base siempre acepta ese total: entra en su tolerancia y no baja del subtotal, con cualquier costo y cantidad", () => {
+    const fallos: string[] = [];
+    for (const cantidad of [1, 2, 3, 7, 10, 99, 1000, 99999]) {
+      for (let costo = 0; costo <= 3000; costo++) {
+        const lineas = [renglon({ cantidad: String(cantidad), costo: (costo / 100).toFixed(2) })];
+        const t = totalesComprobante(lineas, { tipo: "factura", igv: "incluido" });
+        const calculadoPorLaBase = t.subtotalCentimos + igvDeCentimos(t.subtotalCentimos);
+        const bien =
+          t.totalCentimos === cantidad * costo &&
+          t.subtotalCentimos <= t.totalCentimos &&
+          Math.abs(t.totalCentimos - calculadoPorLaBase) * 10 <= toleranciaDelTotalDecimas(1, cantidad);
+        if (!bien) fallos.push(`${cantidad} × ${costo}: ${JSON.stringify(t)}`);
+      }
+    }
+    expect(fallos.slice(0, 5)).toEqual([]);
+  });
+
+  it("si el papel dice otro total por centavos, manda el papel; si se aleja, se dice contra el total que se ve", () => {
+    const lineas = precargarLineas(orden, claves());
+    const con = (totalDelPapel: string) => totalesComprobante(lineas, { tipo: "factura", igv: "incluido", totalDelPapel });
+    expect(con("500.02")).toMatchObject({ totalCentimos: 50002, igvCentimos: 7632, usaTotalDelPapel: true });
+    expect(con("590").problemaTotalDelPapel).toMatch(/no cuadra con las líneas \(S\/\s?500\.00\)/);
+  });
+});
+
+describe("cambiar cómo viene el IGV: lo que vino de la orden se reescribe, lo que escribió la persona se queda", () => {
+  const deLaOrden = () => lineasDePedida(pedida({ cantidad: 10, precioUnitario: 50, subtotal: 500, pendiente: 10 }), claves());
+
+  it("de incluido a aparte, el costo de la orden pasa a sin IGV: el total no se dispara a S/ 590", () => {
+    const aparte = costosSegunIgv(deLaOrden(), "incluido", "aparte");
+    expect(aparte.map((l) => l.costo)).toEqual(["42.37"]);
+    expect(totalesComprobante(aparte, { tipo: "factura", igv: "aparte" }).totalCentimos).toBe(49997);
+    expect(costosSegunIgv(aparte, "aparte", "incluido").map((l) => l.costo)).toEqual(["50.00"]);
+    expect(costosSegunIgv(aparte, "aparte", "no_lleva").map((l) => l.costo)).toEqual(["50.00"]);
+  });
+  it("un costo corregido a mano, o algo que no estaba en la orden, no se toca", () => {
+    const corregido = deLaOrden().map((l) => ({ ...l, costo: "41.00" }));
+    expect(costosSegunIgv(corregido, "incluido", "aparte").map((l) => l.costo)).toEqual(["41.00"]);
+    const fuera = [renglon({ ordenItemId: null, costo: "50.00" })];
+    expect(costosSegunIgv(fuera, "incluido", "aparte")).toEqual(fuera);
+  });
+  it("solo una factura escribe el costo sin IGV: al pasar a boleta vuelve el de la orden", () => {
+    expect(igvQueCorre("factura", "aparte")).toBe("aparte");
+    expect(igvQueCorre("boleta", "aparte")).toBe("no_lleva");
+    expect(igvQueCorre("", "incluido")).toBe("no_lleva");
   });
 });
 
@@ -439,7 +525,7 @@ describe("la guía de foco sale de las reglas de la función", () => {
     expect(vacio.map((c) => c.id)).not.toContain("vencimiento");
     expect(vacio.map((c) => c.id)).not.toContain("pago");
     expect(primerProblema(borrador({ tipo: "", condicion: "" }), CTX)).toMatch(/^Elige qué papel/);
-    expect(totalesComprobante(borrador().lineas, { tipo: "", sumaIgv: true }).igvCentimos).toBe(0);
+    expect(totalesComprobante(borrador().lineas, { tipo: "", igv: "aparte" }).igvCentimos).toBe(0);
   });
   it("tipo y condición traen un valor que importa: son «sugeridos» hasta que la persona los elige, y nunca bloquean", () => {
     const sinElegir = camposDelComprobante(borrador(), CTX, { tipo: false, condicion: false }, SIN_TERMINAL);
@@ -514,7 +600,7 @@ describe("lo que viaja a la base", () => {
       renglon({ cantidad: "2", costo: "9.67", precioVenta: "59.9" }),
       renglon({ clave: "l2", cantidad: "1", costo: "9.66" }),
       renglon({ clave: "l3", ordenItemId: null, descripcion: "  Gorro de lana \u0000 ", cantidad: "5", costo: "12" }),
-    ]);
+    ], "aparte");
     expect(lineas).toEqual([
       { orden_compra_item_id: ITEM_1, categoria_id: null, marca_id: null, descripcion: null, cantidad: 2, costo_unitario: 9.67, precio_venta_sugerido: 59.9 },
       { orden_compra_item_id: ITEM_1, categoria_id: null, marca_id: null, descripcion: null, cantidad: 1, costo_unitario: 9.66, precio_venta_sugerido: null },
@@ -569,11 +655,11 @@ describe("lo que viaja a la base", () => {
     expect(args.p_suma_igv).toBe(false);
     expect("p_nota" in args).toBe(false);
   });
-  it("una boleta o una nota de venta nunca suman IGV, aunque el interruptor haya quedado prendido; una factura sin «Sumar IGV» tampoco", () => {
+  it("una boleta o una nota de venta nunca suman IGV, aunque se haya elegido «Aparte» antes; una factura que no lleva IGV tampoco", () => {
     const p = { ordenId: ORDEN, token: TOKEN, pago: null };
-    expect(argsRegistrarComprobante(borrador({ tipo: "boleta", sumaIgv: true }), p).p_suma_igv).toBe(false);
-    expect(argsRegistrarComprobante(borrador({ tipo: "nota_venta", sumaIgv: true }), p).p_suma_igv).toBe(false);
-    expect(argsRegistrarComprobante(borrador({ tipo: "factura", sumaIgv: false }), p).p_suma_igv).toBe(false);
+    expect(argsRegistrarComprobante(borrador({ tipo: "boleta", igv: "aparte" }), p).p_suma_igv).toBe(false);
+    expect(argsRegistrarComprobante(borrador({ tipo: "nota_venta", igv: "aparte" }), p).p_suma_igv).toBe(false);
+    expect(argsRegistrarComprobante(borrador({ tipo: "factura", igv: "no_lleva" }), p).p_suma_igv).toBe(false);
   });
   it("el total del papel solo viaja cuando cuadra un redondeo (distinto del calculado y dentro de la tolerancia)", () => {
     const uno = [renglon({ cantidad: "1", costo: "25.42" })];

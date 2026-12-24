@@ -12,6 +12,7 @@
 
 import {
   lotesPorDefecto,
+  resumenAbono,
   revisarComision,
   validarAbonoPos,
   type BorradorMovimiento,
@@ -127,6 +128,26 @@ function pagosElegidos(dias: readonly DiaDeposito[], e: EleccionDeposito): PagoM
     else out.push(...d.pagos.filter((p) => e.pagos.includes(llavePago(p))));
   }
   return out;
+}
+
+export type Lectura = "leyendo" | "falla" | "lista";
+
+/**
+ * En qué va lo que la hoja lee de la máquina: sus días y, aparte, sus pagos. Solo con los dos leídos se puede registrar: con los días y sin
+ * los pagos, lo marcado se guarda por días, sin decir qué pagos cubrió, y esos días ya no se pueden cuadrar pago por pago.
+ */
+export function lecturaDelDeposito(dias: Lectura, pagos: Lectura): Lectura {
+  if (dias === "falla" || pagos === "falla") return "falla";
+  return dias === "lista" && pagos === "lista" ? "lista" : "leyendo";
+}
+
+/**
+ * En qué va una lectura guardada. Lo que trajo una pasada anterior (otra máquina, otro día, antes de «Volver a intentar») ya no cuenta:
+ * días y pagos tienen que ser de la misma pasada, o un cobro que entró entre las dos deja su día sin calzar y se registraría por días.
+ */
+export function enQueVa(leido: { lectura: string; falla: boolean } | null, ahora: string): Lectura {
+  if (leido?.lectura !== ahora) return "leyendo";
+  return leido.falla ? "falla" : "lista";
 }
 
 /** Los días que toca lo marcado (enteros o a medias). */
@@ -262,7 +283,8 @@ export type PayloadAbonoPagos = {
   p_pagos: { origen: PagoMaquina["origen"]; origen_id: string }[];
   p_referencia: string | null;
 };
-export type GuardadoDeposito = { rpc: "registrar_abono_pos"; valor: PayloadAbonoPos } | { rpc: "registrar_abono_pos_pagos"; valor: PayloadAbonoPagos };
+/** Por días la base suma al guardar, así que viaja también `visto`: cuánto sumaban los días marcados en la hoja (`conCobradoVisto`). */
+export type GuardadoDeposito = { rpc: "registrar_abono_pos"; valor: PayloadAbonoPos; visto: number } | { rpc: "registrar_abono_pos_pagos"; valor: PayloadAbonoPagos };
 
 /**
  * Lo que exige la base antes de mandar. Por días (`esPorPagos` falso): lo de siempre (`validarAbonoPos` → `registrar_abono_pos`). Por pagos:
@@ -280,13 +302,9 @@ export function validarDeposito(
   },
 ): Resultado<GuardadoDeposito> {
   if (!esPorPagos(dias, e)) {
-    const v = validarAbonoPos(
-      b,
-      dias.map((d) => d.lote),
-      e.dias,
-      ctx,
-    );
-    return v.ok ? { ok: true, valor: { rpc: "registrar_abono_pos", valor: v.valor } } : v;
+    const lotes = dias.map((d) => d.lote);
+    const v = validarAbonoPos(b, lotes, e.dias, ctx);
+    return v.ok ? { ok: true, valor: { rpc: "registrar_abono_pos", valor: v.valor, visto: resumenAbono(lotes, e.dias, "").bruto } } : v;
   }
   const maquina = ctx.cuentas.find((c) => c.id === b.origen);
   const banco = ctx.cuentas.find((c) => c.id === b.destino);

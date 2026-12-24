@@ -129,7 +129,8 @@ pide el grupo sin ella.
 los lee una vez por fecha. **Las líneas no se juntan:** `fn_flujo_lineas` arma las suyas con `fn_dinero_libro(hasta)` y `fn_fondo_por_completar(hasta)`,
 que dependen del corte; pedir un tramo no garantiza lo mismo que día por día, así que siguen día por día (61 ms cada una en producción). La regla del
 disponible y de lo que vuelve a los fondos queda escrita en dos lugares (`fn_flujo_disponible`/`fn_flujo_por_volver` y la lectura de días):
-`pnpm pruebas:flujo-real-dias` falla si dejan de coincidir.
+`pnpm pruebas:flujo-real-dias` falla si dejan de coincidir. (Desde ADR-0769, 2026-12-23, en uno solo: `fn_flujo_saldos_al`; y el libro del
+dinero se arma una vez para todos los días.)
 
 **Ni una cifra cambia.** md5 de la salida antes y después: `fn_presupuesto_vs_real` (cuatro meses, cada sede, con fecha fija), `fn_balance_por_tienda`
 (cuatro cortes), `fn_resumen_finanzas` (cada sede, la empresa, una integrante) y `fn_flujo_caja_real` (41 días y 4 tramos): 170 casos en dos bases.

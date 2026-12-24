@@ -162,3 +162,11 @@ anidados (3,1 s por llamada contra 7 ms del día anterior; el resumen la llama 4
 
 Lo vigila el caso 19 de `pruebas:tienda-trafico-resumen`. Es la segunda vez que Tráfico se corta a los 8 s por lo mismo visto desde otro lado
 (`20261101004000`: la función no se abría dentro de la consulta): un cruce cuyo costo depende de que la base adivine cuántas filas hay.
+
+## Actualización 2026-12-22 — el índice por fecha es un B-tree y la pantalla planifica con sus fechas (ADR-0763)
+
+El «DESCARTÉ: un índice B-tree por fecha» de arriba ya no vale. Medido en producción del 12-nov al 22-dic: el BRIN tuvo cero usos y la
+tabla se recorrió entera 21.432 veces. La migración `20261223032000_higiene_de_indices.sql` lo reemplaza por `trafico_web_por_fecha`, un
+B-tree en `(ocurrio_en)`, y hace que `resumen_trafico_web` arme su plan en cada llamada con las fechas que le pasan
+(`plan_cache_mode = force_custom_plan`). Es la tercera cara del mismo problema de las dos actualizaciones anteriores: desde la sexta
+llamada de una misma conexión Postgres pasaba a un plan que no conoce las fechas. Las cifras y lo descartado, en ADR-0763.

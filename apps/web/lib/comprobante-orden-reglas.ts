@@ -40,6 +40,25 @@ export const textoDeTipo = (tipo: TipoComprobante | ""): string => TIPOS_COMPROB
  *  igual: no hay papel que dé crédito fiscal). */
 export const discriminaIgv = (tipo: TipoComprobante | ""): boolean => tipo === "factura";
 
+/**
+ * Cómo vienen los costos de los renglones de una FACTURA. El precio de la orden ya trae el IGV («todas las órdenes incluyen IGV»,
+ * docs/pantallas/compras-ordenes-precio-y-stock.md; ADR-0362, decisión 6), por eso se arranca en «incluido».
+ *   incluido  · el costo ya lo trae: se SEPARA, y el total es la suma de lo escrito. Hasta el 2026-12-23 se sumaba otra vez y una orden
+ *               de S/ 500 quedaba debiendo S/ 590.
+ *   aparte    · el costo va sin IGV, como la columna «valor unitario» de muchas facturas: se suma el 18 %.
+ *   no_lleva  · una factura sin IGV: el total es la suma y no hay crédito fiscal.
+ */
+export type IgvDelPapel = "incluido" | "aparte" | "no_lleva";
+
+export const OPCIONES_IGV: readonly { valor: IgvDelPapel; texto: string; explica: string }[] = [
+  { valor: "incluido", texto: "Incluido", explica: "Los costos de abajo ya traen el IGV." },
+  { valor: "aparte", texto: "Aparte", explica: "Los costos de abajo van sin IGV: se suma el 18 %." },
+  { valor: "no_lleva", texto: "No lleva", explica: "Es una factura sin IGV." },
+];
+
+/** El que de verdad corre: fuera de una factura no hay IGV que separar ni que sumar, se haya elegido lo que se haya elegido. */
+export const igvQueCorre = (tipo: TipoComprobante | "", igv: IgvDelPapel): IgvDelPapel => (discriminaIgv(tipo) ? igv : "no_lleva");
+
 /** Boleta, nota de venta y factura traen su serie y su número; sin comprobante no hay papel que copiar: la base pone el número interno. */
 export const pidePapel = (tipo: TipoComprobante | ""): boolean => tipo !== "sin_comprobante";
 
@@ -49,7 +68,7 @@ export function palabrasDelTipo(tipo: TipoComprobante | ""): {
   seccion: string;
   copia: string;
   emision: string;
-  /** Por qué el interruptor del IGV está apagado (null en una factura, que sí lo usa). */
+  /** Por qué el IGV no se elige (null en una factura, que sí lo lleva). */
   sinIgv: string | null;
   vacio: string;
   vacioConOrden: string;
@@ -73,7 +92,7 @@ export function palabrasDelTipo(tipo: TipoComprobante | ""): {
     sinIgv: discriminaIgv(tipo)
       ? null
       : tipo === ""
-        ? "Solo una factura suma el IGV aparte: elige qué papel te dieron."
+        ? "Solo una factura separa el IGV: elige qué papel te dieron."
         : papel
           ? `Una ${textoDeTipo(tipo).toLowerCase()} no lleva IGV aparte: el costo del papel es el costo.`
           : "Sin comprobante no hay IGV: lo que pagaste es el costo.",
@@ -159,8 +178,10 @@ export type LineaComprobante = {
   marcaId: string;
   descripcion: string;
   cantidad: string;
-  /** Costo por unidad, SIN IGV, con hasta dos decimales. */
+  /** Costo por unidad, con hasta dos decimales. En una factura, con o sin IGV según `IgvDelPapel`; en lo demás, lo que se pagó. */
   costo: string;
+  /** El costo con que lo precargó la orden (con IGV): sirve para reescribirlo si cambia cómo viene el IGV. Falta en lo de fuera de la orden. */
+  costoDeLaOrden?: string;
   /** Precio de venta sugerido (opcional): lo que pensamos cobrar por la prenda. */
   precioVenta: string;
 };
@@ -179,7 +200,7 @@ export type BorradorComprobante = {
   /** El vencimiento que corre ahora (el sugerido si la persona no lo escribió). Solo cuenta al crédito. */
   vencimiento: string;
   /** Solo se mira en una factura. */
-  sumaIgv: boolean;
+  igv: IgvDelPapel;
   /** El total que dice el papel (opcional, solo factura con IGV): cuadra el redondeo del IGV por centavos. */
   totalDelPapel: string;
   lineas: LineaComprobante[];
@@ -256,6 +277,7 @@ export function lineasDePedida(l: LineaDetalle, siguienteClave: () => string): L
     descripcion: l.descripcion ?? "",
     cantidad: r.cantidad > 0 ? String(r.cantidad) : "",
     costo: aTexto(r.costoCentimos, 2),
+    costoDeLaOrden: aTexto(r.costoCentimos, 2),
     precioVenta: "",
   }));
 }
@@ -317,39 +339,67 @@ export function igvDeCentimos(subtotalCentimos: number): number {
  */
 export const toleranciaDelTotalDecimas = (renglones: number, unidades: number): number => (renglones + 1) * 10 + 6 * unidades;
 
+/** Un costo con IGV, sin él: ÷ 1.18 al céntimo, como `fn_costo_de_entrada` guarda el de la prenda. */
+export const sinIgvDeCentimos = (conIgvCentimos: number): number => Math.round((conIgvCentimos * 100) / (100 + IGV_PORCENTAJE));
+
+/** El costo por unidad que recibe la base, que siempre lo pide SIN IGV. */
+const costoParaBaseCentimos = (costoCentimos: number, igv: IgvDelPapel): number => (igv === "incluido" ? sinIgvDeCentimos(costoCentimos) : costoCentimos);
+
 /**
- * Subtotal, IGV y total tal como los guarda `registrar_comprobante_orden`: los costos son SIN IGV; en una factura con «Sumar IGV» se
- * suma el 18 % del subtotal; en boleta, nota de venta o factura sin IGV el total es exactamente el subtotal. Si en una factura con IGV
- * se escribió el total del papel, dentro de la tolerancia y sin bajar del subtotal, ese total manda y el IGV es la diferencia (el
+ * Al cambiar cómo viene el IGV, el costo que puso la ORDEN se reescribe en la forma nueva: 50.00 con IGV es 42.37 sin él. Sin esto,
+ * pasar a «Aparte» volvería a sumarle el 18 % a un precio que ya lo trae. Lo que la persona escribió o corrigió se queda como está.
+ */
+export function costosSegunIgv(lineas: readonly LineaComprobante[], de: IgvDelPapel, a: IgvDelPapel): LineaComprobante[] {
+  const escrito = (costoDeLaOrden: string, igv: IgvDelPapel): string => {
+    const costo = leerNumero(costoDeLaOrden, 2);
+    return igv === "aparte" && costo.tipo === "ok" ? aTexto(sinIgvDeCentimos(costo.escalado), 2) : costoDeLaOrden;
+  };
+  return lineas.map((l) =>
+    l.costoDeLaOrden !== undefined && l.costo === escrito(l.costoDeLaOrden, de) ? { ...l, costo: escrito(l.costoDeLaOrden, a) } : l,
+  );
+}
+
+/**
+ * Subtotal, IGV y total tal como los guarda `registrar_comprobante_orden`, que recibe los costos SIN IGV. En una factura con el IGV
+ * incluido el total es la suma de lo escrito, el subtotal la suma de los costos ya sin IGV, y el IGV la diferencia (el redondeo de cada
+ * costo entra siempre en la tolerancia de la base); con el IGV aparte se suma el 18 % del subtotal; en boleta, nota de venta o factura
+ * que no lleva IGV el total es exactamente el subtotal. Si en una factura con IGV se escribió el total del papel, dentro de la tolerancia y sin bajar del subtotal, ese total manda y el IGV es la diferencia (el
  * redondeo lo absorbe el IGV, nunca el total: el papel dice lo que dice).
  */
 export function totalesComprobante(
   lineas: readonly LineaComprobante[],
-  { tipo, sumaIgv, totalDelPapel = "" }: { tipo: TipoComprobante | ""; sumaIgv: boolean; totalDelPapel?: string },
+  { tipo, igv, totalDelPapel = "" }: { tipo: TipoComprobante | ""; igv: IgvDelPapel; totalDelPapel?: string },
 ): TotalesComprobante {
-  const subtotalCentimos = lineas.reduce((acc, l) => acc + (calcularRenglon(l).subtotalCentimos ?? 0), 0);
-  const conIgv = discriminaIgv(tipo) && sumaIgv;
-  const igvCalculado = conIgv ? igvDeCentimos(subtotalCentimos) : 0;
+  const corre = igvQueCorre(tipo, igv);
+  const renglones = lineas.map(calcularRenglon);
+  const sumaCentimos = renglones.reduce((acc, c) => acc + (c.subtotalCentimos ?? 0), 0);
+  const subtotalCentimos = renglones.reduce(
+    (acc, c) => acc + (c.cantidad != null && c.costoCentimos != null ? c.cantidad * costoParaBaseCentimos(c.costoCentimos, corre) : 0),
+    0,
+  );
+  // Lo que la base calcula sola con esas líneas: contra esto mide su tolerancia.
+  const totalDeLaBase = subtotalCentimos + (corre === "no_lleva" ? 0 : igvDeCentimos(subtotalCentimos));
+  const totalCentimos = corre === "incluido" ? sumaCentimos : totalDeLaBase;
   const calculado: TotalesComprobante = {
     subtotalCentimos,
-    igvCentimos: igvCalculado,
-    totalCentimos: subtotalCentimos + igvCalculado,
+    igvCentimos: totalCentimos - subtotalCentimos,
+    totalCentimos,
     usaTotalDelPapel: false,
     problemaTotalDelPapel: null,
   };
-  if (!conIgv || totalDelPapel.trim() === "") return calculado;
+  if (corre === "no_lleva" || totalDelPapel.trim() === "") return calculado;
   const escrito = leerNumero(totalDelPapel, 2);
   if (escrito.tipo !== "ok") {
     return { ...calculado, problemaTotalDelPapel: "El total del papel va en soles, con hasta dos decimales." };
   }
-  const unidades = lineas.reduce((acc, l) => acc + (calcularRenglon(l).cantidad ?? 0), 0);
-  if (escrito.escalado < subtotalCentimos || Math.abs(escrito.escalado - calculado.totalCentimos) * 10 > toleranciaDelTotalDecimas(lineas.length, unidades)) {
+  if (escrito.escalado === totalCentimos) return calculado;
+  const unidades = renglones.reduce((acc, c) => acc + (c.cantidad ?? 0), 0);
+  if (escrito.escalado < subtotalCentimos || Math.abs(escrito.escalado - totalDeLaBase) * 10 > toleranciaDelTotalDecimas(lineas.length, unidades)) {
     return {
       ...calculado,
-      problemaTotalDelPapel: `El total del papel (${soles(escrito.escalado / 100)}) no cuadra con las líneas (${soles(calculado.totalCentimos / 100)}): revisa los costos.`,
+      problemaTotalDelPapel: `El total del papel (${soles(escrito.escalado / 100)}) no cuadra con las líneas (${soles(totalCentimos / 100)}): revisa los costos.`,
     };
   }
-  if (escrito.escalado === calculado.totalCentimos) return calculado;
   return { ...calculado, igvCentimos: escrito.escalado - subtotalCentimos, totalCentimos: escrito.escalado, usaTotalDelPapel: true };
 }
 
@@ -497,7 +547,7 @@ export function camposDelComprobante(
     });
   }
   // El total del papel es opcional: solo entra a la guía si se escribió y no sirve.
-  const totales = totalesComprobante(b.lineas, { tipo: b.tipo, sumaIgv: b.sumaIgv, totalDelPapel: b.totalDelPapel });
+  const totales = totalesComprobante(b.lineas, { tipo: b.tipo, igv: b.igv, totalDelPapel: b.totalDelPapel });
   if (totales.problemaTotalDelPapel) {
     campos.push({ id: "total-papel", nombre: "Total del papel", requerido: true, hecho: false, pendiente: totales.problemaTotalDelPapel });
   }
@@ -591,15 +641,15 @@ export type PagoParaBase = { monto: number; metodo: string; referencia?: string;
 /**
  * `p_lineas`: un renglón por línea del papel. Los de una línea pedida nombran la línea (`orden_compra_item_id`) y la base saca de ella la
  * categoría, la marca y la descripción; los de algo que no estaba en la orden llevan los suyos. Los números van con a lo más dos
- * decimales, calculados desde céntimos enteros. Solo se llama con el papel listo (la guía sin nada requerido pendiente).
+ * decimales, calculados desde céntimos enteros; el costo viaja SIN IGV (si el papel lo trae incluido, aquí se le quita). Solo se llama con el papel listo (la guía sin nada requerido pendiente).
  */
-export function lineasParaBase(lineas: readonly LineaComprobante[]): LineaParaBase[] {
+export function lineasParaBase(lineas: readonly LineaComprobante[], igv: IgvDelPapel): LineaParaBase[] {
   return lineas.map((l) => {
     const c = calcularRenglon(l);
     const venta = leerNumero(l.precioVenta, 2);
     const base = {
       cantidad: c.cantidad ?? 0,
-      costo_unitario: (c.costoCentimos ?? 0) / 100,
+      costo_unitario: costoParaBaseCentimos(c.costoCentimos ?? 0, igv) / 100,
       precio_venta_sugerido: venta.tipo === "ok" ? venta.escalado / 100 : null,
     };
     if (l.ordenItemId !== null) {
@@ -639,9 +689,9 @@ export type ArgsRegistrarComprobante = {
   p_condicion: CondicionComprobante;
   /** Solo al crédito. */
   p_fecha_vencimiento?: string;
-  /** Solo una factura suma el 18 %: en boleta y nota de venta va en falso. */
+  /** Los costos viajan sin IGV y la base suma el 18 %: solo en una factura que lo lleva. */
   p_suma_igv: boolean;
-  /** El total que dice el papel, solo cuando cuadra el redondeo de una factura con IGV. */
+  /** El total del papel en una factura con IGV: siempre si viene incluido; si va aparte, solo cuando cuadra un redondeo. */
   p_total?: number;
   /** Solo al contado. */
   p_pago?: PagoParaBase[];
@@ -660,20 +710,22 @@ export function argsRegistrarComprobante(
 ): ArgsRegistrarComprobante {
   const tipo = b.tipo as TipoComprobante;
   const condicion = b.condicion as CondicionComprobante;
-  const totales = totalesComprobante(b.lineas, { tipo: b.tipo, sumaIgv: b.sumaIgv, totalDelPapel: b.totalDelPapel });
+  const totales = totalesComprobante(b.lineas, { tipo: b.tipo, igv: b.igv, totalDelPapel: b.totalDelPapel });
   const nota = textoParaBase(b.nota);
+  const igv = igvQueCorre(b.tipo, b.igv);
   return {
     p_orden_id: ordenId,
     p_tipo: tipo,
     // Sin comprobante no viaja serie ni número: la base pone el número interno (y los ignoraría igual).
     p_serie: pidePapel(b.tipo) ? textoParaBase(b.serie).toUpperCase() : "",
     p_numero: pidePapel(b.tipo) ? textoParaBase(b.numero) : "",
-    p_lineas: lineasParaBase(b.lineas),
+    p_lineas: lineasParaBase(b.lineas, igv),
     p_fecha_emision: b.emision,
     p_condicion: condicion,
     ...(condicion === "credito" ? { p_fecha_vencimiento: b.vencimiento } : {}),
-    p_suma_igv: discriminaIgv(b.tipo) && b.sumaIgv,
-    ...(totales.usaTotalDelPapel ? { p_total: totales.totalCentimos / 100 } : {}),
+    p_suma_igv: igv !== "no_lleva",
+    // Con el IGV incluido el total es el del papel, no el que la base arma con costos redondeados: siempre viaja.
+    ...(totales.usaTotalDelPapel || igv === "incluido" ? { p_total: totales.totalCentimos / 100 } : {}),
     ...(condicion === "contado" && pago ? { p_pago: pago } : {}),
     ...(nota ? { p_nota: nota } : {}),
     p_token: token,

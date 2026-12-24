@@ -1229,7 +1229,9 @@ export function AppShell({ persona, ubicaciones, trasladosPorAtender, pedidosWeb
               mostrarEquipo={persona.ubicacionTipo === "tienda" && !esAparato}
             />
             <Link href="/" onClick={(e) => entrarAlInstante("/", e)} aria-label="CAYLA, ir al inicio" className="marco-colibri area-dedo mr-1.5 flex items-center justify-center gap-2 sm:hidden">
-              <LogoCayla soloColibri className="h-[26px]" />
+              <LogoCayla soloColibri className="marco-logo-corto h-[26px]" />
+              {/* En Vender, el logo entero (ADR-0773): lo enciende vender-celular.css. */}
+              <LogoCayla className="marco-logo-entero h-[30px]" />
             </Link>
           </div>
           {/* Selector de ubicación del líder: cambia toda la app de perspectiva. Un integrante ve solo la etiqueta, sin poder
@@ -1270,7 +1272,7 @@ export function AppShell({ persona, ubicaciones, trasladosPorAtender, pedidosWeb
               onClick={abrirBuscadorGlobal}
               aria-label="Buscar una pantalla o a alguien del equipo"
               aria-haspopup="dialog"
-              className="area-dedo grid h-9 w-9 place-items-center rounded-full text-tinta/65 transition-colors vd-pasa-gota hover:text-rojo sm:hidden"
+              className="area-dedo grid h-9 w-9 place-items-center rounded-full text-tinta/65 transition-colors vd-pasa-gota hover:text-rojo marco-lupa sm:hidden"
             >
               <Icono d={IC.buscar} className="h-4 w-4" />
             </button>

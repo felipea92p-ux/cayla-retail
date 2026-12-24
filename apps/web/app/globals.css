@@ -119,6 +119,7 @@
 @import "./estilos/vidrio/dobla.css"; /* El vidrio que dobla (ADR-0681): lo que flota quieto dobla lo de atrás, donde el navegador sabe */
 @import "./estilos/vidrio/inicio.css"; /* El Inicio de una líder con vidrio (inicio-lider-vidrio-2026-10) */
 @import "./estilos/vidrio/vender.css"; /* El Punto de Venta con vidrio: la mesa al aire, el ticket en placa y la prenda «Foto al aire» (docs/maquetas/vender-vidrio-2026-11/) */
+@import "./estilos/vidrio/vender-celular.css"; /* Vender en el celular: el mostrador en blanco y rojo, solo bajo 640 px (ADR-0773) */
 @import "./estilos/vidrio/caja.css"; /* La Caja con vidrio: titular A · Ahumado, barra de cierre B · Isla */
 @import "./estilos/vidrio/historial.css"; /* Ventas ▸ Historial con vidrio: los días en gota y la pila en lentes (docs/maquetas/historial-ventas-vidrio-2026-11/) */
 @import "./estilos/vidrio/posventa.css"; /* Cambios y Devoluciones con vidrio: el paso a paso «A · Hilo de vidrio» y la balanza «A · Balanza» (docs/maquetas/posventa-vidrio-2026-11/) */
@@ -939,6 +940,28 @@ body {
     font-size: 3mm;
     font-weight: 500;
     letter-spacing: 0.42em;
+  }
+  /* Prendas en consignación (ADR-0751): la sigla del dueño en una banda negra de borde a borde, para que la colaboradora vea a un metro
+     que la prenda no es de CAYLA (el colibrí) ni de CLAURE (su nombre en tinta). Negro pleno: la térmica no tiene gris. */
+  .etq-cab-sigla {
+    justify-content: center;
+    margin: -3mm -3mm 0;
+    padding: 1.2mm 0;
+    background: #000; /* tema-fijo: papel térmico, solo negro y blanco (ADR-0180) */
+    color: #fff; /* tema-fijo: papel térmico, solo negro y blanco (ADR-0180) */
+  }
+  .etq-cab-sigla b {
+    font-size: 4.4mm;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    margin-right: -0.3em; /* el espacio de la última letra, para que la sigla quede al centro */
+  }
+  /* La vista previa mientras se arma (Prendas en consignación): el código todavía no existe, así que el lugar del QR es un recuadro. */
+  .etq-qr-previo {
+    display: block;
+    width: 19mm;
+    height: 19mm;
+    border: 0.25mm dashed currentColor;
   }
   .etq-rot {
     margin: 1.5mm 0 0.5mm;
@@ -3080,7 +3103,7 @@ input[role="combobox"]::-webkit-contacts-auto-fill-button {
   @media (hover: hover) {
     .hoja-cobro-medio:hover { border-color: var(--c); transform: translateY(-3px); }
   }
-  .hoja-cobro-medio:focus-visible { outline: 2px solid var(--color-rojo); outline-offset: 2px; }
+  .hoja-cobro-medio:focus-visible { outline: var(--foco-ancho) solid var(--foco-color); outline-offset: var(--foco-separacion); }
   /* El cuadrado es su propio contenedor: el nombre cabe entero aunque la hoja sea angosta (menú lateral abierto). */
   .hoja-cobro-medio { container-type: inline-size; }
   /* El nombre va en el piso de la escala (13 px, ADR-0691) y ya no se achica con la ficha: antes bajaba hasta 9 px. Lo que cede es el

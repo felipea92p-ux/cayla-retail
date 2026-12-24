@@ -67,7 +67,10 @@ test("en el repo de hoy: las tres que leen la web, y solo pocas", () => {
   for (const esperada of ["pruebas:roles-cobertura", "pruebas:frescura-lectura", "pruebas:fn-movimientos-busqueda-especial"]) {
     assert.ok(nombres.includes(esperada), `${esperada} lee apps/web y debería estar`);
   }
-  assert.ok(nombres.length < 15, `se detectaron ${nombres.length}: el modo «web» ya no ahorraría tiempo, revisar`);
+  // El tope es una proporción, no un número: con 600 pruebas de base, correr 15 sigue siendo saltarse el 97 %. Lo que se vigila es que
+  // el modo «web» no termine corriendo casi todo (o que una mención suelta de la carpeta arrastre pruebas que no la leen).
+  const total = Object.keys(scripts).filter((nombre) => nombre.startsWith("pruebas:")).length;
+  assert.ok(nombres.length <= total * 0.05, `se detectaron ${nombres.length} de ${total}: el modo «web» ya no ahorraría tiempo, revisar`);
 });
 
 // --- El push a main (ADR-0345) ---------------------------------------------------------------------------------------

@@ -51,7 +51,10 @@ export const AVIARIO = [
       "acciones_sin_responsable",
       // Lo que cada colaborador prefiere de su cuenta (hoy el mensaje que manda a los pedidos web): una preferencia por cuenta, como
       // `guias_vistas`. Asignada en el refresco del volcado del 2026-10-21.
-      "preferencias_colaborador"] },
+      "preferencias_colaborador",
+      // ADR-0741: quién es Propietario, en qué funciones vale anotar por otra persona y qué se anotó así: es quién actúa por quién, o
+      // sea identidad, aunque lo anotado sea una compra o un gasto. Refresco del volcado del 2026-12-23.
+      "propietarios", "funciones_por_otra_persona", "anotaciones_por_otra_persona"] },
   { n: "02", pajaro: "Loro", modulo: "Catálogo y vocabulario",
     tablas: [
       // Los precios que propuso la IA en «Revisar precios» (ADR-0641). Asignadas en el refresco del volcado del 2026-11-12 (ADR-0650): ya estaban en producción, venían de otras ramas.
@@ -77,6 +80,9 @@ export const AVIARIO = [
       "patrones", "categoria_patrones", "etiquetas", "etiqueta_categorias", "variante_etiquetas",
       // ADR-0181: la versión del catálogo que suben los disparadores de las tablas de arriba. Refresco del 2026-09-23.
       "catalogo_version",
+      // ADR-0758: el contador de una fila que sube con cada cambio en campañas, ofertas y etiquetas de prenda, como `catalogo_version`.
+      // Refresco del volcado del 2026-12-23.
+      "campanas_version",
       // ADR-0246 (Frescura, paso 3a): la temporada como atributo del producto — el calendario de fechas por año/estación,
       // la lista cerrada de temporadas y a qué temporada quedó cada color de cada producto. La cambia quien puede editar
       // el catálogo (ADR-0246 §"quién decide"), igual que colores/tallas/tejidos arriba. Asignadas en el refresco del
@@ -204,6 +210,12 @@ export const AVIARIO = [
       // cada línea de una caja del Taller, la caja que vuelve al Taller y el margen del Taller que queda en el costo de la tienda. Cuelgan de
       // `transferencia_items`, `transferencias` y `costo_historial`, que son de este pájaro.
       "transferencia_items_taller", "vueltas_al_taller", "margen_en_costo_tienda",
+      // ADR-0743: las líneas que salieron de un envío con stock de otra compra: cuelga de `despachos`. Y las tandas de etiquetas que se
+      // mandan a imprimir en el almacén. Refresco del volcado del 2026-12-23.
+      "despacho_items_sacados", "impresiones_etiquetas",
+      // ADR-0751: las prendas de otros dueños que están en una sede, su historia y quiénes las dejan. No son stock de CAYLA, pero son prendas
+      // físicas que alguien ubica y mueve: responde quien responde por el piso. Refresco del volcado del 2026-12-23.
+      "consignantes", "prendas_consignadas", "prendas_consignadas_historia",
     ] },
   { n: "06", pajaro: "Lechuza", modulo: "Conteo y censo físico",
     tablas: ["conteos", "conteo_items"] },
@@ -218,6 +230,9 @@ export const AVIARIO = [
       "clientas", "codigos_descuento", "cambios", "devoluciones", "devolucion_items",
       // ADR-0470 (2026-10-21): las prendas que se lleva la clienta en un cambio por VARIAS prendas; hijas de `cambios`.
       "cambio_salidas",
+      // ADR-0753: con qué medios se pagó la diferencia de un cambio, si se partió entre varios, y la vista que da una fila por medio. Hijas
+      // de `cambios`. Refresco del volcado del 2026-12-23.
+      "cambio_pagos", "cambios_por_medio",
       // ADR-0671 (20261116212000): la nota de crédito que un cambio con diferencia le debe a su comprobante original, congelada al guardar
       // el cambio. Hija de `cambios` (la escribe `registrar_cambio`, desde la pantalla de Cambios); el comprobante que sale de ella sí es de
       // Cuervo. Asignada en el refresco del volcado del 2026-11-17.
@@ -322,6 +337,9 @@ export const AVIARIO = [
       // Qué comprobantes de anticipo descuenta una boleta o factura final (ADR-0236: el apartado se cobra en abonos). Es
       // una relación entre comprobantes, así que responde quien responde por ellos. Refresco del 2026-09-26.
       "comprobante_anticipos",
+      // ADR-0745 y ADR-0748: la guía de remisión electrónica, su serie y con quién viaja (la empresa de transporte, o el vehículo y quien lo
+      // maneja). Es un documento que se declara a SUNAT; el traslado sigue siendo de Halcón. Refresco del volcado del 2026-12-23.
+      "guias_remision", "series_guias", "transportistas", "vehiculos", "conductores",
       // Respaldo de las boletas B002 que se renumeraron a la serie 04 de AQP (ADR-0310,
       // `pegar-en-produccion-aqp-serie-04-lima-serie-05-2026-10-02.sql`): la serie, el número y lo que SUNAT respondió
       // ANTES, para poder rehacerlo. Solo se lee a mano. Refresco del 2026-10-03.
@@ -501,7 +519,8 @@ export const AVIARIO = [
   // ADR-0251: la llave de la revisión diaria de deriva (`huellas_catalogo`); no es dato del negocio. Refresco del 2026-09-28.
   { n: "14", pajaro: "Gorrión", modulo: "Plataforma y esquema", tablas: ["huellas_llave",
     // Las invariantes que vigila /chaos y sus corridas: no son dato del negocio. Asignadas en el refresco del volcado del 2026-11-12 (ADR-0650): ya estaban en producción, venían de otras ramas.
-    "invariantes", "invariantes_conocidas", "invariantes_corridas",
+    // `invariantes_rondas` (ADR-0757): las vueltas del control por pasos. Refresco del volcado del 2026-12-23.
+    "invariantes", "invariantes_conocidas", "invariantes_corridas", "invariantes_rondas",
     // El vigía de rendimiento (ADR-0656, 20261113194000): fotos de `pg_stat_statements`, no dato del negocio. Asignadas en el refresco del
     // volcado del 2026-11-14: ya estaban en producción, venían de otra rama.
     "rendimiento_corridas", "rendimiento_fotos", "rendimiento_estado"] },

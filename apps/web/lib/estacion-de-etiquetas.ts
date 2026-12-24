@@ -52,6 +52,15 @@ export function unidadesComoParametro(unidades: unknown): string {
     .join(",");
 }
 
+/**
+ * Las prendas en consignación de una tanda de la cola (`consignadas`, ADR-0751): `["<id>", …]`. La base ya lo validó, pero se vuelve a mirar:
+ * lo que no es un id no viaja, y una repetida sale una sola vez.
+ */
+export function consignadasDeLaCola(consignadas: unknown): string[] {
+  if (!Array.isArray(consignadas)) return [];
+  return [...new Set(consignadas.filter((id): id is string => typeof id === "string" && UUID.test(id)))];
+}
+
 /** Lo que dice la insignia de la estación, abajo al centro de la pantalla del almacén. */
 export function textoDeLaEstacion(pendientes: number, sinCola: boolean): string {
   if (sinCola) return "Etiquetas: sin conexión con la cola";

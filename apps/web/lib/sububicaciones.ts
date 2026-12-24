@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
 import { cache } from "react";
-import { exigir } from "@/lib/resultado";
+import { leerSububicaciones } from "@/lib/vocabularios";
+import { sububicacionesDe } from "@/lib/vocabularios-reglas";
 
 // Equivalente V2 de `ubicaciones.ts`, un nivel más abajo. `tipo` es texto
 // libre a propósito (retail.sububicaciones no tiene CHECK): 'piso_venta',
@@ -15,14 +15,9 @@ export type Sububicacion = {
   tipo: string | null;
 };
 
-export const getSububicaciones = cache(async (ubicacionId: string): Promise<Sububicacion[]> => {
-  const supabase = await createClient();
-  const datos = exigir(
-    await supabase.from("sububicaciones").select("id, nombre, tipo").eq("ubicacion_id", ubicacionId).order("nombre"),
-    "las sububicaciones de esta ubicación"
-  );
-  return datos as Sububicacion[];
-});
+// Salen del vocabulario guardado (ADR-0765): las de todas las sedes se leen una vez y cada sede saca las suyas. Con la copia al día,
+// ninguna consulta. Lanza si no se pueden leer, como antes.
+export const getSububicaciones = cache(async (ubicacionId: string): Promise<Sububicacion[]> => sububicacionesDe(await leerSububicaciones(), ubicacionId));
 
 /** La sububicación de piso/almacén/cuarentena de una ubicación, si las usa — null si no. */
 export function encontrarPorTipo(sububicaciones: Sububicacion[], tipo: "piso_venta" | "almacen_tienda" | "cuarentena"): Sububicacion | null {

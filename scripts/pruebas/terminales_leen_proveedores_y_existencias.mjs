@@ -42,6 +42,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_IDENTIDAD } from "./_deshacer_20261223002000.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -321,9 +322,11 @@ caso(
 // 6. LA MIGRACIÓN
 // ===========================================================================
 
+// Desde 20261223002000 (ADR-0755) la puerta es PL/pgSQL y tiene otro cuerpo: la guardia de esta migración no lo conoce. Para volver a
+// pegarla, primero se devuelve la puerta a como la dejó ella (`DESHACER_IDENTIDAD`); el resto de la prueba corre con la puerta de hoy.
 caso(
   "la migración se puede pegar dos veces: el cuerpo de la puerta no cambia",
-  `${MIGRACION}\nselect md5(prosrc) as m1 from pg_proc where oid = 'retail.fn_tiene_acceso_retail()'::regprocedure \\gset\n${MIGRACION}\n` +
+  `${DESHACER_IDENTIDAD}${MIGRACION}\nselect md5(prosrc) as m1 from pg_proc where oid = 'retail.fn_tiene_acceso_retail()'::regprocedure \\gset\n${MIGRACION}\n` +
     `select (md5(prosrc) = :'m1')::text from pg_proc where oid = 'retail.fn_tiene_acceso_retail()'::regprocedure;`,
   "true"
 );

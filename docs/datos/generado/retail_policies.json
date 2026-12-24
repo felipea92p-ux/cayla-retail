@@ -82,6 +82,15 @@
  },
  {
   "cmd": "SELECT",
+  "policyname": "cambio_pagos_select",
+  "qual": "(EXISTS ( SELECT 1\n   FROM retail.cambios c\n  WHERE (c.id = cambio_pagos.cambio_id)))",
+  "roles": "{authenticated}",
+  "schemaname": "retail",
+  "tablename": "cambio_pagos",
+  "with_check": null
+ },
+ {
+  "cmd": "SELECT",
   "policyname": "cambio_salidas_select",
   "qual": "(EXISTS ( SELECT 1\n   FROM retail.cambios c\n  WHERE (c.id = cambio_salidas.cambio_id)))",
   "roles": "{authenticated}",

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { resumenClientaCaja, type ResumenClientaCaja } from "@/lib/club-acciones";
 import { CONSULTA_CARTEL_CADA_MS, esperaDelCartel, type EsperaDelCartel } from "@/lib/club-caja-reglas";
+import { haySesion } from "@/lib/sesion-del-navegador";
 
 /**
  * «Pídele que escanee el cartel del club» (ADR-0288, tanda 1g, G-2): mientras la tarjeta de una clienta que no es socia está a
@@ -46,8 +47,10 @@ export function useEsperaDelCartel(v: { clientaId: string | null; activa: boolea
       }
       if (enVuelo) return;
       enVuelo = true;
-      resumenClientaCaja(clientaId)
-        .then(({ resumen }) => {
+      // Sin sesión no se le pregunta a la base (ADR-0758): esta vuelta se salta.
+      const preguntar = async () => ((await haySesion()) ? (await resumenClientaCaja(clientaId)).resumen : null);
+      preguntar()
+        .then((resumen) => {
           if (vigente && resumen?.esSocia) alSocia.current(resumen);
         })
         .catch(() => undefined)

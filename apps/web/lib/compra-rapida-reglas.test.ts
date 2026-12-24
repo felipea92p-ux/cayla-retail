@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CASILLAS_DE_FABRICA } from "./margen-por-rasgos";
 import {
   camposPapel,
+  faltaSerieYNumero,
   serieYNumeroParaBase,
   categoriasConProveedor,
   faltaEnPaso,
@@ -268,10 +269,28 @@ describe("el paso del papel: lo que falta es lo que rechaza registrar_compra_rap
     it("una pantalla que no los pregunta no los trae", () => {
       expect(camposPapel({ tipo: "factura", conFoto: false, monto: "500" }, PERSONA).some((c) => c.id === "serie" || c.id === "numero")).toBe(false);
     });
-    it("factura y boleta piden los dos, con lo mismo que rechaza la base", () => {
-      expect(faltan({ tipo: "boleta", conFoto: false, monto: "500", serie: "", numero: "" })).toEqual(["serie", "numero"]);
+    it("en factura y boleta no son obligatorios: sin ninguno se guarda, y la guía los sigue recomendando (ADR-0768)", () => {
+      for (const tipo of ["factura", "boleta"] as const) {
+        expect(faltan({ tipo, conFoto: false, monto: "500", serie: "", numero: "" })).toEqual([]);
+        expect(faltan({ tipo, conFoto: false, monto: "500", serie: "  ", numero: " " })).toEqual([]);
+        const campos = camposPapel({ tipo, conFoto: false, monto: "500", serie: "", numero: "" }, PERSONA);
+        for (const id of ["serie", "numero"]) expect(campos.find((c) => c.id === id)).toMatchObject({ requerido: false, sugerido: true, hecho: false });
+      }
+    });
+    it("si escribe uno solo, se pide el otro (la base acepta los dos o ninguno)", () => {
+      expect(faltan({ tipo: "factura", conFoto: false, monto: "500", serie: "F001", numero: "" })).toEqual(["numero"]);
+      expect(faltan({ tipo: "boleta", conFoto: false, monto: "500", serie: "", numero: "123" })).toEqual(["serie"]);
+    });
+    it("lo que se escribe se valida con lo mismo que rechaza la base", () => {
       expect(faltan({ tipo: "factura", conFoto: false, monto: "500", serie: "F-001", numero: "12A" })).toEqual(["serie", "numero"]);
+      expect(faltan({ tipo: "factura", conFoto: false, monto: "500", serie: "F-001", numero: "" })).toEqual(["serie", "numero"]);
       expect(faltan({ tipo: "factura", conFoto: false, monto: "500", serie: "f001", numero: "000123" })).toEqual([]);
+    });
+    it("se sabe cuándo la compra queda para que Compras le ponga la serie y el número", () => {
+      expect(faltaSerieYNumero("factura", "", " ")).toBe(true);
+      expect(faltaSerieYNumero("boleta", "B001", "1")).toBe(false);
+      expect(faltaSerieYNumero("nota_venta", "", "")).toBe(false);
+      expect(faltaSerieYNumero("sin_comprobante", "", "")).toBe(false);
     });
     it("una nota de venta pide solo el número y no lo exige: si lo escribe mal, sí frena", () => {
       expect(faltan({ tipo: "nota_venta", conFoto: false, monto: "80", serie: "", numero: "" })).toEqual([]);
@@ -283,6 +302,7 @@ describe("el paso del papel: lo que falta es lo que rechaza registrar_compra_rap
     });
     it("a la base viaja solo lo que corresponde: la serie en mayúsculas; sin papel, nada", () => {
       expect(serieYNumeroParaBase("boleta", " b001 ", " 000123 ")).toEqual({ p_serie: "B001", p_numero: "000123" });
+      expect(serieYNumeroParaBase("factura", "", " ")).toEqual({});
       expect(serieYNumeroParaBase("nota_venta", "zz", "NV-12")).toEqual({ p_numero: "NV-12" });
       expect(serieYNumeroParaBase("nota_venta", "", "")).toEqual({});
       expect(serieYNumeroParaBase("sin_comprobante", "F001", "9")).toEqual({});

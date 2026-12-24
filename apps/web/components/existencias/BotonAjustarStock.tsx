@@ -11,7 +11,8 @@ import { useSedeActiva } from "@/components/SedeActiva";
 let pedidos = 0;
 const oyentes = new Set<() => void>();
 
-function pedirAjusteDeStock() {
+/** Pide el buscador de «Ajustar stock»: el botón de la cabecera y, en el celular, su opción del menú (`OpcionesExistencias`). */
+export function pedirAjusteDeStock() {
   pedidos += 1;
   for (const o of oyentes) o();
 }
@@ -32,11 +33,10 @@ export function usePedidoDeAjuste(): number {
 export function BotonAjustarStock({ ubicacionId, puedeAjustar }: { ubicacionId: string; puedeAjustar: boolean }) {
   const activa = useSedeActiva();
   if (!puedeAjustar || activa?.ubicacionId !== ubicacionId) return null;
-  // En el celular, solo el lápiz (44 px, como los íconos de la cabecera de Productos), junto al «Resumen»; la palabra queda para el lector
-  // de pantalla y al pasar el mouse, y vuelve a la vista desde 640 px (Felipe 2026-11-17).
+  // Desde 640 px. En el celular es una opción con su nombre del menú de la cabecera (`OpcionesExistencias`, 2026-12-23).
   return (
-    <BotonEditar onClick={pedirAjusteDeStock} guia="existencias.ajustar-stock" title="Ajustar stock" className="max-sm:min-w-11 max-sm:!px-3">
-      <span className="max-sm:sr-only">Ajustar stock</span>
+    <BotonEditar onClick={pedirAjusteDeStock} guia="existencias.ajustar-stock" title="Ajustar stock">
+      Ajustar stock
     </BotonEditar>
   );
 }

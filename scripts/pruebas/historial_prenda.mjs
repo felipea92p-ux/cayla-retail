@@ -22,12 +22,14 @@
 import { execFileSync } from "node:child_process";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
+// La base del contenedor donde corre: la compartida `postgres` o, con `--base otra`, una copia (como `mi_sesion.mjs`).
+const BASE_LOCAL = process.argv.includes("--base") ? process.argv[process.argv.indexOf("--base") + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 
 function psql(sql) {
   return execFileSync(
     "docker",
-    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
+    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE_LOCAL, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] },
   );
 }

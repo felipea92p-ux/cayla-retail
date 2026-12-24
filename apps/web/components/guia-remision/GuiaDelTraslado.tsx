@@ -13,6 +13,7 @@ import { HojaEmitirGuia, type ContextoDeHoja, type LineaConocida } from "@/compo
 import { HojaBajaGuia } from "@/components/guia-remision/HojaBajaGuia";
 import { useRefrescarYAvisar } from "@/lib/useRefrescarYAvisar";
 import { rutaParaImprimirGuia } from "@/lib/traslados-guia-reglas";
+import { dejarDeEsperarGuia, esperarRespuestaDeGuia } from "@/lib/guias-esperando-sunat";
 import {
   corrigeConOtroNumero,
   diaDicho,
@@ -78,7 +79,7 @@ export function GuiaDelTraslado({
     if (!ok) avisar.error("No se pudo", { detalle: cuerpo.error ?? "Intenta de nuevo en un momento." });
     else if (cuerpo.estado === "aceptado") avisar.exito(`Guía ${cuerpo.numero} aceptada por SUNAT`);
     else if (cuerpo.estado === "rechazado") avisar.aviso(`SUNAT rechazó la guía ${cuerpo.numero}`, { detalle: "Corrígela: sale con el número siguiente." });
-    else avisar.aviso(`La guía ${cuerpo.numero} sigue en trámite`, { detalle: "SUNAT todavía no contesta. Vuelve a preguntar en un momento." });
+    else avisar.aviso(`La guía ${cuerpo.numero} sigue en trámite`, { detalle: "SUNAT contesta en unos 5 minutos." });
   }
 
   /** Pregunta a SUNAT cómo va una guía enviada, sin enviar nada (no pide responsable). `sola`: al abrir la pantalla, sin loader y sin avisar
@@ -100,9 +101,15 @@ export function GuiaDelTraslado({
     if (!respuesta) return;
     const cuerpo = (await respuesta.json().catch(() => ({}))) as { estado?: EstadoGuia; numero?: string; error?: string };
     if (sola && (!respuesta.ok || cuerpo.estado === "enviado")) return;
+    if (respuesta.ok && cuerpo.estado !== "enviado") dejarDeEsperarGuia(guia.id);
     if (respuesta.ok) refrescarYAvisar(() => decirResultado(true, cuerpo));
     else decirResultado(false, cuerpo);
   }
+
+  // La respuesta de SUNAT ya se ve aquí: que `<AvisoDeGuias />` no la repita.
+  useEffect(() => {
+    if (guia && guia.estado !== "enviado") dejarDeEsperarGuia(guia.id);
+  }, [guia]);
 
   // Una guía enviada se pregunta sola al abrirse: SUNAT suele contestar en minutos, y la pantalla no debe seguir diciendo «Enviada» de una
   // guía que ya rechazó (T003-1, 2026-12-17). Una vez por guía.
@@ -129,8 +136,9 @@ export function GuiaDelTraslado({
     }
     setTrabajando(false);
     if (!respuesta) return;
-    const cuerpo = (await respuesta.json().catch(() => ({}))) as { estado?: EstadoGuia; numero?: string; error?: string };
+    const cuerpo = (await respuesta.json().catch(() => ({}))) as { guiaId?: string; estado?: EstadoGuia; numero?: string; error?: string };
     const { ok, status } = respuesta;
+    if (ok && cuerpo.estado === "enviado" && cuerpo.guiaId) esperarRespuestaDeGuia({ guiaId: cuerpo.guiaId, numero: cuerpo.numero ?? "" });
     const decir = () => decirResultado(ok, cuerpo);
     // La pantalla se rehace solo si la guía cambió: contestó (200) o quedó el intento anotado (502).
     if (ok || status === 502) refrescarYAvisar(decir);

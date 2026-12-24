@@ -66,6 +66,8 @@ const MIGRACION_FRESCURA = "20261004200050_cuadre_piso_frescura.sql";
 const MIGRACION_ELIMINAR = "20261004200070_cuadre_piso_en_eliminar.sql";
 const MIGRACION_P4_FRESCURA = "20260929100000_frescura_modulo_y_candado.sql";
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
+// La base del contenedor donde corre: la compartida `postgres` o, con `--base otra`, una copia (como `mi_sesion.mjs`).
+const BASE_LOCAL = process.argv.includes("--base") ? process.argv[process.argv.indexOf("--base") + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante de Tienda Trujillo (seed)
 const T_ALMACEN = "33333333-3333-4333-8333-0000000000c4"; // cuenta de una terminal administrativa de Trujillo (esta prueba)
@@ -75,7 +77,7 @@ const LUZ = "33333333-3333-4333-8333-0000000000e4"; // integrante de Trujillo si
 function psql(sql) {
   return execFileSync(
     "docker",
-    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
+    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE_LOCAL, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] }
   );
 }
@@ -107,7 +109,10 @@ const DESHACER_ELIMINAR = deshacer(MIGRACION_ELIMINAR);
 const MIGRACION_VARA_CAYLA = "20261008120000_frescura_vara_cayla.sql";
 // Bolsas de despacho (2026-10-10, 20261010233000): fn_frescura_sede deja fuera las familias apagadas. Es el parche más nuevo: se deshace PRIMERO.
 const MIGRACION_FAMILIAS_APAGADAS = "20261010233000_analisis_y_frescura_ignoran_familias_apagadas.sql";
-const DESHACER_POSTERIORES = [deshacer(MIGRACION_FAMILIAS_APAGADAS), deshacer(MIGRACION_VARA_CAYLA)].join("\n");
+// La lista de prendas leída en una pasada (ADR-0762, 20261223030000): dos reemplazos anclados en fn_frescura_sede que no cambian su respuesta. Es el
+// parche más nuevo: se deshace ANTES que las familias apagadas.
+const MIGRACION_BAJO_EL_TOPE = "20261223030000_analisis_bajo_el_tope_historial_y_frescura.sql";
+const DESHACER_POSTERIORES = [deshacer(MIGRACION_BAJO_EL_TOPE), deshacer(MIGRACION_FAMILIAS_APAGADAS), deshacer(MIGRACION_VARA_CAYLA)].join("\n");
 // ADR-0534 (20261027164000) parcha el candado de `cuadrar_piso` con un reemplazo anclado: para comparar la parte de funciones
 // pegada otra vez contra lo que había, primero se deja `cuadrar_piso` como antes de ese parche (solo esa función).
 const MIGRACION_SIN_LIDER = "20261027164000_quitar_validaciones_del_lider.sql";

@@ -35,6 +35,7 @@ const envio = (despachoId: string, conteos: ConteoDeLinea[]): ConteosDelEnvio =>
   estado: "abierto",
   origen: "sin_aviso",
   proveedorPorConfirmar: false,
+  sugeridos: {},
   proveedores: [],
   conteos,
   cierres: [],

@@ -23,6 +23,7 @@ import { Vacio } from "@/components/ui/Vacio";
 import { usePistola } from "@/components/ui/usePistola";
 import { useResponsable } from "@/lib/useResponsable";
 import { firmar } from "@/lib/responsable-reglas";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { resolverCodigoV2 } from "@/lib/buscar-prenda-v2";
 import { categoriaDe } from "@/lib/categoria-de-prenda";
 import { avisarLectura } from "@/lib/sonido-conteo";
@@ -295,6 +296,8 @@ export function BarridoPiso({
    * pedida antes de un cambio de este aparato llega vieja: se descarta.
    */
   async function ponerAlDia() {
+    // Sin sesión no se le pregunta a la base (ADR-0758).
+    if (!(await haySesion())) return;
     if (subiendo.current || colaRef.current.length > 0) return;
     const v = version.current;
     const { data, error } = await supabase.rpc(RPC_ESTADO_BARRIDO as never, { p_ubicacion_id: ubicacionId } as never).setHeader("x-espera", "no");

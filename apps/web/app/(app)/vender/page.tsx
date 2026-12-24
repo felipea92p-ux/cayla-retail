@@ -5,11 +5,12 @@ import { getCatalogoParaOfrecer } from "@/lib/catalogo-v2";
 import { esEstampado } from "@/lib/color-estampado-reglas";
 import { leerPreciosEnSede } from "@/lib/precio-sede-reglas";
 import { getCajaAbierta, getUltimoCierre } from "@/lib/caja";
-import { getUbicaciones } from "@/lib/ubicaciones";
 import { agruparStockPorSede } from "@/lib/stock-por-sede";
 import { getDisponibleEnSede, leerStockDeLasSedes } from "@/lib/inventario-v2";
 import { createClient } from "@/lib/supabase/server";
 import { exigir, tolerar } from "@/lib/resultado";
+import { leerColores, leerFamilias, leerSedes } from "@/lib/vocabularios";
+import { sedesActivasDe } from "@/lib/vocabularios-reglas";
 import { leerCampanasVigentes, leerOfertasDeGrupoVigentes, leerOfertasDeMontoVigentes } from "@/lib/campanas-vigentes";
 import { leerPreciosPropiosDeSede } from "@/lib/precios-propios-de-sede";
 import { PuntoDeVenta, type ProformaEnCobro } from "@/components/PuntoDeVenta";
@@ -77,12 +78,15 @@ async function Caja({ proformaId, repetirVentaId }: { proformaId: string | null;
   const cargaOfertasGrupo = leerOfertasDeGrupoVigentes(supabase, persona.ubicacionId);
   // «Gastar un monto y ahorrar» (actividad 8): los montos de hoy, con sus escalones. Igual de secundario: sin ellos, la caja vende igual.
   const cargaOfertasMonto = leerOfertasDeMontoVigentes(supabase, persona.ubicacionId);
-  const [variantes, caja, resStock, ubicaciones, stockAqui, resCampanas, listasLeidas, resVentasHoy, resTextosClub, resWhatsappTienda, resQr, resRedondeo, resOpcionesApartados, pedidosConCliente, resPreciosSede, resColores, resFamiliasApagadas, resSeries, resMaquinas, repartoDeStock, proformaLeida, resRepetir, ultimoCierre, resTicketsCompartidos, resNumerosAliadas] = await Promise.all([
+  // Las sedes, los colores y las familias salen de los vocabularios guardados (ADR-0765): con la copia al día no le cuestan ninguna
+  // consulta a la base. Antes eran cinco en cada apertura de la caja (las sedes, el WhatsApp de la tienda, los colores dos veces y las familias).
+  const [variantes, caja, resStock, sedes, stockAqui, resCampanas, listasLeidas, resVentasHoy, resTextosClub, resQr, resRedondeo, resOpcionesApartados, pedidosConCliente, resPreciosSede, coloresDeLaCarta, familias, resSeries, resMaquinas, repartoDeStock, proformaLeida, resRepetir, ultimoCierre, resTicketsCompartidos, resNumerosAliadas] = await Promise.all([
     // Lo que se puede vender AQUÍ (ADR-0505): sin las prendas de CLAURE fuera de Lima, y en Lima con su insignia.
     getCatalogoParaOfrecer(persona.ubicacionId),
     getCajaAbierta(persona.ubicacionId),
     leerStockDeLasSedes(),
-    getUbicaciones(),
+    // Todas las sedes (activas o no), con su WhatsApp y su meta: de aquí salen «dónde más hay», a quién pedirle y el WhatsApp del club.
+    leerSedes(),
     getDisponibleEnSede(persona.ubicacionId),
     // La campaña de mayor % que rige HOY (Lima) por prenda — la elige la base y la vuelve
     // a verificar `registrar_venta`. Es un dato secundario: si no carga, se vende sin
@@ -96,10 +100,9 @@ async function Caja({ proformaId, repetirVentaId }: { proformaId: string | null;
     // Las ventas de hoy de esta sede: la píldora «Hoy» de la cabecera y su lista (spike 2026-09-26). Secundario: si
     // falla, la caja vende igual y la lista lo dice. Siempre esta sede, no un consolidado (para eso está Facturación).
     supabase.rpc("fn_ventas_del_dia", { p_ubicacion_id: persona.ubicacionId }),
-    // El club (ADR-0288, tanda 1b): el texto que la asesora lee al invitar, los mensajes de los QR y el WhatsApp de esta
-    // tienda. Secundario: si falla (o la migración no está en producción), Cobrar no invita ni imprime QR y vende igual.
+    // El club (ADR-0288, tanda 1b): el texto que la asesora lee al invitar y los mensajes de los QR (el WhatsApp de esta tienda sale
+    // de `sedes`). Secundario: si falla (o la migración no está en producción), Cobrar no invita ni imprime QR y vende igual.
     supabase.rpc("fn_club_textos_vigentes"),
-    supabase.from("ubicaciones").select("whatsapp_numero").eq("id", persona.ubicacionId).maybeSingle(),
     // ¿La base ya acepta el QR como medio de una venta? (20261002130000). Si la función no existe todavía, el error deja
     // la hoja de cobro con los cinco medios de siempre.
     supabase.rpc("fn_acepta_pago_qr"),
@@ -116,10 +119,12 @@ async function Caja({ proformaId, repetirVentaId }: { proformaId: string | null;
     leerPreciosPropiosDeSede(supabase, persona.ubicacionId),
     // Los colores, para saber cuáles son estampados (la tarjeta lo dibuja con su foto) y cuáles son mezclas («Hueso con azul», ADR-0643:
     // su punto se parte). Toda la carta, también lo desactivado: un color apagado sigue siendo el acompañante de una mezcla. Secundario
-    // y chico (~100 filas): si falla, ningún color se marca y se vende igual. La lee cualquier sesión (`colores_select`).
-    supabase.from("colores").select("codigo, nombre, tipo, hex, componentes, activo"),
+    // y chico (~100 filas): si falla, ningún color se marca y se vende igual. La misma lista que usa «Prenda sin registrar» (una lectura).
+    // relleno-a-proposito: sin la carta de colores ningún color se marca como estampado ni como mezcla, y la caja vende igual
+    leerColores().catch(() => null),
     // Las familias fuera de los motores: de ahí salen las bolsas de «Agregar bolsa» (Bolsas de despacho, 2026-10-10). Pocas filas.
-    supabase.from("familias").select("codigo").eq("entra_a_motores", false),
+    // relleno-a-proposito: sin las familias ninguna prenda se marca como bolsa (solo falta el botón «Agregar bolsa»), y la caja vende igual
+    leerFamilias().catch(() => null),
     // Las series activas de esta sede: la hoja de cobro solo ofrece los comprobantes que la sede puede emitir (/chaos 2026-10-13,
     // «Nota de venta» sin serie). Secundario: si falla, se ofrecen los tres como antes y cobrar dice qué falta.
     supabase.from("series_comprobantes").select("tipo").eq("ubicacion_id", persona.ubicacionId).is("archivada_at", null),
@@ -152,7 +157,8 @@ async function Caja({ proformaId, repetirVentaId }: { proformaId: string | null;
     // respuesta, la hoja no lo pregunta y el pago se sella en CAYLA, como antes.
     supabase.rpc("fn_cuentas_de_aliadas_en_sede" as never, { p_ubicacion_id: persona.ubicacionId } as never),
   ]);
-  const coloresLeidos = tolerar(resColores, "los colores").datos ?? [];
+  const ubicaciones = sedesActivasDe(sedes);
+  const coloresLeidos = coloresDeLaCarta ?? [];
   const coloresActivos = coloresLeidos.filter((c) => c.activo).map((c) => ({ codigo: c.codigo, tipo: c.tipo }));
   const tonosPorCodigo = tonosDeLasMezclas(coloresLeidos, "codigo");
   const estampados = new Set(coloresActivos.filter(esEstampado).map((c) => c.codigo));
@@ -173,9 +179,7 @@ async function Caja({ proformaId, repetirVentaId }: { proformaId: string | null;
 
   // Las familias que quedaron fuera de los motores (bolsas, cajas, empaque): sus prendas son las que ofrece «Agregar bolsa». Si la lectura
   // falla, ninguna se marca y la caja vende igual (solo falta el botón); nunca tumba la pantalla.
-  const familiasFueraDeMotores = new Set(
-    resFamiliasApagadas.error ? [] : (resFamiliasApagadas.data ?? []).map((f) => f.codigo),
-  );
+  const familiasFueraDeMotores = new Set((familias ?? []).filter((f) => !f.entra_a_motores).map((f) => f.codigo));
   const duenosPorVariante = repartoDeStock ? Object.fromEntries(repartoDeStock) : null;
   const variantesParaVenta = variantes
     .filter((v) => v.activo)
@@ -270,7 +274,7 @@ async function Caja({ proformaId, repetirVentaId }: { proformaId: string | null;
   const listasPrendaLibre = armarListasPrendaLibre(listasLeidas, variantes);
 
   const ventasHoy = tolerar(resVentasHoy, "las ventas de hoy");
-  const club = clubDeLaCaja(resTextosClub.error ? null : resTextosClub.data, resWhatsappTienda.error ? null : resWhatsappTienda.data?.whatsapp_numero);
+  const club = clubDeLaCaja(resTextosClub.error ? null : resTextosClub.data, sedes.find((u) => u.id === persona.ubicacionId)?.whatsapp_numero);
   const modulos = persona.modulos.map((m) => m.clave);
   // Proformas vive en Facturación, que además de su módulo pide el poder «facturar» (`exigirPermiso`).
   const puedeProforma = puede(persona, "facturar");

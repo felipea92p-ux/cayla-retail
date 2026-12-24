@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerTodas } from "@/lib/resultado";
+import { exigir, leerTodas, LECTURA_POR_CRECER } from "@/lib/resultado";
 import type { MarcaRotulo, ModeloRotulo } from "@/lib/rotulos-reglas";
 import { ID_PRODUCTO_CARGO_ESPECIAL } from "@/lib/cargo-especial";
 
@@ -56,6 +56,7 @@ export async function getRotulos(
         .order("referencia")
         .order("id")
         .range(desde, hasta),
+      LECTURA_POR_CRECER,
     ).then((r) => exigir(r, "los modelos del catálogo")),
     // Las marcas activas, para el rótulo de marca (Felipe 2026-11-13): solo su nombre.
     supabase

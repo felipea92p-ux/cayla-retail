@@ -326,7 +326,10 @@ caso(
  * Las funciones de `retail` que arman su propia puerta «persona + colaborador» (auth_user_id = auth.uid()) y NO conocen la
  * terminal ni usan `fn_tiene_acceso_retail()`. Medido en producción y en la base con todas las migraciones el 2026-10-04
  * (mismos md5). Cada una queda fuera A PROPÓSITO:
- *   · fn_es_lider, fn_es_admin: una terminal no es líder ni admin (ADR-0161/0178).
+ *   · fn_sesion_persona (ADR-0755, 20261223002000): la ficha de la PERSONA de la cuenta. No conoce la terminal porque la terminal
+ *     es la otra ficha (`fn_sesion_terminal`); las puertas juntan las dos. Reemplaza en esta lista a fn_es_lider y fn_es_admin, que
+ *     antes buscaban a la persona por su cuenta y ahora le preguntan a la ficha (una terminal sigue sin ser líder ni admin,
+ *     ADR-0161/0178).
  *   · fn_colaboradores: solo la lee quien gestiona colaboradores (`fn_puede_gestionar_colaboradores`).
  *   · fn_mi_perfil: el perfil de una PERSONA; la terminal no tiene.
  *   · fn_compras_ubicaciones: la rama de la terminal la trae `fn_ubicacion_actual_persona()` (ADR-0184).
@@ -340,14 +343,13 @@ caso(
 const PUERTAS_PROPIAS_A_PROPOSITO = [
   "fn_colaboradores",
   "fn_compras_ubicaciones",
-  "fn_es_admin",
-  "fn_es_lider",
   "fn_es_propietario",
   "fn_fondos",
   "fn_fondos_opciones",
   "fn_mi_perfil",
   "fn_por_quien_anotar",
   "fn_propietarios",
+  "fn_sesion_persona",
 ];
 caso(
   `INVENTARIO: las únicas funciones de retail con puerta propia «persona + colaborador» que no conocen la terminal son las ${PUERTAS_PROPIAS_A_PROPOSITO.length} de la lista (ninguna lectura de la red)`,

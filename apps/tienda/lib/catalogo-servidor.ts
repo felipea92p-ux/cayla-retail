@@ -2,25 +2,36 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { cache } from "react";
 import { interpretarCatalogo, type Catalogo } from "./catalogo";
-import { db, lecturaPorHuella } from "./compartido-servidor";
+import { db, lecturaConNiveles } from "./compartido-servidor";
+import { catalogoConNiveles } from "./niveles";
 
 /** Cada cuánto la tienda revisa si el catálogo cambió (2026-10-15). Corto a propósito: un precio o una prenda que se publica se ve en
  *  medio minuto, y «Separar» vuelve a mirar precio y stock en la base, así que nunca se separa con un dato viejo. Desde el 2026-11-13 lo
- *  que se revisa cada medio minuto es la huella (~18 ms en producción); el catálogo (~470 ms) solo se vuelve a pedir si cambió. */
+ *  que se revisa cada medio minuto son las huellas; el catálogo solo se vuelve a pedir si cambió algo que no es stock, y los niveles de
+ *  stock, que son una lectura chica aparte, cuando cambia un nivel (ADR-0760). */
 export const SEGUNDOS_DEL_CATALOGO = 30;
 
 // Lo publicado en la Vitrina no es de nadie: toda persona que mira la misma tienda recibe lo mismo (`tienda_catalogo` solo recibe la
 // tienda, nunca quién mira). Por eso se guarda en la caché de datos, por tienda: cien clientes abriendo el catálogo a la vez son una
 // consulta a la base, no cien (la conexión de la tienda tiene pocas). Se guarda el JSON crudo de la base y se lee después
 // (`interpretarCatalogo`), así una versión nueva de la tienda nunca recibe una copia armada por otra. Un fallo NO se guarda: se lanza
-// adentro y se responde `null` afuera, para que la próxima visita lo vuelva a intentar. Se vuelve a pedir a la base solo si cambió la
-// huella (`lecturaPorHuella`), con una sola lectura en vuelo por proceso y tienda y 15 s sin pedirla tras un fallo (`una-a-la-vez.ts`).
-const catalogoCompartido = lecturaPorHuella("tienda-catalogo-v2", SEGUNDOS_DEL_CATALOGO, async (conHuella, sedeId: string | null) => {
-  const [fila] = conHuella
-    ? await db()`select retail.tienda_catalogo(${sedeId}::uuid) as dato, retail.tienda_catalogo_version() as huella`
-    : await db()`select retail.tienda_catalogo(${sedeId}::uuid) as dato`;
-  return { dato: fila?.dato ?? null, huella: typeof fila?.huella === "string" ? fila.huella : null };
-});
+// adentro y se responde `null` afuera, para que la próxima visita lo vuelva a intentar. Con una sola lectura en vuelo por proceso y tienda
+// y 15 s sin pedirla tras un fallo (`una-a-la-vez.ts`).
+//
+// Una venta ya no lo rearma (ADR-0760, 2026-12-22: 862 KB y 605 ms en producción, ~780 veces al día). `retail.tienda_catalogo` se guarda
+// bajo la huella ESTABLE, que no cambia con el stock; el nivel de cada prenda lo pone `catalogoConNiveles` desde `retail.tienda_niveles`,
+// que se vuelve a pedir cuando cambia un nivel (`lecturaConNiveles`). Lo que sale es lo mismo que la base armaría entera en ese momento.
+const catalogoCompartido = lecturaConNiveles(
+  "tienda-catalogo-v3",
+  SEGUNDOS_DEL_CATALOGO,
+  async (conHuella, sedeId: string | null) => {
+    const [fila] = conHuella
+      ? await db()`select retail.tienda_catalogo(${sedeId}::uuid) as dato, retail.tienda_huella_estable() as estable`
+      : await db()`select retail.tienda_catalogo(${sedeId}::uuid) as dato`;
+    return { dato: fila?.dato ?? null, estable: fila?.estable };
+  },
+  catalogoConNiveles,
+);
 
 async function catalogoGuardado(sedeId: string | null): Promise<unknown> {
   "use cache";

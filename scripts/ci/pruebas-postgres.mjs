@@ -147,6 +147,9 @@ export const PRUEBAS = [
   // sellan en la máquina de su tienda (Vendemás donde opera, Izipay donde no); la hoja puede elegir solo una máquina de esa
   // tienda; el QR asienta en 105; los candados de máquinas y de «A qué cuenta entra cada cobro». ROLLBACK.
   "pruebas:pos-maquinas",
+  // «Depósito de la máquina» sin cortarse (20261223210000): la consulta rápida da las mismas filas que la de antes y la comisión igual
+  // pago por pago (con su control `--mutante`). ROLLBACK.
+  "pruebas:pagos-por-depositar",
 
   // Registrar ingreso con su origen (ADR-0375): caja fuerte, líder y préstamo de otra sede bajan su cuenta en la misma
   // operación; el flujo y el balance los leen entre cuentas o como aporte; los motivos de sistema no se tipean. ROLLBACK.
@@ -248,6 +251,10 @@ export const PRUEBAS = [
   // sede entre dos fechas (hora de Lima); no cuenta traslados anulados, ajustes ni otra sede; cuadra con el libro; permisos. ROLLBACK.
   "pruebas:ingresos-por-modelo",
 
+  // Ingresos por envío (ADR-0752): las mismas entradas repartidas por envío; sin envío, por día y proveedor; la carga inicial, por día. Cuadra con
+  // la lectura por modelo, variante por variante; permisos; sin dinero. ROLLBACK.
+  "pruebas:ingresos-por-envio",
+
   // Resumen de Finanzas (ADR-0195 F10): cada número es el de su fase (F2–F9 y Presupuesto) mirando CAYLA entera, una
   // tienda, el Taller y la empresa; cada aviso aparece cuando corresponde; el gasto fuera de lo normal; permisos. ROLLBACK.
   "pruebas:resumen-finanzas",
@@ -260,6 +267,11 @@ export const PRUEBAS = [
   // Movimientos en una sola lectura (ADR-0661 act. 2026-11-14): cada día de `fn_flujo_caja_real_dias` es `fn_flujo_caja_real(d, d)` al byte (31
   // días, sueltos y repetidos), con control; lo que no se puede es error; mismos permisos; la «…_de» no la llama nadie de afuera. ROLLBACK.
   "pruebas:flujo-real-dias",
+
+  // El libro del dinero se arma una vez por lectura (ADR-0769): saldos, Movimientos, Flujo, proyección, sin cuenta y Resumen responden lo mismo que
+  // antes (md5, 649 casos, siete cuentas); el libro largo cortado en cada una de 81 fechas es el corto; con una regla rota, o una de las nueve fuentes
+  // del libro sin su corte por fecha, sale distinto; si `fn_dinero_libro` cambia, pide revisarlo. ROLLBACK.
+  "pruebas:libro-una-vez",
 
   // Finanzas cuenta desde una fecha (ADR-0332): sin corte nada cambia; con corte el diario y el Estado de resultados no
   // miran lo anterior, el Flujo deja de listar esa planilla y la PROYECCIÓN de caja la sigue contando; las reglas de
@@ -285,6 +297,17 @@ export const PRUEBAS = [
   "pruebas:comision-estimada",
   // La foto del diario (ADR-0633): la foto de un mes es el diario del líder, línea por línea; solo la toma el trabajo programado. ROLLBACK.
   "pruebas:foto-diario",
+  // La foto del diario escribe solo lo que cambió (ADR-0757): queda idéntica (md5) a la del algoritmo de antes tras una venta, una
+  // anulación, un gasto, una devolución, un mes vacío y el cambio de mes; sin cambios no escribe nada. ROLLBACK.
+  "pruebas:foto-diario-diferencia",
+  // ADR-0761: el estado de resultados, el presupuesto, el balance y el Resumen dan lo mismo que las funciones de antes, y cada regla rota a propósito
+  // se nota. ROLLBACK.
+  "pruebas:finanzas-bajo-el-tope",
+  // ADR-0761: `fn_diario_entero` es `fn_diario` en una lectura (filas, orden, permisos y errores), y la foto del diario sigue siendo el diario. ROLLBACK.
+  "pruebas:diario-en-una-lectura",
+  // ADR-0762: las siete lecturas de análisis (historial, frescura, Rendimiento, Análisis, plan de campaña y demanda) dan lo mismo que las de antes, con
+  // cuatro sesiones y 22 reglas rotas a propósito que se tienen que notar. ROLLBACK.
+  "pruebas:analisis-bajo-el-tope",
   // La comisión estimada de las máquinas en una sola pasada (20261109162000): cada asiento y cada reversa igual a fn_pos_comision_lote. ROLLBACK.
   "pruebas:comision-lotes",
 
@@ -294,6 +317,12 @@ export const PRUEBAS = [
   // El depósito de la máquina pago por pago (ADR-0629, Fase B): de tres QR llegan dos, se depositan esos dos y queda el tercero; un pago
   // no entra a dos depósitos (con su control `--mutante`), ni de otra máquina, ni de un día con un depósito sin detalle. ROLLBACK.
   "pruebas:pos-pagos",
+  // Guardar en «Depósito de la máquina»: por días no guarda si lo cobrado ya no es lo que la hoja mostraba, y el mismo envío con otro
+  // contenido no se toma por el anterior (depósito, SUNAT, planilla y retiro). El doble clic sigue devolviendo lo mismo. ROLLBACK.
+  "pruebas:deposito-guardado",
+  // «Cuadrar depósitos» (ADR-0552): el mismo envío con otro contenido no se toma por el anterior (ni uno deshecho), al cuadrar y al
+  // cambiar lo estimado por lo real; el doble clic devuelve lo mismo. ROLLBACK.
+  "pruebas:cuadrar-mismo-envio",
   // El banco manda (ADR-0637, actividad 1): el extracto se guarda línea por línea sin duplicar (resubir, archivo viejo, dos pagos iguales),
   // la provisional se retira al confirmarse, nada se borra, se edita ni se vacía, el archivo de otra cuenta no entra, la tabla pegada cortada
   // tampoco, y «el banco dice / el ERP dice» al céntimo y en el orden del banco. Cada freno, por su motivo. Con su `--control`. ROLLBACK.
@@ -322,6 +351,11 @@ export const PRUEBAS = [
   // (todo o nada), UN comprobante nuevo y UNA nota de crédito colgados del primero, el medio de pago y el cajón por el neto, el mismo token no
   // duplica, una sola boleta de 2 a 10 prendas, la marca de tanda no se pega, y INV-30 mira el conjunto. ROLLBACK.
   "pruebas:registrar-cambio-tanda",
+
+  // La diferencia de un cambio pagada con varios medios (ADR-0753): 'mixto' con sus pagos en `cambio_pagos`, que suman exacto; 40 tandas al azar
+  // cuadran por fila y por medio; el cajón, los cobros, el Diario y el POS ven cada medio; un cambio de un solo medio sale idéntico en la vista; y
+  // ninguna función nueva suma plata de `cambios` por su medio sin pasar por `cambios_por_medio`. ROLLBACK.
+  "pruebas:cambio-varios-medios",
 
   // No se cambia por una prenda sin precio (ADR-0385): un cambio por una prenda en S/ 0 (ni la bolsa de obsequio) se rechaza sin
   // escribir nada; con precio, o con precio de tienda sobre un base 0, sigue funcionando; la migración se puede pegar dos veces. ROLLBACK.
@@ -453,11 +487,17 @@ export const PRUEBAS = [
   // siendo hasta que se arregla o el Admin lo acepta; arreglado y vuelto a romper cuenta otra vez; lo que no se pudo mirar es
   // «error» u «omitida», nunca «limpia»; solo la llave de servicio o el SQL Editor lo corren. ROLLBACK.
   "pruebas:vigia-invariantes",
+  // La ronda por pasos del vigía de invariantes (ADR-0757): por pasos da lo mismo que de una sola llamada; INV-29 por partes = entera;
+  // una invariante lenta no tumba a las demás y queda marcada; el tope de 1.000 huellas; INV-23 en una pasada = la de antes. ROLLBACK.
+  "pruebas:vigia-invariantes-ronda",
 
   // El vigía de rendimiento (ADR-0656): las restas contra la foto anterior de pg_stat_statements son exactas; tras un reinicio, o con
   // una consulta que se tiró y volvió, cuenta entero y nunca resta; `ms_max` es un récord; solo nombres y números (ni el texto de
   // una consulta); lo de postgres y lo de adentro de un `do` no cuenta; solo la llave de servicio o el SQL Editor la toman. ROLLBACK.
   "pruebas:vigia-rendimiento",
+  // El vigía de rendimiento sin reescribirse (ADR-0757): la memoria en el lugar, el tiempo real, y la retención (por hora 30 días, por
+  // día después) con las mismas sumas. ROLLBACK.
+  "pruebas:vigia-rendimiento-retencion",
 
   // El presupuesto de rendimiento (ADR-0656): sobre un volumen fijo (3 tiendas, 12.000 variantes, ~3.000 ventas) cargado en una
   // transacción que se deshace, cuántos bloques lee cada función de entrada de módulo (las seis del marco, Productos, el plan del
@@ -514,6 +554,11 @@ export const PRUEBAS = [
   // en su tienda y no lo acepta en otra (`registrar_venta`), el apartado nace con él solo ahí, la tienda web lo muestra desde su tienda y
   // sin sede nunca aparece una campaña limitada; el guardián falla si una de las cinco funciones deja de preguntar por la sede. ROLLBACK.
   "pruebas:campanas-por-sede",
+  // ADR-0758: `campanas_firma` es una llave de contadores: cambia siempre que cambiaría la lista, y toda tabla del árbol sube uno. ROLLBACK.
+  "pruebas:campanas-firma-barata",
+  // ADR-0758: el pulso dice lo mismo que las siete preguntas que reemplaza, con sus permisos, y su migración aborta si falta un disparador.
+  // ROLLBACK; toma la cola de etiquetas 3 s desde otra sesión, dos veces.
+  "pruebas:pulso",
   "pruebas:campana-reglas",
   // Una insignia nunca baja el precio (ADR-0655, actividad 5): las que lo bajaban pasan a campañas con todo igual y el candado
   // `etiquetas_descuento_solo_campana` rechaza un descuento en una insignia por cualquier camino. ROLLBACK.
@@ -585,6 +630,14 @@ export const PRUEBAS = [
   // reemplaza; no con una caja ni un cliente; recorre las funciones de las tres lecturas y falla si leen una tabla que la huella no mira; con 2
   // mutantes. ROLLBACK.
   "pruebas:tienda-catalogo-version",
+  // Las dos huellas de la tienda y los niveles aparte (ADR-0760): una venta que no cambia un nivel no mueve ninguna; con 6 mutantes. ROLLBACK.
+  "pruebas:tienda-huellas",
+  // Los vocabularios guardados por versión (ADR-0765, 20261223035000): escribir en cualquiera de las 11 tablas sube la versión del catálogo
+  // (también una sentencia sin filas); una sede, una categoría o un color nuevo lo ve otra cuenta en la petición siguiente; abrir caja, bajar
+  // al piso, vender y cerrar NO la suben; las 7 tablas que suma la migración solo las escriben funciones de configuración o de catálogo; un
+  // líder, una integrante y una terminal leen las mismas filas y quien no tiene acceso, ninguna; ninguna política mira la fila; y lo que
+  // Vender, Existencias y el marco sacan de la copia es lo que devolvían sus consultas de antes. Con 5 controles. ROLLBACK.
+  "pruebas:vocabularios-version",
   // Las insignias en la ficha de la tienda (ADR-0489): la ficha trae las de Catálogo ▸ Insignias que alcanzan al modelo (a mano en una variante
   // que se ofrece o por su categoría), activas, aprobadas, vigentes hoy y de su tienda, por grupo y nombre; una insignia CON descuento no sale
   // aparte (su descuento es el chip de la campaña: con varias, la de mayor %); la función de adentro es interna y `tienda_web` solo llama a la
@@ -606,6 +659,10 @@ export const PRUEBAS = [
   // abajo, «recogieron» del pedido entregado); solo quien entró en esos días; camino y ciudad de la primera entrada (los caminos suman el
   // total); «antes» del mismo largo; más de 200 pasos al día no cuenta; la ciudad de cada departamento; la migración se pega dos veces. ROLLBACK.
   "pruebas:tienda-trafico-resumen",
+  // Higiene de índices (ADR-0763, 20261223032000): con la tabla crecida, cada lectura de Tienda web ▸ Tráfico entra por el B-tree de fecha
+  // y ningún recorrido completo; 7 llamadas seguidas en una conexión leen lo mismo (la función arma su plan en cada llamada); la pantalla
+  // responde igual que antes (md5); `produccion_fases` sin su índice repetido y sin gemelos en `retail`. Con 5 controles. ROLLBACK.
+  "pruebas:higiene-de-indices",
 
   // Una tienda solo tiene piso, almacén y Cuarentena (ADR-0408, integración; Felipe 2026-10-15): así la web («hay») y la confirmación
   // de un pedido web cuentan lo mismo. Un rack, un lugar sin tipo o un rack traído del Taller se niegan; el Taller sigue con sus racks;
@@ -1418,6 +1475,10 @@ export const PRUEBAS = [
   // (como authenticated, la venta con boleta y la devolución aprobada siguen emitiendo, con su control: sin el EXECUTE
   // de la dueña se caen). Cada caso termina en ROLLBACK.
   "pruebas:arreglos-en-vivo",
+  // El aviso en vivo de stock y ventas por Broadcast (ADR-0759, 20261223015000 y 20261223020000): una venta avisa una vez por tabla y por
+  // sede, sin datos de la fila; lo que se deshace no avisa; una venta nunca falla por el aviso (ni si `realtime.send` falla o falta); cada
+  // cuenta escucha exactamente las sedes que lee en `stock` y `ventas`; las dos migraciones se pegan dos veces. Con 5 controles. ROLLBACK.
+  "pruebas:tiempo-real-broadcast",
 
   // ── Pruebas que ya existían y pasaban pero no corrían en ningún sitio (cableadas el 2026-09-25) ────────────────────
   // Un script en `scripts/pruebas/` que nadie corre es una intención, no un candado (mismo problema que `deriva-produccion`,
@@ -1712,6 +1773,11 @@ export const PRUEBAS = [
   // termina en ROLLBACK.
   "pruebas:prendas-por-regularizar",
 
+  // Prendas en consignación (ADR-0751, paso 1): una tanda de BHKM guarda una fila por prenda con su código correlativo, sin huecos ni
+  // repetidos aunque etiqueten dos a la vez; el mismo token es la misma tanda; talla de su categoría; sin sede, sin Recibir o en el Taller,
+  // 42501; una prenda no se borra y su historia solo se agrega. Con control. Cada caso: ROLLBACK (las dos sesiones limpian su dueño de prueba).
+  "pruebas:consignacion",
+
   // Liquidación retirada (ADR-0653, reemplaza a ADR-0379): el módulo no está en el catálogo ni en un rol, la web no puede llamar a
   // sus seis funciones, las tablas siguen ahí, un código LQ mandado a mano se rechaza y una venta normal sigue entrando. Cada caso
   // termina en ROLLBACK.
@@ -1781,6 +1847,10 @@ export const PRUEBAS = [
   // el fondo o borrar un traslado; un cierre normal con traslado, una caja de prueba o una abierta no se miran; y
   // `archivar_caja_prueba` recalcula lo esperado por la primera caja real posterior (el caso de Arequipa). ROLLBACK.
   "pruebas:caja-fondo-coherente",
+  // Caja lee menos veces y muestra lo mismo (ADR-0764): los gastos de hoy sacados de la lista de 90 días son las mismas filas en el mismo
+  // orden; los nombres pedidos juntos son la unión de pedirlos por separado; y un cierre con su fondo y sus traslados en una lectura es el
+  // de las cuatro de antes, cuenta por cuenta (líder, terminal, integrantes de dos sedes, sin sesión). Con 3 controles. ROLLBACK.
+  "pruebas:caja-lecturas-compartidas",
 
   // Una sola regla de «quién ve todas las tiendas y la empresa» en Finanzas (auditoría 2026-10-16, G16; ADR-0433 act. 8; ADR-0585): las
   // doce lecturas del diario preguntan `fn_ve_diario_de_todo()`; un candado estructural exige que ninguna pregunte `fn_es_lider()` ni
@@ -2298,6 +2368,9 @@ export const PRUEBAS = [
   // Los avíos declarados se descuentan solos al cerrar (ADR-0614, actividad 13), sin frenar si no alcanza y sin descontar dos veces. ROLLBACK.
   "pruebas:produccion-avios-al-cerrar",
   "pruebas:produccion-etapas-de-prenda",
+  // La etapa de una prenda del Taller, prenda por prenda (20261223004000, ADR-0756): md5 contra la función de antes en 19 prendas y 14
+  // formas de p_ids, la puerta como líder e integrante, y lee solo filas de las prendas con orden. Con controles. ROLLBACK.
+  "pruebas:productos-por-etapa-rapida",
 
   // La tela pendiente de la orden (ADR-0400, actividad 7): lo que otras órdenes ya reservan, lo pedido, y que la lista diga lo mismo que la página. ROLLBACK.
   "pruebas:produccion-tela",
@@ -2341,6 +2414,10 @@ export const PRUEBAS = [
   // search_path (sql, no volatile, no strict, sin leer personas, con nombres calificados), y las marcadas a la fecha siguen marcadas.
   // Con controles que muerden (reglas falsas con cada ajuste prohibido). ROLLBACK siempre.
   "pruebas:reglas-por-fila",
+  // ADR-0755: las quince puertas de identidad y de permisos, ahora en PL/pgSQL (plan guardado), responden lo mismo que cuando eran
+  // SQL: 23 cuentas por 23 preguntas (las puertas, lo que vive de ellas y las filas que ve cada cuenta en cada tabla con política),
+  // en un orden y en el inverso en la misma conexión; el candado de la migración; y siguen siendo PL/pgSQL. ROLLBACK siempre.
+  "pruebas:identidad-plan-guardado",
 
   // ADR-0275: CAYLA Global (la vista de toda la empresa) nace SOLO para el Admin. Vigila el «módulo del Admin» (el Admin
   // lo conserva aunque se le quite al Líder de equipo; con Caja, en cambio, lo pierde como decidió el ADR-0253), que un
@@ -2553,6 +2630,9 @@ export const PRUEBAS = [
   // poco stock, lo que devuelve fn_productos_facetas es idéntico al de antes (siete combinaciones de filtros, líder e integrante); con la
   // demanda rota a propósito, cambia (control); se pega dos veces; con otra «demanda», no toca nada. ROLLBACK.
   "pruebas:productos-facetas-demanda",
+  // Productos en un viaje (20261223005000, ADR-0756): cada parte de fn_productos_pagina es idéntica a fn_productos_listado y a
+  // fn_productos_facetas (51 combinaciones como líder, 8 como integrante), la copia es el texto vivo y el filtro corre una vez. ROLLBACK.
+  "pruebas:productos-pagina",
 
   // Una talla con prendas no se retira (20260929030000, ADR-0270 decisión 13): con prendas en cualquier sede (Cuarentena
   // incluida) o en camino, pasar `variantes.activo` a false se rechaza diciendo dónde están; en 0 se retira; reactivar
@@ -2660,6 +2740,17 @@ export const PRUEBAS = [
   // mes cerrado ni de antes del saldo inicial de su plata; el reintento con otra fecha dice que ya se guardó; el papel, la orden y el pago en los
   // libros llevan esa fecha; una sola firma de cada función. La migración se pega dos veces. ROLLBACK.
   "pruebas:mis-compras-fecha-del-papel",
+
+  // Toda función `security definer` que una cuenta puede llamar pregunta si es del equipo y obedece la respuesta, o está declarada pública con
+  // su motivo (ADR-0770): las llama de verdad, todas, como el líder y como cuatro cuentas sin acceso (solo Dynamic, alta pendiente, cesada,
+  // sin persona), en una base propia que copia de la local y borra al final. Una función nueva que no pregunta sale roja con qué hacer. Trae su
+  // control: cinco funciones hechas a propósito. No toca la base compartida.
+  "pruebas:puerta-de-cada-funcion",
+
+  // Toda función que llama una ruta de cron (`RUTAS_DE_CRON`) la puede ejecutar `service_role`: una función nueva de `retail` no nace con ese
+  // permiso, y `/api/empresas/bajas` falló cada madrugada por eso (20261224170000). Lee del código qué llama el GET de cada ruta y lo compara
+  // con su lista: un cron nuevo sin declarar sale rojo. Trae su control (quita el permiso y exige que nombre la ruta y la función). ROLLBACK.
+  "pruebas:permisos-de-los-cron",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

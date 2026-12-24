@@ -52,6 +52,7 @@ import {
   PAGO_DE_FABRICA,
   TIPOS_PAPEL,
   camposPapel,
+  faltaSerieYNumero,
   ejemploSerie,
   pideSerie,
   serieYNumeroParaBase,
@@ -222,7 +223,8 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
   const [archivo, setArchivo] = useState<File | null>(null);
   const [subida, setSubida] = useState<{ archivo: File; ruta: string } | null>(null);
   const [monto, setMonto] = useState("");
-  // La serie y el número que copia del papel al comprar (ADR-0574): Compras ya no los copia después, pasan solos a los libros.
+  // La serie y el número que copia del papel al comprar (ADR-0574), si se leen (ADR-0768): con los dos, el papel pasa solo a los libros;
+  // sin ellos, Compras los completa.
   const [serie, setSerie] = useState("");
   const [numero, setNumero] = useState("");
   // El día de la compra (`null` = hoy): con él quedan la compra y su pago.
@@ -239,7 +241,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
   const [yaEstaEnLaBase, setYaEstaEnLaBase] = useState(false);
   // `tieneAntes`: lo que tenía al guardar. Después de guardar, la pantalla se refresca y `datos.tiene` ya trae esta compra descontada:
   // restarla otra vez decía «Ahora tienes S/ 340» con S/ 400 (prueba ciega de /formidable, 2026-10-23).
-  const [guardada, setGuardada] = useState<{ monto: number; pagado: number; prendas: number; tiendas: string[]; tieneAntes: number | null } | null>(null);
+  const [guardada, setGuardada] = useState<{ monto: number; pagado: number; prendas: number; tiendas: string[]; tieneAntes: number | null; sinNumero: boolean } | null>(null);
   const sede = useSedeActiva();
   const esPersona = Boolean(sede?.personaSesionId);
   const responsable = useResponsable();
@@ -649,7 +651,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
           : { titulo: "No se guardó", texto: traducirError(error, "guardar la compra"), tono: "error" },
       );
     }
-    setGuardada({ monto: montoLeido ?? 0, pagado: pagadoLeido ?? 0, prendas: prendasDeLineas(lineas), tiendas: tiendasDeLineas(lineas, nombresTienda), tieneAntes: datos.tiene });
+    setGuardada({ monto: montoLeido ?? 0, pagado: pagadoLeido ?? 0, prendas: prendasDeLineas(lineas), tiendas: tiendasDeLineas(lineas, nombresTienda), tieneAntes: datos.tiene, sinNumero: faltaSerieYNumero(tipo!, serie, numero) });
     setPaso("listo");
     // La guardia del «atrás» se retira antes de refrescar: los dos a la vez pueden recargar la página entera (useSalidaSinGuardar).
     void salida.retirarYa().then(() => router.refresh());
@@ -1006,10 +1008,13 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
               ))}
             </div>
           </CampoGuiado>
-          {/* Lo que dice arriba el papel: Compras ya no lo copia después, así que pasa solo a los libros (ADR-0574). */}
+          {/* Lo que dice arriba el papel, si se lee (opcional, ADR-0768): con los dos, pasa solo a los libros (ADR-0574). */}
           {tipo !== null && pideSerie(tipo) && (
-            <div className="grid grid-cols-2 gap-3" data-guia="compra.serie">
-              <CampoGuiado id="serie" guia={guia} titulo="Serie">
+            // Lado a lado solo si los dos títulos caben en una línea («Número» con su «· opcional»); si no, uno bajo otro.
+            <div className="@container">
+            <div className="grid gap-3 @[21rem]:grid-cols-[1fr_1.15fr]" data-guia="compra.serie">
+              {/* «opcional» solo mientras los dos están vacíos: escrito uno, el otro se pide. */}
+              <CampoGuiado id="serie" guia={guia} titulo="Serie" ayuda={faltaSerieYNumero(tipo, serie, numero) ? "· opcional" : undefined}>
                 <CampoTexto
                   etiqueta="Serie"
                   caja
@@ -1024,7 +1029,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
                   }}
                 />
               </CampoGuiado>
-              <CampoGuiado id="numero" guia={guia} titulo="Número">
+              <CampoGuiado id="numero" guia={guia} titulo="Número" ayuda={faltaSerieYNumero(tipo, serie, numero) ? "· opcional" : undefined}>
                 <CampoTexto
                   etiqueta="Número"
                   caja
@@ -1040,6 +1045,7 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
                   }}
                 />
               </CampoGuiado>
+            </div>
             </div>
           )}
           {tipo === "nota_venta" && (
@@ -1303,9 +1309,13 @@ export function RegistrarCompra({ datos, guardadas = [] }: { datos: Datos; guard
               </>
             )}
           </p>
-          {/* ADR-0574 (20261029194000): ya nadie copia el número después; la compra pasa sola a los libros cuando la tienda cierra el conteo. Antes
-              decía «Compras copia el número del papel después», también con «Sin papel» (auditoría 2026-11-12). */}
-          <p className="nota-cayla w-full text-left text-sm">Tú ya terminaste con esta compra: pasa sola a los libros cuando la tienda termine de contar lo que llegó.</p>
+          {/* ADR-0574 (20261029194000): la compra pasa sola a los libros cuando la tienda cierra el conteo. Sin serie ni número en una factura o
+              boleta (ADR-0768) no pasa: la completa Compras, y aquí se dice. */}
+          <p className="nota-cayla w-full text-left text-sm">
+            {guardada.sinNumero
+              ? "Tú ya terminaste con esta compra: Compras le pone la serie y el número."
+              : "Tú ya terminaste con esta compra: pasa sola a los libros cuando la tienda termine de contar lo que llegó."}
+          </p>
           <div className="flex w-full flex-col gap-2 pt-2">
             {guardada.tiendas.length > 0 && (
               <BotonEnlace href="/compras/mi-plata?mandar=1" peso="primario" data-guia="compra.mandar">

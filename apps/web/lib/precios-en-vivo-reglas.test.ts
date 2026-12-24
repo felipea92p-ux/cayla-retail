@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { conPreciosAlDia, firmaDeOfertas, mismosPrecios, ticketConPreciosAlDia, type PreciosReleidos } from "./precios-en-vivo-reglas";
+import {
+  conPreciosAlDia,
+  firmaDeOfertas,
+  firmaParaRecordar,
+  hayQueReleerCampanas,
+  mismosPrecios,
+  queReleerConElPulso,
+  ticketConPreciosAlDia,
+  type PreciosReleidos,
+} from "./precios-en-vivo-reglas";
 import type { FilaOfertaDeMonto, OfertaDeGrupoDeVariante } from "./ofertas-de-grupo";
 import { RAZON_CAMPANA, type CampanaLinea } from "./vender-reglas";
 
@@ -116,5 +125,47 @@ describe("las ofertas de grupo y los montos releídos (ADR-0655)", () => {
     expect(mismosPrecios(con("x"), con("x"))).toBe(true);
     expect(mismosPrecios(con("x"), con("y"))).toBe(false);
     expect(mismosPrecios(releido({ a: 1 }, {}), con("x"))).toBe(false);
+  });
+});
+
+describe("la caja pregunta la firma antes de bajar la lista de campañas (ADR-0758)", () => {
+  const A = "0cc175b9c0f1b6a831c399e269772661";
+  const B = "92eb5ffee6ae2fec3ad71c777531578f";
+  it("con la misma firma de la última lectura buena, la lista no se baja", () => {
+    expect(hayQueReleerCampanas(A, A, true)).toBe(false);
+  });
+  it("otra firma, o ninguna recordada, la baja", () => {
+    expect(hayQueReleerCampanas(A, B, true)).toBe(true);
+    expect(hayQueReleerCampanas(null, A, true)).toBe(true);
+  });
+  it("sin firma (la base no la tiene o la pregunta falló) se baja siempre: más lento, nunca viejo", () => {
+    expect(hayQueReleerCampanas(A, null, true)).toBe(true);
+  });
+  it("sin lista todavía se baja aunque la firma coincida", () => {
+    expect(hayQueReleerCampanas(A, A, false)).toBe(true);
+  });
+  it("la firma se recuerda solo si la de después de la lista dice lo mismo (un cambio que fue y volvió no deja la lista intermedia)", () => {
+    expect(firmaParaRecordar(A, A)).toBe(A);
+    expect(firmaParaRecordar(A, B)).toBeNull();
+    expect(firmaParaRecordar(A, null)).toBeNull();
+    expect(firmaParaRecordar(null, null)).toBeNull();
+  });
+});
+
+describe("la caja con el pulso: con la misma versión y la misma llave no se baja nada (ADR-0758)", () => {
+  const base = { version: 283, versionRecordada: 283, hayPrecios: true, llave: "v283.c17.d2026-12-22.f1-20", llaveRecordada: "v283.c17.d2026-12-22.f1-20" };
+  it("nada cambió: ni precios ni listas", () => {
+    expect(queReleerConElPulso(base)).toEqual({ precios: false, listas: false });
+  });
+  it("subió la versión del catálogo: se releen los precios (y las listas, porque la llave la lleva dentro)", () => {
+    expect(queReleerConElPulso({ ...base, version: 284, llave: "v284.c17.d2026-12-22.f1-20" })).toEqual({ precios: true, listas: true });
+  });
+  it("cambió una campaña, una oferta o el día: se releen las listas y no los precios", () => {
+    expect(queReleerConElPulso({ ...base, llave: "v283.c18.d2026-12-22.f1-20" })).toEqual({ precios: false, listas: true });
+    expect(queReleerConElPulso({ ...base, llave: "v283.c17.d2026-12-23.f1-20" })).toEqual({ precios: false, listas: true });
+  });
+  it("la primera vuelta, o después de una lectura que falló, lee todo", () => {
+    expect(queReleerConElPulso({ ...base, hayPrecios: false, versionRecordada: null, llaveRecordada: null })).toEqual({ precios: true, listas: true });
+    expect(queReleerConElPulso({ ...base, llaveRecordada: null })).toEqual({ precios: false, listas: true });
   });
 });

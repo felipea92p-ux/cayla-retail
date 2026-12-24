@@ -14,8 +14,10 @@ export function firmaDePrecios(version: number | null, campanas: FilaCampana[] |
 }
 
 /**
- * La misma firma, pero con las campañas firmadas POR LA BASE (`campanas_firma`, 20261030223000: el md5 de la misma lista prenda:campaña:%).
- * Así el sondeo de cada 10 s no baja la lista entera (en el Aniversario eran 2 518 filas, ~420 KB por vuelta y pantalla) sino 32 letras.
+ * La misma firma, pero con las campañas firmadas POR LA BASE (`campanas_firma`, 20261030223000). Así el sondeo de cada 10 s no baja la
+ * lista entera (en el Aniversario eran 2 518 filas, ~420 KB por vuelta y pantalla) sino un texto corto. Ese texto era el md5 de la lista
+ * prenda:campaña:%; desde ADR-0758 es una llave (versión del catálogo, versión de campañas, día y funciones) que cambia siempre que
+ * cambiaría esa lista, y que también llega en el pulso de la pestaña (`fn_pulso`). Aquí solo se compara con la anterior: no lleva «|».
  * La parte de campañas lleva «#» delante para no compararla nunca con una firma armada desde la lista (ver `cambioLaFirma`).
  */
 export function firmaConCampanasDeLaBase(version: number | null, campanas: string | null): string | null {

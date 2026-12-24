@@ -210,6 +210,10 @@ describe("orilloDeDinero", () => {
   it("suma por sede; lo en camino y los bancos van a empresa; la tarjeta no cuenta", () => {
     expect(orilloDeDinero(CUENTAS)).toEqual({ tru: 6700, aqp: 3900, tal: 150, empresa: 30270 });
   });
+  it("lo de las compradoras no suma en ninguna sede (ADR-0754)", () => {
+    const fondo = cuenta({ id: "fondo", nombre: "Fondo · Micaela", tipo: "fondo", saldo: 285 });
+    expect(orilloDeDinero([...CUENTAS, fondo])).toEqual(orilloDeDinero(CUENTAS));
+  });
   it("la suma del orillo es todo lo que tiene CAYLA, sin la tarjeta", () => {
     const total = Object.values(orilloDeDinero(CUENTAS)).reduce((a, b) => a + b, 0);
     expect(total).toBe(18300 + 9830 + 2140 + 500 + 6200 + 3900 + 150);
@@ -298,12 +302,19 @@ describe("la respuesta de cada cara", () => {
     expect(preguntaDeDinero("cuadrar", "Trujillo")).toBe("¿Cuánto dicen tus bancos?");
   });
   it("Dónde está: dónde está la plata, la tarjeta aparte y si algo no se ve", () => {
-    const chips = chipsDondeEsta({ partes: [{ clave: "bancos", titulo: "En los bancos", monto: 28130 }, { clave: "camino", titulo: "En camino (tarjeta por abonar)", monto: 2140 }], tarjeta: 2300, ocultas: true });
+    const chips = chipsDondeEsta({ partes: [{ clave: "bancos", titulo: "En los bancos", monto: 28130 }, { clave: "camino", titulo: "En camino (tarjeta por abonar)", monto: 2140 }], tarjeta: 2300, compradoras: 0, debesCompradoras: 0, ocultas: true });
     expect(chips.map((c) => [plano(c.texto), c.tono])).toEqual([
       ["En los bancos S/ 28,130", "pizarra"],
       ["En camino S/ 2,140", "pizarra"],
       ["Debes S/ 2,300 en la tarjeta", "ambar"],
       ["El cajón abierto lo ve quien cierra la caja", "apagado"],
+    ]);
+  });
+  it("Dónde está: lo de las compradoras se dice aparte, y si gastaron de más, la deuda también", () => {
+    const chips = chipsDondeEsta({ partes: [], tarjeta: 0, compradoras: 12500, debesCompradoras: 40, ocultas: false });
+    expect(chips.map((c) => [plano(c.texto), c.tono])).toEqual([
+      ["Aparte: S/ 12,500 con las compradoras", "neutro"],
+      ["Les debes S/ 40 a las compradoras", "ambar"],
     ]);
   });
   it("Cuadrar: lo que suman los bancos y lo que falta revisar; sin bancos, no hay cifra", () => {

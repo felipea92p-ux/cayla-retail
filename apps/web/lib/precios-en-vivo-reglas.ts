@@ -44,6 +44,47 @@ export function firmaDeOfertas(grupo: Readonly<Record<string, OfertaDeGrupoDeVar
   return JSON.stringify([g, m]);
 }
 
+/**
+ * ¿Hay que bajar otra vez la lista de campañas de la tienda? (ADR-0758). La caja la bajaba entera cada 10 s (en el Aniversario,
+ * 2.518 filas y ~420 KB por vuelta) aunque nadie hubiera tocado una campaña. Ahora pregunta primero su firma (`campanas_firma`) y
+ * solo se salta la lista si es la MISMA de la última lectura buena. Sin firma (la base todavía no la tiene, o la pregunta falló),
+ * sin firma recordada o sin lista todavía, se baja siempre: más lento, nunca viejo.
+ *
+ * Solo las campañas: esa firma no dice nada de los 3x2, de los montos ni de los precios propios, que se siguen leyendo en cada
+ * vuelta mientras la caja pregunta por su cuenta.
+ */
+export function hayQueReleerCampanas(firmaRecordada: string | null, firma: string | null, hayLista: boolean): boolean {
+  return !hayLista || firma === null || firmaRecordada === null || firma !== firmaRecordada;
+}
+
+/**
+ * Qué firma recordar después de bajar la lista. La firma se pide ANTES de la lista; si algo cambió en medio y después volvió
+ * exacto (poner y quitar la misma etiqueta), la firma siguiente coincidiría con la recordada y la caja se quedaría con la lista
+ * intermedia. Por eso se pide otra DESPUÉS de la lista y solo se recuerda si las dos coinciden (la misma regla que
+ * `huellaParaRecordar` del stock): si no, `null`, y la próxima vuelta la baja de nuevo.
+ */
+export function firmaParaRecordar(antes: string | null, despues: string | null): string | null {
+  return antes !== null && antes === despues ? antes : null;
+}
+
+/**
+ * Qué relee la caja en un latido del pulso (ADR-0758). El pulso trae la versión del catálogo y la LLAVE de campañas (`fn_campanas_llave`),
+ * que a diferencia de la firma de antes cambia con todo lo que mueve las cuatro listas de la caja: las campañas, los 3x2, los montos y
+ * los precios propios (y con el catálogo, el día y las funciones que las arman). Por eso con la misma llave no se baja ninguna.
+ *   · `precios`: el precio de etiqueta de cada prenda, solo si subió la versión del catálogo (o todavía no se leyó).
+ *   · `listas`: las cuatro listas, solo si cambió la llave. `llaveRecordada` es `null` hasta que las cuatro se leyeron bien con ella:
+ *     si una lectura falla, la próxima vuelta lo intenta de nuevo.
+ */
+export function queReleerConElPulso(v: {
+  version: number;
+  versionRecordada: number | null;
+  hayPrecios: boolean;
+  llave: string;
+  llaveRecordada: string | null;
+}): { precios: boolean; listas: boolean } {
+  return { precios: !v.hayPrecios || v.version !== v.versionRecordada, listas: v.llave !== v.llaveRecordada };
+}
+
 function mismaCampana(a: CampanaLinea | null | undefined, b: CampanaLinea | null | undefined): boolean {
   if (!a || !b) return !a && !b;
   return a.etiquetaId === b.etiquetaId && a.pct === b.pct && a.nombre === b.nombre;

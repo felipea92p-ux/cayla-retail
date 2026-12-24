@@ -6,7 +6,7 @@
 // (`lib/extracto-interbank.ts`) y, desde «el banco manda» (ADR-0637), se GUARDA con «Guardar este extracto»: cada línea tal como la dijo el
 // banco (`cargar_lineas_banco`, que decide qué es nuevo y qué ya estaba). Guardar no mueve plata: los depósitos se siguen registrando abajo.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileUp } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -21,10 +21,12 @@ import { ComboResponsable } from "@/components/ComboResponsable";
 import { useResponsable, type ControlResponsable } from "@/lib/useResponsable";
 import { firmar } from "@/lib/responsable-reglas";
 import { fechaCorta } from "@/lib/gastos-reglas";
+import { listaDicha } from "@/lib/lista-dicha";
 import { leerLotePendiente, type LotePendiente } from "@/lib/cuentas-dinero-reglas";
 import { leerExtracto, resumenExtracto, solesDeCentimos, type ExtractoLeido } from "@/lib/extracto-interbank";
 import { cuentaDelArchivo, fraseDeCarga, fuenteDe, huellaDeArchivo, leerResultadoCarga, paraCargar, type ResultadoCarga } from "@/lib/banco-lineas";
-import { emparejarIzipay, emparejarVendemas, leerPagoMaquina, type DepositoRegistrado, type PagoMaquina, type PropuestaIzipay, type PropuestaLote } from "@/lib/emparejar-maquinas";
+import { emparejarIzipay, emparejarVendemas, leerPagoMaquina, llaveDeEnvio, type DepositoRegistrado, type PagoMaquina, type PropuestaIzipay, type PropuestaLote } from "@/lib/emparejar-maquinas";
+import { leerDepositosDeMaquina, leerPagosPorDepositar } from "@/lib/pagos-de-maquina";
 
 /** Una máquina que deposita en este banco: su puente («Por depositar …») y su nombre. */
 export type MaquinaDelBanco = { cuentaId: string; nombre: string };
@@ -281,25 +283,18 @@ function LotesDeVendemas({ extracto, bancoId, maquina, responsable }: { extracto
   const [datos, setDatos] = useState<{ pendientes: LotePendiente[]; registrados: DepositoRegistrado[] } | null>(null);
   const [falla, setFalla] = useState(false);
   const [guardando, setGuardando] = useState<number | null>(null);
-  // Un token por línea: un doble clic o un reintento devuelve el mismo depósito, no uno nuevo (`registrar_abono_pos`).
-  const tokens = useRef(new Map<number, string>());
+  // Una marca por lo que se manda: un doble clic o un reintento devuelve el mismo depósito (`registrar_abono_pos`); algo distinto, no.
+  const tokens = useRef(new Map<string, string>());
 
   const cargar = useCallback(async () => {
-    const supabase = createClient();
-    const [pend, movs] = await Promise.all([
-      supabase.rpc("fn_pos_pendientes" as never, { p_cuenta_id: maquina.cuentaId } as never),
-      supabase.rpc("fn_movimientos_dinero" as never, { p_ubicacion_id: null, p_limite: 3000 } as never),
-    ]);
-    if (pend.error || movs.error) {
+    const [pend, registrados] = await Promise.all([createClient().rpc("fn_pos_pendientes" as never, { p_cuenta_id: maquina.cuentaId } as never), leerDepositosDeMaquina(createClient(), maquina.cuentaId)]);
+    if (pend.error || !registrados) {
       setFalla(true);
       return;
     }
-    const registrados = ((movs.data ?? []) as Record<string, unknown>[])
-      .filter((m) => m.tipo === "abono_tarjeta" && m.estado === "vigente" && m.cuenta_origen_id === maquina.cuentaId && m.cuenta_destino_id === bancoId)
-      .map((m) => ({ fecha: String(m.fecha), centimos: Math.round(Number(m.monto) * 100) }));
     setFalla(false);
     setDatos({ pendientes: ((pend.data ?? []) as Record<string, unknown>[]).map(leerLotePendiente), registrados });
-  }, [maquina.cuentaId, bancoId]);
+  }, [maquina.cuentaId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la lectura llega una vez al abrir la sección, como el formulario del depósito
@@ -311,8 +306,9 @@ function LotesDeVendemas({ extracto, bancoId, maquina, responsable }: { extracto
       avisar.error(responsable.motivo ?? "Elige quién lo hace (Responsable).");
       return;
     }
-    const token = tokens.current.get(p.linea.orden) ?? crypto.randomUUID();
-    tokens.current.set(p.linea.orden, token);
+    const llave = llaveDeEnvio(p);
+    const token = tokens.current.get(llave) ?? crypto.randomUUID();
+    tokens.current.set(llave, token);
     setGuardando(p.linea.orden);
     const { error } = await firmar(
       createClient().rpc(
@@ -329,13 +325,18 @@ function LotesDeVendemas({ extracto, bancoId, maquina, responsable }: { extracto
       ) as never,
       responsable.firma(),
     );
-    setGuardando(null);
     responsable.despues(error);
-    if (error) return avisar.error(traducirError(error, "registrar el depósito"));
+    if (error) {
+      setGuardando(null);
+      return avisar.error(traducirError(error, "registrar el depósito"));
+    }
+    // Ya se guardó: esa marca no se vuelve a usar (si se deshace y se anota otra vez, es un envío nuevo).
+    tokens.current.delete(llave);
     avisar.exito(`Depósito de ${maquina.nombre} registrado`, {
       detalle: p.comisionCentimos > 0 ? `La comisión real, ${solesDeCentimos(p.comisionCentimos)}, quedó como gasto bancario de la empresa.` : "Llegó completo: sin comisión.",
     });
     await cargar();
+    setGuardando(null);
     router.refresh();
   }
 
@@ -364,12 +365,13 @@ function LotesDeVendemas({ extracto, bancoId, maquina, responsable }: { extracto
               </div>
               {p.dias.length > 0 && (
                 <p className="din-cuad-tenue">
-                  Cubre {p.dias.map((d) => `${fechaCorta(d.fecha)} · ${d.ubicacionNombre}`).join(", ")}: se cobraron {solesDeCentimos(p.brutoCentimos)}
-                  {p.comisionCentimos >= 0 ? ` y la comisión es ${solesDeCentimos(p.comisionCentimos)}` : ""}.
+                  Cubre {listaDicha(p.dias.map((d) => `${fechaCorta(d.fecha)} en ${d.ubicacionNombre}`))}: se cobraron {solesDeCentimos(p.brutoCentimos)}
+                  {/* Lo que no se puede registrar no se llama comisión: es plata que falta. */}
+                  {p.comisionCentimos >= 0 ? (p.registrable ? ` y la comisión es ${solesDeCentimos(p.comisionCentimos)}` : ` y faltan ${solesDeCentimos(p.comisionCentimos)}`) : ""}.
                 </p>
               )}
               {p.motivo && <p className="text-sm text-tinta">{p.motivo}</p>}
-              {(p.estado === "cuadra" || (p.estado === "revisar" && p.comisionCentimos >= 0)) && (
+              {p.registrable && (
                 <span>
                   <Boton
                     type="button"
@@ -395,12 +397,12 @@ const TEXTO_ORIGEN: Record<PagoMaquina["origen"], string> = { venta_pago: "venta
 const horaDe = (iso: string) => new Date(iso).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
 
 /**
- * Izipay en el extracto: los QR sueltos de cada día con las ventas que los explican, los lotes de tarjeta con su tienda, y lo que no calza
+ * Izipay en el extracto: los QR sueltos de cada día con las ventas que los explican, los lotes de tarjeta con sus tiendas, y lo que no calza
  * dicho con nombre (lo que llegó sin venta y lo que se cobró y no llegó). Cada propuesta se registra con `registrar_abono_pos_pagos`.
  */
 function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extracto: ExtractoLeido; bancoId: string; maquina: MaquinaDelBanco; responsable: ControlResponsable }) {
   const router = useRouter();
-  const [pagos, setPagos] = useState<PagoMaquina[] | null>(null);
+  const [datos, setDatos] = useState<{ pagos: PagoMaquina[]; registrados: DepositoRegistrado[] } | null>(null);
   const [falla, setFalla] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<string | null>(null);
   const tokens = useRef(new Map<string, string>());
@@ -409,14 +411,22 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
   const desde = extracto.desde ? new Date(Date.parse(`${extracto.desde}T12:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10) : null;
   const cargar = useCallback(async () => {
     if (!desde || !extracto.hasta) return;
-    const { data, error } = await createClient().rpc("fn_pos_pagos_por_depositar" as never, { p_cuenta_id: maquina.cuentaId, p_desde: desde, p_hasta: extracto.hasta } as never);
+    const [{ data, error }, registrados] = await Promise.all([
+      leerPagosPorDepositar(createClient(), maquina.cuentaId, desde, extracto.hasta),
+      leerDepositosDeMaquina(createClient(), maquina.cuentaId),
+    ]);
     if (error) {
       setFalla(traducirError(error, "leer los pagos de la máquina"));
       return;
     }
+    if (!registrados) {
+      setFalla(`No se pudo leer lo que ${maquina.nombre} ya tiene depositado.`);
+      return;
+    }
     setFalla(null);
-    setPagos(((data ?? []) as Record<string, unknown>[]).map(leerPagoMaquina));
-  }, [maquina.cuentaId, desde, extracto.hasta]);
+    setDatos({ pagos: (data ?? []).map(leerPagoMaquina), registrados });
+  }, [maquina.cuentaId, maquina.nombre, desde, extracto.hasta]);
+  const r = useMemo(() => (datos ? emparejarIzipay(extracto.lineas, datos.pagos, datos.registrados) : null), [extracto.lineas, datos]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la lectura llega una vez al abrir la sección, como el formulario del depósito
@@ -428,8 +438,9 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
       avisar.error(responsable.motivo ?? "Elige quién lo hace (Responsable).");
       return;
     }
-    const token = tokens.current.get(p.clave) ?? crypto.randomUUID();
-    tokens.current.set(p.clave, token);
+    const llave = llaveDeEnvio(p);
+    const token = tokens.current.get(llave) ?? crypto.randomUUID();
+    tokens.current.set(llave, token);
     setGuardando(p.clave);
     const { error } = await firmar(
       createClient().rpc(
@@ -446,12 +457,16 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
       ) as never,
       responsable.firma(),
     );
-    setGuardando(null);
     responsable.despues(error);
-    if (error) return avisar.error(traducirError(error, "registrar el depósito"));
+    if (error) {
+      setGuardando(null);
+      return avisar.error(traducirError(error, "registrar el depósito"));
+    }
+    tokens.current.delete(llave);
     const comision = p.brutoCentimos - p.netoCentimos;
     avisar.exito(`Depósito de ${maquina.nombre} registrado`, { detalle: comision > 0 ? `La comisión real, ${solesDeCentimos(comision)}, quedó como gasto bancario de la empresa.` : "Llegó completo: sin comisión." });
     await cargar();
+    setGuardando(null);
     router.refresh();
   }
 
@@ -461,13 +476,17 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
         {falla}
       </Aviso>
     );
-  if (!pagos) return <p className="din-cuad-tenue">Leyendo los pagos de {maquina.nombre}…</p>;
-  const r = emparejarIzipay(extracto.lineas, pagos);
+  if (!r) return <p className="din-cuad-tenue">Leyendo los pagos de {maquina.nombre}…</p>;
   const porRegistrar = r.propuestas.filter((p) => p.estado === "cuadra");
   return (
     <section className="space-y-3" data-guia="fin-conciliacion.izipay" aria-label={`Lo que llegó de ${maquina.nombre}`}>
       <TituloGrupo cuenta={porRegistrar.length}>{maquina.nombre}</TituloGrupo>
-      {r.propuestas.length === 0 && r.sinVenta.length === 0 && r.sinLlegar.length === 0 && (
+      {r.enDuda.length > 0 && (
+        <Aviso tono="atencion" titulo={r.enDuda.length === 1 ? "Un depósito anotado no calza con el extracto" : `${r.enDuda.length} depósitos anotados no calzan con el extracto`}>
+          {listaDicha(r.enDuda.map((d) => `${solesDeCentimos(d.centimos)} del ${fechaCorta(d.fecha)}`))}. Para no contarlo dos veces, no propongo lo de esos días: anótalo en «Depósito de la máquina».
+        </Aviso>
+      )}
+      {r.propuestas.length === 0 && r.sinVenta.length === 0 && r.sinLlegar.length === 0 && r.enDuda.length === 0 && (
         <p className="din-cuad-tenue">{r.yaRegistradas.length > 0 ? "Todo lo de Izipay en este extracto ya está registrado." : `Nada de ${maquina.nombre} por registrar en este extracto.`}</p>
       )}
       <ul className="din-maq-lista">
@@ -475,7 +494,9 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
           <li key={p.clave} className="din-maq-it">
             <div className="din-maq-cab">
               <b className="text-sm font-semibold text-tinta">
-                {p.tipo === "qr" ? `${p.lineas.length} ${p.lineas.length === 1 ? "QR llegó" : "QR llegaron"} el ${fechaCorta(p.fecha)}` : `Lote de tarjeta del ${fechaCorta(p.fecha)}`}
+                {p.tipo === "qr"
+                  ? `${p.lineas.length} ${p.lineas.length === 1 ? "QR llegó" : "QR llegaron"} el ${fechaCorta(p.fecha)}`
+                  : `Lote de tarjeta del ${fechaCorta(p.fecha)}${p.lineas.length > 1 ? `, en ${p.lineas.length} abonos` : ""}`}
               </b>
               <span className="din-cuad-it-der">
                 <b className="din-cuad-num">{solesDeCentimos(p.netoCentimos)}</b>
@@ -486,7 +507,7 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
             </div>
             {p.pagos.length > 0 && (
               <p className="din-cuad-tenue">
-                {[...new Set(p.pagos.map((x) => x.ubicacionNombre))].join(", ")}: se cobraron {solesDeCentimos(p.brutoCentimos)}
+                {listaDicha([...new Set(p.pagos.map((x) => x.ubicacionNombre))])}: se cobraron {solesDeCentimos(p.brutoCentimos)}
                 {p.brutoCentimos > p.netoCentimos ? ` y la comisión es ${solesDeCentimos(p.brutoCentimos - p.netoCentimos)}` : ", sin comisión"}.
               </p>
             )}
@@ -501,7 +522,7 @@ function IzipayDelExtracto({ extracto, bancoId, maquina, responsable }: { extrac
           </li>
         ))}
       </ul>
-      {r.yaRegistradas.length > 0 && r.propuestas.length + r.sinVenta.length + r.sinLlegar.length > 0 && (
+      {r.yaRegistradas.length > 0 && r.propuestas.length + r.sinVenta.length + r.sinLlegar.length + r.enDuda.length > 0 && (
         <p className="din-cuad-tenue">
           {r.yaRegistradas.length === 1 ? "Un abono de este extracto ya tiene su depósito" : `${r.yaRegistradas.length} abonos de este extracto ya tienen su depósito`}.
         </p>

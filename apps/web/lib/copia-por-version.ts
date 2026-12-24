@@ -12,7 +12,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient as crearClienteSupabase, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@cayla-retail/database";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, fetchDeLaPeticion } from "@/lib/supabase/server";
 
 type Cliente = SupabaseClient<Database, "retail">;
 
@@ -20,18 +20,23 @@ type Cliente = SupabaseClient<Database, "retail">;
 export type Guardar = <T>(partes: string[], leer: () => Promise<T>) => Promise<T>;
 const enVivo: Guardar = (_partes, leer) => leer();
 
-/** La versión del catálogo y el token de la sesión, UNA vez por petición aunque dos lecturas los pidan. */
+/** La versión del catálogo y el token de la sesión, UNA vez por petición aunque dos lecturas los pidan. Y el `fetch` que cuenta las
+ *  consultas de esta petición (ADR-0767), para que las de la copia se cuenten con las demás. */
 const versionYToken = cache(async () => {
   const supabase = await createClient();
-  const [{ data: version, error }, { data: sesion }] = await Promise.all([supabase.rpc("fn_catalogo_version"), supabase.auth.getSession()]);
-  return { supabase, version: error || version === null ? null : String(version), token: sesion.session?.access_token ?? null };
+  const [{ data: version, error }, { data: sesion }, fetchContado] = await Promise.all([
+    supabase.rpc("fn_catalogo_version"),
+    supabase.auth.getSession(),
+    fetchDeLaPeticion(),
+  ]);
+  return { supabase, version: error || version === null ? null : String(version), token: sesion.session?.access_token ?? null, fetchContado };
 });
 
 /** Un cliente sin cookies para usar dentro de la copia guardada, con la sesión de quien la llena (PostgREST la valida igual). */
-function clienteConToken(token: string): Cliente {
+function clienteConToken(token: string, fetchContado: typeof fetch | undefined): Cliente {
   return crearClienteSupabase<Database, "retail">(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     db: { schema: "retail" },
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { headers: { Authorization: `Bearer ${token}` }, ...(fetchContado ? { fetch: fetchContado } : {}) },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -43,7 +48,7 @@ function clienteConToken(token: string): Cliente {
  * cuenta cuánto se ahorra (`vercel logs --query copia_por_version_lectura`).
  */
 export async function conCopiaPorVersion<T>(clave: readonly [string, ...string[]], armar: (supabase: Cliente, guardar: Guardar) => Promise<T>): Promise<T> {
-  const { supabase, version, token } = await versionYToken();
+  const { supabase, version, token, fetchContado } = await versionYToken();
   if (version === null || token === null) return armar(supabase, enVivo);
   const [nombre, ...forma] = clave;
   const guardar: Guardar = (partes, leer) =>
@@ -55,5 +60,5 @@ export async function conCopiaPorVersion<T>(clave: readonly [string, ...string[]
       [nombre, version, ...forma, ...partes],
       { revalidate: 3600 },
     )();
-  return armar(clienteConToken(token), guardar);
+  return armar(clienteConToken(token, fetchContado), guardar);
 }

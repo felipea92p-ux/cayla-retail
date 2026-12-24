@@ -104,14 +104,23 @@ seguridad «Email address changed» encendido con `correo-cambiado.html`, y `htt
 
 ## Rápida para cualquiera (2026-10-16, ADR-0408 act. h)
 
-- **Lo que es igual para todos se comparte entre visitas** con `lecturaCompartida` (`lib/compartido-servidor.ts`): el catálogo, los looks
-  y la ficha 30 s; la campaña y las tiendas 60 s; los plazos y los beneficios del Club 300 s. Lo de una persona (su cuenta, sus favoritos,
-  su bolsa, sus pedidos) nunca: se lee en cada visita. Una lectura nueva de la base decide primero de cuál de los dos es.
-- **El catálogo, los filtros y el probador se rearman solo si algo cambió** (`lecturaPorHuella`, cambiar-de-modulo#11, 2026-11-13): cada 30 s
-  la tienda pregunta la huella `retail.tienda_catalogo_version()` (~18 ms en producción; migración `20261113202000`) y solo si cambió vuelve a pedir la lectura
-  cara, que la base arma junto con su huella en la misma consulta. Con las tiendas cerradas no se rearma nada; el tope, aunque nada cambie, es
-  de 10 min (`SEGUNDOS_SIN_CAMBIOS`). **Si una de esas tres funciones empieza a leer una tabla nueva, súmala a la huella:**
-  `pnpm pruebas:tienda-catalogo-version` recorre lo que leen y falla si una queda fuera.
+- **Lo que es igual para todos se comparte entre visitas** con `lecturaCompartida` (`lib/compartido-servidor.ts`): la campaña y las
+  tiendas 60 s; los plazos y los beneficios del Club 300 s. Lo de una persona (su cuenta, sus favoritos, su bolsa, sus pedidos) nunca: se
+  lee en cada visita. Una lectura nueva de la base decide primero de cuál de los dos es.
+- **El catálogo, el probador, los filtros, los looks y la ficha se rearman solo si algo cambió** (`lecturaPorHuella` y
+  `lecturaConNiveles`; cambiar-de-modulo#11, 2026-11-13, y ADR-0760, 2026-12-22). Cada 30 s la tienda pregunta DOS huellas en un viaje
+  (migración `20261223022000`): `retail.tienda_huella_estable()`, todo lo que no es stock, y `retail.tienda_huella_stock()`, los niveles
+  que se muestran. La base arma cada lectura junto con su huella, en la misma consulta.
+  - El catálogo y el probador se guardan con la estable: **una venta no los rearma**. Su stock lo pone `lib/niveles.ts` desde
+    `retail.tienda_niveles(sede)`, una lectura chica que se vuelve a pedir cuando cambia un nivel.
+  - Los niveles, los filtros, los looks y la ficha se guardan con las dos.
+  - Ninguna lectura usa huellas de más de 30 s, haya gente o no: si su copia venció, la visita espera la pregunta. Si la base no contesta,
+    se sigue viendo lo último que dijo; si contesta que no las da, cada lectura se le pide directo (`lib/compartido-frescura.test.ts`).
+  - Ya no hay tope de 10 minutos: «Más vendidos», lo único que la huella no sigue a propósito, se rehace con el día de Lima.
+  - **Si una de esas funciones empieza a leer una tabla nueva, súmala a la huella estable;** si lo nuevo sale de `stock` o de
+    `movimientos`, decide cómo lo cubre. `node scripts/pruebas/tienda_huellas.mjs` recorre lo que leen y falla si algo queda fuera.
+- **La conexión no pregunta los tipos de Postgres** (`fetch_types: false` en `lib/base.ts`, ADR-0760): una lista se manda como texto JSON
+  (`${JSON.stringify(lista)}::text::jsonb`), nunca como `${lista}::text[]`, y ninguna función de la tienda devuelve un arreglo.
 - **El 404 raíz (`app/not-found.tsx`) y el layout raíz nunca leen la sesión ni cookies:** en Next 16 son parte de toda ruta, y al leerlas
   todas las páginas se armaban en cada visita. Así `/`, `/entrar` y `/crear-cuenta` salen estáticas (`○` en `next build`) y Vercel las
   sirve desde su caché.
@@ -159,6 +168,12 @@ subiendo desde su línea y cuelga las tarjetas vacías en cascada (`vistas.css`)
 instante, lo que falta se espera con la señal de la tienda y la animación termina cuando llega la página**, y se apaga con «reducir movimiento» con
 `animation: none`. **Un `backdrop-filter` se escribe SIN su versión `-webkit-`:** si están las dos, el empaquetador de CSS deja solo la prefijada y Chrome
 no desenfoca (ADR-0466).
+
+## Las fiestas de fin de año
+
+Una capa que se prende y se apaga sola por la fecha de Lima: `lib/fiestas.ts` tiene el `CALENDARIO`, qué adorno lleva cada página (`REGLAS`) y los
+textos de temporada; `app/estilos/fiestas.css`, cómo se ve. Una página nueva se suma a `REGLAS` (la prueba lo pide). Para otra temporada se cambian las
+fechas; para apagarla antes, se vacía `CALENDARIO`.
 
 ## Levantarla en local
 

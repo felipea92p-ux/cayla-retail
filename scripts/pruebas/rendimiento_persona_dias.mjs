@@ -22,6 +22,8 @@ import { execFileSync } from "node:child_process";
 
 // Otro contenedor solo si se corre contra una pila local aparte (CAYLA_CONTENEDOR_DB).
 const CONTENEDOR_LOCAL = process.env.CAYLA_CONTENEDOR_DB ?? "supabase_db_cayla-retail";
+// La base del contenedor donde corre: la compartida `postgres` o, con `--base otra`, una copia (como `mi_sesion.mjs`).
+const BASE_LOCAL = process.argv.includes("--base") ? process.argv[process.argv.indexOf("--base") + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // Admin y líder: ve las tiendas de Rendimiento
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante sin el módulo Rendimiento
 const A_AUTH = "66666666-6666-4666-8666-0000000000b1";
@@ -30,7 +32,7 @@ const X_AUTH = "66666666-6666-4666-8666-0000000000b2";
 function psql(sql) {
   return execFileSync(
     "docker",
-    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
+    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE_LOCAL, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
 }
@@ -172,8 +174,12 @@ function esperar(nombre, ok, detalle) {
   esperar("un rango invertido, de más de 92 días o sin fecha da 22023", [r1, r2, r3].every((x) => !x.ok && /22023|rango de fechas/.test(x.mensaje)), [r1, r2, r3]);
   const p = correr(`select has_function_privilege('anon', 'retail.fn_rendimiento_persona_dias(uuid, date, date)', 'execute') || '|' || has_function_privilege('authenticated', 'retail.fn_rendimiento_persona_dias(uuid, date, date)', 'execute');`);
   esperar("anon no puede ejecutarla; authenticated sí", ultima(p) === "false|true", p);
-  const c = correr(`select position('fn_item_es_de_claure' in pg_get_functiondef('retail.fn_rendimiento_persona_dias(uuid, date, date)'::regprocedure)) > 0;`);
-  esperar("suma solo lo de CAYLA (ADR-0560)", ultima(c) === "t", c);
+  // ADR-0762 (20261223031000): la regla de CLAURE se pregunta de una pasada (`fn_lineas_de_claure`, la misma regla para muchas líneas), ya no línea por línea.
+  const c = correr(
+    `select position('retail.fn_lineas_de_claure(' in d) > 0 and position('fn_item_es_de_claure(' in d) = 0
+       from (select pg_get_functiondef('retail.fn_rendimiento_persona_dias(uuid, date, date)'::regprocedure) as d) x;`,
+  );
+  esperar("suma solo lo de CAYLA (ADR-0560), preguntado de una pasada (ADR-0762)", ultima(c) === "t", c);
 }
 
 console.log(fallos ? `\n${fallos} caso(s) fallaron` : "\nTodo en verde");

@@ -32,9 +32,20 @@ export const GUIA_EXISTENCIAS: Guia = {
       texto: "«Ver el valor a costo», bajo los números, muestra cuánto vale lo que hay en la sede, a lo que costó cada prenda. Lo ven el líder y quien ve el dinero de Compras. Las prendas sin costo no suman: la pantalla dice cuántas son y «Ver cuáles» te las lista para ponerles su costo. En la demo no lo abrimos.",
     },
     {
+      // Solo en el celular (bajo 640 px): las acciones de la cabecera van en un menú con sus nombres. En la computadora son botones y este paso se salta.
+      id: "opciones",
+      ancla: "existencias.opciones",
+      opcional: true,
+      solo: "celular",
+      preparar: [{ tipo: "clic", ancla: "existencias.opciones", siEsta: true, para: "cerrar" }],
+      titulo: "Las opciones de la pantalla",
+      texto: "En el celular, este botón junta lo demás que puedes hacer aquí, cada cosa con su nombre. Si algo espera, un número lo dice. Al final están «Descargar CSV», que baja a Excel lo que estás viendo, y el sonido al confirmar. Te lo abrimos para verlas una por una.",
+    },
+    {
       id: "ajustar-stock",
       ancla: "existencias.ajustar-stock",
       opcional: true,
+      preparar: [{ tipo: "clic", ancla: "existencias.opciones", siEsta: true, para: "abrir" }],
       titulo: "Ajustar stock",
       texto: "Si contaste y el número no cuadra, empieza aquí: te pregunta qué prenda es (por nombre, código o escaneando la etiqueta) y abre su planilla con todos sus colores y tallas. En la demo no lo abrimos.",
     },
@@ -42,6 +53,7 @@ export const GUIA_EXISTENCIAS: Guia = {
       id: "barrido",
       ancla: "existencias.barrido",
       opcional: true,
+      preparar: [{ tipo: "clic", ancla: "existencias.opciones", siEsta: true, para: "abrir" }],
       titulo: "Barrido del piso",
       texto: "Una vez al mes se escanea todo lo colgado, entre varias personas, para que el sistema sepa qué está en el piso y qué en el almacén. Si ya hay uno en curso, este botón no está: te sumas desde su aviso, debajo. En la demo no lo abrimos.",
     },
@@ -50,6 +62,7 @@ export const GUIA_EXISTENCIAS: Guia = {
       id: "por-regularizar",
       ancla: "existencias.por-regularizar",
       opcional: true,
+      preparar: [{ tipo: "clic", ancla: "existencias.opciones", siEsta: true, para: "abrir" }],
       titulo: "Por regularizar",
       texto: "Las prendas que caja vendió sin que estuvieran en el sistema. El número dice cuántas esperan; entra y elige qué prenda era cada una para que el stock cuadre. En la demo no lo abrimos.",
     },
@@ -58,6 +71,7 @@ export const GUIA_EXISTENCIAS: Guia = {
       id: "resumen",
       ancla: "existencias.resumen",
       opcional: true,
+      preparar: [{ tipo: "clic", ancla: "existencias.opciones", siEsta: true, para: "abrir" }],
       titulo: "El resumen de la tienda",
       texto: "En el celular, los números de la tienda están aquí: cuántas prendas hay colgadas, guardadas y en camino, y el valor a costo. Toca «Colgadas» o «Guardadas» y la lista deja solo esas prendas.",
     },
@@ -66,8 +80,9 @@ export const GUIA_EXISTENCIAS: Guia = {
       id: "avisos",
       ancla: "existencias.avisos",
       opcional: true,
+      preparar: [{ tipo: "clic", ancla: "existencias.opciones", siEsta: true, para: "abrir" }],
       titulo: "Avisos de la tienda",
-      texto: "En el celular, este ícono aparece cuando hay algo que saber antes de fiarte de los números: hoy, que el piso nunca se cuadró. Tócalo y se abre el aviso con su explicación y «Hacer el barrido». Sin avisos (o con un barrido en curso), el ícono no está.",
+      texto: "En el celular, esta opción aparece cuando hay algo que saber antes de fiarte de los números: hoy, que el piso nunca se cuadró. Ábrela y verás la explicación y «Hacer el barrido». Sin avisos (o con un barrido en curso), no está.",
     },
     {
       id: "buscador",
@@ -75,7 +90,7 @@ export const GUIA_EXISTENCIAS: Guia = {
       opcional: true,
       // El ejemplo sale del nombre de una tarjeta: si al volver con ← la lista quedó en tabla o por talla (lo eligen pasos de más adelante),
       // la × de «Vista: …» la devuelve a las tarjetas. Con las tarjetas a la vista, esa × no está y no se toca nada.
-      preparar: [{ tipo: "clic", ancla: "existencias.chip-vista", siEsta: true }],
+      preparar: [{ tipo: "clic", ancla: "existencias.opciones", siEsta: true, para: "cerrar" }, { tipo: "clic", ancla: "existencias.chip-vista", siEsta: true }],
       titulo: "Busca una prenda",
       texto: "Escribe parte del nombre, la talla o el código y la lista se achica mientras escribes. Con el lector, escanea la etiqueta y se abre esa talla directo.",
       demostrar: [{ tipo: "escribir", ancla: "existencias.buscador", texto: { palabraDe: "existencias.prenda-nombre" } }],
@@ -102,7 +117,7 @@ export const GUIA_EXISTENCIAS: Guia = {
       solo: "celular",
       preparar: [{ tipo: "vaciar", ancla: "existencias.buscador" }],
       titulo: "«¿Hay en M?» a un toque",
-      texto: "En el celular, este botón fijo abre la cámara. Escaneas la etiqueta de la prenda que tienes en la mano y ves al toque cuántas quedan de cada talla. Abajo eliges «Bajar en tandas» para colgar un lote: escaneas una tras otra y confirmas al final.",
+      texto: "En el celular, el botón rojo de abajo abre la cámara. Escaneas la etiqueta de la prenda que tienes en la mano y ves al toque cuántas quedan de cada talla. Para colgar un lote, eliges «Bajar en tandas»: la cámara sigue abierta, escaneas una tras otra y con «Listo» pasas a revisar y confirmar.",
     },
     {
       id: "filtros",
@@ -149,7 +164,7 @@ export const GUIA_EXISTENCIAS: Guia = {
       ancla: "existencias.tabla-pie",
       opcional: true,
       titulo: "Páginas y Excel",
-      texto: "Al pie de la tabla: cuántas prendas y tallas ves, las flechas para pasar de página y «Descargar CSV» para bajarla a Excel, el resumen por categoría y si suena al confirmar. Abajo a la derecha, qué quiere decir cada casilla.",
+      texto: "Al pie de la tabla: cuántas prendas y tallas ves, las flechas para pasar de página y «Descargar CSV» para bajarla a Excel, el resumen por categoría y si suena al confirmar. Abajo a la derecha, qué quiere decir cada casilla. En el celular, el CSV y el sonido están en el botón «⋯» de arriba.",
     },
     {
       id: "tabla-talla",
@@ -201,7 +216,16 @@ export const GUIA_EXISTENCIAS: Guia = {
       ancla: "existencias.prenda",
       opcional: true,
       titulo: "Cada prenda",
-      texto: "Una tarjeta por prenda: su foto, nombre y precio, y sus colores en puntitos sobre la foto. Toca un puntito para ver ese color. La rayita roja o ámbar en el borde avisa que la prenda pide algo. Tocar la tarjeta abre todo de ella.",
+      texto: "Una tarjeta por prenda: su foto, nombre y precio, y sus colores: en puntitos sobre la foto o, en el celular, bajo el nombre. Toca uno para verlo. La rayita roja o ámbar en el borde avisa que la prenda pide algo. Tocar la tarjeta abre todo de ella.",
+    },
+    {
+      // En el celular (bajo 640 px) el color se elige bajo el nombre; en la computadora, en los puntitos de la foto. Solo está si hay más de un color.
+      id: "color",
+      ancla: "existencias.color",
+      opcional: true,
+      solo: "celular",
+      titulo: "Cambiar de color",
+      texto: "El color que ves lleva su nombre. Tócalo y elige otro: la foto, el total y las tallas cambian a ese color.",
     },
     {
       id: "mas-colores",
@@ -215,7 +239,7 @@ export const GUIA_EXISTENCIAS: Guia = {
       ancla: "existencias.tallas",
       opcional: true,
       titulo: "Piso y almacén por talla",
-      texto: "Una columna por talla: el número grande es lo colgado en el piso, lo que el cliente puede comprar; debajo, «+2 en almacén» es lo que hay guardado. En ámbar, la talla que falta colgar; en rojo, la que se acabó en la sede; con un visto verde, la que no hace falta colgar.",
+      texto: "Una columna por talla: arriba, lo colgado en el piso, que el cliente puede comprar; debajo, lo guardado en el almacén. En ámbar, la talla que falta colgar; en rojo, la que se acabó en la sede; con un visto verde, la que no hace falta colgar.",
     },
     {
       id: "colgar",
@@ -248,19 +272,55 @@ export const GUIA_EXISTENCIAS: Guia = {
       texto: "Se abre al centro, con la foto grande: la prenda, su marca, categoría y precio. A la izquierda eliges el color, la talla y si ves una talla o todas; a la derecha, dónde está y qué hacer con ella.",
     },
     {
+      // En el celular la tarjeta no lleva «Más»: tocarla abre la misma ficha.
+      id: "cajon-celular",
+      ancla: "existencias.cajon",
+      opcional: true,
+      solo: "celular",
+      excluye: ["existencias.cajon"],
+      preparar: [{ tipo: "clic", ancla: "existencias.tallas", siEsta: true }],
+      titulo: "La ficha de la prenda",
+      texto: "Al tocar la tarjeta, su ficha ocupa la pantalla: la foto, el precio y el color; las tallas; cuánto hay y dónde; y abajo, siempre a la vista, «Acciones de stock». Con la flecha vuelves a la lista, donde estabas.",
+    },
+    {
       id: "cajon-prenda",
       ancla: "existencias.cajon-prenda",
       opcional: true,
       titulo: "Más: lo de la prenda",
-      texto: "En «Más» están Etiquetas (las de precio de este color), Rótulo (el letrero del anaquel del modelo), Historial (sus movimientos en esta sede) y Catálogo (su ficha completa). En la demo no los abrimos.",
+      texto: "En «Más» (en el celular, «⋯») están Etiquetas (las de precio de este color), Rótulo (el letrero del anaquel del modelo), Historial (sus movimientos en esta sede) y Catálogo (su ficha completa). En la demo no los abrimos.",
     },
     {
       id: "cajon-tallas",
       ancla: "existencias.cajon-tallas",
       opcional: true,
-      preparar: [{ tipo: "clic", ancla: "existencias.cajon-esta-talla" }],
+      preparar: [{ tipo: "clic", ancla: "existencias.cajon-esta-talla", siEsta: true }],
       titulo: "Cada talla, con lo suyo",
-      texto: "Toca una talla: en ámbar la que falta colgar, en rojo la que se acabó. Debajo dice cuántas hay colgadas o, si aquí no queda, si otra sede la tiene o viene en camino.",
+      texto: "Toca una talla: en ámbar la que falta colgar, en rojo la que se acabó. En la computadora dice además cuántas hay colgadas o, si aquí no queda, si otra sede la tiene o viene en camino.",
+    },
+    {
+      // Las tres piezas de la ficha del celular (`DetalleEnCelular`): cada una abre su hoja o dice cuánto hay.
+      id: "ficha-ver-tallas",
+      ancla: "existencias.ficha-ver-tallas",
+      opcional: true,
+      solo: "celular",
+      titulo: "Todas las tallas, de un vistazo",
+      texto: "«Ver todas» abre el modelo entero: cada color con sus tallas y, en cada una, arriba las del piso y abajo las del almacén. Con «Piso» o «Almacén» ves solo esas. Toca una talla y vuelves a la ficha con ella.",
+    },
+    {
+      id: "ficha-stock",
+      ancla: "existencias.ficha-stock",
+      opcional: true,
+      solo: "celular",
+      titulo: "Cuánto hay y dónde",
+      texto: "En grande, las del piso y las del almacén: toca una y ves esa cuenta en todas las tallas. Debajo, apartadas, dañadas y en camino, y «Otras sedes» dice quién más la tiene. Si algo pide atención, el aviso sale al final.",
+    },
+    {
+      id: "ficha-acciones",
+      ancla: "existencias.ficha-acciones",
+      opcional: true,
+      solo: "celular",
+      titulo: "Todo lo que puedes hacer",
+      texto: "Abre la lista con lo que hoy se puede con esta talla: colgar, subir, apartar, enviar, pedir, reportar una dañada o ajustar el stock si el conteo no coincide. La que elijas se abre encima de la ficha y se confirma antes de mover el stock; en la demo no se toca.",
     },
     {
       id: "cajon-codigo",
@@ -323,13 +383,13 @@ export const GUIA_EXISTENCIAS: Guia = {
       ancla: "existencias.cajon-ritmo",
       opcional: true,
       titulo: "A qué ritmo sale",
-      texto: "El «?» junto al estado dice cuántas se vendieron de este color en los últimos días, y cuántas de esta talla. Te ayuda a decidir si conviene colgar más o pedirla.",
+      texto: "El «?» dice cuántas se vendieron de este color en los últimos días, y cuántas de esta talla. Te ayuda a decidir si conviene colgar más o pedirla.",
     },
     {
       id: "cajon-todas",
       ancla: "existencias.cajon-todas-tabla",
       opcional: true,
-      preparar: [{ tipo: "clic", ancla: "existencias.cajon-todas" }],
+      preparar: [{ tipo: "clic", ancla: "existencias.cajon-todas", siEsta: true }],
       titulo: "Todas las tallas y colores",
       texto: "«Todas» junta cada color y cada talla en un cuadro: arriba, con la percha, lo colgado; abajo, con la caja, lo guardado; en ámbar lo que falta colgar, y al final el total por color y por talla. Toca «En piso» o «En almacén» arriba y el cuadro muestra solo eso. Toca una casilla y vuelves a esa talla.",
     },
@@ -344,9 +404,19 @@ export const GUIA_EXISTENCIAS: Guia = {
       id: "pie",
       ancla: "existencias.pie",
       opcional: true,
+      solo: "escritorio",
       preparar: [{ tipo: "escape" }],
       titulo: "Descargar y leer los colores",
       texto: "Al final, cuántas prendas y tallas estás viendo, el botón para bajar la lista en Excel (CSV), el resumen por categoría, si suena al confirmar y qué significa cada color de las tarjetas.",
+    },
+    {
+      id: "pie-celular",
+      ancla: "existencias.pie",
+      opcional: true,
+      solo: "celular",
+      preparar: [{ tipo: "escape" }],
+      titulo: "Al final de la lista",
+      texto: "Cuántas prendas y tallas estás viendo y el resumen por categoría. Para bajar la lista a Excel, usa el botón «⋯» de arriba.",
     },
     {
       id: "fin",
@@ -614,7 +684,7 @@ export const GUIA_MOVIMIENTOS: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "movimientos.pestana-ingresos" }],
       titulo: "Ingresos: ¿qué llegó?",
-      texto: "Abrimos la otra pestaña. Sirve cuando llega un fardo y compras pregunta qué entró: sale una línea por modelo, sin colores ni tallas. Arriba eliges desde cuándo mirar: 7, 30 o 90 días.",
+      texto: "Abrimos la otra pestaña. Sirve para encontrar lo que llegó junto, o cuando compras pregunta qué entró. Arriba eliges desde cuándo mirar: 7, 30 o 90 días.",
     },
     {
       id: "ingresos-fechas",
@@ -624,9 +694,32 @@ export const GUIA_MOVIMIENTOS: Guia = {
       texto: "Con «Elegir fechas» pones el día exacto en que llegó el fardo, y el reporte cuenta hasta hoy.",
     },
     {
+      id: "ingresos-agrupar",
+      ancla: "movimientos.ingresos-agrupar",
+      opcional: true,
+      titulo: "Por envío o por modelo",
+      texto: "«Por envío» junta las prendas que llegaron en el mismo envío. «Por modelo» suma todo lo que entró de cada modelo en esas fechas.",
+    },
+    {
+      id: "ingresos-buscar-envio",
+      ancla: "movimientos.ingresos-buscar-envio",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "movimientos.ingresos-por-envio" }],
+      titulo: "Busca lo que llegó",
+      texto: "Escribe un modelo, el número del envío o el proveedor. Quedan solo los envíos donde está.",
+    },
+    {
+      id: "ingresos-envio",
+      ancla: "movimientos.ingresos-envio",
+      opcional: true,
+      titulo: "Un envío por fila",
+      texto: "Están por día, el más nuevo arriba: de quién llegó y cuántas prendas trajo. Tócalo y se abre con sus prendas; ahí puedes bajarlas a Excel o imprimirlas.",
+    },
+    {
       id: "ingresos-total",
       ancla: "movimientos.ingresos-total",
       opcional: true,
+      preparar: [{ tipo: "clic", ancla: "movimientos.ingresos-por-modelo" }],
       titulo: "Lo que ves, en una frase",
       texto: "Cuántos modelos entraron en ese período y cuántas prendas suman. Si buscas o filtras, la frase dice qué pusiste y cuántos quedan. Es la cifra que compras suele pedir primero.",
     },
@@ -1613,6 +1706,14 @@ export const GUIA_RECIBIR: Guia = {
       texto: "Si la caja es de otra tienda de CAYLA, no se recibe aquí: se cuenta en Traslados. Este aviso te lleva a ella.",
     },
     {
+      // ADR-0751: el botón sale solo en una tienda y si hay un dueño en consignación. Lleva a otra pantalla: se explica, no se toca.
+      id: "consignacion",
+      ancla: "recibir.consignacion",
+      opcional: true,
+      titulo: "Prendas de otro dueño",
+      texto: "Lo que un dueño deja para vender en consignación (hoy BHKM) no se recibe aquí: se etiqueta en su propio botón, sin pasar por el catálogo ni el stock de CAYLA.",
+    },
+    {
       // ADR-0362, fase 4: «Recibir» y «Seguir recibiendo» llevan a otra pantalla y «Llegó esta orden» arma un envío: se explican sin tocarlos.
       id: "envios-oc",
       ancla: "recibir.envios-oc",
@@ -1891,6 +1992,95 @@ export const GUIA_RECIBIR: Guia = {
 const LISTA_DEL_CELULAR: AccionGuia = { tipo: "clic", ancla: "recepcion.lista-abrir", siEsta: true };
 /** El pie del contador: está a la vista mientras se cuenta, en escritorio y en el celular (la lista, en el celular, no). */
 const CONTADOR_A_LA_VISTA = "recepcion.siguiente";
+
+// Prendas en consignación (ADR-0751): las prendas que un dueño deja para vender, etiquetadas sin catálogo. La demo nunca guarda: «Agregar»
+// solo arma la tanda en la pantalla, pero tampoco se toca (no deja una tanda armada a medias); «Guardar» se explica.
+export const GUIA_CONSIGNACION: Guia = {
+  id: "recibir.consignacion",
+  ruta: "/recibir/consignacion",
+  titulo: "Prendas en consignación",
+  resumen: "Etiquetar las prendas que un dueño deja para vender, sin pasar por el catálogo.",
+  pasos: [
+    {
+      id: "bienvenida",
+      ancla: null,
+      titulo: "Prendas de otro dueño",
+      texto: "Aquí etiquetas las prendas que un dueño deja para vender en la tienda (hoy BHKM). No entran al catálogo ni al stock de CAYLA: cada una lleva su propio código. Es una demo: no se guarda nada.",
+    },
+    {
+      id: "etiquetar",
+      ancla: "consignacion.etiquetar",
+      titulo: "Arma cada prenda",
+      texto: "Elige la categoría, la talla y el color, y escribe el precio. Las tallas salen de la categoría. Debajo del precio tienes los que ya usaste en esa categoría, a un toque.",
+    },
+    {
+      id: "vista-previa",
+      ancla: "consignacion.vista-previa",
+      titulo: "Así va a salir",
+      texto: "La etiqueta se arma con lo que eliges. Arriba lleva la sigla del dueño en negro, para que se vea a un metro que la prenda no es de CAYLA. El código y su QR los pone el sistema al guardar.",
+    },
+    {
+      id: "agregar",
+      ancla: "consignacion.agregar",
+      titulo: "Súmala a la tanda",
+      texto: "«Agregar» (o Enter en el precio) la pone en la tanda. La categoría, la talla y el color se quedan para la siguiente; el precio se vacía, para que cada prenda lleve el suyo.",
+    },
+    {
+      id: "tanda",
+      ancla: "consignacion.tanda",
+      titulo: "La tanda",
+      texto: "Cada línea es una prenda y cuántas iguales llevas. Con + y − cambias cuántas; el tacho la quita. Nada se guarda hasta que tocas «Guardar».",
+    },
+    {
+      id: "responsable",
+      ancla: "consignacion.responsable",
+      titulo: "Quién etiqueta",
+      texto: "Elige quién está etiquetando: la tanda queda a su nombre.",
+    },
+    {
+      // Solo en el celular y la tablet (o donde se encendió a mano): la computadora no lo muestra. Va junto al botón que imprime.
+      id: "almacen",
+      ancla: "consignacion.almacen",
+      opcional: true,
+      titulo: "Desde el celular",
+      texto: "Prendido, las etiquetas no se imprimen aquí: van a la Brother del almacén, y la computadora de allá las saca sola.",
+    },
+    {
+      id: "guardar",
+      ancla: "consignacion.guardar",
+      titulo: "Guardar e imprimir",
+      texto: "Guarda la tanda de una vez y manda sus etiquetas a la Brother: cada prenda recibe su código (BHKM-0001, BHKM-0002…). Si se corta la conexión, vuelve a tocarlo: no se guarda dos veces.",
+    },
+    {
+      id: "en-tienda",
+      ancla: "consignacion.en-tienda",
+      titulo: "Lo que está en la tienda",
+      texto: "Las prendas del dueño que están en esta tienda, la más nueva primero: su código, qué es, su precio y desde cuándo está.",
+    },
+    {
+      // Manda a la impresora: se explica, no se toca.
+      id: "reimprimir",
+      ancla: "consignacion.reimprimir",
+      opcional: true,
+      titulo: "Si una etiqueta se pierde",
+      texto: "«Reimprimir» vuelve a sacar la etiqueta de esa prenda, con el mismo código y el mismo precio.",
+    },
+    {
+      // Abre un menú con dos hojas que guardan: se explica, no se toca.
+      id: "mas",
+      ancla: "consignacion.mas",
+      opcional: true,
+      titulo: "Si se etiquetó mal",
+      texto: "En «⋯», «Corregir» arregla la categoría, la talla, el color o el precio y saca la etiqueta de nuevo. «Anular etiqueta» es para una hecha por error: ese día la anula quien etiquetó; después, un líder.",
+    },
+    {
+      id: "listo",
+      ancla: null,
+      titulo: "Listo",
+      texto: "Para repasarlo: Mi perfil ▸ Demo ▸ Prendas en consignación.",
+    },
+  ],
+};
 
 export const GUIA_RECIBIR_ENVIO: Guia = {
   id: "recibir.envio.id",
@@ -2855,7 +3045,7 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       ancla: "guia-remision.emitir",
       opcional: true,
       titulo: "Revisar y emitir",
-      texto: "«Revisar la guía» te muestra el borrador: el papel tal como irá a SUNAT. Ahí eliges quién la emite y la envías; lo que llega a SUNAT no se deshace. La hoja espera la respuesta de SUNAT y, si la acepta, te da el PDF ahí mismo. En la demo cerramos la hoja sin emitir.",
+      texto: "«Revisar la guía» te muestra el borrador: el papel tal como irá a SUNAT. Ahí eliges quién la emite y la envías; lo que llega a SUNAT no se deshace. SUNAT contesta en unos 5 minutos: sigue con lo tuyo y te avisamos con el PDF. En la demo cerramos la hoja sin emitir.",
     },
     {
       id: "borrador",
@@ -2876,7 +3066,7 @@ export const GUIA_GUIA_DE_REMISION: Guia = {
       ancla: null,
       preparar: [{ tipo: "escape", }],
       titulo: "¡Listo!",
-      texto: "Imprime el PDF, pégalo en la caja y entrégala al transportista. La sede que recibe la cuenta como siempre.",
+      texto: "Cuando SUNAT la acepte, imprime el PDF, pégalo en la caja y entrégala al transportista. La sede que recibe la cuenta como siempre.",
     },
   ],
 };

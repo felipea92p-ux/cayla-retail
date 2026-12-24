@@ -8,6 +8,9 @@ import { imprimirBoleta } from "@/components/impresion/imprimirBoleta";
 import { boletasPorAyudante } from "@/lib/ayudante-de-boletas";
 import { InsigniaDeEstacion } from "@/components/impresion/InsigniaDeEstacion";
 import { createClient } from "@/lib/supabase/client";
+import { relojDelPulso, suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
+import { colaDelPulso, tocaMiradaDeRespaldo } from "@/lib/pulso-de-pestana-reglas";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
 import { leerVentaDetalle } from "@/lib/venta-detalle";
 import { ventanaDelEquipo } from "@/lib/ventana-de-impresion";
@@ -30,7 +33,9 @@ const imagenesListas = () =>
 /**
  * La estación de la caja, ya encendida (se carga aparte desde `EstacionDeImpresion`, ADR-0674). La estación (migración 20261116204000): en la ventana «CAYLA Caja», con «Imprimir lo que se vende en el piso»
  * encendido, toma de la cola cada boleta pedida desde el piso, la imprime sin cuadro y la marca impresa. Se entera por el aviso
- * de venta nueva de su sede (ADR-0603, con una segunda mirada a los 2,5 s) y revisa cada 10 s de respaldo. Imprime una a la vez
+ * de venta nueva de su sede (ADR-0603, con una segunda mirada a los 2,5 s) y revisa cada 10 s de respaldo: el pulso de la pestaña
+ * (`fn_pulso`, ADR-0758) le dice si hay una boleta que tomar, y solo entonces le pregunta a la cola (`tomar_impresion`, que es quien
+ * toma el trabajo); una vez por minuto le pregunta igual, y sin pulso, en cada vuelta, como antes. Imprime una a la vez
  * y nunca mientras «Venta registrada» tiene su propio recibo montado (saldrían los dos en el mismo papel). Montada una vez en
  * el marco del ERP: imprime en cualquier pantalla de la caja. Va con `x-espera: no`: no tapa la pantalla con el loader.
  */
@@ -45,6 +50,10 @@ export function EstacionActiva() {
   const [pendientes, setPendientes] = useState(0);
   const [sinCola, setSinCola] = useState(false);
   const ocupada = useRef(false);
+  // Cuándo se le preguntó de verdad a la cola por última vez: una vez por minuto se le pregunta aunque el pulso diga que no hay nada.
+  const ultimaPregunta = useRef<number | null>(null);
+  // La última pregunta a la cola falló: se le sigue preguntando en cada vuelta, como antes, hasta que responda.
+  const colaCaida = useRef(false);
 
   const revisar = useCallback(async () => {
     if (!activa || !ubicacionId || ocupada.current) return;
@@ -53,14 +62,23 @@ export function EstacionActiva() {
     ocupada.current = true;
     const supabase = createClient();
     try {
+      // Sin sesión no se le pregunta a la cola (ADR-0758): la base la rechazaría cada 10 s. La insignia lo dice igual que entonces: esta
+      // caja no está imprimiendo lo del piso, y con el letrero de siempre nadie se enteraría.
+      if (!(await haySesion())) {
+        setSinCola(true);
+        return;
+      }
       for (let vuelta = 0; vuelta < 20; vuelta++) {
+        ultimaPregunta.current = relojDelPulso();
         const { data, error } = await supabase
           .rpc("tomar_impresion" as never, { p_ubicacion_id: ubicacionId, p_equipo: `CAYLA Caja · ${sede?.etiqueta ?? "sede"}` } as never)
           .setHeader("x-espera", "no");
         if (error) {
+          colaCaida.current = true;
           setSinCola(true);
           return;
         }
+        colaCaida.current = false;
         setSinCola(false);
         const fila = (Array.isArray(data) ? data[0] : null) as Fila | null;
         setPendientes(fila?.pendientes ?? 0);
@@ -109,12 +127,20 @@ export function EstacionActiva() {
     },
   });
 
+  // Cada 10 s, también con la pestaña atrás (la caja imprime sin que nadie la mire). Sin pulso, con algo que tomar, o cuando toca la
+  // mirada de respaldo, se le pregunta a la cola; si no, el pulso ya dijo cuántas faltan por salir.
   useEffect(() => {
-    if (!activa) return;
-    void revisar();
-    const reloj = window.setInterval(() => void revisar(), REVISAR_CADA_MS);
-    return () => window.clearInterval(reloj);
-  }, [activa, revisar]);
+    if (!activa || !ubicacionId) return;
+    const pulso = suscribirAlPulso({ ubicacionId, senales: ["impresiones"], cadaMs: REVISAR_CADA_MS, segundoViaje: true, oculta: true }, (latido, pedidoEn) => {
+      const cola = colaDelPulso(latido, "impresiones");
+      if (cola === null || cola.hay || colaCaida.current || tocaMiradaDeRespaldo(ultimaPregunta.current, relojDelPulso())) return void revisar();
+      // Mientras imprime, o si este latido se pidió antes de la última pregunta a la cola, manda lo que dijo la cola.
+      if (ocupada.current || (ultimaPregunta.current !== null && pedidoEn < ultimaPregunta.current)) return;
+      setSinCola(false);
+      setPendientes(cola.pendientes);
+    });
+    return () => pulso.soltar();
+  }, [activa, ubicacionId, revisar]);
 
   if (!activa) return null;
   return (

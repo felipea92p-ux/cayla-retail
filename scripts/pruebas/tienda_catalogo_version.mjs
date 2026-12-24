@@ -329,6 +329,9 @@ esperarValor(
     const limpia = (s) => s.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ").replace(/'(?:[^']|'')*'/g, " ");
     const vistas = new Set();
     const leidas = new Set();
+    // La puerta del equipo (ADR-0770) dice QUIÉN recibe, no qué se muestra, y la tienda entra sin sesión: no se sigue por ahí. Que sin
+    // sesión se pase lo mira el último caso de esta sección.
+    const LA_PUERTA = "fn_tiene_acceso_retail";
     const pendientes = ["tienda_catalogo", "tienda_filtros", "tienda_probador"];
     while (pendientes.length) {
       const f = pendientes.pop();
@@ -336,7 +339,7 @@ esperarValor(
       vistas.add(f);
       for (const id of new Set(limpia(fuentes.get(f) ?? "").match(/\b[a-z_][a-z0-9_]*\b/g) ?? [])) {
         if (tablas.has(id)) leidas.add(id);
-        else if (fuentes.has(id) && id !== f) pendientes.push(id);
+        else if (fuentes.has(id) && id !== f && id !== LA_PUERTA) pendientes.push(id);
       }
     }
     const listaDeFunciones = new Set(TEXTO_HUELLA.match(/p\.proname = any \(array\[([\s\S]*?)\]::name\[\]\)/)[1].match(/'([a-z_0-9]+)'/g).map((x) => x.slice(1, -1)));
@@ -367,6 +370,13 @@ esperarValor(
     );
     const ociosas = [...FUERA_A_PROPOSITO.keys()].filter((t) => !leidas.has(t));
     esperar("cobertura: lo que se deja fuera a propósito todavía se lee (si no, sobra en la lista)", ociosas.length === 0, `ya no se leen: ${ociosas.join(", ")}`);
+    const conPuerta = [...vistas].filter((f) => limpia(fuentes.get(f) ?? "").includes(LA_PUERTA));
+    const cierran = conPuerta.filter((f) => !/auth\.uid\(\) is (?:null or|not null and) retail\.fn_tiene_acceso_retail\(\)/.test(limpia(fuentes.get(f))));
+    esperar(
+      "cobertura: donde una lectura de la tienda pasa por la puerta del equipo, sin sesión se pasa (si no, la tienda se queda vacía)",
+      cierran.length === 0,
+      `le cierran a la tienda: ${cierran.join(", ")} · con la puerta: ${conPuerta.join(", ")}`,
+    );
   }
 }
 

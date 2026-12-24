@@ -2,7 +2,7 @@
   "guia": "finanzas.dinero",
   "ruta": "/finanzas/dinero",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 86,
+  "total": 87,
   "controles": {
     "app/(app)/finanzas/dinero/page.tsx": [
       "Link «Ver en»"
@@ -39,6 +39,7 @@
       "button «Marcar solo ese pago»",
       "button «Usar ese monto»",
       "Casilla «Sí, revisé el extracto: la comisión es esa»",
+      "button «Volver a intentar» #4",
       "ComboResponsable «{responsable}» #2",
       "button «Cancelar»",
       "Boton «Registrar»",

@@ -12,8 +12,12 @@
  *   · 20261121173000: las cifras de CAYLA preguntan por cualquier aliada con cuenta → vuelven a CLAURE activa; «lo vendido en un período» suma a todas
  *     (`fn_aliadas_ventas`) → vuelve a `fn_claure_ventas`. (`fn_claure_de_hoy` se rehízo entera: una migración vieja que la pegue la pisa sola.)
  * Si una base no tiene esas migraciones, cada `replace` no encuentra nada y no cambia nada.
+ * Por eso mismo, antes se deshace 20261223214000 (ADR-0769): mudó el cuerpo de la proyección a `fn_flujo_caja_proyeccion_de`, y el `replace` sobre la de
+ * siempre no encontraría su texto y no diría nada. No se rehace: la prueba sigue sobre el texto de CLAURE, que no es el de `main`.
  */
-export const SQL_DESHACER_ALIADAS = `reset role;
+import { DESHACER_LIBRO_UNA_VEZ } from "./_deshacer_20261223214000.mjs";
+
+export const SQL_DESHACER_ALIADAS = `${DESHACER_LIBRO_UNA_VEZ}reset role;
 do $deshacer_aliadas$
 begin
   execute replace(replace(replace(pg_get_functiondef('retail.fn_asientos_claure(date, date, boolean, uuid[])'::regprocedure),

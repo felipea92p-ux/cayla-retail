@@ -120,7 +120,7 @@ export function CajaAbiertaPanel({
   /** Los cambios y devoluciones que pasaron por esta caja (`leerPosventaDeCaja`); `null` si la base no los pudo leer. */
   posventa?: PosventaDeCaja[] | null;
   series: SeriesVentasCaja;
-  /** Las ventas completadas de ESTA caja (`getVentasDeCaja`), también las de antes de la medianoche: las que suma el cuadre. */
+  /** Las ventas completadas de ESTA caja (`leerVentasDeCaja`), también las de antes de la medianoche: las que suma el cuadre. */
   ventasDelTurno: VentaDelTurno[];
   /** La lectura por caja no respondió y `ventasDelTurno` son las de hoy de la sede (`fn_ventas_del_dia`): la lista lo avisa. */
   ventasSoloDeHoy?: boolean;
@@ -287,7 +287,7 @@ export function CajaAbiertaPanel({
       instante: Date.parse(x.en),
       horaTexto: horaEnElTurno(x.en, hoy),
       clase: x.tipo,
-      efectivo: x.metodo === "efectivo" && x.monto !== 0,
+      efectivo: x.efectivo !== 0,
       titulo: tituloPosventa(x),
       meta: x.quien ?? "—",
       monto: x.monto,

@@ -4,6 +4,7 @@ import type { Database } from "@cayla-retail/database";
 import { encabezadosResponsable, type Firma } from "@/lib/responsable-reglas";
 import type { FirmaOmitida } from "@/lib/responsable-omitido";
 import { ENCABEZADO_POR_CUENTA } from "@/lib/por-otra-persona-reglas";
+import { fetchQueCuenta } from "@/lib/consultas-por-peticion-servidor";
 
 /**
  * @param opciones.firma — solo en rutas `/api/*` que guardan una operación de tienda: la firma del combo «Responsable»
@@ -18,12 +19,18 @@ export async function createClient(opciones: { firma?: Firma | FirmaOmitida | nu
     ...(opciones.porCuentaDe ? { [ENCABEZADO_POR_CUENTA]: opciones.porCuentaDe } : {}),
   };
   const cookieStore = await cookies();
+  // ADR-0767: las consultas de esta petición se cuentan. Sin nada que contar (`undefined`), el cliente se crea igual que antes.
+  const fetchContado = fetchQueCuenta(cookieStore);
+  const global = {
+    ...(fetchContado ? { fetch: fetchContado } : {}),
+    ...(Object.keys(encabezados).length > 0 ? { headers: encabezados } : {}),
+  };
   return createServerClient<Database, "retail">(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
       db: { schema: "retail" },
-      ...(Object.keys(encabezados).length > 0 ? { global: { headers: encabezados } } : {}),
+      ...(Object.keys(global).length > 0 ? { global } : {}),
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -40,4 +47,13 @@ export async function createClient(opciones: { firma?: Firma | FirmaOmitida | nu
       },
     }
   );
+}
+
+/**
+ * El `fetch` que cuenta para la petición en curso (ADR-0767), para un cliente de Supabase que no nace en `createClient` pero trabaja
+ * para la misma petición: el de la copia por versión (`lib/copia-por-version.ts`), que va con token y sin cookies. `undefined` si no
+ * hay nada que contar.
+ */
+export async function fetchDeLaPeticion(): Promise<typeof fetch | undefined> {
+  return fetchQueCuenta(await cookies());
 }

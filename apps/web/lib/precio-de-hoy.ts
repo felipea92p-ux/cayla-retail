@@ -172,6 +172,8 @@ export type LadoDeLaFicha = {
   variantes: readonly { id: string; etiquetaIds: readonly string[]; precio: number }[];
   categoriaId: string | null;
   propios: ReadonlyMap<string, number>;
+  /** El precio de un color o una talla en una tienda (tienda → variante → precio; ADR-0370, act. 2026-10-28): gana al de `propios`. */
+  excepciones?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 };
 
 /**
@@ -192,7 +194,8 @@ export function cambianEnCajaAlGuardar(
     const rigen = vocabulario.filter((c) => rigeEnSede(c, sede));
     const cobra = (lado: LadoDeLaFicha) => {
       const propio = sede === null ? undefined : lado.propios.get(sede);
-      const variantes = propio === undefined ? lado.variantes : lado.variantes.map((v) => ({ ...v, precio: propio }));
+      const suyos = sede === null ? undefined : lado.excepciones?.get(sede);
+      const variantes = propio === undefined && !suyos ? lado.variantes : lado.variantes.map((v) => ({ ...v, precio: suyos?.get(v.id) ?? propio ?? v.precio }));
       const campanas = campanasDeLaFicha(variantes, lado.categoriaId, rigen, hoy);
       return { precios: cobraPorVariante(variantes, campanas), campanas };
     };

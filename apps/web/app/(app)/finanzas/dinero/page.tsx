@@ -8,7 +8,7 @@ import { alcanzaPulso, tienesPulso } from "@/lib/dinero-pulso-reglas";
 import { getProyeccion } from "@/lib/flujo-caja";
 import { verDeLaVista } from "@/lib/vista-global";
 import { deudaConDueno, explicacionCuenta, type EfectivoFila, porExplicarDe } from "@/lib/cuentas-dinero-reglas";
-import { avisoCajaFuerte, avisoCajon, chipsDondeEsta, cuentasDelAlcance, detalleCajon, gruposDelAlcance, movimientosDeLaEmpresa, orilloDeDinero, preguntaDeDinero, gruposDeDinero } from "@/lib/dinero-telar-reglas";
+import { avisoCajaFuerte, avisoCajon, chipsDeCompradoras, chipsDondeEsta, cuentasDelAlcance, detalleCajon, gruposDelAlcance, movimientosDeLaEmpresa, orilloDeDinero, preguntaDeDinero, gruposDeDinero } from "@/lib/dinero-telar-reglas";
 import { getSedesDelTelar } from "@/lib/finanzas-telar";
 import { sedeDeLaCabecera } from "@/lib/gastos-telar-reglas";
 import { sedeDeLaUrl } from "@/lib/finanzas-telar-reglas";
@@ -124,6 +124,7 @@ export default async function CuentasDineroPage({ searchParams }: { searchParams
         total={ctx.cuentas.falla ? null : tienes.total}
         tarjeta={tienes.tarjeta}
         notas={[
+          ...chipsDeCompradoras(tienes),
           ...(claure ? chipsDisponible(tienes.total, claure.saldo, claure.quien) : []),
           ...(tienes.ocultas ? [{ texto: "El cajón abierto lo ve quien cierra la caja", tono: "apagado" as const }] : []),
         ]}

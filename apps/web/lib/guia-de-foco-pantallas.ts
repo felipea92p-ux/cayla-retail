@@ -228,6 +228,9 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   // toda línea de la guía, la causa de lo que no cuadró, el costo de lo de fuera de la guía salvo sin aviso, quién cierra). Separar y
   // detallar no son «falta»: son pendientes (decisión 1).
   "/recibir/envio/[id]": { estado: "aplicada", evidencia: ["components/recepcion-envio/FormularioRecepcion.tsx", "components/recepcion-envio/EmpezarARecibir.tsx", "components/recepcion-conteo/ContarEnvio.tsx", "components/recepcion-conteo/CerrarEnvio.tsx"] },
+  // ADR-0751: etiquetar prendas en consignación. Dos guías: «Agregar» pide categoría, talla, color y precio (lo mismo que `prendaLista`);
+  // «Guardar», la tanda y quién etiqueta (lo mismo que la base). Con la tanda vacía, la de guardar se calla y la luz es de la prenda.
+  "/recibir/consignacion": { estado: "aplicada", evidencia: ["components/consignacion/EtiquetarPrendas.tsx"] },
   // ---- rendimiento ----
   "/rendimiento": { estado: "aplicada", evidencia: ["components/rendimiento/FilaAbierta.tsx"] },
   // ---- sin-acceso ----
@@ -366,6 +369,10 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/ReemplazarPapelModal.tsx": { estado: "no-aplica", motivo: "Hoja corta de un papel que ya se tiene en la mano; lo que falta sale sobre el botón." },
   "components/MovimientoCajaModal.tsx": PENDIENTE, // 6 controles
   "components/NuevaClientaModal.tsx": { estado: "aplicada", evidencia: ["components/NuevaClientaModal.tsx"] },
+  // ADR-0751: corregir una prenda en consignación (los mismos campos de Etiquetar, `CamposPrenda`, y quién corrige) y anular su etiqueta
+  // (el motivo y quién anula): «falta» es lo que `corregir_prenda_consignada` y `anular_prenda_consignada` rechazarían.
+  "components/consignacion/CorregirPrendaModal.tsx": { estado: "aplicada", evidencia: ["components/consignacion/CorregirPrendaModal.tsx", "components/consignacion/CamposPrenda.tsx"] },
+  "components/consignacion/AnularPrendaModal.tsx": { estado: "aplicada", evidencia: ["components/consignacion/AnularPrendaModal.tsx"] },
   "components/guia-remision/HojaEmitirGuia.tsx": { estado: "aplicada", evidencia: ["components/guia-remision/HojaEmitirGuia.tsx"] },
   "components/guia-remision/HojaBajaGuia.tsx": { estado: "aplicada", evidencia: ["components/guia-remision/HojaBajaGuia.tsx"] },
   "components/recepcion-conteo/LlegoSinAviso.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/LlegoSinAviso.tsx"] },
@@ -587,6 +594,8 @@ export const MODALES: Record<string, PantallaGuia> = {
   // ADR-0362 (actividad 5): «Anular orden». Falta lo que la base rechazaría: el motivo y, desde una terminal, quién la anula.
   // «Cerrar su ronda» (ADR-0704): sin campos con la cuenta de una persona; desde una terminal, quién la cierra, con su guía.
   "components/compras/CerrarRonda.tsx": { estado: "aplicada", evidencia: ["components/compras/CerrarRonda.tsx"] },
+  // ADR-0752: decir de quién llegó lo que se cerró sin saberlo. Pide al menos una y quién lo dice.
+  "components/compras/LlegadasPorConfirmar.tsx": { estado: "aplicada", evidencia: ["components/compras/LlegadasPorConfirmar.tsx"] },
   "components/fondos/AccionesFondos.tsx": { estado: "aplicada", evidencia: ["components/fondos/AccionesFondos.tsx"] },
   // Compras simple (ADR-0480, actividad 2): «Me dieron plata» (cómo le llegó, cuánto; la foto del voucher, opcional) y «Confirmar la plata»
   // (cuánto llegó y, salvo «ya tenía», de qué cuenta salió; desde una terminal, quién confirma).

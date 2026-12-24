@@ -9,6 +9,8 @@
  * una tienda donde todavía tiene prendas; (8) `fn_empresas_aliadas` las devuelve con tiendas y cuentas, y no a CAYLA.
  * Desde 20261121203000 (los hallazgos de /chaos): (9) un nombre de puros caracteres invisibles no se guarda; (10) dos altas a la vez con el
  * mismo nombre no chocan ni dicen «RUC», y dos con el mismo RUC dicen de quién es.
+ * Desde 20261224170000: (11) la baja vencida la aplica el trabajo de cada madrugada, que llama con la llave de servicio y sin persona; su
+ * control le quita el permiso y la misma corrida falla, como fallaba en producción.
  * Cada caso corre en su transacción con las migraciones aplicadas dentro y TERMINA EN ROLLBACK. La única excepción es (10): dos sesiones
  * en paralelo no pueden compartir una transacción, así que confirman de verdad y la prueba borra al final SOLO lo que ella misma creó.
  *
@@ -26,6 +28,7 @@ const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const MIGRACION = [
   "supabase/migrations/20261121152000_empresas_aliadas_desde_configuracion.sql",
   "supabase/migrations/20261121203000_guardar_empresa_aliada_nombre_y_choques.sql",
+  "supabase/migrations/20261224170000_bajas_de_aliadas_las_aplica_el_servidor.sql",
 ]
   .map((f) => readFileSync(join(RAIZ, f), "utf8"))
   .join("\n");
@@ -310,6 +313,22 @@ select activo::text || '|' || nombre from retail.empresas where id = ${ID};`),
   da("true|Vuelve"),
 );
 esperar("la función que aplica no la llama una sesión de la app", caso(`${sesion(ADMIN)}\nselect retail.fn_aplicar_bajas_de_aliadas();`), fallaCon("permission denied"));
+esperar("…ni alguien sin sesión", caso("set local role anon;\nselect retail.fn_aplicar_bajas_de_aliadas();"), fallaCon("permission denied"));
+// Como la llama `/api/empresas/bajas`: el rol de la llave de servicio, sin persona. Los casos de arriba la llaman como `postgres`, que es su
+// dueño y siempre puede: por eso pasaban mientras el trabajo de cada madrugada fallaba en producción.
+const SERVICIO = `reset role;\nset local request.jwt.claim.sub = '';\nset local request.jwt.claims = '{"role":"service_role"}';\nset local role service_role;\n`;
+const corridaDelCron = (antes = "") =>
+  caso(`${sesion(ADMIN)}\nselect ${crear(RUC_A, "nuevo_rus", TRU, CUENTAS)};\n${ANOTA}${sesion(ADMIN)}
+select retail.programar_baja_empresa_aliada(${ID}, 'Aliada Prueba');
+${ADELANTA}${antes}${SERVICIO}select retail.fn_aplicar_bajas_de_aliadas() ->> 'borradas';
+reset role;
+select 'quedan ' || count(*) from retail.empresas where id = ${ID};`);
+esperar("el trabajo de cada madrugada (llave de servicio, sin persona) aplica la baja vencida", corridaDelCron(), da("quedan 0"));
+esperar(
+  "control: sin el permiso de la llave de servicio, esa misma corrida falla",
+  corridaDelCron("revoke execute on function retail.fn_aplicar_bajas_de_aliadas() from service_role;\n"),
+  fallaCon("permission denied for function fn_aplicar_bajas_de_aliadas"),
+);
 esperar(
   "fn_empresas_aliadas no trae a las dadas de baja y dice cuándo se aplica una pendiente",
   caso(`${sesion(ADMIN)}\nselect ${crear(RUC_A, "nuevo_rus", TRU)};\n${ANOTA}${sesion(ADMIN)}

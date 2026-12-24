@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ELEGIR_A, ELEGIR_B } from "./_claure_prendas.mjs";
 import { DESHACER_0622, REHACER_0622, PEGAR_DE_NUEVO } from "./_deshacer_0622.mjs";
+import { REHACER_0762, SERIE_0762, deshacer0762 } from "./_deshacer_0762.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -26,6 +27,10 @@ const leer = (f) => readFileSync(join(RAIZ, "supabase/migrations", f), "utf8");
 // La columna `cuenta_corriente_desde` (actividad 1) y la regla `fn_item_es_de_claure` (6a) son lo que esta migración usa.
 const PREVIAS = [leer("20261029004000_cuenta_con_claure.sql"), leer("20261029023000_claure_fuera_de_inicio_y_observatorio.sql")].join("\n");
 const MIGRACION = leer("20261029030000_claure_fuera_de_rendimiento_y_metas.sql");
+// ADR-0762 (20261223031000) cambió después la línea de CLAURE de `fn_rendimiento_serie` por `fn_lineas_de_claure` (la misma regla, de una pasada):
+// antes de volver a pegar esta migración se deshace ese cambio —dentro de la transacción—, y después se rehace, para que los casos midan la
+// versión de hoy. Que las dos versiones digan lo mismo lo prueba `analisis_bajo_el_tope.mjs`.
+const DESHACER_SERIE_0762 = deshacer0762([SERIE_0762]);
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed), con Tienda Lima de partida
 const CAYLA = "'ca71a000-0000-4000-8000-000000000001'";
 const CLAURE = "'c1a07e00-0000-4000-8000-000000000002'";
@@ -57,10 +62,12 @@ const ID = (n) => `'00000000-0000-4000-8000-0000000000${n}'`;
 const PRELUDIO = `
 begin;
 \\o /dev/null
+${DESHACER_SERIE_0762}
 ${DESHACER_0622}
 ${PREVIAS}
 ${MIGRACION}
 ${REHACER_0622}
+${REHACER_0762}
 \\o
 insert into retail.empresa_sedes (empresa_id, ubicacion_id) select ${CAYLA}, u.id from retail.ubicaciones u on conflict do nothing;
 insert into retail.empresa_sedes (empresa_id, ubicacion_id) values (${CLAURE}, '${LIMA}') on conflict do nothing;
@@ -214,7 +221,9 @@ caso("las migraciones se pueden volver a pegar: mismas cifras y sin error", () =
     ultima(
       psql(`${PRELUDIO}
 \\o /dev/null
+${DESHACER_SERIE_0762}
 ${PEGAR_DE_NUEVO(MIGRACION)}
+${REHACER_0762}
 \\o
 ${FOTO(0)}
 ${VENTAS()}

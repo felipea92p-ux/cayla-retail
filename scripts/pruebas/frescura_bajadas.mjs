@@ -173,8 +173,13 @@ const DESHACER_CUADRE = deshacer("20261004200050_cuadre_piso_frescura.sql");
 const DESHACER_VARA = deshacer("20261008120000_frescura_vara_cayla.sql");
 /** Bolsas de despacho (2026-10-10, 20261010233000): fn_frescura_sede deja fuera las familias apagadas. El parche más nuevo se deshace PRIMERO. */
 const DESHACER_FAMILIAS_APAGADAS = deshacer("20261010233000_analisis_y_frescura_ignoran_familias_apagadas.sql");
-const DESHACER_POSTERIORES = [DESHACER_FAMILIAS_APAGADAS, DESHACER_VARA, DESHACER_CUADRE].join("\n");
+/** La lista de prendas leída en una pasada (ADR-0762, 20261223030000): dos reemplazos anclados en fn_frescura_sede que no cambian su respuesta. Es
+ *  el parche más nuevo: se deshace ANTES que todos. */
+const DESHACER_BAJO_EL_TOPE = deshacer("20261223030000_analisis_bajo_el_tope_historial_y_frescura.sql");
+const DESHACER_POSTERIORES = [DESHACER_BAJO_EL_TOPE, DESHACER_FAMILIAS_APAGADAS, DESHACER_VARA, DESHACER_CUADRE].join("\n");
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
+// La base del contenedor donde corre: la compartida `postgres` o, con `--base otra`, una copia (como `mi_sesion.mjs`).
+const BASE_LOCAL = process.argv.includes("--base") ? process.argv[process.argv.indexOf("--base") + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante de Tienda Trujillo (seed)
 /** La cuenta de una terminal de ventas de Trujillo que crea T13 (como terminales_por_tienda.mjs), dentro de su ROLLBACK. */
@@ -184,7 +189,7 @@ const CENTINELA = "22222222-2222-4222-8222-222222222222"; // «Prenda sin regist
 function psql(sql) {
   return execFileSync(
     "docker",
-    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
+    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE_LOCAL, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] },
   );
 }

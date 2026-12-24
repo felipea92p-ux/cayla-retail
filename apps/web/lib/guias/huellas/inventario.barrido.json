@@ -2,7 +2,7 @@
   "guia": "inventario.barrido",
   "ruta": "/inventario/barrido",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 55,
+  "total": 56,
   "controles": {
     "app/(app)/inventario/barrido/page.tsx": [
       "Volver «/inventario»",
@@ -76,6 +76,9 @@
     "components/barrido-piso/PorResolver.tsx": [
       "Boton «Resolver»",
       "Boton «Resolver» #2"
+    ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
     ]
   }
 }

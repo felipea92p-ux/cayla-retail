@@ -27,6 +27,13 @@ export const GUIA_FACTURAS: Guia = {
       texto: "Un solo libro: lo que compró cada persona desde «Mis compras», apenas sale a la tienda, y lo que registró la oficina. Solo se mira: lo que falta revisar se revisa en Compradores.",
     },
     {
+      id: "por-confirmar",
+      ancla: "todas.por-confirmar",
+      opcional: true,
+      titulo: "Falta decir de quién llegó",
+      texto: "Prendas que una tienda recibió sin aviso y sin saber de quién eran. Ya están en el stock. «Completar» abre la lista para elegir su proveedor.",
+    },
+    {
       id: "buscar",
       ancla: "todas.buscar",
       titulo: "Buscar una compra",
@@ -1662,7 +1669,7 @@ export const GUIA_COMPROBANTE_ORDEN: Guia = {
       id: "papel",
       ancla: "comprobante.papel",
       titulo: "Qué papel es y cómo se paga",
-      texto: "Elige qué papel te dieron (boleta, nota de venta o factura) y copia su serie, su número y su fecha; si no te dieron ninguno, elige «Sin comprobante». Después, si va a crédito (queda en Por pagar, con su vencimiento) o al contado. El interruptor suma el IGV de 18 %, solo en una factura.",
+      texto: "Elige qué papel te dieron (boleta, nota de venta o factura) y copia su serie, su número y su fecha; si no te dieron ninguno, elige «Sin comprobante». Después, si va a crédito (queda en Por pagar, con su vencimiento) o al contado. En una factura, di si el IGV va incluido (así viene la orden) o aparte.",
     },
     {
       id: "sin-papel",
@@ -1682,7 +1689,7 @@ export const GUIA_COMPROBANTE_ORDEN: Guia = {
       ancla: "comprobante.renglon",
       opcional: true,
       titulo: "Cada renglón",
-      texto: "La prenda (categoría y marca), cuántas, el costo por unidad —sin IGV si el papel lo discrimina—, el precio de venta si lo sabes y el subtotal. Si los centavos no cuadran, un renglón se parte en dos para que sumen exacto.",
+      texto: "La prenda (categoría y marca), cuántas, el costo por unidad (en una factura dice si es con o sin IGV), el precio de venta si lo sabes y el subtotal. Si los centavos no cuadran, un renglón se parte en dos para que sumen exacto.",
     },
     {
       id: "sin-poner",
@@ -1701,7 +1708,7 @@ export const GUIA_COMPROBANTE_ORDEN: Guia = {
       id: "totales",
       ancla: "comprobante.totales",
       titulo: "Subtotal, IGV y total",
-      texto: "Se calculan solos con los renglones: compáralos con el papel antes de registrar. En una factura con IGV, si el papel dice otro total por unos centavos, escríbelo abajo: ese total manda y el IGV se ajusta. En los demás, el IGV dice «No lleva».",
+      texto: "Se calculan solos con los renglones: compáralos con el papel antes de registrar. Si en una factura el IGV viene incluido, se separa: el total sigue siendo el de la orden. Si el papel dice otro total por unos centavos, escríbelo abajo: ese total manda y el IGV se ajusta. En los demás, el IGV dice «No lleva».",
     },
     {
       id: "pago",
@@ -2997,14 +3004,14 @@ export const GUIA_COMPRA_RAPIDA: Guia = {
       ancla: "compra.tipo",
       opcional: true,
       titulo: "Qué papel te dieron",
-      texto: "Factura, boleta, nota de venta, o nada. Con factura o boleta te pide la serie y el número: los copias tú y así la compra pasa sola a los libros.",
+      texto: "Factura, boleta, nota de venta, o nada. Con factura o boleta, copia la serie y el número si se leen: así la compra pasa sola a los libros.",
     },
     {
       id: "serie",
       ancla: "compra.serie",
       opcional: true,
       titulo: "La serie y el número del papel",
-      texto: "Cópialos como están arriba del papel (F001, 000123). Con ellos la compra entra sola a los libros cuando la tienda la recibe, sin que Compras tenga que copiarlos.",
+      texto: "Son opcionales. Cópialos como están arriba del papel (F001, 000123): con ellos la compra entra sola a los libros cuando la tienda la recibe. Si no se leen, Compras los completa después.",
     },
     {
       id: "fecha",
@@ -3060,7 +3067,7 @@ export const GUIA_COMPRA_RAPIDA: Guia = {
       ancla: "compra.guardar",
       opcional: true,
       titulo: "Guardar",
-      texto: "Guarda la compra: baja de tu plata y pasa sola a los libros cuando la tienda termine de contar. En la demo no la guardamos.",
+      texto: "Guarda la compra: baja de tu plata y pasa sola a los libros cuando la tienda termine de contar. Una factura o boleta sin número espera a Compras. En la demo no la guardamos.",
     },
     {
       id: "listo",

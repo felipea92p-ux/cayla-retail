@@ -40,6 +40,7 @@ const SUENA_EN: Record<string, string> = {
   "components/barrido-piso/BarridoPiso.tsx": "components/barrido-piso/BarridoPiso.tsx",
   "components/conteo/ContarConteo.tsx": "components/conteo/ContarConteo.tsx",
   "components/cuadre-piso/CuadrarPisoForm.tsx": "components/cuadre-piso/CuadrarPisoForm.tsx",
+  "components/existencias/CamaraExistencias.tsx": "components/existencias/useTandaEnCamara.tsx",
   "components/traslados-pases/ReversoPase.tsx": "components/traslados-pases/useRecepcion.ts",
 };
 

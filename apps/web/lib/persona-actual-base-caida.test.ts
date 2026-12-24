@@ -29,6 +29,8 @@ vi.mock("@/lib/base-caida-reglas", () => import("./base-caida-reglas"));
 vi.mock("@/lib/mi-sesion-reglas", () => import("./mi-sesion-reglas"));
 vi.mock("@/lib/modulos", () => import("./modulos"));
 vi.mock("@/lib/vista-global", () => import("./vista-global"));
+// La sede que un líder eligió arriba sale del vocabulario guardado (ADR-0765). Aquí nadie eligió sede (no hay cookie): no se llama.
+vi.mock("@/lib/vocabularios-copia", () => ({ sedesSinPuerta: async () => [] }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT ${url}`);

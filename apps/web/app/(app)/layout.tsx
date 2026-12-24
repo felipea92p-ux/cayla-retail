@@ -1,13 +1,14 @@
 import { cookies } from "next/headers";
 import { COOKIE_LATERAL, COOKIE_LATERAL_PLEGADO } from "@/lib/lateral-cookie";
 import { puede, requirePersonaActualV2 } from "@/lib/persona-actual";
-import { getUbicaciones } from "@/lib/ubicaciones";
+import { getSedesActivas } from "@/lib/ubicaciones";
 import { getNumeroDelMenuTraslados } from "@/lib/traslados";
 import { getPedidosWebPorConfirmar } from "@/lib/pedidos-web";
 import { AppShell } from "@/components/AppShell";
 import { SedeActivaProveedor } from "@/components/SedeActiva";
 import { ColasSinConexion } from "@/components/ColasSinConexion";
 import { PreciosEnVivo } from "@/components/PreciosEnVivo";
+import { AvisoDeGuias } from "@/components/guia-remision/AvisoDeGuias";
 import { RefrescoTrasCorte } from "@/components/RefrescoTrasCorte";
 import { ContextoDeErrores } from "@/components/ContextoDeErrores";
 import { SinConexion } from "@/components/SinConexion";
@@ -42,8 +43,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // tiene). Total como el contador: sin respuesta, sale apagado.
   // Las reglas del precio sugerido (ADR-0700): base y puntos de las casillas, para toda hoja que fija un precio. Total como el contador:
   // sin respuesta, la de fábrica.
+  // Las sedes del selector salen del vocabulario guardado (ADR-0765), sin su cierre de hoy: el selector no lo usa, y el horario es otra
+  // consulta en cada pantalla. Quien sí lo necesita (el recordatorio de cierre, más abajo) lo pide con `getUbicaciones()`.
   const [todasLasUbicaciones, trasladosPorAtender, recordatorioCierre, pedidosWebPorConfirmar, asistenteEncendido, reglasDePrecio] = await Promise.all([
-    persona.puedeCambiarUbicacion || persona.puedeVerGlobal ? getUbicaciones() : Promise.resolve([]),
+    persona.puedeCambiarUbicacion || persona.puedeVerGlobal ? getSedesActivas() : Promise.resolve([]),
     getNumeroDelMenuTraslados(persona.ubicacionId, puede(persona, "ajustarInventario")),
     recibeRecordatorio ? getRecordatorioCierre(persona) : Promise.resolve(null),
     vePedidosWeb ? getPedidosWebPorConfirmar(persona.ubicacionId) : Promise.resolve(null),
@@ -107,6 +110,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ColasSinConexion />
         {/* Precio o campaña cambiados desde otra pestaña o caja: la pantalla abierta se pone al día sola (2026-10-08). */}
         <PreciosEnVivo ubicacionId={persona.ubicacionId} />
+        {/* «SUNAT aceptó la guía T002-3», con su PDF, en la pantalla en la que estés: SUNAT contesta minutos después de emitirla. */}
+        <AvisoDeGuias />
         {/* Un guardado que se quedó sin respuesta (ADR-0410): la pantalla se vuelve a leer sola cuando la base responda (ADR-0411). */}
         <RefrescoTrasCorte />
         {/* La estación de la caja: en «CAYLA Caja», imprime las boletas que se venden en el piso (migración 20261116204000). */}

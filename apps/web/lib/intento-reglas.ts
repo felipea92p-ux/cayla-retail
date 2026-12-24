@@ -34,6 +34,8 @@ export const OPERACIONES_CON_MARCA = [
   // Cambiar una prenda por varias (ADR-0470; 20261021190000 la guarda y 20261021192000 la hace revisable).
   "registrar_cambio_varias",
   "registrar_cambio_tanda",
+  // La diferencia pagada con varios medios (ADR-0753; 20261222232000).
+  "registrar_cambio_con_pagos",
   "separar_pedido_para_apartar",
   "iniciar_traslado",
   "enviar_pedido_a_otra_sede",

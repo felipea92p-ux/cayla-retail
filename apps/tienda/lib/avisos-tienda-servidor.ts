@@ -37,6 +37,10 @@ const avisoGuardado = (x: unknown): AvisoGuardado | null => {
 const registrarFallo = (evento: string, error: unknown) =>
   console.error(JSON.stringify({ evento, mensaje: error instanceof Error ? error.message : String(error) }));
 
+// Las claves van como texto JSON y la base las convierte en su arreglo (`array(select jsonb_array_elements_text(…))`, en el mismo orden;
+// una lista vacía es un arreglo vacío). La conexión de la tienda no pregunta los tipos de arreglo (`fetch_types: false`, lib/base.ts), así
+// que el driver no sabe escribir un arreglo de JavaScript como parámetro: lo mandaría `a,b` y Postgres lo rechaza (ADR-0760).
+
 /** Guarda los avisos que hoy están a favor (los nuevos quedan con su hora de recepción). `completo`: la lista de tallas se leyó entera, así
  *  que las que ya no están a favor pasan a no vigentes. No devuelve nada: si falla, el historial simplemente no se actualiza esta vez. */
 export async function sincronizarAvisos(usuarioWebId: string, avisos: readonly EntradaAviso[], completo: boolean): Promise<void> {
@@ -85,7 +89,7 @@ export async function vaciarBandeja(usuarioWebId: string): Promise<boolean> {
 export async function quitarDeBandeja(usuarioWebId: string, claves: readonly string[]): Promise<boolean> {
   try {
     const lista = [...claves];
-    const [fila] = await base()`select retail.tienda_avisos_quitar_de_bandeja(${usuarioWebId}::uuid, ${lista}::text[]) as r`;
+    const [fila] = await base()`select retail.tienda_avisos_quitar_de_bandeja(${usuarioWebId}::uuid, array(select jsonb_array_elements_text(${JSON.stringify(lista)}::text::jsonb))) as r`;
     return fila?.r?.estado === "ok";
   } catch (error) {
     registrarFallo("tienda_avisos_quitar_de_bandeja_fallo", error);
@@ -98,7 +102,7 @@ export async function borrarAvisos(usuarioWebId: string, claves: readonly string
   try {
     const todas = claves === "todas";
     const lista = todas ? [] : [...claves];
-    const [fila] = await base()`select retail.tienda_avisos_borrar(${usuarioWebId}::uuid, ${lista}::text[], ${todas}::boolean) as r`;
+    const [fila] = await base()`select retail.tienda_avisos_borrar(${usuarioWebId}::uuid, array(select jsonb_array_elements_text(${JSON.stringify(lista)}::text::jsonb)), ${todas}::boolean) as r`;
     return fila?.r?.estado === "ok";
   } catch (error) {
     registrarFallo("tienda_avisos_borrar_fallo", error);

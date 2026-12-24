@@ -521,6 +521,14 @@ export const GUIA_EDITAR_PRODUCTO: Guia = {
       texto: "Elige a cuáles variantes (todas, un color o una talla), escribe el precio nuevo y «Aplicar» lo pone en la tabla. También puedes escribirlo celda por celda. Lo cambiado se pinta en ámbar y recién se guarda con «Revisar y guardar».",
     },
     {
+      id: "alcance-precio",
+      ancla: "editar.alcance-precio",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "editar.vista-precio" }],
+      titulo: "Todo, un color o una talla",
+      texto: "En una terminal eliges a qué cambia el precio que escribes. Con «Un color», escríbelo en una casilla del Negro y cambian todas sus tallas; con «Una talla», esa talla en todos los colores. Vale solo en tu tienda y se guarda con «Revisar y guardar».",
+    },
+    {
       id: "costo-prenda",
       ancla: "editar.costo-prenda",
       opcional: true,

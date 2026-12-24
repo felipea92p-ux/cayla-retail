@@ -23,11 +23,12 @@ export async function getComparacionSire(registro: RegistroSire, mes: string): P
   const propuesta = leerPropuestaGuardada(data);
   if (!propuesta) return { propuesta: null, cruce: null, falla: null };
 
-  // Por páginas: las ventas de un mes pasan de 1.000 comprobantes y PostgREST corta ahí sin avisar.
+  // Por páginas: las ventas de un mes pasan de 1.000 comprobantes y PostgREST corta ahí sin avisar. De a 2: un mes da entre
+  // 1.000 y 2.000 (oct-2026: 1.090; el mayor, 1.894), y cada página recalcula la función entera: ni una de más (ADR-0766).
   const erp =
     registro === "compras"
       ? await leerRpcPorPaginas(supabase, "fn_impuestos_registro_compras", { p_mes: `${mes}-01` }, ORDEN_REGISTRO_COMPRAS, { enParalelo: 1 })
-      : await leerRpcPorPaginas(supabase, "fn_impuestos_registro_ventas", { p_mes: `${mes}-01` }, ORDEN_REGISTRO_VENTAS);
+      : await leerRpcPorPaginas(supabase, "fn_impuestos_registro_ventas", { p_mes: `${mes}-01` }, ORDEN_REGISTRO_VENTAS, { enParalelo: 2 });
   if (erp.error) return { propuesta, cruce: null, falla: `No se pudo leer el registro de ${registro} del ERP: ${erp.error.message}` };
   const filas = erp.data ?? [];
   const cruce: ResultadoCruce =

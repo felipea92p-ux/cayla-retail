@@ -34,6 +34,7 @@ export default async function GuiaDeRemisionPage({ params }: { params: Promise<{
         sede={persona.ubicacionEtiqueta}
         titulo="Guía de remisión"
         detalle={`Traslado ${traslado.numero}`}
+        detalleEnCelular
         subtitulo={`De ${traslado.ubicacionOrigenNombre} hacia ${traslado.ubicacionDestinoNombre}: el papel de SUNAT que viaja con la caja.`}
         volver={<Volver href={rutaDelPaseDeTraslado(traslado.id)} a="la caja" />}
       />

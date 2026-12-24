@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { avisar } from "@/components/ui/Avisos";
 import { createClient } from "@/lib/supabase/client";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { caraDelPedido, faseDeLaBase, type FaseDelPedido, type PiezaDelAlmacen } from "@/lib/etiquetas-en-el-almacen";
 
 /**
@@ -21,10 +22,12 @@ const LENTO_MS = 20_000;
 const RAPIDO_HASTA_MS = 3 * 60 * 1000;
 const HASTA_MS = 3 * 60 * 60 * 1000;
 
-/** Una tanda de etiquetas de precio (`pedir_etiquetas`) o de rótulos de anaquel sueltos (`pedir_rotulos`). */
+/** Una tanda de etiquetas de precio (`pedir_etiquetas`), de rótulos de anaquel sueltos (`pedir_rotulos`) o de prendas en consignación
+ *  (`pedir_etiquetas_consignacion`, ADR-0751: una etiqueta por prenda). */
 export type PedidoAlAlmacen =
   | { tipo: "etiquetas"; ubicacionId: string; unidades: Record<string, number>; total: number; sinDescuento: boolean; conRotulo: boolean }
-  | { tipo: "rotulos"; ubicacionId: string; rotulos: { clave: string; copias: number }[]; total: number };
+  | { tipo: "rotulos"; ubicacionId: string; rotulos: { clave: string; copias: number }[]; total: number }
+  | { tipo: "consignacion"; ubicacionId: string; prendas: string[]; total: number };
 
 type EstadoDelPedido = { fase: FaseDelPedido; total: number; pieza: PiezaDelAlmacen };
 
@@ -63,7 +66,10 @@ function arrancar(token: string) {
 
   const preguntar = async (id: string) => {
     if (!vigente()) return;
-    const { data } = await supabase.rpc("fn_etiquetas_estado" as never, { p_impresion_id: id } as never).setHeader("x-espera", "no");
+    // Sin sesión no se le pregunta a la base (ADR-0758); se vuelve a mirar en la próxima vuelta.
+    const { data } = (await haySesion())
+      ? await supabase.rpc("fn_etiquetas_estado" as never, { p_impresion_id: id } as never).setHeader("x-espera", "no")
+      : { data: null };
     if (!vigente()) return;
     if (faseDeLaBase(data) === "impresa") {
       fijar(token, "impresa");
@@ -77,7 +83,9 @@ function arrancar(token: string) {
   void (async () => {
     const { data, error } = await (p.tipo === "rotulos"
       ? supabase.rpc("pedir_rotulos" as never, { p_ubicacion_id: p.ubicacionId, p_rotulos: p.rotulos, p_token: token } as never)
-      : supabase.rpc("pedir_etiquetas" as never, {
+      : p.tipo === "consignacion"
+        ? supabase.rpc("pedir_etiquetas_consignacion" as never, { p_ubicacion_id: p.ubicacionId, p_prendas: p.prendas, p_token: token } as never)
+        : supabase.rpc("pedir_etiquetas" as never, {
           p_ubicacion_id: p.ubicacionId,
           p_unidades: p.unidades,
           p_sin_descuento: p.sinDescuento,

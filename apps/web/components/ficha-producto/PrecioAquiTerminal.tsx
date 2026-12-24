@@ -9,21 +9,21 @@ import {
   nombreCorto,
   quedaBajoElCosto,
   soles,
-  type CambioPrecioAqui,
   type PrecioDeSede,
 } from "@/lib/precio-sede-reglas";
 
 /**
  * Bajo la tabla de «Precios», en una terminal (Felipe 2026-10-27: «por qué me pide hacer clic en otro botón si ya tengo ahí en la
  * tabla para cambiar el precio»). El precio de su tienda se escribe en la tabla, como un costo; aquí va solo lo que la tabla no dice:
- * a cuánto pasa a vender (o si vuelve al de la prenda), lo que la base rechazaría y, sin tocar nada, desde cuándo y quién puso el precio
+ * qué color, talla o prenda entera pasa a otro precio (el selector de la tabla, Felipe 2026-12-24) o si vuelve al de la prenda, lo que la base rechazaría y, sin tocar nada, desde cuándo y quién puso el precio
  * propio vigente. No pide motivo (Felipe 2026-10-27): se guarda `MOTIVO_DESDE_LA_TABLA` y quién lo cambió lo dice la firma. Reemplaza al bloque «Precio en …» con su botón «Cambiar precio aquí» y su hoja.
  * Nada se guarda aquí: todo espera a «Revisar y guardar».
  */
 export function PrecioAquiTerminal({
   sede,
   propio,
-  tallasConOtroPrecio = 0,
+  avisarOtros,
+  vuelveA,
   cambio,
   general,
   costoMaximo,
@@ -32,9 +32,12 @@ export function PrecioAquiTerminal({
   sede: string;
   /** El precio propio vigente de la tienda, si tiene uno. */
   propio: PrecioDeSede | undefined;
-  /** Cuántas tallas tienen otro precio en esta tienda (2026-10-28): la tabla muestra el de cada una; un precio nuevo de toda la prenda las reemplaza. */
-  tallasConOtroPrecio?: number;
-  cambio: CambioPrecioAqui;
+  /** Cuántas variantes tienen otro precio aquí, si lo que se escriba ahora las reemplaza (el selector está en «Todo»); si no, 0. */
+  avisarOtros: number;
+  /** La tienda deja de tener precio propio y vuelve a este, el de la prenda; null si no. */
+  vuelveA: number | null;
+  /** Lo escrito y sin guardar, dicho: «Negro a S/ 59.90»; vacío si no cambia nada. */
+  cambio: string;
   /** El precio de la prenda guardado, si todas sus tallas valen igual. */
   general: number | null;
   costoMaximo: number | null;
@@ -45,9 +48,10 @@ export function PrecioAquiTerminal({
 
   return (
     <div className="mt-3 space-y-2.5" data-campo="precio-por-tienda">
-      {tallasConOtroPrecio > 0 && (
-        <Aviso tono="atencion" chico titulo="Hay tallas con otro precio">
-          En {sede}, {tallasConOtroPrecio === 1 ? "1 talla tiene" : `${tallasConOtroPrecio} tallas tienen`} otro precio (la tabla muestra el de cada una). Si cambias el precio de toda la prenda, esas tallas pasan a ese precio.
+      {/* Antes de escribir: después, la frase de abajo ya dice qué pasa con cada una. */}
+      {avisarOtros > 0 && cambio === "" && (
+        <Aviso tono="atencion" chico titulo="No todo vale lo mismo aquí">
+          {avisarOtros === 1 ? "1 variante tiene su precio" : `${avisarOtros} variantes tienen su precio`}. Si cambias toda la prenda, {avisarOtros === 1 ? "pasa" : "pasan"} al nuevo.
         </Aviso>
       )}
       {detalle()}
@@ -60,11 +64,19 @@ export function PrecioAquiTerminal({
   );
 
   function detalle() {
-    if (cambio.que === "poner") {
+    if (vuelveA !== null) {
+      return (
+        <p className="text-sm text-secundario">
+          {corto} vuelve al precio de la prenda ({soles(vuelveA)}) y deja de tener precio propio.
+        </p>
+      );
+    }
+
+    if (cambio !== "") {
       return (
         <div className="max-w-xl space-y-2">
-          <p className="text-sm text-tinta/70">
-            {corto} pasa a vender toda la prenda a {soles(cambio.precio)}.
+          <p className="text-sm text-secundario">
+            {corto} pasa a vender {cambio}.
           </p>
           {/* Lo que la base rechazaría (bajo el costo, sobre el tope): se dice aquí mismo, antes de «Revisar y guardar». */}
           {error && (
@@ -73,14 +85,6 @@ export function PrecioAquiTerminal({
             </Aviso>
           )}
         </div>
-      );
-    }
-
-    if (cambio.que === "quitar") {
-      return (
-        <p className="text-sm text-tinta/70">
-          {corto} vuelve al precio de la prenda ({soles(cambio.general)}) y deja de tener precio propio.
-        </p>
       );
     }
 

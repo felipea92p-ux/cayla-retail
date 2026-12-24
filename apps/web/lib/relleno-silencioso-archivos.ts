@@ -18,7 +18,7 @@
 // `node scripts/rendimiento/observabilidad.mjs --json` da cada uno con su línea.
 
 /** Cuántos rellenos sin marca quedan en toda la web. Baja a medida que se resuelven; subir es romper la regla. */
-export const PENDIENTES_HOY = 122;
+export const PENDIENTES_HOY = 118;
 
 /** Rutas relativas a `apps/web/` → cuántos rellenos sin marca tiene ese archivo. */
 export const RELLENOS_PENDIENTES: Readonly<Record<string, number>> = {
@@ -33,7 +33,6 @@ export const RELLENOS_PENDIENTES: Readonly<Record<string, number>> = {
   // ---- app/login/ ----
   "app/login/page.tsx": 3,
   // ---- components/ ----
-  "components/BajarAlPisoForm.tsx": 2,
   "components/CompraDetalle.tsx": 1,
   "components/DetalleVentaModal.tsx": 1,
   "components/EscanerBusqueda.tsx": 1,
@@ -70,7 +69,6 @@ export const RELLENOS_PENDIENTES: Readonly<Record<string, number>> = {
   "lib/bajada-reglas.ts": 2,
   "lib/barrido-piso-reglas.ts": 1,
   "lib/borrador-orden.ts": 4,
-  "lib/caja-tablero.ts": 1,
   "lib/campanas-web-editor.ts": 1,
   "lib/candidatas-alta-lector.ts": 3,
   "lib/catalogo-v2.ts": 1,
@@ -115,7 +113,6 @@ export const RELLENOS_PENDIENTES: Readonly<Record<string, number>> = {
   "lib/terminales-alta.ts": 3,
   "lib/tiempos-de-pantalla-cliente.ts": 1,
   "lib/tiempos-de-pantalla-reglas.ts": 2,
-  "lib/useCambiosEnVivo.ts": 1,
   "lib/useEnLinea.ts": 1,
   "lib/useQueHayPorTienda.ts": 1,
   "lib/vendido-sin-registrar.ts": 1,

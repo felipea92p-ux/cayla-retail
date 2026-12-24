@@ -878,6 +878,28 @@ ESCENARIOS.push(
     preparar: secuencia(iniciarCambio, elegirPrenda, continuar),
   },
   {
+    // Las fichas del medio (`<MedioDeLaDiferencia>`) solo salen con una prenda de otro precio: elige otra prenda, su primera talla y su primer color con stock.
+    id: "cambios.medio",
+    ruta: "/cambios",
+    cuentas: POSVENTA,
+    abre: "[data-guia='cambios.medio']",
+    nombre: "Cambios · paso 3 con diferencia: con qué la paga, partida entre dos medios (ADR-0753)",
+    preparar: secuencia(
+      iniciarCambio,
+      opcional(continuar),
+      async (pagina) => {
+        await pagina.getByRole("combobox", { name: /Prenda que se lleva/i }).first().click({ timeout: 8000 });
+        await esperar(pagina, 600);
+        await pagina.getByRole("option").nth(1).click({ timeout: 8000 });
+        await esperar(pagina, 800);
+      },
+      opcional(clicRol("button", /^Talla [^,]+, \d+ en piso/i)),
+      opcional(clicRol("button", /^Color [^,]+$/i)),
+      clicRol("button", /^Efectivo$/i),
+      clicRol("button", /Yape/i),
+    ),
+  },
+  {
     id: "cambios.confirmacion",
     ruta: "/cambios",
     cuentas: POSVENTA,
@@ -1141,6 +1163,8 @@ ESCENARIOS.push(
   },
   { id: "nuevo.precio", ruta: "/productos/nuevo", cuentas: CATALOGO, nombre: "Nuevo producto · paso 4: precio y unidades", preparar: nuevoHasta("precio") },
   { id: "producto.editar", ruta: "/productos/[id]/editar", cuentas: ["admin", "terminal-administrativa"], abre: "text=VES-0001", nombre: "Editar producto · la ficha de una prenda", preparar: productoPorCodigo("VES-0001", "editar") },
+  // ADR-0370, act. 2026-12-24: la terminal elige si el precio cambia todo, un color o una talla; con algo escrito, en ámbar y con su frase.
+  { id: "producto.editar-precio-de-un-color", ruta: "/productos/[id]/editar", cuentas: ["terminal-administrativa"], abre: '[data-guia="editar.alcance-precio"]', nombre: "Editar producto · Precios en una terminal, con un color a otro precio sin guardar", preparar: async (pagina) => { await productoPorCodigo("VES-0001", "editar")(pagina); await pagina.locator('[data-guia="editar.vista-precio"]').click(); const alcance = pagina.locator('[data-guia="editar.alcance-precio"]'); await alcance.getByRole("radio", { name: "Un color" }).click(); await pagina.locator("#matriz-variantes tbody input").first().fill("189.90"); await alcance.scrollIntoViewIfNeeded(); await esperar(pagina, 700); } },
   // ADR-0494 (actividad 3): el stock de Editar tiene candado y se ajusta en Existencias; «Agregar color/talla» pregunta con cuántas unidades nace
   // cada variante; un color o una talla con unidades no se archiva.
   { id: "producto.editar-candado", ruta: "/productos/[id]/editar", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Editar producto · el candado de una talla («Ajustar stock»)", preparar: async (pagina) => { await productoPorCodigo("VES-0001", "editar")(pagina); await pagina.locator('[data-candado="true"]').first().click(); await esperar(pagina, 900); } },
@@ -1230,6 +1254,15 @@ const abrirPrenda = async (pagina) => {
   await esperar(pagina, 1100);
 };
 const INVENTARIO = ["admin", "integrante", "terminal-administrativa"];
+/** Prendas de BHKM: abre el «⋯» de la primera prenda en tienda. Primero la deja a la vista y espera: el menú se cierra al desplazar la página
+ *  (MenuAcciones), y el clic de Playwright desplaza justo antes de hacer clic. */
+const abrirMasDeUnaPrenda = async (pagina) => {
+  const mas = pagina.getByRole("button", { name: /^Más acciones de BHKM-/ }).first();
+  await mas.scrollIntoViewIfNeeded({ timeout: 8000 });
+  await esperar(pagina, 1200);
+  await mas.click({ timeout: 8000 });
+  await esperar(pagina, 900);
+};
 const verDetalle = (nombre) => async (pagina) => {
   await pagina.getByRole("button", { name: nombre }).first().evaluate((el) => el.click());
   await esperar(pagina, 1500);
@@ -1258,18 +1291,28 @@ ESCENARIOS.push(
   { id: "existencias.ordenar", ruta: "/inventario", cuentas: ["admin"], abre: "text=Nombre (A–Z)", nombre: "Existencias · «Ordenar por»", preparar: secuencia(clicVisible("button", /^Filtros/i), clicVisible("button", /^Ordenar por/i)) },
   // La tarjeta compacta (2026-10-07): «Colgar en el piso» del pie abre la tabla de Colgar varias; «Más ⌄» es un menú; la tarjeta abre el
   // cajón y «Todas» es la tabla de celdas piso/almacén.
-  { id: "existencias.acciones", ruta: "/inventario", cuentas: INVENTARIO, abre: "[role=dialog] table", nombre: "Existencias · «Colgar en el piso» (la tabla de Colgar varias)", preparar: clicRol("button", /^Colgar en el piso/i) },
-  { id: "existencias.mas", ruta: "/inventario", cuentas: INVENTARIO, abre: "[role=menu]", nombre: "Existencias · el menú «Más» de una tarjeta", preparar: clicRol("button", /^Más acciones de/i) },
+  { id: "existencias.acciones", ruta: "/inventario", cuentas: INVENTARIO, ancho: "escritorio", abre: "[role=dialog] table", nombre: "Existencias · «Colgar en el piso» (la tabla de Colgar varias)", preparar: clicRol("button", /^Colgar en el piso/i) },
+  { id: "existencias.mas", ruta: "/inventario", cuentas: INVENTARIO, ancho: "escritorio", abre: "[role=menu]", nombre: "Existencias · el menú «Más» de una tarjeta", preparar: clicRol("button", /^Más acciones de/i) },
+  // En el celular la tarjeta no lleva botones (2026-12-23): «Colgar varias» se abre desde la prenda, con un color a la vez y una fila por talla.
+  { id: "existencias.varias-celular", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog] [role=group][aria-label='Color']", nombre: "Existencias · «Colgar varias» en el celular", preparar: async (pagina) => secuencia(abrirPrenda, clicRol("button", /^Ver todas/i), clicRol("button", /^Colgar varias/i))(pagina) },
+  // La ficha de la prenda en el celular y sus tres hojas (2026-12-23, `DetalleEnCelular`): la computadora sigue con «Esta talla / Todas».
+  { id: "existencias.ficha-celular", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog] [data-guia='existencias.ficha-stock']", nombre: "Existencias · la ficha de la prenda en el celular", preparar: abrirPrenda },
+  { id: "existencias.tallas-celular", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog] h2:has-text('Todas las tallas')", nombre: "Existencias · «Todas las tallas» en el celular", preparar: secuencia(abrirPrenda, clicRol("button", /^Ver todas/i)) },
+  { id: "existencias.acciones-celular", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog] >> text=Cancelar", nombre: "Existencias · «Acciones de stock» en el celular", preparar: secuencia(abrirPrenda, clicRol("button", /^Acciones de stock/i)) },
+  // Necesita que otra sede tenga ese color (en la base local, el Taller).
+  { id: "existencias.sedes-celular", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog] h2:has-text('Otras sedes')", nombre: "Existencias · «Otras sedes» en el celular", preparar: secuencia(abrirPrenda, clicRol("button", /^Otras sedes/i)) },
   // El detalle de la prenda es un modal desde el 2026-10-12 (ADR-0391): la foto grande, la fila de la prenda, «Dónde está» y «Qué hago».
   // La tarjeta Vitrina (ADR-0589) ya no es `card-cayla` y su centro es un botón («Colgar en el piso»): se abre como lo haría una persona con el
   // teclado, enfocando la tarjeta y con Enter («Enter abre el detalle»).
-  { id: "existencias.modal", ruta: "/inventario", cuentas: INVENTARIO, abre: "[role=dialog] [data-guia='existencias.cajon-donde']", nombre: "Existencias · el modal de la prenda («Esta talla»)", preparar: abrirPrenda },
-  { id: "existencias.todas", ruta: "/inventario", cuentas: INVENTARIO, abre: "[role=dialog] table", nombre: "Existencias · el modal en «Todas» (colgadas y guardadas por talla, con totales)", preparar: secuencia(abrirPrenda, clicRol("tab", /^Todas$/)) },
-  { id: "existencias.todas.capa", ruta: "/inventario", cuentas: INVENTARIO, abre: "[role=dialog] button[aria-pressed=true]:has-text('En piso')", nombre: "Existencias · «Todas» con el filtro «En piso» puesto", preparar: secuencia(abrirPrenda, clicRol("tab", /^Todas$/), clicRol("button", /^\d+\s*En piso$/i)) },
+  { id: "existencias.modal", ruta: "/inventario", cuentas: INVENTARIO, ancho: "escritorio", abre: "[role=dialog] [data-guia='existencias.cajon-donde']", nombre: "Existencias · el modal de la prenda («Esta talla»)", preparar: abrirPrenda },
+  { id: "existencias.todas", ruta: "/inventario", cuentas: INVENTARIO, ancho: "escritorio", abre: "[role=dialog] table", nombre: "Existencias · el modal en «Todas» (colgadas y guardadas por talla, con totales)", preparar: secuencia(abrirPrenda, clicRol("tab", /^Todas$/)) },
+  { id: "existencias.todas.capa", ruta: "/inventario", cuentas: INVENTARIO, ancho: "escritorio", abre: "[role=dialog] button[aria-pressed=true]:has-text('En piso')", nombre: "Existencias · «Todas» con el filtro «En piso» puesto", preparar: secuencia(abrirPrenda, clicRol("tab", /^Todas$/), clicRol("button", /^\d+\s*En piso$/i)) },
   { id: "existencias.resumen", ruta: "/inventario", cuentas: ["admin"], abre: "[role=dialog]:has-text('Resumen del stock')", nombre: "Existencias · «Resumen por categoría» (al pie de la lista)", preparar: clicRol("button", /^Resumen por categoría/i) },
-  // Solo en el celular (bajo 640 px): el aviso del piso sin cuadrar es un ícono de la cabecera que abre su hoja (2026-11-17). Necesita una
-  // tienda que nunca cuadró su piso (en la base local, todas).
-  { id: "existencias.avisos", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog]:has-text('Avisos')", nombre: "Existencias · la hoja «Avisos» del celular (el piso sin cuadrar)", preparar: clicRol("button", /^Avisos/i) },
+  // Solo en el celular (bajo 640 px, 2026-12-23): las acciones de la cabecera van en el menú «Opciones de Existencias», cada una con su nombre.
+  { id: "existencias.opciones", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=menu]", nombre: "Existencias · el menú de opciones del celular", preparar: clicRol("button", /^Opciones de Existencias/i) },
+  { id: "existencias.color", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=menu]", nombre: "Existencias · elegir el color en la tarjeta del celular", preparar: clicVisible("button", /^Color de /i) },
+  // El aviso del piso sin cuadrar es una opción de ese menú que abre su hoja. Necesita una tienda que nunca cuadró su piso (en la base local, todas).
+  { id: "existencias.avisos", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog]:has-text('Avisos')", nombre: "Existencias · la hoja «Avisos» del celular (el piso sin cuadrar)", preparar: secuencia(clicRol("button", /^Opciones de Existencias/i), clicRol("menuitem", /^Avisos/i)) },
   // Necesita una prenda dañada sin resolver en la sede (en la base local, una en Tienda Lima): sin ella, la cola de dañadas está vacía.
   { id: "existencias.decidir", ruta: "/inventario", cuentas: ["admin"], ancho: "escritorio", abre: "[role=dialog]:has-text('Prendas dañadas')", nombre: "Existencias · «Prendas dañadas» (decidir sobre una dañada)", preparar: abrirDanadas },
   // ADR-0564 (prendas dañadas en tienda): lo nuevo de la ventana «Prendas dañadas» (se llega como «Decidir») y los paneles de cada paso, y el
@@ -1283,10 +1326,11 @@ ESCENARIOS.push(
   { id: "movimientos.grupo", ruta: "/inventario/movimientos", cuentas: INVENTARIO, abre: "[role=dialog]", nombre: "Movimientos · el detalle de un movimiento con varias prendas", preparar: verDetalle(/^Ver el detalle: las 3 prendas/) },
   { id: "movimientos.ajustes", ruta: "/inventario/movimientos", cuentas: ["admin"], ancho: "escritorio", abre: "nav[aria-label='Tipo de movimiento'] a[aria-current=true]", nombre: "Movimientos · el filtro «Ajustes y conteos»", preparar: tipoDeMovimiento(/^Ajustes/i) },
   { id: "movimientos.calendario", ruta: "/inventario/movimientos", cuentas: ["admin"], ancho: "escritorio", abre: "[role=gridcell]", nombre: "Movimientos · «Personalizado» con el calendario abierto", preparar: secuencia(clicRol("button", /Personalizado/i), clicRol("button", /Abrir calendario/i)) },
-  // La pestaña «Ingresos» (qué prendas entraron, por modelo): sus 7 días de fábrica traen datos en Lima (admin y la terminal) y en Trujillo
+  // La pestaña «Ingresos» (qué prendas entraron, por envío o por modelo; ADR-0752): sus 7 días de fábrica traen datos en Lima (admin y la terminal) y en Trujillo
   // (integrante, sin permiso de dinero: su tabla no lleva la columna de costo). Abierto un modelo, su matriz de color y talla.
-  { id: "movimientos.ingresos", ruta: "/inventario/movimientos", cuentas: INVENTARIO, abre: "[data-guia='movimientos.ingresos-tabla']", nombre: "Movimientos · la pestaña «Ingresos» (la lista por modelo)", preparar: clicRol("link", /^Ingresos$/i) },
-  { id: "movimientos.ingresos.detalle", ruta: "/inventario/movimientos", cuentas: INVENTARIO, abre: "table caption", nombre: "Movimientos · «Ingresos» con un modelo abierto (su matriz de color y talla)", preparar: secuencia(clicRol("link", /^Ingresos$/i), clicRol("button", /Ver colores y tallas/i)) },
+  { id: "movimientos.ingresos", ruta: "/inventario/movimientos", cuentas: INVENTARIO, abre: "[data-guia='movimientos.ingresos-tabla']", nombre: "Movimientos · la pestaña «Ingresos» (la lista por modelo)", preparar: secuencia(clicRol("link", /^Ingresos$/i), clicRol("link", /^Por modelo$/i)) },
+  { id: "movimientos.ingresos.envio", ruta: "/inventario/movimientos", cuentas: INVENTARIO, abre: "[data-guia='movimientos.ingresos-tabla']", nombre: "Movimientos · «Ingresos» por envío, con el más nuevo abierto", preparar: secuencia(clicRol("link", /^Ingresos$/i), async (pagina) => { await pagina.locator("[data-guia='movimientos.ingresos-envio']").first().click(); }) },
+  { id: "movimientos.ingresos.detalle", ruta: "/inventario/movimientos", cuentas: INVENTARIO, abre: "table caption", nombre: "Movimientos · «Ingresos» con un modelo abierto (su matriz de color y talla)", preparar: secuencia(clicRol("link", /^Ingresos$/i), clicRol("link", /^Por modelo$/i), clicRol("button", /Ver colores y tallas/i)) },
   { id: "traslados.pedir", ruta: "/inventario/traslados", cuentas: INVENTARIO, abre: "[role=dialog]", nombre: "Traslados · «Pedir a otra sede»", preparar: clicRol("button", /Pedir a otra sede/i) },
   // ADR-0355: la billetera de pases. Las pestañas, el reverso (el pase girado) y un pedido como pase.
   { id: "traslados.envias", ruta: "/inventario/traslados", cuentas: INVENTARIO, abre: "[role=tab][aria-selected=true]", nombre: "Traslados · la pestaña «Envías»", preparar: clicRol("tab", /^Envías/i) },
@@ -1443,6 +1487,11 @@ ESCENARIOS.push(
   // había ido antes.)
   { id: "recibir.proveedor", ruta: "/recibir", cuentas: INVENTARIO, abre: "[role=dialog] [role=radio]", nombre: "Recibir · «Sin aviso»: la lista de proveedores", preparar: abrirSinAvisoDeUnProveedor },
   // La tarjeta única de envíos (ADR-0676): lo terminado, y el globo de la cabecera de la fecha («Desde»; en lo terminado, «Llegó»).
+  // ---------- Recibir ▸ Prendas de BHKM (ADR-0751, 2026-12-22): el «⋯» de una prenda en tienda y sus dos hojas. Solo abren, no guardan; necesitan
+  // una prenda de BHKM en la tienda de la cuenta (la base local la tiene si se etiquetó una tanda), por eso van solo por id. ----------
+  { id: "consignacion.mas", soloPorId: true, ruta: "/recibir/consignacion", cuentas: ["admin"], abre: "[role=menu]", nombre: "Prendas de BHKM · el «⋯» de una prenda en tienda (necesita una)", preparar: abrirMasDeUnaPrenda },
+  { id: "consignacion.corregir", soloPorId: true, ruta: "/recibir/consignacion", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Prendas de BHKM · Corregir una etiqueta (necesita una prenda)", preparar: secuencia(abrirMasDeUnaPrenda, clicRol("menuitem", /^Corregir$/)) },
+  { id: "consignacion.anular", soloPorId: true, ruta: "/recibir/consignacion", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Prendas de BHKM · Anular una etiqueta, con su motivo (necesita una prenda)", preparar: secuencia(abrirMasDeUnaPrenda, clicRol("menuitem", /^Anular etiqueta$/)) },
   { id: "recibir.envios-terminados", ruta: "/recibir", cuentas: INVENTARIO, abre: '[data-guia="recibir.ver-todo"]', nombre: "Recibir · los envíos terminados de la sede", preparar: clicGuia("recibir.envios-terminados") },
   { id: "recibir.envios-fecha", ruta: "/recibir", cuentas: INVENTARIO, abre: "[role=dialog]", nombre: "Recibir · el globo de la fecha en la tabla de envíos", preparar: clicRol("button", /(Desde|Llegó): ordenar y filtrar/i) },
   {
@@ -1479,6 +1528,7 @@ ESCENARIOS.push(
   { id: "conteo.revisar", ruta: "/inventario/conteo/[id]/revisar", cuentas: ["admin"], nombre: "Conteo · la revisión de un conteo", preparar: async (pagina) => irA(`/inventario/conteo/${CONTEO_ID()}/revisar`)(pagina) },
   { id: "bajar.buscar", ruta: "/inventario/bajar", cuentas: INVENTARIO, nombre: "Bajar al piso · una prenda buscada", preparar: llenar(/Escanea o escribe el nombre/i, "Vestido") },
   { id: "bajar.camara", ruta: "/inventario/bajar", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog]", nombre: "Bajar al piso (celular) · la cámara", preparar: clicRol("button", /Escanear con la cámara/i) },
+  { id: "existencias.camara", ruta: "/inventario", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog]", nombre: "Existencias (celular) · la cámara de «Escanear prenda»", preparar: clicRol("button", /^Escanear prenda$/i) },
   { id: "cuadrar.buscar", ruta: "/inventario/cuadrar", cuentas: INVENTARIO, nombre: "Cuadrar el piso · una prenda buscada", preparar: llenar(/Escanea o escribe el código/i, "Vestido") },
   { id: "cuadrar.guardado", ruta: "/inventario/cuadrar", cuentas: INVENTARIO, nombre: "Cuadrar el piso · «Lo guardado»", preparar: clicRol("button", /Lo guardado/i) },
   { id: "cuadrar.camara", ruta: "/inventario/cuadrar", cuentas: INVENTARIO, ancho: "celular", abre: "[role=dialog]", nombre: "Cuadrar el piso (celular) · la cámara", preparar: clicRol("button", /Escanear con la cámara/i) },
