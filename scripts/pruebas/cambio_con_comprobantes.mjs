@@ -26,6 +26,7 @@
  *   16. Dos prendas en la boleta y se cambia una: nota 07 con solo esa prenda.
  *   17. MUTANTE: con fn_documentos_del_cambio vacía, el caso 2 no tiene documentos, y la prueba lo ve.
  *   18. Las dos partes de la migración se pueden pegar dos veces.
+ *   26. Quién puede barrer: el servidor, sin persona, sí (como cada 5 minutos); una cuenta con sesión que no es del equipo, no (ADR-0770).
  *
  * CÓMO. Cada caso en su transacción con ROLLBACK (nunca se commitea nada), como Felipe (líder) con `request.jwt.claim.sub`. Si la base no
  * tiene la migración, se aplica dentro de cada transacción (el CI la tiene).
@@ -219,6 +220,28 @@ const fijo = (n) => Number(n).toFixed(2);
     r.ok && l[0] === "ok" && l[1].startsWith("nuevo=boleta|") && l[1].endsWith("nota=no pend=1"), r.ok ? l : r.mensaje);
   esperar("    …al aceptarse la original, el barrido la emite (1) y no la repite (0); todo cuadra",
     r.ok && l[2] === "1" && l[3].includes("|06|B|") && l[3].endsWith("pend=0") && l[4] === "0" && l[5] === "t", r.ok ? l : r.mensaje);
+}
+
+// 26 · quién puede barrer: el servidor (sin persona) sí; una cuenta con sesión que no es del equipo, no (ADR-0770)
+{
+  const AJENA = "99999999-9999-4999-8999-999999999999"; // una cuenta con sesión y sin persona en el equipo
+  const r = correr(`${CAMBIAR("v_ves")}\n${ACEPTAR}
+set local request.jwt.claim.sub = '${AJENA}';
+set local role authenticated;
+select pg_temp.intentar('select retail.fn_emitir_notas_de_cambios_pendientes()');
+reset role;
+${DOCS}
+set local request.jwt.claim.sub = '';
+set local request.jwt.claim.role = 'service_role';
+set local role service_role;
+select retail.fn_emitir_notas_de_cambios_pendientes();
+reset role;
+${DOCS}\n${CUADRA}`);
+  const l = r.ok ? r.lineas : [];
+  esperar("26 · a una cuenta con sesión que no es del equipo, el barrido le dice que no y la nota sigue por emitir",
+    r.ok && l[0] === "ok" && l[1] === "No tienes acceso a retail. :: sin_acceso_retail" && l[2].endsWith("nota=no pend=1"), r.ok ? l : r.mensaje);
+  esperar("    …y con la llave del servidor, sin persona (`api/lucode/reintentar`, cada 5 minutos), la emite igual que siempre",
+    r.ok && l[3] === "1" && l[4].includes("|06|B|") && l[4].endsWith("pend=0") && l[5] === "t", r.ok ? l : r.mensaje);
 }
 
 // 5 · mismo modelo, talla más cara

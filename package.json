@@ -622,6 +622,7 @@
     "pruebas:pedidos-no-atendidos": "node scripts/pruebas/pedidos_no_atendidos.mjs",
     "pruebas:cotizaciones-maquila": "node scripts/pruebas/cotizaciones_maquila.mjs",
     "pruebas:partes-sin-deadlock": "node scripts/pruebas/partes_sin_deadlock.mjs",
+    "pruebas:puerta-de-cada-funcion": "node scripts/pruebas/puerta_de_cada_funcion.mjs",
     "caja:verificar": "node scripts/caja/verificar.mjs",
     "datos:generar": "node scripts/datos/generar.mjs",
     "datos:generar:produccion": "node scripts/datos/generar.mjs --volcado",

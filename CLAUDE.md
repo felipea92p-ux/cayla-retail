@@ -226,6 +226,7 @@ Cada fila es una regla: lo que pide en una línea, qué la vigila y el archivo d
 | «Código muerto: Knip en el CI» (ADR-0406) | Lo que nadie usa se borra; lo que queda a propósito se declara (`@public`, `@internal`, `ignore` o `entry` de `knip.ts`) | `pnpm knip`, `pnpm knip:produccion` | `knip.md` |
 | «Relleno silencioso» (ADR-0693) | Un `.catch(() => null)` o un `catch { return [] }` que es a propósito lo dice en su línea (`// relleno-a-proposito: <qué pasa si falla>`); si no, el error se ve o sube; la deuda de antes solo baja | `lib/relleno-silencioso.test.ts` | `relleno-silencioso.md` |
 | «Pruebas sin fecha que caduca» (#2112, 2026-12-07) | Una suite de `scripts/pruebas/` no mezcla una fecha fija con el reloj (`now()`, `fn_hoy_lima()`): la fecha va relativa a hoy dentro de la transacción del caso; las que ya mezclaban están en un `LEGADO` que no sube | `scripts/ci/fechas-fijas.mjs` | `pruebas.md` |
+| «La puerta de cada función» (ADR-0770) | Toda función `security definer` que una cuenta puede llamar pregunta UNA vez si es del equipo (`fn_tiene_acceso_retail()` o su módulo) y obedece; la que solo usa la base, sin permiso; la pública a propósito, declarada con su motivo | `pnpm pruebas:puerta-de-cada-funcion` | `sql-produccion.md` |
 | «La base de datos: `/docs/datos/`» | Una migración no está terminada hasta que su tabla está en el diccionario: `pnpm datos:generar:produccion` y `pnpm datos:comparar`; nunca se commitea `datos:generar` a secas | `pnpm datos:comparar` | `datos.md` |
 
 ## Skills de este repo
