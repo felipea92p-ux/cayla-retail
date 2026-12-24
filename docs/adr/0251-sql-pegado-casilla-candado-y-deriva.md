@@ -1,11 +1,13 @@
 # ADR-0251 · SQL pegado en producción: la casilla, el candado de `drop trigger` y la deriva
 
 - **Fecha:** 2026-09-28 (act. 2026-10-12: la casilla se comprueba; act. 2026-10-14: un PR cerrado con su SQL en producción
-  avisa) · **Estado:** construido; la revisión diaria corre desde el 2026-10-03 (llave guardada en GitHub), desde el
-  2026-10-12 el check «SQL pegado» comprueba la casilla en producción y, desde el 2026-10-14, «SQL huérfano» avisa al cerrar.
+  avisa; act. 2026-12-24: mira también las políticas de archivos de Retail) · **Estado:** construido; la revisión diaria corre
+  desde el 2026-10-03 (llave guardada en GitHub), desde el 2026-10-12 el check «SQL pegado» comprueba la casilla en producción
+  y, desde el 2026-10-14, «SQL huérfano» avisa al cerrar.
 - **Pedido:** Felipe, 2026-09-27 (eligió «casilla + revisión diaria»): que no se vuelva a publicar un cambio sin su SQL.
-- **Migración:** `20260928210000_huellas_catalogo_con_llave.sql` (la llave de la revisión diaria). Lo demás vive en
-  `.github/` y `scripts/migraciones/`.
+- **Migración:** `20260928210000_huellas_catalogo_con_llave.sql` (la llave de la revisión diaria) y
+  `20261224200000_huellas_catalogo_mira_las_politicas_de_archivos.sql` (act. 2026-12-24). Lo demás vive en `.github/` y
+  `scripts/migraciones/`.
 - **Complementa:** ADR-0195 («Políticas y deadlocks»: nunca `drop trigger`), `scripts/migraciones/verificar.mjs` (qué
   promete cada archivo) y la memoria de la auditoría del 2026-09-27.
 
@@ -109,7 +111,8 @@ rojo (GitHub avisa por correo); si no, cierra el aviso.
   el comparador no puede leer). Nunca queda verde sin haber comparado, ni sin aviso: en la revisión del PR, un paso rojo
   saltaba al que avisaba y «ningún aviso» se leía como «sin deriva». `deriva-diaria.test.mjs` simula el workflow.
 - **Alguien cambia `deriva.sql` sin cambiar la función** (o al revés): `deriva.test.mjs` y `pruebas:huellas-catalogo` se
-  ponen rojos en el PR. Para cambiar la consulta hace falta una migración nueva que recree la función.
+  ponen rojos en el PR. Para cambiar la consulta hace falta una migración nueva que recree la función, y se pega justo
+  antes de fusionar (el orden, en la actualización 2026-12-24).
 
 **Lo que Felipe hace una vez:** pegar `20260928210000` sola en el SQL Editor; correr `select retail.fn_huellas_nueva_llave();`;
 guardar lo que devuelve como el secreto `DERIVA_LLAVE` y, como variables, `SUPABASE_URL` y `SUPABASE_ANON_KEY` (las de la
@@ -266,3 +269,48 @@ Desde el [ADR-0402](0402-deriva-diaria-resta-lo-que-los-pr-declaran-pegado.md), 
 secas sino con `main` MÁS el SQL de los PR abiertos que marcaron «SQL pegado en producción», aplicado cada mañana sobre la base de
 `main` (`scripts/migraciones/deriva-pegados.mjs`). Medido ese día: de 203 diferencias a 5, y las 5 eran SQL que nadie declaraba. El
 rojo vuelve a querer decir algo; lo público sigue siendo sí o no.
+
+## Actualización 2026-12-24 — la revisión también mira las políticas de archivos de Retail
+
+**De dónde sale:** el pendiente que dejó el [ADR-0775](0775-subir-un-archivo-pide-el-mismo-permiso-que-registrarlo.md) (#2201).
+
+**El hueco.** Quién sube y quién ve un archivo (la foto de una dañada, el adjunto de una compra) lo decide una política de
+`storage.objects`, y `deriva.sql` solo miraba el schema `retail`. Un cambio hecho en el panel de Supabase salía «igual». Y «SQL
+pegado» dijo de `20261224192000`, que cambia justo una de esas políticas: «solo cambia datos: el catálogo no lo muestra, vale lo
+que dice la casilla».
+
+**DECIDÍ: las políticas de `storage.objects` que son de Retail entran con las demás políticas**, con la misma normalización y
+la clave `politica storage.objects.<nombre>`. Es de Retail:
+- la que se llama `retail_…`;
+- la que nombra un bucket `retail-…`, se llame como se llame;
+- la que no nombra ningún bucket, porque vale para todos, también los de Retail. El 2026-12-24 no había ninguna.
+
+Las de Dynamic nombran su bucket y siguen afuera. Medido ese día, solo lectura: entran 15 líneas, todas iguales a las de
+`main`; ninguna otra cambia; y esa parte de la consulta tarda entre 3 y 6 ms más. «SQL pegado» ya reconoce una migración como
+`20261224192000`: ✗ sin pegar, ✓ contra la producción de hoy.
+
+**Cuándo se pega `20261224200000`: justo antes de fusionar, con las tiendas cerradas.**
+1. El CI del PR en verde, menos «SQL pegado», que espera la casilla.
+2. Pegar el archivo entero, con sus comentarios, y correr la verificación de su encabezado.
+3. Marcar «SQL pegado en producción» y fusionar enseguida.
+4. Actions ▸ «Deriva diaria» ▸ Run workflow: debe salir en verde.
+
+Entre el 2 y el 3, producción ya da las líneas nuevas y `main` todavía no: si la revisión diaria corre justo ahí, sale en rojo
+sin una diferencia de verdad y la corrida siguiente lo cierra. Al revés es peor: fusionar sin pegar deja la revisión en rojo
+todos los días, y «SQL pegado» frenaría a otro PR que cambie una política de archivos aunque su SQL ya esté en producción. El
+mismo orden vale para cualquier cambio de `deriva.sql`.
+
+**DESCARTÉ:**
+- **Comparar todas las políticas de `storage.objects`.** Las de Dynamic no están en este repo: serían diferencias fijas, y ya se
+  vio (2026-10-12) que un aviso siempre rojo deja de decir algo.
+- **Una lista de nombres escrita a mano.** La política que alguien crea en el panel es justo la que no estaría en la lista.
+- **Que convivan las dos versiones** (otro parámetro u otra función) para que el orden no importe. Ahorra unos minutos de posible
+  rojo, una vez, y deja para siempre dos formas de pedir lo mismo.
+
+**SE ROMPE SI:**
+- **Dynamic crea una política de archivos sin nombrar su bucket:** sale como diferencia. Es a propósito: también abre los de Retail.
+- **Un bucket de Retail pasa a público:** esta revisión no lo ve. Es una fila de `storage.buckets`, un dato, y aquí se mira solo
+  el catálogo.
+- **Nace un bucket de Retail que no empieza con `retail-`** y su política tampoco con `retail_`: queda afuera.
+
+Lo vigilan `pnpm pruebas:huellas-catalogo` (casos 5 y 6, contra la base real), `pnpm pruebas:huellas-del-pr` y `deriva.test.mjs`.

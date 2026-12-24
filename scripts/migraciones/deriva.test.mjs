@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -165,15 +165,47 @@ test("el resumen para lo público no da nombres ni cuentas: dos derivas distinta
   assert.match(resumen(compararHuellas(new Map(), new Map()), { conPegados: true }), /^✓ Producción corre main más lo que/);
 });
 
+test("las políticas de archivos (storage.objects) se comparan como las demás y ninguna conocida las tapa; en público no se nombran", () => {
+  const main = leerHuellas(
+    celda(["politica", "clientas.x", "1"], ["politica", "storage.objects.retail_danadas_fotos_insert", "2"], ["politica", "storage.objects.retail_tiendas_insert", "3"]),
+  );
+  // En producción: la de las dañadas con otra regla, la de las tiendas sin pegar, y una hecha en el panel que nadie declaró.
+  const produccion = leerHuellas(
+    celda(["politica", "clientas.x", "1"], ["politica", "storage.objects.retail_danadas_fotos_insert", "9"], ["politica", "storage.objects.Subida para todos", "4"]),
+  );
+  const r = compararHuellas(main, produccion);
+  assert.deepEqual(r.distintas, [{ g: "politica", k: "storage.objects.retail_danadas_fotos_insert" }]);
+  assert.deepEqual(r.soloMain, [{ g: "politica", k: "storage.objects.retail_tiendas_insert" }]);
+  assert.deepEqual(r.soloProduccion, [{ g: "politica", k: "storage.objects.Subida para todos" }]);
+  assert.equal(r.conocidas.length, 0);
+  assert.match(informe(r), /política storage\.objects\.retail_danadas_fotos_insert/);
+  for (const publico of [resumen(r), resumen(r, { conPegados: true })]) assert.doesNotMatch(publico, /storage|archivo|danadas|tiendas|Subida|\d/);
+});
+
+/** La función que está viva cuando todo está pegado: la de la ÚLTIMA migración que la crea. */
+function ultimaHuellasCatalogo() {
+  const carpeta = join(RAIZ, "supabase", "migrations");
+  const crea = /^create or replace function retail\.huellas_catalogo\(/m;
+  const archivo = readdirSync(carpeta)
+    .filter((n) => /^\d+_[^/]+\.sql$/.test(n))
+    .sort()
+    .findLast((n) => crea.test(readFileSync(join(carpeta, n), "utf8")));
+  assert.ok(archivo, "ninguna migración crea retail.huellas_catalogo");
+  const texto = readFileSync(join(carpeta, archivo), "utf8");
+  return { archivo, funcion: texto.slice(texto.search(crea)) };
+}
+
 test("la función de producción es la consulta de deriva.sql al pie de la letra, con el mismo search_path", () => {
   const deriva = readFileSync(join(RAIZ, "scripts", "migraciones", "deriva.sql"), "utf8");
-  const migracion = readFileSync(join(RAIZ, "supabase", "migrations", "20260928210000_huellas_catalogo_con_llave.sql"), "utf8");
+  const { archivo, funcion } = ultimaHuellasCatalogo();
   const sinEspacios = (t) => t.replace(/\s+/g, " ").trim();
   const consulta = deriva.slice(deriva.indexOf("select string_agg(")).replace(/;\s*$/, "").replace(" as huellas\n", " into v_huellas\n");
-  assert.ok(sinEspacios(migracion).includes(sinEspacios(consulta)), "el cuerpo de huellas_catalogo no es la consulta de deriva.sql");
+  assert.ok(
+    sinEspacios(funcion).includes(sinEspacios(consulta)),
+    `huellas_catalogo (${archivo}) no es la consulta de deriva.sql: si cambiaste la consulta, falta una migración que recree la función con ella (cuándo se pega: 20261224200000)`,
+  );
   const ruta = deriva.match(/^set search_path = ([^;]+);$/m)?.[1];
   assert.ok(ruta, "deriva.sql fija su search_path");
-  const funcion = migracion.slice(migracion.indexOf("create or replace function retail.huellas_catalogo"));
   assert.match(funcion, new RegExp(`set search_path = ${ruta.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\n`));
 });
 

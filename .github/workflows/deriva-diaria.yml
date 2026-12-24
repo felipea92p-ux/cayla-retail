@@ -1,11 +1,11 @@
 name: Deriva diaria
 
 # Cada mañana: ¿producción corre lo mismo que main? (ADR-0251). Arma main como el CI, le pide a producción las huellas
-# del catálogo de `retail` con su llave propia (`retail.huellas_catalogo`, 20260928210000) y las compara con
-# `scripts/migraciones/deriva.mjs`. Si hay diferencias, abre (o comenta) el aviso «Producción ≠ main» y el job sale en
-# rojo; si no, cierra el aviso abierto. Si no pudo comparar (producción no respondió, falta la configuración, main no
-# armó o el comparador no pudo leer), también sale en rojo y lo dice en el mismo aviso: «ningún aviso» nunca quiere
-# decir «hoy no se miró». Lo simula scripts/migraciones/deriva-diaria.test.mjs.
+# del catálogo de `retail` y de sus políticas de archivos con su llave propia (`retail.huellas_catalogo`, 20260928210000
+# y 20261224200000) y las compara con `scripts/migraciones/deriva.mjs`. Si hay diferencias, abre (o comenta) el aviso
+# «Producción ≠ main» y el job sale en rojo; si no, cierra el aviso abierto. Si no pudo comparar (producción no
+# respondió, falta la configuración, main no armó o el comparador no pudo leer), también sale en rojo y lo dice en el
+# mismo aviso: «ningún aviso» nunca quiere decir «hoy no se miró». Lo simula scripts/migraciones/deriva-diaria.test.mjs.
 #
 # Desde el ADR-0402 no compara con main a secas sino con main MÁS el SQL que los PR abiertos declaran pegado
 # (`scripts/migraciones/deriva-pegados.mjs`): el SQL se pega antes de fusionar, así que producción va por delante con los
