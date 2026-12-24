@@ -691,7 +691,8 @@ rollback;`);
     fn_asientos: "Cada fila de venta_pagos genera su Debe, así que el asiento cuadra solo; el medio redondeo va a la cuenta 6598 por fn_asiento_cuenta_de_medio (20261003120000, actividad 3) y la anulación lo revierte. No se parchó.",
     fn_bal_anticipos:
       "El Balance (ADR-0433 act. 10, 20261017035000): suma lo recibido de cada adelanto (separacion_pagos) hasta el corte, con su IGV por pago; un adelanto no se redondea (ADR-0311 §7). No toca venta_pagos.",
-    fn_bal_causas_dinero: "Solo lee separacion_pagos.",
+    // Desde 20261224194000 (ADR-0777) el cuerpo de las causas del dinero vive en su `_de`; la de siempre es un envoltorio.
+    fn_bal_causas_dinero_de: "Solo lee separacion_pagos.",
     fn_calcular_esperado_caja: "Suma el monto de la fila de EFECTIVO: ya es lo físico (múltiplo de 0.10). No se toca.",
     fn_cobros_de_caja_base:
       "Los cobros de una caja al lado del papel del POS (ADR-0740, 20261212163000): deja fuera 'redondeo' y 'anticipo' por su medio, porque ninguno es plata cobrada en ese turno; el efectivo de la lista es lo físico, igual que fn_calcular_esperado_caja. De separacion_pagos lista los adelantos, que no se redondean.",

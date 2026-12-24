@@ -283,7 +283,7 @@ caso("sin restar lo ajeno en las líneas del Balance (fn_bal_stock_lineas), entr
 caso("sin revertir lo ajeno movido después del corte, un corte pasado se desfasa (Δ ≠ 0)", () => {
   const r = dentro(`${COMPRADAS}
     do $$ begin
-      execute replace(pg_get_functiondef('retail.fn_bal_stock_lineas(date, uuid[])'::regprocedure), 'and m.ubicacion_id in (select u.id', 'and false and m.ubicacion_id in (select u.id');
+      execute replace(pg_get_functiondef('retail.fn_bal_stock_lineas(date, uuid[])'::regprocedure), 'and m.ubicacion_id in (select d.id', 'and false and m.ubicacion_id in (select d.id');
     end $$;
     select ${MERC("retail.fn_hoy_lima() - 1")} as p_a \\gset
     ${COMPRADAS_CLAURE}
