@@ -2644,8 +2644,9 @@ export const PRUEBAS = [
   // siempre se puede; una talla ya retirada con prendas (datos viejos) no bloquea otros cambios. Con control.
   "pruebas:talla-con-prendas",
 
-  // La función con llave que GitHub llama cada mañana en producción (20260928210000): con la llave, anon recibe
-  // EXACTAMENTE la celda de deriva.sql; sin ella, 42501; nadie más crea llaves ni lee la tabla de la llave.
+  // La función con llave que GitHub llama cada mañana en producción (20260928210000 y 20261224200000): con la llave, anon
+  // recibe EXACTAMENTE la celda de deriva.sql; sin ella, 42501; nadie más crea llaves ni lee la tabla de la llave. Cambiar
+  // una política de archivos de Retail mueve su línea y ninguna otra; una de Dynamic, ninguna.
   "pruebas:huellas-catalogo",
 
   // Lo que el paso `supabase` hace con las migraciones de un PR (ADR-0251, act. 2026-10-12): aparta, aplica una por una

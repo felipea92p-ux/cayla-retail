@@ -10,7 +10,7 @@
  *     función desde el repo (le pasó a Análisis con el PR 397).
  * `verificar.mjs` responde «¿existe algo con ese nombre?»; con `create or replace` repetido no sabe CUÁL versión está
  * viva. Esto compara huellas del catálogo: cuerpo de cada función, permisos, políticas, disparadores, columnas,
- * candados, índices y vistas del schema `retail`.
+ * candados, índices y vistas del schema `retail`, y las políticas de archivos de Retail en `storage.objects`.
  *
  * CÓMO SE USA
  *   1. Huellas de main: una base con todas las migraciones de main (el CI, o el Postgres desechable) y
@@ -31,7 +31,8 @@
  *
  * QUÉ NO PUEDE DECIR. De lo «distinto» no sabe cuál de las dos versiones es la nueva: eso se mira con
  * `pg_get_functiondef` en producción y `git log -S` en el repo. Tampoco mira datos (filas sembradas por una migración):
- * solo el catálogo. Y no ve Dynamic (`public`) ni las políticas de `storage`, que en este proyecto son de Dynamic.
+ * solo el catálogo. De un bucket de Retail ve quién sube y quién lee (sus políticas), no si el bucket es público, que es una
+ * fila de `storage.buckets`. Y no ve nada de Dynamic: ni `public` ni sus políticas de archivos.
  */
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
