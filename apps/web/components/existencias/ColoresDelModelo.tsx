@@ -13,7 +13,7 @@ type Prenda = PrendaAgrupada<FilaExistencias>;
 /** El punto del color con un filtro puesto: los mismos tonos que en las tarjetas (`ExistenciasTarjetas`). */
 const TONO_PUNTO = { ambar: "bg-ambar", pizarra: "bg-pizarra", tinta: "bg-tinta" } as const;
 
-/** Los colores del modelo en puntos que se tocan: en el modal de la prenda y, en el celular, también en «Stock por talla». */
+/** Los colores del modelo en puntos que se tocan: en el modal de la prenda y, en el celular, en su ficha (`DetalleEnCelular`). */
 export function ColoresDelModelo({
   colores,
   clave,
