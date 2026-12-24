@@ -195,3 +195,10 @@ venta.
   nombre, ver «Se da de baja el 28-nov» y deshacerla. Claro, oscuro y 375 px.
 - Toda la suite de `apps/web` en verde con las guías y la huella de Configuración al día; Knip limpio.
 - **No verificado:** producción; el cron en Vercel; una aliada con historia dada de baja de punta a punta en la pantalla (sí en las pruebas de la base).
+
+## Actualización 2026-12-24 — la baja vencida no se aplicaba en producción
+
+El trabajo de las 3:50 llama a `fn_aplicar_bajas_de_aliadas()` con la llave de servicio, y la base se lo negaba: `20261121152000` le quitó el
+permiso a todos y no se lo dio a `service_role`. La prueba no lo vio porque llamaba a la función como `postgres`, su dueño. `20261224170000` se
+lo da solo a `service_role`, y `pnpm pruebas:empresas-aliadas` ahora la llama con ese rol y sin persona. Regla para la próxima: una función que
+llama un trabajo programado lleva su `grant execute … to service_role`, y su prueba la llama con ese rol.
