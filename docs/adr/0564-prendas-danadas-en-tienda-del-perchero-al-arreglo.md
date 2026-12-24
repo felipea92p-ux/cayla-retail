@@ -59,6 +59,7 @@ teléfono**:
 7. **Foto opcional** (`20261029034000` tabla y funciones; `20261029045000` bucket y políticas, aparte por ADR-0195): se sube DESPUÉS de reportar
    (con la dañada ya guardada; si falla, la prenda queda reportada y se avisa). Bucket privado `retail-danadas`, hasta 3 fotos de 10 MB, solo
    imágenes, enlaces firmados de 1 hora. La tabla tiene RLS encendido y ninguna política: solo se lee y se escribe por funciones.
+   **Desde el 2026-12-24 (ADR-0775)** subir el archivo pide el mismo permiso que registrarlo (`20261224192000`).
 8. **Cierre**: pruebas de Postgres (66), pruebas de reglas (unitarias), guías (`inventario`, `inicio`, `vender`), 4 escenarios de modo oscuro, y
    verificación en el navegador de punta a punta (reporte con foto, «Se arregló» al piso con costo, los dos botones, a 375 px).
 
