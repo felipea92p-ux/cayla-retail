@@ -2,7 +2,7 @@
   "guia": "vender",
   "ruta": "/vender",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 253,
+  "total": 247,
   "controles": {
     "components/AbrirCajaFormV2.tsx": [
       "input «0.00»",
@@ -180,6 +180,7 @@
       "button «vender.mas»",
       "Link «{a.texto}»",
       "button «vender.mas» #2",
+      "button «{guia}»",
       "Link «{a.icono === \"danada\" ? \"vender.danada\" : undefined}»",
       "Link «vender.danada»",
       "button «vender.apartados»",
@@ -270,24 +271,17 @@
     "components/punto-de-venta/MostradorCelular.tsx": [
       "button «{esperando}»",
       "button «vender.del-piso-chip»",
-      "button «vender.responsable»",
-      "button «Quitar el cupón»",
-      "button «vender.cliente»",
-      "button «Descuento»",
-      "button «vender.bolsas»",
-      "button «vender.mandar-a-caja»",
-      "button «vender.apartados»",
-      "button «En espera»",
-      "button «vender.codigo-cupon-boton»",
-      "button «Nota»",
-      "input «Lo recoge el sábado»",
       "button «vender.buscar-por-nombre»",
       "button «vender.ver-catalogo»",
       "button «vender.sin-registrar»",
+      "button «vender.responsable»",
+      "button «Quitar el cupón»",
+      "input «Lo recoge el sábado»",
       "button «vender.escanear»",
       "button «vender.cobrar»",
-      "Link «{vacio ? \"vender.apartados\" : undefined}»",
-      "Link «Caja»"
+      "button «{hayCliente ? undefined : \"vender.cliente\"}»",
+      "button «Descuento»",
+      "button «vender.apartados»"
     ],
     "components/punto-de-venta/OpcionesDePrendaModal.tsx": [
       "button «→() => setFijo(c.clave)»",

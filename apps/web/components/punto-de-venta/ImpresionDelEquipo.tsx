@@ -55,7 +55,7 @@ export function ImpresionDelEquipo({ loseta = false }: { /** La loseta de «Más
         type="button"
         data-guia={loseta ? undefined : "vender.impresion"} // en el celular la explica «Todo a un toque», el paso de «Más»
         onClick={() => setAbierto(true)}
-        className={loseta ? "mv-loseta mv-loseta-alta" : BOTON_ACCESO}
+        className={loseta ? "mv-loseta" : BOTON_ACCESO}
         aria-haspopup="dialog"
         aria-label={`Impresión de este equipo: ${TEXTO_DESTINO[destino]}${enCola ? `, ${textoEnCola(enCola)}` : ""}`}
       >

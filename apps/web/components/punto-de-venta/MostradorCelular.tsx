@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type ReactNode, type Ref, type RefObject } from "react";
-import { ArrowRight, Bookmark, CirclePause, LayoutGrid, Percent, Search, Send, ShoppingBag, ShoppingCart, Star, StickyNote, Tag, Ticket, UserRound, Wallet, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { ArrowRight, Bookmark, CirclePause, LayoutGrid, Percent, Search, Send, ShoppingBag, Star, StickyNote, Tag, Ticket, UserRound, X } from "lucide-react";
 import { useCantidadEscrita } from "@/components/alta-producto/useCantidadEscrita";
 import type { ItemCarrito } from "@/components/PuntoDeVenta";
 import { IconoQr } from "@/components/PuntoDeVentaCatalogo";
+import type { AccionDeVenta } from "@/components/punto-de-venta/AccesosVenta";
 import { BolsaCayla } from "@/components/punto-de-venta/BolsaCayla";
 import { LineaDelMostrador } from "@/components/punto-de-venta/LineaDelMostrador";
 import { Aviso } from "@/components/ui/Aviso";
@@ -18,8 +18,9 @@ import type { DetalleVariante } from "@/lib/ticket-linea-reglas";
 /* ====================================================================
    MostradorCelular · la pantalla principal del Punto de venta en el celular (ADR-0773, Felipe 2026-12-23)
 
-   Bajo 640 px, el ticket ES la pantalla: las prendas de esta venta a la vista, y un panel fijo abajo con las cuatro formas de agregar
-   una prenda, «Cobrar» y a dónde más se va. Antes el celular abría en el catálogo y el ticket vivía detrás de una barra.
+   Bajo 640 px, el ticket ES la pantalla. Arriba, fijo bajo la cabecera, cómo agregar una prenda sin etiqueta (la lupa, Catálogo, Sin
+   registrar); al medio, las prendas de esta venta; abajo, «Escanear QR», «Cobrar» y lo que más se le hace a una venta (Cliente, Descuento,
+   Apartar). Lo demás vive en «Más». Antes el celular abría en el catálogo y el ticket vivía detrás de una barra.
 
    Solo dibuja: el carrito, el cobro y cada acción siguen siendo de `PuntoDeVenta`, con las mismas funciones que usa la computadora.
    Cobro, descuento y tickets en espera se abren en la hoja del ticket de siempre. Estilos: app/estilos/vidrio/vender-celular.css.
@@ -88,8 +89,6 @@ export function MostradorCelular({
   avisos,
   cliente,
   mas,
-  verApartados,
-  verCaja,
   hacer,
 }: {
   bloqueado: boolean;
@@ -122,17 +121,32 @@ export function MostradorCelular({
   hoy: ReactNode;
   avisos: ReactNode;
   cliente: ReactNode;
-  mas: ReactNode;
-  verApartados: boolean;
-  verCaja: boolean;
+  /** «Más», con lo que se le puede hacer a esta venta además de lo que va en la barra. */
+  mas: (deLaVenta: readonly AccionDeVenta[]) => ReactNode;
   hacer: Acciones;
 }) {
   const escrita = useCantidadEscrita(CANTIDAD_DE_LINEA, frenoCantidades);
   const [notaAbierta, setNotaAbierta] = useState(false);
+  const notaRef = useRef<HTMLLabelElement>(null);
+  // Se abre desde «Más», al pie de la lista: que su campo quede a la vista y no detrás del panel fijo.
+  useEffect(() => {
+    if (!notaAbierta) return;
+    const cuadro = requestAnimationFrame(() => notaRef.current?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(cuadro);
+  }, [notaAbierta]);
   const vacio = carrito.length === 0;
   const conNota = !vacio && (notaAbierta || nota !== "");
   const descontado =
     (Math.round(carrito.reduce((acc, it) => acc + it.cantidad * it.descuentoUnitario, 0) * 100) + [...grupos.values()].reduce((acc, g) => acc + Math.round(g.ahorro * 100), 0)) / 100;
+
+  const deLaVenta: AccionDeVenta[] = [];
+  if (!vacio) {
+    if (hacer.bolsa) deLaVenta.push({ texto: "Bolsa", icono: ShoppingBag, alTocar: hacer.bolsa, guia: "vender.bolsas" });
+    if (hacer.mandarACaja) deLaVenta.push({ texto: "Mandar a la caja", icono: Send, alTocar: hacer.mandarACaja, guia: "vender.mandar-a-caja", ocupado: mandando });
+    deLaVenta.push({ texto: "En espera", icono: CirclePause, alTocar: hacer.enEspera });
+    if (!vale) deLaVenta.push({ texto: "Cupón", icono: Ticket, alTocar: hacer.cupon, guia: "vender.codigo-cupon-boton" });
+    if (!conNota) deLaVenta.push({ texto: "Nota", icono: StickyNote, alTocar: () => setNotaAbierta(true) });
+  }
 
   const pendientes = (esperando > 0 || delPiso > 0) && (
     <div className="flex flex-wrap gap-2 pt-3">
@@ -155,6 +169,21 @@ export function MostradorCelular({
     <div className="mv" inert={bloqueado}>
       <h1 className="mv-titulo">Nueva venta</h1>
       <div data-guia="vender.hoy">{hoy}</div>
+      <div className="mv-agregar">
+        <button type="button" onClick={hacer.buscar} data-guia="vender.buscar-por-nombre" aria-label="Buscar una prenda" className="mv-lupa">
+          <Search className={ICONO_ACCION} aria-hidden /> {/* unificar-fijo: abre la hoja de buscar, no es la lupa de un campo (ADR-0773) */}
+        </button>
+        <div className="mv-tira">
+          <button type="button" onClick={hacer.catalogo} data-guia="vender.ver-catalogo" aria-haspopup="dialog" aria-expanded={catalogoAbierto}>
+            <LayoutGrid className={ICONO_ACCION} aria-hidden />
+            Catálogo
+          </button>
+          <button type="button" onClick={hacer.sinRegistrar} data-guia="vender.sin-registrar">
+            <Tag className={ICONO_ACCION} aria-hidden />
+            Sin registrar
+          </button>
+        </div>
+      </div>
       {avisos}
       {pendientes}
       {aviso && (
@@ -208,7 +237,7 @@ export function MostradorCelular({
                 />
               ))}
             </div>
-            {/* Con pocas prendas, el total y sus acciones bajan hasta el panel: lo que sobra queda debajo de la lista, no en medio. */}
+            {/* Con pocas prendas, el total baja hasta el panel: lo que sobra queda debajo de la lista, no en medio. */}
             <div className="mv-pie pt-3" data-guia="vender.ticket-pie">
               {descontado > 0 && (
                 <p className="flex justify-between gap-3 pb-1.5 text-detalle">
@@ -242,54 +271,8 @@ export function MostradorCelular({
                 <strong className="text-xl font-bold tabular-nums">{soles(total)}</strong>
               </p>
             </div>
-            <div className="mv-acciones">
-              {!hayCliente && (
-                <button type="button" onClick={hacer.cliente} data-guia="vender.cliente" className="mv-accion">
-                  <UserRound className={ICONO_ACCION} aria-hidden />
-                  Cliente
-                </button>
-              )}
-              <button type="button" onClick={() => hacer.descuento(null)} className="mv-accion">
-                <Percent className={ICONO_ACCION} aria-hidden />
-                Descuento
-              </button>
-              {hacer.bolsa && (
-                <button type="button" onClick={hacer.bolsa} data-guia="vender.bolsas" className="mv-accion">
-                  <ShoppingBag className={ICONO_ACCION} aria-hidden />
-                  Bolsa
-                </button>
-              )}
-              {hacer.mandarACaja && (
-                <button type="button" onClick={hacer.mandarACaja} disabled={mandando} aria-label="Mandar a la caja" aria-busy={mandando || undefined} data-guia="vender.mandar-a-caja" className="mv-accion">
-                  <Send className={ICONO_ACCION} aria-hidden />
-                  {mandando ? "Mandando…" : "A la caja"}
-                </button>
-              )}
-              {hacer.apartar && (
-                <button type="button" onClick={hacer.apartar} data-guia="vender.apartados" className="mv-accion">
-                  <Bookmark className={ICONO_ACCION} aria-hidden />
-                  Apartar
-                </button>
-              )}
-              <button type="button" onClick={hacer.enEspera} className="mv-accion">
-                <CirclePause className={ICONO_ACCION} aria-hidden />
-                En espera
-              </button>
-              {!vale && (
-                <button type="button" onClick={hacer.cupon} data-guia="vender.codigo-cupon-boton" className="mv-accion">
-                  <Ticket className={ICONO_ACCION} aria-hidden />
-                  Cupón
-                </button>
-              )}
-              {!conNota && (
-                <button type="button" onClick={() => setNotaAbierta(true)} className="mv-accion">
-                  <StickyNote className={ICONO_ACCION} aria-hidden />
-                  Nota
-                </button>
-              )}
-            </div>
             {conNota && (
-              <label className="mv-nota block pb-4">
+              <label ref={notaRef} className="mv-nota block pb-4 pt-3">
                 <span className="text-detalle text-secundario">Nota para esta venta (opcional)</span>
                 <input
                   type="text"
@@ -308,26 +291,12 @@ export function MostradorCelular({
       </section>
 
       <div className="mv-panel">
-        <div className="grid grid-cols-3 gap-2.5">
-          <button type="button" onClick={hacer.buscar} data-guia="vender.buscar-por-nombre" className="mv-loseta">
-            <Search aria-hidden /> {/* unificar-fijo: la loseta del mostrador lleva su dibujo arriba y abre una hoja, no es la lupa de un campo (ADR-0773) */}
-            Buscar
-          </button>
-          <button type="button" onClick={hacer.catalogo} data-guia="vender.ver-catalogo" aria-haspopup="dialog" aria-expanded={catalogoAbierto} className="mv-loseta">
-            <LayoutGrid aria-hidden />
-            Catálogo
-          </button>
-          <button type="button" onClick={hacer.sinRegistrar} data-guia="vender.sin-registrar" className="mv-loseta">
-            <Tag aria-hidden />
-            Sin registrar
-          </button>
-        </div>
         {(escrita.problema || (!vacio && motivo)) && (
-          <Aviso tono={escrita.problema ? "error" : "atencion"} chico className="mv-motivo mt-2.5">
+          <Aviso tono={escrita.problema ? "error" : "atencion"} chico className="mv-motivo mb-2.5">
             {escrita.problema ?? motivo}
           </Aviso>
         )}
-        <button type="button" onClick={hacer.escanear} data-guia="vender.escanear" className="mv-grande mt-2.5">
+        <button type="button" onClick={hacer.escanear} data-guia="vender.escanear" className="mv-grande" data-peso="marca">
           <IconoQr className="h-5 w-5" />
           Escanear QR
         </button>
@@ -336,25 +305,23 @@ export function MostradorCelular({
           <span className="tabular-nums">{soles(total)}</span>
           {!vacio && motivo === null && <ArrowRight className="h-5 w-5" aria-hidden />}
         </button>
-        <nav aria-label="La tienda" className="mv-barra">
-          <span aria-current="page" className="mv-destino">
-            <ShoppingCart className="h-5 w-5" aria-hidden />
-            Venta
-          </span>
-          {verApartados && (
-            <Link href="/vender/apartados" className="mv-destino" data-guia={vacio ? "vender.apartados" : undefined}>
-              <Bookmark className="h-5 w-5" aria-hidden />
-              Apartados
-            </Link>
+        <div role="group" aria-label="Esta venta" className="mv-barra">
+          <button type="button" onClick={hacer.cliente} disabled={vacio} aria-label={hayCliente ? "Cambiar el cliente" : undefined} data-guia={hayCliente ? undefined : "vender.cliente"} className="mv-destino">
+            <UserRound className={ICONO_ACCION} aria-hidden />
+            Cliente
+          </button>
+          <button type="button" onClick={() => hacer.descuento(null)} disabled={vacio} className="mv-destino">
+            <Percent className={ICONO_ACCION} aria-hidden />
+            Descuento
+          </button>
+          {hacer.apartar && (
+            <button type="button" onClick={hacer.apartar} disabled={vacio} data-guia="vender.apartados" className="mv-destino">
+              <Bookmark className={ICONO_ACCION} aria-hidden />
+              Apartar
+            </button>
           )}
-          {verCaja && (
-            <Link href="/caja" className="mv-destino">
-              <Wallet className="h-5 w-5" aria-hidden />
-              Caja
-            </Link>
-          )}
-          {mas}
-        </nav>
+          {mas(deLaVenta)}
+        </div>
       </div>
     </div>
   );

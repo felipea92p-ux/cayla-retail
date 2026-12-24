@@ -1,30 +1,18 @@
 /* =====================================================================
    EL PUNTO DE VENTA EN EL CELULAR (ADR-0773, Felipe 2026-12-23; docs/maquetas/vender-celular-2026-12/segun-tu-imagen/).
 
-   Excepción escrita: SOLO Vender y SOLO bajo 640 px va en blanco y con el rojo de la imagen de Felipe, sin el vidrio ni la Aurora. En la
-   computadora y la tablet nada de esto se aplica. Los colores viven en estas variables y en ningún otro lugar; de noche son los tokens del
-   tema. Medidas y porqués: docs/milimetro/mostrador-celular.md.
-   `:has(.mv)`: la cabecera y el fondo son del marco (AppShell) y cambian solo mientras el mostrador está en la pantalla.
+   SOLO Vender y SOLO bajo 640 px. Usa el fondo y el rojo del ERP (Felipe 2026-12-23: primero lo probó en blanco y con el rojo de su
+   imagen). Lo propio de esta pantalla son dos botones rojos distintos entre sí: «Escanear QR» va en borde y «Cobrar», lleno. Todo sale
+   de los tokens. Medidas y porqués: docs/milimetro/mostrador-celular.md.
+   `:has(.mv)`: la cabecera es del marco (AppShell) y cambia solo mientras el mostrador está en la pantalla.
    ===================================================================== */
 :root {
-  --mv-fondo: #fff; /* tema-fijo: el blanco del mostrador del celular, excepción de ADR-0773; de noche usa el token */
-  --mv-linea: #e6e6e6; /* tema-fijo: la línea gris del mostrador del celular, excepción de ADR-0773; de noche usa el token */
-  --mv-borde: #dcdcdc; /* tema-fijo: el borde de lo que se toca en el mostrador del celular (ADR-0773); de noche usa el token */
-  --mv-foto: #efefef; /* tema-fijo: el gris detrás de la foto en el mostrador del celular (ADR-0773); de noche usa el token */
-  --mv-apagado: #e9e9e9; /* tema-fijo: el botón apagado del mostrador del celular (ADR-0773); de noche usa el token */
-  --mv-apagado-letra: #6b6b6b; /* tema-fijo: la letra del botón apagado, 4,5 a 1 sobre su gris (ADR-0773); de noche usa el token */
-  --mv-boton: #e10f1f; /* tema-fijo: el rojo de la imagen que eligió Felipe para los botones de esta pantalla (ADR-0773) */
-  --mv-sobre-boton: #fff; /* tema-fijo: la letra sobre ese rojo, 4,9 a 1, igual de día y de noche (ADR-0773) */
-  --mv-marca: var(--mv-boton);
-}
-:root[data-tema="oscuro"] {
   --mv-fondo: var(--color-crema);
+  --mv-panel: var(--color-papel);
   --mv-linea: var(--color-sand);
-  --mv-borde: var(--color-borde-control);
-  --mv-foto: var(--color-papel);
-  --mv-apagado: var(--color-papel);
-  --mv-apagado-letra: var(--color-tenue);
-  --mv-marca: var(--color-rojo-profundo);
+  --mv-borde: color-mix(in srgb, var(--color-borde-control) 50%, transparent);
+  --mv-boton: #b8412d; /* tema-fijo: el rojo de la marca, igual de día y de noche: con letra crema da 4,8 a 1; el rojo claro de la noche no llega */
+  --mv-marca: var(--color-rojo);
 }
 
 /* El logo entero de la cabecera: solo lo enciende el mostrador. */
@@ -32,8 +20,6 @@
 
 @media (max-width: 639.98px) {
   /* ---------- El marco, mientras se vende ---------- */
-  body:has(.mv) { background: var(--mv-fondo); }
-  body:has(.mv) .marco-lienzo { display: none; }
   body:has(.mv) .marco-cabecera-fila { padding-inline: 8px 12px; }
   body:has(.mv) .marco-cabecera-fila::before {
     background: var(--mv-fondo);
@@ -43,7 +29,7 @@
     box-shadow: none;
   }
   body:has(.mv) .marco-cabecera-fila::after { display: none; }
-  /* La sombra del menú cerrado se asoma por el borde: sobre el beige casi no se ve, sobre el blanco parecía una mancha. */
+  /* La sombra del menú cerrado se asoma por el borde izquierdo y ensuciaba el panel de abajo. */
   body:has(.mv) .cajon-lateral:not([data-cajon="abierto"]),
   body:has(.mv) .cajon-lateral:not([data-cajon="abierto"])::before { box-shadow: none; }
   body:has(.mv) .marco-colibri { display: flex; margin-left: 4px; }
@@ -70,7 +56,7 @@
 
   /* ---------- El contenido ---------- */
   .mv {
-    --mv-alto-panel: 286px;
+    --mv-alto-panel: 212px;
     display: flex;
     flex-direction: column;
     min-height: calc(100dvh - var(--mv-arriba));
@@ -93,7 +79,7 @@
   .mv-bolsa .mv-bolsa-logo { position: absolute; left: 14%; top: 53%; height: 18%; width: 62%; }
 
   .mv .mv-fila { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--mv-linea); }
-  .mv-foto { position: relative; flex: none; width: 88px; height: 88px; overflow: hidden; border-radius: var(--radius-campo); background: var(--mv-foto); }
+  .mv-foto { position: relative; flex: none; width: 88px; height: 88px; overflow: hidden; border-radius: var(--radius-campo); background: var(--color-hueso); } /* beige-fijo: el hueco detrás de la foto mientras carga */
   .mv .caja-campo.paso-cantidad { height: 36px; padding: 0; border-color: var(--mv-borde); border-radius: var(--radius-md); background: transparent; box-shadow: none; }
   .mv .caja-campo.paso-cantidad[data-tono="error"] { border-color: var(--color-rojo); }
   .mv .paso-cantidad-b { position: relative; width: 44px; height: 100%; aspect-ratio: auto; border-radius: var(--radius-md); color: var(--color-tinta); }
@@ -101,10 +87,39 @@
   .mv .paso-cantidad .paso-cantidad-n { width: 34px; font-weight: 500; }
 
   /* El teclado del teléfono sube el campo a la vista: que no quede detrás del panel fijo. */
-  .mv-nota input { scroll-margin-bottom: calc(var(--mv-alto-panel) + 16px); }
+  .mv-nota, .mv-nota input { scroll-margin-bottom: calc(var(--mv-alto-panel) + 16px); }
 
-  /* Todas a la vista, cuatro por fila: en una fila que se desliza, las últimas se perdían (Felipe 2026-12-23). */
-  .mv-acciones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-block: 12px 4px; }
+  /* Cómo agregar una prenda sin etiqueta: fijo bajo la cabecera, para que no se pierda al bajar por una venta larga. Lleva el fondo de la
+     cabecera porque las prendas le pasan por detrás. La lupa va sola y chica; las otras dos comparten una tira. */
+  .mv-agregar {
+    position: sticky;
+    top: var(--alto-cabecera);
+    z-index: 10;
+    display: flex;
+    gap: 8px;
+    margin-inline: -16px;
+    padding: 10px 16px 4px;
+    background: var(--mv-fondo);
+  }
+  .mv-agregar::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 8px;
+    background: linear-gradient(var(--mv-fondo), transparent);
+    pointer-events: none;
+  }
+  .mv-lupa, .mv-tira {
+    height: 48px;
+    border: 1px solid var(--color-borde-control);
+    border-radius: var(--radius-campo);
+    background: var(--vidrio-claro-fondo);
+  }
+  .mv-lupa { display: grid; flex: none; width: 48px; place-items: center; }
+  .mv-tira { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: auto; overflow: hidden; }
+  .mv-tira > button { border-radius: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 8px; font-size: var(--text-detalle); white-space: nowrap; }
+  .mv-tira > button + button { border-left: 1px solid var(--mv-borde); }
+  .mv .mv-tira > button:focus-visible { outline-offset: -3px; }
 }
 
 /* Lo que también se dibuja fuera del mostrador (en la hoja «Más» y sobre la cámara): sin depender del ancho. */
@@ -125,36 +140,22 @@
 .mv-chip::after { content: ""; position: absolute; inset: -5px 0; }
 .mv-chip:disabled { opacity: 0.5; }
 
-.mv-accion {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 52px;
-  border: 1px solid var(--mv-borde);
-  border-radius: var(--radius-campo);
-  background: var(--mv-fondo);
-  color: var(--color-tinta);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-}
-.mv-accion:disabled { opacity: 0.5; }
-
 .mv-loseta {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 64px;
-  border: 1px solid var(--mv-linea);
+  gap: 5px;
+  min-height: 68px;
+  padding: 6px;
+  border: 1px solid var(--mv-borde);
   border-radius: var(--radius-campo);
-  background: var(--mv-fondo);
+  background: var(--vidrio-claro-fondo);
   font-size: var(--text-detalle);
+  line-height: 1.2;
   text-align: center;
 }
-.mv-loseta-alta { height: 76px; gap: 8px; }
+.mv-loseta:disabled { opacity: 0.5; }
 .mv-loseta > svg { width: 20px; height: 20px; flex: none; }
 
 .mv-grande {
@@ -166,15 +167,17 @@
   gap: 10px;
   border-radius: var(--radius-campo);
   background: var(--mv-boton);
-  color: var(--mv-sobre-boton);
+  color: var(--color-crema-fija);
   font-size: var(--text-sm);
   font-weight: 600;
 }
-.mv-grande[data-peso="borde"] { border: 1px solid var(--mv-borde); background: var(--mv-fondo); color: var(--color-tinta); font-weight: 500; }
-.mv-grande:disabled { background: var(--mv-apagado); color: var(--mv-apagado-letra); }
-:is(.mv-chip, .mv-accion, .mv-loseta, .mv-grande, .mv-destino) { transition: transform 120ms var(--ease-cayla), background-color 200ms var(--ease-cayla); }
-:is(.mv-chip, .mv-accion, .mv-loseta, .mv-grande, .mv-destino):active:not(:disabled) { transform: scale(0.98); }
-:is(.mv-chip, .mv-accion, .mv-loseta, .mv-grande, .mv-destino, .mv button):focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
+.mv-grande[data-peso="borde"] { border: 1px solid var(--color-borde-control); background: var(--vidrio-claro-fondo); color: var(--color-tinta); font-weight: 500; }
+/* «Escanear QR»: rojo en el borde y en la letra, para que no se confunda con «Cobrar», que va lleno. */
+.mv-grande[data-peso="marca"] { border: 1.5px solid var(--mv-marca); background: var(--vidrio-claro-fondo); color: var(--mv-marca); }
+.mv-grande:disabled { background: var(--mv-linea); color: var(--color-tenue); } /* beige-fijo: el botón apagado, que no se confunda con uno que se toca */
+:is(.mv-chip, .mv-lupa, .mv-loseta, .mv-grande, .mv-destino) { transition: transform 120ms var(--ease-cayla), background-color 200ms var(--ease-cayla); }
+:is(.mv-chip, .mv-lupa, .mv-loseta, .mv-grande, .mv-destino):active:not(:disabled) { transform: scale(0.98); }
+:is(.mv-chip, .mv-lupa, .mv-loseta, .mv-grande, .mv-destino, .mv button):focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
 
 /* ---------- El panel de abajo ---------- */
 .mv-panel {
@@ -184,7 +187,7 @@
   z-index: 20;
   padding: 14px 16px 0;
   border-radius: 26px 26px 0 0; /* esquina-fija: en el celular lo que flota va a 26 px (contrato de familia, movil_px de la hoja) */
-  background: var(--mv-fondo);
+  background: var(--mv-panel);
   box-shadow: 0 -10px 30px -14px color-mix(in srgb, var(--color-sombra) 22%, transparent);
 }
 :root[data-tema="oscuro"] .mv-panel { border-top: 1px solid var(--mv-linea); }
@@ -206,15 +209,13 @@
   color: var(--color-secundario);
   font-size: var(--text-xs);
 }
-.mv-destino[aria-current] { color: var(--mv-marca); font-weight: 600; }
+.mv-destino:disabled { opacity: 0.45; }
 
 /* Un teléfono bajo (iPhone SE, 667 px): el panel cede alto para que las prendas sigan a la vista. */
 @media (max-width: 639.98px) and (max-height: 720px) {
-  .mv { --mv-alto-panel: 238px; }
+  .mv { --mv-alto-panel: 190px; }
   .mv-bolsa { height: 116px; }
   .mv-panel { padding-top: 10px; }
-  .mv-panel .mv-loseta { flex-direction: row; gap: 5px; height: 46px; font-size: var(--text-xs); }
-  .mv-panel .mv-loseta > svg { width: 16px; height: 16px; }
   .mv-panel .mv-grande { height: 48px; }
   .mv-barra { margin-top: 8px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
@@ -222,6 +223,7 @@
 @media (max-height: 500px) {
   .mv, .mv:has(.mv-motivo) { min-height: 0; padding-bottom: 0; }
   .mv-panel { position: static; margin-inline: -16px; }
+  .mv-agregar { position: static; }
 }
 
 /* ---------- La bolsa: un objeto de papel, sus colores no cambian con el tema ---------- */
@@ -234,20 +236,20 @@
 .mv-bolsa-asa { fill: none; stroke: var(--mv-boton); stroke-width: 4.5; stroke-linecap: round; }
 .mv-bolsa-asa[data-atras] { stroke: color-mix(in srgb, var(--mv-boton) 74%, var(--color-sombra)); stroke-width: 4; }
 
-/* ---------- Las hojas que abre el mostrador: blancas, con el título en la misma letra ---------- */
+/* ---------- Las hojas que abre el mostrador: enteras, con el título en la misma letra ---------- */
 @media (max-width: 639.98px) {
-  /* Toda hoja sobre el mostrador es blanca y entera: con el vidrio, el rojo del panel de abajo se transparentaba como una mancha rosada. */
-  body:has(.mv) .hoja-serena, .hoja-serena:has(.mv-hoja) { background: var(--mv-fondo); --fondo-hoja: var(--mv-fondo); }
+  /* Toda hoja sobre el mostrador es entera: con el vidrio, el rojo del panel de abajo se transparentaba como una mancha rosada. */
+  body:has(.mv) .hoja-serena, .hoja-serena:has(.mv-hoja) { background: var(--mv-panel); --fondo-hoja: var(--mv-panel); }
   .hoja-serena:has(.mv-hoja) > h2.font-display { font-family: var(--font-sans); font-size: var(--text-xl); font-weight: 600; margin-bottom: 24px; }
   .hoja-serena:has(.mv-hoja) .pie-hoja-fijo { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 .mv-hoja-catalogo { min-height: 64dvh; }
 
-/* La bandeja de la cámara (EscanerCamara con `mostrador`): la misma hoja blanca. */
+/* La bandeja de la cámara (EscanerCamara con `mostrador`): la misma hoja. */
 .mv-bandeja {
   padding-inline: 16px;
   border-radius: 26px 26px 0 0; /* esquina-fija: en el celular lo que flota va a 26 px (contrato de familia, movil_px de la hoja) */
-  background: var(--mv-fondo);
+  background: var(--mv-panel);
   color: var(--color-tinta);
 }
 :root[data-tema="oscuro"] .mv-bandeja { border-top: 1px solid var(--mv-linea); }

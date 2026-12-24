@@ -3069,9 +3069,10 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
             }
             avisos={despierta ? avisosDeArriba : null}
             cliente={despierta ? clienteNodo({ abierta: hojaClienteCelular, onAbierta: setHojaClienteCelular }) : null}
-            mas={
+            mas={(deLaVenta) => (
               <MasDelMostrador
                 accesos={accesos}
+                deLaVenta={deLaVenta}
                 pendientes={boletasEnCola}
                 impresion={<ImpresionDelEquipo loseta />}
                 pie={
@@ -3092,9 +3093,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
                     : undefined
                 }
               />
-            }
-            verApartados={veEnTienda("apartados")}
-            verCaja={veEnTienda("caja")}
+            )}
             hacer={{
               quitar: quitarConDeshacer,
               cantidad: cambiarCantidad,

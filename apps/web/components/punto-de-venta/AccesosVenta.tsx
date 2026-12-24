@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Globito } from "@/components/ui/Globito";
 import Link from "next/link";
 import { ArrowUpDown, Bandage, Bookmark, Ellipsis, FileText, History, LayoutGrid, Undo2, Wallet, type LucideIcon } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { TituloGrupo } from "@/components/ui/TituloSeccion";
 import { accesosDeMas, accesosDeMasEnCelular, type AccesoVenta, type IconoAcceso } from "@/lib/vender-accesos";
 
 const ICONO: Record<IconoAcceso, LucideIcon> = {
@@ -69,10 +70,28 @@ export function MasDeLaTienda({ accesos, arriba, pie }: { accesos: readonly Acce
   );
 }
 
-/** El botón «Más» de la barra de abajo del celular y su hoja (ADR-0773): los mismos accesos, en losetas de dos columnas, con «Separé una
- *  dañada» y la impresión adentro. `pendientes`: boletas de este equipo que la caja todavía no imprime; se avisan sin abrir la hoja. */
-export function MasDelMostrador({ accesos, impresion, pendientes, pie }: { accesos: readonly AccesoVenta[]; impresion: ReactNode; pendientes: number; pie?: (cerrar: () => void) => ReactNode }) {
+/** Algo que se le hace a la venta en curso desde «Más». */
+export type AccionDeVenta = { texto: string; icono: LucideIcon; alTocar: () => void; guia?: string; ocupado?: boolean };
+
+/** El botón «Más» de la barra de abajo del celular y su hoja (ADR-0773): primero lo que se le hace a esta venta y después las otras pantallas
+ *  de la tienda, con «Separé una dañada» y la impresión adentro. `pendientes`: boletas de este equipo que la caja todavía no imprime; se
+ *  avisan sin abrir la hoja. */
+export function MasDelMostrador({
+  accesos,
+  deLaVenta,
+  impresion,
+  pendientes,
+  pie,
+}: {
+  accesos: readonly AccesoVenta[];
+  deLaVenta: readonly AccionDeVenta[];
+  impresion: ReactNode;
+  pendientes: number;
+  pie?: (cerrar: () => void) => ReactNode;
+}) {
   const [abierto, setAbierto] = useState(false);
+  // La acción corre cuando la hoja ya se fue: varias abren otra hoja, y «Nota» le pone el cursor a su campo.
+  const alCerrarse = useRef<(() => void) | null>(null);
   return (
     <>
       <button type="button" data-guia="vender.mas" onClick={() => setAbierto(true)} className="mv-destino" aria-haspopup="dialog">
@@ -83,14 +102,48 @@ export function MasDelMostrador({ accesos, impresion, pendientes, pie }: { acces
         Más
       </button>
       {abierto && (
-        <Modal conCerrar titulo="Más de la tienda" variante="hoja" onClose={() => setAbierto(false)}>
+        <Modal
+          conCerrar
+          titulo="Más"
+          variante="hoja"
+          onClose={() => {
+            setAbierto(false);
+            const accion = alCerrarse.current;
+            alCerrarse.current = null;
+            accion?.();
+          }}
+        >
           {(cerrar) => (
             <div data-guia="vender.mas-panel" className="mv-hoja">
-              <div className="grid grid-cols-2 gap-2.5">
+              {deLaVenta.length > 0 && (
+                <section data-guia="vender.mas-venta" className="mb-5">
+                  <TituloGrupo>Esta venta</TituloGrupo>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
+                    {deLaVenta.map(({ texto, icono: Icono, alTocar, guia, ocupado }) => (
+                      <button
+                        key={texto}
+                        type="button"
+                        data-guia={guia}
+                        disabled={ocupado}
+                        onClick={() => {
+                          alCerrarse.current = alTocar;
+                          cerrar();
+                        }}
+                        className="mv-loseta"
+                      >
+                        <Icono className="h-5 w-5" aria-hidden />
+                        {texto}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+              <TituloGrupo>La tienda</TituloGrupo>
+              <div className="mt-2.5 grid grid-cols-3 gap-2">
                 {accesosDeMasEnCelular(accesos).map((a) => {
                   const Icono = ICONO[a.icono];
                   return (
-                    <Link key={a.href} href={a.href} onClick={cerrar} data-guia={a.icono === "danada" ? "vender.danada" : undefined} className="mv-loseta mv-loseta-alta">
+                    <Link key={a.href} href={a.href} onClick={cerrar} data-guia={a.icono === "danada" ? "vender.danada" : undefined} className="mv-loseta">
                       <Icono className="h-5 w-5" aria-hidden />
                       {a.texto}
                     </Link>

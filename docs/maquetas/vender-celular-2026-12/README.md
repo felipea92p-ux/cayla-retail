@@ -31,3 +31,8 @@ no con el del logo: Felipe lo eligió el 2026-12-23 mirando `3-que-rojo.png`.
 - **Bajo el total** van Cliente, Descuento, Bolsa, Apartar, En espera y Cupón, que la imagen no muestra y hoy existen.
 - **Sería nuevo:** el ojo que oculta la venta de hoy, cobrar desde el escáner y la barra fija de abajo.
 - **Construida el 2026-12-23** (ADR-0773): fondo blanco y rojo grande cambian las reglas de color de Vender (van por ADR); la flecha de la sede solo para quien puede cambiarla.
+
+## Con los colores del ERP (2026-12-23): lo que quedó
+
+`con-los-colores-del-erp/`: las rondas que Felipe pidió al ver la pantalla construida. `propuesta.png` (el fondo y el rojo del ERP, la barra nueva; eligió la B),
+`propuesta-2.png` y `propuesta-3.png` (dónde van Buscar, Catálogo y Sin registrar; eligió la 4) y **`propuesta-4.png`, la aprobada**: la lupa sola y separada.

@@ -339,7 +339,16 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       ...CAJA_ABIERTA,
       preparar: [{ tipo: "clic", ancla: "vender.mas" }],
       titulo: "Todo a un toque",
-      texto: "Las otras pantallas de la tienda y, al pie, «Cerrar caja» para quien puede cerrarla al final del día. En la computadora, arriba, cómo va el día. En el celular, aquí están también «Separé una dañada» y la impresión de la boleta.",
+      texto: "Las otras pantallas de la tienda y, al pie, «Cerrar caja» para quien puede cerrarla al final del día. En la computadora, arriba, cómo va el día. En el celular, aquí están también Apartados, «Separé una dañada» y la impresión de la boleta.",
+    },
+    {
+      id: "mas-venta",
+      ancla: "vender.mas-venta",
+      opcional: true,
+      solo: "celular",
+      ...CAJA_ABIERTA,
+      titulo: "Lo demás de esta venta",
+      texto: "«Bolsa» suma una bolsa. «Mandar a la caja» envía lo que armaste en el piso para que lo cobren allá sin volver a escanear. «En espera» lo guarda y atiendes a otro. «Cupón» canjea uno del Club y «Nota» deja un apunte en la venta.",
     },
     {
       id: "impresion",
