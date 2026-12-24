@@ -99,6 +99,7 @@ export function ClientaDelTicket({
   totalDelTicket,
   hayArticulos,
   onUsarPuntos,
+  mando,
 }: {
   clienta: ClientaDelTicket | null;
   onElegir: (c: ClientaDelTicket) => void;
@@ -118,8 +119,12 @@ export function ClientaDelTicket({
   hayArticulos: boolean;
   /** Abre la hoja «Usar puntos». */
   onUsarPuntos: () => void;
+  /** El mostrador del celular (ADR-0773): la hoja la abre su chip «Cliente», así que sin cliente aquí no se dibuja ningún botón. */
+  mando?: { abierta: boolean; onAbierta: (abierta: boolean) => void };
 }) {
-  const [abierto, setAbierto] = useState(false);
+  const [abiertoAqui, setAbiertoAqui] = useState(false);
+  const abierto = mando ? mando.abierta : abiertoAqui;
+  const setAbierto = mando ? mando.onAbierta : setAbiertoAqui;
   const enLinea = useEnLinea();
   const fila = filaDeClienta(clienta, puedeBuscar);
   const lectura = clubDeLaClienta.lectura;
@@ -166,7 +171,7 @@ export function ClientaDelTicket({
 
   return (
     // En la fila de «Agregar bolsa» (`PuntoDeVenta`): toma el ancho que la bolsa deja. `@container`: «opcional» sale solo si cabe.
-    <div data-guia="vender.cliente" className="@container min-w-0 flex-1">
+    <div data-guia={mando && !clienta ? undefined : "vender.cliente"} className="@container min-w-0 flex-1">
       {clienta && linea ? (
         // Una sola caja: nombre, documento y estado arriba; lo del club, dentro de la misma caja (spike, `tarjeta-club`).
         <div className="overflow-hidden rounded-xl border border-sand bg-crema">
@@ -256,7 +261,7 @@ export function ClientaDelTicket({
             />
           )}
         </div>
-      ) : (
+      ) : mando ? null : (
         <button
           type="button"
           onClick={() => setAbierto(true)}

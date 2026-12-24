@@ -1111,7 +1111,7 @@ export function FlujoTalla({
           <i aria-hidden className="h-4 w-4 shrink-0 rounded-full shadow-[0_0_0_1px_var(--color-sand)]" style={{ background: fondoContexto }} />
           <span className="min-w-0 truncate">
             <b className="font-semibold">{NOMBRE_FLUJO[tipo]}</b>
-            <span className="text-taupe">
+            <span className={`text-taupe ${tipo === "colgarVarias" || tipo === "subirVarias" ? "max-sm:hidden" : ""}`}>
               {" · "}
               {tipo === "colgarVarias" || tipo === "subirVarias" ? `${colores.length} ${colores.length === 1 ? "color" : "colores"} · todas las tallas` : `${prenda.color ?? "Sin color"} · talla ${fila.talla ?? "Única"}`}
             </span>
