@@ -23,12 +23,13 @@ git clone https://github.com/felipea92p-ux/cayla-retail.git
    **Este paso es nuevo y es una sola vez** — el archivo destino queda fuera de git a
    propósito (nunca debe poder colarse en un copy/paste al SQL Editor de producción),
    así que cada quien lo genera localmente desde la plantilla, igual que `.env.local`.
-4. `npx supabase start` — Postgres 17 + Auth + API + Studio en los puertos fijos de
+4. `npx -y supabase@2.118.0 start` (la versión del CI; la última, 3.x, rechaza
+   `supabase/config.toml` y no levanta) — Postgres 17 + Auth + API + Studio en los puertos fijos de
    [supabase/config.toml](supabase/config.toml) (54421 API / 54422 DB / 54423 Studio —
    nadie los elige a mano). Aplica todas las migraciones de `supabase/migrations/`
    (con el stub del paso 3 ya adentro) y corre `supabase/seed.sql`.
 5. `cp apps/web/.env.example apps/web/.env.local` y pegar ahí lo que imprime
-   `npx supabase status`.
+   `npx -y supabase@2.118.0 status` (`API_URL` y `PUBLISHABLE_KEY`).
 6. `pnpm dev` → entra en `http://localhost:3000` con `felipe@cayla.local` / `cayla-local`
    (líder) o `micaela@cayla.local` / `cayla-local` (integrante, para probar que RLS
    realmente acota por ubicación).
@@ -37,7 +38,7 @@ git clone https://github.com/felipea92p-ux/cayla-retail.git
    o, por accidente, con el de `cayla-dynamic` (si también lo tenés clonado en la misma
    máquina — ver la tabla de puertos en [README.md](README.md)).
 
-Para volver la base a cero en cualquier momento: `npx supabase db reset`. Es una
+Para volver la base a cero en cualquier momento: `npx -y supabase@2.118.0 db reset`. Es una
 operación normal y esperada, no un último recurso — el estado local nunca es la fuente
 de verdad de nada, `supabase/migrations/` + `seed.sql` sí.
 
