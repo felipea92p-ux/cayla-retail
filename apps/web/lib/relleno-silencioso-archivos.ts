@@ -33,7 +33,6 @@ export const RELLENOS_PENDIENTES: Readonly<Record<string, number>> = {
   // ---- app/login/ ----
   "app/login/page.tsx": 3,
   // ---- components/ ----
-  "components/BajarAlPisoForm.tsx": 2,
   "components/CompraDetalle.tsx": 1,
   "components/DetalleVentaModal.tsx": 1,
   "components/EscanerBusqueda.tsx": 1,

@@ -156,3 +156,52 @@ guía con `guias:recorrer` y `/chaos` con una base al día (no hubo base local e
 **Después de `/formidable` (2026-11-24, aprobado por Felipe):** las teclas de cada acción se ven solo con el mouse encima o con el foco del teclado (a la
 vista se leían como cantidades); en «Todas», la celda que falta colgar dice «falta» además del ámbar (se confundía con una prenda Beige) y las
 celdas pasan a 64 px; los rótulos dicen «Viene en camino» y «En otras sedes (esta talla)».
+
+## Actualización 2026-12-23: en el celular, la prenda ocupa la pantalla y lo que se hace sube en su hoja
+
+Tres imágenes de referencia del equipo («Detalle de prenda», «Stock por talla», «Acciones de stock») y un pedido: que se entienda, sea amigable y
+use el estilo de CAYLA. A 375 px el modal de la computadora medía 1.103 px y se veía de a 729: las otras sedes y las acciones quedaban bajo el
+pliegue. Bajo 640 px, `PanelTalla` dibuja `DetalleEnCelular`; **la computadora no cambia**.
+
+1. **La ficha, a pantalla completa** (`<Modal variante="pantalla">`): barra pegada con la flecha, «Detalle de prenda» y el «⋯»; foto a la izquierda;
+   nombre, categoría, precio y color a la derecha; tallas de igual ancho; código; las que se pueden vender en una insignia; las cinco cifras en
+   una tarjeta (piso y almacén grandes; apartadas, dañadas y en camino debajo). Una cifra con algo que resolver abre su lista. El aviso sale
+   solo si pasa algo: «Todo bien» no se escribe.
+2. **«Acciones de stock»**, fijo al pie, abre la lista con lo que hoy se puede. Reemplaza en el celular la fila «También puedes» y la banda de
+   Ajustar (ADR-0494), que ahí pasa a ser una opción con su nombre dentro de la lista.
+3. **Cada acción (colgar, enviar, pedir, ajustar…) sube en su hoja sobre la ficha**, con la acción de título y la prenda debajo; antes reemplazaba lo
+   que se estaba mirando. Al terminar o cancelar se vuelve a la ficha. Entrando directo a un paso (desde Editar producto o desde Dañadas) no hay ficha detrás:
+   se vuelve a donde se estaba.
+4. **«Ver todas»** abre «Todas las tallas» y reemplaza en el celular la pestaña «Todas» (ver el retoque, abajo).
+5. **«Otras sedes»** abre cuánto tiene cada una por talla, con «Pedir a otra sede» si se puede.
+
+**¿Hoja o pantalla completa?** Nació como hoja y Felipe pidió pantalla completa, evaluándolo. Gana la pantalla: la ficha es un lugar donde uno se queda
+(mirar, cambiar de talla, hacer otra cosa), no una pregunta que se contesta y se cierra; muestra 812 px en vez de 729; y deja de haber hoja sobre
+hoja. Se pierde bajarla con el dedo: la reemplazan la flecha y «atrás». La lista de atrás conserva su lugar y sus filtros.
+
+**DECIDÍ** que sea una capa sobre la lista y no una ruta propia: abre sin esperar otra carga y «atrás» ya cierra de a una (ADR-0528).
+Lo que se paga: una prenda no tiene enlace para compartir. **DECIDÍ** que tocar una celda de «Todas las tallas» lleve a esa talla.
+**DESCARTÉ** de las imágenes: el botón «Ver talla S» (un segundo toque para lo mismo), «SKU» (en CAYLA se dice código), la × junto a «Cancelar» y los
+puntos «·» (ADR-0716). **El botón va en rojo profundo**, no en negro como los demás principales: lo pide la imagen y es el mismo de «Escanear prenda».
+**SE ROMPE SI** (a) una sede no separa piso y almacén y se dibujan esas dos cifras: el Taller lleva solo tres y su insignia (`separa`); (b) un paso se cierra
+con `setFlujo(null)` en el celular: la hoja desaparece de golpe; se cierra con `terminarPaso(cerrar)`; (c) el foco vuelve a la caja de la ficha y no a su
+barra: la ficha se corre sola.
+
+### Retoque del mismo día: la ficha se asienta y la cabecera queda quieta
+
+Pedido: íconos en el «⋯» y en lo demás, «Ver todas» como se mostraba antes, números que no se confundan, solo piso o solo almacén, que nada parezca
+flotar y que la parte de arriba no se mueva al cambiar de talla.
+
+- **Dos tarjetas en vez de piezas sueltas** (`.ficha-bloque`, vidrio claro con sombra, sin desenfoque porque se desplaza): «La prenda» y «Stock en …».
+  Adentro, piso y almacén van hundidos y en grande; el Taller, que no los separa, lleva una sola casilla, «Disponibles».
+- **«Todas las tallas» vuelve a ser la matriz**: un bloque por color y, en cada talla, piso arriba y almacén abajo, con su ícono. Las tres casillas
+  Todo, Piso y Almacén eligen la mirada y llevan su cifra. Con más de seis tallas, dos filas: el número nunca se achica.
+- **«Falta» se escribe**, además del ámbar: solo el color se confundía con una prenda beige. Manda lo físico, como en la tarjeta (ADR-0589).
+- **Nada salta:** el aviso va al final y la ficha guarda el alto mayor que ya mostró (`useAltoQueNoBaja`). Medido a 375 px en 6 combinaciones de color y
+  talla: 0 px arriba y ±0,5 px con la ficha bajada; antes, 57 px.
+- **El «⋯» mide 34 px**, igual que la flecha, y el título queda centrado entre los dos. Con el dedo, el área de toque sigue siendo la de `tacto.css`.
+
+**DESCARTÉ** la lista de una fila por talla con un color a la vez: obligaba a cambiar de color para comparar. **SE ROMPE SI** el pie fijo de `.hoja-pantalla`
+deja de sumar `--reserva-abajo` en su `inset`: `<PaginaEstable>` lo baja y «Acciones de stock» se sale de la pantalla (`lib/pagina-estable-pie.test.ts`).
+
+La lógica es pura y con prueba (`lib/existencias-detalle-celular.ts`).

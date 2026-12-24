@@ -402,7 +402,9 @@ export function Observatorio({
           <div className="o-ent" style={i(0)} data-guia="inicio.obs-total">
             <p className="o-sobre">
               <span className={`o-punto late ${abiertas ? "" : "no"}`} />
-              <span className="o-lbl">
+              {/* En el celular, solo qué es la cifra: la tienda y el período ya están en los botones de abajo (2026-12-23). */}
+              <span className="o-lbl sm:hidden">Vendido {TEXTO_VENTANA[periodo]}</span>
+              <span className="o-lbl max-sm:hidden">
                 {tienda ? tienda.nombre : "Toda CAYLA"} · {textoDelPeriodo(periodo, datos.hoy, corte)}
               </span>
             </p>

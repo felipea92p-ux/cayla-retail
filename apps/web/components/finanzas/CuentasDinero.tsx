@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { traducirError } from "@/lib/error-escritura";
+import { traducirError, type ErrorEscritura } from "@/lib/error-escritura";
 import { avisar } from "@/components/ui/Avisos";
 import { Modal } from "@/components/ui/Modal";
 import { Chip } from "@/components/ui/Chip";
@@ -27,6 +27,7 @@ import {
   cuadra,
   cuentasPara,
   ejemploMontoDeposito,
+  conCobradoVisto,
   conQuienSeLaLleva,
   ejemploReferenciaDeposito,
   opcionesSeLaLleva,
@@ -73,6 +74,7 @@ import {
   esPorExplicar,
   puntasDelMovimiento,
   subtituloDeLaHoja,
+  trasNoGuardar,
 } from "@/lib/cuentas-dinero-reglas";
 import { Boton } from "@/components/ui/campos";
 import { UltimosMovimientos } from "@/components/finanzas/dinero/HistorialDinero";
@@ -92,6 +94,8 @@ import {
   desdeDePagos,
   eleccionPorDefecto,
   estadoDia,
+  enQueVa,
+  lecturaDelDeposito,
   llavePago,
   pagosQueCalzan,
   resumenDeposito,
@@ -102,6 +106,7 @@ import {
   textoPagoSuelto,
   validarDeposito,
   type EleccionDeposito,
+  type Lectura,
 } from "@/lib/deposito-pago-por-pago";
 import { Volver } from "@/components/ui/Volver";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
@@ -765,8 +770,10 @@ function RegistrarMovimientoModal({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- se lee al entrar a «sacar» y al reintentar; no al llegar la lista
   }, [pideQuien, intentoPersonas]);
-  // Lo que la persona eligió a mano no se pisa con la propuesta del banco de la máquina.
-  const [bancoElegido, setBancoElegido] = useState(false);
+  // El banco de un depósito de máquina es el que la persona eligió para ella en esta hoja y, si no eligió, el guardado; sin ninguno, se
+  // elige. Uno elegido en otro movimiento o para otra máquina no se arrastra, y la respuesta que llega tarde no pisa lo elegido.
+  const bancos = useRef<{ elegidos: Record<string, string>; guardados: Record<string, string> }>({ elegidos: {}, guardados: {} });
+  const bancoDe = (maquina: string) => bancos.current.elegidos[maquina] ?? bancos.current.guardados[maquina] ?? "";
 
   // Del cajón, los egresos que la tienda ya registró y que nada usa todavía (o marcados «no es gasto: depósito»).
   const ubicacionCajon = esCajon ? origen?.ubicacionId ?? null : null;
@@ -791,13 +798,20 @@ function RegistrarMovimientoModal({
   // (`fn_pos_pendientes`), se marcan de entrada los días anteriores al depósito (la tarjeta del mismo día llega después) y la comisión sale sola.
   const esDepositoMaquina = tipo === "abono_tarjeta";
   const maquinaId = esDepositoMaquina ? b.origen || null : null;
-  // Lo leído va con la máquina de la que se leyó: si la persona cambia de máquina, la lista anterior deja de valer sola
-  // (sin tocar el estado dentro del efecto) mientras llega la nueva.
-  const [leido, setLeido] = useState<{ maquinaId: string; lotes: LotePendiente[]; eleccion: EleccionDeposito; falla: boolean } | null>(null);
-  // Los pagos uno por uno (ADR-0629, Fase B): el QR de Izipay llega suelto, un abono por pago. Si no llegan, la hoja sigue por días.
-  const [pagosLeidos, setPagosLeidos] = useState<{ maquinaId: string; pagos: PagoMaquina[] | null } | null>(null);
+  // Días y pagos se leen en la misma pasada (máquina, día e intento): lo de una pasada anterior no habilita «Registrar».
+  const [leido, setLeido] = useState<{ maquinaId: string; lectura: string; lotes: LotePendiente[]; eleccion: EleccionDeposito; falla: boolean } | null>(null);
+  // Los pagos uno por uno (ADR-0629, Fase B): el QR de Izipay llega suelto, un abono por pago. Nulo = no se pudieron leer.
+  const [pagosLeidos, setPagosLeidos] = useState<{ lectura: string; pagos: PagoMaquina[] | null } | null>(null);
   const [diasAbiertos, setDiasAbiertos] = useState<string[]>([]);
-  const [intentoLotes, setIntentoLotes] = useState(0);
+  const [intento, setIntento] = useState(0);
+  const lectura = `${maquinaId}|${hoy}|${intento}`;
+  // Cada vez que se elige otra máquina se lee de nuevo: lo de una visita anterior no habilita «Registrar».
+  const [maquinaPrevia, setMaquinaPrevia] = useState(maquinaId);
+  if (maquinaId !== maquinaPrevia) {
+    setMaquinaPrevia(maquinaId);
+    setLeido(null);
+    setPagosLeidos(null);
+  }
   const desdeDeLaMaquina = cuentas.find((c) => c.id === maquinaId)?.saldoDesde ?? null;
   // La confirmación vale para una comisión: si cambia el monto o los días, se vuelve a preguntar.
   const [comisionConfirmada, setComisionConfirmada] = useState<number | null>(null);
@@ -808,31 +822,44 @@ function RegistrarMovimientoModal({
       .rpc("fn_pos_pendientes" as never, { p_cuenta_id: maquinaId } as never)
       .then(({ data, error }) => {
         if (!vivo) return;
-        const lista = error ? [] : ((data ?? []) as Record<string, unknown>[]).map(leerLotePendiente);
-        setLeido({ maquinaId, lotes: lista, eleccion: eleccionPorDefecto(armarDias(lista, null), b.fecha, desdeDeLaMaquina), falla: !!error });
+        const lista = error ? null : ((data ?? []) as Record<string, unknown>[]).map(leerLotePendiente);
+        setLeido((l) => {
+          // Al volver a leer la misma máquina, lo marcado se conserva; la primera vez se marca lo de siempre.
+          const antes = l?.maquinaId === maquinaId && l.lotes.length > 0 ? l : null;
+          const lotes = lista ?? antes?.lotes ?? [];
+          return { maquinaId, lectura, lotes, falla: lista === null, eleccion: antes?.eleccion ?? eleccionPorDefecto(armarDias(lotes, null), b.fecha, desdeDeLaMaquina) };
+        });
       });
     // Hasta dos meses atrás (lo que la base acepta en una lectura y en el registro por pagos); lo más viejo se deposita por día.
     void leerPagosPorDepositar(createClient(), maquinaId, desdeDePagos(hoy), hoy, { soloPorDepositar: true }).then(({ data, error }) => {
-      if (vivo) setPagosLeidos({ maquinaId, pagos: error ? null : (data ?? []).map(leerPagoMaquina) });
+      if (vivo) setPagosLeidos({ lectura, pagos: error ? null : (data ?? []).map(leerPagoMaquina) });
     });
     // El banco al que deposita esta máquina viene puesto; sin banco guardado, se elige (ya no se propone el primero de la lista).
     void createClient()
       .rpc("fn_pos_bancos_de_maquinas" as never)
       .then(({ data }) => {
-        if (!vivo || bancoElegido) return;
-        const fila = ((data ?? []) as { cuenta_id: string; banco_id: string | null }[]).find((f) => f.cuenta_id === maquinaId);
-        setB((x) => ({ ...x, destino: fila?.banco_id ?? "" }));
+        if (!vivo) return;
+        // La respuesta trae el banco de todas las máquinas: al cambiar de máquina, el suyo ya está.
+        for (const f of (data ?? []) as { cuenta_id: string; banco_id: string | null }[]) bancos.current.guardados[f.cuenta_id] = f.banco_id ?? "";
+        setB((x) => ({ ...x, destino: bancoDe(maquinaId) }));
       });
     return () => {
       vivo = false;
     };
     // La fecha no vuelve a cargar la lista: solo decide qué se marca de entrada al llegar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maquinaId, intentoLotes]);
-  const lotes = leido && leido.maquinaId === maquinaId ? leido.lotes : null;
-  const lotesFalla = !!leido && leido.maquinaId === maquinaId && leido.falla;
-  const eleccion: EleccionDeposito = leido && leido.maquinaId === maquinaId ? leido.eleccion : { dias: [], pagos: [] };
-  const pagosDeLaMaquina = pagosLeidos && pagosLeidos.maquinaId === maquinaId ? pagosLeidos.pagos : null;
+  }, [maquinaId, lectura]);
+  const deLaMaquina = leido?.maquinaId === maquinaId ? leido : null;
+  const lecturaDias = enQueVa(deLaMaquina, lectura);
+  const lecturaPagos = enQueVa(pagosLeidos && { lectura: pagosLeidos.lectura, falla: pagosLeidos.pagos === null }, lectura);
+  // Mientras se vuelve a leer, los días de antes siguen a la vista con lo marcado. De una lectura fallida no se muestra ni se suma nada.
+  const lotes = !deLaMaquina ? null : !deLaMaquina.falla ? deLaMaquina.lotes : lecturaDias === "falla" ? [] : null;
+  const lotesFalla = lecturaDias === "falla";
+  const eleccion: EleccionDeposito = deLaMaquina ? deLaMaquina.eleccion : { dias: [], pagos: [] };
+  const pagosDeLaMaquina = lecturaPagos === "lista" ? (pagosLeidos?.pagos ?? null) : null;
+  // Sin máquina elegida no hay nada que esperar: la validación de siempre pide elegirla.
+  const cobros: Lectura = maquinaId ? lecturaDelDeposito(lecturaDias, lecturaPagos) : "lista";
+  const reintentar = () => setIntento((n) => n + 1);
   const diasDeposito = armarDias(lotes ?? [], pagosDeLaMaquina);
   const elegir = (cambio: (e: EleccionDeposito) => EleccionDeposito) => setLeido((l) => (l && l.maquinaId === maquinaId ? { ...l, eleccion: cambio(l.eleccion) } : l));
   const abrirDia = (clave: string) => setDiasAbiertos((a) => (a.includes(clave) ? a.filter((c) => c !== clave) : [...a, clave]));
@@ -846,7 +873,17 @@ function RegistrarMovimientoModal({
   const avisoFecha = avisoFechaAntesDelInicio(b.fecha, [op.origen ? origen : null, op.destino ? cuentas.find((c) => c.id === b.destino) : null], esPorExplicar(b.que));
 
   function elegirQue(que: QuePaso) {
-    setB(inicialDe(que, cuentas, ubicacionId, deuda, hoy, b));
+    const nuevo = inicialDe(que, cuentas, ubicacionId, deuda, hoy, b);
+    setB(que === "abono_tarjeta" ? { ...nuevo, destino: bancoDe(nuevo.origen) } : nuevo);
+  }
+
+  // Lo que la hoja hace cuando la base dice que no. Si es porque esto ya no es lo que se vio o se mandó, además se pone al día lo de atrás.
+  function noSeGuardo(error: NonNullable<ErrorEscritura>, contexto: string) {
+    const tras = trasNoGuardar(error.hint);
+    avisar.error(tras?.mensaje ?? traducirError(error, contexto));
+    if (!tras) return;
+    if (tras.releer) reintentar();
+    router.refresh();
   }
 
   async function guardar() {
@@ -855,14 +892,16 @@ function RegistrarMovimientoModal({
       return;
     }
     if (esDepositoMaquina) {
+      if (cobros !== "lista") return;
       const v = validarDeposito(b, diasDeposito, eleccion, { cuentas, hoy, comisionConfirmada: confirmada });
       if (!v.ok) return avisar.error(v.error);
       setGuardando(true);
       // Con los pagos a la vista, por pagos (la base guarda qué pagos cubrió); si no, por días como siempre.
-      const { error } = await firmar(createClient().rpc(v.valor.rpc as never, { ...v.valor.valor, p_token: token } as never), responsable.firma());
+      const deposito = createClient().rpc(v.valor.rpc as never, { ...v.valor.valor, p_token: token } as never);
+      const { error } = await firmar(v.valor.rpc === "registrar_abono_pos" ? conCobradoVisto(deposito, v.valor.visto) : deposito, responsable.firma());
       setGuardando(false);
       responsable.despues(error);
-      if (error) return avisar.error(traducirError(error, "registrar el depósito de la máquina"));
+      if (error) return noSeGuardo(error, "registrar el depósito de la máquina");
       const r = resumenDeposito(diasDeposito, eleccion, b.monto);
       avisar.exito("Depósito de la máquina registrado", {
         detalle: r.comision && r.comision > 0 ? `La comisión real, ${soles(r.comision)}, quedó como gasto bancario de la empresa.` : "Llegó completo: sin comisión.",
@@ -878,7 +917,7 @@ function RegistrarMovimientoModal({
       const { error } = await firmar(createClient().rpc("registrar_pago_sunat" as never, { ...p.valor, p_token: token } as never), responsable.firma());
       setGuardando(false);
       responsable.despues(error);
-      if (error) return avisar.error(traducirError(error, "registrar el pago a SUNAT"));
+      if (error) return noSeGuardo(error, "registrar el pago a SUNAT");
       avisar.exito("Pago a SUNAT registrado", { detalle: p.valor.p_referencia });
       onCerrar();
       router.refresh();
@@ -891,7 +930,7 @@ function RegistrarMovimientoModal({
       const { error } = await firmar(createClient().rpc("registrar_pago_de_planilla" as never, { ...p.valor, p_token: token } as never), responsable.firma());
       setGuardando(false);
       responsable.despues(error);
-      if (error) return avisar.error(traducirError(error, "registrar el pago"));
+      if (error) return noSeGuardo(error, "registrar el pago");
       avisar.exito("Pago registrado", { detalle: p.valor.p_referencia });
       onCerrar();
       router.refresh();
@@ -906,7 +945,7 @@ function RegistrarMovimientoModal({
     const { error } = await firmar(v.valor.p_tipo === "pago_claure" ? conAliada(consulta, aliada?.id) : consulta, responsable.firma());
     setGuardando(false);
     responsable.despues(error);
-    if (error) return avisar.error(traducirError(error, "registrar el movimiento"));
+    if (error) return noSeGuardo(error, "registrar el movimiento");
     const propio = avisoDeLoRegistrado(b.que);
     avisar.exito(propio?.titulo ?? `${TEXTO_MOVIMIENTO[v.valor.p_tipo]} registrado`, {
       detalle: propio ? propio.detalle : v.valor.p_caja_id ? "Su salida quedó en la caja, con el mismo monto." : v.valor.p_comision > 0 ? "La comisión quedó como gasto bancario de la empresa." : undefined,
@@ -990,7 +1029,7 @@ function RegistrarMovimientoModal({
             <SelectFin
               id="mov-de"
               valor={b.origen}
-              onValor={(origen) => cambiar({ origen, egresoId: "", fuente: fuenteInicial(cuentas.find((c) => c.id === origen)) })}
+              onValor={(origen) => cambiar({ origen, egresoId: "", fuente: fuenteInicial(cuentas.find((c) => c.id === origen)), ...(esDepositoMaquina ? { destino: bancoDe(origen) } : {}) })}
               opciones={origenes.map((c) => ({ valor: c.id, texto: conSaldo(c) }))}
               marcador={origenes.length === 0 ? "No hay cuentas de ese tipo" : undefined}
               deshabilitado={origenes.length === 0}
@@ -1003,7 +1042,7 @@ function RegistrarMovimientoModal({
               id="mov-a"
               valor={b.destino}
               onValor={(destino) => {
-                setBancoElegido(true);
+                if (maquinaId) bancos.current.elegidos[maquinaId] = destino;
                 cambiar({ destino });
               }}
               opciones={destinos.map((c) => ({ valor: c.id, texto: c.nombre }))}
@@ -1081,14 +1120,7 @@ function RegistrarMovimientoModal({
                   ? (
                     <>
                       No se pudo leer lo que esta máquina tiene por depositar.{" "}
-                      <button
-                        type="button"
-                        className="btn-enlace"
-                        onClick={() => {
-                          setLeido(null);
-                          setIntentoLotes((n) => n + 1);
-                        }}
-                      >
+                      <button type="button" className="btn-enlace" onClick={reintentar}>
                         Volver a intentar
                       </button>
                     </>
@@ -1265,13 +1297,33 @@ function RegistrarMovimientoModal({
         </Aviso>
       )}
 
+      {esDepositoMaquina && lecturaPagos === "falla" && lecturaDias !== "falla" && maquinaId && (
+        <Aviso
+          chico
+          tono="error"
+          titulo="No se leyeron los cobros"
+          className="my-3"
+          accion={
+            <button type="button" className="btn-enlace" onClick={reintentar}>
+              Volver a intentar
+            </button>
+          }
+        />
+      )}
       <ComboResponsable control={responsable} deshabilitado={guardando} />
       {/* `pie-hoja-fijo`: en el celular «Registrar» no queda bajo el pliegue (auditoría /milimetro 2026-11-27, ADR-0710). */}
       <div className="fin-botones pie-hoja-fijo mt-4" data-guia="fin-dinero.mov-botones">
         <button type="button" className="btn-cayla btn-secundario" onClick={onCerrar} disabled={guardando}>
           Cancelar
         </button>
-        <Boton peso="primario" cargando={guardando} textoCargando="Registrando…" type="button" onClick={guardar} disabled={guardando || !responsable.listo}>
+        <Boton
+          peso="primario"
+          cargando={guardando || cobros === "leyendo"}
+          textoCargando={guardando ? "Registrando…" : "Leyendo cobros…"}
+          type="button"
+          onClick={guardar}
+          disabled={guardando || cobros !== "lista" || !responsable.listo}
+        >
           Registrar
         </Boton>
       </div>
@@ -1304,7 +1356,8 @@ function inicialDe(que: QuePaso, cuentas: CuentaDinero[], ubicacionId: string | 
     que,
     clase: que === "dueno_pone" ? "aporte" : deuda > 0 ? "devolucion_prestamo" : "retiro",
     origen: preferido?.id ?? "",
-    destino: destino?.id ?? "",
+    // El depósito de una máquina no propone el primer banco: llega el suyo o se elige.
+    destino: que === "abono_tarjeta" ? "" : (destino?.id ?? ""),
     monto: antes?.monto ?? "",
     referencia: antes?.referencia ?? "",
     comision: "",

@@ -115,7 +115,8 @@
 dejan de ser «solo del líder» (ADR-0387) · 2 · qué tiendas se ven y a nombre de quién se paga · 3 · las líneas por «categoría + marca»
 se ven bien en todo el ERP · 4 · registrar el comprobante de una orden · 5 · factura con IGV · 6 · al contado, con su pago · 7 · precio
 de venta sugerido · 8 · entregas parciales · 9 · órdenes «Por repartir» · 10 · revisión de calidad · 11 · cierre. Por defecto: la
-factura suelta de hoy sigue igual; la casilla del IGV arranca marcada; corregir un comprobante es anularlo y registrarlo de nuevo; firma
+factura suelta de hoy sigue igual; la casilla del IGV arranca marcada *(corregido el 2026-12-23: se construyó como «Sumar IGV» y le
+sumaba el 18 % a un precio que ya lo trae; vale la decisión 6: el IGV va incluido y se separa)*; corregir un comprobante es anularlo y registrarlo de nuevo; firma
 como la decisión 39; el precio sugerido es opcional; la tienda que gestiona el comprobante es la de «Llega a» (o la de quien lo registra
 si es «Por repartir»). *(La 46 reemplazó esta última regla y la 50 sumó «Sin comprobante» como cuarto tipo: ver la fase 3.)*
 

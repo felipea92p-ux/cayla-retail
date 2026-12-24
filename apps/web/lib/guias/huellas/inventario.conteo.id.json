@@ -2,7 +2,7 @@
   "guia": "inventario.conteo.id",
   "ruta": "/inventario/conteo/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 59,
+  "total": 60,
   "controles": {
     "app/(app)/inventario/conteo/[id]/page.tsx": [
       "Link «Contar todo»"
@@ -90,6 +90,9 @@
       "BotonVer «Ver Existencias»",
       "BotonVer «Ver movimientos del conteo»",
       "Link «Míralas todas en Movimientos»"
+    ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
     ]
   }
 }

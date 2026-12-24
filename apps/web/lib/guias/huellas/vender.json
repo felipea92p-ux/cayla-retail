@@ -2,7 +2,7 @@
   "guia": "vender",
   "ruta": "/vender",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 220,
+  "total": 247,
   "controles": {
     "components/AbrirCajaFormV2.tsx": [
       "input «0.00»",
@@ -48,9 +48,11 @@
       "button «{`Agregar ${lectura.prenda?.referencia ?? lectura.codigo}»",
       "button «Cerrar la cámara»",
       "SegmentoDeslizante «Qué hace la cámara con lo que lee»",
-      "button «{linterna.encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»",
       "button «Buscar por nombre»",
       "button «{l.cantidad > 1 ? `Quitar una ${l.referencia}»",
+      "button «Buscar por nombre» #2",
+      "button «Listo»",
+      "button «Cobrar»",
       "button «Ver ticket»"
     ],
     "components/ExistenciasEnCamara.tsx": [
@@ -96,10 +98,14 @@
     ],
     "components/PuntoDeVenta.tsx": [
       "button «Quitar»",
-      "button «Cerrar caja»",
       "Casilla «{`${proformaActiva.confirmacion.titulo}»",
       "button «Soltar»",
-      "button «vender.barra-ticket»"
+      "button «Cerrar caja»",
+      "button «Cerrar caja» #2",
+      "button «vender.barra-ticket»",
+      "button «{prendas > 0 ? `Listo, ${prendas}»",
+      "ComboResponsable «{responsable}»",
+      "button «{hojaCelular === \"mandar\" ? \"Mandar a la caja\" : \"Listo\"}»"
     ],
     "components/PuntoDeVentaCatalogo.tsx": [
       "button «vender.escanear»",
@@ -169,9 +175,15 @@
       "CampoTexto «Año del cumpleaños (opcional)»",
       "button «Omitir por ahora»"
     ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
+    ],
     "components/punto-de-venta/AccesosVenta.tsx": [
       "button «vender.mas»",
       "Link «{a.texto}»",
+      "button «vender.mas» #2",
+      "button «{guia}»",
+      "Link «{a.icono === \"danada\" ? \"vender.danada\" : undefined}»",
       "Link «vender.danada»",
       "button «vender.apartados»",
       "Link «vender.apartados»"
@@ -246,13 +258,32 @@
       "Boton «Quitar descuento»"
     ],
     "components/punto-de-venta/ImpresionDelEquipo.tsx": [
-      "button «vender.impresion»"
+      "button «{loseta ? undefined : \"vender.impresion\"}»"
+    ],
+    "components/punto-de-venta/LineaDelMostrador.tsx": [
+      "button «{`Descuento para ${nombre}»",
+      "button «{`Quitar ${nombre}»"
     ],
     "components/punto-de-venta/LineaDelTicket.tsx": [
       "button «{`Descuento para ${nombre}»",
       "button «{`Descuento para ${nombre}» #2",
       "BotonDeshacer «{`Dejar ${nombre}»",
       "button «{`Quitar ${nombre}»"
+    ],
+    "components/punto-de-venta/MostradorCelular.tsx": [
+      "button «{esperando}»",
+      "button «vender.del-piso-chip»",
+      "button «vender.buscar-por-nombre»",
+      "button «vender.ver-catalogo»",
+      "button «vender.sin-registrar»",
+      "button «vender.responsable»",
+      "button «Quitar el cupón»",
+      "input «Lo recoge el sábado»",
+      "button «vender.escanear»",
+      "button «vender.cobrar»",
+      "button «{hayCliente ? undefined : \"vender.cliente\"}»",
+      "button «Descuento»",
+      "button «vender.apartados»"
     ],
     "components/punto-de-venta/OpcionesDePrendaModal.tsx": [
       "button «→() => setFijo(c.clave)»",
@@ -293,6 +324,8 @@
       "Boton «{guia.frase ?? responsable.motivo ?? undefined}»"
     ],
     "components/punto-de-venta/ResumenDeHoy.tsx": [
+      "button «Ventas de hoy»",
+      "button «{aLaVista ? \"Tapar la venta de hoy\" : \"Mostrar la venta de hoy\"}»",
       "button «{r.pctMeta !== null ? `${r.pctMeta}»",
       "button «{soles(r.total)}»",
       "BotonVer «Historial completo»",

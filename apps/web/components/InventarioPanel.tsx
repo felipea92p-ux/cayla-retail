@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BotonSonidoConfirmar } from "@/components/BotonSonidoConfirmar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, ArrowRight, Check, ChevronRight, Eye, Package, PackageX, ScanLine, ShoppingBag, SignpostBig, Tag, TriangleAlert, X } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, Check, ChevronRight, Package, PackageX, ScanLine, ShoppingBag, SignpostBig, Tag, TriangleAlert, X } from "lucide-react";
 import { urlRotulos } from "@/lib/rotulos-reglas";
 import { useRefrescoEnVivo } from "@/lib/useRefrescoEnVivo";
 import { IconoPercha } from "@/components/ui/IconoPercha";
@@ -21,7 +21,7 @@ import { avisar } from "@/components/ui/Avisos";
 import {
   AjustarInventarioBajoDemanda,
   BuscarPrendaBajoDemanda,
-  EscanerBusquedaBajoDemanda,
+  CamaraExistenciasBajoDemanda,
   PanelTallaBajoDemanda,
   ResolverDanadosBajoDemanda,
   ResumenStockBajoDemanda,
@@ -48,7 +48,6 @@ import type { FlujoPedido, MarcaDelFiltro } from "@/components/existencias/Panel
 import { mejorOrigen } from "@/lib/existencias-flujos";
 import { usePistola } from "@/components/ui/usePistola";
 import { tallasQueFaltan } from "@/lib/reponer-prenda-reglas";
-import { HREF_COLGAR_EN_TANDAS } from "@/lib/inicio-almacen-reglas";
 import { agruparPorPrenda, arregloDeLaTalla, deLaPrenda, tallasPorPrenda, coloresDelModelo, MAX_VARIANTES_EN_URL, ordenarPorListaDelDia, tallaPorCodigo, urlBajarAlPiso, urlEtiquetas, urlTrasladar, type ConTallas, type PrendaAgrupada } from "@/lib/existencias-prendas";
 import { explicarVacio, palabrasBuscables, sinStockQueCoincide, textoSinStock, type ClaveFiltro, type FiltroActivo, type ProductoSinStock } from "@/lib/existencias-vacio";
 import { marcasDeLaSede } from "@/lib/existencias-catalogo-reglas";
@@ -120,8 +119,8 @@ function ChipHoy({ f, calculando }: { f: FilaExistencias; calculando: boolean })
 }
 /** El piso nunca cuadrado (ADR-0391), sobre las tarjetas: desde 640 px. Su botón lleva al barrido (2026-11-26, «Existencias sin ruido»):
  *  un barrido confirmado ES un cuadre (ADR-0690 §5), y es la entrada de la tienda; «Cuadrar el piso» (escanear lo guardado) sigue en
- *  `/inventario/cuadrar`, sin botón aquí. Con un barrido abierto no se dibuja: la banda del barrido ya lo dice. En el celular es el ícono «Avisos» de la cabecera, que abre su
- *  hoja (`AvisosExistencias`, Felipe 2026-11-17): la franja ocupaba ~120 px sobre la primera prenda. Lo usan la lista y el lugar que la
+ *  `/inventario/cuadrar`, sin botón aquí. Con un barrido abierto no se dibuja: la banda del barrido ya lo dice. En el celular es la opción «Avisos» de la cabecera, que abre su
+ *  hoja (`HojaAvisos`, desde las opciones de la cabecera; Felipe 2026-11-17): la franja ocupaba ~120 px sobre la primera prenda. Lo usan la lista y el lugar que la
  *  guarda mientras llega el plan: así no aparece de golpe sobre las prendas cuando el plan llega (Existencias en dos tiempos). La caja
  *  de afuera es la que se esconde: el aviso es vidrio sin capa y una utilidad no le gana a su `display`. */
 function FranjaPisoSinCuadrar({ puedeCuadrar }: { puedeCuadrar: boolean }) {
@@ -386,7 +385,7 @@ export function InventarioPanel({
   // El panel de la prenda es lo que más se abre en Existencias: su código baja apenas la pantalla queda libre, no al primer toque (ADR-0674).
   usePrecargarEnReposo(PanelTallaBajoDemanda);
   // La cámara es por donde se entra a una prenda en el celular: también baja en reposo.
-  usePrecargarEnReposo(EscanerBusquedaBajoDemanda);
+  usePrecargarEnReposo(CamaraExistenciasBajoDemanda);
   const [buscandoAjuste, setBuscandoAjuste] = useState(false);
   // «Separé una dañada» (ADR-0564): el mismo buscador, que lleva directo a «Reportar dañada» de la talla elegida.
   const [buscandoDanada, setBuscandoDanada] = useState(abrirSepararDanada);
@@ -573,12 +572,22 @@ export function InventarioPanel({
   const tallasEnTarjetas = filtradas.length;
   // Lo que dicen la línea de arriba, el botón de la hoja de filtros y el pie: «6 prendas · 15 tallas por colgar».
   const conteo = conteoDeLista(tarjetasOrdenadas.length, filtradas, elegidos.hoy);
+  const conteoEnCabecera = `${conteo.total.toLocaleString("es-PE")} ${conteo.total === 1 ? conteo.unidad.uno : conteo.unidad.varios}`;
   // «Colgar primero», las tres prendas que más convenía colgar sobre las tarjetas, se quitó el 2026-10-06 (Felipe: «quita esto»): la
   // lista ya va en el orden de la lista del día y el atajo «Por colgar» dice cuáles faltan (ADR-0344, «Quinta vuelta»).
   const filtrosPuestos = contarFiltrosActivos(elegidos);
-  // La fila de íconos de la cabecera (celular) la dibuja el servidor: el panel le dice cuántos filtros hay puestos y si el piso sigue sin
-  // cuadrar (`cabecera-existencias.ts`). Al desmontarse (otra sede, otra pantalla) lo retira: un dato viejo no se queda arriba.
-  useEffect(() => publicarEnCabecera({ filtrosPuestos, pisoSinCuadrar }), [filtrosPuestos, pisoSinCuadrar]);
+  // La cabecera (celular) la dibuja el servidor: el panel le dice cuántos productos hay en la lista, si el piso sigue sin cuadrar y
+  // cómo bajar el CSV (`cabecera-existencias.ts`; la función publicada no cambia: lee siempre la última `exportarCsv`). Al desmontarse (otra sede, otra pantalla) lo retira: un dato viejo no se queda arriba.
+  const exportarAhora = useRef<() => void>(() => {});
+  useEffect(() => {
+    exportarAhora.current = exportarCsv;
+  });
+  const descargarDesdeCabecera = useCallback(() => exportarAhora.current(), []);
+  const hayQueDescargar = filtradas.length > 0;
+  useEffect(
+    () => publicarEnCabecera({ conteo: conteoEnCabecera, pisoSinCuadrar, descargarCsv: hayQueDescargar ? descargarDesdeCabecera : null }),
+    [conteoEnCabecera, pisoSinCuadrar, hayQueDescargar, descargarDesdeCabecera]
+  );
   useEffect(() => () => publicarEnCabecera(null), []);
   // Solo «Hoy» y/o «Condición» (sin texto, talla, color, marca ni categoría): la tarjeta enseña TODAS las tallas del color y atenúa las
   // que no cumplen, como la maqueta. Con otro filtro, las tallas que se ven son las que deja ese filtro (y la tarjeta lo dice).
@@ -885,15 +894,20 @@ export function InventarioPanel({
   // (antes solo se abría desde «Pendientes», que se fue) y el sonido al confirmar (antes en «Filtros ▸ Vista»: es un ajuste del equipo,
   // no un filtro; suena al colgar, subir, ajustar o reportar una dañada). Con las tres, el pie se parte en dos renglones: por eso los pies
   // llevan 16 px entre renglones (`gap-y-4`), más que los 12 px entre las piezas de un grupo (al milímetro, proximidad, 2026-11-26).
+  // En el celular, el CSV y el sonido van en el «⋯» de la cabecera (`OpcionesExistencias`, Felipe 2026-12-23).
   const herramientasDelPie = (
     <>
-      <BotonDescargar onClick={exportarCsv} chico>
-        Descargar CSV
-      </BotonDescargar>
+      <span className="contents max-sm:hidden">
+        <BotonDescargar onClick={exportarCsv} chico>
+          Descargar CSV
+        </BotonDescargar>
+      </span>
       <button type="button" onClick={() => setViendoDisponible(true)} className="btn-enlace">
         Resumen por categoría
       </button>
-      <BotonSonidoConfirmar conNombre />
+      <span className="contents max-sm:hidden">
+        <BotonSonidoConfirmar conNombre />
+      </span>
     </>
   );
 
@@ -922,7 +936,7 @@ export function InventarioPanel({
       {stock.length > 0 && (
         // La barra de filtros con la estructura de Productos (2026-10-03, `FiltrosExistencias`): buscador, «Filtros · N», panel de
         // píldoras en dos filas, chips de lo puesto, y en la fila del conteo «Copiar enlace», la vista y «Ordenar por».
-        <div className={`px-4 pb-3 pt-4 sm:px-5 ${verDetalle ? "" : "card-cayla"}`}>
+        <div className={`px-4 pb-3 pt-4 sm:px-5 ${verDetalle ? "" : "card-cayla existencias-filtros"}`}>
           <FiltrosExistencias
             busqueda={busqueda}
             onTeclear={teclear}
@@ -935,7 +949,7 @@ export function InventarioPanel({
             }}
             // Corto para que quepa entero a 375 px junto al botón «Filtros» (se cortaba en «…color o tall»). El color se sigue
             // pudiendo escribir: el buscador lo entiende igual.
-            placeholder={mostrarMarca ? "Prenda, marca o código…" : "Prenda, talla o código…"}
+            placeholder={mostrarMarca ? "Prenda, marca o código" : "Prenda, talla o código"}
             separa={separa}
             categorias={categorias}
             tallas={tallas}
@@ -1151,9 +1165,10 @@ export function InventarioPanel({
               <PaginacionLocal pagina={paginaTarjetas.pagina} totalPaginas={paginaTarjetas.totalPaginas} onPagina={irAPagina} />
               {herramientasDelPie}
             </span>
-            {/* La leyenda de las columnas de las tarjetas (ADR-0391): el número grande, la línea chica y sus dos tonos. */}
+            {/* La leyenda de las columnas de las tarjetas (ADR-0391): el número grande, la línea chica y sus dos tonos. En el celular no hace
+                falta: cada fila de la tarjeta lleva su nombre (Talla, Piso, Almacén). */}
             {separa && (
-              <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1 max-sm:hidden">
                 <span className="inline-flex items-center gap-1.5">
                   <b className="text-sm font-semibold text-tinta">2</b> en piso
                 </span>
@@ -1622,39 +1637,22 @@ export function InventarioPanel({
       )}
 
       {camara && (
-        <EscanerBusquedaBajoDemanda
+        <CamaraExistenciasBajoDemanda
           alFallar={() => setCamara(false)}
-          titulo="Escanear prenda"
-          pista="Centra la etiqueta de la prenda en el cuadro"
-          onCodigo={(codigo) => {
+          stock={stock}
+          ubicacionId={ubicacionId}
+          sede={sedeNombre}
+          // «Bajar en tandas» solo donde se puede bajar y en un aparato táctil: en el computador manda la pistola.
+          conTandas={puedeBajarAlPiso && esTactil()}
+          onPrenda={(codigo) => {
             setCamara(false);
-            // El bip dice si la encontró (abre su talla) o no (queda buscada en la lista): grave = «mira la pantalla».
-            return { tono: abrirPorCodigo(codigo) ? "verde" : "ambar" };
+            return abrirPorCodigo(codigo);
           }}
           onEscribir={() => {
             setCamara(false);
             enfocarBuscador();
           }}
           onClose={() => setCamara(false)}
-          // En el celular, la cámara también sirve para colgar un lote (Felipe 2026-10-26): «Bajar en tandas» lleva a la ráfaga de
-          // Bajar al piso (`?camara=1`, la misma de «Colgar en tandas» del Inicio de Almacén), que lee una tras otra y confirma de una
-          // vez. Solo donde se puede bajar y en un aparato táctil: en el computador manda la pistola y Bajar no abre la cámara sola.
-          modos={
-            puedeBajarAlPiso && esTactil()
-              ? {
-                  valor: "ver",
-                  opciones: [
-                    { clave: "ver", etiqueta: "Ver la prenda", icono: <Eye aria-hidden /> },
-                    { clave: "tandas", etiqueta: "Bajar en tandas", icono: <ArrowDownToLine aria-hidden /> },
-                  ],
-                  onCambio: (clave) => {
-                    if (clave !== "tandas") return;
-                    setCamara(false);
-                    router.push(HREF_COLGAR_EN_TANDAS);
-                  },
-                }
-              : undefined
-          }
         />
       )}
 
@@ -1722,9 +1720,9 @@ export function InventarioPanel({
       {/* Celular: la consulta más frecuente del piso («¿hay en M?») a un toque, fijo al alcance del pulgar — como en Cambios.
           Es una acción de esta pantalla, no navegación (ADR-0206). Con prendas marcadas, su lugar lo toma la barra. */}
       {stock.length > 0 && filasMarcadas.length === 0 && !camara && (
-        <BarraDeAbajo sola className="sm:hidden">
+        <BarraDeAbajo suelta className="sm:hidden">
           <button type="button" data-guia="existencias.escanear-celular" onClick={() => setCamara(true)} className="btn-cayla btn-primario gap-2.5">
-            <ScanLine size={20} aria-hidden />
+            <ScanLine aria-hidden className="h-5 w-5" />
             Escanear prenda
           </button>
         </BarraDeAbajo>

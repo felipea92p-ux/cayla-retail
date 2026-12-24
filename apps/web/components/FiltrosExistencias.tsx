@@ -6,7 +6,6 @@ import { ArrowUpDown, Building2, LayoutGrid, Palette, Rows3, Ruler, ScanLine, Sh
 import { BotonFiltros, DesplegablePildora, FilaPildoras, PanelPildoras, TODOS } from "@/components/ui/FiltrosPildora";
 import { Modal } from "@/components/ui/Modal";
 import { FiltrosRapidos } from "@/components/existencias/FiltrosRapidos";
-import { usePedidoDeFiltros } from "@/components/existencias/cabecera-existencias";
 import { avisar } from "@/components/ui/Avisos";
 import { useConsultaMedia } from "@/lib/useConsultaMedia";
 import { COOKIE_PANEL_FILTROS_EXISTENCIAS, guardarPanelFiltros, type EstadoPanelFiltros } from "@/lib/panel-filtros";
@@ -134,7 +133,7 @@ export function FiltrosExistencias({
   verComo?: VerComoBarra | null;
   /** Una aclaración bajo la fila del conteo (la de «Por colgar»). */
   nota?: ReactNode;
-  /** Abre la cámara (`EscanerBusqueda`). Un solo icono junto al buscador, desde `sm`: en el celular ya está el botón fijo de abajo. */
+  /** Abre la cámara (`CamaraExistencias`). Un solo icono junto al buscador, desde `sm`: en el celular ya está el botón fijo de abajo. */
   onEscanear?: () => void;
   /** Tallas que esperan el cuadre del piso: el atajo «Por colgar» no se dibuja (`FiltrosRapidos`). */
   enPausa?: number;
@@ -147,15 +146,6 @@ export function FiltrosExistencias({
   const [panelAbierto, setPanelAbierto] = useState(panelInicial === "abierto");
   const [hojaAbierta, setHojaAbierta] = useState(false);
   const esEscritorio = useConsultaMedia(MEDIA_ESCRITORIO);
-  // «Filtros» de la cabecera (solo en el celular, `FiltrosEnCabecera`): cada toque abre la hoja (patrón «previo + comparación», como
-  // «Ajustar stock»). El número vive fuera del componente: al montarse arranca en el de ahora y un toque viejo no abre nada.
-  const pedidoDeCabecera = usePedidoDeFiltros();
-  const [pedidoVisto, setPedidoVisto] = useState(pedidoDeCabecera);
-  if (pedidoDeCabecera !== pedidoVisto) {
-    setPedidoVisto(pedidoDeCabecera);
-    setHojaAbierta(true);
-  }
-
   function alTocarFiltros() {
     if (window.matchMedia(MEDIA_ESCRITORIO).matches) {
       const nuevo = !panelAbierto;
@@ -371,9 +361,9 @@ export function FiltrosExistencias({
               <ScanLine aria-hidden className="h-4 w-4" />
             </button>
           )}
-          {/* «Filtros»: solo el icono, con cuántos hay puestos en la esquina (2026-10-06). Bajo 640 px vive en la fila de íconos de la
-              cabecera, junto a «Resumen» (`FiltrosEnCabecera`, Felipe 2026-11-17): aquí se esconde y el buscador toma su lugar. */}
-          <span data-guia="existencias.filtros" className="flex shrink-0 max-sm:hidden">
+          {/* «Filtros»: solo el icono, con cuántos hay puestos en la esquina (2026-10-06). También en el celular, al costado de lo
+              que filtra (2026-12-23; del 2026-11-17 a ese día estuvo en la cabecera): abre su hoja, no ocupa la pantalla. */}
+          <span data-guia="existencias.filtros" className="flex shrink-0">
             <BotonFiltros
               soloIcono
               abierto={hojaAbierta || (esEscritorio && panelAbierto)}
@@ -383,8 +373,9 @@ export function FiltrosExistencias({
           </span>
         </div>
 
-        {/* La cifra: cuántas tarjetas trae la lista (y, con «Hoy», cuántas tallas). Sin frase de ayuda: ocupaba una línea entera. */}
-        <p className="order-3 min-w-0 flex-1 text-sm text-tinta/70 xl:order-2 xl:flex-none">
+        {/* La cifra: cuántas tarjetas trae la lista (y, con «Hoy», cuántas tallas). Sin frase de ayuda: ocupaba una línea entera.
+            En el celular va al costado del título (`OpcionesExistencias`): aquí solo queda con un caso de «Hoy», que suma sus tallas. */}
+        <p className={`order-3 min-w-0 flex-1 text-sm text-tinta/70 xl:order-2 xl:flex-none ${elegidos.hoy ? "" : "max-sm:hidden"}`}>
           <span aria-live="polite">
             {calculando && elegidos.hoy ? (
               // Con un caso de «Hoy» puesto la cifra es del plan: mientras llega, su lugar, no un «0 prendas».
@@ -416,7 +407,7 @@ export function FiltrosExistencias({
         {/* A la derecha, solo «Copiar enlace», y solo con la tabla (`orden` es de las tarjetas): la vista, el orden y el sonido viven en
             «Filtros ▸ Vista». */}
         {!orden && (
-          <div className="order-4 ml-auto flex shrink-0 items-center xl:order-3">
+          <div className="order-4 ml-auto flex shrink-0 items-center max-sm:hidden xl:order-3">
             {/* Copiar es la pieza del sistema (ronda 13): todo lo filtrado vive en la URL. Existencias muestra el stock de la sede de
                 quien la abre (salvo un líder mirando otra con `?ubicacion=`): se dice al copiar. */}
             <BotonCopiar

@@ -1,0 +1,5 @@
+# 2026-12-23 — Existencias en el celular
+
+- **Qué hice:** la línea de sede y fecha ya no se dibuja bajo 640 px en ninguna pantalla con `EncabezadoPagina` ni en el Inicio; en Existencias, los seis íconos pasaron a un menú con nombres (con «Descargar CSV» y el sonido al confirmar, que estaban al pie de la lista), los filtros al costado del buscador, la tarjeta dice Talla, Piso y Almacén con su color y su total, «Escanear prenda» flota solo, en rojo profundo y sin fondo, a 32 px del borde y «Colgar varias» muestra un color a la vez con filas para el dedo.
+- **Por qué:** a 375 px la primera prenda empezaba en y=462 y la página medía 2115 px; ahora empieza en y=248 y mide 1580 (mismos 5 productos de Tienda Lima, base local). En «Colgar varias» la talla L salía cortada, los − y + medían 20 px y «Colgar» quedaba bajo el pliegue.
+- **Qué se rompería sin esto:** un dato que solo viva en `detalle` no se ve en el teléfono si la pantalla no pide `detalleEnCelular` (ADR-0220, actualización del 2026-12-23).

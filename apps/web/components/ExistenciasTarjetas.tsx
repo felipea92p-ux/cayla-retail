@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { fotoQueDistingue } from "@/lib/color-estampado-reglas";
 import { MuestraEstampado } from "@/components/ui/MuestraEstampado";
 import { Check } from "lucide-react";
+import { MenuAcciones } from "@/components/ui/MenuAcciones";
 import { Chip } from "@/components/ui/Chip";
 import { precargarFotoFija, precargarMiniaturas } from "@/components/ui/precargar-miniaturas";
 import { FOTO_PANEL_TALLA, SIZES_MINIATURA_EXISTENCIAS } from "@/lib/fotos-tamanos";
@@ -102,6 +103,12 @@ function ColumnasTallas({
   const tono = marcaDelFiltro?.tono ?? "ambar";
   return (
     <div data-guia="existencias.tallas" role="group" aria-label="Tallas" className="vitrina-tira">
+      {/* En el celular cada fila lleva su nombre: ahí la leyenda del pie quedaba a varias pantallas (2026-12-23). El lector ya oye cada talla. */}
+      <span aria-hidden className="vitrina-rotulos text-xs text-secundario">
+        <span>Talla</span>
+        <span>{separa ? "Piso" : "Stock"}</span>
+        {separa && <span>Almacén</span>}
+      </span>
       {tallas.map((f) => {
         const c = celdaTarjeta(f, separa);
         const nombre = f.talla ?? "Única";
@@ -138,7 +145,7 @@ function ColumnasTallas({
               {nombre}
               {/* 0 colgadas y algo en almacén, pero el motor del piso decidió que no hace falta (una talla de las puntas que no se vende):
                   el visto verde del modal («No hace falta»), para que no se lea como una que falta colgar (Felipe 2026-10-31, opción A). */}
-              {c.noHaceFalta && !marca && <Check aria-hidden className="h-3 w-3 shrink-0 text-verde" />}
+              {c.noHaceFalta && !marca && <Check aria-hidden className="max-sm:hidden h-3 w-3 shrink-0 text-verde" />}
               {(marca === "cumple" || marca === "principal") &&
                 (Simbolo ? (
                   <span aria-hidden className={`grid h-3.5 w-3.5 place-items-center rounded-full bg-papel shadow-[0_0_0_1.25px_currentColor] ${TONO_INSIGNIA[tono]}`}>
@@ -149,18 +156,29 @@ function ColumnasTallas({
                 ))}
             </span>
             <span className={`text-lg leading-[1.1] tabular-nums ${c.estado === "agotada" ? "font-medium" : c.estado === "falta" ? "font-semibold" : c.piso === 0 ? "font-normal text-taupe" : "font-semibold"}`}>
-              {c.estado === "agotada" ? "—" : c.piso}
+              {c.estado === "agotada" ? (
+                <>
+                  <span className="sm:hidden">0</span>
+                  <span className="max-sm:hidden">—</span>
+                </>
+              ) : (
+                c.piso
+              )}
             </span>
             {separa && (
               <span className={`truncate whitespace-nowrap text-sm tabular-nums ${c.estado !== "normal" ? "font-semibold" : "text-taupe"}`}>
-                {c.estado === "normal" && !linea.cero ? (
-                  <>
-                    <b className="font-bold text-tinta">{numero}</b>
-                    {palabra.length > 0 ? ` ${palabra.join(" ")}` : ""}
-                  </>
-                ) : (
-                  linea.texto
-                )}
+                {/* En el celular, solo el número: su fila ya dice «Almacén». */}
+                <span className={`sm:hidden ${c.estado === "normal" && c.almacen > 0 ? "font-semibold text-tinta" : ""}`}>{c.almacen}</span>
+                <span className="max-sm:hidden">
+                  {c.estado === "normal" && !linea.cero ? (
+                    <>
+                      <b className="font-bold text-tinta">{numero}</b>
+                      {palabra.length > 0 ? ` ${palabra.join(" ")}` : ""}
+                    </>
+                  ) : (
+                    linea.texto
+                  )}
+                </span>
               </span>
             )}
           </button>
@@ -240,6 +258,14 @@ export function ExistenciasTarjetas({
   // La tarjeta, para devolverle el foco al cerrar una ventana abierta desde el menú «⋯» (el menú no deja un botón al que volver).
   const tarjetas = useRef(new Map<string, HTMLElement>());
   const sinFotoDe = (p: PrendaAgrupada<FilaExistencias>) => <SinFoto tamano="h-full w-full" colorHex={p.colorHex} {...categoriaDe(p)} />;
+  const muestraDe = (h: PrendaAgrupada<FilaExistencias>) => (
+    <i
+      aria-hidden
+      data-color-dato
+      className="h-3.5 w-3.5 shrink-0 rounded-full border border-borde-control"
+      style={{ background: fondoDelPunto(h.colorHex, h.colorTonos) ?? "var(--color-papel)" }}
+    />
+  );
   const ventas = (f: FilaExistencias) => (f.ritmoReciente?.tipo === "medida" ? f.ritmoReciente.unidadesDia : 0);
 
   return (
@@ -266,6 +292,11 @@ export function ExistenciasTarjetas({
         // La chapa de colores sobre la foto: hasta 5 todos; con más, 3 (el que se ve entre ellos) y «+N», que abre el modal.
         const chapa = coloresDeChapa(m.colores, pFijo.clave);
         const filo = separa ? filoDeTarjeta(tallasVista, separa) : null;
+        // Las mismas cifras libres de la tira, sumadas (la pastilla del celular).
+        const unidades = tallasVista.reduce((s, f) => {
+          const c = celdaTarjeta(f, separa);
+          return s + c.piso + c.almacen;
+        }, 0);
         // Con un filtro, cuántas tallas de un color lo cumplen (el punto del color lleva la marca; «+N» la lleva si la cumple uno escondido).
         const cumplenDe = (h: PrendaAgrupada<FilaExistencias>) => (marcaDelFiltro ? (tallasCompletas?.(h) ?? h.tallas).filter(marcaDelFiltro.coincide).length : 0);
         const ocultosCumplen = chapa.ocultos > 0 ? m.colores.filter((h) => !chapa.visibles.includes(h) && cumplenDe(h) > 0).length : 0;
@@ -430,9 +461,45 @@ export function ExistenciasTarjetas({
                 )}
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                {/* En el celular el color se elige aquí, por su nombre: dos puntos de 44 px tapaban media foto (2026-12-23). */}
+                <span className="flex min-w-0 flex-1 items-center sm:hidden">
+                  {m.colores.length > 1 ? (
+                    <MenuAcciones
+                      etiqueta={`Color de ${p.referencia}: ${p.color ?? "sin color"}`}
+                      guia="existencias.color"
+                      cara={{
+                        clase: "area-dedo -ml-1 inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-sm px-1 text-sm font-semibold text-tinta",
+                        contenido: (
+                          <>
+                            {muestraDe(p)}
+                            <span className="min-w-0 truncate">{p.color ?? "Sin color"}</span>
+                          </>
+                        ),
+                      }}
+                      items={m.colores.map((h) => ({
+                        clave: h.clave,
+                        etiqueta: h.color ?? "Sin color",
+                        icono: muestraDe(h),
+                        elegida: h.clave === pFijo.clave,
+                        n: cumplenDe(h),
+                        queCuenta: marcaDelFiltro ? `tallas ${marcaDelFiltro.etiqueta.toLocaleLowerCase("es")}` : undefined,
+                        onSelect: () => setElegida((previa) => ({ ...previa, [m.clave]: h.clave })),
+                      }))}
+                    />
+                  ) : (
+                    <span className="flex h-8 min-w-0 items-center gap-1.5 text-sm font-semibold text-tinta">
+                      {muestraDe(p)}
+                      <span className="min-w-0 truncate">{p.color ?? "Sin color"}</span>
+                    </span>
+                  )}
+                </span>
                 {/* Solo el color que se ve: las cifras de la tira son de él, y los otros colores ya están en los puntos de la foto. «Beige · 2
                     colores» hacía dudar de qué color era el número (Formidable 2026-10-31, prueba ciega). */}
-                <span className="min-w-0 truncate text-sm font-semibold text-tinta">{p.color ?? "Sin color"}</span>
+                <span className="min-w-0 truncate text-sm font-semibold text-tinta max-sm:hidden">{p.color ?? "Sin color"}</span>
+                {/* Cuántas quedan de este color, de una mirada: rojo si se acabó, ámbar si alguna talla pide algo, verde si está bien. */}
+                <Chip versalitas={false} tono={unidades === 0 ? "rojo" : filo ? "ambar" : "verde"} className="shrink-0 sm:hidden">
+                  {unidades === 0 ? "Agotado" : `${unidades} ${unidades === 1 ? "ud." : "uds."}`}
+                </Chip>
                 {p.danado > 0 && <Chip tono="rojo" className="shrink-0">{p.danado} {p.danado === 1 ? "dañada" : "dañadas"}</Chip>}
                 {p.apartado > 0 && <Chip tono="pizarra" className="shrink-0">{p.apartado} {p.apartado === 1 ? "apartada" : "apartadas"}</Chip>}
               </div>
@@ -451,7 +518,8 @@ export function ExistenciasTarjetas({
             </div>
 
             {/* El pie, a todo el ancho (debajo de la foto y de la tira): lo que toca con su nombre y «Más». */}
-            <div className="col-span-2 grid min-w-0">
+            {/* En el celular solo con «Por colgar» puesto, que es la lista de trabajo: mirando, tocar la tarjeta abre todo eso (2026-12-23). */}
+            <div className={`vitrina-pie col-span-2 grid min-w-0 ${marcaDelFiltro?.esColgar ? "" : "max-sm:hidden"}`}>
               <PieTarjeta etiqueta={etiqueta} boton={boton} opciones={opciones} onBoton={alBoton} onOpcion={alElegir} />
             </div>
           </article>

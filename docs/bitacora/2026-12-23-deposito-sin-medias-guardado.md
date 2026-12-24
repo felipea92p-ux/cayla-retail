@@ -1,0 +1,4 @@
+## 2026-12-23 (Al guardar, ni otro envío por el mismo ni plata que no se vio)
+Qué hice: en «Depósito de la máquina», si lo cobrado de los días marcados cambió desde que se abrió la hoja, ya no guarda: lo dice y vuelve a leer. Si un envío quedó sin respuesta y se toca «Registrar» con otra cosa (monto, máquina, días, pagos, mes de SUNAT o de planilla, quién se la lleva), avisa que el primero sí se guardó. Migración 20261223213000.
+Por qué así: lo visto viaja en una cabecera (`x-cobrado-visto`), así la web y la base se pueden publicar en cualquier orden; el envío repetido usa la huella que ya usan caja y ventas (ADR-0398).
+Qué se rompería sin esto: la comisión subía sin que nadie la viera, y la hoja respondía «registrado» con el depósito anterior: el nuevo nunca se anotaba. En SUNAT, además, las líneas quedaban sumando más que el pago.

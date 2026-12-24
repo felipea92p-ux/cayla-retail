@@ -2,7 +2,7 @@
   "guia": "finanzas.gastos",
   "ruta": "/finanzas/gastos",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 142,
+  "total": 141,
   "controles": {
     "components/ConsultaDocumento.tsx": [
       "CampoTexto «{contador ? ( <> {}»",
@@ -17,7 +17,6 @@
     "components/EscanerBusqueda.tsx": [
       "button «Cerrar la cámara»",
       "button «Buscar escribiendo»",
-      "SegmentoDeslizante «Qué hacer con la cámara»",
       "button «Listo ·»",
       "button «Mejor buscar escribiendo»"
     ],

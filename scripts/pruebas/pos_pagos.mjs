@@ -34,7 +34,11 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ORIGINAL = readFileSync(join(RAIZ, "supabase", "migrations", "20261108023000_depositos_de_maquina_pago_por_pago.sql"), "utf8");
 const FRENO = "  if exists (select 1 from pg_temp.pagos_del_abono where depositado) then";
 if (!ORIGINAL.includes(FRENO)) throw new Error("La prueba no encuentra el freno que muta: actualiza FRENO.");
-const MIGRACION = MUTANTE ? ORIGINAL.replace(FRENO, "  if false then") : ORIGINAL;
+// Encima de la original van los cambios posteriores a sus funciones: sin esto la suite probaría la versión vieja de la comisión.
+const POSTERIORES = ["20261223194000_comision_de_un_pago_pide_la_tarifa_una_vez.sql", "20261223210000_pagos_por_depositar_rapido.sql"]
+  .map((archivo) => readFileSync(join(RAIZ, "supabase", "migrations", archivo), "utf8"))
+  .join("\n");
+const MIGRACION = `${MUTANTE ? ORIGINAL.replace(FRENO, "  if false then") : ORIGINAL}\n${POSTERIORES}`;
 
 function correr(sql) {
   try {
@@ -185,6 +189,15 @@ select 'libera|' || count(*) filter (where depositado) || ',' || ${PENDIENTE} fr
 -- Ya libres, los dos pagos se pueden volver a depositar.
 select 'se_vuelve_a_depositar|' || ((retail.registrar_abono_pos_pagos(:'izi', :'ibk', date '2026-11-06', 135.80, ${pagos("q1", "q2")}, 'otra vez', null)) ->> 'pagos');
 `), { mismo_deposito: "true", uno_solo: "1", libera: "0,275.60", se_vuelve_a_depositar: "2" });
+
+// La hoja del depósito tardaba segundos porque cada comisión leía la tarifa 6 veces (2026-12-23). Se cuenta de verdad: 2 comisiones por
+// pago (la de su medio y la de tarjeta), 1 lectura cada una.
+verificar("la tarifa se lee una vez por comisión", correr(`${ESCENA}
+set local track_functions = 'all';
+select coalesce(pg_stat_get_xact_function_calls('retail.fn_pos_tarifa(uuid,text,date)'::regprocedure), 0) as antes \\gset
+select count(*) as filas from ${LISTA} \\gset
+select 'lecturas_por_pago|' || ((pg_stat_get_xact_function_calls('retail.fn_pos_tarifa(uuid,text,date)'::regprocedure) - :antes) / nullif(:filas, 0));
+`), { lecturas_por_pago: "2" });
 
 verificar("solo el líder", correr(`${ESCENA}
 set local request.jwt.claim.sub = '${MICAELA}';

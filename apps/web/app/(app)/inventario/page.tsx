@@ -47,9 +47,7 @@ import { getBarridoEstado } from "@/lib/barrido-piso";
 import { getCuadrePisoEstado } from "@/lib/cuadre-piso";
 import { avisoDeBarrido } from "@/lib/barrido-piso-reglas";
 import { CifrasExistencias } from "@/components/existencias/CifrasExistencias";
-import { ResumenExistencias } from "@/components/existencias/ResumenExistencias";
-import { FiltrosEnCabecera } from "@/components/existencias/FiltrosEnCabecera";
-import { AvisosExistencias } from "@/components/existencias/AvisosExistencias";
+import { OpcionesExistencias } from "@/components/existencias/OpcionesExistencias";
 import { ValorInventarioExistencias } from "@/components/existencias/ValorInventarioExistencias";
 import { pideAjustar, vueltaAEditar } from "@/lib/existencias-ajustar-desde-editar";
 import { pideSepararDanada } from "@/lib/danadas-lugar";
@@ -382,7 +380,7 @@ export default async function InventarioPage({
   } satisfies Omit<ComponentProps<typeof InventarioPanel>, "plan" | "ritmo">;
 
   // Las cifras de la sede y el valor a costo: las mismas props a la derecha de la cabecera (desde 640 px) y en la hoja «Resumen» del
-  // celular (`ResumenExistencias`, Felipe 2026-11-17).
+  // celular (`HojaResumen`, Felipe 2026-11-17).
   const propsCifras = {
     sede: ubicacionActiva?.nombre ?? "esta sede",
     separa,
@@ -405,8 +403,10 @@ export default async function InventarioPage({
   marcar("lista");
   paraLaLinea = { sedeId: ubicacionActivaId, propsPanel, plan: planParaPanel, ritmo: ritmoParaPanel };
 
+  const pendientesPorRegularizar = await porRegularizar;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-sm:space-y-4">
       {/* Sin selector de sede propio ni interruptor de «datos de prueba» a propósito (Felipe,
           2026-09-22): el selector global de la barra superior ya cambia toda la app, y uno
           segundo acá desacomodaba el layout al abrirse; el de «datos de prueba» se quitó del
@@ -423,24 +423,27 @@ export default async function InventarioPage({
         // se hace en cada tarjeta, «Cuadrar el piso» y lo demás pendiente están en «Pendientes», y Recibir, Contar, Trasladar y
         // Apartados siguen en el menú lateral. `/inventario/bajar` conserva su ruta, sin botón en esta pantalla. La única excepción es
         // «Ajustar stock» (ADR-0494, Felipe 2026-10-23): el stock se carga aquí y no en Catálogo, y lo que no se ve no se usa.
-        // En el celular va junto a «Resumen», los dos en ícono: las cifras y el valor a costo se abren desde ahí (Felipe 2026-11-17).
-        // Y, también solo en el celular, «Filtros» (sale de la barra del buscador) y «Avisos» (el piso sin cuadrar ya no es una franja
-        // sobre las prendas: es un ícono que late y abre su hoja). Los dos hablan con la lista por `cabecera-existencias.ts`.
+        // En el celular, todo eso va agrupado en un «⋯» con sus nombres (`accionesCelular`, 2026-12-23): seis íconos sueltos no decían qué hacían.
         acciones={
           <>
             <BotonAjustarStock ubicacionId={ubicacionActivaId} puedeAjustar={puede(persona, "ajustarStock")} />
             {/* Con un barrido abierto, su banda (debajo) ya lleva a él: el botón repetía el destino (2026-11-26). */}
             {puedeBajarAlPiso && !barridoAbierto && <BotonBarrido />}
-            {muestraPorRegularizar && <BotonPorRegularizar ubicacionId={ubicacionActivaId} pendientes={await porRegularizar} />}
-            <ResumenExistencias key={`resumen-${ubicacionActivaId}`} cifras={propsCifras} valor={propsValor} />
-            {/* Sin prendas no hay barra de filtros que abra la hoja: el botón no se dibuja. */}
-            {stock.length > 0 && <FiltrosEnCabecera />}
-            <AvisosExistencias
-              key={`avisos-${ubicacionActivaId}`}
-              pisoSinCuadrarAntes={pisoSinCuadrarAntes && barridoAbierto === null}
-              puedeCuadrar={puedeBajarAlPiso}
-            />
+            {muestraPorRegularizar && <BotonPorRegularizar ubicacionId={ubicacionActivaId} pendientes={pendientesPorRegularizar} />}
           </>
+        }
+        accionesCelular={
+          <OpcionesExistencias
+            key={`opciones-${ubicacionActivaId}`}
+            ubicacionId={ubicacionActivaId}
+            puedeAjustar={puede(persona, "ajustarStock")}
+            conBarrido={puedeBajarAlPiso && !barridoAbierto}
+            porRegularizar={muestraPorRegularizar ? pendientesPorRegularizar : undefined}
+            pisoSinCuadrarAntes={pisoSinCuadrarAntes && barridoAbierto === null}
+            puedeCuadrar={puedeBajarAlPiso}
+            cifras={propsCifras}
+            valor={propsValor}
+          />
         }
       >
         {/* `w-full lg:w-auto`, el mismo ancho que `ResumenSede` pide para sí, ahora en su caja: bajo 640 px la caja se esconde. */}
@@ -473,7 +476,7 @@ export default async function InventarioPage({
             </BotonVer>
           }
         >
-          {avisoBarrido.detalle}
+          <span className="max-sm:hidden">{avisoBarrido.detalle}</span>
         </Aviso>
       )}
 

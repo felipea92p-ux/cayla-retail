@@ -59,6 +59,8 @@ import { Volver } from "@/components/ui/Volver";
 import { Aviso } from "@/components/ui/Aviso";
 import { Vacio } from "@/components/ui/Vacio";
 import { Boton } from "@/components/ui/campos";
+import { CELULAR, useEnCelular } from "@/components/ui/useEnCelular";
+import { VariasEnCelular } from "@/components/existencias/VariasEnCelular";
 import { fondoDelPunto } from "@/lib/color-combinado";
 
 type Prenda = PrendaAgrupada<FilaExistencias>;
@@ -281,6 +283,7 @@ export function FlujoTalla({
   });
   // «Llenar todas con» de la tabla de Colgar varias: lo tecleado, para que la caja no se borre al rellenar.
   const [relleno, setRelleno] = useState("");
+  const enCelular = useEnCelular();
   // Cómo estaba la tabla al entrar a «Llenar todas con»: adonde vuelve si lo que se escriba no es una cantidad.
   const antesDelRelleno = useRef<Record<string, number>>({});
   // Lo que se teclea en las cajas de cantidad: lo que no es una cantidad se queda a la vista, en la caja, y nunca le llega a los números.
@@ -625,10 +628,12 @@ export function FlujoTalla({
     }
   }
 
-  // Al cambiar de paso, el cursor va a su primer campo (o a su primer botón): con teclado se sigue sin el mouse.
+  // Al cambiar de paso, el cursor va a su primer campo (o a su primer botón): con teclado se sigue sin el mouse. En el celular va a un botón:
+  // con el cursor en una caja, el teclado del teléfono se abría solo y tapaba media hoja (2026-12-23).
   const cuerpo = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = cuerpo.current?.querySelector<HTMLElement>("input, textarea, button:not([disabled])");
+    const enTelefono = window.matchMedia(CELULAR).matches;
+    const el = cuerpo.current?.querySelector<HTMLElement>(enTelefono ? "button:not([disabled])" : "input, textarea, button:not([disabled])");
     el?.focus({ preventScroll: true });
   }, [i, tipo]);
 
@@ -772,21 +777,33 @@ export function FlujoTalla({
                   escrita.rechazar(relleno, REGLA_RELLENO);
                   setRelleno("");
                 }}
-                className={`h-9 w-14 rounded-md border vd-hundido text-center text-sm font-semibold tabular-nums outline-none placeholder:text-tinta/30 focus:bg-papel ${rellenoInvalido ? "border-rojo text-rojo-profundo focus:border-rojo" : "border-borde-control text-tinta focus:border-taupe"}`}
+                className={`h-9 w-14 rounded-md border max-sm:h-11 vd-hundido text-center text-sm font-semibold tabular-nums outline-none placeholder:text-tinta/30 focus:bg-papel ${rellenoInvalido ? "border-rojo text-rojo-profundo focus:border-rojo" : "border-borde-control text-tinta focus:border-taupe"}`}
               />
               {subiendo ? (
-                <button type="button" disabled={nColgado === 0} onClick={() => conAtajo({ ...todoLoColgado })} title="Todo lo que está colgado de cada talla" className="btn-cayla btn-secundario btn-chico">
+                <button type="button" disabled={nColgado === 0} onClick={() => conAtajo({ ...todoLoColgado })} title="Todo lo que está colgado de cada talla" className="btn-cayla btn-secundario btn-chico max-sm:disabled:hidden">
                   Todo lo colgado ({nColgado})
                 </button>
               ) : (
-                <button type="button" disabled={nFalta === 0} onClick={() => conAtajo({ ...loQueFalta })} title="1 en cada talla sin ninguna colgada" className="btn-cayla btn-secundario btn-chico">
+                <button type="button" disabled={nFalta === 0} onClick={() => conAtajo({ ...loQueFalta })} title="1 en cada talla sin ninguna colgada" className="btn-cayla btn-secundario btn-chico max-sm:disabled:hidden">
                   Solo lo que falta ({nFalta})
                 </button>
               )}
-              <button type="button" disabled={tot.total === 0} onClick={() => conAtajo({})} className="btn-cayla btn-sutil btn-chico">
+              <button type="button" disabled={tot.total === 0} onClick={() => conAtajo({})} className="btn-cayla btn-sutil btn-chico max-sm:disabled:hidden">
                 Vaciar
               </button>
             </div>
+            {enCelular ? (
+              <VariasEnCelular
+                colores={colores}
+                inicial={prenda.clave}
+                subiendo={subiendo}
+                faltan={faltan}
+                cant={cant}
+                porColor={tot.porColor}
+                onValor={poner1}
+                cajaDe={(id, n, tope) => cajaDe(id, n, tope, (v) => poner({ cant: { ...cant, [id]: v } }))}
+              />
+            ) : (
             <div className="scroll-cayla max-h-[52vh] overflow-auto rounded-xl border border-sand bg-papel">
               <table className="w-full border-separate border-spacing-0 text-sm">
                 <thead>
@@ -885,12 +902,13 @@ export function FlujoTalla({
                 )}
               </table>
             </div>
+            )}
             {problemaTabla && (
               <Aviso tono="atencion" chico className="mt-2">
                 {problemaTabla}
               </Aviso>
             )}
-            <p className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-taupe">
+            <p className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-taupe max-sm:hidden">
               {!subiendo && <span className="inline-flex items-center gap-1.5"><i aria-hidden className="inline-block h-2.5 w-3 rounded-[3px] border border-ambar/40 bg-ambar/[0.14]" />falta en el piso</span>}
               <span /* beige-fijo: muestra del rayado en la leyenda, un dibujo de líneas */ className="inline-flex items-center gap-1.5"><i aria-hidden className="inline-block h-2.5 w-3 rounded-[3px] border border-sand bg-[repeating-linear-gradient(135deg,transparent_0_2px,var(--color-sand)_2px_3px)]" />{subiendo ? "nada colgado" : "no hay en almacén"}</span>
             </p>
@@ -1087,13 +1105,13 @@ export function FlujoTalla({
     // `min-w-0`: este flujo es hijo de una grilla de una columna `auto` (`PanelTalla`); sin él su ancho mínimo era el de la tabla de «Colgar
     // varias» (372 px) y en el celular la hoja entera se deslizaba de lado, con «Continuar →» cortado. Con él, la tabla scrollea en su caja.
     <div onKeyDown={alTeclear} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* La acción, la talla y los pasos. */}
-      <div className="grid grid-cols-1 gap-2.5 border-b border-sand px-[18px] py-3">
-        <p className="flex items-center gap-2 text-sm text-tinta">
+      {/* La acción, la talla y los pasos. En el celular la acción y la prenda ya son el título de la hoja: quedan solo los pasos. */}
+      <div className={`grid grid-cols-1 gap-2.5 border-b border-sand px-[18px] py-3 max-sm:px-0 max-sm:pt-0 ${pasos.length > 1 ? "" : "max-sm:hidden"}`}>
+        <p className="flex max-sm:hidden items-center gap-2 text-sm text-tinta">
           <i aria-hidden className="h-4 w-4 shrink-0 rounded-full shadow-[0_0_0_1px_var(--color-sand)]" style={{ background: fondoContexto }} />
           <span className="min-w-0 truncate">
             <b className="font-semibold">{NOMBRE_FLUJO[tipo]}</b>
-            <span className="text-taupe">
+            <span className={`text-taupe ${tipo === "colgarVarias" || tipo === "subirVarias" ? "max-sm:hidden" : ""}`}>
               {" · "}
               {tipo === "colgarVarias" || tipo === "subirVarias" ? `${colores.length} ${colores.length === 1 ? "color" : "colores"} · todas las tallas` : `${prenda.color ?? "Sin color"} · talla ${fila.talla ?? "Única"}`}
             </span>
@@ -1114,7 +1132,7 @@ export function FlujoTalla({
         )}
       </div>
 
-      <div ref={cuerpo} key={`${tipo}-${paso}`} className="anim-asentar scroll-cayla min-h-0 flex-1 overflow-y-auto px-[18px] pb-4 pt-4">
+      <div ref={cuerpo} key={`${tipo}-${paso}`} className="anim-asentar scroll-cayla min-h-0 flex-1 overflow-y-auto px-[18px] pb-4 pt-4 max-sm:px-0">
         <CampoGuiado id={paso} guia={guia} retiene="fila">
           {cuerpoDelPaso()}
         </CampoGuiado>
@@ -1127,7 +1145,8 @@ export function FlujoTalla({
         )}
       </div>
 
-      <div className="grid gap-2 border-t border-sand bg-papel px-[18px] pb-4 pt-3">
+      {/* En el celular la que se desplaza es la hoja entera: el pie se pega a su borde para que «Colgar» no quede bajo el pliegue (2026-12-23). */}
+      <div className={enCelular ? "pie-hoja-fijo grid gap-2 pt-3" : "grid gap-2 border-t border-sand bg-papel px-[18px] pb-4 pt-3"}>
         {error && (
           <Aviso tono="error">{error}</Aviso>
         )}

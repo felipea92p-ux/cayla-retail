@@ -86,9 +86,12 @@ export function EsqueletoPantalla({ titulo }: { titulo?: string | null } = {}) {
         </p>
       ) : null}
       <div aria-hidden className="flex flex-col gap-3">
-        <Banda ancho={18} />
+        {/* La línea «sede · fecha»: solo desde 640 px, como en la cabecera de verdad. */}
+        <div className="max-sm:hidden">
+          <Banda ancho={18} />
+        </div>
         {titulo ? (
-          <p className="font-display mt-1 text-4xl leading-none tracking-tight text-tinta sm:text-[46px]">{titulo}</p>
+          <p className="font-display mt-1 text-3xl leading-none tracking-tight text-tinta sm:text-[46px]">{titulo}</p>
         ) : (
           <div className="h-10 w-64 max-w-[70%] animate-pulse rounded-sm bg-tinta/10" />
         )}
