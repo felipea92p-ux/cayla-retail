@@ -5,6 +5,7 @@ import { Movimientos, MovimientosEsperando } from "@/components/finanzas/bolsill
 import { hoyLima } from "@/lib/fechas-lima";
 import { anotarBloques, anotarTiempos, relojDelResumen, conIgvDelMesAnterior, conSueldosEstimados, getConfianzaFinanzas, lectorDelResumen, resumenJunto } from "@/lib/resumen-finanzas";
 import { estadoDelMesYaLeido, flujoDelResumen, leerVerResumen } from "@/lib/resumen-finanzas-reglas";
+import { fallaDelGrupo } from "@/lib/resumen-finanzas-partes";
 import { crearCupos } from "@/lib/cupos";
 import { getBalancePorTienda, getBalancePorTiendaDeFilas } from "@/lib/balance";
 import { getEstadoResultados, getFaltaDelMes } from "@/lib/resultados";
@@ -49,7 +50,8 @@ import { mesAnterior } from "@/lib/resultados-reglas";
 // termina, en el orden de la pantalla (el anterior y el presupuesto, el estado de resultados, la comparación, la inversión, las ventas por día y,
 // al final, el balance de cada sede, la tabla de abajo).
 // Y ni el estado de resultados del mes ni el flujo de caja se piden dos veces: si el resumen ya los armó igual (todas las sedes, del 1 a hoy; la
-// proyección con sus cobros), se usan esos (`estadoDelMesYaLeido`, `flujoDelResumen`).
+// proyección con sus cobros), se usan esos (`estadoDelMesYaLeido`, `flujoDelResumen`). Y si esa lectura del mes se CAE, se dice y no se pide lo mismo
+// otra vez (`fallaDelGrupo`, ADR-0774): a una base que ya pasó los 8 s, repetirle las dos consultas más pesadas la ahogaba más.
 const CUPOS_PESADOS = 3;
 
 /** ¿Lo pedido es una sede (o la propia de quien no ve todo)? Entonces la base no arma la caja que viene dentro del resumen (`flujo` «no aplica»). */
@@ -115,6 +117,8 @@ export default async function ResumenFinanzasPage({ searchParams }: { searchPara
   // tras la puerta, sin esperar al resumen. Si la apuesta falla (la base resolvió otra sede), `estadoDelMesYaLeido` da null y se pide aparte, como antes.
   // Con el IGV de las ventas (ADR-0624) para que «Cada sede, junta» diga lo vendido con IGV; si no se puede leer, la tabla sale sin IGV y lo dice.
   const erMesP = (mismoQueElResumen ? delMesP : puerta.then(() => null)).then(async (l) => {
+    const caido = fallaDelGrupo(l);
+    if (caido) return { datos: [], falla: caido };
     const yaLeido = l ? estadoDelMesYaLeido(l.datos, tramo) : null;
     const lectura = yaLeido ? { datos: yaLeido, falla: null } : await pesada(() => getEstadoResultados(tramo.desde, tramo.hasta));
     return conIgvDeLasVentasDe(tramo.desde, tramo.hasta, lectura);
@@ -145,11 +149,13 @@ export default async function ResumenFinanzasPage({ searchParams }: { searchPara
   const cajasPorSedeP = !veTodo
     ? Promise.resolve(null)
     : mismoQueElResumen
-      ? delMesP0.then((l) =>
-          l.balance && l.balance.corte === tramo.hasta
+      ? delMesP0.then((l) => {
+          const caido = fallaDelGrupo(l);
+          if (caido) return { datos: [], falla: caido };
+          return l.balance && l.balance.corte === tramo.hasta
             ? getBalancePorTiendaDeFilas(tramo.hasta, l.balance.filas)
-            : Promise.all([minimoP, puerta, activasP]).then(() => pesada(() => getBalancePorTienda(tramo.hasta))),
-        )
+            : Promise.all([minimoP, puerta, activasP]).then(() => pesada(() => getBalancePorTienda(tramo.hasta)));
+        })
       : Promise.all([minimoP, puerta, activasP]).then(() => pesada(() => getBalancePorTienda(tramo.hasta)));
 
   // Las livianas, fuera del turnero y tras la puerta (la confianza y el costo estimado de cada sede no son tan livianas: ~0,7 s y ~0,3 s por sede).

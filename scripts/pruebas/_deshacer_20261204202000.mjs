@@ -28,6 +28,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
 import { DESHACER_VENTA_INTERNA, REHACER_VENTA_INTERNA } from "./_deshacer_20261204224000.mjs";
 import { DESHACER_LINEAS } from "./_deshacer_20261205151000.mjs";
 
@@ -74,7 +75,8 @@ export const DESHACER_DOS_COSTOS = texto
       .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
       .join("\n")}\nend $deshacer_dos_costos$;\n`
   : "";
+// 20261224171000 (ADR-0774) cambió después `fn_conteo_explicado`: se deshace antes; la vuelve a pegar REHACER_VENTA_INTERNA al final.
 export const REHACER_DOS_COSTOS = texto
-  ? `${DESHACER_LINEAS}reset role;\n${texto}\nreset lock_timeout;\n${puerta}\nreset lock_timeout;\n${REHACER_VENTA_INTERNA}`
+  ? `${DESHACER_DIARIO_UNA_VEZ}${DESHACER_LINEAS}reset role;\n${texto}\nreset lock_timeout;\n${puerta}\nreset lock_timeout;\n${REHACER_VENTA_INTERNA}`
   : "";
 export const PEGAR_DE_NUEVO_DOS_COSTOS = (migracion) => `${DESHACER_DOS_COSTOS}${migracion}\n${REHACER_DOS_COSTOS}`;

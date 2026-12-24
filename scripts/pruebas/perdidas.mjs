@@ -47,6 +47,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { anioEscena, fecha, hora } from "./_escena_futura.mjs";
+import { DESHACER_DIARIO_UNA_VEZ, PEGAR_DE_NUEVO_SIN_DIARIO, REHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
@@ -617,6 +618,7 @@ function dolar(sql) {
 //   La prueba lee el ARCHIVO de la migración, no una copia: lo que se pega es lo que se prueba. En el CI la migración ya está
 //   aplicada, así que el «antes» se arma ejecutando su propio bloque «DESHACER (DOWN)» (que así queda probado y no se pudre)
 //   y el «después» volviéndola a pegar. Todo vive en la transacción de la escena, con ROLLBACK.
+//   20261224171000 (ADR-0774) cambió después las mismas funciones: se deshace antes, y se vuelve a pegar donde la prueba mira las de hoy.
 //   Datos: las pérdidas de la escena de marzo (conteo, resta a mano, dañada botada, traslado con faltante y venta
 //   anulada no vendible: las cinco reglas) más una diferencia de caja de S/ 5 (6599) y un redondeo de S/ 0.08 (6598), que
 //   empiezan igual que la 659 y NO son mermas.
@@ -636,7 +638,9 @@ const bloqueDo = (texto, etiqueta) => {
 };
 const entre = (sql, etiqueta) => `$${etiqueta}$${sql}$${etiqueta}$`;
 const ASIENTOS_6951 = `pg_get_functiondef('retail.fn_asientos(date, date, uuid)'::regprocedure)`;
-const ER_6951 = `pg_get_functiondef('retail.fn_estado_resultados(date, date, uuid)'::regprocedure)`;
+// El cuerpo del Estado de resultados vive en su «_de» desde 20261224171000 (ADR-0774); con esa deshecha, en la de siempre. El tipo se escribe con o sin
+// `retail.` según el `search_path` de la sesión: se quita para comparar solo la función.
+const ER_6951 = `(select replace(pg_get_functiondef(p.oid), ' retail.diario_armado', ' diario_armado') from pg_proc p where p.pronamespace = 'retail'::regnamespace and p.proname in ('fn_estado_resultados_de', 'fn_estado_resultados') order by p.proname desc limit 1)`;
 /** Una foto del diario y del Estado de resultados de marzo, y de cómo están escritas las dos funciones. */
 const FOTO_6951 = (n) => `
 create temp table dia_${n} as select * from retail.fn_asientos(${fecha("03-01")}, ${fecha("03-31")});
@@ -718,11 +722,11 @@ create temp table huellas (paso text, asientos text, er text);
 ${cuerpo}`;
 const CORRIDA_6951 = `
 ${FOTO_6951("hoy")}
-${DESHACER_6951}
+${DESHACER_DIARIO_UNA_VEZ}${DESHACER_6951}
 ${FOTO_6951("antes")}
 ${MIGRACION_6951}
-${FOTO_6951("despues")}
-${MIGRACION_6951}
+${REHACER_DIARIO_UNA_VEZ}${FOTO_6951("despues")}
+${PEGAR_DE_NUEVO_SIN_DIARIO(MIGRACION_6951)}
 insert into huellas select 'otra_vez', md5(${ASIENTOS_6951}), md5(${ER_6951});
 ${DEVUELVE_SESION_6951}`;
 
@@ -735,7 +739,7 @@ select pg_temp.k('PC${clave}'), pg_temp.k('PER${clave}'), ${mes}, '${alcance}', 
 `;
 const CASOS_6951_GUARDA_A = `
 -- [A] Así llega al CI: la migración YA aplicada. Después se cierra marzo de T (con la 6951 en su foto).
-${cierreDe("6A", fecha("03-01"), "ubicacion", ":'t'")}
+${DESHACER_DIARIO_UNA_VEZ}${cierreDe("6A", fecha("03-01"), "ubicacion", ":'t'")}
 create temp table g_repegar as select pg_temp.intento(${entre(MIGRACION_6951, "MIGRA")}) as msg;
 create temp table g_deshacer as select pg_temp.intento(${entre(DESHACER_6951, "ABAJO")}) as msg;
 ${DEVUELVE_SESION_6951}
@@ -748,7 +752,7 @@ select 'MG2 y DESHACERLA con un mes cerrado se niega (su foto guarda la 6951) y 
 `;
 const CASOS_6951_GUARDA_B = `
 -- [B] Como está HOY en producción: sin la migración (se deshace y se borra la cuenta). Un mes de T y de la empresa, cerrados.
-${DESHACER_6951}
+${DESHACER_DIARIO_UNA_VEZ}${DESHACER_6951}
 delete from retail.cuentas where codigo = '6951';
 ${cierreDe("6B", fecha("03-01"), "ubicacion", ":'t'")}
 ${cierreDe("6C", fecha("02-01"), "empresa", "null")}
@@ -763,7 +767,7 @@ select 'MG4 y no deja NADA hecho: la 6951 no entró al plan y fn_asientos y el E
 `;
 const CASOS_6951_GUARDA_C = `
 -- [C] Sin la migración y con un mes que se REABRIÓ (ya no está cerrado): no hay nada congelado que proteger; pega.
-${DESHACER_6951}
+${DESHACER_DIARIO_UNA_VEZ}${DESHACER_6951}
 delete from retail.cuentas where codigo = '6951';
 insert into retail.periodos (id, mes, alcance, ubicacion_id, estado, cierre_id) values (pg_temp.k('PER6D'), ${fecha("03-01")}, 'ubicacion', :'t', 'reabierto', null);
 create temp table g_reabierto as select pg_temp.intento(${entre(MIGRACION_6951, "MIGRA")}) as msg;
@@ -905,10 +909,10 @@ esperar(
 // MC · con un cierre a medias en otra sesión, la guarda y el «deshacer» esperan (dos sesiones reales; ver arriba).
 esperar("MC0 el «deshacer» sin candado se armó quitando exactamente la línea del candado (la prueba de la guarda mide solo el de la guarda)", DESHACER_SIN_CANDADO !== DESHACER_6951 && !CANDADO_TRES_TABLAS.test(DESHACER_SIN_CANDADO) && DESHACER_SIN_CANDADO.includes("mermas_reemplazar"));
 {
-  const guarda = await conCierreAMedias(`begin;\n${DESHACER_SIN_CANDADO}\n${MC_ESPERA}\n${MIGRACION_6951}\n${CASOS_MC1}\nrollback;\n`);
+  const guarda = await conCierreAMedias(`begin;\n${DESHACER_DIARIO_UNA_VEZ}${DESHACER_SIN_CANDADO}\n${MC_ESPERA}\n${MIGRACION_6951}\n${CASOS_MC1}\nrollback;\n`);
   esperar("MC0 la sesión del cierre a medias (de la guarda) corrió sin error", guarda.cierre.ok, guarda.cierre);
   verificar("Mermas a la 6951 · candado de un mes en curso (la guarda espera)", guarda.medida, casosDe(CASOS_MC1));
-  const deshacer = await conCierreAMedias(`begin;\n${MC_ESPERA}\n${DESHACER_6951}\n${CASOS_MC2}\nrollback;\n`);
+  const deshacer = await conCierreAMedias(`begin;\n${DESHACER_DIARIO_UNA_VEZ}${MC_ESPERA}\n${DESHACER_6951}\n${CASOS_MC2}\nrollback;\n`);
   esperar("MC0 la sesión del cierre a medias (del deshacer) corrió sin error", deshacer.cierre.ok, deshacer.cierre);
   verificar("Mermas a la 6951 · candado de un mes en curso (el deshacer espera)", deshacer.medida, casosDe(CASOS_MC2));
 }

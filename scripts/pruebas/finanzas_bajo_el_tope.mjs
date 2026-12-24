@@ -61,6 +61,7 @@ const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante de una tie
 const TERMINAL = "44444444-4444-4444-8444-0000000007a1"; // se crea dentro: una terminal con «Reportes financieros» ve solo su sede
 const NADIE = "99999999-9999-4999-8999-999999999999"; // una cuenta que no existe
 const FIRMA_ER = "retail.fn_estado_resultados(date,date,uuid)";
+const CUERPO_ER = "retail.fn_estado_resultados_de(date,date,uuid,retail.diario_armado)"; // donde vive su cuerpo desde 20261224171000 (ADR-0774)
 const FIRMA_PRES = "retail.fn_presupuesto_vs_real_de(date,uuid,date,retail.fila_estado_resultados[],date,date,uuid)";
 const FIRMA_STOCK = "retail.fn_bal_stock(date)";
 
@@ -476,11 +477,11 @@ const CONTROLES_POSIBLES = [
     ["and vi.costo_unitario = 0 and vi.variante_id <>", "and vi.costo_unitario = -1 and vi.variante_id <>",
       "select * from retail.fn_estado_resultados(%L, %L, null)", e("mes"), e("hoy")]],
 ].filter(([firma]) => FUNCIONES.has(firma));
-const CONTROLES = CONTROLES_POSIBLES.map(([firma, clave, , args]) => control(clave, firma, ...args)).join("\n");
+const CONTROLES = CONTROLES_POSIBLES.map(([firma, clave, , args]) => control(clave, firma === FIRMA_ER ? CUERPO_ER : firma, ...args)).join("\n");
 
 // ---- La corrida -------------------------------------------------------------------------------------------------------------------------
 const HUELLA_FUNCIONES = `(select md5(string_agg(md5(p.prosrc), ',' order by p.proname)) from pg_proc p
-   where p.pronamespace = 'retail'::regnamespace and p.proname in ('fn_estado_resultados', 'fn_presupuesto_vs_real_de', 'fn_bal_stock'))`;
+   where p.pronamespace = 'retail'::regnamespace and p.proname in ('fn_estado_resultados', 'fn_estado_resultados_de', 'fn_presupuesto_vs_real_de', 'fn_bal_stock'))`;
 const def = (firma) => `pg_get_functiondef('${firma}'::regprocedure)`;
 const todas = (xs) => xs.filter(Boolean).join("\n   and ");
 const GUION = `
@@ -491,7 +492,7 @@ set local search_path = retail, public, extensions;
 ${AYUDANTES}
 ${ESCENA}
 select 'ESTRUCTURA|aplicada|' || (${todas([
-  FUNCIONES.has(FIRMA_ER) && `position('iv as materialized (' in ${def(FIRMA_ER)}) > 0 and position('dz as materialized (' in ${def(FIRMA_ER)}) > 0`,
+  FUNCIONES.has(FIRMA_ER) && `position('iv as materialized (' in ${def(CUERPO_ER)}) > 0 and position('dz as materialized (' in ${def(CUERPO_ER)}) > 0`,
   FUNCIONES.has(FIRMA_PRES) && `position('metas as materialized (' in ${def(FIRMA_PRES)}) > 0`,
   FUNCIONES.has(FIRMA_STOCK) && `position('hasta_el_corte' in ${def(FIRMA_STOCK)}) > 0`,
 ])});
