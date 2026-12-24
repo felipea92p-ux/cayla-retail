@@ -2466,6 +2466,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
       `fn_saldos_iniciales`; los registra el líder con `registrar_saldo_inicial`). Tabla `saldos_iniciales`. Desde la 8a de ADR-0739
       (`20261208225000`), `fn_balance_por_tienda` trae `telas`, `en_proceso` y `a_prueba` (solo en un Taller) y el Taller tiene su rinde; lo que
       tiene una sede lo suma una sola función (`tieneLaSede`, `lib/balance-reglas.ts`).
+      **Desde 2026-12-24 (ADR-0777, `20261224194000`, aún no está en producción):** `fn_conciliacion_contable` pregunta por conjunto y arma el libro del
+      dinero una vez; el cuerpo de `fn_bal_dinero`, `fn_bal_causas_dinero` y `fn_bal_otro_camino` vive en su `…_de`, interna, que lo recibe armado (ahí se
+      ancla una migración que los parche). `fn_bal_causas_mercaderia` lleva escritas adentro la regla del costo y la del dueño; `fn_bal_stock_lineas`, la del
+      dueño. La página pide primero lo de hoy y después los cierres con los que compara; los sueldos sin provisionar salen de `getSueldosEstimados`
+      (`lib/balance.ts`) y si la cuenta ve la planilla lo dice lo de cada tienda (`veLaPlanillaEnElBalance`, `lib/estados-balance.ts`).
     - «¿Y si…?» (Flujo, `EscenariosPanel.tsx`) lee además `fn_entregas_del_taller` (`getEntregasDelTaller`, `lib/flujo-caja.ts`; migración
       `20261208232000`, ADR-0739 8c): una sola tienda le pasa al Taller su parte (`factorDelTaller`, `lib/flujo-caja-reglas.ts`).
     - Producción ▸ Órdenes, «Precio sugerido» (`components/orden-pagina/PrecioSugeridoTaller.tsx`, `lib/parametros-taller-reglas.ts`) →
@@ -2518,7 +2523,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     Flujo, en la proyección y en lo rápido del Resumen. Lo arma `fn_dinero_libro_armar` y se lee solo por `fn_dinero_libro_al`; el cuerpo de los
     saldos, las líneas, lo de antes del arranque, lo que no tiene cuenta y la proyección vive en su `…_de`, interna, que lo recibe ya armado. Una
     migración que parche una de ellas ancla en la `…_de`. La web no cambia.
-    **Desde 2026-12-24 (ADR-0774, `20261224171000`, aún no está en producción):** el diario del mes en curso se arma UNA vez en Balance y en la
+    **Desde 2026-12-24 (ADR-0774, `20261224171000`):** el diario del mes en curso se arma UNA vez en Balance y en la
     lectura del mes del Resumen. Lo arma `fn_diario_armar`; el cuerpo de `fn_estado_resultados` vive en `fn_estado_resultados_de` y, como
     `fn_balance_por_tienda_de`, lo recibe ya armado (`retail.diario_armado`: las líneas y las fechas que cubren). Si la lectura del mes falla, la
     página ya no pide aparte el balance ni el estado de resultados (`fallaDelGrupo`, `lib/resumen-finanzas-partes.ts`). En la misma migración,
