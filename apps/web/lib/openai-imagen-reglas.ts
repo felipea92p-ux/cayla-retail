@@ -275,12 +275,32 @@ export function pedidoDeCatalogo(
 }
 
 /**
+ * OpenAI responde 429 tanto a «vas muy rápido» como a «se acabó el saldo» o «llegaste al límite de gasto»: solo el código los distingue. Estos son
+ * los de la cuenta, que esperar no arregla (developers.openai.com/api/docs/guides/error-codes y /rate-limits, leído el 2026-12-24). Antes solo se conocía
+ * `insufficient_quota`: los demás se leían «Muchas fotos seguidas» y la tienda reintentaba en vano.
+ */
+const CODIGOS_DE_LA_CUENTA: ReadonlySet<unknown> = new Set([
+  "insufficient_quota",
+  "credit_balance_exhausted",
+  "organization_spend_limit_exceeded",
+  "project_spend_limit_exceeded",
+  "api_key_spend_limit_exceeded",
+  "organization_usage_limit_exceeded",
+  "billing_not_active",
+]);
+
+/** ¿El rechazo es por la cuenta (saldo, límite de gasto)? OpenAI lo dice en `code`, o en `type` con `insufficient_quota`. */
+function esPorLaCuenta(cuerpo: unknown): boolean {
+  const error = cuerpo && typeof cuerpo === "object" ? (cuerpo as { error?: { code?: unknown; type?: unknown } | null }).error : null;
+  return CODIGOS_DE_LA_CUENTA.has(error?.code) || error?.type === "insufficient_quota";
+}
+
+/**
  * El error de la IA dicho para la tienda (Editar y Nuevo producto): sin llaves, saldos ni modelos, que son cosa del líder. La foto real queda igual.
  * El detalle técnico va al registro del servidor (`capturarError`), no a la pantalla.
  */
 export function mensajeParaTienda(estado: number, cuerpo: unknown): string {
-  const codigo = cuerpo && typeof cuerpo === "object" ? (((cuerpo as { error?: { code?: unknown } }).error?.code as string) ?? "") : "";
-  if (estado === 429 && codigo !== "insufficient_quota") return "Muchas fotos seguidas. Prueba en un minuto.";
+  if (estado === 429 && !esPorLaCuenta(cuerpo)) return "Muchas fotos seguidas. Prueba en un minuto.";
   if (estado === 400) return "La IA no aceptó esta foto. Prueba con otra.";
   if (estado >= 500 || estado === 504) return "La IA no responde ahora. Prueba en un rato.";
   return "La foto de catálogo no está disponible ahora. Avísale a tu líder.";

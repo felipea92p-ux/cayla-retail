@@ -226,6 +226,29 @@ describe("mensajeParaTienda", () => {
     }
   });
 
+  it("sin saldo o en el límite de gasto, manda a avisar al líder: esperar no lo arregla (2026-12-24)", () => {
+    for (const code of [
+      "credit_balance_exhausted",
+      "organization_spend_limit_exceeded",
+      "project_spend_limit_exceeded",
+      "api_key_spend_limit_exceeded",
+      "organization_usage_limit_exceeded",
+      "billing_not_active",
+    ]) {
+      expect(mensajeParaTienda(429, { error: { code } }), code).toBe("La foto de catálogo no está disponible ahora. Avísale a tu líder.");
+    }
+    // OpenAI también puede decirlo en `type`, con un código que todavía no conocemos o sin código.
+    for (const error of [{ type: "insufficient_quota", code: "un_codigo_nuevo" }, { type: "insufficient_quota", code: null }]) {
+      expect(mensajeParaTienda(429, { error }), JSON.stringify(error)).toBe("La foto de catálogo no está disponible ahora. Avísale a tu líder.");
+    }
+  });
+
+  it("un 429 que sí es de velocidad, o que no dice por qué, sigue pidiendo esperar", () => {
+    for (const cuerpo of [{ error: { type: "rate_limit_error", code: "slow_down" } }, { error: {} }, { error: null }, null]) {
+      expect(mensajeParaTienda(429, cuerpo), JSON.stringify(cuerpo)).toBe("Muchas fotos seguidas. Prueba en un minuto.");
+    }
+  });
+
   it("dice qué hacer cuando es pasajero", () => {
     expect(mensajeParaTienda(429, { error: { code: "rate_limit_exceeded" } })).toMatch(/en un minuto/);
     expect(mensajeParaTienda(400, null)).toMatch(/Prueba con otra/);
