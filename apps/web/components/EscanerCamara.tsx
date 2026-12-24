@@ -3,7 +3,7 @@
 import { ImagenDePrenda } from "@/components/ui/ImagenDePrenda";
 import { Globito } from "@/components/ui/Globito";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, Minus, ShoppingBag, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, Minus, ShoppingBag, Trash2, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { CifraQueCuenta } from "@/components/ui/CifraQueCuenta";
 import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
@@ -222,6 +222,7 @@ export function EscanerCamara({
   onQuitar,
   onBuscarPorNombre,
   onVerTicket,
+  mostrador = false,
   onClose,
 }: {
   /** El camino del lector: decide qué prenda es y si entra al ticket. */
@@ -247,6 +248,9 @@ export function EscanerCamara({
   onBuscarPorNombre: () => void;
   /** «Ver ticket»: además de cerrar, abre el ticket (en el celular vive en una hoja aparte). Corre después de `onClose`. */
   onVerTicket?: () => void;
+  /** La cara del mostrador del celular (ADR-0773): la venta ya está detrás, así que la bandeja termina en «Listo» y «Cobrar» (que pasa por
+   *  `onVerTicket`). Solo cambia cómo se ve: lee, pregunta y suma igual. Apartados no la usa. */
+  mostrador?: boolean;
   onClose: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -546,7 +550,7 @@ export function EscanerCamara({
           {pregunta && <div aria-hidden data-sin-cascada className="anim-revelar absolute inset-0 z-[5] bg-sombra/80 backdrop-blur-sm" />}
 
           {/* Barra de arriba: sobre un degradé para que la ✕ se lea sobre cualquier imagen. */}
-          <div className="papel-fijo relative z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-tinta/70 to-transparent px-4 pb-6 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+          <div data-mostrador={mostrador || undefined} className="papel-fijo relative z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-tinta/70 to-transparent px-4 pb-6 pt-[calc(0.75rem+env(safe-area-inset-top))]">
             <button type="button" onClick={cerrar} aria-label="Cerrar la cámara" className={BOTON_SOBRE_VIDEO}>
               <X aria-hidden className="h-5 w-5" />
             </button>
@@ -561,8 +565,8 @@ export function EscanerCamara({
                   valor={modo}
                   onCambio={cambiarModo}
                   opciones={[
-                    { clave: "ticket", etiqueta: "Al ticket" },
-                    { clave: "existencias", etiqueta: "Existencias" },
+                    { clave: "ticket", etiqueta: mostrador ? "Vender" : "Al ticket" },
+                    { clave: "existencias", etiqueta: mostrador ? "Ver stock" : "Existencias" },
                   ]}
                 />
               </div>
@@ -632,7 +636,15 @@ export function EscanerCamara({
                   {estado === "abriendo" && <p className="absolute inset-0 grid place-items-center text-sm text-crema/80">Abriendo la cámara…</p>}
                 </div>
                 <p className="relative rounded-full bg-tinta/50 px-4 py-2 text-xs text-crema/90 backdrop-blur-md">
-                  {consultando ? "Centra el QR · solo mira, no agrega al ticket" : "Centra el QR de la etiqueta en el cuadro"}
+                  {mostrador
+                    ? consultando
+                      ? "Centra el QR para ver el stock"
+                      : marca?.tono === "verde"
+                        ? "Lista. Pasa la siguiente"
+                        : "Centra el QR de la etiqueta"
+                    : consultando
+                      ? "Centra el QR · solo mira, no agrega al ticket"
+                      : "Centra el QR de la etiqueta en el cuadro"}
                 </p>
               </>
             )}
@@ -643,7 +655,7 @@ export function EscanerCamara({
 
           {/* La bandeja: lo que ya se leyó y el ticket. Alto fijo para las filas (ADR-0185): la hoja no salta al llegar la
               primera prenda. En pantallas bajas caben dos filas; desde 700 px de alto, tres. */}
-          <div className="relative z-10 rounded-t-cajon bg-crema dark:border-t dark:border-sand px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
+          <div className={`relative z-10 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 ${mostrador ? "mv-bandeja" : "rounded-t-cajon bg-crema dark:border-t dark:border-sand"}`}>
             {consultando && consulta ? (
               <>
                 {/* «Existencias»: en vez de las escaneadas y el ticket, lo que hay de la última prenda leída. Alto fijo, como el de
@@ -662,7 +674,19 @@ export function EscanerCamara({
               </>
             ) : (
               <>
-                <p className="label-cayla text-xs text-taupe">Escaneadas</p>
+                {mostrador ? (
+                  <p className="flex items-baseline justify-between gap-3">
+                    <span className="text-lg font-semibold">
+                      {ticketMostrado.prendas} {ticketMostrado.prendas === 1 ? "prenda" : "prendas"}
+                    </span>
+                    {/* Adonde vuela cada prenda: el total late cuando una entra. */}
+                    <span ref={bolsaRef} key={latidoBolsa} className={`text-lg font-semibold tabular-nums ${latidoBolsa > 0 ? "anim-pop" : ""}`}>
+                      <CifraQueCuenta valor={ticketMostrado.total} formato="soles" />
+                    </span>
+                  </p>
+                ) : (
+                  <p className="label-cayla text-xs text-taupe">Escaneadas</p>
+                )}
                 {/* El ticket, una fila por prenda con su cantidad y la más nueva arriba. Alto fijo (ADR-0185: la hoja no salta al llegar la
                     primera prenda) y con scroll: se ven todas, no solo las últimas. */}
                 <ul ref={bandejaRef} aria-live="polite" className="-mx-2 mt-1 h-[6.5rem] overflow-y-auto overscroll-contain px-2 [@media(min-height:700px)]:h-[9.75rem]">
@@ -715,6 +739,33 @@ export function EscanerCamara({
                   )}
                 </ul>
 
+                {mostrador ? (
+                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    {ticketMostrado.prendas === 0 ? (
+                      <button key="buscar" type="button" onClick={onBuscarPorNombre} className="mv-grande col-span-2" data-peso="borde">
+                        Buscar por nombre
+                      </button>
+                    ) : (
+                      <>
+                        <button key="listo" type="button" onClick={cerrar} className="mv-grande" data-peso="borde">
+                          Listo
+                        </button>
+                        <button
+                          key="cobrar"
+                          type="button"
+                          onClick={() => {
+                            irAlTicket.current = true;
+                            cerrar();
+                          }}
+                          className="mv-grande"
+                        >
+                          Cobrar
+                          <ArrowRight className="h-5 w-5" aria-hidden />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ) : (
                 <div className="mt-3 flex items-center gap-3 border-t border-sand pt-3">
                   {/* La bolsa: adonde vuela cada prenda. Late cuando una entra (y recién ahí cambia su número). */}
                   <span ref={bolsaRef} key={latidoBolsa} className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-tinta text-crema ${latidoBolsa > 0 ? "anim-pop" : ""}`}>
@@ -740,6 +791,7 @@ export function EscanerCamara({
                     Ver ticket
                   </button>
                 </div>
+                )}
               </>
             )}
           </div>

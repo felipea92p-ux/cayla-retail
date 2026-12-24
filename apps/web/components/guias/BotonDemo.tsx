@@ -10,6 +10,7 @@ export function BotonDemo({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
+      data-marco-accion="demo"
       aria-label="Demo: ver cómo funciona una pantalla"
       title="Ver la demo de un módulo, paso a paso"
       className="area-dedo flex h-9 items-center gap-1.5 rounded-lg px-2 text-tinta/65 transition-colors vd-pasa-gota hover:text-rojo sm:px-2.5"
