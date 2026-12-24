@@ -3,7 +3,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hoyLima } from "@/lib/fechas-lima";
 import { getProvisionPlanilla } from "@/lib/planilla-provision";
-import { hastaDeLaProvision, sueldosSinLeerDelBalance } from "@/lib/planilla-provision-reglas";
+import { hastaDeLaProvision, resumenDeProvision, sueldosSinLeerDelBalance } from "@/lib/planilla-provision-reglas";
 import { getEstadoResultados } from "@/lib/resultados";
 import {
   leerChequeo,
@@ -67,6 +67,16 @@ async function balanceConSueldos(
   // Solo si la lectura se cayó se pregunta por el mes (la misma lectura y las mismas fechas que Ganancias): sin esto, un mes con la planilla ya pagada avisaría en falso.
   const sueldosSinLeer = provision.sinLeer && sueldosSinLeerDelBalance(true, await getEstadoResultados(desde, corte));
   return { datos: unidadesConSueldos(((data ?? []) as Record<string, unknown>[]).map(leerUnidad), provision.filas), falla: null, sueldosSinLeer };
+}
+
+/**
+ * Los sueldos del mes del corte que Ganancias y pérdidas ya resta de CAYLA entera y el libro todavía no: la `planillaEstimada` de su consolidado. Sale solo de la provisión, que
+ * `getBalancePorTienda` ya leyó; pedir el estado de resultados del mes para leerla armaba el diario dos veces más (ADR-0777). 0 si no hay, o si no se pudo leer: no se afirma nada.
+ */
+export async function getSueldosEstimados(corte: string): Promise<number> {
+  const desde = `${corte.slice(0, 7)}-01`;
+  const { filas } = await getProvisionPlanilla(desde, hastaDeLaProvision(desde, corte, hoyLima()));
+  return resumenDeProvision(filas)?.devengado ?? 0;
 }
 
 /** Los saldos de arranque con su historia (solo el líder). */

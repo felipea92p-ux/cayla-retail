@@ -277,6 +277,10 @@ export const PRUEBAS = [
   // cuatro cuentas, cinco maneras de partir el rango); se arma una vez y no dos; doce piezas rotas a propósito se notan. ROLLBACK.
   "pruebas:diario-del-mes-una-vez",
 
+  // La comprobación del Balance responde a tiempo (ADR-0777): pregunta por conjunto y dice lo mismo que antes (md5, 37 comparaciones, cinco situaciones,
+  // cuatro cuentas, las causas de mercadería día por día); el libro del dinero se arma una vez y no tres; veinte piezas rotas a propósito se notan. ROLLBACK.
+  "pruebas:comprobacion-de-balance-a-tiempo",
+
   // Finanzas cuenta desde una fecha (ADR-0332): sin corte nada cambia; con corte el diario y el Estado de resultados no
   // miran lo anterior, el Flujo deja de listar esa planilla y la PROYECCIÓN de caja la sigue contando; las reglas de
   // guardar_inicio_finanzas (día 1, no futuro, sin meses cerrados, permiso) y pegar la migración dos veces. ROLLBACK.

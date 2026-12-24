@@ -5,7 +5,9 @@ import { MenuContador } from "@/components/finanzas/estados/MenuContador";
 import { SelectorPeriodo } from "@/components/finanzas/estados/SelectorPeriodo";
 import { Pestanas } from "@/components/ui/Pestanas";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
+import { getBalancePorTienda } from "@/lib/balance";
 import { getParametrosFinanzas } from "@/lib/configuracion";
+import { veLaPlanillaEnElBalance } from "@/lib/estados-balance";
 import { conElRango, leerPeriodo } from "@/lib/estados-periodo";
 import { requirePersonaActualV2, veEstadosFinancierosDeTodoDe } from "@/lib/persona-actual";
 import { getSedesDelTelar } from "@/lib/finanzas-telar";
@@ -62,10 +64,11 @@ export async function CabeceraEstados({
   const periodo = activa ? leerPeriodo(Object.fromEntries(actuales), hoy) : null;
   const una = activa === "vale";
   const parametros = activa ? await getParametrosFinanzas() : null;
-  // Mismas fechas que la página: la lectura ya está en caché y no cuesta otra vuelta a la base (el Balance y los cuadros del contador, sí). Si falla, no se afirma nada.
+  // ¿La cuenta ve la planilla, y se pudieron leer los sueldos? Lo dice lo que la página ya leyó en las mismas fechas: está en caché y no cuesta otra vuelta a la base (los cuadros del contador, sí). En
+  // el Balance es lo de cada tienda: el estado de resultados solo para esto armaba el diario del mes dos veces más (ADR-0777). Si falla, no se afirma nada.
   const rango = periodo ?? rangoDelMes(mes, hoy);
-  const lecturaEr = await getEstadoResultados(rango.desde, rango.hasta);
-  const sinSueldos = veLaPlanilla(lecturaEr) === false;
+  const lectura = una ? await getBalancePorTienda(rango.hasta) : await getEstadoResultados(rango.desde, rango.hasta);
+  const sinSueldos = (una ? veLaPlanillaEnElBalance(lectura, rango.hasta, parametros?.inicioFinanzas ?? null) : veLaPlanilla(lectura)) === false;
   const avisoArchivos = periodo ? avisoDelContador(periodo, hoy, una) : null;
   const dicho = !periodo
     ? `Cómo le fue a CAYLA en ${mesNombre(mes)}${mes === mesDeHoy ? " (a la fecha)" : ""}.`
@@ -104,7 +107,7 @@ export async function CabeceraEstados({
           {AVISO_SIN_SUELDOS} Los archivos que bajes lo dicen en su primera línea.
         </Aviso>
       )}
-      {lecturaEr.sueldosSinLeer && (
+      {lectura.sueldosSinLeer && (
         <Aviso tono="atencion" chico>
           {AVISO_SUELDOS_SIN_LEER} Vuelve a cargar en un rato. Los archivos que bajes lo dicen en su primera línea.
         </Aviso>
