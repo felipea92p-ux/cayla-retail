@@ -167,6 +167,7 @@ export default async function EditarProductoPage({
         <EncabezadoPagina
           sede={persona.ubicacionEtiqueta}
           detalle={producto.codigo ? <span className="font-mono normal-case tracking-normal">{producto.codigo}</span> : undefined}
+          detalleEnCelular
           volver={<Volver href={volverA} a="Productos" />}
           titulo={producto.referencia}
           pie={

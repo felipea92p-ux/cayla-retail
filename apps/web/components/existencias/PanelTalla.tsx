@@ -742,12 +742,13 @@ export function PanelTalla({
           </Chip>
         )}
         {!modoAjuste && itemsMas.length > 0 && (
-          <span className="ml-auto">
+          // Con un paso a medias, en el celular sobra: lo que se hace queda más arriba (2026-12-23).
+          <span className={`ml-auto ${flujo ? "max-sm:hidden" : ""}`}>
             <MenuAcciones texto="Más" etiqueta={`Más de ${prenda.referencia}`} items={itemsMas} guia="existencias.cajon-prenda" />
           </span>
         )}
       </span>
-      {descripcion && !modoAjuste && <span className="mt-1 block whitespace-pre-line break-words text-sm leading-snug text-tinta/80">{descripcion}</span>}
+      {descripcion && !modoAjuste && <span className={`mt-1 block whitespace-pre-line break-words text-sm leading-snug text-tinta/80 ${flujo ? "max-sm:hidden" : ""}`}>{descripcion}</span>}
     </>
   );
 
