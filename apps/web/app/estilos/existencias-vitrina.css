@@ -173,3 +173,23 @@
     .tarjeta-vitrina:hover .vitrina-foto-img { transform: none; }
   }
 }
+
+/* ==================================================================
+   EN EL CELULAR (bajo 640 px, 2026-12-23, imagen de referencia del pedido): la tarjeta dice de un vistazo dónde está cada talla.
+   La foto pasa de 104 a 88 px y su alto lo da el texto; los colores salen de encima de la foto a un selector con su nombre; la tira
+   lleva a la izquierda el nombre de cada fila (Talla, Piso, Almacén). El buscador y los atajos van sobre el fondo, sin caja.
+   ================================================================== */
+.vitrina-rotulos { display: none; }
+@media (max-width: 639.98px) {
+  .existencias-filtros { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  /* Sin pie casi siempre: el aire lo pone el pie cuando está, no un hueco vacío bajo la tira. */
+  .tarjeta-vitrina { grid-template-columns: 88px minmax(0, 1fr); row-gap: 0; }
+  .vitrina-pie { margin-top: 10px; }
+  .vitrina-foto { min-height: 0; }
+  .vitrina-chapa { display: none; }
+  .vitrina-tira { grid-template-columns: auto; overflow-x: auto; scrollbar-width: none; }
+  .vitrina-rotulos { display: grid; align-content: start; padding: 5px 6px 5px 4px; text-align: left; }
+  .vitrina-rotulos > span,
+  .vitrina-talla > span { height: 24px; line-height: 24px; }
+  .vitrina-talla { gap: 0; min-width: 26px; }
+}

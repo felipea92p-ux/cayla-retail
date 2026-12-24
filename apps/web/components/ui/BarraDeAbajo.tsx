@@ -15,6 +15,7 @@ export function BarraDeAbajo({
   tono = "papel",
   sola = false,
   pegada = false,
+  suelta = false,
   sobre,
   className = "",
   style,
@@ -24,6 +25,9 @@ export function BarraDeAbajo({
   tono?: "papel" | "tinta";
   sola?: boolean;
   pegada?: boolean;
+  /** Solo el botón, a su medida y al centro, flotando a 32 px del borde: sin fondo detrás, a la vista y al alcance del pulgar
+   *  (Existencias en el celular, Felipe 2026-12-23). */
+  suelta?: boolean;
   /** El alto de las pestañas de abajo sobre las que se apoya (`calc(3.5rem + 1px)`). */
   sobre?: string;
   className?: string;
@@ -31,7 +35,7 @@ export function BarraDeAbajo({
 } & HTMLAttributes<HTMLDivElement>) {
   // La isla clara flota sobre la pantalla en el celular: dobla lo de atrás en su canto y conserva su relleno (lleva una cifra y su detalle
   // que se leen). La oscura es ahumada, no de vidrio; y en escritorio la barra va a ras, de borde a borde. ADR-0681.
-  const dobla = useVidrioQueDobla<HTMLDivElement>({ desenfoque: 24, solo: CELULAR, asienta: true, activo: tono !== "tinta" });
+  const dobla = useVidrioQueDobla<HTMLDivElement>({ desenfoque: 24, solo: CELULAR, asienta: true, activo: tono !== "tinta" && !suelta });
   return (
     <div
       {...resto}
@@ -40,6 +44,7 @@ export function BarraDeAbajo({
       data-tono={tono === "tinta" ? "tinta" : undefined}
       data-sola={sola || undefined}
       data-pegada={pegada || undefined}
+      data-suelta={suelta || undefined}
       style={sobre ? ({ ...style, "--sobre": sobre } as CSSProperties) : style}
     >
       {children}

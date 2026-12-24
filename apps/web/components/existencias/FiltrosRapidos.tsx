@@ -19,7 +19,14 @@ import type { ClaveUrl, ConteosFiltros, FiltrosElegidos } from "@/lib/existencia
    nada porque podría ser algo que ya cuelga (ADR-0328, decisión 5), así que el botón no filtraba nada. Hasta entonces llevaba una pausa
    en vez de un «0» que parecía «todo listo»; el aviso del piso (la banda del barrido o la franja) ya dice por qué. Con un «Por colgar»
    ya elegido (un enlace viejo), el botón se queda para que se vea qué está puesto y se pueda volver a «Todo».
+
+   En el celular (bajo 640 px, 2026-12-23) son botones de texto, sin ícono, que se reparten el ancho por igual: con cinco íconos y sus
+   nombres la fila se cortaba y mostraba una barra de desplazamiento. «Apartadas» y «Dañadas» solo están si hay alguna (o si están
+   puestas): un «Dañadas 0» no lleva a nada. Si aun así son más de tres, la fila se desliza con el dedo, sin barra a la vista.
    ==================================================================== */
+
+/** Hasta cuántos atajos entran a lo ancho de un celular, repartidos en partes iguales; con más, la fila se desliza. */
+const CABEN_EN_CELULAR = 3;
 
 type Icono = ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }>;
 
@@ -61,22 +68,28 @@ export function FiltrosRapidos({
 }) {
   const encendido = atajoElegido(elegidos);
 
+  // En pausa el botón no filtraría nada (ver arriba). Si ya está puesto, se queda para poder quitarlo.
+  const visibles = ATAJOS_RAPIDOS.filter((a) => a.clave !== "por_colgar" || encendido === a.clave || !(calculando ? pausaPrevista : enPausa > 0));
+  /** En el celular, lo que no tiene ninguna no se dibuja (solo «Apartadas» y «Dañadas»: lo del plan del piso dice algo también en 0). */
+  const vacio = (clave: ClaveRapida) => (clave === "apartadas" || clave === "danadas") && encendido !== clave && cuentaDeAtajo(clave, conteos) === 0;
+  const seDesliza = visibles.filter((a) => !vacio(a.clave)).length > CABEN_EN_CELULAR;
+
   return (
     <div
       data-guia="existencias.atajos"
       role="group"
       aria-label="Atajos de filtro"
-      className="scroll-cayla -mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1 py-0.5 max-xl:pr-8 max-xl:[mask-image:linear-gradient(90deg,#000_calc(100%-2rem),transparent)] xl:flex-wrap xl:overflow-visible"
+      className={`scroll-cayla -mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1 py-0.5 max-sm:gap-2 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:max-xl:pr-8 sm:max-xl:[mask-image:linear-gradient(90deg,#000_calc(100%-2rem),transparent)] xl:flex-wrap xl:overflow-visible ${
+        seDesliza ? "max-sm:pr-8 max-sm:[mask-image:linear-gradient(90deg,#000_calc(100%-2rem),transparent)]" : ""
+      }`}
     >
-      {ATAJOS_RAPIDOS.map((a) => {
+      {visibles.map((a) => {
         const Icono = ICONO[a.clave];
         const cuenta = cuentaDeAtajo(a.clave, conteos);
         const puesto = encendido === a.clave;
         // Lo que cuenta el plan del piso: mientras llega, su cifra se calcula (el botón sigue sirviendo: la lista lo dice).
         const delPlan = a.clave === "por_colgar" || a.clave === "sin_stock_atras";
         const esperando = calculando && delPlan;
-        // Piso en pausa: el botón no filtraría nada (ver arriba). Si ya está puesto, se queda para poder quitarlo.
-        if (a.clave === "por_colgar" && !puesto && (esperando ? pausaPrevista : enPausa > 0)) return null;
         const rotulo = esperando ? `${a.texto}: calculando` : rotuloDeAtajo(a, cuenta);
         return (
           <span key={a.clave} className="contents">
@@ -86,12 +99,14 @@ export function FiltrosRapidos({
               aria-label={rotulo}
               title={a.ayuda}
               onClick={() => onCambiar(a.cambios)}
-              className={`area-dedo inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border pl-2.5 pr-2 text-sm transition-colors ${
+              className={`area-dedo inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border pl-2.5 pr-2 text-sm transition-colors max-sm:px-3 max-sm:text-detalle max-sm:font-medium ${
+                vacio(a.clave) ? "max-sm:hidden" : seDesliza ? "" : "max-sm:flex-auto"
+              } ${
                 puesto ? TONO_ENCENDIDO[a.clave] : "border-tinta/15 bg-papel text-tinta/75 hover:border-tinta/30 hover:text-tinta"
               }`}
             >
-              <Icono aria-hidden className="h-4 w-4 shrink-0" />
-              <span>{a.texto}</span>
+              <Icono aria-hidden className="h-4 w-4 shrink-0 max-sm:hidden" />
+              <span className="whitespace-nowrap">{a.texto}</span>
               {esperando ? (
                 <span aria-hidden className="ml-0.5 inline-flex">
                   <Calculando className="h-4 w-6 rounded-full" />

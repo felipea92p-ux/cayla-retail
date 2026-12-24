@@ -8,6 +8,7 @@
      · `data-tono="tinta"`: oscura, para lo que llevas elegido (el ticket de Vender, las prendas marcadas, lo que vas a apartar).
      · `data-sola`: una sola acción; la isla ES el botón (sin tarjeta alrededor), de 52 px.
      · `data-pegada`: va dentro del flujo de un formulario (`sticky`), en vez de flotar sobre la pantalla.
+     · `data-suelta`: solo el botón, a su medida y al centro, a 32 px del borde y sin fondo (Existencias en el celular, 2026-12-23).
      · `--sobre`: el alto de unas pestañas de abajo sobre las que se apoya (Apartados).
    Una pantalla que en escritorio la quiere de otra forma (BarraFija, de borde a borde) lo pone con utilidades `sm:`: le ganan a esta capa.
    Movimiento de ADR-0136: entra UNA vez subiendo 12 px (260 ms, --ease-cayla, sin rebote); con «reducir movimiento», aparece de una.
@@ -87,6 +88,22 @@
     border-radius: 999px;
     font-size: var(--text-sm);
   }
+
+  /* Suelta: solo el botón, a su medida y al centro, a 32 px del borde de abajo. No lleva fondo, y la caja mide lo que el botón: lo que se
+     ve a sus costados se sigue pudiendo tocar. */
+  .barra-abajo[data-suelta] {
+    bottom: calc(2rem + env(safe-area-inset-bottom) + var(--sobre, 0px));
+    width: max-content;
+    max-width: calc(100vw - 1.5rem);
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  .barra-abajo[data-suelta] > .btn-cayla { padding-inline: 1.5rem; border-radius: 999px; font-size: var(--text-sm); }
 }
 
 @keyframes cayla-barra-abajo-entra {

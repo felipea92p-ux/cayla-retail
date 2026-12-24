@@ -20,6 +20,8 @@ explicaba un «!» junto al título va en `ayuda`); a la derecha, las cifras o e
 (prop `acciones`: bajan solas bajo la frase si la derecha está ocupada); la vuelta es una flecha a la izquierda de la línea de
 sede (`volver={<Volver href a />}`, Felipe 2026-10-06; desde la tarde de ese día es la única cara de la vuelta en todo el ERP, ADR-0358) y bajo la frase van solo estados (`pie`);
 la frase es opcional y lo que diga de dónde se llegó («Productos · Blusa Emma») va tras la fecha (`detalle`); ADR-0220 y sus actualizaciones);
+**bajo 640 px la línea de sede y fecha no se dibuja (Felipe 2026-12-23): el título es lo primero, la flecha de vuelta va a su izquierda, un `detalle` que
+hay que leer pide `detalleEnCelular` y las acciones de una pantalla con muchas van en un menú con sus nombres (`accionesCelular`);**
 la última pantalla de Finanzas que usaba `<CabeceraPantalla>`, Cierre de mes, pasó a `<EncabezadoPagina>` el 2026-11-09 y esa pieza ya no existe. Lo vigila `lib/unificar.test.ts` (`titulo-pagina`). Botones: `btn-cayla` + `btn-primario|secundario|peligro|sutil|enlace`;
 estados: `<Chip>` (insignia con punto; `pizarra` = informativo). Sin sombras en superficies pegadas al fondo (la única excepción es la tarjeta Vitrina de Existencias, ADR-0589). Detalle,
 contraste medido y lo que quedó fuera (formularios con caja): `docs/adr/0169-paleta-oficial-cayla-dynamic.md`. **El modo oscuro entró el

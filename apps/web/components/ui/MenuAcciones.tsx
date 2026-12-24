@@ -1,8 +1,9 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { Check, MoreHorizontal } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Globito } from "@/components/ui/Globito";
 import { useDestinoFlotante } from "@/components/ui/useAnclaje";
 
 export type ItemMenu = {
@@ -16,6 +17,14 @@ export type ItemMenu = {
   motivo?: string;
   /** El `data-guia` de la opción, si la guía interactiva de la pantalla la toca para abrir lo que abre (ADR-0389): como `items[].guia` de `<Pestanas>`. */
   guia?: string;
+  /** Un ícono de 16 px (o la muestra de un color) delante del nombre: para un menú que reúne lo que antes eran botones de ícono. */
+  icono?: ReactNode;
+  /** Cuántos esperan en esa opción («Por regularizar» 3): el globito ámbar a la derecha. Con 0 no se dibuja. */
+  n?: number;
+  /** Lo que oye el lector junto al número («por regularizar»). */
+  queCuenta?: string;
+  /** La opción puesta (el color que se ve): lleva su ✓. */
+  elegida?: boolean;
 };
 
 const ANCHO = 208; // w-52
@@ -68,6 +77,10 @@ const CLASE_REDONDO =
   // Con el dedo, su zona llega a 44 px como la de «Volver» (34 + 2 × 5 desde adentro del borde): se dibuja igual (/milimetro 2026-12-21: medía 34).
   "relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-borde-control bg-papel text-tinta transition-colors hover:border-tinta/50 aria-expanded:border-tinta/50 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:inset-0 after:rounded-full after:content-[''] pointer-coarse:after:-inset-[6px]";
 
+/** El «⋯» de la cabecera de una pantalla en el celular: del alto de los botones que reemplaza (44 px dibujados, ADR-0611). */
+const CLASE_CABECERA =
+  "relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-borde-control bg-papel text-tinta transition-colors hover:border-tinta/50 aria-expanded:border-tinta/50 disabled:cursor-not-allowed disabled:opacity-50";
+
 /** El mismo «⋯» cuando abre una hoja en vez de una lista (las opciones de un comprobante): `que` va en «Más acciones de <que>». */
 export function BotonPuntos({ que, onClick, className = "", guia }: { que: string; onClick: () => void; className?: string; guia?: string }) {
   const nombre = `Más acciones de ${que}`;
@@ -85,6 +98,7 @@ export function MenuAcciones({
   texto,
   guia,
   redondo = false,
+  pendientes = 0,
   cara,
 }: {
   etiqueta: string;
@@ -96,7 +110,9 @@ export function MenuAcciones({
   guia?: string;
   /** El «⋯» con su círculo a la vista, como la flecha de «Volver» (34 px, borde y papel): para el que está solo en una cabecera, donde
    *  el de 32 px sin borde de las filas se pierde junto al resto (Recibir ▸ Contar, Felipe 2026-11-03). */
-  redondo?: boolean;
+  redondo?: boolean | "cabecera";
+  /** Cuánto espera adentro, sumado: el número en ámbar en la esquina del «⋯», para que agrupar no esconda lo pendiente. */
+  pendientes?: number;
   /** El botón con la cara de quien lo usa (su clase y su contenido) en vez de «Más ▾» o «⋯»: «Añadir foto», que con el dedo
    *  pregunta «Tomar foto» o «Elegir de la galería» (`BotonFoto`, Felipe 2026-12-21). */
   cara?: { clase: string; contenido: ReactNode };
@@ -187,7 +203,7 @@ export function MenuAcciones({
       <button
         ref={boton}
         type="button"
-        aria-label={etiqueta}
+        aria-label={pendientes > 0 ? `${etiqueta}: ${pendientes} ${pendientes === 1 ? "pendiente" : "pendientes"}` : etiqueta}
         aria-haspopup="menu"
         aria-expanded={abierto}
         disabled={deshabilitado}
@@ -197,7 +213,7 @@ export function MenuAcciones({
           conTeclado.current = e.detail === 0;
           setAbierto((a) => !a);
         }}
-        className={cara ? cara.clase : texto ? "btn-cayla btn-secundario inline-flex items-center gap-2" : redondo ? CLASE_REDONDO : CLASE_PUNTOS}
+        className={cara ? cara.clase : texto ? "btn-cayla btn-secundario inline-flex items-center gap-2" : redondo === "cabecera" ? CLASE_CABECERA : redondo ? CLASE_REDONDO : CLASE_PUNTOS}
       >
         {cara || texto ? (
           // La palabra (o la cara de quien lo usa) con su «▾», que da media vuelta al abrirse: dice que abre una lista y que está abierta.
@@ -208,8 +224,9 @@ export function MenuAcciones({
             </svg>
           </>
         ) : (
-          <MoreHorizontal aria-hidden className="h-4 w-4" />
+          <MoreHorizontal aria-hidden className={redondo === "cabecera" ? "h-5 w-5" : "h-4 w-4"} />
         )}
+        {pendientes > 0 && <Globito n={pendientes} pide esquina className="absolute -right-1 -top-1" />}
       </button>
       {abierto &&
         pos &&
@@ -229,6 +246,7 @@ export function MenuAcciones({
                 type="button"
                 role="menuitem"
                 aria-disabled={it.motivo ? true : undefined}
+                aria-current={it.elegida || undefined}
                 data-peligro={it.peligro || undefined}
                 data-guia={it.guia}
                 onMouseEnter={(e) => e.currentTarget.focus({ preventScroll: true })}
@@ -248,7 +266,16 @@ export function MenuAcciones({
                     : `${i === activo ? "opcion-activa" : ""} ${it.peligro ? "text-rojo-profundo" : "text-tinta"}`
                 }`}
               >
-                {it.etiqueta}
+                {it.icono || it.n || it.elegida ? (
+                  <span className="flex items-center gap-2.5">
+                    {it.icono}
+                    <span className="min-w-0 flex-1">{it.etiqueta}</span>
+                    {it.n ? <Globito n={it.n} pide etiqueta={it.queCuenta} /> : null}
+                    {it.elegida && <Check aria-hidden className="h-4 w-4 shrink-0" />}
+                  </span>
+                ) : (
+                  it.etiqueta
+                )}
                 {it.motivo && <span className="mt-0.5 block text-xs leading-snug text-tinta/60">{it.motivo}</span>}
               </button>
             ))}

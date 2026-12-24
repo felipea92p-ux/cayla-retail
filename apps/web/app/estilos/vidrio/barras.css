@@ -49,6 +49,16 @@
 /* ---------- La barra de abajo: los botones de adentro ---------- */
 /* Con una sola acción, el botón ES la isla: la gota ahumada del primario, en píldora, con su sombra de flotar. */
 .barra-abajo[data-sola] > .btn-primario { box-shadow: var(--ahumado-flota-luz); }
+/* Suelta, la acción de la pantalla va en el rojo profundo de la marca (la imagen de referencia del 2026-12-23): es lo único rojo a la vista y
+   se encuentra sin buscarlo. El rojo profundo, no el de marca: con letra de crema pasa 4.5:1. `crema` y no `crema-fija`:
+   en oscuro el rojo profundo es claro (#f29a86) y la letra se invierte con él, como en todo botón principal. */
+.barra-abajo[data-suelta] > .btn-primario {
+  border-color: transparent;
+  background: var(--color-rojo-profundo);
+  color: var(--color-crema);
+  box-shadow: var(--ahumado-flota-luz);
+  min-height: 3.25rem; /* aquí y no en barra-abajo.css: los 44 px de tacto.css van sin capa y le ganarían */
+}
 /* Sobre la isla oscura (el ahumado denso), el principal es la gota clara de crema: otro ahumado ahí no se vería. Al pasar el mouse se
    llena de crema (el rojo profundo del primario, con letra de tinta, no se leería). */
 .barra-abajo[data-tono="tinta"] .btn-primario {
