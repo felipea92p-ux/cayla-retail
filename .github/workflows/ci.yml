@@ -327,6 +327,12 @@ jobs:
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: node --test scripts/rendimiento/rendimiento.test.mjs
 
+      # Cuántas consultas hace cada pantalla del recorrido (ADR-0767): carga su `page.tsx` de verdad contra una base de mentira y compara con
+      # `scripts/rendimiento/consultas.json`. Una consulta de más sale en rojo con su nombre; se acepta con `pnpm rendimiento:consultas:aceptar`.
+      - name: Presupuesto de consultas por pantalla
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: node --test scripts/rendimiento/consultas.test.mjs
+
       # El check «Al milímetro» (`.github/workflows/al-milimetro.yml`): qué archivos cuentan como visuales y qué casilla lo deja
       # pasar. Solo lee su lista; no necesita node_modules. Y el tablero de auditorías, que se arma desde la carpeta
       # (`pnpm milimetro:auditorias`, ADR-0259 act. 2026-11-17): como ya no hay una fila que resuma cada auditoría, un informe

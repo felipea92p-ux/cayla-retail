@@ -2,15 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { accionesDeCompraDe, puede, requirePersonaActualV2, veModulo } from "@/lib/persona-actual";
-import { getCatalogoDeLaSede } from "@/lib/catalogo-v2";
-import { listarPorRecibir, getLineasCompra, getRecepcionesRecientes, filtrosDesdeParams, getProveedoresActivos, type ParamsCompras } from "@/lib/compras";
-import type { CompraResumen } from "@/lib/compras-reglas";
-import { getResumenRecepciones, listarRecepcionesCompras, listarRecepcionesSinComprobante } from "@/lib/compras-indicadores";
-import { getComprasConNotaFaltante } from "@/lib/saldo-favor";
-import { hoyLima, sumarDias } from "@/lib/fechas-lima";
+import { filtrosDesdeParams, type ParamsCompras } from "@/lib/compras";
+import { cargarContraFactura, cargarLlegada, cargarRecibidas } from "@/lib/recibir-carga";
+import { hoyLima } from "@/lib/fechas-lima";
 import { filtrosRecibidasDesdeParams, hayFiltrosRecibidas, resultadoDesdeParam } from "@/lib/recibidas-filtros-reglas";
-import { getEnviosDeLotes } from "@/lib/envio";
-import { getTrasladosEnCurso, type TrasladoResumen } from "@/lib/traslados";
 import { comprobanteSinMontos, kpisDeLaLista, lineaSinCosto, trasladosHaciaAca } from "@/lib/envio-reglas";
 import { AvisoTrasladosEnCamino } from "@/components/AvisoTrasladosEnCamino";
 import { valorPorRecibirDeMiTienda } from "@/lib/reparto-reglas";
@@ -24,7 +19,6 @@ import { TarjetaCifra } from "@/components/ui/TarjetaCifra";
 import { CifraQueCuenta } from "@/components/ui/CifraQueCuenta";
 import { ID_CARGO_ESPECIAL } from "@/lib/cargo-especial";
 import { codigoDeEtiqueta } from "@/lib/prenda-reglas";
-import { getMarcasPorProveedor, getRubrosEnUso } from "@/lib/proveedores";
 import { LlegoMercaderia } from "@/components/LlegoMercaderia";
 import { TrabajoPorSede } from "@/components/ui/TrabajoPorSede";
 import { claveDeLaRecepcion } from "@/lib/recibir-cambio-de-sede";
@@ -36,16 +30,13 @@ import { BotonEnlace } from "@/components/ui/campos";
 import { AccionSinAviso, BotonSinAviso, SinAvisoProvider } from "@/components/recepcion-conteo/SinAvisoContexto";
 import { EnviosParaRecibir } from "@/components/recepcion-envio/EnviosParaRecibir";
 import { EnviosDeLaSede } from "@/components/recepcion-envio/EnviosDeLaSede";
-import { getComprasPagadasHacia, getEnviosAMedias, getPorRecibirEnLaSede } from "@/lib/recepcion-envio";
 import { diasAMedias, DIAS_PARA_RESALTAR, textoDeEnvioAMedias } from "@/lib/recepcion-salida-reglas";
-import { getConteosDelEnvio, recibirContandoDisponible } from "@/lib/recepcion-conteo";
-import { esEnvioSinAviso, marcasDelSinAviso, proveedoresDelSinAviso } from "@/lib/recepcion-conteo-reglas";
+import { marcasDelSinAviso, proveedoresDelSinAviso } from "@/lib/recepcion-conteo-reglas";
 import { LlegoSinAviso } from "@/components/recepcion-conteo/LlegoSinAviso";
 import { RecibidoEnLaSede } from "@/components/recepcion-conteo/RecibidoEnLaSede";
-import { TERMINADOS_MAXIMO } from "@/lib/por-terminar-reglas";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
-import { getConsignantes } from "@/lib/consignacion";
+import type { Consignante } from "@/lib/consignacion-reglas";
 
 // Recibir mercadería (ADR-0330, 2026-10-04): la LLEGADA manda y la factura se une después. `/recibir` abre en «Llegó
 // mercadería» (`LlegoMercaderia`, motor `recibir_lote`): ¿de quién? y ¿qué llegó?, en la sede de la cabecera. Recibir contra una
@@ -100,25 +91,15 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
   // «Recibiendo en» (`?ubicacion=`): dos reglas para lo mismo, y la recepción sin factura ya usaba la sede de la cuenta.
   const ubicacionMirada = persona.ubicacionId;
   const nombreMirada = persona.ubicacionEtiqueta;
-  // ADR-0751: las prendas de un dueño en consignación (hoy BHKM) se etiquetan en `/recibir/consignacion`, solo en una tienda. Se lee ya, a
-  // la par del resto; es secundario.
-  // relleno-a-proposito: si la base no responde (o todavía no tiene la consignación), Recibir sigue igual, sin el botón «Prendas de BHKM».
-  const consignantesP = persona.ubicacionTipo === "tienda" ? getConsignantes().catch(() => null) : Promise.resolve(null);
+  // Lo que cada vista le pide a la base vive en `lib/recibir-carga.ts` (ADR-0764): aquí solo se decide qué se dibuja.
+  const quienRecibe = { ubicacionId: ubicacionMirada, enTienda: persona.ubicacionTipo === "tienda", verMontos };
 
   // Sin pestañas (ADR-0330): la puerta es UNA. Recibir contra una factura y el historial se abren desde ella y vuelven a ella.
   // La cabecera de todo el ERP menos Finanzas (ADR-0358, Felipe 2026-10-14): la sede donde se recibe en la línea de arriba.
   // `fraseLlegada` reemplaza la frase de «Llegó mercadería» cuando se recibe contando (ADR-0393).
-  const consignantes = await consignantesP;
-  const entradaConsignacion =
-    vista === "llegada" && consignantes && consignantes.length > 0 ? (
-      <span data-guia="recibir.consignacion" className="inline-flex">
-        <BotonEnlace href="/recibir/consignacion">
-          <Tag aria-hidden className="h-4 w-4" />
-          {consignantes.length === 1 ? `Prendas de ${consignantes[0]!.sigla}` : "Prendas en consignación"}
-        </BotonEnlace>
-      </span>
-    ) : null;
-  const conEncabezado = (fraseLlegada?: string) => (
+  // ADR-0751: las prendas de un dueño en consignación (hoy BHKM) se etiquetan en `/recibir/consignacion`, solo en una tienda. Su botón
+  // sale solo en «Llegó mercadería», que es la vista que lee los dueños (`consignantes`), a la par del resto.
+  const conEncabezado = (fraseLlegada?: string, consignantes?: Consignante[] | null) => (
     <EncabezadoPagina
       sede={nombreMirada}
       volver={
@@ -129,7 +110,16 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
         )
       }
       titulo="Recibir mercadería"
-      acciones={entradaConsignacion}
+      acciones={
+        vista === "llegada" && consignantes && consignantes.length > 0 ? (
+          <span data-guia="recibir.consignacion" className="inline-flex">
+            <BotonEnlace href="/recibir/consignacion">
+              <Tag aria-hidden className="h-4 w-4" />
+              {consignantes.length === 1 ? `Prendas de ${consignantes[0]!.sigla}` : "Prendas en consignación"}
+            </BotonEnlace>
+          </span>
+        ) : null
+      }
       subtitulo={
         vista === "llegada"
           ? (fraseLlegada ?? `Escanea lo que llegó y recíbelo: entra al almacén de ${nombreMirada}. Si no tiene factura todavía, igual se recibe.`)
@@ -145,17 +135,7 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
   if (vista === "recibidas") {
     const filtrosRecibidas = filtrosRecibidasDesdeParams(params);
     const LIMITE_RECIBIDAS = 30;
-    const [resumen, recepciones, recientes, proveedores, sinFactura, costosSinFactura] = await Promise.all([
-      getResumenRecepciones(),
-      listarRecepcionesCompras({ busqueda: filtrosRecibidas.busqueda, proveedorId: filtrosRecibidas.proveedorId, desde: filtrosRecibidas.desde, hasta: filtrosRecibidas.hasta, limite: LIMITE_RECIBIDAS }),
-      getRecepcionesRecientes({ conFactura: true, limite: 40 }),
-      getProveedoresActivos(),
-      // ADR-0330: lo que entra por «Llegó mercadería» sin factura (antes, la lista de «Ingreso sin comprobante»), de esta sede.
-      getRecepcionesRecientes({ conFactura: false, ubicacionId: persona.ubicacionId, limite: 30 }),
-      costosDeLotes(verMontos, persona.ubicacionId),
-    ]);
-    // A qué envío pertenece cada guía: las filas de una misma llegada de varios proveedores salen bajo una cabecera.
-    const envios = await getEnviosDeLotes(recepciones.map((r) => r.loteId));
+    const { resumen, recepciones, recientes, proveedores, sinFactura, costosSinFactura, envios } = await cargarRecibidas({ ...quienRecibe, filtros: filtrosRecibidas, limite: LIMITE_RECIBIDAS });
     // Detalle prenda por prenda y quién recibió, por guía (de la misma lectura que ya resuelve los nombres).
     const detalles = Object.fromEntries(recientes.map((r) => [r.loteId, r.detalle]));
     const nombres = Object.fromEntries(recientes.flatMap((r) => (r.recibidoPor ? [[r.loteId, r.recibidoPor] as const] : [])));
@@ -244,46 +224,9 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
 
   // ------------------------------------------------------------------ Llegó mercadería (ADR-0330)
   if (vista === "llegada") {
-    // «Llegó esta semana»: lo recibido en ESTA sede los últimos 7 días (hoy incluido, en días de Lima), con o sin factura.
-    const haceUnaSemana = sumarDias(hoyLima(), -6);
-    const [catalogo, proveedores, marcas, rubrosEnUso, trasladosDeLaSede, porRecibir, recientes, costos, deOrdenes, contando, recibidos] = await Promise.all([
-      // Lo que se puede recibir AQUÍ (ADR-0505): en Trujillo no se sugiere la blusa de CLAURE que se parece a la de CAYLA.
-      getCatalogoDeLaSede(persona.ubicacionId),
-      getProveedoresActivos(),
-      // Las marcas de cada proveedor ordenan las sugerencias del buscador; si no se pudieron leer, la puerta funciona igual.
-      getMarcasPorProveedor(),
-      // Los rubros que ya usan los proveedores: los botones de «Agregar proveedor». Solo si la cuenta puede agregar; secundaria.
-      puedeAgregarProveedor ? getRubrosEnUso() : Promise.resolve([] as string[]),
-      getTrasladosEnCurso(persona.ubicacionId).catch((e: unknown) => {
-        console.error("Aviso de traslados en Recibir mercadería:", e);
-        return [] as TrasladoResumen[];
-      }),
-      // Las facturas que le faltan a ESTA sede: si el proveedor elegido tiene, la puerta pregunta si viene con una (ADR-0330).
-      // Es secundaria: si la lectura falla, la puerta recibe igual, sin la pregunta.
-      listarPorRecibir({}, null, { sinMontos: true, ubicacionId: persona.ubicacionId }).catch((e: unknown) => {
-        console.error("Facturas pendientes en Llegó mercadería:", e);
-        return { filas: [] as CompraResumen[], siguiente: null };
-      }),
-      // Secundaria como las dos de arriba: sin ella la puerta recibe igual, sin la lista ni el aviso de la misma caja.
-      getRecepcionesRecientes({ ubicacionId: persona.ubicacionId, desde: haceUnaSemana, limite: 20 }).catch((e: unknown) => {
-        console.error("Llegó esta semana en Recibir mercadería:", e);
-        return [];
-      }),
-      costosDeLotes(verMontos, persona.ubicacionId, TERMINADOS_MAXIMO),
-      // Lo que viene de una orden de compra (ADR-0362, fase 4). Secundario: si falla, la tarjeta no sale y la puerta recibe igual.
-      getPorRecibirEnLaSede(persona.ubicacionId).catch((e: unknown) => {
-        console.error("Envíos de órdenes de compra en Recibir mercadería:", e);
-        return null;
-      }),
-      // ADR-0393: si la base ya cuenta primero (llega con sus migraciones), la puerta es «Llegó sin aviso» y avisa lo que quedó por terminar.
-      recibirContandoDisponible(persona.ubicacionId),
-      // «Lo recibido» (Terminados): lo que ya entró a esta sede, lo más reciente primero y paginado de 10 en 10 sobre las últimas 50 (Felipe
-      // 2026-10-28); lo demás, en «Ver todo lo recibido». No es la lista de la semana de arriba: esa alimenta el aviso de «este proveedor ya entró hoy» y no se toca.
-      getRecepcionesRecientes({ ubicacionId: persona.ubicacionId, limite: TERMINADOS_MAXIMO }).catch((e: unknown) => {
-        console.error("Lo recibido en Recibir mercadería:", e);
-        return [];
-      }),
-    ]);
+    const { consignantes, proveedores, marcas, trasladosDeLaSede, porRecibir, costos, deOrdenes, contando, recibidos, aMedias, comprasPagadas, conteosSinAviso, deLaPuertaDeAntes } =
+      await cargarLlegada({ ...quienRecibe, puedeAgregarProveedor });
+    const encabezadoLlegada = conEncabezado(undefined, consignantes);
     const facturasDeLaSede = porRecibir.filas.map((c) => ({
       id: c.id,
       proveedorId: c.proveedorId,
@@ -292,13 +235,7 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
       // Lo que le falta a ESTA sede (ADR-0139), ya sin lo recibido ni lo cerrado por faltante.
       pendientes: c.pendienteAqui ?? Math.max(0, c.facturadoCantidad - c.recibidoCantidad - c.cerradoCantidad),
     }));
-    // De quién es cada envío sin aviso que alguien dejó abierto (suelen ser uno o dos): la lista de Compras no lo trae. Si no se lee, la
-    // fila dice lo de siempre.
-    const aMedias = contando.disponible ? await getEnviosAMedias(persona.ubicacionId) : [];
-    // ADR-0636: las compras ya pagadas que vienen a esta sede. La puerta «sin aviso» las nombra antes de abrir, para que no entren dos veces.
-    const comprasPagadas = contando.disponible ? await getComprasPagadasHacia(persona.ubicacionId) : [];
-    const sinAvisoAbiertos = contando.disponible ? (deOrdenes?.envios ?? []).filter(esEnvioSinAviso) : [];
-    const conteosSinAviso = new Map(await Promise.all(sinAvisoAbiertos.map(async (e) => [e.id, (await getConteosDelEnvio(e.id)).conteos] as const)));
+    // De quién es cada envío sin aviso que alguien dejó abierto (`conteosSinAviso`, lo ya contado de cada uno).
     const proveedoresSinAviso = Object.fromEntries([...conteosSinAviso].map(([id, c]) => [id, proveedoresDelSinAviso(c)] as const));
     // La marca bajo el proveedor (Felipe 2026-11-07): la base la manda por las líneas del envío; uno sin aviso no tiene líneas, así que se
     // toma de lo que ya se contó.
@@ -327,7 +264,7 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
       const aMediasSinFila = aMedias.filter((e) => !(porRecibirEnLaSede?.envios ?? []).some((x) => x.id === e.id));
       return (
         <div className="space-y-6">
-          {conEncabezado(`Abre un fardo y cuenta cuántas llegaron de cada tipo de prenda. Qué modelo es cada una lo puedes decir ahora o después. Entra al almacén de ${nombreMirada}.`)}
+          {conEncabezado(`Abre un fardo y cuenta cuántas llegaron de cada tipo de prenda. Qué modelo es cada una lo puedes decir ahora o después. Entra al almacén de ${nombreMirada}.`, consignantes)}
           {/* Los avisos pasan a la fila (Felipe 2026-11-17, ADR-0676): un envío a medias de ESTA sede ya lo dice en su fila de la tarjeta (cuánto
               entró, y en ámbar si lleva días), y lo que quedó por terminar también es una fila. Aquí queda solo lo que no tiene fila: el envío
               viejo de OTRA sede que `fn_envios_a_medias` le muestra al líder, o los de esta si la lista no se pudo leer. Van juntos (8 px entre
@@ -381,13 +318,15 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
         </div>
       );
     }
+    // La puerta de antes (la base todavía no cuenta primero): lo único que dibuja el catálogo, «Llegó esta semana» y los rubros.
+    const { catalogo, recientes, rubrosEnUso } = deLaPuertaDeAntes ?? { catalogo: [], recientes: [], rubrosEnUso: [] };
     return (
       // Lo escaneado es de su sede (Felipe, 2026-10-11): el selector de la cabecera cambia de sede con `router.refresh()`, sin
       // cambiar la ruta, y con la misma key React conservaba lo escaneado en una sede y lo recibía en la otra. La sede va en la key
       // y `TrabajoPorSede` (que no cambia con la sede) guarda lo de la sede que se deja para retomarlo al volver.
       <TrabajoPorSede key="llegada" ubicacionId={persona.ubicacionId}>
         <div className="space-y-6">
-          {encabezado}
+          {encabezadoLlegada}
           {/* Si lo que llegó es de otra sede de CAYLA, no se recibe aquí: se cuenta en Traslados (ADR-0299). */}
           <AvisoTrasladosEnCamino traslados={trasladosHaciaAca(trasladosDeLaSede, persona.ubicacionId)} sedeNombre={persona.ubicacionEtiqueta} veTraslados={veModulo(persona, "traslados")} />
           {deOrdenes && <EnviosParaRecibir envios={deOrdenes.envios} ordenes={deOrdenes.ordenes} sede={persona.ubicacionEtiqueta} />}
@@ -435,32 +374,18 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
   const cursor = leerCursor(params.cursor);
   const hayFiltros = Object.values(filtros).some(Boolean);
 
-  const [{ filas: comprasCompletas, siguiente }, catalogo, proveedores] = await Promise.all([
-    // ADR-0126: quien no ve el dinero lee los comprobantes por `listar_compras_operativo`, que no trae un solo monto (las
-    // tablas de dinero quedan cerradas para él en la base). Quien lo ve (P2) recibe además los montos de `compras_resumen`.
-    // ADR-0139: solo los comprobantes que aún le faltan a ESTA tienda, con las cifras de ella.
-    listarPorRecibir(filtros, cursor, { sinMontos: !verMontos, ubicacionId: ubicacionMirada }),
-    // Lo que se ofrece AQUÍ (ADR-0505): sin las prendas de CLAURE fuera de Lima.
-    getCatalogoDeLaSede(ubicacionMirada),
-    getProveedoresActivos(),
-  ]);
+  const { comprasCompletas, siguiente, catalogo, proveedores, lineasCompletas, comprasConNotaFaltante, trasladosDeLaSede } = await cargarContraFactura({
+    ...quienRecibe,
+    filtros,
+    cursor,
+    puedeReclamar: acciones.notas,
+  });
   // Quien cuenta sin ver el dinero de Compras no ve montos: la base ya no se los entrega (ADR-0126) y, por si esa lectura
   // cayera al camino de antes (la app desplegada antes que la migración), aquí se vuelve a tachar: no salen del servidor.
   const compras = verMontos ? comprasCompletas : comprasCompletas.map(comprobanteSinMontos);
   // ADR-0139: se recibe en la tienda desde la que se mira (un líder cambia de tienda con «Recibiendo en»): los topes y
   // las cifras de cada línea son de ELLA, así que el formulario no ofrece recibir en otra.
   const ubicacionesPermitidas = [{ id: ubicacionMirada, nombre: nombreMirada }];
-
-  // Las líneas se traen solo para los comprobantes de ESTA página (≤ 50).
-  const [lineasCompletas, comprasConNotaFaltante, trasladosDeLaSede] = await Promise.all([
-    getLineasCompra(compras.map((c) => c.id), { sinMontos: !verMontos, ubicacionId: ubicacionMirada }),
-    acciones.notas ? getComprasConNotaFaltante(compras.map((c) => c.id)) : Promise.resolve([] as string[]),
-    // El aviso de traslados es secundario: si esta lectura falla, Recibir sigue funcionando sin el aviso (nunca se cae por él).
-    getTrasladosEnCurso(ubicacionMirada).catch((e: unknown) => {
-      console.error("Aviso de traslados en Recibir mercadería:", e);
-      return [] as TrasladoResumen[];
-    }),
-  ]);
   const avisoTraslados = (
     <AvisoTrasladosEnCamino traslados={trasladosHaciaAca(trasladosDeLaSede, ubicacionMirada)} sedeNombre={nombreMirada} veTraslados={veModulo(persona, "traslados")} />
   );
@@ -542,20 +467,4 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
       </div>
     </TrabajoPorSede>
   );
-}
-
-/**
- * El costo de cada llegada sin factura, solo para quien ve el dinero de Compras (ADR-0126): una prenda que entra sin costo deja el
- * margen sin dato hasta que llegue su factura (ADR-0330, fase 2), y quien paga tiene que verlo. A los demás, ni la columna
- * (`undefined`). Secundario: si no se puede leer, la lista sale igual, sin costos.
- */
-async function costosDeLotes(verMontos: boolean, ubicacionId: string, limite = 30): Promise<Record<string, { costo: number | null; sinCosto: boolean }> | undefined> {
-  if (!verMontos) return undefined;
-  try {
-    const filas = await listarRecepcionesSinComprobante({ ubicacionId, limite });
-    return Object.fromEntries(filas.map((r) => [r.loteId, { costo: r.costoUnitarioPromedio, sinCosto: r.sinCosto }]));
-  } catch (e) {
-    console.error("Costos de las llegadas sin factura:", e);
-    return undefined;
-  }
 }

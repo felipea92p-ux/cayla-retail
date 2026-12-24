@@ -23,13 +23,18 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEMANDA_0762, REHACER_0762, deshacer0762 } from "./_deshacer_0762.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const leer = (n) => readFileSync(join(RAIZ, "supabase", "migrations", n), "utf8");
 const sinControl = (sql) => sql.replace(/^set lock_timeout.*$/m, "").replace(/^reset lock_timeout;$/m, "").replace(/^notify pgrst.*$/m, "");
 const CANAL = sinControl(leer("20261104004000_ventas_online_canal.sql"));
-const MOTORES = sinControl(leer("20261104032000_motores_del_piso_solo_tienda.sql"));
+// 20261223031000 (ADR-0762, rendimiento) cambió después, en la demanda, la línea que sigue al filtro del canal (la familia apagada, preguntada una vez
+// por categoría): antes de volver a pegar esta migración se deshace ese cambio —dentro de la transacción—, o su segundo reemplazo no encuentra su
+// texto. Después se rehace (`CON_LA_DE_HOY`), para que los casos midan la demanda de hoy.
+const MOTORES = `${deshacer0762([DEMANDA_0762])}\n${sinControl(leer("20261104032000_motores_del_piso_solo_tienda.sql"))}`;
+const CON_LA_DE_HOY = `\\o /dev/null\n${REHACER_0762}\n\\o\nset local search_path = retail, public, extensions;`;
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
 const CENTINELA = "22222222-2222-4222-8222-222222222222";
 const ARGS = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", process.env.BASE_PG ?? "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
@@ -100,7 +105,7 @@ end $$;
 ${como(FELIPE)}
 `;
 
-const PRELUDIO = `begin;\n${CANAL}\nset local search_path = retail, public, extensions;\n${MOTORES}\n${FIXTURE}`;
+const PRELUDIO = `begin;\n${CANAL}\nset local search_path = retail, public, extensions;\n${MOTORES}\n${CON_LA_DE_HOY}\n${FIXTURE}`;
 
 let fallas = 0;
 let casos = 0;

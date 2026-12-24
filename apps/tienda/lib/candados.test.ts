@@ -65,6 +65,27 @@ describe("candados de la tienda", () => {
     expect(FUENTES.filter(({ texto }) => /\b(from|into|update|join|delete\s+from)\s+retail\./i.test(texto)).map((f) => f.ruta)).toEqual([]);
   });
 
+  // ADR-0760: la conexión ya no le pregunta a Postgres por los tipos de arreglo al abrirse (5.450 conexiones al día, 888 filas cada una).
+  it("la conexión no pregunta los tipos (`fetch_types: false`) y ninguna consulta depende de ellos", () => {
+    expect(FUENTES.find((f) => f.ruta === "lib/base.ts")?.texto).toMatch(/postgres\(url, \{[^}]*\bfetch_types: false\b/);
+    const codigo = FUENTES.filter((f) => !/\.test\.tsx?$/.test(f.ruta));
+    // Un parámetro convertido a arreglo (`${lista}::text[]`): sin los tipos, el driver lo escribe `a,b` y Postgres responde «malformed array
+    // literal». Una lista va como texto JSON y la base la convierte: `array(select jsonb_array_elements_text(${JSON.stringify(lista)}::text::jsonb))`.
+    expect(codigo.filter(({ texto }) => /\}\s*::\s*[a-z_]+(\s*\[\])+/.test(texto)).map((f) => f.ruta)).toEqual([]);
+    // `sql.array(…)` tampoco sirve sin los tipos (manda el arreglo como texto suelto).
+    expect(codigo.filter(({ texto }) => /\b(sql|db|base\(\)|db\(\))\.array\(/.test(texto)).map((f) => f.ruta)).toEqual([]);
+    // Las dos funciones que reciben una lista la reciben así.
+    const avisos = FUENTES.find((f) => f.ruta === "lib/avisos-tienda-servidor.ts")?.texto ?? "";
+    expect(avisos.match(/array\(select jsonb_array_elements_text\(\$\{JSON\.stringify\(lista\)\}::text::jsonb\)\)/g)).toHaveLength(2);
+  });
+
+  // ADR-0760: la cabecera de toda página pedía el probador entero (520 KB, 187 veces al día) para un enlace que ya no dibuja (ADR-0455).
+  it("los marcos (la cabecera de toda página) no leen el probador: es de la página que lo muestra", () => {
+    const marcos = FUENTES.filter((f) => /^components\/(.*\/)?(Marco|Cabecera)[^/]*\.tsx$/.test(f.ruta));
+    expect(marcos.map((f) => f.ruta)).toContain("components/MarcoCatalogo.tsx");
+    expect(marcos.filter(({ texto }) => /probador-servidor|tienda_probador/.test(texto)).map((f) => f.ruta)).toEqual([]);
+  });
+
   it("ningún componente del navegador importa la conexión a la base", () => {
     const delNavegador = FUENTES.filter(({ texto }) => /^\s*["']use client["']/.test(texto));
     const malos = delNavegador

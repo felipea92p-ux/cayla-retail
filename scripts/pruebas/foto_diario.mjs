@@ -18,8 +18,14 @@
  *
  * CÓMO. Cada escena corre dentro de UNA transacción con ROLLBACK, y pega la migración adentro (si la base ya la tiene, no hace nada).
  *
+ * DESDE ADR-0757 (20261223011000) se pega también esa migración, la última: `tomar_foto_diario` ya no borra y vuelve a insertar el mes
+ * entero, compara y escribe solo la diferencia. Sin ella, cada escena devolvía las dos funciones a su primera versión y probaba un
+ * cuerpo que ya no es el de la base. Que la foto quede idéntica a la del algoritmo de antes, mutación por mutación, lo prueba
+ * `pnpm pruebas:foto-diario-diferencia`.
+ *
  * USO
  *   pnpm pruebas:foto-diario
+ *   pnpm pruebas:foto-diario --base cayla_x     (otra base del mismo contenedor)
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -28,13 +34,15 @@ import { fileURLToPath } from "node:url";
 
 const a = process.argv.indexOf("--contenedor");
 const CONTENEDOR = a > 0 ? process.argv[a + 1] : "supabase_db_cayla-retail";
+const b = process.argv.indexOf("--base");
+const BASE = b > 0 ? process.argv[b + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001";
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const MIGRACIONES = ["20261109180000_foto_del_diario_tomar.sql", "20261109182000_foto_del_diario_leer.sql", "20261109183000_foto_del_diario_vence.sql", "20261109184000_foto_del_diario_rehacer.sql"].map((f) => readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")).join("\n");
+const MIGRACIONES = ["20261109180000_foto_del_diario_tomar.sql", "20261109182000_foto_del_diario_leer.sql", "20261109183000_foto_del_diario_vence.sql", "20261109184000_foto_del_diario_rehacer.sql", "20261223011000_foto_del_diario_escribe_lo_que_cambio.sql"].map((f) => readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")).join("\n");
 
 function correr(sql) {
   try {
-    const salida = execFileSync("docker", ["exec", "-i", CONTENEDOR, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"], {
+    const salida = execFileSync("docker", ["exec", "-i", CONTENEDOR, "psql", "-q", "-U", "postgres", "-d", BASE, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"], {
       input: `${sql}\nrollback;\n`,
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
@@ -270,11 +278,20 @@ select 'borra_las_marcas_que_vio|' || ${MARCA};
 select 'el_testigo_se_fue|' || (select count(*) from retail.diario_foto_lineas where asiento = 'testigo:prueba_foto');
 select 'quedo_igual_al_vivo|' || ${DISTINTAS};
 -- Una escritura que llega MIENTRAS se rehace (aquí, un disparador temporal que anota al guardar cada foto) deja su marca para la vuelta siguiente.
+-- Desde ADR-0757 una foto que no cambió no se vuelve a guardar: para que las dos se guarden, cada mes lleva una línea de más que quitar.
+${TESTIGO("llega_otra")}
+insert into retail.diario_foto_lineas (mes, fecha, ubicacion_id, asiento, regla, cuenta, debe, haber, origen_tabla, origen_id, glosa)
+  values (:'mes2'::date, :'mes2'::date + 3, null, 'testigo:llega_otra', 'llega_otra', '99', 1, 0, null, null, 'testigo de la prueba');
 create function pg_temp.llega_otra() returns trigger language plpgsql as $f$ begin insert into retail.diario_vencido_marcas (fecha) values (date '2999-01-01'); return null; end $f$;
 create trigger llega_otra after insert or update on retail.diario_fotos for each row execute function pg_temp.llega_otra();
 create temp table r4 as select ${REHACER("true")} r;
 drop trigger llega_otra on retail.diario_fotos;
 select 'la_marca_que_llega_mientras_rehace_queda|' || (select count(*) from retail.diario_vencido_marcas where fecha = date '2999-01-01');
+-- …y una vuelta que encuentra las fotos iguales al diario no escribe nada: ni una línea, ni la fila de la foto (ADR-0757).
+create temp table e0 as select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) n from pg_stat_xact_user_tables where relname in ('diario_fotos', 'diario_foto_lineas');
+create temp table r5 as select ${REHACER("true")} r;
+select 'si_nada_cambio_no_escribe|' || (select r->>'rehechas' from r5) || ',' || (select r->>'cambiaron' from r5) || ',' || (select r->>'lineas_escritas' from r5) || ',' ||
+       ((select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) from pg_stat_xact_user_tables where relname in ('diario_fotos', 'diario_foto_lineas')) - (select n from e0));
 delete from retail.diario_vencido_marcas;
 delete from retail.diario_fotos where mes = :'mes2'::date;
 create temp table r2 as select ${REHACER("false")} r;
@@ -292,6 +309,7 @@ ${comoLider}
   el_testigo_se_fue: "0",
   quedo_igual_al_vivo: "0",
   la_marca_que_llega_mientras_rehace_queda: "2",
+  si_nada_cambio_no_escribe: "2,0,0,0",
   toma_la_que_falta: "1,1",
   de_madrugada_todas: "2",
   la_corrompida_la_nota: "true",
@@ -335,5 +353,5 @@ ${MIGRACIONES}
 select 'igual|' || (x.a = md5(pg_get_functiondef('retail.fn_asientos(date,date,uuid)'::regprocedure)) and x.p = md5(pg_get_functiondef('retail.fn_planilla_periodos(date,date)'::regprocedure)) and x.d = md5(pg_get_functiondef('retail.fn_diario(date,date,uuid)'::regprocedure))) from antes x;
 `), { igual: "true" });
 
-console.log(`\n${casos - fallos} de ${casos} · contenedor: ${CONTENEDOR}`);
+console.log(`\n${casos - fallos} de ${casos} · contenedor: ${CONTENEDOR} · base: ${BASE}`);
 process.exit(fallos ? 1 : 0);

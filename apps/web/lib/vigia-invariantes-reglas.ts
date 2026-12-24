@@ -8,6 +8,10 @@
 //   ASUME:   la forma de `fn_invariantes_estado` (migración 20261109152000). Si la base cambia esa forma sin cambiar esto, se lee
 //            `null` y quien llama lo dice («no se pudo leer»), no «al día».
 //            `avisoDelVigia` arma la lente «Vigía de la base» del Observatorio del Admin con esa lectura y la hora.
+//   ADR-0757: desde `20261223010000` la base dice además cuándo fue la última ronda COMPLETA (`ultima_completa_en`) y cuántas
+//            invariantes no llegó a mirar por tiempo la última (`sin_mirar`). «El vigía no corre» se cuenta desde la última
+//            completa: una ronda que dejó algo sin mirar no cuenta como haber revisado. Sin esas claves (la migración sin pegar)
+//            todo se lee como antes.
 
 import type { AvisoObs } from "./observatorio-reglas";
 
@@ -26,6 +30,10 @@ export type EstadoVigia =
   | {
       corrio: true;
       ultimaCorridaEn: string;
+      /** La última ronda que miró TODO. Sin el dato (`undefined`: la base de antes de ADR-0757; `null`: ninguna todavía) vale la última corrida. */
+      ultimaCompletaEn?: string | null;
+      /** Invariantes que la última ronda no llegó a mirar por tiempo (se cortaron o no les llegó el turno). 0 si la base no lo dice. */
+      sinMirar: number;
       invariantes: number;
       limpias: number;
       violadas: number;
@@ -62,9 +70,15 @@ export function leerEstadoVigia(datos: unknown): EstadoVigia | null {
   if (!Array.isArray(e.detalle)) return null;
   const detalle = e.detalle.map(leerDetalle);
   if (detalle.some((d) => d === null)) return null;
+  // ADR-0757: dos claves que la base de antes no trae. Si vienen, tienen que tener su forma: una fecha rara no se toma por «al día».
+  const completa = e.ultima_completa_en;
+  if (completa !== undefined && completa !== null && (typeof completa !== "string" || Number.isNaN(Date.parse(completa)))) return null;
+  if (e.sin_mirar !== undefined && !esConteo(e.sin_mirar)) return null;
   return {
     corrio: true,
     ultimaCorridaEn: e.ultima_corrida_en,
+    ...(completa === undefined ? {} : { ultimaCompletaEn: completa }),
+    sinMirar: (e.sin_mirar as number | undefined) ?? 0,
     invariantes: e.invariantes as number,
     limpias: e.limpias as number,
     violadas: e.violadas as number,
@@ -89,14 +103,45 @@ export function contextoParaSentry(e: EstadoVigia): Record<string, unknown> {
     nuevas_graves: e.nuevasGraves,
     nuevas_leves: e.nuevasLeves,
     errores: e.errores,
+    sin_mirar: e.sinMirar,
     invariantes: e.detalle.filter((d) => d.nuevas > 0 || d.estado === "error").map((d) => `${d.id}:${d.estado}:${d.nuevas}`),
   };
 }
 
-// ── El aviso del Observatorio del Admin ─────────────────────────────────────────────────────────────────────────────────────
+// ── Cuándo el vigía «no corre» ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Pasadas estas horas sin una corrida, el vigía «no corre»: corre cada madrugada, así que 26 h es un día y un margen. */
+/** Pasadas estas horas sin una ronda completa, el vigía «no corre»: corre cada madrugada, así que 26 h es un día y un margen. */
 export const HORAS_SIN_CORRER = 26;
+
+/**
+ * Horas desde la última ronda que miró todo (ADR-0757), o `null` si el vigía nunca corrió. Una ronda que dejó invariantes sin mirar no
+ * cuenta: si cada madrugada se corta la misma, el vigía «corre» pero no revisa. Con una base que todavía no dice cuál fue la última
+ * completa (o que no tiene ninguna), se cuenta desde la última corrida, como antes.
+ */
+function horasSinRondaCompleta(e: EstadoVigia, ahora: Date): number | null {
+  if (!e.corrio) return null;
+  return (ahora.getTime() - Date.parse(e.ultimaCompletaEn ?? e.ultimaCorridaEn)) / 3_600_000;
+}
+
+/**
+ * El aviso a Sentry cuando el vigía lleva más de 26 h sin completar una ronda, o `null` si está al día (o si nunca corrió: eso lo dice
+ * el Observatorio). Lo mandan la ruta del vigía y, cada hora, la de rendimiento (por si la del vigía ni siquiera llega a correr): con
+ * el mismo `donde`, Sentry los junta en un solo aviso. Conteos, ids y horas; nunca una fila.
+ */
+export function avisoDeVigiaDetenido(
+  e: EstadoVigia,
+  ahora: Date,
+): { donde: string; mensaje: string; contexto: Record<string, unknown> } | null {
+  const horas = horasSinRondaCompleta(e, ahora);
+  if (horas === null || horas <= HORAS_SIN_CORRER) return null;
+  return {
+    donde: "salud/invariantes: sin una ronda completa hace más de 26 h",
+    mensaje: "El vigía de invariantes lleva más de 26 horas sin mirar todas sus reglas: el detalle está en el Observatorio del Admin",
+    contexto: { ...contextoParaSentry(e), horas: Math.floor(horas) },
+  };
+}
+
+// ── El aviso del Observatorio del Admin ─────────────────────────────────────────────────────────────────────────────────────
 
 /** «venta_cuadra_con_sus_pagos» → «Venta cuadra con sus pagos»: lo que la regla promete, dicho en palabras. */
 export function reglaEnPalabras(nombre: string): string {
@@ -119,7 +164,7 @@ function filasDelDetalle(e: Extract<EstadoVigia, { corrio: true }>) {
 
 /**
  * El aviso «Vigía de la base» del Observatorio. En orden: no se pudo leer (la migración sin pegar o la base sin responder) → «?»;
- * nunca corrió → «aún no corre»; la última corrida tiene más de 26 h → «no corre» (urgente: un vigía detenido no avisa de nada);
+ * nunca corrió → «aún no corre»; la última ronda completa tiene más de 26 h → «no corre» (urgente: un vigía detenido no avisa de nada);
  * algo nuevo roto → urgente si es un estado imposible; solo reglas sin mirar → hoy; nada de eso → al día. Sin pantalla propia: no
  * lleva enlace, el detalle es la lista.
  */
@@ -141,7 +186,8 @@ export function avisoDelVigia(e: EstadoVigia | null, ahora: Date): AvisoObs {
       },
     };
   }
-  const horas = (ahora.getTime() - Date.parse(e.ultimaCorridaEn)) / 3_600_000;
+  // ADR-0757: desde la última ronda COMPLETA. Si cada madrugada queda una invariante sin mirar, a las 26 h esto es «no corre».
+  const horas = horasSinRondaCompleta(e, ahora) ?? 0;
   if (horas > HORAS_SIN_CORRER) {
     return {
       ...base,

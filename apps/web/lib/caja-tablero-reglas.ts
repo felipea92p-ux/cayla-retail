@@ -179,7 +179,7 @@ export type VentaDelTurno = {
   total: number;
 };
 
-/** Lo que trae la lectura de una venta de la caja (`getVentasDeCaja`): la venta con sus pagos y sus ítems embebidos. */
+/** Lo que trae la lectura de una venta de la caja (`leerVentasDeCaja`): la venta con sus pagos y sus ítems embebidos. */
 export type FilaVentaDeCaja = {
   id: string;
   created_at: string;

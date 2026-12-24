@@ -24,8 +24,13 @@
  * donde ya está, prueba además que se puede volver a pegar). El caso I abre una segunda conexión que solo toma el candado y se deshace.
  * La violación se provoca con la misma corrupción de INV-02 que usa `/chaos` (un precio de una línea vendida que sube 5 soles).
  *
+ * DESDE ADR-0757 (20261223010000) se pega también esa migración, la última: reescribe `fn_correr_invariantes` y `fn_invariantes_estado`
+ * (anotan su ronda y cuánto tardó cada invariante). Sin ella, cada caso volvía a dejar las dos funciones en su primera versión y
+ * probaba un cuerpo que ya no es el de la base. La ronda por pasos tiene su propia prueba: `pnpm pruebas:vigia-invariantes-ronda`.
+ *
  * USO
  *   pnpm pruebas:vigia-invariantes
+ *   pnpm pruebas:vigia-invariantes --base cayla_x                       (otra base del mismo contenedor)
  *   RETAIL_CONTENEDOR_PG=<otra pila> pnpm pruebas:vigia-invariantes   (si la base compartida va atrás de main)
  */
 
@@ -35,15 +40,18 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
-// Las dos, en su orden: la segunda vuelve a sembrar con INV-03 corregida (la «Prenda sin registrar», ADR-0179).
-const MIGRACION = ["20261109152000_vigia_de_invariantes.sql", "20261109163000_vigia_inv03_prenda_sin_registrar.sql"]
+// Las tres, en su orden: la segunda vuelve a sembrar con INV-03 corregida (la «Prenda sin registrar», ADR-0179) y la tercera deja las
+// funciones como están hoy en la base (ADR-0757: la ronda anotada). Su candado md5 acepta el cuerpo que acaba de dejar la primera.
+const MIGRACION = ["20261109152000_vigia_de_invariantes.sql", "20261109163000_vigia_inv03_prenda_sin_registrar.sql", "20261223010000_vigia_de_invariantes_por_pasos.sql"]
   .map((m) => readFileSync(join(RAIZ, "supabase", "migrations", m), "utf8"))
   .join("\n");
 const CONTENEDOR_LOCAL = process.env.RETAIL_CONTENEDOR_PG ?? "supabase_db_cayla-retail";
+const b = process.argv.indexOf("--base");
+const BASE = b > 0 ? process.argv[b + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // colaboradora — Tienda Trujillo (seed)
 
-const argsPsql = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
+const argsPsql = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
 
 function psql(sql) {
   return execFileSync("docker", argsPsql, { input: sql, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] });

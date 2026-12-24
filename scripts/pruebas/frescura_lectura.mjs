@@ -199,6 +199,10 @@ const DESHACER_PUERTA = deshacer(leerMigracion("20261223220000_cada_funcion_preg
  *  ANTES que la vara, y antes de medir «la base de hoy» de la cadena (T12, T12b), que es la de la vara. */
 const MIGRACION_FAMILIAS_APAGADAS = leerMigracion("20261010233000_analisis_y_frescura_ignoran_familias_apagadas.sql");
 const DESHACER_FAMILIAS_APAGADAS = deshacer(MIGRACION_FAMILIAS_APAGADAS);
+/** La lista de prendas leída en una pasada (ADR-0762, 20261223030000): dos reemplazos anclados en fn_frescura_sede que no cambian su
+ *  respuesta (la compara `analisis_bajo_el_tope.mjs`). Es el parche más nuevo: se deshace ANTES que las familias apagadas. */
+const MIGRACION_BAJO_EL_TOPE = leerMigracion("20261223030000_analisis_bajo_el_tope_historial_y_frescura.sql");
+const DESHACER_BAJO_EL_TOPE = deshacer(MIGRACION_BAJO_EL_TOPE);
 /** La migración cuya guarda nombra el cuerpo vivo de cada función. */
 const GUARDA_DE = (f) => (f === "fn_frescura_sede" ? MIGRACION_VARA : f === "fn_confianza_registro" ? MIGRACION_P4 : MIGRACION);
 /** El cuerpo de fn_temporada_efectiva de 20260928100000 (el que tiene producción antes de pegar 20260928120310). */
@@ -210,6 +214,8 @@ const TEMPORADA_EFECTIVA_0100 = (() => {
 /** Una migración entera como literal de SQL (entre $m$), para ejecutarla con pg_temp.intento dentro del caso. */
 const comoLiteral = (sql) => `${"$"}m$${sql.replace(/\\/g, "\\\\")}${"$"}m$`;
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
+// La base del contenedor donde corre: la compartida `postgres` o, con `--base otra`, una copia (como `mi_sesion.mjs`).
+const BASE_LOCAL = process.argv.includes("--base") ? process.argv[process.argv.indexOf("--base") + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante de Tienda Trujillo (seed)
 /** La cuenta de una terminal de ventas de Trujillo que crea T1 (como terminales_por_tienda.mjs), dentro de su ROLLBACK. */
@@ -219,7 +225,7 @@ const CENTINELA = "22222222-2222-4222-8222-222222222222"; // «Prenda sin regist
 function psql(sql) {
   return execFileSync(
     "docker",
-    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
+    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE_LOCAL, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] },
   );
 }
@@ -493,7 +499,9 @@ ${k("LIBRO_CON_LISTA", `(select d ~ 'fn_ledger_puntos\\(p_ubicacion_id, v_desde,
     and d !~ 'v_ids\\s*:='
   from (select pg_get_functiondef('${FIRMA_SEDE}'::regprocedure) as d) x)`)}
 ${k("COLUMNAS_CONF", `(select array_to_string(p.proargnames, ',') from pg_proc p where p.oid = '${FIRMA_CONF}'::regprocedure)`)}
--- La guarda nombra el cuerpo de la migración que MANDA cada función: se mide sin los parches posteriores (las familias apagadas, 20261010233000).
+-- La guarda nombra el cuerpo de la migración que MANDA cada función: se mide sin los parches posteriores (la lista en una pasada, 20261223030000, y
+-- las familias apagadas, 20261010233000).
+${DESHACER_BAJO_EL_TOPE}
 ${DESHACER_FAMILIAS_APAGADAS}
 ${DESHACER_PUERTA}
 ${k("MD5", `(select string_agg(proname || '=' || md5(prosrc), ',' order by proname) from pg_proc where pronamespace = 'retail'::regnamespace and proname in (${EN_FUNCIONES}))`)}`,
@@ -2444,6 +2452,7 @@ const VIGILA_P4 = new Set(["fn_frescura_sede", "fn_confianza_registro"]);
 correr(
   "T12 · la guarda de la que manda fn_frescura_sede y fn_confianza_registro (20260929100000, paso 4): pegada otra vez deja lo mismo; con una de las dos parchada en vivo aborta y no la pisa; las que no toca siguen con su parche; la de revisión 9 después aborta",
   `-- Como quedó el paso 4, antes del cuadre del piso (el cuadre se prueba en cuadrar_piso.mjs, C12).
+${DESHACER_BAJO_EL_TOPE}
 ${DESHACER_FAMILIAS_APAGADAS}
 ${DESHACER_PUERTA}
 ${DESHACER_VARA}
@@ -2499,6 +2508,7 @@ correr(
   "T12b · desde producción antes del paso 3: 120300 → 120310 (dos veces) → 120320 (dos veces) → 120330 (dos veces) → paso 4 (dos veces), cada una con sus md5; una fuera de orden o una anterior otra vez aborta sin deshacer nada; sin la de antes, cada una la pide",
   `-- La base de hoy (con el cuadre del piso y la vara de CAYLA encima), la del cuadre (sin la vara) y la del paso 4 (sin él):
 -- la cadena llega a la tercera; el cuadre, a la segunda; la vara, a la primera.
+${DESHACER_BAJO_EL_TOPE}
 ${DESHACER_FAMILIAS_APAGADAS}
 ${DESHACER_PUERTA}
 select ${MD5S} as hoy \\gset

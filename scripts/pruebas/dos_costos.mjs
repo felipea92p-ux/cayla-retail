@@ -33,6 +33,7 @@
  *
  * USO
  *   pnpm pruebas:dos-costos
+ *   pnpm pruebas:dos-costos --base cayla_x   → contra otra base del mismo contenedor (una copia)
  */
 
 import { execFileSync } from "node:child_process";
@@ -41,7 +42,9 @@ import { REHACER_DOS_COSTOS } from "./_deshacer_20261204202000.mjs";
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder: opera cualquier sede
-const ARGS = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
+const ARG_BASE = process.argv.indexOf("--base");
+const BASE = ARG_BASE > 0 ? process.argv[ARG_BASE + 1] : "postgres";
+const ARGS = ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"];
 
 function correr(sql) {
   try {
@@ -444,9 +447,13 @@ begin;
 select (select bool_and(position('costo_taller_hoy' in pg_get_functiondef(f::regprocedure)) > 0
                         and position('fn_costo_en(' in pg_get_functiondef(f::regprocedure)) = 0)
           from unnest(array['retail.fn_valor_inventario_existencias()', 'retail.fn_bal_stock(date)', 'retail.fn_bal_transito(date)']) f);
-select (select bool_and(position('fn_costo_variante_al(' in pg_get_functiondef(f::regprocedure)) = 0
-                        and position('fn_costo_en_al(' in pg_get_functiondef(f::regprocedure)) > 0)
-          from unnest(array['retail.fn_bal_stock(date)', 'retail.fn_bal_transito(date)']) f);
+-- La mercadería a una fecha (ADR-0761) no llama a fn_costo_en_al prenda por prenda (144 mil llamadas): cruza una vez con las dos historias, y la del
+-- Taller, por sede. Que dé lo mismo que fn_costo_en_al, prenda por prenda, lo prueba finanzas_bajo_el_tope.mjs. Lo que viaja sí la llama.
+select (select position('fn_costo_variante_al(' in f) = 0 and position('fn_costo_en_al(' in f) = 0
+               and position('retail.costo_taller_historial h' in f) > 0 and position('dt.ubicacion_id = a.ubicacion_id' in f) > 0
+          from pg_get_functiondef('retail.fn_bal_stock(date)'::regprocedure) f)
+   and (select position('fn_costo_variante_al(' in f) = 0 and position('fn_costo_en_al(' in f) > 0
+          from pg_get_functiondef('retail.fn_bal_transito(date)'::regprocedure) f);
 select l.lanname from pg_proc p join pg_language l on l.oid = p.prolang where p.oid = 'retail.fn_costo_en_al(uuid,uuid,timestamptz)'::regprocedure;
 select coalesce(string_agg(p.oid::regprocedure::text, ', '), 'ninguna')
   from pg_proc p
@@ -456,7 +463,7 @@ select coalesce(string_agg(p.oid::regprocedure::text, ', '), 'ninguna')
    and case when p.prokind = 'f' then pg_get_functiondef(p.oid) ~ 'costo_taller_hoy|costo_taller_historial|fn_costo_en\\(|fn_costo_en_al\\(|fn_costo_taller\\(' end;`);
   const [deAMuchas, aUnaFecha, lenguaje, sueltas] = lineas(r);
   esperar("11. Existencias y el balance de hoy juntan la vista una vez: ninguno pregunta fn_costo_en fila por fila", r.ok && deAMuchas === "t", r);
-  esperar("    el balance a una fecha pregunta el costo de cada sede (fn_costo_en_al), no el costo único", r.ok && aUnaFecha === "t", r);
+  esperar("    el balance a una fecha valoriza al costo de cada sede (su historia o fn_costo_en_al), no al costo único", r.ok && aUnaFecha === "t", r);
   esperar("    fn_costo_en_al es PL/pgSQL: guarda su consulta preparada entre filas (en SQL, el diario tardaba 14 veces más)", r.ok && lenguaje === "plpgsql", r);
   esperar("    ninguna función que la cuenta puede llamar lee el costo del Taller sin ser security definer", r.ok && sueltas === "ninguna", r);
 }

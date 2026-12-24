@@ -58,6 +58,7 @@
 
 import { execFileSync } from "node:child_process";
 import { sqlDeshacer } from "./_deshacer_claure.mjs";
+import { DEMANDA_0762, PLAN_0762, deshacer0762 } from "./_deshacer_0762.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -79,6 +80,9 @@ const HUELLA_ANTERIOR = "faff73d2a6db4c0692775c1f6d6e284d";
 const DESHACER_UNA_PASADA_DEMANDA = sqlDeshacer("20261203174000_claure_de_una_pasada_en_demanda_y_motor.sql", ["retail.fn_demanda_sede(uuid, integer)"]);
 const DESHACER_CANAL = sqlDeshacer("20261104032000_motores_del_piso_solo_tienda.sql", ["retail.fn_piso_plan_lectura(uuid)", "retail.fn_demanda_sede(uuid, integer)"]);
 const DESHACER_CLAURE = sqlDeshacer("20261029041000_claure_fuera_de_analisis_y_motores.sql", ["retail.fn_piso_plan_lectura(uuid)", "retail.fn_demanda_sede(uuid, integer)"]);
+// 20261223031000 (ADR-0762, rendimiento) cambia después, en la demanda y el plan de campaña, la pregunta por la familia apagada (una vez por categoría): es
+// el parche más nuevo y se deshace antes que todos, o el de familias no encuentra su texto.
+const DESHACER_BAJO_EL_TOPE = deshacer0762([PLAN_0762, DEMANDA_0762]);
 const MIGRACION_FAMILIAS = leerMigracion("20261010232000_piso_demanda_y_plan_ignoran_familias_apagadas.sql");
 // La puerta ANTES de que ADR-0289 le enseñara la terminal (20260922170000): para probar la guarda.
 const PUERTA_SIN_TERMINAL = leerMigracion("20260922170000_alta_colaborador_requiere_aprobacion.sql").match(
@@ -903,7 +907,7 @@ caso(
 );
 caso(
   "M7 el orden con el parche de familias (20261010232000) no importa: antes o después de él, la función queda letra por letra igual (el CI aplica las migraciones de un PR después de las de main)",
-  `${DESHACER_UNA_PASADA_DEMANDA}\n${DESHACER_CANAL}\n${DESHACER_CLAURE}\n${MIGRACION_ANTERIOR}\n${MIGRACION}\n${MIGRACION_FAMILIAS}
+  `${DESHACER_BAJO_EL_TOPE}\n${DESHACER_UNA_PASADA_DEMANDA}\n${DESHACER_CANAL}\n${DESHACER_CLAURE}\n${MIGRACION_ANTERIOR}\n${MIGRACION}\n${MIGRACION_FAMILIAS}
    select md5(prosrc) as primero_esta from pg_proc where oid = ${OID} \\gset
    ${MIGRACION_ANTERIOR}\n${MIGRACION_FAMILIAS}\n${MIGRACION}
    select concat_ws(',', (select md5(prosrc) = :'primero_esta' from pg_proc where oid = ${OID}),

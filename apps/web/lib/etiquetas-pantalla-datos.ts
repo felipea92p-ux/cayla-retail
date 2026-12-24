@@ -11,7 +11,7 @@
 // ASUME: que quien llama ya pasó la puerta del módulo; `puedeEditar` decide si se leen las prendas y el costo.
 
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerTodas } from "@/lib/resultado";
+import { exigir, leerTodas, LECTURA_GRANDE } from "@/lib/resultado";
 import { getCostosVariantes } from "@/lib/catalogo-v2";
 import { getUbicaciones } from "@/lib/ubicaciones";
 import { getLecturaRotacion } from "@/lib/etiqueta-rotacion-datos";
@@ -113,12 +113,14 @@ export async function cargarEtiquetasPantalla({
             .eq("activo", true)
             .eq("producto.estado", "activo")
             .order("id")
-            .range(desde, hasta)
+            .range(desde, hasta),
+          LECTURA_GRANDE,
         )
       : Promise.resolve({ data: [], error: null }),
     puedeEditar
       ? leerTodas((desde, hasta) =>
-          supabase.from("variante_etiquetas").select("etiqueta_id, variante_id").order("variante_id").order("etiqueta_id").range(desde, hasta)
+          supabase.from("variante_etiquetas").select("etiqueta_id, variante_id").order("variante_id").order("etiqueta_id").range(desde, hasta),
+          LECTURA_GRANDE,
         )
       : Promise.resolve({ data: [], error: null }),
     cargaPreciosTiendas,
@@ -281,7 +283,7 @@ async function leerVitrina(supabase: Supabase) {
   const [resColores, resCategorias, resFotos] = await Promise.all([
     supabase.from("colores").select("codigo, nombre, hex"),
     supabase.from("categorias").select("id, nombre, prefijo, familia"),
-    leerTodas((desde, hasta) => supabase.from("producto_fotos").select("producto_id, url, color_codigo, orden, es_principal").order("id").range(desde, hasta)),
+    leerTodas((desde, hasta) => supabase.from("producto_fotos").select("producto_id, url, color_codigo, orden, es_principal").order("id").range(desde, hasta), LECTURA_GRANDE),
   ]);
   const colores = new Map(exigir(resColores, "los colores").map((c) => [c.codigo, { nombre: c.nombre, hex: c.hex }]));
   const categorias = new Map(exigir(resCategorias, "las categorías de las prendas").map((c) => [c.id, { nombre: c.nombre, prefijo: c.prefijo, familia: c.familia }]));

@@ -20,6 +20,7 @@ import {
   veFinanzasDeTodo,
 } from "@/lib/modulos";
 import { respuestasDeLaSesion, type RespuestasDeIdentidad } from "@/lib/mi-sesion-reglas";
+import { sedesSinPuerta } from "@/lib/vocabularios-copia";
 import { funcionaEnVistaGlobal, modulosEnLaVista, NOMBRE_VISTA_GLOBAL, RUTA_ELEGIR_SEDE, VALOR_VISTA_GLOBAL, type Vista } from "@/lib/vista-global";
 
 // Integración con Dynamic (2026-09-12): retail ya no tiene su propia
@@ -165,12 +166,11 @@ export const requirePersonaActualV2 = cache(async (): Promise<PersonaActualV2> =
     ubicacionEtiqueta = NOMBRE_VISTA_GLOBAL;
   } else if (data.es_lider) {
     if (activa && activa !== ubicacionId && activa !== VALOR_VISTA_GLOBAL) {
-      const { data: ubicacion } = await supabase
-        .from("ubicaciones")
-        .select("id, nombre, tipo")
-        .eq("id", activa)
-        .eq("activo", true)
-        .maybeSingle();
+      // La sede elegida sale del vocabulario de sedes guardado (ADR-0765), no de una consulta más en cada pantalla. Aquí la cuenta ya
+      // pasó la puerta (tiene fila y es líder), así que lee la copia directo. Si no se puede leer, queda parada en su sede, como antes.
+      // relleno-a-proposito: sin la lista de sedes la cuenta queda parada en su propia sede; cada operación la vuelve a validar la base
+      const sedes = await sedesSinPuerta().catch(() => null);
+      const ubicacion = sedes?.find((u) => u.id === activa && u.activo);
       if (ubicacion) {
         ubicacionId = ubicacion.id;
         ubicacionEtiqueta = ubicacion.nombre;

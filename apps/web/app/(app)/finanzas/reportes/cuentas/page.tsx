@@ -13,8 +13,8 @@ import { DiarioPanel } from "@/components/finanzas/estados/DiarioPanel";
 
 // Finanzas ▸ Estados financieros ▸ Para el contador ▸ Saldos por cuenta o Libro diario del mes (ADR-0585, ADR-0611).
 // Los dos cuadros del contador que no son un estado: `?cuadro=saldos` (`fn_saldos_por_cuenta`) o `?cuadro=diario` (`fn_diario`, todo el
-// mes, por páginas). Son los mismos datos que se descargan. Es de CAYLA entera: lo ve quien ve los Estados financieros de todo; una
-// terminal, no (la base lo exige igual).
+// mes, en una lectura: `lib/diario-entero.ts`). Son los mismos datos que se descargan. Es de CAYLA entera: lo ve quien ve los Estados
+// financieros de todo; una terminal, no (la base lo exige igual).
 export default async function CuentasPage({ searchParams }: { searchParams: Promise<{ mes?: string; sede?: string; ver?: string; cuadro?: string }> }) {
   const persona = await exigirModulo("reportes_financieros");
   const sp = await searchParams;

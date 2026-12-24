@@ -16,7 +16,7 @@
  * cambia ese código, `catalogo-copia-reglas.test.ts` falla y dice la huella nueva: al ponerla aquí cambia la llave sola y nadie lee
  * una copia armada con la forma vieja. Nunca se cambia a mano por otra cosa.
  */
-export const FORMA_COPIA_CATALOGO = "7a851c1e2e1df952";
+export const FORMA_COPIA_CATALOGO = "fde561231740484b";
 
 /** Variantes por cada entrada de la copia. 800 y no las 1.000 de PostgREST desde que la copia lleva también la foto principal del producto
  *  (2026-11-13): con 1.000, la variante más pesada posible dejaba la entrada sobre la mitad del tope; con 800 vuelve a quedar lejos. */

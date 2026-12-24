@@ -7,17 +7,18 @@ import { redirect } from "next/navigation";
 import { BadgePercent, ClipboardCheck, LayoutGrid, PackagePlus, Plus, Rows3, SignpostBig } from "lucide-react";
 import { exigirModulo, puede, veCostoDePrendaDe, veModulo } from "@/lib/persona-actual";
 import { createClient } from "@/lib/supabase/server";
-import { exigir } from "@/lib/resultado";
 import {
   filtrosProductosDesdeParams,
   conSede,
   paginaProductosDesdeParams,
-  listarProductos,
+  leerListaYConteos,
+  completarProductos,
   getExistenciasProductos,
-  getFacetasProductos,
   getTemporadasCatalogo,
   type ParamsProductosListado,
 } from "@/lib/catalogo-v2";
+import { leerCategorias, leerColores, leerMarcas, leerProveedores, leerTallas } from "@/lib/vocabularios";
+import { activas as vigentes } from "@/lib/vocabularios-reglas";
 import { getEmpresasAqui } from "@/lib/empresas-de-sede";
 import { empresaDelListado, insigniaDeEmpresa, opcionesDeEmpresa } from "@/lib/empresas-de-sede-reglas";
 import { ProductosTabla } from "@/components/ProductosTabla";
@@ -125,18 +126,20 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   const editaCatalogo = puede(persona, "editarCatalogo");
   // «Eliminar» en la tarjeta y en la tabla (ADR-0252, act. 2026-10-03): quien edita el catálogo, igual que la base
   // (`fn_puede_editar_catalogo`). Antes, solo Líder: la cuenta de almacén creaba productos y no podía deshacer un error.
-  const [soloActivas, facetasActivas, categorias, colores, resMarcas, resProveedores, resTallas, temporadas, porRevisar, recibidoPorCrear, posiblesDuplicados] = await Promise.all([
-    listarProductos(filtros, pagina),
-    // Cuántas hay en cada opción, el rango real del precio y sus tramos (ADR-0308). `null` si falla: opciones sin número.
-    getFacetasProductos(filtros),
-    supabase.from("categorias").select("id, nombre, prefijo, familia").eq("activo", true).order("nombre"),
+  const [activas, todasLasCategorias, coloresLeidos, todasLasMarcas, todosLosProveedores, todasLasTallas, temporadas, porRevisar, recibidoPorCrear, posiblesDuplicados] = await Promise.all([
+    // La lista y, con sus mismos filtros, cuántas hay en cada opción, el rango real del precio y sus tramos (ADR-0308), en UN viaje a la
+    // base (ADR-0756: antes eran dos, y cada uno calculaba el mismo filtro). Sin conteos (`null`, si fallan): opciones sin número.
+    leerListaYConteos(filtros, pagina),
+    // Las listas de los filtros salen de los vocabularios guardados (ADR-0765): con la copia al día, ninguna consulta. Vienen enteras (también
+    // lo desactivado) y por nombre; abajo cada una se queda con lo suyo y con las columnas que usa.
+    leerCategorias(),
     // La carta entera, también la desactivada: un color apagado sigue siendo el acompañante de una mezcla y su punto se parte con él
     // (ADR-0643). El filtro de colores ofrece solo los activos.
-    supabase.from("colores").select("codigo, nombre, hex, familia_color, tipo, componentes, activo").order("nombre"),
-    // Marcas y proveedores activos, para los filtros (ADR-0109).
-    supabase.from("marcas").select("id, nombre").eq("activo", true).order("nombre"),
-    supabase.from("proveedores").select("id, nombre").eq("activo", true).order("nombre"),
-    supabase.from("tallas").select("id, valor").eq("activo", true),
+    leerColores(),
+    // Marcas y proveedores, para los filtros (ADR-0109).
+    leerMarcas(),
+    leerProveedores(),
+    leerTallas(),
     // relleno-a-proposito: La lista cerrada de temporadas, para su filtro. `null` si no se pudo: la píldora no aparece, el resto sigue.
     getTemporadasCatalogo().catch(() => null),
     // ADR-0371: cuántas prendas propuestas esperan que alguien las apruebe. Solo a quien puede revisarlas; `null` si no se pudo saber
@@ -152,18 +155,16 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
 
   // Lo escrito solo existe entre las descontinuadas: se vuelve a pedir la lista sin el filtro de Estado (y sus conteos, o las
   // píldoras saldrían vacías). Va antes de mirar la página: la 2 de esa lista existe aunque la de activas esté vacía.
-  const soloDescontinuadas = muestraDescontinuadas(filtros, facetasActivas?.facetas.estado);
+  const soloDescontinuadas = muestraDescontinuadas(filtros, activas.facetas?.facetas.estado);
   const conTodos = { ...filtros, estado: undefined };
-  const [resultado, facetas] = soloDescontinuadas
-    ? await Promise.all([listarProductos(conTodos, pagina), getFacetasProductos(conTodos)])
-    : [soloActivas, facetasActivas];
+  const { lista, facetas } = soloDescontinuadas ? await leerListaYConteos(conTodos, pagina) : activas;
 
   // Lo de la sede elegida arriba para cada producto de esta página (ADR-0270): la misma cifra que Existencias. Va después de la
   // lista. «A quién pedirle» se quitó el 2026-10-07 (Felipe): repetía Disponibilidad ▸ «Pedir a proveedor» + Proveedor.
   // Una página que ya no existe (se descontinuó lo único que había en la 2, se volvió con «← Productos» a una página vieja):
   // a la primera, con los mismos filtros. Sin esto la pantalla decía «0 productos», escondía la paginación y avisaba de
   // descontinuadas aunque hubiera activas en la página 1.
-  if (resultado.productos.length === 0 && pagina > 1) {
+  if (lista.productos.length === 0 && pagina > 1) {
     const p = new URLSearchParams();
     for (const [k, val] of Object.entries(params)) if (val && k !== "pagina") p.set(k, val);
     redirect(p.size > 0 ? `/productos?${p.toString()}` : "/productos");
@@ -172,17 +173,20 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   // Si la lista de activas sale vacía, cuántas descontinuadas sí calzan: ya lo trae el conteo de «Estado» (con los demás
   // filtros puestos). Sin conteos, no se avisa.
   const descontinuadas =
-    resultado.totalProductos === 0 && filtros.estado === "activo" ? (facetas?.facetas.estado?.descontinuado ?? 0) : 0;
-  const [existencias, preciosTiendas, campanas] = await Promise.all([
+    lista.totalProductos === 0 && filtros.estado === "activo" ? (facetas?.facetas.estado?.descontinuado ?? 0) : 0;
+  const [resultado, existencias, preciosTiendas, campanas] = await Promise.all([
+    // Lo que el listado no trae (descripción, tejido, patrón, empresa, rasgos, la foto general), solo para la lista que se va a dibujar
+    // y a la vez que lo demás que se lee por prenda. Devuelve la misma página, ya completa.
+    completarProductos(lista),
     getExistenciasProductos(
-      resultado.productos.map((p) => p.productoId),
+      lista.productos.map((p) => p.productoId),
       persona.ubicacionId
     ),
     // «2 precios» (Felipe 2026-10-09): qué tiendas venden cada prenda a otro precio. Si no se puede leer, no hay insignia.
     getPreciosDeLasTiendas(),
     // relleno-a-proposito: Lo que cobra la caja HOY con su campaña (ADR-0472, Felipe 2026-10-21): la misma lectura que la etiqueta de papel. Si no responde,
     // las tarjetas muestran el precio de lista, como antes de esto: la lista no se cae por una campaña.
-    campanasQueCobra(supabase, hoyLima(), resultado.productos.flatMap((p) => p.variantes.map((v) => v.varianteId))).catch(() => null),
+    campanasQueCobra(supabase, hoyLima(), lista.productos.flatMap((p) => p.variantes.map((v) => v.varianteId))).catch(() => null),
   ]);
   const campanasHoy = campanas ? Object.fromEntries(campanas) : undefined;
   // El precio de cada prenda en CADA tienda (para «2 precios»: cuenta precios distintos, no tiendas), y el de la tienda elegida arriba
@@ -199,12 +203,11 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   );
   const preciosAqui = enSede ? preciosTiendas.porSede[persona.ubicacionId] : undefined;
 
-  const categoriasLeidas = exigir(categorias, "las categorías");
+  const categoriasLeidas = vigentes(todasLasCategorias);
   const categoriasOpciones = categoriasLeidas.map((c) => ({ id: c.id, nombre: c.nombre }));
   // Cada producto lleva el prefijo y la familia de su categoría (de la misma lectura de arriba, sin otra consulta): de ahí sale el
   // ícono de su miniatura cuando no tiene foto (ADR-0333). Una categoría desactivada no está en la lectura: esa prenda dibuja la percha.
   const categoriaPorId = new Map(categoriasLeidas.map((c) => [c.id, c] as const));
-  const coloresLeidos = exigir(colores, "los colores");
   const tonosPorNombre = tonosDeLasMezclas(coloresLeidos, "nombre");
   // Y la insignia de su empresa donde conviven dos (ADR-0505): «CLAURE» en Lima y en Global; nada en Trujillo ni para CAYLA.
   const productos = resultado.productos.map((p) => {
@@ -216,7 +219,7 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
   });
   const coloresOpciones = coloresLeidos.filter((c) => c.activo).map((c) => ({ id: c.codigo, nombre: c.nombre, hex: c.hex, familia: c.familia_color, tipo: c.tipo, tonos: tonosPorNombre[c.nombre] ?? null }));
   // En su orden de curva (S · M · L, 28 · 30 · 32), no alfabético (L, M, S).
-  const tallasOpciones = exigir(resTallas, "las tallas")
+  const tallasOpciones = vigentes(todasLasTallas)
     .map((t) => ({ id: t.id, nombre: t.valor }))
     .sort((a, b) => compararTallas(a.nombre, b.nombre));
 
@@ -328,8 +331,8 @@ async function ListaDeProductos({ searchParams }: { searchParams: Promise<Params
         categorias={categoriasOpciones}
         colores={coloresOpciones}
         tallas={tallasOpciones}
-        marcas={exigir(resMarcas, "las marcas")}
-        proveedores={exigir(resProveedores, "los proveedores")}
+        marcas={vigentes(todasLasMarcas).map(({ id, nombre }) => ({ id, nombre }))}
+        proveedores={vigentes(todosLosProveedores).map(({ id, nombre }) => ({ id, nombre }))}
         totalProductos={resultado.totalProductos}
         soloDescontinuadas={soloDescontinuadas}
         limitesPrecio={limitesRedondeados(facetas?.precio ?? null)}

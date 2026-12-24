@@ -7,6 +7,7 @@ import { sumarCantidades } from "@/lib/inventario-reglas";
 import { vueltasPorLectura } from "@/lib/cambios-en-vivo-reglas";
 import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
 import { leerTodas } from "@/lib/resultado";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { claveDeConocidos, hayQueReleer, huellaParaRecordar, mismoStock, type StockReleido, type UltimaHuella } from "@/lib/stock-en-vivo-reglas";
 
 export type { StockReleido } from "@/lib/stock-en-vivo-reglas";
@@ -18,8 +19,8 @@ export type { StockReleido } from "@/lib/stock-en-vivo-reglas";
  * tres pantallas cargaba su catálogo UNA vez al entrar y solo se corregía con lo que ELLA MISMA vendía/apartaba/
  * cambiaba (ADR-0192). Afecta igual al lector físico del mostrador, no es un problema de la cámara.
  *
- * Sondeo + WebSocket (ADR-0603, Felipe 2026-11-02): `stock` está en la publicación de Realtime
- * (`20261102212000`), así que un cambio en la sede dispara la lectura al instante (`useCambiosEnVivo`) y el sondeo de
+ * Sondeo + WebSocket (ADR-0603, Felipe 2026-11-02): un disparador de `stock` avisa por Broadcast al canal de la sede
+ * (ADR-0759, `20261223015000`), así que un cambio dispara la lectura al instante (`useCambiosEnVivo`) y el sondeo de
  * cada 10 s queda de respaldo, una vuelta de cada seis mientras el socket está conectado. Si el socket no conecta,
  * todo sigue como antes (ADR-0018, notas del 2026-09-25).
  */
@@ -135,6 +136,8 @@ export function useStockEnVivo(
     const sondear = async () => {
       // Sin mirar `navigator.onLine` (puede decir «sin red» con internet, 2026-10-10): sin red de verdad, falla y ya.
       if (document.visibilityState !== "visible") return;
+      // Sin sesión no se le pregunta a la base (ADR-0758): respondería «permission denied» en cada vuelta.
+      if (!(await haySesion()) || cancelado) return;
       const conocidos = conocidosRef.current;
       const clave = claveDeConocidos(conocidos);
       const huella = await leerHuellaDeSede(ubicacionId);

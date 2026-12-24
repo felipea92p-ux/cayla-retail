@@ -15,6 +15,16 @@
   "src_table": "activos_fijos"
  },
  {
+  "conname": "anotaciones_por_otra_persona_anotado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "anotaciones_por_otra_persona"
+ },
+ {
+  "conname": "anotaciones_por_otra_persona_titular_id_fkey",
+  "ref_table": "public.personas",
+  "src_table": "anotaciones_por_otra_persona"
+ },
+ {
   "conname": "apartados_cerrado_por_fkey",
   "ref_table": "public.personas",
   "src_table": "apartados"
@@ -523,6 +533,11 @@
   "conname": "despacho_diferencias_creado_por_fkey",
   "ref_table": "public.personas",
   "src_table": "despacho_diferencias"
+ },
+ {
+  "conname": "despacho_items_sacados_sacada_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "despacho_items_sacados"
  },
  {
   "conname": "despacho_observaciones_creado_por_fkey",
@@ -1110,6 +1125,16 @@
   "src_table": "preferencias_colaborador"
  },
  {
+  "conname": "prendas_consignadas_etiquetada_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "prendas_consignadas"
+ },
+ {
+  "conname": "prendas_consignadas_historia_persona_id_fkey",
+  "ref_table": "public.personas",
+  "src_table": "prendas_consignadas_historia"
+ },
+ {
   "conname": "prendas_danadas_corregida_por_fkey",
   "ref_table": "public.personas",
   "src_table": "prendas_danadas"
@@ -1268,6 +1293,21 @@
   "conname": "proformas_usuario_id_fkey",
   "ref_table": "public.personas",
   "src_table": "proformas"
+ },
+ {
+  "conname": "propietarios_agregado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "propietarios"
+ },
+ {
+  "conname": "propietarios_persona_id_fkey",
+  "ref_table": "public.personas",
+  "src_table": "propietarios"
+ },
+ {
+  "conname": "propietarios_quitado_por_fkey",
+  "ref_table": "public.personas",
+  "src_table": "propietarios"
  },
  {
   "conname": "proveedor_creditos_usuario_id_fkey",

@@ -146,10 +146,22 @@ export async function contar(que: string, consulta: PromiseLike<{ count: number 
   });
 }
 
-export async function getFuentesAvisos(
-  cuenta: { ubicacionId: string; sedePropiaId: string | null; esLider: boolean; esTerminal: boolean; ve: (m: ClaveModulo) => boolean; pagaCompras: boolean },
-  base: Omit<FuentesAvisos, "apartados" | "devoluciones" | "pedidos" | "conteoAbierto" | "porPagar" | "perdidas" | "danadasViejas" | "pedidosSinRespuesta" | "pedidosCliente" | "paraEnviar" | "recibidoPorTerminar" | "prendasSinLlegar" | "planillaSalidas" | "porDefinir" | "ofertasTaller">
-): Promise<FuentesAvisos> {
+type CuentaDelInicio = { ubicacionId: string; sedePropiaId: string | null; esLider: boolean; esTerminal: boolean; ve: (m: ClaveModulo) => boolean; pagaCompras: boolean };
+/** Lo que el Inicio ya leyó por su cuenta (el número de Traslados, que comparte con el menú, y las tres colas del líder). */
+type FuentesYaLeidas = Omit<FuentesAvisos, "apartados" | "devoluciones" | "pedidos" | "conteoAbierto" | "porPagar" | "perdidas" | "danadasViejas" | "pedidosSinRespuesta" | "pedidosCliente" | "paraEnviar" | "recibidoPorTerminar" | "prendasSinLlegar" | "planillaSalidas" | "porDefinir" | "ofertasTaller">;
+
+/**
+ * Todo lo que alimenta «Te toca». `base` puede llegar como PROMESA: las lecturas de aquí no dependen de esas cuentas (solo se juntan
+ * al final), así que arrancan ya, a la par, en vez de esperar a que respondan (ADR-0765: una ronda menos antes de dibujar el Inicio).
+ * Si `base` falla, falla esto, igual que antes.
+ */
+export function getFuentesAvisos(cuenta: CuentaDelInicio, base: FuentesYaLeidas | Promise<FuentesYaLeidas>): Promise<FuentesAvisos> {
+  // Las dos promesas se juntan en la misma línea en que nacen: ninguna queda sin quien la espere si la otra falla primero.
+  return Promise.all([base, leerAvisosDeLaSede(cuenta)]).then(([yaLeidas, deLaSede]) => ({ ...yaLeidas, ...deLaSede }));
+}
+
+/** Las lecturas de «Te toca» que dependen solo de la cuenta y de su sede. Cada una falla sola (ver arriba). */
+async function leerAvisosDeLaSede(cuenta: CuentaDelInicio) {
   const supabase: Supabase = await createClient();
   const { ubicacionId, ve } = cuenta;
   const [apartados, devoluciones, pedidos, conteoAbierto, porPagar, perdidas, danadasViejas, pedidosSinRespuestaLeidos, pedidosCliente, paraEnviar, cuentasBancarias, recibidoPorTerminar, igv, planillaLeida, porDefinir, ofertasTaller] = await Promise.all([
@@ -220,7 +232,7 @@ export async function getFuentesAvisos(
         : igv.faltantes
           ? { prendas: igv.faltantes.prendas, facturas: igv.faltantes.facturas, igv: igv.faltantes.igv, proveedores: igv.faltantes.proveedores, proveedorId: igv.faltantes.proveedorId }
           : undefined;
-  return { ...base, apartados, devoluciones, pedidos, conteoAbierto, porPagar, perdidas, danadasViejas, pedidosSinRespuesta: pedidosSinRespuestaLeidos, pedidosCliente, paraEnviar, cuentasBancarias, recibidoPorTerminar, prendasSinLlegar, planillaSalidas, porDefinir, ofertasTaller };
+  return { apartados, devoluciones, pedidos, conteoAbierto, porPagar, perdidas, danadasViejas, pedidosSinRespuesta: pedidosSinRespuestaLeidos, pedidosCliente, paraEnviar, cuentasBancarias, recibidoPorTerminar, prendasSinLlegar, planillaSalidas, porDefinir, ofertasTaller };
 }
 
 /** ADR-0738 (7a): cuántas ofertas del Taller esperan respuesta en esta tienda y cuántas prendas suman. `undefined` sin la función en la base. */

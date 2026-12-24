@@ -4,7 +4,7 @@ import { filtroDeMarcaOProveedor } from "@/lib/marcas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@cayla-retail/database";
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerTodas } from "@/lib/resultado";
+import { exigir, leerTodas, LECTURA_POR_CRECER } from "@/lib/resultado";
 import { FORMA_COPIA_CATALOGO, leerPorCursor, VARIANTES_POR_PARTE } from "@/lib/catalogo-copia-reglas";
 import { conCopiaPorVersion, type Guardar } from "@/lib/copia-por-version";
 import { fotoPrincipal } from "@/lib/inventario-reglas";
@@ -17,7 +17,9 @@ import { temporadasPropiasPorColor } from "@/lib/temporada-ficha-reglas";
 import { disponibilidadDeUrl, empresaDeUrl, estadoDeUrl, estadoParaBase, faltaDeUrl, listaDeUrl, temporadaDeUrl, type Disponibilidad, type Falta } from "@/lib/productos-filtros";
 import { FAMILIAS_COLOR } from "@/lib/colores-familias";
 import { leerMonto } from "@/lib/productos-filtro-precio";
-import { leerFacetas, type FacetasProductos } from "@/lib/productos-facetas";
+import type { FacetasProductos } from "@/lib/productos-facetas";
+import { leerFilasYFacetas } from "@/lib/productos-pagina";
+import { agruparFilasDelListado } from "@/lib/productos-pagina-reglas";
 import { leerOrdenProductos, type OrdenProductos } from "@/lib/productos-orden";
 import { leerCostoPrenda } from "@/lib/costo-prenda-reglas";
 import { leerCostoDeLasTallas, resumenCostoPrenda, type CostoEnLaFicha } from "@/lib/costo-tallas-reglas";
@@ -209,7 +211,7 @@ async function leerCatalogo(supabase: SupabaseClient<Database, "retail">, guarda
     // sigue vendiendo: solo deja de encontrar por «adidas» hasta que el SQL entre. Si falla, lanza DENTRO de `guardar` (no se guarda
     // una lista vacía como si fuera la buena) y aquí se sigue sin marcas.
     guardar(["marcas"], async () => {
-      const { data, error } = await leerTodas((desde, hasta) => supabase.from("productos").select("id, marca_id, marca:marcas ( nombre )").order("id").range(desde, hasta));
+      const { data, error } = await leerTodas((desde, hasta) => supabase.from("productos").select("id, marca_id, marca:marcas ( nombre )").order("id").range(desde, hasta), LECTURA_POR_CRECER);
       if (error || !data) throw new Error(`No se pudieron leer las marcas: ${error?.message ?? "sin datos"}`);
       return data.map((p) => [p.id, p.marca_id ?? null, p.marca?.nombre ?? null] as const);
     }).catch(() => null), // relleno-a-proposito: sin marcas la caja sigue vendiendo (lo dice arriba)
@@ -434,75 +436,34 @@ function paramsListado(filtros: FiltrosProductos) {
   };
 }
 
-/** Cuántas prendas hay en cada opción del filtro, el rango real del precio y sus tramos (`fn_productos_facetas`,
- *  20261002200100; ADR-0308), con los MISMOS filtros que la lista. Reemplaza al resumen viejo (`fn_productos_resumen`) y a
- *  la consulta provisoria de los límites de precio. `null` si no se pudo: la pantalla muestra todas las opciones sin número
- *  y el precio solo con sus cajas (se degrada, nunca se cae). */
-export async function getFacetasProductos(filtros: FiltrosProductos): Promise<FacetasProductos | null> {
+/** La página de la lista (todavía sin lo que `completarProductos` le pega) y los conteos de sus filtros. */
+export type ListaYConteos = {
+  lista: PaginaProductos;
+  /** Cuántas prendas hay en cada opción del filtro, el rango real del precio y sus tramos (ADR-0308). `null` si no se pudo: la pantalla
+   *  muestra todas las opciones sin número y el precio solo con sus cajas (se degrada, nunca se cae). */
+  facetas: FacetasProductos | null;
+};
+
+/**
+ * Catálogo filtrado y paginado (por producto) server-side, para /productos, con los conteos de sus filtros: los MISMOS filtros para las
+ * dos cosas y en UN viaje a la base (`fn_productos_pagina`, ADR-0756), que calcula el filtro del catálogo una sola vez. Antes eran dos
+ * (`fn_productos_listado` y `fn_productos_facetas`, cada una con su filtro), y siguen siendo el respaldo si la función nueva no está o
+ * falla (`leerFilasYFacetas`). Lo que el listado no trae (descripción, tejido, patrón, empresa, rasgos, foto general) lo pega
+ * `completarProductos`, que la pantalla pide después, junto con sus otras lecturas por prenda.
+ */
+export async function leerListaYConteos(filtros: FiltrosProductos, pagina: number): Promise<ListaYConteos> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("fn_productos_facetas", paramsListado(filtros));
-  if (error) return null;
-  return leerFacetas(data);
+  const { filas, facetas } = await leerFilasYFacetas(supabase, paramsListado(filtros), { orden: filtros.orden, pagina, porPagina: PRODUCTOS_POR_PAGINA });
+  return { lista: agruparFilasDelListado(filas, pagina, PRODUCTOS_POR_PAGINA), facetas };
 }
 
-/** Catálogo filtrado y paginado (por producto) server-side, para /productos. */
-export async function listarProductos(filtros: FiltrosProductos, pagina: number): Promise<PaginaProductos> {
+/**
+ * Lo que `fn_productos_listado` no trae, para las prendas de ESTA página (tres lecturas de ≤ 20 filas, a la vez). Si alguna falla, la
+ * página se dibuja igual sin ese dato. Devuelve la misma página, ya completa.
+ */
+export async function completarProductos(lista: PaginaProductos): Promise<PaginaProductos> {
   const supabase = await createClient();
-  const filas = exigir(
-    await supabase.rpc("fn_productos_listado", {
-      ...paramsListado(filtros),
-      ...(filtros.orden ? { p_orden: filtros.orden } : {}),
-      p_pagina: pagina,
-      p_por_pagina: PRODUCTOS_POR_PAGINA,
-    }),
-    "el catálogo de productos"
-  );
-
-  const porProducto = new Map<string, ProductoListado>();
-  let totalProductos = 0;
-  for (const f of filas) {
-    totalProductos = f.total_productos;
-    let p = porProducto.get(f.producto_id);
-    if (!p) {
-      p = {
-        productoId: f.producto_id,
-        referencia: f.referencia,
-        descripcion: null,
-        tejido: null,
-        patron: null,
-        codigo: f.codigo,
-        categoriaId: f.categoria_id,
-        categoria: f.categoria_nombre,
-        marca: f.marca_nombre,
-        proveedor: f.proveedor_nombre,
-        estado: f.estado,
-        stockMinimo: f.stock_minimo,
-        stockTotal: f.stock_total,
-        demandaDiaria: Number(f.demanda_diaria),
-        leadTimeDias: Number(f.lead_time_dias),
-        puntoReorden: f.punto_reorden,
-        reponerDeProveedor: f.reponer_de_proveedor,
-        variantes: [],
-      };
-      porProducto.set(f.producto_id, p);
-    }
-    p.variantes.push({
-      varianteId: f.variante_id,
-      sku: f.sku,
-      codigo: f.variante_codigo,
-      talla: f.talla,
-      color: f.color_nombre,
-      colorHex: f.color_hex,
-      fotoUrl: f.foto_url,
-      precio: Number(f.precio),
-      costo: f.costo === null ? null : Number(f.costo),
-      activo: f.activo,
-      productoId: f.producto_id,
-      referencia: f.referencia,
-      categoria: f.categoria_nombre,
-      codigosBarras: f.codigos_barras ?? [],
-    });
-  }
+  const porProducto = new Map(lista.productos.map((p) => [p.productoId, p] as const));
 
   // `fn_productos` trae solo la foto del color EXACTO. Una prenda fotografiada una sola vez lleva su foto en General
   // (sin color) y sus colores sin foto propia: sin esto, cada color salía con el gancho vacío aunque la prenda sí
@@ -557,12 +518,7 @@ export async function listarProductos(filtros: FiltrosProductos, pagina: number)
     }
   }
 
-  return {
-    productos: [...porProducto.values()],
-    totalProductos,
-    totalPaginas: Math.max(1, Math.ceil(totalProductos / PRODUCTOS_POR_PAGINA)),
-    pagina,
-  };
+  return lista;
 }
 
 /**

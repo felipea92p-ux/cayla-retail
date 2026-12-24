@@ -116,25 +116,23 @@ export default async function InicioPage() {
   const piso = pisoQueSeVe({ ubicacionTipo: persona.ubicacionTipo, terminal: persona.terminal, modulos });
   const esAlmacen = esPerfilAlmacen({ ubicacionTipo: persona.ubicacionTipo, modulos, puedeEditarCatalogo });
 
-  // Las cuatro cuentas que alimentan los avisos van primero como promesas: los avisos (`getFuentesAvisos`, ~14 lecturas) se
-  // encadenan a ellas en vez de esperar a que termine TODO el primer lote, y los envíos a medias van a la par. Antes eran tres
-  // lotes en serie; ahora el Inicio espera solo al tramo más largo.
+  // Las cuatro cuentas que alimentan los avisos van como promesas, y los avisos (`getFuentesAvisos`, ~15 lecturas) arrancan A LA PAR
+  // de ellas: no dependen de esas cuentas, solo se juntan al final (ADR-0765). Hasta el 2026-12-22 los avisos esperaban a que las
+  // cuatro respondieran: una ronda entera de espera antes de pedir lo demás. El Inicio espera solo al tramo más largo.
   // Total (nunca lanza): la misma cifra del número del menú (lo que llega + lo que otras sedes te piden, ADR-0328 act. 17).
   const trasladosP = ve("traslados") ? getNumeroDelMenuTraslados(persona.ubicacionId, puede(persona, "ajustarInventario")) : Promise.resolve(undefined);
   // Las tres colas del líder (ADR-0179, ADR-0186, PL-114): no son de quien no lo es.
   const vencidasP = esLider ? contarVencidas() : Promise.resolve(undefined);
   const aperturasP = esLider ? getAperturasPorRevisar() : Promise.resolve(undefined);
   const atascadosP = esLider ? contarComprobantesAtascados() : Promise.resolve(undefined);
-  const fuentesP = Promise.all([trasladosP, vencidasP, aperturasP, atascadosP]).then(([traslados, prendasVencidas, aperturas, comprobantesAtascados]) =>
-    getFuentesAvisos(
-      { ubicacionId: persona.ubicacionId, sedePropiaId: persona.sedePropiaId, esLider, esTerminal: persona.terminal, ve, pagaCompras: puede(persona, "verDineroCompras") },
-      {
-        traslados,
-        prendasVencidas,
-        aperturas: aperturas === undefined ? undefined : (aperturas?.length ?? null),
-        comprobantesAtascados,
-      }
-    )
+  const fuentesP = getFuentesAvisos(
+    { ubicacionId: persona.ubicacionId, sedePropiaId: persona.sedePropiaId, esLider, esTerminal: persona.terminal, ve, pagaCompras: puede(persona, "verDineroCompras") },
+    Promise.all([trasladosP, vencidasP, aperturasP, atascadosP]).then(([traslados, prendasVencidas, aperturas, comprobantesAtascados]) => ({
+      traslados,
+      prendasVencidas,
+      aperturas: aperturas === undefined ? undefined : (aperturas?.length ?? null),
+      comprobantesAtascados,
+    })),
   );
 
   const [hoy, miMeta, equipo, datosAlmacen, fondo, fuentes, enviosAMedias] = await Promise.all([

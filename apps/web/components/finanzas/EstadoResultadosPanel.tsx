@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { leerRpcPorPaginas } from "@/lib/rpc-por-paginas";
+import { leerDiario } from "@/lib/diario-entero";
 import { Chip } from "@/components/ui/Chip";
 import { Modal } from "@/components/ui/Modal";
 import { Herramientas, ListaDatos, PieTabla, Superficie } from "@/components/finanzas/kit";
@@ -22,7 +22,6 @@ import {
   mesNombre,
   NOTA_MES_CERRADO,
   nombreCorto,
-  ORDEN_DIARIO,
   origenDeCifra,
   porcentaje,
   solesER,
@@ -331,8 +330,9 @@ function OrigenCifra({
 
   useEffect(() => {
     let vivo = true;
-    // Por páginas: un mes de ventas da unas 5.400 líneas de diario y PostgREST corta en 1.000 sin error; «De dónde sale» sumaba solo los primeros días.
-    leerRpcPorPaginas(createClient(), "fn_diario", { p_desde: desde, p_hasta: hasta, p_ubicacion_id: c.ubicacionId }, ORDEN_DIARIO).then(({ data, error: e }) => {
+    // Entero y en UNA lectura (ADR-0761): un mes da unas 12.000 líneas de diario y PostgREST corta en 1.000 sin error. Por páginas, cada
+    // página volvía a calcular el diario entero; `leerDiario` lo pide una vez (y, si la base aún no tiene esa puerta, por páginas como antes).
+    leerDiario(createClient(), { p_desde: desde, p_hasta: hasta, p_ubicacion_id: c.ubicacionId }).then(({ data, error: e }) => {
       if (!vivo) return;
       if (e) setError(e.message);
       else setLineas((data ?? []).map(leerLineaDiario));
