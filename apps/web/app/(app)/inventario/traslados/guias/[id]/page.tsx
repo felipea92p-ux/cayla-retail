@@ -29,6 +29,7 @@ export default async function UnaGuiaDeRemisionPage({ params }: { params: Promis
         sede={persona.ubicacionEtiqueta}
         titulo="Guía de remisión"
         detalle={guia ? (traslado ? `Traslado ${traslado.numero}` : `Guía ${numeroDeGuia(guia)}`) : undefined}
+        detalleEnCelular
         subtitulo="El papel de SUNAT que viaja con la caja."
         volver={<Volver href={RUTA_GUIAS_DE_REMISION} a="las guías" />}
       />

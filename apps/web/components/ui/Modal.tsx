@@ -73,7 +73,7 @@ type Props = {
   conCerrar?: boolean;
   /** Algo ENCIMA del título, dentro de la cascada: la vuelta a la hoja de atrás cuando un modal pasa de una vista a otra dentro de la misma
       hoja (hoy, el detalle de un cierre de caja dentro de «Historial de cierres»: flecha + a dónde vuelve, 2026-10-10). */
-  arriba?: ReactNode;
+  arriba?: ReactNode | ((cerrar: () => void) => ReactNode);
   /** La hoja no se desliza: crece hasta su alto máximo y su contenido se reparte ese alto (columna flexible), así lo que importa —arriba
       las opciones, abajo los botones— queda siempre a la vista y solo se desliza lo que el contenido decida (una tabla). Hoy: «Ajustar
       stock» en el modal de la prenda de Existencias (Felipe 2026-10-26, ronda 2 de la «Planilla rápida»). Lo de adentro pone su
@@ -91,7 +91,11 @@ type Props = {
       app/estilos/vidrio/hoja.css): vidrio al 70 % con su borde de luz y su sombra, 32 px de radio, la × en gota y el título serif de
       27 px; una sola hoja, también con lo que no se deshace (Felipe 2026-11-05). El desenfoque lo pone el velo, no la hoja (un `backdrop-filter` aquí recortaría la
       lista de cada combo de adentro). `hoja` y `papel` quedan como nombres que no cambian la cara: «papel» todavía pone la ✕. */
-  variante?: "papel" | "hoja" | "camara" | "ticket" | "vidrio";
+  variante?: "papel" | "hoja" | "camara" | "ticket" | "vidrio" | "pantalla";
+  /* «pantalla» (la prenda de Existencias en el celular, Felipe 2026-12-23, ADR-0391): una ficha que se abre y se queda, y sobre ella suben
+     las hojas de lo que se hace. Ocupa toda la pantalla sobre el Lienzo: sin asa, sin esquinas y sin bajarse con el dedo. Se sale con la
+     flecha de su barra (`arriba`, que recibe el cierre, el mismo de los hijos), con «atrás» o con Escape. Como en «vidrio», el nombre y la
+     frase los dibuja su contenido: el título queda para lectores de pantalla. Solo para el celular: quien la usa la pide con `useEnCelular`. */
   /* «vidrio» (Mi perfil, Felipe 2026-10-31, maqueta docs/maquetas/mi-perfil-2026-10/, «A · Cristal líquido»): la hoja es vidrio
      esmerilado que deja ver la pantalla de atrás (`.hoja-vidrio`, app/estilos/perfil-vidrio.css). Su contenido dibuja su propia
      cabecera: el título y la frase quedan para lectores de pantalla. Es el vidrio «Completo» (con su desenfoque propio, filo y brillo): el resto de las hojas es «Serena» (ADR-0596). */
@@ -121,6 +125,9 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
   const deCara = variante !== "camara" && variante !== "ticket";
   // El vidrio tiene la forma de toda hoja, pero su cabecera la dibuja su contenido.
   const vidrio = variante === "vidrio";
+  // A pantalla completa: la cara de la hoja sin nada de lo que la hace una hoja (asa, dedo, esquinas, lente).
+  const pantalla = variante === "pantalla";
+  const cabeceraPropia = vidrio || pantalla;
   const [cerrando, setCerrando] = useState(false);
   // La hoja se fue con el dedo (ADR-0479): ya está abajo, así que la salida de siempre no se pone encima, y el
   // desmontaje espera lo que tarda en llegar (`msSalidaPropia`) y no los 220 ms de la animación de salida.
@@ -187,7 +194,7 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
   // En el celular la hoja se baja con el dedo (ADR-0479). Soltarla para cerrar pasa por `antesDeCerrar`, como Escape,
   // el velo y la ✕: sin cambios sale desde donde quedó; con cambios vuelve a su lugar y pregunta «¿Salir sin guardar?».
   // El ticket de Vender también es una hoja que sube desde abajo (su lista corre por dentro, y el gesto lo respeta).
-  const conAsa = deCara || variante === "ticket";
+  const conAsa = (deCara && !pantalla) || variante === "ticket";
   const arrastre = useHojaArrastre({
     activo: conAsa,
     aMedia: mediaAltura,
@@ -230,7 +237,7 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
     const temporizador = setTimeout(() => setQuieta(true), prefiereQuieto() ? 60 : MS_ENTRADA);
     return () => clearTimeout(temporizador);
   }, []);
-  const conLente = deCara && !vidrio;
+  const conLente = deCara && !vidrio && !pantalla;
   useVidrioQueDoblaEn(lente, { desenfoque: 22, solo: ESCRITORIO, asienta: true, activo: conLente && quieta && !cerrando });
   // La hoja como estado (además de la ref): el portal de Radix la monta un instante después, y quien la mide al centro la necesita al llegar.
   const [hojaMontada, setHojaMontada] = useState<HTMLDivElement | null>(null);
@@ -282,7 +289,7 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
           ref={contenedor}
           style={arribaAlCentro !== null ? { paddingTop: arribaAlCentro } : undefined}
           className={`pointer-events-none fixed inset-0 z-50 flex ${
-            variante === "camara" ? "" : variante === "ticket" ? "items-end justify-center" : "items-end justify-center sm:items-start sm:p-6 sm:px-[max(1.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] sm:pt-[8vh]"
+            variante === "camara" || pantalla ? "" : variante === "ticket" ? "items-end justify-center" : "items-end justify-center sm:items-start sm:p-6 sm:px-[max(1.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] sm:pt-[8vh]"
           }`}
         >
           {/* Lo de afuera de la hoja sigue desenfocado mientras la lente dobla lo de abajo (estilos/vidrio/dobla.css). Va ANTES de la
@@ -296,6 +303,9 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
             className={`pointer-events-auto relative w-full outline-none ${
               variante === "camara"
                 ? "flex h-dvh flex-col overflow-hidden bg-tinta-fija" // la cámara es negra en los dos temas: lo que va encima (`papel-fijo`) conserva sus tokens claros
+                : pantalla
+                  ? // Sin relleno arriba: su barra se pega al borde y trae el suyo, con el margen de la cámara del teléfono.
+                    "hoja-serena hoja-pantalla scroll-cayla h-dvh overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] [--borde-abajo:env(safe-area-inset-bottom)]"
                 : variante === "ticket"
                   ? // El panel de adentro (el `<aside>` del ticket) llena la hoja: cabecera y pie fijos, el medio scrollea.
                     `flex h-[min(92dvh,92%)] flex-col overflow-hidden rounded-t-2xl border border-sand bg-papel max-sm:pb-[env(safe-area-inset-bottom)] [&>aside]:min-h-0 [&>aside]:flex-1 ${ancho}`
@@ -340,15 +350,17 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
           {/* El asa de una hoja que scrollea (no el ticket) va PRIMERA y pegada arriba (`position: sticky`, globals.css): al bajar
               por el contenido la barra se queda a la vista (Felipe 2026-11-02). Fuera de la cascada, como el botón de cerrar. */}
           {conAsa && variante !== "ticket" && <div aria-hidden data-asa-hoja data-sin-cascada className="asa-hoja asa-hoja-fija" />}
-          {arriba}
+          {/* El mismo Lienzo de toda pantalla: la ficha es una pantalla, no una hoja sobre otra cosa. */}
+          {pantalla && <span aria-hidden data-sin-cascada className="marco-lienzo" />}
+          {typeof arriba === "function" ? arriba(pedirCierre) : arriba}
           {/* Con `acciones` (arriba a la derecha): en escritorio el título les deja su costado; en el celular baja a su propia franja bajo
               ellas, con todo el ancho (a 375 px el costado le dejaba ~150 px y el título se partía en tres o cuatro renglones). */}
           <Dialog.Title asChild>
-            <h2 className={`font-display text-tinta ${deCara && !vidrio ? "text-2xl leading-tight" : "sr-only"} ${variante === "papel" || conCerrar ? "pr-8" : ""} ${deCara && acciones ? "max-sm:pt-12 sm:pr-48" : ""}`}>{titulo}</h2>
+            <h2 className={`font-display text-tinta ${deCara && !cabeceraPropia ? "text-2xl leading-tight" : "sr-only"} ${variante === "papel" || conCerrar ? "pr-8" : ""} ${deCara && acciones ? "max-sm:pt-12 sm:pr-48" : ""}`}>{titulo}</h2>
           </Dialog.Title>
           {subtitulo ? (
             <Dialog.Description asChild>
-              <p className={deCara && !vidrio ? "mb-[18px] mt-1 text-sm leading-normal text-taupe" : "sr-only"}>{subtitulo}</p>
+              <p className={deCara && !cabeceraPropia ? "mb-[18px] mt-1 text-sm leading-normal text-taupe" : "sr-only"}>{subtitulo}</p>
             </Dialog.Description>
           ) : (
             // Radix exige una Description por accesibilidad aunque el modal no muestre una visualmente.

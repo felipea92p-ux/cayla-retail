@@ -91,6 +91,8 @@ export function FacturacionCabecera({ sede, cifras, entorno }: { sede: string; c
           )}
         </span>
       }
+      // Que nadie crea, tampoco en el celular, que una boleta de prueba vale ante SUNAT.
+      detalleEnCelular={entorno === "sandbox"}
     >
       {resumen.length > 0 && <ResumenSede sede={sede} cifras={resumen} />}
     </EncabezadoPagina>

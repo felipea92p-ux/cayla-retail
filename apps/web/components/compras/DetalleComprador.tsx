@@ -60,6 +60,7 @@ export function DetalleComprador({
         sede="Compradores"
         titulo={nombre ?? "Persona no encontrada"}
         detalle={!nombre ? undefined : ronda ? `Comprando desde el ${diaMes(ronda.abiertaEn)}` : tieneSinRonda !== undefined ? "Aún no abre su ronda" : "Sin ronda abierta"}
+        detalleEnCelular
         subtitulo="Lo que le diste y lo que compró, día por día."
         volver={<Volver href="/compras/compradores" a="Compradores" />}
         acciones={acciones}

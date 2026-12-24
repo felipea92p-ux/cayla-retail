@@ -2,7 +2,7 @@
   "guia": "inventario.bajar",
   "ruta": "/inventario/bajar",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 35,
+  "total": 36,
   "controles": {
     "app/(app)/inventario/bajar/page.tsx": [
       "Volver «{`/recibir/envio/${envio}»",
@@ -22,7 +22,7 @@
       "button «Comprobar» #2",
       "button «{preguntaDelRack(ofertaVisible).si}»",
       "button «{preguntaDelRack(ofertaVisible).no}»",
-      "button «La tengo en la mano: corregir y colgar»",
+      "button «La tengo en la mano»",
       "button «Ahora no»",
       "button «Comprobar» #3",
       "button «Empezar otra bajada»",
@@ -46,6 +46,9 @@
       "button «Una menos»",
       "button «Una más»",
       "button «Listo»"
+    ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
     ]
   }
 }

@@ -174,3 +174,25 @@ Catálogo (Categorías, Atributos, Familias, Editar producto), Configuración, R
 Dos cambios en la pieza: **la frase es opcional** (una ficha dice lo suyo con el título) y **lo que decía el sobretítulo va tras la fecha**
 (`detalle`: «Productos · Blusa Emma» en Etiquetas, «Tu parte», el documento de una factura, el código de una prenda). La línea de arriba dice la
 sede que se mira: la de la cuenta, o «Todas las tiendas» donde la pantalla mira todas (Compras desde ADR-0387).
+
+## Actualización 2026-12-23 — en el celular, la línea de sede y fecha no se dibuja
+
+**Felipe, mirando Existencias en el teléfono:** «quites ese texto larguísimo que se encuentra arriba de Existencias, ya que no sirve de nada más que
+ocupar espacio innecesario; eso quítalo de todas las pantallas de móvil». A 375 px esa línea ocupaba hasta tres renglones antes del título, y la sede ya
+está en la barra de arriba.
+
+**Decidí.** Bajo 640 px `EncabezadoPagina` (y su esqueleto) no dibuja la línea: el título es lo primero y la flecha de vuelta va a su izquierda. Lo que un
+`detalle` dice y no está en otro lado (el documento de una factura, el código de una prenda, el aviso de pruebas de Facturación) pide `detalleEnCelular` y
+baja a su propio renglón. En el Inicio del líder (el Observatorio, que arma su cabecera a mano) queda solo qué es la cifra: «Vendido hoy».
+
+**Las acciones, con su nombre.** Existencias tenía seis íconos sin nombre. Ahora van en un menú (`accionesCelular` + `<MenuAcciones redondo="cabecera">`),
+cada una con su ícono y su nombre, y un número si algo espera. Los filtros vuelven al costado del buscador. Las demás pantallas conservan sus acciones
+como estaban; Productos y Traslados son las siguientes candidatas.
+
+**El botón «Escanear prenda».** Flota solo, a su medida y a 32 px del borde, en rojo profundo (`suelta`). Primero fue una barra de borde a borde;
+Felipe la vio y la descartó: «no me gusta que esté fijo abajo con ese rectángulo de color sólido de fondo». El rojo de marca con letra crema no llega a 4,5:1. En oscuro el rojo
+profundo es claro y la letra se invierte.
+
+**Se rompe si** una pantalla guarda en `detalle` un dato que no aparece en ningún otro lugar y no pide `detalleEnCelular`: en el teléfono no se vería.
+
+**No cambia** nada desde 640 px.

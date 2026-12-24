@@ -2,7 +2,7 @@
   "guia": "inventario.traslados",
   "ruta": "/inventario/traslados/(billetera)",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 94,
+  "total": 95,
   "controles": {
     "app/(app)/inventario/traslados/(billetera)/layout.tsx": [
       "BotonEnlace «traslados.devolver»",
@@ -49,6 +49,9 @@
       "ComboResponsable «{responsable}»",
       "button «Mejor no»",
       "Boton «{responsable.motivo ?? guia.frase ?? motivo ?? undefined}»"
+    ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
     ],
     "components/traslados-guia/QrDeLaGuia.tsx": [
       "Link «{`Imprimir la guía de la caja Nº ${numero}»"

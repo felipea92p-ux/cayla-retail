@@ -32,6 +32,7 @@ import {
   claveDeBorrador,
   conTopeDeLaBase,
   fijarCantidad,
+  pasoDeCantidad,
   porEscanear,
   unirConIniciales,
   interpretarErrorDeBajada,
@@ -91,6 +92,7 @@ import {
   type MarcasEnDuda,
   type RespuestaEnMano,
 } from "@/lib/bajada-en-mano";
+import { borrarTexto, guardarTexto, leerTexto } from "@/lib/texto-del-aparato";
 import { Aviso } from "@/components/ui/Aviso";
 import { Vacio } from "@/components/ui/Vacio";
 import { Boton } from "@/components/ui/campos";
@@ -133,36 +135,14 @@ type Incierto = { origen: "red" | "borrador"; enviadoEn: string };
 
 const MOTIVO_CORTO: Record<string, string> = { archivada: "archivada", no_existe: "ya no existe", no_es_prenda: "no es una prenda" };
 
-// El borrador nunca rompe la pantalla: modo privado, cuota llena o almacenamiento bloqueado = «no se guardó».
-function leerTexto(clave: string): string | null {
-  try {
-    return window.localStorage.getItem(clave);
-  } catch {
-    return null;
-  }
-}
-function guardarTexto(clave: string, texto: string): boolean {
-  try {
-    window.localStorage.setItem(clave, texto);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function borrarTexto(clave: string): void {
-  try {
-    window.localStorage.removeItem(clave);
-  } catch {
-    // Si no se puede borrar, tampoco se pudo guardar.
-  }
-}
-
 export function BajarAlPisoForm({
   ubicacionId,
   sede,
   prendas,
   iniciales = [],
   abrirCamara = false,
+  seguirTanda = false,
+  enManoAlLlegar,
 }: {
   ubicacionId: string;
   sede: string;
@@ -173,6 +153,10 @@ export function BajarAlPisoForm({
   /** Llegó por «Colgar en tandas» (`?camara=1`): en un aparato táctil la cámara se abre sola. En el computador, no (ahí está la
    *  pistola, y una cámara web que se enciende sola asusta). */
   abrirCamara?: boolean;
+  /** Llegó por «Listo» de la cámara de Existencias (`?tanda=1`): el borrador lo acaba de armar la persona, se sigue sin preguntar. */
+  seguirTanda?: boolean;
+  /** La prenda con el almacén en 0 que quiso resolver desde esa cámara (`?en_mano=`): su tarjeta «La tengo en la mano» ya abierta. */
+  enManoAlLlegar?: string;
 }) {
   const router = useRouter();
   const responsable = useResponsable({ ubicacionId, etiqueta: sede });
@@ -273,11 +257,13 @@ export function BajarAlPisoForm({
   // «Colgar en tandas» (`?camara=1`): con el celular en la mano, la cámara en ráfaga se abre al llegar. No se abre si hay una
   // bajada a medias por decidir o un envío por comprobar: primero eso. El parámetro se quita de la URL para que volver o
   // recargar no la vuelva a abrir encima de lo que la persona esté haciendo.
+  // Lo mismo con `?tanda=1`: al recargar, un borrador es uno que quedó a medias y se pregunta.
   const abrirCamaraAlLlegar = useEffectEvent(() => {
-    if (!abrirCamara) return;
+    if (!abrirCamara && !seguirTanda) return;
     const url = new URL(window.location.href);
-    url.searchParams.delete("camara");
+    for (const parametro of ["camara", "tanda", "en_mano"]) url.searchParams.delete(parametro);
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (!abrirCamara) return;
     const tactil = window.matchMedia?.("(pointer: coarse)").matches ?? false;
     if (!tactil || borradorPendiente.current || enviadoEn.current) return;
     setCamara(true);
@@ -303,6 +289,10 @@ export function BajarAlPisoForm({
       return;
     }
     if (!b.enviadoEn) {
+      if (seguirTanda) {
+        seguirConBorrador(b);
+        return;
+      }
       borradorPendiente.current = b;
       return setBorrador(b);
     }
@@ -313,9 +303,15 @@ export function BajarAlPisoForm({
     setLineas(b.lineas);
     setIncierto({ origen: "borrador", enviadoEn: b.enviadoEn });
   });
+  const resolverEnMano = useEffectEvent(() => {
+    const prenda = enManoAlLlegar ? porId.get(enManoAlLlegar) : undefined;
+    // La pantalla lee el almacén de nuevo: si mientras tanto entró una, ya se puede escanear y no hay nada que corregir.
+    if (prenda && prenda.almacenDisponible <= 0 && !enviadoEn.current) setEnMano(prenda);
+  });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- misma decisión que la espera de Vender: no hay otra forma de leerlo sin romper la hidratación
     restaurarBorrador();
+    resolverEnMano();
     abrirCamaraAlLlegar();
   }, []);
 
@@ -1080,7 +1076,7 @@ export function BajarAlPisoForm({
                 </>
               ) : (
                 <button type="button" className="btn-cayla btn-primario h-11" onClick={() => abrirEnMano(prendaEnMano, 0)}>
-                  La tengo en la mano: corregir y colgar
+                  La tengo en la mano
                 </button>
               )}
               <button
@@ -1337,8 +1333,8 @@ export function BajarAlPisoForm({
           })()}
           avance={{ contadas: resumen.prendas, total: resumen.prendas }}
           onPaso={(paso) => {
-            const l = ultimaLeida ? lineasRef.current.find((x) => x.varianteId === ultimaLeida) : undefined;
-            if (ultimaLeida) cambiarCantidad(ultimaLeida, (l?.cantidad ?? 0) + paso);
+            const prenda = ultimaLeida ? porIdConTope.get(ultimaLeida) : undefined;
+            if (prenda) cambiarLineas(pasoDeCantidad(lineasRef.current, prenda, paso));
           }}
           onEscribir={buscarPorNombreDesdeCamara}
           aviso={avisoCamara}

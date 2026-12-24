@@ -881,6 +881,9 @@ describe("guardar no toma otro envío por el mismo ni suma lo que no se vio", ()
   it("si el envío anterior sí se guardó y esto es distinto, lo dice", () => {
     expect(trasNoGuardar("token_reusado")?.mensaje).toContain("Tu envío anterior sí se guardó");
   });
+  it("si el estimado ya se cambió por otro monto, vale el mensaje de la base y se pone al día lo de atrás", () => {
+    expect(trasNoGuardar("ya_reemplazado")).toEqual({ mensaje: null, releer: false });
+  });
   it("cualquier otro error sigue su camino de siempre", () => {
     expect(trasNoGuardar("intento_descartado")).toBeNull();
     expect(trasNoGuardar(null)).toBeNull();

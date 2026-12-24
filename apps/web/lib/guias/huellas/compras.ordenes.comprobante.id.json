@@ -2,7 +2,7 @@
   "guia": "compras.ordenes.comprobante.id",
   "ruta": "/compras/ordenes/comprobante/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 38,
+  "total": 39,
   "controles": {
     "app/(app)/compras/ordenes/comprobante/[id]/page.tsx": [
       "Volver «/compras/ordenes»",
@@ -36,6 +36,7 @@
       "SegmentoDeslizante «Cómo se paga»",
       "CampoFecha «Vence el»",
       "button «Volver al sugerido (»",
+      "SegmentoDeslizante «IGV de la factura»",
       "Boton «{palabras.poner}»",
       "Boton «comprobante.fuera»",
       "CampoTexto «Total que dice el papel, en soles»",

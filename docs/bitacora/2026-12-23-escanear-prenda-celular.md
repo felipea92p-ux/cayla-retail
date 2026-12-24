@@ -1,0 +1,5 @@
+# 2026-12-23 — «Escanear prenda» se lee y no te saca de la cámara
+
+- **Qué hice:** en Existencias, «Ver la prenda» y «Bajar en tandas» son dos modos de la misma cámara, elegidos en la bandeja clara de abajo. En «Bajar en tandas» se escanea una prenda tras otra (suma, pregunta la repetida, corrige con − y +) y recién «Listo, N prendas» lleva a Bajar al piso con la lista puesta. Lo que va sobre el video (el selector de la cámara de Vender y Apartados, y el botón de «sin permiso de cámara» de Vender, Cambios, Conteo, Cuadrar y Bajar) usa colores que no cambian con el tema.
+- **Por qué así:** el selector y el botón eran de vidrio translúcido: sobre el negro de la cámara su letra oscura se perdía, y en modo oscuro el botón desaparecía. La tanda se guarda en el mismo borrador de Bajar al piso, así que cerrar con la ✕ o recargar no pierde nada. La cámara no escribe en la base: solo Bajar al piso confirma.
+- **Qué se rompería sin esto:** cada modo abría su propia cámara y la persona cambiaba de pantalla antes de escanear la primera prenda. `lib/sobre-el-video.test.ts` falla si un botón o un selector vuelve a ir translúcido sobre el video.

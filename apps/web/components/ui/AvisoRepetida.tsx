@@ -105,7 +105,7 @@ export function AvisoRepetida({
           <span className="shrink-0">{miniatura}</span>
           <div className="min-w-0 flex-1">
             <p className="line-clamp-2 break-words text-sm font-semibold leading-snug">{nombre}</p>
-            <p className="text-xs text-taupe">Ya está en {donde} · ¿Sumar otra?</p>
+            <p className="text-xs text-taupe">Ya está en {donde}. ¿Sumar otra?</p>
           </div>
           <p aria-label={`Llevas ${lleva}; si la sumas, ${lleva + 1}`} className="flex shrink-0 items-center gap-1.5 font-display text-2xl leading-none tabular-nums">
             <span className="text-tinta/70">{lleva}</span>
@@ -130,7 +130,7 @@ export function AvisoRepetida({
         <div className="anim-revelar mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-dashed border-borde-control bg-papel px-3 py-2.5">
           <span className="min-w-0 flex-1 basis-40 text-sm text-tinta">
             Cantidad total
-            {tope !== null && <span className="text-taupe"> · máx. {tope}</span>}
+            {tope !== null && <span className="text-taupe"> (máx. {tope})</span>}
           </span>
           <PasoCantidad
             menos={{ onClick: () => setTexto(String(valor - 1)), deshabilitado: valor <= rango.min, etiqueta: "Una menos" }}

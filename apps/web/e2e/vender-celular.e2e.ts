@@ -28,13 +28,16 @@ test("vender a 375 px con Yape y efectivo: los dos pagos suman lo vendido y la c
 
   const pagina = await abrir("felipe", SEDE);
   await pagina.goto("/vender");
-  await pagina.getByRole("button", { name: "Ver catálogo" }).click();
-  await pagina.getByRole("button", { name: PRENDA.boton }).click();
-  await pagina.getByRole("button", { name: /Ver ticket/ }).click();
-  await pagina.locator('[data-guia="vender.ticket"]').getByRole("button", { name: /^Cobrar/ }).click();
+  // El mostrador del celular (ADR-0773): el catálogo es una hoja, y «Cobrar» queda siempre a la vista bajo las prendas.
+  await pagina.getByRole("main").getByRole("button", { name: "Catálogo", exact: true }).click();
+  const catalogo = pagina.getByRole("dialog", { name: "Catálogo" });
+  await catalogo.getByRole("button", { name: PRENDA.boton }).click();
+  await catalogo.getByRole("button", { name: /^Listo/ }).click();
+  await expect(pagina.getByRole("heading", { name: "Falda Renata" })).toBeVisible();
+  await pagina.getByRole("button", { name: /^Cobrar/ }).click();
 
-  // En el celular el cobro vive en la hoja del ticket. Con dos medios tocados, el efectivo toma solo lo que falta.
-  const hoja = pagina.getByRole("dialog", { name: "Ticket actual" });
+  // En el celular el cobro vive en su hoja. Con dos medios tocados, el efectivo toma solo lo que falta.
+  const hoja = pagina.getByRole("dialog", { name: "Cobro" });
   await hoja.getByRole("button", { name: "Efectivo" }).click();
   await hoja.getByRole("button", { name: "Yape" }).click();
   await hoja.getByRole("textbox", { name: "Monto en Yape" }).fill(String(YAPE));

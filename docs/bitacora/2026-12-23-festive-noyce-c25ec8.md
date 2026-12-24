@@ -1,0 +1,5 @@
+# 2026-12-23 — La prenda en el celular: una pantalla, y cada acción en su hoja
+
+- **Qué hice:** bajo 640 px, tocar una prenda en Existencias abre su ficha a pantalla completa (foto, tallas, cinco cifras, aviso si pasa algo) con «Acciones de stock» fijo al pie; «Todas las tallas», «Otras sedes», colgar, enviar, ajustar y las demás suben cada una en su hoja. En el retoque del mismo día: dos tarjetas en vez de piezas sueltas, íconos, la matriz de tallas con Todo, Piso y Almacén, y una cabecera que no se mueve. La computadora no cambia, salvo los íconos del menú «Más».
+- **Por qué:** el modal de la computadora medía 1.103 px en una hoja que muestra 729, y las acciones no se veían sin bajar. Felipe pidió pantalla completa y modales solo para lo que se hace; evaluado, gana (ADR-0391, actualización del 2026-12-23).
+- **Qué se rompería sin esto:** quien está en el piso con el teléfono tendría que buscar «Colgar» o «Ajustar» bajo el pliegue, y al elegir una acción perdería de vista la prenda. Y con la ficha bajada, cambiar de talla corría todo 57 px y podía sacar «Acciones de stock» de la pantalla.
