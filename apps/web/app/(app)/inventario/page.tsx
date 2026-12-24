@@ -6,7 +6,7 @@ import { crearMedidor, lineaDeTramos, tamanoJson } from "@/lib/medir-tramos";
 import { vigilarBucle } from "@/lib/bucle-de-eventos-servidor";
 import { pisoDeCadaTalla } from "@/lib/stock-de-sede-reglas";
 import { planDelPanel } from "@/lib/existencias-plan-panel";
-import { getUbicaciones } from "@/lib/ubicaciones";
+import { getSedesActivas } from "@/lib/ubicaciones";
 import { destinosParaEnviar } from "@/lib/para-enviar-reglas";
 import { sedesParaPedir } from "@/lib/pedidos-entre-sedes-reglas";
 import { getCantidadesDeSede, getExistencias, getFilaSinStockDeVariante, resumirExistencias, getPrendasDanadasPendientes, getLugarDeDanadas } from "@/lib/inventario-v2";
@@ -103,7 +103,8 @@ export default async function InventarioPage({
   // `ajustar=1&de=<producto>`: llegar desde el candado de Editar producto (ADR-0494, actividad 3) abre la planilla de «Ajustar stock» en esa talla y
   // ofrece «Volver a Editar producto» (`lib/existencias-ajustar-desde-editar.ts`).
   const { ubicacion: ubicacionQuery, danados, danada, variante, ajustar, de, desde, emp } = await searchParams;
-  const ubicaciones = await medir("ubicaciones", getUbicaciones());
+  // Las sedes salen del vocabulario guardado (ADR-0765), sin su cierre de hoy: Existencias no lo usa, y era otra consulta en cada carga.
+  const ubicaciones = await medir("ubicaciones", getSedesActivas());
 
   const ubicacionActivaId =
     persona.rol === "lider" && ubicacionQuery && ubicaciones.some((u) => u.id === ubicacionQuery)
@@ -170,9 +171,24 @@ export default async function InventarioPage({
   // base la repite y sin permiso devuelve cero filas. Dato secundario: si falla, sin el enlace. Arranca con las demás: hasta el 2026-11-13
   // empezaba recién cuando todas habían respondido y era el último tramo de la página, en fila (lo mostró `existencias_tramos`).
   const valorPendiente = persona.rol === "lider" || puede(persona, "verDineroCompras") ? medir("valor", getValorInventario()) : Promise.resolve(null);
+  // Las sububicaciones salen del vocabulario guardado (ADR-0765) y dicen si la sede separa piso y almacén: de eso depende el barrido.
+  const sububicacionesPendientes = medir("sububicaciones", getSububicaciones(ubicacionActivaId));
+  // «Bajar al piso» (ADR-0208): la única entrada a /inventario/bajar (Felipe, 2026-09-25; el lateral no cambia). Solo si
+  // su rol ve «Bajada al piso» y si lo que se mira es SU sede activa y separa piso y almacén: esa pantalla baja siempre en
+  // la sede activa, y en otra (o en el Taller) no tendría nada que bajar.
+  const enSuSede = ubicacionActivaId === persona.ubicacionId;
+  const puedeBajarDesde = (subs: Awaited<typeof sububicacionesPendientes>) =>
+    veModulo(persona, "existencias") && enSuSede && encontrarPorTipo(subs, "piso_venta") !== null && encontrarPorTipo(subs, "almacen_tienda") !== null;
+  // El barrido del piso (ADR-0690): si hay uno abierto («súmate») y cuándo fue el último cuadre («toca el del mes»). Dos lecturas chicas
+  // que salen apenas responden las sububicaciones (hasta el 2026-12-22 esperaban a que terminara TODO el lote de abajo: una ronda más en
+  // fila antes de dibujar). Si las sububicaciones fallan, la pantalla cae entera por el lote de abajo y esta promesa no la lee nadie.
+  const leerBarridoYCuadre = () => Promise.all([getBarridoEstado(ubicacionActivaId), getCuadrePisoEstado(ubicacionActivaId)]);
+  const barridoDeLaSede = sububicacionesPendientes
+    .then((subs) => (puedeBajarDesde(subs) ? leerBarridoYCuadre() : null))
+    .catch(() => null); // relleno-a-proposito: si las dos lecturas fallan, Existencias no dice nada del barrido (el botón sigue); evita un rechazo suelto
   const [stockBase, sububicaciones, traslados, danadosPendientes, apartados, semana, catalogo, colores, empresasAqui, lugarDanadas, repartoDeStock, etapasOcultas, filtroEmpresa] = await Promise.all([
     existencias,
-    medir("sububicaciones", getSububicaciones(ubicacionActivaId)),
+    sububicacionesPendientes,
     medir("traslados", getTrasladosEnCurso(ubicacionActivaId)),
     medir("danadas", getPrendasDanadasPendientes(ubicacionActivaId)),
     // Reservas para clientas (ADR-0141): solo donde se vende. Taller no aparta.
@@ -257,14 +273,8 @@ export default async function InventarioPage({
   const sububicacionPiso = encontrarPorTipo(sububicaciones, "piso_venta");
   const sububicacionAlmacen = encontrarPorTipo(sububicaciones, "almacen_tienda");
 
-  // «Bajar al piso» (ADR-0208): la única entrada a /inventario/bajar (Felipe, 2026-09-25; el lateral no cambia). Solo si
-  // su rol ve «Bajada al piso» y si lo que se mira es SU sede activa y separa piso y almacén: esa pantalla baja siempre en
-  // la sede activa, y en otra (o en el Taller) no tendría nada que bajar.
-  const enSuSede = ubicacionActivaId === persona.ubicacionId;
-  const puedeBajarAlPiso = veModulo(persona, "existencias") && enSuSede && sububicacionPiso !== null && sububicacionAlmacen !== null;
-  // relleno-a-proposito: El barrido del piso (ADR-0690): si hay uno abierto («súmate») y cuándo fue el último cuadre («toca el del mes»). Dos lecturas
-  // chicas que salen YA y se esperan recién al dibujar; si fallan, Existencias no dice nada del barrido (el botón sigue).
-  const barridoDeLaSede = puedeBajarAlPiso ? Promise.all([getBarridoEstado(ubicacionActivaId), getCuadrePisoEstado(ubicacionActivaId)]).catch(() => null) : null;
+  // La misma regla con que arrancó el barrido más arriba (`puedeBajarDesde`).
+  const puedeBajarAlPiso = puedeBajarDesde(sububicaciones);
   // «Cuadrar el piso» (ADR-0328, actividad 3): la entrada a /inventario/cuadrar. Es una función de Existencias (ADR-0306), así que la
   // ve quien ve Existencias —la cuenta Almacén, que escanea con la pistola—, en su sede activa cuando separa piso y almacén (esa
   // pantalla cuadra siempre la sede activa). Confirmar es solo de un líder: allí el botón se apaga y dice quién sí puede, y la base

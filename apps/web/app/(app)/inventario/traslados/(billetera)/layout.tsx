@@ -1,13 +1,10 @@
 import Link from "next/link";
 import { FileText, Plus, Undo2 } from "lucide-react";
 import { puede, requirePersonaActualV2 } from "@/lib/persona-actual";
-import { getBilleteraDeLaSede } from "@/lib/traslados-billetera";
+import { cargarBilleteraDeTraslados } from "@/lib/traslados-carga";
 import { RUTA_NUEVO_TRASLADO } from "@/lib/traslados-reglas";
 import { RUTA_DEVOLVER_AL_TALLER } from "@/lib/devolucion-taller-reglas";
 import { sedesParaPedir } from "@/lib/pedidos-entre-sedes-reglas";
-import { getUbicaciones } from "@/lib/ubicaciones";
-import { createClient } from "@/lib/supabase/server";
-import { leerTrasladosSinGuia } from "@/lib/guias-remision-lecturas";
 import { RUTA_GUIAS_DE_REMISION, rutaDeLaGuiaDeRemision } from "@/lib/traslados-guia-reglas";
 import { Aviso } from "@/components/ui/Aviso";
 import { BotonPedirAOtraSede } from "@/components/BotonPedirAOtraSede";
@@ -23,13 +20,8 @@ import { BotonEnlace } from "@/components/ui/campos";
 export default async function TrasladosBilleteraLayout({ children }: { children: React.ReactNode }) {
   const persona = await requirePersonaActualV2();
   const puedeAjustar = puede(persona, "ajustarInventario");
-  const [billetera, ubicaciones, sinGuia] = await Promise.all([
-    getBilleteraDeLaSede(persona.ubicacionId, puedeAjustar),
-    getUbicaciones(),
-    // Los traslados que salieron sin su guía de remisión (ADR-0745). Si la lectura falla (la función todavía no está en la base), no hay aviso
-    // y Traslados sigue como siempre: la guía es un apoyo, nunca una puerta.
-    leerTrasladosSinGuia(await createClient()).catch(() => ({ traslados: [], error: null })), // relleno-a-proposito: sin la lectura de guías pendientes no se dibuja el aviso y Traslados sigue igual
-  ]);
+  // La billetera, las sedes y los traslados que salieron sin guía (ADR-0745): lo que se le pide a la base vive en `lib/traslados-carga.ts`.
+  const { billetera, ubicaciones, sinGuia } = await cargarBilleteraDeTraslados(persona.ubicacionId, puedeAjustar);
   const faltan = sinGuia.traslados;
   // A quién se le puede pedir desde aquí (otras tiendas; si quien mira es el Taller, a nadie y el botón no se dibuja).
   const pedir = { ubicacionId: persona.ubicacionId, sedes: sedesParaPedir(ubicaciones, persona.ubicacionId) };

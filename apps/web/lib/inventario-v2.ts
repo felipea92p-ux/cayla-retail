@@ -1,5 +1,8 @@
+import { unstable_rethrow } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { exigir, leerPorTandasDeIds, leerTodas } from "@/lib/resultado";
+import { exigir, leerPorTandasDeIds, leerTodas, LECTURA_GRANDE } from "@/lib/resultado";
+import { leerSububicaciones } from "@/lib/vocabularios";
+import { lugarDeDanadasDe } from "@/lib/vocabularios-reglas";
 import { ID_CARGO_ESPECIAL } from "@/lib/cargo-especial";
 import { sumarCantidades, type Cantidades, type FilaCantidadCruda } from "@/lib/inventario-reglas";
 import { fotoDeLaFila } from "@/lib/color-estampado-reglas";
@@ -179,7 +182,7 @@ async function getStockPorUbicacionCompleto(ubicacionId: string): Promise<FilaSt
       // ~1.600 unidades fantasma).
       .eq("activo", true)
       .order("id")
-      .range(desde, hasta));
+      .range(desde, hasta), LECTURA_GRANDE);
 
   const conColumna = await leerPrendas(true);
   const prendas = (
@@ -270,7 +273,8 @@ async function leerCantidadesDeSede(supabase: Awaited<ReturnType<typeof createCl
         .eq("variante.activo", true)
         .order("variante_id")
         .order("sububicacion_id")
-        .range(desde, hasta)
+        .range(desde, hasta),
+      LECTURA_GRANDE,
     ),
     "el stock de esta ubicación"
   );
@@ -632,12 +636,14 @@ export async function getPrendasDanadasPendientes(ubicacionId: string): Promise<
  * secundario: NUNCA lanza. Sin la columna (la web salió antes que `20261029031000`) o sin respuesta, no hay lugar y la pantalla sigue como antes.
  */
 export async function getLugarDeDanadas(ubicacionId: string): Promise<string | null> {
-  // `createClient` lee las cookies (una pantalla dinámica): va FUERA del try, para no tragarse el aviso interno de Next.
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("sububicaciones").select("lugar").eq("ubicacion_id", ubicacionId).eq("tipo", "cuarentena").limit(1);
-  // Una consulta de PostgREST no lanza: un error (como la columna aún inexistente, 42703) llega en `error`.
-  if (error) return null;
-  return data?.[0]?.lugar?.trim() || null;
+  // Sale del vocabulario de sububicaciones guardado (ADR-0765), el mismo que lee `getSububicaciones`: una lectura para los dos.
+  try {
+    return lugarDeDanadasDe(await leerSububicaciones(), ubicacionId);
+  } catch (error) {
+    // relleno-a-proposito: sin el lugar de las dañadas la pantalla sigue como antes; lo de Next (redirección, pantalla dinámica) sigue su camino
+    unstable_rethrow(error);
+    return null;
+  }
 }
 
 /** Los enlaces firmados (1 hora) a las fotos del daño de esas dañadas. Nunca lanza: cualquier fallo es «sin fotos». */

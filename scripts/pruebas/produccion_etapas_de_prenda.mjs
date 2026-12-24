@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Pruebas de las tres etapas de una prenda (ADR-0614, actividad 14; ADR-0551, decisión 8 y D) — migración
- * `20261106004000_tres_etapas_de_una_prenda.sql`. CAYLA V2.
+ * `20261106004000_tres_etapas_de_una_prenda.sql`. CAYLA V2. Desde ADR-0756 la regla corre con el cuerpo de
+ * `20261223004000_etapa_de_prenda_desde_las_ordenes.sql` (el mismo resultado, buscado prenda por prenda): se pega al final, como en producción.
  *
  * LO QUE VIGILA. Que la etapa salga de la orden, el stock y los movimientos; que un modelo sin orden no cambie en nada; que el stock mande
  * sobre la orden; que llegar a una tienda no tenga vuelta; y que Vender, la vitrina y Productos den la misma respuesta.
@@ -23,7 +24,9 @@ const CONTENEDOR = arg("--contenedor", "supabase_db_cayla-retail");
 const BASE = arg("--base", "postgres");
 const sinCandadosDePegado = (sql) => sql.replace(/^set lock_timeout.*$/gm, "").replace(/^reset lock_timeout;$/gm, "");
 const leer = (archivo) => sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", archivo), "utf8"));
-const MIGRACION = `${leer("20261106004000_tres_etapas_de_una_prenda.sql")}\n${leer("20261106014000_etapa_de_prenda_sin_replanear.sql")}`;
+// Las tres, en el orden en que se pegan en producción. La última (ADR-0756) reescribe `fn_productos_por_etapa` con su candado: acepta el cuerpo
+// que deja la segunda. Su «QUEDÓ BIEN» va a /dev/null: cada caso lee la última línea de la salida.
+const MIGRACION = `${leer("20261106004000_tres_etapas_de_una_prenda.sql")}\n${leer("20261106014000_etapa_de_prenda_sin_replanear.sql")}\n\\o /dev/null\n${leer("20261223004000_etapa_de_prenda_desde_las_ordenes.sql")}\n\\o\n`;
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
 

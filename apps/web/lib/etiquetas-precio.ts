@@ -1,6 +1,6 @@
 import type { createClient as crearCliente } from "@/lib/supabase/server";
 import { createClient } from "@/lib/supabase/server";
-import { exigir, exigirOpcional, leerPorTandasDeIds, leerTodas } from "@/lib/resultado";
+import { exigir, exigirOpcional, leerPorTandasDeIds, leerTodas, LECTURA_GRANDE } from "@/lib/resultado";
 import {
   armarEtiquetas,
   empresaDeEtiqueta,
@@ -222,7 +222,8 @@ async function stockEnTienda(supabase: Cliente, ubicacionId: string, varianteIds
       let q = supabase.from("stock").select("variante_id, sububicacion_id, cantidad").eq("ubicacion_id", ubicacionId).gt("cantidad", 0);
       if (varianteIds) q = q.in("variante_id", varianteIds);
       return q.order("variante_id").order("sububicacion_id", { nullsFirst: true }).range(desde, hasta);
-    }),
+      // Toda la tienda pasa de 1.000 filas (TRU: 1.498 con stock); unas prendas sueltas caben en una página (ADR-0766).
+    }, varianteIds ? {} : LECTURA_GRANDE),
     "el stock de la tienda",
   );
   return sumarEntradas(filas);

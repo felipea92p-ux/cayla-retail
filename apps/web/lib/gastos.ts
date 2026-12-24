@@ -1,5 +1,8 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { leerProveedores, leerSedes } from "@/lib/vocabularios";
+import { activas } from "@/lib/vocabularios-reglas";
 import { leerRpcPorPaginas } from "@/lib/rpc-por-paginas";
 import { hoyLima } from "@/lib/fechas-lima";
 import {
@@ -37,6 +40,12 @@ const TODO: Ver = { clave: "todas", ubicacionId: null, soloEmpresa: false };
 // pantalla se dibuja igual y lo dice (principio 9): nunca muestra ceros como si fueran datos.
 
 type Lectura<T> = { datos: T; falla: string | null };
+/** Una lista secundaria que no se pudo leer sale vacía; un corte de navegación de Next (la puerta manda al login) sigue su camino. */
+const vacioSalvoNavegacion = (e: unknown): never[] => {
+  unstable_rethrow(e);
+  return [];
+};
+
 const falla = (que: string, e: { message: string }) => `No se pudo leer ${que}: ${e.message}`;
 
 export async function getCategoriasGasto(): Promise<CategoriaGasto[]> {
@@ -57,13 +66,16 @@ export async function getContextoGastos(): Promise<{ ubicaciones: UbicacionGasto
   const { data: ids } = await supabase.rpc("fn_gastos_ubicaciones" as never);
   const lista = ((ids ?? []) as string[]).filter(Boolean);
   if (!lista.length) return { ubicaciones: [], cajasAbiertas: [] };
-  const [{ data: ubics }, { data: cajas }] = await Promise.all([
-    supabase.from("ubicaciones").select("id, nombre, tipo").in("id", lista),
+  const [sedes, { data: cajas }] = await Promise.all([
+    // De la copia guardada de las sedes (ADR-0765), también las que ya cerraron: un gasto viejo puede ser de una.
+    // relleno-a-proposito: sin las sedes, el formulario del gasto sale sin ellas; ni Caja ni Gastos se caen por esto.
+    leerSedes().catch(vacioSalvoNavegacion),
     supabase.from("cajas").select("id, ubicacion_id").eq("estado", "abierta").in("ubicacion_id", lista),
   ]);
   const orden = { tienda: 0, taller: 1, almacen: 2 } as Record<string, number>;
   return {
-    ubicaciones: ((ubics ?? []) as { id: string; nombre: string; tipo: string }[])
+    ubicaciones: sedes
+      .filter((u) => lista.includes(u.id))
       .sort((a, b) => (orden[a.tipo] ?? 9) - (orden[b.tipo] ?? 9) || a.nombre.localeCompare(b.nombre))
       .map((u) => ({ id: u.id, nombre: u.nombre })),
     cajasAbiertas: ((cajas ?? []) as { id: string; ubicacion_id: string }[]).map((c) => ({ id: c.id, ubicacionId: c.ubicacion_id })),
@@ -141,10 +153,10 @@ export async function getMarcasNoGasto(ver: Ver): Promise<MarcaNoGasto[]> {
 
 /** Los proveedores activos, para elegir el del comprobante (el directorio lo lee cualquier cuenta con acceso). */
 export async function getProveedoresParaGasto(): Promise<ProveedorGasto[]> {
-  const supabase = await createClient();
-  // Con su contacto (ADR-0440). Lo bancario NO se lee de la tabla: la pantalla lo pide al elegir (`fn_proveedor_datos_bancarios`).
-  const { data } = await supabase.from("proveedores").select("id, nombre, ruc, contacto, telefono, forma_pago_preferida, plazo_credito_dias, rubros").eq("activo", true).order("nombre");
-  return ((data ?? []) as ProveedorGasto[]).map((p) => ({
+  // De la copia guardada (ADR-0765), con su contacto (ADR-0440). Lo bancario NO está ahí: la pantalla lo pide al elegir (`fn_proveedor_datos_bancarios`).
+  // relleno-a-proposito: sin los proveedores, el del comprobante se escribe a mano; ni Caja ni Gastos se caen por esto.
+  const proveedores = await leerProveedores().catch(vacioSalvoNavegacion);
+  return activas(proveedores).map((p) => ({
     id: p.id,
     nombre: p.nombre,
     ruc: p.ruc,

@@ -25,17 +25,22 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sqlDeshacer } from "./_deshacer_claure.mjs";
+import { DEMANDA_0762, PLAN_0762, deshacer0762 } from "./_deshacer_0762.mjs";
 import { ELEGIR_A, ELEGIR_B } from "./_claure_prendas.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const ARCHIVO = "20261113201000_claure_de_una_pasada_en_los_motores.sql";
 const MIGRACION = readFileSync(join(RAIZ, "supabase/migrations", ARCHIVO), "utf8");
-const SIN_EL_CAMBIO = sqlDeshacer(ARCHIVO, ["retail.fn_piso_plan_lectura(uuid)", "retail.fn_plan_compra(uuid)"]);
+// ADR-0762 (20261223031000, rendimiento) parchó después el plan de campaña y la demanda: el plan pide las líneas de CLAURE una sola vez y los dos preguntan
+// la familia apagada por categoría. Es el parche más nuevo: para volver a «línea por línea» se deshace primero. La foto «con el cambio» sigue siendo la
+// de la versión viva, así que estos casos también comparan la de ADR-0762 contra la de línea por línea.
+const SIN_BAJO_EL_TOPE = deshacer0762([PLAN_0762, DEMANDA_0762]);
+const SIN_EL_CAMBIO = `${SIN_BAJO_EL_TOPE}\n${sqlDeshacer(ARCHIVO, ["retail.fn_piso_plan_lectura(uuid)", "retail.fn_plan_compra(uuid)"])}`;
 const ARCHIVO_DEMANDA = "20261203174000_claure_de_una_pasada_en_demanda_y_motor.sql";
 const MIGRACION_DEMANDA = readFileSync(join(RAIZ, "supabase/migrations", ARCHIVO_DEMANDA), "utf8");
 const FIRMAS_DEMANDA = ["retail.fn_demanda_sede(uuid, integer)", "retail.fn_motor_demanda_preparacion(uuid)"];
-const SIN_EL_CAMBIO_DEMANDA = sqlDeshacer(ARCHIVO_DEMANDA, FIRMAS_DEMANDA);
+const SIN_EL_CAMBIO_DEMANDA = `${SIN_BAJO_EL_TOPE}\n${sqlDeshacer(ARCHIVO_DEMANDA, FIRMAS_DEMANDA)}`;
 // ADR-0747 (parte 4) parchó después el plan del piso y la demanda (una prenda que vuelve sin reemplazo no vende nada nuevo): antes de volver a
 // pegar una migración vieja se deshace ese parche, dentro de la transacción del caso, o su candado de versión la rechaza.
 const ARCHIVO_TANDA = "20261215214000_cambio_tanda_parte4_sin_reemplazo.sql";
@@ -197,8 +202,17 @@ caso("(3b) el plan del piso de Trujillo (sin CLAURE) sale idéntico con el cambi
   igual(enEscena(TRES_FOTOS(`retail.fn_piso_plan_lectura(${TRUJILLO})`)).split(",")[0], "true"),
 );
 
+/**
+ * El documento del plan de campaña con sus listas ORDENADAS. Varias (`curvas`, `stock`, `vendido`…) salen de un `jsonb_agg` sin `order by`: la
+ * web las lee a un mapa por categoría, y en qué orden las entrega la base depende del plan que Postgres elija. Comparar el texto crudo daba
+ * rojo cuando el plan «de una pasada» y el «línea por línea» recorrían en otro orden (visto el 2026-12-22: solo cambiaba el orden de `curvas`).
+ */
+const PLAN_SIN_ORDEN = (doc) => `(select jsonb_object_agg(x.k, case when jsonb_typeof(x.v) = 'array'
+            then (select coalesce(jsonb_agg(e order by e::text), '[]'::jsonb) from jsonb_array_elements(x.v) e) else x.v end)
+     from jsonb_each(${doc}) as x(k, v))`;
+
 caso("(3c) el plan de compra (90 días, 30 días y la campaña de la escena) sale idéntico con el cambio y sin él, y cambia sin CLAURE (control)", () =>
-  igual(enEscena(TRES_FOTOS(`retail.fn_plan_compra(${ID("81")})`)), "true,true"),
+  igual(enEscena(TRES_FOTOS(PLAN_SIN_ORDEN(`retail.fn_plan_compra(${ID("81")})`))), "true,true"),
 );
 
 caso("(4a) la web no puede llamar al ayudante (anon ni authenticated)", () =>
@@ -212,6 +226,7 @@ caso("(4a) la web no puede llamar al ayudante (anon ni authenticated)", () =>
 caso("(4b) la migración se puede volver a pegar: los dos cuerpos quedan con el mismo md5", () =>
   igual(
     psql(`begin;
+${SIN_BAJO_EL_TOPE}
 ${SIN_LA_TANDA_PISO}
 select string_agg(md5(prosrc), ',' order by proname) as antes from pg_proc where oid in ('retail.fn_piso_plan_lectura(uuid)'::regprocedure, 'retail.fn_plan_compra(uuid)'::regprocedure) \\gset
 \\o /dev/null
@@ -241,6 +256,7 @@ caso("(5c) la preparación del motor de demanda (toda la red) sale idéntica con
 caso("(5d) 20261203174000 se puede volver a pegar: la demanda y el motor quedan con el mismo md5, y ninguna pregunta CLAURE línea por línea", () =>
   igual(
     psql(`begin;
+${SIN_BAJO_EL_TOPE}
 ${SIN_LA_TANDA_DEMANDA}
 select string_agg(md5(prosrc), ',' order by proname) as antes from pg_proc where oid in ('retail.fn_demanda_sede(uuid, integer)'::regprocedure, 'retail.fn_motor_demanda_preparacion(uuid)'::regprocedure) \\gset
 \\o /dev/null

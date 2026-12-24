@@ -2,7 +2,6 @@ import { cuantosFavoritos, nombreDeLaCuenta } from "@/lib/cabecera-servidor";
 import { leerCatalogo } from "@/lib/catalogo-servidor";
 import { datosDeCabecera } from "@/lib/inicio";
 import { leerPortada } from "@/lib/portada-servidor";
-import { hayAlgoParaProbar } from "@/lib/probador-servidor";
 import { anioActual } from "@/lib/hoy-servidor";
 import { leerAyuda } from "@/lib/ayuda-servidor";
 import { anuncios } from "@/lib/portada";
@@ -103,9 +102,8 @@ export async function MarcoCuenta({
     conCuenta && !visitante ? cuantosFavoritos() : Promise.resolve(null),
     conCuenta && !visitante ? nombreDeLaCuenta() : Promise.resolve(null),
   ]);
-  const conProbador = conCuenta ? await hayAlgoParaProbar(catalogo?.prendas ?? []) : false;
   const conSesion = conCuenta && !visitante;
-  const datosCabecera = conCuenta ? datosDeCabecera(catalogo?.prendas ?? [], null, process.env.TIENDA_FOTOS_ORIGEN, conProbador) : null;
+  const datosCabecera = conCuenta ? datosDeCabecera(catalogo?.prendas ?? [], null, process.env.TIENDA_FOTOS_ORIGEN) : null;
   return (
     <>
       {/* Otra página: la pantalla se funde a la nueva. Antes de la caja, sin elementos encima (components/Vistas.tsx). */}
@@ -140,8 +138,7 @@ export async function MarcoCuenta({
  *  detrás de la página (el catálogo para el menú es compartido; los favoritos y el nombre, solo si hay cuenta). */
 async function ArranqueDeLaTienda({ campana, enPagina, visitante = false }: { campana: Portada["campana"]; enPagina?: "entrar" | "crear-cuenta" | "cuenta"; visitante?: boolean }) {
   const [catalogo, favoritos, nombre] = await Promise.all([leerCatalogo(null), visitante ? null : cuantosFavoritos(), visitante ? null : nombreDeLaCuenta()]);
-  const conProbador = await hayAlgoParaProbar(catalogo?.prendas ?? []);
-  const datos = datosDeCabecera(catalogo?.prendas ?? [], null, process.env.TIENDA_FOTOS_ORIGEN, conProbador);
+  const datos = datosDeCabecera(catalogo?.prendas ?? [], null, process.env.TIENDA_FOTOS_ORIGEN);
   return (
     <>
       <Anuncio frases={anuncios(campana, (await leerAyuda()).diasParaCambiar)} />

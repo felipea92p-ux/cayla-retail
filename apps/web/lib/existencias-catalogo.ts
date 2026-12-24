@@ -1,7 +1,9 @@
+import { unstable_rethrow } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { leerTodas, tolerar } from "@/lib/resultado";
 import { fotoPrincipal } from "@/lib/inventario-reglas";
 import type { ProductoDeCatalogo } from "@/lib/existencias-catalogo-reglas";
+import { leerColores } from "@/lib/vocabularios";
 import { tonosDeLasMezclas } from "./color-combinado";
 
 // Lectura ligera de `productos` para Existencias: la marca, la categoría (y su familia) de cada producto y qué productos activos
@@ -68,11 +70,13 @@ export type ColorDeCatalogo = { nombre: string; hex: string | null; familia: str
 // Aparte del `select` de `stock` por la misma razón que la marca: ese lo comparten Vender, Cambios y Traslados. Se leen TODOS los
 // colores (también los apagados): una sede puede tener stock de un color que ya no se ofrece al crear prendas. Son ~95 filas.
 // Dato SECUNDARIO: si falla, el filtro de color sigue, como lista plana sin familias, y no se avisa (nada se deja de ver).
+// Sale del vocabulario de colores guardado (ADR-0765): con la copia al día, ninguna consulta.
 export async function getColoresParaExistencias(): Promise<ColorDeCatalogo[]> {
-  const supabase = await createClient();
-  const respuesta = await supabase.from("colores").select("codigo, nombre, hex, familia_color, tipo, componentes");
-  if (respuesta.error) console.error("Existencias: no se pudo leer la familia de los colores:", respuesta.error);
-  const { datos } = tolerar(respuesta, "la familia de los colores");
+  const datos = await leerColores().catch((error: unknown) => {
+    unstable_rethrow(error);
+    console.error("Existencias: no se pudo leer la familia de los colores:", error);
+    return null;
+  });
   const tonos = tonosDeLasMezclas(datos ?? [], "nombre");
   return (datos ?? []).map((c) => ({ nombre: c.nombre, hex: c.hex, familia: c.familia_color, tipo: c.tipo, tonos: tonos[c.nombre] ?? null }));
 }

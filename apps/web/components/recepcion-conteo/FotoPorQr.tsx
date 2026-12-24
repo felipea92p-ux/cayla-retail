@@ -9,6 +9,7 @@ import { Boton } from "@/components/ui/campos";
 import { ESPERA_ENTRE_PREGUNTAS_MS, urlDelQr } from "@/lib/foto-por-qr-reglas";
 import { crearFotoPorQr, fotosQueLlegaron, type PermisoDeFoto } from "@/lib/foto-por-qr-acciones";
 import type { Firma } from "@/lib/responsable-reglas";
+import { haySesion } from "@/lib/sesion-del-navegador";
 
 // «Con el celular» (ADR-0699, actividad 2c): la hoja con el QR de UN modelo. Al abrirse pide un permiso nuevo a la base, muestra el QR y
 // pregunta cada pocos segundos si llegó una foto. Apenas sabe que llegó una, se la pasa a la pantalla y se cierra: la pantalla la trae y,
@@ -74,7 +75,8 @@ export function FotoPorQr({
         return;
       }
       ocupado = true;
-      const llegadas = await fotosQueLlegaron(permiso.id);
+      // Sin sesión no se le pregunta a la base (ADR-0758): este turno se salta.
+      const llegadas = (await haySesion()) ? await fotosQueLlegaron(permiso.id) : [];
       ocupado = false;
       if (!vivo || !llegadas[0]) return;
       vivo = false;

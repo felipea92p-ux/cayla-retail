@@ -42,6 +42,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sqlDeshacer } from "./_deshacer_claure.mjs";
+import { ANALISIS_0762, DEMANDA_0762, PLAN_0762, deshacer0762 } from "./_deshacer_0762.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -73,6 +74,11 @@ const DESHACER_CLAURE = sqlDeshacer("20261029041000_claure_fuera_de_analisis_y_m
   "retail.fn_analisis_sede(uuid)",
   "retail.fn_motor_demanda_preparacion(uuid)",
 ]);
+// 20261223031000 (ADR-0762, rendimiento) pregunta después la familia apagada UNA vez por categoría (y no una vez por prenda) en la demanda, el plan de
+// campaña y Análisis: cambió justo el texto que estas migraciones dejan, así que se deshace antes que todo (es la más nueva). Los casos de aquí
+// miden entonces la regla como la dejaron estas migraciones; que la versión nueva responde lo mismo —y que la bolsa tampoco sale en ella— lo
+// prueba `analisis_bajo_el_tope.mjs`, con su control.
+const DESHACER_BAJO_EL_TOPE = deshacer0762([ANALISIS_0762, PLAN_0762, DEMANDA_0762]);
 const sinControl = (sql) => sql.replace(/^set lock_timeout.*$/m, "").replace(/^reset lock_timeout;$/m, "").replace(/^notify pgrst.*$/m, "");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
@@ -96,6 +102,7 @@ const como = (auth) => `set local request.jwt.claim.sub = '${auth}';\nset local 
 
 const PRELUDIO = `
 begin;
+${DESHACER_BAJO_EL_TOPE}
 ${DESHACER_UNA_PASADA_DEMANDA}
 ${DESHACER_CANAL}
 ${DESHACER_CLAURE}

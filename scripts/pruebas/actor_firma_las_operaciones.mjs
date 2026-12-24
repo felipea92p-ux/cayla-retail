@@ -203,6 +203,11 @@ const MIRAN_LA_CUENTA = [
   // guarda «quién lo tecleó de verdad» tiene que ser la cuenta que entró (la constancia, la actividad y las columnas de autoría).
   "fn_es_propietario", "fn_propietarios", "fn_por_cuenta_de", "fn_por_quien_anotar", "fn_constancia_por_otra_persona",
   "fn_actividad_por_otra_persona", "fn_firma_quien_anota", "fn_firma_orden_por_otra",
+  // ADR-0755 (20261223002000): las dos fichas de identidad. Son lo único que busca a la persona y a la terminal de la cuenta por
+  // `auth.uid()`; las puertas de arriba (fn_es_lider, fn_es_admin, fn_terminal_actual, fn_tiene_acceso_retail, fn_mi_persona_id,
+  // fn_persona_actual_resumen, fn_ubicacion_actual_persona) ya no la buscan por su cuenta: le preguntan a la ficha. Siguen en la
+  // lista por las bases sin esa migración. Es identidad, no firma.
+  "fn_sesion_persona", "fn_sesion_terminal",
 ].sort();
 // Las de roles por módulo (20260923030000) se clasifican y se vigilan en `roles_por_modulo.mjs`: `fn_mi_rol_id` mira la
 // cuenta (permiso) y sus 6 RPC firman con el actor de no-tienda, una vez cada una. Se excluyen acá para que este conteo

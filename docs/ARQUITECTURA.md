@@ -98,6 +98,19 @@ flowchart TB
 - Todos los imports de `lib/` usan el alias `@/lib` (0 imports relativos),
   y los tipos/enums compartidos vienen de `@cayla-retail/shared` y
   `@cayla-retail/database`.
+- **Consultas por petición (ADR-0767, 2026-12-22):** el cliente de Supabase del servidor (`lib/supabase/server.ts`) recibe un `fetch` que
+  cuenta las consultas de cada petición (`lib/consultas-por-peticion.ts` y `-servidor.ts`: solo nombres de tabla o función, cuentas y
+  milisegundos). En desarrollo deja una línea por petición; en producción, la línea `consultas_por_peticion` desde 30 consultas
+  (`CONSULTAS_AVISO_DESDE`). El tope de consultas a la vez (`CONSULTAS_A_LA_VEZ`) nace apagado. El presupuesto por pantalla vive en
+  `scripts/rendimiento/consultas.json` y lo vigila el CI (`pnpm rendimiento:consultas`; se acepta con `pnpm rendimiento:consultas:aceptar`).
+- **Avisos en vivo por Broadcast (ADR-0759, 2026-12-22):** `stock` y `ventas` ya no se escuchan por Postgres Changes. Tres disparadores por
+  sentencia en cada tabla llaman a `retail.fn_tiempo_real_avisar()`, que manda UN aviso sin datos por sede y por transacción al tema
+  `retail:sede:<id>` (`realtime.send`); una venta nunca falla por el aviso. La web escucha un canal privado por sede
+  (`lib/useCambiosEnVivo.ts` + `lib/cambios-en-vivo-reglas.ts`; lo usan `useStockEnVivo`, `useCajaEnVivo`, `useRefrescoEnVivo` y
+  `impresion/EstacionActiva.tsx`) y vuelve a leer por sus puertas de siempre. Quién escucha cada canal lo decide la política
+  `retail_tiempo_real_escuchar` de `realtime.messages` (`fn_tiempo_real_puede_escuchar`: quien puede operar esa sede). Migraciones
+  `20261223015000` (avisos y política) y `20261223020000` (saca las dos tablas de la publicación; se pega DESPUÉS de publicar la web).
+  `pnpm pruebas:tiempo-real-broadcast`.
 
 ### 3.1 Mapa por dominio (ruta → lib → componentes → RPC/tablas)
 
@@ -208,7 +221,9 @@ flowchart TB
   que ahora tiene rama de terminal); una terminal desactivada ve su propio aviso en `/login`. **Desde ADR-0657 (20261113200000)
   `requirePersonaActualV2` pide las seis respuestas de identidad en UN viaje** (`fn_mi_sesion()` ↔ `lib/mi-sesion-reglas.ts`, que las
   traduce a las seis de siempre) y vuelve a las seis RPC si la base aún no la tiene (PGRST202); `fn_mis_modulos` y `fn_mi_sesion`
-  comparten la regla `fn_modulos_de` (capa 2 «regla por fila», sin `security definer`, vigilada por `pnpm pruebas:reglas-por-fila`). `desactivar_terminal` corta
+  comparten la regla `fn_modulos_de` (capa 2 «regla por fila», sin `security definer`, vigilada por `pnpm pruebas:reglas-por-fila`). Desde 20261223002000 (ADR-0755) las puertas de identidad y de permisos son PL/pgSQL (guardan su
+  plan por conexión) y deciden con dos fichas internas, `fn_sesion_persona()` y `fn_sesion_terminal()`, lo único que busca la identidad por
+  `auth.uid()` (`pnpm pruebas:identidad-plan-guardado`). `desactivar_terminal` corta
   la sesión en el acto (`fn_terminal_actual` deja de devolverla). Alta y clave: `pnpm terminales:crear` (lo corre Felipe con
   la llave de servicio; muestra la clave una sola vez; partes puras probadas con `pnpm terminales:probar`).
   **D-70 (ADR-0157): el alta de un colaborador (persona) no queda operativa sola.** `colaboradores.estado`
@@ -496,7 +511,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   (`page.tsx` abre `paseInicial`; `[id]/page.tsx` abre el pase de la URL, con «← Movimientos» si se llegó de ahí, ADR-0234) que pasan por
   `Escenario.tsx`: un `<uuid>` es una caja (`EscenarioPase.tsx`), `pedido-<id>` un pedido entre sedes y `enviar-<sede>` lo subido para
   enviar (`PasePedido.tsx`; `claseDelId`). `traslados/layout.tsx` (`exigirModulo`) y `nuevo/` no cambian.
-  **Datos:** `lib/traslados-billetera.ts` → `getBilleteraDeLaSede` (`cache()`; `getTrasladosDeLaSede` de `lib/traslados.ts` —en curso + 30
+  **Datos:** `lib/traslados-carga.ts` (ADR-0764: `cargarBilleteraDeTraslados` y `cargarPaseDeTraslado` piden en una ronda lo que la página y
+  cada pase pedían por separado) → `lib/traslados-billetera.ts` → `getBilleteraDeLaSede` (`cache()`; `getTrasladosDeLaSede` de `lib/traslados.ts` —en curso + 30
   terminadas, fotos con UNA consulta, nombres por `fn_nombres_personas`, vacíos aparte (ADR-0172)—, `getPedidosPorAtender`,
   `getCodigosDeSede` (código TRU/LIM/AQP del nombre, el Taller entero; `getUbicaciones`) y `getEnviosDeLaSede` (`cache()`:
   `getPedidosEntreSedes` = RPC `fn_pedidos_entre_sedes`, `getPedidosConCliente` = RPC `fn_pedidos_con_cliente`, `juntarPedidos`,
@@ -766,6 +782,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `lib/reparto-taller-reglas.ts:propuestaDeReparto` a `ofrecer_a_las_sedes` (tablas `ofertas_taller` y `oferta_taller_lineas`). La tienda la ve
   en `/inventario/traslados/ofertas` (`fn_ofertas_taller_de_la_sede`, también el aviso «Lo que ofrece el Taller» del Inicio) y responde en
   `ResponderOfertaModal` → `responder_oferta_taller`, que crea el pedido de siempre con `pedir_a_otra_sede` (ahora acepta al Taller como origen).
+- **Recibir, la carga (ADR-0764, 2026-12-22):** `recibir/page.tsx` pide sus datos en `lib/recibir-carga.ts` (`cargarLlegada`, `cargarRecibidas`,
+  `cargarContraFactura`): dos rondas en vez de ocho, y el envío de cada lote viaja con el lote.
 - **Recibir y el cambio de sede** (ADR-0330 act. 2026-10-11): `recibir/page.tsx` monta `LlegoMercaderia` y `RecepcionEnvio` con
   `key={claveDeLaRecepcion(<sede>)}` dentro de `components/ui/TrabajoPorSede.tsx` (uno por vista, sin la sede en su key), que
   guarda lo contado en la sede que se deja y se lo devuelve a la pantalla al volver (`useTrabajoPorSede`). Lógica pura:
@@ -937,9 +955,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   Tabla, con `?variantes=`).
 
 **Productos (catálogo V2, integración final 2026-09-15)**
-- `/productos` → `lib/catalogo-v2.ts` (`listarProductos`/`getFacetasProductos`,
-  filtros en la URL + Postgres; desde ADR-0308 tanda 2, RPC `fn_productos_listado`/`fn_productos_facetas` sobre
-  `fn_productos_filtro` (`20261002200000`, `20261002200100`); antes `fn_productos`/`fn_productos_resumen`,
+- `/productos` → `lib/catalogo-v2.ts` (`leerListaYConteos` + `completarProductos`; la lectura en un viaje y su respaldo en
+  `lib/productos-pagina.ts` y `lib/productos-pagina-reglas.ts`; filtros en la URL + Postgres; desde ADR-0756, RPC `fn_productos_pagina`
+  (`20261223005000`), con `fn_productos_listado`/`fn_productos_facetas` (ADR-0308 tanda 2, `20261002200000`, `20261002200100`) como
+  respaldo, sobre `fn_productos_filtro`; antes `fn_productos`/`fn_productos_resumen`,
   `20260915160000_productos_listado_filtros.sql`) → cabecera `EncabezadoPagina` + `ResumenSede` (ADR-0254) →
   `FiltrosProductos.tsx` (ADR-0308: buscador con atajo «/», panel abierto en la computadora —cookie `lib/panel-filtros.ts`— en
   filas «Prenda / Gestión» de `FiltrosPildora.tsx`, hoja `<Modal>` en el celular, cajas de precio con límites reales de
@@ -963,7 +982,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   (2) la ruta interceptada `@modal/(.)[id]/historial` desde la Tabla (`ui/ModalRuta.tsx`); (3) la página completa
   `[id]/historial/page.tsx`. Las dos rutas leen en el servidor con `lib/historial-prenda.ts`. RPC `fn_historial_prenda`
   (`20261006180000`): el ledger append-only `historial_producto_cambios` con nombres, color, quién y dónde ya resueltos, más el
-  nacimiento de `producto_origen`; el costo solo a quien ve el dinero de compras. Lo llenan disparadores: `fn_registrar_cambio_producto`
+  nacimiento de `producto_origen`; solo a quien tiene acceso a Retail, como la ficha (`20261223030000`), y el costo solo a quien ve el
+  dinero de compras. Lo llenan disparadores: `fn_registrar_cambio_producto`
   (precio, costo, categoría, estado, marca, proveedor, color/talla/código corregidos), `fn_historial_nombre_producto`, la temporada y,
   desde ADR-0354, etiquetas (`variante_etiquetas`), variantes nuevas, fotos (`producto_fotos`), tejido y patrón; cada fila lleva su
   sede (`ubicacion_id`). `HistorialProductoPanel` se borró, y `fn_historial_producto_cambios` también (20261012213000).
@@ -988,7 +1008,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `20260929180000`, parche por ancla; «vendidos» = unidades de `movimientos` salida/venta de 30 días, como `demanda`); el tamaño
   de las tarjetas (`grande | mediano | pequeno`) va en la cookie `cayla_grilla_tam` (`lib/tamano-grilla.ts`, la lee la página
   y la escribe `SelectorTamanoGrilla.tsx`; columnas `auto-fill` por ancho disponible); la cabecera lleva una frase y `<Ayuda>`.
-- **Precios en vivo (2026-10-08, firma de campañas 2026-10-30):** `components/PreciosEnVivo.tsx` (montado en `app/(app)/layout.tsx`) sondea cada 10 s `fn_catalogo_version` y `campanas_firma(tienda)` (`20261030223000`: el md5 de la lista de `campanas_vigentes`; si la función no existe vuelve a la lista, `lib/campanas-vigentes.ts`) y compara con `lib/precios-en-vivo-firma.ts`; si cambió, `router.refresh()`. Vender con caja abierta (`lib/usePreciosEnVivo.ts`) relee la lista de campañas y `fn_precios_en_sede` para corregir su ticket.
+- **Vocabularios guardados (ADR-0765, 2026-12-22):** `lib/vocabularios.ts` (`leerCategorias`, `leerSedes`, `leerColores`, `leerFamilias`, `leerMarcas`, `leerProveedores`, `leerTallas`, `leerTejidos`, `leerPatrones`, `leerSububicaciones`, `leerTallasDeCategorias`) → `lib/vocabularios-copia.ts` (`conCopiaPorVersion`; llave: versión del catálogo más columnas y orden) → `fn_catalogo_version`, que suben los disparadores `catalogo_version_cambio` (20260923184300 y 20261223035000). Cada lector pasa la puerta (`requirePersonaActualV2`) antes de la copia y, fuera del dibujo de una pantalla, lee en vivo. Lo que cada pantalla saca de la lista está en `lib/vocabularios-reglas.ts`. Los usan el marco (`getSedesActivas`, `getUbicaciones`), la sede elegida de un líder (`lib/persona-actual.ts`), Vender, «Prenda sin registrar» (`lib/prenda-sin-registrar-listas.ts`) y Existencias (`getSububicaciones`, `getLugarDeDanadas`, `getColoresParaExistencias`).
+- **Precios en vivo (2026-10-08, firma de campañas 2026-10-30):** `components/PreciosEnVivo.tsx` (montado en `app/(app)/layout.tsx`) sondea cada 10 s `fn_catalogo_version` y `campanas_firma(tienda)` (`20261030223000`: el md5 de la lista de `campanas_vigentes`; si la función no existe vuelve a la lista, `lib/campanas-vigentes.ts`) y compara con `lib/precios-en-vivo-firma.ts`; si cambió, `router.refresh()`. Vender con caja abierta (`lib/usePreciosEnVivo.ts`) relee la lista de campañas y `fn_precios_en_sede` para corregir su ticket. Desde ADR-0758 las dos señales llegan en el pulso de la pestaña (`retail.fn_pulso`; el reloj en `lib/pulso-de-pestana.ts`, las reglas en `-reglas.ts`, lo real en `-navegador.ts`), que comparten el marco, Vender, Apartar, los tickets del piso, Caja, el combo «Responsable» (`lib/turno-compartido.ts`) y las dos estaciones. Sin pulso, cada pieza sondea como antes.
 - **Precio propio por sede (ADR-0370):** `/productos/[id]/editar` dibuja «Precio por tienda» (`ficha-producto/PreciosPorSede.tsx` + `PrecioSedeModal.tsx`; RPC `fn_precios_sede_producto`, `poner_precio_sede`, `quitar_precio_sede`; reglas `lib/precio-sede-reglas.ts`, ejemplo `lib/sugerencias-precio-sede.ts`). La regla del precio es `fn_precio_en_sede` y la usan `registrar_venta`, `separar_prendas`, `editar_separacion`, `registrar_cambio`, `crear_proforma` y `regularizar_prenda`. Las pantallas leen `fn_precios_en_sede`: Vender en su página y en `lib/usePreciosEnVivo.ts`; Apartados, Cambios, Proformas, Ventas sin registrar, Etiquetas (`lib/etiquetas-precio.ts`), Existencias (`getStockPorUbicacion`) y Traslados (`EscenarioPase.tsx`) con `lib/precios-sede-datos.ts`; Productos marca «2 precios» (`ficha-producto/InsigniaPrecios.tsx`). **Desde el 2026-10-10 el precio de una tienda es de la PRENDA** (`precios_sede_prenda`, uno por prenda y tienda; `precios_sede` por variante quedó como historia, `20261011100000`): `fn_precio_en_sede` lo busca por la prenda de la variante, un disparador diferido en `variantes` (`fn_precio_sede_depurar`) quita el que queda igual al precio de la prenda, y `registrar_cambio` cobra con `fn_precio_para_cambio` (la misma prenda, al precio de la tienda donde se compró; `20261011100200`, que además hace que `fn_productos_filtro` filtre y ordene con el precio de la tienda; la segunda lectura de `separar_prendas` la arregla `20261011100100`). **Desde el 2026-10-11 también lo leen, con `getPreciosPorSede`/`getPreciosDeLasTiendas`:** Inicio de Almacén (`lib/inicio-almacen.ts`, la tarjeta «Nuevo en el catálogo»), Análisis (`lib/analisis-datos.ts` → `conPreciosDeMiTienda`), Dañadas (`getPrendasDanadasPendientes` → `precioEnLaSede`) y el aviso de costo de Catálogo ▸ Insignias (`lib/etiquetas-pantalla-datos.ts` → `precioMasBajoEnTiendas`); y Producción (`produccion/ordenes/page.tsx` → `conPreciosMasBajos` de `lib/produccion-reglas.ts`, solo para el líder) mide el margen con el precio propio MÁS BAJO de cualquier tienda (`precioPropioMasBajo`, `precioParaMargen`). La ficha lee los precios con `ficha-producto/usePreciosDeTienda.ts` (los comparten el bloque y la hoja «Revisa y guarda», `ConfirmarCambios.tsx`, que pregunta por cada tienda al cambiar el precio de la prenda); Productos, `/buscar` y la cabecera de la ficha muestran el precio de la tienda elegida arriba. **Desde el 2026-10-28 una COMBINACIÓN puede valer distinto en una tienda** (ADR-0370 act.): `precios_sede_variante` (excepciones, una vigente por combinación y tienda) manda sobre el precio de la prenda en esa tienda en `fn_precio_en_sede` (excepción → prenda → general; obsequio primero); `poner_precio_sede_variantes` / `quitar_precio_sede_variante` las escriben, un precio nuevo de la prenda en esa tienda las archiva y las depura el mismo disparador diferido; `fn_precios_sede_variantes_producto` las lista para la ficha (`ficha-producto/PreciosPorSede.tsx`, `usePreciosDeTienda.excepciones`) y Productos arma «N precios» talla por talla (`preciosDeTiendaPorProducto`). **Desde el 2026-10-15 la talla de obsequio sigue en S/ 0 y la ropa vale el precio de la tienda** (`20261015121000`, Felipe: «el precio de la prenda siempre debe ser el mismo de la tienda»): la talla que vale 0 en la grilla de una categoría que admite el 0 (`fn_categoria_admite_precio_cero`, Empaque: la bolsa de obsequio) vale 0 en toda tienda aunque la bolsa tenga precio propio ahí; la ropa con una talla en 0 en su ficha vale el precio de la tienda donde lo tiene (se vende, se aparta y se cambia a ese precio, y la web la ofrece ahí y, con «Todas», al mayor) y sigue sin precio en las demás. La regla está en `fn_precio_en_sede`; `fn_precios_en_sede` la aplica en una sola consulta desde el 2026-10-30 (`20261030222000`: llamarla por fila costaba ~130 ms por tienda; `pruebas:precio-sede-variante` caso 21 exige que digan lo mismo en toda combinación y tienda) (Vender y su «Agregar bolsa» muestran la de obsequio en 0 y la de ropa al precio de la tienda), `fn_productos_filtro` la escribe igual (`pruebas:precio-sede` exige que coincidan en cada variante), y `poner_precio_sede`/`quitar_precio_sede`/`fn_precio_sede_depurar`/`fn_precios_sede_producto` miran las tallas que ese precio alcanza, todas menos la de obsequio (también el piso del costo de la hoja, `costoMaximoGuardado(filas, admitePrecioCero)`, con la categoría guardada).
 - **Lo que cobra la caja hoy, en Catálogo (ADR-0472, 2026-10-21):** el descuento de una campaña no se guarda en `variantes.precio`. `/productos` lee `fn_campanas_por_variante` con `campanasQueCobra` (`lib/etiquetas-precio.ts`, la misma función de la etiqueta de papel) para las variantes de la página y lo pasa como `campanasHoy` a `ProductosGrilla`, `ProductosTabla` y `vista-rapida/VistaRapidaProducto.tsx`, que dibujan `ficha-producto/PrecioConCampana.tsx` (lista tachada, precio de caja, «−20 %»). `/productos/[id]/editar` lee las etiquetas con `etiqueta_categorias` y las tiendas de cada campaña (`campanas_sedes()`, ADR-0486) y `ProductoForm` calcula con `lib/precio-de-hoy.ts` (`campanasDeLaFicha`, `precioDeHoy`, `fraseCajaCobra`) la frase de «Precio de la prenda» (`ficha-producto/PanelDelTaller.tsx`) y, al guardar, qué variantes cambiaron de precio en caja en cada tienda (`cambianEnCajaAlGuardar`, con las campañas que rigen en ella y su precio propio) para ofrecer reimprimir; `PrendasDeEtiquetaModal` hace lo mismo con `prendasQueCambianAlEtiquetar` (`lib/etiquetar-prendas.ts`). Las tres (con la hoja «Configurar») dicen el aviso con `cambioEnLasTiendas` y `avisoReimprimir`/`destinoReimprimir` (`lib/etiqueta-campana.ts`): nombra las tiendas donde el papel quedó viejo y ofrece imprimir solo si la sede de la cabecera es una de ellas.
 - **El envío sigue a su contenido (ADR-0398, /chaos 2026-10-13):** las pantallas de Ventas y Caja que guardan con token (Vender, `GastoRapidoModal`, `IngresoRapidoModal`, `MovimientoCajaModal`, `apartados/ApartarVista`, `EntregarVista`, `ModalesApartado` —abonar, editar, enviar pedido— y `CambiosFlujo`) mandan con `lib/useIntento.ts` (reglas puras en `lib/intento-reglas.ts`): la marca sigue a la huella de lo que se manda, una ráfaga no manda dos veces y, si la respuesta no trae veredicto, la pantalla se congela (`fieldset.campos-congelables`, `components/ui/AvisoIntentoIncierto.tsx`; en Vender, `punto-de-venta/CobroEnDuda.tsx`) hasta reenviar lo mismo o preguntar con la RPC `fn_resolver_intento(op, token)`. Vender anota el cobro en curso en `claveLocal(sede, "cobro-en-curso")` y lo resuelve al volver. En la base, `intentos_con_token` + `fn_intento_con_huella` (interna) en las once funciones con token; el efectivo de una caja abierta no baja de cero (`fn_exigir_efectivo_en_caja`, disparadores diferidos `*_efectivo_no_negativo`); montos `*_montos_finitos` y `fn_monto_valido`; documento del comprobante (`fn_problema_documento_comprobante`, disparador `comprobantes_documento_valido`). La hoja de cobro ofrece solo los comprobantes con serie (`tiposDeComprobanteDeLaSede`, `vender/page.tsx` lee `series_comprobantes`).
@@ -2243,8 +2264,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   también quien maneja la caja sin el módulo Gastos, ADR-0491—, posventa y pendientes, solo lectura) + `components/CajaTablero.tsx` + `lib/caja-tablero-reglas.ts`.
   Los cambios y devoluciones de la caja se leen una vez (`leerPosventaDeCaja`, 2026-12-21) para «Movimientos del turno» y para su tarjeta; el
   combo «Ver» de esa lista (y el del detalle de un cierre) filtra por clase con `opcionesDeVista` / `pasaFiltroMovimiento`.
-  Las ventas de esa lista salen de la caja (`getVentasDeCaja`, por `caja_id`); `fn_ventas_del_dia` queda para lo pendiente con SUNAT
-  y como respaldo si esa lectura falla. Las pantallas de Finanzas se arman con
+  Las ventas de esa lista salen de la caja (`leerVentasDeCaja`, por `caja_id`); `fn_ventas_del_dia` queda para lo pendiente con SUNAT
+  y como respaldo si esa lectura falla. Desde ADR-0764 (2026-12-22) la página pide todo en `lib/caja-carga.ts` (`cargarCajaAbierta` /
+  `cargarCajaCerrada`): tres rondas en vez de siete, los nombres de todas las listas en UNA pregunta (`lib/nombres-de-personas.ts`,
+  `conLosMismosNombres`), los gastos de hoy sacados de la lista de 90 días y cada cierre con su fondo y sus traslados en una lectura
+  (`pnpm pruebas:caja-lecturas-compartidas`). Las pantallas de Finanzas se arman con
   `components/finanzas/kit.tsx` + `app/estilos/finanzas.css`.
 
 - **Finanzas en camino A, «El Pulso», y la Fase 1 de datos** (2026-10-15, ADR-0417): cada pantalla de Finanzas abre con una pregunta y
@@ -2430,7 +2454,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     viven en la URL (`?mes=`, `?desde=&hasta=`; `lib/estados-periodo.ts`). Quién ve CAYLA entera: `veEstadosFinancierosDeTodoDe` / `veDiarioDeTodoDe` (`lib/persona-actual.ts`) ↔ `fn_ve_estados_financieros_de_todo`,
     `fn_ve_diario_de_todo` y `fn_exigir_estados_financieros_de_todo` (migración `20261030235000`).
     - `/finanzas/reportes` Ganancias y pérdidas → `lib/estados-ganancias.ts`, `lib/ganamos-reglas.ts` → `lib/resultados.ts` (`fn_estado_resultados`, `fn_campanas_reporte`, `fn_periodos_mes`), `lib/presupuesto.ts` (`fn_presupuesto_vs_real`); la línea de 13 meses,
-      `LineaDeGanancias.tsx` + `lib/estados-serie.ts` (`getResultadoPorMes`); en «Ver más» (`MasDeGanancias.tsx`), `EstadoResultadosPanel.tsx` con «De dónde sale» (`fn_diario`, por páginas). `presupuesto` redirige aquí; `campanas` es una página
+      `LineaDeGanancias.tsx` + `lib/estados-serie.ts` (`getResultadoPorMes`); en «Ver más» (`MasDeGanancias.tsx`), `EstadoResultadosPanel.tsx` con «De dónde sale» (`fn_diario_entero`, en una lectura: `lib/diario-entero.ts`; si la base no la tiene, `fn_diario` por páginas; ADR-0761). `presupuesto` redirige aquí; `campanas` es una página
       interna con su vuelta (`CampanasPanel.tsx`). El cuadre con Ventas: `CuadreVentas.tsx`, `lib/cuadre-ventas.ts` (`fn_cuadre_ventas_finanzas`, ADR-0609).
     - `/finanzas/reportes/flujo` Flujo de efectivo → `lib/estados-flujo.ts`, `CascadaDeColumnas.tsx`; en «Ver más», `components/finanzas/estados/PlataPanel.tsx` (`MasDelFlujo`), `lib/plata-reglas.ts` →
       `lib/flujo-caja.ts` (`fn_flujo_caja_real`, `fn_flujo_caja_proyeccion`); «¿Y si…?» es `EscenariosPanel.tsx` adentro (`escenarios`
@@ -2451,13 +2475,13 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     - `/finanzas/reportes/patrimonio` Cambios en el patrimonio → `lib/estados-patrimonio.ts`, `LineaDePatrimonio.tsx`, `components/finanzas/estados/PatrimonioPanel.tsx`, `lib/patrimonio-reglas.ts`
       → `getPatrimonioCambios` → `fn_patrimonio_cambios` (migración `20261030235100`) y, con otras fechas, `getPatrimonioEnFechas` → `fn_patrimonio_en_fechas` (migración `20261105230000`, en producción desde el 2026-11-05).
     - Las recomendaciones de cada una (`components/finanzas/estados/Recomendaciones.tsx`) salen de su `*-reglas.ts`, sin RPC propia.
-    - `/finanzas/reportes/cuentas` (`?cuadro=saldos` → `SaldosPanel`, `fn_saldos_por_cuenta`; `?cuadro=diario` → `DiarioPanel`, `fn_diario` por páginas; los dos por
+    - `/finanzas/reportes/cuentas` (`?cuadro=saldos` → `SaldosPanel`, `fn_saldos_por_cuenta`; `?cuadro=diario` → `DiarioPanel`, `fn_diario_entero`; los dos por
       `saldosDelMes` y `diarioDelMes` de `lib/contador.ts`): los dos cuadros que no son un estado. Se llega desde «Para el contador» (`opcionesDelContador`, `lib/contador-reglas.ts`), que también descarga cada archivo.
     - `GET /finanzas/reportes/periodo?sede=&mes=` (route handler, ADR-0611): lo que el calendario pide al abrirse. Sin `mes`, cuánto se ganó cada mes (`getResultadoPorMes`, para sus barritas); con `mes`, lo vendido por día (`getVentasDelMes` →
       `fn_rendimiento_serie`, para sus puntos). Repite el candado del módulo porque una ruta no hereda el del layout. Es de apoyo: si falla, el calendario funciona igual.
     - `GET /finanzas/reportes/descargar?archivo=&mes=` (route handler) → `lib/contador.ts` + `lib/contador-reglas.ts`: un CSV por
       archivo (los cuatro estados con sus cuentas, los saldos por cuenta y el libro diario), con las mismas lecturas de cada pantalla
-      más `fn_saldos_por_cuenta` (migración `20261031120000`) y `fn_diario`. Lo pide el «Descargar Excel» de cada cuadro
+      más `fn_saldos_por_cuenta` (migración `20261031120000`) y `fn_diario_entero`. Lo pide el «Descargar Excel» de cada cuadro
       (`DescargarCuadro`, `components/finanzas/estados/DescargarContador.tsx`).
   - Deshacer (tarea 21 de «Las 36», 2026-11-09): `anular_pago_compra` desde `components/AnularPagoModal.tsx` (factura de Compras, `ComprobantePagos`), `quitar_comprobante_de_gasto` desde la hoja del gasto (`GastosPanel`), `fn_anulados_de_compra` → lo anulado de la factura (`getAnuladosCompra`). Lo anulado vive en `documentos_anulados`. La factura tardía (tarea 20): `fn_fecha_contable` → `components/finanzas/gastos/useFechaContable.ts`; `fn_gastos_papeles_tardios` → `lib/gastos.ts`. El IGV cambiado desde el cierre (tarea 19): `fn_igv_cambios_desde_cierre` → `getIgvCambiado` (`lib/impuestos.ts`) → `AvisoIgvCambiado` en Impuestos y Cierre.
   - `/finanzas/impuestos` → `lib/impuestos.ts` → lecturas de IGV y registros (`parametros_tributarios` con vigencia y
@@ -2786,10 +2810,16 @@ cuando hace falta hablar con algo que no es Postgres, o devolver un archivo.
   `retail.fn_salud()` (`select true`, migración 20261017225000) por la llave pública con tope de 4 s y la respuesta guardada 10 s por instancia
   (`lib/salud-reglas.ts`); el motivo es de una lista fija, nunca un mensaje de la base. La repite `/sin-base` y el vigía de GitHub. La tienda tiene la suya
   (`apps/tienda/app/api/salud`, `select 1` por `base()`). ADR-0450.
+- `/api/salud/invariantes` → `GET`, solo el cron, cada madrugada a las 3:30 de Lima: abre una ronda (`fn_invariantes_abrir_ronda`), mira una invariante por
+  llamada (`fn_correr_invariante`; INV-29, un mes por llamada) y cierra (`fn_invariantes_cerrar_ronda`), con 240 s de presupuesto (`lib/vigia-invariantes-ronda.ts`,
+  `maxDuration = 300`). Lo que se corta queda `error` y en `invariantes_rondas.sin_mirar`. Avisa a Sentry lo nuevo, lo no mirado y si la última ronda completa
+  tiene más de 26 h. Sin la migración 20261223010000 corre como antes (`fn_correr_invariantes`). ADR-0632, ADR-0757.
 - `/api/salud/rendimiento` → `GET`, solo el cron (`CRON_SECRET`, `lib/rutas-cron.ts`), cada hora a los 7 minutos: llama a `retail.fn_foto_rendimiento()` con la llave
   de servicio, que guarda en `retail.rendimiento_fotos` lo que costó cada función o tabla de retail en esa hora (diferencias contra la foto anterior de
   `pg_stat_statements`; nunca la reinicia). La respuesta la lee `lib/vigia-rendimiento-reglas.ts`; si la base falla, 500 y Sentry. El antes y el después de
-  un pegado: `retail.fn_rendimiento_antes_despues(desde, nombre, ventana)`, desde el SQL Editor. ADR-0656.
+  un pegado: `retail.fn_rendimiento_antes_despues(desde, nombre, ventana)`, desde el SQL Editor. ADR-0656. De paso pregunta `fn_invariantes_estado`
+  y avisa a Sentry si el vigía de invariantes lleva más de 26 h sin una ronda completa (ADR-0757). La foto pone al día su memoria en el lugar,
+  compacta lo de más de 30 días (`fn_rendimiento_compactar`) y mide `realtime_<función>`.
 - `/sin-base?desde=<ruta>` → pantalla pública (`app/sin-base/page.tsx`, `components/SinBase.tsx`): «No logramos conectar con el sistema. Tu sesión sigue abierta».
   A ella va, en vez de al login, quien tiene la sesión abierta cuando la base no responde: `requirePersonaActualV2` (`esFalloDeLaBase`, `lib/base-caida-reglas.ts`) y
   `proxy.ts` (`noSePudoComprobar`: Auth sin responder al renovar la sesión; una API recibe 503, una acción de servidor sigue de largo). El proxy anota la pantalla
@@ -2883,7 +2913,10 @@ Una app aparte del ERP, para los clientes, con su propio dominio y su propio ini
   responde, la página dice que no se pudo cargar. Desde la actividad 4 (`20261015012000`) cada prenda trae también su NIVEL en cada
   tienda de la web y en todas (`stock`: «hay», 3, 2, 1 o 0, nunca la cifra de 4 o más; `fn_tienda_nivel` con el umbral de
   `configuracion_tienda_web`): con una tienda elegida, la lista deja solo lo que hay en ella («N más en otras tiendas») y cada tarjeta
-  dice su nota (`lib/stock.ts` `notaDeStock`: «Quedan 2 en Lima», «Solo en Trujillo», «Quedan pocas»).
+  dice su nota (`lib/stock.ts` `notaDeStock`: «Quedan 2 en Lima», «Solo en Trujillo», «Quedan pocas»). Desde ADR-0760 (2026-12-23) el catálogo y el probador
+  se guardan por `tienda_huella_estable()`, que una venta no mueve, y su stock lo pone `lib/niveles.ts` desde `tienda_niveles(sede)`;
+  los filtros, los looks y la ficha se guardan por las dos huellas (`tienda_huella_estable` y `tienda_huella_stock`), en
+  `lib/compartido-servidor.ts`.
 - Los filtros de COLOR y TALLA de `/catalogo` (ADR-0512, 2026-10-26): `?color=negro,blanco&talla=M` en la dirección → `app/(catalogo)/catalogo/page.tsx` los lee
   (`lib/filtros-color-talla.ts` `leerElegido`: la regla pura, la misma en el servidor y el navegador) y, solo si se pidieron, pide `lib/filtros-servidor.ts` `leerFiltros(sede)` →
   `retail.tienda_filtros(p_sede)` (`20261026145000`, sin pegar en producción: las variantes `[prenda, color, talla]` que la tienda ofrece, `fn_tienda_precios`, con unidades libres,
@@ -3017,9 +3050,8 @@ Una app aparte del ERP, para los clientes, con su propio dominio y su propio ini
   `app/acciones/bolsa.ts` `agregarLookALaBolsa` (sin precios: la bolsa los pide a la base con la tienda de recojo); al terminar, el aviso
   de abajo y el salto del globo de la bolsa. Las dos páginas llevan el marco de la tienda (`MarcoCatalogo`, con «Arma tu look» marcado) y
   piden cuenta en el proxy (`lib/sesion.ts`). Estilos en `app/estilos/looks.css`.
-- `/looks/arma` («Arma el tuyo», el probador de looks, ADR-0434 actividad 4; grupo `(catalogo)`, con cuenta; se llega desde la
-  cabecera —«Arma el tuyo» tras «Arma tu look», `lib/inicio.ts` `datos.probador`, marcado con `actual="probador"`, solo si
-  `lib/probador-servidor.ts` `hayAlgoParaProbar` dice que hay algo que probar en esa tienda—, la tarjeta de arriba
+- `/looks/arma` («Arma el tuyo», el probador de looks, ADR-0434 actividad 4; grupo `(catalogo)`, con cuenta; se llega desde
+  el Inicio y «Outfits listos» —la cabecera ya no lo enlaza desde ADR-0455, y desde ADR-0760 tampoco lo pregunta—, la tarjeta de arriba
   de «Arma tu look» —`components/probador/EntradaProbador.tsx`, con el probador quieto en lo primero que hay— y la ficha —«Arma un look
   con esta prenda», `FichaPrenda` prop `probador`, solo si `armarProbador` la acepta en esa tienda: abre con ella en el color elegido—;
   actividad 10) → `lib/catalogo-servidor.ts` `leerCatalogo(sede)` (qué se ve, su nombre y sus colores; con una tienda
@@ -3269,6 +3301,7 @@ Una app aparte del ERP, para los clientes, con su propio dominio y su propio ini
 | `fn_reparto_meta` / `fn_horas_programadas` / `fn_asistencia_por_dia` / `fn_metas_por_dia` (2026-09-30, **en producción desde el 2026-10-03 (md5 verificado)**; `20260930050200`) | Las CUATRO internas de la meta por persona (ADR-0325, sin `grant`: nadie las llama desde la web). `fn_horas_programadas` es la única puerta a `public.horarios_asignados` (y `turnos` como excepción de un día) de Dynamic y degrada a «sin horarios» si la tabla falta o un horario es ilegible; `fn_reparto_meta` reparte la meta de la sede de cada día por horas (mayor resto, S/ 10 o S/ 1: **las partes suman EXACTO** la meta; sin horas, partes iguales entre quienes marcaron asistencia; sin meta de la sede, sin filas); `fn_metas_por_dia` le aplica el ajuste del mes de la líder en la misma proporción |
 | `fn_metas_equipo(p_mes)` / `fn_mi_meta()` / `fn_mis_ventas_por_dia(desde, hasta)` / `fn_rendimiento_serie(ubicacion, desde, hasta)` / `fn_metas_historial(ubicacion, mes)` (2026-09-30, **en producción desde el 2026-10-03 (md5 verificado)**; `20260930050200`) | Las cinco lecturas de la meta por persona, `security definer`, `stable`. `fn_metas_equipo`: una fila por persona de las tiendas de `fn_rendimiento_ubicaciones()` (líder de la sede o Admin), aunque no haya vendido, con su turno de hoy, su meta automática, ajustada, del mes, de hoy y de 7 días, **y lo que vendió hoy, en 7 días y en el mes** (soles y nº de ventas: `asesora_id`, completadas, no de prueba, con IGV, en esa tienda). `fn_mi_meta`: SOLO mi meta (nunca lo de otra persona; terminal y sin meta: 0 filas). `fn_mis_ventas_por_dia` (mías) y `fn_rendimiento_serie` (de la tienda, **con la meta de la sede de cada día —`fn_parametros_caja`— y lo ya asignado a las personas**): un día por fila aunque sea 0. `fn_metas_historial`: los cambios de meta del mes (la tabla no se lee directo). Las lee `lib/rendimiento.ts`, `lib/inicio.ts` |
 | `fn_rendimiento_detalle(p_ubicacion_id, p_desde, p_hasta)` (2026-10-03, **en producción desde el 2026-10-03 (md5 verificado)**; `20261003180000`) | Lo que vendió LA TIENDA por día y por hora de Lima: nº de ventas, soles con IGV y prendas (completadas y no de prueba, como `fn_rendimiento_serie`; una fila por día y hora con ventas). Solo tiendas de `fn_rendimiento_ubicaciones()` de quien pregunta (otra: 42501); rango de hasta 92 días. `security definer`, `stable`. La lee `lib/rendimiento.ts` para «ventas por hora» y «prendas por venta» del panel. Prueba: `pnpm pruebas:rendimiento-detalle` |
+| `fn_pulso(p_ubicacion_id, p_senales, p_caja_id)` (2026-12-23, ADR-0758; `20261223014000`) | En una petición, las señales que el navegador sondeaba una por una: versión del catálogo, llave de campañas, tickets del piso, impresiones y etiquetas por tomar, huella de quién está de turno y sello de caja. Solo lee; cada una se protege como la función que reemplaza y viene en `null` si la cuenta no puede leerla o si esa función ya no es la que se comparó (`fn_pulso_funciones_cambiadas`). |
 | `fijar_meta_persona(persona, tienda, mes, meta, motivo, detalle, meta_esperada)` + tabla `metas_persona_ajustes` (2026-09-30; **la tabla SÍ está en producción desde el 2026-09-29 (parte 1); la función NO**; `20260930050200`; ADR-0325, D-147/D-157/D-160) | La líder de la sede (quien ve el módulo `rendimiento`) o un Admin cambian la meta DEL MES de una persona con motivo obligatorio; nadie cambia la suya salvo un Admin; nunca mayor que la meta de la tienda, ni en meses pasados, ni de otra tienda. UNA transacción con candado por (persona, tienda, mes) y `p_meta_esperada` para no pisar a otra persona. Agrega una fila al historial (tabla solo-agregar, RLS sin políticas, `revoke` de escritura) y una línea a `retail.actividad` (si anotar falla, el cambio se guarda). `p_meta` null o igual a la automática = volver a la automática. Prueba: `pnpm pruebas:metas-persona` |
 
 ### 4.3 RLS sin `tenant_id`

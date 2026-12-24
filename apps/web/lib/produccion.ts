@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { exigir, exigirOpcional, leerTodas, opcional, type Tolerado } from "@/lib/resultado";
+import { exigir, exigirOpcional, leerTodas, opcional, type Tolerado, LECTURA_POR_CRECER } from "@/lib/resultado";
 import { compararTallas } from "@/lib/tallas";
 import { categoriasFueraDeMotores } from "@/lib/familias-motores";
 import type { OrdenParaMolde } from "@/lib/orden-modelo-reglas";
@@ -190,7 +190,8 @@ export async function getModelosProducibles(opciones: { soloProducibles?: boolea
         )
         .order("referencia")
         .order("id")
-        .range(desde, hasta)
+        .range(desde, hasta),
+      LECTURA_POR_CRECER,
     ),
     // Nunca lanza: si no responde, devuelve vacío y todo cuenta como antes (ADR-0377).
     opciones.soloProducibles ? categoriasFueraDeMotores(supabase) : Promise.resolve(new Set<string>()),

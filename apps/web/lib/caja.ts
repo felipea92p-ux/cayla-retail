@@ -2,6 +2,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { exigirOpcional, exigir, leerTodas } from "@/lib/resultado";
 import { getUbicaciones } from "@/lib/ubicaciones";
+import { conSusNombres, type ConNombres } from "@/lib/nombres-de-personas";
 import { inicioDeDiaLima, diaLima, horaDelDiaLima } from "@/lib/panel-serie";
 import { leerPagos, type PagoDelDia } from "@/lib/caja-comparativa-reglas";
 import { limitesDelMes, type FilaResumen } from "@/lib/historial-cierres-reglas";
@@ -77,10 +78,15 @@ export type SeriesVentasCaja = {
   porHora: PuntoHora[];
 };
 
-// `cache()`: el layout (recordatorio de cierre), Inicio, Caja, Vender, Cambios e Historial la piden en la MISMA petición; sin él
-// eran dos idas a la base (la caja y quién la abrió) repetidas por pantalla. Ninguna acción de servidor la usa, así que nunca
-// devuelve una caja vieja tras abrirla o cerrarla: una acción que lo haga y la vuelva a leer en la misma petición no debe usarla.
-export const getCajaAbierta = cache(async (ubicacionId: string): Promise<CajaAbierta | null> => {
+/** La caja abierta antes de saber el nombre de quien la abrió: ese nombre vive en Dynamic y es otra ida a la base. */
+export type CajaAbiertaSinNombre = Omit<CajaAbierta, "abiertaPorNombre"> & { abiertaPorId: string | null };
+
+/**
+ * La fila de la caja abierta de una sede. Va aparte del nombre de quien la abrió (ADR-0764): Caja necesita el `id` para pedir todo
+ * lo demás, y antes esperaba dos idas a la base en fila (la caja y después el nombre) para recién empezar. `cache()`: la comparten
+ * `getCajaAbierta` y la carga de Caja dentro de la misma petición.
+ */
+export const getCajaAbiertaSinNombre = cache(async (ubicacionId: string): Promise<CajaAbiertaSinNombre | null> => {
   const supabase = await createClient();
   const res = await supabase
     .from("cajas")
@@ -90,26 +96,31 @@ export const getCajaAbierta = cache(async (ubicacionId: string): Promise<CajaAbi
     .maybeSingle();
   const fila = exigirOpcional(res, "la caja abierta de esta ubicación");
   if (!fila) return null;
+  return { id: fila.id, ubicacionId: fila.ubicacion_id, montoApertura: Number(fila.monto_apertura), abiertaEn: fila.abierta_en, abiertaPorId: fila.abierta_por };
+});
 
-  // `abierta_por` referencia public.personas (Dynamic) — PostgREST no
-  // embebe entre schemas, así que se resuelve aparte, en lote (ver
-  // fn_nombres_personas en 0009_integracion_dynamic.sql).
-  let abiertaPorNombre: string | null = null;
-  if (fila.abierta_por) {
-    const nombres = exigir(
-      await supabase.rpc("fn_nombres_personas", { p_ids: [fila.abierta_por] }),
-      "quién abrió esta caja"
-    );
-    abiertaPorNombre = nombres[0]?.nombre ?? null;
-  }
+// `abierta_por` referencia public.personas (Dynamic) — PostgREST no
+// embebe entre schemas, así que se resuelve aparte (ver
+// fn_nombres_personas en 0009_integracion_dynamic.sql). `cache()`: el marco
+// (el recordatorio de cierre) y Caja preguntan por la misma persona en la misma petición.
+const nombreDeQuienAbrio = cache(async (personaId: string): Promise<string | null> => {
+  const supabase = await createClient();
+  const nombres = exigir(await supabase.rpc("fn_nombres_personas", { p_ids: [personaId] }), "quién abrió esta caja");
+  return nombres[0]?.nombre ?? null;
+});
 
-  return {
-    id: fila.id,
-    ubicacionId: fila.ubicacion_id,
-    montoApertura: Number(fila.monto_apertura),
-    abiertaEn: fila.abierta_en,
-    abiertaPorNombre,
-  };
+/** La caja abierta con el nombre de quien la abrió. Sin ese nombre la caja no se dibuja (`exigir`), como siempre. */
+export async function conQuienLaAbrio(caja: CajaAbiertaSinNombre): Promise<CajaAbierta> {
+  const { abiertaPorId, ...resto } = caja;
+  return { ...resto, abiertaPorNombre: abiertaPorId ? await nombreDeQuienAbrio(abiertaPorId) : null };
+}
+
+// `cache()`: el layout (recordatorio de cierre), Inicio, Caja, Vender, Cambios e Historial la piden en la MISMA petición; sin él
+// eran dos idas a la base (la caja y quién la abrió) repetidas por pantalla. Ninguna acción de servidor la usa, así que nunca
+// devuelve una caja vieja tras abrirla o cerrarla: una acción que lo haga y la vuelva a leer en la misma petición no debe usarla.
+export const getCajaAbierta = cache(async (ubicacionId: string): Promise<CajaAbierta | null> => {
+  const caja = await getCajaAbiertaSinNombre(ubicacionId);
+  return caja ? conQuienLaAbrio(caja) : null;
 });
 
 /** Lo que devuelve `fn_resumen_caja` (ADR-0191). Los montos llegan como número o texto según PostgREST. */
@@ -219,12 +230,15 @@ export type TrasladoCaja = { destino: string; monto: number; referencia: string 
 /** Columnas y tabla de ADR-0186: si la migración aún no está pegada, la pantalla sigue sin ellas. */
 const TABLA_INEXISTENTE = "42P01";
 
+type ExtrasDeCierre = { fondo: number | null; fondoRequerido: number | null; esperada: number | null; motivo: string | null; traslados: TrasladoCaja[] };
+
 /**
- * Lo de ADR-0186 de cada caja (fondo, apertura esperada, motivo y traslados), pedido aparte y tolerante: si la
- * migración todavía no está en la base, el historial y la pantalla de Caja siguen funcionando con lo de siempre.
+ * Lo de ADR-0186 de cada caja (fondo, apertura esperada, motivo y traslados), pedido aparte y tolerante. Es el CAMINO DE ANTES:
+ * desde ADR-0764 todo eso viaja en la misma consulta que el cierre (`COLUMNAS.todo`) y aquí solo se llega si la base todavía no
+ * tiene esas columnas o esa tabla; entonces el historial y la pantalla de Caja siguen funcionando con lo de siempre.
  */
 async function getExtrasAdr0182(ids: string[]) {
-  const vacio = new Map<string, { fondo: number | null; fondoRequerido: number | null; esperada: number | null; motivo: string | null; traslados: TrasladoCaja[] }>();
+  const vacio = new Map<string, ExtrasDeCierre>();
   if (ids.length === 0) return vacio;
   const supabase = await createClient();
   const [cajasRes, trasladosRes, requeridoRes] = await Promise.all([
@@ -286,65 +300,141 @@ type FilaCaja = {
   cerrada_por: string | null;
   nota: string | null;
   es_prueba?: boolean;
+  // Solo con `COLUMNAS.todo` (ADR-0764): lo de ADR-0186 y el fondo que regía (ADR-0195 F1), en la misma fila.
+  monto_fondo?: number | string | null;
+  monto_apertura_esperado?: number | string | null;
+  motivo_diferencia_apertura?: string | null;
+  fondo_requerido?: number | string | null;
+  caja_traslados?: { destino: string; monto: number | string; referencia: string | null }[] | null;
 };
 
 const CAMPOS_CIERRE = "id, ubicacion_id, monto_apertura, abierta_en, abierta_por, monto_cierre_sistema, monto_cierre_real, diferencia, cerrada_en, cerrada_por, nota";
 
-/** Sedes, nombres de quien abrió y cerró, y lo de ADR-0186: lo que una fila de `cajas` necesita para mostrarse. */
-async function completarCierres(filas: FilaCaja[]): Promise<CierreCaja[]> {
-  const supabase = await createClient();
+/**
+ * Qué se pide de cada cierre (ADR-0764). `todo` es el camino normal: el cierre con su fondo, su apertura esperada, el fondo que regía y
+ * a dónde fue el resto del efectivo (`caja_traslados`, embebida por su llave a `cajas`, en el orden en que se registraron), en UNA
+ * consulta. Antes eran cuatro: el cierre, y después tres más con cada id en la URL (dos de ellas a `cajas` otra vez). Las mismas filas
+ * con las mismas políticas (`cajas_select`, `caja_traslados_select`): solo cambia que viajan juntas.
+ * `conPrueba` y `minimo` son los caminos de una base que todavía no tiene todas esas migraciones (ver `leerCierres`).
+ */
+type Alcance = "todo" | "conPrueba" | "minimo";
+const COLUMNAS: Record<Alcance, string> = {
+  todo: `${CAMPOS_CIERRE}, es_prueba, monto_fondo, monto_apertura_esperado, motivo_diferencia_apertura, fondo_requerido, caja_traslados ( destino, monto, referencia, creado_en )`,
+  conPrueba: `${CAMPOS_CIERRE}, es_prueba`,
+  minimo: CAMPOS_CIERRE,
+};
+/** El orden de los traslados embebidos: el mismo `order("creado_en")` de la lectura de antes, ahora dentro de cada cierre. */
+const ORDEN_TRASLADOS = { referencedTable: "caja_traslados" } as const;
+
+/** Lo que dice PostgREST cuando el `select` nombra algo que esa base todavía no tiene: una columna, una tabla, o la relación embebida. */
+const FALTA_EN_LA_BASE: ReadonlySet<string> = new Set([COLUMNA_INEXISTENTE, TABLA_INEXISTENTE, "PGRST200"]);
+
+type RespuestaCierres = { data: unknown; error: { message: string; code?: string } | null };
+
+/**
+ * Pide los cierres con todo lo suyo. Si esa consulta falla, vuelve EXACTAMENTE al camino de antes: el cierre con `es_prueba`, sin
+ * ella si tampoco está, y lo de ADR-0186 aparte y tolerado (`getExtrasAdr0182`). Lo esperable es que falle porque la base todavía no
+ * tiene una columna o la tabla de traslados (la web publicada antes que una migración: principio 9), pero se vuelve con CUALQUIER
+ * error: el camino de antes está probado en producción y la consulta junta no puede ser la razón de que Caja no abra. Si el error no
+ * era de esos, se deja en el registro (si no, nadie se enteraría de que se volvió a leer en cuatro consultas). Y si la base de verdad
+ * no responde, el camino de antes falla igual y quien llama lo exige, como siempre.
+ */
+async function leerCierres<R extends RespuestaCierres>(pedir: (alcance: Alcance) => PromiseLike<R>): Promise<{ res: R; enLaFila: boolean }> {
+  const completa = await pedir("todo");
+  if (!completa.error) return { res: completa, enLaFila: true };
+  if (!FALTA_EN_LA_BASE.has(completa.error.code ?? "")) console.error("Los cierres de caja no se pudieron leer en una sola consulta; se leen como antes:", completa.error.message);
+  let res = await pedir("conPrueba");
+  if (res.error?.code === COLUMNA_INEXISTENTE) res = await pedir("minimo");
+  return { res, enLaFila: false };
+}
+
+const numeroONada = (v: number | string | null | undefined): number | null => (v === null || v === undefined ? null : Number(v));
+
+/** Lo de ADR-0186 de cada cierre, leído de su propia fila (`COLUMNAS.todo`): lo mismo que arma `getExtrasAdr0182`, sin otra consulta. */
+function extrasDeLasFilas(filas: FilaCaja[]): Map<string, ExtrasDeCierre> {
+  return new Map(
+    filas.map((f) => [
+      f.id,
+      {
+        fondo: numeroONada(f.monto_fondo),
+        fondoRequerido: numeroONada(f.fondo_requerido),
+        esperada: numeroONada(f.monto_apertura_esperado),
+        motivo: f.motivo_diferencia_apertura ?? null,
+        traslados: (f.caja_traslados ?? []).map((t) => ({ destino: t.destino, monto: Number(t.monto), referencia: t.referencia })),
+      },
+    ]),
+  );
+}
+
+/**
+ * Sedes y lo de ADR-0186: lo que una fila de `cajas` necesita para mostrarse, a falta de los nombres de quien abrió y cerró.
+ * Sin esos nombres el historial no se dibuja (`exigir`), como siempre; solo que ahora los puede traer quien junta varias lecturas.
+ */
+async function cierresSinNombres(filas: FilaCaja[], enLaFila: boolean): Promise<ConNombres<CierreCaja[]>> {
   const ubicaciones = await getUbicaciones();
   const nombreUbicacion = new Map(ubicaciones.map((u) => [u.id, u.nombre]));
+  const extras = enLaFila ? extrasDeLasFilas(filas) : await getExtrasAdr0182(filas.map((f) => f.id));
 
   // `abierta_por`/`cerrada_por` referencian public.personas (Dynamic) — mismo motivo
   // que en getCajaAbierta(): PostgREST no embebe entre schemas, se resuelve aparte.
   const idsPersonas = Array.from(
     new Set(filas.flatMap((f) => [f.abierta_por, f.cerrada_por]).filter((v): v is string => v !== null))
   );
-  const nombresPersonas =
-    idsPersonas.length === 0
-      ? []
-      : exigir(await supabase.rpc("fn_nombres_personas", { p_ids: idsPersonas }), "quién abrió o cerró cada caja");
-  const nombrePersona = new Map(nombresPersonas.map((n) => [n.id, n.nombre]));
-  const extras = await getExtrasAdr0182(filas.map((f) => f.id));
+  return {
+    ids: idsPersonas,
+    armar: (nombres) => {
+      const nombresPersonas = idsPersonas.length === 0 ? [] : exigir(nombres, "quién abrió o cerró cada caja");
+      const nombrePersona = new Map(nombresPersonas.map((n) => [n.id, n.nombre]));
+      return filas.map((f) => ({
+        id: f.id,
+        ubicacionId: f.ubicacion_id,
+        ubicacionNombre: nombreUbicacion.get(f.ubicacion_id) ?? "—",
+        montoApertura: Number(f.monto_apertura),
+        abiertaEn: f.abierta_en,
+        abiertaPorNombre: f.abierta_por ? (nombrePersona.get(f.abierta_por) ?? null) : null,
+        montoCierreSistema: Number(f.monto_cierre_sistema),
+        montoCierreReal: Number(f.monto_cierre_real),
+        diferencia: Number(f.diferencia),
+        cerradaEn: f.cerrada_en ?? "",
+        cerradaPorNombre: f.cerrada_por ? (nombrePersona.get(f.cerrada_por) ?? null) : null,
+        nota: f.nota,
+        esPrueba: f.es_prueba === true,
+        montoFondo: extras.get(f.id)?.fondo ?? null,
+        fondoRequerido: extras.get(f.id)?.fondoRequerido ?? null,
+        traslados: extras.get(f.id)?.traslados ?? [],
+        aperturaEsperada: extras.get(f.id)?.esperada ?? null,
+        motivoDiferenciaApertura: extras.get(f.id)?.motivo ?? null,
+      }));
+    },
+  };
+}
 
-  return filas.map((f) => ({
-    id: f.id,
-    ubicacionId: f.ubicacion_id,
-    ubicacionNombre: nombreUbicacion.get(f.ubicacion_id) ?? "—",
-    montoApertura: Number(f.monto_apertura),
-    abiertaEn: f.abierta_en,
-    abiertaPorNombre: f.abierta_por ? (nombrePersona.get(f.abierta_por) ?? null) : null,
-    montoCierreSistema: Number(f.monto_cierre_sistema),
-    montoCierreReal: Number(f.monto_cierre_real),
-    diferencia: Number(f.diferencia),
-    cerradaEn: f.cerrada_en ?? "",
-    cerradaPorNombre: f.cerrada_por ? (nombrePersona.get(f.cerrada_por) ?? null) : null,
-    nota: f.nota,
-    esPrueba: f.es_prueba === true,
-    montoFondo: extras.get(f.id)?.fondo ?? null,
-    fondoRequerido: extras.get(f.id)?.fondoRequerido ?? null,
-    traslados: extras.get(f.id)?.traslados ?? [],
-    aperturaEsperada: extras.get(f.id)?.esperada ?? null,
-    motivoDiferenciaApertura: extras.get(f.id)?.motivo ?? null,
-  }));
+/** Lo mismo con sus nombres ya puestos: para quien lee los cierres solos (el historial, el modal por mes, Vender). */
+async function completarCierres(filas: FilaCaja[], enLaFila: boolean): Promise<CierreCaja[]> {
+  return conSusNombres(await cierresSinNombres(filas, enLaFila));
+}
+
+/**
+ * El historial, a falta de los nombres de quien abrió y cerró cada caja: para la pantalla de Caja, que pregunta todos sus nombres
+ * de una vez (`conLosMismosNombres`). Quien solo quiere el historial usa `getHistorialCierres`.
+ */
+export async function leerHistorialCierres(limite = 60, incluirPrueba = false, ubicacionId?: string): Promise<ConNombres<CierreCaja[]>> {
+  const supabase = await createClient();
+  const pedir = (alcance: Alcance) => {
+    let q = supabase.from("cajas").select(COLUMNAS[alcance]).eq("estado", "cerrada");
+    if (ubicacionId) q = q.eq("ubicacion_id", ubicacionId);
+    if (alcance !== "minimo" && !incluirPrueba) q = q.eq("es_prueba", false);
+    q = q.order("cerrada_en", { ascending: false });
+    if (alcance === "todo") q = q.order("creado_en", ORDEN_TRASLADOS);
+    return q.limit(limite);
+  };
+  const { res, enLaFila } = await leerCierres(pedir);
+  const filas = exigir(res, "el historial de cierres de caja") as unknown as FilaCaja[];
+  return cierresSinNombres(filas, enLaFila);
 }
 
 export async function getHistorialCierres(limite = 60, incluirPrueba = false, ubicacionId?: string): Promise<CierreCaja[]> {
-  const supabase = await createClient();
-  const pedir = (conPrueba: boolean) => {
-    let q = supabase
-      .from("cajas")
-      .select(conPrueba ? `${CAMPOS_CIERRE}, es_prueba` : CAMPOS_CIERRE)
-      .eq("estado", "cerrada");
-    if (ubicacionId) q = q.eq("ubicacion_id", ubicacionId);
-    if (conPrueba && !incluirPrueba) q = q.eq("es_prueba", false);
-    return q.order("cerrada_en", { ascending: false }).limit(limite);
-  };
-  let res = await pedir(true);
-  if (res.error?.code === COLUMNA_INEXISTENTE) res = await pedir(false);
-  const filas = exigir(res, "el historial de cierres de caja") as unknown as FilaCaja[];
-  return completarCierres(filas);
+  return conSusNombres(await leerHistorialCierres(limite, incluirPrueba, ubicacionId));
 }
 
 /**
@@ -355,21 +445,22 @@ export async function getHistorialCierres(limite = 60, incluirPrueba = false, ub
 export async function getCierresDelMes(ubicacionId: string, mes: Mes): Promise<CierreCaja[]> {
   const supabase = await createClient();
   const { desde, hasta } = limitesDelMes(mes);
-  const pedir = (conPrueba: boolean) => {
+  const pedir = (alcance: Alcance) => {
     let q = supabase
       .from("cajas")
-      .select(conPrueba ? `${CAMPOS_CIERRE}, es_prueba` : CAMPOS_CIERRE)
+      .select(COLUMNAS[alcance])
       .eq("estado", "cerrada")
       .eq("ubicacion_id", ubicacionId)
       .gte("cerrada_en", desde)
       .lt("cerrada_en", hasta);
-    if (conPrueba) q = q.eq("es_prueba", false);
-    return q.order("cerrada_en", { ascending: false }).limit(200);
+    if (alcance !== "minimo") q = q.eq("es_prueba", false);
+    q = q.order("cerrada_en", { ascending: false });
+    if (alcance === "todo") q = q.order("creado_en", ORDEN_TRASLADOS);
+    return q.limit(200);
   };
-  let res = await pedir(true);
-  if (res.error?.code === COLUMNA_INEXISTENTE) res = await pedir(false);
+  const { res, enLaFila } = await leerCierres(pedir);
   const filas = exigir(res, "los cierres del mes") as unknown as FilaCaja[];
-  return completarCierres(filas);
+  return completarCierres(filas, enLaFila);
 }
 
 export type FiltroCierres = { ubicacionId?: string; soloConDiferencia?: boolean; incluirPrueba?: boolean };
@@ -385,20 +476,18 @@ const CON_DIFERENCIA = "diferencia.gte.0.01,diferencia.lte.-0.01";
 export async function getCierresPagina(filtro: FiltroCierres, pagina: number, porPagina: number): Promise<{ cierres: CierreCaja[]; total: number }> {
   const supabase = await createClient();
   const desde = (pagina - 1) * porPagina;
-  const pedir = (conPrueba: boolean) => {
-    let q = supabase
-      .from("cajas")
-      .select(conPrueba ? `${CAMPOS_CIERRE}, es_prueba` : CAMPOS_CIERRE, { count: "exact" })
-      .eq("estado", "cerrada");
+  const pedir = (alcance: Alcance) => {
+    let q = supabase.from("cajas").select(COLUMNAS[alcance], { count: "exact" }).eq("estado", "cerrada");
     if (filtro.ubicacionId) q = q.eq("ubicacion_id", filtro.ubicacionId);
     if (filtro.soloConDiferencia) q = q.or(CON_DIFERENCIA);
-    if (conPrueba && !filtro.incluirPrueba) q = q.eq("es_prueba", false);
-    return q.order("cerrada_en", { ascending: false }).order("id").range(desde, desde + porPagina - 1);
+    if (alcance !== "minimo" && !filtro.incluirPrueba) q = q.eq("es_prueba", false);
+    q = q.order("cerrada_en", { ascending: false }).order("id");
+    if (alcance === "todo") q = q.order("creado_en", ORDEN_TRASLADOS);
+    return q.range(desde, desde + porPagina - 1);
   };
-  let res = await pedir(true);
-  if (res.error?.code === COLUMNA_INEXISTENTE) res = await pedir(false);
+  const { res, enLaFila } = await leerCierres(pedir);
   const filas = exigir(res, "el historial de cierres de caja") as unknown as FilaCaja[];
-  return { cierres: await completarCierres(filas), total: res.count ?? filas.length };
+  return { cierres: await completarCierres(filas, enLaFila), total: res.count ?? filas.length };
 }
 
 /**
@@ -487,7 +576,11 @@ export async function getAperturasPorRevisar(): Promise<AperturaPorRevisar[] | n
   }));
 }
 
-export async function getMovimientosCaja(cajaId: string): Promise<MovimientoCaja[]> {
+/**
+ * Los movimientos manuales de una caja, a falta de los nombres de quienes los registraron: para la pantalla de Caja, que pregunta
+ * todos sus nombres de una vez (`conLosMismosNombres`). Sin esos nombres la lista no se dibuja (`exigir`), como siempre.
+ */
+export async function leerMovimientosCaja(cajaId: string): Promise<ConNombres<MovimientoCaja[]>> {
   const supabase = await createClient();
   const filas = exigir(
     await supabase
@@ -501,23 +594,28 @@ export async function getMovimientosCaja(cajaId: string): Promise<MovimientoCaja
   // `usuario_id` referencia public.personas (Dynamic) — mismo motivo que en
   // getCajaAbierta(): PostgREST no embebe entre schemas, se resuelve aparte.
   const idsUsuarios = Array.from(new Set(filas.map((m) => m.usuario_id).filter((v): v is string => v !== null)));
-  const nombresUsuarios =
-    idsUsuarios.length === 0
-      ? []
-      : exigir(await supabase.rpc("fn_nombres_personas", { p_ids: idsUsuarios }), "quién registró cada movimiento");
-  const nombrePorId = new Map(nombresUsuarios.map((n) => [n.id, n.nombre]));
+  return {
+    ids: idsUsuarios,
+    armar: (nombres) => {
+      const nombresUsuarios = idsUsuarios.length === 0 ? [] : exigir(nombres, "quién registró cada movimiento");
+      const nombrePorId = new Map(nombresUsuarios.map((n) => [n.id, n.nombre]));
+      return filas.map((m) => ({
+        id: m.id,
+        tipo: m.tipo as "ingreso" | "egreso",
+        monto: Number(m.monto),
+        motivo: m.motivo,
+        nota: m.nota,
+        esAjuste: m.es_ajuste,
+        creadoEn: m.created_at,
+        usuarioId: m.usuario_id,
+        registradoPorNombre: m.usuario_id ? (nombrePorId.get(m.usuario_id) ?? null) : null,
+      }));
+    },
+  };
+}
 
-  return filas.map((m) => ({
-    id: m.id,
-    tipo: m.tipo as "ingreso" | "egreso",
-    monto: Number(m.monto),
-    motivo: m.motivo,
-    nota: m.nota,
-    esAjuste: m.es_ajuste,
-    creadoEn: m.created_at,
-    usuarioId: m.usuario_id,
-    registradoPorNombre: m.usuario_id ? (nombrePorId.get(m.usuario_id) ?? null) : null,
-  }));
+export async function getMovimientosCaja(cajaId: string): Promise<MovimientoCaja[]> {
+  return conSusNombres(await leerMovimientosCaja(cajaId));
 }
 
 
@@ -530,8 +628,10 @@ export async function getMovimientosCaja(cajaId: string): Promise<MovimientoCaja
  *
  * `null` si la base no responde: la pantalla vuelve a las ventas de hoy y lo avisa (principio 9). Si solo fallan los nombres, la
  * venta sale igual, sin vendedor: el monto y el medio son lo que importa para cuadrar.
+ *
+ * Llega a falta de los nombres de quien vendió (ADR-0764): Caja los pregunta junto con los demás (`conLosMismosNombres`).
  */
-export async function getVentasDeCaja(cajaId: string): Promise<VentaDelTurno[] | null> {
+export async function leerVentasDeCaja(cajaId: string): Promise<ConNombres<VentaDelTurno[] | null>> {
   const supabase = await createClient();
   const { data: filas, error } = await leerTodas(
     (desde, hasta) =>
@@ -545,11 +645,15 @@ export async function getVentasDeCaja(cajaId: string): Promise<VentaDelTurno[] |
         .range(desde, hasta),
     { enParalelo: 1 },
   );
-  if (error || !filas) return null;
+  if (error || !filas) return { ids: [], armar: () => null };
   const ids = [...new Set(filas.map((v) => v.asesora_id ?? v.usuario_id).filter((v): v is string => v !== null))];
-  const nombres = ids.length ? await supabase.rpc("fn_nombres_personas", { p_ids: ids }) : null;
-  const nombrePorId = new Map((nombres?.data ?? []).map((n) => [n.id, n.nombre]));
-  return filas.map((f) => ventaDelTurno(f, (id) => nombrePorId.get(id) ?? null));
+  return {
+    ids,
+    armar: (nombres) => {
+      const nombrePorId = new Map((nombres.data ?? []).map((n) => [n.id, n.nombre]));
+      return filas.map((f) => ventaDelTurno(f, (id) => nombrePorId.get(id) ?? null));
+    },
+  };
 }
 
 /**

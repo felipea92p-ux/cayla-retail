@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { leerSedes } from "@/lib/vocabularios";
 import { exigir, exigirOpcional, tolerar } from "@/lib/resultado";
 import { fotosDelTraslado, type FotoCruda, type FotoTraslado } from "@/lib/producto-fotos-reglas";
 import { conteoDelTraslado, contarRequierenAccion, etiquetaDePrenda, separarVacios } from "@/lib/traslados-reglas";
@@ -175,9 +176,13 @@ function aResumen(
 type SobrantesDeUnTraslado = { unidades: number; recibe: boolean };
 
 /** Lo contado de más que espera revisión en la sede (ADR-0404), por traslado. Tolerante: si la lectura falla (o la función todavía
- *  no está en la base), vacío y el pase se lee como antes; el error queda en el log. */
-async function leerSobrantesPorRevisar(supabase: Cliente, ubicacionId: string): Promise<Map<string, SobrantesDeUnTraslado>> {
+ *  no está en la base), vacío y el pase se lee como antes; el error queda en el log.
+ *  `cache()` (ADR-0764): el contador del menú (el marco de toda pantalla) y la billetera de Traslados la piden en la misma petición
+ *  para la misma sede; eran dos idas a la base por lo mismo. Por eso crea su cliente y recibe solo la sede: `cache()` compara los
+ *  argumentos, y un cliente distinto por cada lector no dejaba compartirla. */
+const leerSobrantesPorRevisar = cache(async (ubicacionId: string): Promise<Map<string, SobrantesDeUnTraslado>> => {
   try {
+    const supabase = await createClient();
     const { data, error } = await supabase.rpc("fn_sobrantes_por_revisar" as never, { p_ubicacion_id: ubicacionId } as never);
     if (error || !Array.isArray(data)) {
       if (error) console.error("Sobrantes por revisar:", error.message);
@@ -187,10 +192,11 @@ async function leerSobrantesPorRevisar(supabase: Cliente, ubicacionId: string): 
       (data as { transferencia_id: string; unidades: number; recibe: boolean }[]).map((r) => [r.transferencia_id, { unidades: r.unidades, recibe: r.recibe === true }] as const)
     );
   } catch (e) {
+    unstable_rethrow(e);
     console.error("Sobrantes por revisar:", e);
     return new Map();
   }
-}
+});
 
 /** Los traslados con algo por revisar que quedaron fuera del historial reciente: tienen que seguir a la vista hasta revisarse. */
 async function filasPorIds(supabase: Cliente, ids: string[]): Promise<FilaResumen[]> {
@@ -263,27 +269,30 @@ export async function getTrasladosEnCurso(ubicacionId: string): Promise<Traslado
 async function leerFotosPorProducto(supabase: Cliente, productoIds: string[]): Promise<Map<string, FotoCruda[]>> {
   const mapa = new Map<string, FotoCruda[]>();
   const ids = Array.from(new Set(productoIds));
-  for (let i = 0; i < ids.length; i += 100) {
-    try {
-      const res = await supabase
-        .from("producto_fotos")
-        .select("producto_id, url, orden, es_principal, color_codigo")
-        .in("producto_id", ids.slice(i, i + 100));
-      const { datos, fallo } = tolerar(res, "las fotos de las prendas");
-      if (fallo || !datos) {
-        // `tolerar` devuelve el aviso para la persona; la causa real (Postgres) es para quien lea el log.
-        console.error("Miniaturas de traslados:", res.error?.message ?? fallo);
-        continue;
+  const tandas: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) tandas.push(ids.slice(i, i + 100));
+  // Las tandas no dependen una de otra: salen juntas (ADR-0764; antes, una detrás de otra). Cada producto está en una sola tanda,
+  // así que sus fotos quedan en el orden en que las devuelve la base, como antes.
+  await Promise.all(
+    tandas.map(async (tanda) => {
+      try {
+        const res = await supabase.from("producto_fotos").select("producto_id, url, orden, es_principal, color_codigo").in("producto_id", tanda);
+        const { datos, fallo } = tolerar(res, "las fotos de las prendas");
+        if (fallo || !datos) {
+          // `tolerar` devuelve el aviso para la persona; la causa real (Postgres) es para quien lea el log.
+          console.error("Miniaturas de traslados:", res.error?.message ?? fallo);
+          return;
+        }
+        for (const f of datos) {
+          const lista = mapa.get(f.producto_id) ?? [];
+          lista.push({ url: f.url, orden: f.orden, es_principal: f.es_principal, color_codigo: f.color_codigo });
+          mapa.set(f.producto_id, lista);
+        }
+      } catch (e) {
+        console.error("Miniaturas de traslados:", e);
       }
-      for (const f of datos) {
-        const lista = mapa.get(f.producto_id) ?? [];
-        lista.push({ url: f.url, orden: f.orden, es_principal: f.es_principal, color_codigo: f.color_codigo });
-        mapa.set(f.producto_id, lista);
-      }
-    } catch (e) {
-      console.error("Miniaturas de traslados:", e);
-    }
-  }
+    }),
+  );
   return mapa;
 }
 
@@ -299,7 +308,7 @@ export async function getTrasladosDeLaSede(
   const [abiertas, cerradasRecientes, sobrantes] = await Promise.all([
     filasEnCurso(supabase, ubicacionId),
     filasCerradas(supabase, ubicacionId, limiteCerrados),
-    leerSobrantesPorRevisar(supabase, ubicacionId),
+    leerSobrantesPorRevisar(ubicacionId),
   ]);
   const leidos = new Set([...abiertas, ...cerradasRecientes].map((f) => f.id));
   const viejosPorRevisar = await filasPorIds(supabase, [...sobrantes.keys()].filter((id) => !leidos.has(id)));
@@ -351,13 +360,8 @@ export async function getEtiquetasDeVariantes(ids: readonly string[]): Promise<M
  */
 export async function getWhatsappDeSedes(): Promise<Map<string, string>> {
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase.from("ubicaciones").select("id, whatsapp_numero").not("whatsapp_numero", "is", null);
-    if (error || !data) {
-      console.error("WhatsApp de las sedes:", error?.message);
-      return new Map();
-    }
-    return new Map(data.flatMap((u) => (u.whatsapp_numero ? [[u.id, u.whatsapp_numero] as const] : [])));
+    // De la copia guardada de las sedes (ADR-0765): si el número cambia, sube la versión y se ve en la petición siguiente.
+    return new Map((await leerSedes()).flatMap((u) => (u.whatsapp_numero ? [[u.id, u.whatsapp_numero] as const] : [])));
   } catch (e) {
     unstable_rethrow(e);
     console.error("WhatsApp de las sedes:", e);
@@ -400,7 +404,7 @@ export const getTrasladosPorAtender = cache(async (ubicacionId: string, puedeCer
     const supabase = await createClient();
     // Lo de más por revisar (ADR-0404) va en paralelo con los traslados: no depende de ellos, y este contador corre en el marco
     // de TODA pantalla (antes eran dos idas a la base en serie antes de pintar).
-    const deMasP = puedeCerrarDiferencia ? leerSobrantesPorRevisar(supabase, ubicacionId) : null;
+    const deMasP = puedeCerrarDiferencia ? leerSobrantesPorRevisar(ubicacionId) : null;
     const { data, error } = await supabase
       .from("transferencias")
       .select("estado, ubicacion_origen_id, ubicacion_destino_id, fecha_estimada_llegada, confirmado_en, transferencia_items!inner ( variante_id )")
@@ -544,7 +548,11 @@ export async function getFirmaRecepcion(id: string): Promise<FirmaVigente> {
   };
 }
 
-export async function getTrasladoDetalle(id: string): Promise<TrasladoDetalle | null> {
+/**
+ * La fila del traslado, con el nombre de sus dos sedes. `cache()` (ADR-0764): el pase la pide para saber de qué sedes es (y leer sus
+ * lugares y sus precios) mientras `getTrasladoDetalle` sigue con las prendas; en la misma petición se lee una vez.
+ */
+const leerCabeceraDeTraslado = cache(async (id: string) => {
   const supabase = await createClient();
   const res = await supabase
     .from("transferencias")
@@ -556,7 +564,30 @@ export async function getTrasladoDetalle(id: string): Promise<TrasladoDetalle | 
     )
     .eq("id", id)
     .maybeSingle();
-  const t = exigirOpcional(res, "el traslado");
+  return exigirOpcional(res, "el traslado");
+});
+
+/** De qué sede sale y a cuál llega un traslado; `null` si no existe o esa cuenta no lo ve. Es la misma lectura con que empieza `getTrasladoDetalle`. */
+export async function getSedesDelTraslado(id: string): Promise<{ origenId: string; destinoId: string } | null> {
+  const t = await leerCabeceraDeTraslado(id);
+  return t ? { origenId: t.ubicacion_origen_id, destinoId: t.ubicacion_destino_id } : null;
+}
+
+/** El color y la foto de cada prenda del detalle, por variante. */
+export type AparienciaDeLineas = ReadonlyMap<string, { colorHex: string | null; fotoUrl: string | null }>;
+
+/**
+ * `opciones.apariencia`: de dónde salen el color y la foto de cada prenda. Sin ella, se leen de la base (`getAparienciaVariantes`). El
+ * pase de Traslados ya tiene el catálogo entero en la mano (lo lee para escanear) y los saca de ahí: son las mismas tablas con la
+ * misma regla (`colores.hex` y `fotoPrincipal`), y era una consulta más por pase. Decorativa en los dos casos: si no llega, la celda
+ * cae al nombre del color en texto, nunca tumba la pantalla donde se confirma una recepción.
+ */
+export async function getTrasladoDetalle(
+  id: string,
+  opciones: { apariencia?: (varianteIds: string[]) => Promise<AparienciaDeLineas> } = {},
+): Promise<TrasladoDetalle | null> {
+  const supabase = await createClient();
+  const t = await leerCabeceraDeTraslado(id);
   if (!t) return null;
 
   const ids = Array.from(new Set([t.creado_por, t.confirmado_por, t.cerrado_por, t.anulado_por].filter((x): x is string => !!x)));
@@ -568,10 +599,18 @@ export async function getTrasladoDetalle(id: string): Promise<TrasladoDetalle | 
   const lineas = exigir(lineasRes, "las líneas del traslado");
   const nombres = exigir(nombreRes, "los nombres de quienes enviaron y recibieron");
   const nombre = (pid: string | null) => (pid ? (nombres.find((n) => n.id === pid)?.nombre ?? null) : null);
-  // Color y foto de cada prenda. Decorativos: `getAparienciaVariantes` tolera el fallo y la celda cae al
-  // nombre del color en texto, nunca tumba la pantalla donde se confirma una recepción.
-  const apariencia = await getAparienciaVariantes(supabase, lineas.map((l) => l.variante_id));
-  const revisores = await leerNombres(supabase, filasSobrantes.map((f) => f.revisado_por).filter((x): x is string => !!x));
+  // Color y foto de cada prenda, y quién revisó cada sobrante. Decorativos los dos, y no dependen uno del otro: salen juntos
+  // (ADR-0764; antes, uno detrás del otro).
+  const varianteIds = lineas.map((l) => l.variante_id);
+  const [apariencia, revisores] = await Promise.all([
+    opciones.apariencia
+      ? opciones.apariencia(varianteIds).catch((e: unknown): AparienciaDeLineas => {
+          console.error("Traslado: el color y la foto de las prendas:", e);
+          return new Map();
+        })
+      : getAparienciaVariantes(supabase, varianteIds),
+    leerNombres(supabase, filasSobrantes.map((f) => f.revisado_por).filter((x): x is string => !!x)),
+  ]);
 
   return {
     id: t.id,

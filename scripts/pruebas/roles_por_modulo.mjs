@@ -1089,17 +1089,20 @@ caso(
 );
 
 // ---------------- Quién firma (convención del ADR-0162 F3, vigilada también en actor_firma_las_operaciones.mjs) ----------------
+// Desde 20261223002000 (ADR-0755) `fn_mi_rol_id` ya no busca la cuenta por su lado (`auth_user_id = auth.uid()`): le pregunta a las
+// fichas de identidad (`fn_sesion_terminal`, `fn_sesion_persona`), que son las únicas que la buscan. Ninguna de roles lo hace.
 caso(
-  "las 6 RPC de roles firman con el responsable (true) una vez; asignar_rol además mira la cuenta (false) para «no tu propio rol»; de lo nuevo, solo fn_mi_rol_id mira la cuenta",
+  "las 6 RPC de roles firman con el responsable (true) una vez; asignar_rol además mira la cuenta (false) para «no tu propio rol»; de lo nuevo, ninguna busca la cuenta por su lado (fn_mi_rol_id le pregunta a las fichas)",
   `select string_agg(proname || ':' || ((length(d) - length(replace(d, 'fn_actor_persona_id(false)', ''))) / length('fn_actor_persona_id(false)'))
                      || '/' || ((length(d) - length(replace(d, 'fn_actor_persona_id(true)', ''))) / length('fn_actor_persona_id(true)')), ',' order by proname)
      from (select proname, pg_get_functiondef(oid) d from pg_proc where pronamespace = 'retail'::regnamespace
             and proname in ('crear_rol', 'guardar_modulos_rol', 'renombrar_rol', 'archivar_rol', 'restaurar_rol', 'asignar_rol')) x;
-   select string_agg(proname, ',' order by proname) from pg_proc
+   select coalesce(string_agg(proname, ',' order by proname), '(ninguna)') from pg_proc
     where pronamespace = 'retail'::regnamespace and pg_get_functiondef(oid) ~* 'auth_user_id\\s*=\\s*auth\\.uid\\(\\)'
       and proname in ('fn_mi_rol_id', 'fn_ve_modulo', 'fn_capacidad_por_modulos', 'fn_mis_modulos', 'crear_rol', 'guardar_modulos_rol',
-                      'renombrar_rol', 'archivar_rol', 'restaurar_rol', 'asignar_rol', 'fn_cuentas_con_rol', 'fn_cuentas_del_rol');`,
-  "archivar_rol:0/1,asignar_rol:1/1,crear_rol:0/1,guardar_modulos_rol:0/1,renombrar_rol:0/1,restaurar_rol:0/1\nfn_mi_rol_id"
+                      'renombrar_rol', 'archivar_rol', 'restaurar_rol', 'asignar_rol', 'fn_cuentas_con_rol', 'fn_cuentas_del_rol');
+   select pg_get_functiondef('retail.fn_mi_rol_id()'::regprocedure) ~ 'fn_sesion_terminal\\(\\)' and pg_get_functiondef('retail.fn_mi_rol_id()'::regprocedure) ~ 'fn_sesion_persona\\(\\)';`,
+  "archivar_rol:0/1,asignar_rol:1/1,crear_rol:0/1,guardar_modulos_rol:0/1,renombrar_rol:0/1,restaurar_rol:0/1\n(ninguna)\nt"
 );
 
 // ---------------- Historial ----------------

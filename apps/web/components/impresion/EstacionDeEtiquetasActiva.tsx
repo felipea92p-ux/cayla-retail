@@ -6,6 +6,9 @@ import { useSedeActiva } from "@/components/SedeActiva";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { imprimirEtiquetasSinCuadro } from "@/components/impresion/imprimirEtiquetasSinCuadro";
 import { createClient } from "@/lib/supabase/client";
+import { relojDelPulso, suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
+import { colaDelPulso, tocaMiradaDeRespaldo } from "@/lib/pulso-de-pestana-reglas";
+import { haySesion } from "@/lib/sesion-del-navegador";
 import { expandir, fechaEtiqueta, sinDescuento, type EtiquetaPrecio } from "@/lib/etiqueta-precio-reglas";
 import { armarRotulos, type MarcaRotulo, type ModeloRotulo, type Rotulo } from "@/lib/rotulos-reglas";
 import { consignadasDeLaCola, idsDeLosRotulos, puedeImprimirAhora, REVISAR_ETIQUETAS_CADA_MS, rotulosDeLaCola, rotulosParaImprimir, textoDeLaEstacion, unidadesComoParametro } from "@/lib/estacion-de-etiquetas";
@@ -67,7 +70,9 @@ const imagenesListas = () =>
  * La estación de etiquetas, ya encendida (se carga aparte desde `EstacionDeEtiquetas`, ADR-0674). Toma de la cola de su sede cada tanda
  * que el celular pidió con «Imprimir en el almacén», vuelve a leer las etiquetas de la base con el precio de HOY de esta sede (la misma
  * lectura de la pantalla de Etiquetas: `/api/etiquetas-de-precio/tanda`), las imprime sin cuadro con la forma (A o B) de esta computadora
- * y la marca impresa. Si no salió, vuelve a la cola. Imprime una a la vez y revisa cada 5 s y al volver a la pestaña;
+ * y la marca impresa. Si no salió, vuelve a la cola. Imprime una a la vez y revisa cada 5 s y al volver a la pestaña: el pulso de la
+ * pestaña (`fn_pulso`, ADR-0758) le dice si hay una tanda que tomar, y solo entonces le pregunta a la cola (`tomar_etiquetas`, que es
+ * quien toma el trabajo); una vez por minuto le pregunta igual, y sin pulso, en cada vuelta, como antes;
  * sin ayudante (Windows con `--kiosk-printing`), solo la pestaña que se ve (`puedeImprimirAhora`); con el ayudante —Mac o, desde
  * ADR-0750, Windows— desde cualquier pestaña. Montada una vez en el
  * marco del ERP: imprime en cualquier pantalla del almacén. Todo va con `x-espera: no`: no tapa la pantalla con el loader.
@@ -79,6 +84,10 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
   const [pendientes, setPendientes] = useState(0);
   const [sinCola, setSinCola] = useState(false);
   const ocupada = useRef(false);
+  // Cuándo se le preguntó de verdad a la cola por última vez: una vez por minuto se le pregunta aunque el pulso diga que no hay nada.
+  const ultimaPregunta = useRef<number | null>(null);
+  // La última pregunta a la cola falló: se le sigue preguntando en cada vuelta, como antes, hasta que responda.
+  const colaCaida = useRef(false);
 
   const revisar = useCallback(async () => {
     // Sin ayudante imprime solo la pestaña que se ve (`puedeImprimirAhora`): la de atrás no toma nada y, al volver a verse, revisa en el acto.
@@ -87,14 +96,22 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
     ocupada.current = true;
     const supabase = createClient();
     try {
+      // Sin sesión no se le pregunta a la cola (ADR-0758): la base la rechazaría cada 5 s. La insignia lo dice igual que entonces.
+      if (!(await haySesion())) {
+        setSinCola(true);
+        return;
+      }
       for (let vuelta = 0; vuelta < 10 && sePuede(); vuelta++) {
+        ultimaPregunta.current = relojDelPulso();
         const { data, error } = await supabase
           .rpc("tomar_etiquetas" as never, { p_ubicacion_id: ubicacionId, p_equipo: `Almacén de ${sede?.etiqueta ?? "la sede"}` } as never)
           .setHeader("x-espera", "no");
         if (error) {
+          colaCaida.current = true;
           setSinCola(true);
           return;
         }
+        colaCaida.current = false;
         setSinCola(false);
         const fila = (Array.isArray(data) ? data[0] : null) as Fila | null;
         setPendientes(fila?.pendientes ?? 0);
@@ -124,18 +141,21 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
     }
   }, [ubicacionId, sede?.etiqueta, porAyudante]);
 
+  // Cada 5 s y al volver a la pestaña. Con el ayudante también con la pestaña atrás; sin él, la pestaña de atrás no late (no podría
+  // imprimir, `puedeImprimirAhora`). Sin pulso, con algo que tomar, o cuando toca la mirada de respaldo, se le pregunta a la cola; si
+  // no, el pulso ya dijo cuántas tandas faltan por salir.
   useEffect(() => {
-    void revisar();
-    const reloj = window.setInterval(() => void revisar(), REVISAR_ETIQUETAS_CADA_MS);
-    const alVolver = () => {
-      if (document.visibilityState === "visible") void revisar();
-    };
-    document.addEventListener("visibilitychange", alVolver);
-    return () => {
-      window.clearInterval(reloj);
-      document.removeEventListener("visibilitychange", alVolver);
-    };
-  }, [revisar]);
+    if (!ubicacionId) return;
+    const pulso = suscribirAlPulso({ ubicacionId, senales: ["etiquetas"], cadaMs: REVISAR_ETIQUETAS_CADA_MS, segundoViaje: true, oculta: porAyudante }, (latido, pedidoEn) => {
+      const cola = colaDelPulso(latido, "etiquetas");
+      if (cola === null || cola.hay || colaCaida.current || tocaMiradaDeRespaldo(ultimaPregunta.current, relojDelPulso())) return void revisar();
+      // Mientras imprime, o si este latido se pidió antes de la última pregunta a la cola, manda lo que dijo la cola.
+      if (ocupada.current || (ultimaPregunta.current !== null && pedidoEn < ultimaPregunta.current)) return;
+      setSinCola(false);
+      setPendientes(cola.pendientes);
+    });
+    return () => pulso.soltar();
+  }, [ubicacionId, porAyudante, revisar]);
 
   return (
     <>

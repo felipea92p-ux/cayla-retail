@@ -8,11 +8,13 @@ import { alcanzaPulso } from "./dinero-pulso-reglas";
 // `Lectura<T>` con su `falla`, y la pantalla la dice.
 const SILENCIOS_HOY: Record<string, number> = {
   "lib/cuentas-dinero.ts": 4,
-  "lib/gastos.ts": 7,
+  // 8 desde el 2026-12-23 (ADR-0765), sin un silencio nuevo: las sedes y los proveedores salen de los vocabularios guardados y callan con
+  // `.catch(vacioSalvoNavegacion)`, que esta cuenta ahora también ve. El de las sedes ya callaba antes, con una forma que no se contaba.
+  "lib/gastos.ts": 8,
   "lib/resultados.ts": 1,
 };
 
-const CALLA = /if \(error\) return (\[\]|null);|const \{ data \} = await/g;
+const CALLA = /if \(error\) return (\[\]|null);|const \{ data \} = await|\.catch\(vacioSalvoNavegacion\)/g;
 
 describe("las lecturas de Finanzas dicen cuándo fallaron", () => {
   for (const [archivo, permitidos] of Object.entries(SILENCIOS_HOY)) {
