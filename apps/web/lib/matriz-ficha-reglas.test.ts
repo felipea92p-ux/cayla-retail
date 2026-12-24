@@ -153,7 +153,9 @@ describe("textos", () => {
     expect(rangoEnDosLineas([89.9, 89.9])).toEqual({ desde: "89.90", hasta: null });
     expect(resumenVariantes([fila("CRU", "s"), fila("NEG", "s", { precio: "89" }), fila("NEG", "m", { activo: false })])).toBe("2 variantes activas · S/\u00a069–89");
     // La tienda de quien edita con precio propio: se dice junto al de la prenda.
-    expect(resumenVariantes([fila("CRU", "s", { precio: "79.90" })], { sede: "TRU", precio: 69.9 })).toBe("1 variante activa · S/\u00a079.90 · S/\u00a069.90 en TRU");
+    expect(resumenVariantes([fila("CRU", "s", { precio: "79.90" })], { sede: "TRU", precios: [69.9] })).toBe("1 variante activa · S/\u00a079.90 · S/\u00a069.90 en TRU");
+    // Con un color a otro precio en la tienda, el rango (ADR-0370, act. 2026-12-24): callarlo dejaba leer que la tienda vende al de la prenda.
+    expect(resumenVariantes([fila("CRU", "s", { precio: "79.90" })], { sede: "TRU", precios: [69.9, 89.9] })).toBe("1 variante activa · S/\u00a079.90 · S/\u00a069.90–89.90 en TRU");
   });
 });
 

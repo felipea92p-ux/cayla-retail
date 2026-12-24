@@ -289,6 +289,14 @@ describe("cambianEnCajaAlGuardar: qué etiquetas de papel quedan viejas al guard
       expect(avisoReimprimir(c)?.boton).toBe("Imprimir sus etiquetas");
     });
 
+    // ADR-0370, act. 2026-12-24: una terminal le pone precio a un solo color. Su papel queda viejo; el de los otros colores, no.
+    it("un color con su precio en Trujillo: cambia solo ese color, solo allá", () => {
+      const conColor = { ...antesConPropio, excepciones: new Map([["tru", new Map([["a", 59.9]])]]) };
+      expect(guardar(antesConPropio, conColor, "tru")).toMatchObject({ salen: ["a"], total: 1, dondeCambia: [TRU], aqui: TRU });
+      expect(guardar(conColor, antesConPropio, "tru")).toMatchObject({ salen: ["a"], total: 1, dondeCambia: [TRU] });
+      expect(guardar(conColor, conColor, "tru").total).toBe(0);
+    });
+
     it("una campaña de todas las sedes con precio propio en Trujillo: cambia en las tres (cada una desde su precio)", () => {
       const c = guardar(antesConPropio, lado([v("a", 79.9, ["e-aniv"]), v("b"), v("c")], [["tru", 69.9]]), "tru");
       expect(c).toMatchObject({ quedan: ["a"], total: 1, dondeCambia: null });

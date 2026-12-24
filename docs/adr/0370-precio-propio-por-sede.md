@@ -238,9 +238,34 @@ a la regla ≈ 3 500 veces: ≈ +5 ms. `pnpm pruebas:tienda-rapida` no se pudo u
 **Descartado:** reescribir `fn_precio_en_sede` entera (otra migración ya la parchó; el reemplazo anclado se detiene si la viva cambia); que quitar el precio de la prenda borre también las excepciones (una excepción es un
 precio absoluto que se ve y se quita aparte); dejar que una excepción cobre un obsequio.
 
-**Migraciones (SIN PEGAR EN PRODUCCIÓN; solo local).** `20261028230000_precio_de_tienda_por_combinacion_capa.sql` (tabla, disparadores y la regla), `20261028232000_precio_de_tienda_por_combinacion_escribir_y_leer.sql`
+**Migraciones (en producción: el volcado de `docs/datos/generado/` ya las trae).** `20261028230000_precio_de_tienda_por_combinacion_capa.sql` (tabla, disparadores y la regla), `20261028232000_precio_de_tienda_por_combinacion_escribir_y_leer.sql`
 (escribir, limpieza sola, lectores) y `20261028234000_recepcion_costo_y_precio_por_combinacion.sql` (la recepción). Cada una es UNA parte, re-ejecutable, sin políticas ni `drop trigger`; se pegan en ese orden, después de
 `20261026164000` (costo por prenda), `20261026180000` y `20261028182000`. Verificación: el bloque final de cada una falla si algo no quedó, y el md5 de `fn_precio_en_sede` local es `4c387dff06a6de9fa802f87c03eed16c`.
 **Escribir una migración que una prueba vieja recarga:** un reemplazo anclado no puede tocar el texto que otro reemplazo anclado ya espera intacto (las suites de recepción recargan las migraciones históricas sobre la base ya
 migrada); por eso la historia de la prenda se ancla en el renglón de ANTES y el regalo de «Otro» descarta los costos en la rama del regalo, no dentro del texto de ADR-0519.
 
+
+## Actualización 2026-12-24 — la terminal elige si el precio cambia toda la prenda, un color o una talla
+
+**El problema.** Felipe, en una terminal de Trujillo, quiso cambiar el precio de un solo color y no pudo: desde el 2026-10-27, escribir en cualquier casilla de Editar producto ▸
+Precios cambiaba toda la prenda. La base ya sabía guardar un precio por color y talla (la capa del 2026-10-28), pero solo «Recibir» la usaba. Un líder no tenía el problema: escribe
+casilla por casilla o con «Cambiar en bloque», y cambia el precio de la prenda en todas las tiendas.
+
+**La decisión (Felipe 2026-12-24).** Sobre la tabla, un selector: «Cambiar el precio de» **Todo**, **Un color** o **Una talla**. Dice a qué alcanza lo que se escribe; se ofrece solo lo que distingue algo
+(con un solo color no sale «Un color») y arranca en «Todo», como siempre. Vale solo en su tienda. La primera decisión de este ADR descartó el precio por talla y color porque son
+12 casillas y es fácil olvidar una: aquí se escribe una vez y cambian todas las del color o la talla.
+
+**Lo que se cuida: lo que se ve es lo que se cobra.** El precio de la prenda en la tienda y los de color y talla viven en dos tablas, y el segundo gana. Poner un precio NUEVO de la prenda
+borra los de color y talla, pero volver al de siempre no los toca: escribir S/ 49.90 en «Todo», con Negro a S/ 59.90, se veía bien en las ocho casillas y la caja seguía
+cobrando 59.90. `planPrecioAqui` (`lib/precio-aqui-reglas.ts`) compara variante por variante lo que se veía con lo que quedaría y quita lo que sobra. Lo prueba una propiedad: 1 125
+combinaciones de precio propio, excepciones y lo escrito, aplicadas a una base en miniatura.
+
+**Cómo se guarda.** Unas pocas llamadas seguidas, todas funciones que ya existían (sin migración): `poner_precio_sede` o `quitar_precio_sede`, después `poner_precio_sede_variantes`
+(todo o nada) y `quitar_precio_sede_variante`. Quitar va aparte porque volver al precio de la prenda nunca se frena por el costo. Si una falla, lo que entró queda guardado, se vuelve a
+leer y el siguiente «Revisar y guardar» manda solo lo que falta; un corte de red también relee, y una relectura que falla deja lo que ya se sabía. El piso del costo es el de cada variante, no el de la que más cuesta.
+
+**De paso.** El aviso de reimprimir etiquetas mira los precios por color y talla (antes solo el de la prenda), las etiquetas de lo que entró salen con el suyo recién guardado, y la
+cabecera da el rango: «S/ 49.90–59.90 en TRU».
+
+**Descartado.** Una función nueva que guarde todo en una sola llamada (otra migración de dinero para un caso que se retoma solo); una cuarta opción «Una casilla» (Felipe pidió tres; se
+agrega sin tocar la base si hace falta); y ofrecer el selector al líder, que ya cambia un color o una talla con «Cambiar en bloque».

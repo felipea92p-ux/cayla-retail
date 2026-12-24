@@ -101,14 +101,28 @@ import type { Tienda } from "@/components/ficha-producto/PrecioSedeModal";
 import { usePreciosDeTienda } from "@/components/ficha-producto/usePreciosDeTienda";
 import {
   MOTIVO_DESDE_LA_TABLA,
-  cambioPrecioAqui,
   excepcionesDeLaTienda,
   nombreCorto,
-  problemaPrecioAqui,
   soles,
   tiendasAlCambiarPrecio,
-  type CambioPrecioAqui,
 } from "@/lib/precio-sede-reglas";
+import {
+  NADA_ESCRITO,
+  alcancesDePrecio,
+  escribirPrecioAqui,
+  excepcionesPorTienda,
+  fraseDeLineas,
+  lineasPrecioAqui,
+  pasosPrecioAqui,
+  planPrecioAqui,
+  precioHoyAqui,
+  problemaDelPlan,
+  valorAqui,
+  type AlcancePrecio,
+  type EscritoAqui,
+  type PasoPrecioAqui,
+  type TallaAqui,
+} from "@/lib/precio-aqui-reglas";
 import { PrecioAquiTerminal } from "@/components/ficha-producto/PrecioAquiTerminal";
 import { QueTieneEnLaFicha } from "@/components/ficha-producto/QueTieneEnLaFicha";
 import { useListasDeRasgos, useReglasDePrecio } from "@/components/ReglasDePrecio";
@@ -684,29 +698,27 @@ export function ProductoForm({
   const preciosTienda = usePreciosDeTienda(preciosSede ? producto?.id : null);
   // El precio propio de la tienda de quien edita, para la cabecera de «Variantes y precios» («S/ 69.90 en TRU»).
   const propioAqui = preciosSede ? preciosTienda.precios?.find((p) => p.ubicacionId === preciosSede.ubicacionId) : undefined;
-  // Las tallas con otro precio en esta tienda (excepciones por combinación, 2026-10-28): ganan al precio de la prenda ahí. Con alguna, «S/ 69.90 en TRU» o
-  // «lo que cobra la caja» dejarían de ser ciertos para toda la prenda: no se dicen (el bloque «Precio por tienda» dice talla por talla).
+  // Las tallas con otro precio en esta tienda (excepciones por combinación, 2026-10-28): ganan al precio de la prenda ahí. Con alguna, «lo que cobra la
+  // caja» dejaría de ser cierto para toda la prenda: no se dice (el bloque «Precio por tienda» dice talla por talla) y la cabecera da el rango.
   const excepcionesAqui = preciosSede ? excepcionesDeLaTienda(preciosTienda.excepciones ?? [], preciosSede.ubicacionId) : [];
-  const precioPropioAqui = propioAqui && excepcionesAqui.length === 0 ? { sede: nombreCorto(propioAqui.sede), precio: propioAqui.precio } : null;
   // El precio de esta tienda después del último guardado (o null: el de la prenda), para la vista previa de las etiquetas.
   const precioAquiTras = useRef<number | null>(null);
   // Los precios propios que siguen después del último guardado (los igualados se van), para ver en qué tiendas cambió el precio en caja.
   const propiosTras = useRef<ReadonlyMap<string, number>>(new Map());
+  // Y los de un color o una talla, tienda por tienda: la etiqueta de papel de esas variantes dice el suyo, no el de la prenda.
+  const excepcionesTras = useRef<ReadonlyMap<string, ReadonlyMap<string, number>>>(new Map());
   const [igualarTiendas, setIgualarTiendas] = useState<ReadonlySet<string>>(new Set());
   // Una terminal escribe el precio de SU tienda en la tabla de «Precios», como un costo (Felipe 2026-10-27), y se guarda con «Revisar y
-  // guardar» (`poner_precio_sede`, o `quitar_precio_sede` si vuelve al de la prenda). `null` = no se tocó. Sin motivo que escribir: quién
-  // lo cambió lo dice la firma del responsable (Felipe 2026-10-27).
+  // guardar». El selector dice a qué alcanza: toda la prenda, un color o una talla (Felipe 2026-12-24). Sin motivo que escribir: quién lo
+  // cambió lo dice la firma del responsable (Felipe 2026-10-27). El plan (qué cambia y qué se manda) se arma más abajo: `planAqui`.
   const tiendaTerminal = preciosSede?.soloAqui ? (preciosSede.tiendas[0] ?? null) : null;
-  const [precioAquiEscrito, setPrecioAquiEscrito] = useState<string | null>(null);
+  const [precioAquiEscrito, setPrecioAquiEscrito] = useState<EscritoAqui>(NADA_ESCRITO);
+  const [alcancePedido, setAlcancePedido] = useState<AlcancePrecio>("toda");
   const propioTerminal = tiendaTerminal ? preciosTienda.precios?.find((p) => p.ubicacionId === tiendaTerminal.id) : undefined;
   // Las tallas de la tienda de la terminal con otro precio: cada fila de la tabla muestra el suyo (no el de la prenda en la tienda).
   const tallasTerminal = new Map((tiendaTerminal ? excepcionesDeLaTienda(preciosTienda.excepciones ?? [], tiendaTerminal.id) : []).map((e) => [e.varianteId, e.precio] as const));
   // Mientras se leen los precios de la tienda no se sabe a cuánto vende: la celda espera (sin caja) y nada cuenta como cambio.
-  const precioAquiListo = !!tiendaTerminal && preciosTienda.precios !== null;
-  const cambioAqui: CambioPrecioAqui =
-    precioAquiListo && preciosSede
-      ? cambioPrecioAqui({ escrito: precioAquiEscrito, propio: propioTerminal?.precio ?? null, general: preciosSede.general })
-      : { que: "nada" };
+  const precioAquiListo = !!tiendaTerminal && preciosTienda.precios !== null && preciosTienda.excepciones !== null;
   // Ya se guardó bien y la pantalla se está yendo: la barra baja y nada más pregunta.
   const [guardado, setGuardado] = useState(false);
 
@@ -772,6 +784,42 @@ export function ProductoForm({
   // El piso del precio de una tienda (`costoMaximoGuardado`) mira las tallas que ese precio alcanza: la de obsequio (0 en una categoría
   // que admite el 0) no; la de ropa en 0, sí (20261015121000). Con la categoría GUARDADA, la que mira la base (`poner_precio_sede`).
   const admiteCeroGuardada = !!categorias.find((c) => c.id === enLaBase.datos.categoriaId)?.admitePrecioCero;
+  // El precio de la tienda, variante por variante (las guardadas y activas: una nueva todavía no existe para la base).
+  const tallasAqui: TallaAqui[] = filas.flatMap((f) =>
+    f.activo && f.id && f.guardada
+      ? [
+          {
+            id: f.id,
+            colorCodigo: f.colorCodigo,
+            tallaId: f.tallaId,
+            precio: numeroDeMonto(f.guardada.precio),
+            costo: veCosto && Number(f.guardada.costo) > 0 ? Number(f.guardada.costo) : null,
+            obsequio: admiteCeroGuardada && numeroDeMonto(f.guardada.precio) === 0,
+          },
+        ]
+      : [],
+  );
+  // Lo que cobra hoy la tienda de quien edita, para la cabecera («S/ 69.90 en TRU»; con un color a otro precio, «S/ 69.90–79.90 en TRU»).
+  const sedeConPrecioAqui = propioAqui?.sede ?? excepcionesAqui[0]?.sede;
+  const mapaExcepcionesAqui = new Map(excepcionesAqui.map((e) => [e.varianteId, e.precio] as const));
+  const precioPropioAqui = sedeConPrecioAqui
+    ? { sede: nombreCorto(sedeConPrecioAqui), precios: tallasAqui.map((t) => precioHoyAqui(t, propioAqui?.precio ?? null, mapaExcepcionesAqui)).filter((p) => p > 0) }
+    : null;
+  // Lo que la terminal escribió en la tabla: qué cambia, a cuánto queda cada variante y qué se manda a la base.
+  const planAqui = planPrecioAqui({
+    escrito: precioAquiListo ? precioAquiEscrito : NADA_ESCRITO,
+    tallas: tallasAqui,
+    propio: propioTerminal?.precio ?? null,
+    general: preciosSede?.general ?? null,
+    excepciones: tallasTerminal,
+  });
+  const lineasAqui = lineasPrecioAqui(planAqui, tallasAqui, nombres);
+  const problemaAqui = tiendaTerminal
+    ? problemaDelPlan(planAqui, tallasAqui, tiendaTerminal.nombre, preciosSede?.general ?? null, veCosto ? costoMaximoGuardado(filas, admiteCeroGuardada) : null)
+    : null;
+  // Si se quitó el último color o talla que lo hacía útil, el selector vuelve a «Todo».
+  const alcancesAqui = alcancesDePrecio(tallasAqui);
+  const alcanceAqui: AlcancePrecio = alcancesAqui.some((a) => a.clave === alcancePedido) ? alcancePedido : "toda";
 
   function aplicar(e: EstadoFicha) {
     setReferencia(e.referencia);
@@ -818,23 +866,17 @@ export function ProductoForm({
     nombresCambios
   );
   // El stock ya no se toca desde aquí (ADR-0494, actividad 3): lo de las variantes NUEVAS ya cuenta con ellas («agregan»).
-  const totalCambios = resumen.total + (cambioAqui.que === "nada" ? 0 : 1);
+  const totalCambios = resumen.total + (planAqui.hayCambio ? Math.max(1, lineasAqui.length) : 0);
   // El precio de la tienda escrito en la tabla, como un grupo más de la hoja «Revisa y guarda».
   const grupoPrecioAqui =
-    tiendaTerminal && (cambioAqui.que === "poner" || cambioAqui.que === "quitar")
+    tiendaTerminal && lineasAqui.length > 0
       ? {
           titulo: `Precio en ${nombreCorto(tiendaTerminal.nombre)}`,
-          lineas: [
-            {
-              texto: "Todas las tallas",
-              antes: cambioAqui.antes !== null ? soles(cambioAqui.antes) : "Según la talla",
-              despues: soles(cambioAqui.que === "poner" ? cambioAqui.precio : cambioAqui.general),
-            },
-          ],
+          lineas: lineasAqui.map((l) => ({ texto: l.texto, antes: l.antes !== null ? soles(l.antes) : "Según la talla", despues: soles(l.despues) })),
           nota:
-            cambioAqui.que === "poner"
-              ? "Las otras tiendas no cambian."
-              : "Vuelve al precio de la prenda: deja de tener precio propio. Las otras tiendas no cambian.",
+            planAqui.toda.que === "quitar" && lineasAqui.length === 1
+              ? "Vuelve al precio de la prenda: deja de tener precio propio. Las otras tiendas no cambian."
+              : "Las otras tiendas no cambian.",
         }
       : null;
   // Si cambió el precio de alguna talla activa y alguna tienda tiene precio propio: qué pasa en cada tienda (la hoja lo pregunta).
@@ -920,58 +962,76 @@ export function ProductoForm({
       return void enVista(bloqueante.clave ? "precio" : vista, () => avisar.error(bloqueante.texto, enfocar ? { enfocar } : undefined));
     }
     // El precio de la tienda escrito en la tabla (terminal): lo que la base rechazaría, con la celda a corregir.
-    if (tiendaTerminal && cambioAqui.que !== "nada") {
-      const costoAqui = veCosto ? costoMaximoGuardado(filas, admiteCeroGuardada) : null;
-      const problemaAqui = problemaPrecioAqui(cambioAqui, tiendaTerminal.nombre, preciosSede?.general ?? null, costoAqui);
-      const primeraCelda = filas.find((f) => f.activo && f.guardada);
-      if (problemaAqui) {
-        abrir("variantes");
-        return void enVista("precio", () =>
-          avisar.error(problemaAqui, primeraCelda ? { enfocar: `producto-variante-${primeraCelda.clave}-precio` } : undefined)
-        );
-      }
+    if (problemaAqui) {
+      const celda = filas.find((f) => (problemaAqui.id ? f.id === problemaAqui.id : f.activo && f.guardada));
+      abrir("variantes");
+      return void enVista("precio", () => avisar.error(problemaAqui.texto, celda ? { enfocar: `producto-variante-${celda.clave}-precio` } : undefined));
     }
     setHojaAbierta(true);
   }
 
+  /** Un paso del precio de la tienda, en la función de la base que le toca. */
+  function mandarPrecioAqui(supabase: ReturnType<typeof createClient>, paso: PasoPrecioAqui, productoId: string, ubicacionId: string) {
+    // Los parámetros, escritos uno por uno: así `pnpm datos:comparar` los revisa contra producción.
+    const vuelve = "Vuelve al precio de la prenda";
+    if (paso.que === "poner-toda")
+      return supabase.rpc("poner_precio_sede", { p_producto_id: productoId, p_ubicacion_id: ubicacionId, p_precio: paso.precio, p_motivo: MOTIVO_DESDE_LA_TABLA });
+    if (paso.que === "quitar-toda") return supabase.rpc("quitar_precio_sede", { p_producto_id: productoId, p_ubicacion_id: ubicacionId, p_motivo: vuelve });
+    // Las dos de color y talla (20261028232000) no están en los tipos generados.
+    if (paso.que === "poner-tallas")
+      return supabase.rpc("poner_precio_sede_variantes" as never, { p_producto_id: productoId, p_ubicacion_id: ubicacionId, p_precios: paso.precios, p_motivo: MOTIVO_DESDE_LA_TABLA } as never);
+    return supabase.rpc("quitar_precio_sede_variante" as never, { p_variante_id: paso.id, p_ubicacion_id: ubicacionId, p_motivo: vuelve } as never);
+  }
+
   /** El precio de la tienda que la terminal escribió en la tabla (Felipe 2026-10-27). Va después del guardado de la prenda, con la misma
-   *  firma. Devuelve la frase para el aviso de éxito; `null` si no había nada; `false` si falló (ya avisó; lo escrito sigue en la tabla
+   *  firma. Son pocos pasos seguidos (la prenda entera, después los de color y talla): si uno falla, lo que ya entró queda guardado, se
+   *  vuelve a leer y «Revisar y guardar» manda solo lo que falta. Devuelve la frase para el aviso de éxito; `null` si no había nada; `false` si falló (ya avisó; lo escrito sigue en la tabla
    *  y «Revisar y guardar» lo vuelve a intentar). `"responsable"`: quien firma ya no está de turno, la hoja sigue abierta. */
   async function guardarPrecioAqui(supabase: ReturnType<typeof createClient>, firma: ReturnType<typeof stock.responsable.firma>, nombrePrenda: string) {
-    if (!producto || !tiendaTerminal || (cambioAqui.que !== "poner" && cambioAqui.que !== "quitar")) return null;
+    const pasos = pasosPrecioAqui(planAqui);
+    if (!producto || !tiendaTerminal || pasos.length === 0) return null;
     const corto = nombreCorto(tiendaTerminal.nombre);
-    const { error } = await firmar(
-      cambioAqui.que === "poner"
-        ? supabase.rpc("poner_precio_sede", {
-            p_producto_id: producto.id,
-            p_ubicacion_id: tiendaTerminal.id,
-            p_precio: cambioAqui.precio,
-            p_motivo: MOTIVO_DESDE_LA_TABLA,
-          })
-        : supabase.rpc("quitar_precio_sede", { p_producto_id: producto.id, p_ubicacion_id: tiendaTerminal.id, p_motivo: "Vuelve al precio de la prenda" }),
-      firma
-    );
+    let error: Awaited<ReturnType<typeof mandarPrecioAqui>>["error"] = null;
+    let guardados = 0;
+    for (const paso of pasos) {
+      ({ error } = await firmar(mandarPrecioAqui(supabase, paso, producto.id, tiendaTerminal.id), firma));
+      if (error) break;
+      guardados++;
+    }
     stock.responsable.despues(error);
+    if (error) {
+      if (guardados > 0) setSeGuardoParte(true);
+      // Un corte no dice si se guardó: se vuelve a leer, y si ya estaba guardado la tabla deja de marcarlo como pendiente.
+      preciosTienda.recargar();
+    }
     if (error && esErrorDeResponsable(error)) {
       avisar.error(traducirError(error, `guardar el precio de ${corto}`), { enfocar: "confirmar-cambios-responsable" });
       return "responsable" as const;
     }
     if (error) {
       avisar.error(traducirError(error, `guardar el precio de ${corto}`), {
-        detalle: resumen.total > 0 ? `${nombrePrenda} ya quedó guardado; el precio de ${corto} sigue como estaba.` : undefined,
+        detalle:
+          guardados > 0
+            ? "Una parte del precio ya quedó guardada: vuelve a guardar y se manda lo que falta."
+            : resumen.total > 0
+              ? `${nombrePrenda} ya quedó guardado; el precio de ${corto} sigue como estaba.`
+              : undefined,
       });
       return false as const;
     }
     // Lo que la caja de esta tienda cobra después (la vista previa de las etiquetas y el aviso de reimprimir lo miran).
-    const nuevo = cambioAqui.que === "poner" ? cambioAqui.precio : null;
-    precioAquiTras.current = nuevo;
-    const tras = new Map(propiosTras.current);
-    if (nuevo !== null) tras.set(tiendaTerminal.id, nuevo);
-    else tras.delete(tiendaTerminal.id);
-    propiosTras.current = tras;
-    setPrecioAquiEscrito(null);
+    if (planAqui.toda.que === "poner" || planAqui.toda.que === "quitar") {
+      const nuevo = planAqui.toda.que === "poner" ? planAqui.toda.precio : null;
+      precioAquiTras.current = nuevo;
+      const tras = new Map(propiosTras.current);
+      if (nuevo !== null) tras.set(tiendaTerminal.id, nuevo);
+      else tras.delete(tiendaTerminal.id);
+      propiosTras.current = tras;
+    }
+    excepcionesTras.current = new Map(excepcionesTras.current).set(tiendaTerminal.id, planAqui.excepciones);
+    setPrecioAquiEscrito(NADA_ESCRITO);
     preciosTienda.recargar();
-    return nuevo !== null ? `${corto} vende a ${soles(nuevo)}` : `${corto} vuelve al precio de la prenda`;
+    return planAqui.toda.que === "quitar" && lineasAqui.length === 1 ? `${corto} vuelve al precio de la prenda` : `${corto} vende ${fraseDeLineas(lineasAqui, planAqui.cambian.length)}`;
   }
 
   /** «Confirmar y guardar», desde la hoja. Devuelve si la hoja debe cerrarse: `false` solo cuando falta o no vale el «Responsable»
@@ -980,20 +1040,26 @@ export function ProductoForm({
     if (!producto) return true;
     precioAquiTras.current = propioAqui?.precio ?? null;
     propiosTras.current = propiosDeTienda();
+    excepcionesTras.current = excepcionesPorTienda(preciosTienda.excepciones);
     // Lo que cobra la caja ANTES de tocar nada; si el guardado queda a medias y se reintenta, sigue el primero.
-    cobraAntesDeGuardar.current ??= { variantes: variantesGuardadas(filas, null), categoriaId: enLaBase.datos.categoriaId || null, propios: propiosDeTienda() };
+    cobraAntesDeGuardar.current ??= {
+      variantes: variantesGuardadas(filas, null),
+      categoriaId: enLaBase.datos.categoriaId || null,
+      propios: propiosDeTienda(),
+      excepciones: excepcionesPorTienda(preciosTienda.excepciones),
+    };
     // Solo se tocó el precio de la tienda (en una terminal): no hay nada de la prenda que mandar (ni versión que subir, ni
     // historial que escribir).
     if (resumen.total === 0) {
       // Se pregunta `listo`, no si hay firma: una terminal con firma de respaldo (ADR-0454, Caja y Almacén de Lima) está lista y no
       // manda firma (la base firma sola a nombre del respaldo). Preguntar por la firma la bloqueaba con «Elige quién hace estos cambios».
-      if (cambioAqui.que !== "nada" && !stock.responsable.listo) {
+      if (planAqui.hayCambio && !stock.responsable.listo) {
         avisar.error(stock.responsable.motivo ?? "Elige quién hace estos cambios.", { enfocar: "confirmar-cambios-responsable" });
         return false;
       }
       setLoading(true);
       const cerrarProceso = avisar.proceso(`Guardando el precio de ${referencia.trim()}…`);
-      const fraseAqui = cambioAqui.que !== "nada" ? await guardarPrecioAqui(createClient(), stock.responsable.firma(), referencia.trim()) : null;
+      const fraseAqui = await guardarPrecioAqui(createClient(), stock.responsable.firma(), referencia.trim());
       if (fraseAqui === false || fraseAqui === "responsable") {
         cerrarProceso();
         setLoading(false);
@@ -1269,10 +1335,10 @@ export function ProductoForm({
     // el mapa leído al abrir). Sin precio propio vigente, el de cada talla.
     const precioAqui = precioAquiTras.current;
     // Una talla con otro precio en esta tienda (excepción por combinación) lleva el suyo, no el de la prenda: la etiqueta de papel dice lo que cobra la caja.
-    const tallasAqui = new Map(excepcionesAqui.map((e) => [e.varianteId, e.precio] as const));
+    const suyosAqui = excepcionesTras.current.get(preciosSede?.ubicacionId ?? "") ?? new Map<string, number>();
     const preciosAquiTras =
-      precioAqui !== null || tallasAqui.size > 0
-        ? Object.fromEntries(filasFinales.filter((f) => f.id && (tallasAqui.has(f.id) || precioAqui !== null)).map((f) => [f.id!, tallasAqui.get(f.id!) ?? precioAqui!]))
+      precioAqui !== null || suyosAqui.size > 0
+        ? Object.fromEntries(filasFinales.filter((f) => f.id && (suyosAqui.has(f.id) || precioAqui !== null)).map((f) => [f.id!, suyosAqui.get(f.id!) ?? precioAqui!]))
         : {};
     // ADR-0472: si el precio que cobra la caja HOY cambió en alguna variante que ya existía (una campaña que entra o sale, otro precio),
     // sus etiquetas de papel dicen el de antes. Se ofrecen esas (y lo que entró, que también necesita la suya), en vez de la hoja de
@@ -1283,7 +1349,7 @@ export function ProductoForm({
     const cambian = antes
       ? cambianEnCajaAlGuardar(
           antes,
-          { variantes: variantesEnPantalla(filasFinales, null), categoriaId: categoriaId || null, propios: propiosTras.current },
+          { variantes: variantesEnPantalla(filasFinales, null), categoriaId: categoriaId || null, propios: propiosTras.current, excepciones: excepcionesTras.current },
           campanas?.vocabulario ?? [],
           campanas?.hoy ?? hoyLima(),
           { tiendas: preciosSede?.todas ?? [], aqui: preciosSede?.ubicacionId ?? null }
@@ -1348,7 +1414,7 @@ export function ProductoForm({
     const antes = capturar();
     const antesAqui = precioAquiEscrito;
     aplicar(inicial);
-    setPrecioAquiEscrito(null);
+    setPrecioAquiEscrito(NADA_ESCRITO);
     const deshacerStock = stock.descartar();
     setVersionCambiada(false);
     // Lo que la sección de variantes guarda por su cuenta también vuelve a cero (un «Precio puesto en 6 variantes» que ya
@@ -1962,16 +2028,42 @@ export function ProductoForm({
                 tiendaTerminal && precioAquiListo
                   ? {
                       sede: nombreCorto(tiendaTerminal.nombre),
-                      valor: (f) => precioAquiEscrito ?? (f.id && tallasTerminal.has(f.id) ? tallasTerminal.get(f.id)!.toFixed(2) : propioTerminal ? propioTerminal.precio.toFixed(2) : f.precio),
-                      cambiado: cambioAqui.que !== "nada",
-                      antes: propioTerminal?.precio ?? preciosSede?.general ?? null,
-                      onCambio: setPrecioAquiEscrito,
+                      alcance: alcanceAqui,
+                      alcances: alcancesAqui,
+                      onAlcance: setAlcancePedido,
+                      valor: (f) => {
+                        const t = tallasAqui.find((x) => x.id === f.id);
+                        return t ? valorAqui(precioAquiEscrito, t, precioHoyAqui(t, propioTerminal?.precio ?? null, tallasTerminal)) : f.precio;
+                      },
+                      antes: (f) => {
+                        const t = tallasAqui.find((x) => x.id === f.id);
+                        if (!t) return null;
+                        const malEscrita = planAqui.toda.que === "invalido" || planAqui.invalidas.includes(t.id);
+                        return malEscrita ? precioHoyAqui(t, propioTerminal?.precio ?? null, tallasTerminal) : (planAqui.cambian.find((c) => c.id === t.id)?.antes ?? null);
+                      },
+                      seEscribe: (f) => alcanceAqui === "toda" || !tallasAqui.find((x) => x.id === f.id)?.obsequio,
+                      onCambio: (f, escrito) => f.id && setPrecioAquiEscrito((antes) => escribirPrecioAqui(antes, alcanceAqui, tallasAqui, f.id!, escrito)),
                     }
                   : null
               }
               rasgos={rasgos}
               deshabilitado={loading}
             />
+
+            {/* Pegado a la tabla: es lo que pasa con lo que se escribe ahí (prueba ciega del 2026-12-24: bajo «¿Qué tiene?» no se veía). */}
+            {vista === "precio" && tiendaTerminal && precioAquiListo && (
+              <PrecioAquiTerminal
+                sede={tiendaTerminal.nombre}
+                propio={propioTerminal}
+                avisarOtros={alcanceAqui === "toda" ? tallasTerminal.size : 0}
+                vuelveA={planAqui.toda.que === "quitar" && lineasAqui.length === 1 ? planAqui.toda.general : null}
+                cambio={fraseDeLineas(lineasAqui, planAqui.cambian.length)}
+                general={preciosSede?.general ?? null}
+                costoMaximo={veCosto ? costoMaximoGuardado(filas, admiteCeroGuardada) : null}
+                // A medio escribir (una casilla vacía) no se regaña aquí: lo dice «Revisar y guardar», con el cursor en la casilla.
+                error={planAqui.toda.que === "invalido" || planAqui.invalidas.length > 0 ? null : (problemaAqui?.texto ?? null)}
+              />
+            )}
 
             {producto && rasgosGuardados !== null && veCosto && (
               <div className="mt-5">
@@ -1987,22 +2079,6 @@ export function ProductoForm({
                   tejido={tejidoId ? (Object.values(ejes.tejidos).flat().find((t) => t.id === tejidoId)?.texto ?? (tejidoId === producto.tejidoId ? producto.tejido : null)) : null}
                 />
               </div>
-            )}
-
-            {vista === "precio" && tiendaTerminal && precioAquiListo && (
-              <PrecioAquiTerminal
-                sede={tiendaTerminal.nombre}
-                propio={propioTerminal}
-                tallasConOtroPrecio={tallasTerminal.size}
-                cambio={cambioAqui}
-                general={preciosSede?.general ?? null}
-                costoMaximo={veCosto ? costoMaximoGuardado(filas, admiteCeroGuardada) : null}
-                error={
-                  cambioAqui.que === "poner"
-                    ? problemaPrecioAqui(cambioAqui, tiendaTerminal.nombre, preciosSede?.general ?? null, veCosto ? costoMaximoGuardado(filas, admiteCeroGuardada) : null)
-                    : null
-                }
-              />
             )}
 
             {/* En una terminal no: el precio de su tienda se escribe en la tabla (arriba). */}
