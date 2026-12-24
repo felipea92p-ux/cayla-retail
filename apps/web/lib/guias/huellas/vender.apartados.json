@@ -2,7 +2,7 @@
   "guia": "vender.apartados",
   "ruta": "/vender/apartados",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 181,
+  "total": 184,
   "controles": {
     "components/BilleteRapido.tsx": [
       "button «{`Sumar S/${valor}»"
@@ -14,6 +14,9 @@
       "button «{linterna.encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»",
       "button «Buscar por nombre»",
       "button «{l.cantidad > 1 ? `Quitar una ${l.referencia}»",
+      "button «Buscar por nombre» #2",
+      "button «Listo»",
+      "button «Cobrar»",
       "button «Ver ticket»"
     ],
     "components/ExistenciasEnCamara.tsx": [

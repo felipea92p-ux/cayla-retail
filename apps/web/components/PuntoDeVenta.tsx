@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Globito } from "@/components/ui/Globito";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -57,6 +57,11 @@ import { hojaBajoDemanda, usePrecargarEnReposo } from "@/components/HojaBajoDema
 import { CerrarCajaBajoDemanda } from "@/components/caja/CerrarCajaBajoDemanda";
 import { Modal } from "@/components/ui/Modal";
 import { AbrirCajaFormV2 } from "@/components/AbrirCajaFormV2";
+import { ComboResponsable } from "@/components/ComboResponsable";
+import { HojaDelTicketEnCelular } from "@/components/punto-de-venta/HojaDelTicketEnCelular";
+import { MostradorCelular } from "@/components/punto-de-venta/MostradorCelular";
+import { boletasEsperandoALaCaja, suscribirALaCola } from "@/components/impresion/colaDeLaCaja";
+import { useEnCelular } from "@/components/ui/useEnCelular";
 import { PuntoDeVentaCatalogo } from "@/components/PuntoDeVentaCatalogo";
 import { OpcionesDePrendaModal } from "@/components/punto-de-venta/OpcionesDePrendaModal";
 import { PuntoDeVentaTicket } from "@/components/PuntoDeVentaTicket";
@@ -119,6 +124,7 @@ import { avisoFaltanDeRepeticion, type RepeticionDeVenta } from "@/lib/repetir-v
 import { accionDelEnter, buscarVendiblePrimero, prendasDeLaBusqueda } from "@/lib/vender-buscador-reglas";
 import { usePistola } from "@/components/ui/usePistola";
 import type { AccesoVenta } from "@/lib/vender-accesos";
+import { nombresCortos } from "@/lib/nombre-integrante";
 import { hrefApartarDesdeTicket, descuentosDelTicket, dejarDescuentosParaApartar } from "@/lib/apartar-desde-ticket";
 import type { ClientaDelTicket as Clienta } from "@/lib/clienta-ticket-reglas";
 import { documentoParaComprobante, type TipoDocumentoClienta } from "@/lib/documento-clienta-reglas";
@@ -134,7 +140,7 @@ import {
 } from "@/lib/celular-ficha-reglas";
 import { problemaDocumentoComprobante } from "@/lib/documento-comprobante-reglas";
 import { clientaDeTicketGuardado, dniDelComprobante, nombreDeFichaParaComprobante, seSueltaLaFicha } from "@/lib/clienta-ticket-reglas";
-import { BotonApartados, BotonSepararDanada, MasDeLaTienda } from "@/components/punto-de-venta/AccesosVenta";
+import { BotonApartados, BotonSepararDanada, MasDelMostrador, MasDeLaTienda } from "@/components/punto-de-venta/AccesosVenta";
 import { ResumenDeHoy } from "@/components/punto-de-venta/ResumenDeHoy";
 import { ClientaDelTicket } from "@/components/punto-de-venta/ClientaDelTicket";
 import { useClubDeLaClienta } from "@/components/punto-de-venta/useClubDeLaClienta";
@@ -475,6 +481,9 @@ export type ProformaEnCobro = {
   confirmacion: { titulo: string; detalle: string; casilla: string } | null;
 };
 
+/** Nada que escuchar: solo separa el primer pintado (el del servidor) del navegador despierto. */
+const sinSuscripcion = () => () => {};
+
 export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, cajaId, fondoUltimoCierre = null, cierreAnterior = null, variantes, duenosPorVariante = null, listasPrendaLibre, campanasNoCargaron = false, ofertasGrupo = SIN_OFERTAS_DE_GRUPO, filasMonto = SIN_MONTOS, ventasHoy, metaVentaDiaria, accesos, puedeApartar, puedeBuscarClienta, verMesaRegularizar = false, club = CLUB_APAGADO, proforma = null, avisoProforma = null, repeticion = null, qrDisponible = false, maquinasCobro = SIN_MAQUINAS, numerosAliadas = SIN_NUMEROS, tiposComprobante, redondeoEfectivoDisponible = false, ticketsCompartidos = false, pedirAOtraSede = null, pedidosConCliente = [], ahoraIso = "" }: Props) {
   const bloqueado = cajaId === null;
   const router = useRouter();
@@ -482,6 +491,10 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   const [duenoDeLinea, setDuenoDeLinea] = useState<Record<string, string>>({});
   const buscador = useRef<HTMLInputElement>(null);
   const frenoCantidades = useRef<() => boolean>(null);
+  // La hoja del ticket en el celular no arma la venta: con el freno y la lista del mostrador, al cerrarse se los dejaba en `null`.
+  const frenoDeLaHoja = useRef<() => boolean>(null);
+  const listaDeLaHoja = useRef<HTMLDivElement>(null);
+  const campoDelCatalogo = useRef<HTMLInputElement>(null);
   // El botón grande de la persiana «Caja cerrada» (ADR-0301): el modal «Abrir caja» le devuelve el foco si se cierra sin abrir.
   const botonAbrirCaja = useRef<HTMLButtonElement>(null);
   // A dónde vuelve el foco al cerrarse «Abrir caja». Se decide AL CERRARSE, no al dibujar el modal: cuando la caja abre, el
@@ -540,6 +553,13 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   // chica). Antes, para ver el total o cobrar había que bajar todas las tarjetas. En escritorio sigue en su columna.
   const apilado = useConsultaMedia("(max-width: 1023.98px)");
   const [hojaTicket, setHojaTicket] = useState(false);
+  // El mostrador del celular (ADR-0773): bajo 640 px el ticket es la pantalla y el catálogo vive en una hoja. El servidor no sabe el ancho:
+  // manda las dos caras y el CSS muestra la que toca; al despertar la pantalla queda una sola.
+  const enCelular = useEnCelular();
+  const despierta = useSyncExternalStore(sinSuscripcion, () => true, () => false);
+  const [hojaCelular, setHojaCelular] = useState<"buscar" | "catalogo" | "atiende" | "mandar" | null>(null);
+  const [hojaClienteCelular, setHojaClienteCelular] = useState(false);
+  const boletasEnCola = useSyncExternalStore(suscribirALaCola, boletasEsperandoALaCaja, () => 0);
   // La clienta del ticket (spike 2026-09-26): elegida, llena el documento y el nombre del comprobante.
   const [clienta, setClienta] = useState<Clienta | null>(null);
   // El WhatsApp al que se le manda la boleta de ESTA venta (solo dígitos). Se llena solo con el celular de su ficha y se puede
@@ -866,8 +886,9 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   // Los dos efectos de foco de abajo se apagan con un modal abierto: el modal es dueño
   // del foco mientras vive, y al cerrarse lo devuelve él mismo (`alCerrarEnfocar`). La hoja de la clienta también: con
   // su combo «Tipo de documento» enfocado, una tecla suelta se iba al escáner de atrás, y F1–F5 pasaban el ticket a cobrar.
-  const hayModal =
+  const hayOtroModal =
     manualAbierto || bolsasAbiertas || camaraAbierta || modalAbrirVisible || modalCerrarVisible || ok !== null || hojaTicket || hojaDelPiso || descartarDelPiso !== null || porDescartar !== null || cierreConTickets || hojaClientaAbierta || hojaPuntos || hojaCodigo || bajadaPorConfirmar !== null || envio.incierto;
+  const hayModal = hayOtroModal || hojaCelular !== null;
 
   // El escáner es la ruta principal de la caja, así que el foco vuelve a él solo.
   // `autoFocus` del campo solo actúa al montar — y si la pantalla cargó con la caja
@@ -894,8 +915,10 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   // Cada lectura cierra el campo, la haya encontrado o no: una que fallaba se quedaba escrita y la pistola escribía la
   // siguiente ENCIMA. Entra al ticket solo si hay en el piso: `agregar` lo decide (`motivoNoCobrable`) y, si no, avisa por qué.
   usePistola(buscador, {
-    activa: !bloqueado && !hayModal,
-    fuera: "atraer",
+    // Las hojas «Buscar» y «Catálogo» del celular tienen el mismo campo: ahí la pistola también lee.
+    activa: !bloqueado && !hayOtroModal && hojaCelular !== "atiende" && hojaCelular !== "mandar",
+    // En el mostrador del celular no hay campo a la vista: la lectura se toma directo (una pistola bluetooth sigue sirviendo).
+    fuera: enCelular && hojaCelular !== "buscar" ? "leer" : "atraer",
     alLeer: ({ codigo }) => {
       setQ("");
       const v = resolverCodigoV2(codigo, variantesVisibles);
@@ -1548,6 +1571,19 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     setCarrito((actual) => actual.filter((it) => it.claveLinea !== claveLinea));
     setAviso(null);
   }
+  /** El «−» en 1 del mostrador del celular quita la prenda (ADR-0773): un dedo se equivoca, así que se puede deshacer. */
+  function quitarConDeshacer(claveLinea: string) {
+    const lugar = carrito.findIndex((it) => it.claveLinea === claveLinea);
+    const linea = carrito[lugar];
+    if (!linea) return;
+    quitar(claveLinea);
+    avisar.exito(`${linea.referencia} salió de la venta`, {
+      accion: {
+        texto: "Deshacer",
+        onClick: () => setCarrito((actual) => (actual.some((it) => it.claveLinea === claveLinea) ? actual : [...actual.slice(0, lugar), linea, ...actual.slice(lugar)])),
+      },
+    });
+  }
 
   // El precio lo fija el catálogo: en la caja solo se decide la cantidad (y aparte, un
   // descuento). El «Monto manual» sigue trayendo su propio precio al crear la línea.
@@ -1574,6 +1610,18 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   function abrirDescuento(claves: string[] | null) {
     setDescuento({ ...DESCUENTO_VACIO, elegidas: claves });
     setMomento("descuento");
+    // En el celular el descuento, el cobro y la espera se abren en la hoja del ticket.
+    if (enCelular) setHojaTicket(true);
+  }
+  function irACobrar() {
+    // Lo escrito en una cantidad no valió: antes de cobrar lo que quedó, se lee por qué (`useCantidadEscrita`).
+    if (frenoCantidades.current?.()) return;
+    setMomento("cobrar");
+    if (enCelular) setHojaTicket(true);
+  }
+  function verLaEspera() {
+    setMomento("espera");
+    if (enCelular) setHojaTicket(true);
   }
   function aplicarDescuentoAlTicket() {
     const claves = descuento.elegidas ?? [];
@@ -1986,7 +2034,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
       })
     : [];
   const motivoDueno = faltaDuenoEn.length > 0 ? `Marca de quién sale ${faltaDuenoEn.length === 1 ? "la prenda que tiene" : "las prendas que tienen"} unidades de más de una empresa.` : null;
-  const motivoBloqueo = motivoDueno ?? cuponNoAlcanza ?? motivoBloqueoCobro({
+  const datosDelCobro = {
     cajaAbierta: !bloqueado,
     prendas,
     momento,
@@ -1998,7 +2046,10 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     redondeoEfectivo: redondeoEfectivoDisponible,
     motivoResponsable: responsable.motivo,
     proformaVencidaSinConfirmar: proformaActiva?.confirmacion != null && !confirmoVencida,
-  });
+  };
+  const motivoBloqueo = motivoDueno ?? cuponNoAlcanza ?? motivoBloqueoCobro(datosDelCobro);
+  // «Cobrar» del mostrador del celular ABRE el cobro, donde se elige quién atiende: ahí no frena todavía. Confirmar lo sigue exigiendo.
+  const motivoParaAbrirCobro = motivoDueno ?? cuponNoAlcanza ?? motivoBloqueoCobro({ ...datosDelCobro, momento: "armar", motivoResponsable: null });
 
   // Al llegar desde «Cobrar»: se dice qué no entró al carrito y por qué no se cargó una proforma. Una sola vez
   // (el ref evita el doble aviso del modo estricto de React en desarrollo).
@@ -2654,8 +2705,127 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     />
   );
 
+  // El cliente del ticket: arriba de la lista. En el celular su hoja la abre el chip «Cliente» del mostrador (`mando`).
+  const veEnTienda = (modulo: AccesoVenta["modulo"]) => accesos.some((a) => a.modulo === modulo);
+  const deTurno = [...responsable.lista.elegibles, ...responsable.lista.enPausa];
+  const atendiendo = deTurno.find((p) => p.personaId === responsable.elegidoId);
+  const quienAtiende = atendiendo ? (nombresCortos(deTurno.map((p) => p.nombre)).get(atendiendo.nombre) ?? atendiendo.nombre) : null;
+  const clienteNodo = (mando?: { abierta: boolean; onAbierta: (abierta: boolean) => void }) => (
+    <ClientaDelTicket
+      clienta={clienta}
+      onElegir={elegirClienta}
+      // Unida sola por el DNI: quitarla no borra el documento que tecleó quien cobra.
+      onQuitar={clienta?.porDocumento ? quitarFichaDelDni : quitarClienta}
+      bloqueado={bloqueado}
+      puedeBuscar={puedeBuscarClienta}
+      responsable={responsable}
+      onHojaAbierta={setHojaClientaAbierta}
+      clubDeLaClienta={clubDeLaClienta}
+      puntosDelClub={cuponClub}
+      totalDelTicket={conVale.totalSinVale}
+      hayArticulos={carrito.length > 0}
+      onUsarPuntos={() => setHojaPuntos(true)}
+      mando={mando}
+    />
+  );
+
+  // Lo que se tiene que ver antes de vender, igual en la computadora y en el celular.
+  const avisosDeArriba = (
+    <>
+      {/* Arriba de la bifurcación "caja abierta / caja cerrada" a propósito (ADR-0036,
+          addendum "por sede"): una venta guardada sin conexión, o rechazada de verdad al
+          subir, se tiene que ver tanto si la caja sigue abierta como si ya cerró. */}
+      <PuntoDeVentaColaOffline cola={cola} onDescartar={descartarRechazada} />
+
+      {/* ADR-0328 act. 17: lo que se pidió a otra tienda para un cliente y llegó (o no va a llegar), hasta que alguien le avisa. */}
+      <PedidosParaClientes pedidos={pedidosConCliente} sede={{ ubicacionId, etiqueta: ubicacionEtiqueta }} responsable={responsable} ahoraIso={ahoraIso} />
+
+      {/* Cobrando una proforma (ADR-0167): de quién es, y la confirmación si venció. */}
+      {proformaActiva && (
+        <div role="status" className="anim-revelar flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-sand bg-ambar/[0.07] px-4 py-2.5 text-sm sm:px-6">
+          <p className="mr-auto">
+            Cobrando la proforma <b className="font-semibold">{proformaActiva.numero}</b>
+            {proformaActiva.cliente && <> de {proformaActiva.cliente}</>}. Puedes quitar o cambiar prendas antes de cobrar.
+          </p>
+          {proformaActiva.confirmacion && (
+            <label className="flex cursor-pointer items-start gap-2 text-ambar-profundo">
+              <Casilla
+                marcada={confirmoVencida}
+                onCambio={() => setConfirmoVencida(!confirmoVencida)}
+                etiqueta={`${proformaActiva.confirmacion.titulo} ${proformaActiva.confirmacion.casilla}`}
+                className="shrink-0"
+              />
+              <span>
+                <b className="font-semibold">{proformaActiva.confirmacion.titulo}</b> {proformaActiva.confirmacion.casilla}
+              </span>
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={soltarProforma}
+            className="label-cayla area-dedo rounded-md px-2 py-1 text-xs text-tinta/65 transition-colors vd-pasa-gota hover:text-tinta"
+          >
+            Soltar
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  // El catálogo: en su columna o, en el celular, dentro de la hoja «Buscar» o «Catálogo» (`enHoja`).
+  const catalogoNodo = (enHoja?: { foco: boolean }) => (
+    <PuntoDeVentaCatalogo
+      ubicacionEtiqueta={ubicacionEtiqueta}
+      bloqueado={bloqueado}
+      // En «Catálogo» (celular) el campo no es el escáner: si lo fuera, cada «Agregar» le devolvería el foco y subiría el teclado.
+      buscadorRef={enHoja && !enHoja.foco ? campoDelCatalogo : buscador}
+      q={q}
+      term={term}
+      buscando={buscando}
+      colorPedido={busqueda?.colorPedido ?? SIN_COLOR_PEDIDO}
+      aviso={aviso}
+      onEscribir={(valor) => {
+        setQ(valor);
+        setAviso(null);
+      }}
+      onLimpiarBusqueda={() => setQ("")}
+      onTeclado={alTeclado}
+      onAgregar={agregar}
+      onPrendaSinRegistrar={() => setManualAbierto(true)}
+      conCamara={esTelefono}
+      modoCamara={esTelefono && !buscarPorTexto && !enHoja}
+      onAbrirCamara={() => {
+        setBuscarPorTexto(false);
+        setCamaraAbierta(true);
+      }}
+      onBuscarPorTexto={() => setBuscarPorTexto(true)}
+      categorias={categorias}
+      categoria={term ? categoriaBuscando : categoria}
+      // Un chip es un desvío de un toque: elegida la categoría, el foco vuelve al escáner.
+      onCategoria={(c) => {
+        if (term) setCategoriaBuscando(c);
+        else setCategoria(c);
+        if (!enHoja) buscador.current?.focus();
+      }}
+      soloConStock={soloConStock}
+      onSoloConStock={(valor) => {
+        setSoloConStock(valor);
+        if (!enHoja) buscador.current?.focus();
+      }}
+      ocultasSinStock={ocultasSinStock}
+      ocultasEnAlmacen={ocultasEnAlmacen}
+      topeTarjeta={topeTarjeta}
+      // Tocar la prenda abre «Todo de la prenda» en el color que se estaba viendo (ADR-0323). Ya no agrega directo
+      // con una sola talla: la tarjeta trae sus propias tallas y «Agregar», y tocar la prenda es mirar todo.
+      onAbrirPrenda={(clave, color) => setTarjetaElegida({ clave, color, desdeBusqueda: buscando })}
+      prendas={prendasGrilla}
+      carrito={carrito}
+      enHoja={enHoja}
+    />
+  );
+
   // El ticket, una sola vez: en su columna (escritorio) o dentro de la hoja del celular. Mismas props en los dos lados.
-  const ticketNodo = (enHoja: boolean) => (
+  const ticketNodo = (enHoja: boolean, momentoVisto: MomentoTicket = momento) => (
       <PuntoDeVentaTicket
         grupos={grupos.porLinea}
         conOfertas={conOfertas}
@@ -2667,7 +2837,8 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
             duenosPorVariante={duenosPorVariante}
             duenoElegido={duenoVigente}
             onDueno={(varianteId, empresaId) => setDuenoDeLinea((d) => ({ ...d, [varianteId]: empresaId }))}
-            listaRef={listaTicket}
+            // En el celular la lista de la venta es la del mostrador: la hoja solo cobra, descuenta o muestra la espera.
+            listaRef={enHoja && enCelular ? listaDeLaHoja : listaTicket}
             onQuitar={quitar}
             onCantidad={cambiarCantidad}
             descuento={descuento}
@@ -2686,7 +2857,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
             onAbrirDelPiso={abrirDelPiso}
             onDescartarDelPiso={setDescartarDelPiso}
             onRetomar={retomar}
-            onIrAEspera={() => setMomento("espera")}
+            onIrAEspera={verLaEspera}
             onDescartarEspera={pedirDescartar}
             total={total}
             prendas={prendas}
@@ -2700,13 +2871,9 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
             cuerpoCobro={enHoja ? hojaDeCobro(true) : undefined}
             loading={loading}
             onCobrar={cobrar}
-            momento={momento}
-            onIrACobrar={() => {
-              // Lo escrito en una cantidad no valió: antes de cobrar lo que quedó, se lee por qué (`useCantidadEscrita`).
-              if (frenoCantidades.current?.()) return;
-              setMomento("cobrar");
-            }}
-            frenoCantidades={frenoCantidades}
+            momento={momentoVisto}
+            onIrACobrar={irACobrar}
+            frenoCantidades={enHoja && enCelular ? frenoDeLaHoja : frenoCantidades}
             onVolverATicket={() => setMomento("armar")}
             motivoBloqueo={motivoBloqueo}
             responsable={responsable}
@@ -2720,21 +2887,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
               {/* Cliente y bolsa en UNA fila (Felipe 2026-10-22): apiladas, las dos franjas le quitaban a la lista de prendas casi
                   70 px. Con un cliente elegido su caja crece y la bolsa queda en un ícono a su derecha. */}
               <div className="flex items-start gap-2 px-5 pt-3 empty:hidden">
-                <ClientaDelTicket
-                  clienta={clienta}
-                  onElegir={elegirClienta}
-                  // Unida sola por el DNI: quitarla no borra el documento que tecleó quien cobra.
-                  onQuitar={clienta?.porDocumento ? quitarFichaDelDni : quitarClienta}
-                  bloqueado={bloqueado}
-                  puedeBuscar={puedeBuscarClienta}
-                  responsable={responsable}
-                  onHojaAbierta={setHojaClientaAbierta}
-                  clubDeLaClienta={clubDeLaClienta}
-                  puntosDelClub={cuponClub}
-                  totalDelTicket={conVale.totalSinVale}
-                  hayArticulos={carrito.length > 0}
-                  onUsarPuntos={() => setHojaPuntos(true)}
-                />
+                {clienteNodo()}
                 <BotonDeBolsas
                   bolsas={bolsas}
                   carrito={carrito}
@@ -2764,13 +2917,14 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
           Con la caja cerrada, todo esto queda tras la persiana de `CajaCerrada` (ADR-0301) y `inert`: ni el mouse ni el
           teclado llegan, y el único camino es su botón «Abrir caja». La cabecera (sede) y el menú quedan nítidos.
           `grid-rows-[minmax(0,1fr)]`: con la fila implícita (`auto`) los dos paneles nunca encogen por debajo de su
-          contenido y el scroll interno de cada uno no se activa. */}
+          contenido y el scroll interno de cada uno no se activa. `max-sm:hidden`: en el celular se ve el mostrador (ADR-0773). */}
+      {!enCelular && (
       <div
         // `max-lg:[&>aside]:hidden`: bajo `lg` el ticket vive en su hoja; en el primer pintado (servidor, sin saber el
         // ancho) `apilado` todavía es false y el ticket se dibujaba un instante debajo del catálogo en el celular.
         // El ticket mide 420 px cuando hay sitio y cede hasta 320 (el 40 % del ancho): fijo en 420, una laptop de 1024 con
         // el lateral abierto dejaba al catálogo en 190 px — el buscador hecho una pastilla y tarjetas de 90 px (2026-10-02).
-        className="grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,40%,420px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 max-lg:[&>aside]:hidden"
+        className="grid max-sm:hidden lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,40%,420px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 max-lg:[&>aside]:hidden"
         inert={bloqueado}
       >
         <div className="relative flex min-w-0 flex-col lg:min-h-0">
@@ -2823,93 +2977,12 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
             </span>
           </div>
 
-          {/* Arriba de la bifurcación "caja abierta / caja cerrada" a propósito (ADR-0036,
-              addendum "por sede"): una venta guardada sin conexión, o rechazada de verdad al
-              subir, se tiene que ver tanto si la caja sigue abierta como si ya cerró. */}
-          <PuntoDeVentaColaOffline cola={cola} onDescartar={descartarRechazada} />
-
-          {/* ADR-0328 act. 17: lo que se pidió a otra tienda para un cliente y llegó (o no va a llegar), hasta que alguien le avisa. */}
-          <PedidosParaClientes pedidos={pedidosConCliente} sede={{ ubicacionId, etiqueta: ubicacionEtiqueta }} responsable={responsable} ahoraIso={ahoraIso} />
-
-          {/* Cobrando una proforma (ADR-0167): de quién es, y la confirmación si venció. */}
-          {proformaActiva && (
-            <div role="status" className="anim-revelar flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-sand bg-ambar/[0.07] px-4 py-2.5 text-sm sm:px-6">
-              <p className="mr-auto">
-                Cobrando la proforma <b className="font-semibold">{proformaActiva.numero}</b>
-                {proformaActiva.cliente && <> de {proformaActiva.cliente}</>}. Puedes quitar o cambiar prendas antes de cobrar.
-              </p>
-              {proformaActiva.confirmacion && (
-                <label className="flex cursor-pointer items-start gap-2 text-ambar-profundo">
-                  <Casilla
-                    marcada={confirmoVencida}
-                    onCambio={() => setConfirmoVencida(!confirmoVencida)}
-                    etiqueta={`${proformaActiva.confirmacion.titulo} ${proformaActiva.confirmacion.casilla}`}
-                    className="shrink-0"
-                  />
-                  <span>
-                    <b className="font-semibold">{proformaActiva.confirmacion.titulo}</b> {proformaActiva.confirmacion.casilla}
-                  </span>
-                </label>
-              )}
-              <button
-                type="button"
-                onClick={soltarProforma}
-                className="label-cayla area-dedo rounded-md px-2 py-1 text-xs text-tinta/65 transition-colors vd-pasa-gota hover:text-tinta"
-              >
-                Soltar
-              </button>
-            </div>
-          )}
+          {avisosDeArriba}
 
           {/* Con la caja cerrada, el catálogo queda tras la persiana y fuera de alcance (`inert` arriba). `disabled` real
               en cada control de adentro igual: es lo que dice «no se puede» si algo llegara sin pasar por la persiana. */}
           <div aria-disabled={bloqueado} className="flex min-h-0 flex-1 flex-col">
-        <PuntoDeVentaCatalogo
-          ubicacionEtiqueta={ubicacionEtiqueta}
-          bloqueado={bloqueado}
-          buscadorRef={buscador}
-          q={q}
-          term={term}
-          buscando={buscando}
-          colorPedido={busqueda?.colorPedido ?? SIN_COLOR_PEDIDO}
-          aviso={aviso}
-          onEscribir={(valor) => {
-            setQ(valor);
-            setAviso(null);
-          }}
-          onLimpiarBusqueda={() => setQ("")}
-          onTeclado={alTeclado}
-          onAgregar={agregar}
-          onPrendaSinRegistrar={() => setManualAbierto(true)}
-          conCamara={esTelefono}
-          modoCamara={esTelefono && !buscarPorTexto}
-          onAbrirCamara={() => {
-            setBuscarPorTexto(false);
-            setCamaraAbierta(true);
-          }}
-          onBuscarPorTexto={() => setBuscarPorTexto(true)}
-          categorias={categorias}
-          categoria={term ? categoriaBuscando : categoria}
-          // Un chip es un desvío de un toque: elegida la categoría, el foco vuelve al escáner.
-          onCategoria={(c) => {
-            if (term) setCategoriaBuscando(c);
-            else setCategoria(c);
-            buscador.current?.focus();
-          }}
-          soloConStock={soloConStock}
-          onSoloConStock={(valor) => {
-            setSoloConStock(valor);
-            buscador.current?.focus();
-          }}
-          ocultasSinStock={ocultasSinStock}
-          ocultasEnAlmacen={ocultasEnAlmacen}
-          topeTarjeta={topeTarjeta}
-          // Tocar la prenda abre «Todo de la prenda» en el color que se estaba viendo (ADR-0323). Ya no agrega directo
-          // con una sola talla: la tarjeta trae sus propias tallas y «Agregar», y tocar la prenda es mirar todo.
-          onAbrirPrenda={(clave, color) => setTarjetaElegida({ clave, color, desdeBusqueda: buscando })}
-          prendas={prendasGrilla}
-          carrito={carrito}
-        />
+            {catalogoNodo()}
           </div>
 
           {/* La hoja de cobro sobre el catálogo (escritorio). El velo deja ver el catálogo atenuado; tocarlo vuelve al
@@ -2952,12 +3025,107 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
 
         {!apilado && ticketNodo(false)}
       </div>
+      )}
+
+      {/* El mostrador del celular (ADR-0773). La `key` lo vuelve a montar al despertar: así la lista y el freno de las cantidades quedan
+          enganchados a esta cara y no a la que se va. */}
+      {(enCelular || !despierta) && (
+        <div className="sm:hidden">
+          <MostradorCelular
+            key={despierta ? "despierto" : "primer-pintado"}
+            bloqueado={bloqueado}
+            carrito={carritoConPiso}
+            grupos={grupos.porLinea}
+            detalles={detallesDelTicket}
+            tambienEn={prendasEnOtrosTickets}
+            duenosPorVariante={duenosPorVariante}
+            duenoElegido={duenoVigente}
+            listaRef={listaTicket}
+            frenoCantidades={frenoCantidades}
+            total={total}
+            prendas={prendas}
+            vale={valeDelTicket}
+            gana={ganaPuntos}
+            nota={nota}
+            onNota={setNota}
+            aviso={aviso}
+            motivo={motivoParaAbrirCobro}
+            hayCliente={clienta !== null}
+            esperando={enEspera.length}
+            delPiso={ticketsDelPiso.length}
+            mandando={mandandoACaja}
+            catalogoAbierto={hojaCelular === "catalogo"}
+            quienAtiende={quienAtiende}
+            hoy={
+              <ResumenDeHoy
+                forma="fila"
+                ventas={ventasDeHoy.ventas}
+                fallo={ventasDeHoy.fallo}
+                meta={metaVentaDiaria}
+                ubicacionEtiqueta={ubicacionEtiqueta}
+                verCaja={veEnTienda("caja")}
+                verHistorial={veEnTienda("historial")}
+              />
+            }
+            avisos={despierta ? avisosDeArriba : null}
+            cliente={despierta ? clienteNodo({ abierta: hojaClienteCelular, onAbierta: setHojaClienteCelular }) : null}
+            mas={
+              <MasDelMostrador
+                accesos={accesos}
+                pendientes={boletasEnCola}
+                impresion={<ImpresionDelEquipo loseta />}
+                pie={
+                  !bloqueado && puedeCerrarCaja
+                    ? (cerrar) => (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            cerrar();
+                            abrirCierreDeCaja();
+                          }}
+                          className="mv-grande mt-2.5"
+                          data-peso="borde"
+                        >
+                          Cerrar caja
+                        </button>
+                      )
+                    : undefined
+                }
+              />
+            }
+            verApartados={veEnTienda("apartados")}
+            verCaja={veEnTienda("caja")}
+            hacer={{
+              quitar: quitarConDeshacer,
+              cantidad: cambiarCantidad,
+              dueno: (varianteId, empresaId) => setDuenoDeLinea((d) => ({ ...d, [varianteId]: empresaId })),
+              descuento: abrirDescuento,
+              escanear: () => setCamaraAbierta(true),
+              buscar: () => setHojaCelular("buscar"),
+              catalogo: () => setHojaCelular("catalogo"),
+              sinRegistrar: () => setManualAbierto(true),
+              cobrar: irACobrar,
+              cliente: () => setHojaClienteCelular(true),
+              cupon: () => setHojaCodigo(true),
+              quitarCupon: cuponClub.quitar,
+              enEspera: pedirDejarEnEspera,
+              verEspera: verLaEspera,
+              verDelPiso: () => setHojaDelPiso(true),
+              bolsa: bolsas.length > 0 ? () => setBolsasAbiertas(true) : undefined,
+              // Mandar un ticket va firmado: si falta quién atiende, se pregunta antes y se manda desde ahí.
+              mandarACaja: ticketsCompartidos ? () => (responsable.listo ? void mandarACaja() : setHojaCelular("mandar")) : undefined,
+              apartar: puedeApartar ? apartarDesdeTicket : undefined,
+              atiende: responsable.estado === "admin" || responsable.estado === "respaldo" ? undefined : () => setHojaCelular("atiende"),
+            }}
+          />
+        </div>
+      )}
 
       {/* Apilado (bajo `lg`): la barra fija de cobro (spike 2026-09-26, variante A). Dice cuánto va y abre el ticket en
           una hoja; ya no hay que bajar todo el catálogo para cobrar. También aparece con el ticket vacío si hay tickets
           en espera: sin ella, en el celular no habría cómo retomarlos. Pegada al fondo — desde 2026-09-25 el celular no
           tiene barra de pestañas abajo (el menú es un cajón lateral). */}
-      {apilado && !bloqueado && !hojaTicket && (carrito.length > 0 || enEspera.length > 0) && (
+      {apilado && !enCelular && !bloqueado && !hojaTicket && (carrito.length > 0 || enEspera.length > 0) && (
         <button
           type="button"
           onClick={() => setHojaTicket(true)}
@@ -2965,7 +3133,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
           aria-haspopup="dialog"
           // La isla oscura de lo que llevas elegido (ADR-0479, actividad 12, `barra-abajo`).
           data-tono="tinta"
-          className="barra-abajo z-20 flex-nowrap gap-3 py-2.5 pl-3 pr-2.5 text-left sm:left-[calc(var(--spacing-lateral)+0.75rem)] lg:hidden"
+          className="barra-abajo z-20 flex-nowrap gap-3 py-2.5 pl-3 pr-2.5 text-left max-sm:hidden sm:left-[calc(var(--spacing-lateral)+0.75rem)] lg:hidden"
         >
           <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-crema/10">
             <ShoppingBag className="h-5 w-5" aria-hidden />
@@ -2986,7 +3154,72 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
         </button>
       )}
 
-      {apilado && hojaTicket && (
+      {enCelular && hojaTicket && (
+        <Modal
+          titulo={momento === "cobrar" ? "Cobro" : momento === "descuento" ? "Descuento" : "En espera"}
+          variante="ticket"
+          tamano="mediana"
+          onClose={() => {
+            setHojaTicket(false);
+            setMomento("armar");
+          }}
+          bloqueado={envio.enviando}
+        >
+          {(cerrar) => (
+            <HojaDelTicketEnCelular momento={momento} cerrar={cerrar}>
+              {(visto) => ticketNodo(true, visto)}
+            </HojaDelTicketEnCelular>
+          )}
+        </Modal>
+      )}
+
+      {/* «Buscar» y «Catálogo» son la misma hoja: cambia si abre con el teclado listo. */}
+      {enCelular && (hojaCelular === "buscar" || hojaCelular === "catalogo") && (
+        <Modal
+          conCerrar
+          titulo={hojaCelular === "buscar" ? "Buscar prenda" : "Catálogo"}
+          variante="hoja"
+          onClose={() => {
+            setHojaCelular(null);
+            setQ("");
+            setAviso(null);
+          }}
+        >
+          {(cerrar) => (
+            <>
+              <div className="mv-hoja mv-hoja-catalogo pv-mesa">{catalogoNodo({ foco: hojaCelular === "buscar" })}</div>
+              <div className="pie-hoja-fijo pt-2">
+                <button type="button" onClick={cerrar} className="mv-grande">
+                  {prendas > 0 ? `Listo, ${prendas} ${prendas === 1 ? "prenda" : "prendas"} en la venta` : "Volver a la venta"}
+                </button>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+
+      {enCelular && (hojaCelular === "atiende" || hojaCelular === "mandar") && (
+        <Modal conCerrar titulo="¿Quién atiende?" variante="hoja" onClose={() => setHojaCelular(null)}>
+          {(cerrar) => (
+            <div className="mv-hoja">
+              <ComboResponsable control={responsable} deshabilitado={mandandoACaja} />
+              <button
+                type="button"
+                disabled={!responsable.listo || mandandoACaja}
+                onClick={() => {
+                  cerrar();
+                  if (hojaCelular === "mandar") void mandarACaja();
+                }}
+                className="mv-grande mt-5"
+              >
+                {hojaCelular === "mandar" ? "Mandar a la caja" : "Listo"}
+              </button>
+            </div>
+          )}
+        </Modal>
+      )}
+
+      {apilado && !enCelular && hojaTicket && (
         // Mientras la venta se envía, la hoja no se cierra (ni con el dedo, ni con el velo, ni con Escape): ADR-0479.
         <Modal titulo="Ticket actual" variante="ticket" tamano="mediana" onClose={() => setHojaTicket(false)} alCerrarEnfocar={buscador} bloqueado={envio.enviando}>
           {ticketNodo(true)}
@@ -3116,11 +3349,16 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
           onQuitar={quitarUnaDesdeCamara}
           onBuscarPorNombre={() => {
             cerrarCamara();
-            setBuscarPorTexto(true);
+            if (enCelular) setHojaCelular("buscar");
+            else setBuscarPorTexto(true);
           }}
           // En escritorio el ticket ya está al lado: basta cerrar. En el celular vive en su hoja, y se abre.
+          // En el mostrador del celular la venta ya está detrás: ese botón pasa directo al cobro (ADR-0773).
+          mostrador={enCelular}
           onVerTicket={() => {
-            if (apilado && carrito.length > 0) setHojaTicket(true);
+            if (carrito.length === 0) return;
+            if (enCelular) irACobrar();
+            else if (apilado) setHojaTicket(true);
           }}
           onClose={cerrarCamara}
         />

@@ -41,3 +41,9 @@ export function accesosVisibles(modulos: readonly ClaveModulo[]): AccesoVenta[] 
 export function accesosDeMas(visibles: readonly AccesoVenta[]): AccesoVenta[] {
   return visibles.filter((a) => a.modulo !== "apartados" && a.modulo !== "existencias");
 }
+
+/** Lo que va en «Más» en el celular (ADR-0773): también «Separé una dañada», y primero. Caja y Apartados están en la barra de abajo. */
+export function accesosDeMasEnCelular(visibles: readonly AccesoVenta[]): AccesoVenta[] {
+  const enMas = visibles.filter((a) => a.modulo !== "apartados" && a.modulo !== "caja");
+  return [...enMas.filter((a) => a.icono === "danada"), ...enMas.filter((a) => a.icono !== "danada")];
+}

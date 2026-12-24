@@ -72,6 +72,9 @@ type Props = {
   prendas: PrendaCatalogo<VarianteBusqueda>[];
   /** Solo para el globito "N" de cada tarjeta. */
   carrito: ItemCarrito[];
+  /** En la hoja «Buscar» o «Catálogo» del celular (ADR-0773): solo el campo, los filtros y la grilla, siempre a la vista. La cámara y
+   *  «Prenda sin registrar» ya están en el panel de abajo. `foco`: abrir con el teclado listo (Buscar) o sin él (Catálogo). */
+  enHoja?: { foco: boolean };
   // Ventas de hoy (vive dentro del <section>, bajo la grilla)
 };
 
@@ -79,7 +82,7 @@ type Props = {
    con `aria-pressed` para la elegida. Antes era un chip propio en versalitas. */
 
 /** Un código QR de línea (brandbook: íconos solo de trazo): tres marcas de esquina y el punteado del centro. */
-function IconoQr({ className }: { className?: string }) {
+export function IconoQr({ className }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className={className}>
       <rect x="3.5" y="3.5" width="6" height="6" rx="1" />
@@ -135,11 +138,12 @@ export function PuntoDeVentaCatalogo({
   topeTarjeta,
   prendas,
   carrito,
+  enHoja,
 }: Props) {
   // Colapsado por defecto SOLO en celular (la vendedora escanea; explorar el catálogo a mano
   // es el plan B). Desde `sm:` (640px) el bloque de abajo ignora este estado — siempre visible,
   // como hoy — así que arrancar en `false` es seguro también en escritorio.
-  const [catalogoAbierto, setCatalogoAbierto] = useState(false);
+  const [catalogoAbierto, setCatalogoAbierto] = useState(enHoja !== undefined);
   // Ventana de la grilla (auditoría 2026-09-29): solo se pintan las primeras `cuantas`, y el
   // centinela del fondo suma otra tanda cuando entra a la vista. Vuelve al tamaño inicial cada
   // vez que cambia lo que arma `grupos` (categoría o «Solo con stock»): sin esto, pasar de una
@@ -217,18 +221,18 @@ export function PuntoDeVentaCatalogo({
               id="venta-buscar"
               ref={buscadorRef}
               // En el teléfono el campo aparece porque se tocó la lupa: ahí sí se quiere el teclado. Con lector, siempre.
-              autoFocus
+              autoFocus={enHoja ? enHoja.foco : true}
               disabled={bloqueado}
               valor={q}
               onCambio={(v) => onEscribir(v)}
               onBorrar={() => onLimpiarBusqueda()}
               onKeyDown={onTeclado}
-              placeholder="Escanea la etiqueta o busca la prenda"
-              etiqueta="Escanea la etiqueta o busca la prenda"
+              placeholder={enHoja ? "Nombre, color o código" : "Escanea la etiqueta o busca la prenda"}
+              etiqueta={enHoja ? "Buscar la prenda por nombre, color o código" : "Escanea la etiqueta o busca la prenda"}
             />
           </div>
           )}
-          {conCamara && (
+          {conCamara && !enHoja && (
             // La otra vía, a un toque: con la cámara a la vista, la lupa (buscar por nombre); con el campo, la cámara.
             <button
               type="button"
@@ -248,6 +252,7 @@ export function PuntoDeVentaCatalogo({
               )}
             </button>
           )}
+          {!enHoja && (
           <button
             type="button"
             onClick={() => onPrendaSinRegistrar()}
@@ -260,6 +265,7 @@ export function PuntoDeVentaCatalogo({
           >
             Prenda sin registrar
           </button>
+          )}
         </div>
         {aviso && (
           <p key={aviso} className="anim-asentar mt-2 text-sm text-ambar-profundo">
@@ -271,6 +277,7 @@ export function PuntoDeVentaCatalogo({
             catálogo a mano arranca oculto y es un toque aparte. Sin subtítulo — el propio
             texto ya dice qué hace, y `aria-expanded`/`aria-controls` cubren al lector de
             pantalla igual que ya hace el campo de escaneo de arriba. */}
+        {!enHoja && (
         <button
           type="button"
           onClick={() => setCatalogoAbierto((v) => !v)}
@@ -284,6 +291,7 @@ export function PuntoDeVentaCatalogo({
             ⌄
           </span>
         </button>
+        )}
 
         {/* Desde `sm:` este bloque ignora `catalogoAbierto` y se ve exactamente como siempre
             (`sm:block` gana sobre `hidden` en cuanto el viewport cruza el breakpoint) — en

@@ -43,6 +43,7 @@ export function BotonAsistente({ rutasDelMenu }: { /** Las entradas del menú de
         onClick={() => setAbierto(true)}
         onPointerEnter={() => void cargarCajon()}
         onFocus={() => void cargarCajon()}
+        data-marco-accion="asistente"
         aria-label="Pregúntale a CAYLA cómo hacer algo"
         aria-haspopup="dialog"
         title="Pregúntale a CAYLA cómo hacer algo  ( ? )"

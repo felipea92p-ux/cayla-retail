@@ -30,7 +30,7 @@ function suscribirAparato(avisar: () => void) {
  * `lib/estacion-de-impresion.ts`): moverlas de lugar no cambia cómo imprime ningún equipo. Lo vigila la prueba «la tuerca no cambia cómo
  * imprime ningún equipo (foto de Trujillo)» en `lib/imprimir-al-cobrar.test.ts`.
  */
-export function ImpresionDelEquipo() {
+export function ImpresionDelEquipo({ loseta = false }: { /** La loseta de «Más» en el celular (ADR-0773), en vez del botón de la fila de arriba. */ loseta?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const enLaCaja = useSyncExternalStore(...leerPref(imprimirEnLaCaja)) === "si";
   const imprimeSolo = useSyncExternalStore(...leerPref(imprimirAlCobrar)) === "si";
@@ -53,14 +53,23 @@ export function ImpresionDelEquipo() {
     <>
       <button
         type="button"
-        data-guia="vender.impresion"
+        data-guia={loseta ? undefined : "vender.impresion"} // en el celular la explica «Todo a un toque», el paso de «Más»
         onClick={() => setAbierto(true)}
-        className={BOTON_ACCESO}
+        className={loseta ? "mv-loseta mv-loseta-alta" : BOTON_ACCESO}
         aria-haspopup="dialog"
         aria-label={`Impresión de este equipo: ${TEXTO_DESTINO[destino]}${enCola ? `, ${textoEnCola(enCola)}` : ""}`}
       >
-        <Settings className="h-4 w-4" aria-hidden />
-        <span className="text-secundario">{TEXTO_DESTINO[destino]}</span>
+        {loseta ? (
+          <>
+            <Printer className="h-5 w-5" aria-hidden /> {/* unificar-fijo: abre los ajustes de impresión de este equipo, no imprime (ADR-0773) */}
+            Impresión
+          </>
+        ) : (
+          <>
+            <Settings className="h-4 w-4" aria-hidden />
+            <span className="text-secundario">{TEXTO_DESTINO[destino]}</span>
+          </>
+        )}
         {enCola > 0 && (
           <Chip tono="ambar">{textoEnCola(enCola)}</Chip>
         )}

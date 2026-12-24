@@ -39,7 +39,7 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       opcional: true,
       ...CAJA_ABIERTA,
       titulo: "Escanea la etiqueta",
-      texto: "En el celular, la cámara toma el lugar del buscador: tócala, apunta al código de la etiqueta y la prenda entra sola al ticket.",
+      texto: "En el celular, toca aquí y apunta al código de la etiqueta: la prenda entra sola a la venta y puedes seguir con la siguiente. Ahí mismo, «Ver stock» solo mira cuántas hay.",
     },
     {
       id: "buscar-por-nombre",
@@ -47,7 +47,7 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       opcional: true,
       ...CAJA_ABIERTA,
       titulo: "O búscala por nombre",
-      texto: "Si la prenda no tiene etiqueta, la lupa cambia la cámara por un buscador: escribe parte del nombre o del código.",
+      texto: "Si la prenda no tiene etiqueta, toca aquí y escribe parte del nombre, del color o del código.",
     },
     {
       id: "buscador",
@@ -90,7 +90,7 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       solo: "celular",
       ...CAJA_ABIERTA,
       titulo: "Ver catálogo",
-      texto: "En el celular el catálogo empieza escondido para que el escáner quede arriba. Tócalo para ver las prendas con foto (te lo abrimos).",
+      texto: "En el celular el catálogo empieza escondido para dejarle el lugar a la venta. Tócalo para ver las prendas con foto (te lo abrimos).",
       demostrar: [{ tipo: "clic", ancla: "vender.ver-catalogo", para: "abrir" }],
     },
     {
@@ -145,8 +145,8 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
     {
       id: "dueno",
       ancla: "vender.dueno",
-      // Vive en el ticket: cierra la hoja de la prenda. En el celular nadie más la cerraba y tapaba «Apartados» hasta el final.
-      preparar: [{ tipo: "escape" }],
+      // Vive en el ticket: cierra la hoja de la prenda y, en el celular, también la del catálogo que quedaba debajo.
+      preparar: [{ tipo: "escape" }, { tipo: "escape" }],
       opcional: true,
       ...CAJA_ABIERTA,
       titulo: "¿De quién sale?",
@@ -155,7 +155,7 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
     {
       id: "ticket",
       ancla: "vender.ticket",
-      solo: "escritorio",
+      opcional: true,
       ...CAJA_ABIERTA,
       preparar: [{ tipo: "escape" }],
       titulo: "El ticket",
@@ -180,7 +180,7 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
     {
       id: "ticket-pie",
       ancla: "vender.ticket-pie",
-      solo: "escritorio",
+      opcional: true,
       ...CAJA_ABIERTA,
       titulo: "Descuento, espera y quién atiende",
       texto: "«Aplicar descuento» abre una hoja al lado, como el cobro: eliges a qué prendas, cuánto (porcentaje o monto en soles) y por qué. «Código de cupón» canjea un cupón del Club. «Dejar en espera» guarda el ticket para atender a otro; «En espera · N» los muestra. Sobre «Cobrar» eliges quién atiende; debajo, las sin registrar.",
@@ -189,7 +189,6 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       id: "codigo-cupon",
       ancla: "vender.codigo-cupon-boton",
       opcional: true,
-      solo: "escritorio",
       ...CAJA_ABIERTA,
       titulo: "Código de cupón",
       texto: "Si el cliente trae un cupón del Club (en el celular o impreso), escribes o escaneas su código y se descuenta del ticket. Lo puede usar cualquiera, una sola vez. En la demo no lo tocamos: cada código que no existe se cuenta.",
@@ -198,7 +197,6 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       id: "gana-puntos",
       ancla: "vender.gana-puntos",
       opcional: true,
-      solo: "escritorio",
       ...CAJA_ABIERTA,
       titulo: "Lo que gana con esta compra",
       texto: "Si el cliente es miembro del club, aquí ves cuántos puntos suma con lo que paga (1 por sol) y, en su mes de cumpleaños, los 100 de regalo. Se suman solos al cobrar.",
@@ -299,8 +297,8 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       opcional: true,
       solo: "celular",
       ...CAJA_ABIERTA,
-      titulo: "El ticket en el celular",
-      texto: "En el celular el ticket vive en esta barra de abajo: dice cuántas prendas llevas y el total. Tócala para ver el ticket y cobrar.",
+      titulo: "El ticket en la tablet",
+      texto: "En la tablet el ticket vive en esta barra de abajo: dice cuántas prendas llevas y el total. Tócala para ver el ticket y cobrar.",
     },
     {
       id: "apartados",
@@ -341,7 +339,7 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       ...CAJA_ABIERTA,
       preparar: [{ tipo: "clic", ancla: "vender.mas" }],
       titulo: "Todo a un toque",
-      texto: "Arriba, cómo va el día; al medio, las otras pantallas de la tienda; y al pie, «Cerrar caja» para quien puede cerrarla al final del día.",
+      texto: "Las otras pantallas de la tienda y, al pie, «Cerrar caja» para quien puede cerrarla al final del día. En la computadora, arriba, cómo va el día. En el celular, aquí están también «Separé una dañada» y la impresión de la boleta.",
     },
     {
       id: "impresion",
@@ -357,7 +355,8 @@ export const GUIA_PUNTO_DE_VENTA: Guia = {
       ancla: "vender.impresion-panel",
       opcional: true,
       ...CAJA_ABIERTA,
-      preparar: [{ tipo: "clic", ancla: "vender.impresion" }],
+      // «si está»: en el celular la impresión vive dentro de «Más» y aquí no hay botón que tocar.
+      preparar: [{ tipo: "clic", ancla: "vender.impresion", siEsta: true }],
       titulo: "Impresión de este equipo",
       texto: "Lo que cambies aquí vale solo para este equipo. Al cobrar, la boleta sale sola y un aviso dice el número y el vuelto.",
     },
