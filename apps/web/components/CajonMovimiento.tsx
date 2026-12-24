@@ -74,29 +74,23 @@ function BloquePasos({ pasos, tipo }: { pasos: PasoCajon[]; tipo: TipoVisual }) 
 }
 
 /** Lo que pasó, en una frase con el número grande, y debajo dónde (en qué parte de la tienda) y quién lo hizo. */
-function Hero({ cifra, frase, donde, quien }: { cifra: string; frase: string; donde?: string | null; quien: string | null }) {
+function Hero({ cifra, frase, donde, quien }: { cifra: string; frase: string; donde?: string | null; quien: string }) {
   return (
     <div className="mt-6 rounded-xl border border-sand px-5 py-4">
       <p className="flex items-center gap-4">
         <span className="font-display text-[44px] leading-none tabular-nums text-tinta">{cifra}</span>
         <span className="text-balance text-sm leading-snug text-tinta">{frase}</span>
       </p>
-      {(donde || quien) && (
-        <dl className="mt-3 grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-sand pt-3 text-detalle">
-          {donde && (
-            <>
-              <dt className="text-taupe">Dónde</dt>
-              <dd className="text-tinta">{donde}</dd>
-            </>
-          )}
-          {quien && (
-            <>
-              <dt className="text-taupe">Quién</dt>
-              <dd className="text-tinta">{quien}</dd>
-            </>
-          )}
-        </dl>
-      )}
+      <dl className="mt-3 grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-sand pt-3 text-detalle">
+        {donde && (
+          <>
+            <dt className="text-taupe">Dónde</dt>
+            <dd className="text-tinta">{donde}</dd>
+          </>
+        )}
+        <dt className="text-taupe">Quién</dt>
+        <dd className="text-tinta">{quien}</dd>
+      </dl>
     </div>
   );
 }

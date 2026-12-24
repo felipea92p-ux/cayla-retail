@@ -105,7 +105,7 @@ todavía está guardado exige bajarlo primero. Ver hueco 5.
 | `sede_destino_id` | uuid | sí | — | En un traslado, la sede que RECIBE. Obligatorio para `tipo='traslado'`, pero por código, no por constraint |
 | `monto` | numeric(12,2) | sí | — | Soles de la línea. Solo lo llena la venta; alimenta el análisis ABC de `inteligencia.ts` |
 | `venta_id` | uuid | sí | — | A qué venta pertenece esta salida. **FK real solo en local** |
-| `usuario_id` | uuid | sí | — | Qué integrante lo registró (FK a `personas`). Lo resuelve la RPC desde `auth.uid()` |
+| `usuario_id` | uuid | sí | — | Qué integrante lo registró (FK a `personas`). Lo resuelve la RPC desde `auth.uid()`. Vacío: lo hizo el sistema solo si tiene su fila en `movimientos_automaticos` (ADR-0776); si no, nadie lo firmó y lo avisa INV-10 |
 | `nota` | text | sí | — | Texto libre de quien registró: "vino roto", "Conteo censo AQP" |
 | `created_at` | timestamptz | no | `now()` | Cuándo. Es el orden del libro y la fecha que se copia a `stock.ultima_*` |
 | `contenedor_id` | uuid | sí | — | En qué ubicación cayó. **Si apunta a un contenedor `tipo='almacen'`, el movimiento se rutea a `stock_almacen` en vez de `stock`** |

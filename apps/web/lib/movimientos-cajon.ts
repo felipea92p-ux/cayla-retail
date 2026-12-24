@@ -17,6 +17,7 @@
 // (`construirDetalleBajadas`, con una sola operación).
 
 import {
+  autorDe,
   etiquetaConDireccion,
   etiquetaDia,
   etiquetaMovimiento,
@@ -108,8 +109,8 @@ export type DetalleCajon = {
   /** En qué parte de la tienda pasó: «Almacén», «Piso de venta». Sin esto, «había 1 · ahora hay 2» (que es el total de piso
    *  y almacén juntos) no dice si se contó, se vendió o llegó en el piso o en el almacén. Null si la fila no trae lugar. */
   donde: string | null;
-  /** Quién lo hizo: «Carla Ruiz y Luis Soto»; null si es carga de sistema. */
-  quien: string | null;
+  /** Quién lo hizo: «Carla Ruiz y Luis Soto», «Automático» o «Sin responsable» (`autorDe`). */
+  quien: string;
   /** «En la tienda había 6 y ahora hay 5» (piso + almacén), derivado del saldo real y del cambio. Null si la base no
    *  trajo el saldo (se omite en vez de inventar un «antes»), si son varias prendas o si no cambia el total (apartar). */
   enTienda: { antes: number; despues: number } | null;
@@ -160,11 +161,11 @@ function unirNombres(nombres: string[]): string {
   return nombres.length <= 1 ? (nombres[0] ?? "") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
 }
 
-/** Quién lo hizo, sin repetir y en orden de aparición. Sin persona (carga de sistema), null: la línea «Por …» se omite
- *  en vez de inventar un rol. */
-function quienes(filas: readonly Movimiento[]): string | null {
-  const nombres = [...new Set(filas.map((m) => (m.esSistema || !m.usuario ? null : m.usuario)).filter((n): n is string => n !== null))];
-  return nombres.length > 0 ? unirNombres(nombres) : null;
+/** Quién lo hizo, sin repetir y en orden de aparición. Si ninguna fila tiene persona, lo que diga `autorDe`: «Automático» si lo hizo el
+ *  sistema solo, «Sin responsable» si nadie lo firmó. */
+function quienes(filas: readonly Movimiento[]): string {
+  const nombres = [...new Set(filas.map((m) => m.usuario).filter((n): n is string => !!n))];
+  return nombres.length > 0 ? unirNombres(nombres) : autorDe(filas.find((m) => m.esSistema) ?? filas[0]);
 }
 
 /** El lugar de la tienda donde pasó, en palabras de tienda: «Almacén», «Piso de venta»; cualquier otra sububicación
@@ -521,8 +522,8 @@ export type DetalleBajadas = {
   /** El número grande y la frase que lo sigue: «10» + «prendas pasaron del almacén al piso de venta». */
   cifra: string;
   frase: string;
-  /** Quién las hizo: «Carla Ruiz y Luis Soto»; null si todas son carga de sistema. */
-  quien: string | null;
+  /** Quién las hizo: «Carla Ruiz y Luis Soto»; si ninguna tiene persona, «Automático» o «Sin responsable» (`autorDe`). */
+  quien: string;
   nota: string;
   /** ¿Hay más de una hora? Con una sola, la hora ya está en `cuando` y repetirla en cada fila sobra. */
   mostrarHora: boolean;

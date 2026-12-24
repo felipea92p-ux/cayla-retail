@@ -34,6 +34,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PEGAR_DE_NUEVO_LINEAS } from "./_deshacer_20261205151000.mjs";
+import { PEGAR_DE_NUEVO_AUTOMATICOS } from "./_deshacer_20261224193000.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -41,7 +42,8 @@ const leer = (f) => readFileSync(join(RAIZ, "supabase/migrations", f), "utf8");
 const DUENO = leer("20261027222000_stock_dueno_en_sedes_con_dos_empresas.sql");
 const MIGRACION = leer("20261028211000_valor_inventario_existencias.sql");
 // ADR-0558: el Balance deja a CLAURE fuera de la Mercadería de CAYLA; el caso del cuadre las necesita puestas (en el CI ya están: no cambia nada).
-const LECTURAS = leer("20261028153000_dueno_real_en_caja_historial_y_movimientos.sql");
+// Parcha `fn_movimientos`, que 20261224193000 (ADR-0776) volvió a cambiar: se deshace esa, se pega esta y se rehace.
+const LECTURAS = PEGAR_DE_NUEVO_AUTOMATICOS(leer("20261028153000_dueno_real_en_caja_historial_y_movimientos.sql"));
 // Las líneas del Balance (20261205151000, ADR-0734) reemplazan el cuerpo de `fn_bal_stock` que esta parcha: se deshacen antes de volver a
 // pegarla y se vuelven a pegar después (`_deshacer_20261205151000.mjs`).
 const BALANCE_CLAURE = leer("20261028212000_balance_mercaderia_de_claure_en_consignacion.sql");
