@@ -35,8 +35,8 @@ un archivo suelto que ninguna pantalla ve y nadie limpia. Y nada avisaba si una 
 
 - **Con el código de la pantalla** (`subirFotoDanada`) contra la API de Storage local: el líder sube y registra en las dos tiendas; la integrante
   y la terminal, en la suya; la de otra sede, una cuenta de Dynamic y sin sesión, no. Antes y después, quien podía reportar con foto puede igual.
-- **En la base** (`pnpm pruebas:danadas-reportar-arreglar`, caso D13): las mismas cuentas, la que no ve Existencias y once rutas mal formadas; la
-  migración se pega dos veces.
+- **En la base** (`pnpm pruebas:danadas-reportar-arreglar`, caso D13): las mismas cuentas, la que no ve Existencias y once rutas que no son de
+  ninguna dañada; la migración se pega dos veces.
 - **La prueba avisa.** Quitando la pregunta a propósito sale roja, con el nombre de la política y del bucket. También con una política de otro
   nombre, una que vale para todos los buckets, un bucket nuevo y una política en el bucket del servidor. Trae su control: tres buckets hechos
   para eso.
