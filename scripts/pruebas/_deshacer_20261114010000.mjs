@@ -9,10 +9,12 @@
  *     migración, sin sus tres cambios: así no se desfasan); ahí el pegado viejo no hace nada;
  *   · `REHACER_20261114010000` vuelve a pegar 20261114010000 (su candado acepta el cuerpo de main), así la prueba mide la versión de hoy.
  * `PEGAR_DE_NUEVO_FLUJO(migracion)` envuelve un pegado viejo con las dos. En una rama sin 20261114010000 no hace nada.
+ * 20261223214000 (ADR-0769) va encima y mudó esos cuerpos otra vez: se deshace primero y se rehace al final (`_deshacer_20261223214000.mjs`).
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_SIN_LIBRO } from "./_deshacer_20261223214000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261114010000_movimientos_en_una_lectura.sql");
@@ -67,4 +69,4 @@ $comprobar1114$;
   : "";
 // Sin su «QUEDÓ BIEN» final: las pruebas leen sus salidas por posición y esa fila de más las correría.
 export const REHACER_20261114010000 = texto ? `reset role;\n${texto.replace(/^select '20261114010000 · QUEDÓ BIEN[^\n]*\n?/m, "")}\nreset lock_timeout;\n` : "";
-export const PEGAR_DE_NUEVO_FLUJO = (migracion) => `${DESHACER_20261114010000}${migracion}\n${REHACER_20261114010000}`;
+export const PEGAR_DE_NUEVO_FLUJO = (migracion) => PEGAR_DE_NUEVO_SIN_LIBRO(`${DESHACER_20261114010000}${migracion}\n${REHACER_20261114010000}`);

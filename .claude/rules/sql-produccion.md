@@ -64,3 +64,19 @@ anclado (`pg_temp.reemplazar_*`) le inserta a una función viva. El pegado falla
 y no se aplica nada, porque todo va en una transacción. Regla: dentro de un texto entre comillas, nunca `select … into`;
 lee la fila con `for v_a, v_b in select … loop exit; end loop;` (o una asignación `v := (select …)`). Si un pegado falla
 raro, el log de Postgres (`query_logs`, `source = 'postgres_logs'`) muestra el texto que Supabase ejecutó de verdad.
+
+**«La puerta de cada función» (regla — ADR-0770, 2026-12-23):** una función `security definer` corre como el dueño: las reglas de fila no la
+alcanzan. Y tener sesión en este proyecto no es ser del equipo: las cuentas son las de Dynamic. Por eso toda función `security definer` que
+`authenticated` puede ejecutar pregunta UNA vez por llamada si la cuenta es del equipo, y obedece la respuesta:
+- lo de un módulo, `retail.fn_ve_modulo('<clave>')`; lo de todo el equipo, `retail.fn_tiene_acceso_retail()`. En SQL va en el `where`,
+  `(select retail.fn_tiene_acceso_retail())`; en plpgsql, `if retail.fn_tiene_acceso_retail() is not true then return; end if;`. Al guardar,
+  `raise exception … using errcode = '42501'`. `auth.uid() is not null` y `fn_actor_persona_id()` dicen quién es, no si entra;
+- si también corre sin persona (la tienda web, la semilla, un disparador en una migración, un barrido con la llave del servidor):
+  `auth.uid() is null or retail.fn_tiene_acceso_retail()`;
+- si solo la usan otras funciones: `revoke execute on function … from public, anon, authenticated;`. Nunca la puerta adentro de una pregunta con
+  la que otra regla frena («¿es líder?»): su «no» la abriría;
+- si le contesta a cualquiera a propósito (un vocabulario, el IGV, la página del club), va en `PUBLICAS` de
+  `scripts/pruebas/puerta_de_cada_funcion.mjs`, con su motivo.
+
+La vigila `pnpm pruebas:puerta-de-cada-funcion`: llama de verdad a cada función como el líder y como cuatro cuentas sin acceso, en una base
+propia. Una función nueva que no pregunta sale roja con su nombre y con qué hacer.

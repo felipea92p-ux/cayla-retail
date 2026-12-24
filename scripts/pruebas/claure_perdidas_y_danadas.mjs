@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { sqlDeshacer } from "./_deshacer_claure.mjs";
 import { ELEGIR_A, ELEGIR_B } from "./_claure_prendas.mjs";
 import { DESHACER_DOS_COSTOS, REHACER_DOS_COSTOS } from "./_deshacer_20261204202000.mjs";
+import { PEGAR_DE_NUEVO_SIN_LIBRO } from "./_deshacer_20261223214000.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
@@ -28,7 +29,8 @@ const ARCHIVO = "20261029154000_claure_perdidas_y_danadas.sql";
 const PREVIAS = [
   DESHACER_DOS_COSTOS,
   leer("20261029004000_cuenta_con_claure.sql"),
-  leer("20261029020000_claure_fuera_de_las_cifras_de_cayla.sql"),
+  // Parcha `fn_flujo_lineas`, cuyo cuerpo 20261223214000 (ADR-0769) mudó a su `_de`: va entre su deshacer y su rehacer.
+  PEGAR_DE_NUEVO_SIN_LIBRO(leer("20261029020000_claure_fuera_de_las_cifras_de_cayla.sql")),
 ].join("\n");
 const FIRMAS = [
   "retail.fn_perdidas_hechos(uuid, timestamp with time zone, timestamp with time zone)",

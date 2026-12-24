@@ -36,6 +36,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_SIN_LIBRO } from "./_deshacer_20261223214000.mjs";
 
 const arg = (nombre, porDefecto) => {
   const i = process.argv.indexOf(nombre);
@@ -71,6 +72,7 @@ const MIGRACION_EEFF = [
   "unnest(array['retail.fn_flujo_caja_real(date, date)', 'retail.fn_flujo_caja_proyeccion(integer)'])",
   "unnest(array['retail.fn_flujo_caja_proyeccion(integer)'])"
 );
+// También ancla en los saldos y en la proyección, cuyos cuerpos 20261223214000 (ADR-0769) mudó a sus `_de`: al pegarla va entre su deshacer y su rehacer.
 if (MIGRACION_EEFF.includes("'retail.fn_flujo_caja_real(date, date)'")) throw new Error("planilla_provision: la 0585 cambió en el ancla del flujo");
 // Y la que quita el piso de 3 personas (ADR-0453, act. 2026-11-06): toda sede cuenta. Las escenas de arriba siguen probando la versión con
 // piso (la que pegan); las de «Toda sede cuenta», al final, pegan esta encima, como en la base real.
@@ -191,7 +193,7 @@ select 'f0f0f0f0-0000-4000-8000-0000000000b1'::uuid, 'TRU', 'planilla', false, 7
 
 ${MIGRACION_HOY}
 ${MIGRACION_COSTO}
-${MIGRACION_EEFF}
+${PEGAR_DE_NUEVO_SIN_LIBRO(MIGRACION_EEFF)}
 `;
 
 // Todos los casos usan ESTE rango: el período A (termina el 28-oct) y el D (el 28-nov); el B ya está pagado y el C no existe.

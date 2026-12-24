@@ -19,19 +19,21 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ELEGIR_A, ELEGIR_B } from "./_claure_prendas.mjs";
+import { PEGAR_DE_NUEVO_SIN_LIBRO } from "./_deshacer_20261223214000.mjs";
 import { haceHoras } from "./_reloj_lima.mjs";
 
 const CONTENEDOR_LOCAL = process.env.CONTENEDOR_PG ?? "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const leer = (f) => readFileSync(join(RAIZ, "supabase/migrations", f), "utf8");
 // Las migraciones de CLAURE se repegan en orden: la cuenta con CLAURE (fecha de arranque), el pago (la cuenta 479 y el tipo de movimiento) y esta.
-const MIGRACIONES = [
+// La última parcha `fn_flujo_lineas`, cuyo cuerpo 20261223214000 (ADR-0769) mudó a su `_de`: van entre su deshacer y su rehacer.
+const MIGRACIONES = PEGAR_DE_NUEVO_SIN_LIBRO([
   "20261029004000_cuenta_con_claure.sql",
   "20261029011000_pagar_a_claure.sql",
   "20261029020000_claure_fuera_de_las_cifras_de_cayla.sql",
 ]
   .map(leer)
-  .join("\n");
+  .join("\n"));
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante de Trujillo (seed)
 const CAYLA = "'ca71a000-0000-4000-8000-000000000001'";

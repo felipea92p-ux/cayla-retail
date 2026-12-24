@@ -2514,6 +2514,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     tres con UN estado de resultados (`fn_presupuesto_vs_real_de` / `fn_balance_por_tienda_de` lo aceptan ya armado; migración `20261114005000`;
     `getBalancePorTiendaDeFilas`, `lib/balance.ts`). «Movimientos» pide sus días con `fn_flujo_caja_real_dias` (`getFlujoRealDias`,
     `lib/flujo-caja.ts`; migración `20261114010000`), que lee los saldos una vez por fecha; sin ella, día por día como antes.
+    **Desde 2026-12-23 (ADR-0769, `20261223214000`):** el libro del dinero (`fn_dinero_libro`) se arma UNA vez por lectura en «Movimientos», en el
+    Flujo, en la proyección y en lo rápido del Resumen. Lo arma `fn_dinero_libro_armar` y se lee solo por `fn_dinero_libro_al`; el cuerpo de los
+    saldos, las líneas, lo de antes del arranque, lo que no tiene cuenta y la proyección vive en su `…_de`, interna, que lo recibe ya armado. Una
+    migración que parche una de ellas ancla en la `…_de`. La web no cambia.
   - `/finanzas/resumen` → **desde 2026-11-09, camino «A · Bolsillos» (ADR-0493, actualización 2026-11-09)**: las fechas con `SelectorPeriodo`
     (`leerPeriodo`/`periodoAnterior`, `lib/estados-periodo.ts`); «Libre para usar» y sus bolsillos (`lib/bolsillos-reglas.ts` →
     `components/finanzas/bolsillos/SaldoLibre.tsx`); «Noviembre va así» (`lib/te-deja-mes-reglas.ts` + `equilibrioMes` → `TarjetaMes.tsx`);

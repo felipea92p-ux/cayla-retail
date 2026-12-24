@@ -4,8 +4,8 @@
  * `20261114010000_movimientos_en_una_lectura.sql`).
  *
  * POR QUÉ. Finanzas ▸ Resumen ▸ «Movimientos» pedía `fn_flujo_caja_real` seis veces (un día cada una) y cada una leía los saldos de todas las cuentas
- * tres veces. `fn_flujo_caja_real_dias` los lee una vez por fecha y suma el disponible y lo que vuelve a los fondos con las MISMAS reglas de
- * `fn_flujo_disponible` y `fn_flujo_por_volver`, que quedan escritas en dos lugares: esta prueba falla si dejan de coincidir.
+ * tres veces. `fn_flujo_caja_real_dias` los lee una vez por fecha, y desde 20261223214000 (ADR-0769) arma el libro una sola vez para todos los
+ * días; el disponible y lo que vuelve a los fondos salen de `fn_flujo_saldos_al`, la misma cuenta de la llamada sola.
  *
  * QUÉ CUBRE (cada escena en su transacción con ROLLBACK, sesión simulada con `request.jwt.claim.sub`)
  *   · CADA DÍA ES EL DE SIEMPRE: los últimos 31 días, cada uno igual a `fn_flujo_caja_real(d, d)` al byte; y días sueltos, desordenados y repetidos.
@@ -82,7 +82,7 @@ select (select count(*) from jsonb_object_keys(j)) = 3
 
 // ---- B. La regla en un lugar ----------------------------------------------------------------------------------------------
 {
-  const r = correr(`select position('fn_flujo_caja_real_de(p_desde, p_hasta, null, null, null)' in prosrc) > 0
+  const r = correr(`select position('fn_flujo_caja_real_de(p_desde, p_hasta, null, null, null, null)' in prosrc) > 0
   from pg_proc where oid = 'retail.fn_flujo_caja_real(date,date)'::regprocedure;`);
   esperar("B · fn_flujo_caja_real es el envoltorio de fn_flujo_caja_real_de", r.ok && r.salida === "t", r.ok ? r.salida : r.mensaje);
 }
@@ -108,8 +108,8 @@ for (const [nombre, dias, mensaje] of [
 {
   const r = correr(`select not has_function_privilege('anon', 'retail.fn_flujo_caja_real_dias(date[])', 'execute')
   and has_function_privilege('authenticated', 'retail.fn_flujo_caja_real_dias(date[])', 'execute')
-  and not has_function_privilege('authenticated', 'retail.fn_flujo_caja_real_de(date,date,numeric,numeric,numeric)', 'execute')
-  and not has_function_privilege('anon', 'retail.fn_flujo_caja_real_de(date,date,numeric,numeric,numeric)', 'execute')
+  and not has_function_privilege('authenticated', 'retail.fn_flujo_caja_real_de(date,date,numeric,numeric,numeric,retail.dinero_libro_armado)', 'execute')
+  and not has_function_privilege('anon', 'retail.fn_flujo_caja_real_de(date,date,numeric,numeric,numeric,retail.dinero_libro_armado)', 'execute')
   and (select provolatile = 's' and prosecdef from pg_proc where oid = 'retail.fn_flujo_caja_real_dias(date[])'::regprocedure);`);
   esperar("D · anon no llama; authenticated sí a la de días; la «…_de» no la llama nadie de afuera; STABLE y security definer", r.ok && r.salida === "t", r.ok ? r.salida : r.mensaje);
 }
