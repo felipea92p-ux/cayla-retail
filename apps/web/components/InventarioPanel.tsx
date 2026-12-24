@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BotonSonidoConfirmar } from "@/components/BotonSonidoConfirmar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, ArrowRight, Check, ChevronRight, Eye, Package, PackageX, ScanLine, ShoppingBag, SignpostBig, Tag, TriangleAlert, X } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, Check, ChevronRight, Package, PackageX, ScanLine, ShoppingBag, SignpostBig, Tag, TriangleAlert, X } from "lucide-react";
 import { urlRotulos } from "@/lib/rotulos-reglas";
 import { useRefrescoEnVivo } from "@/lib/useRefrescoEnVivo";
 import { IconoPercha } from "@/components/ui/IconoPercha";
@@ -21,7 +21,7 @@ import { avisar } from "@/components/ui/Avisos";
 import {
   AjustarInventarioBajoDemanda,
   BuscarPrendaBajoDemanda,
-  EscanerBusquedaBajoDemanda,
+  CamaraExistenciasBajoDemanda,
   PanelTallaBajoDemanda,
   ResolverDanadosBajoDemanda,
   ResumenStockBajoDemanda,
@@ -48,7 +48,6 @@ import type { FlujoPedido, MarcaDelFiltro } from "@/components/existencias/Panel
 import { mejorOrigen } from "@/lib/existencias-flujos";
 import { usePistola } from "@/components/ui/usePistola";
 import { tallasQueFaltan } from "@/lib/reponer-prenda-reglas";
-import { HREF_COLGAR_EN_TANDAS } from "@/lib/inicio-almacen-reglas";
 import { agruparPorPrenda, arregloDeLaTalla, deLaPrenda, tallasPorPrenda, coloresDelModelo, MAX_VARIANTES_EN_URL, ordenarPorListaDelDia, tallaPorCodigo, urlBajarAlPiso, urlEtiquetas, urlTrasladar, type ConTallas, type PrendaAgrupada } from "@/lib/existencias-prendas";
 import { explicarVacio, palabrasBuscables, sinStockQueCoincide, textoSinStock, type ClaveFiltro, type FiltroActivo, type ProductoSinStock } from "@/lib/existencias-vacio";
 import { marcasDeLaSede } from "@/lib/existencias-catalogo-reglas";
@@ -386,7 +385,7 @@ export function InventarioPanel({
   // El panel de la prenda es lo que más se abre en Existencias: su código baja apenas la pantalla queda libre, no al primer toque (ADR-0674).
   usePrecargarEnReposo(PanelTallaBajoDemanda);
   // La cámara es por donde se entra a una prenda en el celular: también baja en reposo.
-  usePrecargarEnReposo(EscanerBusquedaBajoDemanda);
+  usePrecargarEnReposo(CamaraExistenciasBajoDemanda);
   const [buscandoAjuste, setBuscandoAjuste] = useState(false);
   // «Separé una dañada» (ADR-0564): el mismo buscador, que lleva directo a «Reportar dañada» de la talla elegida.
   const [buscandoDanada, setBuscandoDanada] = useState(abrirSepararDanada);
@@ -1638,39 +1637,22 @@ export function InventarioPanel({
       )}
 
       {camara && (
-        <EscanerBusquedaBajoDemanda
+        <CamaraExistenciasBajoDemanda
           alFallar={() => setCamara(false)}
-          titulo="Escanear prenda"
-          pista="Centra la etiqueta de la prenda en el cuadro"
-          onCodigo={(codigo) => {
+          stock={stock}
+          ubicacionId={ubicacionId}
+          sede={sedeNombre}
+          // «Bajar en tandas» solo donde se puede bajar y en un aparato táctil: en el computador manda la pistola.
+          conTandas={puedeBajarAlPiso && esTactil()}
+          onPrenda={(codigo) => {
             setCamara(false);
-            // El bip dice si la encontró (abre su talla) o no (queda buscada en la lista): grave = «mira la pantalla».
-            return { tono: abrirPorCodigo(codigo) ? "verde" : "ambar" };
+            return abrirPorCodigo(codigo);
           }}
           onEscribir={() => {
             setCamara(false);
             enfocarBuscador();
           }}
           onClose={() => setCamara(false)}
-          // En el celular, la cámara también sirve para colgar un lote (Felipe 2026-10-26): «Bajar en tandas» lleva a la ráfaga de
-          // Bajar al piso (`?camara=1`, la misma de «Colgar en tandas» del Inicio de Almacén), que lee una tras otra y confirma de una
-          // vez. Solo donde se puede bajar y en un aparato táctil: en el computador manda la pistola y Bajar no abre la cámara sola.
-          modos={
-            puedeBajarAlPiso && esTactil()
-              ? {
-                  valor: "ver",
-                  opciones: [
-                    { clave: "ver", etiqueta: "Ver la prenda", icono: <Eye aria-hidden /> },
-                    { clave: "tandas", etiqueta: "Bajar en tandas", icono: <ArrowDownToLine aria-hidden /> },
-                  ],
-                  onCambio: (clave) => {
-                    if (clave !== "tandas") return;
-                    setCamara(false);
-                    router.push(HREF_COLGAR_EN_TANDAS);
-                  },
-                }
-              : undefined
-          }
         />
       )}
 

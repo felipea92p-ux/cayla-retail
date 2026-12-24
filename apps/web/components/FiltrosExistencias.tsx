@@ -133,7 +133,7 @@ export function FiltrosExistencias({
   verComo?: VerComoBarra | null;
   /** Una aclaración bajo la fila del conteo (la de «Por colgar»). */
   nota?: ReactNode;
-  /** Abre la cámara (`EscanerBusqueda`). Un solo icono junto al buscador, desde `sm`: en el celular ya está el botón fijo de abajo. */
+  /** Abre la cámara (`CamaraExistencias`). Un solo icono junto al buscador, desde `sm`: en el celular ya está el botón fijo de abajo. */
   onEscanear?: () => void;
   /** Tallas que esperan el cuadre del piso: el atajo «Por colgar» no se dibuja (`FiltrosRapidos`). */
   enPausa?: number;

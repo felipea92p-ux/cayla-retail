@@ -11,7 +11,6 @@
       "button «{`Agregar ${lectura.prenda?.referencia ?? lectura.codigo}»",
       "button «Cerrar la cámara»",
       "SegmentoDeslizante «Qué hace la cámara con lo que lee»",
-      "button «{linterna.encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»",
       "button «Buscar por nombre»",
       "button «{l.cantidad > 1 ? `Quitar una ${l.referencia}»",
       "button «Buscar por nombre» #2",
@@ -203,6 +202,9 @@
     ],
     "components/apartados/piezas.tsx": [
       "button «{accion}»"
+    ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
     ],
     "components/punto-de-venta/CerrarHoja.tsx": [
       "button «Cerrar»"

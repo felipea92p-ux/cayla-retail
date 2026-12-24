@@ -468,7 +468,9 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   agrupación en `lib/existencias-prendas.ts`; «Por talla» es la tabla de siempre), tocar una prenda abre
   `DetallePrendaExistencias.tsx`, y lo marcado se lleva con la lista cargada a `/inventario/bajar?lineas=`,
   `/inventario/mover?lineas=` y `/etiquetas-de-precio?producto=|?variantes=`. Cabecera: accesos a `/recibir`,
-  `/inventario/conteo` y `/vender/apartados` según módulo. Celular: «Escanear prenda» (`EscanerBusqueda`).
+  `/inventario/conteo` y `/vender/apartados` según módulo. Celular: «Escanear prenda» (`existencias/CamaraExistencias`,
+  sobre `EscanerConteo`): una sola cámara que ve la prenda o arma una tanda (`useTandaEnCamara`, `lib/tanda-en-camara.ts`); «Listo» va a
+  `/inventario/bajar?tanda=1[&en_mano=<variante>]`, que retoma la lista del borrador del aparato (`cayla:bajada:<sede>:borrador`).
   El detalle termina con «Eliminar el producto» (ADR-0252, actualización): `permisosDelDetalle().eliminar` (quien edita el
   catálogo, en su sede; hasta el 2026-10-03, solo Admin) → `InventarioPanel` cierra el detalle y abre `EliminarProductoModal` (la de Productos, con `numVariantes` en `null` y el
   estado del producto que la página pega a cada fila con `conEstadoProducto`).

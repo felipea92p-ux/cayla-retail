@@ -529,6 +529,46 @@ svg.lucide:is(.h-5, .size-5, .h-6, .size-6, .h-7, .h-8, .size-8, .h-10, .h-12):n
   box-shadow: inset 0 0 0 1px var(--color-borde-control), var(--gota-luz);
 }
 
+/* El mismo segmento SOBRE EL VIDEO de una cámara (la de Vender: «Al ticket / Existencias»). Detrás no hay crema ni papel sino lo que
+   apunte el teléfono, oscurecido: con la letra en tinta, la opción sin elegir no se leía en ningún tema (Felipe 2026-12-23). Va con
+   los colores fijos, iguales en claro y en oscuro: letra crema sobre un pozo negro que aguanta un video blanco, y la elegida en crema. */
+.segmento-cayla.segmento-sobre-video {
+  border-color: color-mix(in srgb, var(--color-crema-fija) 32%, transparent);
+  background: color-mix(in srgb, var(--color-tinta-fija) 74%, transparent);
+  box-shadow: none;
+}
+.segmento-cayla.segmento-sobre-video > .segmento-cayla__opcion {
+  color: var(--color-crema-fija);
+}
+.segmento-cayla.segmento-sobre-video > .segmento-cayla__opcion[aria-checked="true"] {
+  color: var(--color-tinta-fija);
+}
+@media (hover: hover) {
+  .segmento-cayla.segmento-sobre-video > .segmento-cayla__opcion:not([aria-checked="true"], :disabled):hover {
+    background: color-mix(in srgb, var(--color-crema-fija) 12%, transparent);
+    color: var(--color-crema-fija);
+  }
+}
+.segmento-cayla.segmento-sobre-video:not([data-indicador]) > .segmento-cayla__opcion[aria-checked="true"],
+.segmento-cayla.segmento-sobre-video > .cmp-ind-gota {
+  background: var(--color-crema-fija);
+  box-shadow: none;
+}
+
+/* Un botón SOBRE EL VIDEO («Escribir el código», cuando no hay cámara): macizo y con los colores fijos. La gota de los demás botones
+   deja pasar el negro de la cámara y su letra oscura no se leía; en modo oscuro desaparecía entera (Felipe 2026-12-23). */
+.btn-cayla.btn-secundario.boton-sobre-video {
+  border-color: var(--color-crema-fija);
+  background: var(--color-crema-fija);
+  box-shadow: none;
+  color: var(--color-tinta-fija);
+}
+@media (hover: hover) {
+  .btn-cayla.btn-secundario.boton-sobre-video:hover {
+    background: color-mix(in srgb, var(--color-crema-fija) 88%, transparent);
+  }
+}
+
 /* ---------- La tarjeta de producto de Catálogo ▸ Productos: «A · Catálogo de moda» (Felipe 2026-11-02, docs/maquetas/productos-vidrio-2026-11/) ----------
    Era la foto al aire; desde el 2026-11-03 (docs/maquetas/tarjeta-prenda-vidrio-2026-11/, «A · Vidrio claro») cada producto vive en la misma
    placa de vidrio que la prenda de Vender (`--placa-prenda-*`, vidrio/recetas.css; sin desenfoque por costo): cada foto trae su fondo

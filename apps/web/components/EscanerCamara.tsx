@@ -3,10 +3,11 @@
 import { ImagenDePrenda } from "@/components/ui/ImagenDePrenda";
 import { Globito } from "@/components/ui/Globito";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Flashlight, FlashlightOff, Minus, ShoppingBag, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, Minus, ShoppingBag, Trash2, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { CifraQueCuenta } from "@/components/ui/CifraQueCuenta";
 import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
+import { BOTON_SOBRE_VIDEO, BotonLinterna, useLinterna } from "@/components/escaner/useLinterna";
 import { ExistenciasEnCamara } from "@/components/ExistenciasEnCamara";
 import { AvisoRepetida } from "@/components/ui/AvisoRepetida";
 import type { ResultadoConsulta } from "@/lib/escaner-existencias";
@@ -257,7 +258,6 @@ export function EscanerCamara({
   const marcoRef = useRef<HTMLDivElement | null>(null);
   const bolsaRef = useRef<HTMLSpanElement | null>(null);
   const tarjetaRef = useRef<HTMLDivElement | null>(null);
-  const pistaRef = useRef<MediaStreamTrack | null>(null);
   // «Ver ticket» cierra con la misma salida animada que la ✕, y al terminar abre el ticket (antes solo cerraba: en el
   // celular volvía a Vender y había que tocar «Ver ticket» otra vez).
   const irAlTicket = useRef(false);
@@ -299,7 +299,7 @@ export function EscanerCamara({
   useEffect(() => {
     pausadaRef.current = pausada || pregunta !== null;
   }, [pausada, pregunta]);
-  const [linterna, setLinterna] = useState<{ disponible: boolean; encendida: boolean }>({ disponible: false, encendida: false });
+  const { linterna, conectar: conectarLinterna, alternar: alternarLinterna } = useLinterna();
 
   // El ticket que muestra la bandeja va un paso atrás del de verdad mientras una prenda está en el aire: cambia cuando la
   // tarjeta entra en la bolsa. Ajuste durante el render (el patrón del repo, sin efecto).
@@ -409,11 +409,7 @@ export function EscanerCamara({
         flujo.getTracks().forEach((t) => t.stop());
         return;
       }
-      const pista = flujo.getVideoTracks()[0] ?? null;
-      pistaRef.current = pista;
-      // La linterna solo existe en algunos teléfonos (Android con Chrome); donde no, el botón no aparece.
-      const capacidades = (pista?.getCapabilities?.() ?? {}) as { torch?: boolean };
-      if (capacidades.torch) setLinterna({ disponible: true, encendida: false });
+      conectarLinterna(flujo);
       video.srcObject = flujo;
       await video.play().catch(() => undefined);
       const leer = await crearLector();
@@ -443,7 +439,7 @@ export function EscanerCamara({
       window.clearTimeout(reloj);
       flujo?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [conectarLinterna]);
 
   // El vuelo: se mide DÓNDE está el visor y DÓNDE la bolsa recién con la tarjeta montada, y se anima con Web Animations
   // (los keyframes, puros y probados, en `lib/escaner-reglas.ts`). Una lectura nueva a mitad de vuelo reemplaza a la
@@ -518,21 +514,7 @@ export function EscanerCamara({
     avisarLectura(sonidoDeLecturaCamara("verde", { yaEstaba: yaEstabaEnElTicket(entro) }));
   }
 
-  async function alternarLinterna() {
-    const pista = pistaRef.current;
-    if (!pista) return;
-    const encendida = !linterna.encendida;
-    try {
-      await pista.applyConstraints({ advanced: [{ torch: encendida } as MediaTrackConstraintSet] });
-      setLinterna({ disponible: true, encendida });
-    } catch {
-      setLinterna({ disponible: false, encendida: false });
-    }
-  }
-
   const sinCamara = estado === "sin-permiso" || estado === "sin-camara";
-  const botonRedondo =
-    "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-crema/15 text-crema backdrop-blur-md transition-[background-color,transform] duration-200 ease-cayla hover:bg-crema/25 active:scale-95";
 
   // En «Existencias» la hoja entera cambia de propósito: se lee, no se vende. `consultando` decide todo lo que cambia.
   const consultando = modo === "existencias" && consulta !== undefined;
@@ -569,7 +551,7 @@ export function EscanerCamara({
 
           {/* Barra de arriba: sobre un degradé para que la ✕ se lea sobre cualquier imagen. */}
           <div data-mostrador={mostrador || undefined} className="papel-fijo relative z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-tinta/70 to-transparent px-4 pb-6 pt-[calc(0.75rem+env(safe-area-inset-top))]">
-            <button type="button" onClick={cerrar} aria-label="Cerrar la cámara" className={botonRedondo}>
+            <button type="button" onClick={cerrar} aria-label="Cerrar la cámara" className={BOTON_SOBRE_VIDEO}>
               <X aria-hidden className="h-5 w-5" />
             </button>
             {consulta && !sinCamara ? (
@@ -578,6 +560,7 @@ export function EscanerCamara({
               <div className="flex min-w-0 flex-1 justify-center">
                 <SegmentoDeslizante
                   forma="modo"
+                  className="segmento-sobre-video"
                   etiqueta="Qué hace la cámara con lo que lee"
                   valor={modo}
                   onCambio={cambiarModo}
@@ -591,15 +574,7 @@ export function EscanerCamara({
               <p className="label-cayla text-xs text-crema/90">Escanear prenda</p>
             )}
             {linterna.disponible ? (
-              <button
-                type="button"
-                onClick={alternarLinterna}
-                aria-pressed={linterna.encendida}
-                aria-label={linterna.encendida ? "Apagar la linterna" : "Encender la linterna"}
-                className={`${botonRedondo} ${linterna.encendida ? "!bg-crema !text-tinta" : ""}`}
-              >
-                {linterna.encendida ? <FlashlightOff aria-hidden className="h-5 w-5" /> : <Flashlight aria-hidden className="h-5 w-5" />}
-              </button>
+              <BotonLinterna encendida={linterna.encendida} onClick={alternarLinterna} />
             ) : (
               <span aria-hidden className="w-11" />
             )}
@@ -632,7 +607,7 @@ export function EscanerCamara({
                     ? "El navegador no tiene permiso para usar la cámara. Actívalo en los ajustes del navegador para este sitio, o busca la prenda por nombre."
                     : "No encontramos una cámara disponible en este aparato. Busca la prenda por nombre."}
                 </p>
-                <button type="button" onClick={onBuscarPorNombre} className="btn-cayla btn-secundario bg-crema">
+                <button type="button" onClick={onBuscarPorNombre} className="btn-cayla btn-secundario boton-sobre-video">
                   Buscar por nombre
                 </button>
               </div>

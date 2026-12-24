@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { crearLector } from "@/components/EscanerCamara";
+import { BOTON_SOBRE_VIDEO, BotonLinterna, useLinterna } from "@/components/escaner/useLinterna";
 import { normalizarLectura } from "@/lib/escaner-reglas";
 import { debeContarLectura } from "@/lib/conteo-conectado";
 
@@ -19,6 +20,10 @@ import { debeContarLectura } from "@/lib/conteo-conectado";
    las 12 etiquetas tienen el mismo código, así que el mismo código vuelve a sumar solo si la etiqueta salió del cuadro
    entre una lectura y otra. La misma etiqueta quieta nunca suma sola. Qué prenda es, cuánto lleva, el sonido y el
    guardado los decide la pantalla de conteo (`onCodigo`): esta hoja solo lee y muestra.
+
+   `cabecera` y `pie` (Existencias en el celular, Felipe 2026-12-23): lo primero y lo último de la bandeja. Con ellos la MISMA cámara
+   cambia de «Ver la prenda» a «Bajar en tandas» sin cerrarse ni volver a pedir el video (el efecto que la abre no depende de nada).
+   Las palabras van en la bandeja clara, nunca sueltas sobre el video: ahí se leen con cualquier fondo.
    ==================================================================== */
 
 type Estado = "abriendo" | "leyendo" | "sin-permiso" | "sin-camara";
@@ -29,7 +34,7 @@ export type TextosEscaner = {
   subtitulo: string;
   /** El rótulo de arriba, junto a cerrar. */
   etiqueta: string;
-  /** La píldora bajo el visor. */
+  /** La píldora bajo el visor; vacía, no se dibuja (la bandeja ya lo dice). */
   ayuda: string;
   /** El rótulo sobre la prenda de la bandeja. */
   enCurso: string;
@@ -53,13 +58,15 @@ export type LecturaConteo =
   // cuenta…). El destello sale ámbar y no verde, y lo que hay que responder va en `aviso`.
   // `miniatura`: la foto de la prenda (o su color con el ícono de su categoría) en la bandeja, para reconocerla de un vistazo (el
   // barrido del piso, ADR-0690). Sin ella, la bandeja es solo texto, como en Conteo.
-  | { encontrada: true; referencia: string; detalle: string; sku: string; cantidad: number; atencion?: boolean; miniatura?: ReactNode }
+  | { encontrada: true; referencia: string; detalle: ReactNode; sku: string; cantidad: number; atencion?: boolean; miniatura?: ReactNode }
   | { encontrada: false; codigo: string };
 
 export function EscanerConteo({
   onCodigo,
   actual,
   avance,
+  cabecera,
+  pie,
   onPaso,
   onDarDeAlta,
   onEscribir,
@@ -72,7 +79,11 @@ export function EscanerConteo({
   onCodigo: (codigo: string) => LecturaConteo;
   /** La prenda que se está contando, con su cifra en vivo (cambia también con − / +). */
   actual: Extract<LecturaConteo, { encontrada: true }> | null;
-  avance: { contadas: number; total: number };
+  avance?: { contadas: number; total: number };
+  /** Lo primero de la bandeja: el segmento que cambia qué hace la cámara (Existencias). */
+  cabecera?: ReactNode;
+  /** Lo último de la bandeja, en vez de «Listo» (que cierra). */
+  pie?: ReactNode;
   /** − / + sobre la prenda que se está contando. Sin él, la bandeja no los dibuja (el barrido quita una lectura con doble
    *  confirmación, no con un toque en la cámara). */
   onPaso?: (paso: number) => void;
@@ -98,6 +109,7 @@ export function EscanerConteo({
   const [estado, setEstado] = useState<Estado>("abriendo");
   const [desconocido, setDesconocido] = useState<string | null>(null);
   const [destello, setDestello] = useState<{ id: number; tono: "verde" | "ambar" } | null>(null);
+  const { linterna, conectar: conectarLinterna, alternar: alternarLinterna } = useLinterna();
 
   const onCodigoRef = useRef(onCodigo);
   useEffect(() => {
@@ -145,6 +157,7 @@ export function EscanerConteo({
       }
       const video = videoRef.current;
       if (!vivo || !video) return flujo.getTracks().forEach((t) => t.stop());
+      conectarLinterna(flujo);
       video.srcObject = flujo;
       await video.play().catch(() => undefined);
       const leer = await crearLector();
@@ -175,12 +188,12 @@ export function EscanerConteo({
       window.clearTimeout(reloj);
       flujo?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [conectarLinterna]);
 
+  const contador = t.contador ?? (avance ? `${avance.contadas}/${avance.total}` : null);
   const sinCamara = estado === "sin-permiso" || estado === "sin-camara";
-  const botonRedondo =
-    "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-crema/15 text-crema backdrop-blur-md transition-[background-color,transform] duration-200 ease-cayla hover:bg-crema/25 active:scale-95";
-  const botonPaso = "grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-sand bg-papel text-tinta transition-colors active:[background:var(--gota-marca)]";
+  // Con la miniatura al lado, 48 px: a 375 px las teclas de 56 dejaban 77 px para el nombre («Blusa Em…»).
+  const botonPaso = `grid shrink-0 place-items-center rounded-tarjeta border border-sand bg-papel text-tinta transition-colors active:[background:var(--gota-marca)] ${actual?.encontrada && actual.miniatura ? "h-12 w-12" : "h-14 w-14"}`;
 
   return (
     <Modal variante="camara" titulo={t.titulo} subtitulo={t.subtitulo} onClose={onClose}>
@@ -195,13 +208,16 @@ export function EscanerConteo({
           {pregunta && <div aria-hidden data-sin-cascada className="anim-revelar absolute inset-0 z-[5] bg-sombra/80 backdrop-blur-sm" />}
 
           <div className="papel-fijo relative z-10 flex items-center justify-between bg-gradient-to-b from-tinta/70 to-transparent px-4 pb-6 pt-[calc(0.75rem+env(safe-area-inset-top))]">
-            <button type="button" onClick={cerrar} aria-label="Cerrar la cámara" className={botonRedondo}>
+            <button type="button" onClick={cerrar} aria-label="Cerrar la cámara" className={BOTON_SOBRE_VIDEO}>
               <X aria-hidden className="h-5 w-5" />
             </button>
             <p className="label-cayla text-xs text-crema/90">{t.etiqueta}</p>
-            <span className="grid h-11 min-w-11 place-items-center rounded-full bg-crema/15 px-3 text-sm tabular-nums text-crema backdrop-blur-md">
-              {t.contador ?? `${avance.contadas}/${avance.total}`}
-            </span>
+            {contador === null ? (
+              // Sin contador, su lugar es de la linterna, donde la tiene la cámara de Vender.
+              linterna.disponible && !pregunta ? <BotonLinterna encendida={linterna.encendida} onClick={alternarLinterna} /> : <span aria-hidden className="w-11" />
+            ) : (
+              <span className="grid h-11 min-w-11 place-items-center rounded-full bg-crema/15 px-3 text-sm tabular-nums text-crema backdrop-blur-md">{contador}</span>
+            )}
           </div>
 
           <div className={`papel-fijo relative flex min-h-0 flex-1 flex-col items-center gap-5 ${pregunta ? "z-10 justify-end px-3 pb-4" : "justify-center px-6"}`}>
@@ -214,12 +230,13 @@ export function EscanerConteo({
                     ? "El navegador no tiene permiso para usar la cámara. Actívalo en los ajustes del navegador para este sitio, o escribe el código."
                     : "No encontramos una cámara disponible en este aparato. Escribe el código."}
                 </p>
-                <button type="button" onClick={onEscribir} className="btn-cayla btn-secundario bg-crema">
+                <button type="button" onClick={onEscribir} className="btn-cayla btn-secundario boton-sobre-video">
                   Escribir el código
                 </button>
               </div>
             ) : (
               <>
+                {contador !== null && linterna.disponible && <BotonLinterna encendida={linterna.encendida} onClick={alternarLinterna} className="absolute right-4 top-0 z-10" />}
                 <div className="relative aspect-square w-[min(72vw,19rem,36dvh)] rounded-cajon shadow-[0_0_0_200vmax_color-mix(in_srgb,var(--color-sombra)_62%,transparent)]">
                   <div key={destello?.id ?? 0} className={`absolute inset-0 ${destello ? "anim-captura" : ""}`}>
                     {destello && <span aria-hidden className={`anim-destello absolute inset-0 rounded-cajon ${destello.tono === "verde" ? "bg-verde" : "bg-ambar"}`} />}
@@ -236,16 +253,16 @@ export function EscanerConteo({
                   </div>
                   {estado === "abriendo" && <p className="absolute inset-0 grid place-items-center text-sm text-crema/80">Abriendo la cámara…</p>}
                 </div>
-                <p className="relative rounded-full bg-tinta/50 px-4 py-2 text-center text-sm text-crema/90 backdrop-blur-md">
-                  {t.ayuda}
-                </p>
+                {t.ayuda && <p className="relative rounded-full bg-tinta/50 px-4 py-2 text-center text-sm text-crema/90 backdrop-blur-md">{t.ayuda}</p>}
               </>
             )}
           </div>
 
           {/* La bandeja: la prenda que se está contando, con − / + grandes para corregir sin cerrar la cámara. Alto fijo
               (ADR-0185): no salta al llegar la primera lectura. */}
-          <div className="relative z-10 rounded-t-cajon bg-crema dark:border-t dark:border-sand px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
+          {/* Con `pie` propio, sin cámara no hay qué elegir ni qué leer: la bandeja se va y queda el aviso con su salida. */}
+          <div className={`relative z-10 rounded-t-cajon bg-crema dark:border-t dark:border-sand px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 ${pie && sinCamara ? "hidden" : ""}`}>
+            {cabecera && <div className="mb-3">{cabecera}</div>}
             <div aria-live="polite" className="min-h-[4.75rem]">
               {pregunta ? (
                 // Con la pregunta abierta la bandeja no se toca: su − / + sumaría o restaría sin responder (en Cuadrar, a otra prenda).
@@ -265,11 +282,11 @@ export function EscanerConteo({
                   )}
                 </div>
               ) : actual ? (
-                <div className="flex items-center gap-3">
+                <div className={`flex min-h-[4.75rem] items-center ${actual.miniatura ? "gap-2" : "gap-3"}`}>
                   {actual.miniatura}
                   <span className="min-w-0 flex-1">
-                    <span className="label-cayla block text-xs text-taupe">{t.enCurso}</span>
-                    <span className="block truncate text-sm text-tinta">{actual.referencia}</span>
+                    {t.enCurso && <span className="label-cayla block text-xs text-taupe">{t.enCurso}</span>}
+                    <span className={`text-sm leading-snug text-tinta ${t.enCurso ? "block truncate" : "line-clamp-2 break-words"}`}>{actual.referencia}</span>
                     <span className="block truncate text-sm text-taupe">
                       {actual.detalle}
                       {actual.sku && <span className="font-mono text-xs"> · {actual.sku}</span>}
@@ -291,9 +308,13 @@ export function EscanerConteo({
                 <p className="grid h-[4.75rem] place-items-center text-center text-sm text-tinta/55">{t.vacio}</p>
               )}
             </div>
-            <button type="button" onClick={cerrar} className="btn-cayla btn-primario mt-3 h-12 w-full">
-              Listo
-            </button>
+            {pie ? (
+              <div className="mt-3">{pie}</div>
+            ) : (
+              <button type="button" onClick={cerrar} className="btn-cayla btn-primario mt-3 h-12 w-full">
+                Listo
+              </button>
+            )}
           </div>
         </>
       )}

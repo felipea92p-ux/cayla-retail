@@ -2,7 +2,7 @@
   "guia": "inventario",
   "ruta": "/inventario",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 226,
+  "total": 236,
   "controles": {
     "app/(app)/inventario/page.tsx": [
       "BotonVer «{avisoBarrido.boton}»"
@@ -32,9 +32,16 @@
     "components/EscanerBusqueda.tsx": [
       "button «Cerrar la cámara»",
       "button «Buscar escribiendo»",
-      "SegmentoDeslizante «Qué hacer con la cámara»",
       "button «Listo ·»",
       "button «Mejor buscar escribiendo»"
+    ],
+    "components/EscanerConteo.tsx": [
+      "button «Cerrar la cámara»",
+      "button «Escribir el código»",
+      "button «Dar de alta»",
+      "button «Una menos»",
+      "button «Una más»",
+      "button «Listo»"
     ],
     "components/ExistenciasPorPrenda.tsx": [
       "button «{`Ver la talla ${f.talla ?? \"Única\"}»",
@@ -184,6 +191,9 @@
       "button «→onClick»",
       "button «›»"
     ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
+    ],
     "components/existencias/AjusteDelModelo.tsx": [
       "button «existencias.cajon-ajustar»",
       "Volver «→onVolver»",
@@ -217,6 +227,12 @@
     ],
     "components/existencias/BuscarPrendaParaAjustar.tsx": [
       "button «Escanear etiqueta con la cámara»"
+    ],
+    "components/existencias/CamaraExistencias.tsx": [
+      "button «{tanda.aviso.accion.texto}»",
+      "SegmentoDeslizante «Qué hacer con la cámara»",
+      "Boton «{textoDeListo(tanda.prendas)}»",
+      "button «Buscar escribiendo»"
     ],
     "components/existencias/ColoresDelModelo.tsx": [
       "button «{lectura}»"

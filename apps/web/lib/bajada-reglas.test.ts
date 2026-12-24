@@ -34,6 +34,7 @@ import {
   leerRespuestaDeBajada,
   loQueFalta,
   nombreDePrenda,
+  pasoDeCantidad,
   quitarLinea,
   resolverTokenReusado,
   respuestaResuelveLaMarca,
@@ -442,6 +443,19 @@ describe("la lista: sumar, fijar y quitar", () => {
     expect(fijarCantidad(LISTA, BLUSA, Number.NaN)).toEqual(LISTA);
     expect(fijarCantidad(LISTA, BLUSA, 2.5)).toEqual(LISTA);
     expect(fijarCantidad(LISTA, BLUSA, Number.POSITIVE_INFINITY)).toEqual(LISTA);
+  });
+
+  it("pasoDeCantidad: + y − de la cámara, sin pasar de lo que hay en el almacén", () => {
+    expect(pasoDeCantidad(LISTA, BLUSA, 1)[1]).toEqual({ varianteId: BLUSA.varianteId, cantidad: LISTA[1].cantidad + 1 });
+    expect(pasoDeCantidad([{ varianteId: BLUSA.varianteId, cantidad: 5 }], BLUSA, 1)).toEqual([{ varianteId: BLUSA.varianteId, cantidad: 5 }]);
+  });
+
+  it("pasoDeCantidad: bajarla a 0 la saca y el + la trae de vuelta", () => {
+    const vacia = pasoDeCantidad([{ varianteId: BLUSA.varianteId, cantidad: 1 }], BLUSA, -1);
+    expect(vacia).toEqual([]);
+    expect(pasoDeCantidad(vacia, BLUSA, 1)).toEqual([{ varianteId: BLUSA.varianteId, cantidad: 1 }]);
+    expect(pasoDeCantidad(vacia, BLUSA, -1)).toEqual([]);
+    expect(pasoDeCantidad([], SOLO_PISO, 1)).toEqual([]);
   });
 
   it("quitarLinea saca solo esa prenda", () => {
