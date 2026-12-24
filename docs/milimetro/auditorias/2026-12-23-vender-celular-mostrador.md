@@ -8,7 +8,7 @@ Resumen: 0 graves · 0 medias · 4 leves.
 | Contraste de la pantalla principal | 0 textos bajo 4,5 a 1, en claro y en oscuro; el blanco sobre el rojo da 4,9 |
 | Tamaño para el dedo | todo a 44 px de alto o más, salvo la caja donde se escribe la cantidad (34 × 34, entre «−» y «+») |
 | Desborde a 375 px | ninguno (375 de 375) |
-| Computadora y tablet | 18 capturas antes y después a 1440, 1024, 768 y 640: 16 idénticas; en 2 cambian 54 y 26 píxeles sueltos, que no se ven |
+| Computadora y tablet | 18 capturas antes y después a 1440, 1024, 768 y 640: 12 idénticas; en 6 cambian entre 2 y 130 píxeles sueltos, que no se ven |
 
 ## Lo que se arregló al mirarla
 - «Ver stock» casi no se leía sobre la cámara: ahora es letra clara sobre una pastilla oscura.
