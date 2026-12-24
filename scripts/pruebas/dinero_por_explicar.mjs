@@ -22,6 +22,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_SIN_LIBRO } from "./_deshacer_20261223214000.mjs";
 
 const arg = (nombre, porDefecto) => {
   const i = process.argv.indexOf(nombre);
@@ -31,7 +32,8 @@ const CONTENEDOR = arg("--contenedor", "supabase_db_cayla-retail");
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // colaboradora — Tienda Trujillo
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", "20261213183000_diferencia_de_dinero_por_explicar.sql"), "utf8");
+// Parcha `fn_flujo_lineas`, cuyo cuerpo 20261223214000 (ADR-0769) mudó a su `_de`: va entre su deshacer y su rehacer.
+const MIGRACION = PEGAR_DE_NUEVO_SIN_LIBRO(readFileSync(join(RAIZ, "supabase", "migrations", "20261213183000_diferencia_de_dinero_por_explicar.sql"), "utf8"));
 
 function psql(sql) {
   return execFileSync(
@@ -266,7 +268,7 @@ select 'al_anular|' || (${CUADRE});
     "retail.fn_asientos_dinero_y_caja(date, date, boolean, uuid[])",
     "retail.fn_bal_otro_camino(date)",
     "retail.fn_conciliacion_contable(date)",
-    "retail.fn_flujo_lineas(date, date)",
+    "retail.fn_flujo_lineas_de(date, date, retail.dinero_libro_armado)",
     "retail.fn_flujo_lado(text)",
     "retail.fn_cierre_mes_estado(date)",
     "retail.registrar_conciliacion(uuid, date, numeric, text)",

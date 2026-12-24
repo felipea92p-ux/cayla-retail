@@ -47,6 +47,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { DESHACER_20261130142000 } from "./_deshacer_20261130142000.mjs";
 import { DESHACER_LINEAS, REHACER_LINEAS } from "./_deshacer_20261205151000.mjs";
+import { DESHACER_LIBRO_UNA_VEZ, REHACER_LIBRO_UNA_VEZ } from "./_deshacer_20261223214000.mjs";
 
 const ARG_CONTENEDOR = process.argv.indexOf("--contenedor");
 const CONTENEDOR_LOCAL = ARG_CONTENEDOR > 0 ? process.argv[ARG_CONTENEDOR + 1] : "supabase_db_cayla-retail";
@@ -1039,7 +1040,9 @@ async function main() {
   // Las líneas del Balance (20261205151000, ADR-0734) son las más nuevas: se deshacen primero y se vuelven a pegar al final, porque reemplazan el
   // cuerpo de `fn_bal_stock` que 115000 y 053000 parchan (ver _deshacer_20261205151000.mjs). Después, 20261130142000 (ADR-0724): se deshace
   // antes de pegar las viejas (ver _deshacer_20261130142000.mjs).
+  // Y 20261223214000 (ADR-0769), la más nueva de todas: 053000 parcha `fn_flujo_lineas`, cuyo cuerpo ella mudó a su `_de`.
   const dosVeces = correr(`${PREPARAR_BASE}
+${DESHACER_LIBRO_UNA_VEZ}
 ${DESHACER_LINEAS}
 ${DESHACER_20261130142000}
 ${DESHACER_GRUPO_WEB}
@@ -1050,6 +1053,7 @@ ${actividad10.join("\n")}
 ${CUPON_WEB}
 ${REHACER_GRUPO_WEB}
 ${REHACER_LINEAS}
+${REHACER_LIBRO_UNA_VEZ}
 set local request.jwt.claim.sub = '${FELIPE}';
 ${pagado("a")}
 select pg_temp.aceptada(:'a'), pg_temp.serie_nota(:'tru');
