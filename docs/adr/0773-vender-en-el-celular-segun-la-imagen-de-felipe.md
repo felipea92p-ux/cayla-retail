@@ -16,6 +16,8 @@ En el celular, Vender abría en el catálogo y el ticket vivía detrás de una b
 
 1. **Las prendas de la venta a la vista** y, fijo abajo, cómo agregar otra: «Escanear QR» (el botón principal), Buscar, Catálogo y Sin registrar.
 2. **«Cobrar» con el total**, encima de una barra con Venta, Apartados, Caja y Más.
+   Entre la lista y eso van el total y ocho acciones, cuatro por fila y todas a la vista: Cliente, Descuento, Bolsa, A la caja, Apartar, En espera, Cupón y
+   Nota. Primero iban en una fila que se deslizaba; Felipe la vio y las últimas «se pierden».
 3. **«Más» guarda lo que se usa poco:** Separé una dañada, Cambios, Devoluciones, Historial, Proformas, Impresión y Cerrar caja.
 4. **La cámara deja cobrar:** muestra las prendas leídas y el total, con «Listo» y «Cobrar».
 5. **«Ventas de hoy» se puede tapar** con el ojo; lo recuerda cada equipo.

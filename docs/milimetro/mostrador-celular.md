@@ -8,6 +8,7 @@ Escrita el **2026-12-23** (ADR-0773). El diseño es la imagen de Felipe; esta fi
 | «Escanear QR» y «Cobrar» | ancho completo, rojo `#e10f1f` con letra blanca: 4,9 a 1 | Norma: WCAG 1.4.3 pide 4,5 |
 | Dónde van | abajo, en un panel fijo | Práctica: es donde llega el pulgar |
 | Alto del panel | 275 px a 812 de alto; 237 a 667 | La lista reserva ese alto para que nada quede tapado |
+| Acciones del ticket | dos filas de cuatro, 52 px de alto, pegadas al panel | Todas a la vista: una fila que se desliza esconde las últimas |
 | Letra | 13 px o más, de la escala del `@theme` | Regla del repo (ADR-0691) |
 | Íconos | 16 y 20 px | Regla del repo («Una función, una pieza») |
 | Separación | múltiplos de 4 | Regla del repo (ADR-0350) |

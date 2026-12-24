@@ -15,12 +15,14 @@ Resumen: 0 graves · 0 medias · 4 leves.
 - «−» y «+» medían 40 × 42 para el dedo: ahora, 44.
 - El menú cerrado dejaba una sombra gris en el borde izquierdo.
 - La hoja «Buscar» mostraba «Escanear QR» en vez del campo para escribir.
+- Las acciones del ticket iban en una fila que se deslizaba y las últimas no se veían: ahora son ocho, en dos filas de cuatro (Felipe).
+- Con pocas prendas quedaba un vacío entre esas acciones y el panel: ahora quedan 11 px a 812 y a 932 de alto (Felipe).
 
 ## Queda
 - Leve: la caja de la cantidad mide 34 px.
 - Leve: la hoja de descuento y la de cobro siguen en crema y con botón negro. No cambiaron.
 - Leve: la lista de la cámara y las tarjetas del catálogo todavía separan con «·». No cambiaron.
-- Leve: a 375 px hay que deslizar la fila de acciones del ticket para ver «Apartar», «En espera», «Cupón» y «Nota».
+- Leve: con dos o más prendas en un teléfono de 812 de alto o menos, hay que bajar un poco para ver las ocho acciones.
 
 ## No medido
 Safari en un iPhone, la cámara de verdad y el anillo de foco con teclado.

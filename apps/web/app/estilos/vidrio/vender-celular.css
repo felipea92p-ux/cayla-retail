@@ -71,12 +71,21 @@
   /* ---------- El contenido ---------- */
   .mv {
     --mv-alto-panel: 286px;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - var(--mv-arriba));
+    --mv-arriba: 66px;
     margin-top: -14px;
     padding-bottom: calc(var(--mv-alto-panel) + env(safe-area-inset-bottom));
     color: var(--color-tinta);
   }
   /* Con el motivo a la vista («Marca de quién sale…») el panel crece: la reserva también. */
   .mv:has(.mv-motivo) { padding-bottom: calc(var(--mv-alto-panel) + 72px + env(safe-area-inset-bottom)); }
+  .mv > section { display: flex; flex: 1; flex-direction: column; }
+  .mv-pie { margin-top: auto; }
+  /* El alto del panel ya lo reserva el mostrador: el aire que deja el marco al final sería espacio vacío de más. */
+  body:has(.mv) main,
+  body:has(.mv) main .pv-mesa { padding-bottom: 0; }
   .mv-titulo { font-family: var(--font-sans); font-size: 27px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
   .mv-vacio { display: flex; flex-direction: column; align-items: center; padding-top: 20px; text-align: center; }
   .mv-bolsa { position: relative; height: 190px; aspect-ratio: 220 / 230; }
@@ -94,8 +103,8 @@
   /* El teclado del teléfono sube el campo a la vista: que no quede detrás del panel fijo. */
   .mv-nota input { scroll-margin-bottom: calc(var(--mv-alto-panel) + 16px); }
 
-  .mv-chips { display: flex; gap: 8px; margin-inline: -16px; padding: 14px 16px 16px; overflow-x: auto; scrollbar-width: none; }
-  .mv-chips::-webkit-scrollbar { display: none; }
+  /* Todas a la vista, cuatro por fila: en una fila que se desliza, las últimas se perdían (Felipe 2026-12-23). */
+  .mv-acciones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-block: 12px 4px; }
 }
 
 /* Lo que también se dibuja fuera del mostrador (en la hoja «Más» y sobre la cámara): sin depender del ancho. */
@@ -115,6 +124,22 @@
 }
 .mv-chip::after { content: ""; position: absolute; inset: -5px 0; }
 .mv-chip:disabled { opacity: 0.5; }
+
+.mv-accion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 52px;
+  border: 1px solid var(--mv-borde);
+  border-radius: var(--radius-campo);
+  background: var(--mv-fondo);
+  color: var(--color-tinta);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.mv-accion:disabled { opacity: 0.5; }
 
 .mv-loseta {
   display: flex;
@@ -147,9 +172,9 @@
 }
 .mv-grande[data-peso="borde"] { border: 1px solid var(--mv-borde); background: var(--mv-fondo); color: var(--color-tinta); font-weight: 500; }
 .mv-grande:disabled { background: var(--mv-apagado); color: var(--mv-apagado-letra); }
-:is(.mv-chip, .mv-loseta, .mv-grande, .mv-destino) { transition: transform 120ms var(--ease-cayla), background-color 200ms var(--ease-cayla); }
-:is(.mv-chip, .mv-loseta, .mv-grande, .mv-destino):active:not(:disabled) { transform: scale(0.98); }
-:is(.mv-chip, .mv-loseta, .mv-grande, .mv-destino, .mv button):focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
+:is(.mv-chip, .mv-accion, .mv-loseta, .mv-grande, .mv-destino) { transition: transform 120ms var(--ease-cayla), background-color 200ms var(--ease-cayla); }
+:is(.mv-chip, .mv-accion, .mv-loseta, .mv-grande, .mv-destino):active:not(:disabled) { transform: scale(0.98); }
+:is(.mv-chip, .mv-accion, .mv-loseta, .mv-grande, .mv-destino, .mv button):focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
 
 /* ---------- El panel de abajo ---------- */
 .mv-panel {
@@ -195,7 +220,7 @@
 }
 /* El teléfono acostado: un panel fijo taparía la venta entera. Va al final del contenido, como una sección más. */
 @media (max-height: 500px) {
-  .mv, .mv:has(.mv-motivo) { padding-bottom: 0; }
+  .mv, .mv:has(.mv-motivo) { min-height: 0; padding-bottom: 0; }
   .mv-panel { position: static; margin-inline: -16px; }
 }
 

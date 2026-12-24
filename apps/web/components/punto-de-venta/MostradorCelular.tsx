@@ -28,6 +28,7 @@ import type { DetalleVariante } from "@/lib/ticket-linea-reglas";
 const CANTIDAD_DE_LINEA = reglaDeEntero();
 const NOTA_MAX = 200;
 const ICONO_CHIP = "h-4 w-4 shrink-0";
+const ICONO_ACCION = "h-5 w-5 shrink-0";
 
 const miles = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** «S/ 2,450.00», con el espacio que no se corta (ADR-0413). */
@@ -207,7 +208,8 @@ export function MostradorCelular({
                 />
               ))}
             </div>
-            <div className="pt-3" data-guia="vender.ticket-pie">
+            {/* Con pocas prendas, el total y sus acciones bajan hasta el panel: lo que sobra queda debajo de la lista, no en medio. */}
+            <div className="mv-pie pt-3" data-guia="vender.ticket-pie">
               {descontado > 0 && (
                 <p className="flex justify-between gap-3 pb-1.5 text-detalle">
                   <span className="text-secundario">Descuento</span>
@@ -240,48 +242,48 @@ export function MostradorCelular({
                 <strong className="text-xl font-bold tabular-nums">{soles(total)}</strong>
               </p>
             </div>
-            <div className="mv-chips">
+            <div className="mv-acciones">
               {!hayCliente && (
-                <button type="button" onClick={hacer.cliente} data-guia="vender.cliente" className="mv-chip">
-                  <UserRound className={ICONO_CHIP} aria-hidden />
+                <button type="button" onClick={hacer.cliente} data-guia="vender.cliente" className="mv-accion">
+                  <UserRound className={ICONO_ACCION} aria-hidden />
                   Cliente
                 </button>
               )}
-              <button type="button" onClick={() => hacer.descuento(null)} className="mv-chip">
-                <Percent className={ICONO_CHIP} aria-hidden />
+              <button type="button" onClick={() => hacer.descuento(null)} className="mv-accion">
+                <Percent className={ICONO_ACCION} aria-hidden />
                 Descuento
               </button>
               {hacer.bolsa && (
-                <button type="button" onClick={hacer.bolsa} data-guia="vender.bolsas" className="mv-chip">
-                  <ShoppingBag className={ICONO_CHIP} aria-hidden />
+                <button type="button" onClick={hacer.bolsa} data-guia="vender.bolsas" className="mv-accion">
+                  <ShoppingBag className={ICONO_ACCION} aria-hidden />
                   Bolsa
                 </button>
               )}
               {hacer.mandarACaja && (
-                <button type="button" onClick={hacer.mandarACaja} disabled={mandando} aria-busy={mandando || undefined} data-guia="vender.mandar-a-caja" className="mv-chip">
-                  <Send className={ICONO_CHIP} aria-hidden />
-                  {mandando ? "Mandando a la caja…" : "Mandar a la caja"}
+                <button type="button" onClick={hacer.mandarACaja} disabled={mandando} aria-label="Mandar a la caja" aria-busy={mandando || undefined} data-guia="vender.mandar-a-caja" className="mv-accion">
+                  <Send className={ICONO_ACCION} aria-hidden />
+                  {mandando ? "Mandando…" : "A la caja"}
                 </button>
               )}
               {hacer.apartar && (
-                <button type="button" onClick={hacer.apartar} data-guia="vender.apartados" className="mv-chip">
-                  <Bookmark className={ICONO_CHIP} aria-hidden />
+                <button type="button" onClick={hacer.apartar} data-guia="vender.apartados" className="mv-accion">
+                  <Bookmark className={ICONO_ACCION} aria-hidden />
                   Apartar
                 </button>
               )}
-              <button type="button" onClick={hacer.enEspera} className="mv-chip">
-                <CirclePause className={ICONO_CHIP} aria-hidden />
+              <button type="button" onClick={hacer.enEspera} className="mv-accion">
+                <CirclePause className={ICONO_ACCION} aria-hidden />
                 En espera
               </button>
               {!vale && (
-                <button type="button" onClick={hacer.cupon} data-guia="vender.codigo-cupon-boton" className="mv-chip">
-                  <Ticket className={ICONO_CHIP} aria-hidden />
+                <button type="button" onClick={hacer.cupon} data-guia="vender.codigo-cupon-boton" className="mv-accion">
+                  <Ticket className={ICONO_ACCION} aria-hidden />
                   Cupón
                 </button>
               )}
               {!conNota && (
-                <button type="button" onClick={() => setNotaAbierta(true)} className="mv-chip">
-                  <StickyNote className={ICONO_CHIP} aria-hidden />
+                <button type="button" onClick={() => setNotaAbierta(true)} className="mv-accion">
+                  <StickyNote className={ICONO_ACCION} aria-hidden />
                   Nota
                 </button>
               )}
