@@ -234,6 +234,8 @@ insert into retail.gastos (ubicacion_id, categoria, descripcion, fecha, monto_to
 select e.taller, x.c, 'prueba diario', x.f, x.m, 0, 'transferencia', 'vigente'
   from e cross join lateral (values ('telas_insumos', least(e.mes + 2, e.hoy), 111.11), ('maquila', least(e.mes + 2, e.hoy) - 1, 222.22), ('telas_insumos', e.mes, 33.33), ('maquila', e.fin_ant, 44.44),
                                     ('telas_insumos', e.mes_foto + 9, 55.55), ('maquila', e.mes_foto + 8, 66.66)) x(c, f, m);
+-- Sin estadísticas de lo recién insertado, Postgres elige planes malos y la prueba tarda el doble.
+analyze retail.devolucion_items, retail.devoluciones, retail.empresa_sedes, retail.gastos, retail.movimientos, retail.movimientos_dinero, retail.parametros_tributarios, retail.pos_abonos_lotes, retail.pos_tarifas, retail.prendas_por_regularizar, retail.terminales, retail.venta_anulacion_items, retail.venta_items, retail.venta_pagos, retail.ventas;
 set local session_replication_role = origin;
 
 -- La configuración de cada fase: el punto de partida del Balance, desde cuándo cuenta Finanzas, y las fotos de los dos meses anteriores tomadas de nuevo
@@ -449,6 +451,7 @@ const HUELLA = `(select md5(string_agg(p.oid::regprocedure::text || md5(p.prosrc
 const GUION = `
 set statement_timeout = '${TOPE}s';
 set lock_timeout = '10s';
+set jit = off; -- compilar cada lectura tarda más que leerla, y no cambia ninguna cifra
 begin;
 set local search_path = retail, public, extensions;
 select 'ESTRUCTURA|aplicada|' || (to_regtype('retail.diario_armado') is not null and to_regclass('retail.movimientos_de_conteo_idx') is not null

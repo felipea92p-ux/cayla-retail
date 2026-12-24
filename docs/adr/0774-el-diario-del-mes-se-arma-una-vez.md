@@ -85,7 +85,7 @@ Además, la página de Balance todavía arma el mismo diario del mes en cuatro c
 - **`pnpm pruebas:diario-del-mes-una-vez`** (39 de 39): 392 lecturas comparadas byte por byte con las funciones de `main`. Son cuatro cuentas (líder,
   integrante, terminal y una que no existe) y cinco configuraciones: la de siempre, con la foto de un mes vencida; el arranque a mitad de este mes, a
   mitad de un mes con foto, y mañana; y Finanzas empezando este mes, sin foto. Cuenta cuántas veces se arma el diario, y quince versiones rotas a propósito salen distintas: si no, la comparación no probaría nada.
-- **Las 123 pruebas de Finanzas y su vecindad**, con la migración puesta en una base limpia: @@TANDA@@
+- **Las 127 pruebas de Finanzas y su vecindad**, con la migración puesta en una base limpia y `main` al día: todas en verde.
 - **La web:** cinco pruebas nuevas de `fallaDelGrupo`, vistas fallar antes de escribirla.
 
 Muchas pruebas vuelven a pegar migraciones viejas que buscan un texto que ya cambió. `_deshacer_20261224171000.mjs` deshace esta antes y la vuelve a
