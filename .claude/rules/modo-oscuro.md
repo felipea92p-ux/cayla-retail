@@ -28,7 +28,9 @@ Lo que se exige a toda pantalla, modal o pieza nueva o editada:
    del club) lleva `.papel-fijo` (vuelve a declarar los tokens claros) o, si ya es blanco por sí mismo, `data-papel`. El color de una
    PRENDA (la baldosa de `MosaicoPrenda`, la muestra de un tejido) es dato: no cambia, lleva `data-color-dato`, y el texto que se
    escribe encima usa `--color-tinta-fija` / `--color-crema-fija` (idénticos en los dos temas), nunca `tinta`/`crema`. Una pantalla
-   de cámara sobre el video es negra en los dos temas (`bg-tinta-fija` + `.papel-fijo`, como los tres visores).
+   de cámara sobre el video es negra en los dos temas (`bg-tinta-fija` + `.papel-fijo`, como los tres visores), y lo que se toca ahí lleva los
+   colores fijos: un segmento, `segmento-sobre-video`; un botón, `boton-sobre-video`. La gota de siempre es translúcida y su letra queda negra sobre
+   negro (Felipe 2026-12-23; lo vigila `lib/sobre-el-video.test.ts`). Mejor aún, las palabras van en la bandeja de abajo, no sobre el video.
 4. **El texto tiene tres tonos, iguales en los dos temas (ADR-0694, Felipe 2026-11-23):** el dato en `text-tinta`, lo que acompaña en
    `text-secundario` (tinta al 80 %) y lo más tenue que se lee en `text-tenue` (al 64 %). **El café no es texto**: `taupe` queda para líneas y
    bordes, y `taupe-profundo` vale lo mismo que `secundario`. Las clases de antes ya se traducen solas en `tema.css` (con `:where`, para no

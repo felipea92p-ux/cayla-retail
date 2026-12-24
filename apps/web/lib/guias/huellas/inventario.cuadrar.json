@@ -2,7 +2,7 @@
   "guia": "inventario.cuadrar",
   "ruta": "/inventario/cuadrar",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 28,
+  "total": 29,
   "controles": {
     "app/(app)/inventario/cuadrar/page.tsx": [
       "Volver «/inventario»",
@@ -41,6 +41,9 @@
     "components/cuadre-piso/ResultadoCuadre.tsx": [
       "BotonVer «Ir a Existencias»",
       "BotonVer «Ver Movimientos»"
+    ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
     ]
   }
 }

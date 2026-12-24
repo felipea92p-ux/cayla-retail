@@ -280,6 +280,16 @@ export function fijarCantidad(lineas: readonly LineaBajada[], prenda: PrendaBaja
   return lineas.map((l) => (l.varianteId === prenda.varianteId ? { ...l, cantidad: nueva } : l));
 }
 
+/**
+ * Un toque en − o + de la bandeja de la cámara. En 0 la línea sale de la lista, pero la prenda sigue a la vista en la bandeja: el
+ * + la trae de vuelta (antes no hacía nada).
+ */
+export function pasoDeCantidad(lineas: readonly LineaBajada[], prenda: PrendaBajable, paso: number): LineaBajada[] {
+  const linea = lineas.find((l) => l.varianteId === prenda.varianteId);
+  if (linea) return fijarCantidad(lineas, prenda, linea.cantidad + paso);
+  return paso > 0 && prenda.almacenDisponible > 0 ? sumarLectura(lineas, prenda.varianteId) : [...lineas];
+}
+
 export function quitarLinea(lineas: readonly LineaBajada[], varianteId: string): LineaBajada[] {
   return lineas.filter((l) => l.varianteId !== varianteId);
 }

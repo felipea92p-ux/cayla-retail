@@ -48,7 +48,6 @@
       "button «{`Agregar ${lectura.prenda?.referencia ?? lectura.codigo}»",
       "button «Cerrar la cámara»",
       "SegmentoDeslizante «Qué hace la cámara con lo que lee»",
-      "button «{linterna.encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»",
       "button «Buscar por nombre»",
       "button «{l.cantidad > 1 ? `Quitar una ${l.referencia}»",
       "button «Ver ticket»"
@@ -168,6 +167,9 @@
       "CampoSelect «Mes del cumpleaños»",
       "CampoTexto «Año del cumpleaños (opcional)»",
       "button «Omitir por ahora»"
+    ],
+    "components/escaner/useLinterna.tsx": [
+      "button «{encendida ? \"Apagar la linterna\" : \"Encender la linterna\"}»"
     ],
     "components/punto-de-venta/AccesosVenta.tsx": [
       "button «vender.mas»",

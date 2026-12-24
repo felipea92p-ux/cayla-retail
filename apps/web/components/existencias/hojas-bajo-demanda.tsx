@@ -23,4 +23,4 @@ export const BuscarPrendaBajoDemanda = hojaBajoDemanda(
 export const AjustarInventarioBajoDemanda = hojaBajoDemanda(() => import("@/components/AjustarInventarioModal").then((m) => m.AjustarInventarioModal), "«Ajustar inventario»");
 
 // La cámara para escanear una prenda: en el celular es por donde se entra a una prenda, así que Existencias también la precarga en reposo.
-export const EscanerBusquedaBajoDemanda = hojaBajoDemanda(() => import("@/components/EscanerBusqueda").then((m) => m.EscanerBusqueda), "la cámara");
+export const CamaraExistenciasBajoDemanda = hojaBajoDemanda(() => import("@/components/existencias/CamaraExistencias").then((m) => m.CamaraExistencias), "la cámara");
