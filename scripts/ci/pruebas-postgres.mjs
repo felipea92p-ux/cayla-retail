@@ -1216,7 +1216,8 @@ export const PRUEBAS = [
   // Dañadas (ADR-0328 act. 10): reportar desde Existencias mueve lo LIBRE del piso o del almacén a la cuarentena y abre
   // su fila (todo o nada, lo apartado no se mueve, firma, marca de reintento, candado de Existencias y de la sede);
   // «Se arregló» la devuelve al ALMACÉN, solo el líder y con nota; ninguna de las dos es pérdida (traslado interno);
-  // los candados del esquema (tres orígenes, arreglo con nota, un movimiento por dañada). Cada caso: ROLLBACK.
+  // los candados del esquema (tres orígenes, arreglo con nota, un movimiento por dañada); subir el archivo de la foto pide lo mismo que
+  // registrarla (ADR-0775). Cada caso: ROLLBACK.
   "pruebas:danadas-reportar-arreglar",
 
   // Dañadas (ADR-0640): «Me equivoqué de prenda» devuelve la equivocada a su lugar y lleva la correcta (otra talla o color del mismo
@@ -2751,7 +2752,8 @@ export const PRUEBAS = [
   // Toda función `security definer` que una cuenta puede llamar pregunta si es del equipo y obedece la respuesta, o está declarada pública con
   // su motivo (ADR-0770): las llama de verdad, todas, como el líder y como cuatro cuentas sin acceso (solo Dynamic, alta pendiente, cesada,
   // sin persona), en una base propia que copia de la local y borra al final. Una función nueva que no pregunta sale roja con qué hacer. Trae su
-  // control: cinco funciones hechas a propósito. No toca la base compartida.
+  // control: cinco funciones hechas a propósito. Y lo mismo en las subidas (ADR-0775): toda política que deja escribir en un bucket `retail-…`
+  // pregunta por el permiso, y esas cuentas no suben, cambian ni borran un archivo. No toca la base compartida.
   "pruebas:puerta-de-cada-funcion",
 
   // Toda función que llama una ruta de cron (`RUTAS_DE_CRON`) la puede ejecutar `service_role`: una función nueva de `retail` no nace con ese

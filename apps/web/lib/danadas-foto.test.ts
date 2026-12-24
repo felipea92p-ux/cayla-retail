@@ -20,6 +20,7 @@ import {
 const leer = (a: string) => readFileSync(join(__dirname, "..", "..", "..", "supabase", "migrations", a), "utf8").replace(/--[^\n]*/g, "");
 const TABLA = leer("20261029034000_danadas_foto_del_dano.sql");
 const BUCKET = leer("20261029045000_danadas_foto_bucket.sql");
+const SUBIDA = leer("20261224192000_danadas_subir_foto_pide_el_permiso.sql");
 
 describe("el contrato con la base", () => {
   it("la RPC y sus parámetros son los de la migración, y los hints que la pantalla lee existen", () => {
@@ -45,6 +46,16 @@ describe("el contrato con la base", () => {
     expect(BUCKET).toContain("retail.fn_puede_ver_foto_danada(name)");
     expect(TABLA).not.toMatch(/\b(create|drop)\s+policy\b/i);
     expect(TABLA).toMatch(/enable row level security/i);
+  });
+
+  it("subir el archivo pide lo mismo que registrarlo, y la ruta que arma la pantalla tiene la forma que la base exige (ADR-0775)", () => {
+    for (const sql of [TABLA, SUBIDA]) expect(sql).toContain("retail.fn_ve_modulo('existencias')");
+    expect(SUBIDA).toContain(`bucket_id = '${BUCKET_FOTOS_DANADAS}'`);
+    expect(SUBIDA).toContain("retail.fn_puede_ver_danada(split_part(name, '/', 1)::uuid)");
+    const forma = new RegExp(/name ~ '([^']+)'/.exec(SUBIDA)![1]);
+    const id = "aaaaaaaa-1111-4111-8111-00000000000a";
+    expect(rutaDeFotoDanada(id, "Botón rotó.JPG", "u1")).toMatch(forma);
+    for (const ruta of ["foto.jpg", `${id}`, `${id}x/foto.jpg`, `x${id}/foto.jpg`, `/${id}/foto.jpg`, `../${id}/foto.jpg`]) expect(ruta).not.toMatch(forma);
   });
 });
 
