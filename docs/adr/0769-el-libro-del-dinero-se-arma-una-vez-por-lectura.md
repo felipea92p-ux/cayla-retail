@@ -1,7 +1,7 @@
 # ADR-0769 · El libro del dinero se arma una sola vez por lectura
 
-- **Fecha:** 2026-12-23 · **Estado:** construido y probado en local, **sin pegar en producción** (`20261223214000_libro_del_dinero_una_vez.sql`,
-  una sola parte; la pega Felipe). Solo base: la web no cambia y funciona antes y después.
+- **Fecha:** 2026-12-23 · **Estado:** construido, probado en local y **pegado en producción el 2026-12-23 por la noche**
+  (`20261223214000_libro_del_dinero_una_vez.sql`, una sola parte). Solo base: la web no cambia y funciona antes y después.
 - **Pidió:** la sesión del informe de rendimiento del 2026-12-22, con el visto bueno de Felipe para corregir sus hallazgos. Es la lectura que
   ADR-0761 (PR 2180, sin fusionar al escribir esto) dejó fuera a propósito: «va en su propia sesión».
 - **Sigue a:** ADR-0661 («Movimientos» en una sola lectura), ADR-0622 (candado md5, medir con un año de datos), ADR-0621 (los fondos).
@@ -122,8 +122,10 @@ bloques son los de la octava llamada; el tiempo, la mediana de las ocho.
 
 ## Qué queda sin verificar
 
-- **Producción.** Nada se midió ni se pegó allá. Si se mantiene la proporción de la copia, «Movimientos» pasaría de 4,2 s a menos de 1 s: es una
-  proyección, se confirma midiendo después de pegar.
+- **La media de «Movimientos» en producción.** Se pegó el 2026-12-23 por la noche y las siete huellas de los períodos cerrados salieron idénticas antes
+  y después («Movimientos» de seis días, el Flujo del mes pasado y del mes hasta ayer, los saldos de ayer, por sede y al fin del mes, y lo que no tiene
+  cuenta). Con la base en caliente, una llamada de «Movimientos» bajó de 0,78 s a 0,29 s y el Flujo del mes, de 0,27 s a 0,14 s. La media histórica era
+  otra cosa, 4,2 s, porque cuenta también las llamadas en frío y con la base cargada: si esa bajó, lo dirá `pg_stat_statements` con unos días de uso.
 - **Lo rápido del Resumen sigue leyendo mucho.** Baja un tercio en tiempo y 13 % en bloques: se ahorra cuatro libros, pero lo más pesado de esa lectura
   es la parte de la proyección que busca de quién es cada línea vendida (ADR-0761, «Lo que no se pudo bajar», 3). Es otro trabajo.
 - **La conciliación contable** (`fn_conciliacion_contable`) también arma el libro más de una vez. No estaba en este encargo.
