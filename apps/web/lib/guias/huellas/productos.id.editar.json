@@ -2,7 +2,7 @@
   "guia": "productos.id.editar",
   "ruta": "/productos/[id]/editar",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 172,
+  "total": 173,
   "controles": {
     "app/(app)/productos/[id]/editar/page.tsx": [
       "Volver «{volverA}»"
@@ -145,6 +145,7 @@
     "components/ficha-producto/MatrizStockFicha.tsx": [
       "SegmentoDeslizante «Qué se escribe en la tabla»",
       "button «Reintentar»",
+      "SegmentoDeslizante «A qué cambia el precio que escribes»",
       "button «editar.corregir-talla»",
       "button «{quitarTitulo}»",
       "button «{`Ver ${nombreColor}»",
