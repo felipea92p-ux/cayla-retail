@@ -296,11 +296,21 @@ select tr.variante_id, t.ubicacion_destino_id, coalesce(t.sububicacion_destino_i
     gravedad: 2,
     nivel: "cruzada",
     clave: ["movimiento_id"],
-    dice: "Todo movimiento de stock lo firma una persona (`usuario_id`): un movimiento sin autor no se puede explicar en el conteo del mes.",
+    dice: "Todo movimiento de stock se explica: lo firma una persona (`usuario_id`) o lo declara, en la misma operación, el proceso que lo hizo solo (`movimientos_automaticos`, ADR-0776). Uno sin persona y sin declarar no se puede explicar en el conteo del mes. Única excepción, por fecha: los conteos cerrados desde una terminal antes del 5 de octubre de 2026, cuando la base todavía los dejaba cerrar sin responsable.",
     sql: `
-select id as movimiento_id, tipo, variante_id, ubicacion_id, cantidad, created_at
-  from retail.movimientos where usuario_id is null`,
-    sinAutoprueba: "`movimientos` es un libro inmutable a propósito (dos disparadores ENABLE ALWAYS): ni en una transacción revertida se puede tocar sin apagarlos, y eso es justo lo que no se hace aquí",
+select m.id as movimiento_id, m.tipo, m.variante_id, m.ubicacion_id, m.cantidad, m.created_at
+  from retail.movimientos m
+ where m.usuario_id is null
+   -- ADR-0776: lo que hizo el sistema solo lo declaró su propio proceso, en la operación que lo escribió. Nunca se deduce de la nota.
+   and not exists (select 1 from retail.movimientos_automaticos a where a.movimiento_id = m.id)
+   -- Historia cerrada: un conteo se podía cerrar desde una terminal sin elegir responsable (ADR-0280) hasta que la base empezó a poner a
+   -- quien lo abrió (4 de octubre de 2026, ADR-0328 act. 15). El libro no se edita, así que esos se reconocen por su fecha.
+   and not (m.tipo = 'ajuste' and m.motivo = 'conteo' and m.terminal_id is not null
+            and m.created_at < timestamptz '2026-10-05 00:00:00-05')`,
+    // Se agrega un movimiento sin persona, igual a uno firmado: el libro acepta filas nuevas; lo que no deja es editarlas ni borrarlas.
+    corrompe: `insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo)
+      select variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo from retail.movimientos
+       where usuario_id is not null and tipo = 'salida' order by created_at desc limit 1;`,
   },
   {
     id: "INV-11",

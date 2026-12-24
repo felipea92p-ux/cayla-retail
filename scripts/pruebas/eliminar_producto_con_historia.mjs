@@ -22,6 +22,8 @@
  *   · el cuadre del piso (ADR-0328): un producto cuyas prendas pasaron por el cuadre se elimina con su línea del cuadre (historia
  *     de stock, como una bajada), la cabecera del cuadre de la sede se queda, el candado vuelve a su modo y restaurar la
  *     devuelve idéntica;
+ *   · lo que el sistema hizo solo (ADR-0776): la marca de un apartado que venció se va con su movimiento, queda en el respaldo y
+ *     vuelve idéntica;
  *   · DERIVA: toda tabla que cite `movimientos` está clasificada (la función la borra, o su historia frena el borrado).
  *
  * CÓMO. Igual que `eliminar_producto.mjs`: cada escenario en su transacción con ROLLBACK y sesión simulada con
@@ -510,10 +512,10 @@ select count(*) from respaldo_purgas.filas where purga like 'eliminado %';`);
   // su desenlace; toda fila nace de la recepción de una caja de falla (una línea de traslado de la misma prenda), que ya frena el borrado, así
   // que nunca llega a borrarse.
   const FRENAN = ["devolucion_items", "transferencia_items", "transferencia_recepciones", "prendas_danadas", "envio_extras", "costo_historial", "costo_correcciones", "despacho_recibidos", "traslado_sobrantes", "costo_taller_historial", "vueltas_al_taller", "fallas_del_taller"];
-  // Se van solas, en cascada, cuando la función borra su movimiento: una marca que solo une filas que ya se borran (la
-  // corrección «en la mano» con su bajada, ADR-0328). No se respaldan: restaurar una purga devuelve la corrección y la
-  // bajada, sin la marca que las unía.
-  const EN_CASCADA = ["bajadas_en_mano"];
+  // Se van solas, en cascada, cuando la función borra su movimiento. `bajadas_en_mano` solo une filas que ya se borran (la
+  // corrección «en la mano» con su bajada, ADR-0328) y no se respalda: restaurar devuelve la corrección y la bajada, sin la marca
+  // que las unía. `movimientos_automaticos` (ADR-0776) sí se respalda: sin ella, el movimiento volvería sin explicación (caso 16).
+  const EN_CASCADA = ["bajadas_en_mano", "movimientos_automaticos"];
   const conocidas = [...LAS_BORRA, ...FRENAN, ...EN_CASCADA].map((t) => `'retail.${t}'`).join(", ");
   const cascada = correr(`select coalesce(string_agg(c.conrelid::regclass::text, ', '), 'NINGUNA')
     from pg_constraint c
@@ -585,6 +587,31 @@ select (select count(*) from retail.cuadre_piso_items where movimiento_id = :'m_
   esperar("cuadre · no queda su línea; la cabecera del cuadre de la sede se queda; el candado volvió a su modo; el libro cuadra", r.ok && despues === "0|1|true|0", r);
   esperar("cuadre · el respaldo guarda la línea del cuadre", r.ok && respaldo === "1", r);
   esperar("cuadre · restaurar la devuelve idéntica y el libro sigue cuadrando", r.ok && restaurado === "1|0", r);
+}
+
+// 16. Lo que hizo el sistema solo (ADR-0776): un apartado que venció deja un movimiento sin persona y la marca que dice qué proceso
+// lo soltó. Al eliminar el producto la marca se va con su movimiento y queda en el respaldo; restaurar la devuelve idéntica. Sin eso,
+// el movimiento volvería sin persona y sin explicación, e INV-10 avisaría de algo que nadie hizo mal.
+{
+  const r = correr(`${ESCENA}
+select pg_temp.mov(:'a1', :'tienda', :'piso', 'apartado', 1, 'apartado', :'yo') as _m \\gset
+select pg_temp.mov(:'a1', :'tienda', :'piso', 'liberacion_apartado', 1, 'apartado', null) as m_solo \\gset
+insert into retail.movimientos_automaticos (movimiento_id, proceso) values (:'m_solo', 'apartado_vencido');
+set constraints retail.trg_actividad_movimientos immediate;
+select to_jsonb(t)::text as marca from retail.movimientos_automaticos t where t.movimiento_id = :'m_solo' \\gset
+select retail.eliminar_producto_con_historia(:'pa');
+select count(*) from retail.movimientos_automaticos where movimiento_id = :'m_solo';
+select purga from respaldo_purgas.filas where purga like 'eliminado %' order by id desc limit 1 \\gset
+select count(*) from respaldo_purgas.filas where purga = :'purga' and tabla = 'movimientos_automaticos';
+reset role;
+select set_config('cayla_purga.nombre', :'purga', true) as _c \\gset
+${RESTAURAR}
+select coalesce((select (to_jsonb(t)::text = :'marca')::text from retail.movimientos_automaticos t where t.movimiento_id = :'m_solo'), 'no volvió')
+    || '|' || pg_temp.libro_cuadra_no();`);
+  const [devuelto, quedan, respaldo, restaurado] = lineas(r).filter((x) => !/^\s*$/.test(x)).slice(-4);
+  esperar("automático · se elimina y la marca se va con su movimiento", r.ok && devuelto === "Prueba A" && quedan === "0", r);
+  esperar("automático · el respaldo guarda la marca", r.ok && respaldo === "1", r);
+  esperar("automático · restaurar la devuelve idéntica y el libro sigue cuadrando", r.ok && restaurado === "true|0", r);
 }
 
 console.log(`\n${casos - fallos}/${casos} casos pasaron.`);

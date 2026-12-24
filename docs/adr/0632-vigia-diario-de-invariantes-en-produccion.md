@@ -106,6 +106,13 @@ está en esa cola como pendiente o cerrada sin prenda (`20261109163000`); fuera 
 **Lección para la próxima regla:** el detector se diseñó contra la base local. Antes de encender una regla nueva en el vigía, se corre una
 vez contra producción en solo lectura y se mira de qué está hecho cada conteo grande.
 
+## Actualización 2026-12-24 (ADR-0776): INV-10 distingue lo automático
+
+INV-10 marcaba también lo que el sistema suelta solo (un apartado que venció, un pedido web sin pagar): no lo firma nadie porque nadie lo hizo. Desde
+`20261224193000` (sin pegar en producción) ese movimiento se declara en `retail.movimientos_automaticos`, y la regla marca solo lo que no tiene
+persona ni declaración. Los 9 conteos del 30-sep quedan fuera por su fecha. **Para una regla que cambia:** la semilla borra la línea base de la
+que cambió su consulta, y la ronda siguiente acepta como heredado todo lo que encuentre; por eso esa migración fija la suya.
+
 ## Lo que queda
 
 - El índice único de «un comprobante vivo por venta» (INV-06): primero medir producción con la sonda de la auditoría.

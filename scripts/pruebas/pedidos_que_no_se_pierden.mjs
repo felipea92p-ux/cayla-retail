@@ -24,7 +24,7 @@
  *  11. Permisos: nada abierto a anon; las internas no las llama nadie desde la web.
  *  12. Revisión adversarial: con la reserva liberada a mano, Enviar vuelve a apartar (lo colgado dice «súbela al
  *      almacén», no «Stock insuficiente»); cancelar exige un módulo del pedido; el libro dice qué pasó con la reserva
- *      (nunca «se entrega a la clienta»); Apartados también sube; los candados de sede de las lecturas, del aviso y de
+ *      (nunca «se entrega al cliente»); Apartados también sube; los candados de sede de las lecturas, del aviso y de
  *      subir; un traslado de OTRA sede al mismo destino no descuenta la lista «Para enviar».
  *  13. «No llegó» (decisión del 2026-10-04): «No la tengo» desde la sede que la tiene queda anotado «envia» y la tienda
  *      que pidió le avisa al cliente; lo que ella misma cancela es «pidio» y no pide aviso; el envío que se cierra sin la
@@ -562,7 +562,7 @@ ${K("lim_b", `${stockEn("v1", "lim", "lim_alm")} || ',' || ${stockEn("v1", "lim"
 );
 
 correr(
-  "Cancelar exige un módulo del pedido · el libro dice qué pasó con la reserva (nunca «se entrega a la clienta»)",
+  "Cancelar exige un módulo del pedido · el libro dice qué pasó con la reserva (nunca «se entrega al cliente»)",
   `${sesion(MICAELA)}
 ${pedir("v1")}
 ${rolMicaela(SOLO_ANALISIS)}
@@ -578,7 +578,7 @@ ${intento("subir_c", "format('select retail.subir_pedido_al_almacen(%L::uuid)::t
 ${enviar("ped_c", "tr_c")}
 ${K("nota_enviar", cierreReserva("ped_c"))}
 ${K("notas_v2", "(select string_agg(nota, ' / ' order by nota) from retail.movimientos where variante_id = :'v2' and tipo = 'liberacion_apartado')")}
-${K("entrega", "(select count(*) from retail.movimientos where variante_id in (:'v1', :'v2') and nota like '%se entrega a la clienta%')")}`,
+${K("entrega", "(select count(*) from retail.movimientos where variante_id in (:'v1', :'v2') and nota ~ 'se entrega (a la clienta|al cliente)')")}`,
   (d) => {
     afirmar("con solo Análisis no se cancela (aunque opere la sede que pidió)", j(d.cancelar_sin_modulo)?.estado === "42501" && /Traslados, Apartados ni Vender/.test(j(d.cancelar_sin_modulo)?.msg), d.cancelar_sin_modulo);
     afirmar("…y la reserva de Lima sigue en pie", d.tras_sin_modulo === "pedido:abierto:alm", d.tras_sin_modulo);
@@ -586,7 +586,7 @@ ${K("entrega", "(select count(*) from retail.movimientos where variante_id in (:
     afirmar("el libro: «Pedido de Tienda Trujillo: se canceló el pedido», motivo «otro»", d.nota_cancelar === "Pedido de Tienda Trujillo: se canceló el pedido#otro", d.nota_cancelar);
     afirmar("al enviar: «Pedido de Tienda Trujillo: sale en el traslado», motivo «otro»", d.nota_enviar === "Pedido de Tienda Trujillo: sale en el traslado#otro", d.nota_enviar);
     afirmar("al subir: «se sube al almacén para enviarla»", d.notas_v2 === "Pedido de Tienda Trujillo: sale en el traslado / Pedido de Tienda Trujillo: se sube al almacén para enviarla", d.notas_v2);
-    afirmar("ninguna nota dice «se entrega a la clienta»", d.entrega === "0", d.entrega);
+    afirmar("ninguna nota dice «se entrega al cliente»", d.entrega === "0", d.entrega);
   },
 );
 
