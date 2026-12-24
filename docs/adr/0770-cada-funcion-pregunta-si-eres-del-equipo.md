@@ -26,7 +26,8 @@ dependía de que cada quien se acordara, y nada avisaba.
 5. **Lo público se declara con su motivo:** los vocabularios, el IGV, la página del club, las ofertas de hoy, «quién soy». La lista vive en la
    prueba, y una que ya no hace falta sale roja.
 6. **La prueba** (`pnpm pruebas:puerta-de-cada-funcion`) arma su propia base y su propia escena, y trae su control: cuatro funciones abiertas a
-   propósito que tienen que salir rojas y una con puerta que tiene que salir verde.
+   propósito que tienen que salir rojas y una con puerta que tiene que salir verde. **Desde el 2026-12-24 (ADR-0775)** mira también las subidas de
+   archivos, que no pasan por una función.
 
 ## Qué descarté
 

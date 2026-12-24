@@ -14,6 +14,10 @@
  * Una función nueva que no cumple sale roja con su nombre y con qué hacer. Una declarada que ya no hace falta, también: la lista no guarda
  * permisos viejos.
  *
+ * Y LO MISMO EN LAS SUBIDAS (ADR-0775). Un archivo no pasa por una función: quién lo sube lo decide la política de `storage.objects`. Toda
+ * política que deja escribir en un bucket `retail-…` cumple las mismas dos cosas: (a) cada condición suya llama a una función que llega a una
+ * puerta; (b) con las cuatro cuentas sin acceso, y sin sesión, no se sube, cambia ni borra un archivo en ningún bucket de Retail.
+ *
  * CÓMO. En una base PROPIA (`puerta_<pid>`, copia de la local, que se borra al final): la compartida no se toca. Ahí se quitan los candados
  * de forma y se siembra una fila comodín en cada tabla, todas con el mismo id y enlazadas entre sí; cada función recibe ese id y valores
  * armados con el nombre y el tipo de cada parámetro. No depende de lo que traiga el seed. Cada llamada va en su transacción y se deshace.
@@ -21,7 +25,8 @@
  * LO QUE NO VE. (1) Una función que solo responde con una combinación de valores que la sonda no arma: ahí queda (a). (2) Repetir un envío
  * con el MISMO identificador al azar y el mismo contenido devuelve la respuesta que ya se dio (`fn_intento_con_huella`): es a propósito, y
  * aquí cada identificador es nuevo. (3) Quién entra a QUÉ módulo: eso es de `pnpm pruebas:roles`. (4) Sin sesión: `anon` solo puede ejecutar
- * las cinco de `candado_produccion_y_anon.mjs`.
+ * las cinco de `candado_produccion_y_anon.mjs`. (5) En una subida, que la política pida el permiso JUSTO a quien sí es del equipo (otra sede,
+ * otro módulo): eso es de la prueba de cada pantalla (D13 de `danadas_reportar_arreglar.mjs`).
  *
  * USO
  *   pnpm pruebas:puerta-de-cada-funcion     → necesita el stack local (`npx supabase start`)
@@ -60,9 +65,10 @@ const PUBLICAS = {
     "fn_campanas_en_sede(date,integer,uuid[],uuid)", "fn_campana_rige_en_sede(uuid,uuid)", "fn_ofertas_de_grupo(date,uuid,jsonb,integer)",
     "ofertas_de_grupo_vigentes(uuid)", "ofertas_de_monto_vigentes(uuid)",
   ],
+  // `campanas_firma` es una llave de contadores y el día (ADR-0758): dice que algo cambió, no qué.
   "Una fecha, un contador o un identificador: no dice nada del negocio": [
-    "fn_catalogo_version()", "fn_fecha_contable(uuid,date)", "fn_rol_por_clave(text)", "fn_exige_responsable()", "fn_mermas_asientan_desde()",
-    "fn_sobrantes_asientan_desde()", "fn_cambios_con_documentos_desde()",
+    "fn_catalogo_version()", "campanas_firma(uuid)", "fn_fecha_contable(uuid,date)", "fn_rol_por_clave(text)", "fn_exige_responsable()",
+    "fn_mermas_asientan_desde()", "fn_sobrantes_asientan_desde()", "fn_cambios_con_documentos_desde()",
   ],
   "Quién soy: solo contesta sobre la cuenta que pregunta": [
     "fn_mi_sesion()", "fn_mi_persona_id()", "fn_actor_persona_id(boolean)", "fn_guia_quien()", "fn_mi_sede_de_partida()",
@@ -79,11 +85,12 @@ const PUBLICAS = {
 };
 
 /** Cambian en otra migración que va en camino: mientras tanto valen de las dos maneras. Cuando esa llega a `main`, salen de aquí (y la que
- *  queda pública pasa a PUBLICAS, con su motivo). La prueba avisa, sin ponerse roja. */
-const EN_CAMINO = {
-  "fn_historial_prenda(uuid)": { en: "20261223030000 (ADR-0762)", queda: "con puerta" },
-  "campanas_firma(uuid)": { en: "20261223013000 (ADR-0758)", queda: "pública" }, // una llave de contadores y el día: no dice nada del negocio
-};
+ *  queda pública pasa a PUBLICAS, con su motivo). La prueba avisa, sin ponerse roja. Hoy, ninguna.
+ *  Forma: "fn_nombre(uuid)": { en: "20261231000000 (ADR-0000)", queda: "con puerta" | "pública" } */
+const EN_CAMINO = {};
+
+/** Los buckets donde nadie sube con su cuenta, con su motivo. Los demás los tiene que poder usar el líder (si no, el caso no prueba nada). */
+const SOLO_EL_SERVIDOR = { "retail-fotos-por-qr": "la foto llega por un código, sin cuenta: la guarda el servidor con su llave" };
 
 // ============================== La migración, leída de su archivo ==============================
 const REEMPLAZOS = [...MIGRACION.matchAll(/^select pg_temp\.reemplazar_anclado\(\n  '([^']+)',\n  \$v\$([\s\S]*?)\$v\$,\n  \$n\$([\s\S]*?)\$n\$\n\);/gm)]
@@ -288,6 +295,53 @@ const DEL_CONTROL = {
   "fn_zz_con_puerta()": null,
 };
 
+/** Los archivos: uno sembrado en cada bucket de Retail y una sonda que, con la cuenta de la sesión, intenta subir otro y cambiar y borrar ese.
+ *  Leer queda abierto en esta base: aquí se mide quién ESCRIBE, y una lectura cerrada lo taparía (un `where` solo alcanza lo que se lee). */
+const SONDA_STORAGE = `
+insert into storage.buckets (id, name) select x, x from unnest(array['retail-zz-abierto', 'retail-zz-no-obedece', 'retail-zz-con-permiso']) x;
+create policy retail_zz_abierto on storage.objects using (bucket_id = 'retail-zz-abierto') with check (bucket_id = 'retail-zz-abierto');
+create policy retail_zz_no_obedece on storage.objects for insert to authenticated
+  with check (bucket_id = 'retail-zz-no-obedece' and (select retail.fn_tiene_acceso_retail()) is not null);
+create policy retail_zz_con_permiso on storage.objects to authenticated
+  using (bucket_id = 'retail-zz-con-permiso' and (select retail.fn_tiene_acceso_retail()))
+  with check (bucket_id = 'retail-zz-con-permiso' and (select retail.fn_tiene_acceso_retail()));
+create policy zz_leer_todo on storage.objects for select using (true);
+insert into storage.objects (bucket_id, name) select id, '${U}/foto.jpg' from storage.buckets where id like 'retail-%';
+create function sonda.en_storage(p_rol text) returns jsonb language plpgsql volatile as $$
+declare v_bucket text; v_orden text; v_filas bigint; v_hizo jsonb := '[]';
+begin
+  perform set_config('storage.allow_delete_query', 'true', true);  -- como borra Storage: sin esto un disparador frena a todos y no se mide la política
+  for v_bucket, v_orden in select b.id, o from storage.buckets b, unnest(array['sube', 'cambia', 'borra']) o where b.id like 'retail-%' order by 1, 2 desc loop
+    begin
+      execute format('set local role %I', p_rol);
+      case v_orden
+        when 'sube' then insert into storage.objects (bucket_id, name) values (v_bucket, '${U}/otra.jpg');
+        when 'cambia' then update storage.objects set metadata = '{}' where bucket_id = v_bucket and name = '${U}/foto.jpg';
+        else delete from storage.objects where bucket_id = v_bucket and name = '${U}/foto.jpg';
+      end case;
+      get diagnostics v_filas = row_count;
+      set local role supabase_admin;
+      if v_filas > 0 then v_hizo := v_hizo || to_jsonb(v_orden || ' ' || v_bucket); end if;
+    exception when insufficient_privilege then null;  -- «no tienes permiso»; cualquier otro error corta la prueba
+    end;
+  end loop;
+  return v_hizo;
+end $$;
+`;
+/** Las políticas que dejan escribir en los buckets de Retail (por su nombre o por el bucket que nombran), con cada condición que ponen. */
+const POLITICAS_DE_ESCRITURA = `
+select coalesce(jsonb_agg(jsonb_build_object('nombre', polname, 'condiciones', to_jsonb(array_remove(array[usa, con], null))) order by polname), '[]')
+  from pg_policy, lateral (select pg_get_expr(polqual, polrelid) as usa, pg_get_expr(polwithcheck, polrelid) as con) x
+ where polrelid = 'storage.objects'::regclass and polcmd <> 'r' and polpermissive and (polname like 'retail\\_%' or concat(usa, con) like '%retail-%');`;
+/** El control de las subidas: una política que no pregunta, una que pregunta y no obedece, y una bien hecha. */
+const TODO = (bucket) => ["sube", "cambia", "borra"].map((o) => `${o} ${bucket}`);
+const DEL_CONTROL_STORAGE = {
+  sin_pregunta: ["retail_zz_abierto"],
+  sin_acceso: [...TODO("retail-zz-abierto"), "sube retail-zz-no-obedece"],
+  sin_sesion: TODO("retail-zz-abierto"),
+  lider: [...TODO("retail-zz-abierto"), "sube retail-zz-no-obedece", ...TODO("retail-zz-con-permiso")],
+};
+
 // ============================== Con qué se llama cada función ==============================
 const POR_NOMBRE = [
   [/color/, "NEG"], [/ruc|num_doc|numero_doc/, "20123456789"], [/dni|documento/, "12345678"], [/cel|telefono|whatsapp|contacto/, "999999999"],
@@ -364,13 +418,18 @@ async function llamar(funciones, cuenta, base, rol) {
 const vacio = (x) => x === null || x === undefined || x === "" || x === false || x === 0 || (typeof x === "object" && Object.values(x).every(vacio));
 const escribio = (r) => (r?.w ?? []).length > 0;
 
-function juzgar(funciones, porCuenta, cuerpos) {
-  const hijas = new Map([...cuerpos].map(([n, c]) => [n, new Set([...c.matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)].map((m) => m[1]).filter((x) => cuerpos.has(x) && x !== n))]));
-  const llega = (nombre) => {
+const nombradas = (texto) => [...texto.matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)].map((m) => m[1]);
+/** ¿Esta función llega a una puerta, por ella misma o por una que llama? */
+function alcance(cuerpos) {
+  const hijas = new Map([...cuerpos].map(([n, c]) => [n, new Set(nombradas(c).filter((x) => cuerpos.has(x) && x !== n))]));
+  return (nombre) => {
     const cola = [nombre], vistas = new Set(cola);
     for (const n of cola) { if (n !== nombre && PUERTAS.has(n)) return true; for (const h of hijas.get(n) ?? []) if (!vistas.has(h)) { vistas.add(h); cola.push(h); } }
     return PUERTAS.has(nombre);
   };
+}
+
+function juzgar(funciones, porCuenta, llega) {
   return funciones.map((f) => {
     const v = { firma: f.firma, problema: null, ejemplo: "", contraste: false };
     for (const l of f.llamadas) {
@@ -408,6 +467,8 @@ async function correr() {
   // Sin esperar al disco en cada objeto (son miles): si algo se cortara, esta base igual se bota.
   docker(["bash", "-c", `pg_dump -U supabase_admin -d ${BASE} | PGOPTIONS='-c synchronous_commit=off' psql -q -U supabase_admin -d ${PROPIA} > /dev/null 2>&1`]);
   psql(`${ESCENA}\n${CONTROL}`, PROPIA);
+  const conStorage = psql("select to_regclass('storage.objects') is not null;", PROPIA).trim() === "t";
+  if (conStorage) psql(SONDA_STORAGE, PROPIA);
   const sinFila = psql("select tabla || ': ' || porque from sonda.sin_fila order by 1;", PROPIA).split("\n").filter(Boolean);
   const funciones = JSON.parse(psql(`
     select jsonb_agg(jsonb_build_object('oid', p.oid::int, 'nombre', p.proname, 'firma', replace(p.oid::regprocedure::text, 'retail.', ''), 'cuerpo', p.prosrc,
@@ -436,8 +497,28 @@ async function correr() {
   porCuenta.integrante = await llamar(suyas, INTEGRANTE, PROPIA);
   porCuenta.terminal = await llamar(suyas, TERMINAL, PROPIA);
   porCuenta.sin_sesion = await llamar(suyas, "", PROPIA, "postgres");
-  console.log(`  (llamadas hechas a los ${seg()})`);
-  return { funciones, suyas, sinFila, porCuenta, veredictos: juzgar(funciones, porCuenta, cuerpos) };
+  const llega = alcance(cuerpos);
+  const subidas = conStorage ? await probarSubidas(llega) : null;
+  console.log(`  (llamadas y subidas hechas a los ${seg()})`);
+  return { funciones, suyas, sinFila, porCuenta, subidas, veredictos: juzgar(funciones, porCuenta, llega) };
+}
+
+/** Qué política no pregunta, leída en su texto; y qué logra escribir cada cuenta, intentándolo. */
+async function probarSubidas(llega) {
+  const politicas = JSON.parse(psql(POLITICAS_DE_ESCRITURA, PROPIA));
+  const buckets = psql("select id from storage.buckets where id like 'retail-%' order by 1;", PROPIA).split("\n").filter(Boolean);
+  const intentar = async (cuenta, base, rol = "authenticated") => {
+    const { salida, errores } = await psqlAparte(`${sesion(cuenta)}begin; select 'S' || sonda.en_storage('${rol}')::text; rollback;`, base);
+    const linea = salida.split("\n").find((l) => l.startsWith("S["));
+    if (!linea) throw new Error(`La sonda de los archivos falló en ${base} como ${rol}: ${errores.slice(0, 600)}`);
+    return JSON.parse(linea.slice(1));
+  };
+  const sinAcceso = Object.keys(SIN_ACCESO);
+  const [lider, sin_sesion, ...resto] = await Promise.all([intentar(U, PROPIA), intentar("", PROPIA, "anon"), ...sinAcceso.map((c) => intentar(U, `${PROPIA}_${c}`))]);
+  return {
+    politicas, buckets, lider, sinPermiso: { sin_sesion, ...Object.fromEntries(sinAcceso.map((c, i) => [c, resto[i]])) },
+    sinPregunta: politicas.filter((p) => p.condiciones.some((c) => !nombradas(c).some(llega))).map((p) => p.nombre),
+  };
 }
 
 const QUE_HACER = `Con cada una, lo que le toque:
@@ -445,12 +526,16 @@ const QUE_HACER = `Con cada una, lo que le toque:
         \`if retail.fn_tiene_acceso_retail() is not true then …\` (como fn_productos), o su módulo, \`retail.fn_ve_modulo('…')\`;
       · si solo la usan otras funciones: \`revoke execute on function … from public, anon, authenticated;\`
       · si le contesta a cualquiera A PROPÓSITO: súmala a PUBLICAS, arriba, con su motivo.`;
+const QUE_HACER_SUBIDA = `En la condición de la política, pregunta por el permiso con una función, como las demás:
+      · lo de un módulo, \`(select retail.fn_ve_modulo('…'))\`; lo de todo el equipo, \`(select retail.fn_tiene_acceso_retail())\`;
+      · si la carpeta es el id de algo, además la función que dice si la cuenta lo alcanza (retail_danadas_fotos_insert, 20261224192000).
+      Va sola en su migración, con \`alter policy\` y \`lock_timeout\` (ADR-0195).`;
 /** De las que cerró 20261223220000, las que solo le contestan a su dueña (en la escena, el líder). */
 const DE_SU_DUENA = new Set(["devolver_rendicion_fondo", "fn_fotos_por_qr_llegadas", "fn_guardar_mensaje_pedidos_web", "fn_mi_fondo", "fn_mis_ventas_del_dia",
   "fn_mis_ventas_por_dia", "marcar_foto_por_qr_recogida"]);
 
 try {
-  const { funciones, suyas, sinFila, porCuenta, veredictos } = await correr();
+  const { funciones, suyas, sinFila, porCuenta, subidas, veredictos } = await correr();
   const de = (cuenta, f, l) => porCuenta[cuenta].get(`${f.oid}/${l.variante}`);
   const dicho = (x) => (x.e ? `${x.e} ${x.m}` : `${JSON.stringify(x.r)}${escribio(x) ? ` · escribe en ${x.w.join(", ")}` : ""}`).slice(0, 220);
   const contesta = (x) => escribio(x) || ("r" in x && !vacio(x.r));
@@ -491,6 +576,32 @@ try {
     return [...(contesta(de("lider", f, l)) ? [] : [`${f.firma}: el líder no recibe nada, el caso no prueba`]), ...Object.keys(SIN_ACCESO).filter((c) => contesta(de(c, f, l))).map((c) => `${f.firma} · ${c}: ${dicho(de(c, f, l))}`)];
   });
   esperar("de las ofertas, lo que viene (una fecha de aquí a 20 días) solo lo ve el equipo", porFecha.length === 2 && adelantadas.length === 0, adelantadas);
+
+  esperar("este Postgres tiene Storage: sin él, las subidas no se podrían comprobar", subidas !== null,
+    "El stack local y el del CI lo traen (`[storage] enabled = true` en supabase/config.toml). Sin él, esta prueba no puede decir nada de los archivos.");
+  if (subidas) {
+    const delControl = (x) => /retail[-_]zz/.test(x);
+    const suyos = subidas.buckets.filter((b) => !delControl(b)), politicas = subidas.politicas.filter((p) => !delControl(p.nombre));
+    const logros = new Map(); // «sube retail-…» → las cuentas que lo lograron
+    for (const [c, hizo] of Object.entries(subidas.sinPermiso)) for (const x of hizo.filter((h) => !delControl(h))) logros.set(x, [...(logros.get(x) ?? []), c]);
+    const mudas = subidas.sinPregunta.filter((n) => !delControl(n));
+    esperar(`las ${politicas.length} políticas que dejan escribir en los ${suyos.length} buckets de Retail preguntan por el permiso, y sin él no se sube, cambia ni borra un archivo`,
+      politicas.length > 0 && mudas.length === 0 && logros.size === 0, [
+        ...mudas.map((n) => `${n}: una condición suya no pregunta por el permiso`), ...[...logros].map(([x, cuentas]) => `${x} sin tener permiso: ${cuentas.join(", ")}`),
+        ...(mudas.includes("retail_danadas_fotos_insert") ? ["¿A esta base le falta 20261224192000? Ponla al día (`npx supabase migration up`) y vuelve a correr."] : []), QUE_HACER_SUBIDA]);
+
+    const alReves = suyos.filter((b) => subidas.lider.includes(`sube ${b}`) === b in SOLO_EL_SERVIDOR);
+    esperar(`el líder sí sube a ${suyos.length - Object.keys(SOLO_EL_SERVIDOR).length} de los ${suyos.length}; a los demás solo escribe el servidor (${Object.keys(SOLO_EL_SERVIDOR).length})`,
+      alReves.length === 0 && Object.keys(SOLO_EL_SERVIDOR).every((b) => suyos.includes(b)), alReves.map((b) => (b in SOLO_EL_SERVIDOR
+        ? `${b}: una cuenta ya puede subir. Quítalo de SOLO_EL_SERVIDOR.`
+        : `${b}: ni el líder pudo, así que el caso de arriba no prueba nada de él. Si solo escribe el servidor, súmalo a SOLO_EL_SERVIDOR con su motivo; si no, su política pide algo que la escena no tiene.`)));
+
+    const salio = { sin_pregunta: subidas.sinPregunta, ...subidas.sinPermiso, lider: subidas.lider };
+    const distintos = Object.entries(salio).map(([quien, x]) => [quien, x.filter(delControl), DEL_CONTROL_STORAGE[quien in SIN_ACCESO ? "sin_acceso" : quien]])
+      .filter(([, x, esperado]) => JSON.stringify([...x].sort()) !== JSON.stringify([...esperado].sort()));
+    esperar("CONTROL: una política abierta a propósito sale roja (la que no pregunta deja subir, cambiar y borrar a cualquiera; la que pregunta y no obedece, subir); la que tiene puerta, no",
+      distintos.length === 0, distintos.map(([quien, x, esperado]) => `${quien}: se esperaba [${esperado.join(", ")}] y salió [${x.join(", ")}]`));
+  }
 
   if (VER) {
     for (const v of problemas.values()) console.log(`  ${v.firma} · ${v.problema} · ${v.ejemplo}`);
