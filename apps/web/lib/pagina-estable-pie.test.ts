@@ -66,6 +66,13 @@ describe("el pie pegado baja lo que la hoja reservó", () => {
     expect(pisan, "una regla de `.pie-hoja-fijo` que escribe `translate` tiene que sumar var(--reserva-abajo, 0px)").toEqual([]);
   });
 
+  // El pie de la ficha a pantalla completa es fijo, no pegado: bajar con la reserva lo sacaba de la pantalla (57 px, medido el 2026-12-23).
+  it("el pie fijo de `.hoja-pantalla` sube lo mismo que la reserva lo baja", () => {
+    const fijo = reglas(leer("app/estilos/vidrio/hoja.css")).find((r) => r.selector === ".hoja-serena.hoja-pantalla .pie-hoja-fijo");
+    expect(fijo?.cuerpo).toMatch(/position:\s*fixed/);
+    expect(fijo?.cuerpo.replace(/\s+/g, " ")).toContain(`inset: auto 0 var(${VARIABLE_RESERVA}, 0px)`);
+  });
+
   it("la variable solo la escribe <PaginaEstable>: ninguna hoja de estilo la define", () => {
     const definen = hojasDeEstilo()
       .filter(({ css }) => new RegExp(`(^|[;{\\s])${VARIABLE_RESERVA}\\s*:`).test(css.replace(/\/\*[\s\S]*?\*\//g, "")))

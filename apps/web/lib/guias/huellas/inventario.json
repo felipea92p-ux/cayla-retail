@@ -2,7 +2,7 @@
   "guia": "inventario",
   "ruta": "/inventario",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 211,
+  "total": 226,
   "controles": {
     "app/(app)/inventario/page.tsx": [
       "BotonVer «{avisoBarrido.boton}»"
@@ -218,6 +218,19 @@
     "components/existencias/BuscarPrendaParaAjustar.tsx": [
       "button «Escanear etiqueta con la cámara»"
     ],
+    "components/existencias/ColoresDelModelo.tsx": [
+      "button «{lectura}»"
+    ],
+    "components/existencias/DetalleEnCelular.tsx": [
+      "button «existencias.ficha-ver-tallas»",
+      "button «{lectura}»",
+      "BotonCopiar «el código de esta talla»",
+      "button «{sugerida.texto}»",
+      "Boton «existencias.ficha-acciones»",
+      "button «{`${n}»",
+      "button «{`${n}» #2",
+      "button «{cuerpo}»"
+    ],
     "components/existencias/FiltrosRapidos.tsx": [
       "button «{rotulo}»"
     ],
@@ -247,11 +260,19 @@
       "Volver «→atras»",
       "Boton «{completo ? undefined : (guia.frase ?? responsable.motivo ?? undefined)}»"
     ],
+    "components/existencias/HojasDelDetalle.tsx": [
+      "button «→() => onCapa(cual)»",
+      "Boton «Colgar varias»",
+      "button «{lectura}»",
+      "Boton «Pedir a otra sede»",
+      "Boton «Cancelar»",
+      "button «{titulo}»"
+    ],
     "components/existencias/PanelTalla.tsx": [
       "button «{`${valor}»",
       "button «{valor}»",
+      "Volver «→volver»",
       "Pestanas «(sin nombre)»",
-      "button «{`${c.color ?? \"Sin color\"}»",
       "button «{lectura}»",
       "BotonCopiar «el código de esta talla»",
       "Boton «→() => alAccionar(sugerida.clave)»",

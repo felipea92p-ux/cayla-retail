@@ -1105,9 +1105,9 @@ export function FlujoTalla({
     // `min-w-0`: este flujo es hijo de una grilla de una columna `auto` (`PanelTalla`); sin él su ancho mínimo era el de la tabla de «Colgar
     // varias» (372 px) y en el celular la hoja entera se deslizaba de lado, con «Continuar →» cortado. Con él, la tabla scrollea en su caja.
     <div onKeyDown={alTeclear} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* La acción, la talla y los pasos. */}
-      <div className="grid grid-cols-1 gap-2.5 border-b border-sand px-[18px] py-3">
-        <p className="flex items-center gap-2 text-sm text-tinta">
+      {/* La acción, la talla y los pasos. En el celular la acción y la prenda ya son el título de la hoja: quedan solo los pasos. */}
+      <div className={`grid grid-cols-1 gap-2.5 border-b border-sand px-[18px] py-3 max-sm:px-0 max-sm:pt-0 ${pasos.length > 1 ? "" : "max-sm:hidden"}`}>
+        <p className="flex max-sm:hidden items-center gap-2 text-sm text-tinta">
           <i aria-hidden className="h-4 w-4 shrink-0 rounded-full shadow-[0_0_0_1px_var(--color-sand)]" style={{ background: fondoContexto }} />
           <span className="min-w-0 truncate">
             <b className="font-semibold">{NOMBRE_FLUJO[tipo]}</b>
@@ -1132,7 +1132,7 @@ export function FlujoTalla({
         )}
       </div>
 
-      <div ref={cuerpo} key={`${tipo}-${paso}`} className="anim-asentar scroll-cayla min-h-0 flex-1 overflow-y-auto px-[18px] pb-4 pt-4">
+      <div ref={cuerpo} key={`${tipo}-${paso}`} className="anim-asentar scroll-cayla min-h-0 flex-1 overflow-y-auto px-[18px] pb-4 pt-4 max-sm:px-0">
         <CampoGuiado id={paso} guia={guia} retiene="fila">
           {cuerpoDelPaso()}
         </CampoGuiado>
