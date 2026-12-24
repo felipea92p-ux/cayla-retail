@@ -26,6 +26,10 @@
  *   A1 «Se arregló»: quien ve Existencias (Felipe 2026-10-09; sin el módulo, no); exige nota; firma el responsable, no la cuenta;
  *      vuelve al ALMACÉN (no al piso), con un traslado interno cuarentena→almacén, firma y nota; no es pérdida.
  *
+ *   D13 la foto opcional (ADR-0564): registrar su fila y, antes, SUBIR el archivo a `retail-danadas` (ADR-0775). Los dos piden lo mismo:
+ *      suben el líder, la integrante de la sede y la terminal; no suben quien es de otra sede, quien no ve Existencias ni una cuenta de
+ *      Dynamic que no es de Retail. Una ruta que no es de una dañada se rechaza como falta de permiso.
+ *
  * Las carreras con COMMIT (dos líderes a la vez, el mismo reporte dos veces, dos por la última libre) no caben aquí: van en
  * `danadas_concurrencia.mjs`, solo contra una base desechable.
  *   A2 idempotencia y estados: el reintento del mismo arreglo devuelve ya_registrada; otra marca sobre una ya resuelta,
@@ -39,6 +43,7 @@
  *
  * USO
  *   pnpm pruebas:danadas-reportar-arreglar    → con las migraciones ya aplicadas en el Postgres local
+ *   … --base <otra>                           → sobre otra base del mismo contenedor
  */
 
 import { execFileSync } from "node:child_process";
@@ -52,17 +57,21 @@ const TEXTO_MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", MIGRAC
 // ADR-0564: el tipo de daño. Su migración reemplaza la firma de reportar_danada (la de 6 parámetros pasa a 7, con p_tipo al final).
 const MIGRACION_TIPO = "20261029024000_danadas_tipo_de_dano.sql";
 const TEXTO_MIGRACION_TIPO = readFileSync(join(RAIZ, "supabase", "migrations", MIGRACION_TIPO), "utf8");
+// ADR-0775: subir el archivo de la foto pide el mismo permiso que registrarla.
+const TEXTO_MIGRACION_SUBIR = readFileSync(join(RAIZ, "supabase", "migrations", "20261224192000_danadas_subir_foto_pide_el_permiso.sql"), "utf8");
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
+const BASE = process.argv.includes("--base") ? process.argv[process.argv.indexOf("--base") + 1] : "postgres";
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // integrante de Tienda Trujillo (seed)
 const T_ALMACEN = "33333333-3333-4333-8333-0000000000d1"; // cuenta de una terminal administrativa de Trujillo (esta prueba)
 const ROSA = "33333333-3333-4333-8333-0000000000d2"; // integrante de Trujillo sin cuenta, marcó entrada: la responsable
 const LUZ = "33333333-3333-4333-8333-0000000000d3"; // integrante de Trujillo sin cuenta, NO marcó entrada
+const DE_DYNAMIC = "33333333-3333-4333-8333-0000000000d4"; // cuenta de Dynamic que no trabaja en Retail (persona activa, sin colaborador)
 
 function psql(sql) {
   return execFileSync(
     "docker",
-    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
+    ["exec", "-i", CONTENEDOR_LOCAL, "psql", "-q", "-U", "postgres", "-d", BASE, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "|", "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] }
   );
 }
@@ -900,6 +909,57 @@ select pg_temp.intento(format('insert into retail.prendas_danadas_fotos (danada_
 select pg_temp.intento(format('insert into retail.prendas_danadas_fotos (danada_id, ruta, nombre, tipo, bytes) values (%L, %L, ''f'', ''application/pdf'', 10)', :'did', :'did'::text || '/y.pdf')) ->> 'estado' as c \\gset
 select concat_ws(',', :'a', :'b', :'c');`,
   "23514,23514,23514"
+);
+
+// --- Subir el ARCHIVO (ADR-0775, `20261224192000`). La pantalla sube el archivo y DESPUÉS registra su fila: los dos preguntan lo mismo.
+
+const LA_POLITICA = "(select pg_get_expr(polwithcheck, polrelid) from pg_policy where polrelid = 'storage.objects'::regclass and polname = 'retail_danadas_fotos_insert')";
+/** Sube un archivo al bucket como lo hace Storage: una fila en `storage.objects`, con la cuenta de quien sube. */
+const subir = (ruta) => `pg_temp.intento(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'retail-danadas', ${ruta}))`;
+const LAS_DOS_DANADAS = `${REPORTE_DE_VA}${sesion(FELIPE)}${COMO_API}select ${reportar("va", 1, "'piso'", "'Mancha'", ":'tok2'", "lim")} as replim \\gset
+${COMO_POSTGRES}select (:'replim')::jsonb -> 'res' ->> 'id' as did_lim \\gset
+insert into auth.users (id, aud, role, email) values ('${DE_DYNAMIC}', 'authenticated', 'authenticated', 'solo-dynamic-danadas@prueba.local');
+insert into public.personas (auth_user_id, nombres, apellidos, estado, sede_base_id) values ('${DE_DYNAMIC}', 'Persona', 'Solo Dynamic', 'activo', :'sede_tru');
+${soloModulos("integrante", ["existencias"])}${TERMINAL_CON_MODULO}`;
+/** Una cuenta sube y, después, registra, en la dañada de Trujillo y en la de Lima: `suben|registran`, cada par Trujillo/Lima. */
+const subeYRegistra = (nombre, cuenta, firma = {}) =>
+  `${sesion(cuenta)}${COMO_API}${["did", "did_lim"].map((d) => `select ${subir(`:'${d}'::text || '/${nombre}.jpg'`)} as s_${d} \\gset\n`).join("")}` +
+  `${sesion(cuenta, firma)}${COMO_API}${["did", "did_lim"].map((d) => `select ${foto(`:'${d}'`, `:'${d}'::text || '/${nombre}.jpg'`)} as r_${d} \\gset\n`).join("")}` +
+  `${COMO_POSTGRES}select concat_ws('|', concat_ws('/', ${["did", "did_lim"].map((d) => `coalesce((:'s_${d}')::jsonb ->> 'estado', 'sí')`).join(", ")}),
+  concat_ws('/', ${["did", "did_lim"].map((d) => `coalesce((:'r_${d}')::jsonb ->> 'hint', 'sí')`).join(", ")}));\n`;
+
+caso(
+  "D13 · este Postgres tiene Storage y la política de subida de retail-danadas (sin ella, los casos de abajo no probarían nada)",
+  `select ${LA_POLITICA} is not null and exists (select 1 from storage.buckets where id = 'retail-danadas' and not public);`,
+  "t"
+);
+caso(
+  "D13 · subir el archivo y DESPUÉS registrarlo: el líder en las dos tiendas, la integrante en la suya y la terminal en la suya (firma la responsable)",
+  `${LAS_DOS_DANADAS}${subeYRegistra("lider", FELIPE)}${subeYRegistra("integrante", MICAELA)}${subeYRegistra("terminal", T_ALMACEN, { resp: "rosa" })}
+select (select count(*) from storage.objects where bucket_id = 'retail-danadas' and name like :'did'::text || '/%') || ',' || (select count(*) from retail.prendas_danadas_fotos where danada_id = :'did');`,
+  (l) => l.slice(-4).join(" ") === "sí/sí|sí/sí sí/42501|sí/foto_sin_tienda sí/42501|sí/foto_sin_tienda 3,3"
+);
+caso(
+  "D13 · quien no puede registrar la foto tampoco sube el archivo: sin Existencias (integrante y terminal) y una cuenta de Dynamic que no es de Retail",
+  `${LAS_DOS_DANADAS}${SIN_EXISTENCIAS_EN_NINGUN_ROL}${subeYRegistra("integrante", MICAELA)}${subeYRegistra("terminal", T_ALMACEN, { resp: "rosa" })}${subeYRegistra("dynamic", DE_DYNAMIC)}
+select count(*) from storage.objects where bucket_id = 'retail-danadas' and name like any (array[:'did'::text || '/%', :'did_lim'::text || '/%']);`,
+  (l) => l.slice(-4).join(" ") === `${"42501/42501|foto_sin_modulo/foto_sin_modulo ".repeat(3)}0`
+);
+caso(
+  "D13 · una ruta que no es de una dañada se rechaza por permiso (42501), nunca con un error de conversión: sin carpeta, carpeta que no es un id, id en mayúsculas, id de nada, vacía",
+  `${LAS_DOS_DANADAS}${sesion(FELIPE)}${COMO_API}select string_agg(distinct coalesce(r ->> 'estado', 'subió ' || ruta), ',') from (
+  select ruta, ${subir("ruta")} as r from unnest(array['foto.jpg', :'did'::text, 'cualquiera/foto.jpg', :'did'::text || 'x/foto.jpg', upper(:'did'::text) || '/foto.jpg',
+    '{' || :'did'::text || '}/foto.jpg', replace(:'did'::text, '-', '') || '/foto.jpg', gen_random_uuid()::text || '/foto.jpg', '/' || :'did'::text || '/foto.jpg', '%/foto.jpg', '']) ruta) x;`,
+  "42501"
+);
+caso(
+  "D13 · la política de la foto se puede volver a pegar, y desde la condición de antes queda igual que hoy",
+  `select ${LA_POLITICA} as hoy \\gset
+alter policy retail_danadas_fotos_insert on storage.objects with check (bucket_id = 'retail-danadas');
+${TEXTO_MIGRACION_SUBIR}
+${TEXTO_MIGRACION_SUBIR}
+select ${LA_POLITICA} = :'hoy';`,
+  "t"
 );
 
 // ===========================================================================

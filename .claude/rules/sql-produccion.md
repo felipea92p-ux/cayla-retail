@@ -78,8 +78,14 @@ alcanzan. Y tener sesión en este proyecto no es ser del equipo: las cuentas son
 - si le contesta a cualquiera a propósito (un vocabulario, el IGV, la página del club), va en `PUBLICAS` de
   `scripts/pruebas/puerta_de_cada_funcion.mjs`, con su motivo.
 
-La vigila `pnpm pruebas:puerta-de-cada-funcion`: llama de verdad a cada función como el líder y como cuatro cuentas sin acceso, en una base
-propia. Una función nueva que no pregunta sale roja con su nombre y con qué hacer.
+**Subir un archivo también pregunta (ADR-0775):** no pasa por una función, lo decide la política de `storage.objects`. La que deja escribir en un
+bucket `retail-…` pregunta, como mínimo, si la cuenta es del equipo; una nueva pide lo mismo que la función que después registra el archivo. Solo
+con funciones, nunca leyendo una tabla de Retail: Postgres revisa esa tabla en las subidas de TODOS los buckets, también los de Dynamic. Una ruta
+con un id se mira antes de convertirla, dentro de un `case` (ejemplo: `20261224192000`). Un bucket donde solo escribe el servidor va en
+`SOLO_EL_SERVIDOR` de la prueba, con su motivo.
+
+La vigila `pnpm pruebas:puerta-de-cada-funcion`: llama de verdad a cada función como el líder y como cuatro cuentas sin acceso, e intenta subir,
+cambiar y borrar en cada bucket, en una base propia. Una función o una política nueva que no pregunta sale roja con su nombre y con qué hacer.
 
 **«Una función que llama un cron» (regla, 2026-12-24):** en `retail` una función nueva no nace con permiso para la llave de servicio; la migración
 que crea la que llama una ruta de `apps/web/lib/rutas-cron.ts` lo escribe (`grant execute on function … to service_role;`), y su ruta va en
