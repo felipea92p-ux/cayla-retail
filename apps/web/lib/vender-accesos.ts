@@ -41,3 +41,9 @@ export function accesosVisibles(modulos: readonly ClaveModulo[]): AccesoVenta[] 
 export function accesosDeMas(visibles: readonly AccesoVenta[]): AccesoVenta[] {
   return visibles.filter((a) => a.modulo !== "apartados" && a.modulo !== "existencias");
 }
+
+/** Lo que va en «Más» en el celular (ADR-0773): todo, con lo que más se usa primero: Apartados, Caja y «Separé una dañada». */
+export function accesosDeMasEnCelular(visibles: readonly AccesoVenta[]): AccesoVenta[] {
+  const primero: readonly IconoAcceso[] = ["apartados", "caja", "danada"];
+  return [...primero.flatMap((icono) => visibles.filter((a) => a.icono === icono)), ...visibles.filter((a) => !primero.includes(a.icono))];
+}

@@ -29,6 +29,7 @@ export function BotonActividad({ ubicacionId, ubicacionEtiqueta, esLider }: { ub
         onClick={() => setAbierto(true)}
         onPointerEnter={() => void cargarPanel()}
         onFocus={() => void cargarPanel()}
+        data-marco-accion="actividad"
         aria-label={`Actividad${modulo ? ` de ${nombreDeModulo(modulo)}` : ""}`}
         title="Quién hizo qué en este módulo"
         className="area-dedo flex h-9 items-center gap-1.5 rounded-lg px-2 text-tinta/65 transition-colors vd-pasa-gota hover:text-rojo sm:px-2.5"
