@@ -59,6 +59,12 @@
   box-shadow: var(--ahumado-flota-luz);
   min-height: 3.25rem; /* aquí y no en barra-abajo.css: los 44 px de tacto.css van sin capa y le ganarían */
 }
+/* El pie de la ficha de la prenda en el celular: la misma acción en rojo profundo, a lo ancho (`DetalleEnCelular`). */
+.pie-accion-roja > .btn-primario {
+  border-color: transparent;
+  background: var(--color-rojo-profundo);
+  color: var(--color-crema);
+}
 /* Sobre la isla oscura (el ahumado denso), el principal es la gota clara de crema: otro ahumado ahí no se vería. Al pasar el mouse se
    llena de crema (el rojo profundo del primario, con letra de tinta, no se leería). */
 .barra-abajo[data-tono="tinta"] .btn-primario {

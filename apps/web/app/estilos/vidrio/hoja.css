@@ -44,6 +44,61 @@
 @media (max-width: 639.98px) {
   .hoja-serena { border-radius: 26px 26px 0 0; } /* esquina-fija: en el celular lo que flota va a 26 px (contrato de familia, movil_px de la hoja) */
 }
+/* A pantalla completa (`<Modal variante="pantalla">`, la prenda en el celular, Felipe 2026-12-23): es una pantalla, no una hoja. Va sobre el crema
+   opaco con el Lienzo encima, sin borde, sin sombra y sin esquinas; su barra se pega arriba con el vidrio de lo que flota. */
+.hoja-serena.hoja-pantalla {
+  background: var(--color-crema);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  scrollbar-width: none; /* con mouse, la barra de scroll aparecía o no según la talla y corría todo el contenido */
+}
+/* Su pie va al borde de abajo aunque la ficha sea corta (el `sticky` de una hoja lo dejaba a media pantalla), y la ficha le guarda el lugar. El
+   contenido no entra en cascada (`data-sin-cascada`): su `filter` volvería al pie hijo de la caja y no de la pantalla. Con una hoja encima se
+   apaga: el rojo se traslucía por el vidrio y teñía la primera opción. */
+.hoja-serena.hoja-pantalla:has(.pie-hoja-fijo) { padding-bottom: calc(6.25rem + env(safe-area-inset-bottom)); }
+.hoja-serena.hoja-pantalla .pie-hoja-fijo {
+  position: fixed;
+  inset: auto 0 var(--reserva-abajo, 0px); /* sube lo que la reserva de <PaginaEstable> lo baja: este es fijo y se salía de la pantalla */
+  margin: 0;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+}
+[aria-hidden="true"] > .hoja-pantalla .pie-hoja-fijo { opacity: 0; }
+/* La barra: la flecha y el «⋯» son la misma gota de 34 px, y el título queda al centro. */
+.hoja-pantalla-barra {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 -1rem 0.75rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.5rem;
+  background: var(--vidrio-flota-fondo);
+  -webkit-backdrop-filter: var(--vidrio-flota-filtro);
+  backdrop-filter: var(--vidrio-flota-filtro);
+  border-bottom: 1px solid var(--placa-borde);
+}
+.hoja-pantalla-barra > button[aria-haspopup="menu"] {
+  border-color: color-mix(in srgb, var(--color-borde-control) 55%, transparent);
+  background: var(--gota-fondo-encima);
+  box-shadow: var(--gota-luz);
+}
+/* Un bloque de la ficha: una tarjeta de vidrio claro que se despega del fondo (corre con el scroll: sin desenfoque, ADR-0623). */
+.ficha-bloque {
+  padding: 0.75rem;
+  border: 1px solid var(--vidrio-claro-borde);
+  border-radius: var(--radius-tarjeta);
+  background: var(--vidrio-claro-fondo);
+  box-shadow: var(--vidrio-claro-sombra);
+}
+/* Lo elegido entre varias teclas (la talla, qué se mira en «Todas las tallas»): el ahumado de lo puesto, el mismo de una píldora de filtro. */
+.ficha-talla-puesta {
+  border-color: var(--ahumado-denso-borde);
+  background: var(--ahumado-denso-fondo);
+  box-shadow: var(--ahumado-denso-luz);
+  color: var(--color-crema);
+}
 /* El título y la bajada: el serif sube a 27 px (Serena), como en la maqueta. */
 .hoja-serena > h2.font-display { font-size: 27px; line-height: 1.1; }
 @media (max-width: 639.98px) {

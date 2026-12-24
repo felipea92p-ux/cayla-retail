@@ -5,7 +5,7 @@ import { ImagenDePrenda } from "@/components/ui/ImagenDePrenda";
 import { BotonCopiar } from "@/components/ui/BotonCopiar";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent as KeyboardEventReact } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArrowLeftRight, Bandage, Check, ChevronRight, ShoppingBag, Truck, Warehouse, ZoomIn } from "lucide-react";
+import { Archive, ArrowLeftRight, Bandage, BookOpen, Check, ChevronRight, History, ShoppingBag, SignpostBig, Tag, Truck, Warehouse, ZoomIn } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Pestanas } from "@/components/ui/Pestanas";
 import { Chip } from "@/components/ui/Chip";
@@ -21,24 +21,30 @@ import { useFlechasDelCajon } from "@/components/ui/useFlechasDelCajon";
 import { AroSemanas } from "@/components/existencias/AroSemanas";
 import { navegacionSinEspera } from "@/components/ui/Espera";
 import { FlujoTalla } from "@/components/existencias/FlujoTalla";
+import { Volver } from "@/components/ui/Volver";
 import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { fotoQueDistingue } from "@/lib/color-estampado-reglas";
-import { MuestraEstampado } from "@/components/ui/MuestraEstampado";
+import { ColoresDelModelo } from "@/components/existencias/ColoresDelModelo";
+import { DetalleEnCelular, type TallaParaElegir } from "@/components/existencias/DetalleEnCelular";
+import { HojaAcciones, HojaOtrasSedes, HojaTodasLasTallas } from "@/components/existencias/HojasDelDetalle";
+import { useEnCelular } from "@/components/ui/useEnCelular";
+import { matrizDelModelo, notaDeColgar, otrasSedesPorTalla, sedeEnFrase } from "@/lib/existencias-detalle-celular";
 import { BandaAjustar, ListoDelAjuste, PieDelAjuste, PlanillaDelAjuste, TalonDelAjuste, useTopeDeLaPlanilla } from "@/components/existencias/AjusteDelModelo";
 import { useAjusteDelModelo, type AjusteGuardado } from "@/components/existencias/useAjusteDelModelo";
 import { anchoDelModalAlAjustar, lugarInicial } from "@/lib/existencias-ajuste-modelo";
 import { sonarConfirmacion } from "@/lib/sonido-confirmar";
 import { CifraQueCuenta } from "@/components/ui/CifraQueCuenta";
 import { FotoAmpliada } from "@/components/existencias/FotoAmpliada";
-import { accionesDeTalla, insigniaDeTalla, loQueFaltaEnElPiso, marcaDeColor, origenesDeTalla, pieDeTalla, fraseDelEstado, queTocaConLaTalla, resumenDeLugar, separarAcciones, subtituloColgarVarias, type ClaveAccionTalla } from "@/lib/existencias-panel-talla";
+import { accionesDeTalla, insigniaDeTalla, loQueFaltaEnElPiso, origenesDeTalla, pieDeTalla, fraseDelEstado, queTocaConLaTalla, resumenDeLugar, separarAcciones, subtituloColgarVarias, type ClaveAccionTalla } from "@/lib/existencias-panel-talla";
 import { ritmoDePrenda, textoDeRitmo, vendidasDeLaTalla } from "@/lib/existencias-colgar-primero";
 import { VENTANA_RITMO_RECIENTE_DIAS } from "@/lib/existencias-ritmo";
 import { estadoTalla, urlEtiquetas, type ConTallas, type PrendaAgrupada } from "@/lib/existencias-prendas";
 import { celdaTarjeta, tallasSinColgar } from "@/lib/existencias-tarjeta-compacta";
 import { hrefApartarDesdeTicket } from "@/lib/apartar-desde-ticket";
+import { prendaDicha } from "@/lib/lista-dicha";
 import { nombreCortoSede } from "@/lib/stock-por-sede";
 import { CLAVE_CASA, lineaDeDuenos, textoDeDueno } from "@/lib/stock-por-dueno-reglas";
-import { mejorOrigen, type DatosFlujo, type SedeConCantidad, type TipoFlujo } from "@/lib/existencias-flujos";
+import { NOMBRE_FLUJO, mejorOrigen, type DatosFlujo, type SedeConCantidad, type TipoFlujo } from "@/lib/existencias-flujos";
 import { esRafaga, MS_ENTRE_TECLAS } from "@/lib/existencias-pistola";
 import { urlRotulos } from "@/lib/rotulos-reglas";
 import type { FilaExistencias } from "@/lib/inventario-v2";
@@ -89,8 +95,7 @@ const CLASE_TALLA = {
 } as const;
 
 const solesDe = (n: number | null | undefined) => (n == null ? null : `S/\u00a0${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-/** El punto del color y la insignia de la talla con un filtro puesto: los mismos tonos que en las tarjetas (`ExistenciasTarjetas`). */
-const TONO_PUNTO = { ambar: "bg-ambar", pizarra: "bg-pizarra", tinta: "bg-tinta" } as const;
+/** La insignia de la talla con un filtro puesto: los mismos tonos que en las tarjetas (`ExistenciasTarjetas`). */
 const TONO_INSIGNIA = { ambar: "text-ambar", pizarra: "text-pizarra", tinta: "text-tinta" } as const;
 const SIN_FALTA: ReadonlySet<string> = new Set();
 const SIN_CALCULAR: ReadonlySet<string> = new Set();
@@ -234,6 +239,12 @@ export function PanelTalla({
   const [capa, setCapa] = useState<"piso" | "almacen" | null>(null);
   // La foto a tamaño completo, al tocar la foto grande.
   const [fotoGrande, setFotoGrande] = useState(false);
+  // En el celular la prenda es una ficha y lo demás sube en su hoja (2026-12-23, `DetalleEnCelular`): cuál está abierta.
+  const enCelular = useEnCelular();
+  const [hoja, setHoja] = useState<"tallas" | "sedes" | "acciones" | null>(null);
+  // En el celular la ficha ocupa la pantalla y cada paso (colgar, enviar, ajustar…) sube en su hoja sobre ella (Felipe 2026-12-23). Si se entró
+  // directo a un paso (desde Editar producto o Dañadas), no hay ficha detrás: al terminar se vuelve a donde se estaba.
+  const [fichaDetras, setFichaDetras] = useState(!flujoInicial);
   // Cada vez que la tarjeta pide algo nuevo (otra talla, otra acción rápida), el panel lo toma sin cerrarse ni abrirse de nuevo.
   const [pedida, setPedida] = useState({ claveInicial, varianteInicial, flujoInicial });
   if (pedida.claveInicial !== claveInicial || pedida.varianteInicial !== varianteInicial || pedida.flujoInicial !== flujoInicial) {
@@ -247,6 +258,8 @@ export function PanelTalla({
     setSellando(null);
     setCifrasAntes(null);
     setHecho(null);
+    setHoja(null);
+    setFichaDetras(!flujoInicial);
   }
 
   // El modal bloquea la pantalla de atrás (2026-10-06, Felipe): tocar afuera, la ✕ o Escape lo cierran, y si hay un paso a medias
@@ -306,6 +319,9 @@ export function PanelTalla({
   const ultimaTecla = useRef(0);
   // Al abrir, el teclado entra al modal (como la maqueta): ← → ↑ ↓ y 1–7 funcionan sin tocar el mouse.
   const raiz = useRef<HTMLDivElement>(null);
+  // Adónde vuelve el foco en la ficha del celular al cerrarse una hoja: el título de su barra. Está siempre a la vista, así que enfocarlo no
+  // corre la ficha (una caja más alta que la pantalla la corría 22 px).
+  const raizFicha = useRef<HTMLSpanElement>(null);
   // En el celular la hoja de la planilla se desliza entera: la planilla se topa en lo que se ve sobre el pie (Felipe 2026-10-26).
   useTopeDeLaPlanilla(raiz, planillaFija && !sellando);
   // Quien tenía el foco al abrir (el botón de la talla, la miniatura, «Más»): al cerrar, el foco vuelve ahí y no al inicio de la página.
@@ -479,6 +495,7 @@ export function PanelTalla({
       ? [{
           clave: "etiquetas",
           etiqueta: "Etiquetas",
+          icono: <Tag aria-hidden className="h-4 w-4" />,
           onSelect: () => {
             // Sin nada que imprimir no navega (lo mismo que hacía `EnlaceEtiquetas`): lo dice el aviso.
             if (unidadesDelColor === 0) {
@@ -490,10 +507,12 @@ export function PanelTalla({
           },
         }]
       : []),
-    ...(hrefRotulo ? [{ clave: "rotulo", etiqueta: "Rótulo", onSelect: () => router.push(hrefRotulo) }] : []),
-    ...(enSedeActiva ? [{ clave: "historial", etiqueta: "Historial", onSelect: () => router.push(`/productos/${prenda.productoId}/historial`) }] : []),
-    ...(hrefCatalogo ? [{ clave: "catalogo", etiqueta: "Catálogo", onSelect: () => router.push(hrefCatalogo(prenda.referencia)) }] : []),
+    ...(hrefRotulo ? [{ clave: "rotulo", etiqueta: "Rótulo", icono: <SignpostBig aria-hidden className="h-4 w-4" />, onSelect: () => router.push(hrefRotulo) }] : []),
+    ...(enSedeActiva ? [{ clave: "historial", etiqueta: "Historial", icono: <History aria-hidden className="h-4 w-4" />, onSelect: () => router.push(`/productos/${prenda.productoId}/historial`) }] : []),
+    ...(hrefCatalogo ? [{ clave: "catalogo", etiqueta: "Catálogo", icono: <BookOpen aria-hidden className="h-4 w-4" />, onSelect: () => router.push(hrefCatalogo(prenda.referencia)) }] : []),
   ];
+
+  const puntosDeColor = <ColoresDelModelo colores={colores} clave={prenda.clave} faltan={faltanAPintar} enPausa={falta?.enPausa ?? false} marcaDelFiltro={marcaDelFiltro} separa={separa} onElegir={elegirColor} />;
 
   // Las cifras de antes de ajustar, solo para la talla que se ajustó y solo hasta mirar otra.
   const antesDeEsta = cifrasAntes?.varianteId === fila.varianteId ? cifrasAntes : null;
@@ -546,18 +565,28 @@ export function PanelTalla({
     setFlujo({ tipo: "ajustar" });
   }
   // Volver a la talla: si hay algo tocado sin guardar, primero «¿Salir sin guardar?».
-  const volverDeAjuste = () =>
+  const volverDeAjuste = (cerrar: () => void) =>
     pedirAccion(() => {
       if (volverAEditar) {
         router.push(volverAEditar);
         return;
       }
-      setFlujo(null);
-      setFocoAjuste(null);
-      setListoAjuste(null);
-      raiz.current?.focus({ preventScroll: true });
+      terminarPaso(cerrar);
     });
-  async function guardarAjuste(luego?: "piso" | "almacen") {
+  function quitarPaso() {
+    setFlujo(null);
+    setFocoAjuste(null);
+    setListoAjuste(null);
+    setSellando(null);
+    setPasoSucio(false);
+  }
+  /** Un paso terminó o se canceló. En la computadora el modal vuelve a la talla; en el celular su hoja baja (y al llegar abajo, `quitarPaso`). */
+  function terminarPaso(cerrar: () => void) {
+    if (enCelular) return cerrar();
+    quitarPaso();
+    raiz.current?.focus({ preventScroll: true });
+  }
+  async function guardarAjuste(cerrar: () => void, luego?: "piso" | "almacen") {
     const antes = { varianteId: fila!.varianteId, piso: fila!.pisoDisponible ?? 0, almacen: fila!.almacenDisponible ?? 0, disponible: fila!.disponible };
     const r = await ajuste.guardar();
     if (!r) return;
@@ -591,8 +620,7 @@ export function PanelTalla({
           ajusteAhora.current.cambiarLugar(luego);
           return;
         }
-        setFlujo(null);
-        raiz.current?.focus({ preventScroll: true });
+        terminarPaso(cerrar);
       },
       quieto ? 0 : Math.min(r.lineas.length, 10) * 70 + 650
     );
@@ -727,6 +755,94 @@ export function PanelTalla({
     );
   };
 
+  // «Cómo se vende», detrás de su «?»: el ritmo del color y lo vendido de esta talla.
+  const ritmoConAyuda = !calculandoRitmo && (ritmo || vendidasTalla !== null) && (
+    <span data-guia="existencias.cajon-ritmo" className="ml-1.5 inline-block align-middle font-normal">
+      <Ayuda titulo="Cómo se vende">
+        <span className="flex items-center gap-3">
+          {ritmo && <AroSemanas ritmo={ritmoColor} />}
+          <span className="min-w-0">
+            {ritmo && <span className="block">{prenda.color ? `${prenda.color}: ${ritmo.charAt(0).toLocaleLowerCase("es")}${ritmo.slice(1)}` : ritmo}</span>}
+            {vendidasTalla !== null && (
+              <span className="block text-secundario">
+                De esta talla: {vendidasTalla} {vendidasTalla === 1 ? "vendida" : "vendidas"} en los últimos {VENTANA_RITMO_RECIENTE_DIAS} días
+              </span>
+            )}
+          </span>
+        </span>
+      </Ayuda>
+    </span>
+  );
+
+  // Cada talla dice lo suyo: fondo ámbar si falta en el piso y la insignia del filtro en la esquina, como en las tarjetas. En la computadora
+  // lleva además, debajo, lo colgado o dónde hay si aquí no queda.
+  const tallasParaElegir: TallaParaElegir[] = prenda.tallas.map((t) => {
+    const estado = faltaEnPiso(t) ? "por_colgar" : estadoTalla(t);
+    const pie = pieDeTalla(t, separa);
+    const cumple = !!marcaDelFiltro?.coincide(t);
+    const lectura = `Talla ${t.talla ?? "Única"}: ${separa ? `${t.pisoDisponible ?? 0} colgadas, ${t.almacenDisponible ?? 0} guardadas` : `${t.disponible} en la sede`}${
+      estado === "por_colgar" ? (falta?.enPausa ? ", sin colgar según el sistema" : ", falta en el piso") : ""
+    }${pie.afuera ? `, ${pie.texto === "en camino" ? "viene en camino" : "otra sede la tiene"}` : ""}${cumple && marcaDelFiltro ? `. ${marcaDelFiltro.etiqueta}` : ""}`;
+    return {
+      fila: t,
+      elegida: t.varianteId === fila.varianteId,
+      clase: CLASE_TALLA[estado],
+      lectura,
+      marca: cumple && marcaDelFiltro?.simbolo ? { Simbolo: marcaDelFiltro.simbolo, tono: TONO_INSIGNIA[marcaDelFiltro.tono] } : null,
+    };
+  });
+
+  const lineaDeQuien = duenosDeLaTalla && (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-secundario">
+      <span>De quién es:</span>
+      {duenosDeLaTalla.map((d) => (
+        <Chip key={d.empresaId} tono={d.clave === CLAVE_CASA ? "tinta" : "pizarra"} versalitas={false} title={`${d.cantidad} de ${d.nombre} en esta tienda`}>
+          {textoDeDueno(d)}
+        </Chip>
+      ))}
+    </p>
+  );
+
+  /** La foto, que se toca para verla en grande. `lugar`: su tamaño, que cambia con la vista. */
+  const fotoDeLaPrenda = (lugar: string) => (
+    <div
+      ref={fotoGrandeRef}
+      onClick={prenda.fotoUrl ? () => setFotoGrande(true) : undefined}
+      role={prenda.fotoUrl ? "button" : undefined}
+      tabIndex={prenda.fotoUrl ? 0 : undefined}
+      onKeyDown={prenda.fotoUrl ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setFotoGrande(true)) : undefined}
+      aria-label={prenda.fotoUrl ? `Ver la foto de ${prenda.referencia} en grande` : undefined}
+      title={prenda.fotoUrl ? "Ver la foto en grande" : undefined}
+      className={`group relative overflow-hidden rounded-campo vd-hundido outline-none ring-tinta/40 transition-[box-shadow,height] duration-[420ms] ease-[var(--ease-cayla)] ${lugar} ${prenda.fotoUrl ? "cursor-zoom-in hover:ring-2 focus-visible:ring-2" : ""}`}
+    >
+      {prenda.fotoUrl ? (
+        <>
+          <ImagenDePrenda src={prenda.fotoUrl} alt="" width={FOTO_PANEL_TALLA.width} height={FOTO_PANEL_TALLA.height} className="h-full w-full object-cover" fondo={prenda.colorHex} fallback={<SinFoto tamano="h-full w-full" colorHex={prenda.colorHex} {...categoriaDe(prenda)} />} />
+          <span aria-hidden className="absolute bottom-2 right-2 grid h-7 w-7 place-items-center rounded-full bg-papel/90 text-tinta shadow-[0_1px_3px_color-mix(in_srgb,var(--color-sombra)_25%,transparent)]">
+            <ZoomIn className="h-3.5 w-3.5" strokeWidth={2} />
+          </span>
+        </>
+      ) : (
+        <SinFoto tamano="h-full w-full" colorHex={prenda.colorHex} {...categoriaDe(prenda)} />
+      )}
+      {modoAjuste && (
+        <span className="ajuste-rotulo">
+          Ajustando · {ajuste.modelo?.colores.length ?? colores.length} {(ajuste.modelo?.colores.length ?? colores.length) === 1 ? "color" : "colores"}
+        </span>
+      )}
+    </div>
+  );
+
+  // El celular dibuja la ficha (`DetalleEnCelular`) mientras no haya un paso ni la planilla: esos ya tienen su propia forma ahí.
+  // En el celular: la ficha, siempre a la vista salvo que se haya entrado directo a un paso.
+  const conFicha = enCelular && fichaDetras;
+  const sedeCorta = sedeEnFrase(nombreCortoSede(sedeNombre));
+  const deOtrasSedes = conFicha || hoja === "sedes" ? otrasSedesPorTalla(prenda.tallas) : null;
+  const prendaConColor = prendaDicha({ nombre: prenda.referencia, color: prenda.color });
+  const variasTallas = flujo?.tipo === "ajustar" || flujo?.tipo === "colgarVarias" || flujo?.tipo === "subirVarias";
+  const deQuePrenda = variasTallas ? prenda.referencia : prendaDicha({ nombre: prenda.referencia, color: prenda.color, talla: fila.talla ?? "única" });
+  const puedePedirEsta = posibles.some((a) => a.clave === "pedir");
+
   // La bajada del título (maqueta 2026-11-24): la marca y la categoría como etiquetas y el precio solo, sin «·» entre ellos (Felipe: «no
   // se ve bien»); a la derecha, «Más» con lo que antes era la fila de cuatro botones.
   const subtitulo = (
@@ -752,16 +868,89 @@ export function PanelTalla({
     </>
   );
 
+  // En la ficha del celular, qué es en una línea («Camisas y Blusas de CAYLA»).
+  const queEs = [prenda.categoria, prenda.marca].filter(Boolean).join(" de ");
+
   return (
     <>
+      {/* En el celular la prenda es una pantalla y lo que se hace con ella sube encima, en su hoja (Felipe 2026-12-23). */}
+      {conFicha && (
+        <Modal
+          variante="pantalla"
+          alCerrarEnfocar={abridor}
+          focoEnLaHoja
+          titulo={prenda.referencia}
+          subtitulo={queEs}
+          onClose={onCerrar}
+          arriba={(volver) => (
+            <div data-sin-cascada className="hoja-pantalla-barra">
+              <Volver onClick={volver} a="Volver a Existencias" />
+              <span ref={raizFicha} tabIndex={-1} className="min-w-0 flex-1 truncate text-center text-sm font-semibold text-tinta outline-none">
+                Detalle de prenda
+              </span>
+              {/* Del tamaño de la flecha: los dos extremos pesan lo mismo y el título queda al centro. Sin nada que ofrecer, su lugar se guarda. */}
+              {itemsMas.length > 0 ? <MenuAcciones redondo etiqueta={`Más de ${prenda.referencia}`} items={itemsMas} guia="existencias.cajon-prenda" /> : <span aria-hidden className="w-[34px]" />}
+            </div>
+          )}
+        >
+          <div data-sin-cascada tabIndex={-1} onKeyDown={alTeclear} data-guia="existencias.cajon" className="outline-none">
+          <DetalleEnCelular
+            foto={fotoDeLaPrenda("aspect-[3/4] w-full")}
+            nombre={prenda.referencia}
+            queEs={queEs}
+            ayuda={
+              descripcion && (
+                <Ayuda titulo={prenda.referencia}>
+                  <span className="whitespace-pre-line">{descripcion}</span>
+                </Ayuda>
+              )
+            }
+            precio={precio}
+            precioDeSede={!!prenda.precioDeSede}
+            fila={fila}
+            sedeCorta={sedeCorta}
+            separa={separa}
+            color={prenda.color}
+            puntosDeColor={puntosDeColor}
+            tallas={tallasParaElegir}
+            onTalla={(t) => irA(prenda, t)}
+            onVerTallas={
+              tallasModelo.length > 1
+                ? (c) => {
+                    setCapa(c);
+                    setHoja("tallas");
+                  }
+                : undefined
+            }
+            codigo={codigo}
+            antes={antesDeEsta}
+            hecho={hecho}
+            insignia={insignia}
+            frase={fraseCorta}
+            sugerida={sugerida}
+            onSugerida={() => sugerida && alAccionar(sugerida.clave)}
+            ritmo={ritmoConAyuda}
+            verApartadas={fila.apartado > 0 ? verApartadasDe?.(prenda) : undefined}
+            verDanadas={(fila.danado ?? 0) > 0 ? verDanadasDe?.(prenda) : undefined}
+            duenos={lineaDeQuien}
+            onOtrasSedes={deOtrasSedes ? () => setHoja("sedes") : undefined}
+            hayAcciones={posibles.length > 0 || puedeAjustar || arreglable}
+            onAcciones={() => setHoja("acciones")}
+          />
+          </div>
+        </Modal>
+      )}
+      {(!enCelular || flujo) && (
       <Modal
-        alCerrarEnfocar={abridor}
+        alCerrarEnfocar={conFicha ? raizFicha : abridor}
         variante="hoja"
         ancho={`max-w-[62rem] transition-[max-width] duration-[420ms] ease-[var(--ease-cayla)] ${modoAjuste ? anchoDelModalAlAjustar(ajuste.modelo?.tallas.length ?? tallasDeTodos.length).clase : ""}`} /* unificar-fijo: el modal de la prenda de Existencias es de diseño propio (ADR-0344); al ajustar crece solo si la planilla no cabe (ADR-0494) */
-        conCerrar
+        conCerrar={!enCelular}
         altoFijo={planillaFija}
         titulo={
-          modoAjuste ? (
+          enCelular && flujo ? (
+            flujo.tipo === "ajustar" ? "Ajustar stock" : NOMBRE_FLUJO[flujo.tipo]
+          ) : modoAjuste ? (
             <>
               {prenda.referencia}
               <span className="text-taupe"> · Ajustar stock</span>
@@ -770,8 +959,9 @@ export function PanelTalla({
             prenda.referencia
           )
         }
-        subtitulo={subtitulo}
-        onClose={onCerrar}
+        // En el celular el título es lo que se está haciendo y la frase, con qué prenda: la foto, el precio y la marca están en la ficha.
+        subtitulo={enCelular && flujo ? deQuePrenda : subtitulo}
+        onClose={conFicha ? quitarPaso : onCerrar}
         antesDeCerrar={(cerrar) => pedirAccion(cerrar)}
       >
         {(cerrar) => (
@@ -783,33 +973,8 @@ export function PanelTalla({
                   dice cuántos cambios, y la planilla se queda con el alto). */}
               {/* En el celular (maqueta 2026-11-24) la foto se achica a 64 px y va al lado del color y las tallas; «Esta talla / Todas» va
                   primero, a lo ancho. Desde 640 px, la columna de siempre. */}
-              <aside className={planillaFija ? "flex min-h-0 flex-col gap-3 max-sm:hidden" : `grid content-start gap-3 ${modoAjuste ? "" : "max-sm:grid-cols-[64px_minmax(0,1fr)] max-sm:gap-x-3"}`}>
-                <div
-                  ref={fotoGrandeRef}
-                  onClick={prenda.fotoUrl ? () => setFotoGrande(true) : undefined}
-                  role={prenda.fotoUrl ? "button" : undefined}
-                  tabIndex={prenda.fotoUrl ? 0 : undefined}
-                  onKeyDown={prenda.fotoUrl ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setFotoGrande(true)) : undefined}
-                  aria-label={prenda.fotoUrl ? `Ver la foto de ${prenda.referencia} en grande` : undefined}
-                  title={prenda.fotoUrl ? "Ver la foto en grande" : undefined}
-                  className={`group relative w-full overflow-hidden rounded-campo vd-hundido outline-none ring-tinta/40 transition-[box-shadow,height] duration-[420ms] ease-[var(--ease-cayla)] ${modoAjuste ? "h-20 sm:h-[168px]" : "max-sm:row-span-2 max-sm:h-[76px] sm:h-[330px]"} ${prenda.fotoUrl ? "cursor-zoom-in hover:ring-2 focus-visible:ring-2" : ""}`}
-                >
-                  {prenda.fotoUrl ? (
-                    <>
-                      <ImagenDePrenda src={prenda.fotoUrl} alt="" width={FOTO_PANEL_TALLA.width} height={FOTO_PANEL_TALLA.height} className="h-full w-full object-cover" fondo={prenda.colorHex} fallback={<SinFoto tamano="h-full w-full" colorHex={prenda.colorHex} {...categoriaDe(prenda)} />} />
-                      <span aria-hidden className="absolute bottom-2 right-2 grid h-7 w-7 place-items-center rounded-full bg-papel/90 text-tinta shadow-[0_1px_3px_color-mix(in_srgb,var(--color-sombra)_25%,transparent)]">
-                        <ZoomIn className="h-3.5 w-3.5" strokeWidth={2} />
-                      </span>
-                    </>
-                  ) : (
-                    <SinFoto tamano="h-full w-full" colorHex={prenda.colorHex} {...categoriaDe(prenda)} />
-                  )}
-                  {modoAjuste && (
-                    <span className="ajuste-rotulo">
-                      Ajustando · {ajuste.modelo?.colores.length ?? colores.length} {(ajuste.modelo?.colores.length ?? colores.length) === 1 ? "color" : "colores"}
-                    </span>
-                  )}
-                </div>
+              <aside className={enCelular ? "hidden" : planillaFija ? "flex min-h-0 flex-col gap-3 max-sm:hidden" : `grid content-start gap-3 ${modoAjuste ? "" : "max-sm:grid-cols-[64px_minmax(0,1fr)] max-sm:gap-x-3"}`}>
+                {fotoDeLaPrenda(modoAjuste ? "h-20 w-full sm:h-[168px]" : "w-full max-sm:row-span-2 max-sm:h-[76px] sm:h-[330px]")}
 
                 {modoAjuste ? (
                   <TalonDelAjuste control={ajuste} guardadas={listoAjuste?.lineas ?? sellando?.lineas} sellado={Boolean(listoAjuste || sellando)} />
@@ -838,67 +1003,32 @@ export function PanelTalla({
                         { clave: "todas", etiqueta: "Todas", guia: "existencias.cajon-todas" },
                       ]}
                     />
-                    <div role="radiogroup" aria-label="Color" className="flex flex-wrap items-center gap-2">
-                      {colores.map((c) => {
-                        // El punto del color, como en las tarjetas: con un filtro, si alguna talla lo cumple; sin filtro, si le falta algo en
-                        // el piso o si otra sede tiene lo que aquí se agotó.
-                        const marca = marcaDeColor(c.tallas, { faltan: faltanAPintar, coincide: marcaDelFiltro?.coincide ?? null, separa });
-                        const punto = marca === "filtro" ? TONO_PUNTO[marcaDelFiltro?.tono ?? "tinta"] : marca === "falta" ? "bg-ambar" : marca === "afuera" ? "bg-pizarra" : null;
-                        const dice = marca === "filtro" ? marcaDelFiltro?.etiqueta : marca === "falta" ? (falta?.enPausa ? "tallas sin colgar, según el sistema" : "faltan tallas en el piso") : marca === "afuera" ? "una agotada aquí la tiene otra sede" : null;
-                        return (
-                          <button
-                            key={c.clave}
-                            type="button"
-                            role="radio"
-                            aria-checked={c.clave === prenda.clave}
-                            aria-label={`${c.color ?? "Sin color"}${dice ? `: ${dice}` : ""}`}
-                            title={`${c.color ?? "Sin color"}${dice ? ` · ${dice}` : ""}`}
-                            onClick={() => elegirColor(c)}
-                            style={{ background: fondoDelPunto(c.colorHex, c.colorTonos) ?? "var(--color-hueso)" }} /* beige-fijo: muestra de la prenda sin color: el beige es el dato */
-                            className="area-dedo relative h-[30px] w-[30px] rounded-full border-2 border-papel shadow-[0_0_0_1px_var(--color-sand)] aria-checked:shadow-[0_0_0_2px_var(--color-tinta)]"
-                          >
-                            {c.colorEstampado && fotoQueDistingue(c.fotoUrl, colores.map((x) => x.fotoUrl)) && (
-                              <span className="absolute inset-0 overflow-hidden rounded-full">
-                                <MuestraEstampado fotoUrl={c.fotoUrl!} hex={c.colorHex} />
-                              </span>
-                            )}
-                            {punto && <i aria-hidden className={`absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-papel ${punto}`} />}
-                          </button>
-                        );
-                      })}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {puntosDeColor}
                       {prenda.color && <span className="text-sm text-secundario">{prenda.color}</span>}
                       {/* Con una sola talla no hay fila de tallas: la talla va aquí, en su etiqueta (maqueta 2026-11-24). */}
                       {prenda.tallas.length === 1 && <Chip versalitas={false}>Talla {fila.talla ?? "Única"}</Chip>}
                     </div>
                     <div role="group" aria-label="Talla" data-guia="existencias.cajon-tallas" className={`flex flex-wrap gap-1.5 ${prenda.tallas.length === 1 || vista === "todas" ? "hidden" : ""}`}>
-                      {prenda.tallas.map((t) => {
-                        const sel = t.varianteId === fila.varianteId;
-                        // Cada talla dice lo suyo aquí: fondo ámbar si falta en el piso; debajo, lo colgado o, si aquí no queda ninguna,
-                        // «otra sede» o «en camino»; y la insignia del filtro en la esquina, como en las tarjetas.
-                        const estado = faltaEnPiso(t) ? "por_colgar" : estadoTalla(t);
+                      {tallasParaElegir.map(({ fila: t, elegida, clase, lectura, marca }) => {
                         const pie = pieDeTalla(t, separa);
-                        const cumple = !!marcaDelFiltro?.coincide(t);
-                        const Simbolo = marcaDelFiltro?.simbolo;
-                        const lectura = `Talla ${t.talla ?? "Única"}: ${separa ? `${t.pisoDisponible ?? 0} colgadas, ${t.almacenDisponible ?? 0} guardadas` : `${t.disponible} en la sede`}${
-                          estado === "por_colgar" ? (falta?.enPausa ? ", sin colgar según el sistema" : ", falta en el piso") : ""
-                        }${pie.afuera ? `, ${pie.texto === "en camino" ? "viene en camino" : "otra sede la tiene"}` : ""}${cumple && marcaDelFiltro ? `. ${marcaDelFiltro.etiqueta}` : ""}`;
                         return (
                           <button
                             key={t.varianteId}
                             type="button"
-                            aria-pressed={sel}
+                            aria-pressed={elegida}
                             aria-label={lectura}
                             title={lectura}
                             onClick={() => irA(prenda, t)}
-                            className={`relative grid min-h-14 min-w-[52px] place-items-center content-center gap-px rounded-xl border px-1.5 py-1 leading-none aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-papel ${CLASE_TALLA[estado]}`}
+                            className={`relative grid min-h-14 min-w-[52px] place-items-center content-center gap-px rounded-xl border px-1.5 py-1 leading-none aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-papel ${clase}`}
                           >
-                            {cumple && Simbolo && (
-                              <span aria-hidden className={`absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-papel shadow-[0_0_0_1.5px_currentColor] ${TONO_INSIGNIA[marcaDelFiltro?.tono ?? "tinta"]}`}>
-                                <Simbolo /* unificar-fijo: la marca sobre un punto lleno lleva trazo 3, como la casilla (ronda 15) */ aria-hidden className="h-3 w-3" strokeWidth={3} />
+                            {marca && (
+                              <span aria-hidden className={`absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-papel shadow-[0_0_0_1.5px_currentColor] ${marca.tono}`}>
+                                <marca.Simbolo /* unificar-fijo: la marca sobre un punto lleno lleva trazo 3, como la casilla (ronda 15) */ aria-hidden className="h-3 w-3" strokeWidth={3} />
                               </span>
                             )}
                             <b className="text-base font-semibold">{t.talla ?? "Única"}</b>
-                            <small className={`text-sm tabular-nums ${sel ? "text-sand" : pie.afuera ? "font-medium text-pizarra" : "text-taupe"}`}>{pie.texto}</small>
+                            <small className={`text-sm tabular-nums ${elegida ? "text-sand" : pie.afuera ? "font-medium text-pizarra" : "text-taupe"}`}>{pie.texto}</small>
                           </button>
                         );
                       })}
@@ -931,9 +1061,7 @@ export function PanelTalla({
                         setPasarDespues(null);
                         return;
                       }
-                      setFlujo(null);
-                      setFocoAjuste(null);
-                      raiz.current?.focus({ preventScroll: true });
+                      terminarPaso(cerrar);
                     }}
                   />
                 ) : flujo?.tipo === "ajustar" ? (
@@ -947,14 +1075,14 @@ export function PanelTalla({
                     control={ajuste}
                     foco={focoAjuste}
                     onApagarFoco={() => setFocoAjuste(null)}
-                    onVolver={volverDeAjuste}
+                    onVolver={() => volverDeAjuste(cerrar)}
                     volverA={volverAEditar ? "Editar producto" : undefined}
                     onAbrirConteo={(id) => {
                       // Esa talla faltó en un conteo cerrado: se suma en la ventana completa de Ajustar, que la enlaza a ese conteo.
                       const f = colores.flatMap((c) => c.tallas).find((t) => t.varianteId === id);
                       if (f) onAjustarCompleto(f);
                     }}
-                    onGuardarYPasar={(u) => void guardarAjuste(u)}
+                    onGuardarYPasar={(u) => void guardarAjuste(cerrar, u)}
                     onAvisoLugar={(abierto) => setAvisoLugarEn(abierto ? ajuste.ubicado : null)}
                     sedeNombre={sedeNombre}
                     sellados={sellando?.lineas.map((l) => l.variante.varianteId)}
@@ -976,7 +1104,8 @@ export function PanelTalla({
                     puedePedirParaCliente={puedePedirParaCliente}
                     lugarDanadas={lugarDanadas}
                     onHecho={(texto, opciones) => {
-                      setFlujo(null);
+                      // En el celular el paso sigue dibujado mientras su hoja baja; `quitarPaso` lo retira al llegar.
+                      if (!enCelular) setFlujo(null);
                       // Colgar y subir (Felipe, 2026-10-08): lo confirma el aviso destacado y el modal se va con su salida de siempre; la lista
                       // de atrás queda con la búsqueda y los filtros que tenía. El refresco va DESPUÉS de retirar la guardia de «¿Salir sin
                       // guardar?» (`retirarYa`): juntos, Next volvía a montar la página y se perdía la vista elegida y el aviso.
@@ -991,12 +1120,9 @@ export function PanelTalla({
                         return;
                       }
                       setHecho(texto);
-                      raiz.current?.focus({ preventScroll: true });
+                      terminarPaso(cerrar);
                     }}
-                    onSalir={() => {
-                      setFlujo(null);
-                      raiz.current?.focus({ preventScroll: true });
-                    }}
+                    onSalir={() => terminarPaso(cerrar)}
                     onCambiar={(tipo, datos) => setFlujo({ tipo, datos, paso: 0 })}
                     onCambios={setPasoSucio}
                   />
@@ -1024,23 +1150,7 @@ export function PanelTalla({
                                 {insignia.texto}
                                 {fraseCorta && <span className="font-normal">: {fraseCorta}</span>}
                               </span>
-                              {!calculandoRitmo && (ritmo || vendidasTalla !== null) && (
-                                <span data-guia="existencias.cajon-ritmo" className="ml-1.5 inline-block align-middle font-normal">
-                                  <Ayuda titulo="Cómo se vende">
-                                    <span className="flex items-center gap-3">
-                                      {ritmo && <AroSemanas ritmo={ritmoColor} />}
-                                      <span className="min-w-0">
-                                        {ritmo && <span className="block">{prenda.color ? `${prenda.color}: ${ritmo.charAt(0).toLocaleLowerCase("es")}${ritmo.slice(1)}` : ritmo}</span>}
-                                        {vendidasTalla !== null && (
-                                          <span className="block text-secundario">
-                                            De esta talla: {vendidasTalla} {vendidasTalla === 1 ? "vendida" : "vendidas"} en los últimos {VENTANA_RITMO_RECIENTE_DIAS} días
-                                          </span>
-                                        )}
-                                      </span>
-                                    </span>
-                                  </Ayuda>
-                                </span>
-                              )}
+                              {ritmoConAyuda}
                             </p>
                             {sugerida && (
                               <Boton peso="primario" aria-keyshortcuts={String(sugerida.tecla)} onClick={() => alAccionar(sugerida.clave)} className="group mt-3 max-sm:w-full">
@@ -1085,16 +1195,7 @@ export function PanelTalla({
                               )}
                             </div>
                           </div>
-                          {duenosDeLaTalla && (
-                            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-secundario">
-                              <span>De quién es:</span>
-                              {duenosDeLaTalla.map((d) => (
-                                <Chip key={d.empresaId} tono={d.clave === CLAVE_CASA ? "tinta" : "pizarra"} versalitas={false} title={`${d.cantidad} de ${d.nombre} en esta tienda`}>
-                                  {textoDeDueno(d)}
-                                </Chip>
-                              ))}
-                            </p>
-                          )}
+                          {lineaDeQuien}
                         </div>
 
                         {/* «Ajustar stock» (ADR-0494, Felipe: la banda bajo los números): justo bajo lo que se corrige. Abre la planilla del modelo
@@ -1407,12 +1508,52 @@ export function PanelTalla({
               <PieDelAjuste
                 control={ajuste}
                 secundario={avisoLugarEn === ajuste.ubicado && ajuste.lineas.length > 0}
-                onCancelar={() => (ajuste.lineas.length > 0 ? ajuste.descartar() : volverDeAjuste())} onGuardar={() => void guardarAjuste()} />
+                onCancelar={() => (ajuste.lineas.length > 0 ? ajuste.descartar() : volverDeAjuste(cerrar))} onGuardar={() => void guardarAjuste(cerrar)} />
             )}
           </div>
         )}
       </Modal>
+      )}
       {aviso}
+      {/* Van después del modal y no dentro: sus teclas no suben a los atajos del panel (ADR-0128). */}
+      {hoja === "tallas" && (
+        <HojaTodasLasTallas
+          prenda={prenda.referencia}
+          sedeCorta={sedeCorta}
+          matriz={matrizDelModelo(colores, separa)}
+          colores={colores.map((c) => ({ clave: c.clave, nombre: c.color ?? "Sin color", fondo: fondoDelPunto(c.colorHex, c.colorTonos) }))}
+          separa={separa}
+          capa={capa}
+          onCapa={setCapa}
+          elegida={fila.varianteId}
+          onElegir={(id) => {
+            const c = colores.find((x) => x.tallas.some((t) => t.varianteId === id));
+            const t = c?.tallas.find((x) => x.varianteId === id);
+            if (c && t) irA(c, t);
+          }}
+          colgarVarias={separa && puedeReponer && sumaModelo.almacen > 0 ? { urge: faltaColgarModelo } : null}
+          onColgarVarias={() => lanzar("colgarVarias", { cant: {} })}
+          raiz={raizFicha}
+          onCerrar={() => setHoja(null)}
+        />
+      )}
+      {hoja === "sedes" && deOtrasSedes && (
+        <HojaOtrasSedes prenda={prendaConColor} tabla={deOtrasSedes} elegida={fila.varianteId} onPedir={puedePedirEsta ? () => alAccionar("pedir") : undefined} raiz={raizFicha} onCerrar={() => setHoja(null)} />
+      )}
+      {hoja === "acciones" && (
+        <HojaAcciones
+          prenda={prendaDicha({ nombre: prenda.referencia, color: prenda.color, talla: fila.talla ?? "única" })}
+          acciones={posibles}
+          iconos={ICONO}
+          notaDeColgar={notaDeColgar(insignia)}
+          onAccion={alAccionar}
+          onAjustar={puedeAjustar ? abrirAjuste : undefined}
+          arreglable={arreglable ? (fila.danado ?? 0) : 0}
+          onArreglar={() => onArreglarDanada?.(fila.varianteId)}
+          raiz={raizFicha}
+          onCerrar={() => setHoja(null)}
+        />
+      )}
       {fotoGrande && prenda.fotoUrl && <FotoAmpliada fotoUrl={prenda.fotoUrl} referencia={prenda.referencia} color={prenda.color} onCerrar={() => setFotoGrande(false)} />}
     </>
   );
