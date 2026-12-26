@@ -338,8 +338,11 @@
     overflow-x: auto;
   }
   /* El ancho lo da su tarjeta, no la ventana (tarea 119): con el lateral abierto, una ventana de 1024 px deja 650 para la tabla. Las que viven en una columna (flujo, utilidad,
-     una hoja, las campañas pasadas) o traen su propio ancho siguen mirando la ventana: pasarían a fichas sin necesidad. `inline-size` colapsa dentro de un padre que se ajusta a su contenido: estas viven en una Superficie. */
-  .fin-tabla-wrap:has(> .fin-tabla:not(.fin-tabla-flujo, .fin-tabla-utilidad, .fin-tabla-hoja, .fin-tabla-campanas, [style])) {
+     una hoja, las campañas pasadas) o traen su propio ancho siguen mirando la ventana: pasarían a fichas sin necesidad. `inline-size` colapsa dentro de un padre que se ajusta a su contenido: estas viven en una Superficie.
+     La que trae su propio ancho lo dice con la clase `fin-tabla-ancho-propio`, NUNCA con `[style]` (ADR-0778): un selector que mira el atributo `style` dentro de un
+     `:has()` obliga al navegador a rehacer los estilos de TODA la página cada vez que cualquier pieza cambia un estilo desde código (la hoja que sigue al dedo, el
+     menú que mide su fila): 680 de 692 elementos por cuadro, medido. Lo vigila lib/fluidez-selectores.test.ts. */
+  .fin-tabla-wrap:has(> .fin-tabla:not(.fin-tabla-flujo, .fin-tabla-utilidad, .fin-tabla-hoja, .fin-tabla-campanas, .fin-tabla-ancho-propio)) {
     container: fin-tabla / inline-size;
   }
   .fin-tabla {

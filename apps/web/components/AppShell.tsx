@@ -1262,7 +1262,7 @@ export function AppShell({ persona, ubicaciones, trasladosPorAtender, pedidosWeb
                   enVistaGlobal={persona.vista === "global"}
                 />
               ) : (
-                <span className="label-cayla px-1.5 text-xs text-tinta/65">{persona.ubicacionEtiqueta}</span>
+                <span data-marco-sede-rotulo className="label-cayla px-1.5 text-xs text-tinta/65">{persona.ubicacionEtiqueta}</span>
               )}
             </div>
             {/* Celular: la lupa abre el mismo buscador de pantallas del menú que «Buscar…» en escritorio (Felipe 2026-11-07). Antes
