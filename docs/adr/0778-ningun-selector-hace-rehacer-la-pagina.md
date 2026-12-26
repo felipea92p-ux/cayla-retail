@@ -94,3 +94,27 @@ segundo sí (se midieron dos veces seguidas, con y sin la regla, para compararlo
 
 `components/ui/Modal.tsx` está en la lista de lo que Dynamic mira: allá queda como tarea quitar la lente y el ancla de la hoja bajo
 640 px, y revisar sus hojas de estilo con `fluidez/selectores.mjs` (no depende de nada de Retail).
+
+## Actualización 2026-12-26: la luz de Configuración, y dos sospechas que la medición descartó
+
+Con la causa principal arreglada, Felipe pidió buscar los mismos tirones en otras partes y arreglar «lo que no se nota». Se midieron 36
+pantallas a 375 px y 13 en escritorio, y de ahí salieron tres sospechas. Cada una se probó encendida y apagada antes de quedarse:
+
+| Sospecha | Qué dijo la medición | Qué se hizo |
+|---|---|---|
+| La luz que sigue al mouse en Configuración | «Empresa y tiendas», 50 pasos del mouse con el procesador 4× más lento: 54 cuadros y 22 tirones; ahora 100 y 1. Elementos rehechos: 18.231 → 4.227 | Arreglada |
+| El viaje de Movimientos (el punto y el sello de cada fila) | Suma ~200 recálculos al bajar, pero baratos: con todo quieto hay los mismos tirones (5 y 7) que con todo encendido (6 y 9) | No se toca |
+| Los globitos ocultos de las barras (30 en Historial de ventas) | Con y sin desenfoque dan lo mismo (30 y 33 tirones contra 33 y 29): Chromium ya no dibuja lo que está a `opacity: 0` | No se toca |
+
+**La luz (`useLuzDelMouse`).** Medía un bloque, le escribía, medía el siguiente: cada medida obligaba a recalcular la página. Y escribía en
+todos los bloques aunque la luz no les llegara. Ahora mide todos, después escribe, y solo en los que la luz alcanza (`lib/luz-del-mouse.ts`,
+240 px: el círculo más grande se apaga a los 231); al que deja de alcanzar le escribe una última vez para que se apague. Se ve idéntica:
+comparada píxel a píxel con el código anterior en cinco posiciones, en claro y en oscuro. `lib/luz-del-mouse.test.ts` falla si el círculo del CSS
+crece más que el alcance.
+
+**Lo que se aprendió.** Muchos recálculos no son un tirón. Antes de cambiar una animación que Felipe eligió mirando, se apaga entera y se mide:
+si los tirones siguen, no era ella.
+
+**Lo que sigue pesando** en una computadora sin tarjeta gráfica es el desenfoque del vidrio visible (la cabecera y los bloques que se
+desplazan): sin él, esas pantallas pasan de 20-23 a 49-60 cuadros/s. Cambia el aspecto, así que lo decide Felipe. Con tarjeta gráfica, Inicio y
+Configuración van a 58-60 al desplazarse.
