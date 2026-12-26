@@ -37,7 +37,9 @@
   body:has(.mv) .marco-logo-entero { display: block; }
   body:has(.mv) [data-marco-sede] { order: -1; }
   body:has(.mv) .marco-cabecera .combo-pastilla { min-height: 40px; height: 40px; border-color: var(--mv-borde); }
-  body:has(.mv) .marco-cabecera [data-marco-sede] > span {
+  /* El rótulo se nombra (`data-marco-sede-rotulo`, AppShell): con `> span` de último tramo, cada cambio que un `:has()` mira rehacía
+     todos los <span> de la página (ADR-0778). */
+  body:has(.mv) .marco-cabecera [data-marco-sede] > [data-marco-sede-rotulo] {
     display: grid;
     align-content: center;
     height: 40px;

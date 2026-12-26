@@ -3288,7 +3288,9 @@ input[role="combobox"]::-webkit-contacts-auto-fill-button {
       gap: 0.75rem;
       align-items: start;
     }
-    .hoja-cobro-doc > fieldset > div:has(> :nth-child(2)) > * { margin-block: 0; }
+    /* «Los hijos de una caja con dos o más» se dice `:not(:only-child)`: con `div:has(> :nth-child(2)) > *` el navegador rehacía los
+       estilos de TODA la página en cada cambio que un `:has()` mira (ADR-0778, lib/fluidez-selectores.test.ts). */
+    .hoja-cobro-doc > fieldset > div > :not(:only-child) { margin-block: 0; }
     /* Dentro, el número y el nombre (o el RUC y la razón social) también lado a lado. */
     .hoja-cobro-doc > fieldset > div > div:nth-child(2):has(> :nth-child(2)) {
       display: grid;
@@ -3296,7 +3298,7 @@ input[role="combobox"]::-webkit-contacts-auto-fill-button {
       gap: 0.75rem;
       align-items: start;
     }
-    .hoja-cobro-doc > fieldset > div > div:nth-child(2):has(> :nth-child(2)) > * { margin-block: 0; }
+    .hoja-cobro-doc > fieldset > div > div:nth-child(2) > :not(:only-child) { margin-block: 0; }
   }
   .hoja-cobro-comprobante.es-otro { opacity: 0.55; border-style: solid; border-color: var(--color-sand); }
   @media (hover: hover) {

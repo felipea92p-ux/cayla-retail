@@ -210,8 +210,10 @@
     background: transparent;
     cursor: pointer;
   }
-  .lc-pieza:has(> .lc-pieza-toque) > :not(.lc-pieza-toque) { pointer-events: none; }
-  .lc-pieza:has(> .lc-pieza-toque) .sl-prenda-foto button { pointer-events: auto; }
+  /* La pieza dice ella misma que tiene toque (`lc-pieza-con-toque`, PanelDeDescuento.tsx): con `.lc-pieza:has(> .lc-pieza-toque) > :not(…)`
+     el navegador rehacía los estilos de TODA la página en cada cambio que un `:has()` mira (ADR-0778, lib/fluidez-selectores.test.ts). */
+  .lc-pieza.lc-pieza-con-toque > :not(.lc-pieza-toque) { pointer-events: none; }
+  .lc-pieza.lc-pieza-con-toque .sl-prenda-foto button { pointer-events: auto; }
   .lc-pieza-tallas { animation: cayla-cascada var(--t-cambio) var(--ease-cayla) both; }
 
   /* ── Agregar (actividad 3): el buscador bajo la cabecera y, al escanear, la prenda leída con su pregunta ──
