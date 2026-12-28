@@ -64,7 +64,21 @@ describe("las últimas prendas de tres categorías", () => {
     expect(new Set(grupos.flat()).size).toBe(grupos.flat().length);
   });
 
-  it("con menos de tres prendas no hay portada nueva", () => {
+  it("si lo nuevo no alcanza, lo completa lo más vendido de la tienda (Trujillo, 2026-12-28)", () => {
+    const blanco = { colores: [{ codigo: "BLA", nombre: "Blanco", hex: "#ffffff", foto: null }] };
+    const lista = [
+      prenda("PAN-9", 0, { nuevo: null }), prenda("CIN-1", 23, blanco), prenda("CIN-2", 23), prenda("CMS-1", 11),
+      prenda("TOP-2", 0, { nuevo: null, vendidos: 2 }), prenda("TOP-1", 0, { nuevo: null, vendidos: 1, fotos: [] }), prenda("VES-3", 0, { nuevo: null, vendidos: 3 }),
+    ];
+    expect(ids(gruposDeLaPortada(lista, "trujillo"))).toEqual([["CMS-1", "CIN-2", "TOP-2"]]);
+  });
+
+  it("sin nada nuevo, los tres lugares son de lo más vendido; lo que no tiene puesto va al final", () => {
+    const viejas = [["TOP-9", null], ["TOP-2", 2], ["TOP-1", 1]].map(([id, vendidos]) => prenda(id as string, 0, { nuevo: null, vendidos: vendidos as number | null }));
+    expect(ids(gruposDeLaPortada(viejas, null))).toEqual([["TOP-1", "TOP-2", "TOP-9"]]);
+  });
+
+  it("con menos de tres prendas en toda la tienda no hay portada nueva", () => {
     expect(gruposDeLaPortada([prenda("POL-1", 1), prenda("PAN-1", 2)], null)).toEqual([]);
     expect(gruposDeLaPortada([], null)).toEqual([]);
   });
