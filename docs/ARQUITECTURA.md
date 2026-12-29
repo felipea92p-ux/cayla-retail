@@ -315,6 +315,12 @@ flowchart TB
   **Imprimir la tanda sin salir (2026-11-14, ADR-0180 act.):** la hoja `SalidaHecha` (`recepcion-conteo/LlevarAlStock.tsx`) pide las etiquetas de lo
   que acaba de entrar con `lib/useEtiquetasDeLaTanda.ts` → `GET /api/etiquetas-de-precio/tanda?unidades=` (`getEtiquetasDePrecio`, la lectura de la
   pantalla de Etiquetas) y las imprime ahí con `impresion/HojaEtiquetasPrecio.tsx` + `useImpresionBrother().imprimirYSaber`. Solo lectura.
+  **El costo de antes al llevar al stock (2026-12-29, ADR-0699 act.):** sin costo escrito, `LlevarAlStock.tsx` abre la caja vacía y dice al lado lo que
+  costó la última vez: `useUltimaCompra.ts` → `leerUltimaCompra` (`lib/recepcion-conteo-acciones.ts`, RPC `fn_costo_de_la_prenda`, la de Historial ▸
+  Costo) y `lib/costo-de-antes-reglas.ts`; lo dibuja `PrecioDePrenda.tsx` (`costo.deAntes`).
+  **Sin costo y sin precio de venta no entra (2026-12-29, ADR-0699 act. b):** la regla es una, `lib/costo-y-precio-al-recibir.ts` (qué falta, qué ya
+  está escrito para este envío y los campos de la guía), y la preguntan las tres salidas al stock: `LlevarAlStock.tsx`, `HacerAhora.tsx`
+  («Para después», con `PreciosDeVenta.tsx`) y `CerrarEnvio.tsx` (ahí solo el costo). Es de la web: la base todavía acepta un costo vacío.
 - `/recibir/consignacion` (Prendas de BHKM, ADR-0751, 2026-12-22): las prendas que un dueño deja para vender, etiquetadas sin catálogo ni stock.
   Entrada: el botón «Prendas de <sigla>» en la cabecera de `/recibir` (solo en una tienda; `getConsignantes`). `page.tsx` → `lib/consignacion.ts`
   (`fn_consignantes`, `fn_prendas_consignadas`; si la función no existe, un `Vacio`) → `consignacion/PantallaConsignacion.tsx` (la cabecera con

@@ -1,8 +1,10 @@
 "use client";
 
 import { useMargenObjetivo, useRasgosDePrendas } from "@/components/ReglasDePrecio";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
+import { CampoGuiado } from "@/components/guia-de-foco/CampoGuiado";
+import type { GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { CampoTexto } from "@/components/ui/campos";
 import { PropuestaDePrecio } from "@/components/alta-producto/PropuestaDePrecio";
 import { pideRevisarAlRecibir, textoRevisarAlRecibir } from "@/lib/precio-propuesto-reglas";
@@ -10,44 +12,23 @@ import { LineaMargen } from "@/components/ui/LineaMargen";
 import { ElegirOpcion } from "@/components/recepcion-envio/BloquePrenda";
 import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, costoComoTexto, hoyDelPrecio, leerCostoCierre, leerPrecioNuevo, type PrecioEditado, type PrendaSeparada, type RangoDePrecio } from "@/lib/recepcion-conteo-reglas";
 import { leerPreciosDePrenda } from "@/lib/recepcion-conteo-acciones";
+import { fraseDelCostoDeAntes, montoDeAntes, type CostoDeAntes } from "@/lib/costo-de-antes-reglas";
+import { fraseDelPrecioDeHoy, idCampoCosto, idCampoPrecio } from "@/lib/costo-y-precio-al-recibir";
+import { hoyLima } from "@/lib/fechas-lima";
 import type { DudaDeCosto } from "@/lib/referencia-de-costo";
 import { AvisoCostoDudoso } from "@/components/recepcion-conteo/AvisoCostoDudoso";
 
-// El precio de venta de una prenda que ya se identificó en este envío (Felipe 2026-10-24). El campo viene con el precio de hoy; quien recibe lo
-// cambia y elige si vale solo para la sede donde recibe (la primera opción y la que viene elegida, Felipe 2026-10-26) o para todas (una terminal, solo la suya: 2026-10-26). NO guarda aquí: el cambio se aplica al cerrar el envío, después de una
-// confirmación que lista todo lo que cambia (`CerrarEnvio`). Rige hacia adelante: lo ya vendido guarda su precio y el cambio queda en el
-// historial de la prenda (Catálogo ▸ Productos ▸ Historial).
+// El costo y el precio de venta de una prenda que va a entrar al stock. Los dos se escriben siempre (Felipe 2026-12-29: «el costo debe ser ingresado
+// manualmente siempre y el precio de venta también, pero que muestre los últimos»): las cajas salen vacías y al lado va lo último, con «Costó igual» y
+// «Queda igual» para no volver a teclearlo. El precio vale para la sede donde se recibe (la primera opción y la que viene elegida, Felipe 2026-10-26) o
+// para todas (una terminal, solo la suya). NO guarda aquí: lo aplica la hoja que lo muestra. Rige hacia adelante: lo ya vendido guarda su precio y el
+// cambio queda en el historial de la prenda (Catálogo ▸ Productos ▸ Historial).
 
 const monto = (n: number) => `S/\u00a0${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const textoRango = (r: RangoDePrecio) => (r.desde === r.hasta ? monto(r.desde) : `${monto(r.desde)} a ${monto(r.hasta)}`);
-
-/** El general y el de la sede son otros (el precio propio de la tienda): vale decir los dos. */
-function precioDeSedeDistinto(e: PrecioEditado): boolean {
-  return e.alcance === "sede" && e.actual !== null && e.actual !== undefined && e.actualSede !== undefined && e.actualSede !== null && textoRango(e.actual) !== textoRango(e.actualSede);
-}
-
-/** Junto al nombre de la prenda: su precio de hoy (el de la sede si el precio vale solo para ella, y si es otro que el general, también el general). */
-function textoDeHoy(e: PrecioEditado | undefined, sede: string): string {
-  if (!e || e.actual === undefined) return "leyendo el precio…";
-  const hoy = hoyDelPrecio(e);
-  if (hoy === null || hoy === undefined) return "sin precio a la vista";
-  return precioDeSedeDistinto(e) && e.actual ? `hoy en ${sede} ${textoRango(hoy)} (en las demás sedes, ${textoRango(e.actual)})` : `hoy ${textoRango(hoy)}`;
-}
-
-/**
- * ¿Hace falta decir el precio de hoy aparte del campo? No cuando ya se leyó, es uno solo y es el mismo en todas las sedes: el campo del precio
- * viene con ese número y repetirlo es ruido. Sí cuando el campo no lo muestra: tallas con precios distintos (un rango), sin precio, o el de la
- * sede distinto del general.
- */
-function hoyYaSeVeEnElCampo(e: PrecioEditado | undefined): boolean {
-  if (!e || e.actual === undefined) return false;
-  const hoy = hoyDelPrecio(e);
-  return hoy !== null && hoy !== undefined && hoy.desde === hoy.hasta && !precioDeSedeDistinto(e);
-}
 
 /** Lleva el cursor al campo del precio de una prenda (para decirle a quien escribe cuál hay que corregir). */
 export function enfocarPrecio(productoId: string) {
-  const campo = document.querySelector<HTMLInputElement>(`[data-precio-prenda="${CSS.escape(productoId)}"] input`);
+  const campo = document.querySelector<HTMLInputElement>(`[data-precio-prenda="${CSS.escape(productoId)}"] [data-caja-precio] input`);
   campo?.scrollIntoView({ block: "center", behavior: "smooth" });
   campo?.focus({ preventScroll: true });
 }
@@ -75,6 +56,9 @@ export type CostoDePrenda = {
   sinReferencia?: boolean;
   /** Se viene de corregir y la base soltó este costo: se dice con cuánto habían entrado y se ofrece usarlo (ADR-0735 act. 2026-12-07). */
   soltado?: number | null;
+  /** Lo que costó antes, al lado de la caja (Felipe 2026-12-29). `undefined`: se está leyendo y se guarda su lugar; `null`: no hay nada que decir. Sin
+   *  la llave, la pantalla no lo ofrece. */
+  deAntes?: CostoDeAntes | null;
 };
 
 export function PrecioDePrenda({
@@ -86,8 +70,10 @@ export function PrecioDePrenda({
   costo,
   onActual,
   onValor,
+  onIgual,
   onAlcance,
   onCosto,
+  guia,
   sinNombre = false,
   sinMargen = false,
   onPideRevisar,
@@ -103,11 +89,15 @@ export function PrecioDePrenda({
   editado: PrecioEditado | undefined;
   /** El costo de compra de ESTA prenda (por defecto el de su línea) y qué hacer al escribirlo; sin él, no hay campo de costo. */
   costo?: CostoDePrenda;
-  /** El precio de hoy ya se leyó (el general y el de esta sede): la pantalla lo guarda y, si no hay nada escrito, lo pone en el campo. */
+  /** El precio de hoy ya se leyó (el general y el de esta sede): la pantalla lo guarda, para decirlo al lado de la caja. */
   onActual: (general: RangoDePrecio | null, enSede: RangoDePrecio | null | undefined) => void;
   onValor: (valor: string) => void;
+  /** «Queda igual»: el precio de hoy sigue. */
+  onIgual: () => void;
   onAlcance: (alcance: "todas" | "sede") => void;
   onCosto?: (valor: string) => void;
+  /** La guía de foco de la hoja, si esta prenda va a entrar (`camposDeLoQueEntra`): cada caja lleva su marca y dice lo que le falta. */
+  guia?: GuiaCampos;
   /** La hoja ya dice de qué prenda es (la de «Tallas y colores» de una sola): no se repite su nombre, solo el precio de hoy, y los campos van en una línea. */
   sinNombre?: boolean;
   /** Sin la línea del margen bajo costo y precio: «Llevar al stock» (Felipe 2026-12-07: «quítala», como en el paso Precio de la prenda nueva). Lo que
@@ -123,8 +113,9 @@ export function PrecioDePrenda({
   const nombre = prenda.nombre ?? prenda.codigo ?? "la prenda";
   const alcance = editado?.alcance ?? ALCANCE_DE_FABRICA;
   const lectura = leerPrecioNuevo(editado?.valor ?? "");
-  // Lo que está mal escrito, o lo que la base no aceptaría (con su motivo): junto al campo, no en un aviso aparte.
-  const problema = lectura.problema ?? editado?.rechazo ?? null;
+  // Lo mal escrito se dice bajo su caja; lo que la base no aceptaría, bajo las dos, porque su motivo es largo. Nunca en un aviso aparte.
+  const malEscrito = editado?.igual ? null : lectura.problema;
+  const rechazo = editado?.rechazo ?? null;
   // «Antes S/ …» bajo el precio, como bajo el costo: solo si lo escrito es un precio válido y distinto del de hoy (y el de hoy es uno solo).
   const antesDelPrecio = cambioDePrecioDeVenta(nombre, hoyDelPrecio({ actual: editado?.actual, actualSede: editado?.actualSede, alcance }), editado?.valor ?? "", alcance)?.antes ?? null;
 
@@ -145,6 +136,14 @@ export function PrecioDePrenda({
   const conCosto = costo !== undefined && onCosto !== undefined;
   // Costo y precio lado a lado, en dos columnas iguales: en la hoja de una sola prenda.
   const lado = sinNombre && conCosto;
+  // En el celular, a media hoja y con su marca, «Precio de venta» se partía en dos líneas y desnivelaba las cajas: a la vista va «Precio».
+  const tituloPrecio = lado ? (
+    <>
+      Precio<span className="sr-only sm:not-sr-only"> de venta</span>
+    </>
+  ) : (
+    "Precio de venta"
+  );
   // «Antes S/ …»: solo si lo que dice el campo es un monto válido y distinto de lo que traía al abrir.
   const nuevoCosto = conCosto ? leerCostoCierre(costo.valor.trim() ? costo.valor : costo.deLaLinea) : null;
   // Sin un costo de antes (una prenda sin aviso, que llega sin costo) no hay nada que decir: «Antes S/ —» era ruido.
@@ -152,7 +151,6 @@ export function PrecioDePrenda({
   const contenido = conCosto
     ? "@min-[1000px]:flex @min-[1000px]:min-h-10 @min-[1000px]:flex-col @min-[1000px]:justify-center"
     : "@min-[820px]:flex @min-[820px]:min-h-10 @min-[820px]:flex-col @min-[820px]:justify-center";
-  const deHoy = textoDeHoy(editado, sede);
   // ADR-0641 act. 2026-11-11 (Felipe: «solo propone si el costo cambió o el margen quedó bajo 30 %»): una cuenta gratis con el precio que va a
   // quedar (lo escrito, o el de hoy) y el costo de esta compra; solo entonces se ofrece pedirle a la IA un precio para esta prenda.
   const precioHoy = hoyDelPrecio({ actual: editado?.actual, actualSede: editado?.actualSede, alcance });
@@ -180,17 +178,11 @@ export function PrecioDePrenda({
       }
       data-precio-prenda={prenda.productoId}
     >
-      {sinNombre ? (
-        // La hoja ya dice qué prenda es y el campo trae el precio de hoy: solo se dice aparte lo que el campo no muestra (un rango, sin precio, el de la sede).
-        editado?.actual !== undefined && !hoyYaSeVeEnElCampo(editado) && (
-          <p className="text-sm text-taupe">{deHoy.startsWith("hoy") ? `Precio ${deHoy}` : deHoy.charAt(0).toUpperCase() + deHoy.slice(1)}</p>
-        )
-      ) : (
+      {!sinNombre && (
         <div className="min-w-0">
           <span className="campo-etiqueta block">Prenda</span>
           <div className={`mt-1.5 ${contenido}`}>
             <p className="truncate text-sm font-medium leading-tight text-tinta" title={nombre}>{nombre}</p>
-            <p className="truncate text-sm leading-tight text-taupe">{deHoy}</p>
           </div>
         </div>
       )}
@@ -218,8 +210,9 @@ export function PrecioDePrenda({
       >
         {conCosto && (
           <div className={lado ? "min-w-0" : "w-36 shrink-0"} data-costo-prenda={prenda.productoId}>
+            <EnLaGuia guia={guia} id={idCampoCosto(prenda.productoId)}>
             <CampoTexto
-              etiqueta="Costo"
+              etiqueta={guia ? guia.etiqueta(idCampoCosto(prenda.productoId), "Costo") : "Costo"}
               aria-label={`Costo de ${nombre}`}
               inputMode="decimal"
               value={costo.valor}
@@ -231,22 +224,25 @@ export function PrecioDePrenda({
               sinPie={!costo.problema && !hayCambio}
               className="text-right font-semibold tabular-nums"
             />
+            </EnLaGuia>
           </div>
         )}
-        <div className={lado ? "min-w-0" : "w-36 shrink-0"}>
+        <div className={lado ? "min-w-0" : "w-36 shrink-0"} data-caja-precio>
+          <EnLaGuia guia={guia} id={idCampoPrecio(prenda.productoId)}>
           <CampoTexto
-            etiqueta="Precio de venta"
+            etiqueta={guia ? guia.etiqueta(idCampoPrecio(prenda.productoId), tituloPrecio) : tituloPrecio}
             aria-label={`Precio de venta de ${nombre}`}
             inputMode="decimal"
             value={editado?.valor ?? ""}
             // sugerir-fijo: un precio es un monto de soles, no depende de nada elegido antes
-            placeholder="S/ 0.00"
+            placeholder={editado?.igual ? "Queda igual" : "S/\u00a00.00"}
             onChange={(e) => onValor(e.target.value)}
-            tono={problema ? "error" : undefined}
-            pie={antesDelPrecio !== null ? `Antes ${monto(antesDelPrecio)}` : undefined}
-            sinPie={antesDelPrecio === null}
+            tono={malEscrito || rechazo ? "error" : undefined}
+            pie={malEscrito ?? (antesDelPrecio !== null ? `Antes ${monto(antesDelPrecio)}` : undefined)}
+            sinPie={!malEscrito && antesDelPrecio === null}
             className="text-right font-semibold tabular-nums"
           />
+          </EnLaGuia>
         </div>
         {conCosto && costo.soltado != null && (
           <p className={`text-sm text-secundario ${lado ? "col-span-2" : "basis-full"}`}>
@@ -256,6 +252,29 @@ export function PrecioDePrenda({
             </button>
           </p>
         )}
+        {conCosto && costo.soltado == null && "deAntes" in costo && costo.deAntes !== null && (
+          <CostoDeAntesAlLado
+            deAntes={costo.deAntes}
+            vacia={costo.valor.trim() === ""}
+            nombre={nombre}
+            onIgual={(m, conTeclado) => {
+              onCosto(costoComoTexto(m));
+              // El botón se va al tocarlo: con el teclado, el cursor queda en la caja que acaba de llenar.
+              if (conTeclado) enfocarCosto(prenda.productoId);
+            }}
+            className={lado ? "col-span-2" : "basis-full"}
+          />
+        )}
+        <PrecioDeHoyAlLado
+          editado={editado}
+          sede={sede}
+          nombre={nombre}
+          onIgual={(conTeclado) => {
+            onIgual();
+            if (conTeclado) enfocarPrecio(prenda.productoId);
+          }}
+          className={lado ? "col-span-2" : "basis-full"}
+        />
         {/* Tarea 8 de Recibir: el margen a la vista, bajo costo y precio, solo donde se ve el costo. Cambia con cada número que se escribe. */}
         {conCosto && duda && costoQueQueda !== null && costo.onConfirmar && (
           <AvisoCostoDudoso
@@ -308,13 +327,73 @@ export function PrecioDePrenda({
         </div>
       )}
       {/* El motivo va bajo la fila, a todo el ancho (el campo es angosto y un motivo largo se partía en una columna), con el pie de error de siempre. */}
-      {problema && (
+      {rechazo && (
         <p role="alert" className="col-span-full text-sm leading-tight text-rojo-profundo">
           <span className="pie-error trazo-dibuja anim-revelar">
             <CircleAlert aria-hidden />
-            <span>{problema}</span>
+            <span>{rechazo}</span>
           </span>
         </p>
+      )}
+    </div>
+  );
+}
+
+/** Una caja dentro de la guía de foco de su hoja; sin guía (la prenda todavía no entra), la caja sola. */
+function EnLaGuia({ guia, id, children }: { guia: GuiaCampos | undefined; id: string; children: ReactNode }) {
+  return guia ? (
+    <CampoGuiado id={id} guia={guia}>
+      {children}
+    </CampoGuiado>
+  ) : (
+    children
+  );
+}
+
+/**
+ * «La última vez costó S/ 45.00, el 3 de diciembre» y «Costó igual», al lado de la caja del costo. La caja va vacía a propósito: si trajera el costo
+ * de antes ya escrito, una subida pasaría sin que nadie la mire.
+ */
+function CostoDeAntesAlLado({ deAntes, vacia, nombre, onIgual, className }: { deAntes: CostoDeAntes | undefined; vacia: boolean; nombre: string; onIgual: (monto: number, conTeclado: boolean) => void; className: string }) {
+  if (!deAntes) return <LoUltimo className={className} />;
+  const igual = montoDeAntes(deAntes);
+  return (
+    <LoUltimo
+      frase={fraseDelCostoDeAntes(deAntes, hoyLima(), monto)}
+      boton={vacia && igual !== null ? { texto: "Costó igual", lector: `Costó igual: ${monto(igual)} por cada ${nombre}`, alTocar: (conTeclado) => onIgual(igual, conTeclado) } : null}
+      className={className}
+    />
+  );
+}
+
+/** «Hoy se vende a S/ 59.90» y «Queda igual», al lado de la caja del precio. Con tallas que valen distinto, el botón las deja a cada una como está. */
+function PrecioDeHoyAlLado({ editado, sede, nombre, onIgual, className }: { editado: PrecioEditado | undefined; sede: string; nombre: string; onIgual: (conTeclado: boolean) => void; className: string }) {
+  if (!editado || editado.actual === undefined) return <LoUltimo className={className} />;
+  const frase = fraseDelPrecioDeHoy(editado, sede, monto);
+  if (!frase) return null;
+  return (
+    <LoUltimo
+      frase={{ ...frase, despues: editado.igual && editado.valor === "" ? ", y queda igual." : "." }}
+      boton={editado.valor.trim() === "" && !editado.igual ? { texto: "Queda igual", lector: `Queda igual: ${nombre} se sigue vendiendo a ${frase.monto}`, alTocar: onIgual } : null}
+      className={className}
+    />
+  );
+}
+
+/** Lo último de una caja, en una línea con su botón. El botón solo está con la caja vacía (no pisa lo escrito) y su lugar se conserva; sin `frase`
+ *  todavía se está leyendo y se guarda el lugar. */
+function LoUltimo({ frase, boton = null, className }: { frase?: { antes: string; monto: string; despues: string }; boton?: { texto: string; lector: string; alTocar: (conTeclado: boolean) => void } | null; className: string }) {
+  if (!frase) return <div aria-hidden className={`min-h-12 sm:min-h-10 ${className}`} />;
+  return (
+    <div className={`flex min-h-12 items-center gap-x-3 sm:min-h-10 ${className}`} data-lo-ultimo>
+      <p className="min-w-0 flex-1 text-sm text-secundario">
+        {frase.antes} <span className="whitespace-nowrap font-medium tabular-nums text-tinta">{frase.monto}</span>
+        {frase.despues}
+      </p>
+      {boton && (
+        <button type="button" className="btn-cayla btn-secundario btn-chico shrink-0" aria-label={boton.lector} onClick={(e) => boton.alTocar(e.detail === 0)}>
+          {boton.texto}
+        </button>
       )}
     </div>
   );

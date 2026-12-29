@@ -441,12 +441,17 @@ export function causasDelGrupo(g: GrupoDeLineas, deudaPendiente: number, sinAvis
   return (["faltante", "sobrante"] as const).flatMap((t) => (por.has(t) ? [por.get(t) as CausaDelGrupo] : []));
 }
 
+/** Las prendas de una línea que entran al stock al cerrar: las identificadas que ya dicen sus tallas y colores. Lo que ya entró no está en `separado`. */
+export const entranAlCerrar = (l: Pick<LineaParaContar, "conteo">) => (l.conteo?.separado.prendas ?? []).filter((p) => (p.variantes ?? []).some((v) => v.cantidad > 0));
+
 /**
  * ¿Esta fila de Cerrar pide algo? Lo que falta contar, lo que no cuadró y el costo de lo que no estaba en la guía (`editaCostoFuera`: en un envío sin aviso, solo quien ve el dinero de Compras lo
  * escribe). Es lo mismo que pide `camposDelCierre`, sin mirar lo ya contestado: una fila no se va de su lugar bajo el mouse al elegir qué pasó.
+ * Una orden sin costo también pide: lo que entra de ella al stock lo necesita (`camposDeCostoAlCerrar`), y plegada nadie vería dónde escribirlo.
  */
 export function grupoPideDecision(g: GrupoDeLineas, sinAviso: boolean, editaCostoFuera: boolean): boolean {
-  return g.lineas.some((l) => l.linea && !l.conteo) || causasDelGrupo(g, 0, sinAviso).length > 0 || (!g.principal.linea && g.contadas > 0 && editaCostoFuera);
+  const sinCosto = (l: LineaParaContar) => !!l.linea && !(l.conteo?.costoUnitario ?? l.linea.costoUnitario) && entranAlCerrar(l).length > 0;
+  return g.lineas.some((l) => (l.linea && !l.conteo) || sinCosto(l)) || causasDelGrupo(g, 0, sinAviso).length > 0 || (!g.principal.linea && g.contadas > 0 && editaCostoFuera);
 }
 
 /** Con más filas que estas, lo que no pide nada se pliega y sus precios nacen cerrados: con 75 líneas, Cerrar medía casi 16.000 px. Con menos, se ve todo como siempre. */
