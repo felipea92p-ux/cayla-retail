@@ -163,3 +163,26 @@ y si va «Siguiente».
 
 **La foto que se toma al contar** se ve en grande arriba de «Cómo es» al crear la prenda, se cambia y se le quita el fondo ahí mismo, queda guardada en
 el aparato hasta crearla y sigue a la prenda creada en la lista. El detalle está en ADR-0737, «La foto que se toma al contar, de punta a punta».
+
+## Actualización 2026-12-29 — El costo que falta sale a la vista, con lo que costó la última vez (Felipe, por la Blusa Anémona)
+
+**Lo que pasaba.** Con la ficha del 2026-12-07, una prenda sin costo mostraba un chip «Sin costo» y su caja quedaba detrás de «Cambiar». En lo que
+llega sin aviso el costo es opcional, así que eso no «pedía atención» y la ficha no se abría sola. Medido en producción (solo lectura): modelos que ya
+existían y volvieron a entrar sin costo, 1 de 132 entre el 7-nov y el 8-dic y **75 de 108 desde el 8-dic**. Las 1.045 unidades sin costo de esas
+semanas entraron todas por esta hoja, antes de cerrar el envío.
+
+```
+DECIDÍ:     (Felipe, «al lado, caja vacía») Sin costo, las cajas de costo y precio salen abiertas y la del costo, vacía. Al lado, lo que costó la última
+            vez y «Costó igual», que lo escribe de un toque. Sigue siendo opcional: la guía lo pide como «sugerido» y no frena.
+            Se dice la última COMPRA y no el costo de hoy, que es un promedio y puede ser un monto que nadie pagó (Pantalón Cayla Lino: se compró a
+            S/ 28 y S/ 45, y su ficha dice hasta S/ 40.75). Sin ninguna compra registrada, «En su ficha cuesta S/ 20.00». En 0, nada.
+            Lo comprado con factura se guarda sin IGV: se dice lo que se pagó (S/ 45.00, no S/ 38.14), porque es lo que la persona va a escribir.
+DESCARTÉ:   (1) Traer el costo de antes ya escrito en la caja: una subida pasaría sin que nadie la mire, y es justo lo que se quiere saber en cada
+            compra. (2) Hacerlo obligatorio con «No lo sé»: Felipe no lo eligió. (3) Una función nueva en la base: `fn_costo_de_la_prenda` (Historial ▸
+            Costo) ya trae las compras con su fecha y su corrección, y la puede leer quien recibe.
+SE ROMPE SI: `fn_costo_anterior_en_papel` cambia cómo suma el IGV: la hoja reconoce una compra con factura porque el costo de hoy en papel es justo lo
+            guardado más el IGV (calza en los 5 modelos que hoy tienen ahí su última compra). Si deja de calzar, diría lo guardado sin IGV.
+```
+
+Lógica en `lib/costo-de-antes-reglas.ts` (con su prueba), lectura en `useUltimaCompra`, línea en `PrecioDePrenda` (`deAntes`). Si la base no responde, la
+caja sale igual, sin referencia. La ayuda ya no promete que el costo «llega con la factura»: nada lo pone solo en lo que ya entró.

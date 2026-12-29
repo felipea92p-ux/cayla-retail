@@ -10,6 +10,8 @@ import { LineaMargen } from "@/components/ui/LineaMargen";
 import { ElegirOpcion } from "@/components/recepcion-envio/BloquePrenda";
 import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, costoComoTexto, hoyDelPrecio, leerCostoCierre, leerPrecioNuevo, type PrecioEditado, type PrendaSeparada, type RangoDePrecio } from "@/lib/recepcion-conteo-reglas";
 import { leerPreciosDePrenda } from "@/lib/recepcion-conteo-acciones";
+import { fraseDelCostoDeAntes, montoDeAntes, type CostoDeAntes } from "@/lib/costo-de-antes-reglas";
+import { hoyLima } from "@/lib/fechas-lima";
 import type { DudaDeCosto } from "@/lib/referencia-de-costo";
 import { AvisoCostoDudoso } from "@/components/recepcion-conteo/AvisoCostoDudoso";
 
@@ -75,6 +77,9 @@ export type CostoDePrenda = {
   sinReferencia?: boolean;
   /** Se viene de corregir y la base soltó este costo: se dice con cuánto habían entrado y se ofrece usarlo (ADR-0735 act. 2026-12-07). */
   soltado?: number | null;
+  /** Lo que costó antes, al lado de la caja (Felipe 2026-12-29). `undefined`: se está leyendo y se guarda su lugar; `null`: no hay nada que decir. Sin
+   *  la llave, la pantalla no lo ofrece. */
+  deAntes?: CostoDeAntes | null;
 };
 
 export function PrecioDePrenda({
@@ -256,6 +261,19 @@ export function PrecioDePrenda({
             </button>
           </p>
         )}
+        {conCosto && costo.soltado == null && "deAntes" in costo && costo.deAntes !== null && (
+          <CostoDeAntesAlLado
+            deAntes={costo.deAntes}
+            vacia={costo.valor.trim() === ""}
+            nombre={nombre}
+            onIgual={(m, conTeclado) => {
+              onCosto(costoComoTexto(m));
+              // El botón se va al tocarlo: con el teclado, el cursor queda en la caja que acaba de llenar.
+              if (conTeclado) enfocarCosto(prenda.productoId);
+            }}
+            className={lado ? "col-span-2" : "basis-full"}
+          />
+        )}
         {/* Tarea 8 de Recibir: el margen a la vista, bajo costo y precio, solo donde se ve el costo. Cambia con cada número que se escribe. */}
         {conCosto && duda && costoQueQueda !== null && costo.onConfirmar && (
           <AvisoCostoDudoso
@@ -315,6 +333,29 @@ export function PrecioDePrenda({
             <span>{problema}</span>
           </span>
         </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * «La última vez costó S/ 45.00, el 3 de diciembre» y «Costó igual», al lado de la caja del costo. La caja va vacía a propósito: si trajera el costo
+ * de antes ya escrito, una subida pasaría sin que nadie la mire. El botón solo está con la caja vacía (no pisa lo escrito) y su lugar se conserva.
+ */
+function CostoDeAntesAlLado({ deAntes, vacia, nombre, onIgual, className }: { deAntes: CostoDeAntes | undefined; vacia: boolean; nombre: string; onIgual: (monto: number, conTeclado: boolean) => void; className: string }) {
+  if (!deAntes) return <div aria-hidden className={`min-h-12 sm:min-h-10 ${className}`} />;
+  const frase = fraseDelCostoDeAntes(deAntes, hoyLima(), monto);
+  const igual = montoDeAntes(deAntes);
+  return (
+    <div className={`flex min-h-12 items-center gap-x-3 sm:min-h-10 ${className}`} data-costo-de-antes>
+      <p className="min-w-0 flex-1 text-sm text-secundario">
+        {frase.antes} <span className="whitespace-nowrap font-medium tabular-nums text-tinta">{frase.monto}</span>
+        {frase.despues}
+      </p>
+      {vacia && igual !== null && (
+        <button type="button" className="btn-cayla btn-secundario btn-chico shrink-0" aria-label={`Costó igual: ${monto(igual)} por cada ${nombre}`} onClick={(e) => onIgual(igual, e.detail === 0)}>
+          Costó igual
+        </button>
       )}
     </div>
   );

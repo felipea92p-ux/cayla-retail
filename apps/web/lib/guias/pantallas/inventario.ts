@@ -2354,7 +2354,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       ancla: "recepcion.llevar-al-stock",
       requiere: ["recepcion.llevar-al-stock"],
       titulo: "Sale ya, sin cerrar el envío",
-      texto: "Con las tallas repartidas, este botón lleva la prenda al stock sin cerrar el envío: así se vende hoy. Puedes llevar una parte. Su hoja trae el costo y el precio; «Cambiar» los corrige. «Llevar e imprimir» saca sus etiquetas (desde el celular, en el almacén); «Solo llevar», no. En la demo no lo tocamos.",
+      texto: "Con las tallas repartidas, lleva la prenda al stock sin cerrar el envío, aunque sea una parte. Su hoja trae costo y precio. Si falta el costo, su caja sale vacía con lo que costó la última vez al lado: escríbelo o toca «Costó igual». «Llevar e imprimir» saca las etiquetas; «Solo llevar», no. En la demo no lo tocamos.",
     },
     {
       id: "separar",
