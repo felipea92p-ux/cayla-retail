@@ -1,7 +1,8 @@
 # ADR-0780 — Ninguna venta cobrada se pierde en el equipo, y la que llega tarde queda en su turno
 
 - **Fecha:** 2026-12-29 · **Estado:** ACEPTADO por Felipe el 2026-12-29 («la venta tardía queda en su turno»). Construido en la rama
-  `claude/system-stack-architecture-2ebd65`; la migración `20261229224000` **no está en producción todavía**. Número reservado con
+  `claude/system-stack-architecture-2ebd65`; la migración `20261229224000` está **en producción desde el 2026-12-29** (registrada como
+  `20261229233645`, con el OK de Felipe y el CI en verde; las seis funciones quedaron con la misma huella que en local). La web, al fusionar el PR #2210. Número reservado con
   `pnpm reservar adr` (ADR-0381).
 - **Nació de:** la auditoría técnica del 2026-12-29 (casos OF2, OF4 y CM2), que lo reprodujo en local con el ERP compilado. No sabemos cuántas
   veces pasó en las tiendas: una venta que se perdía no dejaba huella.
@@ -86,4 +87,4 @@ ayer en Ventas y su boleta lleva fecha de hoy. Por eso no aparece una boleta con
   subió en la pasada siguiente. Cola con el formato viejo, abierta desde Caja: subió. Rechazada por stock: «Reintentar» la subió tras corregirlo.
   El cobro repetido en `cobro-en-curso`: reproducido antes del arreglo (rechazada para siempre) y limpio después.
 - La venta que llega MIENTRAS se cierra la caja, con dos sesiones reales: 3 de 3 en su turno. Los 5 caminos del dinero (`pnpm --filter web e2e`): 5/5.
-- **No se corrió** `/chaos` completo ni se probó en un equipo de tienda.
+- `/chaos` acotado a la cola, semilla 20261229 (`docs/chaos/README.md`): resiste. **No** se volvió a atacar el cobro entero ni se probó en un equipo de tienda.

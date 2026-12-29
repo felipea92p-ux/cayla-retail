@@ -7,7 +7,8 @@
 - [x] Vigías: direcciones puestas (ensayo: el ERP y la tienda responden) y rojo si falta configuración. SQL en producción siempre pide permiso.
 
 ### Falta
-- [ ] **Pegar `20261229224000` en producción ANTES de publicar la web** (con el OK de Felipe) y refrescar el diccionario (`docs/datos/generado/COMO-REFRESCAR.md`).
+- [x] `20261229224000` pegada en producción el 2026-12-29 y diccionario al día (2547 huellas iguales a producción).
+- [ ] **Fusionar el PR #2210:** hasta entonces las tiendas siguen con la cola de antes; solo la base ya sabe recibir una venta tardía.
 - [ ] **Felipe:** el secreto `SUPABASE_LLAVE_METRICAS` del vigía de capacidad (`SUPABASE_REF` ya está). Hasta entonces abre un aviso y queda en rojo una vez.
 - [ ] **Felipe:** un monitor externo sobre `/api/salud`, con aviso al teléfono. GitHub corre el vigía cada unas 6 horas, no cada 5 minutos.
 - [ ] **Mirar cada equipo de caja** antes y después de publicar: las ventas que ya estaban rechazadas siguen ahí, ahora con «Reintentar».
