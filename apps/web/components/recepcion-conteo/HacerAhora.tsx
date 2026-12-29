@@ -58,7 +58,7 @@ import { hayQueElegirDueno, type EmpresaElegible } from "@/lib/dueno-reglas";
 import { useEmpresasDeSede } from "@/lib/useEmpresasDeSede";
 import { enfocarCosto, enfocarPrecio, type CostoDePrenda } from "./PrecioDePrenda";
 import { PreciosDeVenta, type CostoYPrecioDe } from "./PreciosDeVenta";
-import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, precioYaEscritoAqui } from "@/lib/costo-y-precio-al-recibir";
+import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, precioYaEscritoAqui, quedoComoRegalo } from "@/lib/costo-y-precio-al-recibir";
 import { costoDeAntes } from "@/lib/costo-de-antes-reglas";
 import { useReferenciasDeCosto } from "./useReferenciasDeCosto";
 import { dudaDeCosto, montosConfirmados } from "@/lib/referencia-de-costo";
@@ -161,6 +161,8 @@ export function HacerAhora({
   // caja va vacía con lo que costó antes al lado (Felipe 2026-12-29); ya no llega con el del catálogo puesto.
   const [costosEscritos, setCostosEscritos] = useState<Record<string, string>>({});
   const descripcionNueva = item.tipo === "crear" ? item.pendiente.descripcion : null;
+  // Lo que se cerró como regalo de fuera de la guía entra a S/ 0: no se pide su costo y la duda de «sin costo» ya está contestada.
+  const regalo = quedoComoRegalo(linea, detalle.diferencias);
   // Un 0 es «no se sabe», no un costo.
   const costoInicial = (productoId: string) => {
     const texto = costoInicialDePrenda(linea, productoId, descripcionNueva);
@@ -213,6 +215,7 @@ export function HacerAhora({
     precioYaEscrito: (productoId) =>
       precioYaEscritoAqui({ creadaAqui: creadasAqui.has(productoId), vieneDeCorregir: false, costoDeEsteEnvio: linea?.conteo?.costosPrendas[productoId] != null }),
     onCosto: cambiarCosto,
+    regalo,
   };
   const camposDeCostoYPrecio = (entran: readonly { productoId: string; nombre: string | null; codigo: string | null }[]) =>
     camposDeLoQueEntra(
@@ -225,6 +228,7 @@ export function HacerAhora({
           precio: faltaDelPrecio(precios.ventas[p.productoId], costoYPrecio.precioYaEscrito(p.productoId)),
         };
       }),
+      regalo,
     );
   const [porConfirmar, setPorConfirmar] = useState<{ cambios: CambioDePrecio[]; separado: Separado } | null>(null);
   const categoria = linea?.categoria ?? null;
@@ -390,7 +394,7 @@ export function HacerAhora({
         pendienteId,
         separado: s,
         costos,
-        confirmaCosto,
+        confirmaCosto: confirmaCosto || regalo,
         confirmaMontos: montosConfirmados([...Object.values(confirmados), ...montosDelAviso]),
         token,
       }),
@@ -606,7 +610,7 @@ export function HacerAhora({
           responsable={responsable}
           // ADR-0641 act. 2026-11-11: el costo escrito junto al precio en la hoja llega puesto al campo de costo de esta prenda.
           onCostoEscrito={cambiarCosto}
-          veCosto
+          veCosto={!regalo}
           onListo={(prenda) => {
             setCreadasAqui((c) => new Set([...c, prenda.productoId]));
             void alExistir(prenda);

@@ -5,15 +5,17 @@
 //   PROMETE: dice si a una prenda que va a entrar le falta el costo o el precio, o si alguno está mal escrito, con las palabras de la pantalla, y arma
 //            los campos de la guía de foco con eso (los mismos que frenan el botón).
 //   ASUME:   quien toca «Queda igual» deja `PrecioEditado.igual` puesto; quien llama sabe si el costo tiene una duda sin confirmar (`dudaDeCosto`).
-//   NO HACE: no pregunta a la base si acepta el precio (`validar_precio_en_recepcion`). La base todavía no exige el costo: lo exige la pantalla.
+//   NO HACE: no pregunta a la base si acepta el precio (`validar_precio_en_recepcion`). La base tiene el mismo candado en su puerta al stock
+//            (`retail.fn_recepcion_lo_que_falta`, migración 20261229232000): si una regla cambia aquí, cambia allá.
 //
 // Por qué un costo de S/ 0 tampoco pasa: en el catálogo un 0 es «no se sabe», y así entraron 75 de 108 reposiciones desde el 2026-12-08. El regalo de
-// fuera de la guía sí entra en S/ 0, pero por el cierre del envío, que es donde se dice que es un regalo.
+// fuera de la guía sí entra en S/ 0: se dice que es un regalo al cerrar el envío, y vale también si sus tallas se detallan después (`quedoComoRegalo`).
 //
 // Por qué el precio de hoy vale aunque sea S/ 0: la bolsa de obsequio se vende a S/ 0 a propósito (ADR-0384), y la base no deja ese precio en otra categoría.
 
 import type { CampoDeGuia } from "./guia-campos";
-import { costoDePrendaTexto, esRegaloFuera, hoyDelPrecio, idCampoCierre, leerCostoCierre, leerPrecioNuevo, type ClaveLinea, type CostosDePrendas, type DecisionCierre, type PrecioEditado } from "./recepcion-conteo-reglas";
+import { costoDePrendaTexto, esRegaloFuera, hoyDelPrecio, idCampoCierre, leerCostoCierre, leerPrecioNuevo, type ClaveLinea, type CostosDePrendas, type DecisionCierre, type LineaParaContar, type PrecioEditado } from "./recepcion-conteo-reglas";
+import type { DiferenciaEnvio } from "./recepcion-envio-reglas";
 import { entranAlCerrar, lineaDeLaPrenda, type GrupoDeLineas } from "./recepcion-grupos-reglas";
 
 /** `null`: está bien. Si no, qué falta o qué está mal, como se dice en la pantalla. */
@@ -67,11 +69,20 @@ export function fraseDelPrecioDeHoy(e: PrecioEditado, sede: string, soles: (n: n
 export const idCampoCosto = (productoId: string) => `costo-${productoId}`;
 export const idCampoPrecio = (productoId: string) => `precio-${productoId}`;
 
-/** Los campos de la guía de foco de lo que va a entrar: primero el costo y después el precio de cada prenda. Con una sola, sin repetir su nombre. */
-export function camposDeLoQueEntra(prendas: readonly { productoId: string; nombre: string; costo: LoQueFalta; precio: LoQueFalta }[]): CampoDeGuia[] {
+/**
+ * ¿Lo que quedó «para después» en esta línea llegó de regalo? Se dijo al cerrar: la causa de lo que llegó sin estar en la guía. Entra a S/ 0, así que
+ * su costo no se pide ni se escribe. En una línea de la guía, el regalo que sobró sigue con el costo de su orden (como `esRegaloFuera`).
+ */
+export function quedoComoRegalo(l: Pick<LineaParaContar, "clave" | "linea"> | null, diferencias: readonly Pick<DiferenciaEnvio, "extra" | "tipo" | "causa">[] | null): boolean {
+  return !!l && !l.linea && (diferencias ?? []).some((d) => d.tipo === "sobrante" && d.causa === "regalo" && d.extra !== null && `extra:${d.extra}` === l.clave);
+}
+
+/** Los campos de la guía de foco de lo que va a entrar: primero el costo y después el precio de cada prenda. Con una sola, sin repetir su nombre. Un
+ *  `regalo` entra a S/ 0: solo se le pide el precio. */
+export function camposDeLoQueEntra(prendas: readonly { productoId: string; nombre: string; costo: LoQueFalta; precio: LoQueFalta }[], regalo = false): CampoDeGuia[] {
   const de = (que: string, nombre: string) => (prendas.length === 1 ? que : `${que} de ${nombre}`);
   return prendas.flatMap((p) => [
-    { id: idCampoCosto(p.productoId), nombre: de("Costo", p.nombre), requerido: true, hecho: p.costo === null, pendiente: p.costo ?? "" },
+    ...(regalo ? [] : [{ id: idCampoCosto(p.productoId), nombre: de("Costo", p.nombre), requerido: true, hecho: p.costo === null, pendiente: p.costo ?? "" }]),
     { id: idCampoPrecio(p.productoId), nombre: de("Precio de venta", p.nombre), requerido: true, hecho: p.precio === null, pendiente: p.precio ?? "" },
   ]);
 }

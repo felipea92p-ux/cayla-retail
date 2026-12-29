@@ -206,7 +206,7 @@ AL CERRAR:  Se exige el costo de cada prenda que entra en ese momento; el precio
 DESCARTÉ:   (1) Traer el último costo o precio ya escrito: Felipe pidió que se ponga a mano. (2) «No lo sé» como salida: Felipe eligió que no entre.
             (3) Exigirlo ya al contar: quien cuenta puede no saberlo; la puerta es el stock.
 SE ROMPE SI: alguien llama a la base por fuera de estas pantallas: `llevar_al_stock_ahora`, `resolver_pendiente_envio` y `cerrar_conteo_envio` todavía
-            aceptan un costo vacío en lo que llega sin aviso. El candado en la base es otra migración y la decide Felipe.
+            aceptan un costo vacío en lo que llega sin aviso. El candado en la base es otra migración y la decide Felipe. (Resuelto: act. c, abajo.)
 ```
 
 Nuevo producto ya cumplía: 446 prendas entraron por ahí desde el 8-dic y ninguna sin costo. `LlegoMercaderia.tsx` (motor viejo, `recibir_lote`) todavía
@@ -214,3 +214,28 @@ dice que el costo es opcional; en producción no se llega a esa pantalla y no se
 
 De paso, al cerrar un envío con aviso, el costo de una prenda que no venía en la guía se quedaba con la primera cifra escrita para las demás de su
 línea (se escribía 26 y las otras heredaban 2): ahora siguen lo que se termina de escribir.
+
+## Actualización 2026-12-29 (c) — La base también lo exige (Felipe: «Candado en la base»)
+
+Cierra el «SE ROMPE SI» de la actualización (b). Felipe pidió prepararlo y no tocar producción sin su sí.
+
+```
+DECIDÍ:     La pregunta va en la puerta única al stock de un envío (`fn_recepcion_entrar`), no en cada función que la usa: llevar una tanda, cerrar el
+            envío y terminar lo que quedó para después pasan por ahí, y la próxima que se escriba también. Antes de escribir nada, mira cada prenda que
+            entra: su costo mayor que S/ 0 y su precio de venta en esa tienda. Si falta, nombra la prenda: «Falta el costo de Chompa Alba y de 2 prendas
+            más. Sin costo no entra al stock.» (`recepcion_falta_costo`, `recepcion_falta_precio`).
+CON SALIDA: Las mismas de la pantalla: el regalo de fuera de la guía entra a S/ 0, y una bolsa se vende a S/ 0 (`fn_categoria_admite_precio_cero`). Un envío
+            se sigue cerrando con lo que falta detallar o crear: su costo se pide cuando entra.
+DE PASO:    El regalo al que le faltaban las tallas al cerrar pedía un costo mayor que S/ 0 en «Para después» y no había cómo meterlo. Ahora la hoja dice «Es un
+            regalo: entra con costo S/ 0.00.» y solo pide el precio (`quedoComoRegalo`). En producción no hay ninguno todavía.
+NO CUBRE:   Nuevo producto con mercadería (`crear_producto_con_llegada`) y `recibir_lote` (el Taller, los insumos) no pasan por esta puerta. Lo que ya entró sin
+            costo se queda como está.
+DESCARTÉ:   (1) Un candado en la tabla `despacho_recibidos`: tiene entradas de antes sin costo, y la fila sola no sabe decir que es un regalo.
+            (2) Repetir la pregunta en las tres funciones: la cuarta se la olvidaría.
+SE ROMPE SI: alguien cambia qué cuenta como «falta» en `lib/costo-y-precio-al-recibir.ts` y no en `fn_recepcion_lo_que_falta`, o al revés: la pantalla dejaría
+            pasar lo que la base rechaza (se vería el motivo en la hoja, pero después de tocar el botón).
+```
+
+Migración `20261229232000`, en producción desde el 2026-12-29 (con el sí de Felipe), DESPUÉS de publicar la web de #2209: la de antes deja vacío lo que la base rechaza. Prueba:
+`pnpm pruebas:sin-costo-ni-precio-no-entra` (17 casos; 11 fallan sin el candado). Medido en producción antes de pegarla (2026-12-29, solo lectura): ninguna
+prenda activa quedaría frenada por su precio, y las 49 anotaciones «para después» de envíos cerrados pedirán su costo al terminarlas, como ya hace la pantalla.

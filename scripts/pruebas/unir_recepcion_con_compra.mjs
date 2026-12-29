@@ -154,7 +154,14 @@ select (:'sa_${nombre}'::jsonb ->> 'despacho_id') as ${nombre} \\gset
 select pg_temp.guarda(:'${nombre}', null, ${n}, ${J({ prendas: A(J({ producto_id: ":'prod'", cantidad: n, variantes: A(J({ variante_id: ":'var'", cantidad: n, danadas: 0, danada_solucion: "null::text" })) })), nuevas: A() })},
   null::int, null::int, null::uuid, :'cat', :'marca') \\g /dev/null
 `;
-const CIERRA = (nombre, { costo = "null::numeric" } = {}) => `
+// Una recepción de antes de 20261229232000, cuando la prenda todavía podía entrar sin costo: en producción hay, y tienen que seguir
+// encontrando su compra. Apaga el candado solo dentro de la transacción del caso.
+const COMO_ANTES = `
+reset role;
+create or replace function retail.fn_recepcion_lo_que_falta(p_despacho_id uuid, p_ubicacion_id uuid, p_unidades jsonb)
+returns table (falta text, prenda text, prendas integer) language sql as $f$ select null::text, null::text, 0 where false $f$;
+`;
+const CIERRA = (nombre, { costo = "10" } = {}) => `
 reset role;
 select version as k_${nombre} from retail.despacho_conteos where despacho_id = :'${nombre}' and extra_posicion = 1 \\gset
 select version as v_${nombre} from retail.despachos where id = :'${nombre}' \\gset
@@ -332,7 +339,7 @@ caso(
    reset role;
    select k.version as ver, k.extra_posicion as extra from retail.despacho_conteos k where k.despacho_id = :'r1' \\gset
    ${MICAELA_AQUI}
-   select pg_temp.lleva(:'r1', null, :'extra', :'ver', :'prod', ${A(J({ variante_id: ":'var'", cantidad: 8, danadas: 0, danada_solucion: "null::text" }))}, null::numeric, false, gen_random_uuid()) as ll \\gset
+   select pg_temp.lleva(:'r1', null, :'extra', :'ver', :'prod', ${A(J({ variante_id: ":'var'", cantidad: 8, danadas: 0, danada_solucion: "null::text" }))}, 10, false, gen_random_uuid()) as ll \\gset
    select pg_temp.une(:'r1', :'p1', null) as u \\gset
    reset role;
    select (select estado from retail.compra_papeles where id = :'p1') as antes, (select coalesce(sum(a.cantidad), 0) from retail.compra_item_recibido_antes a) as ra_antes \\gset
@@ -454,7 +461,7 @@ caso(
    reset role;
    select k.version as ver, k.extra_posicion as extra from retail.despacho_conteos k where k.despacho_id = :'r1' \\gset
    ${MICAELA_AQUI}
-   select pg_temp.lleva(:'r1', null, :'extra', :'ver', :'prod', ${A(J({ variante_id: ":'var'", cantidad: 8, danadas: 0, danada_solucion: "null::text" }))}, null::numeric, false, gen_random_uuid()) as ll \\gset
+   select pg_temp.lleva(:'r1', null, :'extra', :'ver', :'prod', ${A(J({ variante_id: ":'var'", cantidad: 8, danadas: 0, danada_solucion: "null::text" }))}, 10, false, gen_random_uuid()) as ll \\gset
    select pg_temp.une(:'r1', :'p1', null) as u \\gset
    reset role;
    ${TOCA}
@@ -486,7 +493,7 @@ caso(
    reset role;
    select k.version as ver, k.extra_posicion as extra from retail.despacho_conteos k where k.despacho_id = :'r1' \\gset
    ${MICAELA_AQUI}
-   select pg_temp.lleva(:'r1', null, :'extra', :'ver', :'prod', ${A(J({ variante_id: ":'var'", cantidad: 8, danadas: 0, danada_solucion: "null::text" }))}, null::numeric, false, gen_random_uuid()) as ll \\gset
+   select pg_temp.lleva(:'r1', null, :'extra', :'ver', :'prod', ${A(J({ variante_id: ":'var'", cantidad: 8, danadas: 0, danada_solucion: "null::text" }))}, 10, false, gen_random_uuid()) as ll \\gset
    select pg_temp.une(:'r1', :'p1', null) as u1 \\gset
    select pg_temp.une(:'r1', :'p2', null) as u2 \\gset
    reset role;
@@ -635,7 +642,7 @@ caso(
    ${COMPRADORA("compra_rapida")}${LISTA("l_difiere")}
    reset role;
    ${COMPRA("p2", 8, { token: A2, prov: "'prov2'" })}
-   ${SIN_AVISO("r2", 8, { prov: "prov2" })}${CIERRA("r2")}
+   ${COMO_ANTES}${SIN_AVISO("r2", 8, { prov: "prov2" })}${CIERRA("r2", { costo: "null::numeric" })}
    ${COMPRADORA("compra_rapida")}${LISTA("l_sin_costo")}
    reset role;
    select concat_ws(' / ', ${FILAS("l_difiere")}, jsonb_array_length(:'l_sin_costo'::jsonb), ${FILAS("l_sin_costo", 0)}, ${FILAS("l_sin_costo", 1)});`,
