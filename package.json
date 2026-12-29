@@ -456,6 +456,7 @@
     "pruebas:mover-modelo-al-contar": "node scripts/pruebas/mover_modelo_al_contar.mjs",
     "pruebas:fotos-al-recibir": "node scripts/pruebas/fotos_al_recibir.mjs",
     "pruebas:costo-descartado-al-deshacer": "node scripts/pruebas/costo_descartado_al_deshacer.mjs",
+    "pruebas:sin-costo-ni-precio-no-entra": "node scripts/pruebas/sin_costo_ni_precio_no_entra.mjs",
     "pruebas:produccion-servicios-por-pagar": "node scripts/pruebas/produccion_servicios_por_pagar.mjs",
     "pruebas:finanzas-servicios-por-pagar": "node scripts/pruebas/finanzas_servicios_por_pagar.mjs",
     "pruebas:produccion-pagar-servicio": "node scripts/pruebas/produccion_pagar_servicio.mjs",

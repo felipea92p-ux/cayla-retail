@@ -11,7 +11,7 @@
  * QUÉ PRUEBA (cada caso en su transacción con ROLLBACK; la migración se carga antes de cada caso).
  *   M  la migración se vuelve a cargar sin error; la cuenta la llama, el anónimo no, y corre como su dueña.
  *   T  el camino feliz: quien solo recibe anota el costo y queda en el envío (la respuesta trae la versión, que no cambia); no cambia lo contado, no mueve stock ni el costo de la
- *      prenda, y deja su fila en la actividad SIN el monto; «Llevar al stock» sin costo entra a ese costo (sin anotarlo, no lo toca); anotarlo
+ *      prenda, y deja su fila en la actividad SIN el monto; «Llevar al stock» sin costo entra a ese costo (sin anotarlo, no entra); anotarlo
  *      otra vez lo cambia, también a S/ 0.
  *   R  los rechazos, sin dejar NADA escrito: costo fuera de rango, con tres decimales o vacío; la línea mal dicha; una prenda de otra categoría o
  *      que no existe; un envío anulado o que no existe; sin el módulo, en otra sede, sin responsable, y sin el permiso de poner costo.
@@ -40,6 +40,9 @@ const sinCandadosDePegado = (sql) => sql.replace(/^set lock_timeout.*$/gm, "").r
 const MIGRACION = SIN_MIGRACION
   ? ""
   : sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", "20261207224000_recibir_costo_al_crear_la_prenda.sql"), "utf8"));
+
+// Sin costo, la prenda no entra al stock (ADR-0699, act. 2026-12-29 c): lo mide T3.
+const CANDADO = sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", "20261229232000_sin_costo_ni_precio_no_entra_al_stock.sql"), "utf8"));
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // con un rol de prueba que solo ve «Recibir»
@@ -236,13 +239,15 @@ caso(
 );
 
 caso(
-  "T3 sin anotarlo, la misma tanda entra sin costo y no toca el de la ficha (lo de antes: así se perdía)",
+  "T3 sin anotarlo, la misma tanda no entra: pide el costo, y no toca el de la ficha (20261229232000)",
   `reset role;
+   ${CANDADO}
+   set local search_path = retail, public, extensions;
    ${SOY_MICAELA}
    select pg_temp.lleva(:'d', null, :extra, :'ver0'::int, :'prod_p', ${A(V("pv_s", 10))}, null::numeric, true, gen_random_uuid()) as t \\gset
    reset role;
    select concat_ws(' / ', pg_temp.h(:'t'::jsonb), ${COSTO_FICHA}, ${COSTO_EN_ENVIO()});`,
-  "OK / 25.00 / -",
+  "recepcion_falta_costo / 25.00 / -",
 );
 
 caso(

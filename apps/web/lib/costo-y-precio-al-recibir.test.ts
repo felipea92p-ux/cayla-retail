@@ -8,6 +8,7 @@ import {
   faltaDelPrecio,
   fraseDelPrecioDeHoy,
   precioYaEscritoAqui,
+  quedoComoRegalo,
 } from "./costo-y-precio-al-recibir";
 import { DECISION_VACIA, leerConteosDelEnvio, type DecisionCierre, type LineaParaContar, type PrecioEditado } from "./recepcion-conteo-reglas";
 import { agruparLineasDelCierre, filasDelCierre } from "./recepcion-grupos-reglas";
@@ -90,6 +91,33 @@ describe("la guía de foco de lo que entra", () => {
     ]);
     expect(dos.filter((c) => !c.hecho).map((c) => c.nombre)).toEqual(["Precio de venta de Falda Lima"]);
     expect(new Set(dos.map((c) => c.id)).size).toBe(4);
+  });
+});
+
+describe("el regalo cuyas tallas se detallan después del cierre entra a S/ 0", () => {
+  const deFuera = { clave: "extra:2", linea: null } as const;
+  const dif = (o: Partial<{ extra: number | null; tipo: "faltante" | "sobrante"; causa: string | null }> = {}) => [{ extra: 2, tipo: "sobrante" as const, causa: "regalo", ...o }];
+
+  it("solo lo de fuera de la guía que se cerró como regalo, y solo en su línea", () => {
+    expect(quedoComoRegalo(deFuera, dif())).toBe(true);
+    expect(quedoComoRegalo(deFuera, dif({ causa: "cobra_aparte" }))).toBe(false);
+    expect(quedoComoRegalo(deFuera, dif({ tipo: "faltante" }))).toBe(false);
+    expect(quedoComoRegalo(deFuera, dif({ extra: 1 }))).toBe(false);
+    expect(quedoComoRegalo(deFuera, dif({ extra: null }))).toBe(false);
+    expect(quedoComoRegalo(deFuera, [])).toBe(false);
+  });
+
+  it("lo que sobró de regalo en una línea de la guía sigue con el costo de su orden; sin datos, no se supone", () => {
+    const deLaGuia = { clave: "item:i1", linea: { id: "i1" } } as unknown as LineaParaContar;
+    expect(quedoComoRegalo(deLaGuia, dif({ extra: null }))).toBe(false);
+    expect(quedoComoRegalo(deFuera, null)).toBe(false);
+    expect(quedoComoRegalo(null, dif())).toBe(false);
+  });
+
+  it("su guía pide el precio y no el costo", () => {
+    const prenda = { productoId: "p", nombre: "Blusa Alba", costo: FALTA_EL_COSTO, precio: FALTA_EL_PRECIO };
+    expect(camposDeLoQueEntra([prenda], true).map((c) => [c.nombre, c.hecho])).toEqual([["Precio de venta", false]]);
+    expect(camposDeLoQueEntra([prenda]).map((c) => c.nombre)).toEqual(["Costo", "Precio de venta"]);
   });
 });
 

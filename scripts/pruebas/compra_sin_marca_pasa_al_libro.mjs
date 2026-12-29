@@ -143,7 +143,7 @@ reset role;
 select version as k_rec from retail.despacho_conteos where despacho_id = :'rec' and extra_posicion = 1 \\gset
 select version as v_rec from retail.despachos where id = :'rec' \\gset
 ${MICAELA_AQUI}
-select pg_temp.cierra(:'rec', :v_rec, ${A(J({ extra_posicion: "1", version: ":k_rec", costo_unitario: "null::numeric", confirma_costo: "false", faltante_causa: "null::text", sobrante_causa: "null::text", nota: "null::text" }))}, null::text, null::uuid) as cierre \\gset
+select pg_temp.cierra(:'rec', :v_rec, ${A(J({ extra_posicion: "1", version: ":k_rec", costo_unitario: "10", confirma_costo: "false", faltante_causa: "null::text", sobrante_causa: "null::text", nota: "null::text" }))}, null::text, null::uuid) as cierre \\gset
 select pg_temp.une(:'rec', :'papel', null) as u \\gset
 reset role;
 `;

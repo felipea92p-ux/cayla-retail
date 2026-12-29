@@ -1192,7 +1192,8 @@ export type FaltaCierre = { clave: "contar" | "causa" | "costo" | "responsable";
 /**
  * Lo que frena «Cerrar», con las MISMAS reglas que `cerrar_conteo_envio`: toda línea de la guía contada (aunque sea en 0), la causa de lo
  * que no cuadró, el costo de lo de fuera de la guía (salvo un envío sin aviso) y quién cierra. Separar y detallar NO frenan: son pendientes.
- * El costo de cada prenda que entra al stock lo exige la pantalla, no la base: `camposDeCostoAlCerrar` (`lib/costo-y-precio-al-recibir.ts`).
+ * El costo de cada prenda que entra al stock lo pide `camposDeCostoAlCerrar` (`lib/costo-y-precio-al-recibir.ts`) y la base lo vuelve a exigir en su
+ * puerta al stock (`retail.fn_recepcion_lo_que_falta`).
  */
 export function faltaParaCerrar(p: {
   lineas: readonly LineaParaContar[];

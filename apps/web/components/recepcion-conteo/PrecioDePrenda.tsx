@@ -141,6 +141,11 @@ export function PrecioDePrenda({
     <>
       Precio<span className="sr-only sm:not-sr-only"> de venta</span>
     </>
+  ) : guia ? (
+    // Con la marca de la guía no cabe en su caja de 144 px, y el título del grupo ya dice «Precio de venta».
+    <>
+      Precio<span className="sr-only"> de venta</span>
+    </>
   ) : (
     "Precio de venta"
   );
