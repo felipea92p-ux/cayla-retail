@@ -320,7 +320,8 @@ flowchart TB
   Costo) y `lib/costo-de-antes-reglas.ts`; lo dibuja `PrecioDePrenda.tsx` (`costo.deAntes`).
   **Sin costo y sin precio de venta no entra (2026-12-29, ADR-0699 act. b):** la regla es una, `lib/costo-y-precio-al-recibir.ts` (qué falta, qué ya
   está escrito para este envío y los campos de la guía), y la preguntan las tres salidas al stock: `LlevarAlStock.tsx`, `HacerAhora.tsx`
-  («Para después», con `PreciosDeVenta.tsx`) y `CerrarEnvio.tsx` (ahí solo el costo). Es de la web: la base todavía acepta un costo vacío.
+  («Para después», con `PreciosDeVenta.tsx`) y `CerrarEnvio.tsx` (ahí solo el costo). La base lo vuelve a exigir en la puerta
+  única al stock de un envío: `fn_recepcion_entrar` pregunta a `fn_recepcion_lo_que_falta` (act. c, migración `20261229232000`).
 - `/recibir/consignacion` (Prendas de BHKM, ADR-0751, 2026-12-22): las prendas que un dueño deja para vender, etiquetadas sin catálogo ni stock.
   Entrada: el botón «Prendas de <sigla>» en la cabecera de `/recibir` (solo en una tienda; `getConsignantes`). `page.tsx` → `lib/consignacion.ts`
   (`fn_consignantes`, `fn_prendas_consignadas`; si la función no existe, un `Vacio`) → `consignacion/PantallaConsignacion.tsx` (la cabecera con

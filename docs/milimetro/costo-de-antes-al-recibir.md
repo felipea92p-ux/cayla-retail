@@ -74,3 +74,12 @@ al stock». Reemplaza arriba lo de «opcional», la fila «Sigue: El costo» com
 **Medido** en Chrome, hojas reales con respuestas inventadas, 1280 × 900 y 375 × 812, claro y oscuro: 42 comprobaciones, 42 bien. Las dos cajas al mismo
 nivel; «Costó igual» 106 × 44 y «Queda igual» 111 × 44 con el dedo (40 con mouse); al llegar la respuesta (1,5 s) nada salta. **No medido:** Safari, un
 celular de verdad, el recorrido completo con una base.
+
+## Parte (c) — el regalo en «Para después» (2026-12-29)
+
+Lo que se cerró como regalo de fuera de la guía no pide costo: el grupo se titula «Precio de venta», dice «Es un regalo: entra con costo S/ 0.00.» y deja
+una sola caja. Mirado en Chrome a 1280 y 375 px, en claro y en oscuro.
+
+- **Arreglado:** con la marca de la guía, «Precio de venta» no cabía en su caja de 144 px y se partía en dos líneas, repitiendo el título del grupo. A la vista va
+  «Precio» (el lector sigue oyendo «Precio de venta»). Vale también para «Separar», que usa la misma caja.
+- Sin piezas, colores ni tamaños nuevos. Sin medir en Safari.

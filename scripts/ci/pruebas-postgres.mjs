@@ -2351,6 +2351,11 @@ export const PRUEBAS = [
   // color se conserva, un costo escrito después manda y el que dejó otra pantalla por talla y color también se suelta. ROLLBACK.
   "pruebas:costo-descartado-al-deshacer",
 
+  // Sin costo y sin precio de venta, la prenda no entra al stock (ADR-0699, act. 2026-12-29 c): al llevar, al cerrar y al detallar lo que quedó
+  // para después; el costo de la orden o el anotado al crearla alcanzan; el regalo de fuera de la guía entra a S/ 0, también detallado después, y
+  // una bolsa no pide precio; el rechazo nombra la prenda y no deja nada escrito. ROLLBACK.
+  "pruebas:sin-costo-ni-precio-no-entra",
+
   // Lo que se le debe a un servicio llega a Por pagar (ADR-0614, actividad 3): devengado menos lo documentado, se suma a la deuda de Producción,
   // solo lo ve el líder, y el nombre se registra con la orden cerrada sin tocar el monto. ROLLBACK.
   "pruebas:produccion-servicios-por-pagar",

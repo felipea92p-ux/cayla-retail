@@ -29,6 +29,8 @@ export type CostoYPrecioDe = {
   /** El precio de hoy de esta prenda se escribió para esta mercadería: llega puesto. */
   precioYaEscrito: (productoId: string) => boolean;
   onCosto: (productoId: string, valor: string) => void;
+  /** Se dijo que es un regalo al cerrar (`quedoComoRegalo`): entra a S/ 0 y su costo no se pide. */
+  regalo: boolean;
 };
 
 export function PreciosDeVenta({
@@ -46,10 +48,13 @@ export function PreciosDeVenta({
   sinNombre?: boolean;
 }) {
   if (prendas.length === 0) return null;
+  const titulo = datos.regalo ? "Precio de venta" : "Costo y precio de venta";
   return (
-    <section className="space-y-2.5" aria-label="Costo y precio de venta" data-precios-de-venta>
-      <TituloGrupo>Costo y precio de venta</TituloGrupo>
-      <p className="text-sm text-secundario">Sin los dos, no entra al stock.</p>
+    <section className="space-y-2.5" aria-label={titulo} data-precios-de-venta>
+      <TituloGrupo>{titulo}</TituloGrupo>
+      <p className="text-sm text-secundario" data-regalo-sin-costo={datos.regalo || undefined}>
+        {datos.regalo ? "Es un regalo: entra con costo S/\u00a00.00." : "Sin los dos, no entra al stock."}
+      </p>
       <div className="space-y-3">
         {prendas.map((pr) => (
           <Fila key={pr.productoId} prenda={pr} guia={entran.has(pr.productoId) ? guia : undefined} sinNombre={sinNombre} {...datos} />
@@ -59,10 +64,10 @@ export function PreciosDeVenta({
   );
 }
 
-function Fila({ prenda, guia, sinNombre, sede, soloSede, sedeId, precios, costoDe, deAntes, precioYaEscrito, onCosto }: CostoYPrecioDe & { prenda: Prenda; guia: GuiaCampos | undefined; sinNombre: boolean }) {
+function Fila({ prenda, guia, sinNombre, sede, soloSede, sedeId, precios, costoDe, deAntes, precioYaEscrito, onCosto, regalo }: CostoYPrecioDe & { prenda: Prenda; guia: GuiaCampos | undefined; sinNombre: boolean }) {
   const { productoId } = prenda;
   const costo = costoDe(productoId);
-  const sinCostoPropuesto = costo.deLaLinea === "";
+  const sinCostoPropuesto = !regalo && costo.deLaLinea === "";
   const ultima = useUltimaCompra(productoId, sinCostoPropuesto);
   return (
     <PrecioDePrenda
@@ -71,7 +76,7 @@ function Fila({ prenda, guia, sinNombre, sede, soloSede, sedeId, precios, costoD
       soloSede={soloSede}
       sedeId={sedeId}
       editado={precios.ventas[productoId]}
-      costo={{ ...costo, deAntes: sinCostoPropuesto ? deAntes(productoId, ultima) : null }}
+      costo={regalo ? undefined : { ...costo, deAntes: sinCostoPropuesto ? deAntes(productoId, ultima) : null }}
       onCosto={(valor) => onCosto(productoId, valor)}
       guia={guia}
       sinNombre={sinNombre}
