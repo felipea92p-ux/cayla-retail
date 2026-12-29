@@ -2354,7 +2354,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       ancla: "recepcion.llevar-al-stock",
       requiere: ["recepcion.llevar-al-stock"],
       titulo: "Sale ya, sin cerrar el envío",
-      texto: "Con las tallas repartidas, lleva la prenda al stock sin cerrar el envío, aunque sea una parte. Su hoja trae costo y precio. Si falta el costo, su caja sale vacía con lo que costó la última vez al lado: escríbelo o toca «Costó igual». «Llevar e imprimir» saca las etiquetas; «Solo llevar», no. En la demo no lo tocamos.",
+      texto: "Con las tallas repartidas, lleva la prenda al stock sin cerrar el envío, aunque sea una parte. Su hoja pide costo y precio: sin los dos no entra. Al lado va lo último: escribe el nuevo, o toca «Costó igual» y «Queda igual». «Llevar e imprimir» saca las etiquetas; «Solo llevar», no. En la demo no lo tocamos.",
     },
     {
       id: "separar",
@@ -2467,7 +2467,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       opcional: true,
       requiere: ["recepcion.tabla-cierre"],
       titulo: "La etiqueta de cada prenda",
-      texto: "Cada prenda tiene su etiqueta: el costo o el precio que escribas vale para todas sus tallas y colores, y eliges si vale solo en tu tienda o en todas. «Te quedan S/\u00a0… · %» dice cuánto te queda por prenda; en ámbar, a cuánto subir. «Distinto por talla o color» abre la matriz. En la demo no escribimos.",
+      texto: "Sin el costo de cada prenda no se cierra. El costo o el precio que escribas vale para todas sus tallas y colores, y eliges si vale solo en tu tienda o en todas. «Te quedan S/\u00a0… · %» dice cuánto te queda por prenda; en ámbar, a cuánto subir. «Distinto por talla o color» abre la matriz. En la demo no escribimos.",
     },
     {
       // ADR-0668 (A4): solo aparece cuando un costo es raro (440 por 44, lo de la orden sin IGV, fuera de lo que suele costar).
@@ -2654,7 +2654,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       ancla: "recepcion.para-despues",
       requiere: ["recepcion.para-despues"],
       titulo: "Para después",
-      texto: "Lo contado que todavía no está en el stock: separar, poner tallas y colores, o crear lo nuevo o asociarlo a la prenda que ya existe. Cada fila trae su botón; al identificar la prenda se puede cambiar su costo y su precio de venta. Lo hace quien tenga Recibir. En la demo no lo tocamos.",
+      texto: "Lo contado que todavía no está en el stock: separar, poner tallas y colores, o crear lo nuevo o asociarlo a la prenda que ya existe. Cada fila trae su botón; al ponerle sus tallas te pide su costo y su precio de venta. Lo hace quien tenga Recibir. En la demo no lo tocamos.",
     },
     {
       id: "reabrir",

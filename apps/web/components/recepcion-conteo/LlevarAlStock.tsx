@@ -38,6 +38,7 @@ import { usePreciosDeVenta } from "./usePreciosDeVenta";
 import { esFalloDeRed } from "@/lib/error-escritura";
 import { cambiarPreciosEnRecepcion, corregirSalida, llevarAlStock } from "@/lib/recepcion-conteo-acciones";
 import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, hoyDelPrecio, leerPrecioNuevo, mensajeAlGuardar, costoComoTexto, costoDePrendaEnLinea, leerCostoCierre, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
+import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, idCampoCosto, precioYaEscritoAqui } from "@/lib/costo-y-precio-al-recibir";
 import { atipicosPorLinea, leerCostoAtipicoRecepcion, type CostoAtipicoRecepcion } from "@/lib/recepcion-envio-reglas";
 import { argsLlevarAlStock, textoDeImprimirTanda, urlBajarDeLaTanda, urlEtiquetasDeLaTanda, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import { AVISO_ETIQUETAS, MAXIMO_DETALLE, costoQueSeSolto, motivoParaLaBase, OPCIONES_DE_CORRECCION, subtituloDeCorregir, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
@@ -65,9 +66,10 @@ import type { ControlResponsable } from "@/lib/useResponsable";
 // y el precio que ya se escribieron al crearla, a la vista y sin cajas. «Cambiar» abre las cajas y recién ahí «¿Dónde vale?». Lo que pide atención
 // (falta el costo, un costo dudoso, un precio mal escrito, un margen bajo) la abre sola y la deja abierta: nada se lleva sin verse.
 //
-// El costo que falta (Felipe 2026-12-29): en lo que llega sin aviso el costo es opcional, así que no contaba como «falta» y la caja quedaba cerrada con un
-// chip «Sin costo». Desde el 2026-12-08, 75 de 108 reposiciones entraron en S/ 0 (antes, 1 de 132). Ahora sin costo la caja sale abierta y vacía, con lo que
-// costó la última vez al lado y «Costó igual». Sigue siendo opcional.
+// Sin costo y sin precio de venta no entra al stock (Felipe 2026-12-29: «el costo debe ser ingresado manualmente siempre y el precio de venta también, pero
+// que muestre los últimos»). El costo era opcional en lo que llega sin aviso: desde el 2026-12-08, 75 de 108 reposiciones entraron en S/ 0 (antes, 1 de 132).
+// En una reposición las dos cajas salen abiertas y vacías, con lo último al lado («Costó igual», «Queda igual»); lo que se escribió para esta misma mercadería
+// (la orden, al crear la prenda, otra tanda) llega puesto y no se pide dos veces. La regla: `lib/costo-y-precio-al-recibir.ts`.
 
 const soles = (n: number) => `S/\u00a0${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -81,8 +83,7 @@ export function LlevarAlStock({
   productoId,
   variantes,
   colores,
-  sinAviso,
-  veDinero,
+  creadaAqui,
   soloSede = false,
   responsable,
   esperandoGuardar,
@@ -111,8 +112,8 @@ export function LlevarAlStock({
   variantes: readonly { varianteId: string; cantidad: number; danadas: number; solucion: string | null; talla: string | null; color: string | null }[];
   /** El catálogo de colores, para dibujar la muestra de cada línea. */
   colores?: readonly ColorAlta[];
-  sinAviso: boolean;
-  veDinero: boolean;
+  /** La prenda nació en este envío: su precio se acaba de escribir y llega puesto. */
+  creadaAqui: boolean;
   /** Una terminal (ADR-0531): el precio vale solo en su sede. */
   soloSede?: boolean;
   responsable: ControlResponsable;
@@ -150,7 +151,8 @@ export function LlevarAlStock({
   // el envío (ADR-0737) y llega aquí en `costosPrendas`; si la base no respondió al anotarlo, quedó en el aparato (`costoAnotado`): llega puesto en
   // la caja y, como difiere de este, viaja (sin aviso, la base no conoce ninguno: entraba en 0).
   const costoInicial = costoDePrendaEnLinea(linea, productoId);
-  const textoInicial = costoInicial == null ? "" : costoComoTexto(costoInicial);
+  // Un 0 es «no se sabe», no un costo: la caja sale vacía.
+  const textoInicial = costoInicial ? costoComoTexto(costoInicial) : "";
   const [costo, setCosto] = useState(textoInicial);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -161,22 +163,18 @@ export function LlevarAlStock({
   const precios = usePreciosDeVenta();
   const venta = precios.ventas[productoId];
   const alcance = soloSede ? "sede" : (venta?.alcance ?? ALCANCE_DE_FABRICA);
-  const problemaPrecio = leerPrecioNuevo(venta?.valor ?? "").problema ?? venta?.rechazo ?? null;
+  const precioYaEscrito = precioYaEscritoAqui({ creadaAqui, vieneDeCorregir: vienDeCorregir, costoDeEsteEnvio: linea.conteo?.costosPrendas[productoId] != null });
+  const faltaPrecio = faltaDelPrecio(venta, precioYaEscrito);
   const cambioVenta = cambioDePrecioDeVenta(nombre, hoyDelPrecio({ actual: venta?.actual, actualSede: venta?.actualSede, alcance }), venta?.valor ?? "", alcance);
 
-  // Sin aviso y sin ver el dinero, entra sin costo: llega con la factura. Lo demás lleva su caja.
-  const editaCosto = !(sinAviso && !linea.linea && !veDinero);
   const lectura = leerCostoCierre(costo);
-  const faltaCosto = !sinAviso && !linea.linea && costo.trim() === "";
-  // Costo y precio van lado a lado, del mismo tamaño (Felipe 2026-11-12: «que estén alineados el costo y el precio y que ambos tengan el mismo
-  // tamaño»): son un solo bloque y un solo campo de la guía. El costo frena si falta (con guía) o está mal escrito; el precio, solo si está mal.
   // ADR-0668 (A4): un costo dudoso (440 por 44, lo de la orden sin IGV, fuera de lo que suele costar) se confirma por su monto antes de llevar.
   const { refs, falla: sinReferencia } = useReferenciasDeCosto(
     { variantes: variantes.map((v) => v.varianteId), categorias: linea.categoria?.id ? [linea.categoria.id] : [], lineasDelEnvio: linea.linea ? [linea.linea.id] : [] },
-    abierta && editaCosto,
+    abierta,
   );
   // Lo que costó antes, al lado de la caja (Felipe 2026-12-29). Solo si nadie trae ya un costo: una línea de orden o lo escrito al crear mandan.
-  const sinCostoPropuesto = editaCosto && textoInicial === "";
+  const sinCostoPropuesto = textoInicial === "";
   const ultima = useUltimaCompra(productoId, abierta && sinCostoPropuesto);
   // Hacen falta las dos lecturas (la referencia dice si fue con factura): mientras viajan se guarda el lugar; sin referencia, no se afirma nada.
   const deAntes =
@@ -186,27 +184,15 @@ export function LlevarAlStock({
         ? costoDeAntes(ultima.compra, variantes.map((v) => v.varianteId), refs)
         : undefined;
   const [costoConfirmado, setCostoConfirmado] = useState<number | null>(null);
-  const costoQueQueda = editaCosto ? leerCostoCierre(costo.trim() ? costo : textoInicial) : null;
-  const valorQueQueda = costoQueQueda && costoQueQueda.problema === null ? costoQueQueda.valor : null;
-  const duda = editaCosto
-    ? dudaDeCosto(valorQueQueda, refs, { varianteIds: variantes.map((v) => v.varianteId), categoriaId: linea.categoria?.id ?? null, lineaId: linea.linea?.id ?? null })
-    : null;
+  const valorQueQueda = lectura.problema === null ? lectura.valor : null;
+  const duda = dudaDeCosto(valorQueQueda, refs, { varianteIds: variantes.map((v) => v.varianteId), categoriaId: linea.categoria?.id ?? null, lineaId: linea.linea?.id ?? null });
   const dudaSinConfirmar = duda && costoConfirmado !== valorQueQueda ? duda : null;
-  const problemaCosto = editaCosto ? (lectura.problema ?? (faltaCosto ? "Escribe el costo." : dudaSinConfirmar ? "Confirma lo que pagaste." : null)) : null;
+  const faltaCosto = faltaDelCosto(costo, dudaSinConfirmar !== null);
   // Al volver de corregir por «Precio o costo» la base soltó el costo tecleado: se dice con cuánto habían entrado.
   const soltado = costoQueSeSolto(costoAntes, textoInicial, costo);
-  // Sin costo, la guía lo pide sin exigirlo (Felipe 2026-12-29: «al lado, caja vacía»; sigue opcional). Antes solo lo pedía al volver de corregir.
-  const faltaElCosto = sinCostoPropuesto && costo.trim() === "";
-  const pideElCosto = faltaElCosto && problemaPrecio === null;
+  // Costo y precio van lado a lado, del mismo tamaño (Felipe 2026-11-12), y cada uno es un campo de la guía: se dice cuál de los dos falta.
   const campos = [
-    {
-      id: "salida-precio",
-      nombre: pideElCosto ? "El costo" : editaCosto ? "Costo y precio" : "Precio de venta",
-      requerido: problemaCosto !== null || problemaPrecio !== null,
-      sugerido: pideElCosto,
-      hecho: problemaCosto === null && problemaPrecio === null && (!editaCosto || costo.trim() !== ""),
-      pendiente: problemaCosto ?? problemaPrecio ?? (pideElCosto ? "Escribe cuánto costó; si no lo sabes, déjalo vacío." : "Revisa el precio de venta."),
-    },
+    ...camposDeLoQueEntra([{ productoId, nombre, costo: faltaCosto, precio: faltaPrecio }]),
     ...(responsable.listo ? [] : [{ id: "salida-responsable", nombre: "Quién lo lleva", requerido: true, hecho: false, pendiente: responsable.motivo ?? "Elige quién lo lleva." }]),
   ];
   // En una sede con dos empresas, lo que entra lleva su dueño (ADR-0542), como al cerrar. La base no lo deja entrar sin él.
@@ -221,7 +207,9 @@ export function LlevarAlStock({
   // La ficha: con las cajas cerradas mientras nada pida atención. Lo que la abre la deja abierta (corregir no la cierra bajo el cursor).
   // Al volver de «Corregir» por el precio o el costo, los campos llegan abiertos: es lo que se vino a cambiar (y ahí va el cursor).
   const [cambiando, setCambiando] = useState(vienDeCorregir);
-  const pideAtencion = problemaCosto !== null || problemaPrecio !== null;
+  // «Listo» es la vuelta de «Cambiar»: si las cajas se abrieron solas porque algo faltaba, se sigue con «Llevar».
+  const [conListo, setConListo] = useState(false);
+  const pideAtencion = faltaCosto !== null || faltaPrecio !== null;
   if (abierta && pideAtencion && !cambiando) setCambiando(true);
   const precioEscrito = leerPrecioNuevo(venta?.valor ?? "").valor;
   const precioHoy = hoyDelPrecio({ actual: venta?.actual, actualSede: venta?.actualSede, alcance });
@@ -239,17 +227,13 @@ export function LlevarAlStock({
   async function llevar(confirma: boolean) {
     // Con lo último contado todavía viajando (o sin guardar) la base respondería que el conteo cambió, o movería otro número que el que se ve.
     if (guardando || enVuelo.current || esperandoGuardar || noSeGuardo) return;
-    if (!guia.puedeConfirmar) {
-      // A lo que de verdad impide llevar, no a lo que solo conviene (el costo que se soltó al corregir).
-      const falta = guia.faltan.find((c) => c.requerido)?.id;
-      if (falta) guia.ir(falta);
-      return;
-    }
+    // Cada campo que falta dice qué le falta, y el cursor va al primero.
+    if (!guia.revisar()) return;
     if (!linea.conteo) return;
     enVuelo.current = true;
     setGuardando(true);
     setError(null);
-    const cambio = editaCosto && costo.trim() !== textoInicial.trim();
+    const cambio = costo.trim() !== textoInicial.trim();
     // Primero el precio, mientras la prenda sigue separada en este envío (después la base ya no lo acepta desde aquí).
     if (cambioVenta) {
       const ids = variantes.filter((v) => v.cantidad > 0).map((v) => v.varianteId);
@@ -325,9 +309,9 @@ export function LlevarAlStock({
   });
   useEffect(() => {
     if (!vienDeCorregir || !window.matchMedia("(pointer: fine)").matches) return;
-    const t = window.setTimeout(() => irAlCosto.current("salida-precio"), 60);
+    const t = window.setTimeout(() => irAlCosto.current(idCampoCosto(productoId)), 60);
     return () => window.clearTimeout(t);
-  }, [vienDeCorregir]);
+  }, [vienDeCorregir, productoId]);
 
   return (
     <>
@@ -342,9 +326,10 @@ export function LlevarAlStock({
               // Lo escrito al crear la prenda llega puesto (Felipe 2026-12-07): primero lo que sabe el envío; lo del aparato, solo si el envío no lo
               // tiene. Se lee al abrir, porque se anota después de montar el botón.
               const propuesto = linea.conteo?.costosPrendas[productoId] != null ? textoInicial : (costoAnotado?.() ?? textoInicial);
-              if (editaCosto) setCosto(propuesto);
-              // Sin costo, las cajas salen abiertas (Felipe 2026-12-29): detrás de «Cambiar» nadie las veía y la prenda entraba en S/ 0.
-              setCambiando(editaCosto && propuesto.trim() === "");
+              setCosto(propuesto);
+              // Con algo por escribir, las cajas salen abiertas (Felipe 2026-12-29): detrás de «Cambiar» nadie las veía y la prenda entraba en S/ 0.
+              setCambiando(propuesto.trim() === "" || faltaPrecio !== null);
+              setConListo(false);
               setAbierta(true);
             }}
           >
@@ -385,7 +370,6 @@ export function LlevarAlStock({
               }}
             >
               {vienDeCorregir && <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS} />}
-              <CampoGuiado id="salida-precio" guia={guia}>
                 <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-3.5 gap-y-4 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-x-5">
                   {foto ? (
                     <FotoQueSeAgranda src={foto} nombre={nombre} className="relative block aspect-[4/5] w-full overflow-hidden rounded-campo vd-hundido">
@@ -414,18 +398,15 @@ export function LlevarAlStock({
                     {!cambiando && (
                       <>
                         <Pares className="gap-x-8">
-                          {/* Quien no pone el costo no lo ve, ni que falta (lo normal no se escribe): llega con la factura. */}
-                          {editaCosto && (
-                            <ParDato rotulo="Costo" grande>
-                              {valorQueQueda !== null && valorQueQueda > 0 ? soles(valorQueQueda) : <Chip tono="ambar">Sin costo</Chip>}
-                            </ParDato>
-                          )}
+                          <ParDato rotulo="Costo" grande>
+                            {soles(valorQueQueda ?? 0)}
+                          </ParDato>
                           <ParDato rotulo="Precio" grande>
-                            {textoPrecio ?? <Chip tono="ambar">Sin precio</Chip>}
+                            {textoPrecio}
                           </ParDato>
                         </Pares>
                         <div>
-                          <button type="button" className="btn-cayla btn-enlace" disabled={guardando} onClick={() => setCambiando(true)}>
+                          <button type="button" className="btn-cayla btn-enlace" disabled={guardando} onClick={() => { setCambiando(true); setConListo(true); }}>
                             Cambiar
                           </button>
                         </div>
@@ -440,26 +421,22 @@ export function LlevarAlStock({
                   soloSede={soloSede}
                   sedeId={sedeId}
                   editado={venta}
-                  costo={
-                    editaCosto
-                      ? { valor: costo, deLaLinea: textoInicial, antes: textoInicial, problema: lectura.problema, duda: dudaSinConfirmar, onConfirmar: setCostoConfirmado, sinReferencia, soltado, deAntes }
-                      : undefined
-                  }
-                  onCosto={editaCosto ? setCosto : undefined}
+                  costo={{ valor: costo, deLaLinea: textoInicial, antes: textoInicial, problema: lectura.problema, duda: dudaSinConfirmar, onConfirmar: setCostoConfirmado, sinReferencia, soltado, deAntes }}
+                  onCosto={setCosto}
+                  guia={guia}
                   sinNombre
                   sinMargen
-                  onActual={(general, enSede) => precios.ponerActual(productoId, general, enSede)}
+                  onActual={(general, enSede) => precios.ponerActual(productoId, general, enSede, precioYaEscrito)}
                   onValor={(valor) => precios.cambiarVenta(productoId, { valor })}
+                  onIgual={() => precios.dejarIgual(productoId)}
                   onAlcance={(a) => precios.cambiarVenta(productoId, { alcance: a })}
                   onPideRevisar={(pide) => {
                     if (pide) setCambiando(true);
                   }}
                 />
-                {editaCosto && linea.linea && !lectura.problema && <p className="text-sm text-secundario">El costo es el de la orden: corrígelo si la factura dice otro.</p>}
-                {/* Solo donde de verdad se puede dejar vacío: una prenda extra de un envío con aviso sí lo exige. */}
-                {faltaElCosto && !faltaCosto && <p className="text-sm text-secundario">Si no sabes el costo, déjalo vacío.</p>}
-                {/* «Listo» vuelve a la ficha (Felipe 2026-12-07: una vez abierta, no se cerraba). Mientras algo pida atención o falte el costo, la ficha sigue abierta. */}
-                {!pideAtencion && !faltaElCosto && (
+                {linea.linea && textoInicial !== "" && !lectura.problema && <p className="text-sm text-secundario">El costo es el de la orden: corrígelo si la factura dice otro.</p>}
+                {/* «Listo» vuelve a la ficha (Felipe 2026-12-07: una vez abierta, no se cerraba). Mientras algo falte o pida atención, la ficha sigue abierta. */}
+                {conListo && !pideAtencion && (
                   <div>
                     <button type="button" className="btn-cayla btn-enlace" disabled={guardando} onClick={() => setCambiando(false)}>
                       Listo
@@ -468,7 +445,6 @@ export function LlevarAlStock({
                 )}
                   </div>
                 </div>
-              </CampoGuiado>
               {/* Lo que va a entrar, a la vista antes de confirmar (prueba ciega, 2026-11-03: no se podía revisar la talla). */}
               <div>
                 <TituloGrupo cuenta={unidades}>Lo que entra</TituloGrupo>

@@ -54,3 +54,23 @@ queda a su lado.
 | quieto | igual: no agrega movimiento | `data-movimiento="quieto"` |
 
 Accesibilidad: el botón dice a qué prenda y a cuánto (`aria-label`, 2.5.3: empieza con su texto visible); 44 px con el dedo (`tacto.css`).
+
+## 2026-12-29 (b) · costo y precio obligatorios, con lo último al lado
+
+Felipe: «el costo debe ser ingresado manualmente siempre y el precio de venta también, pero que muestre los últimos»; si nadie sabe el costo, «no entra
+al stock». Reemplaza arriba lo de «opcional», la fila «Sigue: El costo» como `sugerido` y la ayuda «déjalo vacío», que ya no existe.
+
+**Rama del árbol:** ninguna pieza nueva. La línea del precio es la misma de la del costo (`LoUltimo` en `PrecioDePrenda.tsx`).
+
+| Caso | Texto | Regla |
+|---|---|---|
+| precio de hoy | «Hoy se vende a S/ 129.90.» con «Queda igual» | dice «hoy», no «la última vez»: es el que rige ahora |
+| tallas con precios distintos | «Hoy se vende de S/ 49.90 a S/ 59.90.»; al tocar, la caja dice «Queda igual» | un «S/ 0.00» con su visto mentía |
+| la tienda vende a otro precio | «Hoy en Tienda Trujillo se vende a S/ …» | solo si es distinto del de todas |
+| falta | «Falta el costo.» · «Falta el precio.» bajo su caja, al intentar llevar | el error de un dato va bajo su campo |
+| «Para después» | «Sin los dos, no entra al stock.» | una línea, 7 palabras |
+| título a 375 px | «Precio» a la vista, «Precio de venta» para el lector | con su marca se partía en dos líneas y desnivelaba las cajas |
+
+**Medido** en Chrome, hojas reales con respuestas inventadas, 1280 × 900 y 375 × 812, claro y oscuro: 42 comprobaciones, 42 bien. Las dos cajas al mismo
+nivel; «Costó igual» 106 × 44 y «Queda igual» 111 × 44 con el dedo (40 con mouse); al llegar la respuesta (1,5 s) nada salta. **No medido:** Safari, un
+celular de verdad, el recorrido completo con una base.

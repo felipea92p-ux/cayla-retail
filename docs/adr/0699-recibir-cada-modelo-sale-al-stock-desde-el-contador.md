@@ -186,3 +186,31 @@ SE ROMPE SI: `fn_costo_anterior_en_papel` cambia cómo suma el IGV: la hoja reco
 
 Lógica en `lib/costo-de-antes-reglas.ts` (con su prueba), lectura en `useUltimaCompra`, línea en `PrecioDePrenda` (`deAntes`). Si la base no responde, la
 caja sale igual, sin referencia. La ayuda ya no promete que el costo «llega con la factura»: nada lo pone solo en lo que ya entró.
+
+## Actualización 2026-12-29 (b) — Sin costo y sin precio de venta, la prenda no entra al stock (Felipe)
+
+Reemplaza el «sigue siendo opcional» de la actualización de arriba. Felipe, sobre la maqueta de Recibir: «el costo debe ser ingresado manualmente
+siempre y el precio de venta también, pero que muestre los últimos». Y a qué pasa si nadie sabe el costo: **«No entra al stock»**.
+
+```
+DECIDÍ:     Al volver a recibir una prenda, costo y precio salen vacíos, con lo último al lado: «La última vez costó S/ 45.00, el 3 de diciembre» con
+            «Costó igual», y «Hoy se vende a S/ 129.90» con «Queda igual». Sin los dos no se lleva: cada caja dice «Falta el costo.» o «Falta el precio.».
+            Un 0 no es un costo. Vale en las tres salidas de un envío al stock: «Llevar al stock», «Para después» y el cierre.
+            Lo que ya se escribió PARA ESTA COMPRA no se pregunta dos veces y llega puesto: el costo de la orden, el escrito al crear la prenda, el de la
+            tanda anterior del mismo envío y lo que había al volver de «Corregir».
+            «Queda igual» es una marca, no un número: sirve también para tallas con precios distintos y para la bolsa de obsequio (S/ 0).
+CON SALIDA: Un regalo que no venía en la guía entra a S/ 0, porque quien cierra dijo que es un regalo. Lo contado sin identificar no entra todavía, así
+            que no pide costo. Una prenda dañada sí lo pide: se pagó igual.
+AL CERRAR:  Se exige el costo de cada prenda que entra en ese momento; el precio de venta no se pregunta, se ve el de hoy (o el escrito) en su detalle.
+            Desde el 8-dic entró 0 por el cierre (2.170 prendas, todas por «Llevar al stock»).
+DESCARTÉ:   (1) Traer el último costo o precio ya escrito: Felipe pidió que se ponga a mano. (2) «No lo sé» como salida: Felipe eligió que no entre.
+            (3) Exigirlo ya al contar: quien cuenta puede no saberlo; la puerta es el stock.
+SE ROMPE SI: alguien llama a la base por fuera de estas pantallas: `llevar_al_stock_ahora`, `resolver_pendiente_envio` y `cerrar_conteo_envio` todavía
+            aceptan un costo vacío en lo que llega sin aviso. El candado en la base es otra migración y la decide Felipe.
+```
+
+Nuevo producto ya cumplía: 446 prendas entraron por ahí desde el 8-dic y ninguna sin costo. `LlegoMercaderia.tsx` (motor viejo, `recibir_lote`) todavía
+dice que el costo es opcional; en producción no se llega a esa pantalla y no se tocó. La regla vive en `lib/costo-y-precio-al-recibir.ts`, con su prueba.
+
+De paso, al cerrar un envío con aviso, el costo de una prenda que no venía en la guía se quedaba con la primera cifra escrita para las demás de su
+línea (se escribía 26 y las otras heredaban 2): ahora siguen lo que se termina de escribir.

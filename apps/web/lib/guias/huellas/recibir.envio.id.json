@@ -365,7 +365,7 @@
       "CampoTexto «{`Costo de ${nombre}»",
       "CampoTexto «{`Precio de venta de ${nombre}»",
       "button «Usar ese costo»",
-      "button «{`Costó igual: ${monto(igual)}»"
+      "button «{boton.lector}»"
     ],
     "components/recepcion-conteo/PrendaConCombinaciones.tsx": [
       "SegmentoDeslizante «{`Qué cifra editas en ${nombre}»",
