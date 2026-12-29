@@ -236,6 +236,6 @@ SE ROMPE SI: alguien cambia qué cuenta como «falta» en `lib/costo-y-precio-al
             pasar lo que la base rechaza (se vería el motivo en la hoja, pero después de tocar el botón).
 ```
 
-Migración `20261229232000`. Va DESPUÉS de publicar la web de #2209: la de antes deja vacío lo que la base rechazaría. Prueba:
+Migración `20261229232000`, en producción desde el 2026-12-29 (con el sí de Felipe), DESPUÉS de publicar la web de #2209: la de antes deja vacío lo que la base rechaza. Prueba:
 `pnpm pruebas:sin-costo-ni-precio-no-entra` (17 casos; 11 fallan sin el candado). Medido en producción antes de pegarla (2026-12-29, solo lectura): ninguna
 prenda activa quedaría frenada por su precio, y las 49 anotaciones «para después» de envíos cerrados pedirán su costo al terminarlas, como ya hace la pantalla.
