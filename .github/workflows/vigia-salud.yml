@@ -14,7 +14,8 @@ name: Vigía de salud
 #   URL_SALUD_ERP     la ruta completa del ERP, terminada en /api/salud
 #   URL_SALUD_TIENDA  la ruta completa de la tienda, https://cayla.pe/api/salud
 # Pega ANTES la migración 20261017225000 (`retail.fn_salud()`) en producción: sin ella el ERP contesta «falta_fn_salud» y el vigía avisa.
-# Sin ninguna variable, el trabajo no hace nada y lo dice. Para probarlo: Actions ▸ Vigía de salud ▸ Run workflow (con «ensayo» no escribe avisos).
+# Si falta alguna, abre el aviso «Vigía de salud sin direcciones» y queda en rojo una vez (antes terminaba en verde sin vigilar nada, y así
+# estuvo del 17 de octubre al 29 de diciembre de 2026). Para probarlo: Actions ▸ Vigía de salud ▸ Run workflow (con «ensayo» no escribe avisos).
 on:
   schedule:
     - cron: "*/5 * * * *"

@@ -302,6 +302,21 @@ describe("vigilar: de punta a punta, con GitHub de mentira", () => {
     assert.deepEqual(gh3.hecho, [["comentar", 4], ["cerrar", 4]]);
   });
 
+  // Auditoría del 2026-12-29: sin la llave el vigía terminaba en verde diciendo «No hace nada», y así nadie supo que estaba apagado.
+  it("sin la variable o el secreto: mismo aviso que una llave rechazada, dice qué falta y deja la corrida en rojo una sola vez", async () => {
+    const cuerpos = [];
+    const gh = { ...githubFalso(), crearAviso: async (titulo, cuerpo) => cuerpos.push([titulo, cuerpo]) };
+    const r = await vigilar({ pedir: async () => ({ ok: false, motivo: "sin_configurar" }), github: gh });
+    assert.equal(r.codigo, 1);
+    assert.equal(cuerpos[0][0], TITULO_SIN_LLAVE);
+    assert.match(cuerpos[0][1], /SUPABASE_REF/);
+    assert.match(cuerpos[0][1], /SUPABASE_LLAVE_METRICAS/);
+    assert.doesNotMatch(cuerpos[0][1], /rechazó/);
+    const gh2 = githubFalso({ [TITULO_SIN_LLAVE]: 4 });
+    const r2 = await vigilar({ pedir: async () => ({ ok: false, motivo: "sin_configurar" }), github: gh2 });
+    assert.deepEqual([r2.codigo, gh2.hecho], [0, []]);
+  });
+
   it("la lista no contesta: no mide, no avisa (eso es del vigía de salud) y queda en verde", async () => {
     const gh = githubFalso();
     const r = await vigilar({ pedir: async () => ({ ok: false, motivo: "sin_respuesta" }), github: gh });
