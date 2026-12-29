@@ -2,7 +2,7 @@
 
 import { useRasgosDePrendas, useReglasDePrecio } from "@/components/ReglasDePrecio";
 import { margenObjetivo } from "@/lib/margen-por-rasgos";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Volver } from "@/components/ui/Volver";
 import { Aviso } from "@/components/ui/Aviso";
@@ -40,6 +40,9 @@ import {
 } from "@/lib/recepcion-envio-reglas";
 import { hayQueElegirDueno } from "@/lib/dueno-reglas";
 import { soles } from "@/lib/compras-reglas";
+import { costoDeAntes, fraseDelCostoDeAntes } from "@/lib/costo-de-antes-reglas";
+import { camposDeCostoAlCerrar, idCampoCostoAlCerrar } from "@/lib/costo-y-precio-al-recibir";
+import { hoyLima } from "@/lib/fechas-lima";
 import { useEmpresasDeSede } from "@/lib/useEmpresasDeSede";
 import { DuenoDeLoQueEntra } from "./DuenoDeLoQueEntra";
 import { AvisoCostoDudoso } from "./AvisoCostoDudoso";
@@ -69,9 +72,9 @@ import {
 } from "@/lib/recepcion-combinaciones-reglas";
 
 // Cerrar (ADR-0393, el paso 3 de la cara A): una fila por categoría —lo que dijeron, lo que se contó, lo que entra hoy al stock y lo que
-// queda para después—, el costo de cada una (decisión 6: quien cierra lo ve y lo corrige; en un envío sin aviso, solo quien ve el dinero de
-// Compras, y vacío entra sin costo), qué pasó con lo que no cuadró, una nota y quién cierra. Separar y detallar NO frenan: son pendientes.
-// Las reglas son las de `cerrar_conteo_envio` (`camposDelCierre`): la guía de foco enciende lo que falta.
+// queda para después—, el costo de cada una (decisión 6: quien cierra lo ve y lo corrige; sin él, la prenda no entra al stock, Felipe
+// 2026-12-29), qué pasó con lo que no cuadró, una nota y quién cierra. Separar y detallar NO frenan: son pendientes.
+// Las reglas son las de `cerrar_conteo_envio` (`camposDelCierre`) y el costo de lo que entra (`camposDeCostoAlCerrar`): la guía de foco enciende lo que falta.
 //
 // Primero va lo que pide una decisión; con muchas filas, lo que cuadra queda plegado y sus precios nacen cerrados (Felipe 2026-11-03: con 75 líneas medía casi 16.000 px). Lo decidido se guarda en este
 // navegador hasta cerrar: un F5 ya no lo borra (`lib/recepcion-cierre-borrador.ts`).
@@ -166,6 +169,8 @@ export function CerrarEnvio({
   // (`lib/recepcion-combinaciones-reglas.ts`). Los costos arrancan con lo que ya quedó guardado en el conteo; los precios, vacíos. Lo que valen hoy
   // (el general y el de esta tienda) se lee una vez; el precio se valida antes de confirmar y se aplica al cerrar.
   const [hoy, setHoy] = useState<{ porVariante: Record<string, PrecioDeHoy>; activasPorPrenda: Record<string, number> }>({ porVariante: {}, activasPorPrenda: {} });
+  /** En lo de fuera de la guía, la prenda cuyo costo es también el de su línea: la primera que se escribió. */
+  const deDondeSaleElCosto = useRef<Record<string, string>>({});
   const [cambiosCostoInicial] = useState<CambiosDeCosto>(() =>
     Object.assign({}, ...visibles.map((l) => costosDeCombinacionesGuardados(l.conteo?.separado.prendas ?? [], l.conteo?.costosPrendas ?? {}))),
   );
@@ -348,6 +353,7 @@ export function CerrarEnvio({
       }),
       grupos,
     ),
+    ...camposDeCostoAlCerrar(grupos, { decisionDe, costosPrenda, cambiosCosto, sinAviso }),
     ...(preguntaDueno ? [{ id: "hacer-ahora-dueno", nombre: "De quién es la mercadería", requerido: true, hecho: duenoId !== "", pendiente: "Di si lo que entra al stock es de CAYLA o de CLAURE." }] : []),
   ];
   const guiaBase = useGuiaCampos(campos, { enModal: false });
@@ -922,6 +928,9 @@ export function CerrarEnvio({
                 })
               : null;
           const dudaAbierta = dudaFila && costosConfirmados[v]?.[claveFila] !== costoQueda ? dudaFila : null;
+          // La caja vacía de lo que entra dice lo que la prenda costaba antes.
+          const antesEnLaFicha = editaCosto && combinaciones.length > 0 && c.valor.trim() === "" && c.deLaLinea.trim() === "" && refsCosto ? costoDeAntes(null, combinaciones.map((x) => x.varianteId), refsCosto) : null;
+          const fraseDeAntes = antesEnLaFicha ? fraseDelCostoDeAntes(antesEnLaFicha, hoyLima(), soles) : null;
           const revisarPrecio =
             prendaFila && editaCosto && !dudaAbierta ? pideRevisarAlRecibir({ precio: precioQueda, costo: costoQueda, costoAntes: antes ? leerCostoCierre(antes).valor : null, margenObjetivo: margenObjetivo(reglasDePrecio, rasgosDePrendas.get(prendaFila.productoId) ?? []) }) : null;
           const abiertaEsta = abierta && !!prendaFila && prendasALaVista.includes(prendaFila);
@@ -941,19 +950,38 @@ export function CerrarEnvio({
                 inputMode="decimal"
                 value={c.valor}
                 // sugerir-fijo: un costo es un monto de soles, no depende de nada elegido antes
-                // Sin costo entra igual (llega con la factura): la caja vacía dice «0.00», no «Sin costo» (Felipe 2026-11-07).
+                // La caja vacía dice «0.00», no «Sin costo» (Felipe 2026-11-07); lo que entra al stock la necesita llena (Felipe 2026-12-29).
                 placeholder={c.deLaLinea.trim() ? c.deLaLinea : "0.00"}
                 onChange={(e) => {
                   if (!m) return cambiar(p.clave, { costo: e.target.value, confirmaCosto: false });
                   cambiarCostoPrenda(v, m.clave, e.target.value);
-                  // Lo que no vino en la guía necesita un costo en su línea: el primero que se escribe lo es, y las prendas sin costo propio lo heredan a la vista.
-                  if (costoDeLaLineaObligatorio && !sinAviso && !dP.costo.trim()) cambiar(p.clave, { costo: e.target.value, confirmaCosto: false });
+                  // Lo que no vino en la guía necesita un costo en su línea: el de la primera prenda que se escribe lo es, entero (no solo su primera cifra), y las
+                  // prendas sin costo propio lo heredan a la vista.
+                  if (costoDeLaLineaObligatorio && !sinAviso && (!dP.costo.trim() || deDondeSaleElCosto.current[p.clave] === m.clave)) {
+                    deDondeSaleElCosto.current[p.clave] = m.clave;
+                    cambiar(p.clave, { costo: e.target.value, confirmaCosto: false });
+                  }
                 }}
               />
               </span>
               {(c.problema || cambio) && <p className={`mt-1 text-sm leading-tight ${c.problema ? "text-rojo-profundo" : "text-taupe"}`}>{c.problema ?? `Antes S/ ${antes}`}</p>}
+              {fraseDeAntes && (
+                <p className="mt-1 text-sm leading-tight text-secundario">
+                  {fraseDeAntes.antes} <span className="whitespace-nowrap tabular-nums text-tinta">{fraseDeAntes.monto}</span>
+                  {fraseDeAntes.despues}
+                </p>
+              )}
             </div>
           );
+          // Lo que entra al stock pide su costo (`camposDeCostoAlCerrar`), también el que es distinto por talla.
+          const pideSuCosto = (contenido: ReactNode) =>
+            prendaFila && combinaciones.length > 0 ? (
+              <CampoGuiado id={idCampoCostoAlCerrar(v, prendaFila.productoId)} guia={guia}>
+                {contenido}
+              </CampoGuiado>
+            ) : (
+              contenido
+            );
           return (
             <div key={m?.clave ?? "linea"}>
             <div
@@ -1002,13 +1030,13 @@ export function CerrarEnvio({
               <div className="min-w-0" role="cell">
                 <span className="campo-etiqueta block @min-[760px]:hidden">Costo</span>
                 {!editaCosto ? null : variosPorTalla ? (
-                  <p className="text-sm text-taupe">Distinto por talla</p>
-                ) : i === 0 && costoDeLaLineaObligatorio ? (
+                  pideSuCosto(<p className="text-sm text-taupe">Distinto por talla</p>)
+                ) : i === 0 && costoDeLaLineaObligatorio && (!sinAviso || costo.problema !== null) ? (
                   <CampoGuiado id={idCampoCierre("costo", p.clave)} guia={guia}>
-                    {caja}
+                    {pideSuCosto(caja)}
                   </CampoGuiado>
                 ) : m || costoDeLaLineaObligatorio ? (
-                  caja
+                  pideSuCosto(caja)
                 ) : todoEnStock && costoDelStock ? (
                   <p className="text-sm tabular-nums text-tinta" title="El costo con que entró al stock">
                     {costoDelStock} <span className="text-taupe">· ya entró</span>

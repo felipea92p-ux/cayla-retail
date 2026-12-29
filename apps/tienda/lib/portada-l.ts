@@ -7,6 +7,8 @@ import { lasNuevas } from "./inicio";
 
 const GRUPOS_A_LA_VEZ = 3;
 const PRENDAS_POR_GRUPO = 3;
+/** Una prenda que no está entre las más vendidas va después de las que sí. */
+const SIN_PUESTO = Number.MAX_SAFE_INTEGER;
 
 export type PrendaDePortada = { id: string; nombre: string; categoria: string | null; precio: string; href: string; foto: string };
 export type GrupoDePortada = { prendas: PrendaDePortada[] };
@@ -29,7 +31,8 @@ function prendaDePortada(p: Prenda, sede: string | null): PrendaDePortada {
 /**
  * Los grupos de la portada, hasta tres. `prendas` ya viene con lo que hay en la tienda elegida. Las categorías van de la que recibió algo hace
  * menos a la que hace más, y cada grupo toma la siguiente prenda de sus tres categorías. Si una se queda sin prendas, la reemplaza la que sigue,
- * sin repetir ninguna prenda (hoy Lima tiene una sola prenda nueva de Polos). Sin tres prendas, `[]`: sigue la portada de siempre.
+ * sin repetir ninguna prenda (hoy Lima tiene una sola prenda nueva de Polos). Si lo nuevo no llena ni un grupo, lo completa lo que más se vende
+ * en esa tienda (Felipe 2026-12-28: Trujillo se quedó con dos y volvía el desfile). Sin tres prendas en total, `[]`: sigue la portada de siempre.
  */
 export function gruposDeLaPortada(prendas: readonly Prenda[], sede: string | null): GrupoDePortada[] {
   const porCategoria = new Map<string, Prenda[]>();
@@ -55,7 +58,14 @@ export function gruposDeLaPortada(prendas: readonly Prenda[], sede: string | nul
     if (elegidas.length < PRENDAS_POR_GRUPO) break;
     grupos.push({ prendas: elegidas });
   }
-  return grupos;
+  return grupos.length > 0 ? grupos : grupoCompletado(prendas, sede);
+}
+
+/** Un solo grupo: primero lo nuevo que haya, y los lugares que faltan con lo más vendido. Con foto y sin lo muy claro, como los demás. */
+function grupoCompletado(prendas: readonly Prenda[], sede: string | null): GrupoDePortada[] {
+  const resto = prendas.filter((p) => !p.nuevo).sort((a, b) => (a.vendidos ?? SIN_PUESTO) - (b.vendidos ?? SIN_PUESTO));
+  const elegidas = [...lasNuevas(prendas), ...resto].filter((p) => p.fotos[0] && !esMuyClara(p)).slice(0, PRENDAS_POR_GRUPO);
+  return elegidas.length === PRENDAS_POR_GRUPO ? [{ prendas: elegidas.map((p) => prendaDePortada(p, sede)) }] : [];
 }
 
 /** `alternativas`: otras fotos de la categoría, por si la prenda elegida no se puede recortar (una prenda clara sobre fondo blanco). */

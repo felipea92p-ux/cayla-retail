@@ -1092,6 +1092,8 @@ export type PrecioEditado = {
   /** El de ESTA sede hoy: el propio de la tienda si lo tiene y, si no, el general. `undefined` si no se pudo leer (entonces vale el general). */
   actualSede?: RangoDePrecio | null | undefined;
   valor: string;
+  /** «Queda igual» (Felipe 2026-12-29): el precio de hoy, dicho a propósito. Escribir en la caja lo quita. */
+  igual?: boolean;
   alcance: "todas" | "sede";
   /** Por qué la base no guardaría lo escrito (`validar_precio_en_recepcion`): sale junto al campo y se borra al cambiar el precio o el alcance. */
   rechazo?: string | null;
@@ -1128,7 +1130,7 @@ export function cambiosDeVentaDe(
 
 /**
  * Los precios escritos que no se pueden guardar (no es un número, es cero o pasa de S/ 5 000). Un precio escrito mal NO se ignora al guardar:
- * se dice cuál y por qué, y se lleva al campo. Vacío no es un problema (es «no lo cambio»).
+ * se dice cuál y por qué, y se lleva al campo. Vacío o «Queda igual» no es un problema: no se cambia.
  */
 export function problemasDePrecio(
   prendas: readonly { productoId: string; nombre: string | null; codigo: string | null }[],
@@ -1137,7 +1139,7 @@ export function problemasDePrecio(
   const r: { productoId: string; nombre: string; texto: string }[] = [];
   for (const p of prendas) {
     const e = ventas[p.productoId];
-    if (!e || r.some((x) => x.productoId === p.productoId)) continue;
+    if (!e || e.igual || r.some((x) => x.productoId === p.productoId)) continue;
     const { problema } = leerPrecioNuevo(e.valor);
     if (problema) r.push({ productoId: p.productoId, nombre: p.nombre ?? p.codigo ?? "La prenda", texto: problema });
   }
@@ -1190,6 +1192,7 @@ export type FaltaCierre = { clave: "contar" | "causa" | "costo" | "responsable";
 /**
  * Lo que frena «Cerrar», con las MISMAS reglas que `cerrar_conteo_envio`: toda línea de la guía contada (aunque sea en 0), la causa de lo
  * que no cuadró, el costo de lo de fuera de la guía (salvo un envío sin aviso) y quién cierra. Separar y detallar NO frenan: son pendientes.
+ * El costo de cada prenda que entra al stock lo exige la pantalla, no la base: `camposDeCostoAlCerrar` (`lib/costo-y-precio-al-recibir.ts`).
  */
 export function faltaParaCerrar(p: {
   lineas: readonly LineaParaContar[];
@@ -1251,20 +1254,12 @@ export function camposDelCierre(
       const f = falta.find((x) => x.clave === "causa" && x.linea === l.clave);
       campos.push({ id: idCampoCierre("causa", l.clave), nombre: `Qué pasó · ${nombre}`, requerido: true, hecho: !f, pendiente: f ? `${f.texto}.` : "" });
     }
-    // Sin aviso, lo que ya entró entero al stock no tiene caja de costo («Revisa y cierra» solo la dibuja por lo que falta entrar) y su costo
-    // es opcional: la guía no lo sugiere, porque no habría adónde llevar a la persona.
-    // (Uno mal escrito que quedó de antes sí se lista: frena el cierre.)
-    const sinCaja = p.sinAviso && (l.conteo?.enStock ?? 0) >= contadasDe(l) && !leerCostoCierre((p.decisiones[l.clave] ?? DECISION_VACIA).costo).problema;
-    if (!l.linea && contadasDe(l) > 0 && !esRegaloFuera(l, p.decisiones[l.clave] ?? DECISION_VACIA) && !sinCaja) {
+    // El costo de la LÍNEA. Sin aviso no se pide: lo que entra al stock ya lleva el de cada prenda (`camposDeCostoAlCerrar`) y lo que sigue sin
+    // identificar dirá el suyo cuando entre. Uno mal escrito que quedó de antes sí se lista: si no, se descartaría en silencio.
+    const costo = (p.decisiones[l.clave] ?? DECISION_VACIA).costo;
+    if (!l.linea && contadasDe(l) > 0 && !esRegaloFuera(l, p.decisiones[l.clave] ?? DECISION_VACIA) && (!p.sinAviso || leerCostoCierre(costo).problema !== null)) {
       const f = falta.find((x) => x.clave === "costo" && x.linea === l.clave);
-      campos.push({
-        id: idCampoCierre("costo", l.clave),
-        nombre: `Costo · ${nombre}`,
-        // Sin aviso el costo es opcional, pero uno mal escrito frena: si no, se descartaría en silencio y la persona creería que lo puso.
-        requerido: !p.sinAviso || leerCostoCierre((p.decisiones[l.clave] ?? DECISION_VACIA).costo).problema !== null,
-        hecho: !f && (p.sinAviso ? leerCostoCierre((p.decisiones[l.clave] ?? DECISION_VACIA).costo).valor != null : true),
-        pendiente: f ? `${f.texto}.` : "Sin costo entra igual: llega con la factura.",
-      });
+      campos.push({ id: idCampoCierre("costo", l.clave), nombre: `Costo · ${nombre}`, requerido: true, hecho: !f, pendiente: f ? `${f.texto}.` : "" });
     }
   }
   if (p.guia !== undefined) {
@@ -1988,8 +1983,8 @@ export function costosDeHacerAhora(
 }
 
 /**
- * El costo que una prenda ya tiene en el catálogo (Felipe 2026-11-07: «el costo y el precio siempre deben salir juntos»): el que más se repite
- * entre sus combinaciones activas, como el precio de hoy. Un 0 no cuenta: es la combinación que nació sin costo, no un costo. Sin ninguno, `null`.
+ * El costo que una prenda ya tiene en el catálogo: el que más se repite entre sus combinaciones activas, como el precio de hoy. Contra él se dice si
+ * el costo que se escribe cambia algo; ya no llega puesto en la caja (Felipe 2026-12-29). Un 0 no cuenta: es la combinación que nació sin costo, no un costo. Sin ninguno, `null`.
  */
 export function costoDeCatalogo(prenda: Pick<PrendaRecepcion, "variantes"> | null | undefined): number | null {
   const cuenta = new Map<number, number>();
@@ -2004,27 +1999,6 @@ export function costoDeCatalogo(prenda: Pick<PrendaRecepcion, "variantes"> | nul
     }
   }
   return mejor;
-}
-
-/**
- * Lo que dice cada campo de costo sin que la persona lo toque, en «Hacer ahora»: el costo que la prenda ya tiene en este conteo o en su línea y, si
- * no tiene ninguno, el de su catálogo. Ese costo de catálogo se guarda con lo que entra, porque se ve en el campo: quien lo deja así lo está aceptando
- * (si no se mandara, entraría sin costo mostrando uno). No se confirma como un cambio, porque no cambia nada de la prenda.
- * Devuelve lo escrito más los costos de catálogo de las prendas que nadie tocó y no tenían costo.
- */
-export function costosConCatalogo(
-  prendas: readonly { productoId: string }[],
-  escritos: Readonly<Record<string, string>>,
-  inicial: (productoId: string) => string,
-  deCatalogo: (productoId: string) => number | null,
-): Record<string, string> {
-  const efectivos: Record<string, string> = { ...escritos };
-  for (const p of prendas) {
-    if (Object.hasOwn(efectivos, p.productoId) || inicial(p.productoId).trim()) continue;
-    const c = deCatalogo(p.productoId);
-    if (c !== null) efectivos[p.productoId] = costoComoTexto(c);
-  }
-  return efectivos;
 }
 
 /**
