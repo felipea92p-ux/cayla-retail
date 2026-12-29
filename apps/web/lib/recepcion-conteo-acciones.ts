@@ -3,6 +3,8 @@ import { leerReferencias, RPC_PRECIO_REFERENCIA, type ReferenciasDeCosto } from 
 import { createClient } from "@/lib/supabase/client";
 import { firmar, type Firma } from "@/lib/responsable-reglas";
 import type { ErrorDeBase } from "@/lib/recepcion-envio-acciones";
+import { ultimaCompraDe, type UltimaCompra } from "@/lib/costo-de-antes-reglas";
+import { leerCostoPrenda } from "@/lib/costo-prenda-reglas";
 import { leerResultadoDeSalida, leerSalidas, RPC_CORREGIR_SALIDA, RPC_LLEVAR_AL_STOCK, RPC_SALIDAS_DEL_ENVIO, type ArgsLlevarAlStock, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import {
   leerConteosDelEnvio,
@@ -179,6 +181,12 @@ export async function leerReferenciasDeCosto(pide: { variantes: readonly string[
     p_despacho_items: [...new Set(pide.lineasDelEnvio)],
   } as never)) as unknown as { data: unknown; error: unknown };
   return error ? null : leerReferencias(data);
+}
+
+/** La última compra de la prenda y a cuánto (la misma lectura de Historial ▸ Costo). Sin respuesta, `null`: la caja del costo sale sin referencia. */
+export async function leerUltimaCompra(productoId: string): Promise<UltimaCompra | null> {
+  const { data, error } = (await createClient().rpc("fn_costo_de_la_prenda" as never, { p_producto_id: productoId } as never)) as unknown as { data: unknown; error: unknown };
+  return error ? null : ultimaCompraDe(leerCostoPrenda(data));
 }
 
 export async function leerCostosDeHoy(varianteIds: readonly string[]): Promise<Record<string, number>> {

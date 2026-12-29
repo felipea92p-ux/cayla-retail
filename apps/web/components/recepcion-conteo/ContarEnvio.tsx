@@ -889,8 +889,7 @@ export function ContarEnvio({
         productoId={sepDeLaParada.productoId}
         variantes={paraLlevar.variantes}
         colores={catalogo?.colores ?? []}
-        sinAviso={sinAviso}
-        veDinero={veDinero}
+        creadaAqui={creadas.creadaAqui(sepDeLaParada.productoId)}
         soloSede={soloSede}
         responsable={responsable}
         esperandoGuardar={esperandoGuardar}

@@ -27,7 +27,7 @@ import { COMPRAS_A_LA_VISTA, comprasQueAvisar, lineaDeLaCompra, porEnvio, titulo
 // que un envío —por categoría, lo demás para después—. Lo que llega sin aviso casi nunca es de un solo proveedor (Felipe 2026-11-07): la puerta ya no
 // pregunta «¿de quién es?». Cada categoría y marca que se cuenta es del proveedor de su marca, y lo que no se puede saber se elige al cerrar
 // (20261107192000). Si todo es de uno, se puede decir aquí («Todo es de un solo proveedor») y, si ese proveedor tiene una factura por recibir en esta
-// sede, se ofrece recibir contra ella. El costo llega con la factura (solo quien ve el dinero de Compras lo pone al cerrar).
+// sede, se ofrece recibir contra ella. Cada prenda pide su costo al entrar al stock (ADR-0699 act. 2026-12-29 b).
 
 /** Un proveedor de la puerta. `rubros`: quien es solo de gastos no se ofrece (`proveedoresParaPedir`); los recién agregados no los traen. */
 export type ProveedorDeLaPuerta = { id: string; nombre: string; ruc?: string | null; rubros?: readonly string[]; marcas?: readonly string[] };
