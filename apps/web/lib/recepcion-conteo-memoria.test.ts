@@ -209,3 +209,28 @@ describe("la pantalla de Contar no deja entrar dos veces lo que ya entró", () =
     expect(fuente).toContain("misVersiones.current.get(linea.clave)");
   });
 });
+
+describe("una respuesta perdida al llevar no se toma por rechazo, y su marca sobrevive", () => {
+  const gancho = readFileSync(new URL("../components/recepcion-conteo/useLlevarAlStock.ts", import.meta.url), "utf8");
+  const mesa = readFileSync(new URL("../components/recepcion-conteo/ContarEnvio.tsx", import.meta.url), "utf8");
+
+  it("un 502 o 504 del camino se trata como «no sabemos si entró»: se reintenta con la misma marca", () => {
+    expect(gancho).toContain("if (esRespuestaIncierta(falla)) {");
+    expect(gancho).not.toContain("esFalloDeRed");
+  });
+
+  it("la marca del intento vive en la mesa, por prenda: mirar otra prenda y volver no la pierde", () => {
+    expect(mesa).toContain("intentos={{ mapa: intentosDeLlevar, de: parada.clave }}");
+    expect(gancho).toContain("intentosDeFuera?.mapa ?? intentosPropios.current");
+  });
+
+  it("si la base dice que esa marca ya entró con otros datos, lo escrito se suelta y se relee", () => {
+    expect(gancho).toMatch(/falla\.hint === HINT_SALIDA_OTROS_DATOS[\s\S]{0,120}\(onYaHabiaEntrado \?\? onConteoCambiado\)\(\)/);
+    expect(mesa).toMatch(/onYaHabiaEntrado=\{\(\) => \{[\s\S]{0,420}delete copia\[parada\.clave\]/);
+  });
+
+  it("una prenda nueva que ya quedó en el catálogo no presta su marca a la siguiente", () => {
+    expect(mesa).toContain("creadasSinPoner.current.add(usada)");
+    expect(mesa).toMatch(/creadasSinPoner\.current\.has\(previa\.token\)[\s\S]{0,160}previa = undefined/);
+  });
+});

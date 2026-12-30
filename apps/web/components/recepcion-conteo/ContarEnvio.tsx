@@ -511,6 +511,8 @@ export function ContarEnvio({
   const costosPorAnotar = useRef(new Map<string, string>());
   // El pedido de «Color», «Tallas» o una casilla «—» que está en camino.
   const pedidoDeCrear = useRef<{ clave: string; token: string } | null>(null);
+  /** Las marcas de las prendas nuevas que ya quedaron en el catálogo sin llegar a su fila: no se vuelven a usar para otra prenda. */
+  const creadasSinPoner = useRef(new Set<string>());
 
   const coloresOrden = (catalogo?.colores ?? []).map((c) => c.codigo);
   const tallasDeLaCategoria = (g: GrupoDeLineas) => catalogo?.categorias.find((c) => c.id === g.principal.categoria?.id)?.tallas ?? [];
@@ -880,7 +882,15 @@ export function ContarEnvio({
     // Si se está cambiando de prenda, tampoco tiene que ser de la categoría de la fila.
     const categoriaId = p && !p.modelo?.productoId ? (p.grupo.principal.categoria?.id ?? "") : desde.categoriaId;
     const categoria = catalogo?.categorias.find((c) => c.id === categoriaId) ?? null;
-    const previa = borradores.get(clave);
+    let previa = borradores.get(clave);
+    // Esa nueva ya quedó en el catálogo (no se pudo poner en la lista) y su marca está usada. Si se retomara para describir OTRA prenda, la
+    // base la tomaría por la misma y le sumaría a aquella las tallas, la foto y el costo de esta (auditoría 2026-12-30): empieza limpia.
+    // La que quedó creada se encuentra con «Buscar».
+    if (previa && creadasSinPoner.current.has(previa.token)) {
+      borradores.delete(clave);
+      if (clave === SIN_FILA) quitarFotoTomada(SIN_FILA);
+      previa = undefined;
+    }
     const enLista = todas.find((c) => c.categoria?.id === categoriaId);
     const marcaId = p ? (p.grupo.principal.marca?.id ?? SIN_MARCA_ELEGIDA) : (enLista ? marcaSugeridaDelModelo(enLista) : "") || (marcasDelEnvio.length === 1 ? marcasDelEnvio[0] : "");
     // Si se está cambiando de prenda, el nombre que tenía es justo el que no era.
@@ -896,7 +906,11 @@ export function ContarEnvio({
     const { costo } = de;
     if (costo) costosPorAnotar.current.set(prenda.productoId, costo);
     const fallo = await esEsta(clave, prenda, de);
-    if (fallo) return fallo;
+    if (fallo) {
+      const usada = borradores.get(clave ?? SIN_FILA)?.token;
+      if (usada) creadasSinPoner.current.add(usada);
+      return fallo;
+    }
     if (clave === null) {
       yaEsDeLaPrenda(SIN_FILA);
       quitarFotoTomada(SIN_FILA);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, type ComponentProps } from "react";
+import { leerConteos } from "@/lib/recepcion-conteo-acciones";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { PackageCheck, SearchX, SlidersHorizontal } from "lucide-react";
 import { Aviso } from "@/components/ui/Aviso";
@@ -313,5 +314,17 @@ function CerrarVarios(p: Omit<ComponentProps<typeof CerrarJuntos>, "responsable"
 /** Anular desde la lista un envío que nadie contó: la misma hoja que dentro del envío. Con su propia firma, que se pide recién al abrirla. */
 function AnularVacio({ envio, onCerrar, onAnulado }: { envio: FilaDeEnvio; onCerrar: () => void; onAnulado: () => void }) {
   const responsable = useResponsable();
-  return <CancelarRecepcion detalle={{ id: envio.clave, numero: envio.numero ?? "el envío", version: envio.version ?? 0 }} contadas={0} responsable={responsable} onCancelado={onAnulado} onCerrar={onCerrar} />;
+  // La lista se leyó hace un rato: si alguien empezó a contarlo después, la hoja lo dice («Se descartan N prendas contadas») en vez de
+  // prometer que nadie contó nada (auditoría 2026-12-30). Si la lectura falla, queda lo que decía la lista.
+  const [contadas, setContadas] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    void leerConteos(envio.clave).then(({ conteos }) => {
+      if (vivo && conteos) setContadas(conteos.conteos.reduce((a, c) => a + c.contadas, 0));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [envio.clave]);
+  return <CancelarRecepcion detalle={{ id: envio.clave, numero: envio.numero ?? "el envío", version: envio.version ?? 0 }} contadas={contadas} responsable={responsable} onCancelado={onAnulado} onCerrar={onCerrar} />;
 }
