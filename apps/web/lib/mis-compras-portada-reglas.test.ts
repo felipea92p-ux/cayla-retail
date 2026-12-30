@@ -44,6 +44,26 @@ describe("la placa de la plata", () => {
   it("lo que Compras todavía no confirma ya se puede usar", () => {
     expect(placaDeLaPlata(leer({ por_confirmar: 500, ronda: abierta({ dieron: 500 }) }), mia).nota).toBe("Falta que el área de Compras confirme S/\u00a0500.00. Ya la puedes usar.");
   });
+  it("lo que falta confirmar de antes se dice aparte, para que calce con «Te dieron»", () => {
+    const dio = (id: string, monto: number, ronda: string | null, estado = "por_confirmar", confirmado: number | null = null) => ({
+      id, medio: "efectivo", monto, estado, monto_confirmado: confirmado, fecha: "2026-12-29", creado_en: "2026-12-29T14:00:00Z", ronda_id: ronda,
+    });
+    const nota = (porConfirmar: number, dieron: number, anotada: unknown[], voz = mia) =>
+      placaDeLaPlata(leer({ por_confirmar: porConfirmar, anotada, ronda: abierta({ dieron }) }), voz).nota?.replaceAll("\u00a0", " ");
+    // Una parte es de esta ronda y otra de antes; lo ya confirmado de esta no cuenta, aunque Compras confirmara otro monto.
+    expect(nota(4800, 2290, [dio("a", 1800, "r1"), dio("b", 500, "r1", "confirmada", 490), dio("c", 3000, "r0")])).toBe(
+      "Falta que el área de Compras confirme S/ 4,800.00: S/ 1,800.00 de esta ronda y S/ 3,000.00 de rondas anteriores. Ya la puedes usar.",
+    );
+    // Lo que ya tenía no es de ninguna ronda: entonces «de antes».
+    expect(nota(4800, 1800, [dio("a", 1800, "r1"), dio("d", 3000, null)])).toBe("Falta que el área de Compras confirme S/ 4,800.00: S/ 1,800.00 de esta ronda y S/ 3,000.00 de antes. Ya la puedes usar.");
+    // Todo es de antes.
+    expect(nota(3000, 0, [dio("c", 2000, "r0"), dio("d", 1000, null)])).toBe("Falta que el área de Compras confirme S/ 3,000.00, de antes de esta ronda. Ya la puedes usar.");
+    expect(nota(3000, 0, [dio("c", 3000, "r0")], deRosa)).toBe("Falta que el área de Compras confirme S/ 3,000.00, de rondas anteriores. Ya la puede usar.");
+    // Todo es de esta: el total ya calza, no se parte.
+    expect(nota(1800, 1800, [dio("a", 1800, "r1")])).toBe("Falta que el área de Compras confirme S/ 1,800.00. Ya la puedes usar.");
+    // No llegó toda la plata de la ronda: se calla el reparto en vez de decirlo mal.
+    expect(nota(4800, 2300, [dio("a", 1800, "r1"), dio("c", 3000, "r0")])).toBe("Falta que el área de Compras confirme S/ 4,800.00. Ya la puedes usar.");
+  });
   it("una cifra de siete dígitos baja de tamaño", () => {
     expect(placaDeLaPlata(leer({ saldo: 123456 }), mia).larga).toBe(true);
   });

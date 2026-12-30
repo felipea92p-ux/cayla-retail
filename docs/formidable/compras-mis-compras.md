@@ -42,7 +42,12 @@
 | «Total del papel» sin su visto al corregir | No es defecto: en la captura se estaba escribiendo ahí |
 | La hoja de cerrar decía otra ronda que la portada | No es defecto: las capturas se sacaron con dos rondas de prueba |
 
-**Tres cambios propuestos, sin hacer (esperan el OK de Felipe):**
-1. Quitar los círculos punteados de «Por mandar»: parecen casillas para marcar y el título ya lo dice.
+**Los tres cambios propuestos, hechos con el OK de Felipe (2026-12-30):**
+1. Sin los círculos punteados de «Por mandar»: parecían casillas para marcar y el título ya lo dice. De paso, las cantidades calzan en columna con la
+   del título. La que ya salió conserva su visto.
 2. «Es el 0416» → «Usar el 0416»: no se supo si el número ya estaba puesto o había que tocarlo.
-3. Que la nota de la plata sin confirmar diga cuánto es de rondas anteriores: S/ 4,800.00 no calza a simple vista con lo que le dieron en esta.
+3. La nota de la plata sin confirmar dice cuánto es de cada lado: «S/ 4,800.00: S/ 2,300.00 de esta ronda y S/ 2,500.00 de rondas anteriores». Así calza con
+   «Te dieron». Si todo es de esta ronda, o la cuenta no cuadra con la de la base, dice solo el total. Se probó «de antes» y se descartó: al lado de «Ya
+   tenías 875.00» sonaba a lo mismo con otro monto.
+
+**No se repitió la prueba ciega** después de estos tres cambios.

@@ -134,7 +134,7 @@ export function ultimaTienda(compras: MiPlata["compras"], tiendas: readonly { id
 
 /**
  * El número que sigue en el rollo para la bolsa `i`: uno más que el último pegado, saltando los usados y los de las otras bolsas de esta compra.
- * Se ofrece («Es el 0411») y nunca se escribe solo: el número que vale es el que está pegado en la bolsa.
+ * Se ofrece («Usar el 0411») y nunca se escribe solo: el número que vale es el que está pegado en la bolsa.
  */
 export function proximoSticker(bolsas: readonly FilaDeBolsa[], i: number, usados: ReadonlyMap<number, unknown>, ultimo: number | null): number | null {
   const otros = bolsas.flatMap((b, j) => (j === i ? [] : [leerSticker(b.sticker)])).filter((n): n is number => n !== null);

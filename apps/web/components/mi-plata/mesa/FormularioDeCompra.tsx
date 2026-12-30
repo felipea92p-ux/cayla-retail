@@ -455,8 +455,8 @@ export function FormularioDeCompra({
                           onChange={(e) => cambiarBolsa(i, { sticker: e.target.value })}
                         />
                         {sigue !== null && !guardando && (
-                          <button type="button" className="mcm-es-el" onClick={() => cambiarBolsa(i, { sticker: textoSticker(sigue) })}>
-                            Es el {textoSticker(sigue)}
+                          <button type="button" className="mcm-usar" onClick={() => cambiarBolsa(i, { sticker: textoSticker(sigue) })}>
+                            Usar el {textoSticker(sigue)}
                           </button>
                         )}
                       </div>

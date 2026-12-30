@@ -176,10 +176,15 @@ function Fila({ f, actual, nueva, onVer }: { f: FilaMovimiento; actual: boolean;
           {cuantas}
           {deCuantas && <small>de {deCuantas}</small>}
         </span>
-        <span className="mcm-estado" data-falta={f.faltaMandar || undefined} title={f.faltaMandar ? "Falta mandar" : "Ya salió"}>
-          {!f.faltaMandar && <Check aria-hidden />}
-          <span className="sr-only">{f.faltaMandar ? "Falta mandar" : "Ya salió"}</span>
-        </span>
+        {/* Solo la que ya salió lleva marca. Lo que falta mandar lo dice el título de su grupo: un círculo vacío parecía una casilla para marcar. */}
+        {f.faltaMandar ? (
+          <span className="sr-only">Falta mandar</span>
+        ) : (
+          <span className="mcm-estado" title="Ya salió">
+            <Check aria-hidden />
+            <span className="sr-only">Ya salió</span>
+          </span>
+        )}
       </button>
     </li>
   );

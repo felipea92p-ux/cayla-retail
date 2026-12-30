@@ -2660,7 +2660,7 @@ export const GUIA_APUNTAR_BOLSA: Guia = {
     { id: "pago", ancla: "bolsa.pago", titulo: "Cómo pagaste", texto: "Yape, efectivo o transferencia: sale de tu plata para compras. «Aún no» si lo paga Compras." },
     { id: "pagado", ancla: "bolsa.pagado", opcional: true, titulo: "Cuánto pagaste", texto: "Viene con el total. Si pagaste solo una parte, cámbialo: al lado dice cuánto le falta a ese proveedor." },
     { id: "tienda", ancla: "bolsa.tienda", titulo: "A qué tienda va", texto: "Si la compra se reparte, toca «Otra tienda»: cada una lleva su propia bolsa, con su sticker." },
-    { id: "sticker", ancla: "bolsa.sticker", titulo: "El número del sticker", texto: "Pega un sticker del rollo en la bolsa y escribe su número. El que sigue ya sale sugerido, y si uno ya se usó, te avisa." },
+    { id: "sticker", ancla: "bolsa.sticker", titulo: "El número del sticker", texto: "Pega un sticker del rollo en la bolsa y escribe su número. Si es el que sigue, toca «Usar el…» y se escribe solo. Si uno ya se usó, te avisa." },
     {
       id: "reparto",
       ancla: "bolsa.reparto",

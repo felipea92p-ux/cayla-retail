@@ -97,14 +97,38 @@ export function placaDeLaPlata(plata: Pick<MiPlata, "tiene" | "porConfirmar" | "
   };
 }
 
-function notaDeLaPlata(plata: Pick<MiPlata, "tiene" | "porConfirmar" | "ronda">, voz: Voz, huboPlata: boolean): string | null {
+/**
+ * De lo que Compras todavía no confirma, cuánto es de antes de esta ronda (de otra ronda, o lo que ya tenía). `null` cuando no se puede saber: no
+ * hay ronda abierta, o lo que llegó de esta ronda no suma lo que la base dice que le dieron. Partir mal la cuenta confunde más que no partirla.
+ */
+function porConfirmarDeAntes({ porConfirmar, ronda, anotada }: Pick<MiPlata, "porConfirmar" | "ronda" | "anotada">): number | null {
+  if (!ronda.abierta) return null;
+  const suyas = anotada.filter((a) => a.rondaId === ronda.abierta?.id);
+  const dieron = suyas.reduce((s, a) => s + (a.montoConfirmado ?? a.monto), 0);
+  if (Math.abs(dieron - ronda.abierta.dieron) >= 0.005) return null;
+  const deAntes = redondear(porConfirmar - suyas.filter((a) => !a.confirmada).reduce((s, a) => s + a.monto, 0));
+  return deAntes >= 0 ? deAntes : null;
+}
+
+function notaDeLaPlata(plata: Pick<MiPlata, "tiene" | "porConfirmar" | "ronda" | "anotada">, voz: Voz, huboPlata: boolean): string | null {
   const abierta = plata.ronda.abierta !== null;
   if (plata.tiene < -0.004 && abierta) {
     return vos(voz, "Pusiste de tu bolsillo. Pide más plata o cierra tu ronda para que te la devuelvan.", "Puso de su bolsillo. Se le devuelve al cerrar su ronda.");
   }
   if (abierta && huboPlata && Math.abs(plata.tiene) < 0.005) return vos(voz, "Usaste todo: pide más plata.", "Usó todo.");
   if (plata.porConfirmar > 0) {
-    return `Falta que el área de Compras confirme ${soles(plata.porConfirmar)}. ${vos(voz, "Ya la puedes usar.", "Ya la puede usar.")}`;
+    // Lo de rondas anteriores se dice aparte: si no, el total no calza a simple vista con «Te dieron», que es solo de esta.
+    const deAntes = porConfirmarDeAntes(plata) ?? 0;
+    const deEsta = redondear(plata.porConfirmar - deAntes);
+    // «De rondas anteriores» y no «de antes», que al lado de «Ya tenías» suena a lo mismo con otro monto. Lo que ya tenía no es de ninguna ronda.
+    const sinRonda = plata.anotada.some((a) => !a.confirmada && a.rondaId === null);
+    const partido =
+      deAntes < 0.005
+        ? ""
+        : deEsta < 0.005
+          ? sinRonda ? ", de antes de esta ronda" : ", de rondas anteriores"
+          : `: ${soles(deEsta)} de esta ronda y ${soles(deAntes)} ${sinRonda ? "de antes" : "de rondas anteriores"}`;
+    return `Falta que el área de Compras confirme ${soles(plata.porConfirmar)}${partido}. ${vos(voz, "Ya la puedes usar.", "Ya la puede usar.")}`;
   }
   return null;
 }

@@ -5,6 +5,6 @@
 - [x] Probado en el navegador a 1440 y 375 px, claro y oscuro; `/chaos` con la semilla 782; las guías al día.
 - [x] `20261230022000_corregir_compra_por_bolsas.sql` pegada en producción el 2026-12-30 con el OK de Felipe, tres partes, y el diccionario al día.
 - [ ] **Sin probar:** Safari y un iPhone de verdad, y una foto tomada con la cámara del teléfono.
-- [ ] Tres cambios de `/formidable` que esperan a Felipe: los círculos de «Por mandar», «Usar el 0416» y la plata sin confirmar de rondas anteriores
-      (`docs/formidable/compras-mis-compras.md`).
+- [x] Los tres cambios de claridad de `/formidable`, con el OK de Felipe: sin los círculos de «Por mandar», «Usar el 0416» y la plata sin confirmar
+      partida entre esta ronda y las anteriores (`docs/formidable/compras-mis-compras.md`).
 - [ ] `/compras/mi-plata/compra` (anotar prenda por prenda) sigue en pie y nada la enlaza: decidir si se borra.

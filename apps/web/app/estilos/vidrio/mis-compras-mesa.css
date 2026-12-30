@@ -54,7 +54,6 @@ main:has(.mcm) { padding-bottom: 16px; }
 .mcm-fila-n small { margin-left: 4px; font-size: var(--text-detalle); font-weight: 400; color: var(--color-tenue); }
 .mcm-estado { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--color-verde) 16%, transparent); color: var(--color-verde-profundo); }
 .mcm-estado svg { width: 12px; height: 12px; }
-.mcm-estado[data-falta] { background: none; border: 1.5px dashed var(--color-ambar); }
 @media (hover: hover) {
   .mcm-fila:not([aria-current]):hover, .mcm-dia:hover { background: color-mix(in srgb, var(--pozo-fondo) 70%, transparent); }
 }
@@ -121,7 +120,7 @@ p.mcm-nota { min-height: 20px; margin-top: 8px; }
 .mcm-fija > small { font-size: var(--text-xs); white-space: nowrap; color: var(--color-tenue); }
 .mcm-sticker { position: relative; }
 .mcm-sticker .caja-campo input { font-size: var(--text-lg); font-weight: 650; }
-.mcm-es-el { position: absolute; top: 8px; right: 8px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
+.mcm-usar { position: absolute; top: 8px; right: 8px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
 .mcm-lleva { position: relative; }
 .mcm-lleva .caja-campo input { padding-right: 58px; text-align: right; font-weight: 550; }
 .mcm-lleva > span { position: absolute; top: 0; right: 14px; line-height: 48px; font-size: var(--text-detalle); pointer-events: none; color: var(--color-tenue); }
@@ -266,7 +265,7 @@ p.mcm-nota { min-height: 20px; margin-top: 8px; }
   .mcm-repetido { order: 0; padding: 0; }
   .mcm-bolsas[data-varias] .mcm-sticker { grid-column: 1 / 4; }
   .mcm-bolsas[data-varias] .mcm-parte { grid-column: 2 / 4; }
-  .mcm-es-el { top: 2px; right: 6px; min-height: 44px; }
+  .mcm-usar { top: 2px; right: 6px; min-height: 44px; }
   .mcm-pie, .mcm-lista-pie { position: sticky; bottom: 0; z-index: 4; border-radius: 0 0 var(--radius-tarjeta) var(--radius-tarjeta); background: color-mix(in srgb, var(--color-vidrio) 82%, var(--color-papel)); }
   .mcm-pie { gap: 8px; padding: 12px 14px; }
   .mcm-pie > .btn-cayla { padding-inline: 16px; }

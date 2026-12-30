@@ -23,6 +23,11 @@ Resumen: 0 graves · 3 medias arregladas · 2 leves abiertas · 5 decididos a pr
 | Media | La mesa a 375 px, entre la foto y los campos | 16 px afuera contra 20 adentro | 20 y 20 |
 | Media | «Por mandar» en la mesa | Kantu decía 20 y la portada contaba 44 de 94: 20 prendas no salían en ningún lado | «20 de 40» |
 
+## Después, el 2026-12-30: los tres cambios de claridad
+
+Medido a 1440, 1024 y 375 px: sin el círculo, las cantidades de «Por mandar» terminan en la misma línea que la de su título; «Usar el 0416» mide 32 px de alto con
+mouse y 44 con dedo, y deja 65 px o más hasta el rótulo «Sticker»; la nota de la plata ocupa tres líneas a 1440 (la placa no crece) y cuatro a 375.
+
 ## Decidido a propósito
 
 - **Seis tamaños de letra o siete** a la vista: todos de la escala, más la cifra grande de la maqueta que Felipe aprobó.

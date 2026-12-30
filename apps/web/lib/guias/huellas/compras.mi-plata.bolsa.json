@@ -76,7 +76,7 @@
       "CampoMonto «{voz.tuya ? \"Cuánto pagaste\" : \"Cuánto pagó\"}»",
       "Desplegable «{x.tiendaId ?? \"\"}»",
       "CampoTexto «{`Número del sticker de ${nombre}»",
-      "button «Es el»",
+      "button «Usar el»",
       "CampoTexto «{i === 0 ? \"bolsa.reparto\" : undefined}»",
       "CampoTexto «{`Cuánto del papel va a ${nombre}»",
       "button «{`Quitar la bolsa de ${nombre}»",
