@@ -2,7 +2,7 @@
 
 Medido: `/caja` con la caja abierta (Lima con ventas, Trujillo sin ventas) y sus hojas, en la compilación de producción sobre un banco local propio. Chromium a 1440 claro y
 oscuro y a 375 claro; mirado también a 768, 1024, 1280 y 1920, y con el motor de Safari de la Mac a 1440 y 375.
-Resumen: 0 graves · 3 medias arregladas · 2 leves abiertas · 5 decididos a propósito.
+Resumen: 0 graves · 4 medias arregladas · 1 leve abierta · 5 decididos a propósito.
 
 | Qué | 1440 claro | 1440 oscuro | 375 claro |
 |---|---|---|---|
@@ -23,6 +23,7 @@ Resumen: 0 graves · 3 medias arregladas · 2 leves abiertas · 5 decididos a pr
 |---|---|---|---|
 | Media | «Dónde ganas y dónde pierdes» a 375 px | 16 px adentro contra 8 afuera: el grupo se leía partido | 16 y 16 |
 | Media | «Cómo cerró cada día» en la vista de respaldo, a 1440 px | se salía 68 px de su tarjeta (venía de antes) | cabe: mira el ancho de su tarjeta |
+| Media | El nombre de un gasto largo, a 1440 px | terminaba en «…» | baja de línea |
 | Media | Bajo el título, a 375 px en Safari | 20 px vacíos donde no hay botones | 0 |
 
 ## Decidido a propósito
@@ -35,7 +36,6 @@ Resumen: 0 graves · 3 medias arregladas · 2 leves abiertas · 5 decididos a pr
 
 ## Leves, abiertas
 
-- El nombre de un movimiento muy largo se corta con «…» en computadora; entero sale en su detalle.
 - «de S/ 4,137 de ayer», dentro del anillo, va a 13 px con interlineado 1,25: a 14 no entra en el hueco.
 
 ## Prueba ciega

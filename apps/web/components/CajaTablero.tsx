@@ -436,7 +436,7 @@ function PanelElegido({ tarjeta, contexto }: { tarjeta: TarjetaCaja; contexto: C
             {a.lista.slice(0, 4).map((x) => (
               <div key={x.id} className={filaLista}>
                 <span className="min-w-0">
-                  <span className="block truncate">{x.clienta}</span>
+                  <span className="block break-words">{x.clienta}</span>
                   <span className="block text-xs text-tinta/50">
                     {x.prendas} · saldo {soles(x.saldo)}
                   </span>
@@ -473,7 +473,7 @@ function PanelElegido({ tarjeta, contexto }: { tarjeta: TarjetaCaja; contexto: C
             {g.lista.map((x) => (
               <div key={x.id} className={filaLista}>
                 <span className="min-w-0">
-                  <span className="block truncate">{x.descripcion}</span>
+                  <span className="block break-words">{x.descripcion}</span>
                   <span className="block text-xs text-tinta/50">
                     {x.hora}
                     {x.medio && ` · con ${TEXTO_MEDIO[x.medio]}`} · {x.conComprobante ? "con comprobante" : "sin comprobante"}
@@ -506,7 +506,7 @@ function PanelElegido({ tarjeta, contexto }: { tarjeta: TarjetaCaja; contexto: C
           {p.lista.slice(0, 4).map((x) => (
             <div key={x.id} className={filaLista}>
               <span className="min-w-0">
-                <span className="block truncate">{x.texto}</span>
+                <span className="block break-words">{x.texto}</span>
                 <span className="block text-xs text-tinta/50">{x.hora}</span>
               </span>
               {x.efectivo === 0 ? (

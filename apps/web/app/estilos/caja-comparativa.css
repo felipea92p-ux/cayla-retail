@@ -59,7 +59,8 @@
 .caja-fila { min-height: 60px; }
 /* La línea entre dos filas es de la fila de abajo y va recta: un borde seguiría la esquina redonda que la fila tiene para el mouse. */
 .caja-fila + .caja-fila::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--hilo-fila); }
-.caja-fila-titulo { overflow: hidden; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+/* Un nombre largo baja de línea, nunca termina en «…» (ADR-0781). */
+.caja-fila-titulo { line-height: 1.35; overflow-wrap: break-word; }
 
 /* ---------- Cómo te pagaron ---------- */
 .cmp-metodo { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: center; gap: 2px 16px; padding: 10px 0; font-size: var(--text-sm); }
@@ -101,7 +102,6 @@
 }
 @container (max-width: 620px) {
   .cmp-frase { font-size: 28px; line-height: 1.14; }
-  .caja-fila-titulo { white-space: normal; }
 }
 /* En el celular el avance va en una barra con su cifra: el anillo dejaba el titular en media pantalla. */
 @media (max-width: 639.98px) {

@@ -70,8 +70,8 @@ export function FilaMovimientoCaja({ e, nuevo, onAbrir, className = "" }: { e: E
         <p className="caja-fila-titulo text-sm font-semibold text-tinta">{e.titulo}</p>
         <p className="flex min-w-0 flex-wrap gap-x-3.5 text-detalle text-secundario">
           <span className="whitespace-nowrap tabular-nums">{e.horaTexto}</span>
-          {e.detalle && <span className="min-w-0 max-w-full truncate">{e.detalle}</span>}
-          {e.quien && <span className="min-w-0 max-w-full truncate">{e.quien}</span>}
+          {e.detalle && <span className="min-w-0 max-w-full break-words">{e.detalle}</span>}
+          {e.quien && <span className="min-w-0 max-w-full break-words">{e.quien}</span>}
         </p>
       </div>
       {/* Un cambio sin diferencia de precio no movió plata: va sin signo y en el tono de lo que acompaña. */}
