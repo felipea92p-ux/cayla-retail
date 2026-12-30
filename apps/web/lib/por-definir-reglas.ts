@@ -100,7 +100,7 @@ export function textoAvisoPorDefinir(modelos: readonly Pick<ModeloPorDefinir, "c
     ambas > 0 ? (ambas === sinCategoria ? (ambas === 1 ? "también espera su precio" : "también esperan su precio") : `${ambas} también ${ambas === 1 ? "espera" : "esperan"} su precio`) : null,
     soloPrecio > 0 ? `${prendas(soloPrecio)} más ${soloPrecio === 1 ? "espera" : "esperan"} solo su precio` : null,
   ].filter(Boolean);
-  return { titulo, detalle: partes.join(" · ") };
+  return { titulo, detalle: partes.join("; ") };
 }
 
 /** Lo que falta, para la fila: «Sin categoría», «Sin precio». */
@@ -108,12 +108,7 @@ export function faltasDelModelo(m: Pick<ModeloPorDefinir, "categoriaPorDefinir" 
   return [m.categoriaPorDefinir ? "Sin categoría" : null, m.precioPorDefinir ? "Sin precio" : null].filter((x): x is string => x !== null);
 }
 
-/** La línea de quién y adónde: «Miyan · lo compró Ana · va a Lima y Trujillo». La compradora no se nombra a sí misma. */
-export function detalleDelModelo(m: Pick<ModeloPorDefinir, "proveedor" | "compradora" | "mia" | "tiendas" | "enCamino">): string {
-  return partesDelModelo(m).join(" · ");
-}
-
-/** Las mismas piezas de `detalleDelModelo`, sueltas: «Mis compras» las dibuja con espacio entre ellas, sin el «·» (ADR-0716). */
+/** De quién es y adónde va, en piezas sueltas (ADR-0716): «Miyan», «lo compró Ana», «va a Lima y Trujillo». La compradora no se nombra a sí misma. */
 export function partesDelModelo(m: Pick<ModeloPorDefinir, "proveedor" | "compradora" | "mia" | "tiendas" | "enCamino">): string[] {
   const tiendas = m.tiendas.map((t) => t.replace(/^Tienda\s+/i, ""));
   const destino = tiendas.length === 0 ? null : `${m.enCamino ? "en camino a" : "va a"} ${tiendas.length === 1 ? tiendas[0] : `${tiendas.slice(0, -1).join(", ")} y ${tiendas.at(-1)}`}`;
@@ -184,4 +179,12 @@ export function definirParaBase(
 export function gananciaDefinida(costo: number | null, precio: string, admiteCero: boolean): number | null {
   const venta = leerPrecioVenta(precio, admiteCero);
   return costo == null || venta == null ? null : Math.round((venta - costo) * 100) / 100;
+}
+
+/** La que sigue por definir después de esta, dando la vuelta al final; sin las que ya se guardaron (la lista tarda en volver a leerse). */
+export function modeloQueSigue(modelos: readonly ModeloPorDefinir[], actual: ModeloPorDefinir, listas: readonly string[]): ModeloPorDefinir | null {
+  const clave = (m: ModeloPorDefinir) => m.ids.join(",");
+  const i = modelos.findIndex((m) => clave(m) === clave(actual));
+  const enOrden = [...modelos.slice(i + 1), ...modelos.slice(0, Math.max(i, 0))];
+  return enOrden.find((m) => clave(m) !== clave(actual) && !listas.includes(clave(m))) ?? null;
 }

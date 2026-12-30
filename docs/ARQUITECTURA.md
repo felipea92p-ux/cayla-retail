@@ -1783,14 +1783,16 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   que tiene. `?mandar=1` (desde «Listo» de la compra) abre «Mandar a la tienda».
   **Compras por bolsa (ADR-0721, 2026-11-28; migraciones `20261128171000`, `20261128172000` y `20261128173000`, en producción desde el 2026-11-28):**
   `/compras/mi-plata/bolsa` (reemplaza a `/compras/mi-plata/compra` en la mesa de la ronda) → `lib/compra-rapida.ts` (mismas lecturas) +
-  `lib/compra-bolsas-reglas.ts` (puro: guía, reparto entre tiendas, lo pendiente con el proveedor) + `lib/compra-bolsas-acciones.ts` +
-  `components/mi-plata/ApuntarBolsa.tsx` (`apuntar_bolsas`: el papel de siempre y una bolsa por tienda con su sticker). Tabla `compra_bolsas`
+  `lib/compra-bolsas-reglas.ts` (puro: reparto entre tiendas y lo que va a la base) + `lib/compra-bolsas-acciones.ts` + **la mesa de Mis compras**
+  (ADR-0782, 2026-12-29): `components/mi-plata/mesa/MesaDeCompras.tsx` (`apuntar_bolsas`: el papel de siempre y una bolsa por tienda con su sticker), con
+  lo anotado en la ronda al lado (`ListaDeLaMesa`), la compra a medias guardada en la pestaña (`useBorrador.ts`), la recién anotada (`CompraHecha`) y una ya
+  anotada (`VerCompra`, `?compra=<id>`); sus reglas, en `lib/mis-compras-mesa-reglas.ts`. Tabla `compra_bolsas`
   (solo por funciones; `fn_bolsas_del_papel`, que `fn_mi_plata_compras` suma a cada compra). «Mandar a la tienda» lleva las bolsas por salir
   (`mandar_compras_a_tienda`: un fardo de solo bolsas nace en `despachos_sin_aviso`), y `fn_mi_plata_compras.por_mandar`, `fn_envio_resultado`,
   `fn_mis_envios` y `fn_envios_por_recibir` (Recibir: `bolsas`, `stickers`, prendas, marcas y proveedores del fardo) las cuentan.
   **El día de la compra (2026-12-14, migración `20261215000000`):** `registrar_compra_rapida` y `apuntar_bolsas` aceptan `p_fecha date`
   (sin él, hoy; nunca futura, de más de un año, en un mes cerrado ni antes de la fecha desde la que se cuenta el fondo). De ahí salen la
-  `fecha` del papel, la `fecha_emision` de su compra, el IGV y la fecha del pago; después no se cambia. Lo preguntan las dos pantallas con
+  `fecha` del papel, la `fecha_emision` de su compra, el IGV y la fecha del pago; después solo se cambia al corregir una compra por bolsa. Lo preguntan las dos pantallas con
   `components/mi-plata/DiaDelPapel.tsx` + `lib/fecha-del-papel-reglas.ts`, y la lista dice «Del dd/mm» si no es el día en que se anotó.
   ADR-0559 (2026-10-28, sin migración): con la ronda abierta, `/compras/mi-plata` se coloca en `components/mi-plata/MesaDeLaRonda.tsx` (camino · plata y
   acciones · `TablaDeLaRonda`/`ListaDelDia` y `ParaMandar` · `TerminarDia` como franja · `RondasAnteriores` en tarjetas); `lib/mi-plata-reglas.ts` suma
@@ -1807,6 +1809,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `components/mi-plata/HojaCorregirCompra.tsx` (prendas → formulario → «Papel y pago» → «Revisa lo que cambias») →
   `lib/corregir-compra-acciones.ts` (`fn_compra_para_corregir`, `corregir_compra_rapida`, firma `compra_corregir`) + `lib/corregir-compra-reglas.ts`
   (puro). El rastro (`compra_correcciones`, `fn_compra_correcciones`) se ve en `CorreccionesDeCompra.tsx`, en ese detalle y en el de `PapelesPorCompletar.tsx`.
+  **Corregir una compra por bolsa (ADR-0782, migración `20261230022000`, en producción desde el 2026-12-30):** `VerCompra.tsx` abre el mismo `FormularioDeCompra.tsx`
+  con `corrige` → `lib/corregir-bolsas-acciones.ts` (`fn_compra_para_corregir` suma `bolsas` y `huella`; `corregir_compra_por_bolsas`, firma `compra_corregir`) +
+  `lib/corregir-bolsas-reglas.ts` (puro). El rastro, en `mesa/QueSeCorrigio.tsx`. `fn_mi_plata_compras` avisa con `corrige_bolsas` si la base ya lo sabe hacer (sin
+  eso, el botón no sale) y entrega la ronda abierta completa. Anular un envío devuelve sus bolsas a «Falta mandar» (`trg_despacho_anulado_suelta_bolsas`,
+  `compra_bolsas.despachos_anulados`).
   Corregir un gasto de «otra cosa» (ADR-0572, migración `20261029171000`): el detalle de una fila de gasto pendiente (`DetalleDeFila.tsx`) abre
   `components/mi-plata/HojaCorregirGasto.tsx` (los campos de «Gasté en otra cosa», que son la pieza `CamposDelGasto.tsx`, con lo anotado puesto) →
   `lib/corregir-gasto-acciones.ts` (`fn_gasto_para_corregir`, `corregir_gasto_rapido`, firma `gasto_corregir`) + `lib/corregir-gasto-reglas.ts` (puro). Solo con el gasto `por_completar`
@@ -1846,6 +1853,9 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   El 2026-10-24 «Algo nuevo» también se reparte entre tiendas y su marca se puede escribir con «+» (`HojaPrenda.tsx`); la marca escrita se crea al
   guardar con la RPC `registrar_marca_de_compra` (`20261024214000`, vía `registrarMarcaDeCompra` de `lib/compra-rapida-acciones.ts`), unida al proveedor.
   **Mis envíos, el banco de la plata y la pantalla en tres columnas (2026-10-26/27, sin cambio de módulo):**
+  - **Desde ADR-0782 (2026-12-29)** `/envios` y `/rondas` solo redirigen a su pestaña de Mis compras (`?ver=envios`, `?ver=rondas`): la portada es
+    `PortadaDeMisCompras.tsx` (dos placas, `PlacasDeMisCompras.tsx`, y una lista con pestañas, `ListaDeMisCompras.tsx`; reglas en
+    `lib/mis-compras-portada-reglas.ts` y `lib/mis-compras-lista-reglas.ts`). Lo de abajo cuenta cómo nació cada una.
   - **Mis envíos** (`/compras/mi-plata/envios`, solo lectura): los paquetes que mandó quien compra, con su código (`ENV-000118`) y agrupados por ronda.
   - **Historial de rondas** (`/compras/mi-plata/rondas`, solo lectura; Felipe 2026-11-30): las rondas cerradas y lo anotado sin ronda (`historialDeLaCompradora` → `HistorialDeRondas` de `components/mi-plata/ListaDelDia.tsx`). Desde la cabecera de Mis compras con la ronda abierta, a la izquierda de Mis envíos.
     `lib/mi-plata.ts:getMisEnvios` → RPC `fn_mis_envios()` (`20261026174000`) → `lib/mis-envios-reglas.ts` (puro: lectura, `enviosDeLaRonda`,

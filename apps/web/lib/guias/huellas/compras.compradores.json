@@ -2,7 +2,7 @@
   "guia": "compras.compradores",
   "ruta": "/compras/compradores",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 53,
+  "total": 51,
   "controles": {
     "components/compras/ListaCompradores.tsx": [
       "button «{f.nombre}»",
@@ -61,13 +61,11 @@
     ],
     "components/mi-plata/PorDefinir.tsx": [
       "Boton «Definir»",
-      "BotonVerMas «{`Ver ${modelos.length - EN_COLUMNA}»",
-      "Boton «Definir» #2",
-      "CampoSelect «¿Qué es?»",
+      "Desplegable «{b.categoriaId ?? \"\"}»",
       "CampoMonto «Se vende a»",
       "ComboResponsable «{responsable}»",
-      "Boton «Cancelar»",
-      "Boton «Guardar»"
+      "Boton «Saltar»",
+      "Boton «{guia.frase ?? undefined}»"
     ]
   }
 }

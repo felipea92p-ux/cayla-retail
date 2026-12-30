@@ -1877,6 +1877,13 @@ const elegirProveedorDeLaCompra = async (pagina) => {
   await pagina.locator('[data-guia="compra.proveedores"] li button').first().click({ timeout: 8000 });
   await esperar(pagina, 1100);
 };
+/** La primera compra de la lista de la mesa. En el celular la lista es la otra cara: «Anotadas». */
+const abrirUnaCompra = async (pagina) => {
+  const cara = pagina.locator('[data-guia="mesa.anotadas"]');
+  if (await cara.isVisible().catch(() => false)) await cara.click({ timeout: 8000 });
+  await pagina.locator('[data-guia="mesa.una"]').first().click({ timeout: 8000 });
+  await esperar(pagina, 900);
+};
 ESCENARIOS.push(
   { id: "fondos.entregar", ruta: "/compras/fondos", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Fondos por rendir · «Entregar plata»", preparar: clicRol("button", /Entregar plata/i) },
   // Compras simple (ADR-0480, actividad 2): «Me dieron plata» (la compradora) y «Confirmar la plata» (necesita una plata anotada de otra persona).
@@ -1888,8 +1895,8 @@ ESCENARIOS.push(
   { id: "fondos.bandeja-gasto", soloPorId: true, ruta: "/compras/fondos", cuentas: ["admin"], abre: '[data-guia="fondos.gasto-detalle"]', nombre: "Revisar compras · un gasto por revisar (necesita uno)", preparar: clicGuia("fondos.cifra-gasto") },
   { id: "fondos.bandeja-cierre", soloPorId: true, ruta: "/compras/fondos", cuentas: ["admin"], abre: '[data-guia="fondos.cierre-detalle"]', nombre: "Revisar compras · un cierre del día por recibir (necesita uno)", preparar: clicGuia("fondos.cifra-cierre") },
   // Las hojas del celular de Mi plata (rediseño): «Gasté en otra cosa» y «Mandar a la tienda» (necesita algo por mandar).
-  { id: "mi-plata.gasto", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Gasté en otra cosa»", preparar: clicRol("button", /Gasté en otra cosa/i) },
-  { id: "mi-plata.mandar", soloPorId: true, ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Mandar a la tienda» (necesita algo por mandar)", preparar: clicRol("button", /Falta mandar/i) },
+  { id: "mi-plata.gasto", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Otro gasto»", preparar: clicGuia("mi-plata.gaste") },
+  { id: "mi-plata.mandar", soloPorId: true, ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Mandar a las tiendas» (necesita algo por mandar)", preparar: clicGuia("mi-plata.mandar") },
   // Mis compras, auditoría 2026-10-27: lo que faltaba de la pantalla de la compradora. Casi todo necesita una ronda (abierta o cerrada) con datos
   // en la base local, así que va solo por id; ninguno guarda (la «Listo» de «Compré ropa» solo aparece tras guardar la compra: no se audita).
   // «Cerrar mi ronda» (necesita una ronda abierta) y «Ver lo que anoté» de «Tu última ronda» (necesita una cerrada y ninguna abierta).
@@ -1908,23 +1915,28 @@ ESCENARIOS.push(
       await esperar(pagina, 1100);
     },
   },
+  // La mesa donde se anota (ADR-0782): vacía, con una compra anotada abierta y corrigiéndola. Ninguno guarda.
+  { id: "mesa.anotar", soloPorId: true, ruta: "/compras/mi-plata/bolsa", cuentas: ["admin"], abre: '[data-guia="bolsa.guardar"]', nombre: "Mis compras · la mesa: anotar una compra (necesita una ronda abierta)", preparar: (pagina) => esperar(pagina, 600) },
+  { id: "mesa.ver", soloPorId: true, ruta: "/compras/mi-plata/bolsa", cuentas: ["admin"], abre: '[data-guia="mesa.corregir"]', nombre: "Mis compras · la mesa: una compra ya anotada (necesita una)", preparar: abrirUnaCompra },
+  { id: "mesa.corregir", soloPorId: true, ruta: "/compras/mi-plata/bolsa", cuentas: ["admin"], abre: '[data-guia="bolsa.guardar"]', nombre: "Mis compras · la mesa: corregir una compra (necesita una por bolsa)", preparar: secuencia(abrirUnaCompra, clicGuia("mesa.corregir")) },
   // Mis compras ▸ Compré ropa: los pasos (proveedor → prendas) y las dos hojas de la prenda. Piden una ronda abierta y proveedores en la base local.
   { id: "compra.proveedor", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: '[data-guia="compra.proveedores"]', nombre: "Compré ropa · paso 1: a quién le compraste (necesita una ronda abierta y proveedores)", preparar: (pagina) => esperar(pagina, 600) },
   { id: "compra.prendas", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: '[data-guia="compra.habituales"], [data-guia="compra.algo-nuevo"]', nombre: "Compré ropa · paso 2: las prendas del proveedor y «Algo nuevo»", preparar: elegirProveedorDeLaCompra },
   { id: "compra.hoja-prenda", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Compré ropa · la hoja de una prenda de siempre (cuántas, costo, venta y tienda)", preparar: secuencia(elegirProveedorDeLaCompra, async (pagina) => { await pagina.locator('[data-guia="compra.habituales"] button').first().click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
   { id: "compra.algo-nuevo", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Compré ropa · la hoja «Algo nuevo» (qué es, marca y cómo se llama)", preparar: secuencia(elegirProveedorDeLaCompra, clicGuia("compra.algo-nuevo")) },
-  // Mis envíos (solo lectura): la tabla con su buscador y filtros, la vista de rondas anteriores y el detalle de un envío con su código.
-  { id: "mis-envios.tabla", ruta: "/compras/mi-plata/envios", cuentas: ["admin"], abre: '[data-guia="mis-envios.alcance"]', nombre: "Mis envíos · «Esta ronda», con su buscador y sus filtros", preparar: (pagina) => esperar(pagina, 600) },
-  { id: "mis-envios.anteriores", ruta: "/compras/mi-plata/envios", cuentas: ["admin"], abre: '[data-guia="mis-envios.anteriores"]', nombre: "Mis envíos · «Rondas anteriores»", preparar: clicGuia("mis-envios.tab-anteriores") },
+  // Las pestañas de Mis compras (ADR-0782), tocándolas: el motor compara la dirección sin su `?ver=`. Y el detalle de un envío con su código.
+  { id: "mis-envios.lista", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: '[data-guia="mi-plata.envios"]', nombre: "Mis compras · la pestaña «Mis envíos», con su buscador y sus filtros", preparar: clicGuia("mi-plata.mis-envios") },
+  { id: "mis-envios.anteriores", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: '[data-guia="mi-plata.antes"]', nombre: "Mis compras · la pestaña «Rondas anteriores»", preparar: clicGuia("mi-plata.historial") },
   {
     id: "mis-envios.hoja",
     soloPorId: true,
-    ruta: "/compras/mi-plata/envios",
+    ruta: "/compras/mi-plata",
     cuentas: ["admin"],
-    abre: "[role=dialog] .envio-codigo",
-    nombre: "Mis envíos · el detalle de un envío con su código (necesita un envío en la ronda abierta)",
+    abre: "[role=dialog] .mch-codigo",
+    nombre: "Mis compras · el detalle de un envío con su código (necesita un envío)",
     async preparar(pagina) {
-      await pagina.locator('[data-guia="mis-envios.esta"] button[aria-haspopup="dialog"]:visible').first().click({ timeout: 8000 });
+      await clicGuia("mi-plata.mis-envios")(pagina);
+      await pagina.locator('[data-guia="mi-plata.envios"] button[aria-haspopup="dialog"]:visible').first().click({ timeout: 8000 });
       await esperar(pagina, 1100);
     },
   },
