@@ -21,7 +21,7 @@ Observado y no tocado:
 
 Auditoría del 2026-12-30: encontrado y no arreglado (lo arreglado está en la bitácora).
 
-Pedía una migración nueva: escrita y probada en local el 2026-12-30 (`20261230221000`, rama `claude/recibir-defensas-en-la-base`). Falta pegarla en producción, con el OK de Felipe.
+Pedía una migración nueva: escrita y probada en local el 2026-12-30 (`20261230221000`, rama `claude/recibir-defensas-en-la-base`). EN PRODUCCIÓN desde ese día, con el OK de Felipe.
 El detalle, en `docs/backlog/2026-12-30-recibir-defensas-en-la-base.md`.
 - [x] La portada ya no cuenta «Sin marca» como «falta el proveedor».
 - [x] `guardar_conteo_envio` rechaza una versión vieja que vuelve a repartir lo que ya entró al stock.

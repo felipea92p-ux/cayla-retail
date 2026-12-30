@@ -5,8 +5,10 @@
 - [x] `pnpm pruebas:recibir-defensas`: 47 de 47. Sin la migración fallan 32, que es lo que la migración arregla.
 - [x] En el navegador, en local: el precio no queda si el stock falla y entra con él al segundo toque; una respuesta perdida no duplica el stock; una pantalla atrasada no vuelve a
   repartir lo que ya entró; «Anular» frena si alguien contó con la hoja abierta y relee; una línea nueva con la respuesta perdida no se crea dos veces; la portada dice «1 dañada aparte».
-- [ ] **Pegar en producción, con el OK de Felipe, ANTES de fusionar.** La pantalla nueva llama a `llevar_al_stock_con_precio`: sin la migración, llevar al stock con precio nuevo falla.
-  La web de hoy no nota la migración (ninguna firma cambia). Después de pegar: `pnpm datos:generar:produccion` y `pnpm datos:comparar`.
+- [x] **EN PRODUCCIÓN desde el 2026-12-30, con el OK de Felipe.** Las cuatro funciones quedaron iguales a las probadas en local (md5 de su definición; en
+  `cancelar_recepcion_envio`, md5 sin comentarios: producción ya la tenía sin cinco líneas de comentario del repo). `llevar_al_stock_con_precio` sin permiso para `anon`.
+  La portada leyó los 37 envíos de Trujillo en 0,18 s, todos con su dato de dañadas. Diccionario al día (2552 huellas iguales a producción).
+- [ ] **Fusionar después de #2218.** Cuando #2218 esté en `main`: «Update branch» una vez, esperar el verde y sacar este PR de borrador.
 - [ ] **Si algún día se repega** `20261229233000`, `20261013171000` o `20261103173000`, repegar `20261230221000` después: son reemplazos sobre la función viva y el repegado los quita.
 
 No cambiado, lo decide Felipe:

@@ -6,5 +6,5 @@ Por qué así: tres partes son reemplazos anclados sobre la función viva (si el
 que nada de lo que ya funciona cambia de firma. «Anular» lee un encabezado en vez de un parámetro nuevo: la web de hoy sigue anulando igual. No se agregó ninguna regla de precio.
 Qué se rompería sin esto: una prenda podía entrar dos veces al stock desde una pantalla atrasada, un precio nuevo quedaba guardado aunque el stock fallara, y «Anular» podía descartar
 lo que otra persona acababa de contar.
-Felipe se lleva: probado en local con 47 casos en la base (`pnpm pruebas:recibir-defensas`) y en el navegador a 1440 y 375 px. La migración NO está en producción: se pega con su OK y
-antes de fusionar, porque la pantalla nueva llama a la función nueva.
+Felipe se lleva: probado en local con 47 casos en la base (`pnpm pruebas:recibir-defensas`) y en el navegador a 1440 y 375 px. La migración está EN PRODUCCIÓN desde el 2026-12-30, con su OK,
+igual a la probada; el PR va después del #2218.
