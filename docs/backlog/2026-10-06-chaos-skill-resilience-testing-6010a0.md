@@ -11,6 +11,7 @@
 - [ ] **Concurrencia de dos cuentas en el navegador:** dos pestañas comparten cookies; hoy se hace por la base o queda «no cubierto». Estudiar un segundo contexto de navegador.
 - [ ] **Investigar `INV-10`:** 3 movimientos de traslado del 2026-10-03 en la base local sin `usuario_id` (ids `8f2c1ecd…`, `7de8726e…`, `76d40b2c…`).
       Mirar qué función de traslado los escribió sin firma; si es el código de hoy, es un hueco del principio de «todo movimiento lo firma una persona».
-- [ ] Probar `--autoprueba` de INV-09, INV-10 e INV-12 por otro camino (hoy dicen «sin autoprueba»; la inmutabilidad de `movimientos` lo impide).
+- [ ] Probar `--autoprueba` de INV-09 e INV-12 por otro camino (hoy dicen «sin autoprueba»; la inmutabilidad de `movimientos` lo impide). INV-10 ya la
+      tiene (2026-12-24, ADR-0776): inserta una copia sin persona, que el libro sí deja.
 - [ ] Sumar a `scripts/chaos/` un escáner que mapee los archivos cambiados a pantallas que **guardan** (como `scripts/focus/escanear.mjs`) para que la skill
       sin argumentos sepa qué atacar.
