@@ -1,0 +1,4 @@
+## 2026-12-24 (Lo que el sistema mueve solo queda escrito como del sistema)
+Qué hice: cuando un apartado vence o un pedido web no se paga, el movimiento que devuelve la prenda queda anotado como automático en una tabla propia (`retail.movimientos_automaticos`, ADR-0776). El vigía ya no los confunde con un movimiento sin autor, y Movimientos y su Excel dicen «Automático» o «Sin responsable» en vez de callar. La migración `20261224193000` está lista y **sin pegar en producción**.
+Por qué así: un cuaderno que solo se escribe tiene que decir por qué una línea no lleva firma. Es como el sello «vencido» en la prenda que vuelve al perchero: la que falta sin sello es la que se busca. Firmar por quien la apartó dejaría el cuaderno completo y falso, y deducirlo de la nota se rompe el día que alguien cambia el texto.
+Felipe se lleva: INV-10 pasa de 13 avisos a 0, y desde ahí un aviso suyo es algo que sí hay que mirar. Falta pegarla con las tiendas cerradas.

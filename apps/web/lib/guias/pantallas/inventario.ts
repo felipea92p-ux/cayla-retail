@@ -647,7 +647,7 @@ export const GUIA_MOVIMIENTOS: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "movimientos.fila-abrir" }],
       titulo: "El detalle",
-      texto: "Quién lo hizo, cuándo, el recorrido de la prenda y qué pasó, prenda por prenda.",
+      texto: "Quién lo hizo, cuándo, el recorrido de la prenda y qué pasó, prenda por prenda. «Automático» es lo que hizo el sistema solo, como soltar un apartado que venció.",
     },
     {
       id: "cajon-mas",
