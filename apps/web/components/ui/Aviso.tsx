@@ -14,7 +14,7 @@ import { Check, CircleAlert, Info, TriangleAlert } from "lucide-react";
    (`nota-cayla`, que lleva su «i») y el error de UN dato, que va bajo su campo (`<Campo tono="error" pie>`).
    El error de toda una hoja (se cortó la red, la base dijo que no) va con `tono="error"` sobre los botones.
 
-   Movimiento (ADR-0136): baja 4 px y aparece (280 ms), la franja se tiñe al entrar (520 ms), el ícono se DIBUJA trazo a trazo; el de
+   Movimiento (ADR-0136): baja 4 px y aparece (`--t-hoja`), la franja se tiñe al entrar (`--t-momento`), el ícono se DIBUJA trazo a trazo; el de
    error destella su borde UNA vez para que se vea aunque se esté mirando otra cosa. Sin bucle. CSS: app/estilos/vacio-aviso-buscador.css.
    ==================================================================== */
 

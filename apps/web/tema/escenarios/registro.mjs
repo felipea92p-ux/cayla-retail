@@ -1874,6 +1874,13 @@ const elegirProveedorDeLaCompra = async (pagina) => {
   await pagina.locator('[data-guia="compra.proveedores"] li button').first().click({ timeout: 8000 });
   await esperar(pagina, 1100);
 };
+/** La primera compra de la lista de la mesa. En el celular la lista es la otra cara: «Anotadas». */
+const abrirUnaCompra = async (pagina) => {
+  const cara = pagina.locator('[data-guia="mesa.anotadas"]');
+  if (await cara.isVisible().catch(() => false)) await cara.click({ timeout: 8000 });
+  await pagina.locator('[data-guia="mesa.una"]').first().click({ timeout: 8000 });
+  await esperar(pagina, 900);
+};
 ESCENARIOS.push(
   { id: "fondos.entregar", ruta: "/compras/fondos", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Fondos por rendir · «Entregar plata»", preparar: clicRol("button", /Entregar plata/i) },
   // Compras simple (ADR-0480, actividad 2): «Me dieron plata» (la compradora) y «Confirmar la plata» (necesita una plata anotada de otra persona).
@@ -1905,6 +1912,10 @@ ESCENARIOS.push(
       await esperar(pagina, 1100);
     },
   },
+  // La mesa donde se anota (ADR-0782): vacía, con una compra anotada abierta y corrigiéndola. Ninguno guarda.
+  { id: "mesa.anotar", soloPorId: true, ruta: "/compras/mi-plata/bolsa", cuentas: ["admin"], abre: '[data-guia="bolsa.guardar"]', nombre: "Mis compras · la mesa: anotar una compra (necesita una ronda abierta)", preparar: (pagina) => esperar(pagina, 600) },
+  { id: "mesa.ver", soloPorId: true, ruta: "/compras/mi-plata/bolsa", cuentas: ["admin"], abre: '[data-guia="mesa.corregir"]', nombre: "Mis compras · la mesa: una compra ya anotada (necesita una)", preparar: abrirUnaCompra },
+  { id: "mesa.corregir", soloPorId: true, ruta: "/compras/mi-plata/bolsa", cuentas: ["admin"], abre: '[data-guia="bolsa.guardar"]', nombre: "Mis compras · la mesa: corregir una compra (necesita una por bolsa)", preparar: secuencia(abrirUnaCompra, clicGuia("mesa.corregir")) },
   // Mis compras ▸ Compré ropa: los pasos (proveedor → prendas) y las dos hojas de la prenda. Piden una ronda abierta y proveedores en la base local.
   { id: "compra.proveedor", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: '[data-guia="compra.proveedores"]', nombre: "Compré ropa · paso 1: a quién le compraste (necesita una ronda abierta y proveedores)", preparar: (pagina) => esperar(pagina, 600) },
   { id: "compra.prendas", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: '[data-guia="compra.habituales"], [data-guia="compra.algo-nuevo"]', nombre: "Compré ropa · paso 2: las prendas del proveedor y «Algo nuevo»", preparar: elegirProveedorDeLaCompra },
@@ -1918,7 +1929,7 @@ ESCENARIOS.push(
     soloPorId: true,
     ruta: "/compras/mi-plata?ver=envios",
     cuentas: ["admin"],
-    abre: "[role=dialog] .envio-codigo",
+    abre: "[role=dialog] .mch-codigo",
     nombre: "Mis compras · el detalle de un envío con su código (necesita un envío)",
     async preparar(pagina) {
       await pagina.locator('[data-guia="mi-plata.envios"] button[aria-haspopup="dialog"]:visible').first().click({ timeout: 8000 });

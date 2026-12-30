@@ -131,7 +131,7 @@ export function FilaVerCobros({ grupos, abierto, alAbrir, controla }: { grupos: 
           <span className="texto-detalle block whitespace-nowrap">{textoCobros(resumen.cobros)}</span>
         </span>
       )}
-      <ChevronDown aria-hidden className={`h-5 w-5 shrink-0 text-tinta transition-transform duration-200 ease-cayla ${abierto ? "rotate-180" : ""}`} />
+      <ChevronDown aria-hidden className={`h-5 w-5 shrink-0 text-tinta transition-transform duration-(--t-cambio) ease-cayla ${abierto ? "rotate-180" : ""}`} />
     </button>
   );
 }
@@ -184,7 +184,7 @@ function Grupo({
           )}
         </span>
         <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-tinta">{money(g.total)}</span>
-        <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-secundario transition-transform duration-200 ease-cayla ${abierto ? "rotate-180" : ""}`} />
+        <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-secundario transition-transform duration-(--t-cambio) ease-cayla ${abierto ? "rotate-180" : ""}`} />
       </button>
       <FilasDeMas abierto={abierto} id={id} alEncontrar={alAbrir}>
         <div className="space-y-3 px-3.5 pb-3.5">

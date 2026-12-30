@@ -135,7 +135,7 @@ export function EscanerBusqueda({
 
   const sinCamara = estado === "sin-permiso" || estado === "sin-camara";
   const botonRedondo =
-    "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-crema/15 text-crema backdrop-blur-md transition-[background-color,transform] duration-200 ease-cayla hover:bg-crema/25 active:scale-95";
+    "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-crema/15 text-crema backdrop-blur-md transition-[background-color,transform] duration-(--t-cambio) ease-cayla hover:bg-crema/25 active:scale-95";
 
   return (
     <Modal variante="camara" titulo={titulo} subtitulo={pista} onClose={onClose}>

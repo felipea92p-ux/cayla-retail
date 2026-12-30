@@ -83,7 +83,7 @@ const Acompanante = dynamic(() => import("@/components/asistente/Acompanante").t
 // de un grupo expandido se despliegan por `grid-template-rows` (`.lateral-hijos`, globals.css)
 // en vez de montarse con `anim-revelar`. El ancho lo comparten aside, cabecera, <main> y las
 // barras fijas por UN token: plegar solo cambia `--spacing-lateral` en `[data-lateral]`.
-// Solo el lateral se anima (su ancho, 300 ms); la cabecera, el <main> y las barras fijas saltan a su lugar en el
+// Solo el lateral se anima (su ancho, `--t-cambio`); la cabecera, el <main> y las barras fijas saltan a su lugar en el
 // primer cuadro (2026-10-10). Animar el margen del <main> obligaba al navegador a recalcular la pantalla entera
 // ~19 veces: en el Punto de venta (todo el ancho, grilla por `@container`) eran ~70 ms con 64 prendas contra ~21 ms
 // sin animarlo, y la grilla cambiaba de 3 a 4 columnas a mitad del movimiento. Ese era el tirón al plegar.
@@ -360,7 +360,7 @@ function GrupoLateral({
     }`;
   const datosFila = (esActivo: boolean, profundidad: 0 | 1 | 2) => ({ "data-prof": profundidad, "data-fila-activa": esActivo ? "" : undefined });
   const claseIcono = (esActivo: boolean, profundidad: 0 | 1 | 2, seCorre: boolean) =>
-    `marco-icono shrink-0 transition-[translate,color] duration-300 ease-cayla ${ICONO_POR_PROFUNDIDAD[profundidad]} ${
+    `marco-icono shrink-0 transition-[translate,color] duration-(--t-cambio) ease-cayla ${ICONO_POR_PROFUNDIDAD[profundidad]} ${
       esActivo ? "text-tinta" : `text-tinta/60 group-hover:text-tinta ${seCorre ? "group-hover:translate-x-0.5" : ""}`
     }`;
   // Plegado, la etiqueta se esconde a la vista pero sigue siendo el nombre del enlace para el lector (marco.css); bajo el ícono
@@ -405,7 +405,7 @@ function GrupoLateral({
           {!abierto && <Insignia n={sumaSub} etiqueta="por atender" />}
           <Icono
             d={IC.chevron}
-            className={`marco-chevron h-3.5 w-3.5 shrink-0 text-tinta/50 transition-transform duration-300 ease-cayla ${abierto ? "rotate-90" : ""}`}
+            className={`marco-chevron h-3.5 w-3.5 shrink-0 text-tinta/50 transition-transform duration-(--t-cambio) ease-cayla ${abierto ? "rotate-90" : ""}`}
           />
         </button>
         <div className="lateral-hijos" data-abierto={abierto} inert={!abierto}>
@@ -479,7 +479,7 @@ function GrupoLateral({
                 {!abierto && <InsigniaFila n={suma} compacto={compacto} />}
                 <Icono
                   d={IC.chevron}
-                  className={`marco-chevron h-3.5 w-3.5 shrink-0 text-tinta/50 transition-transform duration-300 ease-cayla ${abierto ? "rotate-90" : ""}`}
+                  className={`marco-chevron h-3.5 w-3.5 shrink-0 text-tinta/50 transition-transform duration-(--t-cambio) ease-cayla ${abierto ? "rotate-90" : ""}`}
                 />
               </button>
               {/* Las hijas se despliegan por `grid-template-rows: 0fr → 1fr`: se abren sin medir alturas
@@ -883,7 +883,7 @@ export function AppShell({ persona, ubicaciones, trasladosPorAtender, pedidosWeb
   // ---- La gota de la fila activa (ADR-0596) ----
   // Una sola placa para todo el menú, ubicada midiendo la fila que lleva `data-fila-activa` (la marca `GrupoLateral`). Medir es
   // lo único que aguanta filas de alto distinto por nivel, la bandeja que crece y el plegado; para que no salte al cargar se
-  // mide antes de pintar (`useLayoutEffect`) y sin transición. Al navegar, VIAJA a la fila nueva (380 ms, marco.css); cuando
+  // mide antes de pintar (`useLayoutEffect`) y sin transición. Al navegar, VIAJA a la fila nueva (marco.css); cuando
   // un grupo se abre o se cierra, o el menú se pliega, ACOMPAÑA a su fila cuadro a cuadro mientras las cajas cambian de alto,
   // sin transición, para no quedarse atrás. Si la fila activa no se ve (nada calza, o vive en un grupo cerrado del cajón), se apaga.
   const navRef = useRef<HTMLElement | null>(null);
@@ -999,7 +999,7 @@ export function AppShell({ persona, ubicaciones, trasladosPorAtender, pedidosWeb
         data-cajon={movilAbierto ? "abierto" : undefined}
         // Plegado con nombre (marco.css): solo en escritorio; en el cajón del celular el menú va siempre abierto.
         data-compacto={compacto ? "" : undefined}
-        className={`cajon-lateral marco-riel fixed inset-y-0 left-0 z-50 flex w-[18rem] max-w-[85vw] flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:z-40 sm:pl-[env(safe-area-inset-left)] sm:transition-[width] sm:duration-300 sm:ease-cayla sm:w-lateral sm:max-w-none sm:pb-0 ${movilAbierto ? "max-sm:shadow-xl" : ""}`}
+        className={`cajon-lateral marco-riel fixed inset-y-0 left-0 z-50 flex w-[18rem] max-w-[85vw] flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:z-40 sm:pl-[env(safe-area-inset-left)] sm:transition-[width] sm:duration-(--t-cambio) sm:ease-cayla sm:w-lateral sm:max-w-none sm:pb-0 ${movilAbierto ? "max-sm:shadow-xl" : ""}`}
       >
         {/* Plegado el isotipo queda centrado en la columna (84 px). El botón de plegar flota sobre el borde (fuera del <aside>):
             no le quita lugar al logo ni abierto ni plegado. */}
@@ -1007,14 +1007,14 @@ export function AppShell({ persona, ubicaciones, trasladosPorAtender, pedidosWeb
             al abrir el cajón (globals.css) — logo, cada fila del menú, la firma y la persona. */}
         <div className="flex items-start" data-pieza-cajon style={{ "--k": 0 } as React.CSSProperties}>
         {/* El logo oficial, el mismo dibujo que la tienda (ADR-0446): la palabra CAYLA es el trazo del logo, no una letra. */}
-        <Link href="/" onClick={(e) => entrarAlInstante("/", e)} aria-label="CAYLA Retail, ir al inicio" className={`group flex min-w-0 flex-1 flex-col items-start overflow-hidden whitespace-nowrap pb-6 pt-7 transition-[padding] duration-300 ease-cayla ${compacto ? "pl-[18px]" : "pl-7"}`}>
+        <Link href="/" onClick={(e) => entrarAlInstante("/", e)} aria-label="CAYLA Retail, ir al inicio" className={`group flex min-w-0 flex-1 flex-col items-start overflow-hidden whitespace-nowrap pb-6 pt-7 transition-[padding] duration-(--t-cambio) ease-cayla ${compacto ? "pl-[18px]" : "pl-7"}`}>
           {/* Plegado la palabra se desvanece y el lienzo sigue ancho: el colibrí mide 47 px de los 32 de alto (862 × 582), así que
               18 px de margen lo dejan al centro de los 84. */}
-          <LogoCayla sinPalabra={compacto} className="h-8 origin-left transition-transform duration-500 ease-cayla group-hover:scale-105" />
+          <LogoCayla sinPalabra={compacto} className="h-8 origin-left transition-transform duration-(--t-momento) ease-cayla group-hover:scale-105" />
           {/* Dice de qué sistema es (Dynamic es otro) — nunca reemplaza a "CAYLA", solo se agrega debajo, alineado con la palabra. */}
           <span
             aria-hidden
-            className={`label-cayla -mt-0.5 text-xs text-taupe-profundo transition-opacity duration-200 ${compacto ? "hidden" : ""}`}
+            className={`label-cayla -mt-0.5 text-xs text-taupe-profundo transition-opacity duration-(--t-cambio) ${compacto ? "hidden" : ""}`}
             style={{ letterSpacing: "0.2em", marginLeft: `${INICIO_DE_LA_PALABRA * 2}rem` }}
           >
             Retail

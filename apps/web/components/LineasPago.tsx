@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Boton, CampoTexto } from "@/components/ui/campos";
-import { prefiereMovimientoReducido } from "@/components/ComprobanteBotonConfirmar";
+import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { resumenDePago } from "@/lib/comprobante-linea-tiempo";
 import { ETIQUETA_METODO, ETIQUETA_METODO_PAGO, METODO_SALDO_A_FAVOR, soles } from "@/lib/compras-reglas";
 import { destinoDelMedio } from "@/lib/destino-de-pago";
@@ -14,6 +14,7 @@ import { AvisoNoDeducible } from "@/components/AvisoNoDeducible";
 import { UMBRAL_BANCARIZACION, avisoBancarizacion } from "@/lib/no-deducible-reglas";
 import { atributosMontoTexto } from "@/components/ui/CampoMonto";
 import { MONTO_ILEGIBLE, montoIlegible, numeroDeMonto } from "@/lib/monto-plata-reglas";
+import { T_CAMBIO } from "@/lib/tiempos-con-nombre";
 
 /* ====================================================================
    LineasPago · un pago repartido en varios medios (2026-09-14)
@@ -75,7 +76,7 @@ export function lineasPagoParaRpc(
   });
 }
 
-const MS_COLAPSO = 240;
+const MS_COLAPSO = T_CAMBIO; // en pareja con `.cd-linea` (comprobantes-detalle.css)
 
 // Identidad estable de cada línea (no su posición): así, al quitar una, se colapsa ESA línea y el resto no
 // se remonta ni salta. Solo sirve de `key` y para saber cuál animar; no viaja al padre ni a la base.
@@ -125,7 +126,7 @@ export function LineasPago({
   const [quitando, setQuitando] = useState<string | null>(null);
   // Si el padre reemplazó las líneas por su cuenta (p. ej. reinició el pago), las que falten usan una clave por posición.
   const claveDe = (n: number, cs: readonly string[] = claves) => cs[n] ?? `posicion-${n}`;
-  // Siempre lo más reciente: el colapso dura 240 ms y en ese lapso `lineas` pudo cambiar.
+  // Siempre lo más reciente: el colapso dura `MS_COLAPSO` y en ese lapso `lineas` pudo cambiar.
   const ultimas = useRef({ lineas, claves });
   useEffect(() => {
     ultimas.current = { lineas, claves };
@@ -148,7 +149,7 @@ export function LineasPago({
       setClaves(ls.map((_, n) => claveDe(n, cs)).filter((_, n) => n !== i));
       onLineas(ls.filter((_, n) => n !== i));
     };
-    if (prefiereMovimientoReducido()) return sinLinea();
+    if (prefiereQuieto()) return sinLinea();
     setQuitando(claveDe(i));
     window.setTimeout(() => {
       sinLinea();

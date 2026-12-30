@@ -3,6 +3,8 @@
 - **Fecha:** 2026-11-30 · **Estado:** ACEPTADO por Felipe el 2026-11-30 (eligió las dos recomendaciones). Construido en la rama
   `claude/venta-sin-conexion-hora-real`; la migración `20261130161000` está **en producción desde el 2026-11-30** (pegada con el OK de Felipe, antes de fusionar). Número
   reservado con `pnpm reservar adr` (ADR-0381).
+- **REEMPLAZADO EN PARTE por ADR-0780 (2026-12-29):** una venta que llega con su turno ya CERRADO queda en ese turno, con su hora real, aunque sea de otro
+  día. Lo de abajo sigue valiendo cuando la caja está abierta, y para la llegada de mercadería.
 - **Nació de:** el arreglo de `regularizar_prenda`, que escribía la salida con la hora de regularizar en vez de la de la venta (ADR-0179,
   act. 2026-11-30). Buscando dónde más pasaba, apareció la cola sin conexión.
 - **Sigue a:** ADR-0063 y ADR-0210 (la cola sin conexión), ADR-0162 (la firma con la hora de la operación, `x-momento`), ADR-0655 (la venta

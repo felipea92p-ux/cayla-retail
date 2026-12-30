@@ -29,7 +29,7 @@
   font-size: var(--text-detalle);
   font-weight: 700;
   color: color-mix(in oklab, var(--color-tinta) 62%, transparent); /* contraste: texto sobre papel */
-  transition: background-color 240ms var(--ease-cayla), border-color 240ms var(--ease-cayla), color 240ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla);
 }
 .taller-sec[data-hecho="true"] .taller-num {
   background: var(--color-verde);
@@ -39,7 +39,7 @@
 .taller-chev {
   flex: none;
   color: color-mix(in oklab, var(--color-tinta) 50%, transparent); /* contraste: gráfico sobre papel */
-  transition: transform 220ms var(--ease-cayla);
+  transition: transform var(--t-cambio) var(--ease-cayla);
 }
 .taller-sec[data-abierta="true"] .taller-chev {
   transform: rotate(180deg);
@@ -51,7 +51,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 0fr;
-  transition: grid-template-rows 320ms var(--ease-cayla);
+  transition: grid-template-rows var(--t-cambio) var(--ease-cayla);
 }
 .taller-sec[data-abierta="true"] .taller-sec-cuerpo {
   grid-template-rows: 1fr;
@@ -67,7 +67,7 @@
 }
 .taller-sec[data-abierta="false"] .taller-sec-cuerpo > div {
   visibility: hidden;
-  transition: visibility 0s linear 320ms;
+  transition: visibility 0s linear var(--t-cambio);
 }
 
 /* ---- La matriz color × talla ----
@@ -82,14 +82,14 @@
   outline-offset: 1px;
 }
 .matriz-paso[data-tocada="true"] {
-  animation: taller-destello 480ms var(--ease-cayla);
+  animation: taller-destello var(--t-momento) var(--ease-cayla);
 }
 /* El sello: la variante que acaba de guardarse con sus unidades de partida cambia la caja por el candado (ADR-0494). Una sola vez. */
 .matriz-paso[data-sellada="true"] {
   animation: taller-sellado 900ms var(--ease-cayla) both;
 }
 .matriz-paso[data-sellada="true"] .candado-sellado {
-  animation: taller-candado 620ms var(--ease-cayla) both;
+  animation: taller-candado var(--t-momento) var(--ease-cayla) both;
 }
 @keyframes taller-sellado {
   0% {
@@ -127,7 +127,7 @@
 
 /* El stepper de cada talla es la pieza del sistema (<PasoCantidad tamano="celda">, ADR-0358 ronda 17). */
 .taller-fila-nueva {
-  animation: anim-revelar-taller 320ms var(--ease-cayla) both;
+  animation: anim-revelar-taller var(--t-hoja) var(--ease-cayla) both;
 }
 @keyframes anim-revelar-taller {
   from {
@@ -158,8 +158,8 @@
   color: var(--color-tinta);
   text-align: left;
   transition:
-    border-color 160ms var(--ease-cayla),
-    background-color 160ms var(--ease-cayla);
+    border-color var(--t-resp) var(--ease-cayla),
+    background-color var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .taller-agregar-color:hover:not(:disabled) {
@@ -211,7 +211,7 @@
   margin-top: 10px;
   font-size: var(--text-detalle);
   color: var(--color-ambar-profundo);
-  animation: anim-revelar-taller 300ms var(--ease-cayla) both;
+  animation: anim-revelar-taller var(--t-hoja) var(--ease-cayla) both;
 }
 .taller-banner-nueva > span:nth-child(2) {
   flex: 1 1 220px;
@@ -234,7 +234,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  animation: anim-revelar-taller 420ms var(--ease-cayla) 80ms both;
+  animation: anim-revelar-taller var(--t-hoja) var(--ease-cayla) 40ms both;
 }
 /* Con su tope de alto (pegado a la derecha, `PanelDelTaller`), el panel corre por su cuenta: ningún bloque se encoge para caber. Sin
    esto, la tarjeta de la foto (recorta con `overflow: hidden`, así que su alto mínimo es 0) se aplastaba y escondía los colores. */
@@ -253,7 +253,7 @@
   background: var(--hundido-fondo); box-shadow: var(--hundido-sombra);
 }
 .taller-foto-img {
-  animation: taller-fundido 340ms var(--ease-cayla) both;
+  animation: taller-fundido var(--t-hoja) var(--ease-cayla) both;
 }
 @keyframes taller-fundido {
   from {
@@ -266,7 +266,7 @@
   }
 }
 .taller-foto-grande[data-flash="true"] {
-  animation: taller-pulso-foto 460ms var(--ease-cayla);
+  animation: taller-pulso-foto var(--t-hoja) var(--ease-cayla);
 }
 @keyframes taller-pulso-foto {
   0%,
@@ -315,7 +315,7 @@
   font-size: var(--text-detalle);
   font-weight: 600;
   backdrop-filter: blur(2px);
-  transition: background-color 150ms var(--ease-cayla), transform 150ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
 }
 @media (hover: hover) {
   .taller-btn-foto:hover:not(:disabled) {
@@ -339,7 +339,7 @@
   height: 28px;
   border-radius: 999px;
   box-shadow: 0 0 0 1.5px var(--color-sand);
-  transition: box-shadow 180ms var(--ease-cayla), transform 180ms var(--ease-cayla);
+  transition: box-shadow var(--t-cambio) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
 }
 @media (hover: hover) {
   .taller-swatch:hover {
@@ -488,12 +488,12 @@
 .lqe-aro {
   stroke-dasharray: 126;
   stroke-dashoffset: 126;
-  animation: lqe-trazo 420ms var(--ease-cayla) 180ms forwards;
+  animation: lqe-trazo var(--t-hoja) var(--ease-cayla) 90ms forwards;
 }
 .lqe-visto {
   stroke-dasharray: 30;
   stroke-dashoffset: 30;
-  animation: lqe-trazo 300ms var(--ease-cayla) 520ms forwards;
+  animation: lqe-trazo var(--t-hoja) var(--ease-cayla) 260ms forwards;
 }
 @keyframes lqe-trazo {
   to {
@@ -506,7 +506,7 @@
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color-sombra) 35%, transparent);
 }
 .lqe-etiqueta {
-  animation: lqe-sale 380ms var(--ease-cayla) both;
+  animation: lqe-sale var(--t-cambio) var(--ease-cayla) both;
   transform-origin: top center;
 }
 @keyframes lqe-sale {

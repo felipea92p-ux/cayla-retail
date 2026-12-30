@@ -11,7 +11,7 @@
   inset: 0;
   z-index: 94;
   pointer-events: none;
-  transition: opacity 240ms var(--ease-cayla);
+  transition: opacity var(--t-cambio) var(--ease-cayla);
 }
 :root[data-tema="oscuro"] .acompana-capa {
   --acompana-velo: color-mix(in srgb, var(--color-sombra) 48%, transparent);
@@ -26,7 +26,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  animation: acompana-entra 300ms var(--ease-cayla) backwards;
+  animation: acompana-entra var(--t-hoja) var(--ease-cayla) backwards;
 }
 .acompana-velo path {
   fill: var(--acompana-velo);
@@ -92,7 +92,7 @@
   line-height: 1.25;
   box-shadow: 0 14px 34px -16px color-mix(in srgb, var(--color-sombra) 55%, transparent);
   will-change: transform;
-  animation: acompana-etiqueta-entra 360ms var(--ease-cayla) 80ms backwards;
+  animation: acompana-etiqueta-entra var(--t-hoja) var(--ease-cayla) 40ms backwards;
 }
 .acompana-etiqueta[data-lado="arriba"] {
   --acompana-desde: 6px;

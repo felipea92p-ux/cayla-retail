@@ -38,7 +38,7 @@
     font-size: var(--text-detalle);
     color: var(--color-taupe);
     white-space: nowrap;
-    transition: color 150ms, border-color 150ms;
+    transition: color var(--t-resp), border-color var(--t-resp);
   }
   @media (hover: hover) {
     .fin-pestana:hover {
@@ -139,7 +139,7 @@
     box-shadow: var(--hundido-sombra);
     font-size: var(--text-detalle);
     color: var(--color-tinta);
-    transition: border-color 150ms;
+    transition: border-color var(--t-resp);
   }
   /* El foco del kit es el de la caja que se enciende (Felipe 2026-11-16, decisión 6A; ADR-0351 act.): borde de tinta y el halo difuminado.
      Quien pidió más contraste o usa colores forzados recibe el anillo común de 2 px (antes no tenía ninguno). */
@@ -244,7 +244,7 @@
     line-height: 1.3;
     color: var(--color-tinta);
     cursor: pointer;
-    transition: border-color 150ms, background-color 150ms, opacity 150ms;
+    transition: border-color var(--t-resp), background-color var(--t-resp), opacity var(--t-cambio);
   }
   .fin-radios label:has(input:checked) {
     border-color: var(--color-tinta);
@@ -276,7 +276,7 @@
     box-shadow: var(--gota-luz);
     color: var(--color-tinta);
     cursor: pointer;
-    transition: border-color 150ms, background-color 150ms;
+    transition: border-color var(--t-resp), background-color var(--t-resp);
   }
   .fin-opciones label:has(input:checked) {
     border-color: var(--color-tinta);
@@ -384,7 +384,7 @@
     color: var(--color-taupe);
   }
   .fin-tabla tbody tr {
-    transition: background-color 150ms;
+    transition: background-color var(--t-resp);
   }
   .fin-tabla tbody tr:nth-child(even) {
     background: var(--hundido-fondo);
@@ -1223,7 +1223,7 @@
   }
   .fin-grafico-barra path {
     fill: var(--color-tinta);
-    transition: opacity 150ms;
+    transition: opacity var(--t-cambio);
   }
   .fin-grafico-barra.fin-grafico-mala path {
     fill: var(--color-rojo);
@@ -1602,7 +1602,7 @@
     font-size: var(--text-detalle);
     line-height: 1.45;
     color: var(--color-tinta);
-    transition: border-color 150ms, background-color 150ms;
+    transition: border-color var(--t-resp), background-color var(--t-resp);
   }
   .fin-opcion-esc:has(> .fin-opcion-esc-fila input:checked) {
     border-color: var(--color-tinta);
@@ -1682,7 +1682,7 @@
     color: var(--color-tinta);
   }
   button.fin-unidad {
-    transition: border-color 150ms;
+    transition: border-color var(--t-resp);
   }
   @media (hover: hover) {
     button.fin-unidad:hover {
@@ -2407,7 +2407,7 @@
     width: var(--w, 0%);
     border-radius: 999px;
     background: var(--color-verde);
-    animation: fin-pulso-crece 900ms var(--ease-cayla) backwards;
+    animation: fin-pulso-crece var(--t-momento) var(--ease-cayla) backwards;
   }
   .fin-pulso-ritmo[data-tono="ambar"] .fin-pulso-ritmo-relleno {
     background: var(--color-ambar);
@@ -2497,8 +2497,8 @@
     height: 100%;
     width: var(--w, 0%);
     border-radius: 999px;
-    animation: fin-pulso-crece 700ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--i, 0) * 70ms + 120ms);
+    animation: fin-pulso-crece var(--t-momento) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms);
   }
   .fin-pulso-lugar-eje > i[data-signo="mas"] {
     left: 50%;
@@ -2672,7 +2672,7 @@
   .fin-cierre-valor {
     stroke: var(--color-ambar);
     stroke-dasharray: 1;
-    animation: fin-confianza-dibuja 1100ms var(--ease-cayla) backwards;
+    animation: fin-confianza-dibuja var(--t-momento) var(--ease-cayla) backwards;
   }
   .fin-cierre-valor[data-estado="listo"],
   .fin-cierre-valor[data-estado="cerrado"] {
@@ -2816,7 +2816,7 @@
     display: inline-block;
     margin-left: 4px;
     vertical-align: -2px;
-    transition: transform 0.25s var(--ease-cayla);
+    transition: transform var(--t-cambio) var(--ease-cayla);
   }
   .fin-cuenta-abrir[aria-expanded="true"] svg {
     transform: rotate(180deg);

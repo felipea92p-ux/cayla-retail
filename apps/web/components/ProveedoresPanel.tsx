@@ -713,7 +713,7 @@ type PropsFila = {
   abreFicha?: boolean;
 };
 
-const MONOGRAMA = "font-display grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full vd-gota-chica text-base text-tinta transition-colors duration-300 group-hover:bg-tinta group-hover:text-crema";
+const MONOGRAMA = "font-display grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full vd-gota-chica text-base text-tinta transition-colors duration-(--t-resp) group-hover:bg-tinta group-hover:text-crema";
 // El de una marca (ADR-0644): la inicial de su primera marca, en tinta, como en Mis compras.
 const MONOGRAMA_MARCA = "font-display grid h-[34px] w-[34px] shrink-0 place-items-center rounded-md bg-tinta text-base text-crema";
 
@@ -814,7 +814,7 @@ function FilaLider({ p, indice, busqueda, marcas, serie, maxSaldo, cambiando, re
       ref={refFila}
       data-proveedor-id={p.id}
       style={{ ["--i" as string]: 8 + Math.min(indice, 10) }}
-      className={`anim-entra group relative grid ${COLUMNAS_LIDER} items-center gap-x-4 px-5 py-3 transition-[background-color,opacity] duration-200 before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:rounded-full before:bg-rojo before:transition-transform before:duration-300 before:ease-cayla hover:bg-tinta/[0.03] hover:before:scale-y-100 ${
+      className={`anim-entra group relative grid ${COLUMNAS_LIDER} items-center gap-x-4 px-5 py-3 transition-[background-color,opacity] duration-(--t-cambio) before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:rounded-full before:bg-rojo before:transition-transform before:duration-(--t-cambio) before:ease-cayla hover:bg-tinta/[0.03] hover:before:scale-y-100 ${
         enfoque === "foco" ? "bg-tinta/[0.04] before:scale-y-100" : "before:scale-y-0"
       } ${enfoque === "tenue" ? "opacity-40" : p.activo ? "" : "opacity-60"}`}
     >
@@ -878,7 +878,7 @@ function FilaLider({ p, indice, busqueda, marcas, serie, maxSaldo, cambiando, re
             Reactivar
           </Boton>
         )}
-        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 -translate-x-1.5 text-tinta/45 opacity-0 transition-[opacity,transform] duration-300 ease-cayla group-hover:translate-x-0 group-hover:opacity-100" />
+        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 -translate-x-1.5 text-tinta/45 opacity-0 transition-[opacity,transform] duration-(--t-cambio) ease-cayla group-hover:translate-x-0 group-hover:opacity-100" />
       </span>
     </div>
   );

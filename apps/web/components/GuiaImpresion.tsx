@@ -414,7 +414,7 @@ function GuiaImpresion({ onClose }: { onClose: () => void }) {
                   onClick={() => ir(i)}
                   aria-current={i === indice ? "step" : undefined}
                   title={p.titulo}
-                  className={`w-full min-w-[2.5rem] border-t-[3px] pt-1.5 text-left text-xs leading-tight transition-colors duration-200 motion-reduce:transition-none ${
+                  className={`w-full min-w-[2.5rem] border-t-[3px] pt-1.5 text-left text-xs leading-tight transition-colors duration-(--t-resp) motion-reduce:transition-none ${
                     i === indice ? "border-rojo text-tinta" : i < indice ? "border-tinta/60 text-tinta/70" : "border-sand text-tinta/50 hover:text-tinta/80"
                   }`}
                 >
@@ -441,14 +441,14 @@ function GuiaImpresion({ onClose }: { onClose: () => void }) {
                       key={i}
                       onMouseEnter={() => a.marca !== undefined && setActiva(a.marca)}
                       onMouseLeave={() => setActiva(null)}
-                      className={`flex gap-2.5 rounded-lg px-2 py-1.5 text-sm leading-relaxed text-tinta/85 transition-colors duration-200 motion-reduce:transition-none ${
+                      className={`flex gap-2.5 rounded-lg px-2 py-1.5 text-sm leading-relaxed text-tinta/85 transition-colors duration-(--t-resp) motion-reduce:transition-none ${
                         encendida ? "bg-rojo/[0.07]" : ""
                       }`}
                     >
                       {a.marca !== undefined ? (
                         <span
                           aria-hidden
-                          className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums text-crema transition-colors duration-200 motion-reduce:transition-none ${
+                          className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums text-crema transition-colors duration-(--t-resp) motion-reduce:transition-none ${
                             encendida ? "bg-rojo" : "bg-tinta"
                           }`}
                         >

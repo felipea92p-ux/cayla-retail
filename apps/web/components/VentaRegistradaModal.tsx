@@ -172,7 +172,7 @@ export function VentaRegistradaModal({ ok, ubicacionEtiqueta, onClose, alCerrarE
               <details className="group rounded-xl border border-sand text-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-tinta/80">
                   <span>Ver las {r.lineas.length === 1 ? "1 línea" : `${r.lineas.length} líneas`} del comprobante</span>
-                  <span aria-hidden className="transition-transform group-open:rotate-180">⌄</span>
+                  <span aria-hidden className="transition-transform duration-(--t-cambio) group-open:rotate-180">⌄</span>
                 </summary>
                 <ul className="scroll-cayla max-h-40 space-y-1.5 overflow-y-auto border-t border-sand px-4 py-2.5">
                   {r.lineas.map((l, i) => (

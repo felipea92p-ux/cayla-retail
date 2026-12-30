@@ -64,7 +64,7 @@ main:has(.mcm) { padding-bottom: 16px; }
   0%, 40% { background: color-mix(in srgb, var(--color-verde) 22%, transparent); }
 }
 .mcm-dia { min-height: 60px; border-top: 1px solid var(--hilo-fila); border-radius: 0; }
-.mcm-dia > svg { width: 16px; height: 16px; flex: none; margin: 0 2px; color: var(--color-tenue); transition: transform 160ms var(--ease-cayla); }
+.mcm-dia > svg { width: 16px; height: 16px; flex: none; margin: 0 2px; color: var(--color-tenue); transition: transform var(--t-cambio) var(--ease-cayla); }
 .mcm-dia[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .mcm-mas { margin: 4px 8px; }
 .mcm-lista-pie { display: none; }

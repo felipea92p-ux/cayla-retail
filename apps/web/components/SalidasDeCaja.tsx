@@ -120,7 +120,7 @@ export function SalidasDeCaja({ salidas, indice = 0 }: { salidas: SalidaCaja[]; 
               debajo: (
                 <span
                   aria-hidden
-                  className="absolute -bottom-[9px] left-[12%] right-[12%] h-[3px] origin-left rounded-full bg-verde transition-transform duration-700 ease-cayla"
+                  className="absolute -bottom-[9px] left-[12%] right-[12%] h-[3px] origin-left rounded-full bg-verde transition-transform duration-(--t-momento) ease-cayla"
                   style={{ transform: `scaleX(${hayCaja ? cobertura.fracciones[i] : 0})` }}
                 />
               ),

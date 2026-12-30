@@ -160,7 +160,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--tv-texto-tenue);
-  transition: background-color 200ms var(--ease-cayla), color 200ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla);
 }
 .tv-izq > .tv-col {
   margin-left: -8px;
@@ -189,7 +189,7 @@
   height: 14px;
   flex: none;
   color: color-mix(in srgb, var(--color-tinta) 50%, transparent); /* contraste: no aplica — el embudo acompaña al nombre, que ya se lee en tinta */
-  transition: transform 300ms var(--ease-cayla), color 200ms;
+  transition: transform var(--t-cambio) var(--ease-cayla), color var(--t-resp);
 }
 .tv-col[data-ordenada] .tv-col-flecha {
   color: var(--color-tinta);
@@ -200,7 +200,7 @@
 }
 .tv-flecha-puesta {
   flex: none;
-  transition: transform 300ms var(--ease-cayla);
+  transition: transform var(--t-cambio) var(--ease-cayla);
 }
 .tv-col-punto {
   display: none;
@@ -489,7 +489,7 @@
   backdrop-filter: var(--globo-tabla-filtro);
   box-shadow: var(--globo-tabla-sombra);
   transform-origin: top center;
-  animation: tv-brota 260ms var(--ease-cayla) both;
+  animation: tv-brota var(--t-hoja) var(--ease-cayla) both;
   outline: 0;
   scrollbar-width: thin;
 }
@@ -571,7 +571,7 @@
   font-size: var(--text-sm);
   color: var(--color-tinta);
   cursor: pointer;
-  transition: background-color 180ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla);
 }
 .tv-op[data-elegida] {
   font-weight: 600;
@@ -666,10 +666,10 @@
   /* La fila conserva su entrada en cascada (`cayla-entrada`, globals.css) y suma el recorte. */
   .tv-tabla > .tv-fila {
     animation-name: cayla-entrada, tv-recorte-fila;
-    animation-duration: 420ms, 1ms;
+    animation-duration: var(--t-hoja), 1ms;
     animation-timing-function: var(--ease-cayla), linear;
     animation-fill-mode: backwards, both;
-    animation-delay: calc(var(--k-fila, 0) * 28ms), 0s;
+    animation-delay: calc(var(--k-fila, 0) * 18ms), 0s;
     animation-timeline: auto, view(block var(--tv-corte, -100000px) 0px);
     animation-range: normal, exit-crossing;
   }

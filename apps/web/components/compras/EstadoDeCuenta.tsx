@@ -77,7 +77,7 @@ export function EstadoDeCuenta({ lineas, tramo, hoy }: { lineas: LineaDeCuenta[]
                 <h3>
                   <button type="button" aria-expanded={abierto} onClick={() => alternar(d.dia)} className="flex w-full items-center gap-4 px-5 py-4 text-left sm:px-6 vd-pasa">
                     <CabeceraDia d={d} />
-                    <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-tenue transition-transform duration-300 ${abierto ? "rotate-180" : ""}`} />
+                    <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-tenue transition-transform duration-(--t-cambio) ${abierto ? "rotate-180" : ""}`} />
                   </button>
                 </h3>
               ) : (

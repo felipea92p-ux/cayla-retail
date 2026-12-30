@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MOTIVOS, TITULO_AVISO, decidir, frase, preguntar, sondear, textoAviso, vigilar } from "./vigia-salud.mjs";
+import { MOTIVOS, TITULO_AVISO, TITULO_SIN_DIRECCION, decidir, frase, preguntar, sondear, textoAviso, vigilar } from "./vigia-salud.mjs";
 
 const respuesta = (status, cuerpo) => async () => ({ status, json: async () => (cuerpo === undefined ? Promise.reject(new Error("sin json")) : cuerpo) });
 const sinRed = async () => {
@@ -89,11 +89,11 @@ describe("vigilar: de punta a punta, con GitHub de mentira", () => {
     { nombre: "ERP", url: "https://erp.example/api/salud" },
     { nombre: "tienda", url: "https://tienda.example/api/salud" },
   ];
-  const github = (abierto = null) => {
+  const github = (abierto = null, sinDireccion = null) => {
     const hecho = [];
     return {
       hecho,
-      avisoAbierto: async (titulo) => (titulo === TITULO_AVISO ? abierto : null),
+      avisoAbierto: async (titulo) => (titulo === TITULO_AVISO ? abierto : titulo === TITULO_SIN_DIRECCION ? sinDireccion : null),
       crearAviso: async (titulo, cuerpo) => hecho.push(["crear", titulo, cuerpo]),
       comentar: async (n, cuerpo) => hecho.push(["comentar", n, cuerpo]),
       cerrar: async (n) => hecho.push(["cerrar", n]),
@@ -123,6 +123,41 @@ describe("vigilar: de punta a punta, con GitHub de mentira", () => {
     assert.equal(r.codigo, 0);
     assert.deepEqual(gh.hecho.map((h) => h[0]), ["comentar", "cerrar"]);
     assert.equal(gh.hecho[1][1], 7);
+  });
+
+  // Auditoría del 2026-12-29: estuvo 10 semanas en verde diciendo «No hace nada» porque nunca se pusieron las direcciones.
+  it("sin ninguna dirección: no pregunta nada, abre SU aviso y deja la corrida en rojo; con el aviso abierto no repite", async () => {
+    const sinNada = [{ nombre: "ERP", url: undefined }, { nombre: "tienda", url: "" }];
+    const nadie = async () => assert.fail("no hay a quién preguntarle");
+    const gh = github();
+    const r = await vigilar({ direcciones: sinNada, github: gh, sondeo: nadie });
+    assert.equal(r.codigo, 1);
+    assert.deepEqual(gh.hecho.map((h) => h.slice(0, 2)), [["crear", TITULO_SIN_DIRECCION]]);
+    assert.match(gh.hecho[0][2], /URL_SALUD_ERP/);
+    assert.match(gh.hecho[0][2], /URL_SALUD_TIENDA/);
+    const gh2 = github(null, 9);
+    const r2 = await vigilar({ direcciones: sinNada, github: gh2, sondeo: nadie });
+    assert.deepEqual([r2.codigo, gh2.hecho], [0, []]);
+  });
+
+  it("falta UNA dirección: la otra se sigue vigilando y su caída abre el aviso de siempre", async () => {
+    const gh = github(null, 9);
+    const r = await vigilar({ direcciones: [direcciones[0], { nombre: "tienda", url: undefined }], github: gh, sondeo: sondeo(["erp"]) });
+    assert.equal(r.codigo, 1);
+    assert.deepEqual(gh.hecho.map((h) => h.slice(0, 2)), [["crear", TITULO_AVISO]]);
+  });
+
+  it("falta una dirección: un aviso de caída abierto NO se cierra por lo que nadie preguntó", async () => {
+    const gh = github(7, 9);
+    const r = await vigilar({ direcciones: [direcciones[0], { nombre: "tienda", url: undefined }], github: gh, sondeo: sondeo([]) });
+    assert.deepEqual([r.codigo, gh.hecho], [0, []]);
+  });
+
+  it("vuelven las direcciones: comenta y cierra el aviso de configuración", async () => {
+    const gh = github(null, 9);
+    const r = await vigilar({ direcciones, github: gh, sondeo: sondeo([]) });
+    assert.equal(r.codigo, 0);
+    assert.deepEqual(gh.hecho.map((h) => h.slice(0, 2)), [["comentar", 9], ["cerrar", 9]]);
   });
 
   it("con --ensayo pregunta y decide, pero no escribe ningún aviso", async () => {

@@ -630,7 +630,7 @@ export function EscanerCamara({
                       ] as const
                     ).map((pos) => (
                       // El tono de la última lectura, un momento: color y no movimiento, así se ve también con las animaciones apagadas.
-                      <span key={pos} aria-hidden className={`absolute h-11 w-11 transition-colors duration-200 ${marca?.tono === "verde" ? "border-verde" : marca?.tono === "ambar" ? "border-ambar" : "border-crema"} ${pos}`} />
+                      <span key={pos} aria-hidden className={`absolute h-11 w-11 transition-colors duration-(--t-resp) ${marca?.tono === "verde" ? "border-verde" : marca?.tono === "ambar" ? "border-ambar" : "border-crema"} ${pos}`} />
                     ))}
                   </div>
                   {estado === "abriendo" && <p className="absolute inset-0 grid place-items-center text-sm text-crema/80">Abriendo la cámara…</p>}
@@ -704,7 +704,7 @@ export function EscanerCamara({
                           key={l.clave}
                           data-clave={l.clave}
                           aria-current={nueva ? "true" : undefined}
-                          className={`-mx-2 flex h-[3.25rem] items-center gap-3 rounded-xl px-2 transition-colors duration-200 ${nueva ? "bg-verde/10" : ""}`}
+                          className={`-mx-2 flex h-[3.25rem] items-center gap-3 rounded-xl px-2 transition-colors duration-(--t-resp) ${nueva ? "bg-verde/10" : ""}`}
                         >
                           <span className="relative shrink-0">
                             <Miniatura prenda={{ referencia: l.referencia, detalle: l.detalle, precio: 0, fotoUrl: l.fotoUrl }} lado={40} />

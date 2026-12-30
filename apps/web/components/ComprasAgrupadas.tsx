@@ -129,7 +129,7 @@ export function ComprasAgrupadas({
                   style={{ "--i": Math.min(d * 2 + c + 2, 12) } as CSSProperties}
                   // `@container`: la fila de cada prenda (FilaPrendaVenta) se pone en fila según el ancho de ESTA tarjeta, no el de la
                   // ventana. A 768 px con el menú abierto la tarjeta mide ~390 px y el nombre quedaba en ~80 px junto al botón.
-                  className="@container anim-sube rounded-tarjeta bg-papel ring-1 ring-tinta/[0.07] transition-[transform,box-shadow] duration-[400ms] ease-[var(--ease-cayla)] hover:-translate-y-0.5 hover:shadow-[0_24px_44px_-30px_color-mix(in_srgb,var(--color-sombra)_55%,transparent)]"
+                  className="@container anim-sube rounded-tarjeta bg-papel ring-1 ring-tinta/[0.07] transition-[transform,box-shadow] duration-(--t-hoja) ease-[var(--ease-cayla)] hover:-translate-y-0.5 hover:shadow-[0_24px_44px_-30px_color-mix(in_srgb,var(--color-sombra)_55%,transparent)]"
                 >
                   <header className="px-6 pb-1 pt-4">
                     <MetaCompra compra={compra.lineas[0]!} derecha={accionCompra?.(compra.lineas[0]!)} />
@@ -165,13 +165,13 @@ export function FilaPrendaVenta({
 }) {
   return (
     <li
-      className={`group flex flex-col gap-3 rounded-2xl px-4 py-3.5 transition-colors duration-200 @lg:flex-row @lg:items-center @lg:gap-4 [&+&]:border-t [&+&]:border-dashed [&+&]:border-tinta/10 ${
+      className={`group flex flex-col gap-3 rounded-2xl px-4 py-3.5 transition-colors duration-(--t-resp) @lg:flex-row @lg:items-center @lg:gap-4 [&+&]:border-t [&+&]:border-dashed [&+&]:border-tinta/10 ${
         linea.coincideConBusqueda ? "bg-crema/80" : ""
       }`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-4">
         {/* La foto se ladea un poco al pasar el mouse por la fila: se siente tocable. */}
-        <span className="shrink-0 transition-transform duration-500 ease-[var(--ease-cayla)] group-hover:-rotate-6 group-hover:scale-105">
+        <span className="shrink-0 transition-transform duration-(--t-momento) ease-[var(--ease-cayla)] group-hover:-rotate-6 group-hover:scale-105">
           <MiniaturaPrenda fotoUrl={linea.fotoUrl} colorHex={linea.colorHex} tamano="lg" />
         </span>
         <div className="min-w-0 flex-1">

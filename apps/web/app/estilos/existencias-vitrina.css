@@ -6,7 +6,7 @@
    prohíbe para tarjetas, tablas y celdas; Felipe 2026-10-31 abrió esta excepción para la rejilla de Existencias, que se veía «muy
    plana, un recuadro y ya»). Las demás `card-cayla` siguen sin sombra.
 
-   Movimiento (ADR-0136): solo al pasar el mouse —sube 3 px y la sombra se alarga, 320 ms con `--ease-cayla`, sin rebote ni bucle—;
+   Movimiento (ADR-0136): solo al pasar el mouse —sube 3 px y la sombra se alarga, `--t-cambio` con `--ease-cayla`, sin rebote ni bucle—;
    con movimiento reducido no se mueve. Solo tokens: la sombra es `--color-sombra` y el filo de luz es `--color-vidrio` (blanco en
    claro, hueso en oscuro), los dos se invierten solos con el tema.
    ================================================================== */
@@ -32,8 +32,8 @@
   border: 1px solid color-mix(in srgb, var(--color-sand) 70%, transparent);
   box-shadow: var(--vitrina-filo), var(--vitrina-reposo);
   transition:
-    transform 320ms var(--ease-cayla),
-    box-shadow 320ms var(--ease-cayla);
+    transform var(--t-cambio) var(--ease-cayla),
+    box-shadow var(--t-cambio) var(--ease-cayla);
 }
 /* En oscuro la sombra es negra y necesita más cuerpo para leerse sobre el negro cálido; el filo, apenas un hilo. */
 [data-tema="oscuro"] .tarjeta-vitrina {
@@ -93,7 +93,7 @@
 .vitrina-foto-img {
   position: absolute;
   inset: 0;
-  transition: transform 500ms var(--ease-cayla);
+  transition: transform var(--t-momento) var(--ease-cayla);
 }
 
 /* La chapa de colores: vidrio sobre la foto, en UNA línea. Hasta 5 colores se ven todos; con más, 3 y «+N», que abre el modal de la
@@ -125,7 +125,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-tinta);
   background: color-mix(in srgb, var(--color-tinta) 9%, transparent);
-  transition: background-color 200ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla);
 }
 /* Se dibuja de 22 × 16 px, pero se toca en 24 × 24 (WCAG 2.5.8): un área invisible centrada, que cabe en el relleno de 5 px de la chapa.
    Va después del último punto, así que donde roza el área de 6 px de ese punto gana el «+N». Con el dedo se DIBUJA de 44 (tacto.css). */

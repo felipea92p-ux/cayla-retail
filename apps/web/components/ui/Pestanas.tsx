@@ -13,7 +13,7 @@ import { IndicadorDeslizante } from "@/components/ui/IndicadorDeslizante";
    lo mismo de otra forma u orden, es el segmento de modo (`SegmentoEnlaces`, `SegmentoDeslizante forma="modo"`).
 
    Cómo se ve: desde el 2026-10-31, «A · La gota de Mi perfil» (ADR-0596): la fila es un pozo hundido y la elegida, una gota de vidrio
-   claro que FLUYE de una a otra (`IndicadorDeslizante` «gota»: se estira 220 ms y se recoge 300 ms; CSS en vidrio/pantalla.css). Antes,
+   claro que FLUYE de una a otra (`IndicadorDeslizante` «gota»: se estira y se recoge, cada tramo en `--t-cambio`; CSS en vidrio/pantalla.css). Antes,
    la píldora de tinta que se deslizaba (ADR-0358). La palabra en MAYÚSCULAS (versalitas de 12 px). El conteo va en su píldora chica; el
    que pide algo, en ámbar y con su texto para lector; el que avisa un rechazo, en rojo (`tono`). Foco hacia adentro. CSS:
    app/estilos/pestanas-y-segmentos.css. No hay pestaña «deshabilitada»: si la cuenta no ve esa vista, la pestaña no está.

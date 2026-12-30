@@ -34,8 +34,7 @@ import { useEnVista } from "@/lib/useEnVista";
 import { useCajaEnVivo } from "@/lib/useCajaEnVivo";
 import { useIdsNuevos } from "@/lib/useNovedades";
 import type { CajaAbierta, MovimientoCaja, ResumenCaja, SeriesVentasCaja, CierreCaja } from "@/lib/caja";
-import { claveLocal, leer } from "@/lib/almacen-local";
-import type { VentaEncolada } from "@/lib/ventas-offline";
+import { useColaVentas } from "@/lib/useColaVentas";
 import { duracionAbierta, formatoDuracion, metodosDe, ritmoDelDia, textoMetodosDeVenta, turnoLargo, type MetodoRitmo } from "@/lib/caja-panel-reglas";
 import { filaDeMovimiento } from "@/lib/caja-movimiento-reglas";
 import { claseDeManual, elegirMetodo, elegirVista, esFiltroMovimientos, FILTRO_MOV_INICIAL, metodosDelTurno, horaEnElTurno, opcionesDeVista, pasaFiltroMov, piezasDelCajon, tituloPosventa, type FiltroMov, type ModoCierres, type VentaDelTurno } from "@/lib/caja-tablero-reglas";
@@ -183,15 +182,9 @@ export function CajaAbiertaPanel({
       if (e.ventaId) setVentaAbiertaId(e.ventaId);
     } else setMovimientoAbiertoId(e.id);
   }, [setVentaAbiertaId, setMovimientoAbiertoId]);
-  // Cola de ventas offline de ESTA sede (ADR-0092): ver nota original en este
-  // archivo — no existe `localStorage` en el servidor, se lee tras montar.
-  const [cola, setCola] = useState<VentaEncolada[]>([]);
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      setCola(leer<VentaEncolada[]>(claveLocal(caja.ubicacionId, "cola"), []));
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [caja.ubicacionId]);
+  // Cola de ventas sin conexión de ESTA sede (ADR-0092), siempre al día (ADR-0780): antes se leía una sola vez al abrir Caja, y una venta
+  // que ya había subido seguía bloqueando el cierre hasta recargar.
+  const { cola } = useColaVentas(caja.ubicacionId);
 
   // En vivo: sondea la caja cada pocos segundos y, si entró algo, Next vuelve a leer la pantalla y llegan props
   // nuevas. Lo que sigue solo detecta QUÉ es nuevo para que cada pieza lo muestre; nada de esto pide datos.
@@ -819,9 +812,9 @@ function RitmoDelDia({ ventas, abiertaEn, idsNuevos }: { ventas: VentaDelTurno[]
                 return (
                   <span
                     key={p.id}
-                    // `transition-[left,bottom]`: el eje crece con el reloj y los puntos se deslizan a su nuevo sitio
+                    // `transition-[left,bottom] duration-(--t-cambio)`: el eje crece con el reloj y los puntos se deslizan a su nuevo sitio
                     // en vez de saltar. Una venta nueva entra sin la cola de espera de las demás (`--i` 0) y con una onda.
-                    className={`group absolute rounded-full transition-[left,bottom] duration-700 hover:z-20 ${enVista ? "anim-ritmo-punto" : "opacity-0"}`}
+                    className={`group absolute rounded-full transition-[left,bottom] duration-(--t-momento) hover:z-20 ${enVista ? "anim-ritmo-punto" : "opacity-0"}`}
                     style={
                       {
                         left: `calc(${p.pos * 100}% - ${d / 2}px)`,
@@ -840,7 +833,7 @@ function RitmoDelDia({ ventas, abiertaEn, idsNuevos }: { ventas: VentaDelTurno[]
                         style={{ background: fondoDePunto(p.metodos) }}
                       />
                     )}
-                    <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-sm bg-tinta px-1.5 py-0.5 text-xs text-crema opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-sm bg-tinta px-1.5 py-0.5 text-xs text-crema opacity-0 transition-opacity duration-(--t-cambio) group-hover:opacity-100">
                       {money(p.total)} · {p.hora}
                     </span>
                   </span>

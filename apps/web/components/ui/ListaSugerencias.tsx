@@ -19,7 +19,7 @@ import { CornerDownLeft } from "lucide-react";
    de combobox para que el lector de pantalla siga la activa.
 
    Movimiento (ADR-0136): las filas entran en cascada (30 ms, hasta la 8.ª), el hilo crece desde el centro al llegar a una fila
-   (200 ms) y la tecla asoma (200 ms). Sin rebote ni bucle; quieta con «reducir movimiento». Estilos: `app/estilos/campos-y-casillas.css`.
+   (`--t-cambio`) y la tecla asoma (`--t-cambio`). Sin rebote ni bucle; quieta con «reducir movimiento». Estilos: `app/estilos/campos-y-casillas.css`.
    ==================================================================== */
 
 export type Sugerencia = {

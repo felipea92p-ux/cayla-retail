@@ -3,7 +3,7 @@
    La frase bajo el título ya no se ve siempre: vive en un globo que abre el «?» junto al título (`AyudaCabecera`, que pone
    `EncabezadoPagina`). El material es el vidrio del ERP (las pestañas y las tarjetas de cifra): deja pasar el
    color de detrás, difuminado, con el filo claro arriba. La letra sube de 15 px gris a 16 px en tinta: quien lo abre, lo lee bien.
-   Movimiento (ADR-0136): el globo crece desde el pico, se enfoca y se aclara una vez (340 ms), el hilo del nombre se dibuja y la
+   Movimiento (ADR-0136): el globo crece desde el pico, se enfoca y se aclara una vez (`--t-hoja`), el hilo del nombre se dibuja y la
    frase sube un paso después; sin rebote ni bucle, y nada con prefers-reduced-motion.
    ================================================================== */
 @layer components {
@@ -38,10 +38,10 @@
     font: 600 13.5px/1 var(--font-eb-garamond), Georgia, serif; /* letra-fija: el «?» es un signo dentro de su círculo de 20 px, no texto que se lee */
     letter-spacing: 0;
     transition:
-      color 240ms var(--ease-cayla),
-      background-color 240ms var(--ease-cayla),
-      box-shadow 240ms var(--ease-cayla),
-      transform 160ms var(--ease-cayla);
+      color var(--t-resp) var(--ease-cayla),
+      background-color var(--t-resp) var(--ease-cayla),
+      box-shadow var(--t-cambio) var(--ease-cayla),
+      transform var(--t-cambio) var(--ease-cayla);
   }
   .ayuda-cab-q::before {
     content: "";
@@ -115,7 +115,7 @@
     letter-spacing: 0;
     text-transform: none;
     transform-origin: var(--pico-x) -8px;
-    animation: ayuda-cab-entra 340ms var(--ease-cayla) both;
+    animation: ayuda-cab-entra var(--t-hoja) var(--ease-cayla) both;
   }
   .ayuda-cab-globo[data-lado="arriba"] { transform-origin: var(--pico-x) calc(100% + 8px); }
   /* Con scroll propio el pico se cortaría: lo dibuja el contenedor de afuera. */
@@ -135,7 +135,7 @@
     box-shadow:
       inset 1px 1px 0 var(--brillo-superior),
       -1px -1px 0 color-mix(in srgb, var(--color-tinta) 10%, transparent);
-    animation: ayuda-cab-aparece 340ms var(--ease-cayla) both;
+    animation: ayuda-cab-aparece var(--t-hoja) var(--ease-cayla) both;
   }
   .ayuda-cab-pico[data-lado="arriba"] { transform: rotate(225deg); }
   .ayuda-cab-nombre {
@@ -156,16 +156,16 @@
     height: 1px;
     background: var(--color-taupe);
     transform-origin: left;
-    animation: ayuda-cab-hilo 500ms 120ms var(--ease-cayla) both;
+    animation: ayuda-cab-hilo var(--t-momento) 60ms var(--ease-cayla) both;
   }
-  .ayuda-cab-texto { animation: ayuda-cab-sube 340ms 80ms var(--ease-cayla) both; }
+  .ayuda-cab-texto { animation: ayuda-cab-sube var(--t-hoja) 40ms var(--ease-cayla) both; }
   /* Lo que antes vivía en el «!» (cómo se lee una cifra, qué cuenta): un paso más abajo, separado por una línea fina. */
   .ayuda-cab-mas {
     margin-top: 12px;
     padding-top: 12px;
     border-top: 1px solid color-mix(in srgb, var(--color-tinta) 10%, transparent);
     font-size: var(--text-sm);
-    animation: ayuda-cab-sube 340ms 140ms var(--ease-cayla) both;
+    animation: ayuda-cab-sube var(--t-hoja) 70ms var(--ease-cayla) both;
   }
   .ayuda-cab-mas > * + * { margin-top: 8px; }
 

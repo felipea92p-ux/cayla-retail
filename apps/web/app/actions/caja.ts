@@ -24,7 +24,8 @@ export async function leerCierresDelMes(ubicacionId: string, anio: number, mes: 
 }
 
 export type EventoCaja =
-  | { tipo: "venta"; id: string; hora: string; total: number; unidades: number; metodos: string[]; anulada: boolean; colaboradorNombre: string | null }
+  /** `subidaEn`: cuándo entró a la base una venta hecha sin conexión (`null` en línea). Con `efectivo`, dice si explica el sobrante (ADR-0780). */
+  | { tipo: "venta"; id: string; hora: string; total: number; efectivo: number; subidaEn: string | null; unidades: number; metodos: string[]; anulada: boolean; colaboradorNombre: string | null }
   | { tipo: "movimiento"; id: string; hora: string; direccion: "ingreso" | "egreso"; monto: number; motivo: string; nota: string | null; esAjuste: boolean; colaboradorNombre: string | null }
   | { tipo: "devolucion"; id: string; hora: string; monto: number; metodo: string | null }
   | { tipo: "cambio"; id: string; hora: string; diferencia: number; metodo: string | null };
@@ -56,7 +57,7 @@ export async function getDetalleCierre(cajaId: string): Promise<DetalleCierre> {
   const supabase = await createClient();
 
   const [ventasRes, movimientos, devolucionesRes, cambiosRes, reparto] = await Promise.all([
-    supabase.from("ventas").select("id, created_at, estado, usuario_id, asesora_id").eq("caja_id", cajaId),
+    supabase.from("ventas").select("id, created_at, subida_en, estado, usuario_id, asesora_id").eq("caja_id", cajaId),
     getMovimientosCaja(cajaId),
     supabase.from("devoluciones").select("id, aprobado_en, reembolso_monto, reembolso_metodo").eq("caja_id", cajaId),
     supabase.from("cambios").select("id, created_at, diferencia, metodo_pago_diferencia").eq("caja_id", cajaId),
@@ -98,6 +99,8 @@ export async function getDetalleCierre(cajaId: string): Promise<DetalleCierre> {
       id: v.id,
       hora: v.created_at,
       total: pagos.reduce((a, p) => a + Number(p.monto), 0),
+      efectivo: pagos.filter((p) => p.metodo === "efectivo").reduce((a, p) => a + Number(p.monto), 0),
+      subidaEn: v.subida_en,
       unidades: items.reduce((a, i) => a + i.cantidad, 0),
       metodos: [...new Set(pagos.map((p) => p.metodo))],
       anulada: v.estado === "anulada",

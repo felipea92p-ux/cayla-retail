@@ -286,7 +286,7 @@ export default async function ProveedorPage({ params }: { params: Promise<{ id: 
                 return abreComprobantes ? (
                   <Link key={c.id} href={`/compras/factura/${c.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-1 px-5 py-3 transition-colors hover:bg-tinta/[0.03] @min-[28rem]:grid-cols-[6.5rem_minmax(0,1fr)_auto_1rem] @min-[28rem]:gap-x-4">
                     {celdas}
-                    <ChevronRight aria-hidden className="h-4 w-4 text-tinta/40 transition-[transform,color] duration-300 ease-cayla group-hover:translate-x-1 group-hover:text-rojo" />
+                    <ChevronRight aria-hidden className="h-4 w-4 text-tinta/40 transition-[transform,color] duration-(--t-cambio) ease-cayla group-hover:translate-x-1 group-hover:text-rojo" />
                   </Link>
                 ) : (
                   <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-1 px-5 py-3 @min-[28rem]:grid-cols-[6.5rem_minmax(0,1fr)_auto_1rem] @min-[28rem]:gap-x-4">

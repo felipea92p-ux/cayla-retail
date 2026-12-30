@@ -613,6 +613,10 @@ export const PRUEBAS = [
   // Una venta y una llegada hechas sin conexión quedan con la hora en que se hicieron (ADR-0725, Felipe 2026-11-30): la venta, solo el
   // mismo día y no antes de abrirse su caja; la llegada, hasta 7 días y sin entrar a un mes cerrado. En línea, ahora. ROLLBACK.
   "pruebas:hora-sin-conexion",
+  // Una venta hecha sin conexión que llega con su turno ya cerrado queda en SU turno, sin cambiar el cierre (ADR-0780, Felipe 2026-12-29): a qué
+  // caja entra y con qué hora, los bordes (reloj adelantado, después de cerrar, mes cerrado, otra tienda), que repetirla no la duplique y que el
+  // diario no cuente dos veces el mismo efectivo; con su control. ROLLBACK.
+  "pruebas:venta-tardia",
   // «Poner un %» (ADR-0669, Felipe 2026-11-16): cajones de % por tienda, una prenda en un solo lugar, quitar, los candados (tope 70 %,
   // tienda, «todas» solo un líder, el módulo) y lo que lee la hoja; con su control. ROLLBACK.
   "pruebas:rebaja-rapida",
@@ -2765,6 +2769,11 @@ export const PRUEBAS = [
   // permiso, y `/api/empresas/bajas` falló cada madrugada por eso (20261224170000). Lee del código qué llama el GET de cada ruta y lo compara
   // con su lista: un cron nuevo sin declarar sale rojo. Trae su control (quita el permiso y exige que nombre la ruta y la función). ROLLBACK.
   "pruebas:permisos-de-los-cron",
+
+  // Las tres consultas que se pegan a mano al recuperar la base (ADR-0783, docs/datos/16-RECUPERACION.md): comprobar qué volvió, cambiar la
+  // dirección de las fotos y adelantar las series. Se usan una vez cada mucho y en el peor momento: si una migración les cambia una tabla, sale
+  // rojo aquí y no ese día. Corre los archivos de verdad. ROLLBACK.
+  "pruebas:recuperacion-consultas",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

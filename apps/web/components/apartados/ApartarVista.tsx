@@ -665,7 +665,7 @@ export function ApartarVista({
           onMouseEnter={() => puede && setActivo(i)}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => agregar(v.varianteId)}
-          className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors duration-200 @[19rem]:px-4 ${puede && i === activo ? "vd-marca" : ""} ${puede ? "" : "cursor-not-allowed opacity-55"}`}
+          className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors duration-(--t-resp) @[19rem]:px-4 ${puede && i === activo ? "vd-marca" : ""} ${puede ? "" : "cursor-not-allowed opacity-55"}`}
         >
           <FotoPrenda fotoUrl={v.fotoUrl} referencia={v.referencia} colorHex={v.colorHex} categoria={v.categoria} categoriaPrefijo={v.categoriaPrefijo} categoriaFamilia={v.categoriaFamilia} ancho={44} className="w-11" />
           <span className="min-w-0 flex-1">

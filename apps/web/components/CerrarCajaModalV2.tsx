@@ -173,9 +173,17 @@ export function CerrarCajaModalV2({
   // 2026-10-10). Ni así promete que el servidor responda — por eso el bloqueo es temporal (le da tiempo al latido de
   // 30 s de `PuntoDeVenta.tsx` para subir la venta sola) y nunca definitivo.
   const enLinea = useEnLinea();
-  // Bloquea SOLO con red Y plata encolada: con conexión, más vale esperar los ~30 s del reintento automático que
-  // forzar un cierre con un sobrante fantasma. Sin red se deja cerrar, con el aviso bien visible.
-  const bloqueaCierre = efectivoEncolado > 0 && enLinea;
+  // Con red Y plata encolada se espera, un minuto a lo más: casi siempre sube sola en segundos y el cierre sale limpio. Si no sube (el
+  // servidor caído, la sesión por renovarse), se deja cerrar: al llegar, la venta queda en ESTE turno y explica lo que sobró (ADR-0780).
+  // Antes el bloqueo no tenía fin. Sin red se deja cerrar desde el principio, con el aviso bien visible.
+  const porSubirConRed = efectivoEncolado > 0 && enLinea;
+  const [yaEspero, setYaEspero] = useState(false);
+  useEffect(() => {
+    if (!porSubirConRed) return;
+    const id = window.setTimeout(() => setYaEspero(true), 60_000);
+    return () => window.clearTimeout(id);
+  }, [porSubirConRed]);
+  const bloqueaCierre = porSubirConRed && !yaEspero;
 
   const contado = leerMonto(contadoTexto);
   const trasladado = leerMonto(trasladoTexto) ?? 0;
@@ -203,7 +211,7 @@ export function CerrarCajaModalV2({
     setPideConfirmar(false);
     // Refuerza el `disabled` del botón: un Enter con foco en un campo puede disparar el submit del <form>.
     if (bloqueaCierre) {
-      avisar.error("Hay ventas offline subiendo al sistema todavía — espera unos segundos y vuelve a intentar.");
+      avisar.error("Todavía están subiendo ventas guardadas en este equipo. Espera unos segundos y vuelve a intentar.");
       return;
     }
     if (contado === null || invalido || !responsable.listo) return;
@@ -295,15 +303,11 @@ export function CerrarCajaModalV2({
   const avisoOffline = efectivoEncolado > 0 && (
     <Aviso tono="atencion">
       <p>
-        Hay {money(efectivoEncolado)} en ventas offline que todavía no subieron al sistema — no están incluidas en lo
-        que espera el sistema.
+        Hay {money(efectivoEncolado)} en ventas guardadas en este equipo que todavía no suben: no están en lo que espera el sistema.
       </p>
-      {bloqueaCierre && (
-        <p className="mt-1.5 text-tinta/70">
-          Tu sede tiene conexión: espera unos segundos a que esas ventas suban solas (reintentan cada 30&nbsp;s) antes
-          de cerrar caja.
-        </p>
-      )}
+      <p className="mt-1.5 text-tinta/70">
+        {bloqueaCierre ? "Espera unos segundos: están subiendo solas." : "Puedes cerrar. Al subir quedan en este turno y explican lo que sobre."}
+      </p>
     </Aviso>
   );
 
@@ -378,7 +382,7 @@ export function CerrarCajaModalV2({
               ))}
               {resultado.efectivoEncoladoAlCerrar > 0 && (
                 <div className="flex justify-between gap-3 text-ambar-profundo">
-                  <dt>Ventas offline sin subir</dt>
+                  <dt>Ventas por subir</dt>
                   <dd className="whitespace-nowrap tabular-nums">{money(resultado.efectivoEncoladoAlCerrar)}</dd>
                 </div>
               )}
@@ -387,8 +391,8 @@ export function CerrarCajaModalV2({
                 dato al lado para que nadie salte a «falta plata» sin saber que había ventas offline en camino. */}
             {resultado.efectivoEncoladoAlCerrar > 0 && (
               <p className="mx-auto max-w-[18rem] text-xs text-ambar-profundo">
-                De esta diferencia, {money(resultado.efectivoEncoladoAlCerrar)} son ventas que ya cobraste sin conexión —
-                el sistema todavía no las sumó. No es un error tuyo: suben solas apenas vuelva el internet.
+                De esta diferencia, {money(resultado.efectivoEncoladoAlCerrar)} son ventas que ya cobraste y todavía no suben. No es un error
+                tuyo: al subir quedan en este turno y lo explican.
               </p>
             )}
             {resultado.posSinGuardar && (
@@ -727,7 +731,7 @@ export function CerrarCajaModalV2({
               className="flex-1"
             >
               {bloqueaCierre
-                ? "Esperando ventas offline…"
+                ? "Subiendo ventas guardadas…"
                 : trasladado > 0
                   ? `Cerrar caja · trasladar ${money(trasladado)}`
                   : "Cerrar caja sin trasladar"}

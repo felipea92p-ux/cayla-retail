@@ -442,7 +442,7 @@ export function DesplegablePildora({
         {!varias && (
           <span
             aria-hidden
-            className={`absolute -left-1 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-rojo transition-transform duration-200 ease-cayla ${o.valor === valor ? "scale-y-100" : "scale-y-0"}`}
+            className={`absolute -left-1 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-rojo transition-transform duration-(--t-cambio) ease-cayla ${o.valor === valor ? "scale-y-100" : "scale-y-0"}`}
           />
         )}
         {varias && (

@@ -5,7 +5,7 @@
 //     pone quien la usa: `bg-verde`, `bg-tinta/25`…, nunca un hex) y se separan con un hilo de la misma arena.
 //   · Tres altos en múltiplos de 4: 12 (un panel), 8 (dentro de una tarjeta de cifra) y 4 (un hilo junto a un número).
 //   · Movimiento: entra creciendo de izquierda a derecha, un tramo tras otro (`anim-crece-x`) y, si una cifra cambia, los tramos se
-//     reacomodan (700 ms): los dos vienen de «Deuda por vencimiento» de Compras (ADR-0128). Si RESPONDE, el tramo apuntado se estira
+//     reacomodan (`--t-momento`): los dos vienen de «Deuda por vencimiento» de Compras (ADR-0128). Si RESPONDE, el tramo apuntado se estira
 //     (1,35× para todas; las de 8 px de Compras lo hacían a 1,7×) y los demás bajan al 35 % (ya lo hacían «Concentración» de Proveedores y
 //     Notas de crédito; a «Deuda por vencimiento» se le suma). Sin rebote ni bucle; con «reducir movimiento» queda quieta (CSS: barra-apilada.css).
 //     Una barra que cambia mientras la persona escribe o marca (`viva`) deja todos sus tramos montados y solo los reacomoda; dentro de una

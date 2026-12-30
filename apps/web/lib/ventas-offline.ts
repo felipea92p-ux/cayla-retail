@@ -21,9 +21,9 @@
  * 2. El stock ahora es piso+almacén por sububicación (`lib/stock-por-sede.ts`,
  *    `getStockPorUbicacion` en `lib/inventario-v2.ts`) — el umbral se evalúa sobre el
  *    PISO (`stockAqui` que ya trae esa cuenta), nunca el almacén en silencio (principio 4).
- * 3. La cola vive en `lib/almacen-local.ts` (ADR-0049): una llave POR SEDE
- *    (`claveLocal(ubicacionId, "cola")`), así que a diferencia de V1 no hace falta
- *    filtrar un almacén global por `sedeCodigo` — la partición ya la hace la llave.
+ * 3. La cola vive en `lib/cola-ventas.ts`: una llave POR VENTA, dentro de su sede
+ *    (`cayla:vender:<sede>:cola:<token>`, ADR-0780; antes, una lista por sede que dos
+ *    pestañas se pisaban). A diferencia de V1 no hace falta filtrar por `sedeCodigo`.
  * 4. `esFalloDeRed()` vive en `lib/error-escritura.ts` (reusa `SIN_RED`, la misma lista
  *    de huellas que ya traduce errores de escritura) — acá no se duplica.
  *
@@ -110,11 +110,10 @@ export type VentaEncolada = {
   /** Liviano, solo para el overlay de stock — el payload real para subir es `params`. */
   items: ItemVentaEncolada[];
   params: ParamsRegistrarVenta;
-  /** `null` mientras sigue sin subir por falta de conexión (el latido la sigue
-   *  reintentando sola). Con un motivo traducido: el servidor la rechazó de verdad (ej.
-   *  la caja ya cerró) — deja de reintentarse sola y espera un "Descartar" a mano
-   *  (ADR-0036, addendum "Descartar"): reintentar a ciegas solo repetiría el mismo
-   *  rechazo cada 30 s sin decir nada útil. */
+  /** `null` mientras sigue sin subir (el latido la sigue reintentando sola). Con un motivo
+   *  traducido: la base la miró y dijo que no (ej. ya no hay stock) — deja de reintentarse
+   *  sola y espera a una persona: «Reintentar», cuando arregló lo que faltaba, o «Descartar»
+   *  (ADR-0036 y ADR-0780). Reintentar a ciegas solo repetiría el mismo rechazo cada 30 s. */
   rechazo: string | null;
 };
 
@@ -221,7 +220,7 @@ export function firmaDeVentaEncolada(venta: Pick<VentaEncolada, "ubicacionId" | 
 /**
  * Qué queda en la cola cuando subir una venta falló. `null` = no se toca: sigue en la cola con `rechazo: null` y la
  * próxima pasada (latido de 30 s, evento `online`) la repite tal cual, con el mismo token. Solo un fallo `definitivo`
- * —la base respondió con código de Postgres y no es «intenta de nuevo»— la deja rechazada, esperando «Descartar».
+ * —la base respondió con código de Postgres y no es «intenta de nuevo»— la deja rechazada, esperando a una persona.
  *
  * POR QUÉ LO PASAJERO NO SE RECHAZA (cobro a mano duplicado). Vuelve la red y el servidor responde 504 o un deadlock: la
  * venta pudo haberse guardado igual. Si aquí se marcara «rechazada», la cajera la descartaría y la cobraría de nuevo a
@@ -231,6 +230,14 @@ export function firmaDeVentaEncolada(venta: Pick<VentaEncolada, "ubicacionId" | 
  */
 export function ventaTrasFallo(venta: VentaEncolada, tipo: TipoFalloSubida, mensaje: string): VentaEncolada | null {
   return tipo === "definitivo" ? { ...venta, rechazo: mensaje } : null;
+}
+
+/**
+ * «Reintentar» una venta que la base rechazó: vuelve a la cola con el MISMO token y la misma hora. Lo toca una persona después de arreglar lo
+ * que faltaba (repuso la prenda, corrigió el stock); nunca solo: si la venta ya se cobró de nuevo a mano, subirla sola la duplicaría.
+ */
+export function paraReintentar(venta: VentaEncolada): VentaEncolada {
+  return { ...venta, rechazo: null };
 }
 
 /**

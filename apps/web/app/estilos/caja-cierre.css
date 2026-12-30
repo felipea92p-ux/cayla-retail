@@ -9,7 +9,7 @@
   background: var(--color-tinta); color: var(--color-crema);
   font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap;
   box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--color-sombra) 55%, transparent);
-  transition: background-color 200ms var(--ease-cayla), transform 150ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla), box-shadow var(--t-cambio) var(--ease-cayla);
 }
 @media (hover: hover) {
   .cc-boton:hover { background: var(--color-rojo-profundo); }
@@ -36,7 +36,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   background: var(--color-papel); color: var(--color-tinta);
   border: 1px solid var(--color-sand); border-radius: var(--radius-campo); padding: 12px 14px 12px 20px;
-  transition: background-color 400ms var(--ease-cayla), border-color 400ms var(--ease-cayla), color 400ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla);
 }
 .cc-barra b { display: block; font-size: var(--text-detalle); font-weight: 700; }
 /* Ronda 19: la bajada es una frase corta, y por eso se lee a 14 px. */

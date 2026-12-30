@@ -23,7 +23,7 @@
 }
 .clientas-fila {
   border-radius: var(--radius-campo);
-  transition: background 200ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla);
+  transition: background var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .clientas-fila:hover {

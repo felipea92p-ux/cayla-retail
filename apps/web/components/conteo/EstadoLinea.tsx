@@ -23,7 +23,7 @@ import { etiquetaDeLinea, type EstadoLinea as EstadoDeLinea } from "../../lib/co
      · «Confirmado»        → una marca discreta bajo la diferencia ya confirmada; no es un estado aparte.
 
    Movimiento: UNA sola respuesta a una acción, la que el contrato permite —la línea que pasa de Pendiente (o En
-   reconteo) a Correcto se «asienta» (`anim-asentar`, 320 ms, sin rebote)—. No anima al cargar la pantalla: una
+   reconteo) a Correcto se «asienta» (`anim-asentar`, sin rebote)—. No anima al cargar la pantalla: una
    página que abre con 30 correctas no se mueve, solo la que la persona acaba de verificar. Con movimiento reducido
    `anim-asentar` colapsa a un instante (globals.css, «Accesibilidad»), sin código extra aquí.
 

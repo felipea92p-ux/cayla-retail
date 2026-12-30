@@ -18,7 +18,7 @@ function BotonAccion({ icono: Icono, texto, onClick, peligro = false }: { icono:
     <button
       type="button"
       onClick={onClick}
-      className={`grid justify-items-center gap-1.5 rounded-xl border px-2 py-3 text-sm font-semibold transition-colors duration-200 ease-cayla ${
+      className={`grid justify-items-center gap-1.5 rounded-xl border px-2 py-3 text-sm font-semibold transition-colors duration-(--t-resp) ease-cayla ${
         peligro ? "border-sand text-rojo hover:border-rojo/50" : "border-sand text-tinta hover:border-taupe"
       }`}
     >

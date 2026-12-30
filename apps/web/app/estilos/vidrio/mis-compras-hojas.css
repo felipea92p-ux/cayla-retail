@@ -22,7 +22,7 @@
 .mch-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mch-opc {
   position: relative; display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 76px; padding: 14px 16px; border: 1px solid var(--color-borde-control); border-radius: calc(var(--radius-tarjeta) - 4px);
-  background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); text-align: left; transition: border-color 200ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla), scale 160ms var(--ease-cayla);
+  background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); text-align: left; transition: border-color var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla), scale var(--t-resp) var(--ease-cayla);
 }
 .mch-opc:active:not(:disabled) { scale: 0.985; }
 .mch-opc:disabled { opacity: 0.5; }
@@ -37,7 +37,7 @@
 .mch-tiendas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .mch-tienda {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; padding: 14px 16px; border: 1px solid var(--color-borde-control); border-radius: calc(var(--radius-tarjeta) - 4px);
-  background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); transition: border-color 200ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla);
+  background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); transition: border-color var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla);
 }
 .mch-tienda[data-queda] { border-style: dashed; background: none; box-shadow: none; }
 .mch-va { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 44px; cursor: pointer; }

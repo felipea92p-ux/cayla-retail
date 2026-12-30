@@ -156,3 +156,8 @@ token tras los candados): es dinero y stock, hoy no produce error y la pestaña 
 SE ROMPE SI: un 5xx permanente (un error de programación en `registrar_venta`) deja la venta reintentándose cada 30 s sin
 rechazarse nunca —queda visible como pendiente en la cabecera, pero nadie la ve rechazada—, o si una pestaña que tiene el
 candado cuelga su `fetch` sin que el navegador lo corte: las demás no subirían hasta que ese `fetch` termine.
+
+## Actualización 2026-12-29 — una venta, una llave (ADR-0780)
+
+La cola dejó de ser una lista por sede: cada venta vive en su propia llave (`lib/cola-ventas.ts`), sube desde cualquier pantalla
+(`lib/useSubirColaVentas.ts`, ya no el trío de `PuntoDeVenta.tsx`) y, si su turno ya cerró, queda en ese turno. Una rechazada se puede reintentar.

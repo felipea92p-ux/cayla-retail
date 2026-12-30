@@ -1038,7 +1038,7 @@ export function NuevoProductoForm({
             La categoría trae el código, las tallas y los tejidos.
           </p>
           {/* Sin tienda no se elige categoría (ADR-0463): se ve el camino, atenuado, y se enciende al elegir la tienda. La pregunta vive en su propia tarjeta, sobre este paso. */}
-          <div inert={faltaEmpresa} className={faltaEmpresa ? "opacity-50 transition-opacity" : "transition-opacity"}>
+          <div inert={faltaEmpresa} className={faltaEmpresa ? "opacity-50 transition-opacity duration-(--t-cambio)" : "transition-opacity duration-(--t-cambio)"}>
             <ArbolCategoria familias={contexto.familias} categorias={contexto.categorias} categoriaId={categoriaId} onElegir={elegirCategoria} onCambiar={cambiarCategoria} pausado={faltaEmpresa} />
           </div>
         </div>

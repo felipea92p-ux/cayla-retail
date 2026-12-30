@@ -116,7 +116,7 @@
      `tema-cliente.ts` lo cambia al instante). ADR-0136: corto, sin rebote, nunca decorativo. */
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation-duration: 280ms;
+    animation-duration: var(--t-hoja);
     animation-timing-function: var(--ease-cayla);
   }
 }

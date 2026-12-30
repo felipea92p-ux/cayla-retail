@@ -52,7 +52,7 @@ export function TurnosDeLaTanda({
                 type="button"
                 onClick={() => onIr(i)}
                 aria-current={esActual ? "step" : undefined}
-                className={`flex w-full items-center gap-3 rounded-campo p-2.5 text-left transition-colors duration-200 ${esActual ? "vd-marca border border-tinta" : "vd-placa vd-pasa"}`}
+                className={`flex w-full items-center gap-3 rounded-campo p-2.5 text-left transition-colors duration-(--t-resp) ${esActual ? "vd-marca border border-tinta" : "vd-placa vd-pasa"}`}
               >
                 <MiniaturaPrenda fotoUrl={t.linea.fotoUrl} colorHex={t.linea.colorHex} tamano="md" />
                 <span className="min-w-0 flex-1">

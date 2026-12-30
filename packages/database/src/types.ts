@@ -4982,9 +4982,11 @@ export type Database = {
           emisor: string
           es_prueba: boolean
           estado: string
+          hora_declarada: string | null
           id: string
           motivo_anulacion: string | null
           nota: string | null
+          subida_en: string | null
           token_cliente: string | null
           ubicacion_id: string
           usuario_id: string | null
@@ -5003,9 +5005,11 @@ export type Database = {
           emisor?: string
           es_prueba?: boolean
           estado?: string
+          hora_declarada?: string | null
           id?: string
           motivo_anulacion?: string | null
           nota?: string | null
+          subida_en?: string | null
           token_cliente?: string | null
           ubicacion_id: string
           usuario_id?: string | null
@@ -5024,9 +5028,11 @@ export type Database = {
           emisor?: string
           es_prueba?: boolean
           estado?: string
+          hora_declarada?: string | null
           id?: string
           motivo_anulacion?: string | null
           nota?: string | null
+          subida_en?: string | null
           token_cliente?: string | null
           ubicacion_id?: string
           usuario_id?: string | null

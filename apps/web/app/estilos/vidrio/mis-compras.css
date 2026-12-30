@@ -12,7 +12,7 @@
 /* ---------- Las placas ---------- */
 .mcs-placa, .mcs-lista { min-width: 0; border: 1px solid var(--serena-borde); border-radius: var(--radius-tarjeta); background: var(--serena-fondo); box-shadow: var(--serena-sombra); }
 .mcs-dos { display: grid; grid-template-columns: minmax(400px, 1fr) minmax(0, 1.35fr); gap: 18px; }
-.mcs-placa { display: grid; align-content: space-between; gap: 18px; padding: 26px 28px; animation: cayla-entrada 420ms var(--ease-cayla) backwards; }
+.mcs-placa { display: grid; align-content: space-between; gap: 18px; padding: 26px 28px; animation: cayla-entrada var(--t-hoja) var(--ease-cayla) backwards; }
 .mcs-ojo { font-size: var(--text-xs); font-weight: 500; color: var(--color-tenue); }
 .mcs-sub { font-size: var(--text-detalle); color: var(--color-tenue); }
 .mcs-cifra { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; white-space: nowrap; font-size: var(--text-xl); font-weight: 550; color: var(--color-secundario); font-variant-numeric: tabular-nums; }
@@ -49,7 +49,7 @@
 .mcs-sigue .mcs-detalle { margin-top: 6px; font-size: var(--text-sm); color: var(--color-secundario); }
 .mcs-perchero { display: flex; gap: 10px; margin: 0 -2px -8px; padding: 2px 2px 14px; }
 .mcs-perchero > li { flex: none; }
-.mcs-perchero button { display: block; border-radius: var(--radius-sm); transition: transform 160ms var(--ease-cayla); }
+.mcs-perchero button { display: block; border-radius: var(--radius-sm); transition: transform var(--t-cambio) var(--ease-cayla); }
 @media (hover: hover) {
   .mcs-perchero button:hover { transform: translateY(-3px); }
 }
@@ -111,10 +111,10 @@
 .mcs-dia b { font-weight: 650; color: var(--color-tinta); }
 .mcs-dia span { color: var(--color-tenue); }
 .mcs-dia strong { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--color-secundario); }
-.mcs-dia svg { width: 16px; height: 16px; flex: none; color: var(--color-tenue); transition: transform 160ms var(--ease-cayla); }
+.mcs-dia svg { width: 16px; height: 16px; flex: none; color: var(--color-tenue); transition: transform var(--t-cambio) var(--ease-cayla); }
 .mcs-dia[aria-expanded="false"] svg { transform: rotate(-90deg); }
 
-.mcs-fila { position: relative; display: grid; grid-template-columns: 48px minmax(180px, 1.2fr) minmax(110px, 0.7fr) minmax(200px, 1.2fr) 110px; align-items: center; gap: 18px; min-height: 62px; padding: 8px 18px; border-bottom: 1px solid var(--hilo-fila); transition: background 160ms var(--ease-cayla); }
+.mcs-fila { position: relative; display: grid; grid-template-columns: 48px minmax(180px, 1.2fr) minmax(110px, 0.7fr) minmax(200px, 1.2fr) 110px; align-items: center; gap: 18px; min-height: 62px; padding: 8px 18px; border-bottom: 1px solid var(--hilo-fila); transition: background var(--t-resp) var(--ease-cayla); }
 .mcs-fila[data-de="movimiento"] { grid-template-columns: 48px minmax(150px, 1.1fr) minmax(130px, 0.8fr) minmax(190px, 1.1fr) 150px; }
 .mcs-lista li:last-child > .mcs-fila { border-bottom: 0; }
 @media (hover: hover) {

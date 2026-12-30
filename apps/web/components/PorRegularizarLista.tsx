@@ -223,7 +223,7 @@ export function PorRegularizarLista({
                 className="pildora-cayla gap-1.5"
               >
                 Fecha
-                <ArrowDown aria-hidden className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ease-cayla ${orden.dir === "asc" ? "rotate-180" : ""}`} />
+                <ArrowDown aria-hidden className={`h-3.5 w-3.5 shrink-0 transition-transform duration-(--t-cambio) ease-cayla ${orden.dir === "asc" ? "rotate-180" : ""}`} />
               </button>
               {accionesEnBloque.length > 0 && <MenuAcciones etiqueta="Más acciones" texto="Más" items={accionesEnBloque} />}
             </div>

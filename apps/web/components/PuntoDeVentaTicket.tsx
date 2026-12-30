@@ -27,6 +27,7 @@ import { Vacio } from "@/components/ui/Vacio";
 import { DesdeElPisoEnElTicket } from "@/components/punto-de-venta/DesdeElPiso";
 import type { TicketCompartido } from "@/lib/tickets-compartidos-reglas";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
+import { T_CAMBIO } from "@/lib/tiempos-con-nombre";
 
 /** 18% — IGV de Perú. Solo para el desglose que se ve en pantalla: el que de
  *  verdad cuenta lo calcula `registrar_venta` en el servidor. */
@@ -41,7 +42,7 @@ const NOTA_AVISO = 160;
 /** Debe coincidir con `.anim-revelar-salida` en globals.css (mismo criterio que
  *  `MS_SALIDA` en ui/Modal.tsx: el timer de React y la animación CSS son una sola
  *  duración contada dos veces, y tienen que decir lo mismo). */
-const MS_TRANSICION_MOMENTO = 160;
+const MS_TRANSICION_MOMENTO = T_CAMBIO;
 
 /** El botón principal es el mismo en los tres momentos; cambian su texto y lo que hace.
  *  Apagado no reacciona al hover: queda justo bajo el cursor al entrar a «cobrar», y un
@@ -582,7 +583,7 @@ export function PuntoDeVentaTicket({
                     contador queda siempre montado y es la altura de su fila la que
                     anima — antes aparecía de golpe justo al pasar de 160. */}
                 <div
-                  className={`grid overflow-hidden transition-[grid-template-rows] ${
+                  className={`grid overflow-hidden transition-[grid-template-rows] duration-(--t-cambio) ${
                     nota.length > NOTA_AVISO ? "mt-1 grid-rows-[1fr]" : "grid-rows-[0fr]"
                   }`}
                 >
@@ -748,7 +749,7 @@ export function PuntoDeVentaTicket({
               cuando el motivo aparece o desaparece. */}
           {!enLaEspera && (
             <div
-              className={`grid overflow-hidden transition-[grid-template-rows] ${
+              className={`grid overflow-hidden transition-[grid-template-rows] duration-(--t-cambio) ${
                 (descontando ? motivoDescuento : motivoBloqueo) !== null ? "mb-2 grid-rows-[1fr]" : "grid-rows-[0fr]"
               }`}
             >

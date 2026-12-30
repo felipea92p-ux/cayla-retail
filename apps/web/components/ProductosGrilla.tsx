@@ -184,7 +184,7 @@ function TarjetaProducto({
       {/* Sin foto de ese color: el ícono de su categoría sobre el color (`MosaicoPrenda`, ADR-0333). La capa absoluta es de este
           contenedor: el mosaico trae su propio `relative`. */}
       <div className="absolute inset-0">
-        <MosaicoPrenda forma="relleno" colorHex={activo?.hex} {...categoriaDe(producto)} className="h-full w-full !rounded-none transition-colors duration-300" />
+        <MosaicoPrenda forma="relleno" colorHex={activo?.hex} {...categoriaDe(producto)} className="h-full w-full !rounded-none transition-colors duration-(--t-resp)" />
       </div>
       {/* Con tope de ancho y el color solo desde 640 px: a 375 «MUESTRA — AZUL MARINO» cruzaba la foto y se montaba sobre las insignias de
           la izquierda. El color ya lo dice el segundo renglón de la tarjeta. */}

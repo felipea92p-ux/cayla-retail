@@ -814,7 +814,7 @@ export function CambiosFlujo({
                       // En el celular el chip baja a su propia línea (con 375 px se salía de la tarjeta). La elegida es una gota (`posv-fila`).
                       data-tocable={estado.cambiable ? "" : undefined}
                       data-elegida={elegida ? "" : undefined}
-                      className={`posv-fila flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg p-3 transition-colors duration-200 ${
+                      className={`posv-fila flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg p-3 transition-colors duration-(--t-resp) ${
                         estado.cambiable ? "cursor-pointer" : "cursor-not-allowed"
                       }`}
                     >

@@ -471,7 +471,7 @@ function FilaAncha({
     <tbody className="group/fila border-b border-sand last:border-b-0">
       <tr
         onClick={onClic}
-        className={`cursor-pointer transition-colors duration-200 vd-pasa ${marcada ? "vd-marca shadow-[inset_3px_0_0_var(--color-tinta)]" : ""} ${
+        className={`cursor-pointer transition-colors duration-(--t-resp) vd-pasa ${marcada ? "vd-marca shadow-[inset_3px_0_0_var(--color-tinta)]" : ""} ${
           abierta ? "vd-marca" : ""
         }`}
       >
@@ -488,7 +488,7 @@ function FilaAncha({
               aria-label={`${abierta ? "Cerrar" : "Ver"} las variantes de ${p.referencia}`}
               className="-ml-1 grid h-7 w-7 shrink-0 place-items-center rounded-md text-tinta/45 transition-colors vd-pasa-gota hover:text-tinta"
             >
-              <ChevronRight aria-hidden className={`h-4 w-4 transition-transform duration-300 ease-cayla ${abierta ? "rotate-90" : ""}`} />
+              <ChevronRight aria-hidden className={`h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla ${abierta ? "rotate-90" : ""}`} />
             </button>
             <MiniaturaPrenda color={activo.color} referencia={p.referencia} className={`h-[50px] w-10 ${fila.descontinuado ? "opacity-60" : ""}`} {...categoriaDe(p)} />
             <div className={`min-w-0 ${fila.descontinuado ? "opacity-70" : ""}`}>
@@ -575,7 +575,7 @@ function AccionesFlotantes({ acciones, referencia }: { acciones: AccionesFila; r
   const botonNegado = "grid h-8 w-8 place-items-center rounded-md bg-rojo text-crema transition-colors hover:bg-rojo-profundo";
   return (
     <div
-      className="pointer-events-none absolute right-4 top-1/2 flex -translate-y-1/2 translate-x-1.5 gap-0.5 rounded-lg border border-sand bg-papel p-0.5 opacity-0 shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-sombra)_35%,transparent)] transition-[opacity,transform] duration-200 ease-cayla group-hover/fila:pointer-events-auto group-hover/fila:translate-x-0 group-hover/fila:opacity-100 group-focus-within/fila:pointer-events-auto group-focus-within/fila:translate-x-0 group-focus-within/fila:opacity-100 [@media(hover:none)]:hidden"
+      className="pointer-events-none absolute right-4 top-1/2 flex -translate-y-1/2 translate-x-1.5 gap-0.5 rounded-lg border border-sand bg-papel p-0.5 opacity-0 shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-sombra)_35%,transparent)] transition-[opacity,transform] duration-(--t-cambio) ease-cayla group-hover/fila:pointer-events-auto group-hover/fila:translate-x-0 group-hover/fila:opacity-100 group-focus-within/fila:pointer-events-auto group-focus-within/fila:translate-x-0 group-focus-within/fila:opacity-100 [@media(hover:none)]:hidden"
     >
       {acciones.editar && (
         <LapizEditar href={acciones.editar} que={referencia} />
@@ -609,14 +609,14 @@ function AccionesFlotantes({ acciones, referencia }: { acciones: AccionesFila; r
  *  es justo lo que se quiere ver antes de imprimir. */
 function AccionesDeVariante({ href, unidades, descripcion, sede }: { href: string; unidades: () => Promise<number | null>; descripcion: string; sede: string }) {
   return (
-    <div className="pointer-events-none absolute right-[5.25rem] top-1/2 flex -translate-y-1/2 translate-x-1.5 rounded-lg border border-sand bg-papel p-0.5 opacity-0 shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-sombra)_35%,transparent)] transition-[opacity,transform] duration-200 ease-cayla group-hover/variante:pointer-events-auto group-hover/variante:translate-x-0 group-hover/variante:opacity-100 group-focus-within/variante:pointer-events-auto group-focus-within/variante:translate-x-0 group-focus-within/variante:opacity-100 [@media(hover:none)]:hidden">
+    <div className="pointer-events-none absolute right-[5.25rem] top-1/2 flex -translate-y-1/2 translate-x-1.5 rounded-lg border border-sand bg-papel p-0.5 opacity-0 shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-sombra)_35%,transparent)] transition-[opacity,transform] duration-(--t-cambio) ease-cayla group-hover/variante:pointer-events-auto group-hover/variante:translate-x-0 group-hover/variante:opacity-100 group-focus-within/variante:pointer-events-auto group-focus-within/variante:translate-x-0 group-focus-within/variante:opacity-100 [@media(hover:none)]:hidden">
       <EnlaceEtiquetas
         href={href}
         unidades={unidades}
         que={descripcion}
         sede={sede}
         className={(negado) =>
-          `grid h-8 w-8 place-items-center rounded-md transition-colors duration-200 ease-cayla ${
+          `grid h-8 w-8 place-items-center rounded-md transition-colors duration-(--t-resp) ease-cayla ${
             negado ? "bg-rojo text-crema hover:bg-rojo-profundo" : "text-tinta/60 vd-pasa-gota hover:text-tinta"
           }`
         }
@@ -691,7 +691,7 @@ function TarjetaFila({
             )}
           </div>
         </div>
-        <ChevronRight aria-hidden className={`mt-1 h-4 w-4 shrink-0 text-tinta/40 transition-transform duration-300 ease-cayla ${abierta ? "rotate-90" : ""}`} />
+        <ChevronRight aria-hidden className={`mt-1 h-4 w-4 shrink-0 text-tinta/40 transition-transform duration-(--t-cambio) ease-cayla ${abierta ? "rotate-90" : ""}`} />
       </div>
       {abierta && ficha}
     </li>
@@ -887,7 +887,7 @@ function BarraMarcadas({
       // CONTENIDO (el lateral ocupa `--spacing-lateral`, que cambia al plegarlo), no sobre la ventana: centrada en la ventana tapaba el
       // lateral. Mide lo que pide su contenido (`w-max`) con tope en esa área, y si no cabe, baja a una segunda fila.
       data-tono="tinta"
-      className={`barra-abajo z-40 flex-wrap gap-1 p-1.5 transition-[opacity,transform] duration-300 ease-cayla sm:w-max sm:max-w-[calc(100%_-_var(--spacing-lateral)_-_2.5rem)] sm:justify-center sm:inset-x-auto sm:bottom-6 sm:left-[calc(var(--spacing-lateral)_+_(100%_-_var(--spacing-lateral))_/_2)] sm:-translate-x-1/2 sm:pl-4 ${
+      className={`barra-abajo z-40 flex-wrap gap-1 p-1.5 transition-[opacity,transform] duration-(--t-cambio) ease-cayla sm:w-max sm:max-w-[calc(100%_-_var(--spacing-lateral)_-_2.5rem)] sm:justify-center sm:inset-x-auto sm:bottom-6 sm:left-[calc(var(--spacing-lateral)_+_(100%_-_var(--spacing-lateral))_/_2)] sm:-translate-x-1/2 sm:pl-4 ${
         n > 0 ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0"
       }`}
     >
