@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { leerPrendasCreadasDelEnvio } from "@/lib/recepcion-envio-acciones";
-import { anteriorDeLaCategoria, type PrendaAnterior, type PrendaCreada } from "@/lib/recepcion-igual-que-anterior";
+import { anteriorDeLaCategoria, ultimaCreada, type PrendaAnterior, type PrendaCreada } from "@/lib/recepcion-igual-que-anterior";
 
 /**
  * «Igual que la anterior» para una pantalla de Recibir (Contar y «Crear ahora» de «Para después»; innovar `recibir-crear-prenda#1`): lee de la
@@ -24,6 +24,8 @@ export function usePrendasCreadas(productoIds: readonly string[], desde: string 
   }, [clave, desde]);
   return {
     anteriorDe: (categoriaId: string): PrendaAnterior | null => anteriorDeLaCategoria(creadas, categoriaId),
+    /** La última creada en este envío, de cualquier categoría. */
+    ultima: (): PrendaAnterior | null => ultimaCreada(creadas),
     /** ¿Esta prenda nació en este envío? Entonces no es «Reposición» (Formidable 2026-12-07, cambio 2). */
     creadaAqui: (productoId: string): boolean => creadas.some((c) => c.productoId === productoId),
     recordar: (p: PrendaAnterior) => setCreadas((ya) => [...ya, { ...p, creadaEn: new Date().toISOString() }]),

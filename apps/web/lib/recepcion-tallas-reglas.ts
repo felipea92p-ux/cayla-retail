@@ -21,57 +21,6 @@ export type ModoDeTallas = "despues" | "ahora";
  */
 export const modoDeTallas = (elegido: ModoDeTallas | undefined, conTallas: boolean, enCatalogo = false): ModoDeTallas => elegido ?? (conTallas || enCatalogo ? "ahora" : "despues");
 
-/** Lo que dice la tarjeta «Tallas y colores» del contador (ADR-0645). */
-export type EstadoDeLaTarjeta = "espera" | "en-stock" | "nueva" | "despues" | "repartir" | "a-medias" | "de-mas" | "por-revisar" | "lista";
-
-/**
- * Qué dice la tarjeta, por lo que se contó, lo que es la prenda, el modo y cuánto va repartido. `porRepartir` es lo contado menos lo que ya entró al stock: lo que ya entró
- * no se vuelve a repartir.
- */
-export function estadoDeLaTarjeta({ contadas, enStock, enCatalogo, modo, repartidas, porRevisar = false }: { contadas: number; enStock: number; enCatalogo: boolean; modo: ModoDeTallas; repartidas: number; porRevisar?: boolean }): EstadoDeLaTarjeta {
-  if (contadas <= 0) return "espera";
-  if (enStock > 0 && contadas === enStock) return "en-stock";
-  if (!enCatalogo) return "nueva";
-  if (modo === "despues") return "despues";
-  const porRepartir = contadas - enStock;
-  if (repartidas <= 0) return "repartir";
-  if (repartidas < porRepartir) return "a-medias";
-  if (repartidas > porRepartir) return "de-mas";
-  // Volvió de corregir y nadie la tocó: cuadra, pero es lo que se dijo que estaba mal y no está guardada.
-  return porRevisar ? "por-revisar" : "lista";
-}
-
-/** ¿Lo que toca ahora en el modelo es repartir sus tallas? Mientras tanto «Listo, siguiente» no es el botón principal: lo es el de la tarjeta. */
-export const tocaRepartir = (e: EstadoDeLaTarjeta): boolean => e === "repartir" || e === "a-medias" || e === "de-mas" || e === "por-revisar";
-
-/**
- * Un solo botón negro a la vez en Contar (ADR-0645, cambio 2 de /formidable; Felipe 2026-11-11). Quién lo lleva:
- *  - `tarjeta`: al modelo en foco le toca algo en sus tallas (crear la prenda nueva, repartir, o llevar al stock lo ya repartido; ADR-0699): manda el botón de su tarjeta;
- *  - `cerrar`: no queda nada por contar y a ese modelo no le toca nada: manda «Revisar y cerrar»;
- *  - `siguiente`: el modelo ya tiene su número y queda envío por contar: manda «Listo, siguiente»;
- *  - `ninguno`: todavía no se contó; el protagonista es «Llegaron las N», que no es negro.
- * Antes, con todo contado, «Revisar y cerrar» era negro junto al de la tarjeta, uno en cada mitad.
- */
-export type BotonPrincipal = "tarjeta" | "cerrar" | "siguiente" | "ninguno";
-export function botonPrincipal({
-  tarjeta,
-  hayParaLlevar,
-  hayConteo,
-  todoContado,
-  nuevaParaDespues = false,
-}: {
-  tarjeta: EstadoDeLaTarjeta | null;
-  hayParaLlevar: boolean;
-  hayConteo: boolean;
-  todoContado: boolean;
-  /** Una prenda nueva que se dejó para después a propósito: crearla deja de ser lo que toca (ADR-0699). */
-  nuevaParaDespues?: boolean;
-}): BotonPrincipal {
-  if (tarjeta && (tocaRepartir(tarjeta) || (tarjeta === "lista" && hayParaLlevar) || (tarjeta === "nueva" && !nuevaParaDespues))) return "tarjeta";
-  if (todoContado) return "cerrar";
-  return hayConteo ? "siguiente" : "ninguno";
-}
-
 /**
  * Los modos antes de cambiar el modelo que se está mirando. Si está en «ahora» porque venía con tallas guardadas (al recargar, nadie lo eligió), queda dicho: el cambio se las puede soltar (una celda que deja de
  * cuadrar, otro número), y si el modo siguiera saliendo de ellas, la tabla se cerraría en la primera tecla (Felipe 2026-11-03). Lo escrito espera en la pantalla hasta que cuadre (ADR-0604). Lo elegido no se toca.
@@ -112,6 +61,17 @@ export type BorradorTallas = {
   /** Volvió escrita al corregir y nadie la ha tocado: no está guardada, a propósito. Se apaga con cualquier cambio. */
   porRevisar?: boolean;
 };
+
+/**
+ * Una tanda se quedó sin respuesta y la relectura dice que sí entró: lo suyo sale del tablero, que muestra lo que falta llevar. Si las cuentas no cuadran con lo que queda
+ * contado, no se toca nada: puede que no haya entrado, o que alguien la esté cambiando.
+ */
+export function sinLoQueEntro(tabla: BorradorTallas, escritas: readonly VarianteSeparada[], tanda: readonly { varianteId: string; cantidad: number }[], quedan: number): BorradorTallas {
+  const deLaTanda = new Map(tanda.map((v) => [v.varianteId, v.cantidad]));
+  const suma = (l: readonly { cantidad: number }[]) => l.reduce((a, v) => a + v.cantidad, 0);
+  if (quedan <= 0 || suma(escritas) - suma(tanda) !== quedan || escritas.some((v) => deLaTanda.has(v.varianteId) && deLaTanda.get(v.varianteId) !== v.cantidad)) return tabla;
+  return { ...tabla, conteo: conteoDeVariantes(escritas.filter((v) => !deLaTanda.has(v.varianteId))) };
+}
 
 export function borradorDeTallas(prenda: Pick<PrendaRecepcion, "variantes">, ordenColores: readonly string[], categoria: readonly TallaDeLaCategoria[], variantes: readonly VarianteSeparada[] | null): BorradorTallas {
   const matriz = matrizDe(prenda, ordenColores);
@@ -156,47 +116,6 @@ export const quitarColor = (conteo: Conteo, prenda: Pick<PrendaRecepcion, "varia
 export function ordenarTallasVisibles(matriz: Pick<MatrizRecepcion, "tallas">, visibles: Ids): string[] {
   const usadas = new Set(visibles);
   return matriz.tallas.map((t) => claveDeEje(t.id)).filter((k) => usadas.has(k));
-}
-
-export type CuadreDeTallas = { estado: "cuadra" | "faltan" | "sobran" | "vacia" | "danadas"; texto: string };
-
-/** Lo que pide la tarjeta y la placa antes de repartir: «Reparte las 12»; con una sola, «Reparte la que llegó» («las 1» no se dice; /chaos
- *  2026-12-07). Una sola frase para las dos piezas. */
-export function reparteLas(contadas: number): string {
-  return contadas === 1 ? "Reparte la que llegó" : `Reparte las ${contadas.toLocaleString("es-PE")}`;
-}
-
-/**
- * Cómo va lo repartido contra lo contado. «Cuadra» solo si de verdad se guarda: con las dañadas a medias tampoco se guarda, y un «Cuadra» en verde mentía.
- * `tallasListas` y esto dicen lo mismo: lo vigila su prueba.
- */
-export function cuadreDeTallas(conteo: Conteo, prenda: Pick<PrendaRecepcion, "variantes">, contadas: number): CuadreDeTallas {
-  const miles = (n: number) => n.toLocaleString("es-PE");
-  const s = sumasDe(conteo, prenda);
-  if (s.contado === 0) return { estado: "vacia", texto: reparteLas(contadas) };
-  if (s.contado < contadas) return { estado: "faltan", texto: `Faltan ${miles(contadas - s.contado)} por repartir` };
-  if (s.contado > contadas) return { estado: "sobran", texto: `Te pasaste por ${miles(s.contado - contadas)}` };
-  if (conteo.conDanadas && (s.danadasInvalidas > 0 || s.danadasDeMas.length > 0)) return { estado: "danadas", texto: "Revisa las dañadas: aún no se guarda" };
-  if (conteo.conDanadas && s.danadas > 0 && conteo.arreglo === null) return { estado: "danadas", texto: "Falta decir si tienen arreglo: aún no se guarda" };
-  return { estado: "cuadra", texto: "Cuadra con lo contado" };
-}
-
-/**
- * Enter en la última casilla de la tabla de tallas: ¿el cursor sale al botón del pie de la hoja? Solo si lo repartido cuadra con lo contado (tarea 5 de las 30 de Recibir,
- * 2026-11-14). A medias, ese botón es «Llevar N al stock ya», una parte, y un Enter de más abría la hoja de llevar al stock con una cantidad incompleta: el cursor se queda en la
- * casilla. Pasarse o tener dañadas por revisar tampoco es cuadrar.
- */
-export const enterSaleDeLaTabla = (cuadre: Pick<CuadreDeTallas, "estado">): boolean => cuadre.estado === "cuadra";
-
-/** ¿Lo escrito ya es lo guardado? Sin importar el orden: si es lo mismo, no se vuelve a escribir en la base. */
-export function mismasVariantes(a: readonly VarianteSeparada[] | null, b: readonly VarianteSeparada[] | null): boolean {
-  const huella = (vs: readonly VarianteSeparada[] | null) =>
-    (vs ?? [])
-      .filter((v) => v.cantidad > 0)
-      .map((v) => `${v.varianteId}:${v.cantidad}:${v.danadas}:${v.danadas > 0 ? (v.solucion ?? "") : ""}`)
-      .sort()
-      .join("|");
-  return huella(a) === huella(b);
 }
 
 /**
@@ -272,17 +191,4 @@ export function columnasDeLaTabla(tallas: readonly string[], colores: readonly s
     if (ids.length > 0) listas.push(ids);
   }
   return listas;
-}
-
-/** Bajo este ancho (en px, el de la hoja y no el de la ventana) la tabla de tallas y colores pasa a una tarjeta por color. */
-const ANCHO_TABLA_EN_TARJETAS = 520;
-
-/**
- * ¿La tabla de tallas y colores se dibuja en tarjetas? En una hoja angosta (el teléfono: ~330 px de ancho útil) la tabla ponía el nombre del color
- * en su columna y apenas le quedaba lugar a una talla: con «Negro con blanco combinado» y seis tallas había que desplazarla de lado (Felipe
- * 2026-12-21). En tarjetas cada color lleva su nombre entero arriba y sus tallas debajo, en dos columnas que se parten solas. `0` (todavía sin
- * medir) se queda en la tabla.
- */
-export function tablaEnTarjetas(anchoDeLaHoja: number): boolean {
-  return anchoDeLaHoja > 0 && anchoDeLaHoja < ANCHO_TABLA_EN_TARJETAS;
 }

@@ -7,7 +7,7 @@ import { abrirFotoElegida } from "@/lib/foto-elegida-cliente";
 import { recogerFoto } from "@/lib/foto-por-qr-acciones";
 import { leerPermisoDeFotos, pedirFotoDeCatalogo } from "@/lib/foto-catalogo-cliente";
 import { avisoIANoRespondio } from "@/lib/foto-catalogo-reglas";
-import { cambiosDelAparato, fotoQueVuelve, paraGuardar, pideSinFondo, vistaDeLaFoto, type FotoDelModelo, type FotoInicial, type FotoParaGuardar } from "@/lib/recepcion-foto-reglas";
+import { cambiosDelAparato, paraGuardar, pideSinFondo, vistaDeLaFoto, type FotoDelModelo, type FotoParaGuardar } from "@/lib/recepcion-foto-reglas";
 import { guardarFotoDelConteo, leerFotosDelConteo, soltarFotoDelConteo, soltarFotosViejas } from "@/lib/fotos-del-conteo-aparato";
 
 // La foto que se toma al contar un modelo nuevo, antes de que tenga prenda (ADR-0699): sirve para reconocerlo en la lista y entra sola a
@@ -186,26 +186,6 @@ export function useFotosDelConteo(despachoId: string) {
       return n;
     });
   }
-  /**
-   * «Crear la prenda» cambió la foto o le quitó el fondo en su primer paso (Felipe 2026-12-07): vuelve aquí, así cancelar la hoja no la pierde ni
-   * vuelve a pagar la IA. Solo si aquí sigue la que la hoja reemplazó (`en`): una respuesta que llega tarde no pisa una foto que se tomó después.
-   */
-  function ponerFoto(clave: string, foto: FotoInicial, en: File) {
-    const antes = tomadasVivas.current.get(clave);
-    const vuelve = fotoQueVuelve(antes, foto, en);
-    if (!antes || !vuelve) return;
-    const nueva: FotoDelModelo = {
-      archivo: foto.archivo,
-      vista: vuelve.mismaFoto ? antes.vista : URL.createObjectURL(foto.archivo),
-      sinFondo: vuelve.sinFondo,
-      ia: foto.ia ? (vuelve.mismaIA && antes.ia ? antes.ia : { png: foto.ia.png, vista: URL.createObjectURL(foto.ia.png) }) : undefined,
-    };
-    if (!vuelve.mismaFoto) URL.revokeObjectURL(antes.vista);
-    if (antes.ia && antes.ia !== nueva.ia) URL.revokeObjectURL(antes.ia.vista);
-    const n = new Map(tomadasVivas.current).set(clave, nueva);
-    tomadasVivas.current = n;
-    setTomadas(n);
-  }
   /** La prenda de este modelo ya se creó (con su foto): la foto deja de guardarse en el aparato. Sigue a la vista hasta recargar. */
   function yaEsDeLaPrenda(clave: string) {
     deLaPrenda.current.add(clave);
@@ -237,7 +217,6 @@ export function useFotosDelConteo(despachoId: string) {
     cambiarSinFondo,
     quitarFotoTomada,
     moverFoto,
-    ponerFoto,
     iaEnCamino,
     yaEsDeLaPrenda,
   };

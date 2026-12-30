@@ -34,6 +34,7 @@ export function NombreDePrenda({
   placeholderLibre,
   nombreFinal,
   pie,
+  compacta = false,
 }: {
   id: string;
   tipos: readonly string[];
@@ -54,6 +55,8 @@ export function NombreDePrenda({
   nombreFinal: string;
   /** Debajo de la caja: «Se guardará como …» y el aviso de la base. */
   pie?: React.ReactNode;
+  /** «Prenda nueva» de Recibir (ADR-0781): solo la caja. El tipo ya se lee dentro de ella, así que no repite cómo se llamará, y las flores libres salen mientras está vacía. */
+  compacta?: boolean;
 }) {
   const libre = tipo === TIPO_LIBRE;
   // La salida al nombre libre es SIEMPRE el mismo enlace, con uno o con varios tipos (Felipe 2026-10-28: en Carteras salía un chip
@@ -87,7 +90,7 @@ export function NombreDePrenda({
     <div className="space-y-2.5">
       {tipos.length > 1 ? (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Con qué empieza el nombre">
-          <span className="mr-0.5 text-sm text-taupe">Empieza con:</span>
+          {!compacta && <span className="mr-0.5 text-sm text-taupe">Empieza con:</span>}
           {tipos.map((t) => (
             <ChipOpcion key={t} elegido={tipo === t} onClick={() => onTipo(t)}>
               {t}
@@ -97,7 +100,7 @@ export function NombreDePrenda({
       ) : null}
       <CampoTexto
         id={id}
-        etiqueta={libre ? "Nombre" : `Nombre de la ${tipo.toLocaleLowerCase("es")}`}
+        etiqueta={libre || compacta ? "Nombre" : `Nombre de la ${tipo.toLocaleLowerCase("es")}`}
         caja
         // El tipo, fijo dentro de la caja con la MISMA letra y tamaño que lo que se escribe (Felipe 2026-10-28): así «Polo Dalia» se lee
         // como un solo nombre. Solo el candado, chico y en taupe, dice que esa parte no se escribe. `-mr-3` le quita a la caja su hueco
@@ -116,8 +119,9 @@ export function NombreDePrenda({
         value={valor}
         onChange={(e) => onValor(e.target.value)}
         autoComplete="off"
+        sinPie={compacta}
         pie={
-          libre ? (
+          compacta ? undefined : libre ? (
             pie || enlaceLibre ? (
               <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <span>{pie}</span>
@@ -137,14 +141,16 @@ export function NombreDePrenda({
           </ChipOpcion>
         </div>
       )}
-      {!libre && sugeridas.length > 0 && (
+      {compacta && enlaceLibre && valor.trim() !== "" && enlaceLibre}
+      {!libre && sugeridas.length > 0 && !(compacta && valor.trim() !== "") && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm text-taupe">{delProveedor ? "O una flor libre:" : "Libres en esta categoría:"}</span>
+          <span className="text-sm text-taupe">{compacta ? "Libres:" : delProveedor ? "O una flor libre:" : "Libres en esta categoría:"}</span>
           {sugeridas.map((f) => (
             <ChipOpcion key={f} elegido={valor.trim().toLocaleLowerCase("es") === f.toLocaleLowerCase("es")} onClick={() => onValor(f)} chico>
               {f}
             </ChipOpcion>
           ))}
+          {compacta && <span className="ml-auto">{enlaceLibre}</span>}
         </div>
       )}
       {avisos.length > 0 && (

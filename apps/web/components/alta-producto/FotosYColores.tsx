@@ -15,7 +15,6 @@ import { NuevoColorAlta } from "@/components/alta-producto/NuevoColorAlta";
 import { BotonFoto, BotonQuitarFoto, type FotoPendiente } from "@/components/alta-producto/FotosAlta";
 import { useFirmaDeMitad } from "@/components/alta-producto/IdentidadAlta";
 import type { CatalogoIAAlta } from "@/components/alta-producto/useCatalogoIAAlta";
-import type { FotoInicial } from "@/lib/recepcion-foto-reglas";
 import { pixelesDeLaFoto } from "@/components/alta-producto/pixelesDeLaFoto";
 import type { ColorAlta } from "@/lib/alta-producto";
 import type { CategoriaDePrenda } from "@/lib/categoria-de-prenda";
@@ -58,8 +57,6 @@ type Pendiente = {
   estado: "abriendo" | "ia" | "leyendo" | "pregunta" | "armando";
   /** La versión de catálogo, si «Catálogo con IA» está encendido y respondió: la foto que se ve, se lee y se sube (con la real). */
   ia?: NonNullable<FotoPendiente["ia"]>;
-  /** El pedido a la IA que ya se hizo antes de llegar aquí (al contar, o en el primer paso de «Crear la prenda»): se espera ese, no se paga otro. */
-  iaEnCamino?: Promise<Blob | null>;
   lectura?: Lectura<ColorAlta>;
   /** El color de cada parte, la base primero; `null` = la parte que hay que preguntar. */
   eleccion?: (string | null)[];
@@ -178,8 +175,6 @@ export function FotosYColores({
   catalogo,
   enCurso,
   yaTiene,
-  archivosIniciales,
-  onArchivosIniciales,
   categoria,
   fotosQueYaTiene,
 }: {
@@ -209,12 +204,6 @@ export function FotosYColores({
   /** Al sumar a una prenda que YA existe (Recibir): los colores que ya tiene. Su tarjeta lo dice y no pide foto; la × solo la quita de lo
    *  que llegó (no le borra nada a la prenda). */
   yaTiene?: ReadonlySet<string>;
-  /** Fotos tomadas antes de abrir la hoja (Recibir ▸ Contar, ADR-0699): entran como si se acabaran de elegir, cada archivo una sola vez (también
-   *  la que llega con la pieza ya abierta). Si allá ya se preparó su versión sin fondo (`ia`), entra con ella; si viene en camino (`iaEnCamino`),
-   *  se espera ese pedido: no se le pide otra a la IA (se paga por pedido). */
-  archivosIniciales?: readonly FotoInicial[];
-  /** Ya entraron: quien las pasó deja de pasarlas, para que volver a este paso no las sume dos veces. */
-  onArchivosIniciales?: () => void;
   /** La categoría de la prenda: un color sin foto se dibuja con su ícono sobre su color (`SinFoto`, ADR-0333). Sin ella, la percha. */
   categoria?: CategoriaDePrenda;
   /** Al sumar a una prenda que ya existe: la foto que ya tiene de cada color (código → dirección). Se ve en su fila. */
@@ -299,12 +288,10 @@ export function FotosYColores({
     try {
       let conIA = p;
       // El interruptor de AHORA, no el del render que soltó la foto (que pudo ser de otro paso, ya desmontado).
-      // La que ya trae su versión sin fondo (la preparó Recibir ▸ Contar) no se vuelve a pedir; la que la trae en camino espera ese mismo pedido
-      // (ya se pagó), aunque la IA esté apagada: llega guardada, con «Usar la de IA» a mano.
-      const enCamino = p.ia ? undefined : p.iaEnCamino;
-      const conLaIA = (Boolean(catalogo?.encendidoAhora()) || Boolean(enCamino)) && !p.ia;
+      // La que ya tiene su versión sin fondo no se vuelve a pedir.
+      const conLaIA = Boolean(catalogo?.encendidoAhora()) && !p.ia;
       if (catalogo && conLaIA) {
-        const png = await (enCamino ?? catalogo.prepararFoto(p.archivo, { callar }));
+        const png = await catalogo.prepararFoto(p.archivo, { callar });
         llego = Boolean(png);
         if (png) {
           const vistaIA = URL.createObjectURL(png);
@@ -312,8 +299,7 @@ export function FotosYColores({
           // Si se apagó la IA mientras tanto, la de IA queda guardada pero se sigue viendo (y leyendo) la tuya, con «Usar la de IA» a mano.
           conIA = { ...p, ia: { png, vistaIA, vistaReal: p.vista, usar: catalogo.encendidoAhora() } };
         }
-        // El pedido en camino ya se usó: si respondió sin foto, encender la IA después pide otro (no vuelve a esperar este).
-        cambiar(p.clave, { estado: "leyendo", iaEnCamino: undefined, ...(conIA.ia ? { ia: conIA.ia } : {}) });
+        cambiar(p.clave, { estado: "leyendo", ...(conIA.ia ? { ia: conIA.ia } : {}) });
       }
       // Se quitó mientras la IA trabajaba: no se lee ni se encola nada.
       if (!enCurso.sigue(p.clave)) return llego;
@@ -361,22 +347,21 @@ export function FotosYColores({
     return () => enCurso.registrarAlEncenderIA(null);
   });
 
-  /** `iniciales`: lo que trae cada foto que llega de afuera (su versión sin fondo, o el pedido en camino), en el mismo orden que `archivos`. */
-  function agregar(archivos: File[], iniciales: readonly (FotoInicial | undefined)[] = []) {
+  function agregar(archivos: File[]) {
     if (disabled || !archivos.length) return;
     // La tarjeta nace en el MISMO clic, «abriendo», y ya cuenta como pendiente: «Listo» y «Crear producto» la esperan (/chaos de la revisión,
     // 2026-11-16: sin ella, apretar «Listo» mientras la foto se abría cerraba la hoja y la foto se perdía sin aviso).
     const nuevas: Pendiente[] = archivos.map((archivo) => ({ clave: crypto.randomUUID(), archivo, vista: "", estado: "abriendo" }));
     setPendientes((ps) => [...ps, ...nuevas]);
-    void abrirTodas(nuevas, iniciales);
+    void abrirTodas(nuevas);
   }
 
   // Cada foto se lee y se abre por su lado (`abrirFotoElegida`): la que abre sigue al instante, sin esperar a una lenta de iCloud, y queda
   // copiada en memoria («Crear producto» la sube aunque el archivo de origen ya no exista). La que no abre se va, sin tarjeta rota ni error en
   // inglés, y todas las que no abrieron se dicen en UN aviso.
-  async function abrirTodas(nuevas: Pendiente[], iniciales: readonly (FotoInicial | undefined)[] = []) {
+  async function abrirTodas(nuevas: Pendiente[]) {
     const malas = await Promise.all(
-      nuevas.map(async (p, i) => {
+      nuevas.map(async (p) => {
         const r = await abrirFotoElegida(p.archivo);
         if ("falla" in r) {
           cambiar(p.clave, null);
@@ -384,16 +369,8 @@ export function FotosYColores({
         }
         const vista = URL.createObjectURL(r.archivo);
         abrirVista(vista);
-        const lista = iniciales[i]?.ia;
-        let ia: Pendiente["ia"];
-        if (lista) {
-          const vistaIA = URL.createObjectURL(lista.png);
-          abrirVista(vistaIA);
-          ia = { png: lista.png, vistaIA, vistaReal: vista, usar: lista.usar };
-        }
-        const iaEnCamino = ia ? undefined : iniciales[i]?.iaEnCamino;
-        const abierta: Pendiente = { ...p, archivo: r.archivo, vista, ia, iaEnCamino, estado: (catalogo?.encendidoAhora() || iaEnCamino) && !ia ? "ia" : "leyendo" };
-        cambiar(p.clave, { archivo: abierta.archivo, vista, estado: abierta.estado, ...(ia ? { ia } : {}), ...(iaEnCamino ? { iaEnCamino } : {}) });
+        const abierta: Pendiente = { ...p, archivo: r.archivo, vista, estado: catalogo?.encendidoAhora() ? "ia" : "leyendo" };
+        cambiar(p.clave, { archivo: abierta.archivo, vista, estado: abierta.estado });
         void leer(abierta);
         return [];
       }),
@@ -401,24 +378,6 @@ export function FotosYColores({
     const aviso = avisoDeFotosMalas(malas.flat());
     if (aviso) avisar.error(aviso.titulo, { detalle: aviso.detalle });
   }
-
-  // La foto que se tomó al contar entra sola: se lee su color como cualquier otra (ADR-0699). Cada archivo entra una vez (el doble efecto de
-  // desarrollo tampoco la suma dos veces), y la que llega con la pieza ya abierta también: la que se cambió en el primer paso y terminó de abrirse
-  // cuando ya se estaba aquí.
-  const yaEntraron = useRef(new WeakSet<File>());
-  useEffect(() => {
-    if (disabled) return;
-    const nuevas = (archivosIniciales ?? []).filter((f) => !yaEntraron.current.has(f.archivo));
-    if (!nuevas.length) return;
-    nuevas.forEach((f) => yaEntraron.current.add(f.archivo));
-    agregar(
-      nuevas.map((f) => f.archivo),
-      nuevas,
-    );
-    onArchivosIniciales?.();
-    // Con cada lista que llega, no en cada render: `agregar` cambia en cada render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [archivosIniciales, disabled]);
 
   function soltar(e: DragEvent) {
     e.preventDefault();

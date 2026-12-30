@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anteriorDeLaCategoria, fichaDeLaAnterior, leerPrendasCreadas, loQueLlena, marcaDelAnterior, productosDelEnvio, recordarPrenda, textoDeTallas, type PrendaAnterior } from "./recepcion-igual-que-anterior";
+import { anteriorDeLaCategoria, fichaDeLaAnterior, leerPrendasCreadas, loQueLlena, productosDelEnvio, recordarPrenda, textoDeTallas, type PrendaAnterior } from "./recepcion-igual-que-anterior";
 
 const curva = [
   { id: "l", valor: "L" },
@@ -91,21 +91,6 @@ describe("recordarPrenda", () => {
   });
 });
 
-describe("marcaDelAnterior", () => {
-  const marcas = [
-    { id: "z", nombre: "Zara" },
-    { id: "m", nombre: "Mango" },
-  ];
-  it("ofrece la marca anterior si todavía no se eligió una", () => {
-    expect(marcaDelAnterior({ id: "z", nombre: "Zara" }, "", marcas)).toEqual({ id: "z", nombre: "Zara" });
-  });
-  it("con una marca elegida, sin anterior o si ya no está en el combo, no se ofrece", () => {
-    expect(marcaDelAnterior({ id: "z", nombre: "Zara" }, "m", marcas)).toBeNull();
-    expect(marcaDelAnterior(null, "", marcas)).toBeNull();
-    expect(marcaDelAnterior({ id: "x", nombre: "Otra" }, "", marcas)).toBeNull();
-  });
-});
-
 describe("leerPrendasCreadas y anteriorDeLaCategoria (la anterior sale de la base)", () => {
   const fila = (o: Record<string, unknown>) => ({
     id: "p1",
@@ -151,5 +136,19 @@ describe("productosDelEnvio", () => {
   });
   it("sin conteos, nada que leer", () => {
     expect(productosDelEnvio([])).toEqual([]);
+  });
+});
+
+describe("la marca de la anterior", () => {
+  const vocabulario = { tejidos: [], patrones: [], tallas: [] };
+  const creada = { categoriaId: "blusas", nombre: "Blusa Dalia", tejidoId: "", patronId: "", tallaIds: [] };
+  it("se recuerda si la tenía; sin marca no se inventa una", () => {
+    expect(recordarPrenda({ ...creada, marcaId: "m1" }, vocabulario).marcaId).toBe("m1");
+    expect(recordarPrenda({ ...creada, marcaId: null }, vocabulario)).not.toHaveProperty("marcaId");
+  });
+  it("también sale de la base al recargar", () => {
+    const fila = { id: "p1", nombre: "Blusa Dalia", categoria_id: "blusas", marca_id: "m1", created_at: "2026-12-29T15:00:00Z", variantes: [] };
+    expect(leerPrendasCreadas([fila], null)[0].marcaId).toBe("m1");
+    expect(leerPrendasCreadas([{ ...fila, marca_id: null }], null)[0].marcaId ?? null).toBeNull();
   });
 });

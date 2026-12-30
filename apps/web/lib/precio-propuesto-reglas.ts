@@ -159,14 +159,3 @@ export function textoRevisarAlRecibir(r: RevisionAlRecibir): string {
   // En «margen_bajo» la línea de al lado ya dice por qué en su color (ámbar o rojo): aquí no se repite.
   return r.motivo === "margen_bajo" ? "Revisa el precio." : "Cambió el costo: revisa el precio.";
 }
-
-/** El precio que va a quedar en todas las tallas de una prenda al cerrar (lo escrito o el de hoy en la sede), si es uno solo; `null` si no. */
-export function precioUnicoAlCerrar(
-  combinaciones: readonly { varianteId: string; precioSede: number | null }[],
-  cambiosPrecio: Readonly<Record<string, { valor: number }>>,
-): number | null {
-  const precios = new Set(combinaciones.map((c) => cambiosPrecio[c.varianteId]?.valor ?? c.precioSede));
-  if (precios.size !== 1) return null;
-  const [p] = [...precios];
-  return typeof p === "number" && p > 0 ? p : null;
-}

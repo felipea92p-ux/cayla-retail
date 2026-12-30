@@ -1,0 +1,108 @@
+/* Recibir ▸ la lista que abre un campo (ADR-0781): colores, tallas, categoría y marca. Cuelga de su botón; en el celular es la hoja que sube desde abajo. Las medidas
+   son las de la maqueta que Felipe aprobó (`docs/maquetas/recibir-tres-toques-2026-12/`); el material, el de toda lista que flota. */
+
+/* El filo de una muestra sigue a la tinta: en oscuro, el negro y el chocolate se perdían en el fondo. */
+.rf-panel, .rf-hoja { --rf-filo: color-mix(in srgb, var(--color-tinta) 20%, transparent); } /* contraste: no aplica — el filo de una muestra de color, no es texto */
+:root[data-tema="oscuro"] :is(.rf-panel, .rf-hoja) { --rf-filo: color-mix(in srgb, var(--color-tinta) 34%, transparent); } /* contraste: no aplica — el filo de una muestra de color, no es texto */
+:root[data-tema="oscuro"] :is(.rf-op, .rf-dice, .rf-estampado) > .rounded-full { box-shadow: 0 0 0 1px var(--rf-filo); }
+.rf-fondo { position: fixed; inset: 0; z-index: 49; }
+/* Sin transición: se mide y se ubica en el mismo cuadro, y con «reducir movimiento» el alto llegaba un instante tarde. */
+.rf-panel { z-index: 50; display: flex; flex-direction: column; overflow: hidden; transition-property: none; }
+/* Casi opaca, como en la maqueta: cuelga sobre la tabla de tallas, y las casillas negras se veían como manchas entre los colores. */
+.rf-panel.rf-panel { background: color-mix(in srgb, var(--color-papel) 96%, transparent); }
+:root[data-tema="oscuro"] .rf-panel.rf-panel { background: color-mix(in srgb, var(--color-papel) 96%, transparent); }
+
+/* ---------- Buscar, y «Todos» al lado ---------- */
+.rf-busca { flex: none; display: flex; align-items: center; gap: 4px; padding: 12px 12px 6px; }
+.rf-busca:has(.rf-todos) { padding-right: 8px; }
+.rf-busca > :first-child { flex: 1; min-width: 0; }
+.rf-busca .buscador { height: 44px; gap: 10px; padding: 0 16px; border-radius: 999px; }
+.rf-busca .buscador input, .rf-busca .buscador input::placeholder { font-size: var(--text-sm); }
+/* El cursor entra solo al abrir: el aro va pegado a la caja, no como si algo la hubiera señalado. */
+.rf-busca .buscador:has(input:focus-visible) { outline: 1.5px solid var(--color-tinta); outline-offset: -1px; }
+.rf-todos { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: var(--radius-campo); color: var(--color-secundario); font-size: var(--text-detalle); font-weight: 550; white-space: nowrap; }
+.rf-todos svg { transition: rotate var(--t-cambio) var(--ease-cayla); }
+.rf-todos[aria-expanded="true"] { color: var(--color-tinta); }
+.rf-todos[aria-expanded="true"] svg { rotate: 180deg; }
+
+/* ---------- Las opciones ---------- */
+.rf-lista, .rf-carta, .rf-corre { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.rf-lista { padding: 6px; }
+.rf-titulo { padding: 10px 10px 4px; color: var(--color-tenue); font-size: var(--text-xs); font-weight: 600; }
+.rf-op { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 40px; padding: 4px 10px; border-radius: var(--radius-campo); color: var(--color-tinta); font-size: var(--text-sm); text-align: left; }
+.rf-op > span:not([aria-hidden]) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rf-op small { color: var(--color-tenue); font-size: var(--text-xs); }
+.rf-op span > small { display: block; }
+.rf-op[aria-selected="true"], .rf-crea { font-weight: 600; }
+.rf-op:disabled { opacity: 0.5; }
+.rf-nada { padding: 18px 12px; color: var(--color-tenue); font-size: var(--text-detalle); }
+.rf-nada:empty { display: none; }
+/* Se marcan varias: el visto alcanza. La gota de «la elegida» de un combo, repetida en seis filas, se leía como seis botones. */
+.rf-panel.rf-panel [role="option"][aria-selected="true"] { background: none; box-shadow: none; }
+:root[data-tema="oscuro"] .rf-panel.rf-panel [role="option"][aria-selected="true"] { background: none; box-shadow: none; }
+.rf-mitades { flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--rf-filo); }
+.rf-mitades-tinta { width: 18px; height: 18px; background: linear-gradient(90deg, var(--color-tinta) 50%, var(--color-avance-medio) 50%); }
+
+/* ---------- Combinar, y el tono de uno nuevo: el círculo grande arriba ---------- */
+.rf-mezcla { flex: none; display: flex; align-items: center; gap: 16px; padding: 16px 16px 6px; }
+.rf-circulo { flex: none; width: 68px; height: 68px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--rf-filo), 0 8px 18px -10px color-mix(in srgb, var(--color-sombra) 60%, transparent); }
+.rf-circulo[data-vacio] { border: 1.5px dashed var(--color-borde-control); box-shadow: none; }
+.rf-mezcla b { display: block; color: var(--color-tinta); font-size: var(--text-lg); font-weight: 600; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.rf-mezcla small { display: block; color: var(--color-secundario); font-size: var(--text-detalle); }
+.rf-mezcla .btn-enlace { min-height: 28px; font-size: var(--text-detalle); }
+.rf-tonos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 10px 10px 4px; }
+.rf-tonos > .rf-tono { width: 100%; height: auto; aspect-ratio: 1; }
+.rf-otro-tono { display: flex; justify-content: space-between; gap: 12px; padding: 6px 14px 10px; }
+.rf-otro-tono .btn-enlace { min-height: 36px; font-size: var(--text-detalle); }
+
+/* ---------- La carta: cada familia en su fila ---------- */
+.rf-dice { flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; color: var(--color-secundario); font-size: var(--text-sm); }
+.rf-dice > span { width: 26px; height: 26px; }
+.rf-dice b { overflow: hidden; color: var(--color-tinta); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.rf-dice small { flex: none; font-size: var(--text-detalle); }
+.rf-carta { padding: 4px 16px 14px; }
+.rf-familia { display: grid; grid-template-columns: 88px minmax(0, 1fr); padding: 5px 0; }
+.rf-familia + .rf-familia { border-top: 1px solid var(--hilo-fila); }
+.rf-familia > p { color: var(--color-secundario); font-size: var(--text-xs); font-weight: 600; line-height: 30px; }
+.rf-familia > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.rf-tono { --filo: transparent; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--rf-filo), inset 0 0 0 1px var(--filo); transition: scale var(--t-cambio) var(--ease-cayla); }
+.rf-tono[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--rf-filo), 0 0 0 2px var(--color-papel), 0 0 0 4px var(--color-tinta); }
+.rf-tono:disabled { opacity: 0.3; }
+.rf-estampado { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 6px; border: 1px solid var(--color-borde-control); border-radius: 999px; color: var(--color-tinta); font-size: var(--text-detalle); }
+.rf-estampado[aria-pressed="true"] { border-color: var(--color-tinta); font-weight: 600; }
+
+/* ---------- El pie ---------- */
+.rf-pie { flex: none; display: grid; gap: 8px; }
+.rf-pie[data-dos] { grid-template-columns: auto minmax(0, 1fr); }
+.rf-pie .btn-cayla { min-height: 44px; }
+.rf-pie .btn-sutil { color: var(--color-tinta); }
+.rf-panel > .rf-pie { position: static; margin: 0; padding: 10px 12px; border-top: 1px solid var(--hilo-fila); background: none; }
+.rf-panel > .rf-pie::before { display: none; }
+
+.rf-op:focus-visible, .rf-todos:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: -2px; }
+.rf-tono:focus-visible, .rf-estampado:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 3px; }
+@media (hover: hover) {
+  .rf-op:hover:not(:disabled) { background: var(--pozo-fondo); }
+  .rf-panel.rf-panel [role="option"][aria-selected="true"]:hover { background: var(--pozo-fondo); }
+  .rf-tono:hover:not(:disabled) { scale: 1.18; }
+  .rf-todos:hover { color: var(--color-tinta); }
+}
+
+/* ---------- En el celular: la hoja, con filas para el dedo ---------- */
+@media (max-width: 639.98px) {
+  /* Entera, como las hojas de Vender: detrás del vidrio pasaban los colores de la tabla y manchaban los de la lista. */
+  .hoja-serena:has(.rf-hoja) { background: var(--color-papel); --fondo-hoja: var(--color-papel); }
+}
+/* La caja de buscar se queda arriba mientras se baja (por qué ese `top`: `.parecidas-busqueda`, alta-parecidas.css). */
+.rf-hoja .rf-busca { position: sticky; top: -12px; z-index: 5; margin: 0 -1.5rem; padding: 12px 1.5rem 8px; background: var(--fondo-hoja); }
+.rf-hoja .rf-lista, .rf-hoja .rf-carta, .rf-hoja .rf-corre { overflow: visible; padding-inline: 0; }
+.rf-hoja .rf-op { min-height: 48px; padding-inline: 6px; }
+.rf-hoja .rf-titulo { padding-inline: 6px; }
+.rf-hoja .rf-mezcla, .rf-hoja .rf-dice { padding-inline: 0; }
+.rf-hoja .rf-tonos { padding-inline: 0; }
+.rf-hoja .rf-familia { grid-template-columns: minmax(0, 1fr); padding: 6px 0 12px; }
+.rf-hoja .rf-familia > p { line-height: 28px; }
+.rf-hoja .rf-familia:not([data-por-nombre]) > div { display: grid; grid-template-columns: repeat(auto-fill, 44px); justify-content: space-between; gap: 6px 0; }
+.rf-hoja .rf-carta .rf-tono { width: 44px; height: 44px; }
+.rf-hoja .rf-estampado { min-height: 44px; }
+.rf-hoja .rf-pie .btn-cayla { min-height: 52px; }

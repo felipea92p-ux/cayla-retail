@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cambiosDelAparato, estadoDeLaFoto, fotoGuardadaVieja, fotoParaCrear, fotoQueVuelve, paraGuardar, pideSinFondo, sinFondoAlLlegar, vistaDeLaFoto, type FotoDelModelo } from "./recepcion-foto-reglas";
+import { cambiosDelAparato, estadoDeLaFoto, fotoGuardadaVieja, fotoParaCrear, paraGuardar, pideSinFondo, vistaDeLaFoto, type FotoDelModelo } from "./recepcion-foto-reglas";
 
 const base: FotoDelModelo<string, string> = { archivo: "foto.jpg", vista: "blob:real", sinFondo: false };
 const conIA: FotoDelModelo<string, string> = { ...base, sinFondo: true, ia: { png: "png", vista: "blob:ia" } };
@@ -48,31 +48,6 @@ describe("la foto de un modelo al contar", () => {
     expect(fotoParaCrear(base, enCamino)).toEqual([{ archivo: "foto.jpg" }]);
     // La que ya llegó manda sobre el pedido.
     expect(fotoParaCrear(conIA, enCamino)).toEqual([{ archivo: "foto.jpg", ia: { png: "png", usar: true } }]);
-  });
-
-  it("«Quitar fondo» del primer paso arranca como llegó de Contar", () => {
-    expect(sinFondoAlLlegar({})).toBe(false);
-    expect(sinFondoAlLlegar({ ia: { png: "png", usar: true } })).toBe(true);
-    expect(sinFondoAlLlegar({ ia: { png: "png", usar: false } })).toBe(false);
-    expect(sinFondoAlLlegar({ iaEnCamino: Promise.resolve(null) })).toBe(true);
-  });
-});
-
-describe("la foto que vuelve de «Crear la prenda» a Contar", () => {
-  it("solo si Contar todavía tiene la que se reemplaza", () => {
-    expect(fotoQueVuelve(null, { archivo: "otra.jpg" }, "foto.jpg")).toBeNull();
-    // Se tomó otra foto en Contar mientras la IA de la hoja trabajaba: lo que llega tarde no la pisa.
-    expect(fotoQueVuelve({ archivo: "nueva.jpg" }, { archivo: "foto.jpg", ia: { png: "png", usar: true } }, "foto.jpg")).toBeNull();
-  });
-
-  it("una foto cambiada entra sin fondo hasta que llegue su versión sin fondo", () => {
-    expect(fotoQueVuelve({ archivo: "foto.jpg" }, { archivo: "otra.jpg" }, "foto.jpg")).toEqual({ mismaFoto: false, mismaIA: false, sinFondo: false });
-  });
-
-  it("la misma foto solo vuelve con su sin fondo, y dice si es la que ya tenía", () => {
-    expect(fotoQueVuelve({ archivo: "foto.jpg" }, { archivo: "foto.jpg" }, "foto.jpg")).toBeNull();
-    expect(fotoQueVuelve({ archivo: "foto.jpg" }, { archivo: "foto.jpg", ia: { png: "png", usar: true } }, "foto.jpg")).toEqual({ mismaFoto: true, mismaIA: false, sinFondo: true });
-    expect(fotoQueVuelve({ archivo: "foto.jpg", ia: { png: "png", vista: "blob:ia" } }, { archivo: "foto.jpg", ia: { png: "png", usar: false } }, "foto.jpg")).toEqual({ mismaFoto: true, mismaIA: true, sinFondo: false });
   });
 });
 
