@@ -53,9 +53,10 @@ async function enviosPorRecibir(ubicacionId: string): Promise<Respuesta> {
 /**
  * Lo que la puerta de Recibir ofrece arriba de «Llegó mercadería»: los envíos de órdenes de compra en camino (o ya abiertos) a esta sede y
  * las órdenes «directo» que llegan sin guía (decisión 48). Es SECUNDARIO: si una lectura falla, esa parte no sale; si fallan las dos, la
- * tarjeta no sale (`null`) y la puerta recibe igual.
+ * tarjeta no sale (`null`) y la puerta recibe igual. `sinEnvios` dice que la que falló es la de los envíos: sin ella, la portada tomaba la
+ * lista vacía por «Nada por terminar» (auditoría 2026-12-30).
  */
-export async function getPorRecibirEnLaSede(ubicacionId: string): Promise<{ envios: EnvioPorAbrir[]; ordenes: OrdenDirecta[] } | null> {
+export async function getPorRecibirEnLaSede(ubicacionId: string): Promise<{ envios: EnvioPorAbrir[]; ordenes: OrdenDirecta[]; sinEnvios: boolean } | null> {
   const [envios, ordenes] = await Promise.all([
     enviosPorRecibir(ubicacionId).catch((e: unknown) => ({ data: null, error: { message: String(e) } })),
     rpc(RPC_ORDENES_DIRECTAS, { p_ubicacion_id: ubicacionId }).catch((e: unknown) => ({ data: null, error: { message: String(e) } })),
@@ -63,7 +64,7 @@ export async function getPorRecibirEnLaSede(ubicacionId: string): Promise<{ envi
   if (envios.error) console.error(`${RPC_ENVIOS_POR_RECIBIR}: ${envios.error.message}`);
   if (ordenes.error) console.error(`${RPC_ORDENES_DIRECTAS}: ${ordenes.error.message}`);
   if (envios.error && ordenes.error) return null;
-  return { envios: envios.error ? [] : leerEnviosPorAbrir(envios.data), ordenes: ordenes.error ? [] : leerOrdenesDirectas(ordenes.data) };
+  return { envios: envios.error ? [] : leerEnviosPorAbrir(envios.data), ordenes: ordenes.error ? [] : leerOrdenesDirectas(ordenes.data), sinEnvios: Boolean(envios.error) };
 }
 
 /**

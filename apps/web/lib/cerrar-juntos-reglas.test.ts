@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { armarCierre, porQueAparte, seCierraJunto, textoAparte } from "./cerrar-juntos-reglas";
+import { readFileSync } from "node:fs";
+import { armarCierre, porLoEscritoAlCerrar, porQueAparte, seCierraJunto, textoAparte } from "./cerrar-juntos-reglas";
 import type { FilaDeEnvio } from "./envios-de-la-sede-reglas";
 import { leerConteosDelEnvio, type ConteosDelEnvio } from "./recepcion-conteo-reglas";
 import type { DetalleEnvio } from "./recepcion-envio-reglas";
@@ -39,6 +40,26 @@ describe("lo que dice la portada al lado del botón", () => {
     expect(textoAparte([fila(), fila({ sinProveedor: ["Kantu"] })])).toBe("A 1 le falta el proveedor");
     expect(textoAparte([fila({ sinProveedor: ["Kantu"] }), fila({ sinProveedor: ["Quena"] })])).toBe("A 2 les falta el proveedor");
     expect(textoAparte([fila({ calza: false }), fila({ sinProveedor: ["Quena"] })])).toBe("2 se cierran aparte");
+  });
+});
+
+describe("lo escrito en la hoja de cierre de un envío no se pierde al cerrarlo en bloque", () => {
+  it("con una nota o una guía escrita, ese envío se cierra desde su hoja", () => {
+    expect(porLoEscritoAlCerrar(null)).toBeNull();
+    expect(porLoEscritoAlCerrar({ nota: "", guia: null })).toBeNull();
+    expect(porLoEscritoAlCerrar({ nota: "   ", guia: null })).toBeNull();
+    expect(porLoEscritoAlCerrar({ nota: "Llegó mojada una caja", guia: null })).toBe("Tiene una nota escrita: ábrelo para cerrarlo con ella.");
+    expect(porLoEscritoAlCerrar({ nota: "", guia: "T001-22" })).toBe("Tiene una guía escrita: ábrelo para cerrarlo con ella.");
+    expect(porLoEscritoAlCerrar({ nota: "Ojo", guia: "T001-22" })).toBe("Tiene una nota y una guía escritas: ábrelo para cerrarlo con ellas.");
+  });
+
+  it("un cierre sin respuesta se repite tal cual: no se vuelve a leer el envío, que ya saldría cerrado", () => {
+    const fuente = readFileSync(new URL("../components/recepcion-envio/CerrarJuntos.tsx", import.meta.url), "utf8");
+    // El intento guardado va ANTES de la relectura: releer encontraba el envío cerrado y decía «Alguien lo cambió recién» de un cierre propio.
+    expect(fuente.indexOf("if (previo) return cerrar(previo);")).toBeGreaterThan(-1);
+    expect(fuente.indexOf("if (previo) return cerrar(previo);")).toBeLessThan(fuente.indexOf("leerConteos(id)"));
+    expect(fuente).toContain("if (esRespuestaIncierta(error)) return { texto: TEXTO_SIN_RESPUESTA, corta: true };");
+    expect(fuente).toContain("porLoEscritoAlCerrar(leerBorradorDelCierre(id, leidos.conteos.cierres.length))");
   });
 });
 

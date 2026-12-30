@@ -10,11 +10,12 @@ import { avisar } from "@/components/ui/Avisos";
 import { Boton, BotonEnlace } from "@/components/ui/campos";
 import { Casilla } from "@/components/ui/Casilla";
 import { Modal } from "@/components/ui/Modal";
-import { TEXTO_YA_NO_CALZA, armarCierre, porQueAparte, seCierraJunto } from "@/lib/cerrar-juntos-reglas";
+import { TEXTO_SIN_RESPUESTA, TEXTO_YA_NO_CALZA, armarCierre, porLoEscritoAlCerrar, porQueAparte, seCierraJunto, type CierreListo } from "@/lib/cerrar-juntos-reglas";
 import { diaLargo } from "@/lib/ingresos-reglas";
 import { marcasDichas, type FilaDeEnvio } from "@/lib/envios-de-la-sede-reglas";
-import { esFalloDeRed } from "@/lib/error-escritura";
+import { esFalloDeRed, esRespuestaIncierta } from "@/lib/error-escritura";
 import { diaLima } from "@/lib/fechas-lima";
+import { leerBorradorDelCierre } from "@/lib/recepcion-cierre-borrador";
 import { cerrarConteo, leerConteos, ponerProveedorDeMarca } from "@/lib/recepcion-conteo-acciones";
 import { HINT_CONTEO_CAMBIADO, mensajeAlGuardar, textoPrendas } from "@/lib/recepcion-conteo-reglas";
 import { leerDetalleDelEnvio } from "@/lib/recepcion-envio-acciones";
@@ -57,7 +58,8 @@ export function CerrarJuntos({
   const [fallas, setFallas] = useState<Readonly<Record<string, string>>>({});
   const [corte, setCorte] = useState<string | null>(null);
   const [cerrando, setCerrando] = useState(false);
-  const tokens = useRef(new Map<string, string>());
+  /** El cierre que ya salió de aquí por cada envío, tal como se mandó: un reintento lo repite igual y la base lo reconoce. */
+  const intentos = useRef(new Map<string, { token: string; version: number; lineas: CierreListo["lineas"] }>());
 
   const elegidos = lista.filter((f) => !sin.has(f.clave) && !listos.has(f.clave));
   const abiertos = Object.keys(fallas).length;
@@ -70,18 +72,32 @@ export function CerrarJuntos({
       corta: !!e && (esFalloDeRed({ message: e.message ?? "", code: e.code ?? null }) || esErrorDeResponsable(e)),
     });
     const id = f.envio!.id;
+    const cerrar = async (i: { token: string; version: number; lineas: CierreListo["lineas"] }) => {
+      const { error } = await cerrarConteo({ p_despacho_id: id, p_version: i.version, p_lineas: i.lineas, p_nota: null, p_token: i.token }, firma, null, { sinEspera: true });
+      if (!error) return null;
+      // Sin respuesta (se cortó, o el camino contestó 502/504) la base pudo haberlo cerrado: el intento se guarda para repetirlo igual, y la
+      // fila se detiene ahí con su casilla marcada. Un rechazo de verdad deshizo todo en la base: ese intento ya no vale.
+      if (esRespuestaIncierta(error)) return { texto: TEXTO_SIN_RESPUESTA, corta: true };
+      intentos.current.delete(id);
+      return falla(error, "cerrar el envío");
+    };
+    // Un cierre que se quedó sin respuesta se repite TAL CUAL (misma marca, mismos datos): si la base ya lo había guardado, contesta lo mismo.
+    // Volver a leerlo lo encontraba cerrado y decía «Alguien lo cambió recién» de un cierre que era de esta misma persona.
+    const previo = intentos.current.get(id);
+    if (previo) return cerrar(previo);
     const [leidos, traia] = await Promise.all([leerConteos(id), f.sinAviso ? null : leerDetalleDelEnvio(id)]);
     if (leidos.error || traia?.error) return falla(leidos.error ?? traia?.error, "leer el envío");
+    const escrito = leidos.conteos ? porLoEscritoAlCerrar(leerBorradorDelCierre(id, leidos.conteos.cierres.length)) : null;
+    if (escrito) return { texto: escrito, corta: false };
     const cierre = leidos.conteos && armarCierre(leidos.conteos, traia?.detalle ?? null);
     if (!cierre) return { texto: TEXTO_YA_NO_CALZA, corta: false };
     for (const p of cierre.proveedores) {
       const { error } = await ponerProveedorDeMarca({ p_despacho_id: id, p_marca_id: p.marcaId, p_proveedor_id: p.proveedorId }, firma, { sinEspera: true });
       if (error) return falla(error, "poner de quién llegó");
     }
-    const token = tokens.current.get(id) ?? crypto.randomUUID();
-    tokens.current.set(id, token);
-    const { error } = await cerrarConteo({ p_despacho_id: id, p_version: f.version!, p_lineas: cierre.lineas, p_nota: null, p_token: token }, firma, null, { sinEspera: true });
-    return error ? falla(error, "cerrar el envío") : null;
+    const intento = { token: crypto.randomUUID(), version: f.version!, lineas: cierre.lineas };
+    intentos.current.set(id, intento);
+    return cerrar(intento);
   }
 
   async function cerrarTodos(cerrarHoja: () => void) {
@@ -164,7 +180,7 @@ export function CerrarJuntos({
           {/* Lo que salió mal va con los botones: la lista es larga y abajo de ella no se vería. */}
           <div className="pie-hoja-fijo space-y-3 pt-2">
             {corte && (
-              <Aviso tono="error" titulo={listos.size > 0 ? `Se cerraron ${n(listos.size)}` : "No se cerró ninguno"}>
+              <Aviso tono="error" titulo={listos.size > 0 ? `Se cerraron ${n(listos.size)}` : corte === TEXTO_SIN_RESPUESTA ? "Se quedó sin respuesta" : "No se cerró ninguno"}>
                 {corte}
               </Aviso>
             )}

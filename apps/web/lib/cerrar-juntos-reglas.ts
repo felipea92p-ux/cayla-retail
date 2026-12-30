@@ -33,6 +33,19 @@ export function textoAparte(completos: readonly FilaDeEnvio[]): string | null {
 
 /** Lo que cambió entre que se vio la lista y se fue a cerrar. */
 export const TEXTO_YA_NO_CALZA = "Alguien lo cambió recién: ábrelo para ver qué falta.";
+/** El cierre salió y no volvió respuesta: pudo guardarse. Se repite igual, con su misma marca. */
+export const TEXTO_SIN_RESPUESTA = "No hubo respuesta y no sabemos si se cerró. Vuelve a tocar «Cerrar»: no se cierra dos veces.";
+
+/**
+ * Lo escrito en la hoja de cierre de ESE envío y todavía sin guardar (vive en el aparato, `recepcion-cierre-borrador.ts`). «Cerrar juntos»
+ * cierra sin nota ni guía: con una escrita, ese envío se cierra desde su hoja, donde sí viaja (auditoría 2026-12-30: se perdía sin aviso).
+ */
+export function porLoEscritoAlCerrar(borrador: { nota: string; guia: string | null } | null): string | null {
+  const nota = (borrador?.nota ?? "").trim() !== "";
+  const guia = (borrador?.guia ?? null) !== null;
+  if (!nota && !guia) return null;
+  return `Tiene ${nota && guia ? "una nota y una guía escritas" : nota ? "una nota escrita" : "una guía escrita"}: ábrelo para cerrarlo con ${nota && guia ? "ellas" : "ella"}.`;
+}
 
 export type CierreListo = {
   /** Los proveedores que la base propone y se guardan antes de cerrar (ADR-0752), marca por marca. */

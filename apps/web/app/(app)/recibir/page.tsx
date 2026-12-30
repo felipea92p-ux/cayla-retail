@@ -306,7 +306,7 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
           <EnviosDeLaSede
             envios={porRecibirEnLaSede?.envios ?? []}
             ordenes={deOrdenes?.ordenes ?? []}
-            sinLeerPorRecibir={!deOrdenes}
+            sinLeerPorRecibir={!deOrdenes || deOrdenes.sinEnvios}
             sede={persona.ubicacionEtiqueta}
             proveedoresSinAviso={proveedoresSinAviso}
             portada={portada}
