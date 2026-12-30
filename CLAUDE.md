@@ -115,7 +115,7 @@ el detector de `/abrir-pr` y no guarda nada (ADR-0697); un resumen corto llega s
 anota filas a mano: `docs/SESIONES-ACTIVAS.md` quedó como historia. Luego
 leo **el camino mínimo**: este archivo (las reglas de `.claude/rules/` se cargan solas al tocar su carpeta),
 `docs/datos/15-COMO-OPERA-CAYLA.md`, `docs/datos/00-MAPA.md`, `docs/datos/generado/AVIARIO.md` y, si existe,
-`docs/pantallas/<pantalla>.md`. La bitácora y el backlog **se buscan, no se leen enteros** (por módulo, término o entrada reciente):
+`docs/pantallas/<pantalla>.md`. Lo pendiente que importa está en `docs/backlog/VIVAS.md` (30 como mucho). La bitácora y el resto del backlog **se buscan, no se leen enteros** (por módulo, término o entrada reciente):
 `grep -rn <término> docs/bitacora docs/backlog docs/BITACORA.md docs/BACKLOG.md`; lo más reciente, `ls docs/bitacora | tail`. Solo
 los leo completos en una auditoría o planificación global. Trabajo en pasos verificables (principio 7), cada uno con "cómo verificas
 tú que funciona" explícito. Al cerrar un paso o la sesión: **una entrada, un archivo (ADR-0259, desde el 2026-09-29)**: las 3 líneas

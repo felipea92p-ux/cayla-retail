@@ -357,9 +357,10 @@ caso(
 // Las políticas que usan la puerta desde 20261015221000 (lecturas y altas de retail) y 20261015222000 (subidas a storage). Antes pedían
 // solo «tener sesión», que una terminal ya tiene: la puerta no les abre nada nuevo a las terminales, solo deja fuera a quien no es de
 // retail. Una política nueva que la use tiene que sumarse aquí, después de revisar qué le abre a una terminal.
+// Las dos de `avio_clases` (20261230194000) son el mismo caso: pedían solo tener sesión.
 const POLITICAS_CON_LA_PUERTA = {
   retail: [
-    "activos_fijos_select", "categoria_patrones_select", "categoria_tallas_select", "categoria_tejidos_select", "categorias_select",
+    "activos_fijos_select", "avio_clases_select", "avio_clases_insert_autenticado", "categoria_patrones_select", "categoria_tallas_select", "categoria_tejidos_select", "categorias_select",
     "codigos_barras_select", "codigos_correlativos_select", "codigos_descuento_select", "colores_select", "colores_insert_autenticado",
     "configuracion_empresa_select", "cotizaciones_maquila_select", "etiqueta_categorias_select", "etiquetas_select",
     "etiquetas_insert_autenticado", "familias_select", "gastos_select", "insumos_select_autenticado", "marca_proveedores_select",
@@ -373,7 +374,7 @@ const POLITICAS_CON_LA_PUERTA = {
 };
 const lista = (nombres) => nombres.map((n) => `'${n}'`).join(", ");
 caso(
-  "RADIO DEL CAMBIO: las únicas políticas que usan la puerta son las de 20261015221000 y 20261015222000 (antes pedían solo tener sesión, que una terminal ya tenía) y la de lectura de las telas, `materiales`, de 20261028175000 (ADR-0554: se lee igual que `insumos`), y ninguna vista ni función de otro schema depende de ella",
+  "RADIO DEL CAMBIO: las únicas políticas que usan la puerta son las de 20261015221000 y 20261015222000 (antes pedían solo tener sesión, que una terminal ya tenía) y la de lectura de las telas, `materiales`, de 20261028175000 (ADR-0554: se lee igual que `insumos`), las de las clases de avío, de 20261230194000, y ninguna vista ni función de otro schema depende de ella",
   `select concat_ws(',',
      (select count(*) from pg_policies where coalesce(qual, '') || coalesce(with_check, '') ~ 'fn_tiene_acceso_retail'
         and not ((schemaname = 'retail' and policyname in (${lista(POLITICAS_CON_LA_PUERTA.retail)}))

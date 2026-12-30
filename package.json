@@ -649,6 +649,8 @@
     "pruebas:partes-sin-deadlock": "node scripts/pruebas/partes_sin_deadlock.mjs",
     "pruebas:puerta-de-cada-funcion": "node scripts/pruebas/puerta_de_cada_funcion.mjs",
     "pruebas:permisos-de-los-cron": "node scripts/pruebas/permisos_de_los_cron.mjs",
+    "pruebas:venta-descartada": "node scripts/pruebas/venta_descartada.mjs",
+    "pruebas:llamadas-de-la-web": "node scripts/pruebas/llamadas_de_la_web.mjs",
     "pruebas:recuperacion-consultas": "node scripts/pruebas/recuperacion_consultas.mjs",
     "caja:verificar": "node scripts/caja/verificar.mjs",
     "datos:generar": "node scripts/datos/generar.mjs",
