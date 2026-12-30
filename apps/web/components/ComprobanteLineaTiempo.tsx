@@ -12,7 +12,7 @@ import type { EstadoNodo, LineaTiempo, NodoLinea } from "@/lib/comprobante-linea
 // detalle puede calcularlo y pasárselo sin arrastrar funciones a la frontera cliente.
 //
 // Movimiento: el nodo hace un «pop» cuando su estado cambia (p. ej. al saldarse el pago tras `router.refresh()`,
-// que deja el componente montado) y su tilde se traza. Al abrir, no: el detalle ya entra en cascada.
+// que deja el componente montado) y su tilde se traza; el de «Pago», al quedar pagada, gira y sube con rebote (ADR-0136, act. 2026-12-29). Al abrir, no: el detalle ya entra en cascada.
 
 const ICONOS: Record<NodoLinea["clave"], typeof Package> = { registrado: FileText, mercaderia: Package, pago: Banknote };
 const ORDEN_ESTADO: Record<EstadoNodo, number> = { pendiente: 0, parcial: 1, hecho: 2 };
@@ -48,12 +48,14 @@ function Nodo({ nodo }: { nodo: NodoLinea }) {
     setPrevio(nodo.estado);
     setPon(ORDEN_ESTADO[nodo.estado] > ORDEN_ESTADO[previo]);
   }
+  // Quedar pagada pasa una vez por factura: el hito «Pago» celebra con su visto (rebote y desenfoque, comprobantes-rebote.css). Los demás, su pop de siempre.
+  const saldado = nodo.clave === "pago" && nodo.estado === "hecho";
   const Icono = nodo.estado === "hecho" && nodo.clave !== "registrado" ? Check : ICONOS[nodo.clave];
   return (
     <div className="cd-nodo" data-estado={nodo.estado} role="listitem">
-      <div className={`cd-pt ${pon ? "anim-pop" : ""}`} onAnimationEnd={() => setPon(false)}>
+      <div className={`cd-pt ${pon ? (saldado ? "cd-saldado" : "anim-pop") : ""}`} onAnimationEnd={() => setPon(false)}>
         {/* Al pasar a «hecho» el ícono cambia de componente (Package/Banknote → Check): React lo monta de nuevo y el tilde se traza (`check-trazo`). */}
-        <Icono aria-hidden className={`h-4 w-4 ${Icono === Check ? "check-trazo" : ""}`} style={{ "--d": "250ms" } as React.CSSProperties} />
+        <Icono aria-hidden className={`h-4 w-4 ${Icono === Check ? "check-trazo" : ""}`} style={{ "--d": nodo.clave === "pago" ? "80ms" : "250ms" } as React.CSSProperties} />
       </div>
       <p className="label-cayla text-xs text-tinta/65">{nodo.titulo}</p>
       <p className="-mt-1 text-sm text-tinta/55">{nodo.detalle}</p>

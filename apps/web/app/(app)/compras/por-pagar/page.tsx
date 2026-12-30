@@ -1,6 +1,6 @@
 import { exigirModulo } from "@/lib/persona-actual";
 import { getMarcasDeCompras } from "@/lib/marcas-de-compras";
-import { listarPorPagar, getPagosDeCompras, getResumenCompras, filtrosDesdeParams, getProveedoresActivos, getCompra, type ParamsCompras } from "@/lib/compras";
+import { listarPorPagar, getPagosDeCompras, getResumenCompras, filtrosDesdeParams, getProveedoresActivos, getCompra, soles, type ParamsCompras } from "@/lib/compras";
 import { getDeudaPorVencimiento, getNotasPendientes, getPorPagarTramos, getResumenComprasExtra, getSalidasCaja30d } from "@/lib/compras-indicadores";
 import { getProveedores } from "@/lib/proveedores";
 import { getUbicaciones } from "@/lib/ubicaciones";
@@ -8,7 +8,7 @@ import { diaMes, hoyLima, sumarDias } from "@/lib/fechas-lima";
 import { idsConFaltanteCerrado } from "@/lib/nota-pendiente-reglas";
 import { concentracionPorProveedor } from "@/lib/por-pagar-reglas";
 import { TarjetaCifra } from "@/components/ui/TarjetaCifra";
-import { CifraQueCuenta } from "@/components/ui/CifraQueCuenta";
+import { CifraQueSalta } from "@/components/ui/CifraQueSalta";
 import { FiltrosCompras } from "@/components/FiltrosCompras";
 import { Paginacion, leerCursor } from "@/components/Paginacion";
 import { PagoDesdeUrl } from "@/components/CompraDetallePanel";
@@ -39,7 +39,7 @@ import { Volver } from "@/components/ui/Volver";
 //      del mismo proveedor en una sola transferencia (D3).
 //
 // Por pagar responde (2026-09-19, spike `docs/maquetas/por-pagar-spike-2026-09/`, mismo modelo que ADR-0128):
-// la pantalla llega escalonada (cada pieza sube y se asienta, las cifras cuentan desde 0, las barras se llenan)
+// la pantalla llega escalonada (cada pieza sube y se asienta, las cifras saltan, las barras se llenan)
 // y sus piezas conversan — apuntar a un tramo, una semana de caja o un proveedor enciende las filas que le
 // corresponden (`PorPagarContexto`). Todo eso es presentación: las cifras y los filtros son los de siempre.
 export default async function PorPagarPage({ searchParams }: { searchParams: Promise<ParamsCompras & { agrupar?: string; marcar?: string }> }) {
@@ -152,12 +152,12 @@ export default async function PorPagarPage({ searchParams }: { searchParams: Pro
 
         {/* Cuatro cifras, todas con acción. `grid-cols-2` también en celular: con las tarjetas
             apiladas a ancho completo la lista —lo que se vino a ver— quedaba a ~830 px de scroll.
-            «Deuda total» ocupa las dos columnas por ser la cifra ancla. Las cifras cuentan desde 0 al llegar
-            y, cuando algo las mueve (un pago), cuentan hasta su valor nuevo. */}
+            «Deuda total» ocupa las dos columnas por ser la cifra ancla. Las cifras saltan dígito a dígito al llegar
+            y cuando algo las mueve (un pago): excepción con rebote de ADR-0136, act. 2026-12-29. */}
         <div className="@container">
           <div data-guia="por-pagar.cifras" className="grid grid-cols-2 gap-3 @[36rem]:grid-cols-4">
             <div className="col-span-2 @[36rem]:col-span-1 [&>*]:h-full">
-              <TarjetaCifra punto="neutro" etiqueta="Deuda total" valor={<CifraQueCuenta valor={resumen.deuda} formato="soles" alMontar />} {...entra(1)}>
+              <TarjetaCifra punto="neutro" etiqueta="Deuda total" valor={<CifraQueSalta texto={soles(resumen.deuda)} />} {...entra(1)}>
                 {conDeuda ? cifra(resumen.conSaldo, "comprobante", "comprobantes") : "Todo pagado"}
               </TarjetaCifra>
             </div>
@@ -166,7 +166,7 @@ export default async function PorPagarPage({ searchParams }: { searchParams: Pro
               punto="neutro"
               tono={resumen.vencidas > 0 ? "text-rojo" : undefined}
               etiqueta="Vencido"
-              valor={<CifraQueCuenta valor={resumen.vencido} formato="soles" alMontar />}
+              valor={<CifraQueSalta texto={soles(resumen.vencido)} />}
               href={resumen.vencidas > 0 ? "/compras/por-pagar?vencidas=1" : undefined}
               {...entra(2)}
             >
@@ -178,14 +178,14 @@ export default async function PorPagarPage({ searchParams }: { searchParams: Pro
               tono={resumen.porVencer > 0 ? "text-ambar-profundo" : undefined}
               detalleTono={resumen.porVencer > 0 ? "text-ambar-profundo" : undefined}
               etiqueta="Vence esta semana"
-              valor={<CifraQueCuenta valor={resumen.porVencerMonto} formato="soles" alMontar />}
+              valor={<CifraQueSalta texto={soles(resumen.porVencerMonto)} />}
               href={resumen.porVencer > 0 ? "#tramo-semana" : undefined}
               {...entra(3)}
             >
               {resumen.porVencer > 0 ? `${cifra(resumen.porVencer, "comprobante", "comprobantes")} · hasta el ${hastaSemana}` : "Nada por vencer"}
             </TarjetaCifra>
             {conDeuda && extra.topProveedorNombre ? (
-              <TarjetaCifra punto="neutro" etiqueta="Mayor deuda" valor={<CifraQueCuenta valor={extra.topProveedorPct} formato="porcentaje" alMontar />} {...entra(4)} className="anim-entra col-span-2 @[36rem]:col-span-1">
+              <TarjetaCifra punto="neutro" etiqueta="Mayor deuda" valor={<CifraQueSalta texto={`${Math.round(extra.topProveedorPct)} %`} />} {...entra(4)} className="anim-entra col-span-2 @[36rem]:col-span-1">
                 {extra.topProveedorNombre}
                 <BarraConcentracion segmentos={segmentos} proveedorActivo={filtros.proveedorId ?? null} />
               </TarjetaCifra>

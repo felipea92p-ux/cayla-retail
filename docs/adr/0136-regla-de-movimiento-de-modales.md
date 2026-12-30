@@ -733,3 +733,29 @@ filtros». La franja «El piso de esta tienda nunca se ha cuadrado» ocupaba uno
   por pedido de Felipe. Tocarlo abre una hoja con el aviso entero y «Cuadrar el piso».
 - **Solo bajo 640 px.** Desde 640 px la franja sigue sobre las tarjetas y nada late.
 - **Quieto, avisa el número** (ADR-0625), igual que en Productos.
+
+## Actualización 2026-12-29 — Comprobantes de proveedor: seis piezas a los tiempos con nombre y dos con rebote y desenfoque
+
+Felipe pidió ver los tiempos sueltos de un módulo y «cómo se usarían con las que tienen rebote y desenfoque, para ver si se cambian las
+reglas». Se armó `docs/maquetas/movimiento-rebote-2026-12` (hoy, los cuatro tiempos de ADR-0611, y las recetas de transitions.dev) y eligió
+pieza por pieza.
+
+- **La regla no cambia:** en seis de ocho eligió los tiempos con nombre. «Sin rebote» y «sin desenfoque» siguen valiendo para todo el ERP.
+- **Con los tiempos con nombre:** el contenido del detalle que entra en cascada (iba a 500 ms y 55 ms entre piezas, los de antes de ADR-0611:
+  lo último llegaba 1 s después), las filas de Órdenes de compra, los conectores de la línea de tiempo (esperaban 650 ms y tardaban 1.000), el
+  pago nuevo y su tinte (600 y 1.800), el medio de pago (300) y lo demás de `comprobantes-detalle.css`. La pestaña ya lo cumplía.
+- **Dos excepciones nuevas, con rebote y desenfoque:**
+  1. **Las cuatro cifras de Compras ▸ Por pagar** (`<CifraQueSalta>`): cada dígito sube, se pasa un 3 % y se asienta, 730 ms, al llegar y cuando un
+     pago las mueve. Antes contaban desde 0 en 800 ms (`CifraQueCuenta`, que sigue en el resto).
+  2. **El hito «Pago» de la línea de tiempo al quedar pagada** con el detalle abierto: gira, sube y se pasa, 500 ms. Al abrir una factura ya
+     pagada no corre.
+- **Por qué ahí sí:** pasan pocas veces y son un logro o su consecuencia. El costo conocido es que el monto no se lee unos 150 ms mientras salta;
+  por eso no va en una cifra que cambia a cada rato (un total que se escribe, Vender).
+- **Límites:** una vez, sin bucle, solo `transform`, `translate`, `opacity` y `filter`, quietas si el aparato no encendió las animaciones o pide menos.
+- **Rendimiento:** el desenfoque de letra no perdió cuadros en una Mac M4 (7 y 40 filas, procesador frenado 6 veces). No se midió en el equipo de una
+  sede ni en Safari.
+- **De dónde sale:** recetas «Number pop-in» y «Success check» de transitions.dev (Jakub Antalik), adaptadas. Se evaluó instalar su skill y se
+  descartó: trae su propia escala de tiempos y se activaría en casi toda tarea de interfaz, compitiendo con `/movimiento`.
+- **Dónde vive y cómo se vigila:** `app/estilos/comprobantes-rebote.css`, `components/ui/CifraQueSalta.tsx`, `lib/cifra-salta.ts` y
+  `components/ComprobanteLineaTiempo.tsx`. `lib/comprobantes-movimiento.test.ts` falla si vuelve un número suelto, si otra hoja usa una curva que
+  se pasa o si otra pantalla usa la cifra que salta.

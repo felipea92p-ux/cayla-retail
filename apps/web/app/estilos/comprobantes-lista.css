@@ -1,6 +1,7 @@
 /* ---- Comprobantes · lista (ADR-0136) ----
    Estilos y keyframes propios de la lista de Comprobantes (/compras).
-   Reglas de la casa: curva var(--ease-cayla) (entradas) y var(--ease-salida); duraciones 200–500 ms; sin
+   Reglas de la casa: curva var(--ease-cayla) (entradas) y var(--ease-salida); los cuatro tiempos con nombre en la fila
+   y el indicador (Felipe 2026-12-29); sin
    rebote, nunca en bucle salvo lo que ya existe; `backwards` y no `both` cuando la pieza luego se
    mueve con hover; y CADA clase animada se apaga con movimiento reducido (bloque al final de este archivo).
    Los modales NO definen su propia entrada: heredan la de `<Modal>` (globals.css, «REGLA DE MODALES»).
@@ -94,8 +95,8 @@
     opacity: 0;
     pointer-events: none;
     transition:
-      transform 500ms var(--ease-cayla),
-      width 500ms var(--ease-cayla);
+      transform var(--t-cambio) var(--ease-cayla),
+      width var(--t-cambio) var(--ease-cayla);
   }
   /* Desde el 2026-10-06 (ADR-0358) solo queda el subrayado en tinta de la pestaña de vista (`Pestanas`): la línea roja, la
      pastilla oscura del segmento y sus marcas estáticas (`cmp-tab-activa`, `cmp-seg-activa`) ya no las usaba nadie. La marca
@@ -104,17 +105,13 @@
   .cmp-ind-tinta { background: var(--color-tinta); }
 
   /* ---------- Filas ---------- */
-  /* Entrada escalonada: la de la regla de movimiento (`cayla-entrada`, 420 ms, ≤ 40 ms entre filas). El
-     `--base` espera a que entren cabecera y tarjetas la primera vez; `ComprobantesListaFilas` lo pone en
-     0 pasada esa entrada (`data-listo`), así las filas que llegan al cambiar de vista solo se desfasan
-     entre sí. Las que ya estaban NO se re-animan: React conserva su DOM y una animación CSS no se repite. */
-  .cmp-filas { --base: 300ms; }
-  .cmp-filas[data-listo] { --base: 0ms; }
+  /* Entrada escalonada: la de la regla de movimiento (`cayla-entrada`, `--t-hoja`, 18 ms entre filas). Las que ya estaban NO se
+     re-animan al cambiar de vista: React conserva su DOM y una animación CSS no se repite. */
   .cmp-fila {
     position: relative;
-    transition: background-color 260ms var(--ease-cayla);
-    animation: cayla-entrada 420ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--base, 0ms) + var(--k, 0) * 38ms);
+    transition: background-color var(--t-resp) var(--ease-cayla);
+    animation: cayla-entrada var(--t-hoja) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--k, 0) * 18ms);
   }
   /* La barrita de acento crece desde el centro en el borde izquierdo (mismo gesto que Proveedores). */
   .cmp-fila::before {
@@ -128,7 +125,7 @@
     background: var(--color-rojo);
     transform: scaleY(0);
     pointer-events: none;
-    transition: transform 350ms var(--ease-cayla);
+    transition: transform var(--t-cambio) var(--ease-cayla);
   }
   .cmp-fila:focus-visible { background-color: color-mix(in srgb, var(--color-tinta) 3%, transparent); }
   @media (hover: hover) {
@@ -156,49 +153,16 @@
   .cmp-flecha-fila {
     color: color-mix(in srgb, var(--color-tinta) 50%, transparent); /* contraste: gráfico sobre papel, hueso */
     transition:
-      transform 260ms var(--ease-cayla),
-      color 260ms var(--ease-cayla);
+      transform var(--t-cambio) var(--ease-cayla),
+      color var(--t-resp) var(--ease-cayla);
   }
   .cmp-fila:focus-visible .cmp-flecha-fila { transform: translateX(4px); color: var(--color-rojo); }
   @media (hover: hover) {
     .cmp-fila:hover .cmp-flecha-fila { transform: translateX(4px); color: var(--color-rojo); }
   }
-  .cmp-total { transition: transform 260ms var(--ease-cayla); }
+  .cmp-total { transition: transform var(--t-cambio) var(--ease-cayla); }
   @media (hover: hover) {
     .cmp-fila:hover .cmp-total { transform: translateX(-2px); }
-  }
-
-  /* ---------- La fila apilada (auditoría al milímetro, 2026-11-12) ---------- */
-  /* Bajo el corte de la tabla (880 px de TABLA, no de ventana: tabla-corte.css, ADR-0610 act.) la fila pasaba a un dato por
-     renglón: 10 renglones por factura a 1024 px con el lateral abierto, y el Total abajo, a la izquierda y sin su título. Esta es
-     su cara propia: proveedor con el Total (y su título) a la derecha; debajo, fecha y documento lado a lado; al final, los dos
-     estados (uno bajo el otro si la tabla no llega a 560 px, o sus chips se pisan). El corte no cambia, solo cómo se ve la fila.
-     Gana sobre el `!important` de tabla-corte.css porque esta capa (`components`) es una capa y aquel no: entre `!important`,
-     lo que está en una capa le gana a lo que no. */
-  @container tabla (max-width: 879.98px) {
-    .cmp-fila.tabla-corte-880 {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto !important;
-      grid-template-areas: "proveedor proveedor total" "emision documento documento" "recepcion pago pago";
-      /* `!important` también aquí: `gap-y-1` y `sm:items-baseline` de la fila son utilidades, que van en una capa posterior. */
-      row-gap: 8px !important;
-      align-items: start !important;
-    }
-    .cmp-fila .cmp-c-emision { grid-area: emision; }
-    .cmp-fila .cmp-c-proveedor { grid-area: proveedor; }
-    .cmp-fila .cmp-c-documento { grid-area: documento; }
-    .cmp-fila .cmp-c-recepcion { grid-area: recepcion; }
-    .cmp-fila .cmp-c-pago { grid-area: pago; }
-    .cmp-fila.tabla-corte-880 > .cmp-total {
-      grid-area: total;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      text-align: right !important;
-    }
-    .cmp-fila .cmp-total-titulo { display: block !important; } /* le gana a `hidden`, una utilidad */
-  }
-  @container tabla (max-width: 559.98px) {
-    .cmp-fila.tabla-corte-880 { grid-template-areas: "proveedor proveedor total" "emision documento documento" "recepcion recepcion recepcion" "pago pago pago"; }
   }
 
   /* ---------- «Vencida»: el punto que late ---------- */

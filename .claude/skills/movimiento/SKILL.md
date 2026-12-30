@@ -62,7 +62,8 @@ Fuentes cortas entre paréntesis; el detalle, en `referencia/fuentes.md`. Receta
 11. **Entrar, asentarse o cambiar en su sitio:** `--ease-cayla` (`cubic-bezier(0.32, 0.72, 0.24, 1)`). **Salir:** `--ease-salida` (`0.4, 0, 1, 1`).
     **`linear`** solo para lo continuo (el hilo que barre, el giro de espera). Nunca `ease` por defecto ni una curva propia. En GSAP, `caylaEase`
     → `[Práctica]` (Primer, Polaris, Fluent: lineal solo en spinners).
-12. **Sin rebote.** La única pieza con un rebote es la gota de «Hay una versión nueva» (ADR-0422), uno solo → `[Práctica]` (Apple: bounce 0 por
+12. **Sin rebote.** Solo tres piezas lo tienen, una vez cada una: la gota de «Hay una versión nueva» (ADR-0422) y, en Compras, las cifras de Por
+    pagar y el visto de una factura que queda pagada (ADR-0136 act. 2026-12-29) → `[Práctica]` (Apple: bounce 0 por
     defecto, > 0,4 exagerado; Material 3: los efectos nunca sobrepasan).
 13. **Resortes:** el repo no tiene token. Lo que se arrastra con el dedo (la hoja del celular, ADR-0479) sale con la velocidad del dedo y sin rebote
     → ver propuesta 5 → `[Práctica]` (WWDC18 «Designing Fluid Interfaces»; WWDC23 «Animate with springs»). No hay estudio que compare resortes con Bézier.
