@@ -61,11 +61,11 @@
     ],
     "components/mi-plata/PorDefinir.tsx": [
       "Boton «Definir»",
-      "CampoSelect «¿Qué es?»",
+      "Desplegable «{b.categoriaId ?? \"\"}»",
       "CampoMonto «Se vende a»",
       "ComboResponsable «{responsable}»",
-      "Boton «Cancelar»",
-      "Boton «Guardar»"
+      "Boton «Saltar»",
+      "Boton «{guia.frase ?? undefined}»"
     ]
   }
 }

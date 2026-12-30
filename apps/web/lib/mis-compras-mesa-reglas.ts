@@ -6,9 +6,9 @@ import { MONTO_MAXIMO_PLATA, problemaDeMonto } from "./fondos-reglas";
 import type { CampoDeGuia } from "./guia-campos";
 import { diaLima } from "./fechas-lima";
 import { nombreDelDia, siglaTienda, type CompraAnotada, type MiPlata } from "./mi-plata-reglas";
-import type { MarcasDeCompras } from "./marcas-de-compras-reglas";
+import { marcasDichas, type MarcasDeCompras } from "./marcas-de-compras-reglas";
 import type { FilaMovimiento } from "./mis-compras-lista-reglas";
-import { marcasDichas, prendasDichas, type Voz } from "./mis-compras-portada-reglas";
+import { prendasDichas, type Voz } from "./mis-compras-portada-reglas";
 import { leerMontoPlata } from "./monto-plata-reglas";
 
 // La mesa de Mis compras (ADR-0782, maqueta docs/maquetas/mis-compras-mesa-2026-12/, Felipe 2026-12-29): a la izquierda lo anotado en la ronda, a la

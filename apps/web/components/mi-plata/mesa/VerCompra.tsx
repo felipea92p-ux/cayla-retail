@@ -8,6 +8,7 @@ import { Chip } from "@/components/ui/Chip";
 import { textoSticker } from "@/lib/compra-bolsas-reglas";
 import { MEDIOS_PAGO_COMPRA, TIPOS_PAPEL, nombreCortoTienda, nombreSinSociedad, type TipoPapel } from "@/lib/compra-rapida-reglas";
 import { soles } from "@/lib/compras-reglas";
+import type { MarcasDeCompras } from "@/lib/marcas-de-compras-reglas";
 import { horaDeMovimiento, siglaTienda, type CompraAnotada } from "@/lib/mi-plata-reglas";
 import type { FilaMovimiento } from "@/lib/mis-compras-lista-reglas";
 import { cuandoSeAnoto } from "@/lib/mis-compras-mesa-reglas";
@@ -31,7 +32,7 @@ function destinosDe(c: CompraAnotada): Destino[] {
   return c.tiendas.map((t) => ({ clave: t, tienda: t, sticker: null, prendas: c.tiendas.length === 1 ? c.prendas : 0, monto: null, envio: null, falta: c.porMandar.includes(t) }));
 }
 
-export function VerCompra({ c, fila, envios, hoy, voz }: { c: CompraAnotada; fila: FilaMovimiento; envios: readonly EnvioMio[]; hoy: string; voz: Voz }) {
+export function VerCompra({ c, fila, compras, marcas, envios, hoy, voz }: { c: CompraAnotada; fila: FilaMovimiento; /** Las compras a la vista: un envío lleva bolsas de varias. */ compras: CompraAnotada[]; marcas?: MarcasDeCompras; envios: readonly EnvioMio[]; hoy: string; voz: Voz }) {
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [envio, setEnvio] = useState<EnvioMio | null>(null);
   // Quien abrió la hoja recibe el foco al cerrarla.
@@ -141,7 +142,7 @@ export function VerCompra({ c, fila, envios, hoy, voz }: { c: CompraAnotada; fil
         )}
       </footer>
       {corrigiendo && <HojaCorregirCompra papelId={c.id} onClose={() => setCorrigiendo(false)} volverA={origen} />}
-      {envio && <HojaEnvio e={envio} hoy={hoy} onClose={() => setEnvio(null)} volverA={origen} />}
+      {envio && <HojaEnvio e={envio} hoy={hoy} compras={compras} marcas={marcas} onClose={() => setEnvio(null)} volverA={origen} />}
     </article>
   );
 }

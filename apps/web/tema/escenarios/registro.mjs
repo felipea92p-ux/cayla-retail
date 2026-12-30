@@ -1886,7 +1886,7 @@ ESCENARIOS.push(
   { id: "fondos.bandeja-cierre", soloPorId: true, ruta: "/compras/fondos", cuentas: ["admin"], abre: '[data-guia="fondos.cierre-detalle"]', nombre: "Revisar compras · un cierre del día por recibir (necesita uno)", preparar: clicGuia("fondos.cifra-cierre") },
   // Las hojas del celular de Mi plata (rediseño): «Gasté en otra cosa» y «Mandar a la tienda» (necesita algo por mandar).
   { id: "mi-plata.gasto", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Otro gasto»", preparar: clicGuia("mi-plata.gaste") },
-  { id: "mi-plata.mandar", soloPorId: true, ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Mandar a la tienda» (necesita algo por mandar)", preparar: clicRol("button", /Falta mandar/i) },
+  { id: "mi-plata.mandar", soloPorId: true, ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Mandar a las tiendas» (necesita algo por mandar)", preparar: clicGuia("mi-plata.mandar") },
   // Mis compras, auditoría 2026-10-27: lo que faltaba de la pantalla de la compradora. Casi todo necesita una ronda (abierta o cerrada) con datos
   // en la base local, así que va solo por id; ninguno guarda (la «Listo» de «Compré ropa» solo aparece tras guardar la compra: no se audita).
   // «Cerrar mi ronda» (necesita una ronda abierta) y «Ver lo que anoté» de «Tu última ronda» (necesita una cerrada y ninguna abierta).

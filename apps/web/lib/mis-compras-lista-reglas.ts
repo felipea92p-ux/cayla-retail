@@ -2,9 +2,9 @@ import { textoSticker } from "./compra-bolsas-reglas";
 import { nombreCortoTienda, nombreSinSociedad } from "./compra-rapida-reglas";
 import { diaLima, diaMes } from "./fechas-lima";
 import { listaDicha } from "./lista-dicha";
-import type { MarcasDeCompras } from "./marcas-de-compras-reglas";
+import { marcasDichas, type MarcasDeCompras } from "./marcas-de-compras-reglas";
 import { MEDIOS_PLATA, nombreDelDia, siglaTienda, type EntradaHistorial, type MiPlata, type MovimientoCompradora } from "./mi-plata-reglas";
-import { marcasDichas, montoSolo, prendasDichas, type Voz } from "./mis-compras-portada-reglas";
+import { montoSolo, prendasDichas, type Voz } from "./mis-compras-portada-reglas";
 import { ESTADO_ENVIO, cuandoSalio, diasSinAbrir, prendasQueFaltaron, prendasQueSobraron, type EnvioMio } from "./mis-envios-reglas";
 
 // La lista única de Mis compras (ADR-0782, maqueta docs/maquetas/mis-compras-mesa-2026-12/, Felipe 2026-12-29): en una sola tarjeta, con

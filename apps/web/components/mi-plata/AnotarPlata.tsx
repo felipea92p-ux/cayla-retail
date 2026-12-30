@@ -1,20 +1,18 @@
 "use client";
 
-import { TarjetaFoto } from "./TarjetaFoto";
 import { useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
-import { Boton, CampoMonto } from "@/components/ui/campos";
-import { Casilla } from "@/components/ui/Casilla";
+import { Boton, CampoMonto, Desplegable, Interruptor } from "@/components/ui/campos";
 import { CampoFecha } from "@/components/ui/CampoFecha";
-import { FichasMedio } from "@/components/ui/FichasMedio";
+import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
 import { avisar } from "@/components/ui/Avisos";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { useSedeActiva } from "@/components/SedeActiva";
-import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
+import { CampoGuiado } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { useResponsable } from "@/lib/useResponsable";
 import { useIntento } from "@/lib/useIntento";
@@ -23,34 +21,37 @@ import { AvisoIntentoIncierto, avisarCongelado } from "@/components/ui/AvisoInte
 import { firmaOmitida } from "@/lib/responsable-omitido";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { leerMontoPlata } from "@/lib/monto-plata-reglas";
-import { diaMes, hoyLima } from "@/lib/fechas-lima";
+import { hoyLima } from "@/lib/fechas-lima";
 import { soles } from "@/lib/compras-reglas";
 import { anotarPlata, anotarPlataPorOtra, subirVoucher } from "@/lib/mi-plata-acciones";
 import { primerNombreDe, quedaComoDe } from "@/lib/por-otra-persona-reglas";
 import { usePorOtra } from "./PorOtra";
-import { MEDIOS_PLATA, bancoSugerido, camposAnotar, detalleAlAnotarPlata, diaDeLlegadaAMandar, fraseAnotar, limitesDeLlegada, type MedioPlata } from "@/lib/mi-plata-reglas";
-import type { CuentaOpcion } from "@/lib/fondos-reglas";
-import { FichasCuenta } from "@/components/fondos/FichasCuenta";
+import { bancoSugerido, camposAnotar, detalleAlAnotarPlata, diaDeLlegadaAMandar, fraseAnotar, limitesDeLlegada, type MedioPlata } from "@/lib/mi-plata-reglas";
+import { opcionesDeCuentas, type CuentaOpcion } from "@/lib/fondos-reglas";
+import { verboDePlata } from "@/lib/mis-compras-hojas-reglas";
+import { vos, vozDe } from "@/lib/mis-compras-portada-reglas";
+import { TarjetaFoto } from "./TarjetaFoto";
 
-// Compras simple (ADR-0480, actividad 2): «Me dieron plata». La compradora anota cómo le llegó (transferencia, Yape o Plin, efectivo),
-// cuánto y, si lo tiene, la foto del voucher; la primera vez también puede anotar la plata que ya tenía. Queda «por confirmar» hasta que
-// Compras la mire en «Revisar compras», pero ya la puede usar. Hecha para el celular.
+// «Me dieron plata» (ADR-0480, actividad 2; su cara, ADR-0782). La compradora anota cómo le llegó (transferencia, Yape o Plin, efectivo), cuánto y, si lo
+// tiene, la foto del voucher; la primera vez también puede anotar la plata que ya tenía. Queda «por confirmar» hasta que Compras la mire, pero ya la puede
+// usar.
 //
-// Las tres formas de recibir son las fichas de la hoja de cobro (`FichasMedio`, la pieza de «¿cómo se pagó?»). «Ya tenía» no es una forma
-// de pago: es una casilla aparte que solo aparece mientras puede anotarla (la base la rechaza después).
+// «Ya la tenía de antes» no es una forma de pago: es un interruptor aparte que solo aparece mientras puede anotarla (la base la rechaza después).
 //
 // La foto se sube ANTES de anotar y su ruta queda guardada: si la conexión se corta y la persona vuelve a tocar, se manda lo mismo (la
 // marca de `useIntento` sigue a lo que se manda: con otra ruta, la base diría `token_reusado`). Quién firma (decisión 39): con la cuenta
 // de una persona no hay combo —firma ella—; desde una terminal, el combo «Responsable».
 
-const FICHAS = [
-  { clave: "transferencia", etiqueta: "Transferencia", corta: "Transf." },
-  { clave: "yape", etiqueta: "Yape o Plin", corta: "Yape" },
+const FORMAS = [
+  { clave: "transferencia", etiqueta: "Transferencia", guia: "mi-plata.transferencia" },
+  { clave: "yape_plin", etiqueta: "Yape o Plin", guia: "mi-plata.medio" },
   { clave: "efectivo", etiqueta: "Efectivo" },
+] as const satisfies readonly { clave: MedioPlata; etiqueta: string; guia?: string }[];
+
+const DIAS = [
+  { valor: "hoy", texto: "Hoy" },
+  { valor: "otro", texto: "Otro día" },
 ] as const;
-type Ficha = (typeof FICHAS)[number]["clave"];
-const DE_FICHA: Record<Ficha, MedioPlata> = { transferencia: "transferencia", yape: "yape_plin", efectivo: "efectivo" };
-const A_FICHA: Partial<Record<MedioPlata, Ficha>> = { transferencia: "transferencia", yape_plin: "yape", efectivo: "efectivo" };
 
 export function AnotarPlata({
   puedeYaTenia,
@@ -107,6 +108,7 @@ function AnotarPlataModal({
   const [banco, setBanco] = useState<string | null>(null);
   // Anotando por otra persona (ADR-0741): de dónde salió lo que no fue por banco. Sin elegida de fábrica: es plata de la empresa.
   const por = usePorOtra();
+  const voz = vozDe(por);
   const [salioDe, setSalioDe] = useState<string | null>(null);
   const [monto, setMonto] = useState("");
   // «¿Qué día te llegó?» (20261110025000): llega «hoy»; se cambia si la plata ya había salido del banco antes (una compra anterior), para que el
@@ -128,15 +130,15 @@ function AnotarPlataModal({
 
   const porBanco = medio === "transferencia" && bancos.length > 0;
   const pideOrigen = por !== null && medio !== null && medio !== "ya_tenia" && !porBanco;
-  const guia = useGuiaCampos(
-    camposAnotar({ medio, monto, conFoto: archivo !== null, banco, hayBancos: bancos.length > 0, pideOrigen, origen: salioDe }, puedeYaTenia, {
-      esPersona,
-      listo: responsable.listo,
-      motivo: responsable.motivo,
-    }),
-  );
-  const montoLeido = leerMontoPlata(monto);
   const yaTenia = medio === "ya_tenia";
+  const limites = limitesDeLlegada(hoy);
+  const campos = camposAnotar(
+    { medio, monto, conFoto: archivo !== null, banco, hayBancos: bancos.length > 0, pideOrigen, origen: salioDe, diaMal: otroDia && !yaTenia && !(dia >= limites.min && dia <= limites.max) },
+    puedeYaTenia,
+    { esPersona, listo: responsable.listo, motivo: responsable.motivo },
+  );
+  const guia = useGuiaCampos(campos);
+  const montoLeido = leerMontoPlata(monto);
   // En el celular la hoja se baja con el dedo (ADR-0479): un tirón sin querer, o el gesto «atrás», borraba el monto y la foto sin avisar.
   const salida = useSalidaSinGuardar(
     medio !== null || monto.trim() !== "" || archivo !== null,
@@ -150,15 +152,11 @@ function AnotarPlataModal({
 
   async function confirmar() {
     if (guardando) return;
-    if (!congelada && !guia.puedeConfirmar) {
-      const ahora = guia.ahora ?? guia.faltan[0]?.id;
-      if (ahora) guia.ir(ahora);
-      return;
-    }
+    if (!congelada && !guia.revisar()) return;
     setRechazo(null);
-    if (otroDia && !yaTenia && !dia) return setRechazo({ titulo: "Falta el día", texto: "Elige el día en que te llegó la plata, o vuelve a «hoy».", tono: "atencion" });
     let ruta: string | null = null;
-    if (archivo) {
+    // La que ya tenía no lleva foto: si eligió una antes de cambiar de idea, no viaja.
+    if (archivo && !yaTenia) {
       if (subida?.archivo === archivo) {
         ruta = subida.ruta;
       } else {
@@ -219,182 +217,153 @@ function AnotarPlataModal({
     avisar.error("Todavía no hay respuesta", { detalle: "Revisa el internet y vuelve a tocar «Revisar si se guardó»." });
   }
 
+  const preguntaMonto = yaTenia ? vos(voz, "¿Cuánto tenías?", "¿Cuánto tenía?") : vos(voz, "¿Cuánto te dieron?", "¿Cuánto le dieron?");
+  const listo = congelada ? "Volver a intentar" : por ? `${fraseAnotar(montoLeido)} a ${primerNombreDe(por.nombre)}` : fraseAnotar(montoLeido);
   return (
     <Modal
-      titulo="Me dieron plata"
-      subtitulo={quedaComoDe(por) ?? "La puedes usar de una vez. Compras la confirma después."}
+      titulo={vos(voz, "Me dieron plata", `Le dieron plata a ${voz.nombre}`)}
+      subtitulo={quedaComoDe(por) ?? undefined}
       onClose={onClose}
       variante="hoja"
-      // En PC la hoja se ensancha para llevar dos columnas (Felipe 2026-10-26, «A», docs/maquetas/mis-compras-envios-pc-2026-10/): el celular y la tablet siguen igual.
-      ancho="max-w-md lg:max-w-3xl" // unificar-fijo: hoja de dos columnas solo desde 1024 px; bajo eso es la hoja angosta de siempre
+      tamano="mediana"
+      conCerrar
       alCerrarEnfocar={volverA}
       bloqueado={guardando || congelada}
       antesDeCerrar={salida.pedirAccion}
     >
-      {(cerrar) => (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void confirmar();
-          }}
-          className="space-y-5"
-        >
-          <fieldset disabled={congelada} className="campos-congelables min-w-0">
-            {/* En PC: cómo te llegó y de qué banco, a la izquierda; cuánto y la foto, a la derecha. En el celular las cajas «desaparecen» (`contents`). */}
-            <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
-            <div className="contents lg:flex lg:flex-col lg:gap-5">
-            {/* Con «Ya tenía de antes» no hay cómo te llegó (no hay fichas): el título lo dice en vez de preguntar algo que ya no se contesta. */}
-            <CampoGuiado id="medio" guia={guia} titulo={yaTenia ? "Plata de antes" : "¿Cómo te llegó?"}>
-              {!yaTenia && (
-                <FichasMedio<Ficha>
-                  etiqueta="¿Cómo te llegó?"
-                  // En PC la columna de la izquierda mide ~340 px: tres fichas lado a lado quedaban de 108 px, paradas y con el nombre a 9 px
-                  // (y recortado si la hoja se angostaba). Una debajo de otra van acostadas, con el nombre entero y legible.
-                  className="grid grid-cols-3 gap-2 lg:grid-cols-1"
-                  opciones={FICHAS}
-                  valor={medio ? (A_FICHA[medio] ?? null) : null}
-                  onValor={(f) => {
-                    limpiar(setMedio)(DE_FICHA[f]);
-                    if (f === "transferencia") setBanco((b) => b ?? bancoSugerido(bancos));
-                  }}
-                  guia={(f) => (f === "yape" ? "mi-plata.medio" : f === "transferencia" ? "mi-plata.transferencia" : undefined)}
-                  deshabilitado={guardando}
-                />
-              )}
-              {puedeYaTenia && (
-                // La casilla solo dibuja el cuadrito: el texto va al lado, y tocarlo también la marca.
-                <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm text-tinta" data-guia="mi-plata.ya-tenia">
-                  <Casilla
-                    marcada={yaTenia}
-                    onCambio={() => limpiar(setMedio)(yaTenia ? null : "ya_tenia")}
-                    etiqueta={`${MEDIOS_PLATA.ya_tenia.nombre} de antes`}
-                    disabled={guardando}
-                  />
-                  <span>
-                    {MEDIOS_PLATA.ya_tenia.nombre} de antes
-                    <span className="block text-sm text-taupe">{MEDIOS_PLATA.ya_tenia.ejemplo}. Solo esta primera vez.</span>
-                  </span>
-                </label>
-              )}
-            </CampoGuiado>
-            {medio === "transferencia" && bancos.length > 0 && (
-              <CampoGuiado id="banco" guia={guia} titulo="¿De qué banco salió?">
-                <FichasCuenta etiqueta="¿De qué banco salió?" cuentas={bancos} valor={banco ?? ""} onValor={limpiar(setBanco)} deshabilitado={guardando} guia="mi-plata.banco" />
-                <p className="mt-1.5 text-sm text-taupe">La cuenta de la empresa de donde salió la plata: así queda en Finanzas.{por ? "" : " Compras la confirma."}</p>
-              </CampoGuiado>
-            )}
-            {pideOrigen && (
-              <CampoGuiado id="origen" guia={guia} titulo="¿De dónde salió?">
-                <FichasCuenta etiqueta="¿De dónde salió?" cuentas={cuentas} valor={salioDe ?? ""} onValor={limpiar(setSalioDe)} deshabilitado={guardando} />
-              </CampoGuiado>
-            )}
-            </div>
-            <div className="contents lg:flex lg:flex-col lg:gap-5">
-            <CampoGuiado id="monto" guia={guia} titulo={yaTenia ? "¿Cuánto tenías?" : "¿Cuánto te dieron?"}>
-              <CampoMonto
-                etiqueta={yaTenia ? "¿Cuánto tenías?" : "¿Cuánto te dieron?"}
-                etiquetaOculta
-                data-guia="mi-plata.monto"
-                inputMode="decimal"
-                autoComplete="off"
-                value={monto}
-                disabled={guardando}
-                onChange={(e) => limpiar(setMonto)(e.target.value)}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void confirmar();
+        }}
+        className="mch"
+      >
+        <fieldset disabled={congelada} className="campos-congelables mch-campos min-w-0">
+          {/* Con «Ya la tenía de antes» no hay cómo te la dieron: el campo se va, y queda solo cuánto tenía. */}
+          {!yaTenia && (
+            <CampoGuiado id="medio" guia={guia} titulo={vos(voz, "¿Cómo te la dieron?", "¿Cómo se la dieron?")}>
+              <SegmentoDeslizante
+                forma="modo"
+                className="mcm-seg"
+                etiqueta={vos(voz, "Cómo te la dieron", "Cómo se la dieron")}
+                valor={medio ?? ""}
+                onCambio={(v) => {
+                  limpiar(setMedio)(v as MedioPlata);
+                  if (v === "transferencia") setBanco((b) => b ?? bancoSugerido(bancos));
+                }}
+                opciones={FORMAS.map((f) => ({ ...f, deshabilitada: guardando }))}
               />
             </CampoGuiado>
-            {!yaTenia && medio && (
-              <div data-guia="mi-plata.dia">
-                {otroDia ? (
-                  <div className="flex flex-col gap-1">
-                    <CampoFecha
-                      etiqueta="¿Qué día te llegó?"
-                      valor={dia}
-                      onValor={limpiar(setDia)}
-                      {...limitesDeLlegada(hoy)}
-                      motivoMax="No puede ser un día que todavía no llega."
-                      motivoMin="Ese día es de hace más de 120 días."
-                      pie="Si la plata ya había salido del banco antes, pon ese día: así el saldo del banco no la descuenta otra vez hoy."
-                      disabled={guardando}
-                    />
-                    {/* La vuelta a «hoy» que promete el aviso de «Falta el día»: antes, una vez tocado «Cambiar el día», no había forma de volver
-                        (auditoría 2026-11-12). */}
-                    <button
-                      type="button"
-                      className="btn-cayla btn-enlace self-start"
-                      onClick={() => {
-                        setRechazo(null);
-                        setOtroDia(false);
-                        setDia(hoy);
-                      }}
-                      disabled={guardando}
-                    >
-                      Llegó hoy
-                    </button>
-                  </div>
-                ) : (
-                  <p className="flex flex-wrap items-center gap-x-2 text-sm text-taupe">
-                    Llegó hoy, {diaMes(hoy)}
-                    <button type="button" className="btn-cayla btn-enlace" onClick={() => setOtroDia(true)} disabled={guardando}>
-                      Cambiar el día
-                    </button>
-                  </p>
-                )}
-              </div>
-            )}
-            {!yaTenia && (
-              <CampoGuiado id="foto" guia={guia} titulo="Foto del voucher" ayuda="· opcional">
-                <TarjetaFoto
-                  guia="mi-plata.foto"
-                  titulo="Foto del voucher"
-                  ayuda={por ? "La captura del Yape o de la transferencia queda como respaldo." : "La captura del Yape o de la transferencia ayuda a Compras a confirmarla."}
-                  camara={false}
-                  archivo={archivo}
-                  deshabilitada={guardando}
-                  onArchivo={(f) => {
-                    setRechazo(null);
-                    setArchivo(f);
-                  }}
-                />
-              </CampoGuiado>
-            )}
-            {!esPersona && (
-              <CampoGuiado id="responsable" guia={guia} titulo="Quién anota">
-                <ComboResponsable control={responsable} deshabilitado={guardando} />
-              </CampoGuiado>
-            )}
-            </div>
-            </div>
-          </fieldset>
-          {congelada ? (
-            <AvisoIntentoIncierto onRevisar={() => void revisar()} revisando={revisando} />
-          ) : (
-            rechazo && (
-              <Aviso tono={rechazo.tono} titulo={rechazo.titulo}>
-                {rechazo.texto}
-              </Aviso>
-            )
           )}
-          <PieGuia guia={guia} listo="Todo listo para anotar." conFrase />
-          <div className="pie-hoja-fijo pie-acciones pt-1">
-            <Boton type="button" peso="fantasma" onClick={() => salida.pedirAccion(cerrar)} disabled={guardando || congelada}>
-              Cancelar
-            </Boton>
-            <Boton
-              textoCargando={subiendo ? "Subiendo la foto…" : "Anotando…"}
-              type="submit"
-              peso="primario"
-              cargando={guardando}
-              confirma={congelada ? undefined : guia}
-              title={guia.frase ?? undefined}
-              className={guia.claseConfirmar}
-            >
-              {/* Por otra persona, el botón la nombra: es el último momento para ver que es quien se quería (la plata no se anula). */}
-              {congelada ? "Volver a intentar" : por ? `${fraseAnotar(montoLeido)} a ${primerNombreDe(por.nombre)}` : fraseAnotar(montoLeido)}
-            </Boton>
-          </div>
-          {salida.aviso}
-        </form>
-      )}
+          <CampoGuiado id="monto" guia={guia} titulo={preguntaMonto} className="mch-monto">
+            <CampoMonto
+              etiqueta={preguntaMonto}
+              etiquetaOculta
+              sinPie
+              data-guia="mi-plata.monto"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0.00"
+              value={monto}
+              disabled={guardando}
+              onChange={(e) => limpiar(setMonto)(e.target.value)}
+            />
+          </CampoGuiado>
+          {!yaTenia && (
+            <div className="mch-par">
+              {porBanco && (
+                <CampoGuiado id="banco" guia={guia} titulo="¿De qué banco salió?">
+                  <div data-guia="mi-plata.banco">
+                    <Desplegable valor={banco ?? ""} onValor={limpiar(setBanco)} opciones={opcionesDeCuentas(bancos)} marcador="Elige el banco" etiquetaAccesible="¿De qué banco salió?" deshabilitado={guardando} />
+                  </div>
+                </CampoGuiado>
+              )}
+              {pideOrigen && (
+                <CampoGuiado id="origen" guia={guia} titulo="¿De dónde salió?">
+                  <Desplegable valor={salioDe ?? ""} onValor={limpiar(setSalioDe)} opciones={opcionesDeCuentas(cuentas)} marcador="Elige la cuenta" etiquetaAccesible="¿De dónde salió?" deshabilitado={guardando} />
+                </CampoGuiado>
+              )}
+              <CampoGuiado id="dia" guia={guia} titulo="¿Qué día llegó?">
+                <div data-guia="mi-plata.dia">
+                  <Desplegable
+                    valor={otroDia ? "otro" : "hoy"}
+                    onValor={(v) => {
+                      setRechazo(null);
+                      setOtroDia(v === "otro");
+                      if (v === "hoy") setDia(hoy);
+                    }}
+                    opciones={DIAS}
+                    etiquetaAccesible="¿Qué día llegó?"
+                    deshabilitado={guardando}
+                  />
+                </div>
+              </CampoGuiado>
+            </div>
+          )}
+          {otroDia && !yaTenia && (
+            <CampoFecha
+              etiqueta="El día en que llegó"
+              caja
+              valor={dia}
+              onValor={limpiar(setDia)}
+              {...limites}
+              motivoMax="No puede ser un día que todavía no llega."
+              motivoMin="Ese día es de hace más de 120 días."
+              pie="Si la plata ya había salido del banco antes, pon ese día: así el saldo del banco no la descuenta otra vez hoy."
+              disabled={guardando}
+            />
+          )}
+          {puedeYaTenia && (
+            <div data-guia="mi-plata.ya-tenia">
+              <Interruptor activo={yaTenia} onActivo={(v) => limpiar(setMedio)(v ? "ya_tenia" : null)} etiqueta="Ya la tenía de antes" disabled={guardando} />
+            </div>
+          )}
+          {!yaTenia && (
+            <CampoGuiado id="foto" guia={guia}>
+              <TarjetaFoto
+                forma="boton"
+                guia="mi-plata.foto"
+                titulo={medio === "efectivo" ? "Foto del recibo" : "Foto del voucher"}
+                ayuda={por ? "La captura del Yape o de la transferencia queda como respaldo" : "La captura del Yape o de la transferencia ayuda a Compras a confirmarla"}
+                camara={false}
+                archivo={archivo}
+                deshabilitada={guardando}
+                onArchivo={limpiar(setArchivo)}
+              />
+            </CampoGuiado>
+          )}
+          {!esPersona && (
+            <CampoGuiado id="responsable" guia={guia} titulo="Quién anota">
+              <ComboResponsable control={responsable} deshabilitado={guardando} />
+            </CampoGuiado>
+          )}
+        </fieldset>
+        {congelada ? (
+          <AvisoIntentoIncierto onRevisar={() => void revisar()} revisando={revisando} />
+        ) : (
+          rechazo && (
+            <Aviso tono={rechazo.tono} titulo={rechazo.titulo}>
+              {rechazo.texto}
+            </Aviso>
+          )
+        )}
+        <div className="mch-pie pie-hoja-fijo pie-acciones">
+          <Boton
+            textoCargando={subiendo ? "Subiendo la foto…" : "Anotando…"}
+            type="submit"
+            peso="primario"
+            cargando={guardando}
+            confirma={congelada ? undefined : guia}
+            title={guia.frase ?? undefined}
+            className={`mcm-guardar ${guia.claseConfirmar}`}
+            data-falta={congelada || guia.puedeConfirmar ? undefined : ""}
+          >
+            {/* Por otra persona, el botón la nombra: es el último momento para ver que es quien se quería (la plata no se anula). */}
+            {verboDePlata(campos, monto, listo)}
+          </Boton>
+        </div>
+        {salida.aviso}
+      </form>
     </Modal>
   );
 }

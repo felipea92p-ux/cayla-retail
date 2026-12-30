@@ -72,7 +72,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   // El detalle de una persona (ADR-0704): lo que se llena es la bandeja de Revisar compras de siempre, filtrada a esa persona, con su guía.
   "/compras/compradores/[personaId]": { estado: "aplicada", evidencia: ["components/mi-plata/PlataPorConfirmar.tsx", "components/mi-plata/PapelesPorCompletar.tsx", "components/mi-plata/GastosPorRevisar.tsx", "components/mi-plata/CierresPorRecibir.tsx"] },
   "/compras/fondos": { estado: "no-aplica", motivo: "Solo redirige a Compradores (ADR-0704): lo que se revisaba aquí vive en el detalle de cada persona." },
-  "/compras/mi-plata": { estado: "no-aplica", motivo: "ADR-0480: la pantalla no tiene campos propios; los tiene la hoja «Me dieron plata» (declarada en MODALES) y la compra (/compras/mi-plata/compra)." },
+  "/compras/mi-plata": { estado: "no-aplica", motivo: "ADR-0480: la pantalla no tiene campos propios: los tienen sus hojas (declaradas en MODALES) y la mesa donde se anota la compra (/compras/mi-plata/bolsa)." },
   // ADR-0480, actividad 3: «Compré ropa». Una pregunta por pantalla; el paso del papel dice qué falta (qué te dieron, la foto si hay papel, cuánto).
   "/compras/mi-plata/envios": { estado: "no-aplica", motivo: "Solo redirige a la pestaña «Mis envíos» de Mis compras (ADR-0782)." },
   "/compras/mi-plata/rondas": { estado: "no-aplica", motivo: "Solo redirige a la pestaña «Rondas anteriores» de Mis compras (ADR-0782)." },
@@ -616,7 +616,7 @@ export const MODALES: Record<string, PantallaGuia> = {
   // Corregir una compra ya anotada (ADR-0561): todos los datos ya están llenos; la persona solo cambia los que están mal. La luz de «sigue aquí» no
   // tiene a dónde llevar y una marca de «falta» sería mentira. Lo que no se puede guardar lo dice cada dato bajo su campo y el botón queda apagado.
   "components/mi-plata/HojaCorregirCompra.tsx": { estado: "no-aplica", motivo: "ADR-0561: corrige una compra que ya está completa; ningún campo falta ni hay pasos que seguir, solo se cambian los datos que están mal. Cada dato dice bajo su caja qué no se entiende y el botón queda apagado hasta que todo se lea." },
-  "components/mi-plata/TerminarDia.tsx": { estado: "no-aplica", motivo: "ADR-0480: una sola pregunta (qué haces con lo que te queda), con el botón apagado y su frase hasta elegir; sin plata no hay nada que elegir." },
+  "components/mi-plata/TerminarDia.tsx": { estado: "aplicada", evidencia: ["components/mi-plata/TerminarDia.tsx"] },
   // La rendición (ADR-0362 fase 6 · actividad 5): «Rendir tu fondo» (el efectivo; la explicación, sugerida si falta plata) y «Revisar la
   // rendición» (quién asume lo que falta, cuando hay explicación; la nota; desde una terminal, quién aprueba).
   "components/fondos/RendirFondo.tsx": { estado: "aplicada", evidencia: ["components/fondos/RendirFondo.tsx"] },

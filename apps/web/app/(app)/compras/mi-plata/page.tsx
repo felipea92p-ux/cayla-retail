@@ -61,7 +61,8 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
           subtitulo="Lo que tienes para comprar, lo que compraste y lo que mandas a la tienda."
           // Qué es una ronda, una vez y detrás del «?» (prueba ciega 2026-11-30: «¿un periodo, un pedido, un presupuesto?»; Felipe aprobó dejar la palabra).
           ayuda="Una ronda va desde que te dan plata para comprar hasta que mandas todo a las tiendas y la cierras: ahí se ve si te sobró o te falta."
-          detalle={abierta ? <span data-guia="mi-plata.ronda">{`Ronda ${abierta.texto}${desde ? `, ${desde}` : ""}`}</span> : undefined}
+          // Con el selector de persona al lado no cabe el «desde…» sin que los botones bajen del título: se queda el número.
+          detalle={abierta ? <span data-guia="mi-plata.ronda">{`Ronda ${abierta.texto}${desde && !modo.candidatos ? `, ${desde}` : ""}`}</span> : undefined}
           detalleEnCelular
           acciones={
             boton || modo.candidatos ? (

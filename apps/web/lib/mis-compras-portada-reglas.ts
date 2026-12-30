@@ -2,7 +2,7 @@ import { nombreCortoTienda, nombreSinSociedad } from "./compra-rapida-reglas";
 import { soles } from "./compras-reglas";
 import { diaLima } from "./fechas-lima";
 import { listaDicha } from "./lista-dicha";
-import type { MarcasDeCompras } from "./marcas-de-compras-reglas";
+import { marcasDichas, type MarcasDeCompras } from "./marcas-de-compras-reglas";
 import { cuentaDeLaBilletera, pasoDeLaRonda, puedeReabrirLaRonda, siglaTienda, type MiPlata, type UltimaRondaVista } from "./mi-plata-reglas";
 import { primerNombreDe } from "./por-otra-persona-reglas";
 
@@ -13,16 +13,10 @@ import { primerNombreDe } from "./por-otra-persona-reglas";
 /** A quién le habla la pantalla: a quien compró («Te queda») o a quien mira las compras de otra persona («Le queda», ADR-0741). */
 export type Voz = { tuya: boolean; nombre: string };
 export const vozDe = (elegida: { nombre: string } | null): Voz => ({ tuya: elegida === null, nombre: elegida ? primerNombreDe(elegida.nombre) : "" });
-const vos = (v: Voz, tuya: string, suya: string): string => (v.tuya ? tuya : suya);
+export const vos = (v: Voz, tuya: string, suya: string): string => (v.tuya ? tuya : suya);
 
 const contar = (n: number, uno: string, varios: string): string => `${n.toLocaleString("en-US")} ${n === 1 ? uno : varios}`;
 export const prendasDichas = (n: number): string => contar(n, "prenda", "prendas");
-
-/** Las marcas de una compra en una línea: «Volga», «Volga y MOA» o «Volga y 2 más». Sin marcas, `null`. */
-export function marcasDichas(marcas: readonly string[] | undefined): string | null {
-  if (!marcas || marcas.length === 0) return null;
-  return marcas.length <= 2 ? listaDicha([...marcas]) : `${marcas[0]} y ${marcas.length - 1} más`;
-}
 
 /** Las marcas de cada compra, sumando las que se escribieron en sus bolsas: una compra por bolsa no tiene prendas de donde leerlas. */
 export function conMarcasDeBolsas(marcas: MarcasDeCompras, compras: MiPlata["compras"]): Map<string, string[]> {

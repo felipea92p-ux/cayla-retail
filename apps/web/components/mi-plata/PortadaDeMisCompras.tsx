@@ -6,7 +6,7 @@ import type { CategoriaParaComprar } from "@/lib/compra-rapida-reglas";
 import type { CuentaOpcion } from "@/lib/fondos-reglas";
 import type { MarcasDeCompras } from "@/lib/marcas-de-compras-reglas";
 import { ultimaRondaDelHistorial, type EntradaHistorial, type MiPlata, type MovimientoCompradora } from "@/lib/mi-plata-reglas";
-import { filaDeEnvio, filasDeMovimientos, filasDeRondas, stickersPorEnvio, vistaDeLaDireccion } from "@/lib/mis-compras-lista-reglas";
+import { filaDeEnvio, filasDeMovimientos, filasDeRondas, stickersPorEnvio, vistaDeLaDireccion, type FilaDeRonda } from "@/lib/mis-compras-lista-reglas";
 import { bolsasPorSalir, vozDe } from "@/lib/mis-compras-portada-reglas";
 import { enviosDeLaFila, enviosDeLaRonda, rondasConEnvios, type EnvioMio } from "@/lib/mis-envios-reglas";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
@@ -17,7 +17,7 @@ import { HojaEnvio } from "./HojaEnvio";
 import { ListaDeMisCompras, type EstadoDeLaLista, type PestanaDeLaLista, type QueSeAbre } from "./ListaDeMisCompras";
 import { MandarATienda } from "./MandarATienda";
 import { PlacaDeLaPlata, PlacaDeLoQueSigue } from "./PlacasDeMisCompras";
-import { HojaDefinir } from "./PorDefinir";
+import { DefinirPrendas } from "./PorDefinir";
 import { usePorOtra } from "./PorOtra";
 
 // Mis compras (ADR-0782, docs/maquetas/mis-compras-mesa-2026-12, Felipe 2026-12-29): dos placas —cuánto queda y qué sigue— y una sola tarjeta con todo
@@ -149,13 +149,14 @@ export function PortadaDeMisCompras({
         />
       )}
       {/* La hoja «Mandar»: la placa trae el botón que la abre. */}
-      <MandarATienda porMandar={plata.porMandar} abrirAlCargar={mandar} sinFranja />
-      {hoja?.que === "movimiento" && <DetalleDeFila m={hoja.m} onClose={cerrar} volverA={origen} />}
-      {hoja?.que === "envio" && <HojaEnvio e={hoja.e} hoy={hoy} onClose={cerrar} volverA={origen} />}
-      {hoja?.que === "definir" && <HojaDefinir modelo={hoja.modelo} categorias={porDefinir.categorias} onClose={cerrar} />}
+      <MandarATienda porMandar={plata.porMandar} marcas={marcas} abrirAlCargar={mandar} onVerEnvios={() => irALaLista({ vista: "envios", filtros: [], q: "" })} />
+      {hoja?.que === "movimiento" && <DetalleDeFila m={hoja.m} hoy={hoy} onClose={cerrar} volverA={origen} />}
+      {hoja?.que === "envio" && <HojaEnvio e={hoja.e} hoy={hoy} compras={plata.compras} marcas={marcas} onClose={cerrar} volverA={origen} />}
+      {hoja?.que === "definir" && <DefinirPrendas modelos={porDefinir.modelos} inicial={hoja.modelo} categorias={porDefinir.categorias} onClose={cerrar} volverA={origen} />}
       {hoja?.que === "ronda" && (
         <HojaDeRonda
           e={hoja.e}
+          fila={filasRondas.find((f) => f.tipo === "ronda" && f.clave === hoja.e.clave) as Extract<FilaDeRonda, { tipo: "ronda" }> | undefined}
           envios={enviosDeLaFila(porRonda, hoja.e.clave) ?? []}
           hoy={hoy}
           onClose={cerrar}

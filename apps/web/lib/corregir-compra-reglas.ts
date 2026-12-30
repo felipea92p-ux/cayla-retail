@@ -540,5 +540,5 @@ export function textoDeCambio(c: CambioHecho): string {
     return v;
   };
   const dato = NOMBRE_DE_CAMPO[c.campo] ?? c.campo;
-  return `${c.prenda ? `${c.prenda} · ` : ""}${dato}: ${ver(c.antes)} → ${ver(c.despues)}`;
+  return `${c.prenda ? `${c.prenda}, ` : ""}${dato}: ${ver(c.antes)} → ${ver(c.despues)}`;
 }

@@ -2,40 +2,34 @@
 
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
+import { Truck } from "lucide-react";
+import { CampoGuiado } from "@/components/guia-de-foco/CampoGuiado";
+import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
-import { Boton } from "@/components/ui/campos";
-import { Chip } from "@/components/ui/Chip";
-import { TituloSeccion } from "@/components/ui/TituloSeccion";
+import { Boton, Desplegable } from "@/components/ui/campos";
 import { avisar } from "@/components/ui/Avisos";
 import { firmaOmitida } from "@/lib/responsable-omitido";
 import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
 import { usePorOtra } from "./PorOtra";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { soles } from "@/lib/compras-reglas";
+import { hoyLima } from "@/lib/fechas-lima";
 import { terminarDia } from "@/lib/mi-plata-acciones";
-import { EVENTO_MANDAR, decisionesCierre, faltaCuentaDeLaDevolucion, puedeCerrarLaRonda, resumenRonda, rondaYaSeCerro, textoCierre, textoFaltaMandar, type DecisionCierre, type MiPlata } from "@/lib/mi-plata-reglas";
-import { resumenDeEnvios, type EnvioMio } from "@/lib/mis-envios-reglas";
-import { FichasCuenta } from "@/components/fondos/FichasCuenta";
-import type { CuentaOpcion } from "@/lib/fondos-reglas";
-import { FranjaFaltaMandar } from "./MandarATienda";
+import { EVENTO_MANDAR, decisionesCierre, faltaCuentaDeLaDevolucion, puedeCerrarLaRonda, rondaYaSeCerro, textoCierre, type DecisionCierre, type MiPlata } from "@/lib/mi-plata-reglas";
+import { camposCierre, cuadernoDelCierre, enviosDeLaRondaDichos, faltaPagarDeLaRonda, verboDeCierre } from "@/lib/mis-compras-hojas-reglas";
+import { desdeCuandoVa, prendasDichas, vos, vozDe } from "@/lib/mis-compras-portada-reglas";
+import type { EnvioMio } from "@/lib/mis-envios-reglas";
+import { opcionesDeCuentas, type CuentaOpcion } from "@/lib/fondos-reglas";
 
-// Compras simple (ADR-0480): «Cerrar mi ronda» (antes «Terminé de comprar hoy», al que reemplaza desde 20261023183000; Felipe 2026-10-23).
-// Arriba, la ronda abierta con su serie y número y lo que lleva. Al tocar, la cuenta de la ronda como un cuaderno (lo que tenías al
-// abrirla, lo que te dieron, lo que compraste, lo que gastaste, lo que te queda) y una sola pregunta: qué haces con lo que te queda. Te lo
-// quedas para la próxima ronda o lo devuelves en caja; si pusiste de tu bolsillo, no hay nada que elegir: CAYLA te lo devuelve. Lo que
-// tenía lo calcula la base al tocar el botón (`terminar_dia_compras`, que conserva su nombre). Cerrada, no se reabre: se abre otra.
+// «Cerrar mi ronda» (ADR-0480; su cara, ADR-0782): la cuenta de la ronda como un cuaderno (lo que tenías al abrirla, lo que te dieron, lo que pagaste, los
+// otros gastos y lo que te queda) y una sola pregunta: qué haces con lo que te queda. Te lo quedas para la próxima ronda o lo devuelves a una cuenta de
+// CAYLA; si pusiste de tu bolsillo, no hay nada que elegir: CAYLA te lo devuelve. Lo que tenías lo calcula la base al tocar el botón
+// (`terminar_dia_compras`, que conserva su nombre).
 //
-// Si todavía falta mandar algo a una tienda, lo recuerda arriba sin frenar: el fardo puede salir mañana.
+// Con prendas por mandar no se cierra (Felipe 2026-10-26): la hoja lo dice y su botón negro lleva a «Mandar a las tiendas».
 
-type Plata = Pick<MiPlata, "tiene" | "hoy" | "ronda" | "porMandar">;
-
-// Dos palabras cada una (opción A de docs/maquetas/mis-compras-cerrar-ronda-2026-10/, Felipe 2026-10-29: «hay mucho texto, se explican cosas que no
-// son necesarias»): lo que sigue a cada elección ya lo dice el aviso al cerrar (`textoCierre`) y la bandeja de Compras.
-const OPCIONES: Record<Exclude<DecisionCierre, "le_deben">, string> = {
-  se_queda: "Me lo quedo",
-  devuelve: "Lo devuelvo",
-};
+type Plata = Pick<MiPlata, "tiene" | "hoy" | "ronda" | "porMandar" | "compras">;
 
 /**
  * «Cerrar mi ronda»: el botón y su hoja. Va en la placa de lo que sigue cuando ya no falta mandar nada (ADR-0782).
@@ -95,6 +89,7 @@ function TerminarModal({
 }) {
   const router = useRouter();
   const por = usePorOtra();
+  const voz = vozDe(por);
   const opciones = decisionesCierre(plata.tiene);
   const sinElegir = opciones.length === 1;
   const [decision, setDecision] = useState<DecisionCierre | null>(sinElegir ? opciones[0] : null);
@@ -104,21 +99,27 @@ function TerminarModal({
   const [rechazo, setRechazo] = useState<Rechazo | null>(null);
   // Si un intento se quedó sin respuesta (corte de red), el siguiente puede encontrar la ronda ya cerrada: eso es éxito, no error.
   const [huboCorte, setHuboCorte] = useState(false);
-  const d = resumenRonda(plata);
   const texto = plata.ronda.abierta?.texto ?? "";
-  const falta = textoFaltaMandar(plata.porMandar);
   const sePuedeCerrar = puedeCerrarLaRonda(plata.porMandar);
+  const porMandar = plata.porMandar.reduce((n, t) => n + t.unidades, 0);
   const faltaCuenta = faltaCuentaDeLaDevolucion(decision, cuentasDevolver, cuentaId);
+  const campos = camposCierre({ decision, cuentaId }, plata, cuentasDevolver);
+  const guia = useGuiaCampos(campos);
+  const cuaderno = cuadernoDelCierre(plata, voz);
+  const falta = faltaPagarDeLaRonda(plata, voz);
+  const salieron = envios ? enviosDeLaRondaDichos(envios) : null;
+  const cerrada = vos(voz, `Cerraste tu ronda ${texto}`, `Cerraste la ronda ${texto} de ${voz.nombre}`);
 
   async function confirmar() {
-    if (guardando || !decision || !sePuedeCerrar || faltaCuenta) return;
+    if (guardando || !sePuedeCerrar || !guia.revisar()) return;
+    if (!decision || faltaCuenta) return;
     setRechazo(null);
     setGuardando(true);
     const { error } = await terminarDia({ p_decision: decision, p_cuenta_indicada_id: decision === "devuelve" ? cuentaId : null }, firmaOmitida("compra_terminar_dia", por?.personaId));
     setGuardando(false);
     if (error && rondaYaSeCerro(huboCorte, error)) {
       // El intento que se cortó sí llegó: la ronda ya está cerrada. Se dice así, sin repetir la decisión (pudo cambiar entre los dos toques).
-      avisar.exito(`Cerraste tu ronda ${texto}`, { detalle: "Ya se había guardado antes del corte." });
+      avisar.exito(cerrada, { detalle: "Ya se había guardado antes del corte." });
       onClose();
       router.refresh();
       return;
@@ -132,28 +133,38 @@ function TerminarModal({
       );
     }
     const cuenta = decision === "devuelve" ? cuentasDevolver.find((c) => c.id === cuentaId)?.nombre : null;
-    avisar.exito(`Cerraste tu ronda ${texto}`, { detalle: `${textoCierre({ decision, monto: Math.abs(plata.tiene) })}${cuenta ? ` Cuenta: ${cuenta}.` : ""}` });
+    avisar.exito(cerrada, { detalle: `${textoCierre({ decision, monto: Math.abs(plata.tiene) })}${cuenta ? ` Cuenta: ${cuenta}.` : ""}` });
     onClose();
     router.refresh();
   }
 
-  // Un renglón del cuaderno: lo que fue (con su detalle entre paréntesis, en el mismo renglón) y su monto.
-  const fila = (titulo: string, monto: string, detalle?: string) => (
-    <li>
-      <span className="min-w-0">
-        {titulo}
-        {detalle && <span className="text-taupe"> ({detalle})</span>}
+  const opcion = (k: DecisionCierre, titulo: string, detalle: string) => (
+    <button
+      type="button"
+      className="mch-opc"
+      aria-pressed={decision === k}
+      disabled={guardando}
+      onClick={() => {
+        setRechazo(null);
+        setDecision(k);
+      }}
+    >
+      <span>
+        <b>{titulo}</b>
+        <small>{detalle}</small>
       </span>
-      <span className="whitespace-nowrap tabular-nums">{monto}</span>
-    </li>
+    </button>
   );
 
+  const desde = plata.ronda.abierta ? desdeCuandoVa(plata.ronda.abierta.abiertaEn, hoy ?? hoyLima()) : null;
   return (
     <Modal
-      titulo={`Cerrar mi ronda ${texto}`}
-      subtitulo={quedaComoDe(por) ?? undefined}
+      titulo={vos(voz, "Cerrar mi ronda", `Cerrar la ronda de ${voz.nombre}`)}
+      subtitulo={[[texto, desde].filter(Boolean).join(", "), quedaComoDe(por)].filter(Boolean).join(". ")}
       onClose={onClose}
       variante="hoja"
+      tamano="mediana"
+      conCerrar
       alCerrarEnfocar={volverA}
       bloqueado={guardando}
     >
@@ -163,76 +174,66 @@ function TerminarModal({
             e.preventDefault();
             void confirmar();
           }}
-          className="space-y-5"
+          className="mch"
         >
-          <ul className="compra-cuaderno" data-guia="mi-plata.cuaderno">
-            {d.antes > 0 && fila("Tenías al abrirla", soles(d.antes))}
-            {d.antes < 0 && fila("Pusiste de tu bolsillo antes", `− ${soles(-d.antes)}`)}
-            {fila("Te dieron", `+ ${soles(d.dieron)}`)}
-            {fila("Compraste", `− ${soles(d.compraste)}`, d.compras === 1 ? "1 compra" : `${d.compras} compras`)}
-            {fila("Gastaste en otras cosas", `− ${soles(d.gastaste)}`)}
-            <li className="compra-cuaderno-fin">
-              <span>{d.queda < 0 ? "Pusiste de tu bolsillo" : "Te queda"}</span>
-              <span className="whitespace-nowrap tabular-nums">{soles(Math.abs(d.queda))}</span>
-            </li>
-          </ul>
-
-          {/* Los códigos a la vista antes de cerrar, por si hay que avisarle algo a una tienda. Uno «en camino» no frena el cierre. */}
-          {envios && <EnviosAntesDeCerrar envios={envios} hoy={hoy} />}
-
-          {/* Con prendas por mandar no se cierra (Felipe 2026-10-26): la franja lleva a «Mandar a la tienda» y «Cerrar» queda apagado. */}
-          {falta && (
-            <FranjaFaltaMandar
-              antes
-              falta={falta}
-              onClick={() => {
-                onClose();
-                // Un tick después: la hoja de cierre ya se está yendo cuando «Mandar a la tienda» se abre.
-                setTimeout(() => window.dispatchEvent(new Event(EVENTO_MANDAR)), 0);
-              }}
-            />
-          )}
-
-          {plata.tiene < 0 ? (
-            <p className="nota-cayla text-sm">CAYLA te debe {soles(-plata.tiene)}. Compras lo ve y te lo devuelve.</p>
-          ) : plata.tiene === 0 ? (
-            <p className="nota-cayla text-sm">No te quedó plata: no hay nada que devolver.</p>
-          ) : (
-            <div className="flex flex-col gap-2" data-guia="mi-plata.decision">
-              <TituloSeccion nivel={3}>¿Qué haces con lo que te queda?</TituloSeccion>
-              <div role="group" aria-label="¿Qué haces con lo que te queda?" className="grid grid-cols-2 gap-2">
-                {(["se_queda", "devuelve"] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={decision === k}
-                    disabled={guardando}
-                    onClick={() => {
-                      setRechazo(null);
-                      setDecision(k);
-                    }}
-                    className={`card-cayla mov-boton rounded-2xl px-3 py-4 text-center font-medium text-tinta ${decision === k ? "border-tinta ring-1 ring-inset ring-tinta" : ""}`}
-                  >
-                    {OPCIONES[k]}
-                  </button>
-                ))}
+          <dl className="mch-cuaderno" data-guia="mi-plata.cuaderno">
+            {cuaderno.renglones.map((r) => (
+              <div key={r.clave}>
+                <dt>
+                  {r.rotulo}
+                  {r.detalle && <small>{r.detalle}</small>}
+                </dt>
+                <dd>{r.monto}</dd>
               </div>
-              {decision === "devuelve" && cuentasDevolver.length > 0 && (
-                <div className="mt-2 flex flex-col gap-2" data-guia="mi-plata.cuenta-devolucion">
-                  <TituloSeccion nivel={3}>¿A qué cuenta?</TituloSeccion>
-                  <FichasCuenta
-                    etiqueta="¿A qué cuenta de CAYLA lo devuelves?"
-                    cuentas={cuentasDevolver}
-                    valor={cuentaId ?? ""}
-                    onValor={(id) => {
-                      setRechazo(null);
-                      setCuentaId(id);
-                    }}
-                    deshabilitado={guardando}
-                  />
+            ))}
+            <div>
+              <dt>{cuaderno.total.rotulo}</dt>
+              <dd>{cuaderno.total.monto}</dd>
+            </div>
+          </dl>
+
+          {!sePuedeCerrar ? (
+            <Aviso tono="atencion" titulo={`Antes, manda ${prendasDichas(porMandar)}`}>
+              La ronda se cierra cuando todo salió a su tienda.
+            </Aviso>
+          ) : plata.tiene > 0 ? (
+            <div className="mch-campos">
+              <CampoGuiado id="decision" guia={guia} titulo={vos(voz, "¿Qué haces con lo que te queda?", "¿Qué hace con lo que le queda?")}>
+                <div role="group" aria-label={vos(voz, "¿Qué haces con lo que te queda?", "¿Qué hace con lo que le queda?")} className="mch-ops" data-guia="mi-plata.decision">
+                  {opcion("se_queda", vos(voz, "Me lo quedo", "Se lo queda"), vos(voz, "Para tu próxima ronda", "Para su próxima ronda"))}
+                  {opcion("devuelve", vos(voz, "Lo devuelvo", "Lo devuelve"), "A una cuenta de CAYLA")}
                 </div>
+              </CampoGuiado>
+              {decision === "devuelve" && cuentasDevolver.length > 0 && (
+                <CampoGuiado id="cuenta" guia={guia} titulo="¿A qué cuenta?">
+                  <div data-guia="mi-plata.cuenta-devolucion">
+                    <Desplegable
+                      valor={cuentaId ?? ""}
+                      onValor={(id) => {
+                        setRechazo(null);
+                        setCuentaId(id);
+                      }}
+                      opciones={opcionesDeCuentas(cuentasDevolver)}
+                      marcador="Elige la cuenta"
+                      etiquetaAccesible="¿A qué cuenta de CAYLA?"
+                      deshabilitado={guardando}
+                    />
+                  </div>
+                </CampoGuiado>
               )}
             </div>
+          ) : (
+            <p className="mch-nota">
+              {plata.tiene < 0 ? vos(voz, `CAYLA te debe ${soles(-plata.tiene)}: Compras te lo paga.`, `CAYLA le debe ${soles(-plata.tiene)}: Compras se lo paga.`) : vos(voz, "No te quedó plata.", "No le quedó plata.")}
+            </p>
+          )}
+
+          {falta && <p className="mch-nota">{falta}</p>}
+          {/* Uno «en camino» no frena el cierre: se sigue viendo en «Mis envíos». */}
+          {salieron && (
+            <p className="mch-nota" data-guia="mi-plata.cerrar-envios">
+              {salieron}
+            </p>
           )}
 
           {rechazo && (
@@ -240,55 +241,45 @@ function TerminarModal({
               {rechazo.texto}
             </Aviso>
           )}
-          {!sePuedeCerrar ? (
-            <p className="text-sm text-taupe">Manda las prendas a la tienda y después cierras tu ronda.</p>
-          ) : (
-            (!decision ? (
-              <p className="text-sm text-taupe">Elige qué haces con lo que te queda.</p>
-            ) : (
-              faltaCuenta && <p className="text-sm text-taupe">Elige a qué cuenta de CAYLA lo devuelves.</p>
-            ))
-          )}
-          <div className="pie-hoja-fijo pie-acciones pt-1">
+          <div className="mch-pie pie-hoja-fijo pie-acciones">
             <Boton type="button" peso="fantasma" onClick={cerrar} disabled={guardando}>
               Cancelar
             </Boton>
-            <Boton
-              type="submit"
-              peso="primario"
-              cargando={guardando}
-              textoCargando="Guardando…"
-              disabled={!decision || !sePuedeCerrar || faltaCuenta}
-              title={!sePuedeCerrar ? "Antes, manda las prendas a la tienda" : undefined}
-              data-guia="mi-plata.terminar"
-            >
-              Cerrar la ronda
-            </Boton>
+            {sePuedeCerrar ? (
+              <Boton
+                key="cerrar"
+                type="submit"
+                peso="primario"
+                cargando={guardando}
+                textoCargando="Cerrando…"
+                confirma={guia}
+                title={guia.frase ?? undefined}
+                className={`mcm-guardar ${guia.claseConfirmar}`}
+                data-falta={guia.puedeConfirmar ? undefined : ""}
+                data-guia="mi-plata.terminar"
+              >
+                {verboDeCierre(campos)}
+              </Boton>
+            ) : (
+              <Boton
+                key="mandar"
+                type="button"
+                peso="primario"
+                className="mcm-guardar"
+                data-guia="mi-plata.terminar"
+                onClick={() => {
+                  onClose();
+                  // Un tick después: la hoja de cierre ya se está yendo cuando «Mandar a las tiendas» se abre.
+                  setTimeout(() => window.dispatchEvent(new Event(EVENTO_MANDAR)), 0);
+                }}
+              >
+                <Truck aria-hidden />
+                Mandar
+              </Boton>
+            )}
           </div>
         </form>
       )}
     </Modal>
-  );
-}
-
-/**
- * Los envíos de la ronda, en UNA línea (opción A de la maqueta, Felipe 2026-10-29): con uno o dos, sus códigos para avisarle a la tienda si hace
- * falta; con más, cuántos y cuántas prendas. El chip dice cómo va. Uno «en camino» no frena el cierre y se sigue viendo en Mis envíos. Solo se lee.
- */
-function EnviosAntesDeCerrar({ envios, hoy }: { envios: EnvioMio[]; hoy?: string }) {
-  const resumen = resumenDeEnvios(envios, hoy);
-  const vivos = envios.filter((e) => e.estado !== "anulado");
-  const prendas = vivos.reduce((t, e) => t + e.prendas, 0);
-  const frase =
-    vivos.length === 0
-      ? "Sin envíos en esta ronda"
-      : vivos.length <= 2
-        ? `${vivos.map((e) => `${e.numero} ${e.destino.replace(/^Tienda /, "")}`).join(" · ")} · ${prendas} ${prendas === 1 ? "prenda" : "prendas"}`
-        : resumen.texto;
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-sand px-3.5 py-3 text-sm" data-guia="mi-plata.cerrar-envios">
-      <span className="min-w-0 text-tinta">{frase}</span>
-      {resumen.chip && <Chip tono={resumen.chip.tono}>{resumen.chip.texto}</Chip>}
-    </div>
   );
 }

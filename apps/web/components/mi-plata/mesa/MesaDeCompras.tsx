@@ -200,7 +200,7 @@ export function MesaDeCompras({
             <CompraHecha bolsas={vista.bolsas} marca={vista.marca} porMandar={porMandar} onMandar={mandar} onOtra={otra} />
           ) : vista.que === "ver" ? (
             mirada && suCompra ? (
-              <VerCompra key={suCompra.id} c={suCompra} fila={mirada} envios={envios} hoy={hoy} voz={voz} />
+              <VerCompra key={suCompra.id} c={suCompra} fila={mirada} compras={compras} marcas={marcas} envios={envios} hoy={hoy} voz={voz} />
             ) : (
               <Vacio icono={<SearchX aria-hidden />} titulo="Esa compra no está en esta ronda" />
             )
@@ -233,7 +233,7 @@ export function MesaDeCompras({
           )}
         </section>
       </div>
-      {plata && <MandarATienda porMandar={plata.porMandar} sinFranja />}
+      {plata && <MandarATienda porMandar={plata.porMandar} marcas={marcas} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { leerMiPlata, historialDeLaCompradora, movimientosDeLaCompradora, ultimaRondaDelHistorial, type MiPlata } from "./mi-plata-reglas";
-import { aDondeVan, bolsasPorSalir, desdeCuandoVa, marcasDichas, percheroDe, placaDeLaPlata, placaDeLoQueSigue, prendasDeLaRonda, vozDe } from "./mis-compras-portada-reglas";
+import { aDondeVan, bolsasPorSalir, desdeCuandoVa, percheroDe, placaDeLaPlata, placaDeLoQueSigue, prendasDeLaRonda, vozDe } from "./mis-compras-portada-reglas";
+import { marcasDichas } from "./marcas-de-compras-reglas";
 
 // Lo que manda `fn_mi_plata_compras`, con lo mínimo de cada caso.
 const bolsa = (sticker: string, tienda: string, prendas: number, envio: string | null = null) => ({ id: `b${sticker}`, tienda, sticker, prendas, monto: 100, marca: "Volga", envio });

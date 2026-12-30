@@ -2,49 +2,42 @@
   "guia": "compras.mi-plata",
   "ruta": "/compras/mi-plata",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 90,
+  "total": 93,
   "controles": {
-    "components/fondos/FichasCuenta.tsx": [
-      "CampoSelect «{etiqueta}»",
-      "button «→() => onValor(c.id)»"
-    ],
     "components/mi-plata/AbrirRonda.tsx": [
       "Boton «mi-plata.abrir-ronda»"
     ],
     "components/mi-plata/AnotarGasto.tsx": [
       "Boton «mi-plata.gaste»",
-      "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ],
     "components/mi-plata/AnotarPlata.tsx": [
       "Boton «mi-plata.me-dieron»",
-      "Casilla «{`${MEDIOS_PLATA.ya_tenia.nombre}»",
+      "SegmentoDeslizante «{vos(voz, \"Cómo te la dieron\", \"Cómo se la dieron\")}»",
       "CampoMonto «mi-plata.monto»",
-      "CampoFecha «¿Qué día te llegó?»",
-      "button «Llegó hoy»",
-      "button «Cambiar el día»",
+      "Desplegable «{banco ?? \"\"}»",
+      "Desplegable «{salioDe ?? \"\"}»",
+      "Desplegable «{otroDia ? \"otro\" : \"hoy\"}»",
+      "CampoFecha «El día en que llegó»",
       "ComboResponsable «{responsable}»",
-      "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ],
     "components/mi-plata/CamposDelGasto.tsx": [
-      "button «{CONCEPTOS_GASTO[k].ejemplo}»",
+      "button «{CONCEPTOS_GASTO[k].nombre}»",
       "CampoTexto «¿Qué fue?»",
       "CampoMonto «mi-plata.monto-gasto»",
+      "SegmentoDeslizante «{quePapel}»",
       "CampoTexto «RUC»"
     ],
     "components/mi-plata/CodigoDeEnvio.tsx": [
-      "BotonCopiar «el código del envío»",
-      "BotonAncla «Compartir el código por WhatsApp»"
+      "BotonCopiar «{`el código ${envio.numero}»",
+      "BotonAncla «{`Mandar el código ${envio.numero}»"
     ],
     "components/mi-plata/CorreccionesDeCompra.tsx": [
       "BotonVerMas «Ver qué cambió»"
     ],
     "components/mi-plata/DetalleDeFila.tsx": [
       "BotonEditar «{corregible ? \"Corregir esta compra\" : \"Corregir este gasto\"}»"
-    ],
-    "components/mi-plata/FichasDePapel.tsx": [
-      "button «{PAPELES_GASTO[k].ayuda}»"
     ],
     "components/mi-plata/HojaCorregirCompra.tsx": [
       "button «{nombre}»",
@@ -71,7 +64,7 @@
       "Boton «{guia.frase ?? undefined}»"
     ],
     "components/mi-plata/HojaDeRonda.tsx": [
-      "Boton «Abrirlos en Mis envíos»"
+      "Boton «Abrirlos en la lista»"
     ],
     "components/mi-plata/HojaEnvio.tsx": [
       "Boton «Anular envío»"
@@ -92,10 +85,14 @@
       "Boton «{`Completar ${m.nombre}»"
     ],
     "components/mi-plata/MandarATienda.tsx": [
-      "button «{guia}»",
-      "Boton «Mandar a la siguiente tienda (»",
-      "BotonVer «Ver mis envíos»",
-      "Boton «{t === porMandar[0] ? \"mi-plata.mandar-uno\" : undefined}»"
+      "Boton «Listo»",
+      "Boton «Volver a intentar»",
+      "BotonVer «Ver los envíos»",
+      "BotonVer «Ver los envíos» #2",
+      "Boton «Listo» #2",
+      "Boton «Cancelar»",
+      "Boton «mi-plata.mandar-uno»",
+      "Casilla «{`Mandar a ${t.tienda}»"
     ],
     "components/mi-plata/PlacasDeMisCompras.tsx": [
       "button «Verlo en la lista»",
@@ -106,11 +103,11 @@
     ],
     "components/mi-plata/PorDefinir.tsx": [
       "Boton «Definir»",
-      "CampoSelect «¿Qué es?»",
+      "Desplegable «{b.categoriaId ?? \"\"}»",
       "CampoMonto «Se vende a»",
       "ComboResponsable «{responsable}»",
-      "Boton «Cancelar»",
-      "Boton «Guardar»"
+      "Boton «Saltar»",
+      "Boton «{guia.frase ?? undefined}»"
     ],
     "components/mi-plata/PorOtra.tsx": [
       "Boton «Volver a»",
@@ -126,9 +123,11 @@
     ],
     "components/mi-plata/TerminarDia.tsx": [
       "Boton «mi-plata.termine»",
-      "button «{OPCIONES[k]}»",
+      "button «{titulo}»",
+      "Desplegable «{cuentaId ?? \"\"}»",
       "Boton «Cancelar»",
-      "Boton «mi-plata.terminar»"
+      "Boton «mi-plata.terminar»",
+      "Boton «mi-plata.terminar» #2"
     ],
     "components/mi-plata/mesa/BotonAnotarCompra.tsx": [
       "BotonEnlace «mi-plata.compre»"

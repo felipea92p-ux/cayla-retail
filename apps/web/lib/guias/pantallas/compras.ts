@@ -2422,7 +2422,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.medio",
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "mi-plata.me-dieron" }],
-      titulo: "¿Cómo te llegó?",
+      titulo: "¿Cómo te la dieron?",
       texto: "Transferencia, Yape o Plin, o efectivo. Toca la que fue.",
       demostrar: [{ tipo: "clic", ancla: "mi-plata.medio" }],
     },
@@ -2439,7 +2439,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.ya-tenia",
       opcional: true,
       titulo: "La plata que ya tenías",
-      texto: "Solo la primera vez: si te quedó plata para compras de antes de usar el sistema, márcala aquí y escribe cuánto.",
+      texto: "Solo la primera vez: si te quedó plata para compras de antes de usar el sistema, enciéndelo y escribe cuánto.",
     },
     {
       id: "monto",
@@ -2454,8 +2454,8 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.dia",
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "mi-plata.me-dieron" }, { tipo: "clic", ancla: "mi-plata.medio" }],
-      titulo: "¿Qué día te llegó?",
-      texto: "Sale «hoy». Si la plata ya había salido del banco antes, toca «Cambiar el día» y pon ese día: así el saldo del banco no la descuenta otra vez hoy. «Llegó hoy» lo deja como estaba.",
+      titulo: "¿Qué día llegó?",
+      texto: "Viene en «Hoy». Si la plata ya había salido del banco antes, elige «Otro día» y pon cuál fue: así el saldo del banco no la descuenta otra vez hoy.",
     },
     {
       id: "foto",
@@ -2469,7 +2469,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.gaste",
       opcional: true,
       preparar: [{ tipo: "escape" }],
-      titulo: "Gasté en otra cosa",
+      titulo: "Otro gasto",
       texto: "El taxi, el cargador, tu almuerzo o la encomienda que pagaste con la plata de compras: no es ropa, pero también baja de tu plata (te lo abrimos).",
     },
     {
@@ -2494,7 +2494,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.papel-gasto",
       opcional: true,
       // Sale cuando ya se eligió en qué se gastó (lo elige el `demostrar` de «¿En qué gastaste?»): al volver con ← la hoja se reabre
-      // vacía, así que se elige de nuevo, como «¿Qué día te llegó?» con el medio. Elegir lo ya elegido no cambia nada.
+      // vacía, así que se elige de nuevo, como «¿Qué día llegó?» con el medio. Elegir lo ya elegido no cambia nada.
       preparar: [{ tipo: "clic", ancla: "mi-plata.gaste" }, { tipo: "clic", ancla: "mi-plata.concepto" }],
       titulo: "¿Qué papel te dieron?",
       texto: "Boleta, factura, ticket, o nada (un taxi o un cargador pueden ir sin papel). Con eso el gasto pasa solo a los gastos del viaje cuando cierras tu ronda; si no lo dices, lo revisa Compras.",
@@ -2504,8 +2504,16 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.mandar",
       opcional: true,
       preparar: [{ tipo: "escape" }],
-      titulo: "Mandar",
-      texto: "El botón dice cuántas prendas faltan mandar. Tócalo cuando entregues los fardos al transporte (te lo abrimos).",
+      titulo: "Mandar a las tiendas",
+      texto: "Arriba dice cuántas prendas faltan mandar. Tócalo cuando entregues los fardos al transporte (te lo abrimos).",
+    },
+    {
+      id: "tiendas",
+      ancla: "mi-plata.tiendas",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "mi-plata.mandar" }],
+      titulo: "Una tarjeta por tienda",
+      texto: "Lo que compraste para cada una, con la etiqueta de sus bolsas. Todas vienen marcadas: si una sale otro día, quítale la marca y queda en «Falta mandar».",
     },
     {
       id: "fardos",
@@ -2513,14 +2521,14 @@ export const GUIA_MI_PLATA: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "mi-plata.mandar" }],
       titulo: "¿Cuántos fardos?",
-      texto: "Cuántos fardos (paquetes) entregas para esa tienda, así la tienda sabe cuántos abrir al recibir.",
+      texto: "Cuántos paquetes entregas para esa tienda: así sabe cuántos esperar.",
     },
     {
       id: "mandar-uno",
       ancla: "mi-plata.mandar-uno",
       opcional: true,
-      titulo: "Mandar a la tienda",
-      texto: "Al tocarlo, sale todo lo que compraste para esa tienda y la tienda ve que le llega. Te mostramos el código del envío (ENV-…) para que se lo avises: la tienda lo busca en Recibir. En la demo no mandamos nada.",
+      titulo: "Mandar",
+      texto: "De un solo toque sale lo de todas las tiendas marcadas. Después ves el código de cada envío (ENV-…): escríbelo en su fardo y avísale a la tienda, que lo busca en Recibir. En la demo no mandamos nada.",
     },
     {
       id: "termine",
@@ -2543,8 +2551,8 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.cerrar-envios",
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "mi-plata.termine" }],
-      titulo: "Tus envíos",
-      texto: "Los códigos a la vista antes de cerrar, por si hay que avisarle algo a una tienda. Uno que sigue «en camino» no frena el cierre: lo sigues viendo en la pestaña «Mis envíos».",
+      titulo: "Lo que mandaste",
+      texto: "Cuántos envíos salieron en esta ronda y a qué tienda. Uno que sigue «en camino» no frena el cierre: lo ves en la pestaña «Mis envíos».",
     },
     {
       id: "decision",
@@ -2565,7 +2573,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.terminar",
       opcional: true,
       titulo: "Cerrar la ronda",
-      texto: "Guarda tu cierre y Compras lo ve. Si todavía falta mandar prendas a una tienda, este botón espera: primero las mandas. Si te olvidaste de algo, mientras Compras no reciba tu cierre la reabres desde «Tu última ronda». En la demo no guardamos nada.",
+      texto: "Guarda tu cierre y Compras lo ve. Si todavía falta mandar prendas a una tienda, aquí sale «Mandar»: primero salen y después cierras. Si te olvidaste de algo, mientras Compras no reciba tu cierre la reabres desde «Tu última ronda». En la demo no guardamos nada.",
     },
     {
       id: "pestanas",

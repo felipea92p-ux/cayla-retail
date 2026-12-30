@@ -83,21 +83,21 @@ main:has(.mcm) { padding-bottom: 16px; }
 .mcm-campos > *, .mcm-par > *, .mcm-marca > *, .mcm-bolsa > * { min-width: 0; }
 .mcm-nota { font-size: var(--text-detalle); line-height: 1.4; color: var(--color-secundario); }
 p.mcm-nota { min-height: 20px; margin-top: 8px; }
-.mcm .hilo-luz::before { left: -14px; width: 3px; }
-.mcm .hilo-luz > p.font-semibold { margin-bottom: 8px; font-size: var(--text-detalle); }
+:is(.mcm, .mch) .hilo-luz::before { left: -14px; width: 3px; }
+:is(.mcm, .mch) .hilo-luz > p.font-semibold { margin-bottom: 8px; font-size: var(--text-detalle); }
 /* El título a la izquierda y, a su lado, su estado: «Sigue» o el ✓. Lo que falta no lleva marca: lo dice el botón. */
-.mcm .hilo-luz > p > .inline-flex { align-items: center; gap: 0; }
-.mcm .hilo-luz > p > .inline-flex > .shrink-0 { order: 1; }
-.mcm .hilo-luz .hilo-marca { display: none; }
-.mcm .hilo-luz .hilo-marca[data-estado="hecho"] { display: grid; margin: 0 0 0 8px; }
-.mcm .hilo-luz .hilo-etiqueta-flota { position: static; order: 1; margin-left: 8px; }
-.mcm .hilo-luz[data-error] > p.mcm-nota:empty { display: none; }
+:is(.mcm, .mch) .hilo-luz > p > .inline-flex { align-items: center; gap: 0; }
+:is(.mcm, .mch) .hilo-luz > p > .inline-flex > .shrink-0 { order: 1; }
+:is(.mcm, .mch) .hilo-luz .hilo-marca { display: none; }
+:is(.mcm, .mch) .hilo-luz .hilo-marca[data-estado="hecho"] { display: grid; margin: 0 0 0 8px; }
+:is(.mcm, .mch) .hilo-luz .hilo-etiqueta-flota { position: static; order: 1; margin-left: 8px; }
+:is(.mcm, .mch) .hilo-luz[data-error] > p.mcm-nota:empty { display: none; }
 
 /* Las cajas de la mesa: 48 px y la letra de leer, para el dedo y para el apuro. */
-.mcm-campos .caja-campo { min-height: 48px; height: 48px; padding-inline: 14px; border-radius: var(--radius-campo); font-size: var(--text-sm); }
-.mcm-campos .caja-campo input { font-family: var(--font-sans); font-size: var(--text-sm); font-variant-numeric: tabular-nums; letter-spacing: 0; }
-.mcm-campos .caja-campo input::placeholder { font-weight: 400; }
-.mcm-campos .caja-campo > span:first-child:not(.combo-valor) { padding-right: 8px; font-family: var(--font-sans); font-size: var(--text-detalle); color: var(--color-tenue); }
+:is(.mcm-campos, .mch) .caja-campo { min-height: 48px; height: 48px; padding-inline: 14px; border-radius: var(--radius-campo); font-size: var(--text-sm); }
+:is(.mcm-campos, .mch) .caja-campo input { font-family: var(--font-sans); font-size: var(--text-sm); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+:is(.mcm-campos, .mch) .caja-campo input::placeholder { font-weight: 400; }
+:is(.mcm-campos, .mch) .caja-campo > span:first-child:not(.combo-valor) { padding-right: 8px; font-family: var(--font-sans); font-size: var(--text-detalle); color: var(--color-tenue); }
 .mcm-marca[data-dos] { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
 /* Los segmentos llenan la fila: cada opción, del mismo ancho. */

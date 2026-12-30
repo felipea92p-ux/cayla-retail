@@ -16,6 +16,9 @@ import { VistaDelPapel } from "./VistaDelPapel";
 // `forma="camara"` (la mesa de Mis compras, ADR-0782): la misma tarjeta, parada y al costado del formulario; con la foto puesta, se ve la foto. Sus
 // medidas: app/estilos/vidrio/mis-compras-mesa.css (`mcm-camara`).
 //
+// `forma="boton"` (las hojas «Me dieron plata» y «Otro gasto»): un botón, porque ahí la foto acompaña y no manda; puesta, se vuelve verde y dice «Foto
+// lista».
+//
 // Un archivo que no se puede subir (muy pesado, de otro tipo) se rechaza al elegirlo, con el motivo en la tarjeta: antes se aceptaba y
 // recién al tocar «Anotar» o «Guardar», con todo lo demás ya llenado, decía «No se subió la foto».
 export function TarjetaFoto({
@@ -31,12 +34,12 @@ export function TarjetaFoto({
   archivo: File | null;
   onArchivo: (f: File | null) => void;
   titulo?: string;
-  /** Lo que se lee debajo mientras no hay foto: «Que se lea el total y el número». */
+  /** Lo que se lee debajo mientras no hay foto: «Que se lea el total y el número». Con forma de botón, su pista al pasar el mouse. */
   ayuda: string;
   /** Abre la cámara directo (un papel); `false` deja elegir de la galería (una captura de pantalla). */
   camara?: boolean;
   deshabilitada?: boolean;
-  forma?: "fila" | "camara";
+  forma?: "fila" | "camara" | "boton";
   guia?: string;
 }) {
   const [rechazo, setRechazo] = useState<string | null>(null);
@@ -77,6 +80,24 @@ export function TarjetaFoto({
         )}
         {entrada}
       </label>
+    );
+  }
+  if (forma === "boton") {
+    return (
+      <div className="grid justify-items-start gap-1.5">
+        <label data-guia={guia} title={archivo ? archivo.name : ayuda} className="btn-cayla btn-secundario mch-foto" data-puesta={archivo ? "" : undefined} data-apagada={deshabilitada || undefined}>
+          <span className="relative">
+            {archivo ? <Check aria-hidden /> : <Camera aria-hidden />}
+            {archivo ? "Foto lista" : titulo}
+          </span>
+          {entrada}
+        </label>
+        {rechazo && (
+          <p className="text-detalle text-rojo-profundo" role="alert">
+            {rechazo} Elige otra.
+          </p>
+        )}
+      </div>
     );
   }
   return (

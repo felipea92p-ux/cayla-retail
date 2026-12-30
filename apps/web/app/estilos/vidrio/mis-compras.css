@@ -62,7 +62,7 @@
 }
 .mcs-etq em { background: var(--color-tinta); color: var(--color-crema); font-style: normal; font-size: var(--text-xs); font-weight: 650; line-height: 22px; letter-spacing: 0.06em; }
 .mcs-etq b { display: block; padding: 13px 0 7px; font-size: var(--text-xl); font-weight: 650; line-height: 1; }
-.mcs-etq b[data-cuenta] { padding: 11px 4px 5px; font-size: var(--text-detalle); line-height: 1.2; }
+.mcs-etq b[data-cuenta] { padding: 11px 2px 5px; font-size: var(--text-xs); line-height: 1.2; white-space: nowrap; }
 .mcs-etq span { display: block; overflow: hidden; padding: 0 5px 8px; font-size: var(--text-xs); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; color: var(--color-secundario); }
 .mcs-etq[data-talla="mini"] { width: 46px; }
 .mcs-etq[data-talla="mini"] em { line-height: 18px; letter-spacing: 0; }

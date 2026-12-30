@@ -2,7 +2,7 @@
   "guia": "compras.mi-plata.bolsa",
   "ruta": "/compras/mi-plata/bolsa",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 76,
+  "total": 80,
   "controles": {
     "app/(app)/compras/mi-plata/bolsa/page.tsx": [
       "Volver «/compras/mi-plata»"
@@ -11,8 +11,8 @@
       "Boton «mi-plata.abrir-ronda»"
     ],
     "components/mi-plata/CodigoDeEnvio.tsx": [
-      "BotonCopiar «el código del envío»",
-      "BotonAncla «Compartir el código por WhatsApp»"
+      "BotonCopiar «{`el código ${envio.numero}»",
+      "BotonAncla «{`Mandar el código ${envio.numero}»"
     ],
     "components/mi-plata/CorreccionesDeCompra.tsx": [
       "BotonVerMas «Ver qué cambió»"
@@ -46,10 +46,14 @@
       "Boton «Anular envío»"
     ],
     "components/mi-plata/MandarATienda.tsx": [
-      "button «{guia}»",
-      "Boton «Mandar a la siguiente tienda (»",
-      "BotonVer «Ver mis envíos»",
-      "Boton «{t === porMandar[0] ? \"mi-plata.mandar-uno\" : undefined}»"
+      "Boton «Listo»",
+      "Boton «Volver a intentar»",
+      "BotonVer «Ver los envíos»",
+      "BotonVer «Ver los envíos» #2",
+      "Boton «Listo» #2",
+      "Boton «Cancelar»",
+      "Boton «mi-plata.mandar-uno»",
+      "Casilla «{`Mandar a ${t.tienda}»"
     ],
     "components/mi-plata/PorOtra.tsx": [
       "Boton «Volver a»",
