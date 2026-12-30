@@ -2288,7 +2288,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   y como respaldo si esa lectura falla. Desde ADR-0764 (2026-12-22) la página pide todo en `lib/caja-carga.ts` (`cargarCajaAbierta` /
   `cargarCajaCerrada`): tres rondas en vez de siete, los nombres de todas las listas en UNA pregunta (`lib/nombres-de-personas.ts`,
   `conLosMismosNombres`), los gastos de hoy sacados de la lista de 90 días y cada cierre con su fondo y sus traslados en una lectura
-  (`pnpm pruebas:caja-lecturas-compartidas`). Las pantallas de Finanzas se arman con
+  (`pnpm pruebas:caja-lecturas-compartidas`). Desde ADR-0785 (2026-12-30) el orden es: cómo vas, el cajón junto a los movimientos y, al final,
+  los gráficos; un solo «Cerrar caja» a la vista (`BarraCierreCaja` sale cuando el de la cabecera se pierde). Las pantallas de Finanzas se arman con
   `components/finanzas/kit.tsx` + `app/estilos/finanzas.css`.
 
 - **Finanzas en camino A, «El Pulso», y la Fase 1 de datos** (2026-10-15, ADR-0417): cada pantalla de Finanzas abre con una pregunta y

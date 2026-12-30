@@ -454,6 +454,8 @@ export function CajaAbiertaPanel({
           {filtrados.length > limite && (
             <Boton type="button" className="btn-chico" onClick={() => setModal("todos")}>
               Ver los {filtrados.length}
+              {/* En el celular no cabe junto a «Comparar con el POS»; el título de la tarjeta ya lo dice. */}
+              <span className="max-sm:sr-only">&nbsp;movimientos</span>
             </Boton>
           )}
           {ventasDelTurno.length > 0 && (
