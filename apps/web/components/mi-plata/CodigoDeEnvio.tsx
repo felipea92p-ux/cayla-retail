@@ -5,45 +5,44 @@ import { BotonAncla } from "@/components/ui/campos";
 import { BotonCopiar } from "@/components/ui/BotonCopiar";
 import { enlaceDeWhatsapp, mensajeParaLaTienda, type EnvioSalido } from "@/lib/mis-envios-reglas";
 
-// Mis envíos (maqueta docs/maquetas/mis-compras-envios-2026-10/): el código del envío, grande, con lo que hace falta para avisar a la
-// tienda: copiarlo y mandarlo por WhatsApp con el mensaje ya armado. Lo usan la hoja «Salió el envío» (apenas se manda) y el detalle de
-// cualquier envío. La tienda lo busca en Recibir con ese mismo código.
+// El código de un envío en su caja (ADR-0782): lo que la compradora escribe en cada fardo y con lo que la tienda lo busca en Recibir. A su lado, copiarlo
+// y mandarlo por WhatsApp con el mensaje ya armado. Es la misma caja apenas sale («Salieron 3 envíos») y al abrir cualquier envío.
 
-/** El código en su tarjeta, con una línea debajo («8 prendas · 1 fardo · ronda RC-000612»). */
-export function CodigoDeEnvio({ numero, linea, guia }: { numero: string; linea?: string; guia?: string }) {
+export function CodigoDeEnvio({
+  envio,
+  dice,
+  nota,
+  anulado = false,
+}: {
+  envio: EnvioSalido;
+  /** Encima del código: qué lleva o para qué sirve. */
+  dice: string;
+  /** Debajo: «El mismo en los 2 fardos». */
+  nota?: string;
+  /** Un envío anulado no se manda por WhatsApp: ese código ya no lleva a nada. */
+  anulado?: boolean;
+}) {
   return (
-    <div className="envio-codigo" data-guia={guia}>
-      <span className="label-cayla">Código del envío</span>
-      <span className="envio-codigo-numero">{numero}</span>
-      {linea && <span className="text-sm text-taupe">{linea}</span>}
-    </div>
-  );
-}
-
-/**
- * «Copiar el código» y «Por WhatsApp» (el mensaje sale armado; abre WhatsApp en otra pestaña). «Compartir por WhatsApp» no cabía en la mitad
- * de la hoja (205 px de texto en un botón de 189, auditoría 2026-11-12): se ve «Por WhatsApp» y el lector oye la acción completa.
- */
-export function AccionesDelCodigo({ envio, guia }: { envio: EnvioSalido; guia?: string }) {
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row" data-guia={guia}>
-      <BotonCopiar texto={envio.numero} que="el código del envío" className="sm:flex-1">
-        Copiar el código
-      </BotonCopiar>
-      <BotonAncla
-        href={enlaceDeWhatsapp(mensajeParaLaTienda(envio))}
-        target="_blank"
-        rel="noopener noreferrer"
-        peso="fantasma"
-        className="sm:flex-1"
-        aria-label="Compartir el código por WhatsApp"
-        title="Compartir el código por WhatsApp"
-      >
-        <span className="flex items-center justify-center gap-2">
-          <MessageCircle aria-hidden className="-my-1 h-4 w-4 shrink-0" />
-          Por WhatsApp
-        </span>
-      </BotonAncla>
+    <div className="mch-codigo">
+      <div>
+        <span>{dice}</span>
+        <b>{envio.numero}</b>
+        {nota && <span>{nota}</span>}
+      </div>
+      <BotonCopiar texto={envio.numero} que={`el código ${envio.numero}`} forma="icono" />
+      {!anulado && (
+        <BotonAncla
+          href={enlaceDeWhatsapp(mensajeParaLaTienda(envio))}
+          target="_blank"
+          rel="noopener noreferrer"
+          peso="fantasma"
+          aria-label={`Mandar el código ${envio.numero} por WhatsApp`}
+          title="Mandar el código por WhatsApp"
+        >
+          <MessageCircle aria-hidden className="h-4 w-4 shrink-0" />
+          WhatsApp
+        </BotonAncla>
+      )}
     </div>
   );
 }

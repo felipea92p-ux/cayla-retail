@@ -182,6 +182,9 @@ export const PRUEBAS = [
   // Mandar los fardos (ADR-0721): un fardo de solo bolsas nace «sin aviso»; con líneas de antes, con aviso; Mis compras y Mis envíos cuentan las
   // bolsas. ROLLBACK.
   "pruebas:compras-por-bolsa-mandar",
+  // Corregir una compra por bolsa (ADR-0782): el papel y sus bolsas quedan como fueron, con su rastro; lo que ya salió o se abrió no se toca; anular un
+  // envío devuelve sus bolsas; la foto del papel entra; y Mis compras trae la ronda entera. ROLLBACK.
+  "pruebas:compras-por-bolsa-corregir",
 
   // De Ventas a Finanzas y lo que el Flujo no cubre (ADR-0609): el cuadre suma exacto y da la cifra del Estado de resultados, sede por sede;
   // lo anterior al arranque de una cuenta no suma, pero se dice. ROLLBACK.
@@ -2660,8 +2663,9 @@ export const PRUEBAS = [
   // siempre se puede; una talla ya retirada con prendas (datos viejos) no bloquea otros cambios. Con control.
   "pruebas:talla-con-prendas",
 
-  // La función con llave que GitHub llama cada mañana en producción (20260928210000): con la llave, anon recibe
-  // EXACTAMENTE la celda de deriva.sql; sin ella, 42501; nadie más crea llaves ni lee la tabla de la llave.
+  // La función con llave que GitHub llama cada mañana en producción (20260928210000 y 20261224200000): con la llave, anon
+  // recibe EXACTAMENTE la celda de deriva.sql; sin ella, 42501; nadie más crea llaves ni lee la tabla de la llave. Cambiar
+  // una política de archivos de Retail mueve su línea y ninguna otra; una de Dynamic, ninguna.
   "pruebas:huellas-catalogo",
 
   // Lo que el paso `supabase` hace con las migraciones de un PR (ADR-0251, act. 2026-10-12): aparta, aplica una por una

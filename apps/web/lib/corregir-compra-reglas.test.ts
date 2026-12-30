@@ -471,8 +471,8 @@ describe("el rastro", () => {
   });
 
   it("cada cambio se dice en una frase", () => {
-    expect(textoDeCambio({ campo: "costo", antes: "22.00", despues: "25.50", prenda: "Polo Venus" })).toBe("Polo Venus · costo: S/\u00a022.00 → S/\u00a025.50");
+    expect(textoDeCambio({ campo: "costo", antes: "22.00", despues: "25.50", prenda: "Polo Venus" })).toBe("Polo Venus, costo: S/\u00a022.00 → S/\u00a025.50");
     expect(textoDeCambio({ campo: "medio_pago", antes: "efectivo", despues: "yape", prenda: null })).toBe("cómo pagó: Efectivo → Yape");
-    expect(textoDeCambio({ campo: "marca", antes: null, despues: "Nueva Era", prenda: "Blusa" })).toBe("Blusa · marca: nada → Nueva Era");
+    expect(textoDeCambio({ campo: "marca", antes: null, despues: "Nueva Era", prenda: "Blusa" })).toBe("Blusa, marca: nada → Nueva Era");
   });
 });
