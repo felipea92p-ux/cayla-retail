@@ -2766,6 +2766,11 @@ export const PRUEBAS = [
   // permiso, y `/api/empresas/bajas` falló cada madrugada por eso (20261224170000). Lee del código qué llama el GET de cada ruta y lo compara
   // con su lista: un cron nuevo sin declarar sale rojo. Trae su control (quita el permiso y exige que nombre la ruta y la función). ROLLBACK.
   "pruebas:permisos-de-los-cron",
+
+  // Las tres consultas que se pegan a mano al recuperar la base (ADR-0783, docs/datos/16-RECUPERACION.md): comprobar qué volvió, cambiar la
+  // dirección de las fotos y adelantar las series. Se usan una vez cada mucho y en el peor momento: si una migración les cambia una tabla, sale
+  // rojo aquí y no ese día. Corre los archivos de verdad. ROLLBACK.
+  "pruebas:recuperacion-consultas",
 ];
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */

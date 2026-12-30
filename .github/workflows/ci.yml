@@ -303,6 +303,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test scripts/ci/vercel-ignorar.test.mjs scripts/ci/vercel-ignorar-tienda.test.mjs scripts/ci/vigia-vercel.test.mjs scripts/ci/vigia-salud.test.mjs scripts/ci/vigia-capacidad.test.mjs
 
+      # La copia de las fotos fuera de Supabase y su vuelta (ADR-0783). Contra un Storage de mentira en 127.0.0.1; no necesita node_modules.
+      - name: Copia de fotos
+        if: ${{ !cancelled() }}
+        run: node --test scripts/respaldo/fotos.test.mjs
+
       # Una entrada nueva de bitácora o de backlog vive en su propio archivo (ADR-0259): BITACORA.md y BACKLOG.md eran los
       # dos archivos más tocados del repo y cada PR chocaba ahí con el anterior. Desde el 2026-11-17 el mismo candado cuida
       # la tabla de auditorías de docs/milimetro/README.md, que chocaba igual. Van también las pruebas de «qué toca el
