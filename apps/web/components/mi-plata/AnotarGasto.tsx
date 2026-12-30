@@ -1,16 +1,14 @@
 "use client";
 
-import { AccionDelDia } from "./AccionDelDia";
 import { CamposDelGasto } from "./CamposDelGasto";
 import { useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { Receipt } from "lucide-react";
+import { Minus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
 import { avisar } from "@/components/ui/Avisos";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
-import { PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { firmaOmitida } from "@/lib/responsable-omitido";
 import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
@@ -20,33 +18,36 @@ import { leerMontoPlata } from "@/lib/monto-plata-reglas";
 import { soles } from "@/lib/compras-reglas";
 import { registrarGastoRapido, subirFotoGasto } from "@/lib/mi-plata-acciones";
 import { camposGasto, fraseGasto, type ConceptoGasto } from "@/lib/mi-plata-reglas";
+import { verboDeGasto } from "@/lib/mis-compras-hojas-reglas";
 import { camposPapelAlAnotar, papelAlAnotar, papelesParaGasto, type PapelGasto } from "@/lib/revisar-compras-reglas";
 
-// Compras simple (ADR-0480, actividad 5): «Gasté en otra cosa». La compradora anota lo que pagó con su plata de compras y no es ropa (taxi,
-// cargador, comida, la encomienda, bolsas u otra cosa), cuánto y, si le dieron un papel, su foto. Como una compra: en su celular baja al
-// instante y Compras lo revisa (los libros lo mueven recién ahí). Hecha para el celular.
+// «Otro gasto» (ADR-0480, actividad 5; su cara, ADR-0782). La compradora anota lo que pagó con su plata de compras y no es ropa (taxi, cargador, comida, la
+// encomienda, bolsas u otra cosa), cuánto y, si le dieron un papel, su foto. Como una compra: en su celular baja al instante y Compras lo revisa (los
+// libros lo mueven recién ahí).
 //
 // Solo se abre con la cuenta de una persona (la pantalla no la muestra desde una terminal): firma ella, sin combo. El identificador nace al
 // abrir la hoja: si la conexión se corta y vuelve a tocar, la base devuelve lo que ya quedó en vez de anotarlo dos veces. La foto se sube
 // antes y su ruta se guarda, por lo mismo.
 
-/** `compacta`: la fila de la columna de acciones de «Mis compras» compacta (`AccionDelDia compacta`). */
-export function AnotarGasto({ compacta = false }: { compacta?: boolean }) {
+export function AnotarGasto() {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLElement | null>(null);
   return (
     <>
-      <AccionDelDia
-        guia="mi-plata.gaste"
-        compacta={compacta}
-        titulo="Gasté en otra cosa"
-        detalle="Taxi, cargador, comida…"
-        icono={<Receipt className="h-5 w-5" aria-hidden />}
+      <Boton
+        type="button"
+        aria-haspopup="dialog"
+        data-guia="mi-plata.gaste"
         onClick={(e) => {
           origen.current = e.currentTarget;
           setAbierta(true);
         }}
-      />
+      >
+        <span className="inline-flex items-center gap-2">
+          <Minus aria-hidden className="h-4 w-4" />
+          Otro gasto
+        </span>
+      </Boton>
       {abierta && <AnotarGastoModal onClose={() => setAbierta(false)} volverA={origen} />}
     </>
   );
@@ -72,7 +73,10 @@ function AnotarGastoModal({ onClose, volverA }: { onClose: () => void; volverA: 
   const papel: PapelGasto | null =
     papelElegido !== null && concepto !== null && papelesParaGasto(concepto).includes(papelElegido) ? papelElegido : papelAlAnotar(concepto, archivo !== null);
 
-  const guia = useGuiaCampos([...camposGasto({ concepto, nota, monto, conFoto: archivo !== null }), ...camposPapelAlAnotar({ concepto, papel, ruc })]);
+  // En el orden de la hoja: en qué, cuánto, qué papel y, al final, su foto (que no frena).
+  const base = camposGasto({ concepto, nota, monto, conFoto: archivo !== null });
+  const campos = [...base.filter((c) => c.id !== "foto"), ...camposPapelAlAnotar({ concepto, papel, ruc }), ...base.filter((c) => c.id === "foto")];
+  const guia = useGuiaCampos(campos);
   const montoLeido = leerMontoPlata(monto);
   // En el celular la hoja se baja con el dedo (ADR-0479): un tirón sin querer, o el gesto «atrás», borraba lo llenado sin avisar.
   const salida = useSalidaSinGuardar(
@@ -86,12 +90,7 @@ function AnotarGastoModal({ onClose, volverA }: { onClose: () => void; volverA: 
   };
 
   async function confirmar() {
-    if (guardando) return;
-    if (!guia.puedeConfirmar) {
-      const ahora = guia.ahora ?? guia.faltan[0]?.id;
-      if (ahora) guia.ir(ahora);
-      return;
-    }
+    if (guardando || !guia.revisar()) return;
     setRechazo(null);
     setGuardando(true);
     let ruta: string | null = null;
@@ -136,68 +135,60 @@ function AnotarGastoModal({ onClose, volverA }: { onClose: () => void; volverA: 
 
   return (
     <Modal
-      titulo="Gasté en otra cosa"
-      subtitulo={quedaComoDe(por) ?? "No es ropa: no se suma al costo de las prendas."}
+      titulo="Otro gasto"
+      subtitulo={quedaComoDe(por) ?? undefined}
       onClose={onClose}
       variante="hoja"
-      // En PC la hoja se ensancha para llevar dos columnas (Felipe 2026-10-26, «A», docs/maquetas/mis-compras-envios-pc-2026-10/): el celular y la tablet siguen igual.
-      ancho="max-w-md lg:max-w-3xl" // unificar-fijo: hoja de dos columnas solo desde 1024 px; bajo eso es la hoja angosta de siempre
+      tamano="mediana"
+      conCerrar
       alCerrarEnfocar={volverA}
       bloqueado={guardando}
       antesDeCerrar={salida.pedirAccion}
     >
-      {(cerrar) => (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void confirmar();
-          }}
-          className="space-y-5"
-        >
-          <CamposDelGasto
-            guia={guia}
-            concepto={concepto}
-            nota={nota}
-            monto={monto}
-            archivo={archivo}
-            guardando={guardando}
-            papel={papel}
-            ruc={ruc}
-            alPapel={limpiar(setPapelElegido)}
-            alRuc={limpiar(setRuc)}
-            alConcepto={limpiar(setConcepto)}
-            alNota={limpiar(setNota)}
-            alMonto={limpiar(setMonto)}
-            alArchivo={(f) => {
-              setRechazo(null);
-              setArchivo(f);
-            }}
-          />
-          {rechazo && (
-            <Aviso tono={rechazo.tono} titulo={rechazo.titulo}>
-              {rechazo.texto}
-            </Aviso>
-          )}
-          <PieGuia guia={guia} listo="Todo listo para anotar." conFrase />
-          <div className="pie-hoja-fijo pie-acciones pt-1">
-            <Boton type="button" peso="fantasma" onClick={() => salida.pedirAccion(cerrar)} disabled={guardando}>
-              Cancelar
-            </Boton>
-            <Boton
-              textoCargando={archivo && subida?.archivo !== archivo ? "Subiendo la foto…" : "Anotando…"}
-              type="submit"
-              peso="primario"
-              cargando={guardando}
-              confirma={guia}
-              title={guia.frase ?? undefined}
-              className={guia.claseConfirmar}
-            >
-              {fraseGasto(montoLeido)}
-            </Boton>
-          </div>
-          {salida.aviso}
-        </form>
-      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void confirmar();
+        }}
+        className="mch"
+      >
+        <CamposDelGasto
+          guia={guia}
+          concepto={concepto}
+          nota={nota}
+          monto={monto}
+          archivo={archivo}
+          guardando={guardando}
+          papel={papel}
+          ruc={ruc}
+          alPapel={limpiar(setPapelElegido)}
+          alRuc={limpiar(setRuc)}
+          alConcepto={limpiar(setConcepto)}
+          alNota={limpiar(setNota)}
+          alMonto={limpiar(setMonto)}
+          alArchivo={limpiar(setArchivo)}
+        />
+        {rechazo && (
+          <Aviso tono={rechazo.tono} titulo={rechazo.titulo}>
+            {rechazo.texto}
+          </Aviso>
+        )}
+        <div className="mch-pie pie-hoja-fijo pie-acciones">
+          <Boton
+            textoCargando={archivo && subida?.archivo !== archivo ? "Subiendo la foto…" : "Anotando…"}
+            type="submit"
+            peso="primario"
+            cargando={guardando}
+            confirma={guia}
+            title={guia.frase ?? undefined}
+            className={`mcm-guardar ${guia.claseConfirmar}`}
+            data-falta={guia.puedeConfirmar ? undefined : ""}
+          >
+            {verboDeGasto(campos, monto, fraseGasto(montoLeido))}
+          </Boton>
+        </div>
+        {salida.aviso}
+      </form>
     </Modal>
   );
 }

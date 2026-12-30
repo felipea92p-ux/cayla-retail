@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Huellas del catálogo con llave propia (20260928210000, ADR-0251) contra la base REAL.
+ * Huellas del catálogo con llave propia (20260928210000 y 20261224200000, ADR-0251) contra la base REAL.
  *
  * EL PROBLEMA. GitHub compara cada mañana las huellas del catálogo de producción con las de `main`. Producción las entrega
  * por `retail.huellas_catalogo(p_llave)`, la única función de retail que la llave pública (anon) puede ejecutar. Si esa
@@ -16,6 +16,10 @@
  *      política, disparador, permisos, RLS, columna, candado, índice, vista) cambia la línea de ese objeto y ninguna
  *      otra; cambiar solo comentarios o espacios de un cuerpo no cambia nada. Sin esto, una consulta que dijera «igual»
  *      de todo (la huella del grupo en vez de la del objeto, o sin los permisos) pasaba las pruebas 1-4.
+ *      También las políticas de archivos (`storage.objects`) de Retail, y solo esas: crear, cambiar o borrar una de Dynamic
+ *      no cambia nada.
+ *   6. Las políticas de archivos que dejaron las migraciones de Retail están TODAS en la celda, y hay al menos una. En una
+ *      base sin ellas, la revisión diaria diría cada mañana que producción tiene políticas de más.
  * USO: pnpm pruebas:huellas-catalogo   (necesita el stack local: `npx supabase start`)
  */
 import { spawnSync } from "node:child_process";
@@ -152,6 +156,7 @@ rollback;`);
 // creados y deshechos en la misma transacción. Cada paso se compara con el anterior.
 {
   const F = "retail.zz_huella_f(p int) returns int language sql";
+  const deArchivos = (politica) => [`politica:storage.objects.${politica}`];
   const PASOS = [
     ["crear los objetos de prueba", `create table retail.zz_huella (id int primary key, n int default 1, t text);
       create function ${F} as $f$ select p + 1 $f$;
@@ -191,6 +196,16 @@ rollback;`);
     ["candado", "alter table retail.zz_huella drop constraint zz_huella_c, add constraint zz_huella_c check (n >= 1);", ["candado:zz_huella.zz_huella_c"]],
     ["índice", "drop index retail.zz_huella_i; create index zz_huella_i on retail.zz_huella (t);", ["indice:zz_huella_i"]],
     ["vista", "create or replace view retail.zz_huella_v as select id, n from retail.zz_huella where n > 1;", ["vista:zz_huella_v"]],
+    // Las políticas de archivos, al final: crear, cambiar o borrar una toma las tablas de `auth` y `storage` hasta deshacer (ADR-0195).
+    ["una política de archivos retail_…", "create policy retail_zz_huella on storage.objects for insert to authenticated with check (bucket_id = 'retail-zz');", deArchivos("retail_zz_huella")],
+    ["lo que pide esa política: ahora, otro bucket", "alter policy retail_zz_huella on storage.objects with check (bucket_id = 'zz-fotos');", deArchivos("retail_zz_huella")],
+    ["a quién alcanza, cuando ya solo es de Retail por su nombre", "alter policy retail_zz_huella on storage.objects to anon, authenticated;", deArchivos("retail_zz_huella")],
+    ["una con otro nombre sobre un bucket de Retail", "create policy zz_huella_otra on storage.objects for select to authenticated using (bucket_id = 'retail-zz');", deArchivos("zz_huella_otra")],
+    ["una que no nombra ningún bucket (vale para todos)", "create policy zz_huella_todos on storage.objects for delete to authenticated using (auth.uid() is not null);", deArchivos("zz_huella_todos")],
+    ["una de Dynamic", "create policy zz_huella_ajena on storage.objects to authenticated using (bucket_id = 'zz-fotos') with check (bucket_id = 'zz-fotos');", []],
+    ["la de Dynamic cambia", "alter policy zz_huella_ajena on storage.objects using (bucket_id = 'zz-fotos' and auth.uid() is not null);", []],
+    ["la de Dynamic se borra", "drop policy zz_huella_ajena on storage.objects;", []],
+    ["la de Retail se borra", "drop policy retail_zz_huella on storage.objects;", deArchivos("retail_zz_huella")],
   ];
   const foto = (n, paso) => `insert into zz_pasos select ${n}, '${paso}', split_part(l, E'\\t', 1), split_part(l, E'\\t', 2), split_part(l, E'\\t', 3)
   from (${DERIVA}) d, regexp_split_to_table(d.huellas, E'\\n') l;`;
@@ -215,6 +230,21 @@ rollback;`);
     const texto = esperado.length ? `cambia la huella de ${esperado.join(", ")} y de nada más` : "no cambia ninguna huella";
     esperar(`${paso}: ${texto}`, JSON.stringify(visto) === JSON.stringify(esperado), `cambió: ${visto.join(", ") || "nada"}`);
   }
+}
+
+// 6. Las políticas de archivos de verdad: las que crearon las migraciones de Retail, contadas en el catálogo y en la celda.
+{
+  const r = psql(`begin;
+set local search_path = ${SEARCH_PATH};
+select 'A|' || (select count(*) from pg_policy where polrelid = 'storage.objects'::regclass and starts_with(polname, 'retail_'))
+  || '|' || (select count(*) from (${DERIVA}) d, regexp_split_to_table(d.huellas, E'\\n') l where starts_with(l, E'politica\\tstorage.objects.retail_'));
+rollback;`);
+  const [, enLaBase, enLaCelda] = r.salida.match(/^A\|(\d+)\|(\d+)$/m) ?? [];
+  esperar(
+    "las políticas de archivos que dejaron las migraciones de Retail están todas en la celda, y hay al menos una",
+    r.ok && Number(enLaBase) > 0 && enLaBase === enLaCelda,
+    `base=${enLaBase} celda=${enLaCelda} ${r.avisos.slice(0, 300)}`,
+  );
 }
 
 // CONTROL: el caso 1 muerde. Una función que devuelve otra cosa (una línea de menos) tiene otra huella.

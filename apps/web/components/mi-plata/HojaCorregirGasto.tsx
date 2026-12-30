@@ -7,7 +7,6 @@ import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { Boton } from "@/components/ui/campos";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
-import { PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { CamposDelGasto } from "./CamposDelGasto";
 import { subirFotoGasto } from "@/lib/mi-plata-acciones";
@@ -25,9 +24,10 @@ import {
   type GastoParaCorregir,
 } from "@/lib/corregir-gasto-reglas";
 import { camposGasto, type ConceptoGasto } from "@/lib/mi-plata-reglas";
+import { verboDeGasto } from "@/lib/mis-compras-hojas-reglas";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 
-// «Corregir este gasto» (ADR-0572, Felipe 2026-10-29): la misma hoja de «Gasté en otra cosa», con lo anotado ya puesto. La compradora cambia lo que
+// «Corregir este gasto» (ADR-0572, Felipe 2026-10-29): la misma hoja de «Otro gasto», con lo anotado ya puesto. La compradora cambia lo que
 // está mal y, antes de guardar, ve qué cambia y qué pasa con su plata. Guardar manda lo que queda: la base lo valida todo o nada, recalcula
 // «Tienes para comprar» y el cuaderno de la ronda, y deja el rastro. Solo mientras Compras no lo revise y la ronda siga abierta (la base lo decide:
 // aquí solo se dice por qué no).
@@ -71,7 +71,8 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
   }, [gastoId, por?.personaId]);
 
   const sePuede = gasto?.sePuede === true;
-  const guia = useGuiaCampos(camposGasto({ concepto, nota, monto, conFoto: archivo !== null || gasto?.conFoto === true }));
+  const campos = camposGasto({ concepto, nota, monto, conFoto: archivo !== null || gasto?.conFoto === true });
+  const guia = useGuiaCampos(campos);
   const borrador = { concepto: concepto ?? gasto?.concepto ?? "otro", nota, monto };
   const cambios = gasto && concepto ? cambiosDelGasto(gasto, borrador, archivo !== null) : [];
   const plata = gasto && concepto ? cambioDeLaPlata(gasto, borrador) : 0;
@@ -86,12 +87,7 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
   };
 
   async function guardar() {
-    if (!gasto || !concepto || guardando || !sePuede) return;
-    if (!guia.puedeConfirmar) {
-      const ahora = guia.ahora ?? guia.faltan[0]?.id;
-      if (ahora) guia.ir(ahora);
-      return;
-    }
+    if (!gasto || !concepto || guardando || !sePuede || !guia.revisar()) return;
     if (cambios.length === 0) return;
     setRechazo(null);
     setGuardando(true);
@@ -126,18 +122,17 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
   return (
     <Modal
       titulo="Corregir este gasto"
-      subtitulo={quedaComoDe(por) ?? "Cambia solo lo que está mal. Lo demás se queda como lo anotaste."}
+      subtitulo={quedaComoDe(por) ?? "Cambia solo lo que está mal."}
       onClose={onClose}
       variante="hoja"
-      // En PC la hoja lleva dos columnas, como «Gasté en otra cosa»: el celular y la tablet, la hoja angosta de siempre.
-      ancho="max-w-md lg:max-w-3xl" // unificar-fijo: hoja de dos columnas solo desde 1024 px; bajo eso es la hoja angosta de siempre
+      tamano="mediana"
       conCerrar={soloLeer}
       alCerrarEnfocar={volverA}
       bloqueado={guardando}
       antesDeCerrar={salida.pedirAccion}
     >
       {(cerrar) => (
-        <div className="space-y-5">
+        <div className="mch">
           {gasto === undefined ? (
             // Mientras llega la lectura: tres cajas quietas (sin movimiento en bucle, ADR-0136).
             <div aria-hidden className="space-y-2">
@@ -155,7 +150,7 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
                 e.preventDefault();
                 void guardar();
               }}
-              className="space-y-5"
+              className="mch"
             >
               {!sePuede && (
                 <Aviso tono="atencion" titulo="Ya no se puede corregir">
@@ -173,24 +168,24 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
                 alConcepto={limpiar(setConcepto)}
                 alNota={limpiar(setNota)}
                 alMonto={limpiar(setMonto)}
-                alArchivo={(f) => {
-                  setRechazo(null);
-                  setArchivo(f);
-                }}
+                alArchivo={limpiar(setArchivo)}
               />
               {sePuede && cambios.length > 0 && (
-                <div className="rounded-campo vd-placa px-3.5 py-3 text-sm">
-                  <ul className="space-y-1">
+                <div>
+                  <h3 className="mch-t">Lo que cambia</h3>
+                  <ul className="mch-filas">
                     {cambios.map((c) => (
-                      <li key={c.campo} className="flex flex-wrap justify-between gap-x-4 tabular-nums">
-                        <span className="text-taupe">{c.titulo}</span>
-                        <span className="text-tinta">
-                          {c.antes} → {c.ahora}
+                      <li key={c.campo}>
+                        <span className="mch-que">
+                          <b>{c.titulo}</b>
                         </span>
+                        <strong>
+                          {c.antes} → {c.ahora}
+                        </strong>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-2 border-t border-sand pt-2 font-medium text-tinta">{textoDeLaPlataDelGasto(plata)}</p>
+                  <p className="mch-nota">{textoDeLaPlataDelGasto(plata)}</p>
                 </div>
               )}
               {rechazo && (
@@ -199,25 +194,24 @@ export function HojaCorregirGasto({ gastoId, onClose, volverA }: { gastoId: stri
                 </Aviso>
               )}
               {sePuede && (
-                <>
-                  <PieGuia guia={guia} listo={cambios.length > 0 ? "Todo listo para guardar." : "Cambia lo que está mal para guardar."} conFrase />
-                  <div className="pie-hoja-fijo pie-acciones pt-1">
-                    <Boton type="button" peso="fantasma" onClick={() => salida.pedirAccion(cerrar)} disabled={guardando}>
-                      Cancelar
-                    </Boton>
-                    <Boton
-                      textoCargando={archivo && subida?.archivo !== archivo ? "Subiendo la foto…" : "Guardando…"}
-                      type="submit"
-                      peso="primario"
-                      cargando={guardando}
-                      disabled={cambios.length === 0} confirma={guia}
-                      title={guia.frase ?? undefined}
-                      className={guia.claseConfirmar}
-                    >
-                      {fraseCorregirGasto(cambios.length)}
-                    </Boton>
-                  </div>
-                </>
+                <div className="mch-pie pie-hoja-fijo pie-acciones">
+                  <Boton type="button" peso="fantasma" onClick={() => salida.pedirAccion(cerrar)} disabled={guardando}>
+                    Cancelar
+                  </Boton>
+                  <Boton
+                    textoCargando={archivo && subida?.archivo !== archivo ? "Subiendo la foto…" : "Guardando…"}
+                    type="submit"
+                    peso="primario"
+                    cargando={guardando}
+                    disabled={cambios.length === 0}
+                    confirma={guia}
+                    title={guia.frase ?? undefined}
+                    className={`mcm-guardar ${guia.claseConfirmar}`}
+                    data-falta={guia.puedeConfirmar ? undefined : ""}
+                  >
+                    {cambios.length === 0 ? "Cambia lo que está mal" : verboDeGasto(campos, monto, fraseCorregirGasto(cambios.length))}
+                  </Boton>
+                </div>
               )}
               {salida.aviso}
             </form>

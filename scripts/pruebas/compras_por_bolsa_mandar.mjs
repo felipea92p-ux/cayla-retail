@@ -30,6 +30,8 @@ const leer = (f) => readFileSync(join(RAIZ, "supabase/migrations", f), "utf8").r
 const MIGRACION = leer("20261128171000_compras_por_bolsa_apuntar.sql") + "\n" + leer("20261128172000_compras_por_bolsa_mandar.sql");
 // Antes de pegar la versión de nueve datos hay que quitar la de diez (la fecha del papel, 20261215000000), o quedarían dos firmas.
 const REBOBINAR_BOLSAS = readFileSync(join(RAIZ, "scripts/pruebas/rebobinar_apuntar_bolsas.sql"), "utf8");
+// Y «Mis envíos» sin las bolsas de los envíos anulados (20261230022000), o el reemplazo de esta migración no encuentra lo suyo.
+const REBOBINAR_ENVIOS = readFileSync(join(RAIZ, "scripts/pruebas/rebobinar_envios_anulados.sql"), "utf8");
 
 const SANDRA = "22222222-2222-4222-8222-000000000005"; // líder: compra en Gamarra
 
@@ -74,6 +76,7 @@ const PRELUDIO = `
 set client_min_messages = warning;
 begin;
 ${REBOBINAR_BOLSAS}
+${REBOBINAR_ENVIOS}
 ${MIGRACION}
 ${MIGRACION}
 set local search_path = retail, public, extensions;

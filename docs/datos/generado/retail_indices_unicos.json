@@ -650,8 +650,8 @@
   "tablename": "compra_bolsas"
  },
  {
-  "indexdef": "CREATE UNIQUE INDEX compra_bolsas_una_por_tienda ON retail.compra_bolsas USING btree (papel_id, ubicacion_destino_id)",
-  "indexname": "compra_bolsas_una_por_tienda",
+  "indexdef": "CREATE UNIQUE INDEX compra_bolsas_una_vigente_por_tienda ON retail.compra_bolsas USING btree (papel_id, ubicacion_destino_id) WHERE (estado = 'vigente'::text)",
+  "indexname": "compra_bolsas_una_vigente_por_tienda",
   "tablename": "compra_bolsas"
  },
  {
@@ -670,8 +670,8 @@
   "tablename": "compra_cierres_reabiertos"
  },
  {
-  "indexdef": "CREATE UNIQUE INDEX compra_correcciones_lote_dato ON retail.compra_correcciones USING btree (lote, papel_id, COALESCE(orden_compra_item_id, prenda_quitada_id, '00000000-0000-0000-0000-000000000000'::uuid), campo)",
-  "indexname": "compra_correcciones_lote_dato",
+  "indexdef": "CREATE UNIQUE INDEX compra_correcciones_lote_cambio ON retail.compra_correcciones USING btree (lote, papel_id, COALESCE(orden_compra_item_id, prenda_quitada_id, compra_bolsa_id, '00000000-0000-0000-0000-000000000000'::uuid), campo)",
+  "indexname": "compra_correcciones_lote_cambio",
   "tablename": "compra_correcciones"
  },
  {
