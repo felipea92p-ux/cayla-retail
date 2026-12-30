@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { IconoCategoria } from "@/components/IconoCategoria";
 import { cuantasHay, filtrarGrupos, gruposAlEscribir, yaEsta, type GrupoDeCampo } from "@/lib/recepcion-campo-lista-reglas";
 import type { Familia } from "@cayla-retail/shared";
+import { CartaDeMuestras } from "./CartaDeMuestras";
 import { BuscarEnLaLista, CrearDeLaLista, OpcionesDeCampo } from "./OpcionesDeCampo";
 import { PanelDeCampo } from "./PanelDeCampo";
 
@@ -21,6 +22,7 @@ export function CampoDeLista({
   grupos,
   icono,
   iconoDe,
+  conCarta = false,
   todas,
   onElegir,
   onCrear,
@@ -40,6 +42,8 @@ export function CampoDeLista({
   icono?: ReactNode;
   /** El dibujo de cada opción. */
   iconoDe?: (valor: string) => ReactNode;
+  /** «Todos», al final del campo y junto al buscador, como en los colores: la carta con el dibujo de cada opción en grande. Pide `iconoDe`. */
+  conCarta?: boolean;
   /** La opción que suelta lo elegido: «Todas las categorías». */
   todas?: string;
   onElegir: (valor: string) => void;
@@ -50,24 +54,38 @@ export function CampoDeLista({
   guia?: string;
 }) {
   const boton = useRef<HTMLButtonElement>(null);
-  const [abierta, setAbierta] = useState(false);
+  const [abierta, setAbierta] = useState<"lista" | "carta" | null>(null);
+  const campo = (
+    <button
+      ref={boton}
+      type="button"
+      className={pildora ? "rq-elige rq-pildora" : "rq-elige"}
+      aria-haspopup="dialog"
+      aria-expanded={abierta !== null}
+      aria-label={`${etiqueta}: ${texto || marcador}`}
+      disabled={deshabilitado}
+      data-guia={guia}
+      onClick={() => setAbierta("lista")}
+    >
+      {icono}
+      <span data-vacio={texto ? undefined : ""}>{texto || marcador}</span>
+      {!conCarta && <ChevronDown aria-hidden className="h-4 w-4 shrink-0" />}
+    </button>
+  );
   return (
     <>
-      <button
-        ref={boton}
-        type="button"
-        className={pildora ? "rq-elige rq-pildora" : "rq-elige"}
-        aria-haspopup="dialog"
-        aria-expanded={abierta}
-        aria-label={`${etiqueta}: ${texto || marcador}`}
-        disabled={deshabilitado}
-        data-guia={guia}
-        onClick={() => setAbierta(true)}
-      >
-        {icono}
-        <span data-vacio={texto ? undefined : ""}>{texto || marcador}</span>
-        <ChevronDown aria-hidden className="h-4 w-4 shrink-0" />
-      </button>
+      {conCarta ? (
+        // `data-vacia`: lo elegido es uno solo y «Todos» le cabe siempre al lado, también en el celular.
+        <div className="rq-con-todos" data-vacia="">
+          {campo}
+          <button type="button" className="rf-todos" aria-label={`Ver todos: ${etiqueta.toLocaleLowerCase("es")}`} aria-haspopup="dialog" disabled={deshabilitado} onClick={() => setAbierta("carta")}>
+            Todos
+            <ChevronDown aria-hidden className="h-4 w-4 shrink-0" />
+          </button>
+        </div>
+      ) : (
+        campo
+      )}
       {abierta && (
         <Lista
           control={boton}
@@ -75,41 +93,65 @@ export function CampoDeLista({
           valor={valor}
           grupos={todas ? [{ titulo: "", opciones: [{ valor: "", texto: todas }] }, ...grupos] : grupos}
           iconoDe={iconoDe}
+          carta={conCarta ? abierta === "carta" : null}
           onElegir={onElegir}
           onCrear={onCrear}
-          onCerrar={() => setAbierta(false)}
+          onCerrar={() => setAbierta(null)}
         />
       )}
     </>
   );
 }
 
-function Lista({ control, titulo, valor, grupos, iconoDe, onElegir, onCrear, onCerrar }: { control: React.RefObject<HTMLButtonElement | null>; titulo: string; valor: string; grupos: readonly GrupoDeCampo[]; iconoDe?: (valor: string) => ReactNode; onElegir: (valor: string) => void; onCrear?: (nombre: string) => void; onCerrar: () => void }) {
+/** `carta`: si abre con la carta desplegada; `null`, sin carta. */
+function Lista({ control, titulo, valor, grupos, iconoDe, carta, onElegir, onCrear, onCerrar }: { control: React.RefObject<HTMLButtonElement | null>; titulo: string; valor: string; grupos: readonly GrupoDeCampo[]; iconoDe?: (valor: string) => ReactNode; carta: boolean | null; onElegir: (valor: string) => void; onCrear?: (nombre: string) => void; onCerrar: () => void }) {
   const [q, setQ] = useState("");
+  const [enCarta, setEnCarta] = useState(carta === true);
   const filtrados = onCrear ? gruposAlEscribir(grupos, q) : filtrarGrupos(grupos, q);
   const nombre = q.trim().replace(/\s+/g, " ");
   return (
-    <PanelDeCampo control={control} titulo={titulo} ancho={290} onCerrar={onCerrar}>
+    <PanelDeCampo control={control} titulo={titulo} carta={enCarta} ancho={290} onCerrar={onCerrar}>
       {(listo) => {
         const tocar = (v: string) => {
           onElegir(v);
           listo();
         };
         const primera = filtrados.flatMap((g) => g.opciones).find((o) => !o.motivo);
+        const nada = onCrear && nombre ? "" : "No está en la lista.";
+        const crear = onCrear && nombre && !yaEsta(grupos, nombre) && (
+          <CrearDeLaLista
+            texto={`Crear «${nombre}»`}
+            onClick={() => {
+              listo();
+              onCrear(nombre);
+            }}
+          />
+        );
         return (
           <>
-            <BuscarEnLaLista total={cuantasHay(grupos)} q={q} onQ={setQ} onEnter={() => primera && tocar(primera.valor)} />
-            <OpcionesDeCampo grupos={filtrados} elegidos={[valor]} icono={iconoDe ? (o) => iconoDe(o.valor) : undefined} onTocar={tocar} nada={onCrear && nombre ? "" : "No está en la lista."}>
-              {onCrear && nombre && !yaEsta(grupos, nombre) && (
-                <CrearDeLaLista
-                  texto={`Crear «${nombre}»`}
-                  onClick={() => {
-                    listo();
-                    onCrear(nombre);
-                  }}
-                />
-              )}
-            </OpcionesDeCampo>
+            <BuscarEnLaLista
+              total={cuantasHay(grupos)}
+              q={q}
+              onQ={setQ}
+              onEnter={() => primera && tocar(primera.valor)}
+              alLado={
+                carta !== null && (
+                  <button type="button" className="rf-todos" aria-expanded={enCarta} onClick={() => setEnCarta((v) => !v)}>
+                    Todos
+                    <ChevronDown aria-hidden className="h-4 w-4" />
+                  </button>
+                )
+              }
+            />
+            {enCarta && iconoDe ? (
+              <CartaDeMuestras grupos={filtrados} elegido={valor} muestra={iconoDe} onTocar={tocar} nada={nada}>
+                {crear}
+              </CartaDeMuestras>
+            ) : (
+              <OpcionesDeCampo grupos={filtrados} elegidos={[valor]} icono={iconoDe ? (o) => iconoDe(o.valor) : undefined} onTocar={tocar} nada={nada}>
+                {crear}
+              </OpcionesDeCampo>
+            )}
           </>
         );
       }}

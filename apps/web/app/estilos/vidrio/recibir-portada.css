@@ -21,6 +21,7 @@
 /* Contada sin decir cuál es: su categoría en tinta sobre la misma tela, sin el color de ninguna prenda. */
 .rp-tela[data-sin-decir] > [data-color-dato] { border-radius: 0; background: transparent !important; box-shadow: none !important; color: var(--color-tinta-fija) !important; } /* gana a los colores que la pieza escribe en su `style` */
 .rp-tela[data-hueca] { display: grid; place-items: center; border: 1.5px dashed var(--color-borde-control); background: transparent; color: var(--color-tenue); }
+.rp-tela[data-hueca] > [data-color-dato] { color: inherit !important; } /* sin tela detrás, el ícono sigue al tema: en oscuro no se veía */
 
 /* ---------- Las placas ---------- */
 .rp-placa, .rp-lista {

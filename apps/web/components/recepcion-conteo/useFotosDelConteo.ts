@@ -163,7 +163,7 @@ export function useFotosDelConteo(despachoId: string) {
     const archivo = await recogerFoto(archivoId);
     if (!archivo) {
       marcarCargando(clave, false);
-      avisar.error("No se pudo traer la foto del celular", { detalle: "Vuelve a tocar «Con el celular» y tómala otra vez." });
+      avisar.error("No se pudo traer la foto del celular", { detalle: "Vuelve a tocar «Foto con el celular» y tómala otra vez." });
       return;
     }
     await tomarFoto(clave, archivo, prefijo);

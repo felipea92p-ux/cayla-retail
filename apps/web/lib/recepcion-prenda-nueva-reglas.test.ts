@@ -32,7 +32,7 @@ describe("prenda nueva al recibir", () => {
   it("se pide en el orden de la página, y solo frena lo que la base exige", () => {
     const n = nueva({ categoria: TOPS });
     const campos = camposDeLaNueva(n, contextoDe(TOPS), TODO);
-    expect(campos.map((c) => c.id).slice(0, 8)).toEqual(["prenda-foto", "prenda-categoria", "prenda-marca", "prenda-nombre", "prenda-costo", "prenda-precio", "prenda-colores", "prenda-tallas"]);
+    expect(campos.map((c) => c.id).slice(0, 10)).toEqual(["prenda-foto", "prenda-categoria", "prenda-marca", "prenda-nombre", "prenda-tejido", "prenda-patron", "prenda-costo", "prenda-precio", "prenda-colores", "prenda-tallas"]);
     expect(campos.filter((c) => c.requerido && !c.hecho).map((c) => c.id)).toEqual(["prenda-marca", "prenda-nombre", "prenda-precio", "prenda-tallas"]);
     expect(campos.filter((c) => c.sugerido && !c.hecho).map((c) => c.id)).toEqual(["prenda-foto", "prenda-costo", "prenda-colores"]);
     expect(campos.every((c) => c.hecho || !(c.requerido || c.sugerido) || c.pendiente !== "")).toBe(true);

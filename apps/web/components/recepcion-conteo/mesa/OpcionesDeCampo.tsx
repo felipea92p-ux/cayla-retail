@@ -90,7 +90,7 @@ export function OpcionesDeCampo({
               const puesta = elegidos.includes(o.valor);
               const nota = notaDe?.(o) ?? null;
               return (
-                <button key={o.valor} type="button" role="option" data-op aria-selected={puesta} disabled={!!o.motivo || sinTocar?.(o)} title={o.motivo} className="rf-op" onClick={() => onTocar(o.valor)}>
+                <button key={o.valor} type="button" role="option" data-op aria-selected={puesta} disabled={!!o.motivo || sinTocar?.(o)} title={o.motivo ?? o.ayuda} className="rf-op" onClick={() => onTocar(o.valor)}>
                   {icono?.(o)}
                   <span>
                     {o.texto}

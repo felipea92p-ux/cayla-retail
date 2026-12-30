@@ -2349,7 +2349,8 @@ export const PRUEBAS = [
 
   // Quien solo recibe guarda las fotos de la prenda que llegó (ADR-0737): `anotar_fotos_al_recibir` las suma detrás de las que tiene, la principal
   // solo si no había, sin duplicar un reintento y sin abrir la tabla; una dirección de afuera, un archivo que no está, la prenda ajena, el envío
-  // anulado, otra sede, sin módulo ni responsable, nada escrito. ROLLBACK.
+  // anulado, otra sede, sin módulo ni responsable, nada escrito. La prenda nacida en el envío, aunque no se haya contado ninguna de su categoría
+  // (ADR-0781, 20261230193000). ROLLBACK.
   "pruebas:fotos-al-recibir",
 
   // Deshecha una tanda por «Precio o costo», el envío no vuelve a ofrecer ese costo y queda el de antes (ADR-0735, act. 2026-12-07); por talla o

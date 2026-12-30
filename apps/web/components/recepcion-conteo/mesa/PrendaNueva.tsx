@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, ArrowRight, Camera, ChevronDown, Repeat } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, ChevronDown, ImageUp, Images, QrCode, Repeat } from "lucide-react";
 import { FotoQueSeAgranda } from "@/components/alta-producto/FotoQueSeAgranda";
 import { IdentidadAltaProveedor } from "@/components/alta-producto/IdentidadAlta";
 import { NombreDePrenda } from "@/components/alta-producto/NombreDePrenda";
@@ -15,7 +15,8 @@ import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { Boton, CampoMonto, CampoTexto } from "@/components/ui/campos";
 import { fondoDeColor } from "@/components/ui/MuestraColor";
-import { useEnCelular } from "@/components/ui/useEnCelular";
+import { MenuAcciones } from "@/components/ui/MenuAcciones";
+import { useConDedo } from "@/components/ui/useEnCelular";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { useValidarAlSalir } from "@/components/ui/useValidarAlSalir";
 import type { ColorAlta } from "@/lib/alta-producto";
@@ -38,17 +39,20 @@ import { fichaDeLaAnterior, loQueLlena, recordarPrenda, type PrendaAnterior } fr
 import { parecidasDelNombre } from "@/lib/recepcion-modelos-reglas";
 import { camposDeLaNueva, conCategoria, conNombre, contextoDe, marcaDe, tallasEnOrden, tieneAlgo, type LaNueva } from "@/lib/recepcion-prenda-nueva-reglas";
 import { sugerirDescripcion, sugerirNombre } from "@/lib/sugerencias-alta-producto";
+import { ayudaDeTejido } from "@/lib/tejido-ayuda";
 import { nombreTemporada, SIN_PROPIA } from "@/lib/temporada-reglas";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import { MarcaNuevaRecepcion, type MarcaRegistrada } from "../MarcaNuevaRecepcion";
 import type { ProveedorDeLaLista } from "../ProveedorNuevoRecepcion";
 import type { FotosDelConteo } from "../useFotosDelConteo";
+import { AyudaDelCosto } from "./AyudaDelCosto";
 import { CampoDeLista, dibujoDe } from "./CampoDeLista";
 import { AvisoAlElegir, type FalloAlElegir } from "./CualEs";
 import { Fichas } from "./Fichas";
 import { ListaDeColores } from "./ListaDeColores";
 import { ListaDeInsignias } from "./ListaDeInsignias";
 import { ListaDeTallas } from "./ListaDeTallas";
+import { MuestraDeTela } from "./MuestraDeTela";
 import { Tela } from "./Tela";
 import { useOfrecer } from "./useOfrecer";
 
@@ -146,7 +150,7 @@ function Pagina({
   onCreada,
   onVolver,
 }: Props) {
-  const enCelular = useEnCelular();
+  const conDedo = useConDedo();
   const [n, setN] = useState(inicial);
   const guardarBorrador = useRef(onBorrador);
   useEffect(() => {
@@ -292,19 +296,25 @@ function Pagina({
   }
   const listaDeTelas = (eje: "tejidos" | "patrones") => {
     const suyos = new Set(ctx[eje].map((x) => x.id));
-    const opcion = (x: { id: string; texto: string }) => ({ valor: x.id, texto: x.texto });
+    const opcion = (x: { id: string; texto: string }) => ({ valor: x.id, texto: x.texto, ayuda: (eje === "tejidos" && ayudaDeTejido(x.texto)?.queEs) || undefined });
     return [
       { titulo: `Los de ${categoria?.nombre.toLocaleLowerCase("es") ?? "la categoría"}`, opciones: ctx[eje].map(opcion) },
       { titulo: "Otros", opciones: (vocabulario?.[eje] ?? []).filter((x) => !suyos.has(x.id)).map(opcion) },
     ].filter((g) => g.opciones.length > 0);
   };
+  const nombreDeTela = (eje: "tejidos" | "patrones", id: string) => [...ctx[eje], ...(vocabulario?.[eje] ?? [])].find((x) => x.id === id)?.texto ?? "";
+  const muestraDeTela = (eje: "tejidos" | "patrones", id: string) => <MuestraDeTela eje={eje} nombre={nombreDeTela(eje, id)} imagenUrl={vocabulario?.imagenes[eje]?.[id]} />;
   const campoTela = (eje: "tejidos" | "patrones", id: string, texto: string | null, etiqueta: string, marcador: string) => (
     <CampoDeLista
       etiqueta={etiqueta}
       titulo={etiqueta}
       valor={id}
       texto={texto ?? ""}
-      marcador={marcador}
+      marcador={categoria ? marcador : "Primero la categoría"}
+      deshabilitado={!categoria}
+      icono={texto ? muestraDeTela(eje, id) : undefined}
+      iconoDe={(v) => muestraDeTela(eje, v)}
+      conCarta
       grupos={listaDeTelas(eje)}
       onElegir={(v) => {
         const valor = [...ctx[eje], ...(vocabulario?.[eje] ?? [])].find((x) => x.id === v);
@@ -409,8 +419,16 @@ function Pagina({
     e.target.value = "";
     if (f) void fotos.tomarFoto(claveFoto, f, prefijo);
   };
-  // En el computador no hay cámara a mano: «Tomar foto» la pide al celular.
-  const tomar = () => (enCelular ? camara.current?.click() : onFotoCelular(nombre || "la prenda nueva"));
+  // Con el dedo (teléfono o tablet) la cámara está a mano. Con el mouse, sea cual sea el ancho de la ventana, la foto se toma con el celular y su QR.
+  const [porCamara, deArchivo] = conDedo
+    ? ([
+        { clave: "tomar", etiqueta: "Tomar foto", Icono: Camera, onSelect: () => camara.current?.click() },
+        { clave: "elegir", etiqueta: "Elegir de tus fotos", Icono: Images, onSelect: () => archivo.current?.click() },
+      ] as const)
+    : ([
+        { clave: "celular", etiqueta: "Foto con el celular", Icono: QrCode, onSelect: () => onFotoCelular(nombre || "La prenda nueva") },
+        { clave: "subir", etiqueta: "Subir una foto", Icono: ImageUp, onSelect: () => archivo.current?.click() },
+      ] as const);
   const ejemplo = sugerirNombre(contextoNombre).texto;
 
   return (
@@ -471,9 +489,14 @@ function Pagina({
                         {TEXTO_DEL_ESTADO[estadoFoto]}
                       </span>
                     )}
-                    <button type="button" className="btn-cayla btn-enlace" onClick={() => (enCelular ? camara : archivo).current?.click()}>
-                      Otra foto
-                    </button>
+                    <MenuAcciones
+                      etiqueta="Otra foto"
+                      cara={{ clase: "btn-cayla btn-enlace", contenido: "Otra foto" }}
+                      items={[
+                        { clave: porCamara.clave, etiqueta: porCamara.etiqueta, icono: <porCamara.Icono aria-hidden className="h-4 w-4" />, onSelect: porCamara.onSelect },
+                        { clave: deArchivo.clave, etiqueta: deArchivo.etiqueta, icono: <deArchivo.Icono aria-hidden className="h-4 w-4" />, onSelect: deArchivo.onSelect },
+                      ]}
+                    />
                     {fotos.puedeIA && (
                       <button type="button" className="btn-cayla btn-enlace" aria-pressed={tomada?.sinFondo ?? false} onClick={() => fotos.cambiarSinFondo(claveFoto, !(tomada?.sinFondo ?? false), prefijo)}>
                         {tomada?.sinFondo ? "Dejar el fondo" : "Quitar el fondo"}
@@ -486,13 +509,13 @@ function Pagina({
                 </>
               ) : (
                 <>
-                  <button type="button" className="rq-camara" onClick={tomar} disabled={estadoFoto === "cargando"}>
-                    <Camera aria-hidden className="h-5 w-5" />
-                    {estadoFoto === "cargando" ? TEXTO_DEL_ESTADO.cargando : "Tomar foto"}
+                  <button type="button" className="rq-camara" onClick={porCamara.onSelect} disabled={estadoFoto === "cargando"}>
+                    <porCamara.Icono aria-hidden className="h-5 w-5" />
+                    {estadoFoto === "cargando" ? TEXTO_DEL_ESTADO.cargando : porCamara.etiqueta}
                   </button>
                   <div className="rq-foto-acc">
-                    <button type="button" className="btn-cayla btn-enlace" onClick={() => archivo.current?.click()}>
-                      {enCelular ? "Elegir de tus fotos" : "Subir una foto"}
+                    <button type="button" className="btn-cayla btn-enlace" onClick={deArchivo.onSelect}>
+                      {deArchivo.etiqueta}
                     </button>
                     <button type="button" className="btn-cayla btn-enlace" aria-pressed={n.sinFoto} onClick={() => poner({ sinFoto: true })}>
                       Sin foto por ahora
@@ -575,6 +598,7 @@ function Pagina({
                 avisos={n.tipo ? avisosDelNombre(n.propio, { tipos, colores: nombresColores, otrosTipos: otrosTipos(categoria?.prefijo) }) : []}
                 placeholderLibre={ejemplo}
                 nombreFinal={n.prenda.nombre}
+                pie={!categoria && n.propio.trim() === "" ? "Elige la categoría y salen nombres libres." : undefined}
               />
               {yaExiste && !repetida && (
                 <button type="button" className="rq-existe" disabled={guardando} onClick={() => void hacer(() => onElegir(yaExiste))}>
@@ -588,9 +612,38 @@ function Pagina({
               )}
             </CampoGuiado>
 
+            {(!categoria || pideTejido(ctx) || pidePatron(ctx)) && (
+              <div className="rq-par rq-telas">
+                {(!categoria || pideTejido(ctx)) && (
+                  <CampoGuiado id="prenda-tejido" guia={guia} titulo="Tejido">
+                    {campoTela("tejidos", n.prenda.tejidoId, tejido, "Tejido", "De qué tela es")}
+                  </CampoGuiado>
+                )}
+                {(!categoria || pidePatron(ctx)) && (
+                  <CampoGuiado id="prenda-patron" guia={guia} titulo="Patrón">
+                    {campoTela("patrones", n.prenda.patronId, patron, "Patrón", "Liso, rayas, flores")}
+                  </CampoGuiado>
+                )}
+              </div>
+            )}
+            {errorDeTela && (
+              <Aviso tono="error" chico>
+                {errorDeTela}
+              </Aviso>
+            )}
+
             <div className="rq-par">
               {veCosto && (
-                <CampoGuiado id="prenda-costo" guia={guia} titulo="Costo">
+                <CampoGuiado
+                  id="prenda-costo"
+                  guia={guia}
+                  titulo={
+                    <span>
+                      Costo
+                      <AyudaDelCosto />
+                    </span>
+                  }
+                >
                   <CampoMonto
                     etiqueta="Costo"
                     etiquetaOculta
@@ -701,30 +754,11 @@ function Pagina({
 
             <button type="button" className="rq-plegar" aria-expanded={n.masDatos} onClick={() => poner({ masDatos: !n.masDatos })}>
               Más datos
-              <small>{listaDicha([tejido, patron, temporada, ...insigniasPuestas.map((e) => e.nombre)].filter((x): x is string => !!x)) || "Tejido, temporada, insignias"}</small>
+              <small>{listaDicha([temporada, ...insigniasPuestas.map((e) => e.nombre)].filter((x): x is string => !!x)) || "Temporada, insignias y detalle"}</small>
               <ChevronDown aria-hidden className="h-4 w-4 shrink-0" />
             </button>
             {n.masDatos && (
               <>
-                {(pideTejido(ctx) || pidePatron(ctx)) && (
-                  <div className="rq-par">
-                    {pideTejido(ctx) && (
-                      <CampoGuiado id="prenda-tejido" guia={guia} titulo="Tejido">
-                        {campoTela("tejidos", n.prenda.tejidoId, tejido, "Tejido", "De qué tela es")}
-                      </CampoGuiado>
-                    )}
-                    {pidePatron(ctx) && (
-                      <CampoGuiado id="prenda-patron" guia={guia} titulo="Patrón">
-                        {campoTela("patrones", n.prenda.patronId, patron, "Patrón", "Liso, rayas, flores")}
-                      </CampoGuiado>
-                    )}
-                  </div>
-                )}
-                {errorDeTela && (
-                  <Aviso tono="error" chico>
-                    {errorDeTela}
-                  </Aviso>
-                )}
                 {temporadas.length > 0 && (
                   <CampoGuiado id="prenda-temporada" guia={guia} titulo="Temporada">
                     <CampoDeLista

@@ -58,7 +58,8 @@ La hoja «Todas las funciones» de la barra lleva a cada una.
 | Foto de cada color | Toca la foto del color |
 | Quitar el fondo de la foto | En la misma hoja de la foto |
 | Editar nombre, categoría y marca | El lápiz junto al nombre |
-| Tejido, patrón, temporada, etiquetas y detalle | «Más datos», al crear y al editar |
+| Tejido y patrón | A la vista al crear, con su muestra y «Todos» (Felipe 2026-12-30; en la maqueta iban en «Más datos») |
+| Temporada, etiquetas y detalle | «Más datos», al crear y al editar |
 | Es otra prenda | Debajo del nombre |
 | Anotar algo | «Nota», arriba de la prenda |
 | Ver lo que anotó Compras | Debajo del nombre, si hubo aviso |

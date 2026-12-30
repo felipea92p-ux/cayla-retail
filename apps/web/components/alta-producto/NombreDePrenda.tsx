@@ -55,10 +55,11 @@ export function NombreDePrenda({
   nombreFinal: string;
   /** Debajo de la caja: «Se guardará como …» y el aviso de la base. */
   pie?: React.ReactNode;
-  /** «Prenda nueva» de Recibir (ADR-0781): solo la caja. El tipo ya se lee dentro de ella, así que no repite cómo se llamará, y las flores libres salen mientras está vacía. */
+  /** «Prenda nueva» de Recibir (ADR-0781): solo la caja y los nombres libres. El tipo ya se lee dentro de ella, así que no repite cómo se llamará. */
   compacta?: boolean;
 }) {
   const libre = tipo === TIPO_LIBRE;
+  const ofrece = !libre && sugeridas.length > 0;
   // La salida al nombre libre es SIEMPRE el mismo enlace, con uno o con varios tipos (Felipe 2026-10-28: en Carteras salía un chip
   // «Otro nombre» y en Polos no). Con varios, los chips de arriba solo eligen el tipo.
   const enlaceLibre =
@@ -141,10 +142,11 @@ export function NombreDePrenda({
           </ChipOpcion>
         </div>
       )}
-      {compacta && enlaceLibre && valor.trim() !== "" && enlaceLibre}
-      {!libre && sugeridas.length > 0 && !(compacta && valor.trim() !== "") && (
+      {compacta && pie && <p className="text-detalle text-secundario">{pie}</p>}
+      {compacta && !ofrece && enlaceLibre}
+      {ofrece && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm text-taupe">{compacta ? "Libres:" : delProveedor ? "O una flor libre:" : "Libres en esta categoría:"}</span>
+          <span className="text-sm text-taupe">{compacta ? "Nombres libres:" : delProveedor ? "O una flor libre:" : "Libres en esta categoría:"}</span>
           {sugeridas.map((f) => (
             <ChipOpcion key={f} elegido={valor.trim().toLocaleLowerCase("es") === f.toLocaleLowerCase("es")} onClick={() => onValor(f)} chico>
               {f}

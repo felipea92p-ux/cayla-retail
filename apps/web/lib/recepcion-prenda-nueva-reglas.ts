@@ -93,7 +93,7 @@ export const tieneAlgo = (n: LaNueva): boolean =>
 export const marcaDe = (n: LaNueva): string | null => (n.marcaId === "" || n.marcaId === SIN_MARCA ? null : n.marcaId);
 
 /**
- * Lo que se pide, en el orden de la página: la foto, qué es, cuánto cuesta y en qué llegó. La foto, el costo y los colores se piden pero no frenan (sin foto se crea; el
+ * Lo que se pide, en el orden de la página: la foto, qué es (con su tejido y su patrón, opcionales), cuánto cuesta y en qué llegó. La foto, el costo y los colores se piden pero no frenan (sin foto se crea; el
  * costo se pide otra vez al llevarla al stock; sin color va «Sin color»).
  */
 export function camposDeLaNueva(
@@ -112,11 +112,12 @@ export function camposDeLaNueva(
     { id: "prenda-marca", nombre: "Marca", requerido: true, hecho: n.marcaId !== "", pendiente: "Elige la marca, o «Sin marca»." },
     ...(o.preguntaProveedor ? [{ id: "prenda-proveedor", nombre: "De qué proveedor", requerido: true, hecho: n.proveedorId !== "", pendiente: "Elige de qué proveedor es." }] : []),
     ...sePide("prenda-nombre", ""),
+    ...(["prenda-tejido", "prenda-patron"] as const).flatMap((id) => deSiempre.get(id) ?? []),
     ...sePide("prenda-costo", "Escribe el costo."),
     ...sePide("prenda-precio", ""),
     ...sePide("prenda-colores", "Elige los colores que llegaron."),
     ...sePide("prenda-tallas", ""),
-    ...(["prenda-tejido", "prenda-patron", "prenda-descripcion"] as const).flatMap((id) => deSiempre.get(id) ?? []),
+    ...(["prenda-descripcion"] as const).flatMap((id) => deSiempre.get(id) ?? []),
   ];
 }
 

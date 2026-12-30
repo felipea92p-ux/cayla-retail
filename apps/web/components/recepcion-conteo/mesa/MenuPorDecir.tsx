@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef } from "react";
-import { Ban, Camera, Check, Hash, Images, MessageSquarePlus, Pencil, RotateCcw, Smartphone, Trash2, Wand2 } from "lucide-react";
+import { Ban, Camera, Check, Hash, Images, MessageSquarePlus, Pencil, QrCode, RotateCcw, Trash2, Wand2 } from "lucide-react";
 import { MenuAcciones, type ItemMenu } from "@/components/ui/MenuAcciones";
-import { useEnCelular } from "@/components/ui/useEnCelular";
+import { useConDedo, useEnCelular } from "@/components/ui/useEnCelular";
 import { ACEPTA_FOTO_TOMADA } from "@/lib/recepcion-foto-reglas";
 import { conMiles } from "@/lib/recepcion-modelos-reglas";
 
@@ -43,12 +43,13 @@ export function MenuPorDecir({
   const camara = useRef<HTMLInputElement>(null);
   const archivo = useRef<HTMLInputElement>(null);
   const enCelular = useEnCelular();
+  const conDedo = useConDedo();
   const icono = (Icono: typeof Check) => <Icono aria-hidden className="h-4 w-4" />;
   const deLaFoto: ItemMenu[] = foto
     ? [
-        ...(enCelular ? [{ clave: "tomar", etiqueta: foto.puesta ? "Tomar otra foto" : "Tomar foto", icono: icono(Camera), onSelect: () => camara.current?.click() }] : []),
+        ...(conDedo ? [{ clave: "tomar", etiqueta: foto.puesta ? "Tomar otra foto" : "Tomar foto", icono: icono(Camera), onSelect: () => camara.current?.click() }] : []),
         { clave: "elegir", etiqueta: foto.puesta ? "Cambiar la foto" : "Subir una foto", icono: icono(Images), onSelect: () => archivo.current?.click() },
-        ...(enCelular ? [] : [{ clave: "celular", etiqueta: "Foto con el celular", icono: icono(Smartphone), onSelect: foto.onCelular }]),
+        ...(conDedo ? [] : [{ clave: "celular", etiqueta: "Foto con el celular", icono: icono(QrCode), onSelect: foto.onCelular }]),
         ...(foto.puesta && foto.sinFondo ? [{ clave: "fondo", etiqueta: "Quitar el fondo", icono: icono(Wand2), elegida: foto.sinFondo.activo, onSelect: () => foto.sinFondo?.onCambiar(!foto.sinFondo.activo) }] : []),
         ...(foto.puesta ? [{ clave: "sin-foto", etiqueta: "Quitar la foto", icono: icono(Trash2), onSelect: foto.onQuitar }] : []),
       ]

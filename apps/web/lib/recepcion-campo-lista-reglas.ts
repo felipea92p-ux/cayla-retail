@@ -13,8 +13,8 @@ import type { PrendaRecepcion } from "./recepcion-envio-reglas";
 // PROMETE: ningún valor se pierde ni se repite entre grupos; una mezcla («Negro con crema») solo se ofrece en la prenda que ya la tiene (ADR-0649).
 // NO HACE: no crea colores ni variantes. Lo que se marca se aplica entero al cerrar la lista.
 
-/** Una opción: `motivo` dice por qué no se puede tocar. */
-export type OpcionDeCampo = { valor: string; texto: string; detalle?: string; claves?: readonly string[]; motivo?: string };
+/** Una opción: `motivo` dice por qué no se puede tocar; `ayuda`, qué es, al pasar el mouse. */
+export type OpcionDeCampo = { valor: string; texto: string; detalle?: string; ayuda?: string; claves?: readonly string[]; motivo?: string };
 export type GrupoDeCampo = { titulo: string; opciones: readonly OpcionDeCampo[] };
 
 /** Cuántos van arriba, en «Los que más llegan»: los que caben de un vistazo antes de «Todos». */

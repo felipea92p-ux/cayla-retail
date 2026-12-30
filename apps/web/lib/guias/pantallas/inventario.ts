@@ -2476,7 +2476,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "recepcion.prenda-nueva", siEsta: true }],
       titulo: "Si es nueva, se crea aquí",
-      texto: "Su categoría, su nombre, su marca, los colores y las tallas que llegaron, y una foto. Si se parece a la anterior, «Igual que…» copia su tela y sus tallas. Abajo dice qué sigue. «Crear y contar» la suma al catálogo y a este envío. En la demo no la creamos.",
+      texto: "Con la categoría salen nombres libres y las telas que usa; «Todos» muestra todas. Si se parece a la anterior, «Igual que…» copia su tela y sus tallas. Abajo dice qué sigue. «Crear y contar» la suma al catálogo y a este envío. En la demo no la creamos.",
     },
     {
       id: "pasar-a-cerrar",

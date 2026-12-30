@@ -25,6 +25,7 @@ import type { ControlResponsable } from "@/lib/useResponsable";
 import { DuenoDeLoQueEntra } from "../DuenoDeLoQueEntra";
 import type { useLlevarAlStock } from "../useLlevarAlStock";
 import type { usePreciosDeVenta } from "../usePreciosDeVenta";
+import { AyudaDelCosto } from "./AyudaDelCosto";
 import { DistintoPor } from "./DistintoPor";
 
 // El pie de la prenda (ADR-0781): el costo, el precio de venta y un botón que la lleva al stock, siempre a la vista. Reemplaza a la hoja «Llevar 10 al
@@ -245,10 +246,13 @@ export function PieDeLlevar({
 
       <div className="rm-dinero">
         <CampoGuiado id={idCosto} guia={guia} className="rm-campo rm-costo">
-          <label htmlFor={`rm-${idCosto}`} className="rm-campo-titulo">
-            Costo
+          <div className="rm-campo-titulo">
+            <span>
+              <label htmlFor={`rm-${idCosto}`}>Costo</label>
+              <AyudaDelCosto />
+            </span>
             {guia.ahora === idCosto && <EtiquetaAhora />}
-          </label>
+          </div>
           {puesto ? (
             conRango("costo")
           ) : (

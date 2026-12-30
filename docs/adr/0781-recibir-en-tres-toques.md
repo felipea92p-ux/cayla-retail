@@ -1,7 +1,7 @@
 # ADR-0781 — Recibir en tres toques: la mesa de una prenda
 
 - **Fecha:** 2026-12-30 · **Estado:** construido y probado en local · rama `claude/elastic-moser-8d46c6`.
-- **Migraciones:** `20261229233000` (la portada en una lectura) y `20261230045000` (el precio al llevar solo una parte). Ninguna está en producción: esperan el OK de Felipe.
+- **Migraciones:** `20261229233000` (la portada en una lectura), `20261230045000` (el precio al llevar solo una parte) y `20261230193000` (la foto de una prenda creada antes de contarla). Ninguna está en producción: esperan el OK de Felipe.
 - **Pedido de Felipe:** mejorar Recibir «de una manera extraordinaria», sin perder funciones, sin sobrecargar y pensando en envíos grandes. Aprobó la maqueta navegable
   `docs/maquetas/recibir-tres-toques-2026-12/` y pidió construirla «todo en un solo PR».
 - **Revisa:** ADR-0393, 0604, 0608, 0635, 0641, 0643, 0645, 0649, 0660, 0663, 0668, 0676, 0699, 0737, 0749. No cambia ninguna regla de stock ni de dinero.
@@ -45,6 +45,14 @@ Un nombre largo baja de línea; ya no termina en «…».
   la prenda puede quedar en las dos filas hasta «Reintentar»; nunca en ninguna.
 - Una prenda del catálogo no se edita desde Recibir: su foto se agranda, no se cambia.
 - Una talla, un tejido o un patrón que la categoría no usa se le suma al recibir, si quien recibe puede editar el catálogo.
+
+**Prenda nueva** (Felipe 2026-12-30, al probarla en local: «ya no sugiere el nombre?, tampoco veo el tejido, patrón», «el QR de celular tampoco está?»)
+- Nada de eso se había quitado: el nombre esperaba la categoría sin decirlo, la tela estaba plegada en «Más datos» y «Tomar foto» abría el QR sin nombrarlo. Un dato que nadie encuentra
+  es un dato que no está.
+- Tejido y patrón van a la vista, después del nombre, cada uno con su muestra dibujada. «Todos» abre la carta con todos los que existen. Solo se piden si la categoría los usa.
+- Con mouse la foto se toma con «Foto con el celular» (el QR); con el dedo, con la cámara de ese equipo.
+- «Costo» lleva un «?» que lo explica al pasar el mouse o al tocarlo, aquí y en la mesa.
+- La prenda se crea antes de contarla, y la base solo aceptaba su foto si el envío ya tenía contada alguna de su categoría: la primera de cada categoría perdía la foto.
 
 **Colores**
 - Lista de los que más llegan en la categoría y «Todos» al costado. Se eligen varios y se guardan juntos al cerrar.

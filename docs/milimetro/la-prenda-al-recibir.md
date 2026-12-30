@@ -76,6 +76,8 @@ Quieto, todo queda en su lugar.
 | Quitar una prenda | «Quitar» en la prenda y en el «⋯» de su fila, con «Deshacer» |
 | Cambiar o agregar fotos | la foto se toca; «Fotos por color» en el «⋯» |
 | Corregir la categoría, la marca o la prenda | «Es otra prenda», con lo contado que pasa entero |
+| Tejido y patrón al crear | a la vista en «Prenda nueva», con su muestra y «Todos» |
+| Foto de la prenda nueva con otro equipo | «Foto con el celular», el QR (con el dedo, «Tomar foto») |
 | Repartir después | «Dejar sus tallas para después», en el «⋯» |
 | Contar solo la cantidad | «Contar sin decir cuál» |
 | Separar lo que es de dos modelos | «¿Cuál es?» sobre lo contado sin decir cuál |

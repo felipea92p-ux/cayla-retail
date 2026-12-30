@@ -2,7 +2,7 @@
   "guia": "recibir.envio.id",
   "ruta": "/recibir/envio/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 382,
+  "total": 384,
   "controles": {
     "app/(app)/recibir/envio/[id]/page.tsx": [
       "Volver «/recibir»",
@@ -308,7 +308,12 @@
       "button «Ir a la primera por terminar»"
     ],
     "components/recepcion-conteo/mesa/CampoDeLista.tsx": [
-      "button «{guia}»"
+      "button «{guia}»",
+      "button «{`Ver todos: ${etiqueta.toLocaleLowerCase(\"es\")}»",
+      "button «Todos»"
+    ],
+    "components/recepcion-conteo/mesa/CartaDeMuestras.tsx": [
+      "button «{o.motivo ?? o.ayuda}»"
     ],
     "components/recepcion-conteo/mesa/CualEs.tsx": [
       "button «{o.texto}»",
@@ -396,7 +401,7 @@
       "input «→alElegir» #2"
     ],
     "components/recepcion-conteo/mesa/OpcionesDeCampo.tsx": [
-      "button «{o.motivo}»",
+      "button «{o.motivo ?? o.ayuda}»",
       "button «{icono ?? <Plus aria-hidden className=\"h-4 w-4 shrink-0\" />}»"
     ],
     "components/recepcion-conteo/mesa/PartesDeLaLista.tsx": [
@@ -430,11 +435,10 @@
       "button «Es otra: crearla igual»",
       "input «→alElegirFoto»",
       "input «→alElegirFoto» #2",
-      "button «Otra foto»",
       "button «{tomada?.sinFondo ? \"Dejar el fondo\" : \"Quitar el fondo\"}»",
       "button «Quitar»",
-      "button «→tomar»",
-      "button «{enCelular ? \"Elegir de tus fotos\" : \"Subir una foto\"}»",
+      "button «→porCamara.onSelect»",
+      "button «{deArchivo.etiqueta}»",
       "button «Sin foto por ahora»",
       "button «{`Categoría: ${categoria?.nombre ?? \"sin categoría\"}»",
       "button «{`Marca: ${fija.marca}»",

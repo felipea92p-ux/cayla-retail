@@ -14,7 +14,7 @@ type Props = {
   /** De dónde cuelga: el foco vuelve ahí al cerrar. */
   control: RefObject<HTMLElement | null>;
   titulo: string;
-  /** La carta de colores: más ancha. */
+  /** La carta, de colores o de telas: más ancha. */
   carta?: boolean;
   /** Alto máximo de la lista. */
   alto?: number;
@@ -56,12 +56,15 @@ function Colgado({ control, titulo, carta = false, alto = 430, ancho = 330, onPe
   const destino = useDestinoFlotante(control, true);
   const pos = usePosicionLista(control, true, alto, SEPARACION);
 
-  // El foco entra a la caja de buscar (o a la primera opción) y al cerrar vuelve a quien la abrió.
+  // El foco entra a la caja de buscar (o a la primera opción) y al cerrar vuelve a quien la abrió. Con el dedo entra al panel: el teclado de la pantalla no
+  // salta encima, y el de una tableta sigue cerrando con Escape.
   const lista = destino !== null && pos !== null;
   useEffect(() => {
     if (!lista) return;
     const vuelve = control.current?.querySelector<HTMLElement>("button") ?? control.current;
-    if (window.matchMedia("(pointer: fine)").matches) (panel.current?.querySelector<HTMLElement>("input") ?? panel.current?.querySelector<HTMLElement>("[data-op]"))?.focus({ preventScroll: true });
+    const conMouse = window.matchMedia("(pointer: fine)").matches;
+    const destinoDelFoco = conMouse ? (panel.current?.querySelector<HTMLElement>("input") ?? panel.current?.querySelector<HTMLElement>("[data-op]")) : panel.current;
+    destinoDelFoco?.focus({ preventScroll: true });
     return () => vuelve?.focus({ preventScroll: true });
   }, [lista, control]);
 
@@ -92,7 +95,8 @@ function Colgado({ control, titulo, carta = false, alto = 430, ancho = 330, onPe
         ref={panel}
         role="dialog"
         aria-label={titulo}
-        className="anim-revelar lista-flotante rf-panel" // unificar-fijo: elige varios y arma mezclas (ADR-0781)
+        tabIndex={-1}
+        className="anim-revelar lista-flotante rf-panel outline-none" // unificar-fijo: elige varios y arma mezclas (ADR-0781)
         data-carta={carta || undefined}
         style={{ position: "fixed", maxHeight: carta ? `calc(100dvh - ${AIRE * 2}px)` : `min(${alto}px, calc(100dvh - ${AIRE * 2}px))`, left, width: w }}
         onKeyDown={(e) => {
@@ -123,7 +127,8 @@ function atraparTab(e: KeyboardEvent, caja: HTMLElement) {
 
 /** Las flechas van de la caja de buscar a las opciones y entre ellas. */
 function moverPorOpciones(e: KeyboardEvent, caja: HTMLElement) {
-  const paso = e.key === "ArrowDown" || (e.key === "ArrowRight" && caja.contains(document.activeElement) && document.activeElement?.matches(".rf-tono")) ? 1 : e.key === "ArrowUp" || (e.key === "ArrowLeft" && document.activeElement?.matches(".rf-tono")) ? -1 : 0;
+  const enLaCarta = !!document.activeElement?.matches(".rf-tono, .rf-tela");
+  const paso = e.key === "ArrowDown" || (e.key === "ArrowRight" && enLaCarta) ? 1 : e.key === "ArrowUp" || (e.key === "ArrowLeft" && enLaCarta) ? -1 : 0;
   if (!paso) return;
   const ops = [...caja.querySelectorAll<HTMLElement>("[data-op]:not(:disabled)")];
   if (ops.length === 0) return;
