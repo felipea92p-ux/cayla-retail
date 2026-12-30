@@ -27,6 +27,7 @@ import { Vacio } from "@/components/ui/Vacio";
 import { Casilla } from "@/components/ui/Casilla";
 import { FiltroPuesto } from "@/components/ui/FiltrosPuestos";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
+import { T_HOJA } from "@/lib/tiempos-con-nombre";
 
 // Lista de Por pagar (maqueta 02 y celular de la 11). UNA tabla partida en tramos de urgencia
 // —Vencidas, Vencen esta semana, Más adelante— o, si se prefiere, agrupada por proveedor (para
@@ -78,7 +79,7 @@ const ESTILO_BANDA = {
 /** Cuánto se ve el sello «Pagada» antes de que la fila se pliegue. */
 const MS_SELLO = 900;
 /** Lo que dura el pliegue de la fila (Web Animations sobre la altura). */
-const MS_PLIEGUE = 380;
+const MS_PLIEGUE = T_HOJA;
 const EASE_CAYLA = "cubic-bezier(0.32, 0.72, 0.24, 1)";
 
 type Bloque = { clave: string; titulo: string; tono: ClaveTramo; cantidad: number; saldo: number; parcial: boolean; filas: CompraResumen[]; proveedorId?: string };
@@ -365,7 +366,7 @@ export function PorPagarLista({
                   <button
                     type="button"
                     onClick={() => setSeleccion(b.filas.map((f) => f.id))}
-                    className="label-cayla area-dedo text-xs text-tinta opacity-0 transition-[opacity,color] duration-200 hover:text-rojo focus-visible:opacity-100 group-hover:opacity-100 max-sm:opacity-100 pointer-coarse:opacity-100"
+                    className="label-cayla area-dedo text-xs text-tinta opacity-0 transition-[opacity,color] duration-(--t-cambio) hover:text-rojo focus-visible:opacity-100 group-hover:opacity-100 max-sm:opacity-100 pointer-coarse:opacity-100"
                   >
                     Marcar todo
                   </button>
@@ -509,7 +510,7 @@ function SugerenciasDelProveedor({ proveedorId, compras, seleccion, ahora, onAgr
           type="button"
           onClick={() => onAgregar(o.id)}
           title={o.fechaVencimiento ? etiquetaVence(o.fechaVencimiento, ahora) : "Sin fecha de vencimiento"}
-          className="anim-revelar shrink-0 whitespace-nowrap rounded-full border border-dashed border-tinta/25 px-2.5 py-[3px] text-sm tabular-nums text-tinta/75 transition-colors duration-200 hover:border-solid hover:border-rojo hover:text-rojo pointer-coarse:min-h-11 pointer-coarse:px-3"
+          className="anim-revelar shrink-0 whitespace-nowrap rounded-full border border-dashed border-tinta/25 px-2.5 py-[3px] text-sm tabular-nums text-tinta/75 transition-colors duration-(--t-resp) hover:border-solid hover:border-rojo hover:text-rojo pointer-coarse:min-h-11 pointer-coarse:px-3"
           style={{ animationDelay: `${i * 50}ms` }}
         >
           ＋ {o.documento} · {soles(o.saldo)}
@@ -589,7 +590,7 @@ function FilaPorPagar({
   const pctPagado = c.total > 0 ? Math.min(1, c.pagado / c.total) : 0;
 
   // La cifra que cambió cuenta hasta su valor nuevo, y la fila que recibió un pago (sin saldarse) se enciende en verde.
-  const saldoMostrado = useContar(c.saldo, 900);
+  const saldoMostrado = useContar(c.saldo);
   const saldoAnterior = useRef(c.saldo);
   const [destello, setDestello] = useState(false);
   useEffect(() => {
@@ -628,7 +629,7 @@ function FilaPorPagar({
           filas[filas.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
         }
       }}
-      className={`group relative flex cursor-pointer items-start gap-3 px-4 py-3 transition-[background-color,opacity] duration-200 focus-visible:[outline-offset:calc(var(--foco-ancho)*-1)] before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:rounded-full before:bg-rojo before:transition-transform before:duration-300 before:ease-cayla hover:bg-tinta/[0.04] hover:before:scale-y-100 focus-visible:bg-tinta/[0.04] focus-visible:before:scale-y-100 @[40rem]:grid @[40rem]:items-center @[40rem]:gap-x-4 @[40rem]:px-5 ${PLANTILLA} ${
+      className={`group relative flex cursor-pointer items-start gap-3 px-4 py-3 transition-[background-color,opacity] duration-(--t-cambio) focus-visible:[outline-offset:calc(var(--foco-ancho)*-1)] before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:rounded-full before:bg-rojo before:transition-transform before:duration-(--t-cambio) before:ease-cayla hover:bg-tinta/[0.04] hover:before:scale-y-100 focus-visible:bg-tinta/[0.04] focus-visible:before:scale-y-100 @[40rem]:grid @[40rem]:items-center @[40rem]:gap-x-4 @[40rem]:px-5 ${PLANTILLA} ${
         marcada ? "bg-rojo/[0.045] before:scale-y-100" : ""
       } ${eco || foco ? "bg-tinta/[0.04] before:scale-y-100" : ""} ${atenuada ? "opacity-40" : ""} ${destello ? "anim-destello-ok" : ""} ${
         sellada ? "pointer-events-none bg-verde/10 before:scale-y-100 before:bg-verde" : ""
@@ -707,7 +708,7 @@ function FilaPorPagar({
       <div data-guia="por-pagar.pagar" className={`relative z-10 hidden items-center justify-end gap-2 text-right @[40rem]:flex ${sellada ? "opacity-55" : ""}`}>
         <BotonPagar compra={c} compacto saldoFavor={saldoFavor} datos={datos} onPagado={onPagado} />
         {/* La flecha aparece al pasar el mouse: dice «esta fila se abre», sin ocupar sitio en reposo. */}
-        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 -translate-x-1.5 text-tinta/45 opacity-0 transition-[opacity,transform] duration-200 ease-cayla group-hover:translate-x-0 group-hover:opacity-100" />
+        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 -translate-x-1.5 text-tinta/45 opacity-0 transition-[opacity,transform] duration-(--t-cambio) ease-cayla group-hover:translate-x-0 group-hover:opacity-100" />
       </div>
     </div>
   );

@@ -163,3 +163,79 @@ y si va «Siguiente».
 
 **La foto que se toma al contar** se ve en grande arriba de «Cómo es» al crear la prenda, se cambia y se le quita el fondo ahí mismo, queda guardada en
 el aparato hasta crearla y sigue a la prenda creada en la lista. El detalle está en ADR-0737, «La foto que se toma al contar, de punta a punta».
+
+## Actualización 2026-12-29 — El costo que falta sale a la vista, con lo que costó la última vez (Felipe, por la Blusa Anémona)
+
+**Lo que pasaba.** Con la ficha del 2026-12-07, una prenda sin costo mostraba un chip «Sin costo» y su caja quedaba detrás de «Cambiar». En lo que
+llega sin aviso el costo es opcional, así que eso no «pedía atención» y la ficha no se abría sola. Medido en producción (solo lectura): modelos que ya
+existían y volvieron a entrar sin costo, 1 de 132 entre el 7-nov y el 8-dic y **75 de 108 desde el 8-dic**. Las 1.045 unidades sin costo de esas
+semanas entraron todas por esta hoja, antes de cerrar el envío.
+
+```
+DECIDÍ:     (Felipe, «al lado, caja vacía») Sin costo, las cajas de costo y precio salen abiertas y la del costo, vacía. Al lado, lo que costó la última
+            vez y «Costó igual», que lo escribe de un toque. Sigue siendo opcional: la guía lo pide como «sugerido» y no frena.
+            Se dice la última COMPRA y no el costo de hoy, que es un promedio y puede ser un monto que nadie pagó (Pantalón Cayla Lino: se compró a
+            S/ 28 y S/ 45, y su ficha dice hasta S/ 40.75). Sin ninguna compra registrada, «En su ficha cuesta S/ 20.00». En 0, nada.
+            Lo comprado con factura se guarda sin IGV: se dice lo que se pagó (S/ 45.00, no S/ 38.14), porque es lo que la persona va a escribir.
+DESCARTÉ:   (1) Traer el costo de antes ya escrito en la caja: una subida pasaría sin que nadie la mire, y es justo lo que se quiere saber en cada
+            compra. (2) Hacerlo obligatorio con «No lo sé»: Felipe no lo eligió. (3) Una función nueva en la base: `fn_costo_de_la_prenda` (Historial ▸
+            Costo) ya trae las compras con su fecha y su corrección, y la puede leer quien recibe.
+SE ROMPE SI: `fn_costo_anterior_en_papel` cambia cómo suma el IGV: la hoja reconoce una compra con factura porque el costo de hoy en papel es justo lo
+            guardado más el IGV (calza en los 5 modelos que hoy tienen ahí su última compra). Si deja de calzar, diría lo guardado sin IGV.
+```
+
+Lógica en `lib/costo-de-antes-reglas.ts` (con su prueba), lectura en `useUltimaCompra`, línea en `PrecioDePrenda` (`deAntes`). Si la base no responde, la
+caja sale igual, sin referencia. La ayuda ya no promete que el costo «llega con la factura»: nada lo pone solo en lo que ya entró.
+
+## Actualización 2026-12-29 (b) — Sin costo y sin precio de venta, la prenda no entra al stock (Felipe)
+
+Reemplaza el «sigue siendo opcional» de la actualización de arriba. Felipe, sobre la maqueta de Recibir: «el costo debe ser ingresado manualmente
+siempre y el precio de venta también, pero que muestre los últimos». Y a qué pasa si nadie sabe el costo: **«No entra al stock»**.
+
+```
+DECIDÍ:     Al volver a recibir una prenda, costo y precio salen vacíos, con lo último al lado: «La última vez costó S/ 45.00, el 3 de diciembre» con
+            «Costó igual», y «Hoy se vende a S/ 129.90» con «Queda igual». Sin los dos no se lleva: cada caja dice «Falta el costo.» o «Falta el precio.».
+            Un 0 no es un costo. Vale en las tres salidas de un envío al stock: «Llevar al stock», «Para después» y el cierre.
+            Lo que ya se escribió PARA ESTA COMPRA no se pregunta dos veces y llega puesto: el costo de la orden, el escrito al crear la prenda, el de la
+            tanda anterior del mismo envío y lo que había al volver de «Corregir».
+            «Queda igual» es una marca, no un número: sirve también para tallas con precios distintos y para la bolsa de obsequio (S/ 0).
+CON SALIDA: Un regalo que no venía en la guía entra a S/ 0, porque quien cierra dijo que es un regalo. Lo contado sin identificar no entra todavía, así
+            que no pide costo. Una prenda dañada sí lo pide: se pagó igual.
+AL CERRAR:  Se exige el costo de cada prenda que entra en ese momento; el precio de venta no se pregunta, se ve el de hoy (o el escrito) en su detalle.
+            Desde el 8-dic entró 0 por el cierre (2.170 prendas, todas por «Llevar al stock»).
+DESCARTÉ:   (1) Traer el último costo o precio ya escrito: Felipe pidió que se ponga a mano. (2) «No lo sé» como salida: Felipe eligió que no entre.
+            (3) Exigirlo ya al contar: quien cuenta puede no saberlo; la puerta es el stock.
+SE ROMPE SI: alguien llama a la base por fuera de estas pantallas: `llevar_al_stock_ahora`, `resolver_pendiente_envio` y `cerrar_conteo_envio` todavía
+            aceptan un costo vacío en lo que llega sin aviso. El candado en la base es otra migración y la decide Felipe. (Resuelto: act. c, abajo.)
+```
+
+Nuevo producto ya cumplía: 446 prendas entraron por ahí desde el 8-dic y ninguna sin costo. `LlegoMercaderia.tsx` (motor viejo, `recibir_lote`) todavía
+dice que el costo es opcional; en producción no se llega a esa pantalla y no se tocó. La regla vive en `lib/costo-y-precio-al-recibir.ts`, con su prueba.
+
+De paso, al cerrar un envío con aviso, el costo de una prenda que no venía en la guía se quedaba con la primera cifra escrita para las demás de su
+línea (se escribía 26 y las otras heredaban 2): ahora siguen lo que se termina de escribir.
+
+## Actualización 2026-12-29 (c) — La base también lo exige (Felipe: «Candado en la base»)
+
+Cierra el «SE ROMPE SI» de la actualización (b). Felipe pidió prepararlo y no tocar producción sin su sí.
+
+```
+DECIDÍ:     La pregunta va en la puerta única al stock de un envío (`fn_recepcion_entrar`), no en cada función que la usa: llevar una tanda, cerrar el
+            envío y terminar lo que quedó para después pasan por ahí, y la próxima que se escriba también. Antes de escribir nada, mira cada prenda que
+            entra: su costo mayor que S/ 0 y su precio de venta en esa tienda. Si falta, nombra la prenda: «Falta el costo de Chompa Alba y de 2 prendas
+            más. Sin costo no entra al stock.» (`recepcion_falta_costo`, `recepcion_falta_precio`).
+CON SALIDA: Las mismas de la pantalla: el regalo de fuera de la guía entra a S/ 0, y una bolsa se vende a S/ 0 (`fn_categoria_admite_precio_cero`). Un envío
+            se sigue cerrando con lo que falta detallar o crear: su costo se pide cuando entra.
+DE PASO:    El regalo al que le faltaban las tallas al cerrar pedía un costo mayor que S/ 0 en «Para después» y no había cómo meterlo. Ahora la hoja dice «Es un
+            regalo: entra con costo S/ 0.00.» y solo pide el precio (`quedoComoRegalo`). En producción no hay ninguno todavía.
+NO CUBRE:   Nuevo producto con mercadería (`crear_producto_con_llegada`) y `recibir_lote` (el Taller, los insumos) no pasan por esta puerta. Lo que ya entró sin
+            costo se queda como está.
+DESCARTÉ:   (1) Un candado en la tabla `despacho_recibidos`: tiene entradas de antes sin costo, y la fila sola no sabe decir que es un regalo.
+            (2) Repetir la pregunta en las tres funciones: la cuarta se la olvidaría.
+SE ROMPE SI: alguien cambia qué cuenta como «falta» en `lib/costo-y-precio-al-recibir.ts` y no en `fn_recepcion_lo_que_falta`, o al revés: la pantalla dejaría
+            pasar lo que la base rechaza (se vería el motivo en la hoja, pero después de tocar el botón).
+```
+
+Migración `20261229232000`, en producción desde el 2026-12-29 (con el sí de Felipe), DESPUÉS de publicar la web de #2209: la de antes deja vacío lo que la base rechaza. Prueba:
+`pnpm pruebas:sin-costo-ni-precio-no-entra` (17 casos; 11 fallan sin el candado). Medido en producción antes de pegarla (2026-12-29, solo lectura): ninguna
+prenda activa quedaría frenada por su precio, y las 49 anotaciones «para después» de envíos cerrados pedirán su costo al terminarlas, como ya hace la pantalla.

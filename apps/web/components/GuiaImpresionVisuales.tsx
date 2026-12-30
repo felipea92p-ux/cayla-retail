@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
      tokens de la paleta. Dice los mismos rótulos que la ventana real, pero no imita sus colores.
 
    En las dos, cada número sobre la imagen es un clic, y es el mismo número de la instrucción de al lado: al pasar el
-   mouse por una, se enciende la otra (`activa`). El encendido es respuesta a una acción (200 ms, `--ease-cayla`), nunca
+   mouse por una, se enciende la otra (`activa`). El encendido es respuesta a una acción (`--t-cambio`, `--ease-cayla`), nunca
    un latido en bucle (ADR-0136).
    ==================================================================== */
 
@@ -32,7 +32,7 @@ export function Numero({ n, activa, onActiva, className = "" }: { n: number; cla
       onMouseLeave={() => onActiva(null)}
       onFocus={() => onActiva(n)}
       onBlur={() => onActiva(null)}
-      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums text-crema ring-offset-0 transition-[transform,background-color,box-shadow] duration-200 ease-[var(--ease-cayla)] motion-reduce:transition-none ${
+      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums text-crema ring-offset-0 transition-[transform,background-color,box-shadow] duration-(--t-cambio) ease-[var(--ease-cayla)] motion-reduce:transition-none ${
         encendida ? "scale-125 bg-rojo shadow-[0_0_0_5px_color-mix(in_oklab,var(--color-rojo)_28%,transparent)]" : "bg-tinta shadow-[0_0_0_2px_var(--color-crema)]"
       } ${className}`}
     >
@@ -115,7 +115,7 @@ export function Renglon({
   const encendido = marca !== undefined && activa === marca;
   return (
     <div
-      className={`grid grid-cols-[1.5rem_8.5rem_minmax(0,1fr)] items-center gap-2 rounded-md px-1 py-1 transition-colors duration-200 motion-reduce:transition-none ${
+      className={`grid grid-cols-[1.5rem_8.5rem_minmax(0,1fr)] items-center gap-2 rounded-md px-1 py-1 transition-colors duration-(--t-resp) motion-reduce:transition-none ${
         encendido ? "bg-rojo/[0.07]" : ""
       }`}
     >
@@ -129,7 +129,7 @@ export function Renglon({
 /** Un control suelto (un botón, una opción de menú) con su número al lado. */
 export function ConNumero({ n, children, activa, onActiva }: { n: number; children: ReactNode } & Resaltar) {
   return (
-    <span className={`inline-flex items-center gap-2 rounded-md p-0.5 transition-colors duration-200 motion-reduce:transition-none ${activa === n ? "bg-rojo/[0.07]" : ""}`}>
+    <span className={`inline-flex items-center gap-2 rounded-md p-0.5 transition-colors duration-(--t-resp) motion-reduce:transition-none ${activa === n ? "bg-rojo/[0.07]" : ""}`}>
       <Numero n={n} activa={activa} onActiva={onActiva} />
       {children}
     </span>

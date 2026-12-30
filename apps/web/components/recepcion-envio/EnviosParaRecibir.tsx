@@ -172,7 +172,7 @@ export function EnviosParaRecibir({
             // «Recibir». El enlace de fondo no se enfoca ni se lee (el botón ya lo dice); el clic en el texto cae en él.
             <div key={e.id} className={`${fila(PLANTILLA, "group relative sm:items-center")}`}>
               {!e.creadoPorMi && (
-                <Link href={`/recibir/envio/${e.id}`} aria-hidden tabIndex={-1} className="absolute inset-0 transition-colors duration-200 group-hover:bg-tinta/[0.03]" />
+                <Link href={`/recibir/envio/${e.id}`} aria-hidden tabIndex={-1} className="absolute inset-0 transition-colors duration-(--t-resp) group-hover:bg-tinta/[0.03]" />
               )}
               <span className={celda("izq", "pointer-events-none relative hidden text-sm tabular-nums text-tinta @3xl:block")} title={salio ? `Enviado el ${salio.completa}` : "Sin fecha de envío"}>
                 {salio ? (

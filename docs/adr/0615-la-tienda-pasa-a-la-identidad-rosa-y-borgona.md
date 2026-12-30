@@ -44,3 +44,6 @@ Felipe preguntó por qué la tienda no usaba el color de identidad. El vino ven�
 - **El fondo de la modelo** en «Arma tu outfit» es un halo claro que se apaga en el mismo rojo del bloque, antes de llegar al texto. Sube de 34 % a 50 % de arena porque sobre el rojo el 34 % casi no se notaba, y así desaparece la línea recta que había entre la foto y el texto.
 
 **Lo que se paga:** los errores (`--rojo`) quedan en el mismo tono que las ofertas, así que se distinguen por su ícono y su frase, no por el color. **Lo vigila** `apps/tienda/lib/css-de-la-tienda.test.ts`: no queda vino en ningún CSS, las acciones usan exactamente el rojo del logo y todo lo que se lee llega a 4,5. Los nombres del archivo y del ADR siguen con «borgoña» porque son historia.
+
+## Actualización 2026-12-28: la portada se completa con lo más vendido
+Cambia el punto 6. La escena pedía tres prendas llegadas en los últimos 30 días; Trujillo, la tienda por defecto, se quedó con dos que servían y volvió el desfile. Ahora, si lo nuevo no llena ni un grupo, lo nuevo sale primero y los lugares que faltan los ocupa lo más vendido de esa tienda (`gruposDeLaPortada`). **Se paga:** bajo «Lo nuevo» puede salir una prenda con más de 30 días; Felipe lo aceptó. El desfile queda solo para una tienda con menos de tres prendas que sirvan.

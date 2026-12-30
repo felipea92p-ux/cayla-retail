@@ -139,7 +139,7 @@ function FilaDeEnvio({ g, hoy, abierto, onAlternar, guia, children }: { g: Grupo
   return (
     <>
       <button type="button" data-guia={guia} aria-expanded={abierto} aria-controls={id} onClick={onAlternar} className={`${fila(PLANTILLA, "w-full items-center text-left")} ${abierto ? "bg-tinta/[0.03]" : ""} max-sm:gap-x-3`}>
-        <ChevronRight aria-hidden className={`h-4 w-4 text-secundario transition-transform duration-300 ease-cayla ${abierto ? "rotate-90" : ""}`} />
+        <ChevronRight aria-hidden className={`h-4 w-4 text-secundario transition-transform duration-(--t-cambio) ease-cayla ${abierto ? "rotate-90" : ""}`} />
         <span className={celda("izq", "whitespace-normal")}>
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold text-tinta">
             {tituloDelGrupo(g)}

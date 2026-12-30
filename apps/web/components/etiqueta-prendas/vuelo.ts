@@ -1,4 +1,5 @@
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
+import { T_MOMENTO } from "@/lib/tiempos-con-nombre";
 // El vuelo de una prenda a la etiqueta (ADR-0136: responde a marcarla o escanearla, 480 ms, sin rebote). Una copia de la miniatura
 // sale de donde estaba (su fila o el lector) y llega al lugar de su pieza en el mosaico; la pieza aparece recién al llegar. Sin
 // movimiento (`prefers-reduced-motion`) no vuela: la pieza ya está.
@@ -34,7 +35,7 @@ export function volar(desde: Element, hasta: Element): Promise<void> {
       { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 36}px) scale(${(1 + sx) / 2}, ${(1 + sy) / 2})`, transformOrigin: "0 0", offset: 0.55 },
       { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, transformOrigin: "0 0" },
     ],
-    { duration: 480, easing: "cubic-bezier(0.32, 0.72, 0.24, 1)", fill: "forwards" },
+    { duration: T_MOMENTO, easing: "cubic-bezier(0.32, 0.72, 0.24, 1)", fill: "forwards" },
   );
   return new Promise((listo) => {
     let hecho = false;

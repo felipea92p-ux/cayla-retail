@@ -41,6 +41,7 @@ import { FiltrosMarcas, NOMBRE_FILTRO_MARCAS } from "@/components/marcas/Filtros
 import { BotonFiltros } from "@/components/ui/FiltrosPildora";
 import { Modal } from "@/components/ui/Modal";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
+import { T_CAMBIO } from "@/lib/tiempos-con-nombre";
 
 /**
  * Marcas del catálogo y sus proveedores (ADR-0109, `retail.marcas` +
@@ -111,7 +112,7 @@ export function MarcasLista({
   const [pagina, setPagina] = useState(1);
   // La marca que destella una vez: la que acabas de guardar o a la que saltaste con una letra.
   const [destacada, setDestacada] = useState<string | null>(null);
-  // La que se está yendo (desactivada o eliminada): se encoge 240 ms y recién entonces sale de la lista.
+  // La que se está yendo (desactivada o eliminada): se encoge (`.marca-sale`, `--t-cambio`) y recién entonces sale de la lista.
   const [saliendo, setSaliendo] = useState<string | null>(null);
   const cajaRef = useRef<HTMLElement>(null);
   // Cambiar de página, saltar a una letra o volver adonde quedó una marca es un cambio de VISTA, no un bloque que se encogió:
@@ -238,7 +239,7 @@ export function MarcasLista({
   async function irse(id: string) {
     if (sinMovimiento()) return;
     setSaliendo(id);
-    await new Promise((r) => window.setTimeout(r, 240));
+    await new Promise((r) => window.setTimeout(r, T_CAMBIO));
     setSaliendo(null);
   }
 

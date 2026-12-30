@@ -1,0 +1,4 @@
+## 2026-12-26 (La luz de Configuración ya no traba, y dos sospechas descartadas midiendo, ADR-0778)
+Qué hice: busqué en otras 49 pantallas los tirones del modal y arreglé la luz que sigue al mouse en Configuración: en «Empresa y tiendas» pasó de 22 tirones a 1 en un equipo lento simulado, y se ve idéntica (comparada píxel a píxel). El viaje de Movimientos y los globitos ocultos de los gráficos, que también había señalado, no causaban tirones: los medí encendidos y apagados y no los toqué.
+Por qué así: la luz medía y escribía bloque por bloque, y también en los que no alcanzaba; ahora mide todo primero y escribe solo donde se ve. Cambiar las otras dos habría sido tocar algo que Felipe eligió mirando sin ganar nada.
+Felipe se lleva: Configuración más suave con el mouse. Lo que todavía pesa en una computadora sin tarjeta gráfica es el vidrio visible (la cabecera y los bloques que se desplazan): cambiarlo se nota, así que lo decide Felipe.

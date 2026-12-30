@@ -112,7 +112,7 @@ export function RecepcionesCompraLista({
         data-guia="recibidas.fila"
         onClick={() => setAbierta(r)}
         aria-current={abierta && idFila(abierta) === id ? "true" : undefined}
-        className={`${fila(PLANTILLA)} group relative w-full text-left transition-colors before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:rounded-sm before:bg-rojo before:transition-transform before:duration-300 before:ease-cayla hover:bg-tinta/[0.03] hover:before:scale-y-100 ${dentroDeEnvio ? "border-l-2 border-tinta/15" : ""} ${nuevaId === id ? "anim-destello-fila" : ""}`}
+        className={`${fila(PLANTILLA)} group relative w-full text-left transition-colors before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:rounded-sm before:bg-rojo before:transition-transform before:duration-(--t-cambio) before:ease-cayla hover:bg-tinta/[0.03] hover:before:scale-y-100 ${dentroDeEnvio ? "border-l-2 border-tinta/15" : ""} ${nuevaId === id ? "anim-destello-fila" : ""}`}
       >
         <span className={celda("izq", "text-sm tabular-nums text-tinta")}>{diaMes(diaLima(r.fechaRecepcion))}</span>
         <span className={celda("izq")}>
@@ -137,7 +137,7 @@ export function RecepcionesCompraLista({
         </span>
         <span className={celda("der", "text-sm text-tinta")}>{r.diasDemora === 1 ? "1 día" : `${r.diasDemora} días`}</span>
         <span className={celda("izq", `text-sm text-tinta/65 ${SOLO_ANCHA}`)}>{nombres[r.loteId] ?? "—"}</span>
-        <span aria-hidden className="hidden -translate-x-1.5 justify-self-end text-base leading-none text-tinta/30 opacity-0 transition-[opacity,transform,color] duration-300 ease-cayla group-hover:translate-x-0 group-hover:text-rojo group-hover:opacity-100 @5xl:block">
+        <span aria-hidden className="hidden -translate-x-1.5 justify-self-end text-base leading-none text-tinta/30 opacity-0 transition-[opacity,transform,color] duration-(--t-cambio) ease-cayla group-hover:translate-x-0 group-hover:text-rojo group-hover:opacity-100 @5xl:block">
           ›
         </span>
       </button>
@@ -158,7 +158,7 @@ export function RecepcionesCompraLista({
         <span className={celda("izq", "text-sm tabular-nums text-tinta")}>{diaMes(diaLima(g.fechaRecepcion))}</span>
         <span className={celda("izq")}>
           <span className="flex items-center gap-1.5 text-sm font-medium text-tinta">
-            <ChevronRight aria-hidden className={`h-3.5 w-3.5 shrink-0 text-tinta/55 transition-transform duration-300 ease-cayla ${abierto ? "rotate-90" : ""}`} />
+            <ChevronRight aria-hidden className={`h-3.5 w-3.5 shrink-0 text-tinta/55 transition-transform duration-(--t-cambio) ease-cayla ${abierto ? "rotate-90" : ""}`} />
             Envío de {g.proveedores} proveedores
           </span>
           <span className="block truncate pl-5 text-sm text-tinta/55">
@@ -192,7 +192,7 @@ export function RecepcionesCompraLista({
             <Fragment key={`envio-${g.envioId}`}>
               {cabeceraEnvio(g)}
               {/* el envío se pliega por altura (grid 0fr → 1fr), sin medir; plegado no se enfoca */}
-              <div className={`grid transition-[grid-template-rows] duration-[360ms] ease-cayla ${plegados[g.envioId] ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`} inert={!!plegados[g.envioId]}>
+              <div className={`grid transition-[grid-template-rows] duration-(--t-hoja) ease-cayla ${plegados[g.envioId] ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`} inert={!!plegados[g.envioId]}>
                 <div className="min-h-0 divide-y divide-tinta/10 overflow-hidden">{g.filas.map((r) => filaRecepcion(r, true, n++))}</div>
               </div>
             </Fragment>

@@ -19,30 +19,30 @@ export function usePreciosDeVenta() {
   const [ventas, setVentas] = useState<Record<string, PrecioEditado>>({});
 
   /**
-   * El precio de hoy ya se leyó (el general y el de esta sede): se guarda y, si no hay nada escrito, se pone en el campo el de hoy del alcance con que
-   * nace (la sede donde se recibe). Un precio solo; con un rango (tallas que valen distinto), vacío.
+   * El precio de hoy ya se leyó (el general y el de esta sede): se guarda para decirlo al lado. La caja queda vacía (Felipe 2026-12-29: «ingresado
+   * manualmente siempre, pero que muestre los últimos»), salvo que el precio se haya escrito para esta misma mercadería (`yaEscrito`, ver
+   * `precioYaEscritoAqui`): entonces llega puesto, como si se hubiera tocado «Queda igual».
    */
-  const ponerActual = (productoId: string, general: RangoDePrecio | null, enSede: RangoDePrecio | null | undefined) =>
+  const ponerActual = (productoId: string, general: RangoDePrecio | null, enSede: RangoDePrecio | null | undefined, yaEscrito = false) =>
     setVentas((v) => {
       const hay = v[productoId];
       if (hay && hay.actual !== undefined) return v;
       const base: PrecioEditado = { actual: general, actualSede: enSede, valor: hay?.valor ?? "", alcance: hay?.alcance ?? ALCANCE_DE_FABRICA };
-      return { ...v, [productoId]: { ...base, valor: base.valor ? base.valor : precioComoTexto(hoyDelPrecio(base)) } };
+      return { ...v, [productoId]: yaEscrito && !base.valor ? conElDeHoy(base) : base };
     });
 
+  /** «Queda igual»: el precio de hoy, dicho por quien recibe. */
+  const dejarIgual = (productoId: string) => setVentas((v) => (v[productoId] ? { ...v, [productoId]: conElDeHoy(v[productoId]) } : v));
+
   /**
-   * Lo escrito o el alcance cambió: el motivo de un rechazo anterior ya no vale. Al cambiar de alcance, un campo que nadie tocó (vacío o con el de hoy)
-   * pasa al precio de hoy del alcance nuevo (el de la sede puede ser otro que el general).
+   * Lo escrito o el alcance cambió: el motivo de un rechazo anterior ya no vale. Escribir quita «Queda igual»; cambiar de alcance lo conserva, con el
+   * precio de hoy del alcance nuevo (el de la sede puede ser otro que el general).
    */
   const cambiarVenta = (productoId: string, cambio: Partial<Pick<PrecioEditado, "valor" | "alcance">>) =>
     setVentas((v) => {
       const e: PrecioEditado = v[productoId] ?? { actual: undefined, valor: "", alcance: ALCANCE_DE_FABRICA };
-      let n: PrecioEditado = { ...e, ...cambio, rechazo: null };
-      if (cambio.alcance && cambio.alcance !== e.alcance && cambio.valor === undefined) {
-        const sinTocar = e.valor.trim() === "" || e.valor === precioComoTexto(hoyDelPrecio(e));
-        if (sinTocar) n = { ...n, valor: precioComoTexto(hoyDelPrecio(n)) };
-      }
-      return { ...v, [productoId]: n };
+      const n: PrecioEditado = { ...e, ...cambio, igual: cambio.valor === undefined && e.igual, rechazo: null };
+      return { ...v, [productoId]: n.igual ? conElDeHoy(n) : n };
     });
 
   /** La base no guardaría este precio: el motivo sale junto al campo. */
@@ -72,5 +72,11 @@ export function usePreciosDeVenta() {
     return rechazos;
   };
 
-  return { ventas, ponerActual, cambiarVenta, rechazar, aplicado, validar };
+  return { ventas, ponerActual, dejarIgual, cambiarVenta, rechazar, aplicado, validar };
+}
+
+/** El precio de hoy puesto en la caja. Con tallas que valen distinto la caja queda vacía: no hay un solo número que escribir, y ninguna cambia. */
+function conElDeHoy(e: PrecioEditado): PrecioEditado {
+  const hoy = hoyDelPrecio(e);
+  return { ...e, valor: precioComoTexto(hoy), igual: !!hoy, rechazo: null };
 }

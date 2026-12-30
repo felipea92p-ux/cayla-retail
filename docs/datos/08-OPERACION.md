@@ -408,44 +408,29 @@ que hoy se paga en horas de debug.
 
 ---
 
-## 4. Respaldos (D-29) — lo que se sabe y lo que no se pudo verificar
+## 4. Respaldos (D-29)
 
-Felipe decidió: **hay que averiguarlo y escribirlo con el número real.** Esta
-sección está escrita para que ese número tenga dónde entrar, y para que nadie
-confunda "no lo sé" con "no hay".
-
-### Lo que SÍ está verificado
+### Lo que está verificado
 
 **El código tiene respaldo.** Está en GitHub y desplegado por Vercel desde el
 repo (`docs/BACKLOG.md:1540`, `docs/BITACORA.md:769-778`). Antes de eso vivía
 solo en la Mac de Felipe.
 
-**Los datos no tienen ninguna copia que conste en el repo.** Y hay datos que no
-se reconstruyen desde SQL: `movimientos` (28 filas, la única fuente de verdad
-del inventario), `activos_fijos` (39 filas, el único dato financiero real
-cargado), y la taxonomía entera (16.527 + 10.216 + 1.849 + 993 filas). Ninguna
-migración las crea: son datos, no esquema.
+**La base tiene respaldo diario, y las fotos no.** Medido el 2026-12-29 (ADR-0783): la organización está en el plan Pro, que guarda una copia
+de la base por día durante 7 días. Esa copia trae la *lista* de archivos, no los archivos: 4 900 fotos y papeles de retail (4,5 GB) no tenían
+ninguna. Se copian con `pnpm fotos:copiar`; la primera copia la lanza Felipe (hace falta su llave y un disco externo).
 
-### Lo que NO se pudo verificar — tres preguntas abiertas
-
-> ⚠️ **Ninguna de estas tres tiene respuesta hoy.** No están respondidas en
-> `docs/`, ni en `supabase/`, ni en ningún archivo del repo. Escribir una
-> respuesta sin mirar el panel sería inventarla, que es peor que dejarla en
-> blanco.
+### Las tres preguntas
 
 | # | Pregunta | Respuesta | Fecha en que se miró |
 |---|---|---|---|
-| 1 | ¿Hay respaldo automático de la base de producción? | _(por averiguar)_ | |
-| 2 | ¿Cada cuánto corre y cuánto tiempo se guarda? | _(por averiguar)_ | |
-| 3 | ¿Alguien probó restaurarlo alguna vez? | _(por averiguar)_ | |
+| 1 | ¿Hay respaldo automático de la base de producción? | Sí, por el plan Pro ([documentación](https://supabase.com/docs/guides/platform/backups)). Falta que Felipe vea en el panel la fecha de la última copia | 2026-12-29 |
+| 2 | ¿Cada cuánto corre y cuánto tiempo se guarda? | Una por día, 7 días: se puede perder hasta un día de ventas. PITR (minutos) es un adicional; si está contratado se ve en la misma pantalla | 2026-12-29 |
+| 3 | ¿Alguien probó restaurarlo alguna vez? | **No.** Se ensayó el camino completo en local con datos de ejemplo; falta con una copia real | 2026-12-29 |
 
-### Dónde mirarlo, exactamente
+**Dónde mirarlo:** Panel de Supabase → proyecto `cayla-dynamic` (`vovjyyiafkxteijimpuy`) → `Database` → `Backups`.
 
-**Panel de Supabase → proyecto `cayla-dynamic` (`vovjyyiafkxteijimpuy`) →
-`Database` → `Backups`.** Ahí sale si hay respaldo diario, qué retención tiene y
-el botón de restaurar. La retención depende del plan contratado, que se lee en
-`Settings` → `Billing`. **Ninguno de los dos números se inventa acá:** se
-copian de la pantalla, con la fecha en que se miraron, a la tabla de arriba.
+**Cómo se recupera, paso a paso:** [`16-RECUPERACION.md`](16-RECUPERACION.md).
 
 ### Lo que hay que saber ANTES de necesitarlo
 
@@ -460,18 +445,11 @@ Es, además, el argumento más fuerte a favor de la decisión D-50 (el día que 
 marca use el sistema, cada marca su propia base): dos sistemas en un proyecto
 significan un solo botón de restaurar para los dos.
 
-### Lo que falta construir
+### Lo que falta
 
-**Un restore de prueba, trimestral, anotado.** `07-GOBIERNO.md` §7 ya lo asigna
-a Gorrión con esa periodicidad. Hoy no consta que se haya hecho nunca — y para
-el caso, "no se hizo" y "nadie lo escribió" dan lo mismo: un respaldo que nadie
-probó restaurar no es un respaldo, es una intención.
-
-La prueba mínima que sirve: restaurar a una rama o a un proyecto aparte,
-**nunca sobre producción**, y verificar tres cosas — que `movimientos` trae sus
-filas, que `retail.personas` y `retail.sedes` siguen resolviendo contra
-`public`, y que `pnpm migraciones:verificar` da el mismo inventario. Si las
-vistas puente no resuelven, el restore está incompleto aunque las tablas estén.
+**El primer ensayo con un respaldo de verdad**, y repetirlo cada trimestre (`07-GOBIERNO.md` §7 lo asigna a Gorrión). Los pasos, lo que se comprueba
+y la tabla donde se anota cuánto tardó están en [`16-RECUPERACION.md`](16-RECUPERACION.md). Un respaldo que nadie probó restaurar no es un
+respaldo, es una intención.
 
 ---
 

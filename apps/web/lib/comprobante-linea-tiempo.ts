@@ -195,20 +195,3 @@ export function resumenDePago(o: {
   if (o.exacto) return { tono: "ambar", texto: `${suman}Falta ${o.formato(dif)} para el total.` };
   return { tono: "neutro", texto: `${suman}Quedarán ${o.formato(dif)} por pagar.` };
 }
-
-export type Chispa = { angulo: number; distancia: number; duracion: number; color: 0 | 1 | 2 };
-
-/**
- * Dónde y cuánto viaja cada partícula del destello de «comprobante saldado»: `cantidad` puntos repartidos en
- * círculo, con un poco de desorden. Sobrio a propósito (8–12 partículas, ~700 ms): es una confirmación, no una
- * fiesta. `azar` se inyecta para probarlo con números fijos.
- */
-export function chispasDe(cantidad: number, azar: () => number = Math.random): Chispa[] {
-  const n = Math.min(12, Math.max(8, Math.round(cantidad)));
-  return Array.from({ length: n }, (_, i) => ({
-    angulo: (Math.PI * 2 * i) / n + azar() * 0.4,
-    distancia: 44 + azar() * 40,
-    duracion: 700 + azar() * 150,
-    color: (i % 3) as 0 | 1 | 2,
-  }));
-}

@@ -119,7 +119,7 @@ export function TarjetaPrenda({ prenda, bloqueado, carrito, indice, pulsoTope, o
         onAnimationEnd={entra ? (e) => e.target === e.currentTarget && setSaliente(null) : undefined}
       >
         {c.fotoUrl ? (
-          <ImagenDePrenda src={c.fotoUrl} alt={[nombre, c.color].filter(Boolean).join(" ")} fill sizes={SIZES_FOTO} className="object-cover transition-transform duration-500 ease-[var(--ease-cayla)] group-hover:scale-[1.04]" fondo={v?.colorHex} fallback={sinFoto} />
+          <ImagenDePrenda src={c.fotoUrl} alt={[nombre, c.color].filter(Boolean).join(" ")} fill sizes={SIZES_FOTO} className="object-cover transition-transform duration-(--t-momento) ease-[var(--ease-cayla)] group-hover:scale-[1.04]" fondo={v?.colorHex} fallback={sinFoto} />
         ) : (
           sinFoto
         )}

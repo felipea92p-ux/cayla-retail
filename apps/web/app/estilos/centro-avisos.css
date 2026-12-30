@@ -34,9 +34,9 @@
   font: inherit;
   cursor: pointer;
   transition:
-    transform 200ms var(--ease-cayla),
-    background-color 200ms var(--ease-cayla),
-    border-color 200ms var(--ease-cayla);
+    transform var(--t-cambio) var(--ease-cayla),
+    background-color var(--t-resp) var(--ease-cayla),
+    border-color var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .ca-boton:hover {
@@ -111,7 +111,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .ca-asoma {
-    animation: cayla-revelar 350ms var(--ease-cayla) both;
+    animation: cayla-revelar var(--t-hoja) var(--ease-cayla) both;
   }
   .ca-asoma::before {
     animation: ca-late 1600ms ease-in-out infinite;
@@ -245,8 +245,8 @@
   text-decoration: none;
   cursor: pointer;
   transition:
-    transform 200ms var(--ease-cayla),
-    background-color 200ms var(--ease-cayla);
+    transform var(--t-cambio) var(--ease-cayla),
+    background-color var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .ca-btn:hover {

@@ -36,7 +36,7 @@ export function TarjetaEmpresa({ children }: { children: ReactNode }) {
           ¿De qué tienda es esta prenda?
         </h2>
       </div>
-      <div className="px-4 pb-5 pt-3 [animation:cayla-revelar_240ms_var(--ease-cayla)] sm:px-5">{children}</div>
+      <div className="px-4 pb-5 pt-3 [animation:cayla-revelar_var(--t-cambio)_var(--ease-cayla)] sm:px-5">{children}</div>
     </section>
   );
 }

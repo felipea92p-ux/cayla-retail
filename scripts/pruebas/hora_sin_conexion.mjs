@@ -79,6 +79,8 @@ select v.id as a1 from retail.variantes v where v.sku = 'BLU-EMMA-NEG-M' \\gset
 insert into retail.sububicaciones (ubicacion_id, nombre, tipo) select :'u', 'Piso de venta', 'piso_venta'
   where not exists (select 1 from retail.sububicaciones where ubicacion_id = :'u' and tipo = 'piso_venta');
 select (select count(*) from (select retail.cerrar_caja(id, 0) from retail.cajas where ubicacion_id = :'u' and estado = 'abierta') x) as _cerro \\gset
+-- Los turnos ya cerrados de la semilla, lejos: desde ADR-0780 una venta hecha DENTRO de uno queda en él (\`venta_tardia.mjs\`), y aquí se mira la caja abierta.
+update retail.cajas set abierta_en = now() - interval '400 days', cerrada_en = now() - interval '399 days' where ubicacion_id = :'u' and estado = 'cerrada';
 select retail.abrir_caja(:'u', 100.00, 'prueba automatizada') as caja \\gset
 select retail.fn_sububicacion_por_defecto(:'u', 'venta') as sub \\gset
 insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo)

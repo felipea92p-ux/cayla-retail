@@ -169,7 +169,7 @@ export function EsperanPantalla({ lectura, hoy }: { lectura: LecturaEsperan; hoy
                       title="Ver quién espera"
                     >
                       {personasDichas(f.personas)}
-                      <ChevronDown className={`h-3.5 w-3.5 transition-transform ${abierto ? "rotate-180" : ""}`} aria-hidden />
+                      <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-(--t-cambio) ${abierto ? "rotate-180" : ""}`} aria-hidden />
                     </button>
                   </span>
                   <span className={celda("izq", "text-sm text-taupe")} title={`La más nueva: ${desdeCuando(f.ultima, hoy)}`}>

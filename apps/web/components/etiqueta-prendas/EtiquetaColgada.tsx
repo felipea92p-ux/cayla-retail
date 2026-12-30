@@ -13,6 +13,7 @@ import { textoRango } from "@/lib/etiqueta-vigencia";
 import { nombreDeTalla, type PiezaEtiqueta } from "@/lib/etiquetar-prendas";
 import { volar, type Vuelo } from "./vuelo";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
+import { T_CAMBIO } from "@/lib/tiempos-con-nombre";
 
 /* ====================================================================
    La etiqueta colgada (Prendas de una etiqueta, dirección B): la etiqueta como se cuelga en el piso, con lo que la lleva.
@@ -83,7 +84,7 @@ export function EtiquetaColgada({
       ahora.set(id, r);
       const previa = antes.get(id);
       if (!quieto && previa && (previa.left !== r.left || previa.top !== r.top) && r.width > 0) {
-        el.animate([{ transform: `translate(${previa.left - r.left}px, ${previa.top - r.top}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(0.32, 0.72, 0.24, 1)" });
+        el.animate([{ transform: `translate(${previa.left - r.left}px, ${previa.top - r.top}px)` }, { transform: "none" }], { duration: T_CAMBIO, easing: "cubic-bezier(0.32, 0.72, 0.24, 1)" });
       }
     });
     posiciones.current = ahora;

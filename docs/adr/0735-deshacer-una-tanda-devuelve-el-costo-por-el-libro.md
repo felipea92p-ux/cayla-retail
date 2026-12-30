@@ -92,6 +92,12 @@ Si la 2 devuelve tallas que están en la 1, es este caso; si devuelve otras, hay
 
 Las que ya tuvieron otra compra después (las 48) tienen la cadena rota en medio y no se arreglan agregando al final; los S/ 5.75 siguen. Nada de esto formó parte de #2098.
 
+**Otra reparación: la que volvió a entrar sin costo** (2026-12-29, 18:53 hora de Lima, con el OK de Felipe; por el conector, en una sola sentencia que se detiene si la prenda cambió). Una prenda entró con costo, su tanda se deshizo (el libro quedó en S/ 0, bien) y la misma mercadería volvió a entrar por otro envío **sin costo**, así que esa entrada no dejó fila. `corregir_costo_de_compra` la rechaza (no queda ninguna compra vigente que corregir) y `fn_recalcular_costo_variante` ya no sirve: con la prenda en stock promediaría con el cero.
+
+- Se escribió la fila `compra` que faltó, con los números de una prenda que llega y ninguna antes, **fechada en su entrada**: es la última por `orden` y también por fecha, así que `fn_bal_stock` y `fn_bal_causas_mercaderia` responden lo mismo a cualquier corte. Con la fecha de hoy, los cortes anteriores la habrían contado a cero.
+- Solo la talla que tenía stock. Las otras tres ya se habían vendido con costo 0: ponerles la fila sin tocar esas ventas deja su valor «sin explicar» en la 201 (probado). Felipe: las ventas hechas no se tocan.
+- No se repite por un envío: desde `20261229232000` (ADR-0699 act. c) la base no deja entrar una prenda sin costo.
+
 ## Producción
 
 - **Qué se pega:** el archivo `supabase/migrations/20261204205000_deshacer_una_tanda_devuelve_el_costo.sql` entero. Solo funciones: sin tablas, sin políticas, sin `drop trigger`, una sola parte, con `set lock_timeout = '3s'`. Sin ventana: reemplazar funciones solo espera a otro cambio de esa misma función y las tandas en curso siguen. El parche de `corregir_salida` lee su definición **viva**: si ya está aplicado lo salta; si el ancla no está o aparece más de una vez, aborta con el motivo y no cambia nada (todo va en una transacción).

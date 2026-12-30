@@ -110,7 +110,7 @@ export function ElegirDibujoDeInsignia({
   }
 
   const clase = (marcado: boolean) =>
-    `relative flex items-center justify-center rounded-lg border bg-papel text-tinta transition-colors duration-200 ease-cayla disabled:opacity-50 ${
+    `relative flex items-center justify-center rounded-lg border bg-papel text-tinta transition-colors duration-(--t-resp) ease-cayla disabled:opacity-50 ${
       marcado ? "border-tinta ring-1 ring-tinta" : "border-sand hover:border-taupe"
     }`;
   const texto =

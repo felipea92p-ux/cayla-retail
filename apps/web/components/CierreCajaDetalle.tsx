@@ -9,7 +9,7 @@ import { getDetalleCierre, type DetalleCierre, type EventoCaja } from "@/app/act
 import type { CierreCaja } from "@/lib/caja";
 import { etiquetaDestino } from "@/lib/caja-cierre-reglas";
 import type { MetodoCobrado } from "@/lib/caja-tablero-reglas";
-import { cascadaEfectivo, claseDelHecho, diaDelTurno, duracionTurno, escalaDiferencia, estadoCierre, pasaFiltroFlujo, quienAtendio, rutaDelEfectivo, type MarcaDelDia } from "@/lib/historial-cierres-reglas";
+import { cascadaEfectivo, claseDelHecho, diaDelTurno, duracionTurno, escalaDiferencia, estadoCierre, pasaFiltroFlujo, quienAtendio, rutaDelEfectivo, llegoTarde, ventasTardias, type MarcaDelDia } from "@/lib/historial-cierres-reglas";
 import { esFiltroMovimientos, opcionesDeVista, type FiltroMovimientos } from "@/lib/caja-tablero-reglas";
 import { Chip, type TonoChip } from "@/components/ui/Chip";
 import { filaDeMovimiento } from "@/lib/caja-movimiento-reglas";
@@ -120,7 +120,10 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
   const ruta = rutaDelEfectivo(cierre);
   const eventos = detalle?.eventos ?? null;
   const dia = eventos ? diaDelTurno(cierre, eventos) : null;
-  const efectivoVendido = detalle?.cobros.medios.find((m) => m.clave === "efectivo")?.monto ?? 0;
+  // Lo que se vendió sin conexión y entró con el turno ya cerrado (ADR-0780): no estaba en lo que el sistema esperaba, así que sale de la
+  // cascada y se dice aparte. El cierre guardado no cambia.
+  const tardias = eventos ? ventasTardias(cierre, eventos) : null;
+  const efectivoVendido = (detalle?.cobros.medios.find((m) => m.clave === "efectivo")?.monto ?? 0) - (tardias?.efectivo ?? 0);
   const cascada = detalle ? cascadaEfectivo(cierre, efectivoVendido) : null;
   const visibles = eventos?.filter((e) => pasaFiltroFlujo(e, filtro)) ?? [];
   const escala = escalaDiferencia(cierre.diferencia);
@@ -136,6 +139,12 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
             El sistema esperaba {money(cierre.montoCierreSistema)}
             {estado === "cuadro" ? " y se contó lo mismo." : ` y se contó ${money(cierre.montoCierreReal)}.`}
           </p>
+          {tardias && tardias.efectivo > 0 && (
+            <p className="mt-1 text-xs text-crema/70">
+              {tardias.ventas === 1 ? "Después del cierre subió 1 venta hecha sin conexión" : `Después del cierre subieron ${tardias.ventas} ventas hechas sin conexión`}: {money(tardias.efectivo)} en
+              efectivo que ya estaban en el cajón.
+            </p>
+          )}
           <div className="relative mt-4 h-9" role="img" aria-label={estado === "cuadro" ? "Cuadró: la diferencia es cero" : `${TEXTO_ESTADO(estado, cierre.diferencia)} en una escala de ${money(escala.rango)} a cada lado`}>
             <div
               className="absolute inset-x-0 top-[13px] h-2 rounded-full"
@@ -199,6 +208,20 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
                   {TEXTO_ESTADO(estado, cierre.diferencia)}
                 </Chip>
               </div>
+              {tardias && tardias.efectivo > 0 && (
+                <>
+                  <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+                    <span>{tardias.ventas === 1 ? "1 venta subió después" : `${tardias.ventas} ventas subieron después`}</span>
+                    <span className="whitespace-nowrap tabular-nums">{money(tardias.efectivo)}</span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+                    <span>Queda por explicar</span>
+                    <Chip tono={TONO_ESTADO[estadoCierre(tardias.porExplicar)]} versalitas={false}>
+                      {estadoCierre(tardias.porExplicar) === "cuadro" ? "Nada" : TEXTO_ESTADO(estadoCierre(tardias.porExplicar), tardias.porExplicar)}
+                    </Chip>
+                  </div>
+                </>
+              )}
             </>
           ) : esperando ? (
             <p className="py-8 text-center text-sm text-tinta/60">Cargando el efectivo…</p>
@@ -303,7 +326,7 @@ export function DetalleCierreContenido({ cierre, detalle, cargando, error }: { c
               {/* La línea del día: un hilo con un punto por cada hecho, del color de lo que hizo. */}
               <div /* beige-fijo: hilo vertical de la línea de tiempo */ className="relative pl-6 before:absolute before:bottom-3 before:left-2 before:top-3 before:w-0.5 before:bg-sand">
                 {visibles.map((e) => (
-                  <FilaEvento key={`${e.tipo}-${e.id}`} evento={e} />
+                  <FilaEvento key={`${e.tipo}-${e.id}`} evento={e} cerradaEn={cierre.cerradaEn} />
                 ))}
               </div>
             </div>
@@ -543,7 +566,7 @@ function Fila({ hora: h, tono, texto, sub, monto, tachado }: { hora: string; ton
 const unidad = (n: number) => `${n} prenda${n === 1 ? "" : "s"}`;
 const juntar = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(" · ") || undefined;
 
-function FilaEvento({ evento: e }: { evento: EventoCaja }) {
+function FilaEvento({ evento: e, cerradaEn }: { evento: EventoCaja; cerradaEn: string }) {
   if (e.tipo === "venta") {
     return (
       <Fila
@@ -551,7 +574,7 @@ function FilaEvento({ evento: e }: { evento: EventoCaja }) {
         tono={e.anulada ? "anulada" : "mas"}
         tachado={e.anulada}
         texto={e.anulada ? "Venta anulada" : `Venta · ${unidad(e.unidades)}`}
-        sub={e.anulada ? undefined : juntar(e.metodos.join(", "), e.colaboradorNombre)}
+        sub={e.anulada ? undefined : juntar(e.metodos.join(", "), e.colaboradorNombre, llegoTarde(e, cerradaEn) && "subió después del cierre")}
         monto={`${e.anulada ? "" : "+"}${money(e.total)}`}
       />
     );

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Todo el ERP al mismo ritmo | antes y ahora</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=EB+Garamond:wght@500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Lámina de comparación (ADR-0784). «Antes» = el CSS de main al 2026-12-29; «Ahora» = los cuatro tiempos. Colores: los tokens del ERP. Datos inventados. */
+:root{--crema:#f5f0e8;--papel:#fbf8f2;--hueso:#efe8db;--sand:#e8e0d0;--tinta:#1a1a18;--verde:#48603f;--pizarra:#4c5d6e;--rojo:#b8412d;--borde:#96786a;
+--sec:color-mix(in oklab,var(--tinta) 80%,transparent);--lin:color-mix(in srgb,var(--tinta) 10%,transparent);--c:cubic-bezier(.32,.72,.24,1)}
+[data-tema=oscuro]{--crema:#1c1a17;--papel:#26241f;--hueso:#33302a;--sand:#403b34;--tinta:#f5f0e8;--verde:#9ccb8d;--pizarra:#a2b8cd;--rojo:#e8806a;--borde:#8d7a6e;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}html{background:var(--crema)}
+body{font:400 16px/1.45 "DM Sans",system-ui,sans-serif;color:var(--tinta);background:var(--crema);padding:28px clamp(16px,3vw,48px) 60px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus-visible{outline:2px solid var(--pizarra);outline-offset:2px}
+h1,h2{font-family:"EB Garamond",Georgia,serif;font-weight:500;line-height:1.15}h1{font-size:34px}h2{font-size:24px}
+.num{font-family:Inter,"DM Sans",sans-serif;font-variant-numeric:tabular-nums}.sub{color:var(--sec);margin-top:4px}
+header,.cab{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.mandos{display:flex;gap:8px}.btn{min-height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--borde);font-size:14px;font-weight:600}
+.btn[aria-pressed=true],.btn.pri{background:var(--tinta);color:var(--crema);border-color:var(--tinta)}
+#lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:18px;margin-top:22px}
+.pz{border:1px solid var(--lin);border-radius:22px;background:var(--papel);padding:18px}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.lado{border:1px solid var(--lin);border-radius:14px;padding:12px;display:grid;grid-template-rows:auto 1fr;gap:10px;min-width:0}
+.lado>p{display:flex;justify-content:space-between;font-size:14px;font-weight:600}.lado>p span{font-weight:400;font-size:13px;color:var(--sec)}
+.esc{min-height:132px;display:grid;align-content:center;cursor:pointer;overflow:hidden}
+.fila{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:7px 2px;border-top:1px solid var(--lin);white-space:nowrap;overflow:hidden}.fila:first-child{border:0}
+.gr{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;min-height:40px}.gr svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.caja{display:grid;grid-template-rows:0fr;opacity:0}.caja>div{overflow:hidden;min-height:0}.abre .caja{grid-template-rows:1fr;opacity:1}.abre svg.gira{transform:rotate(90deg)}
+[data-v=a] .caja{transition:grid-template-rows 360ms var(--c),opacity 300ms var(--c)}[data-v=a] svg.gira{transition:transform 300ms var(--c)}
+[data-v=b] .caja{transition:grid-template-rows 260ms var(--c),opacity 160ms var(--c)}[data-v=b] svg.gira{transition:transform 160ms var(--c)}
+.color{display:grid;gap:6px}.color i{font-style:normal;font-size:14px;padding:8px 12px;border-radius:10px;border:1px solid var(--lin)}
+.color i.on{background:var(--tinta);color:var(--crema)}[data-v=a] .color i{transition:background-color 260ms var(--c),color 260ms var(--c)}[data-v=b] .color i{transition:background-color 100ms var(--c),color 100ms var(--c)}
+@keyframes ent{from{opacity:0;transform:translate3d(0,8px,0) scale(.985)}}@keyframes sube{from{opacity:0;transform:translate3d(0,18px,0)}}@keyframes llena{from{transform:scaleX(0)}}@keyframes traza{from{stroke-dashoffset:1}}@keyframes apa{from{opacity:0}}
+[data-v=a] .va .fila{animation:ent 420ms var(--c) calc(var(--i)*38ms) backwards}[data-v=b] .va .fila{animation:ent 260ms var(--c) calc(var(--i)*18ms) backwards}
+.blq{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.blq b{height:46px;border-radius:12px;background:var(--hueso)}
+[data-v=a] .va .blq b{animation:sube 850ms var(--c) calc(var(--i)*70ms + 80ms) backwards}[data-v=b] .va .blq b{animation:sube 260ms var(--c) calc(var(--i)*18ms + 40ms) backwards}
+.bar{display:grid;gap:12px;font-size:14px}.bar span{display:block;height:8px;border-radius:99px;background:var(--sand);overflow:hidden;margin-top:5px}.bar u{display:block;height:100%;border-radius:99px;background:var(--verde);transform-origin:left}
+[data-v=a] .va .bar u{animation:llena 760ms var(--c) calc(var(--i)*38ms + 180ms) backwards}[data-v=b] .va .bar u{animation:llena 480ms var(--c) calc(var(--i)*18ms) backwards}
+.cif{font:500 34px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.graf{width:100%;height:120px;overflow:visible}.graf path{fill:none;stroke:var(--tinta);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}.graf circle{fill:var(--rojo)}
+[data-v=a] .va .graf path{animation:traza 900ms var(--c) 150ms backwards}[data-v=a] .va .graf circle{animation:apa 300ms var(--c) 950ms backwards}
+[data-v=b] .va .graf path{animation:traza 480ms var(--c) 80ms backwards}[data-v=b] .va .graf circle{animation:apa 260ms var(--c) 480ms backwards}
+.tab{margin-top:18px;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}th,td{text-align:left;padding:9px 8px;border-top:1px solid var(--lin)}th{border-top:0}.n{text-align:right;white-space:nowrap}
+@media(max-width:560px){.dos{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}}
+</style></head><body>
+<header><div><h1>Todo el ERP al mismo ritmo</h1><p class="sub">Toca un recuadro para verlo moverse.</p></div><div class="mandos"><button class="btn" id="lento" aria-pressed="false">Verlo lento</button><button class="btn" id="tema" aria-pressed="false">Oscuro</button></div></header>
+<main id="lista"></main>
+<section class="pz tab"><h2>La pieza más lenta de cada pantalla al entrar</h2><p class="sub" id="nota"></p><table><thead><tr><th>Módulo</th><th class="n">Pantallas</th><th class="n">Antes</th><th class="n">Ahora</th></tr></thead><tbody id="t"></tbody></table></section>
+<script>
+const DATOS=/*DATOS*/{"nota": "Mediana de cada módulo, medida en 80 pantallas con las animaciones encendidas.", "filas": [["Compras", 17, 1350, 660], ["Finanzas", 15, 1420, 740], ["Inventario", 9, 1350, 710], ["Producción", 9, 1420, 740], ["Clientes", 4, 1350, 615], ["Gestión", 4, 1350, 710], ["Tienda web", 4, 1420, 740], ["Caja", 2, 1350, 710], ["Comercial", 2, 1385, 670], ["Configuración", 1, 1350, 1070], ["Recibir", 1, 1350, 690], ["Otras", 12, 1350, 600]]}/*FIN*/;
+const $=(s,r=document)=>r.querySelector(s);let ritmo=1;const F=[["Vestido Camila","S/ 129.90"],["Blusa Lucía","S/ 79.90"],["Pantalón Carla","S/ 99.90"],["Casaca Inés","S/ 189.90"]];
+const flecha='<svg class="gira" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+const P=[["Pasar el mouse por una lista","color",()=>`<div class="color"><i>Trujillo</i><i>Arequipa</i><i>Lima</i></div>`],
+["Abrir un grupo","abre",()=>`<div class="gr">${flecha}Pantalones</div><div class="caja"><div>${F.slice(0,3).map(f=>`<div class="fila"><span>${f[0]}</span><span class="num">${f[1]}</span></div>`).join("")}</div></div>`],
+["Llegan las filas de una tabla","va",()=>F.map((f,i)=>`<div class="fila" style="--i:${i}"><span>${f[0]}</span><span class="num">${f[1]}</span></div>`).join("")],
+["Entra una pantalla","va",()=>`<div class="blq">${[0,1,2,3,4,5].map(i=>`<b style="--i:${i}"></b>`).join("")}</div>`],
+["Barras de avance","va",()=>`<div class="bar">${[["Recepción",.78],["Pago",.46],["Meta de hoy",.92]].map(([t,p],i)=>`<div>${t}<span><u style="--i:${i};width:${p*100}%"></u></span></div>`).join("")}</div>`],
+["Una cifra que cuenta","cif",()=>`<div class="cif">S/ 12,480</div>`],
+["Un gráfico de línea","va",()=>`<svg class="graf" viewBox="0 0 300 110" preserveAspectRatio="none"><path pathLength="1" d="M4 92 L50 70 L98 80 L146 44 L194 54 L242 26 L294 14"/><circle cx="294" cy="14" r="4.5"/></svg>`]];
+async function toca(e,tipo,v,q){
+  if(tipo==="cif"){const ms=(v==="a"?800:480)/ritmo,t0=performance.now(),c=$(".cif",e);q.textContent=v==="a"?"800 ms":"480 ms";const p=t=>{const k=Math.min(1,Math.max(0,(t-t0)/ms));c.textContent="S/ "+Math.round(12480*(1-Math.pow(1-k,3.5))).toLocaleString("en-US");if(k<1)requestAnimationFrame(p)};requestAnimationFrame(p);return}
+  if(tipo==="abre")e.classList.toggle("abre");else if(tipo==="color"){const l=[...e.querySelectorAll("i")],i=l.findIndex(x=>x.classList.contains("on"));l.forEach(x=>x.classList.remove("on"));l[(i+1)%3].classList.add("on")}else{e.classList.remove("va");void e.offsetWidth;e.classList.add("va")}
+  await new Promise(requestAnimationFrame);const an=e.getAnimations({subtree:true});an.forEach(x=>x.updatePlaybackRate(ritmo));q.textContent=Math.round(Math.max(0,...an.map(x=>x.effect.getComputedTiming().endTime))).toLocaleString("en-US")+" ms"}
+for(const [t,tipo,h] of P){const s=document.createElement("section");s.className="pz";s.innerHTML=`<div class="cab"><h2>${t}</h2><button class="btn pri">Ver los dos</button></div><div class="dos">${["a","b"].map(v=>`<div class="lado" data-v="${v}"><p>${v==="a"?"Antes":"Ahora"}<span class="num"></span></p><div class="esc">${h()}</div></div>`).join("")}</div>`;
+  const L=[...s.querySelectorAll(".lado")].map(l=>[$(".esc",l),l.dataset.v,$("p span",l)]);L.forEach(([e,v,q])=>e.onclick=()=>toca(e,tipo,v,q));$(".btn",s).onclick=()=>L.forEach(([e,v,q])=>toca(e,tipo,v,q));$("#lista").append(s)}
+if(DATOS){$("#nota").textContent=DATOS.nota;$("#t").innerHTML=DATOS.filas.map(([m,n,a,b])=>`<tr><td>${m}</td><td class="n num">${n}</td><td class="n num">${a.toLocaleString("en-US")} ms</td><td class="n num">${b.toLocaleString("en-US")} ms</td></tr>`).join("")}
+$("#lento").onclick=e=>{ritmo=ritmo===1?.2:1;e.currentTarget.setAttribute("aria-pressed",ritmo!==1)};
+$("#tema").onclick=e=>{const o=document.documentElement.dataset.tema!=="oscuro";document.documentElement.dataset.tema=o?"oscuro":"claro";e.currentTarget.setAttribute("aria-pressed",o)};
+</script></body></html>

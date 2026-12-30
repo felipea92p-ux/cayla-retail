@@ -48,11 +48,11 @@ export type OperacionEncolada<P = Record<string, unknown>> = {
 export const MAX_INTENTOS_SERVIDOR = 10;
 
 /**
- * Qué pasa con una operación cuya subida falló. `null` = no se toca (sin red: vuelve a intentarse, sin contar).
+ * Qué pasa con una operación cuya subida falló. `null` = no se toca (sin red, o a la espera de la sesión: vuelve a intentarse, sin contar).
  * Pasajero: suma un intento, y al llegar al tope pasa a rechazada con un motivo que lo dice. Definitivo: rechazada.
  */
 export function trasFallo<P>(op: OperacionEncolada<P>, tipo: TipoFalloSubida, mensaje: string): OperacionEncolada<P> | null {
-  if (tipo === "red") return null;
+  if (tipo === "red" || tipo === "espera") return null;
   if (tipo === "definitivo") return { ...op, rechazo: mensaje };
   const intentos = (op.intentos ?? 0) + 1;
   if (intentos < MAX_INTENTOS_SERVIDOR) return { ...op, intentos };
@@ -60,21 +60,24 @@ export function trasFallo<P>(op: OperacionEncolada<P>, tipo: TipoFalloSubida, me
 }
 
 /**
- * Cuánto espera subir en ESTE navegador, sumando todas las colas: las de este módulo (`cayla:<modulo>:cola`) y las
- * de Vender (`cayla:vender:<sede>:cola`, ADR-0063). Para el contador de la cabecera y el aviso al cerrar sesión.
+ * Cuánto espera subir en ESTE navegador, sumando todas las colas: las de este módulo (`cayla:<modulo>:cola`, una lista) y las
+ * de Vender (`cayla:vender:<sede>:cola:<token>`, una llave por venta desde el ADR-0780; antes, una lista como las demás).
+ * Para el contador de la cabecera y el aviso al cerrar sesión.
  * Recibe los pares llave → texto crudo de `localStorage`; lo que no es una cola o no se puede leer, no cuenta.
  */
 export function contarPendientes(entradas: [string, string | null][]): { pendientes: number; rechazadas: number } {
   let pendientes = 0;
   let rechazadas = 0;
   for (const [clave, crudo] of entradas) {
-    if (!/^cayla:.+:cola$/.test(clave) || !crudo) continue;
+    const unaVenta = /^cayla:vender:[^:]+:cola:[^:]+$/.test(clave);
+    if (!(unaVenta || /^cayla:.+:cola$/.test(clave)) || !crudo) continue;
     let lista: unknown;
     try {
       lista = JSON.parse(crudo);
     } catch {
       continue;
     }
+    if (unaVenta) lista = [lista];
     if (!Array.isArray(lista)) continue;
     for (const x of lista) {
       if (!x || typeof x !== "object") continue;

@@ -467,3 +467,22 @@ export function cascadaEfectivo(c: Pick<CierreCaja, "montoApertura" | "montoCier
     diferencia: redondear(c.montoCierreReal - c.montoCierreSistema),
   };
 }
+
+/** Una venta del turno con lo que hace falta para saber si llegó tarde. `subidaEn`: cuándo entró a la base una venta hecha sin conexión. */
+export type VentaDelCierre = { tipo: "venta"; anulada: boolean; subidaEn: string | null; efectivo: number };
+
+/**
+ * Las ventas tardías de un cierre (ADR-0780): se cobraron sin conexión dentro del turno y entraron a la base después de cerrarlo. Quedan en
+ * SU turno, con su hora; el cierre guardado no cambia. Su efectivo ya estaba en el cajón cuando se contó, así que explica lo que «sobró»:
+ * `porExplicar` es lo que queda sin explicar. Es la misma cuenta que `retail.fn_efectivo_tardio` (la usan Finanzas y el diario).
+ */
+export function ventasTardias(cierre: Pick<CierreCaja, "cerradaEn" | "diferencia">, eventos: readonly (VentaDelCierre | { tipo: "movimiento" | "devolucion" | "cambio" })[]) {
+  const tardias = eventos.filter((e): e is VentaDelCierre => e.tipo === "venta" && llegoTarde(e, cierre.cerradaEn));
+  const efectivo = redondear(tardias.reduce((a, e) => a + e.efectivo, 0));
+  return { ventas: tardias.length, efectivo, porExplicar: redondear(cierre.diferencia - efectivo) };
+}
+
+/** ¿Esta venta entró a la base cuando su turno ya estaba cerrado? */
+export function llegoTarde(e: Pick<VentaDelCierre, "anulada" | "subidaEn">, cerradaEn: string): boolean {
+  return !e.anulada && e.subidaEn !== null && Date.parse(e.subidaEn) > Date.parse(cerradaEn);
+}

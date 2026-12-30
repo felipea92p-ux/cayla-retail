@@ -26,7 +26,9 @@ describe("la tabla de Finanzas mira su tarjeta", () => {
   it("su envoltorio es el contenedor, salvo las tablas que viven en una columna o traen su ancho", () => {
     const selector = css.match(/\.fin-tabla-wrap:has\([^{]+\{[^}]*\}/)?.[0] ?? "";
     expect(selector).toContain("container: fin-tabla / inline-size");
-    for (const fuera of [".fin-tabla-flujo", ".fin-tabla-utilidad", ".fin-tabla-hoja", "[style]"]) expect(selector).toContain(fuera);
+    for (const fuera of [".fin-tabla-flujo", ".fin-tabla-utilidad", ".fin-tabla-hoja", ".fin-tabla-ancho-propio"]) expect(selector).toContain(fuera);
+    // La que trae su ancho lo dice con una clase: `[style]` dentro de un `:has()` hacía rehacer toda la página en cada cuadro (ADR-0778).
+    expect(selector).not.toContain("[style");
   });
 
   it("bajo 760 px de tarjeta pasa a fichas con su rótulo", () => {

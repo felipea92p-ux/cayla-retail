@@ -292,7 +292,7 @@ export function TarjetaAtributo({
   return (
     <div
       data-guia="vocabulario.tarjeta"
-      className={`tarjeta-valor group/etq card-cayla flex flex-col gap-2 p-4 transition-[transform,border-color] duration-260 ease-cayla hover:-translate-y-0.5 hover:border-tinta/25 ${FOCO_EN_LA_PLACA} ${
+      className={`tarjeta-valor group/etq card-cayla flex flex-col gap-2 p-4 transition-[transform,border-color] duration-(--t-cambio) ease-cayla hover:-translate-y-0.5 hover:border-tinta/25 ${FOCO_EN_LA_PLACA} ${
         apagada ? "opacity-60" : ""
       }`}
     >
@@ -338,7 +338,7 @@ export function DesactivarTarjeta({ onClick, cambiando = false }: { onClick: () 
       type="button"
       disabled={cambiando}
       onClick={onClick}
-      className="label-cayla area-dedo ml-auto whitespace-nowrap pointer-coarse:py-1 text-xs text-tinta/55 underline-offset-4 opacity-0 transition-[opacity,color] duration-200 hover:text-tinta hover:underline focus:opacity-100 disabled:opacity-50 group-hover/etq:opacity-100 [@media(hover:none)]:opacity-100"
+      className="label-cayla area-dedo ml-auto whitespace-nowrap pointer-coarse:py-1 text-xs text-tinta/55 underline-offset-4 opacity-0 transition-[opacity,color] duration-(--t-cambio) hover:text-tinta hover:underline focus:opacity-100 disabled:opacity-50 group-hover/etq:opacity-100 [@media(hover:none)]:opacity-100"
     >
       {cambiando ? "Desactivando…" : "Desactivar"}
     </button>

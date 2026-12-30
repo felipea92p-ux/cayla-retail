@@ -14,10 +14,9 @@ import { fraccion, type TonoAvance } from "@/lib/comprobante-linea-tiempo";
 // Los siguientes cambios de valor (un pago nuevo) son cambios normales y también se animan, desde donde estaban.
 // El estilo y la curva viven en el CSS; con movimiento reducido todo llega de una vez.
 
-/** El valor que se pinta: 0 al montarse y, dos cuadros después, `objetivo` — más «¿es la primera vez?». */
-export function useLlenado(objetivo: number): { valor: number; primera: boolean } {
+/** El valor que se pinta: 0 al montarse y, dos cuadros después, `objetivo`. */
+function useLlenado(objetivo: number): number {
   const [listo, setListo] = useState(false);
-  const [primera, setPrimera] = useState(true);
   useEffect(() => {
     let segundo = 0;
     const primero = requestAnimationFrame(() => {
@@ -28,18 +27,13 @@ export function useLlenado(objetivo: number): { valor: number; primera: boolean 
       cancelAnimationFrame(segundo);
     };
   }, []);
-  // Pasada la entrada, las actualizaciones dejan de esperar los 650 ms iniciales.
-  useEffect(() => {
-    const t = window.setTimeout(() => setPrimera(false), 2000);
-    return () => window.clearTimeout(t);
-  }, []);
-  return { valor: listo ? fraccion(objetivo, 1) : 0, primera };
+  return listo ? fraccion(objetivo, 1) : 0;
 }
 
 /** El relleno de una barra. El contenedor lo pone quien lo usa (la altura y el fondo de la pista cambian de sitio en sitio). */
 export function RellenoAvance({ avance, tono }: { avance: number; tono: TonoAvance }) {
-  const { valor, primera } = useLlenado(avance);
-  return <i className="cd-llena" data-tono={tono} data-primera={primera} style={{ "--p": valor } as React.CSSProperties} />;
+  const valor = useLlenado(avance);
+  return <i className="cd-llena" data-tono={tono} style={{ "--p": valor } as React.CSSProperties} />;
 }
 
 // Las dos tarjetas del detalle («Recepción» y «Pago», con su barra) eran `TarjetaAvance`, una copia a mano de la

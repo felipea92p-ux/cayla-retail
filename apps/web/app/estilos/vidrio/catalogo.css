@@ -26,9 +26,9 @@
   backdrop-filter: var(--serena-filtro);
   box-shadow: var(--serena-sombra);
   transition:
-    transform 260ms var(--ease-cayla),
-    background 200ms var(--ease-cayla),
-    box-shadow 260ms var(--ease-cayla);
+    transform var(--t-cambio) var(--ease-cayla),
+    background var(--t-resp) var(--ease-cayla),
+    box-shadow var(--t-cambio) var(--ease-cayla);
 }
 /* Al pasar el mouse sube 2 px como siempre (la utilidad de la tarjeta) y el vidrio se aclara, en vez del borde que se marcaba. */
 @media (hover: hover) {

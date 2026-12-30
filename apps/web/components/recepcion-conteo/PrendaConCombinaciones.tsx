@@ -588,7 +588,7 @@ function Vitrina({
         )}
         <button type="button" className="rc-vitrina-abrir btn-cayla btn-enlace" onClick={onAlternar} aria-expanded={abierta}>
           Distinto por talla o color
-          <ChevronRight aria-hidden className={`h-4 w-4 transition-transform duration-300 ease-cayla ${abierta ? "rotate-90" : ""}`} />
+          <ChevronRight aria-hidden className={`h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla ${abierta ? "rotate-90" : ""}`} />
         </button>
       </div>
     </div>

@@ -146,7 +146,7 @@ function SegmentoCampo({ opciones, valor, onCambio, etiqueta, className = "" }: 
       estirar = window.setTimeout(() => {
         estirar = undefined;
         medir();
-      }, 190);
+      }, 140); // un poco menos que `--t-cambio`: el segundo tramo arranca antes de que el pulgar se detenga
     } else medir();
     // Solo el desplazamiento HORIZONTAL de la propia tira (si la opción quedó fuera en celular). Antes era
     // `scrollIntoView`, que también movía la PÁGINA en vertical: si el cambio de opción acortaba lo de abajo y el
@@ -177,7 +177,7 @@ function SegmentoCampo({ opciones, valor, onCambio, etiqueta, className = "" }: 
       {pulgar && (
         <span
           aria-hidden
-          className={`segmento-campo__gota absolute inset-y-0 left-0 rounded-sm bg-tinta ${listo ? "transition-[transform,width] duration-[340ms] ease-cayla" : ""}`}
+          className={`segmento-campo__gota absolute inset-y-0 left-0 rounded-sm bg-tinta ${listo ? "transition-[transform,width] duration-(--t-cambio) ease-cayla" : ""}`}
           style={{ width: pulgar.w, transform: `translateX(${pulgar.x}px)` }}
         />
       )}
@@ -191,7 +191,7 @@ function SegmentoCampo({ opciones, valor, onCambio, etiqueta, className = "" }: 
             aria-checked={activa}
             data-guia={o.guia}
             onClick={() => onCambio(o.clave)}
-            className={`segmento-campo__op label-cayla relative shrink-0 whitespace-nowrap px-3.5 py-2.5 text-xs transition-colors duration-200 ${activa ? "text-crema" : "text-tinta/65 hover:text-rojo"}`}
+            className={`segmento-campo__op label-cayla relative shrink-0 whitespace-nowrap px-3.5 py-2.5 text-xs transition-colors duration-(--t-resp) ${activa ? "text-crema" : "text-tinta/65 hover:text-rojo"}`}
           >
             {o.etiqueta}
             {o.conteo != null && <span className="ml-1 font-medium tracking-normal dark:opacity-85">{o.conteo}</span>}

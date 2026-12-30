@@ -244,7 +244,7 @@ export function PuntoDeVentaCatalogo({
               data-guia={modoCamara ? "vender.buscar-por-nombre" : "vender.camara"}
               disabled={bloqueado}
               aria-label={modoCamara ? "Buscar la prenda por nombre" : "Escanear QR con la cámara"}
-              className="grid w-14 shrink-0 place-items-center rounded-xl border border-sand vd-gota vd-pasa-gota text-tinta/75 transition-[background-color,color,transform] duration-200 ease-[var(--ease-cayla)] hover:text-tinta active:translate-y-px"
+              className="grid w-14 shrink-0 place-items-center rounded-xl border border-sand vd-gota vd-pasa-gota text-tinta/75 transition-[background-color,color,transform] duration-(--t-cambio) ease-[var(--ease-cayla)] hover:text-tinta active:translate-y-px"
             >
               {modoCamara ? (
                 <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" className="h-5 w-5">
@@ -291,7 +291,7 @@ export function PuntoDeVentaCatalogo({
           className={`btn-cayla btn-secundario mt-3 flex h-11 w-full items-center justify-center gap-2 sm:hidden ${buscando ? "max-sm:hidden" : ""}`}
         >
           {catalogoAbierto ? "Ocultar catálogo" : "Ver catálogo"}
-          <span aria-hidden className={`inline-block transition-transform duration-300 ease-[var(--ease-cayla)] ${catalogoAbierto ? "rotate-180" : ""}`}>
+          <span aria-hidden className={`inline-block transition-transform duration-(--t-cambio) ease-[var(--ease-cayla)] ${catalogoAbierto ? "rotate-180" : ""}`}>
             ⌄
           </span>
         </button>

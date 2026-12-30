@@ -28,7 +28,8 @@
  * así que es una aproximación, no el «% de CPU» exacto del panel. GitHub puede atrasar un trabajo programado unos minutos.
  *
  * QUÉ ASUME. La variable `SUPABASE_REF` (la referencia del proyecto, la misma que va en la dirección pública de la base) y el secreto
- * `SUPABASE_LLAVE_METRICAS` (una llave secreta `sb_secret_…` creada solo para esto). Sin alguna de las dos no hace nada y lo dice. El repo es
+ * `SUPABASE_LLAVE_METRICAS` (una llave secreta `sb_secret_…` creada solo para esto). Sin alguna de las dos no puede medir: abre el aviso
+ * `TITULO_SIN_LLAVE` y deja la corrida en rojo una vez (act. 2026-12-29: antes terminaba en verde y nadie supo que estaba apagado). El repo es
  * público: el aviso y el registro llevan solo proporciones, tamaños y frases fijas; nunca la dirección, la llave ni lo que la lista diga
  * fuera de las cifras que se leen aquí.
  *
@@ -277,11 +278,13 @@ export function textoAviso({ tipo, lecturas, alarmas = [], ahora }) {
   ].join("\n");
 }
 
-export function textoSinLlave({ tipo, ahora }) {
+export function textoSinLlave({ tipo, motivo = "llave_rechazada", ahora }) {
   const cuando = `**${horaLima(ahora)}** (Lima)`;
   if (tipo === "cerrar") return `${cuando} — La llave de métricas vuelve a funcionar. Cierro este aviso. ${ADR}.`;
   return [
-    `${cuando} — Supabase rechazó la llave de la lista de métricas (401/403): el vigía de capacidad no puede medir la base.`,
+    motivo === "sin_configurar"
+      ? `${cuando} — El vigía de capacidad está apagado: falta la variable \`SUPABASE_REF\` o el secreto \`SUPABASE_LLAVE_METRICAS\`. Nadie está mirando si a la base le alcanza.`
+      : `${cuando} — Supabase rechazó la llave de la lista de métricas (401/403): el vigía de capacidad no puede medir la base.`,
     "",
     "Crea una llave secreta nueva en Supabase ▸ Project Settings ▸ API Keys ▸ Secret keys (nómbrala `metricas`) y pégala en GitHub ▸ Settings ▸ Secrets and variables ▸ Actions ▸ `SUPABASE_LLAVE_METRICAS`.",
     "",
@@ -296,9 +299,10 @@ export async function vigilar({ pedir, github, ahora = () => Date.now(), ensayo 
   const avisoLlave = await github.avisoAbierto(TITULO_SIN_LLAVE);
 
   if (!respuesta.ok) {
-    if (respuesta.motivo === "llave_rechazada") {
-      registrar(`la llave fue rechazada${avisoLlave ? " (el aviso ya está abierto)" : ""}`);
-      if (!avisoLlave && !ensayo) await github.crearAviso(TITULO_SIN_LLAVE, textoSinLlave({ tipo: "abrir", ahora: ahora() }));
+    if (respuesta.motivo === "llave_rechazada" || respuesta.motivo === "sin_configurar") {
+      const { motivo } = respuesta;
+      registrar(`${motivo === "sin_configurar" ? "falta SUPABASE_REF o SUPABASE_LLAVE_METRICAS" : "la llave fue rechazada"}${avisoLlave ? " (el aviso ya está abierto)" : ""}`);
+      if (!avisoLlave && !ensayo) await github.crearAviso(TITULO_SIN_LLAVE, textoSinLlave({ tipo: "abrir", motivo, ahora: ahora() }));
       return { codigo: avisoLlave ? 0 : 1, decision: { accion: avisoLlave ? "seguir" : "abrir_llave" } };
     }
     // Sin respuesta: lo cubre el vigía de salud. Se anota y no se avisa.
@@ -334,9 +338,10 @@ async function main() {
   const ensayo = soloMedir || process.argv.includes("--ensayo") || process.env.ENSAYO === "true";
   const ref = process.env.SUPABASE_REF?.trim();
   const llave = process.env.SUPABASE_LLAVE_METRICAS?.trim();
-  if (!ref || !llave) {
-    console.log("::notice::El vigía de capacidad no tiene con qué medir: falta la variable SUPABASE_REF o el secreto SUPABASE_LLAVE_METRICAS (Settings ▸ Secrets and variables ▸ Actions). No hace nada.");
-    return;
+  const sinConfigurar = !ref || !llave;
+  if (sinConfigurar) {
+    console.log("::error::El vigía de capacidad está apagado: falta la variable SUPABASE_REF o el secreto SUPABASE_LLAVE_METRICAS (Settings ▸ Secrets and variables ▸ Actions).");
+    if (soloMedir) process.exit(1);
   }
   let github = githubMudo;
   if (!soloMedir) {
@@ -349,7 +354,7 @@ async function main() {
   }
   const lineas = [];
   const { codigo, decision } = await vigilar({
-    pedir: () => pedirConReintentos({ ref, llave }),
+    pedir: () => (sinConfigurar ? { ok: false, motivo: "sin_configurar" } : pedirConReintentos({ ref, llave })),
     github,
     ensayo,
     registrar: (l) => (console.log(l), lineas.push(`- ${l}`)),

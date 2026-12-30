@@ -57,17 +57,17 @@ export function Hilo({
       {/* `--hilo` deja que una pantalla tiña la línea de reposo (el cobro guiado la pone terracota en
           el paso del comprobante); sin definirla es el mismo gris de siempre. */}
       {reposo && (
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px rounded-full bg-[var(--hilo,color-mix(in_srgb,var(--color-tinta)_25%,transparent))] transition-colors duration-500" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px rounded-full bg-[var(--hilo,color-mix(in_srgb,var(--color-tinta)_25%,transparent))] transition-colors duration-(--t-resp)" />
       )}
       <span
         aria-hidden
-        className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-center rounded-full bg-rojo transition-transform duration-300 ease-cayla ${
+        className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-center rounded-full bg-rojo transition-transform duration-(--t-cambio) ease-cayla ${
           activo && !valido ? "scale-x-100" : "scale-x-0"
         }`}
       />
       <span
         aria-hidden
-        className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left rounded-full bg-verde transition-transform duration-300 ease-cayla ${
+        className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left rounded-full bg-verde transition-transform duration-(--t-cambio) ease-cayla ${
           valido ? "scale-x-100" : "scale-x-0"
         }`}
       />
@@ -425,7 +425,7 @@ export function Segmentado<T extends string>({
               tabIndex={o.valor === valor ? 0 : -1}
               onClick={() => onValor(o.valor)}
               onKeyDown={(e) => alTeclado(e, i)}
-              className={`label-cayla flex items-center justify-center rounded-t-md px-3 text-xs outline-none transition-all duration-300 focus-visible:bg-rojo/8 ${
+              className={`label-cayla flex items-center justify-center rounded-t-md px-3 text-xs outline-none transition-[color,background-color] duration-(--t-resp) focus-visible:bg-rojo/8 ${
                 o.valor === valor ? "text-rojo" : "text-tinta/65 hover:text-tinta/80"
               }`}
             >
@@ -436,7 +436,7 @@ export function Segmentado<T extends string>({
         <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px rounded-full bg-tinta/25" />
         <span
           aria-hidden
-          className="pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-rojo transition-transform duration-300 ease-cayla"
+          className="pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-rojo transition-transform duration-(--t-cambio) ease-cayla"
           style={{ width: `${100 / opciones.length}%`, transform: `translateX(${indice * 100}%)` }}
         />
       </div>
@@ -758,7 +758,7 @@ export function Desplegable<T extends string>({
       {/* La marca de "esta es la elegida" es el mismo hilo rojo, de canto, y su ✓ que se dibuja (ADR-0358, ronda 6). */}
       <span
         aria-hidden
-        className={`absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-rojo transition-transform duration-200 ease-cayla ${
+        className={`absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-rojo transition-transform duration-(--t-cambio) ease-cayla ${
           o.valor === valor ? "scale-y-100" : "scale-y-0"
         }`}
       />
@@ -809,7 +809,7 @@ export function Desplegable<T extends string>({
             <svg
               aria-hidden
               viewBox="0 0 10 6"
-              className={`h-1.5 w-2.5 shrink-0 transition-transform duration-300 ease-cayla ${abierto ? "-rotate-180 text-rojo" : "text-tinta/65"}`}
+              className={`h-1.5 w-2.5 shrink-0 transition-transform duration-(--t-cambio) ease-cayla ${abierto ? "-rotate-180 text-rojo" : "text-tinta/65"}`}
             >
               <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
             </svg>

@@ -397,10 +397,10 @@ export function DevolucionesFlujo({
                   const item = elegidas[l.ventaItemId];
                   const disponibles = unidadesDisponibles(l);
                   return (
-                    <div key={l.ventaItemId} data-elegida={item ? "" : undefined} className="posv-fila rounded-lg transition-colors duration-200">
+                    <div key={l.ventaItemId} data-elegida={item ? "" : undefined} className="posv-fila rounded-lg transition-colors duration-(--t-resp)">
                       <label
                         data-tocable={estado.devolvible ? "" : undefined}
-                        className={`posv-fila flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg p-3 transition-colors duration-200 ${
+                        className={`posv-fila flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg p-3 transition-colors duration-(--t-resp) ${
                           estado.devolvible ? "cursor-pointer" : "cursor-not-allowed"
                         }`}
                       >
@@ -717,7 +717,7 @@ function EstadoDeLaPrenda({ linea, item, onCambio }: { linea: LineaVentaReciente
               aria-pressed={activa}
               onClick={() => onCambio({ grupo: o.grupo, destino: o.grupo === "vendible" ? null : item.destino })}
               // La tarjeta de opción es una gota; la elegida lleva el filo de tinta (`posv-tarjeta-opcion`, vidrio/posventa.css).
-              className="posv-tarjeta-opcion rounded-lg border px-4 py-3 text-left text-tinta transition-colors duration-200"
+              className="posv-tarjeta-opcion rounded-lg border px-4 py-3 text-left text-tinta transition-colors duration-(--t-resp)"
             >
               <span className="block text-sm font-semibold">{o.titulo}</span>
               <span className="mt-0.5 block text-sm text-tinta/70">{o.detalle}</span>

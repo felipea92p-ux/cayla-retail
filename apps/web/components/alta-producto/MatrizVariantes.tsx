@@ -111,7 +111,7 @@ export function MatrizVariantes({
                           aria-pressed={!fuera}
                           aria-label={fuera ? `${etiqueta}: no se crea. Toca para volver a ponerla` : `${etiqueta}: se crea. Toca para quitarla`}
                           title={fuera ? "No se crea · toca para volver a ponerla" : "Toca para quitarla"}
-                          className={`flex h-12 w-full min-w-11 items-center justify-center text-xs transition-colors duration-150 hover:bg-tinta/[0.04] sm:h-[52px] sm:min-w-[54px] ${
+                          className={`flex h-12 w-full min-w-11 items-center justify-center text-xs transition-colors duration-(--t-resp) hover:bg-tinta/[0.04] sm:h-[52px] sm:min-w-[54px] ${
                             fuera ? RAYADO_FUERA : ""
                           }`}
                         >

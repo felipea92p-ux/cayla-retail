@@ -99,7 +99,7 @@ export function NosDebeProveedor({
                 <span>
                   Ya saldadas en los últimos 90 días <span className="tabular-nums">({cerradas.length.toLocaleString("es-PE")})</span>
                 </span>
-                <ChevronDown aria-hidden className="h-4 w-4 shrink-0 transition-transform duration-300 ease-cayla group-open:rotate-180" />
+                <ChevronDown aria-hidden className="h-4 w-4 shrink-0 transition-transform duration-(--t-cambio) ease-cayla group-open:rotate-180" />
               </summary>
               <ul className="divide-y divide-tinta/10 border-t border-tinta/10">
                 {cerradas.map((d) => (
