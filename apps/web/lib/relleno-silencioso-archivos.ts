@@ -18,7 +18,7 @@
 // `node scripts/rendimiento/observabilidad.mjs --json` da cada uno con su línea.
 
 /** Cuántos rellenos sin marca quedan en toda la web. Baja a medida que se resuelven; subir es romper la regla. */
-export const PENDIENTES_HOY = 118;
+export const PENDIENTES_HOY = 117;
 
 /** Rutas relativas a `apps/web/` → cuántos rellenos sin marca tiene ese archivo. */
 export const RELLENOS_PENDIENTES: Readonly<Record<string, number>> = {
@@ -99,7 +99,6 @@ export const RELLENOS_PENDIENTES: Readonly<Record<string, number>> = {
   "lib/posibles-duplicados.ts": 1,
   "lib/precios-sede-datos.ts": 2,
   "lib/preferencia-local.ts": 1,
-  "lib/recepcion-cierre-borrador.ts": 1,
   "lib/recepcion-envio.ts": 2,
   "lib/reportes-por-empresa.ts": 1,
   "lib/reportes-ventas-alcance.ts": 1,

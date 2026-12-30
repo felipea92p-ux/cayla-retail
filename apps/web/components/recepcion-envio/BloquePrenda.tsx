@@ -99,8 +99,11 @@ export function BloquePrenda({
                   {prenda.nombre}
                   {prenda.nueva && <Chip tono="verde">Nueva</Chip>}
                 </p>
-                <p className="text-sm text-taupe">
-                  {[prenda.codigo, `${prenda.variantes.length} ${prenda.variantes.length === 1 ? "combinación" : "combinaciones"} de talla y color`].filter(Boolean).join(" · ")}
+                <p className="flex flex-wrap gap-x-4 text-sm text-secundario">
+                  {prenda.codigo && <span>{prenda.codigo}</span>}
+                  <span>
+                    {prenda.variantes.length} {prenda.variantes.length === 1 ? "combinación" : "combinaciones"} de talla y color
+                  </span>
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -194,7 +197,7 @@ export function BloquePrenda({
             >
               <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${conteo.conDanadas ? "rotate-180" : ""}`} />
               {conteo.conDanadas ? "Llegó algo dañado" : "¿Llegó algo dañado?"}
-              {s.danadas > 0 && <span className="font-normal text-taupe">· {s.danadas.toLocaleString("es-PE")}</span>}
+              {s.danadas > 0 && <span className="font-normal text-secundario">({s.danadas.toLocaleString("es-PE")})</span>}
             </button>
             {conteo.conDanadas && (
               <div className="anim-revelar space-y-3 border-l-2 border-sand pl-3 sm:pl-4">

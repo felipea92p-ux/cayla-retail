@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Pruebas de «quien recibe guarda las fotos de la prenda que llegó» (ADR-0737) — migración
- * `20261207225000_recibir_fotos_al_crear_la_prenda.sql`. CAYLA V2.
+ * `20261207225000_recibir_fotos_al_crear_la_prenda.sql`, y la de una prenda creada antes de contarla (ADR-0781),
+ * `20261230193000_foto_de_la_prenda_nacida_en_el_envio.sql`. CAYLA V2.
  *
  * LO QUE VIGILA. Al crear la prenda que llegó (Recibir ▸ «Crear la prenda que llegó») sus fotos van a `producto_fotos`, y esa tabla solo deja
  * escribir a quien edita el catálogo. Quien solo ve Recibir —lo normal en una sede— no podía guardarlas: la prenda quedaba sin foto. Felipe
@@ -11,9 +12,10 @@
  * QUÉ PRUEBA (cada caso en su transacción con ROLLBACK; la migración se carga antes de cada caso).
  *   M  la migración se vuelve a cargar sin error; la cuenta la llama, el anónimo no, y corre como su dueña; la regla dice sí a quien ve Recibir.
  *   T  el camino feliz: quien solo recibe guarda dos fotos (la primera, principal) y la actividad lo cuenta; sigue sin poder escribir directo en
- *      la tabla; en una prenda con fotos van detrás y no le cambian la principal; una sin principal la recibe; repetir (doble clic) no duplica.
+ *      la tabla; en una prenda con fotos van detrás y no le cambian la principal; una sin principal la recibe; repetir (doble clic) no duplica; la
+ *      prenda creada en el envío guarda la suya aunque de su categoría no se haya contado nada.
  *   R  los rechazos, sin dejar NADA escrito: una dirección de afuera o un archivo que no está; ninguna foto, más de 20 o no una lista; un color
- *      que no existe; una prenda que no es del envío o no existe; un envío anulado o que no existe; sin el módulo, sin responsable u otra sede.
+ *      que no existe; una prenda que no es del envío (también la que nació en otro) o no existe; un envío anulado o que no existe; sin el módulo, sin responsable u otra sede.
  *
  * USO
  *   node scripts/pruebas/fotos_al_recibir.mjs                            → contra el stack local compartido (todo con ROLLBACK)
@@ -38,7 +40,9 @@ const SIN_MIGRACION = process.argv.includes("--sin-migracion");
 const sinCandadosDePegado = (sql) => sql.replace(/^set lock_timeout.*$/gm, "").replace(/^reset lock_timeout;$/gm, "");
 const MIGRACION = SIN_MIGRACION
   ? ""
-  : sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", "20261207225000_recibir_fotos_al_crear_la_prenda.sql"), "utf8"));
+  : ["20261207225000_recibir_fotos_al_crear_la_prenda.sql", "20261230193000_foto_de_la_prenda_nacida_en_el_envio.sql"]
+      .map((f) => sinCandadosDePegado(readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")))
+      .join("\n");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
 const MICAELA = "22222222-2222-4222-8222-000000000003"; // con un rol de prueba que solo ve «Recibir»
@@ -105,6 +109,11 @@ ${atrapa(
   "lleva",
   "p_d uuid, p_item uuid, p_extra integer, p_ver integer, p_prod uuid, p_vars jsonb, p_costo numeric, p_conf boolean, p_token uuid",
   "retail.llevar_al_stock_ahora(p_d, p_item, p_extra, p_ver, p_prod, p_vars, p_costo, p_conf, p_token)",
+)}
+${atrapa(
+  "crea",
+  "p_d uuid, p_cat uuid, p_marca uuid, p_nombre text, p_vars jsonb, p_token uuid, p_prov uuid",
+  "retail.preparar_prenda_al_recibir(p_despacho_id => p_d, p_despacho_item_id => null, p_categoria_id => p_cat, p_marca_id => p_marca, p_producto_id => null, p_referencia => p_nombre, p_variantes => p_vars, p_precio => 59.90, p_descripcion => null, p_tejido_id => null, p_patron_id => null, p_confirmo_distinto => true, p_token => p_token, p_proveedor_id => p_prov)",
 )}
 ${atrapa("fotos", "p_d uuid, p_prod uuid, p_f jsonb", "retail.anotar_fotos_al_recibir(p_d, p_prod, p_f)")}
 -- Escribir directo en la tabla, como lo hacía la pantalla: para quien no edita el catálogo tiene que seguir cerrado.
@@ -267,6 +276,21 @@ caso(
   "2 / 1 / 2 / 0:true:-,1:false:-,2:false:- / 2",
 );
 
+// Micaela crea un gorro desde un envío: de esa categoría no se ha contado nada.
+const CREA_GORRO = (nombre, d = "d") =>
+  `select pg_temp.crea(:'${d}', :'cat2', :'marca', 'Gorro Nacido Al Recibir', ${A(J({ talla_id: ":'t_s'", color_codigo: ":'c1'" }))}, gen_random_uuid(), :'prov') as ${nombre} \\gset\n`;
+caso(
+  "T5 la prenda creada en este envío guarda su foto aunque de su categoría no se haya contado nada todavía",
+  `${SOY_MICAELA}
+   ${CREA_GORRO("g")}
+   select (:'g'::jsonb ->> 'producto_id') as nacida \\gset
+   ${GUARDA("r", A(FOTO(1, ":'c1'")), { prod: ":'nacida'" })}
+   reset role;
+   select concat_ws(' / ', pg_temp.h(:'g'::jsonb), (select count(*) from retail.despacho_conteos k where k.despacho_id = :'d' and k.categoria_id = :'cat2'),
+     pg_temp.h(:'r'::jsonb), :'r'::jsonb ->> 'anotadas', (${FOTOS_DE("nacida")} = '0:true:' || :'c1')::text, ${ANOTADAS()});`,
+  "OK / 0 / OK / 1 / true / 1",
+);
+
 // R. LOS RECHAZOS ----------------------------------------------------------------------------------------------------------
 caso(
   "R1 una dirección de afuera, un archivo que no está en el almacén o una foto sin dirección se rechaza y no deja nada (tampoco las buenas de la misma vez)",
@@ -300,13 +324,19 @@ caso(
 );
 
 caso(
-  "R4 una prenda que no es de este envío (otra categoría) o que no existe se rechaza y no deja nada",
+  "R4 una prenda que no es de este envío (otra categoría, o nacida en otro envío) o que no existe se rechaza y no deja nada",
   `${SOY_MICAELA}
+   select pg_temp.sinaviso(:'tru', :'prov', 'G-79', null, gen_random_uuid()) as sa3 \\gset
+   select (:'sa3'::jsonb ->> 'despacho_id') as d3 \\gset
+   ${CREA_GORRO("g", "d3")}
+   select (:'g'::jsonb ->> 'producto_id') as de_otro \\gset
+   ${GUARDA("nacio_en_otro", A(FOTO(1)), { prod: ":'de_otro'" })}
    ${GUARDA("otra_cat", A(FOTO(1)), { prod: ":'prod_g'" })}
    ${GUARDA("no_existe", A(FOTO(1)), { prod: "gen_random_uuid()" })}
    reset role;
-   select concat_ws(' / ', pg_temp.h(:'otra_cat'::jsonb), pg_temp.h(:'no_existe'::jsonb), ${NADA("prod_g")}, ${NADA()});`,
-  "recepcion_prenda_ajena / recepcion_prenda_ajena / true / true",
+   select concat_ws(' / ', pg_temp.h(:'otra_cat'::jsonb), pg_temp.h(:'no_existe'::jsonb), pg_temp.h(:'g'::jsonb), pg_temp.h(:'nacio_en_otro'::jsonb),
+     ${NADA("prod_g")}, ${NADA("de_otro")}, ${NADA()});`,
+  "recepcion_prenda_ajena / recepcion_prenda_ajena / OK / recepcion_prenda_ajena / true / true / true",
 );
 
 caso(

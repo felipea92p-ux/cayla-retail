@@ -2,7 +2,7 @@
   "guia": "recibir.envio.id",
   "ruta": "/recibir/envio/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 357,
+  "total": 384,
   "controles": {
     "app/(app)/recibir/envio/[id]/page.tsx": [
       "Volver «/recibir»",
@@ -13,6 +13,12 @@
       "CampoTexto «Por qué es correcto este costo · obligatorio»",
       "Boton «{textoCorregir}»",
       "Boton «{problemaMotivo ?? motivoNoListo ?? undefined}»"
+    ],
+    "components/EscanerBusqueda.tsx": [
+      "button «Cerrar la cámara»",
+      "button «Buscar escribiendo»",
+      "button «Listo ·»",
+      "button «Mejor buscar escribiendo»"
     ],
     "components/QueTieneLaPrenda.tsx": [
       "Casilla «{`${c.nombre}»"
@@ -91,7 +97,7 @@
     ],
     "components/alta-producto/NombreDePrenda.tsx": [
       "button «{libre ? `Volver a «${tipos[0]}»",
-      "CampoTexto «{libre ? \"Nombre\" : `Nombre de la ${tipo.toLocaleLowerCase(\"es\")}»"
+      "CampoTexto «{libre || compacta ? \"Nombre\" : `Nombre de la ${tipo.toLocaleLowerCase(\"es\")}»"
     ],
     "components/alta-producto/NuevoColorAlta.tsx": [
       "SegmentoDeslizante «¿Es de un solo color o tiene dibujo?»",
@@ -130,71 +136,38 @@
       "button «{abierto ? \"Ocultar\" : \"Ver cómo\"}»",
       "BotonCopiar «la línea»"
     ],
-    "components/recepcion-conteo/AvanceDelEnvio.tsx": [
-      "button «Ir al primero que falta contar»"
-    ],
     "components/recepcion-conteo/AvisoCostoDudoso.tsx": [
       "button «{`Usar ${soles(aviso.usar)}»",
       "button «{`Sí, pagué ${soles(costo)}»"
-    ],
-    "components/recepcion-conteo/AvisoRecibido.tsx": [
-      "BotonImprimir «{`Imprimir ${imprimir.etiquetas.toLocaleString(\"es-PE\")}»",
-      "Boton «Ver lo recibido»",
-      "Boton «Volver a Recibir mercadería»"
-    ],
-    "components/recepcion-conteo/BotonCerrarConteo.tsx": [
-      "Boton «{guia}»",
-      "Boton «{guia}» #2"
     ],
     "components/recepcion-conteo/CancelarRecepcion.tsx": [
       "CampoTexto «{guia.etiqueta(\"cancelar-motivo\", \"Motivo\")}»",
       "button «{m}»",
       "ComboResponsable «{responsable}»",
-      "Boton «Seguir recibiendo»",
+      "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ],
-    "components/recepcion-conteo/CategoriasAcordeon.tsx": [
-      "button «{cat && <MiniaturaPrenda fotoUrl={foto}»",
-      "button «recepcion.llegaron»",
-      "button «{`Quitar ${m.nombre}»",
-      "button «→() => setAbierta((a) => !a)»",
-      "button «Corregir»",
-      "Link «Ajustar stock»",
-      "BotonImprimir «(sin nombre)»",
-      "button «{nombre}»",
-      "button «{i === 0 ? \"recepcion.agregar-modelo\" : undefined}»",
-      "button «{`Quitar ${nombre}»",
-      "button «No llegó nada»",
-      "button «recepcion.agregar»"
-    ],
-    "components/recepcion-conteo/CerrarEnvio.tsx": [
-      "button «Cambiar»",
-      "ComboBuscable «{id}»",
-      "input «{`Costo de ${nombre}»",
-      "button «{textoRevisarAlRecibir(revisarPrecio)}»",
-      "button «{verDet ? \"Ocultar detalle\" : \"Ver detalle\"}»",
-      "button «{`${abiertaEsta ? \"Esconder\" : \"Cambiar\"}»",
-      "Boton «Contarla»",
-      "CampoTexto «¿Qué pasó exactamente?»",
-      "Boton «Contarla» #2",
-      "button «Empezar de cero»",
-      "BotonVerMas «recepcion.plegadas»",
-      "CampoTexto «{guia.etiqueta(\"guia\", \"Número de guía\")}»",
-      "CampoTexto «Nota (opcional)»",
+    "components/recepcion-conteo/CerrarElEnvio.tsx": [
       "ComboResponsable «{responsable}»",
+      "CampoTexto «Número de guía»",
+      "CampoTexto «Nota»",
+      "button «Agregar una nota o la guía»",
+      "button «{antes.accion}»",
       "button «Reintentar»",
-      "Volver «→() => onVolver(undefined, decisiones)»",
-      "Boton «recepcion.cerrar-boton»"
+      "Boton «Todavía no»",
+      "Boton «recepcion.cerrar-boton»",
+      "input «{`Cuéntalo en una línea: ${f.nombre}»",
+      "input «{decisiones[f.pidenCosto[0]]?.costo ?? \"\"}»",
+      "button «Cambiar»"
     ],
     "components/recepcion-conteo/ConfirmarPrecios.tsx": [
       "Boton «Cancelar»",
       "Boton «{textoConfirmar}»"
     ],
     "components/recepcion-conteo/ContarEnvio.tsx": [
-      "button «Reintentar»",
+      "Boton «recepcion.pasar-a-cerrar»",
       "ComboResponsable «{responsable}»",
-      "button «Actualizar»",
-      "Boton «(sin nombre)»"
+      "button «Actualizar»"
     ],
     "components/recepcion-conteo/CorregirCategoriaModelo.tsx": [
       "CampoSelect «{guia.etiqueta(\"corregir-categoria\", \"Categoría\")}»",
@@ -215,12 +188,6 @@
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ],
-    "components/recepcion-conteo/Dial.tsx": [
-      "input «{`Cuántas ${nombre}»",
-      "button «{`Escribir cuántas ${nombre}»",
-      "button «Una menos»",
-      "button «Una más»"
-    ],
     "components/recepcion-conteo/EditarModelo.tsx": [
       "CampoTexto «{guia.etiqueta(\"editar-nombre\", \"El nombre\")}»",
       "CampoSelect «{guia.etiqueta(\"editar-categoria\", \"Qué es\")}»",
@@ -234,27 +201,12 @@
       "ComboResponsable «{responsable}»"
     ],
     "components/recepcion-conteo/EnvioCerrado.tsx": [
-      "Boton «{BOTON_DE_PENDIENTE[p.tipo]}»",
-      "BotonImprimir «{`Imprimir ${imprimirTodo.etiquetas.toLocaleString(\"es-PE\")}»",
-      "Boton «{veredicto.accion}»",
-      "BotonEnlace «{bajar.texto}»"
-    ],
-    "components/recepcion-conteo/FiltrosDelEnvio.tsx": [
-      "BotonFiltros «→() => setAbierto((a) => !a)»",
-      "button «{e.texto}»",
-      "button «{t.texto}»",
-      "DesplegablePildora «Proveedor»",
-      "DesplegablePildora «Marca»",
-      "SegmentoDeslizante «Ordenar por cantidad»",
-      "FiltroPuesto «Quitar el filtro de estado»",
-      "FiltroPuesto «Quitar el filtro de tipo»",
-      "FiltroPuesto «Quitar el filtro de proveedor»",
-      "FiltroPuesto «Quitar el filtro de marca»",
-      "BotonLimpiar «Limpiar filtros»"
-    ],
-    "components/recepcion-conteo/FirmaDelCierre.tsx": [
-      "Boton «Cancelar»",
-      "Boton «Cerrar y firmar»"
+      "BotonImprimir «{`Imprimir ${imprimir.etiquetas.toLocaleString(\"es-PE\")}»",
+      "Boton «Terminar lo que falta»",
+      "BotonEnlace «Bajar al piso»",
+      "Boton «recepcion.para-despues»",
+      "Boton «recepcion.abrir-etiquetas»",
+      "Boton «recepcion.reabrir»"
     ],
     "components/recepcion-conteo/FotoPorQr.tsx": [
       "Boton «Otro código»",
@@ -270,12 +222,7 @@
       "Boton «Cancelar»",
       "Boton «→() => void confirmarQuitar()»"
     ],
-    "components/recepcion-conteo/ListaEnElCelular.tsx": [
-      "button «{listaAbierta ? undefined : \"recepcion.lista-abrir\"}»",
-      "button «{listaAbierta ? undefined : \"recepcion.lista-abrir\"}» #2"
-    ],
     "components/recepcion-conteo/LlevarAlStock.tsx": [
-      "Boton «{`Llevar ${unidades.toLocaleString(\"es-PE\")}»",
       "button «Cambiar»",
       "button «Listo»",
       "ComboResponsable «{responsable}»",
@@ -294,95 +241,28 @@
       "Boton «Cancelar» #2",
       "Boton «{guia.frase ?? undefined}»"
     ],
-    "components/recepcion-conteo/LoQueEntro.tsx": [
-      "Casilla «{`Etiquetas de ${p.nombre}»",
-      "button «{p.nombre}»",
-      "button «{`${f.color}»",
-      "Boton «Listo»",
-      "button «{todasDentro ? \"Desmarcar todas\" : \"Marcar todas\"}»"
-    ],
     "components/recepcion-conteo/MarcaNuevaRecepcion.tsx": [
       "CampoTexto «{guia.etiqueta(\"marca-nombre\", \"Marca\")}»",
       "ComboBuscable «{idCombo}»",
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ],
-    "components/recepcion-conteo/NuevoModelo.tsx": [
-      "CampoSelect «{guia.etiqueta(\"modelo-proveedor\", \"De qué proveedor\")}»",
-      "CampoSelect «{guia.etiqueta(\"modelo-categoria\", \"Qué llegó\")}»",
-      "button «{titulo}»",
-      "CampoSelect «De qué marca»",
-      "CampoTexto «{guia.etiqueta(\"modelo-nombre\", \"El nombre\")}»",
-      "Boton «Sí, es esta»",
-      "Boton «No, es otra»",
-      "ComboBuscable «{idComboMarca}»",
-      "button «Usar esa marca»",
-      "CampoTexto «{guia.etiqueta(\"modelo-nota\", \"La descripción (para no confundirlo con otro)\")}»",
-      "Boton «No, es otra» #2",
-      "Boton «Cancelar»",
-      "Boton «{guia.frase ?? undefined}»"
-    ],
     "components/recepcion-conteo/ObservacionesDeLinea.tsx": [
-      "Boton «recepcion.observaciones»",
-      "button «{t.nombre}»",
-      "textarea «Mensaje de la observación»",
+      "Desplegable «{tipo}»",
+      "textarea «Cuéntalo»",
       "Boton «Cancelar»",
-      "Boton «{problema ?? undefined}»"
+      "Boton «Guardar nota»"
     ],
     "components/recepcion-conteo/PapelesDeLaCompra.tsx": [
       "Boton «Subir o tomar una foto del papel»",
       "input «Ver en grande»",
       "Boton «recepcion.papeles»"
     ],
-    "components/recepcion-conteo/PieDeLaLista.tsx": [
-      "button «Cancelar la recepción»",
-      "ComboResponsable «{responsable}»"
-    ],
-    "components/recepcion-conteo/PlacaDelModelo.tsx": [
-      "Volver «(sin nombre)»",
-      "button «Siguiente»",
-      "button «Dejar para después»",
-      "button «Llegaron las»",
-      "button «+»",
-      "button «+» #2",
-      "button «Poner en cero»",
-      "button «No llegó nada»",
-      "button «Reintentar»",
-      "button «{`Ver lo que anotó Compras de ${nombreDeParada(parada)}»",
-      "button «Ver lo que anotó Compras»",
-      "LapizEditar «{modelo.nombre}»",
-      "LapizEditar «{`la categoría y la marca de ${modelo?.nombre ?? \"este modelo\"}»",
-      "button «recepcion.foto-celular»",
-      "Boton «Decir qué es»",
-      "Boton «Llegó dañada»",
-      "Boton «Es otra prenda»",
-      "button «{`Ir a ${nombreDeParada(pendiente)}»",
-      "button «{`Ir a ${nombreDeParada(sinTallasEn)}»",
-      "button «Ver todos»",
-      "button «Cambiar»"
-    ],
     "components/recepcion-conteo/PrecioDePrenda.tsx": [
       "CampoTexto «{`Costo de ${nombre}»",
       "CampoTexto «{`Precio de venta de ${nombre}»",
       "button «Usar ese costo»",
       "button «{boton.lector}»"
-    ],
-    "components/recepcion-conteo/PrendaConCombinaciones.tsx": [
-      "SegmentoDeslizante «{`Qué cifra editas en ${nombre}»",
-      "Boton «{combinaciones.length === 1 ? `Cambiar el ${palabra}»",
-      "CampoTexto «{`${cifraActiva === \"costo\" ? \"Costo\" : \"Precio de venta\"}»",
-      "BotonDeshacer «→() => onQuitar(cifraActiva, cambiadas)»",
-      "SegmentoDeslizante «Dónde vale este precio: solo en esta tienda o en todas las sedes»",
-      "Boton «Cancelar»",
-      "Boton «Aplicar»",
-      "input «{`Precio de venta de ${nombre}»",
-      "CampoTexto «{`Costo de ${nombre}»",
-      "SegmentoDeslizante «{`Dónde vale el precio de ${nombre}»",
-      "button «Distinto por talla o color»"
-    ],
-    "components/recepcion-conteo/PrendasDeLaPlaca.tsx": [
-      "BotonEditar «Describir»",
-      "button «Quitar»"
     ],
     "components/recepcion-conteo/ProveedorNuevoRecepcion.tsx": [
       "CampoTexto «{guia.etiqueta(\"razon-social\", \"Razón social\")}»",
@@ -395,10 +275,10 @@
       "Boton «Quitar»"
     ],
     "components/recepcion-conteo/ReabrirEnvio.tsx": [
-      "CampoTexto «{guia.etiqueta(\"reabrir-motivo\", \"¿Por qué lo reabres?\")}»",
+      "textarea «Por qué se reabre»",
       "ComboResponsable «{responsable}»",
       "Boton «Cancelar»",
-      "Boton «{guia.frase ?? undefined}»"
+      "Boton «Reabrir»"
     ],
     "components/recepcion-conteo/RecibirContando.tsx": [
       "Volver «/recibir»"
@@ -412,25 +292,6 @@
       "button «{p.nombre}»",
       "button «{textoAnotarNueva(texto, { halladas: prendas.length, fallo}»"
     ],
-    "components/recepcion-conteo/TallasDeLaPlaca.tsx": [
-      "button «Reintentar»",
-      "input «0»",
-      "Boton «Agregar talla o color»",
-      "button «corrige lo contado a»",
-      "button «{`Crear ${c.texto}»",
-      "button «{`Quitar la talla ${t.texto}»",
-      "button «{`Quitar ${c.texto}»",
-      "button «(sin nombre)»"
-    ],
-    "components/recepcion-conteo/TarjetaDeTallas.tsx": [
-      "button «Dejar para después»",
-      "Boton «Crear o asociar»",
-      "Boton «Crearla ahora»",
-      "Boton «recepcion.abrir-tallas»",
-      "Boton «recepcion.abrir-tallas» #2",
-      "button «recepcion.abrir-tallas»",
-      "Boton «recepcion.abrir-tallas» #3"
-    ],
     "components/recepcion-conteo/YaExisteLaPrenda.tsx": [
       "CampoSelect «Categoría»",
       "CampoSelect «Marca»",
@@ -439,6 +300,187 @@
       "Boton «Cancelar»",
       "Boton «Sí, es esta»",
       "Boton «Crear como nueva»"
+    ],
+    "components/recepcion-conteo/mesa/CabeceraDeLaMesa.tsx": [
+      "Volver «/recibir»",
+      "SegmentoDeslizante «Qué ver del envío»",
+      "button «Reintentar»",
+      "button «Ir a la primera por terminar»"
+    ],
+    "components/recepcion-conteo/mesa/CampoDeLista.tsx": [
+      "button «{guia}»",
+      "button «{`Ver todos: ${etiqueta.toLocaleLowerCase(\"es\")}»",
+      "button «Todos»"
+    ],
+    "components/recepcion-conteo/mesa/CartaDeMuestras.tsx": [
+      "button «{o.motivo ?? o.ayuda}»"
+    ],
+    "components/recepcion-conteo/mesa/CualEs.tsx": [
+      "button «{o.texto}»",
+      "Boton «recepcion.observaciones»",
+      "Boton «Quitar estas prendas del envío»",
+      "button «Reintentar»",
+      "Boton «recepcion.leer-etiqueta»",
+      "button «{fila.onCambiarCategoria ? \"Cambiar la categoría\" : undefined}»",
+      "button «Reintentar» #2",
+      "button «Buscar en todas las categorías»",
+      "Boton «recepcion.sin-decir»",
+      "Boton «recepcion.prenda-nueva»",
+      "button «{p.nombre}»"
+    ],
+    "components/recepcion-conteo/mesa/DistintoPor.tsx": [
+      "SegmentoDeslizante «Distinto por»",
+      "button «Costó igual»",
+      "button «Queda igual»",
+      "input «{`${TITULO[que]}»",
+      "SegmentoDeslizante «El precio nuevo vale en»",
+      "button «Volver a un solo costo y precio»",
+      "Boton «Cancelar»",
+      "Boton «{faltan > 0 ? `Falta llenar ${faltan}»"
+    ],
+    "components/recepcion-conteo/mesa/ElegirEtiquetas.tsx": [
+      "Casilla «{`Imprimir ${p.nombre}»",
+      "Casilla «Imprimir todas»",
+      "Casilla «{`Imprimir las de ${p.nombre}»",
+      "button «{`Elegir tallas de ${p.nombre}»",
+      "Boton «Cancelar»",
+      "BotonImprimir «{`Imprimir ${conMiles(n)}»",
+      "Boton «Elige alguna»"
+    ],
+    "components/recepcion-conteo/mesa/EnElStock.tsx": [
+      "Volver «→onVolver»",
+      "Boton «{`Anotar algo de ${y.prenda}»",
+      "BotonImprimir «Imprimir»",
+      "Boton «Etiquetas»",
+      "Boton «recepcion.corregir-lo-que-entro»",
+      "BotonEnlace «Ajustar stock»"
+    ],
+    "components/recepcion-conteo/mesa/Fichas.tsx": [
+      "button «{`Quitar ${i.texto}»",
+      "button «{guia}»",
+      "button «{`Ver todos: ${otro.toLocaleLowerCase(\"es\")}»"
+    ],
+    "components/recepcion-conteo/mesa/ListaDeColores.tsx": [
+      "button «Todos»",
+      "button «{elPunto(c)}»",
+      "button «{c.nombre}»",
+      "Boton «Combinar»",
+      "Boton «{error ? \"Reintentar\" : \"Listo\"}»",
+      "Boton «Volver»",
+      "Boton «Usar»",
+      "Boton «Crear color»",
+      "button «Usar»",
+      "button «{`Tono ${i + 1}»",
+      "button «{modo.paleta ? \"Volver a los tonos\" : \"Otro tono\"}»",
+      "button «Es estampado»"
+    ],
+    "components/recepcion-conteo/mesa/ListaDeInsignias.tsx": [
+      "Boton «Listo»"
+    ],
+    "components/recepcion-conteo/mesa/ListaDeLaMesa.tsx": [
+      "button «recepcion.fila»",
+      "button «recepcion.llegaron»",
+      "button «{f.nombre}»",
+      "Boton «recepcion.agregar»",
+      "DesplegablePildora «Filtrar y ordenar»",
+      "FiltroPuesto «{`Quitar ${texto}»",
+      "BotonLimpiar «Limpiar filtros»",
+      "button «Ver todo»",
+      "button «Otra de»",
+      "Boton «recepcion.agregar» #2"
+    ],
+    "components/recepcion-conteo/mesa/ListaDeTallas.tsx": [
+      "Boton «{error ? \"Reintentar\" : \"Listo\"}»"
+    ],
+    "components/recepcion-conteo/mesa/ListaDelCerrado.tsx": [
+      "button «{dentro}»",
+      "button «Borrar la búsqueda»"
+    ],
+    "components/recepcion-conteo/mesa/MenuPorDecir.tsx": [
+      "input «→alElegir»",
+      "input «→alElegir» #2"
+    ],
+    "components/recepcion-conteo/mesa/OpcionesDeCampo.tsx": [
+      "button «{o.motivo ?? o.ayuda}»",
+      "button «{icono ?? <Plus aria-hidden className=\"h-4 w-4 shrink-0\" />}»"
+    ],
+    "components/recepcion-conteo/mesa/PartesDeLaLista.tsx": [
+      "button «Ver más, quedan»",
+      "button «recepcion.fila-en-stock»",
+      "button «recepcion.categoria-en-stock»"
+    ],
+    "components/recepcion-conteo/mesa/PieDeLlevar.tsx": [
+      "button «{`${que === \"costo\" ? \"Costo\" : \"Precio de venta\"}»",
+      "Boton «{`Usar ${soles(duda.usar)}»",
+      "Boton «{`Sí, pagué ${soles(duda.monto)}»",
+      "ComboResponsable «{responsable}»",
+      "input «{`Costo de ${nombre}»",
+      "button «{`Costó igual, ${soles(montoAntes)}»",
+      "input «{`Precio de venta de ${nombre}»",
+      "button «{`Queda igual, ${fraseHoy?.monto ?? \"\"}»",
+      "Boton «recepcion.distinto»",
+      "Boton «{textoDeLlevar(falta, unidades, danadas)}»"
+    ],
+    "components/recepcion-conteo/mesa/PrendaEnLaMano.tsx": [
+      "button «Es otra prenda»",
+      "button «recepcion.compra»",
+      "Boton «recepcion.observaciones»",
+      "Boton «{`Quitar ${nombre}»",
+      "button «Reintentar»",
+      "button «Reintentar» #2"
+    ],
+    "components/recepcion-conteo/mesa/PrendaNueva.tsx": [
+      "Boton «Copia su categoría, su marca, su tela y sus tallas»",
+      "button «Usar esa prenda»",
+      "button «Es otra: crearla igual»",
+      "input «→alElegirFoto»",
+      "input «→alElegirFoto» #2",
+      "button «{tomada?.sinFondo ? \"Dejar el fondo\" : \"Quitar el fondo\"}»",
+      "button «Quitar»",
+      "button «→porCamara.onSelect»",
+      "button «{deArchivo.etiqueta}»",
+      "button «Sin foto por ahora»",
+      "button «{`Categoría: ${categoria?.nombre ?? \"sin categoría\"}»",
+      "button «{`Marca: ${fija.marca}»",
+      "button «Ya existe»",
+      "CampoMonto «Costo»",
+      "button «Usar»",
+      "CampoMonto «Precio de venta»",
+      "button «Usar» #2",
+      "button «{`Usar el precio sugerido, ${soles(sugerido.precio)}»",
+      "button «Más datos»",
+      "CampoTexto «Detalle»",
+      "Boton «Buscar»",
+      "Boton «{creada ? \"Ponerla en la lista\" : \"Crear y contar\"}»"
+    ],
+    "components/recepcion-conteo/mesa/SinDecirCual.tsx": [
+      "button «Quitar 1»",
+      "input «Cuántas llegaron»",
+      "button «Sumar 1»",
+      "Boton «Cancelar»",
+      "Boton «{categoria ? \"Guardar\" : \"Elige qué son\"}»"
+    ],
+    "components/recepcion-conteo/mesa/TableroDeTallas.tsx": [
+      "SegmentoDeslizante «Cuánto suma cada toque»",
+      "button «→() => onDejarSuma(s.contado)»",
+      "button «{`Quitar la talla ${t.texto}»",
+      "button «{`Quitar ${c.nombre}»",
+      "button «{`${c.nombre}»",
+      "button «{`${nombre}»",
+      "button «{`Quitar 1 de ${nombre}»",
+      "input «{`Cuántas llegaron de ${nombre}»",
+      "button «{`${quita ? \"Quitar 1\" : `Sumar ${paso}»",
+      "SegmentoDeslizante «¿Tiene arreglo?»",
+      "input «0»",
+      "button «{`Llegó en ${c.nombre}»",
+      "Boton «recepcion.colores»",
+      "Boton «Tallas»",
+      "Boton «recepcion.danada»",
+      "button «Deshacer el último toque»"
+    ],
+    "components/recepcion-conteo/mesa/TodoEnElStock.tsx": [
+      "Boton «+ Queda otra prenda»",
+      "Boton «recepcion.caja-vacia»"
     ],
     "components/recepcion-envio/BloquePrenda.tsx": [
       "Boton «+ talla o color»",
@@ -473,9 +515,6 @@
       "Boton «Recargar»",
       "BotonEnlace «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
-    ],
-    "components/recepcion-envio/FotoContada.tsx": [
-      "button «Cambiarla en Fotos y colores»"
     ],
     "components/recepcion-envio/HojaPrenda.tsx": [
       "ComboResponsable «{responsable}»",

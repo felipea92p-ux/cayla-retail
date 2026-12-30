@@ -1,0 +1,169 @@
+/* Recibir ▸ «¿Cuál es?», «Prenda nueva» y «¿Cuántas llegaron?» (ADR-0781). Las medidas son las de la maqueta que Felipe aprobó
+   (`docs/maquetas/recibir-tres-toques-2026-12/`); el material, las recetas del vidrio. Lo que se desplaza no se desenfoca.
+   Los cortes miran el contenedor `rc-conteo`: 938 y 760 px son los 1080 y 760 de la maqueta. */
+
+/* ---------- Un campo que abre su lista ---------- */
+.rq-elige { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 14px; border: 1px solid var(--color-borde-control); border-radius: var(--radius-campo); background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); color: var(--color-tinta); font-size: var(--text-sm); text-align: left; transition: border-color var(--t-resp) var(--ease-cayla); }
+/* Un nombre largo baja a otra línea: ningún texto se corta (Felipe 2026-12-29). */
+.rq-elige > span { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: break-word; }
+.rq-elige > span[data-vacio] { color: var(--color-tenue); }
+.rq-elige > svg:last-child:not(:first-child) { color: var(--color-tenue); }
+.rq-elige:disabled { cursor: default; }
+/* La muestra de un tejido o un patrón: la misma en su campo y en su lista. */
+.rq-muestra { flex: none; width: 40px; height: 28px; border-radius: var(--radius-md); }
+.rq-elige > .rq-muestra { flex: none; }
+.rq-muestra[data-sin] { border: 1px dashed var(--color-borde-control); }
+.rq-elige.rq-pildora { flex: 0 1 auto; width: auto; max-width: 260px; min-height: 44px; border-radius: 999px; font-size: var(--text-detalle); font-weight: 550; }
+@media (hover: hover) {
+  .rq-elige:enabled:hover, .rq-con-todos:has(.rf-todos:enabled):hover { border-color: var(--color-tinta); }
+  .rq-con-todos .rq-elige:enabled:hover { border-color: transparent; }
+}
+
+/* Lo elegido, cada uno con su «×». */
+.rq-fichas:not([data-vacia]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 6px; border: 1px solid var(--color-borde-control); border-radius: var(--radius-campo); background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); }
+.rq-ficha { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 34px; padding: 0 4px 0 11px; border-radius: 999px; background: var(--gota-fondo); box-shadow: var(--gota-luz); font-size: var(--text-detalle); font-weight: 500; }
+.rq-ficha > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rq-ficha > i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 20%, transparent); } /* contraste: no aplica — el filo de una muestra de color, no es texto */
+.rq-ficha > button { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 999px; color: var(--color-tenue); }
+.rq-con-todos { display: flex; align-items: stretch; border: 1px solid var(--color-borde-control); border-radius: var(--radius-campo); background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); }
+.rq-con-todos > :is(.rq-fichas, .rq-elige) { flex: 1; min-width: 0; }
+.rq-con-todos > .rq-fichas, .rq-con-todos .rq-elige { border-color: transparent; background: none; box-shadow: none; }
+.rq-con-todos > .rf-todos { position: relative; min-height: 46px; }
+.rq-con-todos > .rf-todos::before { content: ""; position: absolute; inset-block: 10px; left: 0; width: 1px; background: var(--hilo-fila); }
+.rq-otra { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 999px; color: var(--color-secundario); font-size: var(--text-detalle); font-weight: 550; }
+@media (hover: hover) {
+  .rq-ficha > button:hover, .rq-otra:hover { background: var(--pozo-fondo); color: var(--color-tinta); }
+}
+
+/* ---------- ¿Cuál es? ---------- */
+.rq-tu-foto { flex: none; width: 60px; }
+.rq-tu-foto .rp-tela { border-radius: var(--radius-sm); }
+.rq-busca { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.rq-leer.btn-cayla { flex: none; min-height: 44px; }
+.rq-busca .buscador { flex: 1; min-width: 0; height: 44px; border-radius: 999px; }
+.rq-galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 12px; }
+/* Un botón centra lo suyo cuando la fila lo estira: con una marca o un color de menos, la foto bajaba. */
+.rq-tarjeta { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; min-width: 0; padding: 7px; border: 1px solid color-mix(in srgb, var(--color-vidrio) 60%, transparent); border-radius: var(--radius-campo); background: color-mix(in srgb, var(--color-vidrio) 50%, transparent); text-align: left; transition: translate var(--t-cambio) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla); }
+.rq-tarjeta .rp-tela { width: 100%; margin-bottom: 8px; border-radius: calc(var(--radius-campo) - 7px); }
+.rq-tarjeta b { display: block; font-size: var(--text-detalle); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.rq-tarjeta small { color: var(--color-tenue); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.rq-tarjeta[aria-busy="true"] { opacity: 0.6; }
+.rq-puntos { display: flex; gap: 4px; height: 12px; margin: 6px 0 2px; }
+.rq-puntos > i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tinta) 24%, transparent); } /* contraste: no aplica — el filo de una muestra de color, no es texto */
+/* Sobre la foto, la insignia trae su fondo: el vidrio de `<Chip>` deja pasar la prenda y no se lee. */
+.rq-en-lista { position: absolute; top: 12px; left: 12px; border-radius: 99px; background: var(--color-crema); }
+@media (hover: hover) {
+  .rq-tarjeta:not(.rq-espera):enabled:hover { translate: 0 -2px; box-shadow: var(--gota-luz); }
+}
+/* Mientras llegan: la misma tarjeta, quieta. */
+.rq-espera > b, .rq-espera > small { display: block; width: 78%; height: 11px; margin-top: 3px; border-radius: var(--radius-sm); background: var(--rp-tela); }
+.rq-espera > small { width: 46%; margin-top: 6px; }
+.rq-nada { grid-column: 1 / -1; padding: 22px 4px; color: var(--color-secundario); font-size: var(--text-sm); }
+.rm-pie.rq-pie { flex-wrap: nowrap; gap: 12px 22px; }
+.rq-pie > .rq-nueva, .rq-pie > .rq-crear { margin-inline-start: auto; }
+.rq-pie > .btn-sutil { color: var(--color-secundario); font-weight: 550; }
+.rq-pie > .rq-nueva { min-height: 44px; padding-inline: 20px; }
+
+/* ---------- Prenda nueva ---------- */
+.rq-nueva-cuerpo { display: grid; grid-template-columns: 214px minmax(0, 1fr); align-items: start; gap: 26px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rq-nueva-cuerpo[data-sin-foto] { grid-template-columns: minmax(0, 1fr); }
+.rq-camara { display: grid; place-content: center; justify-items: center; gap: 10px; width: 100%; aspect-ratio: 4 / 5; border: 1.5px dashed var(--color-borde-control); border-radius: var(--radius-campo); background: var(--pozo-fondo); color: var(--color-tinta); font-size: var(--text-sm); font-weight: 550; text-align: center; transition: border-color var(--t-resp) var(--ease-cayla); }
+.rq-camara > svg { width: 34px; height: 34px; }
+.rq-foto-tomada { width: 100%; }
+.rq-foto-tomada .rp-tela { width: 100%; border-radius: var(--radius-campo); }
+.rq-foto-acc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; }
+.rq-foto-acc .btn-enlace { min-height: 32px; font-size: var(--text-detalle); }
+.rq-foto-acc [aria-pressed="true"] { color: var(--color-secundario); }
+.rq-campos { display: grid; gap: 20px; min-width: 0; max-width: 720px; }
+.rq-par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+/* El tejido y el patrón llevan su muestra, su nombre y «Todos»: van lado a lado solo si a cada uno le tocan 280 px. */
+.rq-par.rq-telas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px 16px; }
+.rq-prenda-nueva .hilo-luz { min-width: 0; }
+/* El título de un campo, como en la maqueta: su nombre y, al lado, «Sigue». Lo dicen el hilo y la palabra; el lector oye también «Listo» y «Falta». */
+:is(.rq-prenda-nueva, .rq-hoja) .hilo-luz > p:first-of-type:not(.hilo-error) { font-size: var(--text-detalle); }
+:is(.rq-prenda-nueva, .rq-hoja) .hilo-luz > p:first-of-type:not(.hilo-error) > span { gap: 0; }
+:is(.rq-prenda-nueva, .rq-hoja) .hilo-marca { display: none; }
+:is(.rq-prenda-nueva, .rq-hoja) .hilo-etiqueta-flota { position: static; margin-inline-start: 8px; }
+.rq-prenda-nueva .caja-campo-alta :is(span, input) { font-family: var(--font-sans); font-size: var(--text-sm); }
+.rq-prenda-nueva .caja-campo-alta > span { color: var(--color-tenue); font-size: var(--text-detalle); }
+.rq-prenda-nueva .hilo-luz::before { left: -14px; width: 3px; }
+.rq-prenda-nueva .rq-par > .hilo-luz + .hilo-luz::before { left: -9px; }
+.rq-ult, .rq-precio { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px; color: var(--color-secundario); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+/* Un enlace que no cabe baja a otra línea y se subraya entero (el subrayado de siempre es de una sola línea). */
+.rq-prenda-nueva .btn-enlace { height: auto; background-image: none; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-tinta) 40%, transparent); text-underline-offset: 4px; white-space: normal; } /* contraste: no aplica — es la raya del enlace, no es texto */
+.rq-prenda-nueva .rm-avisos, .rq-cual .rm-avisos { scroll-margin-block: 96px 24px; }
+.rq-precio:empty { display: none; }
+/* La otra opinión de la IA: a lo ancho del costo y el precio, para que su respuesta no parta palabras. */
+.rq-ia { display: flex; flex-wrap: wrap; grid-column: 1 / -1; justify-content: flex-end; margin-top: -10px; }
+.rq-precio > * { min-width: 0; max-width: 100%; }
+.rq-precio .btn-cayla, .rq-ia > .btn-cayla { max-width: 100%; height: auto; min-height: 32px; padding-inline: 0; color: var(--color-secundario); text-align: left; white-space: normal; }
+.rq-ult .btn-enlace { min-height: 24px; font-size: var(--text-xs); }
+.rq-precio .btn-enlace { min-height: 32px; font-size: var(--text-detalle); }
+.rq-existe { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 8px 12px 8px 8px; border-radius: var(--radius-campo); background: color-mix(in srgb, var(--color-avance-medio) 14%, transparent); font-size: var(--text-detalle); text-align: left; }
+.rq-existe .rp-tela { flex: none; width: 38px; border-radius: var(--radius-sm); }
+.rq-existe > span:not(.rp-tela) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rq-existe b { font-weight: 600; }
+.rq-plegar { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-top: 6px; border-top: 1px solid var(--hilo-fila); font-size: var(--text-detalle); font-weight: 600; text-align: left; }
+.rq-plegar > small { flex: 1; min-width: 0; color: var(--color-tenue); font-size: var(--text-detalle); font-weight: 400; overflow-wrap: anywhere; }
+.rq-plegar > svg { transition: rotate var(--t-cambio) var(--ease-cayla); }
+.rq-plegar[aria-expanded="true"] > svg { rotate: 180deg; }
+.rq-falta { flex: 1; min-width: 0; }
+.rq-falta > div { display: flex; justify-content: flex-end; }
+.rq-pie > .rq-crear { flex: none; min-height: 52px; padding-inline: 26px; font-size: var(--text-sm); }
+@media (hover: hover) {
+  .rq-camara:enabled:hover { border-color: var(--color-tinta); }
+}
+
+/* ---------- ¿Cuántas llegaron? ---------- */
+.rq-hoja { display: grid; gap: 20px; }
+.rq-cuantos { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 6px 0; }
+.rq-cuantos > button { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: 999px; border: 1px solid var(--color-borde-control); background: var(--gota-fondo); box-shadow: var(--gota-luz); }
+.rq-cuantos input { width: 3.2ch; border: 0; background: none; font-family: var(--font-serif); font-size: 56px; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; line-height: 1; text-align: center; }
+
+/* ---------- La mesa angosta ---------- */
+/* Los tres en una fila dejaban el buscador en 40 px: baja a su propia línea, como en el celular. */
+@container rc-conteo (min-width: 760px) and (max-width: 1020px) {
+  .rq-busca { flex-wrap: wrap; }
+  .rq-busca .buscador { flex: 1 0 100%; }
+  .rq-busca .rq-leer { order: 1; }
+  .rq-busca .rq-pildora { order: 1; margin-left: auto; }
+}
+@container rc-conteo (max-width: 938px) {
+  .rq-nueva-cuerpo { grid-template-columns: 150px minmax(0, 1fr); gap: 18px; }
+  .rm-pie.rq-pie { gap: 12px 14px; }
+}
+@container rc-conteo (max-width: 759px) {
+  .rq-cual .rm-tit:not(:has(.rq-tu-foto)), .rq-prenda-nueva .rm-tit { grid-template-columns: minmax(0, 1fr) auto; }
+  .rq-cual .rm-tit:not(:has(.rq-tu-foto)) .rm-ligas { grid-column: 1 / -1; }
+  .rq-cual .rm-tit:not(:has(.rq-tu-foto)) .rm-acc, .rq-prenda-nueva .rm-acc { grid-column: 2; }
+  .rq-cual .rm-quees h2, .rq-prenda-nueva .rm-quees h2 { font-size: 26px; }
+  .rq-prenda-nueva :is(input, button) { scroll-margin-block: 140px 170px; } /* al pasar de campo, sobre el pie y no detrás */
+  .rq-prenda-nueva .rm-tit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+  .rq-prenda-nueva .rm-quees h2 { white-space: nowrap; }
+  .rq-busca { flex-wrap: wrap; gap: 8px; }
+  .rq-leer.btn-cayla { flex: none; min-height: 52px; padding-inline: 16px; }
+  .rq-elige.rq-pildora { flex: 1 1 172px; gap: 4px; max-width: none; min-height: 52px; padding-inline: 14px 10px; }
+  .rq-par .rq-elige { gap: 4px; padding-inline: 10px; font-size: var(--text-detalle); }
+  .rq-busca .buscador { flex: 1 0 100%; order: 1; }
+  .rq-galeria { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .rq-tarjeta { padding: 5px; }
+  .rq-puntos { display: none; }
+  .rq-nueva-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .rq-foto, .rq-campos { margin: 0; padding-inline-start: 12px; }
+  .rq-camara { height: 148px; aspect-ratio: auto; }
+  .rq-foto-tomada { width: 120px; }
+  .rq-prenda-nueva .hilo-luz::before { left: -12px; }
+  .rq-foto.hilo-luz::before { left: 0; }
+  .rq-par { gap: 10px; }
+  .rq-prenda-nueva .rq-par > .hilo-luz + .hilo-luz::before { left: -7px; }
+  .rq-con-todos:not([data-vacia]) { flex-direction: column; }
+  .rq-con-todos:not([data-vacia]) > .rf-todos { align-self: flex-end; min-height: 44px; }
+  .rq-con-todos:not([data-vacia]) > .rf-todos::before { content: none; }
+  .rq-ficha { height: 44px; }
+  .rq-ficha > button { width: 40px; height: 44px; }
+  .rq-otra { height: 44px; }
+  .rq-foto-acc .btn-enlace, .rq-precio .btn-enlace, .rq-ult .btn-enlace { min-height: 44px; }
+  .rm-pie.rq-pie { flex-wrap: wrap; gap: 10px 18px; padding: 12px 14px; }
+  .rq-falta > div { justify-content: flex-start; }
+  .rq-pie > .rq-crear { flex: 1 0 100%; margin: 0; }
+}

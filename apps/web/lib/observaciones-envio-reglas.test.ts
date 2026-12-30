@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { deLasLineas, ejemploDeTipo, leerObservacion, leerObservaciones, MAX_MENSAJE_OBSERVACION, nombreDeTipo, problemaDeObservacion, TIPOS_OBSERVACION } from "./observaciones-envio-reglas";
+import { deLasLineas, ejemploDeTipo, leerObservacion, leerObservaciones, nombreDeTipo, TIPOS_OBSERVACION } from "./observaciones-envio-reglas";
 
 const MIGRACION = readFileSync(join(__dirname, "..", "..", "..", "supabase", "migrations", "20261024235000_observaciones_de_envio.sql"), "utf8");
 
@@ -15,22 +15,14 @@ describe("observaciones de un envío (ADR-0507)", () => {
     expect(delasFuncion).toEqual(web);
   });
 
-  it("cada tipo tiene nombre, ayuda y ejemplo propios", () => {
+  it("cada tipo tiene nombre y ejemplo propios", () => {
     const nombres = new Set(TIPOS_OBSERVACION.map((t) => t.nombre));
     expect(nombres.size).toBe(TIPOS_OBSERVACION.length);
     for (const t of TIPOS_OBSERVACION) {
       expect(nombreDeTipo(t.valor)).toBe(t.nombre);
       expect(ejemploDeTipo(t.valor)).toBe(t.ejemplo);
-      expect(t.ayuda.length).toBeGreaterThan(5);
     }
-    expect(ejemploDeTipo(null)).toMatch(/Elige/);
-  });
-
-  it("dice qué falta para guardar", () => {
-    expect(problemaDeObservacion(null, "algo")).toBe("Elige qué pasó.");
-    expect(problemaDeObservacion("prenda_rota", "   ")).toBe("Escribe qué viste.");
-    expect(problemaDeObservacion("prenda_rota", "x".repeat(MAX_MENSAJE_OBSERVACION + 1))).toMatch(/muy largo/);
-    expect(problemaDeObservacion("prenda_rota", "x".repeat(MAX_MENSAJE_OBSERVACION))).toBeNull();
+    expect(ejemploDeTipo(null)).toBe("Primero elige qué pasó");
   });
 
   it("lee lo que manda la base y descarta lo que no entiende", () => {

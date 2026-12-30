@@ -22,7 +22,7 @@ import type { ProveedorDeLaLista } from "./ProveedorNuevoRecepcion";
 // categoría y su marca: es lo que se eligió al agregarlo y se equivoca igual que el nombre. Cambiarlas pasa el modelo, con lo contado, a la línea de esa
 // categoría y esa marca, en una transacción (`mover_modelo_al_contar`). Solo para lo agregado al contar y sin prenda: lo que anotó Compras se corrige en «Corregir categoría y marca».
 
-/** «Sin marca» en el combo: vacío es «sin elegir», así que deshacer una marca elegida necesita su propio valor (como en `NuevoModelo`). */
+/** «Sin marca» en el combo: vacío es «sin elegir», así que deshacer una marca elegida necesita su propio valor. */
 const SIN_MARCA = "sin-marca";
 
 export type CambioDelModelo = { nombre: string; nota: string | null; categoriaId: string; marcaId: string | null };

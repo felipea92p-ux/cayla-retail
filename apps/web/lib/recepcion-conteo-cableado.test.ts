@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// El cableado de dos reglas de Recibir ▸ Contar (Felipe 2026-11-14), leído del código fuente. Las reglas puras tienen su prueba (`destinoDelEnter`,
-// `contadorDeParada`, `conservaLaCifra`), pero si alguien reescribe a mano las líneas que las llaman, esas pruebas siguen en verde y la pantalla vuelve a pisar un
-// conteo con Enter o a cortar la cifra al tocar la fila. Estas pruebas fallan si eso pasa.
+// El cableado de las reglas de Recibir ▸ Contar, leído del código fuente. Las reglas puras tienen su prueba (`contadorDeParada`, `conservaLaCifra`,
+// `celdaVecina`), pero si alguien reescribe a mano las líneas que las llaman, esas pruebas siguen en verde y la pantalla vuelve a cortar una cifra a medio
+// escribir o a pisar el conteo de otra prenda. Estas pruebas fallan si eso pasa.
 //
-// Contrato. PROMETE: (a) el Enter del contador pide el destino a `destinoDelEnter(paradas, …)` y no lo calcula con el siguiente de la lista; (b) sin destino, el cursor
-// busca primero el enlace del pie (`.rc-pie-sigue`) y después «Revisar y cerrar», nunca el botón del número; (c) la fila del modelo pregunta `conservaLaCifra` con la
-// fila activa, la caja del número y el botón principal, y entonces hace `preventDefault`; (d) el Dial no vuelve a seleccionar la cifra si la caja ya tiene el cursor;
-// (e) la placa y la fila dibujan el número con `contadorDeParada`. NO PROMETE: que la pantalla se comporte así (eso se vio en el navegador); solo que las líneas siguen ahí.
+// Contrato. PROMETE: (a) Enter en una talla va a la casilla vecina de la MISMA prenda y nunca abre otra; (b) al pasar la última, el cursor sale de las tallas
+// por `alTerminar`; (c) la fila de la lista pregunta `conservaLaCifra` con la fila activa, la casilla de una talla y el botón principal, y entonces hace
+// `preventDefault`; (d) la fila dibuja el número con `contadorDeParada`. NO PROMETE: que la pantalla se comporte así (eso se ve en el navegador); solo que las
+// líneas siguen ahí.
 
 const raiz = join(__dirname, "..", "components", "recepcion-conteo");
 
@@ -48,71 +48,56 @@ describe("cómo se leen las líneas vigiladas", () => {
     expect(bloqueDesde("nada", "a={")).toBeNull();
   });
   it("no toma por código lo que solo se menciona en un comentario", () => {
-    expect(sinComentarios("// destinoDelEnter(paradas)\n  x();\n/* select() */ y(); {/* .rc-pie-sigue */}")).not.toMatch(/destinoDelEnter|select|rc-pie-sigue/);
+    expect(sinComentarios("// celdaVecina(columnas)\n  x();\n/* select() */ y(); {/* .rl-mod */}")).not.toMatch(/celdaVecina|select|rl-mod/);
   });
 });
 
-describe("Enter del contador: nunca abre un modelo que ya tiene cantidad", () => {
-  const onEnter = bloqueDesde(fuente("ContarEnvio.tsx"), "onEnter={() =>") ?? "";
+describe("Enter en una talla: se queda en la prenda que se cuenta", () => {
+  const alTeclear = bloqueDesde(fuente("mesa/TableroDeTallas.tsx"), "function alTeclear(e: KeyboardEvent<HTMLInputElement>, id: string)") ?? "";
 
-  it("(a) pide el destino a destinoDelEnter con lo que la lista muestra, sin calcular el siguiente a mano", () => {
-    expect(onEnter, "no se encontró el onEnter del contador en ContarEnvio.tsx").not.toBe("");
-    expect(onEnter).toMatch(/destinoDelEnter\(\s*paradas\s*,/);
-    expect(onEnter).not.toMatch(/siguientePendiente|primeroPorContar|findIndex|indexOf|\+\s*1\s*\]/);
+  it("(a) pide la casilla vecina a celdaVecina y no elige otra prenda", () => {
+    expect(alTeclear, "no se encontró alTeclear en TableroDeTallas.tsx").not.toBe("");
+    expect(alTeclear).toMatch(/celdaVecina\(columnas, id, mov\)/);
+    expect(alTeclear).not.toMatch(/onElegir|siguientePendiente|primeroPorContar/);
   });
 
-  it("(b) sin destino, el cursor va al enlace del pie y, si no hay, a «Revisar y cerrar»; nunca al número", () => {
-    const pie = onEnter.indexOf(".rc-pie-sigue");
-    const cerrar = onEnter.indexOf('[data-guia="recepcion.pasar-a-cerrar"]');
-    expect(pie, "el foco ya no busca .rc-pie-sigue").toBeGreaterThanOrEqual(0);
-    expect(cerrar, "el foco ya no busca «Revisar y cerrar»").toBeGreaterThan(pie);
-    expect(onEnter.slice(pie, cerrar)).toContain("??");
-    expect(onEnter).not.toContain("rc-dial-numero");
+  it("(b) pasada la última talla, sale por alTerminar solo con Enter hacia adelante", () => {
+    expect(alTeclear).toMatch(/if \(e\.key === "Enter" && mov\.sentido === 1\) alTerminar\(\);/);
   });
 });
 
 describe("tocar la fila del modelo que se cuenta no corta la cifra", () => {
-  const fila = funcion(fuente("CategoriasAcordeon.tsx"), "FilaDeParada");
+  const fila = funcion(fuente("mesa/ListaDeLaMesa.tsx"), "FilaDeParada");
 
-  it("(c) la fila pregunta conservaLaCifra con la fila activa, la caja del número y el botón principal, y hace preventDefault", () => {
+  it("(c) la fila pregunta conservaLaCifra con la fila activa, la casilla de una talla y el botón principal, y hace preventDefault", () => {
     const alPresionar = bloqueDesde(fila, "onMouseDown={(e) =>") ?? "";
     expect(alPresionar, "la fila ya no tiene su onMouseDown").not.toBe("");
     const pregunta = bloqueDesde(alPresionar, "conservaLaCifra(") ?? "";
     expect(pregunta).toMatch(/filaActiva:\s*activa\b/);
-    expect(pregunta).toMatch(/classList\.contains\(\s*"rc-dial-caja"\s*\)/);
+    expect(pregunta).toMatch(/matches\("input\[data-variante\]"\)/);
+    expect(fuente("mesa/TableroDeTallas.tsx"), "la casilla de una talla ya no lleva data-variante").toMatch(/<input[\s\S]{0,240}?data-variante=\{v\.id\}/);
     expect(pregunta).toMatch(/botonPrincipal:\s*e\.button\s*===\s*0/);
     expect(alPresionar.slice(alPresionar.indexOf("conservaLaCifra("))).toMatch(/\)\s*\)\s*e\.preventDefault\(\)/);
-  });
-
-  it("(d) el Dial no vuelve a seleccionar la cifra si la caja ya tiene el cursor", () => {
-    const dial = fuente("Dial.tsx");
-    const efecto = bloqueDesde(dial, /useEffect\(\(\)\s*=>\s*(?=\{[^}]*caja\.current\.select\(\))/) ?? "";
-    expect(efecto, "no se encontró el efecto que selecciona la cifra en Dial.tsx").toContain("caja.current.select()");
-    const corte = efecto.search(/document\.activeElement\s*===\s*caja\.current\)\s*return/);
-    expect(corte, "falta el corte `document.activeElement === caja.current` antes de select()").toBeGreaterThanOrEqual(0);
-    expect(corte).toBeLessThan(efecto.indexOf("caja.current.select()"));
   });
 });
 
 describe("una sola regla para el número del contador", () => {
-  it("(e) la placa y la fila lo dibujan con contadorDeParada, sin calcularlo a mano", () => {
-    const placa = fuente("PlacaDelModelo.tsx");
-    expect(placa).toMatch(/const contadas = contadorDeParada\(parada\);/);
-    const fila = funcion(fuente("CategoriasAcordeon.tsx"), "FilaDeParada");
+  it("(d) la fila lo dibuja con contadorDeParada, sin calcularlo a mano", () => {
+    const fila = funcion(fuente("mesa/ListaDeLaMesa.tsx"), "FilaDeParada");
     expect(fila).toMatch(/const contadas = contadorDeParada\(p\);/);
-    for (const ts of [placa, fila]) expect(ts).not.toMatch(/\.contadas\s*:\s*sinIdentificarDelGrupo/);
+    expect(fila).not.toMatch(/\.contadas\s*:\s*sinIdentificarDelGrupo/);
   });
 });
 
 // Auditoría 2026-11-15: tres cableados que dejaban cerrar o contar lo que la base no tenía.
 describe("lo que la base no tiene guardado no se cierra ni se cuenta de un toque", () => {
   it("(f) el cierre se frena con una línea cuyo guardado falló, no solo con una que está viajando", () => {
-    const cerrar = fuente("CerrarEnvio.tsx");
-    expect(cerrar).toMatch(/const noSePuedeCerrarTodavia = esperandoGuardar \|\| sinGuardar > 0;/);
-    // Los dos caminos que cierran (pedir el cierre y cerrar) y el botón preguntan lo mismo.
-    expect(cerrar.match(/if \(!guia\.puedeConfirmar \|\| noSePuedeCerrarTodavia\) return;/g) ?? []).toHaveLength(2);
-    expect(cerrar).toMatch(/disabled=\{noSePuedeCerrarTodavia\}/);
-    expect(cerrar).not.toMatch(/\|\| esperandoGuardar\) return;|disabled=\{esperandoGuardar\}/);
+    const cerrar = fuente("CerrarElEnvio.tsx");
+    expect(cerrar).toMatch(/const espera = esperandoGuardar \|\| sinGuardar > 0 \|\| /);
+    // El camino que cierra y el botón preguntan lo mismo.
+    expect(cerrar).toMatch(/if \(espera\) return;\s*setGuardando\(true\);/);
+    expect(cerrar).toMatch(/disabled=\{espera\}/);
+    expect(cerrar).not.toMatch(/disabled=\{esperandoGuardar\}/);
   });
 
   it("(g) la versión del envío es la más alta que se conoce: reabrir y volver a cerrar en la misma visita no manda la vieja", () => {
@@ -122,7 +107,7 @@ describe("lo que la base no tiene guardado no se cierra ni se cuenta de un toque
   });
 
   it("(h) la fila no ofrece «Llegaron las N» en una prenda por definir: la base rechaza ese conteo", () => {
-    const fila = funcion(fuente("CategoriasAcordeon.tsx"), "FilaDeParada");
+    const fila = funcion(fuente("mesa/ListaDeLaMesa.tsx"), "FilaDeParada");
     expect(fila).toMatch(/const porDefinir = !!cat && esCategoriaPorDefinir\(cat\);/);
     expect(fila).toMatch(/const llegaron = !porDefinir && /);
   });

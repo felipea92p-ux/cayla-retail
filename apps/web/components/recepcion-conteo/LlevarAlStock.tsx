@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Maximize2, PackageCheck, Shirt, Tag } from "lucide-react";
+import { Maximize2, Shirt, Tag } from "lucide-react";
 import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
@@ -26,41 +26,24 @@ import { SinFoto } from "@/components/ui/PrendaCelda";
 import { TituloGrupo } from "@/components/ui/TituloSeccion";
 import type { ColorAlta } from "@/lib/alta-producto";
 import { compararTallas } from "@/lib/tallas";
-import { hayQueElegirDueno } from "@/lib/dueno-reglas";
-import { useEmpresasDeSede } from "@/lib/useEmpresasDeSede";
 import { DuenoDeLoQueEntra } from "./DuenoDeLoQueEntra";
 import { PrecioDePrenda } from "./PrecioDePrenda";
-import { useReferenciasDeCosto } from "./useReferenciasDeCosto";
-import { useUltimaCompra } from "./useUltimaCompra";
-import { costoDeAntes } from "@/lib/costo-de-antes-reglas";
-import { dudaDeCosto } from "@/lib/referencia-de-costo";
+import { useLlevarAlStock } from "./useLlevarAlStock";
 import { usePreciosDeVenta } from "./usePreciosDeVenta";
-import { esFalloDeRed } from "@/lib/error-escritura";
-import { cambiarPreciosEnRecepcion, corregirSalida, llevarAlStock } from "@/lib/recepcion-conteo-acciones";
-import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, hoyDelPrecio, leerPrecioNuevo, mensajeAlGuardar, costoComoTexto, costoDePrendaEnLinea, leerCostoCierre, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
-import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, idCampoCosto, precioYaEscritoAqui } from "@/lib/costo-y-precio-al-recibir";
-import { atipicosPorLinea, leerCostoAtipicoRecepcion, type CostoAtipicoRecepcion } from "@/lib/recepcion-envio-reglas";
-import { argsLlevarAlStock, textoDeImprimirTanda, urlBajarDeLaTanda, urlEtiquetasDeLaTanda, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
+import { corregirSalida } from "@/lib/recepcion-conteo-acciones";
+import { hoyDelPrecio, leerPrecioNuevo, mensajeAlGuardar, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
+import { idCampoCosto } from "@/lib/costo-y-precio-al-recibir";
+import { atipicosPorLinea } from "@/lib/recepcion-envio-reglas";
+import { textoDeImprimirTanda, urlBajarDeLaTanda, urlEtiquetasDeLaTanda, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import { AVISO_ETIQUETAS, MAXIMO_DETALLE, costoQueSeSolto, motivoParaLaBase, OPCIONES_DE_CORRECCION, subtituloDeCorregir, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
 import { expandir } from "@/lib/etiqueta-precio-reglas";
 import { useEtiquetasDeLaTanda } from "@/lib/useEtiquetasDeLaTanda";
 import { caraDelPedido, imprimirEnElAlmacen, unidadesDeLaHoja } from "@/lib/etiquetas-en-el-almacen";
 import type { ControlResponsable } from "@/lib/useResponsable";
 
-// «Llevar al stock ahora» (ADR-0393, act. 2026-11-03; Felipe: «debe quedar absolutamente perfecto»): un modelo sale a la venta sin cerrar el envío. Sale lo repartido;
-// lo demás se sigue contando. Es dinero y stock: una hoja pregunta lo justo (costo, quién) antes de escribir. El token nace con la hoja: un doble clic o un reintento
-// no meten dos veces. La base manda (`llevar_al_stock_ahora`), y un costo fuera de lo normal pide confirmar.
-//
-// Desde el 2026-11-11 (ADR-0645) es el botón principal al terminar de repartir, en la tarjeta de tallas y en su hoja: casi siempre llevan la prenda al stock desde el conteo, para
-// venderla ya. El peso lo pone el lugar: oscuro con todo repartido, claro si va una parte (`parcial`). La hoja que confirma no cambió.
-//
-// El precio de venta (Felipe 2026-11-11: «que se pueda modificar el precio de venta al llevar al stock»): después de que la prenda entra, ni el cierre ni la base
-// dejan cambiarlo desde Recibir (`cambiar_precios_en_recepcion` solo acepta lo que sigue separado). Por eso se pone aquí, con la misma pieza y la misma regla del
-// cierre, y se guarda JUSTO ANTES de llevar: si la base lo rechaza (bajo el costo, por ejemplo), no entra nada y el motivo sale junto al campo. Si el precio se
-// guardó y lo que falla es llevar, el precio queda (rige hacia adelante) y deja de contarse como cambio: el reintento no lo manda de nuevo.
-//
-// «Llevar e imprimir» (tanda#1 de /innovar, Felipe 2026-11-14): el botón principal lleva la prenda y manda sus etiquetas de un solo toque; «Solo llevar»
-// queda al lado para quien las imprime después. La intención viaja con `onHecho`: la hoja «ya están en el stock» se abre imprimiendo y se cierra sola.
+// La hoja que confirma otra vez una prenda que ya había entrado al stock: la abre «Corregir» cuando lo que quedó mal es el precio o el costo. Desde el ADR-0781 llevar
+// una prenda por primera vez no pasa por aquí: su costo, su precio y el botón están al pie de la prenda (`mesa/PieDeLlevar`). Las dos usan la misma regla,
+// `useLlevarAlStock`: el token nace con la hoja (un doble clic no mete dos veces), el precio se guarda justo antes de llevar y, si la base lo rechaza, no entra nada.
 //
 // La ficha (Felipe 2026-12-07, cara A de «Llevar al stock» en `docs/maquetas/recibir-sin-aviso-2026-12/`): la foto a la izquierda y, a la derecha, el costo
 // y el precio que ya se escribieron al crearla, a la vista y sin cajas. «Cambiar» abre las cajas y recién ahí «¿Dónde vale?». Lo que pide atención
@@ -90,14 +73,7 @@ export function LlevarAlStock({
   noSeGuardo = false,
   onHecho,
   onConteoCambiado,
-  peso = "fantasma",
-  parcial = false,
-  conFrase = true,
-  costoAnotado,
   foto = null,
-  sinBoton = false,
-  abrirAlMontar = false,
-  vienDeCorregir = false,
   costoAntes,
   onCerrar,
 }: {
@@ -124,89 +100,53 @@ export function LlevarAlStock({
   /** `imprimir`: la persona tocó «Llevar e imprimir»: la hoja que sigue manda las etiquetas apenas estén listas. */
   onHecho: (r: ResultadoDeSalida, imprimir: boolean) => void;
   onConteoCambiado: () => void;
-  /** Oscuro donde es lo que toca hacer (todo repartido); claro donde acompaña a otro botón. */
-  peso?: "primario" | "fantasma";
-  /** Va solo una parte de lo contado: lo dice el botón («Llevar 7 al stock ya»). */
-  parcial?: boolean;
-  /** La frase de al lado («Sale ya; lo demás se sigue contando»). La tarjeta ya lo dice con sus palabras. */
-  conFrase?: boolean;
-  /** El costo que se escribió al crear esta prenda (`costoAnotadoDePrenda`), o `null`. Se pregunta al abrir la hoja. */
-  costoAnotado?: () => string | null;
   /** La foto del modelo (la del catálogo o la que se tomó al contar): a la izquierda de la ficha. Sin ella, su categoría sobre su color. */
   foto?: string | null;
-  /** Solo la hoja, sin su botón: la abre «Corregir» cuando lo que quedó mal es el precio o el costo. */
-  sinBoton?: boolean;
-  /** La hoja llega abierta. */
-  abrirAlMontar?: boolean;
-  /** Vuelve de corregir: recuerda botar las etiquetas y, con mouse, deja el cursor en el costo. */
-  vienDeCorregir?: boolean;
   /** Al volver de corregir: lo que esta confirmación proponía de costo antes de deshacer (si la base lo soltó, se dice y se ofrece). */
   costoAntes?: number | null;
   /** Se cerró sin llevar. */
   onCerrar?: () => void;
 }) {
-  const [abierta, setAbierta] = useState(abrirAlMontar);
-  const [token, setToken] = useState(() => crypto.randomUUID());
-  // El costo que la BASE ya conoce: lo que entra con `costo: null`. Contra él se mide si se cambió. El que se escribió al crear la prenda ya está en
-  // el envío (ADR-0737) y llega aquí en `costosPrendas`; si la base no respondió al anotarlo, quedó en el aparato (`costoAnotado`): llega puesto en
-  // la caja y, como difiere de este, viaja (sin aviso, la base no conoce ninguno: entraba en 0).
-  const costoInicial = costoDePrendaEnLinea(linea, productoId);
-  // Un 0 es «no se sabe», no un costo: la caja sale vacía.
-  const textoInicial = costoInicial ? costoComoTexto(costoInicial) : "";
-  const [costo, setCosto] = useState(textoInicial);
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [atipicos, setAtipicos] = useState<CostoAtipicoRecepcion[] | null>(null);
-  const enVuelo = useRef(false);
+  const [abierta, setAbierta] = useState(true);
+  // `undefined`: nadie tocó la caja y vale lo que ya sabe el envío (`useLlevarAlStock`).
+  const [costoEscrito, setCosto] = useState<string | undefined>(undefined);
   // Con qué botón se confirmó. Va en una ref porque el costo fuera de lo normal pide confirmar en otra hoja, y ese segundo «sí» lleva la misma intención.
   const quiereImprimir = useRef(true);
   const precios = usePreciosDeVenta();
-  const venta = precios.ventas[productoId];
-  const alcance = soloSede ? "sede" : (venta?.alcance ?? ALCANCE_DE_FABRICA);
-  const precioYaEscrito = precioYaEscritoAqui({ creadaAqui, vieneDeCorregir: vienDeCorregir, costoDeEsteEnvio: linea.conteo?.costosPrendas[productoId] != null });
-  const faltaPrecio = faltaDelPrecio(venta, precioYaEscrito);
-  const cambioVenta = cambioDePrecioDeVenta(nombre, hoyDelPrecio({ actual: venta?.actual, actualSede: venta?.actualSede, alcance }), venta?.valor ?? "", alcance);
-
-  const lectura = leerCostoCierre(costo);
-  // ADR-0668 (A4): un costo dudoso (440 por 44, lo de la orden sin IGV, fuera de lo que suele costar) se confirma por su monto antes de llevar.
-  const { refs, falla: sinReferencia } = useReferenciasDeCosto(
-    { variantes: variantes.map((v) => v.varianteId), categorias: linea.categoria?.id ? [linea.categoria.id] : [], lineasDelEnvio: linea.linea ? [linea.linea.id] : [] },
-    abierta,
-  );
-  // Lo que costó antes, al lado de la caja (Felipe 2026-12-29). Solo si nadie trae ya un costo: una línea de orden o lo escrito al crear mandan.
-  const sinCostoPropuesto = textoInicial === "";
-  const ultima = useUltimaCompra(productoId, abierta && sinCostoPropuesto);
-  // Hacen falta las dos lecturas (la referencia dice si fue con factura): mientras viajan se guarda el lugar; sin referencia, no se afirma nada.
-  const deAntes =
-    !sinCostoPropuesto || sinReferencia
-      ? null
-      : ultima.leida && refs
-        ? costoDeAntes(ultima.compra, variantes.map((v) => v.varianteId), refs)
-        : undefined;
-  const [costoConfirmado, setCostoConfirmado] = useState<number | null>(null);
-  const valorQueQueda = lectura.problema === null ? lectura.valor : null;
-  const duda = dudaDeCosto(valorQueQueda, refs, { varianteIds: variantes.map((v) => v.varianteId), categoriaId: linea.categoria?.id ?? null, lineaId: linea.linea?.id ?? null });
-  const dudaSinConfirmar = duda && costoConfirmado !== valorQueQueda ? duda : null;
-  const faltaCosto = faltaDelCosto(costo, dudaSinConfirmar !== null);
+  const salida = useLlevarAlStock({
+    activo: abierta,
+    despachoId,
+    nombre,
+    sedeId,
+    linea,
+    productoId,
+    variantes,
+    creadaAqui,
+    soloSede,
+    vienDeCorregir: true,
+    responsable,
+    esperandoGuardar,
+    noSeGuardo,
+    precios,
+    costoEscrito,
+    onCosto: setCosto,
+    onConteoCambiado,
+    onHecho: (r) => {
+      setAbierta(false);
+      onHecho(r, quiereImprimir.current);
+    },
+  });
+  const { guia, guardando, error, atipicos, llevar } = salida;
+  const { inicial: textoInicial, lectura, falta: faltaCosto, duda: dudaSinConfirmar, deAntes, sinReferencia, texto: costo } = salida.costo;
+  const { editado: venta, alcance, yaEscrito: precioYaEscrito, falta: faltaPrecio } = salida.precio;
+  const { pregunta: preguntaDueno, empresas: empresasDeLaSede, id: duenoId, elegir: setDuenoId } = salida.dueno;
+  const valorQueQueda = salida.costo.valor;
   // Al volver de corregir por «Precio o costo» la base soltó el costo tecleado: se dice con cuánto habían entrado.
   const soltado = costoQueSeSolto(costoAntes, textoInicial, costo);
-  // Costo y precio van lado a lado, del mismo tamaño (Felipe 2026-11-12), y cada uno es un campo de la guía: se dice cuál de los dos falta.
-  const campos = [
-    ...camposDeLoQueEntra([{ productoId, nombre, costo: faltaCosto, precio: faltaPrecio }]),
-    ...(responsable.listo ? [] : [{ id: "salida-responsable", nombre: "Quién lo lleva", requerido: true, hecho: false, pendiente: responsable.motivo ?? "Elige quién lo lleva." }]),
-  ];
-  // En una sede con dos empresas, lo que entra lleva su dueño (ADR-0542), como al cerrar. La base no lo deja entrar sin él.
-  const empresasDeLaSede = useEmpresasDeSede(sedeId);
-  const preguntaDueno = hayQueElegirDueno(empresasDeLaSede);
-  const [duenoId, setDuenoId] = useState("");
-  const guia = useGuiaCampos([
-    ...campos,
-    ...(preguntaDueno ? [{ id: "salida-dueno", nombre: "De quién es", requerido: true, hecho: duenoId !== "", pendiente: "Di si lo que entra al stock es de CAYLA o de CLAURE." }] : []),
-  ]);
 
   // La ficha: con las cajas cerradas mientras nada pida atención. Lo que la abre la deja abierta (corregir no la cierra bajo el cursor).
   // Al volver de «Corregir» por el precio o el costo, los campos llegan abiertos: es lo que se vino a cambiar (y ahí va el cursor).
-  const [cambiando, setCambiando] = useState(vienDeCorregir);
+  const [cambiando, setCambiando] = useState(true);
   // «Listo» es la vuelta de «Cambiar»: si las cajas se abrieron solas porque algo faltaba, se sigue con «Llevar».
   const [conListo, setConListo] = useState(false);
   const pideAtencion = faltaCosto !== null || faltaPrecio !== null;
@@ -224,79 +164,6 @@ export function LlevarAlStock({
             : `${soles(precioHoy.desde)} a ${soles(precioHoy.hasta)}`
           : null;
 
-  async function llevar(confirma: boolean) {
-    // Con lo último contado todavía viajando (o sin guardar) la base respondería que el conteo cambió, o movería otro número que el que se ve.
-    if (guardando || enVuelo.current || esperandoGuardar || noSeGuardo) return;
-    // Cada campo que falta dice qué le falta, y el cursor va al primero.
-    if (!guia.revisar()) return;
-    if (!linea.conteo) return;
-    enVuelo.current = true;
-    setGuardando(true);
-    setError(null);
-    const cambio = costo.trim() !== textoInicial.trim();
-    // Primero el precio, mientras la prenda sigue separada en este envío (después la base ya no lo acepta desde aquí).
-    if (cambioVenta) {
-      const ids = variantes.filter((v) => v.cantidad > 0).map((v) => v.varianteId);
-      const { error: fallaPrecio } = await cambiarPreciosEnRecepcion(
-        { p_despacho_id: despachoId, p_producto_id: productoId, p_precios: Object.fromEntries(ids.map((id) => [id, cambioVenta.despues])), p_alcance: alcance },
-        responsable.firma(),
-      );
-      if (fallaPrecio) {
-        responsable.despues(fallaPrecio);
-        enVuelo.current = false;
-        setGuardando(false);
-        const texto = mensajeAlGuardar(fallaPrecio, "cambiar el precio");
-        precios.rechazar(productoId, texto);
-        setError(`No se llevó nada al stock: el precio no se pudo guardar. ${texto}`);
-        return;
-      }
-      precios.aplicado(productoId, cambioVenta.despues, alcance);
-    }
-    const { resultado, error: falla } = await llevarAlStock(
-      argsLlevarAlStock({
-        despachoId,
-        despachoItemId: linea.linea?.id ?? null,
-        extraPosicion: linea.conteo.extraPosicion,
-        versionConteo: linea.conteo.version,
-        productoId,
-        variantes,
-        costo: cambio ? lectura.valor : null,
-        // El «Sí, pagué» de la hoja confirma ESTE costo: la base lo compara con el que entra (ADR-0668).
-        confirma: confirma || (duda !== null && costoConfirmado !== null && costoConfirmado === valorQueQueda),
-        token,
-      }),
-      responsable.firma(),
-      preguntaDueno ? duenoId : null,
-    );
-    responsable.despues(falla);
-    enVuelo.current = false;
-    setGuardando(false);
-    if (falla) {
-      const atip = leerCostoAtipicoRecepcion(falla);
-      if (atip && atip.length > 0) {
-        setAtipicos(atip);
-        return;
-      }
-      setAtipicos(null);
-      // Sin respuesta no se sabe si entró: el reintento va con el MISMO token, y si ya entró la base devuelve lo mismo.
-      if (esFalloDeRed(falla)) {
-        setError("No hubo respuesta y no sabemos si entró. Revisa tu conexión y vuelve a intentar: no se mete dos veces.");
-        return;
-      }
-      // Lo que rechazó la base no se escribió: un intento nuevo lleva otro token, porque puede llevar otros datos.
-      setToken(crypto.randomUUID());
-      setError(mensajeAlGuardar(falla, "llevarlo al stock"));
-      // Otra persona lo cambió: se trae lo último, para que el próximo intento vea su versión.
-      if (falla.hint === "conteo_cambiado") onConteoCambiado();
-      return;
-    }
-    setAbierta(false);
-    setAtipicos(null);
-    // La prenda puede seguir aquí con lo que falta repartir: la próxima tanda es otra.
-    setToken(crypto.randomUUID());
-    if (resultado) onHecho(resultado, quiereImprimir.current);
-  }
-
   const cerrarSinLlevar = () => {
     setAbierta(false);
     onCerrar?.();
@@ -308,41 +175,15 @@ export function LlevarAlStock({
     irAlCosto.current = guia.ir;
   });
   useEffect(() => {
-    if (!vienDeCorregir || !window.matchMedia("(pointer: fine)").matches) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
     const t = window.setTimeout(() => irAlCosto.current(idCampoCosto(productoId)), 60);
     return () => window.clearTimeout(t);
-  }, [vienDeCorregir, productoId]);
+  }, [productoId]);
 
   return (
     <>
-      {!sinBoton && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-guia="recepcion.llevar-al-stock">
-          <Boton
-            type="button"
-            peso={peso}
-            disabled={esperandoGuardar || noSeGuardo}
-            title={noSeGuardo ? "Lo último que contaste no se guardó: toca «Reintentar» y vuelve a intentarlo" : esperandoGuardar ? "Guardando lo último que contaste…" : undefined}
-            onClick={() => {
-              // Lo escrito al crear la prenda llega puesto (Felipe 2026-12-07): primero lo que sabe el envío; lo del aparato, solo si el envío no lo
-              // tiene. Se lee al abrir, porque se anota después de montar el botón.
-              const propuesto = linea.conteo?.costosPrendas[productoId] != null ? textoInicial : (costoAnotado?.() ?? textoInicial);
-              setCosto(propuesto);
-              // Con algo por escribir, las cajas salen abiertas (Felipe 2026-12-29): detrás de «Cambiar» nadie las veía y la prenda entraba en S/ 0.
-              setCambiando(propuesto.trim() === "" || faltaPrecio !== null);
-              setConListo(false);
-              setAbierta(true);
-            }}
-          >
-            <span className="inline-flex items-center gap-2">
-              <PackageCheck aria-hidden className="h-4 w-4 shrink-0" />
-              {`Llevar ${unidades.toLocaleString("es-PE")} al stock${parcial ? " ya" : ""}`}
-            </span>
-          </Boton>
-          {conFrase && <p className="text-sm text-taupe">Sale ya; lo demás se sigue contando.</p>}
-        </div>
-      )}
       {abierta && atipicos && (
-        <Modal titulo="Hay un costo fuera de lo normal" onClose={() => setAtipicos(null)} bloqueado={guardando} tamano="mediana">
+        <Modal titulo="Hay un costo fuera de lo normal" onClose={salida.volverDeAtipicos} bloqueado={guardando} tamano="mediana">
           <AvisoCostoAtipico
             costos={atipicosPorLinea(atipicos)}
             pie="El costo no se parece al que tiene la prenda hoy. Si está bien, confírmalo: el costo de la prenda se promedia con él."
@@ -352,7 +193,7 @@ export function LlevarAlStock({
             cargando={guardando}
             listo={responsable.listo}
             motivoNoListo={responsable.motivo}
-            onCorregir={() => setAtipicos(null)}
+            onCorregir={salida.volverDeAtipicos}
             onConfirmar={() => void llevar(true)}
           />
         </Modal>
@@ -369,7 +210,7 @@ export function LlevarAlStock({
                 void llevar(false);
               }}
             >
-              {vienDeCorregir && <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS} />}
+              <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS} />
                 <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-3.5 gap-y-4 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-x-5">
                   {foto ? (
                     <FotoQueSeAgranda src={foto} nombre={nombre} className="relative block aspect-[4/5] w-full overflow-hidden rounded-campo vd-hundido">
@@ -421,7 +262,7 @@ export function LlevarAlStock({
                   soloSede={soloSede}
                   sedeId={sedeId}
                   editado={venta}
-                  costo={{ valor: costo, deLaLinea: textoInicial, antes: textoInicial, problema: lectura.problema, duda: dudaSinConfirmar, onConfirmar: setCostoConfirmado, sinReferencia, soltado, deAntes }}
+                  costo={{ valor: costo, deLaLinea: textoInicial, antes: textoInicial, problema: lectura.problema, duda: dudaSinConfirmar, onConfirmar: salida.costo.confirmar, sinReferencia, soltado, deAntes }}
                   onCosto={setCosto}
                   guia={guia}
                   sinNombre
@@ -582,7 +423,9 @@ export function SalidaHecha({
   /** Vuelve a abrir esta hoja con la misma tanda: lo ofrece el aviso cuando no se sabe si las etiquetas salieron. */
   onReabrir: () => void;
 }) {
-  const n = resultado.unidades.toLocaleString("es-PE");
+  // Las dañadas no se nombran como stock: van a la cuarentena.
+  const buenas = resultado.unidades - (resultado.danadas ?? 0);
+  const n = buenas.toLocaleString("es-PE");
   const tanda = useEtiquetasDeLaTanda(resultado.lineas);
   // Una etiqueta por unidad que entró, en el orden de las pilas (`armarEtiquetas`).
   const hoja = useMemo(() => expandir(tanda.datos?.etiquetas ?? [], {}), [tanda.datos]);
@@ -656,8 +499,8 @@ export function SalidaHecha({
   return (
     // Con una sola, en singular: «1 de … ya están» no se dice (/chaos 2026-12-07).
     <Modal
-      titulo={resultado.unidades === 1 ? `1 de ${nombre} ya está en el stock` : `${n} de ${nombre} ya están en el stock`}
-      subtitulo={resultado.unidades === 1 ? "Está en el almacén: se vende cuando la bajes al piso. El envío sigue abierto." : "Están en el almacén: se venden cuando las bajes al piso. El envío sigue abierto."}
+      titulo={buenas === 1 ? `1 de ${nombre} ya está en el stock` : `${n} de ${nombre} ya están en el stock`}
+      subtitulo={buenas === 1 ? "Está en el almacén: se vende cuando la bajes al piso. El envío sigue abierto." : "Están en el almacén: se venden cuando las bajes al piso. El envío sigue abierto."}
       tamano="angosta" bloqueado={enviando} onClose={() => onCerrar()} conCerrar>
       <div className="grid gap-2">
         {avisoMac && !enElAlmacen && <AvisoAyudanteMac {...avisoMac} instalar={instalar} mientras="Mientras tanto, «Imprimir» usa el diálogo de Chrome: la etiqueta sale, pero con papel de sobra." />}
@@ -693,7 +536,7 @@ export function SalidaHecha({
           // Si la tanda no llegó al almacén, se reintenta la MISMA (su token): si la primera sí entró a la cola, no sale dos veces.
           onClick={() => (enElAlmacen && enCola?.fase === "error" ? reintentar() : setPedida(true))}
         >
-          {textoDeImprimirTanda(resultado.unidades, tanda.datos ? hoja.length : null, enElAlmacen)}
+          {textoDeImprimirTanda(buenas, tanda.datos ? hoja.length : null, enElAlmacen)}
         </BotonImprimir>
         {veExistencias && (
           <BotonEnlace href={urlBajarDeLaTanda(resultado.lineas, envioId)} peso="fantasma">
