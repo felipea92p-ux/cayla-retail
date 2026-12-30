@@ -18,3 +18,26 @@ Observado y no tocado:
 - [ ] «Bajar al piso» corta el ejemplo de su buscador a 360 px (`BajarAlPisoForm.tsx`). Conviene correr `textos:cortados` en el resto del ERP.
 - [ ] El panel de «Filtros» de la lista no se cierra con Escape si se eligió con el mouse.
 - [ ] Quedan «·» y café en piezas de Recibir que no se tocaron (`ComoSeCerro`, `FormularioRecepcion`, `TarjetasRecepcion`, `HojaPrenda`).
+
+Auditoría del 2026-12-30: encontrado y no arreglado (lo arreglado está en la bitácora).
+
+Pide una migración nueva y el OK de Felipe:
+- [ ] La portada cuenta «Sin marca» como «falta el proveedor» (`fn_portada_de_recibir`, `20261229233000`): un envío con prendas sin marca queda fuera de «Cerrar los N», aunque al cerrar
+  no se pide (ADR-0752).
+- [ ] `guardar_conteo_envio` es «gana el último»: la defensa de fondo contra volver a separar lo que ya entró es que rechace una versión vieja cuando el stock de la línea cambió. Hoy lo
+  cuida la pantalla.
+- [ ] «Contar sin decir cuál» y «Es otra prenda» no llevan marca: reintentar tras un corte puede crear otra línea fuera de la guía (`ContarEnvio.tsx`, `crearModelo`).
+- [ ] `cancelar_recepcion_envio` no mira lo contado: entre abrir «Anular» y confirmar, alguien puede haber empezado a contar. La hoja ya relee al abrirse.
+- [ ] El precio se guarda antes que el stock y en otra llamada (`useLlevarAlStock.ts`): si el stock falla después, el precio nuevo ya quedó y nadie lo dice. Y se valida contra el costo
+  de antes, no contra el que entra.
+
+De la pantalla, leído en el código y sin reproducir:
+- [ ] «Distinto por color o talla»: tras llevar una parte, lo que queda sale con el costo de la última tanda ya puesto (`ContarEnvio.tsx`, `onHecho`).
+- [ ] «Crear y contar» no espera la foto del celular que todavía está llegando; la foto que no sube no se puede reintentar (`PrendaNueva.tsx`).
+- [ ] «Cerrar envío» pone en 0 una línea de la guía que se contó en otro aparato (`RecibirContando.tsx`, `ponerEnCero`). Va con la decisión de dos personas a la vez.
+- [ ] Si falla solo la lectura de los envíos por recibir, la portada dice «Nada por terminar» (`lib/recepcion-envio.ts`). Ya pasaba antes del PR.
+- [ ] «Cerrar juntos»: un cierre propio cuya respuesta se perdió sale como «Alguien lo cambió recién», y no lleva la nota escrita en el cierre de ese envío.
+- [ ] «Bajar al piso» desde la mesa sale sin la pregunta de «salir sin guardar».
+- [ ] Las dañadas se cuentan como «en el stock» en la pantalla de envío cerrado y en la portada (la hoja de cierre sí las resta).
+- [ ] Con 0 contadas, el hilo «Sigue» marca Costo mientras el botón dice «Cuenta las tallas».
+- [ ] Un precio escrito antes de que cargue «el de hoy» no se guarda y nadie avisa; «Queda igual» con tallas a precios distintos no muestra el aviso de margen.

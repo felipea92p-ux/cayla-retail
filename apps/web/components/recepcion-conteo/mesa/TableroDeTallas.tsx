@@ -4,11 +4,14 @@ import type { OfrecidoEnCategoria } from "@/lib/recepcion-altas-reglas";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Check, Minus, Plus, Ruler, TriangleAlert, Undo2, X } from "lucide-react";
 import { useFotosDeEstampados } from "@/components/recepcion-envio/useFotosDeEstampados";
+import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { Boton } from "@/components/ui/campos";
 import { Chip } from "@/components/ui/Chip";
 import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
+import { useCantidadEscrita } from "@/components/alta-producto/useCantidadEscrita";
 import { limpiarCantidad, type ColorAlta } from "@/lib/alta-producto";
+import { reglaDeEntero } from "@/lib/cantidad-escrita-reglas";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { matrizDe, nombreDeVariante, sumasDe, type Conteo, type PrendaRecepcion, type SolucionDanada } from "@/lib/recepcion-envio-reglas";
 import { usoDeColores, type CombinacionNueva, type UsoReciente } from "@/lib/recepcion-campo-lista-reglas";
@@ -45,6 +48,9 @@ export type ListasDeLaPrenda = {
   /** La categoría empezó a ofrecer una talla que no tenía. */
   onOfrecido: (o: OfrecidoEnCategoria) => void;
 };
+
+/** Una casilla de talla: un entero de hasta tres cifras. Lo demás no es una cantidad y no le llega al tablero. */
+const REGLA_DE_LA_CASILLA = reglaDeEntero(3);
 
 export function TableroDeTallas({
   prenda,
@@ -109,6 +115,7 @@ export function TableroDeTallas({
   const [pasado, setPasado] = useState<readonly BorradorTallas[]>([]);
   // Escribir «12» es un solo cambio, no dos: se recuerda cómo estaba al entrar a la caja.
   const alEntrar = useRef<BorradorTallas | null>(null);
+  const escrita = useCantidadEscrita(REGLA_DE_LA_CASILLA);
   const [abierta, setAbierta] = useState<"colores" | "tallas" | null>(null);
   const botonColor = useRef<HTMLSpanElement>(null);
   const botonTallas = useRef<HTMLSpanElement>(null);
@@ -173,6 +180,7 @@ export function TableroDeTallas({
     return { ...borrador, conteo: conDanadas({ ...conteo, cantidades, danadas }) };
   }
   function tocar(id: string, n: number) {
+    escrita.olvidar();
     vibrarAlTocar();
     const nuevo = alTocar(conteo.cantidades[id], n);
     if (nuevo === (conteo.cantidades[id] ?? "")) return;
@@ -318,19 +326,26 @@ export function TableroDeTallas({
                             maxLength={3}
                             autoComplete="off"
                             placeholder="0" // sugerir-fijo: una cantidad, sea la prenda que sea
-                            value={n === 0 ? "" : String(n)}
+                            value={escrita.invalida(v.id) ? escrita.texto(v.id) : n === 0 ? "" : String(n)}
+                            aria-invalid={escrita.invalida(v.id) || undefined}
                             onFocus={(e) => {
                               alEntrar.current = borrador;
+                              escrita.empezar(v.id, n === 0 ? "" : String(n));
                               e.currentTarget.select();
                             }}
-                            onChange={(e) => {
-                              // Solo cifras: una coma, una letra o un «1e3» pegado dejaban «NaN» guardado sin verse (auditoría 2026-12-30).
-                              const texto = e.target.value.replace(/\D/g, "").slice(0, 3);
-                              const b = poner(v.id, texto === "" || Number(texto) === 0 ? "" : String(Number(texto)));
-                              if (!alEntrar.current) return onCambiar(b);
-                              cambiar(b, alEntrar.current);
-                              alEntrar.current = null;
-                            }}
+                            onBlur={() => escrita.terminar(v.id)}
+                            onChange={(e) =>
+                              // Lo que no es un número entero («1,5», una letra) se queda a la vista con su porqué y al tablero no le llega: antes
+                              // dejaba «NaN» guardado sin verse, o se volvía otro número (auditoría 2026-12-30).
+                              escrita.escribir(v.id, e.target.value, n === 0 ? "" : String(n), (valor) => {
+                                const texto = valor === "" || Number(valor) === 0 ? "" : String(Number(valor));
+                                if (texto === (n === 0 ? "" : String(n))) return;
+                                const b = poner(v.id, texto);
+                                if (!alEntrar.current) return onCambiar(b);
+                                cambiar(b, alEntrar.current);
+                                alEntrar.current = null;
+                              })
+                            }
                             onKeyDown={(e) => alTeclear(e, v.id)}
                           />
                         </label>
@@ -349,6 +364,11 @@ export function TableroDeTallas({
         })}
       </div>
 
+      {escrita.problema && (
+        <Aviso tono="atencion" chico className="mt-3">
+          {escrita.problema}
+        </Aviso>
+      )}
       {danando && (
         <div className="rm-dice" data-guia="recepcion.danadas-contar">
           <span className="flex items-start gap-2.5">
