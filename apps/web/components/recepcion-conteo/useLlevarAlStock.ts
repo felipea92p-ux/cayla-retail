@@ -6,7 +6,7 @@ import type { ControlResponsable } from "@/lib/useResponsable";
 import { costoDeAntes } from "@/lib/costo-de-antes-reglas";
 import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, precioYaEscritoAqui } from "@/lib/costo-y-precio-al-recibir";
 import { hayQueElegirDueno } from "@/lib/dueno-reglas";
-import { esFalloDeRed } from "@/lib/error-escritura";
+import { esRespuestaIncierta } from "@/lib/error-escritura";
 import { cambiarPreciosEnRecepcion, llevarAlStock } from "@/lib/recepcion-conteo-acciones";
 import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, costoComoTexto, costoDePrendaEnLinea, HINT_CONTEO_CAMBIADO, hoyDelPrecio, leerCostoCierre, mensajeAlGuardar, textoConteoCambiado, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
 import {
@@ -41,6 +41,10 @@ import { useUltimaCompra } from "./useUltimaCompra";
 
 export type VarianteQueSale = { varianteId: string; cantidad: number; danadas: number; solucion: string | null; talla: string | null; color: string | null };
 
+/** La marca de un intento de llevar una tanda, y la versión del conteo con que salió la primera vez. */
+export type IntentoDeLlevar = { token: string; version: number };
+const HINT_SALIDA_OTROS_DATOS = "salida_otros_datos";
+
 export function useLlevarAlStock({
   activo,
   despachoId,
@@ -64,6 +68,8 @@ export function useLlevarAlStock({
   onParcial,
   onSinRespuesta,
   onConteoCambiado,
+  onYaHabiaEntrado,
+  intentos: intentosDeFuera,
   enModal = true,
 }: {
   /** Recién con esto se leen lo que costó antes y las referencias: la hoja cerrada no pregunta nada. */
@@ -94,11 +100,20 @@ export function useLlevarAlStock({
   /** Una tanda se quedó sin respuesta: puede haber entrado. */
   onSinRespuesta?: (tanda: readonly VarianteQueSale[]) => void;
   onConteoCambiado: () => void;
+  /** La base dice que lo mandado antes sí entró (su respuesta se había perdido) y aquí ya se cambió algo: lo escrito no vale. Sin decirlo, se relee. */
+  onYaHabiaEntrado?: () => void;
+  /**
+   * Dónde se guardan las marcas de los intentos. Las guarda quien llama cuando la prenda puede salir de la mano y volver: con la marca
+   * guardada aquí, al volver el reintento salía con otra y la base no lo reconocía como el mismo. `de`: de qué prenda son.
+   */
+  intentos?: { mapa: Map<string, IntentoDeLlevar>; de: string };
   /** La guía vive en una hoja (`true`) o en la pantalla. */
   enModal?: boolean;
 }) {
   // Un código por tanda: el mismo mientras no se sepa si entró, otro cuando la base ya contestó. `version`: la del conteo en el primer intento.
-  const intentos = useRef(new Map<string, { token: string; version: number }>());
+  const intentosPropios = useRef(new Map<string, IntentoDeLlevar>());
+  const mapaDeIntentos = () => intentosDeFuera?.mapa ?? intentosPropios.current;
+  const claveDeIntento = (tanda: string) => (intentosDeFuera ? `${intentosDeFuera.de}|${tanda}` : tanda);
   /** La versión del conteo que dejó la última tanda: la siguiente sale antes de que la pantalla relea el envío. */
   const versionQueDejo = useRef(0);
   const [guardando, setGuardando] = useState(false);
@@ -201,8 +216,8 @@ export function useLlevarAlStock({
     let version = Math.max(linea.conteo.version, versionQueDejo.current);
     const hechas: ResultadoDeSalida[] = [];
     for (const [i, t] of porLlevar.entries()) {
-      const intento = intentos.current.get(t.clave) ?? { token: crypto.randomUUID(), version };
-      intentos.current.set(t.clave, intento);
+      const intento = mapaDeIntentos().get(claveDeIntento(t.clave)) ?? { token: crypto.randomUUID(), version };
+      mapaDeIntentos().set(claveDeIntento(t.clave), intento);
       const pagado = t.costo ?? valorQueQueda;
       const { resultado, error: falla } = await llevarAlStock(
         argsLlevarAlStock({
@@ -224,7 +239,7 @@ export function useLlevarAlStock({
         // La que ya había entrado (un reintento) movió la versión la primera vez, no ahora.
         version = resultado?.repetido ? Math.max(version, intento.version + 1) : version + 1;
         versionQueDejo.current = version;
-        intentos.current.delete(t.clave);
+        mapaDeIntentos().delete(claveDeIntento(t.clave));
         if (resultado) hechas.push(resultado);
         continue;
       }
@@ -240,13 +255,21 @@ export function useLlevarAlStock({
         return terminar(antes ? `${antes}Lo demás sigue aquí.` : null);
       }
       setAtipicos(null);
-      // Sin respuesta no se sabe si entró: el reintento va con el MISMO token, y si ya entró la base devuelve lo mismo.
-      if (esFalloDeRed(falla)) {
+      // Sin respuesta no se sabe si entró: el reintento va con el MISMO token, y si ya entró la base devuelve lo mismo. Vale igual para una
+      // respuesta sin el veredicto de la base (un 502 o 504 del camino): la base pudo guardar. Antes se tomaba por un rechazo, se decía
+      // «No se pudo» de algo que sí había entrado y se soltaba la marca (reproducido en local el 2026-12-30).
+      if (esRespuestaIncierta(falla)) {
         onSinRespuesta?.(t.variantes);
         return terminar(`${antes}No hubo respuesta${porLlevar.length > 1 ? ` de ${t.nombre}` : ""} y no sabemos si entró. Revisa tu conexión y vuelve a intentar: no se mete dos veces.`);
       }
       // Lo que rechazó la base no se escribió: un intento nuevo lleva otro token, porque puede llevar otros datos.
-      intentos.current.delete(t.clave);
+      mapaDeIntentos().delete(claveDeIntento(t.clave));
+      // La base conoce esa marca con OTROS datos: lo que se mandó antes sí entró y después se cambió algo aquí. Lo escrito ya no vale: se
+      // suelta y se relee, para que el intento siguiente no meta otra vez lo que ya entró.
+      if (falla.hint === HINT_SALIDA_OTROS_DATOS) {
+        (onYaHabiaEntrado ?? onConteoCambiado)();
+        return terminar(`${antes}Lo que mandaste antes sí entró al stock. Mira lo que falta y vuelve a llevarlo.`);
+      }
       const otraPersona = falla.hint === HINT_CONTEO_CAMBIADO;
       terminar(`${antes}${antes ? "Lo demás sigue aquí: " : ""}${otraPersona ? textoConteoCambiado(falla.message) : mensajeAlGuardar(falla, "llevarlo al stock")}`);
       // Otra persona lo cambió: se trae lo último, para que el próximo intento vea su versión.

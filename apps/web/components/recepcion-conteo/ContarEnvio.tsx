@@ -103,6 +103,7 @@ import {
 } from "@/lib/recepcion-modelos-reglas";
 import { abreAlElegir } from "@/lib/recepcion-numero-reglas";
 import { filasDistintas, puedeSerDistinto, type Distinto, type ModoDistinto } from "@/lib/recepcion-distinto-reglas";
+import type { IntentoDeLlevar } from "./useLlevarAlStock";
 import { borradorDeTallas, marcasDeLaTabla, modoDeTallas, modosAlCambiar, sinLoQueEntro, tablaConLoMarcado, tablaParaElNumero, tallasListas, type BorradorTallas, type MarcasDeLaTabla, type ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
 import { EditarModelo, type CambioDelModelo } from "./EditarModelo";
 import { CorregirCategoriaModelo } from "./CorregirCategoriaModelo";
@@ -213,6 +214,7 @@ export function ContarEnvio({
   veExistencias,
   esperandoGuardar,
   onSalida,
+  onLlevado,
   cabecera,
   onPrendaVista,
   proveedoresDirectorio = [],
@@ -256,6 +258,8 @@ export function ContarEnvio({
   /** Algo salió al stock o se corrigió: se vuelve a leer lo contado y la página. */
   /** Algo entró o salió del stock: se vuelve a leer. Responde `false` si no se pudo. */
   onSalida: () => Promise<boolean>;
+  /** Una prenda de una línea entró al stock: la pantalla de arriba lo anota en el acto, sin esperar la relectura. */
+  onLlevado: (claveLinea: string, productoId: string, unidades: number, tandas: number) => void;
   /** Qué envío es: el día que llegó, su número y de quién, y lo que se le puede hacer («⋯»). */
   cabecera: { fecha: string | null; datos: readonly string[]; acciones: ItemMenu[] };
   /** Recuerda una prenda ya leída (con sus tallas y colores), para no volver a buscarla. */
@@ -356,6 +360,14 @@ export function ContarEnvio({
   // En una terminal hay que elegir quién cuenta antes de guardar: es lo primero que falta, y se elige ahí mismo.
   const faltaQuien = responsable.estado === "falta";
   const [hoja, setHoja] = useState<Hoja>(null);
+  // Mientras una prenda entra al stock la mesa no recibe toques (auditoría 2026-12-30): lo que se tocaba en ese rato se armaba sobre la
+  // línea de antes y, al guardarse, devolvía a «por llevar» lo que ya había entrado. `releyendo`: un reintento que la base ya tenía no
+  // dice cómo quedó la línea, así que se espera la relectura.
+  // Las marcas de los intentos de llevar, por prenda. Viven aquí y no en la prenda que está en la mano: si su respuesta se perdió y la
+  // persona miró otra prenda y volvió, el reintento salía con otra marca y lo que ya había entrado podía entrar otra vez.
+  const [intentosDeLlevar] = useState(() => new Map<string, IntentoDeLlevar>());
+  const [llevando, setLlevando] = useState(false);
+  const [releyendo, setReleyendo] = useState(false);
   // La última tanda que entró al stock: el aviso de esquina que sale al cerrar su hoja la usa para «Corregir». No se dibuja.
   const [tandaReciente, setTandaReciente] = useState<{ resultado: ResultadoDeSalida; nombre: string; productoId: string; variantes: readonly VarianteSeparada[] } | null>(null);
   // Se corrigió una tanda: cuando la relectura traiga lo que volvió, la pantalla queda donde estaba.
@@ -1097,7 +1109,11 @@ export function ContarEnvio({
     void leerSalidasDelEnvio(detalle.id).then(setSalidas);
     // Su categoría se ilumina cuando la relectura ya la trae a «En el stock».
     setRecien(paradasDelEnvio.find((p) => p.clave === clave)?.grupo.principal.categoria?.nombre ?? null);
-    void onSalida().finally(() => window.setTimeout(() => setRecien(null), 1600));
+    if (r.repetido) setReleyendo(true);
+    void onSalida().finally(() => {
+      setReleyendo(false);
+      window.setTimeout(() => setRecien(null), 1600);
+    });
   };
   // Lo que está en la mano: una prenda para contar, o algo que todavía no se dice qué es (una fila de la lista, o algo más de la caja).
   const algoMas = otra?.parada === null || !parada;
@@ -1414,7 +1430,7 @@ export function ContarEnvio({
         </div>
       )}
 
-      <div ref={mesa} className="rc-mesa rm-mesa" data-cara={cara}>
+      <div ref={mesa} className="rc-mesa rm-mesa" data-cara={cara} inert={llevando || releyendo}>
         <ListaDeLaMesa
           categorias={todas}
           lista={repartirLaLista(categoriasDelConteo)}
@@ -1636,7 +1652,22 @@ export function ContarEnvio({
               distinto={distintoDeLaParada}
               onConteoCambiado={() => void onSalida()}
               onSinRespuesta={(tanda) => setEnDuda((d) => ({ ...d, [parada.clave]: tanda }))}
-              onParcial={(_, quedan) => {
+              onLlevando={setLlevando}
+              intentos={{ mapa: intentosDeLlevar, de: parada.clave }}
+              onYaHabiaEntrado={() => {
+                // Lo escrito en el tablero lleva adentro lo que ya entró: se suelta, y la mesa espera a leer lo que de verdad falta.
+                setTablas((t) => {
+                  const copia = { ...t };
+                  delete copia[parada.clave];
+                  return copia;
+                });
+                setEnDuda((d) => ({ ...d, [parada.clave]: [] }));
+                void leerSalidasDelEnvio(detalle.id).then(setSalidas);
+                setReleyendo(true);
+                void onSalida().finally(() => setReleyendo(false));
+              }}
+              onParcial={(entraron, quedan) => {
+                if (paraLlevar && parada.modelo?.productoId && !entraron.repetido) onLlevado(paraLlevar.linea.clave, parada.modelo.productoId, entraron.unidades, entraron.tandas ?? 1);
                 // Lo que entró ya vive en el stock; lo demás sigue en el tablero con lo escrito, porque la base suelta el reparto de lo que queda.
                 if (tablaDeLaParada) setTablas((t) => ({ ...t, [parada.clave]: { ...tablaDeLaParada, conteo: conteoDeVariantes(paraLlevar?.variantes.filter((v) => quedan.some((q) => q.varianteId === v.varianteId)) ?? []), sinGuardar: true } }));
                 setEnDuda((d) => ({ ...d, [parada.clave]: [] }));
@@ -1647,6 +1678,8 @@ export function ContarEnvio({
                 const { modelo } = parada;
                 const productoId = modelo?.productoId;
                 if (!productoId || !paraLlevar) return;
+                // Antes que nada: la línea deja de mostrar como «por llevar» lo que acaba de entrar.
+                if (!res.repetido) onLlevado(paraLlevar.linea.clave, productoId, res.unidades, res.tandas ?? 1);
                 // Salió: lo escrito ya vive en el stock. Si llega otra tanda, el costo que propone es el que guardó el envío.
                 setCostosEscritos((c) => {
                   const copia = { ...c };
@@ -1879,7 +1912,10 @@ export function ContarEnvio({
           costoAntes={hoja.costosAntes.get(paraLlevar.linea.clave)}
           onCerrar={() => setHoja(null)}
           onConteoCambiado={onSalida}
-          onHecho={(r, imprimir) => llevada(parada.clave, parada.modelo!.nombre, sepDeLaParada.productoId, paraLlevar.variantes, r, imprimir)}
+          onHecho={(r, imprimir) => {
+            if (!r.repetido) onLlevado(paraLlevar.linea.clave, sepDeLaParada.productoId, r.unidades, r.tandas ?? 1);
+            llevada(parada.clave, parada.modelo!.nombre, sepDeLaParada.productoId, paraLlevar.variantes, r, imprimir);
+          }}
         />
       )}
       {hoja?.tipo === "etiquetas" && (

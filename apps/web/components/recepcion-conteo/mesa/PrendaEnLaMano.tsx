@@ -16,7 +16,7 @@ import { conMiles } from "@/lib/recepcion-modelos-reglas";
 import type { ResultadoDeSalida } from "@/lib/recepcion-salida-reglas";
 import type { BorradorTallas } from "@/lib/recepcion-tallas-reglas";
 import type { ControlResponsable } from "@/lib/useResponsable";
-import { useLlevarAlStock, type VarianteQueSale } from "../useLlevarAlStock";
+import { useLlevarAlStock, type VarianteQueSale, type IntentoDeLlevar } from "../useLlevarAlStock";
 import type { usePreciosDeVenta } from "../usePreciosDeVenta";
 import { PieDeLlevar } from "./PieDeLlevar";
 import { TableroDeTallas, type ListasDeLaPrenda } from "./TableroDeTallas";
@@ -77,6 +77,9 @@ export function PrendaEnLaMano({
   onParcial,
   onSinRespuesta,
   onConteoCambiado,
+  onLlevando,
+  onYaHabiaEntrado,
+  intentos,
 }: {
   productoId: string;
   nombre: string;
@@ -137,6 +140,11 @@ export function PrendaEnLaMano({
   onParcial: (r: ResultadoDeSalida, quedan: readonly VarianteQueSale[]) => void;
   onSinRespuesta: (tanda: readonly VarianteQueSale[]) => void;
   onConteoCambiado: () => void;
+  /** Avisa mientras la prenda está entrando al stock: la mesa no recibe toques en ese rato. */
+  onLlevando: (si: boolean) => void;
+  onYaHabiaEntrado: () => void;
+  /** Las marcas de los intentos de llevar, guardadas por la mesa: la prenda puede salir de la mano y volver. */
+  intentos: { mapa: Map<string, IntentoDeLlevar>; de: string };
 }) {
   const cuerpo = useRef<HTMLDivElement>(null);
   const [vez, setVez] = useState(0);
@@ -165,8 +173,16 @@ export function PrendaEnLaMano({
       onHecho(r);
     },
     onConteoCambiado,
+    onYaHabiaEntrado,
+    intentos,
     enModal: false,
   });
+
+  const llevando = salida.guardando;
+  useEffect(() => {
+    onLlevando(llevando);
+    return () => onLlevando(false);
+  }, [llevando, onLlevando]);
 
   // Las tallas y los colores se leen al elegir la prenda. Si no llegan se dice y se reintenta: sin ellas no hay dónde contar.
   const [sinTallas, setSinTallas] = useState(false);

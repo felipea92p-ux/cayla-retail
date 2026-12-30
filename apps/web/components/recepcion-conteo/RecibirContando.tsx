@@ -38,7 +38,7 @@ import {
   argsMoverModelo,
 } from "@/lib/recepcion-conteo-reglas";
 import { agregarFotoPapel, anotarCosto, guardarConteo, leerConteos, moverModeloAlContar } from "@/lib/recepcion-conteo-acciones";
-import { conLoMasNuevo, conteosRecordados, recordarConteos } from "@/lib/recepcion-conteo-memoria";
+import { conLoMasNuevo, conteosRecordados, conteoTrasLlevar, loQueLaLecturaNoTrae, recordarConteos } from "@/lib/recepcion-conteo-memoria";
 import { anotarCarga } from "@/lib/copia-de-pagina";
 import { navegacionSinEspera } from "@/components/ui/Espera";
 import { subirFotoPapel } from "@/lib/papel-de-compra-acciones";
@@ -72,7 +72,11 @@ import type { MarcaRegistrada } from "./MarcaNuevaRecepcion";
 // Este componente se monta con el id del envío como key: cambiar de sede no lo borra.
 
 /** Lo que se está escribiendo en una línea y todavía no llegó a la base. */
-export type Borrador = { contadas: number; separado: Separado };
+/**
+ * `enStock`: cuánto de la línea ya estaba en el stock cuando se empezó a escribir. Si después entra más, lo escrito lleva repartido lo
+ * que ya entró y no se guarda (auditoría 2026-12-30).
+ */
+export type Borrador = { contadas: number; separado: Separado; enStock?: number };
 export type EstadoGuardado = "guardando" | "guardado" | "error";
 
 const ESPERA_GUARDAR_MS = 700;
@@ -215,14 +219,33 @@ export function RecibirContando({
   }, [detalle, conteos, borradores, costosAnotados]);
   const cifras = cifrasDelEnvio(lineas);
 
+  // La versión que dejó en cada línea lo último que hizo ESTA pestaña (un guardado o una salida al stock). El guardado siguiente dice esa y
+  // no la de la foto con que se armó: si no, el segundo toque de la misma persona le salía a la base como «otra persona contó a la vez».
+  const misVersiones = useRef(new Map<string, number>());
+  // Un guardado a la vez por línea: dos en vuelo podían llegar en desorden y quedaba guardado el más viejo.
+  const colas = useRef(new Map<string, Promise<unknown>>());
+
   /** Guarda una línea en la base con lo último que se escribió. Con `alFallar`, el motivo lo dice quien llama. */
-  const guardar = useCallback(
+  const guardarYa = useCallback(
     async (linea: LineaParaContar, b: Borrador, nuevo?: { proveedorId: string | null; categoriaId: string; marcaId: string | null }, alFallar?: (motivo: string) => void): Promise<ConteoDeLinea | null> => {
-      const { contadas, subio } = contadasParaGuardar(b.contadas, b.separado, linea.conteo?.enStock ?? 0);
+      const conocida = conocidos.current?.conteos.find((c) => claveDe(c) === linea.clave);
+      const enStock = Math.max(linea.conteo?.enStock ?? 0, conocida?.enStock ?? 0);
+      // Lo escrito se armó antes de que una parte de la línea entrara al stock: lleva repartido lo que ya entró. Guardarlo lo dejaría «por
+      // llevar» otra vez (y entraría dos veces). Se suelta y se dice: la línea ya muestra lo que hay.
+      if (b.enStock !== undefined && enStock > b.enStock) {
+        setBorradores((bs) => ((bs[linea.clave]?.enStock ?? enStock) < enStock ? sinClave(bs, linea.clave) : bs));
+        setErrores((e) => sinClave(e, linea.clave));
+        setGuardados((g) => sinClave(g, linea.clave));
+        avisar.aviso("Una parte de esta línea ya entró al stock. Revisa lo que falta contar.");
+        return null;
+      }
+      const { contadas, subio } = contadasParaGuardar(b.contadas, b.separado, enStock);
       setGuardados((g) => ({ ...g, [linea.clave]: "guardando" }));
-      const vistas = conocidos.current?.conteos.find((c) => claveDe(c) === linea.clave)?.separado ?? SEPARADO_VACIO;
+      const vistas = conocida?.separado ?? SEPARADO_VACIO;
+      const mia = misVersiones.current.get(linea.clave) ?? 0;
+      const alDia = linea.conteo && mia > linea.conteo.version ? { ...linea, conteo: { ...linea.conteo, version: mia } } : linea;
       const { guardado, error } = await guardarConteo(
-        argsGuardarConteo({ despachoId: detalle.id, linea, contadas, separado: b.separado, nuevo }),
+        argsGuardarConteo({ despachoId: detalle.id, linea: alDia, contadas, separado: b.separado, nuevo }),
         responsable.firma(),
       );
       responsable.despues(error);
@@ -239,6 +262,7 @@ export function RecibirContando({
         return null;
       }
       const clave = claveDe(guardado.conteo);
+      for (const k of new Set([linea.clave, clave])) misVersiones.current.set(k, Math.max(misVersiones.current.get(k) ?? 0, guardado.conteo.version));
       // También en la memoria de la pestaña: si la persona ya se fue de la pantalla, al volver arranca de este número.
       recordarConteos(detalle.id, [guardado.conteo]);
       setLocales((l) => ({ ...l, [clave]: guardado.conteo }));
@@ -258,6 +282,35 @@ export function RecibirContando({
     },
     [detalle.id, responsable],
   );
+  const guardar = useCallback(
+    (...args: Parameters<typeof guardarYa>): Promise<ConteoDeLinea | null> => {
+      const clave = args[0].clave;
+      const antes = colas.current.get(clave);
+      const turno: Promise<ConteoDeLinea | null> = antes ? antes.then(() => guardarYa(...args)) : guardarYa(...args);
+      // relleno-a-proposito: la cola solo espera su turno; el error de cada guardado ya lo dice `guardarYa` en su línea
+      const espera = turno.catch(() => null);
+      colas.current.set(clave, espera);
+      void espera.then(() => {
+        if (colas.current.get(clave) === espera) colas.current.delete(clave);
+      });
+      return turno;
+    },
+    [guardarYa],
+  );
+
+  /**
+   * Una prenda de la línea entró al stock: la pantalla lo sabe en el acto, sin esperar la relectura (`conteoTrasLlevar` dice por qué). Con
+   * un reintento que la base ya tenía (`repetido`) no se toca nada: manda la relectura.
+   */
+  const anotarSalida = useCallback((clave: string, productoId: string, unidades: number, tandas: number) => {
+    const conocida = conocidos.current?.conteos.find((c) => claveDe(c) === clave);
+    const despues = conocida ? conteoTrasLlevar(conocida, productoId, unidades, tandas) : null;
+    if (!despues) return;
+    misVersiones.current.set(clave, Math.max(misVersiones.current.get(clave) ?? 0, despues.version));
+    // También en lo conocido, ya: un guardado que salga antes del próximo dibujo tiene que ver lo que entró.
+    if (conocidos.current) conocidos.current = conLoMasNuevo(conocidos.current, { [clave]: despues });
+    setLocales((l) => ({ ...l, [clave]: despues }));
+  }, []);
 
   /**
    * «Editar» con otra categoría o marca (Felipe 2026-12-21): la base pasa el modelo de línea en una transacción (`mover_modelo_al_contar`). Mientras
@@ -309,7 +362,7 @@ export function RecibirContando({
   /** Cambia lo escrito en una línea y lo guarda solo, al dejar de tocar. */
   const escribir = useCallback(
     (linea: LineaParaContar, cambio: Partial<Borrador>) => {
-      const actual: Borrador = borradores[linea.clave] ?? { contadas: linea.conteo?.contadas ?? 0, separado: linea.conteo?.separado ?? { prendas: [], nuevas: [] } };
+      const actual: Borrador = borradores[linea.clave] ?? { contadas: linea.conteo?.contadas ?? 0, separado: linea.conteo?.separado ?? { prendas: [], nuevas: [] }, enStock: linea.conteo?.enStock ?? 0 };
       const b: Borrador = { ...actual, ...cambio };
       setBorradores((bs) => ({ ...bs, [linea.clave]: b }));
       setGuardados((g) => ({ ...g, [linea.clave]: "guardando" }));
@@ -370,7 +423,7 @@ export function RecibirContando({
     if (c) {
       recordarConteos(detalle.id, c.conteos);
       setReleidos(c);
-      setLocales({});
+      setLocales((l) => loQueLaLecturaNoTrae(l, c.conteos));
     }
     router.refresh();
     return !!c;
@@ -526,6 +579,7 @@ export function RecibirContando({
           veExistencias={veExistencias}
           esperandoGuardar={enVuelo}
           onSalida={releer}
+          onLlevado={anotarSalida}
           cabecera={cabecera}
           detalle={detalle}
           lineas={lineas}
