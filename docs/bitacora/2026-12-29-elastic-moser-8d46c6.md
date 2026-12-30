@@ -18,3 +18,13 @@ seis renglones.
 Por qué así: lo primero se reprodujo demorando la relectura y pasaba igual en main, así que el arreglo es de la pantalla, no del PR: la pantalla anota la salida en el acto y la mesa no
 recibe toques mientras una prenda entra. La casilla usa la pieza de siempre (`useCantidadEscrita`): lo que no es un número queda a la vista con su porqué, no se vuelve otro número.
 Felipe se lleva: lo que la auditoría encontró y no se tocó porque cambia una función de la base o es decisión suya, en el backlog de esta rama, con su archivo y su línea.
+
+## 2026-12-30 (Recibir: lo de pantalla que dejó la auditoría, reproducido y arreglado)
+Qué hice: Felipe eligió arreglar lo de pantalla antes de dejar listo el PR. Reproduje cada punto en local, sin el arreglo y con él: los costos distintos por color se conservan tras
+llevar una parte; «Crear y contar» espera la foto que llega del celular; «Cerrar envío» relee antes de poner en 0 lo que otra persona ya contó; las dañadas no se dicen «en el stock»;
+la portada avisa si no pudo leer los envíos; «Cerrar juntos» repite el mismo cierre cuando la respuesta se pierde y no cierra en bloque un envío con nota o guía escrita; el hilo
+«Sigue» no marca Costo sin tallas; «Bajar al piso» pregunta antes de salir; un precio escrito con internet lento espera al de hoy; y «Queda igual» mide el margen con el precio más bajo.
+Por qué así: cada arreglo es de la pantalla y vive en una regla pura con su prueba (`lib/recepcion-*-reglas.ts`, `lib/cerrar-juntos-reglas.ts`, `lib/costo-y-precio-al-recibir.ts`).
+Lo que solo se resuelve en una función de la base no se tocó: pide migración nueva y el OK de Felipe.
+Felipe se lleva: dos casos que metían prendas al stock sin decir algo importante quedaron cerrados (el precio que no se guardaba con internet lento, y el margen bajo que no se
+avisaba). No se probó con iPhone, cámara, impresora ni dos aparatos reales; queda la foto que no sube y lo que pide migración, en el backlog de esta rama.
