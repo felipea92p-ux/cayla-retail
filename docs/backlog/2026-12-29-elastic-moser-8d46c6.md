@@ -21,16 +21,15 @@ Observado y no tocado:
 
 Auditoría del 2026-12-30: encontrado y no arreglado (lo arreglado está en la bitácora).
 
-Pide una migración nueva y el OK de Felipe:
-- [ ] La portada cuenta «Sin marca» como «falta el proveedor» (`fn_portada_de_recibir`, `20261229233000`): un envío con prendas sin marca queda fuera de «Cerrar los N», aunque al cerrar
-  no se pide (ADR-0752).
-- [ ] `guardar_conteo_envio` es «gana el último»: la defensa de fondo contra volver a separar lo que ya entró es que rechace una versión vieja cuando el stock de la línea cambió. Hoy lo
-  cuida la pantalla.
-- [ ] «Contar sin decir cuál» y «Es otra prenda» no llevan marca: reintentar tras un corte puede crear otra línea fuera de la guía (`ContarEnvio.tsx`, `crearModelo`).
-- [ ] `cancelar_recepcion_envio` no mira lo contado: entre abrir «Anular» y confirmar, alguien puede haber empezado a contar. La hoja ya relee al abrirse.
-- [ ] La portada dice «N de M en el stock» contando las dañadas (`fn_portada_de_recibir`): la mesa y el envío cerrado ya las restan.
-- [ ] El precio se guarda antes que el stock y en otra llamada (`useLlevarAlStock.ts`): si el stock falla después, el precio nuevo ya quedó y nadie lo dice. Y se valida contra el costo
-  de antes, no contra el que entra.
+Pedía una migración nueva: escrita y probada en local el 2026-12-30 (`20261230221000`, rama `claude/recibir-defensas-en-la-base`). Falta pegarla en producción, con el OK de Felipe.
+El detalle, en `docs/backlog/2026-12-30-recibir-defensas-en-la-base.md`.
+- [x] La portada ya no cuenta «Sin marca» como «falta el proveedor».
+- [x] `guardar_conteo_envio` rechaza una versión vieja que vuelve a repartir lo que ya entró al stock.
+- [x] Una línea nueva cuya respuesta se pierde no se crea dos veces (en la pantalla, sin migración).
+- [x] `cancelar_recepcion_envio` no anula si lo contado ya es otro que el que mostró la hoja.
+- [x] La portada dice las dañadas aparte.
+- [x] El precio nuevo y el stock se guardan juntos o no se guarda ninguno.
+- [ ] El precio nuevo se mide contra el costo de antes, no contra el que entra. No se cambió: es una regla de negocio y la decide Felipe. La pantalla ya avisa «Pierdes S/ X».
 
 De la pantalla: los nueve puntos se reprodujeron en local y se arreglaron el 2026-12-30 (el detalle, en la bitácora). Queda:
 - [x] «Distinto por color o talla»: tras llevar una parte, lo que queda conserva los costos distintos.
