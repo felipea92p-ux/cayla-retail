@@ -285,7 +285,7 @@ export function PastillasMedio({ valor, onValor, conFavor = false, etiqueta = "M
           role="radio"
           aria-checked={valor === v}
           onClick={() => onValor(v)}
-          className={`rounded-full border px-3 py-1 text-sm leading-5 transition-colors duration-200 ${
+          className={`rounded-full border px-3 py-1 text-sm leading-5 transition-colors duration-(--t-resp) ease-cayla ${
             valor === v ? "border-tinta bg-tinta text-crema" : "border-tinta/15 bg-tinta/[0.04] text-tinta/75 hover:border-rojo hover:text-rojo"
           }`}
         >

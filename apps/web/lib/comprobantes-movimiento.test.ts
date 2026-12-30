@@ -31,6 +31,12 @@ describe("Comprobantes de proveedor: los tiempos con nombre", () => {
     expect(sueltas("app/estilos/comprobantes-lista.css").filter((s) => !quedan.includes(s))).toEqual([]);
   });
 
+  it("elegir el medio de pago responde en --t-resp, en la hoja de pago y al registrar un comprobante", () => {
+    const pastillas = lee("components/PagoPiezas.tsx").match(/export function PastillasMedio[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(pastillas).toMatch(/transition-colors duration-\(--t-resp\) ease-cayla/);
+    expect(sinNotas(lee("app/estilos/comprobantes-detalle.css"))).toMatch(/\.cd-ficha \{[^}]*background-color var\(--t-resp\)/);
+  });
+
   it("la línea de pago sale del estado cuando su colapso termina, ni antes ni después", () => {
     const cambio = Number(lee("app/globals.css").match(/--t-cambio: (\d+)ms/)?.[1]);
     expect(Number(lee("components/LineasPago.tsx").match(/MS_COLAPSO = (\d+)/)?.[1])).toBe(cambio);

@@ -743,7 +743,7 @@ pieza por pieza.
 - **La regla no cambia:** en seis de ocho eligió los tiempos con nombre. «Sin rebote» y «sin desenfoque» siguen valiendo para todo el ERP.
 - **Con los tiempos con nombre:** el contenido del detalle que entra en cascada (iba a 500 ms y 55 ms entre piezas, los de antes de ADR-0611:
   lo último llegaba 1 s después), las filas de Órdenes de compra, los conectores de la línea de tiempo (esperaban 650 ms y tardaban 1.000), el
-  pago nuevo y su tinte (600 y 1.800), el medio de pago (300) y lo demás de `comprobantes-detalle.css`. La pestaña ya lo cumplía.
+  pago nuevo y su tinte (600 y 1.800), el medio de pago (200 en la hoja de pago, 300 al registrar un comprobante) y lo demás de `comprobantes-detalle.css`. La pestaña ya lo cumplía.
 - **Dos excepciones nuevas, con rebote y desenfoque:**
   1. **Las cuatro cifras de Compras ▸ Por pagar** (`<CifraQueSalta>`): cada dígito sube, se pasa un 3 % y se asienta, 730 ms, al llegar y cuando un
      pago las mueve. Antes contaban desde 0 en 800 ms (`CifraQueCuenta`, que sigue en el resto).

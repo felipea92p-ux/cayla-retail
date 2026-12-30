@@ -6,7 +6,8 @@ Se abre `index.html`. **Decidida por Felipe el 2026-12-29 y construida (ADR-0136
 
 **Donde la columna «Hoy» no era exacta** (se vio al construir): la pestaña del ERP ya usaba 160 ms por tramo, no 500; la cifra de Por pagar contaba
 desde cero en 800 ms, no rodaba en 700; y las barras «Recepción» y «Pago» son `<BarraAvance>` (760 ms y 180 de espera), que comparten muchas
-pantallas: los 1,650 ms eran de los conectores de la línea de tiempo.
+pantallas: los 1,650 ms eran de los conectores de la línea de tiempo. El medio de pago
+tardaba 200 ms en la hoja de pago; los 300 eran los de registrar un comprobante.
 
 **La pregunta:** si las reglas «sin rebote» y «sin desenfoque» (ADR-0136, `/movimiento` reglas 12 y 14) deben cambiar.
 
