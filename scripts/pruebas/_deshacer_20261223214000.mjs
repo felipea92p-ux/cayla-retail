@@ -12,7 +12,8 @@
  * `fn_dinero_libro` está en el candado de la migración, pero ella no lo toca: aquí no se pregunta por él. Así, el día que otra migración lo cambie, lo
  * dice `libro_del_dinero_una_vez.mjs` y no veinte pruebas que hablan de otra cosa.
  * En una rama sin la migración, o en una base donde todavía no está pegada, deshacer no hace nada.
- * 20261224171000 (ADR-0774) volvió a cambiar `fn_resumen_finanzas_partes`: deshacer el libro deshace antes esa, y rehacerlo la vuelve a poner al final.
+ * 20261224171000 (ADR-0774) volvió a cambiar `fn_resumen_finanzas_partes`, y las tres internas de 20261224194000 (ADR-0777) reciben el libro armado:
+ * deshacer el libro deshace antes esas dos, y rehacerlo las vuelve a poner al final.
  *
  * Es también la vuelta atrás de producción: `node scripts/pruebas/_deshacer_20261223214000.mjs --imprimir` escribe el SQL para pegar.
  */
@@ -20,6 +21,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DESHACER_DIARIO_UNA_VEZ, REHACER_DIARIO_UNA_VEZ } from "./_deshacer_20261224171000.mjs";
+import { DESHACER_COMPROBACION, REHACER_COMPROBACION } from "./_deshacer_20261224194000.mjs";
 
 const MIGRACIONES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "supabase", "migrations");
 const leer = (archivo) => {
@@ -149,8 +151,8 @@ function rehacer() {
   return `reset role;\n${sql}\nreset lock_timeout;\n`;
 }
 
-export const DESHACER_LIBRO_UNA_VEZ = MIGRACION ? `${DESHACER_DIARIO_UNA_VEZ}${deshacer()}` : "";
-export const REHACER_LIBRO_UNA_VEZ = MIGRACION ? `${rehacer()}${REHACER_DIARIO_UNA_VEZ}` : "";
+export const DESHACER_LIBRO_UNA_VEZ = MIGRACION ? `${DESHACER_COMPROBACION}${DESHACER_DIARIO_UNA_VEZ}${deshacer()}` : "";
+export const REHACER_LIBRO_UNA_VEZ = MIGRACION ? `${rehacer()}${REHACER_DIARIO_UNA_VEZ}${REHACER_COMPROBACION}` : "";
 export const PEGAR_DE_NUEVO_SIN_LIBRO = (sql) => `${DESHACER_LIBRO_UNA_VEZ}${sql}\n${REHACER_LIBRO_UNA_VEZ}`;
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes("--imprimir")) {

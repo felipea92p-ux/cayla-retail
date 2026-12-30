@@ -898,7 +898,8 @@ async function main() {
   total++;
   // Las líneas del Balance (20261205151000, ADR-0734) van encima y reemplazan el cuerpo de `fn_bal_stock` que 053000 parcha: se deshacen antes
   // y se vuelven a pegar después (`_deshacer_20261205151000.mjs`). Lo vendido por la web vive ahora en `fn_bal_stock_lineas`.
-  // Y 20261223214000 (ADR-0769), la más nueva de todas: 053000 parcha `fn_flujo_lineas`, cuyo cuerpo ella mudó a su `_de`.
+  // Y 20261223214000 (ADR-0769), que va encima: 053000 parcha `fn_flujo_lineas`, cuyo cuerpo ella mudó a su `_de`. Su deshacer ya incluye el de
+  // 20261224194000 (ADR-0777), la más nueva de todas, que hizo lo mismo con `fn_bal_causas_dinero`.
   const dosVeces = correr(`${PREPARAR_BASE}
 ${DESHACER_LIBRO_UNA_VEZ}
 ${DESHACER_LINEAS}
@@ -918,7 +919,7 @@ select concat_ws('|', (select count(*) from pg_proc where pronamespace = 'retail
   pg_temp.veces('retail.fn_asientos(date, date, uuid)', 'fn_asientos_pedidos_web'),
   pg_temp.veces('retail.fn_bal_anticipos(date)', 'retail.pedido_web_pagos'),
   pg_temp.veces('retail.fn_bal_stock_lineas(date, uuid[])', 'select * from vendido_web'),
-  pg_temp.veces('retail.fn_bal_causas_dinero(date, date)', 'retail.pedido_web_pagos pw'),
+  pg_temp.veces('retail.fn_bal_causas_dinero_de(date, date, retail.dinero_libro_armado)', 'retail.pedido_web_pagos pw'),
   pg_temp.veces('retail.fn_flujo_lineas_de(date, date, retail.dinero_libro_armado)', 'retail.pedido_web_pagos pw'));
 rollback;
 `);

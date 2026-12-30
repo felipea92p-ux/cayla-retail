@@ -10,7 +10,7 @@ import { chipContraAnterior, type ColumnaDeParte, type FilaDeParte, type ParteEs
 import { finDelMes, sumarMeses } from "./estados-periodo";
 import { pesoContra, type FilaInforme, type Informe } from "./estados-informe";
 import { solesCentimos } from "./flujo-caja-reglas";
-import { mesNombre } from "./resultados-reglas";
+import { mesNombre, veLaPlanilla } from "./resultados-reglas";
 import type { GrupoBalance } from "./vale-reglas";
 
 /** Montos con céntimos (Felipe 2026-11-06): la pantalla los escribe con dos decimales, así que no se redondean al sol. */
@@ -79,7 +79,7 @@ export function lecturaDelBalance(grupos: readonly GrupoBalance[], antes: readon
 
 /**
  * El puente con Ganancias y pérdidas (ADR-0621, decisión 4). El Balance sale del diario y Ganancias ya resta los sueldos que Dynamic todavía no paga: sin esto, las dos pantallas dicen lo contrario
- * del mismo mes. No mueve el libro: lo dice. `sueldosEstimados` es la `planillaEstimada` de la misma lectura que usa Ganancias, nunca una cifra escrita a mano. `null` si no hay nada que restar.
+ * del mismo mes. No mueve el libro: lo dice. `sueldosEstimados` es la misma cifra que Ganancias resta (`getSueldosEstimados`), nunca una escrita a mano. `null` si no hay nada que restar.
  */
 export function avisoSueldosDelBalance(grupos: readonly GrupoBalance[], sueldosEstimados: number): string | null {
   if (Math.round(sueldosEstimados) <= 0) return null;
@@ -87,6 +87,14 @@ export function avisoSueldosDelBalance(grupos: readonly GrupoBalance[], sueldosE
   const despues = aCentimos(resultado - sueldosEstimados);
   const cambiaDeSigno = resultado > 0 && despues < 0 ? ` Restados, la utilidad queda en pérdida de ${solesCentimos(-despues)}.` : "";
   return `Sin sueldos provisionados: aún falta restar ${solesCentimos(sueldosEstimados)} que Dynamic no paga.${cambiaDeSigno} El Pasivo tampoco los incluye.`;
+}
+
+/**
+ * ¿La cuenta ve la planilla? Lo dice lo de cada tienda, que el Balance ya leyó (ADR-0777), igual que el estado de resultados del mes. `null` = no se sabe, y no se afirma: la lectura falló, o la
+ * fecha es de antes de que Finanzas empezara a contar, donde la base no tiene resultados y la marca sale en «no» sin serlo.
+ */
+export function veLaPlanillaEnElBalance(lectura: Parameters<typeof veLaPlanilla>[0], corte: string, inicioFinanzas: string | null): boolean | null {
+  return inicioFinanzas && corte < inicioFinanzas ? null : veLaPlanilla(lectura);
 }
 
 export type ComparadaBalance = { etiqueta: string; grupos: readonly GrupoBalance[] | null };

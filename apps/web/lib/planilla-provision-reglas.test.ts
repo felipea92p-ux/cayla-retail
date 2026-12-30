@@ -171,6 +171,19 @@ describe("resumenDeProvision", () => {
     expect(resumenDeProvision([prov({ devengado: 0 })])).toBeNull();
     expect(resumenDeProvision([prov({ devengado: 200, alCierre: 300, personas: 12 }), prov({ devengado: 50, alCierre: null, personas: 3 })])).toEqual({ sedes: 2, personas: 15, devengado: 250, alCierre: 350, deHoy: 0 });
   });
+
+  // ADR-0777: el aviso «Sin sueldos provisionados» del Balance lee esta suma, sin pedir el estado de resultados del mes (que arma el diario dos veces).
+  it("es, al centavo, lo que Ganancias y pérdidas pone como estimado en CAYLA entera", () => {
+    const casos: FilaProvision[][] = [
+      [],
+      [prov({ ubicacionId: "u-tru", devengado: 0 })],
+      [prov({ ubicacionId: "u-tru", devengado: 200.1 }), prov({ ubicacionId: "u-aqp", devengado: 60.2 }), prov({ ubicacionId: null, unidad: "empresa", devengado: 100.03, deHoy: 12.5 })],
+      [prov({ ubicacionId: "u-tru", devengado: 0.1 }), prov({ ubicacionId: "u-tru", periodoId: "p2", devengado: 0.2 }), prov({ ubicacionId: "u-otra", devengado: 33.33 }), prov({ ubicacionId: "u-aqp", devengado: -5 })],
+    ];
+    const enGanancias = (filas: FilaProvision[]) => aplicarProvision([TRU, AQP, CONS], filas).find((f) => f.unidad === "consolidado")!.planillaEstimada;
+    expect(casos.map((c) => resumenDeProvision(c)?.devengado ?? 0)).toEqual(casos.map(enGanancias));
+    expect(casos.map(enGanancias)).toEqual([0, 0, 360.33, 33.63]);
+  });
 });
 
 describe("notaProvisionado", () => {
