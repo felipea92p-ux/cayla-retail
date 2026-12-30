@@ -266,3 +266,14 @@ Desde el [ADR-0402](0402-deriva-diaria-resta-lo-que-los-pr-declaran-pegado.md), 
 secas sino con `main` MÁS el SQL de los PR abiertos que marcaron «SQL pegado en producción», aplicado cada mañana sobre la base de
 `main` (`scripts/migraciones/deriva-pegados.mjs`). Medido ese día: de 203 diferencias a 5, y las 5 eran SQL que nadie declaraba. El
 rojo vuelve a querer decir algo; lo público sigue siendo sí o no.
+
+## Actualización 2026-12-30 — el aviso de SQL huérfano llevaba mes y medio sin arrancar
+
+**El hueco.** Desde el 2026-11-16, GitHub bloquea `pull_request_target` en los repos públicos salvo que se le abra con una política del repo.
+`sql-huerfano.yml` terminaba en `startup_failure` antes de empezar en cada cierre de PR: ~900 veces, y nadie lo vio, porque una corrida que no
+arranca no abre ningún aviso. Lo sostuvo el barrido diario, así que ningún SQL quedó sin avisar; solo pudo avisarse un día tarde.
+
+**DECIDÍ:** `pull_request` al cerrar, y el barrido con **cada** push a `main` (antes, solo si traía migraciones). `pull_request` no corre en un PR con
+conflictos, que es por lo que se había elegido el otro; esos los ve el siguiente push, que llega varias veces al día. Una prueba impide que
+vuelva a usarse `pull_request_target` en cualquier workflow.
+**DESCARTÉ** abrir la política: es una protección del repo, y para ganar unas horas en un aviso no vale aflojarla.

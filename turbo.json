@@ -18,7 +18,11 @@
       ]
     },
     "lint": {},
-    "typecheck": {},
-    "test": {}
+    "typecheck": {
+      "cache": false
+    },
+    "test": {
+      "cache": false
+    }
   }
 }

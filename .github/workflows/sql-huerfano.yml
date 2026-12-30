@@ -6,15 +6,18 @@ name: SQL huérfano
 # main no tiene: PR #N», lo comenta en el PR, y lo cierra solo cuando esos archivos llegan a main. Qué decide y qué
 # publica: encabezado de scripts/migraciones/sql-huerfano.mjs y ADR-0251 (actualización 2026-10-14).
 #
-# Cuándo corre: al cerrarse un PR (el aviso sale en el momento); al llegar migraciones a main (cierra los avisos que ya no
-# corresponden); y una vez al día, por si GitHub no entregó un cierre o el PR iba sobre una rama sin este workflow (un PR
-# apilado sobre otro). Con «Run workflow» y un número, revisa ese PR.
+# Cuándo corre: al cerrarse un PR (el aviso sale en el momento); con cada push a main, que barre todos los cerrados y cierra los
+# avisos que ya no corresponden; y una vez al día. Con «Run workflow» y un número, revisa ese PR.
+#
+# Por qué barre en cada push y no solo cuando llegan migraciones. GitHub no corre `pull_request` en un PR con conflictos, y uno que
+# se cierra sin fusionar suele tenerlos. Antes lo cubría `pull_request_target`, pero desde el 2026-11-16 GitHub lo bloquea en los
+# repos públicos y el workflow ya no arrancaba: ~900 cierres seguidos, todos en rojo antes de empezar, y nadie lo vio (medido el
+# 2026-12-30). Reabrirlo pide aflojar una protección del repo; el barrido cubre lo mismo sin eso, con el siguiente push.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
   push:
     branches: [main]
-    paths: ["supabase/migrations/**"]
   schedule:
     - cron: "15 12 * * *" # 07:15 en Lima, después de la deriva diaria
   workflow_dispatch:
@@ -36,14 +39,13 @@ permissions:
 jobs:
   sql-huerfano:
     name: SQL de PR cerrados sin fusionar
-    # Un PR fusionado lo cubre el push a main. Uno de un fork no pudo pegar nada en producción, y con
-    # pull_request_target recibiría permiso de escribir: no corre.
-    if: ${{ github.event_name != 'pull_request_target' || (github.event.pull_request.merged == false && github.event.pull_request.head.repo.full_name == github.repository) }}
+    # Un PR fusionado lo cubre el push a main. Uno de un fork no pudo pegar nada en producción: no corre.
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.merged == false && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # SIEMPRE main, nunca el código del PR: con pull_request_target este job puede escribir en el repo. Y es main lo que
-      # hay que mirar (qué migraciones tiene), aunque el PR fuera contra otra rama.
+      # SIEMPRE main, nunca el código del PR: este job puede escribir avisos. Y es main lo que hay que mirar (qué migraciones
+      # tiene), aunque el PR fuera contra otra rama.
       - uses: actions/checkout@v4
         with:
           ref: main
