@@ -176,8 +176,8 @@
       }
     },
     "/recibir": {
-      "total": 13,
-      "con_la_copia_vacia": 15,
+      "total": 14,
+      "con_la_copia_vacia": 16,
       "consultas": {
         "fn_catalogo_version": 1,
         "fn_compras_pagadas_hacia": 1,
@@ -186,6 +186,7 @@
         "fn_envios_por_recibir": 1,
         "fn_mi_sesion": 1,
         "fn_ordenes_directas_por_recibir": 1,
+        "fn_portada_de_recibir": 1,
         "fn_recepcion_pendientes": 1,
         "listar_compras_operativo": 1,
         "lotes": 1,
