@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { CategoriaParaComprar } from "@/lib/compra-rapida-reglas";
 import type { CuentaOpcion } from "@/lib/fondos-reglas";
 import type { MarcasDeCompras } from "@/lib/marcas-de-compras-reglas";
@@ -53,6 +54,7 @@ export function PortadaDeMisCompras({
   /** `?ver=envios`: la pestaña que pide la dirección. */
   ver: string | null;
 }) {
+  const router = useRouter();
   const voz = vozDe(usePorOtra());
   const abierta = plata.ronda.abierta;
   const lista = useRef<HTMLElement>(null);
@@ -97,6 +99,11 @@ export function PortadaDeMisCompras({
     lista.current?.scrollIntoView({ behavior: prefiereQuieto() ? "auto" : "smooth", block: "start" });
   }
   function abrir(que: QueSeAbre, desde: HTMLElement) {
+    // Una compra de la ronda abierta se ve en la mesa, con las demás al lado. Lo de antes, la plata y los otros gastos, en su hoja.
+    if (que.que === "movimiento" && que.m.compraId && abierta && actuales.some((m) => m.compraId === que.m.compraId)) {
+      router.push(`/compras/mi-plata/bolsa?compra=${que.m.compraId}`);
+      return;
+    }
     origen.current = desde;
     setHoja(que);
   }

@@ -65,11 +65,17 @@ export type PlacaPlata = {
   nota: string | null;
 };
 
+/** Con cuánto contó en esta ronda: lo que le dieron más lo que ya tenía. Es el «todo» de la barra de la plata. */
+export function loQueEntro(plata: Pick<MiPlata, "ronda" | "tiene">): number {
+  const cuenta = cuentaDeLaBilletera(plata);
+  return cuenta ? redondear(cuenta.dieron + Math.max(0, cuenta.antes)) : 0;
+}
+
 export function placaDeLaPlata(plata: Pick<MiPlata, "tiene" | "porConfirmar" | "ronda" | "anotada">, voz: Voz): PlacaPlata {
   const cuenta = cuentaDeLaBilletera(plata);
   const [entero = "0", centavos = "00"] = montoSolo(plata.tiene).split(".");
   const debe = plata.tiene < -0.004;
-  const base = cuenta ? redondear(cuenta.dieron + Math.max(0, cuenta.antes)) : 0;
+  const base = loQueEntro(plata);
   const usado = cuenta ? cuenta.compraste + cuenta.gastaste : 0;
   const partes: ParteDeLaPlata[] = cuenta
     ? [

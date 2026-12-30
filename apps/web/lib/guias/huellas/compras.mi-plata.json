@@ -4,9 +4,6 @@
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
   "total": 90,
   "controles": {
-    "app/(app)/compras/mi-plata/page.tsx": [
-      "BotonEnlace «mi-plata.compre»"
-    ],
     "components/fondos/FichasCuenta.tsx": [
       "CampoSelect «{etiqueta}»",
       "button «→() => onValor(c.id)»"
@@ -119,7 +116,7 @@
       "Boton «Volver a»",
       "Boton «Seguir con lo mío»",
       "Boton «Salir»",
-      "ComboBuscable «{elegida?.personaId ?? \"\"}»"
+      "Desplegable «{elegida?.personaId ?? MIAS}»"
     ],
     "components/mi-plata/ReabrirRonda.tsx": [
       "Boton «mi-plata.reabrir-ronda»"
@@ -132,6 +129,9 @@
       "button «{OPCIONES[k]}»",
       "Boton «Cancelar»",
       "Boton «mi-plata.terminar»"
+    ],
+    "components/mi-plata/mesa/BotonAnotarCompra.tsx": [
+      "BotonEnlace «mi-plata.compre»"
     ],
     "components/ordenes-compra/AnularEnvioModal.tsx": [
       "CampoTexto «Por qué se anula»",

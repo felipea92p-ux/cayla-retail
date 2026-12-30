@@ -1,4 +1,4 @@
-import { HandCoins, Plus } from "lucide-react";
+import { HandCoins } from "lucide-react";
 import { exigirModulo } from "@/lib/persona-actual";
 import { getAnotaciones, getModoPorOtra } from "@/lib/por-otra-persona";
 import { EnModoPorOtra, VerDeOtra } from "@/components/mi-plata/PorOtra";
@@ -11,10 +11,10 @@ import { conMarcasDeBolsas, desdeCuandoVa, vozDe } from "@/lib/mis-compras-porta
 import { getPorDefinir } from "@/lib/por-definir";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { BarraDeAbajo } from "@/components/ui/BarraDeAbajo";
-import { BotonEnlace } from "@/components/ui/campos";
 import { Vacio } from "@/components/ui/Vacio";
 import { Aviso } from "@/components/ui/Aviso";
 import { BotonAbrirRonda } from "@/components/mi-plata/AbrirRonda";
+import { BotonAnotarCompra } from "@/components/mi-plata/mesa/BotonAnotarCompra";
 import { PortadaDeMisCompras } from "@/components/mi-plata/PortadaDeMisCompras";
 
 // Compras ▸ Mis compras (ADR-0480, Compras simple; rehecha como «una mesa» en ADR-0782, maqueta docs/maquetas/mis-compras-mesa-2026-12): la pantalla de
@@ -46,12 +46,7 @@ export default async function MiPlataPage({ searchParams }: { searchParams: Prom
   const voz = vozDe(modo.elegida);
   const desde = abierta ? desdeCuandoVa(abierta.abiertaEn, hoy) : null;
   const boton = !plata?.persona ? null : abierta ? (
-    <BotonEnlace href="/compras/mi-plata/bolsa" peso="primario" className="mcs-grande" data-guia="mi-plata.compre">
-      <span className="inline-flex items-center gap-2">
-        <Plus aria-hidden className="h-4 w-4" />
-        Anotar compra
-      </span>
-    </BotonEnlace>
+    <BotonAnotarCompra />
   ) : (
     <BotonAbrirRonda className="mcs-grande" />
   );

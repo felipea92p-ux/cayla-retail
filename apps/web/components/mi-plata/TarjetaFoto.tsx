@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Camera, Check } from "lucide-react";
 import { objecionArchivo } from "@/lib/adjuntos-compra";
+import { VistaDelPapel } from "./VistaDelPapel";
 
 // La foto de un papel (el voucher, la boleta del gasto, el papel de la compra) como una tarjeta punteada de un toque, con su ayuda; lista,
 // con el borde verde y el nombre del archivo (maqueta docs/maquetas/compras-formidable-2026-10/). La usan las hojas de Mi plata y el paso
@@ -11,6 +12,9 @@ import { objecionArchivo } from "@/lib/adjuntos-compra";
 // `camara` (de fábrica): el celular abre la cámara directo, para fotografiar un papel. Sin ella deja elegir también de la galería: el
 // voucher de un Yape o de una transferencia casi siempre es una captura de pantalla que ya está en el celular, y con la cámara forzada
 // no había cómo adjuntarla.
+//
+// `forma="camara"` (la mesa de Mis compras, ADR-0782): la misma tarjeta, parada y al costado del formulario; con la foto puesta, se ve la foto. Sus
+// medidas: app/estilos/vidrio/mis-compras-mesa.css (`mcm-camara`).
 //
 // Un archivo que no se puede subir (muy pesado, de otro tipo) se rechaza al elegirlo, con el motivo en la tarjeta: antes se aceptaba y
 // recién al tocar «Anotar» o «Guardar», con todo lo demás ya llenado, decía «No se subió la foto».
@@ -21,6 +25,7 @@ export function TarjetaFoto({
   ayuda,
   camara = true,
   deshabilitada = false,
+  forma = "fila",
   guia,
 }: {
   archivo: File | null;
@@ -31,9 +36,49 @@ export function TarjetaFoto({
   /** Abre la cámara directo (un papel); `false` deja elegir de la galería (una captura de pantalla). */
   camara?: boolean;
   deshabilitada?: boolean;
+  forma?: "fila" | "camara";
   guia?: string;
 }) {
   const [rechazo, setRechazo] = useState<string | null>(null);
+  const entrada = (
+    <input
+      type="file"
+      accept="image/*,application/pdf"
+      capture={camara ? "environment" : undefined}
+      className="sr-only"
+      disabled={deshabilitada}
+      onChange={(e) => {
+        const f = e.target.files?.[0] ?? null;
+        e.target.value = "";
+        // Cancelar el selector no borra la foto que ya estaba.
+        if (!f) return;
+        const motivo = objecionArchivo(f);
+        setRechazo(motivo);
+        if (!motivo) onArchivo(f);
+      }}
+    />
+  );
+  if (forma === "camara") {
+    return (
+      <label data-guia={guia} className="mcm-camara" data-puesta={archivo ? "" : undefined} data-apagada={deshabilitada || undefined}>
+        {archivo ? (
+          <VistaDelPapel archivo={archivo} />
+        ) : (
+          <>
+            <Camera aria-hidden className="mcm-camara-icono" />
+            <b>{titulo}</b>
+            {!rechazo && <span>{ayuda}</span>}
+          </>
+        )}
+        {rechazo && (
+          <span role="alert" data-mal>
+            {rechazo} Elige otra.
+          </span>
+        )}
+        {entrada}
+      </label>
+    );
+  }
   return (
     <label
       data-guia={guia}
@@ -55,22 +100,7 @@ export function TarjetaFoto({
           <span className="block text-sm text-taupe">{archivo ? "Toca para cambiarla" : ayuda}</span>
         )}
       </span>
-      <input
-        type="file"
-        accept="image/*,application/pdf"
-        capture={camara ? "environment" : undefined}
-        className="sr-only"
-        disabled={deshabilitada}
-        onChange={(e) => {
-          const f = e.target.files?.[0] ?? null;
-          e.target.value = "";
-          // Cancelar el selector no borra la foto que ya estaba.
-          if (!f) return;
-          const motivo = objecionArchivo(f);
-          setRechazo(motivo);
-          if (!motivo) onArchivo(f);
-        }}
-      />
+      {entrada}
     </label>
   );
 }

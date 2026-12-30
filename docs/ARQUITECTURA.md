@@ -1790,8 +1790,10 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   que tiene. `?mandar=1` (desde «Listo» de la compra) abre «Mandar a la tienda».
   **Compras por bolsa (ADR-0721, 2026-11-28; migraciones `20261128171000`, `20261128172000` y `20261128173000`, en producción desde el 2026-11-28):**
   `/compras/mi-plata/bolsa` (reemplaza a `/compras/mi-plata/compra` en la mesa de la ronda) → `lib/compra-rapida.ts` (mismas lecturas) +
-  `lib/compra-bolsas-reglas.ts` (puro: guía, reparto entre tiendas, lo pendiente con el proveedor) + `lib/compra-bolsas-acciones.ts` +
-  `components/mi-plata/ApuntarBolsa.tsx` (`apuntar_bolsas`: el papel de siempre y una bolsa por tienda con su sticker). Tabla `compra_bolsas`
+  `lib/compra-bolsas-reglas.ts` (puro: reparto entre tiendas y lo que va a la base) + `lib/compra-bolsas-acciones.ts` + **la mesa de Mis compras**
+  (ADR-0782, 2026-12-29): `components/mi-plata/mesa/MesaDeCompras.tsx` (`apuntar_bolsas`: el papel de siempre y una bolsa por tienda con su sticker), con
+  lo anotado en la ronda al lado (`ListaDeLaMesa`), la compra a medias guardada en la pestaña (`useBorrador.ts`), la recién anotada (`CompraHecha`) y una ya
+  anotada (`VerCompra`, `?compra=<id>`); sus reglas, en `lib/mis-compras-mesa-reglas.ts`. Tabla `compra_bolsas`
   (solo por funciones; `fn_bolsas_del_papel`, que `fn_mi_plata_compras` suma a cada compra). «Mandar a la tienda» lleva las bolsas por salir
   (`mandar_compras_a_tienda`: un fardo de solo bolsas nace en `despachos_sin_aviso`), y `fn_mi_plata_compras.por_mandar`, `fn_envio_resultado`,
   `fn_mis_envios` y `fn_envios_por_recibir` (Recibir: `bolsas`, `stickers`, prendas, marcas y proveedores del fardo) las cuentan.
@@ -1853,6 +1855,9 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   El 2026-10-24 «Algo nuevo» también se reparte entre tiendas y su marca se puede escribir con «+» (`HojaPrenda.tsx`); la marca escrita se crea al
   guardar con la RPC `registrar_marca_de_compra` (`20261024214000`, vía `registrarMarcaDeCompra` de `lib/compra-rapida-acciones.ts`), unida al proveedor.
   **Mis envíos, el banco de la plata y la pantalla en tres columnas (2026-10-26/27, sin cambio de módulo):**
+  - **Desde ADR-0782 (2026-12-29)** `/envios` y `/rondas` solo redirigen a su pestaña de Mis compras (`?ver=envios`, `?ver=rondas`): la portada es
+    `PortadaDeMisCompras.tsx` (dos placas, `PlacasDeMisCompras.tsx`, y una lista con pestañas, `ListaDeMisCompras.tsx`; reglas en
+    `lib/mis-compras-portada-reglas.ts` y `lib/mis-compras-lista-reglas.ts`). Lo de abajo cuenta cómo nació cada una.
   - **Mis envíos** (`/compras/mi-plata/envios`, solo lectura): los paquetes que mandó quien compra, con su código (`ENV-000118`) y agrupados por ronda.
   - **Historial de rondas** (`/compras/mi-plata/rondas`, solo lectura; Felipe 2026-11-30): las rondas cerradas y lo anotado sin ronda (`historialDeLaCompradora` → `HistorialDeRondas` de `components/mi-plata/ListaDelDia.tsx`). Desde la cabecera de Mis compras con la ronda abierta, a la izquierda de Mis envíos.
     `lib/mi-plata.ts:getMisEnvios` → RPC `fn_mis_envios()` (`20261026174000`) → `lib/mis-envios-reglas.ts` (puro: lectura, `enviosDeLaRonda`,

@@ -57,8 +57,10 @@ export type FilaMovimiento = {
   cuantas: string | null;
   adonde: string | null;
   prendas: number;
-  /** Los stickers de sus bolsas, y si esa bolsa ya salió. */
-  stickers: { texto: string; salio: boolean }[];
+  /** De esas, las que todavía no salieron: de una compra con dos bolsas puede haberse ido una. */
+  prendasPorMandar: number;
+  /** Los stickers de sus bolsas, a qué tienda va cada una y si ya salió. */
+  stickers: { texto: string; tienda: string; salio: boolean }[];
   faltaMandar: boolean;
   /** Tiene foto de su papel. `null`: la base no lo dice. */
   conFoto: boolean | null;
@@ -81,7 +83,7 @@ export function filasDeMovimientos(movimientos: readonly MovimientoCompradora[],
   const platas = new Map(plata.anotada.map((a) => [`plata-${a.id}`, a]));
   return movimientos.map((m) => {
     const anoto = m.partes.find((p) => p.startsWith("Lo anotó ")) ?? null;
-    const base = { clave: m.clave, m, cuantas: null, adonde: null, prendas: 0, stickers: [], faltaMandar: false, conFoto: null, saldo: null, porConfirmar: false, dia: diaMes(diaLima(m.creadoEn) ?? m.fecha.slice(0, 10)), tiendas: [], marcas: [] };
+    const base = { clave: m.clave, m, cuantas: null, adonde: null, prendas: 0, prendasPorMandar: 0, stickers: [], faltaMandar: false, conFoto: null, saldo: null, porConfirmar: false, dia: diaMes(diaLima(m.creadoEn) ?? m.fecha.slice(0, 10)), tiendas: [], marcas: [] };
     const c = compras.get(m.clave);
     if (c) {
       const suyas = marcas.get(c.id) ?? [];
@@ -89,7 +91,7 @@ export function filasDeMovimientos(movimientos: readonly MovimientoCompradora[],
       const titulo = marcasDichas(suyas) ?? proveedor;
       const tiendas = c.tiendas.map(nombreCortoTienda);
       const debe = redondear(c.monto - c.pagado);
-      const stickers = c.bolsas.map((b) => ({ texto: textoSticker(b.sticker), salio: b.envio !== null }));
+      const stickers = c.bolsas.map((b) => ({ texto: textoSticker(b.sticker), tienda: nombreCortoTienda(b.tienda), salio: b.envio !== null }));
       const detalle = [llano(proveedor) === llano(titulo) ? null : proveedor, m.delDia ? `del ${m.delDia}` : null, anoto ? minuscula(anoto) : null].filter(Boolean).join(", ");
       return {
         ...base,
@@ -98,6 +100,7 @@ export function filasDeMovimientos(movimientos: readonly MovimientoCompradora[],
         cuantas: prendasDichas(c.prendas),
         adonde: tiendas.length === 0 ? null : tiendas.length > 2 ? `a ${tiendas.length} tiendas` : `a ${listaDicha(tiendas)}`,
         prendas: c.prendas,
+        prendasPorMandar: c.bolsas.length > 0 ? c.bolsas.filter((b) => b.envio === null).reduce((s, b) => s + b.prendas, 0) : c.porMandar.length > 0 ? c.prendas : 0,
         stickers,
         faltaMandar: c.porMandar.length > 0,
         conFoto: c.conFoto ?? null,

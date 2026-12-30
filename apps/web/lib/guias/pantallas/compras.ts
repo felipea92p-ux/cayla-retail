@@ -2408,7 +2408,7 @@ export const GUIA_MI_PLATA: Guia = {
       ancla: "mi-plata.compre",
       opcional: true,
       titulo: "Anotar una compra",
-      texto: "Cuando le compras a un proveedor, tócalo y anota la bolsa: la foto del ticket, la marca, el total, la tienda y el número del sticker.",
+      texto: "Cuando le compras a un proveedor, tócalo y anota la bolsa: la foto del papel, la marca, el total, la tienda y el número del sticker.",
     },
     {
       id: "me-dieron",
@@ -2631,39 +2631,41 @@ export const GUIA_MI_PLATA: Guia = {
   ],
 };
 
-// ADR-0721: «Anotar una compra» (antes «Apuntar una bolsa», Felipe 2026-11-30), la compra por bolsas que reemplaza a «Apunte de compras» en la mesa de la ronda.
+// ADR-0721 y ADR-0782: la mesa de Mis compras. A la izquierda, lo anotado en la ronda; a la derecha, la compra que se anota.
 export const GUIA_APUNTAR_BOLSA: Guia = {
   id: "compras.mi-plata.bolsa",
   ruta: "/compras/mi-plata/bolsa",
   titulo: "Anotar una compra",
-  resumen: "Lo de la bolsa que sale de Lima: el ticket, la marca, la tienda y su sticker.",
+  resumen: "Lo de la bolsa que sale de Lima: el papel, la marca, la tienda y su sticker.",
   pasos: [
     {
       id: "bienvenida",
       ancla: null,
-      titulo: "Una bolsa, en el puesto",
-      texto: "Apuntas cada bolsa al pagar, sin escribir prenda por prenda: la tienda ya la ve en Recibir. Es una demo: no se guarda nada.",
+      titulo: "Una compra, en el puesto",
+      texto: "Anotas cada compra al pagar, sin escribir prenda por prenda: la tienda ya la ve en Recibir. Es una demo: no se guarda nada.",
     },
-    { id: "foto", ancla: "bolsa.foto", titulo: "La foto del ticket", texto: "Tómale una foto al ticket del proveedor. La tienda la mira al contar para poner el costo de cada prenda." },
-    { id: "marca", ancla: "bolsa.marca", titulo: "La marca", texto: "Toca la marca; el proveedor queda puesto solo. Si la traen dos, te preguntamos quién te la vendió esta vez." },
-    { id: "total", ancla: "bolsa.total", titulo: "El total del ticket", texto: "Lo que dice el ticket, aunque todavía no lo hayas pagado todo." },
-    { id: "prendas", ancla: "bolsa.prendas", titulo: "Cuántas prendas", texto: "Las que van en la bolsa. La tienda las cuenta al llegar y te avisa si falta alguna." },
-    { id: "fecha", ancla: "compra.fecha", titulo: "El día de la compra", texto: "Sale con hoy. Si compraste otro día, cámbialo aquí: con ese día quedan la compra y su pago, y después ya no se corrige." },
-    { id: "pago", ancla: "bolsa.pago", titulo: "Cuándo se paga", texto: "«Ahora» si pagaste algo en el puesto, aunque sea una parte; «Después» si lo paga Compras." },
-    { id: "pagado", ancla: "bolsa.pagado", opcional: true, titulo: "Cuánto pagaste", texto: "Viene con el total. Si pagaste solo una parte, cámbialo: abajo te decimos cuánto queda pendiente con ese proveedor." },
-    { id: "medio", ancla: "bolsa.medio", opcional: true, titulo: "Cómo pagaste", texto: "Yape, efectivo o transferencia. Lo pagado sale de tu plata para compras." },
-    { id: "tienda", ancla: "bolsa.tienda", titulo: "A qué tienda va", texto: "Una o varias. Si la compra se reparte entre tiendas, toca todas: cada una lleva su propia bolsa." },
+    { id: "plata", ancla: "mesa.plata", opcional: true, titulo: "La plata que te queda", texto: "Baja mientras escribes: antes de guardar ya ves cuánto te quedaría después de esta compra." },
+    { id: "foto", ancla: "bolsa.foto", titulo: "La foto del papel", texto: "Tómale una foto al papel del proveedor. La tienda la mira al contar para poner el costo de cada prenda." },
+    { id: "marca", ancla: "bolsa.marca", titulo: "La marca", texto: "Las últimas que compraste salen primero. El proveedor queda puesto solo; si la traen dos, eliges quién te la vendió esta vez." },
+    { id: "total", ancla: "bolsa.total", titulo: "El total del papel", texto: "Lo que dice el papel, aunque todavía no lo hayas pagado todo." },
+    { id: "prendas", ancla: "bolsa.prendas", titulo: "Cuántas prendas", texto: "Las que compraste. La tienda las cuenta al llegar y te avisa si falta alguna." },
+    { id: "pago", ancla: "bolsa.pago", titulo: "Cómo pagaste", texto: "Yape, efectivo o transferencia: sale de tu plata para compras. «Aún no» si lo paga Compras." },
+    { id: "pagado", ancla: "bolsa.pagado", opcional: true, titulo: "Cuánto pagaste", texto: "Viene con el total. Si pagaste solo una parte, cámbialo: al lado dice cuánto le falta a ese proveedor." },
+    { id: "tienda", ancla: "bolsa.tienda", titulo: "A qué tienda va", texto: "Si la compra se reparte, toca «Otra tienda»: cada una lleva su propia bolsa, con su sticker." },
+    { id: "sticker", ancla: "bolsa.sticker", titulo: "El número del sticker", texto: "Pega un sticker del rollo en la bolsa y escribe su número. El que sigue ya sale sugerido, y si uno ya se usó, te avisa." },
     {
       id: "reparto",
       ancla: "bolsa.reparto",
       opcional: true,
       titulo: "Cuánto va a cada tienda",
-      texto: "Con varias tiendas: cuántas prendas, cuánto del ticket y el sticker de cada bolsa. El monto se reparte solo; cámbialo si los precios son distintos. Tiene que sumar el ticket.",
+      texto: "Con varias tiendas, las prendas y el monto se reparten solos. Cámbialos si los precios son distintos: tienen que sumar lo del papel.",
     },
     { id: "tipo", ancla: "bolsa.tipo", titulo: "Qué papel te dieron", texto: "Factura, boleta, nota de venta o ninguno. La serie y el número salen de la foto después." },
-    { id: "sticker", ancla: "bolsa.sticker", titulo: "El número del sticker", texto: "Pega un sticker del rollo en la bolsa y escribe su número. Con él la tienda sabe de quién es la bolsa. Si ya se usó, te avisa." },
-    { id: "guardar", ancla: "bolsa.guardar", titulo: "Guardar la bolsa", texto: "Al guardar ves el número grande de la bolsa y puedes apuntar la siguiente. La tienda ya la ve como «por salir»." },
-    { id: "fin", ancla: null, titulo: "Listo", texto: "Al final del día, en Mis compras, mandas el fardo con todas las bolsas de cada tienda." },
+    { id: "fecha", ancla: "compra.fecha", titulo: "El día de la compra", texto: "Sale con hoy. Si compraste otro día, cámbialo aquí: con ese día quedan la compra y su pago, y después ya no se corrige." },
+    { id: "guardar", ancla: "bolsa.guardar", titulo: "Anotar la compra", texto: "Mientras falta algo, el botón dice qué. Al guardar ves en grande el número que va pegado en la bolsa." },
+    { id: "lista", ancla: "mesa.lista", opcional: true, titulo: "Lo que ya anotaste", texto: "Arriba, lo que falta mandar; abajo, lo que ya salió, por día. Toca una compra para verla: lo que estabas anotando te espera." },
+    { id: "mandar", ancla: "mesa.mandar", opcional: true, titulo: "Mandar a las tiendas", texto: "Al terminar el día, manda desde aquí todas las bolsas que faltan." },
+    { id: "fin", ancla: null, titulo: "Listo", texto: "Anota cada compra en el puesto y, al volver, manda las bolsas. Lo demás de tu ronda está en Mis compras." },
   ],
 };
 

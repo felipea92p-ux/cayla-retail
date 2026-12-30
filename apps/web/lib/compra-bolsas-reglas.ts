@@ -1,14 +1,13 @@
-import type { CampoDeGuia } from "./guia-campos";
 import { leerMontoPlata } from "./monto-plata-reglas";
 import { MONTO_MAXIMO_PLATA, problemaDeMonto } from "./fondos-reglas";
-import { problemaPagado, type MedioPagoCompra, type PagoCompra, type TipoPapel } from "./compra-rapida-reglas";
+import { type MedioPagoCompra, type PagoCompra, type TipoPapel } from "./compra-rapida-reglas";
 import { soles } from "./compras-reglas";
-import { campoFechaDelPapel, fechaDelPapelParaBase, type FechaDelPapel } from "./fecha-del-papel-reglas";
+import { fechaDelPapelParaBase, type FechaDelPapel } from "./fecha-del-papel-reglas";
 
-// Compras por bolsa (ADR-0721): lo que «Apuntar una bolsa» decide sin la base. La compradora apunta, al pagar, lo mínimo de cada bolsa
-// que sale de Lima: la foto del ticket, la marca, el total, cuántas prendas, si pagó ahora (y cuánto y cómo) o se paga después, a qué
+// Compras por bolsa (ADR-0721): lo que «Anotar una compra» decide sin la base. La compradora anota, al pagar, lo mínimo de cada bolsa
+// que sale de Lima: la foto del papel, la marca, el total, cuántas prendas, si pagó ahora (y cuánto y cómo) o se paga después, a qué
 // tienda va, qué papel le dieron y el número del sticker que le pegó a la bolsa. No se escribe prenda por prenda ni el precio de venta:
-// eso lo pone la tienda al contar.
+// eso lo pone la tienda al contar. Qué falta y en qué orden lo pide la mesa: lib/mis-compras-mesa-reglas.ts (ADR-0782).
 
 export const RPC_APUNTAR_BOLSAS = "apuntar_bolsas";
 
@@ -25,7 +24,7 @@ export type ApunteBolsa = {
   total: string;
   prendas: string;
   pago: PagoCompra;
-  /** Una o varias (Felipe 2026-11-28). Con varias, cada una lleva su bolsa: sus prendas, su parte del ticket y su sticker (`reparto`). */
+  /** Una o varias (Felipe 2026-11-28). Con varias, cada una lleva su bolsa: sus prendas, su parte del papel y su sticker (`reparto`). */
   tiendaIds: string[];
   tipo: TipoPapel | null;
   /** El sticker de la bolsa cuando va a una sola tienda. */
@@ -47,18 +46,20 @@ const deCentimos = (c: number) => (c / 100).toFixed(2);
 /**
  * El reparto que se ve: lo escrito por la persona y, donde no escribió, lo que se reparte solo (Felipe 2026-11-28). Las prendas, parejas
  * entre las tiendas (la primera se lleva lo que sobra); el monto, por prendas (la última se lleva el céntimo que sobra), para que la suma
- * dé el ticket mientras nadie lo cambie. Un ticket con precios distintos se corrige a mano: la suma lo dice.
+ * dé el total del papel mientras nadie lo cambie. Uno con precios distintos se corrige a mano: la suma lo dice.
  */
 export function repartoVigente(tiendaIds: readonly string[], prendasTotal: string, total: string, escrito: Reparto): Record<string, FilaReparto> {
-  const n = tiendaIds.length;
   const totalPrendas = leerPrendas(prendasTotal);
-  const prendasDe = (i: number, id: string): string => {
+  // Las prendas que nadie escribió salen de lo que queda: con 20 y dos tiendas, poner 12 en una deja 8 en la otra (ADR-0782).
+  const sinEscribir = tiendaIds.filter((id) => escrito[id]?.prendas === undefined);
+  const porRepartir = totalPrendas === null ? null : totalPrendas - tiendaIds.reduce((a, id) => a + (leerPrendas(escrito[id]?.prendas ?? "") ?? 0), 0);
+  const prendasDe = (id: string): string => {
     const e = escrito[id]?.prendas;
     if (e !== undefined) return e;
-    if (totalPrendas === null || n === 0) return "";
-    return String(Math.floor(totalPrendas / n) + (i === 0 ? totalPrendas % n : 0));
+    if (porRepartir === null || porRepartir < sinEscribir.length) return "";
+    return String(Math.floor(porRepartir / sinEscribir.length) + (id === sinEscribir[0] ? porRepartir % sinEscribir.length : 0));
   };
-  const prendas = tiendaIds.map((id, i) => prendasDe(i, id));
+  const prendas = tiendaIds.map(prendasDe);
   const totalCentimos = (() => {
     const t = leerMontoPlata(total);
     return t === null ? null : centimos(t);
@@ -93,7 +94,7 @@ export function repartoVigente(tiendaIds: readonly string[], prendasTotal: strin
   return filas;
 }
 
-/** Lo que falta o está mal del reparto, en una frase. null si cada bolsa está completa y entre todas suman el ticket. */
+/** Lo que falta o está mal del reparto, en una frase. null si cada bolsa está completa y entre todas suman el papel. */
 export function problemaReparto(tiendaIds: readonly string[], prendasTotal: string, total: string, filas: Record<string, FilaReparto>): string | null {
   const vistos = new Set<number>();
   let sumaPrendas = 0;
@@ -104,9 +105,9 @@ export function problemaReparto(tiendaIds: readonly string[], prendasTotal: stri
     const m = f ? leerMontoPlata(f.monto) : null;
     const s = f ? leerSticker(f.sticker) : null;
     if (p === null) return "Escribe cuántas prendas lleva cada bolsa.";
-    if (m === null || m < 0) return "Escribe cuánto del ticket va en cada bolsa.";
+    if (m === null || m < 0) return "Escribe cuánto del papel va en cada bolsa.";
     // Una bolsa lleva prendas, así que cuesta algo: a S/ 0, la tienda recibiría prendas sin costo (caos semilla 721, Felipe 2026-11-28).
-    if (m === 0) return "Ninguna bolsa va en S/\u00a00: cada una lleva su parte del ticket.";
+    if (m === 0) return "Ninguna bolsa va en S/\u00a00: cada una lleva su parte del papel.";
     if (s === null) return "Escribe el número del sticker de cada bolsa.";
     if (vistos.has(s)) return `Cada bolsa lleva su propio sticker: el ${textoSticker(s)} está dos veces.`;
     vistos.add(s);
@@ -115,8 +116,8 @@ export function problemaReparto(tiendaIds: readonly string[], prendasTotal: stri
   }
   const tp = leerPrendas(prendasTotal);
   const tm = leerMontoPlata(total);
-  if (tp !== null && sumaPrendas !== tp) return `Las bolsas suman ${sumaPrendas} prendas y el ticket dice ${tp}.`;
-  if (tm !== null && sumaMonto !== centimos(tm)) return `Las bolsas suman ${soles(sumaMonto / 100)} y el ticket dice ${soles(tm)}.`;
+  if (tp !== null && sumaPrendas !== tp) return `Las bolsas suman ${sumaPrendas} prendas y el papel dice ${tp}.`;
+  if (tm !== null && sumaMonto !== centimos(tm)) return `Las bolsas suman ${soles(sumaMonto / 100)} y el papel dice ${soles(tm)}.`;
   return null;
 }
 
@@ -144,25 +145,6 @@ export function pagadoDe(pago: PagoCompra): number | null {
   return pago.forma === "despues" ? 0 : leerMontoPlata(pago.pagado);
 }
 
-/**
- * Lo que queda con el proveedor, para la línea de abajo del pago (Felipe 2026-11-28: «abajo diría el pendiente que queda pagarle a ese
- * proveedor»). null mientras falte el total o lo pagado no se lea.
- */
-export function pendienteConElProveedor(
-  total: string,
-  pago: PagoCompra,
-  proveedor: string | null,
-): { texto: string; tono: "debe" | "listo" | "mas" } | null {
-  const t = leerMontoPlata(total);
-  const p = pagadoDe(pago);
-  if (t === null || t <= 0 || p === null) return null;
-  const a = proveedor ? ` a ${proveedor}` : "";
-  const queda = Math.round((t - p) * 100) / 100;
-  if (queda < 0) return { texto: "Pagaste más que el total del ticket: revisa los montos", tono: "mas" };
-  if (queda === 0) return { texto: `Pagado completo${a}`, tono: "listo" };
-  return { texto: `Queda pendiente pagarle ${soles(queda)}${a}`, tono: "debe" };
-}
-
 /** Lo que falta del sticker, en una frase. null si está bien. */
 export function problemaSticker(texto: string): string | null {
   if (!texto.trim()) return "Escribe el número del sticker que pegaste en la bolsa.";
@@ -173,36 +155,6 @@ export function problemaSticker(texto: string): string | null {
 export function problemaPrendas(texto: string): string | null {
   if (!texto.trim()) return "Escribe cuántas prendas lleva la bolsa.";
   return leerPrendas(texto) === null ? `Cuántas prendas: un número de 1 a ${PRENDAS_MAXIMAS}.` : null;
-}
-
-type Responsable = { esPersona: boolean; listo: boolean; motivo: string | null };
-
-/** La guía de foco de «Apuntar una bolsa», en el orden de la pantalla (ADR-0284). La foto conviene pero no bloquea: «Sin papel» no la tiene. */
-export function camposBolsa(v: ApunteBolsa, r: Responsable): CampoDeGuia[] {
-  const total = problemaDeMonto(v.total, undefined, MONTO_MAXIMO_PLATA);
-  const prendas = problemaPrendas(v.prendas);
-  const pagado = v.pago.forma === "ahora" ? problemaPagado(v.pago.pagado, v.total) : null;
-  const sticker = problemaSticker(v.sticker);
-  const varias = v.tiendaIds.length > 1;
-  const reparto = varias ? problemaReparto(v.tiendaIds, v.prendas, v.total, repartoVigente(v.tiendaIds, v.prendas, v.total, v.reparto)) : null;
-  return [
-    { id: "foto", nombre: "La foto del ticket", requerido: false, sugerido: v.tipo !== "sin_comprobante", hecho: v.conFoto, pendiente: "Tómale una foto al ticket." },
-    { id: "marca", nombre: "La marca", requerido: true, hecho: v.marca !== null, pendiente: "Elige de qué marca es." },
-    { id: "total", nombre: "El total del ticket", requerido: true, hecho: total === null, pendiente: total ?? "" },
-    { id: "prendas", nombre: "Cuántas prendas", requerido: true, hecho: prendas === null, pendiente: prendas ?? "" },
-    ...(v.fecha ? [campoFechaDelPapel(v.fecha.valor, v.fecha.hoy)] : []),
-    ...(v.pago.forma === "ahora"
-      ? [
-          { id: "pagado", nombre: "Cuánto pagaste", requerido: true, hecho: pagado === null, pendiente: pagado ?? "" },
-          { id: "medio", nombre: "Cómo pagaste", requerido: true, hecho: v.pago.medio !== null, pendiente: "Elige cómo pagaste." },
-        ]
-      : []),
-    { id: "tienda", nombre: "A qué tienda va", requerido: true, hecho: v.tiendaIds.length > 0, pendiente: "Elige a qué tienda va." },
-    ...(varias ? [{ id: "reparto", nombre: "Cuánto va a cada tienda", requerido: true, hecho: reparto === null, pendiente: reparto ?? "" }] : []),
-    { id: "tipo", nombre: "Qué papel te dieron", requerido: true, hecho: v.tipo !== null, pendiente: "Elige qué papel te dieron." },
-    ...(varias ? [] : [{ id: "sticker", nombre: "El número del sticker", requerido: true, hecho: sticker === null, pendiente: sticker ?? "" }]),
-    ...(r.esPersona ? [] : [{ id: "responsable", nombre: "Quién compró", requerido: true, hecho: r.listo, pendiente: r.motivo ?? "Elige quién compró." }]),
-  ];
 }
 
 /** Lo que va a la base: el pago y una bolsa por tienda. Supone el apunte completo (la guía no deja guardar sin él). */

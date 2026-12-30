@@ -15,8 +15,8 @@ export function EtiquetaBolsa({ sigla, sticker, prendas, marca }: { sigla: strin
   );
 }
 
-/** La misma, en chico, para la fila de un envío: la tienda y cuántas prendas lleva. */
-export function EtiquetaDeEnvio({ sigla, prendas }: { sigla: string; prendas: number }) {
+/** La misma, en chico: en la fila de un envío, la tienda y cuántas prendas lleva; en una compra, la tienda y el sticker de esa bolsa. */
+export function EtiquetaDeEnvio({ sigla, prendas }: { sigla: string; prendas: number | string }) {
   return (
     <span className="mcs-etq papel-fijo" data-talla="mini" aria-hidden>
       <em>{sigla}</em>

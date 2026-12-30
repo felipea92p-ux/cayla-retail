@@ -77,7 +77,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   "/compras/mi-plata/envios": { estado: "no-aplica", motivo: "Solo redirige a la pestaña «Mis envíos» de Mis compras (ADR-0782)." },
   "/compras/mi-plata/rondas": { estado: "no-aplica", motivo: "Solo redirige a la pestaña «Rondas anteriores» de Mis compras (ADR-0782)." },
   "/compras/mi-plata/compra": { estado: "aplicada", evidencia: ["components/mi-plata/RegistrarCompra.tsx"] },
-  "/compras/mi-plata/bolsa": { estado: "aplicada", evidencia: ["components/mi-plata/ApuntarBolsa.tsx"] },
+  "/compras/mi-plata/bolsa": { estado: "aplicada", evidencia: ["components/mi-plata/mesa/FormularioDeCompra.tsx"] },
   "/compras/notas-credito": { estado: "no-aplica", motivo: "Redirige al Historial de compras: Notas de crédito se retiró (ADR-0480)." },
   "/compras/ordenes": { estado: "no-aplica", motivo: "Lista de órdenes de compra (ADR-0362): se mira y se filtra, no se llena. Lo que se llena (proveedor, destino, líneas) vive en «Nueva orden de compra», con su guía." },
   "/compras/ordenes/comprobante/[id]": { estado: "aplicada", evidencia: ["components/ordenes-compra/RegistrarComprobanteOrden.tsx"] },

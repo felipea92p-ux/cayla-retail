@@ -46,7 +46,7 @@
       "Boton «Volver a»",
       "Boton «Seguir con lo mío»",
       "Boton «Salir»",
-      "ComboBuscable «{elegida?.personaId ?? \"\"}»"
+      "Desplegable «{elegida?.personaId ?? MIAS}»"
     ],
     "components/mi-plata/RegistrarCompra.tsx": [
       "Volver «→() => setPaso(atras)»",
