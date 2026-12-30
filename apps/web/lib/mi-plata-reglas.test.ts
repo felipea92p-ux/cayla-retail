@@ -91,7 +91,7 @@ describe("leerMiPlata: lo que tiene para comprar es su fondo más lo por confirm
       compras: [{ id: "c", proveedor: "Textiles Rosa", tipo: "boleta", monto: 450, estado: "por_completar", fecha: "2026-10-22", prendas: 16, tiendas: ["Tienda TRU"], por_mandar: ["Tienda TRU", 3] }, { id: "x" }],
     });
     expect(p).toMatchObject({ tiene: 50, comprasPorCompletar: 450 });
-    expect(p?.compras).toEqual([{ id: "c", proveedor: "Textiles Rosa", tipo: "boleta", monto: 450, pagado: 450, medioPago: null, porCompletar: true, fecha: "2026-10-22", creadoEn: "", rondaId: null, ronda: null, prendas: 16, tiendas: ["Tienda TRU"], porMandar: ["Tienda TRU"], bolsas: [] }]);
+    expect(p?.compras).toEqual([{ id: "c", proveedor: "Textiles Rosa", tipo: "boleta", monto: 450, pagado: 450, medioPago: null, porCompletar: true, fecha: "2026-10-22", creadoEn: "", rondaId: null, ronda: null, prendas: 16, tiendas: ["Tienda TRU"], porMandar: ["Tienda TRU"], bolsas: [], conFoto: null }]);
   });
 
   it("ADR-0721: una compra por bolsas toma sus prendas, tiendas y lo que falta mandar de sus bolsas", () => {

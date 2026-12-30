@@ -8,7 +8,7 @@
       "Volver «/compras/mi-plata»"
     ],
     "components/mi-plata/AbrirRonda.tsx": [
-      "Boton «Abrir mi ronda»"
+      "Boton «mi-plata.abrir-ronda»"
     ],
     "components/mi-plata/ApuntarBolsa.tsx": [
       "Boton «Apuntar otra bolsa»",

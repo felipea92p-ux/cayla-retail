@@ -1,10 +1,9 @@
 "use client";
 
-import { AccionDelDia } from "./AccionDelDia";
 import { CamposDelGasto } from "./CamposDelGasto";
 import { useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { Receipt } from "lucide-react";
+import { Minus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
@@ -30,23 +29,25 @@ import { camposPapelAlAnotar, papelAlAnotar, papelesParaGasto, type PapelGasto }
 // abrir la hoja: si la conexión se corta y vuelve a tocar, la base devuelve lo que ya quedó en vez de anotarlo dos veces. La foto se sube
 // antes y su ruta se guarda, por lo mismo.
 
-/** `compacta`: la fila de la columna de acciones de «Mis compras» compacta (`AccionDelDia compacta`). */
-export function AnotarGasto({ compacta = false }: { compacta?: boolean }) {
+export function AnotarGasto() {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLElement | null>(null);
   return (
     <>
-      <AccionDelDia
-        guia="mi-plata.gaste"
-        compacta={compacta}
-        titulo="Gasté en otra cosa"
-        detalle="Taxi, cargador, comida…"
-        icono={<Receipt className="h-5 w-5" aria-hidden />}
+      <Boton
+        type="button"
+        aria-haspopup="dialog"
+        data-guia="mi-plata.gaste"
         onClick={(e) => {
           origen.current = e.currentTarget;
           setAbierta(true);
         }}
-      />
+      >
+        <span className="inline-flex items-center gap-2">
+          <Minus aria-hidden className="h-4 w-4" />
+          Otro gasto
+        </span>
+      </Boton>
       {abierta && <AnotarGastoModal onClose={() => setAbierta(false)} volverA={origen} />}
     </>
   );

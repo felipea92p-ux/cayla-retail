@@ -1885,7 +1885,7 @@ ESCENARIOS.push(
   { id: "fondos.bandeja-gasto", soloPorId: true, ruta: "/compras/fondos", cuentas: ["admin"], abre: '[data-guia="fondos.gasto-detalle"]', nombre: "Revisar compras · un gasto por revisar (necesita uno)", preparar: clicGuia("fondos.cifra-gasto") },
   { id: "fondos.bandeja-cierre", soloPorId: true, ruta: "/compras/fondos", cuentas: ["admin"], abre: '[data-guia="fondos.cierre-detalle"]', nombre: "Revisar compras · un cierre del día por recibir (necesita uno)", preparar: clicGuia("fondos.cifra-cierre") },
   // Las hojas del celular de Mi plata (rediseño): «Gasté en otra cosa» y «Mandar a la tienda» (necesita algo por mandar).
-  { id: "mi-plata.gasto", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Gasté en otra cosa»", preparar: clicRol("button", /Gasté en otra cosa/i) },
+  { id: "mi-plata.gasto", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Otro gasto»", preparar: clicGuia("mi-plata.gaste") },
   { id: "mi-plata.mandar", soloPorId: true, ruta: "/compras/mi-plata", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Mis compras · «Mandar a la tienda» (necesita algo por mandar)", preparar: clicRol("button", /Falta mandar/i) },
   // Mis compras, auditoría 2026-10-27: lo que faltaba de la pantalla de la compradora. Casi todo necesita una ronda (abierta o cerrada) con datos
   // en la base local, así que va solo por id; ninguno guarda (la «Listo» de «Compré ropa» solo aparece tras guardar la compra: no se audita).
@@ -1910,18 +1910,18 @@ ESCENARIOS.push(
   { id: "compra.prendas", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: '[data-guia="compra.habituales"], [data-guia="compra.algo-nuevo"]', nombre: "Compré ropa · paso 2: las prendas del proveedor y «Algo nuevo»", preparar: elegirProveedorDeLaCompra },
   { id: "compra.hoja-prenda", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Compré ropa · la hoja de una prenda de siempre (cuántas, costo, venta y tienda)", preparar: secuencia(elegirProveedorDeLaCompra, async (pagina) => { await pagina.locator('[data-guia="compra.habituales"] button').first().click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
   { id: "compra.algo-nuevo", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Compré ropa · la hoja «Algo nuevo» (qué es, marca y cómo se llama)", preparar: secuencia(elegirProveedorDeLaCompra, clicGuia("compra.algo-nuevo")) },
-  // Mis envíos (solo lectura): la tabla con su buscador y filtros, la vista de rondas anteriores y el detalle de un envío con su código.
-  { id: "mis-envios.tabla", ruta: "/compras/mi-plata/envios", cuentas: ["admin"], abre: '[data-guia="mis-envios.alcance"]', nombre: "Mis envíos · «Esta ronda», con su buscador y sus filtros", preparar: (pagina) => esperar(pagina, 600) },
-  { id: "mis-envios.anteriores", ruta: "/compras/mi-plata/envios", cuentas: ["admin"], abre: '[data-guia="mis-envios.anteriores"]', nombre: "Mis envíos · «Rondas anteriores»", preparar: clicGuia("mis-envios.tab-anteriores") },
+  // Las pestañas de Mis compras (ADR-0782): los envíos y las rondas anteriores van en la dirección, y el detalle de un envío con su código.
+  { id: "mis-envios.lista", ruta: "/compras/mi-plata?ver=envios", cuentas: ["admin"], abre: '[data-guia="mi-plata.envios"]', nombre: "Mis compras · la pestaña «Mis envíos», con su buscador y sus filtros", preparar: (pagina) => esperar(pagina, 600) },
+  { id: "mis-envios.anteriores", ruta: "/compras/mi-plata?ver=rondas", cuentas: ["admin"], abre: '[data-guia="mi-plata.antes"]', nombre: "Mis compras · la pestaña «Rondas anteriores»", preparar: (pagina) => esperar(pagina, 600) },
   {
     id: "mis-envios.hoja",
     soloPorId: true,
-    ruta: "/compras/mi-plata/envios",
+    ruta: "/compras/mi-plata?ver=envios",
     cuentas: ["admin"],
     abre: "[role=dialog] .envio-codigo",
-    nombre: "Mis envíos · el detalle de un envío con su código (necesita un envío en la ronda abierta)",
+    nombre: "Mis compras · el detalle de un envío con su código (necesita un envío)",
     async preparar(pagina) {
-      await pagina.locator('[data-guia="mis-envios.esta"] button[aria-haspopup="dialog"]:visible').first().click({ timeout: 8000 });
+      await pagina.locator('[data-guia="mi-plata.envios"] button[aria-haspopup="dialog"]:visible').first().click({ timeout: 8000 });
       await esperar(pagina, 1100);
     },
   },

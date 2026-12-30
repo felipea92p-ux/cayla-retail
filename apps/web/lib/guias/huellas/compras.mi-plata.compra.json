@@ -16,7 +16,7 @@
       "Casilla «{`${c.nombre}»"
     ],
     "components/mi-plata/AbrirRonda.tsx": [
-      "Boton «Abrir mi ronda»"
+      "Boton «mi-plata.abrir-ronda»"
     ],
     "components/mi-plata/ChipsConOtra.tsx": [
       "Desplegable «{fuera}»",

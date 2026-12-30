@@ -1,10 +1,9 @@
 "use client";
 
-import { AccionDelDia } from "./AccionDelDia";
 import { TarjetaFoto } from "./TarjetaFoto";
 import { useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { HandCoins } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton, CampoMonto } from "@/components/ui/campos";
@@ -57,33 +56,31 @@ export function AnotarPlata({
   puedeYaTenia,
   bancos,
   cuentas,
-  ancha = false,
-  compacta = false,
 }: {
   puedeYaTenia: boolean;
   bancos: CuentaOpcion[];
   /** Bancos y cajas fuertes de CAYLA: de dónde salió la plata cuando un Propietario la anota por otra persona (ADR-0741). */
   cuentas: CuentaOpcion[];
-  ancha?: boolean;
-  /** La fila de la columna de acciones de «Mis compras» compacta (`AccionDelDia compacta`). */
-  compacta?: boolean;
 }) {
+  const por = usePorOtra();
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLElement | null>(null);
   return (
     <>
-      <AccionDelDia
-        guia="mi-plata.me-dieron"
-        ancha={ancha}
-        compacta={compacta}
-        titulo="Me dieron plata"
-        detalle={ancha ? "Se puede anotar antes de abrir la ronda" : "Yape, transferencia o efectivo"}
-        icono={<HandCoins className="h-5 w-5" aria-hidden />}
+      <Boton
+        type="button"
+        aria-haspopup="dialog"
+        data-guia="mi-plata.me-dieron"
         onClick={(e) => {
           origen.current = e.currentTarget;
           setAbierta(true);
         }}
-      />
+      >
+        <span className="inline-flex items-center gap-2">
+          <Plus aria-hidden className="h-4 w-4" />
+          {por ? "Le dieron plata" : "Me dieron plata"}
+        </span>
+      </Boton>
       {abierta && <AnotarPlataModal puedeYaTenia={puedeYaTenia} bancos={bancos} cuentas={cuentas} onClose={() => setAbierta(false)} volverA={origen} />}
     </>
   );

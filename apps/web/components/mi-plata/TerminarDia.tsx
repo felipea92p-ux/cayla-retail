@@ -1,8 +1,7 @@
 "use client";
 
-import { useRef, useState, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { Flag } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
@@ -39,9 +38,7 @@ const OPCIONES: Record<Exclude<DecisionCierre, "le_deben">, string> = {
 };
 
 /**
- * «Cerrar mi ronda»: el botón y su hoja. Vive en la tarjeta «Lo que sigue» (maqueta docs/maquetas/mis-compras-compacto-2026-11/, Felipe
- * 2026-11-30): antes era una franja propia al pie de la pantalla, lejos del camino y de «Para mandar». El botón siempre se puede tocar: la
- * hoja es la que dice «Antes, manda». `peso`: fantasma mientras falte mandar o anotar; primario cuando cerrar es lo que sigue.
+ * «Cerrar mi ronda»: el botón y su hoja. Va en la placa de lo que sigue cuando ya no falta mandar nada (ADR-0782).
  * `envios`: los de la ronda abierta, para verlos antes de cerrarla (Felipe 2026-10-26); `null` si no se pudieron leer.
  */
 export function BotonCerrarRonda({
@@ -49,15 +46,14 @@ export function BotonCerrarRonda({
   envios,
   hoy,
   cuentasDevolver = [],
-  peso = "fantasma",
-  className = "",
+  texto,
 }: {
   plata: Plata;
   envios: EnvioMio[] | null;
   hoy?: string;
   cuentasDevolver?: CuentaOpcion[];
-  peso?: "primario" | "fantasma";
-  className?: string;
+  /** Lo que dice el botón: lo pone la placa de lo que sigue. */
+  texto: ReactNode;
 }) {
   const [abierta, setAbierta] = useState(false);
   const origen = useRef<HTMLElement | null>(null);
@@ -65,19 +61,15 @@ export function BotonCerrarRonda({
   return (
     <>
       <Boton
-        peso={peso}
-        className={className}
+        type="button"
+        aria-haspopup="dialog"
         data-guia="mi-plata.termine"
         onClick={(e) => {
           origen.current = e.currentTarget;
           setAbierta(true);
         }}
       >
-        {/* El ícono y el texto en una fila: sueltos, el botón los apilaba (el ícono arriba y el texto abajo, a doble alto). */}
-        <span className="inline-flex items-center gap-2">
-          <Flag className="h-4 w-4" aria-hidden />
-          Cerrar mi ronda
-        </span>
+        {texto}
       </Boton>
       {abierta && <TerminarModal plata={plata} envios={envios} hoy={hoy} cuentasDevolver={cuentasDevolver} onClose={() => setAbierta(false)} volverA={origen} />}
     </>

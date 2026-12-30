@@ -2,30 +2,25 @@
   "guia": "compras.mi-plata",
   "ruta": "/compras/mi-plata",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 95,
+  "total": 90,
   "controles": {
     "app/(app)/compras/mi-plata/page.tsx": [
-      "BotonVer «(sin nombre)»",
-      "BotonVer «Mis envíos»"
+      "BotonEnlace «mi-plata.compre»"
     ],
     "components/fondos/FichasCuenta.tsx": [
       "CampoSelect «{etiqueta}»",
       "button «→() => onValor(c.id)»"
     ],
     "components/mi-plata/AbrirRonda.tsx": [
-      "Boton «Abrir mi ronda»"
-    ],
-    "components/mi-plata/AccionDelDia.tsx": [
-      "Link «{guia}»",
-      "button «{guia}»",
-      "Link «{guia}» #2",
-      "button «{guia}» #2"
+      "Boton «mi-plata.abrir-ronda»"
     ],
     "components/mi-plata/AnotarGasto.tsx": [
+      "Boton «mi-plata.gaste»",
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ],
     "components/mi-plata/AnotarPlata.tsx": [
+      "Boton «mi-plata.me-dieron»",
       "Casilla «{`${MEDIOS_PLATA.ya_tenia.nombre}»",
       "CampoMonto «mi-plata.monto»",
       "CampoFecha «¿Qué día te llegó?»",
@@ -54,9 +49,6 @@
     "components/mi-plata/FichasDePapel.tsx": [
       "button «{PAPELES_GASTO[k].ayuda}»"
     ],
-    "components/mi-plata/FilaEnvio.tsx": [
-      "button «{abierta && <HojaEnvio e={e}»"
-    ],
     "components/mi-plata/HojaCorregirCompra.tsx": [
       "button «{nombre}»",
       "button «Papel y pago»",
@@ -81,27 +73,26 @@
       "Boton «Cancelar»",
       "Boton «{guia.frase ?? undefined}»"
     ],
+    "components/mi-plata/HojaDeRonda.tsx": [
+      "Boton «Abrirlos en Mis envíos»"
+    ],
     "components/mi-plata/HojaEnvio.tsx": [
       "Boton «Anular envío»"
     ],
-    "components/mi-plata/ListaDelDia.tsx": [
-      "button «{cara}»",
-      "button «{e.titulo}»",
-      "button «→() => setAbierta(true)»",
-      "BotonVerMas «{`Ver ${historial.length}»",
-      "BotonVerMas «{`Ver ${guardadas.length}»",
-      "BotonVerMas «{`Ver ${masRondas.length}»"
-    ],
-    "components/mi-plata/ListaPorDia.tsx": [
-      "button «{horaDeMovimiento(m) ?? \"—\"}»",
-      "button «{icono}»",
-      "button «{horaDeMovimiento(primera) ?? \"—\"}»",
-      "button «{icono}» #2",
+    "components/mi-plata/ListaDeMisCompras.tsx": [
+      "SegmentoDeslizante «Qué ver»",
+      "DesplegablePildora «Filtros»",
+      "FiltroPuesto «{`Quitar ${nombreDelFiltro(f)}»",
+      "BotonLimpiar «Limpiar filtros»",
+      "BotonVerMas «{quedan > POR_VEZ ? `Ver ${POR_VEZ}»",
       "button «{d.nombre}»",
-      "button «{f.texto}»"
-    ],
-    "components/mi-plata/LoQueSigue.tsx": [
-      "Boton «mi-plata.mandar»"
+      "button «{voz.tuya ? \"Te\" : \"Le\"}»",
+      "button «{f.titulo}»",
+      "button «{f.tienda}»",
+      "Boton «{`Ver ${e.numero}»",
+      "button «{f.titulo}» #2",
+      "button «{m.nombre}»",
+      "Boton «{`Completar ${m.nombre}»"
     ],
     "components/mi-plata/MandarATienda.tsx": [
       "button «{guia}»",
@@ -109,16 +100,15 @@
       "BotonVer «Ver mis envíos»",
       "Boton «{t === porMandar[0] ? \"mi-plata.mandar-uno\" : undefined}»"
     ],
-    "components/mi-plata/ParaMandar.tsx": [
-      "Boton «mi-plata.mandar»"
-    ],
-    "components/mi-plata/PlegableEnCelular.tsx": [
-      "button «{icono}»"
+    "components/mi-plata/PlacasDeMisCompras.tsx": [
+      "button «Verlo en la lista»",
+      "button «{`${b.sticker ? `Sticker ${b.sticker}»",
+      "Boton «mi-plata.mandar»",
+      "BotonEnlace «{s.boton}»",
+      "Boton «mi-plata.ultima-detalle»"
     ],
     "components/mi-plata/PorDefinir.tsx": [
       "Boton «Definir»",
-      "BotonVerMas «{`Ver ${modelos.length - EN_COLUMNA}»",
-      "Boton «Definir» #2",
       "CampoSelect «¿Qué es?»",
       "CampoMonto «Se vende a»",
       "ComboResponsable «{responsable}»",
@@ -132,10 +122,7 @@
       "ComboBuscable «{elegida?.personaId ?? \"\"}»"
     ],
     "components/mi-plata/ReabrirRonda.tsx": [
-      "Boton «Reabrir»"
-    ],
-    "components/mi-plata/TablaDeLaRonda.tsx": [
-      "button «{horaDeMovimiento(m) ?? \"—\"}»"
+      "Boton «mi-plata.reabrir-ronda»"
     ],
     "components/mi-plata/TarjetaFoto.tsx": [
       "input «(sin nombre)»"
@@ -145,10 +132,6 @@
       "button «{OPCIONES[k]}»",
       "Boton «Cancelar»",
       "Boton «mi-plata.terminar»"
-    ],
-    "components/mi-plata/UltimaRonda.tsx": [
-      "Boton «mi-plata.ultima-detalle»",
-      "BotonEnlace «Mis envíos»"
     ],
     "components/ordenes-compra/AnularEnvioModal.tsx": [
       "CampoTexto «Por qué se anula»",

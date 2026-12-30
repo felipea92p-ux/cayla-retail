@@ -10,7 +10,7 @@ import { HojaCorregirGasto } from "./HojaCorregirGasto";
 import { horaDeMovimiento, queHaraCompras, type MovimientoCompradora } from "@/lib/mi-plata-reglas";
 
 /** La hoja de una fila: la cuenta como en un cuaderno (hora, detalle, monto), su estado y qué hará Compras. Solo se lee: se cierra con la ×. */
-export function DetalleDeFila({ m, onClose, volverA }: { m: MovimientoCompradora; onClose: () => void; volverA: RefObject<HTMLButtonElement | null> }) {
+export function DetalleDeFila({ m, onClose, volverA }: { m: MovimientoCompradora; onClose: () => void; volverA: RefObject<HTMLElement | null> }) {
   // Corregir una compra (ADR-0561): una compra que Compras aún no completa. «Corregir» cambia esta hoja por la de corregir (nunca una hoja sobre
   // otra: el «atrás» del teléfono cierra de a una); la base vuelve a decidir al abrirla (ronda abierta, sin envíos que lo impidan…).
   const [corrigiendo, setCorrigiendo] = useState(false);

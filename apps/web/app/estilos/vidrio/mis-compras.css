@@ -1,0 +1,193 @@
+/* =====================================================================
+   MIS COMPRAS (ADR-0782, Felipe 2026-12-29; maqueta docs/maquetas/mis-compras-mesa-2026-12). Las medidas son las de la maqueta aprobada; la ficha,
+   docs/milimetro/mis-compras-mesa.md.
+
+   Dos placas (tu plata y lo que sigue) y, debajo, UNA tarjeta con las pestañas, el buscador, los filtros y las filas. Dos objetos se reconocen de
+   lejos: la etiqueta de la bolsa (`.mcs-etq`, lo que la compradora pega y la tienda busca) y el papel de la compra (`.mcs-papel`). Son papel de
+   verdad: llevan `papel-fijo` y no se oscurecen. Lo demás, solo recetas de recetas.css y tokens. Decide por el ancho de la pantalla de adentro.
+   ===================================================================== */
+
+.mcs { container: mcs / inline-size; display: grid; gap: 18px; min-width: 0; }
+
+/* ---------- Las placas ---------- */
+.mcs-placa, .mcs-lista { min-width: 0; border: 1px solid var(--serena-borde); border-radius: var(--radius-tarjeta); background: var(--serena-fondo); box-shadow: var(--serena-sombra); }
+.mcs-dos { display: grid; grid-template-columns: minmax(400px, 1fr) minmax(0, 1.35fr); gap: 18px; }
+.mcs-placa { display: grid; align-content: space-between; gap: 18px; padding: 26px 28px; animation: cayla-entrada 420ms var(--ease-cayla) backwards; }
+.mcs-ojo { font-size: var(--text-xs); font-weight: 500; color: var(--color-tenue); }
+.mcs-sub { font-size: var(--text-detalle); color: var(--color-tenue); }
+.mcs-cifra { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; white-space: nowrap; font-size: var(--text-xl); font-weight: 550; color: var(--color-secundario); font-variant-numeric: tabular-nums; }
+.mcs-cifra b { font-family: var(--font-serif); font-size: 92px; font-weight: 500; line-height: 0.86; letter-spacing: -0.035em; font-variant-numeric: lining-nums; color: var(--color-tinta); }
+.mcs-cifra b + span { margin-left: -2px; }
+.mcs-cifra[data-larga] b { font-size: 64px; }
+.mcs-cuenta { display: grid; gap: 12px; }
+.mcs-partes { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 2px; margin: 0 -10px; }
+.mcs-parte { padding: 6px 10px; border-radius: var(--radius-lg); text-align: left; }
+.mcs-parte span { display: block; font-size: var(--text-xs); color: var(--color-tenue); }
+.mcs-parte b { font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
+@media (hover: hover) {
+  button.mcs-parte:hover { background: var(--pozo-fondo); }
+}
+.mcs-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.mcs-plata .mcs-pie { gap: 10px; }
+.mcs-pie .btn-cayla { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+/* Lo que se toca a cada rato es más grande: «Anotar compra» en la cabecera y el paso que sigue en su placa. */
+.mcs-grande.btn-cayla, .mcs-sigue .mcs-pie .btn-cayla { min-height: 52px; padding-inline: 24px; font-size: var(--text-sm); font-weight: 550; letter-spacing: 0; text-transform: none; }
+.mcs-sigue .mcs-pie .btn-cayla + .btn-cayla { min-height: 44px; font-size: var(--text-detalle); }
+.mcs-nota { margin-top: -6px; font-size: var(--text-detalle); color: var(--color-tenue); }
+
+/* La barra de la portada: 8 px, lisa. */
+.mcs .barra-avance:not([data-sobre-tinta]) { --tubo-aire: 0px; height: 8px; border: 0; background: color-mix(in srgb, var(--color-tinta) 9%, transparent); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-sombra) 14%, transparent); }
+.mcs .barra-avance:not([data-sobre-tinta]) .barra-avance-lleno { background: var(--col); box-shadow: none; }
+
+/* Lo que sigue: el camino de la ronda en una línea, una frase y las etiquetas de las bolsas que faltan. */
+.mcs-pasos { display: flex; font-size: var(--text-xs); color: var(--color-tenue); }
+.mcs-pasos li { display: flex; align-items: center; gap: 6px; }
+.mcs-pasos li + li::before { content: ""; width: 26px; height: 1px; margin: 0 10px; background: var(--color-borde-control); opacity: 0.6; }
+.mcs-pasos svg { width: 14px; height: 14px; color: var(--color-verde-profundo); }
+.mcs-pasos li[data-va] { font-weight: 650; color: var(--color-tinta); }
+.mcs-titulo { font-family: var(--font-serif); font-size: 38px; font-weight: 500; line-height: 1.08; letter-spacing: -0.01em; color: var(--color-tinta); }
+.mcs-sigue .mcs-detalle { margin-top: 6px; font-size: var(--text-sm); color: var(--color-secundario); }
+.mcs-perchero { display: flex; gap: 10px; margin: 0 -2px -8px; padding: 2px 2px 14px; }
+.mcs-perchero > li { flex: none; }
+.mcs-perchero button { display: block; border-radius: var(--radius-sm); transition: transform 160ms var(--ease-cayla); }
+@media (hover: hover) {
+  .mcs-perchero button:hover { transform: translateY(-3px); }
+}
+.mcs-perchero > .mcs-mas { align-self: center; padding: 0 8px; font-size: var(--text-detalle); white-space: nowrap; color: var(--color-tenue); }
+
+/* ---------- La etiqueta de la bolsa ---------- */
+.mcs-etq {
+  width: 84px; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; border-radius: var(--radius-sm); background: var(--color-papel); color: var(--color-tinta); text-align: center;
+  font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-tinta) 14%, transparent), 0 8px 16px -10px color-mix(in srgb, var(--color-sombra) 44%, transparent);
+}
+.mcs-etq em { background: var(--color-tinta); color: var(--color-crema); font-style: normal; font-size: var(--text-xs); font-weight: 650; line-height: 22px; letter-spacing: 0.06em; }
+.mcs-etq b { display: block; padding: 13px 0 7px; font-size: var(--text-xl); font-weight: 650; line-height: 1; }
+.mcs-etq b[data-cuenta] { padding: 11px 4px 5px; font-size: var(--text-detalle); line-height: 1.2; }
+.mcs-etq span { display: block; overflow: hidden; padding: 0 5px 8px; font-size: var(--text-xs); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; color: var(--color-secundario); }
+.mcs-etq[data-talla="mini"] { width: 46px; }
+.mcs-etq[data-talla="mini"] em { line-height: 18px; letter-spacing: 0; }
+.mcs-etq[data-talla="mini"] b { padding: 8px 0; font-size: var(--text-sm); }
+
+/* ---------- El papel de la compra, en chico ---------- */
+.mcs-papel { --z: 5px; position: relative; width: 36px; aspect-ratio: 4 / 5; flex: none; display: grid; align-content: start; gap: 4px; padding: 8px 6px; isolation: isolate; filter: drop-shadow(0 0 0.8px color-mix(in srgb, var(--color-tinta) 69%, transparent)) drop-shadow(0 3px 5px color-mix(in srgb, var(--color-sombra) 19%, transparent)); }
+.mcs-papel::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-papel);
+  -webkit-mask: conic-gradient(from -45deg at bottom, transparent, var(--color-tinta) 1deg 89deg, transparent 90deg) 50% / calc(2 * var(--z)) 100%;
+  mask: conic-gradient(from -45deg at bottom, transparent, var(--color-tinta) 1deg 89deg, transparent 90deg) 50% / calc(2 * var(--z)) 100%;
+}
+.mcs-papel i { display: block; height: 2px; border-radius: 999px; background: color-mix(in srgb, var(--color-tinta) 27%, transparent); }
+.mcs-papel i:nth-child(1) { width: 70%; background: color-mix(in srgb, var(--color-tinta) 50%, transparent); }
+.mcs-papel i:nth-child(3) { width: 80%; }
+.mcs-papel i:nth-child(5) { width: 45%; justify-self: end; }
+/* Sin foto, o lo que no tiene papel: el hueco punteado con su ícono. */
+.mcs-hueco { width: 36px; aspect-ratio: 4 / 5; flex: none; display: grid; place-items: center; border: 1.5px dashed var(--color-borde-control); border-radius: var(--radius-sm); color: var(--color-tenue); }
+.mcs-hueco svg, .mcs-moneda svg { width: 16px; height: 16px; }
+.mcs-moneda { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); color: var(--color-secundario); }
+
+/* ---------- La lista: pestañas, buscador y filtros arriba; debajo, las filas ---------- */
+.mcs-lista { overflow: hidden; scroll-margin-top: 1.5rem; }
+.mcs-herr { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--hilo-fila); }
+.mcs-herr .segmento-cayla { max-width: 100%; height: auto; padding: 4px; border: 0; }
+.mcs-herr .segmento-cayla > .cmp-ind-gota { top: 4px; bottom: 4px; box-shadow: var(--gota-luz); }
+.mcs-herr .segmento-cayla__opcion { min-height: 36px; gap: 8px; padding: 0 14px; font-size: var(--text-detalle); font-weight: 550; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--color-secundario); }
+.mcs-herr .segmento-cayla__opcion[aria-checked="true"] { color: var(--color-tinta); }
+.mcs-herr .segmento-cayla__opcion > .pildora-cayla__n { min-width: 0; height: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: var(--text-xs); font-weight: 500; color: var(--color-tenue); }
+.mcs-busca { display: flex; flex: 0 1 390px; align-items: center; gap: 10px; margin-left: auto; }
+.mcs-busca .buscador { flex: 1; min-width: 0; height: 44px; gap: 10px; padding: 0 16px; border-radius: 999px; }
+.mcs-busca .buscador input, .mcs-busca .buscador input::placeholder { font-size: var(--text-sm); }
+.mcs-busca .buscador-icono { width: 18px; height: 18px; color: var(--color-tinta); } /* unificar-fijo: el tamaño de la maqueta aprobada, en un campo de 44 px (ADR-0782) */
+/* «Filtros»: la píldora del ERP en su forma de solo ícono, redonda, con cuántos hay puestos en la esquina. */
+.mcs-filtros { position: relative; flex: none; }
+.mcs-filtros .pildora-filtro { width: 44px; height: 44px; justify-content: center; border: 1px solid var(--color-borde-control); border-radius: 50%; background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); color: var(--color-tinta); }
+.mcs-filtros .pildora-filtro-boton { width: 100%; height: 100%; justify-content: center; padding: 0; color: inherit; }
+.mcs-filtros .pildora-filtro .pildora-filtro-icono { width: 18px; height: 18px; color: inherit; opacity: 1; } /* unificar-fijo: igual al del buscador que tiene al lado */
+.mcs-filtros :is(.pildora-filtro-nombre, .pildora-filtro-valor, .pildora-filtro-flecha, .pildora-filtro-quitar, .pildora-filtro-punto) { display: none; }
+.mcs-filtros-n { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--color-tinta); color: var(--color-crema); font-size: var(--text-xs); font-weight: 600; line-height: 19px; text-align: center; pointer-events: none; }
+.mcs-puestos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--hilo-fila); }
+.mcs-intro { padding: 14px 18px; border-bottom: 1px solid var(--hilo-fila); font-size: var(--text-detalle); color: var(--color-tenue); }
+
+/* La línea del día: se pliega y, plegada, igual dice cuánto hubo y cuánto salió. */
+.mcs-dia { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 18px; border-bottom: 1px solid var(--hilo-fila); background: color-mix(in srgb, var(--color-tinta) 3%, transparent); text-align: left; font-size: var(--text-detalle); border-radius: 0; }
+.mcs-dia b { font-weight: 650; color: var(--color-tinta); }
+.mcs-dia span { color: var(--color-tenue); }
+.mcs-dia strong { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--color-secundario); }
+.mcs-dia svg { width: 16px; height: 16px; flex: none; color: var(--color-tenue); transition: transform 160ms var(--ease-cayla); }
+.mcs-dia[aria-expanded="false"] svg { transform: rotate(-90deg); }
+
+.mcs-fila { position: relative; display: grid; grid-template-columns: 48px minmax(180px, 1.2fr) minmax(110px, 0.7fr) minmax(200px, 1.2fr) 110px; align-items: center; gap: 18px; min-height: 62px; padding: 8px 18px; border-bottom: 1px solid var(--hilo-fila); transition: background 160ms var(--ease-cayla); }
+.mcs-fila[data-de="movimiento"] { grid-template-columns: 48px minmax(150px, 1.1fr) minmax(130px, 0.8fr) minmax(190px, 1.1fr) 150px; }
+.mcs-lista li:last-child > .mcs-fila { border-bottom: 0; }
+@media (hover: hover) {
+  .mcs-fila:hover { background: color-mix(in srgb, var(--color-vidrio) 40%, transparent); }
+}
+.mcs-icono { display: flex; justify-content: center; }
+.mcs-que { min-width: 0; }
+.mcs-que .mcs-sub, .mcs-cuando .mcs-sub, .mcs-monto .mcs-sub { display: block; }
+.mcs-que .mcs-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* El nombre se estira sobre toda la fila: se abre tocando donde sea y, para el teclado y el lector, es un solo control. */
+.mcs-nombre { display: block; max-width: 100%; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 600; color: var(--color-tinta); }
+.mcs-nombre::after { content: ""; position: absolute; inset: 0; }
+.mcs-nombre:focus-visible { outline: 0; }
+.mcs-nombre:focus-visible::after { outline: var(--foco-ancho) solid var(--foco-color); outline-offset: calc(var(--foco-ancho) * -1); }
+.mcs-cuando { font-size: var(--text-detalle); color: var(--color-secundario); }
+.mcs-va { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; font-size: var(--text-detalle); color: var(--color-secundario); }
+.mcs-va .barra-avance { width: 100%; }
+.mcs-stickers { display: flex; flex-wrap: wrap; gap: 6px; }
+.mcs-stickers > span { padding: 2px 7px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--color-borde-control); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
+.mcs-stickers > em { align-self: center; font-style: normal; }
+.mcs-stickers > span[data-salio] { background: var(--pozo-fondo); box-shadow: none; font-weight: 500; color: var(--color-tenue); }
+.mcs-aviso { display: flex; align-items: center; gap: 8px; font-weight: 550; color: var(--color-ambar-profundo); }
+.mcs-aviso svg { width: 16px; height: 16px; flex: none; }
+.mcs-monto { text-align: right; font-variant-numeric: tabular-nums; }
+.mcs-monto b { white-space: nowrap; font-size: var(--text-sm); font-weight: 600; color: var(--color-tinta); }
+.mcs-monto[data-entra] b { color: var(--color-verde-profundo); }
+.mcs-boton { position: relative; z-index: 1; justify-self: end; }
+.mcs-boton .btn-cayla { min-height: 40px; }
+.mcs-boton[data-ver] .btn-cayla { border-color: transparent; color: var(--color-tinta); }
+
+/* ---------- Los anchos ---------- */
+@container mcs (max-width: 1079.98px) {
+  .mcs-dos { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+  .mcs-fila { grid-template-columns: 44px minmax(130px, 1fr) 100px minmax(160px, 1fr) 96px; gap: 12px; }
+  .mcs-fila[data-de="movimiento"] { grid-template-columns: 44px minmax(120px, 1fr) 120px minmax(150px, 1fr) 110px; }
+}
+@container mcs (max-width: 759.98px) {
+  .mcs-dos { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mcs-placa { padding: 18px 20px; gap: 12px; }
+  .mcs-plata { gap: 10px; }
+  .mcs-cifra b { font-size: 66px; }
+  .mcs-cifra[data-larga] b { font-size: 56px; }
+  .mcs-partes { display: flex; justify-content: space-between; gap: 0; margin: 0 -4px; }
+  .mcs-parte { min-height: 44px; padding: 6px 4px; }
+  .mcs-parte span { white-space: nowrap; }
+  .mcs-nota { margin-top: 0; line-height: 1.4; }
+  .mcs-titulo { font-size: 28px; }
+  .mcs-sigue .mcs-detalle { margin-top: 4px; font-size: var(--text-detalle); }
+  .mcs-sigue .mcs-pie .btn-cayla { width: 100%; }
+  .mcs-plata .mcs-pie { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .mcs-plata .mcs-pie .btn-cayla { width: 100%; padding-inline: 10px; white-space: nowrap; }
+  .mcs-pasos li + li::before { width: 12px; margin: 0 7px; }
+  .mcs-perchero { margin: 0 -20px -4px; padding: 2px 20px 14px; overflow-x: auto; scrollbar-width: none; }
+  .mcs-sigue .mcs-etq { width: 68px; }
+  .mcs-herr { gap: 10px; padding: 12px; }
+  .mcs-herr .segmento-cayla { overflow-x: auto; scrollbar-width: none; }
+  .mcs-herr .segmento-cayla__opcion { min-height: 44px; }
+  .mcs-busca { flex-basis: 100%; margin: 0; }
+  .mcs-dia { flex-wrap: wrap; gap: 0 10px; min-height: 52px; padding: 6px 14px; }
+  .mcs-dia span { order: 3; flex-basis: 100%; padding-left: 26px; }
+  .mcs-dia span:empty { display: none; }
+  .mcs-fila, .mcs-fila[data-de="movimiento"] { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px; }
+  .mcs-icono { grid-row: 1 / 4; align-self: start; }
+  .mcs-que { grid-column: 2; }
+  .mcs-nombre, .mcs-que .mcs-sub { white-space: normal; }
+  .mcs-monto { grid-column: 3; grid-row: 1; align-self: start; }
+  .mcs-cuando { grid-column: 3; grid-row: 1; text-align: right; }
+  .mcs-cuando .mcs-sub { display: none; }
+  .mcs-fila[data-de="movimiento"] .mcs-cuando { grid-column: 2 / 4; grid-row: 2; text-align: left; }
+  .mcs-fila[data-de="movimiento"] .mcs-cuando .mcs-sub { display: inline; margin-left: 0.3em; }
+  .mcs-fila[data-de="ronda"] .mcs-monto { grid-row: 2; }
+  .mcs-va { grid-column: 2 / 4; margin-top: 6px; }
+  .mcs-cuando:empty, .mcs-va:empty, .mcs-monto:empty { display: none; }
+  .mcs-boton[data-ver] { display: none; }
+  .mcs-boton .btn-cayla { min-height: 44px; }
+}

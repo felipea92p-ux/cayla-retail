@@ -77,6 +77,8 @@ export type CompraAnotada = {
   pagado: number;
   medioPago: string | null;
   porCompletar: boolean;
+  /** Si tiene la foto de su papel. `null`: la base todavía no lo manda. */
+  conFoto?: boolean | null;
   fecha: string;
   creadoEn: string;
   rondaId: string | null;
@@ -120,7 +122,8 @@ export type PorMandar = {
   tiendaId: string;
   tienda: string;
   unidades: number;
-  prendas: { papelId: string; proveedor: string; nombre: string; cantidad: number }[];
+  /** `sticker` («0411»): la bolsa que falta mandar (ADR-0721); sin él, una prenda anotada con su nombre. */
+  prendas: { papelId: string; proveedor: string; nombre: string; cantidad: number; sticker?: string }[];
 };
 
 export type DecisionCierre = "se_queda" | "devuelve" | "le_deben";
@@ -214,6 +217,7 @@ function leerCompra(x: unknown): CompraAnotada | null {
     pagado: numero(o.pagado) ?? monto,
     medioPago: texto(o.medio_pago),
     porCompletar: o.estado === "por_completar",
+    conFoto: typeof o.con_foto === "boolean" ? o.con_foto : null,
     fecha: texto(o.fecha) ?? "",
     creadoEn: texto(o.creado_en) ?? "",
     ...conSusBolsas(Math.max(0, Math.trunc(numero(o.prendas) ?? 0)), textos(o.tiendas), textos(o.por_mandar), leerBolsas(o.bolsas)),
@@ -268,7 +272,8 @@ function leerPorMandar(x: unknown): PorMandar | null {
       const papelId = texto(k.papel_id);
       const cantidad = numero(k.cantidad);
       if (!papelId || cantidad == null || cantidad <= 0) return null;
-      return { papelId, proveedor: texto(k.proveedor) ?? "un proveedor", nombre: texto(k.nombre) ?? "Prenda", cantidad: Math.trunc(cantidad) };
+      const sticker = texto(k.bolsa);
+      return { papelId, proveedor: texto(k.proveedor) ?? "un proveedor", nombre: texto(k.nombre) ?? "Prenda", cantidad: Math.trunc(cantidad), ...(sticker ? { sticker } : {}) };
     })
     .filter((c): c is PorMandar["prendas"][number] => c !== null);
   if (prendas.length === 0) return null;
