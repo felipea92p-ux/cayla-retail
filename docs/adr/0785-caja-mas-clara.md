@@ -59,10 +59,11 @@ lectura que falla y, en el celular, la barra con Vender, Gasto, Ingreso y Cerrar
 
 El detalle: `docs/milimetro/auditorias/2026-12-30-caja-mas-clara.md`.
 
-## Lo que le toca a Felipe
+## A qué hora sale el aviso de cierre
 
-**La hora de cierre de cada tienda.** En producción, `ubicaciones.hora_cierre` está vacía en Trujillo, Arequipa y Lima (consultado el 2026-12-30). Sin ella, el
-aviso «es hora de cerrar» no sale nunca, ni aquí ni en la «Isla» (ADR-0305).
+Con el horario por días de cada tienda (ADR-0642, `fn_horas_de_cierre`), que está cargado en producción (consultado el 2026-12-30): Trujillo 8:15 p. m. y los domingos
+6:15; Arequipa 10:15 p. m.; Lima 7:30 p. m. Arequipa y Lima no tienen horario el domingo: si una abre ese día, Caja no avisa. `ubicaciones.hora_cierre`, la columna de
+antes, está vacía en las tres, y no importa: solo se lee en una sede sin horario por días.
 
 ## Los dos sistemas
 

@@ -39,7 +39,7 @@ Sin desborde lateral ni textos encimados de 375 a 1920 px en las 8 situaciones, 
 
 ## Qué es inventado
 
-Las ventas, los montos, las personas y la hora de cierre. En producción ninguna tienda tiene puesta su hora de cierre (`ubicaciones.hora_cierre`, consultado el 2026-12-30): sin ella, el aviso de «es hora de cerrar» no sale.
+Las ventas, los montos, las personas y la hora de cierre. La de verdad sale del horario por días de cada tienda, que está cargado en producción (ADR-0642).
 
 ## Archivos
 
