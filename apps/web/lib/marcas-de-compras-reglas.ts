@@ -2,6 +2,8 @@
 // Las marcas llegan aparte (`fn_marcas_de_compras`): si la función no está o falla, el mapa viene vacío y la fila se ve como antes.
 // Sin Supabase: lo importan el servidor y la pantalla.
 
+import { listaDicha } from "./lista-dicha";
+
 // Cada llamada nombra su constante (`.rpc(RPC_X as never, …)`): así la lee la prueba de cobertura de roles.
 export const RPC_MARCAS_DE_COMPRAS = "fn_marcas_de_compras";
 
@@ -30,6 +32,12 @@ export function tituloDeCompra(marcas: readonly string[] | undefined): string | 
   if (!marcas || marcas.length === 0) return null;
   if (marcas.length <= 2) return marcas.join(" · ");
   return `${marcas[0]} y ${marcas.length - 1} más`;
+}
+
+/** Las marcas de una compra en una línea: «Volga», «Volga y MOA» o «Volga y 2 más». Sin marcas, `null`. */
+export function marcasDichas(marcas: readonly string[] | undefined): string | null {
+  if (!marcas || marcas.length === 0) return null;
+  return marcas.length <= 2 ? listaDicha([...marcas]) : `${marcas[0]} y ${marcas.length - 1} más`;
 }
 
 /** Los ids sin repetir, para pedir sus marcas de una vez (con el tope de la base). */

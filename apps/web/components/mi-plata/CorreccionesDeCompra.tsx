@@ -43,8 +43,7 @@ export function CorreccionesDeCompra({ papelId, gastoId, gastoDeFinanzasId }: { 
           {`${deFinanzas ? "Corregido" : "Corregida"}${lista.length === 1 ? "" : ` ${lista.length} veces`}`}
         </Chip>
         <span className="text-taupe">
-          {ultima.quien ? `${ultima.quien} · ` : ""}
-          {fechaCorta(ultima.cuando)}
+          {[ultima.quien, fechaCorta(ultima.cuando)].filter(Boolean).join(", ")}
         </span>
       </p>
       <BotonVerMas forma="enlace" abierto={abierto} onCambiar={setAbierto} controla={`correcciones-${id}`} texto="Ver qué cambió" className="self-start" />
@@ -53,7 +52,7 @@ export function CorreccionesDeCompra({ papelId, gastoId, gastoDeFinanzasId }: { 
           {lista.map((c) => (
             <li key={c.lote} className="rounded-campo vd-placa px-3 py-2">
               <span className="block text-sm text-taupe">
-                {c.quien ?? "Alguien"} · {fechaCorta(c.cuando)}
+                {c.quien ?? "Alguien"}, {fechaCorta(c.cuando)}
               </span>
               <ul className="mt-0.5">
                 {c.cambios.map((x, i) => (

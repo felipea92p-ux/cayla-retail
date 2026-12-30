@@ -134,6 +134,9 @@
 @import "./estilos/vidrio/insumos.css"; /* Producción ▸ Insumos con vidrio: la fila A · Una placa por tela y el libro A · Placa con filas (docs/maquetas/insumos-vidrio-2026-11/) */
 @import "./estilos/vidrio/vitrinas-sedes.css"; /* Configuración ▸ Empresa y tiendas: Las vitrinas, un instrumento por dato (Felipe 2026-11-04). */
 @import "./estilos/vidrio/config-vistas.css"; /* Configuración ▸ Metas, Dinero, Gastos e Impuestos: el lenguaje de Las vitrinas (Felipe 2026-11-05). */
+@import "./estilos/vidrio/mis-compras.css"; /* Compras ▸ Mis compras: dos placas y una sola lista, con la etiqueta de la bolsa y el papel de la compra (ADR-0782, docs/maquetas/mis-compras-mesa-2026-12/) */
+@import "./estilos/vidrio/mis-compras-mesa.css"; /* Compras ▸ Mis compras ▸ La mesa: lo anotado a la izquierda, la compra a la derecha (ADR-0782) */
+@import "./estilos/vidrio/mis-compras-hojas.css"; /* Compras ▸ Mis compras ▸ Las hojas: mandar, un envío, cerrar la ronda, la plata y otro gasto (ADR-0782) */
 @import "./estilos/vidrio/tienda-web.css"; /* Tienda web con vidrio, armada con las piezas elegidas (tablero docs/vidrio/README.md, 4.3): placa Serena, vidrio claro, pozo, gota y ahumado */
 @import "./estilos/vidrio/estados.css"; /* Estados financieros: la tela de hilos, el vidrio con filo de luz y las cifras en Inter (ADR-0611). */
 @import "./estilos/vidrio/fusionar.css"; /* Catálogo ▸ Productos ▸ «Fusionar productos repetidos», dirección B «La ficha que se arma» (docs/maquetas/fusionar-productos-2026-11/) */

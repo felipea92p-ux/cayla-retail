@@ -157,79 +157,6 @@ export function cuandoSalio(e: Pick<EnvioMio, "salioEn">, hoy: string = hoyLima(
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-/** Bajo el código recién salido: «8 prendas · 1 fardo». */
-export function resumenDelEnvioSalido(e: Pick<EnvioSalido, "prendas" | "fardos">): string {
-  return `${plural(e.prendas, "prenda", "prendas")} · ${plural(e.fardos, "fardo", "fardos")}`;
-}
-
-/** Bajo el código en una fila: «Hoy 09:48 · 8 prendas · 1 fardo». Con `conRonda`, también la ronda (en una búsqueda de todas). */
-export function detalleDeEnvio(e: EnvioMio, hoy: string = hoyLima(), conRonda = false): string {
-  return [cuandoSalio(e, hoy), plural(e.prendas, "prenda", "prendas"), plural(e.fardos, "fardo", "fardos"), conRonda ? e.ronda : null]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/** La nota de color que lleva una fila al lado del chip: lo que faltó o los días sin recibir. */
-export function notaDeEnvio(e: EnvioMio, hoy: string = hoyLima()): string | null {
-  const faltaron = prendasQueFaltaron(e);
-  const sobraron = prendasQueSobraron(e);
-  const partes = [faltaron > 0 ? `${faltaron === 1 ? "faltó" : "faltaron"} ${faltaron}` : null, sobraron > 0 ? `${sobraron} de más` : null];
-  if (faltaron > 0 || sobraron > 0) return partes.filter(Boolean).join(" · ");
-  const dias = diasSinAbrir(e, hoy);
-  return dias !== null ? `hace ${dias} días` : null;
-}
-
-export type PasoDeEnvio = { estado: "hecho" | "ahora" | "falta"; texto: string };
-
-/** La historia de un envío en tres pasos: salió · la tienda lo cuenta · recibido. */
-export function lineaDeTiempo(e: EnvioMio, hoy: string = hoyLima()): PasoDeEnvio[] {
-  const salio: PasoDeEnvio = { estado: "hecho", texto: `Salió · ${cuandoSalio(e, hoy)}` };
-  if (e.estado === "anulado") return [salio, { estado: "hecho", texto: `Se anuló${e.motivoAnulacion ? `: ${e.motivoAnulacion}` : ""}` }];
-  if (e.estado === "cerrado") {
-    const cuando = e.cerradoEn ? ` · ${cuandoSalio({ salioEn: e.cerradoEn }, hoy)}` : "";
-    return [
-      salio,
-      { estado: "hecho", texto: "La tienda lo abrió y lo contó" },
-      { estado: "hecho", texto: `Recibido${cuando}${e.cerradoPor ? ` por ${e.cerradoPor}` : ""}` },
-    ];
-  }
-  if (e.estado === "abierto") return [salio, { estado: "ahora", texto: "La tienda lo está contando" }, { estado: "falta", texto: "Recibido" }];
-  return [salio, { estado: "ahora", texto: "En camino: la tienda todavía no lo abre" }, { estado: "falta", texto: "Recibido" }];
-}
-
-export type AvisoDeEnvio = { titulo: string; texto: string };
-
-/** El aviso ámbar de un envío: salió hace días y nadie lo abrió, o la tienda contó menos. Nada más: no inventa culpables. */
-export function avisosDeEnvio(e: EnvioMio, hoy: string = hoyLima()): AvisoDeEnvio[] {
-  const avisos: AvisoDeEnvio[] = [];
-  const dias = diasSinAbrir(e, hoy);
-  if (dias !== null) {
-    avisos.push({
-      titulo: `Salió hace ${dias} días y la tienda no lo abrió`,
-      texto: `Avísale a ${e.destino.replace(/^Tienda /, "")} el código ${e.numero}: lo busca en Recibir.`,
-    });
-  }
-  const faltaron = prendasQueFaltaron(e);
-  const sobraron = prendasQueSobraron(e);
-  if (faltaron > 0 || sobraron > 0) {
-    const dijo = [
-      faltaron > 0 ? `${faltaron === 1 ? "Faltó" : "Faltaron"} ${faltaron}` : null,
-      sobraron > 0 ? `${faltaron > 0 ? "llegaron" : "Llegaron"} ${sobraron} de más` : null,
-    ].filter(Boolean).join(" y ");
-    avisos.push({
-      titulo: `La tienda contó ${e.contadas} de ${e.prendas}`,
-      texto: `${dijo}: Compras lo revisa con el proveedor.`,
-    });
-  }
-  return avisos;
-}
-
-/** «RC-000612 · abierta», «RC-000611 · cerrada»; sin ronda (una compra de antes de las rondas), «Antes de las rondas». */
-export function textoDeRondaDelEnvio(e: Pick<EnvioMio, "ronda" | "rondaCerradaEn">): string {
-  if (!e.ronda) return "Antes de las rondas";
-  return `${e.ronda} · ${e.rondaCerradaEn ? "cerrada" : "abierta"}`;
-}
-
 // ---------- Compartir el código ----------
 
 /** Lo que se le manda a la tienda por WhatsApp: el código, lo que lleva y dónde buscarlo. */
@@ -239,52 +166,6 @@ export function mensajeParaLaTienda(e: Pick<EnvioMio, "numero" | "destino" | "pr
 
 export function enlaceDeWhatsapp(mensaje: string): string {
   return `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
-}
-
-// ---------- Por ronda, buscar y filtrar ----------
-
-export type FiltroEnvios = "todos" | "sin_recibir" | "recibidos";
-export const FILTROS_ENVIOS: readonly { clave: FiltroEnvios; nombre: string }[] = [
-  { clave: "todos", nombre: "Todos" },
-  { clave: "sin_recibir", nombre: "Sin recibir" },
-  { clave: "recibidos", nombre: "Recibidos" },
-];
-
-const sinRecibir = (e: Pick<EnvioMio, "estado">) => e.estado === "en_camino" || e.estado === "abierto";
-
-function normalizar(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
-/** ¿El envío pasa el filtro de estado y lo buscado (código, tienda o ronda)? Un número suelto («104») encuentra «ENV-000104». */
-export function coincideEnvio(e: EnvioMio, filtro: FiltroEnvios, q: string): boolean {
-  if (filtro === "sin_recibir" && !sinRecibir(e)) return false;
-  if (filtro === "recibidos" && e.estado !== "cerrado") return false;
-  const buscado = normalizar(q);
-  if (!buscado) return true;
-  return [e.numero, e.destino, e.ronda ?? ""].some((campo) => normalizar(campo).includes(buscado));
-}
-
-/** Un chip que resume cómo va una ronda con sus envíos. `null` si no mandó nada. */
-export type ResumenDeEnvios = { texto: string; chip: { texto: string; tono: TonoChip } | null };
-
-export function resumenDeEnvios(envios: readonly EnvioMio[], hoy: string = hoyLima()): ResumenDeEnvios {
-  const vivos = envios.filter((e) => e.estado !== "anulado");
-  if (vivos.length === 0) return { texto: "Sin envíos", chip: null };
-  const prendas = vivos.reduce((s, e) => s + e.prendas, 0);
-  const texto = `${plural(vivos.length, "envío", "envíos")} · ${plural(prendas, "prenda", "prendas")}`;
-  const faltan = vivos.filter(sinRecibir).length;
-  const conDiferencias = vivos.filter((e) => prendasQueFaltaron(e) > 0 || prendasQueSobraron(e) > 0).length;
-  if (faltan > 0) {
-    const atrasado = vivos.some((e) => diasSinAbrir(e, hoy) !== null);
-    return { texto, chip: { texto: `${faltan} sin recibir`, tono: atrasado ? "ambar" : "pizarra" } };
-  }
-  if (conDiferencias > 0) return { texto, chip: { texto: `${conDiferencias} con diferencias`, tono: "ambar" } };
-  return { texto, chip: { texto: "Todo recibido", tono: "verde" } };
 }
 
 export type RondaConEnvios = {
@@ -299,22 +180,6 @@ export type RondaConEnvios = {
 /** Los envíos de una ronda (la abierta, normalmente). */
 export function enviosDeLaRonda(envios: readonly EnvioMio[], rondaId: string | null): EnvioMio[] {
   return rondaId ? envios.filter((e) => e.rondaId === rondaId) : [];
-}
-
-/**
- * «Para mandar» (maqueta mis-compras-pc-mesa, Felipe 2026-10-28): cuántas de las prendas de la ronda ya salieron. Lo mandado es lo de los envíos
- * de la ronda que no se anularon; lo que falta, lo que sigue por mandar a las tiendas. Sin nada de ninguno de los dos, no hay qué medir.
- * El porcentaje se redondea hacia abajo: solo llega a 100 cuando ya salió todo.
- */
-export function avanceDeEnvios(
-  porMandar: readonly { unidades: number }[],
-  envios: readonly Pick<EnvioMio, "estado" | "prendas">[],
-): { mandadas: number; total: number; pct: number; texto: string } | null {
-  const faltan = porMandar.reduce((s, t) => s + Math.max(0, t.unidades), 0);
-  const mandadas = envios.filter((e) => e.estado !== "anulado").reduce((s, e) => s + Math.max(0, e.prendas), 0);
-  const total = mandadas + faltan;
-  if (total <= 0) return null;
-  return { mandadas, total, pct: Math.floor((mandadas / total) * 100), texto: `${mandadas} de ${total} ${total === 1 ? "prenda mandada" : "prendas mandadas"}` };
 }
 
 /** Los de las rondas anteriores (todo lo que no es de la abierta), una tarjeta por ronda, la más nueva primero. */
@@ -348,15 +213,6 @@ export function enviosDeLaFila(rondas: RondaConEnvios[] | null, clave: string): 
   if (!rondas) return null;
   const id = clave.replace(/^ronda-/, "");
   return rondas.find((r) => (r.rondaId ?? "sin-ronda") === id)?.envios ?? [];
-}
-
-/** «22 – 24 oct» no hace falta: «22/10 al 24/10», o «23/10» si fue el mismo día. Sin fechas, nada. */
-export function diasDeLaRonda(abiertaEn: string | null, cerradaEn: string | null): string {
-  const a = diaLima(abiertaEn);
-  const c = diaLima(cerradaEn);
-  if (!a && !c) return "";
-  if (a && c && a !== c) return `${diaMes(a)} al ${diaMes(c)}`;
-  return diaMes(c ?? a);
 }
 
 /** Los códigos de cada compra (papel), para decir «enviada · ENV-000118» en la lista. */

@@ -179,6 +179,9 @@ export const PRUEBAS = [
   // Mandar los fardos (ADR-0721): un fardo de solo bolsas nace «sin aviso»; con líneas de antes, con aviso; Mis compras y Mis envíos cuentan las
   // bolsas. ROLLBACK.
   "pruebas:compras-por-bolsa-mandar",
+  // Corregir una compra por bolsa (ADR-0782): el papel y sus bolsas quedan como fueron, con su rastro; lo que ya salió o se abrió no se toca; anular un
+  // envío devuelve sus bolsas; la foto del papel entra; y Mis compras trae la ronda entera. ROLLBACK.
+  "pruebas:compras-por-bolsa-corregir",
 
   // De Ventas a Finanzas y lo que el Flujo no cubre (ADR-0609): el cuadre suma exacto y da la cifra del Estado de resultados, sede por sede;
   // lo anterior al arranque de una cuenta no suma, pero se dice. ROLLBACK.
