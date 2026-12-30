@@ -88,3 +88,15 @@ ayer en Ventas y su boleta lleva fecha de hoy. Por eso no aparece una boleta con
   El cobro repetido en `cobro-en-curso`: reproducido antes del arreglo (rechazada para siempre) y limpio después.
 - La venta que llega MIENTRAS se cierra la caja, con dos sesiones reales: 3 de 3 en su turno. Los 5 caminos del dinero (`pnpm --filter web e2e`): 5/5.
 - `/chaos` acotado a la cola, semilla 20261229 (`docs/chaos/README.md`): resiste. **No** se volvió a atacar el cobro entero ni se probó en un equipo de tienda.
+
+## Actualización 2026-12-30 — descartar una venta deja registro
+
+Quedaba una puerta: «Descartar» borraba del equipo una venta ya cobrada, sin decir quién, cuánto ni por qué.
+
+**DECIDÍ (técnico):** `descartar_venta_guardada` (`20261230194000`) la anota en `retail.actividad` con su hora, total, prendas, medios, el rechazo, quién la
+vendió y quién la descartó. La web la quita **después** de que la base contesta: sin red, sigue en el equipo y lo dice. Se ve en Actividad. No guarda el
+documento ni el nombre del cliente. En una caja compartida donde nadie dijo quién es, se anota igual, con la terminal: frenar dejaría la venta trabada.
+**DESCARTÉ** una tabla y una pantalla propias (Actividad ya es eso), y que la base devuelva stock (la venta nunca entró).
+**De paso** (auditoría H9): `venta_pagos`, `cajas` y `comprobantes` ya no dan permiso de escribir directo desde la web, y las clases de avío piden ser del equipo.
+Lo vigila `pnpm pruebas:venta-descartada`.
+**Orden:** la migración se pega ANTES de publicar la web (pegada el 2026-12-30). Si no, «Descartar» dice que no pudo anotar y no descarta nada: molesta, no pierde.

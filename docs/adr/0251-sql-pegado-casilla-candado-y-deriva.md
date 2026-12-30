@@ -314,3 +314,14 @@ mismo orden vale para cualquier cambio de `deriva.sql`.
 - **Nace un bucket de Retail que no empieza con `retail-`** y su política tampoco con `retail_`: queda afuera.
 
 Lo vigilan `pnpm pruebas:huellas-catalogo` (casos 5 y 6, contra la base real), `pnpm pruebas:huellas-del-pr` y `deriva.test.mjs`.
+
+## Actualización 2026-12-30 — el aviso de SQL huérfano llevaba mes y medio sin arrancar
+
+**El hueco.** Desde el 2026-11-16, GitHub bloquea `pull_request_target` en los repos públicos salvo que se le abra con una política del repo.
+`sql-huerfano.yml` terminaba en `startup_failure` antes de empezar en cada cierre de PR: ~900 veces, y nadie lo vio, porque una corrida que no
+arranca no abre ningún aviso. Lo sostuvo el barrido diario, así que ningún SQL quedó sin avisar; solo pudo avisarse un día tarde.
+
+**DECIDÍ:** `pull_request` al cerrar, y el barrido con **cada** push a `main` (antes, solo si traía migraciones). `pull_request` no corre en un PR con
+conflictos, que es por lo que se había elegido el otro; esos los ve el siguiente push, que llega varias veces al día. Una prueba impide que
+vuelva a usarse `pull_request_target` en cualquier workflow.
+**DESCARTÉ** abrir la política: es una protección del repo, y para ganar unas horas en un aviso no vale aflojarla.

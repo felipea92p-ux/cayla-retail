@@ -1,6 +1,7 @@
 // Pruebas del candado «una entrada, un archivo» (ADR-0259). `node --test scripts/docs/entradas-por-archivo.test.mjs`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { CONGELADOS, entradasFueraDeLugar } from "./entradas-por-archivo.mjs";
 
 const diffDe = (archivo, ...lineas) =>
@@ -75,4 +76,12 @@ test("todo archivo congelado dice qué hacer con una entrada nueva y a dónde va
     assert.match(corte, /^\d{4}-\d{2}-\d{2}$/, archivo);
     assert.match(destino, /AAAA-MM-DD-<tema>\.md/, archivo);
   }
+});
+
+test("la lista viva no pasa de 30 tareas, y cada enlace lleva a un archivo que existe (2026-12-30)", () => {
+  const carpeta = new URL("../../docs/backlog/", import.meta.url);
+  const texto = readFileSync(new URL("VIVAS.md", carpeta), "utf8");
+  const vivas = texto.split("\n").filter((l) => /^\s*- \[ \] /.test(l));
+  assert.ok(vivas.length > 0 && vivas.length <= 30, `hay ${vivas.length}: entra una, sale otra`);
+  for (const [, archivo] of texto.matchAll(/\[origen\]\(([^)]+)\)/g)) assert.ok(existsSync(new URL(archivo, carpeta)), `${archivo} no existe`);
 });

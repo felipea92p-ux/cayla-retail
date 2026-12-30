@@ -56,6 +56,7 @@
  *   pnpm datos:comparar          → informe en pantalla y reescribe docs/datos/generado/DRIFT.md;
  *                                   sale con código 1 si hay una llamada sin respaldo en la foto
  *   node scripts/datos/comparar.mjs   → solo el informe en pantalla
+ *   pnpm pruebas:llamadas-de-la-web   → lo mismo contra la base del CI (`main` más el PR): un PR no puede llamar a lo que no existe
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -67,7 +68,8 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = process.env.COMPARAR_RAIZ ?? join(AQUI, "..", "..");
 const GEN = join(RAIZ, "docs", "datos", "generado");
 const WEB = join(RAIZ, "apps", "web");
-const FIRMAS = join(GEN, "funciones-produccion.txt");
+// `COMPARAR_FIRMAS`: otra lista de firmas, en el mismo formato. La usa el CI, que compara contra la base recién armada y no contra la foto.
+const FIRMAS = process.env.COMPARAR_FIRMAS ?? join(GEN, "funciones-produccion.txt");
 const FOTO = join(GEN, "retail_foto.json");
 const MIGRACIONES = join(RAIZ, "supabase", "migrations");
 

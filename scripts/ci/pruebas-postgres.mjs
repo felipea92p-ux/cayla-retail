@@ -14,8 +14,11 @@
  * de una tanda, todas corren aunque una falle (el diagnóstico completo en una vuelta) y la tanda sale con 1 si alguna falló.
  *
  * QUÉ NO PROMETE. Que una prueba pueda depender de lo que dejó otra: no puede, porque ahora pueden caer en tandas
- * distintas. Hoy ninguna depende (todas hacen ROLLBACK o deshacen lo suyo; las que hacen COMMIT de verdad están fuera
- * del job, en EXCLUIDAS de `apps/web/lib/ci-paridad.test.ts`). Una prueba nueva tampoco puede.
+ * distintas. Hoy ninguna depende (todas hacen ROLLBACK o deshacen lo suyo). Una prueba nueva tampoco puede.
+ *
+ * LAS QUE HACEN COMMIT DE VERDAD (`AL_FINAL`). Prueban dos personas a la vez, y para eso la primera tiene que guardar. Corren al final de su
+ * tanda, cuando nadie más usa esa base, que se tira al terminar el job. Hasta el 2026-12-30 no corrían en ningún lado: una llevaba dos meses
+ * rota (`cola-arranque-concurrencia`) y nadie lo sabía.
  *
  * AGREGAR UNA PRUEBA. Su `pnpm pruebas:*` va aquí, con su comentario de una o dos líneas (qué candado vigila), donde
  * corresponda por tema. `ci-paridad.test.ts` falla si está en package.json y no aquí. No hace falta medirla.
@@ -2513,6 +2516,10 @@ export const PRUEBAS = [
   // misma marca no se pisan (sumar/quitar, no la lista final). Cada caso termina en ROLLBACK.
   "pruebas:editar-marca",
 
+  // Los candados del árbol de categorías que sostienen los disparadores, no la pantalla: 18 casos, cada uno en ROLLBACK. Se escribió el
+  // 2026-09-26 y nunca había corrido en el CI (2026-12-30).
+  "pruebas:categorias-candados",
+
   // Catálogo ▸ Marcas ▸ Eliminar (20260926213000): una marca sin ningún producto se elimina con todos sus vínculos y los
   // proveedores quedan; con productos (activos o descontinuados) se rechaza sin llevarse nada; corregida la marca del
   // producto («Cayla 2») se elimina; la llave de `productos` frena un DELETE directo; el nombre queda libre.
@@ -2778,11 +2785,44 @@ export const PRUEBAS = [
   // con su lista: un cron nuevo sin declarar sale rojo. Trae su control (quita el permiso y exige que nombre la ruta y la función). ROLLBACK.
   "pruebas:permisos-de-los-cron",
 
+  // Una venta sin conexión que la base rechazó y alguien descarta queda anotada en Actividad, una sola vez, y no toca stock ni caja; quién puede
+  // hacerlo; y que `venta_pagos`, `cajas`, `comprobantes` y las clases de avío no acepten una escritura de más (ADR-0780 act. 2026-12-30). ROLLBACK.
+  "pruebas:venta-descartada",
+
+  // Cada `.rpc("x", { … })` del ERP llama a una función que existe, con parámetros que acepta, en la base de `main` más este PR. `tsc` no lo ve:
+  // compara con `packages/database/src/types.ts`, escrito a mano, donde faltan 306 de las 686 funciones que usa la web (H8). Con controles.
+  "pruebas:llamadas-de-la-web",
+
   // Las tres consultas que se pegan a mano al recuperar la base (ADR-0783, docs/datos/16-RECUPERACION.md): comprobar qué volvió, cambiar la
   // dirección de las fotos y adelantar las series. Se usan una vez cada mucho y en el peor momento: si una migración les cambia una tabla, sale
   // rojo aquí y no ese día. Corre los archivos de verdad. ROLLBACK.
   "pruebas:recuperacion-consultas",
 ];
+
+/**
+ * Las que guardan de verdad: al final de su tanda y con `BASE_DESECHABLE=1`, que ellas mismas exigen. Una por línea; cuentan como cableadas.
+ */
+export const AL_FINAL = [
+  // La misma compra por bolsa o el mismo sticker, dos veces a la vez (ADR-0721).
+  "pruebas:compras-por-bolsa-concurrencia",
+  // Bajar al piso la misma prenda desde dos equipos (ADR-0208).
+  "pruebas:bajada-al-piso-concurrencia",
+  // Cinco sesiones leyendo el mismo barrido del piso (ADR-0690).
+  "pruebas:barrido-piso-concurrencia",
+  // Reportar y resolver la misma prenda dañada a la vez (ADR-0328, act. 10).
+  "pruebas:danadas-concurrencia",
+  // El candado de la prenda y el de la marca al bajar en mano (ADR-0328, act. 9).
+  "pruebas:bajar-en-mano-concurrencia",
+  // Pagar dos veces el mismo comprobante del Taller con el mismo token (20261012214000).
+  "pruebas:pago-produccion-concurrencia",
+  // La respuesta de SUNAT que llega tarde no hace retroceder el estado de la boleta (ADR-0386).
+  "pruebas:sunat-estado-no-retrocede-concurrencia",
+  // Dos cierres de la cola de arranque a la vez, y regularizar mientras se cierra (ADR-0334).
+  "pruebas:cola-arranque-concurrencia",
+];
+
+/** Las de `AL_FINAL` que le tocan a la tanda `n` de `de`: una a cada una, por turno. */
+export const alFinalDe = ({ n, de }) => AL_FINAL.filter((_, i) => i % de === n - 1);
 
 /** `"2/4"` → `{ n: 2, de: 4 }`. Lanza si no calza: un error de tipeo en ci.yml no debe correr cero pruebas en verde. */
 export function leerTanda(texto) {
@@ -2841,15 +2881,17 @@ function baseEnHoraDeLima() {
 function correr({ n, de }) {
   baseEnHoraDeLima();
   const duraciones = leerDuraciones();
-  const mias = repartir(PRUEBAS, duraciones, de)[n - 1];
-  console.log(`Tanda ${n}/${de}: ${mias.length} de ${PRUEBAS.length} pruebas.`);
+  const alFinal = alFinalDe({ n, de });
+  const mias = [...repartir(PRUEBAS, duraciones, de)[n - 1], ...alFinal];
+  console.log(`Tanda ${n}/${de}: ${mias.length} de ${PRUEBAS.length + AL_FINAL.length} pruebas.`);
   const resultados = [];
   for (const prueba of mias) {
     console.log(`::group::pnpm ${prueba}`);
     const inicio = Date.now();
     let ok = true;
     try {
-      execFileSync("pnpm", [prueba], { cwd: RAIZ, stdio: "inherit" });
+      const env = alFinal.includes(prueba) ? { ...process.env, BASE_DESECHABLE: "1" } : process.env;
+      execFileSync("pnpm", [prueba], { cwd: RAIZ, stdio: "inherit", env });
     } catch {
       ok = false;
     }
@@ -2882,6 +2924,7 @@ function listar(de) {
     const total = tanda.reduce((s, p) => s + (duraciones[p] ?? porDefecto), 0);
     console.log(`Tanda ${i + 1}/${de}: ${tanda.length} pruebas, ~${total} s`);
     for (const p of tanda) console.log(`  ${p}${p in duraciones ? "" : "  (sin medir)"}`);
+    for (const p of alFinalDe({ n: i + 1, de })) console.log(`  ${p}  (al final: guarda de verdad)`);
   });
 }
 

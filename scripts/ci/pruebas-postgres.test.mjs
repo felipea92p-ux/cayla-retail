@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { leerTanda, PRUEBAS, repartir, TANDAS } from "./pruebas-postgres.mjs";
+import { AL_FINAL, alFinalDe, leerTanda, PRUEBAS, repartir, TANDAS } from "./pruebas-postgres.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const duraciones = JSON.parse(readFileSync(join(RAIZ, "scripts", "ci", "pruebas-postgres-duraciones.json"), "utf8"));
@@ -21,6 +21,15 @@ test("cada prueba cae en exactamente una tanda (ninguna se pierde, ninguna corre
     const tandas = repartir(PRUEBAS, duraciones, de);
     assert.equal(tandas.length, de);
     assert.deepEqual([...tandas.flat()].sort(), [...PRUEBAS].sort());
+  }
+});
+
+test("las que guardan de verdad corren una vez, al final, y ninguna se mezcla con las demás", () => {
+  for (const de of [1, 2, TANDAS, 9]) assert.deepEqual(Array.from({ length: de }, (_, i) => alFinalDe({ n: i + 1, de })).flat().sort(), [...AL_FINAL].sort());
+  for (const p of AL_FINAL) {
+    assert.ok(p in scripts, `\`${p}\` no está en package.json`);
+    assert.ok(!PRUEBAS.includes(p), `\`${p}\` guarda de verdad: en PRUEBAS ensuciaría a las que siguen`);
+    assert.match(readFileSync(join(RAIZ, scripts[p].split(" ")[1]), "utf8"), /BASE_DESECHABLE/, `\`${p}\` tiene que negarse a correr en una base compartida`);
   }
 });
 
