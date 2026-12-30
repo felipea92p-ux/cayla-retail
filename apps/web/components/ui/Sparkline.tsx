@@ -41,7 +41,7 @@ export function Sparkline({
         strokeLinecap="round"
         strokeLinejoin="round"
         stroke="currentColor"
-        className={`trazo-linea anim-trazo trazo-al-pasar transition-colors duration-300 group-hover:text-tinta ${lleno ? "text-tinta/60" : "text-tinta/30"}`}
+        className={`trazo-linea anim-trazo trazo-al-pasar transition-colors duration-(--t-resp) group-hover:text-tinta ${lleno ? "text-tinta/60" : "text-tinta/30"}`}
         style={{ ["--i" as string]: indice }}
       />
     </svg>

@@ -102,8 +102,8 @@
   background: var(--placa-prenda-fondo);
   box-shadow: var(--placa-prenda-sombra);
   transition:
-    transform 350ms var(--ease-cayla),
-    box-shadow 350ms var(--ease-cayla);
+    transform var(--t-hoja) var(--ease-cayla),
+    box-shadow var(--t-cambio) var(--ease-cayla);
 }
 /* El texto, los colores y las tallas se sangran un poco respecto a la foto: la foto llena la placa, lo demás respira dentro. */
 .pv-prenda > :not(.pv-prenda-foto):not(.pv-prenda-abrir):not(.pv-prenda-tope) {
@@ -143,10 +143,10 @@
   background: var(--gota-fondo-encima);
   box-shadow: var(--gota-luz);
   transition:
-    background 200ms var(--ease-cayla),
-    border-color 200ms var(--ease-cayla),
-    color 200ms var(--ease-cayla),
-    transform 200ms var(--ease-cayla);
+    background var(--t-resp) var(--ease-cayla),
+    border-color var(--t-resp) var(--ease-cayla),
+    color var(--t-resp) var(--ease-cayla),
+    transform var(--t-cambio) var(--ease-cayla);
 }
 @media (hover: hover) {
   /* La talla que agrega se llena del ahumado denso al pasar el mouse (la letra crema la pone la tarjeta, `hover:text-crema`). */
@@ -246,7 +246,7 @@
    `ap-pestanas-isla`, `ap-pestanas-gota` con su `--k`), ApartarVista.tsx y EntregarVista.tsx (`ap-dos`, `ap-cuerpo`, `ap-ticket`,
    `ap-ticket-hilo`, `ap-placa`) y las dos listas, PendientesVista.tsx e HistorialVista.tsx (`ap-cuerpo`, `ap-placa`). Nada cambia qué
    hace la pantalla. Solo recetas de recetas.css. Movimiento de ADR-0136, sin nada nuevo: la gota de las pestañas viaja como la de Mi
-   perfil (450 ms, sin rebote); con «reducir movimiento», salta.
+   perfil (sin rebote); con «reducir movimiento», salta.
    ===================================================================== */
 
 /* ---------- La cabecera: una fila plana ---------- */
@@ -261,8 +261,8 @@
   background: var(--gota-fondo-encima);
   box-shadow: var(--gota-luz);
   transition:
-    background 200ms var(--ease-cayla),
-    border-color 200ms var(--ease-cayla);
+    background var(--t-resp) var(--ease-cayla),
+    border-color var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .ap-mesa .ap-opciones:hover {
@@ -360,8 +360,8 @@
 .ap-mesa button.ap-placa {
   border-radius: 18px;
   transition:
-    background 200ms var(--ease-cayla),
-    box-shadow 250ms var(--ease-cayla);
+    background var(--t-resp) var(--ease-cayla),
+    box-shadow var(--t-resp) var(--ease-cayla);
 }
 .ap-mesa .ap-placa:is(.divide-sand) > *,
 .ap-mesa .ap-placa :is(.border-sand, .divide-sand > *) {
@@ -449,7 +449,7 @@
   background: var(--gota-marca);
   box-shadow: var(--gota-luz);
   transform: translateX(calc(var(--k, 0) * 100%));
-  transition: transform 450ms var(--ease-cayla);
+  transition: transform var(--t-hoja) var(--ease-cayla);
   pointer-events: none;
 }
 
@@ -635,7 +635,7 @@
   gap: 0.75rem;
   padding: 0.25rem 0.875rem;
   font-size: var(--text-detalle);
-  transition: background-color 200ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla);
 }
 .pv-desc-todo {
   min-height: 3rem;
@@ -697,7 +697,7 @@
   padding: 0.25rem 0.875rem;
   text-align: left;
   font-size: var(--text-detalle);
-  transition: background-color 200ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla);
 }
 .pv-desc-opcion[aria-checked="true"] {
   background: var(--gota-marca);
@@ -712,7 +712,7 @@
   place-items: center;
   border: 1.5px solid var(--color-borde-control);
   border-radius: 50%;
-  transition: background-color 200ms var(--ease-cayla), border-color 200ms;
+  transition: background-color var(--t-resp) var(--ease-cayla), border-color var(--t-resp);
 }
 .pv-desc-punto::after {
   content: "";
@@ -721,7 +721,7 @@
   border-radius: 50%;
   background: var(--color-crema);
   transform: scale(0);
-  transition: transform 250ms var(--ease-cayla);
+  transition: transform var(--t-cambio) var(--ease-cayla);
 }
 .pv-desc-opcion[aria-checked="true"] .pv-desc-punto {
   border-color: var(--color-tinta);

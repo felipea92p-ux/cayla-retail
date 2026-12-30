@@ -1048,7 +1048,7 @@ export function CerrarEnvio({
                 {m && (
                   <button type="button" onClick={() => alternarDetalle(claveDet)} aria-expanded={verDet} aria-controls={idDet} className="rc-fila-precios" data-guia={i === 0 && g.clave === (piden[0] ?? cuadran[0])?.clave ? "recepcion.ver-detalle" : undefined}>
                     {verDet ? "Ocultar detalle" : "Ver detalle"}
-                    <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-300 ease-cayla ${verDet ? "rotate-180" : ""}`} />
+                    <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla ${verDet ? "rotate-180" : ""}`} />
                   </button>
                 )}
                 {/* Sin repartir en tallas no hay nada que cambiar por talla: esa prenda solo lleva su costo. */}
@@ -1062,7 +1062,7 @@ export function CerrarEnvio({
                     className="rc-fila-precios"
                   >
                     Cambiar por talla
-                    <ChevronRight aria-hidden className={`h-4 w-4 transition-transform duration-300 ease-cayla ${abiertaEsta ? "rotate-90" : ""}`} />
+                    <ChevronRight aria-hidden className={`h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla ${abiertaEsta ? "rotate-90" : ""}`} />
                   </button>
                 )}
               </div>

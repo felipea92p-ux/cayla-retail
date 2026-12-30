@@ -89,7 +89,7 @@ export function EnvioRecibido({ resultado: ok, ubicacionNombre, onOtroEnvio }: {
           <span>
             El proveedor te debe <b className="font-semibold tabular-nums text-ambar-profundo">{soles(ok.porReclamar)}</b> por lo que no llegó.
           </span>
-          <Link href="/compras/proveedores" className="rounded-full transition-opacity hover:opacity-80">
+          <Link href="/compras/proveedores" className="rounded-full transition-opacity duration-(--t-cambio) hover:opacity-80">
             <Chip tono="ambar">Se reclama en «Nos debe» ↗</Chip>
           </Link>
         </p>

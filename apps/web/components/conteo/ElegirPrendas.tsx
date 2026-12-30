@@ -185,7 +185,7 @@ export function ElegirPrendas({
                         type="button"
                         aria-pressed={elegida}
                         onClick={() => alternar(p)}
-                        className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors duration-150 ease-cayla vd-pasa focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tinta/60 ${elegida ? "vd-marca" : ""}`}
+                        className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors duration-(--t-resp) ease-cayla vd-pasa focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tinta/60 ${elegida ? "vd-marca" : ""}`}
                       >
                         {/* Dos líneas a propósito: lo que distingue una fila de la de al lado es el color y la talla, y en una sola
                             línea angosta (375 px) «Blusa Valentina · Blanc…» las dejaba todas iguales. */}

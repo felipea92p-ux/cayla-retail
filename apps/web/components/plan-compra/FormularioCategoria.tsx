@@ -315,7 +315,7 @@ export function FormularioCategoria({
                 ).map(([clave, nombre, valor, explica]) => {
                   const puesto = valor !== null && b[clave] === String(valor);
                   return (
-                    <div key={clave} className={`rounded-lg px-3 py-2 transition-colors duration-300 ease-cayla ${puesto ? "bg-verde/10" : "vd-hundido"}`}>
+                    <div key={clave} className={`rounded-lg px-3 py-2 transition-colors duration-(--t-resp) ease-cayla ${puesto ? "bg-verde/10" : "vd-hundido"}`}>
                       <p className="flex items-center gap-1.5 text-sm text-taupe">
                         {nombre}
                         <Ayuda titulo={`${nombre}: de dónde sale`}>{explica}</Ayuda>

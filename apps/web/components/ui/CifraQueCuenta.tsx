@@ -2,6 +2,7 @@
 
 import { soles } from "@/lib/compras-reglas";
 import { useContar } from "@/lib/useContar";
+import { T_MOMENTO } from "@/lib/tiempos-con-nombre";
 
 const FORMATO = {
   soles: (v: number) => soles(v),
@@ -18,6 +19,6 @@ const FORMATO = {
  * `decimales`: una cantidad con esos decimales fijos (0.70 no es «1»), en vez de `formato`; la cantidad de un insumo pasa los de su unidad (`UNIDADES_INSUMO[…].vista`).
  */
 export function CifraQueCuenta({ valor, formato = "entero", alMontar = false, desde, decimales }: { valor: number; formato?: keyof typeof FORMATO; alMontar?: boolean; desde?: number; decimales?: number }) {
-  const v = useContar(valor, 800, alMontar, desde);
+  const v = useContar(valor, T_MOMENTO, alMontar, desde);
   return <>{decimales === undefined ? FORMATO[formato](v) : v.toLocaleString("es-PE", { minimumFractionDigits: decimales, maximumFractionDigits: decimales })}</>;
 }

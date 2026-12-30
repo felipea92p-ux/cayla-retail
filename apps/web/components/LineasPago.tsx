@@ -14,6 +14,7 @@ import { AvisoNoDeducible } from "@/components/AvisoNoDeducible";
 import { UMBRAL_BANCARIZACION, avisoBancarizacion } from "@/lib/no-deducible-reglas";
 import { atributosMontoTexto } from "@/components/ui/CampoMonto";
 import { MONTO_ILEGIBLE, montoIlegible, numeroDeMonto } from "@/lib/monto-plata-reglas";
+import { T_CAMBIO } from "@/lib/tiempos-con-nombre";
 
 /* ====================================================================
    LineasPago · un pago repartido en varios medios (2026-09-14)
@@ -75,7 +76,7 @@ export function lineasPagoParaRpc(
   });
 }
 
-const MS_COLAPSO = 160; // en pareja con `.cd-linea` (`--t-cambio`, comprobantes-detalle.css): lo cruza lib/comprobantes-movimiento.test.ts
+const MS_COLAPSO = T_CAMBIO; // en pareja con `.cd-linea` (comprobantes-detalle.css)
 
 // Identidad estable de cada línea (no su posición): así, al quitar una, se colapsa ESA línea y el resto no
 // se remonta ni salta. Solo sirve de `key` y para saber cuál animar; no viaja al padre ni a la base.

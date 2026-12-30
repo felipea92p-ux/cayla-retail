@@ -130,7 +130,7 @@ export function PieTarjeta({
         className="btn-cayla btn-secundario inline-flex h-8 min-h-8 shrink-0 items-center gap-2 px-3 py-0 text-xs leading-tight"
       >
         Más
-        <svg aria-hidden viewBox="0 0 10 6" className={`h-1.5 w-2.5 shrink-0 transition-transform duration-300 ease-cayla motion-reduce:transition-none ${abierto ? "-rotate-180" : ""}`}>
+        <svg aria-hidden viewBox="0 0 10 6" className={`h-1.5 w-2.5 shrink-0 transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${abierto ? "-rotate-180" : ""}`}>
           <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
         </svg>
       </button>

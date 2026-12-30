@@ -307,7 +307,7 @@ export function FilaBajadas({ operaciones, prendas, ctx }: { operaciones: Operac
             <span className="mv-cant">{r.unidades}</span>
             <span className="whitespace-nowrap text-sm text-taupe">{palabraPrendas(r.unidades)}</span>
           </span>
-          <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-tinta/30 transition-transform ${abierto ? "rotate-90" : ""}`} />
+          <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-tinta/30 transition-transform duration-(--t-cambio) ${abierto ? "rotate-90" : ""}`} />
         </div>
       </div>
       <span aria-hidden className="mv-capas">

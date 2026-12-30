@@ -3,7 +3,7 @@
    lado de la cantidad que saca la fila entera, menos cosas a la vista y movimiento en todo lo que responde a un toque.
    Componente: components/ImprimirEtiquetasPrecio.tsx.
 
-   Movimiento (ADR-0136): todo con `--ease-cayla`, entre 200 y 500 ms, sin rebote y sin bucle; cada animación responde a algo
+   Movimiento (ADR-0136): todo con `--ease-cayla`, con los cuatro tiempos con nombre, sin rebote y sin bucle; cada animación responde a algo
    —la pantalla que llega, un número que cambia, una fila que se va o vuelve—. Con «reducir movimiento», nada se mueve.
    Solo tokens (ADR-0336): el rojo, la arena y la tinta se invierten solos en oscuro.
    ================================================================== */
@@ -11,8 +11,8 @@
   /* --- Llegar: las filas y las etiquetas de la vista previa entran en cascada, una vez (`--i` lo pone la pantalla solo al
      montar; una fila que vuelve con «Deshacer» entra sola, sin esperar). --- */
   .etq-entra {
-    animation: etq-entrar 420ms var(--ease-cayla) both;
-    animation-delay: calc(var(--i, 0) * 45ms);
+    animation: etq-entrar var(--t-hoja) var(--ease-cayla) both;
+    animation-delay: calc(var(--i, 0) * 18ms);
   }
   @keyframes etq-entrar {
     from {
@@ -22,11 +22,11 @@
   }
 
   /* --- Irse: la fila se pliega hacia arriba (la rejilla de 1fr a 0fr: no hace falta saber su alto) mientras se corre a la
-     derecha y se apaga, con un tinte rojo apenas visible. 320 ms (SALIDA_MS en el componente); después se quita de verdad. --- */
+     derecha y se apaga, con un tinte rojo apenas visible. `--t-cambio` (SALIDA_MS en el componente); después se quita de verdad. --- */
   .etq-fila {
     display: grid;
     grid-template-rows: 1fr;
-    transition: grid-template-rows 320ms var(--ease-cayla);
+    transition: grid-template-rows var(--t-cambio) var(--ease-cayla);
   }
   .etq-fila-dentro {
     min-height: 0;
@@ -35,7 +35,7 @@
   .etq-fila[data-saliendo] {
     grid-template-rows: 0fr;
     pointer-events: none;
-    animation: etq-salir 320ms var(--ease-cayla) forwards;
+    animation: etq-salir var(--t-cambio) var(--ease-cayla) forwards;
   }
   @keyframes etq-salir {
     0% {
@@ -58,12 +58,12 @@
     opacity: 0.42;
   }
   .etq-fila [role="row"] > * {
-    transition: opacity 240ms var(--ease-cayla);
+    transition: opacity var(--t-cambio) var(--ease-cayla);
   }
 
   /* La franja del color se ensancha un poco bajo el mouse: dice «esta es la fila» sin pintar nada más. */
   .etq-franja {
-    transition: width 220ms var(--ease-cayla);
+    transition: width var(--t-cambio) var(--ease-cayla);
   }
   @media (hover: hover) {
     .etq-fila:hover .etq-franja {
@@ -107,13 +107,13 @@
     border-radius: 0.5rem;
     background: var(--color-papel);
     color: var(--color-rojo-profundo);
-    transition: border-color 200ms var(--ease-cayla), background-color 200ms var(--ease-cayla), transform 150ms var(--ease-cayla);
+    transition: border-color var(--t-resp) var(--ease-cayla), background-color var(--t-resp) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
   }
   .etq-tacho > svg {
     width: 16px;
     height: 16px;
     transform-origin: 70% 30%;
-    transition: transform 260ms var(--ease-cayla);
+    transition: transform var(--t-cambio) var(--ease-cayla);
   }
   @media (hover: hover) {
     .etq-tacho:hover {
@@ -145,7 +145,7 @@
     opacity: 0;
     transform: translateX(6px);
     pointer-events: none;
-    transition: opacity 220ms var(--ease-cayla), transform 220ms var(--ease-cayla), color 150ms;
+    transition: opacity var(--t-cambio) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla), color var(--t-resp);
   }
   .etq-volver-a[data-visible] {
     opacity: 1;
@@ -160,10 +160,10 @@
     display: inline-block;
   }
   .etq-salta[data-dir="sube"] {
-    animation: etq-desde-abajo 240ms var(--ease-cayla);
+    animation: etq-desde-abajo var(--t-cambio) var(--ease-cayla);
   }
   .etq-salta[data-dir="baja"] {
-    animation: etq-desde-arriba 240ms var(--ease-cayla);
+    animation: etq-desde-arriba var(--t-cambio) var(--ease-cayla);
   }
   @keyframes etq-desde-abajo {
     from {
@@ -180,11 +180,11 @@
 
   /* --- La vista previa: cada etiqueta llega como un papel que se asienta y se va encogiéndose con su fila. --- */
   .etq-tarjeta {
-    animation: etq-tarjeta-entra 400ms var(--ease-cayla) both;
-    animation-delay: calc(var(--i, 0) * 55ms);
+    animation: etq-tarjeta-entra var(--t-hoja) var(--ease-cayla) both;
+    animation-delay: calc(var(--i, 0) * 18ms);
   }
   .etq-tarjeta > div {
-    transition: transform 260ms var(--ease-cayla), box-shadow 260ms var(--ease-cayla);
+    transition: transform var(--t-cambio) var(--ease-cayla), box-shadow var(--t-cambio) var(--ease-cayla);
   }
   @media (hover: hover) {
     .etq-tarjeta:hover > div {
@@ -193,7 +193,7 @@
     }
   }
   .etq-tarjeta[data-saliendo] {
-    animation: etq-tarjeta-sale 300ms var(--ease-cayla) forwards;
+    animation: etq-tarjeta-sale var(--t-cambio) var(--ease-cayla) forwards;
   }
   @keyframes etq-tarjeta-entra {
     from {
@@ -210,7 +210,7 @@
 
   /* «Quitaste N · Volver a ponerlas» al pie: llega deslizándose, sin empujar. */
   .etq-reponer {
-    animation: etq-entrar 300ms var(--ease-cayla) both;
+    animation: etq-entrar var(--t-hoja) var(--ease-cayla) both;
   }
 
   @media (prefers-reduced-motion: reduce) {

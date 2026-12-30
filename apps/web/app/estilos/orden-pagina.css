@@ -46,7 +46,7 @@
     color: var(--color-tinta);
     text-align: left;
     cursor: pointer;
-    transition: background-color 200ms var(--ease-cayla);
+    transition: background-color var(--t-resp) var(--ease-cayla);
   }
   @container op (min-width: 600px) {
     .op-nodo { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; padding: 6px 4px 10px; text-align: center; }

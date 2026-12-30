@@ -86,7 +86,7 @@ function ElegirTallaYColor({ r, linea, onCambio }: { r: Reemplazo; linea: LineaV
               aria-label={hay ? `Color ${nombre}` : `Color ${nombre}, ${sinStock}`}
               aria-pressed={elegido}
               onClick={() => onCambio({ color: nombre })}
-              className={`h-10 w-10 rounded-full border-2 transition-[box-shadow,transform] duration-300 ${
+              className={`h-10 w-10 rounded-full border-2 transition-[box-shadow,transform] duration-(--t-cambio) ${
                 elegido ? "border-tinta shadow-[0_0_0_2px_var(--color-papel),0_0_0_4px_var(--color-tinta)]" : "border-tinta/15 hover:border-tinta/40"
               } ${hay ? "" : "opacity-40"}`}
               /* beige-fijo: color de prenda sin dato */ style={{ background: hex ?? "var(--color-sand)" }}
@@ -393,7 +393,7 @@ export function CambioReemplazo({
                 disabled={r.condicionFija !== null && o.valor !== r.condicionFija}
                 onClick={() => onCambio({ condicionElegida: o.valor })}
                 // La tarjeta de opción es una gota; la elegida lleva el filo de tinta (`posv-tarjeta-opcion`, vidrio/posventa.css).
-                className="posv-tarjeta-opcion rounded-2xl border px-[18px] py-4 text-left text-tinta transition-colors duration-300 disabled:cursor-not-allowed disabled:opacity-40"
+                className="posv-tarjeta-opcion rounded-2xl border px-[18px] py-4 text-left text-tinta transition-colors duration-(--t-resp) disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span className="block text-sm font-semibold">{o.titulo}</span>
                 <span className="mt-0.5 block text-sm text-tinta/70">{o.detalle}</span>

@@ -177,7 +177,7 @@
 /* «Escanear QR»: rojo en el borde y en la letra, para que no se confunda con «Cobrar», que va lleno. */
 .mv-grande[data-peso="marca"] { border: 1.5px solid var(--mv-marca); background: var(--vidrio-claro-fondo); color: var(--mv-marca); }
 .mv-grande:disabled { background: var(--mv-linea); color: var(--color-tenue); } /* beige-fijo: el botón apagado, que no se confunda con uno que se toca */
-:is(.mv-chip, .mv-lupa, .mv-loseta, .mv-grande, .mv-destino) { transition: transform 120ms var(--ease-cayla), background-color 200ms var(--ease-cayla); }
+:is(.mv-chip, .mv-lupa, .mv-loseta, .mv-grande, .mv-destino) { transition: transform var(--t-resp) var(--ease-cayla), background-color var(--t-resp) var(--ease-cayla); }
 :is(.mv-chip, .mv-lupa, .mv-loseta, .mv-grande, .mv-destino):active:not(:disabled) { transform: scale(0.98); }
 :is(.mv-chip, .mv-lupa, .mv-loseta, .mv-grande, .mv-destino, .mv button):focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
 

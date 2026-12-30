@@ -35,10 +35,10 @@
     overflow: hidden;
     /* `.alza-cayla` ya transiciona transform/sombra/borde; se le suma el fondo (el hover de la tarjeta). */
     transition:
-      transform 260ms var(--ease-cayla),
-      box-shadow 260ms var(--ease-cayla),
-      border-color 260ms var(--ease-cayla),
-      background-color 260ms var(--ease-cayla);
+      transform var(--t-cambio) var(--ease-cayla),
+      box-shadow var(--t-cambio) var(--ease-cayla),
+      border-color var(--t-resp) var(--ease-cayla),
+      background-color var(--t-resp) var(--ease-cayla);
   }
   /* Barrido de luz: mismo `cayla-brillo` del sistema; en reposo invisible (opacity 0), no queda nada pintado. */
   .cmp-viva::after {
@@ -54,11 +54,11 @@
     transform: translate3d(-120%, 0, 0) skewX(-12deg);
   }
   @media (hover: hover) {
-    .cmp-viva:hover::after { animation: cayla-brillo 900ms var(--ease-cayla); }
+    .cmp-viva:hover::after { animation: cayla-brillo var(--t-momento) var(--ease-cayla); }
   }
   .cmp-flecha {
     display: inline-block;
-    transition: transform 260ms var(--ease-cayla);
+    transition: transform var(--t-cambio) var(--ease-cayla);
   }
   @media (hover: hover) {
     .cmp-viva:hover .cmp-flecha { transform: translateX(4px); }
@@ -79,9 +79,9 @@
     transform-origin: left;
     transform: scaleX(var(--p, 0));
     /* La transición mueve la barra si el dato cambia (un pago nuevo); la animación la llena al aparecer. */
-    transition: transform 560ms var(--ease-cayla);
+    transition: transform var(--t-momento) var(--ease-cayla);
   }
-  .cmp-reparto > i { animation: cmp-llena 560ms var(--ease-cayla) 380ms backwards; }
+  .cmp-reparto > i { animation: cmp-llena var(--t-momento) var(--ease-cayla) backwards; }
   .cmp-reparto-rojo { background: var(--color-rojo); }
   .cmp-reparto-ambar { background: var(--color-ambar); }
 

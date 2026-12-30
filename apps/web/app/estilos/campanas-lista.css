@@ -37,7 +37,7 @@
       background var(--t-cambio) var(--ease-cayla),
       color var(--t-cambio) var(--ease-cayla);
     animation: cayla-cascada var(--t-momento) var(--ease-cayla) backwards;
-    animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+    animation-delay: calc(min(var(--i, 0), 8) * 18ms);
   }
   .lc-fila + .lc-fila { margin-top: 8px; }
   @media (hover: hover) {
@@ -184,7 +184,7 @@
   }
   .lc-grilla > * {
     animation: cayla-cascada var(--t-momento) var(--ease-cayla) backwards;
-    animation-delay: calc(min(var(--j, 0), 12) * 26ms);
+    animation-delay: calc(min(var(--j, 0), 12) * 18ms);
   }
   .lc-pieza-precio {
     display: flex;
@@ -273,7 +273,7 @@
       scale var(--t-resp) var(--ease-cayla),
       border-color var(--t-cambio) var(--ease-cayla);
     animation: cayla-cascada var(--t-momento) var(--ease-cayla) backwards;
-    animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+    animation-delay: calc(min(var(--i, 0), 8) * 18ms);
   }
   @media (hover: hover) {
     button.lc-cartel:hover {

@@ -467,7 +467,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
             <CampoGuiado id="vencimiento" guia={guia}>
               {/* Al contado no hay vencimiento: el título queda sin marca (no es un campo de la guía). */}
               <p className={TITULO_FIJO}>{condicion === "credito" ? etiqueta("vencimiento", "Vence el") : "Vence el"}</p>
-              <fieldset disabled={condicion !== "credito"} className={`m-0 min-w-0 border-0 p-0 transition-opacity duration-300 ${condicion === "credito" ? "" : "opacity-45"}`}>
+              <fieldset disabled={condicion !== "credito"} className={`m-0 min-w-0 border-0 p-0 transition-opacity duration-(--t-cambio) ${condicion === "credito" ? "" : "opacity-45"}`}>
                 <CampoFecha
                   id="oc-vencimiento"
                   caja
@@ -497,7 +497,7 @@ export function RegistrarComprobanteOrden({ orden, datos, sede, hoy }: Props) {
             </CampoGuiado>
             <div className="@min-[28rem]:col-span-2">
               <p className={TITULO_FIJO}>IGV (18 %)</p>
-              <fieldset disabled={!discriminaIgv(tipo)} className={`m-0 min-w-0 border-0 p-0 transition-opacity duration-300 ${discriminaIgv(tipo) ? "" : "opacity-45"}`}>
+              <fieldset disabled={!discriminaIgv(tipo)} className={`m-0 min-w-0 border-0 p-0 transition-opacity duration-(--t-cambio) ${discriminaIgv(tipo) ? "" : "opacity-45"}`}>
                 <SegmentoDeslizante
                   etiqueta="IGV de la factura"
                   valor={discriminaIgv(tipo) ? igv : ""}

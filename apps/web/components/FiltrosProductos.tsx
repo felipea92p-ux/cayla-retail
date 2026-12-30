@@ -672,7 +672,7 @@ function BloquePrecio({
               key={cual}
               aria-label={`Precio ${cual}`}
               aria-valuetext={solesFiltro(posicionEnControl(precioMin, precioMax, limites)[i])}
-              className="area-dedo block h-3.5 w-3.5 rounded-full border-2 border-rojo bg-papel outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-rojo/40"
+              className="area-dedo block h-3.5 w-3.5 rounded-full border-2 border-rojo bg-papel outline-none transition-transform duration-(--t-cambio) hover:scale-110 focus-visible:ring-2 focus-visible:ring-rojo/40"
             />
           ))}
         </Slider.Root>

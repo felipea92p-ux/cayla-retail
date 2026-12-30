@@ -106,7 +106,7 @@
   border-color: var(--gota-chica-borde);
   background: var(--gota-chica-fondo);
   box-shadow: var(--gota-chica-luz);
-  transition: background 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla);
+  transition: background var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .tw-opcion:hover:not(:disabled) {

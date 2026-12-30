@@ -77,7 +77,7 @@ export function SwatchesColor({
           className={
             forma === "punto"
               ? "vg-punto"
-              : `${tamano} shrink-0 rounded-full transition-transform duration-150 hover:scale-110 ${
+              : `${tamano} shrink-0 rounded-full transition-transform duration-(--t-cambio) hover:scale-110 ${
                   c.nombre === activo ? "ring-2 ring-tinta ring-offset-1 ring-offset-papel" : "ring-1 ring-tinta/20"
                 }`
           }
@@ -111,7 +111,7 @@ export function SwatchesColor({
 /** La foto chica de la fila: la del color que se está mirando o, si ese color no tiene foto, el ícono de su categoría sobre ese
  *  color (`MosaicoPrenda`, ADR-0333; antes un tinte con una percha). */
 export function MiniaturaPrenda({ color, referencia, className = "h-[50px] w-10", prefijo, familia, categoria }: { color: ColorDisponible | null; referencia: string; className?: string } & CategoriaDePrenda) {
-  const sinFoto = <MosaicoPrenda forma="relleno" colorHex={color?.hex} prefijo={prefijo} familia={familia} categoria={categoria} className="h-full w-full !rounded-none transition-colors duration-300" />;
+  const sinFoto = <MosaicoPrenda forma="relleno" colorHex={color?.hex} prefijo={prefijo} familia={familia} categoria={categoria} className="h-full w-full !rounded-none transition-colors duration-(--t-resp)" />;
   return (
     <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md ${className}`}>
       {color?.fotoUrl ? <ImagenDePrenda src={color.fotoUrl} alt={`${referencia} — ${color.nombre}`} fill sizes="48px" className="object-cover" fondo={color.hex} fallback={sinFoto} /> : sinFoto}

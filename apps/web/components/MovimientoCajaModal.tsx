@@ -197,7 +197,7 @@ export function MovimientoCajaModal({
               propio alto automático del contenedor ya salía chico, y `1fr` solo
               repartía el 100% de ESE espacio ya achicado — nunca llegaba al alto real
               con interlineado). */}
-          <div className={`grid overflow-hidden transition-[grid-template-rows] ${mostrarLibre ? "mt-1.5 grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+          <div className={`grid overflow-hidden transition-[grid-template-rows] duration-(--t-cambio) ${mostrarLibre ? "mt-1.5 grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
             <input
               id="mov-motivo-libre"
               placeholder="Describe el motivo"

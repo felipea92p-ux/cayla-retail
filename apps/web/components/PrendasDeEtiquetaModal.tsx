@@ -681,7 +681,7 @@ export function PrendasDeEtiquetaModal({
                                 </Chip>
                               )}
                               {precio && <PrecioFila precio={precio} lleva={lleva} />}
-                              <ChevronRight className={`h-4 w-4 shrink-0 text-taupe transition-transform ${abierto ? "rotate-90" : ""}`} aria-hidden />
+                              <ChevronRight className={`h-4 w-4 shrink-0 text-taupe transition-transform duration-(--t-cambio) ${abierto ? "rotate-90" : ""}`} aria-hidden />
                             </button>
                           </div>
                           {abierto && (

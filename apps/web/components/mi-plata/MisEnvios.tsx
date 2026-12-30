@@ -190,7 +190,7 @@ export function MisEnvios({
                     </span>
                     <span className="flex flex-col items-end gap-1.5">
                       {resumen.chip && <Chip tono={resumen.chip.tono}>{resumen.chip.texto}</Chip>}
-                      <ChevronDown aria-hidden className={`h-3.5 w-3.5 text-taupe transition-transform duration-200 ${abierta ? "rotate-180" : ""}`} />
+                      <ChevronDown aria-hidden className={`h-3.5 w-3.5 text-taupe transition-transform duration-(--t-cambio) ${abierta ? "rotate-180" : ""}`} />
                     </span>
                   </button>
                   {abierta && (

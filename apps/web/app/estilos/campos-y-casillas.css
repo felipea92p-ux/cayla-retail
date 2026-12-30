@@ -130,7 +130,7 @@
   .caja-campo:has(input:focus) .combo-lupa { color: var(--color-tinta); }
   /* El valor elegido entra subiendo (no salta). */
   .combo-valor { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .combo-valor-entra { animation: cayla-valor-entra 260ms var(--ease-cayla) both; }
+  .combo-valor-entra { animation: cayla-valor-entra var(--t-hoja) var(--ease-cayla) both; }
   /* Tamaños: el monto y el Responsable, 48 px; la de una barra de filtros de Existencias, 36 px. */
   .caja-campo-alta { min-height: 3rem; }
   .caja-campo-baja { min-height: 2.25rem; font-size: var(--text-xs); }
@@ -214,7 +214,7 @@
   /* ---------- La lista que se abre (Desplegable, ComboBuscable, ComboResponsable, las píldoras de filtro) ----------
      La elegida lleva el hilo rojo de canto y su ✓ que se DIBUJA; con más de 8 opciones, el buscador fijo arriba con su lupa. */
   .combo-tilde { width: 15px; height: 15px; flex-shrink: 0; margin-left: 0.5rem; color: var(--color-rojo); }
-  .combo-tilde :is(path, polyline) { stroke-dasharray: 24; stroke-dashoffset: 24; animation: cayla-tilde-dibuja 300ms var(--ease-cayla) 140ms forwards; }
+  .combo-tilde :is(path, polyline) { stroke-dasharray: 24; stroke-dashoffset: 24; animation: cayla-tilde-dibuja var(--t-hoja) var(--ease-cayla) 70ms forwards; }
   .combo-buscar {
     display: flex;
     flex-shrink: 0;
@@ -390,7 +390,7 @@
   .casilla-input:checked:not(:indeterminate) ~ .casilla-visto :is(path, polyline),
   .casilla-input:indeterminate ~ .casilla-medio :is(path, line) {
     stroke-dashoffset: 0;
-    transition-delay: 90ms;
+    transition-delay: 40ms;
   }
 
   /* ---------- <Interruptor> (components/ui/campos.tsx) ---------- */
@@ -445,8 +445,8 @@
     color: color-mix(in srgb, var(--color-tinta) 85%, transparent);
     cursor: pointer;
     transition: background-color var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla);
-    animation: cayla-entrada 360ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--i, 0) * 30ms);
+    animation: cayla-entrada var(--t-hoja) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms);
   }
   @media (hover: hover) {
     .sugerencia:hover { background: color-mix(in srgb, var(--color-tinta) 4%, transparent); color: var(--color-tinta); }

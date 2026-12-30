@@ -281,7 +281,7 @@ export function PrendaSinRegistrarModal({
       data-talla={t.valor}
       aria-pressed={tallaId === t.id}
       onClick={() => elegirTalla(t.id)}
-      className={`h-10 rounded-lg border px-3 text-sm transition-colors duration-200 ease-cayla ${ancho ? "min-w-24" : "min-w-11"} ${
+      className={`h-10 rounded-lg border px-3 text-sm transition-colors duration-(--t-resp) ease-cayla ${ancho ? "min-w-24" : "min-w-11"} ${
         tallaId === t.id
           ? "border-tinta bg-tinta text-crema"
           : menor
@@ -337,7 +337,7 @@ export function PrendaSinRegistrarModal({
                     aria-pressed={motivo === m.valor}
                     autoFocus={i === 0}
                     onClick={() => elegirMotivo(m.valor)}
-                    className={`rounded-lg border px-3 py-2 text-left transition-colors duration-200 ease-cayla ${
+                    className={`rounded-lg border px-3 py-2 text-left transition-colors duration-(--t-resp) ease-cayla ${
                       motivo === m.valor ? "border-tinta bg-tinta text-crema" : "border-taupe/40 vd-gota text-tinta hover:border-tinta/60"
                     }`}
                   >
@@ -630,7 +630,7 @@ function EtiquetaPrevia({
   return (
     <div
       aria-label="Etiqueta provisional"
-      className={`relative flex items-center gap-3 rounded-2xl border bg-crema p-3 transition-colors duration-300 ease-cayla md:flex-col md:gap-0 md:px-5 md:pb-5 md:pt-9 md:text-center ${
+      className={`relative flex items-center gap-3 rounded-2xl border bg-crema p-3 transition-colors duration-(--t-resp) ease-cayla md:flex-col md:gap-0 md:px-5 md:pb-5 md:pt-9 md:text-center ${
         lista ? "border-verde/50" : "border-sand"
       }`}
     >

@@ -345,7 +345,7 @@
     fill: color-mix(in srgb, var(--c) 75%, transparent);
     stroke: var(--c);
     stroke-width: 1.5;
-    transition: transform 0.25s var(--ease-cayla);
+    transition: transform var(--t-cambio) var(--ease-cayla);
     transform-box: fill-box;
     transform-origin: center;
   }
@@ -368,8 +368,8 @@
     }
   }
   .qd-punto {
-    animation: qd-entra 0.5s var(--ease-cayla) backwards;
-    animation-delay: calc(var(--i, 0) * 45ms + 200ms);
+    animation: qd-entra var(--t-hoja) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms + 100ms);
   }
   @keyframes qd-entra {
     from {

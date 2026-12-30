@@ -55,7 +55,7 @@
   box-shadow: none;
   border-radius: 999px;
 }
-.paso-cantidad:is([data-tam="celda"], [data-tam="planilla"]) .paso-cantidad-b { opacity: 0.4; transition: opacity 200ms, background 200ms; }
+.paso-cantidad:is([data-tam="celda"], [data-tam="planilla"]) .paso-cantidad-b { opacity: 0.4; transition: opacity var(--t-cambio), background var(--t-resp); }
 .caja-campo.paso-cantidad:is([data-tam="celda"], [data-tam="planilla"]):focus-within {
   border-color: var(--color-borde-control);
   background: var(--pozo-encendido-fondo);

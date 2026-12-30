@@ -136,7 +136,7 @@ export function CambioTicketHoja({ ticket, onNuevo, onCerrar }: { ticket: Ticket
       documentos: emitidos ? documentosParaMensaje(emitidos) : [],
     }),
   );
-  const boton = "flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors duration-200";
+  const boton = "flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors duration-(--t-resp)";
 
   return (
     <Modal

@@ -190,7 +190,7 @@ export function InversionMercaderia({ campanas, conIgv, hoy, proyeccion, elegida
                 {hayCuadro && (
                   <Boton peso="fantasma" type="button" className="whitespace-nowrap" aria-expanded={estaAbierta} aria-controls={`pagar-${c.id}`} onClick={() => onAbrir(estaAbierta ? null : c.id)}>
                     {estaAbierta ? "Cerrar" : "Ver la campaña"}
-                    <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-200 ease-cayla motion-reduce:transition-none ${estaAbierta ? "rotate-180" : ""}`} />
+                    <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${estaAbierta ? "rotate-180" : ""}`} />
                   </Boton>
                 )}
                 {c.hrefPlan && <EnlaceVer href={c.hrefPlan}>Ver en el Plan de campaña</EnlaceVer>}

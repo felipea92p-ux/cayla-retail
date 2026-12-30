@@ -3,8 +3,8 @@
    2026-10-22). La hoja tiene el alto de la pantalla y nada más: la lista corre por dentro y la etiqueta se acomoda al alto que
    queda (el mosaico dibuja las prendas que caben y el resto es «+N»), así que no aparece un scroll que no haga falta.
 
-   Movimiento (ADR-0136): todo responde a una acción —la prenda que vuela a la etiqueta al marcarla o escanearla (480 ms), la
-   etiqueta que se asienta una vez (420 ms), el mosaico que se reacomoda (300 ms)—, con `--ease-cayla`, sin rebote ni bucle. Con
+   Movimiento (ADR-0136): todo responde a una acción —la prenda que vuela a la etiqueta al marcarla o escanearla (`T_MOMENTO`), la
+   etiqueta que se asienta una vez (`--t-hoja`), el mosaico que se reacomoda (`T_CAMBIO`)—, con `--ease-cayla`, sin rebote ni bucle. Con
    `prefers-reduced-motion` no se mueve nada. Colores: solo tokens; el color de la prenda es dato (`data-color-dato`).
    ===================================================================================================== */
 
@@ -107,7 +107,7 @@
   padding: 30px 18px 16px;
   transform-origin: 50% -44px;
 }
-.eqp-tarjeta.eqp-se-asienta { animation: eqp-asienta 420ms var(--ease-cayla) 1; }
+.eqp-tarjeta.eqp-se-asienta { animation: eqp-asienta var(--t-hoja) var(--ease-cayla) 1; }
 @keyframes eqp-asienta { from { transform: rotate(1.4deg); } to { transform: none; } }
 
 .eqp-ojal { position: absolute; left: 50%; top: 11px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--hueco-fondo); box-shadow: var(--hueco-sombra), inset 0 0 0 1.5px var(--hueco-borde); }
@@ -132,7 +132,7 @@
 /* Cada pieza es un botón: al pasar el mouse dice el nombre (globito) y al hacer clic lleva a su fila en la lista, abierta. */
 .eqp-pieza { position: relative; display: block; aspect-ratio: 5 / 6; padding: 0; border: 0; background: none; border-radius: 7px; cursor: pointer; }
 .eqp-foto { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 7px; }
-.eqp-foto > * { width: 100%; height: 100%; border-radius: 7px; object-fit: cover; transition: transform 240ms var(--ease-cayla); }
+.eqp-foto > * { width: 100%; height: 100%; border-radius: 7px; object-fit: cover; transition: transform var(--t-cambio) var(--ease-cayla); }
 @media (hover: hover) {
   .eqp-pieza:hover .eqp-foto > * { transform: scale(1.06); }
 }

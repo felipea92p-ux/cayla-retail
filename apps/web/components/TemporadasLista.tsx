@@ -66,6 +66,7 @@ import { Casilla } from "@/components/ui/Casilla";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Vacio } from "@/components/ui/Vacio";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
+import { T_CAMBIO } from "@/lib/tiempos-con-nombre";
 
 /**
  * La pestaña «Temporadas» de Productos ▸ Atributos (ADR-0246). A diferencia de las otras cinco, la lista es CERRADA
@@ -82,7 +83,7 @@ import { prefiereQuieto } from "@/lib/movimiento-cliente";
  * pedir (`router.refresh`), así la pantalla nunca calcula por su cuenta una regla que vive en la base.
  */
 
-/** La entrada escalonada del sistema (`anim-entra`: 420 ms, 38 ms entre piezas), con un tope para que una lista larga no
+/** La entrada escalonada del sistema (`anim-entra`: `--t-hoja`, 18 ms entre piezas), con un tope para que una lista larga no
  *  tarde en asentarse. */
 function entra(i: number): { className: string; style: CSSProperties } {
   return { className: "anim-entra", style: { "--i": Math.min(i, 12) } as CSSProperties };
@@ -129,7 +130,7 @@ export function TemporadasLista({
 }
 
 /** Lo que dura la salida de una vista antes de que entre la otra (`anim-revelar-salida`). */
-const SALIDA_MS = 160;
+const SALIDA_MS = T_CAMBIO;
 
 function Pestana({ datos, puedeEditar, esLider, abreFicha }: { datos: DatosPestanaTemporadas; puedeEditar: boolean; esLider: boolean; abreFicha: boolean }) {
   // Catálogo firma cada guardado con el combo «Responsable» (ADR-0161), siempre DENTRO de la ventana que guarda.
@@ -1119,7 +1120,7 @@ function VistaPorCompletar({
 
 /**
  * Un grupo de «Por completar»: la cabecera con su categoría y el atajo, y sus prendas. Al completarse se PLIEGA (la fila
- * de la grilla va de 1fr a 0fr, 300 ms) mientras la base responde, en vez de desaparecer de un corte cuando llega la
+ * de la grilla va de 1fr a 0fr, `--t-cambio`) mientras la base responde, en vez de desaparecer de un corte cuando llega la
  * lista nueva. La prenda que se asignó en lote se apaga hasta que llega la lista nueva.
  */
 function GrupoPorCompletar({
@@ -1154,7 +1155,7 @@ function GrupoPorCompletar({
   const { className, style } = entra(orden);
   return (
     <div
-      className={`grid transition-[grid-template-rows,opacity] duration-300 ease-salida ${plegando ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"} ${className}`}
+      className={`grid transition-[grid-template-rows,opacity] duration-(--t-cambio) ease-salida ${plegando ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"} ${className}`}
       style={style}
       aria-hidden={plegando || undefined}
     >
@@ -1235,7 +1236,7 @@ function GrupoPorCompletar({
                   key={p.productoId}
                   className={fila(
                     plantilla,
-                    `relative cursor-pointer transition-[background-color,opacity] duration-200 before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:rounded-sm before:bg-rojo before:transition-transform before:duration-300 before:ease-cayla sm:items-center ${
+                    `relative cursor-pointer transition-[background-color,opacity] duration-(--t-cambio) before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:rounded-sm before:bg-rojo before:transition-transform before:duration-(--t-cambio) before:ease-cayla sm:items-center ${
                       marcada ? "bg-rojo/[0.045] before:scale-y-100" : "before:scale-y-0 hover:bg-tinta/[0.03] hover:before:scale-y-100"
                     } ${apagada}`,
                   )}

@@ -282,7 +282,7 @@
   gap: 4px;
   border-radius: var(--radius-md);
   text-decoration: none;
-  transition: transform 300ms var(--ease-cayla);
+  transition: transform var(--t-cambio) var(--ease-cayla);
 }
 @media (hover: hover) {
   .tp-qr:hover {

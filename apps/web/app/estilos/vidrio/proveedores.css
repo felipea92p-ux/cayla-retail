@@ -54,7 +54,7 @@
   border: 1px solid var(--color-borde-control);
   background: var(--gota-chica-fondo);
   box-shadow: var(--gota-chica-luz);
-  transition: background 200ms var(--ease-cayla);
+  transition: background var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .prov-quitar:hover {

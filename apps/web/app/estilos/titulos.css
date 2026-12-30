@@ -62,7 +62,7 @@
     color: var(--color-tinta);
     font-variant-numeric: tabular-nums;
     vertical-align: 0.2em;
-    animation: cayla-entrada 320ms var(--ease-cayla) 120ms backwards;
+    animation: cayla-entrada var(--t-hoja) var(--ease-cayla) 60ms backwards;
   }
   .titulo-grupo .titulo-cuenta { margin-left: -0.25rem; vertical-align: 0; }
 
@@ -89,8 +89,8 @@
     height: 1px;
     background: var(--color-sand); /* beige-fijo: raya del título: es una línea */
     transform-origin: left;
-    animation: cayla-raya-dibuja 520ms var(--ease-cayla) backwards;
-    animation-delay: var(--retraso, 120ms);
+    animation: cayla-raya-dibuja var(--t-momento) var(--ease-cayla) backwards;
+    animation-delay: var(--retraso, 60ms);
   }
   /* La nota del grupo («· no se edita ni se borra») habla en el tono de su título: más tenue no se lee. Al 45 % de tinta daba 2.85:1 en
      claro y 3.93:1 en oscuro sobre papel (auditoría del modo oscuro, 2026-10-14; el mínimo es 4.5), y en claro no pasa por debajo del

@@ -70,16 +70,16 @@ export function RolesModulos({
           const mios = delegables.filter((m) => (rol.fijo ? m.clave !== MODULO_FIJO_DEL_LIDER : fueraDeLoMio([m.clave], misModulos).length === 0));
           const todoEncendido = mios.length > 0 && mios.every((m) => borrador.includes(m.clave));
           return (
-            <section key={grupo} className={`overflow-hidden rounded-2xl border bg-papel transition-colors duration-200 ease-cayla ${abierto ? "border-borde-control" : "border-sand"}`}>
+            <section key={grupo} className={`overflow-hidden rounded-2xl border bg-papel transition-colors duration-(--t-resp) ease-cayla ${abierto ? "border-borde-control" : "border-sand"}`}>
               <button
                 type="button"
                 aria-expanded={abierto}
                 onClick={() => alternarArea(grupo)}
-                className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-150 ease-cayla vd-pasa"
+                className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-(--t-resp) ease-cayla vd-pasa"
               >
                 <span
                   aria-hidden
-                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors duration-200 ease-cayla ${
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors duration-(--t-resp) ease-cayla ${
                     estado === "todo" ? "bg-verde text-papel" : estado === "algo" ? "bg-tinta text-papel" : "vd-gota-chica text-tinta"
                   }`}
                 >
@@ -96,9 +96,9 @@ export function RolesModulos({
                 >
                   {encendidos} de {modulos.length}
                 </span>
-                <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-taupe transition-transform duration-200 ease-cayla motion-reduce:transition-none ${abierto ? "rotate-180" : ""}`} />
+                <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-taupe transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${abierto ? "rotate-180" : ""}`} />
               </button>
-              <div className={`grid transition-[grid-template-rows] duration-300 ease-cayla motion-reduce:transition-none ${abierto ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+              <div className={`grid transition-[grid-template-rows] duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${abierto ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                 <div className="min-h-0 overflow-hidden" inert={!abierto}>
                   <ul>
                     {modulos.map((m) => {

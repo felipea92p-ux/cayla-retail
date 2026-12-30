@@ -16,7 +16,7 @@
   border-radius: 999px;
   /* Sin esto, la línea del título medía distinto según la marca tuviera contenido o no: la caja de abajo se movía 4,5 px al llegarle la luz. */
   vertical-align: top;
-  transition: background-color 240ms var(--ease-cayla), border-color 240ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla);
 }
 .hilo-marca[data-estado="hecho"] {
   background: var(--color-verde);
@@ -57,7 +57,7 @@
 /* El ✓ se dibuja una vez, al pasar a «hecho» (la marca se vuelve a montar con su estado). */
 .hilo-tilde {
   stroke-dasharray: 14;
-  animation: hilo-trazo 320ms var(--ease-cayla) 60ms backwards;
+  animation: hilo-trazo var(--t-hoja) var(--ease-cayla) 60ms backwards;
 }
 
 @keyframes hilo-pulso {
@@ -96,7 +96,7 @@
   text-transform: none;
   letter-spacing: 0;
   color: var(--color-tinta);
-  animation: hilo-llega 200ms var(--ease-cayla) both;
+  animation: hilo-llega var(--t-cambio) var(--ease-cayla) both;
 }
 .hilo-luz .hilo-etiqueta-flota,
 .hilo-fila-in .hilo-etiqueta-flota {
@@ -161,7 +161,7 @@
   font-size: var(--text-detalle);
   font-weight: 500;
   color: var(--color-tinta);
-  transition: border-color 200ms var(--ease-cayla), background 200ms var(--ease-cayla), transform 200ms var(--ease-cayla);
+  transition: border-color var(--t-resp) var(--ease-cayla), background var(--t-resp) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
 }
 @media (hover: hover) {
   .hilo-chip:hover {
@@ -235,7 +235,7 @@
   background: var(--hilo-guia);
   transform: scaleY(0);
   pointer-events: none;
-  transition: transform 240ms var(--ease-cayla);
+  transition: transform var(--t-cambio) var(--ease-cayla);
 }
 /* Un bloque suelto no tiene relleno propio: el hilo va 10 px afuera. Al llevarte a un campo, queda a la vista, no cortado por el borde de la hoja. */
 /* En una fila de dos columnas el bloque no se estira con su vecino: el hilo mide lo que mide el campo. Quien alinea su fila a propósito lo conserva. */
@@ -314,7 +314,7 @@
    Al crear la prenda, sus unidades de partida quedan selladas: se estampa UNA vez, sin rebote ni bucle (ADR-0136). */
 .sello-stock-inicial {
   transform: rotate(-8deg);
-  animation: sello-stock-inicial 780ms var(--ease-cayla) 250ms both;
+  animation: sello-stock-inicial var(--t-momento) var(--ease-cayla) 120ms both;
 }
 @keyframes sello-stock-inicial {
   from {

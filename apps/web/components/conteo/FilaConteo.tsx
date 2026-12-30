@@ -76,7 +76,7 @@ export const FilaConteo = memo(function FilaConteo({
   const etiqueta = `Contaste de ${prenda.referencia} ${prenda.color ?? ""} talla ${talla}`.replace(/\s+/g, " ");
 
   return (
-    <tr ref={fila} hidden={oculta} className={`fila-cayla transition-colors duration-300 ${tinte}`}>
+    <tr ref={fila} hidden={oculta} className={`fila-cayla transition-colors duration-(--t-resp) ${tinte}`}>
       <th
         scope="row"
         // «Estándar» (8 letras) mide ~56 px y la columna angosta le deja 44: en una tarjeta angosta baja a 11 px para leerse entera.

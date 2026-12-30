@@ -67,7 +67,7 @@ export function ElegirDemoModal({ filas, guias, onClose }: { filas: readonly Fil
                   <span className="block text-sm text-tinta">{aqui.titulo}</span>
                   <span className="mt-0.5 block text-xs text-tinta/60">{aqui.resumen}</span>
                 </span>
-                <ChevronRight className="h-4 w-4 text-tinta/40 transition-transform duration-200 ease-cayla group-hover:translate-x-0.5" aria-hidden />
+                <ChevronRight className="h-4 w-4 text-tinta/40 transition-transform duration-(--t-cambio) ease-cayla group-hover:translate-x-0.5" aria-hidden />
               </button>
             </section>
           )}
@@ -91,7 +91,7 @@ export function ElegirDemoModal({ filas, guias, onClose }: { filas: readonly Fil
                       >
                         <PlayCircle className="h-4 w-4 shrink-0 text-tinta/70" aria-hidden />
                         <span className="flex-1 text-sm text-tinta">{h.etiqueta}</span>
-                        <ChevronRight className="h-4 w-4 text-tinta/40 transition-transform duration-200 ease-cayla group-hover:translate-x-0.5" aria-hidden />
+                        <ChevronRight className="h-4 w-4 text-tinta/40 transition-transform duration-(--t-cambio) ease-cayla group-hover:translate-x-0.5" aria-hidden />
                       </button>
                     ) : (
                       <div className="flex items-center gap-3 px-4 py-3" aria-disabled>
