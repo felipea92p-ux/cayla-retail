@@ -14,9 +14,9 @@
 // Por qué el precio de hoy vale aunque sea S/ 0: la bolsa de obsequio se vende a S/ 0 a propósito (ADR-0384), y la base no deja ese precio en otra categoría.
 
 import type { CampoDeGuia } from "./guia-campos";
-import { costoDePrendaTexto, esRegaloFuera, hoyDelPrecio, idCampoCierre, leerCostoCierre, leerPrecioNuevo, type ClaveLinea, type CostosDePrendas, type DecisionCierre, type LineaParaContar, type PrecioEditado } from "./recepcion-conteo-reglas";
+import { hoyDelPrecio, leerCostoCierre, leerPrecioNuevo, type LineaParaContar, type PrecioEditado } from "./recepcion-conteo-reglas";
 import type { DiferenciaEnvio } from "./recepcion-envio-reglas";
-import { entranAlCerrar, lineaDeLaPrenda, type GrupoDeLineas } from "./recepcion-grupos-reglas";
+import { nombreCortoSede } from "./stock-por-sede";
 
 /** `null`: está bien. Si no, qué falta o qué está mal, como se dice en la pantalla. */
 export type LoQueFalta = string | null;
@@ -62,8 +62,8 @@ export function fraseDelPrecioDeHoy(e: PrecioEditado, sede: string, soles: (n: n
   if (!hoy) return null;
   // La tienda tiene su propio precio: se dice de cuál es, porque «Todas las sedes» mostraría otro.
   const propio = e.alcance === "sede" && !!e.actual && (e.actual.desde !== hoy.desde || e.actual.hasta !== hoy.hasta);
-  const donde = propio ? `Hoy en ${sede} se vende` : "Hoy se vende";
-  return hoy.desde === hoy.hasta ? { antes: `${donde} a`, monto: soles(hoy.desde) } : { antes: `${donde} de`, monto: `${soles(hoy.desde)} a ${soles(hoy.hasta)}` };
+  const donde = propio ? `Hoy en ${nombreCortoSede(sede)} se vende` : "Hoy se vende";
+  return hoy.desde === hoy.hasta ? { antes: `${donde} a`, monto: soles(hoy.desde) } : { antes: `${donde} de`, monto: `${soles(hoy.desde)} a ${soles(hoy.hasta).replace(/^S\/\s*/, "")}` };
 }
 
 export const idCampoCosto = (productoId: string) => `costo-${productoId}`;
@@ -85,38 +85,4 @@ export function camposDeLoQueEntra(prendas: readonly { productoId: string; nombr
     ...(regalo ? [] : [{ id: idCampoCosto(p.productoId), nombre: de("Costo", p.nombre), requerido: true, hecho: p.costo === null, pendiente: p.costo ?? "" }]),
     { id: idCampoPrecio(p.productoId), nombre: de("Precio de venta", p.nombre), requerido: true, hecho: p.precio === null, pendiente: p.precio ?? "" },
   ]);
-}
-
-/** El campo del costo de una prenda en «Revisa y cierra»: vive en la línea que la anotó. */
-export const idCampoCostoAlCerrar = (linea: ClaveLinea, productoId: string) => `${idCampoCierre("costo", linea)}-${productoId}`;
-
-/**
- * El costo de cada prenda que entra al stock al CERRAR el envío (identificada y con sus tallas): el suyo, el de su línea si no tiene, o el de cada talla.
- * Un regalo entra a S/ 0 a propósito y no lo pide. Lo que falta en la línea entera ya lo dice `camposDelCierre` y no se repite. El precio no se pide aquí:
- * toda prenda del catálogo tiene uno y al cerrar se ve el de hoy.
- */
-export function camposDeCostoAlCerrar(
-  grupos: readonly GrupoDeLineas[],
-  p: {
-    decisionDe: (clave: ClaveLinea) => DecisionCierre;
-    costosPrenda: Readonly<Record<string, CostosDePrendas>>;
-    /** El costo propio de una talla y color (`{ variante_id: costo }`). */
-    cambiosCosto: Readonly<Record<string, number>>;
-    sinAviso: boolean;
-  },
-): CampoDeGuia[] {
-  return grupos.flatMap((g) => {
-    if (esRegaloFuera(g.principal, p.decisionDe(g.principal.clave))) return [];
-    const entran = g.lineas.flatMap(entranAlCerrar);
-    return [...new Map(entran.map((x) => [x.productoId, x])).values()].flatMap((prenda): CampoDeGuia[] => {
-      const linea = lineaDeLaPrenda(g, { productoId: prenda.productoId });
-      const deLaLinea = p.decisionDe(linea.clave).costo;
-      const costo = costoDePrendaTexto(deLaLinea, p.costosPrenda[linea.clave], prenda.productoId).trim() || deLaLinea;
-      if (!p.sinAviso && !linea.linea && leerCostoCierre(deLaLinea).valor === null) return [];
-      const variantes = entran.filter((x) => x.productoId === prenda.productoId).flatMap((x) => (x.variantes ?? []).filter((v) => v.cantidad > 0));
-      const falta = variantes.map((v) => faltaDelCosto(Object.hasOwn(p.cambiosCosto, v.varianteId) ? String(p.cambiosCosto[v.varianteId]) : costo)).find((x) => x !== null) ?? null;
-      const nombre = prenda.nombre ?? prenda.codigo ?? "la prenda";
-      return [{ id: idCampoCostoAlCerrar(linea.clave, prenda.productoId), nombre: `Costo de ${nombre}`, requerido: true, hecho: falta === null, pendiente: falta ?? "" }];
-    });
-  });
 }

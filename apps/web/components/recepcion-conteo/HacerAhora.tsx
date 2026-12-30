@@ -9,6 +9,7 @@ import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
 import { PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import type { CampoDeGuia } from "@/lib/guia-campos";
+import { listaDicha } from "@/lib/lista-dicha";
 import { HojaPrendaBajoDemanda } from "./hojas-bajo-demanda";
 import type { PrendaAnterior } from "@/lib/recepcion-igual-que-anterior";
 import type { ControlResponsable } from "@/lib/useResponsable";
@@ -425,10 +426,10 @@ export function HacerAhora({
     const sinCosto = costosSinGuardar(cambiosCosto, resuelto?.conteo ?? null);
     const conCosto = cambiosCosto.filter((c) => !sinCosto.includes(c));
     const detalleDeAviso = [
-      conCosto.length > 0 ? `Costo · ${conCosto.map((c) => `${c.nombre}: ${textoCambioDePrecio(c, sede)}`).join(" · ")}` : null,
-      aplicados.current.length > 0 ? `Precio de venta · ${aplicados.current.map((c) => `${c.nombre}: ${textoCambioDePrecio(c, sede)}`).join(" · ")}` : null,
+      conCosto.length > 0 ? `Costo: ${listaDicha(conCosto.map((c) => `${c.nombre}, ${textoCambioDePrecio(c, sede)}`))}.` : null,
+      aplicados.current.length > 0 ? `Precio de venta: ${listaDicha(aplicados.current.map((c) => `${c.nombre}, ${textoCambioDePrecio(c, sede)}`))}.` : null,
     ].filter((t): t is string => t !== null);
-    avisar.exito(resuelto ? textoResuelto(resuelto) : "Listo", { detalle: detalleDeAviso.length > 0 ? detalleDeAviso.join(" — ") : undefined });
+    avisar.exito(resuelto ? textoResuelto(resuelto) : "Listo", { detalle: detalleDeAviso.length > 0 ? detalleDeAviso.join(" ") : undefined });
     for (const f of fallas) {
       avisar.error(`No se cambió el precio de ${f.nombre}`, { detalle: `${f.texto} Las prendas sí quedaron guardadas: cambia el precio en Catálogo ▸ Productos.` });
     }
@@ -484,7 +485,7 @@ export function HacerAhora({
     if (!linea || !categoria || !marca) {
       return (
         <Modal titulo="No se encontró esa línea" onClose={cerrar} conCerrar>
-          <p className="text-sm text-taupe">Recarga la pantalla: el envío cambió.</p>
+          <p className="text-sm text-secundario">Recarga la pantalla: el envío cambió.</p>
         </Modal>
       );
     }
@@ -516,7 +517,7 @@ export function HacerAhora({
     if (vista.tipo === "cargando") {
       return (
         <Modal titulo={item.titulo} onClose={cerrar} conCerrar>
-          {error ? <Aviso tono="error">{error}</Aviso> : <p className="text-sm text-taupe">Buscando sus tallas y colores…</p>}
+          {error ? <Aviso tono="error">{error}</Aviso> : <p className="text-sm text-secundario">Buscando sus tallas y colores…</p>}
         </Modal>
       );
     }

@@ -5,9 +5,11 @@ import {
   hoyDelPrecio,
   precioComoTexto,
   type CambioDePrecio,
+  type PrecioDeHoy,
   type PrecioEditado,
   type RangoDePrecio,
 } from "@/lib/recepcion-conteo-reglas";
+import { conPreciosGuardados } from "@/lib/recepcion-distinto-reglas";
 import type { Firma } from "@/lib/responsable-reglas";
 
 /**
@@ -23,11 +25,11 @@ export function usePreciosDeVenta() {
    * manualmente siempre, pero que muestre los últimos»), salvo que el precio se haya escrito para esta misma mercadería (`yaEscrito`, ver
    * `precioYaEscritoAqui`): entonces llega puesto, como si se hubiera tocado «Queda igual».
    */
-  const ponerActual = (productoId: string, general: RangoDePrecio | null, enSede: RangoDePrecio | null | undefined, yaEscrito = false) =>
+  const ponerActual = (productoId: string, general: RangoDePrecio | null, enSede: RangoDePrecio | null | undefined, yaEscrito = false, porVariante?: Record<string, PrecioDeHoy>) =>
     setVentas((v) => {
       const hay = v[productoId];
       if (hay && hay.actual !== undefined) return v;
-      const base: PrecioEditado = { actual: general, actualSede: enSede, valor: hay?.valor ?? "", alcance: hay?.alcance ?? ALCANCE_DE_FABRICA };
+      const base: PrecioEditado = { actual: general, actualSede: enSede, valor: hay?.valor ?? "", alcance: hay?.alcance ?? ALCANCE_DE_FABRICA, porVariante };
       return { ...v, [productoId]: yaEscrito && !base.valor ? conElDeHoy(base) : base };
     });
 
@@ -49,11 +51,15 @@ export function usePreciosDeVenta() {
   const rechazar = (productoId: string, texto: string) =>
     setVentas((v) => (v[productoId] ? { ...v, [productoId]: { ...v[productoId], rechazo: texto } } : v));
 
-  /** El cambio ya quedó aplicado en la base: lo escrito pasa a ser el precio de hoy y deja de ser un cambio (un reintento no lo manda otra vez). */
-  const aplicado = (productoId: string, despues: number, alcance: "todas" | "sede") =>
+  /**
+   * El cambio ya quedó aplicado en la base: lo escrito pasa a ser el precio de hoy y deja de ser un cambio (un reintento no lo manda otra vez). `despues`: el
+   * de toda la prenda o, al llevarla al stock, el de cada combinación que salió.
+   */
+  const aplicado = (productoId: string, despues: number | Readonly<Record<string, number>>, alcance: "todas" | "sede") =>
     setVentas((v) => {
-      const hoy: RangoDePrecio = { desde: despues, hasta: despues };
       const e = v[productoId];
+      if (typeof despues !== "number") return e ? { ...v, [productoId]: conPreciosGuardados(e, despues, alcance) } : v;
+      const hoy: RangoDePrecio = { desde: despues, hasta: despues };
       return { ...v, [productoId]: { ...e, ...(alcance === "sede" ? { actualSede: hoy } : { actual: hoy }), rechazo: null } as PrecioEditado };
     });
 

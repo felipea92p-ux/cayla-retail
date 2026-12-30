@@ -445,7 +445,8 @@ export const PRUEBAS = [
 
   // El costo y el precio por combinación al cerrar un envío (Felipe 2026-10-28, ADR-0393/0519/0370 act.): el costo de UNA combinación gana
   // al de su prenda y al de su línea; el precio vale para todas las sedes o solo para la tienda (la prenda entera si se eligieron todas
-  // las tallas al mismo precio, excepciones por combinación si no); todo o nada; solo combinaciones contadas de este envío abierto. ROLLBACK.
+  // las tallas al mismo precio, excepciones por combinación si no); todo o nada; solo combinaciones contadas de este envío abierto. Al llevar solo
+  // una parte de lo contado, el precio nuevo también vale (ADR-0781, 20261230045000). ROLLBACK.
   "pruebas:recepcion-combinaciones",
 
   // El precio de venta desde la recepción (Felipe 2026-10-24): quien recibe cambia el precio de una prenda de SU envío (todas las
@@ -2102,6 +2103,10 @@ export const PRUEBAS = [
   // Cancelar la recepción de un envío sin aviso (ADR-0605, Felipe 2026-11-03): abierto → anulado con su motivo, quién y cuándo; lo contado queda como historia;
   // no se cancela lo cerrado, lo que ya metió stock ni lo que vino de Compras; un UPDATE a mano no salta el candado. ROLLBACK siempre.
   "pruebas:cancelar-recepcion",
+
+  // La portada de Recibir (ADR-0781): cuánto falta y qué envío ya está completo, sin aviso y de Compras; y a quien no recibe en esa sede no le dice
+  // nada, ni un costo a nadie. ROLLBACK.
+  "pruebas:portada-de-recibir",
 
   // «Nos debe» (ADR-0362, fase 5a): solo un faltante «no vino» es deuda del proveedor; se salda con la prenda, a mano con nota o en la
   // próxima recepción (la más antigua primero), nunca más de lo debido (tampoco con dos sesiones a la vez); lo resuelto solo se agrega;
