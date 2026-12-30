@@ -94,7 +94,7 @@ function asegurarVisible(id: IdCampo, opciones: { enModal?: boolean } = {}): voi
 
 /** Lleva a la persona al campo: lo deja a la vista, lo destella una vez y, si es de texto, le pone el cursor. */
 /** Lo que recibe el foco cuando el campo no se escribe: con el teclado se sigue desde ahí, y el lector de pantalla lee su error. */
-const CONTROL_SIN_TECLEO = 'button[role="combobox"]:not([disabled]), [role="radio"]:not([disabled]), [role="switch"]:not([disabled])';
+const CONTROL_SIN_TECLEO = 'button[role="combobox"]:not([disabled]), [role="radio"]:not([disabled]), [role="switch"]:not([disabled]), [role="group"] > button[aria-pressed]:not([disabled])';
 
 /**
  * Un input de archivo ESCONDIDO: fuera de Tab (`tabindex="-1"`) y abierto por un botón con nombre (`BotonFoto`, la hoja del SIRE). Al llevarte a su

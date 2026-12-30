@@ -3175,11 +3175,6 @@
   "tabla": "retail.compra_bolsas"
  },
  {
-  "conname": "compra_bolsas_una_por_tienda",
-  "definicion": "UNIQUE (papel_id, ubicacion_destino_id)",
-  "tabla": "retail.compra_bolsas"
- },
- {
   "conname": "compra_cierres_cerrado_por_fkey",
   "definicion": "FOREIGN KEY (cerrado_por) REFERENCES personas(id)",
   "tabla": "retail.compra_cierres"
@@ -3265,13 +3260,23 @@
   "tabla": "retail.compra_cierres_reabiertos"
  },
  {
+  "conname": "compra_correcciones_bolsa_con_su_dato",
+  "definicion": "CHECK (\nCASE\n    WHEN (compra_bolsa_id IS NULL) THEN (campo <> ALL (ARRAY['prendas'::text, 'sticker'::text, 'bolsa_agregada'::text, 'bolsa_quitada'::text]))\n    ELSE ((orden_compra_item_id IS NULL) AND (prenda_quitada_id IS NULL))\nEND)",
+  "tabla": "retail.compra_correcciones"
+ },
+ {
   "conname": "compra_correcciones_cambia",
   "definicion": "CHECK ((antes IS DISTINCT FROM despues))",
   "tabla": "retail.compra_correcciones"
  },
  {
   "conname": "compra_correcciones_campo_check",
-  "definicion": "CHECK ((campo = ANY (ARRAY['cantidad'::text, 'costo'::text, 'precio_venta'::text, 'nombre'::text, 'categoria'::text, 'marca'::text, 'tienda'::text, 'monto'::text, 'pagado'::text, 'medio_pago'::text, 'quitada'::text])))",
+  "definicion": "CHECK ((campo = ANY (ARRAY['cantidad'::text, 'costo'::text, 'precio_venta'::text, 'nombre'::text, 'categoria'::text, 'marca'::text, 'tienda'::text, 'monto'::text, 'pagado'::text, 'medio_pago'::text, 'quitada'::text, 'proveedor'::text, 'tipo'::text, 'fecha'::text, 'foto'::text, 'prendas'::text, 'sticker'::text, 'bolsa_agregada'::text, 'bolsa_quitada'::text])))",
+  "tabla": "retail.compra_correcciones"
+ },
+ {
+  "conname": "compra_correcciones_compra_bolsa_id_fkey",
+  "definicion": "FOREIGN KEY (compra_bolsa_id) REFERENCES retail.compra_bolsas(id)",
   "tabla": "retail.compra_correcciones"
  },
  {

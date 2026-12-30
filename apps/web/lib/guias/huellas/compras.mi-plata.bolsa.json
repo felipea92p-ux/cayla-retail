@@ -2,49 +2,119 @@
   "guia": "compras.mi-plata.bolsa",
   "ruta": "/compras/mi-plata/bolsa",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 28,
+  "total": 80,
   "controles": {
     "app/(app)/compras/mi-plata/bolsa/page.tsx": [
       "Volver «/compras/mi-plata»"
     ],
     "components/mi-plata/AbrirRonda.tsx": [
-      "Boton «Abrir mi ronda»"
+      "Boton «mi-plata.abrir-ronda»"
     ],
-    "components/mi-plata/ApuntarBolsa.tsx": [
-      "Boton «Apuntar otra bolsa»",
-      "BotonVer «Ver Mis compras»",
-      "button «{nombreSinSociedad(p.nombre)}»",
-      "CampoMonto «bolsa.total»",
-      "CampoTexto «bolsa.prendas»",
-      "button «{c.nombre}»",
-      "CampoMonto «bolsa.pagado»",
-      "button «{nombreCortoTienda(t.nombre)}»",
-      "CampoTexto «{`Prendas a ${nombreTienda(id)}»",
-      "CampoTexto «{`Monto a ${nombreTienda(id)}»",
-      "CampoTexto «{`Sticker de ${nombreTienda(id)}»",
-      "button «{TIPOS_PAPEL[k].nombre}»",
-      "CampoTexto «bolsa.sticker»",
-      "ComboResponsable «{responsable}»",
-      "Boton «bolsa.guardar»"
-    ],
-    "components/mi-plata/ChipsConOtra.tsx": [
-      "Desplegable «{fuera}»",
-      "button «{c.nombre}»",
-      "Desplegable «{fuera}» #2"
+    "components/mi-plata/CodigoDeEnvio.tsx": [
+      "BotonCopiar «{`el código ${envio.numero}»",
+      "BotonAncla «{`Mandar el código ${envio.numero}»"
     ],
     "components/mi-plata/DiaDelPapel.tsx": [
       "button «Cambiar el día»",
       "CampoFecha «¿Qué día compraste?»",
-      "button «Compré hoy»"
+      "button «→() => onFecha(guardado ?? null)»"
+    ],
+    "components/mi-plata/HojaCorregirCompra.tsx": [
+      "button «{nombre}»",
+      "button «Papel y pago»",
+      "Boton «{revisando ? \"Seguir corrigiendo\" : \"Cancelar\"}»",
+      "Boton «{revisando ? \"Guardar la corrección\" : \"Revisar los cambios\"}»",
+      "Volver «→alVolver»",
+      "BotonDeshacer «No quitarla»",
+      "CampoTexto «Nombre»",
+      "CampoSelect «Categoría»",
+      "CampoSelect «Marca»",
+      "CampoSelect «Tienda a la que va»",
+      "CampoMonto «Costo c/u»",
+      "CampoMonto «Se vende a»",
+      "button «Dejar esta prenda como estaba»",
+      "Boton «Quitar: se anotó por error»",
+      "Volver «→alVolver» #2",
+      "CampoMonto «Cuánto dice el papel»",
+      "CampoMonto «Lo que pagaste»",
+      "button «Que siga a las prendas otra vez»"
+    ],
+    "components/mi-plata/HojaEnvio.tsx": [
+      "Boton «Anular envío»"
+    ],
+    "components/mi-plata/MandarATienda.tsx": [
+      "Boton «Listo»",
+      "Boton «Volver a intentar»",
+      "BotonVer «Ver los envíos»",
+      "BotonVer «Ver los envíos» #2",
+      "Boton «Listo» #2",
+      "Boton «Cancelar»",
+      "Boton «mi-plata.mandar-uno»",
+      "Casilla «{`Mandar a ${t.tienda}»"
     ],
     "components/mi-plata/PorOtra.tsx": [
       "Boton «Volver a»",
       "Boton «Seguir con lo mío»",
       "Boton «Salir»",
-      "ComboBuscable «{elegida?.personaId ?? \"\"}»"
+      "Desplegable «{elegida?.personaId ?? MIAS}»"
     ],
     "components/mi-plata/TarjetaFoto.tsx": [
       "input «(sin nombre)»"
+    ],
+    "components/mi-plata/mesa/CompraHecha.tsx": [
+      "Boton «Mandar»",
+      "Boton «Otra compra»"
+    ],
+    "components/mi-plata/mesa/FormularioDeCompra.tsx": [
+      "button «Seguir sin foto»",
+      "Desplegable «{b.marcaId ?? \"\"}»",
+      "Desplegable «{b.proveedorId ?? \"\"}»",
+      "Desplegable «{b.proveedorId ?? \"\"}» #2",
+      "CampoMonto «bolsa.total»",
+      "CampoTexto «bolsa.prendas»",
+      "SegmentoDeslizante «{voz.tuya ? \"Cómo pagaste\" : \"Cómo pagó\"}»",
+      "CampoMonto «{voz.tuya ? \"Cuánto pagaste\" : \"Cuánto pagó\"}»",
+      "Desplegable «{x.tiendaId ?? \"\"}»",
+      "CampoTexto «{`Número del sticker de ${nombre}»",
+      "button «Usar el»",
+      "CampoTexto «{i === 0 ? \"bolsa.reparto\" : undefined}»",
+      "CampoTexto «{`Cuánto del papel va a ${nombre}»",
+      "button «{`Quitar la bolsa de ${nombre}»",
+      "Desplegable «{libres.map((t) => ({ valor: t.id, texto: nombreCortoTienda(t.nombre)}»",
+      "SegmentoDeslizante «Qué papel dieron»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Verla»",
+      "Boton «→onCancelar»",
+      "Boton «bolsa.guardar»"
+    ],
+    "components/mi-plata/mesa/ListaDeLaMesa.tsx": [
+      "Boton «Otra compra»",
+      "DesplegablePildora «Filtros»",
+      "button «Ver todo»",
+      "Boton «mesa.mandar»",
+      "Boton «Otra compra» #2",
+      "BotonVerMas «{`Ver más, quedan ${quedan}»",
+      "button «mesa.una»",
+      "button «{d.nombre}»"
+    ],
+    "components/mi-plata/mesa/MesaDeCompras.tsx": [
+      "Volver «/compras/mi-plata»",
+      "Boton «mesa.mandar»",
+      "SegmentoDeslizante «Qué ver»"
+    ],
+    "components/mi-plata/mesa/QueSeCorrigio.tsx": [
+      "button «Corregida»"
+    ],
+    "components/mi-plata/mesa/VerCompra.tsx": [
+      "Boton «{ESTADO_ENVIO[suyo.estado].texto}»",
+      "BotonEditar «Corregir»"
+    ],
+    "components/ordenes-compra/AnularEnvioModal.tsx": [
+      "CampoTexto «Por qué se anula»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Recargar»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? undefined}»"
     ]
   }
 }

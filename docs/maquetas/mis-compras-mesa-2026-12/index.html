@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mis compras | Maqueta CAYLA</title>
+<meta name="claude:search" content="Maqueta navegable de Mis compras, la pantalla de un ERP de tiendas de ropa donde quien compra ve cuánta plata le queda, anota cada compra con su sticker, manda los fardos a las tiendas y cierra su ronda. Se ve en computadora y celular, en claro y oscuro. Prototipo, compras, rondas, envíos.">
+<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="mis-compras.css">
+</head>
+<body>
+<nav class="barra" aria-label="Controles de la maqueta">
+  <b>Maqueta</b>
+  <span class="grupo"><button data-a="ir" data-v="portada">Portada</button><button data-a="ir" data-v="anotar">Anotar</button><button data-a="ir" data-v="reparto">Dos tiendas</button><button data-a="ir" data-v="mandar">Mandar</button><button data-a="ir" data-v="cerrar">Cerrar</button><button data-a="ir" data-v="sin">Sin ronda</button></span>
+  <button class="suelto fin" data-a="volumen" aria-pressed="false">Mucho volumen</button>
+  <button class="suelto" data-a="hoja" data-v="todo">Todas las funciones</button>
+  <button class="suelto" data-a="hoja" data-v="notas">Qué cambia</button>
+  <span class="grupo"><button data-a="vista" data-v="pantalla">Computadora</button><button data-a="vista" data-v="celular">Celular</button></span>
+  <span class="grupo"><button data-a="tema" data-v="claro">Claro</button><button data-a="tema" data-v="oscuro">Oscuro</button></span>
+  <button class="suelto" data-a="reiniciar">Reiniciar</button>
+</nav>
+<button class="barra-abre" data-a="abre-barra" aria-label="Controles de la maqueta">Maqueta</button>
+<div class="lugar"><main class="marco" id="marco" data-tema="claro" data-vista="pantalla"></main></div>
+<script src="iconos.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+<script src="funciones.js"></script>
+</body>
+</html>

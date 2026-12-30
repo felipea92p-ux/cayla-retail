@@ -1,0 +1,144 @@
+/* =====================================================================
+   MIS COMPRAS ▸ LAS HOJAS (ADR-0782, Felipe 2026-12-29; maqueta docs/maquetas/mis-compras-mesa-2026-12). Mandar a las tiendas, un envío, cerrar la ronda,
+   «Me dieron plata» y «Otro gasto». La hoja, su título y su pie los pone `<Modal>`; los campos son los de la mesa (mis-compras-mesa.css, que también los
+   viste con `.mch`). Aquí queda lo propio: la opción grande, la tarjeta de una tienda, la caja del código, la historia de un envío y el cuaderno.
+   ===================================================================== */
+
+.mch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+/* Sin bajada, `<Modal>` no deja aire bajo el título (su bajada invisible es para el lector de pantalla). */
+.sr-only + .mch { margin-top: 20px; }
+.mch-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-left: 14px; }
+.mch-t { margin-bottom: 8px; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; color: var(--color-tinta); }
+.mch-nota { font-size: var(--text-detalle); line-height: 1.45; color: var(--color-secundario); }
+
+/* El pie: el verbo negro, con la letra de leer. */
+.mch-pie.pie-acciones { align-items: center; }
+.mch-pie .btn-cayla { min-height: 52px; }
+/* Un botón que guarda lleva su verbo y el de la espera uno sobre otro (`PalabraEnEspera`): el ícono va en la fila de cada verbo. */
+.mch-pie .btn-cayla > .relative:not(.grid), .mch-pie .btn-cayla > .relative.grid > span { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.mch-pie svg { width: 18px; height: 18px; flex: none; } /* unificar-fijo: el ícono del verbo, al lado de su letra de 16 px (ADR-0782) */
+
+/* ---------- La opción grande: qué hago con lo que queda, en qué fue el gasto ---------- */
+.mch-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mch-opc {
+  position: relative; display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 76px; padding: 14px 16px; border: 1px solid var(--color-borde-control); border-radius: calc(var(--radius-tarjeta) - 4px);
+  background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); text-align: left; transition: border-color var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla), scale var(--t-resp) var(--ease-cayla);
+}
+.mch-opc:active:not(:disabled) { scale: 0.985; }
+.mch-opc:disabled { opacity: 0.5; }
+.mch-opc > svg { width: 22px; height: 22px; flex: none; stroke-width: 1.6; color: var(--color-tinta); } /* unificar-fijo: el ícono de una opción de 76 px, la medida de la maqueta aprobada (ADR-0782) */
+.mch-opc > span { min-width: 0; }
+.mch-opc b { display: block; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; color: var(--color-tinta); }
+.mch-ops[data-menor] .mch-opc b { font-size: var(--text-sm); }
+.mch-opc small { display: block; font-size: var(--text-detalle); line-height: 1.45; color: var(--color-tenue); }
+.mch-opc[aria-pressed="true"] { border-color: var(--color-tinta); box-shadow: inset 0 0 0 1px var(--color-tinta), var(--gota-luz); }
+
+/* ---------- Mandar: una tarjeta por tienda ---------- */
+.mch-tiendas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.mch-tienda {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; padding: 14px 16px; border: 1px solid var(--color-borde-control); border-radius: calc(var(--radius-tarjeta) - 4px);
+  background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); transition: border-color var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla);
+}
+.mch-tienda[data-queda] { border-style: dashed; background: none; box-shadow: none; }
+.mch-va { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 44px; cursor: pointer; }
+.mch-va > span:last-child { min-width: 0; }
+.mch-va b { display: block; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; color: var(--color-tinta); }
+.mch-va small, .mch-fardos > span:first-child, .mch-despues { font-size: var(--text-detalle); line-height: 1.45; color: var(--color-tenue); }
+.mch-va small { display: block; }
+.mch-fardos { display: flex; align-items: center; gap: 10px; }
+.mch-stickers { grid-column: 1 / -1; display: flex; gap: 8px; overflow-x: auto; margin: 0 -2px -4px; padding: 2px 2px 8px; scrollbar-width: none; }
+.mch-stickers .mcs-etq { flex: none; width: 74px; }
+.mch-stickers .mcs-etq b { padding: 9px 0 4px; font-size: var(--text-lg); }
+.mch-stickers .mcs-etq b[data-cuenta] { padding: 9px 4px 4px; font-size: var(--text-xs); }
+.mch-mas { align-self: center; padding: 0 6px; font-size: var(--text-detalle); white-space: nowrap; color: var(--color-tenue); }
+.mch-tienda > .aviso-linea { grid-column: 1 / -1; }
+
+/* ---------- El código de un envío: lo que se escribe en el fardo ---------- */
+.mch-codigo { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: calc(var(--radius-tarjeta) - 4px); background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); }
+.mch-codigo > div { flex: 1; min-width: 0; }
+.mch-codigo > div > span { display: block; font-size: var(--text-detalle); line-height: 1.45; color: var(--color-secundario); }
+.mch-codigo > div > b { display: block; font-size: 26px; font-weight: 650; line-height: 1.3; letter-spacing: 0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
+.mch-codigo .icono-fila { width: 44px; height: 44px; border: 1px solid var(--color-borde-control); border-radius: 50%; background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); } /* unificar-fijo: el toque de 44 px del botón, no su ícono (ADR-0782) */
+.mch-codigo .btn-cayla { min-height: 44px; }
+
+/* ---------- La historia de un envío ---------- */
+.mch-pasos > li { position: relative; display: flex; gap: 14px; padding-bottom: 18px; }
+.mch-pasos > li:last-child { padding-bottom: 0; }
+.mch-pasos > li:not(:last-child)::before { content: ""; position: absolute; top: 34px; bottom: 4px; left: 14.5px; width: 1px; background: var(--hilo-fila); }
+.mch-pasos i { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--color-verde) 20%, var(--color-papel)); color: var(--color-verde-profundo); }
+.mch-pasos i svg { width: 15px; height: 15px; stroke-width: 2.4; } /* unificar-fijo: el visto dentro de su aro de 30 px, la medida de la maqueta aprobada (ADR-0782) */
+.mch-pasos [data-falta] i { background: none; box-shadow: inset 0 0 0 1.5px var(--color-borde-control); }
+.mch-pasos b { display: block; font-size: var(--text-sm); font-weight: 600; line-height: 1.35; color: var(--color-tinta); }
+.mch-pasos small { display: block; font-size: var(--text-detalle); line-height: 1.45; color: var(--color-tenue); }
+.mch-pasos [data-falta] b { color: var(--color-tenue); }
+
+/* ---------- Lo que lleva, las correcciones y los envíos de una ronda: filas con su hilo ---------- */
+.mch-filas > li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--hilo-fila); }
+.mch-filas > li:last-child { border-bottom: 0; }
+.mch-filas .mcs-etq { flex: none; width: 54px; }
+.mch-filas .mcs-etq b { font-size: var(--text-detalle); }
+.mch-que { flex: 1; min-width: 0; }
+/* Lo que se corrigió: el dato a la izquierda; a la derecha, de qué pasó a qué, que puede ocupar dos líneas. */
+.mch-t > small { margin-left: 10px; font-size: var(--text-detalle); font-weight: 400; color: var(--color-tenue); }
+.mch-cambios > li { align-items: baseline; }
+.mch-cambios > li > strong { max-width: 60%; font-weight: 550; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+.mch-que b { display: block; font-size: var(--text-sm); font-weight: 400; line-height: 1.35; color: var(--color-tinta); }
+.mch-que span { display: block; font-size: var(--text-detalle); line-height: 1.45; font-variant-numeric: tabular-nums; color: var(--color-tenue); }
+.mch-filas > li > strong { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
+
+/* ---------- El cuaderno: lo que entró, lo que salió y lo que queda ---------- */
+.mch-cuaderno > div { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 9px 0; border-bottom: 1px solid var(--hilo-fila); }
+.mch-cuaderno dt { font-size: var(--text-sm); color: var(--color-secundario); }
+.mch-cuaderno dt small { margin-left: 8px; font-size: var(--text-detalle); color: var(--color-tenue); }
+.mch-cuaderno dd { font-size: var(--text-sm); font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
+.mch-cuaderno > div:last-child { padding: 14px 0 0; border-bottom: 0; }
+.mch-cuaderno > div:last-child dt { font-weight: 600; color: var(--color-tinta); }
+.mch-cuaderno > div:last-child dd { font-size: 26px; font-weight: 650; line-height: 1.2; }
+
+/* ---------- La cifra grande de un movimiento ---------- */
+.mch-cifra { font-family: var(--font-serif); font-size: 52px; font-weight: 500; line-height: 1; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; color: var(--color-tinta); }
+.mch-datos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 24px; font-size: var(--text-sm); }
+.mch-datos dt { color: var(--color-tenue); }
+.mch-datos dd { font-weight: 550; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
+
+/* ---------- Los campos de una hoja: el monto manda ---------- */
+.mch-monto .caja-campo { min-height: 60px; height: 60px; }
+.mch-monto .caja-campo input { font-size: 26px; font-weight: 600; }
+.mch .mch-monto .caja-campo > span:first-child { font-size: var(--text-lg); }
+.mch-par { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; align-items: start; }
+.mch-par > * { min-width: 0; }
+.mch-suelto { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.mch-foto.btn-cayla { min-height: 44px; }
+.mch-foto.btn-cayla > .relative { display: flex; align-items: center; gap: 10px; }
+.mch-foto.btn-cayla[data-puesta] { color: var(--color-verde-profundo); }
+
+@media (max-width: 767.98px) {
+  .mch-opc { gap: 12px; min-height: 60px; padding: 12px 14px; }
+  .mch-ops[data-menor] { gap: 8px; }
+  .mch-ops[data-menor] .mch-opc small { display: none; }
+  .mch-tiendas { gap: 14px; }
+  .mch-tienda { grid-template-columns: minmax(0, 1fr); }
+  .mch-fardos { justify-content: space-between; }
+  .mch-fardos > span:first-child { white-space: nowrap; }
+  .mch-fardos .paso-cantidad { width: 136px; }
+  /* El código entero y su copiar arriba; WhatsApp, a todo el ancho. */
+  .mch-codigo { flex-wrap: wrap; }
+  .mch-codigo > div { flex-basis: calc(100% - 60px); }
+  .mch-codigo .btn-cayla { flex: 1 1 100%; }
+  /* A media hoja, «¿De qué banco salió?» se parte en dos y descuadra su caja con la del día: uno debajo del otro. */
+  .mch-par { grid-template-columns: minmax(0, 1fr); }
+  /* «Cancelar» y el verbo comparten la fila; si no caben, cada uno en la suya (`pie-acciones`). En la mesa el verbo va solo y arriba. */
+  .mch-pie > .mcm-guardar.btn-cayla { width: auto; order: 0; }
+  .mch-pie > .btn-cayla, .mch-pie > .mcm-guardar.btn-cayla { padding-inline: 16px; }
+  /* El sello baja a su renglón: al lado de la fecha y el monto, la partía en tres. */
+  .mch-filas > li:has(> .mch-sello) { flex-wrap: wrap; row-gap: 6px; }
+  .mch-sello { order: 1; flex: 0 0 100%; padding-left: 48px; }
+  .mch-cifra { font-size: 44px; }
+}
+/* El papel del gasto en dos filas: como en la mesa, la gota que se desliza abarcaría las dos y la elegida la lleva puesta. */
+@media (max-width: 479.98px) {
+  .mch .mcm-seg .segmento-cayla__opcion { min-height: 44px; padding: 0 6px; }
+  .mch .mcm-seg-papel.segmento-cayla { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; border-radius: calc(var(--radius-tarjeta) + 4px); }
+  .mch .mcm-seg-papel.segmento-cayla > .cmp-ind-gota { display: none; }
+  .mch .mcm-seg-papel .segmento-cayla__opcion[aria-checked="true"] { border-radius: 999px; background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); }
+}

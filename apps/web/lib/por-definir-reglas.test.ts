@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camposDefinir, definirParaBase, detalleDelModelo, faltasDelModelo, gananciaDefinida, leerPorDefinir, proveedorEnElNombre, textoAvisoPorDefinir, type ModeloPorDefinir } from "./por-definir-reglas";
+import { camposDefinir, definirParaBase, faltasDelModelo, gananciaDefinida, leerPorDefinir, proveedorEnElNombre, textoAvisoPorDefinir, modeloQueSigue, partesDelModelo, type ModeloPorDefinir } from "./por-definir-reglas";
 
 // ADR-0660 (Felipe 2026-11-13): «Hay que crear esa opción de por definir y un aviso en pantalla. Ejemplo: 3 productos a la espera de definir categoría».
 
@@ -53,8 +53,8 @@ describe("el aviso", () => {
   });
   it("la fila dice qué falta y de quién es; a la compradora no se la nombra en lo suyo", () => {
     expect(faltasDelModelo(M({ precioPorDefinir: true }))).toEqual(["Sin categoría", "Sin precio"]);
-    expect(detalleDelModelo(M({ tiendas: ["Tienda Lima", "Tienda Trujillo"] }))).toBe("Proveedor de ejemplo · lo compró Ana · va a Lima y Trujillo");
-    expect(detalleDelModelo(M({ mia: true, enCamino: true }))).toBe("Proveedor de ejemplo · en camino a Lima");
+    expect(partesDelModelo(M({ tiendas: ["Tienda Lima", "Tienda Trujillo"] }))).toEqual(["Proveedor de ejemplo", "lo compró Ana", "va a Lima y Trujillo"]);
+    expect(partesDelModelo(M({ mia: true, enCamino: true }))).toEqual(["Proveedor de ejemplo", "en camino a Lima"]);
   });
 });
 
@@ -95,5 +95,22 @@ describe("el proveedor en el nombre", () => {
     expect(proveedorEnElNombre({ nombre: "Mercadería de Rosa por detallar", proveedor: "Rosa Quispe" })).toBe(false);
     expect(proveedorEnElNombre({ nombre: "Blusas de JOSÉ", proveedor: "Jose" })).toBe(true);
     expect(proveedorEnElNombre({ nombre: "Blusa", proveedor: "" })).toBe(false);
+  });
+});
+
+describe("definir una tras otra", () => {
+  const [a, b, c] = ["a", "b", "c"].map((id) => M({ ids: [id] }));
+
+  it("pasa a la que sigue y da la vuelta; con una sola no hay siguiente", () => {
+    expect(modeloQueSigue([a, b, c], a, [])).toBe(b);
+    expect(modeloQueSigue([a, b, c], c, [])).toBe(a);
+    expect(modeloQueSigue([a], a, [])).toBeNull();
+  });
+
+  it("no vuelve a pedir una ya guardada, aunque la lista todavía la traiga", () => {
+    expect(modeloQueSigue([a, b], b, ["a"])).toBeNull();
+    expect(modeloQueSigue([a, b, c], a, ["b"])).toBe(c);
+    // La lista ya se volvió a leer y la que estaba abierta salió de ella.
+    expect(modeloQueSigue([b, c], a, [])).toBe(b);
   });
 });

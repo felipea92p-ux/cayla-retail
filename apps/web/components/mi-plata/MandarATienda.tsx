@@ -1,270 +1,342 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
-import type { MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, Check, Truck } from "lucide-react";
+import { Truck } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
 import { BotonVer } from "@/components/ui/BotonDescargar";
+import { Casilla } from "@/components/ui/Casilla";
 import { PasoCantidad } from "@/components/ui/PasoCantidad";
 import { Vacio } from "@/components/ui/Vacio";
 import { avisar } from "@/components/ui/Avisos";
 import { firmaOmitida } from "@/lib/responsable-omitido";
 import { quedaComoDe } from "@/lib/por-otra-persona-reglas";
 import { usePorOtra } from "./PorOtra";
+import { listaDicha } from "@/lib/lista-dicha";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
+import type { MarcasDeCompras } from "@/lib/marcas-de-compras-reglas";
 import { mandarATienda } from "@/lib/mi-plata-acciones";
-import { resumenDelEnvioSalido, type EnvioSalido } from "@/lib/mis-envios-reglas";
-import { AccionesDelCodigo, CodigoDeEnvio } from "./CodigoDeEnvio";
-import { EVENTO_MANDAR, detalleEnvio, resumenPrendas, siglaTienda, textoFaltaMandar, type PorMandar } from "@/lib/mi-plata-reglas";
+import { nombreCortoTienda } from "@/lib/compra-rapida-reglas";
+import { prendasDichas } from "@/lib/mis-compras-portada-reglas";
+import { etiquetasDeLaTienda, fardosDichos, tiendasPorMandar, tituloDeLoQueSalio, verboDeMandar, type TiendaPorMandar } from "@/lib/mis-compras-hojas-reglas";
+import type { EnvioSalido } from "@/lib/mis-envios-reglas";
+import { EVENTO_MANDAR, siglaTienda, type PorMandar } from "@/lib/mi-plata-reglas";
+import { CodigoDeEnvio } from "./CodigoDeEnvio";
+import { EtiquetaBolsa } from "./EtiquetaBolsa";
 
-// Compras simple (ADR-0480, actividad 5): «Mandar a la tienda». Lo que la compradora compró para cada tienda y todavía no salió, en una
-// tarjeta por tienda: sus prendas, «¿Cuántos paquetes (fardos)?» y «Mandar a …», que se toca al entregar el fardo al transporte. La base
-// arma el envío con todo lo pendiente de esa tienda (`mandar_compras_a_tienda`): el mismo envío que Recibir ya entiende, y la tienda ve
-// que le llega.
+// «Mandar a las tiendas» (ADR-0782, parte 4): todas las tiendas que esperan, en una sola hoja y con un solo botón. Cada una llega marcada; la que se queda
+// para después se desmarca. Por tienda se dice en cuántos fardos va, y la base arma un envío con todo lo pendiente de cada una
+// (`mandar_compras_a_tienda`): el mismo que Recibir ya entiende. Al salir, la hoja muestra los códigos: uno por tienda, para escribirlo en sus fardos.
 //
-// Apenas sale un envío, la hoja muestra su código grande (ENV-000118) con «Copiar» y «Compartir por WhatsApp»: es lo que la compradora le
-// avisa a la tienda para que lo busque en Recibir (maqueta docs/maquetas/mis-compras-envios-2026-10/). Sigue «Mandar a la siguiente tienda»
-// si queda otra, o «Ver mis envíos».
+// Salen una por una, en orden. Si se corta la red se para ahí (no se sabe si salió: volver a tocar no lo repite, porque cada tienda guarda su marca hasta
+// que sale); si la base rechaza una, las demás siguen, y la que falló queda en la hoja con su motivo.
 //
-// Cada tienda tiene su marca de envío, que nace al abrir la hoja y se queda hasta que sale: si la conexión se corta y se vuelve a tocar, la
-// base devuelve el envío que ya salió en vez de armar otro. Solo con la cuenta de una persona (firma ella, sin combo).
+// Solo con la cuenta de una persona (firma ella, sin combo). La pantalla la deja siempre montada: al salir el último envío, sigue mostrando los códigos.
 
-// La pantalla que la usa la deja siempre montada (aunque no falte mandar nada): al salir el último envío, la hoja sigue abierta mostrando su código.
 export function MandarATienda({
   porMandar,
+  marcas,
   abrirAlCargar = false,
-  className,
-  sinFranja = false,
+  onVerEnvios,
 }: {
   porMandar: PorMandar[];
+  marcas?: MarcasDeCompras;
+  /** `?mandar=1` (desde «Compra guardada»). */
   abrirAlCargar?: boolean;
-  className?: string;
-  /** La pantalla ya trae su propio botón (la tarjeta «Para mandar» de Mis compras): aquí solo vive la hoja, que se abre con `EVENTO_MANDAR`. */
-  sinFranja?: boolean;
+  /** «Ver los envíos» desde la portada, que ya tiene la lista: cambia de pestaña. Sin esto, va a la portada. */
+  onVerEnvios?: () => void;
 }) {
   const [abierta, setAbierta] = useState(abrirAlCargar && porMandar.length > 0);
   const origen = useRef<HTMLElement | null>(null);
   const router = useRouter();
   const ruta = usePathname();
-  const falta = textoFaltaMandar(porMandar);
-  // «Cerrar mi ronda» pide mandar antes: abre esta hoja desde otra celda de la pantalla.
+  // La placa de lo que sigue, el riel de la mesa y «Cerrar mi ronda» la abren desde otra parte de la pantalla.
   useEffect(() => {
     const abrir = () => {
-      origen.current = null;
+      origen.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
       setAbierta(true);
     };
     window.addEventListener(EVENTO_MANDAR, abrir);
     return () => window.removeEventListener(EVENTO_MANDAR, abrir);
   }, []);
-  if ((!falta || sinFranja) && !abierta) return null;
+  if (!abierta) return null;
   return (
-    <>
-      {falta && !sinFranja && (
-        <div className={className}>
-          <FranjaFaltaMandar
-            falta={falta}
-            guia="mi-plata.mandar"
-            onClick={(e) => {
-              origen.current = e.currentTarget;
-              setAbierta(true);
-            }}
-          />
-        </div>
-      )}
-      {abierta && (
-        <MandarModal
-          porMandar={porMandar}
-          volverA={origen}
-          onClose={() => {
-            setAbierta(false);
-            // Si se abrió desde «Listo, tu compra quedó guardada» (?mandar=1), al cerrar se quita de la dirección.
-            if (abrirAlCargar) router.replace(ruta, { scroll: false });
-          }}
-        />
-      )}
-    </>
+    <HojaMandar
+      porMandar={porMandar}
+      marcas={marcas}
+      volverA={origen}
+      onClose={() => {
+        setAbierta(false);
+        if (abrirAlCargar) router.replace(ruta, { scroll: false });
+      }}
+      onVerEnvios={onVerEnvios}
+    />
   );
 }
 
-/** La franja ámbar de lo que falta mandar: la de Mis compras y, con «Antes, …», la de «Cerrar mi ronda». Es un botón que abre «Mandar a la tienda». */
-export function FranjaFaltaMandar({
-  falta,
-  onClick,
-  guia,
-  antes = false,
+type Rechazo = { titulo: string; texto: string; tono: "error" | "atencion"; /** Se intentó y no llegó la respuesta: no se sabe si salió. */ sinRespuesta?: string };
+
+function HojaMandar({
+  porMandar: delServidor,
+  marcas,
+  onClose,
+  onVerEnvios,
+  volverA,
 }: {
-  falta: { titulo: string; detalle: string };
-  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
-  guia?: string;
-  antes?: boolean;
+  porMandar: PorMandar[];
+  marcas?: MarcasDeCompras;
+  onClose: () => void;
+  onVerEnvios?: () => void;
+  volverA: RefObject<HTMLElement | null>;
 }) {
-  return (
-    <button
-      type="button"
-      data-guia={guia}
-      /* unificar-fijo: la franja ámbar de la maqueta abre «Mandar a la tienda», es un botón y no un aviso */ className="mov-boton flex w-full items-center gap-3 rounded-2xl bg-ambar/[0.12] px-3.5 py-3 text-left text-ambar"
-      onClick={onClick}
-    >
-      <Truck className="h-5 w-5 shrink-0 text-ambar" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-tinta">{antes ? `Antes, manda: ${falta.titulo.replace(/^Falta mandar /, "")}` : falta.titulo}</span>
-        <span className="block text-sm">{falta.detalle}</span>
-      </span>
-      <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold">
-        Mandar
-        <ArrowRight className="h-4 w-4" aria-hidden />
-      </span>
-    </button>
-  );
-}
-
-type Rechazo = { tienda: string; titulo: string; texto: string; tono: "error" | "atencion" };
-
-function MandarModal({ porMandar: delServidor, onClose, volverA }: { porMandar: PorMandar[]; onClose: () => void; volverA: RefObject<HTMLElement | null> }) {
   const router = useRouter();
   const por = usePorOtra();
-  // Las tiendas que ya salieron desde esta hoja, con cuántas prendas salieron. La lista del servidor sigue vieja hasta que llega el refresco:
-  // sin esto, «Mandar a la siguiente tienda» volvía a ofrecer la que acababa de salir y, al tocarla, con su marca ya borrada, la base respondía
-  // «No salió» (auditoría 2026-11-12). Se esconde solo mientras el servidor la muestre IGUAL: si después llega otra compra para esa tienda, sus
-  // prendas ya no coinciden y vuelve a la lista.
+  // Las tiendas que ya salieron desde esta hoja, con cuántas prendas salieron. La lista del servidor sigue vieja hasta que llega el refresco: sin esto se
+  // volvía a ofrecer la que acababa de salir (auditoría 2026-11-12). Se esconde solo mientras el servidor la muestre IGUAL: si después llega otra compra
+  // para esa tienda, sus prendas ya no coinciden y vuelve a la lista.
   const [yaSalieron, setYaSalieron] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const porMandar = delServidor.filter((t) => yaSalieron.get(t.tiendaId) !== t.unidades);
+  const tiendas = useMemo(() => tiendasPorMandar(delServidor.filter((t) => yaSalieron.get(t.tiendaId) !== t.unidades), marcas), [delServidor, yaSalieron, marcas]);
+  const [quedan, setQuedan] = useState<ReadonlySet<string>>(() => new Set());
   const [fardos, setFardos] = useState<Record<string, number>>({});
-  // La marca de cada tienda nace en su primer toque y se queda hasta que sale (un reintento manda la misma).
-  const marcas = useRef<Record<string, string>>({});
+  // La marca de envío de cada tienda nace en su primer intento y se queda hasta que sale: un reintento manda la misma y la base no arma otro.
+  const tokens = useRef<Record<string, string>>({});
   const [mandando, setMandando] = useState<string | null>(null);
-  const [rechazo, setRechazo] = useState<Rechazo | null>(null);
-  // El envío que acaba de salir y la tienda a la que fue: mientras haya uno, la hoja muestra su código en vez de la lista de tiendas.
-  const [salio, setSalio] = useState<{ envio: EnvioSalido; tiendaId: string } | null>(null);
+  const [rechazos, setRechazos] = useState<Record<string, Rechazo>>({});
+  const [salieron, setSalieron] = useState<EnvioSalido[]>([]);
+  const [verCodigos, setVerCodigos] = useState(false);
+  const enCurso = useRef(false);
 
-  async function mandar(t: PorMandar) {
-    if (mandando) return;
-    setRechazo(null);
-    setMandando(t.tiendaId);
-    const token = (marcas.current[t.tiendaId] ??= crypto.randomUUID());
-    const { error, envio } = await mandarATienda({ p_destino_id: t.tiendaId, p_bultos: fardos[t.tiendaId] ?? 1, p_token: token }, firmaOmitida("compra_mandar", por?.personaId));
-    setMandando(null);
-    if (error) {
-      return setRechazo(
-        esFalloDeRed(error)
-          ? { tienda: t.tiendaId, titulo: "Se cortó la conexión", texto: "No sabemos si salió. Vuelve a tocar el botón: si ya salió, no se repite.", tono: "atencion" }
-          : { tienda: t.tiendaId, titulo: "No salió", texto: traducirError(error, "mandar a la tienda"), tono: "error" },
-      );
+  const van = tiendas.filter((t) => !quedan.has(t.tiendaId));
+  // La respuesta se perdió, pero la pantalla ya se volvió a leer y a esa tienda no le falta nada: sí salió. Se dice, y su código se ve en sus envíos.
+  const siSalieron = Object.entries(rechazos).flatMap(([id, r]) => (r.sinRespuesta && !delServidor.some((t) => t.tiendaId === id && t.unidades > 0) ? [r.sinRespuesta] : []));
+  const alternar = (id: string) =>
+    setQuedan((q) => {
+      const n = new Set(q);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+
+  async function mandar() {
+    if (enCurso.current || van.length === 0) return;
+    enCurso.current = true;
+    setRechazos({});
+    const nuevos: EnvioSalido[] = [];
+    let sinCodigo = 0;
+    const fallos: Record<string, Rechazo> = {};
+    for (const t of van) {
+      setMandando(t.tienda);
+      const token = (tokens.current[t.tiendaId] ??= crypto.randomUUID());
+      const { error, envio } = await mandarATienda({ p_destino_id: t.tiendaId, p_bultos: fardos[t.tiendaId] ?? 1, p_token: token }, firmaOmitida("compra_mandar", por?.personaId));
+      if (error) {
+        const corte = esFalloDeRed(error);
+        fallos[t.tiendaId] = corte
+          ? { titulo: "Se cortó la conexión", texto: "No sabemos si salió. Vuelve a mandar: si ya salió, no se repite.", tono: "atencion", sinRespuesta: t.tienda }
+          : { titulo: "No salió", texto: traducirError(error, "mandar a la tienda"), tono: "error" };
+        if (!corte) continue;
+        // Sin red, las que siguen fallarían igual: se para aquí, se dice cuáles faltan y se retoma con el mismo botón.
+        for (const x of van.slice(van.indexOf(t) + 1)) fallos[x.tiendaId] = { titulo: "Todavía no salió", texto: "Se manda cuando vuelvas a intentar.", tono: "atencion" };
+        break;
+      }
+      // Ya salió: lo que se compre después para esta tienda será otro envío, con otra marca.
+      delete tokens.current[t.tiendaId];
+      setYaSalieron((antes) => new Map(antes).set(t.tiendaId, t.unidades));
+      if (envio) nuevos.push(envio);
+      else sinCodigo += 1;
     }
-    // Ya salió: si más tarde se compra otra cosa para esta tienda, ese será otro envío, con otra marca.
-    delete marcas.current[t.tiendaId];
-    setYaSalieron((antes) => new Map(antes).set(t.tiendaId, t.unidades));
-    router.refresh();
-    // Con su código a la vista no hace falta el aviso; sin él (la base no lo devolvió), el aviso de siempre.
-    if (envio) return setSalio({ envio, tiendaId: t.tiendaId });
-    avisar.exito(`Listo: ${t.tienda} ya sabe que le llega tu envío`, { detalle: "Cuando llegue, la tienda lo cuenta en Recibir." });
-    if (porMandar.length <= 1) onClose();
+    enCurso.current = false;
+    setMandando(null);
+    setRechazos(fallos);
+    if (nuevos.length > 0 || sinCodigo > 0) router.refresh();
+    if (sinCodigo > 0) avisar.exito("Listo: la tienda ya sabe que le llega tu envío", { detalle: "Su código está en «Mis envíos»." });
+    if (nuevos.length > 0) {
+      setSalieron((antes) => [...antes, ...nuevos]);
+      setVerCodigos(true);
+    } else if (sinCodigo > 0 && Object.keys(fallos).length === 0 && van.length === tiendas.length) onClose();
   }
 
-  if (salio) {
-    const quedan = porMandar.filter((t) => t.tiendaId !== salio.tiendaId);
+  const listosParaVer = verCodigos || (tiendas.length === 0 && salieron.length > 0);
+  if (listosParaVer) {
+    const falta = tiendas.filter((t) => rechazos[t.tiendaId]);
+    const { titulo, bajada } = tituloDeLoQueSalio(salieron);
     return (
-      <Modal
-        titulo={`Salió el envío a ${salio.envio.destino.replace(/^Tienda /, "")}`}
-        onClose={onClose}
-        variante="hoja"
-        alCerrarEnfocar={volverA}
-        conCerrar
-      >
-        <div className="space-y-4">
-          <div className="flex justify-center">
-            <span className="grid h-14 w-14 place-items-center rounded-full bg-verde/15 text-verde" aria-hidden>
-              <Check className="h-6 w-6" />
-            </span>
+      <Modal titulo={titulo} subtitulo={bajada} onClose={onClose} variante="hoja" tamano="mediana" conCerrar alCerrarEnfocar={volverA}>
+        <div className="mch">
+          <ul className="grid gap-2.5">
+            {salieron.map((e) => (
+              <li key={e.numero}>
+                <CodigoDeEnvio
+                  envio={e}
+                  dice={`${nombreCortoTienda(e.destino)}, ${prendasDichas(e.prendas)} en ${fardosDichos(e.fardos)}`}
+                  nota={e.fardos > 1 ? `El mismo en los ${e.fardos} fardos` : undefined}
+                />
+              </li>
+            ))}
+          </ul>
+          {siSalieron.length > 0 && <SiSalieron tiendas={siSalieron} />}
+          {falta.map((t) => (
+            <Aviso key={t.tiendaId} tono={rechazos[t.tiendaId].tono} titulo={`Falta ${t.tienda}: ${rechazos[t.tiendaId].titulo.toLowerCase()}`}>
+              {rechazos[t.tiendaId].texto}
+            </Aviso>
+          ))}
+          <div className="mch-pie pie-hoja-fijo pie-acciones">
+            {falta.length > 0 ? (
+              <>
+                <Boton type="button" peso="discreto" onClick={onClose}>
+                  Listo
+                </Boton>
+                <Boton type="button" peso="primario" className="mcm-guardar" onClick={() => setVerCodigos(false)}>
+                  Volver a intentar
+                </Boton>
+              </>
+            ) : (
+              <>
+                {onVerEnvios ? (
+                  <BotonVer
+                    onClick={() => {
+                      onClose();
+                      onVerEnvios();
+                    }}
+                  >
+                    Ver los envíos
+                  </BotonVer>
+                ) : (
+                  <BotonVer href="/compras/mi-plata?ver=envios" alNavegar={onClose}>
+                    Ver los envíos
+                  </BotonVer>
+                )}
+                <Boton type="button" peso="primario" className="mcm-guardar" onClick={onClose}>
+                  Listo
+                </Boton>
+              </>
+            )}
           </div>
-          <CodigoDeEnvio numero={salio.envio.numero} linea={resumenDelEnvioSalido(salio.envio)} />
-          <p className="text-center text-sm text-taupe">
-            Avísale a la tienda este código: lo busca en <b className="font-semibold text-tinta">Recibir</b> y lo cuenta.
-          </p>
-          <AccionesDelCodigo envio={salio.envio} />
-          {quedan.length > 0 ? (
-            <Boton peso="discreto" className="w-full" onClick={() => setSalio(null)}>
-              Mandar a la siguiente tienda ({quedan.length})
-            </Boton>
-          ) : (
-            <BotonVer href="/compras/mi-plata/envios" alNavegar={onClose} className="w-full">
-              Ver mis envíos
-            </BotonVer>
-          )}
         </div>
       </Modal>
     );
   }
 
   return (
-    <Modal
-      titulo="Mandar a la tienda"
-      subtitulo={quedaComoDe(por) ?? "Toca «Mandar» cuando entregues los fardos al transporte. Te damos el código para avisar a la tienda."}
-      onClose={onClose}
-      variante="hoja"
-      alCerrarEnfocar={volverA}
-      bloqueado={mandando !== null}
-      conCerrar
-    >
-      {porMandar.length === 0 ? (
-        <Vacio icono={<Truck aria-hidden />} titulo="Ya mandaste todo" tamano="chico">
-          Cuando anotes otra compra, aparece aquí para mandarla.
-        </Vacio>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {porMandar.map((t) => {
-            const n = fardos[t.tiendaId] ?? 1;
-            return (
-              <li key={t.tiendaId} className="card-cayla flex flex-col gap-3 p-4">
-                <div className="flex items-center gap-3">
-                  <span className="compra-iniciales text-lg" aria-hidden>
-                    {siglaTienda(t.tienda)}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-medium text-tinta">{t.tienda}</span>
-                    <span className="block text-sm text-taupe">{detalleEnvio(t)}</span>
-                  </span>
-                </div>
-                <p className="text-sm text-tinta/75">{resumenPrendas(t.prendas)}</p>
-                <div className="flex items-center justify-between gap-3 border-t border-sand pt-3">
-                  <span className="min-w-0">
-                    <span className="block text-sm text-tinta">¿Cuántos fardos?</span>
-                    <span className="block text-sm text-taupe">Cada paquete que entregas. Si todo va junto, es 1</span>
-                  </span>
-                  <PasoCantidad
-                    data-guia={t === porMandar[0] ? "mi-plata.fardos" : undefined}
-                    menos={{ onClick: () => setFardos((f) => ({ ...f, [t.tiendaId]: Math.max(1, n - 1) })), deshabilitado: n <= 1 || mandando !== null, etiqueta: "Un fardo menos" }}
-                    mas={{ onClick: () => setFardos((f) => ({ ...f, [t.tiendaId]: Math.min(99, n + 1) })), deshabilitado: n >= 99 || mandando !== null, etiqueta: "Un fardo más" }}
-                  >
-                    {n}
-                  </PasoCantidad>
-                </div>
-                {rechazo?.tienda === t.tiendaId && (
-                  <Aviso tono={rechazo.tono} titulo={rechazo.titulo} chico>
-                    {rechazo.texto}
-                  </Aviso>
-                )}
-                <Boton
-                  peso="primario"
-                  data-guia={t === porMandar[0] ? "mi-plata.mandar-uno" : undefined}
-                  cargando={mandando === t.tiendaId}
-                  textoCargando="Mandando…"
-                  disabled={mandando !== null && mandando !== t.tiendaId}
-                  onClick={() => void mandar(t)}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Truck className="h-4 w-4" aria-hidden />
-                    Mandar a {t.tienda}
-                  </span>
+    <Modal titulo="Mandar a las tiendas" subtitulo={quedaComoDe(por) ?? undefined} onClose={onClose} variante="hoja" tamano="ancha" conCerrar alCerrarEnfocar={volverA} bloqueado={mandando !== null}>
+      {(cerrar) => (
+        <div className="mch">
+          {tiendas.length === 0 ? (
+            <>
+              {siSalieron.length > 0 && <SiSalieron tiendas={siSalieron} />}
+              <Vacio icono={<Truck aria-hidden />} tamano="chico">
+                Ya mandaste todo. Cuando anotes otra compra, aparece aquí.
+              </Vacio>
+            </>
+          ) : (
+            <>
+              {siSalieron.length > 0 && <SiSalieron tiendas={siSalieron} />}
+              <ul className="mch-tiendas" data-guia="mi-plata.tiendas">
+                {tiendas.map((t, i) => (
+                  <TarjetaDeTienda
+                    key={t.tiendaId}
+                    t={t}
+                    va={!quedan.has(t.tiendaId)}
+                    fardos={fardos[t.tiendaId] ?? 1}
+                    ocupada={mandando !== null}
+                    primera={i === 0}
+                    rechazo={rechazos[t.tiendaId]}
+                    onVa={() => alternar(t.tiendaId)}
+                    onFardos={(n) => setFardos((f) => ({ ...f, [t.tiendaId]: n }))}
+                  />
+                ))}
+              </ul>
+              <div className="mch-pie pie-hoja-fijo pie-acciones">
+                <Boton type="button" peso="fantasma" onClick={cerrar} disabled={mandando !== null}>
+                  Cancelar
                 </Boton>
-              </li>
-            );
-          })}
-        </ul>
+                <Boton
+                  type="button"
+                  peso="primario"
+                  className="mcm-guardar"
+                  data-guia="mi-plata.mandar-uno"
+                  cargando={mandando !== null}
+                  textoCargando={mandando ? `Mandando a ${mandando}…` : undefined}
+                  disabled={van.length === 0}
+                  onClick={() => void mandar()}
+                >
+                  <Truck aria-hidden />
+                  {verboDeMandar(van)}
+                </Boton>
+              </div>
+            </>
+          )}
+        </div>
       )}
     </Modal>
+  );
+}
+
+/** Se cortó justo al mandar, pero sí salió: la base ya no espera nada para esa tienda. */
+function SiSalieron({ tiendas }: { tiendas: readonly string[] }) {
+  return (
+    <Aviso tono="exito" titulo={`Lo de ${listaDicha(tiendas)} sí salió`}>
+      {tiendas.length === 1 ? "Su código está" : "Sus códigos están"} en la pestaña «Mis envíos».
+    </Aviso>
+  );
+}
+
+/** Una tienda que espera: si va ahora, en cuántos fardos y las etiquetas de sus bolsas, que son las que lleva pegadas. */
+function TarjetaDeTienda({
+  t,
+  va,
+  fardos,
+  ocupada,
+  primera,
+  rechazo,
+  onVa,
+  onFardos,
+}: {
+  t: TiendaPorMandar;
+  va: boolean;
+  fardos: number;
+  ocupada: boolean;
+  primera: boolean;
+  rechazo?: Rechazo;
+  onVa: () => void;
+  onFardos: (n: number) => void;
+}) {
+  const { ver, mas } = etiquetasDeLaTienda(t.bolsas);
+  return (
+    <li className="mch-tienda" data-queda={va ? undefined : ""}>
+      <label className="mch-va">
+        <Casilla marcada={va} onCambio={onVa} etiqueta={`Mandar a ${t.tienda}`} disabled={ocupada} />
+        <span>
+          <b>{t.tienda}</b>
+          <small>{t.lleva}</small>
+        </span>
+      </label>
+      {va ? (
+        <div className="mch-fardos" data-guia={primera ? "mi-plata.fardos" : undefined}>
+          <span>¿En cuántos fardos?</span>
+          <PasoCantidad
+            menos={{ onClick: () => onFardos(Math.max(1, fardos - 1)), deshabilitado: fardos <= 1 || ocupada, etiqueta: `Un fardo menos para ${t.tienda}` }}
+            mas={{ onClick: () => onFardos(Math.min(99, fardos + 1)), deshabilitado: fardos >= 99 || ocupada, etiqueta: `Un fardo más para ${t.tienda}` }}
+          >
+            {fardos}
+          </PasoCantidad>
+        </div>
+      ) : (
+        <span className="mch-despues">Queda para después</span>
+      )}
+      {va && ver.length > 0 && (
+        <div className="mch-stickers">
+          {ver.map((b) => (
+            <EtiquetaBolsa key={b.clave} sigla={siglaTienda(t.tienda)} sticker={b.sticker} prendas={b.prendas} marca={b.marca} />
+          ))}
+          {mas > 0 && <span className="mch-mas">y {mas} más</span>}
+        </div>
+      )}
+      {rechazo && (
+        <Aviso tono={rechazo.tono} titulo={rechazo.titulo} chico>
+          {rechazo.texto}
+        </Aviso>
+      )}
+    </li>
   );
 }

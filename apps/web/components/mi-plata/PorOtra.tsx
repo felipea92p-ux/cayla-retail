@@ -3,8 +3,8 @@
 import { createContext, Fragment, useContext, useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso } from "@/components/ui/Aviso";
-import { Boton } from "@/components/ui/campos";
-import { ComboBuscable } from "@/components/ui/ComboBuscable";
+import { UserRound } from "lucide-react";
+import { Boton, Desplegable } from "@/components/ui/campos";
 import { cookiePorOtra, leerValorPorOtra, personaPerdida, primerNombreDe, valorPorOtra } from "@/lib/por-otra-persona-reglas";
 import type { ModoPorOtra } from "@/lib/por-otra-persona";
 import type { Persona } from "@/lib/propietarios-reglas";
@@ -17,6 +17,8 @@ import type { Persona } from "@/lib/propietarios-reglas";
 // persona (o con ninguna), no se muestra nada que guardar hasta que quien anota diga qué hacer: nunca se pasa a lo propio en silencio.
 
 const CLAVE_PESTANA = "cayla:por-otra";
+/** El valor de «lo mío» en la lista de personas: ninguna persona lo usa. */
+const MIAS = "mias";
 // En el teléfono, los botones bajan debajo del texto: a su derecha lo dejaban en una letra por renglón (la pieza `Aviso` no cambia).
 const BOTONES_ABAJO =
   "max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:[&>.aviso-linea-acc]:col-start-2 max-sm:[&>.aviso-linea-acc]:row-auto max-sm:[&>.aviso-linea-acc]:justify-self-start max-sm:[&>.aviso-linea-acc]:mt-1.5";
@@ -137,20 +139,23 @@ export function EnModoPorOtra({ modo, anotadas = {}, children }: { modo: ModoPor
   );
 }
 
-/** El selector de la cabecera. Solo lo ve un Propietario (`candidatos` llega en `null` para los demás). */
+/** De quién son las compras que se miran: la píldora de la cabecera, con su inicial. Solo la ve un Propietario (`candidatos` llega en `null` para los demás). */
 export function VerDeOtra({ candidatos, elegida }: { candidatos: Persona[] | null; elegida: Persona | null }) {
   const { elegir } = useContext(PorOtraContexto);
   if (!candidatos || candidatos.length === 0) return null;
   return (
-    <div className="w-64 max-w-full">
-      <ComboBuscable
+    <span className="mcs-quien" title={elegida ? `Compra ${elegida.nombre}` : "Ver las compras de otra persona"}>
+      <i aria-hidden>{elegida ? primerNombreDe(elegida.nombre).charAt(0) : <UserRound className="h-4 w-4" />}</i>
+      <Desplegable
         key={elegida?.personaId ?? "mias"}
-        valor={elegida?.personaId ?? ""}
-        onValor={(v) => elegir(v || null)}
-        opciones={candidatos.map((c) => ({ valor: c.personaId, texto: c.nombre }))}
+        valor={elegida?.personaId ?? MIAS}
+        onValor={(v) => elegir(v === MIAS ? null : v)}
+        opciones={[{ valor: MIAS, texto: "Mis compras", corto: "Lo mío" }, ...candidatos.map((c) => ({ valor: c.personaId, texto: c.nombre, corto: primerNombreDe(c.nombre) }))]}
         etiquetaAccesible="Ver las compras de otra persona"
-        marcador="Ver las de otra persona"
+        forma="pildora"
+        alineacion="derecha"
+        conBuscador
       />
-    </div>
+    </span>
   );
 }

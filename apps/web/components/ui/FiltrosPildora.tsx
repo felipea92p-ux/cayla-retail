@@ -149,6 +149,7 @@ export function DesplegablePildora({
   soloIconoEnCelular = false,
   rotuloCantidad,
   queCuenta = CUENTA_PRENDAS,
+  anchoMinimo = 208,
 }: (UnaOpcion | VariasOpciones) & {
   icono: LucideIcon;
   /** El nombre del filtro («Categoría», «Proveedor»): se LEE en la píldora, no solo lo oye un lector de pantalla. */
@@ -169,6 +170,8 @@ export function DesplegablePildora({
   /** Bajo `sm`, solo el ícono en un cuadrado de 38 px (con su caja, del alto de «Filtros» en `soloIcono`), con un punto si está puesta: «Ordenar» de
    *  Productos junto al buscador del celular (2026-10-09). El nombre y el valor siguen en su `aria-label` y vuelven desde `sm`. */
   soloIconoEnCelular?: boolean;
+  /** Cuánto mide la lista como mínimo: un botón chico pegado al borde derecho la dejaba en 208 px y partía sus opciones (Recibir, ADR-0781). */
+  anchoMinimo?: number;
 }) {
   const id = useId();
   const [abierto, setAbierto] = useState(false);
@@ -345,7 +348,7 @@ export function DesplegablePildora({
         createPortal(
           <div
             ref={capa}
-            style={{ position: "fixed", ...posLista, ...anchoDeLista(posLista.left, posLista.width, window.innerWidth) }}
+            style={{ position: "fixed", ...posLista, ...anchoDeLista(posLista.left, Math.max(posLista.width, anchoMinimo), window.innerWidth) }}
             className="anim-revelar lista-flotante z-50 flex flex-col overflow-hidden rounded-lg"
           >
           {mostrarBuscador && (
@@ -480,7 +483,7 @@ export function DesplegablePildora({
  *  la lista quedaba cortada, sin scroll que la alcanzara). */
 function anchoDeLista(left: number, anchoPildora: number, anchoVentana: number) {
   const margen = 8;
-  const minimo = Math.min(Math.max(anchoPildora, 208), anchoVentana - 2 * margen);
+  const minimo = Math.min(anchoPildora, anchoVentana - 2 * margen);
   const izquierda = Math.max(margen, Math.min(left, anchoVentana - margen - minimo));
   return { left: izquierda, width: "max-content" as const, minWidth: minimo, maxWidth: Math.min(360, anchoVentana - izquierda - margen) };
 }
