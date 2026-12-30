@@ -65,7 +65,7 @@ export const FAMILIA_HOJA = /\.anim-salida|\.anim-velo-salida|\.anim-modal-sale|
 export const SENALES = new Set([
   "cayla-fila-recien", "cayla-tope", "cayla-brillo", "vivo-destello", "vivo-delta", "vivo-onda", "cayla-destello-fila", "cayla-destello-ok", "cayla-destello-lectura", "cayla-onda",
   "parecidas-aro", "hilo-llamado", "hilo-pulso", "hilo-destello", "hilo-aro", "acompana-onda", "taller-sellado", "taller-pulso", "rc-pulso", "cc-destello", "eqp-fila-leida",
-  "compra-llega", "compra-pulso", "marca-destello", "cayla-aviso-linea-destello", "cfg-visto", "vg-visto-sale", "cayla-version-luz", "cayla-version-apaga",
+  "compra-llega", "compra-pulso", "mcm-luz", "marca-destello", "cayla-aviso-linea-destello", "cfg-visto", "vg-visto-sale", "cayla-version-luz", "cayla-version-apaga",
 ]);
 
 /** Componentes de esas mismas excepciones que llevan su tiempo en una utilidad. */

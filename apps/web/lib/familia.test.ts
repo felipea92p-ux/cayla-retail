@@ -284,7 +284,6 @@ describe("las recetas pueden viajar a Dynamic", () => {
 // un módulo), la placa de quien entró y la tarjeta Vitrina: ya piden su esquina a la escala.
 const FUERA_DE_P10: Record<string, string> = {
   ".acompana-recorte::after": "el recorte de la guía sobre lo que se explica",
-  ".mc-accion": "una gota grande que se aprieta: es un botón, no una tarjeta",
   ".obs .o-tj": "diseño propio: el Observatorio",
   ".obs .o-hpanel": "diseño propio: el Observatorio",
   ".o-tj": "diseño propio: el Observatorio",

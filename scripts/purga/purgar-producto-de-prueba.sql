@@ -189,6 +189,9 @@ insert into zz_hoja values
   ('comprobante_anticipos', 'comprobante_id', 'comprobantes'),
   -- Lo que deja `anular_venta` (2026-09-29): por qué se anuló cada línea, y con qué movimiento se devolvió el stock.
   ('venta_anulacion_items', 'venta_id', 'ventas');
+-- La marca «lo hizo el sistema solo» (ADR-0776): cuelga de su movimiento y se va con él por la cascada de su llave. En una base donde esa migración
+-- todavía no está pegada, no hay nada que respaldar.
+insert into zz_hoja select 'movimientos_automaticos', 'movimiento_id', 'movimientos' where to_regclass('retail.movimientos_automaticos') is not null;
 
 -- Las tablas que se borran por id, aunque en esta corrida no tengan filas.
 create temp table zz_tablas on commit drop as
@@ -506,8 +509,8 @@ update stock s set cantidad = s.cantidad + r.q, updated_at = now()
 -- 4b. De hijos a padres.
 delete from bajada_piso_items where movimiento_id in (select id from zz_borrar where tabla = 'movimientos');
 delete from cuadre_piso_items where movimiento_id in (select id from zz_borrar where tabla = 'movimientos');
--- `bajadas_en_mano` NO se borra aquí: se va en cascada con su corrección, en el `delete from movimientos` de abajo (la
--- demostración 5a comprueba que no quede ninguna).
+-- `bajadas_en_mano` y `movimientos_automaticos` NO se borran aquí: se van en cascada con su movimiento, en el `delete from movimientos` de
+-- abajo (la demostración 5a comprueba que no quede ninguna).
 delete from movimientos_internos_intentos where movimiento_id in (select id from zz_borrar where tabla = 'movimientos');
 delete from separacion_items where id in (select id from zz_borrar where tabla = 'separacion_items');
 delete from apartados where id in (select id from zz_borrar where tabla = 'apartados');

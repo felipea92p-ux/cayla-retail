@@ -252,7 +252,8 @@ export type Movimiento = {
   cantidad: number;
   /** Efecto sobre la ubicación que se está mirando: + entra, − sale, 0 interno. */
   delta: number;
-  /** Sin persona detrás: carga por script (`usuario_id` null). */
+  /** Lo hizo el sistema solo y la base lo dejó escrito: un apartado que venció, un pedido web sin pagar (ADR-0776). Un movimiento sin
+   *  persona y sin esto no es automático: nadie lo firmó. Quién lo hizo, ya dicho: `autorDe`. */
   esSistema: boolean;
   nota: string | null;
   varianteId: string;
@@ -1030,6 +1031,12 @@ function sinFormula(texto: string): string {
   return /^[=+\-@]/.test(texto) ? `'${texto}` : texto;
 }
 
+/** Quién hizo un movimiento, para la pantalla y para el archivo: la persona que lo firmó; «Automático» si lo hizo el sistema solo; y
+ *  «Sin responsable» (las mismas palabras de Conteos) si nadie lo firmó. Nunca vacío: un hueco no dice cuál de las dos es. */
+export function autorDe(m: Pick<Movimiento, "esSistema" | "usuario">): string {
+  return m.usuario ?? (m.esSistema ? "Automático" : "Sin responsable");
+}
+
 /** Una fila del archivo. «Efecto en la sede»: +5 entró, −1 salió, 0 se movió entre piso y almacén. `quedan`: el saldo
  *  de `fn_movimientos_saldos` para ese movimiento; sin él, la celda va vacía (nunca un 0 que parezca dato). */
 export function filaCsvMovimiento(m: Movimiento, quedan: number | null = null): (string | number)[] {
@@ -1051,7 +1058,7 @@ export function filaCsvMovimiento(m: Movimiento, quedan: number | null = null): 
     texto(destino),
     m.sububicacion ? texto(nombreCortoSububicacion(m.sububicacion)) : "",
     texto(referenciaMovimiento(m)?.texto),
-    m.esSistema ? "Sistema" : texto(m.usuario),
+    texto(autorDe(m)),
     texto(m.nota),
   ];
 }

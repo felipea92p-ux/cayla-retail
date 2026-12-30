@@ -1,4 +1,5 @@
-import { TEXTO_POR_DEFINIR, faltaEnPaso, leerCantidad, leerPrecio, leerPrecioVenta, type MedioPagoCompra } from "./compra-rapida-reglas";
+import { TEXTO_POR_DEFINIR, TIPOS_PAPEL, faltaEnPaso, leerCantidad, leerPrecio, leerPrecioVenta, nombreCortoTienda, type MedioPagoCompra, type TipoPapel } from "./compra-rapida-reglas";
+import { diaMes } from "./fechas-lima";
 import { leerMontoPlata } from "./monto-plata-reglas";
 import { soles } from "./compras-reglas";
 
@@ -491,7 +492,8 @@ function textoMedio(m: string | null): string {
 
 // ---------- El rastro, tal como lo manda `fn_compra_correcciones` ----------
 
-export type CambioHecho = { campo: string; antes: string | null; despues: string | null; prenda: string | null };
+/** `bolsa`: la tienda de la bolsa que cambió, en una compra anotada por bolsa (ADR-0782). */
+export type CambioHecho = { campo: string; antes: string | null; despues: string | null; prenda: string | null; bolsa?: string | null };
 export type CorreccionHecha = { lote: string; cuando: string; quien: string | null; cambios: CambioHecho[] };
 
 const NOMBRE_DE_CAMPO: Record<string, string> = {
@@ -506,7 +508,17 @@ const NOMBRE_DE_CAMPO: Record<string, string> = {
   pagado: "lo que pagó",
   medio_pago: "cómo pagó",
   quitada: "se quitó",
+  proveedor: "quién la vendió",
+  tipo: "qué papel dieron",
+  fecha: "el día",
+  foto: "la foto del papel",
+  prendas: "prendas",
+  sticker: "sticker",
+  bolsa_agregada: "bolsa",
+  bolsa_quitada: "bolsa",
 };
+/** En el orden del formulario: la base no promete ninguno. */
+const ORDEN_DE_CAMPO = ["marca", "proveedor", "tienda", "monto", "pagado", "medio_pago", "tipo", "fecha", "foto", "sticker", "prendas", "bolsa_agregada", "bolsa_quitada"];
 
 /** Lo que manda la base; lo ilegible se descarta (nunca una corrección a medias). */
 export function leerCorrecciones(data: unknown): CorreccionHecha[] {
@@ -521,24 +533,43 @@ export function leerCorrecciones(data: unknown): CorreccionHecha[] {
     for (const c of d.cambios) {
       if (!esObjeto(c)) continue;
       const campo = texto(c.campo);
-      if (campo) cambios.push({ campo, antes: typeof c.antes === "string" ? c.antes : null, despues: typeof c.despues === "string" ? c.despues : null, prenda: texto(c.prenda) });
+      if (campo) cambios.push({ campo, antes: typeof c.antes === "string" ? c.antes : null, despues: typeof c.despues === "string" ? c.despues : null, prenda: texto(c.prenda), ...(texto(c.bolsa) ? { bolsa: texto(c.bolsa) } : {}) });
+    }
+    // Una compra por bolsa: primero el papel y después, tienda por tienda, sus bolsas. Con prendas, o un gasto, como vienen.
+    if (cambios.every((c) => c.prenda === null && ORDEN_DE_CAMPO.includes(c.campo))) {
+      const lugar = (c: CambioHecho) => ORDEN_DE_CAMPO.indexOf(c.campo);
+      cambios.sort((a, b) => (a.bolsa ?? "").localeCompare(b.bolsa ?? "") || lugar(a) - lugar(b));
     }
     if (cambios.length > 0) lista.push({ lote, cuando, quien: texto(d.quien), cambios });
   }
   return lista;
 }
 
-/** Un cambio del rastro en una frase: «Polo Venus · costo: S/ 22.00 → S/ 25.50». */
-export function textoDeCambio(c: CambioHecho): string {
+/** Un cambio del rastro, por partes: qué dato y cómo pasó de uno a otro. */
+export function partesDeCambio(c: CambioHecho): { dato: string; cambio: string } {
   // Una prenda quitada ya no existe: su nombre y lo que decía vienen en «antes» («Lentes · 3 × S/ 5.40»).
-  if (c.campo === "quitada") return `${c.antes ?? "Una prenda"}: se quitó, se anotó por error`;
+  if (c.campo === "quitada") return { dato: c.antes ?? "Una prenda", cambio: "se quitó, se anotó por error" };
+  const de = c.prenda ?? (c.bolsa ? `Bolsa de ${nombreCortoTienda(c.bolsa)}` : null);
+  const cuantas = (v: string | null) => `${v ?? "0"} ${v === "1" ? "prenda" : "prendas"}`;
+  if (c.campo === "bolsa_agregada") return { dato: de ?? "Una bolsa", cambio: `se agregó, con ${cuantas(c.despues)}` };
+  if (c.campo === "bolsa_quitada") return { dato: de ?? "Una bolsa", cambio: `se quitó, tenía ${cuantas(c.antes)}` };
+  const dato = `${de ? `${de}, ` : ""}${c.bolsa && c.campo === "monto" ? "su parte del papel" : (NOMBRE_DE_CAMPO[c.campo] ?? c.campo)}`;
+  if (c.campo === "foto") return { dato, cambio: c.antes === null ? "se agregó" : "se cambió por otra" };
   const dinero = c.campo === "costo" || c.campo === "precio_venta" || c.campo === "monto" || c.campo === "pagado";
   const ver = (v: string | null): string => {
     if (v == null) return "nada";
     if (dinero) return Number.isFinite(Number(v)) ? soles(Number(v)) : v;
     if (c.campo === "medio_pago") return textoMedio(v);
+    if (c.campo === "tipo") return TIPOS_PAPEL[v as TipoPapel]?.nombre ?? v;
+    if (c.campo === "fecha") return diaMes(v);
+    if (c.campo === "tienda" && c.bolsa) return nombreCortoTienda(v);
     return v;
   };
-  const dato = NOMBRE_DE_CAMPO[c.campo] ?? c.campo;
-  return `${c.prenda ? `${c.prenda} · ` : ""}${dato}: ${ver(c.antes)} → ${ver(c.despues)}`;
+  return { dato, cambio: `${ver(c.antes)} → ${ver(c.despues)}` };
+}
+
+/** Un cambio del rastro en una frase: «Polo Venus, costo: S/ 22.00 → S/ 25.50». */
+export function textoDeCambio(c: CambioHecho): string {
+  const { dato, cambio } = partesDeCambio(c);
+  return `${dato}: ${cambio}`;
 }

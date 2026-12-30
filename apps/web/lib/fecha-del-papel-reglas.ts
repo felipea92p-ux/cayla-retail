@@ -2,7 +2,8 @@ import type { CampoDeGuia } from "./guia-campos";
 import { diaMes } from "./fechas-lima";
 
 // La fecha del papel al anotar una compra en «Mis compras» (20261215000000): el día en que de verdad compró. De ahí salen la fecha de la
-// compra en los libros, su IGV y la del pago, y después nadie puede cambiarla.
+// compra en los libros, su IGV y la del pago. Después solo la cambia quien la anotó, corrigiendo una compra por bolsa que Compras todavía no
+// completa (ADR-0782).
 //
 // Nace en «hoy» (`null`) y solo viaja a la base si la persona eligió otro día: sin tocarla se manda lo de siempre. «Hoy» es el de cuando se
 // guarda, no el de cuando se abrió la pantalla (puede haber pasado la medianoche). La base tiene la última palabra (un mes cerrado, o una
@@ -46,3 +47,6 @@ export function fechaDelPapelParaBase(fecha: FechaDelPapel, hoy: string): { p_fe
 
 /** La línea que se ve sin abrir el campo: «Compraste hoy, 14/12». */
 export const textoCompradoHoy = (hoy: string): string => `Compraste hoy, ${diaMes(hoy)}`;
+
+/** Lo mismo al corregir: el día que ya tiene. */
+export const textoCompradoEl = (fecha: string, hoy: string): string => (fecha === hoy ? textoCompradoHoy(hoy) : `Compraste el ${diaMes(fecha)}`);

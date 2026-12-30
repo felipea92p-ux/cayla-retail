@@ -49,6 +49,8 @@ const EXCEPCIONES: Record<string, string> = {
   "/vender/reportes/empresas": "pestaña de Reportes de ventas «CAYLA y CLAURE» (ADR-0667): la fila de pestañas siempre está a la vista",
   "/produccion/eficiencia": "pestaña del Resumen de Producción",
   "/compras/fondos": "solo redirige a /compras/compradores: Revisar compras se fue con ADR-0704",
+  "/compras/mi-plata/envios": "solo redirige a la pestaña «Mis envíos» de Mis compras (ADR-0782)",
+  "/compras/mi-plata/rondas": "solo redirige a la pestaña «Rondas anteriores» de Mis compras (ADR-0782)",
   "/compras/plan/historial": "pestaña del Plan de campaña",
   "/compras/plan/presupuesto": "pestaña del Plan de campaña",
   "/compras/plan/presupuesto/pagos": "parte del Presupuesto, pestaña del Plan de campaña (su selector «Costos y tope» queda arriba)",

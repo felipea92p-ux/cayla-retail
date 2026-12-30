@@ -816,14 +816,22 @@ describe("exportar a Excel", () => {
     expect(fila).toEqual(["15/09/2026", "09:03", "Entrada por traslado recibido", "Blusa Emma", "BLU-EMMA-NEG-M", "M", "Negro", 5, 5, 12, "Taller", "Tienda Lima", "Almacén", "Traslado 1", "Felipe Alvarez", ""]);
   });
 
-  it("una bajada al piso mueve unidades pero su efecto en la sede es 0; una carga de sistema dice «Sistema»", () => {
-    const bajada = movimiento({ categoria: "interno", tipo: "traslado", motivo: "movimiento_interno", cantidad: 3, delta: 0, esSistema: true, usuario: null });
+  it("una bajada al piso mueve unidades pero su efecto en la sede es 0", () => {
+    const bajada = movimiento({ categoria: "interno", tipo: "traslado", motivo: "movimiento_interno", cantidad: 3, delta: 0 });
     const fila = filaCsvMovimiento(bajada);
     expect(fila[7]).toBe(3);
     expect(fila[8]).toBe(0);
-    expect(fila[14]).toBe("Sistema");
     // Sin el saldo de la base, «Quedan en la sede» va vacía: nunca un 0 que parezca dato.
     expect(fila[9]).toBe("");
+  });
+
+  it("«Quién» nunca va vacía: la persona, «Automático» si lo hizo el sistema solo, «Sin responsable» si nadie lo firmó (ADR-0776)", () => {
+    const quien = (parcial: Partial<Movimiento>) => filaCsvMovimiento(movimiento(parcial))[ENCABEZADOS_CSV_MOVIMIENTOS.indexOf("Quién")];
+    expect(quien({})).toBe("Felipe Alvarez");
+    expect(quien({ usuarioId: null, usuario: null, esSistema: true })).toBe("Automático");
+    expect(quien({ usuarioId: null, usuario: null, esSistema: false })).toBe("Sin responsable");
+    // Si una base dijera las dos cosas, manda la persona: nunca se le quita a quien firmó.
+    expect(quien({ esSistema: true })).toBe("Felipe Alvarez");
   });
 
   it("el nombre del archivo lleva la sede y el día, sin tildes ni espacios; si se recortó, lo dice", () => {
