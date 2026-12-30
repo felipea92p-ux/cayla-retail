@@ -5,6 +5,6 @@ entra al stock apenas está completa. Al final una sola pregunta, «¿La caja qu
 Por qué así: hoy contar, repartir, poner precio y cerrar eran cuatro pasos sobre todo el envío; por prenda, lo que ya está listo se vende mientras se cuenta lo demás. Nada de
 lo que se podía hacer antes se perdió: se inventarió antes de mover. Tres migraciones: una lee la portada de una vez (antes, tres idas a la base), otra deja poner precio nuevo
 aunque falte repartir el resto y la tercera guarda la foto de una prenda que se crea antes de contarla. Felipe la probó en local y no encontró el nombre sugerido, la tela ni el QR:
-estaban, pero escondidos; volvieron a la vista. La web funciona sin ellas.
+estaban, pero escondidos; volvieron a la vista. Las tres migraciones están en producción desde el 2026-12-30, pegadas con las tiendas recibiendo: no les cambian nada hasta que se fusione la web.
 Felipe se lleva: ningún texto cortado entre 360 y 1920 px, medido y con su revisión (`textos:cortados`), porque lo pidió al ver un botón partido; y una decisión abierta: qué
 pasa si dos personas cuentan la misma prenda a la vez.

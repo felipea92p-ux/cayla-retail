@@ -1,7 +1,7 @@
 # ADR-0781 — Recibir en tres toques: la mesa de una prenda
 
 - **Fecha:** 2026-12-30 · **Estado:** construido y probado en local · rama `claude/elastic-moser-8d46c6`.
-- **Migraciones:** `20261229233000` (la portada en una lectura), `20261230045000` (el precio al llevar solo una parte) y `20261230193000` (la foto de una prenda creada antes de contarla). Ninguna está en producción: esperan el OK de Felipe.
+- **Migraciones:** `20261229233000` (la portada en una lectura), `20261230045000` (el precio al llevar solo una parte) y `20261230193000` (la foto de una prenda creada antes de contarla). **En producción desde el 2026-12-30,** con el OK de Felipe y antes de fusionar la web.
 - **Pedido de Felipe:** mejorar Recibir «de una manera extraordinaria», sin perder funciones, sin sobrecargar y pensando en envíos grandes. Aprobó la maqueta navegable
   `docs/maquetas/recibir-tres-toques-2026-12/` y pidió construirla «todo en un solo PR».
 - **Revisa:** ADR-0393, 0604, 0608, 0635, 0641, 0643, 0645, 0649, 0660, 0663, 0668, 0676, 0699, 0737, 0749. No cambia ninguna regla de stock ni de dinero.

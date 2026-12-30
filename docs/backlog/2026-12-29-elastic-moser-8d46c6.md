@@ -4,10 +4,11 @@
   claro y oscuro, y en el motor de Safari. Auditoría: `docs/milimetro/auditorias/2026-12-30-recibir-en-tres-toques.md`.
 - [x] Prueba ciega con la cuenta de la tienda: terminó a la primera en 19 toques (antes, 35). Lo que la detuvo se arregló: `docs/formidable/recibir-en-tres-toques.md`.
 - [x] «Prenda nueva» después de que Felipe la probó (2026-12-30): nombres libres, tejido y patrón a la vista con «Todos», «Foto con el celular» y el «?» de «Costo».
-- [ ] **POR PEGAR en producción, con el OK de Felipe,** enteras y en este orden: `20261229233000_la_portada_de_recibir_en_una_lectura.sql`,
-  `20261230045000_precio_al_recibir_sin_repartir_todo.sql` y `20261230193000_foto_de_la_prenda_nacida_en_el_envio.sql`. Al 2026-12-30 las funciones que parchan la segunda y la tercera son
-  idénticas en producción (md5 `1f38a10a8b7bbac6009c107c63d1469a` y `99e72eca7bdee3947b775e85a278d455`). Sin la primera, la portada lee como antes; sin la segunda, llevar una parte de lo contado
-  con precio nuevo se rechaza; sin la tercera, la primera prenda nueva de cada categoría se crea sin su foto y un aviso lo dice. Después: `pnpm datos:refrescar` para el diccionario.
+- [x] **Las tres migraciones, EN PRODUCCIÓN (2026-12-30, con el OK de Felipe):** `20261229233000_la_portada_de_recibir_en_una_lectura.sql`,
+  `20261230045000_precio_al_recibir_sin_repartir_todo.sql` y `20261230193000_foto_de_la_prenda_nacida_en_el_envio.sql`. Las cuatro funciones quedaron idénticas a las probadas en local (md5
+  de su definición) y sin permiso para `anon`. La portada leyó los 36 envíos de Trujillo en 0,15 s. Diccionario al día.
+- [ ] **Al fusionar:** quien tenga el paso «Cerrar» a medias (precios de venta, costos por talla o color, proveedor) lo vuelve a escribir: la mesa ya no lee ese borrador. Lo contado no se
+  pierde. Conviene fusionar con las tiendas cerradas.
 - [ ] **Decide Felipe:** dos personas contando la misma prenda. Hoy gana la última y la pantalla dice qué talla revisar. Propuesta: juntar talla por talla y avisar solo si tocaron la misma.
 - [ ] **Sin probar:** una colaboradora de verdad, un iPhone de verdad, la cámara de «Leer etiqueta», la impresora de etiquetas, «Papeles» en un envío que los tenga y «Corregir el proveedor» desde la mesa.
 
