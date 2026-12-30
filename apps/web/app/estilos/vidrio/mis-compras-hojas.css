@@ -78,6 +78,10 @@
 .mch-filas .mcs-etq { flex: none; width: 54px; }
 .mch-filas .mcs-etq b { font-size: var(--text-detalle); }
 .mch-que { flex: 1; min-width: 0; }
+/* Lo que se corrigió: el dato a la izquierda; a la derecha, de qué pasó a qué, que puede ocupar dos líneas. */
+.mch-t > small { margin-left: 10px; font-size: var(--text-detalle); font-weight: 400; color: var(--color-tenue); }
+.mch-cambios > li { align-items: baseline; }
+.mch-cambios > li > strong { max-width: 60%; font-weight: 550; text-align: right; white-space: normal; overflow-wrap: anywhere; }
 .mch-que b { display: block; font-size: var(--text-sm); font-weight: 400; line-height: 1.35; color: var(--color-tinta); }
 .mch-que span { display: block; font-size: var(--text-detalle); line-height: 1.45; font-variant-numeric: tabular-nums; color: var(--color-tenue); }
 .mch-filas > li > strong { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-tinta); }

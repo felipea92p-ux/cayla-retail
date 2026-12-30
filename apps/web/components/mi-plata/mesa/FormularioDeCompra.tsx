@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FocusEvent } from "react";
+import { useMemo, useRef, useState, type FocusEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Plus, X } from "lucide-react";
 import { ComboResponsable } from "@/components/ComboResponsable";
@@ -28,6 +28,8 @@ import {
   type MedioPagoCompra,
   type TipoPapel,
 } from "@/lib/compra-rapida-reglas";
+import { corregirPorBolsas } from "@/lib/corregir-bolsas-acciones";
+import { correccionParaBase, hayCorreccion, marcaQueTiene, type CompraPorBolsas } from "@/lib/corregir-bolsas-reglas";
 import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { PISTAS_DE_LA_FECHA } from "@/lib/fecha-del-papel-reglas";
 import {
@@ -49,11 +51,14 @@ import { useResponsable } from "@/lib/useResponsable";
 import { DiaDelPapel } from "../DiaDelPapel";
 import { usePorOtra } from "../PorOtra";
 import { TarjetaFoto } from "../TarjetaFoto";
+import { alTitulo } from "./alTitulo";
 import type { Borrador } from "./useBorrador";
 
 // Anotar una compra en la mesa (ADR-0721 y ADR-0782, maqueta docs/maquetas/mis-compras-mesa-2026-12): en el puesto del proveedor, lo mínimo de la bolsa
 // que sale de Lima. La foto al costado y, de arriba abajo, la marca, el total y las prendas, cómo se pagó, a qué tienda va con su sticker (o una bolsa por
 // tienda) y qué papel dieron. Lo que falta lo dice el botón. Lo escrito vive en el borrador (`useBorrador`): mirar otra cosa no lo borra.
+//
+// Con `corrige`, la misma pantalla corrige una compra ya anotada: viene llena, lo que ya salió no se mueve y al guardar queda el rastro.
 
 /** Lo que se llenó solo se reemplaza al escribir: entrar a la caja lo deja marcado. */
 const seleccionar = (e: FocusEvent<HTMLInputElement>) => e.currentTarget.select();
@@ -77,6 +82,18 @@ const MEDIOS = [
 ];
 const PAPELES = (Object.keys(TIPOS_PAPEL) as TipoPapel[]).map((k) => ({ clave: k, etiqueta: TIPOS_PAPEL[k].nombre }));
 
+/** Lo que la base rechaza porque la compra ya no está como se abrió: sirve de poco insistir, hay que verla de nuevo. */
+const YA_NO_ESTA_ASI: ReadonlySet<string> = new Set([
+  "compra_corregir_cambio_antes",
+  "compra_corregir_marca_salio",
+  "compra_corregir_bolsa_salio",
+  "compra_corregir_bolsa_abierta",
+  "compra_corregir_bolsa_ajena",
+  "compra_corregir_completada",
+  "compra_corregir_facturada",
+  "compra_corregir_ronda_cerrada",
+]);
+
 export function FormularioDeCompra({
   datos,
   b,
@@ -85,6 +102,7 @@ export function FormularioDeCompra({
   ultimo,
   hoy,
   voz,
+  corrige,
   onGuardada,
   onYaEstaba,
   onCancelar,
@@ -97,16 +115,19 @@ export function FormularioDeCompra({
   ultimo: number | null;
   hoy: string;
   voz: Voz;
-  onGuardada: (hecha: { papelId: string; marca: string; bolsas: BolsaDelPapel[]; tiendaId: string | null }) => void;
-  /** Un intento anterior sí se guardó, con otros datos: se muestra esa. */
-  onYaEstaba: (papelId: string) => void;
+  /** Corregir esta compra en vez de anotar una nueva: cómo está hoy, qué hacer al guardarla y cómo volver a leerla si cambió. */
+  corrige?: { compra: CompraPorBolsas; onCorregida: (cambio: boolean) => void; onVerla: () => void; /** Ya se guardó y se está trayendo de nuevo. */ trayendo: boolean };
+  onGuardada?: (hecha: { papelId: string; marca: string; bolsas: BolsaDelPapel[]; tiendaId: string | null }) => void;
+  /** Un intento anterior sí se guardó, con otros datos: se muestra esa. Al corregir no se usan ni esta ni la de arriba: está `corrige`. */
+  onYaEstaba?: (papelId: string) => void;
   onCancelar: () => void;
 }) {
   const router = useRouter();
   const por = usePorOtra();
   const esPersona = Boolean(useSedeActiva()?.personaSesionId);
   const responsable = useResponsable();
-  const [guardando, setGuardando] = useState(false);
+  const [mandando, setGuardando] = useState(false);
+  const guardando = mandando || Boolean(corrige?.trayendo);
   const [rechazo, setRechazo] = useState<{ titulo: string; texto: string; tono: "error" | "atencion"; yaEstaba?: boolean } | null>(null);
   const [candado] = useState(candadoDeEnvio);
 
@@ -125,9 +146,18 @@ export function FormularioDeCompra({
   const elegida = marcas.find((m) => m.id === b.marcaId) ?? null;
   const deQuien = elegida ? proveedoresDeLaMarca(elegida) : [];
   const proveedor = datos.proveedores.find((p) => p.id === b.proveedorId) ?? null;
-  const marca: MarcaDeLaBolsa | null = proveedor
+  const compra = corrige?.compra ?? null;
+  // La marca que ya tenía vale aunque hoy no esté entre las que se pueden comprar.
+  const laQueTenia = compra !== null && b.marcaId === compra.marcaId && b.proveedorId === compra.proveedorId ? marcaQueTiene(compra) : null;
+  const marca: MarcaDeLaBolsa | null = laQueTenia ?? (proveedor
     ? { id: elegida?.id ?? null, nombre: elegida?.nombre ?? nombreSinSociedad(proveedor.nombre), proveedorId: proveedor.id, proveedorNombre: proveedor.nombre }
-    : null;
+    : null);
+  const marcaAparte = compra?.marcaId && !marcas.some((m) => m.id === compra.marcaId) ? { valor: compra.marcaId, texto: marcaQueTiene(compra).nombre } : null;
+  const yaSalio = b.bolsas.some((x) => x.salio);
+  // Todas abiertas en su tienda: lo que llevan ya no lo decide ella.
+  const todasAbiertas = b.bolsas.every((x) => x.abierta);
+  // El mismo guardado lleva la misma marca; si cambió algo entre un intento y otro, es otro guardado.
+  const intento = useRef<{ de: string; lote: string } | null>(null);
 
   const campos = camposDeLaMesa(b, marca, usados, { esPersona, listo: responsable.listo, motivo: responsable.motivo }, hoy);
   const guia = useGuiaCampos(campos, { enModal: false });
@@ -157,6 +187,7 @@ export function FormularioDeCompra({
 
   async function enviar() {
     setRechazo(null);
+    if (corrige && !hayCorreccion(corrige.compra, b, hoy)) return corrige.onCorregida(false);
     setGuardando(true);
     let ruta: string | null = null;
     if (b.foto) {
@@ -171,13 +202,13 @@ export function FormularioDeCompra({
         onCambio({ subida: { foto: b.foto, ruta } });
       }
     }
+    if (corrige) return corregir(corrige, ruta);
     const firma = esPersona ? firmaOmitida("compra_rapida", por?.personaId) : responsable.firma();
     const { bolsas, error } = await apuntarBolsas({ p_id: b.id, p_foto_ruta: ruta, ...apunteParaBase(apunte) }, firma);
     setGuardando(false);
     if (!esPersona) responsable.despues(error);
     if (error) {
-      if (error.hint === "bolsa_sticker_repetido") guia.marcarError("bolsas", error.message ?? "Ese sticker ya está en otra bolsa.");
-      if (error.hint && PISTAS_DE_LA_FECHA.has(error.hint) && b.fecha !== null) guia.marcarError("fecha", error.message ?? "Revisa el día de la compra.");
+      senalar(error);
       if (error.hint === "compra_rapida_otros_datos") {
         // Ya se guardó antes con otros datos (un corte, y después se cambió algo): esta compra no puede repetirse con el mismo identificador.
         return setRechazo({ titulo: "Esta compra ya estaba guardada", texto: "Se guardó antes, con otros datos.", tono: "atencion", yaEstaba: true });
@@ -188,8 +219,33 @@ export function FormularioDeCompra({
           : { titulo: "No se guardó", texto: traducirError(error, "anotar la compra"), tono: "error" },
       );
     }
-    onGuardada({ papelId: b.id, marca: marca?.nombre ?? "", bolsas, tiendaId: b.bolsas[0]?.tiendaId ?? null });
+    onGuardada?.({ papelId: b.id, marca: marca?.nombre ?? "", bolsas, tiendaId: b.bolsas[0]?.tiendaId ?? null });
     router.refresh();
+  }
+
+  /** Lo que la base dice de un campo se marca en ese campo. */
+  function senalar(error: { hint?: string | null; message?: string | null }) {
+    if (error.hint === "bolsa_sticker_repetido") guia.marcarError("bolsas", error.message ?? "Ese sticker ya está en otra bolsa.");
+    if (error.hint && PISTAS_DE_LA_FECHA.has(error.hint) && b.fecha !== null) guia.marcarError("fecha", error.message ?? "Revisa el día de la compra.");
+  }
+
+  async function corregir({ compra: suya, onCorregida }: NonNullable<typeof corrige>, ruta: string | null) {
+    if (!marca) return setGuardando(false);
+    const args = { ...correccionParaBase(suya, b, marca, hoy), p_foto_ruta: ruta };
+    const de = JSON.stringify(args);
+    if (intento.current?.de !== de) intento.current = { de, lote: crypto.randomUUID() };
+    const { error } = await corregirPorBolsas({ ...args, p_lote: intento.current.lote }, por?.personaId);
+    setGuardando(false);
+    if (!error) return onCorregida(true);
+    if (error.hint === "compra_corregir_sin_cambios") return onCorregida(false);
+    senalar(error);
+    setRechazo(
+      esFalloDeRed(error)
+        ? { titulo: "Se cortó la conexión", texto: "No sabemos si se guardó. Toca otra vez «Guardar los cambios»: si ya se guardó, no se repite.", tono: "atencion" }
+        : error.hint && YA_NO_ESTA_ASI.has(error.hint)
+          ? { titulo: "La compra ya no está como la abriste", texto: traducirError(error, "corregir la compra"), tono: "atencion", yaEstaba: true }
+          : { titulo: "No se guardó", texto: traducirError(error, "corregir la compra"), tono: "error" },
+    );
   }
 
   return (
@@ -202,7 +258,13 @@ export function FormularioDeCompra({
       }}
     >
       <header className="mcm-tit">
-        <h2>{voz.tuya ? "¿Qué compraste?" : `¿Qué compró ${voz.nombre}?`}</h2>
+        {compra ? (
+          <h2 tabIndex={-1} ref={alTitulo}>
+            Corregir {marcaQueTiene(compra).nombre}
+          </h2>
+        ) : (
+          <h2>{voz.tuya ? "¿Qué compraste?" : `¿Qué compró ${voz.nombre}?`}</h2>
+        )}
       </header>
       <div className="mcm-cuerpo">
         <div className="mcm-nueva">
@@ -213,10 +275,11 @@ export function FormularioDeCompra({
               titulo="Tomar foto"
               ayuda="Que se lean las prendas y el total"
               archivo={b.foto}
+              yaTiene={b.yaConFoto}
               deshabilitada={guardando}
               onArchivo={(foto) => cambiar({ foto })}
             />
-            {!b.foto && !b.sinFoto && b.tipo !== "sin_comprobante" && (
+            {!b.foto && !b.yaConFoto && !b.sinFoto && b.tipo !== "sin_comprobante" && (
               <button
                 type="button"
                 className="btn-cayla btn-enlace mcm-sin-foto"
@@ -232,18 +295,23 @@ export function FormularioDeCompra({
 
           <div className="mcm-campos">
             <CampoGuiado id="marca" guia={guia} titulo={porMarca ? "Marca" : voz.tuya ? "¿A quién le compraste?" : "¿A quién le compró?"}>
-              <div className="mcm-marca" data-dos={deQuien.length > 1 || undefined} data-guia="bolsa.marca">
-                {porMarca ? (
+              <div className="mcm-marca" data-dos={(deQuien.length > 1 && !yaSalio) || undefined} data-guia="bolsa.marca">
+                {yaSalio && marca ? (
+                  <span className="caja-campo mcm-fija">
+                    <b>{marca.nombre}</b>
+                  </span>
+                ) : porMarca ? (
                   <Desplegable
                     valor={b.marcaId ?? ""}
                     onValor={(id) => {
+                      if (marcaAparte && id === marcaAparte.valor) return cambiar({ marcaId: id, proveedorId: compra!.proveedorId });
                       const m = marcas.find((x) => x.id === id);
                       const quienes = m ? proveedoresDeLaMarca(m) : [];
                       // Con un solo proveedor queda puesto; con varios, se pregunta quién la vendió esta vez.
                       cambiar({ marcaId: id, proveedorId: quienes.length === 1 ? quienes[0].id : null });
                     }}
-                    opciones={opcionesDeMarca}
-                    marcador="Elige la marca"
+                    opciones={marcaAparte ? [marcaAparte, ...opcionesDeMarca] : opcionesDeMarca}
+                    marcador={laQueTenia && laQueTenia.id === null ? laQueTenia.nombre : "Elige la marca"}
                     etiquetaAccesible="Marca"
                     deshabilitado={guardando}
                   />
@@ -257,7 +325,7 @@ export function FormularioDeCompra({
                     deshabilitado={guardando}
                   />
                 )}
-                {deQuien.length > 1 && (
+                {deQuien.length > 1 && !yaSalio && (
                   <Desplegable
                     valor={b.proveedorId ?? ""}
                     onValor={(id) => cambiar({ proveedorId: id })}
@@ -268,7 +336,11 @@ export function FormularioDeCompra({
                   />
                 )}
               </div>
-              {deQuien.length <= 1 && <p className="mcm-nota">{elegida && proveedor ? `La vende ${nombreSinSociedad(proveedor.nombre)}` : ""}</p>}
+              {yaSalio ? (
+                <p className="mcm-nota">Ya salió una bolsa: la marca no cambia</p>
+              ) : (
+                deQuien.length <= 1 && <p className="mcm-nota">{elegida && proveedor ? `La vende ${nombreSinSociedad(proveedor.nombre)}` : ""}</p>
+              )}
             </CampoGuiado>
 
             <div className="mcm-par">
@@ -296,11 +368,11 @@ export function FormularioDeCompra({
                   maxLength={4}
                   placeholder="0"
                   value={b.prendas}
-                  disabled={guardando}
+                  disabled={guardando || todasAbiertas}
                   data-guia="bolsa.prendas"
                   onChange={(e) => cambiar({ prendas: e.target.value })}
                 />
-                <p className="mcm-nota">{cadaUna}</p>
+                <p className="mcm-nota">{todasAbiertas ? "La tienda ya la abrió: no cambian" : cadaUna}</p>
               </CampoGuiado>
             </div>
 
@@ -353,14 +425,21 @@ export function FormularioDeCompra({
                   return (
                     <div key={i} className="mcm-bolsa">
                       <div className="mcm-a-tienda">
-                        <Desplegable
-                          valor={x.tiendaId ?? ""}
-                          onValor={(id) => cambiarBolsa(i, { tiendaId: id })}
-                          opciones={datos.tiendas.filter((t) => t.id === x.tiendaId || libres.includes(t)).map((t) => ({ valor: t.id, texto: nombreCortoTienda(t.nombre) }))}
-                          marcador="Elige la tienda"
-                          etiquetaAccesible={varias ? `Tienda de la bolsa ${i + 1}` : "A qué tienda va"}
-                          deshabilitado={guardando}
-                        />
+                        {x.salio ? (
+                          <span className="caja-campo mcm-fija" title="Ya salió: no cambia de tienda">
+                            <b>{nombre}</b>
+                            <small>{x.abierta ? "Ya la abrió" : "Ya salió"}</small>
+                          </span>
+                        ) : (
+                          <Desplegable
+                            valor={x.tiendaId ?? ""}
+                            onValor={(id) => cambiarBolsa(i, { tiendaId: id })}
+                            opciones={datos.tiendas.filter((t) => t.id === x.tiendaId || libres.includes(t)).map((t) => ({ valor: t.id, texto: nombreCortoTienda(t.nombre) }))}
+                            marcador="Elige la tienda"
+                            etiquetaAccesible={varias ? `Tienda de la bolsa ${i + 1}` : "A qué tienda va"}
+                            deshabilitado={guardando}
+                          />
+                        )}
                       </div>
                       <div className="mcm-sticker" data-guia={i === 0 ? "bolsa.sticker" : undefined}>
                         <CampoTexto
@@ -372,7 +451,7 @@ export function FormularioDeCompra({
                           autoComplete="off"
                           maxLength={6}
                           value={x.sticker}
-                          disabled={guardando}
+                          disabled={guardando || x.abierta}
                           onChange={(e) => cambiarBolsa(i, { sticker: e.target.value })}
                         />
                         {sigue !== null && !guardando && (
@@ -398,7 +477,7 @@ export function FormularioDeCompra({
                               maxLength={4}
                               value={suya?.prendas ?? ""}
                               onFocus={seleccionar}
-                              disabled={guardando || !x.tiendaId}
+                              disabled={guardando || !x.tiendaId || x.abierta}
                               data-guia={i === 0 ? "bolsa.reparto" : undefined}
                               onChange={(e) => cambiarBolsa(i, { prendas: e.target.value })}
                             />
@@ -418,19 +497,24 @@ export function FormularioDeCompra({
                               onChange={(e) => cambiarBolsa(i, { monto: e.target.value })}
                             />
                           </div>
-                          <button
-                            type="button"
-                            className="mcm-quita"
-                            aria-label={`Quitar la bolsa de ${nombre}`}
-                            disabled={guardando}
-                            onClick={() => {
-                              const quedan = b.bolsas.filter((_, j) => j !== i);
-                              // Con una sola bolsa, todo va ahí: lo repartido a mano ya no cuenta.
-                              cambiar({ bolsas: quedan.length === 1 ? [{ tiendaId: quedan[0].tiendaId, sticker: quedan[0].sticker }] : quedan });
-                            }}
-                          >
-                            <X aria-hidden className="h-4 w-4" />
-                          </button>
+                          {x.salio ? (
+                            <span />
+                          ) : (
+                            <button
+                              type="button"
+                              className="mcm-quita"
+                              aria-label={`Quitar la bolsa de ${nombre}`}
+                              disabled={guardando}
+                              onClick={() => {
+                                const quedan = b.bolsas.filter((_, j) => j !== i);
+                                // Con una sola bolsa, todo va ahí: lo repartido a mano ya no cuenta. Si la tienda ya la abrió, el papel queda con lo que ella lleva.
+                                const [sola] = quedan;
+                                cambiar(quedan.length > 1 ? { bolsas: quedan } : { bolsas: [{ ...sola, prendas: undefined, monto: undefined }], ...(sola.abierta && sola.prendas ? { prendas: sola.prendas } : {}) });
+                              }}
+                            >
+                              <X aria-hidden className="h-4 w-4" />
+                            </button>
+                          )}
                         </>
                       )}
                     </div>
@@ -445,7 +529,8 @@ export function FormularioDeCompra({
                       key={b.bolsas.length}
                       forma="pildora"
                       valor=""
-                      onValor={(id) => cambiar({ bolsas: [...b.bolsas, { tiendaId: id, sticker: "" }] })}
+                      // Lo que la tienda ya abrió no se reparte de nuevo: la bolsa que se suma lleva lo demás.
+                      onValor={(id) => cambiar({ bolsas: [...b.bolsas.map((x) => (x.abierta && x.prendas === undefined ? { ...x, prendas: b.prendas } : x)), { tiendaId: id, sticker: "" }] })}
                       opciones={libres.map((t) => ({ valor: t.id, texto: nombreCortoTienda(t.nombre) }))}
                       marcador="Otra tienda"
                       etiquetaAccesible="Agregar otra tienda"
@@ -461,7 +546,7 @@ export function FormularioDeCompra({
                     </Chip>
                   )
                 ) : (
-                  <span className="mcm-nota">Pégalo en la bolsa: la tienda la busca por ese número</span>
+                  <span className="mcm-nota">{yaSalio ? "La tienda la busca por ese número" : "Pégalo en la bolsa: la tienda la busca por ese número"}</span>
                 )}
               </div>
             </CampoGuiado>
@@ -479,7 +564,7 @@ export function FormularioDeCompra({
               </div>
             </CampoGuiado>
 
-            <DiaDelPapel guia={guia} fecha={b.fecha} onFecha={(fecha) => cambiar({ fecha })} disabled={guardando} />
+            <DiaDelPapel guia={guia} fecha={b.fecha} guardado={compra?.fecha} onFecha={(fecha) => cambiar({ fecha })} disabled={guardando} />
 
             {!esPersona && (
               <CampoGuiado id="responsable" guia={guia} titulo="Quién compró">
@@ -496,7 +581,7 @@ export function FormularioDeCompra({
           className="mcm-rechazo"
           accion={
             rechazo.yaEstaba ? (
-              <Boton type="button" onClick={() => onYaEstaba(b.id)}>
+              <Boton type="button" onClick={() => (corrige ? corrige.onVerla() : onYaEstaba?.(b.id))}>
                 Verla
               </Boton>
             ) : undefined
@@ -508,20 +593,27 @@ export function FormularioDeCompra({
       <footer className="mcm-pie">
         {/* No es el pie de una hoja: en la mesa va suelto a la izquierda, lejos del botón negro (maqueta aprobada, ADR-0782). */}
         <Boton type="button" peso="discreto" onClick={onCancelar} disabled={guardando} /* unificar-fijo: el pie de la mesa, ADR-0782 */>
-          Cancelar
+          {corrige ? (
+            <>
+              <span className="max-sm:hidden">Dejarla como estaba</span>
+              <span className="sm:hidden">No cambiar</span>
+            </>
+          ) : (
+            "Cancelar"
+          )}
         </Boton>
         <Boton
           type="submit"
           peso="primario"
           cargando={guardando}
-          textoCargando="Anotando…"
+          textoCargando={corrige ? undefined : "Anotando…"}
           confirma={guia}
           title={guia.frase ?? undefined}
           className={`mcm-guardar ${guia.claseConfirmar}`}
           data-falta={guia.puedeConfirmar ? undefined : ""}
           data-guia="bolsa.guardar"
         >
-          {verboDeAnotar(campos)}
+          {verboDeAnotar(campos, corrige ? "Guardar los cambios" : undefined)}
         </Boton>
       </footer>
     </form>

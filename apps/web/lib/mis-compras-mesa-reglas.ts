@@ -18,7 +18,18 @@ import { leerMontoPlata } from "./monto-plata-reglas";
 // ---------- La compra a medias ----------
 
 /** Una bolsa: a qué tienda va y su sticker. Con varias, también cuánto lleva; `undefined` = no lo escribió nadie y se reparte solo. */
-export type FilaDeBolsa = { tiendaId: string | null; sticker: string; prendas?: string; monto?: string };
+export type FilaDeBolsa = {
+  tiendaId: string | null;
+  sticker: string;
+  prendas?: string;
+  monto?: string;
+  /** Al corregir, la bolsa que ya estaba anotada; una que se agrega no lo tiene. */
+  id?: string;
+  /** Ya salió: no cambia de tienda ni se quita. */
+  salio?: boolean;
+  /** La tienda ya la abrió: tampoco cambian sus prendas ni su sticker. */
+  abierta?: boolean;
+};
 
 /** Lo escrito de una compra que todavía no se guarda. Vive fuera de la pantalla: se puede ir a mirar otra cosa y volver. */
 export type BorradorDeCompra<Foto = unknown> = {
@@ -27,6 +38,8 @@ export type BorradorDeCompra<Foto = unknown> = {
   foto: Foto | null;
   /** La foto que ya se subió y dónde quedó: en un reintento no se sube de nuevo. */
   subida: { foto: Foto; ruta: string } | null;
+  /** Al corregir: ya tiene su foto guardada. */
+  yaConFoto?: boolean;
   /** Dijo que no hay foto: deja de pedirla. */
   sinFoto: boolean;
   marcaId: string | null;
@@ -74,7 +87,7 @@ export const pagoVigente = (b: Pick<BorradorDeCompra, "pago" | "pagadoPropio" | 
 export function apunteDe(b: BorradorDeCompra, marca: MarcaDeLaBolsa | null, hoy: string): ApunteBolsa {
   const conTienda = b.bolsas.filter((x): x is FilaDeBolsa & { tiendaId: string } => x.tiendaId !== null);
   return {
-    conFoto: Boolean(b.foto),
+    conFoto: Boolean(b.foto || b.yaConFoto),
     marca,
     total: b.total,
     prendas: b.prendas,
@@ -197,7 +210,7 @@ function problemaDeLasBolsas(b: BorradorDeCompra, usados: ReadonlyMap<number, Us
 }
 
 /** Lo que dice el botón negro: lo primero que falta o, sin nada pendiente, lo que hace. */
-export const verboDeAnotar = (campos: readonly CampoDeLaMesa[]): string => campos.find((c) => c.requerido && !c.hecho)?.dice ?? "Anotar la compra";
+export const verboDeAnotar = (campos: readonly CampoDeLaMesa[], hace = "Anotar la compra"): string => campos.find((c) => c.requerido && !c.hecho)?.dice ?? hace;
 
 /** Cómo suman las bolsas contra el papel, para la línea de abajo. `null` con una sola bolsa o sin de qué sumar. */
 export function sumaDeLasBolsas(b: BorradorDeCompra): { cuadra: boolean; texto: string } | null {
@@ -233,9 +246,15 @@ export function loQueQuedaConElProveedor(total: string, pago: PagoCompra, provee
 
 // ---------- La plata, en vivo ----------
 
-/** Lo que dice la cabecera mientras se anota: cuánto queda ahora o cuánto quedaría después de esta compra. */
-export function plataEnVivo(plata: Pick<MiPlata, "tiene">, borrador: Pick<BorradorDeCompra, "pago" | "pagadoPropio" | "total"> | null, voz: Voz): { monto: string; frase: string; falta: boolean; queda: number } {
-  const sale = borrador ? (pagadoDe(pagoVigente(borrador)) ?? 0) : 0;
+/** Lo que dice la cabecera mientras se anota: cuánto queda ahora o cuánto quedaría después de esta compra. Al corregir, lo que ya había pagado por ella
+ *  (`yaPagado`) ya bajó de su plata: solo cuenta la diferencia. */
+export function plataEnVivo(
+  plata: Pick<MiPlata, "tiene">,
+  borrador: Pick<BorradorDeCompra, "pago" | "pagadoPropio" | "total"> | null,
+  voz: Voz,
+  yaPagado = 0,
+): { monto: string; frase: string; falta: boolean; queda: number } {
+  const sale = borrador ? Math.round(((pagadoDe(pagoVigente(borrador)) ?? yaPagado) - yaPagado) * 100) / 100 : 0;
   const queda = Math.round((plata.tiene - sale) * 100) / 100;
   const dicho = (tuya: string, suya: string) => (voz.tuya ? tuya : suya);
   const frase =
@@ -243,7 +262,7 @@ export function plataEnVivo(plata: Pick<MiPlata, "tiene">, borrador: Pick<Borrad
       ? sale > 0
         ? dicho("pondrías de tu bolsillo", "pondría de su bolsillo")
         : dicho("pusiste de tu bolsillo", "puso de su bolsillo")
-      : sale > 0
+      : sale !== 0
         ? `${dicho("te quedarán", "le quedarán")} después de esta compra`
         : `${dicho("te quedan", "le quedan")} para comprar`;
   return { monto: soles(Math.abs(queda)), frase, falta: queda < 0, queda };

@@ -121,7 +121,7 @@ export function ListaDeLaMesa({
         )}
       </div>
       <div className="mcm-lista-pie">
-        <Boton type="button" onClick={onMandar} disabled={porMandar === 0}>
+        <Boton type="button" onClick={onMandar} disabled={porMandar === 0} data-guia="mesa.mandar">
           <span className="inline-flex items-center gap-2">
             <Truck aria-hidden className="h-4 w-4" />
             {porMandar > 0 ? `Mandar ${prendasDichas(porMandar)}` : "Todo mandado"}
@@ -162,7 +162,7 @@ function Fila({ f, actual, nueva, onVer }: { f: FilaMovimiento; actual: boolean;
   const cuantas = f.faltaMandar ? f.prendasPorMandar : f.prendas;
   return (
     <li>
-      <button type="button" className="mcm-fila" aria-current={actual || undefined} data-nueva={nueva || undefined} onClick={() => f.m.compraId && onVer(f.m.compraId)}>
+      <button type="button" className="mcm-fila" aria-current={actual || undefined} data-nueva={nueva || undefined} onClick={() => f.m.compraId && onVer(f.m.compraId)} data-guia="mesa.una">
         <PapelDeCompra conFoto={f.conFoto} />
         <span className="mcm-fila-que">
           <b>{f.titulo}</b>

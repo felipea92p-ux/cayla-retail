@@ -14,13 +14,10 @@
       "BotonCopiar «{`el código ${envio.numero}»",
       "BotonAncla «{`Mandar el código ${envio.numero}»"
     ],
-    "components/mi-plata/CorreccionesDeCompra.tsx": [
-      "BotonVerMas «Ver qué cambió»"
-    ],
     "components/mi-plata/DiaDelPapel.tsx": [
       "button «Cambiar el día»",
       "CampoFecha «¿Qué día compraste?»",
-      "button «Compré hoy»"
+      "button «→() => onFecha(guardado ?? null)»"
     ],
     "components/mi-plata/HojaCorregirCompra.tsx": [
       "button «{nombre}»",
@@ -87,23 +84,26 @@
       "SegmentoDeslizante «Qué papel dieron»",
       "ComboResponsable «{responsable}»",
       "Boton «Verla»",
-      "Boton «Cancelar»",
+      "Boton «→onCancelar»",
       "Boton «bolsa.guardar»"
     ],
     "components/mi-plata/mesa/ListaDeLaMesa.tsx": [
       "Boton «Otra compra»",
       "DesplegablePildora «Filtros»",
       "button «Ver todo»",
-      "Boton «{porMandar > 0 ? `Mandar ${prendasDichas(porMandar)}»",
+      "Boton «mesa.mandar»",
       "Boton «Otra compra» #2",
       "BotonVerMas «{`Ver más, quedan ${quedan}»",
-      "button «{f.titulo}»",
+      "button «mesa.una»",
       "button «{d.nombre}»"
     ],
     "components/mi-plata/mesa/MesaDeCompras.tsx": [
       "Volver «/compras/mi-plata»",
       "Boton «mesa.mandar»",
       "SegmentoDeslizante «Qué ver»"
+    ],
+    "components/mi-plata/mesa/QueSeCorrigio.tsx": [
+      "button «Corregida»"
     ],
     "components/mi-plata/mesa/VerCompra.tsx": [
       "Boton «{ESTADO_ENVIO[suyo.estado].texto}»",

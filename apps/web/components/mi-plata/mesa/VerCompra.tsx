@@ -14,13 +14,14 @@ import type { FilaMovimiento } from "@/lib/mis-compras-lista-reglas";
 import { cuandoSeAnoto } from "@/lib/mis-compras-mesa-reglas";
 import { prendasDichas, type Voz } from "@/lib/mis-compras-portada-reglas";
 import { ESTADO_ENVIO, type EnvioMio } from "@/lib/mis-envios-reglas";
-import { CorreccionesDeCompra } from "../CorreccionesDeCompra";
 import { EtiquetaDeEnvio, PapelDeCompra } from "../EtiquetaBolsa";
 import { HojaCorregirCompra } from "../HojaCorregirCompra";
 import { HojaEnvio } from "../HojaEnvio";
+import { alTitulo } from "./alTitulo";
+import { QueSeCorrigio } from "./QueSeCorrigio";
 
-// Una compra ya anotada, en la mesa (ADR-0782): cuánto fue, qué se pagó, qué papel dieron y dónde está cada bolsa. Solo se lee; «Corregir» abre la hoja
-// de siempre mientras Compras no la complete.
+// Una compra ya anotada, en la mesa (ADR-0782): cuánto fue, qué se pagó, qué papel dieron y dónde está cada bolsa. Solo se lee; mientras Compras no la
+// complete, «Corregir» abre el mismo formulario ya lleno o, si se anotó prenda por prenda, la hoja de siempre.
 
 type Destino = { clave: string; tienda: string; sticker: string | null; prendas: number; monto: number | null; envio: string | null; falta: boolean };
 
@@ -32,7 +33,28 @@ function destinosDe(c: CompraAnotada): Destino[] {
   return c.tiendas.map((t) => ({ clave: t, tienda: t, sticker: null, prendas: c.tiendas.length === 1 ? c.prendas : 0, monto: null, envio: null, falta: c.porMandar.includes(t) }));
 }
 
-export function VerCompra({ c, fila, compras, marcas, envios, hoy, voz }: { c: CompraAnotada; fila: FilaMovimiento; /** Las compras a la vista: un envío lleva bolsas de varias. */ compras: CompraAnotada[]; marcas?: MarcasDeCompras; envios: readonly EnvioMio[]; hoy: string; voz: Voz }) {
+export function VerCompra({
+  c,
+  fila,
+  compras,
+  marcas,
+  envios,
+  hoy,
+  voz,
+  onCorregir,
+}: {
+  c: CompraAnotada;
+  fila: FilaMovimiento;
+  /** Las compras a la vista: un envío lleva bolsas de varias. */
+  compras: CompraAnotada[];
+  marcas?: MarcasDeCompras;
+  envios: readonly EnvioMio[];
+  hoy: string;
+  voz: Voz;
+  /** Corregir una compra por bolsa en el formulario de la mesa. `null`: la base todavía no sabe (20261230022000 sin aplicar). */
+  onCorregir: (() => Promise<void>) | null;
+}) {
+  const [abriendo, setAbriendo] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [envio, setEnvio] = useState<EnvioMio | null>(null);
   // Quien abrió la hoja recibe el foco al cerrarla.
@@ -41,19 +63,21 @@ export function VerCompra({ c, fila, compras, marcas, envios, hoy, voz }: { c: C
   const debe = Math.round((c.monto - c.pagado) * 100) / 100;
   const medio = MEDIOS_PAGO_COMPRA.find((m) => m.clave === c.medioPago)?.etiqueta;
   const pendiente = fila.m.estado.pendiente;
-  // Una compra por bolsa todavía no se corrige desde aquí: la base no lo permite (parte 5 del ADR-0782). Se dice qué hacer, nunca un botón que falla.
-  const corregible = pendiente && c.bolsas.length === 0;
+  const porBolsas = c.bolsas.length > 0;
+  // Si la base no sabe corregir una compra por bolsa, se dice qué hacer: nunca un botón que falla.
+  const corregible = pendiente && (!porBolsas || onCorregir !== null);
   const papel = c.tipo in TIPOS_PAPEL ? TIPOS_PAPEL[c.tipo as TipoPapel].nombre : c.tipo;
 
   return (
     <article className="mcm-ver" aria-label={`Compra de ${fila.titulo}`}>
       <header className="mcm-tit">
-        <h2 tabIndex={-1} ref={(h) => h?.focus({ preventScroll: true })}>
+        <h2 tabIndex={-1} ref={alTitulo}>
           {fila.titulo}
         </h2>
         <p className="mcm-datos">
           {nombreSinSociedad(c.proveedor) !== fila.titulo && <span>{nombreSinSociedad(c.proveedor)}</span>}
           <span>{cuandoSeAnoto(c.creadoEn, hoy, horaDeMovimiento(fila.m))}</span>
+          <QueSeCorrigio papelId={c.id} compra={fila.titulo} hoy={hoy} />
         </p>
       </header>
       <div className="mcm-cuerpo">
@@ -122,7 +146,6 @@ export function VerCompra({ c, fila, compras, marcas, envios, hoy, voz }: { c: C
                 );
               })}
             </ul>
-            <CorreccionesDeCompra papelId={c.id} />
           </div>
         </div>
       </div>
@@ -131,7 +154,14 @@ export function VerCompra({ c, fila, compras, marcas, envios, hoy, voz }: { c: C
         {corregible && (
           <span ref={corregir}>
             <BotonEditar
+              guia="mesa.corregir"
+              cargando={abriendo}
+              textoCargando="Abriendo…"
               onClick={() => {
+                if (porBolsas && onCorregir) {
+                  setAbriendo(true);
+                  return void onCorregir().finally(() => setAbriendo(false));
+                }
                 origen.current = corregir.current?.querySelector("button") ?? null;
                 setCorrigiendo(true);
               }}

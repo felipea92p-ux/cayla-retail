@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Camera, Check } from "lucide-react";
 import { objecionArchivo } from "@/lib/adjuntos-compra";
+import { PapelDeCompra } from "./EtiquetaBolsa";
 import { VistaDelPapel } from "./VistaDelPapel";
 
 // La foto de un papel (el voucher, la boleta del gasto, el papel de la compra) como una tarjeta punteada de un toque, con su ayuda; lista,
@@ -29,6 +30,7 @@ export function TarjetaFoto({
   camara = true,
   deshabilitada = false,
   forma = "fila",
+  yaTiene = false,
   guia,
 }: {
   archivo: File | null;
@@ -40,6 +42,8 @@ export function TarjetaFoto({
   camara?: boolean;
   deshabilitada?: boolean;
   forma?: "fila" | "camara" | "boton";
+  /** Al corregir (`forma="camara"`): ya hay una foto guardada; tocarla la cambia. */
+  yaTiene?: boolean;
   guia?: string;
 }) {
   const [rechazo, setRechazo] = useState<string | null>(null);
@@ -63,9 +67,19 @@ export function TarjetaFoto({
   );
   if (forma === "camara") {
     return (
-      <label data-guia={guia} className="mcm-camara" data-puesta={archivo ? "" : undefined} data-apagada={deshabilitada || undefined}>
+      <label data-guia={guia} className="mcm-camara" data-puesta={archivo || yaTiene ? "" : undefined} data-guardada={(yaTiene && !archivo) || undefined} data-apagada={deshabilitada || undefined}>
         {archivo ? (
           <VistaDelPapel archivo={archivo} />
+        ) : yaTiene ? (
+          <>
+            <span className="mcm-papelote">
+              <PapelDeCompra conFoto />
+            </span>
+            <span className="mcm-camara-otra">
+              <Camera aria-hidden className="h-4 w-4" />
+              Otra foto
+            </span>
+          </>
         ) : (
           <>
             <Camera aria-hidden className="mcm-camara-icono" />

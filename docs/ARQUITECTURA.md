@@ -1799,7 +1799,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `fn_mis_envios` y `fn_envios_por_recibir` (Recibir: `bolsas`, `stickers`, prendas, marcas y proveedores del fardo) las cuentan.
   **El día de la compra (2026-12-14, migración `20261215000000`):** `registrar_compra_rapida` y `apuntar_bolsas` aceptan `p_fecha date`
   (sin él, hoy; nunca futura, de más de un año, en un mes cerrado ni antes de la fecha desde la que se cuenta el fondo). De ahí salen la
-  `fecha` del papel, la `fecha_emision` de su compra, el IGV y la fecha del pago; después no se cambia. Lo preguntan las dos pantallas con
+  `fecha` del papel, la `fecha_emision` de su compra, el IGV y la fecha del pago; después solo se cambia al corregir una compra por bolsa. Lo preguntan las dos pantallas con
   `components/mi-plata/DiaDelPapel.tsx` + `lib/fecha-del-papel-reglas.ts`, y la lista dice «Del dd/mm» si no es el día en que se anotó.
   ADR-0559 (2026-10-28, sin migración): con la ronda abierta, `/compras/mi-plata` se coloca en `components/mi-plata/MesaDeLaRonda.tsx` (camino · plata y
   acciones · `TablaDeLaRonda`/`ListaDelDia` y `ParaMandar` · `TerminarDia` como franja · `RondasAnteriores` en tarjetas); `lib/mi-plata-reglas.ts` suma
@@ -1816,6 +1816,11 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `components/mi-plata/HojaCorregirCompra.tsx` (prendas → formulario → «Papel y pago» → «Revisa lo que cambias») →
   `lib/corregir-compra-acciones.ts` (`fn_compra_para_corregir`, `corregir_compra_rapida`, firma `compra_corregir`) + `lib/corregir-compra-reglas.ts`
   (puro). El rastro (`compra_correcciones`, `fn_compra_correcciones`) se ve en `CorreccionesDeCompra.tsx`, en ese detalle y en el de `PapelesPorCompletar.tsx`.
+  **Corregir una compra por bolsa (ADR-0782, migración `20261230022000`, todavía NO en producción):** `VerCompra.tsx` abre el mismo `FormularioDeCompra.tsx`
+  con `corrige` → `lib/corregir-bolsas-acciones.ts` (`fn_compra_para_corregir` suma `bolsas` y `huella`; `corregir_compra_por_bolsas`, firma `compra_corregir`) +
+  `lib/corregir-bolsas-reglas.ts` (puro). El rastro, en `mesa/QueSeCorrigio.tsx`. `fn_mi_plata_compras` avisa con `corrige_bolsas` si la base ya lo sabe hacer (sin
+  eso, el botón no sale) y entrega la ronda abierta completa. Anular un envío devuelve sus bolsas a «Falta mandar» (`trg_despacho_anulado_suelta_bolsas`,
+  `compra_bolsas.despachos_anulados`).
   Corregir un gasto de «otra cosa» (ADR-0572, migración `20261029171000`): el detalle de una fila de gasto pendiente (`DetalleDeFila.tsx`) abre
   `components/mi-plata/HojaCorregirGasto.tsx` (los campos de «Gasté en otra cosa», que son la pieza `CamposDelGasto.tsx`, con lo anotado puesto) →
   `lib/corregir-gasto-acciones.ts` (`fn_gasto_para_corregir`, `corregir_gasto_rapido`, firma `gasto_corregir`) + `lib/corregir-gasto-reglas.ts` (puro). Solo con el gasto `por_completar`

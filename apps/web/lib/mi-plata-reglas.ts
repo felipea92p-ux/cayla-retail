@@ -173,6 +173,8 @@ export type MiPlata = {
   /** Lo que tiene para comprar: su fondo más lo por confirmar, menos lo comprado, lo gastado por completar y lo que ya decidió devolver. */
   tiene: number;
   puedeYaTenia: boolean;
+  /** La base ya sabe corregir una compra anotada por bolsa (20261230022000, ADR-0782). Sin eso no se ofrece. */
+  corrigeBolsas: boolean;
   anotada: PlataAnotada[];
   compras: CompraAnotada[];
   gastos: GastoAnotado[];
@@ -342,6 +344,7 @@ export function leerMiPlata(data: unknown): MiPlata | null {
       devolucionPorEntregar: 0,
       tiene: 0,
       puedeYaTenia: false,
+      corrigeBolsas: false,
       anotada: [],
       compras: [],
       gastos: [],
@@ -374,6 +377,7 @@ export function leerMiPlata(data: unknown): MiPlata | null {
     // La misma cuenta que `fn_mi_plata_tiene` en la base (la que guarda el cierre del día).
     tiene: redondear(saldo + porConfirmar - comprasPorCompletar - gastosPorCompletar - devolucionPorEntregar),
     puedeYaTenia: o.puede_ya_tenia === true,
+    corrigeBolsas: o.corrige_bolsas === true,
     anotada: (Array.isArray(o.anotada) ? o.anotada : []).map(leerAnotada).filter((a): a is PlataAnotada => a !== null),
     compras: (Array.isArray(o.compras) ? o.compras : []).map(leerCompra).filter((c): c is CompraAnotada => c !== null),
     gastos: (Array.isArray(o.gastos) ? o.gastos : []).map(leerGasto).filter((g): g is GastoAnotado => g !== null),

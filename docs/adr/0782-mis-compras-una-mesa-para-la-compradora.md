@@ -39,8 +39,36 @@ Un commit por parte, un solo PR. Ninguna cambia una función de la base salvo la
 
 La hoja de una compra ofrece «Corregir», pero `corregir_compra_rapida` (ADR-0561) solo entiende prendas anotadas una por una, y desde ADR-0721 se anota por bolsa.
 Comprobado el 2026-12-29 en una base local con todas las migraciones del repo: `fn_compra_para_corregir` responde `se_puede: true` con cero prendas, y cualquier
-cambio (el total, lo pagado) termina en «La compra se queda con al menos una prenda». La parte 5 lo arregla con una función propia para las compras por bolsa.
+cambio (el total, lo pagado) termina en «La compra se queda con al menos una prenda». La parte 5 lo arregla con una función propia (más abajo).
 **Se pega en producción solo con el OK de Felipe.** Mientras no esté, la web no ofrece corregir una compra por bolsa: lo dice y manda a avisar a Compras.
+
+## La parte 5: cómo se corrige una compra por bolsa
+
+Migración `20261230022000_corregir_compra_por_bolsas.sql`, tres partes que se pegan por separado. **No está en producción.**
+
+```
+DECIDÍ:     «Corregir» abre el mismo formulario de anotar, ya lleno, y manda la compra completa como debe quedar. La base
+            (`corregir_compra_por_bolsas`) la compara con lo guardado y escribe un renglón por cada dato que cambió.
+DESCARTÉ:   Una hoja aparte que cambie un dato a la vez (la de prenda por prenda): con bolsas, el total, las prendas y el reparto se
+            mueven juntos. Anular y anotar de nuevo: se perdería el rastro y el sticker que ya está pegado.
+SE ROMPE SI: se deja cambiar lo que ya se movió. Por eso los candados viven en la base, no en la pantalla.
+```
+
+- **Hasta cuándo:** la regla de siempre (`fn_compra_corregible`): mientras Compras no la revise y la ronda siga abierta.
+- **Una bolsa que ya salió** no cambia de tienda ni se quita, y la compra no cambia de marca ni de proveedor. **Si la tienda ya la abrió**, tampoco cambian sus
+  prendas ni su sticker: la tienda ya contó. Su monto sí, porque es del papel.
+- **Dos a la vez:** la pantalla manda la huella de lo que leyó. Si la compra cambió mientras tanto, no se pisa: se avisa y se muestra como quedó.
+- **La foto** se puede cambiar; la anterior sigue guardada y su ruta queda en el rastro.
+- **El rastro** se ve en la compra («Corregida una vez» → «Qué se corrigió»): cada dato, cómo estaba y cómo quedó, con quién y cuándo.
+- **Dejarla a medias** no guarda nada, pero avisa con «Seguir». La compra nueva que se estaba anotando espera aparte.
+
+### Lo que se encontró en el camino, y arregla la misma migración
+
+1. **Anotar por bolsa con foto fallaba siempre.** `apuntar_bolsas` exigía una ruta distinta de la que sube la web (`papeles/…`). En producción no hay ninguna compra
+   por bolsa (consultado el 2026-12-29), así que nadie perdió datos.
+2. **Anular un envío dejaba sus bolsas pegadas a él:** no volvían a «Falta mandar» y ya nadie las podía mandar. Ahora vuelven solas, y «Mis envíos» sigue diciendo
+   qué llevaba el anulado (`compra_bolsas.despachos_anulados`).
+3. **La pantalla recibía solo las últimas 30 compras.** En producción ya hay una ronda de 111: la lista salía corta. Ahora llega la ronda abierta completa.
 
 ## Lo que no cambia
 
