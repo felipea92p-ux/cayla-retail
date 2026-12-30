@@ -4,3 +4,4 @@
 - **Por qué:** Felipe 2026-12-30: casi todo se recibe sin aviso; el envío completo se cierra o se le siguen sumando prendas.
 - **Verificado:** vitest de reglas, guías y unificar; tipos y lint. Falta mirarlo en el navegador.
 - **También:** en la lista «En el stock» de un envío, la fila de la categoría ya no lleva foto (`PartesDeLaLista.tsx`): repetía la de su primera prenda y la categoría parecía una prenda más.
+- **Y abierta va marcada:** la fila de la categoría abierta lleva el relleno de «lo elegido» (`--gota-marca`, `recibir-lista.css`), para leerse como título de sus prendas.
