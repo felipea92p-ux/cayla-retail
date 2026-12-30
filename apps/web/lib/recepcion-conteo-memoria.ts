@@ -1,4 +1,4 @@
-import { claveDe, type ClaveLinea, type ConteoDeLinea, type ConteosDelEnvio } from "./recepcion-conteo-reglas";
+import { claveDe, separadoParaBase, type ClaveLinea, type ConteoDeLinea, type ConteosDelEnvio, type Separado } from "./recepcion-conteo-reglas";
 
 // Lo último que ESTA PESTAÑA supo de cada línea de un envío que se está contando (Recibir ▸ Contar).
 //
@@ -20,6 +20,7 @@ import { claveDe, type ClaveLinea, type ConteoDeLinea, type ConteosDelEnvio } fr
 //          servidor nadie anota: la memoria está vacía y no se comparte entre personas.
 //   TAMBIÉN (auditoría 2026-12-30): `conteoTrasLlevar` dice, sin esperar la relectura, cómo queda una línea cuando una prenda suya entra
 //            al stock, y `loQueLaLecturaNoTrae` cuida que una relectura que salió antes de un guardado no lo tape.
+//            `lineaRecienCreada` reconoce, entre lo recién leído, la línea que se mandó a crear cuando su respuesta se perdió.
 //   NO HACE: no sabe lo que otra persona u otra pestaña guardó después de la lectura de la página, y no recuerda el estado del envío ni
 //            sus cierres: solo las líneas contadas. Eso llega pidiendo la página de nuevo cuando lo que se dibuja es una copia guardada
 //            (`lib/copia-de-pagina.ts`, la misma idea que el Conteo de inventario); mientras llega, y si no llega, vale lo recordado.
@@ -83,4 +84,30 @@ export function conteoTrasLlevar(c: ConteoDeLinea, productoId: string, unidades:
 export function loQueLaLecturaNoTrae(locales: Readonly<Record<string, ConteoDeLinea>>, leidos: readonly ConteoDeLinea[]): Record<string, ConteoDeLinea> {
   const versiones = new Map(leidos.map((c) => [claveDe(c) as string, c.version] as const));
   return Object.fromEntries(Object.entries(locales).filter(([clave, c]) => c.version > (versiones.get(clave) ?? -1)));
+}
+
+/** Lo que se mandó al crear una línea fuera de la guía. */
+export type LineaMandadaACrear = { contadas: number; separado: Separado; proveedorId: string | null; categoriaId: string; marcaId: string | null };
+
+/**
+ * Se mandó a crear una línea fuera de la guía y no volvió respuesta: pudo crearse (`guardar_conteo_envio` no lleva marca de intento, así que
+ * repetirlo crea OTRA línea igual). Entre lo recién leído, la que esta pestaña no conocía y calza con lo que se mandó (de quién, qué
+ * categoría, qué marca, cuántas y el mismo reparto) es esa: se adopta en vez de crearla otra vez. Con varias iguales, la primera: son la
+ * misma cosa repetida, y adoptar una evita sumar otra. Sin ninguna, `null`: no llegó, y se puede volver a intentar.
+ */
+export function lineaRecienCreada(conocidas: ReadonlySet<ClaveLinea>, leidos: readonly ConteoDeLinea[], mandado: LineaMandadaACrear): ConteoDeLinea | null {
+  const reparto = JSON.stringify(separadoParaBase(mandado.separado));
+  const iguales = leidos.filter(
+    (c) =>
+      c.despachoItemId === null &&
+      c.extraPosicion !== null &&
+      !conocidas.has(claveDe(c)) &&
+      c.contadas === mandado.contadas &&
+      // Sin proveedor mandado, la base pone el suyo (el del envío sin aviso o el de la marca): no se compara.
+      (mandado.proveedorId === null || c.proveedor?.id === mandado.proveedorId) &&
+      (c.categoria?.id ?? null) === mandado.categoriaId &&
+      (c.marca?.id ?? null) === mandado.marcaId &&
+      JSON.stringify(separadoParaBase(c.separado)) === reparto,
+  );
+  return [...iguales].sort((a, b) => (a.extraPosicion ?? 0) - (b.extraPosicion ?? 0))[0] ?? null;
 }
