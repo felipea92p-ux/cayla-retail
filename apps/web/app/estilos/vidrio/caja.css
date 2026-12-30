@@ -3,7 +3,7 @@
    Ventas ▸ Caja, en su vista «hoy contra ayer» (CajaAbiertaPanel + CajaComparativa, ADR-0319). Lo propio de Caja:
      · El titular «hoy contra ayer» (`.cmp-heroe`, estilos/caja-comparativa.css), «A · Ahumado»: el mismo bloque oscuro (es lo primero que
        se lee), de vidrio ahumado como el botón primario: deja ver el lienzo desenfocado, lleva su luz arriba, un filo y esquinas de 28 px.
-       Sus píldoras de abajo pasan a gotas de crema. El halo del efectivo y el anillo sobre la tinta no cambian.
+       El halo del efectivo y el anillo sobre la tinta no cambian.
      · La barra de cierre (`.cc-barra`, estilos/caja-cierre.css, ADR-0318), «B · Isla»: se encoge a una píldora que flota al centro (hasta
        640 px), con los mismos tres tonos por `data-nivel` —vidrio claro, ahumado de tinta, ahumado de rojo profundo— y SIN la bajada: lo
        que decía va en el `title` del botón (BarraCierreCaja.tsx) y se sigue leyendo en voz alta (queda oculta solo a la vista).
@@ -33,19 +33,11 @@
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-vidrio) 30%, transparent),
     0 30px 60px -30px color-mix(in srgb, var(--color-sombra) 60%, transparent);
 }
-/* Las píldoras de abajo (Vendido hoy, Ventas, Venta promedio): gotas de crema sobre el ahumado. */
-.cmp-chips span {
-  border-color: color-mix(in srgb, var(--color-crema) 14%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-crema) 14%, transparent), color-mix(in srgb, var(--color-crema) 5%, transparent));
-}
 @media screen {
   /* En oscuro el titular es claro (tinta y crema se cambian): la luz de arriba es de crema y la sombra, negra. */
   :root[data-tema="oscuro"] .cmp-heroe {
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-crema) 40%, transparent), 0 30px 60px -30px var(--color-sombra);
   }
-  /* La línea de arriba («Hoy contra ayer») queda en la parte más clara del degradado: en oscuro, al 62 % pasaba 4.2:1 sobre el ahumado
-     (sobre la tinta maciza pasaba 4.6:1). Al 70 % pasa 5.2:1. En claro sigue al 62 % (5.1:1). */
-  :root[data-tema="oscuro"] .cmp-sobre { color: color-mix(in srgb, var(--color-crema) 70%, transparent); }
 }
 
 /* ---------- 2 · «Cerrar caja»: el ahumado del botón principal ---------- */

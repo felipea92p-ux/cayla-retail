@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
+  avisoDeVentasSinSubir,
   comparativoSemanaAnterior,
   duracionAbierta,
   esMotivoDeAjuste,
   formatoDuracion,
   metodosDe,
-  textoMetodosDeVenta,
   motivosDeMovimiento,
   referenciaObligatoria,
   ritmoDelDia,
@@ -158,11 +158,26 @@ describe("referenciaObligatoria", () => {
   });
 });
 
-describe("textoMetodosDeVenta", () => {
-  it("escribe QR en mayúscula y deja los demás medios como vienen", () => {
-    expect(textoMetodosDeVenta("qr")).toBe("QR");
-    expect(textoMetodosDeVenta("efectivo + qr")).toBe("efectivo + QR");
-    expect(textoMetodosDeVenta("efectivo")).toBe("efectivo");
-    expect(textoMetodosDeVenta(null)).toBe("");
+describe("avisoDeVentasSinSubir", () => {
+  const espera = { rechazo: null };
+  const rechazada = { rechazo: "sin stock" };
+  it("con todo subido no dice nada", () => {
+    expect(avisoDeVentasSinSubir([])).toBeNull();
+  });
+  it("las que esperan suben solas; en singular y en plural", () => {
+    expect(avisoDeVentasSinSubir([espera])).toEqual({ titulo: "Falta subir 1 venta", frase: "Esta pantalla todavía no la cuenta. Sube sola cuando vuelva el internet." });
+    expect(avisoDeVentasSinSubir([espera, espera])!.titulo).toBe("Faltan 2 ventas por subir");
+  });
+  it("una rechazada nunca promete subir sola: manda a Vender", () => {
+    for (const cola of [[rechazada], [rechazada, rechazada]]) {
+      const aviso = avisoDeVentasSinSubir(cola)!;
+      expect(aviso.frase).toContain("en Vender antes de cerrar la caja");
+      expect(aviso.frase).not.toContain("internet");
+    }
+  });
+  it("con las dos clases es un solo aviso: el total, y cuántas hay que resolver", () => {
+    const aviso = avisoDeVentasSinSubir([espera, rechazada, rechazada])!;
+    expect(aviso.titulo).toBe("Faltan 3 ventas por subir");
+    expect(aviso.frase).toContain("2 no pudieron subir: resuélvelas en Vender");
   });
 });

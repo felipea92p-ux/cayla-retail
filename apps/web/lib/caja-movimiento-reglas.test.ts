@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { filaDeMovimiento, gastoDeLaNota, MARCA_GASTO } from "./caja-movimiento-reglas";
+import { filaDelTurno, filaDeMovimiento, gastoDeLaNota, MARCA_GASTO } from "./caja-movimiento-reglas";
 
 // Los casos salen de producción (consultados el 2026-10-12): las 26 salidas con motivo «Otro» son gastos, y su nota la
 // escribió `registrar_gasto`. Las notas de abajo son esas, tal cual.
@@ -80,6 +80,26 @@ describe("filaDeMovimiento", () => {
       detalle: "Trajo: Sandra",
       esGasto: false,
     });
+  });
+});
+
+describe("filaDelTurno", () => {
+  it("un gasto se llama solo por lo que se compró; que es un gasto, lo dice su detalle", () => {
+    expect(filaDelTurno({ tipo: "egreso", motivo: "Otro", nota: "Gasto · Movilidad — Taxi para la mercadería" })).toEqual({
+      titulo: "Taxi para la mercadería",
+      detalle: "Gasto (Movilidad)",
+      esGasto: true,
+    });
+    expect(filaDelTurno({ tipo: "egreso", motivo: "Otro", nota: "Gasto · Baño" })).toMatchObject({ titulo: "Baño", detalle: "Gasto" });
+  });
+  it("una entrada o una salida conserva su nota y, sin nota, dice qué fue", () => {
+    expect(filaDelTurno({ tipo: "ingreso", motivo: "Sencillo de la caja fuerte", nota: null }).detalle).toBe("Entrada");
+    expect(filaDelTurno({ tipo: "egreso", motivo: "Depósito bancario", nota: null }).detalle).toBe("Salida");
+    expect(filaDelTurno({ tipo: "ingreso", motivo: "Entrega del líder", nota: "Trajo: Sandra" }).detalle).toBe("Trajo: Sandra");
+  });
+  it("«Otro» no se lee nunca si la persona escribió qué fue", () => {
+    expect(filaDelTurno({ tipo: "egreso", motivo: "Otro", nota: "Bolsas para el mostrador" })).toEqual({ titulo: "Bolsas para el mostrador", detalle: "Salida", esGasto: false });
+    expect(filaDelTurno({ tipo: "egreso", motivo: "Otro", nota: null })).toEqual({ titulo: "Otro", detalle: "Salida", esGasto: false });
   });
 });
 

@@ -141,6 +141,6 @@ describe("las esquinas salen de la escala: cada esquina suelta está declarada y
   it("la deuda de las esquinas sueltas: solo baja (cuenta exacta de lo declarado)", () => {
     // Al llevar una pieza a la escala baja este número. Si SUBE, alguien declaró deuda nueva: una pantalla nueva no puede nacer con una esquina suelta.
     expect(Object.values(ESQUINA_A_MANO).reduce((s, n) => s + n, 0)).toBe(DEUDA_ESQUINA_HOY);
-    expect(DEUDA_ESQUINA_HOY).toBeLessThanOrEqual(434);
+    expect(DEUDA_ESQUINA_HOY).toBeLessThanOrEqual(433);
   });
 });

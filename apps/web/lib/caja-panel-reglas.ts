@@ -27,15 +27,27 @@ export function minutosDeHora(hora: string): number {
 export type MetodoRitmo = "efectivo" | "tarjeta" | "yape" | "transferencia" | "qr" | "otro";
 export const ORDEN_METODOS: readonly MetodoRitmo[] = ["efectivo", "tarjeta", "yape", "transferencia", "qr", "otro"];
 
-/** Los métodos de una venta tal como se leen en una fila: `"efectivo + qr"` → `"efectivo + QR"`. QR es una sigla y va en mayúscula;
- *  los demás medios quedan como los manda la base. */
-export function textoMetodosDeVenta(texto: string | null): string {
-  return (texto ?? "")
-    .split("+")
-    .map((t) => t.trim())
-    .map((t) => (t.toLowerCase() === "qr" ? "QR" : t))
-    .filter(Boolean)
-    .join(" + ");
+/**
+ * Lo que Caja dice de las ventas cobradas sin internet (ADR-0092, ADR-0780). Con todo subido, nada: lo normal no se escribe (ADR-0785; antes un
+ * chip decía «Todo sincronizado» todo el día). Es UN aviso, y dice lo que el aviso general de arriba no dice (`SinConexion`: cuántas
+ * operaciones esperan en este equipo): que las cifras de esta pantalla todavía no las cuentan. Las que esperan suben solas; las que la base
+ * rechazó no, y las resuelve una persona en Vender: decir que suben solas sería mentira.
+ */
+export function avisoDeVentasSinSubir(cola: readonly { rechazo: string | null }[]): { titulo: string; frase: string } | null {
+  const rechazadas = cola.filter((v) => v.rechazo !== null).length;
+  const esperan = cola.length - rechazadas;
+  if (cola.length === 0) return null;
+  if (rechazadas === 0)
+    return esperan === 1
+      ? { titulo: "Falta subir 1 venta", frase: "Esta pantalla todavía no la cuenta. Sube sola cuando vuelva el internet." }
+      : { titulo: `Faltan ${esperan} ventas por subir`, frase: "Esta pantalla todavía no las cuenta. Suben solas cuando vuelva el internet." };
+  const resuelve = rechazadas === 1 ? "1 no pudo subir: resuélvela" : `${rechazadas} no pudieron subir: resuélvelas`;
+  if (esperan === 0)
+    return {
+      titulo: rechazadas === 1 ? "1 venta no pudo subir" : `${rechazadas} ventas no pudieron subir`,
+      frase: `Esta pantalla no ${rechazadas === 1 ? "la cuenta. Resuélvela" : "las cuenta. Resuélvelas"} en Vender antes de cerrar la caja.`,
+    };
+  return { titulo: `Faltan ${cola.length} ventas por subir`, frase: `Esta pantalla no las cuenta. ${resuelve} en Vender antes de cerrar la caja.` };
 }
 
 /** Los métodos de una venta: `"efectivo + yape"` → `["efectivo", "yape"]`. Sin repetir, y con Yape y

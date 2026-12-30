@@ -36,6 +36,7 @@ export function EncabezadoPagina({
   acciones,
   accionesCelular,
   accionesLlenan = false,
+  accionesEnFila = false,
   pie,
   children,
 }: {
@@ -73,6 +74,10 @@ export function EncabezadoPagina({
    *  Es opcional porque hay pantallas que ponen piezas de `w-full` en sus acciones y cambiarían de lugar. Solo vale para las
    *  acciones de la derecha, no para las que bajan bajo la frase (`children`). */
   accionesLlenan?: boolean;
+  /** De 640 px en adelante, las acciones van en la misma fila del título aunque la línea de sede y fecha sea larga: esa línea deja de
+   *  reservarles ancho y pasa por encima de ellas. Para una cabecera con varias acciones (Caja, cuatro: ADR-0785). Si ni así caben, bajan.
+   *  En el celular su caja no ocupa lugar: si la pantalla las lleva en su barra de abajo, no queda un hueco bajo el título. */
+  accionesEnFila?: boolean;
   /** Bajo la frase, a la izquierda: un estado que no es una acción (el resultado de un conteo, «En curso»). La vuelta ya no va
    *  aquí: va en `volver`. */
   pie?: ReactNode;
@@ -84,9 +89,9 @@ export function EncabezadoPagina({
   const sueltas = accionesCelular && acciones ? <div className="contents max-sm:hidden">{acciones}</div> : acciones;
   const bajoLaFrase = derechaOcupada && acciones ? <>{pie}{sueltas}</> : pie;
   return (
-    <header data-voz="cabecera" className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 max-sm:gap-y-3">
+    <header data-voz="cabecera" className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-5 max-sm:gap-y-3${accionesEnFila ? " sm:items-end" : ""}`}>
       {/* En el celular esta caja es una sola fila: la vuelta, el título y lo que agrupa las acciones; el detalle y el pie bajan debajo. */}
-      <div className={`anim-sube min-w-0 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-2${accionesCelular ? " max-sm:w-full" : ""}`}>
+      <div className={`anim-sube min-w-0 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-2${accionesCelular ? " max-sm:w-full" : ""}${accionesEnFila ? " sm:flex-[1_1_15rem]" : ""}`}>
         <div className="flex items-center gap-3 max-sm:contents">
           {volver}
           <p
@@ -97,7 +102,7 @@ export function EncabezadoPagina({
             <span aria-hidden className="hilo-dibuja block h-px w-8 shrink-0 bg-taupe max-sm:hidden" />
             {/* La sede, el día y de dónde se llegó son datos de distinta clase: cada uno en su pieza, con espacio y sin signo
                 (ADR-0716, caso 2). En un teléfono, el día baja a su propia línea en vez de partirse a la mitad. */}
-            <span className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
+            <span className={`flex min-w-0 gap-x-4 gap-y-1 ${accionesEnFila ? "whitespace-nowrap" : "flex-wrap"}`}>
               <span className="max-sm:hidden">{sede}</span>
               <span className="max-sm:hidden">
                 <FechaHoraLima sinHora={sinHora} />
@@ -127,7 +132,7 @@ export function EncabezadoPagina({
             // `min-w-0 max-w-full`: en el celular la fila no pasa del ancho de la cabecera (una acción que se estira, como la campaña
             // del Plan, se corta con «…» en vez de empujar la página hacia la derecha).
             <div
-              className={`anim-sube flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2.5${accionesLlenan ? " max-sm:grow" : ""}${accionesCelular ? " max-sm:hidden" : ""}`}
+              className={`anim-sube flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2.5${accionesLlenan ? " max-sm:grow" : ""}${accionesCelular ? " max-sm:hidden" : ""}${accionesEnFila ? " max-sm:contents sm:mb-2" : ""}`}
               style={{ "--i": 1 } as CSSProperties}
             >
               {acciones}

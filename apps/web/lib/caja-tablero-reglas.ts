@@ -16,6 +16,7 @@ import { diaLima, diaYHoraLima, sumarDias } from "./fechas-lima";
 import { mediosDelTexto } from "./cambio-pagos-reglas";
 import { listaDicha } from "./lista-dicha";
 import { medioEnFrase } from "./recibo-reglas";
+import { hora12 } from "./recordatorio-cierre-reglas";
 
 /* ------------------------------------------------------------------
    Cobrado en el turno
@@ -204,16 +205,46 @@ export function ventaDelTurno(f: FilaVentaDeCaja, nombreDe: (id: string) => stri
   };
 }
 
-/**
- * Cuándo pasó algo del turno, como se lee en su fila: la hora sola si fue hoy; «Ayer 20:14» o «19/10 20:14» si la caja viene de
- * antes (sin el día, dos «20:14» de días distintos se leerían como uno solo).
- */
-export function horaEnElTurno(instante: string, hoy: string): string {
+/** De qué día de Lima fue un instante, mirado desde hoy: «hoy», «ayer» o el día («19/10»), con su hora como se dice en el mostrador. */
+function cuandoFue(instante: string, hoy: string): { que: "hoy" | "ayer" | "antes"; dia: string; hora: string } {
   const { dia, hora } = diaYHoraLima(instante);
   const delDia = diaLima(instante);
-  if (delDia === hoy) return hora;
-  if (delDia === sumarDias(hoy, -1)) return `Ayer ${hora}`;
-  return `${dia} ${hora}`;
+  return { que: delDia === hoy ? "hoy" : delDia === sumarDias(hoy, -1) ? "ayer" : "antes", dia, hora: hora12(hora) };
+}
+
+/**
+ * Cuándo pasó algo del turno, como se lee en su fila: la hora sola si fue hoy («4:14 p. m.»); «Ayer 8:14 p. m.» o «19/10 8:14 p. m.» si
+ * la caja viene de antes (sin el día, dos horas iguales de días distintos se leerían como una sola). La hora va siempre en 12 horas,
+ * como en toda la pantalla de Caja (ADR-0785: antes convivían «16:04», «9h» y «09:48 a. m.»).
+ */
+export function horaEnElTurno(instante: string, hoy: string): string {
+  const c = cuandoFue(instante, hoy);
+  return c.que === "hoy" ? c.hora : `${c.que === "ayer" ? "Ayer" : c.dia} ${c.hora}`;
+}
+
+/** Desde cuándo está abierta la caja, para «Abrió …»: «9:48 a. m.», «ayer 9:48 a. m.» o «el 19/10 a las 9:48 a. m.». */
+export function aperturaDicha(abiertaEn: string, hoy: string): string {
+  const c = cuandoFue(abiertaEn, hoy);
+  return c.que === "hoy" ? c.hora : c.que === "ayer" ? `ayer ${c.hora}` : `el ${c.dia} a las ${c.hora}`;
+}
+
+/** El título del aviso de una caja que pasó la noche sin cerrarse: dice de qué día viene, no cuántas horas suma. */
+export function tituloTurnoLargo(abiertaEn: string, hoy: string): string {
+  const c = cuandoFue(abiertaEn, hoy);
+  return c.que === "hoy" ? "Esta caja lleva demasiadas horas abierta" : `Esta caja quedó abierta desde ${c.que === "ayer" ? "ayer" : `el ${c.dia}`}`;
+}
+
+/**
+ * El título de una venta en la lista del turno: qué fue y con qué se pagó, en una frase («Venta con tarjeta», «Venta en efectivo»,
+ * «Venta con efectivo y Yape»), sin «·» (ADR-0716). El redondeo no es un medio (ADR-0311) y el adelanto de una separación se llama así.
+ */
+export function tituloDeVenta(metodosPago: string | null): string {
+  const medios = mediosDelTexto(metodosPago)
+    .map((m) => m.trim().toLowerCase())
+    .filter((m) => m && m !== "redondeo");
+  if (medios.length === 0) return "Venta";
+  if (medios.length === 1 && medios[0] === "efectivo") return "Venta en efectivo";
+  return `Venta con ${listaDicha(medios.map((m) => (m === "anticipo" ? "adelanto" : medioEnFrase(m))))}`;
 }
 
 /**

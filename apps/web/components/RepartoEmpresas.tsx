@@ -21,6 +21,7 @@ export function RepartoEmpresas({
   guia,
   indice,
   enHoja = false,
+  compacta = false,
   className = "",
 }: {
   reparto: Reparto;
@@ -31,47 +32,57 @@ export function RepartoEmpresas({
   indice?: number;
   /** Dentro de una hoja (el detalle de un cierre): la tarjeta de sus vecinas y la barra sin entrada (ADR-0136). */
   enHoja?: boolean;
+  /** Junto a la cifra que ya dice el total (Caja, ADR-0785): sin repetirlo, con la frase en el «?» y la parte de cada una junto a su nombre.
+   *  Sin ventas no se dibuja: no hay nada que repartir. */
+  compacta?: boolean;
   className?: string;
 }) {
   const nada = reparto.total === 0;
+  if (compacta && nada) return null;
   const aliadas = reparto.partes.map((p) => p.clave).filter((c) => c !== "cayla");
   return (
     <section
       data-guia={guia}
       aria-label="De quién es lo vendido"
-      className={`${enHoja ? "min-w-0 rounded-2xl border border-sand bg-papel px-[18px] py-4" : "card-cayla p-5"} ${indice !== undefined ? "anim-sube" : ""} ${className}`}
+      className={`${enHoja ? "min-w-0 rounded-2xl border border-sand bg-papel px-[18px] py-4" : compacta ? "caja-reparto card-cayla p-5 max-sm:p-4" : "card-cayla p-5"} ${indice !== undefined ? "anim-sube" : ""} ${className}`}
       style={indice !== undefined ? ({ "--i": indice } as CSSProperties) : undefined}
     >
       <TituloSeccion
         nivel={enHoja ? 3 : 2}
-        dato={<b className="tabular-nums">{soles(reparto.total)}</b>}
-        ayuda="Cada prenda suma a la tienda dueña, por lo cobrado. Una boleta mixta se parte; los pagos no: es un solo cajón."
+        dato={compacta ? undefined : <b className="tabular-nums">{soles(reparto.total)}</b>}
+        ayuda={
+          <>
+            {compacta && <>{frase} </>}Cada prenda suma a la tienda dueña, por lo cobrado. Una boleta mixta se parte; los pagos no: es un solo cajón.
+          </>
+        }
       >
         De quién es lo vendido
       </TituloSeccion>
-      <p className="texto-bajada">{frase}</p>
+      {!compacta && <p className="texto-bajada">{frase}</p>}
       <BarraApilada
-        className="mt-4"
+        className={compacta ? "mt-3" : "mt-4"}
+        alto={compacta ? 8 : undefined}
         sinEntrada={enHoja}
         unidad="soles"
         formato={soles}
         etiqueta={`Lo vendido, ${soles(reparto.total)}: ${reparto.partes.map((p) => `${p.nombre} ${soles(p.total)}, ${p.pct} %`).join(" · ")}`}
         segmentos={reparto.partes.map((p) => ({ clave: p.empresaId, nombre: p.nombre, valor: p.total, clase: colorDe(p.clave, aliadas) }))}
       />
-      <dl className="mt-4 grid grid-cols-2 gap-4">
+      <dl className={`${compacta ? "mt-3" : "mt-4"} grid grid-cols-2 gap-4`}>
         {reparto.partes.map((p) => (
           <div key={p.empresaId} className="min-w-0">
-            <dt className="flex items-center gap-1.5 text-xs font-semibold text-tinta">
+            <dt className={compacta ? "flex items-center gap-2 text-detalle text-secundario" : "flex items-center gap-1.5 text-xs font-semibold text-tinta"}>
               <MuestraTramo clase={colorDe(p.clave, aliadas)} />
               {p.nombre}
+              {compacta && <b className="font-semibold tabular-nums text-tinta">{p.pct}{"\u00a0"}%</b>}
             </dt>
-            <dd className="font-display text-2xl leading-tight tabular-nums text-tinta sm:text-[28px]">{soles(p.total)}</dd>
+            <dd className={`font-display text-2xl leading-tight tabular-nums text-tinta sm:text-[28px]${compacta ? " font-medium lining-nums" : ""}`}>{soles(p.total)}</dd>
             <dd className="texto-detalle">
               {nada
                 ? "Sin ventas todavía"
                 : p.total === 0
                   ? "Nada vendido"
-                  : `${p.pct} % · ${p.unidades} ${p.unidades === 1 ? "prenda" : "prendas"} en ${p.ventas} ${p.ventas === 1 ? "venta" : "ventas"}`}
+                  : `${compacta ? "" : `${p.pct} % · `}${p.unidades} ${p.unidades === 1 ? "prenda" : "prendas"} en ${p.ventas} ${p.ventas === 1 ? "venta" : "ventas"}`}
             </dd>
           </div>
         ))}
