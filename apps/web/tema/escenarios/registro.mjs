@@ -827,6 +827,8 @@ const clicGuia = (guia) => async (pagina) => {
 const abrirSinAvisoDeUnProveedor = async (pagina) => {
   await pagina.getByRole("button", { name: /^Sin aviso$/i }).first().click({ timeout: 8000 });
   await esperar(pagina, 900);
+  await pagina.getByRole("dialog").getByRole("button", { name: /Trae guía o es de un solo proveedor/i }).click({ timeout: 8000 });
+  await esperar(pagina, 400);
   await pagina.getByRole("dialog").getByRole("switch").first().click({ timeout: 8000 });
   await esperar(pagina, 900);
 };
@@ -1493,7 +1495,8 @@ ESCENARIOS.push(
   { id: "consignacion.corregir", soloPorId: true, ruta: "/recibir/consignacion", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Prendas de BHKM · Corregir una etiqueta (necesita una prenda)", preparar: secuencia(abrirMasDeUnaPrenda, clicRol("menuitem", /^Corregir$/)) },
   { id: "consignacion.anular", soloPorId: true, ruta: "/recibir/consignacion", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Prendas de BHKM · Anular una etiqueta, con su motivo (necesita una prenda)", preparar: secuencia(abrirMasDeUnaPrenda, clicRol("menuitem", /^Anular etiqueta$/)) },
   { id: "recibir.envios-terminados", ruta: "/recibir", cuentas: INVENTARIO, abre: '[data-guia="recibir.ver-todo"]', nombre: "Recibir · los envíos terminados de la sede", preparar: clicGuia("recibir.envios-terminados") },
-  { id: "recibir.envios-fecha", ruta: "/recibir", cuentas: INVENTARIO, abre: "[role=dialog]", nombre: "Recibir · el globo de la fecha en la tabla de envíos", preparar: clicRol("button", /(Desde|Llegó): ordenar y filtrar/i) },
+  { id: "recibir.cerrar-juntos", ruta: "/recibir", cuentas: INVENTARIO, abre: "[role=dialog]", nombre: "Recibir · «Cerrar los 13»: los completos, marcados", preparar: clicRol("button", /^(Cerrar (los )?[0-9]|Cerrarlo|Ver qué falta)/) },
+  { id: "recibir.envios-filtrar", ruta: "/recibir", cuentas: INVENTARIO, abre: "[role=listbox]", nombre: "Recibir · los filtros y el orden de los envíos", preparar: clicRol("button", /^Filtros/) },
   {
     id: "recibir.prenda",
     ruta: "/recibir",
@@ -2276,9 +2279,9 @@ ESCENARIOS.push(
   { id: "etiquetas.previa", ruta: "/etiquetas-de-precio", cuentas: ["admin"], abre: "input[aria-label^='Etiquetas de']", nombre: "Etiquetas de precio · la vista previa (papel fijo)", preparar: async (pagina) => { await irA(`/etiquetas-de-precio?producto=${idDeProductoCualquiera()}`)(pagina); await esperar(pagina, 2500); } },
 );
 
-// ---------- Recibir contando primero (ADR-0393) ----------
-// La cara A de `/recibir/envio/[id]`. Solo por id (`--escenario`): necesitan la base con las migraciones 20261013170000–183000 y un
-// envío de Trujillo abierto (contar, agregar, cerrar) o cerrado con algo para después («Para después», «Hacer ahora», reabrir). Los ve
+// ---------- La mesa de Recibir (ADR-0393 y ADR-0781) ----------
+// `/recibir/envio/[id]`: la lista a la izquierda, la prenda en la mano a la derecha; en el celular, dos caras. Solo por id (`--escenario`): necesitan la base con las migraciones 20261013170000–183000 y un
+// envío de Trujillo abierto (la prenda, sus hojas, otra prenda) o cerrado (lo que quedó por terminar, etiquetas, reabrir). Los ve
 // Micaela (integrante, Trujillo, con Recibir). Sin ADR-0393 en la base, el escenario lo dice en vez de auditar la fase 4 en falso.
 const exigirAdr0393 = () => {
   if (consultarLocal("select to_regclass('retail.despacho_pendientes') is not null") !== "t") {
@@ -2298,64 +2301,48 @@ const ENVIO_ABIERTO = "d.estado = 'abierto'";
 const ENVIO_CON_PENDIENTES =
   "d.estado = 'cerrado' and (exists (select 1 from retail.despacho_pendientes p where p.despacho_id = d.id and p.estado = 'pendiente') or exists (select 1 from retail.fn_envio_cuentas(array[d.id]) c where c.sin_separar > 0))";
 const irAlEnvio = (condicion) => async (pagina) => irA(`/recibir/envio/${envioDeTrujillo(condicion)}`)(pagina);
-// «Describir ahora» solo sale en la categoría que tiene nuevas sin describir: se elige un envío abierto que las tenga y se recorren sus
-// categorías (elegir una no guarda nada) hasta dar con el botón.
-// Felipe 2026-10-14: un envío sin aviso abierto que todavía no sabe de quién es (al cerrar pide «¿De quién llegó?»).
-const ENVIO_SIN_PROVEEDOR =
-  "d.estado = 'abierto' and exists (select 1 from retail.despachos_sin_aviso s where s.despacho_id = d.id and s.proveedor_id is null) and exists (select 1 from retail.despacho_conteos k where k.despacho_id = d.id)";
-const ENVIO_CON_NUEVAS =
-  "d.estado = 'abierto' and exists (select 1 from retail.despacho_conteos c, jsonb_array_elements(c.separado->'nuevas') n where c.despacho_id = d.id and n->>'descripcion' is null and (n->>'cantidad')::int > 0)";
-// Un modelo agregado al contar, ya contado: el que lleva lápiz y tacho.
-const ENVIO_CON_AGREGADO =
-  "d.estado = 'abierto' and exists (select 1 from retail.despacho_conteos c, jsonb_array_elements(c.separado->'nuevas') n where c.despacho_id = d.id and c.despacho_item_id is null and n->>'descripcion' is not null and (n->>'cantidad')::int > 0)";
-const abrirDescribir = async (pagina) => {
-  const boton = pagina.getByRole("button", { name: /Describir ahora/ }).first();
-  const categorias = pagina.locator('[data-guia="recepcion.categorias"] button.rc-cat-item');
-  for (let i = 0, n = await categorias.count(); i < n && !(await boton.isVisible().catch(() => false)); i++) {
-    await categorias.nth(i).click({ timeout: 8000 });
-    await esperar(pagina, 500);
-  }
-  await boton.click({ timeout: 8000 });
-  await esperar(pagina, 1100);
-};
-// La hoja de tallas y colores (ADR-0645): se abre desde la tarjeta de un modelo del catálogo ya contado. Se recorren las categorías y sus modelos (elegir uno no
-// guarda nada) hasta dar con el botón de la tarjeta.
+// Una prenda con sus tallas ya repartidas: la que se puede llevar al stock.
 const ENVIO_CON_PRENDA_CONTADA =
   "d.estado = 'abierto' and exists (select 1 from retail.despacho_conteos c, jsonb_array_elements(c.separado->'prendas') p where c.despacho_id = d.id and (p->>'cantidad')::int > 0)";
-const abrirTallas = async (pagina) => {
-  const boton = pagina.locator('[data-guia="recepcion.abrir-tallas"]').first();
-  const categorias = pagina.locator('[data-guia="recepcion.categorias"] .rc-cat');
-  for (let c = 0, nc = await categorias.count(); c < nc && !(await boton.isVisible().catch(() => false)); c++) {
-    const cabeza = categorias.nth(c).locator("button.rc-cat-cabeza");
-    if ((await cabeza.getAttribute("aria-expanded")) !== "true") {
-      await cabeza.click({ timeout: 8000 });
-      await esperar(pagina, 500);
-    }
-    const modelos = categorias.nth(c).locator("button.rc-modelo[data-campo]");
-    for (let i = 0, n = await modelos.count(); i < n && !(await boton.isVisible().catch(() => false)); i++) {
-      await modelos.nth(i).click({ timeout: 8000 });
-      await esperar(pagina, 500);
-    }
-  }
-  await boton.click({ timeout: 8000 });
-  await esperar(pagina, 1100);
-};
+// Todo lo contado ya entró: la hoja «¿La caja quedó vacía?» se abre (con algo por llevar, «Cerrar envío» lleva a eso).
+const ENVIO_COMPLETO =
+  "d.estado = 'abierto' and exists (select 1 from retail.despacho_recibidos r where r.despacho_id = d.id) and (select sum(k.contadas) from retail.despacho_conteos k where k.despacho_id = d.id) = (select sum(r.cantidad) from retail.despacho_recibidos r where r.despacho_id = d.id)";
+const ENVIO_CERRADO_CON_STOCK = "d.estado = 'cerrado' and exists (select 1 from retail.despacho_recibidos r where r.despacho_id = d.id)";
 const RECEPCION = ["integrante"];
+/** En el celular la lista vive en su propia cara; en escritorio ese control no está y no se toca nada. */
+const aRegistradas = async (pagina) => { const cara = pagina.locator('[data-guia="recepcion.cara-lista"]'); if (await cara.isVisible().catch(() => false)) { await cara.click({ timeout: 8000 }); await esperar(pagina, 700); } };
+/** Toca cada prenda por terminar (elegir una no guarda nada) hasta dar con una que ya sabe qué es: la que tiene colores y pie. */
+const prendaEnLaMano = async (pagina) => {
+  for (let i = 0; i < 12 && !(await pagina.locator('[data-guia="recepcion.colores"]').isVisible().catch(() => false)); i++) {
+    await aRegistradas(pagina);
+    await pagina.locator('[data-guia="recepcion.fila"]').nth(i).click({ timeout: 8000 });
+    await esperar(pagina, 900);
+  }
+};
+const otraPrenda = async (pagina) => { await aRegistradas(pagina); await pagina.locator('[data-guia="recepcion.agregar"]:visible').first().click({ timeout: 8000 }); await esperar(pagina, 1300); };
+const conPrenda = (...pasos) => secuencia(irAlEnvio(ENVIO_CON_PRENDA_CONTADA), prendaEnLaMano, ...pasos);
+const menuDelEnvio = (opcion) => secuencia(clicGuia("recepcion.cancelar"), clicRol("menuitem", opcion));
+const DE_LA_MESA = { soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION };
 ESCENARIOS.push(
-  { id: "recepcion.repartir", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: '[data-guia="recepcion.tallas"]', nombre: "Recibir un envío · la hoja «Tallas y colores» de un modelo", preparar: secuencia(irAlEnvio(ENVIO_CON_PRENDA_CONTADA), abrirTallas) },
-  { id: "recepcion.tallas-de-la-prenda", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: '[data-guia="recepcion.hoja-prenda"]', nombre: "Recibir un envío · «Agregar talla o color» (la hoja completa de la prenda)", preparar: secuencia(irAlEnvio(ENVIO_CON_PRENDA_CONTADA), abrirTallas, async (pagina) => { await pagina.locator('[data-guia="recepcion.tallas"] .rc-matriz-pie button').first().click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
-  { id: "recepcion.contar", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: '[data-guia="recepcion.categorias"]', nombre: "Recibir un envío · Contar (la lista y el contador)", preparar: irAlEnvio(ENVIO_ABIERTO) },
-  { id: "recepcion.m-lista", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, ancho: "celular", abre: "[role=dialog]", nombre: "Recibir un envío (celular) · la lista del envío en su hoja", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), async (pagina) => { await pagina.locator('[data-guia="recepcion.lista-abrir"]').first().click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
-  { id: "recepcion.agregar", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: "[role=dialog]", nombre: "Recibir un envío · la hoja «Agregar lo que llegó»", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), async (pagina) => { await pagina.locator('[data-guia="recepcion.agregar"]').first().click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
-  { id: "recepcion.modelo", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: "[role=dialog]", nombre: "Recibir un envío · el «+» de otro modelo", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), async (pagina) => { await pagina.locator(".rc-cat-mas").first().click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
-  { id: "recepcion.editar-modelo", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: "[role=dialog]", nombre: "Recibir un envío · ponerle su nombre a un modelo", preparar: secuencia(irAlEnvio(ENVIO_CON_AGREGADO), async (pagina) => { await pagina.locator(".rc-modelo:has(~ .rc-modelo-tacho)").first().click({ timeout: 8000 }); await esperar(pagina, 500); await pagina.getByRole("button", { name: /^Editar el nombre/ }).click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
-  { id: "recepcion.quitar-modelo", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: "[role=dialog]", nombre: "Recibir un envío · quitar un modelo ya contado", preparar: secuencia(irAlEnvio(ENVIO_CON_AGREGADO), async (pagina) => { await pagina.locator(".rc-modelo-fila").filter({ has: pagina.locator(".rc-modelo-tacho"), hasText: /[1-9] contada/ }).locator(".rc-modelo-tacho").first().click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
-  { id: "recepcion.describir", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: "[role=dialog]", nombre: "Recibir un envío · la hoja «Describir lo nuevo»", preparar: secuencia(irAlEnvio(ENVIO_CON_NUEVAS), abrirDescribir) },
-  { id: "recepcion.de-quien", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: '[data-guia="recepcion.de-quien"]', nombre: "Recibir un envío · Cerrar sin proveedor («¿De quién llegó?»)", preparar: secuencia(irAlEnvio(ENVIO_SIN_PROVEEDOR), async (pagina) => { await pagina.locator('[data-guia="recepcion.pasar-a-cerrar"]').first().click({ timeout: 8000 }); await esperar(pagina, 1200); }) },
-  { id: "recepcion.cerrar", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: '[data-guia="recepcion.tabla-cierre"]', nombre: "Recibir un envío · Cerrar (la tabla y el pie)", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), async (pagina) => { await pagina.locator('[data-guia="recepcion.pasar-a-cerrar"]').first().click({ timeout: 8000 }); await esperar(pagina, 1200); }) },
-  { id: "recepcion.cerrado", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: '[data-guia="recepcion.para-despues"]', nombre: "Recibir un envío · cerrado, con «Para después»", preparar: irAlEnvio(ENVIO_CON_PENDIENTES) },
-  { id: "recepcion.hacer-ahora", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: "[role=dialog]", nombre: "Recibir un envío · la hoja «Hacer ahora» (separar)", preparar: secuencia(irAlEnvio(ENVIO_CON_PENDIENTES), clicRol("button", /^Hacer ahora$/)) },
-  { id: "recepcion.reabrir", soloPorId: true, ruta: "/recibir/envio/[id]", cuentas: RECEPCION, abre: "[role=dialog]", nombre: "Recibir un envío · la hoja «Reabrir»", preparar: secuencia(irAlEnvio(ENVIO_CON_PENDIENTES), clicRol("button", /Reabrir el conteo/)) },
+  { ...DE_LA_MESA, id: "recepcion.contar", abre: '[data-guia="recepcion.tallas"]', nombre: "Recibir un envío · la prenda en la mano, con sus colores y tallas", preparar: conPrenda() },
+  { ...DE_LA_MESA, id: "recepcion.m-lista", ancho: "celular", abre: '[data-guia="recepcion.categorias"]', nombre: "Recibir un envío (celular) · «Registradas»", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), aRegistradas) },
+  { ...DE_LA_MESA, id: "recepcion.colores", abre: "[role=dialog]", nombre: "Recibir un envío · «+ Color»: todos los registrados", preparar: conPrenda(clicGuia("recepcion.colores")) },
+  { ...DE_LA_MESA, id: "recepcion.tallas-de-la-prenda", abre: "[role=dialog]", nombre: "Recibir un envío · «Tallas» de la prenda", preparar: conPrenda(clicRol("button", /^Tallas$/)) },
+  { ...DE_LA_MESA, id: "recepcion.danada", abre: '[data-guia="recepcion.danadas-contar"]', nombre: "Recibir un envío · marcar dañadas", preparar: conPrenda(clicGuia("recepcion.danada")) },
+  { ...DE_LA_MESA, id: "recepcion.menu-prenda", abre: "[role=menu]", nombre: "Recibir un envío · el «⋯» de la prenda", preparar: conPrenda(clicGuia("recepcion.mas-de-la-prenda")) },
+  { ...DE_LA_MESA, id: "recepcion.distinto", abre: '[data-guia="recepcion.distinto-hoja"]', nombre: "Recibir un envío · costo distinto por color o talla", preparar: conPrenda(clicGuia("recepcion.mas-de-la-prenda"), clicRol("menuitem", /^Costo distinto/)) },
+  { ...DE_LA_MESA, id: "recepcion.agregar", abre: '[data-guia="recepcion.cual-es"]', nombre: "Recibir un envío · «Otra prenda»: buscar cuál es", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), otraPrenda) },
+  { ...DE_LA_MESA, id: "recepcion.sin-decir", nombre: "Recibir un envío · contar sin decir cuál es", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), otraPrenda, clicGuia("recepcion.sin-decir")) },
+  { ...DE_LA_MESA, id: "recepcion.prenda-nueva", abre: '[data-guia="recepcion.crear-prenda"]', nombre: "Recibir un envío · «Prenda nueva»", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), otraPrenda, clicGuia("recepcion.prenda-nueva")) },
+  { ...DE_LA_MESA, id: "recepcion.menu", abre: "[role=menu]", nombre: "Recibir un envío · el «⋯» del envío", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), clicGuia("recepcion.cancelar")) },
+  { ...DE_LA_MESA, id: "recepcion.nota", abre: "[role=dialog] textarea", nombre: "Recibir un envío · «Anotar algo» del envío", preparar: secuencia(irAlEnvio(ENVIO_ABIERTO), menuDelEnvio(/^Anotar algo/)) },
+  { ...DE_LA_MESA, id: "recepcion.cerrar", abre: '[data-guia="recepcion.al-cerrar"]', nombre: "Recibir un envío · la hoja que cierra (necesita uno con todo en el stock)", preparar: secuencia(irAlEnvio(ENVIO_COMPLETO), aRegistradas, async (pagina) => { await pagina.locator('[data-guia="recepcion.pasar-a-cerrar"]:visible').first().click({ timeout: 8000 }); await esperar(pagina, 1300); }) },
+  { ...DE_LA_MESA, id: "recepcion.cerrado", abre: '[data-guia="recepcion.cerrado"]', nombre: "Recibir un envío · cerrado", preparar: irAlEnvio(ENVIO_CERRADO_CON_STOCK) },
+  { ...DE_LA_MESA, id: "recepcion.pendientes", abre: '[data-guia="recepcion.para-despues"]', nombre: "Recibir un envío · cerrado, con algo por terminar", preparar: irAlEnvio(ENVIO_CON_PENDIENTES) },
+  { ...DE_LA_MESA, id: "recepcion.hacer-ahora", abre: "[role=dialog]", nombre: "Recibir un envío · la hoja «Hacer ahora»", preparar: secuencia(irAlEnvio(ENVIO_CON_PENDIENTES), clicRol("button", /^Hacer ahora/)) },
+  { ...DE_LA_MESA, id: "recepcion.elegir-etiquetas", abre: '[data-guia="recepcion.elegir-etiquetas"]', nombre: "Recibir un envío · elegir de cuáles imprimir la etiqueta", preparar: secuencia(irAlEnvio(ENVIO_CERRADO_CON_STOCK), menuDelEnvio(/^Elegir etiquetas/)) },
+  { ...DE_LA_MESA, id: "recepcion.historial", abre: "[role=dialog]", nombre: "Recibir un envío · su historial", preparar: secuencia(irAlEnvio(ENVIO_CERRADO_CON_STOCK), menuDelEnvio(/^Historial/)) },
+  { ...DE_LA_MESA, id: "recepcion.reabrir", abre: "[role=dialog]", nombre: "Recibir un envío · la hoja «Reabrir»", preparar: secuencia(irAlEnvio(ENVIO_CERRADO_CON_STOCK), clicGuia("recepcion.reabrir")) },
 );
 
 // Catálogo ▸ Vitrina web (ADR-0408, actividad 3): la hoja de un modelo y la de mostrar u ocultar (se elige el primer modelo de la lista).

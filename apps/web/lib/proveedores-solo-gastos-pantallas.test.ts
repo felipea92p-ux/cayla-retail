@@ -63,7 +63,7 @@ describe("«+ Agregar proveedor» se dibuja fuera del <form>", () => {
   // Recibir agrega el proveedor con la hoja corta (ADR-0635): siempre DESPUÉS de cerrar el <form> de la pantalla que la abre.
   for (const ruta of [
     "components/recepcion-conteo/LlegoSinAviso.tsx",
-    "components/recepcion-conteo/CerrarEnvio.tsx",
+    "components/recepcion-conteo/CerrarElEnvio.tsx",
     "components/recepcion-conteo/MarcaNuevaRecepcion.tsx",
   ]) {
     it(`${ruta}: la hoja del proveedor nuevo va después del </form>`, () => {
@@ -73,8 +73,8 @@ describe("«+ Agregar proveedor» se dibuja fuera del <form>", () => {
     });
   }
 
-  it("«¿Qué llegó?» dibuja su hoja de marca nueva fuera de su <form>", () => {
-    const fuente = leer("components/recepcion-conteo/NuevoModelo.tsx");
+  it("«Prenda nueva» dibuja su hoja de marca nueva fuera de un <form>", () => {
+    const fuente = leer("components/recepcion-conteo/mesa/PrendaNueva.tsx");
     expect(fuente.indexOf("<MarcaNuevaRecepcion")).toBeGreaterThan(fuente.lastIndexOf("</form>"));
   });
 

@@ -1,77 +1,77 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { leerConteos } from "@/lib/recepcion-conteo-acciones";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, PackageCheck } from "lucide-react";
+import { PackageCheck, SearchX, SlidersHorizontal } from "lucide-react";
 import { Aviso } from "@/components/ui/Aviso";
-import { BarraApilada } from "@/components/ui/BarraApilada";
+import { BarraAvance } from "@/components/ui/BarraAvance";
 import { Buscador } from "@/components/ui/Buscador";
 import { Boton, BotonEnlace } from "@/components/ui/campos";
-import { Chip, type TonoChip } from "@/components/ui/Chip";
 import { EnlaceVer } from "@/components/ui/EnlaceVer";
-import { Globito } from "@/components/ui/Globito";
-import { TablaViva, useTablaViva, type ColumnaViva, type FiltroDeAfuera } from "@/components/ui/TablaViva";
-import { TituloSeccion } from "@/components/ui/TituloSeccion";
+import { DesplegablePildora } from "@/components/ui/FiltrosPildora";
+import { BotonLimpiar, FiltroPuesto } from "@/components/ui/FiltrosPuestos";
+import { SegmentoDeslizante } from "@/components/ui/SegmentoDeslizante";
 import { Vacio } from "@/components/ui/Vacio";
+import { BotonVerMas } from "@/components/ui/VerMas";
 import type { CostoRecepcion } from "@/components/RecepcionesRecientes";
+import { CancelarRecepcion } from "@/components/recepcion-conteo/CancelarRecepcion";
 import { EnvioAbierto } from "@/components/recepcion-conteo/RecibidoPorEnvio";
 import type { RecepcionReciente } from "@/lib/compras-reglas";
 import {
-  ESTADOS_DE_ENVIO,
-  TEXTO_ESTADO,
-  TRAMOS_DE_FECHA,
   VISTAS_DE_ENVIOS,
+  alternarFiltro,
   cuentaPorVista,
-  enVista,
+  enviosPorCerrar,
   filasDeLaSede,
-  llevaMucho,
-  ordenarPorInstante,
+  filtrarEnvios,
+  haceCuanto,
+  marcasDichas,
+  opcionesDeFiltro,
+  paraAnular,
   parteEnStock,
+  sinNadaContado,
+  textoAvance,
   textoBuscableDeFila,
-  textoProveedores,
-  textoRecibido,
-  tramoDeFecha,
+  textoDeFiltro,
+  vistaDe,
   vistaInicial,
-  type EstadoDeEnvio,
   type FilaDeEnvio,
   type VistaDeEnvios,
 } from "@/lib/envios-de-la-sede-reglas";
 import { diaLima } from "@/lib/fechas-lima";
 import { TERMINADOS_MAXIMO } from "@/lib/por-terminar-reglas";
+import type { EnvioEnPortada } from "@/lib/portada-de-recibir-reglas";
 import type { PendientesDeLaSede } from "@/lib/recepcion-conteo-reglas";
 import { coincideConBusqueda } from "@/lib/recepcion-envio-busqueda";
-import { TEXTO_LA_RECIBE_OTRA, textoMarcas, type EnvioPorAbrir, type OrdenDirecta } from "@/lib/recepcion-envio-reglas";
-import { fechaRelativa, ordenarFilas, sumaDe, unirConO, type OrdenViva } from "@/lib/tabla-viva-reglas";
+import { TEXTO_LA_RECIBE_OTRA, type EnvioPorAbrir, type OrdenDirecta } from "@/lib/recepcion-envio-reglas";
+import { fechaDiaMes } from "@/lib/tabla-viva-reglas";
+import { useResponsable } from "@/lib/useResponsable";
 import { HojaDetalle } from "./DetalleEnvioPorRecibir";
+import { CerrarJuntos } from "./CerrarJuntos";
+import { FotosDeLaFila } from "./FotosDeEnvio";
+import { PlacasDeRecibir } from "./PlacasDeRecibir";
 import { HojaRecibirSinGuia } from "./RecibirSinGuia";
 
-// «Envíos» de Recibir mercadería en UNA tarjeta (Felipe 2026-11-17 eligió la propuesta «C · Índice» de docs/maquetas/recibir-envios-2026-11):
-// pestañas con su cuenta («Por recibir · Terminados · Todos»), una línea por envío con sus marcas, cuándo, su estado en una insignia y lo
-// recibido en una barra, sobre la tabla con superpoderes (`TablaViva`: se ordena y se filtra desde la cabecera). Reemplaza dos tablas —«Envíos por
-// recibir en esta sede» y «Lo recibido» con «Por terminar» y «Terminados»— donde un envío a medias salía dos veces. Aquí cada envío es una
-// fila con un estado (`lib/envios-de-la-sede-reglas.ts`), del más nuevo al más antiguo.
+// La portada de Recibir mercadería (ADR-0781, Felipe 2026-12-29, maqueta docs/maquetas/recibir-tres-toques-2026-12): arriba, lo que toca hacer
+// (`PlacasDeRecibir`); debajo, cada envío una vez, repartido en cuatro pestañas por lo que hay que hacer con él: terminar de contarlo, cerrarlo,
+// esperarlo o mirarlo. Cada fila se reconoce por las fotos de lo que trae y dice en palabras cuánto falta. La lista única de una fila por envío es
+// de ADR-0676 (propuesta «C · Índice»); lo que cambia es el orden por tarea y las fotos. Lo que es un estado («Contando», «Terminado») ya lo dice
+// la pestaña y la línea del avance: no va además en una insignia.
 //
 // La fila abre lo de su estado: una orden sin guía y un envío en camino, su hoja de siempre; uno que se está contando o que falta terminar
-// lleva a su envío; uno terminado abre lo que trajo. Quien hizo la orden no la recibe (decisión 17): su fila lo dice en vez del botón.
+// lleva a su envío; uno cerrado abre lo que trajo. Quien hizo la orden no la recibe (decisión 17): su fila lo dice en vez del botón.
 
-const ENVIO = { uno: "envío", varios: "envíos", genero: "m" } as const;
-const TONO: Record<EstadoDeEnvio, TonoChip> = { sin_guia: "neutro", en_camino: "pizarra", contando: "tinta", por_terminar: "ambar", terminado: "verde" };
-const AYUDA_ESTADO: Record<EstadoDeEnvio, string> = {
-  sin_guia: "La orden llegó sin guía: se recibe con «Llegó esta orden»",
-  en_camino: "Compras ya lo mandó; nadie lo abrió todavía",
-  contando: "Alguien lo abrió y se está recibiendo",
-  por_terminar: "Ya se contó y está en el almacén: falta separar por color, poner tallas o crear la prenda",
-  terminado: "Todo lo que llegó ya está en el stock",
+const ANCLA_CERRADOS = { guia: "recibir.envios-terminados" };
+const ENVIOS = { uno: "envío", varios: "envíos" } as const;
+const VACIA: Record<VistaDeEnvios, { titulo: string; texto: (sede: string) => string }> = {
+  terminar: { titulo: "Nada por terminar", texto: (sede) => `Todo lo que se contó en ${sede} ya está en el stock.` },
+  cerrar: { titulo: "Nada por cerrar", texto: () => "Un envío llega aquí cuando todo lo que trajo ya está en el stock." },
+  camino: { titulo: "Nada en camino", texto: (sede) => `Compras no mandó nada a ${sede} que falte recibir.` },
+  cerrados: { titulo: "Todavía no hay envíos cerrados", texto: () => "Lo que se termine de recibir aparece aquí." },
 };
-const COLA: Record<VistaDeEnvios, string | undefined> = { recibir: "por recibir", terminados: "terminados", todos: undefined };
-
-function ChipEstado({ estado }: { estado: EstadoDeEnvio }) {
-  return (
-    <Chip tono={TONO[estado]} title={AYUDA_ESTADO[estado]}>
-      {TEXTO_ESTADO[estado]}
-    </Chip>
-  );
-}
+/** Cuántos envíos se ven de una vez: con fotos, cincuenta filas juntas son una página que nadie recorre. */
+const POR_VEZ = 12;
 
 export function EnviosDeLaSede({
   envios,
@@ -80,12 +80,11 @@ export function EnviosDeLaSede({
   sede,
   aMedias,
   proveedoresSinAviso,
+  portada = null,
   pendientes,
   recibidos,
   costos,
   hoy,
-  accionTitulo,
-  accionCelular,
 }: {
   envios: EnvioPorAbrir[];
   ordenes: OrdenDirecta[];
@@ -96,6 +95,8 @@ export function EnviosDeLaSede({
   aMedias?: Readonly<Record<string, { enStock: number; contadas: number }>>;
   /** De quién es cada envío sin aviso abierto, por id. */
   proveedoresSinAviso?: Readonly<Record<string, readonly string[]>>;
+  /** Cuánto falta en cada envío y qué prendas trae (`fn_portada_de_recibir`); `null` con una base que todavía no la tiene: sin fotos. */
+  portada?: Readonly<Record<string, EnvioEnPortada>> | null;
   /** Lo que quedó por terminar; `null` si no se pudo leer. */
   pendientes: PendientesDeLaSede | null;
   /** Las últimas llegadas a la sede (hasta `TERMINADOS_MAXIMO`). */
@@ -104,252 +105,226 @@ export function EnviosDeLaSede({
   costos?: Record<string, CostoRecepcion>;
   /** El día de Lima (ISO): con él, la fecha dice «hace 5 días». */
   hoy: string;
-  /** A la derecha del título: «Sin aviso», lo que llegó y no está en la lista. Con la tarjeta angosta no sale aquí: va `accionCelular`. */
-  accionTitulo?: ReactNode;
-  /** La misma acción para la tarjeta angosta (bajo 768 px: celular, tableta, laptop de 1024 con el menú abierto), sin su pregunta: va al final
-   *  de la fila de herramientas. */
-  accionCelular?: ReactNode;
 }) {
   const router = useRouter();
   const todas = useMemo(
-    () => filasDeLaSede({ envios, ordenes, aMedias, proveedoresSinAviso, porTerminar: pendientes?.envios ?? [], recibidos }),
-    [envios, ordenes, aMedias, proveedoresSinAviso, pendientes, recibidos],
+    () => filasDeLaSede({ envios, ordenes, aMedias, proveedoresSinAviso, portada, porTerminar: pendientes?.envios ?? [], recibidos }),
+    [envios, ordenes, aMedias, proveedoresSinAviso, portada, pendientes, recibidos],
   );
   const [vista, setVista] = useState<VistaDeEnvios>(() => vistaInicial(todas));
   const [busqueda, setBusqueda] = useState("");
-  // La fila abierta en su lugar (una hoja): una orden sin guía, un envío en camino o uno terminado.
+  const [cuantas, setCuantas] = useState(POR_VEZ);
+  // La fila abierta en su lugar (una hoja): una orden sin guía, un envío en camino o uno cerrado.
   const [abierta, setAbierta] = useState<FilaDeEnvio | null>(null);
+  const [anulando, setAnulando] = useState<FilaDeEnvio | null>(null);
+  const [cerrandoJuntos, setCerrandoJuntos] = useState(false);
+
+  const [filtros, setFiltros] = useState<string[]>([]);
 
   const cuenta = cuentaPorVista(todas);
-  const deLaVista = useMemo(() => todas.filter((f) => enVista(f, vista)), [todas, vista]);
-  const encontradas = useMemo(() => deLaVista.filter((f) => coincideConBusqueda(textoBuscableDeFila(f), busqueda)), [deLaVista, busqueda]);
-  const variosEstados = new Set(deLaVista.map((f) => f.estado)).size > 1;
+  const q = busqueda.trim();
+  // Se busca en las cuatro pestañas a la vez: quien busca «la caja de Kantu» no sabe si está por cerrar o cerrada.
+  const deLaVista = useMemo(() => (q ? todas.filter((f) => coincideConBusqueda(textoBuscableDeFila(f), q)) : todas.filter((f) => vistaDe(f) === vista)), [todas, vista, q]);
+  const visibles = useMemo(() => filtrarEnvios(deLaVista, filtros, hoy), [deLaVista, filtros, hoy]);
+  const opciones = useMemo(() => opcionesDeFiltro(deLaVista), [deLaVista]);
+  // De a doce: lo que sigue se pide con «Ver más». Si solo quedan una o dos, salen de una vez: un botón para ver una fila ocupa lo mismo que la fila.
+  const quedan = visibles.length - cuantas > 2 ? visibles.length - cuantas : 0;
 
   function abrir(f: FilaDeEnvio) {
     if (f.href) router.push(f.href);
     else if (f.estado === "terminado" || !f.creadoPorMi) setAbierta(f);
   }
-
-  const columnas = useMemo<ColumnaViva<FilaDeEnvio>[]>(
-    () => [
-      {
-        clave: "envio",
-        titulo: "Envío",
-        tipo: "texto",
-        valor: (f) => f.numero ?? f.sinNumero,
-        principal: true,
-        alinear: "izquierda",
-        ancho: "minmax(0,2.2fr)",
-        // Lo que trae va arriba, como dice la etiqueta del paquete (ADR-0644); debajo, el código del envío y de quién llegó. Casi siempre
-        // llega de muchos proveedores (Felipe 2026-11-17): con más de uno la fila dice «Proveedores varios»; sus nombres están en lo que la
-        // fila abre y el buscador los encuentra. Toda la fila se toca con el mouse; el botón del nombre es lo que usan el teclado y el lector
-        // de pantalla (su Enter sube hasta la fila).
-        celda: (f, { debajo }) => {
-          const codigo = f.numero ?? f.sinNumero ?? "Envío";
-          const marcas = textoMarcas(f.marcas);
-          const deQuien = textoProveedores(f.proveedores);
-          const titulo = marcas ?? deQuien ?? codigo;
-          // ADR-0721: un fardo de bolsas dice cuántas trae (se abre por su número en el contador); uno sin aviso, que llegó sin aviso.
-          const detalle = [marcas ? deQuien : null, f.bolsas > 0 ? `${f.bolsas} ${f.bolsas === 1 ? "bolsa" : "bolsas"}` : f.sinAviso ? "llegó sin aviso" : null]
-            .filter(Boolean)
-            .join(" · ");
-          return (
-            <span className="block min-w-0">
-              {/* `area-dedo`: con el dedo, el nombre se toca en 44 px sin cambiar su dibujo (ADR-0611). El corte con «…» va en el texto de
-                  adentro: en el botón recortaría también esa área. */}
-              <button type="button" className="area-dedo block max-w-full text-left font-medium text-tinta" title={f.marcas.length ? `Marca${f.marcas.length === 1 ? "" : "s"}: ${f.marcas.join(", ")}` : undefined}>
-                <span className="block truncate">{titulo}</span>
-              </button>
-              <span className="tv-sub truncate" title={f.proveedores.length > 1 ? f.proveedores.join(", ") : undefined}>
-                {titulo === codigo ? null : <span className="font-semibold tabular-nums text-tinta">{codigo}</span>}
-                {titulo !== codigo && detalle ? " · " : null}
-                {detalle}
-              </span>
-              {debajo}
-            </span>
-          );
-        },
-      },
-      {
-        clave: "fecha",
-        titulo: vista === "terminados" ? "Llegó" : "Desde",
-        tipo: "fecha",
-        valor: (f) => diaLima(f.instante),
-        opcion: (f) => tramoDeFecha(f, hoy),
-        ordenOpciones: TRAMOS_DE_FECHA,
-        filtra: true,
-        ancho: "8.5rem",
-        seVa: 740,
-        resumen: (f) => {
-          const dia = diaLima(f.instante);
-          return dia ? fechaRelativa(dia, hoy).texto : "sin fecha";
-        },
-        avisaSiPaso: (f) => llevaMucho(f, hoy),
-        textosOrden: { asc: "Más antiguo primero", desc: "Más nuevo primero" },
-        ayuda: vista === "terminados" ? "El día en que llegó" : "Cuándo salió el envío; si ya se contó, cuándo se terminó de contar; si ya terminó, cuándo llegó",
-        frase: (v) => `de ${unirConO(v.map((x) => x.toLowerCase()))}`,
-      },
-      {
-        clave: "estado",
-        titulo: "Estado",
-        tipo: "opcion",
-        valor: (f) => TEXTO_ESTADO[f.estado],
-        ordenOpciones: ESTADOS_DE_ENVIO.map((e) => TEXTO_ESTADO[e]),
-        filtra: variosEstados,
-        ancho: "10rem",
-        sinNombreEnTarjeta: true,
-        guia: "recibir.envios-estado",
-        // En el teléfono la tabla va en tarjetas, sin cabeceras: la guía enciende el estado de la primera (guias:recorrer 2026-12-21). En el
-        // contenido y no en la celda, que en tarjetas no tiene caja (`display: contents`).
-        celda: (f, { indice }) => (
-          <span className="inline-flex" data-guia={indice === 0 ? "recibir.envios-estado-celda" : undefined}>
-            <ChipEstado estado={f.estado} />
-          </span>
-        ),
-        dibujarOpcion: (v) => {
-          const estado = ESTADOS_DE_ENVIO.find((e) => TEXTO_ESTADO[e] === v);
-          return estado ? <ChipEstado estado={estado} /> : v;
-        },
-        frase: (v) => unirConO(v.map((x) => x.toLowerCase())),
-      },
-      {
-        clave: "recibido",
-        titulo: "Recibido",
-        tipo: "numero",
-        valor: parteEnStock,
-        ancho: "minmax(11rem,1.3fr)",
-        textosOrden: { asc: "Menos recibido primero", desc: "Más recibido primero" },
-        ayuda: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra",
-        guia: "recibir.envios-recibido",
-        // La barra solo donde se sabe cuántas prendas trae: uno sin aviso que nadie contó, o uno por terminar, lo dice en palabras.
-        celda: (f, { indice }) => (
-          <span className="mx-auto block w-full max-w-52 whitespace-normal text-center" data-guia={indice === 0 ? "recibir.envios-recibido-celda" : undefined}>
-            {f.unidades ? (
-              <BarraApilada
-                alto={8}
-                decorativa
-                sinEntrada
-                total={f.unidades}
-                segmentos={[
-                  { clave: "stock", nombre: "En stock", valor: f.enStock, clase: "bg-verde" },
-                  { clave: "contadas", nombre: "Contadas", valor: Math.max(0, f.contadas - f.enStock), clase: "bg-tinta/45" },
-                ]}
-              />
-            ) : null}
-            <span className="tv-sub">{textoRecibido(f)}</span>
-          </span>
-        ),
-        suma: (v) => `${sumaDe(v, (f) => f.unidades).toLocaleString("es-PE")} prendas`,
-      },
-      {
-        clave: "accion",
-        titulo: "",
-        tipo: "texto",
-        valor: () => null,
-        ordena: false,
-        ancho: "11.5rem",
-        sinNombreEnTarjeta: true,
-        celda: (f) => {
-          // Uno terminado no tiene nada que hacer: la flecha dice que la fila se abre (lo que trajo).
-          if (f.estado === "terminado") return <ChevronRight aria-hidden className="mx-auto h-4 w-4 text-taupe" />;
-          if (f.creadoPorMi) return <span className="block whitespace-normal text-sm leading-snug text-taupe">{TEXTO_LA_RECIBE_OTRA}</span>;
-          if (f.href)
-            return (
-              <BotonEnlace href={f.href} peso="fantasma" aria-label={`${f.estado === "contando" ? "Seguir recibiendo" : "Terminar"} ${f.numero ?? "el envío"}`}>
-                {f.estado === "contando" ? "Seguir recibiendo" : "Terminar"}
-              </BotonEnlace>
-            );
-          // «Recibir» abre la hoja con lo que trae y, ahí, «Empezar a recibir»; una orden sin guía, «Llegó esta orden» (decisión 48).
-          return (
-            <Boton type="button" peso="fantasma" onClick={() => setAbierta(f)} aria-label={f.estado === "en_camino" ? `Recibir ${f.numero}: ver lo que trae y empezar` : undefined}>
-              {f.estado === "en_camino" ? "Recibir" : "Llegó esta orden"}
-            </Boton>
-          );
-        },
-      },
-    ],
-    [hoy, variosEstados, vista],
-  );
-  const ordenar = useMemo(
-    () => (filas: readonly FilaDeEnvio[], orden: OrdenViva) =>
-      orden.clave === "fecha" ? ordenarPorInstante(filas, orden.dir) : ordenarFilas(filas, columnas.find((c) => c.clave === orden.clave), orden.dir),
-    [columnas],
-  );
-  const tabla = useTablaViva({ filas: encontradas, columnas, ordenInicial: { clave: "fecha", dir: "desc" }, ordenar });
-  const q = busqueda.trim();
-  const deAfuera: FiltroDeAfuera[] = q ? [{ clave: "busqueda", pildora: `Busca: «${q}»`, frase: `con «${q}»`, quitar: () => setBusqueda("") }] : [];
-
   function cambiarVista(v: VistaDeEnvios) {
     setVista(v);
-    // Un filtro de la otra vista («Terminado» en «Por recibir») dejaría la tabla vacía sin que se entienda por qué.
-    tabla.limpiarFiltros();
+    setBusqueda("");
+    setCuantas(POR_VEZ);
+    // Un filtro de la otra pestaña dejaría la lista vacía sin que se entienda por qué.
+    setFiltros([]);
   }
+  const faltaLeer = sinLeerPorRecibir && !q && vista !== "cerrados";
 
   return (
-    // El título y la fila de herramientas miran el ancho de ESTA caja (`barra-filtros`), no el de la ventana: bajo 768 px «Sin aviso» ya no
-    // cabe junto al título y baja a la fila de herramientas (como en la tabla anterior, 2026-11-17).
-    <section data-guia="recibir.envios" className="@container/barra-filtros space-y-4" aria-labelledby="recibir-envios">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <TituloSeccion id="recibir-envios" ayuda={<>Lo que Compras mandó a {sede} y lo que llegó sin aviso. Se cuenta modelo por modelo y entra a su almacén.</>}>
-          Envíos · {sede}
-        </TituloSeccion>
-        {accionTitulo && <div className={accionCelular ? "@max-[767.98px]:hidden" : undefined}>{accionTitulo}</div>}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* En el teléfono, una sola fila que se desliza (`pildoras-desliza`, como Cambios y Compras): en dos renglones empujaba la lista hacia abajo. */}
-        <div role="group" aria-label="Qué envíos ver" data-guia="recibir.envios-vista" className="pildoras-desliza gap-2 sm:flex-wrap" suppressHydrationWarning>
-          {VISTAS_DE_ENVIOS.map((v) => (
-            <button key={v.clave} type="button" className="pildora-cayla" aria-pressed={vista === v.clave} data-guia={v.clave === "terminados" ? "recibir.envios-terminados" : undefined} onClick={() => cambiarVista(v.clave)}>
-              {v.texto}
-              <Globito n={cuenta[v.clave]} sobreOscuro={vista === v.clave} />
-            </button>
-          ))}
+    <div className="rp">
+      <PlacasDeRecibir filas={todas} hoy={hoy} onCerrar={() => setCerrandoJuntos(true)} />
+      <section data-guia="recibir.envios" className="rp-lista" aria-labelledby="recibir-envios">
+        <h2 id="recibir-envios" className="sr-only">
+          Envíos de {sede}
+        </h2>
+        <div className="rp-herr">
+          <div data-guia="recibir.envios-vista" className="min-w-0 max-w-full">
+            <SegmentoDeslizante
+              forma="modo"
+              etiqueta="Qué envíos ver"
+              valor={vista}
+              onCambio={(v) => cambiarVista(v as VistaDeEnvios)}
+              opciones={VISTAS_DE_ENVIOS.map((v) => ({ clave: v.clave, etiqueta: v.texto, conteo: cuenta[v.clave], ...(v.clave === "cerrados" && ANCLA_CERRADOS) }))}
+            />
+          </div>
+          <div className="rp-busca">
+            <Buscador
+              valor={busqueda}
+              onCambio={setBusqueda}
+              placeholder="Marca, prenda o número" // sugerir-fijo: dice en qué se busca, no depende de nada elegido antes
+              etiqueta="Buscar un envío por marca, prenda, proveedor, número o guía"
+              guia="recibir.envios-buscar"
+            />
+            <div className="rp-filtros" data-guia="recibir.envios-filtrar">
+              <DesplegablePildora icono={SlidersHorizontal} etiqueta="Filtros" opciones={opciones} queCuenta={ENVIOS} anchoMinimo={290} varias={{ valores: filtros, onValores: setFiltros, alternar: alternarFiltro }} />
+              {filtros.length > 0 && (
+                <span aria-hidden className="rp-filtros-n">
+                  {filtros.length}
+                </span>
+              )}
+            </div>
+          </div>
         </div>
-        <Buscador
-          valor={busqueda}
-          onCambio={setBusqueda}
-          placeholder="Envío, guía, proveedor, marca u orden" // sugerir-fijo: dice por qué se puede buscar; no depende de nada elegido antes
-          etiqueta="Buscar un envío por su número, su guía, su proveedor, su marca o su orden"
-          guia="recibir.envios-buscar"
-          className="w-full sm:max-w-xs"
-        />
-        {vista !== "recibir" && (
-          <EnlaceVer href="/recibir?vista=recibidas" guia="recibir.ver-todo">
-            Ver todo lo recibido
-          </EnlaceVer>
+        {filtros.length > 0 && (
+          <div className="rp-puestos">
+            {filtros.map((x) => (
+              <FiltroPuesto key={x} onQuitar={() => setFiltros((f) => alternarFiltro(f, x))} etiqueta={`Quitar ${textoDeFiltro(x)}`}>
+                {textoDeFiltro(x)}
+              </FiltroPuesto>
+            ))}
+            <BotonLimpiar onClick={() => setFiltros([])}>Limpiar filtros</BotonLimpiar>
+          </div>
         )}
-        {accionCelular && <div className="ml-auto @min-[768px]:hidden">{accionCelular}</div>}
-      </div>
-      {sinLeerPorRecibir && vista !== "terminados" && (
-        <Aviso tono="atencion" chico titulo="No se pudieron leer los envíos por recibir">
-          Recarga la página. Lo que quedó por terminar y lo terminado sí se ve.
-        </Aviso>
-      )}
-      {deLaVista.length === 0 ? (
-        sinLeerPorRecibir && vista !== "terminados" ? null : <Vacio icono={<PackageCheck />} titulo={vista === "terminados" ? "Todavía no hay nada terminado" : "Nada por recibir"}>
-          {vista === "terminados" ? "Lo que se termine de recibir aparece aquí." : `Todo lo que llegó a ${sede} ya está recibido. Si llegó algo que no esperabas, ábrelo con «Sin aviso».`}
-        </Vacio>
-      ) : (
-        <TablaViva
-          tabla={tabla}
-          clave={(f) => f.clave}
-          etiqueta={`Envíos de ${sede}`}
-          sustantivo={ENVIO}
-          hoy={hoy}
-          total={deLaVista.length}
-          cola={COLA[vista]}
-          suma={(v) => `${sumaDe(v, (f) => f.unidades).toLocaleString("es-PE")} prendas`}
-          deAfuera={deAfuera}
-          onAbrir={abrir}
-          abierta={(f) => abierta?.clave === f.clave}
-          guiaFila="recibir.envios-fila"
+        {faltaLeer && (
+          <div className="p-4">
+            <Aviso tono="atencion" chico titulo="No se pudieron leer los envíos por recibir">
+              Recarga la página. Lo que quedó por terminar y lo cerrado sí se ve.
+            </Aviso>
+          </div>
+        )}
+        {visibles.length > 0 ? (
+          <ul>
+            {visibles.slice(0, quedan > 0 ? cuantas : undefined).map((f, i) => (
+              <Fila key={f.clave} f={f} hoy={hoy} primera={i === 0} onAbrir={() => abrir(f)} onAnular={() => setAnulando(f)} />
+            ))}
+          </ul>
+        ) : faltaLeer ? null : q || filtros.length > 0 ? (
+          <Vacio icono={<SearchX />} titulo={q ? `Ningún envío con «${q}»` : "Ningún envío con esos filtros"} />
+        ) : (
+          <Vacio icono={<PackageCheck />} titulo={VACIA[vista].titulo}>
+            {VACIA[vista].texto(sede)}
+          </Vacio>
+        )}
+        {(quedan > 0 || cuantas > POR_VEZ) && (
+          <BotonVerMas abierto={quedan === 0} onCambiar={(abrirMas) => setCuantas(abrirMas ? cuantas + POR_VEZ : POR_VEZ)} texto={quedan > POR_VEZ ? `Ver ${POR_VEZ} más de ${quedan}` : `Ver ${quedan} más`} />
+        )}
+        {vista === "cerrados" && !q && (
+          <div className="rp-abajo">
+            {recibidos.length >= TERMINADOS_MAXIMO && <p className="rp-sub">Las {TERMINADOS_MAXIMO} llegadas más recientes.</p>}
+            <EnlaceVer href="/recibir?vista=recibidas" guia="recibir.ver-todo">
+              Ver todo lo recibido
+            </EnlaceVer>
+          </div>
+        )}
+      </section>
+
+      {cerrandoJuntos && <CerrarVarios completos={enviosPorCerrar(todas)} hoy={hoy} onCerrados={() => router.refresh()} onClose={() => setCerrandoJuntos(false)} />}
+      {anulando && (
+        <AnularVacio
+          envio={anulando}
+          onCerrar={() => setAnulando(null)}
+          onAnulado={() => {
+            setAnulando(null);
+            router.refresh();
+          }}
         />
       )}
-      {vista !== "recibir" && recibidos.length >= TERMINADOS_MAXIMO && <p className="nota-cayla">De lo terminado se muestran las {TERMINADOS_MAXIMO} llegadas más recientes. Para ver el resto, «Ver todo lo recibido».</p>}
-
       {abierta?.estado === "terminado" && abierta.recibido && <EnvioAbierto envio={abierta.recibido} costos={costos} onClose={() => setAbierta(null)} />}
       {abierta?.estado === "en_camino" && abierta.envio && <HojaDetalle envio={abierta.envio} sede={sede} onCerrar={() => setAbierta(null)} />}
       {abierta?.estado === "sin_guia" && abierta.orden && <HojaRecibirSinGuia orden={abierta.orden} sede={sede} onCerrar={() => setAbierta(null)} />}
-    </section>
+    </div>
   );
+}
+
+/** Lo que se hace con un envío, en una palabra; quien hizo la orden no la recibe (decisión 17). */
+function Accion({ f, hoy, onAbrir, onAnular }: { f: FilaDeEnvio; hoy: string; onAbrir: () => void; onAnular: () => void }) {
+  const cual = f.numero ?? "el envío";
+  if (f.estado === "terminado")
+    return (
+      <Boton type="button" peso="discreto" onClick={onAbrir} aria-label={`Ver ${cual}`}>
+        Ver
+      </Boton>
+    );
+  if (f.creadoPorMi) return <span className="rp-sub">{TEXTO_LA_RECIBE_OTRA}</span>;
+  if (paraAnular(f, hoy))
+    return (
+      <Boton type="button" peso="discreto" onClick={onAnular} aria-label={`Anular ${cual}`}>
+        Anular
+      </Boton>
+    );
+  if (f.href) {
+    const verbo = f.estado === "por_terminar" ? "Terminar" : vistaDe(f) === "cerrar" ? "Cerrar" : "Seguir";
+    return (
+      <BotonEnlace href={f.href} peso="fantasma" aria-label={`${verbo} ${cual}`}>
+        {verbo}
+      </BotonEnlace>
+    );
+  }
+  // Abre la hoja con lo que trae: ahí se empieza a recibir o, en una orden sin guía, se dice que llegó (decisión 48).
+  return (
+    <Boton type="button" peso="fantasma" onClick={onAbrir} aria-label={`Abrir ${f.numero ?? f.sinNumero ?? "el envío"}: ver lo que trae y empezar a recibir`}>
+      Abrir
+    </Boton>
+  );
+}
+
+/** Un envío: las fotos y las marcas primero, como se reconoce la caja (ADR-0644); su código; desde cuándo; cuánto falta, y qué hacer. */
+function Fila({ f, hoy, primera, onAbrir, onAnular }: { f: FilaDeEnvio; hoy: string; primera: boolean; onAbrir: () => void; onAnular: () => void }) {
+  const codigo = f.numero ?? f.sinNumero ?? "Envío";
+  // Casi siempre llega de muchos proveedores (Felipe 2026-11-17): sus nombres están en lo que la fila abre, en el globo y en el buscador.
+  const nombre = marcasDichas(f.marcas) ?? marcasDichas(f.proveedores) ?? (sinNadaContado(f) ? "Sin prendas" : codigo);
+  const dia = diaLima(f.instante);
+  const parte = f.estado === "terminado" ? null : parteEnStock(f);
+  return (
+    <li className="rp-env" data-guia={primera ? "recibir.envios-fila" : undefined}>
+      <FotosDeLaFila prendas={f.prendas} />
+      <span className="rp-que">
+        <button type="button" onClick={onAbrir} className="rp-nombre" title={[f.marcas.join(", "), f.proveedores.join(", ")].filter(Boolean).join(". ") || undefined}>
+          {nombre}
+        </button>
+        <span className="rp-sub tabular-nums">
+          {nombre === codigo ? null : codigo}
+          {/* ADR-0721: un fardo de bolsas dice cuántas trae (se abre por su número en el contador). */}
+          {f.bolsas > 0 && ` (${f.bolsas} ${f.bolsas === 1 ? "bolsa" : "bolsas"})`}
+        </span>
+      </span>
+      <span className="rp-fecha">
+        <b>{dia ? fechaDiaMes(dia, hoy) : "—"}</b>
+        {dia && <span className="rp-sub">{haceCuanto(f, hoy)}</span>}
+      </span>
+      <span className="rp-avance" data-guia={primera ? "recibir.envios-recibido" : undefined}>
+        {parte !== null && <BarraAvance pct={parte * 100} color={f.faltan > 0 ? "var(--color-avance-medio)" : undefined} decorativa />}
+        <span>{textoAvance(f)}</span>
+      </span>
+      <span className="rp-accion">
+        <Accion f={f} hoy={hoy} onAbrir={onAbrir} onAnular={onAnular} />
+      </span>
+    </li>
+  );
+}
+
+/** Cerrar de una vez los completos, con su propia firma: se pide recién al abrir la hoja. */
+function CerrarVarios(p: Omit<ComponentProps<typeof CerrarJuntos>, "responsable">) {
+  return <CerrarJuntos {...p} responsable={useResponsable()} />;
+}
+
+/** Anular desde la lista un envío que nadie contó: la misma hoja que dentro del envío. Con su propia firma, que se pide recién al abrirla. */
+function AnularVacio({ envio, onCerrar, onAnulado }: { envio: FilaDeEnvio; onCerrar: () => void; onAnulado: () => void }) {
+  const responsable = useResponsable();
+  // La lista se leyó hace un rato: si alguien empezó a contarlo después, la hoja lo dice («Se descartan N prendas contadas») en vez de
+  // prometer que nadie contó nada (auditoría 2026-12-30). Si la lectura falla, queda lo que decía la lista.
+  const [contadas, setContadas] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    void leerConteos(envio.clave).then(({ conteos }) => {
+      if (vivo && conteos) setContadas(conteos.conteos.reduce((a, c) => a + c.contadas, 0));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [envio.clave]);
+  return <CancelarRecepcion detalle={{ id: envio.clave, numero: envio.numero ?? "el envío", version: envio.version ?? 0 }} contadas={contadas} responsable={responsable} onCancelado={onAnulado} onCerrar={onCerrar} />;
 }

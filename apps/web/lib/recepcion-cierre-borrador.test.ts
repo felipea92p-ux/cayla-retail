@@ -2,18 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   anotarCostoParaElCierre,
   borrarBorradorDelCierre,
-  conCostosDecididos,
   conLoDecidido,
   costoAnotadoDePrenda,
-  costosCambiados,
-  costosDeCombinacionCambiados,
   decisionCambiada,
-  estabaEnCerrar,
   FOTO_VACIA,
   guardarBorradorDelCierre,
   hayAlgoDecidido,
   leerBorradorDelCierre,
-  recordarEnCerrar,
   type FotoDelCierre,
 } from "./recepcion-cierre-borrador";
 import { DECISION_VACIA, type DecisionCierre } from "./recepcion-conteo-reglas";
@@ -59,28 +54,12 @@ describe("lo que se guarda: solo lo que la persona cambió", () => {
     expect(conLoDecidido(inicial, undefined)).toBe(inicial);
   });
 
-  it("el costo propio de una prenda: solo el distinto, y se pone encima de lo que trae", () => {
-    const iniciales = { "item:l1": { p1: "30.00", p2: "31.00" } };
-    const ahora = { "item:l1": { p1: "30.00", p2: "33.00" }, "item:l2": { p3: "12.00" } };
-    expect(costosCambiados(iniciales, ahora)).toEqual({ "item:l1": { p2: "33.00" }, "item:l2": { p3: "12.00" } });
-    expect(costosCambiados(iniciales, iniciales)).toEqual({});
-    expect(conCostosDecididos(iniciales, { "item:l1": { p2: "33.00" } })).toEqual({ "item:l1": { p1: "30.00", p2: "33.00" } });
-  });
-
-  it("el costo por combinación se recuerda entero, y no se recuerda si es el que venía", () => {
-    expect(costosDeCombinacionCambiados({ v1: 30 }, { v1: 30 })).toBeNull();
-    expect(costosDeCombinacionCambiados({ v1: 30 }, { v1: 35 })).toEqual({ v1: 35 });
-    expect(costosDeCombinacionCambiados({ v1: 30 }, {})).toEqual({});
-  });
-
   it("dice si hay algo decidido", () => {
     expect(hayAlgoDecidido(FOTO_VACIA)).toBe(false);
     expect(hayAlgoDecidido({ ...FOTO_VACIA, decisiones: { "item:l1": {} } })).toBe(false);
     expect(hayAlgoDecidido(conCausa)).toBe(true);
     expect(hayAlgoDecidido({ ...FOTO_VACIA, nota: "Llegó en dos bolsas" })).toBe(true);
     expect(hayAlgoDecidido({ ...FOTO_VACIA, guia: "T001-1" })).toBe(true);
-    expect(hayAlgoDecidido({ ...FOTO_VACIA, cambiosPrecio: { v1: { valor: 99, valeEn: "sede" } } })).toBe(true);
-    expect(hayAlgoDecidido({ ...FOTO_VACIA, duenoId: "e1" })).toBe(true);
   });
 });
 
@@ -89,12 +68,8 @@ describe("guardar y volver a leer", () => {
     const foto: FotoDelCierre = {
       decisiones: { "item:l1": { faltanteCausa: "no_vino", costo: "35.00" }, "item:l2": { sobranteCausa: "otro", nota: "Una muestra" } },
       costosPrenda: { "item:l1": { p1: "40.00" } },
-      cambiosCosto: { v1: 41.5 },
-      cambiosPrecio: { v1: { valor: 99.9, valeEn: "todas" } },
       nota: "Llegó en dos bolsas",
       guia: "T001-000342",
-      proveedorId: "p1",
-      duenoId: "e1",
     };
     expect(guardarBorradorDelCierre("e1", 0, foto)).toBe(true);
     expect(leerBorradorDelCierre("e1", 0)).toEqual(foto);
@@ -155,57 +130,13 @@ describe("lo leído se valida: uno viejo o a medias no rompe la pantalla", () =>
       cambiosPrecio: { v1: { valor: 10, valeEn: "marte" }, v2: { valor: 20, valeEn: "sede" }, v3: 8 },
       nota: 12,
       guia: 8,
-      proveedorId: null,
     });
     expect(leerBorradorDelCierre("e1", 0)).toEqual({
       decisiones: { "item:l1": { faltanteCausa: "no_vino" } },
       costosPrenda: { "item:l1": { p1: "40.00" } },
-      cambiosCosto: { v2: 12 },
-      cambiosPrecio: { v2: { valor: 20, valeEn: "sede" } },
       nota: "",
       guia: null,
-      proveedorId: "",
-      duenoId: "",
     });
-  });
-});
-
-describe("nunca rompe la pantalla si el navegador no deja", () => {
-  it("con el almacén bloqueado, leer no encuentra nada y guardar dice que no guardó", () => {
-    const bloqueado = {
-      getItem: () => {
-        throw new Error("bloqueado");
-      },
-      setItem: () => {
-        throw new Error("lleno");
-      },
-      removeItem: () => {
-        throw new Error("bloqueado");
-      },
-    };
-    vi.stubGlobal("window", { localStorage: bloqueado, sessionStorage: bloqueado });
-    expect(leerBorradorDelCierre("e1", 0)).toBeNull();
-    expect(guardarBorradorDelCierre("e1", 0, conCausa)).toBe(false);
-    expect(() => borrarBorradorDelCierre("e1")).not.toThrow();
-    expect(estabaEnCerrar("e1")).toBe(false);
-    expect(() => recordarEnCerrar("e1", true)).not.toThrow();
-  });
-
-  it("en el servidor no hay nada", () => {
-    vi.unstubAllGlobals();
-    expect(leerBorradorDelCierre("e1", 0)).toBeNull();
-    expect(estabaEnCerrar("e1")).toBe(false);
-  });
-});
-
-describe("volver a Cerrar al recargar: por pestaña", () => {
-  it("recuerda y olvida", () => {
-    expect(estabaEnCerrar("e1")).toBe(false);
-    recordarEnCerrar("e1", true);
-    expect(estabaEnCerrar("e1")).toBe(true);
-    expect(estabaEnCerrar("e2")).toBe(false);
-    recordarEnCerrar("e1", false);
-    expect(estabaEnCerrar("e1")).toBe(false);
   });
 });
 
@@ -251,5 +182,25 @@ describe("el costo escrito al crear la prenda llega también a «Llevar al stock
   it("un texto vacío no cuenta como costo anotado", () => {
     guardarBorradorDelCierre("envio-9", 0, { ...FOTO_VACIA, costosPrenda: { "extra:0": { "prod-1": "  " } } });
     expect(costoAnotadoDePrenda("envio-9", 0, "extra:0", "prod-1")).toBeNull();
+  });
+});
+
+describe("nunca rompe la pantalla si el navegador no deja", () => {
+  it("con el almacén bloqueado, leer no encuentra nada y guardar dice que no guardó", () => {
+    const bloqueado = {
+      getItem: () => {
+        throw new Error("bloqueado");
+      },
+      setItem: () => {
+        throw new Error("lleno");
+      },
+      removeItem: () => {
+        throw new Error("bloqueado");
+      },
+    };
+    vi.stubGlobal("window", { localStorage: bloqueado, sessionStorage: bloqueado });
+    expect(leerBorradorDelCierre("e1", 0)).toBeNull();
+    expect(guardarBorradorDelCierre("e1", 0, conCausa)).toBe(false);
+    expect(() => borrarBorradorDelCierre("e1")).not.toThrow();
   });
 });

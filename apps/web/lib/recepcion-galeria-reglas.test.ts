@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coloresDeLaPrenda, galeriaDePrendas, leerRecibidasDelProveedor, parecidoPorPlata, porQueArriba, referenciaComun, referenciaDe } from "./recepcion-galeria-reglas";
+import { coloresDeLaPrenda, galeriaDePrendas, leerRecibidasDelProveedor, parecidoPorPlata, porQueArriba, referenciaDe } from "./recepcion-galeria-reglas";
 import type { PrendaRecepcion, VarianteRecepcion } from "./recepcion-envio-reglas";
 
 const variante = (color: string | null, hex: string | null = null, codigo: string | null = null): VarianteRecepcion => ({
@@ -167,11 +167,5 @@ describe("referenciaDe y referenciaComun", () => {
     expect(referenciaDe("", null)).toBeNull();
     expect(referenciaDe("abc", 0)).toBeNull();
     expect(referenciaDe(null, 79)).toEqual({ costo: null, precio: 79 });
-  });
-
-  it("solo lo que comparten todas las líneas", () => {
-    expect(referenciaComun([{ costo: 35, precio: 79 }, { costo: 35, precio: 89 }])).toEqual({ costo: 35, precio: null });
-    expect(referenciaComun([{ costo: 35, precio: 79 }, { costo: 40, precio: 89 }])).toBeNull();
-    expect(referenciaComun([])).toBeNull();
   });
 });

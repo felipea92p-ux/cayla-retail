@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recibir mercadería | Maqueta CAYLA</title>
+<meta name="claude:search" content="Maqueta navegable del módulo Recibir mercadería de un ERP de tiendas de ropa. Se elige la prenda por foto o búsqueda, se tocan las tallas que llegaron, se lleva al stock y se cierra el envío. Se ve en computadora y celular, en claro y oscuro. Prototipo, recepción de mercadería, inventario.">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<nav class="barra" aria-label="Controles de la maqueta">
+  <b>Maqueta</b>
+  <span class="grupo"><button data-a="ir" data-v="portada">Portada</button><button data-a="ir" data-v="contar">Por foto</button><button data-a="ir" data-v="tocar">Tallas</button><button data-a="ir" data-v="nueva">Prenda nueva</button><button data-a="ir" data-v="aviso">Compra en camino</button><button data-a="ir" data-v="varios">Cerrar juntos</button></span>
+  <button class="suelto fin" data-a="volumen" aria-pressed="false">Mucho volumen</button>
+  <button class="suelto" data-a="hoja" data-v="todo">Todas las funciones</button>
+  <button class="suelto" data-a="hoja" data-v="notas">Qué cambia</button>
+  <span class="grupo"><button data-a="vista" data-v="pantalla">Computadora</button><button data-a="vista" data-v="celular">Celular</button></span>
+  <span class="grupo"><button data-a="tema" data-v="claro">Claro</button><button data-a="tema" data-v="oscuro">Oscuro</button></span>
+  <button class="suelto" data-a="reiniciar">Reiniciar</button>
+</nav>
+<button class="barra-abre" data-a="abre-barra" aria-label="Controles de la maqueta">Maqueta</button>
+<div class="lugar"><main class="marco" id="marco" data-tema="claro" data-vista="pantalla"></main></div>
+<script src="iconos.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+<script src="funciones.js"></script>
+</body>
+</html>

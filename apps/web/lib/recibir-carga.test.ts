@@ -31,7 +31,7 @@ const lote = (n: number, despachoId: string | null) => ({
   proveedor: { nombre: "Proveedor" },
 });
 
-type Opciones = { sinContarPrimero?: boolean; sinColumnaDeEnvio?: boolean | "error raro"; fallaCatalogo?: boolean };
+type Opciones = { sinContarPrimero?: boolean; sinPortada?: boolean; sinColumnaDeEnvio?: boolean | "error raro"; fallaCatalogo?: boolean };
 const base = (o: Opciones = {}): Respuestas => ({
   tablas: {
     // Con `activo`: desde ADR-0765 salen de la copia guardada de TODOS los proveedores y la pantalla se queda con los activos.
@@ -76,6 +76,7 @@ const base = (o: Opciones = {}): Respuestas => ({
     fn_envios_a_medias: [],
     fn_compras_pagadas_hacia: [],
     fn_envio_conteos: {},
+    fn_portada_de_recibir: o.sinPortada ? { error: { message: "Could not find the function retail.fn_portada_de_recibir", code: "PGRST202" } } : [{ id: ENVIO, estado: "abierto", sin_aviso: true, contadas: 3, en_stock: 1, faltan: 2 }],
     resumen_recepciones: [{}],
     listar_recepciones_compras: [{ lote_id: "lote-1", fecha_recepcion: ahora, proveedor_id: "pr1", compra_id: COMPRA }],
   },
@@ -101,13 +102,14 @@ describe("Recibir ▸ «Llegó mercadería», la vista que abre (antes: 26 consu
         "rpc:fn_consignantes",
         "rpc:fn_envios_por_recibir",
         "rpc:fn_ordenes_directas_por_recibir",
+        "rpc:fn_portada_de_recibir",
         "rpc:fn_recepcion_pendientes",
         "rpc:listar_compras_operativo",
         "rpc:recepciones_sin_comprobante",
         "transferencias",
       ],
-      // 2. Lo que depende de una respuesta: lo de cada lote recibido, lo de la puerta que cuenta primero y lo contado del envío sin aviso.
-      ["movimientos", "rpc:fn_compras_pagadas_hacia", "rpc:fn_envio_conteos", "rpc:fn_envios_a_medias", "rpc:fn_llegada_de_lotes", "rpc:fn_nombres_personas"],
+      // 2. Lo que depende de una respuesta: lo de cada lote recibido y lo de la puerta que cuenta primero.
+      ["movimientos", "rpc:fn_compras_pagadas_hacia", "rpc:fn_envios_a_medias", "rpc:fn_llegada_de_lotes", "rpc:fn_nombres_personas"],
     ]);
     expect(m.consultas).toHaveLength(16);
   });
@@ -134,13 +136,22 @@ describe("Recibir ▸ «Llegó mercadería», la vista que abre (antes: 26 consu
     expect(d.proveedores.map((p) => p.nombre)).toEqual(["Proveedor"]);
     expect(d.porRecibir.filas.map((c) => c.documento)).toEqual(["F001-1"]);
     expect(d.deOrdenes?.envios.map((e) => e.id)).toEqual([ENVIO]);
-    expect([...d.conteosSinAviso.keys()]).toEqual([ENVIO]);
+    expect(d.portada?.[ENVIO]).toMatchObject({ contadas: 3, enStock: 1, faltan: 2 });
+    expect(d.conteosSinAviso.size).toBe(0);
     expect(d.costos).toEqual({ "lote-1": { costo: null, sinCosto: true } });
     // Cada lote con su envío (de su propia fila), cuándo llegó, quién lo recibió y sus unidades.
     expect(d.recibidos.map((r) => [r.loteId, r.despachoId, r.envioNumero !== null, r.llegoEn, r.recibidoPor, r.unidades, r.conFactura, r.documento])).toEqual([
       ["lote-1", ENVIO_DE_UN_LOTE, true, ahora, "Ana A.", 3, false, null],
       ["lote-2", null, false, null, "Ana A.", 2, true, "F001-1"],
     ]);
+  });
+
+  it("la web publicada antes que la migración de la portada: lo contado se pide envío por envío, como antes, y la portada queda en nada", async () => {
+    const m = await peticion(base({ sinPortada: true }), () => carga.cargarLlegada({ ...LIDER, puedeAgregarProveedor: true }));
+    expect(m.rondas).toHaveLength(2);
+    expect(conteo(m.consultas)).toMatchObject({ "rpc:fn_envio_conteos": 1 });
+    expect(m.resultado.portada).toBeNull();
+    expect([...m.resultado.conteosSinAviso.keys()]).toEqual([ENVIO]);
   });
 
   it("quien no está en una tienda no pregunta por la consignación, y quien no ve el dinero no pide los costos", async () => {

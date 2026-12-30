@@ -9,12 +9,14 @@ import { Boton, CampoTexto, Interruptor } from "@/components/ui/campos";
 import { Buscador } from "@/components/ui/Buscador";
 import { Vacio } from "@/components/ui/Vacio";
 import { Modal } from "@/components/ui/Modal";
-import { BotonSinAviso, useSinAviso } from "./SinAvisoContexto";
+import { BotonVerMas } from "@/components/ui/VerMas";
+import { useSinAviso } from "./SinAvisoContexto";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { ProveedorNuevoRecepcion } from "@/components/recepcion-conteo/ProveedorNuevoRecepcion";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import { diaMes } from "@/lib/fechas-lima";
+import { listaDicha } from "@/lib/lista-dicha";
 import { proveedoresParaPedir } from "@/lib/proveedores-reglas";
 import { urlContraFactura } from "@/lib/llegada-reglas";
 import { useResponsable } from "@/lib/useResponsable";
@@ -40,7 +42,6 @@ export function LlegoSinAviso({
   proveedores,
   facturas,
   comprasPagadas = [],
-  hayListaArriba = false,
 }: {
   ubicacionId: string;
   ubicacionEtiqueta: string;
@@ -49,14 +50,14 @@ export function LlegoSinAviso({
   facturas: readonly FacturaPorRecibir[];
   /** ADR-0636: las compras ya pagadas que vienen a esta sede (sin montos). Si lo que llegó es una de ellas, no se recibe por aquí. */
   comprasPagadas?: readonly CompraPagada[];
-  /** Arriba hay envíos u órdenes de Compras para esta sede: esta tarjeta es para lo que NO está en esa lista (formidable, 2026-10-14). */
-  hayListaArriba?: boolean;
 }) {
   const router = useRouter();
   const responsable = useResponsable();
   const [proveedorId, setProveedorId] = useState("");
   // «Todo es de un solo proveedor»: apagado (lo normal), el envío se abre sin proveedor y cada marca dice el suyo.
   const [deUnoSolo, setDeUnoSolo] = useState(false);
+  // La hoja corta (ADR-0781): casi siempre basta con decir quién recibe. El proveedor y la guía, que son de excepción, se piden con un toque.
+  const [conDatos, setConDatos] = useState(false);
   const [guia, setGuia] = useState("");
   const [buscar, setBuscar] = useState("");
   const [token] = useState(() => crypto.randomUUID());
@@ -91,7 +92,7 @@ export function LlegoSinAviso({
   const campos = useGuiaCampos(
     [
       ...(deUnoSolo ? [{ id: "sin-aviso-proveedor", nombre: "De qué proveedor", requerido: true, hecho: proveedorId !== "", pendiente: "Elige el proveedor, o apaga «Todo es de un solo proveedor»." }] : []),
-      { id: "sin-aviso-guia", nombre: "Número de guía", requerido: false, hecho: guia.trim() !== "", pendiente: "Si vino con guía, escribe su número." },
+      ...(conDatos ? [{ id: "sin-aviso-guia", nombre: "Número de guía", requerido: false, hecho: guia.trim() !== "", pendiente: "Si vino con guía, escribe su número." }] : []),
       { id: "sin-aviso-quien", nombre: "Quién recibe", requerido: true, hecho: responsable.listo, pendiente: "Elige quién recibe." },
     ],
   );
@@ -129,13 +130,10 @@ export function LlegoSinAviso({
   return (
     <>
     <div id="sin-aviso" className="scroll-mt-6 space-y-4">
-    {/* Con lista arriba, el botón vive a la derecha del título de la tabla; sin ella, aquí. Solo el botón: una frase al lado lo repetía
-        (Felipe 2026-12-07: «lo mínimo necesario»). */}
-    {!hayListaArriba && <BotonSinAviso abierto={abierto} onCambiar={() => setAbierto((a) => !a)} />}
     {abierto && (
       <Modal
         // Sin bajada (Felipe 2026-12-07: «demasiado texto innecesario, información que nadie lee»): el título ya dice qué es.
-        titulo={hayListaArriba ? "¿Llegó algo que no está en la lista?" : "¿Llegó algo sin aviso?"}
+        titulo="¿Llegó algo sin aviso?"
         tamano="mediana"
         onClose={() => setAbierto(false)}
         bloqueado={abriendo}
@@ -162,7 +160,7 @@ export function LlegoSinAviso({
                     <li key={c.papelId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span>
                         {lineaDeLaCompra(c, false)}
-                        {c.fecha ? ` · comprada el ${diaMes(c.fecha)}` : ""}
+                        {c.fecha ? `, comprada el ${diaMes(c.fecha)}` : ""}
                       </span>
                       {c.envios[0] ? (
                         <Link href={`/recibir/envio/${c.envios[0].id}`} className="btn-cayla btn-enlace">
@@ -194,7 +192,27 @@ export function LlegoSinAviso({
               )}
             </Aviso>
           )}
-          <div className="space-y-2">
+          {!sinTurno && (
+            <CampoGuiado id="sin-aviso-quien" guia={campos}>
+              <p className="mb-1.5 text-sm font-semibold text-tinta">{campos.etiqueta("sin-aviso-quien", "Quién recibe")}</p>
+              <ComboResponsable control={responsable} compacto conTitulo />
+            </CampoGuiado>
+          )}
+          {conDatos ? (
+            <CampoGuiado id="sin-aviso-guia" guia={campos}>
+              <CampoTexto
+                etiqueta={campos.etiqueta("sin-aviso-guia", "Número de guía (opcional)")}
+                value={guia}
+                maxLength={TOPES_CONTEO.guia}
+                onChange={(e) => setGuia(e.target.value)}
+                // sugerir-fijo: el formato de un número de guía no depende de nada elegido antes
+                placeholder="Ej. T001-000342"
+              />
+            </CampoGuiado>
+          ) : (
+            <BotonVerMas forma="enlace" abierto={false} onCambiar={() => setConDatos(true)} texto="Trae guía o es de un solo proveedor" />
+          )}
+          {conDatos && (
             <Interruptor
               etiqueta="Todo es de un solo proveedor"
               activo={deUnoSolo}
@@ -203,7 +221,7 @@ export function LlegoSinAviso({
                 if (!v) setProveedorId("");
               }}
             />
-          </div>
+          )}
           {deUnoSolo && (
           <CampoGuiado id="sin-aviso-proveedor" guia={campos}>
             <p className="mb-1.5 text-sm font-semibold text-tinta">{campos.etiqueta("sin-aviso-proveedor", "¿De qué proveedor?")}</p>
@@ -225,7 +243,7 @@ export function LlegoSinAviso({
                     </span>
                     <span className="min-w-0 flex-1">
                       <b className="block truncate text-detalle text-tinta">{p.nombre}</b>
-                      {(p.marcas ?? []).length > 0 && <small className="block truncate text-sm text-taupe">{(p.marcas ?? []).join(" · ")}</small>}
+                      {(p.marcas ?? []).length > 0 && <small className="block truncate text-sm text-taupe">{listaDicha(p.marcas ?? [])}</small>}
                     </span>
                     {p.id === proveedorId && <Check aria-hidden className="h-4 w-4 text-verde" />}
                   </button>
@@ -260,33 +278,14 @@ export function LlegoSinAviso({
                   <Link key={f.id} href={urlContraFactura(f.id)} className="btn-cayla btn-secundario btn-chico h-auto flex-wrap justify-start whitespace-normal text-left">
                     Sí, viene con la {f.documento}
                     <span className="font-normal text-taupe">
-                      {" "}· {f.pendientes} {f.pendientes === 1 ? "prenda" : "prendas"}
-                      {f.fechaEmision ? ` · ${diaMes(f.fechaEmision)}` : ""}
+                      , {f.pendientes} {f.pendientes === 1 ? "prenda" : "prendas"}
+                      {f.fechaEmision ? ` del ${diaMes(f.fechaEmision)}` : ""}
                     </span>
                   </Link>
                 ))}
               </div>
             </div>
           )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <CampoGuiado id="sin-aviso-guia" guia={campos}>
-              <CampoTexto
-                etiqueta={campos.etiqueta("sin-aviso-guia", "Número de guía (opcional)")}
-                value={guia}
-                maxLength={TOPES_CONTEO.guia}
-                onChange={(e) => setGuia(e.target.value)}
-                // sugerir-fijo: el formato de un número de guía no depende de nada elegido antes
-                placeholder="Ej. T001-000342"
-              />
-            </CampoGuiado>
-            {!sinTurno && (
-              <CampoGuiado id="sin-aviso-quien" guia={campos}>
-                <p className="mb-1.5 text-sm font-semibold text-tinta">{campos.etiqueta("sin-aviso-quien", "Quién recibe")}</p>
-                <ComboResponsable control={responsable} compacto />
-              </CampoGuiado>
-            )}
-          </div>
 
           {error && (
             <Aviso tono="error" titulo="No se pudo abrir">

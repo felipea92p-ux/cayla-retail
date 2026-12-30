@@ -40,6 +40,8 @@ describe("leer lo que responde la base", () => {
   });
   it("lee la tanda y sus líneas", () => {
     expect(leerResultadoDeSalida({ salida_id: "s", unidades: 2, repetido: true, lineas: [{ variante_id: "v", cantidad: 2 }] })).toEqual({ salidaId: "s", unidades: 2, repetido: true, lineas: [{ varianteId: "v", cantidad: 2 }] });
+    // Lo dañado va a la cuarentena: ni etiqueta ni «Bajar al piso».
+    expect(leerResultadoDeSalida({ salida_id: "s", unidades: 6, lineas: [{ variante_id: "a", cantidad: 1, danadas: 1 }, { variante_id: "b", cantidad: 5, danadas: 2 }] })).toMatchObject({ unidades: 6, danadas: 3, lineas: [{ varianteId: "b", cantidad: 3 }] });
     expect(leerSalidas([{ id: "s", producto_id: "p", prenda: "Polo", unidades: 2, quien: "Ana", creado_en: "x", lineas: [] }])[0]).toMatchObject({ id: "s", prenda: "Polo", quien: "Ana" });
   });
 });

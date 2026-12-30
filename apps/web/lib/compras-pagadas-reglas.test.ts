@@ -29,8 +29,8 @@ describe("las compras pagadas que vienen a una tienda (ADR-0636)", () => {
     expect(dondeEsta(sinMandar!)).toBe("quien la compró todavía no la manda");
     expect(dondeEsta(aMedias!)).toBe("viene en ENV-0016 (faltan mandar 1 prenda)");
     expect(dondeEsta(dos!)).toBe("viene en ENV-0016 y ENV-0017");
-    expect(lineaDeLaCompra(enCamino!, true)).toBe("Textiles Sol · 46 prendas · viene en ENV-0016");
-    expect(lineaDeLaCompra(sinMandar!, false)).toBe("8 prendas · quien la compró todavía no la manda");
+    expect(lineaDeLaCompra(enCamino!, true)).toBe("46 prendas de Textiles Sol, viene en ENV-0016");
+    expect(lineaDeLaCompra(sinMandar!, false)).toBe("8 prendas, quien la compró todavía no la manda");
   });
   it("sin proveedor elegido se dicen por envío, y lo sin mandar al final", () => {
     const c = leerComprasPagadas([
@@ -40,9 +40,9 @@ describe("las compras pagadas que vienen a una tienda (ADR-0636)", () => {
       fila({ papel_id: "d", prendas: 1, envios: [{ id: "e02", numero: "ENV-0002", estado: "abierto" }] }),
     ]);
     expect(porEnvio(c)).toEqual([
-      { clave: "e02", envioId: "e02", texto: "ENV-0002 · 1 compra · 1 prenda" },
-      { clave: "e16", envioId: "e16", texto: "ENV-0016 · 2 compras · 12 prendas" },
-      { clave: "por-mandar", envioId: null, texto: "Todavía sin mandar · 1 compra · 5 prendas" },
+      { clave: "e02", envioId: "e02", texto: "ENV-0002 trae 1 prenda de 1 compra" },
+      { clave: "e16", envioId: "e16", texto: "ENV-0016 trae 12 prendas de 2 compras" },
+      { clave: "por-mandar", envioId: null, texto: "Sin mandar todavía: 5 prendas de 1 compra" },
     ]);
     expect(porEnvio([])).toEqual([]);
   });

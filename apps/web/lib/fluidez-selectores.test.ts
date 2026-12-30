@@ -71,7 +71,6 @@ const ETIQUETA_PENDIENTES = [
   "app/estilos/ajuste-modelo.css · .ajuste-color:has(> [aria-hidden]) b",
   "app/estilos/caja-cierre.css · main:has(.cc-barra-pie) :is(a[href], button, input, select, textarea, summary, [tabindex]):not(.cc-barra-pie *)",
   "app/estilos/inicio-almacen.css · .ia-dock:has(> :nth-child(5)) .ia-principal svg",
-  "app/estilos/recepcion-viva.css · .hoja-serena:has(.rc-aviso-recibido) h2",
   'app/estilos/vidrio/colaboradores.css · .colab-filas > li:has(> .colab-fila[aria-current="true"]) + li::before',
   "app/globals.css · :is(.hoja-serena, .hoja-vidrio):has(.pie-hoja-fijo) :is(a[href], button, input, select, textarea, summary, [tabindex]):not(.pie-hoja-fijo *)",
   "app/globals.css · main:has(.pie-hoja-fijo) :is(a[href], button, input, select, textarea, summary, [tabindex]):not(.pie-hoja-fijo *)",

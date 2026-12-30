@@ -62,27 +62,6 @@ export function fotoParaCrear<B, F>(f: FotoDelModelo<B, F> | null | undefined, e
   return [f.quitandoFondo && enCamino ? { archivo: f.archivo, iaEnCamino: enCamino } : { archivo: f.archivo }];
 }
 
-/** «Quitar fondo» en el primer paso de «Crear la prenda» arranca como llegó de Contar: encendido si ya trae su versión sin fondo elegida o si viene en camino. */
-export function sinFondoAlLlegar(f: Pick<FotoInicial<unknown, unknown>, "ia" | "iaEnCamino">): boolean {
-  return f.ia ? f.ia.usar : Boolean(f.iaEnCamino);
-}
-
-/**
- * La foto vuelve de «Crear la prenda» a Contar (se cambió o se le quitó el fondo en el primer paso): solo si Contar todavía tiene la que la hoja
- * reemplaza (`en`), para que una respuesta que llega tarde no pise una foto que se tomó después. La misma foto sin versión sin fondo no trae nada
- * nuevo. Dice qué se reusa de lo que ya estaba (sus vistas) y cómo queda «Quitar fondo».
- */
-export function fotoQueVuelve<B, F>(
-  antes: Pick<FotoDelModelo<B, F>, "archivo" | "ia"> | null | undefined,
-  foto: FotoInicial<B, F>,
-  en: F,
-): { mismaFoto: boolean; mismaIA: boolean; sinFondo: boolean } | null {
-  if (!antes || antes.archivo !== en) return null;
-  const mismaFoto = antes.archivo === foto.archivo;
-  if (mismaFoto && !foto.ia) return null;
-  return { mismaFoto, mismaIA: mismaFoto && Boolean(antes.ia && foto.ia && antes.ia.png === foto.ia.png), sinFondo: foto.ia?.usar ?? false };
-}
-
 // ---- La foto contada, guardada en el aparato hasta crear la prenda (Felipe 2026-12-07; `lib/fotos-del-conteo-aparato.ts`) ----
 
 /** Lo que se guarda de una foto contada: la foto, su versión sin fondo (si ya llegó) y lo elegido. */

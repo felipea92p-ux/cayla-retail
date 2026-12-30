@@ -113,17 +113,42 @@ function Visor({ papel, onGrande, alSubir }: { papel: Papel; onGrande: () => voi
 export function PapelesDeLaCompra({
   papeles,
   alSubirFoto,
+  onCerrar,
 }: {
   papeles: readonly Papel[];
   /** Sube y guarda la foto de un papel que llegó sin ella; devuelve por qué no se pudo, o `null` si quedó. Sin ella, el papel sin foto no ofrece subirla. */
   alSubirFoto?: (papelId: string, archivo: File) => Promise<string | null>;
+  onCerrar: () => void;
 }) {
-  const [abierta, setAbierta] = useState(false);
   const [grande, setGrande] = useState<Papel | null>(null);
+  return (
+    <Modal titulo="Papeles de la compra" subtitulo="Sube la foto del que tengas en la mano. Una foto ya subida no se cambia." onClose={onCerrar} tamano="mediana" conCerrar>
+      <div className="flex flex-col gap-4">
+        {papeles.map((p) => (
+          <div key={p.id} className="flex flex-col gap-2">
+            <Visor papel={p} onGrande={() => setGrande(p)} alSubir={alSubirFoto} />
+            <span className="text-detalle text-secundario">
+              {[nombreDelPapel(p), p.compradora ? `compró ${p.compradora.split(" ")[0]}` : null, p.fecha ? `el ${diaMes(p.fecha)}` : null].filter(Boolean).join(", ")}
+            </span>
+          </div>
+        ))}
+      </div>
+      {grande?.fotoUrl && (
+        <Modal titulo={nombreDelPapel(grande)} subtitulo={grande.compradora ? `Lo compró ${grande.compradora}` : undefined} onClose={() => setGrande(null)} tamano="ancha" conCerrar>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={grande.fotoUrl} alt={`Foto: ${nombreDelPapel(grande)}`} className="max-h-[75vh] w-full rounded-xl vd-hundido object-contain" />
+        </Modal>
+      )}
+    </Modal>
+  );
+}
+
+/** El botón que los abre, en la cabecera al cerrar y ya cerrado. Mientras se cuenta van en el «⋯» del envío. */
+export function BotonDeLosPapeles({ papeles, alSubirFoto }: { papeles: readonly Papel[]; alSubirFoto?: (papelId: string, archivo: File) => Promise<string | null> }) {
+  const [abierta, setAbierta] = useState(false);
   if (papeles.length === 0) return null;
   // Con todas las fotos ya subidas no queda nada que subir: el botón dice lo que hace, mirarlas.
-  const faltaAlguna = papeles.some((p) => !p.fotoRuta);
-  const quePuedeHacer = faltaAlguna ? "Subir foto de facturas" : "Ver fotos de facturas";
+  const quePuedeHacer = papeles.some((p) => !p.fotoRuta) ? "Subir foto de facturas" : "Ver fotos de facturas";
   return (
     <>
       <Boton type="button" peso="fantasma" className="shrink-0" onClick={() => setAbierta(true)} data-guia="recepcion.papeles" aria-label={quePuedeHacer} title={quePuedeHacer}>
@@ -134,32 +159,7 @@ export function PapelesDeLaCompra({
           <span className="min-[1700px]:hidden">Facturas</span>
         </span>
       </Boton>
-      {abierta && (
-        <Modal
-          titulo="Fotos de las facturas"
-          subtitulo="Los papeles de esta compra. Sube la foto del que tengas en la mano: una foto ya subida no se cambia."
-          onClose={() => setAbierta(false)}
-          tamano="mediana"
-          conCerrar
-        >
-          <div className="flex flex-col gap-4">
-            {papeles.map((p) => (
-              <div key={p.id} className="flex flex-col gap-2">
-                <Visor papel={p} onGrande={() => setGrande(p)} alSubir={alSubirFoto} />
-                <span className="text-sm text-taupe">
-                  {[nombreDelPapel(p), p.compradora ? `compró ${p.compradora.split(" ")[0]}` : null, p.fecha ? `el ${diaMes(p.fecha)}` : null].filter(Boolean).join(" · ")}
-                </span>
-              </div>
-            ))}
-          </div>
-          {grande?.fotoUrl && (
-            <Modal titulo={nombreDelPapel(grande)} subtitulo={grande.compradora ? `Lo compró ${grande.compradora}` : undefined} onClose={() => setGrande(null)} tamano="ancha" conCerrar>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={grande.fotoUrl} alt={`Foto: ${nombreDelPapel(grande)}`} className="max-h-[75vh] w-full rounded-xl vd-hundido object-contain" />
-            </Modal>
-          )}
-        </Modal>
-      )}
+      {abierta && <PapelesDeLaCompra papeles={papeles} alSubirFoto={alSubirFoto} onCerrar={() => setAbierta(false)} />}
     </>
   );
 }

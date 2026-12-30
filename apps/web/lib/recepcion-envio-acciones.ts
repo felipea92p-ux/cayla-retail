@@ -1,5 +1,7 @@
 import { RPC_DETALLE_ENVIO } from "@/lib/ordenes-compra-reglas";
-import { RPC_RECIBIDAS_DEL_PROVEEDOR, leerRecibidasDelProveedor } from "@/lib/recepcion-galeria-reglas";
+import { galeriaDePrendas, RPC_RECIBIDAS_DEL_PROVEEDOR, leerRecibidasDelProveedor } from "@/lib/recepcion-galeria-reglas";
+import { leerCatalogoParaRecibir, RPC_CATALOGO_PARA_RECIBIR, type CategoriaDeLaPrenda, type PrendaDelCatalogo } from "@/lib/recepcion-cual-es-reglas";
+import { esFuncionAusente } from "@/lib/recordatorio-cierre-reglas";
 import { leerPrendasCreadas, type PrendaCreada } from "@/lib/recepcion-igual-que-anterior";
 import { createClient } from "@/lib/supabase/client";
 import { firmar, type Firma } from "@/lib/responsable-reglas";
@@ -129,7 +131,7 @@ export async function leerPrendasCreadasDelEnvio(productoIds: readonly string[],
   if (productoIds.length === 0) return [];
   const { data, error } = await createClient()
     .from("productos")
-    .select("id, nombre:referencia, categoria_id, created_at, tejido:tejidos(id, nombre), patron:patrones(id, nombre), variantes(talla:tallas(id, valor))")
+    .select("id, nombre:referencia, categoria_id, marca_id, created_at, tejido:tejidos(id, nombre), patron:patrones(id, nombre), variantes(talla:tallas(id, valor))")
     .in("id", [...productoIds]);
   return error ? [] : leerPrendasCreadas(data, desde);
 }
@@ -147,6 +149,20 @@ export async function buscarParecidasEnTodasLasMarcas(categoriaId: string, busqu
 /** Lo mismo como PISTA mientras se escribe el nombre de un modelo nuevo: si no responde, se sigue sin ellas. */
 export async function buscarParecidasParaRecibir(categoriaId: string, busqueda: string): Promise<PrendaRecepcion[]> {
   return (await buscarParecidasEnTodasLasMarcas(categoriaId, busqueda)).prendas;
+}
+
+/**
+ * «¿Cuál es?» (ADR-0781): las prendas de todo el catálogo que calzan con lo escrito o con la etiqueta. Si la base todavía no tiene la función, busca como
+ * antes dentro de la categoría; sin categoría no hay dónde buscar y `pideCategoria` lo dice.
+ */
+export async function buscarEnElCatalogo(q: { categoria: CategoriaDeLaPrenda | null; busqueda: string; marcas: readonly string[] }): Promise<{ prendas: PrendaDelCatalogo[]; error: ErrorDeBase; pideCategoria: boolean }> {
+  const { data, error } = (await createClient().rpc(RPC_CATALOGO_PARA_RECIBIR as never, { p_categoria_id: q.categoria?.id ?? null, p_busqueda: q.busqueda.trim() || null, p_marcas: [...q.marcas] } as never)) as unknown as Respuesta;
+  if (!error) return { prendas: leerCatalogoParaRecibir(data), error: null, pideCategoria: false };
+  if (!esFuncionAusente(error)) return { prendas: [], error, pideCategoria: false };
+  if (!q.categoria) return { prendas: [], error: null, pideCategoria: true };
+  const antes = (await createClient().rpc(RPC_PARECIDAS_PARA_RECIBIR as never, { p_categoria_id: q.categoria.id, p_busqueda: q.busqueda.trim() } as never)) as unknown as Respuesta;
+  const todas = antes.error ? [] : leerCatalogoParaRecibir(antes.data, q.categoria);
+  return { prendas: galeriaDePrendas(todas, { busqueda: q.busqueda }) as PrendaDelCatalogo[], error: antes.error ?? null, pideCategoria: false };
 }
 
 /** El detalle de un envío (`fn_envio_detalle`) leído desde el navegador: lo que trae, para la hoja «Detalle» de la lista de Recibir. Solo lee. */
