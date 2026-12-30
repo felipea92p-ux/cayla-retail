@@ -28,6 +28,7 @@
  *     (menos Actividad, el historial del producto y la versión del catálogo, que solo avanzan).
  *   · EN LA MANO (ADR-0328, actividad 9): una prenda corregida y colgada con `bajar_en_mano` no frena la purga; su marca
  *     (`bajadas_en_mano`) se respalda, se va en cascada con la corrección y vuelve idéntica al restaurar.
+ *   · AUTOMÁTICO (ADR-0776): lo mismo con la marca de un movimiento que hizo el sistema solo (`movimientos_automaticos`).
  *   · RECHAZOS (no se borra nada, y el mensaje dice qué impide): el producto en otra venta, separación o compra no
  *     nombrada; un documento nombrado que no tiene el producto; una separación o compra con otras prendas; una
  *     separación pagada en efectivo; una compra con un pago; un comprobante que llegó a SUNAT en producción (LA LÍNEA
@@ -549,6 +550,28 @@ select '[' || pg_temp.distintas(:'foto_antes', pg_temp.foto(${QUEDAN_IGUAL})) ||
     esperar("en la mano: definitivo — la marca se va con su corrección, queda respaldada y el diagnóstico sigue en 0", r.ok && trasPurga === "0,1,0", r);
     esperar("en la mano: restaurar devuelve la marca idéntica y el diagnóstico sigue en 0", r.ok && trasRestaurar === "1,t,0", r);
     esperar("en la mano: la base entera vuelve a ser la de antes, tabla por tabla", r.ok && distintas === "[]", r);
+  }
+
+  // 3c. Un movimiento que hizo el sistema solo (ADR-0776): su marca cuelga de él. No frena la purga, se respalda, se va con el
+  // movimiento y vuelve con la restauración.
+  {
+    const r = correr(
+      `${escena()}
+insert into retail.movimientos (variante_id, ubicacion_id, sububicacion_id, tipo, cantidad, motivo) values (:'va', :'ubic', :'sub_alm', 'entrada', 1, 'colchon') returning id as solo \\gset
+select retail.fn_aplicar_movimiento(:'solo') as _solo \\gset
+insert into retail.movimientos_automaticos (movimiento_id, proceso) values (:'solo', 'apartado_vencido');
+select pg_temp.foto(${QUEDAN_IGUAL}) as foto_antes \\gset
+${purgaDefinitiva()}
+select concat_ws(',', (select count(*) from retail.movimientos_automaticos where movimiento_id = :'solo'),
+  (select count(*) from respaldo_purgas.filas where purga = :'nombre_purga' and tabla = 'movimientos_automaticos'));
+drop function pg_temp.libro_descuadra();
+select set_config('cayla_purga.nombre', :'nombre_purga', true) as _n \\gset
+${RESTAURAR}
+select '[' || pg_temp.distintas(:'foto_antes', pg_temp.foto(${QUEDAN_IGUAL})) || ']';`
+    );
+    const [trasPurga, distintas] = ultimas(r).slice(-2);
+    esperar("automático: definitivo — la marca se va con su movimiento y queda respaldada", r.ok && trasPurga === "0,1", r);
+    esperar("automático: restaurar deja la base entera como antes, con la marca", r.ok && distintas === "[]", r);
   }
 
   // 4. Repetirla no hace nada: el producto ya no existe.

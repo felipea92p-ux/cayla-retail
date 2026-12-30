@@ -283,6 +283,10 @@ export const PRUEBAS = [
   // cuatro cuentas, cinco maneras de partir el rango); se arma una vez y no dos; doce piezas rotas a propósito se notan. ROLLBACK.
   "pruebas:diario-del-mes-una-vez",
 
+  // La comprobación del Balance responde a tiempo (ADR-0777): pregunta por conjunto y dice lo mismo que antes (md5, 37 comparaciones, cinco situaciones,
+  // cuatro cuentas, las causas de mercadería día por día); el libro del dinero se arma una vez y no tres; veinte piezas rotas a propósito se notan. ROLLBACK.
+  "pruebas:comprobacion-de-balance-a-tiempo",
+
   // Finanzas cuenta desde una fecha (ADR-0332): sin corte nada cambia; con corte el diario y el Estado de resultados no
   // miran lo anterior, el Flujo deja de listar esa planilla y la PROYECCIÓN de caja la sigue contando; las reglas de
   // guardar_inicio_finanzas (día 1, no futuro, sin meses cerrados, permiso) y pegar la migración dos veces. ROLLBACK.
@@ -500,6 +504,9 @@ export const PRUEBAS = [
   // La ronda por pasos del vigía de invariantes (ADR-0757): por pasos da lo mismo que de una sola llamada; INV-29 por partes = entera;
   // una invariante lenta no tumba a las demás y queda marcada; el tope de 1.000 huellas; INV-23 en una pasada = la de antes. ROLLBACK.
   "pruebas:vigia-invariantes-ronda",
+  // Lo que el sistema mueve solo queda escrito como del sistema (ADR-0776): el apartado que venció y el pedido web sin pagar se declaran, INV-10
+  // no los marca y sí marca lo que nadie firmó; ningún trabajo programado mueve stock sin declararlo (lee las funciones de la base). ROLLBACK.
+  "pruebas:movimientos-automaticos",
 
   // El vigía de rendimiento (ADR-0656): las restas contra la foto anterior de pg_stat_statements son exactas; tras un reinicio, o con
   // una consulta que se tiró y volvió, cuenta entero y nunca resta; `ms_max` es un récord; solo nombres y números (ni el texto de

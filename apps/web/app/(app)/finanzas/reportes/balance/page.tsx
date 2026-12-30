@@ -1,7 +1,7 @@
 import { exigirModulo, veEstadosFinancierosDeTodoDe } from "@/lib/persona-actual";
 import { hoyLima } from "@/lib/fechas-lima";
 import { seDibuja, situacion, tieneLaSede, type UnidadBalance } from "@/lib/balance-reglas";
-import { getBalanceGeneral, getBalancePorTienda, getConciliacion, getSaldosIniciales } from "@/lib/balance";
+import { getBalanceGeneral, getBalancePorTienda, getConciliacion, getSaldosIniciales, getSueldosEstimados } from "@/lib/balance";
 import { AvisoDiferencias, BalancePanel, MasDeLaSede, MasDelBalance } from "@/components/finanzas/BalancePanel";
 import { hrefTelar, mesDelDia, sedeDeLaUrl } from "@/lib/finanzas-telar-reglas";
 import { mesDe, rangoMes } from "@/lib/gastos-reglas";
@@ -35,7 +35,7 @@ import { TubosDelBalance } from "@/components/finanzas/estados/TubosDelBalance";
 import { paramsDe } from "@/lib/estados-financieros-reglas";
 
 // Finanzas ▸ Estados financieros ▸ Balance general (ADR-0195 F7, ADR-0585, ADR-0611). La fecha es la del calendario de arriba, la misma `hasta` de los otros tres estados (`?corte=`, el
-// nombre viejo, se sigue entendiendo). Lee en el servidor, a la vez: la comprobación, el Balance y lo de cada tienda a esa fecha y en los dos cierres de antes (con los que se compara, solo
+// nombre viejo, se sigue entendiendo). Lee en el servidor, a la vez, la comprobación, el Balance y lo de cada tienda a esa fecha; después, los dos cierres de antes (con los que se compara, solo
 // si también cuadraron). Quien ve todo (ADR-0585) ve CAYLA entera o, con `?sede=<tienda>`, lo que es de una tienda; una terminal con el módulo, lo de SU tienda (lo decide la base). El Balance
 // se dibuja si cuadra lo de fondo, con un aviso si una cuenta difiere (ADR-0619); si no, la comprobación y la guía de qué falta. Los saldos de arranque los registra el líder.
 export default async function BalancePage({ searchParams }: { searchParams: Promise<{ corte?: string; desde?: string; hasta?: string; ver?: string; sede?: string; mes?: string; forma?: string }> }) {
@@ -59,7 +59,7 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
   const parametros = await getParametrosFinanzas();
   const cortes = cortesAnteriores(corte, parametros?.inicioFinanzas ?? null);
 
-  const [chequeos, lineas, unidades, saldos, erBase, erDelMes, anteriores] = await Promise.all([
+  const [chequeos, lineas, unidades, saldos, erBase, sueldosEstimados] = await Promise.all([
     deUnaSede ? Promise.resolve({ datos: [], falla: null }) : getConciliacion(corte),
     deUnaSede ? Promise.resolve({ datos: [], falla: null }) : getBalanceGeneral(corte),
     getBalancePorTienda(corte),
@@ -67,17 +67,8 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
     // Para cuántos meses de venta alcanza la mercadería: lo que costó lo vendido en el último mes completo (CAYLA). Apoyo: sin él, el
     // medidor dice que falta un mes con ventas.
     deUnaSede ? Promise.resolve(null) : getEstadoResultados(base.desde, base.hasta),
-    // Los sueldos que Ganancias y pérdidas ya resta y el libro todavía no: la misma lectura y las mismas fechas (del 1 al corte), para que el aviso diga siempre su misma cifra. Si falla, no se afirma nada.
-    deUnaSede ? Promise.resolve(null) : getEstadoResultados(`${corte.slice(0, 7)}-01`, corte),
-    // Con qué se compara: un cierre que no cuadró no se usa. Si no se puede leer, la pantalla sale sin comparar.
-    Promise.all(
-      cortes.map(async (c) => {
-        if (deUnaSede) return { etiqueta: c.etiqueta, grupos: null, unidades: (await getBalancePorTienda(c.corte)).datos };
-        const [ch, li] = await Promise.all([getConciliacion(c.corte), getBalanceGeneral(c.corte)]);
-        const sirve = !ch.falla && !li.falla && li.datos.length > 0 && situacion(ch.datos).tipo === "cuadra";
-        return { etiqueta: c.etiqueta, grupos: sirve ? gruposDelBalance(li.datos) : null, unidades: [] as UnidadBalance[] };
-      }),
-    ),
+    // Los sueldos que Ganancias y pérdidas ya resta y el libro todavía no: la misma provisión y las mismas fechas (del 1 al corte), para que el aviso diga siempre su misma cifra. Si falla, no se afirma nada.
+    deUnaSede ? Promise.resolve(0) : getSueldosEstimados(corte),
   ]);
   const costoDelMes = erBase && !erBase.falla ? (erBase.datos.find((f) => f.unidad === "consolidado")?.costo ?? null) : null;
   // Si la comprobación no se pudo leer, no se sabe si cuadra: unos chequeos vacíos no significan «faltan los saldos de arranque» (tarea 87).
@@ -86,13 +77,22 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
   const dibuja = sit ? seDibuja(sit) : null;
   const grupos = dibuja ? gruposDelBalance(lineas.datos) : [];
   const medidas = dibuja ? medidores(grupos, costoDelMes) : null;
-  const sueldosEstimados = erDelMes && !erDelMes.falla ? (erDelMes.datos.find((f) => f.unidad === "consolidado")?.planillaEstimada ?? 0) : 0;
   const avisoSueldos = avisoSueldosDelBalance(grupos, sueldosEstimados);
   const recomendaciones = recomendacionesVale({ cuadra: dibuja, sinComprobar, conDiferencias: sit?.tipo === "con_diferencias", medidas, unidades: unidades.datos, sede: deUnaSede ? ver : null, href });
   const unidad = deUnaSede ? (unidades.datos.find((u) => u.ubicacionId === ver) ?? unidades.datos[0] ?? null) : null;
   const fallas = [chequeos.falla, lineas.falla, unidades.falla, saldos.falla].filter((f): f is string => !!f);
   const etiquetaActual = etiquetaDelCorte(corte);
   const conVidrio = deUnaSede ? !!unidad : !!dibuja;
+  // Con qué se compara: un cierre que no cuadró no se usa. Si no se puede leer, la pantalla sale sin comparar. Va después de lo de hoy, y solo si hay algo que dibujar: pedidos a la vez, los cierres
+  // le quitaban a la comprobación de hoy los dos núcleos de la base y la dejaban cerca del corte de 8 s (ADR-0777).
+  const anteriores = await Promise.all(
+    (conVidrio ? cortes : []).map(async (c) => {
+      if (deUnaSede) return { etiqueta: c.etiqueta, grupos: null, unidades: (await getBalancePorTienda(c.corte)).datos };
+      const [ch, li] = await Promise.all([getConciliacion(c.corte), getBalanceGeneral(c.corte)]);
+      const sirve = !ch.falla && !li.falla && li.datos.length > 0 && situacion(ch.datos).tipo === "cuadra";
+      return { etiqueta: c.etiqueta, grupos: sirve ? gruposDelBalance(li.datos) : null, unidades: [] as UnidadBalance[] };
+    }),
+  );
 
   return (
     <div className="space-y-4">

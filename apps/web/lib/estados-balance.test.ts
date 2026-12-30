@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avisoSueldosDelBalance, cortesAnteriores, etiquetaDelCorte, informeDeLaSede, informeDelBalance, lecturaDeLaSede, lecturaDelBalance, nombreDelCierre, partesDeLaSede, partesDelBalance, totalesDelBalance } from "./estados-balance";
+import { avisoSueldosDelBalance, cortesAnteriores, etiquetaDelCorte, informeDeLaSede, informeDelBalance, lecturaDeLaSede, lecturaDelBalance, nombreDelCierre, partesDeLaSede, partesDelBalance, totalesDelBalance, veLaPlanillaEnElBalance } from "./estados-balance";
 import { solesCentimos } from "./flujo-caja-reglas";
 import { cuadreArranque, leerMontoArranque, nombreLinea, textoRinde, type LineaBalance, type UnidadBalance } from "./balance-reglas";
 import { gruposDelBalance, type GrupoBalance } from "./vale-reglas";
@@ -195,6 +195,24 @@ describe("el IGV a favor", () => {
     expect(cuadreArranque(lineas.map(([cuenta, tipo, monto]) => ({ cuenta, tipo, monto }))).cuadra).toBe(true);
     expect(leerMontoArranque("-40000")).toBe(-40000);
     expect(leerMontoArranque("−40000")).toBe(-40000);
+  });
+});
+
+describe("¿la cuenta ve la planilla? Lo dice lo de cada tienda (ADR-0777)", () => {
+  const tiendas = (...marcas: boolean[]) => ({ datos: marcas.map((planillaVisible) => ({ planillaVisible })), falla: null });
+  it("la marca es de la cuenta: con que una tienda la traiga, la ve", () => {
+    expect(veLaPlanillaEnElBalance(tiendas(true, true), "2026-12-24", "2026-10-01")).toBe(true);
+    expect(veLaPlanillaEnElBalance(tiendas(false, true), "2026-12-24", "2026-10-01")).toBe(true);
+    expect(veLaPlanillaEnElBalance(tiendas(false, false), "2026-12-24", "2026-10-01")).toBe(false);
+  });
+  it("antes de que Finanzas empiece a contar no se sabe: la marca sale en «no» sin serlo", () => {
+    expect(veLaPlanillaEnElBalance(tiendas(false, false), "2026-09-30", "2026-10-01")).toBeNull();
+    expect(veLaPlanillaEnElBalance(tiendas(false, false), "2026-10-01", "2026-10-01")).toBe(false);
+    expect(veLaPlanillaEnElBalance(tiendas(false, false), "2026-09-30", null)).toBe(false);
+  });
+  it("si la lectura falló o no trajo tiendas, tampoco se afirma", () => {
+    expect(veLaPlanillaEnElBalance({ datos: [], falla: "No se pudo leer lo que es de cada tienda: x" }, "2026-12-24", "2026-10-01")).toBeNull();
+    expect(veLaPlanillaEnElBalance(tiendas(), "2026-12-24", "2026-10-01")).toBeNull();
   });
 });
 
