@@ -120,6 +120,13 @@ describe("lo que dice el sello", () => {
     expect(textoDelCerrado({ prendas: 0, modelos: 0 }, 25)).toBe("25 prendas por terminar.");
     expect(textoDelCerrado({ prendas: 0, modelos: 0 }, 0)).toBe("No entró ninguna prenda.");
   });
+
+  it("las dañadas no se dicen «en el stock»: van aparte, como en la hoja de cierre", () => {
+    expect(textoDelCerrado({ prendas: 15, modelos: 4, danadas: 1 }, 0)).toBe("14 prendas de 4 modelos y 1 dañada aparte.");
+    expect(textoDelCerrado({ prendas: 15, modelos: 4, danadas: 3 }, 0)).toBe("12 prendas de 4 modelos y 3 dañadas aparte.");
+    expect(textoDelCerrado({ prendas: 2, modelos: 1, danadas: 2 }, 0)).toBe("Ninguna a la venta: 2 dañadas aparte.");
+    expect(textoDelCerrado({ prendas: 15, modelos: 4, danadas: 0 }, 0)).toBe("15 prendas de 4 modelos.");
+  });
 });
 
 describe("buscar y juntar", () => {

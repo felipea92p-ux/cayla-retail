@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { MenuAcciones, type ItemMenu } from "@/components/ui/MenuAcciones";
 import { claveEnElStock, cuantasFilas, porCategoria, type FilaEnElStock } from "@/lib/recepcion-lista-reglas";
-import { conMiles, type CategoriaDelEnvio } from "@/lib/recepcion-modelos-reglas";
+import { buenasDe, conMiles, textoDanadasAparte, type CategoriaDelEnvio } from "@/lib/recepcion-modelos-reglas";
 import { Tela, type CategoriaDeLaTela } from "./Tela";
 
 // Las partes de la lista de un envío (ADR-0781): las comparten la que se cuenta (`ListaDeLaMesa`) y la de un envío ya cerrado (`ListaDelCerrado`).
@@ -54,9 +54,9 @@ export function FilaEnStock({ y, activa, foto, categoria, conCategoria, items, o
         <Tela foto={foto} categoria={categoria} ancho={40} />
         <span className="rl-que">
           <b title={y.prenda}>{y.prenda}</b>
-          <small>{(conCategoria ? y.categoria : null) ?? y.marca ?? "En el stock"}</small>
+          <small>{y.danadas > 0 ? textoDanadasAparte(y.danadas) : ((conCategoria ? y.categoria : null) ?? y.marca ?? "En el stock")}</small>
         </span>
-        <span className="rl-n">{conMiles(y.cantidad)}</span>
+        <span className="rl-n">{conMiles(buenasDe(y))}</span>
         <span className="rl-es" role="img" aria-label="En el stock">
           <Check aria-hidden className="h-3 w-3" />
         </span>
@@ -97,7 +97,7 @@ export function ParteEnElStock<T extends FilaEnElStock>({
   const porNombre = new Map(categorias.flatMap((c) => (c.categoria ? [[llano(c.categoria.nombre), c.categoria] as const] : [])));
   const categoriaDe = (y: T): CategoriaDeLaTela => (y.categoria ? (porNombre.get(llano(y.categoria)) ?? { nombre: y.categoria, prefijo: null, familia: null }) : null);
   const fotoDe = (y: T) => (y.productoId ? (fotos.get(y.productoId) ?? null) : null);
-  const unidades = filas.reduce((a, y) => a + y.cantidad, 0);
+  const unidades = filas.reduce((a, y) => a + buenasDe(y), 0);
   const dibujar = (y: T, conCategoria: boolean) => (
     <FilaEnStock key={claveEnElStock(y)} y={y} activa={claveEnElStock(y) === viendo} foto={fotoDe(y)} categoria={categoriaDe(y)} conCategoria={conCategoria} items={acciones(y)} onVer={onVer} />
   );

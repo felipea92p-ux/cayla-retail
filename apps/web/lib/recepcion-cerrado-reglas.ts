@@ -1,6 +1,7 @@
 import { CAUSAS_FALTANTE, CAUSAS_SOBRANTE, textoCausa, VALOR_OTRO, type CategoriaDeLinea, type DetalleEnvio, type DiferenciaEnvio, type RecibidoEnvio } from "./recepcion-envio-reglas";
 import { nombreDeTipo, type ObservacionDeEnvio } from "./observaciones-envio-reglas";
 import { claveDe, contadasDe, loQueEntroPorPrenda, paraDespues, prendasAnotadasDe, textoPrendas, type CierreDelEnvio, type LineaParaContar, type ParaDespues, type PrendaQueEntro } from "./recepcion-conteo-reglas";
+import { textoDanadasAparte } from "./recepcion-modelos-reglas";
 import type { SalidaDelEnvio } from "./recepcion-salida-reglas";
 
 // El envío ya cerrado (ADR-0781): qué quedó por terminar, qué no cuadró, de qué imprimir y qué pasó con él, dicho de a una fila por prenda. Cómo se ve, en
@@ -104,8 +105,12 @@ export function loQueNoCuadro(diferencias: readonly DiferenciaEnvio[] | null, li
 export const conSigno = (f: Pick<LoQueNoCuadro, "tipo" | "cantidad">): string => `${f.tipo === "faltante" ? "−" : "+"}${f.cantidad.toLocaleString("es-PE")}`;
 
 /** Con el sello, qué quedó: lo que entró, o por qué no entró nada. */
-export function textoDelCerrado(c: { prendas: number; modelos: number }, porTerminar: number): string {
-  if (c.prendas > 0) return `${textoPrendas(c.prendas)} de ${c.modelos === 1 ? "1 modelo" : `${c.modelos.toLocaleString("es-PE")} modelos`}.`;
+export function textoDelCerrado(c: { prendas: number; modelos: number; danadas?: number }, porTerminar: number): string {
+  // Las dañadas no están «en el stock»: se dicen aparte, igual que en la hoja de cierre.
+  const danadas = Math.min(c.danadas ?? 0, c.prendas);
+  const buenas = c.prendas - danadas;
+  if (buenas > 0) return `${textoPrendas(buenas)} de ${c.modelos === 1 ? "1 modelo" : `${c.modelos.toLocaleString("es-PE")} modelos`}${danadas > 0 ? ` y ${textoDanadasAparte(danadas)}` : ""}.`;
+  if (danadas > 0) return `Ninguna a la venta: ${textoDanadasAparte(danadas)}.`;
   return porTerminar > 0 ? `${textoPrendas(porTerminar)} por terminar.` : "No entró ninguna prenda.";
 }
 

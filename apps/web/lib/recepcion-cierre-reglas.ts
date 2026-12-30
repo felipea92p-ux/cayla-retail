@@ -7,6 +7,7 @@
 import type { CampoDeGuia } from "./guia-campos";
 import { deudaDe, type DeudaDelEnvio } from "./nos-debe-reglas";
 import {
+  claveDe,
   contadasDe,
   DECISION_VACIA,
   esRegaloFuera,
@@ -58,6 +59,15 @@ export const conLoQueNoLlego = (lineas: readonly LineaParaContar[]): LineaParaCo
 
 /** Las líneas de la guía que nadie contó: las que se guardan en 0 justo antes de cerrar. */
 export const sinContarDeLaGuia = (lineas: readonly LineaParaContar[]): LineaParaContar[] => lineas.filter((l) => l.linea !== null && l.conteo === null);
+
+/**
+ * De las filas que esta pantalla cree sin contar, las que en la base YA tienen algo contado o en el stock: las contó otra persona desde otro
+ * aparato después de que esta pantalla leyó la lista. Esas no se ponen en 0.
+ */
+export function filasQueYaSeContaron(sinContar: readonly LineaParaContar[], ahora: readonly ConteoDeLinea[]): LineaParaContar[] {
+  const conAlgo = new Set(ahora.filter((c) => c.contadas > 0 || c.enStock > 0).map((c) => claveDe(c) as string));
+  return sinContar.filter((l) => conAlgo.has(l.clave));
+}
 
 /** Lo que hay que hacer antes de poder cerrar, con la prenda adonde se lleva a la persona. */
 export type AntesDeCerrar = { que: "llevar" | "decir"; categoria: CategoriaDelEnvio; parada: ParadaDelConteo | null; nombre: string };
@@ -243,9 +253,11 @@ export function textoDeCerrar(p: ParaCerrar): string {
 }
 
 /** Lo que dice la hoja arriba: cuántas quedan en el stock, de cuántos modelos y de cuántas marcas. */
-export function cifrasDeLaCaja(enElStock: readonly { prenda: string; productoId: string | null; marca: string | null; cantidad: number }[]): { prendas: number; modelos: number; marcas: number } {
+export function cifrasDeLaCaja(enElStock: readonly { prenda: string; productoId: string | null; marca: string | null; cantidad: number; danadas?: number }[]): { prendas: number; danadas: number; modelos: number; marcas: number } {
   return {
     prendas: enElStock.reduce((a, y) => a + y.cantidad, 0),
+    // De esas, las que llegaron con falla: están aparte, no «en el stock».
+    danadas: enElStock.reduce((a, y) => a + (y.danadas ?? 0), 0),
     modelos: new Set(enElStock.map((y) => y.productoId ?? y.prenda)).size,
     marcas: new Set(enElStock.flatMap((y) => (y.marca ? [y.marca] : []))).size,
   };

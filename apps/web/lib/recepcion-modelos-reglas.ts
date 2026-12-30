@@ -416,6 +416,14 @@ export function marcaSugeridaDelModelo(c: CategoriaDelEnvio): string {
 /** Un número como se lee en pantalla: 12,000. */
 export const conMiles = (n: number): string => n.toLocaleString("es-PE");
 
+/**
+ * Lo que la pantalla llama «en el stock»: lo que entró menos lo que llegó con falla, que está aparte y no se vende. La hoja de cierre ya lo
+ * contaba así («14 en el stock, 1 dañada aparte»); la cabecera, la lista y el sello del envío sumaban las dañadas y decían «15 de 15 en el
+ * stock» sobre un renglón que decía «Aparte del stock: 1 dañada» (auditoría 2026-12-30).
+ */
+export const buenasDe = (y: Pick<YaEnStock, "cantidad" | "danadas">): number => Math.max(0, y.cantidad - y.danadas);
+export const textoDanadasAparte = (n: number): string => (n === 1 ? "1 dañada aparte" : `${conMiles(n)} dañadas aparte`);
+
 // ---- Re stock, Producto nuevo y los estados del resumen (Felipe 2026-11-02, maqueta del boceto) --------------------------------------------
 
 /**

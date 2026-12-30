@@ -1,6 +1,7 @@
 import { diaLima } from "./fechas-lima";
 import type { LineaParaContar } from "./recepcion-conteo-reglas";
 import {
+  buenasDe,
   contadorDeParada,
   gruposDelFiltro,
   hayFiltro,
@@ -200,7 +201,7 @@ export function porCategoria<T extends FilaEnElStock>(filas: readonly T[], categ
     const nombre = y.categoria ?? "Sin categoría";
     const g = grupos.get(llano(nombre)) ?? { nombre, clave: lugar.get(llano(nombre))?.clave ?? null, filas: [], unidades: 0 };
     g.filas.push(y);
-    g.unidades += y.cantidad;
+    g.unidades += buenasDe(y);
     grupos.set(llano(nombre), g);
   }
   return [...grupos.entries()].sort((a, b) => (lugar.get(a[0])?.i ?? 1e6) - (lugar.get(b[0])?.i ?? 1e6)).map(([, g]) => g);

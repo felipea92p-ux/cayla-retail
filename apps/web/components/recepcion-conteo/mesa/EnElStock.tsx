@@ -13,7 +13,7 @@ import { hoyLima } from "@/lib/fechas-lima";
 import { cuandoEntro } from "@/lib/recepcion-lista-reglas";
 import { primerNombre } from "@/lib/recepcion-conteo-reglas";
 import { esDensa } from "@/lib/recepcion-mesa-reglas";
-import { conMiles } from "@/lib/recepcion-modelos-reglas";
+import { buenasDe, conMiles, textoDanadasAparte } from "@/lib/recepcion-modelos-reglas";
 import type { SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import type { EnElStockDeLaMesa } from "./ListaDeLaMesa";
 import { Tela, type CategoriaDeLaTela } from "./Tela";
@@ -90,15 +90,15 @@ export function EnElStock({
           </div>
           <div>
             <div className="rm-total">
-              <strong>{conMiles(y.cantidad)}</strong>
-              <p>{y.cantidad === 1 ? "prenda" : "prendas"}</p>
+              <strong>{conMiles(buenasDe(y))}</strong>
+              <p>{buenasDe(y) === 1 ? "prenda" : "prendas"}</p>
               <Chip tono="verde" versalitas={false}>
                 <Check aria-hidden className="h-3 w-3" />
                 En el stock
               </Chip>
               {y.danadas > 0 && (
                 <Chip tono="rojo" versalitas={false} title="Están en cuarentena, no a la venta">
-                  {y.danadas === 1 ? "1 dañada aparte" : `${conMiles(y.danadas)} dañadas aparte`}
+                  {textoDanadasAparte(y.danadas)}
                 </Chip>
               )}
               {y.salida?.creadoEn && (

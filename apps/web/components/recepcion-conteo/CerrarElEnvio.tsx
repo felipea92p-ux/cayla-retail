@@ -32,6 +32,7 @@ import {
   costosQueYaTenia,
   faltantesDe,
   filasDeDiferencia,
+  filasQueYaSeContaron,
   idCostoDeLaFila,
   pideCosto,
   ponerLoMismo,
@@ -42,7 +43,7 @@ import {
   TODO_LO_QUE_FALTA_DESDE,
   type FilaDeDiferencia,
 } from "@/lib/recepcion-cierre-reglas";
-import { cerrarConteo, corregirGuiaEnvio, ponerProveedorDeMarca } from "@/lib/recepcion-conteo-acciones";
+import { cerrarConteo, corregirGuiaEnvio, leerConteos, ponerProveedorDeMarca } from "@/lib/recepcion-conteo-acciones";
 import {
   cifrasDelEnvio,
   decisionInicial,
@@ -222,7 +223,19 @@ export function CerrarElEnvio({
     setError(null);
     // 1. Lo que la caja no trajo, en 0. Si algo falla más abajo, al reintentar estas ya están contadas y no se repiten.
     const enLaBase = new Map<string, ConteoDeLinea>();
-    for (const l of sinContarDeLaGuia(lineas)) {
+    const sinContar = sinContarDeLaGuia(lineas);
+    if (sinContar.length > 0) {
+      // La lista de esta pantalla puede ser de hace un rato. Si otra persona contó una de esas filas desde otro aparato, ponerla en 0 le borraba
+      // lo contado (la base toma lo último que llega): antes de tocarlas se pregunta cómo están ahora (auditoría 2026-12-30).
+      const { conteos: ahora } = await leerConteos(detalle.id);
+      if (!ahora) return noSeCerro("No se pudo comprobar lo contado. Revisa tu conexión y vuelve a intentarlo.");
+      const contadasPorOtro = filasQueYaSeContaron(sinContar, ahora.conteos);
+      if (contadasPorOtro.length > 0) {
+        onConteoCambiado();
+        return noSeCerro(`Otra persona ya contó ${listaDicha(contadasPorOtro.map((l) => l.categoria?.nombre ?? "una fila"))}. Mira la lista y vuelve a cerrar.`);
+      }
+    }
+    for (const l of sinContar) {
       const { conteo, motivo } = await ponerEnCero(l);
       if (!conteo) return noSeCerro(motivo ?? "No se pudo guardar lo que no llegó: vuelve a intentarlo.");
       enLaBase.set(l.clave, conteo);

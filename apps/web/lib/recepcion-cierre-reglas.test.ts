@@ -10,6 +10,7 @@ import {
   costosQueYaTenia,
   faltantesDe,
   filasDeDiferencia,
+  filasQueYaSeContaron,
   idCostoDeLaFila,
   pideCosto,
   ponerLoMismo,
@@ -59,6 +60,19 @@ describe("si la caja quedó vacía, lo que nadie contó no llegó", () => {
     expect(v[1]).toBe(ls[1]);
     expect(sinContarDeLaGuia(ls).map((l) => l.clave)).toEqual(["item:a"]);
     expect(sinContarDeLaGuia(v)).toEqual([]);
+  });
+
+  it("la fila que otra persona contó desde otro aparato no se pone en 0: se dice cuál es", () => {
+    const sinContar = sinContarDeLaGuia(ls);
+    const en = (o: Record<string, unknown>) => [leer({ despacho_item_id: "a", ...o })!];
+    // Alguien contó 5 después de que esta pantalla leyó la lista: ponerla en 0 le borraba el conteo.
+    expect(filasQueYaSeContaron(sinContar, en({ contadas: 5 })).map((l) => l.clave)).toEqual(["item:a"]);
+    // También si ya tiene prendas en el stock, aunque lo contado se haya corregido.
+    expect(filasQueYaSeContaron(sinContar, en({ contadas: 0, en_stock: 2 })).map((l) => l.clave)).toEqual(["item:a"]);
+    // En 0 y sin nada en el stock es lo mismo que se iba a guardar: no frena. Lo de otra fila tampoco.
+    expect(filasQueYaSeContaron(sinContar, en({ contadas: 0 }))).toEqual([]);
+    expect(filasQueYaSeContaron(sinContar, [leer({ despacho_item_id: "b", contadas: 4 })!])).toEqual([]);
+    expect(filasQueYaSeContaron(sinContar, [])).toEqual([]);
   });
 
   it("sale como faltante, con lo que dijeron", () => {
@@ -206,8 +220,10 @@ describe("el botón y la guía dicen lo mismo que exige la base", () => {
 describe("las cifras de la caja", () => {
   it("prendas, modelos y marcas de lo que ya entró; la misma prenda en dos categorías es un modelo", () => {
     const y = (prenda: string, productoId: string | null, marca: string | null, cantidad: number) => ({ prenda, productoId, marca, cantidad });
-    expect(cifrasDeLaCaja([y("Vestido Sofía", "p1", "Kantu", 5), y("Vestido Sofía", "p1", "Kantu", 2), y("Top Rayo", null, null, 1)])).toEqual({ prendas: 8, modelos: 2, marcas: 1 });
-    expect(cifrasDeLaCaja([])).toEqual({ prendas: 0, modelos: 0, marcas: 0 });
+    expect(cifrasDeLaCaja([y("Vestido Sofía", "p1", "Kantu", 5), y("Vestido Sofía", "p1", "Kantu", 2), y("Top Rayo", null, null, 1)])).toEqual({ prendas: 8, danadas: 0, modelos: 2, marcas: 1 });
+    // Las que llegaron con falla se cuentan aparte: la pantalla dice «en el stock» sin ellas.
+    expect(cifrasDeLaCaja([{ ...y("Vestido Sofía", "p1", "Kantu", 6), danadas: 1 }, y("Top Rayo", "p2", null, 9)])).toMatchObject({ prendas: 15, danadas: 1 });
+    expect(cifrasDeLaCaja([])).toEqual({ prendas: 0, danadas: 0, modelos: 0, marcas: 0 });
   });
 });
 

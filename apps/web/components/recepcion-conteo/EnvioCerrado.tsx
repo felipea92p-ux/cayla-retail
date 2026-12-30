@@ -213,8 +213,8 @@ export function EnvioCerrado({
       <CabeceraDeLaMesa
         fecha={cabecera.fecha}
         datos={cabecera.datos}
-        enStock={cifras.prendas}
-        total={cifras.prendas + faltan}
+        enStock={cifras.prendas - cifras.danadas}
+        total={cifras.prendas - cifras.danadas + faltan}
         falta={faltan}
         onFalta={porTerminar[0] ? () => setHaciendo(porTerminar[0].pendiente) : undefined}
         cara={cara}
