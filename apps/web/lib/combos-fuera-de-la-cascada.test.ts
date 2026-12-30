@@ -23,6 +23,7 @@ const CSS = leer("app/globals.css");
 // flota (2026-10-10): sin portal, la luz de la guía de foco o una tarjeta `@container` lo atrapaban y la sección siguiente se pintaba
 // encima de él (Nueva orden de compra).
 const COMBOS = [
+  { ruta: "components/recepcion-conteo/mesa/PanelDeCampo.tsx", portal: "createPortal(" },
   { ruta: "components/ui/campos.tsx", portal: "maybePortal(" },
   { ruta: "components/ui/ComboBuscable.tsx", portal: "createPortal(" },
   { ruta: "components/ComboResponsable.tsx", portal: "createPortal(" },

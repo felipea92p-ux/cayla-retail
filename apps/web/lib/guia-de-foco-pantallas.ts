@@ -227,7 +227,7 @@ export const PANTALLAS: Record<string, PantallaGuia> = {
   // ADR-0393 (la cara A): Contar enciende la próxima categoría sin su número; Cerrar pide lo que `cerrar_conteo_envio` rechazaría (contar
   // toda línea de la guía, la causa de lo que no cuadró, el costo de lo de fuera de la guía salvo sin aviso, quién cierra). Separar y
   // detallar no son «falta»: son pendientes (decisión 1).
-  "/recibir/envio/[id]": { estado: "aplicada", evidencia: ["components/recepcion-envio/FormularioRecepcion.tsx", "components/recepcion-envio/EmpezarARecibir.tsx", "components/recepcion-conteo/ContarEnvio.tsx", "components/recepcion-conteo/CerrarEnvio.tsx"] },
+  "/recibir/envio/[id]": { estado: "aplicada", evidencia: ["components/recepcion-envio/FormularioRecepcion.tsx", "components/recepcion-envio/EmpezarARecibir.tsx", "components/recepcion-conteo/mesa/PrendaNueva.tsx", "components/recepcion-conteo/CerrarElEnvio.tsx"] },
   // ADR-0751: etiquetar prendas en consignación. Dos guías: «Agregar» pide categoría, talla, color y precio (lo mismo que `prendaLista`);
   // «Guardar», la tanda y quién etiqueta (lo mismo que la base). Con la tanda vacía, la de guardar se calla y la luz es de la prenda.
   "/recibir/consignacion": { estado: "aplicada", evidencia: ["components/consignacion/EtiquetarPrendas.tsx"] },
@@ -634,13 +634,11 @@ export const MODALES: Record<string, PantallaGuia> = {
   "components/recepcion-envio/HojaPrenda.tsx": { estado: "aplicada", evidencia: ["components/recepcion-envio/HojaPrenda.tsx"] },
   // ADR-0362 (fase 4, decisión 48): «Recibir sin guía». Lo único que falta es quién recibe (lo mismo que apaga el botón).
   "components/recepcion-conteo/ObservacionesDeLinea.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/ObservacionesDeLinea.tsx"] },
+  "components/recepcion-conteo/mesa/PieDeLlevar.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/mesa/PieDeLlevar.tsx"] },
   "components/recepcion-envio/DetalleEnvioPorRecibir.tsx": { estado: "aplicada", evidencia: ["components/recepcion-envio/DetalleEnvioPorRecibir.tsx"] },
   "components/recepcion-envio/RecibirSinGuia.tsx": { estado: "aplicada", evidencia: ["components/recepcion-envio/RecibirSinGuia.tsx"] },
-  // ADR-0393: lo que no estaba en la guía (o lo que llegó sin aviso): de qué proveedor si hay dos o más, la categoría y la marca (una que
-  // ya está en la lista no se repite).
-  // «¿Qué llegó?» y el «+» de una categoría: otro modelo para contar aparte. Categoría, nombre (y proveedor, si hay varios) es lo que falta; marca y descripción son opcionales, salvo que la
-  // categoría ya venga con dos o más marcas: ahí se elige, o se agrega aparte sin marca.
-  "components/recepcion-conteo/NuevoModelo.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/NuevoModelo.tsx"] },
+  // «Contar sin decir cuál» (ADR-0781): lo que falta es qué son, de qué proveedor (si hay dos o más) y cuántas llegaron. No lleva `PieGuia`: su botón dice qué falta.
+  "components/recepcion-conteo/mesa/SinDecirCual.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/mesa/SinDecirCual.tsx"] },
   // Ponerle su nombre a un modelo: el nombre es lo que falta; la descripción es opcional.
   "components/recepcion-conteo/EditarModelo.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/EditarModelo.tsx"] },
   "components/recepcion-conteo/YaExisteLaPrenda.tsx": { estado: "no-aplica", motivo: "Una pregunta con su buscador y dos salidas a la vista. La categoría viene puesta y corregirla es opcional: no hay nada que llenar en orden." },
@@ -649,8 +647,11 @@ export const MODALES: Record<string, PantallaGuia> = {
   // ADR-0393: «Hacer ahora». Separar pide al menos una prenda y nunca más de lo que queda; las tallas y la prenda nueva son las hojas de
   // siempre (HojaTallas, HojaPrenda), con su guía.
   "components/recepcion-conteo/PapelesDeLaCompra.tsx": { estado: "no-aplica", motivo: "Sus hojas solo muestran los papeles y su foto en grande: nada que llenar. El único control de archivo es el botón «Subir foto» de un papel sin foto: un toque que abre la cámara o la galería, sin campos ni pasos." },
-  "components/recepcion-conteo/CerrarEnvio.tsx": { estado: "no-aplica", motivo: "Su hoja solo avisa que alguien guardó un conteo mientras se cerraba el envío: un mensaje con su ×, sin campos ni pasos. Los campos del cierre viven en la página y ya traen su guía (ruta /recibir/envio/[id])." },
-  "components/recepcion-conteo/ConfirmarPrecios.tsx": { estado: "no-aplica", motivo: "La hoja de confirmación solo lista los precios que cambian (compra y venta) y pide confirmar: no tiene campos. Los campos del cierre ya traen su guía en la página y los de «Hacer ahora», en su hoja. La usan el cierre y «Hacer ahora»." },
+  // ADR-0781: el cierre es una hoja («¿La caja quedó vacía?») y sus preguntas llevan la guía adentro.
+  "components/recepcion-conteo/CerrarElEnvio.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/CerrarElEnvio.tsx"] },
+  "components/recepcion-conteo/mesa/ElegirEtiquetas.tsx": { estado: "no-aplica", motivo: "Casillas y cantidades que ya vienen marcadas todas: se quita lo que no se quiere imprimir y nada falta por llenar." },
+  "components/recepcion-conteo/mesa/DistintoPor.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/mesa/DistintoPor.tsx"] },
+  "components/recepcion-conteo/ConfirmarPrecios.tsx": { estado: "no-aplica", motivo: "La hoja de confirmación solo lista los precios que cambian (compra y venta) y pide confirmar: no tiene campos. Los campos de «Hacer ahora», que es quien la usa, ya traen su guía en su hoja." },
   "components/recepcion-conteo/HacerAhora.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/HacerAhora.tsx"] },
   // ADR-0393: las tallas y colores de una prenda separada: qué prenda es, cuántas de cada talla y color y, si llegaron dañadas, cuántas y
   // si tienen arreglo (lo que la base rechazaría al meterlas al stock).
@@ -661,6 +662,7 @@ export const MODALES: Record<string, PantallaGuia> = {
   // ADR-0393 (decisión 5): reabrir pide el motivo (3 letras o más) y quién lo reabre.
   "components/recepcion-conteo/ReabrirEnvio.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/ReabrirEnvio.tsx"] },
   // ADR-0605: cancelar la recepción de un envío sin aviso pide el motivo (3 letras o más) y quién lo cancela.
+  "components/recepcion-envio/CerrarJuntos.tsx": { estado: "aplicada", evidencia: ["components/recepcion-envio/CerrarJuntos.tsx"] },
   "components/recepcion-conteo/CancelarRecepcion.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/CancelarRecepcion.tsx"] },
   "components/recepcion-conteo/CorregirProveedor.tsx": { estado: "aplicada", evidencia: ["components/recepcion-conteo/CorregirProveedor.tsx"] },
   // Felipe 2026-11-12: corregir la categoría y la marca de un modelo «por crear» mientras se cuenta. Falta lo que `corregir_linea_al_contar` rechazaría: la
