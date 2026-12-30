@@ -24,6 +24,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_COMPROBACION, REHACER_COMPROBACION } from "./_deshacer_20261224194000.mjs";
 
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const arg = (nombre, porDefecto) => {
@@ -32,7 +33,8 @@ const arg = (nombre, porDefecto) => {
 };
 const CONTENEDOR = arg("--contenedor", "supabase_db_cayla-retail");
 const BASE = arg("--base", "postgres");
-// Solo la suya, dos veces: las del fondo y la rendición ya están aplicadas en la base (en el CI, todas; en local, actualízala).
+// Solo la suya, dos veces: las del fondo y la rendición ya están aplicadas en la base (en el CI, todas; en local, actualízala). Parcha `fn_bal_otro_camino`,
+// cuyo cuerpo 20261224194000 (ADR-0777) mudó a su `_de`: va entre su deshacer y su rehacer.
 const MIGRACION = readFileSync(join(RAIZ, "supabase", "migrations", "20261014145000_saldar_deuda_de_fondo.sql"), "utf8");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001"; // líder y Admin (seed)
@@ -78,9 +80,9 @@ select retail.aprobar_rendicion_fondo(:'${alias}', null, null) \\g /dev/null
 const PRELUDIO = `
 begin;
 set local search_path = retail, public, extensions;
+${DESHACER_COMPROBACION}${sinCandadosDePegado(MIGRACION)}
 ${sinCandadosDePegado(MIGRACION)}
-${sinCandadosDePegado(MIGRACION)}
-set local search_path = retail, public, extensions;
+${REHACER_COMPROBACION}set local search_path = retail, public, extensions;
 
 -- «SIN_ERROR» o «<sqlstate>|<hint>|<mensaje>».
 create function pg_temp.intento(p_sql text) returns text language plpgsql as $f$

@@ -10,7 +10,8 @@
  *
  * POR QUÉ APARTE (como `bajada_al_piso_concurrencia.mjs`). Una transacción sin COMMIT es invisible para la otra, así que
  * en ROLLBACK no se puede ver el caso. Esta prueba SÍ commitea (un proveedor, un comprobante y sus pagos propios) y por
- * eso solo corre contra una base DESECHABLE: aborta sin `BASE_DESECHABLE=1` y sin `--base`. No va en el CI.
+ * eso solo corre contra una base DESECHABLE: aborta sin `BASE_DESECHABLE=1` y sin `--base`. En el CI corre al final de su tanda (`AL_FINAL`),
+ * sobre la base del job, que se tira al terminar, y sin volver a cargar la migración.
  * Una base desechable se arma copiando la local dentro del mismo contenedor:
  *   docker exec supabase_db_cayla-retail bash -c "createdb -U postgres prueba_tokens && pg_dump -U postgres -d postgres --no-owner | psql -q -U postgres -d prueba_tokens"
  *   (y al terminar: docker exec supabase_db_cayla-retail dropdb -U postgres prueba_tokens)
@@ -31,9 +32,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const EN_EL_CI = process.env.GITHUB_ACTIONS === "true";
 const i = process.argv.indexOf("--base");
-const BASE = i > 0 ? process.argv[i + 1] : null;
-if (process.env.BASE_DESECHABLE !== "1" || !BASE || BASE === "postgres") {
+const BASE = i > 0 ? process.argv[i + 1] : EN_EL_CI ? "postgres" : null;
+if (process.env.BASE_DESECHABLE !== "1" || !BASE || (BASE === "postgres" && !EN_EL_CI)) {
   console.error(
     "Esta prueba COMMITEA pagos reales. Córrela solo contra una base desechable (nunca `postgres`):\n" +
       "  BASE_DESECHABLE=1 node scripts/pruebas/pago_produccion_concurrencia.mjs --base prueba_tokens"
@@ -102,7 +104,7 @@ commit;`);
 }
 const pagado = (cid) => Number(psql(`select coalesce(sum(monto), 0) from retail.comprobantes_produccion_pagos where comprobante_id = '${cid}';`));
 
-if (!process.argv.includes("--sin-migracion")) psql(MIGRACION);
+if (!EN_EL_CI && !process.argv.includes("--sin-migracion")) psql(MIGRACION);
 
 // T1 — mismo token, a la vez. La primera se queda 1,5 s con el comprobante bloqueado; la segunda llega mientras tanto.
 {

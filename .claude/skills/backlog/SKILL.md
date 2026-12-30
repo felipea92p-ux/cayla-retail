@@ -1,6 +1,6 @@
 ---
 name: backlog
-description: Audita el repo real de cayla-retail y reconstruye o actualiza /docs/BACKLOG.md con lo que falta construir, arreglar y mejorar.
+description: Audita el repo real de cayla-retail y pone al día /docs/backlog/VIVAS.md, la lista corta (30 como mucho) de lo que falta construir, arreglar y mejorar.
 ---
 
 1. Audita el repo de verdad: `supabase/migrations/*.sql`, `apps/web/app`, `apps/web/lib`,
@@ -9,10 +9,9 @@ description: Audita el repo real de cayla-retail y reconstruye o actualiza /docs
    (una por archivo desde el 2026-09-29, ADR-0259): es ahí donde está lo pendiente reciente.
 2. Compara contra lo que ya está commiteado (`git log`) y lo que sigue pendiente según
    `CLAUDE.md` (principios, gap de Fase 2 financiera, etc.).
-3. Reescribe `/docs/BACKLOG.md` respetando el máximo de 3 ítems por cubo (🔨 Construir,
-   🩹 Arreglar, ✨ Mejorar). Solo los cubos: no copies ni muevas ahí las secciones de
-   `/docs/backlog/`, que siguen siendo una por archivo. Si hay un décimo ítem real, no lo agregues — es señal de
-   que no se está cerrando lo anterior.
+3. Pon al día `/docs/backlog/VIVAS.md`: 30 como mucho, una por línea, con el enlace a su archivo de origen. Entra una, sale otra:
+   si una nueva no le gana a ninguna, no entra. Las secciones de los demás archivos no se copian ni se mueven, y
+   `/docs/BACKLOG.md` es historia. Antes de dejar o sumar una, comprueba en el código de hoy que siga abierta.
 4. Para cada ítem: qué desbloquea, de qué depende, si es reversible en menos de 30
    minutos (afecta si `/decide` pregunta o ejecuta directo), y por qué importa en
    términos de negocio, no solo técnicos.

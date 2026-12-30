@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { claveColaVentas, esDeLaColaVentas, guardarVentaEncolada, leerColaVentas, mudarColaVieja, quitarVentaEncolada } from "@/lib/cola-ventas";
 import { EVENTO_COLA } from "@/lib/useColaOffline";
-import { paraReintentar, ventasSubidasEntre, type ItemVentaEncolada, type VentaEncolada } from "@/lib/ventas-offline";
+import { createClient } from "@/lib/supabase/client";
+import { argumentosDelDescarte, paraReintentar, ventasSubidasEntre, type ItemVentaEncolada, type VentaEncolada } from "@/lib/ventas-offline";
 
 export type ControlColaVentas = {
   cola: VentaEncolada[];
@@ -11,7 +12,8 @@ export type ControlColaVentas = {
   encolar: (venta: VentaEncolada) => boolean;
   /** «Reintentar» una que la base rechazó: vuelve a esperar turno, con su mismo token. */
   reintentar: (token: string) => void;
-  descartar: (token: string) => void;
+  /** La anota en Actividad y recién después la quita de este equipo. `false` si no se pudo anotar: la venta sigue aquí. */
+  descartar: (token: string) => Promise<boolean>;
 };
 
 /** Avisa DENTRO de esta pestaña que la cola de una sede cambió (el evento `storage` solo les llega a las otras). */
@@ -69,9 +71,15 @@ export function useColaVentas(ubicacionId: string, alSubir?: (items: ItemVentaEn
   );
 
   const descartar = useCallback(
-    (token: string) => {
+    async (token: string) => {
+      const venta = leerColaVentas(ubicacionId).find((v) => v.token === token);
+      if (!venta) return true;
+      // Primero queda escrito, después se borra (ADR-0780, act. 2026-12-30): al revés, un corte de red se llevaba la venta sin dejar rastro.
+      const { error } = await createClient().rpc("descartar_venta_guardada" as never, argumentosDelDescarte(venta) as never);
+      if (error) return false;
       quitarVentaEncolada(ubicacionId, token);
       avisarColaVentas(ubicacionId);
+      return true;
     },
     [ubicacionId],
   );

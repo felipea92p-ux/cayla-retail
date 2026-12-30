@@ -179,6 +179,9 @@ export const AVIARIO = [
       "parametros_analisis",
       // La prenda que se bajó al piso en la mano, con el ajuste que la cuadró (ADR-0328). Es parte de la bajada. Refresco del 2026-10-05.
       "bajadas_en_mano",
+      // ADR-0776: qué movimientos hizo el sistema solo (un apartado que venció, un pedido web sin pagar) y qué proceso. Es parte del movimiento.
+      // Nace con dueño (20261224193000); hasta que se pegue y se refresque el volcado, el aviario lo avisa como «no en el volcado».
+      "movimientos_automaticos",
       // ADR-0328 (actividad 3): el cuadre del piso de una sede y sus líneas; cada línea es un movimiento piso↔almacén. Nace con
       // dueño (20261004195000); hasta que se pegue y se refresque el volcado, el aviario lo avisa como «no en el volcado».
       "cuadres_piso", "cuadre_piso_items",

@@ -5,7 +5,8 @@
 //   HUELLAS_PSQL="psql postgresql://localhost:55999/huellas"                                            (en tu máquina)
 //   HUELLAS_PSQL="/usr/bin/docker exec -i supabase_db_cayla-retail psql -U postgres -d huellas_prueba"  (el CI)
 // Sin la variable esas pruebas se saltan; en el CI las corre `pnpm pruebas:huellas-del-pr` (scripts/pruebas/huellas_del_pr.mjs)
-// en una base aparte. Nunca la apuntes a la base de las pruebas ni a producción: la prueba crea y borra el schema `retail`.
+// en una base aparte. Nunca la apuntes a la base de las pruebas ni a producción: la prueba crea y borra el schema `retail`, y una
+// vez también uno `storage` de juguete (si la base ya tiene uno, esa prueba falla sin tocarlo).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -13,7 +14,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { leerHuellas } from "./deriva.mjs";
 import { deltaPorArchivo, nuevasDelPr } from "./huellas-del-pr.mjs";
+import { comprobar } from "./sql-en-produccion.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const mapa = (o) => new Map(Object.entries(o));
@@ -197,4 +200,30 @@ test("sin archivo de salida (tandas 2 a 4 del CI) solo aplica: la base queda igu
   assert.equal(r.json, null);
   assert.equal(sql("select count(*) from pg_proc where proname = 'f' and pronamespace = 'retail'::regnamespace;").trim(), "1");
   assert.equal(sql("select count(*) from supabase_migrations.schema_migrations;").trim(), "1");
+});
+
+test("una migración que solo cambia una política de archivos de Retail deja huella y «SQL pegado» la comprueba; una de Dynamic, no", conPostgres, () => {
+  preparar();
+  // Las demás pruebas corren sin schema `storage`: ahí se ve que deriva.sql no lo necesita. Aquí hay uno de juguete.
+  sql(`create schema storage; create table storage.objects (id int primary key, bucket_id text, name text);
+       create policy retail_fotos on storage.objects for insert with check (bucket_id = 'retail-fotos');
+       create policy ajenas on storage.objects for insert with check (bucket_id = 'ajenas');`);
+  try {
+    const celda = () => leerHuellas(sql(readFileSync(join(AQUI, "deriva.sql"), "utf8")));
+    const sinPegar = celda();
+    const r = aplicar({
+      "20990101000000_de_retail.sql": "alter policy retail_fotos on storage.objects with check (bucket_id = 'retail-fotos' and name <> '');",
+      "20990101000100_ajena.sql": "alter policy ajenas on storage.objects with check (bucket_id = 'ajenas' and name <> '');",
+    });
+    assert.equal(r.codigo, 0, r.salida);
+    assert.deepEqual(
+      r.json.archivos.map((a) => [a.archivo, Object.keys(a.objetos)]),
+      [["20990101000000_de_retail.sql", ["politica\tstorage.objects.retail_fotos"]], ["20990101000100_ajena.sql", []]],
+    );
+    // Lo que «SQL pegado» responde con esas huellas: antes de pegar falta; pegada, está.
+    assert.deepEqual(comprobar(r.json.archivos, sinPegar).map((a) => a.estado), ["falta", "sin-huella"]);
+    assert.deepEqual(comprobar(r.json.archivos, celda()).map((a) => a.estado), ["pegada", "sin-huella"]);
+  } finally {
+    sql("drop schema storage cascade;");
+  }
 });

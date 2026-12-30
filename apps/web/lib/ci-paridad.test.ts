@@ -28,19 +28,6 @@ const EXCLUIDAS: Record<string, string> = {
   // (ya dio 17/17 contra una copia de producción con la migración, docs/BACKLOG.md), no un candado de PR. Revisado
   // 2026-09-27: sigue siendo así — no se cablea.
   "pruebas:lecturas-rapidas-y-cambio": "no PUEDE correr en el job: necesita la base `cayla_carga` (volumen + asistencia, la arma `pnpm carga:preparar`) y el job no la crea",
-  // El disparador se probó en local con 12 casos equivalentes, pero ESTE script todavía no corrió nunca (la base local de
-  // quien lo escribió estaba en el 15-09). No está en ci.yml solo porque el token de la sesión que la escribió no podía
-  // tocar `.github/workflows/` (GitHub pide el permiso `workflow`). Se cablea con un paso junto a `pruebas:editar-marca`
-  // y sale de aquí.
-  "pruebas:categorias-candados": "falta cablearla en ci.yml: la sesión que la escribió no podía tocar workflows (2026-09-26)",
-  "pruebas:compras-por-bolsa-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez guardando la misma compra o el mismo sticker): sus papeles quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0721, caos semilla 721)",
-  "pruebas:bajada-al-piso-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez) y `movimientos` no se puede borrar: sus filas quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0208)",
-  "pruebas:barrido-piso-concurrencia": "hace COMMIT de verdad (cinco sesiones a la vez) y las lecturas de un barrido no se pueden borrar: quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0690)",
-  "pruebas:danadas-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez: reportes y «Se arregló» de Dañadas) y `movimientos` no se puede borrar: sus filas quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0328 act. 10)",
-  "pruebas:bajar-en-mano-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez: el candado de la prenda y el de la marca de `bajar_en_mano`) y `movimientos` no se puede borrar. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0328, actividad 9)",
-  "pruebas:pago-produccion-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez pagando el mismo comprobante del Taller con el mismo token): sus proveedores, comprobantes y pagos quedarían para los pasos siguientes del job. Aborta sin `BASE_DESECHABLE=1` y sin `--base`; se corre contra una copia desechable de la base (20261012214000). En el CI la forma la vigila `pruebas:produccion-punta-a-punta`",
-  "pruebas:sunat-estado-no-retrocede-concurrencia": "hace COMMIT de verdad (dos sesiones a la vez sobre la misma boleta, para ver la espera del `for update`): mientras corre, otra prueba del job vería sus boletas de prueba (serie ZPRU), aunque las borra al terminar. Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0386)",
-  "pruebas:cola-arranque-concurrencia":"hace COMMIT de verdad (dos sesiones a la vez): deja ventas sin registrar, un cierre y una regularización confirmados que las pruebas siguientes del job verían (p. ej. `eliminar-producto` cuenta las líneas de venta de «Blusa Emma»). Aborta sin `BASE_DESECHABLE=1`; se corre contra un Postgres desechable propio (ADR-0334)",
 };
 
 const leer = (ruta: string) => readFileSync(new URL(`../../../${ruta}`, import.meta.url), "utf8");
@@ -99,6 +86,15 @@ describe("paridad package.json ↔ ci.yml", () => {
 
   it("todo `pnpm pruebas:*` de package.json corre en ci.yml o está en EXCLUIDAS con su motivo, y ninguno del CI es un nombre muerto", () => {
     expect(problemas(declared, wired, EXCLUIDAS)).toEqual([]);
+  });
+});
+
+// Turbo guarda el resultado de una tarea y lo repite si no cambió NADA dentro de su paquete. Estas dos leen también `supabase/`, `scripts/` y
+// `docs/`: una migración nueva no invalidaba la copia, y la sesión veía en verde una prueba que no corrió (auditoría del 2026-12-29, H8).
+describe("un verde es una prueba que corrió", () => {
+  const tareas = (JSON.parse(leer("turbo.json")) as { tasks: Record<string, { cache?: boolean }> }).tasks;
+  it.each(["test", "typecheck"])("`turbo run %s` nunca repite un resultado guardado", (tarea) => {
+    expect(tareas[tarea]?.cache).toBe(false);
   });
 });
 

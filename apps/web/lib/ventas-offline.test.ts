@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ID_CARGO_ESPECIAL } from "./cargo-especial";
 import {
+  argumentosDelDescarte,
   carritoPasaElUmbral,
   conStockComprometidoDescontado,
   firmaDeVentaEncolada,
@@ -224,6 +225,28 @@ describe("ventaTrasFallo — un error pasajero del servidor no marca la venta co
     const tras = resultadoDeSubida(v, { message: "Esta caja ya está cerrada", code: "P0001" }, 400);
     expect(tras.rechazo).toBe("motivo traducido");
     expect(stockComprometido([tras]).size).toBe(0);
+  });
+});
+
+describe("argumentosDelDescarte — lo que queda anotado al descartar (ADR-0780, act. 2026-12-30)", () => {
+  const rechazada = venta({
+    token: "t-1", creadoEn: "2026-12-30T18:42:00.000Z", rechazo: "No hay stock en el piso", items: [{ varianteId: "v1", cantidad: 2 }],
+    params: {
+      p_ubicacion_id: "sede-1", p_token: "t-1", p_tipo_comprobante: "boleta", p_cliente_tipo_doc: "dni", p_cliente_num_doc: "12345678", p_cliente_nombre: "Cliente Inventado",
+      p_items: [{ variante_id: "v1", cantidad: 2, precio_unitario: 89.9, descuento_unitario: 10 }] as VentaEncolada["params"]["p_items"],
+      p_pagos: [{ metodo: "efectivo", monto: 159.8, recibido: 200 }], p_asesora_id: "p1",
+    },
+  });
+
+  it("lleva la hora de la venta, el total cobrado, los medios, el motivo y quién vendió", () => {
+    expect(argumentosDelDescarte(rechazada)).toEqual({
+      p_ubicacion_id: "sede-1", p_token: "t-1", p_vendida_en: "2026-12-30T18:42:00.000Z", p_total: 159.8, p_rechazo: "No hay stock en el piso", p_vendio: "p1",
+      p_prendas: [{ variante_id: "v1", cantidad: 2, precio: 89.9, descuento: 10 }], p_pagos: [{ metodo: "efectivo", monto: 159.8 }],
+    });
+  });
+
+  it("nunca manda el documento ni el nombre del cliente", () => {
+    expect(JSON.stringify(argumentosDelDescarte(rechazada))).not.toMatch(/12345678|Cliente Inventado/);
   });
 });
 

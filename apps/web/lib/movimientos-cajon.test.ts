@@ -172,9 +172,18 @@ describe("construirDetalleCajon — Venta (individual)", () => {
     expect(sinPermiso.consultar[0]).toEqual({ clave: "documento", texto: "Boleta B001-000001", detalle: null });
   });
 
-  it("ofrece el historial de la prenda; una carga de sistema no inventa quién la hizo", () => {
+  it("ofrece el historial de la prenda", () => {
     expect(d.consultar.find((c) => c.clave === "historial")).toEqual({ clave: "historial", texto: "Historial de esta prenda", href: "/productos/p1/historial" });
-    expect(construirDetalleCajon(operacion([movimiento({ esSistema: true, usuario: null })]), CTX_BASE).quien).toBeNull();
+  });
+
+  it("quién lo hizo nunca queda vacío: «Automático» si lo hizo el sistema solo, «Sin responsable» si nadie lo firmó (ADR-0776)", () => {
+    const liberado = { tipo: "liberacion_apartado", categoria: "liberacion_apartado", motivo: "liberacion_apartado", cantidad: 1, delta: 0, usuarioId: null, usuario: null } as const;
+    expect(construirDetalleCajon(operacion([movimiento({ ...liberado, esSistema: true })]), CTX_BASE).quien).toBe("Automático");
+    expect(construirDetalleCajon(operacion([movimiento({ ...liberado, esSistema: false })]), CTX_BASE).quien).toBe("Sin responsable");
+    // Un pedido web de dos prendas que se anuló solo es una operación de dos filas: se dice una vez.
+    const dos = operacion([movimiento({ ...liberado, id: "a", esSistema: true }), movimiento({ ...liberado, id: "b", varianteId: "v2", esSistema: true })]);
+    expect(dos.filas).toHaveLength(2);
+    expect(construirDetalleCajon(dos, CTX_BASE).quien).toBe("Automático");
   });
 
   it("una venta de otro día dice «Ayer» o la fecha, no solo la hora", () => {
@@ -398,13 +407,16 @@ describe("construirDetalleBajadas (el cajón de las bajadas del día)", () => {
     expect(d.filas.map((f) => f.sentido)).toEqual(["Almacén → Piso", "Piso → Almacén"]);
   });
 
-  it("quién las hizo: los nombres distintos juntos con «y», y nada si todas son carga de sistema", () => {
+  it("quién las hizo: los nombres distintos juntos con «y»; sin nadie que firme, lo dice", () => {
     const dos = ops([bajada("b1", "10:41", "v1", { usuario: "Carla" }), bajada("b2", "10:30", "v2", { usuario: "Luis" }), bajada("b3", "10:04", "v1", { usuario: "Carla" })]);
     expect(construirDetalleBajadas("b", dos, CTX_BASE).quien).toBe("Carla y Luis");
     const tres = ops([bajada("b1", "10:41", "v1", { usuario: "Carla" }), bajada("b2", "10:30", "v2", { usuario: "Luis" }), bajada("b3", "10:04", "v1", { usuario: "Ana" })]);
     expect(construirDetalleBajadas("b", tres, CTX_BASE).quien).toBe("Carla, Luis y Ana");
-    const sistema = ops([bajada("b1", "10:41", "v1", { esSistema: true, usuario: null }), bajada("b2", "10:30", "v2", { esSistema: true, usuario: null })]);
-    expect(construirDetalleBajadas("b", sistema, CTX_BASE).quien).toBeNull();
+    const nadie = ops([bajada("b1", "10:41", "v1", { usuarioId: null, usuario: null }), bajada("b2", "10:30", "v2", { usuarioId: null, usuario: null })]);
+    expect(construirDetalleBajadas("b", nadie, CTX_BASE).quien).toBe("Sin responsable");
+    // Con una firmada y otra no, los nombres mandan.
+    const una = ops([bajada("b1", "10:41", "v1", { usuario: "Carla" }), bajada("b2", "10:30", "v2", { usuarioId: null, usuario: null })]);
+    expect(construirDetalleBajadas("b", una, CTX_BASE).quien).toBe("Carla");
   });
 });
 

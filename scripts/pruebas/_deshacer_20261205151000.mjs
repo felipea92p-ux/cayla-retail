@@ -20,11 +20,16 @@
  * respuesta. Con ese cuerpo, ni el reemplazo de aquí ni el de la migración encuentran el suyo. Por eso las dos capas empiezan devolviendo
  * `fn_bal_stock` al cuerpo de `main` (`DESHACER_VALOR_DEL_STOCK`) y `REHACER_LINEAS` termina dejando otra vez el nuevo
  * (`REHACER_VALOR_DEL_STOCK`). Las dos son `replace` de texto: si no encuentran lo suyo, no cambian nada.
+ *
+ * Y encima de todas, 20261224194000 (ADR-0777, la comprobación del Balance a tiempo): cambia `fn_bal_stock_lineas`, que esta migración crea entera, y
+ * `fn_bal_causas_mercaderia`, que parchan la de CLAURE y la 3a. Por eso las dos capas empiezan deshaciéndola, y `REHACER_LINEAS` termina volviendo a
+ * pegarla (`_deshacer_20261224194000.mjs`).
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DESHACER_VALOR_DEL_STOCK, REHACER_VALOR_DEL_STOCK } from "./_deshacer_20261223024000.mjs";
+import { DESHACER_COMPROBACION, REHACER_COMPROBACION } from "./_deshacer_20261224194000.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const MIGRACION = join(AQUI, "..", "..", "supabase", "migrations", "20261205151000_lineas_del_balance.sql");
@@ -55,10 +60,12 @@ if (lista.some((r) => r.viejo.includes("$q$") || r.nuevo.includes("$q$"))) {
 }
 
 export const DESHACER_LINEAS = texto
-  ? `${DESHACER_VALOR_DEL_STOCK}reset role;\ndo $deshacer_lineas$\nbegin\n${[...lista]
+  ? `${DESHACER_COMPROBACION}${DESHACER_VALOR_DEL_STOCK}reset role;\ndo $deshacer_lineas$\nbegin\n${[...lista]
       .reverse()
       .map(({ firma, viejo, nuevo }) => `  execute replace(pg_get_functiondef('${firma}'::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`)
       .join("\n")}\nend $deshacer_lineas$;\n`
   : "";
-export const REHACER_LINEAS = texto ? `${DESHACER_VALOR_DEL_STOCK}reset role;\n${texto}\nreset lock_timeout;\n${REHACER_VALOR_DEL_STOCK}` : "";
+export const REHACER_LINEAS = texto
+  ? `${DESHACER_COMPROBACION}${DESHACER_VALOR_DEL_STOCK}reset role;\n${texto}\nreset lock_timeout;\n${REHACER_VALOR_DEL_STOCK}${REHACER_COMPROBACION}`
+  : "";
 export const PEGAR_DE_NUEVO_LINEAS = (migracion) => `${DESHACER_LINEAS}${migracion}\n${REHACER_LINEAS}`;

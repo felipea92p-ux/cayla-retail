@@ -104,3 +104,19 @@ por rama mientras otras sesiones fusionaban. Las pruebas de Postgres ya sumaban 
 
 Se rompe si las pruebas de Postgres siguen creciendo ~3 s cada una: a las ~500 pruebas, las tandas vuelven a pasar de 5 min y
 lo que sigue es cortar el arranque de la base (las 1.018 migraciones), no sumar tandas.
+
+## Actualización 2026-12-30: un verde es una prueba que corrió
+
+De la auditoría del 2026-12-29 (H8). Tres verdes decían más de lo que probaban:
+
+- **Las ocho pruebas de dos personas a la vez ya corren** (`AL_FINAL`). Guardan de verdad, así que estaban fuera del CI y se corrían a mano. Al
+  volver a correrlas, una estaba rota desde el 27 de octubre (`cola-arranque-concurrencia`: pedía cerrar «hasta ahora», y el cuadre del piso tiene que
+  ser posterior al corte). Van al final de cada tanda, cuando nadie más usa esa base, que se tira al terminar. Entra también
+  `categorias-candados`, que solo esperaba que alguien la cableara. En `EXCLUIDAS` queda una, que necesita una base con un año de datos.
+- **`turbo` ya no repite `test` ni `typecheck` guardados.** Leen también `supabase/`, `scripts/` y `docs/`, y turbo solo mira si cambió su paquete: una
+  migración nueva devolvía el verde de antes sin correr nada. El CI no usa esa copia; las sesiones, sí.
+- **Cada `.rpc("x", { … })` del ERP se compara con la base del PR** (`pnpm pruebas:llamadas-de-la-web`). `tsc` no lo ve: `types.ts` se escribe a mano y le
+  faltan 306 de las 686 funciones que usa la web.
+
+**DESCARTÉ por ahora** generar `types.ts` desde la base. Se midió: la web compila con 49 quejas, casi todas porque el generador no sabe que un
+parámetro admite nulo. Se puede, pero son 18.000 líneas que cambian con cada migración y chocarían entre los PR abiertos.

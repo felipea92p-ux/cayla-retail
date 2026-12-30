@@ -18,11 +18,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PEGAR_DE_NUEVO_AUTOMATICOS } from "./_deshacer_20261224193000.mjs";
 
 const CONTENEDOR_LOCAL = "supabase_db_cayla-retail";
 const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 const leer = (f) => readFileSync(join(RAIZ, "supabase/migrations", f), "utf8");
-const MIGRACION = leer("20261028153000_dueno_real_en_caja_historial_y_movimientos.sql");
+// Parcha `fn_movimientos`, que 20261224193000 (ADR-0776) volvió a cambiar: se deshace esa, se pega esta y se rehace.
+const MIGRACION = PEGAR_DE_NUEVO_AUTOMATICOS(leer("20261028153000_dueno_real_en_caja_historial_y_movimientos.sql"));
 const FELIPE = "22222222-2222-4222-8222-000000000001";
 const CAYLA = "'ca71a000-0000-4000-8000-000000000001'";
 const CLAURE = "'c1a07e00-0000-4000-8000-000000000002'";

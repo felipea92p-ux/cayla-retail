@@ -114,7 +114,8 @@ select string_agg(p.id::text, '|' order by p.id) from retail.prendas_por_regular
   return { ubic, v1, ids: ids.split("|") };
 }
 
-const cerrarSql = (e) => `select retail.cerrar_cola_arranque('${e.ubic}', now(), 'no_se_sabe', null);`;
+// El corte es la hora del último cuadre, no `now()`: el cuadre tiene que ser posterior al corte (20261027174000), y en otra conexión `now()` ya pasó.
+const cerrarSql = (e) => `select retail.cerrar_cola_arranque('${e.ubic}', (select max(created_at) from retail.cuadres_piso where ubicacion_id = '${e.ubic}'), 'no_se_sabe', null);`;
 
 async function c1() {
   const e = preparar(3);

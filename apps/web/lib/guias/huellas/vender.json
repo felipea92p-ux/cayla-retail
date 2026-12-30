@@ -116,7 +116,7 @@
     ],
     "components/PuntoDeVentaColaOffline.tsx": [
       "button «Cancelar»",
-      "button «Sí, descartar»",
+      "Boton «Sí, descartar»",
       "button «Reintentar»",
       "button «Descartar»"
     ],

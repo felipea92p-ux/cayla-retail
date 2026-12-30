@@ -434,3 +434,10 @@ Tienes un nombre de tabla, quieres el pájaro.
 | `vitrina_looks` | 02 · Loro |
 | `vitrina_productos` | 02 · Loro |
 | `vueltas_al_taller` | 05 · Halcón |
+
+## En el aviario, pero no en el volcado de producción
+
+Puede ser SQL que todavía no se pegó allá, o un volcado viejo que todavía no la conoce (cómo refrescarlo:
+`COMO-REFRESCAR.md`). Si la tabla ya no existe, sobra en `scripts/datos/aviario.mjs`.
+
+- `movimientos_automaticos`

@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -227,8 +227,8 @@ test("«no pude mirar» nunca sale verde: GitHub caído, sin repo, sin las migra
 
 test("el workflow corre con main (nunca el código del PR), salta forks y fusionados, y no interpola nada que escriba el PR", () => {
   const yml = readFileSync(join(RAIZ, ".github", "workflows", "sql-huerfano.yml"), "utf8");
-  assert.match(yml, /pull_request_target:\n\s+types: \[closed\]/);
-  assert.match(yml, /push:\n\s+branches: \[main\]\n\s+paths: \["supabase\/migrations\/\*\*"\]/);
+  assert.match(yml, /\n {2}pull_request:\n\s+types: \[closed\]/);
+  assert.match(yml, /push:\n\s+branches: \[main\]\n\s+schedule:/, "barre en cada push: un PR con conflictos no dispara `pull_request`");
   assert.match(yml, /schedule:/);
   assert.match(yml, /workflow_dispatch:/);
   assert.match(yml, /uses: actions\/checkout@v4\n\s+with:\n\s+ref: main\n/, "el checkout es main");
@@ -237,4 +237,12 @@ test("el workflow corre con main (nunca el código del PR), salta forks y fusion
   assert.doesNotMatch(yml, /pull_request\.(body|title)/, "el cuerpo y el título los lee el script, no el shell");
   assert.match(yml, /concurrency:\n\s+group: sql-huerfano\n\s+cancel-in-progress: false/);
   assert.match(yml, /run: node scripts\/migraciones\/sql-huerfano\.mjs \$\{PR:\+--pr "\$PR"\}/);
+});
+
+test("ningún workflow usa `pull_request_target`: GitHub lo bloquea en un repo público y el control no llega ni a arrancar", () => {
+  const carpeta = join(RAIZ, ".github", "workflows");
+  for (const archivo of readdirSync(carpeta)) {
+    const vivo = readFileSync(join(carpeta, archivo), "utf8").split("\n").filter((l) => !l.trimStart().startsWith("#")).join("\n");
+    assert.doesNotMatch(vivo, /pull_request_target/, archivo);
+  }
 });
