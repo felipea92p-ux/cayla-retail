@@ -1888,7 +1888,7 @@ export function ProductoForm({
                   Temporada por color
                   {conTemporadaPropia > 0 ? ` (${conTemporadaPropia} con la suya)` : ""}
                   {coloresInciertos.length > 0 ? ` · ${coloresInciertos.length} por revisar` : ""}
-                  <ChevronDown aria-hidden className={`h-3.5 w-3.5 transition-transform ${verTemporadaColor ? "rotate-180" : ""}`} />
+                  <ChevronDown aria-hidden className={`h-3.5 w-3.5 transition-transform duration-(--t-cambio) ${verTemporadaColor ? "rotate-180" : ""}`} />
                 </button>
                 {verTemporadaColor && (
                   <div id="producto-temporada-por-color" className="mt-2">

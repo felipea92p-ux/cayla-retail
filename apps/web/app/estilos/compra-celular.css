@@ -224,7 +224,7 @@
   border-radius: 8px;
 }
 .compra-linea-llega > * {
-  animation: compra-llega-texto 320ms var(--ease-cayla) both;
+  animation: compra-llega-texto var(--t-hoja) var(--ease-cayla) both;
 }
 @keyframes compra-llega {
   from {

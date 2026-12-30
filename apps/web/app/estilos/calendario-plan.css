@@ -285,9 +285,9 @@
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 200ms var(--ease-cayla),
-    box-shadow 200ms var(--ease-cayla),
-    background-color 200ms var(--ease-cayla);
+    border-color var(--t-resp) var(--ease-cayla),
+    box-shadow var(--t-resp) var(--ease-cayla),
+    background-color var(--t-resp) var(--ease-cayla);
 }
 .cal-op[aria-checked="true"] {
   border-color: var(--color-tinta);

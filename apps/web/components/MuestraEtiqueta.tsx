@@ -97,7 +97,7 @@ function SiluetaPropia({ url, color }: { url: string; color: string }) {
  * llevan el `transform` fijo de cada dibujo; el movimiento va en el interior
  * para que un CSS no pise al atributo SVG.
  */
-export const MOV = "transition-transform duration-500 ease-cayla [transform-box:fill-box] origin-center";
+export const MOV = "transition-transform duration-(--t-momento) ease-cayla [transform-box:fill-box] origin-center";
 
 export function MuestraEtiqueta({
   nombre,

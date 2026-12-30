@@ -213,7 +213,7 @@ function FilaDelRanking({
       style={{ ["--i" as string]: 8 + Math.min(indice, 10) }}
       className={fila(
         PLANTILLA,
-        "anim-entra group relative items-center gap-y-2 transition-colors duration-200 data-[comparado]:bg-tinta/[0.05] before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:rounded-full before:bg-rojo before:transition-transform before:duration-300 before:ease-cayla hover:bg-tinta/[0.03] hover:before:scale-y-100 sm:items-center",
+        "anim-entra group relative items-center gap-y-2 transition-colors duration-(--t-resp) data-[comparado]:bg-tinta/[0.05] before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:rounded-full before:bg-rojo before:transition-transform before:duration-(--t-cambio) before:ease-cayla hover:bg-tinta/[0.03] hover:before:scale-y-100 sm:items-center",
       )}
     >
       {/* Por encima del botón del nombre, que se estira sobre la fila: marcar no abre la vista rápida. La etiqueta lleva la casilla de 20 px
@@ -310,7 +310,7 @@ function FilaDelRanking({
           </Chip>
         </span>
       </span>
-      <ChevronRight aria-hidden className="hidden h-4 w-4 shrink-0 -translate-x-1.5 text-tinta/45 opacity-0 transition-[opacity,transform] duration-300 ease-cayla group-hover:translate-x-0 group-hover:opacity-100 @2xl:block" />
+      <ChevronRight aria-hidden className="hidden h-4 w-4 shrink-0 -translate-x-1.5 text-tinta/45 opacity-0 transition-[opacity,transform] duration-(--t-cambio) ease-cayla group-hover:translate-x-0 group-hover:opacity-100 @2xl:block" />
     </div>
   );
 }

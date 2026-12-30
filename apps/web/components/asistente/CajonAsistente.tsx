@@ -338,7 +338,7 @@ function FilaGuia({ titulo, detalle, aqui = false, enLista = false, onClick }: {
         </span>
         <span className="mt-0.5 block text-xs text-tinta/60">{detalle}</span>
       </span>
-      <ChevronRight className="h-4 w-4 text-tinta/40 transition-transform duration-200 ease-cayla group-hover:translate-x-0.5" aria-hidden />
+      <ChevronRight className="h-4 w-4 text-tinta/40 transition-transform duration-(--t-cambio) ease-cayla group-hover:translate-x-0.5" aria-hidden />
     </button>
   );
 }

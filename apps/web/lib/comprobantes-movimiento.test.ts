@@ -26,8 +26,8 @@ describe("Comprobantes de proveedor: los tiempos con nombre", () => {
     expect(sueltas("app/estilos/comprobantes-detalle.css")).toEqual([]);
   });
 
-  it("en la lista, solo la tarjeta de cifra (la comparten otras pantallas), el punto de «Vencida» y el esqueleto", () => {
-    const quedan = [".alza-cayla.cmp-viva", ".cmp-viva:hover::after", ".cmp-flecha", ".cmp-reparto > i", ".cmp-punto-vivo", ".cmp-sk"];
+  it("en la lista, solo las dos señales en bucle: el punto de «Vencida» y el esqueleto", () => {
+    const quedan = [".cmp-punto-vivo", ".cmp-sk"];
     expect(sueltas("app/estilos/comprobantes-lista.css").filter((s) => !quedan.includes(s))).toEqual([]);
   });
 
@@ -38,8 +38,7 @@ describe("Comprobantes de proveedor: los tiempos con nombre", () => {
   });
 
   it("la línea de pago sale del estado cuando su colapso termina, ni antes ni después", () => {
-    const cambio = Number(lee("app/globals.css").match(/--t-cambio: (\d+)ms/)?.[1]);
-    expect(Number(lee("components/LineasPago.tsx").match(/MS_COLAPSO = (\d+)/)?.[1])).toBe(cambio);
+    expect(lee("components/LineasPago.tsx")).toMatch(/const MS_COLAPSO = T_CAMBIO;/);
   });
 });
 

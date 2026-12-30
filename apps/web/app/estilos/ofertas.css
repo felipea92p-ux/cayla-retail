@@ -36,7 +36,7 @@
     font-size: var(--text-sm); font-weight: 600; color: var(--color-tinta);
     /* Una gota, como toda píldora del sistema: nunca un relleno plano (Felipe 2026-11-19: el beige «le quita la estética»). */
     background: var(--gota-fondo-encima); box-shadow: var(--gota-luz);
-    transition: background 200ms var(--ease-cayla), color 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla), transform 200ms var(--ease-cayla);
+    transition: background var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
   }
   .of-fase i {
     display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%;
@@ -95,7 +95,7 @@
   .of-q { width: 100%; max-width: 54rem; min-width: 0; margin-inline: auto; }
   /* La pregunta de la fase: recibe el foco al llegar (sin anillo: no es un control, es dónde empieza a leer el lector de pantalla). */
   .of-q h2 { font-family: var(--font-serif); font-weight: 500; font-size: 1.875rem; line-height: 1.12; text-align: center; text-wrap: balance; outline: none; }
-  .of-q[data-entra] > * { animation: of-sube 300ms var(--ease-cayla) both; }
+  .of-q[data-entra] > * { animation: of-sube var(--t-hoja) var(--ease-cayla) both; }
   @keyframes of-sube { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .of-baj { margin-top: 0.125rem; font-size: var(--text-sm); line-height: 1.4; color: var(--color-taupe); }
 
@@ -120,7 +120,7 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.375rem; min-height: 6.5rem; padding: 1rem 0.75rem; text-align: center;
     border: 1px solid var(--vidrio-claro-borde); border-radius: 0.875rem; background: var(--vidrio-claro-fondo); box-shadow: var(--vidrio-claro-sombra);
     color: var(--color-tinta);
-    transition: background 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla), color 200ms var(--ease-cayla);
+    transition: background var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla);
   }
   @media (hover: hover) {
     .of-tipo:not([aria-pressed="true"]):hover { border-color: color-mix(in srgb, var(--color-tinta) 25%, transparent); /* contraste: no aplica — es un borde, no un texto */ }
@@ -184,14 +184,14 @@
   .of-lista-acciones { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.875rem; }
   .of-mosaico { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
   .of-mosaico[data-todas] { max-height: 15.25rem; padding-right: 0.25rem; overflow-y: auto; overscroll-behavior: contain; }
-  .of-ficha { display: flex; align-items: center; min-width: 0; border: 1px solid var(--color-borde-control); border-radius: 0.875rem; background: var(--vidrio-claro-fondo); transition: border-color 200ms var(--ease-cayla); }
+  .of-ficha { display: flex; align-items: center; min-width: 0; border: 1px solid var(--color-borde-control); border-radius: 0.875rem; background: var(--vidrio-claro-fondo); transition: border-color var(--t-resp) var(--ease-cayla); }
   .of-ficha[data-recien] { box-shadow: inset 3px 0 0 var(--color-verde); }
   .of-ficha[data-marcada] { border-color: var(--color-tinta); box-shadow: inset 0 0 0 1px var(--color-tinta); }
   .of-ficha-cuerpo { display: flex; flex: 1 1 auto; align-items: center; gap: 0.625rem; min-width: 0; min-height: 3.5rem; padding: 0.375rem 0.25rem 0.375rem 0.5rem; border-radius: inherit; text-align: left; }
   .of-ficha-foto { position: relative; flex: none; }
   .of-ficha-marca { position: absolute; right: -0.375rem; bottom: -0.375rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 2px solid var(--color-papel); border-radius: 999px; background: var(--color-tinta); color: var(--color-crema); }
   .of-ficha-marca svg { width: 0.75rem; height: 0.75rem; }
-  .of-ficha-quitar { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: 0.125rem; border-radius: 999px; color: var(--color-tinta); transition: color 200ms var(--ease-cayla), background 200ms var(--ease-cayla); }
+  .of-ficha-quitar { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: 0.125rem; border-radius: 999px; color: var(--color-tinta); transition: color var(--t-resp) var(--ease-cayla), background var(--t-resp) var(--ease-cayla); }
   @media (hover: hover) {
     .of-ficha:hover { border-color: var(--color-tinta); }
     .of-ficha-quitar:hover { background: color-mix(in srgb, var(--color-rojo-profundo) 10%, transparent); color: var(--color-rojo-profundo); } /* contraste: no aplica — es el fondo del botón, el ícono es rojo profundo pleno */
@@ -200,9 +200,9 @@
      y el botón se llena. */
   .of-ficha-abrir {
     display: grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; border: 1px solid var(--color-borde-control); border-radius: 999px; color: var(--color-tinta);
-    transition: background 200ms var(--ease-cayla), color 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla);
+    transition: background var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla);
   }
-  .of-ficha-abrir svg { transition: transform 200ms var(--ease-cayla); }
+  .of-ficha-abrir svg { transition: transform var(--t-cambio) var(--ease-cayla); }
   .of-ficha-abrir[aria-expanded="true"] { border-color: var(--color-tinta); background: var(--color-tinta); color: var(--color-crema); }
   .of-ficha-abrir[aria-expanded="true"] svg { transform: rotate(180deg); }
   @media (hover: hover) { .of-ficha-abrir:not([aria-expanded="true"]):hover { border-color: var(--color-tinta); } }
@@ -219,7 +219,7 @@
   .of-talla {
     min-width: 2.75rem; height: 2.75rem; padding: 0 0.625rem; border: 1px solid var(--color-borde-control); border-radius: 0.75rem;
     font-size: var(--text-sm); font-weight: 600; color: var(--color-tinta);
-    transition: background 200ms var(--ease-cayla), color 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla);
+    transition: background var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla);
   }
   @media (hover: hover) { .of-talla:not([aria-pressed="true"]):hover { border-color: var(--color-tinta); } }
   .of-talla[aria-pressed="true"] { border-color: var(--color-tinta); background: var(--color-tinta); color: var(--color-crema); }
@@ -232,7 +232,7 @@
   .of-grupo {
     display: flex; align-items: center; gap: 0.875rem; min-width: 0; min-height: 4.5rem; padding: 0.75rem 0.875rem; text-align: left;
     border: 1px solid var(--color-borde-control); border-radius: 1rem; background: var(--vidrio-claro-fondo); box-shadow: var(--vidrio-claro-sombra);
-    transition: border-color 200ms var(--ease-cayla);
+    transition: border-color var(--t-resp) var(--ease-cayla);
   }
   @media (hover: hover) { .of-grupo:hover { border-color: var(--color-tinta); } }
   .of-grupo[aria-expanded="true"] { border-color: var(--color-tinta); box-shadow: inset 0 0 0 1px var(--color-tinta), var(--vidrio-claro-sombra); }
@@ -260,7 +260,7 @@
   .of-dia {
     width: 3.5rem; height: 2.75rem; border: 1px solid var(--color-borde-control); border-radius: 0.75rem; background: var(--gota-fondo-encima); box-shadow: var(--gota-luz);
     font-size: var(--text-sm); font-weight: 600;
-    transition: background 200ms var(--ease-cayla), color 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla), transform 200ms var(--ease-cayla);
+    transition: background var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
   }
   @media (hover: hover) { .of-dia:not([aria-pressed="true"]):hover { transform: translateY(-1px); background: var(--gota-marca); } }
   .of-dia[aria-pressed="true"] { background: var(--ahumado-denso-fondo); box-shadow: var(--ahumado-denso-luz); color: var(--color-crema); border-color: var(--ahumado-denso-borde); }

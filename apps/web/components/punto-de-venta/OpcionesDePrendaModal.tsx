@@ -154,10 +154,10 @@ export function OpcionesDePrendaModal({ prenda, colorClave, ubicacionEtiqueta, c
                     key={c.clave}
                     onPointerEnter={(e) => e.pointerType === "mouse" && setVistaPrevia(c.clave)}
                     style={{ "--i": Math.min(i, 8) } as CSSProperties}
-                    className={`anim-entra relative py-3 pl-3 transition-colors duration-200 ${activo ? "vd-marca" : ""}`}
+                    className={`anim-entra relative py-3 pl-3 transition-colors duration-(--t-resp) ${activo ? "vd-marca" : ""}`}
                   >
                     {/* El hilo del color que se mira: tinta, no rojo (un rojo por pantalla, y ya lo usa el foco). */}
-                    <span aria-hidden className={`absolute top-3 bottom-3 left-0 w-[2px] rounded-full bg-tinta transition-opacity duration-200 ${activo ? "opacity-100" : "opacity-0"}`} />
+                    <span aria-hidden className={`absolute top-3 bottom-3 left-0 w-[2px] rounded-full bg-tinta transition-opacity duration-(--t-cambio) ${activo ? "opacity-100" : "opacity-0"}`} />
                     <button
                       type="button"
                       onClick={() => setFijo(c.clave)}
@@ -277,7 +277,7 @@ function Casilla({
       disabled={!bajable && (motivo !== "cobrable" || tope)}
       onClick={() => onTocar(bajable)}
       aria-label={bajable ? `Agregar ${nombre} talla ${t.talla}: no figura en el piso` : `Agregar ${nombre} talla ${t.talla}: ${texto}`}
-      className={`relative flex min-h-[3.25rem] flex-col justify-center rounded-lg border px-2.5 py-1.5 text-left transition-[background-color,border-color,transform] duration-200 ease-[var(--ease-cayla)] ${
+      className={`relative flex min-h-[3.25rem] flex-col justify-center rounded-lg border px-2.5 py-1.5 text-left transition-[background-color,border-color,transform] duration-(--t-cambio) ease-[var(--ease-cayla)] ${
         bajable
           ? "border-dashed border-ambar/60 text-ambar-profundo hover:bg-ambar/10 active:translate-y-px"
           : agotada || apartada || tope

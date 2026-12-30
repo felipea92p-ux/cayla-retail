@@ -11,7 +11,7 @@
 .ing-abierto {
   display: grid;
   grid-template-rows: 1fr;
-  animation: ing-abre 420ms var(--ease-cayla) both;
+  animation: ing-abre var(--t-hoja) var(--ease-cayla) both;
   background: color-mix(in srgb, var(--color-tinta) 3%, transparent);
   box-shadow: inset 0 1px 0 var(--hilo-fila, transparent), inset 0 -1px 0 var(--hilo-fila, transparent);
 }

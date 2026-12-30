@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { prefiereQuieto } from "./movimiento-cliente";
+import { T_HOJA } from "./tiempos-con-nombre";
 
 /**
  * FLIP para una lista que se reordena o se filtra (ADR-0128): las filas que ya estaban se DESLIZAN de
@@ -26,7 +27,7 @@ function posicion(el: HTMLElement): number {
   return el.offsetTop - padre.offsetTop;
 }
 
-export function useFlip(clave: string, ms = 460) {
+export function useFlip(clave: string, ms = T_HOJA) {
   const elementos = useRef(new Map<string, HTMLElement>());
   const tops = useRef(new Map<string, number>());
   const claveAnterior = useRef(clave);

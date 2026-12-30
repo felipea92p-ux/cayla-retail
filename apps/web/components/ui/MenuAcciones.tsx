@@ -55,7 +55,7 @@ function colocar(r: DOMRect, alto: number): Posicion {
  * estimado y, ya montado, con su alto REAL: una opción con `motivo` ocupa varias líneas, y con el estimado el menú se
  * abría hacia abajo y «Desactivar» quedaba fuera de la pantalla del celular (revisión 2026-09-28). Se cierra con Escape,
  * con un clic afuera, al desplazarse la página (no el propio menú) o al cambiar el tamaño de la ventana, y devuelve el
- * foco al botón. Flechas arriba y abajo recorren las opciones. La lista entra como la de un combo (`anim-revelar`, 240 ms): es
+ * foco al botón. Flechas arriba y abajo recorren las opciones. La lista entra como la de un combo (`anim-revelar`): es
  * un menú, no un modal.
  *
  * Con el vidrio (ADR-0596, «A · La lista del combo», Felipe 2026-11-01) la lista ES la de un combo: la misma `lista-flotante` y la misma
@@ -219,7 +219,7 @@ export function MenuAcciones({
           // La palabra (o la cara de quien lo usa) con su «▾», que da media vuelta al abrirse: dice que abre una lista y que está abierta.
           <>
             {cara ? cara.contenido : texto}
-            <svg aria-hidden viewBox="0 0 10 6" className={`h-1.5 w-2.5 shrink-0 transition-transform duration-300 ease-cayla motion-reduce:transition-none ${abierto ? "-rotate-180" : ""}`}>
+            <svg aria-hidden viewBox="0 0 10 6" className={`h-1.5 w-2.5 shrink-0 transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${abierto ? "-rotate-180" : ""}`}>
               <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
             </svg>
           </>

@@ -52,7 +52,7 @@ export type ResultadoPago = {
 };
 
 /** Píldora de atajo (mismo aire que las de medio de pago, pero en minúscula normal: lleva un monto). */
-export const PILDORA = "rounded-full border border-tinta/15 px-3 py-1 text-sm tabular-nums text-tinta/75 transition-colors duration-200 hover:border-rojo hover:text-rojo";
+export const PILDORA = "rounded-full border border-tinta/15 px-3 py-1 text-sm tabular-nums text-tinta/75 transition-colors duration-(--t-resp) hover:border-rojo hover:text-rojo";
 
 /** El tilde que se DIBUJA (`pathLength="1"`): el estado nuevo se hace en vez de aparecer. */
 export function Tilde() {

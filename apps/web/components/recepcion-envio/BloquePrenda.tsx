@@ -192,7 +192,7 @@ export function BloquePrenda({
               onClick={() => onConteo(conteo.conDanadas ? { conDanadas: false, danadas: {}, arreglo: null } : { conDanadas: true })}
               className="flex items-center gap-1.5 text-sm font-semibold text-tinta hover:text-rojo-profundo"
             >
-              <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-200 ease-cayla motion-reduce:transition-none ${conteo.conDanadas ? "rotate-180" : ""}`} />
+              <ChevronDown aria-hidden className={`h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${conteo.conDanadas ? "rotate-180" : ""}`} />
               {conteo.conDanadas ? "Llegó algo dañado" : "¿Llegó algo dañado?"}
               {s.danadas > 0 && <span className="font-normal text-taupe">· {s.danadas.toLocaleString("es-PE")}</span>}
             </button>

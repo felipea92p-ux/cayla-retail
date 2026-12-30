@@ -371,7 +371,7 @@
   height: 12px;
   stroke-dasharray: 24;
   stroke-dashoffset: 24;
-  animation: cfg-visto-trazo 320ms var(--ease-cayla) 80ms forwards;
+  animation: cfg-visto-trazo var(--t-hoja) var(--ease-cayla) 40ms forwards;
 }
 @keyframes cfg-visto {
   0% { opacity: 0; scale: 0.6; }

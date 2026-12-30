@@ -74,7 +74,7 @@
   background: var(--color-papel);
   -webkit-mask: radial-gradient(circle 5px at 50% 100%, transparent 98%, var(--color-tinta)) 0 0 / 12px 100% repeat-x;
   mask: radial-gradient(circle 5px at 50% 100%, transparent 98%, var(--color-tinta)) 0 0 / 12px 100% repeat-x;
-  transition: background-color 200ms var(--ease-cayla);
+  transition: background-color var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .ht-ticket:hover::before { background: var(--gota-fondo); }

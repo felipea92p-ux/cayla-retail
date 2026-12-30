@@ -56,13 +56,13 @@ export function MuestraColor({ nombre, hex, compacta = false, tonos }: { nombre:
       <CapsulaColor
         fondo={tonos && tonos.length >= 2 ? fondoDeMezclaEnFranja(tonos) : hex}
         compacta={compacta}
-        className="transition-transform duration-300 ease-cayla group-hover:scale-110 group-focus-visible:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-rojo/50 motion-reduce:transition-none"
+        className="transition-transform duration-(--t-cambio) ease-cayla group-hover:scale-110 group-focus-visible:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-rojo/50 motion-reduce:transition-none"
       />
       <span
         // Escritorio: pastilla flotante a la derecha, aparece deslizándose
         // desde el círculo (opacidad + 4px de recorrido). Celular (< sm):
         // texto normal al lado, siempre visible.
-        className="pointer-events-none absolute left-full top-1/2 z-10 ml-2 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-full border border-sand bg-papel px-2 py-0.5 text-xs text-tinta opacity-0 shadow-sm transition-[opacity,transform] duration-300 ease-cayla group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none max-sm:static max-sm:translate-x-0 max-sm:translate-y-0 max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:text-sm max-sm:text-tinta/75 max-sm:opacity-100 max-sm:shadow-none"
+        className="pointer-events-none absolute left-full top-1/2 z-10 ml-2 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-full border border-sand bg-papel px-2 py-0.5 text-xs text-tinta opacity-0 shadow-sm transition-[opacity,transform] duration-(--t-cambio) ease-cayla group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none max-sm:static max-sm:translate-x-0 max-sm:translate-y-0 max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:text-sm max-sm:text-tinta/75 max-sm:opacity-100 max-sm:shadow-none"
       >
         {nombre}
       </span>

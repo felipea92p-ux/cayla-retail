@@ -98,7 +98,7 @@
 }
 .colab-fila {
   border-radius: var(--radius-campo);
-  transition: background 200ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla);
+  transition: background var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .colab-fila:not([aria-current="true"]):hover {
@@ -134,7 +134,7 @@
   border-color: var(--placa-borde);
   background: var(--gota-fondo-encima);
   box-shadow: var(--placa-luz);
-  transition: background 200ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla);
+  transition: background var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .colab-tarjeta:not([aria-current="true"]):hover {

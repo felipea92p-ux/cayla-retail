@@ -98,7 +98,7 @@ export function HistorialCierresTabla({ cierres, pie }: { cierres: CierreCaja[];
                       </span>
                       <span data-guia="caja-historial.ver" className="flex items-center justify-end gap-0.5 whitespace-nowrap text-xs font-semibold text-rojo group-hover:text-rojo-profundo">
                         Ver detalle
-                        <ChevronRight className="h-3.5 w-3.5 transition-transform duration-200 ease-cayla group-hover:translate-x-0.5" aria-hidden />
+                        <ChevronRight className="h-3.5 w-3.5 transition-transform duration-(--t-cambio) ease-cayla group-hover:translate-x-0.5" aria-hidden />
                       </span>
                       {c.nota && <span className="col-span-full text-xs italic text-tinta/60">{c.nota}</span>}
                     </button>

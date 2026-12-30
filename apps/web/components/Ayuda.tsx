@@ -115,7 +115,7 @@ function AvisoFalta({ titulo, children }: { titulo?: string; children: React.Rea
         aria-label={`Falta: ${titulo ?? "algo por completar"}`}
         // h-5 y no h-4: con la etiqueta ya en 11px, el "!" se desbordaba de un
         // círculo de 16px. `active:scale-90` da el acuse de tacto que faltaba.
-        className={`ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs font-semibold leading-none transition-all active:scale-90 ${
+        className={`ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs font-semibold leading-none transition-[color,background-color,border-color,scale] duration-(--t-resp) active:scale-90 ${
           abierto ? "border-rojo bg-rojo text-crema" : "border-rojo bg-rojo/8 text-rojo hover:bg-rojo hover:text-crema"
         }`}
       >

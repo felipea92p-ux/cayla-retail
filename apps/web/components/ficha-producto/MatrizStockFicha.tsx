@@ -421,7 +421,7 @@ export function MatrizStockFicha({
                         disabled={deshabilitado}
                         onClick={() => onQuitarTalla(t)}
                         data-talla={nombreTalla}
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-rojo-profundo/25 bg-papel text-rojo-profundo transition-colors duration-200 ease-cayla hover:border-rojo-profundo hover:bg-rojo-profundo/[0.07] disabled:opacity-40"
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-rojo-profundo/25 bg-papel text-rojo-profundo transition-colors duration-(--t-resp) ease-cayla hover:border-rojo-profundo hover:bg-rojo-profundo/[0.07] disabled:opacity-40"
                       >
                         <Trash2 aria-hidden className="h-3 w-3" />
                       </button>
@@ -566,7 +566,7 @@ export function MatrizStockFicha({
             aria-disabled={!!b.corregir.motivo || undefined}
             disabled={deshabilitado}
             onClick={() => (b.corregir!.motivo ? avisar.error(b.corregir!.motivo) : b.corregir!.onClick())}
-            className="grid h-7 w-7 place-items-center rounded-lg border border-tinta/15 bg-papel text-tinta/60 transition-colors duration-200 ease-cayla hover:border-tinta/45 hover:text-tinta disabled:opacity-40 aria-disabled:opacity-45"
+            className="grid h-7 w-7 place-items-center rounded-lg border border-tinta/15 bg-papel text-tinta/60 transition-colors duration-(--t-resp) ease-cayla hover:border-tinta/45 hover:text-tinta disabled:opacity-40 aria-disabled:opacity-45"
           >
             <Pencil aria-hidden className="h-3.5 w-3.5" />
           </button>
@@ -578,7 +578,7 @@ export function MatrizStockFicha({
           disabled={deshabilitado}
           onClick={b.quitar.onClick}
           data-color={nombreColor}
-          className="grid h-7 w-7 place-items-center rounded-lg border border-rojo-profundo/25 bg-papel text-rojo-profundo transition-colors duration-200 ease-cayla hover:border-rojo-profundo hover:bg-rojo-profundo/[0.07] disabled:opacity-40"
+          className="grid h-7 w-7 place-items-center rounded-lg border border-rojo-profundo/25 bg-papel text-rojo-profundo transition-colors duration-(--t-resp) ease-cayla hover:border-rojo-profundo hover:bg-rojo-profundo/[0.07] disabled:opacity-40"
         >
           <Trash2 aria-hidden className="h-3.5 w-3.5" />
         </button>
@@ -604,7 +604,7 @@ export function MatrizStockFicha({
         title={titulo}
         disabled={deshabilitado}
         onClick={() => (h.puede ? huecos.onLlenar(c, t) : avisar.error(h.motivo))}
-        className={`group flex h-12 w-full items-center justify-center text-tinta/25 transition-colors duration-200 ease-cayla @lg:h-[52px] ${RAYADO_FUERA} ${
+        className={`group flex h-12 w-full items-center justify-center text-tinta/25 transition-colors duration-(--t-resp) ease-cayla @lg:h-[52px] ${RAYADO_FUERA} ${
           h.puede ? "vd-pasa hover:text-tinta focus-visible:text-tinta" : "cursor-help"
         } disabled:pointer-events-none`}
       >
@@ -718,7 +718,7 @@ export function MatrizStockFicha({
         onClick={() => onEtiqueta(etiquetaElegida, !lleva, [f.clave])}
         data-cambiada={cambiada || undefined}
         style={lleva ? { backgroundColor: acentoElegida, borderColor: acentoElegida } : undefined}
-        className={`grid h-8 w-8 place-items-center rounded-sm border text-xs font-semibold transition-[background-color,border-color,transform] duration-200 ease-cayla active:scale-95 disabled:opacity-40 motion-reduce:transition-none ${
+        className={`grid h-8 w-8 place-items-center rounded-sm border text-xs font-semibold transition-[background-color,border-color,transform] duration-(--t-cambio) ease-cayla active:scale-95 disabled:opacity-40 motion-reduce:transition-none ${
           lleva ? "text-crema hover:opacity-90" : "border-borde-control vd-gota text-transparent hover:border-taupe"
         } ${cambiada ? "ring-2 ring-ambar ring-offset-1 ring-offset-papel" : ""} ${f.guardada ? "" : "outline-[1.5px] outline-dashed outline-offset-2 outline-ambar"}`}
       >

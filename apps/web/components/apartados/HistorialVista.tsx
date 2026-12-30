@@ -228,7 +228,7 @@ export function HistorialVista({
             Mientras tanto se ve lo de los últimos 30 días.
           </Aviso>
         )}
-        <div aria-busy={cargando} data-resultados className={`transition-opacity duration-200 ${cargando ? "opacity-55" : ""}`}>
+        <div aria-busy={cargando} data-resultados className={`transition-opacity duration-(--t-cambio) ${cargando ? "opacity-55" : ""}`}>
           {filas.length === 0 ? (
             salida ? (
               <div className="ap-placa rounded-tarjeta border border-sand py-5">

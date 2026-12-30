@@ -43,10 +43,10 @@
     var(--placa-fondo);
   box-shadow: var(--placa-luz);
   padding: 12px 16px 12px 12px;
-  animation: cayla-aviso-linea-entra 280ms var(--ease-cayla) both;
+  animation: cayla-aviso-linea-entra var(--t-hoja) var(--ease-cayla) both;
 }
 .aviso-linea[data-tono="error"] {
-  animation: cayla-aviso-linea-entra 280ms var(--ease-cayla) both, cayla-aviso-linea-destello 900ms var(--ease-cayla) 300ms;
+  animation: cayla-aviso-linea-entra var(--t-hoja) var(--ease-cayla) both, cayla-aviso-linea-destello 900ms var(--ease-cayla) 300ms;
 }
 .aviso-linea-ic {
   width: 36px;

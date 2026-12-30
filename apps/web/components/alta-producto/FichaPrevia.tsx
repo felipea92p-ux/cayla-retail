@@ -250,7 +250,7 @@ export function FichaPrevia({
         {/* La tira va PRIMERO en la barra (sus márgenes negativos la llevan de borde a borde): se ve sin abrir «Ver» y un toque abre la hoja. */}
         {parecidas && <TiraParecidas alerta={parecidas.alerta} avisoEnLinea={parecidas.avisoEnLinea} onVer={parecidas.onVer} onReintentar={parecidas.onReintentar} />}
         {verMovil && (
-          <div className="mb-3 max-h-[60vh] space-y-3 overflow-y-auto [animation:cayla-revelar_240ms_var(--ease-cayla)]">
+          <div className="mb-3 max-h-[60vh] space-y-3 overflow-y-auto [animation:cayla-revelar_var(--t-cambio)_var(--ease-cayla)]">
             <Tarjeta d={datos} />
           </div>
         )}

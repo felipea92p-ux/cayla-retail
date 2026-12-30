@@ -462,7 +462,7 @@ function FilaCompra({
           onClick={onElegir}
           aria-pressed={activa}
           aria-label={`Compra ${numero}: verla en el gráfico`}
-          className={`grid h-6 w-6 place-items-center rounded-full border-2 border-tinta text-xs font-semibold tabular-nums transition-colors duration-200 ${activa ? "bg-tinta text-papel" : "text-tinta"}`}
+          className={`grid h-6 w-6 place-items-center rounded-full border-2 border-tinta text-xs font-semibold tabular-nums transition-colors duration-(--t-resp) ${activa ? "bg-tinta text-papel" : "text-tinta"}`}
         >
           {numero}
         </button>

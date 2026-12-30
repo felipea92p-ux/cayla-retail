@@ -185,7 +185,7 @@ export function TarjetaCifra(props: PropsTarjetaCifra) {
     `card-cayla @container flex flex-col text-left has-[.anim-globo]:relative has-[.anim-globo]:z-30 ${compacta ? "px-4 py-2.5" : "p-4 sm:px-5"}`,
     tocable ? "w-full cursor-pointer" : "",
     // `viva` no lleva la transición de utilidad: le ganaría a la de `.alza-cayla` y la tarjeta no se levantaría con suavidad.
-    esViva ? "alza-cayla cmp-viva" : tocable ? "transition-[background-color,border-color] duration-200 ease-cayla motion-reduce:transition-none" : "",
+    esViva ? "alza-cayla cmp-viva" : tocable ? "transition-[background-color,border-color] duration-(--t-resp) ease-cayla motion-reduce:transition-none" : "",
     // La cara es la placa Serena (ADR-0596, «A · Placa Serena», Felipe 2026-10-31; CSS en vidrio/pantalla.css): la que lleva se alza y
     // su flecha avanza, la que filtra puesta se HUNDE (`data-puesta`), la que no tiene dato es el borde punteado sin vidrio
     // (`data-sin-dato`). Antes, la tarjeta de papel con su arena al pasar el mouse (B de Compras, 2026-10-06).
@@ -219,7 +219,7 @@ export function TarjetaCifra(props: PropsTarjetaCifra) {
       <p className="label-cayla block min-h-5 text-xs font-bold leading-5 text-taupe">
         {punto && (
           <span aria-hidden className={`relative -top-px mr-[7px] inline-block h-1.5 w-1.5 rounded-full align-middle ${PUNTO[punto]} ${vivo ? "punto-vivo" : ""}`}>
-            {puntoPulsa && <span className={`anim-vivo-onda pointer-events-none absolute inset-0 rounded-full ${PUNTO[punto]}`} style={{ animationDelay: "1400ms" }} />}
+            {puntoPulsa && <span className={`anim-vivo-onda pointer-events-none absolute inset-0 rounded-full ${PUNTO[punto]}`} style={{ animationDelay: "700ms" }} />}
           </span>
         )}
         {conAyuda ? nombreConAyuda(etiqueta, ayuda) : etiqueta}

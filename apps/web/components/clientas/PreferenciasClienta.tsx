@@ -107,7 +107,7 @@ export function PreferenciasClienta({ clientaId, version, guardadas, soloLectura
                     disabled={soloLectura || guardando || (!o.enLaLista && !marcada)}
                     title={o.enLaLista ? undefined : "Ya no está en la lista: se conserva mientras siga marcada."}
                     onClick={() => setMarcadas((p) => alternar(p, g.clave, o.valor))}
-                    className={`h-8 rounded-md border px-3 text-xs transition-colors duration-200 ease-cayla disabled:cursor-not-allowed ${
+                    className={`h-8 rounded-md border px-3 text-xs transition-colors duration-(--t-resp) ease-cayla disabled:cursor-not-allowed ${
                       marcada ? "border-tinta bg-tinta text-crema" : "border-sand bg-papel text-tinta/70 vd-pasa-gota"
                     } ${o.enLaLista ? "" : "border-dashed"}`}
                   >

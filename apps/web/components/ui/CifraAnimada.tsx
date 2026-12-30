@@ -7,7 +7,7 @@ import { soles as solesRedondo } from "@/lib/flujo-caja-reglas";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
 
 /** La cifra que rueda (ADR-0136, act. 2026-10-31): al aparecer, cada dígito gira desde 0 hasta su valor; al cambiar (otra sede, otro mes),
- *  gira del valor viejo al nuevo, sin volver a contar desde cero. Una vez, 700 ms con `--ease-cayla`, sin rebote. Las columnas y sus claves
+ *  gira del valor viejo al nuevo, sin volver a contar desde cero. Una vez, en `--t-momento` con `--ease-cayla`, sin rebote. Las columnas y sus claves
  *  salen de `columnasDeCifra` (lógica pura, con su prueba). Es la única pieza con estado de `ResumenSede`, que por lo demás es de
  *  servidor: por eso vive aparte. El servidor y quien pidió menos movimiento ven el valor final de una vez; el lector de pantalla lee
  *  siempre el valor final, nunca los dígitos que giran. */

@@ -376,7 +376,7 @@ export function ComprobantesPanel({
               return (
                 <div
                   key={c.id}
-                  className={`flex flex-col gap-2 border-t border-tinta/10 px-5 py-3 transition-colors duration-150 hover:bg-tinta/[0.025] @min-[640px]:items-center @min-[640px]:gap-x-4 @min-[640px]:gap-y-0 ${COLUMNAS}`}
+                  className={`flex flex-col gap-2 border-t border-tinta/10 px-5 py-3 transition-colors duration-(--t-resp) hover:bg-tinta/[0.025] @min-[640px]:items-center @min-[640px]:gap-x-4 @min-[640px]:gap-y-0 ${COLUMNAS}`}
                 >
                   <div className="flex items-baseline gap-2 @min-[640px]:block">
                     <p className="font-display text-lg leading-tight tabular-nums text-tinta">{dia}</p>

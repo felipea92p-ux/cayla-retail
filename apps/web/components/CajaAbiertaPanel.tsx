@@ -812,9 +812,9 @@ function RitmoDelDia({ ventas, abiertaEn, idsNuevos }: { ventas: VentaDelTurno[]
                 return (
                   <span
                     key={p.id}
-                    // `transition-[left,bottom]`: el eje crece con el reloj y los puntos se deslizan a su nuevo sitio
+                    // `transition-[left,bottom] duration-(--t-cambio)`: el eje crece con el reloj y los puntos se deslizan a su nuevo sitio
                     // en vez de saltar. Una venta nueva entra sin la cola de espera de las demás (`--i` 0) y con una onda.
-                    className={`group absolute rounded-full transition-[left,bottom] duration-700 hover:z-20 ${enVista ? "anim-ritmo-punto" : "opacity-0"}`}
+                    className={`group absolute rounded-full transition-[left,bottom] duration-(--t-momento) hover:z-20 ${enVista ? "anim-ritmo-punto" : "opacity-0"}`}
                     style={
                       {
                         left: `calc(${p.pos * 100}% - ${d / 2}px)`,
@@ -833,7 +833,7 @@ function RitmoDelDia({ ventas, abiertaEn, idsNuevos }: { ventas: VentaDelTurno[]
                         style={{ background: fondoDePunto(p.metodos) }}
                       />
                     )}
-                    <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-sm bg-tinta px-1.5 py-0.5 text-xs text-crema opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-sm bg-tinta px-1.5 py-0.5 text-xs text-crema opacity-0 transition-opacity duration-(--t-cambio) group-hover:opacity-100">
                       {money(p.total)} · {p.hora}
                     </span>
                   </span>

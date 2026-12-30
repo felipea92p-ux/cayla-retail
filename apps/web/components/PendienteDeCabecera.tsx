@@ -58,7 +58,7 @@ export function PendienteDeCabecera({
           {contenido}
         </Boton>
       )}
-      <span className="pointer-events-none absolute -right-1 -top-1 inline-flex transition-[translate] duration-200 group-hover:-translate-y-0.5">
+      <span className="pointer-events-none absolute -right-1 -top-1 inline-flex transition-[translate] duration-(--t-cambio) group-hover:-translate-y-0.5">
         {/* El latido: un punto ámbar del tamaño del número, detrás de él; lo que se ve es su onda. */}
         <span aria-hidden className="punto-vivo absolute inset-0 rounded-full bg-ambar" />
         <Globito n={n} pide esquina late etiqueta={queCuenta} className="relative" />

@@ -7,7 +7,7 @@
    · Las tarjetas de cifra, «A · Placa Serena» (cifras-vidrio-2026-10): la misma placa; la que lleva se alza 2 px y su flecha avanza;
      la que filtra, puesta, se HUNDE; la que no tiene dato, el borde punteado sin vidrio.
    · Las pestañas de sección, «A · La gota de Mi perfil» (pestanas-vidrio-2026-10): la fila es un pozo y la elegida una gota de vidrio
-     claro que FLUYE (IndicadorDeslizante «gota»: se estira 220 ms y se recoge 300 ms).
+     claro que FLUYE (IndicadorDeslizante «gota»: se estira y se recoge, cada tramo en `--t-cambio`).
    · Las tablas, «B · Placa Serena» (tablas-vidrio-2026-10): la placa, sin rayado, con un hilo entre filas y el encabezado suelto.
 
    Sin capa, como las demás piezas de vidrio: le gana a `components` (card-cayla, encabezado-tabla-cayla, el rayado de .fila-cayla) y a
@@ -19,7 +19,7 @@
   border-color: color-mix(in srgb, var(--color-borde-control) 55%, transparent);
   background: var(--gota-fondo-encima);
   box-shadow: var(--gota-luz);
-  transition: transform 250ms var(--ease-cayla), background 200ms var(--ease-cayla), border-color 200ms;
+  transition: transform var(--t-cambio) var(--ease-cayla), background var(--t-resp) var(--ease-cayla), border-color var(--t-resp);
 }
 @media (hover: hover) {
   [data-pieza="volver"]:not(:disabled):hover {
@@ -64,7 +64,7 @@
   border-color: var(--vidrio-claro-borde);
   background: var(--vidrio-claro-fondo);
   box-shadow: var(--vidrio-claro-sombra);
-  transition: transform 250ms var(--ease-cayla), background 200ms var(--ease-cayla), box-shadow 250ms var(--ease-cayla), border-color 200ms;
+  transition: transform var(--t-cambio) var(--ease-cayla), background var(--t-resp) var(--ease-cayla), box-shadow var(--t-cambio) var(--ease-cayla), border-color var(--t-resp);
 }
 /* Sin dato: el borde punteado de siempre, sin vidrio (no hay nada que mirar a través). */
 .tarjeta-cifra[data-sin-dato] {
@@ -82,7 +82,7 @@
   }
 }
 .tarjeta-cifra[data-conducta="lleva"] .lucide-arrow-right {
-  transition: transform 250ms var(--ease-cayla);
+  transition: transform var(--t-cambio) var(--ease-cayla);
 }
 /* La que filtra, puesta: hundida, como un campo que ya tiene tu dato. */
 .tarjeta-cifra[data-puesta] {
@@ -309,7 +309,7 @@
 }
 
 /* ---------- La paginación (<Paginas>): «A · Gota en su pozo» ----------
-   Los números viven en un pozo (como las pestañas); la actual es la gota clara que viaja (320 ms, como siempre), con la letra firme en
+   Los números viven en un pozo (como las pestañas); la actual es la gota clara que viaja (`--t-cambio`), con la letra firme en
    tinta. En un teléfono angosto quedan la actual y sus vecinas («‹ 2 3 4 ›»): a 320 px la fila entera se salía de la tarjeta. */
 .paginas {
   padding: 4px;
@@ -483,7 +483,7 @@ svg.lucide:is(.h-5, .size-5, .h-6, .size-6, .h-7, .h-8, .size-8, .h-10, .h-12):n
 /* ---------- El segmento de modo («Grilla / Tabla»): «A · Pozo y gota» (Felipe 2026-11-02, docs/maquetas/productos-vidrio-2026-11/) ----------
    `SegmentoDeslizante forma="modo"` y `SegmentoEnlaces`, en todo el ERP: la caja arena pasa al pozo de las pestañas, en chico (36 px,
    el alto de siempre, para no mover las barras donde vive; 44 con el dedo), con su ícono delante de la palabra. La elegida es la gota
-   clara que FLUYE hasta ella (`IndicadorDeslizante` «gota»: se estira 220 ms y se recoge 300 ms, las reglas de `.cmp-ind-gota` de las
+   clara que FLUYE hasta ella (`IndicadorDeslizante` «gota»: se estira y se recoge, cada tramo en `--t-cambio`, las reglas de `.cmp-ind-gota` de las
    pestañas, más arriba). Antes de hidratar, la elegida lleva su gota estática; cuando la que viaja se coloca (`data-indicador`), se apaga.
    Una vez, sin rebote; con «reducir movimiento», la gota va directo (lo decide el componente y `.cmp-ind` se colapsa a 1 ms). */
 .segmento-cayla {
@@ -500,7 +500,7 @@ svg.lucide:is(.h-5, .size-5, .h-6, .size-6, .h-7, .h-8, .size-8, .h-10, .h-12):n
   z-index: 1;
   border-radius: 999px;
   color: color-mix(in srgb, var(--color-tinta) 72%, transparent); /* contraste: texto sobre el pozo del segmento (crema, papel) */
-  transition: color 200ms var(--ease-cayla), background 200ms var(--ease-cayla);
+  transition: color var(--t-resp) var(--ease-cayla), background var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .segmento-cayla__opcion:not([aria-checked="true"], [aria-current="true"], [aria-current="page"]):not(:disabled):hover {
@@ -593,8 +593,8 @@ svg.lucide:is(.h-5, .size-5, .h-6, .size-6, .h-7, .h-8, .size-8, .h-10, .h-12):n
   background: var(--placa-prenda-fondo);
   box-shadow: var(--placa-prenda-sombra);
   transition:
-    transform 350ms var(--ease-cayla),
-    box-shadow 350ms var(--ease-cayla);
+    transform var(--t-hoja) var(--ease-cayla),
+    box-shadow var(--t-cambio) var(--ease-cayla);
 }
 .prod-foto {
   isolation: isolate; /* Safari: que la foto respete las esquinas */

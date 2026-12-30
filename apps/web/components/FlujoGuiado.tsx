@@ -23,7 +23,7 @@ import { esperaOcupada, suscribirEspera } from "@/lib/espera-estado";
  *  Su cara es vidrio (Felipe 2026-11-02, docs/maquetas/posventa-vidrio-2026-11/): la gota suelta; la elegida, la gota ahumada
  *  (`posv-opcion-puesta`); la que no hay aquí, el hueco punteado (`posv-opcion-hueco`). La pinta vidrio/posventa.css. */
 export const OPCION =
-  "min-h-11 rounded-campo border px-[17px] py-2 text-detalle font-medium transition-[background-color,border-color,color,transform] duration-300 hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0";
+  "min-h-11 rounded-campo border px-[17px] py-2 text-detalle font-medium transition-[background-color,border-color,color,transform] duration-(--t-cambio) hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0";
 export const OPCION_INACTIVA = `${OPCION} posv-opcion`;
 export const OPCION_ACTIVA = `${OPCION} posv-opcion posv-opcion-puesta`;
 
@@ -132,10 +132,10 @@ function Pasos({ pasos, actual, onIr }: { pasos: readonly string[]; actual: numb
       <span aria-hidden className="posv-pasos-ranura absolute rounded-full" style={{ left: `${inicio}%`, width: `${largo}%` }} />
       <span
         aria-hidden
-        className="hilo-dibuja absolute top-[17px] h-0.5 rounded-full bg-tinta transition-[width] duration-700 ease-[var(--ease-cayla)]"
+        className="hilo-dibuja absolute top-[17px] h-0.5 rounded-full bg-tinta transition-[width] duration-(--t-momento) ease-[var(--ease-cayla)]"
         style={{ left: `${inicio}%`, width: `${avance}%` }}
       />
-      <span aria-hidden className="pointer-events-none absolute top-3 h-3 transition-[width] duration-700" style={{ left: `${inicio}%`, width: `${avance}%` }}>
+      <span aria-hidden className="pointer-events-none absolute top-3 h-3 transition-[width] duration-(--t-momento)" style={{ left: `${inicio}%`, width: `${avance}%` }}>
         <i className="aguja-hilo absolute top-0 -ml-1.5 h-3 w-3 rounded-full bg-[radial-gradient(circle,var(--color-crema-fija),transparent_70%)]" />
       </span>
       {pasos.map((nombre, i) => {

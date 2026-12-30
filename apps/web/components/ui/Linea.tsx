@@ -14,7 +14,7 @@ import { filasDeNotas, lugarDeLaCifra, muestrearTrazo, separarAlFinal } from "@/
    · Tres rayas de fondo con sus montos (`ejes`) y las marcas de tiempo que pasa la pantalla; el último punto con su `cifra` en serif.
    · Al pasar el mouse, una guía salta al punto más cercano (o recorre cualquier momento, `continuo`) y un globito dice lo que pasa la
      pantalla (`leer`). Lo que está bien o mal (vas arriba o abajo de ayer) lo dice la frase de la pantalla, no el color de la línea.
-   · Se dibuja de izquierda a derecha una vez al verse (900 ms), el área aparece detrás y el punto final con su cifra al llegar.
+   · Se dibuja de izquierda a derecha una vez al verse (`--t-momento`), el área aparece detrás y el punto final con su cifra al llegar.
    · `escalones`: el valor se queda quieto hasta el punto siguiente y salta ahí (un costo, que solo cambia cuando llega mercadería). Con
      `marcas`, cada salto lleva su número (①②③) y lo que pasó en dos palabras; el número se toca y lleva a su detalle (la pestaña «Costo»
      del Historial de la prenda, 2026-10-24). `arreglos`: un lápiz punteado sobre la fecha de algo que se corrigió (un costo mal

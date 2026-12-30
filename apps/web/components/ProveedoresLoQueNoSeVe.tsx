@@ -46,14 +46,14 @@ function FilaTarea({ t, i }: { t: Tarea; i: number }) {
       </span>
       <span className={`text-sm font-semibold tabular-nums ${t.tono === "urgente" ? "text-rojo-profundo" : "text-tinta"}`}>{t.cifra}</span>
       {t.href || t.onClick ? (
-        <ChevronRight aria-hidden className="h-4 w-4 text-taupe transition-transform duration-300 ease-cayla group-hover:translate-x-[3px]" />
+        <ChevronRight aria-hidden className="h-4 w-4 text-taupe transition-transform duration-(--t-cambio) ease-cayla group-hover:translate-x-[3px]" />
       ) : (
         <span aria-hidden />
       )}
     </>
   );
   const clase =
-    "prov-tarea group anim-entra grid w-full grid-cols-[1.75rem_minmax(0,1fr)_auto_1rem] items-center gap-2.5 rounded-md px-2.5 py-2.5 text-left transition-colors duration-200";
+    "prov-tarea group anim-entra grid w-full grid-cols-[1.75rem_minmax(0,1fr)_auto_1rem] items-center gap-2.5 rounded-md px-2.5 py-2.5 text-left transition-colors duration-(--t-resp)";
   const estilo = { ["--i" as string]: i };
   if (t.href)
     return (

@@ -53,7 +53,7 @@ function ChipConPop({ tono, texto, vivo }: { tono: TonoChip; texto: string; vivo
   }
   return (
     <span className={`inline-block ${pon ? "anim-pop" : ""}`} onAnimationEnd={() => setPon(false)}>
-      <Chip tono={tono} vivo={vivo} className="transition-[background-color,border-color,color] duration-500">
+      <Chip tono={tono} vivo={vivo} className="transition-[background-color,border-color,color] duration-(--t-resp)">
         {texto}
       </Chip>
     </span>

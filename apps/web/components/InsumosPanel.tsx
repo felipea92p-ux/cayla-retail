@@ -605,11 +605,11 @@ function FilaInsumo({
         <span className="order-2 justify-self-end @min-[48rem]:order-none @min-[48rem]:justify-self-start">
           <Chip tono={TONO_ESTADO[i.estado.tono]}>{i.estado.etiqueta}</Chip>
         </span>
-        <ChevronRight aria-hidden className={`hidden h-4 w-4 text-tenue transition-transform duration-300 ease-cayla @min-[48rem]:block ${abierto ? "rotate-90" : ""}`} />
+        <ChevronRight aria-hidden className={`hidden h-4 w-4 text-tenue transition-transform duration-(--t-cambio) ease-cayla @min-[48rem]:block ${abierto ? "rotate-90" : ""}`} />
       </button>
 
       {/* Se abre por `grid-template-rows` (ADR-0128): sin medir alturas, sin salto. */}
-      <div className={`grid transition-[grid-template-rows] duration-300 ease-cayla ${abierto ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!abierto}>
+      <div className={`grid transition-[grid-template-rows] duration-(--t-cambio) ease-cayla ${abierto ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!abierto}>
         <div className="min-h-0 overflow-hidden">
           <div className="insumo-lotes border-t border-sand px-5 pb-4 pt-4">
             <TituloGrupo nivel={4}>De dónde viene lo que queda</TituloGrupo>
