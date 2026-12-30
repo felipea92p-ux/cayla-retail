@@ -1,6 +1,6 @@
 # ADR-0782 · Mis compras: la plata primero, una sola lista y una mesa para anotar
 
-- **Fecha:** 2026-12-29 · **Estado:** maqueta aprobada por Felipe; construida. La migración de la parte 5 espera su OK para pegarse.
+- **Fecha:** 2026-12-29 · **Estado:** maqueta aprobada por Felipe; construida. La migración de la parte 5, en producción desde el 2026-12-30.
 - **Pidió:** Felipe: «Mira el estilo de recepción de mercadería… y hay que mejorar "mis compras"». Después de verla: «Aprobada, constrúyela».
 - **Maqueta:** `docs/maquetas/mis-compras-mesa-2026-12/` (manda la cara, las medidas y los textos).
 - **Sigue a:** ADR-0480 (Compras simple y su ronda), ADR-0559 (la mesa de la ronda), ADR-0561 (corregir), ADR-0721 (compras por bolsa), ADR-0741 (anotar por
@@ -40,11 +40,14 @@ Un commit por parte, un solo PR. Ninguna cambia una función de la base salvo la
 La hoja de una compra ofrece «Corregir», pero `corregir_compra_rapida` (ADR-0561) solo entiende prendas anotadas una por una, y desde ADR-0721 se anota por bolsa.
 Comprobado el 2026-12-29 en una base local con todas las migraciones del repo: `fn_compra_para_corregir` responde `se_puede: true` con cero prendas, y cualquier
 cambio (el total, lo pagado) termina en «La compra se queda con al menos una prenda». La parte 5 lo arregla con una función propia (más abajo).
-**Se pega en producción solo con el OK de Felipe.** Mientras no esté, la web no ofrece corregir una compra por bolsa: lo dice y manda a avisar a Compras.
+**Está en producción desde el 2026-12-30, con el OK de Felipe.** En una base que no la tenga, la web no ofrece corregir una compra por bolsa: lo dice y manda a
+avisar a Compras.
 
 ## La parte 5: cómo se corrige una compra por bolsa
 
-Migración `20261230022000_corregir_compra_por_bolsas.sql`, tres partes que se pegan por separado. **No está en producción.**
+Migración `20261230022000_corregir_compra_por_bolsas.sql`, tres partes que se pegan por separado. **En producción desde el 2026-12-30**,
+antes de fusionar. Se comprobó que las 9 funciones, el disparador, los candados y los índices quedaron idénticos a los probados (misma huella), y que la ronda
+abierta más larga llega entera: 111 compras en 0,2 s, donde antes llegaban 30.
 
 ```
 DECIDÍ:     «Corregir» abre el mismo formulario de anotar, ya lleno, y manda la compra completa como debe quedar. La base

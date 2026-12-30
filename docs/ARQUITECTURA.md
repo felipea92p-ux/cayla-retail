@@ -1817,7 +1817,7 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   `components/mi-plata/HojaCorregirCompra.tsx` (prendas → formulario → «Papel y pago» → «Revisa lo que cambias») →
   `lib/corregir-compra-acciones.ts` (`fn_compra_para_corregir`, `corregir_compra_rapida`, firma `compra_corregir`) + `lib/corregir-compra-reglas.ts`
   (puro). El rastro (`compra_correcciones`, `fn_compra_correcciones`) se ve en `CorreccionesDeCompra.tsx`, en ese detalle y en el de `PapelesPorCompletar.tsx`.
-  **Corregir una compra por bolsa (ADR-0782, migración `20261230022000`, todavía NO en producción):** `VerCompra.tsx` abre el mismo `FormularioDeCompra.tsx`
+  **Corregir una compra por bolsa (ADR-0782, migración `20261230022000`, en producción desde el 2026-12-30):** `VerCompra.tsx` abre el mismo `FormularioDeCompra.tsx`
   con `corrige` → `lib/corregir-bolsas-acciones.ts` (`fn_compra_para_corregir` suma `bolsas` y `huella`; `corregir_compra_por_bolsas`, firma `compra_corregir`) +
   `lib/corregir-bolsas-reglas.ts` (puro). El rastro, en `mesa/QueSeCorrigio.tsx`. `fn_mi_plata_compras` avisa con `corrige_bolsas` si la base ya lo sabe hacer (sin
   eso, el botón no sale) y entrega la ronda abierta completa. Anular un envío devuelve sus bolsas a «Falta mandar» (`trg_despacho_anulado_suelta_bolsas`,
