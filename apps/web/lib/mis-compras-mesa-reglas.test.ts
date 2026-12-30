@@ -169,6 +169,8 @@ describe("los números al lado de lo que se escribe", () => {
     expect(di(577, LLENA)).toBe("S/ 193.00 te quedarán después de esta compra");
     expect(di(100, LLENA)).toBe("S/ 284.00 pondrías de tu bolsillo");
     expect(di(-20, null)).toBe("S/ 20.00 pusiste de tu bolsillo");
+    // Un total negativo no le suma plata: el campo ya dice que hay que revisarlo.
+    expect(di(577, { ...LLENA, total: "-5" })).toBe("S/ 577.00 te quedan para comprar");
     expect(di(577, { ...LLENA, pago: { forma: "despues", pagado: "", medio: null } }, false)).toBe("S/ 577.00 le quedan para comprar");
   });
 });
@@ -188,7 +190,7 @@ describe("lo anotado, a la izquierda", () => {
     expect(detalleEnLaMesa({ tiendas: ["Trujillo"], stickers: [{ texto: "0409", tienda: "Trujillo", salio: false }] })).toBe("Trujillo, 0409");
     expect(detalleEnLaMesa({ tiendas: ["Trujillo", "Arequipa"], stickers: [{ texto: "0407", tienda: "Trujillo", salio: false }, { texto: "0408", tienda: "Arequipa", salio: false }] })).toBe("TRU, ARE, 2 bolsas");
     expect(detalleEnLaMesa({ tiendas: ["Trujillo"], stickers: [] })).toBe("Trujillo");
-    expect(detalleEnLaMesa({ tiendas: ["Trujillo", "Arequipa"], stickers: [{ texto: "0407", tienda: "Trujillo", salio: true }, { texto: "0408", tienda: "Arequipa", salio: false }] })).toBe("Falta Arequipa, 0408");
+    expect(detalleEnLaMesa({ tiendas: ["Trujillo", "Arequipa"], stickers: [{ texto: "0407", tienda: "Trujillo", salio: true }, { texto: "0408", tienda: "Arequipa", salio: false }] })).toBe("Arequipa, 0408");
   });
   it("cuándo se anotó", () => {
     expect(cuandoSeAnoto("2026-12-29T15:20:00Z", HOY, "10:20")).toBe("Hoy, martes 29, 10:20");

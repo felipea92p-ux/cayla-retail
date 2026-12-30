@@ -154,6 +154,7 @@
 @container mcs (max-width: 759.98px) {
   .mcs-dos { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .mcs-placa { padding: 18px 20px; gap: 12px; }
+  .mcs-cuenta { gap: 10px; }
   .mcs-plata { gap: 10px; }
   .mcs-cifra b { font-size: 66px; }
   .mcs-cifra[data-larga] b { font-size: 56px; }

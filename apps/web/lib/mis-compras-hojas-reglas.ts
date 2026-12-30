@@ -139,6 +139,9 @@ export function loQueLlevaElEnvio(e: Pick<EnvioMio, "numero" | "destino" | "line
 
 export type RenglonDelCuaderno = { clave: string; rotulo: string; detalle: string | null; monto: string };
 
+/** Un cero no suma ni resta: va sin signo. */
+const conSigno = (signo: "+" | "−", n: number): string => (Math.abs(n) < 0.005 ? montoSolo(0) : `${signo}${montoSolo(n)}`);
+
 /** La cuenta de la ronda como un cuaderno: con cuánto la abrió, lo que entró, lo que salió y lo que queda. */
 export function cuadernoDelCierre(plata: Pick<MiPlata, "tiene" | "ronda">, voz: Voz): { renglones: RenglonDelCuaderno[]; total: { rotulo: string; monto: string } } {
   const d = resumenRonda(plata);
@@ -151,9 +154,9 @@ export function cuadernoDelCierre(plata: Pick<MiPlata, "tiene" | "ronda">, voz: 
               : { clave: "antes", rotulo: vos(voz, "Te debían al abrirla", "Le debían al abrirla"), detalle: null, monto: `−${montoSolo(-d.antes)}` },
           ]
         : []),
-      { clave: "dieron", rotulo: vos(voz, "Te dieron", "Le dieron"), detalle: null, monto: `+${montoSolo(d.dieron)}` },
-      { clave: "pago", rotulo: vos(voz, "Pagaste", "Pagó"), detalle: contar(d.compras, "compra", "compras"), monto: `−${montoSolo(d.compraste)}` },
-      { clave: "gastos", rotulo: "Otros gastos", detalle: null, monto: `−${montoSolo(d.gastaste)}` },
+      { clave: "dieron", rotulo: vos(voz, "Te dieron", "Le dieron"), detalle: null, monto: conSigno("+", d.dieron) },
+      { clave: "pago", rotulo: vos(voz, "Pagaste", "Pagó"), detalle: contar(d.compras, "compra", "compras"), monto: conSigno("−", d.compraste) },
+      { clave: "gastos", rotulo: "Otros gastos", detalle: null, monto: conSigno("−", d.gastaste) },
     ],
     total: { rotulo: d.queda < -0.004 ? vos(voz, "Pusiste de tu bolsillo", "Puso de su bolsillo") : vos(voz, "Te queda", "Le queda"), monto: soles(Math.abs(d.queda)) },
   };

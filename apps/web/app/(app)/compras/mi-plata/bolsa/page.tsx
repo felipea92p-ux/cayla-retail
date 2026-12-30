@@ -46,6 +46,7 @@ export default async function MesaDeComprasPage({ searchParams }: { searchParams
           <MesaDeCompras
             datos={datos}
             plata={suya}
+            noSeLeyo={plata === null}
             actuales={suya ? movimientosDeLaCompradora(suya, codigosPorCompra(envios ?? []), marcas, anotadas).actuales : []}
             envios={envios ?? []}
             marcas={marcas}

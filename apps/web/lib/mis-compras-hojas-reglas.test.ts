@@ -129,7 +129,11 @@ describe("cerrar la ronda", () => {
 
   it("sin plata de antes no hay renglón de antes; en negativo dice que puso de su bolsillo, sin signo", () => {
     const c = cuadernoDelCierre(leer({ saldo: -40, abierta: { dieron: 100, compraste: 140, gastaste: 0 } }), SUYA);
-    expect(c.renglones.map((r) => r.rotulo)).toEqual(["Le dieron", "Pagó", "Otros gastos"]);
+    expect(c.renglones.map((r) => [r.rotulo, r.monto])).toEqual([
+      ["Le dieron", "+100.00"],
+      ["Pagó", "−140.00"],
+      ["Otros gastos", "0.00"],
+    ]);
     expect([c.total.rotulo, plano(c.total.monto)]).toEqual(["Puso de su bolsillo", "S/ 40.00"]);
   });
 

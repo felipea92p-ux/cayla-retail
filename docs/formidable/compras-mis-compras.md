@@ -28,3 +28,21 @@
 - Prueba ciega (agente sin contexto) y, si Felipe puede, una colaboradora real, sobre «Mandar → código», «Mis envíos» y «Tu compra».
 - Concurrencia (dos personas mandando a la misma tienda a la vez: lo cubre `mandar_compras_a_tienda`, que ya serializa por compradora, no por tienda), caída
   de la base (Mis envíos dice «No se pudieron leer tus envíos» y Mis compras sigue sin ellos) y persona sin contexto: **sin probar**.
+
+## El rediseño (ADR-0782) · 2026-12-29
+
+- **Alcance:** la portada, la mesa y las hojas de mandar, cerrar y corregir, con las capturas de `docs/capturas/2026-12-29-mis-compras-mesa/`.
+- **Prueba ciega:** un agente sin contexto, solo mirando seis capturas. Entendió las seis y supo qué tocar en cada una; sacó bien cuánto queda, qué falta
+  mandar y a dónde, y quién paga lo «Sin pagar». **No es una colaboradora de verdad:** eso sigue sin hacer. No se pone nota porque faltó el revisor escéptico.
+
+| Qué dudó | Qué se hizo |
+|---|---|
+| La portada decía «44 de 94 ya salieron» y la mesa mostraba 24 | **Arreglado:** una compra que salió a medias dice «20 de 40» |
+| «Falta Lima, 0413»: ¿falta mandar a Lima, o algo de Lima? | **Arreglado:** «Lima, 0413», como las demás filas |
+| «Total del papel» sin su visto al corregir | No es defecto: en la captura se estaba escribiendo ahí |
+| La hoja de cerrar decía otra ronda que la portada | No es defecto: las capturas se sacaron con dos rondas de prueba |
+
+**Tres cambios propuestos, sin hacer (esperan el OK de Felipe):**
+1. Quitar los círculos punteados de «Por mandar»: parecen casillas para marcar y el título ya lo dice.
+2. «Es el 0416» → «Usar el 0416»: no se supo si el número ya estaba puesto o había que tocarlo.
+3. Que la nota de la plata sin confirmar diga cuánto es de rondas anteriores: S/ 4,800.00 no calza a simple vista con lo que le dieron en esta.

@@ -8,7 +8,7 @@
    mis-compras.css. Decide por el ancho de la mesa, no de la ventana.
    ===================================================================== */
 
-.mcm { container: mcm / inline-size; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 18px; min-width: 0; height: max(560px, calc(100dvh - var(--mcm-arriba, 140px) - 16px)); }
+.mcm { container: mcm / inline-size; display: flex; flex-direction: column; gap: 18px; min-width: 0; height: max(560px, calc(100dvh - var(--mcm-arriba, 140px) - 16px)); }
 main:has(.mcm) { padding-bottom: 16px; }
 
 /* ---------- La cabecera ---------- */
@@ -29,7 +29,7 @@ main:has(.mcm) { padding-bottom: 16px; }
 .mcm-caras { display: none; }
 
 /* ---------- Las dos mitades ---------- */
-.mcm-mitades { display: grid; grid-template-columns: minmax(280px, 338px) minmax(0, 1fr); gap: 18px; min-height: 0; }
+.mcm-mitades { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(280px, 338px) minmax(0, 1fr); gap: 18px; min-height: 0; }
 .mcm[data-sola] .mcm-mitades { grid-template-columns: minmax(0, 1fr); }
 .mcm-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--serena-borde); border-radius: var(--radius-tarjeta); background: var(--serena-fondo-encima); box-shadow: var(--serena-sombra); }
 
@@ -51,6 +51,7 @@ main:has(.mcm) { padding-bottom: 16px; }
 .mcm-fila-que > * { display: block; overflow: hidden; font-size: var(--text-detalle); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; color: var(--color-tenue); }
 .mcm-fila-que > b { font-weight: 600; color: var(--color-tinta); }
 .mcm-fila-n { font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-tinta); }
+.mcm-fila-n small { margin-left: 4px; font-size: var(--text-detalle); font-weight: 400; color: var(--color-tenue); }
 .mcm-estado { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--color-verde) 16%, transparent); color: var(--color-verde-profundo); }
 .mcm-estado svg { width: 12px; height: 12px; }
 .mcm-estado[data-falta] { background: none; border: 1.5px dashed var(--color-ambar); }
@@ -243,7 +244,7 @@ p.mcm-nota { min-height: 20px; margin-top: 8px; }
   .mcm-tit { padding: 14px 14px 10px; }
   .mcm-tit h2 { font-size: 26px; }
   .mcm-cuerpo { padding: 4px 14px 16px; }
-  .mcm-nueva { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-left: 12px; }
+  .mcm-nueva { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-left: 12px; }
   .mcm .hilo-luz::before { left: -12px; }
   .mcm-foto { position: relative; }
   .mcm-camara { aspect-ratio: auto; height: 148px; }
@@ -284,5 +285,5 @@ p.mcm-nota { min-height: 20px; margin-top: 8px; }
   .mcm-lista-cab .mcm-otra { display: none; }
 }
 @media (max-width: 767.98px) {
-  .mcm { height: auto; grid-template-rows: auto auto; gap: 12px; }
+  .mcm { height: auto; gap: 12px; }
 }

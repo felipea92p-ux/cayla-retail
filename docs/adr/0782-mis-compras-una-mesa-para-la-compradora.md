@@ -1,6 +1,6 @@
 # ADR-0782 · Mis compras: la plata primero, una sola lista y una mesa para anotar
 
-- **Fecha:** 2026-12-29 · **Estado:** maqueta aprobada por Felipe; en construcción, por partes.
+- **Fecha:** 2026-12-29 · **Estado:** maqueta aprobada por Felipe; construida. La migración de la parte 5 espera su OK para pegarse.
 - **Pidió:** Felipe: «Mira el estilo de recepción de mercadería… y hay que mejorar "mis compras"». Después de verla: «Aprobada, constrúyela».
 - **Maqueta:** `docs/maquetas/mis-compras-mesa-2026-12/` (manda la cara, las medidas y los textos).
 - **Sigue a:** ADR-0480 (Compras simple y su ronda), ADR-0559 (la mesa de la ronda), ADR-0561 (corregir), ADR-0721 (compras por bolsa), ADR-0741 (anotar por

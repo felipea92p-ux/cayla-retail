@@ -1921,17 +1921,18 @@ ESCENARIOS.push(
   { id: "compra.prendas", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: '[data-guia="compra.habituales"], [data-guia="compra.algo-nuevo"]', nombre: "Compré ropa · paso 2: las prendas del proveedor y «Algo nuevo»", preparar: elegirProveedorDeLaCompra },
   { id: "compra.hoja-prenda", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Compré ropa · la hoja de una prenda de siempre (cuántas, costo, venta y tienda)", preparar: secuencia(elegirProveedorDeLaCompra, async (pagina) => { await pagina.locator('[data-guia="compra.habituales"] button').first().click({ timeout: 8000 }); await esperar(pagina, 1100); }) },
   { id: "compra.algo-nuevo", soloPorId: true, ruta: "/compras/mi-plata/compra", cuentas: ["admin"], abre: "[role=dialog]", nombre: "Compré ropa · la hoja «Algo nuevo» (qué es, marca y cómo se llama)", preparar: secuencia(elegirProveedorDeLaCompra, clicGuia("compra.algo-nuevo")) },
-  // Las pestañas de Mis compras (ADR-0782): los envíos y las rondas anteriores van en la dirección, y el detalle de un envío con su código.
-  { id: "mis-envios.lista", ruta: "/compras/mi-plata?ver=envios", cuentas: ["admin"], abre: '[data-guia="mi-plata.envios"]', nombre: "Mis compras · la pestaña «Mis envíos», con su buscador y sus filtros", preparar: (pagina) => esperar(pagina, 600) },
-  { id: "mis-envios.anteriores", ruta: "/compras/mi-plata?ver=rondas", cuentas: ["admin"], abre: '[data-guia="mi-plata.antes"]', nombre: "Mis compras · la pestaña «Rondas anteriores»", preparar: (pagina) => esperar(pagina, 600) },
+  // Las pestañas de Mis compras (ADR-0782), tocándolas: el motor compara la dirección sin su `?ver=`. Y el detalle de un envío con su código.
+  { id: "mis-envios.lista", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: '[data-guia="mi-plata.envios"]', nombre: "Mis compras · la pestaña «Mis envíos», con su buscador y sus filtros", preparar: clicGuia("mi-plata.mis-envios") },
+  { id: "mis-envios.anteriores", ruta: "/compras/mi-plata", cuentas: ["admin"], abre: '[data-guia="mi-plata.antes"]', nombre: "Mis compras · la pestaña «Rondas anteriores»", preparar: clicGuia("mi-plata.historial") },
   {
     id: "mis-envios.hoja",
     soloPorId: true,
-    ruta: "/compras/mi-plata?ver=envios",
+    ruta: "/compras/mi-plata",
     cuentas: ["admin"],
     abre: "[role=dialog] .mch-codigo",
     nombre: "Mis compras · el detalle de un envío con su código (necesita un envío)",
     async preparar(pagina) {
+      await clicGuia("mi-plata.mis-envios")(pagina);
       await pagina.locator('[data-guia="mi-plata.envios"] button[aria-haspopup="dialog"]:visible').first().click({ timeout: 8000 });
       await esperar(pagina, 1100);
     },

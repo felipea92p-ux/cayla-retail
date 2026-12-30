@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { SearchX, Truck } from "lucide-react";
+import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { BarraAvance } from "@/components/ui/BarraAvance";
 import { Boton } from "@/components/ui/campos";
@@ -60,6 +61,7 @@ function useAltoDeLaMesa() {
 export function MesaDeCompras({
   datos,
   plata,
+  noSeLeyo = false,
   actuales,
   envios,
   marcas,
@@ -70,6 +72,8 @@ export function MesaDeCompras({
   datos: DatosCompraRapida;
   /** `null`: una terminal, o no se pudo leer. Se anota igual, sin la lista ni la cifra. */
   plata: MiPlata | null;
+  /** Tiene su ronda, pero la base no la entregó: se dice (una terminal no tiene ronda y no lleva este aviso). */
+  noSeLeyo?: boolean;
   actuales: MovimientoCompradora[];
   envios: EnvioMio[];
   marcas: MarcasDeCompras;
@@ -242,7 +246,7 @@ export function MesaDeCompras({
         {plata && <Avance plata={plata} borrador={anotando ? borrador : aCorregir ? aCorregir.b : null} yaPagado={aCorregir?.compra.pagado} voz={voz} />}
         <div className="mcm-cab-der">
           {quien}
-          {plata && (
+          {plata && filas.length > 0 && (
             <Boton type="button" className="mcm-mandar" onClick={mandar} disabled={!porMandar} data-guia="mesa.mandar">
               <span className="inline-flex items-center gap-2">
                 <Truck aria-hidden className="h-4 w-4" />
@@ -265,6 +269,11 @@ export function MesaDeCompras({
           />
         )}
       </header>
+      {noSeLeyo && (
+        <Aviso tono="atencion" titulo="No se pudo leer tu ronda">
+          Puedes anotar la compra igual. Lo que ya anotaste no se ve ahora: vuelve a entrar en un momento.
+        </Aviso>
+      )}
       <div className="mcm-mitades">
         {plata && (
           <ListaDeLaMesa

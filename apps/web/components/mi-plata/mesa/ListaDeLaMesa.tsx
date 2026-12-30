@@ -121,12 +121,14 @@ export function ListaDeLaMesa({
         )}
       </div>
       <div className="mcm-lista-pie">
-        <Boton type="button" onClick={onMandar} disabled={porMandar === 0} data-guia="mesa.mandar">
-          <span className="inline-flex items-center gap-2">
-            <Truck aria-hidden className="h-4 w-4" />
-            {porMandar > 0 ? `Mandar ${prendasDichas(porMandar)}` : "Todo mandado"}
-          </span>
-        </Boton>
+        {compras.length > 0 && (
+          <Boton type="button" onClick={onMandar} disabled={porMandar === 0} data-guia="mesa.mandar">
+            <span className="inline-flex items-center gap-2">
+              <Truck aria-hidden className="h-4 w-4" />
+              {porMandar > 0 ? `Mandar ${prendasDichas(porMandar)}` : "Todo mandado"}
+            </span>
+          </Boton>
+        )}
         <Boton type="button" peso="primario" onClick={onOtra}>
           <span className="inline-flex items-center gap-2">
             <Plus aria-hidden className="h-4 w-4" />
@@ -160,6 +162,8 @@ function DeAVeinte({ filas, fila }: { filas: readonly FilaMovimiento[]; fila: (f
 
 function Fila({ f, actual, nueva, onVer }: { f: FilaMovimiento; actual: boolean; nueva: boolean; onVer: (papelId: string) => void }) {
   const cuantas = f.faltaMandar ? f.prendasPorMandar : f.prendas;
+  // Una parte ya salió: se dice de cuántas, o las cuentas de la portada («44 de 94 ya salieron») no calzan con esta lista.
+  const deCuantas = cuantas < f.prendas ? f.prendas : null;
   return (
     <li>
       <button type="button" className="mcm-fila" aria-current={actual || undefined} data-nueva={nueva || undefined} onClick={() => f.m.compraId && onVer(f.m.compraId)} data-guia="mesa.una">
@@ -168,8 +172,9 @@ function Fila({ f, actual, nueva, onVer }: { f: FilaMovimiento; actual: boolean;
           <b>{f.titulo}</b>
           <span>{detalleEnLaMesa(f)}</span>
         </span>
-        <span className="mcm-fila-n" aria-label={prendasDichas(cuantas)}>
+        <span className="mcm-fila-n" aria-label={deCuantas ? `${cuantas} de ${prendasDichas(deCuantas)}` : prendasDichas(cuantas)}>
           {cuantas}
+          {deCuantas && <small>de {deCuantas}</small>}
         </span>
         <span className="mcm-estado" data-falta={f.faltaMandar || undefined} title={f.faltaMandar ? "Falta mandar" : "Ya salió"}>
           {!f.faltaMandar && <Check aria-hidden />}

@@ -254,7 +254,9 @@ export function plataEnVivo(
   voz: Voz,
   yaPagado = 0,
 ): { monto: string; frase: string; falta: boolean; queda: number } {
-  const sale = borrador ? Math.round(((pagadoDe(pagoVigente(borrador)) ?? yaPagado) - yaPagado) * 100) / 100 : 0;
+  // Un monto que no se lee o que es negativo no mueve su plata: el campo ya dice que hay que revisarlo.
+  const pagado = borrador ? pagadoDe(pagoVigente(borrador)) : null;
+  const sale = borrador ? Math.round(((pagado !== null && pagado >= 0 ? pagado : yaPagado) - yaPagado) * 100) / 100 : 0;
   const queda = Math.round((plata.tiene - sale) * 100) / 100;
   const dicho = (tuya: string, suya: string) => (voz.tuya ? tuya : suya);
   const frase =
@@ -270,12 +272,12 @@ export function plataEnVivo(
 
 // ---------- Lo anotado, a la izquierda ----------
 
-/** «Trujillo, 0409»; con varias bolsas, «TRU, AQP, 2 bolsas»; si una ya se fue, la que falta: «Falta Trujillo, 0414». Sin sticker (anotada prenda por
+/** «Trujillo, 0409»; con varias bolsas, «TRU, AQP, 2 bolsas»; si una ya se fue, solo la que falta: «Lima, 0413». Sin sticker (anotada prenda por
  *  prenda), solo la tienda. */
 export function detalleEnLaMesa(f: Pick<FilaMovimiento, "tiendas" | "stickers">): string {
   const faltan = f.stickers.filter((s) => !s.salio);
   if (faltan.length > 0 && faltan.length < f.stickers.length) {
-    return faltan.length === 1 ? `Falta ${faltan[0].tienda}, ${faltan[0].texto}` : `Faltan ${faltan.length} de ${f.stickers.length} bolsas`;
+    return faltan.length === 1 ? `${faltan[0].tienda}, ${faltan[0].texto}` : `Faltan ${faltan.length} de ${f.stickers.length} bolsas`;
   }
   const tiendas = f.tiendas.length > 1 ? f.tiendas.map(siglaTienda).join(", ") : (f.tiendas[0] ?? "");
   if (f.stickers.length === 0) return tiendas;
