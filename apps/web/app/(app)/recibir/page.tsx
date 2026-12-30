@@ -27,7 +27,8 @@ import { FunnelX, PackageOpen, Receipt, Tag, TriangleAlert } from "lucide-react"
 import { BotonVer } from "@/components/ui/BotonDescargar";
 import { Vacio } from "@/components/ui/Vacio";
 import { BotonEnlace } from "@/components/ui/campos";
-import { AccionSinAviso, BotonSinAviso, SinAvisoProvider } from "@/components/recepcion-conteo/SinAvisoContexto";
+import { BarraDeAbajo } from "@/components/ui/BarraDeAbajo";
+import { BotonSinAviso, SinAvisoProvider } from "@/components/recepcion-conteo/SinAvisoContexto";
 import { EnviosParaRecibir } from "@/components/recepcion-envio/EnviosParaRecibir";
 import { EnviosDeLaSede } from "@/components/recepcion-envio/EnviosDeLaSede";
 import { diasAMedias, DIAS_PARA_RESALTAR, textoDeEnvioAMedias } from "@/lib/recepcion-salida-reglas";
@@ -99,7 +100,9 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
   // `fraseLlegada` reemplaza la frase de «Llegó mercadería» cuando se recibe contando (ADR-0393).
   // ADR-0751: las prendas de un dueño en consignación (hoy BHKM) se etiquetan en `/recibir/consignacion`, solo en una tienda. Su botón
   // sale solo en «Llegó mercadería», que es la vista que lee los dueños (`consignantes`), a la par del resto.
-  const conEncabezado = (fraseLlegada?: string, consignantes?: Consignante[] | null) => (
+  // ADR-0781: con la base que cuenta primero, a su lado va «Sin aviso», lo que se hace cuando llega algo que Compras no mandó (`sinAviso`). En el
+  // celular flota abajo, al alcance del pulgar.
+  const conEncabezado = (fraseLlegada?: string, consignantes?: Consignante[] | null, sinAviso = false) => (
     <EncabezadoPagina
       sede={nombreMirada}
       volver={
@@ -111,13 +114,22 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
       }
       titulo="Recibir mercadería"
       acciones={
-        vista === "llegada" && consignantes && consignantes.length > 0 ? (
-          <span data-guia="recibir.consignacion" className="inline-flex">
-            <BotonEnlace href="/recibir/consignacion">
-              <Tag aria-hidden className="h-4 w-4" />
-              {consignantes.length === 1 ? `Prendas de ${consignantes[0]!.sigla}` : "Prendas en consignación"}
-            </BotonEnlace>
-          </span>
+        vista === "llegada" && ((consignantes && consignantes.length > 0) || sinAviso) ? (
+          <>
+            {consignantes && consignantes.length > 0 && (
+              <span data-guia="recibir.consignacion" className="inline-flex">
+                <BotonEnlace href="/recibir/consignacion">
+                  <Tag aria-hidden className="h-4 w-4" />
+                  {consignantes.length === 1 ? `Prendas de ${consignantes[0]!.sigla}` : "Prendas en consignación"}
+                </BotonEnlace>
+              </span>
+            )}
+            {sinAviso && (
+              <span className="contents max-sm:hidden">
+                <BotonSinAviso />
+              </span>
+            )}
+          </>
         ) : null
       }
       subtitulo={
@@ -224,7 +236,7 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
 
   // ------------------------------------------------------------------ Llegó mercadería (ADR-0330)
   if (vista === "llegada") {
-    const { consignantes, proveedores, marcas, trasladosDeLaSede, porRecibir, costos, deOrdenes, contando, recibidos, aMedias, comprasPagadas, conteosSinAviso, deLaPuertaDeAntes } =
+    const { consignantes, proveedores, marcas, trasladosDeLaSede, porRecibir, costos, deOrdenes, contando, recibidos, aMedias, comprasPagadas, conteosSinAviso, portada, deLaPuertaDeAntes } =
       await cargarLlegada({ ...quienRecibe, puedeAgregarProveedor });
     const encabezadoLlegada = conEncabezado(undefined, consignantes);
     const facturasDeLaSede = porRecibir.filas.map((c) => ({
@@ -263,8 +275,10 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
       // Los envíos a medias que no tienen fila en la tarjeta de esta sede (ver el comentario del aviso, más abajo).
       const aMediasSinFila = aMedias.filter((e) => !(porRecibirEnLaSede?.envios ?? []).some((x) => x.id === e.id));
       return (
-        <div className="space-y-6">
-          {conEncabezado(`Abre un fardo y cuenta cuántas llegaron de cada tipo de prenda. Qué modelo es cada una lo puedes decir ahora o después. Entra al almacén de ${nombreMirada}.`, consignantes)}
+        <SinAvisoProvider>
+        {/* `max-sm:pb-20`: que «Sin aviso», que flota abajo en el celular, no tape la última fila. */}
+        <div className="space-y-6 max-sm:pb-20">
+          {conEncabezado(`Abre un fardo y cuenta cuántas llegaron de cada tipo de prenda. Qué modelo es cada una lo puedes decir ahora o después. Entra al almacén de ${nombreMirada}.`, consignantes, true)}
           {/* Los avisos pasan a la fila (Felipe 2026-11-17, ADR-0676): un envío a medias de ESTA sede ya lo dice en su fila de la tarjeta (cuánto
               entró, y en ámbar si lleva días), y lo que quedó por terminar también es una fila. Aquí queda solo lo que no tiene fila: el envío
               viejo de OTRA sede que `fn_envios_a_medias` le muestra al líder, o los de esta si la lista no se pudo leer. Van juntos (8 px entre
@@ -287,23 +301,20 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
             </nav>
           )}
           <AvisoTrasladosEnCamino traslados={trasladosHaciaAca(trasladosDeLaSede, persona.ubicacionId)} sedeNombre={persona.ubicacionEtiqueta} veTraslados={veModulo(persona, "traslados")} />
-          <SinAvisoProvider>
-          {/* Una sola tarjeta (Felipe 2026-11-17, propuesta «C · Índice»): lo que falta recibir, lo que quedó por terminar y lo terminado, cada
-              envío una vez. Si los envíos por recibir no se pudieron leer, la tarjeta lo dice y muestra lo demás. Con la tarjeta angosta,
-              «Sin aviso» deja el título y va en la fila de herramientas, sin su pregunta (`accionCelular`). */}
+          {/* La portada (ADR-0781): qué toca hacer y, debajo, cada envío una vez, repartido por lo que hay que hacer con él. Si los envíos por
+              recibir no se pudieron leer, la lista lo dice y muestra lo demás. */}
           <EnviosDeLaSede
             envios={porRecibirEnLaSede?.envios ?? []}
             ordenes={deOrdenes?.ordenes ?? []}
             sinLeerPorRecibir={!deOrdenes}
             sede={persona.ubicacionEtiqueta}
             proveedoresSinAviso={proveedoresSinAviso}
+            portada={portada}
             aMedias={Object.fromEntries(aMedias.map((e) => [e.id, { enStock: e.enStock, contadas: e.contadas }]))}
             pendientes={contando.pendientes}
             recibidos={recibidos}
             costos={costos}
             hoy={hoyLima()}
-            accionTitulo={<AccionSinAviso />}
-            accionCelular={<BotonSinAviso />}
           />
           <LlegoSinAviso
             key={claveDeLaRecepcion(persona.ubicacionId)}
@@ -312,10 +323,12 @@ export default async function RecibirPage({ searchParams }: { searchParams: Prom
             proveedores={proveedores.map((p) => ({ id: p.id, nombre: p.nombre, ruc: p.ruc, rubros: p.rubros, marcas: marcas?.[p.id] ?? [] }))}
             facturas={facturasDeLaSede}
             comprasPagadas={comprasPagadas}
-            hayListaArriba={(deOrdenes?.envios.length ?? 0) + (deOrdenes?.ordenes.length ?? 0) > 0}
           />
-          </SinAvisoProvider>
+          <BarraDeAbajo sola className="sm:hidden">
+            <BotonSinAviso principal />
+          </BarraDeAbajo>
         </div>
+        </SinAvisoProvider>
       );
     }
     // La puerta de antes (la base todavía no cuenta primero): lo único que dibuja el catálogo, «Llegó esta semana» y los rubros.
