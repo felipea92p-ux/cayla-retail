@@ -66,6 +66,10 @@
 }
 
 /* ---------- Una que ya entró: el tablero, de solo lectura ---------- */
+/* Cuántas entraron y cuándo, en la cabecera, a la derecha del nombre. */
+.rl-ver > .rm-tit > .rm-total { flex: 0 1 auto; justify-content: flex-end; gap: 6px 12px; margin: 0 0 0 auto; }
+.rl-ver > .rm-tit > .rm-total > .rl-cuando { flex-basis: 100%; text-align: right; }
+.rl-ver > .rm-tit > .rm-acc { margin-inline-start: 0; }
 .rl-cuando { margin-inline-start: auto; color: var(--color-tenue); font-size: var(--text-detalle); }
 .rl-leer { display: grid; place-items: center; min-height: 56px; border-left: 1px solid var(--hilo-fila); color: var(--color-tinta); font-size: var(--text-lg); font-variant-numeric: tabular-nums; font-weight: 500; }
 .rl-leer[data-cero] { color: var(--color-tenue); }
@@ -114,7 +118,9 @@
   .rl-leer .rm-tl { padding: 0; }
   .rl-cabeza { display: none; }
   /* Con la flecha de vuelta son cuatro piezas: van en fila, no en la rejilla de contar. */
-  .rl-ver > .rm-tit { display: flex; gap: 10px; }
+  .rl-ver > .rm-tit { display: flex; flex-wrap: wrap; gap: 10px; }
+  .rl-ver > .rm-tit > .rm-total { order: 9; flex-basis: 100%; justify-content: flex-start; margin: 4px 0 0; }
+  .rl-ver > .rm-tit > .rm-total > .rl-cuando { flex-basis: auto; margin-inline-start: auto; }
   .rl-ver > .rm-tit > .rm-quees { display: grid; flex: 1; min-width: 0; }
   .rl-ver-pie { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px; padding: 10px 12px 12px; background: color-mix(in srgb, var(--color-vidrio) 82%, var(--color-papel)); }
 }

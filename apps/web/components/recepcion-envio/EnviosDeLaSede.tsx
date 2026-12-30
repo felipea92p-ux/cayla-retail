@@ -260,20 +260,26 @@ function Accion({ f, hoy, onAbrir, onAnular, onCerrar }: { f: FilaDeEnvio; hoy: 
       </Boton>
     );
   // Completo: se puede cerrar aquí mismo o seguir sumándole prendas (Felipe 2026-12-30: casi todo se recibe sin aviso y el envío sigue
-  // creciendo). El que pide decidir algo (la guía, un proveedor) se cierra adentro, como antes.
-  if (f.href && vistaDe(f) === "cerrar" && seCierraJunto(f))
+  // creciendo). El que pide decidir algo (la guía, un proveedor) también trae los dos, pero su «Cerrar» entra al envío: se decide adentro.
+  if (f.href && vistaDe(f) === "cerrar")
     return (
       <>
         <BotonEnlace href={f.href} peso="discreto" aria-label={`Seguir ${cual}`}>
           Seguir
         </BotonEnlace>
-        <Boton type="button" peso="fantasma" onClick={onCerrar} aria-label={`Cerrar ${cual}`}>
-          {"Cerrar" /* unificar-fijo: cierra el envío (lo da por recibido), no una hoja */}
-        </Boton>
+        {seCierraJunto(f) ? (
+          <Boton type="button" peso="fantasma" onClick={onCerrar} aria-label={`Cerrar ${cual}`}>
+            {"Cerrar" /* unificar-fijo: cierra el envío (lo da por recibido), no una hoja */}
+          </Boton>
+        ) : (
+          <BotonEnlace href={f.href} peso="fantasma" aria-label={`Cerrar ${cual}: falta decidir algo adentro`}>
+            {"Cerrar" /* unificar-fijo: cierra el envío (lo da por recibido), no una hoja */}
+          </BotonEnlace>
+        )}
       </>
     );
   if (f.href) {
-    const verbo = f.estado === "por_terminar" ? "Terminar" : vistaDe(f) === "cerrar" ? "Cerrar" : "Seguir";
+    const verbo = f.estado === "por_terminar" ? "Terminar" : "Seguir";
     return (
       <BotonEnlace href={f.href} peso="fantasma" aria-label={`${verbo} ${cual}`}>
         {verbo}
