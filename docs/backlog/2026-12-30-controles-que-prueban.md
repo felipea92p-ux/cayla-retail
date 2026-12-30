@@ -12,6 +12,10 @@
   combinaciones) ahorraba 13 %. No se cambió: no paga tocar dos funciones que se copian. El JIT ya está apagado.
 
 ### Falta
-- [ ] **POR PEGAR `20261230194000`** (2 partes, tiendas cerradas), antes de publicar la web de esta rama.
+- [x] **`20261230194000` pegada en producción** el 2026-12-30 a las 15:04, en sus dos partes (registradas como `20261230200446` y `20261230200454`). La
+  función quedó con la misma huella que el repo.
+- [ ] Refrescar la foto del diccionario (`docs/datos/generado/COMO-REFRESCAR.md`): entran `descartar_venta_guardada` y `movimientos_automaticos` (#2203).
+- [ ] Finanzas ▸ Balance pide nueve cálculos pesados a la vez. Abierto dos veces seguidas, uno de cada dos se corta a los 8 s y la tienda en línea
+  lo siente. Volver a medir con el #2204 publicado.
 - [ ] Generar `packages/database/src/types.ts` desde la base (49 quejas medidas): conviene con pocos PR abiertos.
 - [ ] El vigía diario no corre `asientos_cuadran` (necesita una sesión): en producción nadie comprueba solo que los asientos cuadren.

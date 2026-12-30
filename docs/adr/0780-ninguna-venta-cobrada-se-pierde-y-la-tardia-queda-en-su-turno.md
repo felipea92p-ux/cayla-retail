@@ -99,4 +99,4 @@ documento ni el nombre del cliente. En una caja compartida donde nadie dijo qui�
 **DESCARTÉ** una tabla y una pantalla propias (Actividad ya es eso), y que la base devuelva stock (la venta nunca entró).
 **De paso** (auditoría H9): `venta_pagos`, `cajas` y `comprobantes` ya no dan permiso de escribir directo desde la web, y las clases de avío piden ser del equipo.
 Lo vigila `pnpm pruebas:venta-descartada`.
-**Orden:** la migración se pega ANTES de publicar la web. Si no, «Descartar» dice que no pudo anotar y no descarta nada: molesta, no pierde.
+**Orden:** la migración se pega ANTES de publicar la web (pegada el 2026-12-30). Si no, «Descartar» dice que no pudo anotar y no descarta nada: molesta, no pierde.
