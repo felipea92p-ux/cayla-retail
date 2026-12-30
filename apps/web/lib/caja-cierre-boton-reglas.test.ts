@@ -25,7 +25,7 @@ describe("estadoBotonCierre", () => {
     expect(estadoBotonCierre({ ...base, ahora: lima("20:14") }).nivel).toBe(1);
     const e = estadoBotonCierre({ ...base, ahora: lima("20:16") });
     expect(e.nivel).toBe(2);
-    expect(e.titulo).toBe("La caja sigue abierta · pasó la hora de cierre hace 31 min");
+    expect(e.titulo).toBe("La caja sigue abierta. La hora de cierre pasó hace 31 min");
     expect(e.bajada).toContain("las ventas de hoy y de mañana se mezclan");
   });
 

@@ -29,7 +29,6 @@ export const ESQUINA_A_MANO: Record<string, number> = {
   "app/estilos/analisis-quieta.css": 1,
   "app/estilos/analisis.css": 19,
   "app/estilos/caja-cerrada.css": 5,
-  "app/estilos/caja-comparativa.css": 1,
   "app/estilos/campana-hoja.css": 4,
   "app/estilos/club-publico.css": 15,
   "app/estilos/compra-celular.css": 6,
@@ -76,4 +75,4 @@ export const ESQUINA_A_MANO: Record<string, number> = {
 };
 
 /** La deuda que queda: la suma de `ESQUINA_A_MANO`. Solo baja. Si SUBE, alguien declaró deuda nueva: no se puede. */
-export const DEUDA_ESQUINA_HOY = 434;
+export const DEUDA_ESQUINA_HOY = 433;

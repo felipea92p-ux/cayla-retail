@@ -1,5 +1,7 @@
 # ADR-0226 · Caja pasa de tablero para mirar a pantalla de trabajo
 
+> **Act. 2026-12-30 (ADR-0785):** el orden de los bloques y la cabecera cambiaron; lo que se puede hacer desde Caja, no.
+
 - **Fecha:** 2026-09-26 · **Estado:** Aprobado por Felipe («me parece adecuada la interfaz… realiza que sea visible en el
   sistema»). **Producción:** sin migración ni RPC nueva; es solo pantalla.
 - **Spike:** `docs/maquetas/caja-tablero-spike-2026-09/` (tres rondas con Felipe el mismo día).

@@ -1,5 +1,9 @@
 # Pantalla — Caja (`/caja`)
 
+> **Actualizado 2026-12-30 (ADR-0785, «Caja más clara»):** la pantalla cambió de orden. Ya no existe el chip «Todo sincronizado» (tarea #6 y la fila de la
+> cabecera del inventario): si falta subir una venta sale un aviso; que un retiro sin internet no se encole sigue pendiente. El resto de este análisis es del
+> 2026-09-22 y describe la pantalla de entonces.
+>
 > **Trabajo en vuelo:** `docs/SESIONES-ACTIVAS.md` registra `ventas-visual-redesign-240e2b` (rediseño visual de Caja + Cambios): la parte de Caja ya se ve fusionada con `main` vía PR #120–#122 (sin choques de código, solo en BACKLOG/BITACORA), pero esa misma fila dice que hay un **PR #128 abierto y NO fusionado** con más cambios de Caja/Cambios; Punto de Venta sigue en la misma rama. Si ese PR trae algo distinto de lo que ve este análisis, este archivo queda corto en ese punto — no lo cubre.
 >
 > Modo: completo · Fecha: 2026-09-22 · Rol/sede: líder de equipo e integrante, comparados, Tienda TRU (escritorio, 1920 px) · Datos: **sin SQL nuevo** — se reusa evidencia `[producción]` ya corrida en los últimos 7 días (volcado del 2026-09-21) y el propio checklist de BACKLOG.md; lo que no tiene esa evidencia va `[no verificable]` y las consultas que faltan quedan en «SQL pendiente».

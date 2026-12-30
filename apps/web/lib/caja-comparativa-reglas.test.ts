@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curvaAcumulada, horasComparadas, leerPagos, mejorYPeorHora, metodosComparados, tickets, valorEn, vendidoHasta, veredicto, type PagoDelDia } from "./caja-comparativa-reglas";
+import { curvaAcumulada, horaEnPunto, horasComparadas, horaTexto, leerPagos, mejorYPeorHora, metodosComparados, tickets, valorEn, vendidoHasta, veredicto, type PagoDelDia } from "./caja-comparativa-reglas";
 
 const p = (ventaId: string, hhmm: string, monto: number, metodo = "efectivo"): PagoDelDia => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -104,10 +104,31 @@ describe("curvaAcumulada", () => {
   });
 });
 
+describe("qué se puede decir de ayer a esta hora", () => {
+  it("nada si ayer aún no vendía, completo si ya no vendió más, y si no, se compara", () => {
+    expect(veredicto(HOY, AYER, min("9:00")).ayerAEstaHoraEs).toBe("nada");
+    expect(veredicto(HOY, AYER, min("15:10")).ayerAEstaHoraEs).toBe("compara");
+    expect(veredicto(HOY, AYER, min("20:00")).ayerAEstaHoraEs).toBe("completo");
+    expect(veredicto(HOY, [], min("15:10")).ayerAEstaHoraEs).toBe("nada");
+  });
+});
+
+describe("la hora, siempre en 12 horas", () => {
+  it("con minutos y en punto, también al borde del día", () => {
+    expect(horaTexto(min("16:04"))).toBe("4:04 p. m.");
+    expect(horaTexto(0)).toBe("12:00 a. m.");
+    expect(horaTexto(1440)).toBe("12:00 a. m.");
+    expect(horaTexto(12 * 60)).toBe("12:00 p. m.");
+    expect(horaEnPunto(9)).toBe("9 a. m.");
+    expect(horaEnPunto(12)).toBe("12 p. m.");
+    expect(horaEnPunto(21)).toBe("9 p. m.");
+  });
+});
+
 describe("metodosComparados y leerPagos", () => {
   it("solo los medios usados, en el orden del sistema", () => {
-    expect(metodosComparados(HOY, AYER).map((m) => m.metodo)).toEqual(["efectivo", "yape", "tarjeta"]);
-    expect(metodosComparados(HOY, AYER)[1]).toEqual({ metodo: "yape", hoy: 170, ayerDia: 600 });
+    expect(metodosComparados(HOY, AYER).map((m) => m.metodo)).toEqual(["efectivo", "tarjeta", "yape"]);
+    expect(metodosComparados(HOY, AYER)[2]).toEqual({ metodo: "yape", hoy: 170, ayerDia: 600 });
   });
   it("el redondeo del efectivo suma en el total vendido pero no sale como un medio de pago", () => {
     const hoyConRedondeo = [p("r1", "10:00", 99.9), p("r1", "10:00", 0.1, "redondeo")];
