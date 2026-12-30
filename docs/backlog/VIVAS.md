@@ -42,5 +42,4 @@ gana a alguna de estas, en este orden: plata, stock o SUNAT; seguridad; lo que f
 
 - [ ] Con el ERP en dos pestañas de la caja, la de atrás puede tomar la boleta y dejarla sin imprimir. S. ([origen](2026-12-21-estacion-etiquetas-pestana-visible.md))
 - [ ] Catálogo no muestra una campaña de una sola tienda: dice otro precio que la caja. S. ([origen](2026-10-23-campaigns-by-location-feab19.md))
-- [ ] La lista de productos tarda 0,6 s en la base, unas 430 veces al día. M. ([origen](2026-12-22-cayla-postgresql-optimization-c4aeb0.md))
 - [ ] Afinar dos permisos de lectura, en Apartados y en el Club. S. ([origen](2026-11-03-modest-spence-e16da9.md))

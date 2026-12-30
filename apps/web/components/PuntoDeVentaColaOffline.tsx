@@ -10,7 +10,8 @@ import { totalDeLineas } from "@/lib/vender-reglas";
 type Props = {
   cola: VentaEncolada[];
   onReintentar: (token: string) => void;
-  onDescartar: (token: string) => void;
+  /** `false`: no se pudo anotar, y la venta sigue en el equipo. */
+  onDescartar: (token: string) => Promise<boolean>;
 };
 
 function totalDe(venta: VentaEncolada): number {
@@ -33,11 +34,23 @@ function cuandoFue(venta: VentaEncolada): string {
  *
  * Sin estado de negocio propio — todo llega por props, mismo patrón que
  * `PuntoDeVentaTicket`/`PuntoDeVentaCatalogo` (ADR-0043). El único estado local es la
- * confirmación de dos pasos de "Descartar": nunca un solo click borra una venta.
+ * confirmación de dos pasos de "Descartar": nunca un solo click borra una venta. Al confirmar queda anotada en Actividad
+ * (quién, cuánto y por qué) y recién entonces se quita; sin red no se descarta.
  */
 export function PuntoDeVentaColaOffline({ cola, onReintentar, onDescartar }: Props) {
   const [confirmando, setConfirmando] = useState<string | null>(null);
+  const [descartando, setDescartando] = useState(false);
+  const [noSePudo, setNoSePudo] = useState<string | null>(null);
   if (cola.length === 0) return null;
+
+  async function confirmarDescarte(token: string) {
+    setDescartando(true);
+    setNoSePudo(null);
+    const listo = await onDescartar(token);
+    setDescartando(false);
+    if (listo) setConfirmando(null);
+    else setNoSePudo(token);
+  }
 
   const pendientes = cola.filter((v) => v.rechazo === null);
   const rechazadas = cola.filter((v) => v.rechazo !== null);
@@ -61,21 +74,27 @@ export function PuntoDeVentaColaOffline({ cola, onReintentar, onDescartar }: Pro
           </span>
           {confirmando === venta.token ? (
             <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
-              <span className="text-tinta/70">¿Descartarla? Se borra de este equipo y no queda registro: anótala antes.</span>
+              <span className="text-tinta/70" role={noSePudo === venta.token ? "alert" : undefined}>
+                {noSePudo === venta.token
+                  ? "No se pudo anotar, así que sigue aquí. Revisa la conexión y vuelve a intentar."
+                  : "¿Descartarla? No entra a la caja ni al stock. Queda anotada en Actividad."}
+              </span>
               {/* «Cancelar» antes de la acción, como en el pie de una hoja (ADR-0358, ronda 11). */}
               <button
                 type="button"
-                onClick={() => setConfirmando(null)}
+                disabled={descartando}
+                onClick={() => {
+                  setConfirmando(null);
+                  setNoSePudo(null);
+                }}
                 className="btn-cayla btn-secundario h-7 px-2.5 text-xs leading-tight"
               >
                 Cancelar
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onDescartar(venta.token);
-                  setConfirmando(null);
-                }}
+                disabled={descartando}
+                onClick={() => void confirmarDescarte(venta.token)}
                 className="btn-cayla btn-peligro h-7 px-2.5 text-xs leading-tight"
               >
                 Sí, descartar

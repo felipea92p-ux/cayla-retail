@@ -39,6 +39,7 @@ import { ID_CARGO_ESPECIAL } from "./cargo-especial";
 import type { TipoDocComprobante } from "./documento-comprobante-reglas";
 import type { TipoFalloSubida } from "./error-escritura";
 import type { Firma } from "./responsable-reglas";
+import { totalDeLineas } from "./vender-reglas";
 
 export type ItemVentaEncolada = { varianteId: string; cantidad: number };
 
@@ -116,6 +117,24 @@ export type VentaEncolada = {
    *  (ADR-0036 y ADR-0780). Reintentar a ciegas solo repetiría el mismo rechazo cada 30 s. */
   rechazo: string | null;
 };
+
+/**
+ * Lo que se anota en Actividad al descartar una venta que la base rechazó (`descartar_venta_guardada`, ADR-0780 act. 2026-12-30): lo justo para
+ * encontrar esa plata después. Sin el documento ni el nombre del cliente: para eso no hace falta.
+ */
+export function argumentosDelDescarte(venta: VentaEncolada) {
+  const { p_items, p_pagos, p_asesora_id } = venta.params;
+  return {
+    p_ubicacion_id: venta.ubicacionId,
+    p_token: venta.token,
+    p_vendida_en: venta.creadoEn,
+    p_total: totalDeLineas(p_items.map((i) => ({ cantidad: i.cantidad, precioUnitario: i.precio_unitario, descuentoUnitario: i.descuento_unitario }))),
+    p_prendas: p_items.map((i) => ({ variante_id: i.variante_id, cantidad: i.cantidad, precio: i.precio_unitario, descuento: i.descuento_unitario })),
+    p_pagos: p_pagos.map((p) => ({ metodo: p.metodo, monto: p.monto })),
+    p_rechazo: venta.rechazo ?? "",
+    p_vendio: p_asesora_id ?? null,
+  };
+}
 
 /** Cuánto de cada variante está comprometido por ventas encoladas que todavía no
  *  subieron (sumando entre todas las de la cola: dos ventas offline seguidas de la misma

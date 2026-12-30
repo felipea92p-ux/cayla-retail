@@ -2774,6 +2774,10 @@ export const PRUEBAS = [
   // con su lista: un cron nuevo sin declarar sale rojo. Trae su control (quita el permiso y exige que nombre la ruta y la función). ROLLBACK.
   "pruebas:permisos-de-los-cron",
 
+  // Una venta sin conexión que la base rechazó y alguien descarta queda anotada en Actividad, una sola vez, y no toca stock ni caja; quién puede
+  // hacerlo; y que `venta_pagos`, `cajas`, `comprobantes` y las clases de avío no acepten una escritura de más (ADR-0780 act. 2026-12-30). ROLLBACK.
+  "pruebas:venta-descartada",
+
   // Cada `.rpc("x", { … })` del ERP llama a una función que existe, con parámetros que acepta, en la base de `main` más este PR. `tsc` no lo ve:
   // compara con `packages/database/src/types.ts`, escrito a mano, donde faltan 306 de las 686 funciones que usa la web (H8). Con controles.
   "pruebas:llamadas-de-la-web",
