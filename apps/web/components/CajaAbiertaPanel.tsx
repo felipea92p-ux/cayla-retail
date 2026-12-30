@@ -34,8 +34,7 @@ import { useEnVista } from "@/lib/useEnVista";
 import { useCajaEnVivo } from "@/lib/useCajaEnVivo";
 import { useIdsNuevos } from "@/lib/useNovedades";
 import type { CajaAbierta, MovimientoCaja, ResumenCaja, SeriesVentasCaja, CierreCaja } from "@/lib/caja";
-import { claveLocal, leer } from "@/lib/almacen-local";
-import type { VentaEncolada } from "@/lib/ventas-offline";
+import { useColaVentas } from "@/lib/useColaVentas";
 import { duracionAbierta, formatoDuracion, metodosDe, ritmoDelDia, textoMetodosDeVenta, turnoLargo, type MetodoRitmo } from "@/lib/caja-panel-reglas";
 import { filaDeMovimiento } from "@/lib/caja-movimiento-reglas";
 import { claseDeManual, elegirMetodo, elegirVista, esFiltroMovimientos, FILTRO_MOV_INICIAL, metodosDelTurno, horaEnElTurno, opcionesDeVista, pasaFiltroMov, piezasDelCajon, tituloPosventa, type FiltroMov, type ModoCierres, type VentaDelTurno } from "@/lib/caja-tablero-reglas";
@@ -183,15 +182,9 @@ export function CajaAbiertaPanel({
       if (e.ventaId) setVentaAbiertaId(e.ventaId);
     } else setMovimientoAbiertoId(e.id);
   }, [setVentaAbiertaId, setMovimientoAbiertoId]);
-  // Cola de ventas offline de ESTA sede (ADR-0092): ver nota original en este
-  // archivo — no existe `localStorage` en el servidor, se lee tras montar.
-  const [cola, setCola] = useState<VentaEncolada[]>([]);
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      setCola(leer<VentaEncolada[]>(claveLocal(caja.ubicacionId, "cola"), []));
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [caja.ubicacionId]);
+  // Cola de ventas sin conexión de ESTA sede (ADR-0092), siempre al día (ADR-0780): antes se leía una sola vez al abrir Caja, y una venta
+  // que ya había subido seguía bloqueando el cierre hasta recargar.
+  const { cola } = useColaVentas(caja.ubicacionId);
 
   // En vivo: sondea la caja cada pocos segundos y, si entró algo, Next vuelve a leer la pantalla y llegan props
   // nuevas. Lo que sigue solo detecta QUÉ es nuevo para que cada pieza lo muestre; nada de esto pide datos.

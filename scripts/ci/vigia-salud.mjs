@@ -15,8 +15,13 @@
  * no lo reemplaza este: se suman. Tampoco mira Auth, el almacén de fotos ni SUNAT, solo si Postgres contesta.
  *
  * QUÉ ASUME. Las direcciones están en variables del repositorio (Settings ▸ Secrets and variables ▸ Actions ▸ Variables:
- * `URL_SALUD_ERP`, `URL_SALUD_TIENDA`, la ruta completa `…/api/salud`). Sin ninguna, no hace nada y lo dice. El repo es público: el aviso
- * y el registro NUNCA llevan las direcciones ni lo que la respuesta diga fuera de una lista de motivos (`MOTIVOS`).
+ * `URL_SALUD_ERP`, `URL_SALUD_TIENDA`, la ruta completa `…/api/salud`). El repo es público: el aviso y el registro NUNCA llevan las
+ * direcciones ni lo que la respuesta diga fuera de una lista de motivos (`MOTIVOS`).
+ *
+ * UN VIGÍA APAGADO NO SE VE VERDE (ADR-0450, act. 2026-12-29). Hasta ese día, sin las variables terminaba en verde diciendo «No hace nada», y
+ * así estuvo apagado desde el 17 de octubre sin que nadie lo supiera. Ahora, si falta alguna dirección abre SU aviso
+ * (`TITULO_SIN_DIRECCION`) y deja la corrida en rojo una vez; la otra dirección se sigue vigilando. Es un aviso aparte a propósito: si fuera
+ * el mismo, una caída de verdad encontraría «el aviso ya abierto» y se callaría.
  *
  * USO
  *   node scripts/ci/vigia-salud.mjs                 → lo que corre el workflow (lee URL_SALUD_ERP, URL_SALUD_TIENDA, GH_TOKEN…)
@@ -27,6 +32,7 @@ import { pathToFileURL } from "node:url";
 import { clienteGitHub } from "./vigia-vercel.mjs";
 
 export const TITULO_AVISO = "Base o tienda sin responder (vigía de salud)";
+export const TITULO_SIN_DIRECCION = "Vigía de salud sin direcciones";
 const ADR = "ADR-0450";
 
 /** Lo único de la respuesta que se repite en un aviso público (coincide con `MotivoDeSalud` de `apps/web/lib/salud-reglas.ts`). */
@@ -116,15 +122,52 @@ export function textoAviso({ tipo, caidos = [], ahora }) {
   ].join("\n");
 }
 
+/** La variable del repositorio que lleva cada dirección. */
+const VARIABLE = { ERP: "URL_SALUD_ERP", tienda: "URL_SALUD_TIENDA" };
+
+/** El texto del aviso de configuración. `faltan`: los nombres de lo que nadie está vigilando. */
+export function textoSinDireccion({ tipo, faltan = [], ahora }) {
+  const cuando = `**${horaLima(ahora)}** (Lima)`;
+  if (tipo === "cerrar") return `${cuando} — El vigía ya tiene las dos direcciones. Cierro este aviso. ${ADR}.`;
+  return [
+    `${cuando} — **Nadie está vigilando ${faltan.map((n) => (n === "tienda" ? "la tienda" : "el ERP")).join(" ni ")}**: si se cae, el primer aviso será una llamada de la tienda.`,
+    "",
+    "Falta en GitHub ▸ Settings ▸ Secrets and variables ▸ Actions ▸ pestaña Variables:",
+    ...faltan.map((n) => `- \`${VARIABLE[n]}\`: la ruta completa, terminada en \`/api/salud\``),
+    "",
+    `Este aviso se cierra solo cuando estén las dos. ${ADR}.`,
+  ].join("\n");
+}
+
+/** Abre, sigue o cierra el aviso de configuración. Devuelve si esta corrida tiene que quedar en rojo por eso. */
+async function avisarDirecciones({ faltan, github, ahora, ensayo, registrar }) {
+  const abierto = await github.avisoAbierto(TITULO_SIN_DIRECCION);
+  if (faltan.length > 0) {
+    registrar(`sin vigilar: ${faltan.join(" y ")} (falta ${faltan.map((n) => VARIABLE[n]).join(" y ")})${abierto ? "; el aviso ya está abierto" : ""}`);
+    if (!abierto && !ensayo) await github.crearAviso(TITULO_SIN_DIRECCION, textoSinDireccion({ tipo: "abrir", faltan, ahora: ahora() }));
+    return !abierto;
+  }
+  if (abierto && !ensayo) {
+    await github.comentar(abierto, textoSinDireccion({ tipo: "cerrar", ahora: ahora() }));
+    await github.cerrar(abierto);
+  }
+  return false;
+}
+
+/** `direcciones`: `[{ nombre, url }]`, las dos siempre; sin `url`, esa no se vigila y se avisa. */
 export async function vigilar({ direcciones, github, sondeo = sondear, ahora = () => Date.now(), ensayo = false, registrar = () => {} }) {
+  const faltan = direcciones.filter((d) => !d.url).map((d) => d.nombre);
+  const rojoPorDirecciones = await avisarDirecciones({ faltan, github, ahora, ensayo, registrar });
   const resultados = [];
-  for (const { nombre, url } of direcciones) {
+  for (const { nombre, url } of direcciones.filter((d) => d.url)) {
     const r = await sondeo(url);
     resultados.push({ nombre, ...r });
     registrar(`${nombre}: ${r.ok ? "responde" : `NO responde (${r.motivo}, ${r.intentos} intentos)`}`);
   }
   const avisoAbierto = await github.avisoAbierto(TITULO_AVISO);
-  const decision = decidir({ resultados, avisoAbierto });
+  let decision = decidir({ resultados, avisoAbierto });
+  // Lo que cayó pudo ser justo lo que ya nadie pregunta: sin las dos respuestas, el aviso de caída no se da por resuelto.
+  if (decision.accion === "cerrar" && faltan.length > 0) decision = { accion: "seguir", caidos: [] };
   registrar(`decisión: ${decision.accion}${ensayo ? " (ensayo: no escribe nada)" : ""}`);
   if (!ensayo) {
     if (decision.accion === "abrir") await github.crearAviso(TITULO_AVISO, textoAviso({ tipo: "abrir", caidos: decision.caidos, ahora: ahora() }));
@@ -133,7 +176,7 @@ export async function vigilar({ direcciones, github, sondeo = sondear, ahora = (
       await github.cerrar(avisoAbierto);
     }
   }
-  return { codigo: decision.accion === "abrir" ? 1 : 0, decision, resultados };
+  return { codigo: decision.accion === "abrir" || rojoPorDirecciones ? 1 : 0, decision, resultados, faltan };
 }
 
 function resumenDelJob(lineas) {
@@ -145,11 +188,7 @@ async function main() {
   const direcciones = [
     { nombre: "ERP", url: process.env.URL_SALUD_ERP?.trim() },
     { nombre: "tienda", url: process.env.URL_SALUD_TIENDA?.trim() },
-  ].filter((d) => d.url);
-  if (direcciones.length === 0) {
-    console.log("::notice::El vigía de salud no tiene direcciones: falta la variable URL_SALUD_ERP o URL_SALUD_TIENDA (Settings ▸ Secrets and variables ▸ Actions ▸ Variables). No hace nada.");
-    return;
-  }
+  ];
   const repo = process.env.GITHUB_REPOSITORY ?? "felipea92p-ux/cayla-retail";
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
   if (!token) {
@@ -158,9 +197,10 @@ async function main() {
   }
   const github = clienteGitHub({ api: process.env.GITHUB_API_URL ?? "https://api.github.com", repo, token });
   const lineas = [];
-  const { codigo, decision } = await vigilar({ direcciones, github, ensayo, registrar: (l) => (console.log(l), lineas.push(`- ${l}`)) });
+  const { codigo, decision, faltan } = await vigilar({ direcciones, github, ensayo, registrar: (l) => (console.log(l), lineas.push(`- ${l}`)) });
   resumenDelJob([`### Vigía de salud — ${decision.accion}`, ...lineas]);
-  if (decision.accion === "seguir") console.log("::warning::Sigue sin responder; el aviso ya está abierto (no se repite).");
+  if (faltan.length > 0) console.log(`::error::El vigía de salud no vigila ${faltan.join(" ni ")}: falta ${faltan.map((n) => VARIABLE[n]).join(" y ")} (Settings ▸ Secrets and variables ▸ Actions ▸ Variables).`);
+  if (decision.accion === "seguir" && decision.caidos.length > 0) console.log("::warning::Sigue sin responder; el aviso ya está abierto (no se repite).");
   process.exit(codigo);
 }
 

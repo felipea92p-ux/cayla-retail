@@ -1,8 +1,8 @@
 "use client";
 
 import type { createClient } from "@/lib/supabase/client";
-import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
-import { subirFotoProducto } from "@/lib/producto-fotos";
+import { clasificarFalloDeSubida, traducirError } from "./error-escritura";
+import { subirFotoProducto } from "./producto-fotos";
 
 /**
  * Las fotos de un producto dado de alta SIN CONEXIÓN (ADR-0210, paso 2). La operación del alta viaja en la cola de
@@ -17,7 +17,10 @@ import { subirFotoProducto } from "@/lib/producto-fotos";
 
 /** Una foto guardada sin conexión. Las altas encoladas antes del ADR-0442 traen además un `original` que ya no se usa: se ignora. */
 type FotoGuardada = { archivo: File; colorCodigo: string | null };
-type Entrada = { token: string; nombre: string; fotos: FotoGuardada[]; productoId: string | null };
+type FilaFoto = { producto_id: string; url: string; orden: number; es_principal: boolean; color_codigo: string | null };
+/** `filas`: los archivos ya subieron y esto es lo que falta anotar en la ficha. Se guarda ANTES de anotarlo: si la respuesta se pierde, la
+ *  próxima pasada pregunta cuáles quedaron en vez de subirlas otra vez y dejar la foto repetida. */
+type Entrada = { token: string; nombre: string; fotos: FotoGuardada[]; productoId: string | null; filas?: FilaFoto[]; fallidas?: string[] };
 
 const BASE = "cayla-offline";
 const ALMACEN = "fotos-alta";
@@ -70,23 +73,25 @@ export async function borrarFotos(token: string): Promise<void> {
 }
 
 /**
- * Sube las fotos de los productos que ya existen en la base. Devuelve lo que pasó con cada uno para avisarlo. Sin red,
- * no toca nada y lo intenta en la próxima pasada; otro error (archivo inválido, sin permiso) se avisa y se borra —
- * reintentarlo cada 30 s no lo arregla, y el producto ya existe: la foto se agrega desde su ficha.
+ * Sube las fotos de los productos que ya existen en la base. Devuelve lo que pasó con cada uno para avisarlo. Si falla el
+ * CAMINO (sin red, el almacén caído, la sesión por renovarse) no toca nada y lo intenta en la próxima pasada; solo un «no» de
+ * verdad (archivo inválido, sin permiso) se avisa y se borra — reintentarlo cada 30 s no lo arregla, y el producto ya existe: la
+ * foto se agrega desde su ficha. Hasta el ADR-0780 se miraba el texto del error, que ya viene traducido, así que un corte de red
+ * no se reconocía y la foto se borraba del equipo sin haber subido (auditoría del 2026-12-29).
  */
 export async function subirFotosListas(supabase: ReturnType<typeof createClient>): Promise<{ nombre: string; productoId: string; subidas: number; fallidas: string[] }[]> {
   const todas = (await conAlmacen<Entrada[]>("readonly", (s) => s.getAll() as IDBRequest<Entrada[]>)) ?? [];
   const resultados: { nombre: string; productoId: string; subidas: number; fallidas: string[] }[] = [];
   for (const e of todas) {
     if (!e.productoId) continue;
-    const filas: { producto_id: string; url: string; orden: number; es_principal: boolean; color_codigo: string | null }[] = [];
-    const fallidas: string[] = [];
-    let sinRed = false;
-    for (const f of e.fotos) {
+    const filas: FilaFoto[] = e.filas ?? [];
+    const fallidas: string[] = [...(e.fallidas ?? [])];
+    let fallaElCamino = false;
+    for (const f of e.filas ? [] : e.fotos) {
       const r = await subirFotoProducto(supabase, f.archivo);
       if ("error" in r) {
-        if (esFalloDeRed({ message: r.error })) {
-          sinRed = true;
+        if (r.reintentar) {
+          fallaElCamino = true;
           break;
         }
         fallidas.push(`${f.archivo.name}: ${r.error}`);
@@ -94,13 +99,23 @@ export async function subirFotosListas(supabase: ReturnType<typeof createClient>
       }
       filas.push({ producto_id: e.productoId, url: r.url, orden: filas.length, es_principal: filas.length === 0, color_codigo: f.colorCodigo });
     }
-    // Sin red a mitad: se reintenta TODO en la próxima pasada (un archivo huérfano en Storage no rompe nada; una foto
+    // Se cortó a mitad: se reintenta TODO en la próxima pasada (un archivo huérfano en Storage no rompe nada; una foto
     // repetida en la ficha, sí — por eso las filas se escriben solo cuando subieron todas las que podían).
-    if (sinRed) continue;
+    if (fallaElCamino) continue;
     let subidas = 0;
     if (filas.length > 0) {
-      const { error } = await supabase.from("producto_fotos").insert(filas);
-      if (error && esFalloDeRed(error)) continue;
+      let faltan = filas;
+      if (e.filas) {
+        // Un intento anterior no supo si quedaron: se pregunta y se anota solo lo que falta.
+        const { data, error } = await supabase.from("producto_fotos").select("url").in("url", filas.map((f) => f.url));
+        if (error) continue;
+        const yaEstan = new Set((data ?? []).map((f) => f.url));
+        faltan = filas.filter((f) => !yaEstan.has(f.url));
+      } else {
+        await conAlmacen("readwrite", (s) => s.put({ ...e, filas, fallidas }));
+      }
+      const { error, status } = faltan.length > 0 ? await supabase.from("producto_fotos").insert(faltan) : { error: null, status: 200 };
+      if (error && clasificarFalloDeSubida(error, status) !== "definitivo") continue;
       if (error) fallidas.push(traducirError(error, "guardar las fotos"));
       else subidas = filas.length;
     }

@@ -841,6 +841,26 @@ describe("clasificarFalloDeSubida — ¿esto que falló al subir es un rechazo d
     expect(clasificarFalloDeSubida({ message: "excepción del cliente" }, null)).toBe("pasajero");
   });
 
+  // Auditoría del 2026-12-29 (OF4 y CM2): estos tres dejaban una venta ya cobrada rechazada para siempre.
+  it("la sesión venció y el pedido salió sin nombre (401): espera, no rechazo", () => {
+    expect(clasificarFalloDeSubida({ message: "permission denied for function registrar_venta", code: "42501" }, 401)).toBe("espera");
+    expect(clasificarFalloDeSubida({ message: "JWT expired", code: "PGRST301" }, 401)).toBe("espera");
+  });
+
+  it("la caja está cerrada: espera a que se abra, con el hint nuevo o con el texto de una base anterior", () => {
+    expect(clasificarFalloDeSubida({ message: "otro texto", code: "P0001", hint: "sin_caja_abierta" }, 400)).toBe("espera");
+    expect(clasificarFalloDeSubida({ message: "No hay una caja abierta en esta ubicación — ábrela antes de registrar una venta", code: "P0001" }, 400)).toBe("espera");
+  });
+
+  it("la API está recargando el esquema (404 con código de PostgREST): pasajero", () => {
+    expect(clasificarFalloDeSubida({ message: "Could not find the function retail.registrar_venta in the schema cache", code: "PGRST202" }, 404)).toBe("pasajero");
+    expect(clasificarFalloDeSubida({ message: "function does not exist", code: "42883" }, 404)).toBe("pasajero");
+  });
+
+  it("…pero en línea ese 404 se muestra: no manda a la cola lo que se está guardando ahora", () => {
+    expect(debeEncolarse({ message: "Could not find the function", code: "PGRST202" }, 404)).toBe(false);
+  });
+
   it("la base respondió con código y no es «intenta de nuevo»: rechazo definitivo", () => {
     expect(clasificarFalloDeSubida({ message: "Esta caja ya está cerrada", code: "P0001" }, 400)).toBe("definitivo");
     expect(clasificarFalloDeSubida({ message: "permission denied", code: "42501" }, 403)).toBe("definitivo");

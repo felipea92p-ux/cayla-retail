@@ -11,7 +11,8 @@ name: Vigía de capacidad
 #   pestaña VARIABLES  SUPABASE_REF             la referencia del proyecto de producción (la de su dirección pública …supabase.co)
 #   pestaña SECRETS    SUPABASE_LLAVE_METRICAS  una llave secreta sb_secret_… creada solo para esto en Supabase ▸ Project Settings ▸ API Keys
 # La llave tiene poder completo sobre la base (Supabase no da una solo para leer métricas): por eso este trabajo corre SOLO programado o a mano,
-# nunca en un pull request, y no la escribe en ningún registro. Sin la variable o el secreto, no hace nada y lo dice.
+# nunca en un pull request, y no la escribe en ningún registro. Sin la variable o el secreto, abre
+# el aviso «Vigía de capacidad sin llave» y queda en rojo una vez.
 # Para probarlo: Actions ▸ Vigía de capacidad ▸ Run workflow (con «ensayo» no escribe avisos).
 on:
   schedule:
