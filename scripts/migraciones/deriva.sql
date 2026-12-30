@@ -1,4 +1,4 @@
--- Huellas del schema `retail` para comparar producción con `main` (scripts/migraciones/deriva.mjs).
+-- Huellas del schema `retail` y de sus políticas de archivos, para comparar producción con `main` (scripts/migraciones/deriva.mjs).
 -- Solo lee el catálogo: ninguna tabla, ningún dato. Devuelve UNA celda con una línea por objeto: «grupo<TAB>clave<TAB>huella».
 -- Se corre igual en las dos bases (la local armada con las migraciones de main, y producción) y se comparan las celdas.
 --
@@ -23,6 +23,14 @@
 --     vistas) se escribe con UN search_path fijo, el mismo que usa `retail.huellas_catalogo` en producción
 --     (20260928210000). Sin esta línea, la misma base da huellas distintas según quién pregunte (el SQL Editor, el MCP o
 --     psql tienen search_path distintos).
+--
+-- Qué políticas de archivos son de Retail (ADR-0251, 2026-12-24). Quién sube y quién ve un archivo lo decide una política de
+-- `storage.objects`, y ahí viven también las de Dynamic. Entran la que se llama `retail_…`, la que nombra un bucket `retail-…` y la que no
+-- nombra ningún bucket: esa vale para todos, también los de Retail. Las de Dynamic nombran el suyo y quedan afuera. La clave empieza con
+-- `storage.objects.`, que no es ninguna tabla de `retail`. Un Postgres sin schema `storage` no tiene esas filas, y no falla.
+--
+-- AL CAMBIAR ESTA CONSULTA, una migración nueva recrea `retail.huellas_catalogo` con el mismo texto (lo exige deriva.test.mjs) y se pega
+-- justo antes de fusionar: mientras una esté al día y la otra no, la revisión diaria marca diferencias que no son (20261224200000).
 set search_path = pg_catalog, extensions;
 select string_agg(g || E'\t' || k || E'\t' || left(md5(linea), 12), E'\n' order by g, k) as huellas
 from (
@@ -38,10 +46,12 @@ from (
   from pg_proc p join pg_language lg on lg.oid = p.prolang
   where p.pronamespace = 'retail'::regnamespace
   union all
-  select 'politica', tablename || '.' || policyname,
+  select 'politica', case when schemaname = 'storage' then 'storage.' else '' end || tablename || '.' || policyname,
     cmd || '|' || permissive || '|' || array_to_string(array(select x from unnest(roles) x order by 1), ',')
       || '|' || coalesce(regexp_replace(qual, '\s+', ' ', 'g'), '-') || '|' || coalesce(regexp_replace(with_check, '\s+', ' ', 'g'), '-')
-  from pg_policies where schemaname = 'retail'
+  from pg_policies
+  where schemaname = 'retail' or (schemaname = 'storage' and tablename = 'objects'
+    and (policyname like 'retail\_%' or concat(qual, with_check) like '%retail-%' or concat(qual, with_check) not like '%bucket_id%'))
   union all
   select 'disparador', c.relname || '.' || t.tgname,
     t.tgenabled::text || '|' || regexp_replace(pg_get_triggerdef(t.oid), '\s+', ' ', 'g')
