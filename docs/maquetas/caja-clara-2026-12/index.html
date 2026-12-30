@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caja más clara, maqueta</title>
+<meta name="claude:search" content="Maqueta navegable de la pantalla de Caja de un ERP de tiendas de ropa: compara cómo se ve hoy y la propuesta, en computadora y celular, en claro y oscuro, con escenas como recién abierta, ventas sin subir y hora de cerrar. Prototipo, caja registradora, cierre de turno.">
+<style>
+@font-face{font-family:DM;src:url(letras/dmsans.woff2) format("woff2");font-weight:100 1000}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#2a2826;color:#f2ebdf;font:14px/1.4 DM,system-ui,sans-serif;overflow:hidden}
+button,select{font:inherit;color:inherit;cursor:pointer}
+nav{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px}
+.g{display:flex;background:#ffffff17;border-radius:99px;padding:3px}
+.g button,.s{border:0;background:none;min-height:34px;padding:0 14px;border-radius:99px;white-space:nowrap}
+.g button[aria-pressed=true]{background:#f5f0e8;color:#1a1a18;font-weight:600}
+.s{background:#ffffff17}select.s{padding-right:10px;max-width:260px}select option{color:#1a1a18}
+select:disabled{opacity:.45;cursor:not-allowed}.fin{margin-left:auto}
+#lugar{flex:1;min-height:0;position:relative;overflow:hidden;display:grid;justify-items:center;align-items:start}
+iframe{border:0;background:#f5f0e8;transform-origin:0 0;display:block}
+#lugar[data-v=cel]{align-items:center;padding:8px 0 16px}
+#lugar[data-v=cel] iframe{border-radius:34px;box-shadow:0 0 0 9px #111,0 24px 60px #0008}
+:focus-visible{outline:2px solid #f5f0e8;outline-offset:2px}
+dialog{width:min(680px,calc(100vw - 24px));max-height:86vh;margin:auto;padding:0;border:0;border-radius:22px;background:#fbf8f2;color:#1a1a18;overflow:auto;font-size:16px;line-height:1.5}
+dialog::backdrop{background:#1a1a1899}
+dialog header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:18px 24px 12px;background:#fbf8f2}
+dialog h2{margin:0;font-size:21px}dialog header button{border:0;background:#1a1a1812;width:40px;height:40px;border-radius:99px;font-size:18px}
+dialog ol,dialog ul{margin:0;padding:0 24px 24px 46px}dialog li{padding:7px 0}dialog li b{display:block}
+dialog h3{margin:8px 24px 0;font-size:16px}dialog p{margin:0;padding:0 24px 12px;color:#4a4640}
+@media (max-width:700px){nav{padding:8px;gap:6px;flex-wrap:nowrap;overflow-x:auto}.fin{margin-left:0}#lugar[data-v=cel]{padding:0;align-items:start}#lugar[data-v=cel] iframe{border-radius:0;box-shadow:none}.solo-pc{display:none}}
+</style>
+</head>
+<body>
+<nav aria-label="Controles de la maqueta">
+  <span class="g" role="group" aria-label="Versión"><button data-k="version" data-v="hoy">Hoy</button><button data-k="version" data-v="nueva">Propuesta</button></span>
+  <span class="g solo-pc" role="group" aria-label="Aparato"><button data-k="vista" data-v="pc">Computadora</button><button data-k="vista" data-v="cel">Celular</button></span>
+  <select class="s" id="escena" aria-label="Momento del día">
+    <option value="dia">Un día con ventas</option><option value="trujillo">Otra tienda (sin CLAURE)</option><option value="vacia">Recién abierta</option><option value="gana">Ya superaste ayer</option><option value="subir">Ventas sin subir</option><option value="cerrar">Es hora de cerrar</option><option value="tarde">Pasó la hora de cerrar</option><option value="lider">Quien no cierra la caja</option><option value="largo">Quedó abierta desde ayer</option>
+  </select>
+  <span class="g fin" role="group" aria-label="Tema"><button data-k="tema" data-v="claro">Claro</button><button data-k="tema" data-v="oscuro">Oscuro</button></span>
+  <button class="s" data-abre="cambia">Qué cambia</button><button class="s" data-abre="todo">Todo lo que sigue</button>
+</nav>
+<div id="lugar"><iframe id="v" title="Pantalla de Caja"></iframe></div>
+<dialog id="cambia" aria-labelledby="t1"><header><h2 id="t1">Qué cambia en Caja</h2><button data-cierra aria-label="Cerrar">✕</button></header>
+<ol>
+<li><b>Todo empieza más arriba</b>El título y los botones van en una sola fila. «Todo sincronizado» ya no ocupa lugar cuando todo está bien; si falta subir una venta, el aviso sí sale.</li>
+<li><b>Un solo «Cerrar caja» a la vista</b>Queda el de arriba. El de abajo aparece si bajas y el primero se pierde de vista, o cuando llega la hora de cerrar.</li>
+<li><b>Cada cifra sale una sola vez</b>Lo vendido queda en el cuadro oscuro. El número de ventas y cuánto vale cada una, en «Ventas hechas». También se va el total repetido de «De quién es lo vendido».</li>
+<li><b>El efectivo se lee como una cuenta</b>Apertura, más ventas, más entradas, menos salidas: una línea cada una, con los montos alineados.</li>
+<li><b>Los movimientos suben</b>Van junto al efectivo. «De quién es lo vendido» pasa a la izquierda, debajo de «Ventas hechas», y los gráficos quedan al final.</li>
+<li><b>«Cómo te pagaron» queda ordenado</b>«ayer S/ 1,079» ya no se parte en dos líneas.</li>
+<li><b>Letra y horas parejas</b>Siete tamaños de letra y un solo formato de hora: 4:24 p. m.</li>
+</ol></dialog>
+<dialog id="todo" aria-labelledby="t2"><header><h2 id="t2">Todo lo que sigue en su sitio</h2><button data-cierra aria-label="Cerrar">✕</button></header>
+<p>Nada se quita. Estas ventanas abren igual que hoy.</p>
+<ul>
+<li>Registrar gasto, Registrar ingreso, Historial de cierres y Cerrar caja, con los mismos permisos.</li>
+<li>El efectivo del cajón, que sigue contando gastos, entradas, cambios y devoluciones.</li>
+<li>Movimientos del turno con sus filtros «Ver» y «Pago», «Ver los 12» y el detalle de cada fila.</li>
+<li>Comparar con el POS, que ahora va al pie de los movimientos.</li>
+<li>De quién es lo vendido, solo en Lima.</li>
+<li>Venta acumulada, Cómo te pagaron y Dónde ganas y dónde pierdes.</li>
+<li>Los avisos de ventas sin subir y de caja abierta desde ayer.</li>
+<li>La barra de cierre, con sus tres colores según la hora.</li>
+<li>En el celular, la barra de abajo: Vender, Gasto, Ingreso y Cerrar.</li>
+</ul></dialog>
+<script>
+const M={version:'nueva',vista:innerWidth<=700?'cel':'pc',escena:'dia',tema:'claro'},v=document.getElementById('v'),lugar=document.getElementById('lugar');
+const manda=d=>v.contentWindow&&v.contentWindow.postMessage(d,'*'),esc=()=>M.escena==='trujillo'?{escena:'dia',tienda:'otra'}:{escena:M.escena,tienda:'lima'};
+function mide(){const W=lugar.clientWidth,H=lugar.clientHeight;lugar.dataset.v=M.vista;if(M.vista==='pc'){const a=Math.max(1280,Math.min(1600,W)),k=W/a;v.style.cssText=`width:${a}px;height:${H/k}px;transform:scale(${k});justify-self:start`;}else if(innerWidth<=700)v.style.cssText=`width:${W}px;height:${H}px`;else v.style.cssText=`width:375px;height:${Math.min(812,H-34)}px`;}
+function pinta(carga){document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',M[b.dataset.k]===b.dataset.v));const s=document.getElementById('escena');s.disabled=M.version==='hoy';if(s.disabled)s.value='dia';else s.value=M.escena;mide();if(carga)v.src=M.version==='hoy'?(M.vista==='pc'?'hoy-computadora.html':'hoy-celular.html'):'pantalla.html';}
+addEventListener('message',e=>{if(e.data&&e.data.lista){manda({tema:M.tema});if(M.version==='nueva')manda(esc())}});
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k){const antes=M[b.dataset.k];M[b.dataset.k]=b.dataset.v;if(b.dataset.k==='tema'){manda({tema:M.tema});pinta()}else pinta(antes!==b.dataset.v&&(b.dataset.k==='version'||M.version==='hoy'))}if(b.dataset.abre)document.getElementById(b.dataset.abre).showModal();if('cierra' in b.dataset)b.closest('dialog').close()});
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+document.getElementById('escena').addEventListener('change',e=>{M.escena=e.target.value;manda(esc())});addEventListener('resize',mide);pinta(1);
+</script>
+</body>
+</html>
