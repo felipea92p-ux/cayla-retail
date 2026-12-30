@@ -53,7 +53,7 @@ export function FilaDeModelo({
             }}
             className="flex max-w-full items-center gap-1.5 text-left font-semibold text-tinta"
           >
-            <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-taupe transition-transform duration-200 ease-cayla motion-reduce:transition-none ${abierto ? "rotate-90" : ""}`} />
+            <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-taupe transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${abierto ? "rotate-90" : ""}`} />
             <span className="truncate">{m.nombre}</span>
             <span className="sr-only">: {abierto ? "ocultar" : "ver"} sus colores y tallas</span>
           </button>

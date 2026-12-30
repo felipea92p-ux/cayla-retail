@@ -5,7 +5,7 @@
    Lo que esta hoja agrega a las piezas del sistema: el riel de los tres pasos (`PasosConteo forma="riel"`), la caja del
    fardo, la lista de categorías, el número grande del contador con sus botones redondos, la balanza «Dijeron / Contaste» y el
    sello del envío cerrado. Solo tokens (ADR-0169 y ADR-0336: el oscuro llega solo). Movimiento de ADR-0136: respuestas a una
-   acción, 200–500 ms, sin rebote y sin bucle (el punto del paso actual late UNA vez, no siempre: la maqueta lo tenía en bucle y
+   acción, los cuatro tiempos con nombre, sin rebote y sin bucle (el punto del paso actual late UNA vez, no siempre: la maqueta lo tenía en bucle y
    esa excepción no está en la regla); todo quieto con «reducir movimiento».
    ==================================================================== */
 
@@ -14,13 +14,13 @@
 /* Con dos paradas (Recibir: Contar y Cerrar) el riel se junta y se centra, con una separación proporcional al ancho (78 %, con un mínimo para el celular). */
 .rc-riel[data-pasos="2"] { width: max(78%, min(100%, 22rem)); margin-inline: auto; }
 .rc-riel-linea { position: absolute; left: calc(50% / var(--pasos, 3) + 18px); right: calc(50% / var(--pasos, 3) + 18px); top: 24px; height: 2px; border-radius: 2px; background: var(--color-sand); overflow: hidden; } /* beige-fijo: riel de 2 px: es una línea del paso a paso */
-.rc-riel-linea > i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--color-tinta); transition: width 450ms var(--ease-cayla); }
-.rc-parada { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 2px 6px 8px; border-radius: 14px; color: color-mix(in srgb, var(--color-tinta) 72%, transparent); transition: color 240ms var(--ease-cayla); }
+.rc-riel-linea > i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--color-tinta); transition: width var(--t-hoja) var(--ease-cayla); }
+.rc-parada { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 2px 6px 8px; border-radius: 14px; color: color-mix(in srgb, var(--color-tinta) 72%, transparent); transition: color var(--t-resp) var(--ease-cayla); }
 @media (hover: hover) {
   button.rc-parada:hover:not(:disabled) { color: var(--color-tinta); }
 }
 button.rc-parada:disabled { cursor: default; }
-.rc-punto { position: relative; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--color-sand); background: var(--color-crema); font-size: var(--text-detalle); font-weight: 700; transition: background-color 300ms var(--ease-cayla), border-color 300ms var(--ease-cayla), color 300ms var(--ease-cayla); }
+.rc-punto { position: relative; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--color-sand); background: var(--color-crema); font-size: var(--text-detalle); font-weight: 700; transition: background-color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla); }
 .rc-parada[data-estado="hecho"] .rc-punto { border-color: var(--color-verde); background: var(--color-verde); color: var(--color-crema-fija); }
 .rc-parada[data-estado="ahora"] { color: var(--color-tinta); }
 .rc-parada[data-estado="ahora"] .rc-punto { border-color: var(--color-tinta); background: var(--color-tinta); color: var(--color-crema); }
@@ -32,7 +32,7 @@ button.rc-parada:disabled { cursor: default; }
 @media (max-width: 639px) { .rc-txt small { display: none; } }
 
 /* El visto de un paso (o de una categoría) se dibuja una vez. */
-.rc-trazo { stroke-dasharray: 24; animation: rc-trazo 400ms var(--ease-cayla) backwards; }
+.rc-trazo { stroke-dasharray: 24; animation: rc-trazo var(--t-hoja) var(--ease-cayla) backwards; }
 
 /* ---- La caja del fardo ---- */
 .rc-caja { width: 200px; height: 170px; overflow: visible; }
@@ -48,14 +48,14 @@ button.rc-parada:disabled { cursor: default; }
 .rc-cat-ic[data-tamano="chico"] { width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--color-tinta) 6%, transparent); }
 
 /* ---- «Agregar categoría», al pie de la lista de categorías (vidrio/recibir-mesa.css) ---- */
-.rc-cat-agregar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 18px; border: 1px dashed var(--color-borde-control); border-radius: 999px; color: var(--color-taupe); transition: color 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla); }
+.rc-cat-agregar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 18px; border: 1px dashed var(--color-borde-control); border-radius: 999px; color: var(--color-taupe); transition: color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla); }
 @media (hover: hover) {
   .rc-cat-agregar:hover { border-color: var(--color-tinta); color: var(--color-tinta); }
 }
 
 /* «Anotado en la compra» (Felipe 2026-10-28): cada prenda que la compra anotó y todavía no está en «¿Qué … son?» es un chip con su «+» y cuántas
    eran; al tocarlo pasa a la lista. Sin rebote (ADR-0136): sube 1 px al apuntarlo y se encoge al presionarlo. */
-.rc-anotada-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 13px 5px 9px; border: 1px solid var(--color-borde-control); border-radius: 999px; background: var(--color-papel); color: var(--color-tinta); font-size: var(--text-detalle); transition: background-color 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla), translate 200ms var(--ease-cayla), scale 120ms var(--ease-cayla); }
+.rc-anotada-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 13px 5px 9px; border: 1px solid var(--color-borde-control); border-radius: 999px; background: var(--color-papel); color: var(--color-tinta); font-size: var(--text-detalle); transition: background-color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), translate var(--t-cambio) var(--ease-cayla), scale var(--t-resp) var(--ease-cayla); }
 .rc-anotada-chip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .rc-anotada-chip span { color: var(--color-taupe); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (hover: hover) {

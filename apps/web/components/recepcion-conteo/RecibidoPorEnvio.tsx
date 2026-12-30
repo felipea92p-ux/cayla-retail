@@ -256,7 +256,7 @@ export function EnvioAbierto({ envio, costos, onClose }: { envio: EnvioRecibido;
                     className={`${fila(plantilla)} w-full text-left ${abierta ? "bg-tinta/[0.03]" : ""}`}
                   >
                     <span className={celda("izq", "text-taupe")}>
-                      <ChevronRight aria-hidden className={`h-4 w-4 transition-transform duration-300 ease-cayla ${abierta ? "rotate-90" : ""}`} />
+                      <ChevronRight aria-hidden className={`h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla ${abierta ? "rotate-90" : ""}`} />
                     </span>
                     <span className={celda("izq", "whitespace-normal text-sm text-tinta")}>
                       {p.modelo}

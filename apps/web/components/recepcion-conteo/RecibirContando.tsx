@@ -623,7 +623,6 @@ export function RecibirContando({
           prendas={prendas}
           soloSede={soloSede}
           sinAviso={sinAviso}
-          veDinero={poneCosto}
           onPrendaVista={recordarPrenda}
           onCambio={() => void releer()}
           onReabierto={() => {

@@ -5,7 +5,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/campos";
 import { PieGuia } from "@/components/guia-de-foco/CampoGuiado";
-import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
+import { useGuiaCampos, type GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
+import type { CampoDeGuia } from "@/lib/guia-campos";
 import { DuenoDeLoQueEntra } from "./DuenoDeLoQueEntra";
 import type { EmpresaElegible } from "@/lib/dueno-reglas";
 import { BloquePrenda } from "@/components/recepcion-envio/BloquePrenda";
@@ -35,7 +36,7 @@ export function HojaTallas({
   error = null,
   onListo,
   onAbrirHoja,
-  precioDe,
+  costoYPrecio,
   dueno = null,
   quitar,
   vieneDeCorregir = false,
@@ -62,8 +63,8 @@ export function HojaTallas({
   onListo: (prenda: PrendaRecepcion, variantes: VarianteSeparada[]) => void;
   /** «Es nueva» o «+ talla o color»: la pantalla abre la hoja de la prenda y vuelve aquí con la que quedó. */
   onAbrirHoja: (modo: "nueva" | "agregar", prenda: PrendaRecepcion | null, escritas: VarianteSeparada[]) => void;
-  /** El precio de venta de la prenda elegida (Felipe 2026-10-26: «Hacer ahora» lo ofrece una vez identificada); sigue a «Cambiar». */
-  precioDe?: (prenda: PrendaRecepcion) => ReactNode;
+  /** El costo y el precio de venta de la prenda elegida: en «Hacer ahora» entra al stock en el acto, y sin los dos no entra (Felipe 2026-12-29). Siguen a «Cambiar». */
+  costoYPrecio?: { campos: (prenda: PrendaRecepcion) => CampoDeGuia[]; dibujar: (prenda: PrendaRecepcion, guia: GuiaCampos) => ReactNode };
   /** Una sede con dos empresas (ADR-0542): de quién es lo que entra. Sin `empresas`, no se pregunta. */
   dueno?: { empresas: readonly EmpresaElegible[]; duenoId: string; onElegir: (id: string) => void } | null;
   /** Las tallas y colores agregados por error en este envío (Felipe 2026-11-07): cuáles se pueden quitar y cómo. `onQuitar` devuelve el error o `null`. */
@@ -119,7 +120,7 @@ export function HojaTallas({
     ],
     [prenda, s.contado, s.invalidas, s.danadas, s.danadasDeMas.length, conteo.conDanadas, conteo.arreglo, maximo],
   );
-  const guia = useGuiaCampos(campos);
+  const guia = useGuiaCampos([...campos, ...(prenda && costoYPrecio ? costoYPrecio.campos(prenda) : [])]);
 
   return (
     <Modal
@@ -170,7 +171,7 @@ export function HojaTallas({
               setPorQuitar({ tipo, ids, nombre });
             }}
           />
-          {prenda && precioDe?.(prenda)}
+          {prenda && costoYPrecio?.dibujar(prenda, guia)}
           {maximo == null && sugeridas != null && prenda && s.contado > 0 && s.contado !== sugeridas && (
             <p className="text-xs text-taupe">Contaste {sugeridas.toLocaleString("es-PE")} de esta prenda: al guardar, pasan a ser {s.contado.toLocaleString("es-PE")}.</p>
           )}

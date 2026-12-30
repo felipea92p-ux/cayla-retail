@@ -14,6 +14,9 @@
  *   · `PEGAR_DE_NUEVO_SIN_DIARIO(sql)` envuelve un pegado viejo con las dos.
  * En una rama sin la migración, o en una base donde todavía no está pegada, deshacer no hace nada. Se ejecuta por `psql` (usa `\gset` y `\if`).
  *
+ * 20261229224000 (ADR-0780, la venta tardía) cambió DESPUÉS dos líneas de `fn_asientos_dinero_y_caja`. Las dos piezas la llevan consigo: deshacer
+ * empieza por esas líneas y rehacer termina con ellas (`SIN_VENTA_TARDIA`, `CON_VENTA_TARDIA`), también leídas de su migración.
+ *
  * Es también la vuelta atrás de producción: `node scripts/pruebas/_deshacer_20261224171000.mjs --imprimir` escribe el SQL para pegar.
  */
 import { readFileSync } from "node:fs";
@@ -30,6 +33,7 @@ const leer = (archivo) => {
 };
 const MIGRACION = leer("20261224171000_el_diario_del_mes_una_vez.sql");
 const PARTE_1 = MIGRACION.split(/^-- ===== PARTE 2 /m)[0];
+const VENTA_TARDIA = leer("20261229224000_la_venta_tardia_queda_en_su_turno.sql");
 const ER = "retail.fila_estado_resultados[],date,date,uuid";
 const ER_DE = "retail.fn_estado_resultados_de(date,date,uuid,retail.diario_armado)";
 const BALANCE_DE_5 = `retail.fn_balance_por_tienda_de(date,${ER})`;
@@ -63,6 +67,29 @@ export function md5DeAntes() {
   return md5;
 }
 
+/** Las líneas que 20261229224000 cambió en el diario del dinero y la caja, `[viejo, nuevo]`; `null` en una rama sin esa migración. */
+function cambioDeLaVentaTardia() {
+  if (!VENTA_TARDIA) return null;
+  const m = /'retail\.fn_asientos_dinero_y_caja\([^']*',\s*\$tv\$([\s\S]*?)\$tv\$,\s*\$tn\$([\s\S]*?)\$tn\$/.exec(VENTA_TARDIA);
+  return m ? [m[1], m[2]] : falta("no encuentro en 20261229224000 su cambio de fn_asientos_dinero_y_caja");
+}
+/** Cambia `de` por `a` en esa función, solo si `de` está una vez: en una base sin la migración, o con un texto más viejo, no hace nada. */
+function pasarLaVentaTardia(de, a) {
+  return `do $venta_tardia$
+declare
+  v_def text := pg_get_functiondef('retail.fn_asientos_dinero_y_caja(date, date, boolean, uuid[])'::regprocedure);
+begin
+  if to_regprocedure('retail.fn_efectivo_tardio()') is not null and length(v_def) - length(replace(v_def, $de$${de}$de$, '')) = length($de$${de}$de$) then
+    execute replace(v_def, $de$${de}$de$, $a$${a}$a$);
+  end if;
+end
+$venta_tardia$;
+`;
+}
+const TARDIA = cambioDeLaVentaTardia();
+const SIN_VENTA_TARDIA = TARDIA ? pasarLaVentaTardia(TARDIA[1], TARDIA[0]) : "";
+const CON_VENTA_TARDIA = TARDIA ? pasarLaVentaTardia(TARDIA[0], TARDIA[1]) : "";
+
 const comoLista = (md5) =>
   Object.entries(md5)
     .map(([firma, m]) => `    ('${firma}', '${m}')`)
@@ -87,7 +114,7 @@ function deshacer() {
   const balance = mudada("fn_balance_por_tienda_de");
   const envoltorioBalance = /create or replace function retail\.fn_balance_por_tienda\([\s\S]*?\nas \$\$[\s\S]*?\$\$;/.exec(PARTE_1)?.[0] ?? falta("el envoltorio de fn_balance_por_tienda");
   return `reset role;
-do $deshacer_diario$
+${SIN_VENTA_TARDIA}do $deshacer_diario$
 declare
   v_cuerpo text;
   v_viejo text;
@@ -134,7 +161,7 @@ ${comoLista(md5DeAntes())}
 \\if :_diario_como_en_main
 ${sql}
 \\endif
-reset lock_timeout;
+${CON_VENTA_TARDIA}reset lock_timeout;
 select set_config('search_path', :'_sp_del_diario', false) \\g /dev/null
 `;
 }

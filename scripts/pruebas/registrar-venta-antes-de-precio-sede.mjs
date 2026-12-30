@@ -380,6 +380,33 @@ ${REEMPLAZOS_DOS_OFERTAS.map(([viejo, nuevo]) => `    v_def := pg_get_functionde
 end $rehacer_dos_ofertas$;
 `;
 
+/** Inverso de 20261229224000 (la venta tardía queda en su turno, ADR-0780): un reemplazo anclado de `registrar_venta`, que usa la hora declarada
+ *  que agregó 20261130161000. Por eso viaja pegado a él: se deshace antes y se rehace después (`DESHACER_HORA_REAL` / `REHACER_HORA_REAL` ya
+ *  lo traen). Los demás reemplazos de ese archivo son de Finanzas y no se tocan. */
+const TURNO = readFileSync("supabase/migrations/20261229224000_la_venta_tardia_queda_en_su_turno.sql", "utf8");
+const REEMPLAZOS_TURNO = [...TURNO.matchAll(/'retail\.registrar_venta\([^']*',\s*\$tv\$([\s\S]*?)\$tv\$,\s*\$tn\$([\s\S]*?)\$tn\$,\s*\d+\);/g)].map((m) => [m[1], m[2]]);
+if (REEMPLAZOS_TURNO.length !== 1) throw new Error(`registrar-venta-antes-de-precio-sede: esperaba 1 reemplazo del turno de la venta y hay ${REEMPLAZOS_TURNO.length}`);
+const DESHACER_TURNO = `do $deshacer_turno$
+declare
+  v_firma text := ${FIRMA};
+begin
+${REEMPLAZOS_TURNO.map(([viejo, nuevo]) => `  execute replace(pg_get_functiondef(v_firma::regprocedure), $q$${nuevo}$q$, $q$${viejo}$q$);`).join("\n")}
+end $deshacer_turno$;
+`;
+const REHACER_TURNO = `do $rehacer_turno$
+declare
+  v_firma text := ${FIRMA};
+  v_def text;
+begin
+  if to_regprocedure('retail.fn_turno_de_la_venta(uuid, timestamptz)') is not null then
+${REEMPLAZOS_TURNO.map(([viejo, nuevo]) => `    v_def := pg_get_functiondef(v_firma::regprocedure);
+    if position($q$${nuevo}$q$ in v_def) = 0 then
+      execute replace(v_def, $q$${viejo}$q$, $q$${nuevo}$q$);
+    end if;`).join("\n")}
+  end if;
+end $rehacer_turno$;
+`;
+
 /** Inverso de 20261130161000 (la venta sin conexión queda con su hora, ADR-0725): nueve reemplazos anclados de `registrar_venta` —declarar,
  *  calcular la hora después de los candados, y escribirla en la venta, la actividad (tres veces), la salida de stock y la prenda sin registrar—,
  *  leídos del archivo (los de `$hv$`/`$hn$`: los de `$lv$`/`$ln$` son de `recibir_lote`) y deshechos del último al primero. Va PRIMERO al
@@ -388,7 +415,8 @@ end $rehacer_dos_ofertas$;
 const HORA_REAL = readFileSync("supabase/migrations/20261130161000_venta_y_llegada_sin_conexion_con_su_hora.sql", "utf8");
 const REEMPLAZOS_HORA_REAL = [...HORA_REAL.matchAll(/\$hv\$([\s\S]*?)\$hv\$,\s*\$hn\$([\s\S]*?)\$hn\$,\s*\d+\);/g)].map((m) => [m[1], m[2]]);
 if (REEMPLAZOS_HORA_REAL.length !== 9) throw new Error(`registrar-venta-antes-de-precio-sede: esperaba 9 reemplazos de la hora de la venta y hay ${REEMPLAZOS_HORA_REAL.length}`);
-export const DESHACER_HORA_REAL = `do $deshacer$
+export const DESHACER_HORA_REAL = `${DESHACER_TURNO}
+do $deshacer$
 declare
   v_firma text := ${FIRMA};
 begin
@@ -408,7 +436,7 @@ ${REEMPLAZOS_HORA_REAL.map(([viejo, nuevo]) => `    v_def := pg_get_functiondef(
     end if;`).join("\n")}
   end if;
 end $rehacer_hora_real$;
-`;
+${REHACER_TURNO}`;
 
 /** Todos los parches posteriores al redondeo, deshechos del más nuevo al más viejo. */
 export const DESHACER_POSTERIORES = `${DESHACER_HORA_REAL}\n${DESHACER_DOS_OFERTAS}\n${DESHACER_DIA_VENTA}\n${DESHACER_GRUPO}\n${DESHACER_MOTIVO_SIN_REGISTRAR}\n${DESHACER_CAMPANAS_SEDE}\n${DESHACER_CLUB_PUNTOS}\n${DESHACER_MAQUINA}\n${DESHACER_CUMPLE_SIN_CENTIMOS}\n${DESHACER_DESCUENTO_SIN_CENTIMOS}\n${DESHACER_TOKEN}\n${DESHACER_PRECIO_CERO}\n${DESHACER_ORIGEN_SUGERENCIA}\n${DESHACER_LIQUIDACION}\n${DESHACER_PRECIO_SEDE}`;

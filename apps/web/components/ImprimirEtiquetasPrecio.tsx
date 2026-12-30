@@ -42,6 +42,7 @@ import { useCantidadEscrita, type CantidadEscrita } from "@/components/alta-prod
 import { reglaDeEntero, textoEnLaCaja } from "@/lib/cantidad-escrita-reglas";
 import { MQ_SIN_IMPRESORA } from "@/lib/imprimir-al-cobrar";
 import { caraDelPedido, frenoDelPedido, imprimirEnElAlmacen, muestraElInterruptor, unidadesDeLaHoja } from "@/lib/etiquetas-en-el-almacen";
+import { T_CAMBIO } from "@/lib/tiempos-con-nombre";
 
 // Una fila por color y talla, juntas bajo el nombre de su prenda (Felipe, 2026-10-09: «que no se haga tan cansado de ver tantas
 // cosas»): el nombre se dice una vez por grupo y cada fila dice solo lo que cambia —el color con su cápsula, la talla, el precio— y
@@ -62,7 +63,9 @@ const columnasDe = (sinElDescuento: boolean): Columna[] => [
 ];
 const CUANTAS_ETIQUETAS = reglaDeEntero();
 /** Lo que dura la fila en irse (`.etq-fila[data-saliendo]`, etiquetas-precio.css): después se quita de verdad. */
-const SALIDA_MS = 320;
+const SALIDA_MS = T_CAMBIO;
+/** Un segundo toque antes de esto es el mismo doble clic, no otra fila: no depende de cuánto dure la salida. */
+const MS_DOBLE_TOQUE = 440;
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 /** El aparato sin mouse (celular, tablet): ahí no hay Brother, y las etiquetas van al almacén (`lib/etiquetas-en-el-almacen.ts`). */
@@ -139,7 +142,7 @@ export function ImprimirEtiquetasPrecio({
   const rotuloDe = conRotulo ? (id: string) => rotulos.get(id) ?? null : null;
   const medir = useMedirNombre();
   // Las filas sacadas con el tacho, en el orden en que salieron (el «Deshacer» del aviso devuelve la suya). `saliendo`: las que
-  // están haciendo su animación de salida; durante esos 320 ms siguen en la tabla, pero ya no se imprimen.
+  // están haciendo su animación de salida; mientras dura siguen en la tabla, pero ya no se imprimen.
   const [quitadas, setQuitadas] = useState<string[]>([]);
   const [saliendo, setSaliendo] = useState<ReadonlySet<string>>(new Set());
   // La cascada de entrada es solo la primera vez: una fila que vuelve con «Deshacer» entra sola, sin esperar su turno.
@@ -175,7 +178,7 @@ export function ImprimirEtiquetasPrecio({
   const yRotulos = rotulosQueSalen > 0 ? ` y ${plural(rotulosQueSalen, "rótulo", "rótulos")}` : "";
   const grupos = useMemo(() => agruparPorPrenda(enLista), [enLista]);
   const visibles = enLista.filter((e) => (numeros[e.varianteId] ?? 0) > 0);
-  const totalContado = Math.round(useContar(total, 450));
+  const totalContado = Math.round(useContar(total));
 
   const cambiar = (id: string, valor: number | string) => setCantidades((c) => ({ ...c, [id]: String(valor) }));
   const devolver = (ids: string[]) => {
@@ -191,7 +194,7 @@ export function ImprimirEtiquetasPrecio({
   const ultimoQuitar = useRef(0);
   const avisoQuitar = useRef<number | null>(null);
   const quitar = (filas: DatosEtiqueta[], cuando: number) => {
-    if (cuando - ultimoQuitar.current < SALIDA_MS + 120) return;
+    if (cuando - ultimoQuitar.current < MS_DOBLE_TOQUE) return;
     ultimoQuitar.current = cuando;
     const ids = filas.map((e) => e.varianteId).filter((id) => !fuera.has(id));
     if (ids.length === 0) return;

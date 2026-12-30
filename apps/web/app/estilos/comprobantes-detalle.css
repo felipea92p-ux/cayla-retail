@@ -1,7 +1,8 @@
 /* ---- Comprobantes · detalle (ADR-0136) ----
    Estilos y keyframes propios de el detalle de un comprobante y sus pagos (modal /compras/factura/[id]).
-   Reglas de la casa: curva var(--ease-cayla) (entradas) y var(--ease-salida); duraciones 200–500 ms; sin
-   rebote, nunca en bucle salvo lo que ya existe; `backwards` y no `both` cuando la pieza luego se
+   Reglas de la casa: curva var(--ease-cayla) (entradas) y var(--ease-salida); los cuatro tiempos con nombre
+   (`--t-resp`, `--t-cambio`, `--t-hoja`, `--t-momento`; Felipe 2026-12-29, mirando docs/maquetas/movimiento-rebote-2026-12); sin
+   rebote (la única excepción de esta pantalla, el visto de «Pagada», vive en comprobantes-rebote.css), nunca en bucle salvo lo que ya existe; `backwards` y no `both` cuando la pieza luego se
    mueve con hover; y CADA clase animada se apaga con movimiento reducido (bloque al final de este archivo).
    Los modales NO definen su propia entrada: heredan la de `<Modal>` (globals.css, «REGLA DE MODALES»).
 
@@ -16,9 +17,6 @@
                          Las barras parten de 0 al abrir y, tras un pago, del ancho que tenían (transición).
      · `cd-nodo`         los tres hitos de la línea de tiempo.
      · `cd-pago-nuevo`   un pago recién registrado entra con un desliz y un destello verde que se apaga.
-     · `cd-btn-confirmar` el botón que confirma un pago: reposo → cargando (giro) → hecho (visto que se dibuja).
-     · `cd-chispa`       las partículas del destello de «comprobante saldado» (se crean desde JS, ver
-                         ComprobanteBotonConfirmar.tsx).
      · `cd-ficha`        las fichas de medio de pago (transición de color, sin rebote).
      · `cd-linea`        una línea de pago: entra con un desliz corto y, al quitarla, se colapsa.
      · `cd-resumen`      la frase «Salda el comprobante» / «Quedarán S/ X»: cambia de tono con suavidad. ---- */
@@ -53,7 +51,7 @@
     border-radius: 9999px;
     color: color-mix(in srgb, var(--color-tinta) 65%, transparent);
     outline: none;
-    transition: background-color 200ms var(--ease-cayla), color 200ms var(--ease-cayla), transform 300ms var(--ease-cayla);
+    transition: background-color var(--t-resp) var(--ease-cayla), color var(--t-resp) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
   }
   @media (hover: hover) {
     .cd-equis:hover {
@@ -68,20 +66,21 @@
   .cascada-modal .cd-datos { padding-right: 2.25rem; }
 
   /* El ícono de «Ir a recibir» baja un poco al pasar el mouse sobre el botón (`Boton` es `group`). */
-  .cd-ic-abajo { transition: transform 260ms var(--ease-cayla); }
+  .cd-ic-abajo { transition: transform var(--t-cambio) var(--ease-cayla); }
   @media (hover: hover) {
     .group:hover .cd-ic-abajo { transform: translateY(2px); }
   }
 
   /* ---------- Cascada del detalle dentro del modal ----------
      `<Modal>` anima sus hijos directos; el detalle es un solo hijo (con `data-sin-cascada`), así que sus
-     piezas entran acá con la MISMA animación (`cayla-cascada`, globals.css) y el mismo ritmo de 55 ms,
-     arrancando después del título y la ficha (3 pasos). Son `backwards`: tras entrar, la pieza es normal.
+     piezas entran acá con la MISMA animación (`cayla-cascada`, globals.css) y el mismo ritmo de 18 ms,
+     arrancando después del título y la ficha (2 pasos, como las piezas de un <form>). Hasta el 2026-12-29 seguía en 500 ms y 55 ms, los de
+     antes de ADR-0611: lo último llegaba 1 s después de abrir. Son `backwards`: tras entrar, la pieza es normal.
      Solo en el modal: en la página completa no hay hoja que entre y el detalle aparece de una. Un
      `router.refresh()` tras un pago NO repite esto: los elementos siguen montados, solo cambian sus datos. */
   .cascada-modal > .cd-detalle > * {
-    animation: cayla-cascada 500ms var(--ease-cayla) backwards;
-    animation-delay: calc((var(--cd-k, 0) + 3) * 55ms + 120ms);
+    animation: cayla-cascada var(--t-hoja) var(--ease-cayla) backwards;
+    animation-delay: calc((var(--cd-k, 0) + 2) * 18ms + 40ms);
   }
   .cascada-modal > .cd-detalle > :nth-child(1) { --cd-k: 0; }
   .cascada-modal > .cd-detalle > :nth-child(2) { --cd-k: 1; }
@@ -93,8 +92,7 @@
 
   /* ---------- Barras que se llenan ----------
      `--p` (0–1) lo pone el componente: parte de 0 y, a los dos cuadros, pasa al valor real, así el navegador
-     lo ve como un cambio y lo anima. La primera vez espera a que la pieza haya entrado (650 ms); después
-     (un pago nuevo) casi no espera: la barra sigue desde donde estaba. */
+     lo ve como un cambio y lo anima. No espera a nada: arranca con la pieza que la trae, y tras un pago sigue desde donde estaba. */
   .cd-llena {
     display: block;
     width: 100%;
@@ -102,9 +100,8 @@
     border-radius: 9999px;
     transform-origin: left;
     transform: scaleX(var(--p, 0));
-    transition: transform 1000ms var(--ease-cayla) 150ms, background-color 500ms var(--ease-cayla);
+    transition: transform var(--t-momento) var(--ease-cayla), background-color var(--t-cambio) var(--ease-cayla);
   }
-  .cd-llena[data-primera="true"] { transition-delay: 650ms, 0s; }
   .cd-llena[data-tono="verde"] { background-color: var(--color-verde); }
   .cd-llena[data-tono="ambar"] { background-color: var(--color-ambar); }
   .cd-llena[data-tono="rojo"] { background-color: var(--color-rojo); }
@@ -133,7 +130,7 @@
     border: 1.5px solid color-mix(in srgb, var(--color-tinta) 25%, transparent);
     background: var(--color-papel);
     color: color-mix(in srgb, var(--color-tinta) 50%, transparent); /* contraste: gráfico sobre papel */
-    transition: background-color 500ms var(--ease-cayla), border-color 500ms var(--ease-cayla), color 500ms var(--ease-cayla);
+    transition: background-color var(--t-cambio) var(--ease-cayla), border-color var(--t-cambio) var(--ease-cayla), color var(--t-cambio) var(--ease-cayla);
   }
   .cd-nodo[data-estado="hecho"] .cd-pt {
     background: var(--color-verde);
@@ -155,63 +152,8 @@
 
   /* ---------- Un pago nuevo en el historial ---------- */
   .cd-pago-nuevo {
-    animation: cd-pago-entra 600ms var(--ease-cayla) backwards, cd-destello 1800ms var(--ease-cayla);
-    animation-delay: calc(var(--i, 0) * 70ms), calc(var(--i, 0) * 70ms);
-  }
-
-  /* ---------- Botón que confirma un pago: reposo → cargando → hecho ---------- */
-  .cd-btn-confirmar {
-    position: relative;
-    overflow: hidden;
-    background: var(--color-tinta);
-    color: var(--color-crema);
-    transition: background-color 300ms var(--ease-cayla), opacity 200ms var(--ease-cayla);
-  }
-  @media (hover: hover) {
-    .cd-btn-confirmar:hover:not(:disabled):not([data-estado="hecho"]) { background: var(--color-rojo); }
-  }
-  .cd-btn-confirmar:disabled { opacity: 0.5; cursor: not-allowed; }
-  .cd-btn-confirmar[data-estado="cargando"],
-  .cd-btn-confirmar[data-estado="hecho"] { pointer-events: none; }
-  .cd-btn-confirmar[data-estado="hecho"] { background: var(--color-verde); }
-  .cd-btn-txt {
-    display: block;
-    transition: opacity 200ms var(--ease-cayla), transform 300ms var(--ease-cayla);
-  }
-  .cd-btn-confirmar[data-estado="cargando"] .cd-btn-txt,
-  .cd-btn-confirmar[data-estado="hecho"] .cd-btn-txt {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  .cd-btn-giro,
-  .cd-btn-visto {
-    position: absolute;
-    inset: 0;
-    display: none;
-    align-items: center;
-    justify-content: center;
-  }
-  .cd-btn-confirmar[data-estado="cargando"] .cd-btn-giro,
-  .cd-btn-confirmar[data-estado="hecho"] .cd-btn-visto { display: flex; }
-  /* El único movimiento continuo de esta pieza, y solo mientras se espera la respuesta de la base
-     (un indicador de espera, no un adorno). Con movimiento reducido no gira: ver el bloque de abajo. */
-  .cd-btn-giro i {
-    width: 16px;
-    height: 16px;
-    border-radius: 9999px;
-    border: 2px solid color-mix(in srgb, var(--color-crema) 30%, transparent);
-    border-top-color: var(--color-crema);
-    animation: cayla-giro 700ms linear infinite;
-  }
-
-  /* Las partículas del destello de «saldado»: se crean y animan desde JS (WAAPI) y se borran solas. */
-  .cd-chispa {
-    position: fixed;
-    z-index: 70;
-    width: 6px;
-    height: 6px;
-    border-radius: 9999px;
-    pointer-events: none;
+    animation: cd-pago-entra var(--t-hoja) var(--ease-cayla) backwards, cd-destello var(--t-momento) var(--ease-cayla);
+    animation-delay: calc(var(--i, 0) * 18ms), calc(var(--i, 0) * 18ms);
   }
 
   /* ---------- Fichas de medio de pago ----------
@@ -223,10 +165,10 @@
     background: color-mix(in srgb, var(--color-tinta) 4%, transparent);
     color: color-mix(in srgb, var(--color-tinta) 75%, transparent);
     transition:
-      background-color 300ms var(--ease-cayla),
-      color 300ms var(--ease-cayla),
-      border-color 300ms var(--ease-cayla),
-      transform 180ms var(--ease-cayla);
+      background-color var(--t-resp) var(--ease-cayla),
+      color var(--t-resp) var(--ease-cayla),
+      border-color var(--t-resp) var(--ease-cayla),
+      transform var(--t-resp) var(--ease-cayla);
   }
   @media (hover: hover) {
     .cd-ficha:hover { border-color: var(--color-tinta); }
@@ -253,9 +195,9 @@
   .cd-linea {
     display: grid;
     grid-template-rows: 1fr;
-    transition: grid-template-rows 240ms var(--ease-salida), opacity 200ms var(--ease-salida);
+    transition: grid-template-rows var(--t-cambio) var(--ease-salida), opacity var(--t-cambio) var(--ease-salida);
   }
-  .cd-linea[data-entra] { animation: cd-linea-entra 300ms var(--ease-cayla) backwards; }
+  .cd-linea[data-entra] { animation: cd-linea-entra var(--t-hoja) var(--ease-cayla) backwards; }
   .cd-linea[data-quitando] { grid-template-rows: 0fr; opacity: 0; }
   .cd-linea-in { min-height: 0; }
   .cd-linea[data-quitando] .cd-linea-in { overflow: hidden; }
@@ -263,7 +205,7 @@
   /* ---------- La frase que resume el pago ---------- */
   .cd-resumen {
     color: color-mix(in srgb, var(--color-tinta) 65%, transparent);
-    transition: color 300ms var(--ease-cayla);
+    transition: color var(--t-resp) var(--ease-cayla);
   }
   .cd-resumen[data-tono="verde"] { color: var(--color-verde-profundo); }
   .cd-resumen[data-tono="ambar"] { color: var(--color-ambar-profundo); }
@@ -282,10 +224,6 @@
   .cd-linea[data-entra] { animation: none !important; }
   .cd-llena { transition-duration: 1ms !important; transition-delay: 0s !important; }
   .cd-linea,
-  .cd-ficha,
-  .cd-btn-txt { transition-duration: 1ms !important; }
-  /* Sin giro: la espera se dice con el texto («Registrando…») y no con una rueda que da vueltas. */
-  .cd-btn-giro { display: none !important; }
-  .cd-btn-confirmar[data-estado="cargando"] .cd-btn-txt { opacity: 0.7; transform: none; }
+  .cd-ficha { transition-duration: 1ms !important; }
   .cd-ficha:active { transform: none; }
 }

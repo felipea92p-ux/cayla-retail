@@ -52,7 +52,7 @@ export type ResultadoPago = {
 };
 
 /** Píldora de atajo (mismo aire que las de medio de pago, pero en minúscula normal: lleva un monto). */
-export const PILDORA = "rounded-full border border-tinta/15 px-3 py-1 text-sm tabular-nums text-tinta/75 transition-colors duration-200 hover:border-rojo hover:text-rojo";
+export const PILDORA = "rounded-full border border-tinta/15 px-3 py-1 text-sm tabular-nums text-tinta/75 transition-colors duration-(--t-resp) hover:border-rojo hover:text-rojo";
 
 /** El tilde que se DIBUJA (`pathLength="1"`): el estado nuevo se hace en vez de aparecer. */
 export function Tilde() {
@@ -285,7 +285,7 @@ export function PastillasMedio({ valor, onValor, conFavor = false, etiqueta = "M
           role="radio"
           aria-checked={valor === v}
           onClick={() => onValor(v)}
-          className={`rounded-full border px-3 py-1 text-sm leading-5 transition-colors duration-200 ${
+          className={`rounded-full border px-3 py-1 text-sm leading-5 transition-colors duration-(--t-resp) ease-cayla ${
             valor === v ? "border-tinta bg-tinta text-crema" : "border-tinta/15 bg-tinta/[0.04] text-tinta/75 hover:border-rojo hover:text-rojo"
           }`}
         >

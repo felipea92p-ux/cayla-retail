@@ -10,7 +10,7 @@ import { useHojaArrastre } from "@/components/ui/useHojaArrastre";
 import { useHojaSobreElTeclado } from "@/components/ui/useHojaSobreElTeclado";
 import { useAtrasCierraLaHoja } from "@/components/ui/useAtrasCierraLaHoja";
 import { useFocoDeVuelta } from "@/components/ui/useFocoDeVuelta";
-import { CELULAR, ESCRITORIO } from "@/components/ui/useEnCelular";
+import { CELULAR, ESCRITORIO, useEnCelular } from "@/components/ui/useEnCelular";
 import { VeloDeHoja } from "@/components/ui/VeloDeHoja";
 import { useVidrioQueDoblaEn } from "@/components/ui/useVidrioQueDobla";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
@@ -237,7 +237,11 @@ export function Modal({ titulo, subtitulo, onClose, children, tamano = "angosta"
     const temporizador = setTimeout(() => setQuieta(true), prefiereQuieto() ? 60 : MS_ENTRADA);
     return () => clearTimeout(temporizador);
   }, []);
-  const conLente = deCara && !vidrio && !pantalla;
+  // En el celular no hay lente (la hoja se mueve: llega, se va y sigue al dedo), así que tampoco hay ancla ni hermanas: una hoja con
+  // `anchor-name` obliga al navegador a recalcular posiciones y a repintar en CADA cuadro en que se mueve, aunque sus ancladas no se
+  // vean (medido a 375 px: un layout y dos pintados por cuadro mientras el dedo la baja; sin el ancla, cero. ADR-0778).
+  const enCelular = useEnCelular();
+  const conLente = deCara && !vidrio && !pantalla && !enCelular;
   useVidrioQueDoblaEn(lente, { desenfoque: 22, solo: ESCRITORIO, asienta: true, activo: conLente && quieta && !cerrando });
   // La hoja como estado (además de la ref): el portal de Radix la monta un instante después, y quien la mide al centro la necesita al llegar.
   const [hojaMontada, setHojaMontada] = useState<HTMLDivElement | null>(null);

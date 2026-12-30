@@ -92,7 +92,7 @@ export function PasoAlta({
           contenedor. Si se lo dejara, las listas en `position: fixed` de adentro (ComboBuscable, el combo Responsable) se
           medirían contra este cuadro y no contra la ventana, y abrirían corridas lejos de su campo. Sin número a la izquierda, el
           contenido usa todo el ancho de la tarjeta (antes empezaba 56 px adentro, alineado con el título tras el número). */}
-      <div className="px-4 pb-5 pt-3 [animation:cayla-revelar_240ms_var(--ease-cayla)] sm:px-5">
+      <div className="px-4 pb-5 pt-3 [animation:cayla-revelar_var(--t-cambio)_var(--ease-cayla)] sm:px-5">
         {children}
         {pie && (
           // Pegado al borde de abajo de la ventana mientras el paso siga más abajo (ADR-0284): el paso 3 mide varias pantallas, y
@@ -212,7 +212,7 @@ export function PlegableAlta({
       <button type="button" onClick={onAlternar} aria-expanded={abierto} className="flex w-full items-baseline gap-2 text-left text-xs font-semibold text-tinta">
         <span
           aria-hidden
-          className={`inline-block transition-transform duration-200 [transition-timing-function:var(--ease-cayla)] motion-reduce:transition-none ${abierto ? "rotate-90" : ""}`}
+          className={`inline-block transition-transform duration-(--t-cambio) [transition-timing-function:var(--ease-cayla)] motion-reduce:transition-none ${abierto ? "rotate-90" : ""}`}
         >
           ›
         </span>
@@ -227,7 +227,7 @@ export function PlegableAlta({
           )}
         </span>
       </button>
-      {abierto && <div className="mt-1.5 [animation:cayla-revelar_240ms_var(--ease-cayla)]">{children}</div>}
+      {abierto && <div className="mt-1.5 [animation:cayla-revelar_var(--t-cambio)_var(--ease-cayla)]">{children}</div>}
     </div>
   );
 }

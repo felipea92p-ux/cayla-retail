@@ -5,7 +5,7 @@ import { Globito } from "@/components/ui/Globito";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { METODOS_PAGO, METODOS_PAGO_VENTA, type MetodoPagoVenta } from "@cayla-retail/shared";
-import { clasificarFalloDeSubida, esFalloDeRed, traducirError, type ErrorEscritura } from "@/lib/error-escritura";
+import { esFalloDeRed, traducirError, type ErrorEscritura } from "@/lib/error-escritura";
 import { barrerColaSunat, enviarVentaASunat } from "@/lib/envio-sunat";
 import { useIntento } from "@/lib/useIntento";
 import { avisoDeResolucion, cobrosGuardados, conCobro, huellaDe, sinCobro } from "@/lib/intento-reglas";
@@ -48,8 +48,9 @@ import {
   type PagoAplicado,
 } from "@/lib/vender-reglas";
 import { borrar, claveLocal, guardar, leer } from "@/lib/almacen-local";
-import { carritoPasaElUmbral, conStockComprometidoDescontado, firmaDeVentaEncolada, llevaCanje, stockComprometido, ventasSubidasEntre, ventaTrasFallo, type ParamsRegistrarVenta, type VentaEncolada } from "@/lib/ventas-offline";
-import { conCandadoDeSubida } from "@/lib/candado-subida";
+import { carritoPasaElUmbral, conStockComprometidoDescontado, llevaCanje, stockComprometido, type ItemVentaEncolada, type ParamsRegistrarVenta, type VentaEncolada } from "@/lib/ventas-offline";
+import { leerColaVentas } from "@/lib/cola-ventas";
+import { useColaVentas } from "@/lib/useColaVentas";
 import { esErrorDeResponsable, firmar } from "@/lib/responsable-reglas";
 import { useFlipDelTicket } from "@/components/punto-de-venta/useFlipDelTicket";
 import { money } from "@/lib/money";
@@ -517,13 +518,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   const [revisandoCobro, setRevisandoCobro] = useState(false);
   /** Si el cobro en duda fue un corte de red: por qué no se guardó para subir solo (el canje del club…). */
   const [sinColaMotivo, setSinColaMotivo] = useState<string | null>(null);
-  /** Mutex de la subida de la cola offline: mientras haya una pasada en curso, un
-   *  segundo disparo (mount/online/latido solapados, o React Strict Mode invocando el
-   *  efecto dos veces en desarrollo) espera esa MISMA pasada en vez de lanzar otra — dos
-   *  llamadas paralelas a `registrar_venta` con el mismo token chocan en la numeración
-   *  del comprobante (429/409) en vez de deduplicarse limpio, medido en este mismo
-   *  módulo el 2026-09-16. */
-  const subidaEnCursoRef = useRef<Promise<void> | null>(null);
 
   const [q, setQ] = useState("");
   const [categoria, setCategoria] = useState("Todo");
@@ -642,8 +636,11 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
   // diferencia de `enEspera`, sobrevive el cierre de caja a propósito — una venta ya
   // cobrada en el mostrador no puede perderse solo porque alguien cerró caja antes de
   // que subiera (ADR-0036, addendum "por sede").
-  const [cola, setCola] = useState<VentaEncolada[]>([]);
-  const claveCola = claveLocal(ubicacionId, "cola");
+  // La sube `ColasSinConexion` desde cualquier pantalla (ADR-0780); aquí solo se mira, se encola y se decide qué hacer con lo que la base
+  // rechazó. Cuando una guardada sube, sus prendas ya salieron de `stock`: esta pantalla las descuenta como si acabara de cobrarlas.
+  const trasVenderRef = useRef<(vendidas: ItemVentaEncolada[]) => void>(() => {});
+  const alSubirLaCola = useCallback((items: ItemVentaEncolada[]) => trasVenderRef.current(items), []);
+  const { cola, encolar, reintentar: reintentarRechazada, descartar: descartarRechazada } = useColaVentas(ubicacionId, alSubirLaCola);
   // El cobro en curso (/chaos 2026-10-13, NAV-03): se anota antes de mandarlo y se borra al saber qué pasó. Si la página se recarga o
   // se cierra mientras se cobra, al volver Vender le pregunta a la base por ese envío y dice si la venta quedó.
   const claveCobro = claveLocal(ubicacionId, "cobro-en-curso");
@@ -659,6 +656,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     operacion: "registrar_venta",
     guardados: cobrosGuardados,
     tokenPropio: () => envio.instantanea()?.marca.token,
+    loSubeOtro: (token) => leerColaVentas(ubicacionId).some((v) => v.token === token),
     avisoDe: avisoDeResolucion,
     alHecho: () => router.refresh(),
   });
@@ -980,113 +978,10 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     guardar(claveFoto, ticketParaEspera({ carrito, nota, nombre: nombreActivo, clienta, cobro }, "en-curso", new Date().toISOString()), "pestana");
   }, [carrito, fotoBloqueada, claveFoto, nota, nombreActivo, clienta, responsable.elegidoId, tipoComprobante, clienteDocIdentidad, clienteNumDoc, clienteNombre, celularBoleta, pagos, cuponClub.cupon, dniSinFicha]);
 
-  useEffect(() => {
-    // Misma razón que arriba: no existe `localStorage` en el servidor. A diferencia de
-    // `enEspera`, la cola NO se filtra por `bloqueado` — sobrevive el cierre de caja
-    // a propósito (ver el estado `cola`, arriba).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCola(leer<VentaEncolada[]>(claveCola, []));
-  }, [claveCola]);
-
-  // La subida de la cola corre en un efecto que no se vuelve a crear en cada render: lee la versión al día por ref.
-  const trasVenderRef = useRef(trasVender);
+  // El gancho de la cola no se vuelve a armar en cada render: lee la versión al día por ref.
   useEffect(() => {
     trasVenderRef.current = trasVender;
   });
-
-  // Trío de sincronización de la cola offline (ADR-0036 + addendum "por sede"): corre
-  // siempre que la pantalla esté montada, tenga o no la sede una caja abierta ahora
-  // mismo — al montar, al volver la red (evento `online`) y con un latido de 30 s por si
-  // el navegador nunca dispara ese evento. No depende del estado `cola` que pinta la
-  // pantalla: lee y escribe `localStorage` directo en cada intento, y reconcilia por
-  // `token` contra una lectura FRESCA al final — así una venta que `cobrar()` encola a
-  // mitad de una subida no se pierde si el intento anterior termina y sobreescribe con
-  // una foto vieja. Una venta ya rechazada (`rechazo !== null`) no se reintenta sola
-  // (addendum "Descartar": repetiría el mismo rechazo cada 30 s sin decir nada útil).
-  useEffect(() => {
-    let cancelado = false;
-    const supabase = createClient();
-
-    async function pasada() {
-      const inicio = leer<VentaEncolada[]>(claveCola, []);
-      const aReintentar = inicio.filter((v) => v.rechazo === null);
-      if (aReintentar.length === 0) return;
-
-      const resueltos = new Map<string, VentaEncolada | null>();
-      const subidas: { varianteId: string; cantidad: number }[] = [];
-      for (const venta of aReintentar) {
-        // Sube con el responsable que se eligió al cobrar y la HORA DE LA VENTA (`x-momento`), no la de ahora (ADR-0162),
-        // y después la manda sola a SUNAT (D-60), igual que un cobro en línea.
-        const { data: ventaSubida, error, status } = await conDuenoPorLineas(firmar(supabase.rpc("registrar_venta", venta.params), firmaDeVentaEncolada(venta)), duenoDeLasLineas(venta.params.p_items));
-        if (!error) {
-          resueltos.set(venta.token, null);
-          subidas.push(...venta.items);
-          if (ventaSubida) enviarVentaASunat(ventaSubida);
-          continue;
-        }
-        // Solo es rechazo si la base RESPONDIÓ con un veredicto (código de Postgres) que no es «intenta de nuevo». Un corte
-        // de red, un 502/504 del camino, un deadlock o un 5xx dejan la venta en la cola tal cual: pudo haberse guardado, y
-        // marcarla «rechazada» invita a cobrarla otra vez a mano (dos ventas, dos comprobantes, el stock baja dos veces).
-        const siguiente = ventaTrasFallo(venta, clasificarFalloDeSubida(error, status), traducirError(error, "subir la venta guardada sin conexión"));
-        if (siguiente) resueltos.set(venta.token, siguiente);
-      }
-      if (cancelado || resueltos.size === 0) return;
-
-      const actual = leer<VentaEncolada[]>(claveCola, []);
-      const final = actual.flatMap((v) => {
-        if (!resueltos.has(v.token)) return [v];
-        const actualizada = resueltos.get(v.token) ?? null;
-        return actualizada ? [actualizada] : [];
-      });
-      guardar(claveCola, final);
-      if (!cancelado) {
-        // La venta sale de la cola (el overlay deja de descontarla) y entra al stock de la pantalla: mismo
-        // camino que un cobro en línea, sin recargar la caja entera (ADR-0192).
-        setCola(final);
-        if (subidas.length > 0) trasVenderRef.current(subidas);
-      }
-    }
-
-    // Mutex: si ya hay una pasada en curso, este disparo espera esa MISMA promesa en vez
-    // de lanzar una paralela (ver el comentario de `subidaEnCursoRef`, arriba).
-    function intentarSubir(): Promise<void> {
-      if (!subidaEnCursoRef.current) {
-        // Entre pestañas del mismo navegador sube UNA (`navigator.locks`): la otra se entera por el evento `storage`.
-        subidaEnCursoRef.current = conCandadoDeSubida(claveCola, pasada).then(() => undefined).finally(() => {
-          subidaEnCursoRef.current = null;
-        });
-      }
-      return subidaEnCursoRef.current;
-    }
-
-    intentarSubir();
-    window.addEventListener("online", intentarSubir);
-    const latido = setInterval(intentarSubir, 30_000);
-    return () => {
-      cancelado = true;
-      window.removeEventListener("online", intentarSubir);
-      clearInterval(latido);
-    };
-  }, [claveCola]);
-
-  // Otra pestaña del mismo navegador cambió la cola (encoló una venta, o subió las que esperaban): esta pantalla la relee.
-  // Sin esto, con el candado de subida (`conCandadoDeSubida`) la pestaña que no sube se quedaría mostrando como «en cola»
-  // —y descontando del stock— ventas que la otra ya registró. Lo que subió se descuenta igual que en una subida propia.
-  const colaRef = useRef(cola);
-  useEffect(() => {
-    colaRef.current = cola;
-  });
-  useEffect(() => {
-    const alCambiarOtraPestana = (e: StorageEvent) => {
-      if (e.key !== claveCola) return;
-      const nueva = leer<VentaEncolada[]>(claveCola, []);
-      const subidas = ventasSubidasEntre(colaRef.current, nueva).flatMap((v) => v.items);
-      setCola(nueva);
-      if (subidas.length > 0) trasVenderRef.current(subidas);
-    };
-    window.addEventListener("storage", alCambiarOtraPestana);
-    return () => window.removeEventListener("storage", alCambiarOtraPestana);
-  }, [claveCola]);
 
   /** Relee de la base lo cobrable AQUÍ de unas prendas (lectura directa de `stock`, la misma de
    *  `getDisponibleEnSede` pero solo de esas filas; un GET no enciende el loader) y lo deja en pantalla.
@@ -1162,12 +1057,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     setAjustesStock((prev) => descontarVendido(prev, stockServidor, vendidas));
     setVersionVentas((n) => n + 1);
     void releerStock(vendidas.map((v) => v.varianteId));
-  }
-
-  function descartarRechazada(token: string) {
-    const restante = cola.filter((v) => v.token !== token);
-    setCola(restante);
-    if (!guardar(claveCola, restante)) avisar.aviso("No se pudo actualizar la lista guardada en este navegador.");
   }
 
   // Al cerrar caja se vacía la espera de la sede (decisión de Felipe): un ticket de ayer
@@ -2253,7 +2142,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
     router.push(hrefApartarDesdeTicket(lineas));
   }
 
-
   function anotarCobro(token: string) {
     guardar(claveCobro, conCobro(cobrosGuardados(leer(claveCobro, [])), { token, total, prendas, enviadoEn: new Date().toISOString() }));
     // Desde aquí el ticket puede quedar cobrado: su foto se borra YA (no en el próximo render) y no se vuelve a guardar hasta que el
@@ -2344,8 +2232,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
       if (sinCola === null) {
         const items = carrito.map((it) => ({ varianteId: it.varianteId, cantidad: it.cantidad }));
         const nuevaVenta: VentaEncolada = { token: r.token, ubicacionId, creadoEn: new Date().toISOString(), items, params: { ...params, p_token: r.token }, rechazo: null };
-        const nuevaCola = [...cola, nuevaVenta];
-        if (!guardar(claveCola, nuevaCola)) {
+        if (!encolar(nuevaVenta)) {
           setLoading(false);
           setSinColaMotivo("No se pudo guardar la venta sin conexión en este navegador (¿modo privado, almacenamiento lleno?).");
           return;
@@ -2353,7 +2240,6 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
         // La cola se quedó con la marca: ella la sube (o devuelve la venta que ya estaba) cuando vuelva el internet.
         envio.soltar();
         olvidarCobro(r.token);
-        setCola(nuevaCola);
         setLoading(false);
         avisar.exito(`Venta de ${money(total)} guardada sin conexión`, {
           detalle: proformaActiva
@@ -2736,7 +2622,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
       {/* Arriba de la bifurcación "caja abierta / caja cerrada" a propósito (ADR-0036,
           addendum "por sede"): una venta guardada sin conexión, o rechazada de verdad al
           subir, se tiene que ver tanto si la caja sigue abierta como si ya cerró. */}
-      <PuntoDeVentaColaOffline cola={cola} onDescartar={descartarRechazada} />
+      <PuntoDeVentaColaOffline cola={cola} onReintentar={reintentarRechazada} onDescartar={descartarRechazada} />
 
       {/* ADR-0328 act. 17: lo que se pidió a otra tienda para un cliente y llegó (o no va a llegar), hasta que alguien le avisa. */}
       <PedidosParaClientes pedidos={pedidosConCliente} sede={{ ubicacionId, etiqueta: ubicacionEtiqueta }} responsable={responsable} ahoraIso={ahoraIso} />
@@ -3448,7 +3334,7 @@ export function PuntoDeVenta({ ubicacionId, ubicacionEtiqueta, puedeCerrarCaja, 
         onAbrir={() => setModalCaja("abrir")}
         botonRef={botonAbrirCaja}
         alAbrirEnfocar={buscador}
-        aviso={<PuntoDeVentaColaOffline cola={cola} onDescartar={descartarRechazada} />}
+        aviso={<PuntoDeVentaColaOffline cola={cola} onReintentar={reintentarRechazada} onDescartar={descartarRechazada} />}
       />
 
       {modalAbrirVisible && (

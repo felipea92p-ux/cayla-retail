@@ -117,7 +117,7 @@ export function SinConexion({ cuenta, generadoEn }: { cuenta: string; generadoEn
       {rechazadas > 0 ? (
         <span className="text-rojo-profundo">
           {" "}
-          {rechazadas === 1 ? "1 no pudo subir" : `${rechazadas} no pudieron subir`}: revísalas en Vender, Recibir o Nuevo producto.
+          {rechazadas === 1 ? "1 no pudo subir: revísala" : `${rechazadas} no pudieron subir: revísalas`} en Vender, Recibir o Nuevo producto.
         </span>
       ) : null}
     </Aviso>

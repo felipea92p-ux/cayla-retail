@@ -62,7 +62,8 @@ Fuentes cortas entre paréntesis; el detalle, en `referencia/fuentes.md`. Receta
 11. **Entrar, asentarse o cambiar en su sitio:** `--ease-cayla` (`cubic-bezier(0.32, 0.72, 0.24, 1)`). **Salir:** `--ease-salida` (`0.4, 0, 1, 1`).
     **`linear`** solo para lo continuo (el hilo que barre, el giro de espera). Nunca `ease` por defecto ni una curva propia. En GSAP, `caylaEase`
     → `[Práctica]` (Primer, Polaris, Fluent: lineal solo en spinners).
-12. **Sin rebote.** La única pieza con un rebote es la gota de «Hay una versión nueva» (ADR-0422), uno solo → `[Práctica]` (Apple: bounce 0 por
+12. **Sin rebote.** Solo tres piezas lo tienen, una vez cada una: la gota de «Hay una versión nueva» (ADR-0422) y, en Compras, las cifras de Por
+    pagar y el visto de una factura que queda pagada (ADR-0136 act. 2026-12-29) → `[Práctica]` (Apple: bounce 0 por
     defecto, > 0,4 exagerado; Material 3: los efectos nunca sobrepasan).
 13. **Resortes:** el repo no tiene token. Lo que se arrastra con el dedo (la hoja del celular, ADR-0479) sale con la velocidad del dedo y sin rebote
     → ver propuesta 5 → `[Práctica]` (WWDC18 «Designing Fluid Interfaces»; WWDC23 «Animate with springs»). No hay estudio que compare resortes con Bézier.
@@ -93,6 +94,12 @@ Fuentes cortas entre paréntesis; el detalle, en `referencia/fuentes.md`. Receta
 25. **Una entrada usa `backwards`, no `both`:** al terminar, la pieza vuelve a su estilo, el hover puede moverla y Chrome no la toma como contenedor
     de las listas `fixed` (ADR-0136, nota del 2026-09-22) → regla del repo.
 
+25a. **Lo que nunca se anima:** el anillo de foco (aparece y se va en el mismo cuadro), y la lista que cambia al buscar, filtrar o pasar de página
+    → `[Práctica]` (transitions.dev, «Motion rules» 5, 9 y 14).
+25b. **Un globo de ayuda espera un poco al abrir, se va de inmediato** y no vuelve a esperar al pasar de un disparador al de al lado → `[Práctica]` (ídem, 8).
+25c. **Reordenar con FLIP solo hasta unas 50 filas a la vista;** desde ahí, la lista cambia de una vez → `[Práctica]` (ídem, 9).
+25d. **Enter y Espacio dan la misma respuesta al presionar que el mouse** → `[Práctica]` (ídem, 4).
+
 **F. Quieto y movimiento reducido**
 26. **La versión quieta conserva la información.** Lo que la animación contaba (de dónde vino, qué cambió, que se guardó) queda dicho en el estado
     final con color, ícono o texto. Toda pantalla se revisa también quieta (ADR-0625) → `[Norma]` (WCAG 2.3.3; Apple: «make motion optional»).
@@ -105,7 +112,7 @@ Fuentes cortas entre paréntesis; el detalle, en `referencia/fuentes.md`. Receta
 
 | Token | Valor | Para qué | Ya lo usa |
 |---|---|---|---|
-| `--t-resp` | 100 ms | color, presión, foco; todo lo frecuente | `.mov-boton` (color, `scale` al presionar), salida de `anim-revelar` |
+| `--t-resp` | 100 ms | color y presión; todo lo frecuente (el foco no se anima: regla 25a) | `.mov-boton` (color, `scale` al presionar), salida de `anim-revelar` |
 | `--t-cambio` | 160 ms | algo cambia de lugar o de estado: la píldora, la casilla, la lista que abre, el velo | `anim-velo`, `anim-revelar`, el `translate` del botón |
 | `--t-hoja` | 260 ms | una hoja entra; cada pieza de su cascada; la onda del clic | `anim-modal-entra`, `cascada-modal`, `[data-onda]` |
 | (sin token) | 220 ms | una hoja sale | `MS_SALIDA` en `Modal.tsx`, `.anim-modal-sale`, `.anim-salida` (propuesta 8) |

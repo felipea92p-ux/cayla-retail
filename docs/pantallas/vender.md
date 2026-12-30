@@ -46,7 +46,7 @@ Ver Objeción #1 y #2. Además: la variante centinela `ID_CARGO_ESPECIAL` está 
 ### Arquitectura (7,5)
 - **Cadena:** `page.tsx` (server: `getCatalogo`, `getCajaAbierta`, `fn_stock_por_sede`, `campanas_vigentes`, `fn_ventas_del_dia`) → `PuntoDeVenta.tsx` (cliente) → `registrar_venta` (RPC) → `fn_aplicar_movimiento` (security definer) → `stock`/`movimientos`. Sigue la convención del repo (RLS + RPC) `[código]`.
 - **Concurrencia:** resuelta para el caso que más importa (última unidad) — ver §3. La escritura de `stock` está cerrada por RLS a solo SELECT (`0004_rls.sql:70-72`); toda escritura pasa por la función `security definer` `[código]`.
-- **Caída externa — SUNAT:** ver §3, correcto. **Caída externa — red del navegador:** la venta se encola (`ventas-offline.ts`, `PuntoDeVentaColaOffline.tsx`), reintentada al volver la conexión `[código, ADR-0092]`.
+- **Caída externa — SUNAT:** ver §3, correcto. **Caída externa — red del navegador:** la venta se encola (`ventas-offline.ts`, una llave por venta en `cola-ventas.ts`, sube desde cualquier pantalla con `useSubirColaVentas.ts` — ADR-0780 —, `PuntoDeVentaColaOffline.tsx`), reintentada al volver la conexión `[código, ADR-0092]`.
 - **"Dejar en espera" es solo del navegador:** `dejarEnEspera()` (`PuntoDeVenta.tsx:637-647`) guarda en `localStorage` vía `lib/almacen-local.ts` — un ticket en espera en un mostrador **no existe** para otro mostrador de la misma tienda. Con una sola caja/terminal de ventas por sede hoy, el riesgo es bajo; con más de una terminal (ADR-0160 ya las define) deja de serlo `[código, inferido]`.
 - **Volumen:** sin número propio corrido para esta pantalla — ver "SQL pendiente" `[no verificable]`.
 

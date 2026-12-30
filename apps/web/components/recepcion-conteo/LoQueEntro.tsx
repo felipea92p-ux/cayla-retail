@@ -73,7 +73,7 @@ export function LoQueEntro({
                   <span className="w-20 shrink-0 text-right font-display text-xl leading-none tabular-nums text-tinta">
                     {elegir ? `${etiquetas.toLocaleString("es-PE")}/${p.cantidad.toLocaleString("es-PE")}` : p.cantidad.toLocaleString("es-PE")}
                   </span>
-                  {!elegir && <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-taupe transition-transform duration-300 ease-cayla ${abierta ? "rotate-180" : ""}`} />}
+                  {!elegir && <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-taupe transition-transform duration-(--t-cambio) ease-cayla ${abierta ? "rotate-180" : ""}`} />}
                 </button>
               </div>
               {abierta && (

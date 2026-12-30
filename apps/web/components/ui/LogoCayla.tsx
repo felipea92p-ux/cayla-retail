@@ -43,7 +43,7 @@ export function LogoCayla({
         <path
           fillRule="evenodd"
           d={PALABRA.trazo}
-          className={`transition-opacity duration-200 ${sinPalabra ? "opacity-0" : ""}`}
+          className={`transition-opacity duration-(--t-cambio) ${sinPalabra ? "opacity-0" : ""}`}
         />
       )}
     </svg>

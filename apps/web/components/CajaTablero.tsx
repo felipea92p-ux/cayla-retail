@@ -152,7 +152,7 @@ export type AccesosCaja = { vender: boolean; cambios: boolean; devoluciones: boo
 type Acceso = { clave: string; icono: ReactNode; titulo: string; detalle: string; href?: string; onClick?: () => void; principal?: boolean; insignia?: string };
 
 function tarjetaAcceso(a: Acceso) {
-  const clase = `group flex items-start gap-3 rounded-xl border p-3.5 text-left transition-[border-color,transform] duration-200 [transition-timing-function:var(--ease-cayla)] hover:-translate-y-px ${
+  const clase = `group flex items-start gap-3 rounded-xl border p-3.5 text-left transition-[border-color,transform] duration-(--t-cambio) [transition-timing-function:var(--ease-cayla)] hover:-translate-y-px ${
     a.principal ? "border-tinta bg-tinta text-crema" : "border-sand bg-papel hover:border-taupe"
   }`;
   const contenido = (
@@ -333,7 +333,7 @@ export function TarjetasElegibles({ contexto, ubicacionId }: { contexto: Context
               type="button"
               aria-pressed={on}
               onClick={() => alternar(t)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors duration-200 ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors duration-(--t-resp) ${
                 on ? "border-tinta bg-tinta text-crema" : pideAccion(t) ? "border-ambar/50 bg-papel text-tinta" : "border-sand bg-papel text-tinta hover:border-taupe"
               }`}
             >

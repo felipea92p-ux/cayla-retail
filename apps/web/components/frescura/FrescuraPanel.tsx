@@ -300,7 +300,7 @@ export function FrescuraPanel({ datos, acceso }: { datos: DatosFrescura; acceso:
       onClick={() => setComoSeLee((v) => !v)}
     >
       ¿Cómo se lee esto?
-      <ChevronDown aria-hidden className={`ml-1 h-3.5 w-3.5 transition-transform ${comoSeLee ? "rotate-180" : ""}`} />
+      <ChevronDown aria-hidden className={`ml-1 h-3.5 w-3.5 transition-transform duration-(--t-cambio) ${comoSeLee ? "rotate-180" : ""}`} />
     </button>
   );
 

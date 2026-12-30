@@ -109,6 +109,13 @@ reset role;
 select k.extra_posicion as extra from retail.despacho_conteos k where k.despacho_id = :'d' \\gset
 `;
 
+// Una tanda de antes de 20261229232000, cuando la prenda todavía podía entrar sin costo: en producción hay, y deshacerlas tiene que seguir
+// funcionando. Apaga el candado solo dentro de la transacción del caso.
+const COMO_ANTES = `
+reset role;
+create or replace function retail.fn_recepcion_lo_que_falta(p_despacho_id uuid, p_ubicacion_id uuid, p_unidades jsonb)
+returns table (falta text, prenda text, prendas integer) language sql as $f$ select null::text, null::text, 0 where false $f$;
+`;
 // Una tanda de 4 (de la talla S salvo que se diga otra): con costo escrito (y confirmado por su monto, ADR-0668) o sin escribir nada.
 const TANDA = (nombre, costo, talla = "v", quien = SOY_LIDER) => `
 reset role;
@@ -256,7 +263,8 @@ caso(
 
 caso(
   "G1 deshacer por «Precio o costo» una tanda que entró sin costo no rompe nada",
-  `${TANDA("t1", null)}
+  `${COMO_ANTES}
+   ${TANDA("t1", null)}
    ${DESHACE("c", "t1")}
    select concat_ws(' / ', pg_temp.h(:'t1'::jsonb), pg_temp.h(:'c'::jsonb), ${GUARDADO}, ${FICHA});`,
   "OK / OK / - / 25.00",

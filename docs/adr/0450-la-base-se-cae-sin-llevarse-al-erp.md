@@ -118,8 +118,10 @@ pegó con el texto final del archivo (la cabecera dice que se pegó). No se peg�
 **Falta, de Felipe, en este orden:**
 
 1. ~~Pegar `20261017225000_fn_salud.sql`~~ — hecho (arriba). La web que la llama entra con el PR; **fusionarlo** es el siguiente paso, y las rutas `/api/salud` y `/sin-base` salen con él.
-3. **Poner las dos variables del repo** (Settings ▸ Secrets and variables ▸ Actions ▸ pestaña **Variables**): `URL_SALUD_ERP` (la ruta del ERP terminada en `/api/salud`) y
-   `URL_SALUD_TIENDA` (`https://tienda.cayla.pe/api/salud`). Sin ellas el vigía no hace nada. Probar con Actions ▸ Vigía de salud ▸ Run workflow (con «ensayo»).
+3. ~~**Poner las dos variables del repo**~~ — hecho el 2026-12-29 (ensayo: las dos responden; la tienda, en `https://cayla.pe/api/salud`). Estuvo sin ellas desde el
+   17-oct, terminando en verde sin vigilar nada: ahora, si falta alguna, abre el aviso «Vigía de salud sin direcciones» y queda en rojo una vez (lo mismo el de capacidad,
+   ADR-0727). Y no corre cada 5 min: GitHub lo ejecuta cada unas 6 horas (mediana de 271 corridas), así que el punto 6 sigue siendo el que de verdad avisa. (Settings ▸ Secrets and variables ▸ Actions ▸ pestaña **Variables**): `URL_SALUD_ERP` (la ruta del ERP terminada en `/api/salud`) y
+   `URL_SALUD_TIENDA` (`https://tienda.cayla.pe/api/salud`). Probar con Actions ▸ Vigía de salud ▸ Run workflow (con «ensayo»).
 4. ~~Pegar `20261017230000_tienda_web_topes_de_conexion.sql`~~ — hecho (arriba). Queda **ajustar el 20 con datos**: `select usename, count(*) from pg_stat_activity group by 1 order by 2 desc` en
    un día normal y durante la prueba de carga (hoy la tienda usa ~13 y el ERP, por PostgREST, llegó a 31 con 62 de 90 en total).
 5. **Una regla en Sentry** (no hay forma de hacerla desde el código): Alerts ▸ Create alert ▸ Issues ▸ «Failed to fetch» con `message contains vovjyyiafkxteijimpuy.supabase.co`,

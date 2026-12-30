@@ -83,7 +83,7 @@ const FORMAS_PAGO = Object.keys(ETIQUETA_METODO);
 // Plazos que se eligen con un toque; cualquier otro número entra por «Otro».
 const PLAZOS = ["15", "30", "45", "60"];
 
-const CHIP = "rounded-full border px-3 py-0.5 text-xs transition-colors duration-200";
+const CHIP = "rounded-full border px-3 py-0.5 text-xs transition-colors duration-(--t-resp)";
 const CHIP_OFF = "border-tinta/15 text-tinta/75 hover:border-rojo hover:text-rojo";
 const CHIP_ON = "border-tinta bg-tinta text-crema";
 
@@ -522,7 +522,7 @@ export function ProveedorModal({
               etiqueta={
                 <>
                   {/* Igual que «n/11» del RUC: el contador queda a la derecha de la misma línea. */}
-                  <span className={`float-right font-medium normal-case tracking-normal tabular-nums transition-colors duration-200 ${digitosCci === 20 ? "text-verde-profundo" : "text-tinta/45"}`}>{digitosCci}/20</span>
+                  <span className={`float-right font-medium normal-case tracking-normal tabular-nums transition-colors duration-(--t-resp) ${digitosCci === 20 ? "text-verde-profundo" : "text-tinta/45"}`}>{digitosCci}/20</span>
                   CCI <span className="normal-case tracking-normal">(para transferir desde otro banco)</span>
                 </>
               }

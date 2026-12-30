@@ -208,7 +208,7 @@ export function ListaCategorias({
                 onClick={() => onSinMov(!sinMovAbiertas)}
                 className="flex w-full items-center gap-3 vd-hundido px-5 py-3 text-left text-sm text-tinta/80 transition-colors vd-pasa"
               >
-                <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-cayla motion-reduce:transition-none ${sinMovAbiertas ? "rotate-180" : ""}`} />
+                <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${sinMovAbiertas ? "rotate-180" : ""}`} />
                 <span>
                   <b className="font-semibold text-tinta">{plegadas.length}</b> {plegadas.length === 1 ? "categoría sin ventas ni stock" : "categorías sin ventas ni stock"} · no hace falta plan ahora
                 </span>

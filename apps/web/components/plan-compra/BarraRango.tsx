@@ -45,10 +45,10 @@ export function BarraRango({
     <span role="img" aria-label={dice} className="block min-w-0">
       <span aria-hidden className="plan-rango-banda relative block">
         <span
-          className={`plan-rango-franja absolute rounded-full transition-[left,width] duration-500 ease-cayla motion-reduce:transition-none ${viva ? "" : "anim-crece-x"}`}
+          className={`plan-rango-franja absolute rounded-full transition-[left,width] duration-(--t-momento) ease-cayla motion-reduce:transition-none ${viva ? "" : "anim-crece-x"}`}
           style={{ left: `${pos(linea.flojo)}%`, width: `${pos(linea.bueno) - pos(linea.flojo)}%`, ["--i" as string]: retraso }}
         />
-        <span className="plan-rango-normal absolute w-0.5 -translate-x-1/2 rounded-full transition-[left] duration-500 ease-cayla motion-reduce:transition-none" style={{ left: `${pos(linea.normal)}%` }} />
+        <span className="plan-rango-normal absolute w-0.5 -translate-x-1/2 rounded-full transition-[left] duration-(--t-momento) ease-cayla motion-reduce:transition-none" style={{ left: `${pos(linea.normal)}%` }} />
       </span>
       <span aria-hidden className="relative mt-1.5 block">
         <BarraApilada

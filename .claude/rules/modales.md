@@ -19,6 +19,13 @@ son respuestas a una acción dentro del contenido (barra que se llena, cifra que
 `movimiento-excepciones.md`; y todo se apaga con `prefers-reduced-motion`. Los números exactos y el porqué: `docs/adr/0136-regla-de-movimiento-de-modales.md` y la sección
 «REGLA DE MODALES» de `apps/web/app/globals.css`. Referencia visual: `docs/maquetas/comprobantes-animaciones-2026-09/`.
 
+**Los cuatro tiempos, en todo el ERP (regla — ADR-0784, Felipe 2026-12-29):** ninguna hoja ni componente escribe una duración con un número. Se elige por lo
+que hace la pieza: color al pasar o tocar, `--t-resp`; algo que cambia de lugar, se abre o se va, `--t-cambio`; algo que entra, `--t-hoja`; algo que se
+llena, se traza o cuenta, `--t-momento`. En un componente, `duration-(--t-cambio)` (un `transition-colors` solo ya responde en `--t-resp`) y nunca
+`transition-all`; en JavaScript, `lib/tiempos-con-nombre.ts`. Una fila de piezas entra con 18 ms entre una y otra. Conservan los suyos las excepciones
+aprobadas, la hoja con su cajón y los destellos de «mira aquí» (`tema/tiempos-sueltos.mjs`). Un número que decide otra cosa que el movimiento (un guardia contra
+el doble clic) no se cuelga de una duración. Lo vigila `lib/tiempos-con-nombre.test.ts`; `pnpm --filter web tema:tiempos` lista lo que falte.
+
 **Las animaciones arrancan apagadas (ADR-0625, Felipe 2026-11-07):** todo lo de arriba se ve solo si este aparato las encendió en
 **«Apariencia»** (la fila al pie del menú, junto al modo oscuro y el modo liviano, ADR-0674 act. 2026-11-17) (`localStorage["cayla-movimiento"]`; el script del `<head>` pone `data-movimiento`
 en `<html>`). Quieto, `app/estilos/movimiento.css` deja cada animación y transición en 0,01 ms. Las únicas que siguen moviéndose son las

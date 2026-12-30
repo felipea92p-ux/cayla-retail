@@ -34,7 +34,7 @@
   background: linear-gradient(90deg, var(--color-taupe), transparent);
   opacity: 0.5;
   transform-origin: left;
-  animation: cayla-raya-dibuja 1s var(--ease-cayla) 300ms backwards;
+  animation: cayla-raya-dibuja var(--t-momento) var(--ease-cayla) 150ms backwards;
 }
 
 /* ---------- La placa: «Te toca» y el equipo de hoy, como las tablas ---------- */
@@ -118,7 +118,7 @@
   color: var(--color-rojo-profundo);
   background: color-mix(in srgb, var(--color-rojo) 12%, transparent);
 }
-[data-inicio] .inicio-aviso-flecha { transition: transform 250ms var(--ease-cayla), color 200ms var(--ease-cayla); }
+[data-inicio] .inicio-aviso-flecha { transition: transform var(--t-cambio) var(--ease-cayla), color var(--t-resp) var(--ease-cayla); }
 /* Al pasar el mouse la fila se enciende como gota y la flecha avanza; el título se queda en tinta (ya no pasa a rojo). */
 @media (hover: hover) {
   [data-inicio] .inicio-aviso:hover { background: color-mix(in srgb, var(--color-vidrio) 50%, transparent); }
@@ -135,7 +135,7 @@
   box-shadow: var(--gota-luz);
   padding: 14px 6px 12px;
   font-weight: 500;
-  transition: transform 250ms var(--ease-cayla), background 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla);
+  transition: transform var(--t-cambio) var(--ease-cayla), background var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla);
 }
 [data-inicio] .inicio-acceso-lente {
   display: grid;

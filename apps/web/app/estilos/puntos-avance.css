@@ -51,7 +51,7 @@
 .puntos-relleno {
   width: calc((100% - var(--marca)) * var(--lleno, 0));
   background: linear-gradient(90deg, color-mix(in srgb, var(--color-verde) 55%, var(--color-crema)), var(--color-verde));
-  transition: width 700ms var(--ease-cayla);
+  transition: width var(--t-momento) var(--ease-cayla);
 }
 /* La punta de la línea: se ve mientras corre hacia el punto siguiente y queda tapada por él al llegar. */
 .puntos-chispa {
@@ -66,7 +66,7 @@
     0 0 0 3px color-mix(in srgb, var(--color-verde) 22%, transparent),
     0 0 12px 2px color-mix(in srgb, var(--color-verde) 50%, transparent);
   opacity: 0;
-  transition: opacity 300ms var(--ease-cayla);
+  transition: opacity var(--t-cambio) var(--ease-cayla);
 }
 .puntos-chispa[data-visible="true"] {
   opacity: 1;
@@ -138,12 +138,12 @@
   color: var(--color-crema);
   box-shadow: 0 0 0 4px var(--color-crema);
   transition:
-    width 450ms var(--ease-cayla),
-    height 450ms var(--ease-cayla),
-    background-color 350ms var(--ease-cayla),
-    border-color 350ms var(--ease-cayla),
-    box-shadow 350ms var(--ease-cayla),
-    transform 250ms var(--ease-cayla);
+    width var(--t-hoja) var(--ease-cayla),
+    height var(--t-hoja) var(--ease-cayla),
+    background-color var(--t-resp) var(--ease-cayla),
+    border-color var(--t-resp) var(--ease-cayla),
+    box-shadow var(--t-cambio) var(--ease-cayla),
+    transform var(--t-cambio) var(--ease-cayla);
 }
 .puntos-punto[data-tipo="hecho"] {
   width: 22px;
@@ -157,7 +157,7 @@
   box-shadow:
     0 0 0 4px var(--color-crema),
     0 4px 14px color-mix(in srgb, var(--color-verde) 35%, transparent);
-  animation: puntos-llega 500ms var(--ease-cayla) both;
+  animation: puntos-llega var(--t-hoja) var(--ease-cayla) both;
 }
 .puntos-punto[data-tipo="sigue"],
 .puntos-punto[data-tipo="falta"] {
@@ -176,7 +176,7 @@
 .puntos-tilde path {
   stroke-dasharray: 24;
   stroke-dashoffset: 24;
-  animation: puntos-tilde 450ms 150ms var(--ease-cayla) forwards;
+  animation: puntos-tilde var(--t-hoja) 80ms var(--ease-cayla) forwards;
 }
 .puntos-nucleo {
   width: 9px;
@@ -205,7 +205,7 @@
   font-size: var(--text-xs);
   line-height: 1.2;
   color: var(--color-taupe-profundo);
-  transition: color 300ms var(--ease-cayla);
+  transition: color var(--t-resp) var(--ease-cayla);
 }
 .puntos-paso[data-tipo="hecho"] .puntos-nombre {
   color: var(--color-verde);
@@ -229,7 +229,7 @@
   color: var(--color-verde);
 }
 .puntos-paso[data-tipo="aqui"] .puntos-rotulo {
-  animation: puntos-aparece 350ms 100ms var(--ease-cayla) both;
+  animation: puntos-aparece var(--t-hoja) 40ms var(--ease-cayla) both;
 }
 @media (hover: hover) {
   .puntos-tocable:hover .puntos-punto {

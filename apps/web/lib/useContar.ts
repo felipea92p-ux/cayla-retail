@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { prefiereQuieto } from "./movimiento-cliente";
+import { T_MOMENTO } from "./tiempos-con-nombre";
 
 /**
  * Una cifra que CAMBIÓ cuenta hasta su valor nuevo (ADR-0128): el gesto «asentar» de la capa de
@@ -13,7 +14,7 @@ import { prefiereQuieto } from "./movimiento-cliente";
  * `desde`: al llegar a la pantalla, cuenta desde ESE número (el de antes de un guardado: «Dónde está» de Existencias tras ajustar el
  * stock, ADR-0494). Tiene prioridad sobre `alMontar`.
  */
-export function useContar(valor: number, ms = 800, alMontar = false, desde?: number): number {
+export function useContar(valor: number, ms = T_MOMENTO, alMontar = false, desde?: number): number {
   const inicial = desde ?? (alMontar ? 0 : valor);
   const [mostrado, setMostrado] = useState(inicial);
   // Lo que REALMENTE se está mostrando (no el destino): así, si React repite el efecto (StrictMode en

@@ -272,7 +272,7 @@ function VistaDetalle({
         <TituloSeccion nivel={3} className="mb-2">
           Historial
         </TituloSeccion>
-        <ol className={`relative space-y-0.5 transition-opacity duration-200 ${leyendo ? "opacity-60" : ""}`}>
+        <ol className={`relative space-y-0.5 transition-opacity duration-(--t-cambio) ${leyendo ? "opacity-60" : ""}`}>
           {eventos.map((e, i) => (
             <FilaEvento key={i} e={e} ultimo={i === eventos.length - 1} />
           ))}

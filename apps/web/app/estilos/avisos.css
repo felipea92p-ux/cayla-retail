@@ -307,7 +307,7 @@
    cierre de caja ya cuelga ahí). Regla de docs/maquetas/avisos-espera-vidrio-2026-10/README.md. El material (la gota ahumada, su luz y su
    filo) vive en `estilos/vidrio/avisos-espera.css`.
 
-   LA GOTA (excepción de ADR-0136, decidida por Felipe: es la única pieza con un rebote, y solo uno; una sola vez, sin bucle, ~2,2 s):
+   LA GOTA (excepción de ADR-0136, decidida por Felipe: con un solo rebote; las otras dos piezas que lo tienen están en comprobantes-rebote.css; una sola vez, sin bucle, ~2,2 s):
        0 –  480 ms  cae suave hasta lo más bajo de la sección del aviso (su borde de abajo)
      480 –  540 ms  toca y se aplasta apenas
      540 –  900 ms  rebota UNA vez: sube suave al centro de la sección y ahí se queda

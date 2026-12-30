@@ -90,7 +90,7 @@ function FilaCotizacion({ cotizacion: c, hoy }: { cotizacion: CotizacionMaquila;
 
   return (
     <div
-      className={`flex flex-col gap-2 border-t border-tinta/10 px-5 py-3 transition-colors duration-150 hover:bg-tinta/[0.025] @min-[640px]:items-center @min-[640px]:gap-x-4 @min-[640px]:gap-y-0 ${COLUMNAS}`}
+      className={`flex flex-col gap-2 border-t border-tinta/10 px-5 py-3 transition-colors duration-(--t-resp) hover:bg-tinta/[0.025] @min-[640px]:items-center @min-[640px]:gap-x-4 @min-[640px]:gap-y-0 ${COLUMNAS}`}
     >
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold leading-normal text-tinta">{c.categoriaNombre}</p>

@@ -24,7 +24,7 @@
     border-radius: var(--radius-md);
     background: var(--color-tinta);
     pointer-events: none;
-    transition: translate 320ms var(--ease-cayla), width 320ms var(--ease-cayla);
+    transition: translate var(--t-cambio) var(--ease-cayla), width var(--t-cambio) var(--ease-cayla);
   }
   .paginas[data-quieta] .paginas-pista { transition: none; }
   .paginas-n {
@@ -44,7 +44,7 @@
     line-height: 1;
     white-space: nowrap;
     color: color-mix(in srgb, var(--color-tinta) 75%, transparent);
-    transition: color 200ms var(--ease-cayla), background-color 150ms;
+    transition: color var(--t-resp) var(--ease-cayla), background-color var(--t-resp);
   }
   @media (hover: hover) {
     .paginas-n:hover:not([aria-current="page"]):not([aria-disabled="true"]):not(:disabled) {
@@ -59,7 +59,7 @@
     color: color-mix(in srgb, var(--color-tinta) 28%, transparent); /* contraste: no aplica — botón deshabilitado (WCAG lo exime) */
     pointer-events: none;
   }
-  .paginas-n svg { width: 16px; height: 16px; flex-shrink: 0; transition: translate 200ms var(--ease-cayla); }
+  .paginas-n svg { width: 16px; height: 16px; flex-shrink: 0; transition: translate var(--t-cambio) var(--ease-cayla); }
   @media (hover: hover) {
     .paginas-n.atras:hover svg { translate: -2px 0; }
     .paginas-n.adelante:hover svg { translate: 2px 0; }
@@ -114,7 +114,7 @@
   .avatar-40 { width: 40px; height: 40px; font-size: 15.5px; } /* letra-fija: las iniciales van dentro de su círculo y crecen con él */
   .avatar-80 { width: 80px; height: 80px; font-size: 29px; }
   /* La foto entra con un fundido (no salta sobre las iniciales). */
-  .avatar-foto { opacity: 0; transition: opacity 420ms var(--ease-cayla); }
+  .avatar-foto { opacity: 0; transition: opacity var(--t-hoja) var(--ease-cayla); }
   .avatar-foto-lista { opacity: 1; }
   /* De turno: el punto verde con su borde de papel. */
   .avatar-punto {
@@ -130,7 +130,7 @@
     box-shadow: 0 0 0 2px var(--color-papel);
   }
   .pila-personas { display: inline-flex; align-items: center; }
-  .pila-personas > .avatar { box-shadow: 0 0 0 2px var(--color-papel); transition: margin-left 240ms var(--ease-cayla); }
+  .pila-personas > .avatar { box-shadow: 0 0 0 2px var(--color-papel); transition: margin-left var(--t-cambio) var(--ease-cayla); }
   .pila-personas > .avatar + .avatar { margin-left: -6px; }
   @media (hover: hover) {
     .pila-personas:hover > .avatar + .avatar { margin-left: 2px; }
@@ -162,9 +162,9 @@
     border: 0;
     padding: 0;
     cursor: pointer;
-    transition: color 200ms var(--ease-cayla);
+    transition: color var(--t-resp) var(--ease-cayla);
   }
-  .enlace-ver svg { width: 12px; height: 12px; flex-shrink: 0; transition: translate 220ms var(--ease-cayla); }
+  .enlace-ver svg { width: 12px; height: 12px; flex-shrink: 0; transition: translate var(--t-cambio) var(--ease-cayla); }
   @media (hover: hover) {
     .enlace-ver:hover:not(:disabled) { color: var(--color-rojo-profundo); }
     .enlace-ver:hover:not(:disabled) svg { translate: 3px 0; }

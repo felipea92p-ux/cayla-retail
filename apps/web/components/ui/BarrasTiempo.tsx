@@ -11,7 +11,7 @@ import type { CSSProperties, ReactNode } from "react";
    · Un valor negativo crece hacia abajo desde la raya del cero (lo que se vendió menos que ayer).
    · Al pasar el mouse, la barra se oscurece y un globito dice lo que pasa la pantalla (`tip`). Con `respuesta`, cada barra es un botón
      (Por pagar filtra la lista con la semana que se toca).
-   · Crecen desde abajo en cascada una vez al verse (560 ms, 34 ms entre barras); la cifra aparece al final.
+   · Crecen desde abajo en cascada una vez al verse (`--t-momento`, 18 ms entre barras); la cifra aparece al final.
    Sin JavaScript propio: sirve en un Server Component. Registro: docs/unificar/grafico.barras.md. Nunca una fila de barras a mano.
    ==================================================================== */
 

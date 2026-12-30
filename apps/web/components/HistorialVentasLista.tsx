@@ -146,7 +146,7 @@ function FilaVenta({
   const subtitulo = subtituloDePrendas(v.piezas, v.unidades);
   const meta = [v.hora, nombreCortoSede(v.ubicacion), v.clienta ?? "Cliente varios", v.vendedor && `Vendido por ${v.vendedor}`].filter(Boolean).join(" · ");
   return (
-    <li data-guia="historial.venta" className="group relative rounded-campo transition-colors duration-200 hover:bg-tinta/[0.025] focus-within:bg-tinta/[0.025] [&+&]:border-t [&+&]:border-dashed [&+&]:border-tinta/10">
+    <li data-guia="historial.venta" className="group relative rounded-campo transition-colors duration-(--t-resp) hover:bg-tinta/[0.025] focus-within:bg-tinta/[0.025] [&+&]:border-t [&+&]:border-dashed [&+&]:border-tinta/10">
       <button
         type="button"
         onClick={onAbrir}
@@ -200,7 +200,7 @@ function FilaVenta({
                     href="/vender/comprobantes/por-reintentar"
                     data-guia="historial.venta-sunat"
                     title="Resolverlo en Comprobantes ▸ Por enviar"
-                    className="area-dedo relative z-10 rounded-full transition-shadow hover:ring-1 hover:ring-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-rojo"
+                    className="area-dedo relative z-10 rounded-full transition-shadow duration-(--t-cambio) hover:ring-1 hover:ring-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-rojo"
                   >
                     <Chip tono={TONO_COMPROBANTE[v.comprobante.estado]}>{ESTADO_ETIQUETA[v.comprobante.estado]}</Chip>
                   </Link>
@@ -236,7 +236,7 @@ function Racimo({ piezas, anulada }: { piezas: PrendaDeVenta[]; anulada: boolean
   return (
     <span
       aria-hidden
-      className={`historial-pila flex shrink-0 items-center transition-transform duration-500 ease-[var(--ease-cayla)] group-hover:scale-105 ${anulada ? "opacity-45 saturate-50" : ""}`}
+      className={`historial-pila flex shrink-0 items-center transition-transform duration-(--t-momento) ease-[var(--ease-cayla)] group-hover:scale-105 ${anulada ? "opacity-45 saturate-50" : ""}`}
     >
       {visibles.map((p, i) => (
         <span key={i} className={`relative ${i > 0 ? "-ml-3" : ""}`} style={{ zIndex: visibles.length - i }}>

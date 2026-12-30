@@ -37,7 +37,7 @@ export function HistoriaPermisos({ clientaId, clave }: { clientaId: string; clav
         <span>
           Historial de permisos <span className="tabular-nums text-tinta/45">· {eventos.length}</span>
         </span>
-        <span aria-hidden className="text-base leading-none text-tinta/45 transition-transform duration-200 ease-cayla group-open:rotate-45">
+        <span aria-hidden className="text-base leading-none text-tinta/45 transition-transform duration-(--t-cambio) ease-cayla group-open:rotate-45">
           +
         </span>
       </summary>

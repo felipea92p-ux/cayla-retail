@@ -364,7 +364,7 @@ export function ComboBuscable<T extends string>({
             role="listbox"
             aria-label={etiquetaAccesible}
             onScroll={limite == null ? alHacerScroll : undefined}
-            // `anim-revelar`: la misma entrada que el resto de los combos y que el selector de sede (240 ms, sin espera).
+            // `anim-revelar`: la misma entrada que el resto de los combos y que el selector de sede (`--t-cambio`, sin espera).
             // Era el único que aparecía de golpe; la lista se monta una vez por apertura, así que tipear no la repite.
             className="anim-revelar lista-flotante z-50 overflow-y-auto rounded-xl py-1.5"
           >
@@ -398,7 +398,7 @@ export function ComboBuscable<T extends string>({
               >
                 <span
                   aria-hidden
-                  className={`absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-rojo transition-transform duration-200 ease-cayla ${o.valor === valor ? "scale-y-100" : "scale-y-0"}`}
+                  className={`absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-rojo transition-transform duration-(--t-cambio) ease-cayla ${o.valor === valor ? "scale-y-100" : "scale-y-0"}`}
                 />
                 <span className="min-w-0 flex-1">
                   {o.icono && <span className="mr-2.5 inline-block align-middle">{o.icono}</span>}

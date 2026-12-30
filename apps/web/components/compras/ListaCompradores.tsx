@@ -118,7 +118,7 @@ function FilaPersona({ f }: { f: FilaComprador }) {
             </>
           )}
         </span>
-        <ChevronRight aria-hidden className="hidden h-4 w-4 shrink-0 text-tenue transition-transform duration-300 sm:block [@media(hover:hover)]:group-hover:translate-x-0.5" />
+        <ChevronRight aria-hidden className="hidden h-4 w-4 shrink-0 text-tenue transition-transform duration-(--t-cambio) sm:block [@media(hover:hover)]:group-hover:translate-x-0.5" />
       </Link>
     </li>
   );

@@ -5,11 +5,11 @@
  *
  * LO QUE VIGILA. Que lo que llega sin orden de compra se reciba con el mismo conteo y los mismos pendientes que un envío de Compras: la
  * sede lo abre al llegar («¿de quién?»), cuenta por categoría y cierra. Como no hubo guía, nada falta ni sobra (no deja deudas). El costo
- * sigue ADR-0330: lo escribe solo quien ve el dinero de Compras, y lo que entra sin costo no toca el costo de la prenda.
+ * lo escribe quien recibe (20261107194000) y sin él la prenda no entra al stock (20261229232000).
  *
  * QUÉ PRUEBA (cada caso en su transacción con ROLLBACK, con los candados diferidos revisados al final; las migraciones se cargan DOS
  * veces dentro de cada caso). Las personas son las de `pendientes_de_envio.mjs`.
- *   S  SIN AVISO: abrir (sede, proveedor, token, permisos); contar y cerrar sin costo; la regla del costo; el costo fuera de lo normal; lo pendiente se termina igual
+ *   S  SIN AVISO: abrir (sede, proveedor, token, permisos); contar y cerrar (sin costo no entra); la regla del costo; el costo fuera de lo normal; lo pendiente se termina igual
  *      (la prenda nueva con el proveedor del envío); el formulario de la fase 4 no lo cierra, y se reabre sin freno.
  *   P  SIN PROVEEDOR (Felipe 2026-10-14): se abre y se cuenta sin saber de quién es; el cierre lo pide; se pone una sola vez y se pasa
  *      a lo contado; sus permisos.
@@ -104,6 +104,8 @@ const MIGRACIONES = SIN_MIGRACION
       "20261217004000_prenda_sigue_en_su_linea_de_recibir.sql",
       // Con dos proveedores, el que trajo la marca la última vez (casos Y, ADR-0752).
       "20261222195000_proveedor_sugerido_y_sin_marca_por_confirmar.sql",
+      // Sin costo y sin precio de venta, la prenda no entra al stock (caso S2, ADR-0699).
+      "20261229232000_sin_costo_ni_precio_no_entra_al_stock.sql",
     ]
       .map((f) =>
         readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8")
@@ -418,6 +420,10 @@ const DEC = (item, { costo = null, confirma = false, falt = null, sobr = null, n
     sobrante_causa: sobr ? `'${sobr}'` : "null::text",
     nota: nota ? `'${nota}'` : "null::text",
   });
+// Lo que cuesta cada prenda de la prueba: sin costo no entra al stock (ADR-0699, act. 2026-12-29 c).
+const CHOMPA = { costo: 25 };
+const GORRO = { costo: 12 };
+const GORRO_SIN_MARCA = { costo: 10 };
 const CIERRA = (envio, decs, { nota = "null::text", token = "null::uuid", version = null } = {}) =>
   `pg_temp.cierra(:'${envio}', ${version ?? `:v_${envio}`}, ${A(...decs)}, ${nota}, ${token})`;
 const RESUELVE = (envio, item, pendiente, sep, { confirma = false, token = "null::uuid" } = {}) =>
@@ -503,15 +509,20 @@ caso(
     "responsable_requerido / recibir_sin_modulo",
 );
 caso(
-  "S2 contar y cerrar: todo es «fuera de la guía» y nada sobra; entra sin costo y no toca el costo de la prenda; lo demás queda pendiente",
+  "S2 contar y cerrar: todo es «fuera de la guía» y nada sobra; sin costo no entra nada (20261229232000), con el suyo entra; lo demás queda pendiente",
   `${MICAELA_RECIBE}
    ${SIN_AVISO("d")}
    select ${EXTRA("d", "cat2", 3, SEP([["prod_g", 3, [V("pg_s", 3)]]]))} \\g /dev/null
    select ${EXTRA("d", "cat", 5, SEP([["prod_p", 2, [V("pv_s", 2)]]], [[1, "Chompa con lazo"]]))} \\g /dev/null
    ${VERS("d", [], [1, 2])}
-   select ${CIERRA("d", [DEC(1), DEC(2)])} as r \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1), DEC(2)])}) as sin_costo \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, GORRO), DEC(2)])}) as a_medias \\gset
    reset role;
-   select concat_ws(' / ',
+   select (select count(*) from retail.despacho_recibidos r where r.despacho_id = :'d') as nada \\gset
+   ${como(MICAELA)}${EN_TIENDA}
+   select ${CIERRA("d", [DEC(1, GORRO), DEC(2, CHOMPA)])} as r \\gset
+   reset role;
+   select concat_ws(' / ', :'sin_costo', :'a_medias', :'nada',
      concat_ws(':', :'r'::jsonb ->> 'unidades', :'r'::jsonb ->> 'contadas', :'r'::jsonb ->> 'por_detallar', :'r'::jsonb ->> 'faltan',
                :'r'::jsonb ->> 'sobran'),
      (select count(*) from retail.despacho_diferencias where despacho_id = :'d'),
@@ -520,7 +531,9 @@ caso(
      (select string_agg((l.proveedor_id = :'prov'::uuid)::text, ',') from retail.lotes l where l.despacho_id = :'d'),
      (select string_agg(x.tipo || '=' || x.cantidad, ',') from retail.despacho_pendientes x where x.despacho_id = :'d'),
      (select ${limpio("a.descripcion")} from retail.actividad a where a.registro_id = :'d'::text and a.accion = 'despacho_sin_aviso'));`,
-  "5:8:3:0:0 / 0 / sin costo,sin costo / 12.00 / 25.00 / 3 / 2 / true / crear=1 / abrió ENV: llegó sin aviso de Proveedor Conteo Prueba",
+  "P0001|recepcion_falta_costo|Falta el costo de Chompa Catálogo Conteo y de 1 prenda más. Sin costo no entra al stock. / " +
+    "P0001|recepcion_falta_costo|Falta el costo de Chompa Catálogo Conteo. Sin costo no entra al stock. / 0 / " +
+    "5:8:3:0:0 / 0 / 12.00,25.00 / 12.00 / 25.00 / 3 / 2 / true / crear=1 / abrió ENV: llegó sin aviso de Proveedor Conteo Prueba",
 );
 caso(
   "S3 el costo: quien recibe lo escribe aunque no vea el dinero de Compras (también una terminal, 20261107194000), y promedia",
@@ -535,7 +548,7 @@ caso(
   "OK / 15.00 / 15.00",
 );
 caso(
-  "S3b un costo fuera de lo normal pide confirmar también sin aviso (la causa vacía no lo salta): sin confirmar no entra nada; confirmado, entra; sin costo, no pregunta",
+  "S3b un costo fuera de lo normal pide confirmar también sin aviso (la causa vacía no lo salta): sin confirmar no entra nada; confirmado, entra",
   `${MICAELA_RECIBE}
    ${SIN_AVISO("d")}
    select ${EXTRA("d", "cat2", 3, SEP([["prod_g", 3, [V("pg_s", 3)]]]))} \\g /dev/null
@@ -571,7 +584,7 @@ caso(
    ${SIN_AVISO("d")}
    select ${EXTRA("d", "cat2", 3, SEP([["prod_g", 3, [V("pg_s", 3)]]]))} \\g /dev/null
    ${VERS("d", [], [1])}
-   select ${CIERRA("d", [DEC(1)])} as r \\gset
+   select ${CIERRA("d", [DEC(1, GORRO)])} as r \\gset
    select pg_temp.h(pg_temp.corrige(:'d', :'prov2', 'Era de otro')) as micaela \\gset
    ${como(SANDRA)}${SIN_ENCABEZADOS}
    select pg_temp.h(pg_temp.corrige(:'d', :'prov2', 'x')) as sin_motivo \\gset
@@ -593,7 +606,7 @@ caso(
    ${SIN_AVISO("d", { prov: "null::uuid" })}
    select ${EXTRA("d", "cat2", 3, SEP([["prod_g", 3, [V("pg_s", 3)]]]))} \\g /dev/null
    ${VERS("d", [], [1])}
-   select pg_temp.e(${CIERRA("d", [DEC(1)])}) as cierra \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, GORRO)])}) as cierra \\gset
    ${como(SANDRA)}${SIN_ENCABEZADOS}
    select pg_temp.e(pg_temp.corrige(:'d', :'prov2', 'Compras dijo que era de otro')) as bien \\gset
    reset role;
@@ -608,7 +621,7 @@ const SIN_AVISO_CON_DOS_MODELOS = `${MICAELA_RECIBE}
    ${SIN_AVISO("d")}
    select ${EXTRA("d", "cat2", 5, SEP([], [[3, "Modelo Tres"], [2, "Modelo Dos"]]))} \\g /dev/null
    ${VERS("d", [], [1])}
-   select ${CIERRA("d", [DEC(1)])} as r \\gset
+   select ${CIERRA("d", [DEC(1, GORRO)])} as r \\gset
    reset role;
    select id as pend3 from retail.despacho_pendientes where despacho_id = :'d' and descripcion = 'Modelo Tres' \\gset
    select id as pend2 from retail.despacho_pendientes where despacho_id = :'d' and descripcion = 'Modelo Dos' \\gset
@@ -714,12 +727,12 @@ caso(
   "4 / combinacion_no_nacio_aqui / combinacion_ultima / OK / 0 / combinacion_repartida / false,false / 2 / 1",
 );
 caso(
-  "S4 lo pendiente se termina igual: la prenda nueva se crea con el proveedor del envío y entra sin costo",
+  "S4 lo pendiente se termina igual: la prenda nueva se crea con el proveedor del envío y entra con el costo de su línea",
   `${MICAELA_RECIBE}
    ${SIN_AVISO("d")}
    select ${EXTRA("d", "cat", 4, SEP([], [[4, "Chompa nueva"]]))} \\g /dev/null
    ${VERS("d", [], [1])}
-   select ${CIERRA("d", [DEC(1)])} \\g /dev/null
+   select ${CIERRA("d", [DEC(1, CHOMPA)])} \\g /dev/null
    reset role;
    select id as pend from retail.despacho_pendientes where despacho_id = :'d' \\gset
    ${como(MICAELA)}${EN_TIENDA}
@@ -734,7 +747,7 @@ caso(
      (select pr.proveedor_id = :'prov' from retail.productos pr where pr.id = :'prod_sa'),
      :'r'::jsonb ->> 'entraron', (select estado from retail.despacho_pendientes where id = :'pend'), ${STOCK_TRU("v_sa")},
      (select coalesce(string_agg(coalesce(r.costo_unitario::text, 'sin costo'), ','), '-') from retail.despacho_recibidos r where r.pendiente_id = :'pend'));`,
-  "OK / t / 4 / resuelto / 4 / sin costo",
+  "OK / t / 4 / resuelto / 4 / 25.00",
 );
 caso(
   "S5 el formulario de la fase 4 no cierra un envío sin aviso; se reabre sin freno (no deja deudas) y se vuelve a cerrar",
@@ -743,13 +756,13 @@ caso(
    select ${EXTRA("d", "cat2", 2, SEP([["prod_g", 2, [V("pg_s", 2)]]]))} \\g /dev/null
    select pg_temp.e(pg_temp.recibe(:'d', :v_d, '[]'::jsonb, ${A(J({ categoria_id: ":'cat2'", marca_id: ":'marca'", costo_unitario: "null::numeric", variantes: A(V("pg_s", 2)), sobrante_causa: "'regalo'" }))}, null, null)) as fase4 \\gset
    ${VERS("d", [], [1])}
-   select ${CIERRA("d", [DEC(1)])} \\g /dev/null
+   select ${CIERRA("d", [DEC(1, GORRO)])} \\g /dev/null
    ${VER("d")}
    select pg_temp.e(${REABRE("d", "Llegó otra bolsa")}) as reabre \\gset
    select ${EXTRA("d", "cat2", 3, SEP([["prod_g", 1, [V("pg_s", 1)]]]), "1")} \\g /dev/null
    ${VERS("d", [], [1])}
    ${VER("d")}
-   select ${CIERRA("d", [DEC(1)])} as r \\gset
+   select ${CIERRA("d", [DEC(1, GORRO)])} as r \\gset
    reset role;
    select concat_ws(' / ', :'fase4', :'reabre', :'r'::jsonb ->> 'unidades', :'r'::jsonb ->> 'sobran', ${STOCK_TRU("pg_s")},
      (select count(*) from retail.despacho_diferencias where despacho_id = :'d'));`,
@@ -768,11 +781,11 @@ caso(
    select pg_temp.h(pg_temp.guarda(:'d', null, 1, ${VACIO}, null::int, null::int, :'prov', :'cat', :'marca')) as con_prov \\gset
    select pg_temp.conteos(:'d') as c \\gset
    ${VERS("d", [], [1, 2])}
-   select pg_temp.h(${CIERRA("d", [DEC(1), DEC(2)])}) as sin_prov \\gset
+   select pg_temp.h(${CIERRA("d", [DEC(1, GORRO), DEC(2)])}) as sin_prov \\gset
    select pg_temp.e(pg_temp.pone(:'d', :'prov')) as pone \\gset
    select pg_temp.pone(:'d', :'prov') ->> 'repetido' as otra_vez \\gset
    select pg_temp.h(pg_temp.pone(:'d', :'prov2')) as otro \\gset
-   select pg_temp.e(${CIERRA("d", [DEC(1), DEC(2)])}) as cierra \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, GORRO), DEC(2)])}) as cierra \\gset
    reset role;
    select concat_ws(' / ',
      concat_ws(':', :'c'::jsonb ->> 'proveedor_por_confirmar', jsonb_array_length(:'c'::jsonb -> 'proveedores')),
@@ -798,7 +811,7 @@ caso(
    select pg_temp.h(pg_temp.pone_marca(:'d', null, gen_random_uuid())) as inactivo \\gset
    select pg_temp.e(pg_temp.pone_marca(:'d', null, :'prov2')) as pone \\gset
    ${VERS("d", [], [1, 2, 3])}
-   select pg_temp.e(${CIERRA("d", [DEC(1), DEC(2), DEC(3)])}) as cierra \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, CHOMPA), DEC(2), DEC(3)])}) as cierra \\gset
    select pg_temp.h(pg_temp.pone_marca(:'d', null, :'prov')) as cerrado \\gset
    reset role;
    select concat_ws(' / ', :'por_marca', :'elegido', :'sin_marca',
@@ -945,7 +958,7 @@ caso(
    select pg_temp.e(pg_temp.guarda(:'d', null, 4, ${SEP([["prod_sm", 2, [V("sm_s", 2)]]], [[2, "Gorro tejido"]])}, null::int, null::int, null::uuid, :'cat2', null::uuid)) as guarda \\gset
    select pg_temp.h(pg_temp.guarda(:'d', null, 1, ${SEP([["prod_g", 1]])}, null::int, null::int, null::uuid, :'cat2', null::uuid)) as ajena \\gset
    ${VERS("d", [], [1])}
-   select pg_temp.e(${CIERRA("d", [DEC(1)])}) as cierra \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, GORRO_SIN_MARCA)])}) as cierra \\gset
    reset role;
    select id as pend from retail.despacho_pendientes where despacho_id = :'d' and tipo = 'crear' \\gset
    ${como(MICAELA)}${EN_TIENDA}
@@ -1074,7 +1087,7 @@ const CON_PRENDA = `${MICAELA_RECIBE}
    select coalesce((select cantidad from retail.stock where variante_id = :'pv_s' and ubicacion_id = :'tru' and sububicacion_id = retail.fn_sububicacion_por_defecto(:'tru', 'entrada')), 0) as antes \\gset
    ${como(MICAELA)}${EN_TIENDA}
 `;
-const LLEVA = (n, { ver = ":'ver'", token = "gen_random_uuid()", prod = ":'prod_p'", costo = "null::numeric", conf = "false", extra = ":'extra'" } = {}) =>
+const LLEVA = (n, { ver = ":'ver'", token = "gen_random_uuid()", prod = ":'prod_p'", costo = "25", conf = "false", extra = ":'extra'" } = {}) =>
   `pg_temp.lleva(:'d', null, ${extra}, ${ver}, ${prod}, ${A(V("pv_s", n))}, ${costo}, ${conf}, ${token})`;
 const EN_ALMACEN = `(select coalesce(sum(s.cantidad), 0) from retail.stock s where s.variante_id = :'pv_s' and s.ubicacion_id = :'tru' and s.sububicacion_id = retail.fn_sububicacion_por_defecto(:'tru', 'entrada'))`;
 const CUENTAS_D = `(select c.contadas || ':' || c.en_stock || ':' || c.sin_separar from retail.fn_envio_cuentas(array[:'d'::uuid]) c)`;
@@ -1114,11 +1127,11 @@ caso(
 caso(
   "A4 quien recibe escribe el costo de lo que lleva al stock, aunque no vea el dinero de Compras (20261107194000)",
   `${CON_PRENDA}
-   select pg_temp.e(${LLEVA(1, { costo: "1" })}) as con_costo \\gset
+   select pg_temp.e(${LLEVA(1, { costo: "26" })}) as con_costo \\gset
    reset role;
    -- El costo de la prenda queda en su conteo (costos_prendas) y entra con ella.
    select concat_ws(' / ', :'con_costo', (select k.costos_prendas ->> lower(:'prod_p') from retail.despacho_conteos k where k.despacho_id = :'d'));`,
-  "OK / 1",
+  "OK / 26",
 );
 caso(
   "A5 lo que ya salió cuenta al cierre final; el cierre no lo mete dos veces",
@@ -1212,8 +1225,8 @@ caso(
    select k.version as ver2, k.extra_posicion as ex2 from retail.despacho_conteos k where k.despacho_id = :'d' and k.marca_id = :'marca2' \\gset
    select ${STOCK_TRU("pv_s")} + ${STOCK_TRU("pvb_s")} as antes \\gset
    ${como(MICAELA)}${EN_TIENDA}
-   select pg_temp.lleva(:'d', null, :ex1, :ver1, :'prod_p', ${A(V("pv_s", 5))}, null::numeric, false, gen_random_uuid()) as r1 \\gset
-   select pg_temp.lleva(:'d', null, :ex2, :ver2, :'prod_b', ${A(V("pvb_s", 3))}, null::numeric, false, gen_random_uuid()) as r2 \\gset
+   select pg_temp.lleva(:'d', null, :ex1, :ver1, :'prod_p', ${A(V("pv_s", 5))}, 25, false, gen_random_uuid()) as r1 \\gset
+   select pg_temp.lleva(:'d', null, :ex2, :ver2, :'prod_b', ${A(V("pvb_s", 3))}, 20, false, gen_random_uuid()) as r2 \\gset
    reset role;
    select id as pc from retail.proveedores where por_confirmar \\gset
    select (select l.id from retail.lotes l where l.despacho_id = :'d' and l.proveedor_id = :'pc') as lote_pc \\gset
@@ -1254,7 +1267,7 @@ caso(
    insert into retail.sububicaciones (ubicacion_id, nombre, tipo)
    select :'tru', 'Cuarentena prueba', 'cuarentena' where not exists (select 1 from retail.sububicaciones s where s.ubicacion_id = :'tru' and s.tipo = 'cuarentena');
    ${CON_PRENDA}
-   select pg_temp.lleva(:'d', null, :'extra', :'ver', :'prod_p', ${A(J({ variante_id: ":'pv_s'", cantidad: 3, danadas: 1, danada_solucion: "'pendiente'" }))}, null::numeric, false, gen_random_uuid()) as r \\gset
+   select pg_temp.lleva(:'d', null, :'extra', :'ver', :'prod_p', ${A(J({ variante_id: ":'pv_s'", cantidad: 3, danadas: 1, danada_solucion: "'pendiente'" }))}, 25, false, gen_random_uuid()) as r \\gset
    select pg_temp.h(pg_temp.corrige_salida((:'r'::jsonb ->> 'salida_id')::uuid, 'Era otra talla', gen_random_uuid())) as no_se \\gset
    reset role;
    select concat_ws(' / ', pg_temp.e(:'r'::jsonb), :'no_se',
@@ -1269,8 +1282,8 @@ caso(
    update retail.despacho_conteos k set costo_unitario = 200 where k.despacho_id = :'d';
    ${como(FELIPE)}
    select set_config('request.headers', json_build_object('x-responsable', :'felipe_p', 'x-ubicacion', :'tru')::text, true) \\g /dev/null
-   select pg_temp.h(${LLEVA(1)}) as pide \\gset
-   select ${LLEVA(1, { conf: "true" })} as confirma \\gset
+   select pg_temp.h(${LLEVA(1, { costo: "null::numeric" })}) as pide \\gset
+   select ${LLEVA(1, { costo: "null::numeric", conf: "true" })} as confirma \\gset
    reset role;
    select concat_ws(' / ', :'pide', pg_temp.e(:'confirma'::jsonb), (select count(*) from retail.despacho_salidas s where s.despacho_id = :'d'));`,
   "recepcion_costo_atipico / OK / 1",
@@ -1309,7 +1322,7 @@ caso(
    ${VERSION_DE_D}
    select pg_temp.e(pg_temp.guarda(:'d', null, 10, ${SEP([["prod_p", 6, [V("pv_s", 6)]]])}, :ver, :extra, null::uuid, :'cat', :'marca')) as mas \\gset
    ${VERS("d", [], [1])}
-   select pg_temp.e(${CIERRA("d", [DEC(1)])}) as cierra \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, CHOMPA)])}) as cierra \\gset
    reset role;
    select concat_ws(' / ', :'lee', :'guarda', :'lleva', :'mas', :'cierra', ${EN_ALMACEN} - :antes, (select estado from retail.despachos where id = :'d'));`,
   "1 / OK / OK / OK / OK / 10 / cerrado",
@@ -1319,7 +1332,7 @@ caso(
   `${CON_PRENDA}
    ${CAMBIA_MARCA}
    ${VERS("d", [], [1])}
-   select pg_temp.e(${CIERRA("d", [DEC(1)])}) as cierra \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, CHOMPA)])}) as cierra \\gset
    reset role;
    select id as pend from retail.despacho_pendientes where despacho_id = :'d' and producto_id = :'prod_p' and estado = 'pendiente' \\gset
    ${como(MICAELA)}${EN_TIENDA}
@@ -1450,9 +1463,9 @@ caso(
    select pg_temp.e(pg_temp.guarda(:'d', null, 3, ${SEP([["prod_sm", 2, [V("sm_s", 2)]]])}, null::int, null::int, null::uuid, :'cat2', null::uuid)) as guarda \\gset
    select ${EXTRA("d", "cat", 1)} \\g /dev/null
    ${VERS("d", [], [1, 2])}
-   select pg_temp.e(${CIERRA("d", [DEC(1), DEC(2)])}) as frena \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, GORRO_SIN_MARCA), DEC(2)])}) as frena \\gset
    select pg_temp.e(pg_temp.pone_marca(:'d', :'marca', :'prov')) as pone \\gset
-   select pg_temp.e(${CIERRA("d", [DEC(1), DEC(2)])}) as cierra \\gset
+   select pg_temp.e(${CIERRA("d", [DEC(1, GORRO_SIN_MARCA), DEC(2)])}) as cierra \\gset
    select pg_temp.conteos(:'d') ->> 'proveedor_por_confirmar' as por_confirmar \\gset
    reset role;
    select ${DE_LAS_LINEAS("d")} as lineas \\gset

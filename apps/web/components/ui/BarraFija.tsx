@@ -41,7 +41,7 @@ export function BarraFija({
   /** Una línea de aviso ARRIBA de las cifras (Recibir: lo que impide recibir). Vacía = no ocupa lugar. */
   aviso?: ReactNode;
   className?: string;
-  /** Sin esta prop la barra está siempre puesta (Recibir la monta solo cuando hace falta). Con ella, la barra SUBE al aparecer (420 ms) y BAJA al irse (240 ms, más corto: es un panel que se va) en vez de aparecer y desaparecer de un corte; sigue montada, inerte y oculta a los lectores de pantalla mientras está abajo (Por pagar, 2026-09-19). */
+  /** Sin esta prop la barra está siempre puesta (Recibir la monta solo cuando hace falta). Con ella, la barra SUBE al aparecer (`--t-hoja`) y BAJA al irse (`--t-cambio`, más corto: es un panel que se va) en vez de aparecer y desaparecer de un corte; sigue montada, inerte y oculta a los lectores de pantalla mientras está abajo (Por pagar, 2026-09-19). */
   visible?: boolean;
   /** Piso de ancho del resumen, como clase de Tailwind (`min-w-[17rem]`). Por defecto el resumen puede encogerse hasta 0 (`min-w-0`) y,
    *  en una barra angosta (una tablet con el lateral abierto), se aplasta contra los botones antes de que estos bajen a su propia línea;
@@ -59,7 +59,7 @@ export function BarraFija({
       // Escondida baja su alto más el aire de la isla y la barrita del iPhone, para que no asome su borde.
       className={`barra-abajo z-20 block overflow-hidden p-0 ${ESCRITORIO} ${
         animada
-          ? `${visible ? "translate-y-0 transition-transform duration-[420ms] ease-cayla" : "pointer-events-none translate-y-[calc(100%+3rem+env(safe-area-inset-bottom))] transition-transform duration-[240ms] ease-salida"}`
+          ? `${visible ? "translate-y-0 transition-transform duration-(--t-hoja) ease-cayla" : "pointer-events-none translate-y-[calc(100%+3rem+env(safe-area-inset-bottom))] transition-transform duration-(--t-cambio) ease-salida"}`
           : ""
       } ${className}`}
     >

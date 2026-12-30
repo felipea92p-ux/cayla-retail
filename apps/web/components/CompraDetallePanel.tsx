@@ -105,7 +105,7 @@ export function CompraAcciones({
             </Boton>
           ) : (
             vigente && compra.saldo <= 0 && (
-              <button type="button" disabled className="label-cayla inline-flex cursor-default items-center gap-2 rounded-md bg-verde px-4 py-3 text-xs text-crema transition-colors duration-500">
+              <button type="button" disabled className="label-cayla inline-flex cursor-default items-center gap-2 rounded-md bg-verde px-4 py-3 text-xs text-crema transition-colors duration-(--t-resp)">
                 <Check aria-hidden className="h-4 w-4" />
                 Pagado
               </button>

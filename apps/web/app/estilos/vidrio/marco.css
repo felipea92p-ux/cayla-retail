@@ -39,7 +39,7 @@
   --lienzo-alto: var(--color-crema);
   --lienzo-bajo: color-mix(in srgb, var(--color-hueso) 46%, var(--color-crema));
   background: linear-gradient(180deg, var(--lienzo-alto), var(--lienzo-bajo));
-  animation: marco-lienzo-entra 1.4s var(--ease-cayla) both;
+  animation: marco-lienzo-entra var(--t-hoja) var(--ease-cayla) both;
 }
 @keyframes marco-lienzo-entra {
   from { opacity: 0; }
@@ -122,7 +122,7 @@
 .marco-fila[data-fila-activa] { padding-left: calc(var(--fila-x) + 8px); }
 /* El corrimiento se anima solo con el menú abierto: plegado, el ícono va al centro y no hay nada que correr. */
 .marco-riel:not([data-compacto]) .marco-fila {
-  transition: color 200ms var(--ease-cayla), background-color 250ms var(--ease-cayla), padding-left 380ms var(--ease-cayla);
+  transition: color var(--t-resp) var(--ease-cayla), background-color var(--t-resp) var(--ease-cayla), padding-left var(--t-hoja) var(--ease-cayla);
 }
 .marco-corto { display: none; }
 
@@ -141,10 +141,10 @@
   opacity: 0;
   background: var(--menu-activa-fondo);
   box-shadow: var(--menu-activa-sombra);
-  transition: top 380ms var(--ease-cayla), height 380ms var(--ease-cayla), left 380ms var(--ease-cayla), width 380ms var(--ease-cayla), opacity 250ms var(--ease-cayla);
+  transition: top var(--t-hoja) var(--ease-cayla), height var(--t-hoja) var(--ease-cayla), left var(--t-hoja) var(--ease-cayla), width var(--t-hoja) var(--ease-cayla), opacity var(--t-cambio) var(--ease-cayla);
 }
 .marco-gota[data-lista] { opacity: 1; }
-.marco-gota[data-quieta] { transition: opacity 250ms var(--ease-cayla); }
+.marco-gota[data-quieta] { transition: opacity var(--t-cambio) var(--ease-cayla); }
 .marco-gota::after {
   content: "";
   position: absolute;
@@ -162,7 +162,7 @@
    ya está dentro de una. */
 .lateral-hijos[data-bandeja] > div {
   border-radius: var(--radius-campo);
-  transition: margin 300ms var(--ease-cayla), padding 300ms var(--ease-cayla), background-color 300ms var(--ease-cayla), box-shadow 300ms var(--ease-cayla);
+  transition: margin var(--t-cambio) var(--ease-cayla), padding var(--t-cambio) var(--ease-cayla), background-color var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla);
 }
 .lateral-hijos[data-bandeja][data-abierto="true"] > div {
   margin: 2px 0 6px;
@@ -174,7 +174,7 @@
 /* El despliegue (reemplaza al de globals.css, que crecía en 300 ms y solo hacía aparecer las hijas: el alto empujaba de golpe
    todo lo de abajo, «muy brusco»). La caja crece en 460 ms con la curva que frena; cada submódulo llega desde arriba 8 px,
    desenfocado, y se enfoca en cascada (38 ms de desfase desde los 80 ms). Al cerrar, 300 ms con la curva de salida y sin
-   cascada: un panel que se va, no uno que llega. Cerradas, las hijas siguen montadas (alto 0 e `inert`) para poder animarse.
+   cascada: un panel que se va, no uno que llega. Conserva estos tiempos y no los cuatro con nombre (ADR-0784): los pidió Felipe. Cerradas, las hijas siguen montadas (alto 0 e `inert`) para poder animarse.
    `> div >`, no un descendiente cualquiera (D-84): un subgrupo (Abastecimiento) mete OTRO `.lateral-hijos` dentro de una
    `.lateral-hijo`; sin acotarlo a SU hija directa, abrir Producción encendía de una las pantallas de Abastecimiento aunque el
    subgrupo siguiera cerrado (y al abrirlo después no tenían cascada propia). Acotado así, cada `.lateral-hijos` gobierna solo
@@ -218,7 +218,7 @@
   .cajon-lateral nav::-webkit-scrollbar { display: none; }
 }
 /* El ícono del módulo que se abre asiente una vez (solo al tocarlo: al cargar la página con un módulo abierto, quieto). */
-.marco-fila[data-asiente] .marco-icono { animation: marco-asiente 500ms var(--ease-cayla); }
+.marco-fila[data-asiente] .marco-icono { animation: marco-asiente var(--t-momento) var(--ease-cayla); }
 @keyframes marco-asiente {
   40% { scale: 0.86; }
 }
@@ -275,12 +275,12 @@
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   box-shadow: var(--plegar-sombra);
-  transition: left 300ms var(--ease-cayla), color 200ms var(--ease-cayla), scale 250ms var(--ease-cayla);
+  transition: left var(--t-cambio) var(--ease-cayla), color var(--t-resp) var(--ease-cayla), scale var(--t-cambio) var(--ease-cayla);
 }
 @media (min-width: 640px) {
   .marco-plegar { display: grid; }
 }
-.marco-plegar svg { width: 14px; height: 14px; transition: rotate 300ms var(--ease-cayla); }
+.marco-plegar svg { width: 14px; height: 14px; transition: rotate var(--t-cambio) var(--ease-cayla); }
 .marco-plegar[aria-expanded="false"] svg { rotate: 180deg; }
 @media (hover: hover) {
   .marco-plegar:hover { color: var(--color-tinta); scale: 1.1; }
@@ -400,7 +400,7 @@
   border-color: var(--color-borde-control);
   background: transparent;
   box-shadow: none;
-  transition: box-shadow 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla), background-color 200ms var(--ease-cayla);
+  transition: box-shadow var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), background-color var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .marco-buscador:hover {
@@ -491,7 +491,7 @@
   border: 1px solid var(--placa-borde);
   background: var(--placa-fondo);
   box-shadow: var(--placa-luz);
-  transition: margin 300ms var(--ease-cayla), padding 300ms var(--ease-cayla), background 250ms var(--ease-cayla), transform 250ms var(--ease-cayla);
+  transition: margin var(--t-cambio) var(--ease-cayla), padding var(--t-cambio) var(--ease-cayla), background var(--t-resp) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
 }
 .marco-yo-quien { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; border-radius: calc(var(--radius-cajon) - 20px); }
 .marco-yo-lente {
@@ -502,7 +502,7 @@
   border-radius: 999px;
   background: var(--lente-fondo);
   box-shadow: var(--lente-luz);
-  transition: transform 300ms var(--ease-cayla);
+  transition: transform var(--t-cambio) var(--ease-cayla);
 }
 .marco-yo-texto { display: flex; min-width: 0; flex: 1; flex-direction: column; line-height: 1.25; }
 .marco-yo-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-detalle); font-weight: 600; color: var(--color-tinta); }
@@ -518,7 +518,7 @@
   background: var(--gota-fondo);
   box-shadow: var(--gota-luz);
   color: color-mix(in srgb, var(--color-tinta) 70%, transparent);
-  transition: color 200ms, background 200ms, transform 250ms var(--ease-cayla);
+  transition: color var(--t-resp), background var(--t-resp), transform var(--t-cambio) var(--ease-cayla);
 }
 .marco-yo-salir:focus-visible, .marco-yo-quien:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
 @media (hover: hover) {
@@ -535,7 +535,7 @@
    Como la barra de un iPhone: en reposo, línea; la pantalla en que estás (y su grupo, si está cerrado: es la fila que lleva la marca) va
    con su dibujo LLENO de un vidrio tintado, además de la gota y la marca roja. Se ve también con el menú plegado, donde solo queda el ícono.
    La flecha del grupo no se llena. */
-.marco-fila svg:not([class*="chevron"]) path { transition: fill 200ms var(--ease-cayla); }
+.marco-fila svg:not([class*="chevron"]) path { transition: fill var(--t-resp) var(--ease-cayla); }
 .marco-fila[data-fila-activa] svg:not([class*="chevron"]) { color: var(--color-tinta); }
 .marco-fila[data-fila-activa] svg:not([class*="chevron"]) path { fill: color-mix(in srgb, currentColor 34%, transparent); }
 @media (prefers-reduced-motion: reduce) {
