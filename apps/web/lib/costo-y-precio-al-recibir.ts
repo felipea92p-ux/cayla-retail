@@ -49,6 +49,26 @@ export function faltaDelPrecio(e: PrecioEditado | undefined, yaEscrito = false):
 }
 
 /**
+ * Se escribió un precio y «el de hoy» todavía se está leyendo (internet lento): sin él no se sabe si lo escrito es un cambio, y llevar en ese
+ * rato metía la prenda al stock SIN guardar ese precio y sin decirlo (auditoría 2026-12-30, reproducido reteniendo la lectura). Se espera.
+ */
+export function precioSinElDeHoy(e: Pick<PrecioEditado, "actual" | "actualSede" | "valor" | "igual"> | undefined, alcance: "todas" | "sede"): boolean {
+  return !!e && !e.igual && e.valor.trim() !== "" && hoyDelPrecio({ actual: e.actual, actualSede: e.actualSede, alcance }) === undefined;
+}
+export const TEXTO_ESPERA_EL_PRECIO = "Todavía se está leyendo el precio de hoy. Espera un momento y vuelve a tocar.";
+
+/**
+ * Con qué precio se mide el margen de lo que entra: el escrito y, si no, el de hoy. Con «Queda igual» y tallas a precios distintos, el MÁS BAJO: si
+ * ese llega al margen, llegan todos. Antes un rango no se medía, y la prenda entraba bajo su objetivo (o en pérdida) sin aviso (auditoría 2026-12-30).
+ */
+export function precioParaElMargen(escrito: number | null, hoy: { desde: number; hasta: number } | null | undefined, igual: boolean): { precio: number | null; esElMasBajo: boolean } {
+  if (escrito !== null) return { precio: escrito, esElMasBajo: false };
+  if (!hoy) return { precio: null, esElMasBajo: false };
+  if (hoy.desde === hoy.hasta) return { precio: hoy.desde, esElMasBajo: false };
+  return igual ? { precio: hoy.desde, esElMasBajo: true } : { precio: null, esElMasBajo: false };
+}
+
+/**
  * ¿El precio de hoy llega ya puesto en su caja? Solo si se escribió para ESTA mercadería: al crear la prenda en este envío, en otra tanda del mismo
  * modelo, o antes de deshacer la tanda que se corrige. En una reposición la caja sale vacía, como la del costo: quien recibe dice cuánto es.
  */

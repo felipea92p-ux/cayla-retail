@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import { costoDeAntes } from "@/lib/costo-de-antes-reglas";
-import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, precioYaEscritoAqui } from "@/lib/costo-y-precio-al-recibir";
+import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, precioSinElDeHoy, precioYaEscritoAqui, TEXTO_ESPERA_EL_PRECIO } from "@/lib/costo-y-precio-al-recibir";
 import { hayQueElegirDueno } from "@/lib/dueno-reglas";
 import { esRespuestaIncierta } from "@/lib/error-escritura";
 import { cambiarPreciosEnRecepcion, llevarAlStock } from "@/lib/recepcion-conteo-acciones";
@@ -44,6 +44,8 @@ export type VarianteQueSale = { varianteId: string; cantidad: number; danadas: n
 /** La marca de un intento de llevar una tanda, y la versión del conteo con que salió la primera vez. */
 export type IntentoDeLlevar = { token: string; version: number };
 const HINT_SALIDA_OTROS_DATOS = "salida_otros_datos";
+/** El campo de la guía que dice «primero las tallas»: no tiene caja propia, el tablero ya está a la vista. */
+const ID_FALTAN_TALLAS = "salida-tallas";
 
 export function useLlevarAlStock({
   activo,
@@ -171,6 +173,9 @@ export function useLlevarAlStock({
   // Costo y precio van lado a lado, del mismo tamaño (Felipe 2026-11-12), y cada uno es un campo de la guía: se dice cuál de los dos falta.
   const guia = useGuiaCampos(
     [
+      // Sin tallas repartidas no hay nada que llevar: lo que sigue es contarlas, no el costo. Sin este campo el hilo «Sigue» marcaba Costo
+      // mientras el botón decía «Cuenta las tallas» (auditoría 2026-12-30). El botón lleva a las tallas; aquí solo se apaga la luz de más.
+      ...(unidadesDe(variantes) === 0 ? [{ id: ID_FALTAN_TALLAS, nombre: "Tallas", requerido: true, hecho: false, pendiente: "Cuenta las tallas." }] : []),
       ...camposDeLoQueEntra([{ productoId, nombre, costo: faltaCosto, precio: faltaPrecio }]),
       ...(responsable.listo ? [] : [{ id: "salida-responsable", nombre: "Quién lo lleva", requerido: true, hecho: false, pendiente: responsable.motivo ?? "Elige quién lo lleva." }]),
       ...(preguntaDueno ? [{ id: "salida-dueno", nombre: "De quién es", requerido: true, hecho: duenoId !== "", pendiente: "Di si lo que entra al stock es de CAYLA o de CLAURE." }] : []),
@@ -184,6 +189,8 @@ export function useLlevarAlStock({
     // Cada campo que falta dice qué le falta, y el cursor va al primero.
     if (!guia.revisar()) return;
     if (!linea.conteo || variantes.length === 0) return;
+    // El precio se escribió antes de que llegara «el de hoy»: llevar ahora lo dejaba sin guardar. Se espera a que llegue.
+    if (!distinto && precioSinElDeHoy(venta, alcance)) return void setError(TEXTO_ESPERA_EL_PRECIO);
     enVuelo.current = true;
     setGuardando(true);
     setError(null);

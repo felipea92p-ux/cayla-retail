@@ -99,7 +99,7 @@ export const marcaDe = (n: LaNueva): string | null => (n.marcaId === "" || n.mar
 export function camposDeLaNueva(
   n: LaNueva,
   ctx: ContextoPrenda,
-  o: { foto: "falta" | "hecha" | "no-se-pide"; preguntaProveedor: boolean; costo: { problema: string | null } | null },
+  o: { foto: "falta" | "hecha" | "llegando" | "no-se-pide"; preguntaProveedor: boolean; costo: { problema: string | null } | null },
 ): CampoDeGuia[] {
   const deSiempre = new Map(camposDePrenda(n.prenda, ctx, { precio: true }, o.costo ? { escrito: n.costo.trim() !== "", problema: o.costo.problema } : undefined).map((c) => [c.id, c]));
   const sePide = (id: string, pendiente: string): CampoDeGuia[] => {
@@ -107,7 +107,13 @@ export function camposDeLaNueva(
     return c ? [c.requerido ? c : { ...c, sugerido: true, pendiente: c.pendiente || pendiente }] : [];
   };
   return [
-    ...(o.foto === "no-se-pide" ? [] : [{ id: "prenda-foto", nombre: "Foto", requerido: false, sugerido: true, hecho: o.foto === "hecha" || n.sinFoto, pendiente: "Toma la foto de la prenda." }]),
+    // La foto que está llegando (del celular, o abriéndose) sí frena: creada la prenda en ese rato, la foto llegaba después y se soltaba
+    // sin subir (auditoría 2026-12-30). Es un momento: la miniatura ya dice «Cargando foto…».
+    ...(o.foto === "no-se-pide"
+      ? []
+      : o.foto === "llegando"
+        ? [{ id: "prenda-foto", nombre: "Foto", requerido: true, hecho: false, pendiente: "La foto todavía está llegando. Espera un momento." }]
+        : [{ id: "prenda-foto", nombre: "Foto", requerido: false, sugerido: true, hecho: o.foto === "hecha" || n.sinFoto, pendiente: "Toma la foto de la prenda." }]),
     { id: "prenda-categoria", nombre: "Categoría", requerido: true, hecho: n.categoriaId !== "", pendiente: "Elige la categoría." },
     { id: "prenda-marca", nombre: "Marca", requerido: true, hecho: n.marcaId !== "", pendiente: "Elige la marca, o «Sin marca»." },
     ...(o.preguntaProveedor ? [{ id: "prenda-proveedor", nombre: "De qué proveedor", requerido: true, hecho: n.proveedorId !== "", pendiente: "Elige de qué proveedor es." }] : []),

@@ -325,7 +325,7 @@ function Pagina({
   );
 
   // ---- Qué falta ----
-  const campos = camposDeLaNueva(n, ctx, { foto: !permiteFotos ? "no-se-pide" : tomada ? "hecha" : "falta", preguntaProveedor, costo: veCosto ? { problema: lecturaCosto.problema } : null });
+  const campos = camposDeLaNueva(n, ctx, { foto: !permiteFotos ? "no-se-pide" : estadoFoto === "cargando" ? "llegando" : tomada ? "hecha" : "falta", preguntaProveedor, costo: veCosto ? { problema: lecturaCosto.problema } : null });
   const guia = useGuiaCampos([
     ...campos,
     ...(responsable.listo ? [] : [{ id: "prenda-responsable", nombre: "Quién recibe", requerido: true, hecho: false, pendiente: responsable.motivo ?? "Elige quién recibe." }]),

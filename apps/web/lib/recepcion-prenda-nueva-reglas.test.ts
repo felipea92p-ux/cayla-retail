@@ -48,6 +48,14 @@ describe("prenda nueva al recibir", () => {
     expect(marcaDe({ ...n, marcaId: "m" })).toBe("m");
   });
 
+  it("la foto que todavía está llegando sí frena: creada en ese rato, la foto llegaba después y se perdía", () => {
+    const foto = (n: ReturnType<typeof nueva>) => camposDeLaNueva(n, contextoDe(TOPS), { ...TODO, foto: "llegando" }).find((c) => c.id === "prenda-foto");
+    expect(foto(nueva({ categoria: TOPS }))).toMatchObject({ requerido: true, hecho: false });
+    // Ni «sin foto por ahora» la da por hecha: la foto ya viene.
+    expect(foto({ ...nueva({ categoria: TOPS }), sinFoto: true })).toMatchObject({ requerido: true, hecho: false });
+    expect(foto(nueva({ categoria: TOPS }))?.pendiente).toContain("llegando");
+  });
+
   it("sin ver el costo no se pide, y el proveedor solo cuando la marca no lo dice", () => {
     const ids = (o: Parameters<typeof camposDeLaNueva>[2]) => camposDeLaNueva(nueva({ categoria: TOPS }), contextoDe(TOPS), o).map((c) => c.id);
     expect(ids({ ...TODO, foto: "no-se-pide", costo: null })).not.toContain("prenda-costo");

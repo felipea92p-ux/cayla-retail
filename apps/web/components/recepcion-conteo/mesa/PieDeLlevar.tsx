@@ -14,7 +14,7 @@ import { MenuAcciones } from "@/components/ui/MenuAcciones";
 import { Modal } from "@/components/ui/Modal";
 import { avisoDeCostoDudoso } from "@/lib/costo-atipico-reglas";
 import { fraseDelCostoDeAntes, montoDeAntes } from "@/lib/costo-de-antes-reglas";
-import { fraseDelPrecioDeHoy, idCampoCosto, idCampoPrecio } from "@/lib/costo-y-precio-al-recibir";
+import { fraseDelPrecioDeHoy, idCampoCosto, idCampoPrecio, precioParaElMargen } from "@/lib/costo-y-precio-al-recibir";
 import { hoyLima } from "@/lib/fechas-lima";
 import { pideRevisarAlRecibir, textoRevisarAlRecibir } from "@/lib/precio-propuesto-reglas";
 import { leerPreciosDePrenda } from "@/lib/recepcion-conteo-acciones";
@@ -153,7 +153,7 @@ export function PieDeLlevar({
   // El precio pide que se mire (margen bajo, o el costo cambió): la misma cuenta y la misma propuesta de siempre (ADR-0641), sin duda por confirmar.
   const rasgos = useRasgosDePrendas([productoId]).get(productoId);
   const margenObjetivo = useMargenObjetivo(rasgos);
-  const precioQueQueda = leido.valor ?? (hoy && hoy.desde === hoy.hasta ? hoy.desde : null);
+  const { precio: precioQueQueda, esElMasBajo } = precioParaElMargen(leido.valor, hoy, !!editado?.igual);
   const costoAntes = costo.inicial ? Number(costo.inicial) : montoAntes;
   // Con costos distintos se dice de cuál, en una línea: se corrige en su hoja.
   const puesto = distinto?.valor ?? null;
@@ -217,6 +217,8 @@ export function PieDeLlevar({
         <div className="rm-entero rm-revisar" data-revisar-precio={productoId}>
           {/* Con el margen bajo o en pérdida lo dice la línea de siempre («Pierdes S/ 12.00», «Sube a S/ 61.90»): la mesa nueva solo decía
               «Revisa el precio.» y dejaba llevar una prenda bajo su costo sin decir que se pierde (auditoría 2026-12-30). */}
+          {/* Tallas a precios distintos que «quedan igual»: se mide el más bajo, y se dice cuál es. */}
+          {esElMasBajo && <p>Al precio más bajo, {soles(precioQueQueda)}:</p>}
           {revisar.motivo === "margen_bajo" ? <LineaMargen costo={costo.valor} precio={precioQueQueda} rasgos={rasgos} soloSoles /> : <p>{textoRevisarAlRecibir(revisar)}</p>}
           <PropuestaDePrecio
             origen="recepcion"

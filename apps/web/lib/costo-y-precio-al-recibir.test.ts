@@ -6,6 +6,8 @@ import {
   faltaDelCosto,
   faltaDelPrecio,
   fraseDelPrecioDeHoy,
+  precioParaElMargen,
+  precioSinElDeHoy,
   precioYaEscritoAqui,
   quedoComoRegalo,
 } from "./costo-y-precio-al-recibir";
@@ -24,6 +26,33 @@ describe("sin costo y sin precio de venta no entra al stock (Felipe 2026-12-29)"
     expect(faltaDelCosto("440", true)).toBe("Confirma lo que pagaste.");
     expect(faltaDelCosto("26")).toBeNull();
     expect(faltaDelCosto("26,50")).toBeNull();
+  });
+
+  it("el margen se mide con lo escrito, con el de hoy o, si las tallas valen distinto y «quedan igual», con el más bajo (auditoría 2026-12-30)", () => {
+    const rango = { desde: 69.9, hasta: 82 };
+    // Lo escrito manda siempre.
+    expect(precioParaElMargen(75, rango, false)).toEqual({ precio: 75, esElMasBajo: false });
+    // Un solo precio de hoy: ese.
+    expect(precioParaElMargen(null, { desde: 59.9, hasta: 59.9 }, false)).toEqual({ precio: 59.9, esElMasBajo: false });
+    // Tallas a precios distintos que quedan igual: el más bajo, dicho.
+    expect(precioParaElMargen(null, rango, true)).toEqual({ precio: 69.9, esElMasBajo: true });
+    // Sin «Queda igual» el precio todavía falta: no hay qué medir. Tampoco sin precio de hoy.
+    expect(precioParaElMargen(null, rango, false)).toEqual({ precio: null, esElMasBajo: false });
+    expect(precioParaElMargen(null, null, true)).toEqual({ precio: null, esElMasBajo: false });
+    expect(precioParaElMargen(null, undefined, false)).toEqual({ precio: null, esElMasBajo: false });
+  });
+
+  it("un precio escrito antes de que llegue «el de hoy» espera: llevar en ese rato lo dejaba sin guardar (auditoría 2026-12-30)", () => {
+    // Todavía se lee (`actual` sin definir): con algo escrito, se espera.
+    expect(precioSinElDeHoy({ actual: undefined, valor: "82" }, "sede")).toBe(true);
+    expect(precioSinElDeHoy({ actual: undefined, valor: "82" }, "todas")).toBe(true);
+    // Nada escrito, o no hay fila todavía: no hay nada que perder.
+    expect(precioSinElDeHoy({ actual: undefined, valor: "  " }, "sede")).toBe(false);
+    expect(precioSinElDeHoy(undefined, "sede")).toBe(false);
+    // Ya llegó: con precio, sin precio (prenda nueva) o con el general cuando el de la sede no se pudo leer.
+    expect(precioSinElDeHoy({ actual: { desde: 59.9, hasta: 59.9 }, actualSede: { desde: 65, hasta: 65 }, valor: "82" }, "sede")).toBe(false);
+    expect(precioSinElDeHoy({ actual: null, actualSede: null, valor: "82" }, "sede")).toBe(false);
+    expect(precioSinElDeHoy({ actual: { desde: 59.9, hasta: 59.9 }, actualSede: undefined, valor: "82" }, "sede")).toBe(false);
   });
 
   it("el precio: vacío falta aunque la prenda tenga uno; escribirlo o «Queda igual» lo resuelven", () => {

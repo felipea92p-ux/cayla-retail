@@ -13,6 +13,7 @@ import { CerrarElEnvioBajoDemanda, HojaPrendaBajoDemanda } from "./hojas-bajo-de
 import { CorregirSalida, LlevarAlStock, SalidaHecha } from "./LlevarAlStock";
 import { leerSalidasDelEnvio } from "@/lib/recepcion-conteo-acciones";
 import { loQueSale, ultimaSalidaDe, urlEtiquetasDeLaTanda, type LineaDeSalida, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
+import { antesDeRehacerLaPantalla } from "@/lib/salida-sin-guardar";
 import { avisoDeLaTanda, destinoDeLaCorreccion, escritoAlVolver, fraseDeLaTabla, paradaQueRecibio, seGuardaAlVolver, sinVolverAlStock, soloSeMueve, tablaQueVuelve, type FotoDeParada, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import { buscarPrendasParaRecibir, prepararPrendaAlRecibir } from "@/lib/recepcion-envio-acciones";
@@ -1299,6 +1300,8 @@ export function ContarEnvio({
     const parada = paradasDelEnvio.find((p) => !!y.productoId && p.modelo?.productoId === y.productoId) ?? null;
     return { ...y, parada, salida, entro: salida?.creadoEn || null, etiquetas: y.lineas.length > 0 ? urlEtiquetasDeLaTanda(y.lineas, detalle.id) : null };
   });
+  // Las que llegaron con falla están aparte: la cabecera cuenta «en el stock» sin ellas, como la hoja de cierre.
+  const danadasAparte = yaEntro.reduce((a, y) => a + y.danadas, 0);
   const orden = ordenElegido ?? ordenDeFabrica(yaEntro.length);
   const mirada = viendo ? (yaEntro.find((y) => claveEnElStock(y) === viendo) ?? null) : null;
   // Otra persona llevó al stock la prenda que se estaba contando aquí (llega sola, en vivo). La mesa pasaba a la siguiente sin decir nada y el próximo toque
@@ -1404,7 +1407,7 @@ export function ContarEnvio({
     ...cabecera.acciones.filter((a) => !a.peligro),
     { clave: "nota", etiqueta: "Anotar algo del envío", icono: icono(MessageSquarePlus), onSelect: () => setAbierto("nota") },
     ...(paraEtiquetar.length > 0 ? [{ clave: "etiquetas", etiqueta: "Elegir etiquetas", icono: icono(Tag), onSelect: () => setAbierto("etiquetas") }] : []),
-    ...(bajar ? [{ clave: "bajar", etiqueta: "Bajar al piso", icono: icono(ArrowDownToLine), onSelect: () => router.push(bajar.href) }] : []),
+    ...(bajar ? [{ clave: "bajar", etiqueta: "Bajar al piso", icono: icono(ArrowDownToLine), onSelect: () => antesDeRehacerLaPantalla(() => router.push(bajar.href)) }] : []),
     { clave: "historial", etiqueta: "Historial", icono: icono(History), onSelect: () => setAbierto("historial") },
     { clave: "como", etiqueta: "Cómo se cuenta", icono: icono(CircleHelp), onSelect: () => setAbierto("como") },
     ...cabecera.acciones.filter((a) => a.peligro),
@@ -1414,8 +1417,8 @@ export function ContarEnvio({
       <CabeceraDeLaMesa
         fecha={cabecera.fecha}
         datos={cabecera.datos}
-        enStock={cifras.enStock}
-        total={cifras.enStock + enTotal.faltan}
+        enStock={cifras.enStock - danadasAparte}
+        total={cifras.enStock - danadasAparte + enTotal.faltan}
         falta={enTotal.faltan}
         sinGuardar={sinGuardar}
         onReintentar={onReintentar}
@@ -1700,9 +1703,13 @@ export function ContarEnvio({
                   delete copia[productoId];
                   return copia;
                 });
-                distintoDeLaParada?.onPoner(null);
+                const faltaParte = paraLlevar.unidades !== modelo.contadas - modelo.enStock;
+                // «Distinto por color o talla» se suelta recién cuando la prenda entró entera. Con una parte adentro, lo que falta conserva el costo y
+                // el precio de cada color: soltándolo, la caja salía con el costo de la ÚLTIMA tanda ya puesto y el Blanco de S/ 20 entraba a los
+                // S/ 25 del Negro sin que nadie lo escribiera (reproducido en local el 2026-12-30). Un color nuevo pide el suyo.
+                if (!faltaParte) distintoDeLaParada?.onPoner(null);
                 llevada(parada.clave, modelo.nombre, productoId, paraLlevar.variantes, res, etiquetasAlLlevar);
-                if (paraLlevar.unidades !== modelo.contadas - modelo.enStock) return;
+                if (faltaParte) return;
                 // Lo que falta contar, lo que ya se puede llevar o, si no, lo primero de «Por terminar» (sin tallas, sin nombre): nunca la que acaba de salir.
                 const sigue = faltaContar ?? paradasDelEnvio.find((p) => p.clave !== parada.clave && porLlevarAlStock(p)) ?? enTotal.porTerminar.find((f) => f.parada && f.parada.clave !== parada.clave)?.parada;
                 if (sigue) setFoco(sigue.clave);
