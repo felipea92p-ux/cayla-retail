@@ -154,7 +154,7 @@ const TANDA_EN = (envio, extra, sede, nombre, variantes) => `
 reset role;
 select k.version as ver from retail.despacho_conteos k where k.despacho_id = :'${envio}' \\gset
 ${SOY_FELIPE_EN(sede)}
-select pg_temp.lleva(:'${envio}', null, :${extra}, :ver, :'prod_p', ${A(...variantes)}, null::numeric, false, gen_random_uuid()) as ${nombre} \\gset
+select pg_temp.lleva(:'${envio}', null, :${extra}, :ver, :'prod_p', ${A(...variantes)}, 25, false, gen_random_uuid()) as ${nombre} \\gset
 reset role;
 `;
 const TANDA = (nombre, variantes) => TANDA_EN("d", "extra", "tru", nombre, variantes);
