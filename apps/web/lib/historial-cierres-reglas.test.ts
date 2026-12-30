@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CierreCaja } from "@/lib/caja";
-import { agruparPorDia, bloqueFecha, cascadaEfectivo, cobrosPorMedio, diaDelTurno, diasDelGrafico, duracionTurno, escalaDiferencia, estadoCierre, etiquetaHora, filtrarCierres, franjaHora, limitesDelMes, mesDeLima, mesesDelSelector, nombreDelMes, paginaValida, pasaFiltroFlujo, quienAtendio, rachaDeCierres, resumirCierres, resumirPeriodo, rutaDelEfectivo, textoPeriodo, textoResultado, topeDelGrafico } from "./historial-cierres-reglas";
+import { agruparPorDia, bloqueFecha, cascadaEfectivo, cobrosPorMedio, diaDelTurno, diasDelGrafico, duracionTurno, escalaDiferencia, estadoCierre, etiquetaHora, filtrarCierres, franjaHora, limitesDelMes, mesDeLima, mesesDelSelector, nombreDelMes, paginaValida, pasaFiltroFlujo, quienAtendio, rachaDeCierres, resumirCierres, resumirPeriodo, rutaDelEfectivo, textoPeriodo, textoResultado, topeDelGrafico, ventasTardias } from "./historial-cierres-reglas";
 
 function cierre(p: Partial<CierreCaja>): CierreCaja {
   return {
@@ -9,6 +9,24 @@ function cierre(p: Partial<CierreCaja>): CierreCaja {
     esPrueba: false, montoFondo: null, fondoRequerido: null, traslados: [], aperturaEsperada: null, motivoDiferenciaApertura: null, ...p,
   } as CierreCaja;
 }
+
+describe("ventasTardias (ADR-0780)", () => {
+  const venta = (p: Partial<{ anulada: boolean; subidaEn: string | null; efectivo: number }>) => ({ tipo: "venta" as const, anulada: false, subidaEn: null, efectivo: 0, ...p });
+  const c = cierre({ cerradaEn: "2026-10-06T02:12:00Z", diferencia: 149.9 });
+  it("la que subió después del cierre explica el sobrante", () => {
+    expect(ventasTardias(c, [venta({ efectivo: 80 }), venta({ subidaEn: "2026-10-06T14:00:00Z", efectivo: 149.9 })])).toEqual({ ventas: 1, efectivo: 149.9, porExplicar: 0 });
+  });
+  it("la que se hizo sin conexión pero subió ANTES de cerrar ya estaba en lo esperado: no explica nada", () => {
+    expect(ventasTardias(c, [venta({ subidaEn: "2026-10-06T01:00:00Z", efectivo: 149.9 })])).toEqual({ ventas: 0, efectivo: 0, porExplicar: 149.9 });
+  });
+  it("una tardía pagada con tarjeta se cuenta, pero no mueve el efectivo; una anulada no cuenta", () => {
+    const tarde = "2026-10-06T14:00:00Z";
+    expect(ventasTardias(c, [venta({ subidaEn: tarde }), venta({ subidaEn: tarde, efectivo: 50, anulada: true }), { tipo: "movimiento" }])).toEqual({ ventas: 1, efectivo: 0, porExplicar: 149.9 });
+  });
+  it("si el cierre había cuadrado, la tardía deja ver un faltante de verdad", () => {
+    expect(ventasTardias({ ...c, diferencia: 0 }, [venta({ subidaEn: "2026-10-06T14:00:00Z", efectivo: 20 })]).porExplicar).toBe(-20);
+  });
+});
 
 describe("pasaFiltroFlujo", () => {
   const efectivo = { tipo: "venta" as const, metodos: ["efectivo"], anulada: false };

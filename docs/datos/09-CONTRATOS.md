@@ -112,7 +112,7 @@ días.
 intentar, se cobra **una vez**. La segunda llamada devuelve la venta original.
 
 **¿Se cumple?** ✅ `retail.registrar_venta(..., p_token)` más el índice único
-`ventas_token_cliente_key`. La cola sin red vive en `apps/web/lib/ventas-offline.ts`,
+`ventas_token_cliente_key`. La cola sin red vive en `apps/web/lib/ventas-offline.ts` y `cola-ventas.ts` (ADR-0780),
 indexada **por sede y no por caja** a propósito: una caja que se cierra antes de que
 vuelva la red dejaba la venta huérfana para siempre. Es el contrato más redondo del
 sistema y es también **D-49**, el filo competitivo que Felipe no quiere perder.

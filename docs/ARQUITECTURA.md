@@ -1423,7 +1423,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   ticket vive en `<Modal variante="ticket">` y se abre con la barra fija de cobro.
   El ticket en espera (Park/Resume, ADR-0049) no toca la base: `lib/almacen-local.ts`
   → `localStorage` `cayla:vender:<ubicacionId>:en-espera`, cargado tras montar, vaciado
-  al cerrar caja; la cola offline usará el mismo módulo con otro `nombre`. El ticket es de su sede (ADR-0049, act.
+  al cerrar caja. La cola de ventas sin conexión es una llave por venta (`lib/cola-ventas.ts`, ADR-0780): la sube `ColasSinConexion`
+  desde cualquier pantalla (`lib/useSubirColaVentas.ts` → RPC `registrar_venta`) y Vender y Caja la miran (`lib/useColaVentas.ts`). El ticket es de su sede (ADR-0049, act.
   2026-10-11): `vender/page.tsx` monta `PuntoDeVenta` con `key={claveDelPuntoDeVenta({ ubicacionId, … })}`
   (`lib/vender-cambio-de-sede.ts`) dentro de `punto-de-venta/TicketPorSede.tsx` (sin key: sobrevive al `router.refresh()`
   del selector de sede); `PuntoDeVenta` le reporta su ticket (`useReportarTicket`) y, al cambiar de sede, el de la anterior

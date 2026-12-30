@@ -779,21 +779,38 @@ export function esErrorPasajero(error: ErrorEscritura, status?: number | null): 
 }
 
 /** Qué significa un fallo al SUBIR una operación guardada sin conexión (ver `clasificarFalloDeSubida`). */
-export type TipoFalloSubida = "red" | "pasajero" | "definitivo";
+export type TipoFalloSubida = "red" | "espera" | "pasajero" | "definitivo";
+
+/**
+ * La API todavía no conoce la función, una de sus tablas o su firma: pasa unos segundos mientras se pega una migración (PostgREST recarga
+ * su copia del esquema) o cuando la web se publica antes que la base. Traen código, así que sin esta lista contaban como veredicto: un solo
+ * 404 dejaba la venta rechazada para siempre con la base ya sana (auditoría del 2026-12-29, CM2). Solo al SUBIR: en línea se muestra el error.
+ */
+const CODIGOS_ESQUEMA_VIEJO = ["PGRST202", "PGRST205", "42883"];
+
+/** «No hay una caja abierta»: la venta está bien, falta que alguien abra la caja. Con el hint de ADR-0780 o, en una base que aún no lo tiene, por su texto. */
+function faltaAbrirLaCaja(error: ErrorEscritura): boolean {
+  return !!error && (error.hint === "sin_caja_abierta" || /no hay una caja abierta en esta ubicación/i.test(error.message ?? ""));
+}
 
 /**
  * La ÚNICA regla de «¿esto que falló al subir es un rechazo de verdad?», compartida por la cola de ventas
  * (`PuntoDeVenta.tsx`) y la cola genérica (`useColaOffline.ts`). Solo es `definitivo` cuando la base RESPONDIÓ con un
  * veredicto (trae código de Postgres) y ese veredicto no es «ahora no, intenta de nuevo». Todo lo demás se reintenta:
  *  · `red`: ni siquiera llegó al servidor.
+ *  · `espera`: la base no llegó a mirar la operación, y lo que falta se arregla afuera (ADR-0780). Un 401: la sesión venció y el servicio de
+ *    acceso no la renovó, así que el pedido salió sin nombre. O la caja está cerrada. No se cuenta como intento: cuando la sesión o la caja
+ *    vuelvan, sube sola. Ojo: 403 es otra cosa (hay sesión y no tiene permiso) y sí es un veredicto.
  *  · `pasajero`: respondió con un 5xx/429/408, o con un bloqueo/deadlock (`esErrorPasajero`), o con algo SIN código de
- *    Postgres (un 502/504 del camino, una excepción del cliente: `esRespuestaIncierta`) — en esos casos la transacción
+ *    Postgres (un 502/504 del camino, una excepción del cliente: `esRespuestaIncierta`), o la API aún no conoce la función
+ *    (`CODIGOS_ESQUEMA_VIEJO`) — en esos casos la transacción
  *    pudo confirmarse igual, y marcar la venta «rechazada» invita a cobrarla de nuevo a mano y duplicarla.
  * Reintentar es seguro porque cada operación viaja con su `p_token` y la base devuelve lo ya guardado (ADR-0063/0210).
  */
 export function clasificarFalloDeSubida(error: ErrorEscritura, status?: number | null): TipoFalloSubida {
   if (esFalloDeRed(error)) return "red";
-  if (esErrorPasajero(error, status) || esRespuestaIncierta(error)) return "pasajero";
+  if (status === 401 || faltaAbrirLaCaja(error)) return "espera";
+  if (esErrorPasajero(error, status) || esRespuestaIncierta(error) || CODIGOS_ESQUEMA_VIEJO.includes(error?.code ?? "")) return "pasajero";
   return "definitivo";
 }
 

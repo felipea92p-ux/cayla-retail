@@ -610,6 +610,10 @@ export const PRUEBAS = [
   // Una venta y una llegada hechas sin conexión quedan con la hora en que se hicieron (ADR-0725, Felipe 2026-11-30): la venta, solo el
   // mismo día y no antes de abrirse su caja; la llegada, hasta 7 días y sin entrar a un mes cerrado. En línea, ahora. ROLLBACK.
   "pruebas:hora-sin-conexion",
+  // Una venta hecha sin conexión que llega con su turno ya cerrado queda en SU turno, sin cambiar el cierre (ADR-0780, Felipe 2026-12-29): a qué
+  // caja entra y con qué hora, los bordes (reloj adelantado, después de cerrar, mes cerrado, otra tienda), que repetirla no la duplique y que el
+  // diario no cuente dos veces el mismo efectivo; con su control. ROLLBACK.
+  "pruebas:venta-tardia",
   // «Poner un %» (ADR-0669, Felipe 2026-11-16): cajones de % por tienda, una prenda en un solo lugar, quitar, los candados (tope 70 %,
   // tienda, «todas» solo un líder, el módulo) y lo que lee la hoja; con su control. ROLLBACK.
   "pruebas:rebaja-rapida",
