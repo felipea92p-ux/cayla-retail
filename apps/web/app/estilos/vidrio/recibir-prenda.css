@@ -336,6 +336,9 @@
   .rm-herr .btn-cayla { min-height: 44px; }
   .rm-otros-mas { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .rm-otro .rp-tela { width: 36px; }
+  /* Con el dedo, 44 px: la muestra mide 36 y lo que falta lo pone su zona de toque, sin moverla de lugar. */
+  .rm-otro { position: relative; }
+  .rm-otro::after { content: ""; position: absolute; inset: 0 -4px; }
   .rm-herr-d { margin: 0; }
   .rm-pie { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 10px; padding: 10px 12px 12px; background: color-mix(in srgb, var(--color-vidrio) 82%, var(--color-papel)); }
   .rm-dinero { flex: 1 0 100%; gap: 16px; padding-left: 10px; }
@@ -343,6 +346,8 @@
   .rm-caja { padding: 0 10px; }
   .rm-igual { margin-right: -4px; padding: 0 10px; }
   .rm-raro { flex-wrap: wrap; }
+  /* El texto pide su renglón y los botones bajan: con base 0 nunca bajaban y el aviso quedaba en seis renglones angostos. */
+  .rm-raro > span { flex-basis: 60%; }
   .rm-raro b { font-size: var(--text-detalle); }
   .rm-pie-d { display: flex; flex: 1 0 100%; align-items: center; gap: 12px; margin: 0; }
   .rm-etiquetas { min-height: 44px; }

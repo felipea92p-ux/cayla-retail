@@ -324,7 +324,8 @@ export function TableroDeTallas({
                               e.currentTarget.select();
                             }}
                             onChange={(e) => {
-                              const texto = limpiarCantidad(e.target.value).slice(0, 3);
+                              // Solo cifras: una coma, una letra o un «1e3» pegado dejaban «NaN» guardado sin verse (auditoría 2026-12-30).
+                              const texto = e.target.value.replace(/\D/g, "").slice(0, 3);
                               const b = poner(v.id, texto === "" || Number(texto) === 0 ? "" : String(Number(texto)));
                               if (!alEntrar.current) return onCambiar(b);
                               cambiar(b, alEntrar.current);

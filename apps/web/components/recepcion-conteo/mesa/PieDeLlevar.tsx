@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { CircleAlert, Pencil, Printer, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
 import { ComboResponsable } from "@/components/ComboResponsable";
+import { LineaMargen } from "@/components/ui/LineaMargen";
 import { PropuestaDePrecio } from "@/components/alta-producto/PropuestaDePrecio";
 import { EtiquetaAhora } from "@/components/alta-producto/guia";
 import { CampoGuiado } from "@/components/guia-de-foco/CampoGuiado";
@@ -214,7 +215,9 @@ export function PieDeLlevar({
       )}
       {revisar && precioQueQueda !== null && costo.valor !== null && (
         <div className="rm-entero rm-revisar" data-revisar-precio={productoId}>
-          <p>{textoRevisarAlRecibir(revisar)}</p>
+          {/* Con el margen bajo o en pérdida lo dice la línea de siempre («Pierdes S/ 12.00», «Sube a S/ 61.90»): la mesa nueva solo decía
+              «Revisa el precio.» y dejaba llevar una prenda bajo su costo sin decir que se pierde (auditoría 2026-12-30). */}
+          {revisar.motivo === "margen_bajo" ? <LineaMargen costo={costo.valor} precio={precioQueQueda} rasgos={rasgos} soloSoles /> : <p>{textoRevisarAlRecibir(revisar)}</p>}
           <PropuestaDePrecio
             origen="recepcion"
             productoId={productoId}
